@@ -5001,7 +5001,7 @@ the sprite parts and lists the shader parts.
 | | What | Vanilla | Rust (est.) | Check / gate |
 |---|---|---|---|---|
 | 7f1 | **7f1a done** (the probe, the census and the two-run check: 600 states, two runs byte-identical; "7f1a status"). **7f1b partly done** (the state part, `trs_present::bg_state`: 20 of the 27 compared fields equal vanilla on all 24,000 ticks; the 7 geometry fields are open, "7f1b status"); **7f1b closed** (the state part, the surface geometry and the `DrawBackground` layers' state writes: states PASS 600/600 on all 27 compared fields over 24,000 ticks, `trs_present::bg_layers`; "7f1b-layers status"); **7f1c done** (the client layer behind `TRS_BG=1`, held not drawn: "7f1c status"; **7f1 closed**). **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
-| 7f2 | **Inputs: partly done** ("7f2 status": the world's header rows and `setBG` ids are real; the scene, the clock's day rate, the cloud feed, the shimmer and the fog are still stand-ins, listed there). What the backgrounds read that the client lacks: the local player's zones and scene state, the world's background ids (`treeBG`, `corruptBG`, ..., from the world header), moon type and phase, wind, rain and cloud state, event flags; snapshot version bump where simulation state, world-header fields where world data | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; world-header parse check; tests |
+| 7f2 | **Inputs** (closing, 2026-12-08, "7f2 closing status"): the world header rows and `setBG` ids (checked against vanilla's loader), the day rate (snapshot v12), the wind and cloud values and the local player's six zone bits fed to the layer each tick. Open and listed: the scene scan (beach, glowshroom, tile counts: stand-ins), shimmer, fog, mouse-text colour, pre-v323 `setBG` (user decisions) | done, scene scan open | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; header check 44/44; tests; flag-off cmp; BG 600/600; NPC 685; projectile 1092 |
 | 7f3 | **Underground and underworld.** `DrawBackground`'s magma, rock, dirt and surface-transition layers; `DrawUnderworldBackground` and its layers | ~1.5k | ~1.5k | sweep: the underground and underworld states PASS; no regression |
 | 7f4a | **Surface, part 1.** `DrawSurfaceBG` itself, the back mountains, the forest, `GetLayerYOffset`, `GetBackgroundRect` | ~0.9k | ~0.9k | as 7f3, the forest/default surface states |
 | 7f4b | **Surface, part 2.** The biome surfaces: mushroom, crimson, corruption, hallow, snow, jungle, desert, good/evil desert, ocean and the rest | ~1.1k | ~1.1k | as 7f3, every surface style |
@@ -5497,3 +5497,80 @@ cloud, fog, shimmer) those draws read is not checked yet: check it by grep of th
 
 **Commit:** local only, explicit paths (the four `trs_world` and `trs_present` files, the three `trs_client` files, this plan).
 Nothing pushed.
+
+## 7f2 closing status (2026-12-08): the inputs are wired; the scene scan and the user's decisions stay open
+
+**Done.**
+1. **Day rate, snapshot v12.** `WorldSnap.day_rate: i32` after `cloud_alpha` (`snapshot.rs`, `SNAP_VERSION` 12); C#
+   `SimHost.NativeWorldSnap.DayRate = Main.dayRate` and `SimHost.SnapVersion` 12; `SimSnapshotSweep` compares it. The size test
+   of the world part is updated (+4). Sweep on slot 1 (`ORACLE_SLOT=1 NPC_LIVE=1 PROJECTILE_LIVE=1 SIM_LIVE=1 SIM_EFFECTS=1
+   SIM_SNAPSHOT_SWEEP=1 PROJECTILE_AI_CENSUS=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-7c/sweep-7f2c-snap.txt 600`,
+   `reports/run-server-74232.log`, `[run-config] build=e968a776640a`): `layout ok: ... world=54/54 ... version=12`;
+   `snapshot sweep: ticks 718, rows 34594, trail rows 2117 (projectile 2117), trail points 38980, player rows 599, mismatches 0`;
+   `unhandled=0`. The `[PROJECTILE] MISMATCH tick -1 Kill type=1080` line is the known pre-existing one. `build-server.sh`: 0 errors.
+2. **Client feed (`TRS_BG=1`).** `BgInputs::feed_snapshot` (`trs_client/src/background.rs`) sets `day_rate` and `wind_speed_current`
+   (`WorldSnap.wind_speed`), `cloud_bg_active` (`WorldSnap.cloud_bg_active`), and the six zone flags (snow, hallow, corrupt, crimson,
+   jungle, desert) from the status bits of the local player's row (slot 0, the client's `my_player`). `Background::feed_snapshot`
+   delegates to it. `main.rs` holds the held snapshot (`bg_held`: only when `TRS_SNAPSHOT_DUMP` is set) and feeds it before each
+   `advance`. With `TRS_BG` off, nothing changes. The route is the held dump, as the NPC and projectile layers read it (`entities::source_snapshot`);
+   there is no in-process feed yet. Unit test `the_held_snapshot_feeds_the_day_rate_wind_clouds_and_the_local_zones`.
+   The sky's `cloud_alpha` still comes from the view (`v.sky.cloud_alpha`), and `processCloudAlpha` is 7f7a.
+3. **Vanilla header comparison.** `csharp/spike/headless/DrawRecordProbe.cs`, mode `HEADER_DUMP=<a.wld>;<b.wld>` (`ProbeHeaderDump`,
+   built with `tools/build-draw-probe.sh`, 0 errors). It reads the header in vanilla's order: `WorldFile.LoadFileFormatHeader`,
+   then the `LoadHeader` prefix without its `WorldGen.clearWorld()` call (that call touches managers the headless probe does not set up),
+   then `CreativePowerManager.Initialize()` (vanilla's registration, needed by `Main.UpdateTimeRate`), then vanilla's
+   `WorldFile.LoadWorldFlags`, which holds the header rows and the `setBG` calls. It prints 22 rows per world as `[header] <file> <key>=<value>`.
+   The `setBG i` rows are the `WorldGen` field that `setBG(i, style)` writes for index i (`treeBG1`, `corruptBG`, `jungleBG`, `snowBG`,
+   `hallowBG`, `crimsonBG`, `desertBG`, `oceanBG`, `mushroomBG`, `underworldBG`, `treeBG2..4`; the direct `= style;` cases of WorldGen.cs
+   7176-7600). Two runs: byte-identical (`reports/tmp-7c/header-dump-1.log`, gitignored).
+   The Rust check `trs_world/examples/header_check.rs` (`header_check <dump.log> <world.wld>...`) compares every row with the parsed
+   `World::header_bg` and `set_bg`: **44 rows, 0 mismatches** on The_Dope_Base.wld and Kingdom_of_Hoodlums.wld. Negative control (one
+   `treeX` value changed in a copy of the dump): 1 mismatch, reported.
+4. **Scene scan: not ported.** See "Open", below.
+
+**Gates.**
+
+| Gate | Result |
+|---|---|
+| `SIM_SNAPSHOT_SWEEP` (slot 1, 600 ticks) | 0 mismatches, version 12 (above) |
+| Header check (vanilla dump vs `trs_world::wld`) | 44 rows, 0 mismatches; negative control caught |
+| `cargo test --release -q -p trs_present -p trs_client -p trs_world` | 211, 33 (one new), 50: pass |
+| `cargo test --release -q -p terraria_rs` (the snapshot crate) | 1539: pass |
+| Flag-off `world_snapshot The_Dope_Base.wld 2145,274 960x540 1 12:00` vs `reports/tmp-7c/ws/base.png` | `cmp`: identical |
+| `reports/tmp-7c/bin/bg-port-check.sh p6` | states 600 PASS 600, surface 600 PASS 600, final 600 PASS 600; field-ticks failing: none |
+| NPC sweep `V1=j1 V2=j2 check.sh 7f2b` | 697 types, **PASS 685**, NO_PORT_PATH 8, THROWS 4 (unchanged) |
+| Projectile sweep `V1=a1x V2=a2x proj-check.sh 7f2b` | 1136 types, **PASS 1092**, NO_PORT_PATH 44, THROWS 3 (unchanged) |
+| Builds: `build-server.sh`, `build-draw-probe.sh` | 0 errors |
+
+No `VALIDATION_RULES.md` row: the day rate, the wind and the clouds are the simulation's own values, the zones are the player's, and the
+layer still draws nothing (7f3). The header rows are the file's values, which vanilla reads the same way.
+
+**Open (the stand-ins that remain, with the reason).**
+
+| Input | Stand-in | Why it is open |
+|---|---|---|
+| Scene (`zone_beach`, `zone_glowshroom`, the evil, blood, holy, honey, snow and jungle tile counts) | all false, 0 (the six player zones come from the bits) | `Main.PlayerSceneMetrics` is `SceneMetrics.cs` (926 lines). The parts the layer reads are `Scan`, `ScanTiles`, `ScanOnScreenTiles`, `AggregateTileCounts` and `CalculateZones`, about 460 lines of C#, and they need the client's tile world. Checking them needs a probe that loads tiles (the header probe does not) and dumps the `Scene` per tick. Not done in this step, so it is not verified; it is the next input to do. The simulation's zone flags come from the managed host (`host/Terraria/SceneMetricsScanSettings.cs`, `Player.UpdateBiomes`), so the bits match vanilla's `Player.ZoneX` but the scan itself is not checked. |
+| Shimmer alpha (`Main.shimmerAlpha`) | 0 | User decision: client-kept visual state, or simulation state in the snapshot. |
+| Graveyard fog intensity (`Main.GraveyardVisualIntensity`) | 0 | User decision: client-kept or snapshot. |
+| Mouse-text colour (`Main.mouseTextColor`) | 0 (the layer's own pulse would start at 0) | User decision: the client's own pulse, as the NPC and projectile layers (VALIDATION_RULES, 2026-12-08), or the probe's 222 at t=0. |
+| Worlds before file version 323 (88-322): `setBG` | `set_bg` None, the stand-in ids | User decision: read them (the header's end check runs only from 323; `rest_of_world_flags` would need to run for older files). |
+| Menu, camera and the remix and drunk flags | the sweep's values | Client values (menu, camera) and the world's flags, which the header parse does not keep. |
+| Sky `cloud_alpha` and `processCloudAlpha` | view, 0 | `SkyManager` (7f7a). |
+
+**User questions (not decided here).** (1) Shimmer alpha and the fog intensity: client-kept or snapshot? (2) The background's mouse-text colour:
+the client's own pulse (started at 0) or the vanilla value? (3) Old worlds (version 88-322): read their `setBG` bytes or keep the stand-in ids?
+
+## Handoff (after 7f2 closed)
+
+**What is real now:** the world header rows and `setBG` ids (checked against vanilla's loader: 44 rows), the day rate (snapshot v12,
+checked by the sweep), the wind, the cloud values and the local player's six zone bits (fed from the held dump to the layer each tick).
+
+**What is still a stand-in:** the scene (beach, glowshroom, tile counts: the scan is not ported), shimmer, fog, mouse-text colour, the old
+worlds' `setBG`, the menu and camera values, the sky's `processCloudAlpha` (7f7a). The table is in "7f2 closing status".
+
+**What 7f3 needs:** the underground and underworld sprite draws. The sheet ids and columns come from the world (the header rows and `setBG`
+ids: real). Before wiring them, check by grep of the 7f3 draw code which of the open inputs it reads (the scene zones and counts are the
+likely ones; the day rate, wind and clouds are real now). If a 7f3 draw reads the scene, the scan port (above) comes first.
+
+**Commit:** local only, explicit paths (`snapshot.rs`, `SimHost.cs`, `SimSnapshotSweep.cs`, `DrawRecordProbe.cs`, `background.rs`,
+`main.rs`, `trs_world/examples/header_check.rs`, this plan). Nothing pushed.

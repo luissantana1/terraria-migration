@@ -163,6 +163,7 @@ internal sealed class DrawProbeGame : Main
 			else if (Environment.GetEnvironmentVariable("NPC_SWEEP_ALL") != null) ProbeNpcSweepAll();
 			else if (Environment.GetEnvironmentVariable("PROJ_SWEEP_ALL") != null) ProbeProjSweepAll();
 			else if (Environment.GetEnvironmentVariable("BG_SWEEP_ALL") != null) ProbeBgSweepAll();
+			else if (Environment.GetEnvironmentVariable("HEADER_DUMP") != null) ProbeHeaderDump();
 			else Probe();
 			Console.WriteLine("[draw-probe] done");
 		}
@@ -1021,6 +1022,61 @@ internal sealed class DrawProbeGame : Main
 	private void BgEndIfOpen()
 	{
 		if (BgBeginCalled != null && (bool)BgBeginCalled.GetValue(spriteBatch)) spriteBatch.End();
+	}
+
+	// Plan 69 (7f2): the world header rows of .wld files as vanilla's loader reads them (WorldFile.LoadFileFormatHeader and
+	// LoadHeader, which runs LoadWorldFlags with the setBG calls). Prints `[header] <file> <key>=<value>` lines for the Rust
+	// check (trs_world/examples/header_check.rs). HEADER_DUMP names the files, separated by ';'. Nothing else is set up.
+	private void ProbeHeaderDump()
+	{
+		foreach (string path in Environment.GetEnvironmentVariable("HEADER_DUMP").Split(';'))
+		{
+			if (path.Length == 0) continue;
+			string name = Path.GetFileName(path);
+			Main.ActiveWorldFileData = new WorldFileData(path, false);
+			using (var reader = new BinaryReader(File.OpenRead(path)))
+			{
+				reader.BaseStream.Position = 0L;
+				int version = reader.ReadInt32();
+				reader.BaseStream.Position = 0L;
+				if (!WorldFile.LoadFileFormatHeader(reader, out bool[] importance, out int[] positions)) throw new InvalidDataException("bad section pointers: " + name);
+				// WorldFile.LoadHeader (WorldFile.cs 1978-2005) in its order, without its WorldGen.clearWorld() call: clearWorld
+				// touches the world's managers (particles, pings, town rooms), which this headless probe does not set up.
+				// LoadWorldFlags, which holds the header rows and the setBG calls, is vanilla's.
+				Main.worldName = reader.ReadString();
+				if (version >= 179)
+				{
+					string seed = version != 179 ? reader.ReadString() : reader.ReadInt32().ToString();
+					Main.ActiveWorldFileData.SetSeed(seed);
+					Main.ActiveWorldFileData.WorldGeneratorVersion = reader.ReadUInt64();
+				}
+				Main.ActiveWorldFileData.UniqueId = version >= 181 ? new Guid(reader.ReadBytes(16)) : Guid.NewGuid();
+				Main.ActiveWorldFileData.WorldId = reader.ReadInt32();
+				Main.leftWorld = reader.ReadInt32();
+				Main.rightWorld = reader.ReadInt32();
+				Main.topWorld = reader.ReadInt32();
+				Main.bottomWorld = reader.ReadInt32();
+				Main.maxTilesY = reader.ReadInt32();
+				Main.maxTilesX = reader.ReadInt32();
+				// LoadWorldFlags ends with Main.UpdateTimeRate, which reads the creative powers: vanilla's own registration.
+				Terraria.GameContent.Creative.CreativePowerManager.Initialize();
+				WorldFile.LoadWorldFlags(reader, version);
+			}
+			void Line(string key, object value) => Console.WriteLine("[header] " + name + " " + key + "=" + value);
+			Line("worldID", Main.worldID);
+			Line("moonType", Main.moonType);
+			Line("treeX", Main.treeX[0] + "," + Main.treeX[1] + "," + Main.treeX[2]);
+			Line("treeStyle", Main.treeStyle[0] + "," + Main.treeStyle[1] + "," + Main.treeStyle[2] + "," + Main.treeStyle[3]);
+			Line("caveBackX", Main.caveBackX[0] + "," + Main.caveBackX[1] + "," + Main.caveBackX[2]);
+			Line("caveBackStyle", Main.caveBackStyle[0] + "," + Main.caveBackStyle[1] + "," + Main.caveBackStyle[2] + "," + Main.caveBackStyle[3]);
+			Line("iceBackStyle", Main.iceBackStyle);
+			Line("jungleBackStyle", Main.jungleBackStyle);
+			Line("hellBackStyle", Main.hellBackStyle);
+			// setBG(bg, style) stores the style in one WorldGen field per bg (WorldGen.cs 7176-7600, the direct `= style;` cases).
+			int[] setBg = { WorldGen.treeBG1, WorldGen.corruptBG, WorldGen.jungleBG, WorldGen.snowBG, WorldGen.hallowBG, WorldGen.crimsonBG,
+				WorldGen.desertBG, WorldGen.oceanBG, WorldGen.mushroomBG, WorldGen.underworldBG, WorldGen.treeBG2, WorldGen.treeBG3, WorldGen.treeBG4 };
+			for (int i = 0; i < setBg.Length; i++) Line("setBG" + i, setBg[i]);
+		}
 	}
 
 	private void ProbeBgSweepAll()

@@ -176,6 +176,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     if let (Some(b), Some(v)) = (bg.as_mut(), world.as_ref()) {
         b.set_world(&v.world);
     }
+    // The held snapshot the background reads each tick (plan 69, 7f2): only when a dump is named, as the other layers.
+    let bg_held = bg.as_ref().and_then(|_| env("TRS_SNAPSHOT_DUMP").filter(|p| !p.is_empty())).map(|_| trs_client::entities::source_snapshot());
     let proj_rows = projs.as_ref().is_some_and(|p| p.has_rows());
     let entities: Vec<_> = entities.into_iter().filter(|e| !(npc_rows && e.kind == Kind::Npc) && !(proj_rows && e.kind == Kind::Projectile)).collect();
     let entity_alpha = env("TRS_ENTITY_ALPHA").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.5);
@@ -238,6 +240,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 p.advance(elapsed);
             }
             if let Some(b) = &mut bg {
+                if let Some(snap) = &bg_held {
+                    b.feed_snapshot(snap, 0);
+                }
                 b.advance(v, (dw, dh), elapsed);
             }
             if let Some(n) = &mut npcs {

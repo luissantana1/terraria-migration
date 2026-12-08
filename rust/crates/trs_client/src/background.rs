@@ -20,6 +20,10 @@ use trs_present::bg_layers::{draw_background_layers, LayerEnv};
 use trs_present::bg_state::{self, BgState, BgWorld, DesertSets, Scene, Screen};
 use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, SheetSizes, SurfaceEnv, SurfaceGeo, SurfaceIds};
 use trs_present::bg_world::WorldBgIds;
+use terraria_rs::sim::snapshot::{
+    Snapshot, SNAP_PLAYER, SNAP_STATUS_ZONE_CORRUPT, SNAP_STATUS_ZONE_CRIMSON, SNAP_STATUS_ZONE_DESERT, SNAP_STATUS_ZONE_HALLOW,
+    SNAP_STATUS_ZONE_JUNGLE, SNAP_STATUS_ZONE_SNOW,
+};
 use trs_world::rng::UnifiedRandom;
 use trs_world::World;
 
@@ -98,6 +102,30 @@ impl BgInputs {
             desert: ids.desert_sets(),
             ids: ids.surface_ids(),
             ..BgInputs::default()
+        }
+    }
+}
+
+impl BgInputs {
+    /// Feeds the held snapshot into the inputs (plan 69, 7f2; the held dump of `TRS_SNAPSHOT_DUMP`, as the NPC and projectile
+    /// layers read it): `Main.dayRate` (version 12), `Main.windSpeedCurrent` and `Main.cloudBGActive` (the world part),
+    /// and the six zone bits of the local player's row (slot `local`, the client's `my_player`). The player's zones are
+    /// taken as the scene's zone flags; the scene scan (beach, glowshroom, tile counts) is still the stand-in.
+    /// The sky's `cloud_alpha` and `SkyManager.ProcessCloudAlpha` are not set here (the view and 7f7a).
+    pub fn feed_snapshot(&mut self, snap: &Snapshot, local: u8) {
+        let w = &snap.world;
+        self.day_rate = w.day_rate;
+        self.wind_speed_current = w.wind_speed;
+        self.cloud_bg_active = w.cloud_bg_active;
+        if let Some(row) = snap.entities.iter().find(|e| e.kind == SNAP_PLAYER && e.index == local as i32) {
+            let s = row.status;
+            let scene = &mut self.scene;
+            scene.zone_snow = s & SNAP_STATUS_ZONE_SNOW != 0;
+            scene.zone_hallow = s & SNAP_STATUS_ZONE_HALLOW != 0;
+            scene.zone_corrupt = s & SNAP_STATUS_ZONE_CORRUPT != 0;
+            scene.zone_crimson = s & SNAP_STATUS_ZONE_CRIMSON != 0;
+            scene.zone_jungle = s & SNAP_STATUS_ZONE_JUNGLE != 0;
+            scene.zone_desert = s & SNAP_STATUS_ZONE_DESERT != 0;
         }
     }
 }
@@ -234,6 +262,11 @@ impl Background {
         true
     }
 
+    /// Feeds the held snapshot into the inputs (plan 69, 7f2; the held dump of `TRS_SNAPSHOT_DUMP`, see [`BgInputs::feed_snapshot`]).
+    pub fn feed_snapshot(&mut self, snap: &Snapshot, local: u8) {
+        self.inputs.feed_snapshot(snap, local);
+    }
+
     fn with_missing(mut self, missing: usize) -> Self {
         self.missing_sheets = missing;
         self
@@ -332,6 +365,25 @@ impl Background {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_held_snapshot_feeds_the_day_rate_wind_clouds_and_the_local_zones() {
+        use terraria_rs::sim::snapshot::{EntitySnap, Snapshot, WorldSnap, SNAP_PLAYER, SNAP_STATUS_ZONE_DESERT, SNAP_STATUS_ZONE_SNOW};
+        let snap = Snapshot {
+            world: WorldSnap { day_rate: 3, wind_speed: 0.25, cloud_bg_active: 1.5, ..WorldSnap::default() },
+            entities: vec![
+                EntitySnap { kind: SNAP_PLAYER, index: 1, status: SNAP_STATUS_ZONE_SNOW, ..EntitySnap::default() },
+                EntitySnap { kind: SNAP_PLAYER, index: 0, status: SNAP_STATUS_ZONE_SNOW | SNAP_STATUS_ZONE_DESERT, ..EntitySnap::default() },
+            ],
+            ..Snapshot::default()
+        };
+        let mut i = BgInputs::default();
+        assert_eq!(i.day_rate, 1, "no snapshot: vanilla's default day rate stays");
+        i.feed_snapshot(&snap, 0);
+        assert_eq!((i.day_rate, i.wind_speed_current, i.cloud_bg_active), (3, 0.25, 1.5));
+        assert!(i.scene.zone_snow && i.scene.zone_desert && !i.scene.zone_jungle && !i.scene.zone_corrupt);
+        assert!(!i.scene.zone_beach && !i.scene.zone_glowshroom, "the scene scan is still a stand-in");
+    }
+
     use super::*;
     use trs_world::World;
 
