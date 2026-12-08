@@ -4600,3 +4600,104 @@ waits for the quiet machine).
   600, 632, 642, 651; 933, 1049, 1100; 350/351, 601, the client's `Main.DiscoR/G/B` clock (now also the string dye 27), the
   `DespawnItemIcon`, `TryPetting`, money-trough, void-lens and golf interactions.
 - **Not done here:** 7d5b (waits for the user), no client run.
+
+## 7d5a follow-up status (2026-12-08): the user's four decisions: 1062 PASS
+
+The user answered the four questions of "Handoff (after 7d5a)" on 2026-12-08:
+1. **Zero-size source rectangles: "Ignore scale there".** `tools/proj-sweep-compare.py` skips the `scale` field of a draw
+   whose vanilla source rectangle has zero width or zero height (`zero_extent`); the source rectangle and every other field
+   are still compared (`VALIDATION_RULES.md`, "What is not compared"). The NPC comparer (`tools/npc-draw-compare.py`,
+   `npc-sweep-compare.py`) is unchanged: the NPC sweep never met a zero-extent source. **Proof:** the new comparer on the old
+   port output `proj-port-e5.jsonl` (x1/x2) gives a status file byte-identical to `proj-status-e5.json` (the six yoyos were
+   routed there); with the six unrouted (`f1`), the old comparer gives 1034 PASS + 6 DRAW (541, 545, 546, 551, 560, 564:
+   draw mismatches 1, 1, 1, 1, 1, 2) and the new one 1040 PASS; old vs new on `f1` differ in exactly those six types
+   (DRAW -> PASS), `e5` vs `f1` in exactly those six (NO_PORT_PATH -> PASS). `DRAW_PORTED_EXCEPT` loses 28456.
+2. **383: "Yes, keep a copy".** `ProjEnv::draw_local_ai` (`Option<&Cell<[f32; 2]>>`): 383's chain (Main.cs 29678-29717)
+   reads the copy, updates it as vanilla (`ai[0]` 0: `(0 - v + l) / 2`; else `(v + 4l) / 5`), writes it back and bends the
+   links toward it. The client (`Projs::draw_local_ai`) keeps one per slot with its type, seeded from the snapshot row's
+   `localAI[1..2]` when the slot's projectile appears (a new slot or another type), as the NPC layer's frame state; the
+   sweep passes `None` (each state starts from the probe's row). The simulation never writes these (only the draw does).
+   One guard: a zero copy makes vanilla's link loop step by NaN forever; the port stops there. `VALIDATION_RULES.md`: a row in
+   the game-design decisions. Unit test `anchor_383_keeps_its_draw_local_ai`. 383 PASS (4 states, 1,098-2,908 links each).
+3. **Whips, 917, 927: "Yes, extend the probe".**
+   - **Recorder.** `tools/rewriter` `IsDrawRecordMethod` adds `DrawWhip`, `DrawWhip_*` (the 16 helpers DrawWhip calls,
+     Main.cs 36996-37855) and the two `DrawProj_*` methods `DrawProjDirect` calls for them, `DrawProj_PiercingStarlight` (927)
+     and `DrawProj_CoolWhipMinion` (917); no other `DrawProj_*` (they would add sprites to already-passing types). Dry run on
+     `build-host/refs.rsp`: 26 edits, 0 manual; applied to `host/` (gitignored); a second run: 0 edits. `build-host.sh`,
+     `build-draw-probe.sh`, `build-server.sh`: errors 0.
+   - **Probe.** `DrawRecordProbe.cs`: every `[draw-state] proj` line prints the owner's held type, its sample's
+     `useAnimation`, `itemAnimation`, `itemAnimationMax`, `whipRangeMultiplier`, `miscCounter`; the 18 whips get two more
+     states with a fresh `Player` holding the whip (the first item whose sample shoots the type; `itemAnimationMax` = its
+     `useAnimation`, `itemAnimation` half, `whipRangeMultiplier` 1, `miscCounter` 123): `sw` (`ai` 20, 0.8, 0; facing 1)
+     and `sx` (`ai` 45, -0.6, 0; facing -1: the late swing, `num6 > 0`), velocity (4, -1), white light, `localAI[1]` 2.
+     **New vanilla runs `y1`/`y2`**: logs and records identical; 4,580 states (1,136 x 4 + 18 x 2), THROWS as before (456,
+     908, 995). Against `x1`: records identical (ignoring `seq`) except the 116 marks of the 20 target types (841, 847-849,
+     912-915, 917, 927, 952, 1028-1035, 1104). **Re-baseline:** the unchanged port (HEAD 07e0cee) on `y1`/`y2`:
+     `V1=y1 V2=y2 proj-check.sh fu4`: **1042 PASS**, status identical to `fu3` on x1/x2 (1034 before this follow-up plus the
+     8 types of decisions 1, 2 and 4).
+   - **Snapshot version 11.** `PlayerSnap::misc_counter` (`miscCounter`, read by `DrawWhip_RainbowWhip` as
+     `miscCounterNormalized`); C# `NativePlayerSnap.MiscCounter`, `SimHost.SnapVersion` 11. Every other owner field the whips
+     read was already in v10 (7d2 packed `itemAnimationMax`, the sample's `useAnimation`, `whipRangeMultiplier`,
+     `GetArmPosition()`). Sweep on an oracle copy (slot 1, `NPC_LIVE=1 PROJECTILE_LIVE=1 SIM_LIVE=1 SIM_EFFECTS=1
+     SIM_SNAPSHOT_SWEEP=1 PROJECTILE_AI_CENSUS=1`, The_Dope_Base, 600 ticks, `reports/run-server-135131.log`, `[run-config]
+     build=129a3188b4bb ... slot=1 NPC_LIVE=1 PROJECTILE_LIVE=1 SIM_LIVE=1 SIM_EFFECTS=1`): `layout ok: ... player=145/145
+     version=11`; `snapshot sweep: ticks 718, rows 34594, trail rows 2117 (projectile 2117), trail points 38980, player rows
+     599, mismatches 0`; `unhandled=0` (the `[PROJECTILE] MISMATCH tick -1 Kill type=1080` line is the known pre-existing one).
+   - **Port** (`trs_present::proj_draw_whips`, new): `GetWhipSettings`, `FillWhipControlPoints`, `DrawWhip` (the string and
+     its colours) and its helpers (`SlimeWhip`, `GenericWhip`, `FlowerWhip`, `Constellation` with `DrawPrettyStarSparkle`,
+     `MoonLordWhip`, `MeteorWhip`, `EelWhip` with `Glow_358`, `BoneWhip`, `CoolWhip`/`FireWhip` through `GetAlpha`,
+     `RainbowWhip`, `ThornWhip`, `WhipSword`, `WhipMace`, `WhipScythe`, `WhipBland`), 917 and 927 (`_drawRand` seeded with
+     `(int)localAI[0]` per draw, as vanilla: deterministic, no stream of the client's). Called from `proj_draw_early` at
+     28578, 28782, 28787 (terminal). `ProjOwner::misc_counter`; `ProjOwner::default().held_use_animation` is 100 (a fresh
+     Player's empty hand: `ContentSamples.ItemsByType[0].useAnimation`, as the probe prints). The fresh-owner states (s0-sa)
+     draw NaN control points on both sides and match. All 20 PASS.
+4. **1091: "Yes, read them".** `trs_world::wld` reads the rest of `LoadWorldFlags` after `rockLayer` for version 323+
+   (WorldFile.cs 2099-2541 with `BannerSystem.Load`, `DD2Event.Load`, `TreeTopsInfo.Load` (at most 13 read),
+   `ExtraSpawnPointManager.Read`, the manifest string) and checks the header ends at section 1, as `LoadWorld_Version2`;
+   `World::more_lightning_seed` / `no_lightning_seed`. Both saves' copies (version >= 323) parse to the header's end (test
+   `saves_parse_to_the_end_of_the_header`); a built v326 header for each flag pair, a one-byte-long header (corrupt) and a
+   v322 file (flags false) are tested. The client passes them as `ProjEnv::more_lightning_seed` / `no_lightning_seed`;
+   `GetLightningColor` is ported in full (1117, 1122, 1091 green with both flags). 1091 PASS (the probe's world has neither
+   flag: the green branch is covered by a unit test).
+
+| Check | Result |
+|---|---|
+| Sweep | `V1=x1 V2=x2`: `f1` 1040 (decision 1), `fu2` 1041 (1091), `fu3` 1042 (383); `V1=y1 V2=y2`: `fu4` 1042 (re-baseline), **`fu5`: types 1136; PASS 1062, DRAW 0, NO_PORT_PATH 74, THROWS 3, UNSTABLE 0**; the passing list only grows |
+| Passing list | grows by 28: 383, 541, 545, 546, 551, 560, 564, 841, 847, 848, 849, 912, 913, 914, 915, 917, 927, 952, 1028-1035, 1091, 1104 |
+| Tests | `cargo test --release -q -p trs_present -p trs_client -p trs_world`: 204, 27 and 49 passed; `-p terraria_rs`: 1539 passed |
+| NPC sweep (`V1=j1 V2=j2 check.sh fu5`) | 685 PASS, unchanged |
+| Flag-off `world_snapshot` (2145,274 960x540 1 12:00) | `cmp` with `base.png`: identical (fu1, fu2, fu3, fu5) |
+| Generators | `gen-proj-draw-tables.py --check` (45 unported draw cases), `gen-proj-ported-draw.py --check` (1061 types), `gen-proj-trail-readers.py --check`, `gen-npc-trail-readers.py --check`: up to date |
+| Builds | rewriter, `build-host.sh`, `build-draw-probe.sh`, `build-server.sh`: errors 0 |
+
+**Limits.** The whip states have one holding owner per whip at two swing points; the owner is a fresh Player at the origin
+(no mount, uniform light), so per-tile light along the whip and `Lighting.GetColor(point, color)` in a world are compared
+as the uniform value. 1035's `ai[2] >= 10` branch (the extra whips) and 927's display-doll branch are ported but not swept.
+No client run (the play test waits for the quiet machine). Note: the NPC check label `f1` reused an old scratch label
+(`compare-f1.txt` of 2026-12-07 overwritten; scratch only).
+
+## Handoff (after the 7d5a follow-up)
+
+- **Numbers.** Projectile sweep **1062 PASS** of 1,136 (status `fu5`, vanilla **`y1`/`y2`**, copied to
+  `tools/proj-sweep-status.json`), DRAW 0, NO_PORT_PATH 74, THROWS 3, UNSTABLE 0. NPC sweep 685 PASS. Flag-off snapshot
+  identical. Client draw list 1061 types. Snapshot **version 11**. **Use `V1=y1 V2=y2 reports/tmp-7c/bin/proj-check.sh
+  <label>`** from now on (`x1`/`x2` lack the whip states and the owner's whip fields).
+- **Census** (`tools/gen-proj-port-status.py reports/tmp-7c/probe-sweep/proj-sweep-y1.log --status tools/proj-sweep-status.json`):
+  1062 generic types (all PASS), 4 with only a GetAlpha case (350, 351, 601, 602), 70 with a draw case; 45 unported draw
+  cases.
+
+  | Sub-step | First draw case | Any case in it | Cases left (source) |
+  |---|---|---|---|
+  | 7d3a | 5 | 5 | 4 |
+  | 7d3b | 10 | 10 | 4 |
+  | 7d3c | 10 | 10 | 8 |
+  | 7d4 | 1 (1049) | 3 | 1 |
+  | 7d5a | 15 | 15 | 7: the vertex-strip trails 28705, 28709, 28713, 28755, 28759, 28763, 28767 (34, 16, 121-126, 597, 1120, 106, 933/1100, 79, 946: 7g) |
+  | 7d5b | 16 | 16 | 8 |
+  | 7d6 | 13 | 13 | 13 |
+- **Decisions recorded:** the four of 2026-12-08 above; `VALIDATION_RULES.md`: the 383 copy (game-design decisions) and
+  the zero-extent scale ("What is not compared").
+- **Still open:** the vertex strips (7g); 7d5b's 16 types; 7d6's 13; earlier: the 10 of 7d3c, 537, 456, 656/657, 535, 644,
+  764, 856, 857, 908; 460, 600, 632, 642, 651; 1049; 350/351, 601, 602; the client's `Main.DiscoR/G/B` clock; the
+  `DespawnItemIcon`, `TryPetting`, money-trough, void-lens and golf interactions.
+- **Not done here:** 7d5b (waits for the user), no client run.
