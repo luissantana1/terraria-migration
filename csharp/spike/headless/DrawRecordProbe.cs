@@ -1494,6 +1494,63 @@ internal sealed class DrawProbeGame : Main
 		}
 		states.Add(new KeyValuePair<string, Action<Player>>("magi", p => { p.neck = 11; p.armor[1].SetDefaults(ItemID.CopperChainmail); }));
 		states.Add(new KeyValuePair<string, Action<Player>>("magiNoBody", p => { p.neck = 11; }));
+		// Plan 69 (7e4-e2), appended after the magi states (earlier labels and seeds unchanged):
+		// (a) Chippy's headband (face 23, drawn from 01_3) with a shadow history: the count of advanced shadows, the miscCounter,
+		// the direction and the gravity direction, and Main.windSpeedCurrent (set per state; only these states read it).
+		int[] bandCounts = { 0, 1, 2, 5, 12, 31 };
+		float[] bandWinds = { -0.7f, 0f, 0.4f };
+		int[] bandMisc = { 3, 40 };
+		for (int bc = 0; bc < bandCounts.Length; bc++)
+		for (int bw = 0; bw < bandWinds.Length; bw++)
+		for (int bm = 0; bm < bandMisc.Length; bm++)
+		for (int bd = 0; bd < 2; bd++)
+		for (int bg = 0; bg < 2; bg++)
+		{
+			int cc = bandCounts[bc]; float ww = bandWinds[bw]; int mm = bandMisc[bm]; int dd = bd == 0 ? 1 : -1; float gg = bg == 0 ? 1f : -1f;
+			string bl = "band_c" + cc + "_w" + bw + "_m" + mm + "_d" + (dd > 0 ? "p" : "n") + "_g" + (gg > 0 ? "p" : "n");
+			states.Add(new KeyValuePair<string, Action<Player>>(bl, p =>
+			{
+				p.face = 23; p.miscCounter = mm; p.direction = dd; p.gravDir = gg;
+				for (int i = 0; i < cc; i++) { p.position = new Vector2(6400f + 3f * i + (i % 3) * 0.75f, 4800f + (i % 5) * 1.5f); p.UpdateAdvancedShadows(); }
+				p.position = new Vector2(6400f + 2f * cc, 4800f - cc * 0.5f);
+				Terraria.Main.windSpeedCurrent = ww;
+			}));
+		}
+		// (b) The horn (item 4563), the halo (item 1987), with and without a dye in the accessory's dye slot (dye[3]).
+		states.Add(new KeyValuePair<string, Action<Player>>("horn", p => { p.armor[3].SetDefaults(4563); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("horn_dye", p => { p.armor[3].SetDefaults(4563); p.dye[3] = new Item(); p.dye[3].SetDefaults(ItemID.RedDye); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("halo", p => { p.armor[3].SetDefaults(1987); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("halo_dye", p => { p.armor[3].SetDefaults(1987); p.dye[3] = new Item(); p.dye[3].SetDefaults(ItemID.RedDye); }));
+		// (c) The neck accessories (neckSlot 1..14, 20_NeckAcc), each with a dye.
+		for (int nn = 1; nn < 15; nn++)
+		{
+			int nk = nn;
+			Item neckItem = ContentSamples.ItemsByType.Values.FirstOrDefault(i => i.neckSlot == nk);
+			if (neckItem == null) continue;
+			int neckType = neckItem.type;
+			states.Add(new KeyValuePair<string, Action<Player>>("neck" + nk, p => { p.armor[3].SetDefaults(neckType); }));
+			states.Add(new KeyValuePair<string, Action<Player>>("neck" + nk + "_dye", p => { p.armor[3].SetDefaults(neckType); p.dye[3] = new Item(); p.dye[3].SetDefaults(ItemID.RedDye); }));
+		}
+		// (d) The face accessories by faceSlot (the face, the mask or the flower by the layer sets), each with a dye.
+		for (int ff = 1; ff < 24; ff++)
+		{
+			int fk = ff;
+			Item faceItem = ContentSamples.ItemsByType.Values.FirstOrDefault(i => i.faceSlot == fk);
+			if (faceItem == null) continue;
+			int faceType = faceItem.type;
+			states.Add(new KeyValuePair<string, Action<Player>>("faceItem" + fk + "_dye", p => { p.armor[3].SetDefaults(faceType); p.dye[3] = new Item(); p.dye[3].SetDefaults(ItemID.RedDye); }));
+		}
+		// (e) A helmet dye (dye[0]) on the head states' helmets, and face masks under the head layer (flag5 of 21_Head).
+		int[] underHead = { 26, 51, 289, 81, 92, 106, 291, 10, 12, 178, 198, 267, 279, 160, 52, 53, 71, 55, 166, 167, 278, 203 };
+		foreach (int hh in underHead)
+		{
+			int hk = hh;
+			Item helm = ContentSamples.ItemsByType.Values.FirstOrDefault(i => i.headSlot == hk - 1);
+			if (helm == null) continue;
+			int helmType = helm.type;
+			states.Add(new KeyValuePair<string, Action<Player>>("mhead" + hk, p => { p.armor[0].SetDefaults(helmType); p.faceMask = 1; }));
+			states.Add(new KeyValuePair<string, Action<Player>>("mheadDye" + hk, p => { p.armor[0].SetDefaults(helmType); p.dye[0] = new Item(); p.dye[0].SetDefaults(ItemID.RedDye); p.faceMask = 1; }));
+		}
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
@@ -1703,6 +1760,11 @@ internal sealed class DrawProbeGame : Main
 					+ " tvLanternUp=" + (Terraria.GameContent.Events.LanternNight.LanternsUp ? 1 : 0) + " tvPartyUp=" + (Terraria.GameContent.Events.BirthdayParty.PartyIsUp ? 1 : 0)
 					+ " faceMask=" + p.faceMask + " faceFlower=" + p.faceFlower + " neck=" + p.neck + " hasUnicornHorn=" + (p.hasUnicornHorn ? 1 : 0) + " hasAngelHalo=" + (p.hasAngelHalo ? 1 : 0)
 					+ " itemFlamePosBits=" + string.Join(",", new int[] {BitConverter.SingleToInt32Bits(p.itemFlamePos[0].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[0].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[1].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[1].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[2].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[2].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[3].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[3].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[4].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[4].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[5].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[5].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[6].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[6].Y)})
+					+ " advShadowCount=" + p.availableAdvancedShadowsCount + " advShadowPosBits=" + string.Join(",", new int[] {(p.availableAdvancedShadowsCount > 0 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(0).Position.X) : 0), (p.availableAdvancedShadowsCount > 0 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(0).Position.Y) : 0), (p.availableAdvancedShadowsCount > 1 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(1).Position.X) : 0), (p.availableAdvancedShadowsCount > 1 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(1).Position.Y) : 0), (p.availableAdvancedShadowsCount > 2 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(2).Position.X) : 0), (p.availableAdvancedShadowsCount > 2 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(2).Position.Y) : 0), (p.availableAdvancedShadowsCount > 3 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(3).Position.X) : 0), (p.availableAdvancedShadowsCount > 3 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(3).Position.Y) : 0), (p.availableAdvancedShadowsCount > 4 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(4).Position.X) : 0), (p.availableAdvancedShadowsCount > 4 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(4).Position.Y) : 0), (p.availableAdvancedShadowsCount > 5 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(5).Position.X) : 0), (p.availableAdvancedShadowsCount > 5 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(5).Position.Y) : 0), (p.availableAdvancedShadowsCount > 6 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(6).Position.X) : 0), (p.availableAdvancedShadowsCount > 6 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(6).Position.Y) : 0), (p.availableAdvancedShadowsCount > 7 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(7).Position.X) : 0), (p.availableAdvancedShadowsCount > 7 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(7).Position.Y) : 0), (p.availableAdvancedShadowsCount > 8 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(8).Position.X) : 0), (p.availableAdvancedShadowsCount > 8 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(8).Position.Y) : 0), (p.availableAdvancedShadowsCount > 9 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(9).Position.X) : 0), (p.availableAdvancedShadowsCount > 9 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(9).Position.Y) : 0), (p.availableAdvancedShadowsCount > 10 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(10).Position.X) : 0), (p.availableAdvancedShadowsCount > 10 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(10).Position.Y) : 0), (p.availableAdvancedShadowsCount > 11 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(11).Position.X) : 0), (p.availableAdvancedShadowsCount > 11 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(11).Position.Y) : 0), (p.availableAdvancedShadowsCount > 12 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(12).Position.X) : 0), (p.availableAdvancedShadowsCount > 12 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(12).Position.Y) : 0), (p.availableAdvancedShadowsCount > 13 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(13).Position.X) : 0), (p.availableAdvancedShadowsCount > 13 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(13).Position.Y) : 0), (p.availableAdvancedShadowsCount > 14 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(14).Position.X) : 0), (p.availableAdvancedShadowsCount > 14 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(14).Position.Y) : 0), (p.availableAdvancedShadowsCount > 15 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(15).Position.X) : 0), (p.availableAdvancedShadowsCount > 15 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(15).Position.Y) : 0), (p.availableAdvancedShadowsCount > 16 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(16).Position.X) : 0), (p.availableAdvancedShadowsCount > 16 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(16).Position.Y) : 0), (p.availableAdvancedShadowsCount > 17 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(17).Position.X) : 0), (p.availableAdvancedShadowsCount > 17 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(17).Position.Y) : 0), (p.availableAdvancedShadowsCount > 18 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(18).Position.X) : 0), (p.availableAdvancedShadowsCount > 18 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(18).Position.Y) : 0), (p.availableAdvancedShadowsCount > 19 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(19).Position.X) : 0), (p.availableAdvancedShadowsCount > 19 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(19).Position.Y) : 0), (p.availableAdvancedShadowsCount > 20 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(20).Position.X) : 0), (p.availableAdvancedShadowsCount > 20 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(20).Position.Y) : 0), (p.availableAdvancedShadowsCount > 21 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(21).Position.X) : 0), (p.availableAdvancedShadowsCount > 21 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(21).Position.Y) : 0), (p.availableAdvancedShadowsCount > 22 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(22).Position.X) : 0), (p.availableAdvancedShadowsCount > 22 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(22).Position.Y) : 0), (p.availableAdvancedShadowsCount > 23 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(23).Position.X) : 0), (p.availableAdvancedShadowsCount > 23 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(23).Position.Y) : 0), (p.availableAdvancedShadowsCount > 24 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(24).Position.X) : 0), (p.availableAdvancedShadowsCount > 24 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(24).Position.Y) : 0), (p.availableAdvancedShadowsCount > 25 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(25).Position.X) : 0), (p.availableAdvancedShadowsCount > 25 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(25).Position.Y) : 0), (p.availableAdvancedShadowsCount > 26 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(26).Position.X) : 0), (p.availableAdvancedShadowsCount > 26 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(26).Position.Y) : 0), (p.availableAdvancedShadowsCount > 27 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(27).Position.X) : 0), (p.availableAdvancedShadowsCount > 27 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(27).Position.Y) : 0), (p.availableAdvancedShadowsCount > 28 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(28).Position.X) : 0), (p.availableAdvancedShadowsCount > 28 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(28).Position.Y) : 0), (p.availableAdvancedShadowsCount > 29 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(29).Position.X) : 0), (p.availableAdvancedShadowsCount > 29 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(29).Position.Y) : 0), (p.availableAdvancedShadowsCount > 30 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(30).Position.X) : 0), (p.availableAdvancedShadowsCount > 30 ? BitConverter.SingleToInt32Bits(p.GetAdvancedShadow(30).Position.Y) : 0)})
+					+ " cHead=" + p.cHead + " cFace=" + p.cFace + " cFaceHead=" + p.cFaceHead + " cFaceMask=" + p.cFaceMask + " cFaceFlower=" + p.cFaceFlower
+					+ " cNeck=" + p.cNeck + " cUnicornHorn=" + p.cUnicornHorn + " cAngelHalo=" + p.cAngelHalo
+					+ " windBits=" + BitConverter.SingleToInt32Bits(Terraria.Main.windSpeedCurrent)
+					+ " playerPosBits0=" + BitConverter.SingleToInt32Bits(p.position.X) + " playerPosBits1=" + BitConverter.SingleToInt32Bits(p.position.Y)
 					+ " headRotationBits=" + BitConverter.SingleToInt32Bits(p.headRotation).ToString("x8", ic)
 					+ " eyeFrame=" + p.eyeHelper.EyeFrameToShow
 					+ " yoraiz0rDarkness=" + (p.yoraiz0rDarkness ? 1 : 0)

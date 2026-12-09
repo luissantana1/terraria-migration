@@ -117,6 +117,17 @@ pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(
         neck: p.neck,
         has_unicorn_horn: p.has_unicorn_horn != 0,
         has_angel_halo: p.has_angel_halo != 0,
+        player_position: p.position,
+        adv_shadow_count: p.adv_shadow_count,
+        adv_shadow_pos: p.adv_shadow_pos,
+        c_head: p.c_head,
+        c_face: p.c_face,
+        c_face_head: p.c_face_head,
+        c_face_mask: p.c_face_mask,
+        c_face_flower: p.c_face_flower,
+        c_neck: p.c_neck,
+        c_unicorn_horn: p.c_unicorn_horn,
+        c_angel_halo: p.c_angel_halo,
     };
     let mut b = BodyDraw::from_setup(&input, &front, &colours, &raw);
     run_body_layers(&mut b, env);

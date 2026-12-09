@@ -86,6 +86,18 @@ fn flame_pos(m: &Kv) -> [[f32; 2]; 7] {
     out
 }
 
+/// `advShadowPosBits`: the 62 float bits of `GetAdvancedShadow(k).Position` (x, y for k = 0..30).
+fn adv_shadow_pos(m: &Kv) -> [[f32; 2]; 31] {
+    let v = m.get("advShadowPosBits").expect("advShadowPosBits missing");
+    let bits: Vec<u32> = v.split(',').map(|x| x.parse::<i32>().expect("shadow bits") as u32).collect();
+    assert!(bits.len() == 62, "advShadowPosBits needs 62 values");
+    let mut out = [[0f32; 2]; 31];
+    for i in 0..31 {
+        out[i] = [f32::from_bits(bits[2 * i]), f32::from_bits(bits[2 * i + 1])];
+    }
+    out
+}
+
 /// Builds the port's input from the `[draw-input]` key/values (and the probe's fixed BoringSetup arguments).
 fn build_input(m: &Kv) -> PlayerDrawInput {
     PlayerDrawInput {
@@ -746,6 +758,17 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         neck: int(draw, "neck"),
         has_unicorn_horn: flag(draw, "hasUnicornHorn"),
         has_angel_halo: flag(draw, "hasAngelHalo"),
+        player_position: [f32::from_bits(int(draw, "playerPosBits0") as u32), f32::from_bits(int(draw, "playerPosBits1") as u32)],
+        adv_shadow_count: int(draw, "advShadowCount"),
+        adv_shadow_pos: adv_shadow_pos(draw),
+        c_head: int(draw, "cHead"),
+        c_face: int(draw, "cFace"),
+        c_face_head: int(draw, "cFaceHead"),
+        c_face_mask: int(draw, "cFaceMask"),
+        c_face_flower: int(draw, "cFaceFlower"),
+        c_neck: int(draw, "cNeck"),
+        c_unicorn_horn: int(draw, "cUnicornHorn"),
+        c_angel_halo: int(draw, "cAngelHalo"),
     };
     // The probe's `rand = new UnifiedRandom(seed)` of this state (DrawRecordProbe.cs 1497), read from the body line.
     let seed = int(draw, "randSeed");
@@ -754,7 +777,7 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
     let size = |name: &str| sizes.get(name).copied().unwrap_or((0, 0));
     // Main.GlobalTimeWrappedHourly of the probe (the float bits of the body line).
     let global_time = f32::from_bits(int(draw, "globalTimeBits") as u32);
-    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time };
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32) };
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     let mut layers = Vec::new();
     let mut detail = String::new();
@@ -808,6 +831,10 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
                     Some(g) => match quad_bits_equal(g, w) {
                         Ok(()) => ok += 1,
                         Err(e) => {
+                            // LAYER_DEBUG=<layer call name>: every mismatch of that layer, with its state (diagnosis only).
+                            if std::env::var("LAYER_DEBUG").map_or(false, |l| l == name) {
+                                eprintln!("LAYERDBG {label} {name} k={} {e}", w.k);
+                            }
                             if partial && sub != "face" && std::env::var("HAIR_DEBUG").is_ok() {
                                 eprintln!("HAIR {label} k={} {e}", w.k);
                             }

@@ -107,12 +107,7 @@ fn armour_colour(b: &BodyDraw) -> Rgba {
 
 /// `DrawPlayer_01_3_BackHead` (PlayerDrawLayers.cs 319): the back-head armour drawn behind the body, for the heads with a
 /// `FrontToBackID` entry. The position is `helmetOffset` plus the body's origin, `headPosition` and `headVect`.
-pub fn draw_01_3_back_head(b: &mut BodyDraw, env: &mut BodyEnv) {
-    // `DrawPlayer_ChippysHeadband` (PlayerDrawLayers.cs 2690) follows the head part for face 23: its rope needs the player's
-    // advanced shadows (30 past positions) and `Main.WindForVisuals`, which the snapshot does not carry (7e4-e: blocked).
-    if b.face == 23 {
-        b.unported.push("DrawPlayer_ChippysHeadband (face 23: advanced shadows and wind not in the snapshot)");
-    }
+fn draw_01_3_head_part(b: &mut BodyDraw, env: &mut BodyEnv) {
     let num = front_to_back_id(b.head);
     if num < 0 {
         return;
@@ -131,6 +126,112 @@ pub fn draw_01_3_back_head(b: &mut BodyDraw, env: &mut BodyEnv) {
     let tex = named_tex(env, &format!("Images/Armor_Head_{num}"));
     let d = DrawData::new8(tex, pos, Some(bf), armour_colour(b), b.head_rotation, head_vect, 1.0, b.player_effect);
     b.push(d);
+}
+
+/// `DrawPlayer_01_3_BackHead` (PlayerDrawLayers.cs 319): the back head part, then `DrawPlayer_ChippysHeadband` for face 23.
+pub fn draw_01_3_back_head(b: &mut BodyDraw, env: &mut BodyEnv) {
+    draw_01_3_head_part(b, env);
+    if b.face == 23 {
+        draw_chippys_headband(b, env);
+    }
+}
+
+/// `Utils.MultiLerp` (Utils.cs 279) with float arithmetic.
+fn multi_lerp(percent: f32, floats: &[f32]) -> f32 {
+    let num = 1f32 / (floats.len() as f32 - 1f32);
+    let mut num2 = num;
+    let mut num3 = 0usize;
+    while percent / num2 > 1f32 && num3 < floats.len() - 2 {
+        num2 += num;
+        num3 += 1;
+    }
+    lerp_f(floats[num3], floats[num3 + 1], (percent - num * num3 as f32) / num)
+}
+
+/// `Vector2.Distance` (float: the square root of the squared differences).
+fn distance(a: [f32; 2], c: [f32; 2]) -> f32 {
+    let dx = a[0] - c[0];
+    let dy = a[1] - c[1];
+    (dx * dx + dy * dy).sqrt()
+}
+
+/// `DrawPlayer_ChippysHeadband` (PlayerDrawLayers.cs 2690), drawn from 01_3 for face 23 (7e4-e2). The rope's angle and
+/// the swing come from the advanced shadows (`GetAdvancedShadow(k).Position`, k up to 30) and `Main.WindForVisuals`
+/// (the snapshot's world wind). A mount's head offset is not ported (mounts 52, 54, 55, 56, 61: unported).
+fn draw_chippys_headband(b: &mut BodyDraw, env: &mut BodyEnv) {
+    if matches!(b.mount_type, 52 | 54 | 55 | 56 | 61) {
+        b.unported.push("DrawPlayer_ChippysHeadband on a mount (mount head offset: not ported)");
+        return;
+    }
+    let d: Dirs = [b.direction as f32, b.grav_dir];
+    let tex = named_tex(env, "Images/Extra_279");
+    let (tw, th) = tex.as_ref().map_or((0, 0), |t| (t.w, t.h));
+
+    // The shadows: num11 = min(count - 1, 30); num12 = the sum of the distances from the oldest to the newest; num10 =
+    // the angle from the player's position to shadow 1 (set on the last step, num13 == 1).
+    let num11 = (b.adv_shadow_count - 1).min(30);
+    let mut num12 = 0f32;
+    let mut num10 = 0f32;
+    let mut num13 = num11;
+    while num13 > 0 {
+        let a = b.adv_shadow_pos[num13 as usize];
+        let c = b.adv_shadow_pos[(num13 - 1) as usize];
+        if num13 == 1 {
+            let dx = b.player_position[0] - a[0];
+            let dy = b.player_position[1] - a[1];
+            num10 = (dy as f64).atan2(dx as f64) as f32;
+        }
+        num12 += distance(a, c);
+        num13 -= 1;
+    }
+    let num6 = (num12 / 160f32).clamp(0f32, 1f32);
+    // The wind sway: -WindForVisuals * 0.45 * Directions.Y, times the MultiLerp of the misc counter.
+    let mut num7 = (0f32 - env.wind) * 0.45f32 * d[1];
+    let misc = b.misc_counter as f32;
+    let num14 = multi_lerp((misc % 100f32) / 100f32, &[0.3, 0.5, 0.8, 1.0, 0.8, 1.0, 0.7, 0.6, 0.8, 0.3]);
+    num7 *= num14;
+    // The frame: 0 (below 0.4), a frame of 1..6 (0.4 to 0.8), or 7..12 (0.8 and up); `(int)Utils.Lerp` in double.
+    let num4: i32 = if num6 >= 0.8f32 {
+        let num15 = (misc % 18f32) / 18f32;
+        (7.0f64 + (12.0 - 7.0) * num15 as f64) as i32
+    } else if num6 >= 0.4f32 {
+        let num15 = (misc % 24f32) / 24f32;
+        (1.0f64 + (6.0 - 1.0) * num15 as f64) as i32
+    } else {
+        0
+    };
+    let mut num5 = num10;
+    if num5 != 0f32 && d[0] == -1f32 {
+        num5 += std::f32::consts::PI;
+    }
+    num5 += num7;
+    num5 %= std::f32::consts::PI * 2f32;
+
+    // The frame rectangle: Frame(1, 13, 0, num4) over the texture.
+    let fh = th / 13;
+    let src = [0, fh * num4, tw, fh];
+    let mut origin = [26f32, 22f32];
+    if d[0] == -1f32 {
+        origin[0] = 46f32;
+    }
+    if d[1] == -1f32 {
+        origin[1] = 56f32 - origin[1];
+    }
+    // vector3 = (int)(X - screen.X - rw/2 + width/2, Y - screen.Y + height - rh + 4) + headPosition + origin.
+    let ix = (b.position[0] - env.screen[0] - (src[2] / 2) as f32 + (b.width / 2) as f32) as i32;
+    let iy = (b.position[1] - env.screen[1] + b.height as f32 - src[3] as f32 + 4.0) as i32;
+    let v3 = [((ix as f32) + b.head_position[0]) + origin[0], ((iy as f32) + b.head_position[1]) + origin[1]];
+    // faceDrawOffset (GetFaceDrawOffset(23) is zero) + (1, -2) * Directions, then + zero (no mount), + vector3 + vector4.
+    let fo = add([0.0, 0.0], mul([1.0, -2.0], d));
+    // vector4 = Main.OffsetsPlayerHeadgear[bodyFrame.Y / bodyFrame.Height] with Y - 2, times Directions.Y.
+    let row = if b.body_frame[3] > 0 { (b.body_frame[1] / b.body_frame[3]) as usize } else { 0 };
+    let oy = crate::player_body::OFFSETS_PLAYER_HEADGEAR_Y.get(row).copied().unwrap_or(0.0) - 2.0;
+    let v4 = [0.0f32 * d[1], oy * d[1]];
+    let pos = add(add(add(fo, [0.0, 0.0]), v3), v4);
+    let colour = b.color_armor_head;
+    let mut dd = DrawData::new8(tex, pos, Some(src), colour, num5, origin, 1.0, b.player_effect);
+    dd.shader = b.c_face;
+    b.push(dd);
 }
 
 /// `ArmorIDs.Head.Sets.HidesHead` (ArmorIDs.cs 18): the heads that hide the face.

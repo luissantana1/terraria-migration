@@ -48,6 +48,8 @@ pub struct BodyEnv<'a> {
     pub rand: &'a mut UnifiedRandom,
     /// `Main.GlobalTimeWrappedHourly` (the server's world clock, `WorldSnap`): the head 265 hats' flicker.
     pub global_time: f32,
+    /// `Main.WindForVisuals` (= `Main.windSpeedCurrent`, the snapshot's `world.wind_speed`; a server world value).
+    pub wind: f32,
 }
 
 /// `Color` packed as vanilla's `PackedValue` (R | G << 8 | B << 16 | A << 24).
@@ -154,6 +156,19 @@ pub struct BodyDraw {
     pub neck: i32,
     pub has_unicorn_horn: bool,
     pub has_angel_halo: bool,
+    /// `drawPlayer.position` (the world position; the headband's angle reads it, not the draw position).
+    pub player_position: [f32; 2],
+    pub adv_shadow_count: i32,
+    /// `GetAdvancedShadow(k).Position` for k < count (k up to 30 is read).
+    pub adv_shadow_pos: [[f32; 2]; 31],
+    pub c_head: i32,
+    pub c_face: i32,
+    pub c_face_head: i32,
+    pub c_face_mask: i32,
+    pub c_face_flower: i32,
+    pub c_neck: i32,
+    pub c_unicorn_horn: i32,
+    pub c_angel_halo: i32,
     pub color_display_doll_skin: Rgba,
     pub color_legs: Rgba,
     pub color_shirt: Rgba,
@@ -432,6 +447,17 @@ impl BodyDraw {
             neck: raw.neck,
             has_unicorn_horn: raw.has_unicorn_horn,
             has_angel_halo: raw.has_angel_halo,
+            player_position: raw.player_position,
+            adv_shadow_count: raw.adv_shadow_count,
+            adv_shadow_pos: raw.adv_shadow_pos,
+            c_head: raw.c_head,
+            c_face: raw.c_face,
+            c_face_head: raw.c_face_head,
+            c_face_mask: raw.c_face_mask,
+            c_face_flower: raw.c_face_flower,
+            c_neck: raw.c_neck,
+            c_unicorn_horn: raw.c_unicorn_horn,
+            c_angel_halo: raw.c_angel_halo,
             color_display_doll_skin: colours.display_doll_skin,
             color_legs: colours.legs,
             color_shirt: colours.shirt,
@@ -610,6 +636,19 @@ pub struct BodyRaw {
     pub neck: i32,
     pub has_unicorn_horn: bool,
     pub has_angel_halo: bool,
+    /// `drawPlayer.position` (the world position; the headband's angle reads it, not the draw position).
+    pub player_position: [f32; 2],
+    pub adv_shadow_count: i32,
+    /// `GetAdvancedShadow(k).Position` for k < count (k up to 30 is read).
+    pub adv_shadow_pos: [[f32; 2]; 31],
+    pub c_head: i32,
+    pub c_face: i32,
+    pub c_face_head: i32,
+    pub c_face_mask: i32,
+    pub c_face_flower: i32,
+    pub c_neck: i32,
+    pub c_unicorn_horn: i32,
+    pub c_angel_halo: i32,
 }
 
 /// `DrawPlayer_12_1_BalloonFronts`: a balloon front (ids 1 to 19) is 7e5; the state is marked not comparable.

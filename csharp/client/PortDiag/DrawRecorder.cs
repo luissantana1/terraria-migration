@@ -110,6 +110,8 @@ public static class DrawRecorder
 	/// index k is the k-th such entry when `DrawPlayer_RenderAllLayers` queues them, so a quad's record names its layer. Filled by
 	/// `LayerEnd` (the probe's rewrite of `LegacyPlayerRenderer.DrawPlayer_UseNormalLayers`), cleared by `Mark`.
 	private static readonly List<string> CacheLayers = new List<string>();
+	// Plan 69 (7e4-e2): the shader id of each cache entry (DrawData.shader), parallel to CacheLayers; written as "sh".
+	private static readonly List<int> CacheShaders = new List<int>();
 
 	/// Plan 69 (7e3): before one layer call of `DrawPlayer_UseNormalLayers`: the draw cache's length (the call's first entry).
 	public static int LayerStart(List<Terraria.DataStructures.DrawData> cache) => cache.Count;
@@ -118,7 +120,7 @@ public static class DrawRecorder
 	public static void LayerEnd(string layer, List<Terraria.DataStructures.DrawData> cache, int start)
 	{
 		if (!On) return;
-		for (int i = start; i < cache.Count; i++) if (cache[i].texture != null) CacheLayers.Add(layer);
+		for (int i = start; i < cache.Count; i++) if (cache[i].texture != null) { CacheLayers.Add(layer); CacheShaders.Add(cache[i].shader); }
 	}
 
 	public static void BufferRange(Texture[] textures, VertexPositionColorTexture[] vertices, int index, int count)
@@ -134,7 +136,7 @@ public static class DrawRecorder
 				// layer: the draw cache's layer of this queued quad ("" when the quad was not queued by a layer); k: its index.
 				sb.Append("{\"buf\":{\"layer\":\"").Append(i < CacheLayers.Count ? CacheLayers[i] : "").Append("\",\"k\":").Append(i)
 					.Append(",\"tex\":\"").Append(t2 == null ? "" : NameOf(t2)).Append("\",\"w\":").Append(t2 == null ? 0 : t2.Width)
-					.Append(",\"h\":").Append(t2 == null ? 0 : t2.Height).Append(",\"v\":[");
+					.Append(",\"h\":").Append(t2 == null ? 0 : t2.Height).Append(",\"sh\":").Append(i < CacheShaders.Count ? CacheShaders[i] : 0).Append(",\"v\":[");
 				for (int k = 0; k < 4; k++)
 				{
 					VertexPositionColorTexture vt = vertices[i * 4 + k];
@@ -159,6 +161,7 @@ public static class DrawRecorder
 	public static void Mark(string label)
 	{
 		CacheLayers.Clear();
+		CacheShaders.Clear();
 		if (!On) return;
 		try
 		{
