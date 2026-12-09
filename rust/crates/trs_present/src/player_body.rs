@@ -117,6 +117,13 @@ pub struct BodyDraw {
     /// Version 22 (7e5-s4): `balloon` id and the balloon animation frame (a stand-in of 0 until a server clock is carried).
     pub balloon_id: i32,
     pub balloon_frame: i32,
+    /// Version 23 (7e5-s5): the shield, its raised and parry state, the solar shields, `solarShieldPos[0]` and the cart.
+    pub shield_id: i32,
+    pub shield_raised: bool,
+    pub shield_parry: i32,
+    pub solar_shields: i32,
+    pub solar_pos0: [f32; 2],
+    pub mount_cart: bool,
     pub wears_robe: bool,
     pub mount_active: bool,
     /// `drawPlayer.mount.Type` (54 draws its own arm through the mount, 7e6).
@@ -439,6 +446,12 @@ impl BodyDraw {
             held_type: raw.held_type,
             balloon_id: raw.balloon_id,
             balloon_frame: raw.balloon_frame,
+            shield_id: raw.shield_id,
+            shield_raised: raw.shield_raised,
+            shield_parry: raw.shield_parry,
+            solar_shields: raw.solar_shields,
+            solar_pos0: raw.solar_pos0,
+            mount_cart: raw.mount_cart,
             wears_robe: input.wears_robe,
             armor_adjust: front.armor_adjust,
             mount_active: input.mount_active,
@@ -661,6 +674,12 @@ pub struct BodyRaw {
     pub held_type: i32,
     pub balloon_id: i32,
     pub balloon_frame: i32,
+    pub shield_id: i32,
+    pub shield_raised: bool,
+    pub shield_parry: i32,
+    pub solar_shields: i32,
+    pub solar_pos0: [f32; 2],
+    pub mount_cart: bool,
     pub mouse_text_color: i32,
     pub arkhalis_color: Rgba,
     pub immune_alpha: i32,
@@ -1452,7 +1471,7 @@ pub fn torso_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
 /// Layers that are not ported are not listed (the checker reports a state that has their quads as not comparable).
 pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     let robe = wears_robe && body != 166;
-    let mut v = vec!["DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
+    let mut v = vec!["DrawPlayer_01_2_JimsCloak", "DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
     if robe {
         v.push("DrawPlayer_14_Shoes");
         v.push("DrawPlayer_13_Leggings");
@@ -1471,6 +1490,9 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     // Table lines 52 and 53: Magiluminescence, then 22_FaceAcc (the mount-54 case is excluded by its own condition).
     v.push("DrawPlayer_21_1_Magiluminescence");
     v.push("DrawPlayer_22_FaceAcc");
+    // Vanilla 25_Shield and 26_SolarShield (renderer lines 231-233) come after 22 and before 28 (7e5-s5).
+    v.push("DrawPlayer_25_Shield");
+    v.push("DrawPlayer_26_SolarShield");
     // Table lines 54/56 (their TorsoMinus/TorsoPlus pair nets to plus) keep the offset applied up to 28 (line 66); 70 ends it.
     v.push("DrawPlayer_28_ArmOverItem");
     v.push("bracket:TorsoMinus");
@@ -1496,6 +1518,9 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_08_1_Tails" => crate::player_back::draw_08_1_tails,
         "DrawPlayer_10_BackAcc" => crate::player_back::draw_10_back_acc,
         "DrawPlayer_11_Balloons" => crate::player_balloon::draw_11_balloons,
+        "DrawPlayer_01_2_JimsCloak" => crate::player_shield::draw_01_2_jims_cloak,
+        "DrawPlayer_25_Shield" => crate::player_shield::draw_25_shield,
+        "DrawPlayer_26_SolarShield" => crate::player_shield::draw_26_solar_shield,
         "DrawPlayer_12_1_BalloonFronts" => crate::player_balloon::draw_12_1_balloon_fronts,
         "DrawPlayer_13_ArmorBackCoat" => draw_13_armor_back_coat,
         "DrawPlayer_15_SkinLongCoat" => draw_15_skin_long_coat,

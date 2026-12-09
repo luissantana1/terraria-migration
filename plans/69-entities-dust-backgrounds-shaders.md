@@ -6947,3 +6947,11 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`): 01
 - Probe: torso balloon states `balloon18_<id>` (`balloonSlot` 18, `p.balloon = 18` set directly, as the back states need). Probe 1063 states, two-run sweep IDENTICAL.
 - Check (comparable states): body 1063 states: PASS 1014, FAIL 0, not comparable 47. `DrawPlayer_11_Balloons` 1 of 1 quad equal (balloon 18 only); `DrawPlayer_12_1_BalloonFronts` 0 of 0 (no comparable state).
 - Open: every balloon that is not torso-framed needs the server clock (a snapshot input) to become comparable; the 12_1 front has no comparable state (a probe state with `balloonFront` set directly is the next step). Not a clean PASS for the balloons.
+
+## 7e5 s5 status (2026-12-09): cloak 01_2, shield 25, solar shield 26
+
+- Snapshot v23 (commit 0393068): `shield`, `shieldRaised`, `shieldParryTimeLeft`, `solarShields`, `solarShieldPos[0]`, `mount.Cart`. Layout 1126/1126, sweep 0 mismatches over 599 player rows.
+- Port: `rust/crates/trs_present/src/player_shield.rs` (`draw_01_2_jims_cloak`, `draw_25_shield`, `draw_26_solar_shield`), literal. The raised flicker reads `env.global_time` (`Main.GlobalTimeWrappedHourly`). Vanilla builds a fourth raised item (`colorArmorBody2`) and never adds it to the cache; the port does not add it either. Call order: 01_2 before 08_Backpacks (renderer 166), 25 and 26 after 22_FaceAcc and before 28_ArmOverItem (renderer 231-233; 23, 24, the drone radio and 32 are not ported yet).
+- Probe: shield states (`shield`, `shieldRaise`, `shieldParry` per shield item, shield id 1-12), solar shields 1-3 (`solar<k>`), and the cloak items (`cloak<id>`, every item with `legSlot` 60, set in armour slot 2 because legs come from `GetEffectiveArmor(2)`). The cloak draws `colorArmorLegs`.
+- Check (comparable states): body 1100 states: PASS 1051, FAIL 0, not comparable 47. `DrawPlayer_01_2_JimsCloak` 1 of 1; `DrawPlayer_25_Shield` 132 of 132; `DrawPlayer_26_SolarShield` 3 of 3.
+- Not ported: the cart reverse (`mount.Cart`, the last two cache entries, recorded in `b.unported`); no probe state has a cart mount (mounts are 7e6).

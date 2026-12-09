@@ -1593,6 +1593,32 @@ internal sealed class DrawProbeGame : Main
 			int lid = li;
 			states.Add(new KeyValuePair<string, Action<Player>>("balloon18_" + lid, p => { p.armor[3].SetDefaults(lid); p.balloon = 18; }));
 		}
+		// Plan 69 (7e5-s5), appended after the balloon states: shield items (shieldSlot > 0) as set, raised and parrying (the
+		// shield, shieldRaised, shieldParryTimeLeft set directly, as the back states), solar shields 1-3, and the cloak (legs 60).
+		for (int si2 = 0; si2 < ItemID.Count; si2++)
+		{
+			Item sproto = new Item();
+			sproto.SetDefaults(si2);
+			if (sproto.shieldSlot <= 0) continue;
+			int sid = si2;
+			int ssl = sproto.shieldSlot;
+			states.Add(new KeyValuePair<string, Action<Player>>("shield" + sid, p => { p.armor[3].SetDefaults(sid); p.shield = (sbyte)ssl; }));
+			states.Add(new KeyValuePair<string, Action<Player>>("shieldRaise" + sid, p => { p.armor[3].SetDefaults(sid); p.shield = (sbyte)ssl; p.shieldRaised = true; }));
+			states.Add(new KeyValuePair<string, Action<Player>>("shieldParry" + sid, p => { p.armor[3].SetDefaults(sid); p.shield = (sbyte)ssl; p.shieldRaised = true; p.shieldParryTimeLeft = 10; }));
+		}
+		for (int sk = 1; sk <= 3; sk++)
+		{
+			int skk = sk;
+			states.Add(new KeyValuePair<string, Action<Player>>("solar" + skk, p => { p.solarShields = skk; p.solarShieldPos[0] = new Vector2(5f, 3f); }));
+		}
+		for (int ci = 0; ci < ItemID.Count; ci++)
+		{
+			Item cproto = new Item();
+			cproto.SetDefaults(ci);
+			if (cproto.legSlot != 60) continue;
+			int cid = ci;
+			states.Add(new KeyValuePair<string, Action<Player>>("cloak" + cid, p => { p.armor[2].SetDefaults(cid); }));
+		}
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
@@ -1797,7 +1823,7 @@ internal sealed class DrawProbeGame : Main
 					+ " bodyGlowColor=" + ds.bodyGlowColor.PackedValue + " armGlowColor=" + ds.armGlowColor.PackedValue
 					+ " legsGlowColor=" + ds.legsGlowColor.PackedValue
 					+ " hasFloatingTube=" + (p.hasFloatingTube ? 1 : 0) + " drawFloatingTube=" + (ds.drawFloatingTube ? 1 : 0)
-					+ " drawingFootball=" + (p.drawingFootball ? 1 : 0) + " miscCounter=" + p.miscCounter + " wings=" + p.wings + " wingFrame=" + p.wingFrame + " wingsAlways=" + (p.ShouldDrawWingsThatAreAlwaysAnimated() ? 1 : 0) + " grap0=" + p.grappling[0] + " velXBits=" + BitConverter.SingleToInt32Bits(p.velocity.X) + " velYBits=" + BitConverter.SingleToInt32Bits(p.velocity.Y) + " back=" + p.back + " backpack=" + p.backpack + " tail=" + p.tail + " front=" + p.front + " heldType=" + p.inventory[p.selectedItem].type + " balloon=" + p.balloon + " balloonFront=" + p.balloonFront + " own902=" + p.ownedProjectileCounts[902] + " mountActive=" + (p.mount.Active ? 1 : 0) + " turtle=" + (p.turtleArmor ? 1 : 0) + " dead=" + (p.dead ? 1 : 0)
+					+ " drawingFootball=" + (p.drawingFootball ? 1 : 0) + " miscCounter=" + p.miscCounter + " wings=" + p.wings + " wingFrame=" + p.wingFrame + " wingsAlways=" + (p.ShouldDrawWingsThatAreAlwaysAnimated() ? 1 : 0) + " grap0=" + p.grappling[0] + " velXBits=" + BitConverter.SingleToInt32Bits(p.velocity.X) + " velYBits=" + BitConverter.SingleToInt32Bits(p.velocity.Y) + " back=" + p.back + " backpack=" + p.backpack + " tail=" + p.tail + " front=" + p.front + " heldType=" + p.inventory[p.selectedItem].type + " balloon=" + p.balloon + " balloonFront=" + p.balloonFront + " shieldId=" + p.shield + " shieldRaised=" + (p.shieldRaised ? 1 : 0) + " parry=" + p.shieldParryTimeLeft + " solarShields=" + p.solarShields + " solarX=" + BitConverter.SingleToInt32Bits(p.solarShieldPos[0].X) + " solarY=" + BitConverter.SingleToInt32Bits(p.solarShieldPos[0].Y) + " cart=" + (p.mount.Cart ? 1 : 0) + " own902=" + p.ownedProjectileCounts[902] + " mountActive=" + (p.mount.Active ? 1 : 0) + " turtle=" + (p.turtleArmor ? 1 : 0) + " dead=" + (p.dead ? 1 : 0)
 					+ " legsOffsetBits=" + FloatBitsPair(ds.legsOffset.X, ds.legsOffset.Y)
 					+ " randSeed=" + seed
 					+ " headPositionBits=" + FloatBitsPair(p.headPosition.X, p.headPosition.Y)
