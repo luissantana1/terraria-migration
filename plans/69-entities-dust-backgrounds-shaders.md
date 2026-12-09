@@ -6977,7 +6977,7 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`): 01
 
 ## 7e5 s6c status (2026-12-09): hand-on non-composite, bladed glove 30
 
-- Checker line reconciliation (coordinator's "states=1185 pass=1157 fail=28"): not reproduced. The per-slice outputs in `reports/tmp-7c/probe-player/check-7e5s*.out` read 1027 states at s2 (986 pass, 0 fail, 39 not comparable) and 1185 at s6b (1135 pass, 0 fail, 48 not comparable). The current output has no `FAIL` line at all (`grep -c FAIL` = 0). No state is unexplained.
+- Draw-set check (coordinator's report, reproduced at c0c684a): `states=1192 pass=1164 fail=28`, all 28 on `heldType` (got 0, want 3507/96/...). Cause: the checker merged `[draw-body]` over `[draw-set]`, and `[draw-input]` (the port's input) reads `lastVisualizedSelectedItem` before the draw, while `[draw-body]` prints `PlayerDrawSet.heldItem` (set from `lastVisualizedSelectedItem` in `PlayerDrawSet.cs` 284 during the draw). For the held states the visual item changes during the frame, so the pre-draw read is stale. The `heldItem` field itself dates from 7e1 (d4ea402); it is not a 7e5 regression. Fix (checker only, `examples/player_drawset_check.rs`): the port gets the `heldType` the draw used. Result: `states=1192 pass=1192 fail=0`, snapshot round trip 1192/1192. The probe's `[draw-input]`/`[draw-set]` `heldType` should move to the draw's value in a later probe change (not done here).
 - Onhand 29 non-composite path: probe states `handonNC8|12|17` at body frame 6 (vanilla `PlayerDrawSet` 1957-2038: frame cases 6-19 keep `flag3 = !UsesOldFramingTexturesForWalking`). `DrawPlayer_29_OnhandAcc` 3 of 3 comparable quads equal (commit cf41a4d).
 - Offhand 18 is unreachable for valid ids: `HandOff.Sets.UsesNewFramingCode` is 1-18 (all valid ids), so `usesCompositeBackHandAcc` is true for every id the layer accepts. Vanilla's non-composite branch is dead code; the port's branch is too. No probe state can cover it.
 - Snapshot v25 (commit 8de1bbd): `frozen`, `pulley`, `itemRotation`, held `noUseGraphic`, `noWet`, `Item.claw` (only 1827, Main.cs 6940), `GetAdjustedItemScale`, `heldItem.alpha`, and `itemColor` as the unlit White. Layout 1151/1151, sweep 0 mismatches. `itemColor` is unlit because the headless server has no light map (`Lighting.GetColor` throws there; the same reason `GetHairColorUnlit` exists); the client applies the light step.
@@ -6989,7 +6989,7 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`): 01
 7e5 is closed as far as the port goes; the open items are listed here, not hidden.
 
 - Committed slices: s1 snapshot v20; s2 wings 09; s3 backpacks 08, tails 08_1, back accessories 10 (snapshot v21-v22); s4 balloons 11 (torso-framed comparable) and 12_1; s5 snapshot v23, cloak 01_2, shield 25, solar shield 26; s6a snapshot v24, offhand 18 (unreachable, see below), waist 19 (18 of 18), onhand 29; s6b front accessory 32 (back part 10 of 10, front part 10 of 10); s6c snapshot v25, onhand non-composite (3 of 3), bladed glove 30 (ported; its drawn states NC on 27).
-- Latest checker: body 1192 states, PASS 1139, FAIL 0, NC 51; head 1192 pass.
+- Latest checker: draw-set `states=1192 pass=1192 fail=0`; body `states=1192 pass=1139 fail=0 not_comparable=51 no_record=2`; head `states=1192 pass=1192 fail=0 not_comparable=0 no_record=0`. Draw-set 1192/1192.
 - Composite hand bug fixed on the way (s6a): the front hand accessory used `handoff` for `handon` (vanilla 3849).
 
 Open items, each with its reason:

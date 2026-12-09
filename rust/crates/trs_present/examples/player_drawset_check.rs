@@ -1344,7 +1344,15 @@ fn main() {
     let head_recs = args.get(2).map(|p| load_head_only(p)).unwrap_or_default();
     for label in &order {
         let Some(draw) = draws.get(label) else { continue };
-        let want = build_input(&inputs[label]);
+        // The held item is the one the vanilla draw used: PlayerDrawSet.heldItem (set from lastVisualizedSelectedItem
+        // while the draw set is built), which the [draw-body] line prints. The [draw-input] line reads it before the draw
+        // and can be stale for a state whose visual item changes during the frame (held states, plan 69 7e5), so the
+        // draw's value is fed to the port.
+        let mut input_kv = inputs[label].clone();
+        if let Some(h) = draw.get("heldType") {
+            input_kv.insert("heldType".to_string(), h.clone());
+        }
+        let want = build_input(&input_kv);
         let (row_e, row_p) = snapshot_rows_of(&want, round_trip_states as i32);
         let fed = input_from_snapshot(&row_e, &row_p, DrawArgs { draw_position: want.draw_position, shadow: want.shadow });
         round_trip_states += 1;
