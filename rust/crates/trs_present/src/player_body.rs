@@ -98,6 +98,14 @@ pub struct BodyDraw {
     pub missing_arm: bool,
     pub copied: CopiedIds,
     pub composite: CompositeData,
+    /// The head's and hair's inputs (7e4): the hair and face ids, the hair colour, and the head's physics (`headPosition`,
+    /// `headRotation`; zero unless the player is dead, which the head layers do not port).
+    pub hair: i32,
+    pub face: i32,
+    pub face_head: i32,
+    pub color_hair: Rgba,
+    pub head_position: [f32; 2],
+    pub head_rotation: f32,
     /// `skinDyePacked` (a shader id; the quads do not depend on it).
     pub skin_dye: i32,
     /// `colorBodySkin`, `colorLegs`, `colorShirt`, `colorUnderShirt`, `colorArmorBody`, `colorArmorLegs`, `floatingTubeColor`.
@@ -350,6 +358,12 @@ impl BodyDraw {
             missing_hand: front.missing_hand,
             missing_arm: front.missing_arm,
             copied: input.copied.clone(),
+            hair: input.hair,
+            face: input.face,
+            face_head: input.face_head,
+            color_hair: colours.hair,
+            head_position: raw.head_position,
+            head_rotation: raw.head_rotation,
             composite: front.composite.clone(),
             skin_dye: front.skin_dye_packed,
             color_body_skin: colours.body_skin,
@@ -505,6 +519,9 @@ pub struct BodyRaw {
     pub arkhalis_color: Rgba,
     pub immune_alpha: i32,
     pub shimmer_transparency: f32,
+    /// `headPosition` and `headRotation` (7e4; zero unless the player is dead).
+    pub head_position: [f32; 2],
+    pub head_rotation: f32,
 }
 
 /// `DrawPlayer_12_1_BalloonFronts`: a balloon front (ids 1 to 19) is 7e5; the state is marked not comparable.
@@ -1254,7 +1271,7 @@ pub fn torso_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
 /// Layers that are not ported are not listed (the checker reports a state that has their quads as not comparable).
 pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     let robe = wears_robe && body != 166;
-    let mut v = vec!["DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_Skin"];
+    let mut v = vec!["DrawPlayer_01_BackHair", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_Skin"];
     if robe {
         v.push("DrawPlayer_14_Shoes");
         v.push("DrawPlayer_13_Leggings");
@@ -1280,6 +1297,7 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_12_Skin" => draw_12_skin,
         "DrawPlayer_13_Leggings" => draw_13_leggings,
         "DrawPlayer_14_Shoes" => draw_14_shoes,
+        "DrawPlayer_01_BackHair" => draw_01_back_hair,
         "DrawPlayer_13_ArmorBackCoat" => draw_13_armor_back_coat,
         "DrawPlayer_15_SkinLongCoat" => draw_15_skin_long_coat,
         "DrawPlayer_16_ArmorLongCoat" => draw_16_armor_long_coat,
@@ -1609,4 +1627,111 @@ fn chicken_bones_glow(b: &BodyDraw) -> Rgba {
     let pulse = 0.8f32 + (1f32 - 0.8f32) * w.clamp(0f32, 1f32);
     let base = multiply(Rgba { r: 255, g: 255, b: 255, a: 0 }, pulse);
     get_immune_alpha_pure(base, b.immune_alpha, b.shimmer_transparency, b.shadow)
+}
+
+/// `Player.GetHairSettings` (Player.cs 16902-17033): the head's and the hair's flags. `head` and `face` are the ids (-1 for
+/// none), `face_head` the face-head id.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HairSettings {
+    pub full_hair: bool,
+    pub hat_hair: bool,
+    pub hide_hair: bool,
+    pub back_hair_draw: bool,
+    pub draws_back_hair_without_headgear: bool,
+}
+
+const FULL_HAIR_HEADS: &[i32] = &[
+    10, 12, 28, 42, 62, 97, 106, 113, 116, 119, 133, 138, 139, 163, 178, 181, 191, 198, 217, 218, 220, 222, 224, 225, 228, 229,
+    230, 232, 235, 238, 242, 243, 244, 245, 272, 273, 274, 277, 284, 290,
+];
+
+const HAT_HAIR_HEADS: &[i32] = &[
+    13, 14, 15, 16, 18, 21, 24, 25, 26, 29, 40, 44, 51, 56, 59, 60, 63, 64, 65, 67, 68, 69, 81, 92, 94, 95, 100, 114, 121, 126,
+    130, 136, 140, 143, 145, 158, 159, 161, 182, 184, 190, 195, 215, 216, 219, 223, 226, 227, 231, 233, 234, 262, 263, 264, 265,
+    267, 275, 279, 280, 281, 286, 289, 292,
+];
+
+/// `ArmorIDs.Face.Sets.PreventHairDraw` (ArmorIDs.cs 2180): faces 2, 3, 4 and 19.
+const FACE_PREVENTS_HAIR: &[i32] = &[2, 3, 4, 19];
+
+pub fn hair_settings(head: i32, hair: i32, face: i32, face_head: i32) -> HairSettings {
+    let mut s = HairSettings::default();
+    if head == 0 || head == 259 {
+        s.draws_back_hair_without_headgear = true;
+    } else if FULL_HAIR_HEADS.contains(&head) {
+        s.full_hair = true;
+    } else if HAT_HAIR_HEADS.contains(&head) {
+        s.hat_hair = true;
+    }
+    if face > -1 && FACE_PREVENTS_HAIR.contains(&face) {
+        s.hide_hair = true;
+    }
+    if face_head > -1 && head != 0 {
+        s.hide_hair = true;
+    }
+    let n = hair;
+    s.back_hair_draw = n > 50 && (n < 56 || n > 63) && (n < 74 || n > 77) && (n < 88 || n > 89) && n != 94 && n != 100 && n != 104 && n != 112 && n < 116;
+    if matches!(n, 133 | 134 | 146 | 162 | 6) {
+        s.back_hair_draw = true;
+    }
+    s
+}
+
+/// `Player.GetHairDrawOffset` (Player.cs 4535): hair 163 (not a hat) and 164 move with `Directions` = (direction, gravDir).
+pub fn hair_draw_offset(hair: i32, hat: bool, direction: f32, grav_dir: f32) -> [f32; 2] {
+    if !hat && hair == 163 {
+        return [0f32 * direction, -2f32 * grav_dir];
+    }
+    if hair == 164 {
+        return [-2f32 * direction, 0f32 * grav_dir];
+    }
+    [0f32, 0f32]
+}
+
+/// `DrawPlayer_01_BackHair` (PlayerDrawLayers.cs 199): the hair behind the head, for hair that draws behind (the back hair
+/// sheet when the head is none or the hair is full, the alternate sheet under a hat). Its origin is the head vector.
+pub fn draw_01_back_hair(b: &mut BodyDraw, env: &mut BodyEnv) {
+    if b.dead {
+        b.unported.push("back hair of a dead player (headPosition/headRotation not in the snapshot)");
+        return;
+    }
+    let st = hair_settings(b.head, b.hair, b.face, b.face_head);
+    if st.hide_hair || !st.back_hair_draw {
+        return;
+    }
+    // Position: the body's origin without the body position and the frame centre, plus the head position, the head vector
+    // and the hair's offset.
+    let bf = b.body_frame;
+    let x = (b.position[0] - env.screen[0] - (bf[2] / 2) as f32 + (b.width / 2) as f32) as i32;
+    let y = (b.position[1] - env.screen[1] + b.height as f32 - bf[3] as f32 + 4f32) as i32;
+    let head_vect = [b.leg_frame[2] as f32 * 0.5f32, b.leg_frame[3] as f32 * 0.4f32];
+    let offset = hair_draw_offset(b.hair, st.hat_hair, b.direction as f32, b.grav_dir);
+    let pos = [
+        x as f32 + b.head_position[0] + head_vect[0] + offset[0],
+        y as f32 + b.head_position[1] + head_vect[1] + offset[1],
+    ];
+    // hairBackFrame: the body frame less two rows, moved up by 336 (not below 0).
+    let mut frame = bf;
+    frame[3] -= 2;
+    frame[1] -= 336;
+    if frame[1] < 0 {
+        frame[1] = 0;
+    }
+    if st.draws_back_hair_without_headgear || b.head == -1 || st.full_hair {
+        let d = DrawData::new8(players_hair_tex(env, b.hair), pos, Some(frame), b.color_hair, b.head_rotation, head_vect, 1f32, b.player_effect);
+        b.push(d);
+    } else if st.hat_hair {
+        let d = DrawData::new8(players_hair_alt_tex(env, b.hair), pos, Some(frame), b.color_hair, b.head_rotation, head_vect, 1f32, b.player_effect);
+        b.push(d);
+    }
+}
+
+/// `TextureAssets.PlayerHair[k]` is `Images/Player_Hair_{k+1}` (the loader's index is one past the hair id).
+fn players_hair_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
+    named_tex(env, &format!("Images/Player_Hair_{}", k + 1))
+}
+
+/// `TextureAssets.PlayerHairAlt[k]` is `Images/Player_HairAlt_{k+1}` (AssetInitializer.cs 460).
+fn players_hair_alt_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
+    named_tex(env, &format!("Images/Player_HairAlt_{}", k + 1))
 }
