@@ -1640,6 +1640,15 @@ internal sealed class DrawProbeGame : Main
 				states.Add(new KeyValuePair<string, Action<Player>>("waist" + wid, p => { p.armor[3].SetDefaults(wid); p.waist = (sbyte)ws; }));
 			}
 		}
+		// Plan 69 (7e5-s6), appended after the hand and waist states: the front accessories by frontSlot (set directly).
+		for (int fi = 0; fi < ItemID.Count; fi++)
+		{
+			Item fproto = new Item();
+			fproto.SetDefaults(fi);
+			if (fproto.frontSlot <= 0) continue;
+			int fs = fproto.frontSlot; int fid = fi;
+			states.Add(new KeyValuePair<string, Action<Player>>("front" + fid, p => { p.armor[3].SetDefaults(fid); p.front = (sbyte)fs; }));
+		}
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);

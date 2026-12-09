@@ -6965,3 +6965,12 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`): 01
 - Probe: `handon<id>`, `handoff<id>`, `waist<id>` states (set directly by slot, as the back states); the draw-input line logs `waist`.
 - Check (comparable states): body 1174 states: PASS 1125, FAIL 0, not comparable 47. `DrawPlayer_19_WaistAcc` 18 of 18; `DrawPlayer_28_ArmOverItem` 8991 of 8991 (the composite hand accessories land here, which is where vanilla records them).
 - Open: `DrawPlayer_18_OffhandAcc` and `DrawPlayer_29_OnhandAcc` have 0 comparable quads: every probe hand state takes the composite path (`usesCompositeBackHandAcc` / `usesCompositeFrontHandAcc`), so the non-composite branch is never exercised. A probe state with a hand id that does not use composite framing is needed.
+
+## 7e5 s6b status (2026-12-09): front accessory 32 (front part and back part)
+
+- Port: `rust/crates/trs_present/src/player_acc.rs` (`draw_32_front_acc_back_part`, `draw_32_front_acc_front_part`), literal. `Player.GetFrontDrawOffset` (front 13: `(-2, 0) * Directions`) is ported in the module. The plain `DrawPlayer_32_FrontAcc` has no call site in the renderer (dead in vanilla), so it is not ported.
+- Call order: BackPart before 25_Shield (renderer 230); FrontPart (vanilla name) after 29_OnhandAcc and the glove slot (renderer 244, when `!drawFrontAccInNeckAccLayer`). With the flag set, vanilla draws the front part earlier (renderer 223, inside the neck-layer block); the port records that case as unported.
+- Front 12 (the shimmer glitter, `LiquidRenderer.GetShimmerGlitterColor`) is recorded as unported; `LiquidRenderer` is not ported (the same helper is needed for back 36).
+- Probe: `front<id>` states per item with `frontSlot` (set directly).
+- Check (comparable states): body 1185 states: PASS 1135, FAIL 0, not comparable 48 (47 before, plus the front-12 glitter state). `DrawPlayer_32_FrontAcc_BackPart` 10 of 10; `DrawPlayer_32_FrontAcc_FrontPart` 10 of 10.
+- Open: the neck-layer position of the front part (flag set), and the front-12 glitter.

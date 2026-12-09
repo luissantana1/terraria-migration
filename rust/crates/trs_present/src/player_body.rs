@@ -1498,12 +1498,17 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     v.push("DrawPlayer_21_1_Magiluminescence");
     v.push("DrawPlayer_22_FaceAcc");
     // Vanilla 25_Shield and 26_SolarShield (renderer lines 231-233) come after 22 and before 28 (7e5-s5).
+    // Renderer 230: the back part of the front accessory, before 25_Shield (7e5-s6).
+    v.push("DrawPlayer_32_FrontAcc_BackPart");
     v.push("DrawPlayer_25_Shield");
     v.push("DrawPlayer_26_SolarShield");
     // Table lines 54/56 (their TorsoMinus/TorsoPlus pair nets to plus) keep the offset applied up to 28 (line 66); 70 ends it.
     v.push("DrawPlayer_28_ArmOverItem");
     // Renderer line 240: 29_OnhandAcc after 28 (7e5-s6).
     v.push("DrawPlayer_29_OnhandAcc");
+    // Renderer 244 (when not drawFrontAccInNeckAccLayer): the front part after the bladed glove (7e5-s6). The neck-layer
+    // position (renderer 223) is not ported: those states are recorded as unported in player_acc.rs.
+    v.push("DrawPlayer_32_FrontAcc_FrontPart");
     v.push("bracket:TorsoMinus");
     v
 }
@@ -1533,6 +1538,8 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_18_OffhandAcc" => crate::player_acc::draw_18_offhand_acc,
         "DrawPlayer_19_WaistAcc" => crate::player_acc::draw_19_waist_acc,
         "DrawPlayer_29_OnhandAcc" => crate::player_acc::draw_29_onhand_acc,
+        "DrawPlayer_32_FrontAcc_BackPart" => crate::player_acc::draw_32_front_acc_back_part,
+        "DrawPlayer_32_FrontAcc_FrontPart" => crate::player_acc::draw_32_front_acc_front_part,
         "DrawPlayer_12_1_BalloonFronts" => crate::player_balloon::draw_12_1_balloon_fronts,
         "DrawPlayer_13_ArmorBackCoat" => draw_13_armor_back_coat,
         "DrawPlayer_15_SkinLongCoat" => draw_15_skin_long_coat,
