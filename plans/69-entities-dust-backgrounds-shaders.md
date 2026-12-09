@@ -6678,3 +6678,13 @@ path); (2) a probe state with a shoe equipped, to verify `14_Shoes`; (3) a probe
 - Commit 6777998 (back hair). Probe source change is committed with this status line.
 - Next: decide the snapshot v15 bump (headPosition, headRotation, eye frame, darkness), then port DrawPlayer_01_3_BackHead, then 21_Head generic path, then TheFace and the eyelid. Stop after each sub-step as the big-steps rule requires.
 - Commands: `tools/build-draw-probe.sh`; `reports/tmp-7c/bin/run-player-probe.sh w1` and `w2`; `cargo run --release -p trs_present --example player_drawset_check -- <sweep.log> <check.json> <record.jsonl>`.
+
+## 7e4 part 2a status (2026-12-09)
+
+- Snapshot v15 (commit 118b23f): PlayerSnap gains head_position, head_rotation, eye_frame, yoraiz0r_darkness; C# NativePlayerSnap/PlayerSnapOf match. Player layout 670/670. SIM_LIVE=1 SIM_EFFECTS=1 SIM_SNAPSHOT_SWEEP=1 The_Dope_Base 600 ticks: 718 ticks, 599 player rows, 0 mismatches (reports/run-server-119173.log).
+- Still to port (7e4): DrawPlayer_01_3_BackHead, 21_Head (generic armour, hair front, special heads, head 269 shoulder and glows), TheFace and eyelid, 22_FaceAcc, Chippy's headband, Magiluminescence (21_1), PlayerDrawHeadLayers / PlayerDrawHeadSet, client wiring behind TRS_PLAYERS=1.
+- Not in the snapshot yet: mountHandlesHeadDraw and mountDrawsEyelid (mount-derived; read from Mount.Draw state). These need a check before the head layers can be fed.
+
+## Handoff (after 7e4 part 2a)
+
+- Next sub-step: 01_3_BackHead, then 21_Head generic path. Each sub-step: port, checker per quad, commit, stop for the user's go-ahead (big-steps rule).
