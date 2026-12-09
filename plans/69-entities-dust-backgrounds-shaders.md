@@ -6924,3 +6924,11 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`): 01
 
 - Read: `DrawPlayer_08_Backpacks` (PlayerDrawLayers.cs 444-567). Its branches need inputs the snapshot does not carry yet: the held item type (`heldItem.type` for 4818, 1178, 779, 5134, 1295, 1910), `ownedProjectileCounts[902]` (the 4818 backpack), `turtleArmor`, `mount.Active` / `mount.Type` / `MountID.Sets.DoesNotOverrideBackpackDraw`, and `body` (106, 170 select the sheet). The armour-set check `DrawPlayer_08_PlayerVisuallyHasFullArmorSet` reads the armour slots (in the snapshot as `armor`).
 - Snapshot: v21 for those inputs (routine bump, SIM_SNAPSHOT_SWEEP 0 mismatches), then the layer port. Tails (08_1, 568-589) and back accessories (10_BackAcc, 590-654) are read next.
+
+## 7e5 s3 status (2026-12-09, in progress): backpacks 08, tails 08_1, back accessories 10
+
+- Done: snapshot v21 (`owned_902`, `mount_active`, `turtle_armor`; layout 1100/1100, sweep 0 mismatches; commit cd7a16a). Probe: back items (`back<id>`, every item with `backSlot > 0`), held backpack items (`heldbp<type>`), `own902`, `turtle`, `femaleTail`; 1062 states, all drawn but the two wing 4823 states; two-run sweep IDENTICAL (commit 7d06fde).
+- Vanilla routing: `Player.ApplyEquip` sends `backSlot` to `backpack` / `tail` / `back` by `ArmorIDs.Back.Sets.DrawInBackpackLayer` and `DrawInTailLayer`.
+- Inputs still to plumb: `heldItem.type` (the entity's `held_type`, to BodyRaw and the probe log), `body` (BodyDraw), `armorAdjust` (10_BackAcc writes it for the later layers), `isSitting`, `Male`.
+- Unported in this sub-step: the back 36 shimmer glitter (`LiquidRenderer.GetShimmerGlitterColor`), to port from the server clock.
+- Remaining: `player_back.rs` (08, 08_1, 10), wiring in `body_call_order` (08_Backpacks, 08_1_Tails before 09_Wings; 10_BackAcc between 01_BackHair and 01_3_BackHead), checker per-layer results, then the status and commit.
