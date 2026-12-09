@@ -1241,7 +1241,7 @@ pub fn torso_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
 /// Layers that are not ported are not listed (the checker reports a state that has their quads as not comparable).
 pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     let robe = wears_robe && body != 166;
-    let mut v = vec!["DrawPlayer_12_Skin"];
+    let mut v = vec!["DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_Skin"];
     if robe {
         v.push("DrawPlayer_14_Shoes");
         v.push("DrawPlayer_13_Leggings");
@@ -1267,6 +1267,7 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_12_Skin" => draw_12_skin,
         "DrawPlayer_13_Leggings" => draw_13_leggings,
         "DrawPlayer_14_Shoes" => draw_14_shoes,
+        "DrawPlayer_13_ArmorBackCoat" => draw_13_armor_back_coat,
         "DrawPlayer_15_SkinLongCoat" => draw_15_skin_long_coat,
         "DrawPlayer_16_ArmorLongCoat" => draw_16_armor_long_coat,
         "DrawPlayer_17_Torso" => draw_17_torso,
@@ -1278,9 +1279,7 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
 }
 
 /// The body layers the port does not draw yet (their quads make a state not comparable).
-pub const BODY_LAYERS_NOT_PORTED: &[&str] = &[
-    "DrawPlayer_13_ArmorBackCoat",
-];
+pub const BODY_LAYERS_NOT_PORTED: &[&str] = &[];
 
 /// `GetMatchingBodyExtensionBack` (PlayerDrawLayers.cs 1446): the back extension of a body (251's 239).
 pub fn matching_body_extension_back(body: i32) -> i32 {
@@ -1353,9 +1352,7 @@ pub fn draw_16_armor_long_coat(b: &mut BodyDraw, env: &mut BodyEnv) {
         if sit {
             let tex = armor_leg_tex(env, ext);
             let color = b.color_armor_body;
-            let cbody = b.copied.body;
             draw_sitting_legs(b, env, tex, color, ext, [0f32, 0f32], false);
-            let _ = cbody;
         } else {
             let pos = b.leg_pos(env);
             let cdd = DrawData::new8(armor_leg_tex(env, ext), pos, Some(b.leg_frame), b.color_armor_body, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
@@ -1561,4 +1558,22 @@ fn draw_28_arm_over_item_composite(b: &mut BodyDraw, env: &mut BodyEnv) {
         let d = DrawData::new8(acc_hands_on_composite_tex(env, b.handoff), vector, Some(arm_frame), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect);
         draw_composite_armor_piece(b, env, CompositeContext::FrontArmAccessory, d, -1);
     }
+}
+
+/// `DrawPlayer_13_ArmorBackCoat` (PlayerDrawLayers.cs 1440): the back coat's leg sheet (body 251's 239). Its leg origin
+/// is the plain leg origin; the seated draw adds `seatYOffset`. No state of the sweep has the back coat (0 of 0 quads).
+pub fn draw_13_armor_back_coat(b: &mut BodyDraw, env: &mut BodyEnv) {
+    let ext = matching_body_extension_back(b.coat);
+    if ext == -1 {
+        return;
+    }
+    if b.is_sitting && ext != 195 {
+        let tex = armor_leg_tex(env, ext);
+        let color = b.color_armor_body;
+        draw_sitting_legs(b, env, tex, color, ext, [0f32, b.seat_y], false);
+        return;
+    }
+    let pos = b.leg_pos(env);
+    let cdd = DrawData::new8(armor_leg_tex(env, ext), pos, Some(b.leg_frame), b.color_armor_body, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+    draw_long_coat(b, cdd, ext);
 }
