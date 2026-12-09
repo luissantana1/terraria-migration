@@ -58,6 +58,31 @@ public static class DrawRecorder
 		_digest = 14695981039346656037UL;
 	}
 
+	// Plan 69 (7f5): the cloud draws (the arguments of `IHorizonRenderer.DrawCloud`, fed by the probe's horizon renderer) have
+	// their own digest: they are not sprite draws of the recorder, and the background digests above keep their meaning.
+	private static ulong _cloudDigest = 14695981039346656037UL;
+	private static long _cloudDigestCount;
+
+	/// Plan 69 (7f5): one cloud draw's canonical text into the cloud digest (the same FNV-1a 64 over the text and a newline).
+	public static void FeedCloud(string canon)
+	{
+		_cloudDigestCount++;
+		foreach (char ch in canon + "\n")
+		{
+			_cloudDigest ^= (byte)ch;
+			_cloudDigest *= 1099511628211UL;
+		}
+	}
+
+	/// Plan 69 (7f5): the cloud digest since the last call (count and hash), then reset.
+	public static void TakeCloudDigest(out long count, out ulong hash)
+	{
+		count = _cloudDigestCount;
+		hash = _cloudDigest;
+		_cloudDigestCount = 0;
+		_cloudDigest = 14695981039346656037UL;
+	}
+
 	/// Plan 69 (7f4a): the digest of the surface draws (`DrawSurfaceBG*` callers) since the last call, then reset.
 	public static void TakeSurfaceDigest(out long count, out ulong hash)
 	{

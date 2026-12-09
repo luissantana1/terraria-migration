@@ -1,5 +1,5 @@
 {
- "step": "7f4b (surface draws, part 2: the biome surfaces, the hallow block, DrawUnderworldBackground's area-12 overlay; the 7f3 digest and the 7f4a surface digest keep their meaning; 7f1b-geo state unchanged)",
+ "step": "7f4b (surface draws, part 2: the biome surfaces, the hallow block, DrawUnderworldBackground's area-12 overlay; the 7f3 digest and the 7f4a surface digest keep their meaning; 7f1b-geo state unchanged) | 7f5 (sky: stars, sun/moon, clouds; the sky block below)",
  "date": "2026-12-08",
  "probe": "csharp/spike/headless/DrawRecordProbe.cs ProbeBgSweepAll (BG_SWEEP_ALL=1, DRAW_RECORD set by run-bg-draw-probe.sh). 7f4b sets GameUpdateCount per state and tick (sn*37 + k*11 + 1) and the change overlay's flash per area ((sn + 3i + k) % 6 / 5) through private fields; [bg-state] lines unchanged",
  "runs": {
@@ -6121,5 +6121,44 @@
    "surface_ticks_ok": 40,
    "fields_failing": []
   }
- ]
+ ],
+ "sky": {
+  "date": "2026-12-08",
+  "probe": "csharp/spike/headless/DrawRecordProbe.cs: [bg-sky-in/stars/clouds/draw/out/size] lines per tick (additive); ProbeCloudReset runs the pristine resetClouds body at DrawBG's tick 0 (the host's Cloud.resetClouds carries a reference hook, rand = new UnifiedRandom(12346), that makes every state's layout identical); CLOUD_DUMP=1 adds debug lines only",
+  "runs": {
+   "V1": "p17",
+   "V2": "p18",
+   "note": "p17 and p18 sweep logs and draw records are byte-identical (cmp); [bg-state], [bg-surface], [bg-surf], [bg-draws] lines equal p11"
+  },
+  "scope": "600 states x 40 ticks; every state in scope for star and cloud state, sun/moon, star and cloud draws (a call not made in vanilla digests as 0/0)",
+  "results": {
+   "existing_gates": "port states 600/600; surface 600/600; draw 360/360 in scope",
+   "star_state": "PASS 600/600 states",
+   "cloud_state": "PASS 600/600 states",
+   "sun_moon_draw_and_outputs": "PASS 600/600 states",
+   "star_draw": "PASS 600/600 states",
+   "cloud_draw": "PASS 600/600 states",
+   "sky_input_check": "PASS 600/600 states"
+  },
+  "fixes_found_by_the_gate": [
+   "Distant cloud pass: pushBGTopHack is 0 at DrawClouds_Distant (Main.cs 60665), the port passed push (30): cY off by 30 on pass 1"
+  ],
+  "not_in_gate": [
+   "Star respawn of a hidden star (vanilla: a Guid-seeded FastRandom per call); the sweep never hides a star, so the gate does not reach it",
+   "Cloud sprites: the horizon cloud shader (HorizonClouds) is 7g1; the client computes the cloud state and the cloud draw list but draws no cloud sprite",
+   "Wind is 0 in the sweep, so the cloud and star horizontal motion under wind is not exercised by the gate"
+  ],
+  "client": {
+   "flag": "TRS_BG=1",
+   "stand_ins": [
+    "numClouds 60",
+    "moon type 0, no event moons, no helmet",
+    "no boss flags, no hard mode, no crimson, no dontStarve/tenth",
+    "player velocity 0",
+    "MaxWorldViewSize 1920x1200"
+   ],
+   "flag_off_world_snapshot_cmp": "reports/tmp-7c/ws/7f5.png cmp reports/tmp-7c/ws/base.png: equal",
+   "flag_on_smoke": "12:00 and 00:00 renders both differ from flag off (noon: cmp differs, about 40k pixels by AE, mostly the bright upper sky; midnight: about 4.2k AE pixels). The noon sun is drawn (unit test noon_draw_list_contains_the_sun) but white on the white noon sky, so the crop shows no sun; the midnight difference is the moon and stars"
+  }
+ }
 }

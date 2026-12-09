@@ -20,6 +20,8 @@ pub enum Sheet {
     BlackTile,
     /// `TextureAssets.MagicPixel` (the change overlay's fill, Main.cs 62443).
     MagicPixel,
+    /// The sun, moon and star sheets (7f5, `bg_sky`).
+    Sky(SkySheet),
 }
 
 impl Sheet {
@@ -30,6 +32,37 @@ impl Sheet {
             Sheet::Underworld(i) => format!("Images/Underworld_{i}"),
             Sheet::BlackTile => "Images/BlackTile".to_string(),
             Sheet::MagicPixel => "Images/MagicPixel".to_string(),
+            Sheet::Sky(k) => k.name(),
+        }
+    }
+}
+
+/// The sky's sheets (plan 69, 7f5): the names the probe's `DrawRecorder.Name` gives them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SkySheet {
+    Sun,
+    Sun2,
+    Sun3,
+    Extra280,
+    Moon(i32),
+    MoonSmiley,
+    MoonPumpkin,
+    MoonSnow,
+    Star(i32),
+}
+
+impl SkySheet {
+    pub fn name(self) -> String {
+        match self {
+            SkySheet::Sun => "Images/Sun".to_string(),
+            SkySheet::Sun2 => "Images/Sun2".to_string(),
+            SkySheet::Sun3 => "Images/Sun3".to_string(),
+            SkySheet::Extra280 => "Images/Extra_280".to_string(),
+            SkySheet::Moon(i) => format!("Images/Moon_{i}"),
+            SkySheet::MoonSmiley => "Images/Moon_Smiley".to_string(),
+            SkySheet::MoonPumpkin => "Images/Moon_Pumpkin".to_string(),
+            SkySheet::MoonSnow => "Images/Moon_Snow".to_string(),
+            SkySheet::Star(i) => format!("Images/Star_{i}"),
         }
     }
 }

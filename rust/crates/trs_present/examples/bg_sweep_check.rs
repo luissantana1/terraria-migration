@@ -7,6 +7,10 @@
 //! two runs and writes the status. The port's background state machine (7f1b) is not here yet, so this reads only.
 
 use std::collections::BTreeMap;
+
+// Plan 69 (7f5): the sky's per-tick check (stars, clouds, sun/moon draws); see bg_sky_check.rs.
+#[path = "bg_sweep_sky/sky_check.rs"]
+mod sky_check;
 use std::io::BufRead;
 
 struct BgTick {
@@ -482,6 +486,9 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
     let mut st = BgState::default();
     let mut geo = trs_present::bg_surface::SurfaceGeo::default();
     let w = world();
+    // Plan 69 (7f5): the sky lines, and every failing sky check (state label, check).
+    let sky_log = sky_check::SkyLog::read(path);
+    let mut sky_all: Vec<(String, sky_check::Fail)> = Vec::new();
     let mut idx = 0usize;
     for label in &state_order {
         if idx % 100 == 0 {
@@ -505,6 +512,9 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
         st.global_brightness = 1.0;
         // The state's random stream (ProbeBgSweepAll: `rand = new UnifiedRandom(20261209 + sn)`).
         let mut rand = trs_world::rng::UnifiedRandom::new(20261209 + idx as i32);
+        // The sky's seeds for this state (the probe's ProbeSkyStateSeed).
+        let mut sky = trs_present::bg_sky::SkyRun::for_sweep_state(idx as i32);
+        let mut sky_fails: Vec<sky_check::Fail> = Vec::new();
         let (scene, screen) = label_inputs(label);
         let mut ported_ok_ticks = 0usize;
         let mut state_pass_ticks = 0usize;
@@ -532,10 +542,16 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             env.background_counter = sv.2;
             env.holy_tile_count = sv.3;
             env.flash_power = sv.4;
+            // Plan 69 (7f5): DoUpdate's stars and clouds (before DrawBG), then DrawBG's cloud reset.
+            let sky_rec_in = sky_log.input.get(&(label.clone(), van.tick)).expect("bg-sky-in line");
+            let (tin, in_mods) = sky_check::read_tick_in(sky_rec_in, rec["dayRate"].parse().expect("dayRate"));
+            sky.update(&tin, st.alpha_front_layer[4], &sky_log.sizes);
+            sky.begin_draw_bg(&tin, st.alpha_front_layer[4], &sky_log.sizes);
+            let mut cloud_draws: Vec<trs_present::bg_cloud::CloudDraw> = Vec::new();
             draw_bg_prelude(&st, &mut geo, &env);
             draw_bg_state(&mut st, &w, &scene, &screen);
             let mut surf_draws: Vec<BgDraw> = Vec::new();
-            let surf_mask = draw_surface_bg(&st, &mut geo, &env, &ids, &mut rand, &mut surf_draws);
+            let surf_mask = draw_surface_bg(&st, &mut geo, &env, &ids, &mut rand, &mut surf_draws, &sky.clouds, &mut cloud_draws);
             // DrawUnderworldBackground's overlay (area 12) is a DrawSurfaceBG* draw too (in the surface digest).
             underworld_flash_overlay(&env, &mut surf_draws);
             // The surface values (the `[bg-surface]` line) against the port.
@@ -551,6 +567,11 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             }
             if surf_ok { surf_ok_ticks += 1 }
             draw_background_state(&mut st, &w, &scene, &screen, 0.0);
+            // Plan 69 (7f5): the sun, moon and star draws, and the comparison with the probe's sky lines.
+            sky_check::compare_tick(&mut sky, &mut sky_fails, label, van.tick, &tin, in_mods, &sky_log.sizes, &sky_log, &cloud_draws);
+            for f in sky_fails.drain(..) {
+                sky_all.push((label.clone(), f));
+            }
             let layer_env = layer_inputs(rec);
             // The draw list of the tick: DrawBG's DrawUnderworldBackground (always called by DrawBG), then DrawBackground.
             let mut draws: Vec<BgDraw> = Vec::new();
@@ -703,6 +724,27 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
         draw_parts.push(format!("\"{scope}\":{{\"states_pass\":{},\"states_fail\":{},\"ticks_pass\":{},\"ticks_fail\":{}}}", c[0], c[1], c[2], c[3]));
     }
     println!("draw PASS {} / {} in scope", sp_all, sp_all + sn_all);
+    // Plan 69 (7f5): the sky, per scope: a state passes a scope when none of its ticks fails it.
+    let n_states_sky = state_order.len();
+    for (group, scopes) in [
+        ("star state (count, dayCheck, 13 field hashes per tick)", &["stars.state"][..]),
+        ("cloud state (12 field hashes of the 200 slots per tick)", &["clouds.state"][..]),
+        ("sun/moon draw (sun digest, sunMod/moonMod/starsHit outputs)", &["draw.sun", "out"][..]),
+        ("star draw (DrawStarsInBackground digest)", &["draw.stars"][..]),
+        ("cloud draw (DrawBG cloud digest)", &["draw.clouds"][..]),
+        ("sky input check (the port's carried sunMod/moonMod against vanilla)", &["sky.in"][..]),
+    ] {
+        let failing: std::collections::BTreeSet<&str> = sky_all.iter().filter(|(_, f)| scopes.contains(&f.scope)).map(|(l, _)| l.as_str()).collect();
+        println!("sky {group}: PASS {} / {} states; FAIL {}", n_states_sky - failing.len(), n_states_sky, failing.len());
+    }
+    // The first failure of each state and scope (never masked: every failing state is listed).
+    let mut first: BTreeMap<(String, &str), (u32, String, String)> = BTreeMap::new();
+    for (l, f) in &sky_all {
+        first.entry((l.clone(), f.scope)).or_insert((f.tick, f.field.clone(), f.reason.clone()));
+    }
+    for ((l, scope), (t, field, reason)) in &first {
+        println!("sky FAIL {l} {scope} t={t} field={field}: {reason}");
+    }
     for m in &draw_mismatches {
         println!("draw mismatch: {m}");
     }

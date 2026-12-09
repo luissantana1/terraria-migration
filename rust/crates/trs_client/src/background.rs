@@ -22,6 +22,8 @@ use trs_assets::{AssetRoot, Texture};
 use trs_present::bg_draw::{self, BgDraw, BgLightEnv, Dst, Sheet, UnderworldEnv};
 use trs_present::bg_layers::{draw_background_layers, DrawCtx, LayerEnv};
 use trs_present::bg_state::{self, BgState, BgWorld, DesertSets, Scene, Screen};
+use trs_present::bg_cloud::CloudDraw;
+use trs_present::bg_sky::{SceneArea, SkyDraws, SkyIn, SkyRun, SkySizes};
 use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, underworld_flash_overlay, SheetSizes, SurfaceEnv, SurfaceGeo, SurfaceIds};
 use trs_present::bg_world::WorldBgIds;
 use terraria_rs::sim::snapshot::{
@@ -42,6 +44,12 @@ const TICKS_PER_SECOND: f64 = 60.0;
 const MAX_TICKS_PER_FRAME: u32 = 8;
 /// The client's own stream for the surface draw's `Main.rand` reads (the vanilla stream is not reproduced; 7f2).
 const RAND_SEED: i32 = 20261208;
+/// The stars' spawn seed and the cloud stream's seed (plan 69, 7f5): the client's own streams (VALIDATION_RULES.md, the
+/// 2026-12-08 row). The sweep's seeds are the probe's (`SkyRun::for_sweep_state`).
+const STAR_SEED: u64 = 0x7F5_0000_0001;
+const CLOUD_SEED: i32 = 20261208;
+/// `Main.MaxWorldViewSize` (1920 x 1200 in vanilla; the sweep logs the same).
+const MAX_WORLD_VIEW: [i32; 2] = [1920, 1200];
 /// `Images/Background_<n>` runs to n = 343 in the install; the scan stops one past it.
 const SHEET_SCAN: usize = 400;
 /// The underworld sheets the layers read: `Images/Underworld_<n>.xnb`, n up to 13.
@@ -93,6 +101,21 @@ pub struct BgInputs {
     pub cave_parallax: f32,
     pub draw_to_screen: bool,
     pub off_screen_range: i32,
+    // Plan 69 (7f5): the sky's stand-ins (the view does not carry them yet; the sweep's values are the defaults).
+    /// `Main.moonType`, `pumpkinMoon`, `snowMoon`, `head12` (the sweep: type 0, no event moons, no helmet).
+    pub moon_type: i32,
+    pub pumpkin_moon: bool,
+    pub snow_moon: bool,
+    pub head12: bool,
+    /// `Main.numClouds` (the sweep's 60), `NPC.downedBoss1..3`, `Main.hardMode`, `WorldGen.crimson`, `dontStarveWorld`,
+    /// `tenthAnniversaryWorld`, and the local player's `velocity.X` (all at the sweep's values).
+    pub num_clouds: i32,
+    pub downed: [bool; 3],
+    pub hard_mode: bool,
+    pub crimson: bool,
+    pub dont_starve_world: bool,
+    pub tenth_anniversary_world: bool,
+    pub player_velocity_x: f32,
 }
 
 impl BgInputs {
@@ -181,6 +204,17 @@ impl Default for BgInputs {
             cave_parallax: 0.88,
             draw_to_screen: false,
             off_screen_range: 200,
+            moon_type: 0,
+            pumpkin_moon: false,
+            snow_moon: false,
+            head12: false,
+            num_clouds: 60,
+            downed: [false; 3],
+            hard_mode: false,
+            crimson: false,
+            dont_starve_world: false,
+            tenth_anniversary_world: false,
+            player_velocity_x: 0.0,
         }
     }
 }
@@ -222,6 +256,74 @@ pub fn load_sizes(prefix: &str, count: usize) -> (SheetSizes, usize) {
         sizes.height.push(h);
     }
     (sizes, missing)
+}
+
+/// The sky's texture sizes (plan 69, 7f5): the sun, the moons, the stars and the clouds, from the install (1x1 when a
+/// file is missing; the count of missing files is not reported here).
+pub fn load_sky_sizes() -> SkySizes {
+    let root = AssetRoot::find().ok();
+    let size = |name: &str| -> (i32, i32) {
+        root.as_ref()
+            .and_then(|r| r.resolve(name).ok())
+            .and_then(|p| std::fs::read(p).ok())
+            .and_then(|b| Texture::from_xnb(&b).ok())
+            .map(|t| (t.width as i32, t.height as i32))
+            .unwrap_or((1, 1))
+    };
+    SkySizes {
+        sun: size("Images/Sun"),
+        sun2: size("Images/Sun2"),
+        sun3: size("Images/Sun3"),
+        extra280: size("Images/Extra_280"),
+        moon: std::array::from_fn(|i| size(&format!("Images/Moon_{i}"))),
+        smiley: size("Images/Moon_Smiley"),
+        pumpkin: size("Images/Moon_Pumpkin"),
+        snow: size("Images/Moon_Snow"),
+        star: std::array::from_fn(|i| size(&format!("Images/Star_{i}"))),
+        cloud: (0..42).map(|i| size(&format!("Images/Cloud_{i}"))).collect(),
+    }
+}
+
+/// The sky's inputs of this tick (plan 69, 7f5): the view's time, day, atmosphere and colours (SetBackColor), the
+/// surface gates of DoUpdate and DrawSunAndMoon, and the stand-ins of [`BgInputs`].
+fn sky_in(i: &BgInputs, v: &WorldView, tl: [f32; 2], px: (u32, u32)) -> SkyIn {
+    let ws = v.world.world_surface as f64;
+    let colors = trs_world::light::sky::set_back_color(&v.sky);
+    // The probe's scene top: `(0 - screenPosition.Y) / (worldSurface * 16 - 600) * 200`, in float.
+    let bg_top_y = ((0f32 - tl[1] as f32) / ((ws as f32) * 16f32 - 600f32) * 200f32) as i32;
+    SkyIn {
+        gate_sky: (tl[1] as f64) < ws * 16.0 + 16.0,
+        gate_sun: (((tl[1] as f32) / 16f32) as f64) < ws + 2.0,
+        day_time: v.sky.day_time,
+        time: v.sky.time,
+        moon_type: i.moon_type,
+        moon_phase: v.sky.moon_phase,
+        pumpkin_moon: i.pumpkin_moon,
+        snow_moon: i.snow_moon,
+        eclipse: v.sky.eclipse,
+        head12: i.head12,
+        cloud_alpha: v.sky.cloud_alpha,
+        atmo: v.sky.atmo,
+        wind: i.wind_speed_current,
+        player_velocity_x: i.player_velocity_x,
+        cloud_bg_active: i.cloud_bg_active,
+        num_clouds: i.num_clouds,
+        downed: i.downed,
+        hard_mode: i.hard_mode,
+        crimson: i.crimson,
+        dont_starve_world: i.dont_starve_world,
+        tenth_anniversary_world: i.tenth_anniversary_world,
+        graveyard: i.graveyard_visual_intensity,
+        world_surface: ws,
+        max_world_view: MAX_WORLD_VIEW,
+        sky_color: colors.sky,
+        sun_color: colors.sun,
+        moon_color: colors.moon,
+        remix_world: i.remix_world,
+        day_rate: i.day_rate,
+        scene: SceneArea { bg_top_y, total_width: px.0 as i32, total_height: px.1 as i32 },
+        temp_mushroom_influence: 0.0,
+    }
 }
 
 /// The client's `BgLightEnv`: the presented light map (`Lighting.GetColor`'s engine light, 0..1), the world's tiles and
@@ -273,6 +375,12 @@ pub struct Background {
     pub missing_sheets: usize,
     /// The client's own stream for the surface draw's random reads.
     rand: UnifiedRandom,
+    /// The sky (7f5): the stars, the clouds and the sun and moon, the sky's texture sizes, this tick's sky draws and the
+    /// cloud draws of the surface (no cloud sprite yet: the horizon's cloud shader is 7g1).
+    sky: SkyRun,
+    sky_sizes: SkySizes,
+    sky_draws: SkyDraws,
+    cloud_draws: Vec<CloudDraw>,
     accumulator: f64,
     /// Ticks run so far.
     pub ticks: u64,
@@ -299,7 +407,9 @@ impl Background {
         let (sizes, missing) = load_sheet_sizes();
         let (uw, _) = load_sizes("Images/Underworld_", UNDERWORLD_SHEETS);
         eprintln!("[client] background on (TRS_BG=1): {} sheet sizes, {missing} missing; the sprite draws are on (7f3, 7f4a)", sizes.width.len());
-        Some(Self::new(sizes, BgInputs::default()).with_missing(missing).with_underworld(uw))
+        let mut bg = Self::new(sizes, BgInputs::default()).with_missing(missing).with_underworld(uw);
+        bg.sky_sizes = load_sky_sizes();
+        Some(bg)
     }
 
     fn with_underworld(mut self, uw: SheetSizes) -> Self {
@@ -315,6 +425,10 @@ impl Background {
             sizes,
             missing_sheets: 0,
             rand: UnifiedRandom::new(RAND_SEED),
+            sky: SkyRun::for_world(STAR_SEED, CLOUD_SEED),
+            sky_sizes: SkySizes::default(),
+            sky_draws: SkyDraws::default(),
+            cloud_draws: Vec::new(),
             accumulator: 0.0,
             ticks: 0,
             preferred_style: 0,
@@ -424,12 +538,20 @@ impl Background {
 
         // ColorOfTheSkies: SetBackColor's colour from the view (7f4a; the atmosphere fade is not fed yet, see plan 69).
         self.state.color_of_the_skies = u32::from_le_bytes(v.sky_color);
+        // Plan 69 (7f5): DoUpdate's stars and clouds (the surface gate), DrawBG's cloud reset, and the sky's draws (the
+        // stars, then the sun and moon) for this tick.
+        let alpha4 = self.state.alpha_front_layer[4];
+        let sky_in = sky_in(&self.inputs, v, tl, px);
+        self.sky.update(&sky_in, alpha4, &self.sky_sizes);
+        self.sky.begin_draw_bg(&sky_in, alpha4, &self.sky_sizes);
+        self.sky_draws = self.sky.draw(&sky_in, &self.sky_sizes);
         bg_state::animate_backgrounds(&mut self.state);
         draw_bg_prelude(&self.state, &mut self.geo, &env);
         bg_state::draw_bg_state(&mut self.state, &w, &scene, &screen);
         self.draws.clear();
         // DrawBG: the surface draws first (DrawSurfaceBG), then DrawUnderworldBackground (its screen test is inside).
-        self.surface_unported = draw_surface_bg(&self.state, &mut self.geo, &env, &i.ids, &mut self.rand, &mut self.draws);
+        self.cloud_draws.clear();
+        self.surface_unported = draw_surface_bg(&self.state, &mut self.geo, &env, &i.ids, &mut self.rand, &mut self.draws, &self.sky.clouds, &mut self.cloud_draws);
         bg_state::draw_background_state(&mut self.state, &w, &scene, &screen, shimmer);
         // DrawBG calls DrawUnderworldBackground (its screen test is inside), before DrawBackground.
         let uw = UnderworldEnv {
@@ -470,13 +592,15 @@ impl Background {
     /// The frame's sprites (7f3): the last tick's draws, zoomed like the world's, appended to `out` before the world tiles.
     /// A sheet still loading is skipped. Advances the magma frame (vanilla's `magmaBGFrameCounter`).
     pub fn draw(&mut self, zoom: f32, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>, out: &mut Vec<Sprite>) {
-        let mut sprites = Vec::with_capacity(self.draws.len());
-        for d in &self.draws {
+        let mut sprites = Vec::with_capacity(self.draws.len() + self.sky_draws.stars.len() + self.sky_draws.sun.len());
+        // The sky's sprites first (vanilla's DoDraw draws the sky before DrawBG), then the surface and the layers.
+        for d in self.sky_draws.stars.iter().chain(self.sky_draws.sun.iter()).chain(self.draws.iter()) {
             let key = match d.sheet {
                 Sheet::Background(i) => format!("Images/Background_{i}"),
                 Sheet::Underworld(i) => format!("Images/Underworld_{i}"),
                 Sheet::BlackTile => "Images/BlackTile".to_string(),
                 Sheet::MagicPixel => "Images/MagicPixel".to_string(),
+                Sheet::Sky(k) => k.name(),
             };
             // `Images/BlackTile` is vanilla's plain tile, not an install asset: the white texture under its tint stands in.
             let texture = match d.sheet {

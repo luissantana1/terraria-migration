@@ -86,6 +86,33 @@ using Terraria.WorldBuilding;
 
 namespace Terraria.PortDiag;
 
+// Plan 69 (7f5): the probe's horizon renderer. Every call goes to vanilla's EmptyHorizonRenderer (the shader renderer is 7g1);
+// DrawCloud also records its arguments, the cloud draw record of `[bg-sky-draw]`.
+public static class ProbeDumpState { public static bool On; }
+
+internal sealed class ProbeHorizon : Terraria.GameContent.Drawing.IHorizonRenderer
+{
+	private readonly Terraria.GameContent.Drawing.EmptyHorizonRenderer _inner = new Terraria.GameContent.Drawing.EmptyHorizonRenderer();
+
+	public void DrawHorizon() { _inner.DrawHorizon(); }
+	public void ModifyHorizonLight(ref Microsoft.Xna.Framework.Color color) { _inner.ModifyHorizonLight(ref color); }
+	public void DrawSun(Microsoft.Xna.Framework.Vector2 sunPosition) { _inner.DrawSun(sunPosition); }
+	public void CloudsStart() { _inner.CloudsStart(); }
+	public void DrawCloud(float globalCloudAlpha, Terraria.Cloud theCloud, int cloudPass, float cY)
+	{
+		if (Environment.GetEnvironmentVariable("CLOUD_DUMP") == "1" && ProbeDumpState.On) Console.WriteLine("[bg-cloud-canon] alpha=" + Bits(globalCloudAlpha) + " pos=" + Bits(theCloud.position.X) + "," + Bits(theCloud.position.Y) + " scale=" + Bits(theCloud.scale) + " rot=" + Bits(theCloud.rotation) + " A=" + Bits(theCloud.Alpha) + " type=" + theCloud.type + " dir=" + (int)theCloud.spriteDir + " w=" + theCloud.width + " h=" + theCloud.height + " pass=" + cloudPass + " cY=" + Bits(cY));
+		DrawRecorder.FeedCloud("alpha=" + Bits(globalCloudAlpha) + " pos=" + Bits(theCloud.position.X) + "," + Bits(theCloud.position.Y)
+			+ " scale=" + Bits(theCloud.scale) + " rot=" + Bits(theCloud.rotation) + " A=" + Bits(theCloud.Alpha) + " type=" + theCloud.type
+			+ " dir=" + (int)theCloud.spriteDir + " w=" + theCloud.width + " h=" + theCloud.height + " pass=" + cloudPass + " cY=" + Bits(cY));
+		_inner.DrawCloud(globalCloudAlpha, theCloud, cloudPass, cY);
+	}
+	public void CloudsEnd() { _inner.CloudsEnd(); }
+	public void DrawSurfaceLayer(int layerIndex) { _inner.DrawSurfaceLayer(layerIndex); }
+	public void DrawLensFlare() { _inner.DrawLensFlare(); }
+
+	private static string Bits(float f) => BitConverter.SingleToInt32Bits(f).ToString("x8");
+}
+
 public static class DrawProbeProgram
 {
 	[STAThread]
@@ -1126,7 +1153,7 @@ internal sealed class DrawProbeGame : Main
 		// 7f7a. The horizon renderer's draws are not the record (the native one needs the HorizonClouds shader, 7g1): the
 		// vanilla empty renderer draws nothing, and the cloud and sky state is unchanged by it.
 		SkyManager.Instance["Martian"] = new MartianSky();
-		HorizonRenderer = new EmptyHorizonRenderer();
+		HorizonRenderer = new ProbeHorizon();
 		// Plan 69 (7f3): the underworld layers' sheets (`underworldBG`, set once: the style values are fixed for the sweep) and
 		// their names for the draw record; the black tile's name.
 		underworldBG[0] = 10; underworldBG[1] = 11; underworldBG[2] = 12; underworldBG[3] = 13; underworldBG[4] = 9;
@@ -1158,6 +1185,7 @@ internal sealed class DrawProbeGame : Main
 			try { DrawRecorder.Name(TextureAssets.Background[b].Value, "Images/Background_" + b); } catch (Exception e) { Console.WriteLine("[bg-name] " + b + " " + (e.InnerException ?? e).GetType().Name); }
 			Console.WriteLine("[bg-size] " + b + " " + backgroundWidth[b] + " " + backgroundHeight[b]);
 		}
+		ProbeSkySizes();
 		var animate = typeof(Main).GetMethod("DoUpdate_AnimateBackgrounds", BindingFlags.NonPublic | BindingFlags.Static);
 		var drawBg = typeof(Main).GetMethod("DrawBG", BindingFlags.NonPublic | BindingFlags.Instance);
 		string[] timeNames = { "dawn", "noon", "dusk", "midnight" };
@@ -1206,14 +1234,19 @@ internal sealed class DrawProbeGame : Main
 						Array.Clear(bgAlphaFarBackLayer, 0, bgAlphaFarBackLayer.Length);
 						ColorOfTheSkies = new Microsoft.Xna.Framework.Color(90, 120, 200);
 						rand = new UnifiedRandom(20261209 + sn);
+						ProbeSkyStateSeed(sn);
 						resetClouds = true;
 						Lighting.GlobalBrightness = 1f;
 						for (int k = 0; k < ticks; k++)
 						{
 							try { animate.Invoke(null, null); }
 							catch (Exception e) { BgThrow(label, k, "animate", e); }
-							try { Cloud.UpdateClouds(); }
-							catch (Exception e) { BgThrow(label, k, "clouds", e); }
+							// Plan 69 (7f5): DoUpdate steps the stars and the clouds only at the surface (Main.cs 17444-17453).
+							if ((double)screenPosition.Y < worldSurface * 16.0 + 16.0)
+							{
+								try { Star.UpdateStars(); Cloud.UpdateClouds(); }
+								catch (Exception e) { BgThrow(label, k, "clouds", e); }
+							}
 							// The batch is closed at each call's start and end (BgEndIfOpen), so a call that leaves it open or
 							// closed does not stop the next one; the state the call wrote is what the record reads.
 							BgEndIfOpen();
@@ -1224,8 +1257,14 @@ internal sealed class DrawProbeGame : Main
 							// varying change-overlay flash per area (BackgroundChangeFlashInfo's private _flashPower), set per state and tick.
 							SetBgUpdateCount((uint)(sn * 37 + k * 11 + 1));
 							SetBgFlash(sn, k);
+							DrawRecorder.TakeCloudDigest(out _, out _);
 							DrawRecorder.Suspend = k != 0;
 							if (k == 0) DrawRecorder.Mark("bg " + label + " t=" + k);
+							// Plan 69 (7f5): vanilla's resetClouds body (pristine Cloud.cs), run here at DrawBG's point of tick 0. The host's
+							// Cloud.resetClouds carries a reference hook (rand = new UnifiedRandom(12346)) that would make every state's layout the
+							// same; the probe performs the pristine reset itself so the per-state seed applies.
+							if (k == 0 && resetClouds) { ProbeCloudReset(); resetClouds = false; }
+							ProbeDumpState.On = (sn == 0 && k == 0);
 							try
 							{
 								var parent = new SpriteBatchBeginner(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Matrix.Identity);
@@ -1235,6 +1274,8 @@ internal sealed class DrawProbeGame : Main
 							}
 							catch (Exception e) { BgThrow(label, k, "DrawBG", e); }
 							BgEndIfOpen();
+							// Plan 69 (7f5): the cloud draws of this DrawBG (DrawSurfaceBG's clouds), as their own digest.
+							DrawRecorder.TakeCloudDigest(out long cloudCount, out ulong cloudHash);
 							// Plan 69 (7f4a): the surface draws (every DrawSurfaceBG* call of this DrawBG) as their own digest, with the
 							// inputs the port reads that the state lines do not carry: GameUpdateCount (the animated sheets' frame),
 							// SceneMetrics.HolyTileCount (the hallow block's gate) and the change overlay's flash power per area (bits).
@@ -1260,9 +1301,264 @@ internal sealed class DrawProbeGame : Main
 							Console.WriteLine("[bg-draws] " + label + " t=" + k + " n=" + bgDrawCount + " fnv=" + bgDrawHash.ToString("x16") + " json=" + bgJsonLines);
 							Console.WriteLine("[bg-state] " + label + " t=" + k + " tod=" + timeNames[ti] + " depth=" + depthNames[di] + " biome=" + biomeNames[bi]
 								+ " col=" + columns[ci] + " pref=" + GetPreferredBGStyleForPlayer() + BgDump());
+							ProbeSkyTick(label, sn, k, ti, di, cloudCount, cloudHash);
 						}
 					}
 		Console.WriteLine("[sweep] bg states " + stateNo + " ticks " + (stateNo * ticks) + " throws " + bgThrowCount);
+	}
+
+	// Plan 69 (7f5): the sun, moon, stars and clouds of one tick. DoDraw's sky block (Main.cs 63400-63460) draws the stars behind
+	// the surface gate and the sun and moon behind a second one; the clouds are drawn inside DrawSurfaceBG (through the DrawBG call).
+	// Stars, sun and moon are invoked as vanilla's own methods (reflection), in one batch as DoDraw has them.
+	private static void ProbeSkySizes()
+	{
+		ProbeSkyTexture("sun", () => TextureAssets.Sun.Value, "Images/Sun");
+		ProbeSkyTexture("sun2", () => TextureAssets.Sun2.Value, "Images/Sun2");
+		ProbeSkyTexture("sun3", () => TextureAssets.Sun3.Value, "Images/Sun3");
+		ProbeSkyTexture("extra280", () => TextureAssets.Extra[280].Value, "Images/Extra_280");
+		for (int m = 0; m < TextureAssets.Moon.Length; m++)
+		{
+			int mm = m;
+			ProbeSkyTexture("moon" + mm, () => TextureAssets.Moon[mm].Value, "Images/Moon_" + mm);
+		}
+		ProbeSkyTexture("smiley", () => TextureAssets.SmileyMoon.Value, "Images/Moon_Smiley");
+		ProbeSkyTexture("pumpkin", () => TextureAssets.PumpkinMoon.Value, "Images/Moon_Pumpkin");
+		ProbeSkyTexture("snow", () => TextureAssets.SnowMoon.Value, "Images/Moon_Snow");
+		for (int s = 0; s < TextureAssets.Star.Length; s++)
+		{
+			int ss = s;
+			ProbeSkyTexture("star" + ss, () => TextureAssets.Star[ss].Value, "Images/Star_" + ss);
+		}
+		for (int c = 0; c < TextureAssets.Cloud.Length; c++)
+		{
+			int cc = c;
+			ProbeSkyTexture("cloud" + cc, () => TextureAssets.Cloud[cc].Value, "Images/Cloud_" + cc);
+		}
+	}
+
+	private static void ProbeSkyTexture(string key, Func<Texture2D> get, string asset)
+	{
+		try
+		{
+			Texture2D t = get();
+			DrawRecorder.Name(t, asset);
+			Console.WriteLine("[bg-sky-size] " + key + " " + t.Width + " " + t.Height);
+		}
+		catch (Exception e)
+		{
+			Console.WriteLine("[bg-sky-size] " + key + " " + (e.InnerException ?? e).GetType().Name);
+		}
+	}
+
+	// The sweep's stars: vanilla's Star.SpawnStars(-1) (Star.cs, the world-start spawn) with the FastRandom seeded per state. The
+	// vanilla call seeds from Guid.NewGuid(), so its stars differ between runs; the probe runs the same body with the seed.
+	private static void ProbeCloudReset()
+	{
+		windSpeedCurrent = windSpeedTarget;
+		for (int i = 0; i < 200; i++) cloud[i].active = false;
+		for (int j = 0; j < numClouds; j++) { Cloud.addCloud(); cloud[j].Alpha = 1f; }
+		for (int k = 0; k < 200; k++) cloud[k].Alpha = 1f;
+	}
+
+	private static void ProbeSpawnStars(ulong seed)
+	{
+		FastRandom fastRandom = new FastRandom(seed);
+		int num = fastRandom.Next(200, 400);
+		for (int i = 0; i < num; i++)
+		{
+			Main.star[i] = new Star();
+			Main.star[i].position.X = fastRandom.Next(1921);
+			Main.star[i].position.Y = fastRandom.Next(1201);
+			Main.star[i].rotation = (float)fastRandom.Next(628) * 0.01f;
+			Main.star[i].scale = (float)fastRandom.Next(70, 130) * 0.006f;
+			Main.star[i].type = fastRandom.Next(0, 4);
+			Main.star[i].twinkle = (float)fastRandom.Next(60, 101) * 0.01f;
+			Main.star[i].twinkleSpeed = (float)fastRandom.Next(30, 110) * 0.0001f;
+			Main.star[i].velocity *= 0f;
+			if (fastRandom.Next(2) == 0)
+			{
+				Main.star[i].twinkleSpeed *= -1f;
+			}
+			Main.star[i].rotationSpeed = (float)fastRandom.Next(5, 50) * 0.0001f;
+			if (fastRandom.Next(2) == 0)
+			{
+				Main.star[i].rotationSpeed *= -1f;
+			}
+			if (fastRandom.Next(40) == 0)
+			{
+				Main.star[i].scale *= 2f;
+				Main.star[i].twinkleSpeed /= 2f;
+				Main.star[i].rotationSpeed /= 2f;
+			}
+		}
+		Main.numStars = num;
+	}
+
+	// The per-state seeds of the sky: the stars, the cloud array (fresh, as the sweep's states are), the cloud stream (Cloud.rand,
+	// vanilla's private static UnifiedRandom, reseeded through reflection), the cloud count and the sun and moon inputs.
+	private void ProbeSkyStateSeed(int sn)
+	{
+		Star.dayCheck = false;
+		ProbeSpawnStars(20261209UL + (ulong)sn);
+		for (int c = 0; c < cloud.Length; c++)
+		{
+			cloud[c] = new Cloud();
+		}
+		typeof(Cloud).GetField("rand", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, new UnifiedRandom(20261209 + sn));
+		numClouds = 60;
+		sunModY = (short)(sn % 11 - 5);
+		moonModY = (short)(sn % 13 - 6);
+		moonType = sn % 9;
+		moonPhase = (sn / 9) % 8;
+		starsHit = 0;
+	}
+
+	private static ulong FnvWord(ulong h, uint w)
+	{
+		for (int s = 0; s < 32; s += 8)
+		{
+			h ^= (byte)(w >> s);
+			h *= 1099511628211UL;
+		}
+		return h;
+	}
+
+	private static uint FBits(float f) => (uint)BitConverter.SingleToInt32Bits(f);
+
+	private static string PackC(Microsoft.Xna.Framework.Color c) => c.R + "," + c.G + "," + c.B + "," + c.A;
+
+	private static void ProbeSkyStarLine(string label, int k)
+	{
+		const ulong off = 14695981039346656037UL;
+		ulong pos = off, scale = off, rot = off, twk = off, typ = off, twkS = off, rotS = off, fall = off, hid = off, fade = off, vel = off, fspd = off, ftime = off;
+		for (int i = 0; i < numStars; i++)
+		{
+			Star s = star[i];
+			pos = FnvWord(FnvWord(pos, FBits(s.position.X)), FBits(s.position.Y));
+			scale = FnvWord(scale, FBits(s.scale));
+			rot = FnvWord(rot, FBits(s.rotation));
+			twk = FnvWord(twk, FBits(s.twinkle));
+			typ = FnvWord(typ, (uint)s.type);
+			twkS = FnvWord(twkS, FBits(s.twinkleSpeed));
+			rotS = FnvWord(rotS, FBits(s.rotationSpeed));
+			fall = FnvWord(fall, s.falling ? 1u : 0u);
+			hid = FnvWord(hid, s.hidden ? 1u : 0u);
+			fade = FnvWord(fade, FBits(s.fadeIn));
+			vel = FnvWord(FnvWord(vel, FBits(s.velocity.X)), FBits(s.velocity.Y));
+			fspd = FnvWord(FnvWord(fspd, FBits(s.fallSpeed.X)), FBits(s.fallSpeed.Y));
+			ftime = FnvWord(ftime, (uint)s.fallTime);
+		}
+		Console.WriteLine("[bg-sky-stars] " + label + " t=" + k + " n=" + numStars + " dc=" + (Star.dayCheck ? 1 : 0)
+			+ " pos=" + pos.ToString("x16") + " scale=" + scale.ToString("x16") + " rot=" + rot.ToString("x16") + " twk=" + twk.ToString("x16")
+			+ " typ=" + typ.ToString("x16") + " twkS=" + twkS.ToString("x16") + " rotS=" + rotS.ToString("x16") + " fall=" + fall.ToString("x16")
+			+ " hid=" + hid.ToString("x16") + " fade=" + fade.ToString("x16") + " vel=" + vel.ToString("x16") + " fspd=" + fspd.ToString("x16")
+			+ " ftime=" + ftime.ToString("x16"));
+	}
+
+	private static void ProbeSkyCloudLine(string label, int k)
+	{
+		const ulong off = 14695981039346656037UL;
+		ulong pos = off, scale = off, rot = off, rS = off, sS = off, alpha = off, type = off, width = off, height = off, dir = off, kill = off, active = off;
+		for (int i = 0; i < cloud.Length; i++)
+		{
+			Cloud c = cloud[i];
+			pos = FnvWord(FnvWord(pos, FBits(c.position.X)), FBits(c.position.Y));
+			scale = FnvWord(scale, FBits(c.scale));
+			rot = FnvWord(rot, FBits(c.rotation));
+			rS = FnvWord(rS, FBits(c.rSpeed));
+			sS = FnvWord(sS, FBits(c.sSpeed));
+			alpha = FnvWord(alpha, FBits(c.Alpha));
+			type = FnvWord(type, (uint)c.type);
+			width = FnvWord(width, (uint)c.width);
+			height = FnvWord(height, (uint)c.height);
+			dir = FnvWord(dir, (uint)(int)c.spriteDir);
+			kill = FnvWord(kill, c.kill ? 1u : 0u);
+			active = FnvWord(active, c.active ? 1u : 0u);
+		}
+		if (Environment.GetEnvironmentVariable("CLOUD_DUMP") == "1")
+		{
+			for (int i = 0; i < 24; i++)
+			{
+				Cloud c = cloud[i];
+				Console.WriteLine("[bg-sky-cloud-dump] " + label + " t=" + k + " i=" + i + " pos=" + FBits(c.position.X).ToString("x8") + "," + FBits(c.position.Y).ToString("x8")
+					+ " scale=" + FBits(c.scale).ToString("x8") + " type=" + c.type + " active=" + (c.active ? 1 : 0) + " alpha=" + FBits(c.Alpha).ToString("x8") + " w=" + c.width + " h=" + c.height);
+			}
+		}
+		Console.WriteLine("[bg-sky-clouds] " + label + " t=" + k + " n=" + cloud.Length
+			+ " pos=" + pos.ToString("x16") + " scale=" + scale.ToString("x16") + " rot=" + rot.ToString("x16") + " rS=" + rS.ToString("x16")
+			+ " sS=" + sS.ToString("x16") + " alpha=" + alpha.ToString("x16") + " type=" + type.ToString("x16") + " width=" + width.ToString("x16")
+			+ " height=" + height.ToString("x16") + " dir=" + dir.ToString("x16") + " kill=" + kill.ToString("x16") + " active=" + active.ToString("x16"));
+	}
+
+	private void ProbeSkyTick(string label, int sn, int k, int ti, int di, long cloudCount, ulong cloudHash)
+	{
+		bool gateSky = (double)screenPosition.Y < worldSurface * 16.0 + 16.0;
+		bool gateSun = (double)(screenPosition.Y / 16f) < worldSurface + 2.0;
+		Microsoft.Xna.Framework.Color savedSky = ColorOfTheSkies;
+		// SetBackColor (Main.cs 64833) writes ColorOfTheSkies as well; the stand-in is put back after the sky draws (the bg lines keep it).
+		var info = new InfoToSetBackColor
+		{
+			isInGameMenuOrIsServer = false,
+			CorruptionBiomeInfluence = (float)SceneMetrics.EvilTileCount / (float)SceneMetrics.CorruptionTileMax,
+			CrimsonBiomeInfluence = (float)SceneMetrics.BloodTileCount / (float)SceneMetrics.CrimsonTileMax,
+			JungleBiomeInfluence = (float)SceneMetrics.JungleTileCount / (float)SceneMetrics.JungleTileMax,
+			MushroomBiomeInfluence = 0f,
+			GraveyardInfluence = GraveyardVisualIntensity,
+			BloodMoonActive = bloodMoon || SceneMetrics.BloodMoonMonolith,
+			LanternNightActive = LanternNight.LanternsUp
+		};
+		object[] setArgs = { info, Microsoft.Xna.Framework.Color.White, Microsoft.Xna.Framework.Color.White };
+		typeof(Main).GetMethod("SetBackColor", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, setArgs);
+		Microsoft.Xna.Framework.Color sunC = (Microsoft.Xna.Framework.Color)setArgs[1];
+		Microsoft.Xna.Framework.Color moonC = (Microsoft.Xna.Framework.Color)setArgs[2];
+		Microsoft.Xna.Framework.Color skyC = ColorOfTheSkies;
+		float bgTop = (0f - screenPosition.Y) / ((float)worldSurface * 16f - 600f) * 200f;
+		var sa = new SceneArea { bgTopY = (int)bgTop, totalHeight = screenHeight, totalWidth = screenWidth };
+		bool head12 = !gameMenu && player[myPlayer].head == 12;
+		Console.WriteLine("[bg-sky-in] " + label + " t=" + k + " time=" + BitConverter.DoubleToInt64Bits(time).ToString("x16") + " day=" + (dayTime ? 1 : 0)
+			+ " sun=" + PackC(sunC) + " moon=" + PackC(moonC) + " sky=" + PackC(skyC) + " sunMod=" + sunModY + " moonMod=" + moonModY
+			+ " moonType=" + moonType + " moonPhase=" + moonPhase + " pumpkin=" + (pumpkinMoon ? 1 : 0) + " snow=" + (snowMoon ? 1 : 0)
+			+ " eclipse=" + (eclipse ? 1 : 0) + " head12=" + (head12 ? 1 : 0) + " cloudAlpha=" + FBits(cloudAlpha).ToString("x8")
+			+ " atmo=" + FBits(atmo).ToString("x8") + " wind=" + FBits(windSpeedCurrent).ToString("x8") + " numStars=" + numStars
+			+ " numClouds=" + numClouds + " gateSky=" + (gateSky ? 1 : 0) + " gateSun=" + (gateSun ? 1 : 0) + " sceneTop=" + sa.bgTopY
+			+ " sceneW=" + sa.totalWidth + " sceneH=" + sa.totalHeight + " remix=" + (remixWorld ? 1 : 0) + " starsHit=" + starsHit
+			+ " ws=" + worldSurface.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " pvx=" + FBits(player[myPlayer].velocity.X).ToString("x8")
+			+ " cbg=" + FBits(cloudBGActive).ToString("x8") + " dayRate=" + dayRate + " grav=" + FBits(GraveyardVisualIntensity).ToString("x8")
+			+ " maxw=" + MaxWorldViewSize.X + "," + MaxWorldViewSize.Y + " db=" + (NPC.downedBoss1 ? 1 : 0) + (NPC.downedBoss2 ? 1 : 0) + (NPC.downedBoss3 ? 1 : 0)
+			+ " hm=" + (hardMode ? 1 : 0) + " crim=" + (WorldGen.crimson ? 1 : 0) + " dsw=" + (dontStarveWorld ? 1 : 0) + " tenth=" + (tenthAnniversaryWorld ? 1 : 0)
+			+ " srcTime=" + time.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+		DrawRecorder.Suspend = false;
+		DrawRecorder.TakeDigest(out _, out _);
+		long sunN = 0, starN = 0;
+		ulong sunH = 0, starH = 0;
+		spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+		try
+		{
+			if (gateSky)
+			{
+				typeof(Main).GetMethod("DrawStarsInBackground", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(this, new object[] { sa, false });
+				DrawRecorder.TakeDigest(out starN, out starH);
+				if (gateSun)
+				{
+					typeof(Main).GetMethod("DrawSunAndMoon", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(this, new object[] { sa, moonC, sunC, 0f });
+					DrawRecorder.TakeDigest(out sunN, out sunH);
+				}
+			}
+		}
+		catch (Exception e)
+		{
+			BgThrow(label, k, "sky", e);
+		}
+		finally
+		{
+			BgEndIfOpen();
+		}
+		Console.WriteLine("[bg-sky-out] " + label + " t=" + k + " sunMod=" + sunModY + " moonMod=" + moonModY + " starsHit=" + starsHit);
+		Console.WriteLine("[bg-sky-draw] " + label + " t=" + k + " sun=" + sunN + "/" + sunH.ToString("x16") + " stars=" + starN + "/" + starH.ToString("x16")
+			+ " clouds=" + cloudCount + "/" + cloudHash.ToString("x16"));
+		ProbeSkyStarLine(label, k);
+		ProbeSkyCloudLine(label, k);
+		ColorOfTheSkies = savedSky;
 	}
 
 	// Plan 69 (7f3): the fixed tile and wall pattern of the draw sweep, set on the cells the sweep creates (x 100..759 and the

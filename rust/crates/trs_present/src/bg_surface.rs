@@ -18,6 +18,7 @@
 //!   `HorizonRenderer`), `DrawChangeOverlay`, `GetBackgroundRect` and every sprite draw (7f3-7f4).
 //! * the hallow block's `color` (a draw-only local) and the clouds' draws.
 
+use crate::bg_cloud::{draw_clouds_closer, draw_clouds_closest, draw_clouds_distant, Cloud, CloudDraw};
 use crate::bg_draw::{BgDraw, Sheet};
 use crate::bg_offsets_table::offset_case;
 use crate::bg_state::BgState;
@@ -1247,7 +1248,7 @@ fn good_evil_desert(g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, mag:
 /// desert, jungle, good/evil desert, hallow, snow, crimson, mushroom: 7f4b) write their geometry but emit no draws; their bits
 /// in the result say so. Not here: the cloud sprites (`DrawClouds_*`, 7f5), the hallow block's draws, and the sky calls
 /// (`SkyManager`, `HorizonRenderer`). `g` carries `scAdj` (set by `draw_bg_prelude`), `st` the layer alphas and the colours.
-pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, rand: &mut UnifiedRandom, out: &mut Vec<BgDraw>) -> u32 {
+pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, rand: &mut UnifiedRandom, out: &mut Vec<BgDraw>, clouds: &[Cloud], cloud_out: &mut Vec<CloudDraw>) -> u32 {
     assert!(env.background_enabled, "the OldDrawBackground path is not ported");
     let flag = should_draw_surface_background(env);
     let base = st.color_of_surface_backgrounds_base;
@@ -1282,6 +1283,9 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
     }
     push = num8;
     push += num;
+    // DrawClouds_Distant (Main.cs 60665), after DrawSurfaceLayer(0): its own record (`cloud_out`), not the sprite digest.
+    // Main.cs 60661-60665: `pushBGTopHack` is 0 at this call (its `+=` comes after DrawClouds_Distant), not `push`.
+    draw_clouds_distant(clouds, flag, num3, 0, g.sc_adj, num5, env.screen_y, env.world_surface, cloud_out);
     if !env.drunk_world_gen && flag && ((env.screen_y / 16f32) as f64) <= env.world_surface + 10.0 {
         if env.background_enabled {
             // The cloud background (cloudBGAlpha, cloudBGX).
@@ -1363,7 +1367,10 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
             }
             back_mountains_step1(st, g, env, ids, num3, num4, push, out);
         }
-        // DrawClouds_Closer (7f5) and the hallow block (its draws are not here: see UNPORTED_HALLOW_BLOCK).
+        // DrawClouds_Closer (Main.cs 60781).
+        draw_clouds_closer(clouds, num5, g.bg_top_y, env.screen_y, env.world_surface, env.screen_height, cloud_out);
+        // DrawDrawClouds_Closer's place is before the hallow block (its draws are not here: see UNPORTED_HALLOW_BLOCK).
+        // The hallow block (its draws are not here: see UNPORTED_HALLOW_BLOCK).
         if env.holy_tile_count > 0 && env.background_enabled {
             hallow_block(st, g, env, ids, num3, num4, push, out);
         }
@@ -1388,6 +1395,8 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
         if env.background_enabled {
             back_mountains_step2(st, g, env, ids, push, out);
         }
+        // DrawClouds_Closest (Main.cs 60852), after BackMountainsStep2.
+        draw_clouds_closest(clouds, num5, g.bg_top_y, env.screen_y, env.world_surface, env.screen_height, cloud_out);
     }
     if flag2 {
         push += num7;

@@ -5005,7 +5005,7 @@ the sprite parts and lists the shader parts.
 | 7f3 | **7f3 done** ("7f3 status", 2026-12-08): the sprite draws of `DrawBackground`'s magma, rock, magma transition, dirt, surface-transition and underworld black-box layers, and `DrawUnderworldBackground` with its layers (`trs_present::bg_draw`, `bg_layers`); draw PASS 360/360 in scope (underground, cavern, underworld: count and exact FNV of every draw on 24,000 draw-ticks); the client draws them behind `TRS_BG=1`. The lit branches are ported but not exercised by the sweep (its light is zero): see "7f3 status". | ~1.5k | ~1.5k | sweep: the underground and underworld states PASS; no regression |
 | 7f4a | **7f4a done** ("7f4a status", 2026-12-08). **Surface, part 1.** `DrawSurfaceBG` itself, the back mountains, the forest, `GetLayerYOffset`, `GetBackgroundRect` | ~0.9k | ~0.9k | as 7f3, the forest/default surface states |
 | 7f4b | **7f4b done** ("7f4b status", 2026-12-08). **Surface, part 2.** The biome surfaces: mushroom, crimson, corruption, hallow, snow, jungle, desert, good/evil desert, ocean and the rest | ~1.1k | ~1.1k | as 7f3, every surface style |
-| 7f5 | **Sun, moon, stars and clouds.** `DrawSunAndMoon`, `DrawStarsInBackground`, `Star.cs` (the stars' twinkle and falling stars), `Cloud.cs` and the cloud update | ~1.1k | ~1.2k | as 7f3, the day/night sweep; star and cloud state per tick |
+| 7f5 | **Sun, moon, stars and clouds.** `DrawSunAndMoon`, `DrawStarsInBackground`, `Star.cs` (the stars' twinkle and falling stars), `Cloud.cs` and the cloud update | ~1.1k | ~1.2k | as 7f3, the day/night sweep; star and cloud state per tick. **Done 2026-12-08** (sky gate 600/600 on every scope; the cloud sprites are 7g1) |
 | 7f6 | **Weather.** `Rain.cs` and `DrawRain`, snow and blizzard visuals, the ambience (`GameContent/Ambience`) | ~0.7k | ~0.7k | as 7f3, rain/snow states |
 | 7f7a | **Sky framework and the ambient sky.** `SkyManager`, `Filters`, `Overlays` as a **registry mods can add to** (§10 rule 4); `AmbientSky` (birds, butterflies, meteors, slimes, the other ambient entities) | ~2.3k | ~2.4k | as 7f3; the registry API documented |
 | 7f7b | **The event and boss skies.** Aurora, blizzard, lantern, Martian, Moon Lord, nebula, party, sandstorm, slime, solar, stardust, vortex: their sprite parts (shader passes listed for 7g) | ~2.7k | ~2.7k | as 7f3, a state per sky |
@@ -5856,3 +5856,82 @@ show there, while the port draws them when fed).
 **Commit:** local only, explicit paths: `rust/crates/trs_present/src/bg_surface.rs`,
 `rust/crates/trs_present/examples/bg_sweep_check.rs`, `rust/crates/trs_client/src/background.rs`,
 `csharp/spike/headless/DrawRecordProbe.cs`, `tools/bg-sweep-status.json`, this plan. No push.
+
+## 7f5 status (2026-12-08): the sun, moon, stars and clouds, behind TRS_BG=1
+
+Ported literally: `Star.cs` (SpawnStars, Fall, Update, UpdateStars, StarFall, NightSetup) and `Cloud.cs` (addCloud,
+RollRareCloud, Update, UpdateClouds, resetClouds, GetParallax, UpdateCloudParallax), and `Main.cs` 64225-64553
+(DrawSunAndMoon, DrawStarsInBackground, DrawStar) and 60983-61060 (DrawClouds_Closest/Closer/Distant). Modules:
+`trs_present::bg_sky` (stars, sun/moon, `SkyRun` shared by the sweep and the client), `trs_present::bg_cloud` (clouds,
+the cloud digest), `Sheet::Sky` in `bg_draw`. The cloud draws go to their own output of `draw_surface_bg`, so the surface
+digest keeps its meaning.
+
+Gate (sweep p17 and p18, the same probe binary; logs and draw records cmp-equal; the baselines `[bg-state]`,
+`[bg-surface]`, `[bg-surf]`, `[bg-draws]` equal p11):
+
+| check | result |
+|---|---|
+| port states (7f1b-state) | PASS 600/600 |
+| surface (7f4a) | PASS 600/600 |
+| draw 7f3 | PASS 360/360 in scope |
+| star state (count, dayCheck, 13 field hashes per tick) | PASS 600/600 |
+| cloud state (12 field hashes of the 200 slots per tick) | PASS 600/600 |
+| sun/moon draw and the sunMod/moonMod/starsHit outputs | PASS 600/600 |
+| star draw (DrawStarsInBackground) | PASS 600/600 |
+| cloud draw (the DrawClouds_* arguments) | PASS 600/600 |
+| sky input check (the carried modY against vanilla) | PASS 600/600 |
+
+What was wrong, and what fixed it:
+* The cloud layout did not depend on the state's seed. The cause is host `Cloud.resetClouds` (host/Terraria/Cloud.cs, not in
+  pristine), which reseeds `Cloud.rand` to 12346 and clears the array on every reset (a reference hook). The probe now runs
+  the pristine reset body itself at DrawBG's point on tick 0 (`ProbeCloudReset`, after the tick's UpdateClouds, before
+  DrawBG), so the per-state seed applies. host/ is not hand-edited (the rule); the hook is recorded here for whoever owns
+  the generator.
+* The distant cloud pass passed `push` (30) where vanilla passes `pushBGTopHack` = 0 at that call (Main.cs 60661-60665): cY
+  off by 30. Fixed in `bg_surface`.
+
+Not in the gate, and not done:
+* The cloud sprites: vanilla draws the clouds through `HorizonRenderer.DrawCloud` (the horizon shader), which is 7g1. The
+  client computes the cloud state and the draw list (the `SkyRun` and the surface's `cloud_draws`) but draws no cloud sprite.
+  The visual difference is clouds missing in the client until 7g1.
+* A hidden star's respawn: vanilla seeds it with a `FastRandom.CreateWithRandomSeed()` per call. The sweep never hides a star,
+  so the gate does not reach it; the client draws it from its own stream (VALIDATION_RULES.md, the 2026-12-08 row).
+* Wind is 0 in the sweep (the surface baseline depends on it), so the clouds' horizontal drift under wind is not exercised.
+  `UpdateCloudParallax` is in the port and is not in the sweep (the camera's movement is not in the probe).
+* The title screen's sun and moon grab, `starGame`, `drunkWorldGen` and the shimmer branches of the stars: asserted off.
+
+Client (TRS_BG=1): `background.rs` builds the sky's inputs from the view (`sky_in`: time, day, atmosphere, the SetBackColor
+colours, the surface gates) and runs DoUpdate's stars and clouds, DrawBG's reset, and the sky's draws (stars, then sun and
+moon, before the surface). The stand-ins, in `BgInputs`: numClouds 60, moon type 0 (no event moons, no helmet), no boss
+flags, no hard mode, no crimson, no dontStarve or tenth, player velocity 0, MaxWorldViewSize 1920x1200. Sky textures load
+from the install (`load_sky_sizes`; a missing file is 1x1).
+
+Smoke (`world_snapshot`, The_Dope_Base.wld at 2145,274 960x540): flag off at 12:00 is cmp-equal to reports/tmp-7c/ws/base.png.
+Flag on at 12:00 and 00:00 both differ from flag off: noon about 40k pixels (AE), mostly the bright upper sky; midnight
+about 4.2k pixels (the moon and stars). The noon sun is in the draw list (unit test `noon_draw_list_contains_the_sun`: two
+sun sprites), but the sun is white on the near-white noon sky, so the crop shows no sun.
+
+Tests: `cargo test --release -q -p trs_present -p trs_client -p trs_world` passes (33, 212, 50 tests).
+
+Files: `rust/crates/trs_present/src/bg_sky.rs` (new), `rust/crates/trs_present/src/bg_cloud.rs` (new),
+`rust/crates/trs_present/src/bg_draw.rs`, `rust/crates/trs_present/src/lib.rs`, `rust/crates/trs_present/src/bg_surface.rs`,
+`rust/crates/trs_present/examples/bg_sweep_check.rs`, `rust/crates/trs_present/examples/bg_sweep_sky/sky_check.rs` (new),
+`rust/crates/trs_client/src/background.rs`, `csharp/spike/headless/DrawRecordProbe.cs`, `csharp/client/PortDiag/DrawRecorder.cs`,
+`tools/rewriter/Rewriter.cs`, `tools/bg-sweep-status.json`, `VALIDATION_RULES.md` (the 2026-12-08 row), this plan.
+
+## Handoff (after 7f5)
+
+7f5 is done for the sweep (every sky check PASS 600/600). Open for the next step:
+1. 7g1, the horizon cloud shader: the client draws no cloud sprite. The draw list is ready (`SkyRun.clouds`, the surface's
+   `cloud_draws`); what is missing is the shader pass.
+2. The client's stand-ins (`BgInputs`): numClouds (vanilla sets it from the world), moon type and the event moons, the boss
+   flags and the world flags, the player velocity. Each is a 7f7 or world-state input.
+3. The host's `Cloud.resetClouds` reference hook (host/Terraria/Cloud.cs, `rand = new UnifiedRandom(12346)`): it is not in
+   pristine and it changes the cloud layout of the oracle. The probe works around it (`ProbeCloudReset`); the generator
+   owner should decide whether the hook stays.
+4. Wind is 0 in the sweep: the cloud drift and the star motion under wind need a sweep with wind (the surface baseline
+   would change, so it is a new baseline, not a gate edit).
+5. The sweep's `[bg-sky-*]` lines are additive; the probe's CLOUD_DUMP lines are env-gated and off by default.
+
+Commit: local only, explicit paths (the file list in "7f5 status"). No push.
+
