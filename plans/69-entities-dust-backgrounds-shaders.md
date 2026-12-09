@@ -6848,3 +6848,6 @@ Cut adjustments: none from the vanilla code yet; slice 7e4-d is split into d0 (t
 
 ## 7e4-g status
 
+- Not started (2026-12-09). Scope found: head-only draws are `PlayerDrawHeadLayers` 00-08 (`pristine/Terraria/DataStructures/PlayerDrawHeadLayers.cs`, 486 lines, with the hat special cases RabbitOrder, BadgersHat, DeadCells, CapricornMask) on `PlayerDrawHeadSet.BoringSetup` (`PlayerDrawHeadSet.cs`, 193 lines), drawn by `DrawPlayer_RenderAllLayers`. Callers: `LegacyPlayerRenderer.DrawPlayerHead` (map heads, Main.cs 56843-57154) and `PlayerHeadDrawRenderTargetContent` (chat/UI heads).
+- Headless: feasible. The probe can run BoringSetup and layers 00-08 and draw the list through `cdd.Draw(spriteBatch)` itself, skipping `DrawPlayer_RenderAllLayers` (it needs Main.pixelShader, null headless). Plan: port literally, add a head-only probe state loop, then check per quad.
+- Stopped before the port because the weekly usage window was at 87 percent with 1h37m to reset (memory: pace usage to the reset). Resume after the reset or on the user's go.
