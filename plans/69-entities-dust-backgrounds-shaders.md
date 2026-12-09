@@ -6919,3 +6919,8 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`): 01
 - Not ported (recorded as `b.unported`, so their states are not comparable): wing 44 (rainbow render target), wing 45 (starboard rainbow trail), wing 47 (chicken-bones glow of the wing variant), wing 51 (Luna glow), wing 38 (the `shadowPos` trail after the first quad), wing 11 (`gFade` clamp; the colour is kept).
 - Open: wing 40 (`Wings` particles, `DrawPlayer_09_Wings` with `wings == 40`): 1 px off in y against the record for every particle with the half-pixel offset, at miscCounter 0 and velocity 0 (both grounded and airborne). Other wings with integer offsets match, so the base position is probably a sub-pixel difference that only shows with the 0.5 offset. Not found yet.
 - Tests: trs_present 262, trs_client 35 passing.
+
+## 7e5 s3 notes (2026-12-09, in progress: backpacks, tails, back accessories)
+
+- Read: `DrawPlayer_08_Backpacks` (PlayerDrawLayers.cs 444-567). Its branches need inputs the snapshot does not carry yet: the held item type (`heldItem.type` for 4818, 1178, 779, 5134, 1295, 1910), `ownedProjectileCounts[902]` (the 4818 backpack), `turtleArmor`, `mount.Active` / `mount.Type` / `MountID.Sets.DoesNotOverrideBackpackDraw`, and `body` (106, 170 select the sheet). The armour-set check `DrawPlayer_08_PlayerVisuallyHasFullArmorSet` reads the armour slots (in the snapshot as `armor`).
+- Snapshot: v21 for those inputs (routine bump, SIM_SNAPSHOT_SWEEP 0 mismatches), then the layer port. Tails (08_1, 568-589) and back accessories (10_BackAcc, 590-654) are read next.
