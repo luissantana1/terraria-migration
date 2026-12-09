@@ -128,6 +128,8 @@ pub struct BodyDraw {
     pub rabbit_order_frame: i32,
     pub mount_frame: i32,
     pub display_doll: bool,
+    /// `drawinfo.stealth` (the snapshot's `stealth`, 7e4-d4).
+    pub stealth: f32,
     pub color_display_doll_skin: Rgba,
     pub color_legs: Rgba,
     pub color_shirt: Rgba,
@@ -398,6 +400,7 @@ impl BodyDraw {
             rabbit_order_frame: raw.rabbit_order_frame,
             mount_frame: raw.mount_frame,
             display_doll: raw.display_doll,
+            stealth: raw.stealth,
             color_display_doll_skin: colours.display_doll_skin,
             color_legs: colours.legs,
             color_shirt: colours.shirt,
@@ -565,6 +568,8 @@ pub struct BodyRaw {
     pub rabbit_order_frame: i32,
     pub mount_frame: i32,
     pub display_doll: bool,
+    /// `drawinfo.stealth` (the snapshot's `stealth`, 7e4-d4).
+    pub stealth: f32,
 }
 
 /// `DrawPlayer_12_1_BalloonFronts`: a balloon front (ids 1 to 19) is 7e5; the state is marked not comparable.

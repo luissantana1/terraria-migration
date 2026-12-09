@@ -98,6 +98,7 @@ pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(
         rabbit_order_frame: p.rabbit_order_frame,
         mount_frame: p.mount_frame,
         display_doll: p.display_doll != 0,
+        stealth: p.stealth,
     };
     let mut b = BodyDraw::from_setup(&input, &front, &colours, &raw);
     run_body_layers(&mut b, env);

@@ -6782,3 +6782,12 @@ Cut adjustments: none from the vanilla code yet; slice 7e4-d is split into d0 (t
 - Counts (w1 records, 617 states): draw set 617/617; body 0 PASS, 617 NC. 21_Head armour 336/336 (was 329); glow 21/26 (was 15); face 2432/2432; hair 420/420; 01_3 6/6; 28 4855/4867.
 - Probe not changed this slice: the records and log are the d2 run.
 - Tests: trs_present 262, trs_client 50, trs_world 35 passing.
+
+## 7e4-d4 status (part 1, 2026-12-09)
+
+- Ported: the random glow of helmet 240 (mask 273: two quads, offsets from the body's UnifiedRandom: Main.rand.Next(-10,10) * 0.125, x then y; VALIDATION_RULES row 2026-12-09); the Luna glow of 292 (mask 378, GetLunaGlowColor scaleByShadow false); the chicken bones glow of 284 (mask 365, scaleByShadow false); the lerped overlay Extra[90] of 214 (Color.Lerp from transparent, scaled by stealth and (1 - shadow)).
+- Inputs: stealth is carried through BodyRaw/BodyDraw (snapshot stealth; checker reads the probe's stealthBits). The probe's draw-body line gains stealthBits, hideEntire, hideExcept. hideEntirePlayer already reaches the body through the draw set.
+- Counts (w1 records, 617 states): draw set 617/617; body 0 PASS, 617 NC. 21_Head armour 336/336 (unchanged); face 2432/2432 (unchanged); hair 420/420 (unchanged); glow 25/26 (was 21). The one glow left is head 271 (the TV screen, mask 309). 01_3 6/6 and 28 4855/4867 unchanged.
+- Probe reruns w1 and w2 byte-identical.
+- Tests: trs_present 262, trs_client 50, trs_world 35 passing.
+- Not done in part 1: 271 (TV 309) and 137 (flames and babyBird chain). Those need the v17 snapshot bump (part 2).

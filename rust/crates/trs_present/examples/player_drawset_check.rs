@@ -709,6 +709,7 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         rabbit_order_frame: int(draw, "rabbitOrderFrame"),
         mount_frame: int(draw, "mountFrame"),
         display_doll: int(draw, "displayDoll") != 0,
+        stealth: f32::from_bits(int(draw, "stealthBits") as u32),
     };
     // The probe's `rand = new UnifiedRandom(seed)` of this state (DrawRecordProbe.cs 1497), read from the body line.
     let seed = int(draw, "randSeed");

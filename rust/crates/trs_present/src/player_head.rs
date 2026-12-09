@@ -334,6 +334,67 @@ const USE_SKIN_COLOR: &[i32] = &[274, 277];
 /// `headGlowMask` and `headGlowColor` (PlayerDrawSet.cs 520-650) for the heads whose glow is ported. The counters num2..num5
 /// are 3 (the reset after their increments). `None` is no glow; `Err` is a glow not ported (the TV screen 309 and its head
 /// 271, the random 273, the chicken bones 284 and the Luna 292 colours).
+/// `MathHelper.Lerp` (a + (b - a) * t) and `Utils.GetLerpValue` (Utils.cs 315), `Utils.Remap` (clamped), `Utils.WrappedLerp`.
+fn lerp_f(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+/// `Color.Lerp` (per channel, truncated), with the amount clamped to [0, 1].
+fn lerp_colour(a: Rgba, b: Rgba, t: f32) -> Rgba {
+    let t = t.clamp(0f32, 1f32);
+    let ch = |x: u8, y: u8| lerp_f(x as f32, y as f32, t) as u8;
+    Rgba { r: ch(a.r, b.r), g: ch(a.g, b.g), b: ch(a.b, b.b), a: ch(a.a, b.a) }
+}
+fn get_lerp_value(from: f32, to: f32, t: f32, clamped: bool) -> f32 {
+    if clamped {
+        if from < to {
+            if t < from {
+                return 0f32;
+            }
+            if t > to {
+                return 1f32;
+            }
+        } else {
+            if t < to {
+                return 1f32;
+            }
+            if t > from {
+                return 0f32;
+            }
+        }
+    }
+    (t - from) / (to - from)
+}
+fn remap(v: f32, from_min: f32, from_max: f32, to_min: f32, to_max: f32) -> f32 {
+    lerp_f(to_min, to_max, get_lerp_value(from_min, from_max, v, true))
+}
+fn wrapped_lerp(v1: f32, v2: f32, percent: f32) -> f32 {
+    let mut n = percent * 2f32;
+    if n > 1f32 {
+        n = 2f32 - n;
+    }
+    lerp_f(v1, v2, n)
+}
+/// `Color.Transparent` when the player is hidden (hideEntirePlayer, or the except-helmets flag), else the colour.
+fn hidden(b: &BodyDraw) -> bool {
+    b.hide_entire_player || b.hide_except_helmets
+}
+/// `PlayerDrawLayers.GetLunaGlowColor(scaleByShadow: false)` (PlayerDrawLayers.cs 183): (255,255,255,100) times the remap of the misc counter.
+fn luna_colour(b: &BodyDraw) -> Rgba {
+    if hidden(b) {
+        return Rgba { r: 0, g: 0, b: 0, a: 0 };
+    }
+    let n = remap(wrapped_lerp(0f32, 1f32, (b.misc_counter % 100) as f32 / 100f32), 0f32, 1f32, 0.85f32, 1f32);
+    multiply(Rgba { r: 255, g: 255, b: 255, a: 100 }, n)
+}
+/// `PlayerDrawLayers.GetChickenBonesGlowColor(scaleByShadow: false)` (PlayerDrawLayers.cs 164), for the head glow.
+fn chicken_bones_colour(b: &BodyDraw) -> Rgba {
+    if hidden(b) {
+        return Rgba { r: 0, g: 0, b: 0, a: 0 };
+    }
+    let n = remap(wrapped_lerp(0f32, 1f32, (b.misc_counter % 100) as f32 / 100f32), 0f32, 1f32, 0.8f32, 1f32);
+    multiply(Rgba { r: 255, g: 255, b: 255, a: 0 }, n)
+}
+
 fn head_glow(b: &BodyDraw) -> Result<Option<(i32, Rgba)>, &'static str> {
     let t = |a: u8| Rgba { r: 250, g: 250, b: 250, a };
     let w = |a: u8| Rgba { r: 255, g: 255, b: 255, a };
@@ -344,7 +405,7 @@ fn head_glow(b: &BodyDraw) -> Result<Option<(i32, Rgba)>, &'static str> {
         216 => Some((256, g(127, 0))),
         210 => Some((242, g(127, 0))),
         214 => Some((245, b.arkhalis_color)),
-        240 => return Err("head 240 glow (random mask 273)"),
+        240 => Some((273, Rgba { r: 230, g: 230, b: 230, a: 60 })),
         267 => Some((301, Rgba { r: 230, g: 230, b: 230, a: 60 })),
         268 => {
             let n = mouse * mouse;
@@ -365,8 +426,8 @@ fn head_glow(b: &BodyDraw) -> Result<Option<(i32, Rgba)>, &'static str> {
         }
         285 => Some((367, w(0))),
         291 => Some((375, w(255))),
-        284 => return Err("head 284 glow (chicken bones colour, scaleByShadow false)"),
-        292 => return Err("head 292 glow (Luna colour)"),
+        284 => Some((365, chicken_bones_colour(b))),
+        292 => Some((378, luna_colour(b))),
         _ => None,
     })
 }
@@ -502,6 +563,16 @@ fn draw_armour(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2], 
     match head_glow(b) {
         Err(reason) => b.unported.push(reason),
         Ok(None) => {}
+        Ok(Some((273, colour))) => {
+            // The random glow (240): two quads, each offset by two Main.rand draws (x, then y) of eighth-pixels.
+            for _ in 0..2 {
+                let rx = env.rand.next_range(-10, 10).unwrap_or(0) as f32 * 0.125f32;
+                let ry = env.rand.next_range(-10, 10).unwrap_or(0) as f32 * 0.125f32;
+                let q = at(helmet[0] + rx, helmet[1] + ry);
+                let t = named_tex(env, "Images/Glow_273");
+                b.push(DrawData::new8(t, q, Some(bf5), colour, b.head_rotation, hv2, 1.0, b.player_effect));
+            }
+        }
         Ok(Some((mask, colour))) => {
             let t = named_tex(env, &format!("Images/Glow_{mask}"));
             b.push(DrawData::new8(t, p, Some(bf5), colour, b.head_rotation, hv2, 1.0, b.player_effect));
@@ -523,8 +594,20 @@ fn draw_armour(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2], 
         let t = named_tex(env, "Images/Extra_77");
         b.push(DrawData::new8(t, p, Some(bf), b.color_head, b.head_rotation, hv, 1.0, b.player_effect));
     }
-    if b.head == 214 {
-        b.unported.push("21_Head 214 lerped glow (Extra[90]; stealth colour and Color.Lerp rounding not verified)");
+    if b.head == 214 && !b.invis {
+        // The lerped glow Extra[90]: colour from the misc counter (Color.Lerp from transparent), scaled by stealth and shadow.
+        let bf6 = [bf[0], 0, bf[2], bf[3]];
+        let num22 = b.misc_counter as f32 / 300f32;
+        let mut c7 = Rgba { r: 0, g: 0, b: 0, a: 0 };
+        if num22 >= 0.8f32 {
+            c7 = lerp_colour(Rgba { r: 0, g: 0, b: 0, a: 0 }, Rgba { r: 200, g: 200, b: 200, a: 0 }, get_lerp_value(0.8f32, 0.9f32, num22, true));
+        }
+        if num22 >= 0.9f32 {
+            c7 = lerp_colour(Rgba { r: 0, g: 0, b: 0, a: 0 }, Rgba { r: 200, g: 200, b: 200, a: 0 }, get_lerp_value(1f32, 0.9f32, num22, true));
+        }
+        c7 = multiply(c7, b.stealth * (1f32 - b.shadow));
+        let t = named_tex(env, "Images/Extra_90");
+        b.push(DrawData::new8(t, p, Some(bf6), c7, b.head_rotation, hv, 1.0, b.player_effect));
     }
     if b.head == 137 {
         b.unported.push("21_Head 137 jack-o-lantern flames and babyBird chain (itemFlamePos is not in the snapshot)");
