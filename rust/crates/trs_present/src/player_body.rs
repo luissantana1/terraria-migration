@@ -892,9 +892,6 @@ pub fn draw_sitting_legs(b: &mut BodyDraw, env: &BodyEnv, tex: Option<Tex>, colo
             _ => {}
         }
     }
-    if flag {
-        b.unported.push("long coat under sitting legs (DrawLongCoat, 7e3 later part)");
-    }
     let dir = b.direction;
     let mut num10 = num3;
     while num10 >= 0 {
@@ -919,7 +916,11 @@ pub fn draw_sitting_legs(b: &mut BodyDraw, env: &BodyEnv, tex: Option<Tex>, colo
         position[0] += (num8 * dir) as f32;
         position[1] += num9 as f32;
         let d = DrawData::new8(tex.clone(), position, Some(value), color, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
-        b.push(d);
+        if flag {
+            draw_long_coat(b, d, leg_index);
+        } else {
+            b.push(d);
+        }
         num10 -= 1;
     }
 }
@@ -1244,6 +1245,8 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
         v.push("DrawPlayer_14_Shoes");
     }
     v.push("bracket:TorsoPlus");
+    v.push("DrawPlayer_15_SkinLongCoat");
+    v.push("DrawPlayer_16_ArmorLongCoat");
     v.push("DrawPlayer_17_Torso");
     v.push("bracket:TorsoMinus");
     v
@@ -1257,6 +1260,8 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_12_Skin" => draw_12_skin,
         "DrawPlayer_13_Leggings" => draw_13_leggings,
         "DrawPlayer_14_Shoes" => draw_14_shoes,
+        "DrawPlayer_15_SkinLongCoat" => draw_15_skin_long_coat,
+        "DrawPlayer_16_ArmorLongCoat" => draw_16_armor_long_coat,
         "DrawPlayer_17_Torso" => draw_17_torso,
         "bracket:TorsoPlus" => torso_plus,
         "bracket:TorsoMinus" => torso_minus,
@@ -1267,8 +1272,100 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
 /// The body layers the port does not draw yet (their quads make a state not comparable).
 pub const BODY_LAYERS_NOT_PORTED: &[&str] = &[
     "DrawPlayer_13_ArmorBackCoat",
-    "DrawPlayer_15_SkinLongCoat",
-    "DrawPlayer_16_ArmorLongCoat",
     "DrawPlayer_28_ArmOverItem",
     "DrawPlayer_28_ArmOverItemComposite",
 ];
+
+/// `GetMatchingBodyExtensionBack` (PlayerDrawLayers.cs 1446): the back extension of a body (251's 239).
+pub fn matching_body_extension_back(body: i32) -> i32 {
+    if body == 251 { 239 } else { -1 }
+}
+
+/// `GetMatchingBodyExtension` (PlayerDrawLayers.cs 1849): the leg sheet a long coat's body extends into (-1 for none).
+pub fn matching_body_extension(body: i32, male: bool) -> i32 {
+    match body {
+        200 => 149,
+        202 => 151,
+        201 => 150,
+        209 => 160,
+        207 => 161,
+        198 => 162,
+        182 => 163,
+        168 => 164,
+        73 => 170,
+        52 => if male { 171 } else { 172 },
+        187 => 173,
+        205 => 174,
+        53 => if male { 175 } else { 176 },
+        210 => if male { 178 } else { 177 },
+        211 => if male { 182 } else { 181 },
+        218 => 195,
+        222 => if male { 201 } else { 200 },
+        225 => 206,
+        236 => 221,
+        237 => 223,
+        89 => 186,
+        81 => 169,
+        251 => 238,
+        _ => -1,
+    }
+}
+
+/// `DrawLongCoat` (PlayerDrawLayers.cs 1825): the coat's leg quad, and for special coat 238 its chicken-bones glow (not
+/// ported: the glow colour reads the wrapped lerp of the misc counter and the stealth, recorded as unported).
+fn draw_long_coat(b: &mut BodyDraw, cdd: DrawData, special_leg_coat: i32) {
+    b.push(cdd.clone());
+    if special_leg_coat == 238 {
+        b.unported.push("chicken bones glow (long coat 238, 7e3 later part)");
+    }
+}
+
+/// `DrawPlayer_15_SkinLongCoat` (PlayerDrawLayers.cs 1779): the skin's legs under a long coat, for skins 3, 7 and 8 with no
+/// body armour.
+pub fn draw_15_skin_long_coat(b: &mut BodyDraw, env: &mut BodyEnv) {
+    let skin = b.skin_var;
+    if (skin == 3 || skin == 8 || skin == 7) && (b.body <= 0 || b.body >= 262) && !b.invis {
+        if b.is_sitting {
+            let tex = players_tex(env, skin, 14);
+            let color = b.color_shirt;
+            let leg = b.legs;
+            draw_sitting_legs(b, env, tex, color, leg, [0f32, 0f32], true);
+            return;
+        }
+        let pos = b.leg_pos(env);
+        let d = DrawData::new8(players_tex(env, skin, 14), pos, Some(b.leg_frame), b.color_shirt, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+        b.push(d);
+    }
+}
+
+/// `DrawPlayer_16_ArmorLongCoat` (PlayerDrawLayers.cs 1793): the body's and the coat's leg sheets under the long coat.
+/// The seated coat draws through `DrawSittingLegs` (and returns, for the coat); leg 195 has no seated draw.
+pub fn draw_16_armor_long_coat(b: &mut BodyDraw, env: &mut BodyEnv) {
+    let ext = matching_body_extension(b.body, b.male);
+    if ext != -1 {
+        let sit = b.is_sitting && ext != 195;
+        if sit {
+            let tex = armor_leg_tex(env, ext);
+            let color = b.color_armor_body;
+            let cbody = b.copied.body;
+            draw_sitting_legs(b, env, tex, color, ext, [0f32, 0f32], false);
+            let _ = cbody;
+        } else {
+            let pos = b.leg_pos(env);
+            let cdd = DrawData::new8(armor_leg_tex(env, ext), pos, Some(b.leg_frame), b.color_armor_body, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+            draw_long_coat(b, cdd, ext);
+        }
+    }
+    let ext2 = matching_body_extension(b.coat, b.male);
+    if ext2 != -1 {
+        if b.is_sitting && ext2 != 195 {
+            let tex = armor_leg_tex(env, ext2);
+            let color = b.color_armor_body;
+            draw_sitting_legs(b, env, tex, color, ext2, [0f32, 0f32], false);
+            return;
+        }
+        let pos = b.leg_pos(env);
+        let cdd = DrawData::new8(armor_leg_tex(env, ext2), pos, Some(b.leg_frame), b.color_armor_body, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+        draw_long_coat(b, cdd, ext2);
+    }
+}
