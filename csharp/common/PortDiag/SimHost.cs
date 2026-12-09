@@ -191,6 +191,12 @@ internal static unsafe class SimHost
 		public float SolarShieldPos0X, SolarShieldPos0Y;
 		public byte MountCart;
 		public int Waist;
+		public byte Frozen, Pulley;
+		public float ItemRotation;
+		public byte HeldNoUseGraphic, HeldNoWet, HeldClaw;
+		public float HeldScale;
+		public int HeldAlpha;
+		public byte ItemColorR, ItemColorG, ItemColorB, ItemColorA;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -254,7 +260,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 24;
+	internal const uint SnapVersion = 25;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -580,7 +586,8 @@ internal static unsafe class SimHost
 		r.CNeck = p.cNeck; r.CUnicornHorn = p.cUnicornHorn; r.CAngelHalo = p.cAngelHalo;
 		r.Wings = p.wings; r.WingFrame = p.wingFrame; r.Balloon = p.balloon; r.Backpack = p.backpack; r.Tail = p.tail;
 		r.Grappling0 = p.grappling[0]; r.WingsAlwaysAnimated = (byte)(p.ShouldDrawWingsThatAreAlwaysAnimated() ? 1 : 0);
-		r.Owned902 = p.ownedProjectileCounts[902]; r.MountActive = (byte)(p.mount.Active ? 1 : 0); r.TurtleArmor = (byte)(p.turtleArmor ? 1 : 0); r.Back = p.back; r.Shield = p.shield; r.ShieldRaised = (byte)(p.shieldRaised ? 1 : 0); r.ShieldParryTimeLeft = p.shieldParryTimeLeft; r.SolarShields = p.solarShields; r.SolarShieldPos0X = p.solarShieldPos[0].X; r.SolarShieldPos0Y = p.solarShieldPos[0].Y; r.MountCart = (byte)(p.mount.Cart ? 1 : 0); r.Waist = p.waist;
+		r.Owned902 = p.ownedProjectileCounts[902]; r.MountActive = (byte)(p.mount.Active ? 1 : 0); r.TurtleArmor = (byte)(p.turtleArmor ? 1 : 0); r.Back = p.back; r.Shield = p.shield; r.ShieldRaised = (byte)(p.shieldRaised ? 1 : 0); r.ShieldParryTimeLeft = p.shieldParryTimeLeft; r.SolarShields = p.solarShields; r.SolarShieldPos0X = p.solarShieldPos[0].X; r.SolarShieldPos0Y = p.solarShieldPos[0].Y; r.MountCart = (byte)(p.mount.Cart ? 1 : 0); r.Waist = p.waist; r.Frozen = (byte)(p.frozen ? 1 : 0); r.Pulley = (byte)(p.pulley ? 1 : 0); r.ItemRotation = p.itemRotation; var hi = p.HeldItem; r.HeldNoUseGraphic = (byte)(hi.noUseGraphic ? 1 : 0); r.HeldNoWet = (byte)(hi.noWet ? 1 : 0); r.HeldClaw = (byte)(hi.type > -1 && Terraria.Item.claw[hi.type] ? 1 : 0); r.HeldScale = p.GetAdjustedItemScale(hi); r.HeldAlpha = hi.alpha; // The unlit itemColor (Color.White): the headless server has no light map, so the client applies the light step (as for the hair colour).
+		r.ItemColorR = 255; r.ItemColorG = 255; r.ItemColorB = 255; r.ItemColorA = 255;
 		return r;
 	}
 
