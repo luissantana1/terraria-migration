@@ -78,6 +78,10 @@ pub struct BodyDraw {
     pub has_floating_tube: bool,
     pub drawing_football: bool,
     pub misc_counter: i32,
+    pub wears_robe: bool,
+    pub mount_active: bool,
+    pub color_pants: Rgba,
+    pub color_shoes: Rgba,
     pub is_sitting: bool,
     /// `seatYOffset` (the front section's seat offset).
     pub seat_y: f32,
@@ -326,6 +330,10 @@ impl BodyDraw {
             has_floating_tube: raw.has_floating_tube,
             drawing_football: raw.drawing_football,
             misc_counter: raw.misc_counter,
+            wears_robe: input.wears_robe,
+            mount_active: input.mount_active,
+            color_pants: colours.pants,
+            color_shoes: colours.shoes,
             is_sitting: front.is_sitting,
             seat_y: front.seat_y,
             hides_top_skin,
@@ -910,5 +918,159 @@ pub fn draw_sitting_legs(b: &mut BodyDraw, env: &BodyEnv, tex: Option<Tex>, colo
         let d = DrawData::new8(tex.clone(), position, Some(value), color, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
         b.push(d);
         num10 -= 1;
+    }
+}
+
+fn armor_leg_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
+    named_tex(env, &format!("Images/Armor_Legs_{k}"))
+}
+
+impl BodyDraw {
+    /// `ShouldOverrideLegs_CheckShoes`: the shoe 15.
+    fn shoes_override(&self) -> bool {
+        self.shoe == 15
+    }
+
+    /// The base of the leg draws, `new Vector2((int)(Position.X - screen.X - (legFrame.W / 2) + (width / 2)), (int)(Position.Y -
+    /// screen.Y + height - legFrame.H + 4))`, before `legPosition` and `legVect` (which the callers add in vanilla's order).
+    fn leg_base(&self, env: &BodyEnv) -> [f32; 2] {
+        let lw_half = self.leg_frame[2] / 2;
+        let x = (self.position[0] - env.screen[0] - lw_half as f32 + (self.width / 2) as f32) as i32 as f32;
+        let y = (self.position[1] - env.screen[1] + self.height as f32 - self.leg_frame[3] as f32 + 4f32) as i32 as f32;
+        [x, y]
+    }
+
+    /// `base + legPosition + legVect` (the leg sheets' position).
+    fn leg_pos(&self, env: &BodyEnv) -> [f32; 2] {
+        let b = self.leg_base(env);
+        let p = [b[0] + self.leg_position[0], b[1] + self.leg_position[1]];
+        [p[0] + self.leg_vect[0], p[1] + self.leg_vect[1]]
+    }
+}
+
+/// `legsOffset + base + legPosition + legVect`, left to right (`legsOffset` first).
+fn leg_pos_with_offset(b: &BodyDraw, env: &BodyEnv, offset: [f32; 2]) -> [f32; 2] {
+    let base = b.leg_base(env);
+    let p = [offset[0] + base[0], offset[1] + base[1]];
+    let p = [p[0] + b.leg_position[0], p[1] + b.leg_position[1]];
+    [p[0] + b.leg_vect[0], p[1] + b.leg_vect[1]]
+}
+
+/// `DrawPlayer_13_Leggings` (PlayerDrawLayers.cs 1457-1584): the leg armour, the leg glow and the skin's legs of a player
+/// without it (`Players[skin, 11]` pants and `[skin, 12]` shoes). Sitting, the leg-armour segments of `DrawSittingLegs`.
+pub fn draw_13_leggings(b: &mut BodyDraw, env: &mut BodyEnv) {
+    if b.legs == 169 {
+        return;
+    }
+    let leg = b.legs;
+    if b.is_sitting && leg != 140 {
+        if leg > 0 && leg < 254 && (!b.shoes_override() || b.wears_robe) {
+            if b.invis {
+                return;
+            }
+            let tex = armor_leg_tex(env, leg);
+            let color = b.color_armor_legs;
+            draw_sitting_legs(b, env, tex, color, leg, [0f32, 0f32], false);
+            if leg == 60 {
+                let t = extra_tex(env, 278);
+                draw_sitting_legs(b, env, t, color, leg, [0f32, 0f32], false);
+            }
+            if b.legs_glow_mask == -1 {
+                return;
+            }
+            let glow_color = b.legs_glow_color;
+            if b.legs_glow_mask == 274 {
+                let saved = b.legs_offset;
+                for _ in 0..2 {
+                    let jx = env.rand.next_range(-10, 10).unwrap_or(0) as f32 * 0.125f32;
+                    let jy = env.rand.next_range(-10, 10).unwrap_or(0) as f32 * 0.125f32;
+                    b.legs_offset = [b.legs_offset[0] + jx, b.legs_offset[1] + jy];
+                    let t = glow_tex(env, 274);
+                    draw_sitting_legs(b, env, t, glow_color, leg, [0f32, 0f32], false);
+                    b.legs_offset = saved;
+                }
+            } else {
+                let t = glow_tex(env, b.legs_glow_mask);
+                draw_sitting_legs(b, env, t, glow_color, leg, [0f32, 0f32], false);
+            }
+        } else if !b.invis && !b.shoes_override() {
+            let pants = players_tex(env, b.skin_var, 11);
+            let shoes = players_tex(env, b.skin_var, 12);
+            let (pc, sc) = (b.color_pants, b.color_shoes);
+            draw_sitting_legs(b, env, pants, pc, leg, [0f32, 0f32], true);
+            draw_sitting_legs(b, env, shoes, sc, leg, [0f32, 0f32], true);
+        }
+    } else if leg == 140 {
+        if !b.invis && !b.mount_active {
+            let tex = extra_tex(env, 73);
+            let flag = b.leg_frame[1] != b.leg_frame[3];
+            let mut num = b.misc_counter / 3 % 8;
+            if flag {
+                num = b.misc_counter / 4 % 8;
+            }
+            let rect = [18 * flag as i32, num * 26, 16, 24];
+            let mut num2 = 12f32;
+            if b.body_frame[3] != 0 {
+                num2 = 12f32 - OFFSETS_PLAYER_HEADGEAR_Y[(b.body_frame[1] / b.body_frame[3]) as usize];
+            }
+            if b.grav_dir == -1f32 {
+                num2 -= 6f32;
+            }
+            let g = b.grav_dir;
+            let vector2 = [
+                b.position[0] + b.width as f32 * 0.5f32,
+                b.position[1] + b.height as f32 * (0.5f32 + 0.5f32 * g),
+            ];
+            let mut vec = [vector2[0] + 0f32, vector2[1] + (0f32 - num2) * g];
+            vec = [vec[0] - env.screen[0], vec[1] - env.screen[1]];
+            vec = [vec[0] + b.leg_position[0], vec[1] + b.leg_position[1]];
+            if b.is_sitting {
+                vec[1] += b.seat_y;
+            }
+            vec = [vec[0] + b.legs_offset[0], vec[1] + b.legs_offset[1]];
+            vec = [vec[0].floor(), vec[1].floor()];
+            let origin = [rect[2] as f32 * 0.5f32, rect[3] as f32 * (0.5f32 - g * 0.5f32)];
+            let d = DrawData::new_v(tex, vec, Some(rect), b.color_armor_legs, b.leg_rotation, origin, [1f32, 1f32], b.player_effect);
+            b.push(d);
+        }
+    } else if leg > 0 && leg < 254 && (!b.shoes_override() || b.wears_robe) {
+        if b.invis {
+            return;
+        }
+        let lo = b.legs_offset;
+        let color = b.color_armor_legs;
+        let pos = leg_pos_with_offset(b, env, lo);
+        let d = DrawData::new8(armor_leg_tex(env, leg), pos, Some(b.leg_frame), color, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+        b.push(d);
+        if leg == 60 {
+            let pos = leg_pos_with_offset(b, env, lo);
+            let d = DrawData::new8(extra_tex(env, 278), pos, Some(b.leg_frame), color, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+            b.push(d);
+        }
+        if b.legs_glow_mask == -1 {
+            return;
+        }
+        let glow_color = b.legs_glow_color;
+        if b.legs_glow_mask == 274 {
+            for _ in 0..2 {
+                let jx = env.rand.next_range(-10, 10).unwrap_or(0) as f32 * 0.125f32;
+                let jy = env.rand.next_range(-10, 10).unwrap_or(0) as f32 * 0.125f32;
+                let off = [lo[0] + jx, lo[1] + jy];
+                let pos = leg_pos_with_offset(b, env, off);
+                let d = DrawData::new8(glow_tex(env, 274), pos, Some(b.leg_frame), glow_color, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+                b.push(d);
+            }
+        } else {
+            let pos = leg_pos_with_offset(b, env, lo);
+            let d = DrawData::new8(glow_tex(env, b.legs_glow_mask), pos, Some(b.leg_frame), glow_color, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+            b.push(d);
+        }
+    } else if !b.invis && !b.shoes_override() {
+        let pos = b.leg_pos(env);
+        let d = DrawData::new8(players_tex(env, b.skin_var, 11), pos, Some(b.leg_frame), b.color_pants, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+        b.push(d);
+        let pos = b.leg_pos(env);
+        let d = DrawData::new8(players_tex(env, b.skin_var, 12), pos, Some(b.leg_frame), b.color_shoes, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+        b.push(d);
     }
 }
