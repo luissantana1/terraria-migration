@@ -190,6 +190,7 @@ internal sealed class DrawProbeGame : Main
 			else if (Environment.GetEnvironmentVariable("NPC_SWEEP_ALL") != null) ProbeNpcSweepAll();
 			else if (Environment.GetEnvironmentVariable("PROJ_SWEEP_ALL") != null) ProbeProjSweepAll();
 			else if (Environment.GetEnvironmentVariable("BG_SWEEP_ALL") != null) ProbeBgSweepAll();
+			else if (Environment.GetEnvironmentVariable("PLAYER_SWEEP_ALL") != null) ProbePlayerSweepAll();
 			else if (Environment.GetEnvironmentVariable("WX_SWEEP") != null) ProbeWeatherSweep();
 			else if (Environment.GetEnvironmentVariable("HEADER_DUMP") != null) ProbeHeaderDump();
 			else Probe();
@@ -1015,6 +1016,402 @@ internal sealed class DrawProbeGame : Main
 		}
 		Console.WriteLine("[sweep] world mouseTextColor=" + Main.mouseTextColor + " getGoodWorld=" + (Main.getGoodWorld ? 1 : 0));
 		Console.WriteLine("[sweep] proj types " + count + " setup-throws " + setupThrows + " draw-throws " + drawThrows);
+	}
+
+	// Plan 69 (7e1, diagnostic, PLAYER_SWEEP_TRACE=1): the same calls as LegacyPlayerRenderer.DrawPlayer (its layer list in
+	// order, conditions left out), each preceded by a `[trace]` line, so a layer that faults natively shows as the last line.
+	private void TracePlayerDraw(Player p, Vector2 pos, Vector2 origin)
+	{
+		PlayerDrawSet ds = default;
+		ds.BoringSetup(p, new List<DrawData>(), new List<int>(), new List<int>(), pos, 0f, 0f, origin, null);
+		object box = ds;
+		string[] names = { "DrawPlayer_extra_TorsoPlus", "DrawPlayer_01_2_JimsCloak", "DrawPlayer_extra_TorsoMinus", "DrawPlayer_02_MountBehindPlayer", "DrawPlayer_03_Carpet", "DrawPlayer_03_PortableStool", "DrawPlayer_extra_TorsoPlus", "DrawPlayer_04_ElectrifiedDebuffBack", "DrawPlayer_05_ForbiddenSetRing", "DrawPlayer_05_2_SafemanSun", "DrawPlayer_06_WebbedDebuffBack", "DrawPlayer_07_LeinforsHairShampoo", "DrawPlayer_extra_TorsoMinus", "DrawPlayer_08_Backpacks", "DrawPlayer_extra_TorsoPlus", "DrawPlayer_08_1_Tails", "DrawPlayer_extra_TorsoMinus", "DrawPlayer_09_Wings", "DrawPlayer_extra_TorsoPlus", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_extra_TorsoMinus", "DrawPlayer_11_Balloons", "DrawPlayer_27_HeldItem", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_Skin", "DrawPlayer_14_Shoes", "DrawPlayer_13_Leggings", "DrawPlayer_13_Leggings", "DrawPlayer_14_Shoes", "DrawPlayer_extra_TorsoPlus", "DrawPlayer_15_SkinLongCoat", "DrawPlayer_16_ArmorLongCoat", "DrawPlayer_17_Torso", "DrawPlayer_18_OffhandAcc", "DrawPlayer_19_WaistAcc", "DrawPlayer_20_NeckAcc", "DrawPlayer_21_Head", "DrawPlayer_21_1_Magiluminescence", "DrawPlayer_22_FaceAcc", "DrawPlayer_extra_TorsoMinus", "DrawPlayer_32_FrontAcc_FrontPart", "DrawPlayer_extra_TorsoPlus", "DrawPlayer_23_MountFront", "DrawPlayer_24_Pulley", "DrawPlayer_JimsDroneRadio", "DrawPlayer_32_FrontAcc_BackPart", "DrawPlayer_25_Shield", "DrawPlayer_extra_MountPlus", "DrawPlayer_26_SolarShield", "DrawPlayer_extra_MountMinus", "DrawPlayer_27_HeldItem", "DrawPlayer_28_ArmOverItem", "DrawPlayer_29_OnhandAcc", "DrawPlayer_30_BladedGlove", "DrawPlayer_32_FrontAcc_FrontPart", "DrawPlayer_extra_TorsoMinus", "DrawPlayer_27_HeldItem", "DrawPlayer_31_ProjectileOverArm", "DrawPlayer_33_FrozenOrWebbedDebuff", "DrawPlayer_34_ElectrifiedDebuffFront", "DrawPlayer_35_IceBarrier", "DrawPlayer_36_CTG", "DrawPlayer_37_BeetleBuff", "DrawPlayer_38_EyebrellaCloud", "DrawPlayer_MakeIntoFirstFractalAfterImage" };
+		foreach (string n in names)
+		{
+			Console.WriteLine("[trace] " + n);
+			Console.Out.Flush();
+			var args = new object[] { box };
+			typeof(PlayerDrawLayers).GetMethod(n, BindingFlags.Public | BindingFlags.Static).Invoke(null, args);
+			box = args[0];
+		}
+		Console.WriteLine("[trace] TransformDrawData");
+		Console.Out.Flush();
+		var at = new object[] { box };
+		typeof(PlayerDrawLayers).GetMethod("DrawPlayer_TransformDrawData").Invoke(null, at);
+		box = at[0];
+		Console.WriteLine("[trace] state spriteBuffer=" + (spriteBuffer == null ? "null" : "set") + " pixelShaderRef=" + (PixelShaderRef == null ? "null" : (PixelShaderRef.IsLoaded ? "loaded" : "notloaded")) + " count=" + ((List<DrawData>)box.GetType().GetField("DrawDataCache").GetValue(box)).Count);
+		Console.Out.Flush();
+		var ef = pixelShader;
+		Console.WriteLine("[trace] pixelShader=" + (ef == null ? "null" : "set"));
+		Console.Out.Flush();
+		Console.WriteLine("[trace] RenderAllLayers");
+		Console.Out.Flush();
+		var a2 = new object[] { box };
+		typeof(PlayerDrawLayers).GetMethod("DrawPlayer_RenderAllLayers", BindingFlags.Public | BindingFlags.Static).Invoke(null, a2);
+		Console.WriteLine("[trace] done");
+	}
+
+	// Plan 69 (7e1, probe only): vanilla PlayerDataInitializer.Load (the same variant table) with the pieces requested in
+	// ImmediateLoad mode (1). Vanilla requests them with mode 2, which leaves them in the Loading state for good (the probe
+	// found this: the draw faulted on the null Value). The table and the copies are vanilla's, the mode is the only change.
+	private void ProbeLoadPlayerTextures()
+	{
+		TextureAssets.Players = new Asset<Texture2D>[PlayerVariantID.Count, PlayerTextureID.Count];
+		PT_LoadStarterMale();
+		PT_LoadStarterFemale();
+		PT_LoadStickerMale();
+		PT_LoadStickerFemale();
+		PT_LoadGangsterMale();
+		PT_LoadGangsterFemale();
+		PT_LoadCoatMale();
+		PT_LoadDressFemale();
+		PT_LoadDressMale();
+		PT_LoadCoatFemale();
+		PT_LoadDisplayDollMale();
+		PT_LoadDisplayDollFemale();
+	}
+
+	private static void PT_LoadVariant(int ID, int[] pieceIDs)
+	{
+		for (int i = 0; i < pieceIDs.Length; i++)
+		{
+			TextureAssets.Players[ID, pieceIDs[i]] = Main.Assets.Request<Texture2D>("Images\\Player_" + ID + "_" + pieceIDs[i], (AssetRequestMode)1);
+		}
+	}
+
+	private static void PT_CopyVariant(int to, int from)
+	{
+		for (int i = 0; i < PlayerTextureID.Count; i++)
+		{
+			TextureAssets.Players[to, i] = TextureAssets.Players[from, i];
+		}
+	}
+
+	private static void PT_LoadStarterMale()
+	{
+		PT_LoadVariant(0, new int[15]
+		{
+			0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+			10, 11, 12, 13, 15
+		});
+		TextureAssets.Players[0, 14] = Asset<Texture2D>.Empty;
+	}
+
+	private static void PT_LoadStickerMale()
+	{
+		PT_CopyVariant(1, 0);
+		PT_LoadVariant(1, new int[6] { 4, 6, 8, 11, 12, 13 });
+	}
+
+	private static void PT_LoadGangsterMale()
+	{
+		PT_CopyVariant(2, 0);
+		PT_LoadVariant(2, new int[6] { 4, 6, 8, 11, 12, 13 });
+	}
+
+	private static void PT_LoadCoatMale()
+	{
+		PT_CopyVariant(3, 0);
+		PT_LoadVariant(3, new int[7] { 4, 6, 8, 11, 12, 13, 14 });
+	}
+
+	private static void PT_LoadDressMale()
+	{
+		PT_CopyVariant(8, 0);
+		PT_LoadVariant(8, new int[7] { 4, 6, 8, 11, 12, 13, 14 });
+	}
+
+	private static void PT_LoadStarterFemale()
+	{
+		PT_CopyVariant(4, 0);
+		PT_LoadVariant(4, new int[11]
+		{
+			3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+			13
+		});
+	}
+
+	private static void PT_LoadStickerFemale()
+	{
+		PT_CopyVariant(5, 4);
+		PT_LoadVariant(5, new int[6] { 4, 6, 8, 11, 12, 13 });
+	}
+
+	private static void PT_LoadGangsterFemale()
+	{
+		PT_CopyVariant(6, 4);
+		PT_LoadVariant(6, new int[6] { 4, 6, 8, 11, 12, 13 });
+	}
+
+	private static void PT_LoadCoatFemale()
+	{
+		PT_CopyVariant(7, 4);
+		PT_LoadVariant(7, new int[7] { 4, 6, 8, 11, 12, 13, 14 });
+	}
+
+	private static void PT_LoadDressFemale()
+	{
+		PT_CopyVariant(9, 4);
+		PT_LoadVariant(9, new int[6] { 4, 6, 8, 11, 12, 13 });
+	}
+
+	private static void PT_LoadDisplayDollMale()
+	{
+		PT_CopyVariant(10, 0);
+		PT_LoadVariant(10, new int[7] { 0, 2, 3, 5, 7, 9, 10 });
+		Asset<Texture2D> val = TextureAssets.Players[10, 2];
+		TextureAssets.Players[10, 2] = val;
+		TextureAssets.Players[10, 1] = val;
+		TextureAssets.Players[10, 4] = val;
+		TextureAssets.Players[10, 6] = val;
+		TextureAssets.Players[10, 11] = val;
+		TextureAssets.Players[10, 12] = val;
+		TextureAssets.Players[10, 13] = val;
+		TextureAssets.Players[10, 8] = val;
+		TextureAssets.Players[10, 15] = val;
+	}
+
+	private static void PT_LoadDisplayDollFemale()
+	{
+		PT_CopyVariant(11, 10);
+		PT_LoadVariant(11, new int[5] { 3, 5, 7, 9, 10 });
+		Asset<Texture2D> val = TextureAssets.Players[10, 2];
+		TextureAssets.Players[11, 2] = val;
+		TextureAssets.Players[11, 1] = val;
+		TextureAssets.Players[11, 4] = val;
+		TextureAssets.Players[11, 6] = val;
+		TextureAssets.Players[11, 11] = val;
+		TextureAssets.Players[11, 12] = val;
+		TextureAssets.Players[11, 13] = val;
+		TextureAssets.Players[11, 8] = val;
+		TextureAssets.Players[11, 15] = val;
+	}
+	// Plan 69 (7e1, PLAYER_SWEEP_ALL=1; PLAYER_SWEEP_FROM / PLAYER_SWEEP_TO slice the state list): vanilla's player draw, one
+	// fixed player state per draw. Each state is a fresh Player at a fixed position (whoAmI 0, Main.player[0]), given its
+	// look, then vanilla's own equip update (`UpdateEquips(0)`, `UpdateDyes()`), then drawn by vanilla's
+	// `Main.PlayerRenderer.DrawPlayer` (LegacyPlayerRenderer) in its own Begin/End with a DRAW_RECORD mark "player <label>".
+	// Per state, two lines: `[draw-set]` (the PlayerDrawSet that BoringSetup builds for the state: the fields the layers read)
+	// and `[draw-state]` (the player fields the state sets). The states (labels, in this order):
+	//   skin<v>    bare body, skinVariant v (0 .. PlayerVariantID.Count - 1), hair 0;
+	//   hair<h>    bare body, skinVariant 0, hair h, every hair style h with a texture (TextureAssets.PlayerHair);
+	//   armor<k>   armour set k (head, body, legs items: copper, iron, shadow, hallowed, solar flare);
+	//   vanity<k>  the vanity head in armor[10] (vanity slot) over the bare body, plus vanity sets 1 and 2;
+	//   acc<k>     accessory k in armor[3] (Cloud in a Bottle, Hermes Boots, Angel Wings, Shark Tooth, Obsidian Shield, balloon);
+	//   held<k>    held item k in inventory[0], selected (copper shortsword, wooden bow, torch, musket, terra blade);
+	//   mount<t>   mount type t, every 5th type from 1 (MountID.Count = 66).
+	// A call that throws is printed as [sweep-throw] and that state is skipped. Main.TileFrameSeed is seeded per state (20261209
+	// + state index) and printed, gameMenu is off.
+	private void ProbePlayerSweepAll()
+	{
+		var ic = System.Globalization.CultureInfo.InvariantCulture;
+		gameMenu = false;
+		screenWidth = 800;
+		screenHeight = 600;
+		screenPosition = new Vector2(6000f, 4500f);
+		for (int i = 0; i < player.Length; i++) if (player[i] == null) player[i] = new Player();
+		for (int x = 380; x < 640; x++)
+			for (int y = 280; y < 400; y++)
+				if (tile[x, y] == null) tile[x, y] = new Tile();
+		Lighting.Initialize();
+		for (int i = 0; i < npc.Length; i++) if (npc[i] == null) npc[i] = new NPC();
+		for (int i = 0; i < projectile.Length; i++) if (projectile[i] == null) projectile[i] = new Projectile();
+		for (int gi = 0; gi < gore.Length; gi++) if (gore[gi] == null) gore[gi] = new Gore();
+		for (int di = 0; di < dust.Length; di++) if (dust[di] == null) dust[di] = new Dust();
+		if (waterfallManager == null) waterfallManager = new WaterfallManager();
+		// Plan 69 (7e1): the player pieces first. LoadTextures calls PlayerDataInitializer.Load, which requests them in DoNotLoad
+		// mode; the asset cache returns the piece already loaded here, so they keep their value.
+		try { ProbeLoadPlayerTextures(); Console.WriteLine("[sweep] player textures (immediate) done variants=" + PlayerVariantID.Count + " pieces=" + PlayerTextureID.Count);
+			int stillLoading = 0;
+			for (int guard = 0; guard < 2500; guard++)
+			{
+				stillLoading = 0;
+				foreach (var pa in TextureAssets.Players) if (pa != null && pa != Asset<Texture2D>.Empty && pa.State == AssetState.Loading) stillLoading++;
+				if (stillLoading == 0) break;
+				System.Threading.Thread.Sleep(2);
+			}
+			Console.WriteLine("[sweep] player textures still loading=" + stillLoading + " loaded00=" + TextureAssets.Players[0, 0].State); }
+		catch (Exception e) { Console.WriteLine("[sweep] player textures stopped: " + e.GetType().Name); }
+		try
+		{
+			typeof(AssetInitializer).GetMethod("LoadTextures", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 });
+			Console.WriteLine("[sweep] LoadTextures done");
+		}
+		catch (Exception e)
+		{
+			Exception inner = e.InnerException ?? e;
+			Console.WriteLine("[sweep] LoadTextures stopped: " + inner.GetType().Name + " at " + inner.StackTrace.Split('\n')[0].Trim());
+		}
+		try { DyeInitializer.Load(); Console.WriteLine("[sweep] DyeInitializer done"); }
+		catch (Exception e) { Console.WriteLine("[sweep] DyeInitializer stopped: " + e.GetType().Name); }
+		// The pixel shader (Main.cs 10967, as the game loads it): RenderAllLayers applies it (`Main.pixelShader`); unloaded it faults natively.
+		PixelShaderRef = Assets.Request<Effect>("PixelShader", (AssetRequestMode)1);
+		Console.WriteLine("[sweep] PixelShader requested");
+		try
+		{
+			ContentSamples.Initialize();
+			Console.WriteLine("[sweep] ContentSamples done items=" + ContentSamples.ItemsByType.Count);
+		}
+		catch (Exception e)
+		{
+			Exception inner = e.InnerException ?? e;
+			Console.WriteLine("[sweep] ContentSamples stopped: " + inner.GetType().Name + " at " + inner.StackTrace.Split('\n')[0].Trim());
+		}
+		// The mount table (Main.cs 11040, vanilla's own Mount.Initialize): SetMount reads mounts[type]; without it every mount state threw.
+		Mount.Initialize();
+		Main.timeForVisualEffects = 1234.0;
+		Main.GlobalTimeWrappedHourly = 45.5f;
+		Main.mouseTextColor = 222;
+
+		// The state list: (label, what to set). Built before any draw, so the list is the same in every run.
+		var states = new List<KeyValuePair<string, Action<Player>>>();
+		for (int v = 0; v < PlayerVariantID.Count; v++)
+		{
+			int vv = v;
+			states.Add(new KeyValuePair<string, Action<Player>>("skin" + vv, p => { p.skinVariant = vv; p.hair = 0; }));
+		}
+		for (int h = 0; h < TextureAssets.PlayerHair.Length; h++)
+		{
+			if (TextureAssets.PlayerHair[h] == null) continue;
+			int hh = h;
+			states.Add(new KeyValuePair<string, Action<Player>>("hair" + hh, p => { p.skinVariant = 0; p.hair = hh; }));
+		}
+		short[][] armourSets = {
+			new[] { ItemID.CopperHelmet, ItemID.CopperChainmail, ItemID.CopperGreaves },
+			new[] { ItemID.IronHelmet, ItemID.IronChainmail, ItemID.IronGreaves },
+			new[] { ItemID.ShadowHelmet, ItemID.ShadowScalemail, ItemID.ShadowGreaves },
+			new[] { ItemID.HallowedHeadgear, ItemID.HallowedPlateMail, ItemID.HallowedGreaves },
+			new[] { ItemID.SolarFlareHelmet, ItemID.SolarFlareBreastplate, ItemID.SolarFlareLeggings },
+		};
+		for (int k = 0; k < armourSets.Length; k++)
+		{
+			short[] set = armourSets[k];
+			states.Add(new KeyValuePair<string, Action<Player>>("armor" + k, p =>
+			{
+				p.armor[0].SetDefaults(set[0]); p.armor[1].SetDefaults(set[1]); p.armor[2].SetDefaults(set[2]);
+			}));
+		}
+		for (int k = 0; k < 3; k++)
+		{
+			short[] set = armourSets[k];
+			states.Add(new KeyValuePair<string, Action<Player>>("vanity" + k, p =>
+			{
+				p.armor[10].SetDefaults(set[0]); p.armor[11].SetDefaults(set[1]); p.armor[12].SetDefaults(set[2]);
+			}));
+		}
+		short[] accs = { ItemID.CloudinaBottle, ItemID.HermesBoots, ItemID.AngelWings, ItemID.SharkToothNecklace, ItemID.ObsidianShield, ItemID.BalloonHorseshoeSharkron };
+		for (int k = 0; k < accs.Length; k++)
+		{
+			short acc = accs[k];
+			states.Add(new KeyValuePair<string, Action<Player>>("acc" + k, p => { p.armor[3].SetDefaults(acc); }));
+		}
+		short[] held = { ItemID.CopperShortsword, ItemID.WoodenBow, ItemID.Torch, ItemID.Musket, ItemID.TerraBlade };
+		for (int k = 0; k < held.Length; k++)
+		{
+			short hi = held[k];
+			states.Add(new KeyValuePair<string, Action<Player>>("held" + k, p => { p.inventory[0].SetDefaults(hi); }));  // selectedItem is 0 on a fresh Player (selectedItemState)
+		}
+		for (int t = 1; t < MountID.Count; t += 5)
+		{
+			int tt = t;
+			states.Add(new KeyValuePair<string, Action<Player>>("mount" + tt, p => { p.mount.SetMount(tt, p); }));
+		}
+		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
+		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
+		int from = fromS == null ? 0 : int.Parse(fromS);
+		int to = toS == null ? states.Count : Math.Min(states.Count, int.Parse(toS));
+		Console.WriteLine("[sweep] player states total=" + states.Count + " from=" + from + " to=" + to);
+		int drawn = 0, throws = 0;
+		for (int si = from; si < to; si++)
+		{
+			string label = states[si].Key;
+			Vector2 pos = new Vector2(400f, 300f);
+			Player p = new Player();
+			p.whoAmI = 0;
+			p.active = true;
+			p.name = "sweep";
+			p.width = 20;
+			p.height = 42;
+			p.position = new Vector2(6400f, 4800f);
+			p.direction = 1;
+			p.statLife = 400;
+			p.statLifeMax = 400;
+			player[0] = p;
+			try
+			{
+				states[si].Value(p);
+				p.UpdateEquips(0);
+				p.UpdateDyes();
+			}
+			catch (Exception e)
+			{
+				throws++;
+				Console.WriteLine("[sweep-throw] player " + label + " setup " + e.GetType().Name + " at " + FirstFrames(e));
+				continue;
+			}
+			Vector2 origin = new Vector2(p.width / 2f, p.height / 2f);
+			int seed = 20261209 + si;
+			Main.TileFrameSeed = (ulong)seed;
+			try
+			{
+				PlayerDrawSet ds = default;
+				ds.BoringSetup(p, new List<DrawData>(), new List<int>(), new List<int>(), pos, 0f, 0f, origin, null);
+				Console.WriteLine("[draw-set] player " + label
+					+ " pos=" + ds.Position.X.ToString("R", ic) + "," + ds.Position.Y.ToString("R", ic)
+					+ " rot=" + ds.rotation.ToString("R", ic) + " shadow=" + ds.shadow.ToString("R", ic)
+					+ " skinVar=" + ds.skinVar + " weaponDrawOrder=" + (int)ds.weaponDrawOrder
+					+ " missingHand=" + (ds.missingHand ? 1 : 0) + " missingArm=" + (ds.missingArm ? 1 : 0)
+					+ " armorAdjust=" + ds.armorAdjust + " torsoOffset=" + ds.torsoOffset.ToString("R", ic)
+					+ " fullHair=" + (ds.fullHair ? 1 : 0) + " hatHair=" + (ds.hatHair ? 1 : 0) + " hideHair=" + (ds.hideHair ? 1 : 0)
+					+ " backHairDraw=" + (ds.backHairDraw ? 1 : 0) + " drawsBackHairWithoutHeadgear=" + (ds.drawsBackHairWithoutHeadgear ? 1 : 0)
+					+ " hairDye=" + ds.hairDyePacked + " skinDye=" + ds.skinDyePacked
+					+ " isSitting=" + (ds.isSitting ? 1 : 0) + " sittingIndex=" + ds.sittingIndex + " isSleeping=" + (ds.isSleeping ? 1 : 0)
+					+ " seatY=" + ds.seatYOffset.ToString("R", ic) + " mountOffSet=" + ds.mountOffSet.ToString("R", ic)
+					+ " cHead=" + ds.cHead + " cBody=" + ds.cBody + " cLegs=" + ds.cLegs + " cHandOn=" + ds.cHandOn + " cHandOff=" + ds.cHandOff
+					+ " cBack=" + ds.cBack + " cFront=" + ds.cFront + " cShoe=" + ds.cShoe + " cWaist=" + ds.cWaist + " cShield=" + ds.cShield
+					+ " cNeck=" + ds.cNeck + " cFace=" + ds.cFace + " cBalloon=" + ds.cBalloon + " cWings=" + ds.cWings
+					+ " cCarpet=" + ds.cCarpet + " cBackpack=" + ds.cBackpack + " cTail=" + ds.cTail + " cBeard=" + ds.cBeard + " cCoat=" + ds.cCoat
+					+ " cFaceHead=" + ds.cFaceHead + " cFaceFlower=" + ds.cFaceFlower + " cFaceMask=" + ds.cFaceMask
+					+ " cBalloonFront=" + ds.cBalloonFront + " cLeinShampoo=" + ds.cLeinShampoo
+					+ " usesCompositeTorso=" + (ds.usesCompositeTorso ? 1 : 0) + " usesCompositeFrontHandAcc=" + (ds.usesCompositeFrontHandAcc ? 1 : 0)
+					+ " usesCompositeBackHandAcc=" + (ds.usesCompositeBackHandAcc ? 1 : 0) + " hidesTopSkin=" + (ds.hidesTopSkin ? 1 : 0)
+					+ " hidesBottomSkin=" + (ds.hidesBottomSkin ? 1 : 0)
+					+ " drawFrontAccInNeckAccLayer=" + (ds.drawFrontAccInNeckAccLayer ? 1 : 0)
+					+ " mountHandlesHeadDraw=" + (ds.mountHandlesHeadDraw ? 1 : 0)
+					+ " colorHair=" + ds.colorHair.PackedValue + " colorBodySkin=" + ds.colorBodySkin.PackedValue
+					+ " colorArmorHead=" + ds.colorArmorHead.PackedValue + " colorArmorBody=" + ds.colorArmorBody.PackedValue
+					+ " colorArmorLegs=" + ds.colorArmorLegs.PackedValue + " colorMount=" + ds.colorMount.PackedValue
+					+ " heldType=" + (ds.heldItem == null ? -1 : ds.heldItem.type)
+					+ " rand=" + seed);
+			}
+			catch (Exception e)
+			{
+				throws++;
+				Console.WriteLine("[sweep-throw] player " + label + " boring " + e.GetType().Name + " at " + FirstFrames(e));
+				continue;
+			}
+			Console.WriteLine("[draw-state] player " + label
+				+ " skinVariant=" + p.skinVariant + " hair=" + p.hair + " head=" + p.head + " body=" + p.body + " legs=" + p.legs
+				+ " direction=" + p.direction + " mount=" + (p.mount.Active ? p.mount.Type : -1)
+				+ " heldType=" + p.HeldItem.type + " selectedItem=" + p.selectedItem
+				+ " wings=" + p.wings + " balloon=" + p.balloon + " hairDye=" + p.hairDye
+				+ " hairColor=" + p.hairColor.PackedValue + " skinColor=" + p.skinColor.PackedValue
+				+ " rand=" + seed);
+			DrawRecorder.Mark("player " + label);
+			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+			try
+			{
+				if (Environment.GetEnvironmentVariable("PLAYER_SWEEP_TRACE") != null) TracePlayerDraw(p, pos, origin);
+				else PlayerRenderer.DrawPlayer(Camera, p, pos, 0f, origin, 0f, 1f);
+				drawn++;
+			}
+			catch (Exception e)
+			{
+				throws++;
+				Console.WriteLine("[sweep-throw] player " + label + " draw " + e.GetType().Name + " at " + FirstFrames(e));
+			}
+			spriteBatch.End();
+		}
+		Console.WriteLine("[sweep] player states drawn=" + drawn + " throws=" + throws);
 	}
 
 	// Plan 69 (7f1a, BG_SWEEP_ALL=1): vanilla's background state, ticked by vanilla's own code, one [bg-state] line per tick.

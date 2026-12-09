@@ -3648,8 +3648,31 @@ internal static class Program
 		|| name == "DrawSurfaceBG" || name.StartsWith("DrawSurfaceBG_", StringComparison.Ordinal);
 
 	// plan 69, 7f7b (GameContent/Skies/): the event and boss skies whose `Draw` (and Lantern's `DrawLantern`) draw sprites.
+	// plan 69, 7e1 (the player draw, Terraria/DataStructures/PlayerDrawLayers.cs, PlayerDrawHeadLayers.cs, Mount.cs,
+	// Graphics/Renderers/LegacyPlayerRenderer.cs): every method of these classes; their draws go through spriteBatch.Draw or the
+	// DrawData list (DrawData.Draw is in scope already).
+	private static readonly HashSet<string> PlayerDrawClasses = new HashSet<string> { "PlayerDrawLayers", "PlayerDrawHeadLayers", "Mount", "LegacyPlayerRenderer" };
+
 	private static readonly string[] EventSkyFiles = { "AuroraSky", "BlizzardSky", "LanternSky", "MartianSky", "MoonLordSky", "NebulaSky", "PartySky", "SandstormSky", "SlimeSky", "SolarSky", "StardustSky", "VortexSky" };
 	private static readonly HashSet<string> EventSkyClasses = new HashSet<string>(EventSkyFiles);
+
+	// plan 69, 7e1: the sprite buffer's DrawRange (DataStructures/SpriteDrawBuffer.cs): after its first statement (`vertexCount = 0;`),
+	// the recorder's BufferRange call and the CPU-only return (DrawRecorder.BufferCpuOnly, set by PLAYER_SWEEP_ALL only).
+	private sealed class SpriteBufferHookRewriter : CSharpSyntaxRewriter
+	{
+		public int Hooks;
+
+		public override SyntaxNode VisitMethodDeclaration(MethodDeclarationSyntax node)
+		{
+			if (node.Identifier.ValueText != "DrawRange" || node.Body == null || node.Body.Statements.Count == 0) return base.VisitMethodDeclaration(node);
+			if (node.Body.Statements.Any(st => st.ToString().Contains("BufferRange"))) return node;
+			var stmts = node.Body.Statements
+				.Insert(1, SyntaxFactory.ParseStatement("global::Terraria.PortDiag.DrawRecorder.BufferRange(textures, vertices, index, count);"))
+				.Insert(2, SyntaxFactory.ParseStatement("if (global::Terraria.PortDiag.DrawRecorder.BufferCpuOnly) return count;"));
+			Hooks++;
+			return node.WithBody(node.Body.WithStatements(stmts));
+		}
+	}
 
 	private sealed class DrawRecordRewriter : CSharpSyntaxRewriter
 	{
@@ -3685,7 +3708,8 @@ internal static class Program
 				|| (cls.Identifier.ValueText == "DrawData" && method.Identifier.ValueText == "Draw")
 				|| (cls.Identifier.ValueText == "EmoteBubble" && method.Identifier.ValueText == "Draw") // plan 69, 7c part 3: emotes (GameContent/UI/EmoteBubble.cs)
 				|| (cls.Identifier.ValueText == "SkyEntity" && method.Identifier.ValueText == "CommonDraw") // plan 69, 7f7a: ambient sky sprites (AmbientSky.cs: SkyEntity.CommonDraw)
-				|| (EventSkyClasses.Contains(cls.Identifier.ValueText) && (method.Identifier.ValueText == "Draw" || method.Identifier.ValueText == "DrawLantern"))); // plan 69, 7f7b: the event and boss skies
+				|| (EventSkyClasses.Contains(cls.Identifier.ValueText) && (method.Identifier.ValueText == "Draw" || method.Identifier.ValueText == "DrawLantern")) // plan 69, 7f7b: the event and boss skies
+				|| PlayerDrawClasses.Contains(cls.Identifier.ValueText)); // plan 69, 7e1: the player draw classes (any method)
 			if (!inScope) return base.VisitInvocationExpression(node);
 
 			string key = string.Join(", ", sym.Parameters.Select(p => p.Type.ToDisplayString()));
@@ -3740,7 +3764,7 @@ internal static class Program
 		var tileBatch = compilation.GetTypeByMetadataName("Terraria.Graphics.TileBatch");
 		if (tileBatch == null) { Console.Error.WriteLine("draw-record: TileBatch not found in the compilation; nothing written"); return 3; }
 		// Two files: Main.cs (the NPC, projectile and dust methods, EntitySpriteDraw) and DataStructures/DrawData.cs (DrawData.Draw).
-		var targets = new[] { "/Terraria/Main.cs", "/Terraria/DataStructures/DrawData.cs", "/Terraria/GameContent/UI/EmoteBubble.cs", "/Terraria/GameContent/Skies/AmbientSky.cs" }
+		var targets = new[] { "/Terraria/Main.cs", "/Terraria/DataStructures/DrawData.cs", "/Terraria/GameContent/UI/EmoteBubble.cs", "/Terraria/GameContent/Skies/AmbientSky.cs", "/Terraria/DataStructures/PlayerDrawLayers.cs", "/Terraria/DataStructures/PlayerDrawHeadLayers.cs", "/Terraria/Mount.cs", "/Terraria/Graphics/Renderers/LegacyPlayerRenderer.cs", "/Terraria/DataStructures/SpriteDrawBuffer.cs" }
 			.Concat(EventSkyFiles.Select(f => "/Terraria/GameContent/Skies/" + f + ".cs")).ToArray(); // plan 69, 7f7b: the event and boss skies
 		int edits = 0, manual = 0, files = 0;
 		foreach (var suffix in targets)
@@ -3748,14 +3772,24 @@ internal static class Program
 			var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith(suffix));
 			if (tree == null) { Console.Error.WriteLine("draw-record: expected exactly one " + suffix + "; nothing written"); return 4; }
 			var rewriter = new DrawRecordRewriter(compilation.GetSemanticModel(tree), spriteBatch, tileBatch, Rel(tree.FilePath));
-			var output = rewriter.Visit(tree.GetRoot()).ToFullString();
+			var outNode = rewriter.Visit(tree.GetRoot());
+			int hooks = 0;
+			if (suffix == "/Terraria/DataStructures/SpriteDrawBuffer.cs")
+			{
+				// plan 69, 7e1: the buffer's DrawRange records its quads and, in the player sweep's CPU-only mode, returns before the GPU.
+				var hook = new SpriteBufferHookRewriter();
+				outNode = hook.Visit(outNode);
+				hooks = hook.Hooks;
+				Console.WriteLine("  SpriteDrawBuffer.DrawRange hooks: " + hooks);
+			}
+			var output = outNode.ToFullString();
 			foreach (var kv in rewriter.Counts) Console.WriteLine("  " + kv.Key + ": " + kv.Value);
 			foreach (var m in rewriter.Manual) Console.Error.WriteLine("  MANUAL (not rewritten): " + m);
 			manual += rewriter.Manual.Count;
 			if (rewriter.Manual.Count > 0 && apply) { Console.Error.WriteLine("draw-record: " + rewriter.Manual.Count + " MANUAL site(s) in " + suffix + "; refusing to apply"); return 4; }
-			if (apply && rewriter.Edits > 0) File.WriteAllText(tree.FilePath, output);
-			edits += rewriter.Edits;
-			if (rewriter.Edits > 0) files++;
+			if (apply && (rewriter.Edits > 0 || hooks > 0)) File.WriteAllText(tree.FilePath, output);
+			edits += rewriter.Edits + hooks;
+			if (rewriter.Edits + hooks > 0) files++;
 		}
 		Console.WriteLine("draw-record " + (apply ? "applied" : "would apply") + ": " + edits + " edit(s) in " + files + " file(s), " + manual + " manual");
 		return 0;

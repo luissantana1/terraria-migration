@@ -1,0 +1,469 @@
+{
+ "source": "pristine/Terraria/Graphics/Renderers/LegacyPlayerRenderer.cs",
+ "main": [
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_extra_TorsoPlus",
+   "cond": "",
+   "index": 0,
+   "kind": "bracket:TorsoPlus"
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_01_2_JimsCloak",
+   "cond": "",
+   "index": 1,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_extra_TorsoMinus",
+   "cond": "",
+   "index": 2,
+   "kind": "bracket:TorsoMinus"
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_02_MountBehindPlayer",
+   "cond": "",
+   "index": 3,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_03_Carpet",
+   "cond": "",
+   "index": 4,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_03_PortableStool",
+   "cond": "",
+   "index": 5,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_extra_TorsoPlus",
+   "cond": "",
+   "index": 6,
+   "kind": "bracket:TorsoPlus"
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_04_ElectrifiedDebuffBack",
+   "cond": "",
+   "index": 7,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_05_ForbiddenSetRing",
+   "cond": "",
+   "index": 8,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_05_2_SafemanSun",
+   "cond": "",
+   "index": 9,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_06_WebbedDebuffBack",
+   "cond": "",
+   "index": 10,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_07_LeinforsHairShampoo",
+   "cond": "",
+   "index": 11,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_extra_TorsoMinus",
+   "cond": "",
+   "index": 12,
+   "kind": "bracket:TorsoMinus"
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_08_Backpacks",
+   "cond": "",
+   "index": 13,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_extra_TorsoPlus",
+   "cond": "",
+   "index": 14,
+   "kind": "bracket:TorsoPlus"
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_08_1_Tails",
+   "cond": "",
+   "index": 15,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_extra_TorsoMinus",
+   "cond": "",
+   "index": 16,
+   "kind": "bracket:TorsoMinus"
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_09_Wings",
+   "cond": "",
+   "index": 17,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_extra_TorsoPlus",
+   "cond": "",
+   "index": 18,
+   "kind": "bracket:TorsoPlus"
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_01_BackHair",
+   "cond": "",
+   "index": 19,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_10_BackAcc",
+   "cond": "",
+   "index": 20,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_01_3_BackHead",
+   "cond": "",
+   "index": 21,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_extra_TorsoMinus",
+   "cond": "",
+   "index": 22,
+   "kind": "bracket:TorsoMinus"
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_11_Balloons",
+   "cond": "",
+   "index": 23,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_27_HeldItem",
+   "cond": "drawInfo.weaponDrawOrder == WeaponDrawOrder.BehindBackArm",
+   "index": 24,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_13_ArmorBackCoat",
+   "cond": "",
+   "index": 25,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_12_Skin",
+   "cond": "",
+   "index": 26,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_14_Shoes",
+   "cond": "drawInfo.drawPlayer.wearsRobe && drawInfo.drawPlayer.body != 166",
+   "index": 27,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_13_Leggings",
+   "cond": "drawInfo.drawPlayer.wearsRobe && drawInfo.drawPlayer.body != 166",
+   "index": 28,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_13_Leggings",
+   "cond": "!(drawInfo.drawPlayer.wearsRobe && drawInfo.drawPlayer.body != 166)",
+   "index": 29,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_14_Shoes",
+   "cond": "!(drawInfo.drawPlayer.wearsRobe && drawInfo.drawPlayer.body != 166)",
+   "index": 30,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_extra_TorsoPlus",
+   "cond": "",
+   "index": 31,
+   "kind": "bracket:TorsoPlus"
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_15_SkinLongCoat",
+   "cond": "",
+   "index": 32,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_16_ArmorLongCoat",
+   "cond": "",
+   "index": 33,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_17_Torso",
+   "cond": "",
+   "index": 34,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_18_OffhandAcc",
+   "cond": "",
+   "index": 35,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_19_WaistAcc",
+   "cond": "",
+   "index": 36,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_20_NeckAcc",
+   "cond": "",
+   "index": 37,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_21_Head",
+   "cond": "!drawInfo.mountHandlesHeadDraw",
+   "index": 38,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_21_1_Magiluminescence",
+   "cond": "",
+   "index": 39,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_22_FaceAcc",
+   "cond": "!drawInfo.mountHandlesHeadDraw",
+   "index": 40,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_extra_TorsoMinus",
+   "cond": "!drawInfo.mountHandlesHeadDraw && drawInfo.drawFrontAccInNeckAccLayer",
+   "index": 41,
+   "kind": "bracket:TorsoMinus"
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_32_FrontAcc_FrontPart",
+   "cond": "!drawInfo.mountHandlesHeadDraw && drawInfo.drawFrontAccInNeckAccLayer",
+   "index": 42,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_extra_TorsoPlus",
+   "cond": "!drawInfo.mountHandlesHeadDraw && drawInfo.drawFrontAccInNeckAccLayer",
+   "index": 43,
+   "kind": "bracket:TorsoPlus"
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_23_MountFront",
+   "cond": "",
+   "index": 44,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_24_Pulley",
+   "cond": "",
+   "index": 45,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_JimsDroneRadio",
+   "cond": "",
+   "index": 46,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_32_FrontAcc_BackPart",
+   "cond": "",
+   "index": 47,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_25_Shield",
+   "cond": "",
+   "index": 48,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_extra_MountPlus",
+   "cond": "",
+   "index": 49,
+   "kind": "bracket:MountPlus"
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_26_SolarShield",
+   "cond": "",
+   "index": 50,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_extra_MountMinus",
+   "cond": "",
+   "index": 51,
+   "kind": "bracket:MountMinus"
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_27_HeldItem",
+   "cond": "drawInfo.weaponDrawOrder == WeaponDrawOrder.BehindFrontArm",
+   "index": 52,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_28_ArmOverItem",
+   "cond": "",
+   "index": 53,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_29_OnhandAcc",
+   "cond": "",
+   "index": 54,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_30_BladedGlove",
+   "cond": "",
+   "index": 55,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_32_FrontAcc_FrontPart",
+   "cond": "!drawInfo.drawFrontAccInNeckAccLayer",
+   "index": 56,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_extra_TorsoMinus",
+   "cond": "",
+   "index": 57,
+   "kind": "bracket:TorsoMinus"
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_27_HeldItem",
+   "cond": "drawInfo.weaponDrawOrder == WeaponDrawOrder.OverFrontArm",
+   "index": 58,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_31_ProjectileOverArm",
+   "cond": "",
+   "index": 59,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_33_FrozenOrWebbedDebuff",
+   "cond": "",
+   "index": 60,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_34_ElectrifiedDebuffFront",
+   "cond": "",
+   "index": 61,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_35_IceBarrier",
+   "cond": "",
+   "index": 62,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_36_CTG",
+   "cond": "",
+   "index": 63,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_37_BeetleBuff",
+   "cond": "",
+   "index": 64,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_38_EyebrellaCloud",
+   "cond": "",
+   "index": 65,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawLayers.DrawPlayer_MakeIntoFirstFractalAfterImage",
+   "cond": "",
+   "index": 66,
+   "kind": ""
+  }
+ ],
+ "head": [
+  {
+   "call": "PlayerDrawHeadLayers.DrawPlayer_00_BackHelmet",
+   "cond": "!drawPlayer.ShouldNotDraw",
+   "index": 0,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawHeadLayers.DrawPlayer_01_FaceSkin",
+   "cond": "!drawPlayer.ShouldNotDraw",
+   "index": 1,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawHeadLayers.DrawPlayer_02_DrawArmorWithFullHair",
+   "cond": "!drawPlayer.ShouldNotDraw",
+   "index": 2,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawHeadLayers.DrawPlayer_03_HelmetHair",
+   "cond": "!drawPlayer.ShouldNotDraw",
+   "index": 3,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawHeadLayers.DrawPlayer_04_HatsWithFullHair",
+   "cond": "!drawPlayer.ShouldNotDraw",
+   "index": 4,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawHeadLayers.DrawPlayer_05_TallHats",
+   "cond": "!drawPlayer.ShouldNotDraw",
+   "index": 5,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawHeadLayers.DrawPlayer_06_NormalHats",
+   "cond": "!drawPlayer.ShouldNotDraw",
+   "index": 6,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawHeadLayers.DrawPlayer_07_JustHair",
+   "cond": "!drawPlayer.ShouldNotDraw",
+   "index": 7,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawHeadLayers.DrawPlayer_08_FaceAcc",
+   "cond": "!drawPlayer.ShouldNotDraw",
+   "index": 8,
+   "kind": ""
+  },
+  {
+   "call": "PlayerDrawHeadLayers.DrawPlayer_RenderAllLayers",
+   "cond": "!drawPlayer.ShouldNotDraw",
+   "index": 9,
+   "kind": "render"
+  }
+ ]
+}

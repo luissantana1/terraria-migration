@@ -100,6 +100,43 @@ public static class DrawRecorder
 	private static string Bits(float f) => BitConverter.SingleToInt32Bits(f).ToString("x8", CultureInfo.InvariantCulture);
 	private static string BitsV(Vector2 v) => Bits(v.X) + "," + Bits(v.Y);
 
+	/// Plan 69 (7e1): the sprite buffer's quads (`SpriteDrawBuffer.DrawRange`, rewritten by tools/rewriter, draw-record mode). Each
+	/// quad drawn writes one line, {"buf":{"tex","w","h","v":[4 vertices]}}, a vertex being [x, y, z, colour RGBA, u, v] (floats as
+	/// IEEE bits). Nothing is written with DRAW_RECORD unset. `BufferCpuOnly` (PLAYER_SWEEP_ALL): the probe skips the buffer's
+	/// GPU calls after this record, because its vertex buffer faults natively in the headless probe (plan 69, "7e1 status").
+	public static readonly bool BufferCpuOnly = Environment.GetEnvironmentVariable("PLAYER_SWEEP_ALL") != null;
+
+	public static void BufferRange(Texture[] textures, VertexPositionColorTexture[] vertices, int index, int count)
+	{
+		if (!On) return;
+		try
+		{
+			if (_writer == null) _writer = new StreamWriter(Path, false) { AutoFlush = true };
+			for (int i = index; i < index + count; i++)
+			{
+				Texture2D t2 = textures[i] as Texture2D;
+				var sb = new StringBuilder();
+				sb.Append("{\"buf\":{\"tex\":\"").Append(t2 == null ? "" : NameOf(t2)).Append("\",\"w\":").Append(t2 == null ? 0 : t2.Width)
+					.Append(",\"h\":").Append(t2 == null ? 0 : t2.Height).Append(",\"v\":[");
+				for (int k = 0; k < 4; k++)
+				{
+					VertexPositionColorTexture vt = vertices[i * 4 + k];
+					if (k > 0) sb.Append(',');
+					sb.Append('[').Append(Bits(vt.Position.X)).Append(',').Append(Bits(vt.Position.Y)).Append(',').Append(Bits(vt.Position.Z)).Append(',')
+						.Append(vt.Color.R).Append(',').Append(vt.Color.G).Append(',').Append(vt.Color.B).Append(',').Append(vt.Color.A).Append(',')
+						.Append(Bits(vt.TextureCoordinate.X)).Append(',').Append(Bits(vt.TextureCoordinate.Y)).Append(']');
+				}
+				sb.Append("]}}");
+				_writer.WriteLine(sb.ToString());
+				_jsonCount++;
+			}
+		}
+		catch (Exception e)
+		{
+			Console.Error.WriteLine("[DRAW_RECORD] write failed: " + e.Message);
+		}
+	}
+
 	/// Writes a case marker line, {"mark":"<label>"}, before one entity's draws (the probe calls it per case). Nothing is written
 	/// with DRAW_RECORD unset, and marks do not take a seq number.
 	public static void Mark(string label)
