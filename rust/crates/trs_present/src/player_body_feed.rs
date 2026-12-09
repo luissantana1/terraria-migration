@@ -99,6 +99,19 @@ pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(
         mount_frame: p.mount_frame,
         display_doll: p.display_doll != 0,
         stealth: p.stealth,
+        tv: crate::player_body::TvInputs {
+            stat_life: p.stat_life,
+            stat_life_max: p.stat_life_max,
+            wet: p.wet != 0,
+            zone_corrupt: p.zone_corrupt != 0,
+            zone_crimson: p.zone_crimson != 0,
+            zone_graveyard: p.zone_graveyard != 0,
+            town_npcs: p.town_npcs,
+            any_danger: p.any_danger != 0,
+            lantern_up: p.lantern_up != 0,
+            party_up: p.party_up != 0,
+        },
+        item_flame_pos: p.item_flame_pos,
     };
     let mut b = BodyDraw::from_setup(&input, &front, &colours, &raw);
     run_body_layers(&mut b, env);

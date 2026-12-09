@@ -27,6 +27,21 @@ const OVERRIDE_LEG_IDS: [i32; 11] = [55, 63, 67, 106, 138, 140, 143, 217, 222, 2
 
 /// The environment of the body layers: the screen position (`Main.screenPosition`), the texture sizes by asset path (the
 /// client's assets; the checker's record), and `Main.rand` (the client's own stream; the checker seeds it per state).
+/// The inputs of `DrawPlayer_Head_GetTVScreen` (PlayerDrawLayers.cs 2516): the server's values (snapshot version 17).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TvInputs {
+    pub stat_life: i32,
+    pub stat_life_max: i32,
+    pub wet: bool,
+    pub zone_corrupt: bool,
+    pub zone_crimson: bool,
+    pub zone_graveyard: bool,
+    pub town_npcs: i32,
+    pub any_danger: bool,
+    pub lantern_up: bool,
+    pub party_up: bool,
+}
+
 pub struct BodyEnv<'a> {
     pub screen: [f32; 2],
     pub size: &'a dyn Fn(&str) -> (i32, i32),
@@ -130,6 +145,9 @@ pub struct BodyDraw {
     pub display_doll: bool,
     /// `drawinfo.stealth` (the snapshot's `stealth`, 7e4-d4).
     pub stealth: f32,
+    /// The TV screen's inputs (`DrawPlayer_Head_GetTVScreen`) and `itemFlamePos` (snapshot version 17).
+    pub tv: TvInputs,
+    pub item_flame_pos: [[f32; 2]; 7],
     pub color_display_doll_skin: Rgba,
     pub color_legs: Rgba,
     pub color_shirt: Rgba,
@@ -401,6 +419,8 @@ impl BodyDraw {
             mount_frame: raw.mount_frame,
             display_doll: raw.display_doll,
             stealth: raw.stealth,
+            tv: raw.tv,
+            item_flame_pos: raw.item_flame_pos,
             color_display_doll_skin: colours.display_doll_skin,
             color_legs: colours.legs,
             color_shirt: colours.shirt,
@@ -570,6 +590,9 @@ pub struct BodyRaw {
     pub display_doll: bool,
     /// `drawinfo.stealth` (the snapshot's `stealth`, 7e4-d4).
     pub stealth: f32,
+    /// The TV screen's inputs (`DrawPlayer_Head_GetTVScreen`) and `itemFlamePos` (snapshot version 17).
+    pub tv: TvInputs,
+    pub item_flame_pos: [[f32; 2]; 7],
 }
 
 /// `DrawPlayer_12_1_BalloonFronts`: a balloon front (ids 1 to 19) is 7e5; the state is marked not comparable.

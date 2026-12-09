@@ -6791,3 +6791,11 @@ Cut adjustments: none from the vanilla code yet; slice 7e4-d is split into d0 (t
 - Probe reruns w1 and w2 byte-identical.
 - Tests: trs_present 262, trs_client 50, trs_world 35 passing.
 - Not done in part 1: 271 (TV 309) and 137 (flames and babyBird chain). Those need the v17 snapshot bump (part 2).
+
+## 7e4-d4 status (part 2, 2026-12-09)
+
+- Snapshot v17 (commit acdba49): stat_life, stat_life_max, wet, zone_corrupt, zone_crimson, zone_graveyard, town_npcs, any_danger, lantern_up, party_up, item_flame_pos[7]. Host-side vanilla getters (NPC.AnyDanger, LanternNight.LanternsUp, BirthdayParty.PartyIsUp); no client clock or light. Layout player 771/771; SIM_SNAPSHOT_SWEEP 0 mismatches.
+- Ported: head 271 glow (mask 309) as the TV quad (DrawPlayer_Head_GetTVScreen priority, 6x4 frame with -2 width, headgear shift, eye frame for column 5); head 137 jack hat and seven flames at itemFlamePos * 0.5, with the two Main.rand draws per flame kept (overwritten, so they advance the stream only).
+- Not ported: the 137 babyBird chain (Lighting at the mounted centre: a light sample from the client light map, not carried; listed as unported when babyBird is set).
+- Counts (w1 and w2 identical, 617 states): draw set 617/617; body 0 PASS, 0 FAIL, 617 NC (declared generic rest). 21_Head face 2432/2432, hair 420/420, armour 336/336, glow 26/26. 01_3 6/6, 28 4855/4867 unchanged.
+- Tests: trs_present 262, trs_client 50, trs_world 35.

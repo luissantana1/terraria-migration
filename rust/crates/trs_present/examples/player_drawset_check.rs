@@ -74,6 +74,18 @@ fn rect(m: &Kv, k: &str) -> [i32; 4] {
     [parts[0], parts[1], parts[2], parts[3]]
 }
 
+/// The probe's `itemFlamePosBits` (seven x, y pairs of float bits).
+fn flame_pos(m: &Kv) -> [[f32; 2]; 7] {
+    let v = m.get("itemFlamePosBits").expect("itemFlamePosBits missing");
+    let bits: Vec<u32> = v.split(',').map(|x| x.parse::<i32>().expect("flame bits") as u32).collect();
+    assert!(bits.len() == 14, "itemFlamePosBits needs 14 values");
+    let mut out = [[0f32; 2]; 7];
+    for i in 0..7 {
+        out[i] = [f32::from_bits(bits[2 * i]), f32::from_bits(bits[2 * i + 1])];
+    }
+    out
+}
+
 /// Builds the port's input from the `[draw-input]` key/values (and the probe's fixed BoringSetup arguments).
 fn build_input(m: &Kv) -> PlayerDrawInput {
     PlayerDrawInput {
@@ -654,6 +666,12 @@ fn is_glow_tex(tex: &str) -> bool {
     tex.starts_with("Images/Glow_")
 }
 
+/// The extra-overlay sub-draw of `DrawPlayer_21_Head` (7e4-d3/d4): the overlay sheets Extra_k (not the darkness sheet
+/// Extra_67, which is the face's) and the jack-o-lantern hat and flames (JackHat).
+fn is_extra_tex(tex: &str) -> bool {
+    (tex.starts_with("Images/Extra_") && tex != "Images/Extra_67") || tex == "Images/JackHat"
+}
+
 fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &RecordData) -> BodyOutcome {
     let Some(recs) = rec.by_label.get(label) else { return BodyOutcome::NoRecord };
     let Ok(front) = boring_setup_front(pin) else { return BodyOutcome::NotComparable { reasons: vec!["front section unported"], layers: Vec::new() } };
@@ -710,6 +728,19 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         mount_frame: int(draw, "mountFrame"),
         display_doll: int(draw, "displayDoll") != 0,
         stealth: f32::from_bits(int(draw, "stealthBits") as u32),
+        tv: trs_present::player_body::TvInputs {
+            stat_life: int(draw, "tvStatLife"),
+            stat_life_max: int(draw, "tvStatLifeMax"),
+            wet: flag(draw, "tvWet"),
+            zone_corrupt: flag(draw, "tvZoneCorrupt"),
+            zone_crimson: flag(draw, "tvZoneCrimson"),
+            zone_graveyard: flag(draw, "tvZoneGraveyard"),
+            town_npcs: int(draw, "tvTownNpcs"),
+            any_danger: flag(draw, "tvAnyDanger"),
+            lantern_up: flag(draw, "tvLanternUp"),
+            party_up: flag(draw, "tvPartyUp"),
+        },
+        item_flame_pos: flame_pos(draw),
     };
     // The probe's `rand = new UnifiedRandom(seed)` of this state (DrawRecordProbe.cs 1497), read from the body line.
     let seed = int(draw, "randSeed");
@@ -740,7 +771,7 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
     }
     // A partial layer (21_Head): only its face sub-draw is ported; any other record quad makes the state not comparable.
     for p in PARTIAL_LAYERS {
-        if recs.iter().any(|r| r.layer == *p && !is_face_tex(&r.tex) && !is_hair_tex(&r.tex) && !is_armour_tex(&r.tex) && !is_glow_tex(&r.tex)) {
+        if recs.iter().any(|r| r.layer == *p && !is_face_tex(&r.tex) && !is_hair_tex(&r.tex) && !is_armour_tex(&r.tex) && !is_glow_tex(&r.tex) && !is_extra_tex(&r.tex)) {
             extra.push(Box::leak(format!("{p} quads outside the face, hair, armour and glow sub-draws not ported").into_boxed_str()));
         }
     }
@@ -761,7 +792,7 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         // A partial layer compares each ported sub-draw on its own (face, hair); other layers compare all their quads.
         let partial = PARTIAL_LAYERS.contains(&name);
         let all: fn(&str) -> bool = |_| true;
-        let subs: Vec<(&str, fn(&str) -> bool)> = if partial { vec![("face", is_face_tex), ("hair", is_hair_tex), ("armour", is_armour_tex), ("glow", is_glow_tex)] } else { vec![("", all)] };
+        let subs: Vec<(&str, fn(&str) -> bool)> = if partial { vec![("face", is_face_tex), ("hair", is_hair_tex), ("armour", is_armour_tex), ("glow", is_glow_tex), ("extra", is_extra_tex)] } else { vec![("", all)] };
         for (sub, pred) in subs {
             let want: Vec<&RecQuad> = recs.iter().filter(|r| r.layer == name && pred(&r.tex)).collect();
             let got_sub: Vec<&Quad> = got.iter().filter(|g| pred(&g.tex)).collect();

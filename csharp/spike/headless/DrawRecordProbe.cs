@@ -1685,6 +1685,11 @@ internal sealed class DrawProbeGame : Main
 					+ " headPositionBits=" + FloatBitsPair(p.headPosition.X, p.headPosition.Y)
 					+ " globalTimeBits=" + BitConverter.SingleToInt32Bits(Terraria.Main.GlobalTimeWrappedHourly)
 					+ " stealthBits=" + BitConverter.SingleToInt32Bits(ds.stealth) + " hideEntire=" + (ds.hideEntirePlayer ? 1 : 0) + " hideExcept=" + (ds.hideEntirePlayerExceptHelmetsAndFaceAccessories ? 1 : 0)
+					+ " tvStatLife=" + p.statLife + " tvStatLifeMax=" + p.statLifeMax2 + " tvWet=" + (p.wet ? 1 : 0)
+					+ " tvZoneCorrupt=" + (p.ZoneCorrupt ? 1 : 0) + " tvZoneCrimson=" + (p.ZoneCrimson ? 1 : 0) + " tvZoneGraveyard=" + (p.ZoneGraveyard ? 1 : 0)
+					+ " tvTownNpcs=" + p.townNPCs + " tvAnyDanger=" + (Terraria.NPC.AnyDanger() ? 1 : 0)
+					+ " tvLanternUp=" + (Terraria.GameContent.Events.LanternNight.LanternsUp ? 1 : 0) + " tvPartyUp=" + (Terraria.GameContent.Events.BirthdayParty.PartyIsUp ? 1 : 0)
+					+ " itemFlamePosBits=" + string.Join(",", new int[] {BitConverter.SingleToInt32Bits(p.itemFlamePos[0].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[0].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[1].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[1].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[2].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[2].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[3].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[3].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[4].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[4].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[5].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[5].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[6].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[6].Y)})
 					+ " headRotationBits=" + BitConverter.SingleToInt32Bits(p.headRotation).ToString("x8", ic)
 					+ " eyeFrame=" + p.eyeHelper.EyeFrameToShow
 					+ " yoraiz0rDarkness=" + (p.yoraiz0rDarkness ? 1 : 0)

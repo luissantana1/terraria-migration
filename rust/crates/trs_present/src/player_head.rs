@@ -413,7 +413,7 @@ fn head_glow(b: &BodyDraw) -> Result<Option<(i32, Rgba)>, &'static str> {
         }
         269 => Some((304, Rgba { r: 200, g: 200, b: 200, a: 255 })),
         270 => Some((305, Rgba { r: 200, g: 200, b: 200, a: 150 })),
-        271 => return Err("head 271 glow (TV screen, mask 309)"),
+        271 => Some((309, Rgba { r: 255, g: 255, b: 255, a: 255 })),
         170 => Some((16, t(0))),
         189 => Some((184, t(0))),
         175 => Some((41, w(0))),
@@ -563,6 +563,31 @@ fn draw_armour(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2], 
     match head_glow(b) {
         Err(reason) => b.unported.push(reason),
         Ok(None) => {}
+        Ok(Some((309, colour))) => {
+            // The TV screen (DrawPlayer_Head_GetTVScreen picks the frame column): one 6x4 sheet frame, shifted by the headgear.
+            let num19 = tv_screen(&b.tv);
+            if num19 != 0 {
+                let s = if b.player_effect & crate::player_quad::FLIP_V != 0 { -1f32 } else { 1f32 };
+                let idx = match b.body_frame[1] / 56 {
+                    i if i >= 20 => 0usize,
+                    i => i as usize,
+                };
+                let v5 = [0f32 * s, (OFFSETS_PLAYER_HEADGEAR_Y[idx] - 2f32) * s];
+                let mut frame_y = (b.misc_counter % 20) / 5;
+                if num19 == 5 {
+                    frame_y = 0;
+                    if b.eye_frame > 0 {
+                        frame_y = 2;
+                    }
+                }
+                let (w, h) = (env.size)("Images/Glow_309");
+                let (fw, fh) = (w / 6, h / 4);
+                let rect = [fw * num19, fh * frame_y, fw - 2, fh];
+                let pos = at(v5[0] + helmet[0], v5[1] + helmet[1]);
+                let t = named_tex(env, "Images/Glow_309");
+                b.push(DrawData::new8(t, pos, Some(rect), colour, b.head_rotation, hv, 1.0, b.player_effect));
+            }
+        }
         Ok(Some((273, colour))) => {
             // The random glow (240): two quads, each offset by two Main.rand draws (x, then y) of eighth-pixels.
             for _ in 0..2 {
@@ -610,7 +635,23 @@ fn draw_armour(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2], 
         b.push(DrawData::new8(t, p, Some(bf6), c7, b.head_rotation, hv, 1.0, b.player_effect));
     }
     if b.head == 137 {
-        b.unported.push("21_Head 137 jack-o-lantern flames and babyBird chain (itemFlamePos is not in the snapshot)");
+        // The jack hat, then seven flames at itemFlamePos (half scale), each after two Main.rand draws that the flame
+        // then overwrites (the draws still advance the stream).
+        let t = named_tex(env, "Images/JackHat");
+        b.push(DrawData::new8(t, p, Some(bf), Rgba { r: 255, g: 255, b: 255, a: 255 }, b.head_rotation, hv, 1.0, b.player_effect));
+        for l in 0..7usize {
+            let c = (110 - l as i32 * 10) as u8;
+            env.rand.next_range(-10, 11).ok();
+            env.rand.next_range(-10, 11).ok();
+            let f = b.item_flame_pos[l];
+            let v7 = [f[0] * 0.5f32, f[1] * 0.5f32];
+            let q = [p[0] + v7[0], p[1] + v7[1]];
+            let t = named_tex(env, "Images/JackHat");
+            b.push(DrawData::new8(t, q, Some(bf), Rgba { r: c, g: c, b: c, a: c }, b.head_rotation, hv, 1.0, b.player_effect));
+        }
+        if b.baby_bird {
+            b.unported.push("21_Head 137 babyBird chain (Lighting at the mounted centre: a client light sample, not in the snapshot)");
+        }
     }
 }
 
@@ -649,6 +690,26 @@ pub fn hat_stacks(b: &BodyDraw, hat_id: i32) -> i32 {
         }
     }
     n.min(2)
+}
+
+/// `DrawPlayer_Head_GetTVScreen` (PlayerDrawLayers.cs 2516): the TV's frame column, by priority.
+fn tv_screen(tv: &crate::player_body::TvInputs) -> i32 {
+    if tv.any_danger {
+        return 4;
+    }
+    if tv.stat_life <= tv.stat_life_max / 4 {
+        return 1;
+    }
+    if tv.zone_corrupt || tv.zone_crimson || tv.zone_graveyard {
+        return 0;
+    }
+    if tv.wet {
+        return 2;
+    }
+    if tv.town_npcs >= 3 || tv.party_up || tv.lantern_up {
+        return 5;
+    }
+    3
 }
 
 /// The flag heads of `DrawPlayer_21_Head` (PlayerDrawLayers.cs 2099): the `flag4 & flag` branch, one helmet quad each.
