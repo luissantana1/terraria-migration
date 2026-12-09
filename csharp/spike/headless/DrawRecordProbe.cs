@@ -1769,7 +1769,7 @@ internal sealed class DrawProbeGame : Main
 					+ " bodyGlowColor=" + ds.bodyGlowColor.PackedValue + " armGlowColor=" + ds.armGlowColor.PackedValue
 					+ " legsGlowColor=" + ds.legsGlowColor.PackedValue
 					+ " hasFloatingTube=" + (p.hasFloatingTube ? 1 : 0) + " drawFloatingTube=" + (ds.drawFloatingTube ? 1 : 0)
-					+ " drawingFootball=" + (p.drawingFootball ? 1 : 0) + " miscCounter=" + p.miscCounter + " wings=" + p.wings + " wingFrame=" + p.wingFrame + " wingsAlways=" + (p.ShouldDrawWingsThatAreAlwaysAnimated() ? 1 : 0) + " grap0=" + p.grappling[0] + " velXBits=" + BitConverter.SingleToInt32Bits(p.velocity.X) + " velYBits=" + BitConverter.SingleToInt32Bits(p.velocity.Y) + " dead=" + (p.dead ? 1 : 0)
+					+ " drawingFootball=" + (p.drawingFootball ? 1 : 0) + " miscCounter=" + p.miscCounter + " wings=" + p.wings + " wingFrame=" + p.wingFrame + " wingsAlways=" + (p.ShouldDrawWingsThatAreAlwaysAnimated() ? 1 : 0) + " grap0=" + p.grappling[0] + " velXBits=" + BitConverter.SingleToInt32Bits(p.velocity.X) + " velYBits=" + BitConverter.SingleToInt32Bits(p.velocity.Y) + " own902=" + p.ownedProjectileCounts[902] + " mountActive=" + (p.mount.Active ? 1 : 0) + " turtle=" + (p.turtleArmor ? 1 : 0) + " dead=" + (p.dead ? 1 : 0)
 					+ " legsOffsetBits=" + FloatBitsPair(ds.legsOffset.X, ds.legsOffset.Y)
 					+ " randSeed=" + seed
 					+ " headPositionBits=" + FloatBitsPair(p.headPosition.X, p.headPosition.Y)

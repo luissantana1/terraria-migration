@@ -735,6 +735,9 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         grappling0: int(draw, "grap0"),
         velocity_x: f32::from_bits(int(draw, "velXBits") as u32),
         velocity_y: f32::from_bits(int(draw, "velYBits") as u32),
+        owned_902: int(draw, "own902"),
+        mount_active: int(draw, "mountActive") != 0,
+        turtle_armor: int(draw, "turtle") != 0,
         mouse_text_color: int(input, "mouseTextColor"),
         arkhalis_color: under,
         immune_alpha: ci.immune_alpha,
@@ -1068,6 +1071,9 @@ fn head_only_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, re
         grappling0: int(draw, "grap0"),
         velocity_x: f32::from_bits(int(draw, "velXBits") as u32),
         velocity_y: f32::from_bits(int(draw, "velYBits") as u32),
+        owned_902: int(draw, "own902"),
+        mount_active: int(draw, "mountActive") != 0,
+        turtle_armor: int(draw, "turtle") != 0,
         mouse_text_color: int(input, "mouseTextColor"),
         arkhalis_color: under,
         immune_alpha: ci.immune_alpha,
@@ -1180,10 +1186,12 @@ struct BodySummary {
     layers: Map<String, (usize, usize)>,
     fail_details: Vec<String>,
     reasons: Map<String, usize>,
+    /// Not-comparable states: label, reasons, and their layer totals (kept apart: their quads are not compared).
+    nc_states: Vec<(String, Vec<&'static str>, Vec<(String, usize, usize)>)>,
 }
 
 impl BodySummary {
-    fn add(&mut self, o: BodyOutcome) {
+    fn add(&mut self, label: &str, o: BodyOutcome) {
         let add_layers = |me: &mut Self, ls: &[(String, usize, usize)]| {
             for (n, ok, total) in ls {
                 let e = me.layers.entry(n.clone()).or_default();
@@ -1202,11 +1210,11 @@ impl BodySummary {
                 self.fail_details.push(detail);
             }
             BodyOutcome::NotComparable { reasons, layers } => {
-                add_layers(self, &layers);
                 self.not_comparable += 1;
-                for r in reasons {
+                for r in &reasons {
                     *self.reasons.entry(r.to_string()).or_default() += 1;
                 }
+                self.nc_states.push((label.to_string(), reasons, layers));
             }
             BodyOutcome::NoRecord => self.no_record += 1,
         }
@@ -1222,7 +1230,11 @@ impl BodySummary {
             self.no_record
         );
         for (n, (ok, total)) in &self.layers {
-            println!("{tag} layer {n}: quads equal {ok} of {total}");
+            println!("{tag} layer {n}: quads equal {ok} of {total} (comparable states only)");
+        }
+        for (label, reasons, layers) in &self.nc_states {
+            let q: Vec<String> = layers.iter().map(|(n, _, t)| format!("{n}={t}")).collect();
+            println!("{tag} unported state {label}: {} | quads by layer: {}", reasons.join("; "), q.join(" "));
         }
         for (r, c) in &self.reasons {
             println!("{tag} not comparable: {r} in {c} states");
@@ -1313,7 +1325,7 @@ fn main() {
             if let BodyOutcome::Fail { detail, .. } = &outcome {
                 println!("body state {label} FAIL: {detail}");
             }
-            body.add(outcome);
+            body.add(label, outcome);
             if let Some(hr) = head_recs.get(label) {
                 let ho = head_only_check(label, &inputs[label], &fed, draw, rec, hr);
                 if let BodyOutcome::NotComparable { reasons, .. } = &ho {
@@ -1322,7 +1334,7 @@ fn main() {
                 if let BodyOutcome::Fail { detail, .. } = &ho {
                     println!("head state {label} FAIL: {detail}");
                 }
-                head_body.add(ho);
+                head_body.add(label, ho);
             }
         }
         if !same {

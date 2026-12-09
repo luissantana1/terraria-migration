@@ -105,6 +105,9 @@ pub struct BodyDraw {
     pub grappling0: i32,
     pub velocity_x: f32,
     pub velocity_y: f32,
+    /// Version 21 (7e5-s3): `ownedProjectileCounts[902]`, `turtleArmor` (`mount.Active` is the draw input's `mount_active`).
+    pub owned_902: i32,
+    pub turtle_armor: bool,
     pub wears_robe: bool,
     pub mount_active: bool,
     /// `drawPlayer.mount.Type` (54 draws its own arm through the mount, 7e6).
@@ -418,6 +421,8 @@ impl BodyDraw {
             grappling0: raw.grappling0,
             velocity_x: raw.velocity_x,
             velocity_y: raw.velocity_y,
+            owned_902: raw.owned_902,
+            turtle_armor: raw.turtle_armor,
             wears_robe: input.wears_robe,
             armor_adjust: front.armor_adjust,
             mount_active: input.mount_active,
@@ -630,6 +635,9 @@ pub struct BodyRaw {
     pub grappling0: i32,
     pub velocity_x: f32,
     pub velocity_y: f32,
+    pub owned_902: i32,
+    pub mount_active: bool,
+    pub turtle_armor: bool,
     pub mouse_text_color: i32,
     pub arkhalis_color: Rgba,
     pub immune_alpha: i32,
