@@ -6799,3 +6799,19 @@ Cut adjustments: none from the vanilla code yet; slice 7e4-d is split into d0 (t
 - Not ported: the 137 babyBird chain (Lighting at the mounted centre: a light sample from the client light map, not carried; listed as unported when babyBird is set).
 - Counts (w1 and w2 identical, 617 states): draw set 617/617; body 0 PASS, 0 FAIL, 617 NC (declared generic rest). 21_Head face 2432/2432, hair 420/420, armour 336/336, glow 26/26. 01_3 6/6, 28 4855/4867 unchanged.
 - Tests: trs_present 262, trs_client 50, trs_world 35.
+
+## 7e4-e status (2026-12-09)
+
+- Snapshot v18 (commit ffcb69c): face_mask, face_flower (faceMask, faceFlower), neck (the neck slot), has_unicorn_horn, has_angel_halo. Layout player 785/785, version 18; snapshot sweep 718 ticks, 599 player rows, 0 mismatches.
+- Probe states appended after the head states (labels and seeds of the earlier 617 unchanged): faceAcc1..23, faceMask1..23, faceFlower1..23 (69 states), magi (neck 11 over Copper Chainmail), magiNoBody (neck 11, no body). Total 689 states: 688 draw sets and the acc2 throw (a known NullReferenceException in vanilla ApplyEquipFunctionalCSharp, unchanged).
+- Vanilla side: w1 and w2 byte-identical (run-e2.done: IDENTICAL). Earlier counts hold exactly on the 617 labels that predate this slice: 28 4867, 12 3718, 13 1254, 01_3 6, 01_BackHair 52, 17 2446.
+- Ported: DrawPlayer_22_FaceAcc, non-mount: the face (not face 5, which is under the hair), the face mask (when the head is not in PreventFaceMaskDraw or DrawFaceMaskUnderHeadLayer), the face flower (not for heads 92 and 275). GetFaceDrawOffset table for the faces 1, 6, 8, 9, 19, 22. Ported: DrawPlayer_21_1_Magiluminescence (neck 11, shadow 0, no hide flags; Color(140,140,35,12) lerped to transparent by the body armour brightness; Glow_310).
+- Counts (w1 records, per quad against the port): 22_FaceAcc 69/69 (PASS); 21_1 Magiluminescence 2/2 (PASS); draw set 688/688; body FAIL 0. 21_Head face 2717/2740 (the 23 unmatched are the face mask under the head layer, unported); 21_Head armour 336/336; extra 12/12; glow 26/26; hair 487/487; 01_3 6/7 (the 7th is the Chippy's headband of faceAcc23); 28 5418/5430 (the 12 are the same as before).
+- Not ported (declared as unported, the states are not comparable):
+  - Chippy's headband (DrawPlayer_ChippysHeadband, called from 01_3 for face 23): BLOCKED. It needs the player's advanced shadows (up to 30 past positions, GetAdvancedShadow) and Main.WindForVisuals, neither in the snapshot. Needs a snapshot bump (v19, shadow history and wind) or a decision.
+  - Face accessory dyes (cFace, cFaceMask, cFaceFlower, cNeck): NOT in the snapshot. Dyed face accessories and a dyed Magiluminescence neck draw with no dye shader. This is a visual difference for dyed players; the checker does not compare shaders, so it is invisible to the per-quad check. Needs v19 (four packed dye ids) before the client flag can be called visually equal.
+  - Unicorn horn (Extra_143) and angel halo (AccFace_7, immune alpha): unported, declared when the flag is set.
+  - 22_FaceAcc on mounts 52, 55, 56, 61 (mount head offsets) and 54 (velociraptor, 7e6).
+  - 21_Head face mask under the head layer (flag5: no head, or a head in DrawFaceMaskUnderHeadLayer): unported; the 23 unmatched face quads.
+  - 20_NeckAcc (drawn by the magi states, 2 quads): not ported.
+- Tests: trs_present 262, trs_client 50, trs_world 35 passing.
