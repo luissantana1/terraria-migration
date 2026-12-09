@@ -77,6 +77,11 @@ pub struct BodyDraw {
     pub handoff: i32,
     pub handon: i32,
     pub waist: i32,
+    /// The bladed glove (7e5-s6c): its inputs, `ItemLocation`, `itemAnimation`, the held item's `holdStyle`.
+    pub glove: super::player_drawset::GloveInput,
+    pub item_location: [f32; 2],
+    pub item_animation: i32,
+    pub hold_hold_style: i32,
     pub shoe: i32,
     pub balloon_front: i32,
     pub direction: i32,
@@ -414,6 +419,10 @@ impl BodyDraw {
             handoff: input.handoff,
             handon: input.handon,
             waist: input.waist,
+            glove: input.glove.clone(),
+            item_location: input.item_location,
+            item_animation: input.item_animation,
+            hold_hold_style: input.hold_hold_style,
             shoe: raw.shoe,
             balloon_front: raw.balloon_front,
             direction,
@@ -1506,6 +1515,8 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     v.push("DrawPlayer_28_ArmOverItem");
     // Renderer line 240: 29_OnhandAcc after 28 (7e5-s6).
     v.push("DrawPlayer_29_OnhandAcc");
+    // Renderer 241: 30_BladedGlove, before the late front part (7e5-s6c).
+    v.push("DrawPlayer_30_BladedGlove");
     // Renderer 244 (when not drawFrontAccInNeckAccLayer): the front part after the bladed glove (7e5-s6). The neck-layer
     // position (renderer 223) is not ported: those states are recorded as unported in player_acc.rs.
     v.push("DrawPlayer_32_FrontAcc_FrontPart");
@@ -1538,6 +1549,7 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_18_OffhandAcc" => crate::player_acc::draw_18_offhand_acc,
         "DrawPlayer_19_WaistAcc" => crate::player_acc::draw_19_waist_acc,
         "DrawPlayer_29_OnhandAcc" => crate::player_acc::draw_29_onhand_acc,
+        "DrawPlayer_30_BladedGlove" => crate::player_glove::draw_30_bladed_glove,
         "DrawPlayer_32_FrontAcc_BackPart" => crate::player_acc::draw_32_front_acc_back_part,
         "DrawPlayer_32_FrontAcc_FrontPart" => crate::player_acc::draw_32_front_acc_front_part,
         "DrawPlayer_12_1_BalloonFronts" => crate::player_balloon::draw_12_1_balloon_fronts,

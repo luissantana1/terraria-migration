@@ -44,6 +44,22 @@ pub struct PlayerDrawSet {
 /// The player state `BoringSetup` reads for the front section. Every value is an explicit input: the probe prints it on the
 /// `[draw-input]` line (csharp/spike/headless/DrawRecordProbe.cs), and `examples/player_drawset_check.rs` parses it. Values
 /// that come from other subsystems (the mount and stool heights, the held item's fields) are inputs too.
+/// The bladed glove's inputs (plan 69 7e5-s6c, snapshot v25): `frozen`, `pulley`, `wet`, `itemRotation`, the held item's
+/// `noUseGraphic`, `noWet`, `Item.claw`, `GetAdjustedItemScale`, `alpha`, and `itemColor` (the lit colour, a snapshot value).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GloveInput {
+    pub frozen: bool,
+    pub pulley: bool,
+    pub wet: bool,
+    pub item_rotation: f32,
+    pub held_no_use_graphic: bool,
+    pub held_no_wet: bool,
+    pub held_claw: bool,
+    pub held_scale: f32,
+    pub held_alpha: i32,
+    pub item_color: [u8; 4],
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlayerDrawInput {
     /// `drawPosition` argument of `BoringSetup` (the probe passes 400,300).
@@ -66,6 +82,8 @@ pub struct PlayerDrawInput {
     pub handoff: i32,
     /// Version 24 (7e5-s6): the waist accessory id (`Player.waist`).
     pub waist: i32,
+    /// Version 25 (7e5-s6c): the bladed glove's inputs.
+    pub glove: GloveInput,
     pub face: i32,
     pub face_head: i32,
     /// `drawPlayer.mount.Active`, `drawPlayer.mount.Type`, and the `HeightOffsetVisual` and `MountXOffset` getters.

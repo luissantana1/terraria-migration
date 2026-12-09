@@ -12,7 +12,7 @@ use std::fs;
 use trs_present::player_colour::{colours, sample_tiles, ColourArgs, ColourInput};
 use trs_present::player_feed::{input_from_snapshot, snapshot_rows_of, DrawArgs};
 use trs_present::player_composite::CompositeArm;
-use trs_present::player_drawset::{boring_setup_front, weapon_draw_order_value, CopiedIds, FrontDraw, PlayerDrawInput};
+use trs_present::player_drawset::{boring_setup_front, weapon_draw_order_value, CopiedIds, FrontDraw, GloveInput, PlayerDrawInput};
 
 /// Printed by the probe but not computed by the port: none since 7e1 part 2b (the colours are compared below). Kept as an
 /// empty list, so a new printed field that the port does not yet compute can be listed here with its reason.
@@ -117,6 +117,18 @@ fn build_input(m: &Kv) -> PlayerDrawInput {
         handon: int(m, "handon"),
         handoff: int(m, "handoff"),
         waist: int(m, "waist"),
+        glove: GloveInput {
+            frozen: int(m, "frozen") != 0,
+            pulley: int(m, "pulley") != 0,
+            wet: int(m, "gWet") != 0,
+            item_rotation: f32::from_bits(int(m, "itemRot") as u32),
+            held_no_use_graphic: int(m, "noUseG") != 0,
+            held_no_wet: int(m, "noWet") != 0,
+            held_claw: int(m, "claw") != 0,
+            held_scale: f32::from_bits(int(m, "gScale") as u32),
+            held_alpha: int(m, "gAlpha"),
+            item_color: [int(m, "icR") as u8, int(m, "icG") as u8, int(m, "icB") as u8, int(m, "icA") as u8],
+        },
         face: int(m, "face"),
         face_head: int(m, "faceHead"),
         mount_active: flag(m, "mountActive"),
