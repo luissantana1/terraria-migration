@@ -891,6 +891,273 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
     }
 }
 
+/// One quad of a head-only draw (the `seq` draw line of the recorder after a `headonly` mark).
+#[derive(Clone, Debug)]
+struct SeqQuad {
+    tex: String,
+    src: [i32; 4],
+    dst: [f32; 2],
+    rot: f32,
+    origin: [f32; 2],
+    scale: [f32; 2],
+    color: [i32; 4],
+    fx: u8,
+}
+
+/// The head-only inputs of one state (the `headonly` mark: hmo, hairU, skin, eye) and its quads in record order.
+#[derive(Clone, Debug)]
+struct HeadRec {
+    hmo: i32,
+    hair_u: Option<u32>,
+    skin: u32,
+    eye: u32,
+    /// The player's headPosition and headRotation after the body draw (the probe's `hpx`, `hpy`, `hrot` bits).
+    head_pos: Option<[f32; 2]>,
+    head_rot: Option<f32>,
+    quads: Vec<SeqQuad>,
+}
+
+fn json_arr<'a>(line: &'a str, key: &str) -> Vec<&'a str> {
+    let i = line.find(key).unwrap_or_else(|| panic!("record key {key} missing")) + key.len();
+    let rest = &line[i..];
+    let end = rest.find(']').unwrap_or(rest.len());
+    rest[1..end].split(',').collect()
+}
+
+/// Reads the `headonly` marks of the record and the `seq` lines after each mark.
+fn load_head_only(path: &str) -> BTreeMap<String, HeadRec> {
+    let text = fs::read_to_string(path).expect("read record");
+    let mut out: BTreeMap<String, HeadRec> = BTreeMap::new();
+    let mut cur: Option<String> = None;
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("{\"mark\":\"headonly ") {
+            let body = rest.trim_end_matches("\"}");
+            let mut parts = body.split(' ');
+            let label = parts.next().unwrap_or("").to_string();
+            let mut rec = HeadRec { hmo: 0, hair_u: None, skin: 0, eye: 0, head_pos: None, head_rot: None, quads: Vec::new() };
+            let (mut hpx, mut hpy): (Option<i32>, Option<i32>) = (None, None);
+            for kv in parts {
+                if let Some((k, v)) = kv.split_once('=') {
+                    match k {
+                        "hmo" => rec.hmo = v.parse().expect("hmo"),
+                        "hairU" => rec.hair_u = Some(v.parse().expect("hairU")),
+                        "skin" => rec.skin = v.parse().expect("skin"),
+                        "eye" => rec.eye = v.parse().expect("eye"),
+                        "hpx" => hpx = Some(v.parse::<i32>().expect("hpx")),
+                        "hpy" => hpy = Some(v.parse::<i32>().expect("hpy")),
+                        "hrot" => rec.head_rot = Some(f32::from_bits(v.parse::<i32>().expect("hrot") as u32)),
+                        _ => {}
+                    }
+                }
+            }
+            if let (Some(x), Some(y)) = (hpx, hpy) {
+                rec.head_pos = Some([f32::from_bits(x as u32), f32::from_bits(y as u32)]);
+            }
+            out.insert(label.clone(), rec);
+            cur = Some(label);
+        } else if line.starts_with("{\"mark\":") {
+            cur = None;
+        } else if line.starts_with("{\"seq\":") {
+            let Some(label) = cur.clone() else { continue };
+            let tex = json_string(line, "\"tex\":\"").to_string();
+            let src: Vec<i32> = json_arr(line, "\"src\":").iter().map(|x| x.parse().expect("src")).collect();
+            let dst: Vec<f32> = json_arr(line, "\"dst\":").iter().map(|x| x.parse().expect("dst")).collect();
+            let origin: Vec<f32> = json_arr(line, "\"origin\":").iter().map(|x| x.parse().expect("origin")).collect();
+            let scale: Vec<f32> = json_arr(line, "\"scale\":").iter().map(|x| x.parse().expect("scale")).collect();
+            let color: Vec<i32> = json_arr(line, "\"color\":").iter().map(|x| x.parse().expect("color")).collect();
+            let rot: f32 = json_field(line, "\"rot\":").parse().expect("rot");
+            let fx: u8 = json_field(line, "\"fx\":").parse().expect("fx");
+            let q = SeqQuad {
+                tex,
+                src: [src[0], src[1], src[2], src[3]],
+                dst: [dst[0], dst[1]],
+                rot,
+                origin: [origin[0], origin[1]],
+                scale: [scale[0], scale[1]],
+                color: [color[0], color[1], color[2], color[3]],
+                fx,
+            };
+            out.get_mut(&label).expect("seq after headonly mark").quads.push(q);
+        }
+    }
+    out
+}
+
+/// Compares one port quad with one record `seq` quad: texture, source, position, colour, rotation, origin, scale, effect.
+fn head_quad_eq(d: &trs_present::player_quad::DrawData, r: &SeqQuad) -> Result<(), String> {
+    let name = d.texture.as_ref().map(|t| t.name.clone()).unwrap_or_default();
+    if name != r.tex {
+        return Err(format!("tex {name} vs {}", r.tex));
+    }
+    if d.source != Some(r.src) {
+        return Err(format!("src {:?} vs {:?}", d.source, r.src));
+    }
+    if d.position != r.dst {
+        return Err(format!("dst {:?} vs {:?}", d.position, r.dst));
+    }
+    let c = [d.color.r as i32, d.color.g as i32, d.color.b as i32, d.color.a as i32];
+    if c != r.color {
+        return Err(format!("color {c:?} vs {:?}", r.color));
+    }
+    if d.rotation != r.rot {
+        return Err(format!("rot {} vs {}", d.rotation, r.rot));
+    }
+    if d.origin != r.origin {
+        return Err(format!("origin {:?} vs {:?}", d.origin, r.origin));
+    }
+    if d.scale != r.scale {
+        return Err(format!("scale {:?} vs {:?}", d.scale, r.scale));
+    }
+    if d.effect != r.fx {
+        return Err(format!("effect {} vs {}", d.effect, r.fx));
+    }
+    Ok(())
+}
+
+/// Plan 69 (7e4-g): the head-only draw (`PlayerDrawHeadLayers` 00-08 on `BoringSetup`) against the `headonly` record of the
+/// state: the quads in order; the layers are counted on the port side (the record has no layer tag).
+fn head_only_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &RecordData, head: &HeadRec) -> BodyOutcome {
+    let Ok(front) = boring_setup_front(pin) else { return BodyOutcome::NotComparable { reasons: vec!["front section unported"], layers: Vec::new() } };
+    let ci = build_colour_input(input);
+    let width = int(input, "width");
+    let height = int(input, "height");
+    let args = ColourArgs {
+        position: front.position,
+        width,
+        height,
+        shadow: front.shadow,
+        head: int(input, "head"),
+        body: int(input, "body"),
+        legs: int(input, "legs"),
+        hide_entire_player: front.hide_entire_player,
+        hide_except_helmets: front.hide_except_helmets,
+    };
+    let Ok(colours) = colours(&ci, &args) else { return BodyOutcome::NotComparable { reasons: vec!["colours unported"], layers: Vec::new() } };
+    let bits = |m: &Kv, k: &str| {
+        let (x, y) = bits_pair(m, k);
+        [f32::from_bits(x as u32), f32::from_bits(y as u32)]
+    };
+    let hex = |m: &Kv, k: &str| {
+        let v = m.get(k).unwrap_or_else(|| panic!("draw key {k} missing"));
+        f32::from_bits(u32::from_str_radix(v, 16).expect("hex bits"))
+    };
+    let mut under = Rgba::from_packed(ci.under_shirt_color);
+    under.a = 180;
+    let raw = BodyRaw {
+        leg_frame: rect(draw, "legFrame"),
+        body_position: bits(draw, "bodyPositionBits"),
+        leg_position: bits(draw, "legPositionBits"),
+        body_rotation: hex(draw, "bodyRotationBits"),
+        leg_rotation: hex(draw, "legRotationBits"),
+        shoe: int(input, "shoe"),
+        balloon_front: int(input, "balloonFront"),
+        invis: int(draw, "invis") != 0,
+        dead: int(draw, "dead") != 0,
+        has_floating_tube: int(draw, "hasFloatingTube") != 0,
+        drawing_football: int(draw, "drawingFootball") != 0,
+        misc_counter: int(draw, "miscCounter"),
+        mouse_text_color: int(input, "mouseTextColor"),
+        arkhalis_color: under,
+        immune_alpha: ci.immune_alpha,
+        shimmer_transparency: ci.shimmer_transparency,
+        head_position: bits(draw, "headPositionBits"),
+        head_rotation: hex(draw, "headRotationBits"),
+        eye_frame: int(draw, "eyeFrame"),
+        yoraiz0r_darkness: int(draw, "yoraiz0rDarkness") != 0,
+        eff_head_type: [int(draw, "effHead0Type"), int(draw, "effHead10Type")],
+        eff_head_stack: [int(draw, "effHead0Stack"), int(draw, "effHead10Stack")],
+        baby_bird: int(draw, "babyBird") != 0,
+        rabbit_order_frame: int(draw, "rabbitOrderFrame"),
+        mount_frame: int(draw, "mountFrame"),
+        display_doll: int(draw, "displayDoll") != 0,
+        stealth: f32::from_bits(int(draw, "stealthBits") as u32),
+        tv: trs_present::player_body::TvInputs {
+            stat_life: int(draw, "tvStatLife"),
+            stat_life_max: int(draw, "tvStatLifeMax"),
+            wet: flag(draw, "tvWet"),
+            zone_corrupt: flag(draw, "tvZoneCorrupt"),
+            zone_crimson: flag(draw, "tvZoneCrimson"),
+            zone_graveyard: flag(draw, "tvZoneGraveyard"),
+            town_npcs: int(draw, "tvTownNpcs"),
+            any_danger: flag(draw, "tvAnyDanger"),
+            lantern_up: flag(draw, "tvLanternUp"),
+            party_up: flag(draw, "tvPartyUp"),
+        },
+        item_flame_pos: flame_pos(draw),
+        face_mask: int(draw, "faceMask"),
+        face_flower: int(draw, "faceFlower"),
+        neck: int(draw, "neck"),
+        has_unicorn_horn: flag(draw, "hasUnicornHorn"),
+        has_angel_halo: flag(draw, "hasAngelHalo"),
+        player_position: [f32::from_bits(int(draw, "playerPosBits0") as u32), f32::from_bits(int(draw, "playerPosBits1") as u32)],
+        adv_shadow_count: int(draw, "advShadowCount"),
+        adv_shadow_pos: adv_shadow_pos(draw),
+        c_head: int(draw, "cHead"),
+        c_face: int(draw, "cFace"),
+        c_face_head: int(draw, "cFaceHead"),
+        c_face_mask: int(draw, "cFaceMask"),
+        c_face_flower: int(draw, "cFaceFlower"),
+        c_neck: int(draw, "cNeck"),
+        c_unicorn_horn: int(draw, "cUnicornHorn"),
+        c_angel_halo: int(draw, "cAngelHalo"),
+        hair_dye_packed: { let hd = int(input, "hairDye"); if int(input, "head") == 0 && hd == 0 { 1 + 1000 } else { hd + 1000 } },
+    };
+    // The probe's `rand = new UnifiedRandom(seed)` of this state (DrawRecordProbe.cs 1497), read from the body line.
+    let seed = int(draw, "randSeed");
+    let mut rng = UnifiedRandom::new(seed);
+    let sizes = &rec.sizes;
+    let size = |name: &str| sizes.get(name).copied().unwrap_or((0, 0));
+    // Main.GlobalTimeWrappedHourly of the probe (the float bits of the body line).
+    let global_time = f32::from_bits(int(draw, "globalTimeBits") as u32);
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32) };
+    let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
+    if let Some(hp) = head.head_pos {
+        b.head_position = hp;
+    }
+    if let Some(hr) = head.head_rot {
+        b.head_rotation = hr;
+    }
+    let inp = trs_present::player_head_only::HeadOnlyInputs {
+        // The probe's head-only draw position (DrawRecordProbe.cs: pos = (400, 300) for the player states).
+        x: 400.0,
+        y: 300.0,
+        height_map_offset: head.hmo as f32,
+        skin: Rgba::from_packed(head.skin),
+        eye: Rgba::from_packed(head.eye),
+        hair_unlit: head.hair_u.map(Rgba::from_packed),
+    };
+    let out = trs_present::player_head_only::head_only(&b, &env, &inp);
+    let mut layers: Map<String, (usize, usize)> = Map::new();
+    let mut detail: Option<String> = None;
+    for (i, q) in out.quads.iter().enumerate() {
+        let e = layers.entry(q.layer.to_string()).or_default();
+        e.1 += 1;
+        match head.quads.get(i) {
+            None => {
+                detail.get_or_insert(format!("port quad {i} ({}) has no record quad", q.layer));
+            }
+            Some(r) => match head_quad_eq(&q.draw, r) {
+                Ok(()) => e.0 += 1,
+                Err(why) => {
+                    detail.get_or_insert(format!("quad {i} ({}): {why}", q.layer));
+                }
+            },
+        }
+    }
+    let extra = head.quads.len().saturating_sub(out.quads.len());
+    if extra > 0 {
+        detail.get_or_insert(format!("record has {extra} extra quads"));
+    }
+    let layers: Vec<(String, usize, usize)> = layers.into_iter().map(|(k, (a, t))| (k, a, t)).collect();
+    if !out.unported.is_empty() {
+        return BodyOutcome::NotComparable { reasons: out.unported.clone(), layers };
+    }
+    match detail {
+        Some(d) => BodyOutcome::Fail { layers, detail: format!("{label}: {d}") },
+        None => BodyOutcome::Pass { layers },
+    }
+}
+
 /// The body results of all states, for the summary.
 #[derive(Default)]
 struct BodySummary {
@@ -933,9 +1200,9 @@ impl BodySummary {
         }
     }
 
-    fn print(&self) {
+    fn print(&self, tag: &str) {
         println!(
-            "body states={} pass={} fail={} not_comparable={} no_record={}",
+            "{tag} states={} pass={} fail={} not_comparable={} no_record={}",
             self.pass + self.fail + self.not_comparable + self.no_record,
             self.pass,
             self.fail,
@@ -943,13 +1210,13 @@ impl BodySummary {
             self.no_record
         );
         for (n, (ok, total)) in &self.layers {
-            println!("body layer {n}: quads equal {ok} of {total}");
+            println!("{tag} layer {n}: quads equal {ok} of {total}");
         }
         for (r, c) in &self.reasons {
-            println!("body not comparable: {r} in {c} states");
+            println!("{tag} not comparable: {r} in {c} states");
         }
         for d in self.fail_details.iter().take(12) {
-            println!("body FAIL {d}");
+            println!("{tag} FAIL {d}");
         }
     }
 }
@@ -1010,6 +1277,8 @@ fn main() {
     let mut round_trip_equal = 0usize;
     let record = args.get(2).map(|p| load_record(p));
     let mut body = BodySummary::default();
+    let mut head_body = BodySummary::default();
+    let head_recs = args.get(2).map(|p| load_head_only(p)).unwrap_or_default();
     for label in &order {
         let Some(draw) = draws.get(label) else { continue };
         let want = build_input(&inputs[label]);
@@ -1033,6 +1302,16 @@ fn main() {
                 println!("body state {label} FAIL: {detail}");
             }
             body.add(outcome);
+            if let Some(hr) = head_recs.get(label) {
+                let ho = head_only_check(label, &inputs[label], &fed, draw, rec, hr);
+                if let BodyOutcome::NotComparable { reasons, .. } = &ho {
+                    println!("head state {label} not comparable: {}", reasons.join("; "));
+                }
+                if let BodyOutcome::Fail { detail, .. } = &ho {
+                    println!("head state {label} FAIL: {detail}");
+                }
+                head_body.add(ho);
+            }
         }
         if !same {
             fails.push(("roundTrip".into(), "differs".into(), "same".into(), "snapshot feed differs from the text input".into()));
@@ -1091,7 +1370,8 @@ fn main() {
     println!("states={} pass={pass} fail={fail}", per_state.len());
     println!("snapshot round trip: states={round_trip_states} equal={round_trip_equal}");
     if let Some(_) = &record {
-        body.print();
+        body.print("body");
+        head_body.print("head");
     }
     for (k, v) in &unported_counts {
         println!("not ported: {k} in {v} states");

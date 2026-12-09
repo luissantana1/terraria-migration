@@ -9,11 +9,11 @@ use crate::player_quad::DrawData;
 /// `Directions` (Player.cs 3833): `(direction, gravDir)`.
 type Dirs = [f32; 2];
 
-fn mul(v: [f32; 2], d: Dirs) -> [f32; 2] {
+pub(crate) fn mul(v: [f32; 2], d: Dirs) -> [f32; 2] {
     [v[0] * d[0], v[1] * d[1]]
 }
 
-fn add(a: [f32; 2], b: [f32; 2]) -> [f32; 2] {
+pub(crate) fn add(a: [f32; 2], b: [f32; 2]) -> [f32; 2] {
     [a[0] + b[0], a[1] + b[1]]
 }
 
@@ -245,11 +245,11 @@ fn draw_chippys_headband(b: &mut BodyDraw, env: &mut BodyEnv) {
 }
 
 /// `ArmorIDs.Head.Sets.HidesHead` (ArmorIDs.cs 18): the heads that hide the face.
-const HIDES_HEAD: &[i32] = &[38, 135, 269, 282, 288];
+pub(crate) const HIDES_HEAD: &[i32] = &[38, 135, 269, 282, 288];
 /// `ArmorIDs.Face.Sets.DrawInFaceUnderHairLayer` (ArmorIDs.cs 2184).
-const FACE_UNDER_HAIR: &[i32] = &[5];
+pub(crate) const FACE_UNDER_HAIR: &[i32] = &[5];
 /// `ArmorIDs.Face.Count` (ArmorIDs.cs 2243).
-const FACE_COUNT: i32 = 24;
+pub(crate) const FACE_COUNT: i32 = 24;
 
 /// `headVect` (PlayerDrawSet.cs 1758): the leg frame's width times 0.5 and height times 0.4.
 fn head_vect(b: &BodyDraw) -> [f32; 2] {
@@ -266,7 +266,7 @@ fn head_origin(b: &BodyDraw, env: &BodyEnv) -> [f32; 2] {
 }
 
 /// `Player.GetFaceHeadOffsetFromHelmet` (Player.cs 4874): a face head moves under some helmets (`* Directions`).
-fn face_head_offset_from_helmet(head: i32, face_head: i32, d: Dirs) -> [f32; 2] {
+pub(crate) fn face_head_offset_from_helmet(head: i32, face_head: i32, d: Dirs) -> [f32; 2] {
     if !matches!(face_head, 12 | 13 | 10 | 11 | 17 | 18 | 15 | 16) {
         return [0.0, 0.0];
     }
@@ -464,7 +464,7 @@ fn draw_hair(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2], po
 }
 
 /// `ArmorIDs.Head.Sets.UseSkinColor` (ArmorIDs.cs): the heads whose armour takes the skin colour.
-const USE_SKIN_COLOR: &[i32] = &[274, 277];
+pub(crate) const USE_SKIN_COLOR: &[i32] = &[274, 277];
 
 /// `headGlowMask` and `headGlowColor` (PlayerDrawSet.cs 520-650) for the heads whose glow is ported. The counters num2..num5
 /// are 3 (the reset after their increments). `None` is no glow; `Err` is a glow not ported (the TV screen 309 and its head
@@ -832,7 +832,7 @@ pub fn hat_stacks(b: &BodyDraw, hat_id: i32) -> i32 {
 }
 
 /// `DrawPlayer_Head_GetTVScreen` (PlayerDrawLayers.cs 2516): the TV's frame column, by priority.
-fn tv_screen(tv: &crate::player_body::TvInputs) -> i32 {
+pub(crate) fn tv_screen(tv: &crate::player_body::TvInputs) -> i32 {
     if tv.any_danger {
         return 4;
     }
@@ -993,15 +993,15 @@ fn flag4(b: &BodyDraw) -> bool {
 }
 
 /// `ArmorIDs.Head.Sets.DrawFaceMaskUnderHeadLayer` (ArmorIDs.cs 20).
-const MASK_UNDER_HEAD: &[i32] = &[26, 51, 289, 81, 92, 106, 291, 10, 12, 178, 198, 267, 279, 160, 52, 53, 71, 55, 166, 167, 278, 203];
+pub(crate) const MASK_UNDER_HEAD: &[i32] = &[26, 51, 289, 81, 92, 106, 291, 10, 12, 178, 198, 267, 279, 160, 52, 53, 71, 55, 166, 167, 278, 203];
 /// `ArmorIDs.Head.Sets.PreventFaceMaskDraw` (ArmorIDs.cs 24).
-const MASK_PREVENT: &[i32] = &[27, 20, 107, 108, 127, 162, 168, 118, 123, 164, 155, 150, 137, 186, 125, 136, 153, 154, 169, 148, 165, 151, 173, 146, 147, 175, 193, 271, 268, 260, 221, 236, 208, 209, 207, 187, 192, 188, 276, 270, 58, 77, 142, 152, 241, 210, 22, 196];
+pub(crate) const MASK_PREVENT: &[i32] = &[27, 20, 107, 108, 127, 162, 168, 118, 123, 164, 155, 150, 137, 186, 125, 136, 153, 154, 169, 148, 165, 151, 173, 146, 147, 175, 193, 271, 268, 260, 221, 236, 208, 209, 207, 187, 192, 188, 276, 270, 58, 77, 142, 152, 241, 210, 22, 196];
 /// `ArmorIDs.Head.Sets.PreventFaceFlowerDraw` (ArmorIDs.cs 22).
-const FLOWER_PREVENT: &[i32] = &[92, 275];
+pub(crate) const FLOWER_PREVENT: &[i32] = &[92, 275];
 
 /// `Player.GetFaceDrawOffset(face)` (Player.cs 4549) for the faces with an offset, times the directions. The head is the
 /// visible head slot. `zero += v * Directions` is kept as `0 + v * d` (the sign of a zero component matches vanilla).
-fn face_draw_offset(face: i32, head: i32, d: Dirs) -> [f32; 2] {
+pub(crate) fn face_draw_offset(face: i32, head: i32, d: Dirs) -> [f32; 2] {
     let v: [f32; 2] = match face {
         1 | 6 | 8 | 9 => match head {
             268 => [0.0, 6.0],

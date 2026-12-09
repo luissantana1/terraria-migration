@@ -1811,6 +1811,39 @@ internal sealed class DrawProbeGame : Main
 				Console.WriteLine("[sweep-throw] player " + label + " draw " + e.GetType().Name + " at " + FirstFrames(e));
 			}
 			spriteBatch.End();
+			// Plan 69 (7e4-g): the head-only draw (LegacyPlayerRenderer.DrawPlayerHead without its outlines): PlayerDrawHeadSet.BoringSetup,
+			// then PlayerDrawHeadLayers 00-08 with each layer's entries attributed to HeadOnly_<layer>, then the quads drawn in list order
+			// (DrawPlayer_RenderAllLayers without its pixel shader step: Main.pixelShader is null headless). Mark line: "headonly <label>".
+			DrawRecorder.Mark("headonly " + label + " hmo=" + p.HeightMapOffset + " hairU=" + p.GetHairColor(false).PackedValue + " skin=" + p.skinColor.PackedValue + " eye=" + p.eyeColor.PackedValue + " hpx=" + BitConverter.SingleToInt32Bits(p.headPosition.X) + " hpy=" + BitConverter.SingleToInt32Bits(p.headPosition.Y) + " hrot=" + BitConverter.SingleToInt32Bits(p.headRotation));
+			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+			try
+			{
+				var hl = new List<DrawData>();
+				PlayerDrawHeadSet hs = default;
+				hs.BoringSetup(p, hl, new List<int>(), new List<int>(), pos.X, pos.Y, 1f, 1f);
+				int hs0;
+				hs0 = DrawRecorder.LayerStart(hl); PlayerDrawHeadLayers.DrawPlayer_00_BackHelmet(ref hs); DrawRecorder.LayerEnd("HeadOnly_00_BackHelmet", hl, hs0);
+				hs0 = DrawRecorder.LayerStart(hl); PlayerDrawHeadLayers.DrawPlayer_01_FaceSkin(ref hs); DrawRecorder.LayerEnd("HeadOnly_01_FaceSkin", hl, hs0);
+				hs0 = DrawRecorder.LayerStart(hl); PlayerDrawHeadLayers.DrawPlayer_02_DrawArmorWithFullHair(ref hs); DrawRecorder.LayerEnd("HeadOnly_02_ArmorFullHair", hl, hs0);
+				hs0 = DrawRecorder.LayerStart(hl); PlayerDrawHeadLayers.DrawPlayer_03_HelmetHair(ref hs); DrawRecorder.LayerEnd("HeadOnly_03_HelmetHair", hl, hs0);
+				hs0 = DrawRecorder.LayerStart(hl); PlayerDrawHeadLayers.DrawPlayer_04_HatsWithFullHair(ref hs); DrawRecorder.LayerEnd("HeadOnly_04_HatsFullHair", hl, hs0);
+				hs0 = DrawRecorder.LayerStart(hl); PlayerDrawHeadLayers.DrawPlayer_05_TallHats(ref hs); DrawRecorder.LayerEnd("HeadOnly_05_TallHats", hl, hs0);
+				hs0 = DrawRecorder.LayerStart(hl); PlayerDrawHeadLayers.DrawPlayer_06_NormalHats(ref hs); DrawRecorder.LayerEnd("HeadOnly_06_NormalHats", hl, hs0);
+				hs0 = DrawRecorder.LayerStart(hl); PlayerDrawHeadLayers.DrawPlayer_07_JustHair(ref hs); DrawRecorder.LayerEnd("HeadOnly_07_JustHair", hl, hs0);
+				hs0 = DrawRecorder.LayerStart(hl); PlayerDrawHeadLayers.DrawPlayer_08_FaceAcc(ref hs); DrawRecorder.LayerEnd("HeadOnly_08_FaceAcc", hl, hs0);
+				for (int hi = 0; hi < hl.Count; hi++)
+				{
+					DrawData hcdd = hl[hi];
+					if (!hcdd.sourceRect.HasValue) hcdd.sourceRect = hcdd.texture.Frame();
+					PlayerDrawHelper.SetShaderForData(p, hs.cHead, ref hcdd);
+					if (hcdd.texture != null) hcdd.Draw(spriteBatch);
+				}
+			}
+			catch (Exception e)
+			{
+				Console.WriteLine("[sweep-throw] headonly " + label + " " + e.GetType().Name + " at " + FirstFrames(e));
+			}
+			spriteBatch.End();
 		}
 		Console.WriteLine("[sweep] player states drawn=" + drawn + " throws=" + throws);
 	}
