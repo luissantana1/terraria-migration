@@ -1453,6 +1453,23 @@ internal sealed class DrawProbeGame : Main
 			if (robe != null) { p.armor[1].SetDefaults(robe.type); }
 			p.inventory[0].SetDefaults(ItemID.CopperShortsword); p.itemAnimation = 10; p.itemAnimationMax = 20;
 		}));
+		// Plan 69 (7e3 part 3), appended after robeSwing (labels and seeds of the states above are unchanged): the shoe layer
+		// (14: shoe 1-23, 22 and 23 use the flame waker colour), the long coat bodies (16 reads the body's leg sheet, 200 ->
+		// 149, 73 -> 170, 52 -> 171 or 172), a back coat (13: coat 251 -> 239), and the seated shoe and long coat (the
+		// DrawSittingLegs branches, copied from sit0).
+		foreach (int sh in new[] { 1, 2, 3, 5, 8, 12, 17, 22, 23 })
+		{
+			int shh = sh;
+			states.Add(new KeyValuePair<string, Action<Player>>("shoe" + shh, p => { p.shoe = (sbyte)shh; }));
+		}
+		foreach (int lb in new[] { 200, 73, 52 })
+		{
+			int lbb = lb;
+			states.Add(new KeyValuePair<string, Action<Player>>("longBody" + lbb, p => { p.body = lbb; }));
+		}
+		states.Add(new KeyValuePair<string, Action<Player>>("backCoat", p => { p.coat = 251; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("shoeSit", p => { p.shoe = 3; p.sitting.isSitting = true; p.sitting.sittingIndex = 1; p.sitting.offsetForSeat = new Vector2(2f, 4f); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("longBodySit", p => { p.body = 200; p.sitting.isSitting = true; p.sitting.sittingIndex = 1; p.sitting.offsetForSeat = new Vector2(2f, 4f); }));
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);

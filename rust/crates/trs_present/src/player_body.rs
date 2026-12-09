@@ -13,7 +13,7 @@
 
 use crate::armor_framing::HANDON_COUNT;
 use crate::npc_draw_boss::random_int;
-use crate::player_colour::{get_immune_alpha_pure, multiply, Rgba, TRANSPARENT};
+use crate::player_colour::{get_immune_alpha_pure, multiply, Rgba, TRANSPARENT, WHITE};
 use crate::player_composite::CompositeData;
 use crate::player_drawset::CopiedIds;
 use crate::player_quad::{DrawData, Tex, FLIP_H, FLIP_V};
@@ -196,12 +196,12 @@ fn named_tex(env: &BodyEnv, name: &str) -> Option<Tex> {
 
 /// `TextureAssets.Extra[k]` (the loader's `Images\\Extra_k` path).
 fn extra_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
-    named_tex(env, &format!("Images\\Extra_{k}"))
+    named_tex(env, &format!("Images/Extra_{k}"))
 }
 
 /// `TextureAssets.GlowMask[k]` (the loader's `Images\\Glow_k` path).
 fn glow_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
-    named_tex(env, &format!("Images\\Glow_{k}"))
+    named_tex(env, &format!("Images/Glow_{k}"))
 }
 
 /// `TextureAssets.ArmorBodyComposite[k]` (`Images/Armor/Armor_k`).
@@ -589,11 +589,24 @@ fn draw_composite_armor_piece(b: &mut BodyDraw, env: &mut BodyEnv, ctx: Composit
             b.push(item4);
         }
     }
+    // The bodies' glows (PlayerDrawLayers.cs 137-160): the chicken bones (251) and the stealth glow (259). The stealth factor
+    // is 1 here: BoringSetup changes it only for held item 3106 (`colours()` refuses that state).
+    let scale = 1f32 - b.shadow;
     match body_index {
-        251 | 259 => b.unported.push("chicken bones or stealth glow (251, 259)"),
+        251 => {
+            let mut d = data.clone();
+            d.texture = glow_tex(env, 364);
+            d.color = multiply(chicken_bones_glow(b), scale);
+            b.push(d);
+        }
+        259 => {
+            let mut d = data.clone();
+            d.texture = glow_tex(env, 376);
+            d.color = multiply(get_immune_alpha_pure(WHITE, b.immune_alpha, b.shimmer_transparency, b.shadow), scale);
+            b.push(d);
+        }
         _ => {}
     }
-    let _ = env;
 }
 
 /// `DrawPlayer_12_Skin` (PlayerDrawLayers.cs 1173).
@@ -922,7 +935,7 @@ pub fn draw_sitting_legs(b: &mut BodyDraw, env: &BodyEnv, tex: Option<Tex>, colo
         position[1] += num9 as f32;
         let d = DrawData::new8(tex.clone(), position, Some(value), color, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
         if flag {
-            draw_long_coat(b, d, leg_index);
+            draw_long_coat(b, env, d, leg_index);
         } else {
             b.push(d);
         }
@@ -1318,10 +1331,13 @@ pub fn matching_body_extension(body: i32, male: bool) -> i32 {
 
 /// `DrawLongCoat` (PlayerDrawLayers.cs 1825): the coat's leg quad, and for special coat 238 its chicken-bones glow (not
 /// ported: the glow colour reads the wrapped lerp of the misc counter and the stealth, recorded as unported).
-fn draw_long_coat(b: &mut BodyDraw, cdd: DrawData, special_leg_coat: i32) {
+fn draw_long_coat(b: &mut BodyDraw, env: &BodyEnv, cdd: DrawData, special_leg_coat: i32) {
     b.push(cdd.clone());
     if special_leg_coat == 238 {
-        b.unported.push("chicken bones glow (long coat 238, 7e3 later part)");
+        let mut item = cdd;
+        item.texture = glow_tex(env, 363);
+        item.color = multiply(chicken_bones_glow(b), 1f32 - b.shadow);
+        b.push(item);
     }
 }
 
@@ -1356,7 +1372,7 @@ pub fn draw_16_armor_long_coat(b: &mut BodyDraw, env: &mut BodyEnv) {
         } else {
             let pos = b.leg_pos(env);
             let cdd = DrawData::new8(armor_leg_tex(env, ext), pos, Some(b.leg_frame), b.color_armor_body, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
-            draw_long_coat(b, cdd, ext);
+            draw_long_coat(b, env, cdd, ext);
         }
     }
     let ext2 = matching_body_extension(b.coat, b.male);
@@ -1369,7 +1385,7 @@ pub fn draw_16_armor_long_coat(b: &mut BodyDraw, env: &mut BodyEnv) {
         }
         let pos = b.leg_pos(env);
         let cdd = DrawData::new8(armor_leg_tex(env, ext2), pos, Some(b.leg_frame), b.color_armor_body, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
-        draw_long_coat(b, cdd, ext2);
+        draw_long_coat(b, env, cdd, ext2);
     }
 }
 
@@ -1575,5 +1591,22 @@ pub fn draw_13_armor_back_coat(b: &mut BodyDraw, env: &mut BodyEnv) {
     }
     let pos = b.leg_pos(env);
     let cdd = DrawData::new8(armor_leg_tex(env, ext), pos, Some(b.leg_frame), b.color_armor_body, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
-    draw_long_coat(b, cdd, ext);
+    draw_long_coat(b, env, cdd, ext);
+}
+
+/// `GetChickenBonesGlowColor(scaleByShadow: true)` (PlayerDrawLayers.cs 164): white at alpha 0, scaled by the pulse of the
+/// misc counter (`WrappedLerp` of `(miscCounter % 100) / 100`, remapped to 0.8..1), then the immune alpha of the shadow.
+/// Transparent while the player is hidden.
+fn chicken_bones_glow(b: &BodyDraw) -> Rgba {
+    if b.hide_entire_player || b.hide_except_helmets {
+        return TRANSPARENT;
+    }
+    let t = (b.misc_counter % 100) as f32 / 100f32;
+    let mut w = t * 2f32;
+    if w > 1f32 {
+        w = 2f32 - w;
+    }
+    let pulse = 0.8f32 + (1f32 - 0.8f32) * w.clamp(0f32, 1f32);
+    let base = multiply(Rgba { r: 255, g: 255, b: 255, a: 0 }, pulse);
+    get_immune_alpha_pure(base, b.immune_alpha, b.shimmer_transparency, b.shadow)
 }

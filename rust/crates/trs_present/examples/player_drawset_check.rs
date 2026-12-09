@@ -866,7 +866,15 @@ fn main() {
         }
         let (ok, checked, mut fails) = check_state(label, &inputs[label], &fed, draw);
         if let Some(rec) = &record {
-            body.add(body_check(label, &inputs[label], &fed, draw, rec));
+            let outcome = body_check(label, &inputs[label], &fed, draw, rec);
+            // The labels of the states that are not comparable (the reasons are counted in the summary).
+            if let BodyOutcome::NotComparable { reasons, .. } = &outcome {
+                println!("body state {label} not comparable: {}", reasons.join("; "));
+            }
+            if let BodyOutcome::Fail { detail, .. } = &outcome {
+                println!("body state {label} FAIL: {detail}");
+            }
+            body.add(outcome);
         }
         if !same {
             fails.push(("roundTrip".into(), "differs".into(), "same".into(), "snapshot feed differs from the text input".into()));
