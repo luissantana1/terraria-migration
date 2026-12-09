@@ -148,6 +148,12 @@ pub struct BodyDraw {
     /// The TV screen's inputs (`DrawPlayer_Head_GetTVScreen`) and `itemFlamePos` (snapshot version 17).
     pub tv: TvInputs,
     pub item_flame_pos: [[f32; 2]; 7],
+    /// Version 18 (7e4-e): the face accessory slots, the neck slot and the horn and halo flags.
+    pub face_mask: i32,
+    pub face_flower: i32,
+    pub neck: i32,
+    pub has_unicorn_horn: bool,
+    pub has_angel_halo: bool,
     pub color_display_doll_skin: Rgba,
     pub color_legs: Rgba,
     pub color_shirt: Rgba,
@@ -421,6 +427,11 @@ impl BodyDraw {
             stealth: raw.stealth,
             tv: raw.tv,
             item_flame_pos: raw.item_flame_pos,
+            face_mask: raw.face_mask,
+            face_flower: raw.face_flower,
+            neck: raw.neck,
+            has_unicorn_horn: raw.has_unicorn_horn,
+            has_angel_halo: raw.has_angel_halo,
             color_display_doll_skin: colours.display_doll_skin,
             color_legs: colours.legs,
             color_shirt: colours.shirt,
@@ -593,6 +604,12 @@ pub struct BodyRaw {
     /// The TV screen's inputs (`DrawPlayer_Head_GetTVScreen`) and `itemFlamePos` (snapshot version 17).
     pub tv: TvInputs,
     pub item_flame_pos: [[f32; 2]; 7],
+    /// Version 18 (7e4-e): the face accessory slots, the neck slot and the horn and halo flags.
+    pub face_mask: i32,
+    pub face_flower: i32,
+    pub neck: i32,
+    pub has_unicorn_horn: bool,
+    pub has_angel_halo: bool,
 }
 
 /// `DrawPlayer_12_1_BalloonFronts`: a balloon front (ids 1 to 19) is 7e5; the state is marked not comparable.
@@ -1356,6 +1373,9 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     v.push("DrawPlayer_17_Torso");
     // 21_Head (table line 51, after 20_NeckAcc): its face sub-draw only (7e4-a); the rest of the layer is not ported.
     v.push("DrawPlayer_21_Head");
+    // Table lines 52 and 53: Magiluminescence, then 22_FaceAcc (the mount-54 case is excluded by its own condition).
+    v.push("DrawPlayer_21_1_Magiluminescence");
+    v.push("DrawPlayer_22_FaceAcc");
     // Table lines 54/56 (their TorsoMinus/TorsoPlus pair nets to plus) keep the offset applied up to 28 (line 66); 70 ends it.
     v.push("DrawPlayer_28_ArmOverItem");
     v.push("bracket:TorsoMinus");
@@ -1373,6 +1393,8 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_01_BackHair" => draw_01_back_hair,
         "DrawPlayer_01_3_BackHead" => crate::player_head::draw_01_3_back_head,
         "DrawPlayer_21_Head" => crate::player_head::draw_21_head,
+        "DrawPlayer_21_1_Magiluminescence" => crate::player_head::draw_21_1_magiluminescence,
+        "DrawPlayer_22_FaceAcc" => crate::player_head::draw_22_face_acc,
         "DrawPlayer_13_ArmorBackCoat" => draw_13_armor_back_coat,
         "DrawPlayer_15_SkinLongCoat" => draw_15_skin_long_coat,
         "DrawPlayer_16_ArmorLongCoat" => draw_16_armor_long_coat,

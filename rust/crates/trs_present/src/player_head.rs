@@ -108,6 +108,11 @@ fn armour_colour(b: &BodyDraw) -> Rgba {
 /// `DrawPlayer_01_3_BackHead` (PlayerDrawLayers.cs 319): the back-head armour drawn behind the body, for the heads with a
 /// `FrontToBackID` entry. The position is `helmetOffset` plus the body's origin, `headPosition` and `headVect`.
 pub fn draw_01_3_back_head(b: &mut BodyDraw, env: &mut BodyEnv) {
+    // `DrawPlayer_ChippysHeadband` (PlayerDrawLayers.cs 2690) follows the head part for face 23: its rope needs the player's
+    // advanced shadows (30 past positions) and `Main.WindForVisuals`, which the snapshot does not carry (7e4-e: blocked).
+    if b.face == 23 {
+        b.unported.push("DrawPlayer_ChippysHeadband (face 23: advanced shadows and wind not in the snapshot)");
+    }
     let num = front_to_back_id(b.head);
     if num < 0 {
         return;
@@ -181,6 +186,10 @@ pub fn draw_21_head(b: &mut BodyDraw, env: &mut BodyEnv) {
         return;
     }
     let d: Dirs = [b.direction as f32, b.grav_dir];
+    // The face mask under the head layer (flag5: no head, or a head in DrawFaceMaskUnderHeadLayer): not ported (7e4-e).
+    if b.face_mask > 0 && b.face_mask < FACE_COUNT && (b.head <= 0 || MASK_UNDER_HEAD.contains(&b.head)) {
+        b.unported.push("21_Head face mask under the head layer (flag5: not ported)");
+    }
     // `pos` (ApplyHeadOffsetFromMount on zero): the mount's head offset, zero with no mount.
     let pos = head_offset_from_mount(b.mount_type, b.mount_frame, d);
     let origin = head_origin(b, env);
@@ -856,3 +865,110 @@ pub fn head_offset_from_mount(mount_type: i32, mount_frame: i32, d: Dirs) -> [f3
 fn flag4(b: &BodyDraw) -> bool {
     !(b.mount_type >= 0 && PLAYER_IS_HIDDEN.contains(&b.mount_type))
 }
+
+/// `ArmorIDs.Head.Sets.DrawFaceMaskUnderHeadLayer` (ArmorIDs.cs 20).
+const MASK_UNDER_HEAD: &[i32] = &[26, 51, 289, 81, 92, 106, 291, 10, 12, 178, 198, 267, 279, 160, 52, 53, 71, 55, 166, 167, 278, 203];
+/// `ArmorIDs.Head.Sets.PreventFaceMaskDraw` (ArmorIDs.cs 24).
+const MASK_PREVENT: &[i32] = &[27, 20, 107, 108, 127, 162, 168, 118, 123, 164, 155, 150, 137, 186, 125, 136, 153, 154, 169, 148, 165, 151, 173, 146, 147, 175, 193, 271, 268, 260, 221, 236, 208, 209, 207, 187, 192, 188, 276, 270, 58, 77, 142, 152, 241, 210, 22, 196];
+/// `ArmorIDs.Head.Sets.PreventFaceFlowerDraw` (ArmorIDs.cs 22).
+const FLOWER_PREVENT: &[i32] = &[92, 275];
+
+/// `Player.GetFaceDrawOffset(face)` (Player.cs 4549) for the faces with an offset, times the directions. The head is the
+/// visible head slot. `zero += v * Directions` is kept as `0 + v * d` (the sign of a zero component matches vanilla).
+fn face_draw_offset(face: i32, head: i32, d: Dirs) -> [f32; 2] {
+    let v: [f32; 2] = match face {
+        1 | 6 | 8 | 9 => match head {
+            268 => [0.0, 6.0],
+            270 => [8.0, 0.0],
+            _ => return [0.0, 0.0],
+        },
+        19 => [0.0, -6.0],
+        22 => match head {
+            283 => [2.0, 0.0],
+            3 | 7 | 8 | 9 | 17 | 32 | 49 | 61 | 66 | 70 | 78 | 83 | 86 | 89 | 101 | 103 | 104 | 105 | 109 | 110 | 111 | 117
+            | 120 | 122 | 134 | 152 | 160 | 171 | 176 | 177 | 189 | 204 | 237 | 256 | 282 => [0.0, -2.0],
+            37 | 98 | 149 => [0.0, -4.0],
+            269 => [0.0, -6.0],
+            119 | 129 | 132 | 135 | 172 | 214 | 240 => [2.0, -2.0],
+            275 => [0.0, 2.0],
+            _ => return [0.0, 0.0],
+        },
+        _ => return [0.0, 0.0],
+    };
+    add([0.0, 0.0], mul(v, d))
+}
+
+/// `DrawPlayer_22_FaceAcc` (PlayerDrawLayers.cs 2803), without a mount: the face, the face mask and the face flower, in
+/// that order. Not ported (their state is not comparable): the unicorn horn and the angel halo; the mounts 52, 54, 55, 56
+/// and 61 (their head offsets and the velociraptor's face rules). The face dyes (`cFace`, `cFaceMask`, `cFaceFlower`) are
+/// not in the snapshot: the quads are drawn without a dye shader (the checker does not compare shaders).
+pub fn draw_22_face_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
+    if b.mount_type == 54 {
+        b.unported.push("DrawPlayer_22_FaceAcc with mount 54 (velociraptor: 7e6)");
+        return;
+    }
+    if matches!(b.mount_type, 52 | 55 | 56 | 61) {
+        b.unported.push("DrawPlayer_22_FaceAcc on mounts 52/55/56/61 (mount head offsets: not ported)");
+        return;
+    }
+    if b.has_unicorn_horn || b.has_angel_halo {
+        b.unported.push("DrawPlayer_22_FaceAcc unicorn horn or angel halo (Extra_143, AccFace_7: not ported)");
+    }
+    let d: Dirs = [b.direction as f32, b.grav_dir];
+    let bf = b.body_frame;
+    // `vector` (the mount offset) is zero without a mount; the quads add `(int)` origin, headPosition and headVect.
+    let zero = [0.0f32, 0.0];
+    let origin = head_origin(b, env);
+    let hv = head_vect(b);
+    let hp = b.head_position;
+    let head = b.head;
+
+    let face = b.face;
+    if face > 0 && face < FACE_COUNT && !FACE_UNDER_HAIR.contains(&face) {
+        let fo = add(face_draw_offset(face, head, d), zero);
+        let p = add(add(add(fo, origin), hp), hv);
+        let tex = named_tex(env, &format!("Images/Acc_Face_{face}"));
+        b.push(DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect));
+    }
+    // The mask and the flower add `helmetOffset` (GetHelmetDrawOffset) before the origin.
+    let helmet = helmet_draw_offset(head, b.hair, b.face_head, b.mount_type, b.direction, b.grav_dir);
+    let fm = b.face_mask;
+    let mask_ok = fm > 0 && fm < FACE_COUNT && !(head > 0 && (MASK_UNDER_HEAD.contains(&head) || MASK_PREVENT.contains(&head)));
+    if mask_ok {
+        let fo = add(face_draw_offset(fm, head, d), zero);
+        let p = add(add(add(add(fo, helmet), origin), hp), hv);
+        let tex = named_tex(env, &format!("Images/Acc_Face_{fm}"));
+        b.push(DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect));
+    }
+    let ff = b.face_flower;
+    let flower_ok = ff > 0 && ff < FACE_COUNT && !(head > 0 && FLOWER_PREVENT.contains(&head));
+    if flower_ok {
+        let fo = add(face_draw_offset(ff, head, d), zero);
+        let p = add(add(add(add(fo, helmet), origin), hp), hv);
+        let tex = named_tex(env, &format!("Images/Acc_Face_{ff}"));
+        b.push(DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect));
+    }
+}
+
+/// `DrawPlayer_21_1_Magiluminescence` (PlayerDrawLayers.cs 2673): the glow mask 310 in a colour that fades with the body
+/// armour's brightness (`Color(140, 140, 35, 12)` lerped to transparent). Only with neck 11, shadow 0 and no hide flags.
+/// Its shader (`cNeck`) is not in the snapshot: drawn without a dye shader.
+pub fn draw_21_1_magiluminescence(b: &mut BodyDraw, env: &mut BodyEnv) {
+    if !(b.shadow == 0.0 && b.neck == 11 && !b.hide_entire_player && !b.hide_except_helmets) {
+        return;
+    }
+    let c = b.color_armor_body;
+    let amount = ((c.r as i32 + c.g as i32 + c.b as i32) as f32) / 3f32 / 255f32;
+    let transparent = Rgba { r: 0, g: 0, b: 0, a: 0 };
+    let value = lerp_colour(Rgba { r: 140, g: 140, b: 35, a: 12 }, transparent, amount);
+    if value == transparent {
+        return;
+    }
+    let bf = b.body_frame;
+    let origin = head_origin(b, env);
+    // `(int)` origin + bodyPosition + (bodyFrame.Width / 2, bodyFrame.Height / 2) (integer halves).
+    let p = add(add(origin, b.body_position), [(bf[2] / 2) as f32, (bf[3] / 2) as f32]);
+    let tex = named_tex(env, "Images/Glow_310");
+    b.push(DrawData::new8(tex, p, Some(bf), value, b.body_rotation, b.body_vect, 1.0, b.player_effect));
+}
+

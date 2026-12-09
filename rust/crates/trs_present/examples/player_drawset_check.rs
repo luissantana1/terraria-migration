@@ -741,6 +741,11 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
             party_up: flag(draw, "tvPartyUp"),
         },
         item_flame_pos: flame_pos(draw),
+        face_mask: int(draw, "faceMask"),
+        face_flower: int(draw, "faceFlower"),
+        neck: int(draw, "neck"),
+        has_unicorn_horn: flag(draw, "hasUnicornHorn"),
+        has_angel_halo: flag(draw, "hasAngelHalo"),
     };
     // The probe's `rand = new UnifiedRandom(seed)` of this state (DrawRecordProbe.cs 1497), read from the body line.
     let seed = int(draw, "randSeed");

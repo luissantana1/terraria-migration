@@ -112,6 +112,11 @@ pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(
             party_up: p.party_up != 0,
         },
         item_flame_pos: p.item_flame_pos,
+        face_mask: p.face_mask,
+        face_flower: p.face_flower,
+        neck: p.neck,
+        has_unicorn_horn: p.has_unicorn_horn != 0,
+        has_angel_halo: p.has_angel_halo != 0,
     };
     let mut b = BodyDraw::from_setup(&input, &front, &colours, &raw);
     run_body_layers(&mut b, env);
