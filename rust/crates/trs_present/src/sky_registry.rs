@@ -41,6 +41,9 @@ pub struct SkyWorld {
     pub players: Vec<SkyPlayer>,
     /// `Main.maxScreenW`, `Main.maxScreenH` (the `VirtualCamera` size).
     pub max_screen: [f32; 2],
+    /// `Main.screenWidth` / `Main.screenHeight` (the window size the event skies draw to; `max_screen` is `maxScreenW/H`).
+    pub screen_width: i32,
+    pub screen_height: i32,
     /// `Main.Camera.Center` and `Main.Camera.UnscaledPosition`.
     pub camera_center: [f32; 2],
     pub camera_unscaled: [f32; 2],
@@ -80,6 +83,23 @@ pub struct SkyWorld {
     /// `NPC.TooWindyForButterflies` and `NPC.butterflyChance` (the ambience's butterfly gate).
     pub too_windy_for_butterflies: bool,
     pub butterfly_chance: i32,
+    /// `Main.maxTilesX` and `Main.maxTilesY` (the event skies' lantern, balloon, slime and bolt counts and positions).
+    pub max_tiles_x: i32,
+    pub max_tiles_y: i32,
+    /// `Main.windSpeedCurrent` (the lanterns, balloons and UFO-free wind motion; not the visuals' wind).
+    pub wind_speed_current: f32,
+    /// `Main.cloudAlpha` (the blizzard's tint).
+    pub cloud_alpha: f32,
+    /// `Sandstorm.Severity` (the sandstorm's tint).
+    pub sandstorm_severity: f32,
+    /// `Main.GlobalTimeWrappedHourly` (the twinkle and the lantern bob, float).
+    pub global_time_wrapped_hourly: f32,
+    /// `Main.SceneMetrics.MoonLordSkyIntensity` (`float?`): `None` when the scene has no value.
+    pub moon_lord_sky_intensity: Option<f32>,
+    /// `LanternNight.LanternsUp`.
+    pub lanterns_up: bool,
+    /// The `GameTime.ElapsedGameTime.TotalSeconds` of the tick (the fading skies step by it; vanilla's real frame time).
+    pub elapsed_seconds: f64,
 }
 
 impl Default for SkyWorld {
@@ -88,6 +108,8 @@ impl Default for SkyWorld {
             local_player: 0,
             players: vec![SkyPlayer::default()],
             max_screen: [800.0, 600.0],
+            screen_width: 800,
+            screen_height: 600,
             camera_center: [0.0; 2],
             camera_unscaled: [0.0; 2],
             day_time: true,
@@ -115,6 +137,15 @@ impl Default for SkyWorld {
             ocean_opacity: 0.0,
             too_windy_for_butterflies: false,
             butterfly_chance: 0,
+            max_tiles_x: 4200,
+            max_tiles_y: 1200,
+            wind_speed_current: 0.0,
+            cloud_alpha: 0.0,
+            sandstorm_severity: 0.0,
+            global_time_wrapped_hourly: 0.0,
+            moon_lord_sky_intensity: None,
+            lanterns_up: false,
+            elapsed_seconds: 166_667.0 * 1e-7,
         }
     }
 }
@@ -151,6 +182,10 @@ pub trait CustomSky {
     fn is_active(&self) -> bool;
     /// `Activate(position, args)` and `Deactivate(args)`: the sky's own flag.
     fn activate(&mut self, position: [f32; 2]);
+    /// `Activate(position, args)` with the world (the skies that build arrays read `Main` there). Defaults to `activate`.
+    fn activate_with(&mut self, _w: &SkyWorld, position: [f32; 2]) {
+        self.activate(position);
+    }
     fn deactivate(&mut self);
     /// `Reset()` (`SkyManager.Reset` calls it on every sky).
     fn reset(&mut self) {}
@@ -238,6 +273,16 @@ impl SkyRegistry {
         self.active.retain(|&j| j != i);
         self.active.push(i);
         self.skies[i].activate(position);
+        Ok(())
+    }
+
+    /// `SkyManager.Instance.Activate(name, position)` for a sky that reads the world at activation (7f7b): `OnActivate`,
+    /// then the sky's `activate_with`.
+    pub fn activate_with(&mut self, name: &str, w: &SkyWorld, position: [f32; 2]) -> Result<(), MissingEffect> {
+        let i = self.index_of(name).ok_or_else(|| MissingEffect(name.to_string()))?;
+        self.active.retain(|&j| j != i);
+        self.active.push(i);
+        self.skies[i].activate_with(w, position);
         Ok(())
     }
 

@@ -164,7 +164,7 @@ fn to_rotation(v: [f32; 2]) -> f32 {
     (v[1] as f64).atan2(v[0] as f64) as f32
 }
 /// `f.ToRotationVector2()`: `((float)Math.Cos(f), (float)Math.Sin(f))`.
-fn to_rotation_vector2(f: f32) -> [f32; 2] {
+pub(crate) fn to_rotation_vector2(f: f32) -> [f32; 2] {
     [(f as f64).cos() as f32, (f as f64).sin() as f32]
 }
 /// `Math.Sign(float)` as an int.
@@ -246,14 +246,14 @@ fn blank(kind: Kind) -> SkyEntity {
 }
 
 /// `Color.Lerp(a, b, amount)` (XNA): amount clamped to 0..1, each channel `(int)(a + (b - a) * amount)`.
-fn color_lerp(a: [u8; 4], b: [u8; 4], amount: f32) -> [u8; 4] {
+pub(crate) fn color_lerp(a: [u8; 4], b: [u8; 4], amount: f32) -> [u8; 4] {
     let t = amount.clamp(0.0, 1.0);
     let ch = |x: u8, y: u8| ((f32::from(x) + (f32::from(y) - f32::from(x)) * t) as i32).clamp(0, 255) as u8;
     [ch(a[0], b[0]), ch(a[1], b[1]), ch(a[2], b[2]), ch(a[3], b[3])]
 }
 
 /// `Color * float` (XNA): each channel `(int)((float)channel * scale)`, clamped.
-fn color_mul(c: [u8; 4], s: f32) -> [u8; 4] {
+pub(crate) fn color_mul(c: [u8; 4], s: f32) -> [u8; 4] {
     c.map(|v| ((f32::from(v) * s) as i32).clamp(0, 255) as u8)
 }
 
@@ -569,7 +569,7 @@ fn max_of(v: &[f32]) -> f32 {
 pub struct Sizes(pub BTreeMap<&'static str, (i32, i32)>);
 
 impl Sizes {
-    fn get(&self, tex: &str) -> (i32, i32) {
+    pub(crate) fn get(&self, tex: &str) -> (i32, i32) {
         self.0.get(tex).copied().unwrap_or((0, 0))
     }
 }

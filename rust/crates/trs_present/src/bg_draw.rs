@@ -26,6 +26,8 @@ pub enum Sheet {
     Rain,
     /// An ambient sky sheet, by its asset path (7f7a, `Images/Backgrounds/Ambience/...`).
     Ambient(&'static str),
+    /// An event or boss sky sheet, by its asset path (7f7b, `Images/Misc/...`, `Images/Extra_N`, `Images/Glow_N`).
+    Event(&'static str),
 }
 
 impl Sheet {
@@ -39,6 +41,7 @@ impl Sheet {
             Sheet::Sky(k) => k.name(),
             Sheet::Rain => "Images/Rain".to_string(),
             Sheet::Ambient(p) => p.to_string(),
+            Sheet::Event(p) => p.to_string(),
         }
     }
 }

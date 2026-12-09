@@ -29,6 +29,8 @@ pub mod bg_world;
 pub mod sky_ambience;
 pub mod sky_ambient;
 pub mod sky_registry;
+pub mod sky_events;
+pub mod sky_events_drift;
 pub mod cantalk;
 pub mod npc_cantalk;
 pub mod npc_draw;
