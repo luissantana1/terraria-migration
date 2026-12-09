@@ -4965,7 +4965,7 @@ Dye and armour shaders (`ArmorShaderData`, the dye classes) are 7g: 7e draws dye
 
 | | What | Vanilla | Rust (est.) | Check / gate |
 |---|---|---|---|---|
-| 7e1 | **Part 2a done (2026-12-09; "7e1 part 2a status"): the composite data and the body flags (the front fields and the composite fields, 271 states, 0 mismatches). Open: the colours (6 fields), `ItemLocation`, the sitting and sleeping offsets, the `Unported` mounts and face > 0, `TransformDrawData`, `ScaleDrawData`.** Part 1 (2026-12-09; "7e1 part 1 status"): the front section of `BoringSetup` (46 fields x 271 states, all equal). Tooling, the draw info and the layer order. The probe's `PLAYER_SWEEP_ALL` (fixed player states: bare body per skin variant, each hair, armour sets, vanity, accessories, held items, mounts; two runs), checker, compare script, census, client player layer behind `TRS_PLAYERS=1`; `PlayerDrawSet` (the draw info built per frame), `LegacyPlayerRenderer`'s layer order as an **ordered list mods can read and insert into** (§10), `RenderAllLayers`, `TransformDrawData`, `ScaleDrawData` | ~2.9k | 3-3.5k | two vanilla runs agree; the layer order equals vanilla's (generated table); census recorded |
+| 7e1 | **Closed (2026-12-09; "7e1 status", "Handoff (after 7e1, closed)"): parts 2b and 4 done, 303 of 303 drawn probe states PASS (the Angel Wings state throws in vanilla and is not counted). Parts 2a and before:** Part 2a done (2026-12-09; "7e1 part 2a status"): the composite data and the body flags (the front fields and the composite fields, 271 states, 0 mismatches). Part 2a's open list (the colours, `ItemLocation`, the offsets, the mounts, the transforms) is done in part 2b.** Part 1 (2026-12-09; "7e1 part 1 status"): the front section of `BoringSetup` (46 fields x 271 states, all equal). Tooling, the draw info and the layer order. The probe's `PLAYER_SWEEP_ALL` (fixed player states: bare body per skin variant, each hair, armour sets, vanity, accessories, held items, mounts; two runs), checker, compare script, census, client player layer behind `TRS_PLAYERS=1`; `PlayerDrawSet` (the draw info built per frame), `LegacyPlayerRenderer`'s layer order as an **ordered list mods can read and insert into** (§10), `RenderAllLayers`, `TransformDrawData`, `ScaleDrawData` | ~2.9k | 3-3.5k | two vanilla runs agree; the layer order equals vanilla's (generated table); census recorded |
 | 7e2 | **Snapshot for the player draw.** The draw info's inputs the snapshot lacks (armour/vanity/accessory/dye slots, hair and its colour, skin variant, the frames `PlayerFrame` sets, the look-changing buffs and flags, by grep of the layers and the draw set); snapshot version bump | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; tests |
 | 7e3 | **Body.** Skin and composite skin, back arm and shirt, leggings, sitting legs, shoes, torso and composite torso, long coats, `DrawCompositeArmorPiece`, arm over item | ~1.2k | ~1.2k | sweep: no regression; the body states PASS |
 | 7e4 | **Head.** `DrawPlayer_21_Head` (helmets, hair under hats), the face and eyelid, back hair, back head, face accessories, Chippy's headband, Magiluminescence; the head-only layers (`PlayerDrawHeadLayers`) | ~1.4k | ~1.4k | as 7e3 |
@@ -6456,4 +6456,44 @@ stop failing and the per-state status becomes PASS or a real mismatch.
 **Open for 7e1 part 2 (the next stop, big):** the colours (needs lighting samples as probe inputs; see the list above); `ItemLocation`; sitting and sleeping offsets; the `Unported` branches; `TransformDrawData` and `ScaleDrawData` (with unit tests and the recorded quads). The 6 colour fields keep every state at FAIL until the colours are in.
 
 **Open for the user:** nothing decided here.
+
+## 7e1 status (2026-12-09, closed): the player draw's `BoringSetup` front section, the colours, the transforms; the leftovers
+
+**Done in part 2b (commit 91fb314; items 1-3):**
+- **Colours** (`trs_present::player_colour`): the colour computation of `BoringSetup` as pure functions over the lighting samples: `GetColorClamped` and the raw engine colour at the sample tiles, the defaults, the armour branches, the tints, the hide blocks (`hideEntirePlayer`, `hideEntirePlayerExceptHelmetsAndFaceAccessories`), the immune alpha. The probe lights its own samples through vanilla's engine (`ProbeLightForState`: AddLight and four `LightTiles` calls, the update counter set for the light step) and prints the colours as `[draw-color]`. The checker compares the six colour fields by packed value.
+- **Sitting, sleeping, `ItemLocation`, mounts** (`trs_present::player_drawset`): `PlayerSittingHelper.GetSittingOffsetInfo`, `PlayerSleepingHelper.GetSleepingOffsetInfo`, `ApplyItemPositionOffsetFromMount` (wolf 52, velociraptor 54 with the fishing-pole flag, rat 55), the mounts that force a sitting pose (17, 23, 45), and the `face > 0` case (`PreventHairDraw` is used by the layers and `GetHairSettings` only, so it is not a BoringSetup guard). The velociraptor reads `HeldItem` (`inventory[selectedItem]`), not `lastVisualizedSelectedItem`; the probe prints both sets of fields.
+- **Transforms** (`trs_present::player_transform`): `DrawPlayer_TransformDrawData` (dust, gore and draw positions turn about the rotation origin, `ignorePlayerRotation` respected) and `DrawPlayer_ScaleDrawData` (scale about the feet), as pure functions with five unit tests (hand-computed values). **Not done:** a check against the recorded quads of a vanilla run. The probe records the quads after the transform, not its inputs, so the check needs a probe line of the pre-transform draws first.
+- **Probe state comparisons by bit pattern:** the item location, the rotation origin and the shoulder offsets are printed as IEEE bit patterns (`*Bits`), because the printed text cannot tell `-0` from `0` (the sitting and sleeping shoulder offsets were `-0`).
+
+**Done in part 4 (commit 7a5ea6f):** body rows 3, 7, 12 and leg row 5 (the leg quad's v coordinates match row 5), the composite arm at itemAnimation 2, 5, 15, 18, a staff (swing and idle), a bow swing, and a robe body (bodySlot 21, hidesTopSkin, found at run time) with row 7 and with a swing.
+
+**Results (2026-12-09):**
+| Check | Result |
+|---|---|
+| `player_drawset_check` on `player-sweep-v1.log` (304 states, 303 drawn) | **PASS 303, FAIL 0** |
+| Two vanilla runs `player-sweep-v1` / `v2` (log and record) | byte-identical (cmp: SAME) |
+| Two vanilla runs `u1` / `u2` (289 states, before part 4) | byte-identical; checker PASS 289 |
+| `cargo test --release -q -p trs_present -p trs_client -p trs_world` | trs_present 256, trs_client 35, trs_world 50: all pass |
+| Flag-off world snapshot (`world_snapshot The_Dope_Base.wld 7e1c.png 2145,274 960x540 1 12:00`) | `cmp` with `reports/tmp-7c/ws/base.png`: identical |
+| NPC sweep `V1=j1 V2=j2 check.sh 7e1c` | 685 PASS (697 types; 8 NO_PORT_PATH, 4 THROWS) |
+| Projectile sweep `V1=a1x V2=a2x proj-check.sh 7e1c` | 1092 PASS (1136 types; 44 NO_PORT_PATH, 3 THROWS) |
+| BG port check and draw check (p21, amb1, amb2) | port 600/600, draw 360/360 each; sky (surface) 600/600 from `port-check-*.json` |
+
+**Left open in 7e1, and why:**
+- **The buff colours** (`BoringSetup` 1446-1488, the `num13..16` multipliers of the onFire and buff tints): not printed by the probe and not guarded in the port. A state that needs them would be drawn with the wrong tint, and no sweep state has a buff. This is a gap, not a pass: it needs a probe line and a port branch.
+- **Guarded as `Unported`** (the port returns `Unported` when a state takes them; no sweep state does): display-doll colours (`isDisplayDollOrInanimate`), `socialGhost` (1489-1516), `socialIgnoreLight` (1518-1537), `opacityForAnimation` (1539-1561), and the stealth colours (heldItem 3106, shroomite, vortex, 1563-1680). They wait for their own probe states.
+- **Dust and gore branches:** the transform takes the dust and gore caches as input; the code that fills those caches in the layers is not ported and not inventoried in this stop.
+- **Recorded-quad check of the transforms:** see above.
+- **Coverage:** the sweep covers the front section, composite arm (several swing values, staff, bow), robe, sitting, sleeping, mounts 17/23/45/52/54/55, and body and leg rows 3, 7, 12, 5. It does not cover the dye shaders (7g) or the pets and lights that depend on the world state.
+- **Vanilla throw:** the `acc2` state (Angel Wings) throws `NullReferenceException` in `ApplyEquipFunctionalCSharp` during vanilla's setup. The state is not counted; the throw is vanilla's, and it is recorded in the sweep log.
+
+## Handoff (after 7e1, closed)
+
+**Done and checked:** the whole of 7e1 except the leftovers above: 303 of 303 drawn probe states PASS, the two runs identical, the flag-off snapshot identical, the tests and the NPC, projectile and BG gates as listed.
+
+**Commits:** `91fb314` (items 1-3: colours, sitting and sleeping, `ItemLocation`, mounts, transforms; the probe and status) and `7a5ea6f` (item 4: the wider probe states and the status). The items 1-3 commit holds the colours, the sitting and mount code and the transform code together because the probe and checker edits are shared; it is not split by item.
+
+**Open for 7e (the next stop, with a go-ahead):** 7e2 (the snapshot for the player draw), then 7e3-7e5 (the body and the arms and the legs), by the plan's table. The leftovers above belong to the 7e stops that touch them: the buff colours and the `Unported` colour branches before the probe states that take them, and the dust and gore fill before the layers that add them.
+
+**Open for the user:** nothing decided here. The `Unported` colour branches and the buff colours are a port decision only if a state needs them; no user decision is pending.
 
