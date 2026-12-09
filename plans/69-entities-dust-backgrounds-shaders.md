@@ -6018,13 +6018,18 @@ Part D (the sky markers in the BG draws and the client `TRS_BG=1` wiring) is not
   by `tools/rewriter`, 1 edit). Runs: `a1` and `a2` byte-identical (cmp), `a3` after the frame-field fix.
 * **Gate** (`amb_sweep_check`, `tools/bg-sweep-status.json` key `7f7a_ambient`): ambient sky states PASS 72/72, ticks PASS
   2160/2160, entities checked 10530, fields checked 226620, fields not modelled 0, mismatches 0.
-* **Existing gates**: `cargo test --release -q -p trs_present` 231 passed. The flag-off BG sweep rerun (`p20` against `p19`) is
-  pending: it was not finished when this commit was made, and its result goes in a later commit. The rewriter change touches only `AmbientSky.CommonDraw`, which the BG sweep does not
+* **Existing gates**: `cargo test --release -q -p trs_present` 231 passed. The flag-off BG sweep rerun (`p20` against `p19`): the draw record
+  (`bg-draw-record-p20.jsonl`) is byte-identical to p19; the sweep log is identical except the assembly GUID in the first line
+  and the per-slice `[sweep] LoadTextures stopped` line (the probe was rebuilt; the GUID changes per build). The rewriter change touches only `AmbientSky.CommonDraw`, which the BG sweep does not
   activate (the BG probe registers only Martian).
 
 Open, not decided here: the probe's ambient entity draws use the `SkyEntity.Draw` depth scales as vanilla (pixie and
 gastropod -0.1, seagull -1.5, default 3.0); the `ColorOfTheSkies` and the atmosphere fade come from the probe's fixed inputs,
 so the real `Main` values are checked in part D only.
+
+## 7f7a flag-off rerun (2026-12-09)
+
+The BG draw sweep with the rebuilt probe (`p20`) equals `p19` (draw record byte-identical; sweep log identical except the assembly GUID line). Flag-off output is unchanged by parts A-C.
 
 ## Handoff (after 7f7a)
 
