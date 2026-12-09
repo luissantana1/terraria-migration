@@ -106,7 +106,7 @@ fn main() {
 // runs six processes) and restart at each slice start.
 
 use trs_present::bg_state::{animate_backgrounds, draw_background_state, draw_bg_state, get_preferred_bg_style, BgState, BgWorld, DesertSets, Screen, Scene};
-use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, UNPORTED_HALLOW_BLOCK};
+use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, underworld_flash_overlay};
 use trs_present::bg_layers::{draw_background_layers, DrawCtx, LayerEnv};
 use trs_present::bg_draw::{self, digest, BgDraw, BgLightEnv, UnderworldEnv};
 
@@ -515,22 +515,9 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
         let in_draw_scope = DRAW_SCOPE.contains(&depth.as_str());
         let mut state_draw_ok = true;
         let mut state_draw_ticks = [0usize; 2];
-        // Plan 69 (7f4a): the surface scope, from vanilla's own state lines (every tick): the hallow block (HolyTileCount > 0)
-        // and the front layers other than the forest (0, 10, 11, 12) and the overlay-only layer 4 are biome draws (7f4b).
-        let surf_reason: Option<String> = vanilla.iter().filter(|t| &t.label == label).find_map(|t| {
-            let holy: i32 = surf_map.get(&(label.clone(), t.tick)).map_or(0, |v| v.3);
-            if holy > 0 {
-                return Some("hallow block (7f4b)".to_string());
-            }
-            let alpha: Vec<f32> = t.fields.get("bgAlphaFrontLayer")?.split(',').map(|x| x.parse().unwrap()).collect();
-            for (l, a) in alpha.iter().enumerate() {
-                let forest_or_overlay = matches!(l, 0 | 4 | 10 | 11 | 12);
-                if *a > 0.0 && !forest_or_overlay {
-                    return Some(format!("front layer {l} biome draw (7f4b)"));
-                }
-            }
-            None
-        });
+        // Plan 69 (7f4b): every zone set is in the surface scope: the biome draws and the hallow block are ported, so no
+        // state is skipped (the 7f4a skip rules are gone). A state whose draws differ is listed below as a FAIL.
+        let surf_reason: Option<String> = None;
         let mut state_surf_ok = true;
         let mut state_surf_ticks = [0usize; 2];
         for van in vanilla.iter().filter(|t| &t.label == label) {
@@ -549,6 +536,8 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             draw_bg_state(&mut st, &w, &scene, &screen);
             let mut surf_draws: Vec<BgDraw> = Vec::new();
             let surf_mask = draw_surface_bg(&st, &mut geo, &env, &ids, &mut rand, &mut surf_draws);
+            // DrawUnderworldBackground's overlay (area 12) is a DrawSurfaceBG* draw too (in the surface digest).
+            underworld_flash_overlay(&env, &mut surf_draws);
             // The surface values (the `[bg-surface]` line) against the port.
             let mut surf_ok = true;
             for name in SURFACE_FIELDS.iter() {

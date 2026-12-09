@@ -22,7 +22,7 @@ use trs_assets::{AssetRoot, Texture};
 use trs_present::bg_draw::{self, BgDraw, BgLightEnv, Dst, Sheet, UnderworldEnv};
 use trs_present::bg_layers::{draw_background_layers, DrawCtx, LayerEnv};
 use trs_present::bg_state::{self, BgState, BgWorld, DesertSets, Scene, Screen};
-use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, SheetSizes, SurfaceEnv, SurfaceGeo, SurfaceIds};
+use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, underworld_flash_overlay, SheetSizes, SurfaceEnv, SurfaceGeo, SurfaceIds};
 use trs_present::bg_world::WorldBgIds;
 use terraria_rs::sim::snapshot::{
     Snapshot, SNAP_PLAYER, SNAP_STATUS_ZONE_CORRUPT, SNAP_STATUS_ZONE_CRIMSON, SNAP_STATUS_ZONE_DESERT, SNAP_STATUS_ZONE_HALLOW,
@@ -280,8 +280,8 @@ pub struct Background {
     pub preferred_style: i32,
     /// The last tick's sprite draws (7f4a): the surface draws, then the underworld layers, then the DrawBackground layers.
     pub draws: Vec<BgDraw>,
-    /// The last tick's `draw_surface_bg` mask of biome layers not ported yet (7f4b, the hallow block): 0 on the forest and
-    /// beach surfaces.
+    /// The last tick's `draw_surface_bg` mask of biome layers not ported yet. Since 7f4b every surface style draws, so
+    /// this is 0 (the sky calls and the cloud sprites, 7f5 and 7f7, are not in the surface draw).
     pub surface_unported: u32,
     /// `Images/Underworld_<n>` sizes, by n (`SheetSizes` of the underworld sheets).
     uw_sizes: Vec<(i32, i32)>,
@@ -444,6 +444,8 @@ impl Background {
             zoom: 1.0,
         };
         bg_draw::draw_underworld_background(&uw, &mut self.draws);
+        // DrawSurfaceBG_DrawChangeOverlay(12) closes DrawUnderworldBackground (7f4b; flash 0 on the client until its flash exists).
+        underworld_flash_overlay(&env, &mut self.draws);
         // Lighting.GlobalBrightness during the layers: the first-line value (DrawBackground 53935-53936).
         let num4 = ((tl[1] - (w.world_surface as f32) * 16.0) / 300.0).clamp(0.0, 1.0);
         let gb = gb_prev * (1.0 - num4) + num4;

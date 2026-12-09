@@ -1220,6 +1220,10 @@ internal sealed class DrawProbeGame : Main
 							// Plan 69 (7f3): the magma frame the layers read (Main.Draw advances it once per drawn frame; the sweep sets it), and
 							// the draw record of this tick: DrawBG (its underworld layers) and DrawBackground are both in it.
 							magmaBGFrame = (sn + k) % 3;
+							// Plan 69 (7f4b): a nonzero GameUpdateCount (the animated sheets' frames: GetBackgroundCounter reads it) and a
+							// varying change-overlay flash per area (BackgroundChangeFlashInfo's private _flashPower), set per state and tick.
+							SetBgUpdateCount((uint)(sn * 37 + k * 11 + 1));
+							SetBgFlash(sn, k);
 							DrawRecorder.Suspend = k != 0;
 							if (k == 0) DrawRecorder.Mark("bg " + label + " t=" + k);
 							try
@@ -1270,6 +1274,20 @@ internal sealed class DrawProbeGame : Main
 		t.active((x * 5 + y * 11) % 6 == 0);
 		t.type = 1;
 		t.wall = (ushort)((x + y) % 3 == 0 ? 1 : 0);
+	}
+
+	// Plan 69 (7f4b): the counter and the flash are set through their private backing fields (the probe is not Main's own code).
+	private static void SetBgUpdateCount(uint value)
+	{
+		FieldInfo fi = typeof(Main).GetField("_gameUpdateCount", BindingFlags.NonPublic | BindingFlags.Static);
+		fi.SetValue(null, value);
+	}
+
+	private static void SetBgFlash(int sn, int k)
+	{
+		FieldInfo fi = typeof(BackgroundChangeFlashInfo).GetField("_flashPower", BindingFlags.NonPublic | BindingFlags.Instance);
+		float[] arr = (float[])fi.GetValue(WorldGen.BackgroundsCache);
+		for (int i = 0; i < arr.Length; i++) arr[i] = ((sn + 3 * i + k) % 6) / 5f;
 	}
 
 	private static void SetBgBacking(object o, string name, int value)

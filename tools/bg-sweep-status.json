@@ -1,13 +1,13 @@
 {
- "step": "7f4a (surface draws: DrawSurfaceBG's sprite draws for the forest/beach surface; the draw digest of 7f3 unchanged; 7f1b-layers state fields unchanged)",
+ "step": "7f4b (surface draws, part 2: the biome surfaces, the hallow block, DrawUnderworldBackground's area-12 overlay; the 7f3 digest and the 7f4a surface digest keep their meaning; 7f1b-geo state unchanged)",
  "date": "2026-12-08",
- "probe": "csharp/spike/headless/DrawRecordProbe.cs ProbeBgSweepAll (BG_SWEEP_ALL=1, DRAW_RECORD set by run-bg-draw-probe.sh); 7f4a adds the [bg-surf] line (the surface digest and its inputs) and the MagicPixel name; the rewriter's draw-record scope adds DrawSurfaceBG and DrawSurfaceBG_*",
+ "probe": "csharp/spike/headless/DrawRecordProbe.cs ProbeBgSweepAll (BG_SWEEP_ALL=1, DRAW_RECORD set by run-bg-draw-probe.sh). 7f4b sets GameUpdateCount per state and tick (sn*37 + k*11 + 1) and the change overlay's flash per area ((sn + 3i + k) % 6 / 5) through private fields; [bg-state] lines unchanged",
  "runs": {
-  "V1": "p9",
-  "V2": "p10",
+  "V1": "p11",
+  "V2": "p12",
   "run_folder": "reports/tmp-7c/probe-bg (gitignored)",
   "slices": 6,
-  "note": "p9 and p10 sweep logs and the draw records are byte-identical; the state lines equal the p6 baseline and the p7 draw run; the [bg-draws] digests equal p7's"
+  "note": "p11 and p12 sweep logs and draw records are byte-identical (cmp); the [bg-state] lines (24,000) equal the p9 run (the 7f4a baseline)"
  },
  "states": 600,
  "ticks_per_state": 40,
@@ -42,65 +42,58 @@
   }
  },
  "surface_draw": {
-  "line": "surface draw PASS 120/120 in scope",
-  "states_pass": 120,
+  "line": "surface draw PASS 600/600 in scope",
+  "states_pass": 600,
   "states_fail": 0,
-  "skipped": 480,
-  "skip_reasons": {
-   "front layer 1 biome draw (7f4b)": 60,
-   "front layer 2 biome draw (7f4b)": 120,
-   "front layer 3 biome draw (7f4b)": 60,
-   "front layer 7 biome draw (7f4b)": 60,
-   "front layer 8 biome draw (7f4b)": 60,
-   "front layer 9 biome draw (7f4b)": 60,
-   "hallow block (7f4b)": 60
-  },
+  "skipped": 0,
+  "skip_reasons": {},
   "cavern": {
-   "states_pass": 24,
+   "states_pass": 120,
    "states_fail": 0,
-   "ticks_pass": 960,
+   "ticks_pass": 4800,
    "ticks_fail": 0
   },
   "space": {
-   "states_pass": 24,
+   "states_pass": 120,
    "states_fail": 0,
-   "ticks_pass": 960,
+   "ticks_pass": 4800,
    "ticks_fail": 0
   },
   "surface": {
-   "states_pass": 24,
+   "states_pass": 120,
    "states_fail": 0,
-   "ticks_pass": 960,
+   "ticks_pass": 4800,
    "ticks_fail": 0
   },
   "underground": {
-   "states_pass": 24,
+   "states_pass": 120,
    "states_fail": 0,
-   "ticks_pass": 960,
+   "ticks_pass": 4800,
    "ticks_fail": 0
   },
   "underworld": {
-   "states_pass": 24,
+   "states_pass": 120,
    "states_fail": 0,
-   "ticks_pass": 960,
+   "ticks_pass": 4800,
    "ticks_fail": 0
   }
  },
- "surface_draw_scope": "forest and beach surface states (front layers only 0, 4, 10, 11, 12 active; HolyTileCount 0): 120 of 600 states, 4,800 ticks; 480 states skipped with their reason (biome draws of 7f4b: corruption, desert, undergroundDesert, jungle, snow, crimson, mushroom, hallow block)",
+ "surface_draw_scope": "all 600 states (10 zone sets x 5 depths x 4 times x 3 columns): the forest, beach and every 7f4b biome surface (corruption, desert, undergroundDesert, jungle, snow, crimson, mushroom, glowshroom, hallow incl. the hallow block); the underworld's area-12 overlay (DrawUnderworldBackground) is in the surface digest",
  "surface_pass": 600,
  "port_states_pass": 600,
- "port": "rust/crates/trs_present/src/bg_surface.rs (draw_surface_bg, back mountains, forest, cloud backgrounds, change overlay, fog; the draws go to a Vec<BgDraw>), bg_draw.rs (Sheet::MagicPixel, sprite_full), bg_layers.rs, bg_sweep_check.rs (--port)",
+ "port": "rust/crates/trs_present/src/bg_surface.rs (draw_surface_bg: all biome layers, hallow_block, underworld_flash_overlay), bg_draw.rs, bg_layers.rs, bg_sweep_check.rs (--port)",
  "not_drawn": [
-  "biome surface layers (7f4b): corruption, desert, good/evil desert, jungle, hallow, snow, crimson, mushroom; the hallow block (HolyTileCount > 0)",
-  "cloud sprites (DrawClouds_Closest, _Closer, _Distant, DrawCloud: Cloud.cs, 7f5), the sky calls (SkyManager.DrawToDepth / DrawRemainingDepth, HorizonRenderer), DrawSurfaceBG's sky calls",
+  "cloud sprites (DrawClouds_Closest, _Closer, _Distant, DrawCloud: Cloud.cs, 7f5)",
+  "the sky calls (SkyManager.DrawToDepth / DrawRemainingDepth, HorizonRenderer): not in the probe's record (only Martian is registered and inactive); 7f5/7f7a",
   "OldDrawBackground (BackgroundEnabled false)"
  ],
- "lit_sweep": "not run (see plan 69, 7f4a status: the surface draws read no light; the 7f3 lit paths need a vanilla light dump, a separate step)",
+ "lit_sweep": "not run (the surface draws read no light; the 7f3 lit paths need a vanilla light dump, a separate step)",
  "stand_ins_client": [
-  "GetBackgroundCounter (the animated sheets' frame) = the client's tick count; vanilla GameUpdateCount",
-  "ColorOfTheSkies = the view's SetBackColor output, without the atmosphere fade (UpdateAtmosphereTransparencyToSkyColor is not fed to the view)",
-  "BackgroundChangeFlash power = 0 (the client has no BackgroundsCache)",
-  "SceneMetrics.HolyTileCount = the client's scene scan (stand-in, 7f2 open)"
+  "GetBackgroundCounter = the client's tick count; vanilla GameUpdateCount",
+  "ColorOfTheSkies = SetBackColor's output without the atmosphere fade (UpdateAtmosphereTransparencyToSkyColor is not fed to the view)",
+  "BackgroundChangeFlash power = 0 (the client has no BackgroundChangeFlashInfo)",
+  "SceneMetrics.HolyTileCount = the client's scene scan (stand-in, 7f2 open)",
+  "treeBGSet/mushroomBG/etc. from the world's setBG ids (7f2)"
  ],
  "surface_fields": [
   "bgTopY",
