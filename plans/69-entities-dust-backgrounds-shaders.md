@@ -6700,3 +6700,24 @@ path); (2) a probe state with a shoe equipped, to verify `14_Shoes`; (3) a probe
 
 - Start at DrawPlayer_21_Head: port TheFace first (checker per quad), then the generic armour and hair chain, then the special heads one at a time, marking each not-yet-ported head as unported so its states are not comparable rather than failing.
 - Snapshot additions likely needed for the special heads: miscCounter (already in BodyRaw), babyBird, rabbitOrderFrame, hat stack counts, and mount.Frame (v16).
+
+## 7e4 slices (2026-12-09)
+
+Decided (user, 2026-12-09: "Plan smaller slices then"): the rest of 7e4 (`DrawPlayer_21_Head` is 3226 record quads, ~580 vanilla lines, ~20 special heads) is cut into slices, each one Haiku run with its own per-quad check against the record, its own commit, and a verification by the coordinator. A slice that Haiku ends twice without code is rerun on Sonnet (that slice only). No stop between slices; the stop is at the end of 7e4, before 7e5. A special head not yet ported is marked unported (its states "not comparable"), never FAIL, never counted as PASS.
+
+| Slice | What | Check |
+|---|---|---|
+| 7e4-a | The face and eyelids in `DrawPlayer_21_Head` (`TheFace`, `Players[skin,15]`, eye frame, `mountDrawsEyelid`), plus the helmet-offset reuse | the face quads of the 21_Head record, per state |
+| 7e4-b | The hair chain: `fullHair` armour and hair, `hatHair` alt hair, no-helmet hair front with `PreventHairDraw` | hair quads of 21_Head, per state |
+| 7e4-c | Generic head armour (the plain helmet draw and its glow masks); every special head still unported | armour quads of 21_Head for the non-special heads |
+| 7e4-d0 | Snapshot v16: the inputs the special heads read and the snapshot lacks (`babyBird`, `rabbitOrderFrame`, hat-stack counts for `GetHatStacks`, `mount.Frame`, `mountHandlesHeadDraw`, `mountDrawsEyelid`, `Main.GlobalTimeWrappedHourly` if it is not a client clock: if it is, it is the user's decision, list it) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; round trip |
+| 7e4-d1 | Special heads, group 1: the flag heads 14, 56, 114, 158, 69, 180 | per quad |
+| 7e4-d2 | Special heads, group 2: 270, 282, 259, 13, 265 | per quad |
+| 7e4-d3 | Special heads, group 3: 205, 214, 137, 288, 292, 109, 211 | per quad |
+| 7e4-d4 | Special heads, group 4: the TV head 309 (`DrawPlayer_Head_GetTVScreen`) and 273 (`Main.rand`: the client's own stream, VALIDATION_RULES row) | per quad |
+| 7e4-e | Probe states for face accessories, Chippy's headband and Magiluminescence (vanilla side twice, cmp, earlier counts hold), then `22_FaceAcc`, `21_Headband` and `21_1` | per quad |
+| 7e4-f | Head 269's front shoulder (clears head270's NC) and the head glows | per quad; head270 PASS |
+| 7e4-g | The head-only draws: `PlayerDrawHeadLayers`, `PlayerDrawHeadSet` (map and chat heads) | probe record of a head-only draw, or listed as unchecked with the reason |
+| 7e4-h | Client wiring of the head layers behind `TRS_PLAYERS=1` (flag off unchanged); the per-quad client check of `body_quads` against the record if it can be done headless | tests; flag-off snapshot identical |
+
+Cut adjustments: none from the vanilla code yet; slice 7e4-d is split into d0 (the inputs) and d1-d4 (the heads in groups). Every slice keeps: the NPC, projectile and background gates, the tests, the flag-off snapshot identical, and the earlier player counts (body 611 PASS, 0 FAIL, 6 not comparable at the start of the slices).
