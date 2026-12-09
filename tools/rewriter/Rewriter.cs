@@ -3637,6 +3637,8 @@ internal static class Program
 		// plan 69, 7f5 (Main.cs 64225-64553): the sun and moon (`DrawSunAndMoon`) and the stars (`DrawStarsInBackground`, `DrawStar`).
 		// The clouds draw through `HorizonRenderer` (not Main's sprite draws), so they are not in this set.
 		|| name == "DrawSunAndMoon" || name == "DrawStarsInBackground" || name == "DrawStar"
+		// plan 69, 7f6 (Main.cs 39833-39857): the rain draw, `DrawRain` (its Rain.Update runs inside the loop; Rain.cs as pristine).
+		|| name == "DrawRain"
 		// plan 69, 7f4a (Main.cs 60628-62868): `DrawSurfaceBG` and its `DrawSurfaceBG_*` helpers (the back mountains, the forest
 		// layers, the biome layers, the change overlay). Their sprite draws go to the surface digest in DrawRecorder (`[bg-surf]`).
 		// The cloud sprites (`DrawClouds_*`, `DrawCloud`), `SkyManager` and `HorizonRenderer` are not in this scope (7f5, 7f7).

@@ -22,6 +22,8 @@ pub enum Sheet {
     MagicPixel,
     /// The sun, moon and star sheets (7f5, `bg_sky`).
     Sky(SkySheet),
+    /// `TextureAssets.Rain` (the rain drop sheet, 7f6, `bg_weather`).
+    Rain,
 }
 
 impl Sheet {
@@ -33,6 +35,7 @@ impl Sheet {
             Sheet::BlackTile => "Images/BlackTile".to_string(),
             Sheet::MagicPixel => "Images/MagicPixel".to_string(),
             Sheet::Sky(k) => k.name(),
+            Sheet::Rain => "Images/Rain".to_string(),
         }
     }
 }

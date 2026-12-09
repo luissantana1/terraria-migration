@@ -24,6 +24,7 @@ pub mod bg_offsets_table;
 pub mod bg_state;
 pub mod bg_sky;
 pub mod bg_surface;
+pub mod bg_weather;
 pub mod bg_world;
 pub mod cantalk;
 pub mod npc_cantalk;

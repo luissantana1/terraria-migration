@@ -5006,7 +5006,7 @@ the sprite parts and lists the shader parts.
 | 7f4a | **7f4a done** ("7f4a status", 2026-12-08). **Surface, part 1.** `DrawSurfaceBG` itself, the back mountains, the forest, `GetLayerYOffset`, `GetBackgroundRect` | ~0.9k | ~0.9k | as 7f3, the forest/default surface states |
 | 7f4b | **7f4b done** ("7f4b status", 2026-12-08). **Surface, part 2.** The biome surfaces: mushroom, crimson, corruption, hallow, snow, jungle, desert, good/evil desert, ocean and the rest | ~1.1k | ~1.1k | as 7f3, every surface style |
 | 7f5 | **Sun, moon, stars and clouds.** `DrawSunAndMoon`, `DrawStarsInBackground`, `Star.cs` (the stars' twinkle and falling stars), `Cloud.cs` and the cloud update | ~1.1k | ~1.2k | as 7f3, the day/night sweep; star and cloud state per tick. **Done 2026-12-08** (sky gate 600/600 on every scope; the cloud sprites are 7g1) |
-| 7f6 | **Weather.** `Rain.cs` and `DrawRain`, snow and blizzard visuals, the ambience (`GameContent/Ambience`) | ~0.7k | ~0.7k | as 7f3, rain/snow states |
+| 7f6 | **Weather.** `Rain.cs` and `DrawRain`, snow and blizzard visuals, the ambience (`GameContent/Ambience`). **Done 2026-12-09** (weather probe 33/33 on make, dust, draw and rain; the 7f1-7f5 gates unchanged; "7f6 status") | ~0.7k | ~0.7k | as 7f3, rain/snow states |
 | 7f7a | **Sky framework and the ambient sky.** `SkyManager`, `Filters`, `Overlays` as a **registry mods can add to** (§10 rule 4); `AmbientSky` (birds, butterflies, meteors, slimes, the other ambient entities) | ~2.3k | ~2.4k | as 7f3; the registry API documented |
 | 7f7b | **The event and boss skies.** Aurora, blizzard, lantern, Martian, Moon Lord, nebula, party, sandstorm, slime, solar, stardust, vortex: their sprite parts (shader passes listed for 7g) | ~2.7k | ~2.7k | as 7f3, a state per sky |
 | 7f8 | **Close-out.** `OldDrawBackground` (the backgrounds-off setting) and the credits-roll sky — or move them to the UI step (step 8): the user's call when 7f8 comes; the leftovers listed for 7g; the final Handoff | ~2.7k (if both) | 0-2.7k | sweep numbers; leftovers with reasons |
@@ -5935,3 +5935,57 @@ Files: `rust/crates/trs_present/src/bg_sky.rs` (new), `rust/crates/trs_present/s
 
 Commit: local only, explicit paths (the file list in "7f5 status"). No push.
 
+
+## 7f6 status (2026-12-09): weather, rain and snow, behind TRS_BG=1
+
+**Ported.** `Rain.cs` (`MakeRain`, `NewRain`, `Rain.Update` with the splash dust, `DrawRain`), `Main.snowing` (snow and
+blizzard dust) and `Sandstorm.EmitDust` (sandstorm dust, its weighted colour pick), in `trs_present::bg_weather` (new;
+`WxEnv` scalar inputs, `WxWorld: DustWorld` for the tile solidity and wall tests). The dust pool and `dust_water` table are the
+7b ones. Sheet `Images/Rain` added to `bg_draw`. The rewriter now also rewrites `DrawRain` (`tools/rewriter`, one edit in host/).
+
+**Checks.**
+- Weather probe (`WX_SWEEP=1`, `ProbeWeatherSweep` in `csharp/spike/headless/DrawRecordProbe.cs`, 33 states over 40 ticks, 1320
+  ticks; states: rain at three cloud alphas and three winds, jump and fall, under ground, zone off, snow, blizzard, sandstorm
+  at two severities and off, few and no sand). Checker `rust/crates/trs_present/examples/bg_weather_check.rs`.
+  Result: make 33/33, dust 33/33, draw 33/33, rain 33/33, all PASS. Zero vanilla throws.
+- Two vanilla runs (`reports/tmp-7c/probe-bg/wx-sweep-w1.log`, `wx-sweep-w2.log`): byte-identical.
+- Negative control: one corrupted dust digest in a copy of the log gives the expected FAIL.
+- Regression: `bg-draw-sweep-p19.log` (all 600 background states, six slices, new probe build): `[bg-]` lines byte-identical
+  to p17 (the only other difference is an assembly GUID inside an existing `LoadTextures` stack line). Gates: state 600/600,
+  draw 360/360, surface 600/600, sky 600/600 (all six sky checks).
+- Tests: `cargo test --release -q -p trs_present -p trs_client -p trs_world`: all binaries ok (33, 217, 50 passed; the
+  `bg_weather` unit tests are among the 217).
+- Flag off: the world snapshot cmp against `reports/tmp-7c/ws/base.png` identical. Flag on (`TRS_BG=1`): smoke run clean.
+- `tools/bg-sweep-status.json`: new `weather` block (states, ticks, throws, the four scope counts, coverage, negative control).
+- VALIDATION_RULES.md: a row under "Expected engine-design differences" (weather's client-stream draws; drops move once per tick).
+
+**Stand-ins on the client (`background.rs`, `weather_env`), named as 7f inputs:** desert sand tile count 0; sandstorm off;
+snow count from the scene scan; gfx quality 1.0; `any_danger` and deerclops false; player vy 0; camera scaled size at zoom 1;
+AllowRain always on; drops are spawned once per tick; the sweep's light is zero; the weighted pick uses a fixed seed
+(`WEIGHTED_SEED`, 20262210). Snapshot fields used: `raining`, wind, cloud alpha (v11/v12). No invented snapshot fields.
+
+**Not ported, and why:** `UpdateWeather` (the weather state machine; the sweep sets its outputs, the client has none of it yet),
+the ambience sounds (`Main.Ambience`: audio), `AmbienceServer` (the sky entities belong to 7f7a), `NewRainForced` (no caller
+in the sweep), `Dust.UpdateDust` (not wired: the dust layer of 7b owns it).
+
+**Open, not decided here:** `Math.Pow` last-bit risk when atmo is not 1 (the sweep uses 1; the Rust side matches on all 33
+states, a non-1 atmo has no vanilla run yet). Flag-on rain is not checked visually: the dry sample world has no rain, and the
+unit tests cover the spawn, fall and zone rules. The user's open decisions are untouched.
+
+**Files:** `rust/crates/trs_present/src/bg_weather.rs` (new), `rust/crates/trs_present/examples/bg_weather_check.rs` (new),
+`rust/crates/trs_present/src/bg_draw.rs`, `rust/crates/trs_present/src/lib.rs`, `rust/crates/trs_client/src/background.rs`,
+`rust/crates/trs_client/src/main.rs`, `csharp/spike/headless/DrawRecordProbe.cs`, `tools/rewriter/Rewriter.cs`,
+`tools/bg-sweep-status.json`, `VALIDATION_RULES.md`, this plan.
+
+## Handoff (after 7f6)
+
+7f6 is done for the sweep (weather 33/33 on every scope; the 7f1-7f5 gates unchanged on p19). Open for the next step:
+1. 7f7a (sky framework and the ambient sky): the sky registry and the ambient entities. `AmbienceServer` is its input.
+2. The weather state machine (`UpdateWeather`) is not on the client: the rain flag comes from the snapshot's `raining`. A
+   weather-state sweep is needed before any rain start/stop is claimed as ported.
+3. The client's weather stand-ins (listed in "7f6 status") are 7f or world-state inputs; the desert sand count and the
+   sandstorm flag need the scene scan.
+4. The `Math.Pow` non-1 atmo case needs a vanilla run with atmo ≠ 1 before it is a PASS.
+5. A visual check of flag-on rain belongs to the user's quiet-machine validation, not this step.
+
+Commit: local only, explicit paths (the file list in "7f6 status"). No push.

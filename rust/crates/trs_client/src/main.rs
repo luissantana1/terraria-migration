@@ -27,7 +27,7 @@
 //! - `TRS_GORE_EMITTER=x,y,type` a test emitter of gore at tile x,y, once a second (needs `TRS_DUST=1`)
 //! - `TRS_NPCS=1`                NPCs from the `TRS_SNAPSHOT_DUMP` rows: the ported types drawn (plan 69, 7c part 3), the rest as boxes
 //! - `TRS_PROJ=1`                projectiles from the `TRS_SNAPSHOT_DUMP` rows: the sweep's PASS types drawn (plan 69, 7d1), the rest as boxes
-//! - `TRS_BG=1`                 the background state machine ticked per client tick and drawn before the world (plan 69, 7f1c, 7f3)
+//! - `TRS_BG=1`                 the background state machine ticked per client tick and drawn before the world (plan 69, 7f1c, 7f3); the rain after the projectiles (7f6)
 //! - `TRS_NPCS_LOG=1`            with `TRS_NPCS=1`: one line per NPC drawn (slot, type, frame, screen box)
 //!
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
@@ -283,6 +283,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         engine.add_light(i, j, rgb);
                     }
                 }
+            }
+            // The rain (plan 69, 7f6, TRS_BG=1): vanilla's DrawRain comes after the items and before the gore and dust.
+            if let Some(b) = &mut bg {
+                b.draw_weather(v.zoom, &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
             }
             if let Some(fx) = &mut effects {
                 fx.front(v, (dw, dh), &mut content, &renderer, &mut sprites);

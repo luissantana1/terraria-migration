@@ -1,5 +1,5 @@
 {
- "step": "7f4b (surface draws, part 2: the biome surfaces, the hallow block, DrawUnderworldBackground's area-12 overlay; the 7f3 digest and the 7f4a surface digest keep their meaning; 7f1b-geo state unchanged) | 7f5 (sky: stars, sun/moon, clouds; the sky block below)",
+ "step": "7f4b (surface draws, part 2: the biome surfaces, the hallow block, DrawUnderworldBackground's area-12 overlay; the 7f3 digest and the 7f4a surface digest keep their meaning; 7f1b-geo state unchanged) | 7f5 (sky: stars, sun/moon, clouds; the sky block below) | 7f6 (weather: rain, snow and sandstorm dust, DrawRain; the weather block below)",
  "date": "2026-12-08",
  "probe": "csharp/spike/headless/DrawRecordProbe.cs ProbeBgSweepAll (BG_SWEEP_ALL=1, DRAW_RECORD set by run-bg-draw-probe.sh). 7f4b sets GameUpdateCount per state and tick (sn*37 + k*11 + 1) and the change overlay's flash per area ((sn + 3i + k) % 6 / 5) through private fields; [bg-state] lines unchanged",
  "runs": {
@@ -6160,5 +6160,52 @@
    "flag_off_world_snapshot_cmp": "reports/tmp-7c/ws/7f5.png cmp reports/tmp-7c/ws/base.png: equal",
    "flag_on_smoke": "12:00 and 00:00 renders both differ from flag off (noon: cmp differs, about 40k pixels by AE, mostly the bright upper sky; midnight: about 4.2k AE pixels). The noon sun is drawn (unit test noon_draw_list_contains_the_sun) but white on the white noon sky, so the crop shows no sun; the midnight difference is the moon and stars"
   }
+ },
+ "weather": {
+  "date": "2026-12-09",
+  "probe": "csharp/spike/headless/DrawRecordProbe.cs ProbeWeatherSweep (WX_SWEEP=1; run folder reports/tmp-7c/probe-bg, script reports/tmp-7c/bin/run-wx-probe.sh). Separate from the 600 background states: 33 weather states x 40 ticks; [wx-] lines",
+  "runs": {
+   "W1": "w1",
+   "W2": "w2",
+   "run_folder": "reports/tmp-7c/probe-bg (gitignored)",
+   "note": "w1 and w2 logs byte-identical (cmp)"
+  },
+  "states": 33,
+  "ticks_per_state": 40,
+  "ticks": 1320,
+  "throws": 0,
+  "scopes": {
+   "make": {
+    "line": "weather make PASS 33/33",
+    "states_pass": 33,
+    "states_fail": 0,
+    "what": "active rain after Rain.MakeRain"
+   },
+   "dust": {
+    "line": "weather dust PASS 33/33",
+    "states_pass": 33,
+    "states_fail": 0,
+    "what": "active dust after Main.snowing and Sandstorm.EmitDust"
+   },
+   "draw": {
+    "line": "weather draw PASS 33/33",
+    "states_pass": 33,
+    "states_fail": 0,
+    "what": "DrawRain draws (count and digest)"
+   },
+   "rain": {
+    "line": "weather rain PASS 33/33",
+    "states_pass": 33,
+    "states_fail": 0,
+    "what": "active rain after DrawRain (the drops' update)"
+   }
+  },
+  "coverage": {
+   "max_rain_drops": 155,
+   "max_snow_dust": 15,
+   "max_sand_dust": 422,
+   "max_blizzard_drops": 136
+  },
+  "negative_control": "one dust digest corrupted in a copy of the log: FAIL reported for that state (checked)"
  }
 }

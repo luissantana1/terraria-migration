@@ -190,6 +190,7 @@ internal sealed class DrawProbeGame : Main
 			else if (Environment.GetEnvironmentVariable("NPC_SWEEP_ALL") != null) ProbeNpcSweepAll();
 			else if (Environment.GetEnvironmentVariable("PROJ_SWEEP_ALL") != null) ProbeProjSweepAll();
 			else if (Environment.GetEnvironmentVariable("BG_SWEEP_ALL") != null) ProbeBgSweepAll();
+			else if (Environment.GetEnvironmentVariable("WX_SWEEP") != null) ProbeWeatherSweep();
 			else if (Environment.GetEnvironmentVariable("HEADER_DUMP") != null) ProbeHeaderDump();
 			else Probe();
 			Console.WriteLine("[draw-probe] done");
@@ -1305,6 +1306,275 @@ internal sealed class DrawProbeGame : Main
 						}
 					}
 		Console.WriteLine("[sweep] bg states " + stateNo + " ticks " + (stateNo * ticks) + " throws " + bgThrowCount);
+	}
+
+	// Plan 69 (7f6): the weather of the native client, vanilla's own calls per weather state and tick (WX_SWEEP=1; WX_FROM and
+	// WX_TO slice the states). DoUpdate: Rain.MakeRain when FocusHelper.AllowRain and cloudAlpha > 0 (Main.cs 17414-17417);
+	// then, in the netMode != 2 block, Main.snowing and Sandstorm.EmitDust (17426-17441). DoDraw: DrawRain (Main.cs 63647 and
+	// 58278; its Rain.Update runs inside it). Not called by the probe: Main.UpdateWeather, Main.Ambience (sounds), Dust.UpdateDust
+	// (so Main.snowDust and Dust.SandStormCount stay at the state's value). Each state seeds Main.rand with 20262209 + sn and clears
+	// the rain and dust arrays. The tile grid is BgPattern over x < 800 and rows (depth - 60) .. (depth + 80).
+	// Lines: [wx-const] (the constants), [wx-in] (the state's inputs), [wx-make] (the active rain after MakeRain), [wx-dust] (the
+	// active dust after snowing and EmitDust), [wx-draw] (the DrawRain draws: count and digest), [wx-rain] (the active rain after
+	// DrawRain), [wx-throw] (a call that threw), and [wx-sweep] at the end.
+	private sealed class WxState
+	{
+		public string Label;
+		public int Depth;
+		public int Col;
+		public float Ca;
+		public bool Raining;
+		public float Wind;
+		public int Snow;
+		public bool ZoneRain;
+		public bool Surface;
+		public bool Happening;
+		public float Sev;
+		public int DesertSand;
+		public float PVelX;
+		public float PVelY;
+	}
+
+	private static List<WxState> WxStates()
+	{
+		var list = new List<WxState>();
+		float[] winds = { 0f, 0.6f, -0.9f };
+		int[] cas = { 20, 50, 100 };
+		foreach (int c in cas)
+			foreach (float w in winds)
+				list.Add(new WxState { Label = "rain.surf.c" + c + ".w" + (int)(w * 10), Depth = 150, Col = 320, Ca = c / 100f, Raining = true, Wind = w, ZoneRain = true, Surface = true });
+		list.Add(new WxState { Label = "rain.surf.jump.c50", Depth = 150, Col = 320, Ca = 0.5f, Raining = true, Wind = 0.3f, ZoneRain = true, Surface = true, PVelX = 3f, PVelY = -4f });
+		list.Add(new WxState { Label = "rain.surf.fall.c50", Depth = 150, Col = 600, Ca = 0.5f, Raining = true, Wind = -0.3f, ZoneRain = true, Surface = true, PVelX = -2f, PVelY = 2.5f });
+		list.Add(new WxState { Label = "rain.under.c100", Depth = 200, Col = 320, Ca = 1f, Raining = true, Wind = 0f, ZoneRain = true, Surface = false });
+		list.Add(new WxState { Label = "rain.zoneoff.c50", Depth = 150, Col = 150, Ca = 0.5f, Raining = false, Wind = 0.6f, ZoneRain = false, Surface = true });
+		foreach (int c in new[] { 0, 30, 80 })
+			foreach (float w in winds)
+				list.Add(new WxState { Label = "snow.surf.c" + c + ".w" + (int)(w * 10), Depth = 150, Col = 150, Ca = c / 100f, Raining = false, Wind = w, Snow = 500, Surface = true });
+		list.Add(new WxState { Label = "blizzard.c90.w8", Depth = 150, Col = 320, Ca = 0.9f, Raining = true, Wind = 0.8f, Snow = 500, ZoneRain = true, Surface = true });
+		list.Add(new WxState { Label = "blizzard.c90.wm9", Depth = 150, Col = 600, Ca = 0.9f, Raining = true, Wind = -0.9f, Snow = 500, ZoneRain = true, Surface = true });
+		foreach (float sev in new[] { 0.2f, 0.9f })
+			foreach (float w in new[] { 0.8f, -0.8f, 0.5f })
+				list.Add(new WxState { Label = "sand.surf.s" + (int)(sev * 10) + ".w" + (int)(w * 10), Depth = 150, Col = 320, Ca = 0f, Raining = false, Wind = w, Happening = true, Sev = sev, DesertSand = 500, Surface = true });
+		list.Add(new WxState { Label = "sand.off.w8", Depth = 150, Col = 320, Ca = 0f, Raining = false, Wind = 0.8f, Happening = false, Sev = 0.5f, DesertSand = 500, Surface = true });
+		list.Add(new WxState { Label = "sand.few.w8", Depth = 150, Col = 320, Ca = 0f, Raining = false, Wind = 0.8f, Happening = true, Sev = 0.5f, DesertSand = 50, Surface = true });
+		list.Add(new WxState { Label = "dry.surf", Depth = 150, Col = 320, Ca = 0f, Raining = false, Wind = 0f, Surface = true });
+		return list;
+	}
+
+	private static ulong WxHashRain()
+	{
+		ulong h = 14695981039346656037UL;
+		int n = 0;
+		for (int i = 0; i < maxRain; i++)
+		{
+			Rain r = rain[i];
+			if (r == null || !r.active) continue;
+			n++;
+			h = FnvWord(h, (uint)i);
+			h = FnvWord(h, r.type);
+			h = FnvWord(h, (uint)BitConverter.SingleToInt32Bits(r.position.X));
+			h = FnvWord(h, (uint)BitConverter.SingleToInt32Bits(r.position.Y));
+			h = FnvWord(h, (uint)BitConverter.SingleToInt32Bits(r.velocity.X));
+			h = FnvWord(h, (uint)BitConverter.SingleToInt32Bits(r.velocity.Y));
+			h = FnvWord(h, (uint)BitConverter.SingleToInt32Bits(r.scale));
+			h = FnvWord(h, (uint)BitConverter.SingleToInt32Bits(r.rotation));
+			h = FnvWord(h, (uint)r.alpha);
+		}
+		WxCount = n;
+		return h;
+	}
+
+	private static int WxCount;
+
+	private static ulong WxHashDust(out int count)
+	{
+		ulong h = 14695981039346656037UL;
+		int n = 0;
+		for (int i = 0; i < 6000; i++)
+		{
+			Dust d = dust[i];
+			if (d == null || !d.active) continue;
+			n++;
+			h = FnvWord(h, (uint)i);
+			h = FnvWord(h, (uint)d.type);
+			h = FnvWord(h, (uint)BitConverter.SingleToInt32Bits(d.position.X));
+			h = FnvWord(h, (uint)BitConverter.SingleToInt32Bits(d.position.Y));
+			h = FnvWord(h, (uint)BitConverter.SingleToInt32Bits(d.velocity.X));
+			h = FnvWord(h, (uint)BitConverter.SingleToInt32Bits(d.velocity.Y));
+			h = FnvWord(h, (uint)BitConverter.SingleToInt32Bits(d.fadeIn));
+			h = FnvWord(h, d.noGravity ? 1u : 0u);
+			h = FnvWord(h, (uint)BitConverter.SingleToInt32Bits(d.scale));
+			h = FnvWord(h, (uint)BitConverter.SingleToInt32Bits(d.rotation));
+			h = FnvWord(h, d.noLight ? 1u : 0u);
+			h = FnvWord(h, d.noLightEmittance ? 1u : 0u);
+			h = FnvWord(h, d.fullBright ? 1u : 0u);
+			h = FnvWord(h, d.color.R);
+			h = FnvWord(h, d.color.G);
+			h = FnvWord(h, d.color.B);
+			h = FnvWord(h, d.color.A);
+			h = FnvWord(h, (uint)d.alpha);
+			h = FnvWord(h, (uint)d.frame.X);
+			h = FnvWord(h, (uint)d.frame.Y);
+			h = FnvWord(h, (uint)d.frame.Width);
+			h = FnvWord(h, (uint)d.frame.Height);
+			h = FnvWord(h, d.firstFrame ? 1u : 0u);
+		}
+		count = n;
+		return h;
+	}
+
+	private static void WxThrow(string label, int tick, string where, Exception e)
+	{
+		Exception inner = e.InnerException ?? e;
+		Console.WriteLine("[wx-throw] " + label + " t=" + tick + " " + where + " " + inner.GetType().Name + " at " + inner.StackTrace.Split('\n')[0].Trim());
+		wxThrowCount++;
+	}
+
+	private static int wxThrowCount;
+
+	private void ProbeWeatherSweep()
+	{
+		const int ticks = 40;
+		ignoreErrors = false;
+		gameMenu = false;
+		gamePaused = false;
+		netMode = 0;
+		FocusHelper.IsSelectedApplication = true;
+		screenWidth = 800;
+		screenHeight = 600;
+		worldSurface = 150.0;
+		rockLayer = 230.0;
+		for (int i = 0; i < player.Length; i++) if (player[i] == null) player[i] = new Player();
+		if (waterfallManager == null) waterfallManager = new WaterfallManager();
+		Lighting.Initialize();
+		// The tile tables the collisions read (tileSolid, tileSolidTop, ...: Main.cs 6946-8579, set at Main.Initialize). Without them
+		// the probe's dirt (type 1) is not solid. Pure table fills.
+		try { typeof(Main).GetMethod("Initialize_TileAndNPCData2", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null); }
+		catch (Exception e) { Console.WriteLine("[wx-tiles] " + (e.InnerException ?? e).GetType().Name); }
+		Console.WriteLine("[wx-tiles] tileSolid[1]=" + Main.tileSolid[1] + " tileSolidTop[1]=" + Main.tileSolidTop[1]);
+		for (int x = 0; x < 800 && x < maxTilesX; x++)
+			for (int y = 90; y < 280 && y < maxTilesY; y++)
+			{
+				if (tile[x, y] == null) tile[x, y] = new Tile();
+				BgPattern(x, y);
+			}
+		try
+		{
+			typeof(AssetInitializer).GetMethod("LoadTextures", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 });
+			Console.WriteLine("[sweep] LoadTextures done");
+		}
+		catch (Exception e)
+		{
+			Exception inner = e.InnerException ?? e;
+			Console.WriteLine("[sweep] LoadTextures stopped: " + inner.GetType().Name + " at " + inner.StackTrace.Split('\n')[0].Trim());
+		}
+		try { ContentSamples.Initialize(); } catch (Exception e) { Console.WriteLine("[sweep] ContentSamples stopped: " + (e.InnerException ?? e).GetType().Name); }
+		try { DrawRecorder.Name(TextureAssets.Rain.Value, "Images/Rain"); } catch (Exception e) { Console.WriteLine("[wx-rain-tex] " + (e.InnerException ?? e).GetType().Name); }
+		Console.WriteLine("[wx-tex] rain " + (TextureAssets.Rain.IsLoaded ? TextureAssets.Rain.Value.Width + "x" + TextureAssets.Rain.Value.Height : "not loaded"));
+		for (int i = 0; i < rain.Length; i++) if (rain[i] == null) rain[i] = new Rain();
+		for (int i = 0; i <= 6000; i++) if (dust[i] == null) dust[i] = new Dust();
+		var drawRain = typeof(Main).GetMethod("DrawRain", BindingFlags.NonPublic | BindingFlags.Instance);
+		Console.WriteLine("[wx-const] maxRain=" + maxRain + " maxDustToDraw=" + maxDustToDraw + " maxScreenW=" + maxScreenW
+			+ " maxWorldView=" + MaxWorldViewSize.X + "x" + MaxWorldViewSize.Y + " maxTiles=" + maxTilesX + "x" + maxTilesY
+			+ " snowMax=" + SceneMetrics.SnowTileMax + " snowThreshold=" + SceneMetrics.SnowTileThreshold
+			+ " desertThreshold=" + SceneMetrics.DesertTileThreshold + " waterStyle=" + waterStyle + " remix=" + (remixWorld ? 1 : 0)
+			+ " shimmer=" + BitConverter.SingleToInt32Bits(shimmerAlpha).ToString("x8") + " tile=(" + maxTilesX + ")");
+		var states = WxStates();
+		int wxFrom = int.TryParse(Environment.GetEnvironmentVariable("WX_FROM"), out int fromV) ? fromV : 0;
+		int wxTo = int.TryParse(Environment.GetEnvironmentVariable("WX_TO"), out int toV) ? toV : int.MaxValue;
+		int ran = 0;
+		for (int sn = 0; sn < states.Count; sn++)
+		{
+			if (sn < wxFrom || sn >= wxTo) continue;
+			WxState s = states[sn];
+			string label = s.Label;
+			ran++;
+			// The state's start: the arrays cleared (vanilla's ClearRain; the dust slots fresh), the stream seeded, the counters 0.
+			Rain.ClearRain();
+			for (int i = 0; i <= 6000; i++) dust[i] = new Dust();
+			Dust.dCount = 0f;
+			Dust.SandStormCount = 0;
+			snowDust = 0;
+			rand = new UnifiedRandom(20262209 + sn);
+			gfxQuality = sn % 2 == 0 ? 1f : 0.5f;
+			cloudAlpha = s.Ca;
+			maxRaining = s.Ca;
+			raining = s.Raining;
+			windSpeedCurrent = s.Wind;
+			windSpeedTarget = s.Wind;
+			atmo = 1f;
+			screenPosition = new Vector2(s.Col * 16f - screenWidth / 2f, s.Depth * 16f - screenHeight / 2f);
+			player[myPlayer].velocity = new Vector2(s.PVelX, s.PVelY);
+			var sm = PlayerSceneMetrics;
+			sm.SurfaceAtmospherics = s.Surface;
+			sm.ZoneRain = s.ZoneRain;
+			sm.ZoneSandstorm = s.Happening && s.Surface && s.DesertSand > 0;
+			SetBgBacking(sm, "SnowTileCount", s.Snow);
+			SetBgBacking(sm, "DesertSandTileCount", s.DesertSand);
+			int[] tileCounts = (int[])typeof(SceneMetrics).GetField("_tileCounts", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(sm);
+			Array.Clear(tileCounts, 0, tileCounts.Length);
+			tileCounts[53] = s.DesertSand;
+			Sandstorm.Happening = s.Happening;
+			Sandstorm.Severity = s.Sev;
+			bgStyle = 2;
+			bgDelay = 0;
+			bool sandVis = Sandstorm.ShowSandstormVisuals();
+			bool danger = NPC.AnyDanger(quickBossNPCCheck: true);
+			bool deerclops = NPC.IsADeerclopsNearScreen();
+			Vector2 scaledSize = Camera.ScaledSize;
+			Vector2 scaledPos = Camera.ScaledPosition;
+			Console.WriteLine("[wx-in] " + label + " sn=" + sn + " ca=" + BitConverter.SingleToInt32Bits(cloudAlpha).ToString("x8")
+				+ " mr=" + BitConverter.SingleToInt32Bits(maxRaining).ToString("x8") + " raining=" + (raining ? 1 : 0)
+				+ " wsc=" + BitConverter.SingleToInt32Bits(windSpeedCurrent).ToString("x8") + " wst=" + BitConverter.SingleToInt32Bits(windSpeedTarget).ToString("x8")
+				+ " atmo=" + BitConverter.SingleToInt32Bits(atmo).ToString("x8") + " gfx=" + BitConverter.SingleToInt32Bits(gfxQuality).ToString("x8")
+				+ " allowRain=" + (FocusHelper.AllowRain ? 1 : 0) + " screen=" + screenWidth + "x" + screenHeight
+				+ " screenPos=" + BitConverter.SingleToInt32Bits(screenPosition.X).ToString("x8") + "," + BitConverter.SingleToInt32Bits(screenPosition.Y).ToString("x8")
+				+ " scaledSize=" + BitConverter.SingleToInt32Bits(scaledSize.X).ToString("x8") + "," + BitConverter.SingleToInt32Bits(scaledSize.Y).ToString("x8")
+				+ " scaledPos=" + BitConverter.SingleToInt32Bits(scaledPos.X).ToString("x8") + "," + BitConverter.SingleToInt32Bits(scaledPos.Y).ToString("x8")
+				+ " pvel=" + BitConverter.SingleToInt32Bits(player[myPlayer].velocity.X).ToString("x8") + "," + BitConverter.SingleToInt32Bits(player[myPlayer].velocity.Y).ToString("x8")
+				+ " zoneRain=" + (sm.ZoneRain ? 1 : 0) + " surfAtmo=" + (sm.SurfaceAtmospherics ? 1 : 0) + " zoneSand=" + (sm.ZoneSandstorm ? 1 : 0)
+				+ " snowTiles=" + sm.SnowTileCount + " desertSand=" + sm.DesertSandTileCount + " sandVis=" + (sandVis ? 1 : 0)
+				+ " happening=" + (Sandstorm.Happening ? 1 : 0) + " sev=" + BitConverter.SingleToInt32Bits(Sandstorm.Severity).ToString("x8")
+				+ " bgStyle=" + bgStyle + " bgDelay=" + bgDelay + " snowDust=" + snowDust + " sandCount=" + Dust.SandStormCount
+				+ " dCount=" + BitConverter.SingleToInt32Bits(Dust.dCount).ToString("x8") + " danger=" + (danger ? 1 : 0) + " deerclops=" + (deerclops ? 1 : 0)
+				+ " shimmer=" + BitConverter.SingleToInt32Bits(shimmerAlpha).ToString("x8") + " waterStyle=" + waterStyle + " cnt=" + sm.GetTileCount(53));
+			for (int k = 0; k < ticks; k++)
+			{
+				BgEndIfOpen();
+				// DoUpdate: Rain.MakeRain (Main.cs 17414-17417).
+				if (FocusHelper.AllowRain && cloudAlpha > 0f)
+				{
+					try { Rain.MakeRain(); }
+					catch (Exception e) { WxThrow(label, k, "MakeRain", e); }
+				}
+				ulong makeHash = WxHashRain();
+				Console.WriteLine("[wx-make] " + label + " t=" + k + " n=" + WxCount + " fnv=" + makeHash.ToString("x16"));
+				// DoUpdate: the netMode != 2 block (Main.cs 17425-17441): snowing, then Sandstorm.EmitDust.
+				if (netMode != 2)
+				{
+					try { snowing(); }
+					catch (Exception e) { WxThrow(label, k, "snowing", e); }
+					try { Sandstorm.EmitDust(); }
+					catch (Exception e) { WxThrow(label, k, "EmitDust", e); }
+				}
+				ulong dustHash = WxHashDust(out int dustCount);
+				Console.WriteLine("[wx-dust] " + label + " t=" + k + " n=" + dustCount + " fnv=" + dustHash.ToString("x16") + " snowDust=" + snowDust + " sandCount=" + Dust.SandStormCount);
+				// DoDraw: DrawRain (Main.cs 58278 and 63647): its draws are the digest; Rain.Update runs inside the loop.
+				DrawRecorder.TakeDigest(out _, out _);
+				try
+				{
+					spriteBatch.Begin();
+					drawRain.Invoke(this, null);
+				}
+				catch (Exception e) { WxThrow(label, k, "DrawRain", e); }
+				finally { BgEndIfOpen(); }
+				DrawRecorder.TakeDigest(out long drawCount, out ulong drawHash);
+				Console.WriteLine("[wx-draw] " + label + " t=" + k + " n=" + drawCount + " fnv=" + drawHash.ToString("x16"));
+				ulong afterHash = WxHashRain();
+				Console.WriteLine("[wx-rain] " + label + " t=" + k + " n=" + WxCount + " fnv=" + afterHash.ToString("x16"));
+			}
+		}
+		Console.WriteLine("[wx-sweep] states " + ran + " of " + states.Count + " ticks " + (ran * ticks) + " throws " + wxThrowCount);
 	}
 
 	// Plan 69 (7f5): the sun, moon, stars and clouds of one tick. DoDraw's sky block (Main.cs 63400-63460) draws the stars behind

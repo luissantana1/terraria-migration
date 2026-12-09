@@ -26,6 +26,9 @@ use trs_present::bg_cloud::CloudDraw;
 use trs_present::bg_sky::{SceneArea, SkyDraws, SkyIn, SkyRun, SkySizes};
 use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, underworld_flash_overlay, SheetSizes, SurfaceEnv, SurfaceGeo, SurfaceIds};
 use trs_present::bg_world::WorldBgIds;
+use trs_present::bg_weather::{self, WxEnv, WxState, WxWorld};
+use trs_present::dust::Vec2 as DustVec2;
+use crate::native_world::NativeWorld;
 use terraria_rs::sim::snapshot::{
     Snapshot, SNAP_PLAYER, SNAP_STATUS_ZONE_CORRUPT, SNAP_STATUS_ZONE_CRIMSON, SNAP_STATUS_ZONE_DESERT, SNAP_STATUS_ZONE_HALLOW,
     SNAP_STATUS_ZONE_JUNGLE, SNAP_STATUS_ZONE_SNOW,
@@ -50,6 +53,8 @@ const STAR_SEED: u64 = 0x7F5_0000_0001;
 const CLOUD_SEED: i32 = 20261208;
 /// `Main.MaxWorldViewSize` (1920 x 1200 in vanilla; the sweep logs the same).
 const MAX_WORLD_VIEW: [i32; 2] = [1920, 1200];
+/// The weather's random stream seed (`Main.rand` of the client's own weather; plan 69, 7f6). Not vanilla's per-session seed.
+const WX_SEED: i32 = 20262209;
 /// `Images/Background_<n>` runs to n = 343 in the install; the scan stops one past it.
 const SHEET_SCAN: usize = 400;
 /// The underworld sheets the layers read: `Images/Underworld_<n>.xnb`, n up to 13.
@@ -116,6 +121,8 @@ pub struct BgInputs {
     pub dont_starve_world: bool,
     pub tenth_anniversary_world: bool,
     pub player_velocity_x: f32,
+    /// `Main.raining` (7f6). From the snapshot's `raining` byte when a dump is held ([`BgInputs::feed_snapshot`]).
+    pub raining: bool,
 }
 
 impl BgInputs {
@@ -153,6 +160,7 @@ impl BgInputs {
         self.day_rate = w.day_rate;
         self.wind_speed_current = w.wind_speed;
         self.cloud_bg_active = w.cloud_bg_active;
+        self.raining = w.raining != 0;
         if let Some(row) = snap.entities.iter().find(|e| e.kind == SNAP_PLAYER && e.index == local as i32) {
             let s = row.status;
             let scene = &mut self.scene;
@@ -164,6 +172,105 @@ impl BgInputs {
             scene.zone_desert = s & SNAP_STATUS_ZONE_DESERT != 0;
         }
     }
+}
+
+/// The weather's inputs of this tick (7f6): the view's camera, the cloud alpha, wind and atmosphere, the snapshot's `raining`.
+/// Stand-ins: `FocusHelper.AllowRain` is always on; the surface test is the view's centre above the world surface;
+/// `Main.gfxQuality` is 1; the sand and snow tile counts come from the scene (0 until the scene scan is fed); the sandstorm
+/// (`Happening`, severity, desert sand) and the NPC danger, the deerclops and the drop's `Main.gfxQuality` are the sweep's
+/// values or off; the local player's vertical velocity is 0 and the camera's scaled size is the view's size (zoom 1).
+fn weather_env(i: &BgInputs, v: &WorldView, tl: [f32; 2], px: (u32, u32)) -> WxEnv {
+    let centre_tile_y = (tl[1] + px.1 as f32 / 2.0) / 16.0;
+    let surface = f64::from(centre_tile_y) < v.world.world_surface;
+    WxEnv {
+        allow_rain: true,
+        game_paused: false,
+        game_menu: i.game_menu,
+        remix_world: i.remix_world,
+        server: false,
+        screen_position: DustVec2::new(tl[0], tl[1]),
+        screen_width: px.0 as i32,
+        screen_height: px.1 as i32,
+        max_world_view_x: MAX_WORLD_VIEW[0],
+        max_scr_w: MAX_WORLD_VIEW[0],
+        max_tiles_x: v.world.width as i32,
+        max_tiles_y: v.world.height as i32,
+        cloud_alpha: v.sky.cloud_alpha,
+        wind: i.wind_speed_current,
+        raining: i.raining,
+        gfx_quality: 1.0,
+        atmo: v.sky.atmo,
+        water_style: v.water_style,
+        snow_tiles: i.scene.snow_tile_count,
+        snow_tile_max: 6000,
+        snow_threshold: i.scene.snow_tile_threshold,
+        desert_sand_tiles: 0,
+        surface_atmospherics: surface,
+        zone_rain: i.raining && surface,
+        shimmer_alpha: i.shimmer_alpha,
+        any_danger: false,
+        deerclops: false,
+        player_velocity: DustVec2::new(i.player_velocity_x, 0.0),
+        camera_scaled_size: DustVec2::new(px.0 as f32, px.1 as f32),
+        camera_scaled_pos: DustVec2::new(tl[0], tl[1]),
+        sandstorm_visuals: false,
+        severity: 0.0,
+        sand_weights: [0.0; 4],
+        max_dust_to_draw: 6000,
+    }
+}
+
+impl WxWorld for NativeWorld<'_> {
+    fn wall(&self, x: i32, y: i32) -> Option<u16> {
+        self.world.in_bounds(x, y).then(|| self.world.tile(x, y).wall)
+    }
+}
+
+/// The sprites of a draw list (the sheets by name, the white texture under the two fills), before the zoom.
+fn to_sprites<'a>(draws: impl Iterator<Item = &'a BgDraw>, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) -> Vec<Sprite> {
+    let mut sprites = Vec::new();
+    for d in draws {
+        let key = match d.sheet {
+            Sheet::Background(i) => format!("Images/Background_{i}"),
+            Sheet::Underworld(i) => format!("Images/Underworld_{i}"),
+            Sheet::BlackTile => "Images/BlackTile".to_string(),
+            Sheet::MagicPixel => "Images/MagicPixel".to_string(),
+            Sheet::Sky(k) => k.name(),
+            Sheet::Rain => "Images/Rain".to_string(),
+        };
+        // `Images/BlackTile` is vanilla's plain tile, not an install asset: the white texture under its tint stands in.
+        let texture = match d.sheet {
+            // The magic pixel is vanilla's 1x1 white texture (the fill's colour is the tint).
+            Sheet::BlackTile | Sheet::MagicPixel => TextureId::WHITE,
+            _ => match content.texture(&key, renderer) {
+                Some(t) => t,
+                None => continue,
+            },
+        };
+        let Some((tw, th)) = size_of(texture) else { continue };
+        let src = match d.src {
+            Some([x, y, w, h]) => [x as f32, y as f32, w as f32, h as f32],
+            None => [0.0, 0.0, tw as f32, th as f32],
+        };
+        let dst = match d.dst {
+            Dst::Pos([x, y]) => [x, y, src[2] * d.scale[0], src[3] * d.scale[1]],
+            Dst::Rect([x, y, w, h]) => [x as f32, y as f32, w as f32, h as f32],
+        };
+        let norm = |c: [u8; 4]| c.map(|v| f32::from(v) / 255.0);
+        sprites.push(Sprite {
+            texture,
+            src,
+            dst,
+            color: norm(d.color),
+            corners: d.corners.map(|cs| cs.map(norm)),
+            rot: d.rot,
+            origin: d.origin,
+            flip_x: false,
+            flip_y: false,
+            blend: Blend::Alpha,
+        });
+    }
+    sprites
 }
 
 /// The world's background ids from its header's `setBG` bytes (`WorldGen.setBG`, plan 69 7f2). `None` for a file that
@@ -215,6 +322,7 @@ impl Default for BgInputs {
             dont_starve_world: false,
             tenth_anniversary_world: false,
             player_velocity_x: 0.0,
+            raining: false,
         }
     }
 }
@@ -396,6 +504,10 @@ pub struct Background {
     /// `magmaBGFrame` and its counter: advanced once per drawn frame (vanilla's `Draw`, 8 frames a step, 3 steps).
     magma_frame: i32,
     magma_counter: i32,
+    /// The weather (plan 69, 7f6): the drops, `Main.rand`'s stream and the spawned dust (rain, snow, sand).
+    wx: WxState,
+    /// The rain's draws of the last tick (`DrawRain`): drawn after the projectiles (`draw_weather`).
+    wx_draws: Vec<BgDraw>,
 }
 
 impl Background {
@@ -437,6 +549,8 @@ impl Background {
             uw_sizes: vec![(1, 1); UNDERWORLD_SHEETS],
             magma_frame: 0,
             magma_counter: 0,
+            wx: WxState::new(WX_SEED),
+            wx_draws: Vec::new(),
         }
     }
 
@@ -583,6 +697,8 @@ impl Background {
             remix_world: i.remix_world,
         });
         draw_background_layers(&self.state, &mut self.geo, &w, &screen, &layer_env, &self.sizes, shimmer, &mut dc);
+        // The weather of this tick (7f6): vanilla's DoUpdate spawns, then DrawRain's draws (its drops fall at draw time here).
+        self.weather_tick(v, tl, px, &light, gb);
         self.ticks += 1;
         self.preferred_style = bg_state::get_preferred_bg_style(&self.state, &scene, &w, &screen);
         self.preferred_style
@@ -592,54 +708,41 @@ impl Background {
     /// The frame's sprites (7f3): the last tick's draws, zoomed like the world's, appended to `out` before the world tiles.
     /// A sheet still loading is skipped. Advances the magma frame (vanilla's `magmaBGFrameCounter`).
     pub fn draw(&mut self, zoom: f32, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>, out: &mut Vec<Sprite>) {
-        let mut sprites = Vec::with_capacity(self.draws.len() + self.sky_draws.stars.len() + self.sky_draws.sun.len());
         // The sky's sprites first (vanilla's DoDraw draws the sky before DrawBG), then the surface and the layers.
-        for d in self.sky_draws.stars.iter().chain(self.sky_draws.sun.iter()).chain(self.draws.iter()) {
-            let key = match d.sheet {
-                Sheet::Background(i) => format!("Images/Background_{i}"),
-                Sheet::Underworld(i) => format!("Images/Underworld_{i}"),
-                Sheet::BlackTile => "Images/BlackTile".to_string(),
-                Sheet::MagicPixel => "Images/MagicPixel".to_string(),
-                Sheet::Sky(k) => k.name(),
-            };
-            // `Images/BlackTile` is vanilla's plain tile, not an install asset: the white texture under its tint stands in.
-            let texture = match d.sheet {
-                // The magic pixel is vanilla's 1x1 white texture (the fill's colour is the tint).
-                Sheet::BlackTile | Sheet::MagicPixel => TextureId::WHITE,
-                _ => match content.texture(&key, renderer) {
-                    Some(t) => t,
-                    None => continue,
-                },
-            };
-            let Some((tw, th)) = size_of(texture) else { continue };
-            let src = match d.src {
-                Some([x, y, w, h]) => [x as f32, y as f32, w as f32, h as f32],
-                None => [0.0, 0.0, tw as f32, th as f32],
-            };
-            let dst = match d.dst {
-                Dst::Pos([x, y]) => [x, y, src[2] * d.scale[0], src[3] * d.scale[1]],
-                Dst::Rect([x, y, w, h]) => [x as f32, y as f32, w as f32, h as f32],
-            };
-            let norm = |c: [u8; 4]| c.map(|v| f32::from(v) / 255.0);
-            sprites.push(Sprite {
-                texture,
-                src,
-                dst,
-                color: norm(d.color),
-                corners: d.corners.map(|cs| cs.map(norm)),
-                rot: d.rot,
-                origin: d.origin,
-                flip_x: false,
-                flip_y: false,
-                blend: Blend::Alpha,
-            });
-        }
+        let draws = self.sky_draws.stars.iter().chain(self.sky_draws.sun.iter()).chain(self.draws.iter());
+        let sprites = to_sprites(draws, content, renderer, size_of);
         out.extend(zoomed(sprites, zoom));
         self.magma_counter += 1;
         if self.magma_counter >= 8 {
             self.magma_counter = 0;
             self.magma_frame = (self.magma_frame + 1) % 3;
         }
+    }
+
+    /// The rain's sprites (7f6, `DrawRain`): drawn after the projectiles, before the gore and the dust (Main.cs 63647 and
+    /// 58278 put `DrawRain` after the items). Zoomed like the world's.
+    pub fn draw_weather(&mut self, zoom: f32, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>, out: &mut Vec<Sprite>) {
+        let sprites = to_sprites(self.wx_draws.iter(), content, renderer, size_of);
+        out.extend(zoomed(sprites, zoom));
+    }
+
+    /// The weather of one client tick (7f6): `Rain.MakeRain` (when rain is allowed and the cloud alpha is positive),
+    /// `Main.snowing`, `Sandstorm.EmitDust`, then `DrawRain`'s draws (the drops' update runs inside, as in vanilla).
+    /// Stand-ins (see [`weather_env`]): the focus is always allowed, the sand and snow tile counts and the sandstorm are
+    /// off until the scene scan and the sandstorm state are fed.
+    fn weather_tick(&mut self, v: &WorldView, tl: [f32; 2], px: (u32, u32), light: &WorldLight, gb: f32) {
+        self.wx_draws.clear();
+        let Some(engine) = v.env.light.clone() else {
+            return;
+        };
+        let env = weather_env(&self.inputs, v, tl, px);
+        let mut nw = NativeWorld::new(&v.world, engine);
+        if env.allow_rain && env.cloud_alpha > 0.0 {
+            bg_weather::make_rain(&mut self.wx, &env, &nw);
+        }
+        bg_weather::snowing(&mut self.wx, &env, &mut nw);
+        bg_weather::emit_dust(&mut self.wx, &env, &mut nw);
+        bg_weather::draw_rain(&mut self.wx, &env, &mut nw, light, gb, &mut self.wx_draws);
     }
 
     pub fn style(&self) -> i32 {
