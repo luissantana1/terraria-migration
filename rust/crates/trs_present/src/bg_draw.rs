@@ -24,6 +24,8 @@ pub enum Sheet {
     Sky(SkySheet),
     /// `TextureAssets.Rain` (the rain drop sheet, 7f6, `bg_weather`).
     Rain,
+    /// An ambient sky sheet, by its asset path (7f7a, `Images/Backgrounds/Ambience/...`).
+    Ambient(&'static str),
 }
 
 impl Sheet {
@@ -36,6 +38,7 @@ impl Sheet {
             Sheet::MagicPixel => "Images/MagicPixel".to_string(),
             Sheet::Sky(k) => k.name(),
             Sheet::Rain => "Images/Rain".to_string(),
+            Sheet::Ambient(p) => p.to_string(),
         }
     }
 }
