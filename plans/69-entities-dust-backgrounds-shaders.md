@@ -4965,7 +4965,7 @@ Dye and armour shaders (`ArmorShaderData`, the dye classes) are 7g: 7e draws dye
 
 | | What | Vanilla | Rust (est.) | Check / gate |
 |---|---|---|---|---|
-| 7e1 | **Tooling, the draw info and the layer order.** The probe's `PLAYER_SWEEP_ALL` (fixed player states: bare body per skin variant, each hair, armour sets, vanity, accessories, held items, mounts; two runs), checker, compare script, census, client player layer behind `TRS_PLAYERS=1`; `PlayerDrawSet` (the draw info built per frame), `LegacyPlayerRenderer`'s layer order as an **ordered list mods can read and insert into** (§10), `RenderAllLayers`, `TransformDrawData`, `ScaleDrawData` | ~2.9k | 3-3.5k | two vanilla runs agree; the layer order equals vanilla's (generated table); census recorded |
+| 7e1 | **Part done (2026-12-09; "7e1 status"): tooling, the layer order, the census, the client layer. Open: `PlayerDrawSet.BoringSetup`, `TransformDrawData`, `ScaleDrawData`.** Tooling, the draw info and the layer order. The probe's `PLAYER_SWEEP_ALL` (fixed player states: bare body per skin variant, each hair, armour sets, vanity, accessories, held items, mounts; two runs), checker, compare script, census, client player layer behind `TRS_PLAYERS=1`; `PlayerDrawSet` (the draw info built per frame), `LegacyPlayerRenderer`'s layer order as an **ordered list mods can read and insert into** (§10), `RenderAllLayers`, `TransformDrawData`, `ScaleDrawData` | ~2.9k | 3-3.5k | two vanilla runs agree; the layer order equals vanilla's (generated table); census recorded |
 | 7e2 | **Snapshot for the player draw.** The draw info's inputs the snapshot lacks (armour/vanity/accessory/dye slots, hair and its colour, skin variant, the frames `PlayerFrame` sets, the look-changing buffs and flags, by grep of the layers and the draw set); snapshot version bump | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; tests |
 | 7e3 | **Body.** Skin and composite skin, back arm and shirt, leggings, sitting legs, shoes, torso and composite torso, long coats, `DrawCompositeArmorPiece`, arm over item | ~1.2k | ~1.2k | sweep: no regression; the body states PASS |
 | 7e4 | **Head.** `DrawPlayer_21_Head` (helmets, hair under hats), the face and eyelid, back hair, back head, face accessories, Chippy's headband, Magiluminescence; the head-only layers (`PlayerDrawHeadLayers`) | ~1.4k | ~1.4k | as 7e3 |
@@ -6231,3 +6231,125 @@ Every line matches its recorded value. No gate has regressed; the Aurora 0/4 is 
 **The user's quiet-machine checks** (not run): the on-screen comparison per background category, the lit background, the rain, the event and boss skies, the Aurora, and the clouds once 7g1 draws them.
 
 **Commit:** local only, explicit paths (the plan and `VALIDATION_RULES.md`). Nothing pushed.
+
+## 7e1 status (2026-12-09): the player probe sweep, the layer order, the census, the client layer; the draw-info port is open
+
+**Probe** (`csharp/spike/headless/DrawRecordProbe.cs`, `ProbePlayerSweepAll`, `PLAYER_SWEEP_ALL=1`, built by `tools/build-draw-probe.sh`):
+272 fixed player states, each a fresh `Player` at a fixed position, given its look, then vanilla's own `UpdateEquips(0)` and
+`UpdateDyes()`, drawn by vanilla's `Main.PlayerRenderer.DrawPlayer` in its own Begin/End with a `DRAW_RECORD` mark `player <label>`.
+Per state: `[draw-set]` (the `PlayerDrawSet` that `BoringSetup` builds: position, skin, weapon order, missing hand and arm, hair
+flags, the `c*` slot ids, sitting and sleeping, the composite and head flags, the colours and the held item) and `[draw-state]`
+(the player fields the state sets). The states:
+
+| Family | Labels | States | Drawn | Note |
+|---|---|---|---|---|
+| skin | `skin0`..`skin11` | 12 | 12 | bare body, one per skin variant (`PlayerVariantID.Count` = 12) |
+| hair | `hair<h>` | 228 | 228 | every hair style with a texture (`TextureAssets.PlayerHair`) |
+| armor | `armor0`..`armor4` | 5 | 5 | copper, iron, shadow, hallowed, solar flare (helmet, chainmail, greaves) |
+| vanity | `vanity0`..`vanity2` | 3 | 3 | vanity head, body, legs in slots 10-12 |
+| acc | `acc0`..`acc5` | 6 | 5 | cloud in a bottle, Hermes boots, Angel Wings, shark tooth, obsidian shield, balloon |
+| held | `held0`..`held4` | 5 | 5 | copper shortsword, wooden bow, torch, musket, terra blade |
+| mount | `mount1`, `mount6`..`mount61` | 13 | 13 | every fifth mount type from 1 (`MountID.Count` = 66) |
+| **total** | | **272** | **271** | 1 throw: `acc2` (Angel Wings) faults in vanilla's `Player.ApplyEquipFunctionalCSharp` during the probe's `UpdateEquips(0)`; its cause is not found yet (7e5 owns the wings) |
+
+Dyes, the wings' draws and the held projectiles are not in the state list (dyes are 7g; the rest are 7e5-7e6).
+
+**Probe findings (the environment, for the next probe steps)**
+- The player pieces are requested by `LoadTextures` (through `PlayerDataInitializer.Load`) in `DoNotLoad` mode; their asset stays in the
+  `Loading` state for good, so their `Value` is null and the layers draw nothing. The probe therefore loads them first, in immediate
+  mode, with vanilla's own variant table copied into the probe (`ProbeLoadPlayerTextures`, with the same copies): the cache then returns
+  the loaded assets to `LoadTextures`. Found in this order: immediate requests after `LoadTextures` return the cached `DoNotLoad` asset.
+- The layers draw through `Main.spriteBuffer` (`SpriteDrawBuffer`), not `SpriteBatch`: the recorder did not see them. The buffer's
+  GPU path (`DynamicVertexBuffer`, `DrawIndexedPrimitives`) faults natively in the headless probe (SIGSEGV), with any texture. So
+  `SpriteDrawBuffer.DrawRange` is hooked (rewriter, draw-record mode): it records each queued quad as a `{"buf"}` line (`DrawRecorder.BufferRange`:
+  texture name and size, four vertices with the float bits, colours and texture coordinates), and in the probe's CPU-only mode
+  (`DrawRecorder.BufferCpuOnly`, set by `PLAYER_SWEEP_ALL` only) it returns before the GPU. The game is unchanged (no env, no record).
+  This is a probe-only difference: the GPU draw of the buffer is not checked here.
+- `Main.pixelShader` (`PixelShaderRef`, Main.cs 10967) is requested in the probe; `RenderAllLayers` applies it (it works).
+- `Mount.Initialize()` (vanilla's, `Main.cs` 11040) is needed: without it every mount state threw in `SetMount`.
+- Slices: the states run in three slices of 100 (`reports/tmp-7c/bin/run-player-probe.sh`, a new file, as the BG runner); each slice
+  is a process, and the record of each slice is concatenated in order.
+
+**Run** (`reports/tmp-7c/probe-player`, a copy of the probe-sweep layout with the new `Terraria.exe`, the run folder is gitignored):
+`run-player-probe.sh p1` and `p2`: 272 states, 271 drawn, 1 throw each. Records: 7,129 lines, 6,858 quads in 271 states (max 29 quads
+per state), 329 distinct textures.
+
+**Two runs:** `tools/player-sweep-compare.py`: the logs are byte-identical and the draw records are byte-identical (`cmp`). The
+gate is PASS (`tools/player-sweep-status.json`).
+
+**Census** (`player_sweep_check`): the family counts above; 271 states with quads (the one throw has none); the textures named by the
+quads are the body, hair, armour and held-item sheets (`Images/Player_<variant>_<piece>`, `Images/Player_Hair_<n>`, the item and
+mount sheets).
+
+**Layer order (the generated table):** `tools/gen-player-layer-order.py` reads the pristine `LegacyPlayerRenderer.cs` and writes
+`tools/player-layer-order.json` and `rust/crates/trs_present/src/player_layer_table.rs`. Vanilla's order: `DrawPlayer_UseNormalLayers`,
+67 layer calls (the held item three times, the `extra_*` brackets 14 times, with their `if` conditions), and `DrawPlayerHead`, 10 calls
+(the nine head layers and `RenderAllLayers`, whose outer condition is `!drawPlayer.ShouldNotDraw`). The names `PlayerDrawLayerSlot`
+and `DrawLayersRegistry` in the plan do not exist in this decompile: the order is the two methods above, nothing else. The probe's
+check: `player_sweep_check --layers` prints the Rust registry, and the compare script equals it entry by entry (67 and 10): PASS.
+
+**Rust (`trs_present`):**
+- `player_layers`: `PlayerLayerRegistry::vanilla()` with `list(LayerList::Main | Head)`, `position`, `insert_before` / `insert_after`
+  (by id; ids are the short call name, numbered `#1`.. when the call repeats), `cond_holds` (the vanilla condition text over the draw
+  set: `&&`, `!`, parentheses, `==`/`!=` on `WeaponDrawOrder` and the body id, and the boolean atoms; an unknown atom is an error, not
+  a guess), and `render_all_layers` (each layer whose condition holds runs its `draw` or is listed as not ported). Vanilla has no
+  parent/child tree: the layers are one flat list, and the `extra_*` brackets are layers. 10 unit tests pass.
+- `player_drawset`: `PlayerDrawSet` with only the fields the conditions read. **Open (7e1's own part, not done here):** `BoringSetup`
+  (Main.cs-independent: PlayerDrawSet.cs 266-1824, with the mount adjustments and `CreateCompositeData`), `CopyBasicPlayerFields`,
+  `TransformDrawData` (PlayerDrawLayers.cs 4218) and `ScaleDrawData` (4251). The `[draw-set]` lines are the check for them.
+
+**Client (`trs_client::players`, behind `TRS_PLAYERS=1`):** holds the registry; `tick` runs `render_all_layers` over the draw sets given
+(none yet: the snapshot does not carry the draw inputs until 7e2). Off without the flag (test: absent). `main.rs` documents the flag.
+
+**Gates:**
+| Gate | Result |
+|---|---|
+| Two vanilla runs | byte-identical (log and record) |
+| Layer order (Rust registry = generated table) | equal: 67 main, 10 head |
+| Census | recorded (above) |
+| Flag-off world snapshot | `world_snapshot ... 1 12:00` cmp `reports/tmp-7c/ws/base.png`: identical (rerun after the client change) |
+| `cargo test --release -q -p trs_present -p trs_client -p trs_world` | passed: trs_present 235, trs_client 35, trs_world 50 |
+| NPC sweep, `V1=j1 V2=j2 check.sh 7e1` | 685 PASS (as before) |
+| Projectile sweep, `V1=a1x V2=a2x proj-check.sh 7e1` | 1092 PASS (as before) |
+| BG sweep (`bg-check.sh 7e1`) | 600 states, 24,000 ticks, 0 throws, the two runs identical |
+| BG port check (`bg-port-check.sh p3`) and BG draw check (`bg-draw-check.sh`) | **FAIL on the stored logs**: `no [bg-sky-size] sun`. The stored `p3` and `p7` logs have no `[bg-sky-size]` lines (their sky sizes come from the amb probe, not run here). The BG draw path is not changed by 7e1 (the recorder hook is only in `SpriteDrawBuffer.DrawRange`; the rewriter scope adds the player classes only), so this is the stored logs, not a 7e1 regression. Not fixed here: a user or a later sub-step should rerun the amb probe for the sky-size lines |
+
+**Rewriter and host:** the draw-record scope gained `PlayerDrawLayers`, `PlayerDrawHeadLayers`, `Mount` and `LegacyPlayerRenderer` (any method;
+applied to `host/`: 2 sites, `DrawGhost` and `DrawPlayerStoned`, the layers draw through `DrawData`) and `SpriteDrawBuffer.DrawRange` (the
+hook). `host/` is gitignored and was regenerated only through the rewriter.
+
+**Not done in 7e1 and why:** `BoringSetup`, `CopyBasicPlayerFields`, `TransformDrawData`, `ScaleDrawData` (the bulk of 7e1's Rust, ~1.5k lines
+of C#): the layer order and the probe came first, the draw-info port is the next piece of 7e1 and needs its own stop; the `[draw-set]` lines
+are ready for it. The `acc2` throw (Angel Wings) is open for 7e5. The client's draw inputs wait for 7e2.
+
+**Commits:** `d4ea402` (probe, rewriter, recorder, tooling), `a7391ea` (Rust registry, checker, client layer). Local only; nothing pushed.
+Explicit paths only; the plan commit follows.
+
+## Handoff (after 7e1)
+
+**What the probe records:** per state, the `PlayerDrawSet` fields of `BoringSetup` (`[draw-set]`), the player fields (`[draw-state]`),
+and the draw record of vanilla's `DrawPlayer` (the layers' quads as `{"buf"}` lines, plus the `DrawData` and `SpriteBatch` draws
+of the renderer's own methods). 272 states, two runs byte-identical.
+
+**The layer order (for mods):** `PlayerLayerRegistry::vanilla()`; the ids and the table are in `player_layer_table.rs` (generated).
+Insert with `insert_before` / `insert_after` on the id (`DrawPlayer_12_Skin`, `DrawPlayer_27_HeldItem#2`).
+
+**Inputs the client lacks, for 7e2** (what the draw info and the layers read; by grep of the layers and `BoringSetup`):
+- the player's armour, vanity and accessory slots (`armor[0..19]`: head, body, legs, accessories, vanity, and the visible-slot
+  results `UpdateVisibleAccessories` writes), and the dye slots (`dye[0..9]`, `miscDyes`, `miscEquips`);
+- the hair style, hair colour and `hairDye`, the skin variant, the skin, eye, shirt, undershirt, pants and shoe colours;
+- the sitting and sleeping states and their offsets (`sitting`, `sleeping`), the mount (`mount.Type`, `Active`, its offsets), `direction`,
+  `gravDir`, `itemLocation`, `position`, `Size`, `MountXOffset`, `heldItem` and `lastVisualizedSelectedItem`;
+- the frames `PlayerFrame` sets (`bodyFrame`, `legFrame`, the composite arm and frame data) and `itemAnimation` / `itemAnimationMax`;
+- the look-changing buffs and flags (`wearsRobe`, `ShouldNotDraw`, the `c*` slot ids set by `UpdateVisibleAccessories`, `stealth`, `ArkhalisColor`).
+  The probe sets the look through `UpdateEquips(0)`, so 7e2's snapshot has to carry these values as vanilla leaves them after that call.
+
+**What 7e2 needs to do:** the snapshot fields above, a version bump, and the `SIM_SNAPSHOT_SWEEP` check; the probe's `[draw-set]` lines are the
+expected values for the states (after the port in 7e1 is finished).
+
+**Open for 7e1 (the next stop):** `BoringSetup` and its helpers, `CopyBasicPlayerFields`, `TransformDrawData`, `ScaleDrawData` in
+`trs_present::player_drawset`, checked against the `[draw-set]` lines; the `acc2` fault (Angel Wings) for 7e5.
+
+**Open for the user:** nothing decided here. The BG port/draw checks need the amb probe's sky-size lines (see the gates table), which
+is a user-visible gap on the stored logs, not a decision.
+
