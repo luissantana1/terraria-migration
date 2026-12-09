@@ -1576,6 +1576,13 @@ internal sealed class DrawProbeGame : Main
 			{
 				states[si].Value(p);
 				p.UpdateEquips(0);
+				// Plan 69 (7e4-e2): the visible accessories (neck, horn and halo) are set by the private UpdateVisibleAccessories,
+				// which the probe does not otherwise run. Only the new neck, horn and halo states call it (earlier labels unchanged).
+				if (label.StartsWith("neck") || label.StartsWith("horn") || label.StartsWith("halo"))
+				{
+					System.Reflection.MethodInfo uva = typeof(Player).GetMethod("UpdateVisibleAccessories", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+					uva.Invoke(p, null);
+				}
 				p.UpdateDyes();
 				// Plan 69 (7e3): the visible head, body and leg ids that vanilla's PlayerFrame sets (Player.cs 36115-36117, vanity
 				// over the armour). The probe never runs PlayerFrame, so the armour states had body -1 and drew no armour (7e1 record).

@@ -124,7 +124,8 @@ fn draw_01_3_head_part(b: &mut BodyDraw, env: &mut BodyEnv) {
         helmet[1] + iy as f32 + b.head_position[1] + head_vect[1],
     ];
     let tex = named_tex(env, &format!("Images/Armor_Head_{num}"));
-    let d = DrawData::new8(tex, pos, Some(bf), armour_colour(b), b.head_rotation, head_vect, 1.0, b.player_effect);
+    let mut d = DrawData::new8(tex, pos, Some(bf), armour_colour(b), b.head_rotation, head_vect, 1.0, b.player_effect);
+    d.shader = b.c_head;
     b.push(d);
 }
 
@@ -153,6 +154,15 @@ fn distance(a: [f32; 2], c: [f32; 2]) -> f32 {
     let dx = a[0] - c[0];
     let dy = a[1] - c[1];
     (dx * dx + dy * dy).sqrt()
+}
+
+/// Sets the shader of the quads from `start` whose texture name starts with `prefix` (the layer's dye, 7e4-e2).
+pub(crate) fn tag_shaders(b: &mut BodyDraw, start: usize, prefix: &str, shader: i32) {
+    for q in b.cache[start..].iter_mut() {
+        if q.texture.as_ref().map_or(false, |t| t.name.starts_with(prefix)) {
+            q.shader = shader;
+        }
+    }
 }
 
 /// `DrawPlayer_ChippysHeadband` (PlayerDrawLayers.cs 2690), drawn from 01_3 for face 23 (7e4-e2). The rope's angle and
@@ -288,9 +298,6 @@ pub fn draw_21_head(b: &mut BodyDraw, env: &mut BodyEnv) {
     }
     let d: Dirs = [b.direction as f32, b.grav_dir];
     // The face mask under the head layer (flag5: no head, or a head in DrawFaceMaskUnderHeadLayer): not ported (7e4-e).
-    if b.face_mask > 0 && b.face_mask < FACE_COUNT && (b.head <= 0 || MASK_UNDER_HEAD.contains(&b.head)) {
-        b.unported.push("21_Head face mask under the head layer (flag5: not ported)");
-    }
     // `pos` (ApplyHeadOffsetFromMount on zero): the mount's head offset, zero with no mount.
     let pos = head_offset_from_mount(b.mount_type, b.mount_frame, d);
     let origin = head_origin(b, env);
@@ -298,8 +305,27 @@ pub fn draw_21_head(b: &mut BodyDraw, env: &mut BodyEnv) {
     let hp = b.head_position;
     // DrawPlayer_21_Head: TheFace first (7e4-a), then the hair chain (7e4-b), then the armour (7e4-c).
     the_face(b, env, origin, hv, hp, pos);
+    // The face mask under the head layer (flag5: no head, or a head in DrawFaceMaskUnderHeadLayer; the mount-54 case
+    // returned above): faceDrawOffset + pos + helmetOffset + origin + headPosition + headVect.
+    let fm = b.face_mask;
+    if fm > 0 && fm < FACE_COUNT && (b.head <= 0 || MASK_UNDER_HEAD.contains(&b.head)) {
+        let helmet = helmet_draw_offset(b.head, b.hair, b.face_head, b.mount_type, b.direction, b.grav_dir);
+        let p = add(add(add(add(add(face_draw_offset(fm, b.head, d), pos), helmet), origin), hp), hv);
+        let tex = named_tex(env, &format!("Images/Acc_Face_{fm}"));
+        let mut dd = DrawData::new8(tex, p, Some(b.body_frame), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect);
+        dd.shader = b.c_face_mask;
+        b.push(dd);
+    }
+    let hair_start = b.cache.len();
     draw_hair(b, env, hp, hv, pos);
+    tag_shaders(b, hair_start, "Images/Player_Hair", b.hair_dye_packed);
+    // The armour head quads take the head dye (cHead); the hair quads of the armour take the hair dye.
+    let start = b.cache.len();
     draw_armour(b, env, hp, hv, pos);
+    // The generic armour head (shader2) takes the skin dye for `UseSkinColor` heads (274, 277), else cHead.
+    let armour_shader = if matches!(b.head, 274 | 277) { b.skin_dye } else { b.c_head };
+    tag_shaders(b, start, "Images/Armor_Head_", armour_shader);
+    tag_shaders(b, start, "Images/Player_Hair", b.hair_dye_packed);
     b.unported.push("21_Head quads outside the face, hair and armour sub-draws (special heads, extras: not ported)");
 }
 
@@ -1012,9 +1038,6 @@ pub fn draw_22_face_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
         b.unported.push("DrawPlayer_22_FaceAcc on mounts 52/55/56/61 (mount head offsets: not ported)");
         return;
     }
-    if b.has_unicorn_horn || b.has_angel_halo {
-        b.unported.push("DrawPlayer_22_FaceAcc unicorn horn or angel halo (Extra_143, AccFace_7: not ported)");
-    }
     let d: Dirs = [b.direction as f32, b.grav_dir];
     let bf = b.body_frame;
     // `vector` (the mount offset) is zero without a mount; the quads add `(int)` origin, headPosition and headVect.
@@ -1029,7 +1052,9 @@ pub fn draw_22_face_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
         let fo = add(face_draw_offset(face, head, d), zero);
         let p = add(add(add(fo, origin), hp), hv);
         let tex = named_tex(env, &format!("Images/Acc_Face_{face}"));
-        b.push(DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect));
+        let mut dd = DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect);
+        dd.shader = b.c_face;
+        b.push(dd);
     }
     // The mask and the flower add `helmetOffset` (GetHelmetDrawOffset) before the origin.
     let helmet = helmet_draw_offset(head, b.hair, b.face_head, b.mount_type, b.direction, b.grav_dir);
@@ -1039,7 +1064,9 @@ pub fn draw_22_face_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
         let fo = add(face_draw_offset(fm, head, d), zero);
         let p = add(add(add(add(fo, helmet), origin), hp), hv);
         let tex = named_tex(env, &format!("Images/Acc_Face_{fm}"));
-        b.push(DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect));
+        let mut dd = DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect);
+        dd.shader = b.c_face_mask;
+        b.push(dd);
     }
     let ff = b.face_flower;
     let flower_ok = ff > 0 && ff < FACE_COUNT && !(head > 0 && FLOWER_PREVENT.contains(&head));
@@ -1047,7 +1074,26 @@ pub fn draw_22_face_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
         let fo = add(face_draw_offset(ff, head, d), zero);
         let p = add(add(add(add(fo, helmet), origin), hp), hv);
         let tex = named_tex(env, &format!("Images/Acc_Face_{ff}"));
-        b.push(DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect));
+        let mut dd = DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect);
+        dd.shader = b.c_face_flower;
+        b.push(dd);
+    }
+    // The unicorn horn (Extra_143) at the head origin, then the angel halo (AccFace_7, the immune alpha colour times stealth).
+    if b.has_unicorn_horn {
+        let tex = named_tex(env, "Images/Extra_143");
+        let p = add(add(add(add([0.0, 0.0], zero), origin), hp), hv);
+        let mut dd = DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect);
+        dd.shader = b.c_unicorn_horn;
+        b.push(dd);
+    }
+    if b.has_angel_halo {
+        let tex = named_tex(env, "Images/Acc_Face_7");
+        let pure = get_immune_alpha_pure(Rgba { r: 200, g: 200, b: 200, a: 150 }, b.immune_alpha, b.shimmer_transparency, b.shadow);
+        let colour = multiply(pure, b.stealth);
+        let p = add(add(add(add([0.0, 0.0], zero), origin), hp), hv);
+        let mut dd = DrawData::new8(tex, p, Some(bf), colour, b.head_rotation, hv, 1.0, b.player_effect);
+        dd.shader = b.c_angel_halo;
+        b.push(dd);
     }
 }
 
@@ -1070,6 +1116,23 @@ pub fn draw_21_1_magiluminescence(b: &mut BodyDraw, env: &mut BodyEnv) {
     // `(int)` origin + bodyPosition + (bodyFrame.Width / 2, bodyFrame.Height / 2) (integer halves).
     let p = add(add(origin, b.body_position), [(bf[2] / 2) as f32, (bf[3] / 2) as f32]);
     let tex = named_tex(env, "Images/Glow_310");
-    b.push(DrawData::new8(tex, p, Some(bf), value, b.body_rotation, b.body_vect, 1.0, b.player_effect));
+    let mut dd = DrawData::new8(tex, p, Some(bf), value, b.body_rotation, b.body_vect, 1.0, b.player_effect);
+    dd.shader = b.c_neck;
+    b.push(dd);
+}
+
+/// `DrawPlayer_20_NeckAcc` (PlayerDrawLayers.cs 2083): the neck accessory (`AccNeck[neck]`, neck 1 to 14) at the body's
+/// origin, in the body armour's colour; shader `cNeck` (7e4-e2).
+pub fn draw_20_neck_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
+    if !(b.neck > 0 && b.neck < 15) {
+        return;
+    }
+    let bf = b.body_frame;
+    let origin = head_origin(b, env);
+    let p = add(add(origin, b.body_position), [(bf[2] / 2) as f32, (bf[3] / 2) as f32]);
+    let tex = named_tex(env, &format!("Images/Acc_Neck_{}", b.neck));
+    let mut dd = DrawData::new8(tex, p, Some(bf), b.color_armor_body, b.body_rotation, b.body_vect, 1.0, b.player_effect);
+    dd.shader = b.c_neck;
+    b.push(dd);
 }
 

@@ -537,6 +537,8 @@ struct RecQuad {
     tex: String,
     w: i32,
     h: i32,
+    /// The quad's shader id (`DrawData.shader`, the record's "sh").
+    sh: i32,
     v: [RecVertex; 4],
 }
 
@@ -574,6 +576,7 @@ fn load_record(path: &str) -> RecordData {
             let tex = json_string(line, "\"tex\":\"").replace("\\\\", "\\");
             let w: i32 = json_field(line, "\"w\":").parse().expect("w");
             let h: i32 = json_field(line, "\"h\":").parse().expect("h");
+            let sh: i32 = json_field(line, "\"sh\":").parse().expect("sh");
             // The vertex array: 4 vertices of 9 tokens (x, y, z hex; r, g, b, a decimal; u, v hex), then "]]}}".
             let vstart = line.find("\"v\":[").expect("v") + 5;
             let body = line[vstart..].trim_end_matches('}');
@@ -597,6 +600,7 @@ fn load_record(path: &str) -> RecordData {
                 tex,
                 w,
                 h,
+                sh,
                 v: [v[0].clone(), v[1].clone(), v[2].clone(), v[3].clone()],
             });
         }
@@ -769,6 +773,7 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         c_neck: int(draw, "cNeck"),
         c_unicorn_horn: int(draw, "cUnicornHorn"),
         c_angel_halo: int(draw, "cAngelHalo"),
+        hair_dye_packed: { let hd = int(input, "hairDye"); if int(input, "head") == 0 && hd == 0 { 1 + 1000 } else { hd + 1000 } },
     };
     // The probe's `rand = new UnifiedRandom(seed)` of this state (DrawRecordProbe.cs 1497), read from the body line.
     let seed = int(draw, "randSeed");
@@ -817,6 +822,8 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         b.cache.clear();
         f(&mut b, &mut env);
         let got: Vec<Quad> = b.cache.iter().filter_map(|d| d.quad()).collect();
+        // The port's shader id of each quad, in the same order (the shader rows below do not gate PASS).
+        let got_sh_all: Vec<i32> = b.cache.iter().filter(|d| d.quad().is_some()).map(|d| d.shader).collect();
         // A partial layer compares each ported sub-draw on its own (face, hair); other layers compare all their quads.
         let partial = PARTIAL_LAYERS.contains(&name);
         let all: fn(&str) -> bool = |_| true;
@@ -824,6 +831,15 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         for (sub, pred) in subs {
             let want: Vec<&RecQuad> = recs.iter().filter(|r| r.layer == name && pred(&r.tex)).collect();
             let got_sub: Vec<&Quad> = got.iter().filter(|g| pred(&g.tex)).collect();
+            let got_sub_sh: Vec<i32> = got.iter().zip(got_sh_all.iter()).filter(|(g, _)| pred(&g.tex)).map(|(_, s)| *s).collect();
+            let mut sh_ok = 0usize;
+            for (i, w) in want.iter().enumerate() {
+                if got_sub_sh.get(i) == Some(&w.sh) {
+                    sh_ok += 1;
+                } else if std::env::var("LAYER_DEBUG").map_or(false, |l| l == name) {
+                    eprintln!("SHDBG {label} {name} {sub} k={} port shader {:?} vs record {}", w.k, got_sub_sh.get(i), w.sh);
+                }
+            }
             let name_label: String = if partial { format!("{name} ({sub})") } else { name.to_string() };
             let mut ok = 0usize;
             for (i, w) in want.iter().enumerate() {
@@ -856,7 +872,8 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
             if got_sub.len() != want.len() && detail.is_empty() {
                 detail = format!("{label} {name} {sub} port quads {} vs record {}", got_sub.len(), want.len());
             }
-            layers.push((name_label, ok, want.len().max(got_sub.len())));
+            layers.push((name_label.clone(), ok, want.len().max(got_sub.len())));
+            layers.push((format!("{name_label} (shader)"), sh_ok, want.len().max(got_sub.len())));
         }
     }
     if !missing.is_empty() {
@@ -867,7 +884,7 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         reasons.extend(extra.iter().copied());
         return BodyOutcome::NotComparable { reasons, layers };
     }
-    if layers.iter().all(|(_, ok, total)| ok == total) {
+    if layers.iter().filter(|(n, _, _)| !n.ends_with("(shader)")).all(|(_, ok, total)| ok == total) {
         BodyOutcome::Pass { layers }
     } else {
         BodyOutcome::Fail { layers, detail }

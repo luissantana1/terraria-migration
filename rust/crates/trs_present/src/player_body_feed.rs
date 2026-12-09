@@ -128,6 +128,7 @@ pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(
         c_neck: p.c_neck,
         c_unicorn_horn: p.c_unicorn_horn,
         c_angel_halo: p.c_angel_halo,
+        hair_dye_packed: if p.head == 0 && p.hair_dye == 0 { 1 + 1000 } else { p.hair_dye + 1000 },
     };
     let mut b = BodyDraw::from_setup(&input, &front, &colours, &raw);
     run_body_layers(&mut b, env);

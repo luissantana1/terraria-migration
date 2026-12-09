@@ -169,6 +169,8 @@ pub struct BodyDraw {
     pub c_neck: i32,
     pub c_unicorn_horn: i32,
     pub c_angel_halo: i32,
+    /// `hairDyePacked` (PlayerDrawSet: the hair dye, or 1 with no head and no dye; the hair quads' shader).
+    pub hair_dye_packed: i32,
     pub color_display_doll_skin: Rgba,
     pub color_legs: Rgba,
     pub color_shirt: Rgba,
@@ -458,6 +460,7 @@ impl BodyDraw {
             c_neck: raw.c_neck,
             c_unicorn_horn: raw.c_unicorn_horn,
             c_angel_halo: raw.c_angel_halo,
+            hair_dye_packed: raw.hair_dye_packed,
             color_display_doll_skin: colours.display_doll_skin,
             color_legs: colours.legs,
             color_shirt: colours.shirt,
@@ -649,6 +652,8 @@ pub struct BodyRaw {
     pub c_neck: i32,
     pub c_unicorn_horn: i32,
     pub c_angel_halo: i32,
+    /// `hairDyePacked` (PlayerDrawSet: the hair dye, or 1 with no head and no dye; the hair quads' shader).
+    pub hair_dye_packed: i32,
 }
 
 /// `DrawPlayer_12_1_BalloonFronts`: a balloon front (ids 1 to 19) is 7e5; the state is marked not comparable.
@@ -1410,6 +1415,8 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     v.push("DrawPlayer_15_SkinLongCoat");
     v.push("DrawPlayer_16_ArmorLongCoat");
     v.push("DrawPlayer_17_Torso");
+    // Table line 50: the neck accessory (7e4-e2), before 21_Head.
+    v.push("DrawPlayer_20_NeckAcc");
     // 21_Head (table line 51, after 20_NeckAcc): its face sub-draw only (7e4-a); the rest of the layer is not ported.
     v.push("DrawPlayer_21_Head");
     // Table lines 52 and 53: Magiluminescence, then 22_FaceAcc (the mount-54 case is excluded by its own condition).
@@ -1432,6 +1439,7 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_01_BackHair" => draw_01_back_hair,
         "DrawPlayer_01_3_BackHead" => crate::player_head::draw_01_3_back_head,
         "DrawPlayer_21_Head" => crate::player_head::draw_21_head,
+        "DrawPlayer_20_NeckAcc" => crate::player_head::draw_20_neck_acc,
         "DrawPlayer_21_1_Magiluminescence" => crate::player_head::draw_21_1_magiluminescence,
         "DrawPlayer_22_FaceAcc" => crate::player_head::draw_22_face_acc,
         "DrawPlayer_13_ArmorBackCoat" => draw_13_armor_back_coat,
@@ -1858,10 +1866,12 @@ pub fn draw_01_back_hair(b: &mut BodyDraw, env: &mut BodyEnv) {
         frame[1] = 0;
     }
     if st.draws_back_hair_without_headgear || b.head == -1 || st.full_hair {
-        let d = DrawData::new8(players_hair_tex(env, b.hair), pos, Some(frame), b.color_hair, b.head_rotation, head_vect, 1f32, b.player_effect);
+        let mut d = DrawData::new8(players_hair_tex(env, b.hair), pos, Some(frame), b.color_hair, b.head_rotation, head_vect, 1f32, b.player_effect);
+        d.shader = b.hair_dye_packed;
         b.push(d);
     } else if st.hat_hair {
-        let d = DrawData::new8(players_hair_alt_tex(env, b.hair), pos, Some(frame), b.color_hair, b.head_rotation, head_vect, 1f32, b.player_effect);
+        let mut d = DrawData::new8(players_hair_alt_tex(env, b.hair), pos, Some(frame), b.color_hair, b.head_rotation, head_vect, 1f32, b.player_effect);
+        d.shader = b.hair_dye_packed;
         b.push(d);
     }
 }
