@@ -5007,7 +5007,7 @@ the sprite parts and lists the shader parts.
 | 7f4b | **7f4b done** ("7f4b status", 2026-12-08). **Surface, part 2.** The biome surfaces: mushroom, crimson, corruption, hallow, snow, jungle, desert, good/evil desert, ocean and the rest | ~1.1k | ~1.1k | as 7f3, every surface style |
 | 7f5 | **Sun, moon, stars and clouds.** `DrawSunAndMoon`, `DrawStarsInBackground`, `Star.cs` (the stars' twinkle and falling stars), `Cloud.cs` and the cloud update | ~1.1k | ~1.2k | as 7f3, the day/night sweep; star and cloud state per tick. **Done 2026-12-08** (sky gate 600/600 on every scope; the cloud sprites are 7g1) |
 | 7f6 | **Weather.** `Rain.cs` and `DrawRain`, snow and blizzard visuals, the ambience (`GameContent/Ambience`). **Done 2026-12-09** (weather probe 33/33 on make, dust, draw and rain; the 7f1-7f5 gates unchanged; "7f6 status") | ~0.7k | ~0.7k | as 7f3, rain/snow states |
-| 7f7a | **Sky framework and the ambient sky.** `SkyManager`, `Filters`, `Overlays` as a **registry mods can add to** (§10 rule 4); `AmbientSky` (birds, butterflies, meteors, slimes, the other ambient entities) | ~2.3k | ~2.4k | as 7f3; the registry API documented |
+| 7f7a | **Sky framework and the ambient sky.** `SkyManager`, `Filters`, `Overlays` as a **registry mods can add to** (§10 rule 4); `AmbientSky` (birds, butterflies, meteors, slimes, the other ambient entities) | ~2.3k | ~2.4k | as 7f3; the registry API documented. **Parts A-C done 2026-12-09** (registry commit 576480d; `sky_ambient.rs` AmbientSky, `sky_ambience.rs` AmbienceServer, AMB sweep 72/72; "7f7a status"). Part D (sky markers in the BG draws, client `TRS_BG=1`) open: "Handoff (after 7f7a)" |
 | 7f7b | **The event and boss skies.** Aurora, blizzard, lantern, Martian, Moon Lord, nebula, party, sandstorm, slime, solar, stardust, vortex: their sprite parts (shader passes listed for 7g) | ~2.7k | ~2.7k | as 7f3, a state per sky |
 | 7f8 | **Close-out.** `OldDrawBackground` (the backgrounds-off setting) and the credits-roll sky — or move them to the UI step (step 8): the user's call when 7f8 comes; the leftovers listed for 7g; the final Handoff | ~2.7k (if both) | 0-2.7k | sweep numbers; leftovers with reasons |
 
@@ -5989,3 +5989,57 @@ unit tests cover the spawn, fall and zone rules. The user's open decisions are u
 5. A visual check of flag-on rain belongs to the user's quiet-machine validation, not this step.
 
 Commit: local only, explicit paths (the file list in "7f6 status"). No push.
+
+## 7f7a status (2026-12-09): the sky registry, AmbientSky, AmbienceServer and the ambient sweep (parts A-C)
+
+Part D (the sky markers in the BG draws and the client `TRS_BG=1` wiring) is not done; see "Handoff (after 7f7a)".
+
+* **Registry** (`trs_present::sky_registry`, commit 576480d): `SkyRegistry` (the vanilla `SkyManager` semantics: the active list
+  with move-to-end on activate, the depth tracker `DrawToDepth`/`DrawRemainingDepth`, `ProcessCloudAlpha`, the tile colour),
+  `CustomSky` (with `as_any_mut`, so the owner reaches its own sky), `SnapshotLookup` (the `lookup` a sky gets during a call,
+  built from the flags, so no borrow conflicts), `FilterManager` (insert after the first entry of equal or higher priority,
+  limit 16), `OverlayManager`, and the vanilla lists `VANILLA_FILTERS` (26) and `VANILLA_OVERLAYS` (2). 10 unit tests.
+* **AmbientSky** (`trs_present::sky_ambient`, `sky_ambient.rs`): the entity kinds and constructors in vanilla's RNG order, the
+  group `CreateGroup` ports, the update (fade, magnet and EOC motion), the draw (`CommonDraw` depth test) and `Spawn`.
+  One fact the sweep found: `FastRandom` is a struct, so `new XGroupSkyEntity(player, random)` advances a copy; the port
+  runs each group member constructor on a copy (`let mut copy = *r`), and the group loop then draws from the same state.
+  The other fix: `Eyeball` is a plain `EOCSkyEntity` (the EOC texture, 3 rows); the EOS texture branch is for `Crimera` and
+  `EOSSkyEntity` only.
+* **AmbienceServer** (`trs_present::sky_ambience`): the spawn timer (`Main.rand.Next(600, 7200)`, halved on the tenth
+  anniversary world), the `_spawnConditions` in insertion order, the secondary per-player conditions, the forced spawns in
+  reverse order, the `Main.rand.Next(5) < 3` fallback, the seed (`Main.rand.Next()` at serialize). The sound side is not
+  here. The loopback path (`NetManager`, `QueueMainThreadAction`) is not probed; the sweep spawns through `Spawn` directly.
+  4 unit tests.
+* **AMB sweep**: `csharp/spike/headless/DrawRecordProbe.cs` `ProbeAmbientSweep` (`AMB_SWEEP=1`; `reports/tmp-7c/bin/run-amb-probe.sh`
+  runs it with `BG_SWEEP_FROM=BG_SWEEP_TO=0`, so the BG loop is empty). The vanilla sky set is registered as
+  `ScreenEffectInitializer` does (no filters or overlays); 18 types x day/night x wind = 72 states, 30 ticks each. Per tick:
+  `[amb-e]` (every entity, slot order, 26 fields), `[amb-draw]` (the four depth-band calls, digested). The rewriter records
+  `AmbientSky`'s sprite draws through `SkyEntity.CommonDraw` (added to the rewriter's scope and targets; `host/` regenerated only
+  by `tools/rewriter`, 1 edit). Runs: `a1` and `a2` byte-identical (cmp), `a3` after the frame-field fix.
+* **Gate** (`amb_sweep_check`, `tools/bg-sweep-status.json` key `7f7a_ambient`): ambient sky states PASS 72/72, ticks PASS
+  2160/2160, entities checked 10530, fields checked 226620, fields not modelled 0, mismatches 0.
+* **Existing gates**: `cargo test --release -q -p trs_present` 231 passed. The flag-off BG sweep rerun (`p20` against `p19`) is
+  pending: it was not finished when this commit was made, and its result goes in a later commit. The rewriter change touches only `AmbientSky.CommonDraw`, which the BG sweep does not
+  activate (the BG probe registers only Martian).
+
+Open, not decided here: the probe's ambient entity draws use the `SkyEntity.Draw` depth scales as vanilla (pixie and
+gastropod -0.1, seagull -1.5, default 3.0); the `ColorOfTheSkies` and the atmosphere fade come from the probe's fixed inputs,
+so the real `Main` values are checked in part D only.
+
+## Handoff (after 7f7a)
+
+Part D is the open work of 7f7a. It is not done, and it is not claimed PASS.
+1. The sky markers: vanilla calls `SkyManager.Instance.DrawToDepth` or `DrawRemainingDepth` 36 times (Main.cs lines 53790,
+   53886 in `DrawBackground`; 60739-62804 in `DrawSurfaceBG` and the underworld). Each call must become a
+   `SkyRegistry::draw_to_depth` or `draw_remaining_depth` at the same point of `bg_surface::draw_surface_bg` and
+   `bg_draw::draw_underworld_background`, with a `SkyRegistry` and `SkyWorld` parameter. With the sky off the registry is empty
+   and the output must not change (flag-off byte equal).
+2. Verification: the BG probe registers only Martian, so it cannot check the markers. Activating the ambient sky under a flag in
+   the BG probe (the same `ProbeAmbientSweep` registration and spawns) and comparing the `[bg-draws]` digests is the gate.
+3. The client: `TRS_BG=1` in `rust/crates/trs_client/src/background.rs` and `main.rs` (the registry, the ambient sky, an
+   `AmbienceServer` tick, the sky inputs from the view: `ColorOfTheSkies`, `atmo`, the window, the ocean line).
+4. Flag-off: world snapshot cmp against `reports/tmp-7c/ws/base.png` (`world_snapshot ../reports/tmp-7c/ws/The_Dope_Base.wld
+   ../reports/tmp-7c/ws/7f7a.png 2145,274 960x540 1 12:00`, rerun at the end). Flag-on smoke at 12:00 and 00:00 (no visual
+   claim; the visual check is the user's quiet-machine validation).
+5. `cargo test --release -q -p trs_present -p trs_client -p trs_world`; the plan entries above updated; a commit with explicit
+   paths.

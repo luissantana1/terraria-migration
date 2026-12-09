@@ -3639,6 +3639,9 @@ internal static class Program
 		|| name == "DrawSunAndMoon" || name == "DrawStarsInBackground" || name == "DrawStar"
 		// plan 69, 7f6 (Main.cs 39833-39857): the rain draw, `DrawRain` (its Rain.Update runs inside the loop; Rain.cs as pristine).
 		|| name == "DrawRain"
+		// plan 69, 7f7a (Main.cs-independent: GameContent/Skies/AmbientSky.cs): the ambient sky entities' sprite draw (`CommonDraw`,
+		// the only method of AmbientSky that draws; its subclasses' Draw overrides call it). Recorded as `Sheet::Ambient` draws.
+		|| name == "CommonDraw"
 		// plan 69, 7f4a (Main.cs 60628-62868): `DrawSurfaceBG` and its `DrawSurfaceBG_*` helpers (the back mountains, the forest
 		// layers, the biome layers, the change overlay). Their sprite draws go to the surface digest in DrawRecorder (`[bg-surf]`).
 		// The cloud sprites (`DrawClouds_*`, `DrawCloud`), `SkyManager` and `HorizonRenderer` are not in this scope (7f5, 7f7).
@@ -3676,7 +3679,8 @@ internal static class Program
 			var cls = node.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault();
 			bool inScope = method != null && cls != null && ((cls.Identifier.ValueText == "Main" && IsDrawRecordMethod(method.Identifier.ValueText))
 				|| (cls.Identifier.ValueText == "DrawData" && method.Identifier.ValueText == "Draw")
-				|| (cls.Identifier.ValueText == "EmoteBubble" && method.Identifier.ValueText == "Draw")); // plan 69, 7c part 3: emotes (GameContent/UI/EmoteBubble.cs)
+				|| (cls.Identifier.ValueText == "EmoteBubble" && method.Identifier.ValueText == "Draw") // plan 69, 7c part 3: emotes (GameContent/UI/EmoteBubble.cs)
+				|| (cls.Identifier.ValueText == "SkyEntity" && method.Identifier.ValueText == "CommonDraw")); // plan 69, 7f7a: ambient sky sprites (AmbientSky.cs: SkyEntity.CommonDraw)
 			if (!inScope) return base.VisitInvocationExpression(node);
 
 			string key = string.Join(", ", sym.Parameters.Select(p => p.Type.ToDisplayString()));
@@ -3731,7 +3735,7 @@ internal static class Program
 		var tileBatch = compilation.GetTypeByMetadataName("Terraria.Graphics.TileBatch");
 		if (tileBatch == null) { Console.Error.WriteLine("draw-record: TileBatch not found in the compilation; nothing written"); return 3; }
 		// Two files: Main.cs (the NPC, projectile and dust methods, EntitySpriteDraw) and DataStructures/DrawData.cs (DrawData.Draw).
-		var targets = new[] { "/Terraria/Main.cs", "/Terraria/DataStructures/DrawData.cs", "/Terraria/GameContent/UI/EmoteBubble.cs" };
+		var targets = new[] { "/Terraria/Main.cs", "/Terraria/DataStructures/DrawData.cs", "/Terraria/GameContent/UI/EmoteBubble.cs", "/Terraria/GameContent/Skies/AmbientSky.cs" };
 		int edits = 0, manual = 0, files = 0;
 		foreach (var suffix in targets)
 		{

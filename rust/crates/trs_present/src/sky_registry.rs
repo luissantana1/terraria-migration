@@ -162,6 +162,22 @@ pub trait CustomSky {
     fn cloud_alpha(&self) -> f32 {
         1.0
     }
+    /// The concrete sky, for the owner's own calls (e.g. `AmbientSky.Spawn` from the spawn packet). `None` by default.
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        None
+    }
+}
+
+/// The bound names and their active flags at one point (the `lookup` a sky gets during one call).
+pub struct SnapshotLookup {
+    names: Vec<String>,
+    flags: Vec<bool>,
+}
+
+impl SnapshotLookup {
+    pub fn get(&self, name: &str) -> bool {
+        self.names.iter().position(|n| n == name).map_or(false, |k| self.flags[k])
+    }
 }
 
 /// Vanilla's `MissingEffectException`: activating or deactivating a name that is not bound.
@@ -238,6 +254,17 @@ impl SkyRegistry {
             s.reset();
         }
         self.active.clear();
+    }
+
+    /// A `lookup` of the current flags (for calls made outside `update` and `draw`).
+    pub fn snapshot_lookup(&self) -> SnapshotLookup {
+        SnapshotLookup { names: self.names.clone(), flags: self.snapshot() }
+    }
+
+    /// The bound sky under `name`, as its concrete type (when the sky offers it through `as_any_mut`).
+    pub fn get_as_mut<T: 'static>(&mut self, name: &str) -> Option<&mut T> {
+        let i = self.index_of(name)?;
+        self.skies[i].as_any_mut()?.downcast_mut::<T>()
     }
 
     fn snapshot(&self) -> Vec<bool> {

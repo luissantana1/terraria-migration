@@ -1306,6 +1306,220 @@ internal sealed class DrawProbeGame : Main
 						}
 					}
 		Console.WriteLine("[sweep] bg states " + stateNo + " ticks " + (stateNo * ticks) + " throws " + bgThrowCount);
+		if (Environment.GetEnvironmentVariable("AMB_SWEEP") != null) ProbeAmbientSweep();
+	}
+
+	// Plan 69 (7f7a, AMB_SWEEP=1, run after the BG states of ProbeBgSweepAll; BG_SWEEP_TO=0 skips them): vanilla's AmbientSky,
+	// registered as Terraria.Initializers.ScreenEffectInitializer.Load binds the sky lines (the filters and overlays are not
+	// bound here: their shaders are 7g5). Each state binds a fresh AmbientSky and spawns one entity type with
+	// AmbientSky.Spawn(player, type, seed), the seed drawn as NetAmbienceModule.SerializeSkyEntitySpawn draws it (Main.rand.Next()).
+	// Per state: [amb-in] the inputs (bits), [amb-spawn], then per tick: [amb-e] one line per entity in the slot enumeration's
+	// order (after SkyManager.Update), [amb-draw] the digest of the sky draws (DrawToDepth at 6, 4.5, 3 and DrawRemainingDepth,
+	// as DrawRecorder digests them). Textures: [amb-size] per asset. Fields are read by reflection (the entity classes are private).
+	private static readonly string[] AmbTextures =
+	{
+		"Images/Backgrounds/Ambience/ButterflySwarm1", "Images/Backgrounds/Ambience/ButterflySwarm2", "Images/Backgrounds/Ambience/LostKite",
+		"Images/Backgrounds/Ambience/Pegasus", "Images/Backgrounds/Ambience/Vulture", "Images/Backgrounds/Ambience/PixiePosse1",
+		"Images/Backgrounds/Ambience/PixiePosse2", "Images/Backgrounds/Ambience/BirdsVShape", "Images/Backgrounds/Ambience/Seagull",
+		"Images/Backgrounds/Ambience/Gastropod", "Images/Backgrounds/Ambience/SlimeBalloons", "Images/Backgrounds/Ambience/HellBat1",
+		"Images/Backgrounds/Ambience/HellBat2", "Images/Backgrounds/Ambience/Bat1", "Images/Backgrounds/Ambience/Bat2",
+		"Images/Backgrounds/Ambience/Bat3", "Images/Backgrounds/Ambience/Wyvern", "Images/Backgrounds/Ambience/FlyingShip",
+		"Images/Backgrounds/Ambience/AirBalloons_Large", "Images/Backgrounds/Ambience/AirBalloons_Small", "Images/Backgrounds/Ambience/Crimera1",
+		"Images/Backgrounds/Ambience/Crimera2", "Images/Backgrounds/Ambience/Crimera3", "Images/Backgrounds/Ambience/EOS1",
+		"Images/Backgrounds/Ambience/EOS2", "Images/Backgrounds/Ambience/EOS3", "Images/Backgrounds/Ambience/EOC", "Images/Backgrounds/Ambience/Meteor",
+	};
+
+	private static readonly SkyEntityType[] AmbTypes =
+	{
+		SkyEntityType.BirdsV, SkyEntityType.Wyvern, SkyEntityType.Airship, SkyEntityType.AirBalloon, SkyEntityType.Eyeball, SkyEntityType.Meteor,
+		SkyEntityType.Bats, SkyEntityType.Butterflies, SkyEntityType.LostKite, SkyEntityType.Vulture, SkyEntityType.PixiePosse,
+		SkyEntityType.Seagulls, SkyEntityType.SlimeBalloons, SkyEntityType.Gastropods, SkyEntityType.Pegasus, SkyEntityType.EaterOfSouls,
+		SkyEntityType.Crimera, SkyEntityType.Hellbats,
+	};
+
+	private static object AmbField(object o, string name)
+	{
+		for (Type t = o.GetType(); t != null; t = t.BaseType)
+		{
+			FieldInfo fi = t.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+			if (fi != null) return fi.GetValue(o);
+		}
+		return null;
+	}
+
+	private static string AmbF(object o, string name)
+	{
+		object v = AmbField(o, name);
+		if (v == null) return "missing";
+		if (v is Vector2 vv) return FBits(vv.X).ToString("x8") + "," + FBits(vv.Y).ToString("x8");
+		if (v is float f) return FBits(f).ToString("x8");
+		if (v is bool b) return b ? "1" : "0";
+		return Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture);
+	}
+
+	private static string AmbEntityLine(string label, int k, int idx, object e)
+	{
+		var sb = new StringBuilder();
+		sb.Append("[amb-e] ").Append(label).Append(" t=").Append(k).Append(" i=").Append(idx).Append(" kind=").Append(e.GetType().Name);
+		object tex = AmbField(e, "Texture");
+		string texName = "null";
+		if (tex != null) { var p = tex.GetType().GetProperty("Name"); texName = p == null ? "?" : (string)p.GetValue(tex); }
+		sb.Append(" tex=").Append(texName);
+		sb.Append(" pos=").Append(AmbF(e, "Position")).Append(" depth=").Append(AmbF(e, "Depth")).Append(" fx=").Append(AmbField(e, "Effects"))
+			.Append(" act=").Append(AmbF(e, "IsActive")).Append(" rot=").Append(AmbF(e, "Rotation"));
+		object fr = AmbField(e, "Frame");
+		if (fr != null)
+		{
+			sb.Append(" fr=").Append(AmbField(fr, "_currentColumn")).Append(',').Append(AmbField(fr, "_currentRow")).Append(',').Append(AmbField(fr, "ColumnCount")).Append(',').Append(AmbField(fr, "RowCount"));
+		}
+		sb.Append(" life=").Append(AmbF(e, "LifeTime")).Append(" vel=").Append(AmbF(e, "Velocity")).Append(" framing=").Append(AmbF(e, "FramingSpeed"))
+			.Append(" tspawn=").Append(AmbF(e, "TimeEntitySpawnedIn")).Append(" op=").Append(AmbF(e, "Opacity")).Append(" bright=").Append(AmbF(e, "BrightnessLerper"))
+			.Append(" final=").Append(AmbF(e, "FinalOpacityMultiplier")).Append(" fin=").Append(AmbF(e, "OpacityNormalizedTimeToFadeIn"))
+			.Append(" fout=").Append(AmbF(e, "OpacityNormalizedTimeToFadeOut")).Append(" foff=").Append(AmbF(e, "FrameOffset"))
+			.Append(" mag=").Append(AmbF(e, "_magnetAccelerations")).Append(" mt=").Append(AmbF(e, "_magnetPointTarget"))
+			.Append(" pvm=").Append(AmbF(e, "_positionVsMagnet")).Append(" vvm=").Append(AmbF(e, "_velocityVsMagnet"))
+			.Append(" est=").Append(AmbF(e, "_state")).Append(" edir=").Append(AmbF(e, "_direction")).Append(" wav=").Append(AmbF(e, "_waviness"))
+			.Append(" ptype=").Append(AmbF(e, "pixieType"));
+		return sb.ToString();
+	}
+
+	private void ProbeAmbientSweep()
+	{
+		int from = int.TryParse(Environment.GetEnvironmentVariable("AMB_FROM"), out int af) ? af : 0;
+		int to = int.TryParse(Environment.GetEnvironmentVariable("AMB_TO"), out int at) ? at : int.MaxValue;
+		const int ticks = 30;
+		// ScreenEffectInitializer.Load's sky lines (the same constructors; MoonLord and MonolithMoonLord take forPlayer).
+		SkyManager.Instance["Party"] = new PartySky();
+		SkyManager.Instance["Martian"] = new MartianSky();
+		SkyManager.Instance["Nebula"] = new NebulaSky();
+		SkyManager.Instance["Stardust"] = new StardustSky();
+		SkyManager.Instance["Vortex"] = new VortexSky();
+		SkyManager.Instance["Solar"] = new SolarSky();
+		SkyManager.Instance["Slime"] = new SlimeSky();
+		SkyManager.Instance["MoonLord"] = new MoonLordSky(forPlayer: false);
+		SkyManager.Instance["CreditsRoll"] = new CreditsRollSky();
+		SkyManager.Instance["Aurora"] = new AuroraSky();
+		SkyManager.Instance["MonolithNebula"] = new NebulaSky();
+		SkyManager.Instance["MonolithStardust"] = new StardustSky();
+		SkyManager.Instance["MonolithVortex"] = new VortexSky();
+		SkyManager.Instance["MonolithSolar"] = new SolarSky();
+		SkyManager.Instance["MonolithMoonLord"] = new MoonLordSky(forPlayer: true);
+		SkyManager.Instance["Sandstorm"] = new SandstormSky();
+		SkyManager.Instance["Blizzard"] = new BlizzardSky();
+		SkyManager.Instance["Lantern"] = new LanternSky();
+		foreach (string tex in AmbTextures)
+		{
+			try
+			{
+				var asset = Main.Assets.Request<Texture2D>(tex, (AssetRequestMode)1);
+				DrawRecorder.Name(asset.Value, tex);
+				Console.WriteLine("[amb-size] " + tex + " " + asset.Value.Width + " " + asset.Value.Height);
+			}
+			catch (Exception e) { Console.WriteLine("[amb-size] " + tex + " " + (e.InnerException ?? e).GetType().Name); }
+		}
+		if (player[myPlayer] == null) player[myPlayer] = new Player();
+		player[myPlayer].active = true;
+		int sn = -1;
+		for (int ti = 0; ti < AmbTypes.Length; ti++)
+			for (int day = 0; day < 2; day++)
+				for (int wind = 0; wind < 2; wind++)
+				{
+					sn++;
+					if (sn < from || sn >= to) continue;
+					SkyEntityType ty = AmbTypes[ti];
+					string label = "amb." + ty + ".d" + day + ".w" + wind;
+					// Inputs: the time of day, the rain, the moons, the windy and storm flags, the wind, the zone-free centre.
+					dayTime = day == 0;
+					time = day == 0 ? 27000.0 : 16200.0;
+					cloudAlpha = (sn % 3 == 0) ? 0.5f : 0f;
+					eclipse = false;
+					bloodMoon = false;
+					pumpkinMoon = false;
+					snowMoon = false;
+					hardMode = (sn % 2) == 1;
+					SetAmbFlag("_shouldUseWindyDayMusic", (sn % 4) < 2);
+					SetAmbFlag("_shouldUseStormMusic", (sn % 5) == 0);
+					windSpeedCurrent = wind == 0 ? 1.5f : -1.5f;
+					windSpeedTarget = windSpeedCurrent;
+					atmo = (sn % 2 == 0) ? 1f : 0.75f;
+					ColorOfTheSkies = new Microsoft.Xna.Framework.Color(90, 120, 200);
+					for (int i = 0; i < bgAlphaFrontLayer.Length; i++) bgAlphaFrontLayer[i] = ((sn + i) % 5) / 4f;
+					AmbientSkyDrawCache.Instance.SetOceanLineInfo(200f + (sn * 7) % 200, 0.5f);
+					dayRate = 1;
+					gamePaused = false;
+					gameMenu = false;
+					netMode = 0;
+					BackgroundEnabled = true;
+					remixWorld = false;
+					tenthAnniversaryWorld = false;
+					Vector2 center = ty == SkyEntityType.Hellbats ? new Vector2(maxTilesX / 2f * 16f, (UnderworldLayer + 10) * 16f) : new Vector2(maxTilesX / 2f * 16f, (float)(worldSurface * 16.0) - 300f);
+					Vector2 off = player[myPlayer].Center - player[myPlayer].position;
+					player[myPlayer].position = center - off;
+					screenPosition = new Vector2(center.X - screenWidth / 2f, center.Y - screenHeight / 2f);
+					rand = new UnifiedRandom(20262409 + sn);
+					Console.WriteLine("[amb-in] " + label + " sn=" + sn + " dayTime=" + (dayTime ? 1 : 0) + " time=" + BitConverter.DoubleToInt64Bits(time).ToString("x16")
+						+ " cloudAlpha=" + FBits(cloudAlpha).ToString("x8") + " eclipse=0 blood=0 pumpkin=0 snow=0 hm=" + (hardMode ? 1 : 0)
+						+ " happy=" + (IsItAHappyWindyDay ? 1 : 0) + " storm=" + (IsItStorming ? 1 : 0) + " wind=" + FBits(WindForVisuals).ToString("x8")
+						+ " windTarget=" + FBits(windSpeedTarget).ToString("x8") + " ws=" + BitConverter.DoubleToInt64Bits(worldSurface).ToString("x16")
+						+ " under=" + UnderworldLayer + " maxW=" + maxScreenW + " maxH=" + maxScreenH
+						+ " camC=" + FBits(Main.Camera.Center.X).ToString("x8") + "," + FBits(Main.Camera.Center.Y).ToString("x8")
+						+ " camU=" + FBits(Main.Camera.UnscaledPosition.X).ToString("x8") + "," + FBits(Main.Camera.UnscaledPosition.Y).ToString("x8")
+						+ " plC=" + FBits(player[myPlayer].Center.X).ToString("x8") + "," + FBits(player[myPlayer].Center.Y).ToString("x8")
+						+ " color=" + ColorOfTheSkies.PackedValue + " atmo=" + FBits(atmo).ToString("x8")
+						+ " alpha=" + string.Join(",", bgAlphaFrontLayer.Select(v => FBits(v).ToString("x8")))
+						+ " ocean=" + FBits(AmbientSkyDrawCache.Instance.OceanLineInfo.YScreenPosition).ToString("x8") + "," + FBits(AmbientSkyDrawCache.Instance.OceanLineInfo.OceanOpacity).ToString("x8")
+						+ " tooWindy=" + (NPC.TooWindyForButterflies ? 1 : 0) + " butterfly=" + NPC.butterflyChance + " dayRate=" + dayRate + " bgEnabled=1 remix=0 tenth=0 type=" + (int)ty);
+					SkyManager.Instance.Reset();
+					var amb = new AmbientSky();
+					SkyManager.Instance["Ambience"] = amb;
+					int seed = rand.Next();
+					try
+					{
+						// AmbientSky.Spawn through the spawn packet's path: NetAmbienceModule.Deserialize queues the spawn on the
+						// main thread (`Spawn(Main.player[playerId], type, seed)`), which the probe runs at once.
+						amb.Spawn(player[myPlayer], ty, seed);
+						Console.WriteLine("[amb-spawn] " + label + " seed=" + seed + " type=" + (int)ty + " active=" + (SkyManager.Instance["Ambience"].IsActive() ? 1 : 0));
+					}
+					catch (Exception e) { Console.WriteLine("[amb-throw] " + label + " spawn " + (e.InnerException ?? e).GetType().Name + " " + (e.InnerException ?? e).Message); }
+					for (int k = 0; k < ticks; k++)
+					{
+						try { SkyManager.Instance.Update(null); }
+						catch (Exception e) { Console.WriteLine("[amb-throw] " + label + " t=" + k + " update " + (e.InnerException ?? e).GetType().Name + " " + (e.InnerException ?? e).Message); }
+						int idx = 0;
+						foreach (object item in (IEnumerable)AmbField(amb, "_entities"))
+						{
+							object value = item.GetType().GetField("Value") != null ? item.GetType().GetField("Value").GetValue(item) : item.GetType().GetProperty("Value").GetValue(item, null);
+							Console.WriteLine(AmbEntityLine(label, k, idx, value));
+							idx++;
+						}
+						Console.WriteLine("[amb-ent] " + label + " t=" + k + " n=" + idx + " active=" + (SkyManager.Instance["Ambience"].IsActive() ? 1 : 0));
+						DrawRecorder.TakeDigest(out _, out _);
+						DrawRecorder.Suspend = false;
+						try
+						{
+							spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+							try
+							{
+								SkyManager.Instance.ResetDepthTracker();
+								SkyManager.Instance.DrawToDepth(spriteBatch, 6f);
+								SkyManager.Instance.DrawToDepth(spriteBatch, 4.5f);
+								SkyManager.Instance.DrawToDepth(spriteBatch, 3f);
+								SkyManager.Instance.DrawRemainingDepth(spriteBatch);
+							}
+							finally { BgEndIfOpen(); }
+						}
+						catch (Exception e) { Console.WriteLine("[amb-throw] " + label + " t=" + k + " draw " + (e.InnerException ?? e).GetType().Name + " " + (e.InnerException ?? e).Message); }
+						BgEndIfOpen();
+						DrawRecorder.TakeDigest(out long dn, out ulong dh);
+						Console.WriteLine("[amb-draw] " + label + " t=" + k + " n=" + dn + " fnv=" + dh.ToString("x16"));
+					}
+				}
+		Console.WriteLine("[amb-sweep] states " + (sn + 1) + " ticks " + ticks);
+	}
+
+	private static void SetAmbFlag(string name, bool value)
+	{
+		typeof(Main).GetField(name, BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Public).SetValue(null, value);
 	}
 
 	// Plan 69 (7f6): the weather of the native client, vanilla's own calls per weather state and tick (WX_SWEEP=1; WX_FROM and

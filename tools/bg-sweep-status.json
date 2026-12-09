@@ -6207,5 +6207,26 @@
    "max_blizzard_drops": 136
   },
   "negative_control": "one dust digest corrupted in a copy of the log: FAIL reported for that state (checked)"
+ },
+ "7f7a_ambient": {
+  "step": "7f7a (ambient sky: AmbientSky entities, SkyManager registry; AmbienceServer decisions; DrawToDepth markers are 7f7a part D, see plan 69 \"Handoff (after 7f7a)\")",
+  "date": "2026-12-09",
+  "probe": "csharp/spike/headless/DrawRecordProbe.cs ProbeAmbientSweep (AMB_SWEEP=1, run by reports/tmp-7c/bin/run-amb-probe.sh with BG_SWEEP_FROM=BG_SWEEP_TO=0). Vanilla sky set registered as ScreenEffectInitializer; 18 types x day/night x wind = 72 states, 30 ticks each; [amb-in] [amb-spawn] [amb-e] [amb-draw] [amb-size] lines",
+  "checker": "rust/crates/trs_present/examples/amb_sweep_check.rs (SkyRegistry with AmbientSky bound as \"Ambience\"; every probe field compared; mismatches listed with field and both values)",
+  "runs": {
+   "a1": "amb-sweep-a1.log",
+   "a2": "amb-sweep-a2.log",
+   "final": "amb-sweep-a3.log",
+   "note": "a1 and a2 byte-identical (cmp); a3 after the frame-field fix (fr=col,row,cols,rows)"
+  },
+  "states": 72,
+  "ticks_per_state": 30,
+  "ticks": 2160,
+  "throws": 0,
+  "gate": "ambient sky states PASS 72/72, ticks PASS 2160/2160, entities checked 10530, fields checked 226620, fields not modelled 0, mismatches 0",
+  "fixes_found_by_the_sweep": [
+   "Eyeball spawned the EOS texture set (eoc_kind(Kind::Eoc) took the EOS branch); vanilla Eyeball is a plain EOCSkyEntity (EOC texture, 3 rows)",
+   "Group entities (Bats, Seagulls, Gastropods, SlimeBalloons, Hellbats) drew their constructor's random values again in CreateGroup: FastRandom is a struct, so `new XGroupSkyEntity(player, random)` advances a copy and the caller's stream does not move; the port now runs each member constructor on a copy"
+  ]
  }
 }

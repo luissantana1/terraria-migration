@@ -26,6 +26,8 @@ pub mod bg_sky;
 pub mod bg_surface;
 pub mod bg_weather;
 pub mod bg_world;
+pub mod sky_ambience;
+pub mod sky_ambient;
 pub mod sky_registry;
 pub mod cantalk;
 pub mod npc_cantalk;
