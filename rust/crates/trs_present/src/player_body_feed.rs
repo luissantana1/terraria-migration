@@ -88,8 +88,10 @@ pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(
         arkhalis_color: under,
         immune_alpha: p.immune_alpha,
         shimmer_transparency: p.shimmer_transparency,
-        head_position: [0f32, 0f32],
-        head_rotation: 0f32,
+        head_position: p.head_position,
+        head_rotation: p.head_rotation,
+        eye_frame: p.eye_frame,
+        yoraiz0r_darkness: p.yoraiz0r_darkness != 0,
     };
     let mut b = BodyDraw::from_setup(&input, &front, &colours, &raw);
     run_body_layers(&mut b, env);

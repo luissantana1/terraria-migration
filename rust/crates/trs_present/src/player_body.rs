@@ -525,6 +525,9 @@ pub struct BodyRaw {
     /// `headPosition` and `headRotation` (7e4; zero unless the player is dead).
     pub head_position: [f32; 2],
     pub head_rotation: f32,
+    /// `eyeHelper.EyeFrameToShow` and `yoraiz0rDarkness` (version 15).
+    pub eye_frame: i32,
+    pub yoraiz0r_darkness: bool,
 }
 
 /// `DrawPlayer_12_1_BalloonFronts`: a balloon front (ids 1 to 19) is 7e5; the state is marked not comparable.

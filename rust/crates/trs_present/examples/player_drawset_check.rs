@@ -670,8 +670,10 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         arkhalis_color: under,
         immune_alpha: ci.immune_alpha,
         shimmer_transparency: ci.shimmer_transparency,
-        head_position: [0f32, 0f32],
-        head_rotation: 0f32,
+        head_position: bits(draw, "headPositionBits"),
+        head_rotation: hex(draw, "headRotationBits"),
+        eye_frame: int(draw, "eyeFrame"),
+        yoraiz0r_darkness: int(draw, "yoraiz0rDarkness") != 0,
     };
     // The probe's `rand = new UnifiedRandom(seed)` of this state (DrawRecordProbe.cs 1497), read from the body line.
     let seed = int(draw, "randSeed");
