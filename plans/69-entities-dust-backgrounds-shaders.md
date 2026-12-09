@@ -6757,3 +6757,11 @@ Cut adjustments: none from the vanilla code yet; slice 7e4-d is split into d0 (t
 - Mount 54 (the velociraptor's head: Mount.Draw, mountHandlesHeadDraw, and the eyelid colour from Lighting.GetColorClamped at the mounted centre) stays unported: 7e6. Its lighting input is not in the snapshot.
 - Tests: trs_present 262, trs_client 50, trs_world 35 passing.
 - Next (7e4-d1): the special heads of 21_Head (270, 282, 14, 56, 114, 158, 69, 180, 259 chain; then 205, 214, 137, 288, 292, 109, 211, 13, 265), with GetHatStacks, babyBird and the rabbit frame now in the snapshot.
+
+## 7e4-d1 status (2026-12-09)
+
+- Ported (rust/crates/trs_present/src/player_head.rs): the flag heads 14, 56, 114, 158, 69, 180 (the `flag4 & flag` branch, PlayerDrawLayers.cs 2099, 2204-2233: one helmet quad, body frame less 8 rows, headVect moved at a non-zero frame row); head 259 (the branch at 2234-2274: rabbit-order hats via GetHatStacks 4955 on a 27-frame sheet at GetSpecialHatDrawPosition, then its hair at PlayerHair, not invisible). Hair for 259 now comes from its branch, not the generic chain.
+- Still unported: 270 and 282 (the special chain heads, 7e4-d2).
+- Counts (w1 records, 617 states): draw set 617/617; body 0 PASS, 617 NC. 21_Head face 2432/2432 (unchanged); hair 420/420 (was 419); armour 319/336 (was 313); glow 13/26 (unchanged); 01_3 6/6; 28 4855/4867 (unchanged).
+- Open: one hat quad of head 259 (state head260, Armor_Head_259 k=16) is 0.5 px off in y. The vertex x matches. The helmet offset has no head-259 entry in vanilla GetHelmetDrawOffset, so the source is not found yet; the cause is not identified.
+- Tests: trs_present 262, trs_client 50, trs_world 35 passing.
