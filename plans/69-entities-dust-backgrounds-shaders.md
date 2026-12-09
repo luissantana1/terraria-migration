@@ -6885,3 +6885,20 @@ Leftovers (all stated in the plan where they arise):
 9. Dyes of the other body layers: carried where the head layers read them.
 
 Next: 7e5 (wings and accessories) on the user's go.
+
+## 7e5 slices (2026-12-09)
+
+Scope (the 7e5 table row): wings; back accessories (backpacks, tails, the back-acc layer); balloons (balloon fronts marked not comparable: DateTime.Now); cloaks and shields; front, waist, offhand and onhand accessories and the bladed glove; the Angel Wings state (the probe throw: find the cause if cheap). Mounts stay 7e6, overlays 7e7, dye shaders 7g.
+
+Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`): 01_2_JimsCloak 339-348; 08_Backpacks 444-567; 08_1_Tails 568-589; 10_BackAcc 590-654; 09_Wings 655-1106 (452 lines); 12_1_BalloonFronts 1107-1139; 11_Balloons 1140-1172; 18_OffhandAcc 2046-2055; 19_WaistAcc 2068-2082; 25_Shield 3057-3129; 26_SolarShield 3130-3147; 29_OnhandAcc 3859-3868; 30_BladedGlove 3869-3888; 32_FrontAcc 3897-3994.
+
+| Slice | Content | Check |
+|---|---|---|
+| 7e5-s1 | Snapshot inputs the 7e5 layers read and the snapshot lacks (wing and balloon ids and dyes, backpack and tail ids, wing frame and flight inputs, shield and front accessory ids, the `PlayerFrame` of the wing animation) — routine bump, SIM_SNAPSHOT_SWEEP 0 mismatches | layout check, sweep 0 mismatches |
+| 7e5-s2 | Wings, 09_Wings (655-1106), probe states for every wing id and the flight frames | per quad, shader rows |
+| 7e5-s3 | Back: 08_Backpacks (444-567), 08_1_Tails (568-589), 10_BackAcc (590-654) | per quad, shader rows |
+| 7e5-s4 | Balloons: 11_Balloons (1140-1172) and 12_1_BalloonFronts (1107-1139, marked not comparable: DateTime.Now) | per quad |
+| 7e5-s5 | Cloaks and shields: 01_2_JimsCloak (339-348), 25_Shield (3057-3129), 26_SolarShield (3130-3147) | per quad |
+| 7e5-s6 | Front, waist, offhand, onhand and bladed glove: 32_FrontAcc (3897-3994), 19_WaistAcc (2068-2082), 18_OffhandAcc (2046-2055), 29_OnhandAcc (3859-3868), 30_BladedGlove (3869-3888) | per quad |
+| 7e5-s7 | Angel Wings probe state (the vanilla throw): find the cause if cheap, else list it | the state's outcome |
+| 7e5-close | `7e5 status`, `Handoff (after 7e5)`, the 7e5 table row | tests |
