@@ -6909,3 +6909,13 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`): 01
 - Server build: `tools/build-server.sh` csc exit 0. Sweep (`SIM_SNAPSHOT_SWEEP=1`, The_Dope_Base, 600 ticks): `[SIM] layout ok: ... player=1094/1094 version=20`; `snapshot sweep: ticks 718, rows 13348, ... player rows 599, mismatches 0`.
 - Tests: terraria_rs 1539, trs_present 262, trs_client 50, trs_world 35 passing.
 - Stand-ins: none (no client-kept clock or local-player value; the always-animated flag is the server's `Player` method, computed in the snapshot row).
+
+## 7e5 s2 status (2026-12-09): wings, DrawPlayer_09_Wings
+
+- Port: `rust/crates/trs_present/src/player_wings.rs` (`draw_09_wings`, literal per wing branch, `b.stealth` mutated in place as vanilla does); `DrawPlayer_09_Wings` first in `body_call_order` (vanilla order: after `extra_TorsoMinus`, before `01_BackHair`); inputs `wings`, `wing_frame`, `wings_always_animated`, `grappling0`, `velocity` added to `BodyRaw`/`BodyDraw` and fed from the v20 snapshot.
+- Probe: wing states for every item with `wingSlot > 0`, grounded (`wing<id>`) and airborne (`wingAir<id>`, velocity.Y -2); `WingStatsInitializer.Load()` called in the probe (the wing table was null headless: every wing state threw in `ApplyEquipFunctionalCSharp`, including `acc2` Angel Wings, which now draws); the `draw-body` line carries `wings`, `wingFrame`, `wingsAlways`, `grap0`, `velXBits`, `velYBits`. Probe: 1027 states, draw 1027, throws 2 (`wing4823`/`wingAir4823`: the wing texture is not loaded in the headless probe, a vanilla load the probe skips; recorded as not comparable). Sweep w1 = w2 (IDENTICAL).
+- Check (`player_drawset_check`): body states 1027: pass 986, fail 0, not comparable 39 (37 earlier + wing 40 (`wing4730`, `wingAir4730`), open). Head-only 1027 PASS.
+- Layer counts (all states, the NC ones included): `DrawPlayer_09_Wings` quads equal 136 of 563; shader rows equal 153 of 563. The difference is the not-comparable states' quads and the unported paths below.
+- Not ported (recorded as `b.unported`, so their states are not comparable): wing 44 (rainbow render target), wing 45 (starboard rainbow trail), wing 47 (chicken-bones glow of the wing variant), wing 51 (Luna glow), wing 38 (the `shadowPos` trail after the first quad), wing 11 (`gFade` clamp; the colour is kept).
+- Open: wing 40 (`Wings` particles, `DrawPlayer_09_Wings` with `wings == 40`): 1 px off in y against the record for every particle with the half-pixel offset, at miscCounter 0 and velocity 0 (both grounded and airborne). Other wings with integer offsets match, so the base position is probably a sub-pixel difference that only shows with the 0.5 offset. Not found yet.
+- Tests: trs_present 262, trs_client 35 passing.

@@ -98,6 +98,13 @@ pub struct BodyDraw {
     pub has_floating_tube: bool,
     pub drawing_football: bool,
     pub misc_counter: i32,
+    /// Version 20 (7e5-s2): `wings`, `wingFrame`, `ShouldDrawWingsThatAreAlwaysAnimated()`, `grappling[0]` and the velocity.
+    pub wings: i32,
+    pub wing_frame: i32,
+    pub wings_always_animated: bool,
+    pub grappling0: i32,
+    pub velocity_x: f32,
+    pub velocity_y: f32,
     pub wears_robe: bool,
     pub mount_active: bool,
     /// `drawPlayer.mount.Type` (54 draws its own arm through the mount, 7e6).
@@ -265,12 +272,12 @@ pub(crate) fn named_tex(env: &BodyEnv, name: &str) -> Option<Tex> {
 }
 
 /// `TextureAssets.Extra[k]` (the loader's `Images\\Extra_k` path).
-fn extra_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
+pub(crate) fn extra_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
     named_tex(env, &format!("Images/Extra_{k}"))
 }
 
 /// `TextureAssets.GlowMask[k]` (the loader's `Images\\Glow_k` path).
-fn glow_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
+pub(crate) fn glow_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
     named_tex(env, &format!("Images/Glow_{k}"))
 }
 
@@ -405,6 +412,12 @@ impl BodyDraw {
             has_floating_tube: raw.has_floating_tube,
             drawing_football: raw.drawing_football,
             misc_counter: raw.misc_counter,
+            wings: raw.wings,
+            wing_frame: raw.wing_frame,
+            wings_always_animated: raw.wings_always_animated,
+            grappling0: raw.grappling0,
+            velocity_x: raw.velocity_x,
+            velocity_y: raw.velocity_y,
             wears_robe: input.wears_robe,
             armor_adjust: front.armor_adjust,
             mount_active: input.mount_active,
@@ -610,6 +623,13 @@ pub struct BodyRaw {
     pub has_floating_tube: bool,
     pub drawing_football: bool,
     pub misc_counter: i32,
+    /// Version 20 (7e5-s2): the wing inputs (see `BodyDraw`).
+    pub wings: i32,
+    pub wing_frame: i32,
+    pub wings_always_animated: bool,
+    pub grappling0: i32,
+    pub velocity_x: f32,
+    pub velocity_y: f32,
     pub mouse_text_color: i32,
     pub arkhalis_color: Rgba,
     pub immune_alpha: i32,
@@ -1403,7 +1423,7 @@ pub fn torso_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
 /// Layers that are not ported are not listed (the checker reports a state that has their quads as not comparable).
 pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     let robe = wears_robe && body != 166;
-    let mut v = vec!["DrawPlayer_01_BackHair", "DrawPlayer_01_3_BackHead", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_Skin"];
+    let mut v = vec!["DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_01_3_BackHead", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_Skin"];
     if robe {
         v.push("DrawPlayer_14_Shoes");
         v.push("DrawPlayer_13_Leggings");
@@ -1442,6 +1462,7 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_20_NeckAcc" => crate::player_head::draw_20_neck_acc,
         "DrawPlayer_21_1_Magiluminescence" => crate::player_head::draw_21_1_magiluminescence,
         "DrawPlayer_22_FaceAcc" => crate::player_head::draw_22_face_acc,
+        "DrawPlayer_09_Wings" => crate::player_wings::draw_09_wings,
         "DrawPlayer_13_ArmorBackCoat" => draw_13_armor_back_coat,
         "DrawPlayer_15_SkinLongCoat" => draw_15_skin_long_coat,
         "DrawPlayer_16_ArmorLongCoat" => draw_16_armor_long_coat,

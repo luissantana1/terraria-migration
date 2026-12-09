@@ -1551,6 +1551,20 @@ internal sealed class DrawProbeGame : Main
 			states.Add(new KeyValuePair<string, Action<Player>>("mhead" + hk, p => { p.armor[0].SetDefaults(helmType); p.faceMask = 1; }));
 			states.Add(new KeyValuePair<string, Action<Player>>("mheadDye" + hk, p => { p.armor[0].SetDefaults(helmType); p.dye[0] = new Item(); p.dye[0].SetDefaults(ItemID.RedDye); p.faceMask = 1; }));
 		}
+		// Plan 69 (7e5-s2), appended after the states above: every wing item (wingSlot > 0), grounded and airborne (the airborne
+		// state makes ShouldDrawWingsThatAreAlwaysAnimated true, so the always-animated branches run).
+		// The headless probe does not run the asset initializers; GetWingStats reads the wing table that WingStatsInitializer fills
+		// (its null table threw in every wing state, and in acc2, the Angel Wings state, before this line was added).
+		Terraria.Initializers.WingStatsInitializer.Load();
+		for (int wi = 0; wi < ItemID.Count; wi++)
+		{
+			Item wproto = new Item();
+			wproto.SetDefaults(wi);
+			if (wproto.wingSlot <= 0) continue;
+			int wid = wi;
+			states.Add(new KeyValuePair<string, Action<Player>>("wing" + wid, p => { p.armor[3].SetDefaults(wid); }));
+			states.Add(new KeyValuePair<string, Action<Player>>("wingAir" + wid, p => { p.armor[3].SetDefaults(wid); p.velocity = new Vector2(0f, -2f); }));
+		}
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
@@ -1755,7 +1769,7 @@ internal sealed class DrawProbeGame : Main
 					+ " bodyGlowColor=" + ds.bodyGlowColor.PackedValue + " armGlowColor=" + ds.armGlowColor.PackedValue
 					+ " legsGlowColor=" + ds.legsGlowColor.PackedValue
 					+ " hasFloatingTube=" + (p.hasFloatingTube ? 1 : 0) + " drawFloatingTube=" + (ds.drawFloatingTube ? 1 : 0)
-					+ " drawingFootball=" + (p.drawingFootball ? 1 : 0) + " miscCounter=" + p.miscCounter + " dead=" + (p.dead ? 1 : 0)
+					+ " drawingFootball=" + (p.drawingFootball ? 1 : 0) + " miscCounter=" + p.miscCounter + " wings=" + p.wings + " wingFrame=" + p.wingFrame + " wingsAlways=" + (p.ShouldDrawWingsThatAreAlwaysAnimated() ? 1 : 0) + " grap0=" + p.grappling[0] + " velXBits=" + BitConverter.SingleToInt32Bits(p.velocity.X) + " velYBits=" + BitConverter.SingleToInt32Bits(p.velocity.Y) + " dead=" + (p.dead ? 1 : 0)
 					+ " legsOffsetBits=" + FloatBitsPair(ds.legsOffset.X, ds.legsOffset.Y)
 					+ " randSeed=" + seed
 					+ " headPositionBits=" + FloatBitsPair(p.headPosition.X, p.headPosition.Y)

@@ -474,7 +474,7 @@ fn lerp_f(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 /// `Color.Lerp` (per channel, truncated), with the amount clamped to [0, 1].
-fn lerp_colour(a: Rgba, b: Rgba, t: f32) -> Rgba {
+pub(crate) fn lerp_colour(a: Rgba, b: Rgba, t: f32) -> Rgba {
     let t = t.clamp(0f32, 1f32);
     let ch = |x: u8, y: u8| lerp_f(x as f32, y as f32, t) as u8;
     Rgba { r: ch(a.r, b.r), g: ch(a.g, b.g), b: ch(a.b, b.b), a: ch(a.a, b.a) }
