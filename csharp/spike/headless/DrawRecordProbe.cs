@@ -1355,6 +1355,33 @@ internal sealed class DrawProbeGame : Main
 			{
 				PlayerDrawSet ds = default;
 				ds.BoringSetup(p, new List<DrawData>(), new List<int>(), new List<int>(), pos, 0f, 0f, origin, null);
+				// The inputs BoringSetup reads from the player, the mount and the held item (plan 69, 7e1 part 1): the Rust port's
+				// explicit input struct is parsed from this line (tools/player-sweep-status.json, examples/player_drawset_check.rs).
+				Console.WriteLine("[draw-input] player " + label
+					+ " direction=" + p.direction + " gravDir=" + p.gravDir.ToString("R", ic)
+					+ " male=" + (p.Male ? 1 : 0) + " wearsRobe=" + (p.wearsRobe ? 1 : 0)
+					+ " skinVariant=" + p.skinVariant + " hair=" + p.hair + " hairDye=" + p.hairDye + " skinDyePacked=" + p.skinDyePacked
+					+ " head=" + p.head + " body=" + p.body + " legs=" + p.legs + " handon=" + p.handon + " handoff=" + p.handoff
+					+ " back=" + p.back + " front=" + p.front + " shoe=" + p.shoe + " waist=" + p.waist + " shield=" + p.shield
+					+ " neck=" + p.neck + " face=" + p.face + " balloon=" + p.balloon + " coat=" + p.coat + " backpack=" + p.backpack
+					+ " tail=" + p.tail + " faceHead=" + p.faceHead + " faceFlower=" + p.faceFlower + " faceMask=" + p.faceMask
+					+ " balloonFront=" + p.balloonFront + " beard=" + p.beard
+					+ " mountActive=" + (p.mount.Active ? 1 : 0) + " mountType=" + (p.mount.Active ? p.mount.Type : -1)
+					+ " mountPlayerOffset=" + p.HeightOffsetVisual.ToString("R", ic) + " mountXOffset=" + p.MountXOffset.ToString("R", ic)
+					+ " isSitting=" + (p.sitting.isSitting ? 1 : 0) + " sittingIndex=" + p.sitting.sittingIndex
+					+ " isSleeping=" + (p.sleeping.isSleeping ? 1 : 0)
+					+ " heldType=" + p.lastVisualizedSelectedItem.type + " heldUseStyle=" + p.lastVisualizedSelectedItem.useStyle
+					+ " heldHoldStyle=" + p.lastVisualizedSelectedItem.holdStyle + " heldFishingPole=" + p.lastVisualizedSelectedItem.fishingPole
+					+ " itemAnimation=" + p.itemAnimation + " itemAnimationMax=" + p.itemAnimationMax
+					+ " holdingClub=" + (GolfHelper.IsPlayerHoldingClub(p) ? 1 : 0) + " heldProj=" + p.heldProj
+					+ " cHead=" + p.cHead + " cBody=" + p.cBody + " cLegs=" + p.cLegs + " cHandOn=" + p.cHandOn + " cHandOff=" + p.cHandOff
+					+ " cBack=" + p.cBack + " cFront=" + p.cFront + " cShoe=" + p.cShoe + " cWaist=" + p.cWaist + " cShield=" + p.cShield
+					+ " cNeck=" + p.cNeck + " cFace=" + p.cFace + " cBalloon=" + p.cBalloon + " cWings=" + p.cWings
+					+ " cCarpet=" + p.cCarpet + " cBackpack=" + p.cBackpack + " cTail=" + p.cTail + " cBeard=" + p.cBeard + " cCoat=" + p.cCoat
+					+ " cFaceHead=" + p.cFaceHead + " cFaceFlower=" + p.cFaceFlower + " cFaceMask=" + p.cFaceMask
+					+ " cBalloonFront=" + p.cBalloonFront + " cLeinShampoo=" + p.cLeinShampoo + " cFlameWaker=" + p.cFlameWaker
+					+ " cPortableStool=" + p.cPortableStool + " cFloatingTube=" + p.cFloatingTube + " cUnicornHorn=" + p.cUnicornHorn
+					+ " cAngelHalo=" + p.cAngelHalo + " cWingsMirror=" + p.cWings);
 				Console.WriteLine("[draw-set] player " + label
 					+ " pos=" + ds.Position.X.ToString("R", ic) + "," + ds.Position.Y.ToString("R", ic)
 					+ " rot=" + ds.rotation.ToString("R", ic) + " shadow=" + ds.shadow.ToString("R", ic)

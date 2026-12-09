@@ -4965,7 +4965,7 @@ Dye and armour shaders (`ArmorShaderData`, the dye classes) are 7g: 7e draws dye
 
 | | What | Vanilla | Rust (est.) | Check / gate |
 |---|---|---|---|---|
-| 7e1 | **Part done (2026-12-09; "7e1 status"): tooling, the layer order, the census, the client layer. Open: `PlayerDrawSet.BoringSetup`, `TransformDrawData`, `ScaleDrawData`.** Tooling, the draw info and the layer order. The probe's `PLAYER_SWEEP_ALL` (fixed player states: bare body per skin variant, each hair, armour sets, vanity, accessories, held items, mounts; two runs), checker, compare script, census, client player layer behind `TRS_PLAYERS=1`; `PlayerDrawSet` (the draw info built per frame), `LegacyPlayerRenderer`'s layer order as an **ordered list mods can read and insert into** (§10), `RenderAllLayers`, `TransformDrawData`, `ScaleDrawData` | ~2.9k | 3-3.5k | two vanilla runs agree; the layer order equals vanilla's (generated table); census recorded |
+| 7e1 | **Part 1 done (2026-12-09; "7e1 part 1 status"): tooling, the layer order, the census, the client layer, and the front section of `BoringSetup` (46 fields x 271 states, all equal). Open (part 2): composite data, colours, `ItemLocation`, sitting and sleeping offsets, `TransformDrawData`, `ScaleDrawData`.** Tooling, the draw info and the layer order. The probe's `PLAYER_SWEEP_ALL` (fixed player states: bare body per skin variant, each hair, armour sets, vanity, accessories, held items, mounts; two runs), checker, compare script, census, client player layer behind `TRS_PLAYERS=1`; `PlayerDrawSet` (the draw info built per frame), `LegacyPlayerRenderer`'s layer order as an **ordered list mods can read and insert into** (§10), `RenderAllLayers`, `TransformDrawData`, `ScaleDrawData` | ~2.9k | 3-3.5k | two vanilla runs agree; the layer order equals vanilla's (generated table); census recorded |
 | 7e2 | **Snapshot for the player draw.** The draw info's inputs the snapshot lacks (armour/vanity/accessory/dye slots, hair and its colour, skin variant, the frames `PlayerFrame` sets, the look-changing buffs and flags, by grep of the layers and the draw set); snapshot version bump | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; tests |
 | 7e3 | **Body.** Skin and composite skin, back arm and shirt, leggings, sitting legs, shoes, torso and composite torso, long coats, `DrawCompositeArmorPiece`, arm over item | ~1.2k | ~1.2k | sweep: no regression; the body states PASS |
 | 7e4 | **Head.** `DrawPlayer_21_Head` (helmets, hair under hats), the face and eyelid, back hair, back head, face accessories, Chippy's headband, Magiluminescence; the head-only layers (`PlayerDrawHeadLayers`) | ~1.4k | ~1.4k | as 7e3 |
@@ -6312,7 +6312,7 @@ check: `player_sweep_check --layers` prints the Rust registry, and the compare s
 | NPC sweep, `V1=j1 V2=j2 check.sh 7e1` | 685 PASS (as before) |
 | Projectile sweep, `V1=a1x V2=a2x proj-check.sh 7e1` | 1092 PASS (as before) |
 | BG sweep (`bg-check.sh 7e1`) | 600 states, 24,000 ticks, 0 throws, the two runs identical |
-| BG port check (`bg-port-check.sh p3`) and BG draw check (`bg-draw-check.sh`) | **FAIL on the stored logs**: `no [bg-sky-size] sun`. The stored `p3` and `p7` logs have no `[bg-sky-size]` lines (their sky sizes come from the amb probe, not run here). The BG draw path is not changed by 7e1 (the recorder hook is only in `SpriteDrawBuffer.DrawRange`; the rewriter scope adds the player classes only), so this is the stored logs, not a 7e1 regression. Not fixed here: a user or a later sub-step should rerun the amb probe for the sky-size lines |
+| BG port check and BG draw check, latest logs (rerun 2026-12-09, part 1) | **PASS**: p21 port 600/600, surface 600/600, draw 360/360, sky 600/600 each; amb1 and amb2 port 600/600, draw 360/360, sky 600/600 each. The earlier FAIL (`no [bg-sky-size] sun`) was the stored p3/p7 logs, which have 0 `[bg-sky-size] sun` lines; the latest logs have 18. Not a 7e1 regression (see "7e1 part 1 status") |
 
 **Rewriter and host:** the draw-record scope gained `PlayerDrawLayers`, `PlayerDrawHeadLayers`, `Mount` and `LegacyPlayerRenderer` (any method;
 applied to `host/`: 2 sites, `DrawGhost` and `DrawPlayerStoned`, the layers draw through `DrawData`) and `SpriteDrawBuffer.DrawRange` (the
@@ -6353,3 +6353,70 @@ expected values for the states (after the port in 7e1 is finished).
 **Open for the user:** nothing decided here. The BG port/draw checks need the amb probe's sky-size lines (see the gates table), which
 is a user-visible gap on the stored logs, not a decision.
 
+## 7e1 part 1 status (2026-12-09): the front section of `BoringSetup` ported and checked; the rest of 7e1 is open
+
+**Probe (`csharp/spike/headless/DrawRecordProbe.cs`):** a `[draw-input]` line per state, the inputs the front section reads (the
+`c*` ids, the armour slots, `direction`, `gravDir`, the mount's `HeightOffsetVisual` and `MountXOffset`, the sitting and sleeping
+flags, the held item's fields, `itemAnimation`/`itemAnimationMax`, `GolfHelper.IsPlayerHoldingClub`). Two runs (`q1`, `q2` in
+`reports/tmp-7c/probe-player`) are byte-identical in the log and the record. The `[draw-set]` and `[draw-state]` lines match the
+earlier run (`p1`); the only other difference is Mono's assembly GUID inside one pre-existing `LoadTextures` NullReference trace line,
+which changes with each rebuild. Census unchanged: 272 states, 271 draw-sets, 1 throw (`acc2`).
+
+**Port (`trs_present::player_drawset`):** `boring_setup_front(&PlayerDrawInput) -> Result<FrontDraw, Unported>`, a pure function:
+- the copies (`cLegs` takes `cBody` when the player wears a robe);
+- the position: `drawPosition` plus `MountXOffset * direction`, the wolf and velociraptor adjustments, then `Position.Y -= mountOffSet`;
+- the weapon draw order: the default, held item 4952, the golf club, and the mount adjustments (wolf, velociraptor, rat, bat, pixie);
+- `missingHand` (the 73-id list, checked against the vanilla source by script: same ids, same order) and `missingArm`;
+- the hair settings (`GetHairSettings`: the full, hat and back-without-headgear ids; `backHairDraw` from the hair id), and the packed
+  hair dye (`PackShader`, with the `head == 0 && hairDye == 0` case).
+
+Unported paths return `Unported` instead of a guess: sitting, sleeping, the mounts 17, 23 and 45 (they force the sitting pose), and a
+face id above 0 (`ArmorIDs.Face.Sets.PreventHairDraw` is not ported). The sweep hits none of them.
+
+**Checker (`rust/crates/trs_present/examples/player_drawset_check.rs`):** parses `[draw-input]` and `[draw-set]` by label, runs the port,
+and compares every printed field: integers exactly, floats by bit pattern. Result on `q1`: 271 states, 46 ported fields checked per
+state, **0 mismatches**. The 13 fields the port does not compute yet are listed as failures on every state, with the reason
+"not ported yet": `usesCompositeTorso`, `usesCompositeFrontHandAcc`, `usesCompositeBackHandAcc`, `hidesTopSkin`, `hidesBottomSkin`,
+`drawFrontAccInNeckAccLayer`, `mountHandlesHeadDraw`, `colorHair`, `colorBodySkin`, `colorArmorHead`, `colorArmorBody`,
+`colorArmorLegs`, `colorMount`. So the per-state status is **FAIL for all 271** until part 2. The per-state entries are in
+`tools/player-sweep-status.json` under `drawSet` (the gates stay under `gates`).
+
+**Not in part 1, and why:**
+- `CopyBasicPlayerFields`: it does not exist in this decompile (no match under `pristine/`); the copies are inline in `BoringSetup`.
+- `usesComposite*`, `hidesTopSkin`/`hidesBottomSkin`, `drawFrontAccInNeckAccLayer` and `mountHandlesHeadDraw`: `CreateCompositeData` and
+  its shoulder and arm helpers (PlayerDrawSet.cs 1916-2300) need the `ArmorIDs` framing tables.
+- The colours: `Lighting.GetColorClamped` at the sample points, `GetImmuneAlpha`/`GetImmuneAlphaPure`, `Main.buffColor`, the hair
+  colour and dye shader (`GameShaders`), the glow masks and the armour colour branches. They need lighting and shader inputs.
+- `ItemLocation` (the wolf and velociraptor item offsets; not printed, but the layers read it in 7e2).
+- The sitting and sleeping offsets (`PlayerSittingHelper`, `PlayerSleepingHelper`), and the dust and gore branches (the sweep's flags are off; they do not change the printed fields, but they are not ported).
+- `DrawPlayer_TransformDrawData` (PlayerDrawLayers.cs 4218) and `DrawPlayer_ScaleDrawData` (4251).
+
+**BG gates on the latest logs (the coordinator's re-check, 2026-12-09):** the stored `p3`/`p7` logs have 0 `[bg-sky-size] sun` lines
+(the same for `p5`/`p6`); the latest logs (`p21` draw sweep, `amb1`, `amb2`) have 18 each. Reruns on those logs:
+- `p21`: port 600/600, surface 600/600, draw 360/360 (underground, cavern, underworld: 120 states each), sky star state, sky cloud
+  state, sun/moon, star draw, cloud draw: 600/600 each.
+- `amb1` and `amb2`: port 600/600, surface 600/600, draw 360/360, the same sky checks 600/600 each, plus the sky input check 600/600.
+- `bg-port-check.sh` has no `bg-sweep-p21.log`; its checker was run directly on `bg-draw-sweep-p21.log` (the same probe run carries the
+  `[bg-size]` and `[bg-surface]` lines). `bg-draw-check.sh p21 amb1` and the `amb2` run were the script's command.
+
+So the BG failure was the stored logs, now proven, not a regression; no rewriter or probe diff against HEAD~3 was needed.
+
+**Regressions and gates:** NPC `V1=j1 V2=j2 check.sh 7e1`: 685 PASS of 697 (as before). Projectile `V1=a1x V2=a2x proj-check.sh 7e1`:
+1092 PASS of 1136 (as before). `cargo test --release -q -p trs_present -p trs_client -p trs_world`: 320 passed, 0 failed (trs_present
+235, trs_client 35, trs_world 50). Flag-off world snapshot (`env -u TRS_PLAYERS`, built from `trs_client`): identical to
+`reports/tmp-7c/ws/base.png`.
+
+## Handoff (after 7e1 part 1)
+
+**Done and checked:** the front section of `BoringSetup` (46 fields over 271 states, zero mismatches), the `[draw-input]` line, and
+the BG and regression gates above.
+
+**Open for 7e1 part 2 (needs a go-ahead; it is a multi-thousand-line piece, so it gets its own stop per the big-steps rule):** the
+composite data and the `usesComposite*`/`hides*`/`drawFrontAcc*`/`mountHandlesHeadDraw` flags (with the `ArmorIDs` framing tables);
+the colours (lighting, dye shaders, `GetImmuneAlpha`, glow masks; the probe must print the lighting samples as inputs); `ItemLocation`;
+the sitting and sleeping offsets; `DrawPlayer_TransformDrawData` and `DrawPlayer_ScaleDrawData`. When those are in, the 13 fields above
+stop failing and the per-state status becomes PASS or a real mismatch.
+
+**Open for 7e5:** the `acc2` fault (Angel Wings, `ApplyEquipFunctionalCSharp` during setup).
+
+**Open for the user:** nothing decided here.
