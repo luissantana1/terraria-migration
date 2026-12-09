@@ -10,7 +10,7 @@
 //! Not here: the sky draws of `DrawUnderworldBackground` (`SkyManager.DrawToDepth`, `DrawRemainingDepth`) and the
 //! `DrawChangeOverlay` call (7f4-7f7).
 
-use crate::bg_surface::ieee_remainder;
+use crate::bg_surface::{ieee_remainder, sky_remaining, sky_to_depth, SkyCalls};
 
 /// The texture a draw uses: a `TextureAssets.Background[i]` sheet, a `TextureAssets.Underworld[i]` sheet, or `BlackTile`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -373,6 +373,8 @@ pub fn nine_cell(m: usize) -> (i32, i32, i32, i32, Option<(i32, i32)>) {
 /// `UnderworldLayer` (`maxTilesY - 200`), the screen, `GlobalTimeWrappedHourly` and the camera zoom.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UnderworldEnv {
+    /// `mapFullscreen`: the `DrawRemainingDepth` after the layers is skipped.
+    pub map_fullscreen: bool,
     /// `underworldBG[0..5]`: the sheet index of each layer.
     pub underworld_bg: [i32; 5],
     /// `TextureAssets.Underworld[i].Value.Width` and `.Height`, by sheet index.
@@ -389,19 +391,27 @@ pub struct UnderworldEnv {
 
 /// `DrawUnderworldBackground` (Main.cs 53777): the five layers, far to near, when the screen is below the underworld's
 /// top (`maxTilesY - 220`). Only the sprite draws: the sky calls and the change overlay are not here.
-pub fn draw_underworld_background(u: &UnderworldEnv, out: &mut Vec<BgDraw>) {
+pub fn draw_underworld_background(u: &UnderworldEnv, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
     if u.screen_y + (u.screen_height as f32) < (u.max_tiles_y - 220) as f32 * 16f32 {
         return;
     }
     let screen_offset = [u.screen_x + (u.screen_width >> 1) as f32, u.screen_y + (u.screen_height >> 1) as f32];
     let push_up = (u.zoom - 1f32) * 0.5f32 * 200f32;
+    // Main.cs 53783: ResetDepthTracker before the layers.
+    if let Some(s) = sky.as_mut() {
+        s.reg.reset_depth_tracker();
+    }
     for num in (0..=4).rev() {
-        underworld_layer(u, screen_offset, push_up, num, out);
+        underworld_layer(u, screen_offset, push_up, num, sky, out);
+    }
+    // Main.cs 53788-53791: DrawRemainingDepth unless the map is fullscreen.
+    if !u.map_fullscreen {
+        sky_remaining(sky, out);
     }
 }
 
 /// `DrawUnderworldBackgroundLayer` (Main.cs 53796-53911).
-pub fn underworld_layer(u: &UnderworldEnv, screen_offset: [f32; 2], push_up: f32, layer: usize, out: &mut Vec<BgDraw>) {
+pub fn underworld_layer(u: &UnderworldEnv, screen_offset: [f32; 2], push_up: f32, layer: usize, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
     let num = u.underworld_bg[layer];
     let (vw, vh) = u.sheets[num as usize];
     let mut vec = [vw as f32 * 0.5f32, vh as f32 * 0.5f32];
@@ -464,6 +474,8 @@ pub fn underworld_layer(u: &UnderworldEnv, screen_offset: [f32; 2], push_up: f32
         _ => {}
     }
     vec = [vec[0] * num3, vec[1] * num3];
+    // Main.cs 53886: DrawToDepth(1 / vector.X) before the layer's draws.
+    sky_to_depth(sky, 1f32 / vector[0], out);
     zero[1] -= push_up;
     let num10 = num3 * value2[2] as f32;
     let t = screen_offset[0] * vector[0] - vec[0] + zero[0] - (u.screen_width >> 1) as f32;

@@ -237,6 +237,7 @@ fn to_sprites<'a>(draws: impl Iterator<Item = &'a BgDraw>, content: &mut Content
             Sheet::MagicPixel => "Images/MagicPixel".to_string(),
             Sheet::Sky(k) => k.name(),
             Sheet::Rain => "Images/Rain".to_string(),
+            Sheet::Ambient(p) => p.to_string(),
         };
         // `Images/BlackTile` is vanilla's plain tile, not an install asset: the white texture under its tint stands in.
         let texture = match d.sheet {
@@ -665,10 +666,11 @@ impl Background {
         self.draws.clear();
         // DrawBG: the surface draws first (DrawSurfaceBG), then DrawUnderworldBackground (its screen test is inside).
         self.cloud_draws.clear();
-        self.surface_unported = draw_surface_bg(&self.state, &mut self.geo, &env, &i.ids, &mut self.rand, &mut self.draws, &self.sky.clouds, &mut self.cloud_draws);
+        self.surface_unported = draw_surface_bg(&self.state, &mut self.geo, &env, &i.ids, &mut self.rand, &mut None, &mut self.draws, &self.sky.clouds, &mut self.cloud_draws);
         bg_state::draw_background_state(&mut self.state, &w, &scene, &screen, shimmer);
         // DrawBG calls DrawUnderworldBackground (its screen test is inside), before DrawBackground.
         let uw = UnderworldEnv {
+            map_fullscreen: env.map_fullscreen,
             underworld_bg: UNDERWORLD_BG,
             sheets: self.uw_sizes.clone(),
             max_tiles_y: w.max_tiles_y,
@@ -679,7 +681,7 @@ impl Background {
             global_time_hourly: ((self.ticks as f64 / TICKS_PER_SECOND) % 3600.0) as f32,
             zoom: 1.0,
         };
-        bg_draw::draw_underworld_background(&uw, &mut self.draws);
+        bg_draw::draw_underworld_background(&uw, &mut None, &mut self.draws);
         // DrawSurfaceBG_DrawChangeOverlay(12) closes DrawUnderworldBackground (7f4b; flash 0 on the client until its flash exists).
         underworld_flash_overlay(&env, &mut self.draws);
         // Lighting.GlobalBrightness during the layers: the first-line value (DrawBackground 53935-53936).

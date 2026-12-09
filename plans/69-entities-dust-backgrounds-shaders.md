@@ -6031,6 +6031,12 @@ so the real `Main` values are checked in part D only.
 
 The BG draw sweep with the rebuilt probe (`p20`) equals `p19` (draw record byte-identical; sweep log identical except the assembly GUID line). Flag-off output is unchanged by parts A-C.
 
+## 7f7a part D1 (2026-12-09): sky markers in the background
+
+The 36 vanilla DrawToDepth/DrawRemainingDepth sites are in place as `sky_to_depth`/`sky_remaining` markers: `draw_surface_bg` (mushroom, back mountains 1 and 2, forest, corrupt, desert, jungle, hallow, hallow block, snow, crimson, good/evil desert, both cloud backgrounds, the end) and `draw_underworld_background` (ResetDepthTracker, one marker per layer, DrawRemainingDepth unless fullscreen). With the sky off (`None`), the output is unchanged: `bg_sweep_check --port` on `bg-draw-sweep-p20.log` gives PASS 600/600 for the port, surface and sky checks, 0 failures; `cargo test -p trs_present` 231 passed.
+
+Not yet done (D1b): the BG_AMB probe scope that activates the ambient sky, and the flag-on digest gate. Also `trs_client` did not build at HEAD (`Sheet::Ambient` had no arm in `to_sprites`); fixed in this commit.
+
 ## Handoff (after 7f7a)
 
 Part D is the open work of 7f7a. It is not done, and it is not claimed PASS.

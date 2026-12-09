@@ -551,7 +551,7 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             draw_bg_prelude(&st, &mut geo, &env);
             draw_bg_state(&mut st, &w, &scene, &screen);
             let mut surf_draws: Vec<BgDraw> = Vec::new();
-            let surf_mask = draw_surface_bg(&st, &mut geo, &env, &ids, &mut rand, &mut surf_draws, &sky.clouds, &mut cloud_draws);
+            let surf_mask = draw_surface_bg(&st, &mut geo, &env, &ids, &mut rand, &mut None, &mut surf_draws, &sky.clouds, &mut cloud_draws);
             // DrawUnderworldBackground's overlay (area 12) is a DrawSurfaceBG* draw too (in the surface digest).
             underworld_flash_overlay(&env, &mut surf_draws);
             // The surface values (the `[bg-surface]` line) against the port.
@@ -576,6 +576,7 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             // The draw list of the tick: DrawBG's DrawUnderworldBackground (always called by DrawBG), then DrawBackground.
             let mut draws: Vec<BgDraw> = Vec::new();
             let uw = UnderworldEnv {
+                map_fullscreen: env.map_fullscreen,
                 underworld_bg: uw_bg,
                 sheets: uw_sizes.clone(),
                 max_tiles_y: MAX_TILES_Y,
@@ -586,7 +587,7 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
                 global_time_hourly: 45.5,
                 zoom: 1.0,
             };
-            bg_draw::draw_underworld_background(&uw, &mut draws);
+            bg_draw::draw_underworld_background(&uw, &mut None, &mut draws);
             let magma_frame: i32 = rec.get("magmaBGFrame").and_then(|v| v.parse().ok()).unwrap_or(0);
             let pattern = PatternEnv;
             {

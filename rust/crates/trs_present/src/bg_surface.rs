@@ -22,6 +22,7 @@ use crate::bg_cloud::{draw_clouds_closer, draw_clouds_closest, draw_clouds_dista
 use crate::bg_draw::{BgDraw, Sheet};
 use crate::bg_offsets_table::offset_case;
 use crate::bg_state::BgState;
+use crate::sky_registry::{SkyRegistry, SkyWorld};
 use trs_world::rng::UnifiedRandom;
 
 /// `Math.IEEERemainder(x, y)` with the exact `fmod` remainder and round-half-even on ties, as .NET computes it.
@@ -200,6 +201,27 @@ pub fn underworld_flash_overlay(env: &SurfaceEnv, out: &mut Vec<BgDraw>) {
 
 /// The geometry the surface writes, with the cloud background's own state. The sweep carries it from state to state, as
 /// vanilla's statics carry it.
+/// The sky calls of the background (plan 69, 7f7a part D): the registry and the sky's world for this tick. `None` (the sky
+/// off) draws nothing at a marker, so the output is the sky-less one.
+pub struct SkyCalls<'a> {
+    pub reg: &'a mut SkyRegistry,
+    pub w: &'a SkyWorld,
+}
+
+/// `SkyManager.Instance.DrawToDepth(spriteBatch, depth)`: the sky draws of the depth band, at this point of the draw list.
+pub(crate) fn sky_to_depth(sky: &mut Option<SkyCalls>, depth: f32, out: &mut Vec<BgDraw>) {
+    if let Some(s) = sky.as_mut() {
+        s.reg.draw_to_depth(s.w, depth, out);
+    }
+}
+
+/// `SkyManager.Instance.DrawRemainingDepth(spriteBatch)`.
+pub(crate) fn sky_remaining(sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
+    if let Some(s) = sky.as_mut() {
+        s.reg.draw_remaining_depth(s.w, out);
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct SurfaceGeo {
     pub bg_top_y: f32,
@@ -328,12 +350,14 @@ fn back_mountains_layer(g: &mut SurfaceGeo, env: &SurfaceEnv, tex: i32, out: &mu
 }
 
 /// `DrawSurfaceBG_BackMountainsStep1` (Main.cs 61146).
-fn back_mountains_step1(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, mag: f32, mult: f32, push: i32, out: &mut Vec<BgDraw>) {
+fn back_mountains_step1(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, mag: f32, mult: f32, push: i32, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
     let base = st.color_of_surface_backgrounds_base;
     g.bg_top_y = mag * 1300f32 + 1090f32 + g.sc_adj + (push as f32);
     g.bg_scale = 1f32;
     g.bg_scale *= mult;
     g.bg_parallax = 0.15;
+    // Main.cs 61154: DrawToDepth(1 / bgParallax) after the parallax set, before any draw.
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     g.bg_width_scaled = (1024f32 * g.bg_scale) as i32;
     g.bg_start_x = (0.0 - ieee_remainder(env.screen_x as f64 * g.bg_parallax, g.bg_width_scaled as f64) - ((g.bg_width_scaled / 2) as f64)) as i32;
     if g.bg_width_scaled == 0 {
@@ -388,16 +412,20 @@ fn back_mountains_step1(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids:
         g.color_modified = color_mul(base, a[6]);
         back_mountains_layer(g, env, 246, out);
     }
+    // Main.cs 61220: DrawToDepth(5f) after the layers (the non-returning path).
+    sky_to_depth(sky, 5f32, out);
 }
 
 /// `DrawSurfaceBG_BackMountainsStep2` (Main.cs 61223).
-fn back_mountains_step2(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, push: i32, out: &mut Vec<BgDraw>) {
+fn back_mountains_step2(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, push: i32, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
     if env.game_menu {
         g.bg_top_y = (230 + push) as f32;
         g.bg_start_x -= 500;
     }
     let base = st.color_of_surface_backgrounds_base;
     update_ocean_water_line_for_ambience(st, g, ids);
+    // Main.cs 61232: DrawToDepth(1 / bgParallax) before the screen-height return.
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     if !((env.screen_y as f64) < env.world_surface * 16.0 + 16.0) {
         return;
     }
@@ -519,7 +547,7 @@ fn merge_surface_color(base: [u8; 4], mut x: f32, mut y: f32, mut z: f32) -> [u8
 /// `Main.rand.Next(28, 42)` once (the first before layer 0, the second after its draw, the third after layer 1's), and
 /// its colour is the field raised by the pass's vector. A pass runs only when the earlier layers did not return.
 /// `SkyManager.DrawToDepth` (the sky calls) is not ported (7f5, 7f7a).
-fn mushroom(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, rand: &mut UnifiedRandom, out: &mut Vec<BgDraw>) {
+fn mushroom(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, rand: &mut UnifiedRandom, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
     let base = unpack(g.color_modified);
     let num4 = base[3] as f32 / 255f32;
     let v1 = [0.1f32 * 3f32, 0.15f32 * 3f32, 0.3f32 * 3f32];
@@ -532,6 +560,8 @@ fn mushroom(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f
     g.bg_scale *= mult;
     g.bg_width_scaled = (env.sizes.w(t[0]) as f32 * g.bg_scale) as i32;
     g.bg_parallax = 0.4;
+    // Main.cs 61385: DrawToDepth(1 / bgParallax) after pass 1's parallax, before its return check.
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     set_background_offsets(g, t[0], mag, push);
     g.bg_start_x = (0.0 - ieee_remainder(env.screen_x as f64 * g.bg_parallax, g.bg_width_scaled as f64) - ((g.bg_width_scaled / 2) as f64)) as i32;
     g.bg_top_y = mag * 1800f32 + 1400f32 + g.sc_adj + (push as f32);
@@ -547,7 +577,9 @@ fn mushroom(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f
         return;
     }
     put_loop_color(out, env, g, t[0], background_rect(t[0], env), 0, c0);
-    // Pass 2, then layer 1.
+    // Pass 2, then layer 1. Main.cs 61450: DrawToDepth(1 / bgParallax) with pass 2's parallax, before its return check.
+    g.bg_parallax = 0.43;
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     let num5 = rand.next_range(28, 42) as f32 * 0.001f32 + (270 - env.mouse_text_color) as f32 / 5000f32;
     let c1 = mushroom_color(base, num4, v2, 0.625f32, num5);
     g.bg_scale = 1.32f32;
@@ -567,7 +599,9 @@ fn mushroom(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f
     }
     g.bg_loops = env.screen_width / g.bg_width_scaled + 2;
     put_loop_color(out, env, g, t[1], background_rect(t[1], env), 0, c1);
-    // Pass 3, then layer 2.
+    // Pass 3, then layer 2. Main.cs 61510: DrawToDepth(1 / bgParallax) with pass 3's parallax, before its return check.
+    g.bg_parallax = 0.49;
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     let num5 = rand.next_range(28, 42) as f32 * 0.001f32 + (270 - env.mouse_text_color) as f32 / 3000f32;
     let c2 = mushroom_color3(base, num4, v3, 0.75f32, num5);
     g.bg_scale = 1.36f32;
@@ -587,6 +621,8 @@ fn mushroom(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f
     }
     g.bg_loops = env.screen_width / g.bg_width_scaled + 2;
     put_loop_color(out, env, g, t[2], background_rect(t[2], env), 0, c2);
+    // Main.cs 61531: DrawToDepth(1f) after layer 2 (reached only when pass 3 did not return).
+    sky_to_depth(sky, 1f32, out);
 }
 
 /// Vanilla's `(int)(0.0 - Math.IEEERemainder(sx * parallax, width) - (double)(width / 2))` with the width as an int.
@@ -595,7 +631,7 @@ fn start_x_int(g: &SurfaceGeo, screen_x: f32, width: i32) -> i32 {
 }
 
 /// `DrawSurfaceBG_Forest` (Main.cs 62618), the state part. `t` is the forest set (`treeBGSet1..4`).
-fn forest(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, out: &mut Vec<BgDraw>) {
+fn forest(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
     g.bg_scale = 1.25f32;
     g.bg_parallax = 0.4;
     g.bg_top_y = mag * 1800f32 + 1500f32 + g.sc_adj + (push as f32);
@@ -620,6 +656,7 @@ fn forest(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
     }
     set_background_offsets(g, t[0], mag, push);
     g.bg_scale *= mult;
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     if t[0] >= 0 {
         set_background_offsets(g, t[0], mag, push);
         g.bg_width_scaled = (env.sizes.w(t[0]) as f32 * g.bg_scale) as i32;
@@ -678,6 +715,7 @@ fn forest(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
         g.bg_scale = 1.31f32;
         g.bg_scale *= mult;
         g.bg_parallax = 0.43;
+        sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
         set_background_offsets(g, t[1], mag, push);
         g.bg_width_scaled = (env.sizes.w(t[1]) as f32 * g.bg_scale) as i32;
         if g.bg_width_scaled == 0 {
@@ -729,6 +767,7 @@ fn forest(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
     g.bg_scale = 1.34f32;
     g.bg_scale *= mult;
     g.bg_parallax = 0.49;
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     set_background_offsets(g, t[2], mag, push);
     if t[0] == 91 {
         g.bg_scale = 1.3f32;
@@ -806,7 +845,7 @@ fn put_loop(out: &mut Vec<BgDraw>, env: &SurfaceEnv, g: &SurfaceGeo, tex: i32, s
 /// The hallow block (Main.cs 60786-60817, in `DrawSurfaceBG` after the clouds' closer draw): two sprites per loop, 18 and
 /// 19, in `ColorOfSurfaceBackgroundsBase` darkened by the hallow tile count (`HolyTileCount`, between 125 and 600, at
 /// most half). The `DrawToDepth` sky call is not ported (7f5, 7f7a).
-fn hallow_block(st: &BgState, g: &SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, mag: f32, mult: f32, push: i32, out: &mut Vec<BgDraw>) {
+fn hallow_block(st: &BgState, g: &SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, mag: f32, mult: f32, push: i32, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
     let num11: f64 = 0.17;
     let mut num12: f32 = 1.1f32;
     let num13: i32 = 1400;
@@ -833,6 +872,7 @@ fn hallow_block(st: &BgState, g: &SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds
     color[1] = ((color[1] as f32) * num18) as u8;
     color[2] = ((color[2] as f32) * num18) as u8;
     color[3] = (((color[3] as f32) * num18) * 0.8f32) as u8;
+    sky_to_depth(sky, 1f32 / (num11 as f32), out);
     if (env.screen_y as f64) < env.world_surface * 16.0 + 16.0 {
         for k in 0..g.bg_loops {
             let x = num17.wrapping_add(num16.wrapping_mul(k));
@@ -844,7 +884,7 @@ fn hallow_block(st: &BgState, g: &SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds
 }
 
 /// `DrawSurfaceBG_Corrupt` (Main.cs 62454), the state part.
-fn corrupt(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, out: &mut Vec<BgDraw>) {
+fn corrupt(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
     g.bg_scale = 1.25f32;
     g.bg_parallax = 0.4;
     g.bg_top_y = mag * 1800f32 + 1500f32 + g.sc_adj + (push as f32);
@@ -853,6 +893,7 @@ fn corrupt(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f3
     if env.sizes.w(t[0]) == 0 || env.sizes.h(t[0]) == 0 {
         return;
     }
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     g.bg_width_scaled = (env.sizes.w(t[0]) as f32 * g.bg_scale) as i32;
     g.bg_start_x = start_x_int(g, env.screen_x, g.bg_width_scaled);
     if env.game_menu {
@@ -866,6 +907,7 @@ fn corrupt(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f3
 
     g.bg_scale = 1.31f32;
     g.bg_parallax = 0.43;
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     g.bg_top_y = mag * 1950f32 + 1750f32 + g.sc_adj + (push as f32);
     set_background_offsets(g, t[1], mag, push);
     g.bg_scale *= mult;
@@ -886,6 +928,7 @@ fn corrupt(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f3
 
     g.bg_scale = 1.34f32;
     g.bg_parallax = 0.49;
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     g.bg_top_y = mag * 2100f32 + 2000f32 + g.sc_adj + (push as f32);
     set_background_offsets(g, t[2], mag, push);
     g.bg_scale *= mult;
@@ -907,10 +950,11 @@ fn corrupt(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f3
 
 /// `DrawSurfaceBG_Desert` (Main.cs 62364), the state part. Its first layer leaves `bgWidthScaled` alone (vanilla uses a
 /// local width there).
-fn desert(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, out: &mut Vec<BgDraw>) {
+fn desert(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
     if t[0] > 0 {
         g.bg_scale = 1.25f32;
         g.bg_parallax = 0.37;
+        sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
         g.bg_top_y = mag * 1800f32 + 1750f32 + g.sc_adj + (push as f32);
         set_background_offsets(g, t[0], mag, push);
         g.bg_scale *= mult;
@@ -930,6 +974,7 @@ fn desert(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
     if t[1] > 0 {
         g.bg_scale = 1.34f32;
         g.bg_parallax = 0.49;
+        sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
         g.bg_top_y = mag * 2100f32 + 2150f32 + g.sc_adj + (push as f32);
         set_background_offsets(g, t[1], mag, push);
         g.bg_scale *= mult;
@@ -947,6 +992,7 @@ fn desert(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
     }
     g.bg_scale = 1.34f32;
     g.bg_parallax = 0.49;
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     g.bg_top_y = mag * 2100f32 + 2150f32 + g.sc_adj + (push as f32);
     set_background_offsets(g, t[2], mag, push);
     g.bg_scale *= mult;
@@ -961,10 +1007,11 @@ fn desert(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
 }
 
 /// `DrawSurfaceBG_Jungle` (Main.cs 62273), the state part.
-fn jungle(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, out: &mut Vec<BgDraw>) {
+fn jungle(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
     g.bg_scale = 1.25f32;
     g.bg_scale *= mult;
     g.bg_parallax = 0.4;
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     set_background_offsets(g, t[0], mag, push);
     g.bg_width_scaled = (env.sizes.w(t[0]) as f32 * g.bg_scale) as i32;
     g.bg_start_x = start_x_int(g, env.screen_x, g.bg_width_scaled);
@@ -986,6 +1033,7 @@ fn jungle(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
     g.bg_scale = 1.31f32;
     g.bg_scale *= mult;
     g.bg_parallax = 0.43;
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     set_background_offsets(g, t[1], mag, push);
     g.bg_width_scaled = (env.sizes.w(t[1]) as f32 * g.bg_scale) as i32;
     g.bg_start_x = start_x_int(g, env.screen_x, g.bg_width_scaled);
@@ -1005,6 +1053,7 @@ fn jungle(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
     g.bg_scale = 1.34f32;
     g.bg_scale *= mult;
     g.bg_parallax = 0.49;
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     set_background_offsets(g, t[2], mag, push);
     g.bg_width_scaled = (env.sizes.w(t[2]) as f32 * g.bg_scale) as i32;
     g.bg_start_x = start_x_int(g, env.screen_x, g.bg_width_scaled);
@@ -1023,10 +1072,11 @@ fn jungle(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
 }
 
 /// `DrawSurfaceBG_Hallow` (Main.cs 62122), the state part.
-fn hallow(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, out: &mut Vec<BgDraw>) {
+fn hallow(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
     if t[0] > 0 {
         g.bg_scale = 1.25f32;
         g.bg_parallax = 0.4;
+        sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
         g.bg_top_y = mag * 1800f32 + 1500f32 + g.sc_adj + (push as f32);
         set_background_offsets(g, t[0], mag, push);
         g.bg_scale *= mult;
@@ -1044,6 +1094,7 @@ fn hallow(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
     if t[1] > 0 {
         g.bg_scale = 1.31f32;
         g.bg_parallax = 0.43;
+        sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
         g.bg_top_y = mag * 1950f32 + 1750f32 + g.sc_adj + (push as f32);
         set_background_offsets(g, t[1], mag, push);
         g.bg_scale *= mult;
@@ -1064,6 +1115,7 @@ fn hallow(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
     }
     g.bg_scale = 1.34f32;
     g.bg_parallax = 0.49;
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     g.bg_top_y = mag * 2100f32 + 2000f32 + g.sc_adj + (push as f32);
     set_background_offsets(g, t[2], mag, push);
     g.bg_scale *= mult;
@@ -1081,10 +1133,11 @@ fn hallow(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
 }
 
 /// `DrawSurfaceBG_Snow` (Main.cs 61647), the state part.
-fn snow(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, out: &mut Vec<BgDraw>) {
+fn snow(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
     if t[0] >= 0 {
         g.bg_scale = 1.25f32;
         g.bg_parallax = 0.4;
+        sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
         g.bg_top_y = mag * 1800f32 + 1500f32 + g.sc_adj + (push as f32);
         set_background_offsets(g, t[0], mag, push);
         g.bg_scale *= mult;
@@ -1100,6 +1153,7 @@ fn snow(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, 
     if t[1] >= 0 {
         g.bg_scale = 1.31f32;
         g.bg_parallax = 0.43;
+        sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
         g.bg_top_y = mag * 1950f32 + 1750f32 + g.sc_adj + (push as f32);
         set_background_offsets(g, t[1], mag, push);
         g.bg_scale *= mult;
@@ -1118,6 +1172,7 @@ fn snow(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, 
     }
     g.bg_scale = 1.34f32;
     g.bg_parallax = 0.49;
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     g.bg_top_y = mag * 2100f32 + 2000f32 + g.sc_adj + (push as f32);
     set_background_offsets(g, t[2], mag, push);
     g.bg_scale *= mult;
@@ -1133,7 +1188,7 @@ fn snow(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, 
 }
 
 /// `DrawSurfaceBG_Crimson` (Main.cs 61534), the state part.
-fn crimson(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, out: &mut Vec<BgDraw>) {
+fn crimson(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
     if t[0] > -1 {
         g.bg_scale = 1.25f32;
         g.bg_parallax = 0.4;
@@ -1154,12 +1209,14 @@ fn crimson(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f3
         if g.bg_width_scaled <= 0 {
             return;
         }
+        sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
         g.bg_loops = env.screen_width / g.bg_width_scaled + 2;
         put_loop(out, env, g, t[0], background_rect(t[0], env), 0);
     }
     if t[1] > -1 {
         g.bg_scale = 1.31f32;
         g.bg_parallax = 0.43;
+        sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
         g.bg_top_y = mag * 1950f32 + 1750f32 + g.sc_adj + (push as f32);
         set_background_offsets(g, t[1], mag, push);
         g.bg_scale *= mult;
@@ -1180,6 +1237,7 @@ fn crimson(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f3
     }
     g.bg_scale = 1.34f32;
     g.bg_parallax = 0.49;
+        sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     g.bg_top_y = mag * 2100f32 + 2000f32 + g.sc_adj + (push as f32);
     set_background_offsets(g, t[2], mag, push);
     g.bg_scale *= mult;
@@ -1202,23 +1260,24 @@ fn crimson(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f3
 }
 
 /// `DrawSurfaceBG_GoodEvilDesert` (Main.cs 62213), the state part. Layers 5, 13 and 14 borrow the variant's desert ids.
-fn good_evil_desert(g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, mag: f32, mult: f32, push: i32, layer: i32, out: &mut Vec<BgDraw>) {
+fn good_evil_desert(g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, mag: f32, mult: f32, push: i32, layer: i32, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>) {
     if layer == 5 && ids.desert_corrupt.has_any {
-        desert(g, env, ids.desert_corrupt.backgrounds, mag, mult, push, out);
+        desert(g, env, ids.desert_corrupt.backgrounds, mag, mult, push, sky, out);
         return;
     }
     if layer == 14 && ids.desert_crimson.has_any {
-        desert(g, env, ids.desert_crimson.backgrounds, mag, mult, push, out);
+        desert(g, env, ids.desert_crimson.backgrounds, mag, mult, push, sky, out);
         return;
     }
     if layer == 13 && ids.desert_hallow.has_any {
-        desert(g, env, ids.desert_hallow.backgrounds, mag, mult, push, out);
+        desert(g, env, ids.desert_hallow.backgrounds, mag, mult, push, sky, out);
         return;
     }
     g.bg_scale = 1.25f32;
     g.bg_scale *= mult;
     g.bg_width_scaled = (env.sizes.w(26) as f32 * g.bg_scale) as i32;
     g.bg_parallax = 0.37;
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     g.bg_start_x = start_x_int(g, env.screen_x, g.bg_width_scaled);
     g.bg_top_y = mag * 1800f32 + 1750f32 + g.sc_adj + (push as f32);
     if env.game_menu {
@@ -1231,6 +1290,7 @@ fn good_evil_desert(g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, mag:
     g.bg_scale *= mult;
     g.bg_width_scaled = (env.sizes.w(27) as f32 * g.bg_scale) as i32;
     g.bg_parallax = 0.49;
+    sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
     g.bg_start_x = start_x_int(g, env.screen_x, g.bg_width_scaled);
     g.bg_top_y = mag * 2100f32 + 2150f32 + g.sc_adj + (push as f32);
     if env.game_menu {
@@ -1248,7 +1308,7 @@ fn good_evil_desert(g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, mag:
 /// desert, jungle, good/evil desert, hallow, snow, crimson, mushroom: 7f4b) write their geometry but emit no draws; their bits
 /// in the result say so. Not here: the cloud sprites (`DrawClouds_*`, 7f5), the hallow block's draws, and the sky calls
 /// (`SkyManager`, `HorizonRenderer`). `g` carries `scAdj` (set by `draw_bg_prelude`), `st` the layer alphas and the colours.
-pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, rand: &mut UnifiedRandom, out: &mut Vec<BgDraw>, clouds: &[Cloud], cloud_out: &mut Vec<CloudDraw>) -> u32 {
+pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, rand: &mut UnifiedRandom, sky: &mut Option<SkyCalls>, out: &mut Vec<BgDraw>, clouds: &[Cloud], cloud_out: &mut Vec<CloudDraw>) -> u32 {
     assert!(env.background_enabled, "the OldDrawBackground path is not ported");
     let flag = should_draw_surface_background(env);
     let base = st.color_of_surface_backgrounds_base;
@@ -1327,6 +1387,8 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
                 g.bg_loops = env.screen_width / (num10 as i32) + 2 + 2;
                 g.color_modified = color_mul(base, num9);
                 let h0 = env.sizes.h(ids.cloud_bg[0]);
+                // Main.cs 60739: DrawToDepth(1 / bgParallax) before the cloud background 0 loop.
+                sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
                 for i in 0..g.bg_loops {
                     let x = g.bg_start_x as f32 + num10 * (i as f32);
                     let c = trs_world::draw::color_mul(unpack(g.color_modified), num5);
@@ -1359,20 +1421,22 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
                 g.bg_start_x += g.cloud_bg_x[1] as i32;
                 g.bg_loops = env.screen_width / (num10b as i32) + 2 + 2;
                 let h1 = env.sizes.h(ids.cloud_bg[1]);
+                // Main.cs 60773: DrawToDepth(1 / bgParallax) before the cloud background 1 loop.
+                sky_to_depth(sky, 1f32 / (g.bg_parallax as f32), out);
                 for j in 0..g.bg_loops {
                     let x = g.bg_start_x as f32 + num10b * (j as f32);
                     let c = trs_world::draw::color_mul(unpack(g.color_modified), num5);
                     out.push(BgDraw::sprite_full(Sheet::Background(ids.cloud_bg[1]), [x, g.bg_top_y], Some([0, 0, w1, h1]), c, g.bg_scale, 0));
                 }
             }
-            back_mountains_step1(st, g, env, ids, num3, num4, push, out);
+            back_mountains_step1(st, g, env, ids, num3, num4, push, sky, out);
         }
         // DrawClouds_Closer (Main.cs 60781).
         draw_clouds_closer(clouds, num5, g.bg_top_y, env.screen_y, env.world_surface, env.screen_height, cloud_out);
         // DrawDrawClouds_Closer's place is before the hallow block (its draws are not here: see UNPORTED_HALLOW_BLOCK).
         // The hallow block (its draws are not here: see UNPORTED_HALLOW_BLOCK).
         if env.holy_tile_count > 0 && env.background_enabled {
-            hallow_block(st, g, env, ids, num3, num4, push, out);
+            hallow_block(st, g, env, ids, num3, num4, push, sky, out);
         }
         let tm = st.tree_mnt_bg_set;
         if tm[0][1] > -1 {
@@ -1393,7 +1457,7 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
             g.bg_top_y = num3 * 1400f32 + 1260f32 + g.sc_adj + (push as f32);
         }
         if env.background_enabled {
-            back_mountains_step2(st, g, env, ids, push, out);
+            back_mountains_step2(st, g, env, ids, push, sky, out);
         }
         // DrawClouds_Closest (Main.cs 60852), after BackMountainsStep2.
         draw_clouds_closest(clouds, num5, g.bg_top_y, env.screen_y, env.world_surface, env.screen_height, cloud_out);
@@ -1408,31 +1472,31 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
                 g.color_modified = color_mul(base, a);
                 let li = l as i32;
                 if a > 0f32 && li == 0 {
-                    forest(g, env, ids.tree_bg_set[0], num3, num4, push, out);
+                    forest(g, env, ids.tree_bg_set[0], num3, num4, push, sky, out);
                     change_overlay(env, 0, out);
                 }
                 if a > 0f32 && li == 10 {
-                    forest(g, env, ids.tree_bg_set[1], num3, num4, push, out);
+                    forest(g, env, ids.tree_bg_set[1], num3, num4, push, sky, out);
                     change_overlay(env, 1, out);
                 }
                 if a > 0f32 && li == 11 {
-                    forest(g, env, ids.tree_bg_set[2], num3, num4, push, out);
+                    forest(g, env, ids.tree_bg_set[2], num3, num4, push, sky, out);
                     change_overlay(env, 2, out);
                 }
                 if a > 0f32 && li == 12 {
-                    forest(g, env, ids.tree_bg_set[3], num3, num4, push, out);
+                    forest(g, env, ids.tree_bg_set[3], num3, num4, push, sky, out);
                     change_overlay(env, 3, out);
                 }
                 if a > 0f32 && li == 1 {
-                    corrupt(g, env, ids.corrupt_bg, num3, num4, push, out);
+                    corrupt(g, env, ids.corrupt_bg, num3, num4, push, sky, out);
                     change_overlay(env, 4, out);
                 }
                 if a > 0f32 && li == 2 {
-                    desert(g, env, ids.desert_pure.backgrounds, num3, num4, push, out);
+                    desert(g, env, ids.desert_pure.backgrounds, num3, num4, push, sky, out);
                     change_overlay(env, 9, out);
                 }
                 if a > 0f32 && li == 3 {
-                    jungle(g, env, ids.jungle_bg, num3, num4, push, out);
+                    jungle(g, env, ids.jungle_bg, num3, num4, push, sky, out);
                     change_overlay(env, 5, out);
                 }
                 if a > 0f32 && li == 4 {
@@ -1440,23 +1504,23 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
                     change_overlay(env, 10, out);
                 }
                 if a > 0f32 && (li == 5 || li == 13 || li == 14) {
-                    good_evil_desert(g, env, ids, num3, num4, push, li, out);
+                    good_evil_desert(g, env, ids, num3, num4, push, li, sky, out);
                     change_overlay(env, 9, out);
                 }
                 if a > 0f32 && li == 6 {
-                    hallow(g, env, ids.hallow_bg, num3, num4, push, out);
+                    hallow(g, env, ids.hallow_bg, num3, num4, push, sky, out);
                     change_overlay(env, 7, out);
                 }
                 if a > 0f32 && li == 7 {
-                    snow(g, env, ids.snow_bg, num3, num4, push, out);
+                    snow(g, env, ids.snow_bg, num3, num4, push, sky, out);
                     change_overlay(env, 6, out);
                 }
                 if a > 0f32 && li == 8 {
-                    crimson(g, env, ids.crimson_bg, num3, num4, push, out);
+                    crimson(g, env, ids.crimson_bg, num3, num4, push, sky, out);
                     change_overlay(env, 8, out);
                 }
                 if a > 0f32 && li == 9 {
-                    mushroom(g, env, ids.mushroom_bg, num3, num4, push, rand, out);
+                    mushroom(g, env, ids.mushroom_bg, num3, num4, push, rand, sky, out);
                     change_overlay(env, 11, out);
                 }
             }
@@ -1480,5 +1544,7 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
             out.push(BgDraw::rect(Sheet::Background(49), [w49.wrapping_mul(m), g.bg_top_y as i32, w49, height], color2));
         }
     }
+    // Main.cs 60965: DrawRemainingDepth after the fog (the map is not fullscreen in the sweep and the client).
+    sky_remaining(sky, out);
     0
 }
