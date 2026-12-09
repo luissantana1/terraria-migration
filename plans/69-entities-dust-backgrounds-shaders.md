@@ -4967,7 +4967,7 @@ Dye and armour shaders (`ArmorShaderData`, the dye classes) are 7g: 7e draws dye
 |---|---|---|---|---|
 | 7e1 | **Closed (2026-12-09; "7e1 status", "Handoff (after 7e1, closed)"): parts 2b and 4 done, 303 of 303 drawn probe states PASS (the Angel Wings state throws in vanilla and is not counted). Parts 2a and before:** Part 2a done (2026-12-09; "7e1 part 2a status"): the composite data and the body flags (the front fields and the composite fields, 271 states, 0 mismatches). Part 2a's open list (the colours, `ItemLocation`, the offsets, the mounts, the transforms) is done in part 2b.** Part 1 (2026-12-09; "7e1 part 1 status"): the front section of `BoringSetup` (46 fields x 271 states, all equal). Tooling, the draw info and the layer order. The probe's `PLAYER_SWEEP_ALL` (fixed player states: bare body per skin variant, each hair, armour sets, vanity, accessories, held items, mounts; two runs), checker, compare script, census, client player layer behind `TRS_PLAYERS=1`; `PlayerDrawSet` (the draw info built per frame), `LegacyPlayerRenderer`'s layer order as an **ordered list mods can read and insert into** (§10), `RenderAllLayers`, `TransformDrawData`, `ScaleDrawData` | ~2.9k | 3-3.5k | two vanilla runs agree; the layer order equals vanilla's (generated table); census recorded |
 | 7e2 | **Snapshot for the player draw.** The draw info's inputs the snapshot lacks (armour/vanity/accessory/dye slots, hair and its colour, skin variant, the frames `PlayerFrame` sets, the look-changing buffs and flags, by grep of the layers and the draw set); snapshot version bump | **Done (2026-12-09, "7e2 status"; "Handoff (after 7e2)"):** snapshot v13 (the player draw inputs in `PlayerSnap`), `trs_present::player_feed`, the client feed in `TRS_PLAYERS=1`; the checker round trip 303 of 303 | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; tests |
-| 7e3 | **Body.** Skin and composite skin, back arm and shirt, leggings, sitting legs, shoes, torso and composite torso, long coats, `DrawCompositeArmorPiece`, arm over item | **In progress (2026-12-09, "7e3 status"): checkpoint only; the probe and the quad module are in, no body layer is ported yet** | ~1.2k | sweep: no regression; the body states PASS (not yet: no per-quad body check) |
+| 7e3 | **Body.** Skin and composite skin, back arm and shirt, leggings, sitting legs, shoes, torso and composite torso, long coats, `DrawCompositeArmorPiece`, arm over item | **In progress (2026-12-09, "7e3 status", "Handoff (after 7e3)"): ported and checked per quad: skin 12, leggings 13, back coat 13 (no record state), long coats 15 and 16 (16 unverified), torso 17 and its composite, arm over item 28 and its composite, the body order of the layer table, the `TorsoPlus`/`TorsoMinus` brackets. Checker: body states 298 PASS, 0 FAIL, 5 not comparable (mount 54 = 7e6). Open: the client `TRS_PLAYERS=1` body draw (light stand-in, draw path), shoes unverified (no shoe state), chicken bones (251/259), head 269 (7e4), BalloonFronts (7e5), mount 54 (7e6).** | ~1.2k | sweep: no regression; the body states PASS on 298 of 303 (the 5 mount-54 states wait for 7e6) |
 | 7e4 | **Head.** `DrawPlayer_21_Head` (helmets, hair under hats), the face and eyelid, back hair, back head, face accessories, Chippy's headband, Magiluminescence; the head-only layers (`PlayerDrawHeadLayers`) | ~1.4k | ~1.4k | as 7e3 |
 | 7e5 | **Wings and accessories.** Wings (452 lines), back accessories, backpacks, tails, balloons, cloaks, shields, front / waist / neck / offhand / onhand accessories, bladed glove | ~1.1k | ~1.1k | as 7e3 |
 | 7e6 | **Held item and mounts.** `DrawPlayer_27_HeldItem` (441) with its stealth colour and held projectiles; `Mount.Draw` (576), mount front and behind, carpet, stool, pulley, the mount trails | ~1.3k | ~1.3k | as 7e3; mounted states PASS |
@@ -6590,3 +6590,49 @@ Version 13 is listed in the layout doc of `SNAP_VERSION`; the C# host packs with
 5. Draw-time `Main.rand`: the client's `UnifiedRandom` stream for the jitter, and the `VALIDATION_RULES.md` row.
 
 **Commit:** local only, explicit paths: `csharp/client/PortDiag/DrawRecorder.cs`, `csharp/spike/headless/DrawRecordProbe.cs`, `tools/rewriter/Rewriter.cs`, `rust/crates/trs_present/src/player_quad.rs` (new), `rust/crates/trs_present/src/lib.rs`, this plan. Nothing pushed.
+
+## 7e3 status (2026-12-09, parts 2a-2g): the body layers ported and checked per quad
+
+- **Snapshot v14** (the probe's body fields: leg frame, body and leg positions and rotations, invis, floating tube, dead,
+  football, shoe, balloon front), bumped as 7e2 did (`SimHost.cs`, `snapshot.rs`, `SIM_SNAPSHOT_SWEEP`: layout 653 of 653,
+  0 mismatches after the `cargo build --release -p terraria_rs` that a stale `.so` had skipped).
+- **Draw set** (`PlayerDrawSet` / `BodyDraw::from_setup`): the back half of `BoringSetup` (the glow block, the armour
+  colours, `armor_adjust` from the front section, `mount_type`); `BodyRaw` carries the v14 fields.
+- **Body layers** (`trs_present::player_body`), each checked against the probe's record per quad by
+  `examples/player_drawset_check.rs` (the layer order is the vanilla table's, `body_call_order`):
+  - `DrawPlayer_12_Skin` (with `_Composite` and `_BackArmShirt`): 1828 of 1828 quads.
+  - `DrawPlayer_13_Leggings` and `DrawSittingLegs`: 618 of 618 quads.
+  - `DrawPlayer_14_Shoes`: 0 of 0 quads (no shoe-equipped state in the sweep; unverified).
+  - `DrawPlayer_15_SkinLongCoat`: 3 of 3 quads. `DrawPlayer_16_ArmorLongCoat`: 0 of 0 (no long-coat state; unverified).
+  - `DrawPlayer_13_ArmorBackCoat`: 0 of 0 (no back-coat state; unverified).
+  - `DrawPlayer_17_Torso` and `_TorsoComposite`: 1188 of 1188 quads, including the `TorsoPlus` bracket (`torso_plus`).
+  - `DrawPlayer_28_ArmOverItem` and `_Composite`: 2344 of 2354 quads; the 10 others are mount 54's arms.
+- **Checker counts (`player_drawset_check`, `check-w1-7e3.json`, sweep w1):** `states=303 pass=303 fail=0` (the draw set);
+  `body states=303 pass=298 fail=0 not_comparable=5`. The 5 not-comparable states are the mount-54 states ("mount 54 arm
+  (7e6)"). No state fails.
+- **Not covered in 7e3, with the reason:**
+  - Mount 54's arm and the mount draw: 7e6 (`Mount.Draw`).
+  - `DrawPlayer_12_1_BalloonFronts`: 7e5 (it reads `DateTime.Now`).
+  - Head 269's front shoulder (`ApplyHeadOffsetFromMount`, extras 214 and glow 308): 7e4.
+  - Chicken bones and stealth glows (coats 251 and 259, `GetChickenBonesGlowColor`): recorded as unported in `draw_long_coat`.
+  - Shoes, long coats and the back coat: no sweep state has them, so their quads are unverified (0 of 0).
+- **Stand-ins:** `mouse_text_color` is a client-kept value (the light step); the lit colours come from `colours()` with the
+  probe's light samples in the checker. The client has neither yet.
+- **Draw-time random (the `VALIDATION_RULES.md` row of 2026-12-09):** the 227 armour arm-glow jitter and the 274 leggings
+  jitter draw from the native client's `UnifiedRandom` (`BodyEnv::rand`); the 205 glow jitter is `Utils.RandomInt` on a
+  seed from `miscCounter`.
+- **Client wiring: not done.** `trs_client::players` still runs only the registry, which draws nothing yet. Wiring the body
+  needs the lit colours from the light step (`player_feed` says so) and a quad draw path; the play test waits for the quiet
+  machine.
+- **Commits (local, not pushed):** ce65fa8 (torso 17, bracket-driven order), 97e009f (long coats 15 and 16),
+  f211f12 (arm over item 28), 2e97fe6 (back coat 13), plus the earlier 4e82a36 (shoes and `cFlameWaker`) and d80f3c7 (checkpoint).
+
+## Handoff (after 7e3)
+
+**Done:** the body layers above (every ported one checked per quad, 298 of 303 states comparable and passing).
+
+**Open for 7e3 (before 7e4):** (1) the client's `TRS_PLAYERS=1` body draw (lit colours from the light step, the quad draw
+path); (2) a probe state with a shoe equipped, to verify `14_Shoes`; (3) a probe state with a long coat or back coat, to verify
+15, 16 and 13 back coat; (4) the chicken-bones glow of 251/259.
+
+**Next:** 7e4 (head, 269 included), then 7e5 (BalloonFronts, wings, accessories), 7e6 (mount 54 and the held item), 7e7 (overlays).
