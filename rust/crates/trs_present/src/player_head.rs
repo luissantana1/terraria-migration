@@ -631,6 +631,10 @@ fn draw_armour(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2], 
             c7 = lerp_colour(Rgba { r: 0, g: 0, b: 0, a: 0 }, Rgba { r: 200, g: 200, b: 200, a: 0 }, get_lerp_value(1f32, 0.9f32, num22, true));
         }
         c7 = multiply(c7, b.stealth * (1f32 - b.shadow));
+        // Unlike the other overlays, this one subtracts Main.OffsetsPlayerHeadgear[bodyFrame.Y / bodyFrame.Height] outright.
+        let row = if b.body_frame[3] > 0 { (b.body_frame[1] / b.body_frame[3]) as usize } else { 0 };
+        let off = crate::player_body::OFFSETS_PLAYER_HEADGEAR_Y.get(row).copied().unwrap_or(0.0);
+        let p = [p[0], p[1] - off];
         let t = named_tex(env, "Images/Extra_90");
         b.push(DrawData::new8(t, p, Some(bf6), c7, b.head_rotation, hv, 1.0, b.player_effect));
     }
