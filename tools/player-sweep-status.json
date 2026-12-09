@@ -13,9 +13,9 @@
   "what": "BoringSetup front section, composite data, sitting and sleeping offsets, item location, hide flags, and colours (PlayerDrawSet part 1, 2a, 2b) vs the probe's [draw-set], [draw-comp], [draw-color], [draw-loc] lines, exact (floats and colours by bits)",
   "source": "reports/tmp-7c/probe-player/player-sweep-u1.log (u2 byte-identical); checker rust/crates/trs_present/examples/player_drawset_check.rs",
   "port": "rust/crates/trs_present/src/player_drawset.rs boring_setup_front; player_composite.rs; player_colour.rs colours; armor_framing.rs (tools/gen-armor-framing-sets.py)",
-  "log": "reports/tmp-7c/probe-player/player-sweep-u1.log",
-  "states": 289,
-  "pass": 289,
+  "log": "reports/tmp-7c/probe-player/player-sweep-v1.log (v2 byte-identical); 304 states, one throw (acc2)",
+  "states": 303,
+  "pass": 303,
   "fail": 0,
   "notPortedFields": [],
   "mismatchFieldCounts": {},
@@ -1754,7 +1754,8 @@
     "fieldsChecked": 101,
     "failing": []
    }
-  ]
+  ],
+  "extraStates": "item 4: body rows 3, 7, 12, leg row 5, swings at itemAnimation 2, 5, 15, 18 (copper shortsword), staff (2), bow swing, robe (bodySlot 21, hidesTopSkin) with row 7 and a swing"
  },
- "drawSetNote": "states=289 are the drawn states; acc2 (Angel Wings) throws in vanilla's setup and is not in the count (7e5)"
+ "drawSetNote": "303 drawn states of 304; acc2 (Angel Wings) throws in vanilla's setup and is not counted"
 }

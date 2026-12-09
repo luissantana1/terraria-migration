@@ -1400,6 +1400,41 @@ internal sealed class DrawProbeGame : Main
 		states.Add(new KeyValuePair<string, Action<Player>>("velTorch", p => { p.mount.SetMount(54, p); p.inventory[0].SetDefaults(swordAndBow[2]); }));
 		states.Add(new KeyValuePair<string, Action<Player>>("velMusket", p => { p.mount.SetMount(54, p); p.inventory[0].SetDefaults(swordAndBow[3]); }));
 		states.Add(new KeyValuePair<string, Action<Player>>("face1", p => { p.armor[0].SetDefaults(ItemID.CopperHelmet); p.face = 1; }));
+		// Plan 69 (7e1 part 2b, item 4), appended after face1: body and leg frame rows other than 0 (the frame rectangles are set
+		// directly, as the animation would), the composite arm at several itemAnimation values (sword, staff, bow), and a robe
+		// body (bodySlot 21 is one of the hidesTopSkin bodies, found at run time). Labels are new; earlier labels are unchanged.
+		int[] rowsB = { 3, 7, 12 };
+		foreach (int rb in rowsB)
+		{
+			int rr = rb;
+			states.Add(new KeyValuePair<string, Action<Player>>("bodyRow" + rr, p => { p.bodyFrame = new Microsoft.Xna.Framework.Rectangle(0, 56 * rr, 40, 56); }));
+		}
+		states.Add(new KeyValuePair<string, Action<Player>>("legRow5", p => { p.legFrame = new Microsoft.Xna.Framework.Rectangle(0, 56 * 5, 40, 56); }));
+		foreach (int sa in new[] { 2, 5, 15, 18 })
+		{
+			int sw = sa;
+			states.Add(new KeyValuePair<string, Action<Player>>("swing" + sw, p => { p.inventory[0].SetDefaults(ItemID.CopperShortsword); p.itemAnimation = sw; p.itemAnimationMax = 20; }));
+		}
+		states.Add(new KeyValuePair<string, Action<Player>>("staff", p => { p.inventory[0].SetDefaults(ItemID.AmethystStaff); p.itemAnimation = 10; p.itemAnimationMax = 20; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("staffIdle", p => { p.inventory[0].SetDefaults(ItemID.AmethystStaff); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("bowSwing", p => { p.inventory[0].SetDefaults(ItemID.WoodenBow); p.itemAnimation = 10; p.itemAnimationMax = 20; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("robe", p =>
+		{
+			Item robe = ContentSamples.ItemsByType.Values.FirstOrDefault(i => i.bodySlot == 21);
+			if (robe != null) { p.armor[1].SetDefaults(robe.type); }
+		}));
+		states.Add(new KeyValuePair<string, Action<Player>>("robeRow7", p =>
+		{
+			Item robe = ContentSamples.ItemsByType.Values.FirstOrDefault(i => i.bodySlot == 21);
+			if (robe != null) { p.armor[1].SetDefaults(robe.type); }
+			p.bodyFrame = new Microsoft.Xna.Framework.Rectangle(0, 56 * 7, 40, 56);
+		}));
+		states.Add(new KeyValuePair<string, Action<Player>>("robeSwing", p =>
+		{
+			Item robe = ContentSamples.ItemsByType.Values.FirstOrDefault(i => i.bodySlot == 21);
+			if (robe != null) { p.armor[1].SetDefaults(robe.type); }
+			p.inventory[0].SetDefaults(ItemID.CopperShortsword); p.itemAnimation = 10; p.itemAnimationMax = 20;
+		}));
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
