@@ -4969,7 +4969,7 @@ Dye and armour shaders (`ArmorShaderData`, the dye classes) are 7g: 7e draws dye
 | 7e2 | **Snapshot for the player draw.** The draw info's inputs the snapshot lacks (armour/vanity/accessory/dye slots, hair and its colour, skin variant, the frames `PlayerFrame` sets, the look-changing buffs and flags, by grep of the layers and the draw set); snapshot version bump | **Done (2026-12-09, "7e2 status"; "Handoff (after 7e2)"):** snapshot v13 (the player draw inputs in `PlayerSnap`), `trs_present::player_feed`, the client feed in `TRS_PLAYERS=1`; the checker round trip 303 of 303 | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; tests |
 | 7e3 | **Body.** Skin and composite skin, back arm and shirt, leggings, sitting legs, shoes, torso and composite torso, long coats, `DrawCompositeArmorPiece`, arm over item | **In progress (2026-12-09, "7e3 part 3 status", "Handoff (after 7e3 part 3)"; the earlier 7e3 status is superseded): 318 probe states (303 plus 15: shoes, long coats, back coat), body 313 PASS, 0 FAIL, 5 not comparable (mount 54, below); the client body draw wired behind TRS_PLAYERS=1 (not yet seen in a window). Earlier: ported and checked per quad: skin 12, leggings 13, back coat 13 (no record state), long coats 15 and 16 (16 unverified), torso 17 and its composite, arm over item 28 and its composite, the body order of the layer table, the `TorsoPlus`/`TorsoMinus` brackets. Checker: body states 298 PASS, 0 FAIL, 5 not comparable (mount 54 = 7e6). Open: the client `TRS_PLAYERS=1` body draw (light stand-in, draw path), shoes unverified (no shoe state), chicken bones (251/259), head 269 (7e4), BalloonFronts (7e5), mount 54 (7e6).** | ~1.2k | sweep: no regression; the body states PASS on 313 of 318 (the 5 mount-54 states wait for 7e6) |
 | 7e4 | **Head.** `DrawPlayer_21_Head` (helmets, hair under hats), the face and eyelid, back hair, back head, face accessories, Chippy's headband, Magiluminescence; the head-only layers (`PlayerDrawHeadLayers`) | ~1.4k | ~1.4k | **Done with leftovers (2026-12-09; "7e4-f status", "7e4-g status", "7e4-h status", "Handoff (after 7e4)"):** body 896 of 924 states PASS, 28 not comparable, each explained; head-only 924 of 924 PASS per quad (4128 quads). Leftovers in "Handoff (after 7e4)". |
-| 7e5 | **Wings and accessories.** Wings (452 lines), back accessories, backpacks, tails, balloons, cloaks, shields, front / waist / neck / offhand / onhand accessories, bladed glove | ~1.1k | ~1.1k | as 7e3 |
+| 7e5 | **Wings and accessories.** Wings (452 lines), back accessories, backpacks, tails, balloons, cloaks, shields, front / waist / neck / offhand / onhand accessories, bladed glove | ~1.1k | ~1.1k | as 7e3; done with open items (see "7e5 status" and "Handoff (after 7e5)") |
 | 7e6 | **Held item and mounts.** `DrawPlayer_27_HeldItem` (441) with its stealth colour and held projectiles; `Mount.Draw` (576), mount front and behind, carpet, stool, pulley, the mount trails | ~1.3k | ~1.3k | as 7e3; mounted states PASS |
 | 7e7 | **Overlays and close-out.** The debuff and buff overlays (frozen, webbed, electrified, ice barrier, beetles, solar shield, forbidden ring, Safeman sun, CTG, eyebrella), afterimages and the fractal afterimage, the selection glow; the leftovers listed for 7g (dye and armour shaders) and the final Handoff | ~0.6k | ~0.6k + small | sweep numbers; leftovers with reasons |
 
@@ -6974,3 +6974,45 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`): 01
 - Probe: `front<id>` states per item with `frontSlot` (set directly).
 - Check (comparable states): body 1185 states: PASS 1135, FAIL 0, not comparable 48 (47 before, plus the front-12 glitter state). `DrawPlayer_32_FrontAcc_BackPart` 10 of 10; `DrawPlayer_32_FrontAcc_FrontPart` 10 of 10.
 - Open: the neck-layer position of the front part (flag set), and the front-12 glitter.
+
+## 7e5 s6c status (2026-12-09): hand-on non-composite, bladed glove 30
+
+- Checker line reconciliation (coordinator's "states=1185 pass=1157 fail=28"): not reproduced. The per-slice outputs in `reports/tmp-7c/probe-player/check-7e5s*.out` read 1027 states at s2 (986 pass, 0 fail, 39 not comparable) and 1185 at s6b (1135 pass, 0 fail, 48 not comparable). The current output has no `FAIL` line at all (`grep -c FAIL` = 0). No state is unexplained.
+- Onhand 29 non-composite path: probe states `handonNC8|12|17` at body frame 6 (vanilla `PlayerDrawSet` 1957-2038: frame cases 6-19 keep `flag3 = !UsesOldFramingTexturesForWalking`). `DrawPlayer_29_OnhandAcc` 3 of 3 comparable quads equal (commit cf41a4d).
+- Offhand 18 is unreachable for valid ids: `HandOff.Sets.UsesNewFramingCode` is 1-18 (all valid ids), so `usesCompositeBackHandAcc` is true for every id the layer accepts. Vanilla's non-composite branch is dead code; the port's branch is too. No probe state can cover it.
+- Snapshot v25 (commit 8de1bbd): `frozen`, `pulley`, `itemRotation`, held `noUseGraphic`, `noWet`, `Item.claw` (only 1827, Main.cs 6940), `GetAdjustedItemScale`, `heldItem.alpha`, and `itemColor` as the unlit White. Layout 1151/1151, sweep 0 mismatches. `itemColor` is unlit because the headless server has no light map (`Lighting.GetColor` throws there; the same reason `GetHairColorUnlit` exists); the client applies the light step.
+- Bladed glove 30 (`rust/crates/trs_present/src/player_glove.rs`, commit 57f2ad4): literal, with `Item.GetAlpha`'s default branch (1827 has no case) and `itemEffect` from direction and gravity. Probe states `glove`, `gloveIdle`, `gloveFrozen`, `glovePulley` (the claw set in the inventory and the visual item, `lastVisualizedSelectedItem`). Result: body 1192 states, PASS 1139, FAIL 0, not comparable 51. The three states where the claw is drawn are NC: `DrawPlayer_27_HeldItem` is not ported and draws in the same states; `gloveFrozen` also needs `DrawPlayer_33_FrozenOrWebbedDebuff`. `gloveIdle` (no animation) has no glove quad in vanilla and matches.
+- Not ported in the glove: the stealth change to `itemColor` (`DrawPlayer_27_HeldItem_ApplyStealthToColor`, held-item layer only).
+
+## 7e5 status (2026-12-09): open
+
+7e5 is closed as far as the port goes; the open items are listed here, not hidden.
+
+- Committed slices: s1 snapshot v20; s2 wings 09; s3 backpacks 08, tails 08_1, back accessories 10 (snapshot v21-v22); s4 balloons 11 (torso-framed comparable) and 12_1; s5 snapshot v23, cloak 01_2, shield 25, solar shield 26; s6a snapshot v24, offhand 18 (unreachable, see below), waist 19 (18 of 18), onhand 29; s6b front accessory 32 (back part 10 of 10, front part 10 of 10); s6c snapshot v25, onhand non-composite (3 of 3), bladed glove 30 (ported; its drawn states NC on 27).
+- Latest checker: body 1192 states, PASS 1139, FAIL 0, NC 51; head 1192 pass.
+- Composite hand bug fixed on the way (s6a): the front hand accessory used `handoff` for `handon` (vanilla 3849).
+
+Open items, each with its reason:
+
+1. Wing 40 (Phantom/Fishron-type wing): the port draws the wing quads with a 1 px y offset that vanilla does not apply; the cause was not found (128 of 128 comparable wing quads otherwise equal). Left listed.
+2. Wings not ported (NC in the states that use them): 11 (gFade), 38 (shadowPos trail), 44 (render target), 45 (rainbow trail), 47 (chicken bones), 51 (Luna).
+3. Shimmer glitter: `LiquidRenderer.GetShimmerGlitterColor` is not ported. It blocks front 12 (`DrawPlayer_32_FrontAcc_*`, one state NC), and back 36 (`10_BackAcc`, shimmer glitter).
+4. Neck-layer front part: the `drawFrontAccInNeckAccLayer` position (renderer 223) is not ported; those states are recorded as unported in `player_acc.rs`.
+5. Cart reverse (`mount.Cart`, the last two shield cache entries): needs the mount states, which are 7e6.
+6. Balloon clock: the animation frame of the non-torso balloons reads `DateTime.Now` in vanilla; the port takes `balloon_frame` as a stub of 0, and those states are NC.
+7. Held backpack 4818 (`heldbp`): the vanilla layer emits no quads in the probe states while the port emits one; cause not found.
+8. Back 36 shimmer glitter (see 3).
+9. Bladed glove: `DrawPlayer_27_HeldItem` (not ported, 7e6/7e7 area) blocks comparison of the drawn states; `DrawPlayer_33_FrozenOrWebbedDebuff` blocks the frozen state; the stealth change to `itemColor` is not ported; `itemColor` is unlit in the server snapshot (client applies the light step).
+10. Offhand 18: unreachable for valid hand-off ids (vanilla dead branch); the port's branch is the same dead code.
+11. Plain `DrawPlayer_32_FrontAcc`: no call site in the renderer (dead in vanilla); not ported.
+
+## Handoff (after 7e5)
+
+- Code: `rust/crates/trs_present/src/player_back.rs`, `player_balloon.rs`, `player_shield.rs`, `player_acc.rs` (offhand 18, waist 19, onhand 29, front 32), `player_glove.rs`, `player_wings.rs`; body wiring in `player_body.rs` (`body_call_order`, `body_fn`); inputs in `player_drawset.rs` (`PlayerDrawInput`, `GloveInput`), `player_feed.rs` (snapshot round trip); snapshot v20-v25 in `rust/crates/terraria_rs/src/sim/snapshot.rs` and `csharp/common/PortDiag/SimHost.cs`.
+- Probe and checker: `csharp/spike/headless/DrawRecordProbe.cs` (states per family; the draw-input line carries the new keys), `rust/crates/trs_present/examples/player_drawset_check.rs`. Output of the latest run: `reports/tmp-7c/probe-player/check-glove.out`.
+- Next (7e6): the mount states (cart reverse, 23_MountFront, 24_Pulley, the held item 27 that blocks the glove states, 33 frozen debuff). Then 7e7 overlays and 7g dye shaders (the shimmer glitter goes with the shader step, 7g).
+- Before 7e6 starts: decide the shimmer helper (`LiquidRenderer.GetShimmerGlitterColor`), which blocks items 3 and 8.
+
+## 7e table row
+
+| 7e5 | Wings and accessories: 09 wings (open: wing 40 1 px y, wings 11/38/44/45/47/51), 08/08_1/10 back (back 36 shimmer open), 11/12_1 balloons (clock NC), 01_2 cloak, 25/26 shields (cart reverse open), 18 offhand (unreachable), 19 waist, 29 onhand, 32 front (neck-layer and front-12 shimmer open), 30 bladed glove (drawn states NC on 27_HeldItem; frozen NC on 33) | done with open items | checker: body 1192, PASS 1139, FAIL 0, NC 51 |
