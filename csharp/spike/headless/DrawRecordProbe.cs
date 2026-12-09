@@ -1335,6 +1335,7 @@ internal sealed class DrawProbeGame : Main
 					}
 		Console.WriteLine("[sweep] bg states " + stateNo + " ticks " + (stateNo * ticks) + " throws " + bgThrowCount);
 		if (Environment.GetEnvironmentVariable("AMB_SWEEP") != null) ProbeAmbientSweep();
+		if (Environment.GetEnvironmentVariable("EVT_SWEEP") != null) ProbeEventSweep();
 	}
 
 	// Plan 69 (7f7a, AMB_SWEEP=1, run after the BG states of ProbeBgSweepAll; BG_SWEEP_TO=0 skips them): vanilla's AmbientSky,
@@ -1597,6 +1598,336 @@ internal sealed class DrawProbeGame : Main
 			+ " tooWindy=" + (NPC.TooWindyForButterflies ? 1 : 0) + " butterfly=" + NPC.butterflyChance + " dayRate=" + dayRate
 			+ " bgEnabled=" + (BackgroundEnabled ? 1 : 0) + " remix=" + (remixWorld ? 1 : 0) + " tenth=" + (tenthAnniversaryWorld ? 1 : 0)
 			+ " type=" + (int)ty + " seed=" + seed;
+	}
+
+	// Plan 69 (7f7b, EVT_SWEEP=1, after the AMB phase of ProbeBgSweepAll; BG_SWEEP_TO=0 skips the BG states): vanilla's event and
+	// boss skies, each bound under its ScreenEffectInitializer name (the four Monolith names are the same classes) and activated
+	// through SkyManager.Activate as the game does. Per state (name x 4 variants, EVT_FROM/EVT_TO slice): a fresh registry, the
+	// sky's own Random (`_random`), Ufo.Random (Martian), Main.rand and the inputs are seeded or set; then 160 ticks: Activate before
+	// tick 0, Deactivate at tick 110, SkyManager.Update with a GameTime of 166667 ticks (1/60 s) per tick, the state read by
+	// reflection, the sky's draws at DrawToDepth 6, 4.5, 3 and DrawRemainingDepth. Lines: [evt-in] (the inputs), [evt-size] (the
+	// textures), [evt-st] (the state fields, cloud and tile colour), [evt-arr] (the element digest: FNV-1a 64 over the canonical
+	// element lines), [evt-e] (the canonical element lines, at FULL ticks only), [evt-draw] (the draw digest), [evt-throw].
+	private static readonly string[] EvtNames =
+	{
+		"Aurora", "Blizzard", "Lantern", "Martian", "MoonLord", "MonolithMoonLord", "Nebula", "Party", "Sandstorm", "Slime", "Solar",
+		"Stardust", "Vortex", "MonolithNebula", "MonolithSolar", "MonolithStardust", "MonolithVortex",
+	};
+
+	private static readonly string[] EvtTextures =
+	{
+		"Images/Misc/SolarSky/Planet", "Images/Misc/SolarSky/Background", "Images/Misc/SolarSky/Meteor",
+		"Images/Misc/StarDustSky/Planet", "Images/Misc/StarDustSky/Background", "Images/Misc/StarDustSky/Star 0", "Images/Misc/StarDustSky/Star 1",
+		"Images/Misc/VortexSky/Planet", "Images/Misc/VortexSky/Background", "Images/Misc/VortexSky/Bolt", "Images/Misc/VortexSky/Flash",
+		"Images/Misc/NebulaSky/Planet", "Images/Misc/NebulaSky/Background", "Images/Misc/NebulaSky/Beam", "Images/Misc/NebulaSky/Rock_0",
+		"Images/Misc/NebulaSky/Rock_1", "Images/Misc/NebulaSky/Rock_2",
+		"Images/Misc/Sky_Slime_1", "Images/Misc/Sky_Slime_2", "Images/Misc/Sky_Slime_3", "Images/Misc/Sky_Slime_4",
+	};
+
+	private static CustomSky EvtMake(string name)
+	{
+		switch (name)
+		{
+		case "Aurora": return new AuroraSky();
+		case "Blizzard": return new BlizzardSky();
+		case "Lantern": return new LanternSky();
+		case "Martian": return new MartianSky();
+		case "MoonLord": return new MoonLordSky(forPlayer: false);
+		case "MonolithMoonLord": return new MoonLordSky(forPlayer: true);
+		case "Nebula": case "MonolithNebula": return new NebulaSky();
+		case "Party": return new PartySky();
+		case "Sandstorm": return new SandstormSky();
+		case "Slime": return new SlimeSky();
+		case "Solar": case "MonolithSolar": return new SolarSky();
+		case "Stardust": case "MonolithStardust": return new StardustSky();
+		case "Vortex": case "MonolithVortex": return new VortexSky();
+		}
+		throw new ArgumentException(name);
+	}
+
+	private static object EvtProp(object o, string name)
+	{
+		for (Type t = o.GetType(); t != null; t = t.BaseType)
+		{
+			PropertyInfo pi = t.GetProperty(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+			if (pi != null) return pi.GetValue(o, null);
+		}
+		return null;
+	}
+
+	private static string EvtV(object o, string name)
+	{
+		object v = AmbField(o, name) ?? EvtProp(o, name);
+		if (v == null) return "missing";
+		if (v is Vector2 vv) return FBits(vv.X).ToString("x8") + "," + FBits(vv.Y).ToString("x8");
+		if (v is float f) return FBits(f).ToString("x8");
+		if (v is bool b) return b ? "1" : "0";
+		return Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture);
+	}
+
+	private static int EvtTexIndex(object texture, Asset<Texture2D>[] textures)
+	{
+		for (int i = 0; i < textures.Length; i++) if (textures[i] != null && ReferenceEquals(textures[i].Value, texture)) return i;
+		return -1;
+	}
+
+	private static string EvtScalars(string name, CustomSky sky)
+	{
+		var sb = new StringBuilder();
+		sb.Append("act=").Append(sky.IsActive() ? 1 : 0);
+		string[] fields;
+		switch (name)
+		{
+		case "Aurora": case "Blizzard": case "Sandstorm": fields = new[] { "_isActive", "_isLeaving", "_opacity" }; break;
+		case "Lantern": fields = new[] { "_active", "_leaving", "_opacity", "_lanternsDrawing" }; break;
+		case "Martian": fields = new[] { "_active", "_leaving", "_activeUfos", "_maxUfos" }; break;
+		case "Party": fields = new[] { "_active", "_leaving", "_balloonsDrawing", "Opacity" }; break;
+		case "Slime": fields = new[] { "_isActive", "_isLeaving", "_slimesRemaining" }; break;
+		case "Vortex": case "MonolithVortex": fields = new[] { "_isActive", "_fadeOpacity", "_ticksUntilNextBolt" }; break;
+		default: fields = new[] { "_isActive", "_fadeOpacity" }; break;
+		}
+		foreach (string f in fields) sb.Append(' ').Append(f).Append('=').Append(EvtV(sky, f));
+		if (name == "Party" || name == "MonolithParty") sb.Append(" MultipleSkyWorkaroundFix=").Append(PartySky.MultipleSkyWorkaroundFix ? 1 : 0);
+		sb.Append(" cloud=").Append(FBits(sky.GetCloudAlpha()).ToString("x8"));
+		uint packed = sky.OnTileColor(new Microsoft.Xna.Framework.Color(100, 150, 200, 255)).PackedValue;
+		sb.Append(" tile=").Append(packed.ToString(System.Globalization.CultureInfo.InvariantCulture));
+		return sb.ToString();
+	}
+
+	// The canonical element lines of the sky's arrays (the port's canonical lines use the same tokens and bit patterns).
+	private static List<string> EvtElements(string name, CustomSky sky)
+	{
+		var lines = new List<string>();
+		switch (name)
+		{
+		case "Lantern":
+		{
+			object arr = AmbField(sky, "_lanterns");
+			foreach (object l in (Array)arr)
+				lines.Add("a=" + EvtV(l, "Active") + " v=" + EvtV(l, "Variant") + " p=" + EvtV(l, "Position") + " d=" + EvtV(l, "Depth") + " r=" + EvtV(l, "Rotation")
+					+ " s=" + EvtV(l, "Speed") + " t=" + EvtV(l, "TimeUntilFloat") + "," + EvtV(l, "TimeUntilFloatMax"));
+			break;
+		}
+		case "Martian":
+		case "MonolithMartian":
+		{
+			object arr = AmbField(sky, "_ufos");
+			Texture2D big = TextureAssets.Extra[5].Value, small = TextureAssets.Extra[6].Value;
+			foreach (object u in (Array)arr)
+			{
+				object tex = EvtProp(u, "Texture");
+				object ctl = AmbField(u, "_controller");
+				string c = "-";
+				if (ctl != null)
+				{
+					if (ctl.GetType().Name == "ZipBehavior") c = "z:" + EvtV(ctl, "_speed") + "," + EvtV(ctl, "_ticks") + "," + EvtV(ctl, "_maxTicks");
+					else c = "h:" + EvtV(ctl, "_ticks") + "," + EvtV(ctl, "_maxTicks");
+				}
+				lines.Add("a=" + EvtV(u, "IsActive") + " f=" + EvtV(u, "_frame") + " sm=" + (ReferenceEquals(tex, small) ? 1 : 0)
+					+ " gl=" + (ReferenceEquals(AmbField(u, "GlowTexture"), TextureAssets.GlowMask[91].Value) ? 91 : 90)
+					+ " p=" + EvtV(u, "Position") + " d=" + EvtV(u, "Depth") + " o=" + EvtV(u, "Opacity") + " r=" + EvtV(u, "Rotation")
+					+ " sc=" + EvtV(u, "Scale") + " c=" + c);
+			}
+			break;
+		}
+		case "Party":
+		case "MonolithParty":
+		{
+			object arr = AmbField(sky, "_balloons");
+			var texs = (Asset<Texture2D>[])AmbField(sky, "_textures");
+			foreach (object b in (Array)arr)
+				lines.Add("a=" + EvtV(b, "Active") + " v=" + EvtV(b, "Variant") + " p=" + EvtV(b, "Position") + " d=" + EvtV(b, "Depth") + " s=" + EvtV(b, "Speed")
+					+ " f=" + EvtV(b, "_frameCounter") + " t=" + EvtTexIndex(EvtProp(b, "Texture") as Texture2D, texs));
+			break;
+		}
+		case "Slime":
+		{
+			object arr = AmbField(sky, "_slimes");
+			var texs = (Asset<Texture2D>[])AmbField(sky, "_textures");
+			foreach (object s in (Array)arr)
+				lines.Add("a=" + EvtV(s, "Active") + " p=" + EvtV(s, "Position") + " d=" + EvtV(s, "Depth") + " s=" + EvtV(s, "Speed")
+					+ " f=" + EvtV(s, "_frame") + " t=" + EvtTexIndex(EvtProp(s, "Texture") as Texture2D, texs));
+			break;
+		}
+		case "Solar": case "MonolithSolar":
+		{
+			foreach (object m in (Array)AmbField(sky, "_meteors"))
+				lines.Add("p=" + EvtV(m, "Position") + " d=" + EvtV(m, "Depth") + " fc=" + EvtV(m, "FrameCounter") + " sc=" + EvtV(m, "Scale") + " sx=" + EvtV(m, "StartX"));
+			break;
+		}
+		case "Stardust": case "MonolithStardust":
+		{
+			foreach (object s in (Array)AmbField(sky, "_stars"))
+				lines.Add("p=" + EvtV(s, "Position") + " d=" + EvtV(s, "Depth") + " t=" + EvtV(s, "TextureIndex") + " sin=" + EvtV(s, "SinOffset")
+					+ " af=" + EvtV(s, "AlphaFrequency") + " aa=" + EvtV(s, "AlphaAmplitude"));
+			break;
+		}
+		case "Nebula": case "MonolithNebula":
+		{
+			foreach (object p in (Array)AmbField(sky, "_pillars"))
+				lines.Add("p=" + EvtV(p, "Position") + " d=" + EvtV(p, "Depth"));
+			break;
+		}
+		case "Vortex": case "MonolithVortex":
+		{
+			foreach (object b in (Array)AmbField(sky, "_bolts"))
+				lines.Add("a=" + EvtV(b, "IsAlive") + " p=" + EvtV(b, "Position") + " d=" + EvtV(b, "Depth") + " l=" + EvtV(b, "Life"));
+			break;
+		}
+		}
+		return lines;
+	}
+
+	private static ulong EvtFnv(List<string> lines)
+	{
+		ulong h = 14695981039346656037UL;
+		foreach (string line in lines)
+			foreach (byte b in Encoding.UTF8.GetBytes(line + "\n"))
+			{
+				h ^= b;
+				h *= 1099511628211UL;
+			}
+		return h;
+	}
+
+	private void ProbeEventSweep()
+	{
+		int from = int.TryParse(Environment.GetEnvironmentVariable("EVT_FROM"), out int ef) ? ef : 0;
+		int to = int.TryParse(Environment.GetEnvironmentVariable("EVT_TO"), out int et) ? et : int.MaxValue;
+		const int ticks = 160;
+		const int deactivateAt = 110;
+		int[] fullTicks = { 0, 1, 2, 5, 20, 60, 109, 110, 111, 130, 159 };
+		FocusHelper.IsSelectedApplication = true;
+		Console.WriteLine("[evt-focus] IsSelectedApplication=1 pauseSkies=" + (FocusHelper.PauseSkies ? 1 : 0));
+		foreach (string tex in EvtTextures)
+		{
+			try
+			{
+				var asset = Main.Assets.Request<Texture2D>(tex, (AssetRequestMode)1);
+				DrawRecorder.Name(asset.Value, tex);
+				Console.WriteLine("[evt-size] " + tex + " " + asset.Value.Width + " " + asset.Value.Height);
+			}
+			catch (Exception e) { Console.WriteLine("[evt-size] " + tex + " " + (e.InnerException ?? e).GetType().Name); }
+		}
+		for (int e = 5; e <= 6; e++) { DrawRecorder.Name(TextureAssets.Extra[e].Value, "Images/Extra_" + e); Console.WriteLine("[evt-size] Images/Extra_" + e + " " + TextureAssets.Extra[e].Width() + " " + TextureAssets.Extra[e].Height()); }
+		foreach (int e in new[] { 69, 70, 71, 134 }) { DrawRecorder.Name(TextureAssets.Extra[e].Value, "Images/Extra_" + e); Console.WriteLine("[evt-size] Images/Extra_" + e + " " + TextureAssets.Extra[e].Width() + " " + TextureAssets.Extra[e].Height()); }
+		foreach (int g in new[] { 90, 91 })
+		{
+			if (TextureAssets.GlowMask[g] == null) TextureAssets.GlowMask[g] = Assets.Request<Texture2D>("Images\\Glow_" + g, (AssetRequestMode)1);
+			DrawRecorder.Name(TextureAssets.GlowMask[g].Value, "Images/Glow_" + g);
+			Console.WriteLine("[evt-size] Images/Glow_" + g + " " + TextureAssets.GlowMask[g].Width() + " " + TextureAssets.GlowMask[g].Height());
+		}
+		DrawRecorder.Name(TextureAssets.MagicPixel.Value, "Images/MagicPixel");
+		DrawRecorder.Name(TextureAssets.BlackTile.Value, "Images/BlackTile");
+		if (player[myPlayer] == null) player[myPlayer] = new Player();
+		player[myPlayer].active = true;
+		int sn = -1;
+		double[] surfaceY = { worldSurface * 16.0 - 300.0, worldSurface * 16.0 + 1500.0, worldSurface * 16.0 - 2500.0, worldSurface * 16.0 + 4000.0 };
+		bool[] dayOf = { true, false, true, false };
+		float[] windOf = { 1.5f, -1.5f, 1.5f, 0f };
+		float[] severityOf = { 0f, 0.6f, 0.9f, 0f };
+		float[] cloudOf = { 0f, 0.5f, 0.5f, 0f };
+		bool[] lanternsUpOf = { false, false, true, false };
+		float[] distanceOf = { 0f, 4000f, 1000f, 0f };
+		Microsoft.Xna.Framework.Color[] colorOf = { new Microsoft.Xna.Framework.Color(90, 120, 200), new Microsoft.Xna.Framework.Color(20, 20, 40), new Microsoft.Xna.Framework.Color(200, 160, 120), new Microsoft.Xna.Framework.Color(60, 60, 60) };
+		for (int ni = 0; ni < EvtNames.Length; ni++)
+			for (int v = 0; v < 4; v++)
+			{
+				sn++;
+				if (sn < from || sn >= to) continue;
+				string name = EvtNames[ni];
+				string label = "evt." + name + ".v" + v;
+				SkyManager.Instance.Reset();
+				foreach (string n in EvtNames) SkyManager.Instance[n] = EvtMake(n);
+				CustomSky sky = SkyManager.Instance[name];
+				sky.Load();
+				int seedMain = 20262509 + sn, seedSky = 20262609 + sn, seedUfo = 20262709 + sn;
+				rand = new UnifiedRandom(seedMain);
+				object skyRandom = AmbField(sky, "_random");
+				if (skyRandom != null) AmbFieldSet(sky, "_random", new UnifiedRandom(seedSky));
+				if (sky is MartianSky)
+				{
+					Type ufoType = typeof(MartianSky).GetNestedType("Ufo", BindingFlags.NonPublic);
+					ufoType.GetField("Random", BindingFlags.Public | BindingFlags.Static).SetValue(null, new UnifiedRandom(seedUfo));
+				}
+				PartySky.MultipleSkyWorkaroundFix = false;
+				dayTime = dayOf[v];
+				time = dayOf[v] ? 27000.0 : 0.0;
+				windSpeedCurrent = windOf[v];
+				windSpeedTarget = windOf[v];
+				cloudAlpha = cloudOf[v];
+				Sandstorm.Severity = severityOf[v];
+				GlobalTimeWrappedHourly = 0.25f + 0.01f * v;
+				LanternNight.GenuineLanterns = false;
+				LanternNight.ManualLanterns = lanternsUpOf[v];
+				Vector2 clostNpc = distanceOf[v] == 0f ? Vector2.Zero : player[myPlayer].Center + new Vector2(distanceOf[v], 0f);
+				Main.SceneMetrics.ClosestNPCPosition[398] = clostNpc;
+				float? moonLordIntensity = Main.SceneMetrics.MoonLordSkyIntensity;
+				ColorOfTheSkies = colorOf[v];
+				gameMenu = false;
+				gamePaused = false;
+				netMode = 0;
+				dayRate = 1;
+				BackgroundEnabled = true;
+				screenPosition = new Vector2(maxTilesX * 8f - screenWidth / 2f, (float)surfaceY[v] - screenHeight / 2f);
+				string mlText = moonLordIntensity.HasValue ? FBits(moonLordIntensity.Value).ToString("x8") : "null";
+				Console.WriteLine("[evt-in] " + label + " sn=" + sn + " sky=" + name + " day=" + (dayTime ? 1 : 0) + " time=" + BitConverter.DoubleToInt64Bits(time).ToString("x16")
+					+ " wind=" + FBits(windSpeedCurrent).ToString("x8") + " cloud=" + FBits(cloudAlpha).ToString("x8") + " sev=" + FBits(Sandstorm.Severity).ToString("x8")
+					+ " gtw=" + FBits(GlobalTimeWrappedHourly).ToString("x8") + " lup=" + (LanternNight.LanternsUp ? 1 : 0) + " mlint=" + mlText
+					+ " mtx=" + maxTilesX + " mty=" + maxTilesY + " ws=" + BitConverter.DoubleToInt64Bits(worldSurface).ToString("x16")
+					+ " camU=" + FBits(Main.Camera.UnscaledPosition.X).ToString("x8") + "," + FBits(Main.Camera.UnscaledPosition.Y).ToString("x8")
+					+ " scrW=" + screenWidth + " scrH=" + screenHeight + " maxW=" + maxScreenW + " maxH=" + maxScreenH + " pause=" + (FocusHelper.PauseSkies ? 1 : 0) + " dayRate=" + dayRate
+					+ " color=" + ColorOfTheSkies.PackedValue + " seedMain=" + seedMain + " seedSky=" + seedSky + " seedUfo=" + seedUfo);
+				Console.WriteLine("[evt-camp] " + label + " sp=" + FBits(screenPosition.X).ToString("x8") + "," + FBits(screenPosition.Y).ToString("x8"));
+				try { SkyManager.Instance.Activate(name); }
+				catch (Exception e) { Console.WriteLine("[evt-throw] " + label + " activate " + (e.InnerException ?? e).GetType().Name + " " + (e.InnerException ?? e).Message); }
+				var gt = new GameTime(TimeSpan.Zero, TimeSpan.FromTicks(166667));
+				for (int k = 0; k < ticks; k++)
+				{
+					if (k == deactivateAt)
+					{
+						try { SkyManager.Instance.Deactivate(name); }
+						catch (Exception e) { Console.WriteLine("[evt-throw] " + label + " deactivate " + (e.InnerException ?? e).GetType().Name); }
+					}
+					try { SkyManager.Instance.Update(gt); }
+					catch (Exception e) { Console.WriteLine("[evt-throw] " + label + " t=" + k + " update " + (e.InnerException ?? e).GetType().Name + " " + (e.InnerException ?? e).Message); }
+					Console.WriteLine("[evt-st] " + label + " t=" + k + " " + EvtScalars(name, sky));
+					List<string> elements = EvtElements(name, sky);
+					Console.WriteLine("[evt-arr] " + label + " t=" + k + " n=" + elements.Count + " fnv=" + EvtFnv(elements).ToString("x16"));
+					if (Array.IndexOf(fullTicks, k) >= 0)
+						for (int j = 0; j < elements.Count; j++) Console.WriteLine("[evt-e] " + label + " t=" + k + " i=" + j + " " + elements[j]);
+					DrawRecorder.TakeDigest(out _, out _);
+					DrawRecorder.Suspend = false;
+					try
+					{
+						spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+						try
+						{
+							SkyManager.Instance.ResetDepthTracker();
+							SkyManager.Instance.DrawToDepth(spriteBatch, 6f);
+							SkyManager.Instance.DrawToDepth(spriteBatch, 4.5f);
+							SkyManager.Instance.DrawToDepth(spriteBatch, 3f);
+							SkyManager.Instance.DrawRemainingDepth(spriteBatch);
+						}
+						finally { BgEndIfOpen(); }
+					}
+					catch (Exception e) { Console.WriteLine("[evt-throw] " + label + " t=" + k + " draw " + (e.InnerException ?? e).GetType().Name + " " + (e.InnerException ?? e).Message); }
+					BgEndIfOpen();
+					DrawRecorder.TakeDigest(out long dn, out ulong dh);
+					Console.WriteLine("[evt-draw] " + label + " t=" + k + " n=" + dn + " fnv=" + dh.ToString("x16"));
+				}
+			}
+		Console.WriteLine("[evt-sweep] states " + (sn + 1) + " ticks " + ticks);
+	}
+
+	private static void AmbFieldSet(object o, string name, object value)
+	{
+		for (Type t = o.GetType(); t != null; t = t.BaseType)
+		{
+			FieldInfo fi = t.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+			if (fi != null) { fi.SetValue(o, value); return; }
+		}
+		throw new MissingFieldException(name);
 	}
 
 	private static void SetAmbFlag(string name, bool value)

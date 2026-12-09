@@ -3647,6 +3647,10 @@ internal static class Program
 		// The cloud sprites (`DrawClouds_*`, `DrawCloud`), `SkyManager` and `HorizonRenderer` are not in this scope (7f5, 7f7).
 		|| name == "DrawSurfaceBG" || name.StartsWith("DrawSurfaceBG_", StringComparison.Ordinal);
 
+	// plan 69, 7f7b (GameContent/Skies/): the event and boss skies whose `Draw` (and Lantern's `DrawLantern`) draw sprites.
+	private static readonly string[] EventSkyFiles = { "AuroraSky", "BlizzardSky", "LanternSky", "MartianSky", "MoonLordSky", "NebulaSky", "PartySky", "SandstormSky", "SlimeSky", "SolarSky", "StardustSky", "VortexSky" };
+	private static readonly HashSet<string> EventSkyClasses = new HashSet<string>(EventSkyFiles);
+
 	private sealed class DrawRecordRewriter : CSharpSyntaxRewriter
 	{
 		private readonly SemanticModel _model;
@@ -3680,7 +3684,8 @@ internal static class Program
 			bool inScope = method != null && cls != null && ((cls.Identifier.ValueText == "Main" && IsDrawRecordMethod(method.Identifier.ValueText))
 				|| (cls.Identifier.ValueText == "DrawData" && method.Identifier.ValueText == "Draw")
 				|| (cls.Identifier.ValueText == "EmoteBubble" && method.Identifier.ValueText == "Draw") // plan 69, 7c part 3: emotes (GameContent/UI/EmoteBubble.cs)
-				|| (cls.Identifier.ValueText == "SkyEntity" && method.Identifier.ValueText == "CommonDraw")); // plan 69, 7f7a: ambient sky sprites (AmbientSky.cs: SkyEntity.CommonDraw)
+				|| (cls.Identifier.ValueText == "SkyEntity" && method.Identifier.ValueText == "CommonDraw") // plan 69, 7f7a: ambient sky sprites (AmbientSky.cs: SkyEntity.CommonDraw)
+				|| (EventSkyClasses.Contains(cls.Identifier.ValueText) && (method.Identifier.ValueText == "Draw" || method.Identifier.ValueText == "DrawLantern"))); // plan 69, 7f7b: the event and boss skies
 			if (!inScope) return base.VisitInvocationExpression(node);
 
 			string key = string.Join(", ", sym.Parameters.Select(p => p.Type.ToDisplayString()));
@@ -3735,7 +3740,8 @@ internal static class Program
 		var tileBatch = compilation.GetTypeByMetadataName("Terraria.Graphics.TileBatch");
 		if (tileBatch == null) { Console.Error.WriteLine("draw-record: TileBatch not found in the compilation; nothing written"); return 3; }
 		// Two files: Main.cs (the NPC, projectile and dust methods, EntitySpriteDraw) and DataStructures/DrawData.cs (DrawData.Draw).
-		var targets = new[] { "/Terraria/Main.cs", "/Terraria/DataStructures/DrawData.cs", "/Terraria/GameContent/UI/EmoteBubble.cs", "/Terraria/GameContent/Skies/AmbientSky.cs" };
+		var targets = new[] { "/Terraria/Main.cs", "/Terraria/DataStructures/DrawData.cs", "/Terraria/GameContent/UI/EmoteBubble.cs", "/Terraria/GameContent/Skies/AmbientSky.cs" }
+			.Concat(EventSkyFiles.Select(f => "/Terraria/GameContent/Skies/" + f + ".cs")).ToArray(); // plan 69, 7f7b: the event and boss skies
 		int edits = 0, manual = 0, files = 0;
 		foreach (var suffix in targets)
 		{
