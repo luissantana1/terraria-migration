@@ -12,4 +12,5 @@ pub mod npcs;
 pub mod png;
 pub mod proj_ported_draw;
 pub mod projectiles;
+pub mod players;
 pub mod world_view;

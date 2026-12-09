@@ -26,6 +26,7 @@
 //! - `TRS_DUST_EMITTER=x,y,type` a test emitter of dust at tile x,y, every 4 ticks (needs `TRS_DUST=1`)
 //! - `TRS_GORE_EMITTER=x,y,type` a test emitter of gore at tile x,y, once a second (needs `TRS_DUST=1`)
 //! - `TRS_NPCS=1`                NPCs from the `TRS_SNAPSHOT_DUMP` rows: the ported types drawn (plan 69, 7c part 3), the rest as boxes
+//! - `TRS_PLAYERS=1`             the player draw layer: the vanilla layer registry, run per tick over the draw sets (plan 69, 7e1; no draw inputs until 7e2)
 //! - `TRS_PROJ=1`                projectiles from the `TRS_SNAPSHOT_DUMP` rows: the sweep's PASS types drawn (plan 69, 7d1), the rest as boxes
 //! - `TRS_BG=1`                 the background state machine ticked per client tick and drawn before the world (plan 69, 7f1c, 7f3); the rain after the projectiles (7f6)
 //! - `TRS_NPCS_LOG=1`            with `TRS_NPCS=1`: one line per NPC drawn (slot, type, frame, screen box)

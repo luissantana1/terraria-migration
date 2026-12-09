@@ -51,5 +51,8 @@ pub mod proj_draw_tables;
 pub mod proj_draw_whips;
 pub mod proj_draw_methods;
 pub mod proj_trail_readers;
+pub mod player_drawset;
+pub mod player_layer_table;
+pub mod player_layers;
 
 pub use draw_list::{DrawList, SortKey};
