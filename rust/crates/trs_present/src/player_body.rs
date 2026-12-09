@@ -119,6 +119,14 @@ pub struct BodyDraw {
     /// The eye frame (`eyeHelper.EyeFrameToShow`) and `yoraiz0rDarkness` (version 15; the 7e4 head inputs).
     pub eye_frame: i32,
     pub yoraiz0r_darkness: bool,
+    /// The version 16 inputs (7e4-d0) and `colorDisplayDollSkin`.
+    pub eff_head_type: [i32; 2],
+    pub eff_head_stack: [i32; 2],
+    pub baby_bird: bool,
+    pub rabbit_order_frame: i32,
+    pub mount_frame: i32,
+    pub display_doll: bool,
+    pub color_display_doll_skin: Rgba,
     pub color_legs: Rgba,
     pub color_shirt: Rgba,
     pub color_under_shirt: Rgba,
@@ -382,6 +390,13 @@ impl BodyDraw {
             color_eyes: colours.eyes,
             eye_frame: raw.eye_frame,
             yoraiz0r_darkness: raw.yoraiz0r_darkness,
+            eff_head_type: raw.eff_head_type,
+            eff_head_stack: raw.eff_head_stack,
+            baby_bird: raw.baby_bird,
+            rabbit_order_frame: raw.rabbit_order_frame,
+            mount_frame: raw.mount_frame,
+            display_doll: raw.display_doll,
+            color_display_doll_skin: colours.display_doll_skin,
             color_legs: colours.legs,
             color_shirt: colours.shirt,
             color_under_shirt: colours.under_shirt,
@@ -540,6 +555,14 @@ pub struct BodyRaw {
     /// `eyeHelper.EyeFrameToShow` and `yoraiz0rDarkness` (version 15).
     pub eye_frame: i32,
     pub yoraiz0r_darkness: bool,
+    /// Version 16 (7e4-d0): `GetEffectiveArmor(0|10)` type and stack, `babyBird`, `rabbitOrderFrame.DisplayFrame`,
+    /// `mount.Frame`, `isDisplayDollOrInanimate`.
+    pub eff_head_type: [i32; 2],
+    pub eff_head_stack: [i32; 2],
+    pub baby_bird: bool,
+    pub rabbit_order_frame: i32,
+    pub mount_frame: i32,
+    pub display_doll: bool,
 }
 
 /// `DrawPlayer_12_1_BalloonFronts`: a balloon front (ids 1 to 19) is 7e5; the state is marked not comparable.

@@ -92,6 +92,12 @@ pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(
         head_rotation: p.head_rotation,
         eye_frame: p.eye_frame,
         yoraiz0r_darkness: p.yoraiz0r_darkness != 0,
+        eff_head_type: p.eff_head_type,
+        eff_head_stack: p.eff_head_stack,
+        baby_bird: p.baby_bird != 0,
+        rabbit_order_frame: p.rabbit_order_frame,
+        mount_frame: p.mount_frame,
+        display_doll: p.display_doll != 0,
     };
     let mut b = BodyDraw::from_setup(&input, &front, &colours, &raw);
     run_body_layers(&mut b, env);

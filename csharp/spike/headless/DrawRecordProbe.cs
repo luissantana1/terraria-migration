@@ -1685,7 +1685,15 @@ internal sealed class DrawProbeGame : Main
 					+ " headPositionBits=" + FloatBitsPair(p.headPosition.X, p.headPosition.Y)
 					+ " headRotationBits=" + BitConverter.SingleToInt32Bits(p.headRotation).ToString("x8", ic)
 					+ " eyeFrame=" + p.eyeHelper.EyeFrameToShow
-					+ " yoraiz0rDarkness=" + (p.yoraiz0rDarkness ? 1 : 0));
+					+ " yoraiz0rDarkness=" + (p.yoraiz0rDarkness ? 1 : 0)
+					+ " effHead0Type=" + (p.GetEffectiveArmor(0) != null ? p.GetEffectiveArmor(0).type : 0)
+					+ " effHead0Stack=" + (p.GetEffectiveArmor(0) != null ? p.GetEffectiveArmor(0).stack : 0)
+					+ " effHead10Type=" + (p.GetEffectiveArmor(10) != null ? p.GetEffectiveArmor(10).type : 0)
+					+ " effHead10Stack=" + (p.GetEffectiveArmor(10) != null ? p.GetEffectiveArmor(10).stack : 0)
+					+ " babyBird=" + (p.babyBird ? 1 : 0)
+					+ " rabbitOrderFrame=" + p.rabbitOrderFrame.DisplayFrame
+					+ " mountFrame=" + (p.mount.Active ? p.mount.Frame : 0)
+					+ " displayDoll=" + (p.isDisplayDollOrInanimate ? 1 : 0));
 			}
 			catch (Exception e)
 			{

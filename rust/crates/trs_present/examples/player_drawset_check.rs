@@ -703,6 +703,12 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         head_rotation: hex(draw, "headRotationBits"),
         eye_frame: int(draw, "eyeFrame"),
         yoraiz0r_darkness: int(draw, "yoraiz0rDarkness") != 0,
+        eff_head_type: [int(draw, "effHead0Type"), int(draw, "effHead10Type")],
+        eff_head_stack: [int(draw, "effHead0Stack"), int(draw, "effHead10Stack")],
+        baby_bird: int(draw, "babyBird") != 0,
+        rabbit_order_frame: int(draw, "rabbitOrderFrame"),
+        mount_frame: int(draw, "mountFrame"),
+        display_doll: int(draw, "displayDoll") != 0,
     };
     // The probe's `rand = new UnifiedRandom(seed)` of this state (DrawRecordProbe.cs 1497), read from the body line.
     let seed = int(draw, "randSeed");
