@@ -113,7 +113,8 @@ impl PlayerLayer {
                 self.body_none += 1;
                 continue;
             };
-            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng };
+            // The world clock is the server's (WorldSnap), not kept on the client.
+            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: snap.world.global_time_wrapped_hourly };
             match body_quads(&e, &p, &mut env) {
                 Ok((quads, unported)) => {
                     if !unported.is_empty() {

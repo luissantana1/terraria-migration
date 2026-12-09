@@ -715,7 +715,9 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
     let mut rng = UnifiedRandom::new(seed);
     let sizes = &rec.sizes;
     let size = |name: &str| sizes.get(name).copied().unwrap_or((0, 0));
-    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng };
+    // Main.GlobalTimeWrappedHourly of the probe (the float bits of the body line).
+    let global_time = f32::from_bits(int(draw, "globalTimeBits") as u32);
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time };
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     let mut layers = Vec::new();
     let mut detail = String::new();

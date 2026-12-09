@@ -6765,3 +6765,12 @@ Cut adjustments: none from the vanilla code yet; slice 7e4-d is split into d0 (t
 - Counts (w1 records, 617 states): draw set 617/617; body 0 PASS, 617 NC. 21_Head face 2432/2432 (unchanged); hair 420/420 (was 419); armour 319/336 (was 313); glow 13/26 (unchanged); 01_3 6/6; 28 4855/4867 (unchanged).
 - Open: one hat quad of head 259 (state head260, Armor_Head_259 k=16) is 0.5 px off in y. The vertex x matches. The helmet offset has no head-259 entry in vanilla GetHelmetDrawOffset, so the source is not found yet; the cause is not identified.
 - Tests: trs_present 262, trs_client 50, trs_world 35 passing.
+
+## 7e4-d2 status (2026-12-09)
+
+- Vector2.Floor (Utils.cs 1790) is an (int) cast, so it truncates toward zero. The head module and the legs origin used f32::floor. Fixed to trunc (head module: all Floor calls; player_body legs origin). This resolved the head-259 hat quad that was 0.5 px off: the cause was a y of -4211.6 truncated to -4211, not rounded. The earlier "0.5 px" reading was itself a misreading of the hex bits; the real gap was 1 px.
+- Ported: 270 (helmet at bodyFrame width + 2, with its glow 305), 282 (miscCounter frame cycle, headgear offset, glow 357 scaled by mouseTextColor^2), 13 (GetHatStacks 205 hats in place of the generic armour), 265 (GetHatStacks 5004 hats with the frame cycle and the clock flicker). 259 hats now use the shared GetSpecialHatDrawPosition helper.
+- Clock: BodyEnv gains global_time = snap.world.global_time_wrapped_hourly (the server's WorldSnap value, not kept on the client). The probe logs globalTimeBits on the draw-body line, and the checker reads it.
+- Counts (w1 records, 617 states): draw set 617/617; body 0 PASS, 617 NC. 21_Head face 2432/2432; hair 420/420; armour 329/336 (was 319); glow 15/26 (was 13); 01_3 6/6; 28 4855/4867; other body layers unchanged.
+- Still unported: the remaining armour and glow mismatches are heads 109, 137, 205, 211, 214, 241 (random glow 273), 272 (TV glow 309), 285, 288, 292 (Luna glow), and the rest. Head 205 hats and the other special heads come after this slice.
+- Tests: trs_present 262, trs_client 50, trs_world 35 passing.

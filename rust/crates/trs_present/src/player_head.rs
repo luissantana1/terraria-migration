@@ -285,8 +285,8 @@ fn hair_front_frame(b: &BodyDraw, hide: bool, back: bool) -> [i32; 4] {
 fn hair_position(b: &BodyDraw, env: &BodyEnv, front: [i32; 4], hat: bool, hp: [f32; 2], hv: [f32; 2], pos: [f32; 2]) -> [f32; 2] {
     let vx = (-(b.body_frame[2] / 2) + b.width / 2) as f32;
     let vy = (b.height - b.body_frame[3] + 4) as f32;
-    let fx = ((b.position[0] - env.screen[0]) + vx).floor();
-    let fy = ((b.position[1] - env.screen[1]) + vy).floor();
+    let fx = ((b.position[0] - env.screen[0]) + vx).trunc();
+    let fy = ((b.position[1] - env.screen[1]) + vy).trunc();
     let mut p = [fx + hp[0] + hv[0] + pos[0], fy + hp[1] + hv[1] + pos[1]];
     if b.player_effect & crate::player_quad::FLIP_V != 0 {
         p[1] += (b.body_frame[3] - front[3]) as f32;
@@ -309,9 +309,7 @@ fn draw_hair(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2], po
         // The head-259 branch draws its hair itself, after its hats (draw_head_259).
         return;
     }
-    if matches!(b.head, 270 | 282) {
-        b.unported.push("21_Head special heads 270 and 282 (7e4-d2)");
-    }
+
     let pos = hair_position(b, env, front, st.hat_hair, hp, hv, pos);
     let hair_tex = |env: &BodyEnv, k: i32| named_tex(env, &format!("Images/Player_Hair_{}", k + 1));
     let alt_tex = |env: &BodyEnv, k: i32| named_tex(env, &format!("Images/Player_HairAlt_{}", k + 1));
@@ -361,6 +359,10 @@ fn head_glow(b: &BodyDraw) -> Result<Option<(i32, Rgba)>, &'static str> {
         193 => Some((209, w(127))),
         109 => Some((208, w(0))),
         178 => Some((96, w(0))),
+        282 => {
+            let n = mouse * mouse;
+            Some((357, multiply(w(0), n)))
+        }
         285 => Some((367, w(0))),
         291 => Some((375, w(255))),
         284 => return Err("head 284 glow (chicken bones colour, scaleByShadow false)"),
@@ -370,7 +372,7 @@ fn head_glow(b: &BodyDraw) -> Result<Option<(i32, Rgba)>, &'static str> {
 }
 
 /// Heads of the generic armour branch that draw more than the armour and the glow: not ported (7e4-c's declared rest).
-const GENERIC_UNPORTED_HEADS: &[i32] = &[13, 265, 211, 205, 214, 137, 288, 292, 109];
+const GENERIC_UNPORTED_HEADS: &[i32] = &[211, 205, 214, 137, 288, 292, 109];
 
 /// The armour sub-draws of `DrawPlayer_21_Head` (PlayerDrawLayers.cs 2110-2330): the full-hair armour (line 2116), and the
 /// plain helmet (the generic branch: `head > 0`, not 28, not in the special chain) with its glow mask (the head glow switch).
@@ -396,6 +398,59 @@ fn draw_armour(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2], 
         b.push(DrawData::new8(t, p, Some(bf), armour_col, b.head_rotation, hv, 1.0, b.player_effect));
     }
     let p = at(helmet[0], helmet[1]);
+    if b.head == 270 {
+        // The `flag4 && head == 270` branch: the helmet and its glow, the body frame two columns wider.
+        let mut bfw = bf;
+        bfw[2] += 2;
+        let t = named_tex(env, &tex_name);
+        b.push(DrawData::new8(t, p, Some(bfw), armour_col, b.head_rotation, hv, 1.0, b.player_effect));
+        if let Ok(Some((mask, colour))) = head_glow(b) {
+            let t = named_tex(env, &format!("Images/Glow_{mask}"));
+            b.push(DrawData::new8(t, p, Some(bfw), colour, b.head_rotation, hv, 1.0, b.player_effect));
+        }
+        return;
+    }
+    if b.head == 282 {
+        // The `flag4 && head == 282` branch: a helmet frame that cycles with miscCounter, its headgear offset, and the
+        // glow of the whole sheet's first frame (headGlowColor, the mouse text colour squared).
+        let num4 = (b.misc_counter % 36) / 4;
+        let mut bf2 = bf;
+        bf2[1] = bf[3] * num4;
+        let bf3 = [0, 0, bf[2], bf[3]];
+        let idx = (bf[1] / 56) as usize;
+        let idx = if idx >= 20 { 0 } else { idx };
+        let sign = if b.player_effect & crate::player_quad::FLIP_V != 0 { -1f32 } else { 1f32 };
+        let v2 = [0f32 * sign, (OFFSETS_PLAYER_HEADGEAR_Y[idx] - 2f32) * sign];
+        let p2 = at(v2[0] + helmet[0], v2[1] + helmet[1]);
+        let t = named_tex(env, &tex_name);
+        b.push(DrawData::new8(t, p2, Some(bf2), armour_col, b.head_rotation, hv, 1.0, b.player_effect));
+        if let Ok(Some((mask, colour))) = head_glow(b) {
+            let t = named_tex(env, &format!("Images/Glow_{mask}"));
+            b.push(DrawData::new8(t, p2, Some(bf3), colour, b.head_rotation, hv, 1.0, b.player_effect));
+        }
+        return;
+    }
+    if b.head == 13 {
+        // The `head == 13` hats (GetHatStacks 205) stand in for the generic armour quad.
+        let n = hat_stacks(b, 205);
+        let num10 = std::f32::consts::PI / 60f32;
+        let num11 = (num10 * b.position[0]) % (std::f32::consts::PI * 2f32);
+        for i in 0..n {
+            let a = (num11 + num10 * i as f32) as f64;
+            let nx = -(a.sin() as f32) * (i as f32 / 30f32) * 2f32;
+            let yr = ((((b.position[1] - env.screen[1]) + b.height as f32) - bf[3] as f32) + 4f32) - (4 * i) as f32;
+            let x = ix as f32 + nx;
+            let y = yr as i32 as f32;
+            let q = [((helmet[0] + x) + hp[0]) + hv[0], ((helmet[1] + y) + hp[1]) + hv[1]];
+            let t = named_tex(env, &tex_name);
+            b.push(DrawData::new8(t, q, Some(bf), armour_col, b.head_rotation, hv, 1.0, b.player_effect));
+        }
+        return;
+    }
+    if b.head == 265 {
+        draw_head_265(b, env, helmet, hp, hv, armour_col);
+        return;
+    }
     if FLAG_HEADS.contains(&b.head) {
         // The `flag4 & flag` branch: one helmet quad, with the body frame less 8 rows (and headVect moved at a non-zero frame row).
         let mut bf4 = bf;
@@ -470,22 +525,9 @@ fn draw_head_259(b: &mut BodyDraw, env: &mut BodyEnv, helmet: [f32; 2], hp: [f32
     let fh = h / 27;
     let rect = [0, b.rabbit_order_frame * fh, w, fh];
     let origin = [w as f32 / 2f32, fh as f32 / 2f32];
-    let d: Dirs = [b.direction as f32, b.grav_dir];
     // GetSpecialHatDrawPosition(helmetOffset, hatOffset = (1 + 2 * babyBird, -26 - 6 * babyBird)).
     let bb = b.baby_bird as i32;
-    let hat_off = [mul_one((1 + bb * 2) as f32, d[0]), mul_one((-26 + bb * -6) as f32, d[1])];
-    let idx = (b.body_frame[1] / b.body_frame[3]) as usize;
-    let headgear = [0f32 * d[0], OFFSETS_PLAYER_HEADGEAR_Y[idx] * d[1]];
-    let cx = (-(b.body_frame[2] / 2) + b.width / 2) as f32;
-    let cy = (b.height - b.body_frame[3] + 4) as f32;
-    let vx = ((((b.position[0] - env.screen[0]) + helmet[0]) + cx) + hat_off[0]) + headgear[0];
-    let vy = ((((b.position[1] - env.screen[1]) + helmet[1]) + cy) + hat_off[1]) + headgear[1];
-    let mut v = [vx.floor(), vy.floor()];
-    v = [v[0] + (hp[0] + hv[0]), v[1] + (hp[1] + hv[1])];
-    if b.grav_dir == -1f32 {
-        v[1] += 12f32;
-    }
-    let v3 = [v[0].floor(), v[1].floor()];
+    let v3 = special_hat_position(b, env, helmet, [(1 + bb * 2) as f32, (-26 + bb * -6) as f32], hp, hv);
     // The hats: num7 = pi / 60, num8 = num7 * position.X mod 2pi; each hat's offset is UnitY.RotatedBy(num8 + num7 * i).X.
     let n = hat_stacks(b, 4955);
     let num7 = std::f32::consts::PI / 60f32;
@@ -510,11 +552,66 @@ fn draw_head_259(b: &mut BodyDraw, env: &mut BodyEnv, helmet: [f32; 2], hp: [f32
     }
 }
 
-/// `value * scale` for one component (the Vector2 multiply by Directions, one axis at a time).
-fn mul_one(v: f32, d: f32) -> f32 {
-    v * d
+/// `DrawPlayer_21_Head_GetSpecialHatDrawPosition` (PlayerDrawLayers.cs 2561): the hat's origin for the special heads.
+/// `hat_off` is the unscaled hatOffset; the Directions scale it and the headgear offset. Every `Vector2.Floor()` is an
+/// `(int)` cast (truncation toward zero).
+fn special_hat_position(b: &BodyDraw, env: &BodyEnv, helmet: [f32; 2], hat_off: [f32; 2], hp: [f32; 2], hv: [f32; 2]) -> [f32; 2] {
+    let d: Dirs = [b.direction as f32, b.grav_dir];
+    let idx = ((b.body_frame[1] / b.body_frame[3]) as usize).min(OFFSETS_PLAYER_HEADGEAR_Y.len() - 1);
+    let headgear = [0f32 * d[0], OFFSETS_PLAYER_HEADGEAR_Y[idx] * d[1]];
+    let ho = [hat_off[0] * d[0], hat_off[1] * d[1]];
+    let cx = (-(b.body_frame[2] / 2) + b.width / 2) as f32;
+    let cy = (b.height - b.body_frame[3] + 4) as f32;
+    let vx = ((((b.position[0] - env.screen[0]) + helmet[0]) + cx) + ho[0]) + headgear[0];
+    let vy = ((((b.position[1] - env.screen[1]) + helmet[1]) + cy) + ho[1]) + headgear[1];
+    let mut v = [vx.trunc(), vy.trunc()];
+    v = [v[0] + (hp[0] + hv[0]), v[1] + (hp[1] + hv[1])];
+    if b.grav_dir == -1f32 {
+        v[1] += 12f32;
+    }
+    [v[0].trunc(), v[1].trunc()]
 }
 
+/// Head 265, the `head == 265` branch (PlayerDrawLayers.cs 2296-2330): six-frame rabbit-order hats (GetHatStacks 5004),
+/// with a frame cycle and the flicker of the clock (`(GlobalTimeWrappedHourly + 180) % 600 < 60` hides the frame-3 hats).
+fn draw_head_265(b: &mut BodyDraw, env: &mut BodyEnv, helmet: [f32; 2], hp: [f32; 2], hv: [f32; 2], armour_col: Rgba) {
+    let name = "Images/Armor_Head_265";
+    let (w, h) = (env.size)(name);
+    let fh = h / 6;
+    let mut rect = [0, b.rabbit_order_frame * fh, w, fh];
+    let origin = [w as f32 / 2f32, fh as f32 / 2f32];
+    let d: Dirs = [b.direction as f32, b.grav_dir];
+    let v4 = special_hat_position(b, env, helmet, [0f32, -9f32], hp, hv);
+    let n = hat_stacks(b, 5004);
+    let num13 = std::f32::consts::PI / 60f32;
+    let num14 = (num13 * b.position[0]) % (std::f32::consts::PI * 2f32);
+    let num15 = n * 4 + 2;
+    let mut num16 = 0i32;
+    let flag6 = (env.global_time + 180f32) % 600f32 < 60f32;
+    for i in (0..num15).rev() {
+        let mut num18 = 0;
+        if i == num15 - 1 {
+            rect[1] = 0;
+            num18 = 2;
+        } else if i == 0 {
+            rect[1] = fh * 5;
+        } else {
+            rect[1] = fh * (num16 % 4 + 1);
+            num16 += 1;
+        }
+        if !((rect[1] == fh * 3) && flag6) {
+            let a = (num14 + num13 * i as f32) as f64;
+            let rx = -(a.sin() as f32);
+            let x2 = rx * (i as f32 / 10f32) * 4f32 - (i as f32 * 0.1f32) * d[0];
+            let y2 = ((i * -4 + num18) as f32) * d[1];
+            let p = [v4[0] + x2, v4[1] + y2];
+            let t = named_tex(env, name);
+            b.push(DrawData::new8(t, p, Some(rect), armour_col, b.head_rotation, origin, 1f32, b.player_effect));
+        }
+    }
+}
+
+/// `Vector2.Floor()` (Utils.cs 1790) is an `(int)` cast on each axis, so it truncates toward zero (`trunc`, not `floor`).
 /// `MountID.Sets.PlayerIsHidden` (MountID.cs 27): the mounts that hide the player's hair, armour and head chain (`flag4`).
 const PLAYER_IS_HIDDEN: &[i32] = &[52, 54, 55, 56, 61];
 

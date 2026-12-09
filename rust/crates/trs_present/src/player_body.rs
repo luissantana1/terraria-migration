@@ -31,6 +31,8 @@ pub struct BodyEnv<'a> {
     pub screen: [f32; 2],
     pub size: &'a dyn Fn(&str) -> (i32, i32),
     pub rand: &'a mut UnifiedRandom,
+    /// `Main.GlobalTimeWrappedHourly` (the server's world clock, `WorldSnap`): the head 265 hats' flicker.
+    pub global_time: f32,
 }
 
 /// `Color` packed as vanilla's `PackedValue` (R | G << 8 | B << 16 | A << 24).
@@ -1108,7 +1110,7 @@ pub fn draw_13_leggings(b: &mut BodyDraw, env: &mut BodyEnv) {
                 vec[1] += b.seat_y;
             }
             vec = [vec[0] + b.legs_offset[0], vec[1] + b.legs_offset[1]];
-            vec = [vec[0].floor(), vec[1].floor()];
+            vec = [vec[0].trunc(), vec[1].trunc()];
             let origin = [rect[2] as f32 * 0.5f32, rect[3] as f32 * (0.5f32 - g * 0.5f32)];
             let d = DrawData::new_v(tex, vec, Some(rect), b.color_armor_legs, b.leg_rotation, origin, [1f32, 1f32], b.player_effect);
             b.push(d);

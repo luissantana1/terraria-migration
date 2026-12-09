@@ -1683,6 +1683,7 @@ internal sealed class DrawProbeGame : Main
 					+ " legsOffsetBits=" + FloatBitsPair(ds.legsOffset.X, ds.legsOffset.Y)
 					+ " randSeed=" + seed
 					+ " headPositionBits=" + FloatBitsPair(p.headPosition.X, p.headPosition.Y)
+					+ " globalTimeBits=" + BitConverter.SingleToInt32Bits(Terraria.Main.GlobalTimeWrappedHourly)
 					+ " headRotationBits=" + BitConverter.SingleToInt32Bits(p.headRotation).ToString("x8", ic)
 					+ " eyeFrame=" + p.eyeHelper.EyeFrameToShow
 					+ " yoraiz0rDarkness=" + (p.yoraiz0rDarkness ? 1 : 0)
