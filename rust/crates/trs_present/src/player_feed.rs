@@ -102,6 +102,7 @@ pub fn input_from_snapshot(e: &EntitySnap, p: &PlayerSnap, args: DrawArgs) -> Pl
             face_mask: c[21],
             balloon_front: c[22],
             lein_shampoo: c[23],
+            flame_waker: c[24],
         },
         male: df & PLAYER_SNAP_DRAW_MALE != 0,
         front: p.front,
@@ -124,8 +125,8 @@ pub fn snapshot_rows_of(i: &PlayerDrawInput, index: i32) -> (EntitySnap, PlayerS
     let c = &i.copied;
     let copied = [
         c.head, c.body, c.legs, c.hand_on, c.hand_off, c.back, c.front, c.shoe, c.waist, c.shield, c.neck, c.face, c.balloon, c.wings,
-        c.carpet, c.backpack, c.tail, c.beard, c.coat, c.face_head, c.face_flower, c.face_mask, c.balloon_front, c.lein_shampoo, 0, 0, 0,
-        0, 0,
+        c.carpet, c.backpack, c.tail, c.beard, c.coat, c.face_head, c.face_flower, c.face_mask, c.balloon_front, c.lein_shampoo, c.flame_waker,
+        0, 0, 0, 0,
     ];
     let mut flags = 0u32;
     if i.is_sleeping {

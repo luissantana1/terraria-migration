@@ -154,6 +154,7 @@ fn build_input(m: &Kv) -> PlayerDrawInput {
             face_mask: int(m, "cFaceMask"),
             balloon_front: int(m, "cBalloonFront"),
             lein_shampoo: int(m, "cLeinShampoo"),
+            flame_waker: int(m, "cFlameWaker"),
         },
     }
 }
@@ -491,7 +492,7 @@ fn json_str(s: &str) -> String {
 
 use std::collections::BTreeMap as Map;
 use terraria_rs::unified_random::UnifiedRandom;
-use trs_present::player_body::{draw_12_skin, draw_13_leggings, BodyDraw, BodyEnv, BodyRaw};
+use trs_present::player_body::{draw_12_skin, draw_13_leggings, draw_14_shoes, BodyDraw, BodyEnv, BodyRaw};
 use trs_present::player_colour::Rgba;
 use trs_present::player_quad::Quad;
 
@@ -593,7 +594,7 @@ enum BodyOutcome {
 
 /// The layers the body port covers, in vanilla's order (`DrawPlayer_UseNormalLayers`).
 type BodyLayerFn = fn(&mut BodyDraw, &mut BodyEnv<'_>);
-const BODY_LAYERS: &[(&str, BodyLayerFn)] = &[("DrawPlayer_12_Skin", draw_12_skin), ("DrawPlayer_13_Leggings", draw_13_leggings)];
+const BODY_LAYERS: &[(&str, BodyLayerFn)] = &[("DrawPlayer_12_Skin", draw_12_skin), ("DrawPlayer_13_Leggings", draw_13_leggings), ("DrawPlayer_14_Shoes", draw_14_shoes)];
 
 /// The screen position the probe draws with (`screenPosition = new Vector2(6000f, 4500f)`, DrawRecordProbe.cs 567).
 const PROBE_SCREEN: [f32; 2] = [6000.0, 4500.0];

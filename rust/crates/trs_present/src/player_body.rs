@@ -1074,3 +1074,30 @@ pub fn draw_13_leggings(b: &mut BodyDraw, env: &mut BodyEnv) {
         b.push(d);
     }
 }
+
+/// `DrawPlayer_14_Shoes` (PlayerDrawLayers.cs 1758): the shoes, with `GetShoeDrawOffset` (shoes 27-30 lower by 2 with the
+/// gravity), the shoe's copied id (the Flame Waker's for 22 and 23), and the seated shoes through `DrawSittingLegs`.
+pub fn draw_14_shoes(b: &mut BodyDraw, env: &mut BodyEnv) {
+    let shoe = b.shoe;
+    let check_pants = !b.shoes_override() && OVERRIDE_LEG_IDS.contains(&b.legs);
+    if !(shoe > 0 && shoe < 31 && !check_pants) {
+        return;
+    }
+    let offset = if (27..=30).contains(&shoe) {
+        [0f32 * b.direction as f32, 2f32 * b.grav_dir]
+    } else {
+        [0f32, 0f32]
+    };
+    let num = if shoe == 22 || shoe == 23 { b.copied.flame_waker } else { b.copied.shoe };
+    let tex = named_tex(env, &format!("Images/Acc_Shoes_{shoe}"));
+    let color = b.color_armor_legs;
+    if b.is_sitting {
+        let leg = b.legs;
+        draw_sitting_legs(b, env, tex, color, leg, offset, false);
+        let _ = num;
+        return;
+    }
+    let pos = leg_pos_with_offset(b, env, offset);
+    let d = DrawData::new8(tex, pos, Some(b.leg_frame), color, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+    b.push(d);
+}

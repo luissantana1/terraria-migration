@@ -144,6 +144,8 @@ pub struct CopiedIds {
     pub face_mask: i32,
     pub balloon_front: i32,
     pub lein_shampoo: i32,
+    /// `cFlameWaker` (the copied id after `cLeinShampoo`; the shoes 22 and 23 read it).
+    pub flame_waker: i32,
 }
 
 /// The front section of `PlayerDrawSet.BoringSetup` (vanilla `DataStructures/PlayerDrawSet.cs` 266-430, the mount
@@ -391,6 +393,7 @@ pub fn boring_setup_front(i: &PlayerDrawInput) -> Result<FrontDraw, Unported> {
         face_mask: i.copied.face_mask,
         balloon_front: i.copied.balloon_front,
         lein_shampoo: i.copied.lein_shampoo,
+        flame_waker: i.copied.flame_waker,
     };
     if i.wears_robe {
         copied.legs = copied.body;
