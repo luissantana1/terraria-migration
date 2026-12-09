@@ -6688,3 +6688,15 @@ path); (2) a probe state with a shoe equipped, to verify `14_Shoes`; (3) a probe
 ## Handoff (after 7e4 part 2a)
 
 - Next sub-step: 01_3_BackHead, then 21_Head generic path. Each sub-step: port, checker per quad, commit, stop for the user's go-ahead (big-steps rule).
+
+## 7e4 status (2026-12-09, after part 2d)
+
+- Commits: 6777998 (01_BackHair, 52/52), 168be90 (probe head states, log fields), 118b23f (snapshot v15), 49555b3 (status), 23dc032 (01_3_BackHead, 6/6, helmet offset and addons, player_head.rs), 796d0c8 (draw set uses the full GetHairSettings, head-only copy removed), 4628cb9 (eye frame, darkness and head physics in BodyRaw/BodyDraw; checker and client feed read them).
+- Records: vanilla w1 and w2 byte-identical with the rebuilt probe (reports/draw-probe/Terraria.exe, 12:12): 618 states, 617 draw sets. Checker: draw set 617/617; body 611 PASS, 0 FAIL, 6 NC (head 269 shoulder: head270 state; mount 54: 5 states).
+- Not done: DrawPlayer_21_Head (3226 record quads). Ported: nothing of 21_Head yet beyond the helmet offset it uses. Remaining: TheFace and the eyelid (Players[skin,15], eye frame), the hair chain (fullHair armour and hair, hatHair alt hair, no-helmet hair front with PreventHairDraw), the generic armour and its glow masks, and the special heads (270, 282, the flag heads 14/56/114/158/69/180, 259, 13, 265, 205, 214, 137, 288, 292, 109, 211, the TV head 309 with DrawPlayer_Head_GetTVScreen, and 273 with Main.rand). Special heads need miscCounter, babyBird, rabbitOrderFrame, GetHatStacks and Main.GlobalTimeWrappedHourly, which are not in the snapshot yet.
+- Not done: 22_FaceAcc (1 quad), Chippy's headband, Magiluminescence (21_1), 01_3 with an active mount (ApplyHeadOffsetFromMount needs mount.Frame), PlayerDrawHeadLayers/PlayerDrawHeadSet, client wiring of the head layers behind TRS_PLAYERS=1.
+
+## Handoff (after 7e4 part 2d)
+
+- Start at DrawPlayer_21_Head: port TheFace first (checker per quad), then the generic armour and hair chain, then the special heads one at a time, marking each not-yet-ported head as unported so its states are not comparable rather than failing.
+- Snapshot additions likely needed for the special heads: miscCounter (already in BodyRaw), babyBird, rabbitOrderFrame, hat stack counts, and mount.Frame (v16).
