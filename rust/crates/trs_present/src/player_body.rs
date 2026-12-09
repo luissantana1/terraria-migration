@@ -80,6 +80,8 @@ pub struct BodyDraw {
     pub misc_counter: i32,
     pub wears_robe: bool,
     pub mount_active: bool,
+    /// `armorAdjust` (the front section's; the body armour's sheet is clipped by it).
+    pub armor_adjust: i32,
     pub color_pants: Rgba,
     pub color_shoes: Rgba,
     pub is_sitting: bool,
@@ -331,6 +333,7 @@ impl BodyDraw {
             drawing_football: raw.drawing_football,
             misc_counter: raw.misc_counter,
             wears_robe: input.wears_robe,
+            armor_adjust: front.armor_adjust,
             mount_active: input.mount_active,
             color_pants: colours.pants,
             color_shoes: colours.shoes,
@@ -1101,3 +1104,171 @@ pub fn draw_14_shoes(b: &mut BodyDraw, env: &mut BodyEnv) {
     let d = DrawData::new8(tex, pos, Some(b.leg_frame), color, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
     b.push(d);
 }
+
+fn armor_body_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
+    named_tex(env, &format!("Images/Armor_Body_{k}"))
+}
+
+fn female_body_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
+    named_tex(env, &format!("Images/Female_Body_{k}"))
+}
+
+/// `composite_torso_origin` without the torso offset (the torso composite does not add it, PlayerDrawLayers.cs 1989).
+fn composite_headgear_origin(b: &BodyDraw, env: &BodyEnv) -> [f32; 2] {
+    let mut v = body_origin(b, env);
+    let idx = (b.body_frame[1] / b.body_frame[3]) as usize;
+    let headgear = [0f32, OFFSETS_PLAYER_HEADGEAR_Y[idx] - 2f32];
+    let sign = if b.player_effect & FLIP_V != 0 { -1f32 } else { 1f32 };
+    v[0] += headgear[0] * sign;
+    v[1] += headgear[1] * sign;
+    v
+}
+
+/// `DrawPlayer_17_Torso` (PlayerDrawLayers.cs 1928): the body armour with its glow (its sheet clipped by `armorAdjust`), the
+/// hand, or the bare torso (underShirt, shirt, hand) when no body is worn.
+pub fn draw_17_torso(b: &mut BodyDraw, env: &mut BodyEnv) {
+    if b.composite.uses_composite_torso {
+        draw_17_torso_composite(b, env);
+        return;
+    }
+    if b.body > 0 && b.body < 262 {
+        let mut frame = b.body_frame;
+        let num = b.armor_adjust;
+        frame[0] += num;
+        frame[2] -= num;
+        let num2 = if b.direction == -1 { 0 } else { num };
+        if !b.invis || (b.body != 21 && b.body != 22) {
+            let tex = if b.male { armor_body_tex(env, b.body) } else { female_body_tex(env, b.body) };
+            let pos = torso_origin_offset(b, env, num2);
+            let d = DrawData::new8(tex, pos, Some(frame), b.color_armor_body, b.body_rotation, b.body_vect, 1f32, b.player_effect);
+            b.push(d);
+            if b.body_glow_mask != -1 {
+                let pos = torso_origin_offset(b, env, num2);
+                let d = DrawData::new8(glow_tex(env, b.body_glow_mask), pos, Some(frame), b.body_glow_color, b.body_rotation, b.body_vect, 1f32, b.player_effect);
+                b.push(d);
+            }
+        }
+        if b.missing_hand && !b.invis {
+            let pos = body_origin(b, env);
+            let d = DrawData::new8(players_tex(env, b.skin_var, 5), pos, Some(b.body_frame), b.color_body_skin, b.body_rotation, b.body_vect, 1f32, b.player_effect);
+            b.push(d);
+        }
+    } else if !b.invis {
+        let pos = body_origin(b, env);
+        let frame = b.body_frame;
+        let d = DrawData::new8(players_tex(env, b.skin_var, 4), pos, Some(frame), b.color_under_shirt, b.body_rotation, b.body_vect, 1f32, b.player_effect);
+        b.push(d);
+        let pos = body_origin(b, env);
+        let d = DrawData::new8(players_tex(env, b.skin_var, 6), pos, Some(frame), b.color_shirt, b.body_rotation, b.body_vect, 1f32, b.player_effect);
+        b.push(d);
+        let pos = body_origin(b, env);
+        let d = DrawData::new8(players_tex(env, b.skin_var, 5), pos, Some(frame), b.color_body_skin, b.body_rotation, b.body_vect, 1f32, b.player_effect);
+        b.push(d);
+    }
+}
+
+/// `new Vector2((int)(...) + num, (int)(...)) + bodyPosition + centre`: the body armour's origin with `num` added to x.
+fn torso_origin_offset(b: &BodyDraw, env: &BodyEnv, num: i32) -> [f32; 2] {
+    let mut v = body_origin(b, env);
+    let bw_half = b.body_frame[2] / 2;
+    // body_origin added the centre last; recompute the x through the int cast so `+ num` is an int addition.
+    let x_int = (b.position[0] - env.screen[0] - bw_half as f32 + (b.width / 2) as f32) as i32;
+    let centre_x = (b.body_frame[2] / 2) as f32;
+    v[0] = (x_int + num) as f32 + b.body_position[0] + centre_x;
+    v
+}
+
+/// `DrawPlayer_17_TorsoComposite` (PlayerDrawLayers.cs 1989): the composite torso (no torso offset in its origin).
+fn draw_17_torso_composite(b: &mut BodyDraw, env: &mut BodyEnv) {
+    let vector = composite_headgear_origin(b, env);
+    let body_rotation = b.body_rotation;
+    let mut flag = false;
+    if b.body > 0 && b.body < 262 {
+        flag = true;
+        if !b.invis || is_armor_drawn_when_invisible(b.body) {
+            let value = armor_body_composite_tex(env, b.body);
+            let d = DrawData::new8(value, vector, Some(b.composite.comp_torso_frame), b.color_armor_body, body_rotation, b.body_vect, 1f32, b.player_effect);
+            draw_composite_armor_piece(b, env, CompositeContext::Torso, d, b.body);
+            if b.body == 71 {
+                let value2 = extra_tex(env, 277);
+                let d = DrawData::new8(value2, vector, Some(b.composite.comp_torso_frame), b.color_armor_body, body_rotation, b.body_vect, 1f32, b.player_effect);
+                draw_composite_armor_piece(b, env, CompositeContext::Torso, d, b.body);
+            }
+        }
+    }
+    if !flag && !b.invis {
+        let back = b.composite.comp_back_shoulder_frame;
+        let torso = b.composite.comp_torso_frame;
+        let d = DrawData::new8(players_tex(env, b.skin_var, 4), vector, Some(back), b.color_under_shirt, body_rotation, b.body_vect, 1f32, b.player_effect);
+        b.push(d);
+        let d = DrawData::new8(players_tex(env, b.skin_var, 6), vector, Some(back), b.color_shirt, body_rotation, b.body_vect, 1f32, b.player_effect);
+        b.push(d);
+        let d = DrawData::new8(players_tex(env, b.skin_var, 4), vector, Some(torso), b.color_under_shirt, body_rotation, b.body_vect, 1f32, b.player_effect);
+        b.push(d);
+        let d = DrawData::new8(players_tex(env, b.skin_var, 6), vector, Some(torso), b.color_shirt, body_rotation, b.body_vect, 1f32, b.player_effect);
+        b.push(d);
+    }
+    if b.coat > 0 && b.coat < 262 && (!b.invis || is_armor_drawn_when_invisible(b.coat)) {
+        let value3 = armor_body_composite_tex(env, b.coat);
+        let d = DrawData::new8(value3, vector, Some(b.composite.comp_torso_frame), b.color_armor_body, body_rotation, b.body_vect, 1f32, b.player_effect);
+        draw_composite_armor_piece(b, env, CompositeContext::Torso, d, b.coat);
+    }
+    if b.has_floating_tube {
+        let d = DrawData::new8(extra_tex(env, 105), vector, Some([0, 56, 40, 56]), b.floating_tube_color, body_rotation, b.body_vect, 1f32, b.player_effect);
+        b.push(d);
+    }
+}
+
+/// `extra_TorsoPlus` / `extra_TorsoMinus` (PlayerDrawLayers.cs 18-28): the torso offset moves `Position` for the layers
+/// between the brackets (the torso's layers, and the item location, which the body does not draw).
+pub fn torso_plus(b: &mut BodyDraw, _env: &mut BodyEnv) {
+    b.position[1] += b.torso_offset;
+}
+
+pub fn torso_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
+    b.position[1] -= b.torso_offset;
+}
+
+/// The body calls of `DrawPlayer_UseNormalLayers` in vanilla's order (`player_layer_table.rs`), for the state's `wearsRobe`
+/// and body. The leggings and the shoes are each called twice with complementary conditions (the table's lines 40-43): the
+/// `wearsRobe && body != 166` pair first when it holds, the other pair otherwise. Brackets are listed as their call names.
+/// Layers that are not ported are not listed (the checker reports a state that has their quads as not comparable).
+pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
+    let robe = wears_robe && body != 166;
+    let mut v = vec!["DrawPlayer_12_Skin"];
+    if robe {
+        v.push("DrawPlayer_14_Shoes");
+        v.push("DrawPlayer_13_Leggings");
+    } else {
+        v.push("DrawPlayer_13_Leggings");
+        v.push("DrawPlayer_14_Shoes");
+    }
+    v.push("bracket:TorsoPlus");
+    v.push("DrawPlayer_17_Torso");
+    v.push("bracket:TorsoMinus");
+    v
+}
+
+/// The layers of the body that are ported, by call name, with the function that draws each.
+pub type BodyFn = fn(&mut BodyDraw, &mut BodyEnv<'_>);
+
+pub fn body_fn(name: &str) -> Option<BodyFn> {
+    Some(match name {
+        "DrawPlayer_12_Skin" => draw_12_skin,
+        "DrawPlayer_13_Leggings" => draw_13_leggings,
+        "DrawPlayer_14_Shoes" => draw_14_shoes,
+        "DrawPlayer_17_Torso" => draw_17_torso,
+        "bracket:TorsoPlus" => torso_plus,
+        "bracket:TorsoMinus" => torso_minus,
+        _ => return None,
+    })
+}
+
+/// The body layers the port does not draw yet (their quads make a state not comparable).
+pub const BODY_LAYERS_NOT_PORTED: &[&str] = &[
+    "DrawPlayer_13_ArmorBackCoat",
+    "DrawPlayer_15_SkinLongCoat",
+    "DrawPlayer_16_ArmorLongCoat",
+    "DrawPlayer_28_ArmOverItem",
+    "DrawPlayer_28_ArmOverItemComposite",
+];

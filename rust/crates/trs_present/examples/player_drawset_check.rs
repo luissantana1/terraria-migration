@@ -492,7 +492,7 @@ fn json_str(s: &str) -> String {
 
 use std::collections::BTreeMap as Map;
 use terraria_rs::unified_random::UnifiedRandom;
-use trs_present::player_body::{draw_12_skin, draw_13_leggings, draw_14_shoes, BodyDraw, BodyEnv, BodyRaw};
+use trs_present::player_body::{body_call_order, body_fn, BodyDraw, BodyEnv, BodyRaw, BODY_LAYERS_NOT_PORTED};
 use trs_present::player_colour::Rgba;
 use trs_present::player_quad::Quad;
 
@@ -587,14 +587,25 @@ enum BodyOutcome {
     /// A compared layer differs (the detail is the first mismatch).
     Fail { layers: Vec<(String, usize, usize)>, detail: String },
     /// The state reaches a path that is not ported (the reasons); not comparable.
-    NotComparable { reasons: Vec<&'static str> },
+    NotComparable { reasons: Vec<&'static str>, layers: Vec<(String, usize, usize)> },
     /// The record has no quads for this label.
     NoRecord,
 }
 
-/// The layers the body port covers, in vanilla's order (`DrawPlayer_UseNormalLayers`).
-type BodyLayerFn = fn(&mut BodyDraw, &mut BodyEnv<'_>);
-const BODY_LAYERS: &[(&str, BodyLayerFn)] = &[("DrawPlayer_12_Skin", draw_12_skin), ("DrawPlayer_13_Leggings", draw_13_leggings), ("DrawPlayer_14_Shoes", draw_14_shoes)];
+fn input_bool(m: &Kv, k: &str) -> bool {
+    int(m, k) != 0
+}
+
+/// The reason a not-ported layer's state is not comparable.
+fn port_missing_reason(name: &str) -> &'static str {
+    match name {
+        "DrawPlayer_13_ArmorBackCoat" => "13_ArmorBackCoat not ported",
+        "DrawPlayer_15_SkinLongCoat" => "15_SkinLongCoat not ported",
+        "DrawPlayer_16_ArmorLongCoat" => "16_ArmorLongCoat not ported",
+        "DrawPlayer_28_ArmOverItem" => "28_ArmOverItem not ported",
+        _ => "body layer not ported",
+    }
+}
 
 /// The screen position the probe draws with (`screenPosition = new Vector2(6000f, 4500f)`, DrawRecordProbe.cs 567).
 const PROBE_SCREEN: [f32; 2] = [6000.0, 4500.0];
@@ -616,7 +627,7 @@ fn quad_bits_equal(port: &Quad, rec: &RecQuad) -> Result<(), String> {
 
 fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &RecordData) -> BodyOutcome {
     let Some(recs) = rec.by_label.get(label) else { return BodyOutcome::NoRecord };
-    let Ok(front) = boring_setup_front(pin) else { return BodyOutcome::NotComparable { reasons: vec!["front section unported"] } };
+    let Ok(front) = boring_setup_front(pin) else { return BodyOutcome::NotComparable { reasons: vec!["front section unported"], layers: Vec::new() } };
     let ci = build_colour_input(input);
     let width = int(input, "width");
     let height = int(input, "height");
@@ -631,7 +642,7 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         hide_entire_player: front.hide_entire_player,
         hide_except_helmets: front.hide_except_helmets,
     };
-    let Ok(colours) = colours(&ci, &args) else { return BodyOutcome::NotComparable { reasons: vec!["colours unported"] } };
+    let Ok(colours) = colours(&ci, &args) else { return BodyOutcome::NotComparable { reasons: vec!["colours unported"], layers: Vec::new() } };
     let bits = |m: &Kv, k: &str| {
         let (x, y) = bits_pair(m, k);
         [f32::from_bits(x as u32), f32::from_bits(y as u32)]
@@ -669,11 +680,23 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     let mut layers = Vec::new();
     let mut detail = String::new();
-    for (name, f) in BODY_LAYERS {
+    // A state with records for a body layer that is not ported is not comparable (no pass by omission).
+    let mut missing: Vec<&'static str> = Vec::new();
+    for n in BODY_LAYERS_NOT_PORTED {
+        if recs.iter().any(|r| r.layer == *n) {
+            missing.push(n);
+        }
+    }
+    for name in body_call_order(input_bool(input, "wearsRobe"), int(input, "body")) {
+        let Some(f) = body_fn(name) else { continue };
+        if name.starts_with("bracket:") {
+            f(&mut b, &mut env);
+            continue;
+        }
         b.cache.clear();
         f(&mut b, &mut env);
         let got: Vec<Quad> = b.cache.iter().filter_map(|d| d.quad()).collect();
-        let want: Vec<&RecQuad> = recs.iter().filter(|r| r.layer == *name).collect();
+        let want: Vec<&RecQuad> = recs.iter().filter(|r| r.layer == name).collect();
         let mut ok = 0usize;
         for (i, w) in want.iter().enumerate() {
             match got.get(i) {
@@ -697,8 +720,11 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         }
         layers.push((name.to_string(), ok, want.len().max(got.len())));
     }
+    if !missing.is_empty() {
+        return BodyOutcome::NotComparable { reasons: missing.iter().map(|n| port_missing_reason(n)).collect(), layers };
+    }
     if !b.unported.is_empty() {
-        return BodyOutcome::NotComparable { reasons: b.unported.clone() };
+        return BodyOutcome::NotComparable { reasons: b.unported.clone(), layers };
     }
     if layers.iter().all(|(_, ok, total)| ok == total) {
         BodyOutcome::Pass { layers }
@@ -721,7 +747,7 @@ struct BodySummary {
 
 impl BodySummary {
     fn add(&mut self, o: BodyOutcome) {
-        let mut add_layers = |me: &mut Self, ls: &[(String, usize, usize)]| {
+        let add_layers = |me: &mut Self, ls: &[(String, usize, usize)]| {
             for (n, ok, total) in ls {
                 let e = me.layers.entry(n.clone()).or_default();
                 e.0 += ok;
@@ -738,7 +764,8 @@ impl BodySummary {
                 self.fail += 1;
                 self.fail_details.push(detail);
             }
-            BodyOutcome::NotComparable { reasons } => {
+            BodyOutcome::NotComparable { reasons, layers } => {
+                add_layers(self, &layers);
                 self.not_comparable += 1;
                 for r in reasons {
                     *self.reasons.entry(r.to_string()).or_default() += 1;
