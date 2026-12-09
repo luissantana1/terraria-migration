@@ -1565,6 +1565,25 @@ internal sealed class DrawProbeGame : Main
 			states.Add(new KeyValuePair<string, Action<Player>>("wing" + wid, p => { p.armor[3].SetDefaults(wid); }));
 			states.Add(new KeyValuePair<string, Action<Player>>("wingAir" + wid, p => { p.armor[3].SetDefaults(wid); p.velocity = new Vector2(0f, -2f); }));
 		}
+		// Plan 69 (7e5-s3), appended after the wing states: every back item (backSlot > 0: the back, backpack or tail layer by
+		// DrawInBackpackLayer / DrawInTailLayer), the held backpack items (1178, 779, 5134, 1295, 1910, 4818), the owned 902
+		// count, turtle armour, and a female tail state.
+		for (int bi = 0; bi < ItemID.Count; bi++)
+		{
+			Item bproto = new Item();
+			bproto.SetDefaults(bi);
+			if (bproto.backSlot <= 0) continue;
+			int bid = bi;
+			states.Add(new KeyValuePair<string, Action<Player>>("back" + bid, p => { p.armor[3].SetDefaults(bid); }));
+		}
+		foreach (int ht in new[] { 1178, 779, 5134, 1295, 1910, 4818 })
+		{
+			int hh = ht;
+			states.Add(new KeyValuePair<string, Action<Player>>("heldbp" + hh, p => { p.inventory[0].SetDefaults(hh); }));
+		}
+		states.Add(new KeyValuePair<string, Action<Player>>("own902", p => { p.inventory[0].SetDefaults(4818); p.ownedProjectileCounts[902] = 1; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("turtle", p => { p.turtleArmor = true; p.inventory[0].SetDefaults(1178); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("femaleTail", p => { p.Male = false; p.armor[3].SetDefaults(ItemID.FoxTail); }));
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
