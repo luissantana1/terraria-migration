@@ -6829,3 +6829,22 @@ Cut adjustments: none from the vanilla code yet; slice 7e4-d is split into d0 (t
 - Checker: the shader rows ("<layer> (shader)") do not gate PASS; LAYER_DEBUG=<layer> prints each position and shader mismatch of one layer.
 - Not done (declared unported; the states stay not comparable): the mounts 52, 54, 55, 56, 61 (their head offsets and Mount.Draw: 7e6); the headband and 22_FaceAcc on those mounts; the 12 quads of 28 (as before); the special heads and extras of 21_Head (the generic rest); the dyes of the other body layers (only the head layers' ids are carried here).
 - Tests: trs_present 262, trs_client 50, trs_world 35 passing.
+
+## 7e4-f status (2026-12-09)
+
+- Ported: the front shoulder of head 269 (DrawPlayer_28_ArmOverItemComposite, PlayerDrawLayers.cs 3800, the shoulder branch of the front arm composite). Two quads at the head position (helmet offset, the (int) origin, headPosition, headVect, mount head offset): Extra_214 in the armour head dye (cHead), and GlowMask 308 in head 269's glow colour (200, 200, 200), also cHead. Mount 54 is left unported (7e6). Code: `front_shoulder_head_269` in `rust/crates/trs_present/src/player_head.rs`, called from the 28 composite in `player_body.rs`.
+- The blanket note "21_Head quads outside the face, hair and armour sub-draws" is removed: a count of the w1 record found no 21_Head quad outside the five sub-draws (armour, extra, face, glow, hair), so the note described nothing. The head glows and extras are all matched (glow 26/26, extra 12/12).
+- Counts (w1, 924 states): draw set 924/924 (unchanged); body PASS 896, FAIL 0, not comparable 28 (was 924: head 269's front shoulder blocked the head 270 state and the generic note blocked the rest). Quads: 28 7308/7318 (was 7306; the 2 new quads are head 269's), all other layers unchanged from 7e4-e2.
+- Not comparable, all 28 explained (per state, checker lines "body state <label> not comparable"):
+  - DrawPlayer_23_MountFront not ported: 21 states (mount families and 4 velociraptor/mount states).
+  - DrawPlayer_02_MountBehindPlayer not ported: 5 states (mount1, mount17, mount23, mount41, mount45).
+  - DrawPlayer_22_FaceAcc on mounts 52/55/56/61 (mount head offsets not ported): 7 states (mount52, mount55, mount56, mount61, wolfSword, wolfSwing, wolfBow).
+  - Mount 54 (velociraptor, 7e6): 5 states (mount54, velBow, velSwing, velTorch, velMusket) with three reasons each: 21_Head (Mount.Draw handles the head draw), 22_FaceAcc (velociraptor head offset) and the arm (mount 54 arm).
+  - DrawPlayer_05_2_SafemanSun not ported: 1 state (head239).
+  - DrawPlayer_38_EyebrellaCloud not ported: 1 state (head276).
+  The 28 states overlap, so the reason lines sum to more than 28.
+- Why only 10 quads remain in 28 (7308 of 7318): the 5 mount 54 states have 2 unmatched quads each (the velociraptor arm, 7e6).
+- Checker: unchanged. Tests: trs_present 262, trs_client 50, trs_world 35 passing.
+
+## 7e4-g status
+

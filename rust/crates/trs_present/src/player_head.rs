@@ -326,7 +326,6 @@ pub fn draw_21_head(b: &mut BodyDraw, env: &mut BodyEnv) {
     let armour_shader = if matches!(b.head, 274 | 277) { b.skin_dye } else { b.c_head };
     tag_shaders(b, start, "Images/Armor_Head_", armour_shader);
     tag_shaders(b, start, "Images/Player_Hair", b.hair_dye_packed);
-    b.unported.push("21_Head quads outside the face, hair and armour sub-draws (special heads, extras: not ported)");
 }
 
 /// `DrawPlayer_21_Head_TheFace` (7e4-a). See `draw_21_head`.
@@ -1134,5 +1133,32 @@ pub fn draw_20_neck_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
     let mut dd = DrawData::new8(tex, p, Some(bf), b.color_armor_body, b.body_rotation, b.body_vect, 1.0, b.player_effect);
     dd.shader = b.c_neck;
     b.push(dd);
+}
+
+/// The front shoulder of head 269 (`DrawPlayer_28_ArmOverItemComposite`, PlayerDrawLayers.cs 3800; 7e4-f), drawn inside the
+/// front shoulders when they are not hidden: Extra_214 and GlowMask 308 at the head's position (the helmet offset, the
+/// `(int)` origin, headPosition and headVect, then the mount's head offset), the glow in head 269's glow colour; both take
+/// the head dye (cHead). Mount 54 (the velociraptor's head) is not ported (7e6).
+pub(crate) fn front_shoulder_head_269(b: &mut BodyDraw, env: &mut BodyEnv) {
+    if b.mount_type == 54 {
+        b.unported.push("head 269 front shoulder on mount 54 (7e6)");
+        return;
+    }
+    let d: Dirs = [b.direction as f32, b.grav_dir];
+    let origin = head_origin(b, env);
+    let hv = head_vect(b);
+    let helmet = helmet_draw_offset(b.head, b.hair, b.face_head, b.mount_type, b.direction, b.grav_dir);
+    let base = add(add(add(helmet, origin), b.head_position), hv);
+    let pos = add(base, head_offset_from_mount(b.mount_type, b.mount_frame, d));
+    let bf = b.body_frame;
+    let tex = named_tex(env, "Images/Extra_214");
+    let mut q = DrawData::new8(tex, pos, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect);
+    q.shader = b.c_head;
+    b.push(q);
+    let glow = head_glow(b).ok().flatten().map(|(_, c)| c).unwrap_or(Rgba { r: 200, g: 200, b: 200, a: 255 });
+    let tex = named_tex(env, "Images/Glow_308");
+    let mut q = DrawData::new8(tex, pos, Some(bf), glow, b.head_rotation, hv, 1.0, b.player_effect);
+    q.shader = b.c_head;
+    b.push(q);
 }
 

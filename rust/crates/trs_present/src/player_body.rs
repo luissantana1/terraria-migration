@@ -1705,8 +1705,9 @@ fn draw_28_arm_over_item_composite(b: &mut BodyDraw, env: &mut BodyEnv) {
                     b.push(d);
                     let d = DrawData::new8(players_tex(env, b.skin_var, 6), position, Some(shoulder_frame), b.color_shirt, body_rotation, body_vect, 1f32, b.player_effect);
                     b.push(d);
+                    // DrawPlayer_28_ArmOverItemComposite (PlayerDrawLayers.cs 3800): head 269's front shoulder (7e4-f).
                     if b.head == 269 {
-                        b.unported.push("head 269 front shoulder (7e4)");
+                        crate::player_head::front_shoulder_head_269(b, env);
                     }
                 }
             }
