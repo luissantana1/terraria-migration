@@ -1208,6 +1208,63 @@ internal sealed class DrawProbeGame : Main
 	// A call that throws is printed as [sweep-throw] and that state is skipped. Main.TileFrameSeed is seeded per state (20261209
 	// + state index) and printed, gameMenu is off.
 
+	// Plan 69 (7e1 part 2b): the lighting the colours read. Per state the probe lights a block of tiles around the sample
+	// tiles of BoringSetup's Lighting.GetColorClamped calls (the draw position's tiles: x = (int)(X + width/2) / 16, the y of
+	// the eyes, the body and the legs) and around the player's own tile (GetHairColor), with vanilla's light engine (AddLight,
+	// LightTiles). The light colour changes with the state index, so the colours differ between states.
+	private const int ProbeLightW = 420;
+	private const int ProbeLightH = 320;
+
+	private void ProbeLightForState(int si)
+	{
+		Lighting.Initialize();
+		for (int x = 0; x < ProbeLightW + 50; x++)
+			for (int y = 0; y < ProbeLightH + 50; y++)
+				if (tile[x, y] == null) tile[x, y] = new Tile();
+		// The engine's lights of the previous state are dropped (ILightingEngine.Clear), so each state's light is its own.
+		object engine = typeof(Lighting).GetField("_activeEngine", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+		engine.GetType().GetMethod("Clear", Type.EmptyTypes).Invoke(engine, null);
+		float r = (((si * 37) % 200) + 40) / 255f;
+		float g = (((si * 73) % 200) + 40) / 255f;
+		float b = (((si * 151) % 200) + 40) / 255f;
+		int[][] centres = { new[] { 25, 20 }, new[] { 400, 300 } };
+		foreach (var c in centres)
+			for (int dx = -3; dx <= 3; dx++)
+				for (int dy = -3; dy <= 3; dy++)
+				{
+					float f = 1f - 0.08f * (Math.Abs(dx) + Math.Abs(dy));
+					Lighting.AddLight(c[0] + dx, c[1] + dy, r * f, g * f, b * f);
+				}
+		// The engine advances one step of its four-step cycle (minimap, metrics, scan, blur) per LightTiles call; the light
+		// is presented after a scan and a blur, so four calls light the area once.
+		// The per-frame lights are applied only when Main.GameUpdateCount differs from the engine's swap count, which the probe
+		// never advances; the counter is set for this light step alone (a private field, by reflection) and restored after it.
+		var countField = typeof(Main).GetField("_gameUpdateCount", BindingFlags.NonPublic | BindingFlags.Static);
+		uint savedCount = (uint)countField.GetValue(null);
+		countField.SetValue(null, savedCount + 1u + (uint)si);
+		for (int k = 0; k < 4; k++) Lighting.LightTiles(new Microsoft.Xna.Framework.Rectangle(0, 0, ProbeLightW, ProbeLightH));
+		countField.SetValue(null, savedCount);
+	}
+
+	// The raw light vector of the engine at a tile (vanilla's ILightingEngine.GetColor, the value GetColorClamped reads).
+	private static Vector3 ProbeRawLight(int x, int y)
+	{
+		object engine = typeof(Lighting).GetField("_activeEngine", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+		return (Vector3)engine.GetType().GetMethod("GetColor", new[] { typeof(int), typeof(int) }).Invoke(engine, new object[] { x, y });
+	}
+
+	// The IEEE bit patterns of two floats, `x:y` (signed 32-bit integers), for the [draw-loc] line.
+	private static string FloatBitsPair(float x, float y)
+	{
+		return BitConverter.ToInt32(BitConverter.GetBytes(x), 0) + ":" + BitConverter.ToInt32(BitConverter.GetBytes(y), 0);
+	}
+
+	private static string ProbeVec(Vector3 v)
+	{
+		var ic = System.Globalization.CultureInfo.InvariantCulture;
+		return v.X.ToString("R", ic) + ":" + v.Y.ToString("R", ic) + ":" + v.Z.ToString("R", ic);
+	}
+
 	private void ProbePlayerSweepAll()
 	{
 		var ic = System.Globalization.CultureInfo.InvariantCulture;
@@ -1322,6 +1379,27 @@ internal sealed class DrawProbeGame : Main
 			int tt = t;
 			states.Add(new KeyValuePair<string, Action<Player>>("mount" + tt, p => { p.mount.SetMount(tt, p); }));
 		}
+		// Plan 69 (7e1 part 2b), appended after the states above (their labels and seeds are unchanged): sitting (a chair, a seat
+		// with reversed gravity), sleeping (a bed), the mounts that force a sitting pose (17, 23, 45) and the mounts that the
+		// adjustments of the wolf (52), the velociraptor (54) and the rat (55) read, with held items and a swing.
+		states.Add(new KeyValuePair<string, Action<Player>>("sit0", p => { p.sitting.isSitting = true; p.sitting.sittingIndex = 1; p.sitting.offsetForSeat = new Vector2(2f, 4f); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("sit1", p => { p.gravDir = -1f; p.sitting.isSitting = true; p.sitting.sittingIndex = 0; p.sitting.offsetForSeat = new Vector2(-3f, -6f); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("sleep0", p => { p.sleeping.isSleeping = true; p.sleeping.sleepingIndex = 1; p.sleeping.visualOffsetOfBedBase = new Vector2(-10f, 6f); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("sleep1", p => { p.gravDir = -1f; p.sleeping.isSleeping = true; p.sleeping.sleepingIndex = 0; p.sleeping.visualOffsetOfBedBase = new Vector2(4f, -8f); }));
+		foreach (int mt in new[] { 17, 23, 45, 52, 54, 55 })
+		{
+			int mm = mt;
+			states.Add(new KeyValuePair<string, Action<Player>>("mount" + mm, p => { p.mount.SetMount(mm, p); }));
+		}
+		short[] swordAndBow = { ItemID.CopperShortsword, ItemID.WoodenBow, ItemID.Torch, ItemID.Musket };
+		states.Add(new KeyValuePair<string, Action<Player>>("wolfSword", p => { p.mount.SetMount(52, p); p.inventory[0].SetDefaults(swordAndBow[0]); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("wolfSwing", p => { p.mount.SetMount(52, p); p.inventory[0].SetDefaults(swordAndBow[0]); p.itemAnimation = 10; p.itemAnimationMax = 20; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("wolfBow", p => { p.mount.SetMount(52, p); p.inventory[0].SetDefaults(swordAndBow[1]); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("velBow", p => { p.mount.SetMount(54, p); p.inventory[0].SetDefaults(swordAndBow[1]); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("velSwing", p => { p.mount.SetMount(54, p); p.inventory[0].SetDefaults(swordAndBow[0]); p.itemAnimation = 10; p.itemAnimationMax = 20; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("velTorch", p => { p.mount.SetMount(54, p); p.inventory[0].SetDefaults(swordAndBow[2]); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("velMusket", p => { p.mount.SetMount(54, p); p.inventory[0].SetDefaults(swordAndBow[3]); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("face1", p => { p.armor[0].SetDefaults(ItemID.CopperHelmet); p.face = 1; }));
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
@@ -1358,6 +1436,7 @@ internal sealed class DrawProbeGame : Main
 			Vector2 origin = new Vector2(p.width / 2f, p.height / 2f);
 			int seed = 20261209 + si;
 			Main.TileFrameSeed = (ulong)seed;
+			ProbeLightForState(si);
 			try
 			{
 				PlayerDrawSet ds = default;
@@ -1393,7 +1472,49 @@ internal sealed class DrawProbeGame : Main
 					+ " frontArmEnabled=" + (p.compositeFrontArm.enabled ? 1 : 0) + " frontArmStretch=" + (int)p.compositeFrontArm.stretch
 					+ " frontArmRotation=" + p.compositeFrontArm.rotation.ToString("R", ic)
 					+ " backArmEnabled=" + (p.compositeBackArm.enabled ? 1 : 0) + " backArmStretch=" + (int)p.compositeBackArm.stretch
-					+ " backArmRotation=" + p.compositeBackArm.rotation.ToString("R", ic));
+					+ " backArmRotation=" + p.compositeBackArm.rotation.ToString("R", ic)
+					// Plan 69 (7e1 part 2b): the colour inputs. The sample tiles use BoringSetup's own expressions (the eyes, body and
+					// legs ones divide the double by 16.0; the armour ones divide the int cast by 16); the light vectors are the engine's.
+					+ " globalBrightness=" + Lighting.GlobalBrightness.ToString("R", ic)
+					+ " eyeColor=" + p.eyeColor.PackedValue + " skinColor=" + p.skinColor.PackedValue + " shirtColor=" + p.shirtColor.PackedValue
+					+ " underShirtColor=" + p.underShirtColor.PackedValue + " pantsColor=" + p.pantsColor.PackedValue + " shoeColor=" + p.shoeColor.PackedValue
+					+ " hairColorIn=" + p.GetHairColor().PackedValue
+					+ " immune=" + (p.immune ? 1 : 0) + " immuneAlpha=" + p.immuneAlpha + " shimmerTransparency=" + p.shimmerTransparency.ToString("R", ic)
+					+ " mouseTextColor=" + Main.mouseTextColor + " ghostFade=" + p.ghostFade.ToString("R", ic)
+					+ " isDisplayDoll=" + (p.isDisplayDollOrInanimate ? 1 : 0) + " isFullbright=" + (p.isFullbright ? 1 : 0) + " isHatRackDoll=" + (p.isHatRackDoll ? 1 : 0)
+					+ " sampleX=" + ((int)((double)ds.Position.X + (double)p.width * 0.5) / 16)
+					+ " sampleEyeY=" + ((int)(((double)ds.Position.Y + (double)p.height * 0.25) / 16.0))
+					+ " sampleBodyY=" + ((int)(((double)ds.Position.Y + (double)p.height * 0.5) / 16.0))
+					+ " sampleLegsY=" + ((int)(((double)ds.Position.Y + (double)p.height * 0.75) / 16.0))
+					+ " sampleArmorHeadY=" + ((int)((double)ds.Position.Y + (double)p.height * 0.25) / 16)
+					+ " sampleArmorBodyY=" + ((int)((double)ds.Position.Y + (double)p.height * 0.5) / 16)
+					+ " sampleArmorLegsY=" + ((int)((double)ds.Position.Y + (double)p.height * 0.75) / 16)
+					+ " lightEye=" + ProbeVec(ProbeRawLight((int)((double)ds.Position.X + (double)p.width * 0.5) / 16, (int)(((double)ds.Position.Y + (double)p.height * 0.25) / 16.0)))
+					+ " lightBody=" + ProbeVec(ProbeRawLight((int)((double)ds.Position.X + (double)p.width * 0.5) / 16, (int)(((double)ds.Position.Y + (double)p.height * 0.5) / 16.0)))
+					+ " lightLegs=" + ProbeVec(ProbeRawLight((int)((double)ds.Position.X + (double)p.width * 0.5) / 16, (int)(((double)ds.Position.Y + (double)p.height * 0.75) / 16.0)))
+					+ " lightArmorHead=" + ProbeVec(ProbeRawLight((int)((double)ds.Position.X + (double)p.width * 0.5) / 16, (int)((double)ds.Position.Y + (double)p.height * 0.25) / 16))
+					+ " lightArmorBody=" + ProbeVec(ProbeRawLight((int)((double)ds.Position.X + (double)p.width * 0.5) / 16, (int)((double)ds.Position.Y + (double)p.height * 0.5) / 16))
+					+ " lightArmorLegs=" + ProbeVec(ProbeRawLight((int)((double)ds.Position.X + (double)p.width * 0.5) / 16, (int)((double)ds.Position.Y + (double)p.height * 0.75) / 16))
+					// Plan 69 (7e1 part 2b): the size, position and sitting, sleeping and item inputs of the front section, the
+					// flags that hide the player, and the held item's yoyo and kite sets (the wolf and velociraptor offsets read them).
+					+ " width=" + p.width + " height=" + p.height
+					+ " playerX=" + p.position.X.ToString("R", ic) + " playerY=" + p.position.Y.ToString("R", ic)
+					+ " centerX=" + p.Center.X.ToString("R", ic) + " centerY=" + p.Center.Y.ToString("R", ic)
+					+ " itemLocationX=" + p.itemLocation.X.ToString("R", ic) + " itemLocationY=" + p.itemLocation.Y.ToString("R", ic)
+					+ " offsetForSeatX=" + p.sitting.offsetForSeat.X.ToString("R", ic) + " offsetForSeatY=" + p.sitting.offsetForSeat.Y.ToString("R", ic)
+					+ " sleepingIndex=" + p.sleeping.sleepingIndex
+					+ " visualBedX=" + p.sleeping.visualOffsetOfBedBase.X.ToString("R", ic) + " visualBedY=" + p.sleeping.visualOffsetOfBedBase.Y.ToString("R", ic)
+					+ " heldIsYoyo=" + (ds.heldItem != null && ds.heldItem.type > 0 && ItemID.Sets.Yoyo[ds.heldItem.type] ? 1 : 0)
+					+ " heldIsKite=" + (ds.heldItem != null && ds.heldItem.type > 0 && ItemID.Sets.IsAKite[ds.heldItem.type] ? 1 : 0)
+					+ " socialGhost=" + (p.socialGhost ? 1 : 0) + " socialIgnoreLight=" + (p.socialIgnoreLight ? 1 : 0)
+					+ " opacityForAnimation=" + p.opacityForAnimation.ToString("R", ic)
+					+ " shroomiteStealth=" + (p.shroomiteStealth ? 1 : 0) + " setVortex=" + (p.setVortex ? 1 : 0)
+					// HeldItem (inventory[selectedItem]): the velociraptor's ApplyItemPositionOffsetFromMount reads this item, not
+					// lastVisualizedSelectedItem (the fields above).
+					+ " holdType=" + p.HeldItem.type + " holdUseStyle=" + p.HeldItem.useStyle + " holdHoldStyle=" + p.HeldItem.holdStyle
+					+ " holdFishingPole=" + p.HeldItem.fishingPole
+					+ " holdIsYoyo=" + (p.HeldItem.type > 0 && ItemID.Sets.Yoyo[p.HeldItem.type] ? 1 : 0)
+					+ " holdIsKite=" + (p.HeldItem.type > 0 && ItemID.Sets.IsAKite[p.HeldItem.type] ? 1 : 0));
 				Console.WriteLine("[draw-set] player " + label
 					+ " pos=" + ds.Position.X.ToString("R", ic) + "," + ds.Position.Y.ToString("R", ic)
 					+ " rot=" + ds.rotation.ToString("R", ic) + " shadow=" + ds.shadow.ToString("R", ic)
@@ -1431,6 +1552,27 @@ internal sealed class DrawProbeGame : Main
 					+ " compBackShoulderFrame=" + RectText(ds.compBackShoulderFrame) + " compFrontShoulderFrame=" + RectText(ds.compFrontShoulderFrame)
 					+ " compBackArmFrame=" + RectText(ds.compBackArmFrame) + " compFrontArmFrame=" + RectText(ds.compFrontArmFrame)
 					+ " compTorsoFrame=" + RectText(ds.compTorsoFrame));
+				// Plan 69 (7e1 part 2b): the colours that are not in [draw-set] (the six colour fields there: colorHair, colorBodySkin,
+				// colorArmorHead/Body/Legs, colorMount).
+				Console.WriteLine("[draw-color] player " + label
+					+ " colorHead=" + ds.colorHead.PackedValue + " colorEyeWhites=" + ds.colorEyeWhites.PackedValue + " colorEyes=" + ds.colorEyes.PackedValue
+					+ " colorLegs=" + ds.colorLegs.PackedValue + " colorShirt=" + ds.colorShirt.PackedValue + " colorUnderShirt=" + ds.colorUnderShirt.PackedValue
+					+ " colorPants=" + ds.colorPants.PackedValue + " colorShoes=" + ds.colorShoes.PackedValue
+					+ " floatingTubeColor=" + ds.floatingTubeColor.PackedValue + " colorDisplayDollSkin=" + ds.colorDisplayDollSkin.PackedValue);
+				// Plan 69 (7e1 part 2b): the item location (the wolf and velociraptor offsets), the bed rotation origin, the flags
+				// that hide the player (the mounts) and the stealth they set.
+				Console.WriteLine("[draw-loc] player " + label
+					+ " itemLocation=" + ds.ItemLocation.X.ToString("R", ic) + "," + ds.ItemLocation.Y.ToString("R", ic)
+					+ " rotationOrigin=" + ds.rotationOrigin.X.ToString("R", ic) + "," + ds.rotationOrigin.Y.ToString("R", ic)
+					+ " hideEntirePlayer=" + (ds.hideEntirePlayer ? 1 : 0)
+					+ " hideEntirePlayerExceptHelmetsAndFaceAccessories=" + (ds.hideEntirePlayerExceptHelmetsAndFaceAccessories ? 1 : 0)
+					+ " stealth=" + ds.stealth.ToString("R", ic)
+					+ " selectedDrawnProjectile=" + (ds.SelectedDrawnProjectile != null ? 1 : 0)
+					// The float bits of the values that can be a negative zero (the printed text of -0 is not reliable here).
+					+ " itemLocationBits=" + FloatBitsPair(ds.ItemLocation.X, ds.ItemLocation.Y)
+					+ " rotationOriginBits=" + FloatBitsPair(ds.rotationOrigin.X, ds.rotationOrigin.Y)
+					+ " frontShoulderOffsetBits=" + FloatBitsPair(ds.frontShoulderOffset.X, ds.frontShoulderOffset.Y)
+					+ " backShoulderOffsetBits=" + FloatBitsPair(ds.backShoulderOffset.X, ds.backShoulderOffset.Y));
 			}
 			catch (Exception e)
 			{

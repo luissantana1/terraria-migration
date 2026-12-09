@@ -9,20 +9,14 @@
 use std::collections::BTreeMap;
 use std::fs;
 
+use trs_present::player_colour::{colours, sample_tiles, ColourArgs, ColourInput};
 use trs_present::player_composite::CompositeArm;
 use trs_present::player_drawset::{boring_setup_front, weapon_draw_order_value, CopiedIds, FrontDraw, PlayerDrawInput};
 
-/// Printed by the probe but not computed by the front section yet (7e1 part 2): composite data, the skin side flags and
-/// the colours. They are listed as failures of every state, with this reason.
-const NOT_PORTED: [&str; 6] = [
-    "colorHair",
-    "colorBodySkin",
-    "colorArmorHead",
-    "colorArmorBody",
-    "colorArmorLegs",
-    "colorMount",
-];
-const NOT_PORTED_REASON: &str = "not ported yet (7e1 part 2: composite data, colours)";
+/// Printed by the probe but not computed by the port: none since 7e1 part 2b (the colours are compared below). Kept as an
+/// empty list, so a new printed field that the port does not yet compute can be listed here with its reason.
+const NOT_PORTED: [&str; 0] = [];
+const NOT_PORTED_REASON: &str = "not ported yet";
 
 type Kv = BTreeMap<String, String>;
 
@@ -60,6 +54,16 @@ fn arm(m: &Kv, which: &str) -> CompositeArm {
         ("backArmEnabled", "backArmStretch", "backArmRotation")
     };
     CompositeArm { enabled: flag(m, en), stretch: int(m, st), rotation: float(m, rot) }
+}
+/// Two float keys (`xKey`, `yKey`) as a vector.
+fn pair(m: &Kv, xk: &str, yk: &str) -> [f32; 2] {
+    [float(m, xk), float(m, yk)]
+}
+/// A printed `x:y` pair of IEEE bit patterns (signed 32-bit integers, the probe's `<name>Bits`).
+fn bits_pair(m: &Kv, k: &str) -> (i32, i32) {
+    let v = m.get(k).unwrap_or_else(|| panic!("draw key {k} missing"));
+    let mut it = v.split(':').map(|x| x.parse::<i32>().unwrap_or_else(|_| panic!("{k} not a bit pair")));
+    (it.next().unwrap_or(0), it.next().unwrap_or(0))
 }
 /// A printed `x:y:w:h` rectangle, as integers.
 fn rect(m: &Kv, k: &str) -> [i32; 4] {
@@ -109,6 +113,21 @@ fn build_input(m: &Kv) -> PlayerDrawInput {
         body_frame: [int(m, "bodyFrameX"), int(m, "bodyFrameY"), int(m, "bodyFrameW"), int(m, "bodyFrameH")],
         front_arm: arm(m, "front"),
         back_arm: arm(m, "back"),
+        width: int(m, "width"),
+        height: int(m, "height"),
+        player_position: pair(m, "playerX", "playerY"),
+        item_location: pair(m, "itemLocationX", "itemLocationY"),
+        center: pair(m, "centerX", "centerY"),
+        offset_for_seat: pair(m, "offsetForSeatX", "offsetForSeatY"),
+        sleeping_index: int(m, "sleepingIndex"),
+        visual_bed_offset: pair(m, "visualBedX", "visualBedY"),
+        hold_type: int(m, "holdType"),
+        hold_use_style: int(m, "holdUseStyle"),
+        hold_hold_style: int(m, "holdHoldStyle"),
+        hold_fishing_pole: int(m, "holdFishingPole"),
+        hold_is_yoyo: flag(m, "holdIsYoyo"),
+        hold_is_kite: flag(m, "holdIsKite"),
+        held_proj: int(m, "heldProj"),
         copied: CopiedIds {
             head: int(m, "cHead"),
             body: int(m, "cBody"),
@@ -135,6 +154,61 @@ fn build_input(m: &Kv) -> PlayerDrawInput {
             balloon_front: int(m, "cBalloonFront"),
             lein_shampoo: int(m, "cLeinShampoo"),
         },
+    }
+}
+
+/// A packed colour (`PackedValue`, unsigned) from the probe's `[draw-input]` key.
+fn packed(m: &Kv, k: &str) -> u32 {
+    m.get(k).unwrap_or_else(|| panic!("input key {k} missing")).parse().unwrap_or_else(|_| panic!("input {k} not a packed colour"))
+}
+/// A printed `x:y:z` float vector (a raw light value), parsed as f32 (`"R"` round-trip text).
+fn vec3(m: &Kv, k: &str) -> [f32; 3] {
+    let v = m.get(k).unwrap_or_else(|| panic!("input key {k} missing"));
+    let parts: Vec<f32> = v.split(':').map(|x| x.parse().unwrap_or_else(|_| panic!("{k} not a vector"))).collect();
+    assert!(parts.len() == 3, "{k} not a vector");
+    [parts[0], parts[1], parts[2]]
+}
+/// The colour inputs of the probe's `[draw-input]` line (plan 69, 7e1 part 2b).
+fn build_colour_input(m: &Kv) -> ColourInput {
+    ColourInput {
+        hair_color_in: packed(m, "hairColorIn"),
+        eye_color: packed(m, "eyeColor"),
+        skin_color: packed(m, "skinColor"),
+        shirt_color: packed(m, "shirtColor"),
+        under_shirt_color: packed(m, "underShirtColor"),
+        pants_color: packed(m, "pantsColor"),
+        shoe_color: packed(m, "shoeColor"),
+        immune_alpha: int(m, "immuneAlpha"),
+        shimmer_transparency: float(m, "shimmerTransparency"),
+        mouse_text_color: int(m, "mouseTextColor"),
+        ghost_fade: float(m, "ghostFade"),
+        is_hat_rack_doll: flag(m, "isHatRackDoll"),
+        is_display_doll: flag(m, "isDisplayDoll"),
+        is_fullbright: flag(m, "isFullbright"),
+        light_eye: vec3(m, "lightEye"),
+        light_body: vec3(m, "lightBody"),
+        light_legs: vec3(m, "lightLegs"),
+        light_armor_head: vec3(m, "lightArmorHead"),
+        light_armor_body: vec3(m, "lightArmorBody"),
+        light_armor_legs: vec3(m, "lightArmorLegs"),
+        social_ghost: flag(m, "socialGhost"),
+        social_ignore_light: flag(m, "socialIgnoreLight"),
+        opacity_for_animation: float(m, "opacityForAnimation"),
+        shroomite_stealth: flag(m, "shroomiteStealth"),
+        set_vortex: flag(m, "setVortex"),
+        held_type: int(m, "heldType"),
+    }
+}
+
+/// `held_proj != -1` as the probe prints selectedDrawnProjectile: 1 when the input's key is not `none`.
+fn input_flag(m: &Kv, k: &str, none: i32) -> bool {
+    int(m, k) != none
+}
+fn b(x: bool) -> i64 {
+    if x {
+        1
+    } else {
+        0
     }
 }
 
@@ -236,6 +310,20 @@ fn check_state(label: &str, input: &Kv, draw: &Kv) -> (bool, usize, Vec<(String,
             "backShoulderOffsetX" | "backShoulderOffsetY" => "backShoulderOffset",
             _ => name,
         };
+        if let Some(bits_key) = match key {
+            "frontShoulderOffset" => Some("frontShoulderOffsetBits"),
+            "backShoulderOffset" => Some("backShoulderOffsetBits"),
+            _ => None,
+        } {
+            // The bit patterns (plan 69 7e1 part 2b): the printed text cannot tell -0 from 0 here.
+            let (wx, wy) = bits_pair(draw, bits_key);
+            let want_bits = if name.ends_with('X') { wx } else { wy };
+            checked += 1;
+            if got.to_bits() as i64 != want_bits as u32 as i64 {
+                fails.push((name.to_string(), format!("{got:?}"), format!("bits {want_bits}"), "port mismatch (float bits)".into()));
+            }
+            continue;
+        }
         let want_all = draw.get(key).cloned().unwrap_or_default();
         let want = match key {
             "frontShoulderOffset" | "backShoulderOffset" => {
@@ -284,7 +372,97 @@ fn check_state(label: &str, input: &Kv, draw: &Kv) -> (bool, usize, Vec<(String,
     if !pos_ok {
         fails.push(("pos".into(), got_pos, want_pos, "port mismatch (float bits)".into()));
     }
-    // Printed by the probe but not ported yet: every state fails on these (listed, not masked).
+    // Item location, rotation origin, the hide flags and the stealth and selected projectile (plan 69, 7e1 part 2b): [draw-loc].
+    // Compared by bit pattern (the probe prints `<name>Bits`: a negative zero must not read as zero).
+    for (name, got, key) in [
+        ("itemLocation", port.item_location, "itemLocationBits"),
+        ("rotationOrigin", port.rotation_origin, "rotationOriginBits"),
+    ] {
+        let (wx, wy) = bits_pair(draw, key);
+        checked += 2;
+        if got[0].to_bits() as i64 != wx as u32 as i64 {
+            fails.push((format!("{name}.x"), format!("{:?}", got[0]), format!("bits {wx}"), "port mismatch (float bits)".into()));
+        }
+        if got[1].to_bits() as i64 != wy as u32 as i64 {
+            fails.push((format!("{name}.y"), format!("{:?}", got[1]), format!("bits {wy}"), "port mismatch (float bits)".into()));
+        }
+    }
+    for (name, got) in [
+        ("hideEntirePlayer", b(port.hide_entire_player)),
+        ("hideEntirePlayerExceptHelmetsAndFaceAccessories", b(port.hide_except_helmets)),
+        ("selectedDrawnProjectile", b(input_flag(input, "heldProj", -1))),
+    ] {
+        int_field(name, got, &mut fails, &mut checked);
+    }
+    // stealth is 1 unless a stealth branch runs (those are guarded in player_colour): the constant is vanilla's `stealth = 1f`.
+    checked += 1;
+    let want_stealth = draw.get("stealth").cloned().unwrap_or_default();
+    if !same_float(1f32, &want_stealth) {
+        fails.push(("stealth".into(), "1.0".into(), want_stealth, "port mismatch (float bits)".into()));
+    }
+
+    // Colours (plan 69, 7e1 part 2b). The sample tiles are the probe's BoringSetup expressions, computed from the port's
+    // position; the colours are compared as packed bytes (exact). The hair colour is the probe's GetHairColor() output (its
+    // dye shader is 7g), so the check covers the immune step, not the shader.
+    let width = int(input, "width");
+    let height = int(input, "height");
+    let samples = sample_tiles(port.position, width, height);
+    for (name, got) in [
+        ("sampleX", samples.x),
+        ("sampleEyeY", samples.eye_y),
+        ("sampleBodyY", samples.body_y),
+        ("sampleLegsY", samples.legs_y),
+        ("sampleArmorHeadY", samples.armor_head_y),
+        ("sampleArmorBodyY", samples.armor_body_y),
+        ("sampleArmorLegsY", samples.armor_legs_y),
+    ] {
+        checked += 1;
+        let want = input.get(name).cloned().unwrap_or_default();
+        if want.parse::<i64>().ok() != Some(got as i64) {
+            fails.push((name.to_string(), got.to_string(), want, "port mismatch (sample tile)".into()));
+        }
+    }
+    let colour_args = ColourArgs {
+        position: port.position,
+        width,
+        height,
+        shadow: port.shadow,
+        head: int(input, "head"),
+        body: int(input, "body"),
+        legs: int(input, "legs"),
+        hide_entire_player: port.hide_entire_player,
+        hide_except_helmets: port.hide_except_helmets,
+    };
+    match colours(&build_colour_input(input), &colour_args) {
+        Err(e) => fails.push(("*".into(), "-".into(), "-".into(), format!("unported colours: {}", e.0))),
+        Ok(c) => {
+            for (name, got) in [
+                ("colorHair", c.hair),
+                ("colorBodySkin", c.body_skin),
+                ("colorArmorHead", c.armor_head),
+                ("colorArmorBody", c.armor_body),
+                ("colorArmorLegs", c.armor_legs),
+                ("colorMount", c.mount),
+                ("colorHead", c.head),
+                ("colorEyeWhites", c.eye_whites),
+                ("colorEyes", c.eyes),
+                ("colorLegs", c.legs),
+                ("colorShirt", c.shirt),
+                ("colorUnderShirt", c.under_shirt),
+                ("colorPants", c.pants),
+                ("colorShoes", c.shoes),
+                ("floatingTubeColor", c.floating_tube),
+                ("colorDisplayDollSkin", c.display_doll_skin),
+            ] {
+                checked += 1;
+                let want = draw.get(name).cloned().unwrap_or_default();
+                if want.parse::<u32>().ok() != Some(got.packed()) {
+                    fails.push((name.to_string(), got.packed().to_string(), want, "port mismatch (colour)".into()));
+                }
+            }
+        }
+    }
+    // Printed by the probe but not ported yet: none (the list is empty since 7e1 part 2b; see NOT_PORTED).
     for name in NOT_PORTED {
         if draw.contains_key(name) {
             checked += 1;
@@ -326,6 +504,16 @@ fn main() {
         } else if line.starts_with("[draw-set] player ") {
             if let Some((label, kv)) = parse_line(line) {
                 draws.insert(label, kv);
+            }
+        } else if line.starts_with("[draw-loc] player ") {
+            // The item location and hide line of the same state (plan 69, 7e1 part 2b): merged into the state's draw keys.
+            if let Some((label, kv)) = parse_line(line) {
+                draws.entry(label).or_default().extend(kv);
+            }
+        } else if line.starts_with("[draw-color] player ") {
+            // The colour line of the same state (plan 69, 7e1 part 2b): merged into the state's draw keys.
+            if let Some((label, kv)) = parse_line(line) {
+                draws.entry(label).or_default().extend(kv);
             }
         } else if line.starts_with("[draw-comp] player ") {
             // The composite line of the same state (plan 69, 7e1 part 2): merged into the state's draw keys.

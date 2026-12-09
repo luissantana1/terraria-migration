@@ -3,12 +3,15 @@
 //! 7e1 holds the fields the layer conditions read (`PlayerLayers` evaluates them): the weapon draw order, the wears-robe
 //! and body ids, the mount's head flag, the front accessory flag, and `ShouldNotDraw`.
 //!
-//! Part 1 (this file, `boring_setup_front`): the front section of `BoringSetup` (the copies, position with the mount
-//! offsets, weapon draw order, missing hand and arm, hair settings, packed dyes), checked against the probe's
-//! `[draw-set]` lines by `examples/player_drawset_check.rs` (46 fields x 271 states, all equal). NOT ported yet
-//! (part 2): the composite data (`usesComposite*`, `hidesTopSkin`/`hidesBottomSkin`, `drawFrontAccInNeckAccLayer`,
-//! `mountHandlesHeadDraw`), the colours (lighting, dyes, `GetImmuneAlpha`, glow masks), `ItemLocation`, the sitting and
-//! sleeping offsets, and the `DrawPlayer_TransformDrawData` / `ScaleDrawData` functions.
+//! `boring_setup_front` (part 1, 2a and 2b): the front section of `BoringSetup`, checked against the probe's `[draw-set]`,
+//! `[draw-comp]` and `[draw-loc]` lines by `examples/player_drawset_check.rs`: the copies, the sitting and sleeping offsets
+//! (`PlayerSittingHelper.GetSittingOffsetInfo`, `PlayerSleepingHelper.GetSleepingOffsetInfo`), the mounts (17, 23 and 45
+//! force the sitting pose; 52 the wolf, 54 the velociraptor, 55 the rat, 56 the bat and 61 the pixie adjust the position,
+//! the item location and the flags that hide the player), the item location, the weapon draw order, the composite data
+//! (`player_composite`), the hair settings and the packed dyes. The colours are in `player_colour`.
+//!
+//! Not in this module: the layers, `TransformDrawData` and `ScaleDrawData` (7e1 part 3), and the dust and gore branches
+//! of BoringSetup (their flags are off in the probe; they are listed in plan 69).
 
 use crate::player_composite::{create_composite_data, CompositeArm, CompositeData, CompositeInput};
 
@@ -38,9 +41,9 @@ pub struct PlayerDrawSet {
     pub should_not_draw: bool,
 }
 
-/// The player state `BoringSetup` reads for the front section (7e1 part 1). Every value is an explicit input: the probe
-/// prints it on the `[draw-input]` line (csharp/spike/headless/DrawRecordProbe.cs), and `examples/player_drawset_check.rs`
-/// parses it. Values that come from other subsystems (the mount and stool heights, the held item's fields) are inputs too.
+/// The player state `BoringSetup` reads for the front section. Every value is an explicit input: the probe prints it on the
+/// `[draw-input]` line (csharp/spike/headless/DrawRecordProbe.cs), and `examples/player_drawset_check.rs` parses it. Values
+/// that come from other subsystems (the mount and stool heights, the held item's fields) are inputs too.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlayerDrawInput {
     /// `drawPosition` argument of `BoringSetup` (the probe passes 400,300).
@@ -72,11 +75,25 @@ pub struct PlayerDrawInput {
     pub is_sitting: bool,
     pub sitting_index: i32,
     pub is_sleeping: bool,
+    /// `sitting.offsetForSeat` (the seat's offset), `sleeping.sleepingIndex` and `sleeping.visualOffsetOfBedBase`.
+    pub offset_for_seat: [f32; 2],
+    pub sleeping_index: i32,
+    pub visual_bed_offset: [f32; 2],
     /// `lastVisualizedSelectedItem` (the held item) and the player's use fields.
     pub held_type: i32,
     pub held_use_style: i32,
     pub held_hold_style: i32,
     pub held_fishing_pole: i32,
+    /// `HeldItem` (`inventory[selectedItem]`, not the last visualized item): the velociraptor's `ApplyItemPositionOffsetFromMount`
+    /// reads these. `hold_is_yoyo` and `hold_is_kite` are `ItemID.Sets.Yoyo[type]` and `ItemID.Sets.IsAKite[type]` (type > 0).
+    pub hold_type: i32,
+    pub hold_use_style: i32,
+    pub hold_hold_style: i32,
+    pub hold_fishing_pole: i32,
+    pub hold_is_yoyo: bool,
+    pub hold_is_kite: bool,
+    /// `heldProj` (`-1` when no projectile is held: `SelectedDrawnProjectile` is set when it is not -1).
+    pub held_proj: i32,
     pub item_animation: i32,
     pub item_animation_max: i32,
     /// `GolfHelper.IsPlayerHoldingClub(player)`.
@@ -91,6 +108,13 @@ pub struct PlayerDrawInput {
     /// `drawPlayer.compositeFrontArm` and `compositeBackArm` (enabled, stretch, rotation).
     pub front_arm: CompositeArm,
     pub back_arm: CompositeArm,
+    /// `drawPlayer.width` and `height` (a mount can change them; the lighting samples and the rotation origin read them).
+    pub width: i32,
+    pub height: i32,
+    /// `drawPlayer.position` and `itemLocation`, and `drawPlayer.Center` (the velociraptor's item offset reads it).
+    pub player_position: [f32; 2],
+    pub item_location: [f32; 2],
+    pub center: [f32; 2],
 }
 
 /// The `c*` visual ids `BoringSetup` copies from the player (vanilla's `drawPlayer.cX`).
@@ -122,9 +146,8 @@ pub struct CopiedIds {
     pub lein_shampoo: i32,
 }
 
-/// The front section of `PlayerDrawSet.BoringSetup` (vanilla `DataStructures/PlayerDrawSet.cs` 266-400, and the mount
-/// adjustments 1825-1915 for the mounts the sweep covers). Fields the probe prints and this function computes. Layers
-/// and colour fields are not in this struct yet (7e1 part 2).
+/// The front section of `PlayerDrawSet.BoringSetup` (vanilla `DataStructures/PlayerDrawSet.cs` 266-430, the mount
+/// adjustments 1825-1915, and the composite data beside them). Fields the probe prints and this function computes.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FrontDraw {
     pub position: [f32; 2],
@@ -150,12 +173,17 @@ pub struct FrontDraw {
     pub mount_offset: f32,
     pub copied: CopiedIds,
     pub held_type: i32,
+    /// `ItemLocation`, `rotationOrigin`, and the flags the mounts set (`hideEntirePlayer`,
+    /// `hideEntirePlayerExceptHelmetsAndFaceAccessories`).
+    pub item_location: [f32; 2],
+    pub rotation_origin: [f32; 2],
+    pub hide_entire_player: bool,
+    pub hide_except_helmets: bool,
     /// The composite data and the body flags (`player_composite`, PlayerDrawSet.cs 1795-2300).
     pub composite: CompositeData,
 }
 
-/// A state the front section does not port yet (sitting, sleeping, and the mounts that force a sitting pose). Returned
-/// as an error instead of a guessed value.
+/// A state the front section does not port (kept for the error type; the front section ports every path it reads).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unported(pub &'static str);
 
@@ -194,28 +222,148 @@ pub fn weapon_draw_order_value(o: WeaponDrawOrder) -> i32 {
     }
 }
 
-/// `PlayerDrawSet.BoringSetup`, the front section, as a pure function of the input. Mirrors the C# statement order: the
-/// copies, the sitting and sleeping checks, the position (MountXOffset, the mount adjustment, then `Position.Y -=
-/// mountOffSet`), the weapon draw order, the body id tables, the hair settings and the packed dyes.
-pub fn boring_setup_front(i: &PlayerDrawInput) -> Result<FrontDraw, Unported> {
-    // Sitting and sleeping need the seat and bed offset tables (PlayerSittingHelper, PlayerSleepingHelper): not ported.
-    if i.is_sitting {
-        return Err(Unported("sitting offsets (PlayerSittingHelper) not ported"));
+/// `PlayerSittingHelper.GetSittingOffsetInfo` (PlayerSittingHelper.cs 18-31): the seat's position offset and the seat
+/// adjustment (`seatYOffset`). Both are zero unless the helper is sitting.
+pub fn sitting_offset_info(is_sitting: bool, sitting_index: i32, offset_for_seat: [f32; 2], direction: i32, grav: f32) -> ([f32; 2], f32) {
+    if !is_sitting {
+        return ([0f32, 0f32], 0f32);
     }
-    if i.is_sleeping {
-        return Err(Unported("sleeping offsets (PlayerSleepingHelper) not ported"));
-    }
-    // The mounts that force the sitting pose (BoringSetup, the three `isSitting = true` lines).
-    if i.mount_active && matches!(i.mount_type, 17 | 23 | 45) {
-        return Err(Unported("sitting mounts (17, 23, 45) not ported"));
-    }
-    // The face table PreventHairDraw (ArmorIDs.Face) is not ported; a face id above 0 needs it.
-    if i.face > 0 {
-        return Err(Unported("ArmorIDs.Face.Sets.PreventHairDraw not ported"));
-    }
+    let si = sitting_index;
+    // new Vector2(sittingIndex * player.direction * 8, (float)sittingIndex * player.gravDir * -4f)
+    let mut pos = [(si * direction * 8) as f32, (si as f32) * grav * -4f32];
+    let mut seat = -4f32;
+    seat += (offset_for_seat[1] as i32) as f32;
+    // posOffset += offsetForSeat * player.Directions (componentwise)
+    pos[0] += offset_for_seat[0] * direction as f32;
+    pos[1] += offset_for_seat[1] * grav;
+    (pos, seat)
+}
 
+/// `PlayerSleepingHelper.GetSleepingOffsetInfo` (PlayerSleepingHelper.cs 33-40): the bed's offset, when sleeping.
+pub fn sleeping_offset_info(is_sleeping: bool, bed: [f32; 2], sleeping_index: i32, direction: i32, grav: f32) -> [f32; 2] {
+    if !is_sleeping {
+        return [0f32, 0f32];
+    }
+    // visualOffsetOfBedBase * player.Directions + new Vector2(0f, (float)sleepingIndex * player.gravDir * -4f)
+    [bed[0] * direction as f32, bed[1] * grav + ((sleeping_index as f32) * grav * -4f32)]
+}
+
+/// `Player.ApplyItemPositionOffsetFromMount` (Player.cs 52105-52262), for the velociraptor (mount 54): the item location
+/// moves by the held item's offsets. Only the branches the probe's states reach are ported literally; the rotation branch
+/// (held item 186 with `holdStyle == 2` while swinging) is ported as the source writes it and is not covered by the sweep.
+pub fn apply_item_position_offset_from_mount(pos: [f32; 2], i: &PlayerDrawInput) -> [f32; 2] {
+    if !i.mount_active {
+        return pos;
+    }
+    let num = i.body_frame[1] / i.body_frame[3];
+    let dirs = [i.direction as f32, i.grav_dir];
+    let mut zero = [0f32, 0f32];
+    let flag = i.item_animation > 0;
+    let flag2 = !flag && i.hold_hold_style > 0;
+    if !flag && !flag2 {
+        return pos;
+    }
+    let flag3 = i.hold_use_style == 5;
+    let flag4 = i.hold_use_style == 2;
+    let flag5 = i.hold_use_style == 9;
+    let flag6 = i.hold_fishing_pole != 0;
+    let flag7 = i.hold_use_style == 14;
+    let flag8 = i.hold_use_style == 8;
+    let flag9 = i.hold_is_yoyo;
+    let flag10 = i.hold_use_style == 11;
+    let flag11 = i.hold_type == 3542;
+    let flag12 = i.hold_is_kite;
+    let flag13 = i.hold_hold_style == 1;
+    let flag14 = i.hold_hold_style == 2;
+    let flag15 = i.hold_hold_style == 5;
+    // add(x, y) * Directions
+    let add = |z: &mut [f32; 2], x: f32, y: f32| {
+        z[0] += x * dirs[0];
+        z[1] += y * dirs[1];
+    };
+    if flag4 {
+        if flag {
+            add(&mut zero, 7f32, -4f32);
+        } else {
+            add(&mut zero, 3f32, 2f32);
+        }
+    } else if flag6 {
+        add(&mut zero, -2f32, 0f32);
+    } else if flag5 {
+        if flag {
+            add(&mut zero, 14f32, -10f32);
+        } else {
+            add(&mut zero, 3f32, 2f32);
+        }
+    } else if flag10 {
+        if flag {
+            add(&mut zero, 4f32, 0f32);
+        } else {
+            add(&mut zero, 1f32, 0f32);
+        }
+    } else if flag8 {
+        add(&mut zero, 6f32, 0f32);
+    } else if flag7 {
+        if flag {
+            add(&mut zero, -6f32, 6f32);
+        } else {
+            add(&mut zero, -10f32, 10f32);
+        }
+    } else if flag12 {
+        add(&mut zero, 4f32, -4f32);
+    } else if flag15 {
+        add(&mut zero, 6f32, 0f32);
+    } else if flag13 && !flag {
+        add(&mut zero, 1f32, 4f32);
+    } else if flag14 {
+        if flag && i.hold_type == 186 {
+            // zero += new Vector2(-4f, 0f).RotatedBy((pos - Center).ToRotation(), Vector2.Zero)
+            let dx = (pos[0] - i.center[0]) as f64;
+            let dy = (pos[1] - i.center[1]) as f64;
+            let rot = dy.atan2(dx) as f32;
+            let cos = (rot as f64).cos() as f32;
+            let sin = (rot as f64).sin() as f32;
+            let (x, y) = (-4f32, 0f32);
+            zero[0] += cos * x - sin * y;
+            zero[1] += sin * x + cos * y;
+        } else {
+            add(&mut zero, 6f32, 0f32);
+        }
+    } else if flag9 {
+        match num {
+            2 => add(&mut zero, 10f32, -10f32),
+            3 => add(&mut zero, 8f32, 0f32),
+            4 => add(&mut zero, 2f32, 2f32),
+            _ => {}
+        }
+    } else if flag11 {
+        match num {
+            2 => add(&mut zero, -10f32, 0f32),
+            3 => add(&mut zero, 10f32, 0f32),
+            4 => add(&mut zero, 10f32, 0f32),
+            _ => {}
+        }
+    } else if flag3 {
+        add(&mut zero, 4f32, 0f32);
+    } else {
+        match num {
+            1 => add(&mut zero, 1f32, -1f32),
+            2 => add(&mut zero, 4f32, 2f32),
+            3 => add(&mut zero, 2f32, 0f32),
+            _ => {}
+        }
+    }
+    [pos[0] + zero[0], pos[1] + zero[1]]
+}
+
+/// `PlayerDrawSet.BoringSetup`, the front section, as a pure function of the input. Mirrors the C# statement order: the
+/// sitting and sleeping offsets (318-357), the position (341-370), the weapon draw order, the item location (368), the
+/// mount adjustments (1825-1915, the wolf, the velociraptor, and the flags of the rat, bat and pixie), the mount height
+/// (`Position.Y -= mountOffSet`), the body id tables, the composite data, and the hair settings and the packed dyes.
+pub fn boring_setup_front(i: &PlayerDrawInput) -> Result<FrontDraw, Unported> {
     let dir = i.direction as f32;
     let grav = i.grav_dir;
+    let dirs = [dir, grav]; // Player.Directions
 
     // Copies (vanilla 275-307). cLegs takes cBody when the player wears a robe.
     let mut copied = CopiedIds {
@@ -248,13 +396,41 @@ pub fn boring_setup_front(i: &PlayerDrawInput) -> Result<FrontDraw, Unported> {
         copied.legs = copied.body;
     }
 
-    // Position (vanilla 330-352, 386-399): MountXOffset along x, then the mount adjustment, then the mount height.
-    let mut pos_x = i.draw_position[0];
-    let mut pos_y = i.draw_position[1];
-    pos_x += i.mount_x_offset * dir;
-    pos_y += 0f32;
+    // Sitting (vanilla 318-341): the helper's offsets follow its own isSitting; the local copy then takes the mounts 17, 23
+    // and 45, which force the sitting pose (their helper offsets are zero unless the helper sits).
+    let (seat_offset, seat_y) = sitting_offset_info(i.is_sitting, i.sitting_index, i.offset_for_seat, i.direction, grav);
+    let mut is_sitting = i.is_sitting;
+    let mut sitting_index = 0;
+    if is_sitting {
+        sitting_index = i.sitting_index;
+    }
+    if i.mount_active && matches!(i.mount_type, 17 | 23 | 45) {
+        is_sitting = true;
+    }
+    let is_sleeping = i.is_sleeping;
 
-    // Weapon draw order (vanilla 358-366): the default, the golden club and held item 4952.
+    // Position (vanilla 341-365): drawPosition, MountXOffset, the sitting offset (and torsoOffset), the sleeping offset.
+    let mut pos = i.draw_position;
+    pos[0] += i.mount_x_offset * dir;
+    let mut torso_offset = 0f32;
+    if is_sitting {
+        torso_offset = seat_y;
+        pos[0] += seat_offset[0];
+        pos[1] += seat_offset[1];
+    } else {
+        sitting_index = -1;
+    }
+    // rotationOrigin: the probe passes Size / 2 (the argument), and a sleeping player takes Size / 2 again (vanilla 355).
+    let size_half = [i.width as f32 / 2f32, i.height as f32 / 2f32];
+    let mut rotation_origin = size_half;
+    if is_sleeping {
+        rotation_origin = size_half;
+        let off2 = sleeping_offset_info(true, i.visual_bed_offset, i.sleeping_index, i.direction, grav);
+        pos[0] += off2[0];
+        pos[1] += off2[1];
+    }
+
+    // Weapon draw order (vanilla 358-366): the default, held item 4952, and the golf club while it swings.
     let mut weapon = WeaponDrawOrder::BehindFrontArm;
     if i.held_type == 4952 {
         weapon = WeaponDrawOrder::BehindBackArm;
@@ -263,36 +439,96 @@ pub fn boring_setup_front(i: &PlayerDrawInput) -> Result<FrontDraw, Unported> {
         weapon = WeaponDrawOrder::OverFrontArm;
     }
 
-    // Mount adjustments (vanilla 1825-1915): only the position and the weapon draw order are ported. The item location
-    // the wolf and velociraptor adjust is not printed and is not ported (7e1 part 2).
+    // ItemLocation (vanilla 368): Position + (itemLocation - position).
+    let mut item_location = [
+        pos[0] + (i.item_location[0] - i.player_position[0]),
+        pos[1] + (i.item_location[1] - i.player_position[1]),
+    ];
+
+    // Mount adjustments (vanilla 395-416, the methods 1825-1915). Each one moves Position by VisualPositionOffset.
+    let mut hide_entire_player = false;
+    let mut hide_except_helmets = false;
     if i.mount_active {
         match i.mount_type {
             52 => {
-                // AdjustmentsForWolfMount
+                // AdjustmentsForWolfMount (1825-1882).
+                hide_entire_player = true;
                 weapon = WeaponDrawOrder::BehindBackArm;
-                pos_x += -10f32 * dir;
-                pos_y += 0f32 * grav;
+                let vector = [(10 + i.direction * 14) as f32, 12f32];
+                let vector2 = [pos[0] + vector[0], pos[1] + vector[1]];
+                let vis = [-10f32 * dirs[0], 0f32 * dirs[1]];
+                pos[0] += vis[0];
+                pos[1] += vis[1];
+                let flag = i.held_use_style == 5 || i.held_proj != -1;
+                let flag2 = i.held_use_style == 2;
+                let flag3 = i.held_use_style == 9;
+                let flag4 = i.item_animation > 0;
+                let flag5 = i.held_fishing_pole != 0;
+                let flag6 = i.held_use_style == 14;
+                let flag7 = i.held_use_style == 8;
+                let flag8 = i.held_hold_style == 1;
+                let flag9 = i.held_hold_style == 2;
+                let flag10 = i.held_hold_style == 5;
+                let il = &mut item_location;
+                if flag2 {
+                    il[0] += (i.direction * 14) as f32;
+                    il[1] += -4f32;
+                } else if !flag5 {
+                    if flag3 {
+                        if flag4 {
+                            il[0] += (i.direction * 18) as f32;
+                            il[1] += -4f32;
+                        } else {
+                            il[0] += (i.direction * 14) as f32;
+                            il[1] += -18f32;
+                        }
+                    } else if flag10 {
+                        il[0] += (i.direction * 17) as f32;
+                        il[1] += -8f32;
+                    } else if flag8 && i.item_animation == 0 {
+                        il[0] += (i.direction * 14) as f32;
+                        il[1] += -6f32;
+                    } else if flag9 && i.item_animation == 0 {
+                        il[0] += (i.direction * 17) as f32;
+                        il[1] += 4f32;
+                    } else if flag7 {
+                        il[0] = vector2[0] + (i.direction * 12) as f32;
+                        il[1] = vector2[1] + 2f32;
+                    } else if flag6 {
+                        il[0] += (i.direction * 5) as f32;
+                        il[1] += -2f32;
+                    } else if flag {
+                        il[0] += (i.direction * 4) as f32;
+                        il[1] += -4f32;
+                    } else {
+                        *il = vector2;
+                    }
+                }
             }
             54 => {
-                // AdjustmentsForVelociraptorMount
+                // AdjustmentsForVelociraptorMount (1884-1896).
+                hide_except_helmets = true;
                 weapon = WeaponDrawOrder::BehindFrontArm;
+                let vis = [-14f32 * dirs[0], 0f32 * dirs[1]];
+                pos[0] += vis[0];
+                pos[1] += vis[1];
                 if i.held_use_style == 8 && i.item_animation > 0 {
                     weapon = WeaponDrawOrder::OverFrontArm;
                 }
-                pos_x += -14f32 * dir;
-                pos_y += 0f32 * grav;
+                item_location = apply_item_position_offset_from_mount(item_location, i);
             }
             55 | 56 | 61 => {
-                // AdjustmentsForRatMount, AdjustmentsForBatMount, AdjustmentsForPixieMount
+                // AdjustmentsForRatMount, AdjustmentsForBatMount, AdjustmentsForPixieMount (1898-1915).
+                hide_entire_player = true;
                 weapon = WeaponDrawOrder::BehindBackArm;
             }
             _ => {}
         }
     }
 
-    // Mount height: `mountOffSet = drawPlayer.HeightOffsetVisual; Position.Y -= mountOffSet;` (after the mount adjustments).
+    // Mount height (vanilla 430): mountOffSet = HeightOffsetVisual; Position.Y -= mountOffSet.
     let mount_offset = i.mount_player_offset;
-    pos_y -= mount_offset;
+    pos[1] -= mount_offset;
 
     // Missing hand and arm (vanilla 369-385).
     let missing_hand = MISSING_HAND_BODIES.contains(&i.body);
@@ -318,10 +554,14 @@ pub fn boring_setup_front(i: &PlayerDrawInput) -> Result<FrontDraw, Unported> {
     })
     .map_err(Unported)?;
 
-    // Hair settings (Player.GetHairSettings) and the packed dyes (vanilla 386-392).
+    // Hair settings (Player.GetHairSettings) and the packed dyes (vanilla 386-392). hideHair is also set by the
+    // hideEntirePlayerExceptHelmetsAndFaceAccessories block (1688-1690).
     let (full_hair, hat_hair, drawsback) = hair_settings(i.head);
     let mut hide_hair = false;
     if i.face_head > -1 && i.head != 0 {
+        hide_hair = true;
+    }
+    if hide_except_helmets {
         hide_hair = true;
     }
     let num = i.hair;
@@ -334,7 +574,7 @@ pub fn boring_setup_front(i: &PlayerDrawInput) -> Result<FrontDraw, Unported> {
     }
 
     Ok(FrontDraw {
-        position: [pos_x, pos_y],
+        position: pos,
         rotation: i.rotation,
         shadow: i.shadow,
         skin_var: i.skin_variant,
@@ -342,7 +582,7 @@ pub fn boring_setup_front(i: &PlayerDrawInput) -> Result<FrontDraw, Unported> {
         missing_hand,
         missing_arm,
         armor_adjust: 0,
-        torso_offset: 0f32,
+        torso_offset,
         full_hair,
         hat_hair,
         hide_hair,
@@ -350,13 +590,17 @@ pub fn boring_setup_front(i: &PlayerDrawInput) -> Result<FrontDraw, Unported> {
         draws_back_hair_without_headgear: drawsback,
         hair_dye_packed,
         skin_dye_packed: i.skin_dye_packed,
-        is_sitting: false,
-        sitting_index: -1,
-        is_sleeping: false,
-        seat_y: 0f32,
+        is_sitting,
+        sitting_index,
+        is_sleeping,
+        seat_y,
         mount_offset,
         copied,
         held_type: i.held_type,
+        item_location,
+        rotation_origin,
+        hide_entire_player,
+        hide_except_helmets,
         composite,
     })
 }

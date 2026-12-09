@@ -52,9 +52,11 @@ pub mod proj_draw_whips;
 pub mod proj_draw_methods;
 pub mod proj_trail_readers;
 pub mod armor_framing;
+pub mod player_colour;
 pub mod player_composite;
 pub mod player_drawset;
 pub mod player_layer_table;
 pub mod player_layers;
+pub mod player_transform;
 
 pub use draw_list::{DrawList, SortKey};
