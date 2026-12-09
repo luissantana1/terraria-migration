@@ -199,22 +199,6 @@ const MISSING_HAND_BODIES: [i32; 73] = [
     61, 62, 63, 36, 104, 184, 74, 78, 185, 196, 197, 182, 87, 76, 209, 168, 210, 211, 213,
 ];
 
-/// `GetHairSettings` (vanilla `Player.cs` 16902): the head ids, grouped by the flag they set.
-fn hair_settings(head: i32) -> (bool, bool, bool) {
-    // (fullHair, hatHair, drawsBackHairWithoutHeadgear)
-    let full: &[i32] = &[
-        10, 12, 28, 42, 62, 97, 106, 113, 116, 119, 133, 138, 139, 163, 178, 181, 191, 198, 217, 218, 220, 222, 224, 225,
-        228, 229, 230, 232, 235, 238, 242, 243, 244, 245, 272, 273, 274, 277, 284, 290,
-    ];
-    let hat: &[i32] = &[
-        13, 14, 15, 16, 18, 21, 24, 25, 26, 29, 40, 44, 51, 56, 59, 60, 63, 64, 65, 67, 68, 69, 81, 92, 94, 95, 100, 114,
-        121, 126, 130, 136, 140, 143, 145, 158, 159, 161, 182, 184, 190, 195, 215, 216, 219, 223, 226, 227, 231, 233, 234,
-        262, 263, 264, 265, 267, 275, 279, 280, 281, 286, 289, 292,
-    ];
-    let back_without_headgear = head == 0 || head == 259;
-    (full.contains(&head), hat.contains(&head), back_without_headgear)
-}
-
 /// The weapon draw order as vanilla's enum value (`WeaponDrawOrder`: 0 BehindBackArm, 1 BehindFrontArm, 2 OverFrontArm).
 pub fn weapon_draw_order_value(o: WeaponDrawOrder) -> i32 {
     match o {
@@ -559,11 +543,10 @@ pub fn boring_setup_front(i: &PlayerDrawInput) -> Result<FrontDraw, Unported> {
 
     // Hair settings (Player.GetHairSettings) and the packed dyes (vanilla 386-392). hideHair is also set by the
     // hideEntirePlayerExceptHelmetsAndFaceAccessories block (1688-1690).
-    let (full_hair, hat_hair, drawsback) = hair_settings(i.head);
-    let mut hide_hair = false;
-    if i.face_head > -1 && i.head != 0 {
-        hide_hair = true;
-    }
+    // Player.GetHairSettings (7e4): the full tables, the face rule (PreventHairDraw) and the face head rule.
+    let hs = crate::player_body::hair_settings(i.head, i.hair, i.face, i.face_head);
+    let (full_hair, hat_hair, drawsback) = (hs.full_hair, hs.hat_hair, hs.draws_back_hair_without_headgear);
+    let mut hide_hair = hs.hide_hair;
     if hide_except_helmets {
         hide_hair = true;
     }
