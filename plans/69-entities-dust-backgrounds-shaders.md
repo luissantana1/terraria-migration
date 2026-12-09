@@ -6739,3 +6739,12 @@ Cut adjustments: none from the vanilla code yet; slice 7e4-d is split into d0 (t
 - Checker: a partial layer compares its sub-draws separately: face (is_face_tex) and hair (is_hair_tex). Counts: draw set 617/617 PASS; body 0 PASS, 0 FAIL, 617 NC (every state still has unported 21_Head quads). 21_Head face 2348/2432 (unchanged; the 84 are mount states). 21_Head hair 405/420: the 14 mount-state hair quads and head 259's special hair are not comparable.
 - Tests: trs_present 262, trs_client 50, trs_world 35 passing.
 - Next (7e4-c): the full-hair armour, the special-head chain (270, 282, the flag heads, 259), the generic armour with its glow masks, then the special heads of the later branches (205, 214, 137, 288, 292, 109, 211, TV 309, 273).
+
+## 7e4-c status (2026-12-09)
+
+- Ported (commit a6a86c4): the full-hair armour and the plain helmet of the generic branch (ArmorHead, with the body frame less four rows and headVect less four under reversed gravity), with its glow mask from the head glow switch (PlayerDrawSet.cs 520-650; counters at 3). armour_colour: heads 171 and 189 use the immune-alpha colour of (250, 250, 250).
+- Stand-in: isDisplayDollOrInanimate taken as false (the display-doll colour is not in the snapshot).
+- Not ported: heads 13, 265, 211, 205, 214, 137, 288, 292, 109 (extra draws, declared unported); glows of 240 (random 273), 271 (TV 309), 284 (chicken bones colour), 292 (Luna colour); the special chain 270, 282, 14, 56, 114, 158, 69, 180, 259; mount states (v16).
+- Checker sub-draws of DrawPlayer_21_Head: face 2348/2432, hair 405/420, armour 313/336, glow 13/26. The rest of the mismatches are the unported heads above and the 21 mount states. Body: 0 PASS, 0 FAIL, 617 NC (every state has unported quads). Draw set 617/617. Other layers unchanged.
+- Tests: trs_present 262, trs_client 50, trs_world 35 passing.
+- Next (7e4-d): the special chain (270, 282, flag heads 14/56/114/158/69/180, 259), then the later special heads (205, 214, 137, 288, 292, 109, 211, 13, 265), the TV screen (309) and the random glow (273), the chicken bones (284) and Luna (292) colours.
