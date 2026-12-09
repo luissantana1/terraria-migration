@@ -108,6 +108,12 @@ pub struct BodyDraw {
     /// Version 21 (7e5-s3): `ownedProjectileCounts[902]`, `turtleArmor` (`mount.Active` is the draw input's `mount_active`).
     pub owned_902: i32,
     pub turtle_armor: bool,
+    /// Version 22 (7e5-s3): the accessory ids (`back`, `backpack`, `tail`, `front`) and `heldItem.type`.
+    pub back_id: i32,
+    pub backpack_id: i32,
+    pub tail_id: i32,
+    pub front_id: i32,
+    pub held_type: i32,
     pub wears_robe: bool,
     pub mount_active: bool,
     /// `drawPlayer.mount.Type` (54 draws its own arm through the mount, 7e6).
@@ -423,6 +429,11 @@ impl BodyDraw {
             velocity_y: raw.velocity_y,
             owned_902: raw.owned_902,
             turtle_armor: raw.turtle_armor,
+            back_id: raw.back_id,
+            backpack_id: raw.backpack_id,
+            tail_id: raw.tail_id,
+            front_id: raw.front_id,
+            held_type: raw.held_type,
             wears_robe: input.wears_robe,
             armor_adjust: front.armor_adjust,
             mount_active: input.mount_active,
@@ -638,6 +649,11 @@ pub struct BodyRaw {
     pub owned_902: i32,
     pub mount_active: bool,
     pub turtle_armor: bool,
+    pub back_id: i32,
+    pub backpack_id: i32,
+    pub tail_id: i32,
+    pub front_id: i32,
+    pub held_type: i32,
     pub mouse_text_color: i32,
     pub arkhalis_color: Rgba,
     pub immune_alpha: i32,
@@ -1431,7 +1447,7 @@ pub fn torso_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
 /// Layers that are not ported are not listed (the checker reports a state that has their quads as not comparable).
 pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     let robe = wears_robe && body != 166;
-    let mut v = vec!["DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_01_3_BackHead", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_Skin"];
+    let mut v = vec!["DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_Skin"];
     if robe {
         v.push("DrawPlayer_14_Shoes");
         v.push("DrawPlayer_13_Leggings");
@@ -1471,6 +1487,9 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_21_1_Magiluminescence" => crate::player_head::draw_21_1_magiluminescence,
         "DrawPlayer_22_FaceAcc" => crate::player_head::draw_22_face_acc,
         "DrawPlayer_09_Wings" => crate::player_wings::draw_09_wings,
+        "DrawPlayer_08_Backpacks" => crate::player_back::draw_08_backpacks,
+        "DrawPlayer_08_1_Tails" => crate::player_back::draw_08_1_tails,
+        "DrawPlayer_10_BackAcc" => crate::player_back::draw_10_back_acc,
         "DrawPlayer_13_ArmorBackCoat" => draw_13_armor_back_coat,
         "DrawPlayer_15_SkinLongCoat" => draw_15_skin_long_coat,
         "DrawPlayer_16_ArmorLongCoat" => draw_16_armor_long_coat,

@@ -6932,3 +6932,11 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`): 01
 - Inputs still to plumb: `heldItem.type` (the entity's `held_type`, to BodyRaw and the probe log), `body` (BodyDraw), `armorAdjust` (10_BackAcc writes it for the later layers), `isSitting`, `Male`.
 - Unported in this sub-step: the back 36 shimmer glitter (`LiquidRenderer.GetShimmerGlitterColor`), to port from the server clock.
 - Remaining: `player_back.rs` (08, 08_1, 10), wiring in `body_call_order` (08_Backpacks, 08_1_Tails before 09_Wings; 10_BackAcc between 01_BackHair and 01_3_BackHead), checker per-layer results, then the status and commit.
+
+## 7e5 s3 status (2026-12-09): backpacks 08, tails 08_1, back accessories 10
+
+- Snapshot v22 (routine): `back` added to `PlayerSnap` and `NativePlayerSnap`; with v21's `owned_902`, `mount_active`, `turtle_armor`. Layout 1104/1104, `SIM_SNAPSHOT_SWEEP` 0 mismatches over 599 rows (after a `terraria_rs` rebuild; a stale library gave a 1100/1104 layout mismatch, found and fixed).
+- Port: `rust/crates/trs_present/src/player_back.rs` (`draw_08_backpacks`, `draw_08_1_tails`, `draw_10_back_acc`), wired into `body_call_order` (08_Backpacks, 08_1_Tails before 09_Wings; 10_BackAcc between 01_BackHair and 01_3_BackHead) and `body_fn`. 10_BackAcc writes `armor_adjust` as vanilla does.
+- Probe: 1062 states (back, held backpack, own902, turtle, female tail states). The back states route `back`/`backpack`/`tail` by `DrawInBackpackLayer` / `DrawInTailLayer` in the probe, because the probe's state setup does not run that routing. Two-run sweep IDENTICAL.
+- Check (comparable states): body 1062 states: PASS 1013, FAIL 0, not comparable 47, no_record 2 (wing 4823). Layers: `DrawPlayer_08_Backpacks` 7 of 7 quads, `DrawPlayer_08_1_Tails` 4 of 4, `DrawPlayer_10_BackAcc` 14 of 14, `DrawPlayer_09_Wings` 128 of 128. Head-only 1062 PASS.
+- Open (not comparable): the held backpacks (`heldbp` 1178, 779, 5134, 1295, 1910, 4818): vanilla emits no quads for these states in the probe although the port emits one (the held-item branch). Cause not found; this is an open question about how the probe's `heldItem` reaches the layer. Back 36's shimmer glitter (`LiquidRenderer.GetShimmerGlitterColor`) is not ported.

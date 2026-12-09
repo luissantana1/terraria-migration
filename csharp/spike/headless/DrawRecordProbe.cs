@@ -1574,7 +1574,7 @@ internal sealed class DrawProbeGame : Main
 			bproto.SetDefaults(bi);
 			if (bproto.backSlot <= 0) continue;
 			int bid = bi;
-			states.Add(new KeyValuePair<string, Action<Player>>("back" + bid, p => { p.armor[3].SetDefaults(bid); }));
+			states.Add(new KeyValuePair<string, Action<Player>>("back" + bid, p => { p.armor[3].SetDefaults(bid); int bs = p.armor[3].backSlot; if (bs > 0 && bs < ArmorIDs.Back.Count) { if (ArmorIDs.Back.Sets.DrawInBackpackLayer[bs]) p.backpack = (sbyte)bs; else if (ArmorIDs.Back.Sets.DrawInTailLayer[bs]) p.tail = (sbyte)bs; else { p.back = (sbyte)bs; p.front = -1; } } }));
 		}
 		foreach (int ht in new[] { 1178, 779, 5134, 1295, 1910, 4818 })
 		{
@@ -1788,7 +1788,7 @@ internal sealed class DrawProbeGame : Main
 					+ " bodyGlowColor=" + ds.bodyGlowColor.PackedValue + " armGlowColor=" + ds.armGlowColor.PackedValue
 					+ " legsGlowColor=" + ds.legsGlowColor.PackedValue
 					+ " hasFloatingTube=" + (p.hasFloatingTube ? 1 : 0) + " drawFloatingTube=" + (ds.drawFloatingTube ? 1 : 0)
-					+ " drawingFootball=" + (p.drawingFootball ? 1 : 0) + " miscCounter=" + p.miscCounter + " wings=" + p.wings + " wingFrame=" + p.wingFrame + " wingsAlways=" + (p.ShouldDrawWingsThatAreAlwaysAnimated() ? 1 : 0) + " grap0=" + p.grappling[0] + " velXBits=" + BitConverter.SingleToInt32Bits(p.velocity.X) + " velYBits=" + BitConverter.SingleToInt32Bits(p.velocity.Y) + " own902=" + p.ownedProjectileCounts[902] + " mountActive=" + (p.mount.Active ? 1 : 0) + " turtle=" + (p.turtleArmor ? 1 : 0) + " dead=" + (p.dead ? 1 : 0)
+					+ " drawingFootball=" + (p.drawingFootball ? 1 : 0) + " miscCounter=" + p.miscCounter + " wings=" + p.wings + " wingFrame=" + p.wingFrame + " wingsAlways=" + (p.ShouldDrawWingsThatAreAlwaysAnimated() ? 1 : 0) + " grap0=" + p.grappling[0] + " velXBits=" + BitConverter.SingleToInt32Bits(p.velocity.X) + " velYBits=" + BitConverter.SingleToInt32Bits(p.velocity.Y) + " back=" + p.back + " backpack=" + p.backpack + " tail=" + p.tail + " front=" + p.front + " heldType=" + p.inventory[p.selectedItem].type + " own902=" + p.ownedProjectileCounts[902] + " mountActive=" + (p.mount.Active ? 1 : 0) + " turtle=" + (p.turtleArmor ? 1 : 0) + " dead=" + (p.dead ? 1 : 0)
 					+ " legsOffsetBits=" + FloatBitsPair(ds.legsOffset.X, ds.legsOffset.Y)
 					+ " randSeed=" + seed
 					+ " headPositionBits=" + FloatBitsPair(p.headPosition.X, p.headPosition.Y)
