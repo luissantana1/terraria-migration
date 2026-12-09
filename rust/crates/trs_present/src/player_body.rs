@@ -104,6 +104,8 @@ pub struct BodyDraw {
     pub face: i32,
     pub face_head: i32,
     pub color_hair: Rgba,
+    /// `colorArmorHead` (7e4): the armour head's colour, the light stand-in applied in `PlayerColours`.
+    pub color_armor_head: Rgba,
     pub head_position: [f32; 2],
     pub head_rotation: f32,
     /// `skinDyePacked` (a shader id; the quads do not depend on it).
@@ -197,7 +199,7 @@ fn players_tex(env: &BodyEnv, skin: i32, k: i32) -> Option<Tex> {
     named_tex(env, player_sheet_name(skin, k)?)
 }
 
-fn named_tex(env: &BodyEnv, name: &str) -> Option<Tex> {
+pub(crate) fn named_tex(env: &BodyEnv, name: &str) -> Option<Tex> {
     let (w, h) = (env.size)(name);
     Some(Tex { name: name.to_string(), w, h })
 }
@@ -362,6 +364,7 @@ impl BodyDraw {
             face: input.face,
             face_head: input.face_head,
             color_hair: colours.hair,
+            color_armor_head: colours.armor_head,
             head_position: raw.head_position,
             head_rotation: raw.head_rotation,
             composite: front.composite.clone(),
@@ -494,7 +497,7 @@ impl BodyDraw {
         self.legs_glow_color = self.immune_pure(self.legs_glow_color, alpha_reduction);
     }
 
-    fn push(&mut self, d: DrawData) {
+    pub(crate) fn push(&mut self, d: DrawData) {
         self.cache.push(d);
     }
 }
@@ -1271,7 +1274,7 @@ pub fn torso_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
 /// Layers that are not ported are not listed (the checker reports a state that has their quads as not comparable).
 pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     let robe = wears_robe && body != 166;
-    let mut v = vec!["DrawPlayer_01_BackHair", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_Skin"];
+    let mut v = vec!["DrawPlayer_01_BackHair", "DrawPlayer_01_3_BackHead", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_Skin"];
     if robe {
         v.push("DrawPlayer_14_Shoes");
         v.push("DrawPlayer_13_Leggings");
@@ -1298,6 +1301,7 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_13_Leggings" => draw_13_leggings,
         "DrawPlayer_14_Shoes" => draw_14_shoes,
         "DrawPlayer_01_BackHair" => draw_01_back_hair,
+        "DrawPlayer_01_3_BackHead" => crate::player_head::draw_01_3_back_head,
         "DrawPlayer_13_ArmorBackCoat" => draw_13_armor_back_coat,
         "DrawPlayer_15_SkinLongCoat" => draw_15_skin_long_coat,
         "DrawPlayer_16_ArmorLongCoat" => draw_16_armor_long_coat,
