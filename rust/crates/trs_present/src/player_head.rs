@@ -169,13 +169,21 @@ fn eyelid_offset(b: &BodyDraw) -> [f32; 2] {
 /// the armour and the special heads) is not ported: its quads are not comparable (see `PARTIAL_LAYERS`).
 pub fn draw_21_head(b: &mut BodyDraw, env: &mut BodyEnv) {
     if b.mount_type >= 0 {
-        b.unported.push("21_Head face with an active mount (mountHandlesHeadDraw, ApplyHeadOffsetFromMount: 7e6 / v16)");
+        b.unported.push("21_Head face and hair with an active mount (mountHandlesHeadDraw, ApplyHeadOffsetFromMount: 7e6 / v16)");
         return;
     }
-    let d: Dirs = [b.direction as f32, b.grav_dir];
     let origin = head_origin(b, env);
     let hv = head_vect(b);
     let hp = b.head_position;
+    // DrawPlayer_21_Head: TheFace first (7e4-a), then the hair chain (7e4-b).
+    the_face(b, env, origin, hv, hp);
+    draw_hair(b, env, hp, hv);
+    b.unported.push("21_Head quads outside the face and hair sub-draws (armour, special heads, glows: not ported)");
+}
+
+/// `DrawPlayer_21_Head_TheFace` (7e4-a). See `draw_21_head`.
+fn the_face(b: &mut BodyDraw, env: &mut BodyEnv, origin: [f32; 2], hv: [f32; 2], hp: [f32; 2]) {
+    let d: Dirs = [b.direction as f32, b.grav_dir];
     let bf = b.body_frame;
     // `new Vector2(ix, iy) + headPosition + headVect` (the `pos` of the mount case is zero here).
     let base = [(origin[0] + hp[0]) + hv[0], (origin[1] + hp[1]) + hv[1]];
@@ -235,6 +243,71 @@ pub fn draw_21_head(b: &mut BodyDraw, env: &mut BodyEnv) {
         let tex = named_tex(env, &format!("Images/Acc_Face_{face}"));
         b.push(DrawData::new8(tex, base, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect));
     }
-    // The rest of DrawPlayer_21_Head (the hair, the armour, the special heads) is not ported.
-    b.unported.push("21_Head quads outside the face sub-draw (hair, armour, special heads: not ported)");
+}
+
+/// Heads whose `DrawPlayer_21_Head` chain draws special hair or armour (the 270, 282, flag, 259 branches): not ported (7e4-c).
+const SPECIAL_CHAIN_HEADS: &[i32] = &[270, 282, 14, 56, 114, 158, 69, 180, 259];
+/// `ArmorIDs.Face.Sets.PreventHairDraw` (ArmorIDs.cs 2180): the faces that hide the hair in 21_Head.
+const FACE_PREVENTS_HAIR_DRAW: &[i32] = &[2, 3, 4, 19];
+
+/// `hairFrontFrame` (PlayerDrawSet.cs 1783-1793): the body frame less two rows, its Y less 336 (not below 0); height 0 when
+/// the hair is hidden, 26 under back hair.
+fn hair_front_frame(b: &BodyDraw, hide: bool, back: bool) -> [i32; 4] {
+    let bf = b.body_frame;
+    let mut f = [bf[0], bf[1] - 336, bf[2], bf[3] - 2];
+    if f[1] < 0 {
+        f[1] = 0;
+    }
+    if hide {
+        f[3] = 0;
+    } else if back {
+        f[3] = 26;
+    }
+    f
+}
+
+/// `DrawPlayer_21_Head`'s hair position: the floored body origin, then `headPosition` and `headVect`, the flip's row
+/// offset, then `hairOffset` (PlayerDrawLayers.cs 2110-2119).
+fn hair_position(b: &BodyDraw, env: &BodyEnv, front: [i32; 4], hat: bool, hp: [f32; 2], hv: [f32; 2]) -> [f32; 2] {
+    let vx = (-(b.body_frame[2] / 2) + b.width / 2) as f32;
+    let vy = (b.height - b.body_frame[3] + 4) as f32;
+    let fx = ((b.position[0] - env.screen[0]) + vx).floor();
+    let fy = ((b.position[1] - env.screen[1]) + vy).floor();
+    let mut p = [fx + hp[0] + hv[0], fy + hp[1] + hv[1]];
+    if b.player_effect & crate::player_quad::FLIP_V != 0 {
+        p[1] += (b.body_frame[3] - front[3]) as f32;
+    }
+    let off = crate::player_body::hair_draw_offset(b.hair, hat, b.direction as f32, b.grav_dir);
+    [p[0] + off[0], p[1] + off[1]]
+}
+
+/// The hair chain of `DrawPlayer_21_Head` (PlayerDrawLayers.cs 2110-2437), non-mount (7e4-b): the full-hair hair (the
+/// full-hair armour is unported), the hat hair (Player_HairAlt), and the hair in front when no helmet is worn (the chain's
+/// last branch: head -1 or 0, or 28; a face in PreventHairDraw hides it). Heads of the special chain are unported.
+fn draw_hair(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2]) {
+    let st = crate::player_body::hair_settings(b.head, b.hair, b.face, b.face_head);
+    let hide = st.hide_hair || b.hide_except_helmets;
+    let front = hair_front_frame(b, hide, st.back_hair_draw);
+    if st.full_hair {
+        b.unported.push("21_Head full-hair armour (7e4-c)");
+    }
+    if SPECIAL_CHAIN_HEADS.contains(&b.head) {
+        b.unported.push("21_Head special-head chain (7e4-c)");
+    }
+    let pos = hair_position(b, env, front, st.hat_hair, hp, hv);
+    let hair_tex = |env: &BodyEnv, k: i32| named_tex(env, &format!("Images/Player_Hair_{}", k + 1));
+    let alt_tex = |env: &BodyEnv, k: i32| named_tex(env, &format!("Images/Player_HairAlt_{}", k + 1));
+    if st.full_hair && !b.invis {
+        let t = hair_tex(env, b.hair);
+        b.push(DrawData::new8(t, pos, Some(front), b.color_hair, b.head_rotation, hv, 1.0, b.player_effect));
+    }
+    if st.hat_hair && !b.invis {
+        let t = alt_tex(env, b.hair);
+        b.push(DrawData::new8(t, pos, Some(front), b.color_hair, b.head_rotation, hv, 1.0, b.player_effect));
+    }
+    let no_helmet = b.head <= 0 || b.head == 28;
+    if no_helmet && !b.invis && (b.face < 0 || !FACE_PREVENTS_HAIR_DRAW.contains(&b.face)) {
+        let t = hair_tex(env, b.hair);
+        b.push(DrawData::new8(t, pos, Some(front), b.color_hair, b.head_rotation, hv, 1.0, b.player_effect));
+    }
 }

@@ -639,6 +639,11 @@ fn is_face_tex(tex: &str) -> bool {
     false
 }
 
+/// The hair sub-draw of `DrawPlayer_21_Head` by texture (7e4-b): Players' hair (Player_Hair_k) and the hat hair (Player_HairAlt_k).
+fn is_hair_tex(tex: &str) -> bool {
+    tex.starts_with("Images/Player_Hair_") || tex.starts_with("Images/Player_HairAlt_")
+}
+
 fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &RecordData) -> BodyOutcome {
     let Some(recs) = rec.by_label.get(label) else { return BodyOutcome::NoRecord };
     let Ok(front) = boring_setup_front(pin) else { return BodyOutcome::NotComparable { reasons: vec!["front section unported"], layers: Vec::new() } };
@@ -716,8 +721,8 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
     }
     // A partial layer (21_Head): only its face sub-draw is ported; any other record quad makes the state not comparable.
     for p in PARTIAL_LAYERS {
-        if recs.iter().any(|r| r.layer == *p && !is_face_tex(&r.tex)) {
-            extra.push(Box::leak(format!("{p} quads outside the face sub-draw not ported").into_boxed_str()));
+        if recs.iter().any(|r| r.layer == *p && !is_face_tex(&r.tex) && !is_hair_tex(&r.tex)) {
+            extra.push(Box::leak(format!("{p} quads outside the face and hair sub-draws not ported").into_boxed_str()));
         }
     }
     for n in BODY_LAYERS_NOT_PORTED {
@@ -734,37 +739,43 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         b.cache.clear();
         f(&mut b, &mut env);
         let got: Vec<Quad> = b.cache.iter().filter_map(|d| d.quad()).collect();
+        // A partial layer compares each ported sub-draw on its own (face, hair); other layers compare all their quads.
         let partial = PARTIAL_LAYERS.contains(&name);
-        let want: Vec<&RecQuad> = recs.iter().filter(|r| r.layer == name && (!partial || is_face_tex(&r.tex))).collect();
-        let name_label: String = if partial { format!("{name} (face)") } else { name.to_string() };
-        let mut ok = 0usize;
-        for (i, w) in want.iter().enumerate() {
-            match got.get(i) {
-                Some(g) => match quad_bits_equal(g, w) {
-                    Ok(()) => ok += 1,
-                    Err(e) => {
-                        if partial && std::env::var("FACE_DEBUG").is_ok() {
-                            eprintln!("FACE {label} k={} {e}", w.k);
+        let all: fn(&str) -> bool = |_| true;
+        let subs: Vec<(&str, fn(&str) -> bool)> = if partial { vec![("face", is_face_tex), ("hair", is_hair_tex)] } else { vec![("", all)] };
+        for (sub, pred) in subs {
+            let want: Vec<&RecQuad> = recs.iter().filter(|r| r.layer == name && pred(&r.tex)).collect();
+            let got_sub: Vec<&Quad> = got.iter().filter(|g| pred(&g.tex)).collect();
+            let name_label: String = if partial { format!("{name} ({sub})") } else { name.to_string() };
+            let mut ok = 0usize;
+            for (i, w) in want.iter().enumerate() {
+                match got_sub.get(i) {
+                    Some(g) => match quad_bits_equal(g, w) {
+                        Ok(()) => ok += 1,
+                        Err(e) => {
+                            if sub == "hair" && std::env::var("HAIR_DEBUG").is_ok() {
+                                eprintln!("HAIR {label} k={} {e}", w.k);
+                            }
+                            if detail.is_empty() {
+                                detail = format!("{label} {name} {sub} k={} {e}", w.k);
+                            }
                         }
+                    },
+                    None => {
                         if detail.is_empty() {
-                            detail = format!("{label} {name} k={} {e}", w.k);
+                            detail = format!("{label} {name} {sub} k={} missing in port", w.k);
                         }
-                    }
-                },
-                None => {
-                    if detail.is_empty() {
-                        detail = format!("{label} {name} k={} missing in port", w.k);
                     }
                 }
             }
+            if sub == "hair" && std::env::var("HAIR_DEBUG").is_ok() && got_sub.len() != want.len() {
+                eprintln!("HAIRCOUNT {label} got={} want={} recs={:?}", got_sub.len(), want.len(), want.iter().map(|w| (w.tex.clone(), w.k, w.w, w.h)).collect::<Vec<_>>());
+            }
+            if got_sub.len() != want.len() && detail.is_empty() {
+                detail = format!("{label} {name} {sub} port quads {} vs record {}", got_sub.len(), want.len());
+            }
+            layers.push((name_label, ok, want.len().max(got_sub.len())));
         }
-        if partial && std::env::var("FACE_DEBUG").is_ok() && got.len() != want.len() {
-            eprintln!("FACECOUNT {label} got={} want={} texs={:?}", got.len(), want.len(), want.iter().map(|w| (w.tex.clone(), w.k)).collect::<Vec<_>>());
-        }
-        if got.len() != want.len() && detail.is_empty() {
-            detail = format!("{label} {name} port quads {} vs record {}", got.len(), want.len());
-        }
-        layers.push((name_label, ok, want.len().max(got.len())));
     }
     if !missing.is_empty() {
         return BodyOutcome::NotComparable { reasons: missing.iter().map(|n| port_missing_reason(n)).chain(extra.iter().copied()).collect(), layers };
