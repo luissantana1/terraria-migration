@@ -6721,3 +6721,13 @@ Decided (user, 2026-12-09: "Plan smaller slices then"): the rest of 7e4 (`DrawPl
 | 7e4-h | Client wiring of the head layers behind `TRS_PLAYERS=1` (flag off unchanged); the per-quad client check of `body_quads` against the record if it can be done headless | tests; flag-off snapshot identical |
 
 Cut adjustments: none from the vanilla code yet; slice 7e4-d is split into d0 (the inputs) and d1-d4 (the heads in groups). Every slice keeps: the NPC, projectile and background gates, the tests, the flag-off snapshot identical, and the earlier player counts (body 611 PASS, 0 FAIL, 6 not comparable at the start of the slices).
+
+## 7e4-a status (2026-12-09)
+
+- Ported: DrawPlayer_21_Head face sub-draw for non-mount states (TheFace: face head, face under hair with the face-5 offset, skin, eye whites, eyes, eyelid of the eye frame, Extra_67 darkness). Commit 500b065.
+- Checker: 21_Head is a partial layer. Its face quads are compared per quad (is_face_tex); the rest of the layer is declared unported. A record layer not in the body order is not comparable. The earlier 611 PASS / 6 NC counted states that passed only because unported layers were ignored; those counts are withdrawn. Now: draw set 617/617 PASS; body 0 PASS, 0 FAIL, 617 NC.
+- Face sub-draw: 2348 of 2348 non-mount face quads equal the record. The 84 face quads of the 21 mount states are not comparable (ApplyHeadOffsetFromMount needs mount.Frame, v16).
+- Other layer counts unchanged: 01_3 6/6, 01_BackHair 52/52, 12_Skin 3718/3718, 13_Leggings 1254/1254, 14_Shoes 12/12, 15 3/3, 16 2/2, 17_Torso 2446/2446, 28 4855/4867 (mount 54).
+- Tests: trs_present 262, trs_client 50, trs_world 35 passing.
+- Client: with TRS_PLAYERS=1 the body draw now includes the 21_Head face quads only (no hair, armour or special heads), so the head is incomplete in that mode. The flag-off path is unchanged.
+- Next (7e4-b): the hair and armour chain of 21_Head (fullHair, hatHair, no-helmet hair front with PreventHairDraw, generic armour and glow masks), then the special heads.
