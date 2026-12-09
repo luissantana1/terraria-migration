@@ -1,0 +1,105 @@
+//! The player body's draw from the snapshot rows (plan 69, 7e3 part 3; the client's `TRS_PLAYERS=1` body draw). It runs the
+//! same path as `examples/player_drawset_check.rs` (which checks it per quad against the probe's record), with the inputs
+//! that the snapshot carries: the front section (`input_from_snapshot`, `boring_setup_front`), the colours (`colours`), the
+//! raw body fields (`BodyRaw`, version 14), then the body calls in vanilla's order (`body_call_order`).
+//!
+//! Stand-ins (plan 69, "7e3 status"): the light samples are white (unlit, as the 7e2 hair colour is); `mouse_text_color` is
+//! 0 (the client keeps no mouse pulse); the shroomite, vortex and held-3106 stealth colours are off (`colours()` refuses
+//! them); the shadow is 0 (a normal draw); the draw position is the player's world position and the camera is the screen.
+
+use terraria_rs::sim::snapshot::{EntitySnap, PlayerSnap, PLAYER_SNAP_DRAW_FULLBRIGHT, PLAYER_SNAP_DRAW_HAT_RACK_DOLL};
+
+use crate::player_body::{body_call_order, body_fn, packed, BodyDraw, BodyEnv, BodyRaw};
+use crate::player_colour::{colours, ColourArgs, ColourInput, Rgba};
+use crate::player_drawset::boring_setup_front;
+use crate::player_feed::{input_from_snapshot, DrawArgs};
+use crate::player_quad::DrawData;
+
+fn rgba(c: [u8; 4]) -> Rgba {
+    Rgba { r: c[0], g: c[1], b: c[2], a: c[3] }
+}
+
+/// The body's quads of one player row, in vanilla's order, and the reasons of the paths it does not port (the quads of
+/// those paths are missing, so a non-empty list means the draw is partial). `Err` when the front section or the colours
+/// are unported: the player gets no body draw.
+pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(Vec<DrawData>, Vec<&'static str>), &'static str> {
+    // Packed rows: copy them before reading fields (as `input_from_snapshot` does).
+    let e = *e;
+    let p = *p;
+    let input = input_from_snapshot(&e, &p, DrawArgs { draw_position: p.position, shadow: 0f32 });
+    let front = boring_setup_front(&input).map_err(|_| "front section unported")?;
+    let df = p.draw_flags;
+    let ci = ColourInput {
+        hair_color_in: packed(rgba(p.hair_color)),
+        eye_color: packed(rgba(p.eye_color)),
+        skin_color: packed(rgba(p.skin_color)),
+        shirt_color: packed(rgba(p.shirt_color)),
+        under_shirt_color: packed(rgba(p.under_shirt_color)),
+        pants_color: packed(rgba(p.pants_color)),
+        shoe_color: packed(rgba(p.shoe_color)),
+        immune_alpha: p.immune_alpha,
+        shimmer_transparency: p.shimmer_transparency,
+        mouse_text_color: 0,
+        ghost_fade: p.ghost_fade,
+        is_hat_rack_doll: df & PLAYER_SNAP_DRAW_HAT_RACK_DOLL != 0,
+        is_display_doll: false,
+        is_fullbright: df & PLAYER_SNAP_DRAW_FULLBRIGHT != 0,
+        light_eye: [1f32; 3],
+        light_body: [1f32; 3],
+        light_legs: [1f32; 3],
+        light_armor_head: [1f32; 3],
+        light_armor_body: [1f32; 3],
+        light_armor_legs: [1f32; 3],
+        social_ghost: false,
+        social_ignore_light: false,
+        opacity_for_animation: 1f32,
+        shroomite_stealth: false,
+        set_vortex: false,
+        held_type: p.visual_type,
+    };
+    let args = ColourArgs {
+        position: front.position,
+        width: i32::from(e.width),
+        height: i32::from(e.height),
+        shadow: front.shadow,
+        head: p.head,
+        body: p.body,
+        legs: p.legs,
+        hide_entire_player: front.hide_entire_player,
+        hide_except_helmets: front.hide_except_helmets,
+    };
+    let colours = colours(&ci, &args).map_err(|_| "colours unported")?;
+    let mut under = rgba(p.under_shirt_color);
+    under.a = 180;
+    let raw = BodyRaw {
+        leg_frame: p.leg_frame.map(i32::from),
+        body_position: p.body_position,
+        leg_position: p.leg_position,
+        body_rotation: p.body_rotation,
+        leg_rotation: p.leg_rotation,
+        shoe: p.shoe,
+        balloon_front: p.balloon_front,
+        invis: p.invis != 0,
+        dead: p.dead != 0,
+        has_floating_tube: p.has_floating_tube != 0,
+        drawing_football: p.drawing_football != 0,
+        misc_counter: p.misc_counter,
+        mouse_text_color: 0,
+        arkhalis_color: under,
+        immune_alpha: p.immune_alpha,
+        shimmer_transparency: p.shimmer_transparency,
+    };
+    let mut b = BodyDraw::from_setup(&input, &front, &colours, &raw);
+    run_body_layers(&mut b, env);
+    let unported = b.unported.clone();
+    Ok((b.cache, unported))
+}
+
+/// The body calls of `DrawPlayer_UseNormalLayers` in vanilla's order, for the layers that are ported (`body_fn`).
+pub fn run_body_layers(b: &mut BodyDraw, env: &mut BodyEnv) {
+    for name in body_call_order(b.wears_robe, b.body) {
+        if let Some(f) = body_fn(name) {
+            f(b, env);
+        }
+    }
+}

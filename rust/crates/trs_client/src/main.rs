@@ -285,6 +285,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Some(n) = &mut npcs {
                 n.draw(v, (dw, dh), entity_alpha, &mut sprites);
             }
+            // The player body (plan 69, 7e3 part 3, TRS_PLAYERS=1): the body quads of the held snapshot's players, after the NPCs.
+            if let (Some(pl), Some(snap)) = (&mut players, &players_held) {
+                pl.prepare_body(&mut content, &renderer, &|id| renderer.texture_size(id));
+                let (cam, _, _) = Effects::screen(v, (dw, dh));
+                pl.draw_body(snap, [cam.x, cam.y], &mut sprites);
+            }
             if let Some(p) = &mut projs {
                 p.draw(v, (dw, dh), entity_alpha, &mut sprites);
                 // 7d5a: the draws' `Lighting.AddLight` (332, 488) reach the engine before the next light frame.

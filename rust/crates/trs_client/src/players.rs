@@ -11,10 +11,24 @@
 //! stand-ins are listed there and in plan 69, "7e2 status": the draw position and the shadow are the caller's arguments
 //! (`main.rs` passes the zero position until the camera transform is wired); no colour is computed (the light step).
 
-use terraria_rs::sim::snapshot::Snapshot;
-use trs_present::player_feed::{draw_sets_from_snapshot, DrawArgs};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+
+use terraria_rs::sim::snapshot::{self, Snapshot};
+use terraria_rs::unified_random::UnifiedRandom;
+use trs_present::player_body::BodyEnv;
+use trs_present::player_body_feed::body_quads;
 use trs_present::player_drawset::PlayerDrawSet;
+use trs_present::player_feed::{draw_sets_from_snapshot, DrawArgs};
 use trs_present::player_layers::{render_all_layers, LayerList, PlayerLayerRegistry, RenderReport};
+use trs_present::player_quad::{DrawData, FLIP_H, FLIP_V};
+use trs_render::{Blend, Renderer, Sprite, TextureId};
+
+use crate::content::Content;
+
+/// The body's random stream seed: the client's own `UnifiedRandom`, fixed (stand-in: the draw-time jitter of the armour
+/// glows is presentation, not the simulation's stream; the seed is not a clock).
+const BODY_RNG_SEED: i32 = 20261209;
 
 pub struct PlayerLayer {
     registry: PlayerLayerRegistry,
@@ -22,6 +36,16 @@ pub struct PlayerLayer {
     pub last: Vec<RenderReport>,
     /// Players of the last snapshot whose front section reports `Unported` (no draw set for them).
     pub unported: usize,
+    /// The body's draw-time random stream (the client's own).
+    body_rng: UnifiedRandom,
+    /// The body's sheets by name: the texture and its size, once loaded.
+    body_sheets: BTreeMap<String, (TextureId, (i32, i32))>,
+    /// Sheet names the draw asked for that are not loaded yet (loaded by `prepare_body`, the next frame).
+    body_asked: RefCell<BTreeSet<String>>,
+    /// Players whose body draw is partial (an unported path: their quads are missing) in the last draw.
+    pub body_partial: usize,
+    /// Players whose body draw is not made (the front section or the colours are unported) in the last draw.
+    pub body_none: usize,
 }
 
 impl PlayerLayer {
@@ -32,11 +56,74 @@ impl PlayerLayer {
         }
         let registry = PlayerLayerRegistry::vanilla();
         eprintln!(
-            "[client] players on (TRS_PLAYERS=1): {} main layers, {} head layers; draw sets from TRS_SNAPSHOT_DUMP (7e2); the layers draw nothing yet (7e3-7e7)",
+            "[client] players on (TRS_PLAYERS=1): {} main layers, {} head layers; draw sets from TRS_SNAPSHOT_DUMP (7e2); the body draws (7e3 part 3); other layers draw nothing yet (7e4-7e7)",
             registry.list(LayerList::Main).len(),
             registry.list(LayerList::Head).len()
         );
-        Some(PlayerLayer { registry, last: Vec::new(), unported: 0 })
+        Some(PlayerLayer::with_registry(registry))
+    }
+
+    fn with_registry(registry: PlayerLayerRegistry) -> Self {
+        PlayerLayer {
+            registry,
+            last: Vec::new(),
+            unported: 0,
+            body_rng: UnifiedRandom::new(BODY_RNG_SEED),
+            body_sheets: BTreeMap::new(),
+            body_asked: RefCell::new(BTreeSet::new()),
+            body_partial: 0,
+            body_none: 0,
+        }
+    }
+
+    /// Loads the body sheets the last draw asked for (the names it did not have). A name is kept asked until it loads.
+    pub fn prepare_body(&mut self, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) {
+        let sheets = &mut self.body_sheets;
+        self.body_asked.borrow_mut().retain(|name| match content.texture(name, renderer) {
+            Some(id) => match size_of(id) {
+                Some((w, h)) => {
+                    sheets.insert(name.clone(), (id, (w as i32, h as i32)));
+                    false
+                }
+                None => true,
+            },
+            None => true,
+        });
+    }
+
+    /// The body sprites of the held snapshot's players (7e3 part 3): `cam` is the camera's top left (the screen position
+    /// the layers subtract), the draw position is each player's world position. Quads whose sheet is not loaded yet are
+    /// skipped (they are asked for, and drawn once loaded).
+    pub fn draw_body(&mut self, snap: &Snapshot, cam: [f32; 2], out: &mut Vec<Sprite>) {
+        self.body_partial = 0;
+        self.body_none = 0;
+        let sheets = &self.body_sheets;
+        let asked = &self.body_asked;
+        let size = |name: &str| -> (i32, i32) {
+            match sheets.get(name) {
+                Some(&(_, s)) => s,
+                None => {
+                    asked.borrow_mut().insert(name.to_string());
+                    (0, 0)
+                }
+            }
+        };
+        for e in snap.entities.iter().copied().filter(|e| e.kind == snapshot::SNAP_PLAYER) {
+            let Some(p) = snapshot::player_of(&snap.players, e.index).copied() else {
+                self.body_none += 1;
+                continue;
+            };
+            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng };
+            match body_quads(&e, &p, &mut env) {
+                Ok((quads, unported)) => {
+                    if !unported.is_empty() {
+                        self.body_partial += 1;
+                    }
+                    out.extend(quads.iter().filter_map(|d| sprite_of(d, sheets)));
+                }
+                Err(_) => self.body_none += 1,
+            }
+        }
     }
 
     /// The registry, for a mod to insert its layers (`insert_before` / `insert_after`).
@@ -78,8 +165,33 @@ mod tests {
 
     #[test]
     fn tick_with_no_players_draws_nothing() {
-        let mut layer = PlayerLayer { registry: PlayerLayerRegistry::vanilla(), last: Vec::new(), unported: 0 };
+        let mut layer = PlayerLayer::with_registry(PlayerLayerRegistry::vanilla());
         layer.tick(&mut []);
         assert!(layer.last.is_empty());
     }
+}
+
+/// A body quad as a sprite: the source rectangle (the whole sheet when `None`), the position as the destination's corner,
+/// the rotation and origin, the colour straight (0..1), and the flips from the effect bits. Quads whose sheet is not
+/// loaded are skipped.
+fn sprite_of(d: &DrawData, sheets: &BTreeMap<String, (TextureId, (i32, i32))>) -> Option<Sprite> {
+    let tex = d.texture.as_ref()?;
+    let &(id, (w, h)) = sheets.get(&tex.name)?;
+    let src = match d.source {
+        Some(r) => [r[0] as f32, r[1] as f32, r[2] as f32, r[3] as f32],
+        None => [0f32, 0f32, w as f32, h as f32],
+    };
+    let c = d.color;
+    Some(Sprite {
+        texture: id,
+        src,
+        dst: [d.position[0], d.position[1], src[2] * d.scale[0], src[3] * d.scale[1]],
+        color: [f32::from(c.r) / 255f32, f32::from(c.g) / 255f32, f32::from(c.b) / 255f32, f32::from(c.a) / 255f32],
+        corners: None,
+        rot: d.rotation,
+        origin: d.origin,
+        flip_x: d.effect & FLIP_H != 0,
+        flip_y: d.effect & FLIP_V != 0,
+        blend: Blend::Alpha,
+    })
 }
