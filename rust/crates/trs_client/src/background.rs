@@ -29,7 +29,9 @@ use trs_present::bg_world::WorldBgIds;
 use trs_present::bg_weather::{self, WxEnv, WxState, WxWorld};
 use trs_present::sky_ambience::{AmbienceServer, AmbienceWorld};
 use trs_present::sky_ambient::{spawn_on_registry, AmbientSky};
-use trs_present::sky_registry::{SkyPlayer, SkyRegistry, SkyWorld};
+use trs_present::sky_events::{AuroraSky, BlizzardSky, MoonLordSky, NebulaSky, SandstormSky, SolarSky, StardustSky, VortexSky};
+use trs_present::sky_events_drift::{LanternSky, MartianSky, PartySky, SlimeSky};
+use trs_present::sky_registry::{CustomSky, SkyPlayer, SkyRegistry, SkyWorld};
 use trs_present::dust::Vec2 as DustVec2;
 use crate::native_world::NativeWorld;
 use terraria_rs::sim::snapshot::{
@@ -241,6 +243,7 @@ fn to_sprites<'a>(draws: impl Iterator<Item = &'a BgDraw>, content: &mut Content
             Sheet::Sky(k) => k.name(),
             Sheet::Rain => "Images/Rain".to_string(),
             Sheet::Ambient(p) => p.to_string(),
+            Sheet::Event(p) => p.to_string(),
         };
         // `Images/BlackTile` is vanilla's plain tile, not an install asset: the white texture under its tint stands in.
         let texture = match d.sheet {
@@ -493,8 +496,40 @@ impl AmbClient {
     fn new() -> Self {
         let mut reg = SkyRegistry::new();
         reg.bind("Ambience", Box::new(AmbientSky::new()));
+        // Plan 69 (7f7b): the event and boss skies bound under vanilla's ScreenEffectInitializer names. Nothing activates
+        // them yet (the view carries no event state), and their textures are not loaded (no sizes): a stand-in until the
+        // event triggers and the sky sizes come with the view.
+        for name in EVENT_SKY_NAMES {
+            reg.bind(name, event_sky(name));
+        }
         reg.reset();
         AmbClient { reg, rand: UnifiedRandom::new(AMB_SEED), server: None }
+    }
+}
+
+/// The event and boss sky names the client binds (plan 69, 7f7b): vanilla's `ScreenEffectInitializer` names.
+const EVENT_SKY_NAMES: [&str; 17] = [
+    "Aurora", "Blizzard", "Lantern", "Martian", "MoonLord", "MonolithMoonLord", "Nebula", "Party", "Sandstorm", "Slime", "Solar",
+    "Stardust", "Vortex", "MonolithNebula", "MonolithSolar", "MonolithStardust", "MonolithVortex",
+];
+
+/// The port's sky for an event name (the Monolith names are the same classes).
+fn event_sky(name: &str) -> Box<dyn CustomSky> {
+    match name {
+        "Aurora" => Box::new(AuroraSky::new()),
+        "Blizzard" => Box::new(BlizzardSky::new()),
+        "Lantern" => Box::new(LanternSky::new()),
+        "Martian" => Box::new(MartianSky::new()),
+        "MoonLord" => Box::new(MoonLordSky::new(false)),
+        "MonolithMoonLord" => Box::new(MoonLordSky::new(true)),
+        "Nebula" | "MonolithNebula" => Box::new(NebulaSky::new()),
+        "Party" => Box::new(PartySky::new()),
+        "Sandstorm" => Box::new(SandstormSky::new()),
+        "Slime" => Box::new(SlimeSky::new()),
+        "Solar" | "MonolithSolar" => Box::new(SolarSky::new()),
+        "Stardust" | "MonolithStardust" => Box::new(StardustSky::new()),
+        "Vortex" | "MonolithVortex" => Box::new(VortexSky::new()),
+        other => panic!("no event sky {other}"),
     }
 }
 
@@ -730,6 +765,8 @@ impl Background {
         let amb_sky = SkyWorld {
             players: amb_world.players.clone(),
             max_screen: [px.0 as f32, px.1 as f32],
+            screen_width: px.0 as i32,
+            screen_height: px.1 as i32,
             camera_center: centre,
             camera_unscaled: tl,
             day_time: amb_world.day_time,
