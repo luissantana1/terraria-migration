@@ -2,6 +2,8 @@
 //! FrontToBackID` (ArmorIDs.cs 14), and `DrawPlayer_01_3_BackHead` (PlayerDrawLayers.cs 319).
 
 use crate::player_body::{named_tex, players_tex, BodyDraw, BodyEnv};
+use crate::player_colour::{get_immune_alpha_pure, multiply};
+use crate::player_colour::Rgba;
 use crate::player_quad::DrawData;
 
 /// `Directions` (Player.cs 3833): `(direction, gravDir)`.
@@ -94,6 +96,15 @@ pub fn helmet_draw_offset(head: i32, hair: i32, face_head: i32, mount_type: i32,
     r
 }
 
+/// `colorArmorHead` after the head glow switch (PlayerDrawSet.cs 572-580): heads 171 and 189 use the immune-alpha colour of
+/// (250, 250, 250), the counters' value (62.5 * (1 + 3)).
+fn armour_colour(b: &BodyDraw) -> Rgba {
+    if b.head == 171 || b.head == 189 {
+        return get_immune_alpha_pure(Rgba { r: 250, g: 250, b: 250, a: 255 }, b.immune_alpha, b.shimmer_transparency, b.shadow);
+    }
+    b.color_armor_head
+}
+
 /// `DrawPlayer_01_3_BackHead` (PlayerDrawLayers.cs 319): the back-head armour drawn behind the body, for the heads with a
 /// `FrontToBackID` entry. The position is `helmetOffset` plus the body's origin, `headPosition` and `headVect`.
 pub fn draw_01_3_back_head(b: &mut BodyDraw, env: &mut BodyEnv) {
@@ -117,7 +128,7 @@ pub fn draw_01_3_back_head(b: &mut BodyDraw, env: &mut BodyEnv) {
         helmet[1] + iy as f32 + b.head_position[1] + head_vect[1],
     ];
     let tex = named_tex(env, &format!("Images/Armor_Head_{num}"));
-    let d = DrawData::new8(tex, pos, Some(bf), b.color_armor_head, b.head_rotation, head_vect, 1.0, b.player_effect);
+    let d = DrawData::new8(tex, pos, Some(bf), armour_colour(b), b.head_rotation, head_vect, 1.0, b.player_effect);
     b.push(d);
 }
 
@@ -178,7 +189,8 @@ pub fn draw_21_head(b: &mut BodyDraw, env: &mut BodyEnv) {
     // DrawPlayer_21_Head: TheFace first (7e4-a), then the hair chain (7e4-b).
     the_face(b, env, origin, hv, hp);
     draw_hair(b, env, hp, hv);
-    b.unported.push("21_Head quads outside the face and hair sub-draws (armour, special heads, glows: not ported)");
+    draw_armour(b, env, hp, hv);
+    b.unported.push("21_Head quads outside the face, hair and armour sub-draws (special heads, extras: not ported)");
 }
 
 /// `DrawPlayer_21_Head_TheFace` (7e4-a). See `draw_21_head`.
@@ -288,9 +300,6 @@ fn draw_hair(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2]) {
     let st = crate::player_body::hair_settings(b.head, b.hair, b.face, b.face_head);
     let hide = st.hide_hair || b.hide_except_helmets;
     let front = hair_front_frame(b, hide, st.back_hair_draw);
-    if st.full_hair {
-        b.unported.push("21_Head full-hair armour (7e4-c)");
-    }
     if SPECIAL_CHAIN_HEADS.contains(&b.head) {
         b.unported.push("21_Head special-head chain (7e4-c)");
     }
@@ -309,5 +318,92 @@ fn draw_hair(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2]) {
     if no_helmet && !b.invis && (b.face < 0 || !FACE_PREVENTS_HAIR_DRAW.contains(&b.face)) {
         let t = hair_tex(env, b.hair);
         b.push(DrawData::new8(t, pos, Some(front), b.color_hair, b.head_rotation, hv, 1.0, b.player_effect));
+    }
+}
+
+/// `ArmorIDs.Head.Sets.UseSkinColor` (ArmorIDs.cs): the heads whose armour takes the skin colour.
+const USE_SKIN_COLOR: &[i32] = &[274, 277];
+
+/// `headGlowMask` and `headGlowColor` (PlayerDrawSet.cs 520-650) for the heads whose glow is ported. The counters num2..num5
+/// are 3 (the reset after their increments). `None` is no glow; `Err` is a glow not ported (the TV screen 309 and its head
+/// 271, the random 273, the chicken bones 284 and the Luna 292 colours).
+fn head_glow(b: &BodyDraw) -> Result<Option<(i32, Rgba)>, &'static str> {
+    let t = |a: u8| Rgba { r: 250, g: 250, b: 250, a };
+    let w = |a: u8| Rgba { r: 255, g: 255, b: 255, a };
+    let g = |c: u8, a: u8| Rgba { r: c, g: c, b: c, a };
+    let mouse = b.mouse_text_color as f32 / 255f32;
+    Ok(match b.head {
+        169 => Some((15, t(0))),
+        216 => Some((256, g(127, 0))),
+        210 => Some((242, g(127, 0))),
+        214 => Some((245, b.arkhalis_color)),
+        240 => return Err("head 240 glow (random mask 273)"),
+        267 => Some((301, Rgba { r: 230, g: 230, b: 230, a: 60 })),
+        268 => {
+            let n = mouse * mouse;
+            Some((302, multiply(w(255), n)))
+        }
+        269 => Some((304, Rgba { r: 200, g: 200, b: 200, a: 255 })),
+        270 => Some((305, Rgba { r: 200, g: 200, b: 200, a: 150 })),
+        271 => return Err("head 271 glow (TV screen, mask 309)"),
+        170 => Some((16, t(0))),
+        189 => Some((184, t(0))),
+        175 => Some((41, w(0))),
+        193 => Some((209, w(127))),
+        109 => Some((208, w(0))),
+        178 => Some((96, w(0))),
+        285 => Some((367, w(0))),
+        291 => Some((375, w(255))),
+        284 => return Err("head 284 glow (chicken bones colour, scaleByShadow false)"),
+        292 => return Err("head 292 glow (Luna colour)"),
+        _ => None,
+    })
+}
+
+/// Heads of the generic armour branch that draw more than the armour and the glow: not ported (7e4-c's declared rest).
+const GENERIC_UNPORTED_HEADS: &[i32] = &[13, 265, 211, 205, 214, 137, 288, 292, 109];
+
+/// The armour sub-draws of `DrawPlayer_21_Head` (PlayerDrawLayers.cs 2110-2330): the full-hair armour (line 2116), and the
+/// plain helmet (the generic branch: `head > 0`, not 28, not in the special chain) with its glow mask (the head glow switch).
+fn draw_armour(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2]) {
+    let st = crate::player_body::hair_settings(b.head, b.hair, b.face, b.face_head);
+    let helmet = helmet_draw_offset(b.head, b.hair, b.face_head, b.mount_type, b.direction, b.grav_dir);
+    let bf = b.body_frame;
+    let ix = (b.position[0] - env.screen[0] - (bf[2] / 2) as f32 + (b.width / 2) as f32) as i32;
+    let iy = (b.position[1] - env.screen[1] + b.height as f32 - bf[3] as f32 + 4.0) as i32;
+    // helmetOffset + Vector2(ix, iy) + headPosition + headVect
+    let at = |x: f32, y: f32| -> [f32; 2] { [((x + ix as f32) + hp[0]) + hv[0], ((y + iy as f32) + hp[1]) + hv[1]] };
+    let skin = USE_SKIN_COLOR.contains(&b.head);
+    let armour_col = if skin { b.color_head } else { armour_colour(b) };
+    let tex_name = format!("Images/Armor_Head_{}", b.head);
+    if st.full_hair && !SPECIAL_CHAIN_HEADS.contains(&b.head) && b.head > 0 {
+        let p = at(helmet[0], helmet[1]);
+        let t = named_tex(env, &tex_name);
+        b.push(DrawData::new8(t, p, Some(bf), armour_col, b.head_rotation, hv, 1.0, b.player_effect));
+    }
+    let generic = b.head > 0 && b.head < 293 && b.head != 28 && !SPECIAL_CHAIN_HEADS.contains(&b.head);
+    if !generic {
+        return;
+    }
+    if GENERIC_UNPORTED_HEADS.contains(&b.head) {
+        b.unported.push("21_Head generic head with extra draws (7e4-c declared rest)");
+        return;
+    }
+    if b.invis && (b.head == 38 || b.head == 39) {
+        return;
+    }
+    // bodyFrame5: the body frame less four rows; headVect2 is headVect, and y less four when gravity is reversed.
+    let bf5 = [bf[0], bf[1], bf[2], bf[3] - 4];
+    let hv2 = if b.grav_dir == 1f32 { hv } else { [hv[0], hv[1] - 4f32] };
+    let p = at(helmet[0], helmet[1]);
+    let t = named_tex(env, &tex_name);
+    b.push(DrawData::new8(t, p, Some(bf5), armour_col, b.head_rotation, hv2, 1.0, b.player_effect));
+    match head_glow(b) {
+        Err(reason) => b.unported.push(reason),
+        Ok(None) => {}
+        Ok(Some((mask, colour))) => {
+            let t = named_tex(env, &format!("Images/Glow_{mask}"));
+            b.push(DrawData::new8(t, p, Some(bf5), colour, b.head_rotation, hv2, 1.0, b.player_effect));
+        }
     }
 }
