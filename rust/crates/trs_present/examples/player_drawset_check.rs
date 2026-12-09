@@ -9,18 +9,12 @@
 use std::collections::BTreeMap;
 use std::fs;
 
+use trs_present::player_composite::CompositeArm;
 use trs_present::player_drawset::{boring_setup_front, weapon_draw_order_value, CopiedIds, FrontDraw, PlayerDrawInput};
 
 /// Printed by the probe but not computed by the front section yet (7e1 part 2): composite data, the skin side flags and
 /// the colours. They are listed as failures of every state, with this reason.
-const NOT_PORTED: [&str; 13] = [
-    "usesCompositeTorso",
-    "usesCompositeFrontHandAcc",
-    "usesCompositeBackHandAcc",
-    "hidesTopSkin",
-    "hidesBottomSkin",
-    "drawFrontAccInNeckAccLayer",
-    "mountHandlesHeadDraw",
+const NOT_PORTED: [&str; 6] = [
     "colorHair",
     "colorBodySkin",
     "colorArmorHead",
@@ -58,6 +52,22 @@ fn float(m: &Kv, k: &str) -> f32 {
 fn flag(m: &Kv, k: &str) -> bool {
     int(m, k) != 0
 }
+/// The composite arm of the probe's `frontArm*` / `backArm*` keys (enabled, stretch, rotation).
+fn arm(m: &Kv, which: &str) -> CompositeArm {
+    let (en, st, rot) = if which == "front" {
+        ("frontArmEnabled", "frontArmStretch", "frontArmRotation")
+    } else {
+        ("backArmEnabled", "backArmStretch", "backArmRotation")
+    };
+    CompositeArm { enabled: flag(m, en), stretch: int(m, st), rotation: float(m, rot) }
+}
+/// A printed `x:y:w:h` rectangle, as integers.
+fn rect(m: &Kv, k: &str) -> [i32; 4] {
+    let v = m.get(k).unwrap_or_else(|| panic!("draw key {k} missing"));
+    let parts: Vec<i32> = v.split(':').map(|x| x.parse().unwrap_or_else(|_| panic!("{k} not a rect"))).collect();
+    assert!(parts.len() == 4, "{k} not a rect");
+    [parts[0], parts[1], parts[2], parts[3]]
+}
 
 /// Builds the port's input from the `[draw-input]` key/values (and the probe's fixed BoringSetup arguments).
 fn build_input(m: &Kv) -> PlayerDrawInput {
@@ -93,6 +103,12 @@ fn build_input(m: &Kv) -> PlayerDrawInput {
         item_animation: int(m, "itemAnimation"),
         item_animation_max: int(m, "itemAnimationMax"),
         holding_club: flag(m, "holdingClub"),
+        male: flag(m, "male"),
+        front: int(m, "front"),
+        coat: int(m, "coat"),
+        body_frame: [int(m, "bodyFrameX"), int(m, "bodyFrameY"), int(m, "bodyFrameW"), int(m, "bodyFrameH")],
+        front_arm: arm(m, "front"),
+        back_arm: arm(m, "back"),
         copied: CopiedIds {
             head: int(m, "cHead"),
             body: int(m, "cBody"),
@@ -195,6 +211,56 @@ fn check_state(label: &str, input: &Kv, draw: &Kv) -> (bool, usize, Vec<(String,
     ] {
         int_field(name, v as i64, &mut fails, &mut checked);
     }
+    // Composite data and the body flags (plan 69, 7e1 part 2): the flags from [draw-set], the frames and offsets from [draw-comp].
+    let comp = &port.composite;
+    int_field("usesCompositeTorso", b(comp.uses_composite_torso), &mut fails, &mut checked);
+    int_field("usesCompositeFrontHandAcc", b(comp.uses_composite_front_hand_acc), &mut fails, &mut checked);
+    int_field("usesCompositeBackHandAcc", b(comp.uses_composite_back_hand_acc), &mut fails, &mut checked);
+    int_field("hidesTopSkin", b(comp.hides_top_skin), &mut fails, &mut checked);
+    int_field("hidesBottomSkin", b(comp.hides_bottom_skin), &mut fails, &mut checked);
+    int_field("drawFrontAccInNeckAccLayer", b(comp.draw_front_acc_in_neck_acc_layer), &mut fails, &mut checked);
+    int_field("mountHandlesHeadDraw", b(comp.mount_handles_head_draw), &mut fails, &mut checked);
+    int_field("compShoulderOverFrontArm", b(comp.comp_shoulder_over_front_arm), &mut fails, &mut checked);
+    int_field("hideCompositeShoulders", b(comp.hide_composite_shoulders), &mut fails, &mut checked);
+    for (name, got) in [
+        ("frontShoulderOffsetX", comp.front_shoulder_offset[0]),
+        ("frontShoulderOffsetY", comp.front_shoulder_offset[1]),
+        ("backShoulderOffsetX", comp.back_shoulder_offset[0]),
+        ("backShoulderOffsetY", comp.back_shoulder_offset[1]),
+        ("compositeFrontArmRotation", comp.composite_front_arm_rotation),
+        ("compositeBackArmRotation", comp.composite_back_arm_rotation),
+    ] {
+        checked += 1;
+        let key = match name {
+            "frontShoulderOffsetX" | "frontShoulderOffsetY" => "frontShoulderOffset",
+            "backShoulderOffsetX" | "backShoulderOffsetY" => "backShoulderOffset",
+            _ => name,
+        };
+        let want_all = draw.get(key).cloned().unwrap_or_default();
+        let want = match key {
+            "frontShoulderOffset" | "backShoulderOffset" => {
+                let idx = if name.ends_with('X') { 0 } else { 1 };
+                want_all.split(',').nth(idx).unwrap_or("").to_string()
+            }
+            _ => want_all.clone(),
+        };
+        if !same_float(got, &want) {
+            fails.push((name.to_string(), format!("{got:?}"), want, "port mismatch (float bits)".into()));
+        }
+    }
+    for (name, got) in [
+        ("compBackShoulderFrame", comp.comp_back_shoulder_frame),
+        ("compFrontShoulderFrame", comp.comp_front_shoulder_frame),
+        ("compBackArmFrame", comp.comp_back_arm_frame),
+        ("compFrontArmFrame", comp.comp_front_arm_frame),
+        ("compTorsoFrame", comp.comp_torso_frame),
+    ] {
+        checked += 1;
+        let want = rect(draw, name);
+        if got != want {
+            fails.push((name.to_string(), format!("{got:?}"), format!("{want:?}"), "port mismatch".into()));
+        }
+    }
     // Floats: compared by bits.
     let float_fields = [
         ("rot", port.rotation),
@@ -260,6 +326,11 @@ fn main() {
         } else if line.starts_with("[draw-set] player ") {
             if let Some((label, kv)) = parse_line(line) {
                 draws.insert(label, kv);
+            }
+        } else if line.starts_with("[draw-comp] player ") {
+            // The composite line of the same state (plan 69, 7e1 part 2): merged into the state's draw keys.
+            if let Some((label, kv)) = parse_line(line) {
+                draws.entry(label).or_default().extend(kv);
             }
         }
     }

@@ -4965,7 +4965,7 @@ Dye and armour shaders (`ArmorShaderData`, the dye classes) are 7g: 7e draws dye
 
 | | What | Vanilla | Rust (est.) | Check / gate |
 |---|---|---|---|---|
-| 7e1 | **Part 1 done (2026-12-09; "7e1 part 1 status"): tooling, the layer order, the census, the client layer, and the front section of `BoringSetup` (46 fields x 271 states, all equal). Open (part 2): composite data, colours, `ItemLocation`, sitting and sleeping offsets, `TransformDrawData`, `ScaleDrawData`.** Tooling, the draw info and the layer order. The probe's `PLAYER_SWEEP_ALL` (fixed player states: bare body per skin variant, each hair, armour sets, vanity, accessories, held items, mounts; two runs), checker, compare script, census, client player layer behind `TRS_PLAYERS=1`; `PlayerDrawSet` (the draw info built per frame), `LegacyPlayerRenderer`'s layer order as an **ordered list mods can read and insert into** (§10), `RenderAllLayers`, `TransformDrawData`, `ScaleDrawData` | ~2.9k | 3-3.5k | two vanilla runs agree; the layer order equals vanilla's (generated table); census recorded |
+| 7e1 | **Part 2a done (2026-12-09; "7e1 part 2a status"): the composite data and the body flags (the front fields and the composite fields, 271 states, 0 mismatches). Open: the colours (6 fields), `ItemLocation`, the sitting and sleeping offsets, the `Unported` mounts and face > 0, `TransformDrawData`, `ScaleDrawData`.** Part 1 (2026-12-09; "7e1 part 1 status"): the front section of `BoringSetup` (46 fields x 271 states, all equal). Tooling, the draw info and the layer order. The probe's `PLAYER_SWEEP_ALL` (fixed player states: bare body per skin variant, each hair, armour sets, vanity, accessories, held items, mounts; two runs), checker, compare script, census, client player layer behind `TRS_PLAYERS=1`; `PlayerDrawSet` (the draw info built per frame), `LegacyPlayerRenderer`'s layer order as an **ordered list mods can read and insert into** (§10), `RenderAllLayers`, `TransformDrawData`, `ScaleDrawData` | ~2.9k | 3-3.5k | two vanilla runs agree; the layer order equals vanilla's (generated table); census recorded |
 | 7e2 | **Snapshot for the player draw.** The draw info's inputs the snapshot lacks (armour/vanity/accessory/dye slots, hair and its colour, skin variant, the frames `PlayerFrame` sets, the look-changing buffs and flags, by grep of the layers and the draw set); snapshot version bump | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; tests |
 | 7e3 | **Body.** Skin and composite skin, back arm and shirt, leggings, sitting legs, shoes, torso and composite torso, long coats, `DrawCompositeArmorPiece`, arm over item | ~1.2k | ~1.2k | sweep: no regression; the body states PASS |
 | 7e4 | **Head.** `DrawPlayer_21_Head` (helmets, hair under hats), the face and eyelid, back hair, back head, face accessories, Chippy's headband, Magiluminescence; the head-only layers (`PlayerDrawHeadLayers`) | ~1.4k | ~1.4k | as 7e3 |
@@ -6420,3 +6420,40 @@ stop failing and the per-state status becomes PASS or a real mismatch.
 **Open for 7e5:** the `acc2` fault (Angel Wings, `ApplyEquipFunctionalCSharp` during setup).
 
 **Open for the user:** nothing decided here.
+
+## 7e1 part 2a status (2026-12-09): the composite data and the body flags; the colours and the rest of part 2 are open
+
+**Port.** `trs_present::player_composite` (new): `create_composite_data` is `CreateCompositeData`, `CreateCompositeData_DetermineShoulderOffsets`, `CreateCompositeFrameRect` and `UpdateCompositeArm` (PlayerDrawSet.cs 1916-2300), literal statement order, float products componentwise; the same function returns the flags `BoringSetup` sets beside it (`hidesTopSkin`, `hidesBottomSkin`, `drawFrontAccInNeckAccLayer`, `mountHandlesHeadDraw`; 1795-1822). `boring_setup_front` calls it and returns it in `FrontDraw.composite`. An explicit `Err` where vanilla divides by a zero `bodyFrame.Height` (an exception there, not a guess).
+
+**Tables.** `tools/gen-armor-framing-sets.py` reads `pristine/Terraria/ID/ArmorIDs.cs` and writes `rust/crates/trs_present/src/armor_framing.rs` (the id lists of the nine sets the port reads, and the four `Count`s: Body 262, HandOn 33, HandOff 19, Front 18; the `Count`s were checked against the source by the class they sit in).
+
+**Probe (`csharp/spike/headless/DrawRecordProbe.cs`, additive):** `[draw-input]` gains `male`, `bodyFrameX/Y/W/H`, `frontArmEnabled/Stretch/Rotation`, `backArm...` (the composite arm data). A new line `[draw-comp]` per state gives the composite results: `compShoulderOverFrontArm`, `hideCompositeShoulders`, `frontShoulderOffset`, `backShoulderOffset`, `compositeFrontArmRotation`, `compositeBackArmRotation` and the five frames (`x:y:w:h`). The `[draw-set]` and `[draw-state]` lines are unchanged. Runner: `reports/tmp-7c/bin/run-player-probe.sh` now also keeps `[draw-comp]` (a new file moved over the old one; the old run was not edited in place).
+
+**Checker (`examples/player_drawset_check.rs`):** now compares the 7 flags and the 11 composite fields as well. NOT_PORTED shrinks from 13 to 6 (the colours).
+
+**Result on the two runs** (`reports/tmp-7c/probe-player/player-sweep-r1.log`, `r2`):
+- the two runs are byte-identical (`cmp` of the sweep log and the draw record: SAME);
+- `player_drawset_check`: 271 states, **0 mismatches** in every ported field; each state still FAILs only on the six colour fields (`colorHair`, `colorBodySkin`, `colorArmorHead`, `colorArmorBody`, `colorArmorLegs`, `colorMount`): **PASS 0, FAIL 271**. The per-state entries are in `tools/player-sweep-status.json` under `drawSet`.
+- **Coverage caveat (the sweep does not reach most of the port):** every probe state is a fresh player with `bodyFrame` row 0 and no composite arm enabled, so the sweep checks only the `num = 0` case, the body ids that use the new framing, and no shoulder offsets, arm rotations or `hidesTopSkin` body ids. The other table cases and the arm paths are checked by 10 unit tests (`player_composite::tests`) with values worked out by hand from the vanilla source. Widening the sweep needs states that set the body frame and the composite arms (a probe change: a new step, not done here).
+
+**Gates (run after the probe changed):**
+| Gate | Result |
+|---|---|
+| `cargo test --release -q -p trs_present -p trs_client -p trs_world` | passed: trs_present 245 (235 + 10 new), trs_client 35, trs_world 50 |
+| Flag-off world snapshot (`env -u TRS_PLAYERS world_snapshot ... 1 12:00`) | `cmp` with `reports/tmp-7c/ws/base.png`: identical |
+| NPC sweep `V1=j1 V2=j2 check.sh 7e1b` | 685 PASS of 697 |
+| Projectile sweep `V1=a1x V2=a2x proj-check.sh 7e1b` | 1092 PASS of 1136 |
+| BG checks on the latest logs (p21, amb1, amb2) | port 600/600, draw 360/360, sky 600/600 each (amb1/amb2 also spawn 0 mismatches, tick active 24000/24000) |
+
+**Not done in part 2a, and why:**
+- **The colours** (`colorHair`, `colorBodySkin`, `colorArmorHead/Body/Legs`, `colorMount`): they need `Lighting.GetColorClamped` at the sample points, `GetImmuneAlpha`/`GetImmuneAlphaPure`, the hair colour and `Main.buffColor`-style inputs, and the armour colour branches (PlayerDrawSet.cs 421-457, 587-811, 909-966). The probe must print the lighting samples as inputs first. Dye shaders stay 7g.
+- `ItemLocation`, the sitting and sleeping offsets (`PlayerSittingHelper`, `PlayerSleepingHelper`), the `Unported` mounts 17/23/45 and face > 0 (`ArmorIDs.Face.Sets.PreventHairDraw` is not in `armor_framing` yet), `DrawPlayer_TransformDrawData` and `DrawPlayer_ScaleDrawData`: not started.
+
+## Handoff (after 7e1 part 2a)
+
+**Done and checked:** the composite data and the body flags (0 mismatches over 271 states, with the coverage caveat above), the two-run identity of the probe, the flag-off snapshot, the tests and the NPC, projectile and BG gates.
+
+**Open for 7e1 part 2 (the next stop, big):** the colours (needs lighting samples as probe inputs; see the list above); `ItemLocation`; sitting and sleeping offsets; the `Unported` branches; `TransformDrawData` and `ScaleDrawData` (with unit tests and the recorded quads). The 6 colour fields keep every state at FAIL until the colours are in.
+
+**Open for the user:** nothing decided here.
+

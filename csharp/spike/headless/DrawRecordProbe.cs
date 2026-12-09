@@ -1190,6 +1190,12 @@ internal sealed class DrawProbeGame : Main
 	// fixed player state per draw. Each state is a fresh Player at a fixed position (whoAmI 0, Main.player[0]), given its
 	// look, then vanilla's own equip update (`UpdateEquips(0)`, `UpdateDyes()`), then drawn by vanilla's
 	// `Main.PlayerRenderer.DrawPlayer` (LegacyPlayerRenderer) in its own Begin/End with a DRAW_RECORD mark "player <label>".
+	// `x:y:w:h` for a Rectangle in the [draw-comp] line (plan 69, 7e1 part 2).
+	static string RectText(Microsoft.Xna.Framework.Rectangle r)
+	{
+		return r.X + ":" + r.Y + ":" + r.Width + ":" + r.Height;
+	}
+
 	// Per state, two lines: `[draw-set]` (the PlayerDrawSet that BoringSetup builds for the state: the fields the layers read)
 	// and `[draw-state]` (the player fields the state sets). The states (labels, in this order):
 	//   skin<v>    bare body, skinVariant v (0 .. PlayerVariantID.Count - 1), hair 0;
@@ -1201,6 +1207,7 @@ internal sealed class DrawProbeGame : Main
 	//   mount<t>   mount type t, every 5th type from 1 (MountID.Count = 66).
 	// A call that throws is printed as [sweep-throw] and that state is skipped. Main.TileFrameSeed is seeded per state (20261209
 	// + state index) and printed, gameMenu is off.
+
 	private void ProbePlayerSweepAll()
 	{
 		var ic = System.Globalization.CultureInfo.InvariantCulture;
@@ -1381,7 +1388,12 @@ internal sealed class DrawProbeGame : Main
 					+ " cFaceHead=" + p.cFaceHead + " cFaceFlower=" + p.cFaceFlower + " cFaceMask=" + p.cFaceMask
 					+ " cBalloonFront=" + p.cBalloonFront + " cLeinShampoo=" + p.cLeinShampoo + " cFlameWaker=" + p.cFlameWaker
 					+ " cPortableStool=" + p.cPortableStool + " cFloatingTube=" + p.cFloatingTube + " cUnicornHorn=" + p.cUnicornHorn
-					+ " cAngelHalo=" + p.cAngelHalo + " cWingsMirror=" + p.cWings);
+					+ " cAngelHalo=" + p.cAngelHalo + " cWingsMirror=" + p.cWings
+					+ " bodyFrameX=" + p.bodyFrame.X + " bodyFrameY=" + p.bodyFrame.Y + " bodyFrameW=" + p.bodyFrame.Width + " bodyFrameH=" + p.bodyFrame.Height
+					+ " frontArmEnabled=" + (p.compositeFrontArm.enabled ? 1 : 0) + " frontArmStretch=" + (int)p.compositeFrontArm.stretch
+					+ " frontArmRotation=" + p.compositeFrontArm.rotation.ToString("R", ic)
+					+ " backArmEnabled=" + (p.compositeBackArm.enabled ? 1 : 0) + " backArmStretch=" + (int)p.compositeBackArm.stretch
+					+ " backArmRotation=" + p.compositeBackArm.rotation.ToString("R", ic));
 				Console.WriteLine("[draw-set] player " + label
 					+ " pos=" + ds.Position.X.ToString("R", ic) + "," + ds.Position.Y.ToString("R", ic)
 					+ " rot=" + ds.rotation.ToString("R", ic) + " shadow=" + ds.shadow.ToString("R", ic)
@@ -1409,6 +1421,16 @@ internal sealed class DrawProbeGame : Main
 					+ " colorArmorLegs=" + ds.colorArmorLegs.PackedValue + " colorMount=" + ds.colorMount.PackedValue
 					+ " heldType=" + (ds.heldItem == null ? -1 : ds.heldItem.type)
 					+ " rand=" + seed);
+				// Composite data (plan 69, 7e1 part 2): the frames, shoulder offsets and arm rotations of CreateCompositeData.
+				Console.WriteLine("[draw-comp] player " + label
+					+ " compShoulderOverFrontArm=" + (ds.compShoulderOverFrontArm ? 1 : 0) + " hideCompositeShoulders=" + (ds.hideCompositeShoulders ? 1 : 0)
+					+ " frontShoulderOffset=" + ds.frontShoulderOffset.X.ToString("R", ic) + "," + ds.frontShoulderOffset.Y.ToString("R", ic)
+					+ " backShoulderOffset=" + ds.backShoulderOffset.X.ToString("R", ic) + "," + ds.backShoulderOffset.Y.ToString("R", ic)
+					+ " compositeFrontArmRotation=" + ds.compositeFrontArmRotation.ToString("R", ic)
+					+ " compositeBackArmRotation=" + ds.compositeBackArmRotation.ToString("R", ic)
+					+ " compBackShoulderFrame=" + RectText(ds.compBackShoulderFrame) + " compFrontShoulderFrame=" + RectText(ds.compFrontShoulderFrame)
+					+ " compBackArmFrame=" + RectText(ds.compBackArmFrame) + " compFrontArmFrame=" + RectText(ds.compFrontArmFrame)
+					+ " compTorsoFrame=" + RectText(ds.compTorsoFrame));
 			}
 			catch (Exception e)
 			{

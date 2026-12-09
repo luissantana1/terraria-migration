@@ -10,6 +10,8 @@
 //! `mountHandlesHeadDraw`), the colours (lighting, dyes, `GetImmuneAlpha`, glow masks), `ItemLocation`, the sitting and
 //! sleeping offsets, and the `DrawPlayer_TransformDrawData` / `ScaleDrawData` functions.
 
+use crate::player_composite::{create_composite_data, CompositeArm, CompositeData, CompositeInput};
+
 /// `Terraria.DataStructures.WeaponDrawOrder`, in vanilla's order (the enum value is the index).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum WeaponDrawOrder {
@@ -81,6 +83,14 @@ pub struct PlayerDrawInput {
     pub holding_club: bool,
     /// `drawPlayer.cHead` ... `cCoat`: the visible armour ids the copies in `BoringSetup` take.
     pub copied: CopiedIds,
+    /// `drawPlayer.Male`, the plain `front` and `coat` ids, and the body frame (`bodyFrame` x, y, width, height).
+    pub male: bool,
+    pub front: i32,
+    pub coat: i32,
+    pub body_frame: [i32; 4],
+    /// `drawPlayer.compositeFrontArm` and `compositeBackArm` (enabled, stretch, rotation).
+    pub front_arm: CompositeArm,
+    pub back_arm: CompositeArm,
 }
 
 /// The `c*` visual ids `BoringSetup` copies from the player (vanilla's `drawPlayer.cX`).
@@ -140,6 +150,8 @@ pub struct FrontDraw {
     pub mount_offset: f32,
     pub copied: CopiedIds,
     pub held_type: i32,
+    /// The composite data and the body flags (`player_composite`, PlayerDrawSet.cs 1795-2300).
+    pub composite: CompositeData,
 }
 
 /// A state the front section does not port yet (sitting, sleeping, and the mounts that force a sitting pose). Returned
@@ -286,6 +298,26 @@ pub fn boring_setup_front(i: &PlayerDrawInput) -> Result<FrontDraw, Unported> {
     let missing_hand = MISSING_HAND_BODIES.contains(&i.body);
     let missing_arm = i.body != 83;
 
+    // Composite data and the body flags beside it (vanilla 1795-2038; PlayerDrawSet.cs CreateCompositeData).
+    let composite = create_composite_data(&CompositeInput {
+        body: i.body,
+        legs: i.legs,
+        head: i.head,
+        front: i.front,
+        coat: i.coat,
+        handon: i.handon,
+        handoff: i.handoff,
+        male: i.male,
+        direction: i.direction,
+        grav_dir: i.grav_dir,
+        body_frame: i.body_frame,
+        front_arm: i.front_arm,
+        back_arm: i.back_arm,
+        mount_active: i.mount_active,
+        mount_type: i.mount_type,
+    })
+    .map_err(Unported)?;
+
     // Hair settings (Player.GetHairSettings) and the packed dyes (vanilla 386-392).
     let (full_hair, hat_hair, drawsback) = hair_settings(i.head);
     let mut hide_hair = false;
@@ -325,5 +357,6 @@ pub fn boring_setup_front(i: &PlayerDrawInput) -> Result<FrontDraw, Unported> {
         mount_offset,
         copied,
         held_type: i.held_type,
+        composite,
     })
 }
