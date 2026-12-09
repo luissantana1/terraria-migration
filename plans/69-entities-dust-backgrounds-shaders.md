@@ -5009,7 +5009,7 @@ the sprite parts and lists the shader parts.
 | 7f6 | **Weather.** `Rain.cs` and `DrawRain`, snow and blizzard visuals, the ambience (`GameContent/Ambience`). **Done 2026-12-09** (weather probe 33/33 on make, dust, draw and rain; the 7f1-7f5 gates unchanged; "7f6 status") | ~0.7k | ~0.7k | as 7f3, rain/snow states |
 | 7f7a | **Sky framework and the ambient sky.** `SkyManager`, `Filters`, `Overlays` as a **registry mods can add to** (§10 rule 4); `AmbientSky` (birds, butterflies, meteors, slimes, the other ambient entities) | ~2.3k | ~2.4k | as 7f3; the registry API documented. **Parts A-C done 2026-12-09** (registry commit 576480d; `sky_ambient.rs` AmbientSky, `sky_ambience.rs` AmbienceServer, AMB sweep 72/72; "7f7a status"). Parts A-D done 2026-12-09: the sky markers (D1, 76427ca), the BG_AMB flag-on gate (D1b, d174556), the client `TRS_BG=1` wiring (D2); **7f7a is closed**, the client stand-ins are listed in "7f7a status (D2)" |
 | 7f7b | **The event and boss skies.** Aurora, blizzard, lantern, Martian, Moon Lord, nebula, party, sandstorm, slime, solar, stardust, vortex: their sprite parts (shader passes listed for 7g) | ~2.7k | ~2.7k | as 7f3, a state per sky **Done 2026-12-09** (event sweep 64/68 states, 10880/10880 ticks; the four Aurora states are not verified: the vanilla draw throws headless, and the vertex strip is 7g5; "7f7b status") |
-| 7f8 | **Close-out.** `OldDrawBackground` (the backgrounds-off setting) and the credits-roll sky — or move them to the UI step (step 8): the user's call when 7f8 comes; the leftovers listed for 7g; the final Handoff | ~2.7k (if both) | 0-2.7k | sweep numbers; leftovers with reasons |
+| 7f8 | **7f8 done** ("7f8 status (close-out)", 2026-12-09): documentation and verification only; no porting. The reruns (all PASS), the sub-step table with commits, the leftovers for 7g and the open decisions are recorded. `OldDrawBackground` (1,053 lines) and the credits-roll sky (1,621 lines) are **not ported**: open user decision, port in 7f or move to step 8 (UI); recommended: step 8. | ~2.7k (if both) | 0 (no porting) | the reruns and the leftovers ("7f8 status (close-out)"); the final "Handoff (after 7f)" |
 
 Order notes: 7f1 and 7f2 first. 7f3-7f7 can swap order; 7f4a before 7f4b. 7f needs no entities, so it can run before or between
 7d and 7e. The same rules as 7c-7e: port literally (vanilla's float order), draw-time `Main.rand` (stars, clouds, ambient
@@ -6104,3 +6104,130 @@ Not ported or not verified: Aurora's vertex-strip pass and its draw (7g5); Credi
 4. The truncation of `Color(Vector4)` (fix 1 above) should be checked against any other `Color(Vector4)` in the ports that the sweeps do not yet cover.
 5. CreditsRollSky stays with 7f8; the shader passes stay with 7g.
 
+## 7f8 status (close-out) (2026-12-09): the regression, the sub-step table, the leftovers for 7g, the open decisions
+
+**Scope.** Documentation and verification only; no porting in this step. Not ported, and listed as an open user decision: `OldDrawBackground` (the backgrounds-off path, Main.cs 55236-56288, 1,053 lines) and the credits-roll sky (`GameContent/Skies/CreditsRoll`, 1,621 lines). The flag-off path is unchanged. Nothing is marked PASS that the reruns below did not produce.
+
+**Regression, rerun on 2026-12-09** (`rust/`, release; the checkers read the recorded logs in `reports/tmp-7c/probe-bg`; output lines copied from the run):
+
+| Gate | Actual output (this rerun) | What it covers |
+|---|---|---|
+| Background state (7f1b, 7f1b-layers) | `port states 600 PASS 600 FAIL 0`; `port field-ticks pass 480000 fail 0` | 600 states x 40 ticks: the 20 state fields, and the 10 surface and 10 final fields (`final` 600/600) |
+| Surface geometry (7f1b-geo) | `surface states 600 PASS 600 FAIL 0`; `surface field-ticks failing: {}`; `final ... failing: {}` | `bgTopY`, `bgStartX/Y`, `bgScale`, `bgParallax`, `bgWidthScaled`, `ColorOfSurfaceBackgroundsModified`, `cloudBGAlpha`, `cloudBGX`, `scAdj`; 24,000 ticks |
+| 7f3 draw | `draw underground / cavern / underworld: states PASS 120 FAIL 0`; `draw PASS 360 / 360 in scope` | 120 states per depth band, 4,800 ticks each; the lit branches are not exercised (no lit probe) |
+| 7f4b surface draw | `surface draw PASS 600 / 600 in scope; skipped 0 states` | all 10 zone sets x 5 depths; the biome layers, hallow block and underworld overlay; the cloud sprites are not in this digest |
+| Sky (7f5) | star state, cloud state, sun/moon draw, star draw, cloud draw and sky input check: each `PASS 600 / 600` | all 600 states: stars, sun and moon, clouds (state and draw lists); cloud sprites are drawn only in 7g1 |
+| Weather (7f6) | `weather make 33/33`, `dust 33/33`, `draw 33/33`, `rain 33/33`, `all PASS 33/33` | 33 states x 40 ticks (1,320 ticks): rain at three cloud alphas and winds, jump and fall, underground, zone off, snow, blizzard, sandstorm, few and no sand |
+| Ambient sky (7f7a) | `ambient sky states PASS 72/72, ticks PASS 2160/2160, entities checked 10530, fields checked 226620, fields not modelled 0, mismatches 0` | 18 types x day/night x wind, 30 ticks |
+| BG_AMB flag-on gate (7f7a D1b) | `BG_AMB: spawn active mismatches 0; tick active PASS 24000 FAIL 0`; port 600/600, surface 600/600, draw 360/360 | all 600 background states with the ambient sky active, 24,000 ticks |
+| Event and boss skies (7f7b) | `event sky states PASS 64/68, ticks PASS 10880/10880, fields checked 62720, fields not modelled 0`; the four failures are Aurora v0-v3 | 17 names x 4 variants, 160 ticks. Aurora 0/4 is not verifiable headless: the vanilla draw throws (`KeyNotFoundException 'Aurora'`), and its vertex strip is 7g5 |
+
+Every line matches its recorded value. No gate has regressed; the Aurora 0/4 is the known, recorded gap.
+
+**Two-run byte identity, per probe family** (`cmp` of the recorded runs, checked in this step):
+
+| Probe family | Runs | Result |
+|---|---|---|
+| Background state sweep (7f1a) | p1, p2 | identical (sweep log) |
+| Background draw sweeps (7f3-7f5) | p9/p10, p11/p12, p17/p18 | identical (sweep logs); p11/p12 draw records identical |
+| Background draw sweep, flag-off after the sky (7f7a) | p20, p21 | draw records identical; the logs differ only in the assembly GUID line and one per-slice `LoadTextures` stack line, equal after masking the GUIDs |
+| BG_AMB flag-on (7f7a D1b) | amb1, amb2, amb3 | amb1/amb2 sweep logs and draw records identical; amb2/amb3 draw records identical |
+| Ambient sky (7f7a) | a1, a2; a3, a4 | a1/a2 identical (sweep log and draw record); a3/a4 equal after masking the GUID (one line) |
+| Event and boss skies (7f7b) | e1, e2 | identical (sweep log and draw record) |
+| Weather (7f6) | w1, w2 | equal after masking the GUID (one line); the 7f6 record says the two runs are byte-identical |
+| Geometry and layers (7f1b-geo, 7f1b-layers) | p3/p4, p5/p6 | not rerun here; the recorded runs are byte-identical (their sections) |
+
+**Regression, other checks:**
+- `cargo test --release -q -p trs_present -p trs_client -p trs_world`: exit 0; `trs_client` 33 passed, `trs_present` 231 passed, `trs_world` 50 passed; 0 failed.
+- Flag-off world snapshot: `world_snapshot ../reports/tmp-7c/ws/The_Dope_Base.wld ../reports/tmp-7c/ws/7f8.png 2145,274 960x540 1 12:00` (`TRS_BG` unset), `cmp` against `reports/tmp-7c/ws/base.png`: **identical**. The snapshot prints `validation errors 0 warnings 0; sheets 9/9 arrived, 0 failed`.
+
+**(a) Sub-steps 7f1a-7f7b** (in order; the split decision is `413e26e`, "7f split into 7f1-7f8", 2026-12-08):
+
+| Sub-step | Commits | What it covers | Count (as recorded) |
+|---|---|---|---|
+| 7f1a | `9f27aea` | background probe sweep, the census and the two-run check | 600 states, 24,000 ticks, 0 throws; two vanilla runs byte-identical |
+| 7f1b | `4fa4d1a` | background state machine (state part) | 20 fields, 480,000 of 480,000 field-ticks equal |
+| 7f1b-geo | `41a4d2a` | surface geometry (`DrawBG` prelude, `DrawSurfaceBG`, `SetBackgroundOffsets`) | 10 surface fields, 600/600 states |
+| 7f1b-layers | `cb64960` | `DrawBackground` layers' state writes | final 10 fields, 600/600 states; 7f1 state complete |
+| 7f1c | `00b06de` | client background layer behind `TRS_BG=1`, state held; 7f1 closed | flag-off snapshot identical |
+| 7f2 | `ae5a7fc` (partly), `ffb25cd` (closed) | world header rows, `setBG` ids, snapshot v12 day rate, client feed of wind, clouds and six zone bits | header 44/44; snapshot sweep 718 ticks, 34,594 rows, 0 mismatches; scene scan and four inputs open |
+| 7f3 | `a8cd911` (probe and first part), `40dbdde` (closed) | underground, cavern and underworld draws (`DrawBackground`'s layers, `DrawUnderworldBackground`) | draw 360/360 |
+| 7f4a | `f13fd99` | forest and beach surface draws (superseded in scope by 7f4b) | 120/120 |
+| 7f4b | `e27188c` | biome surfaces, hallow block, underworld area-12 overlay | surface 600/600, all 10 zone sets |
+| 7f5 | `95daa96` | stars, sun and moon, clouds (state and draw lists) | six sky checks 600/600 each |
+| 7f6 | `d2193d9` | rain, snow and sandstorm dust, `DrawRain` | weather 33/33 |
+| 7f7a | `576480d` (registry), `290b089` (AmbientSky, AmbienceServer, AMB sweep), `27f180a` (flag-off rerun), `76427ca` (D1 markers), `d174556` (D1b BG_AMB gate), `2262716` (D2 client) | sky registry, ambient sky, sky markers in the background | ambient 72/72; BG_AMB tick active 24,000/24,000, spawn mismatches 0 |
+| 7f7b | `3de80d5` (sky sprites), `165fd6a` (probe, rewriter), `eaca87d` (client), `04e5453` (status) | event and boss skies (twelve skies, Monolith variants) | events 64/68 (Aurora 0/4), ticks 10,880/10,880 |
+
+**(b) Leftovers for 7g, with reasons:**
+- **Shader passes of the skies and the horizon (7g1, 7g5):** the `HorizonClouds` shader and the horizon renderer. Vanilla draws the cloud sprites through `HorizonRenderer.DrawCloud`, so the client computes the cloud draw list but draws no cloud sprite until 7g1. The sky shader passes of the Moon Lord and pillar skies are 7g5.
+- **Screen filters (7g5):** `Filters.Scene` (the 7g table says 25 entries; the 7f7a registry lists `VANILLA_FILTERS` with 26 names). Which count is right is to be checked when 7g5 runs; it is not decided here.
+- **Aurora (7g5):** the vertex-strip pass and its draw (`DrawAuroraSky`, AuroraSky.cs 58-66 and 401). Aurora's state is unverified (0/4), because the vanilla draw throws headless.
+- **Vertex strips (7g4):** `VertexStrip.cs`, the eight `*Drawer.cs` files, `FinalFractalHelper`, and `MaskedFade`; the projectile and NPC types waiting on them are in the 7d7 leftover table.
+- **Per-frame lights (7g6):** the 332 `Lighting.AddLight` sites. The lit branches of the 7f3 layers (the 9-slice and 4-slice branches, the `!drawToScreen` tile quads with lit tiles, the rock and magma fades) never run in the sweep, because its light is zero; they need a lit probe run, with 7g6's light setup.
+- **Dye shaders on backgrounds:** none ported; the sweeps draw no dyed background. Whether vanilla binds a dye to any background draw is to be checked by grep in 7g3, not assumed here.
+- **Events not yet triggered on the client (not a 7g item):** the event skies are bound in the client's registry, but nothing activates them (see (d)).
+
+**(c) Open user decisions** (collected from all the 7f Handoffs; none decided here):
+1. **`OldDrawBackground`** (the backgrounds-off setting, Main.cs 55236-56288, 1,053 lines): port in 7f, or move to step 8 (UI). *Recommendation only: step 8.* Not in the sweep: it needs its own probe.
+2. **Credits-roll sky** (`GameContent/Skies/CreditsRoll`, 1,621 lines): port in 7f, or move to step 8 (UI). *Recommendation only: step 8.*
+3. **Mouse-text pulse at the background's start:** the client's own pulse, started at 0 (the current choice; VALIDATION_RULES row 2026-12-08), or the vanilla value (222 at t=0) (7f2 closing; the probe's value at t=0 is 222).
+4. **Shimmer alpha** (`Main.shimmerAlpha`): client-kept visual state, or a snapshot field (7f2 closing, question 1).
+5. **Graveyard fog intensity** (`Main.GraveyardVisualIntensity`): client-kept, or a snapshot field (7f2 closing, question 1).
+6. **Worlds before file version 323** (88-322): read their `setBG` bytes, or keep the stand-in ids (7f2 closing, question 3; `rest_of_world_flags` would have to run for older files).
+7. **Scene scan** (`SceneMetrics.cs`, 926 lines; the beach, glowshroom and the evil, blood, holy, honey, snow and jungle tile counts): port it, or keep the stand-ins at 0 (7f2 closing; 7f3 Handoff; 7f6 for the desert sand count and snow).
+8. **BlackTile texture:** `Images/BlackTile` is not in the install, so the black box draws the white stand-in under vanilla's tint. Is the white stand-in acceptable, or should the client create vanilla's tile (7f3, open question 1)?
+9. **GlobalBrightness carry:** the layers' brightness uses the previous tick's `GlobalBrightness` (`GB_prev`) as the carry; other writers are not checked. Is that carry right (7f3, open question 2)?
+10. **Underworld zoom:** vanilla's underworld transform, or the view's zoom (7f3, open question 3).
+11. **Change overlays on the client:** the overlay's flash needs `BackgroundChangeFlashInfo` and a world-change hook on the client, which does not exist. Should the client draw the change overlays (7f4a and 7f4b Handoffs)?
+12. **Atmosphere fade for the background's sky colour:** feed `UpdateAtmosphereTransparencyToSkyColor` to the background, or not. The owner is plan 68 and 7f7a (7f4a; the client uses the view's `sky_color` without the fade).
+13. **The surface draw's `Main.rand` stream:** share one stream with the cloud update, or keep the layer's own stream (7f1c Handoff).
+14. **Host `Cloud.resetClouds` hook:** `host/Terraria/Cloud.cs` reseeds `Cloud.rand` to 12346 and clears the array on every reset; it is not in `pristine/`. Keep the hook or remove it; the generator owner decides (7f5 Handoff item 3; the probe works around it with `ProbeCloudReset`).
+
+**(d) Client stand-ins still in place** (`trs_client/src/background.rs` and `main.rs`, under `TRS_BG=1`; none is a parity claim):
+- Scene: zone beach and glowshroom, and the evil, blood, holy, honey, snow and jungle tile counts, all 0 (the six player zone bits come from the held dump); the `HolyTileCount` stand-in also drives the hallow block.
+- Shimmer alpha 0; graveyard fog 0; mouse-text colour from the client's own pulse (decision 3).
+- `underworldBG` 10, 11, 12, 13, 9 (the sweep's values, not read from the world); `gfxQuality` 1.
+- `GlobalTimeWrappedHourly` = ticks / 60 (vanilla uses real seconds); `magmaBGFrame` advances once per drawn frame, 8 frames a step, 3 steps.
+- `GetBackgroundCounter` = the client's tick count (vanilla: `GameUpdateCount`).
+- Change overlays' flash 0 (no `BackgroundChangeFlashInfo` on the client, decision 11).
+- `ColorOfTheSkies` without the atmosphere fade (decision 12).
+- Black box: the white stand-in texture (decision 8); the underworld drawn with the view's zoom (decision 10).
+- Menu and camera values from the sweep; `caveParallax` 0.88 and `offScreenRange` 200 (the probe's values, not the live ones).
+- Sky (7f5): `numClouds` 60; moon type 0 (no event moons, no helmet); no boss flags; no hard mode, no crimson, no dontStarve or tenth; player velocity 0; `MaxWorldViewSize` 1920x1200. Sky textures load from the install (a missing file is 1x1).
+- Weather (7f6): desert sand count 0; sandstorm off; snow count from the scene scan (0); `any_danger` and deerclops false; player vy 0; camera scaled size at zoom 1; AllowRain always on; drops spawned once per tick; the weighted pick uses the fixed seed `WEIGHTED_SEED` (20262210); `UpdateWeather` is not on the client (the rain flag comes from the snapshot's `raining`).
+- Ambient (7f7a D2): the local player stands at the screen centre (no player list in the view); wind, hard mode, pumpkin and snow moon, happy-windy-day read as off; butterfly chance 0; ocean line 0; ambient texture sizes not loaded (drawn at size 0); `AmbienceServer` seed 20263009.
+- Events (7f7b): nothing calls `activate_with` (the view carries no event state; the server's triggers come in a later sub-step); event sky texture sizes not loaded (`Sizes` empty); their random streams are seeded at construction.
+- Clouds: the cloud state and draw lists are computed; no cloud sprite is drawn (7g1).
+
+**(e) Verified only by smoke, or waiting for the user's quiet machine:**
+- Flag-on renders are smoke only: the 7f3 underground view (`world_snapshot` at 2145,274 and 2145,900/400), the 7f4a and 7f4b forest surface, the 7f5 sun, moon and stars at 12:00 and 00:00 (the sun is white on the noon sky, so it does not show in the crop), the 7f6 rain (the dry sample world has no rain; the unit tests cover spawn, fall and zone rules), the 7f7a ambient sky at 12:00 and 00:00. None is a visual claim.
+- Not checked on screen at all: the lit background (a cave or lava view with the light on; the lit branches of 7f3), the underworld with the vanilla zoom, the change overlays, the event skies, the Aurora, the clouds (no sprite until 7g1), the weather at full strength.
+- The on-screen comparisons per category (backgrounds: underground, cavern, underworld, surface and biome layers, sky, weather, ambient; events) wait for the user's quiet machine and are not run.
+
+**(f) Engine-design differences and their `VALIDATION_RULES.md` rows:**
+- 2026-12-08, the mouse-text pulse (the client's own copy, started at 0): row at the 2026-12-08 entry about `Main.mouseTextColor`. Shared by the NPC, projectile and background layers.
+- 2026-12-08, stars and clouds from the client's own seeded streams (`SkyRun::for_world`): the row about `Star.SpawnStars` and `Cloud.rand`.
+- 2026-12-09, weather from the client's own stream; the drops move once per client tick: the weather row.
+- 2026-12-09, **added in this step**: the ambient and event skies' random draws come from the client's own seeded streams (the AmbienceServer seed `20263009`; the event skies' seeds at construction). Before this step no row recorded it, although 7f7a's plan text called for one. The row is announced in the reply to the user.
+- The draw-time order of the background and sky draws is vanilla's; no row is needed for it.
+
+**Found while closing (not decided; engineering follow-ups):**
+- `net_sort` (`sky_events.rs`) is a port of .NET's `ArraySortHelper`; the other `Array.Sort`/`List.Sort` uses in the ports are not audited for the tie order (7f7b Handoff item 3).
+- `Color(Vector4)` truncates each channel in vanilla (`(byte)(c * 255)`); the port's `color_from_vec4` does too, and the other `Color(Vector4)` uses are not checked (7f7b Handoff item 4).
+- `PartySky.Opacity` is never set in vanilla, so `PartySky` never draws; the port keeps the early return (literal).
+- Two stand-ins in the checkers were removed in 7f1b-layers (`bgStartX`, `bgStartY`); the checkers no longer carry any.
+
+**Files changed in this step:** `plans/69-entities-dust-backgrounds-shaders.md` (the 7f table row, this section, the final Handoff) and `VALIDATION_RULES.md` (the new 2026-12-09 row). `PLATFORM_ARCHITECTURE.md` §11 has no per-sub-step status lines for 7a-7e (its only status text is "Next is step 7"), so the 7f status is not added there, to keep the file's format.
+
+## Handoff (after 7f)
+
+**7f is done** (7f1a-7f7b and the close-out 7f8, all in plan 69's "7f8 status (close-out)"). The sweep gates all PASS as listed there (events 64/68, with Aurora 0/4 unverifiable headless). Nothing here was ported in 7f8.
+
+**What 7g needs** (the 7g table in "7g sub-steps", in order): 7g1 first (the tooling and the `HorizonClouds` pass; the cloud sprites depend on it). The 7g leftovers in (b) map onto 7g1-7g6.
+
+**Decisions the user must make before the 7f leftovers are closed** (none decided): the 14 items in (c). The two that change the plan's shape are 1 and 2 (`OldDrawBackground`, the credits-roll sky: 7f or step 8; recommended: step 8). Item 7 (the scene scan) gates the client's beach, glowshroom and tile-count inputs.
+
+**The user's quiet-machine checks** (not run): the on-screen comparison per background category, the lit background, the rain, the event and boss skies, the Aurora, and the clouds once 7g1 draws them.
+
+**Commit:** local only, explicit paths (the plan and `VALIDATION_RULES.md`). Nothing pushed.
