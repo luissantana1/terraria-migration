@@ -6955,3 +6955,13 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`): 01
 - Probe: shield states (`shield`, `shieldRaise`, `shieldParry` per shield item, shield id 1-12), solar shields 1-3 (`solar<k>`), and the cloak items (`cloak<id>`, every item with `legSlot` 60, set in armour slot 2 because legs come from `GetEffectiveArmor(2)`). The cloak draws `colorArmorLegs`.
 - Check (comparable states): body 1100 states: PASS 1051, FAIL 0, not comparable 47. `DrawPlayer_01_2_JimsCloak` 1 of 1; `DrawPlayer_25_Shield` 132 of 132; `DrawPlayer_26_SolarShield` 3 of 3.
 - Not ported: the cart reverse (`mount.Cart`, the last two cache entries, recorded in `b.unported`); no probe state has a cart mount (mounts are 7e6).
+
+## 7e5 s6a status (2026-12-09): offhand 18, waist 19, onhand 29 (bladed glove 30 and front 32 still open)
+
+- Snapshot v24: `waist` (the layout 1130/1130; sweep 0 mismatches over 599 player rows). `handon` and `handoff` were already in the snapshot and the server feed.
+- Port: `rust/crates/trs_present/src/player_acc.rs` (`draw_18_offhand_acc`, `draw_19_waist_acc`, `draw_29_onhand_acc`), literal. Call order: 18 and 19 after 17_Torso, 29 after 28_ArmOverItem (renderer 209-210, 240).
+- Bug fixed: the composite front hand accessory (`player_body.rs`, the `FrontArmAccessory` branch) tested and indexed `b.handoff` where vanilla uses `handon` (PlayerDrawLayers.cs 3849). The 56 hand states failed at 28 ArmOverItem before this fix.
+- Checker: `PlayerDrawInput.waist` added; the round trip through the snapshot rows (`src/player_feed.rs`, `snapshot_rows_of` and `input_from_snapshot`) now carries `waist` (before, every waist state fed 0).
+- Probe: `handon<id>`, `handoff<id>`, `waist<id>` states (set directly by slot, as the back states); the draw-input line logs `waist`.
+- Check (comparable states): body 1174 states: PASS 1125, FAIL 0, not comparable 47. `DrawPlayer_19_WaistAcc` 18 of 18; `DrawPlayer_28_ArmOverItem` 8991 of 8991 (the composite hand accessories land here, which is where vanilla records them).
+- Open: `DrawPlayer_18_OffhandAcc` and `DrawPlayer_29_OnhandAcc` have 0 comparable quads: every probe hand state takes the composite path (`usesCompositeBackHandAcc` / `usesCompositeFrontHandAcc`), so the non-composite branch is never exercised. A probe state with a hand id that does not use composite framing is needed.

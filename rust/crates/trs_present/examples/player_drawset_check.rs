@@ -116,6 +116,7 @@ fn build_input(m: &Kv) -> PlayerDrawInput {
         legs: int(m, "legs"),
         handon: int(m, "handon"),
         handoff: int(m, "handoff"),
+        waist: int(m, "waist"),
         face: int(m, "face"),
         face_head: int(m, "faceHead"),
         mount_active: flag(m, "mountActive"),

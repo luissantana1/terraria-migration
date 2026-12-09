@@ -75,6 +75,8 @@ pub struct BodyDraw {
     pub legs: i32,
     pub coat: i32,
     pub handoff: i32,
+    pub handon: i32,
+    pub waist: i32,
     pub shoe: i32,
     pub balloon_front: i32,
     pub direction: i32,
@@ -410,6 +412,8 @@ impl BodyDraw {
             legs: input.legs,
             coat: input.coat,
             handoff: input.handoff,
+            handon: input.handon,
+            waist: input.waist,
             shoe: raw.shoe,
             balloon_front: raw.balloon_front,
             direction,
@@ -1483,6 +1487,9 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     v.push("DrawPlayer_15_SkinLongCoat");
     v.push("DrawPlayer_16_ArmorLongCoat");
     v.push("DrawPlayer_17_Torso");
+    // Renderer lines 209-210: 18_OffhandAcc and 19_WaistAcc, after 17 and before 20 (7e5-s6).
+    v.push("DrawPlayer_18_OffhandAcc");
+    v.push("DrawPlayer_19_WaistAcc");
     // Table line 50: the neck accessory (7e4-e2), before 21_Head.
     v.push("DrawPlayer_20_NeckAcc");
     // 21_Head (table line 51, after 20_NeckAcc): its face sub-draw only (7e4-a); the rest of the layer is not ported.
@@ -1495,6 +1502,8 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     v.push("DrawPlayer_26_SolarShield");
     // Table lines 54/56 (their TorsoMinus/TorsoPlus pair nets to plus) keep the offset applied up to 28 (line 66); 70 ends it.
     v.push("DrawPlayer_28_ArmOverItem");
+    // Renderer line 240: 29_OnhandAcc after 28 (7e5-s6).
+    v.push("DrawPlayer_29_OnhandAcc");
     v.push("bracket:TorsoMinus");
     v
 }
@@ -1521,6 +1530,9 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_01_2_JimsCloak" => crate::player_shield::draw_01_2_jims_cloak,
         "DrawPlayer_25_Shield" => crate::player_shield::draw_25_shield,
         "DrawPlayer_26_SolarShield" => crate::player_shield::draw_26_solar_shield,
+        "DrawPlayer_18_OffhandAcc" => crate::player_acc::draw_18_offhand_acc,
+        "DrawPlayer_19_WaistAcc" => crate::player_acc::draw_19_waist_acc,
+        "DrawPlayer_29_OnhandAcc" => crate::player_acc::draw_29_onhand_acc,
         "DrawPlayer_12_1_BalloonFronts" => crate::player_balloon::draw_12_1_balloon_fronts,
         "DrawPlayer_13_ArmorBackCoat" => draw_13_armor_back_coat,
         "DrawPlayer_15_SkinLongCoat" => draw_15_skin_long_coat,
@@ -1817,8 +1829,8 @@ fn draw_28_arm_over_item_composite(b: &mut BodyDraw, env: &mut BodyEnv) {
             }
         }
     }
-    if b.handoff > 0 && b.handoff < HANDON_COUNT {
-        let d = DrawData::new8(acc_hands_on_composite_tex(env, b.handoff), vector, Some(arm_frame), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect);
+    if b.handon > 0 && b.handon < HANDON_COUNT {
+        let d = DrawData::new8(acc_hands_on_composite_tex(env, b.handon), vector, Some(arm_frame), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect);
         draw_composite_armor_piece(b, env, CompositeContext::FrontArmAccessory, d, -1);
     }
 }

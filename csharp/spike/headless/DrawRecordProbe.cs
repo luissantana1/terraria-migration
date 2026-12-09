@@ -1619,6 +1619,27 @@ internal sealed class DrawProbeGame : Main
 			int cid = ci;
 			states.Add(new KeyValuePair<string, Action<Player>>("cloak" + cid, p => { p.armor[2].SetDefaults(cid); }));
 		}
+		// Plan 69 (7e5-s6), appended after the cloak states: the hand-on, hand-off and waist accessories by their slot ids (set directly).
+		for (int hi = 0; hi < ItemID.Count; hi++)
+		{
+			Item hproto = new Item();
+			hproto.SetDefaults(hi);
+			if (hproto.handOnSlot > 0)
+			{
+				int hs = hproto.handOnSlot; int hid = hi;
+				states.Add(new KeyValuePair<string, Action<Player>>("handon" + hid, p => { p.armor[3].SetDefaults(hid); p.handon = (sbyte)hs; }));
+			}
+			if (hproto.handOffSlot > 0)
+			{
+				int hs2 = hproto.handOffSlot; int hid2 = hi;
+				states.Add(new KeyValuePair<string, Action<Player>>("handoff" + hid2, p => { p.armor[3].SetDefaults(hid2); p.handoff = (sbyte)hs2; }));
+			}
+			if (hproto.waistSlot > 0)
+			{
+				int ws = hproto.waistSlot; int wid = hi;
+				states.Add(new KeyValuePair<string, Action<Player>>("waist" + wid, p => { p.armor[3].SetDefaults(wid); p.waist = (sbyte)ws; }));
+			}
+		}
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
@@ -1680,7 +1701,7 @@ internal sealed class DrawProbeGame : Main
 					+ " direction=" + p.direction + " gravDir=" + p.gravDir.ToString("R", ic)
 					+ " male=" + (p.Male ? 1 : 0) + " wearsRobe=" + (p.wearsRobe ? 1 : 0)
 					+ " skinVariant=" + p.skinVariant + " hair=" + p.hair + " hairDye=" + p.hairDye + " skinDyePacked=" + p.skinDyePacked
-					+ " head=" + p.head + " body=" + p.body + " legs=" + p.legs + " handon=" + p.handon + " handoff=" + p.handoff
+					+ " head=" + p.head + " body=" + p.body + " legs=" + p.legs + " handon=" + p.handon + " handoff=" + p.handoff + " waist=" + p.waist
 					+ " back=" + p.back + " front=" + p.front + " shoe=" + p.shoe + " waist=" + p.waist + " shield=" + p.shield
 					+ " neck=" + p.neck + " face=" + p.face + " balloon=" + p.balloon + " coat=" + p.coat + " backpack=" + p.backpack
 					+ " tail=" + p.tail + " faceHead=" + p.faceHead + " faceFlower=" + p.faceFlower + " faceMask=" + p.faceMask

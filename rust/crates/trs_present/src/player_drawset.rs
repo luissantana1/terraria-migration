@@ -64,6 +64,8 @@ pub struct PlayerDrawInput {
     pub legs: i32,
     pub handon: i32,
     pub handoff: i32,
+    /// Version 24 (7e5-s6): the waist accessory id (`Player.waist`).
+    pub waist: i32,
     pub face: i32,
     pub face_head: i32,
     /// `drawPlayer.mount.Active`, `drawPlayer.mount.Type`, and the `HeightOffsetVisual` and `MountXOffset` getters.
