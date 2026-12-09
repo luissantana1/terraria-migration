@@ -114,6 +114,9 @@ pub struct BodyDraw {
     pub tail_id: i32,
     pub front_id: i32,
     pub held_type: i32,
+    /// Version 22 (7e5-s4): `balloon` id and the balloon animation frame (a stand-in of 0 until a server clock is carried).
+    pub balloon_id: i32,
+    pub balloon_frame: i32,
     pub wears_robe: bool,
     pub mount_active: bool,
     /// `drawPlayer.mount.Type` (54 draws its own arm through the mount, 7e6).
@@ -434,6 +437,8 @@ impl BodyDraw {
             tail_id: raw.tail_id,
             front_id: raw.front_id,
             held_type: raw.held_type,
+            balloon_id: raw.balloon_id,
+            balloon_frame: raw.balloon_frame,
             wears_robe: input.wears_robe,
             armor_adjust: front.armor_adjust,
             mount_active: input.mount_active,
@@ -654,6 +659,8 @@ pub struct BodyRaw {
     pub tail_id: i32,
     pub front_id: i32,
     pub held_type: i32,
+    pub balloon_id: i32,
+    pub balloon_frame: i32,
     pub mouse_text_color: i32,
     pub arkhalis_color: Rgba,
     pub immune_alpha: i32,
@@ -701,10 +708,8 @@ pub struct BodyRaw {
 }
 
 /// `DrawPlayer_12_1_BalloonFronts`: a balloon front (ids 1 to 19) is 7e5; the state is marked not comparable.
-fn balloon_fronts(b: &mut BodyDraw) {
-    if b.balloon_front > 0 && b.balloon_front < 20 {
-        b.unported.push("balloon front (7e5)");
-    }
+fn balloon_fronts(_b: &mut BodyDraw) {
+    // 12_1_BalloonFronts is ported in player_balloon.rs and called from the body order.
 }
 
 /// `DrawCompositeArmorPiece` (PlayerDrawLayers.cs 40-152). The data is added first, then the glow copies.
@@ -1447,7 +1452,7 @@ pub fn torso_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
 /// Layers that are not ported are not listed (the checker reports a state that has their quads as not comparable).
 pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     let robe = wears_robe && body != 166;
-    let mut v = vec!["DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_Skin"];
+    let mut v = vec!["DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
     if robe {
         v.push("DrawPlayer_14_Shoes");
         v.push("DrawPlayer_13_Leggings");
@@ -1490,6 +1495,8 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_08_Backpacks" => crate::player_back::draw_08_backpacks,
         "DrawPlayer_08_1_Tails" => crate::player_back::draw_08_1_tails,
         "DrawPlayer_10_BackAcc" => crate::player_back::draw_10_back_acc,
+        "DrawPlayer_11_Balloons" => crate::player_balloon::draw_11_balloons,
+        "DrawPlayer_12_1_BalloonFronts" => crate::player_balloon::draw_12_1_balloon_fronts,
         "DrawPlayer_13_ArmorBackCoat" => draw_13_armor_back_coat,
         "DrawPlayer_15_SkinLongCoat" => draw_15_skin_long_coat,
         "DrawPlayer_16_ArmorLongCoat" => draw_16_armor_long_coat,

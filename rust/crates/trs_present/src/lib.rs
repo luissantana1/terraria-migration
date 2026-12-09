@@ -57,6 +57,7 @@ pub mod player_head;
 pub mod player_head_only;
 pub mod player_wings;
 pub mod player_back;
+pub mod player_balloon;
 pub mod player_body_feed;
 pub mod player_colour;
 pub mod player_composite;

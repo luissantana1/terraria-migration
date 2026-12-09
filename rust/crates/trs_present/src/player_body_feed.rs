@@ -98,6 +98,8 @@ pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(
         tail_id: p.tail,
         front_id: p.front,
         held_type: e.held_type,
+        balloon_id: p.balloon,
+        balloon_frame: 0,
         mouse_text_color: 0,
         arkhalis_color: under,
         immune_alpha: p.immune_alpha,

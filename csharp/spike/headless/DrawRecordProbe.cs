@@ -1584,6 +1584,15 @@ internal sealed class DrawProbeGame : Main
 		states.Add(new KeyValuePair<string, Action<Player>>("own902", p => { p.inventory[0].SetDefaults(4818); p.ownedProjectileCounts[902] = 1; }));
 		states.Add(new KeyValuePair<string, Action<Player>>("turtle", p => { p.turtleArmor = true; p.inventory[0].SetDefaults(1178); }));
 		states.Add(new KeyValuePair<string, Action<Player>>("femaleTail", p => { p.Male = false; p.armor[3].SetDefaults(ItemID.FoxTail); }));
+		// Plan 69 (7e5-s4), appended after the back states: the balloon items with balloonSlot 18 (UsesTorsoFraming: no clock).
+		for (int li = 0; li < ItemID.Count; li++)
+		{
+			Item lproto = new Item();
+			lproto.SetDefaults(li);
+			if (lproto.balloonSlot != 18) continue;
+			int lid = li;
+			states.Add(new KeyValuePair<string, Action<Player>>("balloon18_" + lid, p => { p.armor[3].SetDefaults(lid); p.balloon = 18; }));
+		}
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
@@ -1788,7 +1797,7 @@ internal sealed class DrawProbeGame : Main
 					+ " bodyGlowColor=" + ds.bodyGlowColor.PackedValue + " armGlowColor=" + ds.armGlowColor.PackedValue
 					+ " legsGlowColor=" + ds.legsGlowColor.PackedValue
 					+ " hasFloatingTube=" + (p.hasFloatingTube ? 1 : 0) + " drawFloatingTube=" + (ds.drawFloatingTube ? 1 : 0)
-					+ " drawingFootball=" + (p.drawingFootball ? 1 : 0) + " miscCounter=" + p.miscCounter + " wings=" + p.wings + " wingFrame=" + p.wingFrame + " wingsAlways=" + (p.ShouldDrawWingsThatAreAlwaysAnimated() ? 1 : 0) + " grap0=" + p.grappling[0] + " velXBits=" + BitConverter.SingleToInt32Bits(p.velocity.X) + " velYBits=" + BitConverter.SingleToInt32Bits(p.velocity.Y) + " back=" + p.back + " backpack=" + p.backpack + " tail=" + p.tail + " front=" + p.front + " heldType=" + p.inventory[p.selectedItem].type + " own902=" + p.ownedProjectileCounts[902] + " mountActive=" + (p.mount.Active ? 1 : 0) + " turtle=" + (p.turtleArmor ? 1 : 0) + " dead=" + (p.dead ? 1 : 0)
+					+ " drawingFootball=" + (p.drawingFootball ? 1 : 0) + " miscCounter=" + p.miscCounter + " wings=" + p.wings + " wingFrame=" + p.wingFrame + " wingsAlways=" + (p.ShouldDrawWingsThatAreAlwaysAnimated() ? 1 : 0) + " grap0=" + p.grappling[0] + " velXBits=" + BitConverter.SingleToInt32Bits(p.velocity.X) + " velYBits=" + BitConverter.SingleToInt32Bits(p.velocity.Y) + " back=" + p.back + " backpack=" + p.backpack + " tail=" + p.tail + " front=" + p.front + " heldType=" + p.inventory[p.selectedItem].type + " balloon=" + p.balloon + " balloonFront=" + p.balloonFront + " own902=" + p.ownedProjectileCounts[902] + " mountActive=" + (p.mount.Active ? 1 : 0) + " turtle=" + (p.turtleArmor ? 1 : 0) + " dead=" + (p.dead ? 1 : 0)
 					+ " legsOffsetBits=" + FloatBitsPair(ds.legsOffset.X, ds.legsOffset.Y)
 					+ " randSeed=" + seed
 					+ " headPositionBits=" + FloatBitsPair(p.headPosition.X, p.headPosition.Y)
