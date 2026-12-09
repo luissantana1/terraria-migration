@@ -487,10 +487,292 @@ fn json_str(s: &str) -> String {
     o
 }
 
+// ---- Plan 69 (7e3): the body layers against the probe's draw record (the per-quad check) ----
+
+use std::collections::BTreeMap as Map;
+use terraria_rs::unified_random::UnifiedRandom;
+use trs_present::player_body::{draw_12_skin, BodyDraw, BodyEnv, BodyRaw};
+use trs_present::player_colour::Rgba;
+use trs_present::player_quad::Quad;
+
+/// One vertex of a recorded quad: the bits of x, y, z, the colour bytes, and the bits of u and v.
+#[derive(Clone, Debug, PartialEq)]
+struct RecVertex {
+    pos: [u32; 3],
+    color: [u8; 4],
+    uv: [u32; 2],
+}
+
+/// One `buf` line of the record: the layer that added it, its index in that layer's cache, the texture and its size, and
+/// its four vertices.
+#[derive(Clone, Debug)]
+struct RecQuad {
+    layer: String,
+    k: usize,
+    tex: String,
+    w: i32,
+    h: i32,
+    v: [RecVertex; 4],
+}
+
+/// The record of the probe: the quads of each state (by its label) and the size of every texture named in it.
+#[derive(Default)]
+struct RecordData {
+    by_label: Map<String, Vec<RecQuad>>,
+    sizes: Map<String, (i32, i32)>,
+}
+
+fn json_field<'a>(line: &'a str, key: &str) -> &'a str {
+    let i = line.find(key).unwrap_or_else(|| panic!("record key {key} missing")) + key.len();
+    let rest = &line[i..];
+    let end = rest.find(|c: char| c == ',' || c == '}' || c == '"').unwrap_or(rest.len());
+    &rest[..end]
+}
+
+fn json_string<'a>(line: &'a str, key: &str) -> &'a str {
+    let i = line.find(key).unwrap_or_else(|| panic!("record key {key} missing")) + key.len();
+    let rest = &line[i..];
+    &rest[..rest.find('"').unwrap_or(rest.len())]
+}
+
+/// Reads `player-record-<label>.jsonl`: `{"mark":"player <label>"}` then one `{"buf":{...}}` line per quad.
+fn load_record(path: &str) -> RecordData {
+    let text = fs::read_to_string(path).expect("read record");
+    let mut data = RecordData::default();
+    let mut label = String::new();
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("{\"mark\":\"player ") {
+            label = rest.trim_end_matches("\"}").to_string();
+        } else if line.starts_with("{\"buf\":{") {
+            let layer = json_string(line, "\"layer\":\"").to_string();
+            let k: usize = json_field(line, "\"k\":").parse().expect("k");
+            let tex = json_string(line, "\"tex\":\"").replace("\\\\", "\\");
+            let w: i32 = json_field(line, "\"w\":").parse().expect("w");
+            let h: i32 = json_field(line, "\"h\":").parse().expect("h");
+            // The vertex array: 4 vertices of 9 tokens (x, y, z hex; r, g, b, a decimal; u, v hex), then "]]}}".
+            let vstart = line.find("\"v\":[").expect("v") + 5;
+            let body = line[vstart..].trim_end_matches('}');
+            let tokens: Vec<&str> = body.split(|c| c == '[' || c == ']' || c == ',').filter(|t| !t.is_empty()).collect();
+            assert_eq!(tokens.len(), 36, "record vertices in {label}/{layer}");
+            let hex = |t: &str| u32::from_str_radix(t, 16).expect("hex bits");
+            let dec = |t: &str| t.parse::<u8>().expect("colour byte");
+            let mut v = Vec::with_capacity(4);
+            for n in 0..4 {
+                let t = &tokens[n * 9..n * 9 + 9];
+                v.push(RecVertex {
+                    pos: [hex(t[0]), hex(t[1]), hex(t[2])],
+                    color: [dec(t[3]), dec(t[4]), dec(t[5]), dec(t[6])],
+                    uv: [hex(t[7]), hex(t[8])],
+                });
+            }
+            data.sizes.insert(tex.clone(), (w, h));
+            data.by_label.entry(label.clone()).or_default().push(RecQuad {
+                layer,
+                k,
+                tex,
+                w,
+                h,
+                v: [v[0].clone(), v[1].clone(), v[2].clone(), v[3].clone()],
+            });
+        }
+    }
+    data
+}
+
+/// The outcome of one state's body check.
+enum BodyOutcome {
+    /// Every compared layer matches, and the state reached no unported path.
+    Pass { layers: Vec<(String, usize, usize)> },
+    /// A compared layer differs (the detail is the first mismatch).
+    Fail { layers: Vec<(String, usize, usize)>, detail: String },
+    /// The state reaches a path that is not ported (the reasons); not comparable.
+    NotComparable { reasons: Vec<&'static str> },
+    /// The record has no quads for this label.
+    NoRecord,
+}
+
+/// The layers the body port covers, in vanilla's order (`DrawPlayer_UseNormalLayers`).
+type BodyLayerFn = fn(&mut BodyDraw, &mut BodyEnv<'_>);
+const BODY_LAYERS: &[(&str, BodyLayerFn)] = &[("DrawPlayer_12_Skin", draw_12_skin)];
+
+/// The screen position the probe draws with (`screenPosition = new Vector2(6000f, 4500f)`, DrawRecordProbe.cs 567).
+const PROBE_SCREEN: [f32; 2] = [6000.0, 4500.0];
+
+fn quad_bits_equal(port: &Quad, rec: &RecQuad) -> Result<(), String> {
+    if port.tex != rec.tex || port.w != rec.w || port.h != rec.h {
+        return Err(format!("texture {} {}x{} vs record {} {}x{}", port.tex, port.w, port.h, rec.tex, rec.w, rec.h));
+    }
+    for (i, (pv, rv)) in port.v.iter().zip(rec.v.iter()).enumerate() {
+        let pos = [pv.pos[0].to_bits(), pv.pos[1].to_bits(), pv.pos[2].to_bits()];
+        let color = [pv.color.r, pv.color.g, pv.color.b, pv.color.a];
+        let uv = [pv.uv[0].to_bits(), pv.uv[1].to_bits()];
+        if pos != rv.pos || color != rv.color || uv != rv.uv {
+            return Err(format!("vertex {i}: pos {pos:08x?} colour {color:?} uv {uv:08x?} vs record {:08x?} {:?} {:08x?}", rv.pos, rv.color, rv.uv));
+        }
+    }
+    Ok(())
+}
+
+fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &RecordData) -> BodyOutcome {
+    let Some(recs) = rec.by_label.get(label) else { return BodyOutcome::NoRecord };
+    let Ok(front) = boring_setup_front(pin) else { return BodyOutcome::NotComparable { reasons: vec!["front section unported"] } };
+    let ci = build_colour_input(input);
+    let width = int(input, "width");
+    let height = int(input, "height");
+    let args = ColourArgs {
+        position: front.position,
+        width,
+        height,
+        shadow: front.shadow,
+        head: int(input, "head"),
+        body: int(input, "body"),
+        legs: int(input, "legs"),
+        hide_entire_player: front.hide_entire_player,
+        hide_except_helmets: front.hide_except_helmets,
+    };
+    let Ok(colours) = colours(&ci, &args) else { return BodyOutcome::NotComparable { reasons: vec!["colours unported"] } };
+    let bits = |m: &Kv, k: &str| {
+        let (x, y) = bits_pair(m, k);
+        [f32::from_bits(x as u32), f32::from_bits(y as u32)]
+    };
+    let hex = |m: &Kv, k: &str| {
+        let v = m.get(k).unwrap_or_else(|| panic!("draw key {k} missing"));
+        f32::from_bits(u32::from_str_radix(v, 16).expect("hex bits"))
+    };
+    let mut under = Rgba::from_packed(ci.under_shirt_color);
+    under.a = 180;
+    let raw = BodyRaw {
+        leg_frame: rect(draw, "legFrame"),
+        body_position: bits(draw, "bodyPositionBits"),
+        leg_position: bits(draw, "legPositionBits"),
+        body_rotation: hex(draw, "bodyRotationBits"),
+        leg_rotation: hex(draw, "legRotationBits"),
+        shoe: int(input, "shoe"),
+        balloon_front: int(input, "balloonFront"),
+        invis: int(draw, "invis") != 0,
+        dead: int(draw, "dead") != 0,
+        has_floating_tube: int(draw, "hasFloatingTube") != 0,
+        drawing_football: int(draw, "drawingFootball") != 0,
+        misc_counter: int(draw, "miscCounter"),
+        mouse_text_color: int(input, "mouseTextColor"),
+        arkhalis_color: under,
+        immune_alpha: ci.immune_alpha,
+        shimmer_transparency: ci.shimmer_transparency,
+    };
+    // The probe's `rand = new UnifiedRandom(seed)` of this state (DrawRecordProbe.cs 1497), read from the body line.
+    let seed = int(draw, "randSeed");
+    let mut rng = UnifiedRandom::new(seed);
+    let sizes = &rec.sizes;
+    let size = |name: &str| sizes.get(name).copied().unwrap_or((0, 0));
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng };
+    let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
+    let mut layers = Vec::new();
+    let mut detail = String::new();
+    for (name, f) in BODY_LAYERS {
+        b.cache.clear();
+        f(&mut b, &mut env);
+        let got: Vec<Quad> = b.cache.iter().filter_map(|d| d.quad()).collect();
+        let want: Vec<&RecQuad> = recs.iter().filter(|r| r.layer == *name).collect();
+        let mut ok = 0usize;
+        for (i, w) in want.iter().enumerate() {
+            match got.get(i) {
+                Some(g) => match quad_bits_equal(g, w) {
+                    Ok(()) => ok += 1,
+                    Err(e) => {
+                        if detail.is_empty() {
+                            detail = format!("{label} {name} k={} {e}", w.k);
+                        }
+                    }
+                },
+                None => {
+                    if detail.is_empty() {
+                        detail = format!("{label} {name} k={} missing in port", w.k);
+                    }
+                }
+            }
+        }
+        if got.len() != want.len() && detail.is_empty() {
+            detail = format!("{label} {name} port quads {} vs record {}", got.len(), want.len());
+        }
+        layers.push((name.to_string(), ok, want.len().max(got.len())));
+    }
+    if !b.unported.is_empty() {
+        return BodyOutcome::NotComparable { reasons: b.unported.clone() };
+    }
+    if layers.iter().all(|(_, ok, total)| ok == total) {
+        BodyOutcome::Pass { layers }
+    } else {
+        BodyOutcome::Fail { layers, detail }
+    }
+}
+
+/// The body results of all states, for the summary.
+#[derive(Default)]
+struct BodySummary {
+    pass: usize,
+    fail: usize,
+    not_comparable: usize,
+    no_record: usize,
+    layers: Map<String, (usize, usize)>,
+    fail_details: Vec<String>,
+    reasons: Map<String, usize>,
+}
+
+impl BodySummary {
+    fn add(&mut self, o: BodyOutcome) {
+        let mut add_layers = |me: &mut Self, ls: &[(String, usize, usize)]| {
+            for (n, ok, total) in ls {
+                let e = me.layers.entry(n.clone()).or_default();
+                e.0 += ok;
+                e.1 += total;
+            }
+        };
+        match o {
+            BodyOutcome::Pass { layers } => {
+                add_layers(self, &layers);
+                self.pass += 1;
+            }
+            BodyOutcome::Fail { layers, detail } => {
+                add_layers(self, &layers);
+                self.fail += 1;
+                self.fail_details.push(detail);
+            }
+            BodyOutcome::NotComparable { reasons } => {
+                self.not_comparable += 1;
+                for r in reasons {
+                    *self.reasons.entry(r.to_string()).or_default() += 1;
+                }
+            }
+            BodyOutcome::NoRecord => self.no_record += 1,
+        }
+    }
+
+    fn print(&self) {
+        println!(
+            "body states={} pass={} fail={} not_comparable={} no_record={}",
+            self.pass + self.fail + self.not_comparable + self.no_record,
+            self.pass,
+            self.fail,
+            self.not_comparable,
+            self.no_record
+        );
+        for (n, (ok, total)) in &self.layers {
+            println!("body layer {n}: quads equal {ok} of {total}");
+        }
+        for (r, c) in &self.reasons {
+            println!("body not comparable: {r} in {c} states");
+        }
+        for d in self.fail_details.iter().take(12) {
+            println!("body FAIL {d}");
+        }
+    }
+}
+
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.len() != 2 {
-        eprintln!("usage: player_drawset_check <player-sweep.log> <status.json>");
+    if args.len() != 2 && args.len() != 3 {
+        eprintln!("usage: player_drawset_check <player-sweep.log> <status.json> [player-record.jsonl]");
         std::process::exit(2);
     }
     let text = fs::read_to_string(&args[0]).expect("read log");
@@ -509,6 +791,11 @@ fn main() {
             }
         } else if line.starts_with("[draw-loc] player ") {
             // The item location and hide line of the same state (plan 69, 7e1 part 2b): merged into the state's draw keys.
+            if let Some((label, kv)) = parse_line(line) {
+                draws.entry(label).or_default().extend(kv);
+            }
+        } else if line.starts_with("[draw-body] player ") {
+            // The body line of the same state (plan 69, 7e3): the frames, positions, rotations, flags and the seed of `Main.rand`.
             if let Some((label, kv)) = parse_line(line) {
                 draws.entry(label).or_default().extend(kv);
             }
@@ -535,6 +822,8 @@ fn main() {
     // feed (`input_from_snapshot`); the draw check runs on the fed input. A state whose round trip differs is a FAIL.
     let mut round_trip_states = 0usize;
     let mut round_trip_equal = 0usize;
+    let record = args.get(2).map(|p| load_record(p));
+    let mut body = BodySummary::default();
     for label in &order {
         let Some(draw) = draws.get(label) else { continue };
         let want = build_input(&inputs[label]);
@@ -548,6 +837,9 @@ fn main() {
             println!("round trip differs: {label}");
         }
         let (ok, checked, mut fails) = check_state(label, &inputs[label], &fed, draw);
+        if let Some(rec) = &record {
+            body.add(body_check(label, &inputs[label], &fed, draw, rec));
+        }
         if !same {
             fails.push(("roundTrip".into(), "differs".into(), "same".into(), "snapshot feed differs from the text input".into()));
         }
@@ -604,6 +896,9 @@ fn main() {
     fs::write(&args[1], json).expect("write status");
     println!("states={} pass={pass} fail={fail}", per_state.len());
     println!("snapshot round trip: states={round_trip_states} equal={round_trip_equal}");
+    if let Some(_) = &record {
+        body.print();
+    }
     for (k, v) in &unported_counts {
         println!("not ported: {k} in {v} states");
     }

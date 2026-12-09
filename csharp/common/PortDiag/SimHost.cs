@@ -155,6 +155,11 @@ internal static unsafe class SimHost
 		public int ImmuneAlpha;
 		public float ShimmerTransparency;
 		public uint DrawFlags;
+		// Version 14 (plan 69, 7e3): the body draw inputs (PlayerSnap, terraria_rs sim/snapshot.rs).
+		public fixed short LegFrame[4];
+		public float BodyPositionX, BodyPositionY, LegPositionX, LegPositionY, BodyRotation, LegRotation;
+		public byte Invis, HasFloatingTube, Dead, DrawingFootball;
+		public int Shoe, BalloonFront;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -218,7 +223,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 13;
+	internal const uint SnapVersion = 14;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -512,6 +517,13 @@ internal static unsafe class SimHost
 		if (p.isHatRackDoll) df |= 1u << 5;
 		if (p.ShouldNotDraw) df |= 1u << 6;
 		r.DrawFlags = df;
+		// Version 14: the body draw inputs (the positions before BoringSetup's y rule, as the server holds them).
+		r.LegFrame[0] = (short)p.legFrame.X; r.LegFrame[1] = (short)p.legFrame.Y; r.LegFrame[2] = (short)p.legFrame.Width; r.LegFrame[3] = (short)p.legFrame.Height;
+		r.BodyPositionX = p.bodyPosition.X; r.BodyPositionY = p.bodyPosition.Y;
+		r.LegPositionX = p.legPosition.X; r.LegPositionY = p.legPosition.Y;
+		r.BodyRotation = p.bodyRotation; r.LegRotation = p.legRotation;
+		r.Invis = (byte)(p.invis ? 1 : 0); r.HasFloatingTube = (byte)(p.hasFloatingTube ? 1 : 0); r.Dead = (byte)(p.dead ? 1 : 0);
+		r.DrawingFootball = (byte)(p.drawingFootball ? 1 : 0); r.Shoe = p.shoe; r.BalloonFront = p.balloonFront;
 		return r;
 	}
 

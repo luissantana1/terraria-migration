@@ -52,6 +52,7 @@ pub mod proj_draw_whips;
 pub mod proj_draw_methods;
 pub mod proj_trail_readers;
 pub mod armor_framing;
+pub mod player_body;
 pub mod player_colour;
 pub mod player_composite;
 pub mod player_drawset;

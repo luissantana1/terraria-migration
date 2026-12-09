@@ -1,0 +1,914 @@
+//! Plan 69 (7e3): the player's body layers (vanilla `DataStructures/PlayerDrawLayers.cs`, the body functions) as
+//! literal ports. Each layer appends `DrawData` to `BodyDraw::cache` in vanilla's order, with vanilla's float operations,
+//! so the quads equal the probe's `{"buf"}` records bit for bit (the checker, `examples/player_drawset_check.rs`).
+//!
+//! The set `BodyDraw` holds the fields of `PlayerDrawSet` the body layers read and write: the `BoringSetup` back half
+//! (`playerEffect`, the vectors, the hide flags, the glow block: PlayerDrawSet.cs 440-812) and the `drawPlayer` inputs.
+//! `Main.rand` (the draw-time jitter of `DrawCompositeArmorPiece`) is the environment's `UnifiedRandom`.
+//!
+//! Not ported here, and recorded as not comparable where a state reaches them (`BodyDraw::unported`):
+//! `DrawPlayer_12_1_BalloonFronts` with a balloon front (7e5: it reads `DateTime.Now` when the animation is not paused),
+//! head 269's FrontShoulder art (7e4, `ApplyHeadOffsetFromMount`), chicken bones and the stealth glows (251, 259), and
+//! `DrawSittingLegs` (a sitting player; the sweep's sitting states are counted in the report).
+
+use crate::npc_draw_boss::random_int;
+use crate::player_colour::{get_immune_alpha_pure, multiply, Rgba, TRANSPARENT};
+use crate::player_composite::CompositeData;
+use crate::player_drawset::CopiedIds;
+use crate::player_quad::{DrawData, Tex, FLIP_H, FLIP_V};
+use terraria_rs::unified_random::UnifiedRandom;
+
+/// `Main.OffsetsPlayerHeadgear` (vanilla Main.cs 530-551): the x is 0 in every row, the y is 2, 0 or 2 by row.
+const OFFSETS_PLAYER_HEADGEAR_Y: [f32; 20] = [2., 2., 2., 2., 2., 2., 2., 0., 0., 0., 2., 2., 2., 2., 0., 0., 0., 2., 2., 2.];
+
+/// The leg ids whose pants override the leg sheet (`ShouldOverrideLegs_CheckPants`).
+const OVERRIDE_LEG_IDS: [i32; 11] = [55, 63, 67, 106, 138, 140, 143, 217, 222, 226, 228];
+
+/// The environment of the body layers: the screen position (`Main.screenPosition`), the texture sizes by asset path (the
+/// client's assets; the checker's record), and `Main.rand` (the client's own stream; the checker seeds it per state).
+pub struct BodyEnv<'a> {
+    pub screen: [f32; 2],
+    pub size: &'a dyn Fn(&str) -> (i32, i32),
+    pub rand: &'a mut UnifiedRandom,
+}
+
+/// `Color` packed as vanilla's `PackedValue` (R | G << 8 | B << 16 | A << 24).
+pub fn packed(c: Rgba) -> u32 {
+    c.r as u32 | (c.g as u32) << 8 | (c.b as u32) << 16 | (c.a as u32) << 24
+}
+
+/// `Color.A` as the glow block writes it (`new Color(v, v, v, 0)` etc.).
+fn rgba(r: u8, g: u8, b: u8, a: u8) -> Rgba {
+    Rgba { r, g, b, a }
+}
+
+/// The `CopiedIds` and colours the body layers read, plus the `PlayerDrawSet` fields of the body. See the module doc.
+pub struct BodyDraw {
+    /// `drawinfo.Position` (the front section's position; `torsoOffset` is added and taken back during the layers).
+    pub position: [f32; 2],
+    pub torso_offset: f32,
+    pub shadow: f32,
+    pub skin_var: i32,
+    /// The player's ids (`drawPlayer.head`, `body`, `legs`, `coat`, `handoff`, `shoe`) and facing.
+    pub head: i32,
+    pub body: i32,
+    pub legs: i32,
+    pub coat: i32,
+    pub handoff: i32,
+    pub shoe: i32,
+    pub balloon_front: i32,
+    pub direction: i32,
+    pub grav_dir: f32,
+    pub male: bool,
+    pub width: i32,
+    pub height: i32,
+    pub body_frame: [i32; 4],
+    pub leg_frame: [i32; 4],
+    /// `bodyPosition`, `legPosition` after BoringSetup's y rule.
+    pub body_position: [f32; 2],
+    pub leg_position: [f32; 2],
+    pub body_rotation: f32,
+    pub leg_rotation: f32,
+    /// `playerEffect` (SpriteEffects bits: `FLIP_H` 1, `FLIP_V` 2).
+    pub player_effect: u8,
+    pub body_vect: [f32; 2],
+    pub leg_vect: [f32; 2],
+    pub invis: bool,
+    pub dead: bool,
+    pub has_floating_tube: bool,
+    pub drawing_football: bool,
+    pub misc_counter: i32,
+    pub is_sitting: bool,
+    /// `seatYOffset` (the front section's seat offset).
+    pub seat_y: f32,
+    pub hides_top_skin: bool,
+    pub hides_bottom_skin: bool,
+    pub hide_entire_player: bool,
+    pub hide_except_helmets: bool,
+    pub missing_hand: bool,
+    pub missing_arm: bool,
+    pub copied: CopiedIds,
+    pub composite: CompositeData,
+    /// `skinDyePacked` (a shader id; the quads do not depend on it).
+    pub skin_dye: i32,
+    /// `colorBodySkin`, `colorLegs`, `colorShirt`, `colorUnderShirt`, `colorArmorBody`, `colorArmorLegs`, `floatingTubeColor`.
+    pub color_body_skin: Rgba,
+    pub color_legs: Rgba,
+    pub color_shirt: Rgba,
+    pub color_under_shirt: Rgba,
+    pub color_armor_body: Rgba,
+    pub color_armor_legs: Rgba,
+    pub floating_tube_color: Rgba,
+    /// `legsOffset` (`Player.GetLegsDrawOffset`, only the leg id 226).
+    pub legs_offset: [f32; 2],
+    /// The glow masks (-1 when none) and colours of the body, the arms and the legs.
+    pub body_glow_mask: i32,
+    pub arm_glow_mask: i32,
+    pub legs_glow_mask: i32,
+    pub body_glow_color: Rgba,
+    pub arm_glow_color: Rgba,
+    pub legs_glow_color: Rgba,
+    /// `Main.mouseTextColor`: a client-kept value (a stand-in in the client; the probe's value in the checker).
+    pub mouse_text_color: i32,
+    /// `ArkhalisColor`: `drawPlayer.underShirtColor` with alpha 180.
+    pub arkhalis_color: Rgba,
+    pub immune_alpha: i32,
+    pub shimmer_transparency: f32,
+    /// The quads the layers have added, in order; the caller takes it after each layer.
+    pub cache: Vec<DrawData>,
+    /// Set when a state reaches a path that is not ported (see the module doc). The checker counts those states.
+    pub unported: Vec<&'static str>,
+}
+
+/// The asset path of `TextureAssets.Players[skin, k]`, as `PlayerDataInitializer.Load()` builds the table (pristine
+/// Initializers/PlayerDataInitializer.cs): `LoadVariant` loads `Images/Player_<id>_<k>`, `CopyVariant(to, from)` copies the
+/// whole row of `from` as it stands at that call, and the display dolls share one texture (`val`, the asset of `[10, 2]`).
+/// `None` is an empty entry (`Asset<Texture2D>.Empty`: a null texture, which the draw skips).
+pub fn player_sheet_name(skin: i32, k: i32) -> Option<&'static str> {
+    use std::sync::OnceLock;
+    static TABLE: OnceLock<Vec<Vec<Option<String>>>> = OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        let mut t: Vec<Vec<Option<String>>> = vec![vec![None; 16]; 12];
+        fn load(t: &mut [Vec<Option<String>>], id: usize, pieces: &[usize]) {
+            for &k in pieces {
+                t[id][k] = Some(format!("Images/Player_{id}_{k}"));
+            }
+        }
+        fn copy(t: &mut [Vec<Option<String>>], to: usize, from: usize) {
+            t[to] = t[from].clone();
+        }
+        // Load() order: StarterMale, StarterFemale, StickerMale, StickerFemale, GangsterMale, GangsterFemale, CoatMale,
+        // DressFemale, DressMale, CoatFemale, DisplayDollMale, DisplayDollFemale.
+        load(&mut t, 0, &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15]);
+        copy(&mut t, 4, 0);
+        load(&mut t, 4, &[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+        copy(&mut t, 1, 0);
+        load(&mut t, 1, &[4, 6, 8, 11, 12, 13]);
+        copy(&mut t, 5, 4);
+        load(&mut t, 5, &[4, 6, 8, 11, 12, 13]);
+        copy(&mut t, 2, 0);
+        load(&mut t, 2, &[4, 6, 8, 11, 12, 13]);
+        copy(&mut t, 6, 4);
+        load(&mut t, 6, &[4, 6, 8, 11, 12, 13]);
+        copy(&mut t, 3, 0);
+        load(&mut t, 3, &[4, 6, 8, 11, 12, 13, 14]);
+        copy(&mut t, 9, 4);
+        load(&mut t, 9, &[4, 6, 8, 11, 12, 13]);
+        copy(&mut t, 8, 0);
+        load(&mut t, 8, &[4, 6, 8, 11, 12, 13, 14]);
+        copy(&mut t, 7, 4);
+        load(&mut t, 7, &[4, 6, 8, 11, 12, 13, 14]);
+        copy(&mut t, 10, 0);
+        load(&mut t, 10, &[0, 2, 3, 5, 7, 9, 10]);
+        let val = t[10][2].clone();
+        for k in [1, 2, 4, 6, 8, 11, 12, 13, 15] {
+            t[10][k] = val.clone();
+        }
+        copy(&mut t, 11, 10);
+        load(&mut t, 11, &[3, 5, 7, 9, 10]);
+        for k in [1, 2, 4, 6, 8, 11, 12, 13, 15] {
+            t[11][k] = val.clone();
+        }
+        t
+    });
+    let row = table.get(usize::try_from(skin).ok()?)?;
+    row.get(usize::try_from(k).ok()?)?.as_deref()
+}
+
+/// One Texture2D of the player's sheets: `TextureAssets.Players[skin, k]`, by its asset path (`None` when empty).
+fn players_tex(env: &BodyEnv, skin: i32, k: i32) -> Option<Tex> {
+    named_tex(env, player_sheet_name(skin, k)?)
+}
+
+fn named_tex(env: &BodyEnv, name: &str) -> Option<Tex> {
+    let (w, h) = (env.size)(name);
+    Some(Tex { name: name.to_string(), w, h })
+}
+
+/// `TextureAssets.Extra[k]` (the loader's `Images\\Extra_k` path).
+fn extra_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
+    named_tex(env, &format!("Images\\Extra_{k}"))
+}
+
+/// `TextureAssets.GlowMask[k]` (the loader's `Images\\Glow_k` path).
+fn glow_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
+    named_tex(env, &format!("Images\\Glow_{k}"))
+}
+
+/// `TextureAssets.ArmorBodyComposite[k]` (`Images/Armor/Armor_k`).
+fn armor_body_composite_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
+    named_tex(env, &format!("Images/Armor/Armor_{k}"))
+}
+
+/// `TextureAssets.AccHandsOffComposite[k]` (`Images/Accessories/Acc_HandsOff_k`).
+fn acc_hands_off_composite_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
+    named_tex(env, &format!("Images/Accessories/Acc_HandsOff_{k}"))
+}
+
+/// `Vector2((int)(Position.X - screen.X - (bf.W / 2) + (width / 2)), (int)(Position.Y - screen.Y + height - bf.H + 4))`
+/// plus `bodyPosition` and the frame's centre. The body and composite draws share it (`DrawPlayer_12_Skin`, 1184).
+fn body_origin(b: &BodyDraw, env: &BodyEnv) -> [f32; 2] {
+    let bw_half = b.body_frame[2] / 2;
+    let x = (b.position[0] - env.screen[0] - bw_half as f32 + (b.width / 2) as f32) as i32 as f32;
+    let y = (b.position[1] - env.screen[1] + b.height as f32 - b.body_frame[3] as f32 + 4f32) as i32 as f32;
+    let p = [x + b.body_position[0], y + b.body_position[1]];
+    [p[0] + (b.body_frame[2] / 2) as f32, p[1] + (b.body_frame[3] / 2) as f32]
+}
+
+/// `new Vector2(bf.W/2, bf.H/2)` is the frame centre; the composite offsets of the back arm and front arm
+/// (`GetCompositeOffset_BackArm` and `_FrontArm`, PlayerDrawLayers.cs 4208-4216).
+fn composite_offset_back_arm(b: &BodyDraw) -> [f32; 2] {
+    let x = 6f32 * if b.player_effect & FLIP_H == 0 { 1f32 } else { -1f32 };
+    let y = 2f32 * if b.player_effect & FLIP_V == 0 { 1f32 } else { -1f32 };
+    [x, y]
+}
+
+fn composite_offset_front_arm(b: &BodyDraw) -> [f32; 2] {
+    let x = -5f32 * if b.player_effect & FLIP_H == 0 { 1f32 } else { -1f32 };
+    [x, 0f32]
+}
+
+/// `IsArmorDrawnWhenInvisible(torsoID)`: the vanity torsos 21 and 22 are hidden when invisible.
+fn is_armor_drawn_when_invisible(torso: i32) -> bool {
+    !(21..=22).contains(&torso)
+}
+
+/// `IsBottomOverridden`: the shoe 15 or one of the leg ids above.
+fn is_bottom_overridden(b: &BodyDraw) -> bool {
+    b.shoe == 15 || OVERRIDE_LEG_IDS.contains(&b.legs)
+}
+
+/// The sprite's copy with the sheet's lower half (`sourceRect.Y += 224`, the glow mask sheet).
+fn glow_copy_source(source: Option<[i32; 4]>) -> Option<[i32; 4]> {
+    source.map(|s| [s[0], s[1] + 224, s[2], s[3]])
+}
+
+/// `Vector2 vector` of the composite skin (`DrawPlayer_12_Skin_Composite`), and of `_BackArmShirt`: the base, the headgear
+/// offset (`Main.OffsetsPlayerHeadgear[bodyFrame.Y / bodyFrame.Height]`) and the torso offset.
+fn composite_torso_origin(b: &BodyDraw, env: &BodyEnv) -> [f32; 2] {
+    let mut v = body_origin(b, env);
+    let idx = (b.body_frame[1] / b.body_frame[3]) as usize;
+    let headgear = [0f32, OFFSETS_PLAYER_HEADGEAR_Y[idx] - 2f32];
+    // vector += vector2 * -(flipV ? 1 : -1): the multiplier is -1 when the sprite is flipped vertically, else 1.
+    let sign = if b.player_effect & FLIP_V != 0 { -1f32 } else { 1f32 };
+    let vv = [headgear[0] * sign, headgear[1] * sign];
+    v[0] += vv[0];
+    v[1] += vv[1];
+    v[1] += b.torso_offset;
+    v
+}
+
+impl BodyDraw {
+    /// The `BoringSetup` back half for the body: the `playerEffect` and vectors (PlayerDrawSet.cs 1700-1760), the
+    /// position rule (the y of the leg, body and head positions: 0, or 6 when gravity is reversed, unless dead), the
+    /// hide flags, and the glow block (440-812). `rgb_colours` are the player's colours from [`crate::player_colour::colours`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn from_setup(
+        input: &crate::player_drawset::PlayerDrawInput,
+        front: &crate::player_drawset::FrontDraw,
+        colours: &crate::player_colour::PlayerColours,
+        raw: &BodyRaw,
+    ) -> BodyDraw {
+        let grav = input.grav_dir;
+        let direction = input.direction;
+        let player_effect = if grav == 1f32 {
+            if direction == 1 { 0 } else { FLIP_H }
+        } else if direction == 1 {
+            FLIP_V
+        } else {
+            FLIP_H | FLIP_V
+        };
+        let lf = raw.leg_frame;
+        let leg_vect = [lf[2] as f32 * 0.5f32, lf[3] as f32 * 0.75f32];
+        let body_vect = [lf[2] as f32 * 0.5f32, lf[3] as f32 * 0.5f32];
+        let y_rule = if grav == 1f32 { 0f32 } else { 6f32 };
+        let (leg_position, body_position) = if raw.dead {
+            (raw.leg_position, raw.body_position)
+        } else {
+            ([raw.leg_position[0], y_rule], [raw.body_position[0], y_rule])
+        };
+        let body_frame = input.body_frame;
+        let hides_top_skin = matches!(input.body, 82 | 83 | 93 | 21 | 22);
+        let hides_bottom_skin = input.body == 93 || matches!(input.legs, 20 | 21 | 216 | 214 | 215);
+        let legs_offset = if input.legs == 226 {
+            [-6f32 * direction as f32, 0f32]
+        } else {
+            [0f32, 0f32]
+        };
+        let mut b = BodyDraw {
+            position: front.position,
+            torso_offset: front.torso_offset,
+            shadow: front.shadow,
+            skin_var: front.skin_var,
+            head: input.head,
+            body: input.body,
+            legs: input.legs,
+            coat: input.coat,
+            handoff: input.handoff,
+            shoe: raw.shoe,
+            balloon_front: raw.balloon_front,
+            direction,
+            grav_dir: grav,
+            male: input.male,
+            width: input.width,
+            height: input.height,
+            body_frame,
+            leg_frame: lf,
+            body_position,
+            leg_position,
+            body_rotation: raw.body_rotation,
+            leg_rotation: raw.leg_rotation,
+            player_effect,
+            body_vect,
+            leg_vect,
+            invis: raw.invis,
+            dead: raw.dead,
+            has_floating_tube: raw.has_floating_tube,
+            drawing_football: raw.drawing_football,
+            misc_counter: raw.misc_counter,
+            is_sitting: front.is_sitting,
+            seat_y: front.seat_y,
+            hides_top_skin,
+            hides_bottom_skin,
+            hide_entire_player: front.hide_entire_player,
+            hide_except_helmets: front.hide_except_helmets,
+            missing_hand: front.missing_hand,
+            missing_arm: front.missing_arm,
+            copied: input.copied.clone(),
+            composite: front.composite.clone(),
+            skin_dye: front.skin_dye_packed,
+            color_body_skin: colours.body_skin,
+            color_legs: colours.legs,
+            color_shirt: colours.shirt,
+            color_under_shirt: colours.under_shirt,
+            color_armor_body: colours.armor_body,
+            color_armor_legs: colours.armor_legs,
+            floating_tube_color: colours.floating_tube,
+            legs_offset,
+            body_glow_mask: -1,
+            arm_glow_mask: -1,
+            legs_glow_mask: -1,
+            body_glow_color: TRANSPARENT,
+            arm_glow_color: TRANSPARENT,
+            legs_glow_color: TRANSPARENT,
+            mouse_text_color: raw.mouse_text_color,
+            arkhalis_color: raw.arkhalis_color,
+            immune_alpha: raw.immune_alpha,
+            shimmer_transparency: raw.shimmer_transparency,
+            cache: Vec::new(),
+            unported: Vec::new(),
+        };
+        b.glow_block();
+        b
+    }
+
+    /// `GetImmuneAlphaPure(c, alphaReduction)` of the player.
+    fn immune_pure(&self, c: Rgba, alpha_reduction: f32) -> Rgba {
+        get_immune_alpha_pure(c, self.immune_alpha, self.shimmer_transparency, alpha_reduction)
+    }
+
+    /// The body, arm and leg glow block (PlayerDrawSet.cs 640-812). The timers `num2`..`num5` are 3 in vanilla (440-452).
+    fn glow_block(&mut self) {
+        const NUM: u32 = 3;
+        // byte b = (byte)(62.5f * (1 + num)) with num = 3: 250; (byte)(127 * (1 + num)) = 508 wraps to 252.
+        let g250 = (62.5f32 * (1 + NUM) as f32) as u8;
+        let g252 = (127 * (1 + NUM as i32)) as u8;
+        let ark = self.arkhalis_color;
+        let body = self.body;
+        let legs = self.legs;
+        let male = self.male;
+        let shadow = self.shadow;
+        if body == 175 {
+            self.body_glow_mask = if male { 13 } else { 18 };
+            self.body_glow_color = rgba(g250, g250, g250, 0);
+        } else if body == 208 {
+            self.body_glow_mask = if male { 246 } else { 247 };
+            self.arm_glow_mask = 248;
+            self.body_glow_color = ark;
+            self.arm_glow_color = ark;
+        } else if body == 227 {
+            self.body_glow_color = rgba(230, 230, 230, 60);
+            self.arm_glow_color = rgba(230, 230, 230, 60);
+        } else if body == 237 {
+            let t = self.mouse_text_color as f32 / 255f32;
+            let num8 = t * t;
+            self.body_glow_color = multiply(rgba(255, 255, 255, 255), num8);
+        } else if body == 238 || body == 260 {
+            self.body_glow_color = rgba(255, 255, 255, 255);
+            self.arm_glow_color = rgba(255, 255, 255, 255);
+        } else if body == 239 {
+            self.body_glow_color = rgba(200, 200, 200, 150);
+            self.arm_glow_color = rgba(200, 200, 200, 150);
+        } else if body == 190 {
+            self.body_glow_mask = if male { 185 } else { 186 };
+            self.arm_glow_mask = 188;
+            self.body_glow_color = rgba(g250, g250, g250, 0);
+            self.arm_glow_color = rgba(g250, g250, g250, 0);
+            self.color_armor_body = self.immune_pure(rgba(g250, g250, g250, 255), shadow);
+        } else if body == 176 {
+            self.body_glow_mask = if male { 14 } else { 19 };
+            self.arm_glow_mask = 12;
+            self.body_glow_color = rgba(g250, g250, g250, 0);
+            self.arm_glow_color = rgba(g250, g250, g250, 0);
+        } else if body == 194 {
+            self.body_glow_mask = 210;
+            self.arm_glow_mask = 211;
+            self.body_glow_color = rgba(255, 255, 255, 127);
+            self.arm_glow_color = rgba(255, 255, 255, 127);
+        } else if body == 177 {
+            self.color_armor_body = self.immune_pure(rgba(g250, g250, g250, 255), shadow);
+        } else if body == 179 {
+            self.body_glow_mask = if male { 42 } else { 43 };
+            self.arm_glow_mask = 44;
+            self.body_glow_color = rgba(255, 255, 255, 0);
+            self.arm_glow_color = rgba(255, 255, 255, 0);
+        }
+        if legs == 111 {
+            self.legs_glow_mask = 17;
+            self.legs_glow_color = rgba(g250, g250, g250, 0);
+        } else if legs == 157 {
+            self.legs_glow_mask = 249;
+            self.legs_glow_color = ark;
+        } else if legs == 158 {
+            self.legs_glow_mask = 250;
+            self.legs_glow_color = ark;
+        } else if legs == 210 {
+            self.legs_glow_mask = 274;
+            self.legs_glow_color = rgba(230, 230, 230, 60);
+        } else if legs == 222 {
+            self.legs_glow_mask = 303;
+            let t = self.mouse_text_color as f32 / 255f32;
+            let num9 = t * t;
+            self.legs_glow_color = multiply(rgba(255, 255, 255, 255), num9);
+        } else if legs == 225 {
+            self.legs_glow_mask = 306;
+            self.legs_glow_color = rgba(200, 200, 200, 150);
+        } else if legs == 226 {
+            self.legs_glow_mask = 307;
+            self.legs_glow_color = rgba(200, 200, 200, 150);
+        } else if legs == 110 {
+            self.legs_glow_mask = 199;
+            self.legs_glow_color = rgba(g250, g250, g250, 0);
+        } else if legs == 112 {
+            self.color_armor_legs = self.immune_pure(rgba(g250, g250, g250, 255), shadow);
+        } else if legs == 134 {
+            self.legs_glow_mask = 212;
+            self.legs_glow_color = rgba(255, 255, 255, 127);
+        } else if legs == 130 {
+            self.legs_glow_mask = 187;
+            self.legs_glow_color = rgba(g252, g252, g252, 0);
+            self.color_armor_legs = self.immune_pure(rgba(g252, g252, g252, 255), shadow);
+        }
+        let alpha_reduction = shadow;
+        self.body_glow_color = self.immune_pure(self.body_glow_color, alpha_reduction);
+        self.arm_glow_color = self.immune_pure(self.arm_glow_color, alpha_reduction);
+        self.legs_glow_color = self.immune_pure(self.legs_glow_color, alpha_reduction);
+    }
+
+    fn push(&mut self, d: DrawData) {
+        self.cache.push(d);
+    }
+}
+
+/// The raw body inputs that are not in `PlayerDrawInput`/`FrontDraw`/`PlayerColours`: from the probe's `[draw-body]` line,
+/// or from the snapshot (version 14) in the client.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BodyRaw {
+    pub leg_frame: [i32; 4],
+    pub body_position: [f32; 2],
+    pub leg_position: [f32; 2],
+    pub body_rotation: f32,
+    pub leg_rotation: f32,
+    pub shoe: i32,
+    pub balloon_front: i32,
+    pub invis: bool,
+    pub dead: bool,
+    pub has_floating_tube: bool,
+    pub drawing_football: bool,
+    pub misc_counter: i32,
+    pub mouse_text_color: i32,
+    pub arkhalis_color: Rgba,
+    pub immune_alpha: i32,
+    pub shimmer_transparency: f32,
+}
+
+/// `DrawPlayer_12_1_BalloonFronts`: a balloon front (ids 1 to 19) is 7e5; the state is marked not comparable.
+fn balloon_fronts(b: &mut BodyDraw) {
+    if b.balloon_front > 0 && b.balloon_front < 20 {
+        b.unported.push("balloon front (7e5)");
+    }
+}
+
+/// `DrawCompositeArmorPiece` (PlayerDrawLayers.cs 40-152). The data is added first, then the glow copies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CompositeContext {
+    BackShoulder,
+    BackArm,
+    FrontArm,
+    FrontShoulder,
+    Torso,
+    BackArmAccessory,
+}
+
+fn draw_composite_armor_piece(b: &mut BodyDraw, env: &mut BodyEnv, ctx: CompositeContext, data: DrawData, body_index: i32) {
+    b.push(data.clone());
+    if b.hide_entire_player || b.hide_except_helmets {
+        return;
+    }
+    match ctx {
+        CompositeContext::BackShoulder | CompositeContext::BackArm | CompositeContext::FrontArm | CompositeContext::FrontShoulder => {
+            if packed(b.arm_glow_color) != 0 {
+                let mut item2 = data.clone();
+                item2.color = b.arm_glow_color;
+                item2.source = glow_copy_source(item2.source);
+                if body_index == 227 {
+                    let position2 = item2.position;
+                    for j in 0..2 {
+                        let vx = env.rand.next_range(-10, 10).unwrap_or(0) as f32 * 0.125f32;
+                        let vy = env.rand.next_range(-10, 10).unwrap_or(0) as f32 * 0.125f32;
+                        item2.position = [position2[0] + vx, position2[1] + vy];
+                        if j == 0 {
+                            b.push(item2.clone());
+                        }
+                    }
+                }
+                b.push(item2);
+            }
+        }
+        CompositeContext::Torso => {
+            if packed(b.body_glow_color) != 0 {
+                let mut item = data.clone();
+                item.color = b.body_glow_color;
+                item.source = glow_copy_source(item.source);
+                if body_index == 227 {
+                    let position = item.position;
+                    for i in 0..2 {
+                        let vx = env.rand.next_range(-10, 10).unwrap_or(0) as f32 * 0.125f32;
+                        let vy = env.rand.next_range(-10, 10).unwrap_or(0) as f32 * 0.125f32;
+                        item.position = [position[0] + vx, position[1] + vy];
+                        if i == 0 {
+                            b.push(item.clone());
+                        }
+                    }
+                }
+                b.push(item);
+            }
+        }
+        CompositeContext::BackArmAccessory => {}
+    }
+    if ctx == CompositeContext::FrontShoulder && b.head == 269 {
+        b.unported.push("head 269 (7e4)");
+    }
+    if ctx == CompositeContext::FrontArm && body_index == 205 {
+        // Utils.RandomInt over a seed of miscCounter / 4 (not Main.rand): four copies with jitter.
+        let immune_pure = b.immune_pure(rgba(100, 100, 100, 0), b.shadow);
+        let mut seed = (b.misc_counter / 4) as u32 as u64;
+        for _ in 0..4 {
+            let nx = random_int(&mut seed, -10, 11) as f32 * 0.2f32;
+            let ny = random_int(&mut seed, -10, 1) as f32 * 0.15f32;
+            let mut item4 = data.clone();
+            item4.source = glow_copy_source(item4.source);
+            item4.position = [item4.position[0] + nx, item4.position[1] + ny];
+            item4.color = immune_pure;
+            b.push(item4);
+        }
+    }
+    match body_index {
+        251 | 259 => b.unported.push("chicken bones or stealth glow (251, 259)"),
+        _ => {}
+    }
+    let _ = env;
+}
+
+/// `DrawPlayer_12_Skin` (PlayerDrawLayers.cs 1173).
+pub fn draw_12_skin(b: &mut BodyDraw, env: &mut BodyEnv) {
+    if b.composite.uses_composite_torso {
+        draw_12_skin_composite(b, env);
+        return;
+    }
+    if b.is_sitting {
+        b.hides_bottom_skin = true;
+    }
+    if !b.hides_top_skin {
+        b.position[1] += b.torso_offset;
+        let pos = body_origin(b, env);
+        let tex = players_tex(env, b.skin_var, 3);
+        let d = DrawData::new8(tex, pos, Some(b.body_frame), b.color_body_skin, b.body_rotation, b.body_vect, 1f32, b.player_effect);
+        b.push(d);
+        b.position[1] -= b.torso_offset;
+    }
+    if !b.hides_bottom_skin && !is_bottom_overridden(b) {
+        if b.is_sitting {
+            let tex = players_tex(env, b.skin_var, 10);
+            let color = b.color_legs;
+            let leg = b.legs;
+            draw_sitting_legs(b, env, tex, color, leg, [0f32, 0f32], true);
+            return;
+        }
+        let pos = body_origin(b, env);
+        let tex = players_tex(env, b.skin_var, 10);
+        let d = DrawData::new8(tex, pos, Some(b.leg_frame), b.color_legs, b.leg_rotation, b.body_vect, 1f32, b.player_effect);
+        b.push(d);
+    }
+}
+
+/// `DrawPlayer_12_Skin_Composite` (PlayerDrawLayers.cs 1253).
+fn draw_12_skin_composite(b: &mut BodyDraw, env: &mut BodyEnv) {
+    if !b.hides_top_skin && !b.invis {
+        let vector = composite_torso_origin(b, env);
+        let body_rotation = b.body_rotation;
+        if b.has_floating_tube {
+            // TextureAssets.Extra[105] (40 x 56 at the frame's origin); the tube colour is the player's.
+            let tex = extra_tex(env, 105);
+            let d = DrawData::new8(tex, vector, Some([0, 0, 40, 56]), b.floating_tube_color, body_rotation, b.body_vect, 1f32, b.player_effect);
+            b.push(d);
+        }
+        let tex = players_tex(env, b.skin_var, 3);
+        let d = DrawData::new8(tex, vector, Some(b.composite.comp_torso_frame), b.color_body_skin, body_rotation, b.body_vect, 1f32, b.player_effect);
+        b.push(d);
+    }
+    if !b.hides_bottom_skin && !b.invis && !is_bottom_overridden(b) {
+        if b.is_sitting {
+            let tex = players_tex(env, b.skin_var, 10);
+            let color = b.color_legs;
+            let leg = b.legs;
+            draw_sitting_legs(b, env, tex, color, leg, [0f32, 0f32], true);
+        } else {
+            let pos = body_origin(b, env);
+            let tex = players_tex(env, b.skin_var, 10);
+            let d = DrawData::new8(tex, pos, Some(b.leg_frame), b.color_legs, b.leg_rotation, b.body_vect, 1f32, b.player_effect);
+            b.push(d);
+        }
+    }
+    draw_12_skin_composite_back_arm_shirt(b, env);
+}
+
+/// `DrawPlayer_12_SkinComposite_BackArmShirt` (PlayerDrawLayers.cs 1302). The back arm, the shirt and the back shoulder
+/// armour, with the composite frames and offsets.
+fn draw_12_skin_composite_back_arm_shirt(b: &mut BodyDraw, env: &mut BodyEnv) {
+    let vector = composite_torso_origin(b, env);
+    let mut vector3 = vector;
+    let mut position = vector;
+    let mut body_vect = b.body_vect;
+    let comp_back_arm = composite_offset_back_arm(b);
+    vector3[0] += comp_back_arm[0];
+    vector3[1] += comp_back_arm[1];
+    position[0] += b.composite.back_shoulder_offset[0];
+    position[1] += b.composite.back_shoulder_offset[1];
+    body_vect[0] += comp_back_arm[0];
+    body_vect[1] += comp_back_arm[1];
+    let body_rotation = b.body_rotation;
+    let rotation = body_rotation + b.composite.composite_back_arm_rotation;
+    let mut flag = !b.invis;
+    let mut flag2 = !b.invis;
+    let flag3 = b.body > 0 && b.body < 262;
+    let flag4 = b.coat > 0 && b.coat < 262;
+    let flag5 = !b.hides_top_skin;
+    let mut flag6 = false;
+    let body_frame_back = b.composite.comp_back_arm_frame;
+    let back_shoulder_frame = b.composite.comp_back_shoulder_frame;
+    let skin_var = b.skin_var;
+    let skin_tex = |env: &BodyEnv, k: i32| players_tex(env, skin_var, k);
+    if flag3 {
+        flag &= b.missing_hand;
+        if flag2 && b.missing_arm {
+            if flag5 {
+                let t = skin_tex(env, 7);
+                let d = DrawData::new8(t, vector3, Some(body_frame_back), b.color_body_skin, rotation, body_vect, 1f32, b.player_effect);
+                b.push(d);
+            }
+            if !flag6 & flag5 {
+                let t = skin_tex(env, 5);
+                let d = DrawData::new8(t, vector3, Some(body_frame_back), b.color_body_skin, rotation, body_vect, 1f32, b.player_effect);
+                b.push(d);
+                flag6 = true;
+            }
+            flag2 = false;
+        }
+        if !b.invis || is_armor_drawn_when_invisible(b.body) {
+            let value = armor_body_composite_tex(env, b.body);
+            if !b.composite.hide_composite_shoulders {
+                let d = DrawData::new8(value.clone(), position, Some(back_shoulder_frame), b.color_armor_body, body_rotation, b.body_vect, 1f32, b.player_effect);
+                draw_composite_armor_piece(b, env, CompositeContext::BackShoulder, d, b.body);
+                if b.body == 71 {
+                    let value2 = extra_tex(env, 277);
+                    let d = DrawData::new8(value2, position, Some(back_shoulder_frame), b.color_armor_body, body_rotation, b.body_vect, 1f32, b.player_effect);
+                    draw_composite_armor_piece(b, env, CompositeContext::BackShoulder, d, b.body);
+                }
+            }
+            balloon_fronts(b);
+            let d = DrawData::new8(value.clone(), vector3, Some(body_frame_back), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect);
+            draw_composite_armor_piece(b, env, CompositeContext::BackArm, d, b.body);
+            if b.body == 71 {
+                let value3 = extra_tex(env, 277);
+                let d = DrawData::new8(value3, vector3, Some(body_frame_back), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect);
+                draw_composite_armor_piece(b, env, CompositeContext::BackArm, d, b.body);
+            }
+        }
+    }
+    if flag {
+        if flag5 {
+            if flag2 {
+                let t = skin_tex(env, 7);
+                let d = DrawData::new8(t, vector3, Some(body_frame_back), b.color_body_skin, rotation, body_vect, 1f32, b.player_effect);
+                b.push(d);
+            }
+            if !flag6 & flag5 {
+                let t = skin_tex(env, 5);
+                let d = DrawData::new8(t, vector3, Some(body_frame_back), b.color_body_skin, rotation, body_vect, 1f32, b.player_effect);
+                b.push(d);
+                flag6 = true;
+            }
+        }
+        if !flag3 {
+            let t = skin_tex(env, 8);
+            let d = DrawData::new8(t, vector3, Some(body_frame_back), b.color_under_shirt, rotation, body_vect, 1f32, b.player_effect);
+            b.push(d);
+            balloon_fronts(b);
+            let t = skin_tex(env, 13);
+            let d = DrawData::new8(t, vector3, Some(body_frame_back), b.color_shirt, rotation, body_vect, 1f32, b.player_effect);
+            b.push(d);
+        }
+    }
+    let _ = flag6;
+    if flag4 && (!b.invis || is_armor_drawn_when_invisible(b.coat)) {
+        let value4 = armor_body_composite_tex(env, b.coat);
+        if !b.composite.hide_composite_shoulders {
+            let d = DrawData::new8(value4.clone(), position, Some(back_shoulder_frame), b.color_armor_body, body_rotation, b.body_vect, 1f32, b.player_effect);
+            draw_composite_armor_piece(b, env, CompositeContext::BackShoulder, d, b.coat);
+        }
+        let d = DrawData::new8(value4, vector3, Some(body_frame_back), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect);
+        draw_composite_armor_piece(b, env, CompositeContext::BackArm, d, b.coat);
+    }
+    if b.handoff > 0 && b.handoff < 19 {
+        let value5 = acc_hands_off_composite_tex(env, b.handoff);
+        let d = DrawData::new8(value5, vector3, Some(body_frame_back), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect);
+        draw_composite_armor_piece(b, env, CompositeContext::BackArmAccessory, d, -1);
+    }
+    if b.drawing_football {
+        b.unported.push("football (projectile 861, 7e6)");
+    }
+}
+
+/// `DrawSittingLegs` (PlayerDrawLayers.cs 1585-1757): the seated legs in segments, with the leg id's offsets. `skin` is the
+/// skin's call (`legIndex == 169` takes the switch even then). The long-coat branch (`flag`) is 7e3's later part.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_sitting_legs(b: &mut BodyDraw, env: &BodyEnv, tex: Option<Tex>, color: Rgba, leg_index: i32, offset: [f32; 2], skin: bool) {
+    let dirs = [b.direction as f32, b.grav_dir];
+    let legs_offset = b.legs_offset;
+    let leg_frame_wh = [b.leg_frame[2], b.leg_frame[3]];
+    let bw_half = leg_frame_wh[0] / 2;
+    let mut vector = [
+        (b.position[0] - env.screen[0] - bw_half as f32 + (b.width / 2) as f32) as i32 as f32,
+        (b.position[1] - env.screen[1] + b.height as f32 - b.leg_frame[3] as f32 + 4f32) as i32 as f32,
+    ];
+    // `+ drawinfo.drawPlayer.legPosition + drawinfo.legVect`, in that order.
+    vector[0] += b.leg_position[0];
+    vector[1] += b.leg_position[1];
+    vector[0] += b.leg_vect[0];
+    vector[1] += b.leg_vect[1];
+    let mut leg_frame = b.leg_frame;
+    vector[1] -= 2f32;
+    vector[1] += b.seat_y;
+    vector[0] += legs_offset[0];
+    vector[1] += legs_offset[1];
+    vector[0] += offset[0];
+    vector[1] += offset[1];
+    let mut num: i32 = 2;
+    let mut num2: i32 = 42;
+    let mut num3: i32 = 2;
+    let mut num4: i32 = 2;
+    let mut num5: i32 = 0;
+    let mut num6: i32 = 0;
+    let mut num7: i32 = 0;
+    let mut num8: i32 = 0;
+    let mut num9: i32 = 0;
+    let mut flag = false;
+    let mut flag3 = false;
+    if leg_index == 169 || !skin {
+        match leg_index {
+            217 => {
+                num = 0;
+                num4 = 0;
+                num5 = 0;
+                num3 = 1;
+                num2 = 0;
+                leg_frame = b.leg_frame;
+                flag3 = true;
+            }
+            149 | 171 | 172 => {
+                num = -6;
+                num4 = 2;
+                num5 = 2;
+                num3 = 4;
+                num2 = 6;
+                leg_frame = b.leg_frame;
+                vector[1] += 6f32;
+                vector[1] -= b.seat_y;
+            }
+            169 => {
+                if skin {
+                    num = -6;
+                    num4 = 2;
+                    num5 = 2;
+                    num3 = 4;
+                    num2 = 6;
+                    leg_frame = b.leg_frame;
+                    vector[1] += 6f32;
+                } else {
+                    num = 0;
+                    num4 = 0;
+                    num5 = 0;
+                    num3 = 1;
+                    num2 = 0;
+                    leg_frame = b.leg_frame;
+                    vector[1] -= b.seat_y;
+                    flag = true;
+                }
+            }
+            238 | 239 => {
+                num = 2;
+                num4 = 2;
+                num5 = -2;
+                num2 = 42;
+                vector[1] -= b.seat_y;
+                flag = true;
+            }
+            214..=216 => {
+                num = -6;
+                num4 = 2;
+                num5 = 2;
+                num3 = 4;
+                num2 = 6;
+                leg_frame = b.leg_frame;
+                vector[1] += 6f32;
+            }
+            106 | 143 | 226 => {
+                num = 0;
+                num4 = 0;
+                num2 = 6;
+                vector[1] += 4f32;
+                leg_frame[1] = leg_frame[3] * 5;
+            }
+            222 => {
+                vector[0] -= 2f32 * dirs[0];
+            }
+            223 => {
+                vector[0] -= 2f32 * dirs[0];
+                vector[1] -= b.seat_y;
+            }
+            132 => {
+                num = -2;
+                num7 = 2;
+            }
+            193 | 194 => {
+                if b.body == 218 {
+                    num = -2;
+                    num7 = 2;
+                    vector[1] += 2f32;
+                }
+            }
+            177 | 178 | 181 | 182 | 200 | 201 | 206 => {
+                num = 0;
+                num4 = 0;
+                num5 = 0;
+                num3 = 1;
+                num2 = 0;
+                leg_frame = b.leg_frame;
+                num8 = 4;
+                num9 = 6;
+            }
+            _ => {}
+        }
+    }
+    if flag {
+        b.unported.push("long coat under sitting legs (DrawLongCoat, 7e3 later part)");
+    }
+    let dir = b.direction;
+    let mut num10 = num3;
+    while num10 >= 0 {
+        // `new Vector2(num, 2f) * new Vector2(direction, 1f)`: the y factor is 1, not gravDir.
+        let mut position = [vector[0] + (num as f32) * dirs[0], vector[1] + 2f32];
+        let mut value = leg_frame;
+        if !flag3 {
+            value[1] += num10 * 2;
+            value[1] += num2;
+            value[3] -= num2;
+            value[3] -= num10 * 2;
+            if num10 != num3 {
+                value[3] = 2;
+            }
+        }
+        position[0] += (dir * num4 * num10 + num6 * dir) as f32;
+        if num10 != 0 {
+            position[0] += (num7 * dir) as f32;
+        }
+        position[1] += num2 as f32;
+        position[1] += num5 as f32;
+        position[0] += (num8 * dir) as f32;
+        position[1] += num9 as f32;
+        let d = DrawData::new8(tex.clone(), position, Some(value), color, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+        b.push(d);
+        num10 -= 1;
+    }
+}

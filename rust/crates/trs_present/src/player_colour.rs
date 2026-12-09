@@ -56,7 +56,7 @@ pub fn color_from_vector3(v: [f32; 3]) -> Rgba {
 }
 
 /// `Color.Multiply(Color, float)`: each channel times the scale, truncated to a byte (alpha included).
-fn multiply(c: Rgba, scale: f32) -> Rgba {
+pub fn multiply(c: Rgba, scale: f32) -> Rgba {
     Rgba {
         r: (c.r as f32 * scale) as u8,
         g: (c.g as f32 * scale) as u8,

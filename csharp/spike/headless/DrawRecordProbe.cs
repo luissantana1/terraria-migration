@@ -1651,7 +1651,8 @@ internal sealed class DrawProbeGame : Main
 					+ " legsGlowColor=" + ds.legsGlowColor.PackedValue
 					+ " hasFloatingTube=" + (p.hasFloatingTube ? 1 : 0) + " drawFloatingTube=" + (ds.drawFloatingTube ? 1 : 0)
 					+ " drawingFootball=" + (p.drawingFootball ? 1 : 0) + " miscCounter=" + p.miscCounter + " dead=" + (p.dead ? 1 : 0)
-					+ " legsOffsetBits=" + FloatBitsPair(ds.legsOffset.X, ds.legsOffset.Y));
+					+ " legsOffsetBits=" + FloatBitsPair(ds.legsOffset.X, ds.legsOffset.Y)
+					+ " randSeed=" + seed);
 			}
 			catch (Exception e)
 			{
