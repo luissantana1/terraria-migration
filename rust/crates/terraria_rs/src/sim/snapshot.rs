@@ -326,6 +326,15 @@ pub struct PlayerSnap {
     pub party_up: u8,
     /// `itemFlamePos[0..7]` as (x, y).
     pub item_flame_pos: [[f32; 2]; 7],
+    // Version 18 (plan 69, 7e4-e): the face accessory layer's and Magiluminescence's inputs.
+    /// `faceMask` and `faceFlower` (the face accessory slots; 0 with none).
+    pub face_mask: i32,
+    pub face_flower: i32,
+    /// `neck` (the neck slot's item slot; -1 with none).
+    pub neck: i32,
+    /// `hasUnicornHorn` and `hasAngelHalo` (0 or 1).
+    pub has_unicorn_horn: u8,
+    pub has_angel_halo: u8,
 }
 
 /// [`PlayerSnap::draw_flags`] bits (version 13).
@@ -369,7 +378,7 @@ pub const SNAP_EVENT_MECH_QUEEN_UP: u64 = 1 << 36;
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
 /// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3). The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 17;
+pub const SNAP_VERSION: u32 = 18;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
