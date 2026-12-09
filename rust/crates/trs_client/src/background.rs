@@ -24,9 +24,12 @@ use trs_present::bg_layers::{draw_background_layers, DrawCtx, LayerEnv};
 use trs_present::bg_state::{self, BgState, BgWorld, DesertSets, Scene, Screen};
 use trs_present::bg_cloud::CloudDraw;
 use trs_present::bg_sky::{SceneArea, SkyDraws, SkyIn, SkyRun, SkySizes};
-use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, underworld_flash_overlay, SheetSizes, SurfaceEnv, SurfaceGeo, SurfaceIds};
+use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, underworld_flash_overlay, SkyCalls, SheetSizes, SurfaceEnv, SurfaceGeo, SurfaceIds};
 use trs_present::bg_world::WorldBgIds;
 use trs_present::bg_weather::{self, WxEnv, WxState, WxWorld};
+use trs_present::sky_ambience::{AmbienceServer, AmbienceWorld};
+use trs_present::sky_ambient::{spawn_on_registry, AmbientSky};
+use trs_present::sky_registry::{SkyPlayer, SkyRegistry, SkyWorld};
 use trs_present::dust::Vec2 as DustVec2;
 use crate::native_world::NativeWorld;
 use terraria_rs::sim::snapshot::{
@@ -473,6 +476,56 @@ impl BgLightEnv for WorldLight<'_> {
 }
 
 /// The background layer: the state machine, its geometry and its clock. Held by the client, ticked per client tick.
+/// Plan 69 (7f7a, D2): the client's ambient sky (`TRS_BG=1`): the registry with the `AmbientSky` bound as "Ambience", and the
+/// server's `AmbienceServer` that decides the spawns. Stand-ins until the view carries them: the local player stands at the
+/// screen centre, the wind, hard mode and the moon flags read as off, and no ambient texture sizes are loaded yet (so the
+/// ambient sprites are not drawn at their real size). This is the wiring, not a parity claim.
+struct AmbClient {
+    reg: SkyRegistry,
+    rand: UnifiedRandom,
+    server: Option<AmbienceServer>,
+}
+
+/// The ambience stream's seed (the probe's BG_AMB seed base, DrawRecordProbe.cs ProbeBgSweepAll).
+const AMB_SEED: i32 = 20263009;
+
+impl AmbClient {
+    fn new() -> Self {
+        let mut reg = SkyRegistry::new();
+        reg.bind("Ambience", Box::new(AmbientSky::new()));
+        reg.reset();
+        AmbClient { reg, rand: UnifiedRandom::new(AMB_SEED), server: None }
+    }
+}
+
+/// The local player stand-in: at the screen centre (the view carries no player list yet).
+fn centre_player(tl: [f32; 2], px: (u32, u32)) -> (SkyPlayer, [f32; 2]) {
+    let c = [tl[0] + px.0 as f32 / 2.0, tl[1] + px.1 as f32 / 2.0];
+    (SkyPlayer { active: true, position: [c[0] - 10.0, c[1] - 21.0], center: c, ..Default::default() }, c)
+}
+
+/// The server's ambience inputs of this tick (`AmbienceWorld`), from the view and the layer's world.
+fn ambient_world(v: &WorldView, world_surface: f64, max_tiles_y: i32, tl: [f32; 2], px: (u32, u32)) -> AmbienceWorld {
+    AmbienceWorld {
+        day_time: v.sky.day_time,
+        time: v.sky.time,
+        raining: v.sky.cloud_alpha > 0.0,
+        eclipse: v.sky.eclipse,
+        blood_moon: v.sky.blood_moon,
+        pumpkin_moon: false,
+        snow_moon: false,
+        hard_mode: false,
+        happy_windy_day: false,
+        too_windy_for_butterflies: false,
+        butterfly_chance: 0,
+        tenth_anniversary_world: false,
+        underworld_layer: max_tiles_y - 200,
+        world_surface,
+        day_rate: 1,
+        players: vec![centre_player(tl, px).0],
+    }
+}
+
 pub struct Background {
     /// The state the sweep records (styles, alphas, offsets, the forest animation counters).
     pub state: BgState,
@@ -489,6 +542,8 @@ pub struct Background {
     sky: SkyRun,
     sky_sizes: SkySizes,
     sky_draws: SkyDraws,
+    /// Plan 69 (7f7a, D2): the ambient sky (`TRS_BG=1`); `None` when the layer is off.
+    amb: Option<AmbClient>,
     cloud_draws: Vec<CloudDraw>,
     accumulator: f64,
     /// Ticks run so far.
@@ -522,6 +577,7 @@ impl Background {
         eprintln!("[client] background on (TRS_BG=1): {} sheet sizes, {missing} missing; the sprite draws are on (7f3, 7f4a)", sizes.width.len());
         let mut bg = Self::new(sizes, BgInputs::default()).with_missing(missing).with_underworld(uw);
         bg.sky_sizes = load_sky_sizes();
+        bg.amb = Some(AmbClient::new());
         Some(bg)
     }
 
@@ -539,6 +595,7 @@ impl Background {
             missing_sheets: 0,
             rand: UnifiedRandom::new(RAND_SEED),
             sky: SkyRun::for_world(STAR_SEED, CLOUD_SEED),
+            amb: None,
             sky_sizes: SkySizes::default(),
             sky_draws: SkyDraws::default(),
             cloud_draws: Vec::new(),
@@ -666,7 +723,39 @@ impl Background {
         self.draws.clear();
         // DrawBG: the surface draws first (DrawSurfaceBG), then DrawUnderworldBackground (its screen test is inside).
         self.cloud_draws.clear();
-        self.surface_unported = draw_surface_bg(&self.state, &mut self.geo, &env, &i.ids, &mut self.rand, &mut None, &mut self.draws, &self.sky.clouds, &mut self.cloud_draws);
+        // Plan 69 (7f7a, D2): the ambient sky (TRS_BG=1). The server's spawns (AmbienceServer), then this tick's sky update, then the
+        // sky calls of the surface and the underworld: their markers draw into the list in vanilla's order.
+        let (_, centre) = centre_player(tl, px);
+        let amb_world = ambient_world(v, w.world_surface as f64, w.max_tiles_y, tl, px);
+        let amb_sky = SkyWorld {
+            players: amb_world.players.clone(),
+            max_screen: [px.0 as f32, px.1 as f32],
+            camera_center: centre,
+            camera_unscaled: tl,
+            day_time: amb_world.day_time,
+            eclipse: amb_world.eclipse,
+            raining: amb_world.raining,
+            blood_moon: amb_world.blood_moon,
+            world_surface: amb_world.world_surface,
+            underworld_layer: amb_world.underworld_layer,
+            game_menu: i.game_menu,
+            remix_world: i.remix_world,
+            day_rate: 1,
+            atmo: v.sky.atmo,
+            color_of_the_skies: v.sky_color,
+            bg_alpha_front_layer: self.state.alpha_front_layer,
+            ..Default::default()
+        };
+        if let Some(a) = self.amb.as_mut() {
+            let server = a.server.get_or_insert_with(|| AmbienceServer::new(&amb_world, &mut a.rand));
+            for sp in server.update(&amb_world, &mut a.rand) {
+                // A spawn the registry cannot run (its effects missing) is dropped, as the sky's own check drops it.
+                let _ = spawn_on_registry(&mut a.reg, "Ambience", &amb_sky, sp.player, sp.ty, sp.seed);
+            }
+            a.reg.update(&amb_sky);
+        }
+        let mut amb_calls: Option<SkyCalls> = self.amb.as_mut().map(|a| SkyCalls { reg: &mut a.reg, w: &amb_sky });
+        self.surface_unported = draw_surface_bg(&self.state, &mut self.geo, &env, &i.ids, &mut self.rand, &mut amb_calls, &mut self.draws, &self.sky.clouds, &mut self.cloud_draws);
         bg_state::draw_background_state(&mut self.state, &w, &scene, &screen, shimmer);
         // DrawBG calls DrawUnderworldBackground (its screen test is inside), before DrawBackground.
         let uw = UnderworldEnv {
@@ -681,7 +770,7 @@ impl Background {
             global_time_hourly: ((self.ticks as f64 / TICKS_PER_SECOND) % 3600.0) as f32,
             zoom: 1.0,
         };
-        bg_draw::draw_underworld_background(&uw, &mut None, &mut self.draws);
+        bg_draw::draw_underworld_background(&uw, &mut amb_calls, &mut self.draws);
         // DrawSurfaceBG_DrawChangeOverlay(12) closes DrawUnderworldBackground (7f4b; flash 0 on the client until its flash exists).
         underworld_flash_overlay(&env, &mut self.draws);
         // Lighting.GlobalBrightness during the layers: the first-line value (DrawBackground 53935-53936).

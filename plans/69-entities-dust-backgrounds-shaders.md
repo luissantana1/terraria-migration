@@ -5007,7 +5007,7 @@ the sprite parts and lists the shader parts.
 | 7f4b | **7f4b done** ("7f4b status", 2026-12-08). **Surface, part 2.** The biome surfaces: mushroom, crimson, corruption, hallow, snow, jungle, desert, good/evil desert, ocean and the rest | ~1.1k | ~1.1k | as 7f3, every surface style |
 | 7f5 | **Sun, moon, stars and clouds.** `DrawSunAndMoon`, `DrawStarsInBackground`, `Star.cs` (the stars' twinkle and falling stars), `Cloud.cs` and the cloud update | ~1.1k | ~1.2k | as 7f3, the day/night sweep; star and cloud state per tick. **Done 2026-12-08** (sky gate 600/600 on every scope; the cloud sprites are 7g1) |
 | 7f6 | **Weather.** `Rain.cs` and `DrawRain`, snow and blizzard visuals, the ambience (`GameContent/Ambience`). **Done 2026-12-09** (weather probe 33/33 on make, dust, draw and rain; the 7f1-7f5 gates unchanged; "7f6 status") | ~0.7k | ~0.7k | as 7f3, rain/snow states |
-| 7f7a | **Sky framework and the ambient sky.** `SkyManager`, `Filters`, `Overlays` as a **registry mods can add to** (§10 rule 4); `AmbientSky` (birds, butterflies, meteors, slimes, the other ambient entities) | ~2.3k | ~2.4k | as 7f3; the registry API documented. **Parts A-C done 2026-12-09** (registry commit 576480d; `sky_ambient.rs` AmbientSky, `sky_ambience.rs` AmbienceServer, AMB sweep 72/72; "7f7a status"). Part D (sky markers in the BG draws, client `TRS_BG=1`) open: "Handoff (after 7f7a)" |
+| 7f7a | **Sky framework and the ambient sky.** `SkyManager`, `Filters`, `Overlays` as a **registry mods can add to** (§10 rule 4); `AmbientSky` (birds, butterflies, meteors, slimes, the other ambient entities) | ~2.3k | ~2.4k | as 7f3; the registry API documented. **Parts A-C done 2026-12-09** (registry commit 576480d; `sky_ambient.rs` AmbientSky, `sky_ambience.rs` AmbienceServer, AMB sweep 72/72; "7f7a status"). Parts A-D done 2026-12-09: the sky markers (D1, 76427ca), the BG_AMB flag-on gate (D1b, d174556), the client `TRS_BG=1` wiring (D2); **7f7a is closed**, the client stand-ins are listed in "7f7a status (D2)" |
 | 7f7b | **The event and boss skies.** Aurora, blizzard, lantern, Martian, Moon Lord, nebula, party, sandstorm, slime, solar, stardust, vortex: their sprite parts (shader passes listed for 7g) | ~2.7k | ~2.7k | as 7f3, a state per sky |
 | 7f8 | **Close-out.** `OldDrawBackground` (the backgrounds-off setting) and the credits-roll sky — or move them to the UI step (step 8): the user's call when 7f8 comes; the leftovers listed for 7g; the final Handoff | ~2.7k (if both) | 0-2.7k | sweep numbers; leftovers with reasons |
 
@@ -6049,9 +6049,17 @@ Two findings, both recorded in the code: (1) `DrawRecorder` files a draw by its 
 
 Also in D1b: `trs_client` did not build at HEAD (`Sheet::Ambient` had no arm); fixed.
 
+## 7f7a status (D2): the client `TRS_BG=1` wiring
+
+`rust/crates/trs_client/src/background.rs`: under `TRS_BG=1` the layer has an `AmbClient` (the registry with `AmbientSky` bound as "Ambience", the `AmbienceServer` created on the first tick, the seed `20263009`). Each tick, before the surface: the server's spawns (`spawn_on_registry`), then the registry update, then the surface and underworld draws with `SkyCalls` (their markers draw into the list in order). Flag off: `amb` is `None`, so the calls are the sky-less ones.
+
+Checks: flag-off `world_snapshot` at 2145,274 960x540 12:00 is cmp-equal to `reports/tmp-7c/ws/base.png` (run before and after the commits); flag-on (`TRS_BG=1`) smoke at 12:00 and 00:00 exits 0 with no panic or validation error (no visual claim); `cargo test --release` for `trs_present` 231, `trs_client` 33, `trs_world` 50, all pass.
+
+**Stand-ins still open (the client does not carry these yet; they are not parity):** the local player stands at the screen centre (no player list in the view); the wind, hard mode, pumpkin/snow moon and happy-windy-day read as off; the butterfly chance is 0; the ocean line is 0; the ambient texture sizes are not loaded on the client (the ambient sprites are drawn at 0 size). A later sub-step needs the view to carry these, and the BG_AMB gate on the client side (a visual check is the user's quiet-machine validation).
+
 ## Handoff (after 7f7a)
 
-Part D is the open work of 7f7a. It is not done, and it is not claimed PASS.
+7f7a is closed (parts A-D; see "7f7a status (D2)" for the client stand-ins that remain open and are not claimed as parity).
 1. The sky markers: vanilla calls `SkyManager.Instance.DrawToDepth` or `DrawRemainingDepth` 36 times (Main.cs lines 53790,
    53886 in `DrawBackground`; 60739-62804 in `DrawSurfaceBG` and the underworld). Each call must become a
    `SkyRegistry::draw_to_depth` or `draw_remaining_depth` at the same point of `bg_surface::draw_surface_bg` and
