@@ -5008,7 +5008,7 @@ the sprite parts and lists the shader parts.
 | 7f5 | **Sun, moon, stars and clouds.** `DrawSunAndMoon`, `DrawStarsInBackground`, `Star.cs` (the stars' twinkle and falling stars), `Cloud.cs` and the cloud update | ~1.1k | ~1.2k | as 7f3, the day/night sweep; star and cloud state per tick. **Done 2026-12-08** (sky gate 600/600 on every scope; the cloud sprites are 7g1) |
 | 7f6 | **Weather.** `Rain.cs` and `DrawRain`, snow and blizzard visuals, the ambience (`GameContent/Ambience`). **Done 2026-12-09** (weather probe 33/33 on make, dust, draw and rain; the 7f1-7f5 gates unchanged; "7f6 status") | ~0.7k | ~0.7k | as 7f3, rain/snow states |
 | 7f7a | **Sky framework and the ambient sky.** `SkyManager`, `Filters`, `Overlays` as a **registry mods can add to** (§10 rule 4); `AmbientSky` (birds, butterflies, meteors, slimes, the other ambient entities) | ~2.3k | ~2.4k | as 7f3; the registry API documented. **Parts A-C done 2026-12-09** (registry commit 576480d; `sky_ambient.rs` AmbientSky, `sky_ambience.rs` AmbienceServer, AMB sweep 72/72; "7f7a status"). Parts A-D done 2026-12-09: the sky markers (D1, 76427ca), the BG_AMB flag-on gate (D1b, d174556), the client `TRS_BG=1` wiring (D2); **7f7a is closed**, the client stand-ins are listed in "7f7a status (D2)" |
-| 7f7b | **The event and boss skies.** Aurora, blizzard, lantern, Martian, Moon Lord, nebula, party, sandstorm, slime, solar, stardust, vortex: their sprite parts (shader passes listed for 7g) | ~2.7k | ~2.7k | as 7f3, a state per sky |
+| 7f7b | **The event and boss skies.** Aurora, blizzard, lantern, Martian, Moon Lord, nebula, party, sandstorm, slime, solar, stardust, vortex: their sprite parts (shader passes listed for 7g) | ~2.7k | ~2.7k | as 7f3, a state per sky **Done 2026-12-09** (event sweep 64/68 states, 10880/10880 ticks; the four Aurora states are not verified: the vanilla draw throws headless, and the vertex strip is 7g5; "7f7b status") |
 | 7f8 | **Close-out.** `OldDrawBackground` (the backgrounds-off setting) and the credits-roll sky — or move them to the UI step (step 8): the user's call when 7f8 comes; the leftovers listed for 7g; the final Handoff | ~2.7k (if both) | 0-2.7k | sweep numbers; leftovers with reasons |
 
 Order notes: 7f1 and 7f2 first. 7f3-7f7 can swap order; 7f4a before 7f4b. 7f needs no entities, so it can run before or between
@@ -6074,3 +6074,33 @@ Checks: flag-off `world_snapshot` at 2145,274 960x540 12:00 is cmp-equal to `rep
    claim; the visual check is the user's quiet-machine validation).
 5. `cargo test --release -q -p trs_present -p trs_client -p trs_world`; the plan entries above updated; a commit with explicit
    paths.
+
+## 7f7b status (2026-12-09): the event and boss skies
+
+The sprite parts of the twelve event and boss skies in `GameContent/Skies/` are in `trs_present`: `sky_events.rs` (Aurora state only, Blizzard, Sandstorm, Moon Lord, Nebula, Solar, Stardust, Vortex) and `sky_events_drift.rs` (Lantern, Martian, Party, Slime). Each is a literal port of its vanilla class (the fields, `Update`, `Draw` and the depth bands). The registry gained `CustomSky::activate_with` and `SkyRegistry::activate_with` (the event skies read the world at activation: the meteors, stars, bolts, pillars, lanterns, balloons, slimes and UFOs), `as_any_mut` for the checker, and `SkyWorld` gained the window size (`screen_width`/`screen_height`, `Main.screenWidth`/`Height`) and the event inputs.
+
+Probe: `csharp/spike/headless/DrawRecordProbe.cs` `ProbeEventSweep` (`EVT_SWEEP=1`, after the AMB phase): 17 names (the 12 skies and the five Monolith names: the Moon Lord player variant and the Nebula, Solar, Stardust and Vortex Monolith variants) x 4 variants, 68 states, 160 ticks, the `[evt-*]` lines. The rewriter (`tools/rewriter`, `draw-record`) now also rewrites the eleven sky files that draw sprites (Aurora has none: its draw is the vertex strip); 26 sites in 11 files, 0 manual. Runs `e1` and `e2` are byte-identical (`reports/tmp-7c/bin/run-evt-probe.sh`).
+
+Checker: `rust/crates/trs_present/examples/evt_sweep_check.rs`. Result: event sky states PASS 64/68, ticks PASS 10880/10880, fields checked 62720, fields not modelled 0. Per sky: Blizzard, Lantern, Martian, Moon Lord and its Monolith (8/8), Nebula (8/8), Party, Sandstorm, Slime, Solar (8/8), Stardust (8/8), Vortex (8/8) all PASS. The four failing states are Aurora v0-v3: the vanilla draw throws in the headless probe (`KeyNotFoundException 'Aurora'`, 160 throws per state, the filter is not loaded), and its draw is the vertex-strip pass (7g5), not ported. The state is compared and matches; the draw is not verified.
+
+Bugs found by the sweep and fixed (the port, not the probe):
+1. `Color(Vector4)` truncates each channel (`(byte)(c * 255)`); the port rounded half to even. Checked on MoonLord and Solar (185.68 gives vanilla 185; 100.98 gives 100). `color_from_vec4` is used only by the event skies.
+2. The event skies read `Main.screenWidth/screenHeight` (800x600 headless); the port used `max_screen` (`maxScreenW/H`, the ambient sky's value). `SkyWorld` now carries the window size; the probe logs `scrW`/`scrH`.
+3. The sky code reads `Main.screenPosition`; the checker fed `Main.Camera.UnscaledPosition`. The checker now reads the probe's `sp` (`[evt-camp]`).
+4. `Array.Sort` is an unstable introsort in .NET, and the stars (2,000, many equal depths) and the other sorted arrays depend on its tie order. `sky_events.rs` `net_sort` is a port of `ArraySortHelper` (quicksort, insertion sort at 16, heapsort past the depth limit); Solar, Nebula, Stardust and Martian use it.
+5. `sky_events_drift.rs` Lantern/Martian/Party/Slime and the Monolith names checked against the probe with no further change.
+
+Gates (all run after the changes above): flag-off BG draw sweep `p21` (`bg_sweep_check --port`): port 600/600, draw 360/360, surface 600/600, sky checks 600/600 each; the draw record is byte-equal to `p20`. BG_AMB flag on `amb3`: spawn mismatches 0, tick active 24000/24000. Ambient `amb_sweep_check` on `a4`: 72/72. Weather `bg_weather_check` on `w2`: 33/33. `world_snapshot` flag off (2145,274 960x540 12:00): cmp-equal to `reports/tmp-7c/ws/base.png`. Flag on (`TRS_BG=1`) at 12:00 and 00:00: exit 0, no panic (smoke; no visual claim). `cargo test --release -q -p trs_present -p trs_client -p trs_world`: 231, 33, 50 pass. The results are also in `tools/bg-sweep-status.json` under `7f7b_events`.
+
+Client (`rust/crates/trs_client/src/background.rs`, under `TRS_BG=1` next to `AmbClient`): the seventeen event names are bound in the same registry under their vanilla names, and `Sheet::Event` has its to_sprites arm. The ambient world now sets the window size. Stand-ins, not parity: nothing activates the event skies (the view carries no event state), their texture sizes are not loaded, and their random streams are seeded at construction.
+
+Not ported or not verified: Aurora's vertex-strip pass and its draw (7g5); CreditsRollSky (7f8). Vanilla `PartySky.Opacity` is never set, so `PartySky` returns at its opacity check and never draws; the port keeps the early return (literal). The `net_sort` helper is available for the other sorts of the port, which have not been audited.
+
+## Handoff (after 7f7b)
+
+1. Aurora: the vertex-strip pass (`DrawAuroraSky`, AuroraSky.cs 58-66 and 401) needs the 7g5 shader path. Its draw is unverified until then, and the headless probe needs the Aurora filter loaded (or a probe path that records the strip), or the state alone is the gate.
+2. The client: the event triggers (the server's event state in the view: the Solar and Vortex eclipses, the Blood Moon and the Moon Lord, the Martian, the Lantern night, the Party, the boss skies) decide `activate_with`, the same as `AmbienceServer` does for the ambient sky. The event sky textures need sizes on the client (`Sizes` is empty now), and their RNG seeds come from the view's stream, not the constructor.
+3. The `net_sort` helper: audit the other `Array.Sort`/`List.Sort` uses in the ports the same way (the tie order is part of the draw order).
+4. The truncation of `Color(Vector4)` (fix 1 above) should be checked against any other `Color(Vector4)` in the ports that the sweeps do not yet cover.
+5. CreditsRollSky stays with 7f8; the shader passes stay with 7g.
+

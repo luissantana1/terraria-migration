@@ -6228,5 +6228,55 @@
    "Eyeball spawned the EOS texture set (eoc_kind(Kind::Eoc) took the EOS branch); vanilla Eyeball is a plain EOCSkyEntity (EOC texture, 3 rows)",
    "Group entities (Bats, Seagulls, Gastropods, SlimeBalloons, Hellbats) drew their constructor's random values again in CreateGroup: FastRandom is a struct, so `new XGroupSkyEntity(player, random)` advances a copy and the caller's stream does not move; the port now runs each member constructor on a copy"
   ]
+ },
+ "7f7b_events": {
+  "step": "7f7b (the event and boss skies: Aurora, Blizzard, Lantern, Martian, Moon Lord, Nebula, Party, Sandstorm, Slime, Solar, Stardust, Vortex; the Monolith names are the same classes)",
+  "date": "2026-12-09",
+  "probe": "csharp/spike/headless/DrawRecordProbe.cs ProbeEventSweep (EVT_SWEEP=1, run by reports/tmp-7c/bin/run-evt-probe.sh; run folder reports/tmp-7c/probe-bg). 17 names x 4 variants = 68 states, 160 ticks each; [evt-in], [evt-camp], [evt-size], [evt-st], [evt-arr], [evt-e] (full ticks), [evt-draw], [evt-throw] lines",
+  "runs": {
+   "E1": "e1",
+   "E2": "e2",
+   "note": "e1 and e2 sweep logs are byte-identical (cmp)"
+  },
+  "checker": "rust/crates/trs_present/examples/evt_sweep_check.rs (evt_sweep_check <evt-sweep log> --list N)",
+  "states": 68,
+  "ticks_per_state": 160,
+  "ticks": 10880,
+  "states_pass": 64,
+  "ticks_pass": 10880,
+  "fields_checked": 62720,
+  "fields_not_modelled": 0,
+  "per_sky": {
+   "Aurora": "state PASS 4/4 (the vanilla draw throws at its shader filter in the headless probe, 160 throws per state: the shader pass, 7g5, is not ported; the draw is not verified)",
+   "Blizzard": "PASS 4/4",
+   "Lantern": "PASS 4/4",
+   "Martian": "PASS 4/4",
+   "MoonLord (and Monolith)": "PASS 8/8",
+   "Nebula (and Monolith)": "PASS 8/8",
+   "Party": "PASS 4/4",
+   "Sandstorm": "PASS 4/4",
+   "Slime": "PASS 4/4",
+   "Solar (and Monolith)": "PASS 8/8",
+   "Stardust (and Monolith)": "PASS 8/8",
+   "Vortex (and Monolith)": "PASS 8/8"
+  },
+  "gates_7f7b": {
+   "bg_sweep_check --port (flag off, p21)": "port 600/600, draw 360/360, surface 600/600, sky 600/600 each; draw records byte-equal to p20",
+   "BG_AMB flag on (amb3)": "spawn active mismatches 0; tick active PASS 24000 FAIL 0; port 600/600, surface 600/600, draw 360/360",
+   "amb_sweep_check (a4)": "ambient sky states PASS 72/72",
+   "bg_weather_check (w2)": "weather 33/33 (dust, draw, rain, all)",
+   "world_snapshot flag off": "cmp-equal to reports/tmp-7c/ws/base.png (2145,274 960x540 12:00)",
+   "world_snapshot flag on TRS_BG=1": "12:00 and 00:00 exit 0, no panic (smoke, no visual claim)",
+   "cargo test --release": "trs_present 231, trs_client 33, trs_world 50 (all pass)"
+  },
+  "not_ported": [
+   "Aurora: the vertex-strip shader pass (7g5); its draw throws in the headless probe (the Aurora filter is not loaded), so the draw is not verified",
+   "CreditsRollSky (7f8)"
+  ],
+  "client_stand_ins": [
+   "the event skies are bound under their vanilla names but nothing activates them (the view carries no event state)",
+   "their texture sizes are not loaded (Sizes empty)",
+   "the sky's random streams are seeded at construction, not from the view"
+  ]
  }
 }
