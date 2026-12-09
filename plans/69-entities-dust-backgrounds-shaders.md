@@ -6731,3 +6731,11 @@ Cut adjustments: none from the vanilla code yet; slice 7e4-d is split into d0 (t
 - Tests: trs_present 262, trs_client 50, trs_world 35 passing.
 - Client: with TRS_PLAYERS=1 the body draw now includes the 21_Head face quads only (no hair, armour or special heads), so the head is incomplete in that mode. The flag-off path is unchanged.
 - Next (7e4-b): the hair and armour chain of 21_Head (fullHair, hatHair, no-helmet hair front with PreventHairDraw, generic armour and glow masks), then the special heads.
+
+## 7e4-b status (2026-12-09)
+
+- Ported: the hair chain of DrawPlayer_21_Head for non-mount states (commit 905da5d): full-hair hair, hat hair (Player_HairAlt), the no-helmet hair (head -1, 0 or 28; PreventHairDraw faces 2, 3, 4, 19 hide it), in hairFrontFrame with the floored origin, headPosition, headVect, the flip row offset and hairOffset.
+- Not ported (declared unported): the full-hair armour (7e4-c), the special-head chain (270, 282, 14, 56, 114, 158, 69, 180, 259; 7e4-c), the armour and glows, and the mount-state face and hair (v16).
+- Checker: a partial layer compares its sub-draws separately: face (is_face_tex) and hair (is_hair_tex). Counts: draw set 617/617 PASS; body 0 PASS, 0 FAIL, 617 NC (every state still has unported 21_Head quads). 21_Head face 2348/2432 (unchanged; the 84 are mount states). 21_Head hair 405/420: the 14 mount-state hair quads and head 259's special hair are not comparable.
+- Tests: trs_present 262, trs_client 50, trs_world 35 passing.
+- Next (7e4-c): the full-hair armour, the special-head chain (270, 282, the flag heads, 259), the generic armour with its glow masks, then the special heads of the later branches (205, 214, 137, 288, 292, 109, 211, TV 309, 273).
