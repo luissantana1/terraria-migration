@@ -6664,3 +6664,17 @@ path); (2) a probe state with a shoe equipped, to verify `14_Shoes`; (3) a probe
 **Open for 7e3:** (1) a headless check of `body_quads` (the snapshot rows) against the record, per quad; (2) the window check of the client body draw (quiet machine); (3) the mount-54 states, with 7e6. The head 269 and head-only glows are 7e4.
 
 **Next:** 7e4 (head, 269 included), then 7e5 (BalloonFronts, wings, accessories), 7e6 (mount 54 and the held item, which also closes the 5 states), 7e7 (overlays).
+
+## 7e4 status (2026-12-09)
+
+- Done: DrawPlayer_01_BackHair (commit 6777998): 52 of 52 quads equal the record. Hair settings (GetHairSettings), GetHairDrawOffset, and the Player_Hair / Player_HairAlt sheet indices (+1) are ported.
+- Probe: 299 head states added (`head1`..`head299`, one per head slot an item provides), appended after longBodySit. The `[draw-body]` line gains headPositionBits, headRotationBits, eyeFrame, yoraiz0rDarkness. Vanilla runs w1 and w2: byte-identical (618 states, 617 draw sets, 1 throw).
+- Checker on the new record: states 617/617 draw-set PASS; body 611 PASS, 0 FAIL, 6 not comparable. The original 318 labels still give 313 PASS, 5 NC (mount-54, 7e6). The head states give 298 PASS and 1 NC (head270, needs head 269 front shoulder, 7e4).
+- Not done: DrawPlayer_21_Head (generic head armour, hair front, special heads, TheFace and eyelid), 22_FaceAcc, Chippy's headband, Magiluminescence (21_1), 01_3_BackHead, head 269 front shoulder, the head glows, PlayerDrawHeadLayers / PlayerDrawHeadSet.
+- Blocker for the face and head layers: the snapshot has no headPosition, headRotation, eyeHelper.EyeFrameToShow or yoraiz0rDarkness. These need a snapshot version bump (v14 to v15) before the client can feed them. Not started; this is the next sub-step to decide.
+
+## Handoff (after 7e4 part 1)
+
+- Commit 6777998 (back hair). Probe source change is committed with this status line.
+- Next: decide the snapshot v15 bump (headPosition, headRotation, eye frame, darkness), then port DrawPlayer_01_3_BackHead, then 21_Head generic path, then TheFace and the eyelid. Stop after each sub-step as the big-steps rule requires.
+- Commands: `tools/build-draw-probe.sh`; `reports/tmp-7c/bin/run-player-probe.sh w1` and `w2`; `cargo run --release -p trs_present --example player_drawset_check -- <sweep.log> <check.json> <record.jsonl>`.

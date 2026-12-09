@@ -1470,6 +1470,18 @@ internal sealed class DrawProbeGame : Main
 		states.Add(new KeyValuePair<string, Action<Player>>("backCoat", p => { p.coat = 251; }));
 		states.Add(new KeyValuePair<string, Action<Player>>("shoeSit", p => { p.shoe = 3; p.sitting.isSitting = true; p.sitting.sittingIndex = 1; p.sitting.offsetForSeat = new Vector2(2f, 4f); }));
 		states.Add(new KeyValuePair<string, Action<Player>>("longBodySit", p => { p.body = 200; p.sitting.isSitting = true; p.sitting.sittingIndex = 1; p.sitting.offsetForSeat = new Vector2(2f, 4f); }));
+		// Plan 69 (7e4), appended after longBodySit (labels and seeds of the states above are unchanged): one state per head id
+		// that an item provides (the helmet's headSlot + 1, so a head id h is the item with headSlot h - 1), for the head layer
+		// (21: the special heads, the hair under hats and the full hair). The head ids the sweep lacked are added here.
+		for (int hid = 1; hid < 300; hid++)
+		{
+			int hh = hid;
+			states.Add(new KeyValuePair<string, Action<Player>>("head" + hh, p =>
+			{
+				Item helm = ContentSamples.ItemsByType.Values.FirstOrDefault(i => i.headSlot == hh - 1);
+				if (helm != null) { p.armor[0].SetDefaults(helm.type); }
+			}));
+		}
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
@@ -1669,7 +1681,11 @@ internal sealed class DrawProbeGame : Main
 					+ " hasFloatingTube=" + (p.hasFloatingTube ? 1 : 0) + " drawFloatingTube=" + (ds.drawFloatingTube ? 1 : 0)
 					+ " drawingFootball=" + (p.drawingFootball ? 1 : 0) + " miscCounter=" + p.miscCounter + " dead=" + (p.dead ? 1 : 0)
 					+ " legsOffsetBits=" + FloatBitsPair(ds.legsOffset.X, ds.legsOffset.Y)
-					+ " randSeed=" + seed);
+					+ " randSeed=" + seed
+					+ " headPositionBits=" + FloatBitsPair(p.headPosition.X, p.headPosition.Y)
+					+ " headRotationBits=" + BitConverter.SingleToInt32Bits(p.headRotation).ToString("x8", ic)
+					+ " eyeFrame=" + p.eyeHelper.EyeFrameToShow
+					+ " yoraiz0rDarkness=" + (p.yoraiz0rDarkness ? 1 : 0));
 			}
 			catch (Exception e)
 			{
