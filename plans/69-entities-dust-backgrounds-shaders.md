@@ -6774,3 +6774,11 @@ Cut adjustments: none from the vanilla code yet; slice 7e4-d is split into d0 (t
 - Counts (w1 records, 617 states): draw set 617/617; body 0 PASS, 617 NC. 21_Head face 2432/2432; hair 420/420; armour 329/336 (was 319); glow 15/26 (was 13); 01_3 6/6; 28 4855/4867; other body layers unchanged.
 - Still unported: the remaining armour and glow mismatches are heads 109, 137, 205, 211, 214, 241 (random glow 273), 272 (TV glow 309), 285, 288, 292 (Luna glow), and the rest. Head 205 hats and the other special heads come after this slice.
 - Tests: trs_present 262, trs_client 50, trs_world 35 passing.
+
+## 7e4-d3 status (2026-12-09)
+
+- Ported (rust/crates/trs_present/src/player_head.rs): 205 (the Extra[77] overlay, colorHead, full body frame), 109 (the Extra[276] overlay in the armour colour), 292 (the Extra[300] overlay in the skin colour), 288 without a mount (the generic armour only; the mount-54 eyelid stays 7e6), 211 (four GlowMask[241] sparks from Utils.RandomInt seeded with miscCounter / 4 + 100: RandomNext and RandomInt ported from Utils.cs 2415-2451).
+- Not ported, listed: 214 (the lerped glow Extra[90]: the stealth colour and Color.Lerp rounding are not verified); 137 (jack-o-lantern flames need itemFlamePos, which is not in the snapshot; plus the babyBird chain); the Luna glow of 292 (GetLunaGlowColor needs hideEntirePlayer and WrappedLerp/Remap); the glow chains of 240 (random 273), 271 (TV 309) and 284 (chicken bones 365). Those last four glows are the rest of the mismatches (HAIRCOUNT head241, head272, head285, head293), not this slice's branches.
+- Counts (w1 records, 617 states): draw set 617/617; body 0 PASS, 617 NC. 21_Head armour 336/336 (was 329); glow 21/26 (was 15); face 2432/2432; hair 420/420; 01_3 6/6; 28 4855/4867.
+- Probe not changed this slice: the records and log are the d2 run.
+- Tests: trs_present 262, trs_client 50, trs_world 35 passing.

@@ -372,7 +372,9 @@ fn head_glow(b: &BodyDraw) -> Result<Option<(i32, Rgba)>, &'static str> {
 }
 
 /// Heads of the generic armour branch that draw more than the armour and the glow: not ported (7e4-c's declared rest).
-const GENERIC_UNPORTED_HEADS: &[i32] = &[211, 205, 214, 137, 288, 292, 109];
+/// Heads whose generic armour is drawn but whose extra quads are not ported yet (214: the lerped glow, its stealth colour;
+/// 137: the jack-o-lantern flames, which need `itemFlamePos`, and the babyBird chain).
+const GENERIC_UNPORTED_HEADS: &[i32] = &[214, 137];
 
 /// The armour sub-draws of `DrawPlayer_21_Head` (PlayerDrawLayers.cs 2110-2330): the full-hair armour (line 2116), and the
 /// plain helmet (the generic branch: `head > 0`, not 28, not in the special chain) with its glow mask (the head glow switch).
@@ -478,10 +480,6 @@ fn draw_armour(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2], 
     if !generic {
         return;
     }
-    if GENERIC_UNPORTED_HEADS.contains(&b.head) {
-        b.unported.push("21_Head generic head with extra draws (7e4-c declared rest)");
-        return;
-    }
     if b.invis && (b.head == 38 || b.head == 39) {
         return;
     }
@@ -490,6 +488,17 @@ fn draw_armour(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2], 
     let hv2 = if b.grav_dir == 1f32 { hv } else { [hv[0], hv[1] - 4f32] };
     let t = named_tex(env, &tex_name);
     b.push(DrawData::new8(t, p, Some(bf5), armour_col, b.head_rotation, hv2, 1.0, b.player_effect));
+    if b.head == 292 {
+        // The skin-coloured overlay Extra[300] (colorHead, or the display doll's skin).
+        let skin_col = if b.display_doll { b.color_display_doll_skin } else { b.color_head };
+        let t = named_tex(env, "Images/Extra_300");
+        b.push(DrawData::new8(t, p, Some(bf5), skin_col, b.head_rotation, hv2, 1.0, b.player_effect));
+    }
+    if b.head == 109 {
+        // The overlay Extra[276], in the armour colour.
+        let t = named_tex(env, "Images/Extra_276");
+        b.push(DrawData::new8(t, p, Some(bf5), armour_col, b.head_rotation, hv2, 1.0, b.player_effect));
+    }
     match head_glow(b) {
         Err(reason) => b.unported.push(reason),
         Ok(None) => {}
@@ -498,6 +507,53 @@ fn draw_armour(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2], 
             b.push(DrawData::new8(t, p, Some(bf5), colour, b.head_rotation, hv2, 1.0, b.player_effect));
         }
     }
+    if b.head == 211 {
+        // Four glow sparks of GlowMask[241], positioned by a seeded RandomInt (seed = miscCounter / 4 + 100).
+        let mut seed = (b.misc_counter / 4 + 100) as i64 as u64;
+        for _ in 0..4 {
+            let x3 = rand_int_range(&mut seed, -10, 11) as f32 * 0.2f32;
+            let y = rand_int_range(&mut seed, -14, 1) as f32 * 0.15f32;
+            let q = [p[0] + x3, p[1] + y];
+            let t = named_tex(env, "Images/Glow_241");
+            b.push(DrawData::new8(t, q, Some(bf), Rgba { r: 100, g: 100, b: 100, a: 0 }, b.head_rotation, hv, 1.0, b.player_effect));
+        }
+    }
+    if b.head == 205 {
+        // The overlay Extra[77] (colorHead, the full body frame).
+        let t = named_tex(env, "Images/Extra_77");
+        b.push(DrawData::new8(t, p, Some(bf), b.color_head, b.head_rotation, hv, 1.0, b.player_effect));
+    }
+    if b.head == 214 {
+        b.unported.push("21_Head 214 lerped glow (Extra[90]; stealth colour and Color.Lerp rounding not verified)");
+    }
+    if b.head == 137 {
+        b.unported.push("21_Head 137 jack-o-lantern flames and babyBird chain (itemFlamePos is not in the snapshot)");
+    }
+}
+
+/// `Utils.RandomNextSeed` / `Utils.RandomNext` (Utils.cs 2415): the 48-bit linear congruential step, then the top `bits`.
+fn rand_next(seed: &mut u64, bits: u32) -> i32 {
+    *seed = seed.wrapping_mul(25214903917).wrapping_add(11) & 0xFFFF_FFFF_FFFF;
+    (*seed >> (48 - bits)) as i32
+}
+
+/// `Utils.RandomInt(ref seed, max)` (Utils.cs 2431): a power of two uses the top bits, else rejects an overflowing draw.
+fn rand_int(seed: &mut u64, max: i32) -> i32 {
+    if max & -max == max {
+        return ((max as i64 * rand_next(seed, 31) as i64) >> 31) as i32;
+    }
+    loop {
+        let num = rand_next(seed, 31);
+        let num2 = num % max;
+        if num.wrapping_sub(num2).wrapping_add(max - 1) >= 0 {
+            return num2;
+        }
+    }
+}
+
+/// `Utils.RandomInt(ref seed, min, max)` (Utils.cs 2448): `RandomInt(max - min) + min`.
+fn rand_int_range(seed: &mut u64, min: i32, max: i32) -> i32 {
+    rand_int(seed, max - min) + min
 }
 
 /// `GetHatStacks` (PlayerDrawLayers.cs 2541): the stacks of the hat `hat_id` in the effective head slots (0 and 10), capped at 2.
