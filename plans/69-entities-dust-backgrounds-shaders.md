@@ -6902,3 +6902,10 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`): 01
 | 7e5-s6 | Front, waist, offhand, onhand and bladed glove: 32_FrontAcc (3897-3994), 19_WaistAcc (2068-2082), 18_OffhandAcc (2046-2055), 29_OnhandAcc (3859-3868), 30_BladedGlove (3869-3888) | per quad |
 | 7e5-s7 | Angel Wings probe state (the vanilla throw): find the cause if cheap, else list it | the state's outcome |
 | 7e5-close | `7e5 status`, `Handoff (after 7e5)`, the 7e5 table row | tests |
+
+## 7e5 s1 status (2026-12-09): snapshot v20
+
+- Snapshot v20 (routine): `PlayerSnap` (`rust/crates/terraria_rs/src/sim/snapshot.rs`) and the C# mirror `NativePlayerSnap` (`csharp/common/PortDiag/SimHost.cs`) gain `wings`, `wingFrame`, `balloon`, `backpack`, `tail` (the sbyte ids widened), `grappling[0]` and `ShouldDrawWingsThatAreAlwaysAnimated()` (0/1). The dye ids the 7e5 layers read (cWings, cBalloon, cBackpack, cTail, cShield, cFront, cWaist, cHandOn, cHandOff, cBalloonFront) are already in the snapshot in `copied`.
+- Server build: `tools/build-server.sh` csc exit 0. Sweep (`SIM_SNAPSHOT_SWEEP=1`, The_Dope_Base, 600 ticks): `[SIM] layout ok: ... player=1094/1094 version=20`; `snapshot sweep: ticks 718, rows 13348, ... player rows 599, mismatches 0`.
+- Tests: terraria_rs 1539, trs_present 262, trs_client 50, trs_world 35 passing.
+- Stand-ins: none (no client-kept clock or local-player value; the always-animated flag is the server's `Player` method, computed in the snapshot row).

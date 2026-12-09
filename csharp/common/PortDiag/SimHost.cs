@@ -180,6 +180,8 @@ internal static unsafe class SimHost
 		public int AdvShadowCount;
 		public fixed float AdvShadowPos[62];
 		public int CHead, CFace, CFaceHead, CFaceMask, CFaceFlower, CNeck, CUnicornHorn, CAngelHalo;
+		public int Wings, WingFrame, Balloon, Backpack, Tail, Grappling0;
+		public byte WingsAlwaysAnimated;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -243,7 +245,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 19;
+	internal const uint SnapVersion = 20;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -567,6 +569,8 @@ internal static unsafe class SimHost
 		for (int k = 0; k < 31 && k < p.availableAdvancedShadowsCount; k++) { var sh = p.GetAdvancedShadow(k); r.AdvShadowPos[2 * k] = sh.Position.X; r.AdvShadowPos[2 * k + 1] = sh.Position.Y; }
 		r.CHead = p.cHead; r.CFace = p.cFace; r.CFaceHead = p.cFaceHead; r.CFaceMask = p.cFaceMask; r.CFaceFlower = p.cFaceFlower;
 		r.CNeck = p.cNeck; r.CUnicornHorn = p.cUnicornHorn; r.CAngelHalo = p.cAngelHalo;
+		r.Wings = p.wings; r.WingFrame = p.wingFrame; r.Balloon = p.balloon; r.Backpack = p.backpack; r.Tail = p.tail;
+		r.Grappling0 = p.grappling[0]; r.WingsAlwaysAnimated = (byte)(p.ShouldDrawWingsThatAreAlwaysAnimated() ? 1 : 0);
 		return r;
 	}
 
