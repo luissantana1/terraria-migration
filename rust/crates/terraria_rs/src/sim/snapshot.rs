@@ -289,6 +289,14 @@ pub struct PlayerSnap {
     /// `drawPlayer.shoe` and `drawPlayer.balloonFront` (the ids; `shoe` is the accessory slot's type, not `cShoe`).
     pub shoe: i32,
     pub balloon_front: i32,
+    // Version 15 (plan 69, 7e4): the head draw's inputs the rows above do not carry.
+    /// `headPosition` and `headRotation` (the head's physics; zero unless the head moves).
+    pub head_position: [f32; 2],
+    pub head_rotation: f32,
+    /// `eyeHelper.EyeFrameToShow` (the blink frame, 0..2).
+    pub eye_frame: i32,
+    /// `yoraiz0rDarkness` (0 or 1).
+    pub yoraiz0r_darkness: u8,
 }
 
 /// [`PlayerSnap::draw_flags`] bits (version 13).
@@ -330,9 +338,9 @@ pub const SNAP_EVENT_MECH_QUEEN_UP: u64 = 1 << 36;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3). The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3). The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 14;
+pub const SNAP_VERSION: u32 = 15;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;

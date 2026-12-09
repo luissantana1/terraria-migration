@@ -160,6 +160,10 @@ internal static unsafe class SimHost
 		public float BodyPositionX, BodyPositionY, LegPositionX, LegPositionY, BodyRotation, LegRotation;
 		public byte Invis, HasFloatingTube, Dead, DrawingFootball;
 		public int Shoe, BalloonFront;
+		// Version 15 (plan 69, 7e4): the head draw inputs (PlayerSnap, terraria_rs sim/snapshot.rs).
+		public float HeadPositionX, HeadPositionY, HeadRotation;
+		public int EyeFrame;
+		public byte YoraizDarkness;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -223,7 +227,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 14;
+	internal const uint SnapVersion = 15;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -524,6 +528,9 @@ internal static unsafe class SimHost
 		r.BodyRotation = p.bodyRotation; r.LegRotation = p.legRotation;
 		r.Invis = (byte)(p.invis ? 1 : 0); r.HasFloatingTube = (byte)(p.hasFloatingTube ? 1 : 0); r.Dead = (byte)(p.dead ? 1 : 0);
 		r.DrawingFootball = (byte)(p.drawingFootball ? 1 : 0); r.Shoe = p.shoe; r.BalloonFront = p.balloonFront;
+		// Version 15: the head draw inputs (headPosition and headRotation as vanilla holds them; the eye frame and darkness).
+		r.HeadPositionX = p.headPosition.X; r.HeadPositionY = p.headPosition.Y; r.HeadRotation = p.headRotation;
+		r.EyeFrame = p.eyeHelper.EyeFrameToShow; r.YoraizDarkness = (byte)(p.yoraiz0rDarkness ? 1 : 0);
 		return r;
 	}
 
