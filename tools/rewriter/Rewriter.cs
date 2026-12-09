@@ -3674,6 +3674,43 @@ internal static class Program
 		}
 	}
 
+	// plan 69, 7e3: the layer calls of LegacyPlayerRenderer.DrawPlayer_UseNormalLayers. Each `PlayerDrawLayers.X(ref drawInfo);`
+	// statement becomes a block that tells the recorder which draw cache entries the call added (DrawRecorder.LayerStart and
+	// LayerEnd), so each queued quad of the record names its layer. Idempotent: a method that already has LayerStart is skipped.
+	private sealed class LayerCallRewriter : CSharpSyntaxRewriter
+	{
+		public int Hooks;
+
+		public override SyntaxNode VisitMethodDeclaration(MethodDeclarationSyntax node)
+		{
+			if (node.Identifier.ValueText != "DrawPlayer_UseNormalLayers" || node.Body == null) return base.VisitMethodDeclaration(node);
+			if (node.Body.ToString().Contains("LayerStart")) return node;
+			var calls = node.Body.DescendantNodes().OfType<ExpressionStatementSyntax>().Where(IsLayerCall).ToList();
+			Hooks += calls.Count;
+			var body = node.Body.ReplaceNodes(calls, (orig, _) => Wrap(orig));
+			return node.WithBody(body);
+		}
+
+		private static bool IsLayerCall(ExpressionStatementSyntax s)
+		{
+			var inv = s.Expression as InvocationExpressionSyntax;
+			if (inv == null || !(inv.Expression is MemberAccessExpressionSyntax m)) return false;
+			return m.Expression.ToString() == "PlayerDrawLayers" && inv.ArgumentList.Arguments.Count == 1
+				&& inv.ArgumentList.Arguments[0].ToString() == "ref drawInfo";
+		}
+
+		private static StatementSyntax Wrap(ExpressionStatementSyntax s)
+		{
+			var inv = (InvocationExpressionSyntax)s.Expression;
+			string name = ((MemberAccessExpressionSyntax)inv.Expression).Name.Identifier.ValueText;
+			var block = SyntaxFactory.Block(
+				SyntaxFactory.ParseStatement("int __layerStart = global::Terraria.PortDiag.DrawRecorder.LayerStart(drawInfo.DrawDataCache);"),
+				s.WithoutTrivia(),
+				SyntaxFactory.ParseStatement("global::Terraria.PortDiag.DrawRecorder.LayerEnd(\"" + name + "\", drawInfo.DrawDataCache, __layerStart);"));
+			return block.WithTriviaFrom(s);
+		}
+	}
+
 	private sealed class DrawRecordRewriter : CSharpSyntaxRewriter
 	{
 		private readonly SemanticModel _model;
@@ -3781,6 +3818,14 @@ internal static class Program
 				outNode = hook.Visit(outNode);
 				hooks = hook.Hooks;
 				Console.WriteLine("  SpriteDrawBuffer.DrawRange hooks: " + hooks);
+			}
+			if (suffix == "/Terraria/Graphics/Renderers/LegacyPlayerRenderer.cs")
+			{
+				// plan 69, 7e3: the layer calls of DrawPlayer_UseNormalLayers record the cache entries they add.
+				var layers = new LayerCallRewriter();
+				outNode = layers.Visit(outNode);
+				hooks = layers.Hooks;
+				Console.WriteLine("  DrawPlayer_UseNormalLayers layer calls wrapped: " + hooks);
 			}
 			var output = outNode.ToFullString();
 			foreach (var kv in rewriter.Counts) Console.WriteLine("  " + kv.Key + ": " + kv.Value);

@@ -106,6 +106,21 @@ public static class DrawRecorder
 	/// GPU calls after this record, because its vertex buffer faults natively in the headless probe (plan 69, "7e1 status").
 	public static readonly bool BufferCpuOnly = Environment.GetEnvironmentVariable("PLAYER_SWEEP_ALL") != null;
 
+	/// Plan 69 (7e3): the layer that queued each non-null entry of the player's draw cache, in cache order. The sprite buffer's
+	/// index k is the k-th such entry when `DrawPlayer_RenderAllLayers` queues them, so a quad's record names its layer. Filled by
+	/// `LayerEnd` (the probe's rewrite of `LegacyPlayerRenderer.DrawPlayer_UseNormalLayers`), cleared by `Mark`.
+	private static readonly List<string> CacheLayers = new List<string>();
+
+	/// Plan 69 (7e3): before one layer call of `DrawPlayer_UseNormalLayers`: the draw cache's length (the call's first entry).
+	public static int LayerStart(List<Terraria.DataStructures.DrawData> cache) => cache.Count;
+
+	/// Plan 69 (7e3): after one layer call: the entries it added with a texture are attributed to `layer`.
+	public static void LayerEnd(string layer, List<Terraria.DataStructures.DrawData> cache, int start)
+	{
+		if (!On) return;
+		for (int i = start; i < cache.Count; i++) if (cache[i].texture != null) CacheLayers.Add(layer);
+	}
+
 	public static void BufferRange(Texture[] textures, VertexPositionColorTexture[] vertices, int index, int count)
 	{
 		if (!On) return;
@@ -116,7 +131,9 @@ public static class DrawRecorder
 			{
 				Texture2D t2 = textures[i] as Texture2D;
 				var sb = new StringBuilder();
-				sb.Append("{\"buf\":{\"tex\":\"").Append(t2 == null ? "" : NameOf(t2)).Append("\",\"w\":").Append(t2 == null ? 0 : t2.Width)
+				// layer: the draw cache's layer of this queued quad ("" when the quad was not queued by a layer); k: its index.
+				sb.Append("{\"buf\":{\"layer\":\"").Append(i < CacheLayers.Count ? CacheLayers[i] : "").Append("\",\"k\":").Append(i)
+					.Append(",\"tex\":\"").Append(t2 == null ? "" : NameOf(t2)).Append("\",\"w\":").Append(t2 == null ? 0 : t2.Width)
 					.Append(",\"h\":").Append(t2 == null ? 0 : t2.Height).Append(",\"v\":[");
 				for (int k = 0; k < 4; k++)
 				{
@@ -141,6 +158,7 @@ public static class DrawRecorder
 	/// with DRAW_RECORD unset, and marks do not take a seq number.
 	public static void Mark(string label)
 	{
+		CacheLayers.Clear();
 		if (!On) return;
 		try
 		{

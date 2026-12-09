@@ -1054,6 +1054,24 @@ internal sealed class DrawProbeGame : Main
 	// Plan 69 (7e1, probe only): vanilla PlayerDataInitializer.Load (the same variant table) with the pieces requested in
 	// ImmediateLoad mode (1). Vanilla requests them with mode 2, which leaves them in the Loading state for good (the probe
 	// found this: the draw faulted on the null Value). The table and the copies are vanilla's, the mode is the only change.
+	// Plan 69 (7e3): the armour, accessory and glow sheets of the body layers, requested in immediate mode before LoadTextures
+	// (PLAYER_SWEEP_ALL only). LoadTextures requests them in DoNotLoad mode, where they stay in the Loading state (as the player
+	// pieces did), so their draws would be skipped and the record would hold none of the armour quads.
+	private void ProbeLoadBodyTextures()
+	{
+		void Req(string path) { try { Main.Assets.Request<Texture2D>(path, (AssetRequestMode)1); } catch (Exception) { } }
+		for (int i = 0; i < TextureAssets.ArmorBody.Length; i++) Req("Images/Armor_Body_" + i);
+		for (int i = 0; i < TextureAssets.ArmorBodyComposite.Length; i++) Req("Images/Armor/Armor_" + i);
+		for (int i = 0; i < TextureAssets.ArmorArm.Length; i++) Req("Images/Armor_Arm_" + i);
+		for (int i = 0; i < TextureAssets.ArmorLeg.Length; i++) Req("Images/Armor_Legs_" + i);
+		for (int i = 0; i < TextureAssets.AccHandsOnComposite.Length; i++) Req("Images/Accessories/Acc_HandsOn_" + i);
+		for (int i = 0; i < TextureAssets.AccHandsOffComposite.Length; i++) Req("Images/Accessories/Acc_HandsOff_" + i);
+		for (int i = 0; i < TextureAssets.AccShoes.Length; i++) Req("Images/Acc_Shoes_" + i);
+		for (int i = 0; i < GlowMaskID.Count; i++) Req("Images\\Glow_" + i);
+		for (int i = 0; i < ExtrasID.Count; i++) Req("Images\\Extra_" + i);
+		for (int i = 0; i < TextureAssets.FemaleBody.Length; i++) Req("Images/Female_Body_" + i);
+	}
+
 	private void ProbeLoadPlayerTextures()
 	{
 		TextureAssets.Players = new Asset<Texture2D>[PlayerVariantID.Count, PlayerTextureID.Count];
@@ -1284,7 +1302,7 @@ internal sealed class DrawProbeGame : Main
 		if (waterfallManager == null) waterfallManager = new WaterfallManager();
 		// Plan 69 (7e1): the player pieces first. LoadTextures calls PlayerDataInitializer.Load, which requests them in DoNotLoad
 		// mode; the asset cache returns the piece already loaded here, so they keep their value.
-		try { ProbeLoadPlayerTextures(); Console.WriteLine("[sweep] player textures (immediate) done variants=" + PlayerVariantID.Count + " pieces=" + PlayerTextureID.Count);
+		try { ProbeLoadPlayerTextures(); ProbeLoadBodyTextures(); Console.WriteLine("[sweep] player textures (immediate) done variants=" + PlayerVariantID.Count + " pieces=" + PlayerTextureID.Count);
 			int stillLoading = 0;
 			for (int guard = 0; guard < 2500; guard++)
 			{
@@ -1461,6 +1479,11 @@ internal sealed class DrawProbeGame : Main
 				states[si].Value(p);
 				p.UpdateEquips(0);
 				p.UpdateDyes();
+				// Plan 69 (7e3): the visible head, body and leg ids that vanilla's PlayerFrame sets (Player.cs 36115-36117, vanity
+				// over the armour). The probe never runs PlayerFrame, so the armour states had body -1 and drew no armour (7e1 record).
+				p.head = (p.GetEffectiveArmor(10).headSlot >= 0) ? p.GetEffectiveArmor(10).headSlot : p.GetEffectiveArmor(0).headSlot;
+				p.body = (p.GetEffectiveArmor(11).bodySlot >= 0) ? p.GetEffectiveArmor(11).bodySlot : p.GetEffectiveArmor(1).bodySlot;
+				p.legs = (p.GetEffectiveArmor(12).legSlot >= 0) ? p.GetEffectiveArmor(12).legSlot : p.GetEffectiveArmor(2).legSlot;
 			}
 			catch (Exception e)
 			{
@@ -1471,6 +1494,8 @@ internal sealed class DrawProbeGame : Main
 			Vector2 origin = new Vector2(p.width / 2f, p.height / 2f);
 			int seed = 20261209 + si;
 			Main.TileFrameSeed = (ulong)seed;
+			// Plan 69 (7e3): the draw-time Main.rand of the body layers (jitter draws) is seeded per state, as the frame seed is.
+			rand = new UnifiedRandom(seed);
 			ProbeLightForState(si);
 			try
 			{
@@ -1608,6 +1633,25 @@ internal sealed class DrawProbeGame : Main
 					+ " rotationOriginBits=" + FloatBitsPair(ds.rotationOrigin.X, ds.rotationOrigin.Y)
 					+ " frontShoulderOffsetBits=" + FloatBitsPair(ds.frontShoulderOffset.X, ds.frontShoulderOffset.Y)
 					+ " backShoulderOffsetBits=" + FloatBitsPair(ds.backShoulderOffset.X, ds.backShoulderOffset.Y));
+				// Plan 69 (7e3): the body layers' inputs that the lines above do not print: the leg frame and the body and leg
+				// positions and rotations (drawPlayer), invis, the effect and the vectors (BoringSetup 1700-1760), and the body,
+				// arm and leg glows (BoringSetup 460-811). Floats as IEEE bits.
+				Console.WriteLine("[draw-body] player " + label
+					+ " legFrame=" + RectText(p.legFrame) + " bodyFrame=" + RectText(p.bodyFrame)
+					+ " bodyPositionBits=" + FloatBitsPair(p.bodyPosition.X, p.bodyPosition.Y)
+					+ " legPositionBits=" + FloatBitsPair(p.legPosition.X, p.legPosition.Y)
+					+ " bodyRotationBits=" + BitConverter.SingleToInt32Bits(p.bodyRotation).ToString("x8", ic)
+					+ " legRotationBits=" + BitConverter.SingleToInt32Bits(p.legRotation).ToString("x8", ic)
+					+ " invis=" + (p.invis ? 1 : 0)
+					+ " playerEffect=" + (int)ds.playerEffect
+					+ " bodyVectBits=" + FloatBitsPair(ds.bodyVect.X, ds.bodyVect.Y)
+					+ " legVectBits=" + FloatBitsPair(ds.legVect.X, ds.legVect.Y)
+					+ " bodyGlowMask=" + ds.bodyGlowMask + " armGlowMask=" + ds.armGlowMask + " legsGlowMask=" + ds.legsGlowMask
+					+ " bodyGlowColor=" + ds.bodyGlowColor.PackedValue + " armGlowColor=" + ds.armGlowColor.PackedValue
+					+ " legsGlowColor=" + ds.legsGlowColor.PackedValue
+					+ " hasFloatingTube=" + (p.hasFloatingTube ? 1 : 0) + " drawFloatingTube=" + (ds.drawFloatingTube ? 1 : 0)
+					+ " drawingFootball=" + (p.drawingFootball ? 1 : 0) + " miscCounter=" + p.miscCounter + " dead=" + (p.dead ? 1 : 0)
+					+ " legsOffsetBits=" + FloatBitsPair(ds.legsOffset.X, ds.legsOffset.Y));
 			}
 			catch (Exception e)
 			{
