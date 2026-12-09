@@ -6748,3 +6748,12 @@ Cut adjustments: none from the vanilla code yet; slice 7e4-d is split into d0 (t
 - Checker sub-draws of DrawPlayer_21_Head: face 2348/2432, hair 405/420, armour 313/336, glow 13/26. The rest of the mismatches are the unported heads above and the 21 mount states. Body: 0 PASS, 0 FAIL, 617 NC (every state has unported quads). Draw set 617/617. Other layers unchanged.
 - Tests: trs_present 262, trs_client 50, trs_world 35 passing.
 - Next (7e4-d): the special chain (270, 282, flag heads 14/56/114/158/69/180, 259), then the later special heads (205, 214, 137, 288, 292, 109, 211, 13, 265), the TV screen (309) and the random glow (273), the chicken bones (284) and Luna (292) colours.
+
+## 7e4-d0 status (2026-12-09)
+
+- Snapshot v16 (commit 7730393): PlayerSnap gains eff_head_type/eff_head_stack ([2]: GetEffectiveArmor(0|10)), baby_bird, rabbit_order_frame, mount_frame, display_doll. Layout player 696/696; SIM_LIVE=1 SIM_EFFECTS=1 SIM_SNAPSHOT_SWEEP=1, The_Dope_Base, 600 ticks: 718 ticks, 599 player rows, 0 mismatches (reports/run-server-142895.log). Main.GlobalTimeWrappedHourly is already in WorldSnap (v5), so no new clock.
+- Consumers (commit ae69cd0): ApplyHeadOffsetFromMount for mounts 61, 56, 55 (mount 54 is 7e6); flag4 (PlayerIsHidden 52, 54, 55, 56, 61) gates hair, armour and chain; the display-doll colour replaces the stand-in; hat_stacks (GetHatStacks) is ready for 7e4-d1.
+- Counts: draw set 617/617 PASS; body 0 PASS, 0 FAIL, 617 NC. 21_Head face 2432/2432 (was 2348: the mount states now match), hair 419/420 (was 405; the one left is head 259), armour 313/336, glow 13/26 (unchanged). Other layers unchanged.
+- Mount 54 (the velociraptor's head: Mount.Draw, mountHandlesHeadDraw, and the eyelid colour from Lighting.GetColorClamped at the mounted centre) stays unported: 7e6. Its lighting input is not in the snapshot.
+- Tests: trs_present 262, trs_client 50, trs_world 35 passing.
+- Next (7e4-d1): the special heads of 21_Head (270, 282, 14, 56, 114, 158, 69, 180, 259 chain; then 205, 214, 137, 288, 292, 109, 211, 13, 265), with GetHatStacks, babyBird and the rabbit frame now in the snapshot.
