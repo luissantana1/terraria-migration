@@ -20,7 +20,7 @@ use crate::player_quad::{DrawData, Tex, FLIP_H, FLIP_V};
 use terraria_rs::unified_random::UnifiedRandom;
 
 /// `Main.OffsetsPlayerHeadgear` (vanilla Main.cs 530-551): the x is 0 in every row, the y is 2, 0 or 2 by row.
-const OFFSETS_PLAYER_HEADGEAR_Y: [f32; 20] = [2., 2., 2., 2., 2., 2., 2., 0., 0., 0., 2., 2., 2., 2., 0., 0., 0., 2., 2., 2.];
+pub(crate) const OFFSETS_PLAYER_HEADGEAR_Y: [f32; 20] = [2., 2., 2., 2., 2., 2., 2., 0., 0., 0., 2., 2., 2., 2., 0., 0., 0., 2., 2., 2.];
 
 /// The leg ids whose pants override the leg sheet (`ShouldOverrideLegs_CheckPants`).
 const OVERRIDE_LEG_IDS: [i32; 11] = [55, 63, 67, 106, 138, 140, 143, 217, 222, 226, 228];
@@ -112,6 +112,13 @@ pub struct BodyDraw {
     pub skin_dye: i32,
     /// `colorBodySkin`, `colorLegs`, `colorShirt`, `colorUnderShirt`, `colorArmorBody`, `colorArmorLegs`, `floatingTubeColor`.
     pub color_body_skin: Rgba,
+    /// `colorHead`, `colorEyeWhites`, `colorEyes` (7e4-a: the face draws).
+    pub color_head: Rgba,
+    pub color_eye_whites: Rgba,
+    pub color_eyes: Rgba,
+    /// The eye frame (`eyeHelper.EyeFrameToShow`) and `yoraiz0rDarkness` (version 15; the 7e4 head inputs).
+    pub eye_frame: i32,
+    pub yoraiz0r_darkness: bool,
     pub color_legs: Rgba,
     pub color_shirt: Rgba,
     pub color_under_shirt: Rgba,
@@ -195,7 +202,7 @@ pub fn player_sheet_name(skin: i32, k: i32) -> Option<&'static str> {
 }
 
 /// One Texture2D of the player's sheets: `TextureAssets.Players[skin, k]`, by its asset path (`None` when empty).
-fn players_tex(env: &BodyEnv, skin: i32, k: i32) -> Option<Tex> {
+pub(crate) fn players_tex(env: &BodyEnv, skin: i32, k: i32) -> Option<Tex> {
     named_tex(env, player_sheet_name(skin, k)?)
 }
 
@@ -370,6 +377,11 @@ impl BodyDraw {
             composite: front.composite.clone(),
             skin_dye: front.skin_dye_packed,
             color_body_skin: colours.body_skin,
+            color_head: colours.head,
+            color_eye_whites: colours.eye_whites,
+            color_eyes: colours.eyes,
+            eye_frame: raw.eye_frame,
+            yoraiz0r_darkness: raw.yoraiz0r_darkness,
             color_legs: colours.legs,
             color_shirt: colours.shirt,
             color_under_shirt: colours.under_shirt,
@@ -1289,6 +1301,8 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     v.push("DrawPlayer_15_SkinLongCoat");
     v.push("DrawPlayer_16_ArmorLongCoat");
     v.push("DrawPlayer_17_Torso");
+    // 21_Head (table line 51, after 20_NeckAcc): its face sub-draw only (7e4-a); the rest of the layer is not ported.
+    v.push("DrawPlayer_21_Head");
     // Table lines 54/56 (their TorsoMinus/TorsoPlus pair nets to plus) keep the offset applied up to 28 (line 66); 70 ends it.
     v.push("DrawPlayer_28_ArmOverItem");
     v.push("bracket:TorsoMinus");
@@ -1305,6 +1319,7 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_14_Shoes" => draw_14_shoes,
         "DrawPlayer_01_BackHair" => draw_01_back_hair,
         "DrawPlayer_01_3_BackHead" => crate::player_head::draw_01_3_back_head,
+        "DrawPlayer_21_Head" => crate::player_head::draw_21_head,
         "DrawPlayer_13_ArmorBackCoat" => draw_13_armor_back_coat,
         "DrawPlayer_15_SkinLongCoat" => draw_15_skin_long_coat,
         "DrawPlayer_16_ArmorLongCoat" => draw_16_armor_long_coat,
@@ -1318,6 +1333,10 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
 
 /// The body layers the port does not draw yet (their quads make a state not comparable).
 pub const BODY_LAYERS_NOT_PORTED: &[&str] = &[];
+
+/// Record layers ported only in part: a state is comparable only when the record's quads of the layer that are outside the
+/// ported sub-draw are absent (the checker reports the rest as not comparable).
+pub const PARTIAL_LAYERS: &[&str] = &["DrawPlayer_21_Head"];
 
 /// `GetMatchingBodyExtensionBack` (PlayerDrawLayers.cs 1446): the back extension of a body (251's 239).
 pub fn matching_body_extension_back(body: i32) -> i32 {

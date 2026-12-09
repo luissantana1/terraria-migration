@@ -492,7 +492,7 @@ fn json_str(s: &str) -> String {
 
 use std::collections::BTreeMap as Map;
 use terraria_rs::unified_random::UnifiedRandom;
-use trs_present::player_body::{body_call_order, body_fn, BodyDraw, BodyEnv, BodyRaw, BODY_LAYERS_NOT_PORTED};
+use trs_present::player_body::{body_call_order, body_fn, BodyDraw, BodyEnv, BodyRaw, BODY_LAYERS_NOT_PORTED, PARTIAL_LAYERS};
 use trs_present::player_colour::Rgba;
 use trs_present::player_quad::Quad;
 
@@ -625,6 +625,20 @@ fn quad_bits_equal(port: &Quad, rec: &RecQuad) -> Result<(), String> {
     Ok(())
 }
 
+/// The face sub-draw of `DrawPlayer_21_Head` by texture (7e4-a): the skin, eye whites, eyes and eyelid of the skin sheet
+/// (Players[skin, 0|1|2|15]), the darkness sheet (Extra_67) and the face sheets (Acc_Face_k).
+fn is_face_tex(tex: &str) -> bool {
+    if tex == "Images/Extra_67" || tex.starts_with("Images/Acc_Face_") {
+        return true;
+    }
+    if let Some(rest) = tex.strip_prefix("Images/Player_") {
+        if let Some((skin, k)) = rest.rsplit_once('_') {
+            return skin.chars().all(|c| c.is_ascii_digit()) && matches!(k, "0" | "1" | "2" | "15");
+        }
+    }
+    false
+}
+
 fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &RecordData) -> BodyOutcome {
     let Some(recs) = rec.by_label.get(label) else { return BodyOutcome::NoRecord };
     let Ok(front) = boring_setup_front(pin) else { return BodyOutcome::NotComparable { reasons: vec!["front section unported"], layers: Vec::new() } };
@@ -686,12 +700,32 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
     let mut detail = String::new();
     // A state with records for a body layer that is not ported is not comparable (no pass by omission).
     let mut missing: Vec<&'static str> = Vec::new();
+    let order = body_call_order(input_bool(input, "wearsRobe"), int(input, "body"));
+    let mut extra: Vec<&'static str> = Vec::new();
+    // A record layer the body order does not port is not comparable: no pass by omission.
+    let mut seen_layers: Vec<&str> = Vec::new();
+    for r in recs.iter() {
+        if seen_layers.contains(&r.layer.as_str()) {
+            continue;
+        }
+        seen_layers.push(r.layer.as_str());
+        let partial = PARTIAL_LAYERS.contains(&r.layer.as_str());
+        if !partial && !order.iter().any(|n| *n == r.layer) {
+            extra.push(Box::leak(format!("{} not ported", r.layer).into_boxed_str()));
+        }
+    }
+    // A partial layer (21_Head): only its face sub-draw is ported; any other record quad makes the state not comparable.
+    for p in PARTIAL_LAYERS {
+        if recs.iter().any(|r| r.layer == *p && !is_face_tex(&r.tex)) {
+            extra.push(Box::leak(format!("{p} quads outside the face sub-draw not ported").into_boxed_str()));
+        }
+    }
     for n in BODY_LAYERS_NOT_PORTED {
         if recs.iter().any(|r| r.layer == *n) {
             missing.push(n);
         }
     }
-    for name in body_call_order(input_bool(input, "wearsRobe"), int(input, "body")) {
+    for name in order.iter().copied() {
         let Some(f) = body_fn(name) else { continue };
         if name.starts_with("bracket:") {
             f(&mut b, &mut env);
@@ -700,13 +734,18 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         b.cache.clear();
         f(&mut b, &mut env);
         let got: Vec<Quad> = b.cache.iter().filter_map(|d| d.quad()).collect();
-        let want: Vec<&RecQuad> = recs.iter().filter(|r| r.layer == name).collect();
+        let partial = PARTIAL_LAYERS.contains(&name);
+        let want: Vec<&RecQuad> = recs.iter().filter(|r| r.layer == name && (!partial || is_face_tex(&r.tex))).collect();
+        let name_label: String = if partial { format!("{name} (face)") } else { name.to_string() };
         let mut ok = 0usize;
         for (i, w) in want.iter().enumerate() {
             match got.get(i) {
                 Some(g) => match quad_bits_equal(g, w) {
                     Ok(()) => ok += 1,
                     Err(e) => {
+                        if partial && std::env::var("FACE_DEBUG").is_ok() {
+                            eprintln!("FACE {label} k={} {e}", w.k);
+                        }
                         if detail.is_empty() {
                             detail = format!("{label} {name} k={} {e}", w.k);
                         }
@@ -719,16 +758,21 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
                 }
             }
         }
+        if partial && std::env::var("FACE_DEBUG").is_ok() && got.len() != want.len() {
+            eprintln!("FACECOUNT {label} got={} want={} texs={:?}", got.len(), want.len(), want.iter().map(|w| (w.tex.clone(), w.k)).collect::<Vec<_>>());
+        }
         if got.len() != want.len() && detail.is_empty() {
             detail = format!("{label} {name} port quads {} vs record {}", got.len(), want.len());
         }
-        layers.push((name.to_string(), ok, want.len().max(got.len())));
+        layers.push((name_label, ok, want.len().max(got.len())));
     }
     if !missing.is_empty() {
-        return BodyOutcome::NotComparable { reasons: missing.iter().map(|n| port_missing_reason(n)).collect(), layers };
+        return BodyOutcome::NotComparable { reasons: missing.iter().map(|n| port_missing_reason(n)).chain(extra.iter().copied()).collect(), layers };
     }
-    if !b.unported.is_empty() {
-        return BodyOutcome::NotComparable { reasons: b.unported.clone(), layers };
+    if !extra.is_empty() || !b.unported.is_empty() {
+        let mut reasons = b.unported.clone();
+        reasons.extend(extra.iter().copied());
+        return BodyOutcome::NotComparable { reasons, layers };
     }
     if layers.iter().all(|(_, ok, total)| ok == total) {
         BodyOutcome::Pass { layers }
