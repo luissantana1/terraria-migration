@@ -1482,6 +1482,18 @@ internal sealed class DrawProbeGame : Main
 				if (helm != null) { p.armor[0].SetDefaults(helm.type); }
 			}));
 		}
+		// Plan 69 (7e4-e), appended after the head states (labels and seeds of the states above are unchanged): the face
+		// accessory layer 22_FaceAcc (the face, the face mask and the face flower, one state per id 1..23), and the
+		// Magiluminescence layer 21_1 (neck 11 over a body armour, with and without the armour).
+		for (int fa = 1; fa < 24; fa++)
+		{
+			int ff = fa;
+			states.Add(new KeyValuePair<string, Action<Player>>("faceAcc" + ff, p => { p.face = (sbyte)ff; }));
+			states.Add(new KeyValuePair<string, Action<Player>>("faceMask" + ff, p => { p.faceMask = (sbyte)ff; }));
+			states.Add(new KeyValuePair<string, Action<Player>>("faceFlower" + ff, p => { p.faceFlower = (sbyte)ff; }));
+		}
+		states.Add(new KeyValuePair<string, Action<Player>>("magi", p => { p.neck = 11; p.armor[1].SetDefaults(ItemID.CopperChainmail); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("magiNoBody", p => { p.neck = 11; }));
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
@@ -1689,6 +1701,7 @@ internal sealed class DrawProbeGame : Main
 					+ " tvZoneCorrupt=" + (p.ZoneCorrupt ? 1 : 0) + " tvZoneCrimson=" + (p.ZoneCrimson ? 1 : 0) + " tvZoneGraveyard=" + (p.ZoneGraveyard ? 1 : 0)
 					+ " tvTownNpcs=" + p.townNPCs + " tvAnyDanger=" + (Terraria.NPC.AnyDanger() ? 1 : 0)
 					+ " tvLanternUp=" + (Terraria.GameContent.Events.LanternNight.LanternsUp ? 1 : 0) + " tvPartyUp=" + (Terraria.GameContent.Events.BirthdayParty.PartyIsUp ? 1 : 0)
+					+ " faceMask=" + p.faceMask + " faceFlower=" + p.faceFlower + " neck=" + p.neck + " hasUnicornHorn=" + (p.hasUnicornHorn ? 1 : 0) + " hasAngelHalo=" + (p.hasAngelHalo ? 1 : 0)
 					+ " itemFlamePosBits=" + string.Join(",", new int[] {BitConverter.SingleToInt32Bits(p.itemFlamePos[0].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[0].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[1].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[1].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[2].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[2].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[3].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[3].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[4].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[4].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[5].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[5].Y), BitConverter.SingleToInt32Bits(p.itemFlamePos[6].X), BitConverter.SingleToInt32Bits(p.itemFlamePos[6].Y)})
 					+ " headRotationBits=" + BitConverter.SingleToInt32Bits(p.headRotation).ToString("x8", ic)
 					+ " eyeFrame=" + p.eyeHelper.EyeFrameToShow
