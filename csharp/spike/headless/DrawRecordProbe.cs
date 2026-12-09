@@ -1194,6 +1194,7 @@ internal sealed class DrawProbeGame : Main
 		bool[] timeDay = { true, true, true, false };
 		string[] biomeNames = { "forest", "desert", "snow", "jungle", "corruption", "crimson", "hallow", "beach", "glowshroom", "undergroundDesert" };
 		int[] columns = { 150, 320, 600 };
+		if (Environment.GetEnvironmentVariable("BG_AMB") != null) BgAmbSetup();
 		int stateNo = 0;
 		int bgFrom = int.TryParse(Environment.GetEnvironmentVariable("BG_SWEEP_FROM"), out int fromV) ? fromV : 0;
 		int bgTo = int.TryParse(Environment.GetEnvironmentVariable("BG_SWEEP_TO"), out int toV) ? toV : int.MaxValue;
@@ -1238,10 +1239,37 @@ internal sealed class DrawProbeGame : Main
 						ProbeSkyStateSeed(sn);
 						resetClouds = true;
 						Lighting.GlobalBrightness = 1f;
+						// Plan 69 (7f7a part D1b, BG_AMB=1): the ambient sky on for this state. The type and the seed are fixed per state (the
+						// state's random stream is not used); the inputs are logged once per state ([bg-amb-in]), then the sky ticks per tick.
+						bool bgAmb = Environment.GetEnvironmentVariable("BG_AMB") != null;
+						SkyEntityType bgAmbType = AmbTypes[sn % AmbTypes.Length];
+						int bgAmbSeed = 20263009 + sn;
+						if (bgAmb)
+						{
+							if (player[myPlayer] == null) player[myPlayer] = new Player();
+							player[myPlayer].active = true;
+							Console.WriteLine(BgAmbInLine(label, bgAmbType, bgAmbSeed));
+							SkyManager.Instance.Reset();
+							var bgAmbSky = new AmbientSky();
+							SkyManager.Instance["Ambience"] = bgAmbSky;
+							try
+							{
+								bgAmbSky.Spawn(player[myPlayer], bgAmbType, bgAmbSeed);
+								Console.WriteLine("[bg-amb-spawn] " + label + " seed=" + bgAmbSeed + " type=" + (int)bgAmbType + " active=" + (SkyManager.Instance["Ambience"].IsActive() ? 1 : 0));
+							}
+							catch (Exception e) { Console.WriteLine("[bg-amb-throw] " + label + " spawn " + (e.InnerException ?? e).GetType().Name + " " + (e.InnerException ?? e).Message + " at " + ((e.InnerException ?? e).StackTrace ?? "").Replace("\n", " | ")); }
+						}
 						for (int k = 0; k < ticks; k++)
 						{
 							try { animate.Invoke(null, null); }
 							catch (Exception e) { BgThrow(label, k, "animate", e); }
+							// Plan 69 (7f7a part D1b): the ambient sky's update of this tick (before DrawBG, as DoUpdate runs it).
+							if (bgAmb)
+							{
+								try { SkyManager.Instance.Update(null); }
+								catch (Exception e) { BgThrow(label, k, "skyupdate", e); }
+								Console.WriteLine("[bg-amb-state] " + label + " t=" + k + " active=" + (SkyManager.Instance["Ambience"].IsActive() ? 1 : 0));
+							}
 							// Plan 69 (7f5): DoUpdate steps the stars and the clouds only at the surface (Main.cs 17444-17453).
 							if ((double)screenPosition.Y < worldSurface * 16.0 + 16.0)
 							{
@@ -1515,6 +1543,60 @@ internal sealed class DrawProbeGame : Main
 					}
 				}
 		Console.WriteLine("[amb-sweep] states " + (sn + 1) + " ticks " + ticks);
+	}
+
+	// Plan 69 (7f7a part D1b, BG_AMB=1): the sky registrations of ProbeAmbientSweep (ScreenEffectInitializer's list, the same
+	// constructors) and the ambient texture sizes ([amb-size]). Once per run, before the states.
+	private void BgAmbSetup()
+	{
+		SkyManager.Instance["Party"] = new PartySky();
+		SkyManager.Instance["Martian"] = new MartianSky();
+		SkyManager.Instance["Nebula"] = new NebulaSky();
+		SkyManager.Instance["Stardust"] = new StardustSky();
+		SkyManager.Instance["Vortex"] = new VortexSky();
+		SkyManager.Instance["Solar"] = new SolarSky();
+		SkyManager.Instance["Slime"] = new SlimeSky();
+		SkyManager.Instance["MoonLord"] = new MoonLordSky(forPlayer: false);
+		SkyManager.Instance["CreditsRoll"] = new CreditsRollSky();
+		SkyManager.Instance["Aurora"] = new AuroraSky();
+		SkyManager.Instance["MonolithNebula"] = new NebulaSky();
+		SkyManager.Instance["MonolithStardust"] = new StardustSky();
+		SkyManager.Instance["MonolithVortex"] = new VortexSky();
+		SkyManager.Instance["MonolithSolar"] = new SolarSky();
+		SkyManager.Instance["MonolithMoonLord"] = new MoonLordSky(forPlayer: true);
+		SkyManager.Instance["Sandstorm"] = new SandstormSky();
+		SkyManager.Instance["Blizzard"] = new BlizzardSky();
+		SkyManager.Instance["Lantern"] = new LanternSky();
+		foreach (string tex in AmbTextures)
+		{
+			try
+			{
+				var asset = Main.Assets.Request<Texture2D>(tex, (AssetRequestMode)1);
+				DrawRecorder.Name(asset.Value, tex);
+				Console.WriteLine("[amb-size] " + tex + " " + asset.Value.Width + " " + asset.Value.Height);
+			}
+			catch (Exception e) { Console.WriteLine("[amb-size] " + tex + " " + (e.InnerException ?? e).GetType().Name); }
+		}
+	}
+
+	// Plan 69 (7f7a part D1b): the ambient inputs of a BG state (the fields of [amb-in], read from this state).
+	private string BgAmbInLine(string label, SkyEntityType ty, int seed)
+	{
+		return "[bg-amb-in] " + label + " dayTime=" + (dayTime ? 1 : 0) + " time=" + BitConverter.DoubleToInt64Bits(time).ToString("x16")
+			+ " cloudAlpha=" + FBits(cloudAlpha).ToString("x8") + " eclipse=" + (eclipse ? 1 : 0) + " blood=" + (bloodMoon ? 1 : 0)
+			+ " pumpkin=" + (pumpkinMoon ? 1 : 0) + " snow=" + (snowMoon ? 1 : 0) + " hm=" + (hardMode ? 1 : 0)
+			+ " happy=" + (IsItAHappyWindyDay ? 1 : 0) + " storm=" + (IsItStorming ? 1 : 0) + " wind=" + FBits(WindForVisuals).ToString("x8")
+			+ " windTarget=" + FBits(windSpeedTarget).ToString("x8") + " ws=" + BitConverter.DoubleToInt64Bits(worldSurface).ToString("x16")
+			+ " under=" + UnderworldLayer + " maxW=" + maxScreenW + " maxH=" + maxScreenH
+			+ " camC=" + FBits(Main.Camera.Center.X).ToString("x8") + "," + FBits(Main.Camera.Center.Y).ToString("x8")
+			+ " camU=" + FBits(Main.Camera.UnscaledPosition.X).ToString("x8") + "," + FBits(Main.Camera.UnscaledPosition.Y).ToString("x8")
+			+ " plC=" + FBits(player[myPlayer].Center.X).ToString("x8") + "," + FBits(player[myPlayer].Center.Y).ToString("x8")
+			+ " color=" + ColorOfTheSkies.PackedValue + " atmo=" + FBits(atmo).ToString("x8")
+			+ " alpha=" + string.Join(",", bgAlphaFrontLayer.Select(v => FBits(v).ToString("x8")))
+			+ " ocean=" + FBits(AmbientSkyDrawCache.Instance.OceanLineInfo.YScreenPosition).ToString("x8") + "," + FBits(AmbientSkyDrawCache.Instance.OceanLineInfo.OceanOpacity).ToString("x8")
+			+ " tooWindy=" + (NPC.TooWindyForButterflies ? 1 : 0) + " butterfly=" + NPC.butterflyChance + " dayRate=" + dayRate
+			+ " bgEnabled=" + (BackgroundEnabled ? 1 : 0) + " remix=" + (remixWorld ? 1 : 0) + " tenth=" + (tenthAnniversaryWorld ? 1 : 0)
+			+ " type=" + (int)ty + " seed=" + seed;
 	}
 
 	private static void SetAmbFlag(string name, bool value)

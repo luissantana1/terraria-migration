@@ -1334,6 +1334,10 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
     let num4 = 2f32;
     let num5 = env.process_cloud_alpha * env.atmo;
     let mut push: i32;
+    // Main.cs 60675: SkyManager.ResetDepthTracker before the surface layers (the Martian activation is not ported: inactive).
+    if let Some(s) = sky.as_mut() {
+        s.reg.reset_depth_tracker();
+    }
     g.bg_parallax = 0.15;
     let num7: i32 = -180;
     let flag2 = true;

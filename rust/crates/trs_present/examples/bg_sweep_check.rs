@@ -11,6 +11,9 @@ use std::collections::BTreeMap;
 // Plan 69 (7f5): the sky's per-tick check (stars, clouds, sun/moon draws); see bg_sky_check.rs.
 #[path = "bg_sweep_sky/sky_check.rs"]
 mod sky_check;
+// Plan 69 (7f7a part D1b): the BG_AMB scope's lines (the ambient sky of each state, for the registry).
+#[path = "bg_sweep_amb/amb_world.rs"]
+mod amb_world;
 use std::io::BufRead;
 
 struct BgTick {
@@ -110,7 +113,7 @@ fn main() {
 // runs six processes) and restart at each slice start.
 
 use trs_present::bg_state::{animate_backgrounds, draw_background_state, draw_bg_state, get_preferred_bg_style, BgState, BgWorld, DesertSets, Screen, Scene};
-use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, underworld_flash_overlay};
+use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, underworld_flash_overlay, SkyCalls};
 use trs_present::bg_layers::{draw_background_layers, DrawCtx, LayerEnv};
 use trs_present::bg_draw::{self, digest, BgDraw, BgLightEnv, UnderworldEnv};
 
@@ -490,6 +493,10 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
     let sky_log = sky_check::SkyLog::read(path);
     let mut sky_all: Vec<(String, sky_check::Fail)> = Vec::new();
     let mut idx = 0usize;
+    // Plan 69 (7f7a part D1b): the BG_AMB scope (a log with [bg-amb-spawn] lines runs the sky; without it the sky is None).
+    let amb = amb_world::read(path);
+    let amb_mode = !amb.spawn.is_empty();
+    let (mut amb_spawn_fail, mut amb_active_ok, mut amb_active_fail) = (0usize, 0usize, 0usize);
     for label in &state_order {
         if idx % 100 == 0 {
             st.bg_frame_counter = [0; 16];
@@ -514,6 +521,27 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
         let mut rand = trs_world::rng::UnifiedRandom::new(20261209 + idx as i32);
         // The sky's seeds for this state (the probe's ProbeSkyStateSeed).
         let mut sky = trs_present::bg_sky::SkyRun::for_sweep_state(idx as i32);
+        // The state's sky registry: the ambient sky bound and spawned as the probe did (`[bg-amb-spawn]`), before its ticks.
+        let mut amb_reg = trs_present::sky_registry::SkyRegistry::new();
+        let amb_w = amb.input.get(label).map(amb_world::world).unwrap_or_default();
+        if amb_mode {
+            let mut asky = trs_present::sky_ambient::AmbientSky::new();
+            asky.sizes = amb_world::sizes(&amb);
+            amb_reg.bind("Ambience", Box::new(asky));
+            amb_reg.reset();
+            let sp = amb.spawn.get(label).expect("bg-amb-spawn line for every state");
+            let lookup = amb_reg.snapshot_lookup();
+            let activate = {
+                let s = amb_reg.get_as_mut::<trs_present::sky_ambient::AmbientSky>("Ambience").expect("bound sky");
+                s.spawn(&amb_w, 0, sp.ty, sp.seed, &|n| lookup.get(n))
+            };
+            if activate {
+                amb_reg.activate("Ambience", [0.0, 0.0]).expect("activate");
+            }
+            if amb_reg.is_active("Ambience") != sp.active {
+                amb_spawn_fail += 1;
+            }
+        }
         let mut sky_fails: Vec<sky_check::Fail> = Vec::new();
         let (scene, screen) = label_inputs(label);
         let mut ported_ok_ticks = 0usize;
@@ -534,6 +562,10 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             // The tick, in vanilla's order: DoUpdate_AnimateBackgrounds, DrawBG (prelude, style, visibility, surface),
             // DrawBackground's state. (Cloud.UpdateClouds and resetClouds are not ported: see bg_surface's notes.)
             animate_backgrounds(&mut st);
+            // The probe's SkyManager.Update before DrawBG (the BG_AMB scope).
+            if amb_mode {
+                amb_reg.update(&amb_w);
+            }
             // `bgStartX` / `bgStartY` at the start of DrawBG are the values the layers left on the previous tick: the
             // port's own geometry carries them (no vanilla value is supplied).
             let rec = surface.get(&(label.clone(), van.tick)).expect("bg-surface line for every tick");
@@ -551,7 +583,8 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             draw_bg_prelude(&st, &mut geo, &env);
             draw_bg_state(&mut st, &w, &scene, &screen);
             let mut surf_draws: Vec<BgDraw> = Vec::new();
-            let surf_mask = draw_surface_bg(&st, &mut geo, &env, &ids, &mut rand, &mut None, &mut surf_draws, &sky.clouds, &mut cloud_draws);
+            let mut sky_opt: Option<SkyCalls> = if amb_mode { Some(SkyCalls { reg: &mut amb_reg, w: &amb_w }) } else { None };
+            let surf_mask = draw_surface_bg(&st, &mut geo, &env, &ids, &mut rand, &mut sky_opt, &mut surf_draws, &sky.clouds, &mut cloud_draws);
             // DrawUnderworldBackground's overlay (area 12) is a DrawSurfaceBG* draw too (in the surface digest).
             underworld_flash_overlay(&env, &mut surf_draws);
             // The surface values (the `[bg-surface]` line) against the port.
@@ -587,7 +620,15 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
                 global_time_hourly: 45.5,
                 zoom: 1.0,
             };
-            bg_draw::draw_underworld_background(&uw, &mut None, &mut draws);
+            bg_draw::draw_underworld_background(&uw, &mut sky_opt, &mut draws);
+            // The probe's [bg-amb-state] active flag of this tick, against the registry's.
+            if amb_mode {
+                let on = amb_reg.is_active("Ambience");
+                match amb.active.get(&(label.clone(), van.tick)) {
+                    Some(&v) if v == on => amb_active_ok += 1,
+                    _ => amb_active_fail += 1,
+                }
+            }
             let magma_frame: i32 = rec.get("magmaBGFrame").and_then(|v| v.parse().ok()).unwrap_or(0);
             let pattern = PatternEnv;
             {
@@ -604,10 +645,18 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
                 });
                 draw_background_layers(&st, &mut geo, &w, &screen, &layer_env, &sizes, 0.0, &mut dc);
             }
-            let (port_n, port_h) = digest(&draws);
+            // Plan 69 (7f7a D1b): the recorder files a draw by its direct caller: an ambient sky draw (called from the entities, not
+            // from DrawSurfaceBG*) is in the general digest, first (the surface's calls precede the underworld's and the background's),
+            // not in the surface digest. With the sky off there are no ambient draws and the lists are unchanged.
+            let is_amb = |d: &BgDraw| matches!(d.sheet, trs_present::bg_draw::Sheet::Ambient(_));
+            let surf_amb: Vec<BgDraw> = surf_draws.iter().filter(|d| is_amb(d)).cloned().collect();
+            let surf_plain: Vec<BgDraw> = surf_draws.iter().filter(|d| !is_amb(d)).cloned().collect();
+            let mut general: Vec<BgDraw> = surf_amb;
+            general.extend(draws.iter().cloned());
+            let (port_n, port_h) = digest(&general);
             if surf_reason.is_none() {
                 // Plan 69 (7f4a): the surface draws of this tick against vanilla's `[bg-surf]` digest.
-                let (sn, sh) = digest(&surf_draws);
+                let (sn, sh) = digest(&surf_plain);
                 let ok = sn == sv.0 && sh == sv.1 && surf_mask == 0;
                 if ok {
                     state_surf_ticks[0] += 1;
@@ -622,7 +671,7 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             // Debug: BG_DUMP="<label> <tick>" writes the port's draws of that tick (one JSON line each) to stdout.
             if let Ok(want) = std::env::var("BG_DUMP") {
                 if want == format!("{label} {}", van.tick) {
-                    for d in &draws {
+                    for d in &general {
                         println!("PORT {}", d.json());
                     }
                 }
@@ -708,6 +757,9 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             fails.join(",")
         ));
         idx += 1;
+    }
+    if amb_mode {
+        println!("BG_AMB: spawn active mismatches {amb_spawn_fail}; tick active PASS {amb_active_ok} FAIL {amb_active_fail}");
     }
     println!("port states {} PASS {} FAIL {}", state_order.len(), passing, state_order.len() - passing);
     println!("surface states {} PASS {} FAIL {}", state_order.len(), surf_states_pass, state_order.len() - surf_states_pass);

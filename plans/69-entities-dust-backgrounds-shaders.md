@@ -6035,7 +6035,19 @@ The BG draw sweep with the rebuilt probe (`p20`) equals `p19` (draw record byte-
 
 The 36 vanilla DrawToDepth/DrawRemainingDepth sites are in place as `sky_to_depth`/`sky_remaining` markers: `draw_surface_bg` (mushroom, back mountains 1 and 2, forest, corrupt, desert, jungle, hallow, hallow block, snow, crimson, good/evil desert, both cloud backgrounds, the end) and `draw_underworld_background` (ResetDepthTracker, one marker per layer, DrawRemainingDepth unless fullscreen). With the sky off (`None`), the output is unchanged: `bg_sweep_check --port` on `bg-draw-sweep-p20.log` gives PASS 600/600 for the port, surface and sky checks, 0 failures; `cargo test -p trs_present` 231 passed.
 
-Not yet done (D1b): the BG_AMB probe scope that activates the ambient sky, and the flag-on digest gate. Also `trs_client` did not build at HEAD (`Sheet::Ambient` had no arm in `to_sprites`); fixed in this commit.
+D1b (the flag-on digest gate) is done: see "7f7a part D1b status" below. Also `trs_client` did not build at HEAD (`Sheet::Ambient` had no arm in `to_sprites`); fixed in this commit.
+
+## 7f7a part D1b status (2026-12-09): the BG_AMB scope, the flag-on digest gate
+
+The probe (`BG_AMB=1`, `csharp/spike/headless/DrawRecordProbe.cs`: `ProbeBgSweepAll` and `BgAmbSetup`) turns the ambient sky on for every BG state: the type `AmbTypes[sn % N]`, the seed `20263009 + sn`, spawned before the ticks; `SkyManager.Update` per tick before DrawBG. It logs `[bg-amb-in]` (the inputs), `[bg-amb-spawn]`, `[bg-amb-state]` (the active flag per tick) and `[amb-size]` (the ambient textures). The probe registers the full ScreenEffectInitializer list before the states (the moon lord skies are read by `AnActiveSkyConflictsWithAmbience`).
+
+Runs: `reports/tmp-7c/bin/run-bg-amb-probe.sh amb1` and `amb2` (the same procedure; `[amb-size]` is in the aggregate). The sweep logs and the draw records are byte-identical.
+
+Checker: `bg_sweep_check --port` on the log: a log with `[bg-amb-spawn]` runs the sky through `SkyRegistry` (`examples/bg_sweep_amb/amb_world.rs` reads the lines; the `SkyWorld` is the one of `amb_sweep_check.rs`). Result: spawn active mismatches 0; tick active PASS 24000 FAIL 0; port 600/600; surface 600/600; draw 360/360; surface draw 600/600. Flag-off on `p20`: unchanged (600/600, 360/360).
+
+Two findings, both recorded in the code: (1) `DrawRecorder` files a draw by its direct caller, so the ambient draws (called from the entities) are in the general digest, first in the tick (before the underworld and the background), not in the surface digest; the checker splits them that way (the client keeps one ordered list, so the draw order is unchanged). (2) `DrawSurfaceBG` resets the depth tracker (Main.cs 60675); the port's `draw_surface_bg` does it before the surface layers now.
+
+Also in D1b: `trs_client` did not build at HEAD (`Sheet::Ambient` had no arm); fixed.
 
 ## Handoff (after 7f7a)
 
