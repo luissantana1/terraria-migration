@@ -3633,7 +3633,11 @@ internal static class Program
 		// plan 69, 7f3 (the background layers, Main.cs 53777-54916): `DrawBackground` and its `DrawBackground_*` layers, and the
 		// underworld layers `DrawUnderworldBackgroundLayer` (its sky calls are not in it). `OldDrawBackground` is not in scope.
 		|| name == "DrawBackground" || name.StartsWith("DrawBackground_", StringComparison.Ordinal)
-		|| name == "DrawUnderworldBackgroundLayer";
+		|| name == "DrawUnderworldBackgroundLayer"
+		// plan 69, 7f4a (Main.cs 60628-62868): `DrawSurfaceBG` and its `DrawSurfaceBG_*` helpers (the back mountains, the forest
+		// layers, the biome layers, the change overlay). Their sprite draws go to the surface digest in DrawRecorder (`[bg-surf]`).
+		// The cloud sprites (`DrawClouds_*`, `DrawCloud`), `SkyManager` and `HorizonRenderer` are not in this scope (7f5, 7f7).
+		|| name == "DrawSurfaceBG" || name.StartsWith("DrawSurfaceBG_", StringComparison.Ordinal);
 
 	private sealed class DrawRecordRewriter : CSharpSyntaxRewriter
 	{

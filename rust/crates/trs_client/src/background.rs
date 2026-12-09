@@ -278,8 +278,11 @@ pub struct Background {
     pub ticks: u64,
     /// `GetPreferredBGStyleForPlayer` at the end of the last tick: the style the background is heading to.
     pub preferred_style: i32,
-    /// The last tick's sprite draws (7f3): the underworld layers, then the DrawBackground layers.
+    /// The last tick's sprite draws (7f4a): the surface draws, then the underworld layers, then the DrawBackground layers.
     pub draws: Vec<BgDraw>,
+    /// The last tick's `draw_surface_bg` mask of biome layers not ported yet (7f4b, the hallow block): 0 on the forest and
+    /// beach surfaces.
+    pub surface_unported: u32,
     /// `Images/Underworld_<n>` sizes, by n (`SheetSizes` of the underworld sheets).
     uw_sizes: Vec<(i32, i32)>,
     /// `magmaBGFrame` and its counter: advanced once per drawn frame (vanilla's `Draw`, 8 frames a step, 3 steps).
@@ -295,7 +298,7 @@ impl Background {
         }
         let (sizes, missing) = load_sheet_sizes();
         let (uw, _) = load_sizes("Images/Underworld_", UNDERWORLD_SHEETS);
-        eprintln!("[client] background on (TRS_BG=1): {} sheet sizes, {missing} missing; the sprite draws are on (7f3)", sizes.width.len());
+        eprintln!("[client] background on (TRS_BG=1): {} sheet sizes, {missing} missing; the sprite draws are on (7f3, 7f4a)", sizes.width.len());
         Some(Self::new(sizes, BgInputs::default()).with_missing(missing).with_underworld(uw))
     }
 
@@ -316,6 +319,7 @@ impl Background {
             ticks: 0,
             preferred_style: 0,
             draws: Vec::new(),
+            surface_unported: 0,
             uw_sizes: vec![(1, 1); UNDERWORLD_SHEETS],
             magma_frame: 0,
             magma_counter: 0,
@@ -408,17 +412,25 @@ impl Background {
             not_the_bees_world: false,
             background_enabled: true,
             sizes: self.sizes.clone(),
+            // Stand-ins (7f4a, see plan 69 "7f4a status"): GetBackgroundCounter is the client's tick count (vanilla's
+            // GameUpdateCount); the change overlay's flash power is 0 (no BackgroundsCache in the client yet).
+            background_counter: self.ticks as u32,
+            holy_tile_count: i.scene.holy_tile_count,
+            flash_power: [0.0; 13],
         };
         let layer_env = LayerEnv { cave_parallax: i.cave_parallax, draw_to_screen: i.draw_to_screen, off_screen_range: i.off_screen_range, camera_scaled_y: tl[1] };
         let scene = i.scene;
         let shimmer = i.shimmer_alpha;
 
+        // ColorOfTheSkies: SetBackColor's colour from the view (7f4a; the atmosphere fade is not fed yet, see plan 69).
+        self.state.color_of_the_skies = u32::from_le_bytes(v.sky_color);
         bg_state::animate_backgrounds(&mut self.state);
         draw_bg_prelude(&self.state, &mut self.geo, &env);
         bg_state::draw_bg_state(&mut self.state, &w, &scene, &screen);
-        draw_surface_bg(&self.state, &mut self.geo, &env, &i.ids, &mut self.rand);
-        bg_state::draw_background_state(&mut self.state, &w, &scene, &screen, shimmer);
         self.draws.clear();
+        // DrawBG: the surface draws first (DrawSurfaceBG), then DrawUnderworldBackground (its screen test is inside).
+        self.surface_unported = draw_surface_bg(&self.state, &mut self.geo, &env, &i.ids, &mut self.rand, &mut self.draws);
+        bg_state::draw_background_state(&mut self.state, &w, &scene, &screen, shimmer);
         // DrawBG calls DrawUnderworldBackground (its screen test is inside), before DrawBackground.
         let uw = UnderworldEnv {
             underworld_bg: UNDERWORLD_BG,
@@ -462,10 +474,12 @@ impl Background {
                 Sheet::Background(i) => format!("Images/Background_{i}"),
                 Sheet::Underworld(i) => format!("Images/Underworld_{i}"),
                 Sheet::BlackTile => "Images/BlackTile".to_string(),
+                Sheet::MagicPixel => "Images/MagicPixel".to_string(),
             };
             // `Images/BlackTile` is vanilla's plain tile, not an install asset: the white texture under its tint stands in.
             let texture = match d.sheet {
-                Sheet::BlackTile => TextureId::WHITE,
+                // The magic pixel is vanilla's 1x1 white texture (the fill's colour is the tint).
+                Sheet::BlackTile | Sheet::MagicPixel => TextureId::WHITE,
                 _ => match content.texture(&key, renderer) {
                     Some(t) => t,
                     None => continue,

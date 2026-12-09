@@ -34,6 +34,11 @@ public static class DrawRecorder
 	private static long _digestCount;
 	private static long _jsonCount;
 
+	// Plan 69 (7f4a): the surface draws (callers `DrawSurfaceBG*`) have their own digest, so the background digest above keeps
+	// its 7f3 meaning (its values do not change when the surface scope is added).
+	private static ulong _surfDigest = 14695981039346656037UL;
+	private static long _surfDigestCount;
+
 	/// Plan 69 (7f3): the JSON lines written since the last `TakeDigest` (0 while `Suspend`).
 	public static long JsonLines => _jsonCount;
 
@@ -51,6 +56,15 @@ public static class DrawRecorder
 		_digestCount = 0;
 		_jsonCount = 0;
 		_digest = 14695981039346656037UL;
+	}
+
+	/// Plan 69 (7f4a): the digest of the surface draws (`DrawSurfaceBG*` callers) since the last call, then reset.
+	public static void TakeSurfaceDigest(out long count, out ulong hash)
+	{
+		count = _surfDigestCount;
+		hash = _surfDigest;
+		_surfDigestCount = 0;
+		_surfDigest = 14695981039346656037UL;
 	}
 
 	private static string F(float f) => f.ToString("R", CultureInfo.InvariantCulture);
@@ -84,13 +98,22 @@ public static class DrawRecorder
 		return name;
 	}
 
-	private static void Digest(string canon)
+	private static void Digest(string canon, string caller)
 	{
-		_digestCount++;
+		bool surface = caller != null && caller.StartsWith("DrawSurfaceBG", StringComparison.Ordinal);
+		if (surface) _surfDigestCount++; else _digestCount++;
 		foreach (char ch in canon + "\n")
 		{
-			_digest ^= (byte)ch;
-			_digest *= 1099511628211UL;
+			if (surface)
+			{
+				_surfDigest ^= (byte)ch;
+				_surfDigest *= 1099511628211UL;
+			}
+			else
+			{
+				_digest ^= (byte)ch;
+				_digest *= 1099511628211UL;
+			}
 		}
 	}
 
@@ -118,7 +141,7 @@ public static class DrawRecorder
 		float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float depth, string canonDst, Color[] corners = null)
 	{
 		string name = NameOf(texture);
-		Digest(Canon(name, src, canonDst, rotation, origin, scale, color, effects, depth, corners));
+		Digest(Canon(name, src, canonDst, rotation, origin, scale, color, effects, depth, corners), caller);
 		if (Suspend) return;
 		try
 		{

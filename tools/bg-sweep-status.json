@@ -1,23 +1,107 @@
 {
- "step": "7f1b-layers (final fields pass; state, surface and final fields equal vanilla)",
+ "step": "7f4a (surface draws: DrawSurfaceBG's sprite draws for the forest/beach surface; the draw digest of 7f3 unchanged; 7f1b-layers state fields unchanged)",
  "date": "2026-12-08",
- "probe": "csharp/spike/headless/DrawRecordProbe.cs ProbeBgSweepAll (BG_SWEEP_ALL=1); 7f1b-layers adds drawToScreen, offScreenRange, caveParallax, camScaledX/Y to [bg-surface] and bgLoops, bgLoopsY, hellBlackBoxBottom to [bg-state]",
+ "probe": "csharp/spike/headless/DrawRecordProbe.cs ProbeBgSweepAll (BG_SWEEP_ALL=1, DRAW_RECORD set by run-bg-draw-probe.sh); 7f4a adds the [bg-surf] line (the surface digest and its inputs) and the MagicPixel name; the rewriter's draw-record scope adds DrawSurfaceBG and DrawSurfaceBG_*",
  "runs": {
-  "V1": "p5",
-  "V2": "p6",
+  "V1": "p9",
+  "V2": "p10",
   "run_folder": "reports/tmp-7c/probe-bg (gitignored)",
   "slices": 6,
-  "note": "p5 first run had slice 200-300 crash after 84 states; rerun clean; p5 and p6 byte-identical"
+  "note": "p9 and p10 sweep logs and the draw records are byte-identical; the state lines equal the p6 baseline and the p7 draw run; the [bg-draws] digests equal p7's"
  },
  "states": 600,
  "ticks_per_state": 40,
  "ticks": 24000,
  "throws": 0,
- "run1_lines": 50076,
- "run2_lines": 50076,
- "identical": true,
- "port": "rust/crates/trs_present/src/bg_state.rs (state part), bg_surface.rs (surface geometry), bg_offsets_table.rs (generated), bg_layers.rs (DrawBackground layers' state writes); checker examples/bg_sweep_check.rs --port",
- "surface_states_pass": 600,
+ "draw": {
+  "line": "draw PASS 360/360 in scope",
+  "scope": [
+   "underground",
+   "cavern",
+   "underworld"
+  ],
+  "states_pass": 360,
+  "states_fail": 0,
+  "underground": {
+   "states_pass": 120,
+   "states_fail": 0,
+   "ticks_pass": 4800,
+   "ticks_fail": 0
+  },
+  "cavern": {
+   "states_pass": 120,
+   "states_fail": 0,
+   "ticks_pass": 4800,
+   "ticks_fail": 0
+  },
+  "underworld": {
+   "states_pass": 120,
+   "states_fail": 0,
+   "ticks_pass": 4800,
+   "ticks_fail": 0
+  }
+ },
+ "surface_draw": {
+  "line": "surface draw PASS 120/120 in scope",
+  "states_pass": 120,
+  "states_fail": 0,
+  "skipped": 480,
+  "skip_reasons": {
+   "front layer 1 biome draw (7f4b)": 60,
+   "front layer 2 biome draw (7f4b)": 120,
+   "front layer 3 biome draw (7f4b)": 60,
+   "front layer 7 biome draw (7f4b)": 60,
+   "front layer 8 biome draw (7f4b)": 60,
+   "front layer 9 biome draw (7f4b)": 60,
+   "hallow block (7f4b)": 60
+  },
+  "cavern": {
+   "states_pass": 24,
+   "states_fail": 0,
+   "ticks_pass": 960,
+   "ticks_fail": 0
+  },
+  "space": {
+   "states_pass": 24,
+   "states_fail": 0,
+   "ticks_pass": 960,
+   "ticks_fail": 0
+  },
+  "surface": {
+   "states_pass": 24,
+   "states_fail": 0,
+   "ticks_pass": 960,
+   "ticks_fail": 0
+  },
+  "underground": {
+   "states_pass": 24,
+   "states_fail": 0,
+   "ticks_pass": 960,
+   "ticks_fail": 0
+  },
+  "underworld": {
+   "states_pass": 24,
+   "states_fail": 0,
+   "ticks_pass": 960,
+   "ticks_fail": 0
+  }
+ },
+ "surface_draw_scope": "forest and beach surface states (front layers only 0, 4, 10, 11, 12 active; HolyTileCount 0): 120 of 600 states, 4,800 ticks; 480 states skipped with their reason (biome draws of 7f4b: corruption, desert, undergroundDesert, jungle, snow, crimson, mushroom, hallow block)",
+ "surface_pass": 600,
+ "port_states_pass": 600,
+ "port": "rust/crates/trs_present/src/bg_surface.rs (draw_surface_bg, back mountains, forest, cloud backgrounds, change overlay, fog; the draws go to a Vec<BgDraw>), bg_draw.rs (Sheet::MagicPixel, sprite_full), bg_layers.rs, bg_sweep_check.rs (--port)",
+ "not_drawn": [
+  "biome surface layers (7f4b): corruption, desert, good/evil desert, jungle, hallow, snow, crimson, mushroom; the hallow block (HolyTileCount > 0)",
+  "cloud sprites (DrawClouds_Closest, _Closer, _Distant, DrawCloud: Cloud.cs, 7f5), the sky calls (SkyManager.DrawToDepth / DrawRemainingDepth, HorizonRenderer), DrawSurfaceBG's sky calls",
+  "OldDrawBackground (BackgroundEnabled false)"
+ ],
+ "lit_sweep": "not run (see plan 69, 7f4a status: the surface draws read no light; the 7f3 lit paths need a vanilla light dump, a separate step)",
+ "stand_ins_client": [
+  "GetBackgroundCounter (the animated sheets' frame) = the client's tick count; vanilla GameUpdateCount",
+  "ColorOfTheSkies = the view's SetBackColor output, without the atmosphere fade (UpdateAtmosphereTransparencyToSkyColor is not fed to the view)",
+  "BackgroundChangeFlash power = 0 (the client has no BackgroundsCache)",
+  "SceneMetrics.HolyTileCount = the client's scene scan (stand-in, 7f2 open)"
+ ],
  "surface_fields": [
   "bgTopY",
   "bgStartX",
@@ -30,18 +114,19 @@
   "cloudBGX",
   "scAdj"
  ],
- "surface_field_ticks_failing": {},
- "port_states_pass": 600,
- "final_field_ticks_failing": {},
- "not_ported": [
-  "OldDrawBackground (BackgroundEnabled false; the sweep runs with it on)",
-  "DrawBackground_DrawUnderworldBlackBox (draw only)",
-  "Cloud.resetClouds / UpdateClouds rand stream (affects no recorded field)",
-  "UpdateOceanWaterLineForAmbience (ambience cache)",
-  "gameMenu style branch of DrawBG",
-  "sprite draws of all of the above (7f3-7f4)"
+ "surface_field_fail_ticks": {},
+ "final_fields": [
+  "bgTopY",
+  "bgStartX",
+  "bgStartY",
+  "bgScale",
+  "bgParallax",
+  "bgWidthScaled",
+  "ColorOfSurfaceBackgroundsModified",
+  "bgLoops",
+  "bgLoopsY",
+  "hellBlackBoxBottom"
  ],
- "stand_ins": [],
  "per_state": [
   {
    "state": "dawn.space.forest.x150",
@@ -6043,18 +6128,5 @@
    "surface_ticks_ok": 40,
    "fields_failing": []
   }
- ],
- "final_fields": [
-  "bgTopY",
-  "bgStartX",
-  "bgStartY",
-  "bgScale",
-  "bgParallax",
-  "bgWidthScaled",
-  "ColorOfSurfaceBackgroundsModified",
-  "bgLoops",
-  "bgLoopsY",
-  "hellBlackBoxBottom"
- ],
-  "draw": {"line": "draw PASS 360/360 in scope", "scope": ["underground", "cavern", "underworld"], "states_pass": 360, "states_fail": 0, "underground": {"states_pass": 120, "states_fail": 0, "ticks_pass": 4800, "ticks_fail": 0}, "cavern": {"states_pass": 120, "states_fail": 0, "ticks_pass": 4800, "ticks_fail": 0}, "underworld": {"states_pass": 120, "states_fail": 0, "ticks_pass": 4800, "ticks_fail": 0}}, "draw_line": "draw PASS 360/360 in scope", "draw_not_covered": ["the lit branches never run: the probe's light is zero on every cell, so the magma and rock loops skip the lit tiles and the dirt takes the plain (black) branch; the 9-slice and 4-slice branches, the tile-quad path (drawToScreen false with lit tiles) and the rock/magma fades are ported literally but not exercised by this sweep", "the underworld sky draws (SkyManager.DrawToDepth, DrawRemainingDepth) and DrawSurfaceBG_DrawChangeOverlay(12) are not in the digest (not recorded by the probe)", "DrawBG's surface draws (7f4) and OldDrawBackground (BackgroundEnabled false) are outside this scope", "the dirt 9-slice's try/catch edge fallback is not modelled (the sweep pattern never reaches it)", "GlobalBrightness during the layers is 1 in this check (the light is zero, so it does not change a colour); the first-line value GB_prev*(1-num4)+num4 is open for the client"]
+ ]
 }

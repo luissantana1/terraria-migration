@@ -106,7 +106,7 @@ fn main() {
 // runs six processes) and restart at each slice start.
 
 use trs_present::bg_state::{animate_backgrounds, draw_background_state, draw_bg_state, get_preferred_bg_style, BgState, BgWorld, DesertSets, Screen, Scene};
-use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg};
+use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, UNPORTED_HALLOW_BLOCK};
 use trs_present::bg_layers::{draw_background_layers, DrawCtx, LayerEnv};
 use trs_present::bg_draw::{self, digest, BgDraw, BgLightEnv, UnderworldEnv};
 
@@ -330,6 +330,10 @@ fn surface_inputs(r: &BTreeMap<String, String>, screen: &Screen, sizes: &trs_pre
         not_the_bees_world: false,
         background_enabled: true,
         sizes: sizes.clone(),
+        // Set per tick from the `[bg-surf]` line by the caller.
+        background_counter: 0,
+        holy_tile_count: 0,
+        flash_power: [0.0; 13],
     };
     let ids = SurfaceIds {
         tree_bg_set: tm,
@@ -399,6 +403,8 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
     let mut size_h: BTreeMap<usize, i32> = BTreeMap::new();
     // Vanilla's per-tick draw digest: (label, tick) -> (count, fnv).
     let mut draw_map: BTreeMap<(String, u32), (usize, u64)> = BTreeMap::new();
+    // Plan 69 (7f4a): vanilla's surface digest and its inputs per tick: (count, fnv, GetBackgroundCounter, HolyTileCount, flash bits).
+    let mut surf_map: BTreeMap<(String, u32), (usize, u64, u32, i32, [f32; 13])> = BTreeMap::new();
     // The underworld constants of the sweep: underworldBG and the sheet sizes (`[bg-uw]`, `[bg-uw-size]`).
     let mut uw_bg: [i32; 5] = [10, 11, 12, 13, 9];
     let mut uw_w: BTreeMap<usize, i32> = BTreeMap::new();
@@ -416,6 +422,19 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             let n: usize = v[2].trim_start_matches("n=").parse().unwrap();
             let h = u64::from_str_radix(v[3].trim_start_matches("fnv="), 16).unwrap();
             draw_map.insert((v[0].to_string(), tick), (n, h));
+        } else if let Some(rest) = line.strip_prefix("[bg-surf] ") {
+            // "<label> t=<k> n=<count> fnv=<hex16> counter=<u32> holy=<i32> flash=<13 x hex32 float bits>"
+            let v: Vec<&str> = rest.split_whitespace().collect();
+            let tick: u32 = v[1].trim_start_matches("t=").parse().unwrap();
+            let n: usize = v[2].trim_start_matches("n=").parse().unwrap();
+            let h = u64::from_str_radix(v[3].trim_start_matches("fnv="), 16).unwrap();
+            let counter: u32 = v[4].trim_start_matches("counter=").parse().unwrap();
+            let holy: i32 = v[5].trim_start_matches("holy=").parse().unwrap();
+            let mut flash = [0f32; 13];
+            for (i, bits) in v[6].trim_start_matches("flash=").split(',').enumerate() {
+                flash[i] = f32::from_bits(u32::from_str_radix(bits, 16).unwrap());
+            }
+            surf_map.insert((v[0].to_string(), tick), (n, h, counter, holy, flash));
         } else if let Some(rest) = line.strip_prefix("[bg-uw] underworldBG=") {
             let list = rest.split_whitespace().next().unwrap_or("");
             for (i, part) in list.split(',').enumerate().take(5) {
@@ -454,6 +473,11 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
     // Draw comparison per scope: [states pass, states fail, ticks pass, ticks fail], and the first mismatches.
     let mut draw_scope: BTreeMap<String, [usize; 4]> = BTreeMap::new();
     let mut draw_mismatches: Vec<String> = Vec::new();
+    // Plan 69 (7f4a): the surface draw comparison: per depth [states pass, states fail, ticks pass, ticks fail] over the states
+    // in scope, the states skipped with their reason, and the first mismatches.
+    let mut surf_scope: BTreeMap<String, [usize; 4]> = BTreeMap::new();
+    let mut surf_skip: BTreeMap<String, usize> = BTreeMap::new();
+    let mut surf_mismatches: Vec<String> = Vec::new();
     let uw_sizes: Vec<(i32, i32)> = (0..uw_w.keys().max().map_or(0, |m| m + 1)).map(|i| (*uw_w.get(&i).unwrap_or(&0), *uw_h.get(&i).unwrap_or(&0))).collect();
     let mut st = BgState::default();
     let mut geo = trs_present::bg_surface::SurfaceGeo::default();
@@ -491,6 +515,24 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
         let in_draw_scope = DRAW_SCOPE.contains(&depth.as_str());
         let mut state_draw_ok = true;
         let mut state_draw_ticks = [0usize; 2];
+        // Plan 69 (7f4a): the surface scope, from vanilla's own state lines (every tick): the hallow block (HolyTileCount > 0)
+        // and the front layers other than the forest (0, 10, 11, 12) and the overlay-only layer 4 are biome draws (7f4b).
+        let surf_reason: Option<String> = vanilla.iter().filter(|t| &t.label == label).find_map(|t| {
+            let holy: i32 = surf_map.get(&(label.clone(), t.tick)).map_or(0, |v| v.3);
+            if holy > 0 {
+                return Some("hallow block (7f4b)".to_string());
+            }
+            let alpha: Vec<f32> = t.fields.get("bgAlphaFrontLayer")?.split(',').map(|x| x.parse().unwrap()).collect();
+            for (l, a) in alpha.iter().enumerate() {
+                let forest_or_overlay = matches!(l, 0 | 4 | 10 | 11 | 12);
+                if *a > 0.0 && !forest_or_overlay {
+                    return Some(format!("front layer {l} biome draw (7f4b)"));
+                }
+            }
+            None
+        });
+        let mut state_surf_ok = true;
+        let mut state_surf_ticks = [0usize; 2];
         for van in vanilla.iter().filter(|t| &t.label == label) {
             // The tick, in vanilla's order: DoUpdate_AnimateBackgrounds, DrawBG (prelude, style, visibility, surface),
             // DrawBackground's state. (Cloud.UpdateClouds and resetClouds are not ported: see bg_surface's notes.)
@@ -498,10 +540,15 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             // `bgStartX` / `bgStartY` at the start of DrawBG are the values the layers left on the previous tick: the
             // port's own geometry carries them (no vanilla value is supplied).
             let rec = surface.get(&(label.clone(), van.tick)).expect("bg-surface line for every tick");
-            let (env, ids) = surface_inputs(rec, &screen, &sizes);
+            let (mut env, ids) = surface_inputs(rec, &screen, &sizes);
+            let sv = surf_map.get(&(label.clone(), van.tick)).expect("bg-surf line for every tick");
+            env.background_counter = sv.2;
+            env.holy_tile_count = sv.3;
+            env.flash_power = sv.4;
             draw_bg_prelude(&st, &mut geo, &env);
             draw_bg_state(&mut st, &w, &scene, &screen);
-            draw_surface_bg(&st, &mut geo, &env, &ids, &mut rand);
+            let mut surf_draws: Vec<BgDraw> = Vec::new();
+            let surf_mask = draw_surface_bg(&st, &mut geo, &env, &ids, &mut rand, &mut surf_draws);
             // The surface values (the `[bg-surface]` line) against the port.
             let mut surf_ok = true;
             for name in SURFACE_FIELDS.iter() {
@@ -547,6 +594,20 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
                 draw_background_layers(&st, &mut geo, &w, &screen, &layer_env, &sizes, 0.0, &mut dc);
             }
             let (port_n, port_h) = digest(&draws);
+            if surf_reason.is_none() {
+                // Plan 69 (7f4a): the surface draws of this tick against vanilla's `[bg-surf]` digest.
+                let (sn, sh) = digest(&surf_draws);
+                let ok = sn == sv.0 && sh == sv.1 && surf_mask == 0;
+                if ok {
+                    state_surf_ticks[0] += 1;
+                } else {
+                    state_surf_ok = false;
+                    state_surf_ticks[1] += 1;
+                    if surf_mismatches.len() < 12 {
+                        surf_mismatches.push(format!("{label} t={} port n={sn} fnv={sh:016x} mask={surf_mask:#x} vanilla n={} fnv={:016x}", van.tick, sv.0, sv.1));
+                    }
+                }
+            }
             // Debug: BG_DUMP="<label> <tick>" writes the port's draws of that tick (one JSON line each) to stdout.
             if let Ok(want) = std::env::var("BG_DUMP") {
                 if want == format!("{label} {}", van.tick) {
@@ -604,6 +665,16 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             if tick_ok { state_pass_ticks += 1 } else { state_fail_ticks += 1 }
             if port.iter().all(|(n, pv)| van.fields.get(n).map_or(true, |vv| same_value(n, vv, pv))) { ported_ok_ticks += 1 }
         }
+        match &surf_reason {
+            None => {
+                let e = surf_scope.entry(depth.clone()).or_insert([0; 4]);
+                e[0] += usize::from(state_surf_ok);
+                e[1] += usize::from(!state_surf_ok);
+                e[2] += state_surf_ticks[0];
+                e[3] += state_surf_ticks[1];
+            }
+            Some(r) => *surf_skip.entry(r.clone()).or_default() += 1,
+        }
         if in_draw_scope {
             let e = draw_scope.entry(depth.clone()).or_insert([0; 4]);
             e[0] += usize::from(state_draw_ok);
@@ -646,6 +717,26 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
     for m in &draw_mismatches {
         println!("draw mismatch: {m}");
     }
+    // Plan 69 (7f4a): the surface draws over the forest/default states (the scope above).
+    let (mut ssp, mut ssn) = (0usize, 0usize);
+    let mut surf_parts: Vec<String> = Vec::new();
+    for (depth, c) in &surf_scope {
+        ssp += c[0];
+        ssn += c[1];
+        println!("surface draw {depth}: states PASS {} FAIL {}; ticks PASS {} FAIL {}", c[0], c[1], c[2], c[3]);
+        surf_parts.push(format!("\"{depth}\":{{\"states_pass\":{},\"states_fail\":{},\"ticks_pass\":{},\"ticks_fail\":{}}}", c[0], c[1], c[2], c[3]));
+    }
+    let skipped: usize = surf_skip.values().sum();
+    println!("surface draw PASS {ssp} / {} in scope; skipped {skipped} states: {:?}", ssp + ssn, surf_skip);
+    for m in &surf_mismatches {
+        println!("surface draw mismatch: {m}");
+    }
+    let surf_json = format!(
+        "{{\"line\":\"surface draw PASS {ssp}/{} in scope\",\"states_pass\":{ssp},\"states_fail\":{ssn},\"skipped\":{skipped},\"skip_reasons\":{:?},{}}}",
+        ssp + ssn,
+        surf_skip,
+        surf_parts.join(",")
+    );
     let draw_json = format!(
         "{{\"line\":\"draw PASS {sp_all}/{} in scope\",\"scope\":[\"underground\",\"cavern\",\"underworld\"],\"states_pass\":{sp_all},\"states_fail\":{sn_all},{}}}",
         sp_all + sn_all,
@@ -653,8 +744,8 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
     );
     if let Some(out) = status_out {
         let body = format!(
-            "{{\"draw\":{},\"states\":{},\"pass\":{},\"fail\":{},\"surface_pass\":{},\"surface_fail\":{},\"surface_fields\":{:?},\"surface_field_fail_ticks\":{:?},\"ported\":{:?},\"final_fields\":{:?},\"per_state\":[{}]}}\n",
-            draw_json, state_order.len(), passing, state_order.len() - passing, surf_states_pass, state_order.len() - surf_states_pass, SURFACE_FIELDS, surf_field_fail,
+            "{{\"draw\":{},\"surface_draw\":{},\"states\":{},\"pass\":{},\"fail\":{},\"surface_pass\":{},\"surface_fail\":{},\"surface_fields\":{:?},\"surface_field_fail_ticks\":{:?},\"ported\":{:?},\"final_fields\":{:?},\"per_state\":[{}]}}\n",
+            draw_json, surf_json, state_order.len(), passing, state_order.len() - passing, surf_states_pass, state_order.len() - surf_states_pass, SURFACE_FIELDS, surf_field_fail,
             PORTED_FIELDS.iter().chain(EXTRA_PORTED.iter()).collect::<Vec<_>>(), FINAL_FIELDS, json_states.join(",\n")
         );
         std::fs::write(out, body).expect("write status");

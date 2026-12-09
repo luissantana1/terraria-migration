@@ -18,6 +18,8 @@ pub enum Sheet {
     Background(i32),
     Underworld(i32),
     BlackTile,
+    /// `TextureAssets.MagicPixel` (the change overlay's fill, Main.cs 62443).
+    MagicPixel,
 }
 
 impl Sheet {
@@ -27,6 +29,7 @@ impl Sheet {
             Sheet::Background(i) => format!("Images/Background_{i}"),
             Sheet::Underworld(i) => format!("Images/Underworld_{i}"),
             Sheet::BlackTile => "Images/BlackTile".to_string(),
+            Sheet::MagicPixel => "Images/MagicPixel".to_string(),
         }
     }
 }
@@ -65,6 +68,12 @@ impl BgDraw {
     /// `Draw(texture, position, source, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f)` (the float-scale overload).
     pub fn sprite_scaled(sheet: Sheet, pos: [f32; 2], src: [i32; 4], color: [u8; 4], scale: f32) -> BgDraw {
         BgDraw { scale: [scale, scale], ..BgDraw::sprite(sheet, pos, src, color) }
+    }
+
+    /// `Draw(texture, position, source, color, 0f, Vector2.Zero, scale, effects, 0f)` with an optional source (`None` for
+    /// `GetBackgroundRect`'s null): the surface draws of 7f4a.
+    pub fn sprite_full(sheet: Sheet, pos: [f32; 2], src: Option<[i32; 4]>, color: [u8; 4], scale: f32, fx: i32) -> BgDraw {
+        BgDraw { src, fx, ..BgDraw::sprite_scaled(sheet, pos, [0, 0, 0, 0], color, scale) }
     }
 
     /// `Draw(texture, destinationRectangle, color)`: a fill of one rectangle (no source).

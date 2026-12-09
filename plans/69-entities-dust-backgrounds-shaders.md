@@ -5003,7 +5003,7 @@ the sprite parts and lists the shader parts.
 | 7f1 | **7f1a done** (the probe, the census and the two-run check: 600 states, two runs byte-identical; "7f1a status"). **7f1b partly done** (the state part, `trs_present::bg_state`: 20 of the 27 compared fields equal vanilla on all 24,000 ticks; the 7 geometry fields are open, "7f1b status"); **7f1b closed** (the state part, the surface geometry and the `DrawBackground` layers' state writes: states PASS 600/600 on all 27 compared fields over 24,000 ticks, `trs_present::bg_layers`; "7f1b-layers status"); **7f1c done** (the client layer behind `TRS_BG=1`, held not drawn: "7f1c status"; **7f1 closed**). **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
 | 7f2 | **Inputs** (closing, 2026-12-08, "7f2 closing status"): the world header rows and `setBG` ids (checked against vanilla's loader), the day rate (snapshot v12), the wind and cloud values and the local player's six zone bits fed to the layer each tick. Open and listed: the scene scan (beach, glowshroom, tile counts: stand-ins), shimmer, fog, mouse-text colour, pre-v323 `setBG` (user decisions) | done, scene scan open | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; header check 44/44; tests; flag-off cmp; BG 600/600; NPC 685; projectile 1092 |
 | 7f3 | **7f3 done** ("7f3 status", 2026-12-08): the sprite draws of `DrawBackground`'s magma, rock, magma transition, dirt, surface-transition and underworld black-box layers, and `DrawUnderworldBackground` with its layers (`trs_present::bg_draw`, `bg_layers`); draw PASS 360/360 in scope (underground, cavern, underworld: count and exact FNV of every draw on 24,000 draw-ticks); the client draws them behind `TRS_BG=1`. The lit branches are ported but not exercised by the sweep (its light is zero): see "7f3 status". | ~1.5k | ~1.5k | sweep: the underground and underworld states PASS; no regression |
-| 7f4a | **Surface, part 1.** `DrawSurfaceBG` itself, the back mountains, the forest, `GetLayerYOffset`, `GetBackgroundRect` | ~0.9k | ~0.9k | as 7f3, the forest/default surface states |
+| 7f4a | **7f4a done** ("7f4a status", 2026-12-08). **Surface, part 1.** `DrawSurfaceBG` itself, the back mountains, the forest, `GetLayerYOffset`, `GetBackgroundRect` | ~0.9k | ~0.9k | as 7f3, the forest/default surface states |
 | 7f4b | **Surface, part 2.** The biome surfaces: mushroom, crimson, corruption, hallow, snow, jungle, desert, good/evil desert, ocean and the rest | ~1.1k | ~1.1k | as 7f3, every surface style |
 | 7f5 | **Sun, moon, stars and clouds.** `DrawSunAndMoon`, `DrawStarsInBackground`, `Star.cs` (the stars' twinkle and falling stars), `Cloud.cs` and the cloud update | ~1.1k | ~1.2k | as 7f3, the day/night sweep; star and cloud state per tick |
 | 7f6 | **Weather.** `Rain.cs` and `DrawRain`, snow and blizzard visuals, the ambience (`GameContent/Ambience`) | ~0.7k | ~0.7k | as 7f3, rain/snow states |
@@ -5643,3 +5643,112 @@ are covered by the same digest check.
 
 **Commit:** local only, explicit paths, no push. The reports script `reports/tmp-7c/bin/bg-draw-check.sh` is gitignored with the
 other reports (it stays in the working tree only).
+
+## 7f4a status (2026-12-08): the surface draws of the forest and beach surface, behind TRS_BG=1
+
+**Result: surface draw PASS 120/120 in scope.** In scope are the forest and beach zone sets (120 of the 600 states, 4,800 ticks:
+24 states per depth; the vanilla surface digest equals the port's on every tick). Check: `bg_sweep_check <p10 log> --port <json>`,
+line "surface draw PASS 120/120 in scope" (status: `tools/bg-sweep-status.json`, key `surface_draw`). The digest is the 7f3 one
+(FNV-1a 64 over each draw's canonical text, floats as bit patterns), so the compare is exact. No field is masked: a tick also
+fails if the port's unported mask is nonzero.
+
+**Runs:** p9 and p10 (`reports/tmp-7c/bin/run-bg-draw-probe.sh`, six slices each): the sweep logs and the draw records are
+byte-identical (`cmp`). The state lines (`[bg-state]`, 24,000) equal the p6 baseline and the p7 run. The 7f3 `[bg-draws]`
+digests (n and fnv) equal p7's byte for byte, so the underground, cavern and underworld scope is unchanged: **draw PASS 360/360**
+and **state 600/600** (surface geometry 600/600, final fields 600/600).
+
+**Skipped states (480), each with its reason (vanilla's own state lines decide):** the biome draws of 7f4b.
+| Reason | States |
+|---|---|
+| front layer 1 (corruption) biome draw | 60 |
+| front layer 2 (desert; undergroundDesert) biome draw | 120 |
+| front layer 3 (jungle) biome draw | 60 |
+| front layer 7 (snow) biome draw | 60 |
+| front layer 8 (crimson) biome draw | 60 |
+| front layer 9 (mushroom; glowshroom) biome draw | 60 |
+| hallow block (`HolyTileCount` > 0) | 60 |
+The port's `draw_surface_bg` returns the same bits (`UNPORTED_HALLOW_BLOCK` = 1 << 16, and `1 << l` for those layers); the
+in-scope states must have mask 0 (checked on every tick).
+
+**Ported (vanilla's order, Main.cs 60628-62868):**
+* `DrawSurfaceBG`'s cloud background (`cloudBGAlpha`, two loops at `ColorOfSurfaceBackgroundsModified * processCloudAlpha * atmo`).
+* `DrawSurfaceBG_BackMountainsStep1` and `Step2` with `DrawSurfaceBG_DrawBackMountainsLayer` and `GetLayerYOffset`, for all the
+  back layers (the forest's 0/10/11/12, the desert 22/23, snow, crimson 24/42, hallow 246/247, ocean, the 25 layer).
+* The forest layers 0, 10, 11, 12 (`DrawSurfaceBG_Forest`: the first layer with the animated sheet 173's frame and `GetBackgroundRect`,
+  the second flipped for 51 and 54, the third), their `DrawChangeOverlay` calls, layer 4's overlay (area 10).
+* The fog (`DrawSurfaceBG_GetFogPower`, the background 49 sheet as one rectangle per loop).
+* `GetBackgroundRect` (`background_rect`: frames of 2x2 by `GetBackgroundCounter` for 235, 219-221 and the 15-tick sheets, 281 by 5).
+* `SetBackgroundOffsets` and the geometry were ported in 7f1b-geo (state unchanged).
+
+**Not ported and why:**
+* the biome layers (7f4b) and the hallow block: see the table above;
+* the cloud sprites (`DrawClouds_Closest`, `_Closer`, `_Distant`, `DrawCloud`: Cloud.cs, 7f5); they are not in the recorder's
+  scope either, so the digest does not contain them (the cloud background sheets, which DrawSurfaceBG draws itself, are in it);
+* the sky calls (`SkyManager.DrawToDepth`, `DrawRemainingDepth`; `HorizonRenderer`): 7f5 and 7f7. The probe registers only the
+  Martian sky, which is not active in the sweep, so the sky calls draw nothing there;
+* `OldDrawBackground` (`BackgroundEnabled` false): unchanged, the port asserts the enabled path.
+
+**Recorder and tooling:** `tools/rewriter` `IsDrawRecordMethod` adds `DrawSurfaceBG` and `DrawSurfaceBG_*` (33 sites, 0 manual; a
+second run changes nothing; `host/` is gitignored and was rewritten by the tool). `DrawRecorder` routes a draw whose caller starts
+with `DrawSurfaceBG` into its own digest (`TakeSurfaceDigest`), so the 7f3 digest keeps its meaning. The probe prints one
+`[bg-surf] <label> t=<k> n= fnv= counter= holy= flash=` line per tick (the digest and its inputs: `GameUpdateCount`,
+`SceneMetrics.HolyTileCount`, the overlay's flash power per area as bits). The probe names `Images/MagicPixel`. The
+`[bg-draws]` line's `json=` count now also counts the surface JSON lines of tick 0 (a diagnostic; the digest is unchanged).
+
+**What the sweep does not exercise (ported, not proven):**
+* the animated frames: the probe's `GameUpdateCount` is 0 in every state (`counter=0`), so the 173 frame and the 219-341, 235 and
+  281 frames are never read at a nonzero counter;
+* the change overlay: the flash power is 0 in every state (`flash=0`), so the overlay's fill never draws;
+* the hallow block: it is outside the scope.
+Both gaps are cheap to close in the probe (set `GameUpdateCount` per state and `BackgroundsCache` flash through `UpdateCache`);
+they belong to the 7f4b sweep, which needs both anyway.
+
+**Lit sweep: not run.** The surface draws read no light (back mountains, forest and cloud sprites take their colour from the
+sky and the alphas), so a lit probe would add nothing to them. The lit branches of 7f3 (9-slice, 4-slice, lit tile quads, fades)
+still need a light setup and a dump of vanilla's light values for each cell the layers read: the probe's `Lighting` has no sources,
+and the dump is a separate step (about 1,900 cells per tick, for 600 states), not done here.
+
+**Client (`TRS_BG=1`):** `Background::tick` calls `draw_surface_bg` and puts its draws first in `draws` (surface, then the
+underworld, then the layers), so the frame draws them before the world tiles. `Sheet::MagicPixel` draws the white texture under
+its tint. Flag off: `world_snapshot` at 2145,274 is byte-identical to `reports/tmp-7c/ws/base.png` (the `cmp` after the build).
+**Fix found while checking:** the client never fed `ColorOfTheSkies` to the background state (it stayed 0), so every sky-coloured
+layer, the 7f3 ones too, drew transparent. It is now fed from the view's `sky_color` (SetBackColor's output) on each tick.
+Flag on at 2145,274 (surface, top of the view; world surface 337): the pixels differ from base, and the new blue back mountains
+(sheets 179 and 180) stand behind the forest surface. This looks like the forest background; it is a smoke check only, with no
+parity claim (the snapshot tool's own sky is white in both frames).
+
+**Stand-ins in the client (open):**
+* `GetBackgroundCounter` = the client's tick count (vanilla's `GameUpdateCount` is the game's update count);
+* `ColorOfTheSkies` = SetBackColor's output without the atmosphere fade: `UpdateAtmosphereTransparencyToSkyColor` (which vanilla
+  applies in DoDraw) is not fed to the view yet; it changes the sky colour of the layers, so it matters for parity;
+* the change overlay's flash power = 0 (the client has no `BackgroundChangeFlashInfo`: its flash comes from background changes);
+* `SceneMetrics.HolyTileCount` = the scene scan's stand-in (7f2 open).
+
+**Tests:** `cargo test --release -q -p trs_present -p trs_client -p trs_world`: exit 0 (33, 211 and 50 tests passed). The
+rewriter builds (0 errors); `build-draw-probe.sh`: exit 0, 0 errors. VALIDATION_RULES.md: no row added (the surface draws are
+vanilla's arithmetic; the stand-ins above are open inputs, not decisions).
+
+**Open for the user:** nothing decided here. The 7f2 and 7f3 open questions stay open (the scene scan, shimmer, fog and mouse-text
+inputs; the underworld black box's texture; `GlobalBrightness` carry; the underworld zoom). Also open: whether the atmosphere fade
+is fed to the background (sky owner: plan 68 and 7f7a).
+
+## Handoff (after 7f4a)
+
+**What is real now:** the forest and beach surface draws equal vanilla's on 120 states (4,800 ticks); the underground, cavern
+and underworld draws still equal on 360 states (7f3); the state equals vanilla on 600 states. The client draws the surface
+(flag on) before the world tiles.
+
+**What 7f4b needs:** the biome surface draws, one function at a time, each with an `out` parameter like `forest` (`corrupt`,
+`desert` and `good_evil_desert`, `jungle`, `hallow` (with the hallow block: layers 18 and 19 with the `HolyTileCount` tint, Main.cs
+60786-60817), `snow`, `crimson`, `mushroom` (its three `Main.rand.Next(28, 42)` passes keep their order; the state already
+draws them)). `draw_surface_bg` then clears the unported bit of each layer. The scope rule in the checker (vanilla's front
+alphas and the hallow count) keeps working; the 7f4b scope is the other 8 zone sets, and the 480 skipped states become checked
+states. First, the two gaps above: the probe sets `GameUpdateCount` (nonzero, varying per state) and the overlay's flash (through
+`BackgroundsCache.UpdateCache` after a variation change), so the animated frames and the overlay are exercised. Also the 7f4b
+mushroom's `rand` draws must come from the same stream as the state path (already: `rand` is passed).
+
+**What is not decided and blocks nothing in 7f4b:** the atmosphere fade feed (sky owner), the client's `BackgroundChangeFlashInfo`
+(the overlay stays 0 until it is ported), `GetBackgroundCounter` (the client's tick count stands in).
+
+**Commit:** local only, explicit paths, no push. The reports and the probe run folders stay gitignored (`reports/tmp-7c/probe-bg`).
+

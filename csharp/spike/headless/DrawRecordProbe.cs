@@ -1143,6 +1143,8 @@ internal sealed class DrawProbeGame : Main
 			catch (Exception e) { Console.WriteLine("[bg-uw-size] " + u + " " + (e.InnerException ?? e).GetType().Name); }
 		}
 		try { DrawRecorder.Name(TextureAssets.BlackTile.Value, "Images/BlackTile"); } catch (Exception e) { Console.WriteLine("[bg-black] " + (e.InnerException ?? e).GetType().Name); }
+		// Plan 69 (7f4a): the change overlay's texture (`DrawSurfaceBG_DrawChangeOverlay`, a black fill of the screen).
+		try { DrawRecorder.Name(TextureAssets.MagicPixel.Value, "Images/MagicPixel"); } catch (Exception e) { Console.WriteLine("[bg-magic] " + (e.InnerException ?? e).GetType().Name); }
 		// The background sheets and their sizes, as the world load loads them (LoadBackground fills backgroundWidth and
 		// backgroundHeight; DrawBG reads the width at its start, so a lazy fill would differ on the first draw of a process).
 		for (int b = 0; b < TextureAssets.Background.Length; b++)
@@ -1229,6 +1231,14 @@ internal sealed class DrawProbeGame : Main
 							}
 							catch (Exception e) { BgThrow(label, k, "DrawBG", e); }
 							BgEndIfOpen();
+							// Plan 69 (7f4a): the surface draws (every DrawSurfaceBG* call of this DrawBG) as their own digest, with the
+							// inputs the port reads that the state lines do not carry: GameUpdateCount (the animated sheets' frame),
+							// SceneMetrics.HolyTileCount (the hallow block's gate) and the change overlay's flash power per area (bits).
+							DrawRecorder.TakeSurfaceDigest(out long surfCount, out ulong surfHash);
+							var flashBits = new List<string>();
+							for (int fa = 0; fa < 13; fa++) flashBits.Add(BitConverter.SingleToInt32Bits(WorldGen.BackgroundsCache.GetFlashPower(fa)).ToString("x8"));
+							Console.WriteLine("[bg-surf] " + label + " t=" + k + " n=" + surfCount + " fnv=" + surfHash.ToString("x16")
+								+ " counter=" + GameUpdateCount + " holy=" + SceneMetrics.HolyTileCount + " flash=" + string.Join(",", flashBits));
 							// Plan 69 (7f1b-geo): the surface geometry as DrawBG leaves it (before DrawBackground's layers write theirs), with its inputs.
 							Console.WriteLine("[bg-surface] " + label + " t=" + k + SurfaceDump() + " magmaBGFrame=" + magmaBGFrame);
 							// Plan 69 (7f3): [bg-draws] digests every tick's draws (the count and the FNV-1a hash of the canonical draw text,

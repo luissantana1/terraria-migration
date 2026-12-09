@@ -18,6 +18,7 @@
 //!   `HorizonRenderer`), `DrawChangeOverlay`, `GetBackgroundRect` and every sprite draw (7f3-7f4).
 //! * the hallow block's `color` (a draw-only local) and the clouds' draws.
 
+use crate::bg_draw::{BgDraw, Sheet};
 use crate::bg_offsets_table::offset_case;
 use crate::bg_state::BgState;
 use trs_world::rng::UnifiedRandom;
@@ -152,6 +153,37 @@ pub struct SurfaceEnv {
     pub background_enabled: bool,
     /// `Main.backgroundWidth` / `backgroundHeight`.
     pub sizes: SheetSizes,
+    /// `GetBackgroundCounter()` (Main.cs 62814): `GameUpdateCount`, or the menu's clock. Drives the animated sheets' frames.
+    pub background_counter: u32,
+    /// `SceneMetrics.HolyTileCount` (the hallow block's gate; the block itself is not drawn here, see `draw_surface_bg`).
+    pub holy_tile_count: i32,
+    /// `WorldGen.BackgroundsCache.GetFlashPower(id)` for the areas 0..=12 (the change overlay's black fill).
+    pub flash_power: [f32; 13],
+}
+
+/// `GetBackgroundRect` (Main.cs 62565): the frame of an animated sheet, or `None` (the whole sheet). The frame is
+/// `Frame(2, 2, num % 2, num / 2)` with `Inflate(0, -2)`.
+pub fn background_rect(tex: i32, env: &SurfaceEnv) -> Option<[i32; 4]> {
+    let div: u32 = match tex {
+        235 => 20,
+        219 | 220 | 221 | 271 | 272 | 273 | 302 | 303 | 305 | 307 | 309 | 311 | 313 | 315 | 317 | 326 | 337 | 338 | 341 => 15,
+        281 => 5,
+        _ => return None,
+    };
+    let num = ((env.background_counter / div) % 4) as i32;
+    let w = env.sizes.w(tex) / 2;
+    let h = env.sizes.h(tex) / 2;
+    // Texture2D.Frame: (w * x, h * y, w, h). Rectangle.Inflate(0, -2): Y += 2, Height -= 4.
+    Some([w * (num % 2), h * (num / 2) + 2, w, h - 4])
+}
+
+/// `DrawSurfaceBG_DrawChangeOverlay` (Main.cs 62443): a black fill of the screen at the area's flash power.
+fn change_overlay(env: &SurfaceEnv, id: usize, out: &mut Vec<BgDraw>) {
+    let c = trs_world::draw::color_mul([0, 0, 0, 255], env.flash_power[id]);
+    if c == [0, 0, 0, 0] {
+        return;
+    }
+    out.push(BgDraw::rect(Sheet::MagicPixel, [0, 0, env.screen_width, env.screen_height], c));
 }
 
 /// The geometry the surface writes, with the cloud background's own state. The sweep carries it from state to state, as
@@ -269,18 +301,22 @@ fn set_background_offsets(g: &mut SurfaceGeo, id: i32, mag: f32, push: i32) {
     }
 }
 
-/// `DrawSurfaceBG_DrawBackMountainsLayer` (Main.cs 61067), the state part: `bgTopY` moves by the layer's offset and back.
-fn back_mountains_layer(g: &mut SurfaceGeo, env: &SurfaceEnv, tex: i32) {
+/// `DrawSurfaceBG_DrawBackMountainsLayer` (Main.cs 61067): `bgTopY` moves by the layer's offset, the layer's loop draws at
+/// `ColorOfSurfaceBackgroundsModified`, and `bgTopY` moves back.
+fn back_mountains_layer(g: &mut SurfaceGeo, env: &SurfaceEnv, tex: i32, out: &mut Vec<BgDraw>) {
     if tex >= 0 {
         let num = layer_y_offset(tex);
         g.bg_top_y += num as f32;
-        let _ = env;
+        for i in 0..g.bg_loops {
+            let x = g.bg_start_x.wrapping_add(g.bg_width_scaled.wrapping_mul(i)) as f32;
+            out.push(BgDraw::sprite_full(Sheet::Background(tex), [x, g.bg_top_y], background_rect(tex, env), unpack(g.color_modified), g.bg_scale, 0));
+        }
         g.bg_top_y -= num as f32;
     }
 }
 
 /// `DrawSurfaceBG_BackMountainsStep1` (Main.cs 61146).
-fn back_mountains_step1(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, mag: f32, mult: f32, push: i32) {
+fn back_mountains_step1(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, mag: f32, mult: f32, push: i32, out: &mut Vec<BgDraw>) {
     let base = st.color_of_surface_backgrounds_base;
     g.bg_top_y = mag * 1300f32 + 1090f32 + g.sc_adj + (push as f32);
     g.bg_scale = 1f32;
@@ -291,6 +327,7 @@ fn back_mountains_step1(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids:
     if g.bg_width_scaled == 0 {
         g.bg_width_scaled = 1024;
     }
+    g.bg_loops = env.screen_width / g.bg_width_scaled + 2;
     if env.game_menu {
         g.bg_top_y = (100 + push) as f32;
     }
@@ -298,38 +335,51 @@ fn back_mountains_step1(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids:
         return;
     }
     let a = st.alpha_far_back_layer;
-    let layer = |g: &mut SurfaceGeo, i: usize, tex: i32| {
-        if a[i] > 0f32 {
-            g.color_modified = color_mul(base, a[i]);
-            back_mountains_layer(g, env, tex);
-        }
-    };
-    layer(g, 0, st.tree_mnt_bg_set[0][0]);
-    layer(g, 10, st.tree_mnt_bg_set[1][0]);
-    layer(g, 11, st.tree_mnt_bg_set[2][0]);
-    layer(g, 12, st.tree_mnt_bg_set[3][0]);
+    let tm = st.tree_mnt_bg_set;
+    if a[0] > 0f32 {
+        g.color_modified = color_mul(base, a[0]);
+        back_mountains_layer(g, env, tm[0][0], out);
+    }
+    if a[10] > 0f32 {
+        g.color_modified = color_mul(base, a[10]);
+        back_mountains_layer(g, env, tm[1][0], out);
+    }
+    if a[11] > 0f32 {
+        g.color_modified = color_mul(base, a[11]);
+        back_mountains_layer(g, env, tm[2][0], out);
+    }
+    if a[12] > 0f32 {
+        g.color_modified = color_mul(base, a[12]);
+        back_mountains_layer(g, env, tm[3][0], out);
+    }
     if a[1] > 0f32 {
         g.color_modified = color_mul(base, a[1]);
         if ids.world_desert_bg != 4 {
-            back_mountains_layer(g, env, 23);
+            back_mountains_layer(g, env, 23, out);
         }
     }
-    layer(g, 2, 24);
-    layer(g, 4, ids.snow_mnt_bg[0]);
+    if a[2] > 0f32 {
+        g.color_modified = color_mul(base, a[2]);
+        back_mountains_layer(g, env, 24, out);
+    }
+    if a[4] > 0f32 {
+        g.color_modified = color_mul(base, a[4]);
+        back_mountains_layer(g, env, ids.snow_mnt_bg[0], out);
+    }
     if a[5] > 0f32 {
         g.color_modified = color_mul(base, a[5]);
         if ids.world_crimson_bg != 5 {
-            back_mountains_layer(g, env, 24);
+            back_mountains_layer(g, env, 24, out);
         }
     }
     if a[6] > 0f32 && ids.world_hallow_bg == 3 {
         g.color_modified = color_mul(base, a[6]);
-        back_mountains_layer(g, env, 246);
+        back_mountains_layer(g, env, 246, out);
     }
 }
 
 /// `DrawSurfaceBG_BackMountainsStep2` (Main.cs 61223).
-fn back_mountains_step2(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, push: i32) {
+fn back_mountains_step2(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, push: i32, out: &mut Vec<BgDraw>) {
     if env.game_menu {
         g.bg_top_y = (230 + push) as f32;
         g.bg_start_x -= 500;
@@ -344,53 +394,53 @@ fn back_mountains_step2(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids:
     if a[0] > 0f32 {
         g.color_modified = color_mul(base, a[0]);
         if tm[0][1] > -1 {
-            back_mountains_layer(g, env, tm[0][1]);
+            back_mountains_layer(g, env, tm[0][1], out);
         }
     }
     if a[1] > 0f32 {
         g.color_modified = color_mul(base, a[1]);
         if ids.world_desert_bg != 4 {
-            back_mountains_layer(g, env, 22);
+            back_mountains_layer(g, env, 22, out);
         }
     }
     if a[2] > 0f32 {
         g.color_modified = color_mul(base, a[2]);
-        back_mountains_layer(g, env, 25);
+        back_mountains_layer(g, env, 25, out);
     }
     if a[3] > 0f32 {
         g.color_modified = color_mul(base, a[3]);
-        back_mountains_layer(g, env, ids.ocean_bg);
+        back_mountains_layer(g, env, ids.ocean_bg, out);
     }
     if a[4] > 0f32 {
         g.color_modified = color_mul(base, a[4]);
-        back_mountains_layer(g, env, ids.snow_mnt_bg[1]);
+        back_mountains_layer(g, env, ids.snow_mnt_bg[1], out);
     }
     if a[5] > 0f32 {
         g.color_modified = color_mul(base, a[5]);
         if ids.world_crimson_bg != 5 {
-            back_mountains_layer(g, env, 42);
+            back_mountains_layer(g, env, 42, out);
         }
     }
     if a[6] > 0f32 && ids.world_hallow_bg == 3 {
         g.color_modified = color_mul(base, a[6]);
-        back_mountains_layer(g, env, 247);
+        back_mountains_layer(g, env, 247, out);
     }
     if a[10] > 0f32 {
         g.color_modified = color_mul(base, a[10]);
         if tm[1][1] > -1 {
-            back_mountains_layer(g, env, tm[1][1]);
+            back_mountains_layer(g, env, tm[1][1], out);
         }
     }
     if a[11] > 0f32 {
         g.color_modified = color_mul(base, a[11]);
         if tm[2][1] > -1 {
-            back_mountains_layer(g, env, tm[2][1]);
+            back_mountains_layer(g, env, tm[2][1], out);
         }
     }
     if a[12] > 0f32 {
         g.color_modified = color_mul(base, a[12]);
         if tm[3][1] > -1 {
-            back_mountains_layer(g, env, tm[3][1]);
+            back_mountains_layer(g, env, tm[3][1], out);
         }
     }
 }
@@ -472,7 +522,7 @@ fn start_x_int(g: &SurfaceGeo, screen_x: f32, width: i32) -> i32 {
 }
 
 /// `DrawSurfaceBG_Forest` (Main.cs 62618), the state part. `t` is the forest set (`treeBGSet1..4`).
-fn forest(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32) {
+fn forest(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32, push: i32, out: &mut Vec<BgDraw>) {
     g.bg_scale = 1.25f32;
     g.bg_parallax = 0.4;
     g.bg_top_y = mag * 1800f32 + 1500f32 + g.sc_adj + (push as f32);
@@ -541,6 +591,15 @@ fn forest(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
             return;
         }
         g.bg_loops = env.screen_width / g.bg_width_scaled + 2;
+        // The layer's loop (Main.cs 62690-62705): the animated sheet 173 draws the frame of 251..254 by the counter, and
+        // the rect is `GetBackgroundRect(t[0])` (null for 173).
+        if (env.screen_y as f64) < env.world_surface * 16.0 + 16.0 {
+            for i in 0..g.bg_loops {
+                let sheet = if t[0] == 173 { 251 + ((env.background_counter / 10) % 4) as i32 } else { t[0] };
+                let x = g.bg_start_x.wrapping_add(g.bg_width_scaled.wrapping_mul(i)) as f32;
+                out.push(BgDraw::sprite_full(Sheet::Background(sheet), [x, g.bg_top_y], background_rect(t[0], env), unpack(g.color_modified), g.bg_scale, 0));
+            }
+        }
     }
     if t[1] >= 0 {
         g.bg_scale = 1.31f32;
@@ -582,6 +641,14 @@ fn forest(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
             g.bg_top_y -= 300f32;
         }
         g.bg_loops = env.screen_width / g.bg_width_scaled + 2;
+        // Main.cs 62776-62782: the second layer, flipped for the sheets 51 and 54.
+        if (env.screen_y as f64) < env.world_surface * 16.0 + 16.0 {
+            let fx = if t[1] == 51 || t[1] == 54 { 1 } else { 0 };
+            for j in 0..g.bg_loops {
+                let x = g.bg_start_x.wrapping_add(g.bg_width_scaled.wrapping_mul(j)) as f32;
+                out.push(BgDraw::sprite_full(Sheet::Background(t[1]), [x, g.bg_top_y], background_rect(t[1], env), unpack(g.color_modified), g.bg_scale, fx));
+            }
+        }
     }
     if t[2] < 0 {
         return;
@@ -633,6 +700,13 @@ fn forest(g: &mut SurfaceGeo, env: &SurfaceEnv, t: [i32; 3], mag: f32, mult: f32
         g.bg_top_y -= 50f32;
     }
     g.bg_loops = env.screen_width / g.bg_width_scaled + 2;
+    // Main.cs 62850-62856: the third (farthest) layer.
+    if (env.screen_y as f64) < env.world_surface * 16.0 + 16.0 {
+        for k in 0..g.bg_loops {
+            let x = g.bg_start_x.wrapping_add(g.bg_width_scaled.wrapping_mul(k)) as f32;
+            out.push(BgDraw::sprite_full(Sheet::Background(t[2]), [x, g.bg_top_y], background_rect(t[2], env), unpack(g.color_modified), g.bg_scale, 0));
+        }
+    }
 }
 
 /// `DrawSurfaceBG_Corrupt` (Main.cs 62454), the state part.
@@ -1005,10 +1079,18 @@ fn good_evil_desert(g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, mag:
     g.bg_loops = env.screen_width / g.bg_width_scaled + 2;
 }
 
-/// `DrawSurfaceBG` (Main.cs 60628), the geometry part, for the enabled background path. `g` carries `scAdj`
-/// (set by `draw_bg_prelude`), `st` the layer alphas and the colour copy `ColorOfSurfaceBackgroundsBase`.
-pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, rand: &mut UnifiedRandom) {
+/// Bit of `draw_surface_bg`'s result for a front layer whose biome draw is not ported (7f4b): bit `l` for layer `l`, and
+/// bit 16 for the hallow block (`HolyTileCount > 0`, Main.cs 60786-60817), which is a draw only.
+pub const UNPORTED_HALLOW_BLOCK: u32 = 1 << 16;
+
+/// `DrawSurfaceBG` (Main.cs 60628): the geometry and the sprite draws of the cloud backgrounds, the back mountains, the
+/// forest layers, the change overlays and the fog, in vanilla's order (the draws go to `out`). The biome layers (corruption,
+/// desert, jungle, good/evil desert, hallow, snow, crimson, mushroom: 7f4b) write their geometry but emit no draws; their bits
+/// in the result say so. Not here: the cloud sprites (`DrawClouds_*`, 7f5), the hallow block's draws, and the sky calls
+/// (`SkyManager`, `HorizonRenderer`). `g` carries `scAdj` (set by `draw_bg_prelude`), `st` the layer alphas and the colours.
+pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: &SurfaceIds, rand: &mut UnifiedRandom, out: &mut Vec<BgDraw>) -> u32 {
     assert!(env.background_enabled, "the OldDrawBackground path is not ported");
+    let mut unported: u32 = 0;
     let flag = should_draw_surface_background(env);
     let base = st.color_of_surface_backgrounds_base;
     let mut num: i32 = 30;
@@ -1031,8 +1113,8 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
     let num3 = (0f32 - (env.screen_y - 300f32)) / (num2 * 16f32);
     g.bg_top_y = num3 * 1200f32 + 1190f32 + g.sc_adj;
     let num4 = 2f32;
+    let num5 = env.process_cloud_alpha * env.atmo;
     let mut push: i32;
-    // (`num5` = ProcessCloudAlpha * atmo is the draws' alpha only.)
     g.bg_parallax = 0.15;
     let num7: i32 = -180;
     let flag2 = true;
@@ -1082,6 +1164,12 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
                 g.bg_start_x += g.cloud_bg_x[0] as i32;
                 g.bg_loops = env.screen_width / (num10 as i32) + 2 + 2;
                 g.color_modified = color_mul(base, num9);
+                let h0 = env.sizes.h(ids.cloud_bg[0]);
+                for i in 0..g.bg_loops {
+                    let x = g.bg_start_x as f32 + num10 * (i as f32);
+                    let c = trs_world::draw::color_mul(unpack(g.color_modified), num5);
+                    out.push(BgDraw::sprite_full(Sheet::Background(ids.cloud_bg[0]), [x, g.bg_top_y], Some([0, 0, w0, h0]), c, g.bg_scale, 0));
+                }
 
                 num9 = g.cloud_bg_alpha * 1.5f32;
                 if num9 > 1f32 {
@@ -1108,10 +1196,19 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
                 g.bg_start_x = (0.0 - ieee_remainder(env.screen_x as f64 * g.bg_parallax, num10b as f64) - ((num10b / 2f32) as f64) - (num10b as f64)) as i32;
                 g.bg_start_x += g.cloud_bg_x[1] as i32;
                 g.bg_loops = env.screen_width / (num10b as i32) + 2 + 2;
+                let h1 = env.sizes.h(ids.cloud_bg[1]);
+                for j in 0..g.bg_loops {
+                    let x = g.bg_start_x as f32 + num10b * (j as f32);
+                    let c = trs_world::draw::color_mul(unpack(g.color_modified), num5);
+                    out.push(BgDraw::sprite_full(Sheet::Background(ids.cloud_bg[1]), [x, g.bg_top_y], Some([0, 0, w1, h1]), c, g.bg_scale, 0));
+                }
             }
-            back_mountains_step1(st, g, env, ids, num3, num4, push);
+            back_mountains_step1(st, g, env, ids, num3, num4, push, out);
         }
-        // DrawClouds_Closer and the hallow block write no recorded field (the hallow colour is a draw-only local).
+        // DrawClouds_Closer (7f5) and the hallow block (its draws are not here: see UNPORTED_HALLOW_BLOCK).
+        if env.holy_tile_count > 0 && env.background_enabled {
+            unported |= UNPORTED_HALLOW_BLOCK;
+        }
         let tm = st.tree_mnt_bg_set;
         if tm[0][1] > -1 {
             let w = env.sizes.w(tm[0][1]);
@@ -1131,7 +1228,7 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
             g.bg_top_y = num3 * 1400f32 + 1260f32 + g.sc_adj + (push as f32);
         }
         if env.background_enabled {
-            back_mountains_step2(st, g, env, ids, push);
+            back_mountains_step2(st, g, env, ids, push, out);
         }
     }
     if flag2 {
@@ -1142,47 +1239,63 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
             if env.background_enabled {
                 let a = st.alpha_front_layer[l];
                 g.color_modified = color_mul(base, a);
-                let l = l as i32;
-                if a > 0f32 && l == 0 {
-                    forest(g, env, ids.tree_bg_set[0], num3, num4, push);
+                let li = l as i32;
+                if a > 0f32 && li == 0 {
+                    forest(g, env, ids.tree_bg_set[0], num3, num4, push, out);
+                    change_overlay(env, 0, out);
                 }
-                if a > 0f32 && l == 10 {
-                    forest(g, env, ids.tree_bg_set[1], num3, num4, push);
+                if a > 0f32 && li == 10 {
+                    forest(g, env, ids.tree_bg_set[1], num3, num4, push, out);
+                    change_overlay(env, 1, out);
                 }
-                if a > 0f32 && l == 11 {
-                    forest(g, env, ids.tree_bg_set[2], num3, num4, push);
+                if a > 0f32 && li == 11 {
+                    forest(g, env, ids.tree_bg_set[2], num3, num4, push, out);
+                    change_overlay(env, 2, out);
                 }
-                if a > 0f32 && l == 12 {
-                    forest(g, env, ids.tree_bg_set[3], num3, num4, push);
+                if a > 0f32 && li == 12 {
+                    forest(g, env, ids.tree_bg_set[3], num3, num4, push, out);
+                    change_overlay(env, 3, out);
                 }
-                if a > 0f32 && l == 1 {
+                if a > 0f32 && li == 1 {
                     corrupt(g, env, ids.corrupt_bg, num3, num4, push);
+                    unported |= 1 << l;
                 }
-                if a > 0f32 && l == 2 {
+                if a > 0f32 && li == 2 {
                     desert(g, env, ids.desert_pure.backgrounds, num3, num4, push);
+                    unported |= 1 << l;
                 }
-                if a > 0f32 && l == 3 {
+                if a > 0f32 && li == 3 {
                     jungle(g, env, ids.jungle_bg, num3, num4, push);
+                    unported |= 1 << l;
                 }
-                if a > 0f32 && (l == 5 || l == 13 || l == 14) {
-                    good_evil_desert(g, env, ids, num3, num4, push, l);
+                if a > 0f32 && li == 4 {
+                    // Only the overlay of area 10 (Main.cs 60905-60907); the layer has no biome draw.
+                    change_overlay(env, 10, out);
                 }
-                if a > 0f32 && l == 6 {
+                if a > 0f32 && (li == 5 || li == 13 || li == 14) {
+                    good_evil_desert(g, env, ids, num3, num4, push, li);
+                    unported |= 1 << l;
+                }
+                if a > 0f32 && li == 6 {
                     hallow(g, env, ids.hallow_bg, num3, num4, push);
+                    unported |= 1 << l;
                 }
-                if a > 0f32 && l == 7 {
+                if a > 0f32 && li == 7 {
                     snow(g, env, ids.snow_bg, num3, num4, push);
+                    unported |= 1 << l;
                 }
-                if a > 0f32 && l == 8 {
+                if a > 0f32 && li == 8 {
                     crimson(g, env, ids.crimson_bg, num3, num4, push);
+                    unported |= 1 << l;
                 }
-                if a > 0f32 && l == 9 {
+                if a > 0f32 && li == 9 {
                     mushroom(g, env, ids.mushroom_bg, num3, num4, push, rand);
+                    unported |= 1 << l;
                 }
             }
         }
     }
-    // The fog (DrawSurfaceBG_GetFogPower): max(cloudAlpha, GraveyardVisualIntensity * 0.92).
+    // The fog (DrawSurfaceBG_GetFogPower): max(cloudAlpha, GraveyardVisualIntensity * 0.92), drawn as the background 49 sheet.
     let num20 = env.cloud_alpha.max(env.graveyard_visual_intensity * 0.92f32);
     if flag && num20 > 0f32 && !env.game_menu && (env.screen_y as f64) < env.world_surface * 16.0 + 16.0 {
         g.bg_parallax = 0.1;
@@ -1192,8 +1305,13 @@ pub fn draw_surface_bg(st: &BgState, g: &mut SurfaceGeo, env: &SurfaceEnv, ids: 
         g.bg_start_y = 0;
         g.bg_loops_y = 0;
         g.bg_top_y = (0f32 - env.screen_y) / ((env.world_surface as f32) * 16f32 - 600f32) * 200f32;
-        for _ in 0..g.bg_loops.max(0) {
+        let color2 = trs_world::draw::color_mul(trs_world::draw::color_mul(unpack(st.color_of_the_skies), num20), env.atmo);
+        let w49 = env.sizes.w(49);
+        let height = (env.screen_height + 210).max(env.sizes.h(49));
+        for m in 0..g.bg_loops.max(0) {
             g.bg_start_x = 0;
+            out.push(BgDraw::rect(Sheet::Background(49), [w49.wrapping_mul(m), g.bg_top_y as i32, w49, height], color2));
         }
     }
+    unported
 }
