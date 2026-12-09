@@ -1649,6 +1649,13 @@ internal sealed class DrawProbeGame : Main
 			int fs = fproto.frontSlot; int fid = fi;
 			states.Add(new KeyValuePair<string, Action<Player>>("front" + fid, p => { p.armor[3].SetDefaults(fid); p.front = (sbyte)fs; }));
 		}
+		// Plan 69 (7e5-s6c): hand-on ids that use the old walking framing (8, 12, 17) at body frame 6 (vanilla PlayerDrawSet
+		// 1957-2038: frame cases 6-19 keep flag3 = !UsesOldFramingTexturesForWalking, so 29_OnhandAcc draws, not the composite).
+		foreach (int nc in new int[] { 8, 12, 17 })
+		{
+			int ncid = nc;
+			states.Add(new KeyValuePair<string, Action<Player>>("handonNC" + ncid, p => { p.handon = (sbyte)ncid; p.bodyFrame = new Microsoft.Xna.Framework.Rectangle(0, 56 * 6, 40, 56); }));
+		}
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
