@@ -169,6 +169,10 @@ internal static unsafe class SimHost
 		public byte BabyBird;
 		public int RabbitOrderFrame, MountFrame;
 		public byte DisplayDoll;
+		// Version 17 (plan 69, 7e4-d4): the TV screen's and the flames' inputs (PlayerSnap, terraria_rs sim/snapshot.rs).
+		public int StatLife, StatLifeMax, TownNpcs;
+		public byte Wet, ZoneCorrupt, ZoneCrimson, ZoneGraveyard, AnyDanger, LanternUp, PartyUp;
+		public fixed float ItemFlamePos[14];
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -232,7 +236,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 16;
+	internal const uint SnapVersion = 17;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -542,6 +546,12 @@ internal static unsafe class SimHost
 		r.EffHeadType10 = e10 != null ? e10.type : 0; r.EffHeadStack10 = e10 != null ? e10.stack : 0;
 		r.BabyBird = (byte)(p.babyBird ? 1 : 0); r.RabbitOrderFrame = p.rabbitOrderFrame.DisplayFrame;
 		r.MountFrame = p.mount.Active ? p.mount.Frame : 0; r.DisplayDoll = (byte)(p.isDisplayDollOrInanimate ? 1 : 0);
+		// Version 17: the TV screen's inputs and the flames' positions (DrawPlayer_21_Head, Player.itemFlamePos).
+		r.StatLife = p.statLife; r.StatLifeMax = p.statLifeMax2; r.TownNpcs = p.townNPCs;
+		r.Wet = (byte)(p.wet ? 1 : 0); r.ZoneCorrupt = (byte)(p.ZoneCorrupt ? 1 : 0); r.ZoneCrimson = (byte)(p.ZoneCrimson ? 1 : 0); r.ZoneGraveyard = (byte)(p.ZoneGraveyard ? 1 : 0);
+		r.AnyDanger = (byte)(Terraria.NPC.AnyDanger() ? 1 : 0);
+		r.LanternUp = (byte)(Terraria.GameContent.Events.LanternNight.LanternsUp ? 1 : 0); r.PartyUp = (byte)(Terraria.GameContent.Events.BirthdayParty.PartyIsUp ? 1 : 0);
+		for (int fi = 0; fi < 7; fi++) { r.ItemFlamePos[2 * fi] = p.itemFlamePos[fi].X; r.ItemFlamePos[2 * fi + 1] = p.itemFlamePos[fi].Y; }
 		return r;
 	}
 
