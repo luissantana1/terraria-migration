@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::fs;
 
 use trs_present::player_colour::{colours, sample_tiles, ColourArgs, ColourInput};
+use trs_present::player_feed::{input_from_snapshot, snapshot_rows_of, DrawArgs};
 use trs_present::player_composite::CompositeArm;
 use trs_present::player_drawset::{boring_setup_front, weapon_draw_order_value, CopiedIds, FrontDraw, PlayerDrawInput};
 
@@ -219,11 +220,12 @@ fn same_float(got: f32, want: &str) -> bool {
     }
 }
 
-fn check_state(label: &str, input: &Kv, draw: &Kv) -> (bool, usize, Vec<(String, String, String, String)>) {
+fn check_state(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv) -> (bool, usize, Vec<(String, String, String, String)>) {
     // (field, got, want, reason)
     let mut fails: Vec<(String, String, String, String)> = Vec::new();
     let mut checked = 0usize;
-    let port: Result<FrontDraw, _> = boring_setup_front(&build_input(input));
+    // The input is the one the snapshot feed gives (7e2), not the text's own: see the round trip in main.
+    let port: Result<FrontDraw, _> = boring_setup_front(pin);
     let port = match port {
         Ok(p) => p,
         Err(e) => {
@@ -529,9 +531,27 @@ fn main() {
     let mut unported_counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut mismatch_counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut per_state = Vec::new();
+    // The snapshot round trip (plan 69, 7e2): each state's input is written as the two player rows and read back by the
+    // feed (`input_from_snapshot`); the draw check runs on the fed input. A state whose round trip differs is a FAIL.
+    let mut round_trip_states = 0usize;
+    let mut round_trip_equal = 0usize;
     for label in &order {
         let Some(draw) = draws.get(label) else { continue };
-        let (ok, checked, fails) = check_state(label, &inputs[label], draw);
+        let want = build_input(&inputs[label]);
+        let (row_e, row_p) = snapshot_rows_of(&want, round_trip_states as i32);
+        let fed = input_from_snapshot(&row_e, &row_p, DrawArgs { draw_position: want.draw_position, shadow: want.shadow });
+        round_trip_states += 1;
+        let same = fed == want;
+        if same {
+            round_trip_equal += 1;
+        } else {
+            println!("round trip differs: {label}");
+        }
+        let (ok, checked, mut fails) = check_state(label, &inputs[label], &fed, draw);
+        if !same {
+            fails.push(("roundTrip".into(), "differs".into(), "same".into(), "snapshot feed differs from the text input".into()));
+        }
+        let ok = ok && same;
         if ok {
             pass += 1;
         } else {
@@ -583,6 +603,7 @@ fn main() {
     json.push_str("\n  ]\n}\n");
     fs::write(&args[1], json).expect("write status");
     println!("states={} pass={pass} fail={fail}", per_state.len());
+    println!("snapshot round trip: states={round_trip_states} equal={round_trip_equal}");
     for (k, v) in &unported_counts {
         println!("not ported: {k} in {v} states");
     }

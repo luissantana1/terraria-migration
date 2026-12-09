@@ -55,6 +55,7 @@ pub mod armor_framing;
 pub mod player_colour;
 pub mod player_composite;
 pub mod player_drawset;
+pub mod player_feed;
 pub mod player_layer_table;
 pub mod player_layers;
 pub mod player_transform;

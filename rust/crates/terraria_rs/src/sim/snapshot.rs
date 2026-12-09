@@ -200,7 +200,89 @@ pub struct PlayerSnap {
     /// `miscCounter` (version 11, plan 69 7d5a follow-up: `miscCounterNormalized`, the Kaleidoscope's colours in
     /// `DrawWhip_RainbowWhip`).
     pub misc_counter: i32,
+    // Version 13 (plan 69, 7e2): the inputs of the player draw info (`PlayerDrawInput`, `ColourInput`) that the rows above
+    // and the entity row do not carry. Ids are item types (0 for an empty slot). Colours are RGBA bytes.
+    /// `skinVariant`, `hair`, `hairDye`, `skinDyePacked`.
+    pub skin_variant: i32,
+    pub hair: i32,
+    pub hair_dye: i32,
+    pub skin_dye_packed: i32,
+    /// `legs`, `handon`, `handoff`, `face`, `faceHead`, `front`, `coat`.
+    pub legs: i32,
+    pub handon: i32,
+    pub handoff: i32,
+    pub face: i32,
+    pub face_head: i32,
+    pub front: i32,
+    pub coat: i32,
+    /// `lastVisualizedSelectedItem`: type, useStyle, holdStyle, fishingPole.
+    pub visual_type: i32,
+    pub visual_use_style: i32,
+    pub visual_hold_style: i32,
+    pub visual_fishing_pole: i32,
+    /// `HeldItem` (`inventory[selectedItem]`): type and fishingPole (its useStyle and holdStyle are the fields above).
+    pub hold_type: i32,
+    pub hold_fishing_pole: i32,
+    /// `heldProj` (-1 when none).
+    pub held_proj: i32,
+    /// `sitting.sittingIndex`, `sleeping.sleepingIndex`.
+    pub sitting_index: i32,
+    pub sleeping_index: i32,
+    /// `mount.HeightOffsetVisual` and `mount.MountXOffset` (the getters of `Player`).
+    pub mount_height_offset: f32,
+    pub mount_x_offset: f32,
+    /// `sitting.offsetForSeat` and `sleeping.visualOffsetOfBedBase`.
+    pub offset_for_seat: [f32; 2],
+    pub visual_bed_offset: [f32; 2],
+    /// `position`, `Center`, `itemLocation`.
+    pub position: [f32; 2],
+    pub center: [f32; 2],
+    pub item_location: [f32; 2],
+    /// `width`, `height`.
+    pub width: i32,
+    pub height: i32,
+    /// `bodyFrame.X` (`bodyFrame.Y` is the row's `frame`, the width and height are above).
+    pub body_frame_x: i16,
+    /// `compositeFrontArm` and `compositeBackArm`: enabled (0 or 1), stretch, rotation.
+    pub front_arm_enabled: u8,
+    pub front_arm_stretch: i32,
+    pub front_arm_rotation: f32,
+    pub back_arm_enabled: u8,
+    pub back_arm_stretch: i32,
+    pub back_arm_rotation: f32,
+    /// The `c*` visual ids in vanilla's order: cHead, cBody, cLegs, cHandOn, cHandOff, cBack, cFront, cShoe, cWaist,
+    /// cShield, cNeck, cFace, cBalloon, cWings, cCarpet, cBackpack, cTail, cBeard, cCoat, cFaceHead, cFaceFlower,
+    /// cFaceMask, cBalloonFront, cLeinShampoo, cFlameWaker, cPortableStool, cFloatingTube, cUnicornHorn, cAngelHalo.
+    pub copied: [i32; 29],
+    /// `armor[0..19]` (head, body, legs, accessories, vanity), `dye[0..9]`, `miscEquips[0..4]`, `miscDyes[0..4]`.
+    pub armor: [i32; 20],
+    pub dye: [i32; 10],
+    pub misc_equips: [i32; 5],
+    pub misc_dyes: [i32; 5],
+    /// `GetHairColor(false)` (the dye's colour before the light; the lit value is the client's light step), `eyeColor`,
+    /// `skinColor`, `pantsColor`, `shoeColor`.
+    pub hair_color: [u8; 4],
+    pub eye_color: [u8; 4],
+    pub skin_color: [u8; 4],
+    pub pants_color: [u8; 4],
+    pub shoe_color: [u8; 4],
+    /// `immuneAlpha` and `shimmerTransparency`.
+    pub immune_alpha: i32,
+    pub shimmer_transparency: f32,
+    /// `PLAYER_SNAP_DRAW_*`.
+    pub draw_flags: u32,
 }
+
+/// [`PlayerSnap::draw_flags`] bits (version 13).
+pub const PLAYER_SNAP_DRAW_WEARS_ROBE: u32 = 1 << 0;
+pub const PLAYER_SNAP_DRAW_MALE: u32 = 1 << 1;
+/// `GolfHelper.IsPlayerHoldingClub`.
+pub const PLAYER_SNAP_DRAW_HOLDING_CLUB: u32 = 1 << 2;
+pub const PLAYER_SNAP_DRAW_IMMUNE: u32 = 1 << 3;
+pub const PLAYER_SNAP_DRAW_FULLBRIGHT: u32 = 1 << 4;
+pub const PLAYER_SNAP_DRAW_HAT_RACK_DOLL: u32 = 1 << 5;
+/// `Player.ShouldNotDraw`.
+pub const PLAYER_SNAP_DRAW_SHOULD_NOT_DRAW: u32 = 1 << 6;
 
 /// The player side-table row of slot `slot`.
 pub fn player_of(players: &[PlayerSnap], slot: i32) -> Option<&PlayerSnap> {
@@ -230,9 +312,9 @@ pub const SNAP_EVENT_MECH_QUEEN_UP: u64 = 1 << 36;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2). The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2). The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 12;
+pub const SNAP_VERSION: u32 = 13;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;

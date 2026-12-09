@@ -123,6 +123,38 @@ internal static unsafe class SimHost
 		public byte NameId;
 		// Version 11 (plan 69, 7d5a follow-up): miscCounter (miscCounterNormalized, DrawWhip_RainbowWhip).
 		public int MiscCounter;
+		// Version 13 (plan 69, 7e2): the player draw inputs (PlayerDrawInput, ColourInput in trs_present), in the order of
+		// PlayerSnap in terraria_rs sim/snapshot.rs.
+		public int SkinVariant, Hair, HairDye, SkinDyePacked;
+		public int Legs, Handon, Handoff, Face, FaceHead, Front, Coat;
+		public int VisualType, VisualUseStyle, VisualHoldStyle, VisualFishingPole;
+		public int HoldType, HoldFishingPole;
+		public int HeldProj;
+		public int SittingIndex, SleepingIndex;
+		public float MountHeightOffset, MountXOffset;
+		public float SeatOffsetX, SeatOffsetY, BedOffsetX, BedOffsetY;
+		public float PosX, PosY, CenterX, CenterY, ItemLocX, ItemLocY;
+		public int Width, Height;
+		public short BodyFrameX;
+		public byte FrontArmEnabled;
+		public int FrontArmStretch;
+		public float FrontArmRotation;
+		public byte BackArmEnabled;
+		public int BackArmStretch;
+		public float BackArmRotation;
+		public fixed int Copied[29];
+		public fixed int Armor[20];
+		public fixed int Dye[10];
+		public fixed int MiscEquips[5];
+		public fixed int MiscDyes[5];
+		public fixed byte HairColor[4];
+		public fixed byte EyeColor[4];
+		public fixed byte SkinColor[4];
+		public fixed byte PantsColor[4];
+		public fixed byte ShoeColor[4];
+		public int ImmuneAlpha;
+		public float ShimmerTransparency;
+		public uint DrawFlags;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -186,7 +218,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 12;
+	internal const uint SnapVersion = 13;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -444,7 +476,52 @@ internal static unsafe class SimHost
 		if (p.isDisplayDollOrInanimate) f |= 1u << 10;
 		if (p.petting.isPetting) f |= 1u << 11;
 		r.Flags = f;
+		// Version 13 (plan 69, 7e2).
+		r.SkinVariant = p.skinVariant; r.Hair = p.hair; r.HairDye = p.hairDye; r.SkinDyePacked = p.skinDyePacked;
+		r.Legs = p.legs; r.Handon = p.handon; r.Handoff = p.handoff; r.Face = p.face; r.FaceHead = p.faceHead;
+		r.Front = p.front; r.Coat = p.coat;
+		Item vis = p.lastVisualizedSelectedItem;
+		r.VisualType = vis.type; r.VisualUseStyle = vis.useStyle; r.VisualHoldStyle = vis.holdStyle; r.VisualFishingPole = vis.fishingPole;
+		r.HoldType = held.type; r.HoldFishingPole = held.fishingPole;
+		r.HeldProj = p.heldProj;
+		r.SittingIndex = p.sitting.sittingIndex; r.SleepingIndex = p.sleeping.sleepingIndex;
+		r.MountHeightOffset = p.HeightOffsetVisual; r.MountXOffset = p.MountXOffset;
+		r.SeatOffsetX = p.sitting.offsetForSeat.X; r.SeatOffsetY = p.sitting.offsetForSeat.Y;
+		r.BedOffsetX = p.sleeping.visualOffsetOfBedBase.X; r.BedOffsetY = p.sleeping.visualOffsetOfBedBase.Y;
+		r.PosX = p.position.X; r.PosY = p.position.Y; r.CenterX = p.Center.X; r.CenterY = p.Center.Y;
+		r.ItemLocX = p.itemLocation.X; r.ItemLocY = p.itemLocation.Y;
+		r.Width = p.width; r.Height = p.height;
+		r.BodyFrameX = (short)p.bodyFrame.X;
+		r.FrontArmEnabled = (byte)(p.compositeFrontArm.enabled ? 1 : 0); r.FrontArmStretch = (int)p.compositeFrontArm.stretch; r.FrontArmRotation = p.compositeFrontArm.rotation;
+		r.BackArmEnabled = (byte)(p.compositeBackArm.enabled ? 1 : 0); r.BackArmStretch = (int)p.compositeBackArm.stretch; r.BackArmRotation = p.compositeBackArm.rotation;
+		int[] copied = { p.cHead, p.cBody, p.cLegs, p.cHandOn, p.cHandOff, p.cBack, p.cFront, p.cShoe, p.cWaist, p.cShield, p.cNeck, p.cFace, p.cBalloon, p.cWings, p.cCarpet, p.cBackpack, p.cTail, p.cBeard, p.cCoat, p.cFaceHead, p.cFaceFlower, p.cFaceMask, p.cBalloonFront, p.cLeinShampoo, p.cFlameWaker, p.cPortableStool, p.cFloatingTube, p.cUnicornHorn, p.cAngelHalo };
+		for (int k = 0; k < copied.Length; k++) r.Copied[k] = copied[k];
+		for (int k = 0; k < 20; k++) r.Armor[k] = p.armor[k].type;
+		for (int k = 0; k < 10; k++) r.Dye[k] = p.dye[k].type;
+		for (int k = 0; k < 5; k++) { r.MiscEquips[k] = p.miscEquips[k].type; r.MiscDyes[k] = p.miscDyes[k].type; }
+		WriteRgba(r.HairColor, GetHairColorUnlit(p));
+		WriteRgba(r.EyeColor, p.eyeColor); WriteRgba(r.SkinColor, p.skinColor);
+		WriteRgba(r.PantsColor, p.pantsColor); WriteRgba(r.ShoeColor, p.shoeColor);
+		r.ImmuneAlpha = p.immuneAlpha; r.ShimmerTransparency = p.shimmerTransparency;
+		uint df = 0;
+		if (p.wearsRobe) df |= 1u << 0;
+		if (p.Male) df |= 1u << 1;
+		if (Terraria.GameContent.Golf.GolfHelper.IsPlayerHoldingClub(p)) df |= 1u << 2;
+		if (p.immune) df |= 1u << 3;
+		if (p.isFullbright) df |= 1u << 4;
+		if (p.isHatRackDoll) df |= 1u << 5;
+		if (p.ShouldNotDraw) df |= 1u << 6;
+		r.DrawFlags = df;
 		return r;
+	}
+
+	// Version 13: the hair colour without the light, as GetHairColor(false) returns it: GameShaders.Hair.GetColor(hairDye, p, White).
+	// GetHairColor itself reads Lighting.GetColor before it checks the flag, which the headless server has no light map for.
+	private static Color GetHairColorUnlit(Player p) => Terraria.Graphics.Shaders.GameShaders.Hair.GetColor(p.hairDye, p, Color.White);
+
+	private static void WriteRgba(byte* dst, Color c)
+	{
+		dst[0] = c.R; dst[1] = c.G; dst[2] = c.B; dst[3] = c.A;
 	}
 
 	// Snapshot dump (`SIM_SNAPSHOT_DUMP=<path>`, plan 69 7a): the latest tick's snapshot, in the layout of

@@ -26,7 +26,7 @@
 //! - `TRS_DUST_EMITTER=x,y,type` a test emitter of dust at tile x,y, every 4 ticks (needs `TRS_DUST=1`)
 //! - `TRS_GORE_EMITTER=x,y,type` a test emitter of gore at tile x,y, once a second (needs `TRS_DUST=1`)
 //! - `TRS_NPCS=1`                NPCs from the `TRS_SNAPSHOT_DUMP` rows: the ported types drawn (plan 69, 7c part 3), the rest as boxes
-//! - `TRS_PLAYERS=1`             the player draw layer: the vanilla layer registry, run per tick over the draw sets (plan 69, 7e1; no draw inputs until 7e2)
+//! - `TRS_PLAYERS=1`             the player draw layer: the vanilla layer registry, run per tick over the draw sets built from the `TRS_SNAPSHOT_DUMP` player rows (plan 69, 7e1, 7e2; the layers draw nothing until 7e3)
 //! - `TRS_PROJ=1`                projectiles from the `TRS_SNAPSHOT_DUMP` rows: the sweep's PASS types drawn (plan 69, 7d1), the rest as boxes
 //! - `TRS_BG=1`                 the background state machine ticked per client tick and drawn before the world (plan 69, 7f1c, 7f3); the rain after the projectiles (7f6)
 //! - `TRS_NPCS_LOG=1`            with `TRS_NPCS=1`: one line per NPC drawn (slot, type, frame, screen box)
@@ -44,8 +44,10 @@ use trs_client::content::Content;
 use trs_client::effects::Effects;
 use trs_client::npcs::{self, Npcs};
 use trs_client::background::Background;
+use trs_client::players::PlayerLayer;
 use trs_client::projectiles::Projs;
 use trs_present::entity::Kind;
+use trs_present::player_feed::DrawArgs;
 use trs_client::world_view::WorldView;
 
 /// The longest frame allowed while assets load: two frames at 60 Hz (plans/66-assets.md).
@@ -179,6 +181,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     }
     // The held snapshot the background reads each tick (plan 69, 7f2): only when a dump is named, as the other layers.
     let bg_held = bg.as_ref().and_then(|_| env("TRS_SNAPSHOT_DUMP").filter(|p| !p.is_empty())).map(|_| trs_client::entities::source_snapshot());
+    // The player layer (TRS_PLAYERS=1, plan 69, 7e1-7e2): its draw sets come from the same held snapshot, per client tick.
+    let mut players = PlayerLayer::from_env();
+    let players_held = players.as_ref().and_then(|_| env("TRS_SNAPSHOT_DUMP").filter(|p| !p.is_empty())).map(|_| trs_client::entities::source_snapshot());
     let proj_rows = projs.as_ref().is_some_and(|p| p.has_rows());
     let entities: Vec<_> = entities.into_iter().filter(|e| !(npc_rows && e.kind == Kind::Npc) && !(proj_rows && e.kind == Kind::Projectile)).collect();
     let entity_alpha = env("TRS_ENTITY_ALPHA").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.5);
@@ -245,6 +250,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     b.feed_snapshot(snap, 0);
                 }
                 b.advance(v, (dw, dh), elapsed);
+            }
+            // The player layer (plan 69, 7e2): the draw sets of the held snapshot's players. The draw position and the shadow
+            // are the caller's (stand-in: the camera transform is not wired yet); the layers draw nothing until 7e3.
+            if let (Some(pl), Some(snap)) = (&mut players, &players_held) {
+                pl.tick_snapshot(snap, DrawArgs::default());
             }
             if let Some(n) = &mut npcs {
                 n.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));

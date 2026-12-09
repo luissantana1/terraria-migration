@@ -4966,7 +4966,7 @@ Dye and armour shaders (`ArmorShaderData`, the dye classes) are 7g: 7e draws dye
 | | What | Vanilla | Rust (est.) | Check / gate |
 |---|---|---|---|---|
 | 7e1 | **Closed (2026-12-09; "7e1 status", "Handoff (after 7e1, closed)"): parts 2b and 4 done, 303 of 303 drawn probe states PASS (the Angel Wings state throws in vanilla and is not counted). Parts 2a and before:** Part 2a done (2026-12-09; "7e1 part 2a status"): the composite data and the body flags (the front fields and the composite fields, 271 states, 0 mismatches). Part 2a's open list (the colours, `ItemLocation`, the offsets, the mounts, the transforms) is done in part 2b.** Part 1 (2026-12-09; "7e1 part 1 status"): the front section of `BoringSetup` (46 fields x 271 states, all equal). Tooling, the draw info and the layer order. The probe's `PLAYER_SWEEP_ALL` (fixed player states: bare body per skin variant, each hair, armour sets, vanity, accessories, held items, mounts; two runs), checker, compare script, census, client player layer behind `TRS_PLAYERS=1`; `PlayerDrawSet` (the draw info built per frame), `LegacyPlayerRenderer`'s layer order as an **ordered list mods can read and insert into** (§10), `RenderAllLayers`, `TransformDrawData`, `ScaleDrawData` | ~2.9k | 3-3.5k | two vanilla runs agree; the layer order equals vanilla's (generated table); census recorded |
-| 7e2 | **Snapshot for the player draw.** The draw info's inputs the snapshot lacks (armour/vanity/accessory/dye slots, hair and its colour, skin variant, the frames `PlayerFrame` sets, the look-changing buffs and flags, by grep of the layers and the draw set); snapshot version bump | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; tests |
+| 7e2 | **Snapshot for the player draw.** The draw info's inputs the snapshot lacks (armour/vanity/accessory/dye slots, hair and its colour, skin variant, the frames `PlayerFrame` sets, the look-changing buffs and flags, by grep of the layers and the draw set); snapshot version bump | **Done (2026-12-09, "7e2 status"; "Handoff (after 7e2)"):** snapshot v13 (the player draw inputs in `PlayerSnap`), `trs_present::player_feed`, the client feed in `TRS_PLAYERS=1`; the checker round trip 303 of 303 | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; tests |
 | 7e3 | **Body.** Skin and composite skin, back arm and shirt, leggings, sitting legs, shoes, torso and composite torso, long coats, `DrawCompositeArmorPiece`, arm over item | ~1.2k | ~1.2k | sweep: no regression; the body states PASS |
 | 7e4 | **Head.** `DrawPlayer_21_Head` (helmets, hair under hats), the face and eyelid, back hair, back head, face accessories, Chippy's headband, Magiluminescence; the head-only layers (`PlayerDrawHeadLayers`) | ~1.4k | ~1.4k | as 7e3 |
 | 7e5 | **Wings and accessories.** Wings (452 lines), back accessories, backpacks, tails, balloons, cloaks, shields, front / waist / neck / offhand / onhand accessories, bladed glove | ~1.1k | ~1.1k | as 7e3 |
@@ -6496,4 +6496,56 @@ stop failing and the per-state status becomes PASS or a real mismatch.
 **Open for 7e (the next stop, with a go-ahead):** 7e2 (the snapshot for the player draw), then 7e3-7e5 (the body and the arms and the legs), by the plan's table. The leftovers above belong to the 7e stops that touch them: the buff colours and the `Unported` colour branches before the probe states that take them, and the dust and gore fill before the layers that add them.
 
 **Open for the user:** nothing decided here. The `Unported` colour branches and the buff colours are a port decision only if a state needs them; no user decision is pending.
+
+## 7e2 status (2026-12-09): the player draw's inputs in the snapshot (version 13), the feed, the round trip
+
+**Inventory (what the draw info and the layers read, by grep of `PlayerDrawInput`, `BoringSetup`, the probe's `[draw-input]` line and `player_layers::cond_holds`).** The layer conditions read only `PlayerDrawSet` (six fields); the draw inputs are `PlayerDrawInput` (the front section) and `ColourInput` (the colours). Already in the snapshot before 7e2: the entity row (position, size, direction, `frame` as `bodyFrame.Y`, held type), `PlayerSnap` v10-11 (mounted centre, gravity, rotation, mount type and its offset, the arm position, the sleeping and sitting offsets, item animation, the held item's styles, `bodyFrame` width and height, shirt and undershirt colours, the head and body ids, stealth, ghost fade, minion and pet fields, `PLAYER_SNAP_*` flags, `miscCounter`).
+
+**Added (version 13, `PlayerSnap` appended in `rust/crates/terraria_rs/src/sim/snapshot.rs`, the C# `NativePlayerSnap` in `csharp/common/PortDiag/SimHost.cs`, packed in `PlayerSnapOf`):**
+- ids: `skinVariant`, `hair`, `hairDye`, `skinDyePacked`, `legs`, `handon`, `handoff`, `face`, `faceHead`, `front`, `coat`;
+- the held items: `lastVisualizedSelectedItem` (type, useStyle, holdStyle, fishingPole), `HeldItem` type and fishingPole (its styles were already there), `heldProj`;
+- sitting and sleeping: `sittingIndex`, `sleepingIndex`, `offsetForSeat`, `visualOffsetOfBedBase`;
+- mounts: `mount.HeightOffsetVisual`, `mount.MountXOffset`;
+- `position`, `Center`, `itemLocation`, `width`, `height`, `bodyFrame.X`;
+- the composite arms: enabled, stretch, rotation, front and back;
+- the 29 `c*` ids (`cHead` ... `cAngelHalo`, in the probe's order), `armor[0..19]`, `dye[0..9]`, `miscEquips[0..4]`, `miscDyes[0..4]` (item types);
+- colours as RGBA: `GetHairColor(false)` (see below), `eyeColor`, `skinColor`, `pantsColor`, `shoeColor`;
+- `immuneAlpha`, `shimmerTransparency`;
+- `draw_flags`: `wearsRobe`, `Male`, `GolfHelper.IsPlayerHoldingClub`, `immune`, `isFullbright`, `isHatRackDoll`, `ShouldNotDraw`.
+
+Version 13 is listed in the layout doc of `SNAP_VERSION`; the C# host packs with `SimHost.SnapVersion` 13. The hair colour is `GameShaders.Hair.GetColor(hairDye, p, White)`, the unlit value: `Player.GetHairColor` reads `Lighting.GetColor` before it checks its flag, and the headless server has no light map (the first 7e2 sweep crashed there, `reports/run-server-54538.log`; fixed in `SimHost.GetHairColorUnlit`, the second run is clean).
+
+**The feed (`trs_present::player_feed`, new; `trs_client::players` uses it):** `input_from_snapshot(entity row, side-table row, DrawArgs)` builds the `PlayerDrawInput`; `draw_set_of` and `draw_sets_from_snapshot` run `boring_setup_front` and build the `PlayerDrawSet` the layers read (a player without its row, or with an `Unported` front section, gets no set and is counted). `snapshot_rows_of` is the inverse (the checker's round trip). `terraria_rs` moved from dev-dependency to dependency of `trs_present` (it has no dependencies, so no cycle). The client: `main.rs` creates `PlayerLayer::from_env()` (it was never created before) and ticks it per frame from the held snapshot (`TRS_SNAPSHOT_DUMP`, read once at start, as the background layer does); with `TRS_PLAYERS` off nothing changes. The layers still draw nothing (7e3-7e7).
+
+**Checks.**
+
+| Check | Result |
+|---|---|
+| `SIM_SNAPSHOT_SWEEP` (slot 1, 600 ticks, `ORACLE_SLOT=1 NPC_LIVE=1 PROJECTILE_LIVE=1 SIM_LIVE=1 SIM_EFFECTS=1 SIM_SNAPSHOT_SWEEP=1 PROJECTILE_AI_CENSUS=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-7c/sweep-7e2-snap.txt 600`, `reports/run-server-57163.log`) | `[SIM] layout ok: ... player=609/609 ... version=13`; `snapshot sweep: ticks 718, rows 34594, trail rows 2117 (projectile 2117), trail points 38980, player rows 599, mismatches 0` |
+| `player_drawset_check` on `player-sweep-v2.log` (303 drawn states, the feed's input in place of the text's) | **PASS 303, FAIL 0**; snapshot round trip: **states 303, equal 303** (`reports/tmp-7c/probe-player/check-v2-7e2.json`) |
+| `cargo test --release -q -p trs_present -p trs_client -p trs_world` | trs_present 258 (two new: `the_snapshot_fields_reach_the_draw_input`, `a_draw_input_round_trips_through_the_rows`), trs_client 35, trs_world 50: pass |
+| `cargo test --release -q -p terraria_rs` | 1539: pass |
+| `tools/build-server.sh` | 0 errors (the second build, after the hair fix) |
+| NPC sweep `V1=j1 V2=j2 check.sh 7e2` | **685 PASS** of 697 (NO_PORT_PATH 8, THROWS 4: as before) |
+| Projectile sweep `V1=a1x V2=a2x proj-check.sh 7e2` | **1092 PASS** of 1136 (NO_PORT_PATH 44, THROWS 3: as before) |
+| BG port and draw (`bg-port-check.sh`, `bg-draw-check.sh`), latest logs | p21, amb1, amb2: port 600/600, draw 360/360 each. The scripts' second pass over the default label `p8` finds no log (the same missing-log note as "7e1 part 1 status"), not a failure of these labels |
+| Flag-off world snapshot (`world_snapshot The_Dope_Base.wld 7e2.png 2145,274 960x540 1 12:00`) | `cmp` with `reports/tmp-7c/ws/base.png`: identical |
+
+**Stand-ins that remain (listed, not decided):**
+- `draw_position` and `shadow` are the caller's arguments; `main.rs` passes `DrawArgs::default()` (the camera transform is not wired). The layers draw nothing yet, so this does not change output.
+- The rotation is the row's `fullRotation`; vanilla's `Main.DrawPlayers` passes it, but the sweep's states all have rotation 0, so the non-zero path is not checked.
+- The colours (`ColourInput`) are carried in the row but no colour is computed in the feed. The lit hair colour (`GetHairColor()`) and the light samples are the client's light step, not connected. `hair_color` in the row is the unlit value.
+- The feed reads the held dump once at start (as the background layer does), not per frame from a re-read dump.
+- The five `c*` ids after `cLeinShampoo` (`cFlameWaker`, `cPortableStool`, `cFloatingTube`, `cUnicornHorn`, `cAngelHalo`) are carried in the row but not in `CopiedIds`; 7e4/7e5 read them.
+- The buff colours, the `Unported` colour branches, the stealth and the social colour paths: unchanged from "7e1 status".
+
+**User decisions open:** none decided here. The lighting question (client light map for the colour step: the named stand-in above) is for the lighting step's owner.
+
+## Handoff (after 7e2)
+
+**What is real now:** the player's draw inputs are in the snapshot (version 13), the feed builds the front section's `PlayerDrawInput` and the `PlayerDrawSet` from the held dump, and the checker shows that the snapshot round trip keeps all 303 drawn states equal and passing.
+
+**What 7e3 needs:** the body layers (skin, composite skin, back arm, shirt, leggings, sitting legs, shoes, torso). The layers read the composite data and the `copied` ids, which the feed carries. The body colours (`skinColor`, `shirtColor`, `pantsColor`, `shoeColor`, `eyeColor`) are in the row; the colour step's light samples are the stand-in above, so a body state that draws a lit colour needs that step first, or the user's decision on the stand-in.
+
+**Commit:** local only, explicit paths (`csharp/common/PortDiag/SimHost.cs`, `snapshot.rs`, `trs_client` `main.rs` and `players.rs`, `trs_present` `Cargo.toml`, `lib.rs`, `player_feed.rs` (new), `examples/player_drawset_check.rs`, this plan). Nothing pushed.
 

@@ -9,10 +9,11 @@ publish.workspace = true
 [dependencies]
 trs_render = { path = "../trs_render" }
 trs_world = { path = "../trs_world" }
+# The snapshot's player rows (plan 69, 7e2: `player_feed`). terraria_rs has no dependencies, so there is no cycle.
+terraria_rs = { path = "../terraria_rs" }
 
 # The gore check (examples/gore_check.rs) runs the port's collision on the native tile grid (plan 69, 7b).
 [dev-dependencies]
-terraria_rs = { path = "../terraria_rs" }
 # The projectile sweep check (examples/proj_sweep_check.rs) reads the size of the NPC and item sheets the probe does not
 # print (plan 69, 7d3a: `NPC_139`, `Item_3930`).
 trs_assets = { path = "../trs_assets" }
