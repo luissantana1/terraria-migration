@@ -5042,7 +5042,7 @@ checks are most of it. `Graphics/Light` (5,452 lines) is the lighting engine, al
 |---|---|---|---|---|
 | 7g1 | **Tooling and the shader path.** Extract and disassemble `ScreenShader` and `TileShader` as `PixelShader` was (pass counts, constants); the check harness: for each pass, the port's GLSL on the GPU against a reference on the same input image (a CPU interpreter of the ps_2_0 disassembly, or vanilla's effect run headless if the probe can capture it — decide by trying); the renderer side: a sprite carries a shader id and parameters, a pipeline per pass, built with `naga` (§6.1); a **shader registry mods can add to** (§10). First pass: `HorizonClouds` | ~0.3k | 1.5-2k | `HorizonClouds` GPU = reference within a tolerance written into the plan; validation clean | **Status (2026-12-10): closed. Slices a1-e committed (56a48a2, 83b1b27, fc87cb0, 299be17, b9f013f, 468b6b5); the gates are in "7g1 status".**
 | 7g2 | **Tile shader.** `TileShader`'s passes (paint, coatings and the other tile/wall effects) wired into the world layers (plan 67's draw selection reads them) | small C# | ~1k | per pass GPU = reference; flag-off world snapshot unchanged, flag-on snapshot of painted tiles equal to a vanilla capture |
-| 7g3 | **Dyes (armour shaders).** The 67 `ArmorShaderData` dyes over their `PixelShader` passes, and hair shaders; applied where vanilla binds them (NPC, projectile, player, dust draws: the `entity_shader` input of 7c-7e) | ~0.6k C# | ~1.5-2k | per pass GPU = reference; the sweeps' dyed states (new probe states) PASS |
+| 7g3 | **Dyes (armour shaders).** The 120 armour dye items (68 direct + 13 calls of `LoadBasicColorDye`; the plan's earlier 67 was wrong) over their 40 `PixelShader` passes, and the 12 hair items; applied where vanilla binds them (NPC, projectile, player, dust draws: the `entity_shader` input of 7c-7e) | ~0.6k C# | ~1.5-2k | per pass GPU = reference; the sweeps' dyed states (new probe states) PASS | **Status (2026-12-10): slices table written (7fb6aee); a done (54d3000, 6f06bd5); b blocked (f371166) on the PixelShader constant-table map; c-i wait on b. Handoff: "Handoff (after 7g3)".**
 | 7g4 | **Misc shaders and vertex strips.** `MiscShaderData` (22), `VertexStrip`, the eight drawers, `FinalFractalHelper`; the projectile and NPC types waiting on them | ~1.3k | ~1.5-2k | per pass GPU = reference; the waiting projectile/NPC types PASS in their sweeps |
 | 7g5 | **Screen shaders, scene filters and sky passes.** `ScreenShaderData` (20), `Filters.Scene` (25), the shader passes of 7f's skies; the Moon Lord, pillars, 548, 636, 657, 681 | ~1.5k | ~2k | per pass GPU = reference; the waiting NPC types PASS; filtered screen captures equal vanilla's within the tolerance |
 | 7g6 | **Per-frame lights.** The 332 `AddLight` sites: find which already reach the client (the deferred effects of plan 63, the dust layer, the draw-time calls of 7d), wire the rest from the native modules, feed them into the light map | (332 sites) | ~0.5-1k | the `AddLight` call list per matched state recorded from vanilla and compared; plan 68's `light_compare` with the lights: 0 differences beyond float noise |
@@ -7917,3 +7917,37 @@ named by its CTAB; the vertex objects of the 40 dye passes; the sampler register
 
 **Done in this stop:** slice a (the dye table, generated and checked). Slices b to i: not started, because b is their input.
 No runtime code changed in 7g3 so far; the flag-off path is unchanged by construction.
+
+## 7g3 status (2026-12-10): slice a done; b blocked on the constant-table map; c-i not started
+
+| slice | commit | result |
+|---|---|---|
+| table | 7fb6aee | written: the measured counts (120 armour, 12 hair, 40 passes), the binding by entity kind, gates, blocked items |
+| a dye dump and table | 54d3000, 6f06bd5 | PASS: `DYE_DUMP` probe dump (two runs `cmp` equal), `tools/gen-dye-table.py` writes `trs_present/src/dye_table.rs` (120 + 12 rows, every pass in the 64-pass inventory), 2 unit tests |
+| b CPU reference, 40 passes | f371166 | BLOCKED: the 64 `CTAB` tables do not map to the pixel objects by file order, object order, rank or register set (see "7g3 b status"); the tool is not committed |
+| c GLSL and device checks | - | not started (needs b's named uniforms) |
+| d renderer side | - | not started |
+| e image inputs | - | not started |
+| f player wiring and probe states | - | not started |
+| g projectile and dust dyes | - | not started (the dust's `GetSecondaryShader` path needs d) |
+| h hair dyes | - | not started (11 CPU delegates; the coin dye 1980 and the disco dye 1985 need user decisions) |
+| i close-out | - | not started |
+
+Gates on the final tree (run in this stop, after slice a; no runtime code changed in 7g3):
+- NPC `V1=m1 V2=m2 reports/tmp-7c/bin/check.sh 7g3a`: `types 697; PASS 685; counts {'PASS': 685, 'DRAW': 0, 'NO_PORT_PATH': 8, 'FRAME': 0, 'THROWS': 4, 'UNSTABLE': 0}`
+- projectile `V1=m1 V2=m2 reports/tmp-7c/bin/proj-check.sh 7g3a`: `types 1136; PASS 1092; counts {'PASS': 1092, 'DRAW': 0, 'NO_PORT_PATH': 44, 'THROWS': 3, 'UNSTABLE': 0}`
+- player `player_drawset_check` on `player-sweep-7e8s4a.log` and the rebuilt `player-record-7e8s4a.jsonl`: `states=1388 pass=1388 fail=0`; `snapshot round trip: states=1388 equal=1388`; `body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3`; `head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0`; `light derivation ... equal 4164 of 4164`; `"status": "FAIL"` count 0. Shader rows: 69 `(shader)` lines, each equal to its quad count in the comparable states.
+- BG: `draw PASS 360 / 360 in scope`; `port states 600 PASS 600 FAIL 0`.
+- flag-off `world_snapshot` (The_Dope_Base, 2145,274 960x540 1 12:00) to `reports/tmp-7c/ws/a7g3a.png`: identical to `reports/tmp-7c/ws/base.png`.
+- `shader_check` (PixelShader.asm): `HorizonClouds (object 62): cases 21780, mismatches 0 ... PASS`; the three negative controls caught.
+- `TRS_REQUIRE_GPU=1` cargo tests (`trs_render`, `trs_render_vk`, `trs_present`, `trs_client`, `trs_world`): every target passes, 0 failed.
+- The probe rebuilt (`tools/build-draw-probe.sh`, errors=0): the only change is the `DYE_DUMP` branch (other dispatch unchanged; the NPC and projectile gates above ran on it).
+- The player record: `reports/tmp-7c/probe-player/player-record-7e8s4a.jsonl` was rebuilt from the split files (n = 0..1300, in order); 46,723 lines, no `no_record` marker.
+
+## Handoff (after 7g3)
+
+- **Done:** the 7g3 slices table; the dye table of the game's own registries (120 armour, 12 hair), from a dump of the running probe, with a generator and tests (`trs_present::dye_table`).
+- **Blocked, and why:** slice b. The PixelShader's per-object constant tables do not map to the pass objects by any order or rule the tools have. The unblock is code: read the fx_2_0 object records of `PixelShader_fx.fxo` (which object owns which CTAB). Until then no dye pass has named uniform registers, so the CPU reference, the GLSL and the device checks (b-e) cannot be checked, and f-i depend on them.
+- **Facts for the next session:** the armour index is the packed local id (1 = item 1007); `SetShaderForData` picks the dye at draw time (head rule); `ArmorShaderData` reads the hourly clock from the server snapshot (no new client clock); NPC draws carry no dye in vanilla; projectile and dust dyes come from `GetSecondaryShader(cPet/cLight)`; 7g3's `sincos` needs a documented tolerance decision.
+- **User decisions (not acted on):** the sampler-1 decision (what sampler 1 holds when no dye sets it; the noise dyes bind their image as vanilla does); the coin dye 1980 (the player's inventory coins, a local-player value); the disco hair dye 1985 (`Main.DiscoR/G/B`, a client clock; the 7d2b item); the six open 7e decisions. Nothing here was decided.
+- **Next:** resolve b (the CTAB map), then c, d, e, and so on.
