@@ -181,7 +181,7 @@ fn gem_staff(s: &StripState) -> Option<StripDraw> {
 }
 
 /// The fractal profiles of FinalFractalHelper.cs: (`fullBladeLength`, colour) by sword id (`ai[1]`).
-fn fractal_profile(sword: i32) -> (f32, Rgba) {
+pub(crate) fn fractal_profile(sword: i32) -> (f32, Rgba) {
     match sword {
         65 => (60.0, [236, 62, 192, 255]),
         1123 => (75.0, OUR_FAVORITE),

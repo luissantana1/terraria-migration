@@ -113,10 +113,8 @@ DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TE
 # `PlayerTitaniumStormBuff` render target.
 # 34903 (7d3c): 1093, 1112, 1118 draw `Utils.DrawNotificationIcon` (a `SpriteBatch.Draw` in Utils.cs the probe does not
 # record; `Main.LocalPlayer.gravDir`).
-# 30699 (7d4): 933 and 1100 need their `FinalFractalHelper` profile and the item sheet chosen by `ai[1]` (both are first
-# stopped at 28759 by `FinalFractalHelper.Draw`, a vertex-strip trail: 7g); 1049 calls `DrawProjWithStarryTrail` (7d6).
+# 30699 (7d4): 1049 calls `DrawProjWithStarryTrail` (7d6); 933 and 1100 are ported (7g4 s4).
 DRAW_PORTED_EXCEPT = {32697: [460, 600], 33808: [535, 644, 908], 34903: [1093, 1112, 1118],
-                      30699: [933, 1100],
                       # 29591: 383 until its draw-written `localAI[1..2]` got the client's copy (user decision 2026-12-08).
                       # 28456 (7d5a): the six yoyos 541, 545, 546, 551, 560, 564 were routed here until the user decided
                       # (2026-12-08) that the comparer ignores the scale of a zero-extent source rectangle (their last link

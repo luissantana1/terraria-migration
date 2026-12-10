@@ -13,9 +13,10 @@
 //! `GetFairyQueenWeaponsColor` (`GetFairyQueenWeaponsColorFull` with its developer-name switch), `GetConstellationColor`,
 //! `GetFloatingDaggerMinionGlowColor`, `GetGolfTrailColor`, `GolfHelper.IsGolfBallResting`, `Main.DrawElderEye`.
 //!
-//! Not ported (the dispatch still routes them to 30699, `DRAW_PORTED_EXCEPT`):
-//! * 933 and 1100 (the Zenith and its clone): their `FinalFractalHelper` profile (`trailColor`, `trailWidth`) and the item
-//!   sheet chosen by `ai[1]`; both are first stopped at 28759 by `FinalFractalHelper.Draw`, a vertex-strip trail (7g).
+//! Ported with 7g4 s4: 933 and 1100 (the Zenith and its clone: the item sheet of `ai[1]`, or `Item_4956` / `Item_5669` for a
+//! display doll; the 60-point trail; the sparkle with the `FinalFractalHelper` profile). The strip is built by the caller.
+//!
+//! Not ported (the dispatch still routes it to 30699, `DRAW_PORTED_EXCEPT`):
 //! * 1049: `DrawProjWithStarryTrail` (7d6).
 //!
 //! Inputs beyond [`ProjDraw`] ([`ProjEnv`]): `NPC.ShouldEmpressBeEnraged()` and `Main.time` (`AI_171_GetColor` and
@@ -42,6 +43,9 @@ use crate::proj_draw_cases_c::net_i32;
 use crate::proj_draw_tables::{is_a_golf_ball, proj_frames, trail_cache_length, trailing_mode};
 use crate::proj_trail_readers::dev_name;
 
+/// `ItemID.Count` (pristine ID/ItemID.cs): `TextureAssets.Item.IndexInRange`.
+const ITEM_COUNT: i32 = 6196;
+
 /// The extra sheets a type's case here draws with (besides `Images/Projectile_<type>`), by asset name.
 pub fn textures_of(t: i32) -> &'static [&'static str] {
     match t {
@@ -54,6 +58,9 @@ pub fn textures_of(t: i32) -> &'static [&'static str] {
         533 => &["Images/Glow_128"],
         261 => &["Images/Glow_252"],
         672 => &["Images/MagicPixel", "Images/Extra_78"],
+        // Item sheets: with `flag` Item_4956 / Item_5669; otherwise `Item_<ai[1]>` (the layer requests it by name).
+        933 => &["Images/Extra_98", "Images/Item_4956"],
+        1100 => &["Images/Extra_98", "Images/Item_5669"],
         _ => &[],
     }
 }
@@ -434,14 +441,11 @@ fn is_golf_ball_resting(p: &ProjDraw) -> bool {
 
 /// The case of `p` in Main.cs 30699-31747: `None` when the projectile takes neither case (the final branch draws it);
 /// `Some(Route::Generic)` drawn, `Some(Route::Waiting)` a sheet is missing, `Some(Route::Case(30699))` a type of the list
-/// left unported (933, 1049, 1100; the dispatch routes them away before).
+/// left unported (1049; the dispatch routes it away before).
 pub fn draw(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> Option<Route> {
     let t = p.proj_type;
     if !in_list(t) && t != 672 {
         return None;
-    }
-    if t == 933 || t == 1100 {
-        return Some(Route::Case(30699));
     }
     let mut local = Vec::new();
     let ok = if t == 672 { draw_672(p, ctx, &mut local) } else { draw_list(p, ctx, &mut local) };
@@ -495,7 +499,7 @@ fn draw_672(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> bool {
     true
 }
 
-/// 30699-31717: the type list (933, 1049 and 1100 excepted, see [`draw`]).
+/// 30699-31717: the type list (1049 excepted, see [`draw`]).
 #[allow(clippy::cognitive_complexity)]
 fn draw_list(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> bool {
     let t = p.proj_type;
@@ -504,7 +508,7 @@ fn draw_list(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> bool {
     let mut projectile_color = ctx.projectile_color;
     let mut dir: Fx = (ctx.flip, false);
     let mut value15 = ctx.tex;
-    let (tex_w, tex_h) = ctx.tex_size;
+    let (mut tex_w, mut tex_h) = ctx.tex_size;
     let gfx = [0f32, p.gfx_offset_y];
     macro_rules! need {
         ($name:expr) => {
@@ -514,7 +518,12 @@ fn draw_list(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> bool {
             }
         };
     }
-    // 30701-30722 (the item sheets of 933 and 1100 under `flag` are not here: both are routed away).
+    // 30701-30722: under `flag` (a display doll) 933 and 1100 draw their item's sheet (Zenith 4956, its clone 5669).
+    if flag && (t == 933 || t == 1100) {
+        let (tex, size) = need!(if t == 933 { "Images/Item_4956" } else { "Images/Item_5669" });
+        value15 = tex;
+        (tex_w, tex_h) = size;
+    }
     let mut num161 = tex_h / proj_frames(t);
     let mut y11 = num161 * p.frame;
     if flag {
@@ -526,7 +535,7 @@ fn draw_list(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> bool {
     let mut rectangle4 = [0, y11, tex_w, num161];
     let mut origin8 = [size_of(rectangle4)[0] / 2f32, size_of(rectangle4)[1] / 2f32];
     let mut zero: V = [0f32, 0f32];
-    let num162 = 0f32;
+    let mut num162 = 0f32;
     if flag {
         origin8 = if t != 636 { [2f32, (rectangle4[3] - 2) as f32] } else { [(tex_w / 2) as f32, (tex_h / 2 + 20) as f32] };
     }
@@ -563,6 +572,22 @@ fn draw_list(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> bool {
     if t == 872 {
         rectangle4[2] /= 2;
         origin8[0] /= 2f32;
+    }
+    // 30776-30800: the Zenith and its clone draw the sword `ai[1]` names (`TextureAssets.Item.IndexInRange`).
+    if t == 933 || t == 1100 {
+        if flag {
+            origin8 = [2f32, rectangle4[3] as f32 - 2f32];
+            num162 = -PI / 4f32 * p.sprite_direction as f32;
+        } else {
+            let num163 = p.ai[1] as i32;
+            if (0..ITEM_COUNT).contains(&num163) {
+                let (tex, size) = need!(&format!("Images/Item_{num163}"));
+                value15 = tex;
+                rectangle4 = [0, 0, size.0, size.1];
+                origin8 = [size_of(rectangle4)[0] / 2f32, size_of(rectangle4)[1] / 2f32];
+                num162 = -PI / 4f32 * p.sprite_direction as f32;
+            }
+        }
     }
     if t == 833 && p.frame != 8 {
         zero[1] += (p.height / 2) as f32;
@@ -709,6 +734,14 @@ fn draw_list(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> bool {
         num164 = 0;
         num165 = -1;
         num167 = 0.7f32;
+    } else if t == 933 || t == 1100 {
+        if !flag {
+            num166 = 60;
+            num168 = 60f32;
+            num164 = 0;
+            num165 = -15;
+            num167 = 1f32;
+        }
     } else if t == 872 {
         num166 = 79;
         num168 = 10f32;
@@ -1027,6 +1060,16 @@ fn draw_list(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> bool {
                 let len = ((v3[0] * v3[0] + v3[1] * v3[1] + v3[2] * v3[2]) as f64).sqrt() as f32;
                 color38 = cmul(color38, len / 1.74f32);
             }
+            if t == 933 || t == 1100 {
+                if flag {
+                    color38 = cmul(WHITE, opacity(p));
+                } else {
+                    let tt = p.local_ai[0] - num170 as f32;
+                    let num181 = lerp_value(0f32, 20f32, tt, true) * lerp_value(68f32, 60f32, tt, true);
+                    let lerp_value3 = lerp_value(0f32, trail_cache_length as f32, num176, true);
+                    color38 = cmul(cmul(cmul(WHITE, lerp_value3), opacity(p)), num181);
+                }
+            }
             let position4 = add(sub(add(add(vector38, zero), [size(p)[0] / 2f32, size(p)[1] / 2f32]), p.screen), gfx);
             let rot = num177 + num162 + p.rotation * num169 * (num170 - 1) as f32 * flip_sign;
             let sc = lerp(p.scale, num167, num170 as f32 / num168);
@@ -1180,6 +1223,11 @@ fn draw_list(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> bool {
     if t == 1097 && p.ai[0] == 0f32 {
         color48 = TRANSPARENT;
     }
+    if (t == 933 || t == 1100) && !flag {
+        let t2 = p.local_ai[0];
+        let num193 = lerp_value(0f32, 20f32, t2, true) * lerp_value(68f32, 60f32, t2, true);
+        color48 = cmul(color48, num193);
+    }
     let body_pos = add(sub(add(center(p), zero), p.screen), [0f32, p.gfx_offset_y + ctx.num151 as f32]);
     put(out, value15, rf(rectangle4), body_pos, color48, rotation24, origin8, [num192, num192], dir);
     // 31668-31716.
@@ -1213,8 +1261,22 @@ fn draw_list(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> bool {
         let pos = add(sub(center(p), p.screen), gfx);
         put(out, value15, rf(rectangle4), pos, white2, p.rotation, origin8, [p.scale * 0.7f32, p.scale * 0.7f32], dir);
     }
+    if !flag && (t == 933 || t == 1100) {
+        // 31702-31716 (an `else if` of the chain above; neither type takes an earlier branch).
+        let t3 = p.local_ai[0];
+        let num197 = lerp_value(0f32, 20f32, t3, true) * lerp_value(68f32, 60f32, t3, true);
+        let base = add(sub(add(center(p), zero), p.screen), [0f32, p.gfx_offset_y]);
+        let c = cmul(cmul(ci(255, 255, 255, 127), opacity(p)), num197);
+        put(out, value15, rf(rectangle4), base, c, rotation24, origin8, [num192 * 1.25f32, num192 * 1.25f32], dir);
+        let (full_blade_length, profile_colour) = crate::strip_drawers::fractal_profile(p.ai[1] as i32);
+        let mut trail_color3 = profile_colour;
+        trail_color3[3] /= 2;
+        let tip = mul(rot_vec(p.rotation - PI / 2f32), full_blade_length / 2f32);
+        let e98 = need!("Images/Extra_98");
+        crate::proj_draw_cases_b::pretty_star(out, e98, opacity(p), dir, add(base, tip), cmul(WHITE, num197), cmul(trail_color3, num197), p.local_ai[0], 15f32, 30f32, 30f32, 45f32, 0f32, [5f32, 2f32], [1f32, 1f32]);
+    }
     // The resting golf ball's `GolfBallOutline` (`IsPlayerHoldingClub(LocalPlayer)`, `proj.owner == myPlayer`): the local
-    // player's aiming UI, not taken. 933/1100's sparkle: routed away. 454's branch ends with `&& 0 == 1`.
+    // player's aiming UI, not taken. 454's branch ends with `&& 0 == 1`.
     true
 }
 
