@@ -2,7 +2,7 @@
 //! FrontToBackID` (ArmorIDs.cs 14), and `DrawPlayer_01_3_BackHead` (PlayerDrawLayers.cs 319).
 
 use crate::player_body::{named_tex, players_tex, BodyDraw, BodyEnv, OFFSETS_PLAYER_HEADGEAR_Y};
-use crate::player_colour::{get_immune_alpha_pure, multiply};
+use crate::player_colour::{color_clamped, get_immune_alpha, get_immune_alpha_pure, multiply, WHITE};
 use crate::player_colour::Rgba;
 use crate::player_quad::DrawData;
 
@@ -338,6 +338,49 @@ fn head21_body(b: &mut BodyDraw, env: &mut BodyEnv, mounted: bool) {
     let armour_shader = if matches!(b.head, 274 | 277) { b.skin_dye } else { b.c_head };
     tag_shaders(b, start, "Images/Armor_Head_", armour_shader);
     tag_shaders(b, start, "Images/Player_Hair", b.hair_dye_packed);
+    // The babyBird after the armour (PlayerDrawLayers.cs 2487, outside the head-137 block) (7e8-s4).
+    draw_baby_bird(b, env, origin, hp, hv);
+}
+
+/// The raw light vector at the mounted centre's tile (`(int)MountedCenter.X / 16`), the sample of GetColorClamped (7e8-s4).
+fn mounted_light(b: &BodyDraw, env: &BodyEnv) -> Option<[f32; 3]> {
+    let mc = b.mounted_center;
+    env.light.map(|f| f((mc[0] as i32) / 16, (mc[1] as i32) / 16))
+}
+
+/// `DrawPlayer_21_Head`'s babyBird (PlayerDrawLayers.cs 2487-2513): the bird (Extra 100) on the head, whatever the head is.
+/// Its colour is the armour head colour; on mounts 52 and 54 `GetImmuneAlphaPure(GetColorClamped(mounted centre, White))`.
+/// Without a light sample on those mounts the bird is not drawn (recorded).
+fn draw_baby_bird(b: &mut BodyDraw, env: &mut BodyEnv, origin: [f32; 2], hp: [f32; 2], hv: [f32; 2]) {
+    if !b.baby_bird {
+        return;
+    }
+    let d: Dirs = [b.direction as f32, b.grav_dir];
+    let mut pos2 = [0f32, 0f32];
+    let mut color9 = b.color_armor_head;
+    if b.mount_type == 52 || b.mount_type == 54 {
+        let Some(light) = mounted_light(b, env) else {
+            b.unported.push("21_Head 137 babyBird on mount 52/54: no light sample (BodyEnv::light)");
+            return;
+        };
+        color9 = get_immune_alpha_pure(color_clamped(light, WHITE), b.immune_alpha, b.shimmer_transparency, b.shadow);
+    }
+    if b.mount_type == 52 {
+        pos2 = [0f32 * d[0], 6f32 * d[1]];
+    }
+    if b.mount_type == 54 {
+        let off = head_offset_from_mount(b.mount_type, b.mount_frame, d);
+        pos2 = [pos2[0] + off[0], pos2[1] + off[1]];
+        pos2 = [pos2[0] + -2f32 * d[0], pos2[1] + 2f32 * d[1]];
+    }
+    let row = if b.body_frame[3] > 0 { (b.body_frame[1] / b.body_frame[3]) as usize } else { 0 };
+    let headgear = [0f32, crate::player_body::OFFSETS_PLAYER_HEADGEAR_Y.get(row).copied().unwrap_or(0.0)];
+    let x = ((pos2[0] + origin[0]) + hp[0]) + hv[0] + headgear[0] * b.grav_dir;
+    let y = ((pos2[1] + origin[1]) + hp[1]) + hv[1] + headgear[1] * b.grav_dir;
+    let bf = b.body_frame;
+    let bf7 = [bf[0], 0, bf[2], bf[3]];
+    let t = named_tex(env, "Images/Extra_100");
+    b.push(DrawData::new8(t, [x, y], Some(bf7), color9, b.head_rotation, hv, 1.0, b.player_effect));
 }
 
 /// `DrawPlayer_21_Head_TheFace` with mountHandlesHeadDraw (PlayerDrawLayers.cs 2579): the velociraptor's eyelid (2583),
@@ -358,8 +401,28 @@ fn the_face_mounted(b: &mut BodyDraw, env: &mut BodyEnv, origin: [f32; 2], hv: [
             let mut e = DrawData::new8(Some(t), [pbase[0] + v[0], pbase[1] + v[1]], Some(src), Rgba { r: 0, g: 0, b: 0, a: 255 }, b.head_rotation, hv, 1.0, b.player_effect);
             e.shader = b.skin_dye;
             b.push(e);
+        } else if b.mount_type == 54 {
+            // The velociraptor's eyelid colour: GetImmuneAlpha(GetColorClamped(MountedCenter / 16, (158, 92, 67))) (7e8-s4).
+            match mounted_light(b, env) {
+                Some(light) => {
+                    let c = get_immune_alpha(color_clamped(light, Rgba { r: 158, g: 92, b: 67, a: 255 }), b.immune_alpha, b.shimmer_transparency, b.shadow);
+                    let fh = t.h / 3;
+                    let src = [0, b.eye_frame * fh, t.w, fh];
+                    let v = eyelid_offset(b);
+                    let mut e = DrawData::new8(Some(t), [pbase[0] + v[0], pbase[1] + v[1]], Some(src), c, b.head_rotation, hv, 1.0, b.player_effect);
+                    e.shader = b.skin_dye;
+                    b.push(e);
+                }
+                None => b.unported.push("21_Head eyelid on mount 54: no light sample (BodyEnv::light)"),
+            }
         } else {
-            b.unported.push("21_Head eyelid on mount 54 (Lighting at the mounted centre: not in the snapshot)");
+            // A head other than 288 on another mount: the eyelid takes the head colour and the eye frame.
+            let fh = t.h / 3;
+            let src = [0, b.eye_frame * fh, t.w, fh];
+            let v = eyelid_offset(b);
+            let mut e = DrawData::new8(Some(t), [pbase[0] + v[0], pbase[1] + v[1]], Some(src), b.color_head, b.head_rotation, hv, 1.0, b.player_effect);
+            e.shader = b.skin_dye;
+            b.push(e);
         }
     }
     // The face under the hair: on the velociraptor only the CanDrawOnVelociraptorMount faces (2586).
@@ -834,9 +897,6 @@ fn draw_armour(b: &mut BodyDraw, env: &mut BodyEnv, hp: [f32; 2], hv: [f32; 2], 
             let q = [p[0] + v7[0], p[1] + v7[1]];
             let t = named_tex(env, "Images/JackHat");
             b.push(DrawData::new8(t, q, Some(bf), Rgba { r: c, g: c, b: c, a: c }, b.head_rotation, hv, 1.0, b.player_effect));
-        }
-        if b.baby_bird {
-            b.unported.push("21_Head 137 babyBird chain (Lighting at the mounted centre: a client light sample, not in the snapshot)");
         }
     }
 }

@@ -7356,3 +7356,51 @@ Still open or stand-ins:
 - The probe's shampoo dust is a second run of the layer, not the draw's own run (the draw's `DrawDataCache`/`DustCache` is not reachable from outside `PlayerRenderer.DrawPlayer`); the checker and the probe agree on the same stream, the checker is the test of the port.
 - `BoringSetup`'s own debuff dust (PlayerDrawSet.cs 993-1117) is not ported; the probe's draw passes a screen-relative position, so those spawns are the dummy and draw nothing in the probe. In a real client they would draw from the stream before the shampoo layer, so the shampoo's random draws would shift in those states. Not covered by this step.
 - Branch b (hat, `Next(40)`) has no spawn in the sweep.
+
+### 4. Lighting input: eyebrella 38, mount-54 eyelids, baby bird 137 (7e8-s4)
+
+The three layers that read a light sample at a player-relative point, with the light from the port's own light map on the client (plan 68's presented `LightView`, the same map the world draws with), and the probe's vanilla value as the checker's input.
+
+Code (the port):
+- `BodyEnv::light: Option<&dyn Fn(i32, i32) -> [f32; 3]>` (`player_body.rs`): the raw engine vector at a tile (`ILightingEngine.GetColor`, before the brightness). `None`: the three layers record why and draw nothing (no stand-in value).
+- `BodyDraw::mounted_center` (`player_body.rs`), taken from `input.mount` at `from_setup`. It is kept apart from `b.mount` because the mount draws `std::mem::take` `b.mount` while they run (the first checker run read a zero centre through `b.mount`).
+- `player_colour::lighting_get_color` (`Lighting.GetColor` of the raw vector: times 1.2, times 255, clamped, as `LightView::color`); `player_colour::color_clamped` (existing) for `GetColorClamped`.
+- 38 EyebrellaCloud: `player_overlay::draw_38_eyebrella_cloud` (PlayerDrawLayers.cs 4157-4206). The sample tile is `(Top + (0, -30)) / 16` with `Top = (position.X + width / 2, position.Y)` (Entity.cs 86). Three quads on `Images/Projectile_238` (two orbiting at `color2 * 0.65`, one centre at `color2`), colour `min(GetColor.RGB, 170)`, alpha 100. Added to `body_call_order` after 37 and to `body_fn`; `BODY_LAYERS_NOT_PORTED` is empty.
+- Mount-54 eyelid: `player_head::the_face_mounted`, the branch for a head other than 288. Colour `GetImmuneAlpha(GetColorClamped(MountedCenter / 16, (158, 92, 67)))`, frame `eye_frame`. The head 288 branch is unchanged (black, frame 2). For other mounts the colour is the head colour (`colorHead`).
+- 21_Head babyBird: `player_head::draw_baby_bird`. The block was inside the head-137 jack-hat block; vanilla's `if (!babyBird) return;` (2487) is at function level, so the bird now draws after the armour for every head (called at the end of `head21_body`). Colour: the armour head colour; mounts 52 and 54 `GetImmuneAlphaPure(GetColorClamped(MountedCenter / 16, White))`. Offsets as 2487-2513 (mount 52: `(0, 6) * Directions`; mount 54: `ApplyHeadOffsetFromMount` plus `(-2, 2) * Directions`); Extra 100 with the body frame at Y 0.
+
+Wiring:
+- Client (`trs_client`): `players.rs` `draw_body(..., light: Option<&LightView>)` builds the closure from `LightView::light`; `main.rs` passes `v.env.light.as_ref()` (the view's presented map). Nothing in the snapshot changed: the sample is the client's own light map, no client clock or local-player value is invented. No snapshot bump; no server build.
+- Checker (`player_drawset_check.rs`): `[draw-light]` parsed into `DustRecs::light`; `light_fn_of` gives the probe's raw vector at the two tiles (`top`/`topVec`, `mount`/`mountVec`); any other tile reads zero. The checker also checks the derivation: `lighting_get_color(topVec)` against the probe's `topBytes`, and `color_clamped(mountVec, White / (158,92,67))` against `mountWhite` / `mountMaroon`.
+
+Probe (`csharp/spike/headless/DrawRecordProbe.cs`):
+- `[draw-light] player <label> top=tx:ty topVec=.. topBytes=r:g:b:a mount=mx:my mountVec=.. mountWhite=.. mountMaroon=..` per state: vanilla `Lighting.GetColor(Point)` (top), `Lighting.GetColorClamped` (mount, both old colours), and the raw engine vectors (`ProbeRawLight`).
+- Five states appended after `leinFull`, at the end of the list (earlier labels and seeds unchanged): `bird` (`babyBird` only), `birdH137` (head 137), `birdM52` (mount 52), `birdM54` (mount 54), `birdM54H137`. The probe had no state with `babyBird` before (`babyBird=1` count was 0), so the bird was unverified until these.
+- The state count is 1388 (was 1383).
+- Run script `reports/tmp-7c/bin/run-player-probe.sh`: the sweep-log whitelist now includes `^[draw-light]` (new file and `mv`). The first two runs (`7e8s4a`, `7e8s4b`) were made before the bird states; the sweep logs were rebuilt from the slice logs with the same extraction (the whitelist change only), then the run was repeated with the final probe: `7e8s4a` and `7e8s4b`, `cmp` equal for `player-sweep-7e8s4{a,b}.log` and `player-record-7e8s4{a,b}.jsonl` (CMP_EQUAL; 1388 `[draw-light]` lines).
+- Build: `bash tools/build-draw-probe.sh` exit 0, errors=0. Copied to `reports/tmp-7c/probe-player/`.
+
+Checker (`cargo run --release -q -p trs_present --example player_drawset_check -- ../reports/tmp-7c/probe-player/player-sweep-7e8s4a.log ../reports/tmp-7c/probe-player/check-7e8s4a.json ../reports/tmp-7c/probe-player/player-record-7e8s4a.jsonl > ../reports/tmp-7c/probe-player/check-7e8s4a.out`), final run:
+- `light derivation (lighting_get_color, color_clamped vs the probe's Color bytes): equal 4164 of 4164`
+- `states=1388 pass=1388 fail=0`
+- `snapshot round trip: states=1388 equal=1388`
+- `body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3`
+- `head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0`
+- `"status": "FAIL"` count in `check-7e8s4a.json`: 0.
+- Before this item (7e8-s3, the same checker): body `pass=1355 fail=0 not_comparable=25`, head `pass=1383`. The NC states that became comparable: the six mount-54 eyelid states and `head276` (38). The body NC is now the 18 wing and held-backpack states below.
+
+Per-layer quads (comparable states, from the checker and the record):
+- `DrawPlayer_38_EyebrellaCloud`: 3 of 3 (and the shader group 3 of 3): the one state `head276`, three quads.
+- Mount-54 eyelids: the six states `mount54`, `mtall54`, `velBow`, `velMusket`, `velSwing`, `velTorch` are comparable and PASS, one eyelid quad each (counted from the record, `Images/Player_<skin>_15`). The two bird mount states `birdM54` and `birdM54H137` also carry one eyelid quad each, equal. The eyelid quads sit in the `DrawPlayer_21_Head (face)` group (5444 of 5444) and in `DrawPlayer_23_MountFront` (179 of 179).
+- Head 137 baby bird: `Images/Extra_100`, one quad per bird state, five in all (`bird`, `birdH137`, `birdM52` in `DrawPlayer_21_Head`, `birdM54` and `birdM54H137` in `DrawPlayer_23_MountFront`). `DrawPlayer_21_Head (extra)` 15 of 15 (the three head states); all five are comparable and PASS.
+
+Not comparable (18 states, each with the checker's reason):
+- 11 wing states (`wing823`, `wingAir823`, `wing3924`, `wingAir3924`, `wing4730`, `wingAir4730`, `wingAir4954`, `wing5586`, `wingAir5586`, `wing6140`, `wingAir6140`): wing 11 gFade clamp; wing 38 shadowPos trail; wing 40 particle y offset (open 1 px mismatch); wing 45 starboard rainbow trail; wing 47 chicken bones glow; wing 51 Luna glow. All open items of 7e5, not light.
+- 7 held-backpack states (`heldbp1178`, `heldbp779`, `heldbp5134`, `heldbp1295`, `heldbp1910`, `heldbp4818`, `turtle`): vanilla emits no quads in the probe (open, 7e5-s3), not light.
+
+Stand-ins and open items:
+- User decision (the main gap left by this item): the BoringSetup colours (skin, eyes, shirt, armour, and so on, `player_body_feed.rs` `light_eye`/`light_body`/...) still use the white light `[1, 1, 1]` on the client. Only the three layers above read the client's light map. Wiring the same `LightView` into the colour block changes every body colour in dark areas, so it is the user's call and is not part of this item.
+- `cMount` (the mount-54 eyelid's dye, vanilla shader `cMount`): the port has no mount dye (the mount draws use shader 0, 7g). The eyelid draws with `skinDye` as the head 288 eyelid already did.
+- The mount-54 eyelid colour and the eyebrella use the light map's `[f32; 3]` at the tile, with 1.2 brightness applied in `lighting_get_color`; the derivation is checked against vanilla's bytes (4164 of 4164).
+
+Tests (`cargo test --release -q -p trs_present -p trs_client -p trs_world`): trs_present 262 passed, trs_client 35 passed, trs_world 50 passed; 0 failed.

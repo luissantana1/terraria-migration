@@ -60,6 +60,10 @@ pub struct BodyEnv<'a> {
     pub mouse_text_color: i32,
     /// The dust slots of the shampoo layer (`Main.dust`, 7e8-s3); `None` where the caller keeps no pool.
     pub dust: Option<&'a mut (dyn crate::player_shampoo::BodyDust + 'a)>,
+    /// The raw light vector at a tile (`ILightingEngine.GetColor`, before the brightness), the caller's light map: the
+    /// sample of 38_EyebrellaCloud, the mount-54 eyelid and 21_Head babyBird (plan 69, 7e8-s4). `None`: those layers are
+    /// not drawn and record why.
+    pub light: Option<&'a dyn Fn(i32, i32) -> [f32; 3]>,
 }
 
 /// `drawinfo.drawPlayer.GetImmuneAlpha(LiquidRenderer.GetShimmerGlitterColor(top: true, i / 16, 0), shadow)`, then times
@@ -237,6 +241,8 @@ pub struct BodyDraw {
     pub full_rotation: f32,
     pub item_animation_max: i32,
     pub mount: super::player_mount::MountState,
+    /// `MountedCenter` (kept apart from `mount`, which the mount draws take out while they run: the 7e8-s4 light samples).
+    pub mounted_center: [f32; 2],
     /// The TV screen's inputs (`DrawPlayer_Head_GetTVScreen`) and `itemFlamePos` (snapshot version 17).
     pub tv: TvInputs,
     pub item_flame_pos: [[f32; 2]; 7],
@@ -585,6 +591,7 @@ impl BodyDraw {
             full_rotation: input.rotation,
             item_animation_max: input.item_animation_max,
             mount: input.mount.clone(),
+            mounted_center: input.mount.mounted_center,
             tv: raw.tv,
             item_flame_pos: raw.item_flame_pos,
             face_mask: raw.face_mask,
@@ -1633,9 +1640,11 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     // After 33 (7e7-a, 7e7-b): 34_ElectrifiedDebuffFront, then 35_IceBarrier.
     v.push("DrawPlayer_34_ElectrifiedDebuffFront");
     v.push("DrawPlayer_35_IceBarrier");
-    // 36_CTG and 37_BeetleBuff (7e7-e, 7e7-f). 38_EyebrellaCloud is not listed: BODY_LAYERS_NOT_PORTED.
+    // 36_CTG and 37_BeetleBuff (7e7-e, 7e7-f).
     v.push("DrawPlayer_36_CTG");
     v.push("DrawPlayer_37_BeetleBuff");
+    // 38_EyebrellaCloud (7e8-s4): the light sample at Top + (0, -30) comes from `BodyEnv::light`.
+    v.push("DrawPlayer_38_EyebrellaCloud");
     v
 }
 
@@ -1692,6 +1701,7 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_JimsDroneRadio" => crate::player_overlay::draw_jims_drone_radio,
         "DrawPlayer_36_CTG" => crate::player_overlay::draw_36_ctg,
         "DrawPlayer_37_BeetleBuff" => crate::player_overlay::draw_37_beetle_buff,
+        "DrawPlayer_38_EyebrellaCloud" => crate::player_overlay::draw_38_eyebrella_cloud,
         "DrawPlayer_31_ProjectileOverArm" => crate::player_overlay::draw_31_projectile_over_arm,
         "bracket:TorsoPlus" => torso_plus,
         "bracket:TorsoMinus" => torso_minus,
@@ -1702,10 +1712,7 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
 }
 
 /// The body layers the port does not draw yet (their quads make a state not comparable).
-pub const BODY_LAYERS_NOT_PORTED: &[&str] = &[
-    // 38_EyebrellaCloud (PlayerDrawLayers.cs 4157): Lighting.GetColor at the player's top; the snapshot has no light sample (plan 68).
-    "DrawPlayer_38_EyebrellaCloud",
-];
+pub const BODY_LAYERS_NOT_PORTED: &[&str] = &[];
 
 /// Record layers ported only in part: a state is comparable only when the record's quads of the layer that are outside the
 /// ported sub-draw are absent (the checker reports the rest as not comparable).

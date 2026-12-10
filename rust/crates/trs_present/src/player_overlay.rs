@@ -345,3 +345,63 @@ pub fn draw_31_projectile_over_arm(b: &mut BodyDraw, _env: &mut BodyEnv<'_>) {
         b.projectile_draw_position = (b.layers_before + b.cache.len()) as i32;
     }
 }
+
+/// `DrawPlayer_38_EyebrellaCloud` (PlayerDrawLayers.cs 4157): two orbiting copies and a centre copy of the eyebrella cloud
+/// (projectile sheet 238, six frames). Its colour is `Lighting.GetColor` at `Top + (0, -30)`, each channel clamped to 170
+/// and alpha 100: the light sample is `env.light` at that tile (plan 69, 7e8-s4); with no sample the layer draws nothing.
+pub fn draw_38_eyebrella_cloud(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
+    if !b.overlay.eyebrella_cloud || b.shadow != 0f32 {
+        return;
+    }
+    let Some(t) = named_tex(env, "Images/Projectile_238") else { return };
+    let (w, fh) = (t.w, t.h / 6);
+    let frame_y = b.misc_counter % 18 / 6;
+    let src = [0, frame_y * fh, w, fh];
+    let origin = [(w / 2) as f32, (fh / 2) as f32];
+    // Player.Top = (position.X + width / 2, position.Y); then (0, -30), ToTileCoordinates ((int)(x / 16f)).
+    let top_x = b.player_position[0] + b.width as f32 / 2f32;
+    let top_y = b.player_position[1] + -30f32;
+    let tile = [(top_x / 16f32) as i32, (top_y / 16f32) as i32];
+    let Some(light) = env.light.map(|f| f(tile[0], tile[1])) else {
+        b.unported.push("38_EyebrellaCloud: no light sample (the caller's light map)");
+        return;
+    };
+    // pos = (0, -70) + the mount's head offset; on the velociraptor (54) (-14, 0) * Directions.
+    let d = [b.direction as f32, b.grav_dir];
+    let off = crate::player_head::head_offset_from_mount(b.mount_type, b.mount_frame, d);
+    let mut pos = [0f32 + off[0], -70f32 + off[1]];
+    if b.mount_type == 54 {
+        pos = [pos[0] + -14f32 * d[0], pos[1] + 0f32 * d[1]];
+    }
+    let mc = b.mounted_center;
+    let hh = b.height as f32 * 0.5f32;
+    // MountedCenter - (0, height / 2) + pos - Main.screenPosition.
+    let vector = [((mc[0] - 0f32) + pos[0]) - env.screen[0], ((mc[1] - hh) + pos[1]) - env.screen[1]];
+    let c = crate::player_colour::lighting_get_color(light);
+    let clamp = |v: u8| v.min(170);
+    let color2 = crate::player_colour::Rgba { r: clamp(c.r), g: clamp(c.g), b: clamp(c.b), a: 100 };
+    let num2 = (b.misc_counter % 50) as f32 / 50f32;
+    let num3 = 3f32;
+    let effect = if b.grav_dir == -1f32 { super::player_quad::FLIP_V } else { 0 };
+    for i in 0..2 {
+        let s = if i == 0 { -num3 } else { num3 };
+        let sign = if i == 0 { 1f32 } else { -1f32 };
+        let v2 = rot([s, 0f32], num2 * (std::f32::consts::PI * 2f32) * sign);
+        let p = [vector[0] + v2[0], vector[1] + v2[1]];
+        let col = multiply(color2, 0.65f32);
+        let mut dd = DrawData::new8(named_tex(env, "Images/Projectile_238"), p, Some(src), col, 0f32, origin, 1f32, effect);
+        dd.shader = b.c_head;
+        dd.ignore_player_rotation = true;
+        b.push(dd);
+    }
+    let mut dd = DrawData::new8(named_tex(env, "Images/Projectile_238"), vector, Some(src), color2, 0f32, origin, 1f32, effect);
+    dd.shader = b.c_head;
+    dd.ignore_player_rotation = true;
+    b.push(dd);
+}
+
+/// `Vector2.RotatedBy(radians)` (the same form as `player_wings::rotated_by`).
+fn rot(v: [f32; 2], a: f32) -> [f32; 2] {
+    let (s, c) = a.sin_cos();
+    [v[0] * c - v[1] * s, v[0] * s + v[1] * c]
+}

@@ -96,7 +96,7 @@ impl PlayerLayer {
     /// the layers subtract), the draw position is each player's world position. Quads whose sheet is not loaded yet are
     /// skipped (they are asked for, and drawn once loaded).
     /// `dust` is the shampoo layer's dust sink (the effects' pool, `None` when the effects are off).
-    pub fn draw_body(&mut self, snap: &Snapshot, cam: [f32; 2], out: &mut Vec<Sprite>, mut dust: Option<&mut dyn BodyDust>) {
+    pub fn draw_body(&mut self, snap: &Snapshot, cam: [f32; 2], out: &mut Vec<Sprite>, mut dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>) {
         self.body_partial = 0;
         self.body_none = 0;
         let sheets = &self.body_sheets;
@@ -110,6 +110,9 @@ impl PlayerLayer {
                 }
             }
         };
+        // The light sample of 38_EyebrellaCloud and the mount-54 eyelid / babyBird: the presented light map (plan 68), by tile.
+        let light_fn = light.map(|l| move |x: i32, y: i32| l.light(x, y));
+        let light_ref: Option<&dyn Fn(i32, i32) -> [f32; 3]> = light_fn.as_ref().map(|f| f as &dyn Fn(i32, i32) -> [f32; 3]);
         for e in snap.entities.iter().copied().filter(|e| e.kind == snapshot::SNAP_PLAYER) {
             let Some(p) = snapshot::player_of(&snap.players, e.index).copied() else {
                 self.body_none += 1;
@@ -119,7 +122,7 @@ impl PlayerLayer {
             // Stand-in (plan 69, 7e6-c3): Main.liquidAlpha settled to the water style 0 (the fishron's liquid colour only).
             let mut liquid_alpha = [0f32; 15];
             liquid_alpha[0] = 1f32;
-            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: snap.world.global_time_wrapped_hourly, wind: snap.world.wind_speed, liquid_alpha, time_for_visual_effects: snap.world.time_for_visual_effects, mouse_text_color: i32::from(snap.world.mouse_text_color), dust: dust.as_mut().map(|d| &mut **d as &mut (dyn BodyDust + '_)) };
+            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: snap.world.global_time_wrapped_hourly, wind: snap.world.wind_speed, liquid_alpha, time_for_visual_effects: snap.world.time_for_visual_effects, mouse_text_color: i32::from(snap.world.mouse_text_color), dust: dust.as_mut().map(|d| &mut **d as &mut (dyn BodyDust + '_)), light: light_ref };
             match body_quads(&e, &p, &mut env) {
                 Ok((quads, unported)) => {
                     if !unported.is_empty() {

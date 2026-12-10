@@ -73,6 +73,14 @@ pub fn color_clamped(light: [f32; 3], old: Rgba) -> Rgba {
     color_from_vector3([clamped[0] * ov[0], clamped[1] * ov[1], clamped[2] * ov[2]])
 }
 
+/// `Lighting.GetColor(x, y)` of the raw vector: `new Color(vector * GlobalBrightness)` (1.2), each channel times 255,
+/// clamped (the same conversion as `trs_world`'s `LightView::color`).
+pub fn lighting_get_color(light: [f32; 3]) -> Rgba {
+    let k = 1.2f32 * 255f32;
+    let ch = |v: f32| ((v * k) as i32).clamp(0, 255) as u8;
+    Rgba { r: ch(light[0]), g: ch(light[1]), b: ch(light[2]), a: 255 }
+}
+
 /// The player fields the colours read (the probe prints each on `[draw-input]` / `[draw-color]`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ColourInput {

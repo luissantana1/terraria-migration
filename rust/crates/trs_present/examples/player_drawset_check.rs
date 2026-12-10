@@ -822,6 +822,8 @@ fn is_extra_tex(tex: &str) -> bool {
 /// Plan 69 (7e8-s3): the probe's shampoo dust (`[draw-dust-n]` and `[draw-dust]` lines of the sweep log, per state).
 #[derive(Default)]
 struct DustRecs {
+    /// `[draw-light] player <label> top=.. topVec=.. topBytes=.. mount=.. mountVec=.. mountWhite=.. mountMaroon=..` (plan 69, 7e8-s4).
+    light: BTreeMap<String, Kv>,
     /// `[draw-dust-n] player <label> n=<count> base=<x bits>:<y bits>`: the layer ran; `base` is the world Position it used.
     n: BTreeMap<String, Kv>,
     /// `[draw-dust] player <label> idx=...`, in the layer's cache order.
@@ -834,6 +836,10 @@ fn load_dust(text: &str) -> DustRecs {
         if line.starts_with("[draw-dust-n] player ") {
             if let Some((l, kv)) = parse_line(line) {
                 d.n.insert(l, kv);
+            }
+        } else if line.starts_with("[draw-light] player ") {
+            if let Some((l, kv)) = parse_line(line) {
+                d.light.insert(l, kv);
             }
         } else if line.starts_with("[draw-dust] player ") {
             if let Some((l, kv)) = parse_line(line) {
@@ -848,6 +854,21 @@ fn load_dust(text: &str) -> DustRecs {
 fn bits_colon(s: &str) -> (i32, i32) {
     let (a, b) = s.split_once(':').expect("x:y bits");
     (a.parse::<i64>().expect("x bits") as i32, b.parse::<i64>().expect("y bits") as i32)
+}
+
+/// `x:y` of two decimal integers (the probe's tile of a `[draw-light]` sample).
+fn tile_of(m: &Kv, k: &str) -> (i32, i32) {
+    bits_colon(m.get(k).unwrap_or_else(|| panic!("light key {k} missing")))
+}
+
+/// The light the layers read in one state (plan 69, 7e8-s4): the probe's raw engine vectors at the two sample tiles, the
+/// eyebrella's tile (`topVec`) and the mounted centre's tile (`mountVec`). Any other tile reads zero. `None` when the state
+/// has no `[draw-light]` line (the layers then record that they have no sample).
+fn light_fn_of(kv: Option<&Kv>) -> Option<Box<dyn Fn(i32, i32) -> [f32; 3]>> {
+    let k = kv?;
+    let (top, top_v) = (tile_of(k, "top"), vec3(k, "topVec"));
+    let (mt, mt_v) = (tile_of(k, "mount"), vec3(k, "mountVec"));
+    Some(Box::new(move |x, y| if (x, y) == top { top_v } else if (x, y) == mt { mt_v } else { [0.0; 3] }))
 }
 
 /// The world's stand-in for the shampoo dust's `NewDust`: no tiles, white light, no entities (the type-204 spawn reads none).
@@ -1081,8 +1102,9 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
     let global_time = f32::from_bits(int(draw, "globalTimeBits") as u32);
     // Main.timeForVisualEffects of the probe (the double bits of the body line), the glitter's clock.
     let time_for_visual_effects = f64::from_bits(draw.get("timeForVisualEffectsBits").expect("timeForVisualEffectsBits").parse::<i64>().expect("tfve bits") as u64);
+    let lf = light_fn_of(dust.light.get(label));
     let mut sink = ShampooDustSink::new();
-    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects, mouse_text_color: mouse_text_via_snapshot(input), dust: Some(&mut sink as &mut dyn BodyDust) };
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects, mouse_text_color: mouse_text_via_snapshot(input), dust: Some(&mut sink as &mut dyn BodyDust), light: lf.as_deref() };
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     let mut layers = Vec::new();
     let mut detail = String::new();
@@ -1390,7 +1412,7 @@ fn head_quad_eq(d: &trs_present::player_quad::DrawData, r: &SeqQuad) -> Result<(
 
 /// Plan 69 (7e4-g): the head-only draw (`PlayerDrawHeadLayers` 00-08 on `BoringSetup`) against the `headonly` record of the
 /// state: the quads in order; the layers are counted on the port side (the record has no layer tag).
-fn head_only_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &RecordData, head: &HeadRec) -> BodyOutcome {
+fn head_only_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &RecordData, head: &HeadRec, light: Option<&Kv>) -> BodyOutcome {
     let Ok(front) = boring_setup_front(pin) else { return BodyOutcome::NotComparable { reasons: vec!["front section unported"], layers: Vec::new() } };
     let ci = build_colour_input(input);
     let width = int(input, "width");
@@ -1507,7 +1529,8 @@ fn head_only_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, re
     let global_time = f32::from_bits(int(draw, "globalTimeBits") as u32);
     // Main.timeForVisualEffects of the probe (the double bits of the body line), the glitter's clock.
     let time_for_visual_effects = f64::from_bits(draw.get("timeForVisualEffectsBits").expect("timeForVisualEffectsBits").parse::<i64>().expect("tfve bits") as u64);
-    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects, mouse_text_color: mouse_text_via_snapshot(input), dust: None };
+    let lf = light_fn_of(light);
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects, mouse_text_color: mouse_text_via_snapshot(input), dust: None, light: lf.as_deref() };
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     if let Some(hp) = head.head_pos {
         b.head_position = hp;
@@ -1652,6 +1675,22 @@ fn main() {
     }
     let text = fs::read_to_string(&args[0]).expect("read log");
     let dust_recs = load_dust(&text);
+    // Derivation check (plan 69, 7e8-s4): the port's Lighting.GetColor and GetColorClamped on the probe's raw vectors give the
+    // engine's own Color bytes, printed by the probe.
+    let (mut dv_ok, mut dv_n) = (0usize, 0usize);
+    for kv in dust_recs.light.values() {
+        let bytes = |k: &str| -> [u8; 4] {
+            let v: Vec<u8> = kv[k].split(':').map(|x| x.parse().expect("byte")).collect();
+            [v[0], v[1], v[2], v[3]]
+        };
+        let to = |c: Rgba| [c.r, c.g, c.b, c.a];
+        let top = to(trs_present::player_colour::lighting_get_color(vec3(kv, "topVec")));
+        let mw = to(trs_present::player_colour::color_clamped(vec3(kv, "mountVec"), trs_present::player_colour::WHITE));
+        let mm = to(trs_present::player_colour::color_clamped(vec3(kv, "mountVec"), Rgba { r: 158, g: 92, b: 67, a: 255 }));
+        dv_n += 3;
+        dv_ok += usize::from(top == bytes("topBytes")) + usize::from(mw == bytes("mountWhite")) + usize::from(mm == bytes("mountMaroon"));
+    }
+    println!("light derivation (lighting_get_color, color_clamped vs the probe's Color bytes): equal {dv_ok} of {dv_n}");
     let mut inputs: BTreeMap<String, Kv> = BTreeMap::new();
     let mut draws: BTreeMap<String, Kv> = BTreeMap::new();
     let mut order: Vec<String> = Vec::new();
@@ -1752,7 +1791,7 @@ fn main() {
             }
             body.add(label, outcome);
             if let Some(hr) = head_recs.get(label) {
-                let ho = head_only_check(label, &inputs[label], &fed, draw, rec, hr);
+                let ho = head_only_check(label, &inputs[label], &fed, draw, rec, hr, dust_recs.light.get(label));
                 if let BodyOutcome::NotComparable { reasons, .. } = &ho {
                     println!("head state {label} not comparable: {}", reasons.join("; "));
                 }

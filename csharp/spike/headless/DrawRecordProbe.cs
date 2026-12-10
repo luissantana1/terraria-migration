@@ -1890,6 +1890,13 @@ internal sealed class DrawProbeGame : Main
 			states.Add(new KeyValuePair<string, Action<Player>>("leinHatGrav", p => { p.leinforsHair = true; p.hair = 53; p.velocity = new Vector2(-3f, 0f); p.gravDir = -1f; p.armor[0].SetDefaults(hatId); }));
 			states.Add(new KeyValuePair<string, Action<Player>>("leinFull", p => { p.leinforsHair = true; p.hair = 52; p.velocity = new Vector2(2f, 0f); p.armor[0].SetDefaults(fullId); }));
 		}
+		// Plan 69 item 4 (7e8-s4): the baby bird (21_Head babyBird, PlayerDrawLayers.cs 2487): the bird with no mount, on head 137,
+		// and on mounts 52 and 54 (its colour is the light sample at the mounted centre). Appended after every state above.
+		states.Add(new KeyValuePair<string, Action<Player>>("bird", p => { p.babyBird = true; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("birdH137", p => { p.babyBird = true; p.head = 137; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("birdM52", p => { p.babyBird = true; p.mount.SetMount(52, p); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("birdM54", p => { p.babyBird = true; p.mount.SetMount(54, p); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("birdM54H137", p => { p.babyBird = true; p.head = 137; p.mount.SetMount(54, p); }));
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
@@ -2059,6 +2066,23 @@ internal sealed class DrawProbeGame : Main
 							+ " mtNameId=" + Terraria.PortDiag.ProjTrailReaders.NameId(p.name)
 							+ " mtWhoAmI=" + p.whoAmI + " mtActive=" + (p.active ? 1 : 0));
 					}
+				}
+				// Plan 69 item 4 (7e8-s4): the light samples of 38_EyebrellaCloud (Lighting.GetColor at Top + (0,-30), the tile
+				// by (int)(x/16f)), and of the mount-54 eyelid and 21_Head babyBird (GetColorClamped at the mounted centre's tile,
+				// (int)X/16). Raw engine vectors (ProbeVec) feed the port; the vanilla Color bytes check its derivation.
+				{
+					Vector2 topPt = p.Top + new Vector2(0f, -30f);
+					int tTx = (int)(topPt.X / 16f), tTy = (int)(topPt.Y / 16f);
+					int mTx = (int)p.MountedCenter.X / 16, mTy = (int)p.MountedCenter.Y / 16;
+					Microsoft.Xna.Framework.Color eb = Lighting.GetColor(new Microsoft.Xna.Framework.Point(tTx, tTy));
+					Microsoft.Xna.Framework.Color mW = Lighting.GetColorClamped(mTx, mTy, Microsoft.Xna.Framework.Color.White);
+					Microsoft.Xna.Framework.Color mM = Lighting.GetColorClamped(mTx, mTy, new Microsoft.Xna.Framework.Color(158, 92, 67));
+					Console.WriteLine("[draw-light] player " + label
+						+ " top=" + tTx + ":" + tTy + " topVec=" + ProbeVec(ProbeRawLight(tTx, tTy))
+						+ " topBytes=" + eb.R + ":" + eb.G + ":" + eb.B + ":" + eb.A
+						+ " mount=" + mTx + ":" + mTy + " mountVec=" + ProbeVec(ProbeRawLight(mTx, mTy))
+						+ " mountWhite=" + mW.R + ":" + mW.G + ":" + mW.B + ":" + mW.A
+						+ " mountMaroon=" + mM.R + ":" + mM.G + ":" + mM.B + ":" + mM.A);
 				}
 				// The inputs BoringSetup reads from the player, the mount and the held item (plan 69, 7e1 part 1): the Rust port's
 				// explicit input struct is parsed from this line (tools/player-sweep-status.json, examples/player_drawset_check.rs).
