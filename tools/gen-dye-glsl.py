@@ -405,7 +405,7 @@ def translate(name, body, defs, uniforms_used):
         if base not in BODY_OPS:
             raise SystemExit("%s: body op %s not in the dye set" % (name, op))
         if base == "texld":
-            sampler = toks[2]
+            sampler = toks[2].partition(".")[0]
             if sampler == "s0":
                 coord = src(toks[1])
                 value = "texture(sampler2D(atlas, atlas_sampler), (%s).xy)" % coord
@@ -465,7 +465,8 @@ def write_glsl(passes):
     for idx, p in enumerate(passes):
         defs = {int(x) for x in re.findall(r"def c(\d+) =", p["body"])}
         body_lines, temps, consts, has_s1 = translate(p["name"], p["body"], defs, None)
-        uniform_regs = {r for r, _n in p["uniforms"]}
+        # A constant register comes from the block: a CTAB-named uniform or a preshader output.
+        uniform_regs = {r for r, _n in p["uniforms"]} | set(p["expr"].keys())
         for c in consts:
             if c not in defs and c not in uniform_regs:
                 raise SystemExit("%s: c%d read but neither a def nor a uniform" % (p["name"], c))
