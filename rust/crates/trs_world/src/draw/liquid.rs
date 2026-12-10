@@ -253,24 +253,30 @@ fn simple_white_noise(x: u32, y: u32) -> u32 {
 }
 
 /// `LiquidRenderer.GetShimmerGlitterOpacity`.
-fn shimmer_glitter_opacity(top: bool, x: f32, y: f32) -> f32 {
+fn shimmer_glitter_opacity(top: bool, x: f32, y: f32, time: f64) -> f32 {
     if top {
         return 0.5;
     }
-    let wave = ((((x + y / 6.0) / 10.0) as f64 - TIME_FOR_VISUAL_EFFECTS / 360.0) * 6.2831854820251465).sin() as f32;
+    let wave = ((((x + y / 6.0) / 10.0) as f64 - time / 360.0) * 6.2831854820251465).sin() as f32;
     let num = remap(wave, -0.5, 1.0, 0.0, 0.35);
     let noise = simple_white_noise(x as u32, y as u32) as f32 / 10.0;
-    let num2 = (noise as f64 + TIME_FOR_VISUAL_EFFECTS / 180.0).sin() as f32;
+    let num2 = (noise as f64 + time / 180.0).sin() as f32;
     remap(num * num2, 0.0, 0.5, 0.0, 1.0)
 }
 
-/// `LiquidRenderer.GetShimmerGlitterColor`.
-fn shimmer_glitter_color(top: bool, x: f32, y: f32) -> [u8; 4] {
-    let hue = ((((x + y / 6.0) as f64 + TIME_FOR_VISUAL_EFFECTS / 30.0) / 6.0) as f32) % 1.0;
+/// `LiquidRenderer.GetShimmerGlitterColor` at `Main.timeForVisualEffects` = `time` (a server clock for the player layers).
+pub fn shimmer_glitter_color_at(top: bool, x: f32, y: f32, time: f64) -> [u8; 4] {
+    let hue = ((((x + y / 6.0) as f64 + time / 30.0) / 6.0) as f32) % 1.0;
     let mut color = hsl_to_rgb(hue, 1.0, 0.5);
     color[3] = 0;
-    let o = shimmer_glitter_opacity(top, x, y);
-    color_from_vec4(to_vec4(color).map(|c| c * o))
+    let o = shimmer_glitter_opacity(top, x, y, time);
+    // `new Color(color.ToVector4() * opacity)`: the Vector4 constructor casts each channel to a byte (truncates).
+    to_vec4(color).map(|c| ((c * o) * 255.0).clamp(0.0, 255.0) as u8).into()
+}
+
+/// `LiquidRenderer.GetShimmerGlitterColor` at the still frame's clock (the liquid pass).
+fn shimmer_glitter_color(top: bool, x: f32, y: f32) -> [u8; 4] {
+    shimmer_glitter_color_at(top, x, y, TIME_FOR_VISUAL_EFFECTS)
 }
 
 /// `LiquidRenderer.GetShimmerFrame`.

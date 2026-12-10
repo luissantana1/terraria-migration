@@ -117,7 +117,7 @@ impl PlayerLayer {
             // Stand-in (plan 69, 7e6-c3): Main.liquidAlpha settled to the water style 0 (the fishron's liquid colour only).
             let mut liquid_alpha = [0f32; 15];
             liquid_alpha[0] = 1f32;
-            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: snap.world.global_time_wrapped_hourly, wind: snap.world.wind_speed, liquid_alpha };
+            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: snap.world.global_time_wrapped_hourly, wind: snap.world.wind_speed, liquid_alpha, time_for_visual_effects: snap.world.time_for_visual_effects };
             match body_quads(&e, &p, &mut env) {
                 Ok((quads, unported)) => {
                     if !unported.is_empty() {

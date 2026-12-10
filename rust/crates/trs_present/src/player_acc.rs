@@ -3,8 +3,8 @@
 //!
 //! The front accessory (32) and the bladed glove (30) are not in this module yet.
 
-use super::player_body::{named_tex, BodyDraw, BodyEnv};
-use super::player_quad::DrawData;
+use super::player_body::{glitter_strip_colour, glow_tex, named_tex, BodyDraw, BodyEnv};
+use super::player_quad::{DrawData, FLIP_H};
 
 /// `ArmorIDs.HandOff.Count` (vanilla ArmorIDs.cs).
 const HANDOFF_COUNT: i32 = 19;
@@ -101,7 +101,7 @@ fn front_part_skipped(b: &BodyDraw) -> bool {
 }
 
 /// `DrawPlayer_32_FrontAcc_FrontPart` (the front half of the frame, PlayerDrawLayers.cs 3905-3960), with the front-12 glitter
-/// (LiquidRenderer.GetShimmerGlitterColor, not ported) recorded as unported.
+/// strip (LiquidRenderer.GetShimmerGlitterColor at the server's `timeForVisualEffects`, plan 69 7e8-s1).
 fn front_part(b: &mut BodyDraw, env: &mut BodyEnv, back_half: bool) {
     if front_part_skipped(b) {
         return;
@@ -129,7 +129,16 @@ fn front_part(b: &mut BodyDraw, env: &mut BodyEnv, back_half: bool) {
     d.shader = b.copied.front;
     b.push(d);
     if b.front_id == 12 {
-        b.unported.push("front 12 shimmer glitter (LiquidRenderer.GetShimmerGlitterColor): not ported (7e5-s6)");
+        // PlayerDrawLayers.cs 3930-3950 (front part) and 3978-3994 (back part): the glitter strip over the half frame,
+        // two pixels wide per step, GlowMask 331, shader cFront.
+        let (num2, num4) = if b.player_effect & FLIP_H != 0 { (frame[2] - 2, -2) } else { (0, 2) };
+        for i in 0..frame[2] / 2 {
+            let src = [frame[0] + 2 * i, frame[1], 2, frame[3]];
+            let color = glitter_strip_colour(b, env, i);
+            let mut g = DrawData::new8(glow_tex(env, 331), [pos[0] + (num2 + i * num4) as f32, pos[1]], Some(src), color, b.body_rotation, body_vect, 1f32, b.player_effect);
+            g.shader = b.copied.front;
+            b.push(g);
+        }
     }
 }
 

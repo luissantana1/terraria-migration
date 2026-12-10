@@ -7288,3 +7288,19 @@ Non-vacuous: two new probe states put a held projectile (slot 900) into the play
 - Open items, each with its reason (see the table above): 38 eyebrella (plan 68 lighting); 07 dust (7g dye and the decision on the dust stream); fractal afterimage (7g clone path); afterimage and advanced-shadow passes (shadow != 0 draws are untested; the probe is shadow 0 only); the shimmer helper (7e5, blocks front 12 and back 36); the mount-54 lighting states (plan 68); the 7e6 leftovers.
 - Decisions the user owns: the `mouseTextColor` source (CTG on the client), the dust random stream (07), the lighting input (38), the shimmer helper.
 - Next: 7f and 7g per the plan order, after the user's go.
+
+## 7e leftovers status (2026-12-10): the four items the user ordered after 7e7
+
+Order and gates as the user set them: each item committed when it PASSes; the checker's `"status": "FAIL"` count stays 0; NC shrinks only where the quads are truly equal.
+
+### 1. Shimmer glitter, front 12 and back 36 (7e8-s1): done
+
+- Port: `trs_world::draw::liquid::shimmer_glitter_color_at(top, x, y, time)` (the `LiquidRenderer.GetShimmerGlitterColor` of LiquidRenderer.cs 766-776 with the clock as a parameter; the liquid pass keeps its still-frame call through `shimmer_glitter_color`). `trs_present::player_body::glitter_strip_colour` is `GetImmuneAlpha(glitter, shadow) * colorArmorBody.A / 255`.
+- Quads: back 36 in `player_back.rs` (PlayerDrawLayers.cs 630-650: the full frame, GlowMask 332, `cBack`); front 12 in `player_acc.rs` `front_part` (3930-3950 and 3978-3994: the half frame, GlowMask 331, `cFront`, both halves).
+- Clock: `BodyEnv::time_for_visual_effects` (f64) from the server's `WorldSnap::time_for_visual_effects` in `trs_client/src/players.rs`. No new client clock and no snapshot bump (the field exists since v5).
+- Probe: the draw-input line carries `timeForVisualEffectsBits` (the double bits of `Main.timeForVisualEffects`); the checker reads it.
+- Finding (vanilla evidence): `new Color(Vector4)` truncates each channel (`(byte)(v * 255)`); round-half-even gave 128 where vanilla has 127 (front5355, back5355). The glitter helper now truncates. The liquid pass calls the same helper, so its shimmer colours also change by one unit where the old rounding was off. `trs_world` tests pass (50).
+- Stand-in left (not in this item): the liquid pass's shimmer still uses `TIME_FOR_VISUAL_EFFECTS = 0.0` (`trs_world/src/draw/liquid.rs`), a pre-existing liquid stand-in. The player glitter uses the server's clock.
+- Checker (probe `7e8a`, `reports/tmp-7c/probe-player/check-7e8a.out`): `states=1300 pass=1300 fail=0`; `snapshot round trip: states=1300 equal=1300`; `body states=1300 pass=1272 fail=0 not_comparable=25 no_record=3`; `head states=1300 pass=1300 fail=0 not_comparable=0 no_record=0`; `"status": "FAIL"` count 0.
+- Quads (comparable states): `DrawPlayer_10_BackAcc` 35 of 35 (shader rows 35 of 35); `DrawPlayer_32_FrontAcc_FrontPart` 21 of 21; `DrawPlayer_32_FrontAcc_BackPart` 21 of 21. `front5355` and `back5355` are comparable and equal per quad.
+- Tests: `cargo test --release -q -p trs_present -p trs_client -p trs_world`: 262, 35 and 50 passed, 0 failed.

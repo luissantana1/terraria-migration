@@ -2118,6 +2118,7 @@ internal sealed class DrawProbeGame : Main
 					+ " randSeed=" + seed
 					+ " headPositionBits=" + FloatBitsPair(p.headPosition.X, p.headPosition.Y)
 					+ " globalTimeBits=" + BitConverter.SingleToInt32Bits(Terraria.Main.GlobalTimeWrappedHourly)
+					+ " timeForVisualEffectsBits=" + BitConverter.DoubleToInt64Bits(Terraria.Main.timeForVisualEffects)
 					+ " stealthBits=" + BitConverter.SingleToInt32Bits(ds.stealth) + " hideEntire=" + (ds.hideEntirePlayer ? 1 : 0) + " hideExcept=" + (ds.hideEntirePlayerExceptHelmetsAndFaceAccessories ? 1 : 0)
 					+ " tvStatLife=" + p.statLife + " tvStatLifeMax=" + p.statLifeMax2 + " tvWet=" + (p.wet ? 1 : 0)
 					+ " tvZoneCorrupt=" + (p.ZoneCorrupt ? 1 : 0) + " tvZoneCrimson=" + (p.ZoneCrimson ? 1 : 0) + " tvZoneGraveyard=" + (p.ZoneGraveyard ? 1 : 0)

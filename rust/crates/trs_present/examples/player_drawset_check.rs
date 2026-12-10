@@ -920,7 +920,9 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
     let size = |name: &str| sizes.get(name).copied().unwrap_or((0, 0));
     // Main.GlobalTimeWrappedHourly of the probe (the float bits of the body line).
     let global_time = f32::from_bits(int(draw, "globalTimeBits") as u32);
-    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input) };
+    // Main.timeForVisualEffects of the probe (the double bits of the body line), the glitter's clock.
+    let time_for_visual_effects = f64::from_bits(draw.get("timeForVisualEffectsBits").expect("timeForVisualEffectsBits").parse::<i64>().expect("tfve bits") as u64);
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects };
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     let mut layers = Vec::new();
     let mut detail = String::new();
@@ -1307,7 +1309,9 @@ fn head_only_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, re
     let size = |name: &str| sizes.get(name).copied().unwrap_or((0, 0));
     // Main.GlobalTimeWrappedHourly of the probe (the float bits of the body line).
     let global_time = f32::from_bits(int(draw, "globalTimeBits") as u32);
-    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input) };
+    // Main.timeForVisualEffects of the probe (the double bits of the body line), the glitter's clock.
+    let time_for_visual_effects = f64::from_bits(draw.get("timeForVisualEffectsBits").expect("timeForVisualEffectsBits").parse::<i64>().expect("tfve bits") as u64);
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects };
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     if let Some(hp) = head.head_pos {
         b.head_position = hp;

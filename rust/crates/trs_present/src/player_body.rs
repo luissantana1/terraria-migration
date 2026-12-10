@@ -53,6 +53,17 @@ pub struct BodyEnv<'a> {
     /// `Main.liquidAlpha` (the liquid colours of the mount 12's fishron, `Colors.CurrentLiquidColor`): the presentation's settled
     /// blend weights, 15 styles (the caller's light state; the probe's own values in the checker).
     pub liquid_alpha: [f32; 15],
+    /// `Main.timeForVisualEffects` (a double; the server's `WorldSnap::time_for_visual_effects`): the glitter of the
+    /// shimmer strips (`LiquidRenderer.GetShimmerGlitterColor`, front 12 and back 36).
+    pub time_for_visual_effects: f64,
+}
+
+/// `drawinfo.drawPlayer.GetImmuneAlpha(LiquidRenderer.GetShimmerGlitterColor(top: true, i / 16, 0), shadow)`, then times
+/// `colorArmorBody.A / 255`: one glitter quad's colour of the front 12 (PlayerDrawLayers.cs 3942, 3986) and back 36 (646).
+pub(crate) fn glitter_strip_colour(b: &BodyDraw, env: &BodyEnv, i: i32) -> Rgba {
+    let g = trs_world::draw::liquid::shimmer_glitter_color_at(true, i as f32 / 16f32, 0f32, env.time_for_visual_effects);
+    let c = super::player_colour::get_immune_alpha(Rgba { r: g[0], g: g[1], b: g[2], a: g[3] }, b.immune_alpha, b.shimmer_transparency, b.shadow);
+    super::player_colour::multiply(c, b.color_armor_body.a as f32 / 255f32)
 }
 
 /// `Color` packed as vanilla's `PackedValue` (R | G << 8 | B << 16 | A << 24).

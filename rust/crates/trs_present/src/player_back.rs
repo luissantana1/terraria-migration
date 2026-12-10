@@ -2,11 +2,11 @@
 //! `DrawPlayer_10_BackAcc` (590-654), plan 69 7e5-s3, literal. Vanilla's `drawinfo.armorAdjust` is written by 10_BackAcc
 //! (the later layers read it), so `b.armor_adjust` is written in the same place.
 //!
-//! Not ported (recorded in `b.unported`): the back 36 shimmer glitter (`LiquidRenderer.GetShimmerGlitterColor`).
+//! The back 36 shimmer glitter strip (`LiquidRenderer.GetShimmerGlitterColor`) is drawn here too (plan 69 7e8-s1).
 
-use super::player_body::{extra_tex, named_tex, BodyDraw, BodyEnv};
+use super::player_body::{extra_tex, glitter_strip_colour, glow_tex, named_tex, BodyDraw, BodyEnv};
 use super::player_colour::{get_immune_alpha_pure, multiply, Rgba};
-use super::player_quad::{DrawData, Tex};
+use super::player_quad::{DrawData, Tex, FLIP_H};
 
 /// `ArmorIDs.Back.Count` (vanilla ArmorIDs.cs, class Back).
 const BACK_COUNT: i32 = 42;
@@ -222,7 +222,15 @@ pub fn draw_10_back_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
     let d = DrawData::new8(acc_back_tex(env, b.back_id), v, Some(b.body_frame), b.color_armor_body, b.body_rotation, b.body_vect, 1f32, b.player_effect);
     push_shaded(b, d, b.copied.back);
     if b.back_id == 36 {
-        // The shimmer glitter (LiquidRenderer.GetShimmerGlitterColor) is not ported.
-        b.unported.push("back 36 shimmer glitter (7e5-s3)");
+        // PlayerDrawLayers.cs 630-650: the strip over the full frame (not halved), GlowMask 332, shader cBack.
+        let frame = b.body_frame;
+        let (num2, num4) = if b.player_effect & FLIP_H != 0 { (frame[2] - 2, -2) } else { (0, 2) };
+        for i in 0..frame[2] / 2 {
+            let src = [frame[0] + 2 * i, frame[1], 2, frame[3]];
+            let color = glitter_strip_colour(b, env, i);
+            let mut g = DrawData::new8(glow_tex(env, 332), [v[0] + (num2 + i * num4) as f32, v[1]], Some(src), color, b.body_rotation, b.body_vect, 1f32, b.player_effect);
+            g.shader = b.copied.back;
+            b.push(g);
+        }
     }
 }
