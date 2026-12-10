@@ -8743,3 +8743,13 @@ GPU pass (slice c), unchanged.
 - Negative controls, all caught: header = object id (27 of 27 passes disagree), shifted pass index, wrong object id.
 - Run: `python3 tools/screen-shader-passes.py ~/.cache/xnb-shaders/work-7g1b`: `PASS: 27 passes, 27 bodies (all ps_2_0); C1-C6 hold`.
 - Next: s2 (CPU reference and GLSL for the 23 bound passes). Not started in this stop.
+
+## 7g5 s2 status (2026-12-10): the 23 bound screen passes on the CPU and as GLSL
+
+- `tools/gen-screen-glsl.py` (new) writes `trs_present/src/screen_program.rs` (`SCREEN_PASSES`: the 23 bound passes as `DyePass` records, pass-index order) and `trs_render_vk/shaders/screen/sNN.frag` (NN = the vanilla pass index; the bound passes are 3-8, 10-26). Binding from `tools/screen-shader-passes-status.json` (s1); named parameters from the preshader analysis (`pixel-shader-preshaders.py` `effect_table`): 16 names (uColor, uDirection, uImageOffset, uImageSize0-3, uIntensity, uMultiChunkScene, uOpacity, uProgress, uSceneOffset, uSceneSize, uScreenPosition, uScreenResolution, uSecondaryColor, uTargetPosition, uTime, uZoom).
+- The translator and the CPU reference gained `nrm` (xyz normalise; FilterSepia writes r2.xyz) and `log` (log2 |x|; FilterSepia/FilterInvert use it on a component). Both were missing and added as new cases only: no existing op changed.
+- `trs_present::dye_draw::dye_block_with` (the lookup variant; `dye_block` delegates to it), `trs_present::screen_draw` (`ScreenParams`, `block`, `cpu_program`, `run_pixel`), `examples/screen_check.rs`.
+- **Check** `cargo run --release -p trs_present --example screen_check`: passes 23, 40 cases x 64 px = 58880 pixel runs, errors 0, nonfinite 0. Controls, each caught by at least one pass: scene (the frame made constant: 21 of 23), params (opacity and intensity +0.25: 20 of 23), binding (the next pass's block: 21 of 23). `PASS`.
+- **GLSL through naga**: `trs_render_vk/build.rs` now compiles `shaders/screen/` (23 fragments and `fullscreen.vert`, a hand-written full-screen triangle): all validate.
+- `uTime` is the snapshot's clock in the check's parameter set (no client clock).
+- Not done here: the device run (s3), the frame path (s4).

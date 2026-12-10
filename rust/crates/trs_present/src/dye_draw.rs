@@ -65,14 +65,19 @@ pub fn dye_pass(name: &str) -> Option<&'static DyePass> {
 /// The block of a pass for one draw: the CTAB-named registers are the parameters; the preshader's outputs are computed
 /// in f64 from the parameters and stored as f32. A register the body defines itself (`def`) is never written here.
 pub fn dye_block(pass: &DyePass, draw: &DyeDraw) -> Result<DyeBlock, String> {
+    dye_block_with(pass, &|name| draw.get(name))
+}
+
+/// `dye_block` with the parameters given by a lookup (7g5 s2: the ScreenShader parameters, which are not the dye set).
+pub fn dye_block_with(pass: &DyePass, get: &dyn Fn(&str) -> Result<[f32; 4], String>) -> Result<DyeBlock, String> {
     let mut block = [[0f32; 4]; 16];
     for &(reg, name) in pass.uniforms {
         if reg as usize >= block.len() {
             return Err(format!("{}: uniform c{reg} beyond the block", pass.name));
         }
-        block[reg as usize] = draw.get(name)?;
+        block[reg as usize] = get(name)?;
     }
-    let param = |name: &str, comp: usize| -> Result<f64, String> { Ok(draw.get(name)?[comp] as f64) };
+    let param = |name: &str, comp: usize| -> Result<f64, String> { Ok(get(name)?[comp] as f64) };
     let outputs = dye_preshader::run(pass.pre_inputs, pass.pre_literals, pass.pre_ins, &param)
         .map_err(|e| format!("{}: preshader: {e}", pass.name))?;
     for (reg, comp, v) in outputs {

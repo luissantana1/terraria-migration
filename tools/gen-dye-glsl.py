@@ -41,7 +41,7 @@ PARAMS = ["uColor", "uDirection", "uDrawPosition", "uImageSize0", "uImageSize1",
 PRE_OPS = {"mov", "neg", "rcp", "frc", "add", "mul", "cmp", "sin", "cos"}
 # The shader body ops (ps_2_0 mnemonics) the 40 bodies use, with the `_sat` modifier; anything else stops the run.
 BODY_OPS = {"mov", "mul", "add", "mad", "min", "max", "cmp", "frc", "abs", "rcp", "rsq", "lrp", "sincos", "dp2add", "dp3",
-            "dp4", "texld", "pow", "exp"}   # pow and exp: used by the misc passes (7g4 s2), not by the dye bodies
+            "dp4", "texld", "pow", "exp", "nrm", "log"}   # nrm, log: the ScreenShader bodies (7g5 s2)   # pow and exp: used by the misc passes (7g4 s2), not by the dye bodies
 UNIFORM_BLOCK = 16   # vec4 registers per dye block (the largest register any dye body reads is c15)
 
 
@@ -474,6 +474,11 @@ def translate(name, body, defs, uniforms_used, texld=None, texcoords=("t0",)):
             write(toks[0], "vec4(dot(%s, %s))" % (src(toks[1]), src(toks[2])), sat)
         elif base == "dp2add":
             write(toks[0], "vec4(dot((%s).xy, (%s).xy) + (%s))" % (src(toks[1]), src(toks[2]), scalar(toks[3])), sat)
+        elif base == "nrm":
+            # ps_2_0 nrm: xyz normalised; a body only reads the masked xyz (FilterSepia writes r2.xyz).
+            write(toks[0], "vec4(normalize((%s).xyz), 0.0)" % src(toks[1]), sat)
+        elif base == "log":
+            write(toks[0], "vec4(log2(abs(%s)))" % scalar(toks[1]), sat)
         elif base == "sincos":
             if not set(toks[0].partition(".")[2] or "xy") <= {"x", "y"}:
                 raise SystemExit("%s: sincos mask" % name)

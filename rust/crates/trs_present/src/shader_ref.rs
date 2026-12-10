@@ -86,6 +86,8 @@ enum Op {
     Pow(Dst, Src, Src),
     /// `exp dst, a` (a scalar op): `2 ^ a.x`, written to each masked component.
     Exp(Dst, Src),
+    Nrm(Dst, Src),
+    Log(Dst, Src),
     Texld(Dst, Src, usize),
 }
 
@@ -168,7 +170,7 @@ impl Op {
             Op::Mov(d, _) | Op::Mul(d, _, _) | Op::Add(d, _, _) | Op::Mad(d, _, _, _) | Op::Min(d, _, _) | Op::Max(d, _, _) => {
                 d.sat = true
             }
-            Op::Cmp(d, _, _, _) | Op::Rcp(d, _) | Op::Frc(d, _) | Op::Abs(d, _) | Op::Texld(d, _, _) | Op::Pow(d, _, _) | Op::Exp(d, _) => d.sat = true,
+            Op::Cmp(d, _, _, _) | Op::Rcp(d, _) | Op::Frc(d, _) | Op::Abs(d, _) | Op::Texld(d, _, _) | Op::Pow(d, _, _) | Op::Exp(d, _) | Op::Nrm(d, _) | Op::Log(d, _) => d.sat = true,
             Op::Dp3(d, _, _) | Op::Dp4(d, _, _) | Op::Dp2add(d, _, _, _) | Op::Lrp(d, _, _, _) | Op::Rsq(d, _) => d.sat = true,
             Op::Sincos(d, _) => d.sat = true,
         }
@@ -253,6 +255,8 @@ impl PsProgram {
                 ("abs", 2) => Op::Abs(parse_dst(toks[0])?, parse_src(toks[1])?),
                 ("pow", 3) => Op::Pow(parse_dst(toks[0])?, parse_src(toks[1])?, parse_src(toks[2])?),
                 ("exp", 2) => Op::Exp(parse_dst(toks[0])?, parse_src(toks[1])?),
+                ("nrm", 2) => Op::Nrm(parse_dst(toks[0])?, parse_src(toks[1])?),
+                ("log", 2) => Op::Log(parse_dst(toks[0])?, parse_src(toks[1])?),
                 ("texld", 3) => {
                     let s = parse_src(toks[2])?;
                     if s.reg.kind != Kind::Sampler {
@@ -388,6 +392,17 @@ impl PsProgram {
                 Op::Pow(d, a, b) => {
                     let (a, b) = (read(&temps, a)?, read(&temps, b)?);
                     let v = a[0].abs().powf(b[0]);
+                    write(&mut temps, &mut out, d, [v; 4])?;
+                }
+                Op::Nrm(d, a) => {
+                    // ps_2_0 nrm: xyz normalised (the body writes only the masked components).
+                    let a = read(&temps, a)?;
+                    let inv = 1.0 / (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
+                    write(&mut temps, &mut out, d, [a[0] * inv, a[1] * inv, a[2] * inv, 0.0])?;
+                }
+                Op::Log(d, a) => {
+                    let a = read(&temps, a)?;
+                    let v = a[0].abs().log2();
                     write(&mut temps, &mut out, d, [v; 4])?;
                 }
                 Op::Exp(d, a) => {
