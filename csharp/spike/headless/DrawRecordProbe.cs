@@ -1980,6 +1980,28 @@ internal sealed class DrawProbeGame : Main
 			}
 			states.Add(new KeyValuePair<string, Action<Player>>("dyeMount1007", p => { p.mount.SetMount(54, p); p.miscDyes[3] = new Item(); p.miscDyes[3].SetDefaults(1007); }));
 		}
+		// Plan 69, 7g3 g item 4: the carpet (934), the portable stool (4341) and the long coat (5587) items. UpdateDyes reads their
+		// dyes from their own armour slot (Player.cs 9813-9841); the earlier carpet, stool and coat states had no such item.
+		states.Add(new KeyValuePair<string, Action<Player>>("carpetItem", p => { p.armor[3].SetDefaults(934); p.carpetFrame = 0; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("stoolItem", p => { p.armor[3].SetDefaults(4341); p.portableStoolInfo.IsInUse = true; p.portableStoolInfo.HasAStool = true; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("longBodyCoatItem", p => { p.armor[3].SetDefaults(5587); }));
+		// Plan 69, 7g3 g item 4: the dyed variants of the layers that draw plain with TRS_DYES=1 (wings, back accessories, backpacks,
+		// tails, carpets, stools, shampoo, long coats and the armour glow masks): each state of these families again, with dye 1007 in
+		// every dye slot (UpdateDyes then sets cWings, cBack, cBackpack, cTail, cCarpet, cPortableStool, cLeinShampoo, cCoat and the
+		// armour dyes). Appended after the other states, so the earlier labels, seeds and indices are unchanged (labels end in "D").
+		{
+			string[] dyeFamilies = { "wing", "back", "heldbp", "turtle", "carpet", "stool", "lein", "longBody", "backCoat", "femaleTail", "magi", "forbidden", "gems", "robe", "solar", "cloak" };
+			int baseCount = states.Count;
+			for (int si = 0; si < baseCount; si++)
+			{
+				string lb = states[si].Key;
+				bool inFamily = false;
+				foreach (string fam in dyeFamilies) if (lb.StartsWith(fam, StringComparison.Ordinal)) { inFamily = true; break; }
+				if (!inFamily) continue;
+				Action<Player> orig = states[si].Value;
+				states.Add(new KeyValuePair<string, Action<Player>>(lb + "D", p => { orig(p); for (int di = 0; di < p.dye.Length; di++) { p.dye[di] = new Item(); p.dye[di].SetDefaults(1007); } }));
+			}
+		}
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
