@@ -8735,3 +8735,11 @@ GPU pass (slice c), unchanged.
 | **s8** close-out | 7g5 status, Handoff (after 7g5), the 7g5 row of the 7g table, the gates on the final tree | plan 69 | the gates printed in the report |
 
 **Order and the stop rule.** s1 and s2 are independent of the renderer; s3 needs s2; s4 needs s2 and the renderer; s5 and s6 need the probe change (the rewriter); s7 is independent of the screen path. Each slice is committed when it PASSes. A slice that stalls on a hard reverse-engineering problem is written up here with the evidence and the next slice goes on. **Blocked on the user:** the Moon Lord `LatestFilterStrength` (the local player's scene centre) and the six open 7e decisions.
+
+## 7g5 s1 status (2026-12-10): the ScreenShader binding
+
+- `tools/screen-shader-passes.py` (new; the PixelShader tool is unchanged) binds the 27 passes of ScreenShader.xnb to their bodies: 27 bodies, all `ps_2_0`, no vertex stage, object id = 27 - record position, body N = pass index. Output `tools/screen-shader-passes-status.json`.
+- Checks C1-C6 hold: structure, object table `[0][27]`, ids against the file and the disassembly's pass blocks, headers, pass names, and by name against the pristine registrations (ScreenEffectInitializer, DyeInitializer): 23 passes bound, unbound Default, FilterColor, MonoFix, OverlayGlow.
+- Negative controls, all caught: header = object id (27 of 27 passes disagree), shifted pass index, wrong object id.
+- Run: `python3 tools/screen-shader-passes.py ~/.cache/xnb-shaders/work-7g1b`: `PASS: 27 passes, 27 bodies (all ps_2_0); C1-C6 hold`.
+- Next: s2 (CPU reference and GLSL for the 23 bound passes). Not started in this stop.

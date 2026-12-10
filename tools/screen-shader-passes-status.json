@@ -1,0 +1,406 @@
+{
+ "bound_by_registration": [
+  "FilterBlizzardBackground",
+  "FilterBlizzardForeground",
+  "FilterBloodMoon",
+  "FilterCRT",
+  "FilterCrystalDestructionColor",
+  "FilterCrystalDestructionVortex",
+  "FilterCrystalWin",
+  "FilterGraveyard",
+  "FilterHeatDistortion",
+  "FilterInvert",
+  "FilterMiniTower",
+  "FilterMoonLord",
+  "FilterMoonLordShake",
+  "FilterNoir",
+  "FilterSandstormBackground",
+  "FilterSandstormForeground",
+  "FilterSepia",
+  "FilterTest",
+  "FilterTest2",
+  "FilterTest3",
+  "FilterTower",
+  "FilterWaterDistortion",
+  "WaterDebugDraw"
+ ],
+ "checks": [
+  "C1",
+  "C2",
+  "C3",
+  "C4",
+  "C5",
+  "C6"
+ ],
+ "effect": "ScreenShader",
+ "negative_controls": {
+  "header_equals_object_id": "caught: header=object id disagrees with the file for 27 of 27 passes",
+  "shift_pass_index_by_one": "caught: shifted pass indices give a body missing for the last pass",
+  "wrong_object_id": "caught: id 7 != 6 for pass 5"
+ },
+ "passes": [
+  {
+   "index": 0,
+   "name": "Default",
+   "ps_bytes": 224,
+   "ps_object_id": 1,
+   "ps_offset": 43048,
+   "registrations": [],
+   "samplers": [
+    0
+   ]
+  },
+  {
+   "index": 1,
+   "name": "OverlayGlow",
+   "ps_bytes": 900,
+   "ps_object_id": 2,
+   "ps_offset": 42124,
+   "registrations": [],
+   "samplers": []
+  },
+  {
+   "index": 2,
+   "name": "FilterColor",
+   "ps_bytes": 932,
+   "ps_object_id": 3,
+   "ps_offset": 41168,
+   "registrations": [],
+   "samplers": [
+    0
+   ]
+  },
+  {
+   "index": 3,
+   "name": "FilterInvert",
+   "ps_bytes": 360,
+   "ps_object_id": 4,
+   "ps_offset": 40784,
+   "registrations": [
+    "Filters.Scene[testInvert] (ScreenShaderData)"
+   ],
+   "samplers": [
+    0
+   ]
+  },
+  {
+   "index": 4,
+   "name": "FilterMoonLord",
+   "ps_bytes": 2052,
+   "ps_object_id": 5,
+   "ps_offset": 38708,
+   "registrations": [
+    "Filters.Scene[MonolithMoonLord] (MoonLordScreenShaderData)",
+    "Filters.Scene[MoonLord] (MoonLordScreenShaderData)"
+   ],
+   "samplers": [
+    0
+   ]
+  },
+  {
+   "index": 5,
+   "name": "FilterGraveyard",
+   "ps_bytes": 472,
+   "ps_object_id": 6,
+   "ps_offset": 38212,
+   "registrations": [
+    "Filters.Scene[Graveyard] (ScreenShaderData)"
+   ],
+   "samplers": [
+    0
+   ]
+  },
+  {
+   "index": 6,
+   "name": "FilterSepia",
+   "ps_bytes": 2076,
+   "ps_object_id": 7,
+   "ps_offset": 36112,
+   "registrations": [
+    "Filters.Scene[Sepia] (SepiaScreenShaderData)"
+   ],
+   "samplers": [
+    0,
+    1
+   ]
+  },
+  {
+   "index": 7,
+   "name": "FilterNoir",
+   "ps_bytes": 2740,
+   "ps_object_id": 8,
+   "ps_offset": 33348,
+   "registrations": [
+    "Filters.Scene[Noir] (ScreenShaderData)"
+   ],
+   "samplers": [
+    0,
+    1
+   ]
+  },
+  {
+   "index": 8,
+   "name": "FilterTower",
+   "ps_bytes": 2308,
+   "ps_object_id": 9,
+   "ps_offset": 31016,
+   "registrations": [
+    "Filters.Scene[Nebula] (ScreenShaderData)",
+    "Filters.Scene[Solar] (ScreenShaderData)",
+    "Filters.Scene[Stardust] (ScreenShaderData)",
+    "Filters.Scene[Vortex] (ScreenShaderData)"
+   ],
+   "samplers": [
+    0
+   ]
+  },
+  {
+   "index": 9,
+   "name": "MonoFix",
+   "ps_bytes": 1036,
+   "ps_object_id": 10,
+   "ps_offset": 29956,
+   "registrations": [],
+   "samplers": []
+  },
+  {
+   "index": 10,
+   "name": "FilterBloodMoon",
+   "ps_bytes": 1660,
+   "ps_object_id": 11,
+   "ps_offset": 28272,
+   "registrations": [
+    "Filters.Scene[BloodMoon] (BloodMoonScreenShaderData)"
+   ],
+   "samplers": [
+    0
+   ]
+  },
+  {
+   "index": 11,
+   "name": "FilterMiniTower",
+   "ps_bytes": 940,
+   "ps_object_id": 12,
+   "ps_offset": 27308,
+   "registrations": [
+    "Filters.Scene[MonolithNebula] (ScreenShaderData)",
+    "Filters.Scene[MonolithSolar] (ScreenShaderData)",
+    "Filters.Scene[MonolithStardust] (ScreenShaderData)",
+    "Filters.Scene[MonolithVortex] (ScreenShaderData)"
+   ],
+   "samplers": [
+    0
+   ]
+  },
+  {
+   "index": 12,
+   "name": "FilterMoonLordShake",
+   "ps_bytes": 1352,
+   "ps_object_id": 13,
+   "ps_offset": 25932,
+   "registrations": [
+    "Filters.Scene[MoonLordShake] (MoonLordScreenShaderData)"
+   ],
+   "samplers": [
+    0
+   ]
+  },
+  {
+   "index": 13,
+   "name": "FilterSandstormForeground",
+   "ps_bytes": 2540,
+   "ps_object_id": 14,
+   "ps_offset": 23368,
+   "registrations": [
+    "Filters.Scene[Sandstorm] (SandstormShaderData)"
+   ],
+   "samplers": [
+    0,
+    1
+   ]
+  },
+  {
+   "index": 14,
+   "name": "FilterSandstormBackground",
+   "ps_bytes": 1992,
+   "ps_object_id": 15,
+   "ps_offset": 21352,
+   "registrations": [
+    "ScreenEffectInitializer:overlay shader"
+   ],
+   "samplers": [
+    1
+   ]
+  },
+  {
+   "index": 15,
+   "name": "FilterBlizzardForeground",
+   "ps_bytes": 2540,
+   "ps_object_id": 16,
+   "ps_offset": 18788,
+   "registrations": [
+    "Filters.Scene[Blizzard] (BlizzardShaderData)"
+   ],
+   "samplers": [
+    0,
+    1
+   ]
+  },
+  {
+   "index": 16,
+   "name": "FilterBlizzardBackground",
+   "ps_bytes": 1992,
+   "ps_object_id": 17,
+   "ps_offset": 16772,
+   "registrations": [
+    "ScreenEffectInitializer:overlay shader"
+   ],
+   "samplers": [
+    1
+   ]
+  },
+  {
+   "index": 17,
+   "name": "FilterHeatDistortion",
+   "ps_bytes": 1540,
+   "ps_object_id": 18,
+   "ps_offset": 15208,
+   "registrations": [
+    "Filters.Scene[HeatDistortion] (ScreenShaderData)"
+   ],
+   "samplers": [
+    0,
+    1
+   ]
+  },
+  {
+   "index": 18,
+   "name": "FilterWaterDistortion",
+   "ps_bytes": 2984,
+   "ps_object_id": 19,
+   "ps_offset": 12200,
+   "registrations": [
+    "Filters.Scene[WaterDistortion] (WaterShaderData)"
+   ],
+   "samplers": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "index": 19,
+   "name": "WaterDebugDraw",
+   "ps_bytes": 352,
+   "ps_object_id": 20,
+   "ps_offset": 11824,
+   "registrations": [
+    "DyeInitializer:GameShaders.Misc"
+   ],
+   "samplers": [
+    0
+   ]
+  },
+  {
+   "index": 20,
+   "name": "FilterCrystalDestructionColor",
+   "ps_bytes": 1148,
+   "ps_object_id": 21,
+   "ps_offset": 10652,
+   "registrations": [
+    "Filters.Scene[CrystalDestructionColor] (ScreenShaderData)"
+   ],
+   "samplers": [
+    0
+   ]
+  },
+  {
+   "index": 21,
+   "name": "FilterCrystalDestructionVortex",
+   "ps_bytes": 2020,
+   "ps_object_id": 22,
+   "ps_offset": 8608,
+   "registrations": [
+    "Filters.Scene[CrystalDestructionVortex] (ScreenShaderData)"
+   ],
+   "samplers": [
+    0,
+    1
+   ]
+  },
+  {
+   "index": 22,
+   "name": "FilterCrystalWin",
+   "ps_bytes": 1136,
+   "ps_object_id": 23,
+   "ps_offset": 7448,
+   "registrations": [
+    "Filters.Scene[CrystalWin] (ScreenShaderData)"
+   ],
+   "samplers": [
+    0
+   ]
+  },
+  {
+   "index": 23,
+   "name": "FilterTest",
+   "ps_bytes": 256,
+   "ps_object_id": 24,
+   "ps_offset": 7168,
+   "registrations": [
+    "Filters.Scene[Test] (ScreenShaderData)"
+   ],
+   "samplers": [
+    0
+   ]
+  },
+  {
+   "index": 24,
+   "name": "FilterTest2",
+   "ps_bytes": 672,
+   "ps_object_id": 25,
+   "ps_offset": 6472,
+   "registrations": [
+    "Filters.Scene[Test2] (ScreenShaderData)"
+   ],
+   "samplers": [
+    0
+   ]
+  },
+  {
+   "index": 25,
+   "name": "FilterTest3",
+   "ps_bytes": 896,
+   "ps_object_id": 26,
+   "ps_offset": 5552,
+   "registrations": [
+    "Filters.Scene[Test3] (ScreenShaderData)"
+   ],
+   "samplers": [
+    0,
+    1
+   ]
+  },
+  {
+   "index": 26,
+   "name": "FilterCRT",
+   "ps_bytes": 1708,
+   "ps_object_id": 27,
+   "ps_offset": 3820,
+   "registrations": [
+    "Filters.Scene[CRT] (ScreenShaderData)"
+   ],
+   "samplers": [
+    0
+   ]
+  }
+ ],
+ "rule": "pass index N = the record's N = the `pass N` of the disassembly headers; the body is header (N, 0); the object id (technique state value) is 27 - the record's position; no pass has a vs",
+ "unbound": [
+  "Default",
+  "FilterColor",
+  "MonoFix",
+  "OverlayGlow"
+ ]
+}
