@@ -93,7 +93,7 @@ fn main() {
             fx.bubbles(&view, (w, h), &mut content, &renderer, &|id| renderer.texture_size(id), &pose, &mut sprites);
         }
         let sky = view.sky_color.map(|v| v as f32 / 255.0);
-        renderer.render(&Scene { clear_color: [sky[0], sky[1], sky[2], 1.0], sprites: &sprites, misc: &[] }).unwrap();
+        renderer.render(&Scene { clear_color: [sky[0], sky[1], sky[2], 1.0], sprites: &sprites, misc: &[], screen: &[] }).unwrap();
         let fx_waiting = effects.as_ref().map_or(0, |fx| fx.waiting);
         let npc_waiting = npcs.as_ref().map_or(0, |n| n.frame.waiting as usize);
         let npc_loading = npcs.as_ref().map_or(0, |n| n.textures_loading());
@@ -107,7 +107,7 @@ fn main() {
         assert!(start.elapsed() < Duration::from_secs(30), "textures did not arrive: {}", content.report());
     }
     let sky = view.sky_color.map(|v| v as f32 / 255.0);
-    renderer.render(&Scene { clear_color: [sky[0], sky[1], sky[2], 1.0], sprites: &sprites, misc: &[] }).unwrap();
+    renderer.render(&Scene { clear_color: [sky[0], sky[1], sky[2], 1.0], sprites: &sprites, misc: &[], screen: &[] }).unwrap();
     let px = renderer.read_pixels().unwrap().unwrap();
     let s = renderer.stats();
     eprintln!(

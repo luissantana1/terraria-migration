@@ -137,6 +137,43 @@ pub const MISC_PASS_NAMES: [&str; MISC_PASSES] = [
     "misc_WaterProcessor",
 ];
 
+/// The ScreenShader passes the backend builds (plan 69, 7g5 s2/s4): the 23 passes bound by a registration, as (vanilla pass name,
+/// vanilla pass index). A screen draw ([`crate::ScreenDraw`]) names its pass by the index. They are a separate namespace
+/// from [`ShaderId`]: a screen pass is a full-screen pass over the captured frame, never a sprite's shader.
+pub const SCREEN_PASS_COUNT: usize = 23;
+
+/// The bound ScreenShader passes in pass-index order.
+pub const SCREEN_PASSES: [(&str, u32); SCREEN_PASS_COUNT] = [
+    ("FilterInvert", 3),
+    ("FilterMoonLord", 4),
+    ("FilterGraveyard", 5),
+    ("FilterSepia", 6),
+    ("FilterNoir", 7),
+    ("FilterTower", 8),
+    ("FilterBloodMoon", 10),
+    ("FilterMiniTower", 11),
+    ("FilterMoonLordShake", 12),
+    ("FilterSandstormForeground", 13),
+    ("FilterSandstormBackground", 14),
+    ("FilterBlizzardForeground", 15),
+    ("FilterBlizzardBackground", 16),
+    ("FilterHeatDistortion", 17),
+    ("FilterWaterDistortion", 18),
+    ("WaterDebugDraw", 19),
+    ("FilterCrystalDestructionColor", 20),
+    ("FilterCrystalDestructionVortex", 21),
+    ("FilterCrystalWin", 22),
+    ("FilterTest", 23),
+    ("FilterTest2", 24),
+    ("FilterTest3", 25),
+    ("FilterCRT", 26),
+];
+
+/// The vanilla pass index of a bound ScreenShader pass by name (`None` for the four unbound ones and unknown names).
+pub fn screen_pass_index(name: &str) -> Option<u32> {
+    SCREEN_PASSES.iter().find(|(n, _)| *n == name).map(|(_, i)| *i)
+}
+
 /// The built-in passes, in id order: `ShaderId(i + 1)` is `BUILTIN[i]`, the tile passes follow `BUILTIN`, then the dye passes, then
 /// the misc passes.
 pub const BUILTIN: [&str; 1] = [HORIZON_CLOUDS];

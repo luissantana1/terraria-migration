@@ -351,7 +351,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             None => [0.10, 0.14, 0.22, 1.0],
         };
         let misc_draws: Vec<trs_render::MiscDraw> = proj_misc.iter().map(|m| m.draw()).collect();
-        let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites, misc: &misc_draws })?;
+        let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites, misc: &misc_draws, screen: &[] })?;
         let now = Instant::now();
         // Frame intervals while loading, after the first frame (which includes startup).
         if let (Some(prev), Some(_), None) = (last_frame, content.load_started, content.load_finished) {

@@ -25,7 +25,7 @@ fn main() {
     for (alpha, x_expected) in [(0.0f32, 10u32), (0.5, 30), (1.0, 50)] {
         let mut sprites = Vec::new();
         stand_ins(&[npc, invisible], alpha, &mut sprites);
-        let scene = Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &sprites, misc: &[] };
+        let scene = Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &sprites, misc: &[], screen: &[] };
         r.render(&scene).unwrap();
         r.render(&scene).unwrap();
         let px = r.read_pixels().unwrap().unwrap();
@@ -41,7 +41,7 @@ fn main() {
     let mut sprites = Vec::new();
     stand_ins(&[invisible], 0.0, &mut sprites);
     let px = {
-        r.render(&Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &sprites, misc: &[] }).unwrap();
+        r.render(&Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &sprites, misc: &[], screen: &[] }).unwrap();
         r.read_pixels().unwrap().unwrap()
     };
     let lit = px.chunks(4).filter(|p| p[0] != 0 || p[1] != 0 || p[2] != 0).count();

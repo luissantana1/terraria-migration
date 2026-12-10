@@ -275,7 +275,7 @@ fn run(r: &mut VulkanRenderer, list: &[Case], ids: &Ids, knobs: &Knobs) -> Vec<u
     let verts: Vec<[MiscVertex; 4]> = list.iter().enumerate().map(|(k, c)| vertices_of(c, k, knobs.colour_shift)).collect();
     let draws = draws_of(list, &verts, ids, knobs, (W * n) as f32);
     for _ in 0..2 {
-        assert_eq!(r.render(&Scene { clear_color: [0.0; 4], sprites: &[], misc: &draws }).unwrap(), FrameStatus::Rendered);
+        assert_eq!(r.render(&Scene { clear_color: [0.0; 4], sprites: &[], misc: &draws, screen: &[] }).unwrap(), FrameStatus::Rendered);
     }
     r.read_pixels().unwrap().expect("headless target")
 }
@@ -441,7 +441,7 @@ fn misc_draws_are_ordered_among_sprites_and_cull_like_d3d() {
     };
     let all = [draws[0], draws[1], over];
     for _ in 0..2 {
-        r.render(&Scene { clear_color: [0.0; 4], sprites: &[red, green], misc: &all }).unwrap();
+        r.render(&Scene { clear_color: [0.0; 4], sprites: &[red, green], misc: &all, screen: &[] }).unwrap();
     }
     let px = r.read_pixels().unwrap().unwrap();
     let at = |x: usize, y: usize| [px[(y * 48 + x) * 4], px[(y * 48 + x) * 4 + 1], px[(y * 48 + x) * 4 + 2], px[(y * 48 + x) * 4 + 3]];
@@ -463,7 +463,7 @@ fn misc_draws_are_ordered_among_sprites_and_cull_like_d3d() {
         mk(verts, idx, MiscCull::None, 2)
     };
     for _ in 0..2 {
-        r.render(&Scene { clear_color: [0.0; 4], sprites: &[red, green], misc: &[last] }).unwrap();
+        r.render(&Scene { clear_color: [0.0; 4], sprites: &[red, green], misc: &[last], screen: &[] }).unwrap();
     }
     let px = r.read_pixels().unwrap().unwrap();
     let p = [px[(6 * 48 + 40) * 4], px[(6 * 48 + 40) * 4 + 1], px[(6 * 48 + 40) * 4 + 2], px[(6 * 48 + 40) * 4 + 3]];
@@ -496,7 +496,7 @@ fn a_misc_draw_with_a_bad_pass_is_skipped_and_counted() {
         after_sprites: 0,
     };
     let draws = [mk(ShaderId::dye(0), None), mk(ShaderId::NONE, None), mk(ShaderId(500), None), mk(ShaderId::misc(0), Some(MiscImageId(99)))];
-    r.render(&Scene { clear_color: [0.0; 4], sprites: &[], misc: &draws }).unwrap();
+    r.render(&Scene { clear_color: [0.0; 4], sprites: &[], misc: &draws, screen: &[] }).unwrap();
     let s = r.stats();
     println!("bad misc draws: skipped {} of 4", s.sprites_no_pass);
     assert_eq!(s.sprites_no_pass, 4);

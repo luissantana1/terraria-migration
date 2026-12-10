@@ -25,12 +25,15 @@ mod dye;
 mod light;
 mod misc;
 mod misc_stages;
+mod screen;
 mod swapchain;
 
 use atlas::Atlas;
 use context::Context;
 use dye::{DyeSets, BLOCK_BYTES, MAX_DYE_BLOCKS};
 use misc::MiscGpu;
+use screen::ScreenGpu;
+pub use screen::MAX_SCREEN_DRAWS;
 /// The vertex stage of misc pass `i` (0 sprite, 1 strip, 2 sprite-vertex; plan 69, 7g4 s2).
 pub fn misc_vertex_stage(i: usize) -> u8 {
     misc_stages::VERTEX_STAGE[i]
@@ -729,6 +732,9 @@ pub struct VulkanRenderer {
     /// each sprite the number of instances emitted before it (to place the draws among the runs).
     misc: Option<MiscGpu>,
     misc_draws: Vec<misc::Prepared>,
+    /// The screen filters' resources (plan 69, 7g5 s4), made on the first screen draw: a scene without screen draws never makes them.
+    screen: Option<ScreenGpu>,
+    screen_draws: Vec<screen::PreparedScreen>,
     inst_at: Vec<u32>,
     /// This frame's sprites in atlas terms, and its draw runs (page, first instance, count); kept to reuse the
     /// allocations.
@@ -874,7 +880,7 @@ impl VulkanRenderer {
         };
         stats.width = extent.width;
         stats.height = extent.height;
-        Self { ctx, light: None, target, frames, frame: 0, pipeline, atlas, quad, dye, misc: None, misc_draws: Vec::new(), inst_at: Vec::new(), instances: Vec::new(), runs: Vec::new(), dyes: Vec::new(), size, vsync, stats }
+        Self { ctx, light: None, target, frames, frame: 0, pipeline, atlas, quad, dye, misc: None, misc_draws: Vec::new(), screen: None, screen_draws: Vec::new(), inst_at: Vec::new(), instances: Vec::new(), runs: Vec::new(), dyes: Vec::new(), size, vsync, stats }
     }
 
     pub fn device_name(&self) -> &str {
@@ -904,11 +910,24 @@ impl VulkanRenderer {
             if let Some(m) = &mut self.misc {
                 m.rebuild(&self.ctx, format)?;
             }
+            if let Some(s) = &mut self.screen {
+                s.rebuild(&mut self.ctx, format)?;
+            }
         }
         Ok(())
     }
 
-    fn record(&mut self, cmd: vk::CommandBuffer, target: &FrameTarget, scene: &Scene<'_>, copies: &[atlas::Copy]) -> Result<()> {
+    fn record(&mut self, cmd: vk::CommandBuffer, real: &FrameTarget, scene: &Scene<'_>, copies: &[atlas::Copy]) -> Result<()> {
+        // With screen filters the sprites and misc draws go into the capture image (sampled by the filter passes), and the
+        // real target is written by the last filter pass. Without, the real target is the scene target (the one-pass path).
+        let capture_target;
+        let target: &FrameTarget = if self.screen_draws.is_empty() {
+            real
+        } else {
+            let (image, view) = self.screen.as_ref().expect("screen draws exist only with the screen resources").capture_image(0);
+            capture_target = FrameTarget { image, view, extent: real.extent, final_layout: vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL };
+            &capture_target
+        };
         unsafe {
             self.ctx
                 .device
@@ -931,7 +950,8 @@ impl VulkanRenderer {
                 .subresource_range(color_range());
             dev.cmd_pipeline_barrier(
                 cmd,
-                vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
+                // FRAGMENT_SHADER: a capture image the previous frame's filter pass read.
+                vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT | vk::PipelineStageFlags::FRAGMENT_SHADER,
                 vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
                 vk::DependencyFlags::empty(),
                 &[],
@@ -1014,8 +1034,11 @@ impl VulkanRenderer {
                 }
             }
             self.ctx.end_rendering(cmd);
+            let final_barrier = |target: &FrameTarget| {
             let (dst_stage, dst_access) = if target.final_layout == vk::ImageLayout::TRANSFER_SRC_OPTIMAL {
                 (vk::PipelineStageFlags::TRANSFER, vk::AccessFlags::TRANSFER_READ)
+            } else if target.final_layout == vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL {
+                (vk::PipelineStageFlags::FRAGMENT_SHADER, vk::AccessFlags::SHADER_READ)
             } else {
                 (vk::PipelineStageFlags::BOTTOM_OF_PIPE, vk::AccessFlags::empty())
             };
@@ -1037,6 +1060,13 @@ impl VulkanRenderer {
                 &[],
                 &[to_final],
             );
+            };
+            final_barrier(target);
+            if !self.screen_draws.is_empty() {
+                let g = self.screen.as_ref().expect("screen draws exist only with the screen resources");
+                g.record(&self.ctx, cmd, &self.screen_draws, (real.image, real.view), real.extent, scene.clear_color);
+                final_barrier(real);
+            }
             dev.end_command_buffer(cmd).map_err(|e| fail(format!("end frame: {e}")))?;
         }
         Ok(())
@@ -1142,6 +1172,19 @@ impl VulkanRenderer {
             let at = |t: TextureId| atlas.entries.get(t.0 as usize).filter(|e| e.ready).map(|e| (e.page, e.x, e.y, e.w, e.h));
             let (draws, skipped) = self.misc.as_mut().unwrap().prepare(&self.ctx, fi, scene.misc, PAGE_SIZE as f32, &at);
             self.misc_draws = draws;
+            self.stats.sprites_no_pass += skipped;
+        }
+        self.screen_draws.clear();
+        if !scene.screen.is_empty() {
+            if self.screen.is_none() {
+                self.screen = Some(ScreenGpu::new(&mut self.ctx, self.pipeline.format, FRAMES_IN_FLIGHT)?);
+            }
+            let extent = target.extent;
+            self.screen.as_mut().unwrap().ensure_capture(&mut self.ctx, extent)?;
+            let misc = &self.misc;
+            let view_of = |i: trs_render::MiscImageId| misc.as_ref().and_then(|m| m.view_of(i));
+            let (draws, skipped) = self.screen.as_mut().unwrap().prepare(&self.ctx, fi, scene.screen, &view_of);
+            self.screen_draws = draws;
             self.stats.sprites_no_pass += skipped;
         }
         if !self.instances.is_empty() {
@@ -1343,6 +1386,9 @@ impl Drop for VulkanRenderer {
         self.pipeline.destroy(ctx);
         if let Some(mut m) = self.misc.take() {
             m.destroy(ctx);
+        }
+        if let Some(mut s) = self.screen.take() {
+            s.destroy(ctx);
         }
         self.dye.destroy(ctx);
         if let Some(mut l) = self.light.take() {

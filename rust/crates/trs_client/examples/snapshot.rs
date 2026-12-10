@@ -49,7 +49,7 @@ fn main() {
     }
     let (tw, th) = font.measure(text);
     sprites.push(Sprite::solid(16.0, 16.0 + th, tw, 2.0, [1.0, 0.3, 0.3, 0.8]));
-    let scene = Scene { clear_color: [0.10, 0.14, 0.22, 1.0], sprites: &sprites, misc: &[] };
+    let scene = Scene { clear_color: [0.10, 0.14, 0.22, 1.0], sprites: &sprites, misc: &[], screen: &[] };
     for _ in 0..20 {
         r.render(&scene).unwrap();
     }

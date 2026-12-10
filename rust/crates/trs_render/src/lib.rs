@@ -11,7 +11,7 @@
 
 pub mod atlas;
 pub mod shaders; // plan 69, 7g1 d: the pixel-shader passes and their registry
-pub use shaders::{ShaderId, ShaderRegistry};
+pub use shaders::{screen_pass_index, ShaderId, ShaderRegistry, SCREEN_PASSES};
 
 /// A texture the renderer holds, returned by [`Renderer::add_texture`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -205,6 +205,23 @@ pub struct MiscDraw<'a> {
     pub after_sprites: usize,
 }
 
+/// One full-screen filter pass (plan 69, 7g5 s4): vanilla's `ScreenShaderData.Apply` over the captured frame. The frame so far
+/// (every sprite and misc draw of the scene) is captured into a sampled image; each screen draw then reads the result of the
+/// one before it (the first reads the capture) and the last writes the target. The passes run in the order of the slice.
+#[derive(Clone, Copy, Debug)]
+pub struct ScreenDraw {
+    /// The ScreenShader pass by its vanilla pass index ([`shaders::SCREEN_PASSES`]).
+    pub pass: u32,
+    /// The pass's constant registers `c0`-`c15`, computed by `trs_present::screen_draw::block` from the named parameters.
+    pub block: DyeBlock,
+    pub blend: Blend,
+    /// `UseImage1`-`UseImage3` (sampler 1-3; `None` is the 1x1 white stand-in). The images are `add_misc_image` images.
+    pub images: [Option<MiscImageId>; 3],
+    /// The sampler state of the captured frame (s0) and of the images (s1-s3).
+    pub scene_sampler: MiscSampler,
+    pub image_sampler: MiscSampler,
+}
+
 /// One frame's content.
 #[derive(Clone, Copy, Debug)]
 pub struct Scene<'a> {
@@ -213,6 +230,9 @@ pub struct Scene<'a> {
     /// The misc-pass draws (plan 69, 7g4 s2), each placed among the sprites by `after_sprites`. Empty for every scene that
     /// has none (the sprite path is unchanged).
     pub misc: &'a [MiscDraw<'a>],
+    /// The screen filters (plan 69, 7g5 s4), run in order over the frame the sprites and misc draws made. Empty for every scene
+    /// without filters: such a scene draws straight to the target and creates none of the capture resources.
+    pub screen: &'a [ScreenDraw],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

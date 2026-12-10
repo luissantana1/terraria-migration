@@ -288,7 +288,7 @@ fn dye_passes_match_the_cpu_reference_on_the_device() {
     let normal_at = { let (_, x, y) = r.texture_atlas_origin(tex).expect("placed"); (x, y) };
     let sprites: Vec<Sprite> = list.iter().enumerate().map(|(k, c)| sprite(tex, k, c, c.colour, block_of(c), c.image.map(|i| image_ids[i]))).collect();
     for _ in 0..2 {
-        assert_eq!(r.render(&Scene { clear_color: [0.0; 4], sprites: &sprites, misc: &[] }).unwrap(), FrameStatus::Rendered);
+        assert_eq!(r.render(&Scene { clear_color: [0.0; 4], sprites: &sprites, misc: &[], screen: &[] }).unwrap(), FrameStatus::Rendered);
     }
     assert!(r.texture_ready(tex));
     let px = r.read_pixels().unwrap().expect("headless target");
@@ -346,7 +346,7 @@ fn dye_passes_match_the_cpu_reference_on_the_device() {
         (at(&c, normal), at(&c, opaque))
     };
     let mut run = |sprites: Vec<Sprite>| -> Vec<u8> {
-        c.render(&Scene { clear_color: [0.0; 4], sprites: &sprites, misc: &[] }).unwrap();
+        c.render(&Scene { clear_color: [0.0; 4], sprites: &sprites, misc: &[], screen: &[] }).unwrap();
         c.read_pixels().unwrap().unwrap()
     };
     let want_of = |k: usize| expected(&list[k], false, normal_at, list[k].image.map(|i| &images[i]));

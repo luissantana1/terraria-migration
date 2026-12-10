@@ -324,6 +324,11 @@ impl MiscGpu {
         self.pipelines[p.pass][blend_index(p.blend)][(p.cull == MiscCull::CounterClockwise) as usize]
     }
 
+    /// The view of a held image (`None` for an unknown id).
+    pub(crate) fn view_of(&self, id: MiscImageId) -> Option<vk::ImageView> {
+        self.images.get(id.0 as usize).map(|g| g.view)
+    }
+
     fn view(&self, id: Option<MiscImageId>) -> vk::ImageView {
         match id {
             Some(i) => self.images[i.0 as usize].view,
