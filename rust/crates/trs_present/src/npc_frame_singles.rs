@@ -11,7 +11,7 @@ use trs_world::rng::UnifiedRandom;
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 366] = [
+pub const SINGLES: [i32; 367] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -50,6 +50,7 @@ pub const SINGLES: [i32; 366] = [
     612, 613, 589, 516, 121, 660, 144, 221, 127,
     246, 249, // Golem's head (73878, 73910)
     325, 327, 594, 696, // 73436, 73241, 68871, 67591
+    657, // 67722: Queen Slime (reads `noGravity`, `life`)
 ];
 
 pub fn covers(npc_type: i32) -> bool {
@@ -4167,6 +4168,87 @@ fn snapshot_data_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Op
             }
         }
         // 74943: 121, 660 in the `case 2:` block: frame 2 on the first call (`localAI[0] == 0` on entry), facing from the velocity.
+        // 657 (NPC.cs 67722-67833): Queen Slime. Rising or (at half life and without gravity) hovering: the wing frames 4-7 or, once
+        // half-dead, 20-23; falling: 8-10; on the ground: the dash and charge frames by `ai[0]` 4 and 5, else the idle walk.
+        657 => {
+            let half_dead = input.extra.life <= input.extra.life_max / 2;
+            let mut num289 = *frame;
+            if (half_dead && input.extra.no_gravity) || vy < 0.0 {
+                if !(20..=23).contains(&num289) {
+                    if !(4..=7).contains(&num289) {
+                        num289 = 4;
+                        *fc = -1.0;
+                    }
+                    *fc += 1.0;
+                    if *fc >= 4.0 {
+                        *fc = 0.0;
+                        num289 += 1;
+                        if num289 >= 7 {
+                            num289 = if half_dead { 22 } else { 7 };
+                        }
+                    }
+                } else {
+                    *fc += 1.0;
+                    if *fc >= 5.0 {
+                        *fc = 0.0;
+                        num289 += 1;
+                        if num289 >= 24 {
+                            num289 = 20;
+                        }
+                    }
+                }
+                *frame = num289;
+            } else if vy > 0.0 {
+                if !(8..=10).contains(&num289) {
+                    num289 = 8;
+                    *fc = -1.0;
+                }
+                *fc += 1.0;
+                if *fc >= 8.0 {
+                    *fc = 0.0;
+                    num289 += 1;
+                    if num289 >= 10 {
+                        num289 = 10;
+                    }
+                }
+                *frame = num289;
+            } else {
+                if vy != 0.0 {
+                    return Some(true);
+                }
+                if input.ai0 == 5.0 {
+                    *fc = 0.0;
+                    num289 = match (input.ai1 as i32 / 3) % 3 {
+                        1 => 14,
+                        2 => 15,
+                        _ => 13,
+                    };
+                } else if input.ai0 == 4.0 {
+                    *fc = 0.0;
+                    num289 = match input.ai1 as i32 / 15 {
+                        1 => 11,
+                        2 | 3 => 10,
+                        _ => 12,
+                    };
+                } else {
+                    let flag12 = (10..=12).contains(&num289);
+                    let num290 = if flag12 { 6.0 } else { 10.0 };
+                    if !flag12 && num289 >= 4 {
+                        num289 = 0;
+                        *fc = -1.0;
+                    }
+                    *fc += 1.0;
+                    if *fc >= num290 {
+                        *fc = 0.0;
+                        num289 += 1;
+                        if (!flag12 || num289 == 13) && num289 >= 4 {
+                            num289 = 0;
+                        }
+                    }
+                }
+                *frame = num289;
+            }
+        }
         121 | 660 => {
             if pre[0] == 0.0 {
                 *frame = 2;

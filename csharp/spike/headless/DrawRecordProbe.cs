@@ -1047,6 +1047,8 @@ internal sealed class DrawProbeGame : Main
 				fn.velocity = new Vector2(tk % 40 < 20 ? 1.5f : 0f, (tk / 10) % 3 == 0 ? -2f : ((tk / 10) % 3 == 1 ? 2f : 0f));
 				fn.aiAction = (tk >= 30 && tk < 38) ? 1 : 0;
 				fn.direction = (tk / 25) % 2 == 0 ? 1 : -1;
+				// Plan 69, 7g5: Queen Slime's FindFrame reads life (half) and noGravity: both alternate in the plain phase.
+				if (t == 657) { fn.life = (tk / 30) % 2 == 0 ? fn.lifeMax : fn.lifeMax / 2; fn.noGravity = (tk / 15) % 2 == 1; }
 				int pre = fn.spriteDirection;
 				string preLai = PreLocalAI(fn);
 				int dustB = CountActiveDust(139, 142) + CountActiveDust(216, 216);
@@ -4320,7 +4322,7 @@ internal sealed class DrawProbeGame : Main
 	{
 		var ic = System.Globalization.CultureInfo.InvariantCulture;
 		return " pl0=" + n.localAI[0].ToString("R", ic) + " pl1=" + n.localAI[1].ToString("R", ic) + " pl2=" + n.localAI[2].ToString("R", ic) + " pl3=" + n.localAI[3].ToString("R", ic)
-			+ " life=" + n.life + " lifeMax=" + n.lifeMax + " wind=" + Main.WindForVisuals.ToString("R", ic) + " rotOut=" + n.rotation.ToString("R", ic);
+			+ " ng=" + (n.noGravity ? 1 : 0) + " life=" + n.life + " lifeMax=" + n.lifeMax + " wind=" + Main.WindForVisuals.ToString("R", ic) + " rotOut=" + n.rotation.ToString("R", ic);
 	}
 
 	private static int CountActiveDust(int lo, int hi)

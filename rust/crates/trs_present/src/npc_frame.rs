@@ -185,6 +185,8 @@ pub struct FrameExtra {
     pub wind: f32,
     /// `NPC.IsMechQueenUp` (the snapshot's `SNAP_EVENT_MECH_QUEEN_UP`): 127.
     pub mech_queen_up: bool,
+    /// `noGravity` (the snapshot row's `SNAP_STATUS_NO_GRAVITY`, a plain server value): 657.
+    pub no_gravity: bool,
 }
 
 /// What the emote exchange of `ai[0]` 3/4 and 16/17 reads (NPC.cs 70095-70400). `can_talk` is `NPC.CanTalk` of this NPC

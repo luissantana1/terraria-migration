@@ -514,6 +514,7 @@ impl Npcs {
                         life: r.snap.life,
                         life_max: r.snap.life_max,
                         wind: self.snap_world.map_or(0.0, |w| w.wind_speed),
+                        no_gravity: r.snap.status & terraria_rs::sim::snapshot::SNAP_STATUS_NO_GRAVITY != 0,
                         mech_queen_up: self.snap_world.is_some_and(|w| w.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_MECH_QUEEN_UP != 0),
                     },
                 };

@@ -427,6 +427,7 @@ fn main() {
                 life_max: kv.get("lifeMax").map_or(0, |v| v.parse().unwrap()),
                 wind: g("wind"),
                 mech_queen_up,
+                no_gravity: kv.get("ng").is_some_and(|v| v == "1"),
             };
             let input = FrameInput {
                 npc_type,

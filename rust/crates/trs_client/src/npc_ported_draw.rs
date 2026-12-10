@@ -2,8 +2,8 @@
 //! `tools/gen-npc-ported-draw.py` from `tools/npc-sweep-status.json` (the all-types sweep: PASS = draw and frame equal
 //! vanilla for the swept states). Do not edit by hand; `--check` fails when this file is stale.
 
-/// The enabled types, sorted (`690` types).
-pub const PORTED_DRAW: [i32; 690] = [
+/// The enabled types, sorted (`691` types).
+pub const PORTED_DRAW: [i32; 691] = [
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
     13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
     25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36,
@@ -58,10 +58,10 @@ pub const PORTED_DRAW: [i32; 690] = [
     617, 618, 619, 620, 621, 622, 623, 624, 625, 626, 627, 628,
     629, 630, 631, 632, 633, 634, 635, 637, 638, 639, 640, 641,
     642, 643, 644, 645, 646, 647, 648, 649, 650, 651, 652, 653,
-    654, 655, 656, 658, 659, 660, 661, 662, 663, 664, 665, 666,
-    667, 668, 669, 670, 671, 672, 673, 674, 675, 676, 677, 678,
-    679, 680, 681, 682, 683, 684, 685, 686, 687, 688, 689, 690,
-    691, 692, 693, 694, 695, 696,
+    654, 655, 656, 657, 658, 659, 660, 661, 662, 663, 664, 665,
+    666, 667, 668, 669, 670, 671, 672, 673, 674, 675, 676, 677,
+    678, 679, 680, 681, 682, 683, 684, 685, 686, 687, 688, 689,
+    690, 691, 692, 693, 694, 695, 696,
 ];
 
 /// The one dispatch point: whether the NPC layer draws this type with the port (its frame and its draw).

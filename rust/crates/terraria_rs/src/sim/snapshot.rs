@@ -105,6 +105,8 @@ pub const SNAP_STATUS_BOSS: u32 = 1 << 9;
 pub const SNAP_STATUS_DEAD: u32 = 1 << 10;
 /// An NPC's `wet` (the swimmers' `FindFrame` and draw offsets read it; plan 69, 7c part 5, the wet group).
 pub const SNAP_STATUS_WET: u32 = 1 << 11;
+/// An NPC's `noGravity` (657's `FindFrame` reads it at half life; plan 69, 7g5). A bit of the existing `status` field: no layout change.
+pub const SNAP_STATUS_NO_GRAVITY: u32 = 1 << 13;
 /// Version 9. An NPC whose `FindFrame` ran this tick: its [`EntitySnap::local_ai_pre`] holds the values on entry.
 pub const SNAP_STATUS_FRAME_PRE: u32 = 1 << 12;
 /// Version 10. A projectile's flags (bits 16-20; a projectile row's `ai_style` is the instance's `aiStyle` from this

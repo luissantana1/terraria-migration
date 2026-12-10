@@ -839,6 +839,7 @@ internal static unsafe class SimHost
 		if (n.onFire2) b |= 1u << 7;
 		if (n.poisoned) b |= 1u << 8;
 		if (n.boss) b |= 1u << 9;
+		if (n.noGravity) b |= 1u << 13; // plan 69 (7g5): 657's FindFrame reads it (SNAP_STATUS_NO_GRAVITY)
 		if (n.wet) b |= 1u << 11; // plan 69 (7c part 5): the swimmers' FindFrame and draw offsets read it
 		int w = n.whoAmI;
 		if (w >= 0 && w < _framePreRan.Length && _framePreRan[w]) b |= 1u << 12; // version 9: FindFrame ran this tick (LocalAiPre is set)
