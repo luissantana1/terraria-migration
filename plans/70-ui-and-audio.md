@@ -300,7 +300,83 @@ user answers.
 11. **Achievements** (local, 15b): the screen is ported (8g8b), the data is not synced. Confirm.
 12. **Play test:** the on-screen checks wait for the quiet machine. The play-test script is written in 8i. [When the user says so.]
 
-## Handoff
+## 8a status (2026-12-10)
 
-Nothing is started. This plan is the first deliverable of step 8. Stop 8a runs when the user says so, and then one stop
-at a time, with a stop and a question after each.
+Stop 8a, the first stop of plan 70. Partly done; the runtime parts are not.
+
+- **(iii) Census: done.** `tools/ui-audio-census.py` (commit `669aa30`), `--check` mode. The stored output is in
+  `reports/ui-audio-census/` (gitignored; its method names come from the decompile). Numbers, pristine tree, grep-style:
+  - Sound: 1,634 `SoundEngine.PlaySound` sites (equal to the grep count above), plus 12 other `PlaySound(` calls
+    (the `LegacySoundPlayer`-style wrappers). The largest files are `Projectile.cs` (`Kill`: 175), `Main.cs`
+    (`DrawMenu`: 149), `NPC.cs` (`AI`: 61) and `Player.cs` (`PlayHurtSound`: 34).
+  - UI scope (`UI/`, `GameContent/UI/`, `Chat/`, `Map/`, `Minimap/`, and the three `Main.cs` ranges of 8a): 494 sprite
+    `.Draw(` calls, 231 text calls (`DrawString`, `DrawBorderString*`, `MeasureString`, `DrawText*`), 63 nine-slice or
+    panel helpers (`DrawSplicedPanel`, `DrawInvBG`, `DrawNine*`). Total 788; the plan's "about 600" was a rough count.
+    `Main.cs` UI ranges hold 277 of them.
+  - Check: `python3 tools/ui-audio-census.py --check` regenerates the census and compares it with the stored one.
+- **(iv) Parity checklist skeleton: done** (below). Layer names are from `Main.SetupDrawInterfaceLayers` (43 entries).
+  The 25 `UIState` classes are counted by their declarations (the plan's 26 counted files, one of them does not declare
+  a `UIState` subclass). `menuMode` values are not counted yet (8g1a).
+- **(i) UI draw recorder: not done.** Findings:
+  - `tools/rewriter --mode draw-record` (`tools/rewriter/Rewriter.cs`, `IsDrawRecordMethod`, `DrawRecordRewriter`) only
+    rewrites Main's NPC, projectile, dust, background and mask draw methods. The UI draws live in `Main.DrawInterface`
+    layers, `DrawMenu` and `DrawMap` (Main.cs) and in the UI classes, which the rewriter does not visit.
+  - `DrawRecordProbe.cs` sets up NPC, projectile and dust fixtures; it has no UI fixture (no local player inventory,
+    no `UIState` open, no `IngameFancyUI` state). Vanilla's `DrawInterface` reads the local player, the world and the
+    screen state, so a headless setup needs more than the 7a probe.
+  - `DrawString` overloads (ReLogic `DynamicSpriteFont`) need their own shim; the recorder's `DrawTile` path covers only
+    the tile batch.
+  - Blockers: the UI shim in the rewriter, a UI fixture in the probe (player, inventory, a screen), and a run of one
+    frame of `DrawInterface` offscreen. Next stop: the shim for `SpriteBatch.Draw` and `DrawString` in the UI scope, then
+    the HUD fixture (no screen open) before the inventory.
+- **(ii) Audio decision trace: not done.** Findings for the next stop:
+  - The sound choke points are in `pristine/Terraria/Audio/SoundEngine.cs`: four `PlaySound` overloads (lines 83, 88,
+    93, 102) that take `int` or `LegacySoundStyle`, and `PlayTrackedSound` (121, 148). A trace inserts one log call per
+    overload (a rewriter mode, like `draw-record`), not one per call site.
+  - The music choice is in `Main.UpdateAudio` (`pristine/Terraria/Main.cs` 11180): the `newMusic` assignments and the
+    fades. `UpdateAudio_DecideOn*` follows it.
+  - The probe needs one headless tick loop with `SDL_AUDIODRIVER=dummy` and no output device, and the gameplay test's
+    scripted inputs (plan 64). Not built.
+- **Smoke:** no host, server or Rust file was touched by 8a so far; `build-draw-probe.sh`, `build-host.sh` and
+  `build-server.sh` were not rerun for this stop. `cargo test`: not run (no Rust change).
+
+## Parity checklist (the §11 gate, skeleton)
+
+Each item needs its check (the stop in brackets) and a tick. Nothing is ticked yet. "Layer" = an entry of
+`SetupDrawInterfaceLayers`, in vanilla's order.
+
+**DrawInterface layers (43; 8c1, 8c2, 8d, 8e, 8f1, 8g):**
+1. Interface Logic 1; 2. MP Player Names; 3. Emote Bubbles; 4. Entity Markers; 5. Smart Cursor Targets; 6. Laser Ruler;
+7. Ruler; 8. Gamepad Lock On; 9. Tile Grid Option; 10. Town NPC House Banners; 11. Hide UI Toggle; 12. Wire Selection;
+13. Capture Manager Check; 14. Ingame Options; 15. Fancy UI; 16. Achievement Complete Popups; 17. Entity Health Bars;
+18. Invasion Progress Bars; 19. Map / Minimap; 20. Diagnose Net; 21. Sign Tile Bubble; 22. Hair Window;
+23. Dresser Window; 24. NPC / Sign Dialog; 25. Interface Logic 2; 26. Resource Bars; 27. Interface Logic 3;
+28. Inventory; 29. Info Accessories Bar; 30. Settings Button; 31. Control Hints; 32. Hotbar; 33. Builder Accessories Bar;
+34. Radial Hotbars; 35. Mouse Text; 36. Player Chat; 37. Death Text; 38. Cursor; 39. Debug Stuff;
+40. Mouse Item / NPC Head; 41. Mouse Over; 42. Interact Item Icon; 43. Interface Logic 4.
+
+**Screens and menus (8g):** main menu (`DrawMenu`, `menuMode` values not yet counted); character select; character
+creation; world select and load; world creation (Create goes through the C# host until step 15); settings and controls
+(layout and state); virtual keyboard and gamepad helper (only if kept, Decisions 3); bestiary; emote menu; creative
+powers; achievements (menu only); popups, tips, dust and anchors; boss bars and currency.
+
+**Map (8f):** minimap (3 zoom levels); full map (3 zooms, 2 styles); map icons; discovered-map rule (Decisions 6).
+
+**Chat and NPC windows (8e):** chat (tags, segments); NPC chat (5 NPCs' choices); signs; dresser; hair and clothes.
+
+**Inventory and HUD (8c, 8d):** slots (59), armour (20), coins, ammo, sorting, chests (chest, shop, bank, piggy bank),
+crafting, cursor, tooltips (20 fixture items), mouse text, resource bars (buffs, breath, golf), info accessories,
+hotbar at three UI scales.
+
+**Audio (8h):** every cue of the bank decodes (8h1); the mixer's soak (8h2); the sound decision log equal per call-site
+group (8h3-8h4b); the music choice per tick (8h5-8h6); ambience (8h8).
+
+**Gate:** all rows ticked or with a reason, and the play test on the quiet machine (8i). Nothing here runs on screen
+until the user says so.
+
+## Handoff (after 8a)
+
+8a is partly done. Committed: the census (`669aa30`). Not done: the UI draw recorder (i) and the audio decision trace
+(ii), both with blockers and next steps in "8a status". The checklist skeleton is in this plan. The next stop should
+be the UI recorder's shim (rewriter, UI scope) or the audio trace's `SoundEngine` hook, as the user chooses. Each one
+needs its own check, and the user's go before a stop starts (the memory "big steps in stops").
