@@ -1,0 +1,305 @@
+# Plan 70: UI and audio (platform step 8)
+
+`PLATFORM_ARCHITECTURE.md` §8 (audio), §9 (UI), §10 (mod-readiness) and §11 step 8. Rule for all of it
+(`VALIDATION_RULES.md`): the same input gives the same gameplay and the same visuals as vanilla, except the user's
+decisions and the announced engine-design differences. Vanilla's look is kept (user, 2026-12-01): the UI logic and the
+audio decisions are ported as they are, and only the drawing and the mixing are new code.
+
+Decided by the user (binding, 2026-12-10):
+- 1.0 keeps vanilla's look. Vanilla's UI logic is ported as presentation code that draws through a small 2D sprite layer
+  on the Vulkan renderer (textured quads, nine-slice, `SpriteFont` text, scissor). egui is used only for the debug
+  overlay.
+- UI actions that change simulation state (inventory moves, crafting, chest and shop actions, sorting) become input
+  commands (§3). The UI never writes simulation state directly.
+- The audio mixer is new (SDL3 stream, 64 voices, and the rest of §8). Vanilla's audio decisions are ported:
+  `Main.UpdateAudio`, the music selection rules, `SoundEngine` and `LegacySoundStyle`.
+- No Steam and no social features (memory "no Steam, private project", 2026-12-10; §11 step 15b).
+- Big steps are split into stops. After each sub-step: checks, a status section, a Handoff and a local commit. The next
+  one starts only when the user says so.
+
+**Done when** (§11): a feature parity checklist is ticked (every screen and HUD item in the checklist built in 8a, each
+with its check), and the play test on the user's quiet machine passes. Nothing in this plan runs the client on screen or
+compares screens until the user says so. Every sub-step is first checked by data: vanilla's own code runs headless,
+its draw calls, layout, text metrics and audio decisions are dumped, and the port's output is compared item by item.
+No oracle hashes are used (`VALIDATION_RULES.md`).
+
+## Context (measured 2026-12-10)
+
+- HEAD `e68e98c` (branch master), clean. Step 7 is closed (plan 69, "7g7 status"). Step 8 depends on 3 (window, Vulkan)
+  and 4 (assets), both done (plans 65, 66).
+- Vanilla source, `pristine/Terraria` (read only). Line counts are `wc -l`; call-site counts are `grep` counts and are
+  approximate.
+
+| What | Where | Files | Lines (C#) |
+|---|---|---|---|
+| UI framework (`UIState`, `UIElement` tree, layers, events, styles) | `UI/` | 49 | 14,191 (of which `ItemSlot.cs` 4,688, `ItemSorting.cs` 1,869, `ChestUI.cs` 1,299, `NewCraftingUI`-related files are in GameContent) |
+| Screens (`UIState` subclasses: 26 files, 26 classes) and the rest | `GameContent/UI/States` | 29 | 15,892 |
+| Elements (widgets, list items, bestiary, creative, emote, keybinding, workshop) | `GameContent/UI/Elements` | 74 | 9,366 |
+| Chat monitors, big boss bars, resource bars, popups, currency, tips, dust, emotes, crafting, minimap, rest | `GameContent/UI/` (top level, `Chat`, `BigProgressBar`, `ResourceSets`, `Minimap`) | 84 | 9,286 |
+| Interface half of `Main.cs`: `DrawInterface` layer list (`SetupDrawInterfaceLayers`, 43 layers) and its 60 layer methods, 41888-49088 | `Main.cs` | in one file | ~7,200 |
+| The main menu: `DrawMenu` (one method, 3,718 lines) with `PreDrawMenu`/`PostDrawMenu` | `Main.cs` 49311-53375 | in one file | ~4,065 |
+| Map: `DrawMap` (829), `DrawMapFullscreenBackground` (152), map icons; `MapHelper` (4,073), `WorldMap`, map layers | `Main.cs` 56433-57932, `Map/` | 13 | ~1,200 in `Main.cs`, 5,126 in `Map/` |
+| Chat (`Chat/`) | `Chat/` | 22 | 867 |
+| Localization | `Localization/` | 8 | 1,249 |
+| Achievements (local, see 15b) | `Achievements/` | 10 | 690 |
+| Audio | `Audio/` | 23 | 3,433 |
+| Music and sound decisions in `Main.cs` | `UpdateAudio` 11180-11795 (616), `..._DecideOnTOWMusic` 11796-12343 (548), `..._DecideOnNewMusic` 12344-13166 (823), `UpdateWindyDayState` 13167 (~480), `Ambience()` 13649-13693 (45) | in one file | ~2,500 |
+| Sound and music ID tables | `ID/SoundID.cs` (506 `SoundStyle` entries, 1,253 lines), `ID/MusicID.cs` (105 music IDs, 223 lines) | 2 | 1,476 |
+| Sound call sites | `SoundEngine.PlaySound`, all of the pristine tree | — | 1,634 call sites (grep) |
+| Draw and text calls in the UI code (approximate, grep) | `Main.cs` interface 181, `DrawMenu` 32, `DrawMap` 8, `UI/` 89, `GameContent/UI/` 312, `Map/` 25; `DrawString` 125 across the tree | — | — |
+| Input the UI reads (`PlayerInput.`) | 42 UI files (415 uses) and `Main.cs` (223 uses) | — | step 9 owns the file (`GameInput/`, 4,782 lines) |
+
+Assets (the install's `Content/`, read-only; measured in the install on this machine):
+- Sounds: 863 `Sounds/*.xnb` (plan 66 decodes them: PCM16 only). XACT: `Wave Bank.xwb` 495,773,696 bytes (about 496 MB),
+  `Sound Bank.xsb` 4,462 bytes, `TerrariaMusic.xgs` 489 bytes. **Plan 66 decodes no XACT file: the `.xsb`, `.xwb` and
+  `.xgs` readers are new work in 8h1.**
+- UI textures: 417 `Images/UI/*.xnb` (in 9 subfolders) and about 60 UI-named images at the top of `Images/`.
+- Fonts: 5 `Fonts/*.xnb` (`DynamicSpriteFont`, plan 66: `trs_assets::Font` with `layout` and `measure`).
+
+What the Rust side already has (checked by reading the code):
+- `trs_render::Sprite` has texture, source and destination rectangles, premultiplied tint, per-corner colours, rotation
+  and blend (plan 69, 7a). There is no nine-slice, no scissor and no sampler choice per sprite.
+- `trs_assets`: `Font` (layout and measure as vanilla does them), `Texture`, `Sound` (PCM16 only), the asset thread.
+- No audio crate yet. No egui in `Cargo.toml` (step 8 adds it for the debug overlay only, if the user agrees).
+- The effect queue (`sim/effect.rs`, plan 63) already has presentation kinds, so sound effects are a queue entry, not a
+  call from the simulation.
+
+What the snapshot carries for the UI, and what it does not (checked by grep of `sim/snapshot.rs`):
+- Carried: world time, weather and event flags (`WorldSnap`); each player's visible equipment, dyes and held item
+  type (`PlayerSnap`, 7e2); entities for the world draws.
+- **Not carried:** the player's inventory (`Player.inventory`, 59 slots; `armor`, 20), coins and ammo (only the visible
+  equipment is), chest contents (`Chest.cs`), shop contents, NPC chat text and its choices, the discovered map of each
+  player (`Map/`), the bestiary's kill counts, achievements, chat messages (`MessageBuffer`), and the mouse-carried item.
+- Input the UI needs (`TickInput`/`PlayerInput` in `sim/input.rs`): the `IN_INV`, map-zoom, map-style and `REQ_QUICK_BUFF`
+  bits exist. Typed UI commands do not exist yet.
+
+## What is client-local, and what the server must send
+
+| Item | Where it lives in vanilla | Plan |
+|---|---|---|
+| Window and layout state: open and closed windows, scroll offsets, focus, hover, tooltips, the UI scale | client (`Main`, `UserInterface`) | client-local; stays on the client |
+| Mouse-carried item (`Main.mouseItem`), the cursor, mouse text | client | client-local; the moves it makes are commands |
+| The UI pulse `Main.mouseTextColor` | client | the 2026-12-08 decision (`VALIDATION_RULES.md`) |
+| Settings (volume, UI scale, controls) | client files | client-local (controls: step 9) |
+| Sound and music decisions | `Main.UpdateAudio` (client), `SoundEngine` (both) | client; the simulation sends sound effects only |
+| Inventory, coins, ammo, all 59 slots and 20 armour slots | player (server-side in multiplayer) | **snapshot: needed** (new fields, version bump); moves are commands |
+| Open chest contents (40 slots per chest) | `Chest` (server-side) | **snapshot: needed for each chest the player has open** |
+| Shop contents | `NPCShopDatabase` plus the NPC's shop | snapshot or a derived table: to decide in 8d5 |
+| NPC chat text and choices | the NPC's dialogue (server) | **snapshot: the chosen text key and the choices** |
+| Discovered map | per-player map (`Map/`, saved as `.map`) | **server message in chunks, or a client-kept copy**: user decision (see Decisions) |
+| Bestiary kill counts | per-player stats | **snapshot or sync message** (read by the bestiary screen) |
+| Achievements | local (15b) | client-local |
+| Chat messages | `MessageBuffer` (text from server) | network message; the chat monitor is client |
+
+The snapshot gets a version bump in the stop that needs each field (8d1 inventory, 8d5 chests, 8e3 NPC chat, 8f2 map
+(if the user chooses the snapshot route), 8g6 bestiary). Each bump is checked by `SIM_SNAPSHOT_SWEEP` with 0 mismatches,
+as in plan 69.
+
+## Sub-steps
+
+Each stop is 1-2k lines of Rust (a bigger one is split). "C#" is the vanilla lines in scope (`wc -l`). "Rust" is an
+estimate: about 0.8-1.0 Rust line per C# line of drawing logic, plus the framework once. Estimates are rechecked when a
+stop starts.
+
+### 8a. Spike and tooling (both tracks, first)
+
+| | Scope | C# | Rust (est.) | Check (headless) |
+|---|---|---|---|---|
+| 8a | (i) **UI draw recorder:** extend `tools/rewriter --mode draw-record` (plan 69, 7a) to the UI call sites: the interface layer methods (`Main.cs` 41888-49088), `DrawMenu` (49311-53375), `DrawMap` (56433-57300), `UI/`, `GameContent/UI/`, `Map/`. About 600 `Draw` and `DrawString` sites. Run the vanilla scenes headless (`SDL_VIDEODRIVER=offscreen`, FNA, as in 7a's spike): main menu, inventory, a chest, crafting, chat, the map, the bestiary. (ii) **Audio decision trace:** a probe (outside the game build, as 7a's `csharp/spike/`) that logs every `SoundEngine.PlaySound` (style, id, position, volume, pitch, pan) and every music decision per tick (`Main.UpdateAudio`), in headless runs of the gameplay test's scripted inputs (plan 64). (iii) The **census** of the 1,634 sound call sites by file and by sound id. (iv) The **feature parity checklist**: the 43 layers, the 26 `UIState` screens, `menuMode` values and the other screens, each with its sub-step. (v) Pick the cut points of the large methods (`ItemSlot`, `DrawMenu`, `MapHelper`, `LegacySoundPlayer`) by their own method boundaries. | ~0.6k (probe) | ~0.5k (tools, readers) | Two vanilla runs of each scene give equal recordings and equal audio traces (the noise test, as plan 69 7d1). The spike result is written into the plan. Checklist written. |
+
+### 8b. Sprite layer and UI core
+
+| | Scope | C# | Rust (est.) | Check (headless) | Order |
+|---|---|---|---|---|---|
+| 8b1 | **2D sprite layer on Vulkan** (`trs_render`, `trs_render_vk`): ordered draw list like vanilla's `SpriteBatch` (Deferred), per-draw state (sampler point or linear clamp, scissor stack, transform, blend, rotation and origin from 7a), **nine-slice** (vanilla's `UISlicedImage` and `DrawNine`), **glyph runs** for `SpriteFont` text (from `trs_assets::Font`), and the UI texture pages (the atlas of plan 66) | 0 | 1.5-2k | Nine-slice against a CPU reference (edges, corners, 1 px and fractional sizes, 9 cases); scissor clip test; validation layers clean; an offscreen test scene | after 8a |
+| 8b2 | **UI core:** `UserInterface`, `UIState`, `UIElement` (the tree, `Recalculate`, the `CalculatedStyle`, `StyleDimension`, `Alignment`, `SnapPoint`), events (`UIMouseEvent`, `UIScrollWheelEvent`), `GameInterfaceLayer` and `LegacyGameInterfaceLayer` (the layer list as data), `IngameUIWindows` | 1,331 | 1.3k | Layout dump: the rectangle of every element per frame equals vanilla's on three fixture trees (a menu, the inventory, the bestiary); event order equal on scripted mouse sequences | after 8b1 |
+| 8b3a | **Base widgets, part 1:** `UIPanel`, `UIText`, `UIImage`, `UIImageFramed`, `UIImageWithBorder`, `UIImageButton`, `UIColoredImageButton`, `UIIconTextButton`, `UITextPanel`, `UISelectableTextPanel`, `UIList`, `UIScrollbar`, `UIProgressBar`, `UIHeader`, `UISlicedImage`, `UIToggleImage`, `UIItemIcon`, `UIItemSlot` | 1,560 | 1.5k | Element layout dump and draw-record per widget on fixtures, as 8b2 | after 8b2 |
+| 8b3b | **Base widgets, part 2:** `UISearchBar`, `UIWrappedSearchBar`, `UITextBox`, separators, `UIParticleLayer`, `UICyclingImage`, `UIVerticalSlider`, `UISliderBase`, `UIColoredSlider`, `UIColoredSliderSimple` | 1,261 | 1.0k | as 8b3a | after 8b3a |
+| 8b4 | **Text and fonts:** `FontAssets` (5 `DynamicSpriteFont`s), the text helpers (`Utils` string draws with outline, colour codes), `TextDisplayCache`, `UIPopupTextAlignment`, word wrap | 60 + helpers | 1.5k | `MeasureString` and layout dumps from FNA over a string set (ASCII, wrapped, CJK, colour tags) equal `trs_assets::Font`'s; word wrap identical | after 8b1 |
+| 8b5 | **Localisation:** `Localization/` (1,249) and the language tables (JSON, 14 languages; see Decisions) | 1,249 | 0.6k | Every key of the default language resolves; the same key set as vanilla for the chosen languages | after 8b4 |
+
+### 8c. HUD and in-world layers
+
+| | Scope | C# | Rust (est.) | Check (headless) | Order |
+|---|---|---|---|---|---|
+| 8c1 | **In-world and overlay layers:** `DrawInterface` 0-12, 14-17, 19-20 (ruler, laser ruler, smart cursor targets, entity markers, tile grid option, town house banners, wire selection, achievement popups, **entity health bars** (324 lines), invasion bars, sign bubble, multiplayer names), `IngameFancyUI` (235) | ~1,000 | 1.2k | Draw record per layer on the scenes (equal calls and rectangles); the layer list order equal to vanilla's table | after 8b2 |
+| 8c2 | **Bars and HUD:** `DrawInterface_Resources_*` (buffs 52, breath 109, golf 33 and 38), `ResourceSets/` (9 files, 1,086), `DrawInfoAccs` (581) with its helpers (54, 11), `DrawBuilderAccToggles` (253), settings button (17, 33), control hints (5), hotbar (`GUIHotbarDrawInner` 69, layer 16) and the hotbar lock icon (39) | 2,406 | 2k | as 8c1; the hotbar's slot positions equal at three UI scales | after 8b3b |
+
+### 8d. Inventory, chests, crafting
+
+| | Scope | C# | Rust (est.) | Check (headless) | Order |
+|---|---|---|---|---|---|
+| 8d1 | **Slot draw and hover:** the draw half of `ItemSlot.cs` (4,688 lines in all; the cut by method, chosen in 8a). **Snapshot:** inventory slots (59), armour (20), coins and ammo; version bump | ~2.3k | 2k | Draw record of the inventory on the fixture (every slot's calls equal); snapshot sweep 0 mismatches | after 8b3a |
+| 8d2 | **Slot rules:** the click, shift-click, quick-stack, split and use paths of `ItemSlot.cs` (the rest of the file). Each move becomes an input command (§3), applied by the simulation | ~2.4k | 2k | Scripted click sequences: the inventory after each click equals vanilla's (the gameplay test's events) | after 8d1 |
+| 8d3 | **Inventory window and coins:** `DrawInventory` (908), layer 27, `CoinSlot.cs` (331) | 1,239 | 1.3k | draw record; coin slot animation values equal over 600 ticks | after 8d2 |
+| 8d4 | **Sorting:** `ItemSorting.cs` (1,869). The sort is a command (it moves items) | 1,869 | 1.8k | the sort of 200 fixture inventories equals vanilla's order | after 8d2 |
+| 8d5 | **Chests and shops:** `ChestUI.cs` (1,299, chests, shops, the bank and piggy-bank modes). **Snapshot:** open chest contents; shop contents (route decided in 8d5) | 1,299 | 1.3k | draw record for each mode; the chest action commands produce equal inventories | after 8d3 |
+| 8d6 | **Crafting:** `NewCraftingUI.cs` (995), `CraftingUI.cs` (603), the crafting toggles in `DrawInventory`. Crafting is a command | 1,598 | 1.5k | recipe lists equal for 5 fixture inventories; the craft command gives vanilla's result | after 8d3 |
+
+### 8e. Cursor, tooltips, chat, NPC windows
+
+| | Scope | C# | Rust (est.) | Check (headless) | Order |
+|---|---|---|---|---|---|
+| 8e1 | **Cursor, mouse text, tooltips, hover:** `DrawCursor` (72), layers 33-40 (mouse text, instrument text, the carried item, mouse over, the interact icon), `DrawMouseOver` (120), `ItemTooltip` (91), `YouDied` (73). Mouse text colour: the 2026-12-08 decision | ~0.8k | 0.8k | draw record of the cursor scenes; tooltip lines equal for 20 fixture items | after 8d3 |
+| 8e2 | **Chat:** `Chat/` (867), `GameContent/UI/Chat/` (936), `GUIChatDraw` (19), layer 34 (player chat). Chat messages come from the network as text | 1,822 | 1.5k | chat tag parse of fixture strings gives vanilla's segments; the draw record of a chat scene | after 8b4 |
+| 8e3 | **NPC chat, signs, dresser, hair and clothes windows:** `NPCChatPanel` (286), `DrawNPCChatBubble` (28), layers 19, 21-23, `DrawHairWindow` (439), `DrawClothesWindow` (515). **Snapshot:** the NPC chat text key and choices | 1,300 | 1.3k | draw record per window; the choices equal vanilla's for 5 NPCs | after 8e2 |
+
+### 8f. Map
+
+| | Scope | C# | Rust (est.) | Check (headless) | Order |
+|---|---|---|---|---|---|
+| 8f1 | **Minimap and map layers:** `Minimap/` (329), layer 18 (map or minimap), `MapOverlayDrawContext` (238), `PingMapLayer` (62), `TeleportPylonsMapLayer` (121) | ~0.8k | 0.8k | draw record of the minimap at 3 zoom levels | after 8b2 |
+| 8f2 | **Full map:** `DrawMap` (829), `DrawMapFullscreenBackground` (152), the map icons (`DrawMapIcons_*`), `WorldMap` (298), `MapTile` (102), `MapUpdateQueue` (102) | ~1.6k | 1.6k | draw record of the full map at 3 zooms and 2 styles; icon positions equal | after 8f1 |
+| 8f3a | **Map data, part 1** (`Map/MapHelper.cs`, 4,073 lines, cut by method in 8a): tile colours and the map update | ~2.0k | 2k | the map tile colours of a fixture world equal vanilla's for every tile; the discovered-map rule (what is revealed) equal on a walk | after 8f2 |
+| 8f3b | **Map data, part 2** (the rest of `MapHelper.cs`): the map's save and load as the client sees it, and the per-player copy (see Decisions) | ~2.1k | 2k | as 8f3a; the copy round trip equal | after 8f3a |
+
+### 8g. Menus and screens
+
+Screens are `UIState` subclasses (26 files) and the main menu (`DrawMenu`). Each stop ports its screen and the element
+classes it uses. The element counts are the `wc -l` of `GameContent/UI/Elements` (9,366 in all), shared out by screen.
+
+| | Scope | C# | Rust (est.) | Check (headless) | Order |
+|---|---|---|---|---|---|
+| 8g1a | **Main menu, part 1:** `DrawMenu` for the first `menuMode` group (title, logo, the main buttons), `PreDrawMenu`/`PostDrawMenu`. The cut by `menuMode` value, chosen in 8a | ~1.8k | 1.8k | draw record of the title screen (equal calls); the `menuMode` routing equal over a scripted sequence | after 8b3b |
+| 8g1b | **Main menu, part 2:** the rest of `DrawMenu` (the other `menuMode` groups) | ~1.9k | 1.8k | as 8g1a | after 8g1a |
+| 8g2a | **Character select:** `UICharacterSelect` (311), `UICharacter`, `UICharacterListItem` (384), `UICharacterNameButton` (149), `UIClothStyleButton` (109), `UIHairStyleButton` (97), `UIDifficultyButton` (100), `UICharacter` (158) | ~1.3k | 1.3k | draw record per screen; list order and selection equal | after 8g1a |
+| 8g2b | **Character creation:** `UICharacterCreation` (2,386): the preview, the sliders, the styles, the random name | 2,386 | 2.0k | draw record per tab; the random name draws follow the rules of the 2026-12-09 presentation rows | after 8g2a |
+| 8g3a | **World select and load:** `UIWorldSelect` (349), `UIWorldLoad` (137), `UIWorldListItem` (538), `AWorldListItem` (201), `UIWorldCreationPreview` (133) | 1,358 | 1.4k | draw record; sort and filter results equal for 10 fixture world lists | after 8g1a |
+| 8g3b | **World creation:** `UIWorldCreation` (1,383), `UIWorldCreationAdvanced` (536), `UIWorldCreationAdvancedSecretSeedsList` (462). The **Create** action calls worldgen: until step 15 it goes through the C# host (decision) | 2,381 | 2.0k | draw record per tab; the seed and size options equal vanilla's | after 8g3a |
+| 8g4 | **Settings and controls (layout and state only):** `IngameOptions` (layer 14), `UIManageControls` (1,098), the keybinding items (486). Rebinding is step 9's; this stop ports the screens and their state | ~2.0k | 1.8k | draw record; the settings state round trip (save and load of the same values) | after 8g1a |
+| 8g4b | **Virtual keyboard and gamepad helper** (only if the user keeps them in 1.0, see Decisions): `UIVirtualKeyboard` (1,082), `UIGamepadHelper` (369) | 1,451 | 1.3k | draw record; key layout equal | after 8g4 (if kept) |
+| 8g5 | **Bestiary, part 1:** the grid, the filters and sorting (`UIBestiaryEntryGrid` 126, `UIBestiaryEntryButton` 171, `UIBestiaryEntryIcon` 73, `UIBestiaryFilteringOptionsGrid` 237, `UIBestiarySortingOptionsGrid` 123, `UIBestiaryNPCEntryPortrait` 66) | ~0.8k | 0.8k | draw record; the grid order for 3 filter sets equal | after 8b3b |
+| 8g6 | **Bestiary, part 2:** the info page (`UIBestiaryEntryInfoPage` 202, info lines 171 and 100, `ExtraBestiaryInfoPageInformation` 8) and the rest of the bestiary screen (about 2.2k in the `States/` and `Bestiary` files; the test screen `UIBestiaryTest` is not ported). **Snapshot or sync:** kill counts | ~2.4k | 2.0k | draw record of 10 entries; the unlocked info rows equal | after 8g5 |
+| 8g7a | **Emotes, part 1:** `EmoteBubble` (1,066: the in-world bubbles, layer 3 of the world) and `EmoteID` (314) | 1,380 | 1.4k | draw record of the bubbles for the emote ids; the frame and fade equal | after 8c1 |
+| 8g7b | **Emotes, part 2:** `UIEmotesMenu` (658), `EmotesGroupListItem` (98), `EmoteButton` (97), `GroupOptionButton` (290) | 1,143 | 1.2k | draw record; the group order equal | after 8g7a |
+| 8g8a | **Creative powers:** `UICreativePowersMenu` (605), `UICreativeInfiniteItemsDisplay` (606), `UICreativeItemGrid` (35), `UICreativeItemsInfiniteFilteringOptions` (136), `PowerStripUIElement` (44), `UICreativePowerButton` (7) | 1,433 | 1.4k | draw record; filter results equal for 5 filter sets | after 8g3a |
+| 8g8b | **Achievements screen** (menu only; the achievement data stays local, 15b): `UIAchievementsMenu` (223), `AchievementAdvisor` (239), `AchievementAdvisorCard` (40), `UIAchievementListItem` (279) | 781 | 0.8k | draw record; the list order equal | after 8g3a |
+| 8g9a | **Popups, notifications, tips, dust and anchors:** `InGamePopups` (305), `UIPopupText` (135), `UIPopupTextManager` (218), `UIDust` (296), `InGameNotificationsTracker` (108), `GameTipsDisplay` (196), `GameTipsProvider` (52), `WorldUIAnchor` (74) | 1,384 | 1.2k | draw record; popup positions and lifetimes equal over 600 ticks | after 8c1 |
+| 8g9b | **Boss bars and currency:** `BigProgressBar/` (20 files, 1,065), `CustomCurrencySystem` (272), `CustomCurrencyManager` (148), `CustomCurrencySingleCoin` (108) | 1,593 | 1.6k | draw record per boss bar on a fixture; the currency rules equal | after 8c2 |
+
+Not ported (proposed, see Decisions): Steam Workshop screens (`AWorkshopPublishInfoState` 829, `UIWorkshop*`, the
+publish and import lists and the indicators, about 2.0k), reports (`UIReportsPage` 253, `NetDiagnosticsUI` 190), resource
+packs (`UIResourcePack*` and its screens, about 0.6k), and the developer screens (`UIWorldGenDebug` 1,702,
+`UIBestiaryTest` 860, `UITextWrappingTest` 331, `UIDebugCommandsList` 165, `UIDebugLoadoutsList` 146, and their items
+276: about 3.5k). Together about 6k C# that the port leaves out.
+
+### 8h. Audio
+
+Vanilla's audio is in `Audio/` (3,433 lines) and in `Main.cs` (about 2,500 lines of music and ambience decisions).
+The mixer is new. The decisions are ported as vanilla makes them. The XACT readers are new (plan 66 decodes only the
+XNB sound effects).
+
+| | Scope | C# | Rust (est.) | Check | Order |
+|---|---|---|---|---|---|
+| 8h1 | **XACT readers** (new, `trs_assets` or a new `trs_audio_bank` module): `Sound Bank.xsb` (cues, sound refs, variations, volume, pitch, limits), `Wave Bank.xwb` (streamed by offset, from the 496 MB file; PCM and MS-ADPCM), `TerrariaMusic.xgs` (categories). No vanilla code in this repo: FNA's XACT is the reference | 0 | 1.2k | every cue of the bank decodes; sample count, rate and loop points equal FNA's (dumped headless with `SDL_AUDIODRIVER=dummy`) for all cues; the ADPCM decode equal bit for bit to the reference decoder | after 8a |
+| 8h2 | **Mixer** (new crate `trs_audio`): 64 voices, linear-interpolated pitch, equal-power pan, quietest-voice stealing, `(sound, tick)` dedupe, soft clip; SDL3 stream callback in 512-frame blocks; no allocation, locks or I/O in the mix loop. The distance falloff is not here: vanilla's volume rule (8h4) computes the volume and the mixer plays it | 0 | 1.5k | unit tests against a reference mixer (float tolerance); stealing order; an allocation counter test in the mix; a dummy-driver soak with 0 underruns | after 8a |
+| 8h3 | **Sound engine and styles:** `SoundEngine` (231), `ActiveSound` (166), `SoundPlayer` (158), `SoundStyle` (46), `LegacySoundStyle` (115), `CustomSoundStyle` (34), `SoundType` (8), `SoundPlayOverrides` (6), `SoundInstanceGarbageCollector` (35), `VampireSizzleTracker` (20), `ProjectileAudioTracker` (28) | 847 | 0.8k | the decision log (style, instance limit, volume, pitch, pan) equal to vanilla's from 8a's trace over the scripted runs | after 8h2 |
+| 8h4a | **Legacy sound player, part 1:** the first cut of `LegacySoundPlayer.cs` (1,477 lines, cut by method in 8a): the volume, pan and pitch rules | ~0.9k | 0.9k | the decision log as 8h3, for the first half of the call sites | after 8h3 |
+| 8h4b | **Legacy sound player, part 2:** the rest of `LegacySoundPlayer.cs` and `LegacyAudioSystem` (392) | ~1.0k | 1.0k | as 8h4a, every call site of the census | after 8h4a |
+| 8h5 | **Music, part 1:** `Main.UpdateAudio` (616), `MusicCueHolder` (142), `CueAudioTrack` (68), `IAudioTrack` (27), `IAudioSystem` (44), `DisabledAudioSystem` (85) | ~0.98k | 1.0k | per tick: the current cue, the new cue and the fade equal vanilla's trace over the scripted runs | after 8h4b |
+| 8h6 | **Music, part 2:** `UpdateAudio_DecideOnTOWMusic` (548), `UpdateAudio_DecideOnNewMusic` (823), `UpdateWindyDayState` (~480). The music selection rules: biomes, events, bosses, time, music box items | ~1.85k | 1.8k | the music choice per tick over a scene set (biomes, events, bosses, day and night, the music box) equal vanilla's; any random choice compared as a spread | after 8h5 |
+| 8h7 | **Custom music and sound files** (only if the user keeps them in 1.0, see Decisions): `ASoundEffectBasedAudioTrack` (128), `OGGAudioTrack` (82), `MP3AudioTrack` (48), `WAVAudioTrack` (90) | 348 | 0.5k | a fixture file of each kind plays the same length and the same decision | after 8h6 (if kept) |
+| 8h8 | **Ambience and client wiring:** `Main.Ambience()` (45), `AmbienceServer` (267; its random draws use the client's own streams, the 2026-12-09 row), the SDL3 output device, the volume and mute settings (vanilla's focus-loss rule in `Main`), the client flag `TRS_AUDIO=1` | ~0.3k | 0.8k | the ambient sound decisions per tick equal vanilla's over the scripted runs; the device opens on the dummy driver; 0 underruns in a soak | after 8h6 |
+
+### 8i. Close-out
+
+| | Scope | C# | Rust (est.) | Check | Order |
+|---|---|---|---|---|---|
+| 8i | **Close-out:** the registries (the UI layer table, the screen registry, the sound and music ID registries, the UI command list), the egui debug overlay (a new dependency, if the user agrees), the parity checklist ticked or with reasons, the play-test script for the quiet machine, the Handoff to step 9 | — | 1.5k | registry lists equal vanilla's generated tables; the overlay draws in an offscreen run; the checklist complete | last |
+
+**Totals (estimates):** about 60-65k lines of Rust in all (UI about 55k, audio about 11k), from about 64k lines of
+vanilla C# in scope. That is a bigger step than step 7 (each of 7d and 7e was estimated at 10-13k). The number of stops
+is about 50. The stops that are not needed for 1.0 (8g4b, 8h7) are marked.
+
+## Mod-readiness (§10)
+
+- **UI layers as a table, not one function (rule 4):** the 43 vanilla layers become a named, ordered layer table
+  (8b2, 8c1), each entry with pre, post and replace hooks. Mods insert and remove entries; `DrawInterface` runs the table.
+- **Screens as a registry:** the `menuMode` switch in `DrawMenu` and the `UIState` screens are reached through a
+  registry keyed by name (8g1a-8g9b, closed in 8i). Nothing else refers to a screen by its index.
+- **Sound and music by name (rules 1 and 2):** `SoundID` (506 styles) and `MusicID` (105) are content tables. The
+  registry is sized from the content (no compile-time count), as the `*.Sets` tables of §10 rule 1.
+- **Music selection is a dispatch point (rule 3):** each rule of `UpdateAudio_DecideOn*` is a registered entry, so a mod
+  can add a biome or a boss music rule without editing `Main`.
+- **UI actions as input commands (§3, rule 6):** every action that changes the simulation (moves, crafting, chests,
+  shops, sorting, emotes that spawn, chat sends) is a named command. A mod can add a command with its own handler.
+- **Extension slots (rule 5):** none of the UI records needs one (they are client state). The sound instance record
+  gets one (8h3).
+- **Subsystems stay separate (rule 4):** the UI, the map, chat, the audio mixer, the music decisions and the ambience
+  each have their own entry point. The mixer does not know the decisions; the decisions do not know the mixer.
+
+## Expected engine-design differences (to announce when they happen)
+
+- **Sound timing (already announced, `VALIDATION_RULES.md` 2026-12-03):** sounds play at the end of the tick, not in the
+  middle of the update. Added by 8h: the mixer's block is 512 frames (about 10.7 ms at 48 kHz), plus the device buffer.
+  XACT's latency is a different number. A player may notice a few tens of milliseconds on a sound that is triggered by
+  a fast event. Announce in the reply that closes 8h2 and 8h8.
+- **Voice limit (new, 8h2):** 64 voices. Vanilla's XACT instance limits decide what plays when many sounds are active
+  (`SoundStyle` limits, `ActiveSound`). The decisions are ported, so the same sound is asked for, but when more than 64
+  voices are active the mixer steals the quietest one. This can change which sound is heard in a crowded fight. Announce
+  it in 8h2 with the number of voices recorded.
+- **Pitch and resampling (new, 8h2):** linear interpolation in the mixer, not XACT's resampler. Audible only as a small
+  difference in the pitch of pitch-shifted sounds. Announce in 8h2.
+- **UI text and sampling (8b1):** if the sprite layer samples the font pages with a different filter than vanilla's
+  `SpriteBatch` state (point or linear, measured in 8a), text edges can differ by a pixel. Keep vanilla's filter; announce
+  any difference that cannot be removed.
+- **Random draws in the UI (2026-12-03 and 2026-12-08 rows):** vanilla's UI draws `Main.rand` in a few presentation
+  places (the coin slot animation, dust in the UI, the character creation's random name, the popup text). Each uses the
+  client's own stream, announced with a `VALIDATION_RULES.md` row in the stop that ports it.
+
+## Risks
+
+1. **Scope (the biggest risk).** About 60-65k lines of Rust in one step, about 50 stops. Plan 69 was already one of the
+   biggest steps. Mitigation: the stops are small and each ends in a stopping point; the Decisions below cut what is not
+   needed for 1.0.
+2. **Snapshot fields for the inventory and chests (8d1, 8d5).** Inventory, chest contents and the NPC chat are not in the
+   snapshot. Each needs a version bump and a sweep. The player module is paused (memory, 2026-11-28): the inventory fields
+   come from the player module's state, and that must be checked first in 8d1.
+3. **Draw recorder coverage (8a).** About 600 draw and text call sites, some through helpers (`Utils` string draws,
+   `ChatManager`, the `UIElement` draw). A missed helper means a blind spot. Mitigation: the census in 8a lists every call
+   site, and the recorder's count is compared with the grep count.
+4. **Text metrics (8b4).** Vanilla lays text out with ReLogic's `DynamicSpriteFont` (plan 66 ported the layout). CJK
+   pages are about 160 per font. A small metric error breaks every wrapped line. The check covers the CJK sample.
+5. **Audio source (8h1).** The XACT files are read from a 496 MB wave bank. The reader must stream from disk, not load
+   the whole file. The bank format is only checked against FNA's decode, which is the reference on this machine.
+6. **Mixer and the voice limit (8h2).** A 64-voice mixer and vanilla's XACT instance rules differ in a crowded fight.
+   The decision trace shows the same requests, but not the same audible result. The soak test shows underruns, not
+   audibility.
+7. **Map data (8f3).** The discovered map is per player and is saved as a file. How it reaches a client is a network
+   decision (see Decisions). Until it is decided, the map screen shows the client's own map only.
+8. **Creation screens and worldgen (8g3b).** Creating a world needs worldgen, which is step 15. Until then the Create
+   action calls the C# host, which is not the end state (15b).
+9. **Parity without the on-screen check.** Every data check passes and the screen still looks different (a font filter, a
+   blend, a 1-px offset). The on-screen comparison waits for the quiet machine. The play test is the gate.
+
+## Decisions for the user
+
+These are not decided. Each stop that depends on one says so. The default in brackets is what the plan does until the
+user answers.
+
+1. **Developer screens** (about 3.5k C#: world generation debug, bestiary test, text wrapping test, debug commands and
+   loadouts). [Not ported.]
+2. **Steam Workshop, reports and resource packs** (about 2.6k C#). Not ported, as the memory says for Steam and social
+   features (15b). [Not ported.]
+3. **Virtual keyboard and gamepad helper** (1,451 C#, stop 8g4b). They matter for controllers and the Steam Deck. [Ported
+   only if the user says so.]
+4. **Languages in 1.0.** Vanilla has 14 languages and CJK fonts with about 160 pages each. [English first; the other
+   tables after 8b5, when the user names them.]
+5. **Custom music and sound files** (OGG, MP3, WAV: 348 C#, stop 8h7). They belong to the mod-readiness path (step 14)?
+   [Not in 1.0 unless the user keeps them.]
+6. **The discovered map** (8f3): sent by the server in chunks as a network message, or kept as a client copy saved on
+   the client? [Server message, chunked; decided in 8f3a.]
+7. **Shop contents** (8d5): sent in the snapshot, or derived on the client from the shop rules? [Derived, as vanilla
+   computes them.]
+8. **Egui debug overlay** (8i): add the egui crate for the overlay now? [Yes, in 8i, the only use of egui.]
+9. **Mixer parameters:** 64 voices and 512-frame blocks are §8's numbers. Keep them, or set the voices and the block size
+   after 8h2's measurements? [Keep §8's numbers; measure in 8h2.]
+10. **Creation and worldgen:** the **Create** action goes through the C# host until step 15. Is that acceptable for the
+    play test on the quiet machine? [Yes.]
+11. **Achievements** (local, 15b): the screen is ported (8g8b), the data is not synced. Confirm.
+12. **Play test:** the on-screen checks wait for the quiet machine. The play-test script is written in 8i. [When the user says so.]
+
+## Handoff
+
+Nothing is started. This plan is the first deliverable of step 8. Stop 8a runs when the user says so, and then one stop
+at a time, with a stop and a question after each.
