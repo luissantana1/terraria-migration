@@ -173,7 +173,7 @@ impl MouseTextPulse {
 
 /// The types [`boss_draw`] draws.
 pub fn covers(npc_type: i32) -> bool {
-    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399 | 491 | 549 | 246 | 247 | 248 | 249 | 325 | 327 | 594 | 696 | 548 | 681 | 422 | 493 | 507 | 517)
+    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399 | 491 | 549 | 246 | 247 | 248 | 249 | 325 | 327 | 594 | 696 | 657 | 548 | 681 | 422 | 493 | 507 | 517)
 }
 
 /// The sheets [`boss_draw`] reads for the type (asset names), for the caller to load.
@@ -214,6 +214,7 @@ pub fn textures_of(npc_type: i32) -> &'static [&'static str] {
         246 => &["Images/GolemLights1", "Images/GolemLights2", "Images/Extra_107"],
         247 | 248 => &["Images/Chain21"],
         249 => &["Images/GolemLights1", "Images/Extra_106", "Images/Extra_107"],
+        657 => &["Images/Extra_185", "Images/Extra_186", "Images/Extra_177"],
         548 => &["Images/Glow_239", "Images/Extra_89"],
         681 => &["Images/Extra_250"],
         422 => &["Images/Glow_149"],
@@ -400,6 +401,105 @@ pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCt
             if let Some((extra, _)) = (ctx.named)("Images/Extra_250") {
                 let p = body_place(n, tex_size, half);
                 out.push(sprite(extra, src_of(n), p, get_alpha(n, npc_color), n.rotation, half, n.scale, flip));
+            }
+        }
+        // Main.cs 23909-24070 and 22710-22735: Queen Slime. The wings (`Extra[185]`, once at half life), the crown (`Extra[186]`,
+        // nudged by the frame), the dash trail (eight afterimages while `ai[0] == 4` and airborne), the body (`GetAlpha`) from the
+        // bottom and the gem (`Extra[177]`). The `QueenSlime` misc pass the body and the trail draw with is the 7g4 misc passes' (the
+        // record carries no shader for it).
+        657 => {
+            let frames = frame_count(t).max(1);
+            let bottom = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32];
+            let center = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
+            let top = [bottom[0], n.position[1]];
+            let flip_c = !flip;
+            let idx = if n.frame[3] != 0 { n.frame[1] / n.frame[3] } else { 0 };
+            let fw = tex_size.0 / 2;
+            let fh = tex_size.1 / 16;
+            let rect = [((idx / frames) * fw) as f32, ((idx % frames) * fh + 2) as f32, fw as f32, (fh - 4) as f32];
+            let origin = [rect[2] * 0.5f32, rect[3] * 1f32];
+            let rotate = |p: [f32; 2]| -> [f32; 2] {
+                if n.rotation == 0f32 {
+                    return p;
+                }
+                let (c, sn) = ((n.rotation as f64).cos() as f32, (n.rotation as f64).sin() as f32);
+                let d = [p[0] - bottom[0], p[1] - bottom[1]];
+                [bottom[0] + (d[0] * c - d[1] * sn), bottom[1] + (d[0] * sn + d[1] * c)]
+            };
+            let color19 = clerp(WHITE, npc_color, 0.5f32);
+            let nudge = |i: i32, crown: bool| -> f32 {
+                let mut v = 0f32;
+                match i {
+                    1 => v -= 10f32,
+                    3 | 5 => v += 10f32,
+                    6 => {
+                        if crown {
+                            v -= 10f32
+                        } else {
+                            v += 10f32
+                        }
+                    }
+                    4 | 12 | 13 | 14 | 15 => v += 18f32,
+                    7 | 8 => v -= 14f32,
+                    9 => v -= 16f32,
+                    10 => v -= 18f32,
+                    11 => v += 20f32,
+                    20 => v -= 14f32,
+                    21 | 23 => v -= 18f32,
+                    22 => v -= 22f32,
+                    _ => {}
+                }
+                v
+            };
+            if ctx.life.0 <= ctx.life.1 / 2 {
+                if let Some((wing, ws)) = (ctx.named)("Images/Extra_185") {
+                    let wh = ws.1 / 4;
+                    let row = (n.local_ai[3] as i32) / 6;
+                    let wr = [0f32, (row * wh) as f32, ws.0 as f32, wh as f32];
+                    for i in 0..2 {
+                        let (x, mut num, eff) = if i == 1 { (0f32, 0f32, true) } else { (1f32, 0f32, false) };
+                        if i == 1 {
+                            num = 0f32 - num + 2f32;
+                        }
+                        let o = [wr[2] * x, wr[3] * 0.5f32];
+                        let mut v = rotate([center[0] + num, center[1]]);
+                        v = [v[0] - n.screen[0], v[1] - n.screen[1]];
+                        let mut num2 = n.velocity[1].clamp(-6f32, 6f32) * -0.1f32;
+                        if i == 0 {
+                            num2 *= -1f32;
+                        }
+                        out.push(sprite(wing, wr, v, color19, n.rotation + num2, o, 0.8f32, eff));
+                    }
+                }
+            }
+            let mut position11 = [bottom[0] - n.screen[0], bottom[1] - n.screen[1] + 2f32];
+            if let Some((crown, cs)) = (ctx.named)("Images/Extra_186") {
+                let cr = full(cs);
+                let mut v = [center[0], center[1] + nudge(idx, true)];
+                v = rotate(v);
+                v = [v[0] - n.screen[0], v[1] - n.screen[1]];
+                // The trail is drawn before the crown, in vanilla's order.
+                if n.ai0 == 4f32 && n.velocity[1] != 0f32 {
+                    let k = if n.ai2 == 1f32 { 6f32 } else { 1f32 };
+                    for i in (0..8usize).rev() {
+                        let num104 = 1f32 - i as f32 / 8f32;
+                        let old = ctx.trail.get(i).copied().unwrap_or([0f32, 0f32]);
+                        let mut p = [old[0] + n.width as f32 * 0.5f32, old[1] + n.height as f32];
+                        let lerp = [p[0] + (bottom[0] - p[0]) * 0.75f32, p[1] + (bottom[1] - p[1]) * 0.75f32];
+                        p = [p[0] - (bottom[0] - lerp[0]) * k, p[1] - (bottom[1] - lerp[1]) * k];
+                        p = [p[0] - n.screen[0], p[1] - n.screen[1]];
+                        out.push(sprite(tex, rect, p, cmul(color19, num104), n.rotation, origin, n.scale, flip_c));
+                    }
+                }
+                out.push(sprite(crown, cr, v, color19, n.rotation, [cr[2] * 0.5f32, cr[3] * 0.5f32], 1f32, flip_c));
+            }
+            out.push(sprite(tex, rect, position11, get_alpha(n, color19), n.rotation, origin, n.scale, flip_c));
+            if let Some((gem, gs)) = (ctx.named)("Images/Extra_177") {
+                let gr = full(gs);
+                position11 = [center[0], top[1] - gr[3] + 44f32 + nudge(idx, false)];
+                position11 = rotate(position11);
+                position11 = [position11[0] - n.screen[0], position11[1] - n.screen[1]];
+                out.push(sprite(gem, gr, position11, color19, n.rotation, [gr[2] * 0.5f32, gr[3] * 0.5f32], 1f32, flip_c));
             }
         }
         // Main.cs 26709: 488 draws nothing.
