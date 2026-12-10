@@ -627,6 +627,25 @@ impl FilterScene {
         v.target = center;
     }
 
+    /// A lunar pillar's draw sets its filter's intensity and progress (`Main.cs` 24541-24593): `strength` is
+    /// `NPC.ShieldStrengthTower*`, `ai3` the pillar's `ai[3]`. Shielded: `1 + num` (the pulse right after the shield rises), no progress;
+    /// unshielded with `ai[3] > 0` (the shield breaking): `min(5, 15 * ai3 / 120) + 1` and progress `ai3 / 120`; else 0 and 0.
+    pub fn pillar_shield(&mut self, key: &str, strength: i32, ai3: f32) {
+        let (intensity, progress) = if strength > 0 {
+            let num319 = if ai3 > 0.0 && ai3 <= 30.0 { 1f32 - ai3 / 30f32 } else { 0f32 };
+            (1f32 + num319, 0f32)
+        } else if ai3 > 0.0 {
+            let num320 = ai3 / 120f32;
+            ((5f32).min(15f32 * num320) + 1f32, num320)
+        } else {
+            (0f32, 0f32)
+        };
+        if let Some(s) = self.shader_mut(key) {
+            s.intensity = intensity;
+            s.progress = progress;
+        }
+    }
+
     /// The Eternia crystal's win flash (`Main.cs` 24310-24320, while its `ai[1] == 2`): `CrystalWin` on at the crystal's centre,
     /// its progress from `ai[0]` after the first tick.
     pub fn crystal_win(&mut self, ai0: f32, center: V2) {

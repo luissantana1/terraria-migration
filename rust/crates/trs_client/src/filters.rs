@@ -6,13 +6,15 @@
 //! index, its registers from `screen_draw::block`, the tint `Main.ColorOfTheSkies`. Stand-ins (listed, plan 69 "7g5 status
 //! (final)"): the tick clock is the client's 60 a second like the background layer's; the scene metrics (zones, towers, monoliths,
 //! graveyard), the perspective player's flags and the wind are the quiet defaults (nothing the view does not carry is invented); the
-//! filters' images (`Images/Misc/noise` and the others) are not bound (the 1x1 white stand-in), so the noise filters (HeatDistortion,
-//! WaterDistortion, Sepia, Sandstorm, Blizzard, Noir) draw without their noise until the images are added.
+//! filters' images (`Images/Misc/noise`, `DSTNoise`, `NoirNoise`) are loaded as misc images and bound to sampler 1.
 
+use std::collections::HashMap;
 use std::time::Duration;
 use trs_present::filter_state::{FilterInputs, FilterScene, SceneKeep};
 use trs_present::screen_draw::{block, ScreenParams};
-use trs_render::{screen_pass_index, Blend, MiscSampler, ScreenDraw};
+use trs_render::{screen_pass_index, Blend, MiscImageId, MiscSampler, Renderer, ScreenDraw};
+
+use crate::content::Content;
 
 use crate::world_view::WorldView;
 
@@ -30,6 +32,8 @@ pub struct FilterLayer {
     accumulator: f64,
     /// The ticks run (the first tick skips the fades, as `SceneState.Reset` does).
     ticks: u64,
+    /// The filters' images (`UseImage`) by name: the id and the size, loaded by [`Self::prepare`].
+    images: HashMap<String, (MiscImageId, (i32, i32))>,
 }
 
 impl FilterLayer {
@@ -37,8 +41,21 @@ impl FilterLayer {
         if !enabled() {
             return None;
         }
-        eprintln!("[client] screen filters on (TRS_FILTERS=1): the registry's 27 filters and 2 overlays, quiet scene metrics, no filter images");
-        Some(FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0 })
+        eprintln!("[client] screen filters on (TRS_FILTERS=1): the registry's 27 filters and 2 overlays, quiet scene metrics");
+        Some(FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new() })
+    }
+
+    /// Loads the images the visible filters use (`Images/Misc/noise` and the others), once each.
+    pub fn prepare(&mut self, content: &mut Content, renderer: &mut dyn Renderer) {
+        let wanted: Vec<String> = self.scene.filters.iter().filter(|f| f.is_visible()).flat_map(|f| f.shader.images.iter().flatten().cloned()).collect();
+        for name in wanted {
+            if self.images.contains_key(&name) {
+                continue;
+            }
+            if let Some(img) = content.misc_image(&name, renderer) {
+                self.images.insert(name, img);
+            }
+        }
     }
 
     /// The inputs of this tick: what the view carries; the rest quiet (see the module notes).
@@ -137,6 +154,20 @@ impl FilterLayer {
             let f = &self.scene.filters[i];
             let Some(pass) = screen_pass_index(&f.shader.pass) else { continue };
             let s = &f.shader;
+            // `UseImage`: sampler 1 (the filters here bind one image), sized `Width x Height * scale`; a power-of-two image wraps,
+            // the others clamp (`ScreenShaderData.Apply`).
+            let mut image_size = [[px.0 as f32, px.1 as f32], [1.0, 1.0], [1.0, 1.0], [1.0, 1.0]];
+            let mut images = [None, None, None];
+            let mut sampler = MiscSampler::LinearWrap;
+            if let Some(name) = &s.images[0] {
+                if let Some(&(id, (w, h))) = self.images.get(name) {
+                    images[0] = Some(id);
+                    image_size[1] = [w as f32 * s.image_scale[0], h as f32 * s.image_scale[1]];
+                    if !((w as u32).is_power_of_two() && (h as u32).is_power_of_two()) {
+                        sampler = MiscSampler::LinearClamp;
+                    }
+                }
+            }
             let params = ScreenParams {
                 color: s.color,
                 secondary_color: s.secondary,
@@ -149,7 +180,7 @@ impl FilterLayer {
                 target_position: s.target,
                 scene_offset: [0.0, 0.0],
                 image_offset: s.image_offset,
-                image_size: [[px.0 as f32, px.1 as f32], [1.0, 1.0], [1.0, 1.0], [1.0, 1.0]],
+                image_size,
                 direction: s.direction,
                 scene_size: [px.0 as f32, px.1 as f32],
                 time,
@@ -162,9 +193,9 @@ impl FilterLayer {
                 block: b,
                 blend: Blend::Alpha,
                 tint: [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0, c[3] as f32 / 255.0],
-                images: [None, None, None],
+                images,
                 scene_sampler: MiscSampler::LinearClamp,
-                image_sampler: MiscSampler::LinearWrap,
+                image_sampler: sampler,
             });
         }
         out

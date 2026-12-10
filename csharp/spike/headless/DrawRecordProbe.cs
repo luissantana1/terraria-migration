@@ -731,7 +731,7 @@ internal sealed class DrawProbeGame : Main
 		var applyVisuals = typeof(SceneState).GetMethod("ApplyVisuals", BindingFlags.NonPublic | BindingFlags.Instance);
 		// Plan 69, 7g5: states past nStates add the event-driven filters (ev 1 MoonLordShake, 2 CrystalDestruction, 3 CrystalWin: the
 		// activation snippets of Main.Update, Projectile.cs 37016 and Main.cs 24310, run each tick).
-		int nEvents = EnvInt("FILTER_EVENTS", 3);
+		int nEvents = EnvInt("FILTER_EVENTS", 4);
 		for (int sn = 0; sn < nStates + nEvents; sn++)
 		{
 			int evKind = sn >= nStates ? sn - nStates + 1 : 0;
@@ -849,6 +849,26 @@ internal sealed class DrawProbeGame : Main
 						if (!fsc["CrystalWin"].IsActive()) fsc.Activate("CrystalWin", center);
 						else fsc["CrystalWin"].GetShader().UseProgress(progress);
 						fsc["CrystalWin"].GetShader().UseTargetPosition(center);
+					}
+					if (evKind == 4)
+					{
+						// The pillar's draw (Main.cs 24541-24593): the shield strength 0..max over ticks 0-59, then ai[3] 1..120 with no shield, then quiet.
+						if (k == 0) fsc.Activate("Vortex", center);
+						int strength = k < 60 ? (k < 20 ? 0 : (k * 7) % 150 + 1) : 0;
+						float ai3 = k >= 60 && k < 120 ? (float)(k - 59) : (k < 30 && k >= 10 ? (float)(k - 9) : 0f);
+						float num318 = (float)strength / (float)NPC.ShieldStrengthTowerMax;
+						if (strength > 0)
+						{
+							float num319 = 0f;
+							if (ai3 > 0f && ai3 <= 30f) num319 = 1f - ai3 / 30f;
+							fsc["Vortex"].GetShader().UseIntensity(1f + num319).UseProgress(0f);
+						}
+						else if (ai3 > 0f)
+						{
+							float num320 = ai3 / 120f;
+							fsc["Vortex"].GetShader().UseIntensity(Math.Min(5f, 15f * num320) + 1f).UseProgress(num320);
+						}
+						else fsc["Vortex"].GetShader().UseIntensity(0f).UseProgress(0f);
 					}
 					Terraria.Graphics.Effects.Filters.Scene.Update(gameTime);
 					Terraria.Graphics.Effects.Overlays.Scene.Update(gameTime);

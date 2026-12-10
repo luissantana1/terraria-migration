@@ -356,8 +356,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             None => [0.10, 0.14, 0.22, 1.0],
         };
         let misc_draws: Vec<trs_render::MiscDraw> = proj_misc.iter().map(|m| m.draw()).collect();
-        let screen_draws: Vec<trs_render::ScreenDraw> = match (&filters, &world) {
-            (Some(f), Some(v)) => f.draws(v, (dw, dh), 0.0),
+        let screen_draws: Vec<trs_render::ScreenDraw> = match (&mut filters, &world) {
+            (Some(f), Some(v)) => {
+                f.prepare(&mut content, &mut renderer);
+                f.draws(v, (dw, dh), 0.0)
+            }
             _ => Vec::new(),
         };
         let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites, misc: &misc_draws, screen: &screen_draws })?;

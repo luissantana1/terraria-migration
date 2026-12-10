@@ -156,6 +156,15 @@ fn run_state(label: &str, m: &BTreeMap<String, String>, dt: f32, ticks: usize, k
             }
             2 => scene.crystal_destruction(t as f32, w.center),
             3 if t < 120 => scene.crystal_win((t * 4) as f32, w.center),
+            4 => {
+                if t == 0 {
+                    let _ = scene.activate("Vortex", w.center);
+                }
+                let strength = if t < 60 { if t < 20 { 0 } else { (t as i32 * 7) % 150 + 1 } } else { 0 };
+                let ai3 = if (60..120).contains(&t) { (t as i32 - 59) as f32 } else if (10..30).contains(&t) { (t as i32 - 9) as f32 } else { 0f32 };
+                scene.pillar_shield("Vortex", strength, ai3);
+            }
+
             _ => {}
         }
         w.shimmer_alpha_for_filters = keep.shimmer_alpha;
