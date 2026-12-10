@@ -8022,3 +8022,90 @@ unknown opcode, table, relative operand or unread-temp stops the run.
   scalar-flag ops broadcast input 0's first component; `rsq` takes `|x|`, `log` takes `|x|` (0 gives 0), `exp` is `2^x`.
 - **Not bodies left unnamed:** none. No names were invented.
 - **Next:** slice b's CPU reference (the expressions above, in double then float, as the pass inputs), then c to i.
+
+## 7g3 c-d status (2026-12-10)
+
+Slices c (CPU reference, generator) and d (renderer side) of the 40 armour dye passes. Slice e (the sampler-1 images)
+and the coin/disco dyes 1980 and 1985 are not in this slice.
+
+- c: `trs_present::shader_ref` gained the ps_2_0 ops the dye bodies use (dp3, dp4, dp2add, lrp, rsq, sincos, frc, abs, cmp,
+  rcp, `_sat`); `trs_present::dye_preshader` evaluates the D3DX preshaders (FXLC tables 1, 2, 4, 7); `tools/gen-dye-glsl.py`
+  writes `trs_present::dye_program` (DYE_PASSES, MAX_DYE_REGISTER = 15 uniform registers, MAX_DYE_DEF_REGISTER = 20 literal
+  registers) and `rust/crates/trs_render_vk/shaders/dye/pNN.frag`. The preshader fixture (850 values over 5 parameter sets
+  of the 40 passes) is reproduced bitwise by the Rust evaluator (commit 0b95938).
+- d: `ShaderId::dye(i)` = 46..85 (pinned by a test). The block of 16 constant float4s travels with the sprite
+  (`Sprite::dye`, 256 bytes; per-frame storage buffer of 4096 blocks). Instance layout stays 160 bytes: the block index is
+  `page.w`, read by the dye passes as `v_params_b.z` (a new vertex output would be unconsumed by the plain fragments and
+  the validation layer reports it). A dye sprite without its block is not drawn (`sprites_no_pass`).
+  Flag-off world snapshot byte-identical to `reports/tmp-7c/ws/base.png`. Commit 8ee2b04.
+
+### 7g3 e-prep: device check tolerance (written before the first run)
+
+`rust/crates/trs_render_vk/tests/dye_gpu.rs` (TRS_REQUIRE_GPU=1). Per pass: the table dyes of that pass (up to two, from
+`dye_table::ARMOR_DYES`), each with colour v0 white and a translucent colour; the body's output is read back and compared
+with `trs_present::dye_draw::run_dye` (the CPU pass with the same block). Sampler 0 is the varied 16 x 12 texture with alpha
+below 255 in places; sampler 1 is a 1x1 white stand-in (the 10 UseImage bodies are checked against that texel only).
+The output is not multiplied by a tint (the body's v0 is the colour).
+
+Tolerance: one 8-bit step per channel (as the TileShader and HorizonClouds checks). A pixel beyond one step fails.
+Sin and cos are exact on the CPU; the GPU's sin/cos may differ by one step.
+
+Controls (must be caught, i.e. differ beyond one step from the reference):
+- the sprite colour changed (v0 altered, reference kept);
+- the texture alpha forced to 255 (reference kept);
+- the block's constant registers zeroed (reference kept).
+
+Counts to report: passes, sprites, pixels, exact, within one step, beyond one step, worst step, per control, and
+sprites_no_pass (must be 0).
+
+### 7g3 d device check: result (2026-12-10), FAILS the pre-written tolerance
+
+Run: `TRS_REQUIRE_GPU=1 cargo test --release -p trs_render_vk --test dye_gpu -- --nocapture`.
+`dye GPU check: passes 40, sprites 106, pixels 20352, exact 17756, within one 8-bit step 2418, beyond one step 178, worst step 196: FAIL`.
+Beyond one step, by pass: ArmorFlow 24, ArmorMirage 58, ArmorPhase 46, ArmorReflective 50 (the other 36 passes are within
+one step). The controls (colour altered, alpha forced, block zeroed) did not run: the main assertion stops first.
+
+What the device check found and changed on the way (all uncommitted, see the diff):
+- The first run gave 6805 pixels beyond one step. The dye bodies read `t0` in arithmetic (vanilla's sprite-local texcoord),
+  and the renderer passed the atlas-space coordinate. Fixed with `shaders/sprite_dye.vert` (dye passes only): `v_params_b.xy`
+  = the local texcoord, `.z` = the block index, `v_atlas` = the sprite's atlas origin and size, `v_atlas_clamp` = the first and
+  last texel centres. `sprite.vert` is back to its pre-d content (the `v_params_b.z` hack is gone). Result 3889.
+- A body that samples at a computed coordinate clamps to the sprite's own texels (not the shared atlas's neighbours): 178.
+- The residual 178 are texel-boundary ties in the four passes that sample several times at computed coordinates. Example:
+  ArmorFlow, pixel (0, 2), the first sample at local v = 1/3 (texel y 4.0 exactly): the CPU floors to texel 4, the device's
+  f32 atlas-space rounding reads texel 3. Biasing the CPU index down by 1e-3 makes it worse (1052), so the device's tie
+  rounding is not one-sided; matching it would mean emulating the device's f32 atlas arithmetic in the reference.
+
+Open decision for the user (not taken here; the tolerance is not changed): (a) emulate the device's f32 atlas rounding in
+the reference (a tie-exact check), or (b) accept a documented exception for texel-boundary ties in these four passes, with
+the count recorded, or (c) sample nearest with a texel-centre offset rule chosen to match vanilla's own rounding (needs a
+vanilla reference of the tie rule).
+
+Not measured in this step: `size_of::<Sprite>()` before and after; the maximum register count is still MAX_DYE_REGISTER 15.
+Gates run on the working tree: trs_render and trs_render_vk tests pass except dye_gpu (horizon 1, light 1, smoke 9, tile 3);
+flag-off world snapshot byte-identical to reports/tmp-7c/ws/base.png. Nothing from this result is committed: the working tree
+holds the fix and the failing test, so HEAD stays at 8ee2b04 for slice d.
+
+## 7g3 d fix status (2026-12-10)
+
+The residual of the device check is gone: `dye GPU check: passes 40, sprites 106, pixels 20352, exact 17929, within one 8-bit
+step 2423, beyond one step 0, worst step 1: PASS` (was 178 beyond one step, in ArmorFlow, ArmorMirage, ArmorPhase and
+ArmorReflective). The tolerance (one 8-bit step) is unchanged; no tie exception, no clamp or bias.
+
+Approach (option a): `tests/dye_gpu.rs` `Exact` now replays the device's f32 operations in the same order as `sprite_dye.vert` and
+`dye/pNN.frag`: the atlas origin and size (`src / PAGE_SIZE`), `origin + c * size`, the clamp to the sprite's own texel centres
+(`clamp(x, lo, hi)`), and the nearest texel `floor(uv * PAGE_SIZE)`. The page is a power of two, so those scalings are exact; the
+rounding is in the sum and the product. The texture's atlas position comes from the new `VulkanRenderer::texture_atlas_origin`.
+The controls ran after the main check: colour altered 16688 pixels beyond one step, texture alpha forced 19666, block zeroed
+15730 (all caught).
+
+Commits: code `1d9eabf` (explicit paths: the dye `.frag` files, `sprite.vert`, `sprite_dye.vert`, `trs_render_vk/src/lib.rs`,
+`tests/dye_gpu.rs`, `tools/gen-dye-glsl.py`); this status is a second commit, since the gate results are only known after the code
+commit.
+
+Gates (run with `TRS_TILE_ASM=$HOME/.cache/xnb-shaders/work-7g1b/TileShader.asm TRS_SHADER_ASM=$HOME/.cache/xnb-shaders/work-7g1b/PixelShader.asm TRS_REQUIRE_GPU=1`;
+the horizon and tile device tests refuse to run without those two paths):
+- `cargo test --release -q -p trs_render -p trs_render_vk -p trs_present -p trs_client -p trs_world`: every target `test result: ok`
+  (36, 289, 4, 5, 5, 1, 1, 1, 9, 3, 56 passed; 0 failed).
+- Flag-off world snapshot (`The_Dope_Base.wld`, `2145,274 960x540 1 12:00`): `3408 sprites at tile (2145, 274); validation errors 0
+  warnings 0`; `cmp a7g3d.png base.png`: identical.
