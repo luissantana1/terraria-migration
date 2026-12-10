@@ -2383,7 +2383,8 @@ mod tests {
         assert_eq!(get_lightning_color(1117, &both), [60, 120, 255, 255]);
         assert_eq!(route(&base(917, 0)), Route::Generic);
         assert_eq!(route(&base(927, 0)), Route::Generic);
-        assert_eq!(route(&base(16, 9)), Route::Case(28709));
+        // 16's strip (28709) is ported (7g4 s5): the dispatch goes on to the sprites, so the route is generic.
+        assert_eq!(route(&base(16, 9)), Route::Generic);
         // 888 (the twins pet): two copies, the second 18 frames on.
         let lookup = |name: &str| (name == "Images/Projectile_888").then_some((TextureId(9), (36, 36 * 36)));
         let env = ProjEnv { sheet: &lookup, ..NO_ENV };
