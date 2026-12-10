@@ -5072,6 +5072,35 @@ up as blocked and the next independent slice goes ahead.
 Order: a1, a2, then b, c, d, e. The recorder slices (a) go first and finish with new baselines before any shader work
 (the user's rule). Not decided by this table (the six open 7e decisions) are not acted on here.
 
+## 7g1 b status (2026-12-10): ScreenShader and TileShader extracted and disassembled, the inventory tool
+
+**Route** (the `PixelShader` route, `~/.cache/xnb-shaders/NOTES.md`): `xnb-unlzx` (decompress), the EffectReader payload,
+the fx_2_0 part from the version word `01 09 FF FE` (after the D3DX preamble), `vkd3d-compiler -x fx` (vkd3d 1.19). The
+new tool `tools/shader-inventory.py` runs it (no shell; the external tools are passed by path). Input: the user's install
+`Content/*.xnb` (read only; the same bytes as `~/.local/share/terraria-rs/Content`, checked with `cmp`). The work files stay
+in `~/.cache/xnb-shaders/work-7g1b` (outside the repo). Validation: PixelShader gives 64 passes, the same as the notes.
+
+| effect | XNB bytes (decompressed effect / fx part) | passes | profiles | technique | uniforms |
+|---|---|---|---|---|---|
+| PixelShader | 102,832 / 102,312 | **64** (`Technique1`) | `ps_2_0` 64, `vs_2_0` 6 | 21 declarations: 3 samplers, colours, opacity, saturation, rotation, time, source and target rectangles, direction, light source, image sizes, legacy armour rectangle and sheet size, `uShaderSpecificData`, `MatrixTransform` | see `tools/shader-inventory-status.json` |
+| ScreenShader | 43,496 / 43,272 | **27** (`Technique1`) | `ps_2_0` 27 | 26 declarations: 4 samplers, colours, screen resolution and position, target, direction, opacity, time, intensity, progress, image sizes and offsets, scene size and offset, saturation, source rectangle, zoom, `bool uMultiChunkScene`, `uShaderSpecificData` | |
+| TileShader | 34,052 / 33,684 | **45** (`Technique1`) | `ps_2_0` 45 | 8 declarations: sampler `s0`, `Epsilon`, `leafMinHue`, `leafMaxHue`, `leafMinSat`, `leafMaxSat`, `leafHueTestOffset`, `bool invertSpecialGroupResult` | |
+
+The pass counts equal the raw `pass` lines of each disassembly (64, 27, 45). Pass names: PixelShader 0-63 (`Default`,
+`ColorOnly`, the `Armor*` dye passes, `ForceField`, `WaterProcessor`, `HallowBoss`, `MagicMissile`, `FinalFractal`,
+`MaskedFade`, `RainbowTownSlime`, `HorizonClouds` at 58, `LitNature`, `Aurora`, `StormLightning`, `LensFlare`, `MouseItem`;
+the name `ArmorPlaid` is used twice, at 19 and 21). ScreenShader 0-26 (`Default`, `OverlayGlow`, `FilterColor`,
+`FilterInvert`, `FilterMoonLord`, `FilterGraveyard`, `FilterSepia`, `FilterNoir`, `FilterTower`, `MonoFix`,
+`FilterBloodMoon`, ..., `FilterCRT`). TileShader 0-44 (`Pass1` to `Pass45`: unnamed, so the names come from the C# that
+selects them, 7g2). The full lists are in `tools/shader-inventory-status.json` (written from the tool's output).
+
+**Shape for later slices:** the tile shader's passes are not named, the screen shader's are (7g5), the pixel shader's
+dye passes are for 7g3, and `HorizonClouds` (58) is the 7g1 e pass. Vanilla's effects read `uImage0..3`, `uColor`, and the
+other uniforms; the C# that sets them is in `Graphics/Shaders` (7g setup).
+
+**Gates:** the three pass counts match the raw `pass` lines of the disassembly (64, 27, 45); a rerun into a second folder
+gives byte-equal JSON and disassembly for all three files (`cmp`).
+
 ## 7g1 a1-a2 status (2026-12-10): the batch blend in the recorder, the port's blend field, runs m1/m2
 
 **a1, the recorder.** `tools/rewriter` (draw-record mode): each `SpriteBatch.Begin` statement of the target files (any

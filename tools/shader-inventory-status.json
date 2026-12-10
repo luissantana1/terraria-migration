@@ -1,0 +1,419 @@
+{
+ "PixelShader": {
+  "file": "PixelShader.xnb",
+  "effect_bytes": 102832,
+  "fx_bytes": 102312,
+  "asm_lines": 3170,
+  "pass_total": 64,
+  "profiles": {
+   "ps_2_0": 64,
+   "vs_2_0": 6
+  },
+  "techniques": [
+   {
+    "name": "Technique1",
+    "passes": 64,
+    "pass_names": [
+     "Default",
+     "ColorOnly",
+     "ArmorMartian",
+     "ArmorColored",
+     "ArmorColoredAndBlack",
+     "ArmorColoredAndSilverTrim",
+     "ArmorSilverTrim",
+     "ArmorBrightnessColored",
+     "ArmorColoredGradient",
+     "ArmorColoredAndBlackGradient",
+     "ArmorBrightnessGradient",
+     "ArmorColoredRainbow",
+     "ArmorBrightnessRainbow",
+     "ArmorLivingRainbow",
+     "ArmorInvert",
+     "ArmorLivingOcean",
+     "ArmorLivingFlame",
+     "ArmorWisp",
+     "ArmorHighContrastGlow",
+     "ArmorPlaid",
+     "ArmorDev",
+     "ArmorPlaid",
+     "ArmorReflectiveColor",
+     "ArmorBasicColor",
+     "ArmorHades",
+     "ArmorTwilight",
+     "ArmorAcid",
+     "ArmorMushroom",
+     "ArmorPhase",
+     "ArmorReflective",
+     "ArmorSolar",
+     "ArmorNebula",
+     "ArmorVortex",
+     "ArmorStardust",
+     "ArmorVoid",
+     "ArmorShiftingSands",
+     "ArmorShiftingPearlsands",
+     "ArmorFog",
+     "ArmorHallowBoss",
+     "ArmorMirage",
+     "ArmorMidnightRainbow",
+     "ArmorColoredAndSilverTrimGradient",
+     "ArmorPolarized",
+     "ArmorGel",
+     "ArmorFlow",
+     "ArmorForceField",
+     "ArmorLoki",
+     "ForceField",
+     "WaterProcessor",
+     "WaterDistortionObject",
+     "HallowBoss",
+     "TitaniumStorm",
+     "QueenSlime",
+     "MagicMissile",
+     "FinalFractal",
+     "FinalFractalVertex",
+     "MaskedFade",
+     "RainbowTownSlime",
+     "HorizonClouds",
+     "LitNature",
+     "Aurora",
+     "StormLightning",
+     "LensFlare",
+     "MouseItem"
+    ]
+   }
+  ],
+  "uniforms": [
+   {
+    "type": "sampler",
+    "name": "uImage0"
+   },
+   {
+    "type": "sampler",
+    "name": "uImage1"
+   },
+   {
+    "type": "sampler",
+    "name": "uImage2"
+   },
+   {
+    "type": "float3",
+    "name": "uColor"
+   },
+   {
+    "type": "float3",
+    "name": "uSecondaryColor"
+   },
+   {
+    "type": "float",
+    "name": "uOpacity"
+   },
+   {
+    "type": "float",
+    "name": "uSaturation"
+   },
+   {
+    "type": "float",
+    "name": "uRotation"
+   },
+   {
+    "type": "float",
+    "name": "uTime"
+   },
+   {
+    "type": "float4",
+    "name": "uSourceRect"
+   },
+   {
+    "type": "float2",
+    "name": "uDrawPosition"
+   },
+   {
+    "type": "float2",
+    "name": "uTargetPosition"
+   },
+   {
+    "type": "float",
+    "name": "uDirection"
+   },
+   {
+    "type": "float3",
+    "name": "uLightSource"
+   },
+   {
+    "type": "float2",
+    "name": "uImageSize0"
+   },
+   {
+    "type": "float2",
+    "name": "uImageSize1"
+   },
+   {
+    "type": "float2",
+    "name": "uImageSize2"
+   },
+   {
+    "type": "float4",
+    "name": "uLegacyArmorSourceRect"
+   },
+   {
+    "type": "float2",
+    "name": "uLegacyArmorSheetSize"
+   },
+   {
+    "type": "float4",
+    "name": "uShaderSpecificData"
+   },
+   {
+    "type": "float4x4",
+    "name": "MatrixTransform"
+   }
+  ]
+ },
+ "ScreenShader": {
+  "file": "ScreenShader.xnb",
+  "effect_bytes": 43496,
+  "fx_bytes": 43272,
+  "asm_lines": 1273,
+  "pass_total": 27,
+  "profiles": {
+   "ps_2_0": 27
+  },
+  "techniques": [
+   {
+    "name": "Technique1",
+    "passes": 27,
+    "pass_names": [
+     "Default",
+     "OverlayGlow",
+     "FilterColor",
+     "FilterInvert",
+     "FilterMoonLord",
+     "FilterGraveyard",
+     "FilterSepia",
+     "FilterNoir",
+     "FilterTower",
+     "MonoFix",
+     "FilterBloodMoon",
+     "FilterMiniTower",
+     "FilterMoonLordShake",
+     "FilterSandstormForeground",
+     "FilterSandstormBackground",
+     "FilterBlizzardForeground",
+     "FilterBlizzardBackground",
+     "FilterHeatDistortion",
+     "FilterWaterDistortion",
+     "WaterDebugDraw",
+     "FilterCrystalDestructionColor",
+     "FilterCrystalDestructionVortex",
+     "FilterCrystalWin",
+     "FilterTest",
+     "FilterTest2",
+     "FilterTest3",
+     "FilterCRT"
+    ]
+   }
+  ],
+  "uniforms": [
+   {
+    "type": "sampler",
+    "name": "uImage0"
+   },
+   {
+    "type": "sampler",
+    "name": "uImage1"
+   },
+   {
+    "type": "sampler",
+    "name": "uImage2"
+   },
+   {
+    "type": "sampler",
+    "name": "uImage3"
+   },
+   {
+    "type": "float3",
+    "name": "uColor"
+   },
+   {
+    "type": "float3",
+    "name": "uSecondaryColor"
+   },
+   {
+    "type": "float2",
+    "name": "uScreenResolution"
+   },
+   {
+    "type": "float2",
+    "name": "uScreenPosition"
+   },
+   {
+    "type": "float2",
+    "name": "uTargetPosition"
+   },
+   {
+    "type": "float2",
+    "name": "uDirection"
+   },
+   {
+    "type": "float",
+    "name": "uOpacity"
+   },
+   {
+    "type": "float",
+    "name": "uTime"
+   },
+   {
+    "type": "float",
+    "name": "uIntensity"
+   },
+   {
+    "type": "float",
+    "name": "uProgress"
+   },
+   {
+    "type": "float2",
+    "name": "uImageSize0"
+   },
+   {
+    "type": "float2",
+    "name": "uImageSize1"
+   },
+   {
+    "type": "float2",
+    "name": "uImageSize2"
+   },
+   {
+    "type": "float2",
+    "name": "uImageSize3"
+   },
+   {
+    "type": "float2",
+    "name": "uImageOffset"
+   },
+   {
+    "type": "float2",
+    "name": "uSceneSize"
+   },
+   {
+    "type": "float2",
+    "name": "uSceneOffset"
+   },
+   {
+    "type": "float",
+    "name": "uSaturation"
+   },
+   {
+    "type": "float4",
+    "name": "uSourceRect"
+   },
+   {
+    "type": "float2",
+    "name": "uZoom"
+   },
+   {
+    "type": "bool",
+    "name": "uMultiChunkScene"
+   },
+   {
+    "type": "float4",
+    "name": "uShaderSpecificData"
+   }
+  ]
+ },
+ "TileShader": {
+  "file": "TileShader.xnb",
+  "effect_bytes": 34052,
+  "fx_bytes": 33684,
+  "asm_lines": 1701,
+  "pass_total": 45,
+  "profiles": {
+   "ps_2_0": 45
+  },
+  "techniques": [
+   {
+    "name": "Technique1",
+    "passes": 45,
+    "pass_names": [
+     "Pass1",
+     "Pass2",
+     "Pass3",
+     "Pass4",
+     "Pass5",
+     "Pass6",
+     "Pass7",
+     "Pass8",
+     "Pass9",
+     "Pass10",
+     "Pass11",
+     "Pass12",
+     "Pass13",
+     "Pass14",
+     "Pass15",
+     "Pass16",
+     "Pass17",
+     "Pass18",
+     "Pass19",
+     "Pass20",
+     "Pass21",
+     "Pass22",
+     "Pass23",
+     "Pass24",
+     "Pass25",
+     "Pass26",
+     "Pass27",
+     "Pass28",
+     "Pass29",
+     "Pass30",
+     "Pass31",
+     "Pass32",
+     "Pass33",
+     "Pass34",
+     "Pass35",
+     "Pass36",
+     "Pass37",
+     "Pass38",
+     "Pass39",
+     "Pass40",
+     "Pass41",
+     "Pass42",
+     "Pass43",
+     "Pass44",
+     "Pass45"
+    ]
+   }
+  ],
+  "uniforms": [
+   {
+    "type": "sampler",
+    "name": "s0"
+   },
+   {
+    "type": "float",
+    "name": "Epsilon"
+   },
+   {
+    "type": "float",
+    "name": "leafMinHue"
+   },
+   {
+    "type": "float",
+    "name": "leafMaxHue"
+   },
+   {
+    "type": "float",
+    "name": "leafMinSat"
+   },
+   {
+    "type": "float",
+    "name": "leafMaxSat"
+   },
+   {
+    "type": "float",
+    "name": "leafHueTestOffset"
+   },
+   {
+    "type": "bool",
+    "name": "invertSpecialGroupResult"
+   }
+  ]
+ }
+}
