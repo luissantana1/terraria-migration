@@ -336,3 +336,12 @@ pub fn draw_36_ctg(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
         b.push(d);
     }
 }
+
+/// `DrawPlayer_31_ProjectileOverArm` (PlayerDrawLayers.cs 3889): with a selected drawn projectile whose `drawLayer` is 8 and no
+/// shadow, `projectileDrawPosition` is the draw cache's count at this call. The render draws the held projectile at that index
+/// (`DrawPlayer_RenderAllLayers`, PlayerDrawLayers.cs 4318). The layer queues no quads of its own.
+pub fn draw_31_projectile_over_arm(b: &mut BodyDraw, _env: &mut BodyEnv<'_>) {
+    if b.held_proj != -1 && b.shadow == 0f32 && b.held_proj_draw_layer == 8 {
+        b.projectile_draw_position = (b.layers_before + b.cache.len()) as i32;
+    }
+}

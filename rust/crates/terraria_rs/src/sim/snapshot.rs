@@ -441,6 +441,8 @@ pub struct PlayerSnap {
     /// Orb k's `beetlePos[k]` as (x, y) at 2k, 2k+1, and `beetleVel[k]` likewise.
     pub beetle_pos: [f32; 6],
     pub beetle_vel: [f32; 6],
+    /// Version 31 (7e7-m): the draw layer of the held projectile (`Main.projectile[heldProj].drawLayer`, -1 when none).
+    pub held_proj_draw_layer: i32,
 }
 
 /// [`PlayerSnap::held_bits`] (version 26): `JustDroppedAnItem || !IsAllowedToHoldItems`.
@@ -499,7 +501,7 @@ pub const SNAP_EVENT_MECH_QUEEN_UP: u64 = 1 << 36;
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
 /// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a). The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 30;
+pub const SNAP_VERSION: u32 = 31;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;

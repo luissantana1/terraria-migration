@@ -120,6 +120,13 @@ public static class DrawRecorder
 	public static void LayerEnd(string layer, List<Terraria.DataStructures.DrawData> cache, int start)
 	{
 		if (!On) return;
+		// Plan 69 (7e7-m): DrawPlayer_31_ProjectileOverArm sets projectileDrawPosition to the cache count at its call (its start); the
+		// record names it as {"proj31":{"start":N}} in the state (the checker compares the port's index with it).
+		if (layer == "DrawPlayer_31_ProjectileOverArm")
+		{
+			if (_writer == null) _writer = new StreamWriter(Path, false) { AutoFlush = true };
+			_writer.WriteLine("{\"proj31\":{\"start\":" + start + "}}");
+		}
 		for (int i = start; i < cache.Count; i++) if (cache[i].texture != null) { CacheLayers.Add(layer); CacheShaders.Add(cache[i].shader); }
 	}
 

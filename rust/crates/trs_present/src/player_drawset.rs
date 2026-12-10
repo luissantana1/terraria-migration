@@ -147,6 +147,8 @@ pub struct PlayerDrawInput {
     pub hold_is_kite: bool,
     /// `heldProj` (`-1` when no projectile is held: `SelectedDrawnProjectile` is set when it is not -1).
     pub held_proj: i32,
+    /// Version 31 (7e7-m): the held projectile's draw layer (`drawLayer`; -1 when none), read by `DrawPlayer_31_ProjectileOverArm`.
+    pub held_proj_draw_layer: i32,
     pub item_animation: i32,
     pub item_animation_max: i32,
     /// `GolfHelper.IsPlayerHoldingClub(player)`.

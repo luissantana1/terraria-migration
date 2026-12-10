@@ -122,6 +122,14 @@ pub struct BodyDraw {
     /// Version 27 (7e6-b): the carpet, stool, pulley and webbed/shimmering inputs of the layers in `player_debuff`.
     /// The overlay inputs (7e7-s1), copied from the input.
     pub overlay: crate::player_overlay::PlayerOverlay,
+    /// `heldProj` (the selected drawn projectile is `Main.projectile[heldProj]`; -1 when none) and its `drawLayer` (7e7-m).
+    pub held_proj: i32,
+    pub held_proj_draw_layer: i32,
+    /// The draw cache entries of the layers before the running one (the checker runs layers one by one; 0 in the client, which
+    /// keeps one cache). `projectile_draw_position` is `layers_before + cache.len()` = vanilla `DrawDataCache.Count` at the call.
+    pub layers_before: usize,
+    /// `projectileDrawPosition` (-1 until `DrawPlayer_31_ProjectileOverArm` sets it).
+    pub projectile_draw_position: i32,
     /// `HeightOffsetVisual` (the mount height offset, `PlayerDrawSet.mountOffSet`; 7e7-e, the CTG gems).
     pub height_offset_visual: f32,
     pub carpet_frame: i32,
@@ -487,6 +495,10 @@ impl BodyDraw {
             gfx_off_y: input.gfx_off_y,
             mount_playeroffset: input.mount_playeroffset,
             overlay: input.overlay,
+            held_proj: input.held_proj,
+            held_proj_draw_layer: input.held_proj_draw_layer,
+            layers_before: 0,
+            projectile_draw_position: -1,
             height_offset_visual: input.mount_player_offset,
             carpet_frame: input.carpet_frame,
             carpet_dye: input.copied.carpet,
@@ -1593,6 +1605,8 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     v.push("bracket:TorsoMinus");
     // Table line 42 (OverFrontArm): the held item after the late front part and its TorsoMinus (7e6-a).
     v.push("DrawPlayer_27_HeldItem#3");
+    // 31_ProjectileOverArm (7e7-m): the held projectile index, after 27#3 and before 33 (vanilla table order).
+    v.push("DrawPlayer_31_ProjectileOverArm");
     // Table line 60 (33_FrozenOrWebbedDebuff, after 31_ProjectileOverArm; the offset is back to 0 here).
     v.push("DrawPlayer_33_FrozenOrWebbedDebuff");
     // After 33 (7e7-a, 7e7-b): 34_ElectrifiedDebuffFront, then 35_IceBarrier.
@@ -1656,6 +1670,7 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_JimsDroneRadio" => crate::player_overlay::draw_jims_drone_radio,
         "DrawPlayer_36_CTG" => crate::player_overlay::draw_36_ctg,
         "DrawPlayer_37_BeetleBuff" => crate::player_overlay::draw_37_beetle_buff,
+        "DrawPlayer_31_ProjectileOverArm" => crate::player_overlay::draw_31_projectile_over_arm,
         "bracket:TorsoPlus" => torso_plus,
         "bracket:TorsoMinus" => torso_minus,
         "bracket:MountPlus" => mount_plus,

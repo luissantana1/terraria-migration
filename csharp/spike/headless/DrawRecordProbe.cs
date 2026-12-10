@@ -1794,6 +1794,10 @@ internal sealed class DrawProbeGame : Main
 		// Plan 69 (7e7-l): the mount brackets (MountPlus, 26_SolarShield, MountMinus): a solar shield on a mount with a height offset.
 		states.Add(new KeyValuePair<string, Action<Player>>("solarMount", p => { p.solarShields = 3; p.solarShieldPos[0] = new Vector2(5f, 3f); p.mount.SetMount(6, p); }));
 		states.Add(new KeyValuePair<string, Action<Player>>("solarMountCart", p => { p.solarShields = 2; p.solarShieldPos[0] = new Vector2(-4f, 2f); p.mount.SetMount(55, p); }));
+		// Plan 69 (7e7-m): a held projectile (slot 900) with draw layer 8 (DrawPlayer_31_ProjectileOverArm sets the index) and 7 (27_HeldItem
+		// draws it, 31 does not). The probe sets drawLayer; the game sets it in the projectile's AI.
+		states.Add(new KeyValuePair<string, Action<Player>>("projL8", p => { var pr = Main.projectile[900]; pr.SetDefaults(1); pr.active = true; pr.owner = p.whoAmI; pr.position = p.Center; pr.drawLayer = 8; p.heldProj = 900; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("projL7", p => { var pr = Main.projectile[900]; pr.SetDefaults(1); pr.active = true; pr.owner = p.whoAmI; pr.position = p.Center; pr.drawLayer = 7; p.heldProj = 900; }));
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
@@ -1901,7 +1905,8 @@ internal sealed class DrawProbeGame : Main
 						+ " beetlePos0=" + FloatBitsPair(p.beetlePos[0].X, p.beetlePos[0].Y) + " beetlePos1=" + FloatBitsPair(p.beetlePos[1].X, p.beetlePos[1].Y)
 						+ " beetlePos2=" + FloatBitsPair(p.beetlePos[2].X, p.beetlePos[2].Y)
 						+ " beetleVel0=" + FloatBitsPair(p.beetleVel[0].X, p.beetleVel[0].Y) + " beetleVel1=" + FloatBitsPair(p.beetleVel[1].X, p.beetleVel[1].Y)
-						+ " beetleVel2=" + FloatBitsPair(p.beetleVel[2].X, p.beetleVel[2].Y));
+						+ " beetleVel2=" + FloatBitsPair(p.beetleVel[2].X, p.beetleVel[2].Y)
+						+ " heldProjDrawLayer=" + (p.heldProj != -1 ? Terraria.Main.projectile[p.heldProj].drawLayer : -1));
 					// Plan 69 (7e6-c3): the inputs of Mount.Draw (the checker merges this line). The mount's private draw state is read by
 					// reflection (as SimHost reads it); the extra-frame and drill data come from _mountSpecificData.
 					{

@@ -173,6 +173,7 @@ fn liquid_alpha_of(m: &Kv) -> [f32; 15] {
 fn build_input(m: &Kv) -> PlayerDrawInput {
     PlayerDrawInput {
         mount: mount_of(m),
+        held_proj_draw_layer: int(m, "heldProjDrawLayer"),
         overlay: overlay_of(m),
         carpet_frame: int(m, "carpetFrame") as i32,
         stool_dye: int(m, "stoolDye") as i32,
@@ -658,6 +659,8 @@ struct RecQuad {
 struct RecordData {
     by_label: Map<String, Vec<RecQuad>>,
     sizes: Map<String, (i32, i32)>,
+    /// `{"proj31":{"start":N}}`: the draw cache count at the call of DrawPlayer_31_ProjectileOverArm, per state (7e7-m).
+    proj31: Map<String, i32>,
 }
 
 fn json_field<'a>(line: &'a str, key: &str) -> &'a str {
@@ -681,6 +684,8 @@ fn load_record(path: &str) -> RecordData {
     for line in text.lines() {
         if let Some(rest) = line.strip_prefix("{\"mark\":\"player ") {
             label = rest.trim_end_matches("\"}").to_string();
+        } else if let Some(rest) = line.strip_prefix("{\"proj31\":{\"start\":") {
+            data.proj31.insert(label.clone(), rest.trim_end_matches("}}").parse().expect("proj31 start"));
         } else if line.starts_with("{\"buf\":{") {
             let layer = json_string(line, "\"layer\":\"").to_string();
             let k: usize = json_field(line, "\"k\":").parse().expect("k");
@@ -932,7 +937,11 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         seen_layers.push(r.layer.as_str());
         let partial = PARTIAL_LAYERS.contains(&r.layer.as_str());
         if !partial && !order.iter().any(|n| n.split('#').next() == Some(r.layer.as_str())) {
-            extra.push(Box::leak(format!("{} not ported", r.layer).into_boxed_str()));
+            if r.layer.is_empty() {
+                extra.push("held projectile quads (drawn through DrawProjDirect, the 7d projectile path, not in the player cache)");
+            } else {
+                extra.push(Box::leak(format!("{} not ported", r.layer).into_boxed_str()));
+            }
         }
     }
     // A partial layer (21_Head): only its face sub-draw is ported; any other record quad makes the state not comparable.
@@ -948,17 +957,22 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
     }
     // A layer called more than once (`DrawPlayer_27_HeldItem#1..#3`): the record names the layer without the suffix. Only the
     // call of the state's weapon draw order draws, so a call with no quads is skipped and the others compare to the record.
+    let mut cum_layers: usize = 0;
     let mut occurrence_drew = false;
     let record_has_occurrence_layer = |base: &str| recs.iter().any(|r| r.layer == base);
     for name in order.iter().copied() {
         let Some(f) = body_fn(name) else { continue };
         if name.starts_with("bracket:") {
+            b.layers_before = cum_layers;
             f(&mut b, &mut env);
+            cum_layers += b.cache.len();
             continue;
         }
         let base: &str = name.split('#').next().unwrap_or(name);
         b.cache.clear();
+        b.layers_before = cum_layers;
         f(&mut b, &mut env);
+        cum_layers += b.cache.len();
         let got: Vec<Quad> = b.cache.iter().filter_map(|d| d.quad()).collect();
         if name.contains('#') {
             if got.is_empty() {
@@ -1026,6 +1040,17 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
             detail = format!("{label} DrawPlayer_27_HeldItem quads in the record, none in the port");
         }
         layers.push(("DrawPlayer_27_HeldItem (no call drew)".to_string(), 0, 1));
+    }
+    // DrawPlayer_31_ProjectileOverArm (7e7-m): the port's projectileDrawPosition against vanilla's, which is the draw cache count
+    // at the call (the record's `proj31`) when the selected drawn projectile has drawLayer 8 and no shadow, -1 otherwise.
+    {
+        let held = pin.held_proj != -1;
+        let expected = if held && pin.held_proj_draw_layer == 8 && b.shadow == 0f32 { rec.proj31.get(label).copied().unwrap_or(-2) } else { -1 };
+        let ok = (b.projectile_draw_position == expected) as usize;
+        layers.push(("DrawPlayer_31_ProjectileOverArm (index)".to_string(), ok, 1));
+        if ok == 0 {
+            return BodyOutcome::Fail { layers, detail: format!("{label} DrawPlayer_31 index port {} vs vanilla {expected}", b.projectile_draw_position) };
+        }
     }
     if !missing.is_empty() {
         return BodyOutcome::NotComparable { reasons: missing.iter().map(|n| port_missing_reason(n)).chain(extra.iter().copied()).collect(), layers };
