@@ -18,6 +18,7 @@ pub mod draw_list;
 pub mod entity;
 pub mod interp;
 pub mod bg_cloud;
+pub mod shader_ref; // plan 69, 7g1 c: the check harness reference (vanilla ps_2_0 run on the CPU)
 pub mod bg_draw;
 pub mod bg_layers;
 pub mod bg_offsets_table;

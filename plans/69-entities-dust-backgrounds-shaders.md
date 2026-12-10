@@ -5072,6 +5072,44 @@ up as blocked and the next independent slice goes ahead.
 Order: a1, a2, then b, c, d, e. The recorder slices (a) go first and finish with new baselines before any shader work
 (the user's rule). Not decided by this table (the six open 7e decisions) are not acted on here.
 
+## 7g1 c status (2026-12-10): the check harness, `HorizonClouds` PASS on the CPU reference
+
+**Decision: the CPU route, not a headless capture.** Tried and read first: vanilla's `HorizonClouds` draws through
+`NextHorizonRenderer.CloudsEnd` (Main.cs `DrawCloud` → `IHorizonRenderer`), with `GameShaders.Misc["HorizonClouds"]` set
+with no `UseImage1` (DyeInitializer.cs 440). `MiscShaderData.Apply` binds sampler 1 only when an image was set, so sampler 1
+is whatever the device last had bound: a device residual, not a value the pass or the C# sets. A capture would not give the
+check its input, and the probe records draw calls without reading pixels back, so no capture was made. The reference is
+vanilla's maths run on the CPU from the disassembly instead.
+
+**The reference** (`rust/crates/trs_present/src/shader_ref.rs`, new): `PsProgram::from_disassembly` reads the block
+`technique 0, pass 62, state 0 =` (object 62 = the pass's PixelShader, from the pass table) of the `PixelShader.asm` that
+`tools/shader-inventory.py` writes. Instructions: `def`, `dcl`, `texld`, `mul`, `mov`, `add`, `mad`; any other opcode is an
+error. The pass (disassembly, read): `texld r0, t0, s0`; `mul r0, r0, v0`; `mov r1.xy, c0.x` (c0.x = 0.5); `texld r1, r1, s1`
+(so the sample is at (0.5, 0.5)); `mul r0, r0, r1.w`; `mov oC0, r0`. So `out = texel(s0) * v0 * a1`, the alpha `a1` on every
+channel. The port's maths is `horizon_clouds_port`, with the same operations in the same order. Its GLSL is the same
+expression (`shaders/horizon_clouds.frag`, 7g1 d).
+
+**The check** (`rust/crates/trs_present/examples/shader_check.rs`, new): both sides get the same texel (a synthetic 16x12
+texture, bilinear, wrap, the same sampler function), the same vertex colour (5 colours) and the same sampler 1, which falls
+off from its centre value `a1` (`a1 = 0, 0.25, 0.5, 1`). The grid is 33 x 33 texture coordinates: **21,780 cases**.
+Tolerance: **1e-6 absolute per channel**, and the 8-bit value (x * 255, rounded) equal.
+
+| run | result |
+|---|---|
+| `cargo run --release -p trs_present --example shader_check -- ~/.cache/xnb-shaders/work-7g1b/PixelShader.asm HorizonClouds` | cases 21780, **mismatches 0**, max abs diff 0: **PASS** |
+| negative control: port without the second alpha | mismatches 13068: caught |
+| negative control: port takes the alpha from the texel | mismatches 17028: caught |
+| negative control: port samples `s1` at (0, 0) | mismatches 13068: caught |
+| `cargo test --release -p trs_present shader_ref` | 3 passed (broadcast and mask, the `HorizonClouds` shape, unknown opcode is an error) |
+
+**Not covered, by design:** the sampler state of `s0` (both sides use the same sampler function; the real state is the
+SpriteBatch's); the premultiplication of the vertex colour (the pass uses it as the draw gives it).
+
+**User decision (new, needed before 7g1 e):** the value the port gives sampler 1 at (0.5, 0.5) for the cloud draw. Vanilla's
+is the device residual (not reproducible from the pass). Options: (a) `1.0` (the pass then reduces to texel times vertex
+colour, as the NOTES reading says; the cloud colour is then the vertex colour alone), or (b) measure what vanilla has bound
+to slot 1 at the cloud draw (a probe change) and bind the same. Until the user decides, 7g1 e uses (a), behind the flag.
+
 ## 7g1 b status (2026-12-10): ScreenShader and TileShader extracted and disassembled, the inventory tool
 
 **Route** (the `PixelShader` route, `~/.cache/xnb-shaders/NOTES.md`): `xnb-unlzx` (decompress), the EffectReader payload,
