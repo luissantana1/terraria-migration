@@ -79,6 +79,10 @@ pub struct BodyDraw {
     pub waist: i32,
     /// The bladed glove (7e5-s6c): its inputs, `ItemLocation`, `itemAnimation`, the held item's `holdStyle`.
     pub glove: super::player_drawset::GloveInput,
+    /// The visual held item's `useStyle` and `holdStyle` (`PlayerDrawSet.heldItem`), and the layer's weapon draw order (7e6-a).
+    pub held_use_style: i32,
+    pub held_hold_style: i32,
+    pub weapon_draw_order: super::player_drawset::WeaponDrawOrder,
     pub item_location: [f32; 2],
     pub item_animation: i32,
     pub hold_hold_style: i32,
@@ -420,7 +424,10 @@ impl BodyDraw {
             handon: input.handon,
             waist: input.waist,
             glove: input.glove.clone(),
-            item_location: input.item_location,
+            held_use_style: input.held_use_style,
+            held_hold_style: input.held_hold_style,
+            weapon_draw_order: front.weapon_draw_order,
+            item_location: front.item_location,
             item_animation: input.item_animation,
             hold_hold_style: input.hold_hold_style,
             shoe: raw.shoe,
@@ -1484,7 +1491,7 @@ pub fn torso_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
 /// Layers that are not ported are not listed (the checker reports a state that has their quads as not comparable).
 pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     let robe = wears_robe && body != 166;
-    let mut v = vec!["DrawPlayer_01_2_JimsCloak", "DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
+    let mut v = vec!["DrawPlayer_01_2_JimsCloak", "DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_27_HeldItem#1", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
     if robe {
         v.push("DrawPlayer_14_Shoes");
         v.push("DrawPlayer_13_Leggings");
@@ -1512,6 +1519,7 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     v.push("DrawPlayer_25_Shield");
     v.push("DrawPlayer_26_SolarShield");
     // Table lines 54/56 (their TorsoMinus/TorsoPlus pair nets to plus) keep the offset applied up to 28 (line 66); 70 ends it.
+    v.push("DrawPlayer_27_HeldItem#2");
     v.push("DrawPlayer_28_ArmOverItem");
     // Renderer line 240: 29_OnhandAcc after 28 (7e5-s6).
     v.push("DrawPlayer_29_OnhandAcc");
@@ -1521,6 +1529,8 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     // position (renderer 223) is not ported: those states are recorded as unported in player_acc.rs.
     v.push("DrawPlayer_32_FrontAcc_FrontPart");
     v.push("bracket:TorsoMinus");
+    // Table line 42 (OverFrontArm): the held item after the late front part and its TorsoMinus (7e6-a).
+    v.push("DrawPlayer_27_HeldItem#3");
     v
 }
 
@@ -1550,6 +1560,9 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_19_WaistAcc" => crate::player_acc::draw_19_waist_acc,
         "DrawPlayer_29_OnhandAcc" => crate::player_acc::draw_29_onhand_acc,
         "DrawPlayer_30_BladedGlove" => crate::player_glove::draw_30_bladed_glove,
+        "DrawPlayer_27_HeldItem#1" => crate::player_held::draw_27_behind_back_arm,
+        "DrawPlayer_27_HeldItem#2" => crate::player_held::draw_27_behind_front_arm,
+        "DrawPlayer_27_HeldItem#3" => crate::player_held::draw_27_over_front_arm,
         "DrawPlayer_32_FrontAcc_BackPart" => crate::player_acc::draw_32_front_acc_back_part,
         "DrawPlayer_32_FrontAcc_FrontPart" => crate::player_acc::draw_32_front_acc_front_part,
         "DrawPlayer_12_1_BalloonFronts" => crate::player_balloon::draw_12_1_balloon_fronts,

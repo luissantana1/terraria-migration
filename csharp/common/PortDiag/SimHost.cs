@@ -197,6 +197,15 @@ internal static unsafe class SimHost
 		public float HeldScale;
 		public int HeldAlpha;
 		public byte ItemColorR, ItemColorG, ItemColorB, ItemColorA;
+		// Version 26 (plan 69, 7e6-a): the held item layer's inputs (PlayerSnap, terraria_rs sim/snapshot.rs).
+		public int HeldDrawType, HeldGlowMask;
+		public byte HeldColorR, HeldColorG, HeldColorB, HeldColorA;
+		public int HeldShoot;
+		public uint HeldBits;
+		// Version 26 (7e6-a): the client globals the held layer reads (Main.essScale, Main.DiscoR/G/B, Main.gFade).
+		public float HeldEssScale;
+		public int HeldDiscoR, HeldDiscoG, HeldDiscoB;
+		public byte HeldGFade;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -260,7 +269,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 25;
+	internal const uint SnapVersion = 26;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -586,8 +595,32 @@ internal static unsafe class SimHost
 		r.CNeck = p.cNeck; r.CUnicornHorn = p.cUnicornHorn; r.CAngelHalo = p.cAngelHalo;
 		r.Wings = p.wings; r.WingFrame = p.wingFrame; r.Balloon = p.balloon; r.Backpack = p.backpack; r.Tail = p.tail;
 		r.Grappling0 = p.grappling[0]; r.WingsAlwaysAnimated = (byte)(p.ShouldDrawWingsThatAreAlwaysAnimated() ? 1 : 0);
-		r.Owned902 = p.ownedProjectileCounts[902]; r.MountActive = (byte)(p.mount.Active ? 1 : 0); r.TurtleArmor = (byte)(p.turtleArmor ? 1 : 0); r.Back = p.back; r.Shield = p.shield; r.ShieldRaised = (byte)(p.shieldRaised ? 1 : 0); r.ShieldParryTimeLeft = p.shieldParryTimeLeft; r.SolarShields = p.solarShields; r.SolarShieldPos0X = p.solarShieldPos[0].X; r.SolarShieldPos0Y = p.solarShieldPos[0].Y; r.MountCart = (byte)(p.mount.Cart ? 1 : 0); r.Waist = p.waist; r.Frozen = (byte)(p.frozen ? 1 : 0); r.Pulley = (byte)(p.pulley ? 1 : 0); r.ItemRotation = p.itemRotation; var hi = p.HeldItem; r.HeldNoUseGraphic = (byte)(hi.noUseGraphic ? 1 : 0); r.HeldNoWet = (byte)(hi.noWet ? 1 : 0); r.HeldClaw = (byte)(hi.type == 1827 ? 1 : 0); /* Item.claw: only 1827 (Main.cs 6940) */ r.HeldScale = p.GetAdjustedItemScale(hi); r.HeldAlpha = hi.alpha; // The unlit itemColor (Color.White): the headless server has no light map, so the client applies the light step (as for the hair colour).
+		r.Owned902 = p.ownedProjectileCounts[902]; r.MountActive = (byte)(p.mount.Active ? 1 : 0); r.TurtleArmor = (byte)(p.turtleArmor ? 1 : 0); r.Back = p.back; r.Shield = p.shield; r.ShieldRaised = (byte)(p.shieldRaised ? 1 : 0); r.ShieldParryTimeLeft = p.shieldParryTimeLeft; r.SolarShields = p.solarShields; r.SolarShieldPos0X = p.solarShieldPos[0].X; r.SolarShieldPos0Y = p.solarShieldPos[0].Y; r.MountCart = (byte)(p.mount.Cart ? 1 : 0); r.Waist = p.waist; r.Frozen = (byte)(p.frozen ? 1 : 0); r.Pulley = (byte)(p.pulley ? 1 : 0); r.ItemRotation = p.itemRotation; var hi = vis; /* version 26: the visual item (PlayerDrawSet.heldItem), not inventory[selectedItem] */ r.HeldNoUseGraphic = (byte)(vis.noUseGraphic ? 1 : 0); r.HeldNoWet = (byte)(vis.noWet ? 1 : 0); r.HeldClaw = (byte)(vis.type == 1827 ? 1 : 0); /* Item.claw: only 1827 (Main.cs 6940) */ r.HeldScale = p.GetAdjustedItemScale(vis); r.HeldAlpha = vis.alpha; // The unlit itemColor (Color.White): the headless server has no light map, so the client applies the light step (as for the hair colour).
 		r.ItemColorR = 255; r.ItemColorG = 255; r.ItemColorB = 255; r.ItemColorA = 255;
+		// Version 26 (plan 69, 7e6-a): DrawPlayer_27_HeldItem's inputs. HeldDrawType is `num` after the biome torch and campfire swap
+		// (PlayerDrawLayers.cs 3162-3174); the bits are the layer's player conditions and the visual item's flame and ranged flags.
+		{
+			int hdt = vis.type;
+			if (p.UsingBiomeTorches)
+			{
+				if (hdt == 8) hdt = p.BiomeTorchHoldStyle(hdt);
+				else if (hdt == 966) hdt = p.BiomeCampfireHoldStyle(hdt);
+			}
+			r.HeldDrawType = hdt;
+			r.HeldGlowMask = vis.glowMask;
+			r.HeldColorR = vis.color.R; r.HeldColorG = vis.color.G; r.HeldColorB = vis.color.B; r.HeldColorA = vis.color.A;
+			r.HeldShoot = vis.shoot;
+			uint hb = 0;
+			if (p.JustDroppedAnItem || !p.IsAllowedToHoldItems) hb |= 1u << 0;
+			if (p.CanVisuallyHoldItem(vis)) hb |= 1u << 1;
+			if (p.happyFunTorchTime && p.inventory[p.selectedItem].createTile == 4 && p.itemAnimation == 0) hb |= 1u << 2;
+			if (vis.flame) hb |= 1u << 3;
+			if (vis.ranged) hb |= 1u << 4;
+			if (p.shroomiteStealth) hb |= 1u << 5;
+			if (p.setVortex) hb |= 1u << 6;
+			r.HeldBits = hb;
+			r.HeldEssScale = Main.essScale; r.HeldDiscoR = Main.DiscoR; r.HeldDiscoG = Main.DiscoG; r.HeldDiscoB = Main.DiscoB; r.HeldGFade = Main.gFade;
+		}
 		return r;
 	}
 

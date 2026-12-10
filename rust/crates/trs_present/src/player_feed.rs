@@ -62,6 +62,21 @@ pub fn input_from_snapshot(e: &EntitySnap, p: &PlayerSnap, args: DrawArgs) -> Pl
             held_scale: p.held_scale,
             held_alpha: p.held_alpha,
             item_color: p.item_color,
+            draw_type: p.held_draw_type,
+            glow_mask: p.held_glow_mask,
+            held_color: p.held_color,
+            shoot: p.held_shoot,
+            flame: p.held_bits & terraria_rs::sim::snapshot::PLAYER_SNAP_HELD_FLAME != 0,
+            ranged: p.held_bits & terraria_rs::sim::snapshot::PLAYER_SNAP_HELD_RANGED_VIS != 0,
+            blocked: p.held_bits & terraria_rs::sim::snapshot::PLAYER_SNAP_HELD_BLOCKED != 0,
+            can_hold: p.held_bits & terraria_rs::sim::snapshot::PLAYER_SNAP_HELD_CAN_HOLD != 0,
+            happy_torch: p.held_bits & terraria_rs::sim::snapshot::PLAYER_SNAP_HELD_HAPPY_TORCH != 0,
+            shroomite_stealth: p.held_bits & terraria_rs::sim::snapshot::PLAYER_SNAP_HELD_SHROOMITE != 0,
+            set_vortex: p.held_bits & terraria_rs::sim::snapshot::PLAYER_SNAP_HELD_VORTEX != 0,
+            ess_scale: p.held_ess_scale,
+            disco: p.held_disco,
+            g_fade: p.held_g_fade,
+            item_flame_pos: p.item_flame_pos,
         },
         handoff: p.handoff,
         face: p.face,
@@ -189,6 +204,21 @@ pub fn snapshot_rows_of(i: &PlayerDrawInput, index: i32) -> (EntitySnap, PlayerS
         held_no_use_graphic: u8::from(i.glove.held_no_use_graphic),
         held_no_wet: u8::from(i.glove.held_no_wet),
         held_claw: u8::from(i.glove.held_claw),
+        held_draw_type: i.glove.draw_type,
+        held_glow_mask: i.glove.glow_mask,
+        held_color: i.glove.held_color,
+        held_shoot: i.glove.shoot,
+        held_bits: u32::from(i.glove.blocked)
+            | u32::from(i.glove.can_hold) << 1
+            | u32::from(i.glove.happy_torch) << 2
+            | u32::from(i.glove.flame) << 3
+            | u32::from(i.glove.ranged) << 4
+            | u32::from(i.glove.shroomite_stealth) << 5
+            | u32::from(i.glove.set_vortex) << 6,
+        held_ess_scale: i.glove.ess_scale,
+        held_disco: i.glove.disco,
+        held_g_fade: i.glove.g_fade,
+        item_flame_pos: i.glove.item_flame_pos,
         held_scale: i.glove.held_scale,
         held_alpha: i.glove.held_alpha,
         item_color: i.glove.item_color,

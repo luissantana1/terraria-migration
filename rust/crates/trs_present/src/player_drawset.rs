@@ -58,6 +58,26 @@ pub struct GloveInput {
     pub held_scale: f32,
     pub held_alpha: i32,
     pub item_color: [u8; 4],
+    /// Plan 69 7e6-a (snapshot v26), the visual held item (`PlayerDrawSet.heldItem`) for `DrawPlayer_27_HeldItem`:
+    /// The draw type after the biome torch swap (`useStyle` and `holdStyle` are `PlayerDrawInput::held_use_style`/`held_hold_style`), `glowMask`, `color`, `shoot`, the flags
+    /// `flame` and `ranged`, the layer's player conditions (`blocked`, `can_hold`, `happy_torch`) and the stealth flags.
+    pub draw_type: i32,
+    pub glow_mask: i32,
+    pub held_color: [u8; 4],
+    pub shoot: i32,
+    pub flame: bool,
+    pub ranged: bool,
+    pub blocked: bool,
+    pub can_hold: bool,
+    pub happy_torch: bool,
+    pub shroomite_stealth: bool,
+    pub set_vortex: bool,
+    /// `Main.essScale`, `Main.DiscoR/G/B` and `Main.gFade` (client globals the layer reads through `GetItemLight` and `GetAlpha`).
+    pub ess_scale: f32,
+    pub disco: [i32; 3],
+    pub g_fade: u8,
+    /// `PlayerSnap::item_flame_pos` (the flame offsets of `itemFlamePos`).
+    pub item_flame_pos: [[f32; 2]; 7],
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

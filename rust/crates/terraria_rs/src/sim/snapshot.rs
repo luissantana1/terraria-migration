@@ -383,7 +383,37 @@ pub struct PlayerSnap {
     pub held_scale: f32,
     pub held_alpha: i32,
     pub item_color: [u8; 4],
+    /// Version 26 (7e6-a, `DrawPlayer_27_HeldItem`): the visual item's (`lastVisualizedSelectedItem`) fields and the layer's
+    /// player conditions. `held_draw_type` is the item type after the biome torch and campfire swap (`BiomeTorchHoldStyle`,
+    /// `BiomeCampfireHoldStyle`); `held_glow_mask` is `glowMask`, `held_color` is `color`, `held_shoot` is `shoot`;
+    /// `held_bits` is [`PLAYER_SNAP_HELD_BLOCKED`] .. [`PLAYER_SNAP_HELD_RANGED_VIS`]. Since version 26 the version 25 fields
+    /// `held_no_use_graphic`, `held_no_wet`, `held_claw`, `held_scale` and `held_alpha` are the visual item's too (the draw reads
+    /// `PlayerDrawSet.heldItem`), not `inventory[selectedItem]`'s.
+    pub held_draw_type: i32,
+    pub held_glow_mask: i32,
+    pub held_color: [u8; 4],
+    pub held_shoot: i32,
+    pub held_bits: u32,
+    /// Version 26 (7e6-a): `Main.essScale`, `Main.DiscoR/G/B` and `Main.gFade` (client globals, copied per row).
+    pub held_ess_scale: f32,
+    pub held_disco: [i32; 3],
+    pub held_g_fade: u8,
 }
+
+/// [`PlayerSnap::held_bits`] (version 26): `JustDroppedAnItem || !IsAllowedToHoldItems`.
+pub const PLAYER_SNAP_HELD_BLOCKED: u32 = 1 << 0;
+/// `CanVisuallyHoldItem(heldItem)`.
+pub const PLAYER_SNAP_HELD_CAN_HOLD: u32 = 1 << 1;
+/// `happyFunTorchTime && inventory[selectedItem].createTile == 4 && itemAnimation == 0`.
+pub const PLAYER_SNAP_HELD_HAPPY_TORCH: u32 = 1 << 2;
+/// The visual item's `flame`.
+pub const PLAYER_SNAP_HELD_FLAME: u32 = 1 << 3;
+/// The visual item's `ranged` (`PLAYER_SNAP_HELD_RANGED` is `inventory[selectedItem]`'s).
+pub const PLAYER_SNAP_HELD_RANGED_VIS: u32 = 1 << 4;
+/// `shroomiteStealth` (the held layer's stealth colour).
+pub const PLAYER_SNAP_HELD_SHROOMITE: u32 = 1 << 5;
+/// `setVortex` (the held layer's stealth colour).
+pub const PLAYER_SNAP_HELD_VORTEX: u32 = 1 << 6;
 
 /// [`PlayerSnap::draw_flags`] bits (version 13).
 pub const PLAYER_SNAP_DRAW_WEARS_ROBE: u32 = 1 << 0;
@@ -424,9 +454,9 @@ pub const SNAP_EVENT_MECH_QUEEN_UP: u64 = 1 << 36;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3). The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a). The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 25;
+pub const SNAP_VERSION: u32 = 26;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;

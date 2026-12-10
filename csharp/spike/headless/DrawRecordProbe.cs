@@ -1718,6 +1718,42 @@ internal sealed class DrawProbeGame : Main
 			{
 				PlayerDrawSet ds = default;
 				ds.BoringSetup(p, new List<DrawData>(), new List<int>(), new List<int>(), pos, 0f, 0f, origin, null);
+				// Plan 69 (7e6-a): the held item layer's inputs, from the item the draw uses (PlayerDrawSet.heldItem, set from
+				// lastVisualizedSelectedItem by BoringSetup). The checker merges this line into the state's inputs.
+				{
+					Item hv = ds.heldItem;
+					int hbits = 0;
+					if (p.JustDroppedAnItem || !p.IsAllowedToHoldItems) hbits |= 1 << 0;
+					if (p.CanVisuallyHoldItem(hv)) hbits |= 1 << 1;
+					if (p.happyFunTorchTime && p.inventory[p.selectedItem].createTile == 4 && p.itemAnimation == 0) hbits |= 1 << 2;
+					if (hv.flame) hbits |= 1 << 3;
+					if (hv.ranged) hbits |= 1 << 4;
+					if (p.shroomiteStealth) hbits |= 1 << 5;
+					if (p.setVortex) hbits |= 1 << 6;
+					int hdraw = hv.type;
+					if (p.UsingBiomeTorches)
+					{
+						if (hdraw == 8) hdraw = p.BiomeTorchHoldStyle(hdraw);
+						else if (hdraw == 966) hdraw = p.BiomeCampfireHoldStyle(hdraw);
+					}
+					// The layer's own itemColor (PlayerDrawLayers.cs 3186): Lighting.GetColor at the player's centre, in the draw.
+					Microsoft.Xna.Framework.Color gic = Lighting.GetColor((int)((double)ds.Position.X + (double)p.width * 0.5) / 16, (int)(((double)ds.Position.Y + (double)p.height * 0.5) / 16.0));
+					var flamePosBits = new List<string>();
+					for (int fi = 0; fi < 7; fi++)
+					{
+						flamePosBits.Add(BitConverter.SingleToInt32Bits(p.itemFlamePos[fi].X).ToString());
+						flamePosBits.Add(BitConverter.SingleToInt32Bits(p.itemFlamePos[fi].Y).ToString());
+					}
+					Console.WriteLine("[draw-held] player " + label
+						+ " gUse=" + hv.useStyle + " gHold=" + hv.holdStyle + " gDraw=" + hdraw + " gGlow=" + hv.glowMask
+						+ " gColR=" + hv.color.R + " gColG=" + hv.color.G + " gColB=" + hv.color.B + " gColA=" + hv.color.A
+						+ " gShoot=" + hv.shoot + " gBits=" + hbits
+						+ " gEss=" + BitConverter.SingleToInt32Bits(Terraria.Main.essScale)
+						+ " gDiscoR=" + Terraria.Main.DiscoR + " gDiscoG=" + Terraria.Main.DiscoG + " gDiscoB=" + Terraria.Main.DiscoB
+						+ " gGFade=" + Terraria.Main.gFade
+						+ " gIcR=" + gic.R + " gIcG=" + gic.G + " gIcB=" + gic.B + " gIcA=" + gic.A
+						+ " gFlame=" + string.Join(",", flamePosBits));
+				}
 				// The inputs BoringSetup reads from the player, the mount and the held item (plan 69, 7e1 part 1): the Rust port's
 				// explicit input struct is parsed from this line (tools/player-sweep-status.json, examples/player_drawset_check.rs).
 				Console.WriteLine("[draw-input] player " + label

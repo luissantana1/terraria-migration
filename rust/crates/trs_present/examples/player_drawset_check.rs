@@ -38,6 +38,27 @@ fn parse_line(line: &str) -> Option<(String, Kv)> {
     Some((label, kv))
 }
 
+/// `gBits` of the `[draw-held]` line (plan 69, 7e6-a): the held layer's player conditions and the item's flags.
+fn held_bit(m: &Kv, bit: u32) -> bool {
+    (int(m, "gBits") as u32 >> bit) & 1 != 0
+}
+
+/// The biome-swapped draw type of the held item (`gDraw` on the `[draw-held]` line).
+fn held_draw_type(m: &Kv) -> i32 {
+    int(m, "gDraw")
+}
+
+/// `itemFlamePos[0..7]` from `gFlame` (x and y bits, in order).
+fn held_flame_pos(m: &Kv) -> [[f32; 2]; 7] {
+    let raw = m.get("gFlame").expect("input key gFlame missing");
+    let v: Vec<f32> = raw.split(',').map(|t| f32::from_bits(t.parse::<i64>().expect("gFlame bits") as u32)).collect();
+    let mut out = [[0f32; 2]; 7];
+    for i in 0..7 {
+        out[i] = [v[2 * i], v[2 * i + 1]];
+    }
+    out
+}
+
 fn int(m: &Kv, k: &str) -> i32 {
     m.get(k).unwrap_or_else(|| panic!("input key {k} missing")).parse().unwrap_or_else(|_| panic!("input {k} not an int"))
 }
@@ -127,7 +148,22 @@ fn build_input(m: &Kv) -> PlayerDrawInput {
             held_claw: int(m, "claw") != 0,
             held_scale: f32::from_bits(int(m, "gScale") as u32),
             held_alpha: int(m, "gAlpha"),
-            item_color: [int(m, "icR") as u8, int(m, "icG") as u8, int(m, "icB") as u8, int(m, "icA") as u8],
+            item_color: [int(m, "gIcR") as u8, int(m, "gIcG") as u8, int(m, "gIcB") as u8, int(m, "gIcA") as u8],
+            draw_type: held_draw_type(m),
+            glow_mask: int(m, "gGlow"),
+            held_color: [int(m, "gColR") as u8, int(m, "gColG") as u8, int(m, "gColB") as u8, int(m, "gColA") as u8],
+            shoot: int(m, "gShoot"),
+            flame: held_bit(m, 3),
+            ranged: held_bit(m, 4),
+            blocked: held_bit(m, 0),
+            can_hold: held_bit(m, 1),
+            happy_torch: held_bit(m, 2),
+            shroomite_stealth: held_bit(m, 5),
+            set_vortex: held_bit(m, 6),
+            ess_scale: f32::from_bits(int(m, "gEss") as u32),
+            disco: [int(m, "gDiscoR"), int(m, "gDiscoG"), int(m, "gDiscoB")],
+            g_fade: int(m, "gGFade") as u8,
+            item_flame_pos: held_flame_pos(m),
         },
         face: int(m, "face"),
         face_head: int(m, "faceHead"),
@@ -833,7 +869,7 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         }
         seen_layers.push(r.layer.as_str());
         let partial = PARTIAL_LAYERS.contains(&r.layer.as_str());
-        if !partial && !order.iter().any(|n| *n == r.layer) {
+        if !partial && !order.iter().any(|n| n.split('#').next() == Some(r.layer.as_str())) {
             extra.push(Box::leak(format!("{} not ported", r.layer).into_boxed_str()));
         }
     }
@@ -848,15 +884,26 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
             missing.push(n);
         }
     }
+    // A layer called more than once (`DrawPlayer_27_HeldItem#1..#3`): the record names the layer without the suffix. Only the
+    // call of the state's weapon draw order draws, so a call with no quads is skipped and the others compare to the record.
+    let mut occurrence_drew = false;
+    let record_has_occurrence_layer = |base: &str| recs.iter().any(|r| r.layer == base);
     for name in order.iter().copied() {
         let Some(f) = body_fn(name) else { continue };
         if name.starts_with("bracket:") {
             f(&mut b, &mut env);
             continue;
         }
+        let base: &str = name.split('#').next().unwrap_or(name);
         b.cache.clear();
         f(&mut b, &mut env);
         let got: Vec<Quad> = b.cache.iter().filter_map(|d| d.quad()).collect();
+        if name.contains('#') {
+            if got.is_empty() {
+                continue;
+            }
+            occurrence_drew = true;
+        }
         // The port's shader id of each quad, in the same order (the shader rows below do not gate PASS).
         let got_sh_all: Vec<i32> = b.cache.iter().filter(|d| d.quad().is_some()).map(|d| d.shader).collect();
         // A partial layer compares each ported sub-draw on its own (face, hair); other layers compare all their quads.
@@ -864,7 +911,7 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         let all: fn(&str) -> bool = |_| true;
         let subs: Vec<(&str, fn(&str) -> bool)> = if partial { vec![("face", is_face_tex), ("hair", is_hair_tex), ("armour", is_armour_tex), ("glow", is_glow_tex), ("extra", is_extra_tex)] } else { vec![("", all)] };
         for (sub, pred) in subs {
-            let want: Vec<&RecQuad> = recs.iter().filter(|r| r.layer == name && pred(&r.tex)).collect();
+            let want: Vec<&RecQuad> = recs.iter().filter(|r| r.layer == base && pred(&r.tex)).collect();
             let got_sub: Vec<&Quad> = got.iter().filter(|g| pred(&g.tex)).collect();
             let got_sub_sh: Vec<i32> = got.iter().zip(got_sh_all.iter()).filter(|(g, _)| pred(&g.tex)).map(|(_, s)| *s).collect();
             let mut sh_ok = 0usize;
@@ -910,6 +957,13 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
             layers.push((name_label.clone(), ok, want.len().max(got_sub.len())));
             layers.push((format!("{name_label} (shader)"), sh_ok, want.len().max(got_sub.len())));
         }
+    }
+    // Held item quads in the record while no call of the layer drew: a failure, never a pass by omission.
+    if record_has_occurrence_layer("DrawPlayer_27_HeldItem") && !occurrence_drew {
+        if detail.is_empty() {
+            detail = format!("{label} DrawPlayer_27_HeldItem quads in the record, none in the port");
+        }
+        layers.push(("DrawPlayer_27_HeldItem (no call drew)".to_string(), 0, 1));
     }
     if !missing.is_empty() {
         return BodyOutcome::NotComparable { reasons: missing.iter().map(|n| port_missing_reason(n)).chain(extra.iter().copied()).collect(), layers };
@@ -1299,7 +1353,12 @@ fn main() {
         if line.starts_with("[draw-input] player ") {
             if let Some((label, kv)) = parse_line(line) {
                 order.push(label.clone());
-                inputs.insert(label, kv);
+                inputs.entry(label).or_default().extend(kv);
+            }
+        } else if line.starts_with("[draw-held] player ") {
+            // The held item layer's inputs of the same state (plan 69, 7e6-a): merged into the state's inputs.
+            if let Some((label, kv)) = parse_line(line) {
+                inputs.entry(label).or_default().extend(kv);
             }
         } else if line.starts_with("[draw-set] player ") {
             if let Some((label, kv)) = parse_line(line) {
