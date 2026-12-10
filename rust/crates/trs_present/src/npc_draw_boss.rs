@@ -12,7 +12,7 @@ use std::cell::RefCell;
 
 use trs_world::rng::UnifiedRandom;
 
-use crate::npc_draw::{body_place, cmul, generic_draw, get_alpha, get_color, half_size, item_draw_frame, slime_item_draw, sprite, NpcDraw, Rgba};
+use crate::npc_draw::{body_place, clerp, cmul, generic_draw, get_alpha, get_color, half_size, item_draw_frame, slime_item_draw, sprite, NpcDraw, Rgba};
 use crate::npc_draw_echo::{place, Named};
 use crate::npc_frame_count::frame_count;
 
@@ -68,6 +68,8 @@ pub struct BossCtx<'a> {
     /// 594's slave slime (`AI_113_WindyBalloon_GetSlaveNPC`: `Main.npc[(int)ai[3]]` when it is an active type 1 with
     /// `ai[0] == -999`), or `None`.
     pub slave: Option<&'a SlaveSlime>,
+    /// `dontTakeDamageFromHostiles`: 548's flare is squashed while it is set.
+    pub dont_take_damage_from_hostiles: bool,
 }
 
 /// 594's slave slime as its draw reads it: the slime as an [`NpcDraw`] (its position, scale, frame in pixels, `ai[]`, alpha,
@@ -171,7 +173,7 @@ impl MouseTextPulse {
 
 /// The types [`boss_draw`] draws.
 pub fn covers(npc_type: i32) -> bool {
-    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399 | 491 | 549 | 246 | 247 | 248 | 249 | 325 | 327 | 594 | 696 | 422 | 493 | 507 | 517)
+    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399 | 491 | 549 | 246 | 247 | 248 | 249 | 325 | 327 | 594 | 696 | 548 | 681 | 422 | 493 | 507 | 517)
 }
 
 /// The sheets [`boss_draw`] reads for the type (asset names), for the caller to load.
@@ -212,6 +214,8 @@ pub fn textures_of(npc_type: i32) -> &'static [&'static str] {
         246 => &["Images/GolemLights1", "Images/GolemLights2", "Images/Extra_107"],
         247 | 248 => &["Images/Chain21"],
         249 => &["Images/GolemLights1", "Images/Extra_106", "Images/Extra_107"],
+        548 => &["Images/Glow_239", "Images/Extra_89"],
+        681 => &["Images/Extra_250"],
         422 => &["Images/Glow_149"],
         493 => &["Images/Glow_132"],
         507 => &["Images/Glow_143"],
@@ -304,6 +308,98 @@ pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCt
                     }
                     out.push(sprite(glow, src_of(n), at, cmul([64, 64, 64, 0], opacity), n.rotation, half, n.scale, flip));
                 }
+            }
+        }
+        // Main.cs 24262-24383: the Eternia crystal. Drawn from the bottom with its own origin, four copies of the body (alpha 0)
+        // round it twice (pulsing offset by `0.625 +- sin * 0.125`), the body, the win flash (`ai[1] == 2`: the `CrystalWin`
+        // filter belongs to the filter wiring, not here), then, while visible, the purple glow of `GlowMask[239]` (three pulses)
+        // and the star flare of `Extra[89]`.
+        548 => {
+            let frames = frame_count(t).max(1);
+            let bottom = [n.position[0] + n.width as f32 / 2f32 - n.screen[0], n.position[1] + n.height as f32 - n.screen[1]];
+            let rect = full(tex_size);
+            let origin = [tex_size.0 as f32 / 2f32 - 1f32, tex_size.1 as f32 / 2f32 + 30f32 + 8f32];
+            let flip_c = !flip;
+            let alpha4 = get_alpha(n, npc_color);
+            let at = |i: usize, k: f32, a: f32| -> [f32; 2] {
+                let mut p = [bottom[0] - tex_size.0 as f32 * n.scale / 2f32, bottom[1] - (tex_size.1 / frames) as f32 * n.scale / 2f32];
+                p = [p[0] + half[0] * n.scale, p[1] + (half[1] * n.scale + (n.num46 + n.num47 + n.gfx_offset_y))];
+                let r = i as f32 / 4f32 * (PI * 2f32);
+                let (c, sn) = ((r as f64).cos() as f32, (r as f64).sin() as f32);
+                [p[0] + c * k * a, p[1] + sn * k * a]
+            };
+            let time = n.global_time;
+            let mut num122 = 0.625f32 + (((time * (PI * 2f32) * 0.75f32 + PI) as f64).sin() as f32) * 0.125f32;
+            for i in 0..4 {
+                let mut c = alpha4;
+                c[3] = 0;
+                c = cmul(c, 1f32 - num122);
+                out.push(sprite(tex, rect, at(i, 4f32, num122), c, n.rotation, origin, n.scale, flip_c));
+            }
+            out.push(sprite(tex, rect, bottom, alpha4, n.rotation, origin, n.scale, flip_c));
+            if n.ai1 == 2f32 {
+                let num126 = (n.ai0 / 120f32).min(1f32);
+                out.push(sprite(tex, rect, bottom, cmul(color_f(1f32, 1f32, 1f32, 0f32), num126), n.rotation, origin, n.scale, flip_c));
+            }
+            num122 = 0.625f32 + (((time * (PI * 2f32) * 0.75f32) as f64).sin() as f32) * 0.125f32;
+            for i in 0..4 {
+                let mut c = alpha4;
+                c[3] = 0;
+                c = cmul(c, 0.3f32);
+                c = cmul(c, 1f32 - num122);
+                out.push(sprite(tex, rect, at(i, 4f32, num122), c, n.rotation, origin, n.scale, flip_c));
+            }
+            if n.alpha < 255 {
+                let num128 = time % 3f32 / 3f32;
+                let mut num129 = num128;
+                if num129 > 0.5f32 {
+                    num129 = 1f32 - num128;
+                }
+                if num129 < 0f32 {
+                    num129 = 0f32;
+                }
+                let num130 = (num128 + 0.5f32) % 1f32;
+                let mut num131 = num130;
+                if num131 > 0.5f32 {
+                    num131 = 1f32 - num130;
+                }
+                if num131 < 0f32 {
+                    num131 = 0f32;
+                }
+                let mut pos = [bottom[0], bottom[1] + -40f32];
+                let color28 = cmul([140, 50, 255, 0], 0.6f32);
+                if let Some((glow, gs)) = (ctx.named)("Images/Glow_239") {
+                    let g_rect = full(gs);
+                    let g_origin = [gs.0 as f32 / 2f32, gs.1 as f32 / 2f32];
+                    out.push(sprite(glow, g_rect, pos, color28, n.rotation, g_origin, n.scale * 0.75f32, flip_c));
+                    let s2 = 1f32 + num128 * 0.75f32;
+                    out.push(sprite(glow, g_rect, pos, cmul(color28, num129), n.rotation, g_origin, n.scale * 0.75f32 * s2, flip_c));
+                    let s3 = 1f32 + num130 * 0.75f32;
+                    out.push(sprite(glow, g_rect, pos, cmul(color28, num131), n.rotation, g_origin, n.scale * 0.75f32 * s3, flip_c));
+                    if let Some((flare, fs)) = (ctx.named)("Images/Extra_89") {
+                        let f_rect = full(fs);
+                        let f_origin = [fs.0 as f32 / 2f32, fs.1 as f32 / 2f32];
+                        let mut scale6 = [0.75f32 * 1.5f32, (1f32 + s3) * 1.5f32];
+                        if ctx.dont_take_damage_from_hostiles {
+                            scale6[1] *= 0.6f32;
+                        }
+                        pos[1] -= 6f32;
+                        let mut a = sprite(flare, f_rect, pos, cmul(color28, num131), n.rotation + PI / 2f32, f_origin, 1f32, flip_c);
+                        a.dst[2] = f_rect[2] * scale6[0];
+                        a.dst[3] = f_rect[3] * scale6[1];
+                        out.push(a);
+                        out.push(sprite(flare, f_rect, pos, clerp(color28, WHITE, 0.5f32), n.rotation + PI / 2f32, f_origin, 1.5f32, flip_c));
+                    }
+                }
+            }
+        }
+        // Main.cs 25778-25800 and 27684-27687: the rainbow town slime (the body through the `RainbowTownSlime` misc pass, which the
+        // record does not carry as a shader), then `Extra[250]` (`DrawNPCExtras`) in the same place, frame and colour.
+        681 => {
+            generic_draw(n, tex, tex_size, out);
+            if let Some((extra, _)) = (ctx.named)("Images/Extra_250") {
+                let p = body_place(n, tex_size, half);
+                out.push(sprite(extra, src_of(n), p, get_alpha(n, npc_color), n.rotation, half, n.scale, flip));
             }
         }
         // Main.cs 26709: 488 draws nothing.

@@ -801,6 +801,8 @@ impl Npcs {
                         rand: &self.draw_rand,
                         tile_frame_seed: self.tile_frame_seed.seed,
                         slave: slave.as_ref(),
+                        // 548's flare squash: the snapshot row does not carry `dontTakeDamageFromHostiles` (plan 69, 7g5 status: listed gap).
+                        dont_take_damage_from_hostiles: false,
                     };
                     trs_present::npc_draw_boss::boss_draw(&n, tex, (tw, th), &ctx, &mut local);
                 }
