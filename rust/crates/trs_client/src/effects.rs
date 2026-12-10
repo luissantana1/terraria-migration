@@ -547,7 +547,7 @@ mod tests {
 
     #[test]
     fn zoom_scales_position_and_size_only() {
-        let s = Sprite { rot: 0.0, origin: [1.0, 2.0], flip_x: false, flip_y: false, blend: Blend::Alpha, corners: None, texture: TextureId::WHITE, src: [0.0, 0.0, 4.0, 4.0], dst: [10.0, 20.0, 4.0, 8.0], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8] };
+        let s = Sprite { rot: 0.0, origin: [1.0, 2.0], flip_x: false, flip_y: false, blend: Blend::Alpha, corners: None, texture: TextureId::WHITE, src: [0.0, 0.0, 4.0, 4.0], dst: [10.0, 20.0, 4.0, 8.0], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None };
         let z = zoomed(vec![s], 2.0);
         assert_eq!(z[0].dst, [20.0, 40.0, 8.0, 16.0]);
         assert_eq!(z[0].origin, [1.0, 2.0]);

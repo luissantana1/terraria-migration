@@ -89,9 +89,9 @@ fn textured_sprites_sample_the_right_texels() {
         // The whole texture at 1:1.
         Sprite::image(tex, 0.0, 0.0, 8.0, 8.0),
         // Texel (2, 3) scaled to 8×8, tinted half.
-        Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [2.0, 3.0, 1.0, 1.0], dst: [16.0, 0.0, 8.0, 8.0], color: [0.5; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8] },
+        Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [2.0, 3.0, 1.0, 1.0], dst: [16.0, 0.0, 8.0, 8.0], color: [0.5; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None },
         // Texels (4..8, 0..4) scaled ×4.
-        Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [4.0, 0.0, 4.0, 4.0], dst: [32.0, 0.0, 16.0, 16.0], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8] },
+        Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [4.0, 0.0, 4.0, 4.0], dst: [32.0, 0.0, 16.0, 16.0], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None },
         // An unknown texture is skipped, not drawn.
         Sprite::image(TextureId(999), 0.0, 32.0, 8.0, 8.0),
     ];
@@ -121,7 +121,7 @@ fn large_texture_uploads_over_several_frames() {
     let Some(mut r) = renderer(16, 16) else { return };
     // 1500×1500 + padding = 9 MB: more than two frames' budget.
     let tex = r.add_texture(gradient(1500, 1500)).unwrap();
-    let scene = Scene { clear_color: [0.0; 4], sprites: &[Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [10.0, 10.0, 1.0, 1.0], dst: [0.0, 0.0, 16.0, 16.0], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8] }] };
+    let scene = Scene { clear_color: [0.0; 4], sprites: &[Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [10.0, 10.0, 1.0, 1.0], dst: [0.0, 0.0, 16.0, 16.0], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None }] };
     let mut frames = 0;
     while !r.texture_ready(tex) {
         r.render(&scene).unwrap();
@@ -146,8 +146,8 @@ fn atlas_grows_by_layers() {
     let b = r.add_texture(gradient(3000, 3000)).unwrap();
     assert_eq!(r.stats().atlas_pages, 2);
     let sprites = [
-        Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: a, src: [1.0, 2.0, 1.0, 1.0], dst: [0.0, 0.0, 4.0, 8.0], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8] },
-        Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: b, src: [3.0, 1.0, 1.0, 1.0], dst: [4.0, 0.0, 4.0, 8.0], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8] },
+        Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: a, src: [1.0, 2.0, 1.0, 1.0], dst: [0.0, 0.0, 4.0, 8.0], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None },
+        Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: b, src: [3.0, 1.0, 1.0, 1.0], dst: [4.0, 0.0, 4.0, 8.0], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None },
     ];
     let scene = Scene { clear_color: [0.0; 4], sprites: &sprites };
     while !(r.texture_ready(a) && r.texture_ready(b)) {

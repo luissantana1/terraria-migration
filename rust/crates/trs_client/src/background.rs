@@ -277,6 +277,7 @@ fn to_sprites<'a>(draws: impl Iterator<Item = &'a BgDraw>, content: &mut Content
             blend: Blend::Alpha,
             shader: trs_render::ShaderId::NONE,
             params: [0.0; 8],
+            dye: None,
         });
     }
     sprites
@@ -305,6 +306,7 @@ fn cloud_sprite(c: &CloudDraw, content: &mut Content, renderer: &dyn Renderer, s
         blend: Blend::Alpha,
         shader: trs_render::ShaderId::HORIZON_CLOUDS,
         params: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        dye: None,
     })
 }
 

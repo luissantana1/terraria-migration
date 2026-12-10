@@ -56,7 +56,13 @@ pub struct Sprite {
     /// settings `leafMinHue`, `leafMaxHue`, `leafMinSat`, `leafMaxSat` (0-3), `leafHueTestOffset` (4) and
     /// `invertSpecialGroupResult` (5, 1.0 or 0.0), in that order (plan 69, 7g2 d). Zero for the plain path.
     pub params: [f32; 8],
+    /// The constant registers of an armour dye pass (plan 69, 7g3 d): the 16 float4s `c0`-`c15` the pass reads, computed
+    /// on the CPU by `trs_present::dye_draw::dye_block`. Required for a dye pass ([`ShaderId::dye`]); `None` otherwise.
+    pub dye: Option<DyeBlock>,
 }
+
+/// One dye pass's constant registers: 16 float4s (`c0`-`c15`).
+pub type DyeBlock = [[f32; 4]; 16];
 
 /// A sprite's blend mode, as vanilla's `BlendState`s. Each mode is one pipeline in the Vulkan backend.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -94,6 +100,7 @@ impl Sprite {
             blend: Blend::Alpha,
             shader: ShaderId::NONE,
             params: [0.0; 8],
+            dye: None,
         }
     }
 }

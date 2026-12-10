@@ -58,8 +58,60 @@ pub const TILE_PASS_NAMES: [&str; TILE_PASSES] = [
     "tile_pass_43",
 ];
 
+/// The number of armour dye passes built in (plan 69, 7g3 c): vanilla's `PixelShader` passes that the 120 armour dye
+/// items (and the basic colour dyes) use, 40 distinct.
+pub const DYE_PASSES: usize = 40;
+
+/// The dye passes by name, in dye-name order (`tools/gen-dye-glsl.py`'s order): pass `i` is `dye_<vanilla pass name>`
+/// and its id is [`ShaderId::dye`]`(i)`.
+pub const DYE_PASS_NAMES: [&str; DYE_PASSES] = [
+    "dye_ArmorAcid",
+    "dye_ArmorBrightnessColored",
+    "dye_ArmorBrightnessGradient",
+    "dye_ArmorBrightnessRainbow",
+    "dye_ArmorColored",
+    "dye_ArmorColoredAndBlack",
+    "dye_ArmorColoredAndBlackGradient",
+    "dye_ArmorColoredAndSilverTrim",
+    "dye_ArmorColoredAndSilverTrimGradient",
+    "dye_ArmorColoredGradient",
+    "dye_ArmorColoredRainbow",
+    "dye_ArmorFlow",
+    "dye_ArmorFog",
+    "dye_ArmorGel",
+    "dye_ArmorHades",
+    "dye_ArmorHallowBoss",
+    "dye_ArmorHighContrastGlow",
+    "dye_ArmorInvert",
+    "dye_ArmorLivingFlame",
+    "dye_ArmorLivingOcean",
+    "dye_ArmorLivingRainbow",
+    "dye_ArmorLoki",
+    "dye_ArmorMartian",
+    "dye_ArmorMidnightRainbow",
+    "dye_ArmorMirage",
+    "dye_ArmorMushroom",
+    "dye_ArmorNebula",
+    "dye_ArmorPhase",
+    "dye_ArmorPolarized",
+    "dye_ArmorReflective",
+    "dye_ArmorReflectiveColor",
+    "dye_ArmorShiftingPearlsands",
+    "dye_ArmorShiftingSands",
+    "dye_ArmorSolar",
+    "dye_ArmorStardust",
+    "dye_ArmorTwilight",
+    "dye_ArmorVoid",
+    "dye_ArmorVortex",
+    "dye_ArmorWisp",
+    "dye_ColorOnly",
+];
+
 /// The built-in passes, in id order: `ShaderId(i + 1)` is `BUILTIN[i]`, and the tile passes follow `BUILTIN`.
 pub const BUILTIN: [&str; 1] = [HORIZON_CLOUDS];
+
+/// The first id of the dye passes: after the built-ins and the tile passes (`ShaderId::dye(0)`).
+const DYE_BASE: u16 = 2 + TILE_PASSES as u16;
 
 /// A pixel-shader pass. [`ShaderId::NONE`] is the plain sprite path (no pass; the blend is the sprite's own).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -75,6 +127,17 @@ impl ShaderId {
     pub fn tile(i: u16) -> ShaderId {
         assert!((i as usize) < TILE_PASSES, "TileShader pass {i} is not built (0-43)");
         ShaderId(2 + i)
+    }
+
+    /// vanilla's armour dye pass `i` (0-39): the ids after the tile passes. Panics for `i` outside 0-39.
+    pub fn dye(i: u16) -> ShaderId {
+        assert!((i as usize) < DYE_PASSES, "dye pass {i} is not built (0-39)");
+        ShaderId(DYE_BASE + i)
+    }
+
+    /// Whether this id is one of the armour dye passes (the passes that read a dye block).
+    pub fn is_dye(self) -> bool {
+        (DYE_BASE..DYE_BASE + DYE_PASSES as u16).contains(&self.0)
     }
 }
 
@@ -92,7 +155,7 @@ impl Default for ShaderRegistry {
 
 impl ShaderRegistry {
     pub fn new() -> Self {
-        Self { names: BUILTIN.iter().chain(TILE_PASS_NAMES.iter()).map(|s| s.to_string()).collect() }
+        Self { names: BUILTIN.iter().chain(TILE_PASS_NAMES.iter()).chain(DYE_PASS_NAMES.iter()).map(|s| s.to_string()).collect() }
     }
 
     /// The id of `name`, adding it when it is new. `None` only when the ids run out (more than 65535 passes).
@@ -137,7 +200,13 @@ mod tests {
         assert_eq!(r.id(HORIZON_CLOUDS), Some(ShaderId::HORIZON_CLOUDS));
         assert_eq!(r.name(ShaderId::HORIZON_CLOUDS), Some(HORIZON_CLOUDS));
         assert_eq!(r.name(ShaderId::NONE), None);
-        assert_eq!(r.len(), BUILTIN.len() + TILE_PASSES);
+        assert_eq!(r.len(), BUILTIN.len() + TILE_PASSES + DYE_PASSES);
+        // The dye passes follow the tile passes: dye 0 is id 46, dye 39 is id 85 (pinned).
+        assert_eq!(ShaderId::dye(0), ShaderId(46));
+        assert_eq!(ShaderId::dye(39), ShaderId(85));
+        assert_eq!(r.id("dye_ArmorAcid"), Some(ShaderId::dye(0)));
+        assert_eq!(r.name(ShaderId::dye(39)), Some(DYE_PASS_NAMES[39]));
+        assert!(ShaderId::dye(0).is_dye() && !ShaderId::tile(43).is_dye() && !ShaderId::NONE.is_dye());
         assert_eq!(r.id("tile_pass_00"), Some(ShaderId::tile(0)));
         assert_eq!(r.name(ShaderId::tile(43)), Some("tile_pass_43"));
         assert_eq!(ShaderId::tile(0), ShaderId(2));
@@ -147,10 +216,10 @@ mod tests {
     fn a_mod_pass_gets_the_next_id_and_registering_twice_is_stable() {
         let mut r = ShaderRegistry::new();
         let a = r.register("mod_glow").unwrap();
-        assert_eq!(a, ShaderId(2 + TILE_PASSES as u16));
+        assert_eq!(a, ShaderId(2 + TILE_PASSES as u16 + DYE_PASSES as u16));
         assert_eq!(r.register("mod_glow"), Some(a));
         assert_eq!(r.register(HORIZON_CLOUDS), Some(ShaderId::HORIZON_CLOUDS));
         assert_eq!(r.name(a), Some("mod_glow"));
-        assert_eq!(r.len(), BUILTIN.len() + TILE_PASSES + 1);
+        assert_eq!(r.len(), BUILTIN.len() + TILE_PASSES + DYE_PASSES + 1);
     }
 }
