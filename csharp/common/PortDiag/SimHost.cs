@@ -218,6 +218,8 @@ internal static unsafe class SimHost
 		public int MountExtraFrame;
 		public float MountExtraFrameCounter, MountDiodeRotation, MountOuterRingRotation;
 		public fixed int MountDrillBeams[16];
+		// Version 29 (7e6-c3): the super cart flag, the witch broom's wind test at the centre tile, the petting pose.
+		public byte MountSuperCart, MountBroomWind, MountPetting;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -281,7 +283,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 28;
+	internal const uint SnapVersion = 29;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -497,9 +499,12 @@ internal static unsafe class SimHost
 	// Reads the mount internals of Mount (private fields) for the snapshot; 0 with no mount. Plan 69 (7e6-c2).
 	private static void MountInternals(Player p, ref NativePlayerSnap r)
 	{
+		r.MountPetting = (byte)((p.petting.isPetting && p.petting.mount) ? 1 : 0);
 		if (!p.mount.Active) return;
 		const BindingFlags bf = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
 		object m = p.mount;
+		r.MountSuperCart = (byte)((bool)m.GetType().GetField("_shouldSuperCart", bf).GetValue(m) ? 1 : 0);
+		r.MountBroomWind = (byte)(Terraria.WorldGen.InAPlaceWithWind((int)(p.Center.X / 16f), (int)(p.Center.Y / 16f), 1, 1) ? 1 : 0);
 		r.MountFrameExtra = (int)m.GetType().GetField("_frameExtra", bf).GetValue(m);
 		r.MountIdleTime = (int)m.GetType().GetField("_idleTime", bf).GetValue(m);
 		r.MountIdleTimeNext = (int)m.GetType().GetField("_idleTimeNext", bf).GetValue(m);

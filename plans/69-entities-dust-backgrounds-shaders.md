@@ -7034,6 +7034,21 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`, Mou
   - the extra-frame data (type 35) and the drill (type 8) mutate their data during the draw; the port must return the updated values to the snapshot path (open for the server wiring in 7e6-f).
 - 7e6-d, 7e6-e, 7e6-f not started.
 
+## 7e6-c3 status (2026-12-09): Mount.Draw for DrawPlayer_02_MountBehindPlayer (drawType 0 and 1) ported
+
+- Code: `rust/crates/trs_present/src/player_mount.rs` (`draw` = Mount.Draw for all four draw types, literal branch order; `draw_02_mount_behind_player`, `DrawTiedBalloons` (34), `current_liquid_colour` (Colors.CurrentLiquidColor), `MountState`); `mount_data.rs` regenerated with the eight texture asset names per type (`tools/gen-mount-data.py` reads the probe's `[mount-tex]` lines; the glow masks are requested in the MOUNT_DUMP block, `GlowMask[N]` = `Images/Glow_N`). Body: `player_body.rs` (`body_call_order` after 01_2, dispatch, `BodyDraw.color_mount`/`full_rotation`/`item_animation_max`/`mount`, `BodyEnv.liquid_alpha`); `PlayerDrawInput.mount`; `player_feed.rs` (both directions).
+- Vanilla quirk kept: a mount whose glow texture is empty draws its base quad twice (Mount.cs, the base quad block of `Draw`: `item` is not reset when `texture2D2` is null).
+- Snapshot v29 (`PlayerSnap` `mount_super_cart`, `mount_broom_wind`, `mount_petting`; SimHost `MountInternals` fills them). The extra-frame counter (35) and the drill data are read per state; the draw advances the extra frame in the caller's `MountState` (presentation state, as vanilla's per drawn frame).
+- Probe: `[draw-mount]` line (all Mount.Draw inputs, reflection like SimHost; `mtNameId` from `ProjTrailReaders.NameId`), merged by the checker.
+- Server: `[SIM] layout ok ... player=1307/1307 version=29`; `[SIM] snapshot sweep: ticks 718, rows 13348, ... player rows 599, mismatches 0` (run-config build=7370df185e0c, log reports/run-server-432932.log).
+- Checker (w1g, verbatim): `states=1268 pass=1268 fail=0`; `snapshot round trip: states=1268 equal=1268`; `body states=1268 pass=1184 fail=0 not_comparable=81 no_record=3`; `head states=1268 pass=1268 fail=0 not_comparable=0 no_record=0`; JSON `"status": "FAIL"` count 0. Layer `DrawPlayer_02_MountBehindPlayer`: quads equal 78 of 78 (comparable states). w1g and w2g records and sweep logs byte-identical (`cmp`).
+- Tests: `cargo test --release -q -p trs_present -p trs_client -p trs_world` (262, 50, 35 passed); `cargo test --release -q -p terraria_rs --lib` 1539 passed.
+- Stand-ins and open items (each with its reason):
+  - The client's `liquid_alpha` is a stand-in (`players.rs`: water style 0 settled to 1). It only feeds mount 12's fishron colour; the checker uses the probe's `Main.liquidAlpha`. Real value: 7e6-f.
+  - `TryPettingMount` (mounts 62-65, Mount.cs 6144): a mouse input (`Main.myPlayer == whoAmI`); not ported; no draw effect in the probe. Open for the client input layer.
+  - Not ported and reported as NC: `DrawMeowcartTrail` (mount 33, 7e6-e); queen slime 50 (render target, headless throws); `DrawPlayer_23_MountFront` (c4); mount 54 head and arm (d).
+  - `_shouldSuperCart` and the witch broom's `InAPlaceWithWind` are server-computed snapshot fields; the port's round trip carries them, but no probe state sets a super cart (its dash and run speed are unverified).
+
 ## 7e6-c scope (2026-12-09): not started; split into sub-steps
 
 - Mount.Draw: pristine Mount.cs 5568-6144 (577 lines), one branch per mount type, with the queen slime render-target case (type 50).

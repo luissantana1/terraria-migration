@@ -20,6 +20,18 @@ def snake(name):
     s = re.sub(r'(?<=[a-z0-9])(?=[A-Z])', '_', name)
     return s.lower()
 
+TEX_FIELDS = ['backTexture', 'backTextureGlow', 'backTextureExtra', 'backTextureExtraGlow', 'frontTexture',
+              'frontTextureGlow', 'frontTextureExtra', 'frontTextureExtraGlow']
+
+def parse_tex(path):
+    """The texture asset names of each type (`[mount-tex] <type> <field>=<name>`, '' for an Empty asset)."""
+    tex = {}
+    for line in Path(path).read_text(encoding='utf-8').split('\n'):
+        m = re.match(r'^\[mount-tex\] (\d+) (\w+)=(.*)$', line)
+        if m:
+            tex.setdefault(int(m.group(1)), {})[m.group(2)] = m.group(3)
+    return tex
+
 def parse(path):
     rows = {}
     for line in Path(path).read_text(encoding='utf-8').split('\n'):
@@ -53,7 +65,7 @@ def kind(values):
             kinds.setdefault(k, set()).add(kk)
     return kinds
 
-def generate(rows):
+def generate(rows, tex):
     types = sorted(rows)
     n = types[-1] + 1
     kinds = kind(rows.values())
@@ -67,6 +79,8 @@ def generate(rows):
     out.append('')
     out.append('#[derive(Clone, Copy, Debug)]')
     out.append('pub struct MountRow {')
+    for f in TEX_FIELDS:
+        out.append(f'    pub {snake(f)}: &\'static str,')
     for f in fields:
         k = kinds[f]
         if f in float_fields:
@@ -89,6 +103,8 @@ def generate(rows):
             out.append('    None,')
             continue
         parts = []
+        for f in TEX_FIELDS:
+            parts.append(f'{snake(f)}: "{tex.get(t, {}).get(f, "")}"')
         for f in fields:
             v = row.get(f)
             if v is None:
@@ -114,7 +130,7 @@ def main(argv):
     out = DEFAULT_OUT
     if '--out' in argv:
         out = Path(argv[argv.index('--out') + 1])
-    text = generate(parse(dump))
+    text = generate(parse(dump), parse_tex(dump))
     if '--check' in argv:
         cur = out.read_text(encoding='utf-8') if out.exists() else ''
         if cur != text:

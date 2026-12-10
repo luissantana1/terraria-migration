@@ -11,6 +11,7 @@ use std::fs;
 
 use trs_present::player_colour::{colours, sample_tiles, ColourArgs, ColourInput};
 use trs_present::player_feed::{input_from_snapshot, snapshot_rows_of, DrawArgs};
+use trs_present::player_mount::MountState;
 use trs_present::player_composite::CompositeArm;
 use trs_present::player_drawset::{boring_setup_front, weapon_draw_order_value, CopiedIds, FrontDraw, GloveInput, PlayerDrawInput};
 
@@ -120,8 +121,58 @@ fn adv_shadow_pos(m: &Kv) -> [[f32; 2]; 31] {
 }
 
 /// Builds the port's input from the `[draw-input]` key/values (and the probe's fixed BoringSetup arguments).
+/// The mount draw's inputs of a state (the `[draw-mount]` line, plan 69, 7e6-c3).
+fn mount_of(m: &Kv) -> MountState {
+    if !m.contains_key("mtBeams") {
+        // A state without the mount line (no mount): the feed always reads the owner as active.
+        return MountState { player_active: true, ..MountState::default() };
+    }
+    let f = |k: &str| f32::from_bits(int(m, k) as u32);
+    let beams: Vec<i32> = m.get("mtBeams").expect("mtBeams").split(',').map(|x| x.parse().expect("beam")).collect();
+    let mut drill_beams = [[0i32; 2]; 8];
+    for k in 0..8 {
+        drill_beams[k] = [beams[2 * k], beams[2 * k + 1]];
+    }
+    MountState {
+        frame: int(m, "mtFrame") as i32,
+        frame_extra: int(m, "mtFrameExtra") as i32,
+        idle_time: int(m, "mtIdle") as i32,
+        idle_time_next: int(m, "mtIdleNext") as i32,
+        ability_charge: int(m, "mtCharge") as i32,
+        fishron_counter: f("mtFishron"),
+        extra_frame: int(m, "mtExFrame") as i32,
+        extra_frame_counter: f("mtExCounter"),
+        diode_rotation: f("mtDiode"),
+        outer_ring_rotation: f("mtOuter"),
+        drill_beams,
+        super_cart: int(m, "mtSuperCart") != 0,
+        broom_wind: int(m, "mtBroom") != 0,
+        petting: int(m, "mtPetting") != 0,
+        mounted_center: [f("mtMcX"), f("mtMcY")],
+        player_index: int(m, "mtWhoAmI") as i32,
+        player_active: int(m, "mtActive") != 0,
+        name_id: int(m, "mtNameId") as u8,
+    }
+}
+
+/// `Main.liquidAlpha` of a state (the `[draw-mount]` line's `mtLiq`).
+fn liquid_alpha_of(m: &Kv) -> [f32; 15] {
+    if !m.contains_key("mtLiq") {
+        let mut d = [0f32; 15];
+        d[0] = 1f32;
+        return d;
+    }
+    let v: Vec<u32> = m.get("mtLiq").expect("mtLiq").split(',').map(|x| x.parse::<i64>().expect("liq") as u32).collect();
+    let mut out = [0f32; 15];
+    for (i, b) in v.iter().enumerate().take(15) {
+        out[i] = f32::from_bits(*b);
+    }
+    out
+}
+
 fn build_input(m: &Kv) -> PlayerDrawInput {
     PlayerDrawInput {
+        mount: mount_of(m),
         carpet_frame: int(m, "carpetFrame") as i32,
         stool_dye: int(m, "stoolDye") as i32,
         stool_in_use: int(m, "stoolInUse") != 0,
@@ -860,7 +911,7 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
     let size = |name: &str| sizes.get(name).copied().unwrap_or((0, 0));
     // Main.GlobalTimeWrappedHourly of the probe (the float bits of the body line).
     let global_time = f32::from_bits(int(draw, "globalTimeBits") as u32);
-    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32) };
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input) };
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     let mut layers = Vec::new();
     let mut detail = String::new();
@@ -1227,7 +1278,7 @@ fn head_only_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, re
     let size = |name: &str| sizes.get(name).copied().unwrap_or((0, 0));
     // Main.GlobalTimeWrappedHourly of the probe (the float bits of the body line).
     let global_time = f32::from_bits(int(draw, "globalTimeBits") as u32);
-    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32) };
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input) };
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     if let Some(hp) = head.head_pos {
         b.head_position = hp;
@@ -1367,6 +1418,11 @@ fn main() {
             if let Some((label, kv)) = parse_line(line) {
                 inputs.entry(label).or_default().extend(kv);
             }
+        } else if line.starts_with("[draw-mount] player ") {
+            // The mount draw's inputs of the same state (plan 69, 7e6-c3): merged into the state's inputs.
+            if let Some((label, kv)) = parse_line(line) {
+                inputs.entry(label).or_default().extend(kv);
+            }
         } else if line.starts_with("[draw-held] player ") {
             // The held item layer's inputs of the same state (plan 69, 7e6-a): merged into the state's inputs.
             if let Some((label, kv)) = parse_line(line) {
@@ -1424,7 +1480,7 @@ fn main() {
             input_kv.insert("heldType".to_string(), h.clone());
         }
         let want = build_input(&input_kv);
-        let (row_e, row_p) = snapshot_rows_of(&want, round_trip_states as i32);
+        let (row_e, row_p) = snapshot_rows_of(&want, want.mount.player_index);
         let fed = input_from_snapshot(&row_e, &row_p, DrawArgs { draw_position: want.draw_position, shadow: want.shadow });
         round_trip_states += 1;
         let same = fed == want;
@@ -1432,6 +1488,9 @@ fn main() {
             round_trip_equal += 1;
         } else {
             println!("round trip differs: {label}");
+            if round_trip_states < 3 || std::env::var("RT_DEBUG").is_ok() {
+                println!("RT want.mount={:?}\nRT fed.mount={:?}", want.mount, fed.mount);
+            }
         }
         let (ok, checked, mut fails) = check_state(label, &inputs[label], &fed, draw);
         if let Some(rec) = &record {

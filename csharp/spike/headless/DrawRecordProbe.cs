@@ -199,6 +199,9 @@ internal sealed class DrawProbeGame : Main
 		// (arrays joined with commas), then exits. tools/gen-mount-data.py builds the Rust table from that dump.
 		if (Environment.GetEnvironmentVariable("MOUNT_DUMP") == "1")
 		{
+			// The glow masks of the mounts (TextureAssets.GlowMask[N] = "Images\\Glow_N", AssetInitializer 653) need their names here.
+			for (int gm = 0; gm < TextureAssets.GlowMask.Length; gm++)
+				TextureAssets.GlowMask[gm] = Assets.Request<Texture2D>("Images/Glow_" + gm, (AssetRequestMode)1);
 			typeof(Terraria.Mount).GetMethod("Initialize", BindingFlags.Public | BindingFlags.Static).Invoke(null, null);
 			var mf = typeof(Terraria.Mount).GetField("mounts", BindingFlags.NonPublic | BindingFlags.Static);
 			var arr = (Terraria.Mount.MountData[])mf.GetValue(null);
@@ -209,6 +212,13 @@ internal sealed class DrawProbeGame : Main
 				{
 					if (fi.FieldType == typeof(Terraria.Mount.MountDelegatesData)) continue;
 					object v = fi.GetValue(arr[mi]);
+					// Plan 69 (7e6-c3): the texture assets print their asset names ("[mount-tex] <type> <field>=<name>", "" for Empty).
+					if (fi.FieldType.IsGenericType && fi.FieldType.GetGenericTypeDefinition().Name == "Asset`1")
+					{
+						object nmv = v == null ? null : v.GetType().GetProperty("Name")?.GetValue(v);
+						Console.WriteLine("[mount-tex] " + mi + " " + fi.Name + "=" + (nmv == null ? "" : nmv.ToString()));
+						continue;
+					}
 					string txt = v is Array av ? string.Join(",", av.Cast<object>().Select(o => Convert.ToString(o, System.Globalization.CultureInfo.InvariantCulture))) : Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture);
 					if (v is float fv) txt = BitConverter.SingleToInt32Bits(fv).ToString();
 					Console.WriteLine("[mount-data] " + mi + " " + fi.Name + "=" + txt);
@@ -1849,6 +1859,62 @@ internal sealed class DrawProbeGame : Main
 						+ " shimmering=" + (p.shimmering ? 1 : 0) + " frozen=" + (p.frozen ? 1 : 0)
 						+ " velYBits=" + BitConverter.SingleToInt32Bits(p.velocity.Y).ToString() + " stoolDye=" + p.cPortableStool
 						+ " itemAnimation=" + p.itemAnimation);
+					// Plan 69 (7e6-c3): the inputs of Mount.Draw (the checker merges this line). The mount's private draw state is read by
+					// reflection (as SimHost reads it); the extra-frame and drill data come from _mountSpecificData.
+					{
+						const BindingFlags mpf = BindingFlags.NonPublic | BindingFlags.Instance;
+						object mo = p.mount;
+						Func<string, object> mget = n => mo.GetType().GetField(n, mpf).GetValue(mo);
+						object msd = mget("_mountSpecificData");
+						string msdT = msd == null ? "" : msd.GetType().Name;
+						int exFrame = 0; float exCounter = 0f, diode = 0f, outer = 0f;
+						var beams = new List<string>();
+						if (msdT == "ExtraFrameMountData")
+						{
+							exFrame = (int)msd.GetType().GetField("frame").GetValue(msd);
+							exCounter = (float)msd.GetType().GetField("frameCounter").GetValue(msd);
+						}
+						Array beamArr = null;
+						if (msdT == "DrillMountData")
+						{
+							diode = (float)msd.GetType().GetField("diodeRotation").GetValue(msd);
+							outer = (float)msd.GetType().GetField("outerRingRotation").GetValue(msd);
+							beamArr = (Array)msd.GetType().GetField("beams").GetValue(msd);
+						}
+						for (int bi = 0; bi < 8; bi++)
+						{
+							int bx = -1, by = -1;
+							if (beamArr != null)
+							{
+								object bo = beamArr.GetValue(bi);
+								object tt = bo.GetType().GetField("curTileTarget").GetValue(bo);
+								int tx = Convert.ToInt32(tt.GetType().GetField("X").GetValue(tt));
+								int ty = Convert.ToInt32(tt.GetType().GetField("Y").GetValue(tt));
+								if (tx != -1 || ty != -1) { bx = tx; by = ty; }
+							}
+							beams.Add(bx.ToString()); beams.Add(by.ToString());
+						}
+						int broom = Terraria.WorldGen.InAPlaceWithWind((int)(p.Center.X / 16f), (int)(p.Center.Y / 16f), 1, 1) ? 1 : 0;
+						var liq = new List<string>();
+						foreach (float la in Terraria.Main.liquidAlpha) liq.Add(BitConverter.SingleToInt32Bits(la).ToString());
+						Console.WriteLine("[draw-mount] player " + label
+							+ " mtType=" + (int)mget("_type") + " mtFrame=" + (int)mget("_frame") + " mtFrameExtra=" + (int)mget("_frameExtra")
+							+ " mtIdle=" + (int)mget("_idleTime") + " mtIdleNext=" + (int)mget("_idleTimeNext") + " mtCharge=" + (int)mget("_abilityCharge")
+							+ " mtSuperCart=" + ((bool)mget("_shouldSuperCart") ? 1 : 0)
+							+ " mtFishron=" + BitConverter.SingleToInt32Bits(p.MountFishronSpecialCounter)
+							+ " mtCart=" + (p.mount.Cart ? 1 : 0) + " mtPlayerOffset=" + p.mount.PlayerOffset
+							+ " mtExFrame=" + exFrame + " mtExCounter=" + BitConverter.SingleToInt32Bits(exCounter)
+							+ " mtDiode=" + BitConverter.SingleToInt32Bits(diode) + " mtOuter=" + BitConverter.SingleToInt32Bits(outer)
+							+ " mtBeams=" + string.Join(",", beams)
+							+ " mtBroom=" + broom + " mtLiq=" + string.Join(",", liq)
+							+ " mtLiqColor=" + Terraria.ID.Colors.CurrentLiquidColor.PackedValue
+							+ " mtPetting=" + ((p.petting.isPetting && p.petting.mount) ? 1 : 0)
+							+ " mtUse=" + p.lastVisualizedSelectedItem.useStyle + " mtHold=" + p.lastVisualizedSelectedItem.holdStyle
+							+ " mtFullRot=" + BitConverter.SingleToInt32Bits(p.fullRotation)
+							+ " mtMcX=" + BitConverter.SingleToInt32Bits(p.MountedCenter.X) + " mtMcY=" + BitConverter.SingleToInt32Bits(p.MountedCenter.Y)
+							+ " mtNameId=" + Terraria.PortDiag.ProjTrailReaders.NameId(p.name)
+							+ " mtWhoAmI=" + p.whoAmI + " mtActive=" + (p.active ? 1 : 0));
+					}
 				}
 				// The inputs BoringSetup reads from the player, the mount and the held item (plan 69, 7e1 part 1): the Rust port's
 				// explicit input struct is parsed from this line (tools/player-sweep-status.json, examples/player_drawset_check.rs).

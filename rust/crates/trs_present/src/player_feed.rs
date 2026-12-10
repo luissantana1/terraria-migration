@@ -18,6 +18,7 @@ use terraria_rs::sim::snapshot::{
 
 use crate::player_composite::CompositeArm;
 use crate::player_drawset::{boring_setup_front, CopiedIds, FrontDraw, PlayerDrawInput, PlayerDrawSet};
+use crate::player_mount::MountState;
 
 /// The arguments of `PlayerDrawSet.BoringSetup` the snapshot does not carry: the draw position (the caller's screen
 /// position) and the shadow opacity.
@@ -35,7 +36,28 @@ pub fn input_from_snapshot(e: &EntitySnap, p: &PlayerSnap, args: DrawArgs) -> Pl
     let c = p.copied;
     let flags = p.flags;
     let df = p.draw_flags;
+    let beams = p.mount_drill_beams;
     PlayerDrawInput {
+        mount: MountState {
+            frame: p.mount_frame,
+            frame_extra: p.mount_frame_extra,
+            idle_time: p.mount_idle_time,
+            idle_time_next: p.mount_idle_time_next,
+            ability_charge: p.mount_ability_charge,
+            fishron_counter: p.mount_fishron_counter,
+            extra_frame: p.mount_extra_frame,
+            extra_frame_counter: p.mount_extra_frame_counter,
+            diode_rotation: p.mount_diode_rotation,
+            outer_ring_rotation: p.mount_outer_ring_rotation,
+            drill_beams: unflat_beams(&beams),
+            super_cart: p.mount_super_cart != 0,
+            broom_wind: p.mount_broom_wind != 0,
+            petting: p.mount_petting != 0,
+            mounted_center: p.mounted_center,
+            player_index: p.index,
+            player_active: true,
+            name_id: p.name_id,
+        },
         carpet_frame: p.carpet_frame,
         stool_dye: p.stool_dye,
         stool_in_use: p.stool_in_use != 0,
@@ -155,6 +177,25 @@ pub fn input_from_snapshot(e: &EntitySnap, p: &PlayerSnap, args: DrawArgs) -> Pl
 
 /// The inverse of [`input_from_snapshot`]: the entity row and the side-table row that carry `i` (the fields the snapshot
 /// does not carry, `cFlameWaker` and the rest of the `c*` ids after `cLeinShampoo`, are zero). Used by the checker.
+/// The 8 drill beams' `curTileTarget` pairs as the snapshot's 16 ints (x, y per beam).
+fn flat_beams(b: &[[i32; 2]; 8]) -> [i32; 16] {
+    let mut out = [0i32; 16];
+    for (k, beam) in b.iter().enumerate() {
+        out[2 * k] = beam[0];
+        out[2 * k + 1] = beam[1];
+    }
+    out
+}
+
+/// The inverse of [`flat_beams`].
+fn unflat_beams(f: &[i32; 16]) -> [[i32; 2]; 8] {
+    let mut out = [[0i32; 2]; 8];
+    for (k, beam) in out.iter_mut().enumerate() {
+        *beam = [f[2 * k], f[2 * k + 1]];
+    }
+    out
+}
+
 pub fn snapshot_rows_of(i: &PlayerDrawInput, index: i32) -> (EntitySnap, PlayerSnap) {
     let e = EntitySnap { kind: snapshot::SNAP_PLAYER, index, direction: i.direction as i8, frame: i.body_frame[1], ..EntitySnap::default() };
     let c = &i.copied;
@@ -270,6 +311,22 @@ pub fn snapshot_rows_of(i: &PlayerDrawInput, index: i32) -> (EntitySnap, PlayerS
         back_arm_stretch: i.back_arm.stretch,
         back_arm_rotation: i.back_arm.rotation,
         copied,
+        mount_frame: i.mount.frame,
+        mount_frame_extra: i.mount.frame_extra,
+        mount_idle_time: i.mount.idle_time,
+        mount_idle_time_next: i.mount.idle_time_next,
+        mount_ability_charge: i.mount.ability_charge,
+        mount_fishron_counter: i.mount.fishron_counter,
+        mount_extra_frame: i.mount.extra_frame,
+        mount_extra_frame_counter: i.mount.extra_frame_counter,
+        mount_diode_rotation: i.mount.diode_rotation,
+        mount_outer_ring_rotation: i.mount.outer_ring_rotation,
+        mount_drill_beams: flat_beams(&i.mount.drill_beams),
+        mount_super_cart: i.mount.super_cart as u8,
+        mount_broom_wind: i.mount.broom_wind as u8,
+        mount_petting: i.mount.petting as u8,
+        mounted_center: i.mount.mounted_center,
+        name_id: i.mount.name_id,
         ..PlayerSnap::default()
     };
     (e, p)
@@ -378,6 +435,7 @@ mod tests {
             height: 42,
             player_position: [10.0, 20.0],
             center: [20.0, 41.0],
+            mount: MountState { player_index: 4, player_active: true, ..MountState::default() },
             ..PlayerDrawInput::default()
         };
         let (e, p) = snapshot_rows_of(&i, 4);

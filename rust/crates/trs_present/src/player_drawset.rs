@@ -163,6 +163,9 @@ pub struct PlayerDrawInput {
     pub player_position: [f32; 2],
     pub item_location: [f32; 2],
     pub center: [f32; 2],
+    /// The mount draw's state (plan 69, 7e6-c3): the mount's private draw fields, the drill and extra-frame data, the petting
+    /// pose and the owner's identity. Carried by the snapshot (version 28 and 29).
+    pub mount: crate::player_mount::MountState,
 }
 
 /// The `c*` visual ids `BoringSetup` copies from the player (vanilla's `drawPlayer.cX`).

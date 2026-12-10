@@ -50,6 +50,9 @@ pub struct BodyEnv<'a> {
     pub global_time: f32,
     /// `Main.WindForVisuals` (= `Main.windSpeedCurrent`, the snapshot's `world.wind_speed`; a server world value).
     pub wind: f32,
+    /// `Main.liquidAlpha` (the liquid colours of the mount 12's fishron, `Colors.CurrentLiquidColor`): the presentation's settled
+    /// blend weights, 15 styles (the caller's light state; the probe's own values in the checker).
+    pub liquid_alpha: [f32; 15],
 }
 
 /// `Color` packed as vanilla's `PackedValue` (R | G << 8 | B << 16 | A << 24).
@@ -193,6 +196,12 @@ pub struct BodyDraw {
     pub display_doll: bool,
     /// `drawinfo.stealth` (the snapshot's `stealth`, 7e4-d4).
     pub stealth: f32,
+    /// The mount draw's inputs (plan 69, 7e6-c3): `colorMount` (the body armour's colour), `fullRotation`, `itemAnimationMax`
+    /// and the mount state the draw reads and advances (`player_mount.rs`).
+    pub color_mount: Rgba,
+    pub full_rotation: f32,
+    pub item_animation_max: i32,
+    pub mount: super::player_mount::MountState,
     /// The TV screen's inputs (`DrawPlayer_Head_GetTVScreen`) and `itemFlamePos` (snapshot version 17).
     pub tv: TvInputs,
     pub item_flame_pos: [[f32; 2]; 7],
@@ -526,6 +535,10 @@ impl BodyDraw {
             mount_frame: raw.mount_frame,
             display_doll: raw.display_doll,
             stealth: raw.stealth,
+            color_mount: colours.mount,
+            full_rotation: input.rotation,
+            item_animation_max: input.item_animation_max,
+            mount: input.mount.clone(),
             tv: raw.tv,
             item_flame_pos: raw.item_flame_pos,
             face_mask: raw.face_mask,
@@ -1509,7 +1522,7 @@ pub fn torso_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
 pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     let robe = wears_robe && body != 166;
     // Carpet and stool (03) after 01_2 (net offset 0 there); the webbed back (06) inside a TorsoPlus pair (6 and 12).
-    let mut v = vec!["DrawPlayer_01_2_JimsCloak", "DrawPlayer_03_Carpet", "DrawPlayer_03_PortableStool", "bracket:TorsoPlus", "DrawPlayer_06_WebbedDebuffBack", "bracket:TorsoMinus", "DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_27_HeldItem#1", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
+    let mut v = vec!["DrawPlayer_01_2_JimsCloak", "DrawPlayer_02_MountBehindPlayer", "DrawPlayer_03_Carpet", "DrawPlayer_03_PortableStool", "bracket:TorsoPlus", "DrawPlayer_06_WebbedDebuffBack", "bracket:TorsoMinus", "DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_27_HeldItem#1", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
     if robe {
         v.push("DrawPlayer_14_Shoes");
         v.push("DrawPlayer_13_Leggings");
@@ -1593,6 +1606,7 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_16_ArmorLongCoat" => draw_16_armor_long_coat,
         "DrawPlayer_17_Torso" => draw_17_torso,
         "DrawPlayer_28_ArmOverItem" => draw_28_arm_over_item,
+        "DrawPlayer_02_MountBehindPlayer" => crate::player_mount::draw_02_mount_behind_player,
         "DrawPlayer_03_Carpet" => crate::player_debuff::draw_03_carpet,
         "DrawPlayer_03_PortableStool" => crate::player_debuff::draw_03_portable_stool,
         "DrawPlayer_06_WebbedDebuffBack" => crate::player_debuff::draw_06_webbed_back,
