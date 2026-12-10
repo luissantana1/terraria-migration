@@ -596,6 +596,49 @@ impl FilterScene {
         out
     }
 
+    /// The Moon Lord countdown's shake (`Main.Update`, Main.cs 66470-66487): active with the intensity while `countdown > 0`,
+    /// deactivated when it is over. `player_pos` is `Main.player[myPlayer].position` (a local-player value: the caller's).
+    pub fn moon_lord_shake(&mut self, countdown: i32, max_countdown: i32, player_pos: V2) {
+        if countdown > 0 {
+            let c = countdown as f32;
+            let mut num5 = (((c / 60f32 * 0.5f32) as f64).sin() as f32 * 2f32).clamp(0.0, 1.0);
+            num5 *= 0.75f32 - 0.5f32 * (c / max_countdown as f32);
+            if self.filters[self.filter_index("MoonLordShake").unwrap()].active == false {
+                let _ = self.activate("MoonLordShake", player_pos);
+            }
+            self.shader_mut("MoonLordShake").unwrap().intensity = num5;
+        } else if self.filters[self.filter_index("MoonLordShake").unwrap()].active {
+            let _ = self.deactivate("MoonLordShake");
+        }
+    }
+
+    /// The Old One's Army crystal explosion (`Projectile.cs` 37016-37028): both filters on, their intensity from `localAI[0]`.
+    pub fn crystal_destruction(&mut self, local_ai0: f32, center: V2) {
+        for name in ["CrystalDestructionVortex", "CrystalDestructionColor"] {
+            if !self.filters[self.filter_index(name).unwrap()].active {
+                let _ = self.activate(name, [0.0, 0.0]);
+            }
+        }
+        let num = 1f32.min(local_ai0 / 120f32);
+        self.shader_mut("CrystalDestructionColor").unwrap().intensity = num;
+        let v = self.shader_mut("CrystalDestructionVortex").unwrap();
+        v.intensity = num * 2f32;
+        v.progress = 0.0;
+        v.target = center;
+    }
+
+    /// The Eternia crystal's win flash (`Main.cs` 24310-24320, while its `ai[1] == 2`): `CrystalWin` on at the crystal's centre,
+    /// its progress from `ai[0]` after the first tick.
+    pub fn crystal_win(&mut self, ai0: f32, center: V2) {
+        let progress = (ai0 / 450f32).clamp(0.0, 1.0);
+        if !self.filters[self.filter_index("CrystalWin").unwrap()].active {
+            let _ = self.activate("CrystalWin", center);
+        } else {
+            self.shader_mut("CrystalWin").unwrap().progress = progress;
+        }
+        self.shader_mut("CrystalWin").unwrap().target = center;
+    }
+
     /// `ManageSpecialBiomeVisuals`, the filter and overlay half (the sky half is `sky_registry`'s).
     fn manage(&mut self, name: &str, in_zone: bool, source: V2, always_instant: bool, skip: bool) {
         if let Some(i) = self.filter_index(name) {

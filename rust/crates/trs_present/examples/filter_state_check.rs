@@ -27,6 +27,7 @@ fn kv(line: &str) -> BTreeMap<String, String> {
 }
 
 fn inputs_of(m: &BTreeMap<String, String>) -> (FilterInputs, f32) {
+    let _ = &m;
     let b = |k: &str| m[k] == "1";
     let i = |k: &str| m[k].parse::<i32>().unwrap();
     let tc: Vec<i32> = m["tc"].split(',').map(|v| v.parse().unwrap()).collect();
@@ -141,7 +142,22 @@ fn run_state(label: &str, m: &BTreeMap<String, String>, dt: f32, ticks: usize, k
     let mut scene = FilterScene::vanilla();
     let mut keep = SceneKeep::new(shimmer0);
     let mut out = Vec::new();
+    let ev: i32 = m.get("ev").map_or(0, |v| v.parse().unwrap());
+    let mut moon_countdown = 100;
     for t in 0..ticks {
+        // The event states (probe states past the random ones): the activation snippets of vanilla's Main.Update, the crystal
+        // projectile and the Eternia crystal's draw, run before the manager's update as the probe runs them.
+        match ev {
+            1 => {
+                scene.moon_lord_shake(moon_countdown, 3600, w.center);
+                if moon_countdown > 0 {
+                    moon_countdown -= 1;
+                }
+            }
+            2 => scene.crystal_destruction(t as f32, w.center),
+            3 if t < 120 => scene.crystal_win((t * 4) as f32, w.center),
+            _ => {}
+        }
         w.shimmer_alpha_for_filters = keep.shimmer_alpha;
         scene.update_filters(dt, &w);
         scene.update_overlays(dt, &w);
@@ -243,7 +259,7 @@ fn main() {
     }
     println!("filter lines per name (vanilla records): {filter_names:?}");
     let names: Vec<&String> = filter_names.keys().collect();
-    println!("filters seen active in the sweep: {} of 27 ({} names)", names.len(), names.len());
+    println!("filters seen active in the sweep: {} of 27; never active: {:?}", names.len(), vanilla_defs().0.iter().map(|d| d.name.clone()).filter(|n| !filter_names.contains_key(n)).collect::<Vec<_>>());
     println!("states {}, lines {lines}, mismatching lines {bad_lines}, mismatching states {bad_states}", inputs.len());
     // Controls: each perturbation of the port must produce mismatches.
     let controls: [(&str, Knobs); 3] = [

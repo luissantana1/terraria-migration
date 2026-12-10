@@ -729,8 +729,12 @@ internal sealed class DrawProbeGame : Main
 		int stateNo = 0, throws = 0;
 		var scene = typeof(Main).GetField("_playerSceneMetrics", BindingFlags.NonPublic | BindingFlags.Static);
 		var applyVisuals = typeof(SceneState).GetMethod("ApplyVisuals", BindingFlags.NonPublic | BindingFlags.Instance);
-		for (int sn = 0; sn < nStates; sn++)
+		// Plan 69, 7g5: states past nStates add the event-driven filters (ev 1 MoonLordShake, 2 CrystalDestruction, 3 CrystalWin: the
+		// activation snippets of Main.Update, Projectile.cs 37016 and Main.cs 24310, run each tick).
+		int nEvents = EnvInt("FILTER_EVENTS", 3);
+		for (int sn = 0; sn < nStates + nEvents; sn++)
 		{
+			int evKind = sn >= nStates ? sn - nStates + 1 : 0;
 			// The input state. States 0-39 are one feature each (the lists below); the rest are random mixes.
 			var m = new SceneMetrics();
 			string label = "s" + sn;
@@ -799,7 +803,7 @@ internal sealed class DrawProbeGame : Main
 				+ " wind=" + FsF(windSpeed) + " cloud=" + FsF(cloud) + " raining=" + FsF(raining) + " severity=" + FsF(severity) + " storm=" + (storm ? 1 : 0) + " heat=" + (heat ? 1 : 0)
 				+ " dsworld=" + (dontStarveWorld ? 1 : 0) + " remix=" + (remix ? 1 : 0) + " wq=" + waveQuality + " moon=" + moonPhase + " spos=" + FsV2(screenPos) + " sh=" + screenHeight
 				+ " tile=" + tile.R + "," + tile.G + "," + tile.B + " mx=" + maxTilesX + " my=" + maxTilesY + " ws=" + worldSurface.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " rl=" + rockLayer.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
-				+ " gt=" + FsF(GlobalTimeWrappedHourly) + " active=" + (FocusHelper.UpdateVisualEffects ? 1 : 0);
+				+ " gt=" + FsF(GlobalTimeWrappedHourly) + " active=" + (FocusHelper.UpdateVisualEffects ? 1 : 0) + " ev=" + evKind;
 			Console.WriteLine(inputs);
 			try
 			{
@@ -815,8 +819,37 @@ internal sealed class DrawProbeGame : Main
 				foreach (var kv in (Dictionary<string, Filter>)FsGet(filters, "_effects")) names.Add(kv.Key);
 				var onames = new List<string>();
 				foreach (var kv in (Dictionary<string, Overlay>)FsGet(Terraria.Graphics.Effects.Overlays.Scene, "_effects")) onames.Add(kv.Key);
+				int moonCountdown = 100;
 				for (int k = 0; k < ticks; k++)
 				{
+					var fsc = Terraria.Graphics.Effects.Filters.Scene;
+					if (evKind == 1)
+					{
+						if (moonCountdown > 0)
+						{
+							float num5 = MathHelper.Clamp((float)Math.Sin((float)moonCountdown / 60f * 0.5f) * 2f, 0f, 1f);
+							num5 *= 0.75f - 0.5f * ((float)moonCountdown / (float)NPC.MaxMoonLordCountdown);
+							if (!fsc["MoonLordShake"].IsActive()) fsc.Activate("MoonLordShake", center);
+							fsc["MoonLordShake"].GetShader().UseIntensity(num5);
+						}
+						else if (fsc["MoonLordShake"].IsActive()) fsc.Deactivate("MoonLordShake");
+						if (moonCountdown > 0) moonCountdown--;
+					}
+					if (evKind == 2)
+					{
+						if (!fsc["CrystalDestructionVortex"].IsActive()) fsc.Activate("CrystalDestructionVortex", default(Vector2));
+						if (!fsc["CrystalDestructionColor"].IsActive()) fsc.Activate("CrystalDestructionColor", default(Vector2));
+						float num1018 = Math.Min(1f, (float)k / 120f);
+						fsc["CrystalDestructionColor"].GetShader().UseIntensity(num1018);
+						fsc["CrystalDestructionVortex"].GetShader().UseIntensity(num1018 * 2f).UseProgress(0f).UseTargetPosition(center);
+					}
+					if (evKind == 3 && k < 120)
+					{
+						float progress = MathHelper.Clamp((float)(k * 4) / 450f, 0f, 1f);
+						if (!fsc["CrystalWin"].IsActive()) fsc.Activate("CrystalWin", center);
+						else fsc["CrystalWin"].GetShader().UseProgress(progress);
+						fsc["CrystalWin"].GetShader().UseTargetPosition(center);
+					}
 					Terraria.Graphics.Effects.Filters.Scene.Update(gameTime);
 					Terraria.Graphics.Effects.Overlays.Scene.Update(gameTime);
 					applyVisuals.Invoke(state, new object[] { m });
