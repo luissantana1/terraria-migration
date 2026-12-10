@@ -1,0 +1,7573 @@
+{
+ "bodies_with_preshader": 50,
+ "dye_passes": [
+  {
+   "parameters": [
+    "uColor"
+   ],
+   "pass": "ArmorAcid",
+   "pixel_object": 27,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uSaturation",
+    "uSecondaryColor",
+    "uSourceRect"
+   ],
+   "pass": "ArmorBrightnessColored",
+   "pixel_object": 8,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uImageSize0",
+    "uSaturation",
+    "uSourceRect"
+   ],
+   "pass": "ArmorBrightnessGradient",
+   "pixel_object": 11,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uImageSize0",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorBrightnessRainbow",
+   "pixel_object": 13,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uSaturation"
+   ],
+   "pass": "ArmorColored",
+   "pixel_object": 4,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uSaturation"
+   ],
+   "pass": "ArmorColoredAndBlack",
+   "pixel_object": 5,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uSecondaryColor",
+    "uSourceRect"
+   ],
+   "pass": "ArmorColoredAndBlackGradient",
+   "pixel_object": 10,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uSaturation"
+   ],
+   "pass": "ArmorColoredAndSilverTrim",
+   "pixel_object": 6,
+   "vertex_object": null
+  },
+  {
+   "parameters": [],
+   "pass": "ArmorColoredAndSilverTrimGradient",
+   "pixel_object": 42,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uSaturation",
+    "uSecondaryColor",
+    "uSourceRect"
+   ],
+   "pass": "ArmorColoredGradient",
+   "pixel_object": 9,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uImageSize0",
+    "uSourceRect"
+   ],
+   "pass": "ArmorColoredRainbow",
+   "pixel_object": 12,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorFlow",
+   "pixel_object": 45,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uTime"
+   ],
+   "pass": "ArmorFog",
+   "pixel_object": 38,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uSecondaryColor",
+    "uTime"
+   ],
+   "pass": "ArmorGel",
+   "pixel_object": 44,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uDirection",
+    "uImageSize0",
+    "uImageSize1",
+    "uSourceRect",
+    "uTargetPosition"
+   ],
+   "pass": "ArmorHades",
+   "pixel_object": 25,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uImageSize0",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorHallowBoss",
+   "pixel_object": 39,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uImageSize0",
+    "uSourceRect"
+   ],
+   "pass": "ArmorHighContrastGlow",
+   "pixel_object": 19,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uImageSize0",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorInvert",
+   "pixel_object": 15,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uSecondaryColor"
+   ],
+   "pass": "ArmorLivingFlame",
+   "pixel_object": 17,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uSecondaryColor",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorLivingOcean",
+   "pixel_object": 16,
+   "vertex_object": null
+  },
+  {
+   "parameters": [],
+   "pass": "ArmorLivingRainbow",
+   "pixel_object": 14,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorLoki",
+   "pixel_object": 47,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uSaturation"
+   ],
+   "pass": "ArmorMartian",
+   "pixel_object": 3,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uSaturation",
+    "uSecondaryColor",
+    "uSourceRect"
+   ],
+   "pass": "ArmorMidnightRainbow",
+   "pixel_object": 41,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uImageSize0",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorMirage",
+   "pixel_object": 40,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uImageSize1",
+    "uSaturation",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorMushroom",
+   "pixel_object": 28,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uSecondaryColor",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorNebula",
+   "pixel_object": 32,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uImageSize0",
+    "uLightSource"
+   ],
+   "pass": "ArmorPhase",
+   "pixel_object": 29,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uRotation",
+    "uSecondaryColor",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorPolarized",
+   "pixel_object": 43,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uSecondaryColor",
+    "uTime"
+   ],
+   "pass": "ArmorReflective",
+   "pixel_object": 30,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uOpacity"
+   ],
+   "pass": "ArmorReflectiveColor",
+   "pixel_object": 23,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uImageSize1",
+    "uSecondaryColor",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorShiftingPearlsands",
+   "pixel_object": 37,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uImageSize1",
+    "uSecondaryColor",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorShiftingSands",
+   "pixel_object": 36,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uSaturation",
+    "uSecondaryColor",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorSolar",
+   "pixel_object": 31,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uImageSize0",
+    "uTime"
+   ],
+   "pass": "ArmorStardust",
+   "pixel_object": 34,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorTwilight",
+   "pixel_object": 26,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uImageSize1",
+    "uSecondaryColor",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorVoid",
+   "pixel_object": 35,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uImageSize0",
+    "uSecondaryColor",
+    "uSourceRect",
+    "uTime"
+   ],
+   "pass": "ArmorVortex",
+   "pixel_object": 33,
+   "vertex_object": null
+  },
+  {
+   "parameters": [
+    "uColor",
+    "uSaturation"
+   ],
+   "pass": "ArmorWisp",
+   "pixel_object": 18,
+   "vertex_object": null
+  },
+  {
+   "parameters": [],
+   "pass": "ColorOnly",
+   "pixel_object": 2,
+   "vertex_object": null
+  }
+ ],
+ "effect": "PixelShader",
+ "object_table": [
+  {
+   "blob_offset": 6472,
+   "blob_size": 372,
+   "defs": [
+    2
+   ],
+   "pass": 63,
+   "preshader_inputs": [],
+   "preshader_instructions": 0,
+   "registers": {
+    "0": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "1": {
+     "name": "uSaturation",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 6868,
+   "blob_size": 348,
+   "defs": [
+    0
+   ],
+   "pass": 62,
+   "preshader_inputs": [],
+   "preshader_instructions": 0,
+   "registers": {},
+   "state": 0
+  },
+  {
+   "blob_offset": 7240,
+   "blob_size": 804,
+   "defs": [
+    2
+   ],
+   "pass": 61,
+   "preshader_inputs": [
+    "uOpacity"
+   ],
+   "preshader_instructions": 2,
+   "registers": {
+    "0": {
+     "name": "uSaturation",
+     "source": "ctab"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(mul(uOpacity[0], 0.7), 0.3)",
+       "params": [
+        "uOpacity"
+       ]
+      }
+     },
+     "source": "preshader"
+    }
+   },
+   "state": 1
+  },
+  {
+   "blob_offset": 8432,
+   "blob_size": 1700,
+   "defs": [
+    5,
+    6,
+    7
+   ],
+   "pass": 60,
+   "preshader_inputs": [
+    "uShaderSpecificData",
+    "uTime"
+   ],
+   "preshader_instructions": 6,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "mul(add(add(uTime[0], uTime[0]), uShaderSpecificData[1]), -0.01)",
+       "params": [
+        "uShaderSpecificData",
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "mul(add(add(uTime[0], uTime[0]), uShaderSpecificData[1]), 0.01)",
+       "params": [
+        "uShaderSpecificData",
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "mul(add(add(uTime[0], uTime[0]), uShaderSpecificData[1]), -0.02)",
+       "params": [
+        "uShaderSpecificData",
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "mul(add(add(uTime[0], uTime[0]), uShaderSpecificData[1]), 0.02)",
+       "params": [
+        "uShaderSpecificData",
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "name": "uShaderSpecificData",
+     "source": "ctab"
+    }
+   },
+   "state": 1
+  },
+  {
+   "blob_offset": 10520,
+   "blob_size": 2756,
+   "defs": [
+    13,
+    14,
+    15
+   ],
+   "pass": 59,
+   "preshader_inputs": [
+    "uImageSize0",
+    "uShaderSpecificData",
+    "uSourceRect"
+   ],
+   "preshader_instructions": 17,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "add(uSourceRect[2], uSourceRect[0])",
+       "params": [
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "add(uSourceRect[3], uSourceRect[1])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(uShaderSpecificData[3], -8.0)",
+       "params": [
+        "uShaderSpecificData"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "10": {
+     "name": "uDrawPosition",
+     "source": "ctab"
+    },
+    "11": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    },
+    "12": {
+     "name": "uShaderSpecificData",
+     "source": "ctab"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0)",
+       "params": [
+        "uShaderSpecificData"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "add(cmp(add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0), add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0), cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3])), -2.0)",
+       "params": [
+        "uShaderSpecificData"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "components": {
+      "x": {
+       "expr": "add(cmp(add(cmp(add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0), add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0), cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3])), -2.0), add(cmp(add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0), add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0), cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3])), -2.0), cmp(add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0), add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0), cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]))), -1.0)",
+       "params": [
+        "uShaderSpecificData"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "5": {
+     "components": {
+      "x": {
+       "expr": "cmp(add(cmp(add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0), add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0), cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3])), -2.0), add(cmp(add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0), add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0), cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3])), -2.0), cmp(add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0), add(cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3]), -4.0), cmp(add(uShaderSpecificData[3], -8.0), add(uShaderSpecificData[3], -8.0), uShaderSpecificData[3])))",
+       "params": [
+        "uShaderSpecificData"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "6": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[1]), rcp(uImageSize0[1]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "7": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[0]), rcp(uImageSize0[0]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "8": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "9": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    }
+   },
+   "state": 1
+  },
+  {
+   "blob_offset": 13676,
+   "blob_size": 1444,
+   "defs": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "pass": 58,
+   "preshader_inputs": [],
+   "preshader_instructions": 0,
+   "registers": {
+    "0": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "1": {
+     "name": "uDrawPosition",
+     "source": "ctab"
+    },
+    "2": {
+     "name": "uShaderSpecificData",
+     "source": "ctab"
+    }
+   },
+   "state": 1
+  },
+  {
+   "blob_offset": 15520,
+   "blob_size": 1444,
+   "defs": [
+    3,
+    4,
+    5
+   ],
+   "pass": 57,
+   "preshader_inputs": [
+    "uImageSize0",
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 7,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "mul(rcp(uImageSize0[0]), uSourceRect[0])",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "mul(rcp(uImageSize0[1]), uSourceRect[1])",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "rcp(mul(rcp(uImageSize0[0]), uSourceRect[2]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "rcp(mul(rcp(uImageSize0[1]), uSourceRect[3]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 0.16)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 16988,
+   "blob_size": 448,
+   "defs": [],
+   "pass": 56,
+   "preshader_inputs": [],
+   "preshader_instructions": 0,
+   "registers": {
+    "0": {
+     "name": "uShaderSpecificData",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 17460,
+   "blob_size": 956,
+   "defs": [
+    3
+   ],
+   "pass": 55,
+   "preshader_inputs": [
+    "uShaderSpecificData"
+   ],
+   "preshader_instructions": 1,
+   "registers": {
+    "0": {
+     "name": "uOpacity",
+     "source": "ctab"
+    },
+    "1": {
+     "name": "uShaderSpecificData",
+     "source": "ctab"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "rcp(uShaderSpecificData[3])",
+       "params": [
+        "uShaderSpecificData"
+       ]
+      }
+     },
+     "source": "preshader"
+    }
+   },
+   "state": 1
+  },
+  {
+   "blob_offset": 18804,
+   "blob_size": 1528,
+   "defs": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "pass": 54,
+   "preshader_inputs": [
+    "uSecondaryColor"
+   ],
+   "preshader_instructions": 3,
+   "registers": {
+    "0": {
+     "name": "uSecondaryColor",
+     "source": "ctab"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "rcp(add(neg(uSecondaryColor[1]), 0.5))",
+       "params": [
+        "uSecondaryColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 20356,
+   "blob_size": 976,
+   "defs": [
+    2
+   ],
+   "pass": 53,
+   "preshader_inputs": [
+    "uSaturation",
+    "uTime"
+   ],
+   "preshader_instructions": 1,
+   "registers": {
+    "0": {
+     "name": "uOpacity",
+     "source": "ctab"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "mul(uSaturation[0], uTime[0])",
+       "params": [
+        "uSaturation",
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    }
+   },
+   "state": 1
+  },
+  {
+   "blob_offset": 21720,
+   "blob_size": 2396,
+   "defs": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "pass": 52,
+   "preshader_inputs": [
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 16,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[3])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "add(neg(add(mul(sin(add(mul(frc(add(mul(uTime[0], 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793)), 0.3), mul(uTime[0], 0.2))), 1.0)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "components": {
+      "x": {
+       "expr": "add(mul(cos(add(mul(frc(add(mul(uTime[0], 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793)), 0.5), mul(uTime[0], 0.2))",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "5": {
+     "name": "uTime",
+     "source": "ctab"
+    },
+    "6": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "7": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 24140,
+   "blob_size": 1096,
+   "defs": [
+    4
+   ],
+   "pass": 51,
+   "preshader_inputs": [
+    "uColor",
+    "uTime"
+   ],
+   "preshader_instructions": 3,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "mul(uColor[0], uTime[0])",
+       "params": [
+        "uColor",
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(neg(uColor[2]), 1.0)",
+       "params": [
+        "uColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "3": {
+     "name": "uOpacity",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 25260,
+   "blob_size": 468,
+   "defs": [
+    1
+   ],
+   "pass": 50,
+   "preshader_inputs": [],
+   "preshader_instructions": 0,
+   "registers": {
+    "0": {
+     "name": "uTime",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 25752,
+   "blob_size": 636,
+   "defs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "pass": 49,
+   "preshader_inputs": [],
+   "preshader_instructions": 0,
+   "registers": {},
+   "state": 0
+  },
+  {
+   "blob_offset": 26412,
+   "blob_size": 1492,
+   "defs": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "pass": 48,
+   "preshader_inputs": [
+    "uImageSize0"
+   ],
+   "preshader_instructions": 2,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uImageSize0[1])",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "rcp(uImageSize0[0])",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 27928,
+   "blob_size": 2036,
+   "defs": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "pass": 47,
+   "preshader_inputs": [
+    "uImageSize0",
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 8,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "mul(rcp(uImageSize0[0]), uSourceRect[0])",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "mul(rcp(uImageSize0[1]), uSourceRect[1])",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "rcp(mul(rcp(uImageSize0[0]), uSourceRect[2]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "rcp(mul(rcp(uImageSize0[1]), uSourceRect[3]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "mul(0.5, mul(rcp(uImageSize0[0]), uSourceRect[2]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "mul(0.5, mul(rcp(uImageSize0[1]), uSourceRect[3]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 5.0)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "name": "uColor",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 29988,
+   "blob_size": 3004,
+   "defs": [
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "pass": 46,
+   "preshader_inputs": [
+    "uImageSize0",
+    "uRotation",
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 31,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "mul(3.0, mul(add(rcp(uImageSize0[0]), rcp(uImageSize0[0])), cos(add(mul(frc(add(mul(add(neg(uRotation[0]), 1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      },
+      "y": {
+       "expr": "mul(3.0, mul(add(rcp(uImageSize0[1]), rcp(uImageSize0[1])), sin(add(mul(frc(add(mul(add(neg(uRotation[0]), 1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(mul(add(uSourceRect[3], uSourceRect[1]), rcp(uImageSize0[1])), neg(rcp(uImageSize0[1])))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "mul(add(rcp(uImageSize0[0]), rcp(uImageSize0[0])), cos(add(mul(frc(add(mul(add(neg(uRotation[0]), 1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793)))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      },
+      "y": {
+       "expr": "mul(add(rcp(uImageSize0[1]), rcp(uImageSize0[1])), sin(add(mul(frc(add(mul(add(neg(uRotation[0]), 1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793)))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "mul(0.5, uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "mul(0.5, uSourceRect[3])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "components": {
+      "x": {
+       "expr": "cos(add(mul(frc(add(mul(uRotation[0], 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))",
+       "params": [
+        "uRotation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "5": {
+     "components": {
+      "x": {
+       "expr": "sin(add(mul(frc(add(mul(uRotation[0], 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))",
+       "params": [
+        "uRotation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "6": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 10.0)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "7": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "8": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "9": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 33016,
+   "blob_size": 1692,
+   "defs": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "pass": 45,
+   "preshader_inputs": [
+    "uImageSize0",
+    "uTime"
+   ],
+   "preshader_instructions": 4,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "mul(rcp(uImageSize0[1]), 4.0)",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[1]), rcp(uImageSize0[1]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 10.0)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "4": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "5": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 34732,
+   "blob_size": 1020,
+   "defs": [
+    3,
+    4,
+    5,
+    6
+   ],
+   "pass": 44,
+   "preshader_inputs": [
+    "uColor",
+    "uSecondaryColor"
+   ],
+   "preshader_instructions": 2,
+   "registers": {
+    "0": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "1": {
+     "name": "uTime",
+     "source": "ctab"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "add(neg(uColor[0]), uSecondaryColor[0])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "y": {
+       "expr": "add(neg(uColor[1]), uSecondaryColor[1])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "z": {
+       "expr": "add(neg(uColor[2]), uSecondaryColor[2])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 35776,
+   "blob_size": 3896,
+   "defs": [
+    16,
+    17,
+    18,
+    19,
+    20
+   ],
+   "pass": 43,
+   "preshader_inputs": [
+    "uColor",
+    "uImageSize0",
+    "uRotation",
+    "uSecondaryColor",
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 36,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "mul(0.5, uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "mul(0.5, uSourceRect[3])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "cos(add(mul(frc(add(mul(uRotation[0], 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))",
+       "params": [
+        "uRotation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "10": {
+     "components": {
+      "x": {
+       "expr": "mul(add(rcp(uImageSize0[0]), rcp(uImageSize0[0])), cos(add(mul(frc(add(mul(add(neg(uRotation[0]), -1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793)))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      },
+      "y": {
+       "expr": "mul(add(rcp(uImageSize0[1]), rcp(uImageSize0[1])), sin(add(mul(frc(add(mul(add(neg(uRotation[0]), -1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793)))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "11": {
+     "components": {
+      "x": {
+       "expr": "add(neg(uSecondaryColor[0]), uColor[0])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "y": {
+       "expr": "add(neg(uSecondaryColor[1]), uColor[1])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "z": {
+       "expr": "add(neg(uSecondaryColor[2]), uColor[2])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "12": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "13": {
+     "name": "uSecondaryColor",
+     "source": "ctab"
+    },
+    "14": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "15": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "sin(add(mul(frc(add(mul(uRotation[0], 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))",
+       "params": [
+        "uRotation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 0.025)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[0]), rcp(uImageSize0[0]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "5": {
+     "components": {
+      "x": {
+       "expr": "mul(3.5, mul(add(rcp(uImageSize0[0]), rcp(uImageSize0[0])), cos(add(mul(frc(add(mul(add(neg(uRotation[0]), -1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      },
+      "y": {
+       "expr": "mul(3.5, mul(add(rcp(uImageSize0[1]), rcp(uImageSize0[1])), sin(add(mul(frc(add(mul(add(neg(uRotation[0]), -1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "6": {
+     "components": {
+      "x": {
+       "expr": "mul(rcp(uImageSize0[0]), add(1.0, uSourceRect[0]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "mul(rcp(uImageSize0[1]), add(1.0, uSourceRect[1]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "7": {
+     "components": {
+      "x": {
+       "expr": "mul(add(-1.0, add(uSourceRect[2], uSourceRect[0])), rcp(uImageSize0[0]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "mul(add(-1.0, add(uSourceRect[3], uSourceRect[1])), rcp(uImageSize0[1]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "8": {
+     "components": {
+      "x": {
+       "expr": "mul(3.0, mul(add(rcp(uImageSize0[0]), rcp(uImageSize0[0])), cos(add(mul(frc(add(mul(add(neg(uRotation[0]), -1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      },
+      "y": {
+       "expr": "mul(3.0, mul(add(rcp(uImageSize0[1]), rcp(uImageSize0[1])), sin(add(mul(frc(add(mul(add(neg(uRotation[0]), -1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "9": {
+     "components": {
+      "x": {
+       "expr": "add(mul(add(rcp(uImageSize0[0]), rcp(uImageSize0[0])), cos(add(mul(frc(add(mul(add(neg(uRotation[0]), -1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))), mul(add(rcp(uImageSize0[0]), rcp(uImageSize0[0])), cos(add(mul(frc(add(mul(add(neg(uRotation[0]), -1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      },
+      "y": {
+       "expr": "add(mul(add(rcp(uImageSize0[1]), rcp(uImageSize0[1])), sin(add(mul(frc(add(mul(add(neg(uRotation[0]), -1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))), mul(add(rcp(uImageSize0[1]), rcp(uImageSize0[1])), sin(add(mul(frc(add(mul(add(neg(uRotation[0]), -1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      }
+     },
+     "source": "preshader"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 39696,
+   "blob_size": 408,
+   "defs": [
+    0,
+    1
+   ],
+   "pass": 42,
+   "preshader_inputs": [],
+   "preshader_instructions": 0,
+   "registers": {},
+   "state": 0
+  },
+  {
+   "blob_offset": 40128,
+   "blob_size": 1828,
+   "defs": [
+    8,
+    9
+   ],
+   "pass": 41,
+   "preshader_inputs": [
+    "uColor",
+    "uSaturation",
+    "uSecondaryColor",
+    "uSourceRect"
+   ],
+   "preshader_instructions": 10,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(neg(uColor[0]), uSecondaryColor[0])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "y": {
+       "expr": "add(neg(uColor[1]), uSecondaryColor[1])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "z": {
+       "expr": "add(neg(uColor[2]), uSecondaryColor[2])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "add(neg(cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))), 1.0)",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "5": {
+     "name": "uSaturation",
+     "source": "ctab"
+    },
+    "6": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "7": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 41980,
+   "blob_size": 1968,
+   "defs": [
+    6,
+    7,
+    8
+   ],
+   "pass": 40,
+   "preshader_inputs": [
+    "uImageSize0",
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 7,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[1]), rcp(uImageSize0[1]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[0]), rcp(uImageSize0[0]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 0.4)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "5": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 43972,
+   "blob_size": 1380,
+   "defs": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "pass": 39,
+   "preshader_inputs": [
+    "uImageSize0",
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 4,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[3])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 5.0)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[0]), rcp(uImageSize0[0]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "4": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 45376,
+   "blob_size": 896,
+   "defs": [
+    1
+   ],
+   "pass": 38,
+   "preshader_inputs": [
+    "uTime"
+   ],
+   "preshader_instructions": 1,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 0.5)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 46296,
+   "blob_size": 2136,
+   "defs": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "pass": 37,
+   "preshader_inputs": [
+    "uImageSize1",
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 5,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[3])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 2.5)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "rcp(uImageSize1[0])",
+       "params": [
+        "uImageSize1"
+       ]
+      },
+      "y": {
+       "expr": "rcp(uImageSize1[1])",
+       "params": [
+        "uImageSize1"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 0.04)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "5": {
+     "name": "uSecondaryColor",
+     "source": "ctab"
+    },
+    "6": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "7": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 48456,
+   "blob_size": 2336,
+   "defs": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "pass": 36,
+   "preshader_inputs": [
+    "uImageSize1",
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 5,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[3])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 2.5)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "rcp(uImageSize1[0])",
+       "params": [
+        "uImageSize1"
+       ]
+      },
+      "y": {
+       "expr": "rcp(uImageSize1[1])",
+       "params": [
+        "uImageSize1"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], -0.1)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "5": {
+     "name": "uSecondaryColor",
+     "source": "ctab"
+    },
+    "6": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "7": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 50816,
+   "blob_size": 2060,
+   "defs": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "pass": 35,
+   "preshader_inputs": [
+    "uImageSize1",
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 5,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[3])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 2.5)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "rcp(uImageSize1[0])",
+       "params": [
+        "uImageSize1"
+       ]
+      },
+      "y": {
+       "expr": "rcp(uImageSize1[1])",
+       "params": [
+        "uImageSize1"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], -0.2)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "5": {
+     "name": "uSecondaryColor",
+     "source": "ctab"
+    },
+    "6": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "7": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 52900,
+   "blob_size": 1344,
+   "defs": [
+    1,
+    2
+   ],
+   "pass": 34,
+   "preshader_inputs": [
+    "uImageSize0",
+    "uTime"
+   ],
+   "preshader_instructions": 10,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "mul(mul(sin(add(mul(frc(add(mul(uTime[0], 3.183098861837907), 0.5)), 6.283185307179586), -3.141592653589793)), add(rcp(uImageSize0[0]), rcp(uImageSize0[0]))), 1.5)",
+       "params": [
+        "uImageSize0",
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 54268,
+   "blob_size": 1688,
+   "defs": [
+    7,
+    8,
+    9
+   ],
+   "pass": 33,
+   "preshader_inputs": [
+    "uImageSize0",
+    "uTime"
+   ],
+   "preshader_instructions": 7,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(add(rcp(uImageSize0[0]), rcp(uImageSize0[0])))",
+       "params": [
+        "uImageSize0"
+       ]
+      },
+      "y": {
+       "expr": "rcp(add(rcp(uImageSize0[1]), rcp(uImageSize0[1])))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[0]), rcp(uImageSize0[0]))",
+       "params": [
+        "uImageSize0"
+       ]
+      },
+      "y": {
+       "expr": "add(rcp(uImageSize0[1]), rcp(uImageSize0[1]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 0.2)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "4": {
+     "name": "uSecondaryColor",
+     "source": "ctab"
+    },
+    "5": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "6": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 55980,
+   "blob_size": 2020,
+   "defs": [
+    7,
+    8,
+    9,
+    10
+   ],
+   "pass": 32,
+   "preshader_inputs": [
+    "uImageSize0",
+    "uSourceRect"
+   ],
+   "preshader_instructions": 10,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(add(rcp(uImageSize0[0]), rcp(uImageSize0[0])))",
+       "params": [
+        "uImageSize0"
+       ]
+      },
+      "y": {
+       "expr": "rcp(add(rcp(uImageSize0[1]), rcp(uImageSize0[1])))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[0]), rcp(uImageSize0[0]))",
+       "params": [
+        "uImageSize0"
+       ]
+      },
+      "y": {
+       "expr": "add(rcp(uImageSize0[1]), rcp(uImageSize0[1]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "mul(rcp(uImageSize0[0]), uSourceRect[0])",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "mul(rcp(uImageSize0[1]), uSourceRect[1])",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "rcp(mul(rcp(uImageSize0[0]), uSourceRect[2]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "rcp(mul(rcp(uImageSize0[1]), uSourceRect[3]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "5": {
+     "name": "uSecondaryColor",
+     "source": "ctab"
+    },
+    "6": {
+     "name": "uTime",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 58024,
+   "blob_size": 1564,
+   "defs": [
+    8,
+    9
+   ],
+   "pass": 31,
+   "preshader_inputs": [
+    "uImageSize0",
+    "uSourceRect"
+   ],
+   "preshader_instructions": 10,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(add(rcp(uImageSize0[0]), rcp(uImageSize0[0])))",
+       "params": [
+        "uImageSize0"
+       ]
+      },
+      "y": {
+       "expr": "rcp(add(rcp(uImageSize0[1]), rcp(uImageSize0[1])))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[0]), rcp(uImageSize0[0]))",
+       "params": [
+        "uImageSize0"
+       ]
+      },
+      "y": {
+       "expr": "add(rcp(uImageSize0[1]), rcp(uImageSize0[1]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "mul(rcp(uImageSize0[0]), uSourceRect[0])",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "mul(rcp(uImageSize0[1]), uSourceRect[1])",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "rcp(mul(rcp(uImageSize0[0]), uSourceRect[2]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "rcp(mul(rcp(uImageSize0[1]), uSourceRect[3]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "5": {
+     "name": "uSecondaryColor",
+     "source": "ctab"
+    },
+    "6": {
+     "name": "uSaturation",
+     "source": "ctab"
+    },
+    "7": {
+     "name": "uTime",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 59612,
+   "blob_size": 2568,
+   "defs": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "pass": 30,
+   "preshader_inputs": [
+    "uColor",
+    "uImageSize0",
+    "uSecondaryColor",
+    "uTime"
+   ],
+   "preshader_instructions": 15,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[1]), rcp(uImageSize0[1]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[0]), rcp(uImageSize0[0]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "add(mul(sin(add(mul(frc(add(mul(uTime[0], 0.477464829275686), 0.5)), 6.283185307179586), -3.141592653589793)), 0.2), 1.0)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "add(neg(uColor[0]), uSecondaryColor[0])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "y": {
+       "expr": "add(neg(uColor[1]), uSecondaryColor[1])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "z": {
+       "expr": "add(neg(uColor[2]), uSecondaryColor[2])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "name": "uColor",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 62204,
+   "blob_size": 1404,
+   "defs": [
+    3,
+    4,
+    5
+   ],
+   "pass": 29,
+   "preshader_inputs": [
+    "uImageSize0"
+   ],
+   "preshader_instructions": 5,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[1]), rcp(uImageSize0[1]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[0]), rcp(uImageSize0[0]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "name": "uLightSource",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 63632,
+   "blob_size": 3216,
+   "defs": [
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "pass": 28,
+   "preshader_inputs": [
+    "uColor",
+    "uImageSize0",
+    "uImageSize1",
+    "uSaturation",
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 26,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(add(rcp(uImageSize0[0]), rcp(uImageSize0[0])))",
+       "params": [
+        "uImageSize0"
+       ]
+      },
+      "y": {
+       "expr": "rcp(add(rcp(uImageSize0[1]), rcp(uImageSize0[1])))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[0]), rcp(uImageSize0[0]))",
+       "params": [
+        "uImageSize0"
+       ]
+      },
+      "y": {
+       "expr": "add(rcp(uImageSize0[1]), rcp(uImageSize0[1]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "10": {
+     "name": "uSaturation",
+     "source": "ctab"
+    },
+    "11": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "12": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "rcp(uImageSize1[0])",
+       "params": [
+        "uImageSize1"
+       ]
+      },
+      "y": {
+       "expr": "rcp(uImageSize1[1])",
+       "params": [
+        "uImageSize1"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 0.1)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "components": {
+      "x": {
+       "expr": "add(mul(rcp(uImageSize0[0]), uSourceRect[0]), mul(0.5, mul(rcp(uImageSize0[0]), uSourceRect[2])))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "add(mul(rcp(uImageSize0[1]), uSourceRect[1]), mul(0.5, mul(rcp(uImageSize0[1]), uSourceRect[3])))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "5": {
+     "components": {
+      "x": {
+       "expr": "add(1.0, neg(uColor[0]))",
+       "params": [
+        "uColor"
+       ]
+      },
+      "y": {
+       "expr": "add(1.0, neg(uColor[1]))",
+       "params": [
+        "uColor"
+       ]
+      },
+      "z": {
+       "expr": "add(1.0, neg(uColor[2]))",
+       "params": [
+        "uColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "6": {
+     "components": {
+      "x": {
+       "expr": "add(1.0, neg(add(1.0, neg(uColor[0]))))",
+       "params": [
+        "uColor"
+       ]
+      },
+      "y": {
+       "expr": "add(1.0, neg(add(1.0, neg(uColor[1]))))",
+       "params": [
+        "uColor"
+       ]
+      },
+      "z": {
+       "expr": "add(1.0, neg(add(1.0, neg(uColor[2]))))",
+       "params": [
+        "uColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "7": {
+     "components": {
+      "x": {
+       "expr": "cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "8": {
+     "components": {
+      "x": {
+       "expr": "add(neg(cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))), 1.0)",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "9": {
+     "name": "uColor",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 66872,
+   "blob_size": 648,
+   "defs": [
+    1,
+    2,
+    3
+   ],
+   "pass": 27,
+   "preshader_inputs": [],
+   "preshader_instructions": 0,
+   "registers": {
+    "0": {
+     "name": "uColor",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 67544,
+   "blob_size": 1596,
+   "defs": [
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "pass": 26,
+   "preshader_inputs": [
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 3,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "rcp(uSourceRect[3])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 4.0)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "3": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "4": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 69164,
+   "blob_size": 2024,
+   "defs": [
+    6,
+    7,
+    8,
+    9
+   ],
+   "pass": 25,
+   "preshader_inputs": [
+    "uDirection",
+    "uImageSize1",
+    "uSourceRect",
+    "uTargetPosition"
+   ],
+   "preshader_instructions": 9,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uImageSize1[0])",
+       "params": [
+        "uImageSize1"
+       ]
+      },
+      "y": {
+       "expr": "rcp(uImageSize1[1])",
+       "params": [
+        "uImageSize1"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "mul(0.004, mul(mul(uTargetPosition[0], uDirection[0]), rcp(uSourceRect[2])))",
+       "params": [
+        "uDirection",
+        "uSourceRect",
+        "uTargetPosition"
+       ]
+      },
+      "y": {
+       "expr": "mul(0.004, mul(rcp(uSourceRect[3]), uTargetPosition[1]))",
+       "params": [
+        "uSourceRect",
+        "uTargetPosition"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "mul(0.02, mul(mul(uTargetPosition[0], uDirection[0]), rcp(uSourceRect[2])))",
+       "params": [
+        "uDirection",
+        "uSourceRect",
+        "uTargetPosition"
+       ]
+      },
+      "y": {
+       "expr": "mul(0.02, mul(rcp(uSourceRect[3]), uTargetPosition[1]))",
+       "params": [
+        "uSourceRect",
+        "uTargetPosition"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "4": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "5": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 71212,
+   "blob_size": 3124,
+   "defs": [
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "pass": 24,
+   "preshader_inputs": [
+    "uImageSize0",
+    "uRotation",
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 30,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "mul(3.0, mul(add(rcp(uImageSize0[0]), rcp(uImageSize0[0])), cos(add(mul(frc(add(mul(add(neg(uRotation[0]), 1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      },
+      "y": {
+       "expr": "mul(3.0, mul(add(rcp(uImageSize0[1]), rcp(uImageSize0[1])), sin(add(mul(frc(add(mul(add(neg(uRotation[0]), 1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "mul(add(rcp(uImageSize0[0]), rcp(uImageSize0[0])), cos(add(mul(frc(add(mul(add(neg(uRotation[0]), 1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793)))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      },
+      "y": {
+       "expr": "mul(add(rcp(uImageSize0[1]), rcp(uImageSize0[1])), sin(add(mul(frc(add(mul(add(neg(uRotation[0]), 1.57075), 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793)))",
+       "params": [
+        "uImageSize0",
+        "uRotation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "10": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "11": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "mul(add(uSourceRect[3], uSourceRect[1]), rcp(uImageSize0[1]))",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "mul(rcp(uImageSize0[1]), uSourceRect[1])",
+       "params": [
+        "uImageSize0",
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "components": {
+      "x": {
+       "expr": "mul(0.5, uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      },
+      "y": {
+       "expr": "mul(0.5, uSourceRect[3])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "5": {
+     "components": {
+      "x": {
+       "expr": "cos(add(mul(frc(add(mul(uRotation[0], 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))",
+       "params": [
+        "uRotation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "6": {
+     "components": {
+      "x": {
+       "expr": "sin(add(mul(frc(add(mul(uRotation[0], 0.15915494309189535), 0.5)), 6.283185307179586), -3.141592653589793))",
+       "params": [
+        "uRotation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "7": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 10.0)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "8": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "9": {
+     "name": "uSecondaryColor",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 74360,
+   "blob_size": 364,
+   "defs": [],
+   "pass": 23,
+   "preshader_inputs": [],
+   "preshader_instructions": 0,
+   "registers": {
+    "0": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "1": {
+     "name": "uOpacity",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 74748,
+   "blob_size": 1496,
+   "defs": [
+    4,
+    5,
+    6
+   ],
+   "pass": 22,
+   "preshader_inputs": [
+    "uImageSize0"
+   ],
+   "preshader_instructions": 5,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[1]), rcp(uImageSize0[1]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[0]), rcp(uImageSize0[0]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "3": {
+     "name": "uLightSource",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 76268,
+   "blob_size": 1364,
+   "defs": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "pass": 21,
+   "preshader_inputs": [
+    "uSourceRect"
+   ],
+   "preshader_instructions": 1,
+   "registers": {
+    "0": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "1": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 77656,
+   "blob_size": 1440,
+   "defs": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "pass": 20,
+   "preshader_inputs": [
+    "uImageSize0",
+    "uSourceRect"
+   ],
+   "preshader_instructions": 3,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "add(rcp(uImageSize0[0]), rcp(uImageSize0[0]))",
+       "params": [
+        "uImageSize0"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "name": "uTime",
+     "source": "ctab"
+    },
+    "3": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "4": {
+     "name": "uDirection",
+     "source": "ctab"
+    },
+    "5": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 76268,
+   "blob_size": 1364,
+   "defs": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "pass": 19,
+   "preshader_inputs": [
+    "uSourceRect"
+   ],
+   "preshader_instructions": 1,
+   "registers": {
+    "0": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "1": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 80508,
+   "blob_size": 1640,
+   "defs": [
+    5,
+    6
+   ],
+   "pass": 18,
+   "preshader_inputs": [
+    "uColor",
+    "uSaturation"
+   ],
+   "preshader_instructions": 9,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "add(1.0, neg(uColor[0]))",
+       "params": [
+        "uColor"
+       ]
+      },
+      "y": {
+       "expr": "add(1.0, neg(uColor[1]))",
+       "params": [
+        "uColor"
+       ]
+      },
+      "z": {
+       "expr": "add(1.0, neg(uColor[2]))",
+       "params": [
+        "uColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "add(neg(cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))), 1.0)",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "4": {
+     "name": "uSaturation",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 82172,
+   "blob_size": 1232,
+   "defs": [
+    4,
+    5
+   ],
+   "pass": 17,
+   "preshader_inputs": [
+    "uColor",
+    "uSecondaryColor"
+   ],
+   "preshader_instructions": 4,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "add(neg(uSecondaryColor[0]), uColor[0])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "y": {
+       "expr": "add(neg(uSecondaryColor[1]), uColor[1])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "z": {
+       "expr": "add(neg(uSecondaryColor[2]), uColor[2])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(1.0, neg(uColor[0]))",
+       "params": [
+        "uColor"
+       ]
+      },
+      "y": {
+       "expr": "add(1.0, neg(uColor[1]))",
+       "params": [
+        "uColor"
+       ]
+      },
+      "z": {
+       "expr": "add(1.0, neg(uColor[2]))",
+       "params": [
+        "uColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "3": {
+     "name": "uSecondaryColor",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 83428,
+   "blob_size": 1272,
+   "defs": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "pass": 16,
+   "preshader_inputs": [
+    "uSourceRect"
+   ],
+   "preshader_instructions": 1,
+   "registers": {
+    "0": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "1": {
+     "name": "uSecondaryColor",
+     "source": "ctab"
+    },
+    "2": {
+     "name": "uTime",
+     "source": "ctab"
+    },
+    "3": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "4": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    },
+    "5": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 84724,
+   "blob_size": 1388,
+   "defs": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "pass": 15,
+   "preshader_inputs": [
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 2,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 0.1)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "3": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 86136,
+   "blob_size": 292,
+   "defs": [
+    0
+   ],
+   "pass": 14,
+   "preshader_inputs": [],
+   "preshader_instructions": 0,
+   "registers": {},
+   "state": 0
+  },
+  {
+   "blob_offset": 86452,
+   "blob_size": 1280,
+   "defs": [
+    4,
+    5,
+    6
+   ],
+   "pass": 13,
+   "preshader_inputs": [
+    "uSourceRect",
+    "uTime"
+   ],
+   "preshader_instructions": 2,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "mul(uTime[0], 0.8)",
+       "params": [
+        "uTime"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "3": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 87756,
+   "blob_size": 960,
+   "defs": [
+    3,
+    4
+   ],
+   "pass": 12,
+   "preshader_inputs": [
+    "uSourceRect"
+   ],
+   "preshader_instructions": 1,
+   "registers": {
+    "0": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "1": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 88740,
+   "blob_size": 1708,
+   "defs": [
+    6,
+    7,
+    8
+   ],
+   "pass": 11,
+   "preshader_inputs": [
+    "uSaturation",
+    "uSourceRect"
+   ],
+   "preshader_instructions": 8,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "add(neg(cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))), 1.0)",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "name": "uSaturation",
+     "source": "ctab"
+    },
+    "4": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "5": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 90472,
+   "blob_size": 1116,
+   "defs": [
+    5,
+    6
+   ],
+   "pass": 10,
+   "preshader_inputs": [
+    "uColor",
+    "uSecondaryColor",
+    "uSourceRect"
+   ],
+   "preshader_instructions": 3,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(neg(uColor[0]), uSecondaryColor[0])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "y": {
+       "expr": "add(neg(uColor[1]), uSecondaryColor[1])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "z": {
+       "expr": "add(neg(uColor[2]), uSecondaryColor[2])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "3": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "4": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 91612,
+   "blob_size": 1952,
+   "defs": [
+    8,
+    9,
+    10
+   ],
+   "pass": 9,
+   "preshader_inputs": [
+    "uColor",
+    "uSaturation",
+    "uSecondaryColor",
+    "uSourceRect"
+   ],
+   "preshader_instructions": 10,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(neg(uColor[0]), uSecondaryColor[0])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "y": {
+       "expr": "add(neg(uColor[1]), uSecondaryColor[1])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "z": {
+       "expr": "add(neg(uColor[2]), uSecondaryColor[2])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "add(neg(cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))), 1.0)",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "5": {
+     "name": "uSaturation",
+     "source": "ctab"
+    },
+    "6": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "7": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 93588,
+   "blob_size": 1904,
+   "defs": [
+    8,
+    9
+   ],
+   "pass": 8,
+   "preshader_inputs": [
+    "uColor",
+    "uSaturation",
+    "uSecondaryColor",
+    "uSourceRect"
+   ],
+   "preshader_instructions": 10,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "rcp(uSourceRect[2])",
+       "params": [
+        "uSourceRect"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(neg(uColor[0]), uSecondaryColor[0])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "y": {
+       "expr": "add(neg(uColor[1]), uSecondaryColor[1])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      },
+      "z": {
+       "expr": "add(neg(uColor[2]), uSecondaryColor[2])",
+       "params": [
+        "uColor",
+        "uSecondaryColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "components": {
+      "x": {
+       "expr": "add(neg(cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))), 1.0)",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "4": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "5": {
+     "name": "uSaturation",
+     "source": "ctab"
+    },
+    "6": {
+     "name": "uSourceRect",
+     "source": "ctab"
+    },
+    "7": {
+     "name": "uImageSize0",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 95516,
+   "blob_size": 388,
+   "defs": [
+    1
+   ],
+   "pass": 7,
+   "preshader_inputs": [],
+   "preshader_instructions": 0,
+   "registers": {
+    "0": {
+     "name": "uColor",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 95928,
+   "blob_size": 1164,
+   "defs": [
+    3
+   ],
+   "pass": 6,
+   "preshader_inputs": [
+    "uSaturation"
+   ],
+   "preshader_instructions": 7,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(neg(cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))), 1.0)",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "name": "uSaturation",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 97116,
+   "blob_size": 1208,
+   "defs": [
+    4
+   ],
+   "pass": 5,
+   "preshader_inputs": [
+    "uSaturation"
+   ],
+   "preshader_instructions": 7,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "add(neg(cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))), 1.0)",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "3": {
+     "name": "uSaturation",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 98348,
+   "blob_size": 1480,
+   "defs": [
+    5,
+    6
+   ],
+   "pass": 4,
+   "preshader_inputs": [
+    "uColor",
+    "uSaturation"
+   ],
+   "preshader_instructions": 9,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "add(1.0, neg(uColor[0]))",
+       "params": [
+        "uColor"
+       ]
+      },
+      "y": {
+       "expr": "add(1.0, neg(uColor[1]))",
+       "params": [
+        "uColor"
+       ]
+      },
+      "z": {
+       "expr": "add(1.0, neg(uColor[2]))",
+       "params": [
+        "uColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "add(neg(cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))), 1.0)",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "4": {
+     "name": "uSaturation",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 99852,
+   "blob_size": 1432,
+   "defs": [
+    5
+   ],
+   "pass": 3,
+   "preshader_inputs": [
+    "uColor",
+    "uSaturation"
+   ],
+   "preshader_instructions": 9,
+   "registers": {
+    "0": {
+     "components": {
+      "x": {
+       "expr": "add(1.0, neg(uColor[0]))",
+       "params": [
+        "uColor"
+       ]
+      },
+      "y": {
+       "expr": "add(1.0, neg(uColor[1]))",
+       "params": [
+        "uColor"
+       ]
+      },
+      "z": {
+       "expr": "add(1.0, neg(uColor[2]))",
+       "params": [
+        "uColor"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "1": {
+     "components": {
+      "x": {
+       "expr": "cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "2": {
+     "components": {
+      "x": {
+       "expr": "add(neg(cmp(add(neg(uSaturation[0]), 1.0), 1.0, rcp(uSaturation[0]))), 1.0)",
+       "params": [
+        "uSaturation"
+       ]
+      }
+     },
+     "source": "preshader"
+    },
+    "3": {
+     "name": "uColor",
+     "source": "ctab"
+    },
+    "4": {
+     "name": "uSaturation",
+     "source": "ctab"
+    }
+   },
+   "state": 0
+  },
+  {
+   "blob_offset": 101308,
+   "blob_size": 508,
+   "defs": [
+    0,
+    1
+   ],
+   "pass": 2,
+   "preshader_inputs": [],
+   "preshader_instructions": 0,
+   "registers": {},
+   "state": 0
+  },
+  {
+   "blob_offset": 101840,
+   "blob_size": 224,
+   "defs": [],
+   "pass": 1,
+   "preshader_inputs": [],
+   "preshader_instructions": 0,
+   "registers": {},
+   "state": 0
+  },
+  {
+   "blob_offset": 101840,
+   "blob_size": 224,
+   "defs": [],
+   "pass": 0,
+   "preshader_inputs": [],
+   "preshader_instructions": 0,
+   "registers": {},
+   "state": 0
+  }
+ ],
+ "parameter_pristine_files": {
+  "uColor": [
+   "Terraria/Graphics/Shaders/ArmorShaderData.cs",
+   "Terraria/Graphics/Shaders/HairShaderData.cs",
+   "Terraria/Graphics/Shaders/MiscShaderData.cs",
+   "Terraria/Graphics/Shaders/ScreenShaderData.cs"
+  ],
+  "uDirection": [
+   "Terraria/Graphics/Shaders/ArmorShaderData.cs",
+   "Terraria/Graphics/Shaders/HairShaderData.cs",
+   "Terraria/Graphics/Shaders/ScreenShaderData.cs"
+  ],
+  "uDrawPosition": [
+   "Terraria/Graphics/Shaders/ArmorShaderData.cs",
+   "Terraria/Graphics/Shaders/HairShaderData.cs",
+   "Terraria/Graphics/Shaders/MiscShaderData.cs"
+  ],
+  "uImageSize0": [
+   "Terraria/Graphics/Shaders/ArmorShaderData.cs",
+   "Terraria/Graphics/Shaders/HairShaderData.cs",
+   "Terraria/Graphics/Shaders/MiscShaderData.cs"
+  ],
+  "uImageSize1": [
+   "Terraria/Graphics/Shaders/ArmorShaderData.cs",
+   "Terraria/Graphics/Shaders/HairShaderData.cs",
+   "Terraria/Graphics/Shaders/MiscShaderData.cs"
+  ],
+  "uLightSource": [
+   "Terraria/GameContent/Dyes/ReflectiveArmorShaderData.cs"
+  ],
+  "uOpacity": [
+   "Terraria/Graphics/Shaders/ArmorShaderData.cs",
+   "Terraria/Graphics/Shaders/HairShaderData.cs",
+   "Terraria/Graphics/Shaders/MiscShaderData.cs",
+   "Terraria/Graphics/Shaders/ScreenShaderData.cs"
+  ],
+  "uRotation": [
+   "Terraria/Graphics/Shaders/ArmorShaderData.cs"
+  ],
+  "uSaturation": [
+   "Terraria/Graphics/Shaders/ArmorShaderData.cs",
+   "Terraria/Graphics/Shaders/HairShaderData.cs",
+   "Terraria/Graphics/Shaders/MiscShaderData.cs"
+  ],
+  "uSecondaryColor": [
+   "Terraria/Graphics/Shaders/ArmorShaderData.cs",
+   "Terraria/Graphics/Shaders/HairShaderData.cs",
+   "Terraria/Graphics/Shaders/MiscShaderData.cs",
+   "Terraria/Graphics/Shaders/ScreenShaderData.cs"
+  ],
+  "uShaderSpecificData": [
+   "Terraria/Graphics/Shaders/MiscShaderData.cs"
+  ],
+  "uSourceRect": [
+   "Terraria/Graphics/Shaders/ArmorShaderData.cs",
+   "Terraria/Graphics/Shaders/HairShaderData.cs",
+   "Terraria/Graphics/Shaders/MiscShaderData.cs"
+  ],
+  "uTargetPosition": [
+   "Terraria/Graphics/Shaders/ArmorShaderData.cs",
+   "Terraria/Graphics/Shaders/HairShaderData.cs",
+   "Terraria/Graphics/Shaders/ScreenShaderData.cs"
+  ],
+  "uTime": [
+   "Terraria/Graphics/Shaders/ArmorShaderData.cs",
+   "Terraria/Graphics/Shaders/HairShaderData.cs",
+   "Terraria/Graphics/Shaders/MiscShaderData.cs",
+   "Terraria/Graphics/Shaders/ScreenShaderData.cs"
+  ]
+ },
+ "parameter_to_registers": {
+  "uColor": [
+   {
+    "component": "x",
+    "object": 3,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 3,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 3,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 3,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 4,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 4,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 4,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 4,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 5,
+    "register": 2,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 7,
+    "register": 0,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 8,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 8,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 8,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 8,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 9,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 9,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 9,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 9,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 10,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 10,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 10,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 10,
+    "register": 2,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 16,
+    "register": 0,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 17,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 17,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 17,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 17,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 17,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 17,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 17,
+    "register": 2,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 18,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 18,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 18,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 18,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 22,
+    "register": 2,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 23,
+    "register": 0,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 24,
+    "register": 8,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 25,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 26,
+    "register": 2,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 27,
+    "register": 0,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 28,
+    "register": 5,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 28,
+    "register": 5,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 28,
+    "register": 5,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 28,
+    "register": 6,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 28,
+    "register": 6,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 28,
+    "register": 6,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 28,
+    "register": 9,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 30,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 30,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 30,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 30,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 31,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 32,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 33,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 35,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 36,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 37,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 41,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 41,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 41,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 41,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 11,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 11,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 43,
+    "register": 11,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 43,
+    "register": 12,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 44,
+    "register": 0,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 44,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 44,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 44,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 45,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 46,
+    "register": 7,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 47,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 51,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 51,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 51,
+    "register": 2,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 58,
+    "register": 0,
+    "state": 1,
+    "via": "ctab"
+   },
+   {
+    "object": 59,
+    "register": 8,
+    "state": 1,
+    "via": "ctab"
+   },
+   {
+    "object": 63,
+    "register": 0,
+    "state": 0,
+    "via": "ctab"
+   }
+  ],
+  "uDirection": [
+   {
+    "object": 20,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 25,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 25,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   }
+  ],
+  "uDrawPosition": [
+   {
+    "object": 58,
+    "register": 1,
+    "state": 1,
+    "via": "ctab"
+   },
+   {
+    "object": 59,
+    "register": 10,
+    "state": 1,
+    "via": "ctab"
+   }
+  ],
+  "uImageSize0": [
+   {
+    "object": 8,
+    "register": 7,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 9,
+    "register": 7,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 10,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 11,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 12,
+    "register": 1,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 13,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 15,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 16,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 19,
+    "register": 1,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 20,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 20,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 21,
+    "register": 1,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 22,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 22,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 24,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 24,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 24,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 24,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 24,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 24,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 24,
+    "register": 11,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 25,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 26,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 28,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 28,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 28,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 28,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 28,
+    "register": 4,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 28,
+    "register": 4,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 28,
+    "register": 12,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 29,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 29,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 30,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 30,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 31,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 31,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 31,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 31,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 31,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 31,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 31,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 31,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 32,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 32,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 32,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 32,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 32,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 32,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 32,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 32,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 33,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 33,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 33,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 33,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 33,
+    "register": 6,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 34,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 35,
+    "register": 7,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 36,
+    "register": 7,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 37,
+    "register": 7,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 39,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 39,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 40,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 40,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 40,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 41,
+    "register": 7,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 4,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 5,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 5,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 6,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 6,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 7,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 7,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 8,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 8,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 9,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 9,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 10,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 10,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 43,
+    "register": 15,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 45,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 45,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 45,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 46,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 46,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 46,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 46,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 46,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 46,
+    "register": 9,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 47,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 47,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 47,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 47,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 47,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 47,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 48,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 48,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 52,
+    "register": 7,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 57,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 57,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 57,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 57,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 59,
+    "register": 6,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 59,
+    "register": 7,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "object": 59,
+    "register": 11,
+    "state": 1,
+    "via": "ctab"
+   }
+  ],
+  "uImageSize1": [
+   {
+    "component": "x",
+    "object": 25,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 25,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 28,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 28,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 35,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 35,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 36,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 36,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 37,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 37,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   }
+  ],
+  "uLightSource": [
+   {
+    "object": 22,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 29,
+    "register": 2,
+    "state": 0,
+    "via": "ctab"
+   }
+  ],
+  "uOpacity": [
+   {
+    "object": 23,
+    "register": 1,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 51,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 53,
+    "register": 0,
+    "state": 1,
+    "via": "ctab"
+   },
+   {
+    "object": 55,
+    "register": 0,
+    "state": 1,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 61,
+    "register": 1,
+    "state": 1,
+    "via": "preshader"
+   }
+  ],
+  "uRotation": [
+   {
+    "component": "x",
+    "object": 24,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 24,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 24,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 24,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 24,
+    "register": 5,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 24,
+    "register": 6,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 5,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 5,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 8,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 8,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 9,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 9,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 10,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 10,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 46,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 46,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 46,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 46,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 46,
+    "register": 4,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 46,
+    "register": 5,
+    "state": 0,
+    "via": "preshader"
+   }
+  ],
+  "uSaturation": [
+   {
+    "component": "x",
+    "object": 3,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 3,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 3,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 4,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 4,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 4,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 5,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 5,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 5,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 6,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 6,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 6,
+    "register": 2,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 8,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 8,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 8,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 9,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 9,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 9,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 11,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 11,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 11,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 18,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 18,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 18,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 28,
+    "register": 7,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 28,
+    "register": 8,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 28,
+    "register": 10,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 31,
+    "register": 6,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 41,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 41,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 41,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 53,
+    "register": 1,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "object": 61,
+    "register": 0,
+    "state": 1,
+    "via": "ctab"
+   },
+   {
+    "object": 63,
+    "register": 1,
+    "state": 0,
+    "via": "ctab"
+   }
+  ],
+  "uSecondaryColor": [
+   {
+    "component": "x",
+    "object": 8,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 8,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 8,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 9,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 9,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 9,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 10,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 10,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 10,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 16,
+    "register": 1,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 17,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 17,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 17,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 17,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 24,
+    "register": 9,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 30,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 30,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 30,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 31,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 32,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 33,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 35,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 36,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 37,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 41,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 41,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 41,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 11,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 11,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 43,
+    "register": 11,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 43,
+    "register": 13,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 44,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 44,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "z",
+    "object": 44,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 54,
+    "register": 0,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 54,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   }
+  ],
+  "uShaderSpecificData": [
+   {
+    "object": 55,
+    "register": 1,
+    "state": 1,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 55,
+    "register": 2,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "object": 56,
+    "register": 0,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 58,
+    "register": 2,
+    "state": 1,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 59,
+    "register": 1,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 59,
+    "register": 2,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 59,
+    "register": 3,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 59,
+    "register": 4,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 59,
+    "register": 5,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "object": 59,
+    "register": 12,
+    "state": 1,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 60,
+    "register": 0,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 60,
+    "register": 1,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 60,
+    "register": 2,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 60,
+    "register": 3,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "object": 60,
+    "register": 4,
+    "state": 1,
+    "via": "ctab"
+   }
+  ],
+  "uSourceRect": [
+   {
+    "component": "x",
+    "object": 8,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 8,
+    "register": 6,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 9,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 9,
+    "register": 6,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 10,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 10,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 11,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 11,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 12,
+    "register": 0,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 12,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 13,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 13,
+    "register": 2,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 15,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 15,
+    "register": 2,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 16,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 16,
+    "register": 5,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 19,
+    "register": 0,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 19,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 20,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 20,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 21,
+    "register": 0,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 21,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 24,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 24,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 24,
+    "register": 4,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 24,
+    "register": 4,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 24,
+    "register": 10,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 25,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 25,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 25,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 25,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 25,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 26,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 26,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 26,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 28,
+    "register": 4,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 28,
+    "register": 4,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 28,
+    "register": 11,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 31,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 31,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 31,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 31,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 32,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 32,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 32,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 32,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 33,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 35,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 35,
+    "register": 6,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 36,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 36,
+    "register": 6,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 37,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 37,
+    "register": 6,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 39,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 39,
+    "register": 3,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 40,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 40,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 41,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 41,
+    "register": 6,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 6,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 6,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 7,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 43,
+    "register": 7,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 43,
+    "register": 14,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 45,
+    "register": 4,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 46,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 46,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 46,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 46,
+    "register": 8,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 47,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 47,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 47,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 47,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 47,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 47,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 52,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 52,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 52,
+    "register": 6,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 57,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 57,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 57,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 57,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 59,
+    "register": 0,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 59,
+    "register": 0,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "object": 59,
+    "register": 9,
+    "state": 1,
+    "via": "ctab"
+   }
+  ],
+  "uTargetPosition": [
+   {
+    "component": "x",
+    "object": 25,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 25,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 25,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "y",
+    "object": 25,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   }
+  ],
+  "uTime": [
+   {
+    "component": "x",
+    "object": 13,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 15,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 16,
+    "register": 2,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 20,
+    "register": 2,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 24,
+    "register": 7,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 26,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 28,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 30,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 31,
+    "register": 7,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "object": 32,
+    "register": 6,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 33,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 34,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 35,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 35,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 36,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 36,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 37,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 37,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 38,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 39,
+    "register": 1,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 40,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 43,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 44,
+    "register": 1,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 45,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 46,
+    "register": 6,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 47,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 50,
+    "register": 0,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 51,
+    "register": 0,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 52,
+    "register": 3,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 52,
+    "register": 4,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "object": 52,
+    "register": 5,
+    "state": 0,
+    "via": "ctab"
+   },
+   {
+    "component": "x",
+    "object": 53,
+    "register": 1,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 57,
+    "register": 2,
+    "state": 0,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 60,
+    "register": 0,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 60,
+    "register": 1,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 60,
+    "register": 2,
+    "state": 1,
+    "via": "preshader"
+   },
+   {
+    "component": "x",
+    "object": 60,
+    "register": 3,
+    "state": 1,
+    "via": "preshader"
+   }
+  ]
+ },
+ "parameters": [
+  "uColor",
+  "uDirection",
+  "uDrawPosition",
+  "uImageSize0",
+  "uImageSize1",
+  "uLightSource",
+  "uOpacity",
+  "uRotation",
+  "uSaturation",
+  "uSecondaryColor",
+  "uShaderSpecificData",
+  "uSourceRect",
+  "uTargetPosition",
+  "uTime"
+ ],
+ "parameters_not_found_in_pristine_strings": [],
+ "parameters_set_by_ArmorShaderData": [
+  "uColor",
+  "uDirection",
+  "uDrawPosition",
+  "uImageSize0",
+  "uImageSize1",
+  "uLightSource",
+  "uOpacity",
+  "uRotation",
+  "uSaturation",
+  "uSecondaryColor",
+  "uSourceRect",
+  "uTargetPosition",
+  "uTime"
+ ],
+ "pass_names_by_pixel_object": {
+  "1": [
+   "Default"
+  ],
+  "10": [
+   "ArmorColoredAndBlackGradient"
+  ],
+  "11": [
+   "ArmorBrightnessGradient"
+  ],
+  "12": [
+   "ArmorColoredRainbow"
+  ],
+  "13": [
+   "ArmorBrightnessRainbow"
+  ],
+  "14": [
+   "ArmorLivingRainbow"
+  ],
+  "15": [
+   "ArmorInvert"
+  ],
+  "16": [
+   "ArmorLivingOcean"
+  ],
+  "17": [
+   "ArmorLivingFlame"
+  ],
+  "18": [
+   "ArmorWisp"
+  ],
+  "19": [
+   "ArmorHighContrastGlow"
+  ],
+  "2": [
+   "ColorOnly"
+  ],
+  "21": [
+   "ArmorDev"
+  ],
+  "22": [
+   "ArmorPlaid"
+  ],
+  "23": [
+   "ArmorReflectiveColor"
+  ],
+  "24": [
+   "ArmorBasicColor"
+  ],
+  "25": [
+   "ArmorHades"
+  ],
+  "26": [
+   "ArmorTwilight"
+  ],
+  "27": [
+   "ArmorAcid"
+  ],
+  "28": [
+   "ArmorMushroom"
+  ],
+  "29": [
+   "ArmorPhase"
+  ],
+  "3": [
+   "ArmorMartian"
+  ],
+  "30": [
+   "ArmorReflective"
+  ],
+  "31": [
+   "ArmorSolar"
+  ],
+  "32": [
+   "ArmorNebula"
+  ],
+  "33": [
+   "ArmorVortex"
+  ],
+  "34": [
+   "ArmorStardust"
+  ],
+  "35": [
+   "ArmorVoid"
+  ],
+  "36": [
+   "ArmorShiftingSands"
+  ],
+  "37": [
+   "ArmorShiftingPearlsands"
+  ],
+  "38": [
+   "ArmorFog"
+  ],
+  "39": [
+   "ArmorHallowBoss"
+  ],
+  "4": [
+   "ArmorColored"
+  ],
+  "40": [
+   "ArmorMirage"
+  ],
+  "41": [
+   "ArmorMidnightRainbow"
+  ],
+  "42": [
+   "ArmorColoredAndSilverTrimGradient"
+  ],
+  "43": [
+   "ArmorPolarized"
+  ],
+  "44": [
+   "ArmorGel"
+  ],
+  "45": [
+   "ArmorFlow"
+  ],
+  "46": [
+   "ArmorForceField"
+  ],
+  "47": [
+   "ArmorLoki"
+  ],
+  "48": [
+   "ForceField"
+  ],
+  "49": [
+   "WaterProcessor"
+  ],
+  "5": [
+   "ArmorColoredAndBlack"
+  ],
+  "50": [
+   "WaterDistortionObject"
+  ],
+  "51": [
+   "HallowBoss"
+  ],
+  "52": [
+   "TitaniumStorm"
+  ],
+  "53": [
+   "QueenSlime"
+  ],
+  "55": [
+   "MagicMissile"
+  ],
+  "56": [
+   "FinalFractal"
+  ],
+  "58": [
+   "FinalFractalVertex"
+  ],
+  "59": [
+   "MaskedFade"
+  ],
+  "6": [
+   "ArmorColoredAndSilverTrim"
+  ],
+  "60": [
+   "RainbowTownSlime"
+  ],
+  "62": [
+   "HorizonClouds"
+  ],
+  "64": [
+   "LitNature"
+  ],
+  "66": [
+   "Aurora"
+  ],
+  "68": [
+   "StormLightning"
+  ],
+  "69": [
+   "LensFlare"
+  ],
+  "7": [
+   "ArmorSilverTrim"
+  ],
+  "70": [
+   "MouseItem"
+  ],
+  "8": [
+   "ArmorBrightnessColored"
+  ],
+  "9": [
+   "ArmorColoredGradient"
+  ]
+ },
+ "pixel_bodies": 64,
+ "pixel_bodies_unnamed_reads": 0,
+ "tile_shader_pixel_bodies": 45,
+ "tile_shader_unnamed_reads": 0
+}
