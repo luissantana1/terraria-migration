@@ -5146,6 +5146,60 @@ Gates on the final tree (468b6b5), run in this stop:
 - 7g1 is closed on the gates above (NPC 685, projectile 1092, player lines, BG 360/600 and the cloud digest, flag-off
   snapshot, cargo tests). The rest of 7g (7g2-7g6) starts from here.
 
+## 7g2 slices (2026-12-10): the TileShader paint passes, in slices
+
+**Vanilla, measured** (`pristine/Terraria`; `tools/shader-inventory-status.json`; the extraction in `~/.cache/xnb-shaders/work-7g1b`):
+- `Main.tileShader` has one caller: `TilePaintSystemV2.PrepareShader`. Paint is a render-target pre-pass: a painted tile,
+  wall, tree top, branch or cage top texture is drawn once through one pass into a target (`PrepareTextureIfNecessary`),
+  and the sprite draws that target. The target is written with `One, InvSrcAlpha`, so it holds the pass output exactly;
+  the draw's tint is applied after, as usual. The port samples nearest and draws texel-aligned quads, so "pass per texel,
+  then tint" is the same order and the same pixels (the zoom scales the finished sprite, as in 5e).
+- The pass index is `Main.ConvertPaintIdToTileShaderIndex` (Main.cs 59974): paint 31 → index 0; paint 30 → 43 on walls
+  with `UseWallShaderHacks`, else 42; paints 28-30 → 40-42; paints 1-12 → 28-39 when the settings use special groups
+  (`isUsedForPaintingGrass`), else 1-12; paints 1-27 → 1-27.
+- Index 0 (Pass1) is `texel * v0`. **Index 44 (Pass45) is never selected** by any caller in pristine: unbound in vanilla.
+- Settings (`GameContent/TreePaintSystemData.cs`): `GetTileSettings(type, style)` (static per tile type and style; default
+  no special groups), `GetWallSettings` (no special groups, wall hacks on), `GetTreeFoliageSettings` (tree tops and
+  branches), `GetCageTopSettings` (cage tops). The pass reads six settings as uniforms: `leafHueTestOffset`, `leafMinHue`,
+  `leafMaxHue`, `leafMinSat`, `leafMaxSat`, `invertSpecialGroupResult`. No time input and no client value.
+- **Coatings are not TileShader passes.** `PaintCoatingID.Glow` (1) is fullbright (the vertex colour is white, the light is
+  plan 68); `Echo` (2) is the invisible-block alpha path (`ShouldShowInvisibleBlocks`). Neither binds a pass.
+
+**Binding by family** (the index map applied to the draws the port makes now):
+
+| family | passes (index, object = index + 1) | bound by | in 7g2 |
+|---|---|---|---|
+| A | 0 (paint 31); 1-27 (paints 1-27) | tiles and walls | yes (c1) |
+| B | 28-39 (paints 1-12 on special-group tiles: grass, dirt, mud, the wood and gem trees) | tiles only | yes (c2) |
+| C | 40-42 (paints 28-30, tiles and walls); 43 (paint 30 on walls with the wall hacks) | tiles and walls | yes (c3) |
+| D | 44 | nothing in pristine | no: unbound in vanilla, recorded, not ported |
+| T | the same passes, with the tree-top and cage-top settings | tree tops, branches, cage tops | no: blocked (below) |
+
+**Slices** (each committed when it PASSes; a slice that cannot pass is written up as blocked and the next independent slice goes on):
+
+| slice | what | files | gate |
+|---|---|---|---|
+| **1** | this table | this plan | committed |
+| **a** binding map and settings | port of `ConvertPaintIdToTileShaderIndex` and of the tile and wall settings (`GetTileSettings`, `GetWallSettings`); the tree-top and cage-top settings are ported too, unused until their draws exist. The settings are generated from the C# by a script (values such as `11f / 72f` evaluated the same way) | `rust/crates/trs_world/src/draw/paint.rs` (new), `paint_settings.rs` (generated), `tools/gen-tile-paint.py` (new), `tools/tile-paint-status.json` | sweep over every tile type 0-700 × style 0-7 and every wall type, against the C# values: 0 mismatches; the index map over paint 0-31 × special × wall hacks equal to `Main.cs` 59974 (a test with the function's branches written out); index 44 unreachable (asserted) |
+| **b** CPU reference, 44 passes | `shader_ref.rs`: the ops `cmp` (ps_2_0: `src0 >= 0 ? src1 : src2`, per component), `min`, `max`, `rcp`, `frc`, `abs` (the others already exist); the uniform registers from each pass's CTAB (the constant table in the `.fxo` bytecode), so `c3` is a named uniform; the output clamp to 0-1; the 8-bit target step as a named function. `tools/shader-inventory.py` writes the CTAB per pass | `trs_present/src/shader_ref.rs`, `trs_present/examples/shader_check.rs`, `tools/shader-inventory.py`, `tools/tile-shader-status.json` (new) | all 45 passes parse (0 unknown ops); a unit test per new op with the ps_2_0 definition; the CPU check runs on 44 passes; a negative control (the `cmp` sign flipped) is caught |
+| **c1** family A on the GPU | `tools/gen-tile-shader-glsl.py` writes `trs_render_vk/shaders/tile/pNN.frag` from the same disassembly and CTAB (generated; `v0` is white, as in the target draw; the output is rounded to 8 bits, then the tint is applied in `sprite.frag`'s order); `build.rs` compiles `shaders/tile/`; `trs_render_vk/tests/tile_gpu.rs` (device check, `TRS_REQUIRE_GPU=1`) renders each pass over a synthetic texel grid and the settings sets | `tools/gen-tile-shader-glsl.py` (new), `trs_render_vk/shaders/tile/` (generated), `trs_render_vk/build.rs`, `trs_render_vk/tests/tile_gpu.rs` (new) | family A GPU = CPU reference within one 8-bit step (as 7g1 d: any case beyond one step fails); the controls (a changed uniform, a forced alpha) caught |
+| **c2** family B on the GPU | the same generator and test for 28-39 (the settings sets that set the leaf ranges) | the same files | family B within one 8-bit step, controls caught |
+| **c3** family C on the GPU | the same for 40-43 | the same files | family C within one 8-bit step, controls caught |
+| **d** renderer side | `Sprite.params` widened from 4 to 8 floats (`shaders/sprite.vert` locations 9 and 10; the instance 144 → 176 bytes); tile ids in `trs_render::shaders` (`BUILTIN` extended, `tile_shader_pass(i)`), `PASS_CODE` gets the 44 passes; the 13 literal sites (`params: [0.0; 4]` → `[0.0; 8]`) | `trs_render/src/shaders.rs`, `trs_render/src/lib.rs`, `trs_render_vk/src/lib.rs`, `trs_render_vk/shaders/sprite.vert`, the literal sites | `cargo test --release -p trs_render -p trs_render_vk` (the layout test at 176; ids pinned; all 45 pipelines build, naga validates each); the flag-off world snapshot `cmp`-equal to `reports/tmp-7c/ws/base.png` |
+| **e** world selection, behind `TRS_PAINT=1` | `DrawCmd.paint: Option<PaintPass>` (pass index, settings) set by `draw/tiles.rs` and `draw/walls.rs` for painted tiles and walls (not tree tops, branches or cage tops); `trs_client/src/world_view.rs` maps it to `Sprite.shader` and `params` only when the flag is on; `world_snapshot` reads the flag too | `trs_world/src/draw/mod.rs`, `tiles.rs`, `walls.rs`, `liquid.rs` (the literal sites), `trs_client/src/world_view.rs`, `trs_client/examples/world_snapshot.rs` | flag off: `world_snapshot` on The_Dope_Base byte-identical to `reports/tmp-7c/ws/base.png`; `cargo test --release -p trs_world`; the painted-tile records carry the right pass and settings (a unit test over the paint table) |
+| **f** the painted-tile check | a synthetic painted world (tiles and walls of paints 1-31, grass on a special tile, wall hacks): DrawCmd → sprite → GPU pass, compared with the CPU reference on the same texels; the flag-on and flag-off output differ only on painted cells | `trs_client/examples/paint_check.rs` (new) | painted sprites: GPU = CPU reference per family; no difference outside painted cells. Vanilla capture: not attempted (the 7g1 c reason: the probe records draws, not pixels) |
+| **g** close-out | the 7g2 status, the Handoff, the 7g table row; the gates on the final tree | plan 69 | the gates printed in the report |
+
+**Blocked, with reasons (not 7g2 work):**
+- Tree tops, branches (`TileDrawing` 8489-8499, `GetTreeFoliageSettings`) and cage tops (`GetCageTopSettings`): the port draws
+  neither (plan 67 open items: tree tops and the other special passes, cage lids). Their passes are the same 44; they wait for those draws.
+- Pass 44 (Pass45): unbound in vanilla, so no pipeline is needed for it. Recorded here, not ported.
+- Coatings (glow, echo): not shader passes; fullbright is lighting (plan 68), echo is the invisible-block draw path.
+
+**Assumptions to check, not decisions:** the nearest sampling and texel-aligned quads of the port make "pass, then tint" equal
+to vanilla's target path; the 8-bit rounding of the target is vanilla's (an 8-bit render target), so the port rounds too. Neither
+is a difference from vanilla. No user decision is needed for 7g2, and no new client clock or local-player value is added.
+
 ## 7g1 c status (2026-12-10): the check harness, `HorizonClouds` PASS on the CPU reference
 
 **Decision: the CPU route, not a headless capture.** Tried and read first: vanilla's `HorizonClouds` draws through
