@@ -7883,11 +7883,7 @@ Measured in `pristine/Terraria` (read only), not taken from the plan's earlier e
 - **The generator:** `tools/gen-dye-table.py reports/dye-dump/dump.txt` writes `rust/crates/trs_present/src/dye_table.rs`
   (generated) and `tools/dye-table-status.json` (the counts, the passes, the images; byte-equal on rerun). Checks: the count headers
   equal the rows, indices 1..N in order, every armour pass among the 64 of the PixelShader inventory.
-- **Counts (the dump, which corrects the earlier text):** 120 armour items (`ArmorShaderData` 94 with its image and plain rows,
-  `ReflectiveArmorShaderData` 5 (the dump's count; the source lists 6 in one place, the dump is authoritative), `TeamArmorShaderData` 1,
-  `TwilightDyeShaderData` 1); 40 distinct passes; `ArmorColored` 26. 12 hair items: 11 `LegacyHairShaderData` (no pass: CPU
-  delegates) and 1 `TwilightHairDyeShaderData` (3259, pass `ArmorTwilight`, image `Images/Misc/noise`). Images in the table:
-  `Images/Misc/noise` (13 armour rows and the hair 3259), `Images/Extra_156` (1 row, 4778, the hallow boss).
+- **Counts (from `tools/dye-table-status.json`, which corrects the earlier text):** 120 armour items: `ArmorShaderData` 112, `ReflectiveArmorShaderData` 6, `TeamArmorShaderData` 1, `TwilightDyeShaderData` 1; 40 distinct passes; `ArmorColored` 26. 12 hair items: 11 `LegacyHairShaderData` (no pass: CPU delegates) and 1 `TwilightHairDyeShaderData` (3259, pass `ArmorTwilight`, image `Images/Misc/noise`). Images: `Images/Misc/noise` in 12 armour rows (and hair 3259), `Images/Extra_156` in 1 (4778).
 - **Index.** The armour index is the registry order (1 = item 1007, `ArmorColored`); the packed local id is this index.
 - **Gates:** `cargo test --release -q -p trs_present dye_table`: 2 passed. Generator: rerun identical.
 - **Not changed:** no renderer, no client, no checker. The flag-off snapshot is untouched by this slice (no runtime code path uses the table yet).
