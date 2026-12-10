@@ -7006,6 +7006,22 @@ Open items, each with its reason:
 10. Offhand 18: unreachable for valid hand-off ids (vanilla dead branch); the port's branch is the same dead code.
 11. Plain `DrawPlayer_32_FrontAcc`: no call site in the renderer (dead in vanilla); not ported.
 
+## 7e6 slices (2026-12-09)
+
+Scope (from the "Handoff (after 7e5)" list and the coordinator's 7e6 brief): the held item layer 27 (`DrawPlayer_27_HeldItem`, and with it the glove drawn states), the frozen/webbed debuff 33, pulley 24, carpet and stool, the mount draw (`Mount.Draw`, Mount.cs 5568, about 576 lines) with 02_MountBehindPlayer and 23_MountFront, mount 54 (velociraptor) and the mount head offsets for 52/55/56/61, the cart reverse (mount.Cart shield entries) and mount trails, and the client wiring behind `TRS_PLAYERS=1`. Shimmer glitter (`LiquidRenderer.GetShimmerGlitterColor`) stays in 7g and is not ported here.
+
+Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`, Mount.cs): 27_HeldItem ~441; 33_FrozenOrWebbedDebuff and 24_Pulley, carpet, stool to be located; Mount.Draw Mount.cs 5568-6144.
+
+| Slice | Content | Check |
+|---|---|---|
+| 7e6-a | Held item 27 (`DrawPlayer_27_HeldItem`): held item draw, stealth itemColor, held projectiles; snapshot bump for any missing input; unblocks the glove drawn states | per quad vs record, sweep 0 mismatches after the bump |
+| 7e6-b | 33_FrozenOrWebbedDebuff, 24_Pulley, carpet, stool | per quad |
+| 7e6-c | `Mount.Draw` generic path, 02_MountBehindPlayer, 23_MountFront, for every mount the probe covers; probe states for any mount type without one; rerun w1/w2 and cmp | per quad, w1/w2 identical |
+| 7e6-d | Mount 54 (velociraptor drawType 3 arm, head via Mount.Draw / mountHandlesHeadDraw, eyelid 288, 22_FaceAcc head offsets) and head offsets for 52/55/56/61 | the 5 mount-54 states and the mount NC states |
+| 7e6-e | Cart reverse (mount.Cart shield entries), mount trails | per quad |
+| 7e6-f | Client wiring behind `TRS_PLAYERS=1` (flag off = nothing runs) | flag off unchanged; tests |
+| 7e6-close | `7e6 status`, `Handoff (after 7e6)`, the 7e6 table row with every open item | tests |
+
 ## Handoff (after 7e5)
 
 - Code: `rust/crates/trs_present/src/player_back.rs`, `player_balloon.rs`, `player_shield.rs`, `player_acc.rs` (offhand 18, waist 19, onhand 29, front 32), `player_glove.rs`, `player_wings.rs`; body wiring in `player_body.rs` (`body_call_order`, `body_fn`); inputs in `player_drawset.rs` (`PlayerDrawInput`, `GloveInput`), `player_feed.rs` (snapshot round trip); snapshot v20-v25 in `rust/crates/terraria_rs/src/sim/snapshot.rs` and `csharp/common/PortDiag/SimHost.cs`.
