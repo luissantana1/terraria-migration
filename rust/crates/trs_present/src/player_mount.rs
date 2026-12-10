@@ -557,7 +557,12 @@ pub fn draw_23_mount_front(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
     let mut st = std::mem::take(&mut b.mount);
     draw(b, env, 2, &mut st);
     if b.mount_type == 54 {
-        b.unported.push("mount 54 head and arm (7e6-d)");
+        // mountHandlesHeadDraw (PlayerDrawLayers.cs 3017): the velociraptor's head and face come here, then no drawType 3.
+        crate::player_head::draw_21_head_mounted(b, env);
+        crate::player_head::draw_22_face_acc_mounted(b, env);
+        if b.composite.draw_front_acc_in_neck_acc_layer {
+            b.unported.push("front acc in the neck layer on mount 54 (7e5-s6)");
+        }
     } else {
         draw(b, env, 3, &mut st);
     }

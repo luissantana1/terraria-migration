@@ -1387,6 +1387,24 @@ impl BodySummary {
             let q: Vec<String> = layers.iter().map(|(n, _, t)| format!("{n}={t}")).collect();
             println!("{tag} unported state {label}: {} | quads by layer: {}", reasons.join("; "), q.join(" "));
         }
+        // The layers of the states whose only gap is the mount-54 eyelid (21_Head): that gap touches only 21_Head, so the
+        // other layers compare there (no pass by omission: 21_Head itself is left out).
+        let mut eyelid_layers: Map<String, (usize, usize)> = Map::new();
+        for (_label, reasons, layers) in &self.nc_states {
+            if reasons.iter().all(|r| r.starts_with("21_Head eyelid on mount 54")) {
+                for (n, ok, t) in layers {
+                    if n.starts_with("DrawPlayer_21_Head") {
+                        continue;
+                    }
+                    let e = eyelid_layers.entry(n.clone()).or_default();
+                    e.0 += ok;
+                    e.1 += t;
+                }
+            }
+        }
+        for (n, (ok, total)) in &eyelid_layers {
+            println!("{tag} layer {n} (states gapped only by the mount-54 eyelid): quads equal {ok} of {total}");
+        }
         for (r, c) in &self.reasons {
             println!("{tag} not comparable: {r} in {c} states");
         }

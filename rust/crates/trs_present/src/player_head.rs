@@ -291,11 +291,19 @@ fn eyelid_offset(b: &BodyDraw) -> [f32; 2] {
 /// face and eyelid need `mountHandlesHeadDraw` and the mount frame: unported). The rest of `DrawPlayer_21_Head` (the hair,
 /// the armour and the special heads) is not ported: its quads are not comparable (see `PARTIAL_LAYERS`).
 pub fn draw_21_head(b: &mut BodyDraw, env: &mut BodyEnv) {
+    // mountHandlesHeadDraw (mount 54): the renderer skips this call; 23_MountFront draws it (`draw_21_head_mounted`).
     if b.mount_type == 54 {
-        // mountHandlesHeadDraw: Mount.Draw draws the velociraptor's head (7e6); the layer table excludes 21_Head then.
-        b.unported.push("21_Head with mount 54 (mountHandlesHeadDraw, Mount.Draw: 7e6)");
         return;
     }
+    head21_body(b, env, false);
+}
+
+/// `DrawPlayer_21_Head` with mountHandlesHeadDraw, from 23_MountFront (PlayerDrawLayers.cs 3019), for the velociraptor (7e6-d2).
+pub fn draw_21_head_mounted(b: &mut BodyDraw, env: &mut BodyEnv) {
+    head21_body(b, env, true);
+}
+
+fn head21_body(b: &mut BodyDraw, env: &mut BodyEnv, mounted: bool) {
     let d: Dirs = [b.direction as f32, b.grav_dir];
     // The face mask under the head layer (flag5: no head, or a head in DrawFaceMaskUnderHeadLayer): not ported (7e4-e).
     // `pos` (ApplyHeadOffsetFromMount on zero): the mount's head offset, zero with no mount.
@@ -304,7 +312,11 @@ pub fn draw_21_head(b: &mut BodyDraw, env: &mut BodyEnv) {
     let hv = head_vect(b);
     let hp = b.head_position;
     // DrawPlayer_21_Head: TheFace first (7e4-a), then the hair chain (7e4-b), then the armour (7e4-c).
-    the_face(b, env, origin, hv, hp, pos);
+    if mounted {
+        the_face_mounted(b, env, origin, hv, hp, pos);
+    } else {
+        the_face(b, env, origin, hv, hp, pos);
+    }
     // The face mask under the head layer (flag5: no head, or a head in DrawFaceMaskUnderHeadLayer; the mount-54 case
     // returned above): faceDrawOffset + pos + helmetOffset + origin + headPosition + headVect.
     let fm = b.face_mask;
@@ -326,6 +338,41 @@ pub fn draw_21_head(b: &mut BodyDraw, env: &mut BodyEnv) {
     let armour_shader = if matches!(b.head, 274 | 277) { b.skin_dye } else { b.c_head };
     tag_shaders(b, start, "Images/Armor_Head_", armour_shader);
     tag_shaders(b, start, "Images/Player_Hair", b.hair_dye_packed);
+}
+
+/// `DrawPlayer_21_Head_TheFace` with mountHandlesHeadDraw (PlayerDrawLayers.cs 2579): the velociraptor's eyelid (2583),
+/// then the face under the hair where the mount allows it. The skin and the face head are the non-mount branch. The
+/// eyelid's colour on a head other than 288 is a lighting sample at the mounted centre, not in the snapshot: not ported.
+fn the_face_mounted(b: &mut BodyDraw, env: &mut BodyEnv, origin: [f32; 2], hv: [f32; 2], hp: [f32; 2], pos: [f32; 2]) {
+    let bf = b.body_frame;
+    // `pos + Vector2(ix, iy) + headPosition + headVect` (the eyelid's `vector` is the headgear offset).
+    let pbase = [((pos[0] + origin[0]) + hp[0]) + hv[0], ((pos[1] + origin[1]) + hp[1]) + hv[1]];
+    let eyelid = players_tex(env, b.skin_var, 15);
+    if eyelid.as_ref().map_or(false, |t| t.w > 0 && t.h > 0) {
+        let t = eyelid.unwrap();
+        if b.head == 288 {
+            // The eyelid is black in frame 2 (`mountDrawsEyelid && head == 288`).
+            let fh = t.h / 3;
+            let src = [0, 2 * fh, t.w, fh];
+            let v = eyelid_offset(b);
+            let mut e = DrawData::new8(Some(t), [pbase[0] + v[0], pbase[1] + v[1]], Some(src), Rgba { r: 0, g: 0, b: 0, a: 255 }, b.head_rotation, hv, 1.0, b.player_effect);
+            e.shader = b.skin_dye;
+            b.push(e);
+        } else {
+            b.unported.push("21_Head eyelid on mount 54 (Lighting at the mounted centre: not in the snapshot)");
+        }
+    }
+    // The face under the hair: on the velociraptor only the CanDrawOnVelociraptorMount faces (2586).
+    let face = b.face;
+    let face_head = b.face_head;
+    if face > 0 && FACE_UNDER_HAIR.contains(&face) && FACE_ON_VELOCIRAPTOR.contains(&face) {
+        let num = if face == 5 && (10..=13).contains(&face_head) { 2.0 * b.direction as f32 } else { 0.0 };
+        let p = [((pos[0] + (origin[0] + num)) + hp[0]) + hv[0], ((pos[1] + origin[1]) + hp[1]) + hv[1]];
+        let tex = named_tex(env, &format!("Images/Acc_Face_{face}"));
+        let mut dd = DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect);
+        dd.shader = b.c_face;
+        b.push(dd);
+    }
 }
 
 /// `DrawPlayer_21_Head_TheFace` (7e4-a). See `draw_21_head`.
@@ -952,10 +999,10 @@ fn draw_head_265(b: &mut BodyDraw, env: &mut BodyEnv, helmet: [f32; 2], hp: [f32
 
 /// `Vector2.Floor()` (Utils.cs 1790) is an `(int)` cast on each axis, so it truncates toward zero (`trunc`, not `floor`).
 /// `MountID.Sets.PlayerIsHidden` (MountID.cs 27): the mounts that hide the player's hair, armour and head chain (`flag4`).
-const PLAYER_IS_HIDDEN: &[i32] = &[52, 54, 55, 56, 61];
+const PLAYER_IS_HIDDEN: &[i32] = &[52, 55, 56, 61];
 
 /// `Player.ApplyHeadOffsetFromMount` (Player.cs 52264): the head's offset on a mount, by its type and frame (`Directions`
-/// scaled). Zero with no mount. Mount 54 is not here: its head is drawn by `Mount.Draw` (7e6).
+/// scaled). Zero with no mount.
 pub fn head_offset_from_mount(mount_type: i32, mount_frame: i32, d: Dirs) -> [f32; 2] {
     match mount_type {
         61 => mul([-2.0, 20.0], d),
@@ -965,6 +1012,21 @@ pub fn head_offset_from_mount(mount_type: i32, mount_frame: i32, d: Dirs) -> [f3
                 add(v, mul([0.0, 2.0], d))
             } else {
                 v
+            }
+        }
+        54 => {
+            let v = mul([23.0, -8.0], d);
+            let a = match mount_frame {
+                5 => Some([0.0, 4.0]),
+                6 => Some([2.0, 2.0]),
+                7 => Some([2.0, 0.0]),
+                8 | 9 | 11 | 12 | 13 | 15 | 16..=20 => Some([4.0, 4.0]),
+                10 | 14 => Some([4.0, 2.0]),
+                _ => None,
+            };
+            match a {
+                Some(a) => add(v, mul(a, d)),
+                None => v,
             }
         }
         55 => {
@@ -997,8 +1059,15 @@ pub(crate) fn mount_face_vector(mount_type: i32, mount_frame: i32, d: Dirs) -> [
     }
 }
 
-/// `flag4`: the head's hair, armour and chain are drawn unless the mount hides the player (`PlayerIsHidden`).
+/// `ArmorIDs.Head.Sets.CanDrawOnVelociraptorMount` (ArmorIDs.cs 30): the heads a velociraptor's rider keeps visible.
+const HEAD_ON_VELOCIRAPTOR: &[i32] = &[212, 241, 274, 277, 5, 278, 34, 205, 41, 42, 30, 8, 84, 79, 33, 91, 90, 99, 35, 4, 256, 257, 36, 85, 80, 1, 112, 2, 215, 201, 202, 199, 194, 206, 262, 259, 234, 226, 238, 250, 280, 232, 225, 223, 224, 219, 220, 216, 263, 273, 264, 267, 18, 19, 24, 21, 26, 25, 16, 14, 12, 275, 65, 51, 56, 40, 29, 81, 94, 95, 62, 67, 44, 68, 121, 114, 116, 113, 92, 106, 100, 96, 97, 141, 143, 145, 139, 140, 144, 126, 130, 133, 159, 158, 161, 166, 183, 181, 178, 184, 182, 13, 64, 60, 59, 73, 63, 117, 138, 160, 10, 235, 197, 195, 203, 191, 228, 233, 227, 217, 218, 245, 243, 244, 242, 231, 229, 222, 265, 272, 279, 15, 163, 288, 289, 290];
+
+/// `flag4` of 21_Head (PlayerDrawLayers.cs 2102): the hair, the armour and the chain are drawn unless the mount hides them.
+/// The velociraptor (54) hides them only from a head outside `HEAD_ON_VELOCIRAPTOR` (not from any head).
 fn flag4(b: &BodyDraw) -> bool {
+    if b.mount_type == 54 {
+        return !(b.head >= 0 && !HEAD_ON_VELOCIRAPTOR.contains(&b.head));
+    }
     !(b.mount_type >= 0 && PLAYER_IS_HIDDEN.contains(&b.mount_type))
 }
 
@@ -1034,28 +1103,47 @@ pub(crate) fn face_draw_offset(face: i32, head: i32, d: Dirs) -> [f32; 2] {
     add([0.0, 0.0], mul(v, d))
 }
 
-/// `DrawPlayer_22_FaceAcc` (PlayerDrawLayers.cs 2803), without a mount: the face, the face mask and the face flower, in
-/// that order. Not ported (their state is not comparable): the unicorn horn and the angel halo; the mounts 52, 54, 55, 56
-/// and 61 (their head offsets and the velociraptor's face rules). The face dyes (`cFace`, `cFaceMask`, `cFaceFlower`) are
-/// not in the snapshot: the quads are drawn without a dye shader (the checker does not compare shaders).
+/// `ArmorIDs.Face.Sets.CanDrawOnVelociraptorMount` (ArmorIDs.cs 2194): the faces the velociraptor's rider can wear.
+const FACE_ON_VELOCIRAPTOR: &[i32] = &[1, 6, 7, 8, 9, 19, 20, 21, 23];
+
+/// `DrawPlayer_22_FaceAcc` (PlayerDrawLayers.cs 2803): the face, the face mask, the face flower, the unicorn horn and the
+/// angel halo. The table calls it for every mount but 54; 23_MountFront calls `draw_22_face_acc_mounted` for 54.
 pub fn draw_22_face_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
     if b.mount_type == 54 {
-        b.unported.push("DrawPlayer_22_FaceAcc with mount 54 (velociraptor: 7e6)");
         return;
     }
+    face_acc_body(b, env);
+}
+
+/// `DrawPlayer_22_FaceAcc` with mountHandlesHeadDraw, from 23_MountFront (PlayerDrawLayers.cs 3020), for the velociraptor.
+pub fn draw_22_face_acc_mounted(b: &mut BodyDraw, env: &mut BodyEnv) {
+    face_acc_body(b, env);
+}
+
+/// The body of `DrawPlayer_22_FaceAcc`. `vector` is `DrawPlayer_GetMountOffsetForFaceAcc`: zero without a mount, mount
+/// 52's and 55/56/61's (`mount_face_vector`), and the velociraptor's head offset less the helmet addon (isVelociraptor).
+/// The addon also moves the face and the halo when the head is 241 (hasRockGolemHead).
+fn face_acc_body(b: &mut BodyDraw, env: &mut BodyEnv) {
+    let velo = b.mount_type == 54;
     let d: Dirs = [b.direction as f32, b.grav_dir];
     let bf = b.body_frame;
-    // `vector` (GetMountOffsetForFaceAcc): zero without a mount, and for 52/55/56/61 the mount's offset; the quads add
-    // the `(int)` origin, headPosition and headVect.
-    let zero = mount_face_vector(b.mount_type, b.mount_frame, d);
+    let head = b.head;
+    let addon = addon_mount(head, b.mount_type, d);
+    let vector = if velo {
+        let h = head_offset_from_mount(b.mount_type, b.mount_frame, d);
+        [h[0] - addon[0], h[1] - addon[1]]
+    } else {
+        mount_face_vector(b.mount_type, b.mount_frame, d)
+    };
+    let rock = velo && head == 241;
+    let rock_addon = if rock { addon } else { [0.0, 0.0] };
     let origin = head_origin(b, env);
     let hv = head_vect(b);
     let hp = b.head_position;
-    let head = b.head;
 
     let face = b.face;
-    if face > 0 && face < FACE_COUNT && !FACE_UNDER_HAIR.contains(&face) {
-        let fo = add(face_draw_offset(face, head, d), zero);
+    if face > 0 && face < FACE_COUNT && !FACE_UNDER_HAIR.contains(&face) && (!velo || FACE_ON_VELOCIRAPTOR.contains(&face)) {
+        let fo = add(add(face_draw_offset(face, head, d), rock_addon), vector);
         let p = add(add(add(fo, origin), hp), hv);
         let tex = named_tex(env, &format!("Images/Acc_Face_{face}"));
         let mut dd = DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect);
@@ -1065,9 +1153,9 @@ pub fn draw_22_face_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
     // The mask and the flower add `helmetOffset` (GetHelmetDrawOffset) before the origin.
     let helmet = helmet_draw_offset(head, b.hair, b.face_head, b.mount_type, b.direction, b.grav_dir);
     let fm = b.face_mask;
-    let mask_ok = fm > 0 && fm < FACE_COUNT && !(head > 0 && (MASK_UNDER_HEAD.contains(&head) || MASK_PREVENT.contains(&head)));
+    let mask_ok = fm > 0 && fm < FACE_COUNT && !(head > 0 && (MASK_UNDER_HEAD.contains(&head) || MASK_PREVENT.contains(&head))) && (!velo || FACE_ON_VELOCIRAPTOR.contains(&fm));
     if mask_ok {
-        let fo = add(face_draw_offset(fm, head, d), zero);
+        let fo = add(add(face_draw_offset(fm, head, d), rock_addon), vector);
         let p = add(add(add(add(fo, helmet), origin), hp), hv);
         let tex = named_tex(env, &format!("Images/Acc_Face_{fm}"));
         let mut dd = DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect);
@@ -1075,9 +1163,9 @@ pub fn draw_22_face_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
         b.push(dd);
     }
     let ff = b.face_flower;
-    let flower_ok = ff > 0 && ff < FACE_COUNT && !(head > 0 && FLOWER_PREVENT.contains(&head));
+    let flower_ok = ff > 0 && ff < FACE_COUNT && !(head > 0 && FLOWER_PREVENT.contains(&head)) && (!velo || FACE_ON_VELOCIRAPTOR.contains(&ff));
     if flower_ok {
-        let fo = add(face_draw_offset(ff, head, d), zero);
+        let fo = add(add(face_draw_offset(ff, head, d), rock_addon), vector);
         let p = add(add(add(add(fo, helmet), origin), hp), hv);
         let tex = named_tex(env, &format!("Images/Acc_Face_{ff}"));
         let mut dd = DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect);
@@ -1085,9 +1173,10 @@ pub fn draw_22_face_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
         b.push(dd);
     }
     // The unicorn horn (Extra_143) at the head origin, then the angel halo (AccFace_7, the immune alpha colour times stealth).
+    // Both add the mount vector; the halo adds (-4, -14) * Directions with the addon on the rock-golem head.
     if b.has_unicorn_horn {
         let tex = named_tex(env, "Images/Extra_143");
-        let p = add(add(add(add([0.0, 0.0], zero), origin), hp), hv);
+        let p = add(add(add(add(vector, rock_addon), origin), hp), hv);
         let mut dd = DrawData::new8(tex, p, Some(bf), b.color_armor_head, b.head_rotation, hv, 1.0, b.player_effect);
         dd.shader = b.c_unicorn_horn;
         b.push(dd);
@@ -1096,7 +1185,8 @@ pub fn draw_22_face_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
         let tex = named_tex(env, "Images/Acc_Face_7");
         let pure = get_immune_alpha_pure(Rgba { r: 200, g: 200, b: 200, a: 150 }, b.immune_alpha, b.shimmer_transparency, b.shadow);
         let colour = multiply(pure, b.stealth);
-        let p = add(add(add(add([0.0, 0.0], zero), origin), hp), hv);
+        let halo_extra = if rock { add(addon, mul([-4.0, -14.0], d)) } else { [0.0, 0.0] };
+        let p = add(add(add(add(vector, halo_extra), origin), hp), hv);
         let mut dd = DrawData::new8(tex, p, Some(bf), colour, b.head_rotation, hv, 1.0, b.player_effect);
         dd.shader = b.c_angel_halo;
         b.push(dd);
