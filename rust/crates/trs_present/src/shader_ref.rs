@@ -329,12 +329,16 @@ pub struct LeafUniforms {
 
 impl LeafUniforms {
     /// Loads the settings into a program's constant registers. A bool is stored as 1.0 or 0.0 (the register is a float
-    /// register in the CTAB); every lane of a register gets the value.
+    /// register in the CTAB); every lane of a register gets the value. A register the program defines with `def` is the
+    /// program's own constant, not the uniform: the passes that define c0-c5 (0-27, 40-43) do not read the settings, and
+    /// loading them there would overwrite their constants.
     pub fn apply(&self, p: &mut PsProgram) {
         let inv = if self.invert { 1.0 } else { 0.0 };
         let values = [self.min_hue, self.max_hue, self.min_sat, self.max_sat, self.hue_test_offset, inv];
         for ((_, reg), v) in LEAF_REGISTERS.iter().zip(values) {
-            p.set_const(*reg, [v; 4]);
+            if !p.consts.contains_key(reg) {
+                p.set_const(*reg, [v; 4]);
+            }
         }
     }
 }

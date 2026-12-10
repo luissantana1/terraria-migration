@@ -5267,6 +5267,34 @@ slice checks.
 - **Not yet:** no tile pass has a device check (c1-c3 are next), and no world sprite uses a tile pass (e). The 44 pipelines
   exist, and nothing selects them.
 
+## 7g2 c1-c3 status (2026-12-10): the device checks of the three families, PASS
+
+`rust/crates/trs_render_vk/tests/tile_gpu.rs` (new): each family renders its passes on the device (the renderer's pipelines,
+`ShaderId::tile(i)`) over the same 16 x 12 texture (varied channels, grey texels, alpha below 255), with the four vanilla
+settings sets (`SETS`: the `TreePaintSystemData` values, a spread) and two tints; the expected pixel is the CPU reference
+(`run_paint`: white colour input, 8-bit target) times the tint, rounded. Tolerance: one 8-bit step per channel; a pixel beyond
+one step fails.
+
+| family | passes | sprites | pixels | exact | within one step | beyond one step | worst | result |
+|---|---|---|---|---|---|---|---|---|
+| A | 0-27 (paint 31, paints 1-27) | 224 | 43,008 | 31,252 | 11,756 | 0 | 1 | PASS |
+| B | 28-39 (grass; reads the settings) | 96 | 18,432 | 13,355 | 5,077 | 0 | 1 | PASS |
+| C | 40-43 (paints 28-30; 43 wall hack) | 32 | 6,144 | 4,360 | 1,784 | 0 | 1 | PASS |
+
+Controls (each caught): the texture shifted by one texel (A 40,320 pixels beyond one step; B 17,280; C 5,760); for family B
+the settings zeroed (18,164 beyond one step); a sprite naming an unknown pass is not drawn and counted in `sprites_no_pass`.
+
+Command: `TRS_TILE_ASM=$HOME/.cache/xnb-shaders/work-7g1b/TileShader.asm TRS_REQUIRE_GPU=1 cargo test --release -p trs_render_vk --test tile_gpu -- --nocapture --test-threads=1`.
+
+**A bug the check found, and what was fixed:** the first run failed family A (26,700 pixels beyond one step, worst 255) and
+family C. The cause was in the reference, not the shader: `LeafUniforms::apply` loaded the settings into c0-c5 of every pass,
+and the passes 0-27 and 40-43 define c0-c5 with `def` (their own constants). Pass 2's `c0 = 0.5` was overwritten by
+`leafMinHue`. Fixed in `shader_ref.rs`: a register the program defines is not loaded (the settings are read only by passes
+28-39, which define none of c0-c5). The GPU was right; the failure lines (`pass 2 ... want 6 got 103`) showed it.
+
+**Gates in this stop:** `cargo test --release -p trs_present shader_ref` with `TRS_TILE_ASM` set: 9 passed. The three families
+ran in one commit (their tests are separate functions, so each has its own line).
+
 ## 7g1 c status (2026-12-10): the check harness, `HorizonClouds` PASS on the CPU reference
 
 **Decision: the CPU route, not a headless capture.** Tried and read first: vanilla's `HorizonClouds` draws through
