@@ -565,13 +565,15 @@ Rules 1–5 are cheap while a module is being ported and expensive afterwards.
 | 7. Entities, dust, backgrounds, shaders (§6.3) | 5 | frame comparison per category |
 | 8. UI (§9) and audio (§8) | 3, 4 | feature parity checklist; play test |
 | 9. Input layer on SDL (§5) | 3 | play tests drive the new client |
-| 10. **Retire FNA and the C# client** | 5–9 | the native client plays the play-test scenarios |
-| 11. Simulation thread + triple buffer (§4.1) | 1, 10 | stall tests pass; hashes unchanged single-threaded |
+| 10a. **Retire FNA and the C# client** (drawing, UI, audio, input, content loading) | 5–9 | the native client plays the play-test scenarios |
+| 10b. **Gameplay fully native** (plan 63's `Host` table): the remaining Player/NPC/projectile CALLs into managed methods, the services (queries and side effects), `Main.rand` round trips (native streams per phase), the native tile grid authoritative, the managed tick phases (time, gores, floating text, leashed entities) | 1, 10a | plan 63's `Host` table empty except network (13) and world generation (15); the gameplay test passes |
+| 11. Simulation thread + triple buffer (§4.1) | 1, 10b | stall tests pass; hashes unchanged single-threaded |
 | 12. Scheduler, command buffers, parallel phases (§4.2–4.4) | 11 | identical hashes at 1/2/8 workers for order-independent phases; tier C ranges recorded for the rest |
 | 13. Netcode rewrite, own protocol (`NETCODE_AND_WORLDGEN_GUIDE.md`) | 11 | loss/reorder tests; multiplayer play test; C# `NetMessage` no longer used |
 | 14. Mod loader (§10, sub-steps 14a–14g) | 0b, 12 (13 for 14f; 15 for generation passes) | every sub-step's test mod passes; vanilla unchanged with no mods |
 | 15. World generation off the C# host, with pass hooks | 1; needed by 14's world generation hooks | faithful port; world hash equal per seed; a test mod inserts a pass |
-| 1.0 release | 0–15 | the native client plays with and without the test mods |
+| 15b. **No C# left** (user's goal, 2026-12-10: all the C# migrated to Rust). Whatever no earlier step owns: saving `.wld` / `.plr`, the dedicated server's loop and console, wiring, chat commands, achievements, Steam/social, the cloud and settings files, and the tests moved to the native build. The tools that run vanilla itself (probes, oracle) stay as an outside reference, not part of the game | 10b, 13, 15 | the game, the dedicated server and the native tests build and run with `server/` and `host/` removed; no C# in the shipped build |
+| 1.0 release | 0–15b | the native client plays with and without the test mods |
 | 16. Optimization experiments | 12 | `FUTURE_CHUNK_OPTIMIZATION_GUIDE.md` rules |
 | Phase 11 look parity, Phase 12 behaviour parity | all | per the user's rule: finish first, parity later |
 
