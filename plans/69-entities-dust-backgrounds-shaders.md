@@ -8387,3 +8387,16 @@ GPU pass (slice c), unchanged.
   sample), slice g (projectile shader `GetProjectileDesiredShader` from the owner's `c_minion`, `c_grapple`, `c_pet`,
   `c_light`; dust `Dust.shader`), and the probe states for the plain-drawn layers. Each of these needs its own build, probe
   run (run twice, cmp) and checker pass before a status line can say PASS.
+
+## 7g3 g item 1 status (2026-12-10, the mount-54 eyelid)
+
+- The mount-54 eyelid takes `cMount` as its shader (PlayerDrawLayers.cs 2658); `BodyDraw::c_mount` carries the snapshot's
+  `c_mount` down from `PlayerDrawInput`/`FrontDraw`. The probe's `[draw-input]` line writes `cMount=` (the checker reads it,
+  0 when absent, so the older records still parse).
+- Run 7g3g1 (1399 states, probe rebuilt): states 1399 pass 1399 fail 0; body 1378 pass, 0 fail; head 1399 pass.
+  The shader rows: DrawPlayer_23_MountFront (shader) 181 of 183 (was 180); DrawPlayer_28_ArmOverItem (shader) 10943 of
+  10945 (unchanged). The baseline 1388 (7e8s4a) still passes: states 1388 pass 1388, body 1367 pass, head 1388 pass.
+- Open: one MountFront shader row and the two ArmOverItem shader rows. The checker does not print the quad, so the cause
+  (which quad, which vanilla shader) is not yet pinned; the only mount-dye state is `dyeMount1007` (`cMount=1`).
+- Not done: item 2 (2863 tile light sample), item 3 (slice g: projectile and dust dyes, new recorder field and run letters),
+  item 4 (probe states for the plain-drawn layers).

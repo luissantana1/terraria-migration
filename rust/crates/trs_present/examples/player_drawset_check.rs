@@ -195,6 +195,8 @@ fn build_input(m: &Kv) -> PlayerDrawInput {
         hair: int(m, "hair"),
         hair_dye: int(m, "hairDye"),
         skin_dye_packed: int(m, "skinDyePacked"),
+        // cMount (7g3 g): absent in the records before it; the mount-54 eyelid shader, 0 when no dye.
+        c_mount: m.get("cMount").map_or(0, |v| v.parse().unwrap_or(0)),
         head: int(m, "head"),
         body: int(m, "body"),
         legs: int(m, "legs"),

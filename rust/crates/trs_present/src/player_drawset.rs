@@ -105,6 +105,8 @@ pub struct PlayerDrawInput {
     pub hair: i32,
     pub hair_dye: i32,
     pub skin_dye_packed: i32,
+    /// `cMount` (the velociraptor's eyelid shader, 7g3 g; the snapshot's `c_mount`).
+    pub c_mount: i32,
     pub head: i32,
     pub body: i32,
     pub legs: i32,
@@ -228,6 +230,8 @@ pub struct FrontDraw {
     pub draws_back_hair_without_headgear: bool,
     pub hair_dye_packed: i32,
     pub skin_dye_packed: i32,
+    /// `cMount` (7g3 g).
+    pub c_mount: i32,
     pub is_sitting: bool,
     pub sitting_index: i32,
     pub is_sleeping: bool,
@@ -636,6 +640,7 @@ pub fn boring_setup_front(i: &PlayerDrawInput) -> Result<FrontDraw, Unported> {
         draws_back_hair_without_headgear: drawsback,
         hair_dye_packed,
         skin_dye_packed: i.skin_dye_packed,
+        c_mount: i.c_mount,
         is_sitting,
         sitting_index,
         is_sleeping,

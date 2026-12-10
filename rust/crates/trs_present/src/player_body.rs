@@ -217,6 +217,8 @@ pub struct BodyDraw {
     pub head_rotation: f32,
     /// `skinDyePacked` (a shader id; the quads do not depend on it).
     pub skin_dye: i32,
+    /// `cMount` (the mount-54 eyelid's shader, 7g3 g).
+    pub c_mount: i32,
     /// `colorBodySkin`, `colorLegs`, `colorShirt`, `colorUnderShirt`, `colorArmorBody`, `colorArmorLegs`, `floatingTubeColor`.
     pub color_body_skin: Rgba,
     /// `colorHead`, `colorEyeWhites`, `colorEyes` (7e4-a: the face draws).
@@ -574,6 +576,7 @@ impl BodyDraw {
             head_rotation: raw.head_rotation,
             composite: front.composite.clone(),
             skin_dye: front.skin_dye_packed,
+            c_mount: front.c_mount,
             color_body_skin: colours.body_skin,
             color_head: colours.head,
             color_eye_whites: colours.eye_whites,

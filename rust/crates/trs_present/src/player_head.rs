@@ -410,7 +410,8 @@ fn the_face_mounted(b: &mut BodyDraw, env: &mut BodyEnv, origin: [f32; 2], hv: [
                     let src = [0, b.eye_frame * fh, t.w, fh];
                     let v = eyelid_offset(b);
                     let mut e = DrawData::new8(Some(t), [pbase[0] + v[0], pbase[1] + v[1]], Some(src), c, b.head_rotation, hv, 1.0, b.player_effect);
-                    e.shader = b.skin_dye;
+                    // vanilla: `shader = drawPlayer.cMount` on the mount-54 eyelid (PlayerDrawLayers.cs 2658).
+                    e.shader = b.c_mount;
                     b.push(e);
                 }
                 None => b.unported.push("21_Head eyelid on mount 54: no light sample (BodyEnv::light)"),
