@@ -1124,6 +1124,8 @@ pub(crate) fn sprite(tex: TextureId, src: [f32; 4], pos: [f32; 2], color: Rgba, 
         flip_x,
         flip_y: false,
         blend: Blend::Alpha,
+        shader: trs_render::ShaderId::NONE,
+        params: [0.0; 4],
     }
 }
 

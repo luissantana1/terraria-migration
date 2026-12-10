@@ -17,7 +17,7 @@ use std::ffi::CString;
 use ash::vk;
 use gpu_allocator::vulkan::{Allocation, AllocationCreateDesc, AllocationScheme};
 use gpu_allocator::MemoryLocation;
-use trs_render::{Blend, FrameStats, FrameStatus, RenderError, Renderer, Scene, Sprite, TextureData, TextureId};
+use trs_render::{Blend, FrameStats, FrameStatus, RenderError, Renderer, Scene, ShaderId, Sprite, TextureData, TextureId};
 
 mod atlas;
 mod context;
@@ -55,6 +55,8 @@ struct Instance {
     /// cos and sin of the rotation, then the origin in destination pixels (scaled from the source rectangle). The
     /// vertex shader turns each corner about the origin.
     xform: [f32; 4],
+    /// The pixel-shader pass's parameters (plan 69, 7g1 d; `shaders/sprite.vert` location 9).
+    params: [f32; 4],
 }
 
 /// The offscreen target's format: RGBA bytes in memory order, so `read_pixels` needs no swizzle.
@@ -62,12 +64,16 @@ const OFFSCREEN_FORMAT: vk::Format = vk::Format::R8G8B8A8_UNORM;
 
 static SPRITE_VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite.vert.spv"));
 static SPRITE_FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite.frag.spv"));
+/// The built-in pixel-shader passes, in `trs_render::shaders::BUILTIN` order (`ShaderId(i + 1)`).
+static HORIZON_CLOUDS_FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/horizon_clouds.frag.spv"));
+const PASS_CODE: [(ShaderId, &[u8]); 1] = [(ShaderId::HORIZON_CLOUDS, HORIZON_CLOUDS_FRAG)];
 
 /// The compiled shaders, for the SPIR-V checks in the tests.
-pub fn shader_binaries() -> [(&'static str, &'static [u8]); 3] {
+pub fn shader_binaries() -> [(&'static str, &'static [u8]); 4] {
     [
         ("sprite.vert", SPRITE_VERT),
         ("sprite.frag", SPRITE_FRAG),
+        ("horizon_clouds.frag", HORIZON_CLOUDS_FRAG),
         ("light_blur.comp", include_bytes!(concat!(env!("OUT_DIR"), "/light_blur.comp.spv"))),
     ]
 }
@@ -100,6 +106,7 @@ fn to_instance(atlas: &Atlas, s: &Sprite) -> Option<Instance> {
         colors: s.corners.unwrap_or([s.color; 4]),
         page: [e.page as f32, s.flip_x as u8 as f32, s.flip_y as u8 as f32, 0.0],
         xform: transform(s),
+        params: s.params,
     })
 }
 
@@ -367,11 +374,23 @@ impl Frame {
     }
 }
 
-/// One pipeline per blend mode, indexed by [`blend_index`].
+/// One pipeline per blend mode, indexed by [`blend_index`]: the plain sprite pipelines, and one set per built-in pixel-shader
+/// pass (`PASS_CODE`, plan 69, 7g1 d).
 struct SpritePipeline {
     layout: vk::PipelineLayout,
     pipelines: [vk::Pipeline; 2],
+    passes: Vec<(ShaderId, [vk::Pipeline; 2])>,
     format: vk::Format,
+}
+
+/// A draw run: consecutive sprites that share an atlas page, a blend and a pixel-shader pass (one bind and one draw).
+#[derive(Clone, Copy, Debug)]
+struct Run {
+    page: u32,
+    blend: Blend,
+    pass: ShaderId,
+    first: u32,
+    count: u32,
 }
 
 fn blend_index(blend: Blend) -> usize {
@@ -394,23 +413,61 @@ impl SpritePipeline {
         }
         .map_err(|e| fail(format!("pipeline layout: {e}")))?;
         let vert = shader_module(ctx, SPRITE_VERT);
-        let frag = shader_module(ctx, SPRITE_FRAG);
-        let made = match (&vert, &frag) {
-            (Ok(v), Ok(f)) => Self::build_all(ctx, layout, *v, *f, format),
-            (Err(e), _) | (_, Err(e)) => Err(fail(e.0.clone())),
+        let made = match &vert {
+            Ok(v) => Self::build_passes(ctx, layout, *v, format),
+            Err(e) => Err(fail(e.0.clone())),
         };
         unsafe {
-            for m in [vert, frag].into_iter().flatten() {
-                dev.destroy_shader_module(m, None);
+            if let Ok(v) = vert {
+                dev.destroy_shader_module(v, None);
             }
         }
         match made {
-            Ok(pipelines) => Ok(Self { layout, pipelines, format }),
+            Ok((pipelines, passes)) => Ok(Self { layout, pipelines, passes, format }),
             Err(e) => {
                 unsafe { dev.destroy_pipeline_layout(layout, None) };
                 Err(e)
             }
         }
+    }
+
+    /// The plain sprite pipelines (`sprite.frag`) and one set per built-in pass; all or nothing.
+    fn build_passes(ctx: &Context, layout: vk::PipelineLayout, vert: vk::ShaderModule, format: vk::Format) -> Result<([vk::Pipeline; 2], Vec<(ShaderId, [vk::Pipeline; 2])>)> {
+        let plain = Self::build_with(ctx, layout, vert, SPRITE_FRAG, format)?;
+        let mut passes: Vec<(ShaderId, [vk::Pipeline; 2])> = Vec::new();
+        for (id, code) in PASS_CODE {
+            match Self::build_with(ctx, layout, vert, code, format) {
+                Ok(p) => passes.push((id, p)),
+                Err(e) => {
+                    let all = std::iter::once(plain).chain(passes.iter().map(|(_, p)| *p));
+                    unsafe {
+                        for pair in all {
+                            for p in pair {
+                                ctx.device.destroy_pipeline(p, None);
+                            }
+                        }
+                    }
+                    return Err(e);
+                }
+            }
+        }
+        Ok((plain, passes))
+    }
+
+    /// One fragment module's pipelines (both blends), the module destroyed after the pipelines are made.
+    fn build_with(ctx: &Context, layout: vk::PipelineLayout, vert: vk::ShaderModule, code: &[u8], format: vk::Format) -> Result<[vk::Pipeline; 2]> {
+        let frag = shader_module(ctx, code)?;
+        let made = Self::build_all(ctx, layout, vert, frag, format);
+        unsafe { ctx.device.destroy_shader_module(frag, None) };
+        made
+    }
+
+    /// The pipelines of a pass (`ShaderId::NONE`: the plain sprite pipelines), `None` when the backend has no such pass.
+    fn pipelines_for(&self, pass: ShaderId) -> Option<[vk::Pipeline; 2]> {
+        if pass == ShaderId::NONE {
+            return Some(self.pipelines);
+        }
+        self.passes.iter().find(|(id, _)| *id == pass).map(|(_, p)| *p)
     }
 
     fn build_all(ctx: &Context, layout: vk::PipelineLayout, vert: vk::ShaderModule, frag: vk::ShaderModule, format: vk::Format) -> Result<[vk::Pipeline; 2]> {
@@ -447,6 +504,7 @@ impl SpritePipeline {
             vk::VertexInputAttributeDescription { location: 6, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 80 },
             vk::VertexInputAttributeDescription { location: 7, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 96 },
             vk::VertexInputAttributeDescription { location: 8, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 112 },
+            vk::VertexInputAttributeDescription { location: 9, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 128 },
         ];
         let vertex_input = vk::PipelineVertexInputStateCreateInfo::default()
             .vertex_binding_descriptions(&bindings)
@@ -497,7 +555,7 @@ impl SpritePipeline {
 
     fn destroy(&mut self, ctx: &Context) {
         unsafe {
-            for p in self.pipelines {
+            for p in self.pipelines.into_iter().chain(self.passes.iter().flat_map(|(_, p)| *p)) {
                 ctx.device.destroy_pipeline(p, None);
             }
             ctx.device.destroy_pipeline_layout(self.layout, None);
@@ -601,7 +659,7 @@ pub struct VulkanRenderer {
     /// This frame's sprites in atlas terms, and its draw runs (page, first instance, count); kept to reuse the
     /// allocations.
     instances: Vec<Instance>,
-    runs: Vec<(u32, Blend, u32, u32)>,
+    runs: Vec<Run>,
     size: (u32, u32),
     vsync: bool,
     stats: FrameStats,
@@ -802,10 +860,12 @@ impl VulkanRenderer {
                 let push_bytes: &[u8] = std::slice::from_raw_parts(push.as_ptr().cast(), 16);
                 dev.cmd_push_constants(cmd, self.pipeline.layout, vk::ShaderStageFlags::VERTEX, 0, push_bytes);
                 dev.cmd_bind_vertex_buffers(cmd, 0, &[self.quad.raw, self.frames[self.frame].instances.raw], &[0, 0]);
-                for &(page, blend, first, count) in &self.runs {
-                    dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, self.pipeline.pipelines[blend_index(blend)]);
-                    dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, self.pipeline.layout, 0, &[self.atlas.set(page)], &[]);
-                    dev.cmd_draw(cmd, 6, count, 0, first);
+                for run in &self.runs {
+                    // Runs are only made for passes the backend has (`has_pass` at the sprite loop).
+                    let Some(pipelines) = self.pipeline.pipelines_for(run.pass) else { continue };
+                    dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, pipelines[blend_index(run.blend)]);
+                    dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, self.pipeline.layout, 0, &[self.atlas.set(run.page)], &[]);
+                    dev.cmd_draw(cmd, 6, run.count, 0, run.first);
                 }
             }
             self.ctx.end_rendering(cmd);
@@ -888,14 +948,17 @@ impl VulkanRenderer {
         self.instances.clear();
         self.runs.clear();
         for s in sprites {
+            if s.shader != ShaderId::NONE && self.pipeline.pipelines_for(s.shader).is_none() {
+                self.stats.sprites_no_pass += 1;
+                continue;
+            }
             match to_instance(&self.atlas, s) {
                 Some(i) => {
                     let page = i.page[0] as u32;
-                    let blend = s.blend;
                     let n = self.instances.len() as u32;
                     match self.runs.last_mut() {
-                        Some((p, b, _, count)) if *p == page && *b == blend => *count += 1,
-                        _ => self.runs.push((page, blend, n, 1)),
+                        Some(r) if r.page == page && r.blend == s.blend && r.pass == s.shader => r.count += 1,
+                        _ => self.runs.push(Run { page, blend: s.blend, pass: s.shader, first: n, count: 1 }),
                     }
                     self.instances.push(i);
                 }
@@ -1081,19 +1144,21 @@ mod tests {
     #[test]
     fn instance_layout() {
         // The layout the vertex shader reads: dst at 0, src at 16, the four corner colours at 32..96, page at 96,
-        // the transform at 112.
-        assert_eq!(std::mem::size_of::<Instance>(), 128);
+        // the transform at 112, the pass parameters at 128.
+        assert_eq!(std::mem::size_of::<Instance>(), 144);
         let i = Instance {
             dst: [1.0, 2.0, 3.0, 4.0],
             src: [5.0, 6.0, 7.0, 8.0],
             colors: [[9.0; 4], [10.0; 4], [11.0; 4], [12.0; 4]],
             page: [3.0, 0.0, 0.0, 0.0],
             xform: [13.0, 14.0, 15.0, 16.0],
+            params: [17.0, 18.0, 19.0, 20.0],
         };
-        let floats: [f32; 32] = unsafe { std::mem::transmute(i) };
+        let floats: [f32; 36] = unsafe { std::mem::transmute(i) };
         assert_eq!(&floats[..8], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
         assert_eq!((floats[8], floats[12], floats[16], floats[20], floats[24]), (9.0, 10.0, 11.0, 12.0, 3.0));
-        assert_eq!(&floats[28..], &[13.0, 14.0, 15.0, 16.0]);
+        assert_eq!(&floats[28..32], &[13.0, 14.0, 15.0, 16.0]);
+        assert_eq!(&floats[32..], &[17.0, 18.0, 19.0, 20.0]);
     }
 
     #[test]

@@ -10,6 +10,8 @@
 //! premultiplied RGBA8 that XNB files hold.
 
 pub mod atlas;
+pub mod shaders; // plan 69, 7g1 d: the pixel-shader passes and their registry
+pub use shaders::{ShaderId, ShaderRegistry};
 
 /// A texture the renderer holds, returned by [`Renderer::add_texture`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -47,6 +49,11 @@ pub struct Sprite {
     pub flip_y: bool,
     /// How the quad is blended onto the target.
     pub blend: Blend,
+    /// The pixel-shader pass the quad is drawn with (plan 69, 7g1 d); [`ShaderId::NONE`] is the plain sprite pipeline.
+    pub shader: ShaderId,
+    /// The pass's parameters, read by the pass only: `HorizonClouds` reads `params[0]`, the alpha that vanilla's second
+    /// sampler gives at (0.5, 0.5) (`plan 69, "7g1 c status"`). Zero for the plain path.
+    pub params: [f32; 4],
 }
 
 /// A sprite's blend mode, as vanilla's `BlendState`s. Each mode is one pipeline in the Vulkan backend.
@@ -83,6 +90,8 @@ impl Sprite {
             flip_x: false,
             flip_y: false,
             blend: Blend::Alpha,
+            shader: ShaderId::NONE,
+            params: [0.0; 4],
         }
     }
 }
@@ -125,6 +134,8 @@ pub struct FrameStats {
     pub sprites_dropped: u64,
     /// Sprites whose texture was still uploading, not drawn.
     pub sprites_waiting: u64,
+    /// Sprites that name a pixel-shader pass the backend does not have (plan 69, 7g1 d), not drawn.
+    pub sprites_no_pass: u64,
     pub width: u32,
     pub height: u32,
     pub textures: u32,

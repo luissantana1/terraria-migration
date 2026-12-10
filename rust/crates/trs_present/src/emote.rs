@@ -244,6 +244,8 @@ fn sprite(tex: TextureId, src: [i32; 4], pos: Vec2, origin: Vec2, flip_x: bool, 
         flip_x,
         flip_y,
         blend: Blend::Alpha,
+        shader: trs_render::ShaderId::NONE,
+        params: [0.0; 4],
     }
 }
 

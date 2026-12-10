@@ -14,5 +14,7 @@ gpu-allocator = { version = "0.28", default-features = false, features = ["vulka
 naga = { version = "30.0.1", features = ["glsl-in", "spv-out", "wgsl-in"] }
 
 [dev-dependencies]
+# The HorizonClouds GPU check compares the device with vanilla's pass run on the CPU (plan 69, 7g1 c).
+trs_present = { path = "../trs_present" }
 # The GPU lighting blur is checked against the CPU reference in trs_world.
 trs_world = { path = "../trs_world" }

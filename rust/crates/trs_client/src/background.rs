@@ -275,6 +275,8 @@ fn to_sprites<'a>(draws: impl Iterator<Item = &'a BgDraw>, content: &mut Content
             flip_x: false,
             flip_y: false,
             blend: Blend::Alpha,
+            shader: trs_render::ShaderId::NONE,
+            params: [0.0; 4],
         });
     }
     sprites

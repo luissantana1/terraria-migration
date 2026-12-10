@@ -202,5 +202,7 @@ fn sprite_of(d: &DrawData, sheets: &BTreeMap<String, (TextureId, (i32, i32))>) -
         flip_x: d.effect & FLIP_H != 0,
         flip_y: d.effect & FLIP_V != 0,
         blend: Blend::Alpha,
+        shader: trs_render::ShaderId::NONE,
+        params: [0.0; 4],
     })
 }
