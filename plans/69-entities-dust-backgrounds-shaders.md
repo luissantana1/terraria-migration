@@ -5045,8 +5045,8 @@ checks are most of it. `Graphics/Light` (5,452 lines) is the lighting engine, al
 | 7g3 | **Dyes (armour shaders).** The 120 armour dye items (68 direct + 13 calls of `LoadBasicColorDye`; the plan's earlier 67 was wrong) over their 40 `PixelShader` passes, and the 12 hair items; applied where vanilla binds them (NPC, projectile, player, dust draws: the `entity_shader` input of 7c-7e) | ~0.6k C# | ~1.5-2k | per pass GPU = reference; the sweeps' dyed states (new probe states) PASS | **Status (2026-12-10, close-out): a, b, c, d (device PASS), e, f (player dyes behind TRS_DYES=1; mount dyes blocked on a snapshot bump), h (legacy hair CPU delegates, behind TRS_DYES=1; 1980/1985 stand-ins) done; g not done (snapshot bump 34 and the dust Apply(null) decision are the user's). See "7g3 status" and "Handoff (after 7g3)".**
 | 7g4 | **Misc shaders and vertex strips.** `MiscShaderData` (22), `VertexStrip`, the eight drawers, `FinalFractalHelper`; the projectile and NPC types waiting on them | ~1.3k | ~1.5-2k | per pass GPU = reference; the waiting projectile/NPC types PASS in their sweeps | **Status (2026-12-10): done but 995 and the cloud draw. s0-s2 (table, binding, GPU passes), s3 (strip builder), s4/s5 (drawers, call sites, 933/1100 sprites, the client strip layer), projectile sweep 1107 PASS; s6 (995) and the HorizonClouds cloud draw left ("7g4 status (final)", "Handoff (after 7g4, final)").**
 | 7g5 | **Screen shaders, scene filters and sky passes.** `ScreenShaderData` (20), `Filters.Scene` (25), the shader passes of 7f's skies; the Moon Lord, pillars, 548, 636, 657, 681 | ~1.5k | ~2k | per pass GPU = reference; the waiting NPC types PASS; filtered screen captures equal vanilla's within the tolerance  **Status (2026-12-10): s1-s8 done except what "7g5 status (final)" lists as open (the Moon Lord parts: user check; the pillar force fields; 636's untested states).** Counts corrected: `Filters.Scene` 27, not 25; 2 overlays; 19 skies.
-| 7g6 | **Per-frame lights.** The 332 `AddLight` sites: find which already reach the client (the deferred effects of plan 63, the dust layer, the draw-time calls of 7d), wire the rest from the native modules, feed them into the light map | (332 sites) | ~0.5-1k | the `AddLight` call list per matched state recorded from vanilla and compared; plan 68's `light_compare` with the lights: 0 differences beyond float noise |
-| 7g7 | **Close-out.** What is left of step 7 (with reasons), the final Handoff of plan 69, `PLATFORM_ARCHITECTURE.md` §11 step 7 status; the on-screen comparisons per category listed for the user's quiet machine | — | small | the step-7 numbers per category |
+| 7g6 | **Per-frame lights.** The 462 `AddLight` sites: find which already reach the client (the deferred effects of plan 63, the dust layer, the draw-time calls of 7d), wire the rest from the native modules, feed them into the light map | (462 sites) | ~0.5-1k | the `AddLight` call list per matched state recorded from vanilla and compared; plan 68's `light_compare` with the lights: 0 differences beyond float noise |
+| 7g7 | **Close-out.** What is left of step 7 (with reasons), the final Handoff of plan 69, `PLATFORM_ARCHITECTURE.md` §11 step 7 status; the on-screen comparisons per category listed for the user's quiet machine | — | small | the step-7 numbers per category  **Done 2026-12-10** ("7g7 status (close-out of step 7)") |
 
 Order notes: 7g1 first. 7g2-7g6 can swap order; 7g6 needs no shaders and could run any time after 7d. The same rules as 7c-7f:
 port literally (the pass maths as the disassembly gives it), never fake a PASS, the flag-off world snapshot byte-identical, the
@@ -8797,3 +8797,121 @@ GPU pass (slice c), unchanged.
 **Gates on the final tree:** NPC `V1=g6n1 V2=g6n2 check.sh 7g6fin`: `types 697; PASS 693; NO_PORT_PATH 4 (396, 397, 398, 400); THROWS 0; DRAW 0; UNSTABLE 0` (runs g6n1 and g6n2, label 7g6fin); projectile `V1=h3 V2=h4 proj-check.sh 7g5fin`: `types 1136; PASS 1107; NO_PORT_PATH 29; THROWS 3`; player 7e8s4a: states 1388 pass 1388, body 1367/0/18 NC/3 no record, head 1388/1388, `"status": "FAIL"` 0; player 7g3j5a: states 1652 pass 1652, body 1611/0/36 NC/5 no record, head 1652/1652, FAIL 0; BG `bg-draw-check.sh p21`: draw PASS 360/360, port 600/600; flag-off `world_snapshot` identical to `base.png`; `shader_check` LensFlare pass 62: 21780 cases, 0 mismatches; `screen_check`: 58880 pixel runs, errors 0, PASS; `filter_state_check`: 0 of 75601 lines (124 states); screen GPU check, misc GPU check (passes 16, 32 draws, 0 beyond) and dye GPU check (passes 40, 0 beyond one step): PASS; cargo tests (`TRS_REQUIRE_GPU=1`, both asm paths, `--no-fail-fast`, trs_render, trs_render_vk, trs_present, trs_client, trs_world): 20 test targets, 459 passed, 0 failed (two `npcs` unit tests used 657 as an unported type; they use 398 now). Server sweep after the status-bit change (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base <out> 600`): `layout ok ... version=35`, `snapshot sweep: ticks 718, rows 13348 ... mismatches 0`.
 
 **Handoff (after 7g5):** the remaining 7g5 work, in order: (1) the Moon Lord parts, after the user's check on the quiet machine (above); (2) the pillars' force fields (snapshot version 36 with the shield strengths, the misc quad builder, sweep states); (3) 636's rainbow and phase-2 states in the NPC sweep; (4) the sky activation and the sky passes (Aurora's strip); (5) the client's NPC layer calling `crystal_win` and the pillar filter parameters. The next module after 7g5 needs its own go-ahead.
+
+## 7g6 s0 status: census only; slices not run, user decisions pending
+
+Census only, measured on the pristine tree (read only). No slice was run: s1-s8 wait for the user decisions below and the next go-ahead. The 7g table row for 7g6 is corrected from 332 to 462 sites.
+
+### Census (measured first)
+
+**Measured (pristine, read only; scratch script `scratchpad/census.py`, output `scratchpad/calls.tsv`).**
+- Real `Lighting.AddLight` call lines: 467. Of these, 5 are the public overloads in `Lighting.cs` forwarding to
+  each other or to `_activeEngine` (not sources). Source sites: **462** (the 332 in the 7g table was not
+  reproduced; the table's count is corrected here). Overloads: `AddLight(Vector2, Vector3)`, `(Vector2, float, float,
+  float)`, `(int, int, torchID, amount)`, `(Vector2, torchID)`, `(int, int, r, g, b)`. One torch-id call site
+  (`WorldItem.cs` 1426). Most sites pass `(int i, int j, r, g, b)`.
+- Per group (enclosing method, pristine line count of call lines):
+
+| Group | Sites | Where it runs | Class |
+|---|---|---|---|
+| Dust (`Dust.UpdateDust`) | 94 | tick, update | (a) |
+| Gore (`Gore.Update`, `UpdateLightningBunnySparks`) | 4 | tick, update | (a) |
+| Projectile draw-time (`Main.DrawProjDirect` 5 calls) | 5 | draw | (a) |
+| Tree tops (`TileDrawing.DrawTrees`) | 6 | draw | (b) |
+| Waterfalls (`WaterfallManager.DrawWaterfall` 2 calls, wrapper 11) | 13 | draw | (b) |
+| Projectile AI and helpers (`Projectile.cs`, `AI_*`, `ProjLight`) | 102 | tick, AI | (c) |
+| NPC AI and helpers (`NPC.cs`: `AI`, `AI_003`, `AI_001_Slimes`, `UpdateNPC_BuffApplyVFX`, `UpdateNPC_CastLights`, `AI_007`, others) | 80 | tick, AI | (c) |
+| World items (`WorldItem.UpdateItem_VisualEffects` 68, `UpdateShimmer` 1) | 69 | tick | (c) |
+| Player (`ItemCheck_EmitHeldItemLight` 22, `Update` 6, `ApplyEquipFunctional` 6, `UpdateBuffs` 4, `UpdateArmorLights` 3, `ItemCheck_EmitUseVisuals` 2, `WingFrame`, `PlayerFrame`, `DashMovement`) | 46 | tick | (c) |
+| Armor set bonus (`ArmorSetBonuses.Forbidden`) | 1 | tick | (c) |
+| Mount (`UpdateEffects` 8, `UpdateFrame` 3, `AimAbility` 2, `Hover` 1) | 14 | tick | (c) |
+| Tile-line callbacks (`DelegateMethods.CastLight*`, `SpreadLightOpen_StopForSolids`; called by Projectile, Player, NPC, Mount `PlotTileLine` / `FloodFillTile`) | 5 | tick (via callers) | (c) |
+| Leashed critters (`Firefly` 4, `Snail` 2, `Hell`, `Fairy`, `Empress butterfly`) | 9 | tick | (c) |
+| Helpers (`VoidLensHelper`, `PotionOfReturnGateHelper`) | 2 | tick | (c) |
+| `ParticleOrchestrator` spawns (storm, arc, leaf crystal, small lightning) | 4 | presentation spawn | (c), check the caller |
+| Particle renderers (`GasParticle`, `StormLightningParticle`, `BloodyExplosionParticle`) | 3 | per-frame particle update | (c), check the loop |
+| **Total** | **462** | | (a) 103, (b) 19, (c) 340 |
+
+**Classes.**
+- **(a) already reaches the client:** the dust update (`effects.rs` `advance`: `update_dust` into `NativeWorld::light_calls`, `forward_lights` into `Engine::add_light`); gore (`update_gores`, same path; `gore.rs` 656, 924, 1066); the draw-time projectile lights (`proj_draw_early.rs` `add_light`, `projectiles.rs` 443-524, `take_lights` in `main.rs` ~314 into `engine.add_light`). That is 103 sites.
+- **(b) computable at presentation time from the tile grid and the clock:** `DrawTrees` (tree tops from the framed grid and `Main.tileColor`) and the waterfalls (from the grid's liquid and the waterfall tiles). 19 sites. No port found for either by name (`DrawTrees`, `DrawWaterfall`); the port's tree and waterfall draws must be located in s1.
+- **(c) needs new wiring:** the 340 tick-side sites in NPC, projectile, item, player, mount, critter and helper AI. The sim already records most of them as presentation ids (`item/world.rs` `ShimmerLight` and `UPDATE_ARMOR_LIGHTS` in `player.rs`, the NPC `P_LIGHT` ids in `npc/ai_*.rs`), but the client never gets them: `npcs.rs` and `items` forward no light to the engine, and the snapshot carries no light list. Options are in "Decisions" below.
+
+**Gameplay read-backs (vanilla reads `Lighting.GetColor` inside simulation code).**
+- `DontStarveDarknessDamageDealer.IsPlayerSafe` (pristine `GameContent/DontStarveDarknessDamageDealer.cs` 73, 98-100): decides the darkness damage. The port has it as the local-player CALL 178/179 (`player/u1_body_a.rs` line 14), so this read is gameplay. A per-frame light from class (c) can change whether a player in the dark is safe. **Needs a decision and a gate (s6).**
+- `Projectile.AI_067_FreakingPirates` (pristine `Projectile.cs` 50430-50431): reads the light at the projectile's and the player's centres. Check whether the value feeds velocity or damage (s6).
+- `MoonlordDeathDrama` (`GameContent/Events/MoonlordDeathDrama.cs` 77): sums light (check whether it feeds the event timer).
+- All other reads (`PlayerDrawSet`, `PlayerDrawLayers`, `Dust.cs` 1407, `NPC.cs` 93656 in `UpdateNPC_CastLights`, `HitTile.cs` 441, the leashed critters, the helpers) are draw or effect only.
+
+**Slices (7g6).** Each is a stop with its own gate; the same rules as 7g4-7g5.
+
+| slice | what | sites | est. size | how it is checked | order |
+|---|---|---|---|---|---|
+| **s0** measure | This section. | 0 | done | this section committed | 1 |
+| **s1** the census tool and the forwarding audit | `tools/gen-light-census.py` (the 462 sites, class per site, the port's counterpart by name); find the port's tree and waterfall draws and the presentation ids the client already gets (plan 63 queue vs the snapshot) | 462 (table only) | ~0.2k | the census prints the table above and every (a) site maps to a `forward_lights` path | 2 |
+| **s2** the per-frame light list in the vanilla probe | `WORLD_LIGHT_DUMP` records the `AddLight` calls of each light frame (rewriter, new vanilla run letters) so the vanilla light map can be built with those sources; `light_compare` takes the source list | 0 (harness) | ~0.3k | plan 68's `light_compare` on the two worlds with the recorded sources: 0 differences beyond float noise | 3 |
+| **s3** (b) draw-time sources | Tree tops (`DrawTrees`, 6) and waterfalls (13) computed at presentation from the grid, fed to the engine before the light frame | 19 | ~0.3k | s2's compare, with these sources only, 0 differences; flag-off `world_snapshot` byte-identical | 4 |
+| **s4** world items and mounts | `UpdateItem_VisualEffects` (69), mount effects (14): presentation records from the snapshot's item and mount rows | 83 | ~0.5k | s2's compare per matched state; flag-off snapshot identical | 5 |
+| **s5** player, armour and critters | held-item light (22), armour and buff lights (~20), leashed critters (9), helpers (2), armour set (1); needs player snapshot fields (held item, armour, buffs) | 60 | ~0.5k | s2's compare; sweep of player states | 6 |
+| **s6** NPC and projectile AI | The 80 NPC and 102 projectile AI sites, the tile-line callbacks (5) and the two gameplay read-backs (`IsPlayerSafe`, `AI_067`) | 187 | ~1.0k | s2's compare per matched state; the NPC and projectile sweeps unchanged (685, 1107 PASS); the read-back gates decided by the user | 7 |
+| **s7** particles and spawns | `ParticleOrchestrator` (4) and the three particle renderers (3): check their callers and loops | 7 | ~0.2k | s2's compare | 8 |
+| **s8** close-out | 7g6 status, Handoff (after 7g6), the 7g table row (count corrected from 332 to 462), gates on the final tree | — | small | the gates printed in the report | 9 |
+
+Order: s1 first. s2 must come before any slice that claims a light match. s3 and s4 need no new snapshot fields
+(if the snapshot does not carry what the source needs, the slice stops and asks). s5 and s6 need snapshot fields,
+so each carries a snapshot bump (a user decision: see below).
+
+### s0 status (measured, no code)
+
+- Source sites 462 (the table said 332); by class (a) 103, (b) 19, (c) 340.
+- Two gameplay read-backs found (`IsPlayerSafe`, the port's CALL 178/179; `AI_067` 50430), plus `MoonlordDeathDrama` to check.
+- The sim already records most (c) sites as presentation ids; the client forwards none of them to the engine.
+- No code change; the census scratch files are not committed.
+
+### Handoff (after 7g6 s0)
+
+- **Next:** s1 (the census tool and the forwarding audit), then s2 (the per-frame light list in the vanilla probe). The
+  shaders (7g1-7g5) are not needed, as the plan's order notes said.
+- **Decisions for the user, before s5 and s6:**
+  1. How the NPC, projectile, item and player lights reach the client: (i) the sim records each light as a presentation
+     record and the snapshot carries a light list (server computes, client forwards; snapshot bump), or (ii) the client
+     recomputes them from snapshot fields (no bump, but it needs the AI fields the snapshot may not carry).
+  2. `IsPlayerSafe` (darkness damage): read the light on the server (the sim would need the light map there) or keep
+     the read on the client and accept that a player's damage depends on the client's light. The second is a
+     gameplay difference that would need recording in `VALIDATION_RULES.md`.
+  3. Whether the 5 tile-line callbacks and `AI_067`'s read are gameplay (they feed positions or damage).
+- **Scratch files (not committed):** `scratchpad/census.py` and `scratchpad/calls.tsv`
+  (`/tmp/claude-1000/-home-luis-games-Terraria-port-decomp/24f582b5-b6c3-4f5a-9246-465a90b5d31b/scratchpad/`).
+
+
+## 7g7 status (close-out of step 7) (2026-12-10)
+
+Documentation and verification only; no porting. Gates rerun on the tree at 1d2e74e (`reports/tmp-7c/bin/gate-7g7.sh`,
+outputs in `reports/tmp-7c/gate7g7/`):
+
+| Gate | Result |
+|---|---|
+| `cargo test` terraria_rs, trs_present, trs_client, trs_world, trs_render_vk | pass (terraria_rs 1539); `horizon_gpu` and `tile_gpu` need `TRS_SHADER_ASM` / `TRS_TILE_ASM` (`$HOME/.cache/xnb-shaders/work-7g1b/PixelShader.asm`, `TileShader.asm`): rerun with them, 1/1 and 3/3 pass |
+| NPC sweep (V1=g6n1 V2=g6n2) | 697 types, PASS 693, NO_PORT_PATH 4 (396, 397, 398, 400), DRAW 0, FRAME 0, THROWS 0, UNSTABLE 0 |
+| Projectile sweep (V1=h3 V2=h4) | 1136 types, PASS 1107, NO_PORT_PATH 29, THROWS 3, DRAW 0, UNSTABLE 0 |
+| plan 68 `light_compare` | PASS, 0 cells differ |
+| plan 68 `sky_compare` (SKY_ATMO=0) | 1044 times, 0 differ |
+| plan 67 `frame_compare` | 0 frames, 0 walls (1,284,791) differ |
+| `world_snapshot` flag off | byte-identical to the base |
+
+**Step 7 per category:**
+- Dust and gore (7b): done behind `TRS_DUST=1`; data and draw checks 0 mismatches.
+- NPCs (7c): 693 of 697 PASS; the Moon Lord parts wait for the user's quiet-machine check.
+- Projectiles (7d, raised by 7g4): 1107 of 1136 PASS; 29 no port path, 3 throw in vanilla's headless setup; leftovers table in "7d7 status" (974 blend, 995 `_stardewAnimation`, the user questions Q1-Q5).
+- Player draw layers (7e): every probe state PASS (1388/1388 at 7e8, 1652/1652 with dyes at 7g3); leftovers and decisions in the 7e handoffs.
+- Backgrounds, sky, weather (7f): draw 360/360 in scope, sky 600/600, weather 33/33, event skies 64/68; `OldDrawBackground` and the credits sky not ported (user decision).
+- Shaders (7g1-7g5): tile shader (paint behind `TRS_PAINT=1`), dyes (`TRS_DYES=1`; slice g open), misc shaders and vertex strips (995 and the HorizonClouds cloud draw open), screen shaders and scene filters (`TRS_FILTERS=1`; pillar force fields, 548's flag, the sky passes open).
+- Per-frame lights (7g6): census only (462 sources: 103 already reach the client, 19 computable on the client, 340 need wiring); slices wait for the user's three decisions ("7g6 s0 status").
+
+**Open user decisions (collected; details in each handoff):** 7d Q1-Q5; the 7e list (mouseTextColor source, dust 07 stream, lighting input for 38, shimmer helper, `gravDir` view/cull rule, mushroom smoothing, sampler 1 default); the 7f list (14 items, incl. `OldDrawBackground` and the credits sky); 7g3 (snapshot bump, dust `Apply(null)`, sampler 1, dyes 1980/1985); 7g5 (Moon Lord centre, pillar force fields snapshot); 7g6 (how AI/item/player lights reach the client, the `IsPlayerSafe` darkness read, the tile-line and `AI_067` reads).
+
+**Waiting for the user's quiet machine:** the on-screen comparisons per category (world layers, lighting, paint, dust/gore, NPCs, projectiles, player, dyes, backgrounds/sky/weather, filters), the Moon Lord check, and the client play tests with the `TRS_*` flags.
+
+## Handoff (after step 7)
+
+Step 7 is closed for what can be checked headlessly; its leftovers are the user's decisions and the quiet-machine checks above. 7g6's slices s1-s4 (census tool, the probe's per-frame light record, tree tops and waterfalls, world items and mounts) do not depend on the decisions and can run on the user's go. The next platform step per `PLATFORM_ARCHITECTURE.md` §11 is step 8 (UI and audio). Proposed §11 step-7 status line for the user's document: "7 is closed for headless checks: `plans/69-entities-dust-backgrounds-shaders.md`, \"7g7 status\". NPCs 693/697 and projectiles 1107/1136 draw equal to vanilla; player, backgrounds, sky, weather, dust and gore done; shaders 7g1-7g5 done behind flags; per-frame lights measured (7g6 census), slices wait for decisions. The on-screen comparisons wait for the quiet machine."
