@@ -226,6 +226,8 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             // 594: the probe's `Main.npc[(int)ai[3]]` is no active type 1 at `ai[0] == -999` (no slave slime).
             slave: None,
             dont_take_damage_from_hostiles: false,
+            // The probe's world is in the day (`Main.dayTime`): the Empress is enraged.
+            empress_enraged: true,
         };
         trs_present::npc_draw_boss::boss_draw(&n, TextureId(npc_type as u32), (tw, th), &ctx, &mut out);
         // 549's elder eye (`DrawElderEye`) draws on `Main.spriteBatch`, which the probe's record does not capture (it records the

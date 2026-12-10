@@ -70,6 +70,8 @@ pub struct BossCtx<'a> {
     pub slave: Option<&'a SlaveSlime>,
     /// `dontTakeDamageFromHostiles`: 548's flare is squashed while it is set.
     pub dont_take_damage_from_hostiles: bool,
+    /// `NPC.ShouldEmpressBeEnraged()` (the Empress's colour: the world's `dayTime`, or the remix rule): 636's phase-2 glow.
+    pub empress_enraged: bool,
 }
 
 /// 594's slave slime as its draw reads it: the slime as an [`NpcDraw`] (its position, scale, frame in pixels, `ai[]`, alpha,
@@ -173,7 +175,7 @@ impl MouseTextPulse {
 
 /// The types [`boss_draw`] draws.
 pub fn covers(npc_type: i32) -> bool {
-    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399 | 491 | 549 | 246 | 247 | 248 | 249 | 325 | 327 | 594 | 696 | 657 | 548 | 681 | 422 | 493 | 507 | 517)
+    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399 | 491 | 549 | 246 | 247 | 248 | 249 | 325 | 327 | 594 | 696 | 636 | 657 | 548 | 681 | 422 | 493 | 507 | 517)
 }
 
 /// The sheets [`boss_draw`] reads for the type (asset names), for the caller to load.
@@ -214,6 +216,7 @@ pub fn textures_of(npc_type: i32) -> &'static [&'static str] {
         246 => &["Images/GolemLights1", "Images/GolemLights2", "Images/Extra_107"],
         247 | 248 => &["Images/Chain21"],
         249 => &["Images/GolemLights1", "Images/Extra_106", "Images/Extra_107"],
+        636 => &["Images/Extra_159", "Images/Extra_157", "Images/Extra_158", "Images/Extra_160", "Images/Extra_187", "Images/Extra_188"],
         657 => &["Images/Extra_185", "Images/Extra_186", "Images/Extra_177"],
         548 => &["Images/Glow_239", "Images/Extra_89"],
         681 => &["Images/Extra_250"],
@@ -502,6 +505,8 @@ pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCt
                 out.push(sprite(gem, gr, position11, color19, n.rotation, [gr[2] * 0.5f32, gr[3] * 0.5f32], 1f32, flip_c));
             }
         }
+        // Main.cs 24475 and 26889-27210: the Empress of Light (see `empress_draw`).
+        636 => empress_draw(n, tex, half, ctx, npc_color, ctx.empress_enraged, out),
         // Main.cs 26709: 488 draws nothing.
         488 => {}
         // Main.cs 25849-25856: the body (and its tint) at the centre.
@@ -1858,6 +1863,382 @@ mod tests {
         for _ in 0..200 {
             assert!((-4..4).contains(&random_int(&mut seed, -4, 4)));
             assert!((-1..2).contains(&random_int(&mut seed, -1, 2)));
+        }
+    }
+}
+
+// ---- Empress of Light (636): `DrawNPCDirect_HallowBoss`, Main.cs 26889-27330 ----
+
+/// `Main.hslToRgb(hue, saturation, luminosity)`.
+fn hsl_to_rgb(hue: f32, saturation: f32, luminosity: f32) -> Rgba {
+    fn hue2rgb(c: f64, t1: f64, t2: f64) -> f64 {
+        let mut c = c;
+        if c < 0.0 {
+            c += 1.0;
+        }
+        if c > 1.0 {
+            c -= 1.0;
+        }
+        if 6.0 * c < 1.0 {
+            return t1 + (t2 - t1) * 6.0 * c;
+        }
+        if 2.0 * c < 1.0 {
+            return t2;
+        }
+        if 3.0 * c < 2.0 {
+            return t1 + (t2 - t1) * (2.0 / 3.0 - c) * 6.0;
+        }
+        t1
+    }
+    let r = |v: f64| (v * 255.0).round_ties_even() as u8;
+    if saturation == 0.0 {
+        let v = r(f64::from(luminosity));
+        return [v, v, v, 255];
+    }
+    let num = f64::from(hue);
+    let l = f64::from(luminosity);
+    let s = f64::from(saturation);
+    let num2 = if !(l < 0.5) { f64::from(luminosity + saturation - luminosity * saturation) } else { l * (1.0 + s) };
+    let t = 2.0 * l - num2;
+    [r(hue2rgb(num + 1.0 / 3.0, t, num2)), r(hue2rgb(num, t, num2)), r(hue2rgb(num - 1.0 / 3.0, t, num2)), 255]
+}
+
+type M4 = [[f32; 4]; 4];
+
+fn mat_mul(a: &M4, b: &M4) -> M4 {
+    let mut o = [[0f32; 4]; 4];
+    for i in 0..4 {
+        for j in 0..4 {
+            o[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j] + a[i][3] * b[3][j];
+        }
+    }
+    o
+}
+
+fn rot_m(axis: u8, radians: f32) -> M4 {
+    let (c, s) = ((radians as f64).cos() as f32, (radians as f64).sin() as f32);
+    let mut m: M4 = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
+    match axis {
+        0 => {
+            m[1][1] = c;
+            m[1][2] = s;
+            m[2][1] = -s;
+            m[2][2] = c;
+        }
+        1 => {
+            m[0][0] = c;
+            m[0][2] = -s;
+            m[2][0] = s;
+            m[2][2] = c;
+        }
+        _ => {
+            m[0][0] = c;
+            m[0][1] = s;
+            m[1][0] = -s;
+            m[1][1] = c;
+        }
+    }
+    m
+}
+
+fn lerp_v(from: f32, to: f32, t: f32, clamped: bool) -> f32 {
+    crate::npc_draw::lerp_value(from, to, t, clamped)
+}
+
+fn rot2(v: [f32; 2], radians: f32) -> [f32; 2] {
+    let (c, s) = ((radians as f64).cos() as f32, (radians as f64).sin() as f32);
+    [v[0] * c - v[1] * s, v[0] * s + v[1] * c]
+}
+
+/// `DrawNPCDirect_GetHallowBossArmFrame`: (frame count, left frame, right frame).
+fn empress_arm_frames(n: &NpcDraw, expert: bool) -> (i32, i32, i32) {
+    let (f0, f1, f2, f3, f4, f5, f6) = (0, 1, 2, 3, 4, 5, 6);
+    let mut left = f0;
+    let mut right = f0;
+    let a1 = n.ai1;
+    match n.ai0 as i32 {
+        6 => {
+            let v = if a1 < 6.0 { f2 } else if a1 < 174.0 { f3 } else if !(a1 < 180.0) { f0 } else { f2 };
+            left = v;
+            right = v;
+        }
+        0 => {
+            let v = if a1 < 106.0 { f1 } else if !(a1 < 110.0) { f0 } else { f2 };
+            left = v;
+            right = v;
+        }
+        2 | 11 => left = if a1 < 5.0 { f2 } else if !(a1 < 65.0) { f2 } else { f3 },
+        5 => right = if a1 < 6.0 { f2 } else if !(a1 < 54.0) { f2 } else { f3 },
+        4 | 10 => {
+            let v = if a1 < 6.0 { f2 } else if !(a1 < 54.0) { f2 } else { f3 };
+            left = v;
+            right = v;
+        }
+        8 | 9 => {
+            let num9 = if a1 < 10.0 { f2 } else if a1 < 20.0 { f3 } else if !(a1 < 30.0) { f5 } else { f2 };
+            let mut num13 = num9;
+            let mut num14 = num9;
+            let num15 = n.ai3 as i32;
+            let num16 = -1;
+            if a1 < 30.0 {
+                if num15 == -num16 {
+                    num14 = f1;
+                }
+                if num15 == num16 {
+                    num13 = f1;
+                }
+            }
+            if num15 == num16 && num14 == f5 {
+                num14 = f6;
+            }
+            if num15 == -num16 && num13 == f5 {
+                num13 = f6;
+            }
+            left = num14;
+            right = num13;
+        }
+        7 => {
+            let num10: f32 = if expert { 40.0 } else { 60.0 };
+            let mut num11 = 0f32;
+            let num12 = 5f32;
+            'seq: {
+                if a1 < num11 + num12 {
+                    left = f2;
+                    break 'seq;
+                }
+                num11 += num12;
+                if a1 < num11 + num10 - num12 {
+                    left = f3;
+                    break 'seq;
+                }
+                num11 += num10 - num12;
+                if a1 < num11 + num12 {
+                    left = f3;
+                    right = f2;
+                    break 'seq;
+                }
+                num11 += num12;
+                if a1 < num11 + num10 - num12 {
+                    left = f3;
+                    right = f3;
+                    break 'seq;
+                }
+                num11 += num10 - num12;
+                if a1 < num11 + num10 {
+                    left = f4;
+                    right = f3;
+                    break 'seq;
+                }
+                num11 += num10;
+                if a1 < num11 + num10 {
+                    left = f4;
+                    right = f4;
+                    break 'seq;
+                }
+                num11 += num10;
+                if expert {
+                    if a1 < num11 + num12 {
+                        left = f3;
+                        right = f4;
+                        break 'seq;
+                    }
+                    num11 += num12;
+                    if a1 < num11 + num10 - num12 {
+                        left = f1;
+                        right = f4;
+                        break 'seq;
+                    }
+                    num11 += num10 - num12;
+                    if a1 < num11 + num12 {
+                        left = f1;
+                        right = f3;
+                        break 'seq;
+                    }
+                    num11 += num12;
+                    if a1 < num11 + num10 - num12 {
+                        left = f1;
+                        right = f1;
+                        break 'seq;
+                    }
+                    num11 += num10 - num12;
+                }
+                if a1 >= num11 {
+                    left = f2;
+                    right = f2;
+                }
+            }
+        }
+        _ => {}
+    }
+    (7, left, right)
+}
+
+/// The Empress's draw (see above). `enraged` is `NPC.ShouldEmpressBeEnraged()`. The `HallowBoss` misc pass the second wing-body
+/// quad draws through is the 7g4 misc passes' (the record carries no shader for it).
+fn empress_draw(n: &NpcDraw, tex: TextureId, half: [f32; 2], ctx: &BossCtx, npc_color: Rgba, enraged: bool, out: &mut Vec<Sprite>) {
+    let flip = n.sprite_direction == 1;
+    let vector = [n.position[0] + n.width as f32 / 2f32 - n.screen[0], n.position[1] + n.height as f32 / 2f32 - n.screen[1]];
+    let phase2 = n.ai3 == 1f32 || n.ai3 == 3f32;
+    let num = n.ai0 as i32;
+    let (Some((e159, s159)), Some((e157, _)), Some((e158, s158)), Some((e160, s160))) = ((ctx.named)("Images/Extra_159"), (ctx.named)("Images/Extra_157"), (ctx.named)("Images/Extra_158"), (ctx.named)("Images/Extra_160")) else { return };
+    let frame_of = |size: (i32, i32), rows: i32, row: i32| -> [f32; 4] {
+        let h = size.1 / rows;
+        [0f32, (row * h) as f32, size.0 as f32, h as f32]
+    };
+    let rectangle = frame_of(s159, 11, (n.local_ai[0] / 4f32) as i32 % 11);
+    let mut color = get_alpha(n, npc_color);
+    let (arm_count, arm_l, arm_r) = empress_arm_frames(n, ctx.expert);
+    let rect2 = frame_of(s158, arm_count, arm_l);
+    let rect3 = frame_of(s160, arm_count, arm_r);
+    let origin = [rect2[2] / 2f32, rect2[3] / 2f32];
+    let origin2 = [rect3[2] / 2f32, rect3[3] / 2f32];
+    let rect_origin = [rectangle[2] / 2f32, rectangle[3] / 2f32];
+    let num2 = if arm_l == 5 { 1 } else { 0 };
+    let num3 = if arm_r == 5 { 1 } else { 0 };
+    let mut num4 = 1f32;
+    let (mut num5, mut num6) = (0i32, 0i32);
+    let (mut num7, mut num8, mut num9) = (0f32, 0f32, 0f32);
+    let a1 = n.ai1;
+    if num == 8 || num == 9 {
+        num7 = lerp_v(0f32, 30f32, a1, true) * lerp_v(90f32, 30f32, a1, true);
+        num8 = lerp_v(0f32, 30f32, a1, true) * lerp_v(90f32, 70f32, a1, true);
+        num9 = lerp_v(0f32, 15f32, a1, true) * lerp_v(45f32, 30f32, a1, true);
+        color = clerp(color, WHITE, num7);
+        num4 *= 1f32 - num9;
+        num5 = 4;
+        num6 = 3;
+    }
+    if num == 10 {
+        num7 = lerp_v(30f32, 90f32, a1, true) * lerp_v(165f32, 90f32, a1, true);
+        num8 = lerp_v(0f32, 60f32, a1, true) * lerp_v(180f32, 120f32, a1, true);
+        num9 = lerp_v(0f32, 60f32, a1, true) * lerp_v(180f32, 120f32, a1, true);
+        color = clerp(color, WHITE, num7);
+        num4 *= 1f32 - num9;
+        num6 = 4;
+    }
+    let scale2 = n.scale * 2f32;
+    let rect_of = |n: &NpcDraw| src_of(n);
+    let e187 = (ctx.named)("Images/Extra_187");
+    let e187_rect = e187.map(|(_, s)| frame_of(s, 8, (n.local_ai[0] / 4f32) as i32 % 8));
+    if num6 + num5 > 0 {
+        let time = n.visual_time as f32;
+        for i in -num6..=(num6 + num5) {
+            if i == 0 {
+                continue;
+            }
+            let mut color2 = WHITE;
+            let mut position = vector;
+            if num == 8 || num == 9 {
+                let hue = (i as f32 + 5f32) / 10f32;
+                let mut num10 = 200f32;
+                let num11 = time / 60f32;
+                let mx = mat_mul(
+                    &mat_mul(&rot_m(0, (num11 - 0.3f32 + i as f32 * 0.1f32) * 0.7f32 * (PI * 2f32)), &rot_m(1, (num11 - 0.8f32 + i as f32 * 0.3f32) * 0.7f32 * (PI * 2f32))),
+                    &rot_m(2, (num11 + i as f32 * 0.5f32) * 0.1f32 * (PI * 2f32)),
+                );
+                // `Vector3.Transform(Vector3.Forward = (0, 0, -1), m)`
+                let v = [0f32 * mx[0][0] + 0f32 * mx[1][0] + -1f32 * mx[2][0] + mx[3][0], 0f32 * mx[0][1] + 0f32 * mx[1][1] + -1f32 * mx[2][1] + mx[3][1], 0f32 * mx[0][2] + 0f32 * mx[1][2] + -1f32 * mx[2][2] + mx[3][2]];
+                num10 += lerp_v(-1f32, 1f32, v[2], true) * 150f32;
+                let sp = [v[0] * num10 * num7, v[1] * num10 * num7];
+                let lerp_value = lerp_v(90f32, 0f32, a1, true);
+                let l = 0.5f32 + (1f32 - 0.5f32) * lerp_value;
+                color2 = cmul(hsl_to_rgb(hue, 1f32, l), 0.8f32);
+                color2 = cmul(color2, num8);
+                color2[3] /= 3;
+                let r = rot2(sp, a1 / 180f32 * (PI * 2f32));
+                position = [position[0] + r[0], position[1] + r[1]];
+            }
+            if num == 10 {
+                if a1 >= 90f32 {
+                    let num12 = time / 90f32;
+                    let mut num13 = i;
+                    if num13 < 0 {
+                        num13 += 1;
+                    }
+                    let ang = (num13 as f32 + 0.5f32) * (PI / 4f32) + PI * 2f32 * num12;
+                    let v3 = [(ang as f64).cos() as f32, (ang as f64).sin() as f32];
+                    position = [position[0] + v3[0] * (600f32 * num7), position[1] + v3[1] * (150f32 * num7)];
+                } else {
+                    let o = [200f32 * i as f32, 200f32 * 0f32];
+                    position = [position[0] + o[0] * num7, position[1] + o[1] * num7];
+                }
+                color2 = cmul(cmul(cmul(WHITE, 0.8f32), num8), num4);
+                color2[3] /= 3;
+            }
+            if i > num6 {
+                let lerp_value2 = lerp_v(30f32, 70f32, a1, true);
+                if lerp_value2 == 0f32 {
+                    continue;
+                }
+                let k = (n.velocity[0] * -3f32 * (i as f32 - 4f32) * lerp_value2, n.velocity[1] * -3f32 * (i as f32 - 4f32) * lerp_value2);
+                position = [vector[0] + k.0, vector[1] + k.1];
+                color2 = cmul(color2, 1f32 - num9);
+            }
+            out.push(sprite(e159, rectangle, position, color2, n.rotation, rect_origin, scale2, flip));
+            out.push(sprite(e157, rectangle, position, color2, n.rotation, rect_origin, scale2, flip));
+            if phase2 {
+                if let (Some((e, _)), Some(r)) = (e187, e187_rect) {
+                    out.push(sprite(e, r, position, color2, n.rotation, half, n.scale, flip));
+                }
+            }
+            out.push(sprite(tex, rect_of(n), position, color2, n.rotation, half, n.scale, flip));
+            for j in 0..2 {
+                if j == num2 {
+                    out.push(sprite(e158, rect2, position, color2, n.rotation, origin, n.scale, flip));
+                }
+                if j == num3 {
+                    out.push(sprite(e160, rect3, position, color2, n.rotation, origin2, n.scale, flip));
+                }
+            }
+        }
+    }
+    color = cmul(color, num4);
+    out.push(sprite(e159, rectangle, vector, color, n.rotation, rect_origin, scale2, flip));
+    out.push(sprite(e157, rectangle, vector, color, n.rotation, rect_origin, scale2, flip));
+    let num14 = (((n.global_time * (PI * 2f32) * 0.5f32) as f64).sin() as f32) * 0.5f32 + 0.5f32;
+    let mut color3 = hsl_to_rgb((num14 * 0.08f32 + 0.6f32) % 1f32, 1f32, 0.5f32);
+    color3[3] = 0;
+    color3 = cmul(color3, 0.6f32);
+    if enraged {
+        color3 = [255, 231, 69, 0];
+        color3 = cmul(color3, 0.3f32);
+    }
+    color3 = cmul(color3, num4 * (1f32 - n.alpha as f32 / 255f32));
+    let ring = |k: f32| -> [f32; 2] {
+        let r = n.rotation;
+        let v = [(r as f64).cos() as f32, (r as f64).sin() as f32];
+        let rv = rot2(v, k * (PI * 2f32) + PI / 4f32);
+        let m = 2f32 + (8f32 - 2f32) * num14;
+        [rv[0] * m, rv[1] * m]
+    };
+    if phase2 {
+        if let (Some((e, _)), Some(r)) = (e187, e187_rect) {
+            out.push(sprite(e, r, vector, color, n.rotation, half, n.scale, flip));
+            let mut k = 0f32;
+            while k < 1f32 {
+                let o = ring(k);
+                out.push(sprite(e, r, [vector[0] + o[0], vector[1] + o[1]], color3, n.rotation, half, n.scale, flip));
+                k += 0.25f32;
+            }
+        }
+    }
+    out.push(sprite(tex, rect_of(n), vector, color, n.rotation, half, n.scale, flip));
+    if phase2 {
+        if let Some((e188, s188)) = (ctx.named)("Images/Extra_188") {
+            let mut k = 0f32;
+            while k < 1f32 {
+                let o = ring(k);
+                out.push(sprite(e188, full(s188), [vector[0] + o[0], vector[1] + o[1]], color3, n.rotation, half, n.scale, flip));
+                k += 0.25f32;
+            }
+        }
+    }
+    for k in 0..2 {
+        if k == num2 {
+            out.push(sprite(e158, rect2, vector, color, n.rotation, origin, n.scale, flip));
+        }
+        if k == num3 {
+            out.push(sprite(e160, rect3, vector, color, n.rotation, origin2, n.scale, flip));
         }
     }
 }

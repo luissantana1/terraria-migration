@@ -804,6 +804,8 @@ impl Npcs {
                         slave: slave.as_ref(),
                         // 548's flare squash: the snapshot row does not carry `dontTakeDamageFromHostiles` (plan 69, 7g5 status: listed gap).
                         dont_take_damage_from_hostiles: false,
+                        // `NPC.ShouldEmpressBeEnraged()`: `Main.dayTime` outside the remix rule (the remix NPC scan is not fed).
+                        empress_enraged: self.snap_world.is_some_and(|w| w.day_time != 0),
                     };
                     trs_present::npc_draw_boss::boss_draw(&n, tex, (tw, th), &ctx, &mut local);
                 }
