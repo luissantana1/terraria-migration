@@ -1734,10 +1734,12 @@ fn acc_hands_on_composite_tex(env: &BodyEnv, k: i32) -> Option<Tex> {
 }
 
 /// `DrawPlayer_28_ArmOverItem` (PlayerDrawLayers.cs 3615): the arm over the held item. Mount 54's arm is the mount's
-/// own draw (7e6, unported).
+/// own draw (drawType 3, `Mount.Draw` from this layer; 7e6-d).
 pub fn draw_28_arm_over_item(b: &mut BodyDraw, env: &mut BodyEnv) {
     if b.mount_active && b.mount_type == 54 {
-        b.unported.push("mount 54 arm (7e6)");
+        let mut st = std::mem::take(&mut b.mount);
+        crate::player_mount::draw(b, env, 3, &mut st);
+        b.mount = st;
         return;
     }
     if b.composite.uses_composite_torso {

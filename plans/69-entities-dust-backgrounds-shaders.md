@@ -7056,6 +7056,13 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`, Mou
 - Checker (w1h, verbatim): `states=1268 pass=1268 fail=0`; `snapshot round trip: states=1268 equal=1268`; `body states=1268 pass=1225 fail=0 not_comparable=40 no_record=3`; `head states=1268 pass=1268 fail=0 not_comparable=0 no_record=0`; JSON `"status": "FAIL"` count 0. Layers: `DrawPlayer_02_MountBehindPlayer` quads equal 84 of 84; `DrawPlayer_23_MountFront` quads equal 93 of 93 (comparable states). w1g and w1h, w2g and w2h: records and sweep logs byte-identical (`cmp`).
 - The 40 not-comparable states: mounts 54 (6 with its head and arm, 7e6-d), 52/55/56/61 head offsets (11, `DrawPlayer_22_FaceAcc`), and the unported parts of other slices (held backpack 6, wings 7e5); mount 33 (meowcart trail, 7e6-e) and queen slime 50 (no record: the headless throw) are NC as well.
 
+## 7e6-d status (2026-12-09, partial, not committed): mount 54 arm in the tree; head and face open
+
+- Uncommitted: `player_body.rs` `draw_28_arm_over_item` runs `player_mount::draw(.., 3, ..)` for mount 54 (vanilla 3615-3619). It builds; it is not verified, because every mount-54 state also has the unported head (21_Head, 22_FaceAcc), so no state compares the arm alone.
+- Checker with the arm change (w1h, verbatim): `states=1268 pass=1268 fail=0`; `snapshot round trip: states=1268 equal=1268`; `body states=1268 pass=1225 fail=0 not_comparable=40 no_record=3`; `head states=1268 pass=1268 fail=0 not_comparable=0 no_record=0`; JSON FAIL 0.
+- Still open for d (vanilla): 21_Head `mountHandlesHeadDraw` branch (PlayerDrawLayers.cs 2579: `TheFace` with the eyelid, 2660 head 288 frame 2 black; `mountDrawsEyelid`); 22_FaceAcc mount 54 path (2825, `CanDrawOnVelociraptorMount`, 2814/2834/2854 helmet addon); 23_MountFront's `mountHandlesHeadDraw` block (3017: 21_Head, 22_FaceAcc, TorsoMinus/FrontAcc when `drawFrontAccInNeckAccLayer`); the head flags are set in PlayerDrawSet.cs 1812-1817 (mount 54 only); head offsets for mounts 52/55/56/61 (`ApplyHeadOffsetFromMount`, `head_offset_from_mount` in player_head.rs: currently zero for them, with the ChippysHeadband and 22_FaceAcc NC reasons).
+- The 5 mount-54 states and the mount 52/55/56/61 states stay NC until this is done.
+
 ## 7e6-c scope (2026-12-09): not started; split into sub-steps
 
 - Mount.Draw: pristine Mount.cs 5568-6144 (577 lines), one branch per mount type, with the queen slime render-target case (type 50).
