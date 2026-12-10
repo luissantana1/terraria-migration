@@ -51,6 +51,9 @@ pub struct PlayerLayer {
     dyes: bool,
     /// Quads drawn with an armour dye pass in the last draw (`TRS_DYES=1`).
     pub dye_drawn: usize,
+    /// What the last dyed quad left in the shared dye effect (`uImageSize0`, `uDirection`): the input of `DrawDust`'s
+    /// `Apply(null)` (plan 69, 7g3 g item 5, `trs_present::dust_dye`). `None` before any dyed quad.
+    pub dye_residue: Option<trs_present::dust_dye::Residue>,
     /// Quads whose dye the port does not wire yet in the last draw (drawn plain; `player_dye::Dye::Unwired`).
     pub dye_unwired: usize,
     /// The dye images the player dyes bind (plan 69, 7g3 e), by asset key; loaded by `prepare_dyes`.
@@ -80,6 +83,7 @@ impl PlayerLayer {
         PlayerLayer {
             dyes: false,
             dye_drawn: 0,
+            dye_residue: None,
             dye_unwired: 0,
             dye_images: BTreeMap::new(),
             registry,
@@ -106,6 +110,11 @@ impl PlayerLayer {
             },
             None => true,
         });
+    }
+
+    /// Whether `TRS_DYES=1` is on, and the loaded dye images by asset key (for the dust dyes).
+    pub fn dye_state(&self) -> (bool, &BTreeMap<String, DyeImageId>) {
+        (self.dyes, &self.dye_images)
     }
 
     /// Loads the dye images the armour dyes name (plan 69, 7g3 e), when `TRS_DYES=1`: once per image, from the content.
@@ -175,7 +184,11 @@ impl PlayerLayer {
                         let Some(mut s) = sprite_of(d, sheets) else { continue };
                         if dyes {
                             match apply_dye(&mut s, d, &dye_ctx) {
-                                DyeOutcome::Drawn => self.dye_drawn += 1,
+                                DyeOutcome::Drawn => {
+                                    self.dye_drawn += 1;
+                                    let size = d.texture.as_ref().map_or([0.0, 0.0], |t| [t.w as f32, t.h as f32]);
+                                    self.dye_residue = Some(trs_present::dust_dye::Residue { size, direction: dye_ctx.direction });
+                                }
                                 DyeOutcome::Unwired => self.dye_unwired += 1,
                                 DyeOutcome::Plain => {}
                             }

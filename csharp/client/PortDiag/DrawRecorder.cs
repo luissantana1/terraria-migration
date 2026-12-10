@@ -200,6 +200,24 @@ public static class DrawRecorder
 		CurrentShader = id;
 	}
 
+	private static System.Collections.IList _armorList;
+
+	/// plan 69, 7g3 g item 5: DrawDust's batch switch (`armorShaderData = dust.shader`): the dust's ArmorShaderData as its registry
+	/// index (the packed local id of GameShaders.Armor, 1-based), 0 for null, -1 for an object outside the registry (the team
+	/// armour's per-team dust shaders). Only read when DRAW_RECORD is on.
+	public static void SetShaderObject(Terraria.Graphics.Shaders.ArmorShaderData data)
+	{
+		if (!On) return;
+		if (data == null) { CurrentShader = 0; return; }
+		if (_armorList == null)
+		{
+			var f = typeof(Terraria.Graphics.Shaders.ArmorShaderDataSet).GetField("_shaderData", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+			_armorList = (System.Collections.IList)f.GetValue(Terraria.Graphics.Shaders.GameShaders.Armor);
+		}
+		int at = _armorList.IndexOf(data);
+		CurrentShader = at < 0 ? -1 : at + 1;
+	}
+
 	private static string BlendName(BlendState s)
 	{
 		if (ReferenceEquals(s, BlendState.AlphaBlend)) return "alpha";

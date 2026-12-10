@@ -413,7 +413,8 @@ impl Effects {
 
     /// The dust and the front gore, after the world: `DrawGore` (which sets the flag for the next frame's behind pass),
     /// then `DrawDust`. Appends to `out`.
-    pub fn front(&mut self, v: &WorldView, px: (u32, u32), content: &mut Content, renderer: &dyn Renderer, out: &mut Vec<Sprite>) {
+    /// `dyes` (`TRS_DYES=1`): the dust dyes' inputs (plan 69, 7g3 g item 5); `None` draws every dust plain.
+    pub fn front(&mut self, v: &WorldView, px: (u32, u32), content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>, dyes: Option<&DustDyeCtx<'_>>, out: &mut Vec<Sprite>) {
         if v.env.light.is_none() {
             return;
         }
@@ -443,7 +444,40 @@ impl Effects {
             self.waiting += 1;
         }
         out.extend(zoomed(gore_out, v.zoom));
-        out.extend(zoomed(dust_out.into_iter().map(|d| d.sprite).collect(), v.zoom));
+        let mut dust_sprites: Vec<Sprite> = Vec::with_capacity(dust_out.len());
+        for d in dust_out {
+            let mut s = d.sprite;
+            if let (Some(ctx), Some(idx)) = (dyes, d.shader) {
+                self.dust_dye(&mut s, idx, ctx, size_of);
+            }
+            dust_sprites.push(s);
+        }
+        out.extend(zoomed(dust_sprites, v.zoom));
+    }
+}
+
+/// The inputs of the dust dyes (plan 69, 7g3 g item 5): `uTime`, what the last dyed player quad left in the effect, and the
+/// loaded dye images.
+pub struct DustDyeCtx<'a> {
+    pub time: f32,
+    pub residue: Option<trs_present::dust_dye::Residue>,
+    pub images: &'a BTreeMap<String, trs_render::DyeImageId>,
+}
+
+impl Effects {
+    /// Gives a dust sprite its dye pass and block: `DrawDust`'s `dust.shader.Apply(null)`. A team or unwired dye stays plain.
+    fn dust_dye(&mut self, s: &mut Sprite, index: u32, ctx: &DustDyeCtx<'_>, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) {
+        use trs_present::dust_dye::{dust_dye, DustDye, Residue};
+        let sheet = size_of(s.texture).map_or([0.0, 0.0], |(w, h)| [w as f32, h as f32]);
+        let residue = ctx.residue.unwrap_or_else(|| Residue::stand_in(sheet));
+        match dust_dye(index, ctx.time, &residue, &|k| ctx.images.contains_key(k)) {
+            DustDye::Drawn(id, block, image) => {
+                s.shader = id;
+                s.dye = Some(block);
+                s.dye_image = image.and_then(|k| ctx.images.get(k).copied());
+            }
+            DustDye::None | DustDye::Team | DustDye::Unwired(_) => {}
+        }
     }
 }
 

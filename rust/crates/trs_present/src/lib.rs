@@ -10,6 +10,7 @@
 pub mod dispatch;
 pub mod dust;
 pub mod dust_draw;
+pub mod dust_dye; // plan 69, 7g3 g item 5: the dye of a dust (Dust.shader, DrawDust's Apply(null))
 pub mod dye_table;
 pub mod emote;
 pub mod emote_pick;

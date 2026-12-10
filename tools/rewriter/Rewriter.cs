@@ -3752,6 +3752,32 @@ internal static class Program
 		public override SyntaxNode VisitExpressionStatement(ExpressionStatementSyntax node)
 		{
 			var visited = (ExpressionStatementSyntax)base.VisitExpressionStatement(node);
+			// plan 69, 7g3 g item 5 (dust dyes): in Main.DrawDust, `armorShaderData = dust.shader;` is followed by
+			// DrawRecorder.SetShaderObject(armorShaderData) (the recorder maps the object to its registry index, 0 for null), and the
+			// closing `TimeLogger.Dust.AddTime(...)` is preceded by SetShader(0), so the draws after the dust carry no dye.
+			// Idempotent: a statement already next to its hook is skipped.
+			var dm = node.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
+			var dc = node.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault();
+			if (dm != null && dc != null && dc.Identifier.ValueText == "Main" && dm.Identifier.ValueText == "DrawDust")
+			{
+				string txt = node.ToString().Replace(" ", "");
+				BlockSyntax pbd = node.Parent as BlockSyntax;
+				int atd = pbd == null ? -1 : pbd.Statements.IndexOf(node);
+				if (txt == "armorShaderData=dust.shader;")
+				{
+					if (atd >= 0 && atd + 1 < pbd.Statements.Count && pbd.Statements[atd + 1].ToString().Contains("DrawRecorder.SetShaderObject(")) return visited;
+					ShaderHooks++;
+					var setObj = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.DrawRecorder.SetShaderObject(armorShaderData);");
+					return SyntaxFactory.Block(visited.WithoutTrivia(), setObj).WithTriviaFrom(node);
+				}
+				if (txt == "TimeLogger.Dust.AddTime(fromTimestamp);")
+				{
+					if (atd > 0 && pbd.Statements[atd - 1].ToString().Contains("DrawRecorder.SetShader(")) return visited;
+					ShaderHooks++;
+					var resetD = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.DrawRecorder.SetShader(0);");
+					return SyntaxFactory.Block(resetD, visited.WithoutTrivia()).WithTriviaFrom(node);
+				}
+			}
 			var inv = node.Expression as InvocationExpressionSyntax;
 			if (inv == null || !(inv.Expression is MemberAccessExpressionSyntax member)) return visited;
 			string name = member.Name.Identifier.ValueText;

@@ -336,6 +336,28 @@ internal sealed class DrawProbeGame : Main
 			var c2 = new Microsoft.Xna.Framework.Color((t * 13) & 255, (t * 29) & 255, (t * 7) & 255, 180);
 			Dust.NewDust(new Vector2(6000f + (t % 40) * 9f, 4700f + (t / 40) * 9f), 4, 4, t, 0.5f, -0.75f, 100, c2, 1.7f);
 		}
+		// Plan 69, 7g3 g item 5 (dust dyes): after the plain dust, one dust per armour dye (registry index 1..N), each with
+		// `Dust.shader = GameShaders.Armor.GetSecondaryShader(index, player)` as the spawners set it (a team player 0: the team
+		// armour's secondary is a per-team object outside the registry, recorded as -1), separated by one plain dust so DrawDust's
+		// batch switch (Immediate with the dye, Deferred without) runs both ways. The state dump carries "shader".
+		try { DyeInitializer.Load(); } catch (Exception) { }
+		PixelShaderRef = Assets.Request<Effect>("PixelShader", (AssetRequestMode)1);
+		int dyedDust = 0;
+		{
+			var dyePlayer = new Player();
+			int dyeCount = 0;
+			for (int di = 1; di < 400; di++) { if (GameShaders.Armor.GetSecondaryShader(di, dyePlayer) != null) dyeCount = di; }
+			for (int di = 1; di <= dyeCount; di++)
+			{
+				int tt = (di * 7) % 100 + 1;
+				int a = Dust.NewDust(new Vector2(6000f + (di % 40) * 9f, 5000f + (di / 40) * 9f), 4, 4, tt, 0f, 0f, 0, new Microsoft.Xna.Framework.Color(200, 120, 60, 255), 1.2f);
+				Main.dust[a].shader = GameShaders.Armor.GetSecondaryShader(di, dyePlayer);
+				DustDyeOf[a] = di;
+				dyedDust++;
+				int b = Dust.NewDust(new Vector2(6000f + (di % 40) * 9f + 4f, 5000f + (di / 40) * 9f), 4, 4, tt, 0f, 0f, 0, new Microsoft.Xna.Framework.Color(50, 180, 220, 255), 1f);
+			}
+		}
+		Console.WriteLine("[draw-check] dyed dust " + dyedDust);
 		int goreTypes = Terraria.ID.GoreID.Count;
 		// Drip types first (pass 0), then the rest (pass 1): the 600 slots would otherwise fill with the low types.
 		for (int pass = 0; pass < 2; pass++)
@@ -4973,6 +4995,18 @@ internal sealed class DrawProbeGame : Main
 	}
 
 	// One dust slot as a JSON object (the field names are the port's, see rust/crates/trs_present/src/dust.rs).
+	// Plan 69, 7g3 g item 5: Dust.shader as its registry index (0 null, -1 outside the registry), as the recorder writes it.
+	// The registry index each probe dust was given (a team dye's secondary object is outside the registry; the port needs the index).
+	private static readonly Dictionary<int, int> DustDyeOf = new Dictionary<int, int>();
+
+	private static int DustShaderId(Dust d)
+	{
+		if (d.shader == null) return 0;
+		var f = typeof(Terraria.Graphics.Shaders.ArmorShaderDataSet).GetField("_shaderData", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+		int at = ((System.Collections.IList)f.GetValue(GameShaders.Armor)).IndexOf(d.shader);
+		return at < 0 ? -1 : at + 1;
+	}
+
 	private static string DustJson(int i, Dust d)
 	{
 		Microsoft.Xna.Framework.Color c = d.color;
@@ -4982,7 +5016,7 @@ internal sealed class DrawProbeGame : Main
 			+ ",\"alpha\":" + d.alpha + ",\"rotation\":" + Fb(d.rotation) + ",\"fade_in\":" + Fb(d.fadeIn) + ",\"frame\":[" + fr.X + ","
 			+ fr.Y + "," + fr.Width + "," + fr.Height + "],\"no_gravity\":" + B(d.noGravity) + ",\"no_light\":" + B(d.noLight)
 			+ ",\"no_light_emittance\":" + B(d.noLightEmittance) + ",\"full_bright\":" + B(d.fullBright) + ",\"color\":[" + c.R + ","
-			+ c.G + "," + c.B + "," + c.A + "],\"first_frame\":" + B(d.firstFrame) + "}";
+			+ c.G + "," + c.B + "," + c.A + "],\"first_frame\":" + B(d.firstFrame) + ",\"shader\":" + DustShaderId(d) + ",\"dye\":" + (DustDyeOf.TryGetValue(i, out int dyeIdx) ? dyeIdx : 0) + "}";
 	}
 
 	private static string FirstFrames(Exception e)

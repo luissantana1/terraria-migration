@@ -88,7 +88,7 @@ fn main() {
             trs_client::entities::stand_ins(&boxes, entity_alpha, &mut sprites);
         }
         if let Some(fx) = &mut effects {
-            fx.front(&view, (w, h), &mut content, &renderer, &mut sprites);
+            fx.front(&view, (w, h), &mut content, &renderer, &|id| renderer.texture_size(id), None, &mut sprites);
             let pose = |kind, index| npcs.as_ref().and_then(|n| n.pose(kind, index, entity_alpha));
             fx.bubbles(&view, (w, h), &mut content, &renderer, &|id| renderer.texture_size(id), &pose, &mut sprites);
         }

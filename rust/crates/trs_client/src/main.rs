@@ -311,7 +311,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 b.draw_weather(v.zoom, &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
             }
             if let Some(fx) = &mut effects {
-                fx.front(v, (dw, dh), &mut content, &renderer, &mut sprites);
+                // Plan 69, 7g3 g item 5 (`TRS_DYES=1`): the dust dyes take the player layer's dye images and its last dyed quad.
+                let dust_ctx = players.as_ref().and_then(|pl| {
+                    let (on, images) = pl.dye_state();
+                    on.then(|| trs_client::effects::DustDyeCtx { time: players_held.as_ref().map_or(0.0, |s| s.world.global_time_wrapped_hourly), residue: pl.dye_residue, images })
+                });
+                fx.front(v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), dust_ctx.as_ref(), &mut sprites);
                 let pose = |kind, index| npcs.as_ref().and_then(|n| n.pose(kind, index, entity_alpha));
                 fx.bubbles(v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &pose, &mut sprites);
             }

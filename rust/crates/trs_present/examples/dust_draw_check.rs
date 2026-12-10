@@ -194,7 +194,7 @@ fn dust_from_json(j: &J) -> Dust {
         color: color_of(j.get("color")),
         alpha: j.get("alpha").int() as i32,
         frame: fr,
-        shader: None,
+        shader: match j.get("dye").int() { 0 => None, d => Some(d as u32) },
         custom_data: Default::default(),
         first_frame: j.get("first_frame").boolean(),
         ext: Default::default(),
@@ -282,6 +282,8 @@ struct Draw {
     origin: [f32; 2],
     color: [u8; 4],
     fx: i64,
+    /// The record's `"shader"`: the registry index of the dust's dye, 0 none, -1 outside the registry (team armour).
+    shader: i64,
 }
 
 /// The record split by its marks: (mark, draws) in order.
@@ -309,6 +311,7 @@ fn record(path: &str) -> Vec<(String, Vec<Draw>)> {
             origin: [origin[0], origin[1]],
             color: [color[0] as u8, color[1] as u8, color[2] as u8, color[3] as u8],
             fx: raw(line, "fx").expect("fx").parse().expect("fx int"),
+            shader: raw(line, "shader").map_or(0, |v| v.parse().expect("shader int")),
         });
     }
     out
@@ -360,7 +363,19 @@ fn compare(idx: usize, port: &Sprite, shader: Option<u32>, rec: &Draw, tex_name:
     bad |= !t.check(idx, "colour", bytes == rec.color, || format!("port {:?} rec {:?} (port f32 {:?})", bytes, rec.color, port.color));
     let fx_ok = (rec.fx == 0) == (!port.flip_x && !port.flip_y);
     bad |= !t.check(idx, "effects", fx_ok, || format!("rec fx {}", rec.fx));
-    let _ = shader;
+    // The dye: the record's registry index against the port's (plan 69, 7g3 g item 5). A team dye's secondary shader is outside
+    // the registry (-1 in the record) and the port draws it plain; the port's own dye is the pass `dust_dye` gives the index.
+    let want = match (rec.shader, shader) {
+        (0, None) => Some(trs_render::ShaderId::NONE),
+        (-1, Some(_)) => Some(trs_render::ShaderId::NONE),
+        (r, Some(p)) if r == p as i64 => Some(trs_present::dust_dye::dust_shader_id(p)),
+        _ => None,
+    };
+    bad |= !t.check(idx, "shader", want.is_some(), || format!("record {} port {:?}", rec.shader, shader));
+    if let (Some(w), Some(p)) = (want, shader) {
+        let got = trs_present::dust_dye::dust_shader_id(p);
+        bad |= !t.check(idx, "shader pass", w == got, || format!("want {w:?} got {got:?}"));
+    }
     t.draws += 1;
     if bad {
         t.mismatched += 1;
