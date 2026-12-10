@@ -47,25 +47,38 @@ pub struct PlayerLayer {
     pub body_partial: usize,
     /// Players whose body draw is not made (the front section or the colours are unported) in the last draw.
     pub body_none: usize,
+    /// Plan 69, 7g3 f: the dyes of the player quads (`TRS_DYES=1`); off, every quad is drawn plain as before.
+    dyes: bool,
+    /// Quads drawn with an armour dye pass in the last draw (`TRS_DYES=1`).
+    pub dye_drawn: usize,
+    /// Quads whose dye the port does not wire yet in the last draw (drawn plain; `player_dye::Dye::Unwired`).
+    pub dye_unwired: usize,
 }
 
 impl PlayerLayer {
-    /// The layer when `TRS_PLAYERS=1`, else `None`.
+    /// The layer when `TRS_PLAYERS=1`, else `None`. `TRS_DYES=1` turns the player dyes on (7g3 f).
     pub fn from_env() -> Option<Self> {
         if std::env::var("TRS_PLAYERS").ok().as_deref() != Some("1") {
             return None;
         }
         let registry = PlayerLayerRegistry::vanilla();
+        let dyes = std::env::var("TRS_DYES").ok().as_deref() == Some("1");
         eprintln!(
-            "[client] players on (TRS_PLAYERS=1): {} main layers, {} head layers; draw sets from TRS_SNAPSHOT_DUMP (7e2); the body draws (7e3 part 3); other layers draw nothing yet (7e4-7e7)",
+            "[client] players on (TRS_PLAYERS=1): {} main layers, {} head layers; draw sets from TRS_SNAPSHOT_DUMP (7e2); the body draws (7e3 part 3); other layers draw nothing yet (7e4-7e7); dyes {} (TRS_DYES=1, 7g3 f)",
             registry.list(LayerList::Main).len(),
-            registry.list(LayerList::Head).len()
+            registry.list(LayerList::Head).len(),
+            if dyes { "on" } else { "off" }
         );
-        Some(PlayerLayer::with_registry(registry))
+        let mut layer = PlayerLayer::with_registry(registry);
+        layer.dyes = dyes;
+        Some(layer)
     }
 
     fn with_registry(registry: PlayerLayerRegistry) -> Self {
         PlayerLayer {
+            dyes: false,
+            dye_drawn: 0,
+            dye_unwired: 0,
             registry,
             last: Vec::new(),
             unported: 0,
@@ -99,6 +112,9 @@ impl PlayerLayer {
     pub fn draw_body(&mut self, snap: &Snapshot, cam: [f32; 2], out: &mut Vec<Sprite>, mut dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>) {
         self.body_partial = 0;
         self.body_none = 0;
+        self.dye_drawn = 0;
+        self.dye_unwired = 0;
+        let dyes = self.dyes;
         let sheets = &self.body_sheets;
         let asked = &self.body_asked;
         let size = |name: &str| -> (i32, i32) {
@@ -128,7 +144,19 @@ impl PlayerLayer {
                     if !unported.is_empty() {
                         self.body_partial += 1;
                     }
-                    out.extend(quads.iter().filter_map(|d| sprite_of(d, sheets)));
+                    // Plan 69, 7g3 f: the dye context of this player (vanilla's head rule reads player.head and cHead).
+                    let dye_ctx = DyeCtx { head: p.head, c_head: p.c_head, direction: f32::from(e.direction), time: snap.world.global_time_wrapped_hourly, camera: cam };
+                    for d in &quads {
+                        let Some(mut s) = sprite_of(d, sheets) else { continue };
+                        if dyes {
+                            match apply_dye(&mut s, d, &dye_ctx) {
+                                DyeOutcome::Drawn => self.dye_drawn += 1,
+                                DyeOutcome::Unwired => self.dye_unwired += 1,
+                                DyeOutcome::Plain => {}
+                            }
+                        }
+                        out.push(s);
+                    }
                 }
                 Err(_) => self.body_none += 1,
             }
@@ -177,6 +205,53 @@ mod tests {
         let mut layer = PlayerLayer::with_registry(PlayerLayerRegistry::vanilla());
         layer.tick(&mut []);
         assert!(layer.last.is_empty());
+    }
+}
+
+/// The per-player inputs of a dye (7g3 f): `head` and `c_head` for vanilla's `SetShaderForData` rule, the entity's direction
+/// (`uDirection`), the snapshot's hourly clock (`uTime`) and the camera (`Main.screenPosition`, the Twilight target).
+struct DyeCtx {
+    head: i32,
+    c_head: i32,
+    direction: f32,
+    time: f32,
+    camera: [f32; 2],
+}
+
+enum DyeOutcome {
+    /// No dye, or the dye is applied.
+    Plain,
+    Drawn,
+    /// A dye the port does not wire yet: drawn plain.
+    Unwired,
+}
+
+/// Gives a sprite its dye pass and block (`trs_present::player_dye`): the packed id of the quad, resolved by vanilla's rule.
+fn apply_dye(s: &mut Sprite, d: &DrawData, c: &DyeCtx) -> DyeOutcome {
+    use trs_present::player_dye::{block_for, dye_of, Dye, QuadInputs};
+    let dye = dye_of(d.shader, c.head, c.c_head);
+    let rotation = if d.effect & FLIP_H != 0 { -d.rotation } else { d.rotation };
+    // uImageSize0 is the texture's own size (the sheet), not the source rectangle's.
+    let (tw, th) = d.texture.as_ref().map_or((0, 0), |t| (t.w, t.h));
+    let q = QuadInputs {
+        src: s.src,
+        size: [tw as f32, th as f32],
+        position: d.position,
+        rotation,
+        direction: c.direction,
+        time: c.time,
+        camera: c.camera,
+    };
+    match block_for(&dye, &q) {
+        Some((id, block)) => {
+            s.shader = id;
+            s.dye = Some(block);
+            DyeOutcome::Drawn
+        }
+        None => match dye {
+            Dye::Unwired { .. } => DyeOutcome::Unwired,
+            _ => DyeOutcome::Plain,
+        },
     }
 }
 

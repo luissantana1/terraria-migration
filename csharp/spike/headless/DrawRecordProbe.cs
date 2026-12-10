@@ -1928,6 +1928,41 @@ internal sealed class DrawProbeGame : Main
 		states.Add(new KeyValuePair<string, Action<Player>>("birdM52", p => { p.babyBird = true; p.mount.SetMount(52, p); }));
 		states.Add(new KeyValuePair<string, Action<Player>>("birdM54", p => { p.babyBird = true; p.mount.SetMount(54, p); }));
 		states.Add(new KeyValuePair<string, Action<Player>>("birdM54H137", p => { p.babyBird = true; p.head = 137; p.mount.SetMount(54, p); }));
+		// Plan 69 (7g3 f), appended after birdM54H137 (labels and seeds of the states above are unchanged): the dyes of the
+		// player draws, from real dye items of the registry (1007 ArmorColored, 1031 ArmorColoredGradient, 1066
+		// ArmorColoredRainbow; hair 3259 = hair dye 12, Twilight; 1977 = hair dye 1, legacy). The dye slots feed cHead
+		// (dye[0]), cBody (dye[1]), cLegs (dye[2]), cMount (miscDyes[3]) and the hair dye (p.hairDye) as UpdateDyes does.
+		{
+			Item dyeHelm = ContentSamples.ItemsByType.Values.FirstOrDefault(i => i.headSlot == 25);
+			Item dyeBodyItem = ContentSamples.ItemsByType.Values.FirstOrDefault(i => i.bodySlot == 199);
+			Item dyeLegsItem = ContentSamples.ItemsByType.Values.FirstOrDefault(i => i.legSlot > 0);
+			if (dyeHelm != null)
+			{
+				int hType = dyeHelm.type;
+				foreach (int dItem in new[] { 1007, 1031, 1066 })
+				{
+					int di = dItem;
+					states.Add(new KeyValuePair<string, Action<Player>>("dyeH" + di, p => { p.armor[0].SetDefaults(hType); p.faceMask = 1; p.dye[0] = new Item(); p.dye[0].SetDefaults(di); }));
+				}
+				states.Add(new KeyValuePair<string, Action<Player>>("dyeHair3259", p => { p.armor[0].SetDefaults(hType); p.faceMask = 1; p.hairDye = 12; }));
+				states.Add(new KeyValuePair<string, Action<Player>>("dyeHair1977", p => { p.armor[0].SetDefaults(hType); p.faceMask = 1; p.hairDye = 1; }));
+				states.Add(new KeyValuePair<string, Action<Player>>("dyeHair3259H1007", p => { p.armor[0].SetDefaults(hType); p.faceMask = 1; p.hairDye = 12; p.dye[0] = new Item(); p.dye[0].SetDefaults(1007); }));
+			}
+			// No head: the hair draw takes the head dye (cHead) when player.head is 0.
+			states.Add(new KeyValuePair<string, Action<Player>>("dyeHeadless1007", p => { p.hairDye = 12; p.dye[0] = new Item(); p.dye[0].SetDefaults(1007); }));
+			states.Add(new KeyValuePair<string, Action<Player>>("dyeHeadlessNone", p => { p.hairDye = 12; }));
+			if (dyeBodyItem != null)
+			{
+				int bType = dyeBodyItem.type;
+				states.Add(new KeyValuePair<string, Action<Player>>("dyeBody1007", p => { p.armor[1].SetDefaults(bType); p.dye[1] = new Item(); p.dye[1].SetDefaults(1007); }));
+			}
+			if (dyeLegsItem != null)
+			{
+				int lType = dyeLegsItem.type;
+				states.Add(new KeyValuePair<string, Action<Player>>("dyeLegs1007", p => { p.armor[2].SetDefaults(lType); p.dye[2] = new Item(); p.dye[2].SetDefaults(1007); }));
+			}
+			states.Add(new KeyValuePair<string, Action<Player>>("dyeMount1007", p => { p.mount.SetMount(54, p); p.miscDyes[3] = new Item(); p.miscDyes[3].SetDefaults(1007); }));
+		}
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);

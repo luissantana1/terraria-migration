@@ -1037,7 +1037,8 @@ fn draw_12_skin_composite_back_arm_shirt(b: &mut BodyDraw, env: &mut BodyEnv) {
         if !b.invis || is_armor_drawn_when_invisible(b.body) {
             let value = armor_body_composite_tex(env, b.body);
             if !b.composite.hide_composite_shoulders {
-                let d = DrawData::new8(value.clone(), position, Some(back_shoulder_frame), b.color_armor_body, body_rotation, b.body_vect, 1f32, b.player_effect);
+                // vanilla DrawPlayer_12_SkinComposite_BackArmShirt: shader = cBody (7g3 f)
+                let d = DrawData { shader: b.copied.body, ..DrawData::new8(value.clone(), position, Some(back_shoulder_frame), b.color_armor_body, body_rotation, b.body_vect, 1f32, b.player_effect) };
                 draw_composite_armor_piece(b, env, CompositeContext::BackShoulder, d, b.body);
                 if b.body == 71 {
                     let value2 = extra_tex(env, 277);
@@ -1046,7 +1047,7 @@ fn draw_12_skin_composite_back_arm_shirt(b: &mut BodyDraw, env: &mut BodyEnv) {
                 }
             }
             balloon_fronts(b);
-            let d = DrawData::new8(value.clone(), vector3, Some(body_frame_back), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect);
+            let d = DrawData { shader: b.copied.body, ..DrawData::new8(value.clone(), vector3, Some(body_frame_back), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect) };
             draw_composite_armor_piece(b, env, CompositeContext::BackArm, d, b.body);
             if b.body == 71 {
                 let value3 = extra_tex(env, 277);
@@ -1083,10 +1084,11 @@ fn draw_12_skin_composite_back_arm_shirt(b: &mut BodyDraw, env: &mut BodyEnv) {
     if flag4 && (!b.invis || is_armor_drawn_when_invisible(b.coat)) {
         let value4 = armor_body_composite_tex(env, b.coat);
         if !b.composite.hide_composite_shoulders {
-            let d = DrawData::new8(value4.clone(), position, Some(back_shoulder_frame), b.color_armor_body, body_rotation, b.body_vect, 1f32, b.player_effect);
+            // vanilla: shader = cCoat (7g3 f)
+            let d = DrawData { shader: b.copied.coat, ..DrawData::new8(value4.clone(), position, Some(back_shoulder_frame), b.color_armor_body, body_rotation, b.body_vect, 1f32, b.player_effect) };
             draw_composite_armor_piece(b, env, CompositeContext::BackShoulder, d, b.coat);
         }
-        let d = DrawData::new8(value4, vector3, Some(body_frame_back), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect);
+        let d = DrawData { shader: b.copied.coat, ..DrawData::new8(value4, vector3, Some(body_frame_back), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect) };
         draw_composite_armor_piece(b, env, CompositeContext::BackArm, d, b.coat);
     }
     if b.handoff > 0 && b.handoff < 19 {
@@ -1382,7 +1384,8 @@ pub fn draw_13_leggings(b: &mut BodyDraw, env: &mut BodyEnv) {
         let lo = b.legs_offset;
         let color = b.color_armor_legs;
         let pos = leg_pos_with_offset(b, env, lo);
-        let d = DrawData::new8(armor_leg_tex(env, leg), pos, Some(b.leg_frame), color, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+        // vanilla DrawPlayer_13_Leggings: the ArmorLeg quad takes cLegs (7g3 f)
+        let d = DrawData { shader: b.copied.legs, ..DrawData::new8(armor_leg_tex(env, leg), pos, Some(b.leg_frame), color, b.leg_rotation, b.leg_vect, 1f32, b.player_effect) };
         b.push(d);
         if leg == 60 {
             let pos = leg_pos_with_offset(b, env, lo);
@@ -1479,7 +1482,8 @@ pub fn draw_17_torso(b: &mut BodyDraw, env: &mut BodyEnv) {
         if !b.invis || (b.body != 21 && b.body != 22) {
             let tex = if b.male { armor_body_tex(env, b.body) } else { female_body_tex(env, b.body) };
             let pos = torso_origin_offset(b, env, num2);
-            let d = DrawData::new8(tex, pos, Some(frame), b.color_armor_body, b.body_rotation, b.body_vect, 1f32, b.player_effect);
+            // vanilla DrawPlayer_17_Torso: the ArmorBody / FemaleBody quad takes cBody (7g3 f)
+            let d = DrawData { shader: b.copied.body, ..DrawData::new8(tex, pos, Some(frame), b.color_armor_body, b.body_rotation, b.body_vect, 1f32, b.player_effect) };
             b.push(d);
             if b.body_glow_mask != -1 {
                 let pos = torso_origin_offset(b, env, num2);
@@ -1526,7 +1530,8 @@ fn draw_17_torso_composite(b: &mut BodyDraw, env: &mut BodyEnv) {
         flag = true;
         if !b.invis || is_armor_drawn_when_invisible(b.body) {
             let value = armor_body_composite_tex(env, b.body);
-            let d = DrawData::new8(value, vector, Some(b.composite.comp_torso_frame), b.color_armor_body, body_rotation, b.body_vect, 1f32, b.player_effect);
+            // vanilla DrawPlayer_17_TorsoComposite: shader = cBody (7g3 f)
+            let d = DrawData { shader: b.copied.body, ..DrawData::new8(value, vector, Some(b.composite.comp_torso_frame), b.color_armor_body, body_rotation, b.body_vect, 1f32, b.player_effect) };
             draw_composite_armor_piece(b, env, CompositeContext::Torso, d, b.body);
             if b.body == 71 {
                 let value2 = extra_tex(env, 277);
@@ -1549,7 +1554,8 @@ fn draw_17_torso_composite(b: &mut BodyDraw, env: &mut BodyEnv) {
     }
     if b.coat > 0 && b.coat < 262 && (!b.invis || is_armor_drawn_when_invisible(b.coat)) {
         let value3 = armor_body_composite_tex(env, b.coat);
-        let d = DrawData::new8(value3, vector, Some(b.composite.comp_torso_frame), b.color_armor_body, body_rotation, b.body_vect, 1f32, b.player_effect);
+        // vanilla DrawPlayer_17_TorsoComposite: shader = cCoat (7g3 f)
+        let d = DrawData { shader: b.copied.coat, ..DrawData::new8(value3, vector, Some(b.composite.comp_torso_frame), b.color_armor_body, body_rotation, b.body_vect, 1f32, b.player_effect) };
         draw_composite_armor_piece(b, env, CompositeContext::Torso, d, b.coat);
     }
     if b.has_floating_tube {
@@ -1930,19 +1936,22 @@ fn draw_28_arm_over_item_composite(b: &mut BodyDraw, env: &mut BodyEnv) {
                     }
                 }
                 if i == num2 && !hide_shoulders {
-                    let d = DrawData::new8(armor_body_composite_tex(env, b.body), position, Some(shoulder_frame), b.color_armor_body, body_rotation, body_vect, 1f32, b.player_effect);
+                    // vanilla DrawPlayer_28_ArmOverItemComposite: shader = cBody (7g3 f)
+                    let d = DrawData { shader: b.copied.body, ..DrawData::new8(armor_body_composite_tex(env, b.body), position, Some(shoulder_frame), b.color_armor_body, body_rotation, body_vect, 1f32, b.player_effect) };
                     draw_composite_armor_piece(b, env, CompositeContext::FrontShoulder, d, b.body);
                     if b.body == 71 {
                         let d = DrawData::new8(extra_tex(env, 277), position, Some(shoulder_frame), b.color_armor_body, body_rotation, body_vect, 1f32, b.player_effect);
                         draw_composite_armor_piece(b, env, CompositeContext::FrontShoulder, d, b.body);
                         if b.legs == 60 {
-                            let d = DrawData::new8(extra_tex(env, 275), position, Some(shoulder_frame), b.color_armor_body, body_rotation, body_vect, 1f32, b.player_effect);
+                            // vanilla: shader = cLegs for the legs-60 extra piece (7g3 f)
+                            let d = DrawData { shader: b.copied.legs, ..DrawData::new8(extra_tex(env, 275), position, Some(shoulder_frame), b.color_armor_body, body_rotation, body_vect, 1f32, b.player_effect) };
                             draw_composite_armor_piece(b, env, CompositeContext::FrontShoulder, d, b.body);
                         }
                     }
                 }
                 if i == num3 {
-                    let d = DrawData::new8(armor_body_composite_tex(env, b.body), vector, Some(arm_frame), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect);
+                    // vanilla DrawPlayer_28_ArmOverItemComposite: shader = cBody (7g3 f)
+                    let d = DrawData { shader: b.copied.body, ..DrawData::new8(armor_body_composite_tex(env, b.body), vector, Some(arm_frame), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect) };
                     draw_composite_armor_piece(b, env, CompositeContext::FrontArm, d, b.body);
                     if b.body == 71 {
                         let d = DrawData::new8(extra_tex(env, 277), vector, Some(arm_frame), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect);
@@ -1988,11 +1997,12 @@ fn draw_28_arm_over_item_composite(b: &mut BodyDraw, env: &mut BodyEnv) {
     if coat_ok && (!b.invis || is_armor_drawn_when_invisible(b.coat)) {
         for k in 0..2 {
             if k == num2 && !hide_shoulders {
-                let d = DrawData::new8(armor_body_composite_tex(env, b.coat), position, Some(shoulder_frame), b.color_armor_body, body_rotation, body_vect, 1f32, b.player_effect);
+                // vanilla DrawPlayer_28_ArmOverItemComposite: shader = cCoat (7g3 f)
+                let d = DrawData { shader: b.copied.coat, ..DrawData::new8(armor_body_composite_tex(env, b.coat), position, Some(shoulder_frame), b.color_armor_body, body_rotation, body_vect, 1f32, b.player_effect) };
                 draw_composite_armor_piece(b, env, CompositeContext::FrontShoulder, d, b.coat);
             }
             if k == num3 {
-                let d = DrawData::new8(armor_body_composite_tex(env, b.coat), vector, Some(arm_frame), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect);
+                let d = DrawData { shader: b.copied.coat, ..DrawData::new8(armor_body_composite_tex(env, b.coat), vector, Some(arm_frame), b.color_armor_body, rotation, body_vect, 1f32, b.player_effect) };
                 draw_composite_armor_piece(b, env, CompositeContext::FrontArm, d, b.coat);
             }
         }

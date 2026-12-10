@@ -1211,8 +1211,12 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
             let got_sub: Vec<&Quad> = got.iter().filter(|g| pred(&g.tex)).collect();
             let got_sub_sh: Vec<i32> = got.iter().zip(got_sh_all.iter()).filter(|(g, _)| pred(&g.tex)).map(|(_, s)| *s).collect();
             let mut sh_ok = 0usize;
+            // Plan 69, 7g3 f: both the record's packed id and the port's go through vanilla's SetShaderForData rule
+            // (`player_dye::shader_id`, with the state's player.head and cHead) and the pass ids are compared.
+            let (head, c_head) = (int(input, "head"), int(draw, "cHead"));
+            let pass_of = |raw: i32| trs_present::player_dye::shader_id(raw, head, c_head);
             for (i, w) in want.iter().enumerate() {
-                if got_sub_sh.get(i) == Some(&w.sh) {
+                if got_sub_sh.get(i).map(|g| pass_of(*g)) == Some(pass_of(w.sh)) {
                     sh_ok += 1;
                 } else if std::env::var("LAYER_DEBUG").map_or(false, |l| l == name) {
                     eprintln!("SHDBG {label} {name} {sub} k={} port shader {:?} vs record {}", w.k, got_sub_sh.get(i), w.sh);
