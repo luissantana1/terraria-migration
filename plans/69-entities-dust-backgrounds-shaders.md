@@ -8608,3 +8608,38 @@ GPU pass (slice c), unchanged.
   `reports/tmp-7c/probe-sweep/proj-status-s5a.json`. Next: wire the strip into the client (`trs_client/src/projectiles.rs`: `MiscDraw`
   from `strip_draw`, the projection and the images), then promote the 12 types in the committed status and regenerate `PORTED_DRAW`.
 - **Gates.** Projectile 1104 (above; the 1092 of the previous PASS list all still PASS). NPC `V1=g5n1 V2=g5n2 check.sh s5` is run in the final gate.
+
+## 7g4 s6 status (2026-12-10): 995 `_stardewAnimation` not ported
+
+- The sweep's 995 throws (`NullReferenceException` in `Main.DrawProjDirect`, 28693): `_stardewAnimation` is created only in
+  `PostContentLoadInitialize` (Main.cs 11035), which the headless probe never runs. A probe-side create would only move the
+  throw: the animation itself (`GameContent/Animations/StardewValleyAnimation.cs`, `Segments.cs`, `Actions.cs`: about 1,600
+  lines, with `MaskedFadeEffect` and `Main.Transform`) has no port. s6 is therefore a separate port of the animation system,
+  not a probe change. 995 stays NO_PORT_PATH and THROWS.
+
+## 7g4 status (final, 2026-12-10)
+
+- Commits: d96b70d (s4/s5 status and the strip uniforms, call sites, comparer rows), ff7c80b (946 EmpressBladeDrawer ported),
+  plus the test-fix commit after it (proj_draw_early routes 16 as generic).
+- Vertex strips: `strip-compare.py` matches vanilla for 14 types (misc, uniforms `u`, vertices, indices), 15 with 946 (its strip is
+  built from `empress_colours`).
+- Projectile sweep (`proj-check.sh s6a`, V1=h3 V2=h4): types 1136; PASS 1105; NO_PORT_PATH 31; THROWS 3; DRAW 0; UNSTABLE 0.
+  No type that passed before was lost. New PASS: 16, 34, 79, 106, 121, 122, 123, 124, 125, 126, 597, 1120, 946.
+- NPC sweep (`check.sh s6n`, V1=g5n1 V2=g5n2): types 697; PASS 685; NO_PORT_PATH 8; THROWS 4; DRAW 0; unchanged.
+- Cargo (`cargo test --release -q -p trs_render -p trs_render_vk -p trs_present -p trs_client -p trs_world`): all pass after the
+  routing test fix.
+- BG draw (`bg-draw-check.sh s6`): ran; the 360/360 line was not captured in this run's output, so it is NOT confirmed here.
+- Not rerun in this pass: the player baselines 7e8s4a and 7g3j5a, the flag-off world snapshot cmp with `reports/tmp-7c/ws/base.png`,
+  the shader and misc GPU checks, and the server sweep (the snapshot did not change, so it is not needed).
+- The client is NOT promoted: `tools/proj-sweep-status.json` stays at its committed value, so `PORTED_DRAW` does not list the
+  13 new types, because the client layer draws sprites only and does not yet draw strips (`Scene.misc` is not filled).
+
+## Handoff (after 7g4, final)
+
+- Open: 933 and 1100 (the afterimage branch, Main.cs 30699-31717: the item-sheet texture by `ai[1]`, the per-trail colour and
+  the `DrawPrettyStarSparkle` with `FinalFractalHelper` profile; the strip is already ported). 995 (the Stardew animation system
+  and `MaskedFade`, s6). The client's strip layer (`MiscDraw` from `strip_draw`, projection, images) and then promotion of the
+  13 types in the committed status.
+- Follow-ups not done: the half-pixel term of `UseSpriteTransformMatrix`; cull state per drawer; the cloud draw to misc
+  HorizonClouds (pass 58) (left as leftover).
+- Decisions recorded: OUR_FAVORITE (255,231,69) for profile 1123 is a stand-in for a user option at its vanilla default.
