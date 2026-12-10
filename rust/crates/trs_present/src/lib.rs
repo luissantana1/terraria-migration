@@ -61,6 +61,7 @@ pub mod player_balloon;
 pub mod player_shield;
 pub mod player_acc;
 pub mod player_glove;
+pub mod player_debuff;
 pub mod player_held;
 pub mod player_held_alpha;
 pub mod player_held_table;

@@ -36,6 +36,13 @@ pub fn input_from_snapshot(e: &EntitySnap, p: &PlayerSnap, args: DrawArgs) -> Pl
     let flags = p.flags;
     let df = p.draw_flags;
     PlayerDrawInput {
+        carpet_frame: p.carpet_frame,
+        stool_dye: p.stool_dye,
+        stool_in_use: p.stool_in_use != 0,
+        pulley_dir: p.pulley_dir,
+        pulley_frame: p.pulley_frame,
+        webbed: p.webbed != 0,
+        shimmering: p.shimmering != 0,
         draw_position: args.draw_position,
         rotation: p.full_rotation,
         shadow: args.shadow,
@@ -218,6 +225,13 @@ pub fn snapshot_rows_of(i: &PlayerDrawInput, index: i32) -> (EntitySnap, PlayerS
         held_ess_scale: i.glove.ess_scale,
         held_disco: i.glove.disco,
         held_g_fade: i.glove.g_fade,
+        carpet_frame: i.carpet_frame,
+        stool_dye: i.stool_dye,
+        stool_in_use: u8::from(i.stool_in_use),
+        pulley_dir: i.pulley_dir,
+        pulley_frame: i.pulley_frame,
+        webbed: u8::from(i.webbed),
+        shimmering: u8::from(i.shimmering),
         item_flame_pos: i.glove.item_flame_pos,
         held_scale: i.glove.held_scale,
         held_alpha: i.glove.held_alpha,

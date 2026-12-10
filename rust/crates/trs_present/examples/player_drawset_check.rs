@@ -122,6 +122,13 @@ fn adv_shadow_pos(m: &Kv) -> [[f32; 2]; 31] {
 /// Builds the port's input from the `[draw-input]` key/values (and the probe's fixed BoringSetup arguments).
 fn build_input(m: &Kv) -> PlayerDrawInput {
     PlayerDrawInput {
+        carpet_frame: int(m, "carpetFrame") as i32,
+        stool_dye: int(m, "stoolDye") as i32,
+        stool_in_use: int(m, "stoolInUse") != 0,
+        pulley_dir: int(m, "pulleyDir") as u8,
+        pulley_frame: int(m, "pulleyFrame") as i32,
+        webbed: int(m, "webbed") != 0,
+        shimmering: int(m, "shimmering") != 0,
         draw_position: [400.0, 300.0],
         rotation: 0.0,
         shadow: 0.0,
@@ -1353,6 +1360,11 @@ fn main() {
         if line.starts_with("[draw-input] player ") {
             if let Some((label, kv)) = parse_line(line) {
                 order.push(label.clone());
+                inputs.entry(label).or_default().extend(kv);
+            }
+        } else if line.starts_with("[draw-misc] player ") {
+            // The carpet, stool, pulley and debuff inputs of the same state (plan 69, 7e6-b): merged into the state's inputs.
+            if let Some((label, kv)) = parse_line(line) {
                 inputs.entry(label).or_default().extend(kv);
             }
         } else if line.starts_with("[draw-held] player ") {

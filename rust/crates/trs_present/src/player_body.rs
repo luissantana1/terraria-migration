@@ -116,6 +116,15 @@ pub struct BodyDraw {
     pub grappling0: i32,
     pub velocity_x: f32,
     pub velocity_y: f32,
+    /// Version 27 (7e6-b): the carpet, stool, pulley and webbed/shimmering inputs of the layers in `player_debuff`.
+    pub carpet_frame: i32,
+    pub carpet_dye: i32,
+    pub stool_dye: i32,
+    pub stool_in_use: bool,
+    pub pulley_dir: u8,
+    pub pulley_frame: i32,
+    pub webbed: bool,
+    pub shimmering: bool,
     /// Version 21 (7e5-s3): `ownedProjectileCounts[902]`, `turtleArmor` (`mount.Active` is the draw input's `mount_active`).
     pub owned_902: i32,
     pub turtle_armor: bool,
@@ -457,6 +466,14 @@ impl BodyDraw {
             grappling0: raw.grappling0,
             velocity_x: raw.velocity_x,
             velocity_y: raw.velocity_y,
+            carpet_frame: input.carpet_frame,
+            carpet_dye: input.copied.carpet,
+            stool_dye: input.stool_dye,
+            stool_in_use: input.stool_in_use,
+            pulley_dir: input.pulley_dir,
+            pulley_frame: input.pulley_frame,
+            webbed: input.webbed,
+            shimmering: input.shimmering,
             owned_902: raw.owned_902,
             turtle_armor: raw.turtle_armor,
             back_id: raw.back_id,
@@ -1491,7 +1508,8 @@ pub fn torso_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
 /// Layers that are not ported are not listed (the checker reports a state that has their quads as not comparable).
 pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     let robe = wears_robe && body != 166;
-    let mut v = vec!["DrawPlayer_01_2_JimsCloak", "DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_27_HeldItem#1", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
+    // Carpet and stool (03) after 01_2 (net offset 0 there); the webbed back (06) inside a TorsoPlus pair (6 and 12).
+    let mut v = vec!["DrawPlayer_01_2_JimsCloak", "DrawPlayer_03_Carpet", "DrawPlayer_03_PortableStool", "bracket:TorsoPlus", "DrawPlayer_06_WebbedDebuffBack", "bracket:TorsoMinus", "DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_27_HeldItem#1", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
     if robe {
         v.push("DrawPlayer_14_Shoes");
         v.push("DrawPlayer_13_Leggings");
@@ -1515,6 +1533,8 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     v.push("DrawPlayer_22_FaceAcc");
     // Vanilla 25_Shield and 26_SolarShield (renderer lines 231-233) come after 22 and before 28 (7e5-s5).
     // Renderer 230: the back part of the front accessory, before 25_Shield (7e5-s6).
+    // Table line 45 (24_Pulley, after the TorsoPlus at 43): before 32_FrontAcc_BackPart.
+    v.push("DrawPlayer_24_Pulley");
     v.push("DrawPlayer_32_FrontAcc_BackPart");
     v.push("DrawPlayer_25_Shield");
     v.push("DrawPlayer_26_SolarShield");
@@ -1531,6 +1551,8 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     v.push("bracket:TorsoMinus");
     // Table line 42 (OverFrontArm): the held item after the late front part and its TorsoMinus (7e6-a).
     v.push("DrawPlayer_27_HeldItem#3");
+    // Table line 60 (33_FrozenOrWebbedDebuff, after 31_ProjectileOverArm; the offset is back to 0 here).
+    v.push("DrawPlayer_33_FrozenOrWebbedDebuff");
     v
 }
 
@@ -1571,6 +1593,11 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_16_ArmorLongCoat" => draw_16_armor_long_coat,
         "DrawPlayer_17_Torso" => draw_17_torso,
         "DrawPlayer_28_ArmOverItem" => draw_28_arm_over_item,
+        "DrawPlayer_03_Carpet" => crate::player_debuff::draw_03_carpet,
+        "DrawPlayer_03_PortableStool" => crate::player_debuff::draw_03_portable_stool,
+        "DrawPlayer_06_WebbedDebuffBack" => crate::player_debuff::draw_06_webbed_back,
+        "DrawPlayer_24_Pulley" => crate::player_debuff::draw_24_pulley,
+        "DrawPlayer_33_FrozenOrWebbedDebuff" => crate::player_debuff::draw_33_frozen_or_webbed,
         "bracket:TorsoPlus" => torso_plus,
         "bracket:TorsoMinus" => torso_minus,
         _ => return None,

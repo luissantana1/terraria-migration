@@ -618,6 +618,10 @@ internal sealed class DrawProbeGame : Main
 		{
 			try { if (TextureAssets.GlowMask[q] != null && TextureAssets.GlowMask[q].Value != null) Console.WriteLine("[tex-size] Images/Glow_" + q + " " + TextureAssets.GlowMask[q].Width() + "x" + TextureAssets.GlowMask[q].Height()); } catch (Exception) { }
 		}
+		// The sizes of the pulley, flying carpet and frozen sheets (plan 69, 7e6-b layers 24, 03_Carpet and 33).
+		try { Console.WriteLine("[tex-size] Images/Pulley " + TextureAssets.Pulley.Width() + "x" + TextureAssets.Pulley.Height()); } catch (Exception) { }
+		try { Console.WriteLine("[tex-size] Images/FlyingCarpet " + TextureAssets.FlyingCarpet.Width() + "x" + TextureAssets.FlyingCarpet.Height()); } catch (Exception) { }
+		try { Console.WriteLine("[tex-size] Images/Frozen " + TextureAssets.Frozen.Width() + "x" + TextureAssets.Frozen.Height()); } catch (Exception) { }
 		Main.timeForVisualEffects = 1234.0;
 		Main.GlobalTimeWrappedHourly = 45.5f;
 		// The UI pulse (Main.DoUpdate_AnimateCursorColors, 190-255 once running; the probe runs no update, so it would read 0):
@@ -1666,6 +1670,18 @@ internal sealed class DrawProbeGame : Main
 		states.Add(new KeyValuePair<string, Action<Player>>("gloveIdle", p => { p.inventory[p.selectedItem].SetDefaults(1827); p.lastVisualizedSelectedItem = p.inventory[p.selectedItem].Clone(); p.itemAnimation = 0; }));
 		states.Add(new KeyValuePair<string, Action<Player>>("gloveFrozen", p => { p.inventory[p.selectedItem].SetDefaults(1827); p.lastVisualizedSelectedItem = p.inventory[p.selectedItem].Clone(); p.itemAnimation = 5; p.itemAnimationMax = 10; p.frozen = true; }));
 		states.Add(new KeyValuePair<string, Action<Player>>("glovePulley", p => { p.inventory[p.selectedItem].SetDefaults(1827); p.lastVisualizedSelectedItem = p.inventory[p.selectedItem].Clone(); p.itemAnimation = 5; p.itemAnimationMax = 10; p.pulley = true; }));
+		// Plan 69 (7e6-b), appended last so earlier indices are unchanged: the frozen and webbed debuffs (33), the flying carpet (03),
+		// the portable stool (03) and the pulley (24). Each state sets only the field its layer reads.
+		states.Add(new KeyValuePair<string, Action<Player>>("frozenOnly", p => { p.frozen = true; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("frozenShimmer", p => { p.frozen = true; p.shimmering = true; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("webbed", p => { p.webbed = true; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("webbedAir", p => { p.webbed = true; p.velocity.Y = -2f; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("carpet0", p => { p.carpetFrame = 0; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("carpet3Down", p => { p.carpetFrame = 3; p.gravDir = -1f; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("stool", p => { p.portableStoolInfo.IsInUse = true; p.portableStoolInfo.HasAStool = true; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("pulley1", p => { p.pulley = true; p.pulleyDir = 1; p.pulleyFrame = 2; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("pulley2", p => { p.pulley = true; p.pulleyDir = 2; p.pulleyFrame = 0; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("pulleyAnim", p => { p.pulley = true; p.pulleyDir = 1; p.itemAnimation = 5; p.itemAnimationMax = 10; }));
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
@@ -1756,6 +1772,14 @@ internal sealed class DrawProbeGame : Main
 						+ " gGFade=" + Terraria.Main.gFade
 						+ " gIcR=" + gic.R + " gIcG=" + gic.G + " gIcB=" + gic.B + " gIcA=" + gic.A
 						+ " gFlame=" + string.Join(",", flamePosBits));
+					// Plan 69 (7e6-b): the inputs of the carpet, stool, pulley and frozen/webbed layers (the checker merges this line).
+					Console.WriteLine("[draw-misc] player " + label
+						+ " carpetFrame=" + p.carpetFrame + " gravDirBits=" + BitConverter.SingleToInt32Bits(p.gravDir).ToString()
+						+ " pulleyDir=" + p.pulleyDir + " pulleyFrame=" + p.pulleyFrame + " pulley=" + (p.pulley ? 1 : 0)
+						+ " stoolInUse=" + (p.portableStoolInfo.IsInUse ? 1 : 0) + " webbed=" + (p.webbed ? 1 : 0)
+						+ " shimmering=" + (p.shimmering ? 1 : 0) + " frozen=" + (p.frozen ? 1 : 0)
+						+ " velYBits=" + BitConverter.SingleToInt32Bits(p.velocity.Y).ToString() + " stoolDye=" + p.cPortableStool
+						+ " itemAnimation=" + p.itemAnimation);
 				}
 				// The inputs BoringSetup reads from the player, the mount and the held item (plan 69, 7e1 part 1): the Rust port's
 				// explicit input struct is parsed from this line (tools/player-sweep-status.json, examples/player_drawset_check.rs).

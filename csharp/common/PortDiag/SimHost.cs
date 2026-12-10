@@ -206,6 +206,11 @@ internal static unsafe class SimHost
 		public float HeldEssScale;
 		public int HeldDiscoR, HeldDiscoG, HeldDiscoB;
 		public byte HeldGFade;
+		// Version 27 (7e6-b): the carpet, stool, pulley and debuff inputs (Rust PlayerSnap in the same order).
+		public int CarpetFrame, StoolDye;
+		public byte StoolInUse, PulleyDir;
+		public int PulleyFrame;
+		public byte Webbed, Shimmering;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -269,7 +274,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 26;
+	internal const uint SnapVersion = 27;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -620,6 +625,8 @@ internal static unsafe class SimHost
 			if (p.setVortex) hb |= 1u << 6;
 			r.HeldBits = hb;
 			r.HeldEssScale = Main.essScale; r.HeldDiscoR = Main.DiscoR; r.HeldDiscoG = Main.DiscoG; r.HeldDiscoB = Main.DiscoB; r.HeldGFade = Main.gFade;
+			r.CarpetFrame = p.carpetFrame; r.StoolDye = p.cPortableStool; r.StoolInUse = (byte)(p.portableStoolInfo.IsInUse ? 1 : 0);
+			r.PulleyDir = p.pulleyDir; r.PulleyFrame = p.pulleyFrame; r.Webbed = (byte)(p.webbed ? 1 : 0); r.Shimmering = (byte)(p.shimmering ? 1 : 0);
 		}
 		return r;
 	}

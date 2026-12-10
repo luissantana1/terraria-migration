@@ -82,6 +82,14 @@ pub struct GloveInput {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlayerDrawInput {
+    /// Version 27 (7e6-b): `carpetFrame`, `cPortableStool`, `portableStoolInfo.IsInUse`, `pulleyDir`, `pulleyFrame`, `webbed`, `shimmering`.
+    pub carpet_frame: i32,
+    pub stool_dye: i32,
+    pub stool_in_use: bool,
+    pub pulley_dir: u8,
+    pub pulley_frame: i32,
+    pub webbed: bool,
+    pub shimmering: bool,
     /// `drawPosition` argument of `BoringSetup` (the probe passes 400,300).
     pub draw_position: [f32; 2],
     /// `rotation` and `shadowOpacity` arguments of `BoringSetup`.
