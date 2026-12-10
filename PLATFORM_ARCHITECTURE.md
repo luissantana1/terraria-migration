@@ -350,7 +350,8 @@ because of the extra vanilla content (backgrounds, layered sprites, shaders, ful
 - **Steam is needed once, to extract the content (user, 2026-12-10).** `trs-extract-assets` (`trs_assets`) copies the
   install's `Content/` to the port's own folder (`~/.local/share/terraria-rs/Content`, or `$TRS_DATA/Content`);
   `AssetRoot::find` looks there before the Steam paths, so the port runs with no Steam install afterwards. The copy
-  stays on the user's machine.
+  stays on the user's machine. **The user's own check, later:** once every step that reads assets is done (7's
+  shaders, 8's UI and audio, 9's input), the user plays with no Steam install reachable. Not run before then.
 - **XNB:** versions 4–5, LZX-compressed (flags 0x81), decoded with `lzxd` and XNB block framing. Types needed:
   `Texture2D` (premultiplied RGBA8), `SoundEffect` (16-bit PCM), `SpriteFont` (fonts; the donor did not do these),
   and the compiled `Effect` files only as a reference for the GLSL rewrite.
