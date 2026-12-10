@@ -14,7 +14,7 @@ fn screen_offset(b: &BodyDraw, env: &BodyEnv) -> [f32; 2] {
 
 /// The anchor of the body-frame debuffs: `(int)(Position - screen - bodyFrame.Width/2 + width/2, Position.Y - screen + height -
 /// bodyFrame.Height + 4 + extra_y)`, then `+ bodyPosition + (bodyFrame.Width/2, bodyFrame.Height/2)`.
-fn body_debuff_anchor(b: &BodyDraw, env: &BodyEnv, extra_y: f32) -> [f32; 2] {
+pub(crate) fn body_debuff_anchor(b: &BodyDraw, env: &BodyEnv, extra_y: f32) -> [f32; 2] {
     let s = screen_offset(b, env);
     let (bw, bh) = (b.body_frame[2], b.body_frame[3]);
     let x = (s[0] - (bw / 2) as f32 + (b.width / 2) as f32) as i32 as f32;

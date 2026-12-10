@@ -120,6 +120,8 @@ pub struct BodyDraw {
     pub velocity_x: f32,
     pub velocity_y: f32,
     /// Version 27 (7e6-b): the carpet, stool, pulley and webbed/shimmering inputs of the layers in `player_debuff`.
+    /// The overlay inputs (7e7-s1), copied from the input.
+    pub overlay: crate::player_overlay::PlayerOverlay,
     pub carpet_frame: i32,
     pub carpet_dye: i32,
     pub stool_dye: i32,
@@ -482,6 +484,7 @@ impl BodyDraw {
             is_sleeping: input.is_sleeping,
             gfx_off_y: input.gfx_off_y,
             mount_playeroffset: input.mount_playeroffset,
+            overlay: input.overlay,
             carpet_frame: input.carpet_frame,
             carpet_dye: input.copied.carpet,
             stool_dye: input.stool_dye,
@@ -1529,7 +1532,7 @@ pub fn torso_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
 pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     let robe = wears_robe && body != 166;
     // Carpet and stool (03) after 01_2 (net offset 0 there); the webbed back (06) inside a TorsoPlus pair (6 and 12).
-    let mut v = vec!["DrawPlayer_01_2_JimsCloak", "DrawPlayer_02_MountBehindPlayer", "DrawPlayer_03_Carpet", "DrawPlayer_03_PortableStool", "bracket:TorsoPlus", "DrawPlayer_06_WebbedDebuffBack", "bracket:TorsoMinus", "DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_27_HeldItem#1", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
+    let mut v = vec!["DrawPlayer_01_2_JimsCloak", "DrawPlayer_02_MountBehindPlayer", "DrawPlayer_03_Carpet", "DrawPlayer_03_PortableStool", "bracket:TorsoPlus", "DrawPlayer_04_ElectrifiedDebuffBack", "DrawPlayer_06_WebbedDebuffBack", "bracket:TorsoMinus", "DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_27_HeldItem#1", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
     if robe {
         v.push("DrawPlayer_14_Shoes");
         v.push("DrawPlayer_13_Leggings");
@@ -1575,6 +1578,9 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     v.push("DrawPlayer_27_HeldItem#3");
     // Table line 60 (33_FrozenOrWebbedDebuff, after 31_ProjectileOverArm; the offset is back to 0 here).
     v.push("DrawPlayer_33_FrozenOrWebbedDebuff");
+    // After 33 (7e7-a, 7e7-b): 34_ElectrifiedDebuffFront, then 35_IceBarrier.
+    v.push("DrawPlayer_34_ElectrifiedDebuffFront");
+    v.push("DrawPlayer_35_IceBarrier");
     v
 }
 
@@ -1622,6 +1628,9 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_06_WebbedDebuffBack" => crate::player_debuff::draw_06_webbed_back,
         "DrawPlayer_24_Pulley" => crate::player_debuff::draw_24_pulley,
         "DrawPlayer_33_FrozenOrWebbedDebuff" => crate::player_debuff::draw_33_frozen_or_webbed,
+        "DrawPlayer_04_ElectrifiedDebuffBack" => crate::player_overlay::draw_04_electrified_back,
+        "DrawPlayer_34_ElectrifiedDebuffFront" => crate::player_overlay::draw_34_electrified_front,
+        "DrawPlayer_35_IceBarrier" => crate::player_overlay::draw_35_ice_barrier,
         "bracket:TorsoPlus" => torso_plus,
         "bracket:TorsoMinus" => torso_minus,
         _ => return None,

@@ -58,6 +58,7 @@ pub fn input_from_snapshot(e: &EntitySnap, p: &PlayerSnap, args: DrawArgs) -> Pl
             player_active: true,
             name_id: p.name_id,
         },
+        overlay: crate::player_overlay::PlayerOverlay::from_snap(&p),
         carpet_frame: p.carpet_frame,
         stool_dye: p.stool_dye,
         stool_in_use: p.stool_in_use != 0,
@@ -333,6 +334,8 @@ pub fn snapshot_rows_of(i: &PlayerDrawInput, index: i32) -> (EntitySnap, PlayerS
         name_id: i.mount.name_id,
         ..PlayerSnap::default()
     };
+    let mut p = p;
+    i.overlay.write_snap(&mut p);
     (e, p)
 }
 

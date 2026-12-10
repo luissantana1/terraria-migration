@@ -83,6 +83,8 @@ pub struct GloveInput {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlayerDrawInput {
     /// Version 27 (7e6-b): `carpetFrame`, `cPortableStool`, `portableStoolInfo.IsInUse`, `pulleyDir`, `pulleyFrame`, `webbed`, `shimmering`.
+    /// Version 30 (7e7-s1): the overlay inputs of the layers in `player_overlay`.
+    pub overlay: crate::player_overlay::PlayerOverlay,
     pub carpet_frame: i32,
     pub stool_dye: i32,
     pub stool_in_use: bool,

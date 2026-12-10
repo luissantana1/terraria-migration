@@ -1761,6 +1761,16 @@ internal sealed class DrawProbeGame : Main
 			var b0 = beams.GetValue(0); b0.GetType().GetField("curTileTarget").SetValue(b0, new Terraria.DataStructures.Point16(30, 40));
 			var b3 = beams.GetValue(3); b3.GetType().GetField("curTileTarget").SetValue(b3, new Terraria.DataStructures.Point16(12, 7));
 		}));
+		// Plan 69 (7e7-a, 7e7-b), appended last: the electrified debuff (04 and 34) at seven miscCounter values (its frame is
+		// miscCounter / 5 mod 7, so the seven cover every branch), and the ice barrier (35) at three frames.
+		foreach (int mc in new[] { 0, 5, 10, 15, 20, 25, 30 })
+		{
+			int mcv = mc;
+			states.Add(new KeyValuePair<string, Action<Player>>("electri" + mcv, p => { p.electrified = true; p.miscCounter = mcv; }));
+		}
+		states.Add(new KeyValuePair<string, Action<Player>>("iceBarrier0", p => { p.iceBarrier = true; p.iceBarrierFrame = 0; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("iceBarrier5", p => { p.iceBarrier = true; p.iceBarrierFrame = 5; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("iceBarrier11", p => { p.iceBarrier = true; p.iceBarrierFrame = 11; }));
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
@@ -1858,7 +1868,17 @@ internal sealed class DrawProbeGame : Main
 						+ " stoolInUse=" + (p.portableStoolInfo.IsInUse ? 1 : 0) + " webbed=" + (p.webbed ? 1 : 0)
 						+ " shimmering=" + (p.shimmering ? 1 : 0) + " frozen=" + (p.frozen ? 1 : 0)
 						+ " velYBits=" + BitConverter.SingleToInt32Bits(p.velocity.Y).ToString() + " stoolDye=" + p.cPortableStool
-						+ " itemAnimation=" + p.itemAnimation);
+						+ " itemAnimation=" + p.itemAnimation
+						// Plan 69 (7e7-s1): the overlay inputs (the checker's overlay_of reads these keys).
+						+ " electrified=" + (p.electrified ? 1 : 0) + " iceBarrier=" + (p.iceBarrier ? 1 : 0) + " iceBarrierFrame=" + p.iceBarrierFrame
+						+ " ownedLargeGems=" + (byte)p.ownedLargeGems + " setForbidden=" + (p.setForbidden ? 1 : 0)
+						+ " setForbiddenCooldownLocked=" + (p.setForbiddenCooldownLocked ? 1 : 0) + " eyebrellaCloud=" + (p.eyebrellaCloud ? 1 : 0)
+						+ " beetleOffense=" + (p.beetleOffense ? 1 : 0) + " beetleDefense=" + (p.beetleDefense ? 1 : 0)
+						+ " beetleOrbs=" + p.beetleOrbs + " beetleFrame=" + p.beetleFrame
+						+ " beetlePos0=" + FloatBitsPair(p.beetlePos[0].X, p.beetlePos[0].Y) + " beetlePos1=" + FloatBitsPair(p.beetlePos[1].X, p.beetlePos[1].Y)
+						+ " beetlePos2=" + FloatBitsPair(p.beetlePos[2].X, p.beetlePos[2].Y)
+						+ " beetleVel0=" + FloatBitsPair(p.beetleVel[0].X, p.beetleVel[0].Y) + " beetleVel1=" + FloatBitsPair(p.beetleVel[1].X, p.beetleVel[1].Y)
+						+ " beetleVel2=" + FloatBitsPair(p.beetleVel[2].X, p.beetleVel[2].Y));
 					// Plan 69 (7e6-c3): the inputs of Mount.Draw (the checker merges this line). The mount's private draw state is read by
 					// reflection (as SimHost reads it); the extra-frame and drill data come from _mountSpecificData.
 					{

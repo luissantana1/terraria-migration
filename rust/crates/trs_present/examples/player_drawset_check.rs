@@ -173,6 +173,7 @@ fn liquid_alpha_of(m: &Kv) -> [f32; 15] {
 fn build_input(m: &Kv) -> PlayerDrawInput {
     PlayerDrawInput {
         mount: mount_of(m),
+        overlay: overlay_of(m),
         carpet_frame: int(m, "carpetFrame") as i32,
         stool_dye: int(m, "stoolDye") as i32,
         stool_in_use: int(m, "stoolInUse") != 0,
@@ -1600,5 +1601,28 @@ fn main() {
     }
     for (k, v) in &mismatch_counts {
         println!("port mismatch: {k} in {v} states");
+    }
+}
+
+/// The overlay inputs of a state (the `[draw-misc]` line, plan 69, 7e7-s1); `beetlePosN`/`beetleVelN` are `x:y` float bits.
+fn overlay_of(m: &Kv) -> trs_present::player_overlay::PlayerOverlay {
+    let f = |k: &str| {
+        let (x, y) = bits_pair(m, k);
+        [f32::from_bits(x as u32), f32::from_bits(y as u32)]
+    };
+    trs_present::player_overlay::PlayerOverlay {
+        electrified: int(m, "electrified") != 0,
+        ice_barrier: int(m, "iceBarrier") != 0,
+        ice_barrier_frame: int(m, "iceBarrierFrame") as u8,
+        owned_large_gems: int(m, "ownedLargeGems") as u8,
+        set_forbidden: int(m, "setForbidden") != 0,
+        set_forbidden_cooldown_locked: int(m, "setForbiddenCooldownLocked") != 0,
+        eyebrella_cloud: int(m, "eyebrellaCloud") != 0,
+        beetle_offense: int(m, "beetleOffense") != 0,
+        beetle_defense: int(m, "beetleDefense") != 0,
+        beetle_orbs: int(m, "beetleOrbs") as i32,
+        beetle_frame: int(m, "beetleFrame") as i32,
+        beetle_pos: [f("beetlePos0"), f("beetlePos1"), f("beetlePos2")],
+        beetle_vel: [f("beetleVel0"), f("beetleVel1"), f("beetleVel2")],
     }
 }

@@ -7201,3 +7201,12 @@ Decisions for the user (not invented here):
 1. `Main.mouseTextColor` (36_CTG colour and scale): a client UI clock. Option A: a snapshot value; option B: a fixed stand-in; option C: leave CTG as NC.
 2. `Main.rand` in 07_LeinforsHairShampoo: which stream the dust uses (the client's UnifiedRandom, per VALIDATION_RULES).
 3. The light sample for 38_EyebrellaCloud (`Lighting.GetColor`): waits for plan 68.
+
+### 7e7-s1, 7e7-a, 7e7-b status (2026-12-10): snapshot v30, 04 and 34 (electrified), 35 (ice barrier)
+
+- Snapshot v30 (`PlayerSnap` and `NativePlayerSnap`, appended last): `electrified`, `iceBarrier`, `iceBarrierFrame`, `ownedLargeGems`, `setForbidden`, `setForbiddenCooldownLocked`, `eyebrellaCloud`, the beetle flags, `beetleOrbs`, `beetleFrame`, `beetlePos[3]`, `beetleVel[3]`. Grouped in `trs_present::player_overlay::PlayerOverlay` (`from_snap`, `write_snap`). Layout ok (`player=1372/1372 version=30`); `[SIM] snapshot sweep ... mismatches 0` (oracle run `reports/tmp-7c/oracle-7e7s1.txt`; the first run used a stale `libterraria_rs.so` and failed the layout check, which is why the release library was rebuilt before the oracle rerun).
+- Probe: 10 states appended (`electri0`..`electri30`, seven miscCounter values; `iceBarrier0`/`5`/`11`). The `[draw-misc]` line carries the overlay keys. Total 1278 states; two vanilla runs `7e7s1a` and `7e7s1b`: record and sweep logs byte-equal (`cmp`).
+- Checker (`reports/tmp-7c/probe-player/check-7e7s1a.json`): `states=1278 pass=1278 fail=0`; `snapshot round trip: states=1278 equal=1278`; `body states=1278 pass=1247 fail=0 not_comparable=28 no_record=3`; `head states=1278 pass=1278 fail=0 not_comparable=0 no_record=0`; `"status": "FAIL"` count 0.
+- Quads per layer (comparable states): `DrawPlayer_04_ElectrifiedDebuffBack` 8 of 8; `DrawPlayer_34_ElectrifiedDebuffFront` 6 of 6; `DrawPlayer_35_IceBarrier` 3 of 3. Shader rows are the same counts (the dye step is 7g).
+- Electricity colour: `colorElectricity` is the constant (255, 255, 255, 100) (PlayerDrawSet.cs 456): not an input.
+- Not yet: 05, 05_2, 36, 37, 38, JimsDroneRadio, 07 (dust only), 31 (index only), the fractal afterimage (see the 7e7 slices table).
