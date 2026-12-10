@@ -49,10 +49,26 @@ struct Src {
 struct Dst {
     reg: Reg,
     mask: [bool; 4],
+    /// The `_sat` modifier: the written values are clamped to 0-1.
+    sat: bool,
 }
 
 #[derive(Clone, Debug)]
 enum Op {
+    /// `dp3 dst, a, b`: the 3-component dot product, written to each masked component (plan 69, 7g3 b).
+    Dp3(Dst, Src, Src),
+    /// `dp4 dst, a, b`: the 4-component dot product, written to each masked component.
+    Dp4(Dst, Src, Src),
+    /// `dp2add dst, a, b, c`: `a.x*b.x + a.y*b.y + c.x`, written to each masked component.
+    Dp2add(Dst, Src, Src, Src),
+    /// `lrp dst, a, b, c`: per component `a*b + (1 - a)*c` (the ps_2_0 linear interpolation).
+    Lrp(Dst, Src, Src, Src),
+    /// `rsq dst, a`: `1 / sqrt(|a.x|)`, written to each masked component.
+    Rsq(Dst, Src),
+    /// `sincos dst, a, b, c`: `dst.x = cos(a.x)`, `dst.y = sin(a.x)`. The two constant operands are the SM2 approximation
+    /// coefficients; the port evaluates the exact functions (the instruction's definition), not the polynomial, and
+    /// the device check's tolerance covers the difference (plan 69, 7g3 c).
+    Sincos(Dst, Src),
     Mov(Dst, Src),
     Mul(Dst, Src, Src),
     Add(Dst, Src, Src),
@@ -138,7 +154,22 @@ fn parse_dst(tok: &str) -> Result<Dst, String> {
     for i in letters(m)? {
         mask[i] = true;
     }
-    Ok(Dst { reg, mask })
+    Ok(Dst { reg, mask, sat: false })
+}
+
+impl Op {
+    /// The same operation with the `_sat` modifier on its destination.
+    fn saturated(mut self) -> Op {
+        match &mut self {
+            Op::Mov(d, _) | Op::Mul(d, _, _) | Op::Add(d, _, _) | Op::Mad(d, _, _, _) | Op::Min(d, _, _) | Op::Max(d, _, _) => {
+                d.sat = true
+            }
+            Op::Cmp(d, _, _, _) | Op::Rcp(d, _) | Op::Frc(d, _) | Op::Abs(d, _) | Op::Texld(d, _, _) => d.sat = true,
+            Op::Dp3(d, _, _) | Op::Dp4(d, _, _) | Op::Dp2add(d, _, _, _) | Op::Lrp(d, _, _, _) | Op::Rsq(d, _) => d.sat = true,
+            Op::Sincos(d, _) => d.sat = true,
+        }
+        self
+    }
 }
 
 fn parse_floats(s: &str) -> Result<[f32; 4], String> {
@@ -183,7 +214,29 @@ impl PsProgram {
                 continue;
             }
             let toks: Vec<&str> = args.split(',').map(str::trim).collect();
-            let op = match (op, toks.len()) {
+            let (base, sat) = match op.strip_suffix("_sat") {
+                Some(b) => (b, true),
+                None => (op, false),
+            };
+            let op = match (base, toks.len()) {
+                ("dp3", 3) => Op::Dp3(parse_dst(toks[0])?, parse_src(toks[1])?, parse_src(toks[2])?),
+                ("dp4", 3) => Op::Dp4(parse_dst(toks[0])?, parse_src(toks[1])?, parse_src(toks[2])?),
+                ("dp2add", 4) => Op::Dp2add(parse_dst(toks[0])?, parse_src(toks[1])?, parse_src(toks[2])?, parse_src(toks[3])?),
+                ("lrp", 4) => Op::Lrp(parse_dst(toks[0])?, parse_src(toks[1])?, parse_src(toks[2])?, parse_src(toks[3])?),
+                ("rsq", 2) => Op::Rsq(parse_dst(toks[0])?, parse_src(toks[1])?),
+                ("sincos", 4) => {
+                    let d = parse_dst(toks[0])?;
+                    if d.mask[2] || d.mask[3] {
+                        return Err(format!("sincos writes only x (cos) and y (sin): {line}"));
+                    }
+                    // The constant operands must be registers (the SM2 form); their values are not read.
+                    for t in &toks[2..] {
+                        if parse_src(t)?.reg.kind != Kind::Const {
+                            return Err(format!("sincos needs constant operands: {line}"));
+                        }
+                    }
+                    Op::Sincos(d, parse_src(toks[1])?)
+                }
                 ("mov", 2) => Op::Mov(parse_dst(toks[0])?, parse_src(toks[1])?),
                 ("mul", 3) => Op::Mul(parse_dst(toks[0])?, parse_src(toks[1])?, parse_src(toks[2])?),
                 ("add", 3) => Op::Add(parse_dst(toks[0])?, parse_src(toks[1])?, parse_src(toks[2])?),
@@ -203,6 +256,7 @@ impl PsProgram {
                 }
                 _ => return Err(format!("unsupported instruction: {line}")),
             };
+            let op = if sat { op.saturated() } else { op };
             prog.ops.push(op);
         }
         Ok(prog)
@@ -230,6 +284,7 @@ impl PsProgram {
                 Kind::Output => out,
                 _ => return Err(format!("register kind {:?} is not a destination", d.reg.kind)),
             };
+            let val = if d.sat { val.map(|x| x.clamp(0.0, 1.0)) } else { val };
             for i in 0..4 {
                 if d.mask[i] {
                     target[i] = val[i];
@@ -239,6 +294,39 @@ impl PsProgram {
         };
         for op in &self.ops {
             match op {
+                Op::Dp3(d, a, b) => {
+                    let (a, b) = (read(&temps, a)?, read(&temps, b)?);
+                    let v = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+                    write(&mut temps, &mut out, d, [v; 4])?;
+                }
+                Op::Dp4(d, a, b) => {
+                    let (a, b) = (read(&temps, a)?, read(&temps, b)?);
+                    let v = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+                    write(&mut temps, &mut out, d, [v; 4])?;
+                }
+                Op::Dp2add(d, a, b, c) => {
+                    let (a, b, c) = (read(&temps, a)?, read(&temps, b)?, read(&temps, c)?);
+                    let v = a[0] * b[0] + a[1] * b[1] + c[0];
+                    write(&mut temps, &mut out, d, [v; 4])?;
+                }
+                Op::Lrp(d, a, b, c) => {
+                    let (a, b, c) = (read(&temps, a)?, read(&temps, b)?, read(&temps, c)?);
+                    let lerp = |i: usize| a[i] * b[i] + (1.0 - a[i]) * c[i];
+                    write(&mut temps, &mut out, d, [lerp(0), lerp(1), lerp(2), lerp(3)])?;
+                }
+                Op::Rsq(d, a) => {
+                    let a = read(&temps, a)?;
+                    let v = 1.0 / a[0].abs().sqrt();
+                    write(&mut temps, &mut out, d, [v; 4])?;
+                }
+                Op::Sincos(d, a) => {
+                    let a = read(&temps, a)?;
+                    // Written per mask: x holds cos(a.x), y holds sin(a.x).
+                    let mut v = [0.0f32; 4];
+                    v[0] = a[0].cos();
+                    v[1] = a[0].sin();
+                    write(&mut temps, &mut out, d, v)?;
+                }
                 Op::Mov(d, a) => {
                     let a = read(&temps, a)?;
                     write(&mut temps, &mut out, d, a)?;
@@ -355,6 +443,11 @@ impl PsProgram {
         self.consts.insert(index, value);
     }
 
+    /// Whether the body defines the register itself (a `def`): a def is the program's own constant, never a uniform.
+    pub fn has_const(&self, index: usize) -> bool {
+        self.consts.contains_key(&index)
+    }
+
     /// The paint stage (vanilla's `TilePaintSystemV2.PrepareTextureIfNecessary`): the pass runs with the colour input white
     /// (the target draw uses `Color.White`), and its output is written to an 8-bit target. Returns the target's bytes.
     pub fn run_paint(&self, texcoord: [f32; 2], sampler: &dyn Tex2D) -> Result<[u8; 4], String> {
@@ -397,7 +490,66 @@ mod tests {
 
     #[test]
     fn unknown_opcode_is_an_error() {
-        assert!(PsProgram::from_lines(["dp3 r0.xyz, r0, r1"].into_iter()).is_err());
+        // `pow`, `exp` and `log` are in the PixelShader set but not in the dye bodies: they stay refused until a pass needs them.
+        assert!(PsProgram::from_lines(["pow r0.x, r0.x, r1.x"].into_iter()).is_err());
+        assert!(PsProgram::from_lines(["sincos r0.z, r0.x, c1, c2"].into_iter()).is_err());
+    }
+
+    #[test]
+    fn dot_products_are_replicated_to_the_mask() {
+        // dp3 (ps_2_0): x*x' + y*y' + z*z' (w ignored), dp4 adds w; both written to each masked component.
+        let out = run_text(&["def c0 = 1.0, 2.0, 3.0, 4.0", "def c1 = 0.5, -1.0, 2.0, 9.0", "dp3 oC0.xy, c0, c1", "mov oC0.zw, c0.zz"]);
+        assert_eq!(out[0], 0.5 - 2.0 + 6.0);
+        assert_eq!(out[1], 0.5 - 2.0 + 6.0);
+        assert_eq!(run_text(&["def c0 = 1.0, 2.0, 3.0, 4.0", "def c1 = 0.5, -1.0, 2.0, 0.25", "dp4 oC0, c0, c1"]), [5.5; 4]);
+        // dp2add: x*x' + y*y' + z'.x (its third operand is a scalar: the first component).
+        assert_eq!(run_text(&["def c0 = 1.0, 2.0, 3.0, 4.0", "def c1 = 0.5, -1.0, 0.0, 0.0", "def c2 = 0.25, 9.0, 9.0, 9.0", "dp2add oC0.x, c0, c1, c2"]), [0.5 - 2.0 + 0.25, 0.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn lrp_is_a_times_b_plus_one_minus_a_times_c() {
+        // lrp (ps_2_0): dst = a*b + (1 - a)*c, per component: a = 0 gives c, a = 1 gives b, a = 0.25 mixes.
+        let out = run_text(&["def c0 = 0.0, 1.0, 0.25, 0.5", "def c1 = 10.0, 10.0, 10.0, 10.0", "def c2 = 20.0, 20.0, 20.0, 20.0", "lrp oC0, c0, c1, c2"]);
+        assert_eq!(out, [20.0, 10.0, 0.25 * 10.0 + 0.75 * 20.0, 15.0]);
+        // Negative control: swapping the two interpolated operands changes the value.
+        let swapped = run_text(&["def c0 = 0.25, 0.25, 0.25, 0.25", "def c1 = 10.0, 10.0, 10.0, 10.0", "def c2 = 20.0, 20.0, 20.0, 20.0", "lrp oC0, c0, c2, c1"]);
+        assert_ne!(swapped[0], 0.25 * 10.0 + 0.75 * 20.0);
+    }
+
+    #[test]
+    fn rsq_is_the_reciprocal_root_of_the_absolute_value() {
+        // |-4| = 4, so 1/sqrt(4) = 0.5 in the masked lanes; the other lanes keep the output's initial 0.
+        assert_eq!(run_text(&["def c0 = -4.0, 0.0, 0.0, 0.0", "rsq oC0.xy, c0.x"]), [0.5, 0.5, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn sincos_writes_cos_to_x_and_sin_to_y() {
+        // The two constant operands are not read by the port (the exact functions are evaluated).
+        let out = run_text(&["def c0 = 0.5, 0.0, 0.0, 0.0", "def c1 = 0.0, 0.0, 0.0, 0.0", "sincos oC0.xy, c0.x, c1, c1"]);
+        assert!((out[0] - 0.5f32.cos()).abs() < 1e-7);
+        assert!((out[1] - 0.5f32.sin()).abs() < 1e-7);
+        // A write mask of y alone writes the sine and leaves x untouched.
+        let only_y = run_text(&["def c0 = 0.5, 0.0, 0.0, 0.0", "def c1 = 0.0, 0.0, 0.0, 0.0", "mov oC0, c0.zzzz", "sincos oC0.y, c0.x, c1, c1"]);
+        assert_eq!(only_y[0], 0.0);
+        assert!((only_y[1] - 0.5f32.sin()).abs() < 1e-7);
+        assert!(PsProgram::from_lines(["sincos oC0.xyz, c0.x, c1, c1"].into_iter()).is_err());
+    }
+
+    #[test]
+    fn the_saturate_modifier_clamps_the_written_value() {
+        // Squares: 4, 9, 0.25, 2.25 clamp to 1, 1, 0.25, 1.
+        assert_eq!(run_text(&["def c0 = 2.0, -3.0, 0.5, 1.5", "mul_sat oC0, c0, c0"]), [1.0, 1.0, 0.25, 1.0]);
+        // lrp(2, -3, 2) = 2*-3 + (1 - 2)*2 = -8, clamped to 0 in every lane.
+        assert_eq!(run_text(&["def c0 = 2.0, -3.0, 0.5, 1.5", "lrp_sat oC0, c0.x, c0.y, c0.x"]), [0.0; 4]);
+    }
+
+    #[test]
+    fn a_dropped_constant_or_a_flipped_operand_changes_the_pass() {
+        // Negative control for the dye bodies: the same lines with a constant dropped or an operand swapped give a
+        // different result (so a port that loses a uniform or reorders an operand is caught by the reference tests).
+        let full = run_text(&["def c0 = 0.3, 0.0, 0.0, 0.0", "def c1 = 0.9, 0.0, 0.0, 0.0", "lrp oC0, c0.x, c1, c0.y"]);
+        let flipped = run_text(&["def c0 = 0.3, 0.0, 0.0, 0.0", "def c1 = 0.9, 0.0, 0.0, 0.0", "lrp oC0, c0.x, c0.y, c1"]);
+        assert_ne!(full, flipped);
     }
 
     fn run_text(lines: &[&str]) -> [f32; 4] {
