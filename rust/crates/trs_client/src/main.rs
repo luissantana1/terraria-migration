@@ -10,7 +10,8 @@
 //! - `TRS_VALIDATION=0|1`        Vulkan validation layer (default 1 in debug builds)
 //! - `TRS_EXIT_AFTER_SECS=s`     quit after s seconds
 //! - `TRS_TEST_RESIZE=1`         scripted resize, minimize and restore
-//! - `TRS_CONTENT=path`          the Terraria install or its `Content` folder (default: the usual Steam paths)
+//! - `TRS_CONTENT=path`          the Terraria install or its `Content` folder (default: the port's own copy made by
+//!                               `trs-extract-assets`, then the usual Steam paths)
 //! - `TRS_LOAD=tiles,walls`      stream these `Images/` sheet groups (or file-name prefixes) and show them
 //! - `TRS_EXIT_WHEN_LOADED=s`    quit s seconds after everything requested is loaded
 //! - `TRS_WORLD=path.wld`        draw this world (read-only); arrow keys pan, `=` / `-` or the wheel zoom (1-2×)

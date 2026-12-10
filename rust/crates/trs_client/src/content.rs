@@ -35,7 +35,7 @@ impl Content {
             Ok(r) => Some(Arc::new(r)),
             Err(e) => {
                 eprintln!("[client] {e}");
-                eprintln!("[client] set TRS_CONTENT to your Terraria install (or its Content folder); drawing placeholders");
+                eprintln!("[client] run trs-extract-assets once (or set TRS_CONTENT to your Terraria install or its Content folder); drawing placeholders");
                 None
             }
         };

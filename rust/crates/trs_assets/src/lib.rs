@@ -10,6 +10,7 @@
 //! - [`atlas`]: edge extrusion for the texture atlas (the packer is `trs_render::atlas`).
 
 pub mod atlas;
+pub mod extract;
 pub mod font;
 pub mod root;
 pub mod sound;

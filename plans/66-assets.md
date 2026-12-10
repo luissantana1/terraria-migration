@@ -96,3 +96,16 @@ cargo run --release -p trs_client --example snapshot -- /tmp/out.png
 - **Font pages load whole into the atlas on first use** (each page is one texture). Latin text uses one page; CJK text
   would add pages as it is drawn.
 - No world is drawn yet (step 5): the client shows the sheets as a contact sheet.
+
+## Extract once (2026-12-10)
+
+The user needs Steam only for the asset extraction; after that the port must run without it. `trs-extract-assets`
+(`rust/crates/trs_assets/src/bin/`, logic in `src/extract.rs`) copies the install's `Content/` (source: `TRS_CONTENT`
+or the Steam paths, never the copy itself) to `owned_content_dir()`: `$TRS_DATA/Content`, else `terraria-rs/Content`
+under `$XDG_DATA_HOME` / `~/.local/share` (macOS `~/Library/Application Support`, Windows `%APPDATA%`). It copies to
+`Content.partial` and renames into place when every size checks; `--force` replaces an existing copy. Lookup order of
+`AssetRoot::find`: `TRS_CONTENT`, the copy, the Steam paths.
+
+Checked: 16,008 files (705 MB) copied, `diff -rq` against the install shows only the added `EXTRACTED.txt`; with
+`HOME=/nonexistent` (no Steam path reachable) and `TRS_DATA` set, the `sizes` example decodes every `Images/` texture
+from the copy. Unit tests in `extract.rs`. Nothing is decoded or converted yet (audio conversion, if wanted, is step 8).

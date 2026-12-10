@@ -25,11 +25,29 @@ impl AssetRoot {
         Err(AssetError::NoInstall(vec![path.display().to_string()]))
     }
 
-    /// `TRS_CONTENT` (an install or `Content` folder) when set, otherwise the usual Steam locations. The error lists
-    /// every path tried, for the missing-install message.
+    /// `TRS_CONTENT` (an install or `Content` folder) when set, then the port's own copy ([`owned_content_dir`], made
+    /// once by `trs-extract-assets`), then the usual Steam locations. The error lists every path tried, for the
+    /// missing-install message.
     pub fn find() -> Result<Self, AssetError> {
+        let mut v = env_candidate();
+        if let Some(d) = owned_content_dir() {
+            v.push(d);
+        }
+        v.extend(install_candidates());
+        Self::first_of(v)
+    }
+
+    /// The game's own install only (`TRS_CONTENT`, then the Steam locations), never the port's copy: the source of
+    /// `trs-extract-assets`.
+    pub fn find_install() -> Result<Self, AssetError> {
+        let mut v = env_candidate();
+        v.extend(install_candidates());
+        Self::first_of(v)
+    }
+
+    fn first_of(paths: Vec<PathBuf>) -> Result<Self, AssetError> {
         let mut tried = Vec::new();
-        for p in candidates() {
+        for p in paths {
             match Self::new(&p) {
                 Ok(r) => return Ok(r),
                 Err(_) => tried.push(p.display().to_string()),
@@ -94,13 +112,35 @@ impl AssetRoot {
     }
 }
 
-fn candidates() -> Vec<PathBuf> {
-    let mut v = Vec::new();
-    if let Ok(p) = std::env::var("TRS_CONTENT") {
-        if !p.is_empty() {
-            v.push(PathBuf::from(p));
-        }
+/// The port's own copy of `Content/`, so the game runs with no Steam install: `$TRS_DATA/Content` when `TRS_DATA` is
+/// set, otherwise `terraria-rs/Content` under the platform's data folder (`$XDG_DATA_HOME` or `~/.local/share` on
+/// Linux, `~/Library/Application Support` on macOS, `%APPDATA%` on Windows). `None` when no home folder is known.
+pub fn owned_content_dir() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("TRS_DATA").filter(|p| !p.is_empty()) {
+        return Some(PathBuf::from(p).join("Content"));
     }
+    let base = if cfg!(target_os = "windows") {
+        std::env::var_os("APPDATA").map(PathBuf::from)?
+    } else if cfg!(target_os = "macos") {
+        PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support")
+    } else {
+        match std::env::var_os("XDG_DATA_HOME").filter(|p| !p.is_empty()) {
+            Some(x) => PathBuf::from(x),
+            None => PathBuf::from(std::env::var_os("HOME")?).join(".local/share"),
+        }
+    };
+    Some(base.join("terraria-rs").join("Content"))
+}
+
+fn env_candidate() -> Vec<PathBuf> {
+    match std::env::var("TRS_CONTENT") {
+        Ok(p) if !p.is_empty() => vec![PathBuf::from(p)],
+        _ => Vec::new(),
+    }
+}
+
+fn install_candidates() -> Vec<PathBuf> {
+    let mut v = Vec::new();
     let home = std::env::var("HOME").map(PathBuf::from).unwrap_or_default();
     if cfg!(target_os = "windows") {
         v.push(PathBuf::from(r"C:\Program Files (x86)\Steam\steamapps\common\Terraria"));
