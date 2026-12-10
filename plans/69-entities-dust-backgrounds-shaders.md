@@ -7889,3 +7889,31 @@ Measured in `pristine/Terraria` (read only), not taken from the plan's earlier e
 - **Not changed:** no renderer, no client, no checker. The flag-off snapshot is untouched by this slice (no runtime code path uses the table yet).
 - **Deviation from the slice table:** the table said the oracle would run in `csharp/server/PortDiag/DyeDump.cs`; it runs in the probe
   because the server has no images. The gates are the ones written.
+
+## 7g3 b status (2026-12-10): blocked on the PixelShader constant-table map; the CPU reference not written
+
+**What is measured (the PixelShader disassembly, `~/.cache/xnb-shaders/work-7g1b`):**
+- The asm has 70 `technique 0, pass N, state S =` headers: 64 pixel shader bodies (`ps_2_0`) and 6 vertex bodies (`vs_2_0`).
+  Of the pixel bodies, 58 are state 0 and 6 are state 1 (the state-1 headers sit on pass numbers 53, 55, 58, 59, 60 and 61,
+  which are vertex object ids). The technique's pass blocks name the pixel object (and the vertex object where there is one).
+- The effect bytes hold 64 `CTAB` tables (`ps_2_0`; the vertex tables are not `ps_2_0` and are not read).
+- The tile method (7g2 b: CTAB k belongs to pass 44 - k, with 45 passes) does not carry over. The four candidate orders
+  (file order and object-id order, each forward and reversed) and the rank among pixel objects each leave 47 to 54 of the
+  64 pixel bodies with a register read that their CTAB does not name. Matching a CTAB to a body by its exact register set
+  leaves 27 bodies with no candidate and 18 with exactly one.
+- Example: `ArmorColored` (pixel object 4) reads c0 to c4 as uniforms (c5 and c6 are `def`s). No CTAB holds exactly those
+  five float registers; the one that names c0 to c4 (CTAB 47) names `uColor`, `uSecondaryColor`, `uTime`, `uSourceRect` and
+  `uImageSize0`, a different set, so the file-order CTAB is not object 4's.
+
+**Why it is blocked (code, not a decision):** the per-object CTAB needs the effect's object table (the fx_2_0 object records,
+which name each shader blob and the constant table inside it). `tools/shader-inventory.py` and `tools/tile-shader-ctab.py`
+read the CTABs in file order, which works for TileShader only. Without the object-to-CTAB map, no dye pass has its uniform
+registers, so the CPU reference (b), the GLSL with named inputs (c) and everything after it cannot be checked.
+
+**Next step (the unblock):** parse the fx_2_0 object table in `PixelShader_fx.fxo` (or take the object-to-blob order from vkd3d's
+`-x fx` output), tie each pixel object's blob to its CTAB, and check it as the 7g2 b check did (every read without a `def`
+named by its CTAB; the vertex objects of the 40 dye passes; the sampler registers). The working draft
+(`dye-pass-ctab-wip.py`) is outside the repo; it is not committed because it fails its own check.
+
+**Done in this stop:** slice a (the dye table, generated and checked). Slices b to i: not started, because b is their input.
+No runtime code changed in 7g3 so far; the flag-off path is unchanged by construction.
