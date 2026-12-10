@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Terraria.GameContent;
@@ -211,6 +212,12 @@ internal static unsafe class SimHost
 		public byte StoolInUse, PulleyDir;
 		public int PulleyFrame;
 		public byte Webbed, Shimmering;
+		// Version 28 (7e6-c2): the mount internals the mount draw reads (Rust PlayerSnap in the same order).
+		public int MountFrameExtra, MountIdleTime, MountIdleTimeNext, MountAbilityCharge;
+		public float MountFishronCounter;
+		public int MountExtraFrame;
+		public float MountExtraFrameCounter, MountDiodeRotation, MountOuterRingRotation;
+		public fixed int MountDrillBeams[16];
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -274,7 +281,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 27;
+	internal const uint SnapVersion = 28;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -487,6 +494,39 @@ internal static unsafe class SimHost
 	// Version 10 (plan 69, 7d2): the player side table row of slot i. MountedCenter and GetArmPosition() are pure
 	// accessors of the player's state after the tick, packed as their results; the sleeping and sitting offsets likewise
 	// (GetSleepingOffsetInfo, GetSittingOffsetInfo). The held item is inventory[selectedItem] (Player.HeldItem).
+	// Reads the mount internals of Mount (private fields) for the snapshot; 0 with no mount. Plan 69 (7e6-c2).
+	private static void MountInternals(Player p, ref NativePlayerSnap r)
+	{
+		if (!p.mount.Active) return;
+		const BindingFlags bf = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
+		object m = p.mount;
+		r.MountFrameExtra = (int)m.GetType().GetField("_frameExtra", bf).GetValue(m);
+		r.MountIdleTime = (int)m.GetType().GetField("_idleTime", bf).GetValue(m);
+		r.MountIdleTimeNext = (int)m.GetType().GetField("_idleTimeNext", bf).GetValue(m);
+		r.MountAbilityCharge = (int)m.GetType().GetField("_abilityCharge", bf).GetValue(m);
+		r.MountFishronCounter = p.MountFishronSpecialCounter;
+		object md = m.GetType().GetField("_mountSpecificData", bf).GetValue(m);
+		for (int k = 0; k < 16; k++) r.MountDrillBeams[k] = -1;
+		if (md == null) return;
+		if (md.GetType().Name == "ExtraFrameMountData")
+		{
+			r.MountExtraFrame = (int)md.GetType().GetField("frame", bf).GetValue(md);
+			r.MountExtraFrameCounter = (float)md.GetType().GetField("frameCounter", bf).GetValue(md);
+		}
+		if (md.GetType().Name == "DrillMountData")
+		{
+			r.MountDiodeRotation = (float)md.GetType().GetField("diodeRotation", bf).GetValue(md);
+			r.MountOuterRingRotation = (float)md.GetType().GetField("outerRingRotation", bf).GetValue(md);
+			var beams = (Array)md.GetType().GetField("beams", bf).GetValue(md);
+			for (int k = 0; k < beams.Length && k < 8; k++)
+			{
+				object bm = beams.GetValue(k);
+				var t = (Terraria.DataStructures.Point16)bm.GetType().GetField("curTileTarget", bf).GetValue(bm);
+				r.MountDrillBeams[2 * k] = t.X; r.MountDrillBeams[2 * k + 1] = t.Y;
+			}
+		}
+	}
+
 	internal static NativePlayerSnap PlayerSnapOf(int i)
 	{
 		Player p = Main.player[i];
@@ -627,6 +667,9 @@ internal static unsafe class SimHost
 			r.HeldEssScale = Main.essScale; r.HeldDiscoR = Main.DiscoR; r.HeldDiscoG = Main.DiscoG; r.HeldDiscoB = Main.DiscoB; r.HeldGFade = Main.gFade;
 			r.CarpetFrame = p.carpetFrame; r.StoolDye = p.cPortableStool; r.StoolInUse = (byte)(p.portableStoolInfo.IsInUse ? 1 : 0);
 			r.PulleyDir = p.pulleyDir; r.PulleyFrame = p.pulleyFrame; r.Webbed = (byte)(p.webbed ? 1 : 0); r.Shimmering = (byte)(p.shimmering ? 1 : 0);
+			// Version 28 (7e6-c2): the mount internals (private fields of Mount read by reflection; the drill and extra-frame data are
+			// the private nested classes of _mountSpecificData).
+			MountInternals(p, ref r);
 		}
 		return r;
 	}

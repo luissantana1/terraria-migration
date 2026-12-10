@@ -1735,6 +1735,22 @@ internal sealed class DrawProbeGame : Main
 		states.Add(new KeyValuePair<string, Action<Player>>("pulley1", p => { p.pulley = true; p.pulleyDir = 1; p.pulleyFrame = 2; }));
 		states.Add(new KeyValuePair<string, Action<Player>>("pulley2", p => { p.pulley = true; p.pulleyDir = 2; p.pulleyFrame = 0; }));
 		states.Add(new KeyValuePair<string, Action<Player>>("pulleyAnim", p => { p.pulley = true; p.pulleyDir = 1; p.itemAnimation = 5; p.itemAnimationMax = 10; }));
+		// Plan 69 (7e6-c2): every mount type once (the labels "mtall<N>" are new; the mount states above keep theirs), and the drill
+		// with two beams targeted (the beams are private DrillBeam objects of the mount's _mountSpecificData: set by reflection).
+		for (int mall = 1; mall < Terraria.ID.MountID.Count; mall++)
+		{
+			int ma = mall;
+			states.Add(new KeyValuePair<string, Action<Player>>("mtall" + ma, p => { p.mount.SetMount(ma, p); }));
+		}
+		states.Add(new KeyValuePair<string, Action<Player>>("drillBeams", p =>
+		{
+			p.mount.SetMount(63, p);
+			var md = typeof(Terraria.Mount).GetField("_mountSpecificData", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(p.mount);
+			if (md == null) return;
+			var beams = (Array)md.GetType().GetField("beams", BindingFlags.Public | BindingFlags.Instance).GetValue(md);
+			var b0 = beams.GetValue(0); b0.GetType().GetField("curTileTarget").SetValue(b0, new Terraria.DataStructures.Point16(30, 40));
+			var b3 = beams.GetValue(3); b3.GetType().GetField("curTileTarget").SetValue(b3, new Terraria.DataStructures.Point16(12, 7));
+		}));
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
