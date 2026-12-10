@@ -7022,6 +7022,18 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`, Mou
 | 7e6-f | Client wiring behind `TRS_PLAYERS=1` (flag off = nothing runs) | flag off unchanged; tests |
 | 7e6-close | `7e6 status`, `Handoff (after 7e6)`, the 7e6 table row with every open item | tests |
 
+## 7e6 status (2026-12-09): not started in code; slices blocked with reasons
+
+No 7e6 code was written in this run. Gates at HEAD (unchanged code): `states=1192 pass=1192 fail=0`; snapshot round trip `states=1192 equal=1192`; `body states=1192 pass=1139 fail=0 not_comparable=51 no_record=2`; `head states=1192 pass=1192 fail=0 not_comparable=0 no_record=0`; checker JSON `"status": "FAIL"` count 0; `cargo test -p trs_present --lib` 262 passed.
+
+- 7e6-a (held item 27, `DrawPlayer_27_HeldItem`, PlayerDrawLayers.cs 3148-3587, 440 lines): BLOCKED for this run. The layer needs tables and inputs the port does not have: `Main.DrawPlayerItemPos` (per-item hand offsets), `Item.staff` (staff branch), per-item `glowMask`, `heldItem.color` and `GetColor`, `GetItemDrawFrame` for multi-frame items, `ItemSlot.GetItemLight`, and the stealth change `DrawPlayer_27_HeldItem_ApplyStealthToColor`. Each needs a generated table or a snapshot bump (the glowMask/color/staff fields are not in the snapshot yet). Next step: generate those tables (tools/gen-*.py pattern), add the snapshot fields as a bump (SIM_SNAPSHOT_SWEEP 0 mismatches), then port the generic path first and check the existing held0-held4, swing2/5/15/18, staff, bowSwing and glove states per quad.
+- 7e6-b (33 FrozenOrWebbedDebuff, 24 Pulley, carpet, stool): NOT STARTED. Needs its own read of the vanilla ranges (DrawPlayer_24_Pulley at PlayerDrawLayers.cs 3034; 33 and the carpet/stool branches not yet located).
+- 7e6-c (Mount.Draw, Mount.cs 5568-6144, plus 02_MountBehindPlayer at 219 and 23_MountFront at 3010): NOT STARTED. About 576 lines of mount-type branches; probe states for mounts without one are not yet added.
+- 7e6-d (mount 54 velociraptor, head offsets 52/55/56/61): NOT STARTED; depends on 7e6-c.
+- 7e6-e (cart reverse, mount trails): NOT STARTED; depends on 7e6-c.
+- 7e6-f (client wiring behind `TRS_PLAYERS=1`): NOT STARTED.
+- Stale-read check (the coordinator's question): `player_feed.rs` line 79 maps `held_type` from `p.visual_type`; `SimHost.cs` line 526 fills `VisualType` from `vis.type` (the visual item). The server snapshot is taken at a point in the frame that has not been checked against the draw, so whether the live feed reads a stale item is open.
+
 ## Handoff (after 7e5)
 
 - Code: `rust/crates/trs_present/src/player_back.rs`, `player_balloon.rs`, `player_shield.rs`, `player_acc.rs` (offhand 18, waist 19, onhand 29, front 32), `player_glove.rs`, `player_wings.rs`; body wiring in `player_body.rs` (`body_call_order`, `body_fn`); inputs in `player_drawset.rs` (`PlayerDrawInput`, `GloveInput`), `player_feed.rs` (snapshot round trip); snapshot v20-v25 in `rust/crates/terraria_rs/src/sim/snapshot.rs` and `csharp/common/PortDiag/SimHost.cs`.
