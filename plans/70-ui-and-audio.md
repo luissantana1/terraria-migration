@@ -253,8 +253,9 @@ is about 50. The stops that are not needed for 1.0 (8g4b, 8h7) are marked.
    biggest steps. Mitigation: the stops are small and each ends in a stopping point; the Decisions below cut what is not
    needed for 1.0.
 2. **Snapshot fields for the inventory and chests (8d1, 8d5).** Inventory, chest contents and the NPC chat are not in the
-   snapshot. Each needs a version bump and a sweep. The player module is paused (memory, 2026-11-28): the inventory fields
-   come from the player module's state, and that must be checked first in 8d1.
+   snapshot. Each needs a version bump and a sweep. The player module is gated (ABIs 32-42, plans 58 and 61) and the item module too (plan 59): the
+   inventory fields come from their native records; 8d1 checks which are already in the snapshot (7e2 added the
+   armour, vanity, accessory and dye slots).
 3. **Draw recorder coverage (8a).** About 600 draw and text call sites, some through helpers (`Utils` string draws,
    `ChatManager`, the `UIElement` draw). A missed helper means a blind spot. Mitigation: the census in 8a lists every call
    site, and the recorder's count is compared with the grep count.
