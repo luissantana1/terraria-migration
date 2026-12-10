@@ -7035,7 +7035,8 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`, Mou
   - Snapshot colour: the headless server has no light map, so `held_color`/`item_color` for the server are unlit White, while the probe's colour is lit. The server path is therefore not checked against the record for lit colours.
   - Not ported in 27 (recorded unported, not drawn): special glows 3476, 4049 and 3779; phase colour 5670/5671 (`Item.GetPhaseColor`); solar scythe 5462 (needs the selected drawn projectile); held projectiles in any state; animated held items (`item_animation`: the frame counter is not in the snapshot).
   - Not ported: the `itemEffect` for a `useStyle` 8 item and the `vector3` display-doll case are ported, but no probe state covers them (not compared).
-- Slices 7e6-b to 7e6-f: see the 7e6 section below (not started).
+- Slices 7e6-b to 7e6-f: not done in this run (stopped after 7e6-a at the user's pacing rule; usage 24% of the 5-hour window, 6% of the week).
+- 7e6-b scope (next run): `DrawPlayer_24_Pulley` (3034), `DrawPlayer_33_FrozenOrWebbedDebuff` (3995), `DrawPlayer_03_Carpet` (230), `DrawPlayer_03_PortableStool` (246). Missing inputs: pulleyDir, pulleyFrame, carpetFrame, portableStoolInfo.IsInUse, webbed, shimmering, the carpet and stool dye shaders (cCarpet, cPortableStool), colorArmorLegs. These need a snapshot v27 bump (SimHost mirror, sweep 0 mismatches), probe states that draw each layer (w1 record has 0 pulley, 0 carpet, 0 stool quads; 1 frozen state with no quads), then the ports and per-quad checks.
 
 ## 7e6 status (2026-12-09): not started in code; slices blocked with reasons
 
