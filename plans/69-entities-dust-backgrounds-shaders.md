@@ -7951,3 +7951,27 @@ Gates on the final tree (run in this stop, after slice a; no runtime code change
 - **Facts for the next session:** the armour index is the packed local id (1 = item 1007); `SetShaderForData` picks the dye at draw time (head rule); `ArmorShaderData` reads the hourly clock from the server snapshot (no new client clock); NPC draws carry no dye in vanilla; projectile and dust dyes come from `GetSecondaryShader(cPet/cLight)`; 7g3's `sincos` needs a documented tolerance decision.
 - **User decisions (not acted on):** the sampler-1 decision (what sampler 1 holds when no dye sets it; the noise dyes bind their image as vanilla does); the coin dye 1980 (the player's inventory coins, a local-player value); the disco hair dye 1985 (`Main.DiscoR/G/B`, a client clock; the 7d2b item); the six open 7e decisions. Nothing here was decided.
 - **Next:** resolve b (the CTAB map), then c, d, e, and so on.
+
+## 7g3 b status, update (2026-12-10): the object map by containment; the PixelShader tables do not name every read register: NOT VERIFIED
+
+- **The map (tools/pixel-shader-objects.py, new):** each shader object is a size dword followed by its bytecode (the version
+  token is at the object's start). 70 size-prefixed blobs match the 70 asm headers (64 `ps_2_0`, 6 `vs_2_0`). Each blob holds its
+  own CTAB, so the table belongs to the object by containment (no order). Duplicate sizes: 5 groups; 3 are byte-identical; the
+  rest are split by the `def` constants (all present in the blob) and by the body's reads (the CTAB naming them). The
+  `(pass 0, pass 1)` size-224 pair (`Default`, `ColorOnly`) reads no uniform and defines no constant; their float tables are equal.
+- **Method check on TileShader (the known-good case):** the same containment rule gives 45 of 45 pixel bodies with every read
+  register named by their CTAB. So the method is right for TileShader.
+- **PixelShader, measured with that method:** 49 of 64 pixel bodies read a register their own CTAB does not name; 15 read only
+  named registers. Example: pass 3 (`ArmorColored`'s family, object 3, size 1432): the body reads c0 to c4 as uniforms, c5 is
+  its only `def` (one DEF instruction in the bytecode, checked by the token scan), the CTAB names `uColor` at c3 and
+  `uSaturation` at c4 (both consistent with the body's use) and nothing for c0 to c2. The bytes between the blobs are fixed
+  small records (no binding list found).
+- **Consequence:** the object map cannot be verified as the coordinator's rule requires (zero bodies reading an unnamed
+  register). I have not forced it: no name was invented for c0-c2, and the dye passes' uniforms are not named. The tool
+  exits with that failure (its check 2), so it is committed as the evidence, not as a passing gate.
+- **Open question (the next step, not done):** where the PixelShader's uniform registers c0-c2 are bound. Candidates: the fx_2_0
+  object records outside the CTAB (the parameter-to-register table of the effect, which the record layout between blobs would
+  contain), or pass-level constant states. Settling it needs the fx_2_0 record format; vkd3d's `-x fx` output of the object
+  records is the first thing to read.
+- **Slices c to i:** not started. They need named uniforms for the 40 dye passes, which this does not give. The coin dye 1980 and
+  the disco dye 1985 remain the user decisions named in the plan.
