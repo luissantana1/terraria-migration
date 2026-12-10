@@ -5043,7 +5043,7 @@ checks are most of it. `Graphics/Light` (5,452 lines) is the lighting engine, al
 | 7g1 | **Tooling and the shader path.** Extract and disassemble `ScreenShader` and `TileShader` as `PixelShader` was (pass counts, constants); the check harness: for each pass, the port's GLSL on the GPU against a reference on the same input image (a CPU interpreter of the ps_2_0 disassembly, or vanilla's effect run headless if the probe can capture it — decide by trying); the renderer side: a sprite carries a shader id and parameters, a pipeline per pass, built with `naga` (§6.1); a **shader registry mods can add to** (§10). First pass: `HorizonClouds` | ~0.3k | 1.5-2k | `HorizonClouds` GPU = reference within a tolerance written into the plan; validation clean | **Status (2026-12-10): closed. Slices a1-e committed (56a48a2, 83b1b27, fc87cb0, 299be17, b9f013f, 468b6b5); the gates are in "7g1 status".**
 | 7g2 | **Tile shader.** `TileShader`'s passes (paint, coatings and the other tile/wall effects) wired into the world layers (plan 67's draw selection reads them) | small C# | ~1k | per pass GPU = reference; flag-off world snapshot unchanged, flag-on snapshot of painted tiles equal to a vanilla capture |
 | 7g3 | **Dyes (armour shaders).** The 120 armour dye items (68 direct + 13 calls of `LoadBasicColorDye`; the plan's earlier 67 was wrong) over their 40 `PixelShader` passes, and the 12 hair items; applied where vanilla binds them (NPC, projectile, player, dust draws: the `entity_shader` input of 7c-7e) | ~0.6k C# | ~1.5-2k | per pass GPU = reference; the sweeps' dyed states (new probe states) PASS | **Status (2026-12-10, close-out): a, b, c, d (device PASS), e, f (player dyes behind TRS_DYES=1; mount dyes blocked on a snapshot bump), h (legacy hair CPU delegates, behind TRS_DYES=1; 1980/1985 stand-ins) done; g not done (snapshot bump 34 and the dust Apply(null) decision are the user's). See "7g3 status" and "Handoff (after 7g3)".**
-| 7g4 | **Misc shaders and vertex strips.** `MiscShaderData` (22), `VertexStrip`, the eight drawers, `FinalFractalHelper`; the projectile and NPC types waiting on them | ~1.3k | ~1.5-2k | per pass GPU = reference; the waiting projectile/NPC types PASS in their sweeps |
+| 7g4 | **Misc shaders and vertex strips.** `MiscShaderData` (22), `VertexStrip`, the eight drawers, `FinalFractalHelper`; the projectile and NPC types waiting on them | ~1.3k | ~1.5-2k | per pass GPU = reference; the waiting projectile/NPC types PASS in their sweeps | **Status (2026-12-10): slices in "7g4 slices"; s0 (the measured table) done; s1 (the pass-to-body binding) open; s2-s6 not started. Gates not rerun (no code changed).**
 | 7g5 | **Screen shaders, scene filters and sky passes.** `ScreenShaderData` (20), `Filters.Scene` (25), the shader passes of 7f's skies; the Moon Lord, pillars, 548, 636, 657, 681 | ~1.5k | ~2k | per pass GPU = reference; the waiting NPC types PASS; filtered screen captures equal vanilla's within the tolerance |
 | 7g6 | **Per-frame lights.** The 332 `AddLight` sites: find which already reach the client (the deferred effects of plan 63, the dust layer, the draw-time calls of 7d), wire the rest from the native modules, feed them into the light map | (332 sites) | ~0.5-1k | the `AddLight` call list per matched state recorded from vanilla and compared; plan 68's `light_compare` with the lights: 0 differences beyond float noise |
 | 7g7 | **Close-out.** What is left of step 7 (with reasons), the final Handoff of plan 69, `PLATFORM_ARCHITECTURE.md` §11 step 7 status; the on-screen comparisons per category listed for the user's quiet machine | — | small | the step-7 numbers per category |
@@ -8507,3 +8507,24 @@ GPU pass (slice c), unchanged.
 **Open at the start of 7g4 (not acted on here):** the six open 7e decisions and sampler 1 (the user's). Not a new decision: `uTime` comes from the snapshot clock (above). The projectile types' draws need their `Images/Extra_N` textures, which the dye path already loads for players; s2 must take them from the same asset path, not a new one.
 
 **Status (this stop, s0): done.** s1-s6 are not started in this run. The reasons are in the binding problem (s1 gates everything after it) and the probe work (s3-s5 need new vanilla runs with new run letters, several minutes each).
+
+## 7g4 status (2026-12-10): the measured table committed (7d59013); the code slices not started
+
+- **Done:** s0. `MiscShaderData` 22 registrations (21 PixelShader, 1 ScreenShader `WaterDebugDraw`), 16 distinct PixelShader pass
+  names, the images and projection flags, the uniform set of `Apply`, `uTime` as the snapshot clock, the drawer count (7 files
+  plus `FinalFractalHelper` = the eight), the 16 projectile types and their routes, the NPC check (no 7g4 NPC).
+- **Not done, with the reason:** s1 (the pass-to-body binding). The disassembly's state headers do not give one unambiguous body per
+  pass for object ids 64-70 and the vertex-first passes (see "Binding problem" in "7g4 slices"). Each rule tried gives a body that
+  the verified checks contradict (HorizonClouds at header 62), so the binding is open and no GLSL pass is written yet.
+- **Not done, not blocked:** s3 (the strip builder and the recorder's strip vertices). It needs a rewriter change, a rebuilt probe and new
+  vanilla runs (minutes each); not started in this stop.
+- **No gate was rerun:** no code changed in this stop. The last gates stand: projectile 1092 PASS, NPC 685 PASS (7g3 close-out).
+
+## Handoff (after 7g4 s0)
+
+- **Done:** the table and the measurements, committed as 7d59013. Plan 69 names the 16 projectile types and the 7 drawers + `FinalFractalHelper`.
+- **Next, in order:** s1 (resolve the binding: header vs object id for ids 64-70 and the six vertex-first passes; a negative control with a
+  wrong body; then the 21 registrations each bound to one body). Then s2 (GLSL, naga, the CPU reference, device check) and s3 (the strip
+  builder, with the recorder change and new vanilla run letters; s3 does not depend on s1 and can go first if the user prefers).
+- **Waiting for the user:** nothing new. The six open 7e decisions and sampler 1 are untouched.
+- **Not verified:** no GPU check, no probe run, no window or play test in this stop.
