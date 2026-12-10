@@ -8342,7 +8342,7 @@ GPU pass (slice c), unchanged.
 | d renderer side and device check | 8ee2b04, 1d9eabf, 677cb85 | PASS: device check 40 passes, 20352 pixels in the first run; 0 beyond one step after the f32 texel emulation (1d9eabf); controls caught |
 | e sampler-1 images | ddce350, b22b7dd | PASS: the image dyes (noise, Extra_156) bind sampler 1; device check 0 beyond one step; controls caught |
 | f player wiring | 8e84f96, 418aa78 | PASS for the wired sites behind TRS_DYES=1; checker 1388 PASS baseline, 1399 PASS with 11 dyed states; mount dyes not wired (see below) |
-| g projectiles and dusts | none | NOT DONE: needs the snapshot bump (cLight, cMinion, cGrapple, cPet owner data) and a stand-in decision for dust Apply(null) (see below) |
+| g projectiles and dusts | 383860e (v34), 5d3d629, 64d32ef, 55b7e53, b691bb9, 450f314, 95da937 | PARTLY DONE (final status: "7g3 close-out status (final)" at the end): snapshot v34/v35; mount, hair and projectile/NPC shader field in the record and the port; dust dyes drawn through the dye passes behind TRS_DYES=1; the projectile dyes are in the record and the port's rule but are not drawn (the client has no projectile dye block yet) |
 | h legacy hair dyes | be7340e | PASS: 11 CPU delegates ported (13 unit tests); 7 wired behind TRS_DYES=1; 1980 and 1985 use the stand-ins below |
 | i close-out | this section | the gates below |
 
@@ -8400,3 +8400,79 @@ GPU pass (slice c), unchanged.
   (which quad, which vanilla shader) is not yet pinned; the only mount-dye state is `dyeMount1007` (`cMount=1`).
 - Not done: item 2 (2863 tile light sample), item 3 (slice g: projectile and dust dyes, new recorder field and run letters),
   item 4 (probe states for the plain-drawn layers).
+
+## 7g3 close-out status (final) (2026-12-10)
+
+**Done in this run.**
+- **Dust dyes (commit 450f314).** Which dye ids reach a dust: `Dust.shader` is set to `GameShaders.Armor.GetSecondaryShader(id, player)` with
+  `cWings` (21+ sites in Player.cs), `cShoe`, `cMount` and `cMinecart` (Mount.cs, Player.cs), `cPet`, `cLight` and `ArmorSetDye()` (Projectile.cs, from
+  the owner), `cYorai`, `cBody`, `cWaist`, `cFlameWaker`, `cLeinShampoo` (PlayerDrawLayers.cs) and item 2870 by `GetShaderFromItemId`
+  (DelegateMethods.cs 399). Every one is a registry index, so the port's `Dust.shader` (`Option<u32>`) is that index. The only dust the port's client
+  spawns with a dye is the shampoo layer's (`cLeinShampoo`); the sim's projectile and player dust are not drawn by the client.
+  `trs_present::dust_dye` is the draw side: `DrawDust` calls `dust.shader.Apply(null)` (Main.cs 39712), so the dye's own colours, `uTime`
+  (snapshot clock), `uSourceRect` (0,0,4,4), `uRotation` 0, the image (sampler 1) and `uLightSource` 0 (entity null: a reflective dye is wired for a
+  dust) are set; `uDrawPosition`, `uImageSize0`, `uDirection` and `uLegacyArmorSheetSize` are NOT set and keep what the last `Apply` with a
+  `DrawData` left in the shared effect. 28 of the 40 passes read `uImageSize0`, ArmorHades reads `uDirection`, none reads the other two.
+  The client (`TRS_DYES=1`, `Effects::front`) gives each dyed dust `ShaderId::dye(i)`, its block and its image (the player layer's loaded images).
+- **Recorder.** `tools/rewriter` (draw-record): in `Main.DrawDust` the statement `armorShaderData = dust.shader;` is followed by
+  `DrawRecorder.SetShaderObject(armorShaderData)` and `TimeLogger.Dust.AddTime` is preceded by `SetShader(0)` (idempotent; applied to `host/`: 2 edits).
+  `SetShaderObject` writes the registry index (0 null, -1 outside the registry: the team armour's per-team dust objects). Every dust row has
+  `"shader"`. The probe's state dump has `"shader"` and `"dye"` (the index it asked for).
+- **Probe and check.** `DRAW_CHECK` appends 120 dust, one per armour dye, each followed by a plain one (DrawDust's batch switch both ways); the earlier
+  664 dust are unchanged. `reports/tmp-7c/bin/run-dust-check.sh <label> [light]` (new). `dust_draw_check` compares the record's index with the port's and
+  the pass the port gives it. Runs `d1`/`d2` (white) and `d3`/`d4` (engine light), each pair `cmp`-equal (record and state files):
+  `[dust] draws 2005, draws with a mismatch 0` (sprites with a dye 236) and `draws 1973, ... 0` (235); active flags 0 mismatches; gore 600 / 600, 0
+  mismatches (582 + 18). The plain dust draws before were 1533 (white) and 1503 (light) for 664 dust; the same 664 dust still draw and the
+  120 dyed dust add the rest, so no count dropped. The shampoo dust's shader through the player probe (`lein*D` states) was already compared.
+- **Snapshot v35 (task 2).** `[SIM] layout ok: input=35/35 sync=30/30 effect=107/107 entity=195/195 world=55/55 trailRow=13/13 trailPoint=13/13
+  player=1426/1426 version=35` and `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599,
+  mismatches 0` (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base <out> 600`; the `[RUST] liquid`
+  line is the same 2122 as before).
+- **Long coat (task 3, commit 95da937).** Cause: the `longBodyCoatItem` states never ran `UpdateVisibleAccessories`, which is where item 5587 sets
+  `Player.coat = 251` (Player.cs 37348), so there was no coat quad and no shader row (the dyed copy only set `cCoat`). The probe now runs it for
+  `longBodyCoat*` states. That exposed a port gap, fixed: the long-coat leg quads (`DrawPlayer_13_ArmorBackCoat`, `_16_ArmorLongCoat`, the 238 glow copy)
+  carried shader 0 where vanilla uses `cCoat` / `cBody`, and `DrawSittingLegs` ignored its `shaderIndex` (now a parameter at every call site, as vanilla:
+  cLegs, cBody, cCoat, `skinDyePacked`, 0). Runs `7g3j5a`/`7g3j5b` (cmp-equal): states 1652 pass 1652; body 1611 pass, 0 fail, 36 not comparable, 5 no
+  record; head 1652; every shader row equal (BackCoat 4/4, LongCoat 8/8).
+
+**Leftovers, each with its reason (no hash gate).**
+1. **Dust `Apply(null)` stand-in (user decision).** `uImageSize0` and `uDirection` are the last dyed draw's values in vanilla. The client passes
+   the last dyed player quad's texture size and direction; with none yet it uses the dust sheet's own size and direction 1. This is a draw-order
+   leftover, not a clock or a local-player value, but the port does not keep vanilla's order across frames (UI and other dyed draws also write it).
+   The dust check cannot test it (the record has no uniforms). A Twilight dye on a dust keeps its object's stored target in vanilla; the port uses the default (1, 1).
+2. **1980 (coins): stand-in zero coins** (the inventory is not in the snapshot). **1985 (disco hair): stand-in `anim.disco`** (`Main.DiscoR/G/B`, a client-kept clock).
+3. **Team armour 1969**: `TeamArmorShaderData` reads `player.team`; the client is single-player (`netMode` 0, vanilla then draws the plain `Default` pass for
+   players and dust), so the dye draws plain and a team dust is recorded as -1.
+4. **Reflective armours (`uLightSource`)** on players: `Lighting.GetSubLight` at four points of the entity; not wired (drawn plain, counted in
+   `dye_unwired`). On dust they ARE wired (entity null gives `uLightSource` 0).
+5. **Sampler 1 with no image**: open user decision (7e), not acted on; dyes whose pass samples sampler 1 without an image stay plain (also on dust).
+6. **Projectile dyes are not drawn.** The record and the port carry the owner's rule (`proj_shader::desired_shader`), but the client has no dye block
+   for projectile sprites and the 15 direct `SpriteBatch.Draw` sites of the projectile range stay a per-site list (`DIRECT_DRAW_ROWS`). NPCs: no dye in vanilla.
+7. **The sim's dust** (projectile AI, player update, mounts) is not spawned in the native client, so only the shampoo dust is dyed on screen; the
+   draw path takes any `Dust.shader`.
+8. **Mount-dye shader rows** still 181 of 183 and 10943 of 10945 in `dyeMount1007` (7g3 g item 1; the quad is not pinned yet) and the
+   hair dye 2863 reads the tile light sample (item 2, 64d32ef).
+9. **Flag-on differences that remain** (`TRS_DYES=1`): the reflective and team armours, sampler-1 dyes with no image, projectile dyes, and
+   the dust dyes' `uImageSize0`/`uDirection` stand-in draw as listed; no window or play test was run.
+10. **The six open 7e decisions** are untouched; sampler 1 stays an open user decision.
+
+**Gates on the final tree.**
+- Projectile (`V1=g5p1 V2=g5p2 reports/tmp-7c/bin/proj-check.sh g5`): `types 1136; PASS 1092; counts {'PASS': 1092, 'DRAW': 0, 'NO_PORT_PATH': 44, 'THROWS': 3, 'UNSTABLE': 0}`.
+- NPC (`V1=g5n1 V2=g5n2 reports/tmp-7c/bin/check.sh g5`): `types 697; PASS 685; counts {'PASS': 685, 'DRAW': 0, 'NO_PORT_PATH': 8, 'FRAME': 0, 'THROWS': 4, 'UNSTABLE': 0}`.
+- Player baseline `7e8s4a`: `states=1388 pass=1388 fail=0`; body `1367/0/18` NC, 3 no record; head 1388/1388; round trip 1388; `"status": "FAIL"` 0.
+- Player `7g3j5a`/`7g3j5b` (cmp-equal): 1652 pass; body 1611/0/36 NC/5 no record; head 1652; `"status": "FAIL"` 0 in both JSONs.
+- BG: `draw PASS 360 / 360 in scope`; `port states 600 PASS 600 FAIL 0` (`bg-draw-check.sh p21`).
+- Flag-off world snapshot (The_Dope_Base, 2145,274 960x540 1 12:00): `cmp` with `reports/tmp-7c/ws/base.png` identical.
+- `shader_check`: `HorizonClouds (object 62): cases 21780, mismatches 0, max abs diff 0e0, tolerance 1e-6: PASS`; three controls caught.
+- Dye GPU: `dye GPU check: passes 40, sprites 110, pixels 21120, exact 18601, within one 8-bit step 2519, beyond one step 0, worst step 1: PASS`.
+- `TRS_REQUIRE_GPU=1 ... cargo test --release -q -p trs_render -p trs_render_vk -p trs_present -p trs_client -p trs_world`: every target `ok` (36, 314, 4, 5, 5, 1, 1, 1, 9, 3, 56 passed; 0 failed). The client dust dye wiring has no unit test (smoke: flag-off snapshot identical).
+
+## Handoff (after 7g3, final)
+
+- **Done:** 7g3 a-f, h, and in g: snapshot v34/v35 (the sweep gives 0 mismatches), the mount, hair (2863) and projectile/NPC shader fields, the dust dyes through the dye
+  passes, the long-coat and sitting-leg shaders. Commits: 5d3d629, 64d32ef, 55b7e53, b691bb9, 450f314, 95da937 (plus this plan commit).
+- **Waiting for the user:** (1) the dust `Apply(null)` stand-in (last dyed player quad's size and direction, else the dust sheet's size and direction 1; Twilight target
+  (1, 1)); (2) the sampler-1 decision for image-less dyes; (3) confirmation of 1980 (zero coins) and 1985 (`anim.disco`); (4) team armour 1969 and the reflective player dyes
+  (wire `Lighting.GetSubLight` as a dye input?); (5) the six open 7e decisions.
+- **Next (on the user's go):** the projectile dye block in the client (needs the per-site split of the 15 direct draws), the two `dyeMount1007` shader rows, the dust spawned by the sim.
+- **Not verified on screen:** no window or play test.
