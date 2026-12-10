@@ -8192,3 +8192,69 @@ and 3 throws (the same as the baseline: `wing4823`, `wingAir4823`, `mtall50`).
 - **Team and reflective dyes**: their colours and light sample are not computed (listed above; not decided here).
 
 **The sampler-1 and the 1980/1985 decisions** (7g3 handoff) are unchanged.
+
+## 7g3 e status (2026-12-10): the dye images as sampler 1, PASS (code commit ddce350)
+
+**What is bound, and which passes read it.** The `UseImage` dyes bind their image as sampler 1 (vanilla `ArmorShaderData.Apply`
+sets `Textures[1]`). Of the 13 armour image dyes, the passes that read sampler 1 (their body has a `texld` of `s1`, the
+generated `shaders/dye/pNN.frag` with `image1`) are five: Fog (103, noise), Shifting Sands (114, noise), Shifting Pearlsands
+(115, noise), Nebula (117, noise), Vortex (118, noise). The other image dyes bind their image too (Twilight 94, Phase 97,
+Gel 99-102, Stardust 119, Hallow 104 with Extra_156), and their bodies do not sample it, so the binding changes nothing there.
+The hair dye 3259 (Twilight, noise) binds through the same path (its pass does not sample sampler 1). The sampler-1 passes
+with no image dye (Hades, Mushroom, Polarized, Solar, Void) are unchanged: the open sampler-1 decision, not acted on.
+
+**Mechanism (recorded).** `trs_render::DyeImageId` names a standalone image, made by `Renderer::add_dye_image` (not an atlas
+placement): RGBA8 UNORM, premultiplied as the atlas holds them, uploaded at once. `Sprite::dye_image` names it (`None` keeps
+the stand-in). Set 1 of each frame has one descriptor set per slot: slot 0 the white stand-in, slot k+1 the image k (up to
+`MAX_DYE_IMAGES` = 8); binding 0 the frame's block buffer, binding 1 the slot's image, binding 2 the dye sampler (nearest,
+repeat). A draw run is keyed by its slot, and binds that slot's set. The CPU reference is `trs_present::dye_draw::ImageTex`
+(the same nearest and repeat rule: the coordinate wrapped to [0, 1), texel `floor(c * size)`).
+
+**Coordinate and addressing.** The body's sampler-1 coordinate is the image's uv (the raw texture read the generated
+`texture(sampler2D(image1, ...), (coord).xy)` makes), not the atlas coordinate of sampler 0. Addressing: repeat. Vanilla does
+not set `SamplerStates[1]` for these dyes, so the device default applies; that default was not checked here (the port uses
+nearest, as the brief asks, and the wrap is the reading of a default `LinearWrap`). Both are open for a user check.
+
+**Client.** `Content::dye_image` reads the image from the game's content (`AssetRoot::read` + `Texture::from_xnb`, the
+port's own copy or the install) on first use and caches the result. `PlayerLayer::prepare_dyes` (called before the body draw
+when `TRS_DYES=1`) registers the keys of `player_dye::image_keys()`. `apply_dye` binds the image of a wired dye; a sampler-1
+pass whose image is missing is drawn plain and counted in `dye_unwired`. `player_dye`: a sampler-1 pass is unwired only when
+its dye has no image (`unwired_pass(pass, class, has_image)`); `image_of` and `reads_sampler_1` are new.
+
+**Gates.**
+
+1. The device check, `TRS_REQUIRE_GPU=1 TRS_SHADER_ASM=$HOME/.cache/xnb-shaders/work-7g1b/PixelShader.asm TRS_TILE_ASM=$HOME/.cache/xnb-shaders/work-7g1b/TileShader.asm cargo test --release -q -p trs_render_vk --test dye_gpu -- --nocapture`:
+   ```
+   dye image sprites: 26 of 110 (noise and Extra_156 bound as sampler 1)
+   dye GPU check: passes 40, sprites 110, pixels 21120, exact 18601, within one 8-bit step 2519, beyond one step 0, worst step 1: PASS
+   negative control (colour altered): mismatches beyond one step 17315: caught
+   negative control (texture alpha forced to 255): mismatches beyond one step 20423: caught
+   negative control (block zeroed): mismatches beyond one step 17252: caught
+   negative control (noise texels replaced): mismatches beyond one step 1740: caught
+   negative control (sampler-1 image swapped to Extra_156): mismatches beyond one step 1872: caught
+   test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.17s
+   ```
+   The tolerance is the one 8-bit step, unchanged. The images are the game's `Images/Misc/noise` and `Images/Extra_156`
+   (read from the content by `AssetRoot::find`). The sampler-1 CPU read replays the device's f32 steps for the wrap (as
+   the sampler-0 `Exact` does), and 0 pixels fall beyond the step.
+
+2. `cd rust && TRS_REQUIRE_GPU=1 TRS_SHADER_ASM=... TRS_TILE_ASM=... cargo test --release -q -p trs_render -p trs_render_vk -p trs_present -p trs_client -p trs_world`:
+   every target `test result: ok` (the counts: 296 passed in trs_present's unit tests, 36, 3, 4, 56, 9, 5, 5, 1, 1, 1 and 0 for
+   the other targets; 0 failed; exit 0). The `trs_present` count includes the new `image_dyes_bind_their_image_and_the_sampler_1_passes_need_one`
+   and `the_image_repeats_and_samples_nearest` tests.
+
+3. Flag-off world snapshot: `cd rust && cargo build --release -q -p trs_client --example world_snapshot`, then
+   `env -u TRS_PLAYERS -u TRS_DYES ./target/release/examples/world_snapshot ../reports/tmp-7c/ws/The_Dope_Base.wld ../reports/tmp-7c/ws/a7g3e.png 2145,274 960x540 1 12:00`
+   printed `3408 sprites at tile (2145, 274); validation errors 0 warnings 0; sheets 9/9 arrived, 0 failed, loaded in nothing requested, decode time on the asset thread 0.19 s, font pages 0`;
+   `cmp ../reports/tmp-7c/ws/a7g3e.png ../reports/tmp-7c/ws/base.png`: identical (rc 0, no output).
+
+**Not done (with reasons).**
+- No play test, no window, no flag-on visual comparison (the brief: no play test; the image binding through the client path
+  is compiled and type-checked, not run on a screen). The `TRS_DYES=1` run with the images is not measured.
+- The player probe checker was not re-run in this slice: the shader ids of the player rows did not change (the same
+  `player_dye::shader_id` on both sides; only the wiring of the image dyes and the drawn sampler-1 image changed).
+- The sampler-1 decision (what sampler 1 holds when no dye sets it) is unchanged: the image-less sampler-1 passes stay plain.
+- Mount dyes (`cMount`), the team and reflective dyes, the legacy hair dyes (slice h), the coin and disco dyes (1980, 1985)
+  are unchanged.
+- The vanilla sampler state of sampler 1 (filter and addressing) is not verified from the device; see "Coordinate and
+  addressing" above.
