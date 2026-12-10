@@ -133,7 +133,7 @@ internal static class Program
 		if (projectileLifecycleMode) mode = "projectile-lifecycle-foundation";
 		if (projectileUpdateMode) mode = "report";
 		if (rsp == null || !File.Exists(rsp)) { Console.Error.WriteLine("--rsp <refs.rsp> is required"); return 2; }
-		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "entity-struct-calls" && mode != "draw-record") { Console.Error.WriteLine("unsupported --mode"); return 2; }
+		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "entity-struct-calls" && mode != "draw-record" && mode != "audio-trace") { Console.Error.WriteLine("unsupported --mode"); return 2; }
 		// Entity and Item have a staged path. Any other type is report-only until a decision says otherwise.
 		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
 		if (projectileLifecycleMode) mode = "projectile-lifecycle";
@@ -243,6 +243,7 @@ internal static class Program
 		if (mode == "entity-struct-calls") return RewriteEntityStructCalls(compilation, trees, texts, apply);
 		if (mode == "tile-grid-owner") return RewriteTileGridOwner(trees, texts, apply);
 		if (mode == "draw-record") return RewriteDrawRecord(compilation, trees, texts, apply);
+		if (mode == "audio-trace") return RewriteAudioTrace(trees, apply);
 
 		var entity = compilation.GetTypeByMetadataName(targetType);
 		if (entity == null) { Console.Error.WriteLine(targetType + " not found in the compilation"); return 3; }
@@ -3919,6 +3920,94 @@ internal static class Program
 			return SyntaxFactory.InvocationExpression(callee, SyntaxFactory.ArgumentList(SyntaxFactory.SeparatedList(list)))
 				.WithTriviaFrom(node);
 		}
+	}
+
+	// plan 70 (8a, question ii): the audio decision trace (`--mode audio-trace [--apply]`, host tree). Each SoundEngine play overload
+	// gets one recorder call as its first statement (AudioRecorder.<kind>(label, the parameters)); Main.UpdateAudio gets one call
+	// before `audioSystem.UpdateAudioEngine();`. The recorder (csharp/client/PortDiag/AudioRecorder.cs) does nothing unless
+	// AUDIO_TRACE is set and reads only its arguments, so the game does the same work. A second apply finds the calls and changes nothing.
+	private sealed class AudioTraceRewriter : CSharpSyntaxRewriter
+	{
+		public int Hooks;
+		public readonly List<string> Unmatched = new List<string>();
+		private static readonly HashSet<string> SoundMethods = new HashSet<string> { "PlaySound", "PlayTrackedSound", "PlayTrackedLoopedSound" };
+		// parameter types (joined with ",") -> the recorder method that takes the same parameters.
+		private static readonly Dictionary<string, string> SoundKinds = new Dictionary<string, string>
+		{
+			{ "int,Vector2,int,float", "IntVec" },
+			{ "int,int,int,int,float,float", "Int" },
+			{ "LegacySoundStyle,Vector2,float,float", "LegacyVec" },
+			{ "LegacySoundStyle,int,int,float,float", "Legacy" },
+			{ "SoundStyle,Vector2,SoundPlayOverrides", "TrackedVec" },
+			{ "SoundStyle", "Tracked" },
+			{ "SoundStyle,Vector2,ActiveSound.LoopedPlayCondition,SoundPlayOverrides", "TrackedLooped" },
+		};
+
+		public override SyntaxNode VisitMethodDeclaration(MethodDeclarationSyntax node)
+		{
+			if (node.Body == null) return base.VisitMethodDeclaration(node);
+			var cls = node.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault();
+			string clsName = cls == null ? null : cls.Identifier.ValueText;
+			string name = node.Identifier.ValueText;
+			if (clsName == "SoundEngine" && SoundMethods.Contains(name))
+			{
+				if (node.Body.ToString().Contains("AudioRecorder.")) return node;
+				string key = string.Join(",", node.ParameterList.Parameters.Select(p => p.Type.ToString()));
+				string kind;
+				if (!SoundKinds.TryGetValue(key, out kind)) { Unmatched.Add(name + "(" + key + ")"); return node; }
+				string names = string.Join(", ", node.ParameterList.Parameters.Select(p => p.Identifier.ValueText));
+				string label = "SoundEngine." + name + "(" + key + ")";
+				var stmt = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.AudioRecorder." + kind + "(\"" + label + "\", " + names + ");");
+				Hooks++;
+				return node.WithBody(node.Body.WithStatements(InsertLine(node.Body.Statements, 0, stmt)));
+			}
+			if (clsName == "Main" && name == "UpdateAudio")
+			{
+				if (node.Body.ToString().Contains("AudioRecorder.")) return node;
+				var target = node.Body.DescendantNodes().OfType<ExpressionStatementSyntax>()
+					.FirstOrDefault(s => s.Expression.ToString() == "audioSystem.UpdateAudioEngine()");
+				var block = target == null ? null : target.Parent as BlockSyntax;
+				if (block == null) { Unmatched.Add("Main.UpdateAudio: audioSystem.UpdateAudioEngine() not found"); return node; }
+				int at = block.Statements.IndexOf(target);
+				var stmt = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.AudioRecorder.Music(curMusic, newMusic, musicFade, allowMusic);");
+				var newBlock = block.WithStatements(InsertLine(block.Statements, at, stmt));
+				Hooks++;
+				return node.ReplaceNode(block, newBlock);
+			}
+			return base.VisitMethodDeclaration(node);
+		}
+
+		// The new statement takes the indentation and leading trivia of the statement it goes before, on its own line.
+		private static SyntaxList<StatementSyntax> InsertLine(SyntaxList<StatementSyntax> list, int at, StatementSyntax stmt)
+		{
+			var before = list[at];
+			var lead = before.GetLeadingTrivia();
+			var indent = lead.LastOrDefault(t => t.IsKind(SyntaxKind.WhitespaceTrivia));
+			var newStmt = stmt.WithLeadingTrivia(lead).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"));
+			var oldStmt = before.WithLeadingTrivia(indent.IsKind(SyntaxKind.None) ? default(SyntaxTriviaList) : SyntaxFactory.TriviaList(indent));
+			return list.Replace(before, oldStmt).Insert(at, newStmt);
+		}
+	}
+
+	private static int RewriteAudioTrace(List<SyntaxTree> trees, bool apply)
+	{
+		var targets = new[] { "/Terraria/Audio/SoundEngine.cs", "/Terraria/Main.cs" };
+		int hooks = 0, files = 0;
+		foreach (var suffix in targets)
+		{
+			var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith(suffix));
+			if (tree == null) { Console.Error.WriteLine("audio-trace: expected exactly one " + suffix + "; nothing written"); return 4; }
+			var rewriter = new AudioTraceRewriter();
+			var outNode = rewriter.Visit(tree.GetRoot());
+			foreach (var u in rewriter.Unmatched) Console.Error.WriteLine("  UNMATCHED (not hooked): " + Rel(tree.FilePath) + " " + u);
+			if (rewriter.Unmatched.Count > 0 && apply) { Console.Error.WriteLine("audio-trace: unmatched site(s) in " + suffix + "; refusing to apply"); return 4; }
+			Console.WriteLine("  " + Rel(tree.FilePath) + " hooks: " + rewriter.Hooks);
+			if (apply && rewriter.Hooks > 0) File.WriteAllText(tree.FilePath, outNode.ToFullString());
+			hooks += rewriter.Hooks;
+			if (rewriter.Hooks > 0) files++;
+		}
+		Console.WriteLine("audio-trace " + (apply ? "applied" : "would apply") + ": " + hooks + " hook(s) in " + files + " file(s)");
+		return 0;
 	}
 
 	private static int RewriteDrawRecord(Compilation compilation, List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)

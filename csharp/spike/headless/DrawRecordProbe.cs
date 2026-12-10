@@ -144,6 +144,26 @@ public static class DrawProbeProgram
 		string save = Path.Combine(Environment.CurrentDirectory, "save");
 		Directory.CreateDirectory(save);
 		Program.SavePath = save;
+		// Plan 70 (8a): the embedded libraries (ReLogic etc.) load from the exe's manifest resources, as LinuxLaunch does; the
+		// probe's entry point does not run LinuxLaunch, so it sets the same resolver here.
+		AppDomain.CurrentDomain.AssemblyResolve += (object sender, ResolveEventArgs sargs) =>
+		{
+			string resourceName = new AssemblyName(sargs.Name).Name + ".dll";
+			string text = Array.Find(typeof(Program).Assembly.GetManifestResourceNames(), (string element) => element.EndsWith(resourceName));
+			if (text == null) return null;
+			using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(text);
+			byte[] array = new byte[stream.Length];
+			stream.Read(array, 0, array.Length);
+			return Assembly.Load(array);
+		};
+		RunGame();
+	}
+
+	// Separate method: the JIT loads DrawProbeGame's base (Main, with ReLogic fields) when it compiles this method, so it must
+	// run after the resolver above is set, not as part of Main.
+	[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+	private static void RunGame()
+	{
 		using (var game = new DrawProbeGame()) game.Run();
 	}
 }
@@ -285,6 +305,7 @@ internal sealed class DrawProbeGame : Main
 			else if (Environment.GetEnvironmentVariable("FILTER_SWEEP") != null) ProbeFilterSweep();
 			else if (Environment.GetEnvironmentVariable("HEADER_DUMP") != null) ProbeHeaderDump();
 			else if (Environment.GetEnvironmentVariable("DYE_DUMP") != null) ProbeDyeDump();
+			else if (Environment.GetEnvironmentVariable("AUDIO_TRACE") != null) ProbeAudioTrace();
 			else Probe();
 			Console.WriteLine("[draw-probe] done");
 		}
@@ -4403,6 +4424,48 @@ internal sealed class DrawProbeGame : Main
 	{
 		Entity e = a.entity;
 		return "{\"top_x\":" + Fb(e.Top.X) + ",\"visual_y\":" + Fb(e.VisualPosition.Y) + ",\"direction\":" + e.direction + ",\"width\":" + e.width + "}";
+	}
+
+	// Plan 70 (8a, question ii; AUDIO_TRACE=<path>): the audio decision trace fixture. The audio system is set up as vanilla's
+	// LoadContent does it (SoundEngine.Initialize, SoundEngine.Load, the music-loaded flag), then a fixed list of sound calls
+	// (one per overload, at tick 0) and AUDIO_TICKS (default 120) UpdateAudio calls, with the menu flag on for the first half and
+	// off for the second. Nothing is drawn. With SDL_AUDIODRIVER=dummy there is no output device. A call that throws is printed
+	// as "[audio-trace] failed", and the run goes on (its line is already in the trace: the recorder logs before the call).
+	private void ProbeAudioTrace()
+	{
+		int ticks = int.TryParse(Environment.GetEnvironmentVariable("AUDIO_TICKS"), out int tk) ? tk : 120;
+		audioSystem = Terraria.Audio.SoundEngine.Initialize();
+		try { Terraria.Audio.SoundEngine.Load(Services); } catch (Exception e) { Console.WriteLine("[audio-trace] load failed: " + e.GetType().Name); }
+		typeof(Main).GetField("_musicLoaded", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(this, true);
+		Console.WriteLine("[audio-trace] audio supported=" + Terraria.Audio.SoundEngine.IsAudioSupported + " ticks=" + ticks);
+		// The style variations and random pitches draw from two static UnifiedRandom fields seeded by the clock (vanilla). The
+		// probe seeds them (reflection, probe only) so two runs give the same trace.
+		typeof(Terraria.Audio.LegacySoundStyle).GetField("Random", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, new UnifiedRandom(20261210));
+		typeof(Terraria.Audio.SoundStyle).GetField("_random", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, new UnifiedRandom(20261211));
+		var update = typeof(Main).GetMethod("UpdateAudio", BindingFlags.NonPublic | BindingFlags.Instance);
+		var pos = new Vector2(400f, 300f);
+		var tracked = new Terraria.Audio.LegacySoundStyle(4, 1);
+		var looping = new Terraria.Audio.LegacySoundStyle(5, 1);
+		var overrides = default(Terraria.Audio.SoundPlayOverrides);
+		var calls = new (string, Action)[]
+		{
+			("PlaySound(int,Vector2)", () => Terraria.Audio.SoundEngine.PlaySound(0, pos, 1, 0f)),
+			("PlaySound(LegacySoundStyle,Vector2)", () => Terraria.Audio.SoundEngine.PlaySound(new Terraria.Audio.LegacySoundStyle(2, 1), pos)),
+			("PlaySound(LegacySoundStyle,int,int)", () => Terraria.Audio.SoundEngine.PlaySound(new Terraria.Audio.LegacySoundStyle(3, 1, 2), 10, 20, 0.2f, 0.5f)),
+			("PlaySound(int,int,int,...)", () => Terraria.Audio.SoundEngine.PlaySound(4, 10, 20, 1, 0.5f, 0.1f)),
+			("PlayTrackedSound(SoundStyle,Vector2,overrides)", () => Terraria.Audio.SoundEngine.PlayTrackedSound(tracked, pos, overrides)),
+			("PlayTrackedLoopedSound", () => Terraria.Audio.SoundEngine.PlayTrackedLoopedSound(looping, pos, null, overrides)),
+			("PlayTrackedSound(SoundStyle)", () => Terraria.Audio.SoundEngine.PlayTrackedSound(tracked)),
+		};
+		foreach (var (label, call) in calls)
+		{
+			try { call(); } catch (Exception e) { Console.WriteLine("[audio-trace] failed " + label + ": " + e.GetType().Name + ": " + e.Message); }
+		}
+		for (int i = 0; i < ticks; i++)
+		{
+			gameMenu = i < ticks / 2;
+			try { update.Invoke(this, null); } catch (Exception e) { Console.WriteLine("[audio-trace] tick " + i + " failed: " + e.GetType().Name); }
+		}
 	}
 
 	private void Probe()
