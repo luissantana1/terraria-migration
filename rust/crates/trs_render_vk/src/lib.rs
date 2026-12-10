@@ -65,6 +65,8 @@ struct Instance {
 const OFFSCREEN_FORMAT: vk::Format = vk::Format::R8G8B8A8_UNORM;
 
 static SPRITE_VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite.vert.spv"));
+// The dye passes' vertex stage: the same geometry, with the sprite-local texcoord and the block index in v_params_b (7g3 d).
+static SPRITE_DYE_VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite_dye.vert.spv"));
 static SPRITE_FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite.frag.spv"));
 /// The built-in pixel-shader passes, in `trs_render::shaders::BUILTIN` order (`ShaderId(i + 1)`).
 static HORIZON_CLOUDS_FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/horizon_clouds.frag.spv"));
@@ -86,9 +88,10 @@ fn pass_code() -> Vec<(ShaderId, &'static [u8])> {
 }
 
 /// The compiled shaders, for the SPIR-V checks in the tests.
-pub fn shader_binaries() -> [(&'static str, &'static [u8]); 4] {
+pub fn shader_binaries() -> [(&'static str, &'static [u8]); 5] {
     [
         ("sprite.vert", SPRITE_VERT),
+        ("sprite_dye.vert", SPRITE_DYE_VERT),
         ("sprite.frag", SPRITE_FRAG),
         ("horizon_clouds.frag", HORIZON_CLOUDS_FRAG),
         ("light_blur.comp", include_bytes!(concat!(env!("OUT_DIR"), "/light_blur.comp.spv"))),
@@ -457,13 +460,17 @@ impl SpritePipeline {
             }
         };
         let vert = shader_module(ctx, SPRITE_VERT);
-        let made = match &vert {
-            Ok(v) => Self::build_passes(ctx, layout, dye_layout, *v, format),
-            Err(e) => Err(fail(e.0.clone())),
+        let dye_vert = shader_module(ctx, SPRITE_DYE_VERT);
+        let made = match (&vert, &dye_vert) {
+            (Ok(v), Ok(d)) => Self::build_passes(ctx, layout, dye_layout, *v, *d, format),
+            (Err(e), _) | (_, Err(e)) => Err(fail(e.0.clone())),
         };
         unsafe {
             if let Ok(v) = vert {
                 dev.destroy_shader_module(v, None);
+            }
+            if let Ok(d) = dye_vert {
+                dev.destroy_shader_module(d, None);
             }
         }
         match made {
@@ -479,12 +486,12 @@ impl SpritePipeline {
     }
 
     /// The plain sprite pipelines (`sprite.frag`) and one set per built-in pass; all or nothing.
-    fn build_passes(ctx: &Context, layout: vk::PipelineLayout, dye_layout: vk::PipelineLayout, vert: vk::ShaderModule, format: vk::Format) -> Result<([vk::Pipeline; 2], Vec<(ShaderId, [vk::Pipeline; 2])>)> {
+    fn build_passes(ctx: &Context, layout: vk::PipelineLayout, dye_layout: vk::PipelineLayout, vert: vk::ShaderModule, dye_vert: vk::ShaderModule, format: vk::Format) -> Result<([vk::Pipeline; 2], Vec<(ShaderId, [vk::Pipeline; 2])>)> {
         let plain = Self::build_with(ctx, layout, vert, SPRITE_FRAG, format)?;
         let mut passes: Vec<(ShaderId, [vk::Pipeline; 2])> = Vec::new();
         for (id, code) in pass_code() {
-            let l = if id.is_dye() { dye_layout } else { layout };
-            match Self::build_with(ctx, l, vert, code, format) {
+            let (l, v) = if id.is_dye() { (dye_layout, dye_vert) } else { (layout, vert) };
+            match Self::build_with(ctx, l, v, code, format) {
                 Ok(p) => passes.push((id, p)),
                 Err(e) => {
                     let all = std::iter::once(plain).chain(passes.iter().map(|(_, p)| *p));
@@ -1210,6 +1217,12 @@ impl VulkanRenderer {
     /// A texture's size without padding.
     pub fn texture_size(&self, id: TextureId) -> Option<(u32, u32)> {
         self.atlas.entries.get(id.0 as usize).map(|e| (e.w, e.h))
+    }
+
+    /// Where a texture's first (unpadded) texel sits in the atlas: (page, x, y) in atlas pixels. The device samples at
+    /// (x + c * w) / PAGE_SIZE, so a device check needs it to replay the sample's f32 arithmetic (plan 69, 7g3 d fix).
+    pub fn texture_atlas_origin(&self, id: TextureId) -> Option<(u32, u32, u32)> {
+        self.atlas.entries.get(id.0 as usize).map(|e| (e.page, e.x, e.y))
     }
 }
 

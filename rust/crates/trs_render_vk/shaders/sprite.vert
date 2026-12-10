@@ -42,7 +42,4 @@ void main() {
     v_color = corner.y < 0.5 ? top : bottom;
     v_params = params;
     v_params_b = params_b;
-    // The sprite's dye block index (flags.w, plan 69, 7g3 d) rides in .z: the TileShader and HorizonClouds passes read
-    // only .x and .y (or nothing here), and the dye passes read .z.
-    v_params_b.z = flags.w;
 }
