@@ -5200,6 +5200,48 @@ Gates on the final tree (468b6b5), run in this stop:
 to vanilla's target path; the 8-bit rounding of the target is vanilla's (an 8-bit render target), so the port rounds too. Neither
 is a difference from vanilla. No user decision is needed for 7g2, and no new client clock or local-player value is added.
 
+## 7g2 status (2026-12-10): the TileShader paint passes, wired; the flag-on vanilla compare is not done
+
+| slice | commit | result |
+|---|---|---|
+| table | 7ed1d44 | written (the binding map, gates, blocked items) |
+| a settings and pass index | e743212 | PASS: 6776 rows bit-exact to the oracle dump; the pass index map |
+| b CPU reference | 9eae2b9 | PASS: the ps_2_0 ops, the CTAB reverse order, the leaf registers; 9 tests |
+| d renderer side | 1902935 | PASS: 8 sprite params, pass ids 2+i, 44 pass pipelines built by naga |
+| c1-c3 device checks | 1d7f14c | PASS: families A (0-27), B (28-39), C (40-43) on the GPU vs the CPU reference, 0 pixels beyond one 8-bit step; controls caught |
+| e world selection | f557a3c | PASS: painted tiles and walls carry their pass and settings; the client draws them behind `TRS_PAINT=1`; flag-off snapshot byte-identical |
+| f synthetic wiring check | 1dda206 | PASS: a painted block's draw maps to its pass and params (`paint_tests`) |
+| g close-out | this commit | the gates below |
+
+**Not done, and why:** the flag-on comparison of painted tiles with a vanilla capture. The 7g1 c probe does not read pixels
+back, so there is no vanilla pixel to compare with. The device checks (c1-c3) compare every pass with the CPU reference
+of the disassembly, which is the 7g2 rule when no capture exists. Tree tops, branches and cage tops are not painted (plan
+67's special draws); pass 44 is unbound in vanilla; coatings are light and alpha paths (plan 68). See "7g2 blocked items".
+
+**Gates on the final code (commit 1dda206), run in this stop:**
+- `NPC m1/m2` (`V1=m1 V2=m2 reports/tmp-7c/bin/check.sh 7g2`): `types 697; PASS 685; counts {'PASS': 685, 'DRAW': 0, 'NO_PORT_PATH': 8, 'FRAME': 0, 'THROWS': 4, 'UNSTABLE': 0}`
+- `projectile m1/m2` (`V1=m1 V2=m2 reports/tmp-7c/bin/proj-check.sh 7g2`): `types 1136; PASS 1092; counts {'PASS': 1092, 'DRAW': 0, 'NO_PORT_PATH': 44, 'THROWS': 3, 'UNSTABLE': 0}`
+- player 7e8s4a (`player_drawset_check`): `states=1388 pass=1388 fail=0`; `snapshot round trip: states=1388 equal=1388`; zero `"status": "FAIL"`. The body/head split (1367/18 NC, head 1388) is not printed on stdout by this run and is not re-stated here.
+- BG draw (`bg-draw-check.sh p21`): `draw PASS 360 / 360 in scope`. The script's default second input `p8` panicked in `sky_check` (`no [bg-sky-size] sun`); not part of the gate, not investigated.
+- BG port (`bg-port-check.sh`): `port states 600 PASS 600 FAIL 0`.
+- flag-off `world_snapshot` (The_Dope_Base, 960x540): byte-identical to `reports/tmp-7c/ws/base.png`.
+- `shader_check` (PixelShader.asm): HorizonClouds PASS, 0 mismatches; three negative controls caught. The TileShader is covered by the c1-c3 device checks.
+- GPU tests with `TRS_REQUIRE_GPU=1` (`tile_gpu`, `horizon_gpu`): 1 + 3 passed.
+- `cargo test --release -q -p trs_present -p trs_client -p trs_world`: 36 + 271 + 56 passed, 0 failed.
+
+## Handoff (after 7g2)
+
+- **Done:** the paint path of TileShader (passes 0-43) on the CPU reference and on the device, selected by the world draw
+  behind `TRS_PAINT=1`.
+- **Waiting on the user:** the flag-on check against a vanilla capture (needs a probe that reads pixels back, and the quiet
+  machine for the client run); the client play test with `TRS_PAINT=1`. Not started (see the user's rule).
+- **Blocked, plan 67:** tree tops, branches and cage tops (special draws). Painting them needs the special draw path.
+- **Blocked, plan 68:** Glow (1) and Echo (2) coatings are light and alpha paths, not shader passes.
+- **Vanilla:** pass 44 is never selected; no port work needed.
+- **User decisions, not touched:** the six 7e decisions and the sampler-1 decision. A new assumption to confirm: the bool
+  `invertSpecialGroupResult` is written as 1.0 / 0.0 in the register (`paint_sprite`).
+- **Next:** 7g3-7g6 (the other shaders), per the 7g order notes above.
+
 ## 7g2 a status (2026-12-10): the binding map and the paint settings, PASS
 
 - **Source of the values:** the oracle dump, not a transcription. `csharp/server/PortDiag/TreePaintDump.cs` (new; hooked
