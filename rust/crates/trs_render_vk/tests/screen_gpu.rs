@@ -145,7 +145,7 @@ fn draw_of(pass: u32, p: &ScreenParams, ids: &Ids, zero: bool, swap: bool, frame
         block = [[0.0; 4]; 16];
     }
     let images = if swap { [Some(ids.images[0]), Some(ids.images[2]), Some(ids.images[1])] } else { ids.images.map(Some) };
-    ScreenDraw { pass, block, blend: Blend::Alpha, images, scene_sampler: frame_sampler, image_sampler: MiscSampler::PointWrap }
+    ScreenDraw { pass, block, blend: Blend::Alpha, tint: [1.0; 4], images, scene_sampler: frame_sampler, image_sampler: MiscSampler::PointWrap }
 }
 
 fn render(r: &mut VulkanRenderer, sprites: &[Sprite], draws: &[ScreenDraw], clear: [f32; 4]) -> Vec<u8> {
@@ -161,6 +161,10 @@ fn image_texes(imgs: &[TextureData]) -> Vec<ImageTex<'_>> {
 
 /// The CPU result of `pass` over an 8-bit frame `src` (W x H RGBA), all pixels.
 fn cpu_apply(pass: u32, p: &ScreenParams, src: &[u8]) -> Vec<[i32; 4]> {
+    cpu_apply_tinted(pass, p, src, [1.0; 4])
+}
+
+fn cpu_apply_tinted(pass: u32, p: &ScreenParams, src: &[u8], tint: [f32; 4]) -> Vec<[i32; 4]> {
     let imgs: Vec<TextureData> = (0..3).map(image).collect();
     let t = image_texes(&imgs);
     let scene = NearestClamp { w: W, h: H, rgba: src };
@@ -168,7 +172,7 @@ fn cpu_apply(pass: u32, p: &ScreenParams, src: &[u8]) -> Vec<[i32; 4]> {
     for y in 0..H {
         for x in 0..W {
             let uv = [(x as f32 + 0.5) / W as f32, (y as f32 + 0.5) / H as f32];
-            let b = screen_draw::run_pixel(pass, p, uv, &scene, [&t[0], &t[1], &t[2]]).unwrap_or_else(|e| panic!("pass {pass}: {e}"));
+            let b = screen_draw::run_pixel_tinted(pass, p, uv, tint, &scene, [&t[0], &t[1], &t[2]]).unwrap_or_else(|e| panic!("pass {pass}: {e}"));
             out.push([b[0] as i32, b[1] as i32, b[2] as i32, b[3] as i32]);
         }
     }
@@ -362,4 +366,33 @@ fn a_screen_draw_with_a_bad_pass_is_skipped_and_counted() {
     assert_eq!(skipped, 6);
     let plain = px_list(&render(&mut r, &sprite, &[], [0.0; 4]));
     assert_eq!(beyond(&plain, &got), 0, "with every filter skipped the frame is the unfiltered scene");
+}
+
+/// The draw's vertex colour (`v0`, `Main.ColorOfTheSkies` in `FilterManager.EndCapture`) reaches the passes that read it (13, 14, 15,
+/// 16, 19, 25): every pass against the CPU with a non-white tint, and the control that a white tint on the device differs for those.
+#[test]
+fn the_tint_reaches_the_passes_that_read_v0() {
+    let Some(mut r) = renderer(true) else { return };
+    let ids = setup(&mut r);
+    let sprite = [frame_sprite(&ids)];
+    let frame = frame_bytes();
+    let tint = [0.8f32, 0.5, 0.9, 1.0];
+    let (mut total, mut tinted_passes, mut control_passes) = (0usize, 0usize, 0usize);
+    for &pass in &screen_draw::bound_indices() {
+        let p = params_of(pass as u64 * 10 + 5);
+        let mut d = draw_of(pass, &p, &ids, false, false, MiscSampler::PointClamp);
+        d.tint = tint;
+        let got = px_list(&render(&mut r, &sprite, &[d], [0.0; 4]));
+        let want = cpu_apply_tinted(pass, &p, &frame, tint);
+        let m = beyond(&want, &got);
+        total += m;
+        // The control: the white-tint reference differs from the tinted device output for a pass that reads v0.
+        let white = cpu_apply(pass, &p, &frame);
+        let c = beyond(&white, &got);
+        control_passes += (c > 0) as usize;
+        tinted_passes += (white != want) as usize;
+    }
+    println!("tint: pixels beyond one step {total}; passes whose output depends on the tint {tinted_passes}; control (white reference) caught on {control_passes}: {}", if total == 0 && control_passes > 0 { "PASS" } else { "FAIL" });
+    assert_eq!(total, 0);
+    assert!(control_passes > 0, "no pass read the tint");
 }

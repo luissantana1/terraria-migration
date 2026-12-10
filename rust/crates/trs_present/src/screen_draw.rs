@@ -84,9 +84,14 @@ pub fn cpu_program(index: u32, params: &ScreenParams) -> Result<PsProgram, Strin
 /// `uv` is the full-screen texcoord, `scene` the captured frame (s0), `images` s1-s3 (missing images are the caller's
 /// choice: pass a 1x1 texture).
 pub fn run_pixel(index: u32, params: &ScreenParams, uv: [f32; 2], scene: &dyn Tex2D, images: [&dyn Tex2D; 3]) -> Result<[u8; 4], String> {
+    run_pixel_tinted(index, params, uv, [1.0; 4], scene, images)
+}
+
+/// [`run_pixel`] with the draw's vertex colour `tint` (`v0`).
+pub fn run_pixel_tinted(index: u32, params: &ScreenParams, uv: [f32; 2], tint: [f32; 4], scene: &dyn Tex2D, images: [&dyn Tex2D; 3]) -> Result<[u8; 4], String> {
     let prog = cpu_program(index, params)?;
     let samplers: [&dyn Tex2D; 4] = [scene, images[0], images[1], images[2]];
-    let out = prog.run_t([1.0; 4], &[[uv[0], uv[1], 0.0, 0.0]], &samplers)?;
+    let out = prog.run_t(tint, &[[uv[0], uv[1], 0.0, 0.0]], &samplers)?;
     Ok(out.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8))
 }
 

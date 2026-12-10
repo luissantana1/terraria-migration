@@ -24,7 +24,9 @@ include!(concat!(env!("OUT_DIR"), "/screen_pass_code.rs"));
 
 /// Screen draws per frame (the filter limit of vanilla's `FilterManager` is 16).
 pub const MAX_SCREEN_DRAWS: usize = 32;
-const BLOCK_BYTES: usize = 256;
+/// One draw's uniform block: c0-c15 (256 bytes) and the tint (the sprite colour v0: 16 bytes), padded to the offset alignment every device allows.
+const BLOCK_BYTES: usize = 512;
+const BLOCK_USED: usize = 272;
 
 /// One validated screen draw, ready to record.
 #[derive(Clone, Copy, Debug)]
@@ -332,7 +334,7 @@ impl ScreenGpu {
                 [vk::DescriptorImageInfo::default().sampler(self.samplers[sampler_slot(d.scene_sampler)])],
                 [vk::DescriptorImageInfo::default().sampler(self.samplers[sampler_slot(d.image_sampler)])],
             ];
-            let buffer_info = [vk::DescriptorBufferInfo::default().buffer(blocks_raw).offset(0).range(BLOCK_BYTES as u64)];
+            let buffer_info = [vk::DescriptorBufferInfo::default().buffer(blocks_raw).offset(0).range(BLOCK_USED as u64)];
             let mut writes = Vec::new();
             for (b, info) in image_infos.iter().enumerate() {
                 writes.push(vk::WriteDescriptorSet::default().dst_set(set).dst_binding(b as u32).descriptor_type(vk::DescriptorType::SAMPLED_IMAGE).image_info(info));
@@ -342,8 +344,11 @@ impl ScreenGpu {
             }
             writes.push(vk::WriteDescriptorSet::default().dst_set(set).dst_binding(6).descriptor_type(vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC).buffer_info(&buffer_info));
             unsafe { ctx.device.update_descriptor_sets(&writes, &[]) };
-            let bytes: &[u8] = unsafe { std::slice::from_raw_parts(d.block.as_ptr().cast(), BLOCK_BYTES) };
-            self.frames[frame].blocks.mapped()[k * BLOCK_BYTES..(k + 1) * BLOCK_BYTES].copy_from_slice(bytes);
+            let bytes: &[u8] = unsafe { std::slice::from_raw_parts(d.block.as_ptr().cast(), 256) };
+            let tint: &[u8] = unsafe { std::slice::from_raw_parts(d.tint.as_ptr().cast(), 16) };
+            let dst = &mut self.frames[frame].blocks.mapped()[k * BLOCK_BYTES..(k + 1) * BLOCK_BYTES];
+            dst[..256].copy_from_slice(bytes);
+            dst[256..272].copy_from_slice(tint);
             out.push(PreparedScreen { slot: *slot, blend: d.blend, set, offset: (k * BLOCK_BYTES) as u32 });
         }
         (out, skipped)

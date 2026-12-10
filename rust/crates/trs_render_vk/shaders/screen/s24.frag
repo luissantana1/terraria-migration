@@ -8,7 +8,7 @@ layout(set = 0, binding = 2) uniform texture2D image2;
 layout(set = 0, binding = 3) uniform texture2D image3;
 layout(set = 0, binding = 4) uniform sampler samp_scene;
 layout(set = 0, binding = 5) uniform sampler samp_image;
-layout(std140, set = 0, binding = 6) uniform ScreenBlock { vec4 c[16]; };
+layout(std140, set = 0, binding = 6) uniform ScreenBlock { vec4 c[16]; vec4 tint; };
 
 layout(location = 0) in vec2 v_uv;
 layout(location = 0) out vec4 out_color;
@@ -20,7 +20,7 @@ vec4 sample3(vec2 c) { return textureLod(sampler2D(image3, samp_image), c, 0.0);
 
 void main() {
     vec4 t0 = vec4(v_uv, 0.0, 0.0);
-    vec4 v0 = vec4(1.0);
+    vec4 v0 = tint;
     vec4 r0 = vec4(0.0);
     vec4 r1 = vec4(0.0);
     vec4 r2 = vec4(0.0);

@@ -215,6 +215,9 @@ pub struct ScreenDraw {
     /// The pass's constant registers `c0`-`c15`, computed by `trs_present::screen_draw::block` from the named parameters.
     pub block: DyeBlock,
     pub blend: Blend,
+    /// The vertex colour of the filter's draw (`v0`; `Main.ColorOfTheSkies` for `FilterManager.EndCapture`): read by the passes that
+    /// read `v0` (13, 14, 15, 16, 19, 25). White for a draw with no tint.
+    pub tint: [f32; 4],
     /// `UseImage1`-`UseImage3` (sampler 1-3; `None` is the 1x1 white stand-in). The images are `add_misc_image` images.
     pub images: [Option<MiscImageId>; 3],
     /// The sampler state of the captured frame (s0) and of the images (s1-s3).
