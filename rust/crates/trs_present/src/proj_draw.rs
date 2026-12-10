@@ -1195,6 +1195,15 @@ pub fn draw_env(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &She
         return r;
     }
     // 28421-29746: the early special branches (7d5a), before the generic preamble.
+    // 28767-28778 (7g4 s5): EmpressBladeDrawer's sprites (`DrawProj_EmpressBlade` with the hue of `num22`); vanilla returns after
+    // them. The strip is built by the caller (`strip_drawers`), before these sprites.
+    if p.proj_type == 946 {
+        let hue = crate::proj_draw_methods::empress_hue(p);
+        return match crate::proj_draw_methods::empress_blade(p, env, hue, out) {
+            Ok(()) => Route::Generic,
+            Err(()) => Route::Waiting,
+        };
+    }
     let pole_pos = match crate::proj_draw_early::draw(p, env, out) {
         crate::proj_draw_early::Early::Return(r) => return r,
         crate::proj_draw_early::Early::Continue { pole_pos } => pole_pos,

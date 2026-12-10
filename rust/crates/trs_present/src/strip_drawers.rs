@@ -47,6 +47,8 @@ pub struct StripState<'a> {
     pub ai1: f32,
     pub local_ai0: f32,
     pub gt: f32,
+    /// `EmpressBladeDrawer`'s `ColorStart` and `ColorEnd` (946 only; `proj_draw_methods::empress_colours`).
+    pub empress: Option<(Rgba, Rgba)>,
 }
 
 const WHITE: Rgba = [255, 255, 255, 255];
@@ -223,6 +225,24 @@ fn final_fractal(s: &StripState) -> Option<StripDraw> {
     finish(&strip, "FinalFractalVertex", uni)
 }
 
+/// EmpressBladeDrawer (946): `PrepareStrip` with `oldPos.Length` pairs and backsides, width 36; the colour lerps `ColorStart` to
+/// `ColorEnd` (clamped), fades to the tail (clamped) and halves its alpha. The `Use*` calls: ShaderSpecificData (1, 0, 0, 0.6).
+fn empress_blade(s: &StripState) -> Option<StripDraw> {
+    let (start, end) = s.empress?;
+    let colour = move |p: f32| {
+        let mut r = clerp(start, end, glv(0.0, 0.7, p, true));
+        r = cmul(r, 1.0 - glv(0.0, 0.98, p, true));
+        r[3] /= 2;
+        r
+    };
+    let width = |_p: f32| 36.0;
+    let offset = [-s.screen[0] + s.size[0] / 2.0, -s.screen[1] + s.size[1] / 2.0];
+    let mut strip = VertexStrip::new();
+    strip.prepare_strip(s.old_pos, s.old_rot, &colour, &width, offset, Some(s.old_pos.len()), true);
+    let uni = Uniforms { ssd: [1.0, 0.0, 0.0, 0.6], ..Uniforms::plain() };
+    finish(&strip, "FinalFractalVertex", uni)
+}
+
 /// The strip of one projectile state, when its drawer builds one (the 15 types of the 7g4 s3 check; 946 and 995 are not
 /// here). `None`: the drawer draws no strip for this state (fewer than three vertices, as `DrawTrail`).
 pub fn strip_draw(s: &StripState) -> Option<StripDraw> {
@@ -233,12 +253,13 @@ pub fn strip_draw(s: &StripState) -> Option<StripDraw> {
         106 => light_disc(s),
         121 | 122 | 123 | 124 | 125 | 126 | 597 | 1120 => gem_staff(s),
         933 | 1100 => final_fractal(s),
+        946 => empress_blade(s),
         _ => None,
     }
 }
 
 /// The types of the strip check (7g4 s3): the 14 projectile types with a strip here (946 is not: its colours are open).
-pub const STRIP_TYPES: [i32; 14] = [16, 34, 79, 106, 121, 122, 123, 124, 125, 126, 597, 1120, 933, 1100];
+pub const STRIP_TYPES: [i32; 15] = [16, 34, 79, 106, 121, 122, 123, 124, 125, 126, 597, 1120, 933, 1100, 946];
 
 /// One strip in the record's format (`DrawRecorder.Strip`): `{"strip":{"misc","u","n","v","i"}}`, floats as quoted IEEE bits.
 pub fn strip_json(d: &StripDraw) -> String {

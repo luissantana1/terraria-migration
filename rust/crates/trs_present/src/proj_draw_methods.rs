@@ -626,6 +626,21 @@ pub fn fairy_queen_shot(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> R
     Ok(())
 }
 
+/// `num22` of Main.cs 28769-28776 (7g4 s5): the hue of 946's colours, from `Main.GlobalTimeWrappedHourly` (`num20`), the
+/// projectile's `IndexForVisuals` and the owner's `maxMinions` (`num21`, at least 1).
+pub fn empress_hue(p: &ProjDraw) -> f32 {
+    let num20 = p.global_time % 3f32 / 3f32;
+    let num21 = 1f32.max(p.owner.max_minions as f32);
+    (p.visual_index as f32) % num21 / num21 + num20
+}
+
+/// `EmpressBladeDrawer.ColorStart` and `ColorEnd` (Main.cs 28769-28776): `GetFairyQueenWeaponsColor(0, 0, hue)` at `num22 % 1`
+/// and `(num22 + 0.5) % 1`.
+pub fn empress_colours(p: &ProjDraw) -> (Rgba, Rgba) {
+    let num22 = empress_hue(p);
+    (fq_color(p, 0f32, 0f32, Some(num22 % 1f32)), fq_color(p, 0f32, 0f32, Some((num22 + 0.5f32) % 1f32)))
+}
+
 /// `Main.DrawProj_EmpressBlade` (946, Main.cs 36734-36767), with the hue of the 946 branch (`num22`). Ported, not
 /// dispatched: vanilla draws 946's vertex strip (`EmpressBladeDrawer`, 7g) before this.
 pub fn empress_blade(p: &ProjDraw, env: &ProjEnv, hue_override: f32, out: &mut Vec<Sprite>) -> Result<(), ()> {

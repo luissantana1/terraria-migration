@@ -37,6 +37,7 @@ fn main() {
             ai1: kv["ai1"].parse().expect("ai1"),
             local_ai0: kv["localAI0"].parse().expect("localAI0"),
             gt: kv["gt"].parse().expect("gt"),
+            empress: None,
         };
         println!("{{\"mark\":\"proj {label}\"}}");
         let Some(draw) = strip_draw(&state) else { continue };

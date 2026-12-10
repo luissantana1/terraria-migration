@@ -97,8 +97,8 @@ DRAW_PORTED_7D6 = {28660, 28663, 28669, 28672, 28675, 28678, 28681, 28684, 28687
 # Plan 69, 7g4 s5: the vertex-strip cases of the 14 types of `strip_drawers::STRIP_TYPES` (28705 FlameLash, 28709 MagicMissile,
 # 28713 the gem staff shots, 28755 LightDisc, 28759 FinalFractalHelper, 28763 RainbowRod). Each line holds only strip types; the
 # strip is built by the caller (`proj_sweep_check`, and the client later) before the sprites of the later ported cases. 946
-# (28767, EmpressBladeDrawer) stays routed: its colours are open.
-DRAW_PORTED_7G4_S5 = {28705, 28709, 28713, 28755, 28759, 28763}
+# (28767, EmpressBladeDrawer, 946: its sprites are `proj_draw_methods::empress_blade`, drawn by `draw_env` before the early cases).
+DRAW_PORTED_7G4_S5 = {28705, 28709, 28713, 28755, 28759, 28763, 28767}
 DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_7D5A | DRAW_PORTED_7D5B | DRAW_PORTED_7D6 | DRAW_PORTED_7G4_S5
 # Ported cases whose body always returns: a type they take never reaches a later case, so the dispatch answers `None`
 # (the port draws it) at their position even if a later case's condition could match.

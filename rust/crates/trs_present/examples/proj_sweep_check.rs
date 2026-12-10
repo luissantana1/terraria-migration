@@ -240,6 +240,7 @@ fn main() {
                 ai1: f("ai1"),
                 local_ai0: f("localAI0"),
                 gt: f("gt"),
+                empress: if proj_type == 946 { Some(trs_present::proj_draw_methods::empress_colours(&p)) } else { None },
             };
             if let Some(d) = trs_present::strip_drawers::strip_draw(&st) {
                 println!("{}", trs_present::strip_drawers::strip_json(&d));
