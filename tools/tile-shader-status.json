@@ -1,0 +1,660 @@
+{
+ "bound_index_range": [
+  0,
+  43
+ ],
+ "ctab_order": "reverse (CTAB k is pass 44 - k), checked per pass",
+ "effect": "TileShader",
+ "leaf_registers": [
+  {
+   "name": "invertSpecialGroupResult",
+   "register": 5
+  },
+  {
+   "name": "leafHueTestOffset",
+   "register": 4
+  },
+  {
+   "name": "leafMaxHue",
+   "register": 1
+  },
+  {
+   "name": "leafMaxSat",
+   "register": 3
+  },
+  {
+   "name": "leafMinHue",
+   "register": 0
+  },
+  {
+   "name": "leafMinSat",
+   "register": 2
+  }
+ ],
+ "passes": 45,
+ "passes_detail": [
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 44,
+   "family": "A (paint 31)",
+   "object": 1,
+   "pass": 0,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 43,
+   "family": "A (paints 1-27)",
+   "object": 2,
+   "pass": 1,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 42,
+   "family": "A (paints 1-27)",
+   "object": 3,
+   "pass": 2,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 41,
+   "family": "A (paints 1-27)",
+   "object": 4,
+   "pass": 3,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 40,
+   "family": "A (paints 1-27)",
+   "object": 5,
+   "pass": 4,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 39,
+   "family": "A (paints 1-27)",
+   "object": 6,
+   "pass": 5,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 38,
+   "family": "A (paints 1-27)",
+   "object": 7,
+   "pass": 6,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 37,
+   "family": "A (paints 1-27)",
+   "object": 8,
+   "pass": 7,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 36,
+   "family": "A (paints 1-27)",
+   "object": 9,
+   "pass": 8,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 35,
+   "family": "A (paints 1-27)",
+   "object": 10,
+   "pass": 9,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 34,
+   "family": "A (paints 1-27)",
+   "object": 11,
+   "pass": 10,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 33,
+   "family": "A (paints 1-27)",
+   "object": 12,
+   "pass": 11,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 32,
+   "family": "A (paints 1-27)",
+   "object": 13,
+   "pass": 12,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 31,
+   "family": "A (paints 1-27)",
+   "object": 14,
+   "pass": 13,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 30,
+   "family": "A (paints 1-27)",
+   "object": 15,
+   "pass": 14,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 29,
+   "family": "A (paints 1-27)",
+   "object": 16,
+   "pass": 15,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 28,
+   "family": "A (paints 1-27)",
+   "object": 17,
+   "pass": 16,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 27,
+   "family": "A (paints 1-27)",
+   "object": 18,
+   "pass": 17,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 26,
+   "family": "A (paints 1-27)",
+   "object": 19,
+   "pass": 18,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 25,
+   "family": "A (paints 1-27)",
+   "object": 20,
+   "pass": 19,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 24,
+   "family": "A (paints 1-27)",
+   "object": 21,
+   "pass": 20,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 23,
+   "family": "A (paints 1-27)",
+   "object": 22,
+   "pass": 21,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 22,
+   "family": "A (paints 1-27)",
+   "object": 23,
+   "pass": 22,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 21,
+   "family": "A (paints 1-27)",
+   "object": 24,
+   "pass": 23,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 20,
+   "family": "A (paints 1-27)",
+   "object": 25,
+   "pass": 24,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 19,
+   "family": "A (paints 1-27)",
+   "object": 26,
+   "pass": 25,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 18,
+   "family": "A (paints 1-27)",
+   "object": 27,
+   "pass": 26,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 17,
+   "family": "A (paints 1-27)",
+   "object": 28,
+   "pass": 27,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "invertSpecialGroupResult",
+    "leafHueTestOffset",
+    "leafMaxHue",
+    "leafMaxSat",
+    "leafMinHue",
+    "leafMinSat",
+    "s0"
+   ],
+   "ctab": 16,
+   "family": "B (grass, special groups)",
+   "object": 29,
+   "pass": 28,
+   "uniform_registers_read": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "constants_named": [
+    "invertSpecialGroupResult",
+    "leafHueTestOffset",
+    "leafMaxHue",
+    "leafMaxSat",
+    "leafMinHue",
+    "leafMinSat",
+    "s0"
+   ],
+   "ctab": 15,
+   "family": "B (grass, special groups)",
+   "object": 30,
+   "pass": 29,
+   "uniform_registers_read": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "constants_named": [
+    "invertSpecialGroupResult",
+    "leafHueTestOffset",
+    "leafMaxHue",
+    "leafMaxSat",
+    "leafMinHue",
+    "leafMinSat",
+    "s0"
+   ],
+   "ctab": 14,
+   "family": "B (grass, special groups)",
+   "object": 31,
+   "pass": 30,
+   "uniform_registers_read": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "constants_named": [
+    "invertSpecialGroupResult",
+    "leafHueTestOffset",
+    "leafMaxHue",
+    "leafMaxSat",
+    "leafMinHue",
+    "leafMinSat",
+    "s0"
+   ],
+   "ctab": 13,
+   "family": "B (grass, special groups)",
+   "object": 32,
+   "pass": 31,
+   "uniform_registers_read": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "constants_named": [
+    "invertSpecialGroupResult",
+    "leafHueTestOffset",
+    "leafMaxHue",
+    "leafMaxSat",
+    "leafMinHue",
+    "leafMinSat",
+    "s0"
+   ],
+   "ctab": 12,
+   "family": "B (grass, special groups)",
+   "object": 33,
+   "pass": 32,
+   "uniform_registers_read": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "constants_named": [
+    "invertSpecialGroupResult",
+    "leafHueTestOffset",
+    "leafMaxHue",
+    "leafMaxSat",
+    "leafMinHue",
+    "leafMinSat",
+    "s0"
+   ],
+   "ctab": 11,
+   "family": "B (grass, special groups)",
+   "object": 34,
+   "pass": 33,
+   "uniform_registers_read": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "constants_named": [
+    "invertSpecialGroupResult",
+    "leafHueTestOffset",
+    "leafMaxHue",
+    "leafMaxSat",
+    "leafMinHue",
+    "leafMinSat",
+    "s0"
+   ],
+   "ctab": 10,
+   "family": "B (grass, special groups)",
+   "object": 35,
+   "pass": 34,
+   "uniform_registers_read": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "constants_named": [
+    "invertSpecialGroupResult",
+    "leafHueTestOffset",
+    "leafMaxHue",
+    "leafMaxSat",
+    "leafMinHue",
+    "leafMinSat",
+    "s0"
+   ],
+   "ctab": 9,
+   "family": "B (grass, special groups)",
+   "object": 36,
+   "pass": 35,
+   "uniform_registers_read": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "constants_named": [
+    "invertSpecialGroupResult",
+    "leafHueTestOffset",
+    "leafMaxHue",
+    "leafMaxSat",
+    "leafMinHue",
+    "leafMinSat",
+    "s0"
+   ],
+   "ctab": 8,
+   "family": "B (grass, special groups)",
+   "object": 37,
+   "pass": 36,
+   "uniform_registers_read": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "constants_named": [
+    "invertSpecialGroupResult",
+    "leafHueTestOffset",
+    "leafMaxHue",
+    "leafMaxSat",
+    "leafMinHue",
+    "leafMinSat",
+    "s0"
+   ],
+   "ctab": 7,
+   "family": "B (grass, special groups)",
+   "object": 38,
+   "pass": 37,
+   "uniform_registers_read": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "constants_named": [
+    "invertSpecialGroupResult",
+    "leafHueTestOffset",
+    "leafMaxHue",
+    "leafMaxSat",
+    "leafMinHue",
+    "leafMinSat",
+    "s0"
+   ],
+   "ctab": 6,
+   "family": "B (grass, special groups)",
+   "object": 39,
+   "pass": 38,
+   "uniform_registers_read": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "constants_named": [
+    "invertSpecialGroupResult",
+    "leafHueTestOffset",
+    "leafMaxHue",
+    "leafMaxSat",
+    "leafMinHue",
+    "leafMinSat",
+    "s0"
+   ],
+   "ctab": 5,
+   "family": "B (grass, special groups)",
+   "object": 40,
+   "pass": 39,
+   "uniform_registers_read": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 4,
+   "family": "C (paints 28-30)",
+   "object": 41,
+   "pass": 40,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 3,
+   "family": "C (paints 28-30)",
+   "object": 42,
+   "pass": 41,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 2,
+   "family": "C (paints 28-30)",
+   "object": 43,
+   "pass": 42,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 1,
+   "family": "C (paint 30, wall hacks)",
+   "object": 44,
+   "pass": 43,
+   "uniform_registers_read": []
+  },
+  {
+   "constants_named": [
+    "s0"
+   ],
+   "ctab": 0,
+   "family": "D (unbound in vanilla)",
+   "object": 45,
+   "pass": 44,
+   "uniform_registers_read": []
+  }
+ ],
+ "readers_of_leaf_registers": [
+  28,
+  29,
+  30,
+  31,
+  32,
+  33,
+  34,
+  35,
+  36,
+  37,
+  38,
+  39
+ ],
+ "unbound_passes": [
+  44
+ ]
+}

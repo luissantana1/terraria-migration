@@ -5220,6 +5220,29 @@ is a difference from vanilla. No user decision is needed for 7g2, and no new cli
 - **Still open for later slices:** the settings are per tile type and style; the draw side (slice e) decides which draws get
   one (tiles and walls now; tree tops, branches and cage tops wait for their draws).
 
+## 7g2 b status (2026-12-10): the CPU reference for the TileShader passes, PASS
+
+- **The constant tables (found, not assumed).** The `.fxo` holds 45 `CTAB` tables. `tools/tile-shader-ctab.py` (new; writes
+  `tools/tile-shader-status.json`, byte-equal on rerun) shows that CTAB k belongs to pass 44 - k: for every pass, the constant
+  registers that the disassembly reads without a `def` are named by that pass's table. Only passes 28-39 read uniforms, and
+  they read c0-c5, always the same map: c0 `leafMinHue`, c1 `leafMaxHue`, c2 `leafMinSat`, c3 `leafMaxSat`, c4
+  `leafHueTestOffset`, c5 `invertSpecialGroupResult` (a float register, the bool stored as 1.0 or 0.0). The other 33 passes
+  have only `def` constants, so the six settings never change their output. Assumption to check later: the bool's 1.0/0.0 encoding
+  (vanilla's `SetValue(bool)` in FNA); the port uses 1.0 for `invertSpecialGroupResult` true.
+- **The reference (`trs_present/src/shader_ref.rs`).** New ops: `cmp` (ps_2_0: `src0 >= 0 ? src1 : src2`, per component), `min`,
+  `max`, `rcp` (scalar: the first component of the source), `frc`, `abs`; the source negation `-r0`. `LEAF_REGISTERS` and
+  `LeafUniforms::apply` load the settings. `run_paint` is vanilla's paint stage: the colour input is white (the target draw
+  uses `Color.White`), the output is clamped and rounded to 8 bits (`target_byte`).
+- **Gates:** `TRS_TILE_ASM=$HOME/.cache/xnb-shaders/work-7g1b/TileShader.asm cargo test --release -p trs_present shader_ref`:
+  9 passed (including `cmp_picks_by_the_sign_of_its_first_operand`, `source_negation_applies_after_the_swizzle`,
+  `min_max_abs_frc_and_rcp`, `the_paint_stage_quantises_to_eight_bits`, `the_leaf_uniforms_load_the_registers_of_the_table`,
+  and `tile_shader_passes_parse_and_pass_zero_is_the_identity`: all 45 passes parse; pass 0 is the identity on 8-bit texels).
+  `tools/tile-shader-ctab.py`: PASS (45 passes; reverse order; one leaf map, equal to `LEAF_REGISTERS`; readers 28-39).
+- **Negative controls:** a flipped `cmp` convention fails `cmp_picks_by_the_sign_of_its_first_operand` (it expects
+  `[1, 20, 30, 40]`); a sign-bit test of `-0.0` fails the `-0.0` case (`-0.0 >= 0` is true, as IEEE gives it).
+- **Not a comparison yet:** slice b has no port maths for the passes, so it cannot show a port mismatch; the GPU comparison
+  against this reference is slice c. The reference is the only side here, and it is the disassembly's own operations.
+
 ## 7g1 c status (2026-12-10): the check harness, `HorizonClouds` PASS on the CPU reference
 
 **Decision: the CPU route, not a headless capture.** Tried and read first: vanilla's `HorizonClouds` draws through

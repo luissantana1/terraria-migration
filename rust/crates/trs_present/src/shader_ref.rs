@@ -2,8 +2,13 @@
 //!
 //! The reference is vanilla's own maths, read from the disassembly that `tools/shader-inventory.py` writes (the
 //! `technique 0, pass N, state M =` blocks, `asm { ... }`), and run here on the CPU. The instruction set is the one the
-//! `ps_2_0` passes use (`def`, `dcl`, `texld`, `mul`, `mov`, and the `add` and `mad` the later passes need); any other opcode
-//! is an error, so a pass this reader does not know cannot pass silently.
+//! `ps_2_0` passes use (`def`, `dcl`, `texld`, `mul`, `mov`, `add`, `mad`; and for `TileShader` (plan 69, 7g2 b) `cmp`, `min`,
+//! `max`, `rcp`, `frc`, `abs`, with the source negation `-r0`). Any other opcode is an error, so a pass this reader does not
+//! know cannot pass silently.
+//!
+//! The `TileShader` passes read their settings from constant registers that the bytecode's constant table names (`CTAB`).
+//! Only passes 28-39 read them, and every one reads the same registers (checked by `tools/tile-shader-ctab.py`); see
+//! [`LEAF_REGISTERS`].
 //!
 //! Operands: `r*` temporaries, `c*` constants (from `def`), `v*` the colour input, `t*` the texture coordinate input,
 //! `s*` samplers, `oC0` the colour output. A source swizzle of one letter (`c0.x`) is broadcast; a destination write
@@ -36,6 +41,8 @@ struct Reg {
 struct Src {
     reg: Reg,
     swz: [usize; 4],
+    /// A leading `-` on the operand: the negated (swizzled) value.
+    neg: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -50,6 +57,15 @@ enum Op {
     Mul(Dst, Src, Src),
     Add(Dst, Src, Src),
     Mad(Dst, Src, Src, Src),
+    Min(Dst, Src, Src),
+    Max(Dst, Src, Src),
+    /// `cmp dst, a, b, c`: per component, `a >= 0 ? b : c` (ps_2_0).
+    Cmp(Dst, Src, Src, Src),
+    /// `rcp dst, a`: 1 / a.x (a scalar op: the first component of the source, written to each masked component).
+    Rcp(Dst, Src),
+    /// `frc dst, a`: a - floor(a), per component.
+    Frc(Dst, Src),
+    Abs(Dst, Src),
     Texld(Dst, Src, usize),
 }
 
@@ -92,6 +108,10 @@ fn parse_reg(tok: &str) -> Result<Reg, String> {
 
 /// `reg.swizzle` (a source). A one-letter swizzle is broadcast; a two-letter one repeats its last letter.
 fn parse_src(tok: &str) -> Result<Src, String> {
+    let (tok, neg) = match tok.strip_prefix('-') {
+        Some(rest) => (rest, true),
+        None => (tok, false),
+    };
     let (r, sw) = match tok.split_once('.') {
         Some((r, sw)) => (r, sw),
         None => (tok, "xyzw"),
@@ -104,7 +124,7 @@ fn parse_src(tok: &str) -> Result<Src, String> {
     while l.len() < 4 {
         l.push(*l.last().unwrap());
     }
-    Ok(Src { reg, swz: [l[0], l[1], l[2], l[3]] })
+    Ok(Src { reg, swz: [l[0], l[1], l[2], l[3]], neg })
 }
 
 /// `reg.mask` (a destination).
@@ -168,6 +188,12 @@ impl PsProgram {
                 ("mul", 3) => Op::Mul(parse_dst(toks[0])?, parse_src(toks[1])?, parse_src(toks[2])?),
                 ("add", 3) => Op::Add(parse_dst(toks[0])?, parse_src(toks[1])?, parse_src(toks[2])?),
                 ("mad", 4) => Op::Mad(parse_dst(toks[0])?, parse_src(toks[1])?, parse_src(toks[2])?, parse_src(toks[3])?),
+                ("min", 3) => Op::Min(parse_dst(toks[0])?, parse_src(toks[1])?, parse_src(toks[2])?),
+                ("max", 3) => Op::Max(parse_dst(toks[0])?, parse_src(toks[1])?, parse_src(toks[2])?),
+                ("cmp", 4) => Op::Cmp(parse_dst(toks[0])?, parse_src(toks[1])?, parse_src(toks[2])?, parse_src(toks[3])?),
+                ("rcp", 2) => Op::Rcp(parse_dst(toks[0])?, parse_src(toks[1])?),
+                ("frc", 2) => Op::Frc(parse_dst(toks[0])?, parse_src(toks[1])?),
+                ("abs", 2) => Op::Abs(parse_dst(toks[0])?, parse_src(toks[1])?),
                 ("texld", 3) => {
                     let s = parse_src(toks[2])?;
                     if s.reg.kind != Kind::Sampler {
@@ -195,7 +221,8 @@ impl PsProgram {
                 Kind::Texcoord => [texcoord[0], texcoord[1], 0.0, 0.0],
                 _ => return Err(format!("register kind {:?} is not a source value", s.reg.kind)),
             };
-            Ok([v[s.swz[0]], v[s.swz[1]], v[s.swz[2]], v[s.swz[3]]])
+            let w = [v[s.swz[0]], v[s.swz[1]], v[s.swz[2]], v[s.swz[3]]];
+            Ok(if s.neg { w.map(|x| -x) } else { w })
         };
         let write = |temps: &mut Vec<[f32; 4]>, out: &mut [f32; 4], d: &Dst, val: [f32; 4]| -> Result<(), String> {
             let target: &mut [f32; 4] = match d.reg.kind {
@@ -233,6 +260,32 @@ impl PsProgram {
                         [a[0] * b[0] + c[0], a[1] * b[1] + c[1], a[2] * b[2] + c[2], a[3] * b[3] + c[3]],
                     )?;
                 }
+                Op::Min(d, a, b) => {
+                    let (a, b) = (read(&temps, a)?, read(&temps, b)?);
+                    write(&mut temps, &mut out, d, [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2]), a[3].min(b[3])])?;
+                }
+                Op::Max(d, a, b) => {
+                    let (a, b) = (read(&temps, a)?, read(&temps, b)?);
+                    write(&mut temps, &mut out, d, [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
+                }
+                Op::Cmp(d, a, b, c) => {
+                    let (a, b, c) = (read(&temps, a)?, read(&temps, b)?, read(&temps, c)?);
+                    let pick = |i: usize| if a[i] >= 0.0 { b[i] } else { c[i] };
+                    write(&mut temps, &mut out, d, [pick(0), pick(1), pick(2), pick(3)])?;
+                }
+                Op::Rcp(d, a) => {
+                    let a = read(&temps, a)?;
+                    let r = 1.0 / a[0];
+                    write(&mut temps, &mut out, d, [r; 4])?;
+                }
+                Op::Frc(d, a) => {
+                    let a = read(&temps, a)?;
+                    write(&mut temps, &mut out, d, a.map(|x| x - x.floor()))?;
+                }
+                Op::Abs(d, a) => {
+                    let a = read(&temps, a)?;
+                    write(&mut temps, &mut out, d, a.map(f32::abs))?;
+                }
                 Op::Texld(d, coord, sampler) => {
                     let c = read(&temps, coord)?;
                     let s = samplers.get(*sampler).ok_or_else(|| format!("sampler s{sampler} not bound"))?;
@@ -250,6 +303,60 @@ impl PsProgram {
 pub fn horizon_clouds_port(texel: [f32; 4], colour: [f32; 4], second_alpha_at_centre: f32) -> [f32; 4] {
     let t = [texel[0] * colour[0], texel[1] * colour[1], texel[2] * colour[2], texel[3] * colour[3]];
     [t[0] * second_alpha_at_centre, t[1] * second_alpha_at_centre, t[2] * second_alpha_at_centre, t[3] * second_alpha_at_centre]
+}
+
+/// The constant registers of the six settings the `TileShader` passes read, from the constant table (CTAB) of the
+/// bytecode. Checked for every pass that reads them by `tools/tile-shader-ctab.py` (passes 28-39, one map).
+pub const LEAF_REGISTERS: [(&str, usize); 6] = [
+    ("leafMinHue", 0),
+    ("leafMaxHue", 1),
+    ("leafMinSat", 2),
+    ("leafMaxSat", 3),
+    ("leafHueTestOffset", 4),
+    ("invertSpecialGroupResult", 5),
+];
+
+/// The settings one paint is drawn with (vanilla's `TreePaintingSettings`): the values loaded into [`LEAF_REGISTERS`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LeafUniforms {
+    pub min_hue: f32,
+    pub max_hue: f32,
+    pub min_sat: f32,
+    pub max_sat: f32,
+    pub hue_test_offset: f32,
+    pub invert: bool,
+}
+
+impl LeafUniforms {
+    /// Loads the settings into a program's constant registers. A bool is stored as 1.0 or 0.0 (the register is a float
+    /// register in the CTAB); every lane of a register gets the value.
+    pub fn apply(&self, p: &mut PsProgram) {
+        let inv = if self.invert { 1.0 } else { 0.0 };
+        let values = [self.min_hue, self.max_hue, self.min_sat, self.max_sat, self.hue_test_offset, inv];
+        for ((_, reg), v) in LEAF_REGISTERS.iter().zip(values) {
+            p.set_const(*reg, [v; 4]);
+        }
+    }
+}
+
+/// The 8-bit target's value for a pass output: clamped to 0-1 and rounded to the nearest of 255 steps (vanilla's paint
+/// target is an 8-bit render target).
+pub fn target_byte(x: f32) -> u8 {
+    (x.clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
+impl PsProgram {
+    /// Sets a constant register: the uniforms the bytecode's CTAB names (the `def` constants are the others).
+    pub fn set_const(&mut self, index: usize, value: [f32; 4]) {
+        self.consts.insert(index, value);
+    }
+
+    /// The paint stage (vanilla's `TilePaintSystemV2.PrepareTextureIfNecessary`): the pass runs with the colour input white
+    /// (the target draw uses `Color.White`), and its output is written to an 8-bit target. Returns the target's bytes.
+    pub fn run_paint(&self, texcoord: [f32; 2], sampler: &dyn Tex2D) -> Result<[u8; 4], String> {
+        let out = self.run([1.0; 4], texcoord, &[sampler])?;
+        Ok(out.map(target_byte))
+    }
 }
 
 #[cfg(test)]
@@ -287,5 +394,106 @@ mod tests {
     #[test]
     fn unknown_opcode_is_an_error() {
         assert!(PsProgram::from_lines(["dp3 r0.xyz, r0, r1"].into_iter()).is_err());
+    }
+
+    fn run_text(lines: &[&str]) -> [f32; 4] {
+        PsProgram::from_lines(lines.iter().copied()).unwrap().run([1.0; 4], [0.0; 2], &[]).unwrap()
+    }
+
+    #[test]
+    fn cmp_picks_by_the_sign_of_its_first_operand() {
+        // ps_2_0: dst = src0 >= 0 ? src1 : src2, per component. -1 < 0 picks src2; 0 >= 0 and 2 >= 0 pick src1.
+        let out = run_text(&["def c0 = -1.0, 0.0, 2.0, 3.0", "def c1 = 10.0, 20.0, 30.0, 40.0", "def c2 = 1.0, 2.0, 3.0, 4.0", "cmp oC0, c0, c1, c2"]);
+        assert_eq!(out, [1.0, 20.0, 30.0, 40.0]);
+        // Negative zero is >= 0 (IEEE), so it picks src1: a port that tests the sign bit would fail here.
+        let neg_zero = run_text(&["def c0 = -0.0, 0.0, 0.0, 0.0", "def c1 = 10.0, 0.0, 0.0, 0.0", "def c2 = 1.0, 0.0, 0.0, 0.0", "cmp oC0.x, c0, c1, c2"]);
+        assert_eq!(neg_zero[0], 10.0);
+    }
+
+    #[test]
+    fn source_negation_applies_after_the_swizzle() {
+        assert_eq!(run_text(&["def c0 = 0.25, -0.5, 1.0, 2.0", "mov oC0, -c0"]), [-0.25, 0.5, -1.0, -2.0]);
+        assert_eq!(run_text(&["def c0 = 0.25, -0.5, 1.0, 2.0", "mov oC0, -c0.yyyy"]), [0.5; 4]);
+    }
+
+    #[test]
+    fn min_max_abs_frc_and_rcp() {
+        assert_eq!(run_text(&["def c0 = -2.5, 0.75, 4.0, 0.0", "frc oC0, c0"]), [0.5, 0.75, 0.0, 0.0]);
+        assert_eq!(run_text(&["def c0 = -2.5, 0.75, 4.0, 0.0", "abs oC0, c0"]), [2.5, 0.75, 4.0, 0.0]);
+        assert_eq!(run_text(&["def c0 = -2.5, 0.75, 4.0, 0.0", "def c1 = 1.0, 0.5, 3.0, 0.0", "min oC0, c0, c1"]), [-2.5, 0.5, 3.0, 0.0]);
+        assert_eq!(run_text(&["def c0 = -2.5, 0.75, 4.0, 0.0", "def c1 = 1.0, 0.5, 3.0, 0.0", "max oC0, c0, c1"]), [1.0, 0.75, 4.0, 0.0]);
+        assert_eq!(run_text(&["def c0 = 4.0, 0.0, 0.0, 0.0", "rcp oC0, c0.x"]), [0.25; 4]);
+    }
+
+    #[test]
+    fn the_paint_stage_quantises_to_eight_bits() {
+        let texel = Constant([0.2, 0.5, 1.0, 0.0]);
+        let p = PsProgram::from_lines(["dcl t0", "dcl_2d s0", "texld r0.xyzw, t0.xyzw, s0.xyzw", "mov oC0.xyzw, r0.xyzw"].into_iter()).unwrap();
+        assert_eq!(p.run_paint([0.5, 0.5], &texel).unwrap(), [51, 128, 255, 0]);
+        assert_eq!(target_byte(1.5), 255);
+        assert_eq!(target_byte(-0.2), 0);
+    }
+
+    #[test]
+    fn the_leaf_uniforms_load_the_registers_of_the_table() {
+        let u = LeafUniforms { min_hue: 0.03, max_hue: 0.08, min_sat: 0.38, max_sat: 0.53, hue_test_offset: 0.5, invert: true };
+        let mut p = PsProgram::from_lines(["mov oC0, c0", ].into_iter()).unwrap();
+        u.apply(&mut p);
+        assert_eq!(p.run([0.0; 4], [0.0; 2], &[]).unwrap(), [0.03; 4]);
+        let mut q = PsProgram::from_lines(["mov oC0, c5"].into_iter()).unwrap();
+        u.apply(&mut q);
+        assert_eq!(q.run([0.0; 4], [0.0; 2], &[]).unwrap(), [1.0; 4]);
+        assert_eq!(LEAF_REGISTERS.iter().map(|(_, r)| *r).collect::<Vec<_>>(), vec![0, 1, 2, 3, 4, 5]);
+    }
+
+    /// A texture of `w` x `h` texels, sampled at the nearest texel (the port samples nearest, and the paint target is
+    /// texel-aligned).
+    pub(crate) struct Grid {
+        pub w: usize,
+        pub h: usize,
+        pub px: Vec<[f32; 4]>,
+    }
+
+    impl Tex2D for Grid {
+        fn sample(&self, u: f32, v: f32) -> [f32; 4] {
+            let x = ((u * self.w as f32).floor().max(0.0) as usize).min(self.w - 1);
+            let y = ((v * self.h as f32).floor().max(0.0) as usize).min(self.h - 1);
+            self.px[y * self.w + x]
+        }
+    }
+
+    /// Every `TileShader` pass parses and runs; pass 0 (`Pass1`, paint 31) is the identity on 8-bit texels; the passes read
+    /// only the constant registers of [`LEAF_REGISTERS`]. Runs when `TRS_TILE_ASM` names the disassembly
+    /// (`~/.cache/xnb-shaders/work-7g1b/TileShader.asm`), and is skipped otherwise.
+    #[test]
+    fn tile_shader_passes_parse_and_pass_zero_is_the_identity() {
+        let Ok(path) = std::env::var("TRS_TILE_ASM") else {
+            eprintln!("TRS_TILE_ASM not set: skipped");
+            return;
+        };
+        let text = std::fs::read_to_string(&path).unwrap();
+        let (w, h) = (8usize, 4usize);
+        let px: Vec<[f32; 4]> = (0..w * h)
+            .map(|i| {
+                let b = |k: usize| (((i * 37 + k * 91) % 256) as f32) / 255.0;
+                [b(0), b(1), b(2), b(3)]
+            })
+            .collect();
+        let grid = Grid { w, h, px: px.clone() };
+        let leaf = LeafUniforms { min_hue: 0.42, max_hue: 0.55, min_sat: 0.2, max_sat: 0.27, hue_test_offset: 0.5, invert: true };
+        for pass in 0..45u32 {
+            let mut p = PsProgram::from_disassembly(&text, pass).unwrap_or_else(|e| panic!("pass {pass}: {e}"));
+            leaf.apply(&mut p);
+            for (i, texel) in px.iter().enumerate() {
+                let (x, y) = (i % w, i / w);
+                let u = (x as f32 + 0.5) / w as f32;
+                let v = (y as f32 + 0.5) / h as f32;
+                let got = p.run_paint([u, v], &grid).unwrap_or_else(|e| panic!("pass {pass}: {e}"));
+                if pass == 0 {
+                    let want = texel.map(target_byte);
+                    assert_eq!(got, want, "pass 0 is the identity at texel {i}");
+                }
+            }
+        }
     }
 }
