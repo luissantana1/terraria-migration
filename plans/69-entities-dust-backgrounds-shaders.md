@@ -5043,7 +5043,7 @@ checks are most of it. `Graphics/Light` (5,452 lines) is the lighting engine, al
 | 7g1 | **Tooling and the shader path.** Extract and disassemble `ScreenShader` and `TileShader` as `PixelShader` was (pass counts, constants); the check harness: for each pass, the port's GLSL on the GPU against a reference on the same input image (a CPU interpreter of the ps_2_0 disassembly, or vanilla's effect run headless if the probe can capture it — decide by trying); the renderer side: a sprite carries a shader id and parameters, a pipeline per pass, built with `naga` (§6.1); a **shader registry mods can add to** (§10). First pass: `HorizonClouds` | ~0.3k | 1.5-2k | `HorizonClouds` GPU = reference within a tolerance written into the plan; validation clean | **Status (2026-12-10): closed. Slices a1-e committed (56a48a2, 83b1b27, fc87cb0, 299be17, b9f013f, 468b6b5); the gates are in "7g1 status".**
 | 7g2 | **Tile shader.** `TileShader`'s passes (paint, coatings and the other tile/wall effects) wired into the world layers (plan 67's draw selection reads them) | small C# | ~1k | per pass GPU = reference; flag-off world snapshot unchanged, flag-on snapshot of painted tiles equal to a vanilla capture |
 | 7g3 | **Dyes (armour shaders).** The 120 armour dye items (68 direct + 13 calls of `LoadBasicColorDye`; the plan's earlier 67 was wrong) over their 40 `PixelShader` passes, and the 12 hair items; applied where vanilla binds them (NPC, projectile, player, dust draws: the `entity_shader` input of 7c-7e) | ~0.6k C# | ~1.5-2k | per pass GPU = reference; the sweeps' dyed states (new probe states) PASS | **Status (2026-12-10, close-out): a, b, c, d (device PASS), e, f (player dyes behind TRS_DYES=1; mount dyes blocked on a snapshot bump), h (legacy hair CPU delegates, behind TRS_DYES=1; 1980/1985 stand-ins) done; g not done (snapshot bump 34 and the dust Apply(null) decision are the user's). See "7g3 status" and "Handoff (after 7g3)".**
-| 7g4 | **Misc shaders and vertex strips.** `MiscShaderData` (22), `VertexStrip`, the eight drawers, `FinalFractalHelper`; the projectile and NPC types waiting on them | ~1.3k | ~1.5-2k | per pass GPU = reference; the waiting projectile/NPC types PASS in their sweeps | **Status (2026-12-10): slices in "7g4 slices"; s0 (the measured table), s1 (the binding, 35f8283) and s2 (the misc passes on the GPU) done; s3-s6 open ("7g4 s1 status", "7g4 s2 status", "Handoff (after 7g4)").**
+| 7g4 | **Misc shaders and vertex strips.** `MiscShaderData` (22), `VertexStrip`, the eight drawers, `FinalFractalHelper`; the projectile and NPC types waiting on them | ~1.3k | ~1.5-2k | per pass GPU = reference; the waiting projectile/NPC types PASS in their sweeps | **Status (2026-12-10): done but 995 and the cloud draw. s0-s2 (table, binding, GPU passes), s3 (strip builder), s4/s5 (drawers, call sites, 933/1100 sprites, the client strip layer), projectile sweep 1107 PASS; s6 (995) and the HorizonClouds cloud draw left ("7g4 status (final)", "Handoff (after 7g4, final)").**
 | 7g5 | **Screen shaders, scene filters and sky passes.** `ScreenShaderData` (20), `Filters.Scene` (25), the shader passes of 7f's skies; the Moon Lord, pillars, 548, 636, 657, 681 | ~1.5k | ~2k | per pass GPU = reference; the waiting NPC types PASS; filtered screen captures equal vanilla's within the tolerance |
 | 7g6 | **Per-frame lights.** The 332 `AddLight` sites: find which already reach the client (the deferred effects of plan 63, the dust layer, the draw-time calls of 7d), wire the rest from the native modules, feed them into the light map | (332 sites) | ~0.5-1k | the `AddLight` call list per matched state recorded from vanilla and compared; plan 68's `light_compare` with the lights: 0 differences beyond float noise |
 | 7g7 | **Close-out.** What is left of step 7 (with reasons), the final Handoff of plan 69, `PLATFORM_ARCHITECTURE.md` §11 step 7 status; the on-screen comparisons per category listed for the user's quiet machine | — | small | the step-7 numbers per category |
@@ -8619,27 +8619,88 @@ GPU pass (slice c), unchanged.
 
 ## 7g4 status (final, 2026-12-10)
 
-- Commits: d96b70d (s4/s5 status and the strip uniforms, call sites, comparer rows), ff7c80b (946 EmpressBladeDrawer ported),
-  plus the test-fix commit after it (proj_draw_early routes 16 as generic).
-- Vertex strips: `strip-compare.py` matches vanilla for 14 types (misc, uniforms `u`, vertices, indices), 15 with 946 (its strip is
-  built from `empress_colours`).
-- Projectile sweep (`proj-check.sh s6a`, V1=h3 V2=h4): types 1136; PASS 1105; NO_PORT_PATH 31; THROWS 3; DRAW 0; UNSTABLE 0.
-  No type that passed before was lost. New PASS: 16, 34, 79, 106, 121, 122, 123, 124, 125, 126, 597, 1120, 946.
-- NPC sweep (`check.sh s6n`, V1=g5n1 V2=g5n2): types 697; PASS 685; NO_PORT_PATH 8; THROWS 4; DRAW 0; unchanged.
-- Cargo (`cargo test --release -q -p trs_render -p trs_render_vk -p trs_present -p trs_client -p trs_world`): all pass after the
-  routing test fix.
-- BG draw (`bg-draw-check.sh s6`): ran; the 360/360 line was not captured in this run's output, so it is NOT confirmed here.
-- Not rerun in this pass: the player baselines 7e8s4a and 7g3j5a, the flag-off world snapshot cmp with `reports/tmp-7c/ws/base.png`,
-  the shader and misc GPU checks, and the server sweep (the snapshot did not change, so it is not needed).
-- The client is NOT promoted: `tools/proj-sweep-status.json` stays at its committed value, so `PORTED_DRAW` does not list the
-  13 new types, because the client layer draws sprites only and does not yet draw strips (`Scene.misc` is not filled).
+- Commits: d96b70d (s4/s5 uniforms, call sites, comparer rows), ff7c80b (946 EmpressBladeDrawer), 8be1e58, 29c4ea9 (status), then
+  1286c9b (933 and 1100 sprites) and 1e3350f (the client strip layer and the promotion).
+- Vertex strips: `strip-compare.py` matches vanilla for 15 types (misc, uniforms `u`, vertices, indices).
+- **s4 afterimage sprites (933, 1100), done.** `proj_draw_afterimage::draw_list` now draws them (Main.cs 30704-30709, 30776-30800,
+  31015, 31460, 31662, 31702-31716): the item sheet of `ai[1]` (`Item_<ai[1]>`, `TextureAssets.Item.IndexInRange` = `ItemID.Count` 6196;
+  a display doll uses `Item_4956` / `Item_5669`), origin and `-PI/4 * spriteDirection` rotation, the 60-point trail (`num166` 60,
+  `num165` -15, scale to 1) with its colour (`White * lerp(0, TrailCacheLength, num176) * Opacity * fade(localAI[0] - k)`), the body
+  fade, and `DrawPrettyStarSparkle` with the `FinalFractalHelper` profile (`fractal_profile`, tip at `rotation - PI/2` times the half
+  blade length). The routing exception of 30699 is gone (`DRAW_PORTED_EXCEPT`, tables regenerated: 19 unported draw cases).
+  The sweep compares sprites and strip per quad (blend, shader, strip fields): 933 and 1100 PASS in all four states. The display-doll
+  (`flag`) branch is ported from the source but no sweep state has `flag` on, so it is not checked.
+- Projectile sweep (`proj-check.sh fin1`, V1=h3 V2=h4, no new vanilla run: the recorder did not change): types 1136; PASS 1107;
+  NO_PORT_PATH 29; THROWS 3; DRAW 0; UNSTABLE 0. New PASS vs the 1092 of 7g3: 16, 34, 79, 106, 121-126, 597, 933, 946, 1100, 1120.
+  No type lost.
+- NPC sweep (`check.sh fin1`, V1=g5n1 V2=g5n2): types 697; PASS 685; NO_PORT_PATH 8; THROWS 4; unchanged.
+- **Client strip layer (TRS_PROJ=1; flag off runs nothing).** `Projs::draw` builds the strip of the 15 types (`strip_of`: `StripState` from
+  the row, its trail and `Main.GlobalTimeWrappedHourly`; 946's colours from `empress_colours`), `strip_drawers::strip_misc` turns it
+  into a `MiscDraw` (the pass's registers from the drawer's uniforms with `uSourceRect` (0, 0, 4, 4) and the image sizes, the
+  vertices as `MiscVertex`, the XNA `short` indices as `u16`), `strip_images` gives the `Images/Extra_N` of the registration
+  (MagicMissile 192/194/193, FlameLash 191/189/190, RainbowRod and the gem staff shots 195/197/196, LightDisc 195/195/252,
+  FinalFractalHelper rebinds 201/193, EmpressBlade 209/210), `Content::misc_image` loads them as standalone misc images
+  (`Projs::prepare_misc`), and `main.rs` hands the list to `Scene.misc` with `after_sprites` = the sprites already queued (vanilla
+  draws the strip, then the projectile's sprites). The light disc (106) and the fractal draw no strip for a display doll (`!flag`
+  at 28755/28759). A strip whose image is not loaded yet is skipped (counted in the report as waiting for an image).
+  Blend alpha, cull `CullCounterClockwise`, sampler `LinearWrap` (the `MiscShaderData` default).
+- **View matrix.** `strip_drawers::normalized_view_matrix`: `UseProjectionMatrix` is `GameViewMatrix.NormalizedTransformationMatrix`
+  = zoom * T(1/256) * T(-0.5) * ortho(0, w, h, 0). The `-0.5` and `1/256` terms are also in the SpriteBatch quads' own transform
+  (the D3D half-pixel correction and `_transformationMatrix`), where they cancel against the strip's; the client's sprite pass has
+  neither, so the strip uses zoom * ortho only and stays aligned with its sprites (relative offset 0 as in vanilla). Zoom is about
+  the view's top left, as the client's `zoomed` scales its sprites. Same reasoning for `UseSpriteTransformMatrix` (the cloud
+  draw, not wired).
+- **Cull state.** The batch's `Main.Rasterizer` is `CullCounterClockwise` for the upright view and `CullClockwise` when the local
+  player's `gravDir` is not 1 (Main.cs 63370-63376, with `GameViewMatrix.Effects` flipping the view): a local-player value the
+  client does not have, so the strip is always `CullCounterClockwise` and the view is never flipped (user decision to list, below).
+- **Promotion.** `tools/proj-sweep-status.json` is the sweep's `proj-status-t1a.json` (1107 PASS; the file is copied from the
+  sweep's output, as in the 7d notes), `gen-proj-ported-draw.py` regenerated `PORTED_DRAW` (1106 types; type 0 is not a drawn
+  type), `--check` ok. `drawable` now includes the 15 strip types.
+- Tests: `a_strip_projectile_gives_a_misc_draw` (strip, registers, images, placement, a missing image waits, doll rule),
+  `strip_types_read_their_trail`, `view_matrix_maps_the_corners_of_the_viewport`, `every_strip_type_has_its_images_and_a_pass`.
+  No window or play test was run: the GPU pass is checked by `misc_gpu` (16 passes, 6144 pixels exact), the strip vertices and
+  uniforms by the sweep, the registers/matrix wiring by the unit tests; the composed on-screen result is NOT looked at.
+- BG: `bg-draw-check.sh p21`: `port states 600 PASS 600 FAIL 0`, `draw PASS 360 / 360 in scope`.
+- Player baselines (`player_drawset_check`): `7e8s4a` states 1388 pass 1388; body 1367 pass, 0 fail, 18 not comparable, 3 no record; head 1388/1388;
+  round trip 1388; `"status": "FAIL"` 0. `7g3j5a` states 1652 pass 1652; body 1611/0/36 NC/5 no record; head 1652; `"status": "FAIL"` 0.
+- Flag-off world snapshot (`world_snapshot ... 2145,274 960x540 1 12:00`, TRS_PLAYERS/TRS_DYES/TRS_PROJ unset): `cmp` with
+  `reports/tmp-7c/ws/base.png` identical. `shader_check` (LensFlare, pass 62): cases 21780, mismatches 0, PASS, three controls caught.
+  Misc GPU: `misc GPU check: passes 16, draws 32, pixels 6144, exact 6144, ... beyond one step 0: PASS`. Cargo tests (trs_render,
+  trs_render_vk, trs_present, trs_client, trs_world, TRS_REQUIRE_GPU=1): every target ok, 0 failed.
+- **Not done, with the reason.**
+  1. **995** (`_stardewAnimation`): needs the animation system (`StardewValleyAnimation.cs`, `Segments.cs`, `Actions.cs`, about 1,600 lines,
+     with `MaskedFadeEffect` and `Main.Transform`); the probe throws because `PostContentLoadInitialize` never runs (Main.cs 11035). Left, only described.
+  2. **The client cloud draw** stays on `ShaderId::HORIZON_CLOUDS` (LensFlare maths). The real pass is the misc vertex pass `HorizonClouds`
+     (58), drawn in `NextHorizonRenderer.CloudsEnd` per cloud with `uColor` = the sun or moon colour (`HorizonHelper.GetCelestialBodyColors`,
+     `AuroraSky.ModifyTileColor`), `uShaderSpecificData` = (`LastCelestialBodyPosition * ScreenSize`, visibility, 0) and
+     `UseSpriteTransformMatrix(LatestSurfaceBackgroundBeginner.transformMatrix)`. What is missing in the port: `LastCelestialBodyPosition`
+     (the sun/moon draw does not output it: `bg_sky` says "not here"), `Main.SmoothedMushroomLightInfluence` in `GetVisibilities`
+     (a client-smoothed value of the local player's mushroom zone; the client has only the 0.0 stand-in `temp_mushroom_influence`),
+     the moon colour table and `moonType`/`moonPhase` inputs, and the aurora's `_lastSkyColor` (state not fed). There is also no
+     vanilla record of the cloud shader output (the probe uses `EmptyHorizonRenderer`). Because it needs a client-kept smoothed
+     local-player value (new), the stand-in is left; `bg-draw-check` 360/360 and the sky cloud digest 600/600 are unchanged.
+  3. **DrawPlayer_MakeIntoFirstFractalAfterImage (7e7 leftover)** does not fall out of the projectile code: its input is the owner's visual clone
+     in `DrawSuperSpecialProjectiles` (Main.cs 39095: `CopyVisuals`, `isFirstFractalAfterImage`, `ResetEffects`, `UpdateDyes`,
+     `itemAnimation = localAI[0]`, `Center = proj.Center - ...`), which the player probe does not emit (needs a probe state with a clone
+     player and a new player run); listed, not checked.
+  4. **Display-doll branches** of 933/1100/106 (sprites and strip rule) are ported from the source but no sweep state sets `flag`.
+  5. **Item sheets by `ai[1]`**: the client requests `Item_<ai[1]>` per row (`names_of`); an out-of-range id keeps the projectile sheet as vanilla.
+- **Decisions for the user (not taken here).**
+  - `Main.Rasterizer` / `GameViewMatrix.Effects` follow the local player's `gravDir` (a local-player value): the client keeps the upright
+    view and `CullCounterClockwise` for strips until the user decides how the client gets it.
+  - `Main.SmoothedMushroomLightInfluence` (client-smoothed from the local player's mushroom tiles) for the real `HorizonClouds`.
+  - OUR_FAVORITE (255,231,69) for profile 1123 stays a stand-in for a user option at its vanilla default (earlier decision note).
+  - The six open 7e decisions and sampler 1 are untouched.
 
 ## Handoff (after 7g4, final)
 
-- Open: 933 and 1100 (the afterimage branch, Main.cs 30699-31717: the item-sheet texture by `ai[1]`, the per-trail colour and
-  the `DrawPrettyStarSparkle` with `FinalFractalHelper` profile; the strip is already ported). 995 (the Stardew animation system
-  and `MaskedFade`, s6). The client's strip layer (`MiscDraw` from `strip_draw`, projection, images) and then promotion of the
-  13 types in the committed status.
-- Follow-ups not done: the half-pixel term of `UseSpriteTransformMatrix`; cull state per drawer; the cloud draw to misc
-  HorizonClouds (pass 58) (left as leftover).
-- Decisions recorded: OUR_FAVORITE (255,231,69) for profile 1123 is a stand-in for a user option at its vanilla default.
+- **Done:** 7g4 except 995 and the real cloud draw: strips (15 types equal to vanilla), the drawers' uniforms and call sites, the 933/1100
+  sprites, the client strip layer, projectile sweep 1107 PASS (NPC 685), `tools/proj-sweep-status.json` promoted (`PORTED_DRAW` 1106).
+- **Open:** 995 (the Stardew animation system, about 1,600 lines; its probe throw is that `PostContentLoadInitialize` never runs; a port
+  of `StardewValleyAnimation`/`Segments`/`Actions` plus the `MaskedFade` pass use is its own step). The cloud draw to the misc
+  `HorizonClouds` (pass 58) needs `LastCelestialBodyPosition` from the sun/moon draw, the moon colour inputs, `SmoothedMushroomLightInfluence`
+  (a user decision) and the aurora's `_lastSkyColor`; until then `ShaderId::HORIZON_CLOUDS` (LensFlare maths) stays. The first-fractal
+  afterimage of the player (`DrawPlayer_MakeIntoFirstFractalAfterImage`) needs a clone-player probe state.
+- **Next (7g5 and later, on the user's go):** the screen/sky shaders; then the open decisions above.
+- **Waiting for the user:** the `gravDir` view/cull rule, the mushroom smoothing, the six open 7e decisions and sampler 1.
+- **Not verified:** no window or play test; the strips are not looked at on screen.
