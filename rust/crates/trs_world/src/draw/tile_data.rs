@@ -229,7 +229,7 @@ fn in_a_place_with_wind(world: &World, anim: &DrawAnim, x: i32, y: i32, width: i
 }
 
 /// `TileDrawing.GetTreeBiome`.
-fn get_tree_biome(world: &World, tile_x: i32, tile_y: i32, frame_x: i32, frame_y: i32) -> i32 {
+pub(crate) fn get_tree_biome(world: &World, tile_x: i32, tile_y: i32, frame_x: i32, frame_y: i32) -> i32 {
     let mut num = tile_x;
     let mut i = tile_y;
     let ty = tile_safe(world, num, i).tile_type;
@@ -286,7 +286,7 @@ fn get_tree_variant(world: &World, x: i32, y: i32) -> i32 {
 }
 
 /// `TileDrawing.GetPalmTreeBiome`.
-fn get_palm_tree_biome(world: &World, tile_x: i32, tile_y: i32) -> i32 {
+pub(crate) fn get_palm_tree_biome(world: &World, tile_x: i32, tile_y: i32) -> i32 {
     let mut i = tile_y;
     loop {
         let t = tile_safe(world, tile_x, i);

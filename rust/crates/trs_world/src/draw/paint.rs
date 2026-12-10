@@ -18,6 +18,35 @@ fn record(i: u8) -> PaintSettings {
     t::SETTINGS[i as usize]
 }
 
+/// A TileShader pass a draw is drawn through (plan 69, 7g2 e): the vanilla painted texture of a tile or a wall, as the pass
+/// index and the settings the pass reads.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PaintPass {
+    /// The TileShader pass, 0-43 (`Pass(index + 1)` in vanilla's technique).
+    pub pass: u8,
+    /// The settings the pass reads (the six uniforms).
+    pub settings: PaintSettings,
+}
+
+/// The pass a tile of `tile_type` and `tile_style` with paint `paint` is drawn with (`TileDrawing.GetTileDrawTexture`:
+/// `if (PaintColor != 0)` selects the painted texture). `None` for no paint.
+pub fn tile_paint(paint: u8, tile_type: i32, tile_style: i32) -> Option<PaintPass> {
+    if paint & 31 == 0 {
+        return None;
+    }
+    let settings = tile_settings(tile_type, tile_style);
+    Some(PaintPass { pass: pass_index(paint, settings.use_special_groups, settings.use_wall_shader_hacks), settings })
+}
+
+/// The pass a wall of `wall` type with paint `paint` is drawn with (`WallDrawing.GetWallDrawTexture`). `None` for no paint.
+pub fn wall_paint(paint: u8, wall: i32) -> Option<PaintPass> {
+    if paint & 31 == 0 {
+        return None;
+    }
+    let settings = wall_settings(wall);
+    Some(PaintPass { pass: pass_index(paint, settings.use_special_groups, settings.use_wall_shader_hacks), settings })
+}
+
 /// `GetTileSettings(tileType, tileStyle)`. Styles are the tree styles, 0-7; a style outside that range takes the
 /// nearest end (no caller passes one: `GetTreeBiome` and `GetPalmTreeBiome` return 0-7). Types outside the table get the
 /// default record (`DefaultNoSpecialGroups`), as vanilla's switch does.

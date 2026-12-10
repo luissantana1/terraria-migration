@@ -23,6 +23,7 @@ mod tiles;
 mod walls;
 
 pub use liquid::{draw_liquid, draw_liquid_behind_tile};
+pub use paint::PaintPass;
 pub use tiles::draw_tiles;
 pub use walls::draw_walls;
 
@@ -78,6 +79,8 @@ pub struct DrawCmd {
     pub corners: Option<[[u8; 4]; 4]>,
     /// A destination size other than the source size (`Draw(texture, Vector4 destination, ...)`).
     pub size: Option<[f32; 2]>,
+    /// The TileShader pass the texture is painted with (plan 69, 7g2 e): `None` for unpainted draws, the plain path.
+    pub paint: Option<PaintPass>,
 }
 
 /// The visible tile range, ends exclusive, as `TileDrawing.GetScreenDrawArea` computes it from the camera.
@@ -136,7 +139,7 @@ impl BlackStrips {
     /// `EndStrip()`.
     pub fn flush(&mut self, out: &mut Vec<DrawCmd>) {
         if self.start_x != self.end_x {
-            out.push(DrawCmd {
+            out.push(DrawCmd { paint: None,
                 tex: Tex::BlackTile,
                 src: [0, 0, 16, 16],
                 pos: [(self.start_x << 4) as f32, (self.y << 4) as f32],

@@ -277,6 +277,8 @@ struct Info {
     light: [u8; 4],
     /// GetTileDrawData's per-tile `Main.tileShine2` override.
     shine2: Option<bool>,
+    /// The TileShader pass of the painted texture (plan 69, 7g2 e); `None` for no paint.
+    paint: Option<super::paint::PaintPass>,
 }
 
 struct Out<'a> {
@@ -293,7 +295,9 @@ impl Out<'_> {
         if src[2] <= 0 || src[3] <= 0 {
             return;
         }
-        self.layers[self.layer].push(DrawCmd { corners: None, size: None, tex, src, pos, color, flip_x: info.flip_x });
+        // The paint is the tile's texture's (`GetTileDrawTexture`): the other textures of a tile (glow masks, the alchemy plant) are unpainted here.
+        let paint = if tex == Tex::Tile(info.ty) { info.paint } else { None };
+        self.layers[self.layer].push(DrawCmd { paint, corners: None, size: None, tex, src, pos, color, flip_x: info.flip_x });
     }
 }
 
@@ -352,7 +356,14 @@ fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<
         }
         return;
     }
+    // `TileDrawing.GetTileDrawTexture`: the tree and palm styles come from the biome, the paint from the tile's colour.
+    let style = match ty {
+        5 => super::tile_data::get_tree_biome(w, x, y, tile.frame_x as i32, tile.frame_y as i32),
+        323 => super::tile_data::get_palm_tree_biome(w, x, y),
+        _ => 0,
+    };
     let mut info = Info {
+        paint: super::paint::tile_paint(tile.color(), ty as i32, style),
         tile,
         ty,
         frame_x: d.frame_x as i32,
@@ -814,5 +825,43 @@ mod tests {
         assert_eq!(out.iter().filter(|c| c.tex == Tex::Wall(1)).count(), 2);
         let lone = out.iter().find(|c| c.tex == Tex::Wall(4)).unwrap();
         assert_eq!((lone.src, lone.pos), ([72, 0, 32, 32], [312.0, 184.0]));
+    }
+
+    /// The paint of a tile is the pass of `GetTileDrawTexture`: paint 5 on stone (no special groups) is pass 5; on dirt (a
+    /// special-group tile, `DefaultDirt`) the grass paints move to 28-39, so paint 5 is pass 32; paint 0 is no pass.
+    #[test]
+    fn a_painted_tile_carries_its_pass_and_settings() {
+        let mut w = world();
+        block(&mut w, 10, 12, 1, 36, 18);
+        w.tile_mut(10, 12).set_color(5);
+        block(&mut w, 11, 12, 2, 36, 18);
+        w.tile_mut(11, 12).set_color(5);
+        block(&mut w, 12, 12, 1, 36, 18);
+        let mut out = Vec::new();
+        draw_tiles(&w, &DrawEnv::default(), area(), true, 0, &mut out);
+        let stone = out.iter().find(|c| c.pos == [160.0, 192.0]).unwrap();
+        let p = stone.paint.expect("painted stone");
+        assert_eq!((p.pass, p.settings.use_special_groups), (5, false));
+        let dirt = out.iter().find(|c| c.pos == [176.0, 192.0]).unwrap();
+        let q = dirt.paint.expect("painted dirt");
+        assert_eq!((q.pass, q.settings.use_special_groups), (32, true));
+        let plain = out.iter().find(|c| c.pos == [192.0, 192.0]).unwrap();
+        assert_eq!(plain.paint, None);
+    }
+
+    /// Walls: paint 30 with the wall shader hacks is pass 43 (`ConvertPaintIdToTileShaderIndex`), and a wall with no paint
+    /// has no pass.
+    #[test]
+    fn a_painted_wall_carries_its_pass() {
+        let mut w = world();
+        w.tile_mut(10, 12).wall = 1;
+        w.tile_mut(10, 12).set_wall_color(30);
+        w.tile_mut(11, 12).wall = 1;
+        let mut out = Vec::new();
+        draw_walls(&w, &DrawEnv::default(), area(), &mut out);
+        let painted = out.iter().find(|c| c.pos == [152.0, 184.0]).unwrap();
+        assert_eq!(painted.paint.map(|p| p.pass), Some(43));
+        let plain = out.iter().find(|c| c.pos == [168.0, 184.0]).unwrap();
+        assert_eq!(plain.paint, None);
     }
 }

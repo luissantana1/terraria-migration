@@ -40,6 +40,18 @@ pub struct WorldView {
     /// Sprites drawn after the walls and before the tiles (vanilla's `DrawBackGore`); the caller fills it before
     /// [`Self::draw`], which takes it.
     pub behind: Vec<Sprite>,
+    /// `TRS_PAINT=1`: painted tiles and walls are drawn through their TileShader passes (plan 69, 7g2 e). Off, every draw is
+    /// the plain sprite, as before 7g2.
+    paint_passes: bool,
+}
+
+/// The sprite's pass and parameters for a painted draw (plan 69, 7g2 d and e): the pass's id, and the six settings in
+/// `Sprite.params` where the passes read them (`params[0..4]` = leafMinHue, leafMaxHue, leafMinSat, leafMaxSat;
+/// `params[4]` = leafHueTestOffset; `params[5]` = invertSpecialGroupResult as 1.0 or 0.0).
+pub fn paint_sprite(p: trs_world::draw::PaintPass) -> (trs_render::ShaderId, [f32; 8]) {
+    let s = p.settings;
+    let invert = if s.invert_special_group_result { 1.0 } else { 0.0 };
+    (trs_render::ShaderId::tile(p.pass as u16), [s.min_hue, s.max_hue, s.min_sat, s.max_sat, s.hue_test_offset, invert, 0.0, 0.0])
 }
 
 impl WorldView {
@@ -64,6 +76,7 @@ impl WorldView {
             sky_color: [255; 4],
             lit_this_frame: false,
             behind: Vec::new(),
+            paint_passes: std::env::var("TRS_PAINT").as_deref() == Ok("1"),
         }
     }
 
@@ -185,6 +198,7 @@ impl WorldView {
             let bottom = tl[1] + vh + 32.0;
             if top < bottom {
                 self.cmds.push(DrawCmd {
+                    paint: None,
                     tex: Tex::BlackTile,
                     src: [0, 0, 16, 16],
                     pos: [tl[0].floor() - 16.0, top],
@@ -234,7 +248,11 @@ impl WorldView {
             let color = c.color.map(|v| v as f32 / 255.0);
             let corners = c.corners.map(|cs| cs.map(|k| k.map(|v| v as f32 / 255.0)));
             let [dw, dh] = c.size.unwrap_or([sw, sh]);
-            out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners, texture: tex, src, dst: [(c.pos[0] - cam[0]) * z, (c.pos[1] - cam[1]) * z, dw * z, dh * z], color, shader: trs_render::ShaderId::NONE, params: [0.0; 8] });
+            let (shader, params) = match (self.paint_passes, c.paint) {
+                (true, Some(p)) => paint_sprite(p),
+                _ => (trs_render::ShaderId::NONE, [0.0; 8]),
+            };
+            out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners, texture: tex, src, dst: [(c.pos[0] - cam[0]) * z, (c.pos[1] - cam[1]) * z, dw * z, dh * z], color, shader, params });
         }
         out.extend(behind.take().unwrap_or_default());
     }

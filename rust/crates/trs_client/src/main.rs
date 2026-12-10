@@ -18,6 +18,7 @@
 //! - `TRS_WORLD_AT=x,y`          start at this tile instead
 //! - `TRS_WORLD_PAN=px`          pan right by px pixels per frame (timing runs; new sections frame as they appear)
 //! - `TRS_WORLD_ZOOM=z`          start at zoom z (1-2)
+//! - `TRS_PAINT=1`               painted tiles and walls through their TileShader passes (plan 69, 7g2 e; default off)
 //! - `TRS_TIME=hh:mm`            time of day on vanilla's clock (default 12:00)
 //! - `TRS_LIGHTING=0`            draw the world fully lit (no lighting engine)
 //! - `TRS_LIGHT_GPU=0`           blur the light map on the CPU instead of the GPU

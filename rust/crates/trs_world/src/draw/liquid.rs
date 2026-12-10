@@ -624,7 +624,7 @@ fn draw_tile_in_water(world: &World, env: &DrawEnv, x: i32, y: i32, late: &mut V
     if solid_tile(world, x, y - 1) && num > 8 {
         num = 8;
     }
-    late.push(DrawCmd {
+    late.push(DrawCmd { paint: None,
  corners: None,
  size: None,
         tex: Tex::Tile(518),
@@ -682,7 +682,7 @@ fn draw_normal_liquids(
             num = num.min(1.0);
             let color = color_mul(env.light(i, j), num);
             draw_tile_in_water(world, env, i, j, late);
-            out.push(DrawCmd {
+            out.push(DrawCmd { paint: None,
  corners: None,
  size: None,
                 tex: water_tex(num2),
@@ -726,7 +726,7 @@ fn draw_shimmer(
         ];
         let colors = shimmer_vertex_colors(val, x, y);
         draw_tile_in_water(world, env, x, y, late);
-        out.push(DrawCmd {
+        out.push(DrawCmd { paint: None,
  corners: None,
  size: None,
             tex,
@@ -741,7 +741,7 @@ fn draw_shimmer(
             src[0] += 48;
             src[1] += 80 * shimmer_frame(top, x as f32, y as f32);
             let colors = shimmer_sparkle_colors(e.opacity, x, y, top);
-            out.push(DrawCmd {
+            out.push(DrawCmd { paint: None,
  corners: None,
  size: None,
                 tex,
@@ -772,7 +772,7 @@ fn draw_partial_liquid(
         size[0] += 18 * (num - 1);
         liquid_slope_tex(liquid_type)
     };
-    out.push(DrawCmd {
+    out.push(DrawCmd { paint: None,
  corners: None,
  size: None,
         tex,
@@ -1129,7 +1129,7 @@ mod tests {
         draw_liquid_behind_tile(&w, &DrawEnv::default(), 15, 30, 2, &mut out);
         assert_eq!(
             out,
-            vec![DrawCmd {
+            vec![DrawCmd { paint: None,
  corners: None,
  size: None,
                 tex: Tex::Liquid(2),
