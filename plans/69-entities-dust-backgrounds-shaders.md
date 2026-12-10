@@ -4971,7 +4971,7 @@ Dye and armour shaders (`ArmorShaderData`, the dye classes) are 7g: 7e draws dye
 | 7e4 | **Head.** `DrawPlayer_21_Head` (helmets, hair under hats), the face and eyelid, back hair, back head, face accessories, Chippy's headband, Magiluminescence; the head-only layers (`PlayerDrawHeadLayers`) | ~1.4k | ~1.4k | **Done with leftovers (2026-12-09; "7e4-f status", "7e4-g status", "7e4-h status", "Handoff (after 7e4)"):** body 896 of 924 states PASS, 28 not comparable, each explained; head-only 924 of 924 PASS per quad (4128 quads). Leftovers in "Handoff (after 7e4)". |
 | 7e5 | **Wings and accessories.** Wings (452 lines), back accessories, backpacks, tails, balloons, cloaks, shields, front / waist / neck / offhand / onhand accessories, bladed glove | ~1.1k | ~1.1k | as 7e3; done with open items (see "7e5 status" and "Handoff (after 7e5)") |
 | 7e6 | **Held item and mounts.** `DrawPlayer_27_HeldItem` (441) with its stealth colour and held projectiles; `Mount.Draw` (576), mount front and behind, carpet, stool, pulley, the mount trails | ~1.3k | ~1.3k | as 7e3; mounted states PASS except the 6 mount-54 eyelid states (lighting, plan 68); status in "7e6 status (2026-12-09, final)" |
-| 7e7 | **Overlays and close-out.** The debuff and buff overlays (frozen, webbed, electrified, ice barrier, beetles, solar shield, forbidden ring, Safeman sun, CTG, eyebrella), afterimages and the fractal afterimage, the selection glow; the leftovers listed for 7g (dye and armour shaders) and the final Handoff | ~0.6k | ~0.6k + small | sweep numbers; leftovers with reasons |
+| 7e7 | **Overlays and close-out.** The debuff and buff overlays (frozen, webbed, electrified, ice barrier, beetles, solar shield, forbidden ring, Safeman sun, CTG, eyebrella), afterimages and the fractal afterimage, the selection glow; the leftovers listed for 7g (dye and armour shaders) and the final Handoff | ~0.6k | ~0.6k + small | sweep numbers; leftovers with reasons | **Done with leftovers (2026-12-10; "7e7 status", "Handoff (after 7e7)"):** 04, 05, 05_2, 34, 35, 36 (CTG), 37, JimsDroneRadio and the mount brackets ported and checked (checker 1298 PASS, 0 FAIL; body 1268 PASS, NC 27); 38 eyebrella waits for lighting (plan 68); 07 is dust only (7g decision); 31 is an index; the fractal afterimage waits for 7g; the selection glow is not a vanilla layer. |
 
 Order notes: 7e1 and 7e2 first (every later sub-step needs the sweep and the fields). 7e3 before 7e4 and 7e5 (the body is under
 everything). The same rules as 7c and 7d: port literally (vanilla's float order), draw-time `Main.rand` from the client's own
@@ -7221,3 +7221,57 @@ Decisions for the user (not invented here):
 - Not comparable now: 27 (was 28): the 05_2 state on head 239 is comparable; the rest are the 7e5/7e6 reasons plus `head276`, which needs 38.
 - 36 CTG: its colour and scale read `mouse_text_color`, a client UI value. The client keeps the stand-in (the pre-existing decision, `players.rs`), so the CTG gems on the client use that stand-in until the user decides the source; the checker checks them against the probe's value only.
 - Not ported (with reasons): `DrawPlayer_38_EyebrellaCloud` (`Lighting.GetColor` at the player's top; the snapshot has no light sample, plan 68; listed in `BODY_LAYERS_NOT_PORTED`, so state `head276` is NC).
+
+## 7e7 status (2026-12-10, close-out): overlays ported where the inputs exist; the rest listed with reasons
+
+Commits: 1a245d9 (the slices table), 7891f2f (snapshot v30, 04, 34, 35), b789c36 (05, 05_2, 36, 37, JimsDroneRadio, the mount brackets). No client wiring was added: the new layers run in the body path that `players.rs` already runs behind `TRS_PLAYERS=1` (flag off: nothing runs), and the overlay inputs reach the client through the snapshot feed.
+
+Checker at the final tree (`reports/tmp-7c/probe-player/check-7e7la.json`, from the two identical vanilla runs `7e7la` and `7e7lb`, byte-equal record and sweep logs):
+- `states=1298 pass=1298 fail=0`
+- `snapshot round trip: states=1298 equal=1298`
+- `body states=1298 pass=1268 fail=0 not_comparable=27 no_record=3`
+- `head states=1298 pass=1298 fail=0 not_comparable=0 no_record=0`
+- `"status": "FAIL"` count 0
+- Server: `[SIM] layout ok ... player=1372/1372 version=30` and `[SIM] snapshot sweep: ticks 718, rows 13348, ..., player rows 599, mismatches 0` (`reports/run-server-492728.log`).
+
+Quads per layer (comparable states; the `(shader)` rows match): `DrawPlayer_04_ElectrifiedDebuffBack` 8 of 8; `DrawPlayer_34_ElectrifiedDebuffFront` 6 of 6; `DrawPlayer_35_IceBarrier` 3 of 3; `DrawPlayer_05_ForbiddenSetRing` 25 of 25; `DrawPlayer_05_2_SafemanSun` 5 of 5; `DrawPlayer_36_CTG` 11 of 11; `DrawPlayer_37_BeetleBuff` 24 of 24; `DrawPlayer_JimsDroneRadio` 2 of 2; `DrawPlayer_26_SolarShield` 5 of 5 (the mount bracket is exercised: `mountPlayerOffset` 8); `DrawPlayer_25_Shield` 132 of 132.
+
+Tests (`cargo test --release -q -p trs_present -p trs_client -p trs_world`): trs_present 262 passed, trs_client 35 passed, trs_world 50 passed; 0 failed (the other test targets run 0 tests).
+
+Layer status, the registry against `body_fn` (script run 2026-12-10):
+
+| Layer | State | Reason |
+|---|---|---|
+| 04, 34 electrified debuff | ported, checked | snapshot v30 |
+| 05 forbidden set ring, 05_2 Safeman sun | ported, checked | |
+| 35 ice barrier | ported, checked | |
+| 36 CTG | ported, checked on the probe's `mouseTextColor`; client uses the existing stand-in | the colour is the client UI value (`mouse_text_color`, see decisions) |
+| 37 beetle buff | ported, checked | |
+| JimsDroneRadio | ported, checked | |
+| extra_MountPlus / extra_MountMinus | ported as `mount_plus`/`mount_minus` (position shift), checked through 26 | the bracket was missing from the body order before this step |
+| 31 ProjectileOverArm | not ported (index only, no quads) | it writes the draw index of the selected drawn projectile (`drawLayer == 8`); the snapshot has no drawn-projectile layer field; the index belongs with the held projectile order |
+| 07 LeinforsHairShampoo | not ported (dust only, no quads) | it spawns dust with `Main.rand` (the client's own stream per VALIDATION_RULES) and a shampoo dye shader; the dye is 7g |
+| 38 EyebrellaCloud | not ported (listed in `BODY_LAYERS_NOT_PORTED`; state `head276` is NC) | `Lighting.GetColor` at the player's top; the snapshot has no light sample: plan 68 |
+| MakeIntoFirstFractalAfterImage | not ported | a colour pass over the visual clone of the final-fractal projectile (Main.cs 39095): the clone path is 7g (`FinalFractalHelper`, projectiles 933/1100) and the probe emits no clone |
+| Selection glow | nothing to port | vanilla has no `DrawPlayer_ItemOutline` player layer (searched PlayerDrawLayers.cs and PlayerDrawSet.cs) |
+| Afterimages and advanced shadows | not ported beyond the mount trail (7e6-e) | `LegacyPlayerRenderer.DrawPlayer` re-draws the player with `shadow` 0.5 and up (renderer 278-430); the probe draws shadow 0 only; the layers return for shadow != 0 except the ones that draw there |
+| DrawPlayer_RenderAllLayers | 7g | the pixel-shader pass of the head list |
+| Dye and armour shaders | 7g | the `cX` dye ids are copied, the shader step is not |
+
+Decisions for the user (none invented in code):
+1. `Main.mouseTextColor` (CTG colour and scale, `BodyDraw.mouse_text_color`): the client's value is the existing stand-in in `players.rs`. Option A: a snapshot field read from the server's UI state (the server has no UI); option B: a fixed value; option C: keep the stand-in and accept CTG gem colours on the client as approximate. The checker uses the probe's value.
+2. `Main.rand` of 07 (dust): the client's own `UnifiedRandom` stream, per VALIDATION_RULES; confirm before the dust call is written.
+3. `Lighting.GetColor` for 38: plan 68 (lighting input).
+4. The shimmer helper `LiquidRenderer.GetShimmerGlitterColor` (front 12, back 36): still open from 7e5; it blocks the glitter quads.
+
+Stand-ins (listed): `mouse_text_color` (client stand-in, see 1), `liquid_alpha` (`players.rs`, from 7e6: the fishron's liquid colour; real value with plan 68). No new client clock or local-player value was added.
+
+Not comparable (27 states; the reasons are the checker's own): 6 mount-54 eyelid states (`mount54`, `mtall54`, `velBow`, `velSwing`, `velTorch`, `velMusket`: lighting, plan 68); 7 held-backpack states (`heldbp*` and `turtle`: vanilla emits no quads in the probe, 7e5-s3); 11 wing states (`wing823`, `wing3924`, `wing4730`, `wing5586`, `wing6140` and their `wingAir` twins: wing 11 gFade clamp, 38 shadowPos trail, 40 particle offset, 47 chicken bones glow, 51 Luna glow, 45 starboard trail; all 7e5 open items); `back5355` (back 36 shimmer glitter) and `front5355` (front 12 shimmer glitter: `LiquidRenderer.GetShimmerGlitterColor`); `head276` (38 eyebrella, plan 68). The 7e6 leftovers in its handoff (queen slime, `TryPettingMount` input, the front accessory in the neck layer on mount 54, the head 269 front shoulder on mount 54) are unchanged.
+
+## Handoff (after 7e7)
+
+- Code: `rust/crates/trs_present/src/player_overlay.rs` (the `PlayerOverlay` group, the layers 04, 05, 05_2, 34, 35, 36, 37, JimsDroneRadio); `player_body.rs` (`body_call_order`, `body_fn`, `mount_plus`/`mount_minus`, `BODY_LAYERS_NOT_PORTED` with 38); `player_debuff.rs` (`body_debuff_anchor` made `pub(crate)`); feed and input in `player_feed.rs`, `player_drawset.rs`; snapshot v30 in `rust/crates/terraria_rs/src/sim/snapshot.rs` and `csharp/common/PortDiag/SimHost.cs`.
+- Probe and checker: `csharp/spike/headless/DrawRecordProbe.cs` (states 1268 to 1298; the `[draw-misc]` line carries the overlay keys); `rust/crates/trs_present/examples/player_drawset_check.rs` (`overlay_of`).
+- Open items, each with its reason (see the table above): 38 eyebrella (plan 68 lighting); 07 dust (7g dye and the decision on the dust stream); 31 projectile index (drawn-projectile layer in the snapshot); fractal afterimage (7g clone path); afterimage and advanced-shadow passes (shadow != 0 draws are untested; the probe is shadow 0 only); the shimmer helper (7e5, blocks front 12 and back 36); the mount-54 lighting states (plan 68); the 7e6 leftovers.
+- Decisions the user owns: the `mouseTextColor` source (CTG on the client), the dust random stream (07), the lighting input (38), the shimmer helper.
+- Next: 7f and 7g per the plan order, after the user's go.
