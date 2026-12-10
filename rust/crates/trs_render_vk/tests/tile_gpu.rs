@@ -186,7 +186,7 @@ fn check_family(label: &str, passes: RangeInclusive<u16>) {
     let progs: Vec<PsProgram> = (0..=43u16).map(|p| PsProgram::from_disassembly(&text, p as u32).unwrap_or_else(|e| panic!("pass {p}: {e}"))).collect();
     let tex = r.add_texture(texture(0)).unwrap();
     let sprites: Vec<Sprite> = list.iter().enumerate().map(|(k, c)| sprite(tex, k, *c, true)).collect();
-    let scene = Scene { clear_color: [0.0; 4], sprites: &sprites };
+    let scene = Scene { clear_color: [0.0; 4], sprites: &sprites, misc: &[] };
     for _ in 0..2 {
         assert_eq!(r.render(&scene).unwrap(), FrameStatus::Rendered);
     }
@@ -232,7 +232,7 @@ fn check_family(label: &str, passes: RangeInclusive<u16>) {
     let mut r2 = VulkanRenderer::new_headless((W * n) as u32, H as u32, Options { validation: false, vsync: false }).unwrap();
     let tex2 = r2.add_texture(texture(1)).unwrap();
     let sprites2: Vec<Sprite> = list.iter().enumerate().map(|(k, c)| sprite(tex2, k, *c, true)).collect();
-    r2.render(&Scene { clear_color: [0.0; 4], sprites: &sprites2 }).unwrap();
+    r2.render(&Scene { clear_color: [0.0; 4], sprites: &sprites2, misc: &[] }).unwrap();
     let px2 = r2.read_pixels().unwrap().unwrap();
     let mut caught = 0usize;
     for (k, c) in list.iter().enumerate() {
@@ -246,7 +246,7 @@ fn check_family(label: &str, passes: RangeInclusive<u16>) {
     // Control 2 (family B only): the settings zeroed must change the output where the settings matter.
     if passes.contains(&28) {
         let zeroed: Vec<Sprite> = list.iter().enumerate().map(|(k, c)| sprite(tex, k, *c, false)).collect();
-        r2.render(&Scene { clear_color: [0.0; 4], sprites: &zeroed }).unwrap();
+        r2.render(&Scene { clear_color: [0.0; 4], sprites: &zeroed, misc: &[] }).unwrap();
         let px3 = r2.read_pixels().unwrap().unwrap();
         let mut moved = 0usize;
         for (k, c) in list.iter().enumerate() {
@@ -262,7 +262,7 @@ fn check_family(label: &str, passes: RangeInclusive<u16>) {
     let mut unknown = sprite(tex, 0, list[0], true);
     unknown.shader = ShaderId(999);
     let before = r.stats().sprites_no_pass;
-    r.render(&Scene { clear_color: [0.0; 4], sprites: &[unknown] }).unwrap();
+    r.render(&Scene { clear_color: [0.0; 4], sprites: &[unknown], misc: &[] }).unwrap();
     let px4 = r.read_pixels().unwrap().unwrap();
     assert!(px4.iter().all(|b| *b == 0), "a sprite with an unknown pass was drawn");
     assert_eq!(r.stats().sprites_no_pass, before + 1);

@@ -144,7 +144,7 @@ fn horizon_clouds_on_the_device_matches_vanilla_on_the_cpu() {
     let tex = r.add_texture(texture()).unwrap();
     let n = COLOURS.len() * ALPHAS.len();
     let sprites: Vec<Sprite> = (0..n).map(|k| sprite(tex, k, case(k).1, ShaderId::HORIZON_CLOUDS)).collect();
-    let scene = Scene { clear_color: [0.0; 4], sprites: &sprites };
+    let scene = Scene { clear_color: [0.0; 4], sprites: &sprites, misc: &[] };
     for _ in 0..2 {
         assert_eq!(r.render(&scene).unwrap(), FrameStatus::Rendered);
     }
@@ -178,7 +178,7 @@ fn horizon_clouds_on_the_device_matches_vanilla_on_the_cpu() {
 
     // Control 1: every alpha forced to 1 must differ from the reference wherever a < 1.
     let forced: Vec<Sprite> = (0..n).map(|k| sprite(tex, k, 1.0, ShaderId::HORIZON_CLOUDS)).collect();
-    r.render(&Scene { clear_color: [0.0; 4], sprites: &forced }).unwrap();
+    r.render(&Scene { clear_color: [0.0; 4], sprites: &forced, misc: &[] }).unwrap();
     let px1 = r.read_pixels().unwrap().unwrap();
     let mut caught = 0usize;
     for k in 0..n {
@@ -195,7 +195,7 @@ fn horizon_clouds_on_the_device_matches_vanilla_on_the_cpu() {
     // Control 2: an unknown pass draws nothing and is counted.
     let unknown = [sprite(tex, 0, 1.0, ShaderId(999))];
     let before = r.stats().sprites_no_pass;
-    r.render(&Scene { clear_color: [0.0; 4], sprites: &unknown }).unwrap();
+    r.render(&Scene { clear_color: [0.0; 4], sprites: &unknown, misc: &[] }).unwrap();
     let px2 = r.read_pixels().unwrap().unwrap();
     assert!(px2.iter().all(|b| *b == 0), "a sprite with an unknown pass was drawn");
     assert_eq!(r.stats().sprites_no_pass, before + 1);

@@ -128,11 +128,91 @@ pub struct TextureData {
     pub rgba: Vec<u8>,
 }
 
+/// A standalone image the misc passes sample (plan 69, 7g4 s2), returned by [`Renderer::add_misc_image`]: vanilla's
+/// `Images/Extra_N` textures that `MiscShaderData.UseImage0/1/2` bind as samplers 0-2. Not an atlas placement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct MiscImageId(pub u16);
+
+/// One vertex of a misc draw: XNA's `VertexPositionColorTexture` widened to what both families give the vertex shaders
+/// (`VertexStrip.CustomVertexInfo`: Vector2 position, Color, Vector3 texcoord; SpriteBatch: Vector3 position, Color,
+/// Vector2 texcoord). 28 bytes: position (3 floats, z = 0 for a strip), colour (R, G, B, A bytes, premultiplied as XNA's
+/// `Color`), texcoord (3 floats, z = 0 for a sprite).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct MiscVertex {
+    pub position: [f32; 3],
+    pub color: [u8; 4],
+    pub uv: [f32; 3],
+}
+
+/// Sampler 0 of a misc draw.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MiscS0 {
+    /// The draw's own texture, from the atlas (a sprite-like draw: `DrawData.texture`). The texcoords of the vertices are
+    /// the texture's own (0-1 over the whole texture, as SpriteBatch writes them), the sampler is the atlas one (nearest,
+    /// clamped to the texture's own texels).
+    Texture(TextureId),
+    /// `UseImage0`: a standalone image, sampled with the draw's sampler state.
+    Image(MiscImageId),
+    /// Nothing bound: the 1x1 white stand-in.
+    White,
+}
+
+/// The sampler state of the images of a misc draw (`MiscShaderData.UseSamplerState`; the default is `LinearWrap`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MiscSampler {
+    #[default]
+    LinearWrap,
+    LinearClamp,
+    /// Nearest filtering (not a vanilla state): the device check's exact mode.
+    PointWrap,
+    PointClamp,
+}
+
+/// Face culling of a misc draw (the rasteriser state of the batch the draw was made in; XNA's default is
+/// `CullCounterClockwise`, which makes `VertexStrip`'s back-side indices meaningful).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MiscCull {
+    /// Both faces (SpriteBatch quads).
+    #[default]
+    None,
+    /// D3D's `CullCounterClockwise`: triangles wound counter-clockwise on screen are not drawn.
+    CounterClockwise,
+}
+
+/// One `MiscShaderData.Apply` plus one indexed triangle list: the parameter block, the images and the vertices of a draw.
+#[derive(Clone, Copy, Debug)]
+pub struct MiscDraw<'a> {
+    /// A misc pass ([`ShaderId::misc`]).
+    pub pass: ShaderId,
+    pub vertices: &'a [MiscVertex],
+    /// Triangle-list indices (XNA's `short` indices), relative to `vertices`.
+    pub indices: &'a [u16],
+    /// The pass's constant registers `c0`-`c15`, computed by `trs_present::misc_draw::misc_registers` from the draw's
+    /// `MiscShaderData` parameters (the CTAB-named registers are the parameters, the others the preshader's outputs).
+    pub registers: [[f32; 4]; 16],
+    /// `MatrixTransform` as the vertex stage reads it: `matrix[i]` is the i-th column of XNA's `Matrix` (D3D's `c16 + i`), so
+    /// `oPos.x = dot((x, y, z, 1), matrix[0])`. Read by the vertex passes only.
+    pub matrix: [[f32; 4]; 4],
+    pub s0: MiscS0,
+    /// `UseImage1` and `UseImage2` (`None`: the white stand-in).
+    pub s1: Option<MiscImageId>,
+    pub s2: Option<MiscImageId>,
+    pub sampler: MiscSampler,
+    pub blend: Blend,
+    pub cull: MiscCull,
+    /// The draw is made after the first `after_sprites` sprites of the scene (and before the rest).
+    pub after_sprites: usize,
+}
+
 /// One frame's content.
 #[derive(Clone, Copy, Debug)]
 pub struct Scene<'a> {
     pub clear_color: [f32; 4],
     pub sprites: &'a [Sprite],
+    /// The misc-pass draws (plan 69, 7g4 s2), each placed among the sprites by `after_sprites`. Empty for every scene that
+    /// has none (the sprite path is unchanged).
+    pub misc: &'a [MiscDraw<'a>],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -189,4 +269,6 @@ pub trait Renderer {
     fn texture_ready(&self, id: TextureId) -> bool;
     /// Holds an image for the dye passes' sampler 1 (plan 69, 7g3 e). Uploaded at once (the image is not in the atlas).
     fn add_dye_image(&mut self, data: TextureData) -> Result<DyeImageId, RenderError>;
+    /// Holds an image for the misc passes' samplers 0-2 (plan 69, 7g4 s2). Uploaded at once, never in the atlas.
+    fn add_misc_image(&mut self, data: TextureData) -> Result<MiscImageId, RenderError>;
 }

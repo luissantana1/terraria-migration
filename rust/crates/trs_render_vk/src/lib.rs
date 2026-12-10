@@ -23,11 +23,19 @@ mod atlas;
 mod context;
 mod dye;
 mod light;
+mod misc;
+mod misc_stages;
 mod swapchain;
 
 use atlas::Atlas;
 use context::Context;
 use dye::{DyeSets, BLOCK_BYTES, MAX_DYE_BLOCKS};
+use misc::MiscGpu;
+/// The vertex stage of misc pass `i` (0 sprite, 1 strip, 2 sprite-vertex; plan 69, 7g4 s2).
+pub fn misc_vertex_stage(i: usize) -> u8 {
+    misc_stages::VERTEX_STAGE[i]
+}
+pub use misc::{MAX_MISC_BLOCKS, MAX_MISC_IMAGES, MAX_MISC_INDICES, MAX_MISC_VERTICES};
 use swapchain::Swapchain;
 
 pub type Result<T> = std::result::Result<T, RenderError>;
@@ -717,6 +725,11 @@ pub struct VulkanRenderer {
     atlas: Atlas,
     quad: Buffer,
     dye: DyeSets,
+    /// The misc passes' resources (plan 69, 7g4 s2), made on the first misc draw or image; the frame's prepared draws, and for
+    /// each sprite the number of instances emitted before it (to place the draws among the runs).
+    misc: Option<MiscGpu>,
+    misc_draws: Vec<misc::Prepared>,
+    inst_at: Vec<u32>,
     /// This frame's sprites in atlas terms, and its draw runs (page, first instance, count); kept to reuse the
     /// allocations.
     instances: Vec<Instance>,
@@ -861,7 +874,7 @@ impl VulkanRenderer {
         };
         stats.width = extent.width;
         stats.height = extent.height;
-        Self { ctx, light: None, target, frames, frame: 0, pipeline, atlas, quad, dye, instances: Vec::new(), runs: Vec::new(), dyes: Vec::new(), size, vsync, stats }
+        Self { ctx, light: None, target, frames, frame: 0, pipeline, atlas, quad, dye, misc: None, misc_draws: Vec::new(), inst_at: Vec::new(), instances: Vec::new(), runs: Vec::new(), dyes: Vec::new(), size, vsync, stats }
     }
 
     pub fn device_name(&self) -> &str {
@@ -888,6 +901,9 @@ impl VulkanRenderer {
             let fresh = SpritePipeline::new(&self.ctx, format, self.atlas.set_layout, self.dye.layout)?;
             self.pipeline.destroy(&self.ctx);
             self.pipeline = fresh;
+            if let Some(m) = &mut self.misc {
+                m.rebuild(&self.ctx, format)?;
+            }
         }
         Ok(())
     }
@@ -931,7 +947,7 @@ impl VulkanRenderer {
             let area = vk::Rect2D { offset: vk::Offset2D { x: 0, y: 0 }, extent: target.extent };
             let rendering = vk::RenderingInfo::default().render_area(area).layer_count(1).color_attachments(&attachment);
             self.ctx.begin_rendering(cmd, &rendering);
-            if !self.runs.is_empty() {
+            if !self.runs.is_empty() || !self.misc_draws.is_empty() {
                 let viewport = vk::Viewport {
                     x: 0.0,
                     y: 0.0,
@@ -945,18 +961,56 @@ impl VulkanRenderer {
                 let page = PAGE_SIZE as f32;
                 let push = [target.extent.width as f32, target.extent.height as f32, page, page];
                 let push_bytes: &[u8] = std::slice::from_raw_parts(push.as_ptr().cast(), 16);
-                dev.cmd_push_constants(cmd, self.pipeline.layout, vk::ShaderStageFlags::VERTEX, 0, push_bytes);
-                dev.cmd_bind_vertex_buffers(cmd, 0, &[self.quad.raw, self.frames[self.frame].instances.raw], &[0, 0]);
+                let bind_sprites = |dev: &ash::Device, layout: vk::PipelineLayout, instances: vk::Buffer| {
+                    dev.cmd_push_constants(cmd, layout, vk::ShaderStageFlags::VERTEX, 0, push_bytes);
+                    dev.cmd_bind_vertex_buffers(cmd, 0, &[self.quad.raw, instances], &[0, 0]);
+                };
+                bind_sprites(dev, self.pipeline.layout, self.frames[self.frame].instances.raw);
+                // The misc draws, in scene order, among the runs: a draw placed after k sprites sits at the instance position the
+                // k-th sprite starts at (`inst_at`); a run that the position falls inside is split there.
+                let n_sprites = self.inst_at.len().saturating_sub(1);
+                let mut misc_order: Vec<usize> = (0..self.misc_draws.len()).collect();
+                misc_order.sort_by_key(|i| self.misc_draws[*i].after_sprites.min(n_sprites));
+                let position = |m: &misc::Prepared| self.inst_at[m.after_sprites.min(n_sprites)];
+                let mut next = 0usize;
+                let draw_misc = |m: &misc::Prepared| {
+                    let g = self.misc.as_ref().expect("misc draws exist only with the misc resources");
+                    dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, g.pipeline(m));
+                    dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, g.layout, 0, &[self.atlas.set(m.page), m.set], &[]);
+                    let pc: [u32; 4] = [(target.extent.width as f32).to_bits(), (target.extent.height as f32).to_bits(), m.block, 0];
+                    let bytes: &[u8] = std::slice::from_raw_parts(pc.as_ptr().cast(), 16);
+                    dev.cmd_push_constants(cmd, g.layout, vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT, 0, bytes);
+                    dev.cmd_bind_vertex_buffers(cmd, 0, &[g.vertex_buffer(self.frame)], &[0]);
+                    dev.cmd_bind_index_buffer(cmd, g.index_buffer(self.frame), 0, vk::IndexType::UINT16);
+                    dev.cmd_draw_indexed(cmd, m.index_count, 1, m.first_index, m.vertex_offset, 0);
+                };
                 for run in &self.runs {
                     // Runs are only made for passes the backend has (`has_pass` at the sprite loop).
                     let Some(pipelines) = self.pipeline.pipelines_for(run.pass) else { continue };
-                    dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, pipelines[blend_index(run.blend)]);
-                    let layout = if run.pass.is_dye() { self.pipeline.dye_layout } else { self.pipeline.layout };
-                    dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, layout, 0, &[self.atlas.set(run.page)], &[]);
-                    if run.pass.is_dye() {
-                        dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, layout, 1, &[self.frames[self.frame].dye_sets[run.image]], &[]);
+                    let (mut start, end) = (run.first, run.first + run.count);
+                    loop {
+                        while next < misc_order.len() && position(&self.misc_draws[misc_order[next]]) <= start {
+                            draw_misc(&self.misc_draws[misc_order[next]]);
+                            bind_sprites(dev, self.pipeline.layout, self.frames[self.frame].instances.raw);
+                            next += 1;
+                        }
+                        let cut = if next < misc_order.len() && position(&self.misc_draws[misc_order[next]]) < end { position(&self.misc_draws[misc_order[next]]) } else { end };
+                        dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, pipelines[blend_index(run.blend)]);
+                        let layout = if run.pass.is_dye() { self.pipeline.dye_layout } else { self.pipeline.layout };
+                        dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, layout, 0, &[self.atlas.set(run.page)], &[]);
+                        if run.pass.is_dye() {
+                            dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, layout, 1, &[self.frames[self.frame].dye_sets[run.image]], &[]);
+                        }
+                        dev.cmd_draw(cmd, 6, cut - start, 0, start);
+                        start = cut;
+                        if start >= end {
+                            break;
+                        }
                     }
-                    dev.cmd_draw(cmd, 6, run.count, 0, run.first);
+                }
+                while next < misc_order.len() {
+                    draw_misc(&self.misc_draws[misc_order[next]]);
+                    next += 1;
                 }
             }
             self.ctx.end_rendering(cmd);
@@ -1039,7 +1093,9 @@ impl VulkanRenderer {
         self.instances.clear();
         self.runs.clear();
         self.dyes.clear();
+        self.inst_at.clear();
         for s in sprites {
+            self.inst_at.push(self.instances.len() as u32);
             if s.shader != ShaderId::NONE && self.pipeline.pipelines_for(s.shader).is_none() {
                 self.stats.sprites_no_pass += 1;
                 continue;
@@ -1075,6 +1131,18 @@ impl VulkanRenderer {
                 }
                 None => self.stats.sprites_waiting += 1,
             }
+        }
+        self.inst_at.push(self.instances.len() as u32);
+        self.misc_draws.clear();
+        if !scene.misc.is_empty() {
+            if self.misc.is_none() {
+                self.misc = Some(MiscGpu::new(&mut self.ctx, self.pipeline.format, self.atlas.set_layout, FRAMES_IN_FLIGHT)?);
+            }
+            let atlas = &self.atlas;
+            let at = |t: TextureId| atlas.entries.get(t.0 as usize).filter(|e| e.ready).map(|e| (e.page, e.x, e.y, e.w, e.h));
+            let (draws, skipped) = self.misc.as_mut().unwrap().prepare(&self.ctx, fi, scene.misc, PAGE_SIZE as f32, &at);
+            self.misc_draws = draws;
+            self.stats.sprites_no_pass += skipped;
         }
         if !self.instances.is_empty() {
             let bytes: &[u8] =
@@ -1218,9 +1286,24 @@ impl Renderer for VulkanRenderer {
         }
         Ok(trs_render::DyeImageId(k as u16))
     }
+
+    fn add_misc_image(&mut self, data: TextureData) -> std::result::Result<trs_render::MiscImageId, RenderError> {
+        if data.pad != 0 {
+            return Err(fail("a misc image has no padding"));
+        }
+        if self.misc.is_none() {
+            self.misc = Some(MiscGpu::new(&mut self.ctx, self.pipeline.format, self.atlas.set_layout, FRAMES_IN_FLIGHT)?);
+        }
+        self.misc.as_mut().unwrap().add_image(&mut self.ctx, data.width, data.height, &data.rgba)
+    }
 }
 
 impl VulkanRenderer {
+    /// Whether the misc images and pipelines exist (made on first use).
+    pub fn misc_ready(&self) -> bool {
+        self.misc.is_some()
+    }
+
     /// Textures still waiting for (part of) their upload.
     pub fn pending_uploads(&self) -> usize {
         self.atlas.pending()
@@ -1258,6 +1341,9 @@ impl Drop for VulkanRenderer {
             f.destroy(ctx);
         }
         self.pipeline.destroy(ctx);
+        if let Some(mut m) = self.misc.take() {
+            m.destroy(ctx);
+        }
         self.dye.destroy(ctx);
         if let Some(mut l) = self.light.take() {
             l.destroy(ctx);

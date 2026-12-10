@@ -5,7 +5,7 @@
 //! residual binding, see plan 69 "7g1 c status").
 //!
 //! Usage: `cargo run --release -p trs_present --example shader_check -- <PixelShader.asm> [pass name]`
-//! (the disassembly is written by `tools/shader-inventory.py`; the default pass is `HorizonClouds`).
+//! (the disassembly is written by `tools/shader-inventory.py`; the default pass is `LensFlare`, the body 7g1 filed as HorizonClouds; 7g4 s1).
 //!
 //! Tolerance: 1e-6 absolute per channel (f32; the port runs the same operations in the same order, so the expected
 //! difference is zero), and the 8-bit value (x * 255, rounded) must be equal. Three negative controls must each report
@@ -80,6 +80,11 @@ fn pass_object(text: &str, pass: &str) -> Result<u32, String> {
     digits.parse().map_err(|_| "bad object id".to_string())
 }
 
+fn pass_index(text: &str, pass: &str) -> Result<u32, String> {
+    let at = text.find(&format!("    pass {pass}\n")).ok_or_else(|| format!("pass {pass} not in the disassembly"))?;
+    Ok(text[..at].matches("    pass ").count() as u32)
+}
+
 fn quantise(x: f32) -> i32 {
     (x.clamp(0.0, 1.0) * 255.0).round() as i32
 }
@@ -121,9 +126,11 @@ fn sweep(prog: &PsProgram, tex: &Texture, variant: &dyn Fn(&Texture, [f32; 2], [
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let asm_path = args.get(1).expect("usage: shader_check <PixelShader.asm> [pass]");
-    let pass = args.get(2).map(String::as_str).unwrap_or("HorizonClouds");
+    let pass = args.get(2).map(String::as_str).unwrap_or("LensFlare");
     let text = std::fs::read_to_string(asm_path).expect("read the disassembly");
-    let object = pass_object(&text, pass).expect("pass object");
+    // The disassembly's `technique 0, pass N` headers number the passes by their index in the technique, not by the printed
+    // object id (7g4 s1 found the two had been mixed up); `from_disassembly` takes that index.
+    let object = pass_index(&text, pass).expect("pass index");
     let prog = PsProgram::from_disassembly(&text, object).expect("read the pass");
     let tex = Texture::new(16, 12);
 
@@ -132,7 +139,7 @@ fn main() {
         horizon_clouds_port(t.sample(uv[0], uv[1]), colour, second.sample(0.5, 0.5)[3])
     });
     let verdict = if bad == 0 { "PASS" } else { "FAIL" };
-    println!("shader check {pass} (object {object}): cases {cases}, mismatches {bad}, max abs diff {worst:e}, tolerance {TOLERANCE:e}: {verdict}");
+    println!("shader check {pass} (pass index {object}): cases {cases}, mismatches {bad}, max abs diff {worst:e}, tolerance {TOLERANCE:e}: {verdict}");
     let mut ok = bad == 0;
 
     let controls: [(&str, Box<dyn Fn(&Texture, [f32; 2], [f32; 4], f32, [f32; 2]) -> [f32; 4]>); 3] = [

@@ -346,7 +346,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             Some(v) => [v.sky_color[0] as f32 / 255.0, v.sky_color[1] as f32 / 255.0, v.sky_color[2] as f32 / 255.0, 1.0],
             None => [0.10, 0.14, 0.22, 1.0],
         };
-        let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites })?;
+        let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites, misc: &[] })?;
         let now = Instant::now();
         // Frame intervals while loading, after the first frame (which includes startup).
         if let (Some(prev), Some(_), None) = (last_frame, content.load_started, content.load_finished) {

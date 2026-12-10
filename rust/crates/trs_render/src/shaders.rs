@@ -4,7 +4,10 @@
 //! (PLATFORM_ARCHITECTURE.md §10). A backend draws a pass only when it has the pass's code: a sprite naming a pass the
 //! backend lacks is not drawn, and the frame stats count it (`sprites_no_pass`).
 
-/// The name of vanilla's `HorizonClouds` pass (`PixelShader` pass 58; `shader-inventory-status.json`).
+/// The name of the built-in cloud stand-in pass (7g1). CORRECTION (7g4 s1, `tools/pixel-shader-passes.py`): the body it ports
+/// (`PixelShader` header 62: texel x colour x the alpha of sampler 1 at (0.5, 0.5)) is vanilla's `LensFlare` pass, not
+/// `HorizonClouds` (pass 58, a vertex pass that reads `uColor`, `uShaderSpecificData` and the vertex position: the misc pass
+/// `misc_HorizonClouds`). The id and the sprite path are kept until the client moves the cloud draw to `misc_HorizonClouds`.
 pub const HORIZON_CLOUDS: &str = "horizon_clouds";
 
 /// The number of TileShader passes built in (vanilla's `TileShader` passes 0-43; pass 44 is unbound in vanilla, plan 69 7g2).
@@ -107,11 +110,42 @@ pub const DYE_PASS_NAMES: [&str; DYE_PASSES] = [
     "dye_ColorOnly",
 ];
 
-/// The built-in passes, in id order: `ShaderId(i + 1)` is `BUILTIN[i]`, and the tile passes follow `BUILTIN`.
+/// The number of misc passes built in (plan 69, 7g4 s2): the passes of vanilla's 22 `MiscShaderData` registrations on
+/// `PixelShader` (16 distinct names; `WaterDebugDraw` is a ScreenShader pass, 7g5).
+pub const MISC_PASSES: usize = 16;
+
+/// The misc passes by name, in name order (`tools/gen-misc-glsl.py`'s order): pass `i` is `misc_<vanilla pass name>` and its
+/// id is [`ShaderId::misc`]`(i)`. Several registrations share a pass (`MagicMissile`, `FlameLash`, `RainbowRod` and
+/// `LightDisc` are all `MagicMissile`; `FinalFractal` and `EmpressBlade` are `FinalFractalVertex`; `MaskedFade` and
+/// `StardewValleyFade` are `MaskedFade`): the registration is the draw's parameter block, not a pass.
+pub const MISC_PASS_NAMES: [&str; MISC_PASSES] = [
+    "misc_Aurora",
+    "misc_FinalFractalVertex",
+    "misc_ForceField",
+    "misc_HallowBoss",
+    "misc_HorizonClouds",
+    "misc_LensFlare",
+    "misc_LitNature",
+    "misc_MagicMissile",
+    "misc_MaskedFade",
+    "misc_MouseItem",
+    "misc_QueenSlime",
+    "misc_RainbowTownSlime",
+    "misc_StormLightning",
+    "misc_TitaniumStorm",
+    "misc_WaterDistortionObject",
+    "misc_WaterProcessor",
+];
+
+/// The built-in passes, in id order: `ShaderId(i + 1)` is `BUILTIN[i]`, the tile passes follow `BUILTIN`, then the dye passes, then
+/// the misc passes.
 pub const BUILTIN: [&str; 1] = [HORIZON_CLOUDS];
 
 /// The first id of the dye passes: after the built-ins and the tile passes (`ShaderId::dye(0)`).
 const DYE_BASE: u16 = 2 + TILE_PASSES as u16;
+
+/// The first id of the misc passes: after the dye passes (`ShaderId::misc(0)`).
+const MISC_BASE: u16 = DYE_BASE + DYE_PASSES as u16;
 
 /// A pixel-shader pass. [`ShaderId::NONE`] is the plain sprite path (no pass; the blend is the sprite's own).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -135,6 +169,17 @@ impl ShaderId {
         ShaderId(DYE_BASE + i)
     }
 
+    /// vanilla's misc pass `i` (0-15, in [`MISC_PASS_NAMES`] order): the ids after the dye passes. Panics for `i` outside 0-15.
+    pub fn misc(i: u16) -> ShaderId {
+        assert!((i as usize) < MISC_PASSES, "misc pass {i} is not built (0-15)");
+        ShaderId(MISC_BASE + i)
+    }
+
+    /// Whether this id is one of the misc passes (the passes drawn through `Scene::misc`, not through sprites).
+    pub fn is_misc(self) -> bool {
+        (MISC_BASE..MISC_BASE + MISC_PASSES as u16).contains(&self.0)
+    }
+
     /// Whether this id is one of the armour dye passes (the passes that read a dye block).
     pub fn is_dye(self) -> bool {
         (DYE_BASE..DYE_BASE + DYE_PASSES as u16).contains(&self.0)
@@ -155,7 +200,7 @@ impl Default for ShaderRegistry {
 
 impl ShaderRegistry {
     pub fn new() -> Self {
-        Self { names: BUILTIN.iter().chain(TILE_PASS_NAMES.iter()).chain(DYE_PASS_NAMES.iter()).map(|s| s.to_string()).collect() }
+        Self { names: BUILTIN.iter().chain(TILE_PASS_NAMES.iter()).chain(DYE_PASS_NAMES.iter()).chain(MISC_PASS_NAMES.iter()).map(|s| s.to_string()).collect() }
     }
 
     /// The id of `name`, adding it when it is new. `None` only when the ids run out (more than 65535 passes).
@@ -200,7 +245,7 @@ mod tests {
         assert_eq!(r.id(HORIZON_CLOUDS), Some(ShaderId::HORIZON_CLOUDS));
         assert_eq!(r.name(ShaderId::HORIZON_CLOUDS), Some(HORIZON_CLOUDS));
         assert_eq!(r.name(ShaderId::NONE), None);
-        assert_eq!(r.len(), BUILTIN.len() + TILE_PASSES + DYE_PASSES);
+        assert_eq!(r.len(), BUILTIN.len() + TILE_PASSES + DYE_PASSES + MISC_PASSES);
         // The dye passes follow the tile passes: dye 0 is id 46, dye 39 is id 85 (pinned).
         assert_eq!(ShaderId::dye(0), ShaderId(46));
         assert_eq!(ShaderId::dye(39), ShaderId(85));
@@ -210,16 +255,22 @@ mod tests {
         assert_eq!(r.id("tile_pass_00"), Some(ShaderId::tile(0)));
         assert_eq!(r.name(ShaderId::tile(43)), Some("tile_pass_43"));
         assert_eq!(ShaderId::tile(0), ShaderId(2));
+        // The misc passes follow the dye passes: misc 0 is id 86, misc 15 is id 101 (pinned).
+        assert_eq!(ShaderId::misc(0), ShaderId(86));
+        assert_eq!(ShaderId::misc(15), ShaderId(101));
+        assert_eq!(r.id("misc_Aurora"), Some(ShaderId::misc(0)));
+        assert_eq!(r.name(ShaderId::misc(15)), Some("misc_WaterProcessor"));
+        assert!(ShaderId::misc(0).is_misc() && !ShaderId::dye(39).is_misc() && !ShaderId::misc(0).is_dye());
     }
 
     #[test]
     fn a_mod_pass_gets_the_next_id_and_registering_twice_is_stable() {
         let mut r = ShaderRegistry::new();
         let a = r.register("mod_glow").unwrap();
-        assert_eq!(a, ShaderId(2 + TILE_PASSES as u16 + DYE_PASSES as u16));
+        assert_eq!(a, ShaderId(2 + TILE_PASSES as u16 + DYE_PASSES as u16 + MISC_PASSES as u16));
         assert_eq!(r.register("mod_glow"), Some(a));
         assert_eq!(r.register(HORIZON_CLOUDS), Some(ShaderId::HORIZON_CLOUDS));
         assert_eq!(r.name(a), Some("mod_glow"));
-        assert_eq!(r.len(), BUILTIN.len() + TILE_PASSES + DYE_PASSES + 1);
+        assert_eq!(r.len(), BUILTIN.len() + TILE_PASSES + DYE_PASSES + MISC_PASSES + 1);
     }
 }

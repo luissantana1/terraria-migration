@@ -23,10 +23,29 @@ pub const BLOCK_BYTES: usize = 16 * 16;
 pub const MAX_DYE_IMAGES: usize = 8;
 
 /// One sampled image on the GPU: the image, its view and its memory.
-struct GpuImage {
-    image: vk::Image,
-    view: vk::ImageView,
-    alloc: Option<Allocation>,
+pub(crate) struct GpuImage {
+    pub(crate) image: vk::Image,
+    pub(crate) view: vk::ImageView,
+    pub(crate) alloc: Option<Allocation>,
+}
+
+impl GpuImage {
+    /// Frees the image, its view and its memory (the device is idle).
+    pub(crate) fn destroy(&mut self, ctx: &mut Context) {
+        unsafe {
+            if self.view != vk::ImageView::null() {
+                ctx.device.destroy_image_view(self.view, None);
+            }
+            if self.image != vk::Image::null() {
+                ctx.device.destroy_image(self.image, None);
+            }
+        }
+        if let Some(a) = self.alloc.take() {
+            let _ = ctx.allocator.free(a);
+        }
+        self.view = vk::ImageView::null();
+        self.image = vk::Image::null();
+    }
 }
 
 pub(crate) struct DyeSets {
@@ -97,8 +116,15 @@ impl DyeSets {
         Ok(this)
     }
 
-    /// Uploads an RGBA8 image (`w` x `h`, rows from the top, premultiplied as the atlas holds them) in shader-read layout.
     fn upload(&self, ctx: &mut Context, w: u32, h: u32, rgba: &[u8]) -> Result<GpuImage> {
+        upload_image(ctx, w, h, rgba)
+    }
+}
+
+/// Uploads an RGBA8 image (`w` x `h`, rows from the top, premultiplied as the atlas holds them) in shader-read layout, waiting
+/// for the copy (the dye images and the misc images, plan 69, 7g3 e and 7g4 s2).
+pub(crate) fn upload_image(ctx: &mut Context, w: u32, h: u32, rgba: &[u8]) -> Result<GpuImage> {
+    {
         let info = vk::ImageCreateInfo::default()
             .image_type(vk::ImageType::TYPE_2D)
             .format(vk::Format::R8G8B8A8_UNORM)
@@ -186,7 +212,9 @@ impl DyeSets {
             }
         }
     }
+}
 
+impl DyeSets {
     /// Adds a dye image (plan 69, 7g3 e) and returns its index (`DyeImageId`). The caller makes each frame's set for it.
     pub(crate) fn add_image(&mut self, ctx: &mut Context, w: u32, h: u32, rgba: &[u8]) -> Result<usize> {
         if self.images.len() >= MAX_DYE_IMAGES {

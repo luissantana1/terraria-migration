@@ -82,6 +82,10 @@ enum Op {
     /// `frc dst, a`: a - floor(a), per component.
     Frc(Dst, Src),
     Abs(Dst, Src),
+    /// `pow dst, a, b` (a scalar op, 7g4 s2): `|a.x| ^ b.x`, written to each masked component.
+    Pow(Dst, Src, Src),
+    /// `exp dst, a` (a scalar op): `2 ^ a.x`, written to each masked component.
+    Exp(Dst, Src),
     Texld(Dst, Src, usize),
 }
 
@@ -164,7 +168,7 @@ impl Op {
             Op::Mov(d, _) | Op::Mul(d, _, _) | Op::Add(d, _, _) | Op::Mad(d, _, _, _) | Op::Min(d, _, _) | Op::Max(d, _, _) => {
                 d.sat = true
             }
-            Op::Cmp(d, _, _, _) | Op::Rcp(d, _) | Op::Frc(d, _) | Op::Abs(d, _) | Op::Texld(d, _, _) => d.sat = true,
+            Op::Cmp(d, _, _, _) | Op::Rcp(d, _) | Op::Frc(d, _) | Op::Abs(d, _) | Op::Texld(d, _, _) | Op::Pow(d, _, _) | Op::Exp(d, _) => d.sat = true,
             Op::Dp3(d, _, _) | Op::Dp4(d, _, _) | Op::Dp2add(d, _, _, _) | Op::Lrp(d, _, _, _) | Op::Rsq(d, _) => d.sat = true,
             Op::Sincos(d, _) => d.sat = true,
         }
@@ -247,6 +251,8 @@ impl PsProgram {
                 ("rcp", 2) => Op::Rcp(parse_dst(toks[0])?, parse_src(toks[1])?),
                 ("frc", 2) => Op::Frc(parse_dst(toks[0])?, parse_src(toks[1])?),
                 ("abs", 2) => Op::Abs(parse_dst(toks[0])?, parse_src(toks[1])?),
+                ("pow", 3) => Op::Pow(parse_dst(toks[0])?, parse_src(toks[1])?, parse_src(toks[2])?),
+                ("exp", 2) => Op::Exp(parse_dst(toks[0])?, parse_src(toks[1])?),
                 ("texld", 3) => {
                     let s = parse_src(toks[2])?;
                     if s.reg.kind != Kind::Sampler {
@@ -265,6 +271,11 @@ impl PsProgram {
     /// Runs the program: `colour` is the input `v0`, `texcoord` the input `t0` (u, v), `samplers[i]` is `s<i>`.
     /// Returns `oC0`.
     pub fn run(&self, colour: [f32; 4], texcoord: [f32; 2], samplers: &[&dyn Tex2D]) -> Result<[f32; 4], String> {
+        self.run_t(colour, &[[texcoord[0], texcoord[1], 0.0, 0.0]], samplers)
+    }
+
+    /// Like [`run`](Self::run) with several texture coordinate inputs: `texcoords[k]` is `t<k>` (a pass that reads `t1` needs two).
+    pub fn run_t(&self, colour: [f32; 4], texcoords: &[[f32; 4]], samplers: &[&dyn Tex2D]) -> Result<[f32; 4], String> {
         let mut temps = vec![[0f32; 4]; 32];
         let mut out = [0f32; 4];
         let read = |temps: &Vec<[f32; 4]>, s: &Src| -> Result<[f32; 4], String> {
@@ -272,7 +283,7 @@ impl PsProgram {
                 Kind::Temp => temps[s.reg.index],
                 Kind::Const => *self.consts.get(&s.reg.index).ok_or_else(|| format!("constant c{} not defined", s.reg.index))?,
                 Kind::Colour => colour,
-                Kind::Texcoord => [texcoord[0], texcoord[1], 0.0, 0.0],
+                Kind::Texcoord => *texcoords.get(s.reg.index).ok_or_else(|| format!("texture coordinate t{} not bound", s.reg.index))?,
                 _ => return Err(format!("register kind {:?} is not a source value", s.reg.kind)),
             };
             let w = [v[s.swz[0]], v[s.swz[1]], v[s.swz[2]], v[s.swz[3]]];
@@ -374,6 +385,16 @@ impl PsProgram {
                     let a = read(&temps, a)?;
                     write(&mut temps, &mut out, d, a.map(f32::abs))?;
                 }
+                Op::Pow(d, a, b) => {
+                    let (a, b) = (read(&temps, a)?, read(&temps, b)?);
+                    let v = a[0].abs().powf(b[0]);
+                    write(&mut temps, &mut out, d, [v; 4])?;
+                }
+                Op::Exp(d, a) => {
+                    let a = read(&temps, a)?;
+                    let v = a[0].exp2();
+                    write(&mut temps, &mut out, d, [v; 4])?;
+                }
                 Op::Texld(d, coord, sampler) => {
                     let c = read(&temps, coord)?;
                     let s = samplers.get(*sampler).ok_or_else(|| format!("sampler s{sampler} not bound"))?;
@@ -385,7 +406,8 @@ impl PsProgram {
     }
 }
 
-/// The port's maths for `HorizonClouds` (the same operations, in the same order, as vanilla's pass): the texel times the
+/// The port's maths for the `LensFlare` pass (`horizon_clouds.frag`; it was filed as `HorizonClouds` until 7g4 s1 found the
+/// binding error): the same operations, in the same order, as vanilla's pass: the texel times the
 /// vertex colour, times the alpha of the second sampler at (0.5, 0.5), on every channel. The check compares this with the
 /// reference run of the disassembly; the GLSL of the same pass is `shaders/horizon_clouds.frag` (7g1 d).
 pub fn horizon_clouds_port(texel: [f32; 4], colour: [f32; 4], second_alpha_at_centre: f32) -> [f32; 4] {
@@ -478,7 +500,8 @@ mod tests {
     }
 
     #[test]
-    fn horizon_clouds_shape() {
+    fn lens_flare_shape() {
+        // PixelShader header (pass 62, state 0) is `LensFlare` (7g4 s1), not `HorizonClouds` (pass 58).
         let text = "technique 0, pass 62, state 0 =\n    blob size 348\n    asm {\n        ps_2_0\n        def c0 = 5.00000000e-01, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00\n        dcl v0\n        dcl t0\n        dcl_2d s0\n        dcl_2d s1\n        texld r0.xyzw, t0.xyzw, s0.xyzw\n        mul r0.xyzw, r0.xyzw, v0.xyzw\n        mov r1.xy, c0.x\n        texld r1.xyzw, r1.xyzw, s1.xyzw\n        mul r0.xyzw, r0.xyzw, r1.w\n        mov oC0.xyzw, r0.xyzw\n    }\n";
         let p = PsProgram::from_disassembly(text, 62).unwrap();
         let texel = Constant([0.25, 0.5, 0.75, 1.0]);
@@ -489,9 +512,22 @@ mod tests {
     }
 
     #[test]
+    fn pow_and_exp_are_scalar_ops() {
+        // ps_2_0: pow = |a.x| ^ b.x, exp = 2 ^ a.x, each written to every masked component.
+        let p = PsProgram::from_lines(
+            ["def c0 = -2, 3, 0.5, 0", "pow r0.xy, c0.x, c0.y", "exp r1.z, c0.z", "mov oC0.xyzw, r0.xyzw", "mad oC0.zw, r1.zzzz, c0.w, r1.zzzz"].into_iter(),
+        )
+        .unwrap();
+        let out = p.run([0.0; 4], [0.0; 2], &[]).unwrap();
+        assert_eq!(&out[..2], &[8.0, 8.0]); // |-2|^3
+        assert_eq!(out[2], 2f32.powf(0.5));
+    }
+
+    #[test]
     fn unknown_opcode_is_an_error() {
-        // `pow`, `exp` and `log` are in the PixelShader set but not in the dye bodies: they stay refused until a pass needs them.
-        assert!(PsProgram::from_lines(["pow r0.x, r0.x, r1.x"].into_iter()).is_err());
+        // `log` is not in any body of the PixelShader passes used so far: it stays refused until a pass needs it (`pow` and `exp`
+        // came with the misc passes, 7g4 s2).
+        assert!(PsProgram::from_lines(["log r0.x, r0.x"].into_iter()).is_err());
         assert!(PsProgram::from_lines(["sincos r0.z, r0.x, c1, c2"].into_iter()).is_err());
     }
 

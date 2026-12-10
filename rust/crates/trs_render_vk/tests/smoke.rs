@@ -57,7 +57,7 @@ fn solid_sprites_and_blending() {
         // Half-transparent blue over the clear colour.
         Sprite::solid(40.0, 0.0, 24.0, 48.0, [0.0, 0.0, 1.0, 0.5]),
     ];
-    let scene = Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &sprites };
+    let scene = Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &sprites, misc: &[] };
     // Several frames, so both frames in flight are used and reused.
     for _ in 0..4 {
         assert_eq!(r.render(&scene).unwrap(), FrameStatus::Rendered);
@@ -95,7 +95,7 @@ fn textured_sprites_sample_the_right_texels() {
         // An unknown texture is skipped, not drawn.
         Sprite::image(TextureId(999), 0.0, 32.0, 8.0, 8.0),
     ];
-    let scene = Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &sprites };
+    let scene = Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &sprites, misc: &[] };
     r.render(&scene).unwrap();
     assert!(r.texture_ready(tex));
     let px = r.read_pixels().unwrap().unwrap();
@@ -121,7 +121,7 @@ fn large_texture_uploads_over_several_frames() {
     let Some(mut r) = renderer(16, 16) else { return };
     // 1500×1500 + padding = 9 MB: more than two frames' budget.
     let tex = r.add_texture(gradient(1500, 1500)).unwrap();
-    let scene = Scene { clear_color: [0.0; 4], sprites: &[Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [10.0, 10.0, 1.0, 1.0], dst: [0.0, 0.0, 16.0, 16.0], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None }] };
+    let scene = Scene { clear_color: [0.0; 4], sprites: &[Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [10.0, 10.0, 1.0, 1.0], dst: [0.0, 0.0, 16.0, 16.0], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None }], misc: &[] };
     let mut frames = 0;
     while !r.texture_ready(tex) {
         r.render(&scene).unwrap();
@@ -149,7 +149,7 @@ fn atlas_grows_by_layers() {
         Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: a, src: [1.0, 2.0, 1.0, 1.0], dst: [0.0, 0.0, 4.0, 8.0], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None },
         Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: b, src: [3.0, 1.0, 1.0, 1.0], dst: [4.0, 0.0, 4.0, 8.0], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None },
     ];
-    let scene = Scene { clear_color: [0.0; 4], sprites: &sprites };
+    let scene = Scene { clear_color: [0.0; 4], sprites: &sprites, misc: &[] };
     while !(r.texture_ready(a) && r.texture_ready(b)) {
         r.render(&scene).unwrap();
     }
@@ -171,7 +171,7 @@ fn rejects_bad_texture_data() {
 #[test]
 fn empty_scene_and_overflow() {
     let Some(mut r) = renderer(8, 8) else { return };
-    let scene = Scene { clear_color: [0.0, 0.5, 1.0, 1.0], sprites: &[] };
+    let scene = Scene { clear_color: [0.0, 0.5, 1.0, 1.0], sprites: &[], misc: &[] };
     r.render(&scene).unwrap();
     let px = r.read_pixels().unwrap().unwrap();
     let c = pixel(&px, 8, 4, 4);
@@ -180,7 +180,7 @@ fn empty_scene_and_overflow() {
     assert_eq!(&c[2..], &[255, 255]);
 
     let many = vec![Sprite::solid(0.0, 0.0, 1.0, 1.0, [1.0; 4]); trs_render_vk::MAX_SPRITES + 5];
-    r.render(&Scene { clear_color: [0.0; 4], sprites: &many }).unwrap();
+    r.render(&Scene { clear_color: [0.0; 4], sprites: &many, misc: &[] }).unwrap();
     assert_eq!(r.stats().sprites_dropped, 5);
     assert_clean(&r);
 }
@@ -215,7 +215,7 @@ fn corner_colours_interpolate() {
     let white = [1.0, 1.0, 1.0, 1.0];
     let mut s = Sprite::solid(0.0, 0.0, 32.0, 32.0, [1.0; 4]);
     s.corners = Some([red, green, blue, white]);
-    let scene = Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &[s] };
+    let scene = Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &[s], misc: &[] };
     r.render(&scene).unwrap();
     let px = r.read_pixels().unwrap().unwrap();
     // Near each corner, that corner's colour dominates.
@@ -247,7 +247,7 @@ fn flips_rotations_and_additive_blending() {
     // The additive quad: its premultiplied colour (0.25, 0, 0, 0.5) added to the clear colour (0.2, 0.2, 0.2, 1).
     let additive = Sprite { blend: trs_render::Blend::Additive, ..Sprite::solid(24.0, 0.0, 8.0, 8.0, [0.5, 0.0, 0.0, 0.5]) };
     let blended = Sprite::solid(24.0, 8.0, 8.0, 8.0, [0.5, 0.0, 0.0, 0.5]);
-    let scene = Scene { clear_color: [0.2, 0.2, 0.2, 1.0], sprites: &[flip_x, flip_y, turned, additive, blended] };
+    let scene = Scene { clear_color: [0.2, 0.2, 0.2, 1.0], sprites: &[flip_x, flip_y, turned, additive, blended], misc: &[] };
     r.render(&scene).unwrap();
     r.render(&scene).unwrap();
     let px = r.read_pixels().unwrap().unwrap();
