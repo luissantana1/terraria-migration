@@ -283,6 +283,7 @@ internal sealed class DrawProbeGame : Main
 			else if (Environment.GetEnvironmentVariable("PLAYER_SWEEP_ALL") != null) ProbePlayerSweepAll();
 			else if (Environment.GetEnvironmentVariable("WX_SWEEP") != null) ProbeWeatherSweep();
 			else if (Environment.GetEnvironmentVariable("HEADER_DUMP") != null) ProbeHeaderDump();
+			else if (Environment.GetEnvironmentVariable("DYE_DUMP") != null) ProbeDyeDump();
 			else Probe();
 			Console.WriteLine("[draw-probe] done");
 		}
@@ -2398,6 +2399,92 @@ internal sealed class DrawProbeGame : Main
 	// Plan 69 (7f2): the world header rows of .wld files as vanilla's loader reads them (WorldFile.LoadFileFormatHeader and
 	// LoadHeader, which runs LoadWorldFlags with the setBG calls). Prints `[header] <file> <key>=<value>` lines for the Rust
 	// check (trs_world/examples/header_check.rs). HEADER_DUMP names the files, separated by ';'. Nothing else is set up.
+	// Plan 69 (7g3 a, DYE_DUMP=<path>): the armour and hair dye registries as DyeInitializer.Load binds them. One line per
+	// registry index (the packed local shader id, GameShaders.*.GetShaderIdFromItemId): the item id, the shader class, the
+	// pass, the colours, saturation, opacity and image path, read from the private fields. Floats as bit patterns. Read-only.
+	private void ProbeDyeDump()
+	{
+		string path = Environment.GetEnvironmentVariable("DYE_DUMP");
+		Main.PixelShaderRef = Main.Assets.Request<Effect>("PixelShader", (AssetRequestMode)1);
+		try { DyeInitializer.Load(); Console.WriteLine("[dye-dump] DyeInitializer done"); }
+		catch (Exception e) { Console.WriteLine("[dye-dump] DyeInitializer stopped: " + e.GetType().Name); }
+		var sb = new StringBuilder();
+		DyeDumpArmor(sb);
+		DyeDumpHair(sb);
+		File.WriteAllText(path, sb.ToString());
+		Console.WriteLine("[dye-dump] wrote " + path);
+	}
+
+	private static readonly BindingFlags DyeField = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
+
+	private static object DyeGet(object o, string name)
+	{
+		for (Type t = o.GetType(); t != null; t = t.BaseType)
+		{
+			FieldInfo f = t.GetField(name, DyeField);
+			if (f != null) return f.GetValue(o);
+		}
+		return null;
+	}
+
+	private static string DyeBits(float f) { return BitConverter.SingleToInt32Bits(f).ToString("x8"); }
+
+	private static string DyeVec3(Vector3 v) { return DyeBits(v.X) + ":" + DyeBits(v.Y) + ":" + DyeBits(v.Z); }
+
+	private static string DyeImage(object img)
+	{
+		var a = img as Asset<Texture2D>;
+		return a == null ? "-" : a.Name;
+	}
+
+	private static void DyeDumpArmor(StringBuilder sb)
+	{
+		var set = GameShaders.Armor;
+		var list = (System.Collections.IList)DyeGet(set, "_shaderData");
+		var lookup = (System.Collections.IDictionary)DyeGet(set, "_shaderLookupDictionary");
+		var itemOf = new Dictionary<int, int>();
+		foreach (System.Collections.DictionaryEntry kv in lookup) itemOf[Convert.ToInt32(kv.Value)] = Convert.ToInt32(kv.Key);
+		sb.Append("armor count ").Append(list.Count).Append('\n');
+		for (int i = 0; i < list.Count; i++)
+		{
+			object d = list[i];
+			int item = itemOf.ContainsKey(i + 1) ? itemOf[i + 1] : -1;
+			sb.Append("armor ").Append(i + 1).Append(" item=").Append(item)
+				.Append(" class=").Append(d.GetType().Name)
+				.Append(" pass=").Append((string)DyeGet(d, "_passName"))
+				.Append(" color=").Append(DyeVec3((Vector3)DyeGet(d, "_uColor")))
+				.Append(" secondary=").Append(DyeVec3((Vector3)DyeGet(d, "_uSecondaryColor")))
+				.Append(" saturation=").Append(DyeBits((float)DyeGet(d, "_uSaturation")))
+				.Append(" opacity=").Append(DyeBits((float)DyeGet(d, "_uOpacity")))
+				.Append(" image=").Append(DyeImage(DyeGet(d, "_uImage")))
+				.Append('\n');
+		}
+	}
+
+	private static void DyeDumpHair(StringBuilder sb)
+	{
+		var set = GameShaders.Hair;
+		var list = (System.Collections.IList)DyeGet(set, "_shaderData");
+		var lookup = (System.Collections.IDictionary)DyeGet(set, "_shaderLookupDictionary");
+		var itemOf = new Dictionary<int, int>();
+		foreach (System.Collections.DictionaryEntry kv in lookup) itemOf[Convert.ToInt32(kv.Value)] = Convert.ToInt32(kv.Key);
+		sb.Append("hair count ").Append(list.Count).Append('\n');
+		for (int i = 0; i < list.Count; i++)
+		{
+			object d = list[i];
+			int item = itemOf.ContainsKey(i + 1) ? itemOf[i + 1] : -1;
+			sb.Append("hair ").Append(i + 1).Append(" item=").Append(item)
+				.Append(" class=").Append(d.GetType().Name)
+				.Append(" pass=").Append((string)DyeGet(d, "_passName") ?? "-")
+				.Append(" color=").Append(DyeVec3((Vector3)DyeGet(d, "_uColor")))
+				.Append(" secondary=").Append(DyeVec3((Vector3)DyeGet(d, "_uSecondaryColor")))
+				.Append(" saturation=").Append(DyeBits((float)DyeGet(d, "_uSaturation")))
+				.Append(" opacity=").Append(DyeBits((float)DyeGet(d, "_uOpacity")))
+				.Append(" image=").Append(DyeImage(DyeGet(d, "_uImage")))
+				.Append('\n');
+		}
+	}
+
 	private void ProbeHeaderDump()
 	{
 		foreach (string path in Environment.GetEnvironmentVariable("HEADER_DUMP").Split(';'))

@@ -10,6 +10,7 @@
 pub mod dispatch;
 pub mod dust;
 pub mod dust_draw;
+pub mod dye_table;
 pub mod emote;
 pub mod emote_pick;
 pub mod gore;

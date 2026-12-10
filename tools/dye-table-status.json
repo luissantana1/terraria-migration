@@ -1,0 +1,66 @@
+{
+ "armor_classes": {
+  "ArmorShaderData": 112,
+  "ReflectiveArmorShaderData": 6,
+  "TeamArmorShaderData": 1,
+  "TwilightDyeShaderData": 1
+ },
+ "armor_distinct_passes": 40,
+ "armor_image_rows": 13,
+ "armor_items": 120,
+ "armor_passes": {
+  "ArmorAcid": 3,
+  "ArmorBrightnessColored": 4,
+  "ArmorBrightnessGradient": 3,
+  "ArmorBrightnessRainbow": 1,
+  "ArmorColored": 27,
+  "ArmorColoredAndBlack": 14,
+  "ArmorColoredAndBlackGradient": 3,
+  "ArmorColoredAndSilverTrim": 13,
+  "ArmorColoredAndSilverTrimGradient": 3,
+  "ArmorColoredGradient": 6,
+  "ArmorColoredRainbow": 1,
+  "ArmorFlow": 1,
+  "ArmorFog": 1,
+  "ArmorGel": 4,
+  "ArmorHades": 4,
+  "ArmorHallowBoss": 1,
+  "ArmorHighContrastGlow": 1,
+  "ArmorInvert": 1,
+  "ArmorLivingFlame": 1,
+  "ArmorLivingOcean": 1,
+  "ArmorLivingRainbow": 1,
+  "ArmorLoki": 1,
+  "ArmorMartian": 1,
+  "ArmorMidnightRainbow": 1,
+  "ArmorMirage": 1,
+  "ArmorMushroom": 1,
+  "ArmorNebula": 1,
+  "ArmorPhase": 1,
+  "ArmorPolarized": 1,
+  "ArmorReflective": 1,
+  "ArmorReflectiveColor": 5,
+  "ArmorShiftingPearlsands": 1,
+  "ArmorShiftingSands": 1,
+  "ArmorSolar": 1,
+  "ArmorStardust": 1,
+  "ArmorTwilight": 1,
+  "ArmorVoid": 1,
+  "ArmorVortex": 1,
+  "ArmorWisp": 4,
+  "ColorOnly": 1
+ },
+ "dump_sha256": "f55e95bbef14ced4143240d8d2570b0c4c2ab55a95184ace4cc2c11626c1b634",
+ "hair_items": 12,
+ "hair_legacy_delegates": 11,
+ "hair_pass_rows": [
+  [
+   3259,
+   "ArmorTwilight"
+  ]
+ ],
+ "images": [
+  "Images/Extra_156",
+  "Images/Misc/noise"
+ ]
+}

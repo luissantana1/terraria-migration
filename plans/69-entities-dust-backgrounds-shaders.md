@@ -7871,3 +7871,25 @@ Measured in `pristine/Terraria` (read only), not taken from the plan's earlier e
 - The `TilePaintID` (3) and `TileShader` (2) packed types (the painted doll skin, `TEDisplayDoll`) are the 7g2 paint passes; the player's skin dye uses the type 0 path.
 - The Misc passes (`MagicMissile`, `FinalFractal`, `WaterProcessor`, ...), the `Screen`/sky passes and the 24 PixelShader passes that no dye uses: 7g4 and 7g5.
 - The six open 7e decisions: not acted on.
+
+## 7g3 a status (2026-12-10): the dye table from the oracle dump, PASS
+
+- **Where the dump runs.** Not on the server: `UseImage` checks `Main.dedServ`, so the server's dye images are null. The dump is
+  the probe's `DYE_DUMP=<path>` (`csharp/spike/headless/DrawRecordProbe.cs`, `ProbeDyeDump`): it requests `PixelShader`, runs
+  `DyeInitializer.Load()` and reads `GameShaders.Armor` / `Hair` (`_shaderData`, `_shaderLookupDictionary`, and the fields of
+  the shader classes) by reflection. Floats are bit patterns. Read-only. Build with `tools/build-draw-probe.sh`, then the dump
+  run in the probe folder (`reports/tmp-7c/probe-player`): `DYE_DUMP=<folder>/dye-dump.txt ./Terraria.bin.x86_64 Terraria.exe`.
+- **The dump:** `reports/dye-dump/dump.txt` (gitignored, 23,787 bytes). Two runs: `cmp` equal.
+- **The generator:** `tools/gen-dye-table.py reports/dye-dump/dump.txt` writes `rust/crates/trs_present/src/dye_table.rs`
+  (generated) and `tools/dye-table-status.json` (the counts, the passes, the images; byte-equal on rerun). Checks: the count headers
+  equal the rows, indices 1..N in order, every armour pass among the 64 of the PixelShader inventory.
+- **Counts (the dump, which corrects the earlier text):** 120 armour items (`ArmorShaderData` 94 with its image and plain rows,
+  `ReflectiveArmorShaderData` 5 (the dump's count; the source lists 6 in one place, the dump is authoritative), `TeamArmorShaderData` 1,
+  `TwilightDyeShaderData` 1); 40 distinct passes; `ArmorColored` 26. 12 hair items: 11 `LegacyHairShaderData` (no pass: CPU
+  delegates) and 1 `TwilightHairDyeShaderData` (3259, pass `ArmorTwilight`, image `Images/Misc/noise`). Images in the table:
+  `Images/Misc/noise` (13 armour rows and the hair 3259), `Images/Extra_156` (1 row, 4778, the hallow boss).
+- **Index.** The armour index is the registry order (1 = item 1007, `ArmorColored`); the packed local id is this index.
+- **Gates:** `cargo test --release -q -p trs_present dye_table`: 2 passed. Generator: rerun identical.
+- **Not changed:** no renderer, no client, no checker. The flag-off snapshot is untouched by this slice (no runtime code path uses the table yet).
+- **Deviation from the slice table:** the table said the oracle would run in `csharp/server/PortDiag/DyeDump.cs`; it runs in the probe
+  because the server has no images. The gates are the ones written.
