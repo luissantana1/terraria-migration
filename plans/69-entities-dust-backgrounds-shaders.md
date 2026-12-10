@@ -7169,3 +7169,35 @@ Open items, each with its reason:
 
 Next: the 7e table's 7e7 (overlays) and 7f/7g per the plan order, after the user's go. The 7e6 gate counts above are the ones to compare against.
 
+
+## 7e7 slices (2026-12-10): overlays and close-out, in stops
+
+The list comes from the registry (`player_layer_table.rs` VANILLA_MAIN) minus the wired names in `player_body.rs` `body_fn`
+(script: the unported calls of VANILLA_MAIN, 2026-12-10). The unported main-list calls are 04, 05, 05_2, 07, 31, 34, 35,
+36, 37, 38, JimsDroneRadio, the fractal afterimage, and the two mount brackets (`extra_MountPlus/Minus`, position only).
+Vanilla has no `DrawPlayer_ItemOutline` layer: the selection glow is not a player layer (nothing to port; reported).
+No probe state sets the overlay conditions today (electrified, iceBarrier, ownedLargeGems, beetles, setForbidden,
+eyebrellaCloud), so every slice that draws needs probe states first. The snapshot has none of these fields yet.
+`colorElectricity` is the constant (255, 255, 255, 100) (PlayerDrawSet.cs 456): no input needed.
+
+| Slice | Layer(s) and vanilla lines | Inputs it needs | Notes |
+|---|---|---|---|
+| 7e7-s1 | snapshot bump (v30): `electrified`, `iceBarrier`, `iceBarrierFrame`, `ownedLargeGems` (7 bits), `setForbidden`, `setForbiddenCooldownLocked`, `eyebrellaCloud`, `beetleOffense`, `beetleDefense`, `beetleOrbs`, `beetlePos[]`, `beetleVel[]`, `beetleFrame` | (routine bump, SIM_SNAPSHOT_SWEEP 0 mismatches) | the other slices read these |
+| 7e7-a | 04_ElectrifiedDebuffBack (PlayerDrawLayers.cs 260-278) and 34_ElectrifiedDebuffFront (4020-4038): GlowMask 25 | s1 | probe states: electrified at several `miscCounter` values |
+| 7e7-b | 35_IceBarrier (4040-4049) | s1 | probe: iceBarrier with frames 0..n |
+| 7e7-c | 05_ForbiddenSetRing (280-347): Extra 74, GlowMask 217, the shader is `cBody` | s1 | probe: setForbidden, cooldown locked and not |
+| 7e7-d | 05_2_SafemanSun (349-396): head 238, Extra 152, mount 55/56/61 offset | s1 | probe: head 238 with and without a mount |
+| 7e7-e | 36_CTG (4051-4128): owned gems (Gem textures), `Main.mouseTextColor` | s1 | `Main.mouseTextColor` is a client UI clock: NOT invented; listed as the user's decision (see below) |
+| 7e7-f | 37_BeetleBuff (4130-4155): beetle orbs, `beetleVel`/`beetlePos` | s1 | probe: beetleOffense and beetleDefense with 1..3 orbs |
+| 7e7-g | 38_EyebrellaCloud (4157-4280): projectile texture 238, `miscCounter`, `Lighting.GetColor` | s1 + lighting | the light sample is not in the snapshot: the colour is NC until plan 68's lighting input (same gap as the mount-54 eyelid) |
+| 7e7-h | DrawPlayer_JimsDroneRadio (2056-2066): held item 5451 or 5738, Extra 261 | held type (exists) | cWaist shader is 7g |
+| 7e7-i | DrawPlayer_07_LeinforsHairShampoo (398-439) | dust only | no quads: spawns dust with `Main.rand` and `Dust.NewDust`; not a checker item; the dust path (plan 69 7b) decides; NC |
+| 7e7-j | DrawPlayer_31_ProjectileOverArm (3889-3895) | none | sets `projectileDrawPosition` only (no quads): the index is ported with the held projectiles |
+| 7e7-k | DrawPlayer_MakeIntoFirstFractalAfterImage (4282-4301) | the fractal clone (Main.cs 39095) | the colour pass is literal and ported; its input (the visual clone of the final-fractal projectile) is 7g (933/1100) |
+| 7e7-l | brackets `extra_MountPlus/Minus` (PlayerDrawLayers.cs 30-37) | mount offset (exists) | position shifts only; checked by the mount states |
+| 7e7-close | `7e7 status`, `Handoff (after 7e7)`, the 7e7 row | tests | |
+
+Decisions for the user (not invented here):
+1. `Main.mouseTextColor` (36_CTG colour and scale): a client UI clock. Option A: a snapshot value; option B: a fixed stand-in; option C: leave CTG as NC.
+2. `Main.rand` in 07_LeinforsHairShampoo: which stream the dust uses (the client's UnifiedRandom, per VALIDATION_RULES).
+3. The light sample for 38_EyebrellaCloud (`Lighting.GetColor`): waits for plan 68.
