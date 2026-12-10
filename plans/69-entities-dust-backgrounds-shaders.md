@@ -7076,6 +7076,14 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`, Mou
 - Still NC (6 states: mount54, mtall54, velBow, velMusket, velSwing, velTorch): the eyelid on a head other than 288 takes its colour from `Lighting.GetColorClamped` at the mounted centre (`GetImmuneAlpha`); the snapshot has no light sample. Needs the lighting data in the snapshot (plan 68, the same gap as babyBird). Not closed here.
 - Open (not compared: shaders are not in the checker): the eyelid on 288 uses the skin dye, vanilla uses `cMount`; the mount 54 face shaders use the face dyes as for other mounts.
 
+## 7e6-e status (2026-12-09): the meowcart trail (mount 33); no cart reverse in Draw
+
+- Code: `player_mount.rs` `draw_meowcart_trail` (`DrawMeowcartTrail`, PlayerDrawLayers.cs 2964: sheet 250, the last 20 advanced-shadow segments, the alpha by age and distance, the scale (1.5, length / height)) and `rotated_relative_point` (Player.cs 4209 with `reverseRotation` and `addGfxOffY` as a flag; a sleeping or sitting rider is NC). Called first in 02 (the vanilla order). Feed: `gfx_off_y` and `mount_playeroffset` (PlayerSnap's `gfx_off_y`, `mount_player_offset`) into `PlayerDrawInput` and `BodyDraw`, both ways; `is_sleeping` into `BodyDraw`. The PlayerSnap layout is unchanged (no version bump, no server sweep).
+- Cart reverse: `_flipDraw` (Mount.cs 329, set in the update code at 5427/5509, read at 4305/4520 by the update) is not read by `Mount.Draw`, so there is nothing to draw. The mount trails are the meowcart trail only (no other trail in Mount.cs).
+- Verification gap: the probe's mount 33 states have `advShadowCount=0` (`mtall33`), so the trail has no segments and vanilla draws no sheet-250 quad in any record (grep: 0 `Projectile_250` quads). The port draws none either, so `mtall33` passes, but the trail's segment path is NOT verified. Open: a probe state with a moving cart (advanced shadows > 1, shadow 0) is needed.
+- Checker (w1h, verbatim): `states=1268 pass=1268 fail=0`; `snapshot round trip: states=1268 equal=1268`; `body states=1268 pass=1237 fail=0 not_comparable=28 no_record=3`; `head states=1268 pass=1268 fail=0 not_comparable=0 no_record=0`; JSON FAIL 0. `DrawPlayer_02_MountBehindPlayer` 84 of 84. The checker's hand-built input defaults `gfx_off_y` and `mount_playeroffset` (the probe does not print them; the port's input takes them from the snapshot row).
+- Tests: trs_present 262, trs_client 50, trs_world 35 pass.
+
 ## 7e6-c scope (2026-12-09): not started; split into sub-steps
 
 - Mount.Draw: pristine Mount.cs 5568-6144 (577 lines), one branch per mount type, with the queen slime render-target case (type 50).

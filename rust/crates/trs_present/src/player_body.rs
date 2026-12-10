@@ -156,6 +156,10 @@ pub struct BodyDraw {
     pub color_pants: Rgba,
     pub color_shoes: Rgba,
     pub is_sitting: bool,
+    /// `sleeping.isSleeping`, `gfxOffY` and `mount.PlayerOffset` (`RotatedRelativePoint`; the meowcart trail, 7e6-e).
+    pub is_sleeping: bool,
+    pub gfx_off_y: f32,
+    pub mount_playeroffset: i32,
     /// `seatYOffset` (the front section's seat offset).
     pub seat_y: f32,
     pub hides_top_skin: bool,
@@ -475,6 +479,9 @@ impl BodyDraw {
             grappling0: raw.grappling0,
             velocity_x: raw.velocity_x,
             velocity_y: raw.velocity_y,
+            is_sleeping: input.is_sleeping,
+            gfx_off_y: input.gfx_off_y,
+            mount_playeroffset: input.mount_playeroffset,
             carpet_frame: input.carpet_frame,
             carpet_dye: input.copied.carpet,
             stool_dye: input.stool_dye,

@@ -229,6 +229,9 @@ fn build_input(m: &Kv) -> PlayerDrawInput {
         mount_type: int(m, "mountType"),
         mount_player_offset: float(m, "mountPlayerOffset"),
         mount_x_offset: float(m, "mountXOffset"),
+        // Not in the probe's kv lines: the port's input takes them from the snapshot row (plan 69, 7e6-e).
+        gfx_off_y: 0f32,
+        mount_playeroffset: 0,
         is_sitting: flag(m, "isSitting"),
         sitting_index: int(m, "sittingIndex"),
         is_sleeping: flag(m, "isSleeping"),

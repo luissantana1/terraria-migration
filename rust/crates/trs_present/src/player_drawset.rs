@@ -119,6 +119,9 @@ pub struct PlayerDrawInput {
     pub mount_type: i32,
     pub mount_player_offset: f32,
     pub mount_x_offset: f32,
+    /// `gfxOffY` and `mount.PlayerOffset` (the snapshot's `PlayerSnap`; `RotatedRelativePoint`, the meowcart trail 7e6-e).
+    pub gfx_off_y: f32,
+    pub mount_playeroffset: i32,
     /// `drawPlayer.sitting.isSitting`, `sitting.sittingIndex`, `sleeping.isSleeping`.
     pub is_sitting: bool,
     pub sitting_index: i32,

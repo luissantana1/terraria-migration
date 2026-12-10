@@ -4,8 +4,9 @@
 //! glow copy (a missing glow repeats the base quad, as vanilla's `item` variable does), then the second switch (45's glows,
 //! 17's light, 23's witch broom, 8's drill beams).
 //!
-//! Stand-ins and unported parts are listed in plan 69 ("7e6-c3 status"): queen slime 50 (render target, NC), the meowcart
-//! trail 33 (7e6-e), the mount 54 head (7e6-d), `TryPettingMount` (mouse input; no draw effect), `DrawMeowcartTrail`.
+//! Stand-ins and unported parts are listed in plan 69 ("7e6-e status"): queen slime 50 (render target, NC),
+//! `TryPettingMount` (mouse input; no draw effect). The meowcart trail (`DrawMeowcartTrail`, 7e6-e) is ported but only
+//! checked where the trail is empty (no probe state has advanced-shadow segments).
 
 use crate::mount_data::{MountRow, MOUNT_ROWS};
 use crate::npc_draw::clerp as clerp_arr;
@@ -569,16 +570,88 @@ pub fn draw_23_mount_front(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
     b.mount = st;
 }
 
-/// `DrawPlayer_02_MountBehindPlayer` (PlayerDrawLayers.cs 219): the mount's back sheets (drawType 0 and 1). The meowcart trail
-/// (`DrawMeowcartTrail`, mount 33) is not ported (7e6-e): a state that draws it is not comparable.
+/// `Player.RotatedRelativePoint(pos, reverseRotation, addGfxOffY)` (Player.cs 4209) for a mounted player: the snapshot's
+/// `gfxOffY`, `fullRotation` and `mount.PlayerOffset`. A sleeping or sitting rider has more offsets: not ported (the trail
+/// checks for them).
+fn rotated_relative_point(b: &BodyDraw, mut pos: [f32; 2], reverse: bool, add_gfx_off_y: bool) -> [f32; 2] {
+    let num = if reverse { -b.full_rotation } else { b.full_rotation };
+    let bottom = [b.position[0] + (b.width / 2) as f32, b.position[1] + b.height as f32];
+    let vector = [bottom[0], bottom[1] + b.gfx_off_y];
+    let num2 = b.mount_playeroffset / 2 + 4;
+    let vector2 = add([0f32, -(num2 as f32)], rotated_by([0f32, num2 as f32], num));
+    if add_gfx_off_y {
+        pos[1] += b.gfx_off_y;
+    }
+    add(add(vector, rotated_by(sub(pos, vector), num)), vector2)
+}
+
+fn add(a: [f32; 2], b: [f32; 2]) -> [f32; 2] {
+    [a[0] + b[0], a[1] + b[1]]
+}
+
+fn sub(a: [f32; 2], b: [f32; 2]) -> [f32; 2] {
+    [a[0] - b[0], a[1] - b[1]]
+}
+
+fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
+    let (dx, dy) = (a[0] - b[0], a[1] - b[1]);
+    (dx * dx + dy * dy).sqrt()
+}
+
+/// `Vector2.RotatedBy` (the cosine and sine as floats of the double angle).
+fn rotated_by(v: [f32; 2], radians: f32) -> [f32; 2] {
+    let (s, c) = ((radians as f64).sin() as f32, (radians as f64).cos() as f32);
+    [v[0] * c - v[1] * s, v[0] * s + v[1] * c]
+}
+
+/// `DrawMeowcartTrail` (PlayerDrawLayers.cs 2964): the mount 33 cart's trail, not in a shadow pass. One quad of sheet 250
+/// per advanced-shadow segment (the last 20), its colour faded by the segment's age and by the distance travelled.
+fn draw_meowcart_trail(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
+    if b.mount_type != 33 || b.shadow > 0f32 {
+        return;
+    }
+    if b.is_sitting || b.is_sleeping {
+        b.unported.push("meowcart trail with a sitting or sleeping rider (RotatedRelativePoint offsets: not ported)");
+        return;
+    }
+    let num = (b.adv_shadow_count - 1).min(20);
+    let mut num2 = 0f32;
+    for k in (1..=num).rev() {
+        num2 += distance(b.adv_shadow_pos[k as usize], b.adv_shadow_pos[(k - 1) as usize]);
+    }
+    let num4 = (num2 / 160f32).clamp(0f32, 1f32);
+    let Some(t) = named_tex(env, "Images/Projectile_250") else {
+        b.unported.push("meowcart trail: Projectile_250 not loaded");
+        return;
+    };
+    let origin = [(t.w / 2) as f32, 0f32];
+    let vector = [b.width as f32 / 2f32, b.height as f32 / 2f32];
+    let vector2 = [(-b.direction * 10) as f32, 15f32];
+    let white = Rgba { r: 255, g: 255, b: 255, a: 127 };
+    let center = add(b.position, vector);
+    let vector4 = sub(rotated_relative_point(b, add(center, vector2), false, true), b.position);
+    for k in (1..=num).rev() {
+        let pos = rotated_relative_point(b, add(b.adv_shadow_pos[k as usize], vector4), true, false);
+        let pos2 = rotated_relative_point(b, add(b.adv_shadow_pos[(k - 1) as usize], vector4), true, false);
+        let rotation = (pos2[1] - pos[1]).atan2(pos2[0] - pos[0]) - std::f32::consts::FRAC_PI_2;
+        let num6 = distance(pos, pos2);
+        let mut num7 = 1f32 - k as f32 / num as f32;
+        num7 *= num7;
+        let colour = multiply(multiply(white, num7), num4);
+        let mut dd = DrawData::new8(Some(t.clone()), sub(pos, env.screen), None, colour, rotation, origin, 1f32, b.player_effect);
+        dd.scale = [1.5f32, num6 / t.h as f32];
+        b.push(dd);
+    }
+}
+
+/// `DrawPlayer_02_MountBehindPlayer` (PlayerDrawLayers.cs 219): the meowcart trail (mount 33), the tied balloons, then the
+/// mount's back sheets (drawType 0 and 1).
 pub fn draw_02_mount_behind_player(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
     if !b.mount_active {
         return;
     }
     let mut st = std::mem::take(&mut b.mount);
-    if b.mount_type == 33 && !(b.shadow > 0f32) {
-        b.unported.push("meowcart trail 33 (7e6-e)");
-    }
+    draw_meowcart_trail(b, env);
     draw_tied_balloons(b, env, &st);
     draw(b, env, 0, &mut st);
     draw(b, env, 1, &mut st);
