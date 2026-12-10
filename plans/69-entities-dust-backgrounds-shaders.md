@@ -8109,3 +8109,86 @@ the horizon and tile device tests refuse to run without those two paths):
   (36, 289, 4, 5, 5, 1, 1, 1, 9, 3, 56 passed; 0 failed).
 - Flag-off world snapshot (`The_Dope_Base.wld`, `2145,274 960x540 1 12:00`): `3408 sprites at tile (2145, 274); validation errors 0
   warnings 0`; `cmp a7g3d.png base.png`: identical.
+
+## 7g3 f status (2026-12-10): the player wiring, TRS_DYES=1; mount dyes blocked by the snapshot
+
+**Code.** `trs_present::player_dye` (new): vanilla's `SetShaderForData` rule (`dye_of`: type 0 is the armour index; type 1 is
+`cHead` when `player.head == 0`, else the hair dye; types 2 and 3 are not player draws here), `shader_id` (the pass id
+`ShaderId::dye(i)` for the entry's pass, the id both sides of the checker compare), and `block_for` (the pass's 16 constant
+registers from the entry's colours and the quad's own data: `uSourceRect` (the source or the whole texture), `uImageSize0` (the
+texture size), `uDrawPosition`, `uRotation` (negated when flipped), `uDirection` (`entity.direction`, from the snapshot row),
+`uTime` (the snapshot's `global_time_wrapped_hourly`), `uTargetPosition` (`camera + position` for the Twilight entries)).
+The wiring decision is per dye, not per id: a dye is **not wired** (drawn plain, counted in `dye_unwired`) when its pass reads
+`uLightSource` (the reflective light sample), its entry is `TeamArmorShaderData` (`player.team`, not in the snapshot row), its
+pass samples sampler 1 (the `UseImage` images: slice e), or it is a hair dye with no pass (`LegacyHairShaderData`: slice h).
+Hair dye 3259 (ArmorTwilight, samples sampler 0 only) is wired. The 5 unit tests of `player_dye` pass.
+- The armour id is the registry index (`dye_table::armor_dye`), not the item id (1007 is index 1, 1031 is 58, 1066 is 73).
+  The brief's "`ShaderId::dye(i)` (armour registry index i)" is read as: the entry's pass, `ShaderId::dye(pass position)`.
+- `trs_client/src/players.rs`: `TRS_DYES=1` (read in `PlayerLayer::from_env`, off by default) gives each player quad its
+  dye pass and block (`apply_dye`); the uniforms take the player's `head`, `c_head`, `direction` and the snapshot clock; the
+  camera is the draw call's `cam`. Flag off, `sprite_of` is unchanged (`shader` NONE, `dye` None).
+- `trs_present/src/player_body.rs`: the armour quads that vanilla gives a dye now carry the packed id it uses (`copied.body`,
+  `copied.legs`, `copied.coat`), at these vanilla sites: back shoulder and back arm (`DrawPlayer_12_SkinComposite_BackArmShirt`,
+  cBody; the coat, cCoat), the torso composite (`DrawPlayer_17_TorsoComposite`: cBody, and the coat cCoat), the torso body item
+  (`DrawPlayer_17_Torso`, cBody), the armour leg (`DrawPlayer_13_Leggings`, cLegs), the arm-over-item composite (cBody, cCoat,
+  the legs-60 extra piece cLegs). Before this, the port left them at 0, which the undyed baseline could not show (the checker
+  found it on the dyed states: the record had 1 where the port had 0).
+- `examples/player_drawset_check.rs`: the shader rows compare `player_dye::shader_id(raw, head, cHead)` on both sides (the
+  record's `sh` and the port's `d.shader`), with the state's `head` and `cHead`.
+- `csharp/spike/headless/DrawRecordProbe.cs`: 11 states appended after `birdM54H137` (labels and seeds of the 1388 above are
+  unchanged): `dyeH1007`, `dyeH1031`, `dyeH1066` (head dyes: `armor[0]` the head with `headSlot` 25, `dye[0]`); `dyeHair3259`
+  (`hairDye` 12, Twilight), `dyeHair1977` (`hairDye` 1, legacy), `dyeHair3259H1007` (both: head dye and hair dye);
+  `dyeHeadless1007` (no head: the hair takes `cHead`), `dyeHeadlessNone`; `dyeBody1007` (`armor[1]`, `dye[1]`), `dyeLegs1007`
+  (`armor[2]`, `dye[2]`), `dyeMount1007` (mount 54, `miscDyes[3]` = `cMount`). The dye items are the registry's (1007 ArmorColored,
+  1031 ArmorColoredGradient, 1066 ArmorColoredRainbow). Not added: `cLeinShampoo` (the shampoo dust, slice g).
+
+**Build and runs.** `bash tools/build-draw-probe.sh`: csc exit 0, errors=0, warnings=714. Installed as `probe-player/Terraria.exe`
+(new file, then `mv`). `reports/tmp-7c/bin/run-player-probe.sh 7g3f1` and `7g3f2`: 1399 states (1388 + 11), 1399 draw-sets
+and 3 throws (the same as the baseline: `wing4823`, `wingAir4823`, `mtall50`).
+
+**Gates.**
+1. Baseline (7e8s4a log and record, the new checker; `check-7g3f-base.out`):
+   ```
+   states=1388 pass=1388 fail=0
+   snapshot round trip: states=1388 equal=1388
+   body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3
+   head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0
+   ```
+   `"status": "FAIL"` count: 0. Shader rows: 69 `(shader)` lines; the `states=`, `body states=`, `head states=` and
+   `(shader)` lines equal `check-7e8s4a.out` exactly (diff: none). The baseline has no dyes, so its rows are unchanged.
+2. New label 7g3f1 (`check-7g3f1.out`):
+   ```
+   states=1399 pass=1399 fail=0
+   snapshot round trip: states=1399 equal=1399
+   body states=1399 pass=1378 fail=0 not_comparable=18 no_record=3
+   head states=1399 pass=1399 fail=0 not_comparable=0 no_record=0
+   ```
+   `"status": "FAIL"` count: 0. Shader rows: 69 `(shader)` lines (the same layers as the baseline; the counts are larger
+   because the 11 dyed states add quads). Every row equals its quad count except two, both in `dyeMount1007`:
+   `DrawPlayer_23_MountFront (shader): quads equal 180 of 183` and `DrawPlayer_28_ArmOverItem (shader): quads equal 10943 of 10945`.
+   The dyed body, leg, head and hair states equal the record's ids through the mapping (for example `DrawPlayer_12_Skin` 8311 of
+   8311, `DrawPlayer_13_Leggings` 2787 of 2787, `DrawPlayer_17_Torso` 5484 of 5484, `DrawPlayer_21_Head (hair)` 1133 of 1133).
+   The two mismatched rows are `cMount` quads (record 1, the port 0): see "Not done".
+3. `cmp` of the two new runs: `player-sweep-7g3f1.log` / `7g3f2` identical; `player-record-7g3f1.jsonl` / `7g3f2` identical.
+4. Flag-off world snapshot (`env -u TRS_PLAYERS -u TRS_DYES world_snapshot The_Dope_Base.wld 7g3f-off.png 2145,274 960x540 1 12:00`):
+   `cmp` with `reports/tmp-7c/ws/base.png`: identical. Flag-on smoke (`TRS_PLAYERS=1 TRS_DYES=1`, offscreen): rc 0, no errors.
+5. `TRS_REQUIRE_GPU=1 TRS_SHADER_ASM=.../work-7g1b/PixelShader.asm TRS_TILE_ASM=.../work-7g1b/TileShader.asm cargo test --release -q -p trs_present -p trs_client -p trs_world`:
+   `test result: ok` for every target (36, 0, 294, 4, 56, 0, 0, 0 passed; 0 failed).
+
+**Not done (with reasons).**
+- **Mount dyes (`cMount`, `cMinecart`).** Vanilla's mount quads take `Mount.currentShader` (`PlayerDrawSet.cs` 433: `cMinecart` for a
+  cart, else `cMount`). The snapshot's copied ids stop at `cAngelHalo` (29 entries; `SimHost.cs` 630), so the port has no `cMount`:
+  5 quads of `dyeMount1007` stay plain (the two rows above). Needs a snapshot version bump (the copied array gets `cMount`,
+  `cMinecart`) in `SimHost.cs` and `snapshot.rs`, then the mount's 13 `currentShader` sites in `player_mount.rs`. Not done here.
+- **Other vanilla dye sites not yet set in the port.** The probe has no dyed state for them, so the checker does not show them: the
+  wings, back accessories, backpacks, tails, the back-hair and head-back pieces, the carpet, stool, shampoo and the other
+  `cX` sites listed by `grep 'shader = drawinfo.c'` in `PlayerDrawLayers.cs`, the long-coat cBody/cCoat (layer 16), the leg
+  sitting branch, and the glow masks of the armour. With `TRS_DYES=1` these draw **plain** (no dye) where vanilla dyes them.
+  This is a visual difference, flag-on only; it is announced here and listed as open for the next slice.
+- **Unwired dyes** (drawn plain with `dye_unwired` counted): the reflective armours (`uLightSource`), the team armour (1969;
+  `player.team` is not in the snapshot row), the `UseImage` passes that sample sampler 1 (slice e: the images are not bound), and
+  the legacy hair dyes (slice h, including 1977 which the probe uses as the legacy case: it maps to NONE on both sides).
+- **`cLeinShampoo`** (the shampoo dust's shader): not added (the dust is slice g).
+- **Team and reflective dyes**: their colours and light sample are not computed (listed above; not decided here).
+
+**The sampler-1 and the 1980/1985 decisions** (7g3 handoff) are unchanged.
