@@ -7022,6 +7022,14 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`, Mou
 | 7e6-f | Client wiring behind `TRS_PLAYERS=1` (flag off = nothing runs) | flag off unchanged; tests |
 | 7e6-close | `7e6 status`, `Handoff (after 7e6)`, the 7e6 table row with every open item | tests |
 
+## 7e6-c scope (2026-12-09): not started; split into sub-steps
+
+- Mount.Draw: pristine Mount.cs 5568-6144 (577 lines), one branch per mount type, with the queen slime render-target case (type 50).
+- Mount data: Mount.Initialize (Mount.cs 703-~2570) sets about 1450 `mountData.*` fields for every type, through the SetAsRollerSkate/SetAsHorse/SetAsChillet/SetAsMinecart helpers (2574-2907). Needs a generator like the earlier ones (tools/gen-*.py), checked against pristine.
+- Snapshot: the mount internals the draw reads (`_frame`, `_idleTime`, `_idleTimeNext`, `_flipDraw`, the minecart and cart fields) are not in the snapshot; a v28 bump is needed with the SimHost mirror.
+- Probe: states exist for 1, 6, 11 ... (every fifth type) and 17, 23, 45, 52, 54, 55. Sub-step c1 needs one state per mount type (MountID.Count) so every branch is compared.
+- Sub-steps, each with its own checker gate: c1 mount data generator + table check; c2 snapshot v28 mount internals + probe states for all types; c3 Mount.Draw port for contexts 0 and 1 (DrawPlayer_02_MountBehindPlayer); c4 context 2 and 3 (DrawPlayer_23_MountFront); then 7e6-d (54 velociraptor, head offsets 52/55/56/61), 7e6-e (cart reverse, trails), 7e6-f (client wiring behind TRS_PLAYERS=1).
+
 ## 7e6-b status (2026-12-09): carpet, stool, pulley, webbed back and frozen/webbed debuff ported
 
 - Code: `rust/crates/trs_present/src/player_debuff.rs` (`DrawPlayer_03_Carpet`, `03_PortableStool`, `06_WebbedDebuffBack`, `24_Pulley`, `33_FrozenOrWebbedDebuff`, from PlayerDrawLayers.cs 230, 246, 392, 3034, 3995); body call order in `player_body.rs` (carpet and stool and a TorsoPlus pair around 06 after 01_2; pulley before 32_FrontAcc_BackPart; 33 after #3); dispatch entries.
