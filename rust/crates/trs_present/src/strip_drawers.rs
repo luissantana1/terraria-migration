@@ -282,3 +282,85 @@ pub fn strip_json(d: &StripDraw) -> String {
         d.verts.len(), v.join(","), i.join(",")
     )
 }
+
+/// The `Images/Extra_N` the drawer's registration binds as `UseImage0..2` (DyeInitializer 461-484; `FinalFractalHelper.Draw`
+/// rebinds 0 and 1 to Extra 201 and 193): MagicMissile 192/194/193, FlameLash 191/189/190, RainbowRod (79 and the gem staff
+/// shots) 195/197/196, LightDisc 195/195/252, EmpressBlade 209/210.
+pub fn strip_images(type_id: i32) -> [Option<u16>; 3] {
+    match type_id {
+        16 => [Some(192), Some(194), Some(193)],
+        34 => [Some(191), Some(189), Some(190)],
+        79 | 121..=126 | 597 | 1120 => [Some(195), Some(197), Some(196)],
+        106 => [Some(195), Some(195), Some(252)],
+        933 | 1100 => [Some(201), Some(193), None],
+        946 => [Some(209), Some(210), None],
+        _ => [None; 3],
+    }
+}
+
+/// A strip as the GPU takes it (`trs_render::MiscDraw` minus the matrix, images and placement, which are the caller's).
+pub struct StripMisc {
+    /// The misc pass (`trs_render::ShaderId::misc(pass)`).
+    pub pass: usize,
+    pub registers: [[f32; 4]; 16],
+    pub vertices: Vec<trs_render::MiscVertex>,
+    pub indices: Vec<u16>,
+}
+
+/// `MiscShaderData.Apply` for a strip (no `DrawData`): the registers of its pass from the drawer's uniforms, `uTime` the
+/// snapshot clock `time`, `uSourceRect` (0, 0, 4, 4), and the sizes of `UseImage0` and `UseImage1` (`image_sizes`). The vertices
+/// are `VertexStrip.CustomVertexInfo` as `MiscVertex` (z 0); the indices are XNA's `short`s read as `u16`.
+pub fn strip_misc(d: &StripDraw, time: f32, image_sizes: [(i32, i32); 2]) -> Result<StripMisc, String> {
+    let pass = crate::misc_draw::misc_pass_index(d.misc).ok_or_else(|| format!("no misc pass {}", d.misc))?;
+    let params = crate::misc_draw::MiscParams {
+        color: d.uni.col,
+        secondary_color: d.uni.sec,
+        saturation: d.uni.sat,
+        opacity: d.uni.op,
+        shader_specific_data: d.uni.ssd,
+        time,
+        source_rect: [0.0, 0.0, 4.0, 4.0],
+        draw_position: [0.0; 2],
+        image_size0: [image_sizes[0].0 as f32, image_sizes[0].1 as f32],
+        image_size1: [image_sizes[1].0 as f32, image_sizes[1].1 as f32],
+    };
+    let registers = crate::misc_draw::misc_registers(pass, &params)?;
+    let vertices = d.verts.iter().map(|v| trs_render::MiscVertex { position: [v.pos[0], v.pos[1], 0.0], color: v.color, uv: v.uv }).collect();
+    let indices = d.indices.iter().map(|&i| i as u16).collect();
+    Ok(StripMisc { pass, registers, vertices, indices })
+}
+
+/// `MatrixTransform` of a strip (`UseProjectionMatrix`: `Main.GameViewMatrix.NormalizedTransformationMatrix`,
+/// `SpriteViewMatrix.Rebuild`: `zoom * T(1/256, 1/256) * T(-0.5, -0.5) * OrthographicOffCenter(0, w, h, 0, 0, 1)`) for a `w` x
+/// `h` viewport at `zoom` about the view's top left (as the client's `zoomed` scales its sprites), as XNA's row-vector `Matrix`
+/// (`m[row][col]`). The `-0.5` is the half-pixel correction that matches the strip to the SpriteBatch quads, whose own
+/// transform carries the same `-0.5` and the same `1/256` (`_transformationMatrix`); the client's sprite pass has neither
+/// (pixel centres at the half), so the strip drops them too and stays aligned with its sprites: the relative offset is 0 in both.
+pub fn normalized_view_matrix(w: f32, h: f32, zoom: f32) -> [[f32; 4]; 4] {
+    // OrthographicOffCenter(0, w, h, 0, 0, 1): M11 2/w, M22 -2/h, M33 -1, M41 -1, M42 1, M43 0.
+    [[zoom * (2.0 / w), 0.0, 0.0, 0.0], [0.0, zoom * (-2.0 / h), 0.0, 0.0], [0.0, 0.0, -1.0, 0.0], [-1.0, 1.0, 0.0, 1.0]]
+}
+
+#[cfg(test)]
+mod strip_misc_tests {
+    use super::*;
+
+    #[test]
+    fn view_matrix_maps_the_corners_of_the_viewport() {
+        let m = normalized_view_matrix(200.0, 100.0, 1.0);
+        let x = |px: f32, py: f32| (px * m[0][0] + py * m[1][0] + m[3][0], px * m[0][1] + py * m[1][1] + m[3][1]);
+        assert_eq!(x(0.0, 0.0), (-1.0, 1.0));
+        assert_eq!(x(200.0, 100.0), (1.0, -1.0));
+        let z = normalized_view_matrix(200.0, 100.0, 2.0);
+        assert_eq!(z[0][0], 2.0 * m[0][0]);
+    }
+
+    #[test]
+    fn every_strip_type_has_its_images_and_a_pass() {
+        for t in STRIP_TYPES {
+            let im = strip_images(t);
+            assert!(im[0].is_some() && im[1].is_some(), "{t}");
+        }
+        assert_eq!(strip_images(1), [None; 3]);
+    }
+}

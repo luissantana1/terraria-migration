@@ -232,6 +232,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         content.pump(&mut renderer);
         let (dw, dh) = platform.drawable_size();
         sprites.clear();
+        // The vertex strips of the projectile layer (plan 69, 7g4 s4; TRS_PROJ=1): none when the layer is off.
+        let mut proj_misc: Vec<trs_client::projectiles::MiscOwned> = Vec::new();
         if let Some(v) = &mut world {
             let speed = 16.0;
             v.camera[0] += speed * (held[0] as i32 - held[1] as i32) as f32;
@@ -245,6 +247,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             if let Some(p) = &mut projs {
                 p.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));
+                p.prepare_misc(&mut content, &mut renderer);
                 p.advance(elapsed);
             }
             if let Some(b) = &mut bg {
@@ -298,6 +301,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             if let Some(p) = &mut projs {
                 p.draw(v, (dw, dh), entity_alpha, &mut sprites);
+                proj_misc = p.take_misc();
                 // 7d5a: the draws' `Lighting.AddLight` (332, 488) reach the engine before the next light frame.
                 let lights = p.take_lights();
                 if let Some(engine) = v.lighting.as_mut() {
@@ -346,7 +350,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             Some(v) => [v.sky_color[0] as f32 / 255.0, v.sky_color[1] as f32 / 255.0, v.sky_color[2] as f32 / 255.0, 1.0],
             None => [0.10, 0.14, 0.22, 1.0],
         };
-        let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites, misc: &[] })?;
+        let misc_draws: Vec<trs_render::MiscDraw> = proj_misc.iter().map(|m| m.draw()).collect();
+        let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites, misc: &misc_draws })?;
         let now = Instant::now();
         // Frame intervals while loading, after the first frame (which includes startup).
         if let (Some(prev), Some(_), None) = (last_frame, content.load_started, content.load_finished) {

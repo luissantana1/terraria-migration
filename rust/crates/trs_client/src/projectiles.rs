@@ -72,7 +72,8 @@ use trs_present::proj_draw_cases_c::textures_of as textures_of_c;
 use trs_present::proj_draw_afterimage::textures_of as textures_of_d;
 use trs_present::proj_draw_early::{textures_of as textures_of_e, writes_draw_local_ai};
 use trs_present::proj_trail_readers::is_trail_reader;
-use trs_render::{Renderer, Sprite, TextureId};
+use trs_render::{Blend, MiscCull, MiscDraw, MiscImageId, MiscS0, MiscSampler, MiscVertex, Renderer, ShaderId, Sprite, TextureId};
+use trs_present::strip_drawers::{normalized_view_matrix, strip_draw, strip_images, strip_misc, StripState, STRIP_TYPES};
 use trs_world::rng::UnifiedRandom;
 
 use crate::content::Content;
@@ -177,6 +178,41 @@ pub struct Counts {
     pub waiting: u32,
     pub hidden: u32,
     pub stand_in: u32,
+    /// Vertex strips handed to the renderer (7g4 s4), and strips skipped because an `Extra_N` image was not loaded.
+    pub strips: u32,
+    pub strips_waiting: u32,
+}
+
+/// One vertex strip of the frame, owning its vertices, to be lent to the renderer as a [`MiscDraw`] (plan 69, 7g4 s4).
+pub struct MiscOwned {
+    pass: ShaderId,
+    vertices: Vec<MiscVertex>,
+    indices: Vec<u16>,
+    registers: [[f32; 4]; 16],
+    matrix: [[f32; 4]; 4],
+    images: [Option<MiscImageId>; 3],
+    after_sprites: usize,
+}
+
+impl MiscOwned {
+    /// The draw: `UseImage0..2` bound as samplers 0-2 (`LinearWrap`, the default), alpha blend and `CullCounterClockwise` (the
+    /// batch's `Main.Rasterizer` for the upright view; the gravity-flipped view is a local-player value the client does not have).
+    pub fn draw(&self) -> MiscDraw<'_> {
+        MiscDraw {
+            pass: self.pass,
+            vertices: &self.vertices,
+            indices: &self.indices,
+            registers: self.registers,
+            matrix: self.matrix,
+            s0: self.images[0].map_or(MiscS0::White, MiscS0::Image),
+            s1: self.images[1],
+            s2: self.images[2],
+            sampler: MiscSampler::LinearWrap,
+            blend: Blend::Alpha,
+            cull: MiscCull::CounterClockwise,
+            after_sprites: self.after_sprites,
+        }
+    }
 }
 
 pub struct Projs {
@@ -207,6 +243,10 @@ pub struct Projs {
     /// per slot with the type it belongs to: seeded from the snapshot row when the slot's projectile appears (a new slot
     /// or another type; a spawn that keeps the type cannot be seen in one held tick, as the NPC layer's frame state).
     draw_local_ai: BTreeMap<i32, (i32, Cell<[f32; 2]>)>,
+    /// The `Images/Extra_N` of the strips (by N), once loaded, with their sizes (`uImageSize0/1`).
+    misc_images: BTreeMap<u16, (MiscImageId, (i32, i32))>,
+    /// The frame's strips ([`Projs::take_misc`]).
+    misc: Vec<MiscOwned>,
     pub frame: Counts,
     pub total: Counts,
 }
@@ -250,6 +290,8 @@ impl Projs {
             world_time: 13500.0,
             light_calls: RefCell::new(Vec::new()),
             draw_local_ai: BTreeMap::new(),
+            misc_images: BTreeMap::new(),
+            misc: Vec::new(),
             frame: Counts::default(),
             total: Counts::default(),
         }
@@ -307,6 +349,10 @@ impl Projs {
         if r.ai_style == 99 || r.status & SNAP_STATUS_PROJ_BOBBER != 0 {
             v.push("Images/FishingLine".to_string());
         }
+        // 7g4 s4: the Zenith and its clone draw the sword `ai[1]` names (`Item_<ai[1]>`; the display doll's sheets are in `textures_of_d`).
+        if (t == 933 || t == 1100) && r.ai[1] >= 0.0 && r.ai[1] < 6196.0 {
+            v.push(format!("Images/Item_{}", r.ai[1] as i32));
+        }
         if r.status & SNAP_STATUS_PROJ_BOBBER != 0 && r.ai[0] == 1.0 && r.ai[1] > 0.0 && r.ai[1] < 6196.0 {
             v.push(format!("Images/Item_{}", r.ai[1] as i32));
         }
@@ -331,12 +377,32 @@ impl Projs {
         }
     }
 
+    /// Loads the `Images/Extra_N` the strips of the drawable rows bind (7g4 s4), once each, as standalone misc images.
+    pub fn prepare_misc(&mut self, content: &mut Content, renderer: &mut dyn Renderer) {
+        let wanted: BTreeSet<u16> = self.rows.iter().filter(|r| drawable(r.type_) && STRIP_TYPES.contains(&{ r.type_ })).flat_map(|r| strip_images(r.type_)).flatten().collect();
+        for n in wanted {
+            if self.misc_images.contains_key(&n) {
+                continue;
+            }
+            if let Some(img) = content.misc_image(&format!("Images/Extra_{n}"), renderer) {
+                self.misc_images.insert(n, img);
+            }
+        }
+    }
+
+    /// The strips of the last [`Projs::draw`], each placed before the sprites of its projectile (vanilla draws the strip, then the
+    /// sprites). Empty when the layer is off or no strip projectile is on screen.
+    pub fn take_misc(&mut self) -> Vec<MiscOwned> {
+        std::mem::take(&mut self.misc)
+    }
+
     pub fn draw(&mut self, v: &WorldView, px: (u32, u32), alpha: f32, out: &mut Vec<Sprite>) {
         let (cam, _, _) = Effects::screen(v, px);
         let nw = v.env.light.clone().map(|light| NativeWorld::new(&v.world, light));
         // The start of vanilla's `DoDraw`: `TileFrameSeed` steps on every fifth frame.
         self.tile_frame_seed.on_draw();
         let mut frame = Counts::default();
+        self.misc.clear();
         for r in self.rows.iter().filter(|r| drawable(r.type_)) {
             if r.hide != 0 {
                 frame.hidden += 1;
@@ -476,15 +542,77 @@ impl Projs {
                 }
                 _ => continue,
             }
+            // 7g4 s4: the drawer's vertex strip comes before the projectile's sprites (Main.cs 28705-28767). The sprites that the
+            // sprite-only layer drew before this are unchanged; a strip whose image is not loaded yet is skipped (counted).
+            if STRIP_TYPES.contains(&ty) {
+                let doll = p.preview_display_doll || p.owner.display_doll;
+                match self.strip_of(&p, doll, [v.zoom, px.0 as f32, px.1 as f32], out.len()) {
+                    Some(Ok(m)) => {
+                        self.misc.push(m);
+                        frame.strips += 1;
+                    }
+                    Some(Err(())) => frame.strips_waiting += 1,
+                    None => {}
+                }
+            }
             out.extend(zoomed(local, v.zoom));
             frame.drawn += 1;
         }
         self.frame.drawn = frame.drawn;
         self.frame.waiting = frame.waiting;
         self.frame.hidden = frame.hidden;
+        self.frame.strips = frame.strips;
+        self.frame.strips_waiting = frame.strips_waiting;
+        self.total.strips += frame.strips;
+        self.total.strips_waiting += frame.strips_waiting;
         self.total.drawn += frame.drawn;
         self.total.waiting += frame.waiting;
         self.total.hidden += frame.hidden;
+    }
+
+    /// The strip of one drawn row (`strip_drawers::strip_draw`): `None` when the drawer makes none for this state (a display doll
+    /// for 106, 933 and 1100; fewer than three vertices), `Some(Err)` while an image is missing. `view` is (zoom, width, height).
+    fn strip_of(&self, p: &ProjDraw, doll: bool, view: [f32; 3], after_sprites: usize) -> Option<Result<MiscOwned, ()>> {
+        // Main.cs 28755 and 28759: `!flag` for the light disc and the fractal.
+        if doll && matches!(p.proj_type, 106 | 933 | 1100) {
+            return None;
+        }
+        let old_pos: Vec<[f32; 2]> = p.trail.iter().map(|t| t.pos).collect();
+        let old_rot: Vec<f32> = p.trail.iter().map(|t| t.rot).collect();
+        let st = StripState {
+            type_id: p.proj_type,
+            old_pos: &old_pos,
+            old_rot: &old_rot,
+            size: [p.width as f32, p.height as f32],
+            screen: p.screen,
+            ai1: p.ai[1],
+            local_ai0: p.local_ai[0],
+            gt: p.global_time,
+            empress: (p.proj_type == 946).then(|| trs_present::proj_draw_methods::empress_colours(p)),
+        };
+        let d = strip_draw(&st)?;
+        let names = strip_images(p.proj_type);
+        let mut images = [None; 3];
+        let mut sizes = [(0, 0); 2];
+        for (k, n) in names.iter().enumerate() {
+            if let Some(n) = n {
+                let Some(&(id, size)) = self.misc_images.get(n) else { return Some(Err(())) };
+                images[k] = Some(id);
+                if k < 2 {
+                    sizes[k] = size;
+                }
+            }
+        }
+        let m = strip_misc(&d, p.global_time, sizes).ok()?;
+        Some(Ok(MiscOwned {
+            pass: ShaderId::misc(m.pass as u16),
+            vertices: m.vertices,
+            indices: m.indices,
+            registers: m.registers,
+            matrix: trs_present::misc_draw::matrix_columns(normalized_view_matrix(view[1], view[2], view[0])),
+            images,
+            after_sprites,
+        }))
     }
 
     /// The `Lighting.AddLight` calls the last [`Projs::draw`] made (7d5a: 332, 488), for the light engine.
@@ -503,11 +631,13 @@ impl Projs {
     pub fn report(&self) -> String {
         let t = self.total;
         format!(
-            "projectiles: drawn {}, waiting for a texture {} (frames), hidden {}, stand-in boxes {}, rows {} ({} drawable)",
+            "projectiles: drawn {}, waiting for a texture {} (frames), hidden {}, stand-in boxes {}, vertex strips {} ({} waiting for an image), rows {} ({} drawable)",
             t.drawn,
             t.waiting,
             t.hidden,
             t.stand_in,
+            t.strips,
+            t.strips_waiting,
             self.rows.len(),
             self.rows.iter().filter(|r| drawable(r.type_)).count()
         )
@@ -539,5 +669,47 @@ mod tests {
         let t = trail_for(&rows, &points, 2);
         assert_eq!(t, vec![ProjTrailPoint { pos: [1.0, 2.0], rot: 0.5, sprite_direction: -1 }, ProjTrailPoint { pos: [3.0, 4.0], rot: 0.25, sprite_direction: 1 }]);
         assert!(trail_for(&rows, &points, 3).is_empty());
+    }
+
+    fn proj<'a>(t: i32, trail: &'a [ProjTrailPoint]) -> ProjDraw<'a> {
+        ProjDraw {
+            proj_type: t, ai_style: 0, position: [0.0; 2], width: 16, height: 16, velocity: [0.0; 2], scale: 1.0, rotation: 0.0, sprite_direction: 1,
+            direction: 1, gfx_offset_y: 0.0, alpha: 0, frame: 0, frame_counter: 0, ai: [0.0; 3], local_ai: [0.0; 3], glow_mask: -1, bobber: false,
+            owner_hit_check: false, uses_owner_light: false, preview_dummy: false, preview_display_doll: false, owner_index: 0, who_am_i: 0,
+            visual_index: 0, damage: 0, extra_updates: 0, light: [255; 4], owner_light: [255; 4], owner: ProjOwner::default(), trail,
+            screen: [100.0, 50.0], global_time: 1.0, time_left: 100, mouse_text_color: 0, disco: [0; 3], rand: None,
+        }
+    }
+
+    /// 7g4 s4: a strip projectile hands the renderer its vertex strip with the registers, the images and the placement; a missing
+    /// image waits; the light disc and the fractal draw no strip for a display doll.
+    #[test]
+    fn a_strip_projectile_gives_a_misc_draw() {
+        let trail: Vec<ProjTrailPoint> = (0..30).map(|k| ProjTrailPoint { pos: [200.0 - 6.0 * k as f32, 300.0], rot: 0.1, sprite_direction: 1 }).collect();
+        let mut layer = Projs::new(Vec::new(), 1.0);
+        let p = proj(16, &trail);
+        assert!(matches!(layer.strip_of(&p, false, [1.0, 640.0, 360.0], 7), Some(Err(()))));
+        for (k, n) in [192u16, 194, 193].into_iter().enumerate() {
+            layer.misc_images.insert(n, (MiscImageId(k as u16), (64, 64)));
+        }
+        let m = layer.strip_of(&p, false, [1.0, 640.0, 360.0], 7).expect("a strip").ok().expect("images loaded");
+        let d = m.draw();
+        assert_eq!((d.after_sprites, d.cull, d.blend), (7, MiscCull::CounterClockwise, Blend::Alpha));
+        assert!(d.vertices.len() >= 3 && d.indices.len() % 3 == 0 && d.indices.iter().all(|&i| (i as usize) < d.vertices.len()));
+        assert_eq!((d.s0, d.s1, d.s2), (MiscS0::Image(MiscImageId(0)), Some(MiscImageId(1)), Some(MiscImageId(2))));
+        // c0 = uOpacity 2 (MagicMissile reads it as its first register).
+        assert_eq!(d.registers[0][0], 2.0);
+        // The fractal: no strip for a display doll; 106 likewise.
+        assert!(layer.strip_of(&proj(933, &trail), true, [1.0, 640.0, 360.0], 0).is_none());
+        assert!(layer.strip_of(&proj(106, &trail), true, [1.0, 640.0, 360.0], 0).is_none());
+        // A type without a drawer builds nothing.
+        assert!(layer.strip_of(&proj(1, &trail), false, [1.0, 640.0, 360.0], 0).is_none());
+    }
+
+    #[test]
+    fn strip_types_read_their_trail() {
+        for t in STRIP_TYPES {
+            assert!(is_trail_reader(t, 0), "{t}");
+        }
     }
 }

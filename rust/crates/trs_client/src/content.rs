@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use trs_assets::stream::{AssetThread, Kind, Loaded};
 use trs_assets::{atlas, AssetRoot, Font, Placed, Texture};
-use trs_render::{DyeImageId, Renderer, Sprite, TextureData, TextureId};
+use trs_render::{DyeImageId, MiscImageId, Renderer, Sprite, TextureData, TextureId};
 
 const FONT_ID: u64 = u64::MAX;
 
@@ -28,6 +28,7 @@ pub struct Content {
     glyphs: Vec<Placed>,
     /// The dye images by asset key (plan 69, 7g3 e), loaded once: `None` when the content has no such image.
     dye_images: HashMap<String, Option<DyeImageId>>,
+    misc_images: HashMap<String, Option<(MiscImageId, (i32, i32))>>,
 }
 
 impl Content {
@@ -59,6 +60,7 @@ impl Content {
             load_finished: None,
             glyphs: Vec::new(),
             dye_images: HashMap::new(),
+            misc_images: HashMap::new(),
         }
     }
 
@@ -146,6 +148,23 @@ impl Content {
             renderer.add_dye_image(TextureData { width: t.width, height: t.height, pad: 0, rgba: t.rgba }).map_err(|e| eprintln!("[client] dye image {key}: {e}")).ok()
         });
         self.dye_images.insert(key.to_string(), loaded);
+        loaded
+    }
+
+    /// A standalone image of the misc passes (`Images/Extra_192`; plan 69, 7g4 s4: the strips' `UseImage0..2`), read from the content on
+    /// the first call and held by the renderer (not an atlas placement), with its size. `None` when there is no content or no such image.
+    pub fn misc_image(&mut self, key: &str, renderer: &mut dyn Renderer) -> Option<(MiscImageId, (i32, i32))> {
+        if let Some(id) = self.misc_images.get(key) {
+            return *id;
+        }
+        let loaded = self.root.as_ref().and_then(|root| {
+            let file = root.read(key).map_err(|e| eprintln!("[client] misc image {key}: {e}")).ok()?;
+            let t = Texture::from_xnb(&file).map_err(|e| eprintln!("[client] misc image {key}: {e}")).ok()?;
+            let size = (t.width as i32, t.height as i32);
+            let id = renderer.add_misc_image(TextureData { width: t.width, height: t.height, pad: 0, rgba: t.rgba }).map_err(|e| eprintln!("[client] misc image {key}: {e}")).ok()?;
+            Some((id, size))
+        });
+        self.misc_images.insert(key.to_string(), loaded);
         loaded
     }
 
