@@ -11,7 +11,7 @@ count of draws per side. A missing or extra draw counts as a mismatch of the dra
 import json
 import sys
 
-FIELDS = ["tex", "src", "dst", "rot", "origin", "scale", "color", "fx", "blend"]  # plan 69, 7g1 a2: the batch blend
+FIELDS = ["tex", "src", "dst", "rot", "origin", "scale", "color", "fx", "blend", "shader"]  # 7g1 a2: the batch blend; 7g3 g item 3: the entity shader
 CLOSE = 1e-4
 
 
@@ -75,6 +75,8 @@ def norm(row, side):
             "fx": row["fx"],
             # plan 69, 7g1 a1: the batch blend the recorder tagged (`unset` only in records from before a1)
             "blend": row.get("blend", "unset"),
+            # plan 69, 7g3 g item 3: the entity shader (0 for every NPC draw in the sweep: no NPC dye state)
+            "shader": row.get("shader", 0),
         }
     return {
         "tex": row["tex_type"],
@@ -86,6 +88,7 @@ def norm(row, side):
         "color": row["color"],
         "fx": row["fx"],
         "blend": row["blend"],
+        "shader": row.get("shader", 0),
     }
 
 

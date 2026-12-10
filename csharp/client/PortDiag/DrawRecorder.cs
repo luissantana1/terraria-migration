@@ -190,6 +190,16 @@ public static class DrawRecorder
 		CurrentBlend = state == null ? "none" : BlendName(state);
 	}
 
+	/// plan 69, 7g3 g item 3: the entity shader (a dye id) of the draw now recorded. The rewriter's hook around each
+	/// `if (CurrentDrawnEntityShader > 0)` of EntitySpriteDraw sets it to that id (0 otherwise) and resets it after the block, so
+	/// the draws vanilla dyes through EntitySpriteDraw carry the id and direct SpriteBatch.Draw calls carry 0. Each row has "shader".
+	public static int CurrentShader;
+
+	public static void SetShader(int id)
+	{
+		CurrentShader = id;
+	}
+
 	private static string BlendName(BlendState s)
 	{
 		if (ReferenceEquals(s, BlendState.AlphaBlend)) return "alpha";
@@ -260,7 +270,7 @@ public static class DrawRecorder
 				+ "\",\"tex\":\"" + name + "\",\"tex_size\":[" + texture.Width + "," + texture.Height + "]"
 				+ ",\"src\":" + RN(src) + ",\"dst\":" + dst + ",\"rot\":" + F(rotation) + ",\"origin\":" + V(origin)
 				+ ",\"scale\":" + V(scale) + ",\"color\":" + C(color) + ",\"fx\":" + (int)effects
-				+ ",\"depth\":" + F(depth) + ",\"blend\":\"" + CurrentBlend + "\"" + cornerJson + "}");
+				+ ",\"depth\":" + F(depth) + ",\"blend\":\"" + CurrentBlend + "\",\"shader\":" + CurrentShader + cornerJson + "}");
 		}
 		catch (Exception e)
 		{

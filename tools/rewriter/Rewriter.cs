@@ -3725,6 +3725,30 @@ internal static class Program
 		public int BlendHooks;
 		private readonly string _file;
 
+		// plan 69, 7g3 g item 3 (the entity shader of the recorder rows): each `if (CurrentDrawnEntityShader > 0)` of Main's
+		// EntitySpriteDraw becomes `{ DrawRecorder.SetShader(shader > 0 ? shader : 0); if (...) ...; DrawRecorder.SetShader(0); }`.
+		// The draws in the block (GameShaders.Armor.Apply and DrawData.Draw) carry the dye id; the else branch and any other draw carry 0.
+		// Idempotent: an if already preceded by SetShader is skipped.
+		public int ShaderHooks;
+
+		public override SyntaxNode VisitIfStatement(IfStatementSyntax node)
+		{
+			var visited = (IfStatementSyntax)base.VisitIfStatement(node);
+			var method = node.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
+			var cls = node.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault();
+			if (method == null || cls == null || cls.Identifier.ValueText != "Main" || method.Identifier.ValueText != "EntitySpriteDraw") return visited;
+			if (node.Condition.ToString().Replace(" ", "") != "CurrentDrawnEntityShader>0") return visited;
+			if (node.Parent is BlockSyntax pb)
+			{
+				int at = pb.Statements.IndexOf(node);
+				if (at > 0 && pb.Statements[at - 1].ToString().Contains("DrawRecorder.SetShader(")) return visited;
+			}
+			ShaderHooks++;
+			var set = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.DrawRecorder.SetShader(global::Terraria.Main.CurrentDrawnEntityShader > 0 ? global::Terraria.Main.CurrentDrawnEntityShader : 0);");
+			var reset = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.DrawRecorder.SetShader(0);");
+			return SyntaxFactory.Block(set, visited.WithoutTrivia(), reset).WithTriviaFrom(node);
+		}
+
 		public override SyntaxNode VisitExpressionStatement(ExpressionStatementSyntax node)
 		{
 			var visited = (ExpressionStatementSyntax)base.VisitExpressionStatement(node);
@@ -3853,7 +3877,7 @@ internal static class Program
 			if (tree == null) { Console.Error.WriteLine("draw-record: expected exactly one " + suffix + "; nothing written"); return 4; }
 			var rewriter = new DrawRecordRewriter(compilation.GetSemanticModel(tree), spriteBatch, tileBatch, Rel(tree.FilePath));
 			var outNode = rewriter.Visit(tree.GetRoot());
-			int hooks = rewriter.BlendHooks; // plan 69, 7g1 a1: the SpriteBatch Begin/End blend hooks, counted with the draw rewrites
+			int hooks = rewriter.BlendHooks + rewriter.ShaderHooks; // plan 69, 7g1 a1: the SpriteBatch Begin/End blend hooks; 7g3 g item 3: the EntitySpriteDraw shader hooks
 			if (suffix == "/Terraria/DataStructures/SpriteDrawBuffer.cs")
 			{
 				// plan 69, 7e1: the buffer's DrawRange records its quads and, in the player sweep's CPU-only mode, returns before the GPU.

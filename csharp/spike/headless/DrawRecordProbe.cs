@@ -914,6 +914,14 @@ internal sealed class DrawProbeGame : Main
 	// itemAnimationMax, whipRangeMultiplier and miscCounter.
 	private void ProbeProjSweepAll()
 	{
+		// Plan 69, 7g3 g item 3: Main.Initialize's loop (Main.cs 6762-6768) sets projHook for aiStyle 7 (the cGrapple rule of
+		// GetProjectileDesiredShader); the probe does not run Initialize, so the same loop runs here.
+		for (int hi = 1; hi < ProjectileID.Count; hi++)
+		{
+			var hp = new Projectile();
+			hp.SetDefaults(hi);
+			if (hp.aiStyle == 7) Main.projHook[hi] = true;
+		}
 		int count = ProjectileID.Count;
 		var ic = System.Globalization.CultureInfo.InvariantCulture;
 		gameMenu = false;
@@ -996,6 +1004,9 @@ internal sealed class DrawProbeGame : Main
 					+ " alpha=" + d.alpha + " scale=" + d.scale.ToString("R", ic) + " size=" + d.width + "," + d.height + " hide=" + (d.hide ? 1 : 0)
 					+ " trail=" + d.oldPos.Length + " golf=" + (ProjectileID.Sets.IsAGolfBall[t] ? 1 : 0) + " phaseblade=" + (ProjectileID.Sets.IsAPhaseblade[t] ? 1 : 0)
 					+ " despawnIcon=" + ProjectileID.Sets.DespawnItemIcon[t]
+					// Plan 69, 7g3 g item 3: the flags of GetProjectileDesiredShader (minion, damage, projHook, projPet, LightPet).
+					+ " minion=" + (d.minion ? 1 : 0) + " damage=" + d.damage + " projHook=" + (Main.projHook[t] ? 1 : 0)
+					+ " projPet=" + (Main.projPet[t] ? 1 : 0) + " lightPet=" + (ProjectileID.Sets.LightPet[t] ? 1 : 0)
 					+ " tex=" + TextureAssets.Projectile[t].Width() + "x" + TextureAssets.Projectile[t].Height());
 				if (d.aiStyle == 165 && whipItem.ContainsKey(t)) nStates = 6;
 			}
@@ -1068,6 +1079,9 @@ internal sealed class DrawProbeGame : Main
 					Main.TileFrameSeed = (ulong)seed;
 					gameMenu = white;
 					Player o = player[s.owner];
+					// Plan 69, 7g3 g item 3: the owner's dye ids, one per GetProjectileDesiredShader source (cMinion 1, cGrapple 2,
+					// cPet 3, cLight 4), so each rule's rows carry its own id in the record's "shader".
+					o.cMinion = 1; o.cGrapple = 2; o.cPet = 3; o.cLight = 4;
 					Microsoft.Xna.Framework.Color lc = Lighting.GetColor((int)((double)s.position.X + (double)s.width * 0.5) / 16, (int)(((double)s.position.Y + (double)s.height * 0.5) / 16.0));
 					Vector2 mc = o.MountedCenter;
 					Microsoft.Xna.Framework.Color lo = Lighting.GetColor((int)mc.X / 16, (int)(mc.Y / 16f));
@@ -1085,6 +1099,7 @@ internal sealed class DrawProbeGame : Main
 						+ " screen=" + screenPosition.X.ToString("R", ic) + "," + screenPosition.Y.ToString("R", ic)
 						+ " ai0=" + s.ai[0].ToString("R", ic) + " ai1=" + s.ai[1].ToString("R", ic) + " ai2=" + s.ai[2].ToString("R", ic)
 						+ " localAI0=" + s.localAI[0].ToString("R", ic) + " localAI1=" + s.localAI[1].ToString("R", ic) + " localAI2=" + s.localAI[2].ToString("R", ic)
+						+ " cMinion=" + o.cMinion + " cGrapple=" + o.cGrapple + " cPet=" + o.cPet + " cLight=" + o.cLight
 						+ " owner=" + s.owner + " whoAmI=" + s.whoAmI + " timeLeft=" + s.timeLeft + " glowMask=" + s.glowMask
 						+ " bobber=" + (s.bobber ? 1 : 0) + " ownerHitCheck=" + (s.ownerHitCheck ? 1 : 0) + " usesOwnerLight=" + (s.usesOwnerLight ? 1 : 0)
 						+ " hide=" + (s.hide ? 1 : 0) + " wet=" + (s.wet ? 1 : 0) + " numUpdates=" + s.numUpdates + " extraUpdates=" + s.extraUpdates

@@ -313,7 +313,7 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
     for (seq, s) in out.iter().enumerate() {
         let c: Vec<i32> = s.color.iter().map(|v| (v * 255.0).round() as i32).collect();
         println!(
-            "{{\"seq\":{},\"tex_type\":\"{}\",\"src\":[{},{},{},{}],\"dst\":[{},{}],\"rot\":{},\"origin\":[{},{}],\"scale\":{},\"color\":[{},{},{},{}],\"fx\":{},\"blend\":\"{}\"}}",
+            "{{\"seq\":{},\"tex_type\":\"{}\",\"src\":[{},{},{},{}],\"dst\":[{},{}],\"rot\":{},\"origin\":[{},{}],\"scale\":{},\"color\":[{},{},{},{}],\"fx\":{},\"blend\":\"{}\",\"shader\":0}}",
             seq + 1,
             if (7_000_000..8_000_000).contains(&s.texture.0) {
                 OTHER.with(|o| o.borrow()[(s.texture.0 - 7_000_000) as usize].clone())

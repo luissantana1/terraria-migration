@@ -76,6 +76,11 @@ fn main() {
         let f = |k: &str| -> f32 { kv[k].parse().unwrap() };
         let i = |k: &str| -> i32 { kv[k].parse().unwrap() };
         let proj_type = i("type");
+        // plan 69, 7g3 g item 3: the owner's dye ids (the probe's cMinion, cGrapple, cPet, cLight) and the rule of
+        // Main.GetProjectileDesiredShader for this type (minion and damage from SetDefaults, as the probe prints them).
+        let owner_dyes = trs_present::proj_shader::OwnerDyes { c_minion: i("cMinion"), c_grapple: i("cGrapple"), c_pet: i("cPet"), c_light: i("cLight") };
+        let (_, _, _, minion_flag, damage_flag) = trs_present::proj_shader::type_flags(proj_type);
+        let shader = trs_present::proj_shader::desired_shader(proj_type, minion_flag, damage_flag, Some(owner_dyes));
         let (w, h): (i32, i32) = pair(kv["size"]);
         // The probe's trail (oldPos, oldRot; oldSpriteDirection = the facing, as the probe sets it) and its owner (a fresh
         // Player: the probe prints its direction, gravDir and MountedCenter).
@@ -105,6 +110,8 @@ fn main() {
             item_animation_max: kv.get("ownerAnimMax").map_or(0, |v| v.parse().unwrap()),
             whip_range_multiplier: kv.get("ownerWhipRange").map_or(0f32, |v| v.parse().unwrap()),
             misc_counter: kv.get("ownerMisc").map_or(0, |v| v.parse().unwrap()),
+            // plan 69, 7g3 g item 3: the owner's cPet (the dyed pet's trail, 1020: `DrawContinuousTrail` reads `cPet == 0`).
+            c_pet: i("cPet"),
             ..ProjOwner::default()
         };
         let p = ProjDraw {
@@ -168,7 +175,7 @@ fn main() {
             // The probe seeds `Main.TileFrameSeed` per state (printed as `tileFrameSeed`); it never pauses and draws no dye.
             tile_frame_seed: kv["tileFrameSeed"].parse().unwrap(),
             game_paused: false,
-            entity_shader: 0,
+            entity_shader: shader,
             // `TryInteractingWithMoneyTrough` (525/960) returns 0 in the probe: `gameMenu` in three states, the local
             // player out of range in the fourth.
             money_trough: 0,
@@ -211,10 +218,13 @@ fn main() {
             Route::AlphaCase(l) => println!("{{\"route\":\"alpha_case\",\"line\":{l}}}"),
             Route::Waiting => println!("{{\"route\":\"waiting\",\"line\":0}}"),
         }
-        for s in &out {
+        // plan 69, 7g3 g item 3: the state suffix (`s0`, `sm`, `sl`, `sa`, ...) of this label, and the row's shader (the direct draws are 0).
+        let state_suffix = label.trim_start_matches(|c: char| c.is_ascii_digit()).to_string();
+        for (row_index, s) in out.iter().enumerate() {
+            let shader = trs_present::proj_shader::row_shader(proj_type, &state_suffix, row_index, shader);
             let c: Vec<i32> = s.color.iter().map(|v| (v * 255f32).round() as i32).collect();
             println!(
-                "{{\"tex\":\"{}\",\"src\":[{},{},{},{}],\"dst\":[{},{}],\"rot\":{},\"origin\":[{},{}],\"scale\":[{},{}],\"color\":[{},{},{},{}],\"fx\":{},\"blend\":\"{}\"}}",
+                "{{\"tex\":\"{}\",\"src\":[{},{},{},{}],\"dst\":[{},{}],\"rot\":{},\"origin\":[{},{}],\"scale\":[{},{}],\"color\":[{},{},{},{}],\"fx\":{},\"blend\":\"{}\",\"shader\":{shader}}}",
                 tex_name(s.texture, proj_type, &names),
                 s.src[0], s.src[1], s.src[2], s.src[3],
                 s.dst[0], s.dst[1],

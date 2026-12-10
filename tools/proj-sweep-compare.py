@@ -33,7 +33,7 @@ ndc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ndc)
 
 STATES = ("s0", "sm", "sl", "sa", "sw", "sx")
-FIELDS = ["tex", "src", "dst", "rot", "origin", "scale", "color", "fx", "blend"]  # plan 69, 7g1 a2: the batch blend
+FIELDS = ["tex", "src", "dst", "rot", "origin", "scale", "color", "fx", "blend", "shader"]  # 7g1 a2: the batch blend; 7g3 g item 3: the entity shader (dye id)
 
 
 def read_sweep(path):
@@ -81,6 +81,8 @@ def norm(row):
         "fx": row["fx"],
         # plan 69, 7g1 a1: the batch blend the recorder tagged (`unset` only in records from before a1)
         "blend": row.get("blend", "unset"),
+        # plan 69, 7g3 g item 3: the entity shader (the dye id of the draw; 0 when none; the port reports its rule per row)
+        "shader": row.get("shader", 0),
     }
 
 
@@ -139,6 +141,7 @@ def main(argv):
             status.add("THROWS")
             notes.append("; ".join(sorted(set(re.sub(r" at .*", "", x) for x in throws[t]))))
         bad = 0
+        bad_fields = Counter()  # plan 69, 7g3 g item 3: the fields of the draw mismatches, named in the note
         type_routes = set()
         for s in STATES:
             mark = "proj %d%s" % (t, s)
@@ -162,6 +165,7 @@ def main(argv):
                         continue
                     if not same(w[f], g[f]):
                         bad += 1
+                        bad_fields[f] += 1
         # plan 69, 7g1 a2: the vanilla blends that are not alpha are listed here, whatever the port draws (not hidden)
         blends = Counter()
         for s in STATES:
@@ -177,7 +181,7 @@ def main(argv):
             notes.append("route " + ",".join(sorted(x for x in type_routes if x != "generic")))
         if bad:
             status.add("DRAW")
-            notes.append("draw mismatches %d" % bad)
+            notes.append("draw mismatches %d (%s)" % (bad, ", ".join("%s %d" % (k, v) for k, v in sorted(bad_fields.items()))))
         if not type_routes and t not in throws:
             status.add("NO_PORT_PATH")
             notes.append("no state reached the port")

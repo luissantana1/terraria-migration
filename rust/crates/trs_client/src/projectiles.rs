@@ -150,6 +150,9 @@ pub fn owner_of(players: &[EntitySnap], table: &[PlayerSnap], slot: i32) -> Proj
         owned_722: i32::from(owned[0]),
         owned_970: i32::from(owned[1]),
         c_pet: t.c_pet,
+        c_minion: t.c_minion,
+        c_grapple: t.c_grapple,
+        c_light: t.c_light,
         wet: on(PLAYER_SNAP_WET),
         slow_magic_use: on(PLAYER_SNAP_SLOW_MAGIC_USE),
         display_doll: on(PLAYER_SNAP_DISPLAY_DOLL),
@@ -435,9 +438,16 @@ impl Projs {
                 time_for_visual_effects: self.time_for_visual_effects,
                 tenth_anniversary_world: v.world.tenth_anniversary_world,
                 tile_frame_seed: self.tile_frame_seed.seed,
-                // The native client does not pause; no dye shaders before 7g.
+                // The native client does not pause.
                 game_paused: false,
-                entity_shader: 0,
+                // plan 69, 7g3 g item 3: `Main.GetProjectileDesiredShader` from the owner's dye ids (the type's flags, the row's
+                // damage; the owner-less projectile has none). The dye is not drawn yet (7g4): the value feeds the type rules (623, 211).
+                entity_shader: trs_present::proj_shader::desired_shader(
+                    ty,
+                    trs_present::proj_shader::type_flags(ty).3,
+                    r.damage,
+                    (r.owner != 255).then(|| trs_present::proj_shader::OwnerDyes { c_minion: owner.c_minion, c_grapple: owner.c_grapple, c_pet: owner.c_pet, c_light: owner.c_light }),
+                ),
                 // No cursor UI yet: the money trough's hover (`TryInteractingWithMoneyTrough`) is never on.
                 money_trough: 0,
                 // `NPC.ShouldEmpressBeEnraged()` is `Main.dayTime` outside a remix world (the snapshot carries no remix
