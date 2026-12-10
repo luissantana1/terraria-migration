@@ -98,6 +98,8 @@ public static class DrawRecorder
 	private static string RN(Rectangle? r) => r.HasValue ? R(r.Value) : "null";
 	private static string C(Color c) => "[" + c.R + "," + c.G + "," + c.B + "," + c.A + "]";
 	private static string Bits(float f) => BitConverter.SingleToInt32Bits(f).ToString("x8", CultureInfo.InvariantCulture);
+	/// plan 69, 7g4 s3: the float bits as a JSON string (the strip rows are read by json.loads).
+	private static string QBits(float f) => "\"" + Bits(f) + "\"";
 	private static string BitsV(Vector2 v) => Bits(v.X) + "," + Bits(v.Y);
 
 	/// Plan 69 (7e1): the sprite buffer's quads (`SpriteDrawBuffer.DrawRange`, rewritten by tools/rewriter, draw-record mode). Each
@@ -156,6 +158,78 @@ public static class DrawRecorder
 				_writer.WriteLine(sb.ToString());
 				_jsonCount++;
 			}
+		}
+		catch (Exception e)
+		{
+			Console.Error.WriteLine("[DRAW_RECORD] write failed: " + e.Message);
+		}
+	}
+
+	// plan 69, 7g4 s3: the misc shader the next strip is drawn with (MiscShaderData.Apply, rewriter draw-record mode).
+	private static object _misc;
+
+	/// plan 69, 7g4 s3: the MiscShaderData of the strips that follow (set by its Apply; only with DRAW_RECORD).
+	public static void SetMisc(object misc)
+	{
+		if (On) _misc = misc;
+	}
+
+	// Reads a private field of the object or of its base classes (probe code only).
+	private static object Fld(object o, string name)
+	{
+		for (Type t = o.GetType(); t != null; t = t.BaseType)
+		{
+			var f = t.GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+			if (f != null) return f.GetValue(o);
+		}
+		return null;
+	}
+
+	/// plan 69, 7g4 s3: one vertex strip (VertexStrip.DrawTrail's `_vertices`, the first `count` entries, and `_indices`, the first
+	/// `indexCount`), written as {"strip":{...}} with the misc shader's name and uniforms. Floats as IEEE bits, as the buffer rows.
+	/// Each vertex: [pos x, pos y, colour r, g, b, a, uv x, y, z]; the record is the draw's vertex list in call order.
+	public static void Strip(Array vertices, int count, short[] indices, int indexCount)
+	{
+		if (!On) return;
+		try
+		{
+			if (_writer == null) _writer = new StreamWriter(Path, false) { AutoFlush = true };
+			var sb = new StringBuilder();
+			sb.Append("{\"strip\":{\"misc\":\"");
+			if (_misc != null)
+			{
+				sb.Append((string)Fld(_misc, "_passName")).Append("\",\"u\":{");
+				var c = (Vector3)Fld(_misc, "_uColor");
+				var s = (Vector3)Fld(_misc, "_uSecondaryColor");
+				var d = (Vector4)Fld(_misc, "_shaderSpecificData");
+				sb.Append("\"col\":[").Append(QBits(c.X)).Append(',').Append(QBits(c.Y)).Append(',').Append(QBits(c.Z)).Append("],")
+					.Append("\"sec\":[").Append(QBits(s.X)).Append(',').Append(QBits(s.Y)).Append(',').Append(QBits(s.Z)).Append("],")
+					.Append("\"sat\":").Append(QBits((float)Fld(_misc, "_uSaturation"))).Append(',')
+					.Append("\"op\":").Append(QBits((float)Fld(_misc, "_uOpacity"))).Append(',')
+					.Append("\"ssd\":[").Append(QBits(d.X)).Append(',').Append(QBits(d.Y)).Append(',').Append(QBits(d.Z)).Append(',').Append(QBits(d.W)).Append("]}");
+			}
+			else sb.Append("\",\"u\":null");
+			sb.Append(",\"n\":").Append(count).Append(",\"v\":[");
+			for (int i = 0; i < count; i++)
+			{
+				object e = vertices.GetValue(i);
+				var p = (Vector2)Fld(e, "Position");
+				var col = (Color)Fld(e, "Color");
+				var uv = (Vector3)Fld(e, "TexCoord");
+				if (i > 0) sb.Append(',');
+				sb.Append('[').Append(QBits(p.X)).Append(',').Append(QBits(p.Y)).Append(',')
+					.Append(col.R).Append(',').Append(col.G).Append(',').Append(col.B).Append(',').Append(col.A).Append(',')
+					.Append(QBits(uv.X)).Append(',').Append(QBits(uv.Y)).Append(',').Append(QBits(uv.Z)).Append(']');
+			}
+			sb.Append("],\"i\":[");
+			for (int k = 0; k < indexCount; k++)
+			{
+				if (k > 0) sb.Append(',');
+				sb.Append(indices[k]);
+			}
+			sb.Append("]}}");
+			_writer.WriteLine(sb.ToString());
+			_jsonCount++;
 		}
 		catch (Exception e)
 		{

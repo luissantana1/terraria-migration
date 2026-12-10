@@ -3656,6 +3656,40 @@ internal static class Program
 	private static readonly string[] EventSkyFiles = { "AuroraSky", "BlizzardSky", "LanternSky", "MartianSky", "MoonLordSky", "NebulaSky", "PartySky", "SandstormSky", "SlimeSky", "SolarSky", "StardustSky", "VortexSky" };
 	private static readonly HashSet<string> EventSkyClasses = new HashSet<string>(EventSkyFiles);
 
+	// plan 69, 7g4 s3: VertexStrip.DrawTrail (Graphics/VertexStrip.cs): the strip's vertices and indices are recorded just before
+	// DrawUserIndexedPrimitives (the statement becomes a block: DrawRecorder.Strip, then the original statement).
+	private sealed class StripHookRewriter : CSharpSyntaxRewriter
+	{
+		public int Hooks;
+
+		public override SyntaxNode VisitMethodDeclaration(MethodDeclarationSyntax node)
+		{
+			if (node.Identifier.ValueText != "DrawTrail" || node.Body == null) return base.VisitMethodDeclaration(node);
+			if (node.Body.ToString().Contains("DrawRecorder.Strip(")) return node;
+			var es = node.DescendantNodes().OfType<ExpressionStatementSyntax>().FirstOrDefault(s => s.ToString().Contains("DrawUserIndexedPrimitives("));
+			if (es == null) return node;
+			var rec = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.DrawRecorder.Strip(_vertices, _vertexAmountCurrentlyMaintained, _indices, _indicesAmountCurrentlyMaintained);");
+			Hooks++;
+			return node.ReplaceNode(es, SyntaxFactory.Block(rec, es));
+		}
+	}
+
+	// plan 69, 7g4 s3: MiscShaderData.Apply (Graphics/Shaders/MiscShaderData.cs): the first statement tells the recorder which misc
+	// shader the following strips use (DrawRecorder.SetMisc; the probe's record reads its parameters by reflection).
+	private sealed class MiscApplyHookRewriter : CSharpSyntaxRewriter
+	{
+		public int Hooks;
+
+		public override SyntaxNode VisitMethodDeclaration(MethodDeclarationSyntax node)
+		{
+			if (node.Identifier.ValueText != "Apply" || node.Body == null || node.Body.Statements.Count == 0) return base.VisitMethodDeclaration(node);
+			if (node.Body.ToString().Contains("DrawRecorder.SetMisc(")) return node;
+			var stmts = node.Body.Statements.Insert(0, SyntaxFactory.ParseStatement("global::Terraria.PortDiag.DrawRecorder.SetMisc(this);"));
+			Hooks++;
+			return node.WithBody(node.Body.WithStatements(stmts));
+		}
+	}
+
 	// plan 69, 7e1: the sprite buffer's DrawRange (DataStructures/SpriteDrawBuffer.cs): after its first statement (`vertexCount = 0;`),
 	// the recorder's BufferRange call and the CPU-only return (DrawRecorder.BufferCpuOnly, set by PLAYER_SWEEP_ALL only).
 	private sealed class SpriteBufferHookRewriter : CSharpSyntaxRewriter
@@ -3894,7 +3928,7 @@ internal static class Program
 		var tileBatch = compilation.GetTypeByMetadataName("Terraria.Graphics.TileBatch");
 		if (tileBatch == null) { Console.Error.WriteLine("draw-record: TileBatch not found in the compilation; nothing written"); return 3; }
 		// Two files: Main.cs (the NPC, projectile and dust methods, EntitySpriteDraw) and DataStructures/DrawData.cs (DrawData.Draw).
-		var targets = new[] { "/Terraria/Main.cs", "/Terraria/Utils.cs", "/Terraria/DataStructures/DrawData.cs", "/Terraria/GameContent/UI/EmoteBubble.cs", "/Terraria/GameContent/Skies/AmbientSky.cs", "/Terraria/DataStructures/PlayerDrawLayers.cs", "/Terraria/DataStructures/PlayerDrawHeadLayers.cs", "/Terraria/Mount.cs", "/Terraria/Graphics/Renderers/LegacyPlayerRenderer.cs", "/Terraria/DataStructures/SpriteDrawBuffer.cs" }
+		var targets = new[] { "/Terraria/Main.cs", "/Terraria/Utils.cs", "/Terraria/DataStructures/DrawData.cs", "/Terraria/GameContent/UI/EmoteBubble.cs", "/Terraria/GameContent/Skies/AmbientSky.cs", "/Terraria/DataStructures/PlayerDrawLayers.cs", "/Terraria/DataStructures/PlayerDrawHeadLayers.cs", "/Terraria/Mount.cs", "/Terraria/Graphics/Renderers/LegacyPlayerRenderer.cs", "/Terraria/DataStructures/SpriteDrawBuffer.cs", "/Terraria/Graphics/VertexStrip.cs", "/Terraria/Graphics/Shaders/MiscShaderData.cs" }
 			.Concat(EventSkyFiles.Select(f => "/Terraria/GameContent/Skies/" + f + ".cs")).ToArray(); // plan 69, 7f7b: the event and boss skies
 		int edits = 0, manual = 0, files = 0;
 		foreach (var suffix in targets)
@@ -3904,6 +3938,20 @@ internal static class Program
 			var rewriter = new DrawRecordRewriter(compilation.GetSemanticModel(tree), spriteBatch, tileBatch, Rel(tree.FilePath));
 			var outNode = rewriter.Visit(tree.GetRoot());
 			int hooks = rewriter.BlendHooks + rewriter.ShaderHooks; // plan 69, 7g1 a1: the SpriteBatch Begin/End blend hooks; 7g3 g item 3: the EntitySpriteDraw shader hooks
+			if (suffix == "/Terraria/Graphics/VertexStrip.cs")
+			{
+				var strip = new StripHookRewriter();
+				outNode = strip.Visit(outNode);
+				hooks = strip.Hooks; // plan 69, 7g4 s3
+				Console.WriteLine("  VertexStrip.DrawTrail hooks: " + hooks);
+			}
+			if (suffix == "/Terraria/Graphics/Shaders/MiscShaderData.cs")
+			{
+				var misc = new MiscApplyHookRewriter();
+				outNode = misc.Visit(outNode);
+				hooks = misc.Hooks; // plan 69, 7g4 s3
+				Console.WriteLine("  MiscShaderData.Apply hooks: " + hooks);
+			}
 			if (suffix == "/Terraria/DataStructures/SpriteDrawBuffer.cs")
 			{
 				// plan 69, 7e1: the buffer's DrawRange records its quads and, in the player sweep's CPU-only mode, returns before the GPU.

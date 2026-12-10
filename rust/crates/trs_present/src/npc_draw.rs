@@ -1605,8 +1605,15 @@ pub fn deerclops_leg(
 /// `Main.hslToRgb(hue, saturation, luminosity)` with alpha 255 (pristine Main.cs 48995-49050). Bytes are rounded with
 /// `Math.Round` (ties to even), as vanilla does.
 pub fn hsl_to_rgb(hue: f32, saturation: f32, luminosity: f32) -> Rgba {
+    // plan 69, 7g4 s3: vanilla's `(byte)Math.Round(x)` keeps a value above 255 at 255 and wraps a negative one mod 256 (the
+    // RainbowRod strips of 79, 480 vertices: the blue channel of a negative hue; the strip check).
     fn round_even(v: f64) -> u8 {
-        v.round_ties_even() as u8
+        let r = v.round_ties_even();
+        if r < 0.0 {
+            ((r as i64) & 0xff) as u8
+        } else {
+            r.min(255.0) as u8
+        }
     }
     fn hue2rgb(mut c: f64, t1: f64, t2: f64) -> f64 {
         if c < 0.0 {

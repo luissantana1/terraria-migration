@@ -8550,3 +8550,24 @@ GPU pass (slice c), unchanged.
 - **What s3-s6 take from my tables:** pass id `ShaderId::misc(trs_present::misc_draw::misc_pass_index(name))`; `MiscParams` filled per drawer (`uColor`, `uSecondaryColor`, `uSaturation`, `uOpacity`, `uShaderSpecificData`, `uSourceRect`, `uDrawPosition`, image sizes; `uTime` from the snapshot clock); `misc_registers(pass, &params)` gives c0-c15; `matrix_columns(XNA matrix)` gives c16-c19 (`UseProjectionMatrix` / `UseSpriteTransformMatrix` as the drawer sets it); the strip drawers emit `MiscVertex` of the strip (position xy, z 0, Color, texcoord xyz) with u16 indices and use a strip-stage pass (MagicMissile, FinalFractalVertex, Aurora, StormLightning); images via `add_misc_image` of the `Images/Extra_N` the registration names; the per-pass images of each registration are in `tools/pixel-shader-passes-status.json` (`misc_registrations`).
 - **Follow-ups (not done):** the client's cloud draw should move to `misc_HorizonClouds` (needs celestial data); the half-pixel term of `UseSpriteTransformMatrix`; cull state per drawer; the `ShaderId::HORIZON_CLOUDS` stand-in is LensFlare maths; the "sampler 1 with no image" dye case disappeared under the corrected binding.
 - **User decisions:** none new. No client-kept clock or local-player value was added. The six open 7e decisions and sampler 1 are untouched.
+
+## 7g4 s3 status (2026-12-10): the strip builder and the vanilla strips, 14 of 15 types
+
+- **Recorder.** `tools/rewriter` (draw-record mode, two new targets): `VertexStrip.DrawTrail` calls `DrawRecorder.Strip` before
+  `DrawUserIndexedPrimitives` (the strip's vertices and indices), and `MiscShaderData.Apply` calls `DrawRecorder.SetMisc(this)`. A
+  strip row is `{"strip":{"misc","u":{col,sec,sat,op,ssd},"n","v":[[x,y,r,g,b,a,u,v,w]...],"i"}}` (floats as quoted IEEE bits). Applied
+  to `host/` (gitignored; 2 edits, 0 manual). Non-strip rows of the projectile sweep are byte-identical to g5p1 (`grep -v '"strip"'`).
+- **Runs.** `reports/tmp-7c/bin/run-proj-probe.sh h3` and `h4`: 60 strip rows (15 types x 4 states), `cmp`-equal records and logs.
+- **Port.** `trs_present::vertex_strip` (`VertexStrip.cs`: `PrepareStrip`, `PrepareStripWithProceduralPadding` with the Catmull-Rom padding,
+  `PrepareIndices`, `AddVertexPair`, `DrawTrail` as `trail()`), `trs_present::strip_drawers` (the colour and width functions of
+  MagicMissile, FlameLash, LightDisc, RainbowRod, the gem staff shots and FinalFractalHelper's profiles; `GetLerpValue` clamp flags as
+  vanilla's). Example `strip_check` prints the same rows; `tools/strip-compare.py` compares them per state (misc, n, every vertex, indices).
+- **Finding (79, RainbowRod).** Vanilla's `hslToRgb` on a negative hue keeps a negative channel and writes it as a byte mod 256 (the
+  blue channel of 79 at 26 vertices per state), while the port saturated it to 0. A value above 255 stays 255 in vanilla. Fixed in
+  `npc_draw::hsl_to_rgb` (shared; `round_even`): 480 vertices of 79 agree (the last two vertices of each strip are 0 in both; the port's
+  `color_i` clamp).
+- **Result.** `tools/strip-compare.py` (h3 vanilla, `strip-port-s3b`): PASS 14 of 15 types: 16, 34, 79, 106, 121-126, 597, 933, 1100, 1120.
+  946 (EmpressBladeDrawer) is not ported: its colours are `GetFairyQueenWeaponsColor` (the owner's name, `Player.maxMinions`, the key index),
+  which the state lines do not carry; it moves to s4 with a probe change. 995 is s6.
+- **Gates after s3.** Projectile `V1=g5p1 V2=g5p2 proj-check.sh s3a`: `types 1136; PASS 1092; NO_PORT_PATH 44; THROWS 3` (unchanged).
+  NPC `V1=g5n1 V2=g5n2 check.sh s3a`: `types 697; PASS 685; NO_PORT_PATH 8; THROWS 4` (unchanged).
