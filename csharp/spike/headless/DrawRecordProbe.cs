@@ -1946,6 +1946,8 @@ internal sealed class DrawProbeGame : Main
 				}
 				states.Add(new KeyValuePair<string, Action<Player>>("dyeHair3259", p => { p.armor[0].SetDefaults(hType); p.faceMask = 1; p.hairDye = 12; }));
 				states.Add(new KeyValuePair<string, Action<Player>>("dyeHair1977", p => { p.armor[0].SetDefaults(hType); p.faceMask = 1; p.hairDye = 1; }));
+				// Plan 69 7g3 g item 2: the martian hair dye 2863 (index 11), whose light is the tile sample at the player.
+				states.Add(new KeyValuePair<string, Action<Player>>("dyeHair2863", p => { p.armor[0].SetDefaults(hType); p.faceMask = 1; p.hairDye = 11; }));
 				states.Add(new KeyValuePair<string, Action<Player>>("dyeHair3259H1007", p => { p.armor[0].SetDefaults(hType); p.faceMask = 1; p.hairDye = 12; p.dye[0] = new Item(); p.dye[0].SetDefaults(1007); }));
 			}
 			// No head: the hair draw takes the head dye (cHead) when player.head is 0.
@@ -2149,6 +2151,19 @@ internal sealed class DrawProbeGame : Main
 						+ " mount=" + mTx + ":" + mTy + " mountVec=" + ProbeVec(ProbeRawLight(mTx, mTy))
 						+ " mountWhite=" + mW.R + ":" + mW.G + ":" + mW.B + ":" + mW.A
 						+ " mountMaroon=" + mM.R + ":" + mM.G + ":" + mM.B + ":" + mM.A);
+				}
+				// Plan 69 7g3 g item 2: the tile sample of the hair dye 2863 (GetHairColor's and LegacyHairShaderData's
+				// Lighting.GetColor at (int)(X + W/2) / 16, (int)((Y + H/4) / 16)), the raw hair colour (player.hairColor, the
+				// delegate's input) and the position and size the sample reads. The port takes the raw vector at the same tile.
+				{
+					int hTx = (int)((double)p.position.X + (double)p.width * 0.5) / 16;
+					int hTy = (int)(((double)p.position.Y + (double)p.height * 0.25) / 16.0);
+					Microsoft.Xna.Framework.Color hb = Lighting.GetColor(hTx, hTy);
+					Console.WriteLine("[draw-hairlight] player " + label
+						+ " hair=" + hTx + ":" + hTy + " hairVec=" + ProbeVec(ProbeRawLight(hTx, hTy))
+						+ " hairBytes=" + hb.R + ":" + hb.G + ":" + hb.B + ":" + hb.A
+						+ " hairX=" + p.position.X.ToString("R", ic) + " hairY=" + p.position.Y.ToString("R", ic)
+						+ " hairW=" + p.width + " hairH=" + p.height + " hairRaw=" + p.hairColor.PackedValue);
 				}
 				// The inputs BoringSetup reads from the player, the mount and the held item (plan 69, 7e1 part 1): the Rust port's
 				// explicit input struct is parsed from this line (tools/player-sweep-status.json, examples/player_drawset_check.rs).

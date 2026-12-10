@@ -160,7 +160,7 @@ impl PlayerLayer {
             let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: snap.world.global_time_wrapped_hourly, wind: snap.world.wind_speed, liquid_alpha, time_for_visual_effects: snap.world.time_for_visual_effects, mouse_text_color: i32::from(snap.world.mouse_text_color), dust: dust.as_mut().map(|d| &mut **d as &mut (dyn BodyDust + '_)), light: light_ref };
             // Plan 69, 7g3 h (`TRS_DYES=1`): the legacy hair dyes the client wires replace the snapshot's `hair_color` (the
             // input of `body_quads`' hair colour). Other hair dyes and the flag off keep the snapshot's value.
-            let p = match (dyes, hair_dye_colour(&e, &p, snap, hair)) {
+            let p = match (dyes, hair_dye_colour(&e, &p, snap, hair, light_ref)) {
                 (true, Some(c)) => PlayerSnap { hair_color: [c.r, c.g, c.b, c.a], ..p },
                 _ => p,
             };
@@ -225,8 +225,8 @@ pub struct HairWorld {
 
 /// The ported hair colour of a player whose hair dye is a wired legacy dye (`trs_present::hair_dye::wired_colour`), `None`
 /// for no dye or any other dye. The team and the coins are the stand-ins of the module (single-player `netMode` 0, zero coins).
-fn hair_dye_colour(e: &EntitySnap, p: &PlayerSnap, snap: &Snapshot, hair: &HairWorld) -> Option<trs_present::player_colour::Rgba> {
-    use trs_present::hair_dye::{wired_colour, HairInputs};
+fn hair_dye_colour(e: &EntitySnap, p: &PlayerSnap, snap: &Snapshot, hair: &HairWorld, light: Option<&dyn Fn(i32, i32) -> [f32; 3]>) -> Option<trs_present::player_colour::Rgba> {
+    use trs_present::hair_dye::{lit_colour, HairInputs};
     let item = trs_present::dye_table::hair_dye(u16::try_from(p.hair_dye).ok()?)?.item;
     let inp = HairInputs {
         stat_life: p.stat_life,
@@ -246,10 +246,11 @@ fn hair_dye_colour(e: &EntitySnap, p: &PlayerSnap, snap: &Snapshot, hair: &HairW
         disco: hair.disco,
         coins: 0,
         velocity: [e.velocity_x, e.velocity_y],
-        hair_color: trs_present::player_colour::Rgba { r: p.hair_color[0], g: p.hair_color[1], b: p.hair_color[2], a: p.hair_color[3] },
+        hair_color: trs_present::player_colour::Rgba { r: p.hair_color_raw[0], g: p.hair_color_raw[1], b: p.hair_color_raw[2], a: p.hair_color_raw[3] },
         ..HairInputs::default()
     };
-    wired_colour(item, &inp)
+    // 2863 samples the tile light through the same closure as the mounted eyelid (`BodyEnv::light`), plan 69, 7g3 g item 2.
+    lit_colour(item, &inp, light)
 }
 
 #[cfg(test)]

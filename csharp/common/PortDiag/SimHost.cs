@@ -239,6 +239,8 @@ internal static unsafe class SimHost
 		public fixed byte HairDyeColor[4];
 		public byte ZoneShimmer;
 		public int WaterStyle;
+		// Version 35 (plan 69, 7g3 g item 2): Player.hairColor, the raw hair colour before any hair dye (the legacy delegates' input).
+		public fixed byte HairColorRaw[4];
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -304,7 +306,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 34;
+	internal const uint SnapVersion = 35;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -623,6 +625,7 @@ internal static unsafe class SimHost
 		r.StatMana = p.statMana; r.StatManaMax2 = p.statManaMax2; r.VelX = p.velocity.X; r.VelY = p.velocity.Y;
 		WriteRgba(r.HairDyeColor, p.hairDyeColor);
 		r.ZoneShimmer = (byte)(p.ZoneShimmer ? 1 : 0); r.WaterStyle = Main.waterStyle;
+		WriteRgba(r.HairColorRaw, p.hairColor);
 		// Version 13 (plan 69, 7e2).
 		r.SkinVariant = p.skinVariant; r.Hair = p.hair; r.HairDye = p.hairDye; r.SkinDyePacked = p.skinDyePacked;
 		r.Legs = p.legs; r.Handon = p.handon; r.Handoff = p.handoff; r.Face = p.face; r.FaceHead = p.faceHead;

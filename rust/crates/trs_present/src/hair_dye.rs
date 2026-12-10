@@ -281,6 +281,19 @@ pub fn wired_colour(item: i32, inp: &HairInputs) -> Option<Rgba> {
     legacy_colour(item, inp, &|_, _| WHITE).map(|c| c.colour)
 }
 
+/// The colour of a hair dye the client wires, with the tile light (plan 69, 7g3 g item 2). 2863 (`Lighting.GetColor` at the
+/// player's tile, the same sample `player_head`'s mounted eyelid takes through `BodyEnv::light`) is wired when `light` is
+/// `Some`: `light_at` is `lighting_get_color` of the raw engine vector, which is vanilla's `Lighting.GetColor` (times 1.2,
+/// times 255, clamped). The other wired items are `wired_colour`. `None` for no sample and for any other item.
+pub fn lit_colour(item: i32, inp: &HairInputs, light: Option<&dyn Fn(i32, i32) -> [f32; 3]>) -> Option<Rgba> {
+    if item == 2863 {
+        let f = light?;
+        let light_at = |x: i32, y: i32| crate::player_colour::lighting_get_color(f(x, y));
+        return legacy_colour(2863, inp, &light_at).map(|c| c.colour);
+    }
+    wired_colour(item, inp)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -845,6 +845,11 @@ fn load_dust(text: &str) -> DustRecs {
             if let Some((l, kv)) = parse_line(line) {
                 d.light.insert(l, kv);
             }
+        } else if line.starts_with("[draw-hairlight] player ") {
+            // Plan 69, 7g3 g item 2: the hair dye 2863's sample, merged into the label's light record.
+            if let Some((l, kv)) = parse_line(line) {
+                d.light.entry(l).or_default().extend(kv);
+            }
         } else if line.starts_with("[draw-dust] player ") {
             if let Some((l, kv)) = parse_line(line) {
                 d.lines.entry(l).or_default().push(kv);
@@ -872,7 +877,32 @@ fn light_fn_of(kv: Option<&Kv>) -> Option<Box<dyn Fn(i32, i32) -> [f32; 3]>> {
     let k = kv?;
     let (top, top_v) = (tile_of(k, "top"), vec3(k, "topVec"));
     let (mt, mt_v) = (tile_of(k, "mount"), vec3(k, "mountVec"));
-    Some(Box::new(move |x, y| if (x, y) == top { top_v } else if (x, y) == mt { mt_v } else { [0.0; 3] }))
+    let mut samples = vec![(top, top_v), (mt, mt_v)];
+    // The hair dye 2863's tile (7g3 g item 2), when the state has a `[draw-hairlight]` sample.
+    if k.contains_key("hairVec") {
+        samples.push((tile_of(k, "hair"), vec3(k, "hairVec")));
+    }
+    Some(Box::new(move |x, y| samples.iter().find(|(t, _)| *t == (x, y)).map_or([0.0; 3], |(_, v)| *v)))
+}
+
+/// Plan 69, 7g3 g item 2: the hair dye 2863's colour as the client computes it (`hair_dye::lit_colour`, the sample from the
+/// probe's `[draw-hairlight]` record, the raw hair colour `hairRaw`), packed as `hairColorIn` is. `None` for any other dye.
+fn hair_2863_colour(input: &Kv, light: Option<&Kv>) -> Option<u32> {
+    let kv = light?;
+    if int(input, "hairDye") != 11 || !kv.contains_key("hairVec") {
+        return None;
+    }
+    let raw = Rgba::from_packed(kv.get("hairRaw")?.parse::<u32>().ok()?);
+    let lf = light_fn_of(Some(kv))?;
+    let inp = trs_present::hair_dye::HairInputs {
+        hair_color: raw,
+        position: [float(kv, "hairX"), float(kv, "hairY")],
+        width: int(kv, "hairW"),
+        height: int(kv, "hairH"),
+        ..trs_present::hair_dye::HairInputs::default()
+    };
+    let c = trs_present::hair_dye::lit_colour(2863, &inp, Some(lf.as_ref()))?;
+    Some(u32::from_le_bytes([c.r, c.g, c.b, c.a]))
 }
 
 /// The world's stand-in for the shampoo dust's `NewDust`: no tiles, white light, no entities (the type-204 spawn reads none).
@@ -1714,6 +1744,10 @@ fn main() {
         let mm = to(trs_present::player_colour::color_clamped(vec3(kv, "mountVec"), Rgba { r: 158, g: 92, b: 67, a: 255 }));
         dv_n += 3;
         dv_ok += usize::from(top == bytes("topBytes")) + usize::from(mw == bytes("mountWhite")) + usize::from(mm == bytes("mountMaroon"));
+        if kv.contains_key("hairVec") {
+            dv_n += 1;
+            dv_ok += usize::from(to(trs_present::player_colour::lighting_get_color(vec3(kv, "hairVec"))) == bytes("hairBytes"));
+        }
     }
     println!("light derivation (lighting_get_color, color_clamped vs the probe's Color bytes): equal {dv_ok} of {dv_n}");
     let mut inputs: BTreeMap<String, Kv> = BTreeMap::new();
@@ -1781,6 +1815,7 @@ fn main() {
     let mut body = BodySummary::default();
     let mut head_body = BodySummary::default();
     let head_recs = args.get(2).map(|p| load_head_only(p)).unwrap_or_default();
+    let (mut h2863_n, mut h2863_ok) = (0usize, 0usize);
     for label in &order {
         let Some(draw) = draws.get(label) else { continue };
         // The held item is the one the vanilla draw used: PlayerDrawSet.heldItem (set from lastVisualizedSelectedItem
@@ -1788,6 +1823,13 @@ fn main() {
         // and can be stale for a state whose visual item changes during the frame (held states, plan 69 7e5), so the
         // draw's value is fed to the port.
         let mut input_kv = inputs[label].clone();
+        // Plan 69, 7g3 g item 2: the port's 2863 colour (the delegate with the tile sample) replaces the probe's dyed
+        // `hairColorIn` as the client does; the probe's own value is the vanilla check.
+        if let Some(c) = hair_2863_colour(&input_kv, dust_recs.light.get(label)) {
+            h2863_n += 1;
+            h2863_ok += usize::from(c == packed(&input_kv, "hairColorIn"));
+            input_kv.insert("hairColorIn".to_string(), c.to_string());
+        }
         if let Some(h) = draw.get("heldType") {
             input_kv.insert("heldType".to_string(), h.clone());
         }
@@ -1880,6 +1922,7 @@ fn main() {
     json.push_str(&per_state.join(",\n"));
     json.push_str("\n  ]\n}\n");
     fs::write(&args[1], json).expect("write status");
+    println!("hair dye 2863 (lit by the tile sample): equal {h2863_ok} of {h2863_n} states against the probe's dyed hairColorIn");
     println!("states={} pass={pass} fail={fail}", per_state.len());
     println!("snapshot round trip: states={round_trip_states} equal={round_trip_equal}");
     if let Some(_) = &record {
