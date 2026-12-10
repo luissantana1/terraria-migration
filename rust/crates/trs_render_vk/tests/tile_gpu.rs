@@ -110,7 +110,7 @@ fn sprite(tex: trs_render::TextureId, k: usize, c: Case, with_params: bool) -> S
         blend: Blend::Alpha,
         shader: ShaderId::tile(c.pass),
         params,
-        dye: None,
+        dye: None, dye_image: None,
     }
 }
 

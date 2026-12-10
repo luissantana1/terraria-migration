@@ -496,6 +496,7 @@ dependencies = [
  "ash",
  "gpu-allocator",
  "naga",
+ "trs_assets",
  "trs_present",
  "trs_render",
  "trs_world",

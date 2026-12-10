@@ -103,6 +103,31 @@ pub fn run_dye(pass: &DyePass, block: &DyeBlock, colour: [f32; 4], uv: [f32; 2],
     Ok(out.map(target_byte))
 }
 
+/// Sampler 1 on the CPU (plan 69, 7g3 e): a dye image as the device samples it, nearest with repeat addressing (the
+/// renderer's dye sampler). A coordinate is wrapped into [0, 1) (`c - floor(c)`) and its texel is `floor(c * size)`, clamped
+/// to the last texel. `rgba` is premultiplied RGBA8 from the top, as the renderer holds the image.
+pub struct ImageTex<'a> {
+    pub width: usize,
+    pub height: usize,
+    pub rgba: &'a [u8],
+}
+
+impl ImageTex<'_> {
+    /// The texel index along an axis of `n` texels, for the coordinate `c` (repeat addressing, nearest).
+    pub fn wrap_index(c: f32, n: usize) -> usize {
+        let f = c - c.floor();
+        ((f * n as f32).floor() as usize).min(n - 1)
+    }
+}
+
+impl Tex2D for ImageTex<'_> {
+    fn sample(&self, u: f32, v: f32) -> [f32; 4] {
+        let (x, y) = (Self::wrap_index(u, self.width), Self::wrap_index(v, self.height));
+        let i = (y * self.width + x) * 4;
+        [0, 1, 2, 3].map(|k| self.rgba[i + k] as f32 / 255.0)
+    }
+}
+
 /// The largest constant register the 40 passes use, as a check of the block size.
 pub fn max_register() -> u32 {
     MAX_DYE_REGISTER
@@ -178,6 +203,17 @@ mod tests {
         let block = dye_block(pass, &sample_draw()).unwrap();
         let out = run_dye(pass, &block, [1.0; 4], [0.5, 0.5], &Flat([0.5, 0.5, 0.5, 1.0]), &Flat([1.0; 4])).unwrap();
         assert_eq!(out[3], 255, "the alpha of an opaque texel stays opaque");
+    }
+
+    #[test]
+    fn the_image_repeats_and_samples_nearest() {
+        // A 4 x 1 image: texels 0..3 with red = index. Coordinates wrap (1.25 is 0.25, -0.25 is 0.75) and floor to a texel.
+        let rgba: Vec<u8> = (0..4u8).flat_map(|k| [k * 60, 0, 0, 255]).collect();
+        let img = ImageTex { width: 4, height: 1, rgba: &rgba };
+        assert_eq!(img.sample(0.3, 0.0)[0], 60.0 / 255.0, "0.3 * 4 = 1.2 floors to texel 1");
+        assert_eq!(img.sample(1.25, 0.0)[0], img.sample(0.25, 0.0)[0], "repeat: 1.25 is 0.25");
+        assert_eq!(img.sample(-0.25, 0.0)[0], img.sample(0.75, 0.0)[0], "repeat: -0.25 is 0.75");
+        assert_eq!(ImageTex::wrap_index(1.0, 4), 0, "1.0 wraps to 0");
     }
 
     #[test]

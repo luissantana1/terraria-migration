@@ -23,7 +23,7 @@ use trs_present::player_drawset::PlayerDrawSet;
 use trs_present::player_feed::{draw_sets_from_snapshot, DrawArgs};
 use trs_present::player_layers::{render_all_layers, LayerList, PlayerLayerRegistry, RenderReport};
 use trs_present::player_quad::{DrawData, FLIP_H, FLIP_V};
-use trs_render::{Blend, Renderer, Sprite, TextureId};
+use trs_render::{Blend, DyeImageId, Renderer, Sprite, TextureId};
 
 use crate::content::Content;
 
@@ -53,6 +53,8 @@ pub struct PlayerLayer {
     pub dye_drawn: usize,
     /// Quads whose dye the port does not wire yet in the last draw (drawn plain; `player_dye::Dye::Unwired`).
     pub dye_unwired: usize,
+    /// The dye images the player dyes bind (plan 69, 7g3 e), by asset key; loaded by `prepare_dyes`.
+    dye_images: BTreeMap<String, DyeImageId>,
 }
 
 impl PlayerLayer {
@@ -79,6 +81,7 @@ impl PlayerLayer {
             dyes: false,
             dye_drawn: 0,
             dye_unwired: 0,
+            dye_images: BTreeMap::new(),
             registry,
             last: Vec::new(),
             unported: 0,
@@ -105,6 +108,21 @@ impl PlayerLayer {
         });
     }
 
+    /// Loads the dye images the armour dyes name (plan 69, 7g3 e), when `TRS_DYES=1`: once per image, from the content.
+    pub fn prepare_dyes(&mut self, content: &mut Content, renderer: &mut dyn Renderer) {
+        if !self.dyes {
+            return;
+        }
+        for key in trs_present::player_dye::image_keys() {
+            if self.dye_images.contains_key(key) {
+                continue;
+            }
+            if let Some(id) = content.dye_image(key, renderer) {
+                self.dye_images.insert(key.to_string(), id);
+            }
+        }
+    }
+
     /// The body sprites of the held snapshot's players (7e3 part 3): `cam` is the camera's top left (the screen position
     /// the layers subtract), the draw position is each player's world position. Quads whose sheet is not loaded yet are
     /// skipped (they are asked for, and drawn once loaded).
@@ -115,6 +133,7 @@ impl PlayerLayer {
         self.dye_drawn = 0;
         self.dye_unwired = 0;
         let dyes = self.dyes;
+        let images = &self.dye_images;
         let sheets = &self.body_sheets;
         let asked = &self.body_asked;
         let size = |name: &str| -> (i32, i32) {
@@ -145,7 +164,7 @@ impl PlayerLayer {
                         self.body_partial += 1;
                     }
                     // Plan 69, 7g3 f: the dye context of this player (vanilla's head rule reads player.head and cHead).
-                    let dye_ctx = DyeCtx { head: p.head, c_head: p.c_head, direction: f32::from(e.direction), time: snap.world.global_time_wrapped_hourly, camera: cam };
+                    let dye_ctx = DyeCtx { head: p.head, c_head: p.c_head, direction: f32::from(e.direction), time: snap.world.global_time_wrapped_hourly, camera: cam, images };
                     for d in &quads {
                         let Some(mut s) = sprite_of(d, sheets) else { continue };
                         if dyes {
@@ -210,12 +229,14 @@ mod tests {
 
 /// The per-player inputs of a dye (7g3 f): `head` and `c_head` for vanilla's `SetShaderForData` rule, the entity's direction
 /// (`uDirection`), the snapshot's hourly clock (`uTime`) and the camera (`Main.screenPosition`, the Twilight target).
-struct DyeCtx {
+struct DyeCtx<'a> {
     head: i32,
     c_head: i32,
     direction: f32,
     time: f32,
     camera: [f32; 2],
+    /// The dye images by asset key (7g3 e): a pass that reads sampler 1 is drawn plain when its image is missing.
+    images: &'a BTreeMap<String, DyeImageId>,
 }
 
 enum DyeOutcome {
@@ -227,9 +248,14 @@ enum DyeOutcome {
 }
 
 /// Gives a sprite its dye pass and block (`trs_present::player_dye`): the packed id of the quad, resolved by vanilla's rule.
-fn apply_dye(s: &mut Sprite, d: &DrawData, c: &DyeCtx) -> DyeOutcome {
-    use trs_present::player_dye::{block_for, dye_of, Dye, QuadInputs};
+fn apply_dye(s: &mut Sprite, d: &DrawData, c: &DyeCtx<'_>) -> DyeOutcome {
+    use trs_present::player_dye::{block_for, dye_of, image_of, reads_sampler_1, Dye, QuadInputs};
     let dye = dye_of(d.shader, c.head, c.c_head);
+    // The image the dye binds (7g3 e). A pass that reads sampler 1 without its image is not drawn with the dye.
+    let image = image_of(&dye).and_then(|k| c.images.get(k).copied());
+    if reads_sampler_1(&dye) && image.is_none() {
+        return DyeOutcome::Unwired;
+    }
     let rotation = if d.effect & FLIP_H != 0 { -d.rotation } else { d.rotation };
     // uImageSize0 is the texture's own size (the sheet), not the source rectangle's.
     let (tw, th) = d.texture.as_ref().map_or((0, 0), |t| (t.w, t.h));
@@ -246,6 +272,7 @@ fn apply_dye(s: &mut Sprite, d: &DrawData, c: &DyeCtx) -> DyeOutcome {
         Some((id, block)) => {
             s.shader = id;
             s.dye = Some(block);
+            s.dye_image = image;
             DyeOutcome::Drawn
         }
         None => match dye {
@@ -279,6 +306,6 @@ fn sprite_of(d: &DrawData, sheets: &BTreeMap<String, (TextureId, (i32, i32))>) -
         blend: Blend::Alpha,
         shader: trs_render::ShaderId::NONE,
         params: [0.0; 8],
-        dye: None,
+        dye: None, dye_image: None,
     })
 }

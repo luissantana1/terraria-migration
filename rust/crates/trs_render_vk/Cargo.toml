@@ -18,3 +18,5 @@ naga = { version = "30.0.1", features = ["glsl-in", "spv-out", "wgsl-in"] }
 trs_present = { path = "../trs_present" }
 # The GPU lighting blur is checked against the CPU reference in trs_world.
 trs_world = { path = "../trs_world" }
+# The dye images (plan 69, 7g3 e) are read from the game's content (`Images/Misc/noise`, `Images/Extra_156`).
+trs_assets = { path = "../trs_assets" }

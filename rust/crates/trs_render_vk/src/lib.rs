@@ -309,8 +309,9 @@ struct Frame {
     staging: Buffer,
     /// The armour dye blocks of this frame (plan 69, 7g3 d): `MAX_DYE_BLOCKS` x 256 bytes, read by the dye passes.
     dyes: Buffer,
-    /// The frame's set 1 (the blocks, the sampler-1 stand-in, the sampler), made in `finish`.
-    dye_set: vk::DescriptorSet,
+    /// The frame's set 1 per dye slot (the blocks, the slot's image, the dye sampler): index 0 the white stand-in, k+1 the
+    /// dye image k (plan 69, 7g3 e). Made in `finish` and `add_dye_image`.
+    dye_sets: Vec<vk::DescriptorSet>,
 }
 
 impl Frame {
@@ -333,7 +334,7 @@ impl Frame {
             instances: Buffer { raw: vk::Buffer::null(), alloc: None },
             staging: Buffer { raw: vk::Buffer::null(), alloc: None },
             dyes: Buffer { raw: vk::Buffer::null(), alloc: None },
-            dye_set: vk::DescriptorSet::null(),
+            dye_sets: Vec::new(),
         };
         let made: Result<()> = (|| {
             this.cmd = unsafe {
@@ -426,6 +427,8 @@ struct Run {
     page: u32,
     blend: Blend,
     pass: ShaderId,
+    /// The dye slot of the run's sampler 1 (0 the stand-in, k+1 the dye image k; plan 69, 7g3 e). 0 for plain runs.
+    image: usize,
     first: u32,
     count: u32,
 }
@@ -815,8 +818,8 @@ impl VulkanRenderer {
             }
         };
         for i in 0..frames.len() {
-            match dye.frame_set(ctx, frames[i].dyes.raw, atlas.sampler) {
-                Ok(set) => frames[i].dye_set = set,
+            match dye.frame_set(ctx, frames[i].dyes.raw, 0) {
+                Ok(set) => frames[i].dye_sets.push(set),
                 Err(e) => {
                     pipeline.destroy(ctx);
                     dye.destroy(ctx);
@@ -951,7 +954,7 @@ impl VulkanRenderer {
                     let layout = if run.pass.is_dye() { self.pipeline.dye_layout } else { self.pipeline.layout };
                     dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, layout, 0, &[self.atlas.set(run.page)], &[]);
                     if run.pass.is_dye() {
-                        dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, layout, 1, &[self.frames[self.frame].dye_set], &[]);
+                        dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, layout, 1, &[self.frames[self.frame].dye_sets[run.image]], &[]);
                     }
                     dev.cmd_draw(cmd, 6, run.count, 0, run.first);
                 }
@@ -1046,6 +1049,12 @@ impl VulkanRenderer {
                 self.stats.sprites_no_pass += 1;
                 continue;
             }
+            // The dye slot of the sprite's sampler 1: a dye image it names must be one the renderer holds.
+            let image = if s.shader.is_dye() { s.dye_image.map_or(0, |d| d.0 as usize + 1) } else { 0 };
+            if image >= self.dye.slots() {
+                self.stats.sprites_no_pass += 1;
+                continue;
+            }
             match to_instance(&self.atlas, s) {
                 Some(mut i) => {
                     if let Some(block) = s.dye {
@@ -1059,8 +1068,8 @@ impl VulkanRenderer {
                     let page = i.page[0] as u32;
                     let n = self.instances.len() as u32;
                     match self.runs.last_mut() {
-                        Some(r) if r.page == page && r.blend == s.blend && r.pass == s.shader => r.count += 1,
-                        _ => self.runs.push(Run { page, blend: s.blend, pass: s.shader, first: n, count: 1 }),
+                        Some(r) if r.page == page && r.blend == s.blend && r.pass == s.shader && r.image == image => r.count += 1,
+                        _ => self.runs.push(Run { page, blend: s.blend, pass: s.shader, image, first: n, count: 1 }),
                     }
                     self.instances.push(i);
                 }
@@ -1195,6 +1204,19 @@ impl Renderer for VulkanRenderer {
 
     fn texture_ready(&self, id: TextureId) -> bool {
         self.atlas.entries.get(id.0 as usize).is_some_and(|e| e.ready)
+    }
+
+    fn add_dye_image(&mut self, data: TextureData) -> std::result::Result<trs_render::DyeImageId, RenderError> {
+        if data.pad != 0 {
+            return Err(fail("a dye image has no padding"));
+        }
+        let k = self.dye.add_image(&mut self.ctx, data.width, data.height, &data.rgba)?;
+        // One set per frame for the new slot (k + 1): the frames are in flight, but a new set is not in any command buffer.
+        for f in self.frames.iter_mut() {
+            let set = self.dye.frame_set(&self.ctx, f.dyes.raw, k + 1)?;
+            f.dye_sets.push(set);
+        }
+        Ok(trs_render::DyeImageId(k as u16))
     }
 }
 

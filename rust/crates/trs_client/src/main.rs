@@ -289,6 +289,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             // The player body (plan 69, 7e3 part 3, TRS_PLAYERS=1): the body quads of the held snapshot's players, after the NPCs.
             if let (Some(pl), Some(snap)) = (&mut players, &players_held) {
+                pl.prepare_dyes(&mut content, &mut renderer);
                 pl.prepare_body(&mut content, &renderer, &|id| renderer.texture_size(id));
                 let (cam, _, _) = Effects::screen(v, (dw, dh));
                 let mut sink = effects.as_mut().and_then(|fx| fx.body_dust(v, (dw, dh)));

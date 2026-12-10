@@ -29,7 +29,7 @@ fn main() {
         // Each sheet at 1:1, clipped to a 300 px tall strip.
         let sh = (t.height as f32).min(300.0);
         let sw = (t.width as f32).min(300.0);
-        sprites.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: id, src: [0.0, 0.0, sw, sh], dst: [x, 60.0, sw, sh], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None });
+        sprites.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: id, src: [0.0, 0.0, sw, sh], dst: [x, 60.0, sw, sh], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None });
         x += sw + 16.0;
     }
     let font = Font::from_xnb(&root.read("Fonts/Mouse_Text").unwrap()).unwrap();
@@ -44,7 +44,7 @@ fn main() {
     for (dx, dy, c) in [(-2.0, 0.0, border), (2.0, 0.0, border), (0.0, -2.0, border), (0.0, 2.0, border), (0.0, 0.0, [1.0, 1.0, 0.85, 1.0])] {
         for g in &placed {
             let [sx, sy, sw, sh] = g.src.map(|v| v as f32);
-            sprites.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: pages[&g.page], src: [sx, sy, sw, sh], dst: [16.0 + g.x + dx, 16.0 + g.y + dy, sw, sh], color: c, shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None });
+            sprites.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: pages[&g.page], src: [sx, sy, sw, sh], dst: [16.0 + g.x + dx, 16.0 + g.y + dy, sw, sh], color: c, shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None });
         }
     }
     let (tw, th) = font.measure(text);

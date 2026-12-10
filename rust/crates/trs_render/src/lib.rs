@@ -59,10 +59,18 @@ pub struct Sprite {
     /// The constant registers of an armour dye pass (plan 69, 7g3 d): the 16 float4s `c0`-`c15` the pass reads, computed
     /// on the CPU by `trs_present::dye_draw::dye_block`. Required for a dye pass ([`ShaderId::dye`]); `None` otherwise.
     pub dye: Option<DyeBlock>,
+    /// The dye's image, bound as the pass's sampler 1 (plan 69, 7g3 e: `ArmorShaderData.Apply` sets `Textures[1]` for the
+    /// `UseImage` dyes). `None` binds the 1x1 white stand-in, as every dye pass had before 7g3 e. Only a dye pass reads it.
+    pub dye_image: Option<DyeImageId>,
 }
 
 /// One dye pass's constant registers: 16 float4s (`c0`-`c15`).
 pub type DyeBlock = [[f32; 4]; 16];
+
+/// A dye image the renderer holds (plan 69, 7g3 e), returned by [`Renderer::add_dye_image`]: a standalone texture, not an
+/// atlas placement, bound as sampler 1 of the dye passes. Sampled with nearest filtering and repeat addressing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct DyeImageId(pub u16);
 
 /// A sprite's blend mode, as vanilla's `BlendState`s. Each mode is one pipeline in the Vulkan backend.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -101,6 +109,7 @@ impl Sprite {
             shader: ShaderId::NONE,
             params: [0.0; 8],
             dye: None,
+            dye_image: None,
         }
     }
 }
@@ -178,4 +187,6 @@ pub trait Renderer {
     /// Places a texture in the atlas and queues its upload. Sprites using it are skipped until it is ready.
     fn add_texture(&mut self, data: TextureData) -> Result<TextureId, RenderError>;
     fn texture_ready(&self, id: TextureId) -> bool;
+    /// Holds an image for the dye passes' sampler 1 (plan 69, 7g3 e). Uploaded at once (the image is not in the atlas).
+    fn add_dye_image(&mut self, data: TextureData) -> Result<DyeImageId, RenderError>;
 }

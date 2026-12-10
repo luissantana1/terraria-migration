@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use trs_assets::stream::{AssetThread, Kind, Loaded};
 use trs_assets::{atlas, AssetRoot, Font, Placed, Texture};
-use trs_render::{Renderer, Sprite, TextureData, TextureId};
+use trs_render::{DyeImageId, Renderer, Sprite, TextureData, TextureId};
 
 const FONT_ID: u64 = u64::MAX;
 
@@ -26,6 +26,8 @@ pub struct Content {
     pub load_started: Option<Instant>,
     pub load_finished: Option<Instant>,
     glyphs: Vec<Placed>,
+    /// The dye images by asset key (plan 69, 7g3 e), loaded once: `None` when the content has no such image.
+    dye_images: HashMap<String, Option<DyeImageId>>,
 }
 
 impl Content {
@@ -56,6 +58,7 @@ impl Content {
             load_started: None,
             load_finished: None,
             glyphs: Vec::new(),
+            dye_images: HashMap::new(),
         }
     }
 
@@ -131,6 +134,21 @@ impl Content {
         }
     }
 
+    /// The dye image for `key` (`Images/Misc/noise`, `Images/Extra_156`; plan 69, 7g3 e), read from the content on the first
+    /// call and held by the renderer as a dye image (not an atlas placement). `None` when there is no content or no such image.
+    pub fn dye_image(&mut self, key: &str, renderer: &mut dyn Renderer) -> Option<DyeImageId> {
+        if let Some(id) = self.dye_images.get(key) {
+            return *id;
+        }
+        let loaded = self.root.as_ref().and_then(|root| {
+            let file = root.read(key).map_err(|e| eprintln!("[client] dye image {key}: {e}")).ok()?;
+            let t = Texture::from_xnb(&file).map_err(|e| eprintln!("[client] dye image {key}: {e}")).ok()?;
+            renderer.add_dye_image(TextureData { width: t.width, height: t.height, pad: 0, rgba: t.rgba }).map_err(|e| eprintln!("[client] dye image {key}: {e}")).ok()
+        });
+        self.dye_images.insert(key.to_string(), loaded);
+        loaded
+    }
+
     /// The texture for `key` once it is loaded and uploaded; the first call requests it from the asset thread.
     pub fn texture(&mut self, key: &str, renderer: &dyn Renderer) -> Option<TextureId> {
         if let Some(&i) = self.by_key.get(key) {
@@ -168,7 +186,7 @@ impl Content {
             if y > size.1 as f32 {
                 break;
             }
-            out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [0.0, 0.0, w as f32, h as f32], dst: [x, y, w as f32 * scale, h as f32 * scale], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None });
+            out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [0.0, 0.0, w as f32, h as f32], dst: [x, y, w as f32 * scale, h as f32 * scale], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None });
             i += 1;
         }
     }
@@ -197,7 +215,7 @@ impl Content {
                     }
                 };
                 let [sx, sy, sw, sh] = g.src.map(|v| v as f32);
-                out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [sx, sy, sw, sh], dst: [x + g.x + dx, y + g.y + dy, sw, sh], color: trs_render::premultiply(c), shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None });
+                out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [sx, sy, sw, sh], dst: [x + g.x + dx, y + g.y + dy, sw, sh], color: trs_render::premultiply(c), shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None });
             }
         }
     }

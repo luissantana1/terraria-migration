@@ -373,7 +373,7 @@ fn sprite(tex: TextureId, src: Rect, pos: Vec2, color: Color, rot: f32, origin: 
         blend: Blend::Alpha,
         shader: trs_render::ShaderId::NONE,
         params: [0.0; 8],
-        dye: None,
+        dye: None, dye_image: None,
     }
 }
 
