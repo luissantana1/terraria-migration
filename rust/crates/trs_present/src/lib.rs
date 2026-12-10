@@ -9,6 +9,7 @@
 
 pub mod dispatch;
 pub mod dust;
+pub mod filter_state; // plan 69, 7g5 s5: the screen filters and overlays (registry, activation, parameters)
 pub mod dust_draw;
 pub mod dust_dye; // plan 69, 7g3 g item 5: the dye of a dust (Dust.shader, DrawDust's Apply(null))
 pub mod dye_table;

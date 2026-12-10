@@ -282,6 +282,7 @@ internal sealed class DrawProbeGame : Main
 			else if (Environment.GetEnvironmentVariable("BG_SWEEP_ALL") != null) ProbeBgSweepAll();
 			else if (Environment.GetEnvironmentVariable("PLAYER_SWEEP_ALL") != null) ProbePlayerSweepAll();
 			else if (Environment.GetEnvironmentVariable("WX_SWEEP") != null) ProbeWeatherSweep();
+			else if (Environment.GetEnvironmentVariable("FILTER_SWEEP") != null) ProbeFilterSweep();
 			else if (Environment.GetEnvironmentVariable("HEADER_DUMP") != null) ProbeHeaderDump();
 			else if (Environment.GetEnvironmentVariable("DYE_DUMP") != null) ProbeDyeDump();
 			else Probe();
@@ -663,6 +664,192 @@ internal sealed class DrawProbeGame : Main
 		Console.WriteLine("[npc-defaults] " + count + " types, file " + file);
 	}
 
+	// Plan 69 (7g5 s5, FILTER_SWEEP=1): the screen filters and overlays driven by vanilla's own code. For each input state: a fresh
+	// FilterManager and OverlayManager, ScreenEffectInitializer.Load, then FILTER_TICKS ticks of the frame's order (Main.cs 17229:
+	// Filters.Scene.Update, Overlays.Scene.Update; then SceneState.ApplyVisuals, Main.cs 18015). Lines: [fs-in] the state's inputs
+	// (floats as hex bits), [fs-f] one per filter in the active list after each tick (name, flags, the ScreenShaderData fields read
+	// by reflection), [fs-o] the same for the overlays, [fs-s] the scene state (the smoothed values). The sky half of
+	// ManageSpecialBiomeVisuals (SkyManager) runs too and is not recorded.
+	private static object FsGet(object o, string name)
+	{
+		for (Type t = o.GetType(); t != null; t = t.BaseType)
+		{
+			FieldInfo fi = t.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static);
+			if (fi != null) return fi.GetValue(o);
+		}
+		return null;
+	}
+
+	private static void FsSetProp(object o, string name, object v)
+	{
+		for (Type t = o.GetType(); t != null; t = t.BaseType)
+		{
+			FieldInfo fi = t.GetField("<" + name + ">k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance);
+			if (fi != null) { fi.SetValue(o, v); return; }
+			fi = t.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+			if (fi != null) { fi.SetValue(o, v); return; }
+		}
+		throw new Exception("no member " + name);
+	}
+
+	private static string FsF(float f) => FBits(f).ToString("x8");
+	private static string FsV2(Vector2 v) => FsF(v.X) + "," + FsF(v.Y);
+	private static string FsV3(Vector3 v) => FsF(v.X) + "," + FsF(v.Y) + "," + FsF(v.Z);
+
+	private static string FsShader(Terraria.Graphics.Shaders.ScreenShaderData d)
+	{
+		return " uop=" + FsF((float)FsGet(d, "_uOpacity")) + " gop=" + FsF((float)FsGet(d, "_globalOpacity")) + " int=" + FsF((float)FsGet(d, "_uIntensity"))
+			+ " prog=" + FsF((float)FsGet(d, "_uProgress")) + " col=" + FsV3((Vector3)FsGet(d, "_uColor")) + " sec=" + FsV3((Vector3)FsGet(d, "_uSecondaryColor"))
+			+ " tgt=" + FsV2((Vector2)FsGet(d, "_uTargetPosition")) + " dir=" + FsV2((Vector2)FsGet(d, "_uDirection")) + " img=" + FsV2((Vector2)FsGet(d, "_uImageOffset"))
+			+ " tpos=" + (FsGet(d, "_texturePosition") is Vector2 tp ? FsV2(tp) : "-") + " wind=" + (FsGet(d, "windSpeed") is float ws ? FsF(ws) : "-");
+	}
+
+	private void ProbeFilterSweep()
+	{
+		int ticks = EnvInt("FILTER_TICKS", 150);
+		int from = EnvInt("FILTER_FROM", 0), to = EnvInt("FILTER_TO", int.MaxValue);
+		gameMenu = false;
+		screenWidth = 800;
+		screenHeight = 600;
+		maxTilesX = 4200;
+		maxTilesY = 1200;
+		for (int i = 0; i < player.Length; i++) if (player[i] == null) player[i] = new Player();
+		for (int i = 0; i < npc.Length; i++) if (npc[i] == null) npc[i] = new NPC();
+		// The texture tables the skies' constructors read (the NPC sweep's preface).
+		if (waterfallManager == null) waterfallManager = new WaterfallManager();
+		try { typeof(AssetInitializer).GetMethod("LoadTextures", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 }); }
+		catch (Exception e) { Console.WriteLine("[sweep] LoadTextures stopped: " + (e.InnerException ?? e).GetType().Name); }
+		DyeInitializer.Load();
+		var gameTime = new GameTime(TimeSpan.FromSeconds(1.0), TimeSpan.FromSeconds(1.0 / 60.0));
+		Console.WriteLine("[fs-world] dt=" + FsF((float)gameTime.ElapsedGameTime.TotalSeconds) + " ticks=" + gameTime.ElapsedGameTime.Ticks + " gameplayActive=" + (FocusHelper.GameplayActive ? 1 : 0) + " updateVisualEffects=" + (FocusHelper.UpdateVisualEffects ? 1 : 0));
+		var rng = new Random(20261210);
+		Func<double> r = () => rng.NextDouble();
+		Func<double, double> chance = p => r() < p ? 1.0 : 0.0;
+		int nStates = EnvInt("FILTER_STATES", 120);
+		int stateNo = 0, throws = 0;
+		var scene = typeof(Main).GetField("_playerSceneMetrics", BindingFlags.NonPublic | BindingFlags.Static);
+		var applyVisuals = typeof(SceneState).GetMethod("ApplyVisuals", BindingFlags.NonPublic | BindingFlags.Instance);
+		for (int sn = 0; sn < nStates; sn++)
+		{
+			// The input state. States 0-39 are one feature each (the lists below); the rest are random mixes.
+			var m = new SceneMetrics();
+			string label = "s" + sn;
+			var pl = new Player();
+			bool b(double p) => chance(p) > 0;
+			bool single = sn < 40;
+			int feature = single ? sn : -1;
+			float rf(float lo, float hi) => (float)(lo + (hi - lo) * r());
+			double worldSurface = 280.0, rockLayer = 460.0;
+			int tcy = single && (feature == 3 || feature == 21) ? 500 : (int)rf(100f, 1150f);
+			int tcx = (int)rf(200f, 4000f);
+			if (feature == 4) tcy = 1100; // heat: near the underworld
+			Vector2 center = new Vector2(tcx * 16f + 8f, tcy * 16f + 8f);
+			bool Pick(int f, double p) => single ? feature == f : b(p);
+			// towers: a position near or far from the centre, or none
+			Vector2 TowerPos(int f) { if (!Pick(f, 0.12)) return Vector2.Zero; float d = b(0.5) ? rf(100f, 3900f) : rf(4100f, 6000f); return center + new Vector2(d, rf(-300f, 300f)); }
+			Vector2 st = TowerPos(5), ne = TowerPos(6), vo = TowerPos(7), so = TowerPos(8);
+			Vector2 ml = Pick(9, 0.08) ? center + new Vector2(rf(-5000f, 5000f), rf(-500f, 500f)) : Vector2.Zero;
+			int monolith = Pick(10, 0.2) ? (int)rf(0f, 4.99f) : -1;
+			if (single && feature >= 11 && feature <= 15) monolith = feature - 11;
+			bool rain = Pick(16, 0.3), snow = Pick(17, 0.3), desert = Pick(18, 0.25);
+			if (single && feature == 16) snow = true; if (single && feature == 17) { snow = true; rain = true; }
+			bool sandVisible = Pick(19, 0.15);
+			bool bloodMoonMonolith = Pick(20, 0.1), noirMonolith = Pick(21, 0.1), crtMonolith = Pick(22, 0.1), retroMonolith = Pick(23, 0.1), radioMonolith = Pick(24, 0.1);
+			pl.vortexMonolithShader = Pick(25, 0.08); pl.nebulaMonolithShader = Pick(26, 0.08); pl.stardustMonolithShader = Pick(27, 0.08); pl.solarMonolithShader = Pick(28, 0.08);
+			pl.moonLordMonolithShader = Pick(29, 0.08); pl.bloodMoonMonolithShader = Pick(30, 0.08); pl.dontStarveShader = Pick(31, 0.08); pl.noirShader = Pick(32, 0.08);
+			pl.CRTMonolithShader = Pick(33, 0.08); pl.retroMonolithShader = Pick(34, 0.08);
+			pl.sunScorchCounter = Pick(35, 0.15) ? (int)rf(1f, 300f) : 0;
+			bool behind = b(0.4);
+			int graveTiles = Pick(36, 0.15) ? (int)rf(16f, 36f) : 0;
+			bool zoneShimmer = Pick(37, 0.08);
+			float shimmerAlpha0 = zoneShimmer ? 0f : (b(0.1) ? rf(0f, 1f) : 0f);
+			bool bloodMoon = Pick(38, 0.15), dayTime = single ? feature != 39 : b(0.5);
+			double time = dayTime ? rf(0f, 54000f) : rf(0f, 32400f);
+			float windSpeed = (float)Math.Round(rf(-1.2f, 1.2f), 2), cloud = b(0.4) ? rf(0f, 1f) : 0f, raining = b(0.3) ? rf(0f, 1f) : 0f;
+			float severity = b(0.5) ? rf(0.1f, 1f) : 0f;
+			bool storm = b(0.9), heat = b(0.9), dontStarveWorld = b(0.1), remix = b(0.05);
+			int waveQuality = b(0.8) ? 3 : (int)rf(0f, 3f);
+			int moonPhase = (int)rf(0f, 7.99f);
+			bool star = false;
+			Vector2 screenPos = new Vector2(rf(0f, 60000f), rf(0f, 17000f));
+			Microsoft.Xna.Framework.Color tile = new Microsoft.Xna.Framework.Color((int)rf(40f, 255f), (int)rf(40f, 255f), (int)rf(40f, 255f), 255);
+			if (from > sn || to < sn) continue;
+			// inputs onto the statics and the metrics
+			maxTilesX = 4200; maxTilesY = 1200; Main.worldSurface = worldSurface; Main.rockLayer = rockLayer;
+			Main.bloodMoon = bloodMoon; Main.dayTime = dayTime; Main.time = time; Main.windSpeedCurrent = windSpeed; Main.cloudAlpha = cloud; Main.maxRaining = raining;
+			Main.UseStormEffects = storm; Main.UseHeatDistortion = heat; Main.WaveQuality = waveQuality; Main.moonPhase = moonPhase; Main.remixWorld = remix;
+			Main.dontStarveWorld = dontStarveWorld; Main.starGame = star; Main.tileColor = tile; Main.shimmerAlpha = shimmerAlpha0; Main.shimmerDarken = 0f;
+			Main.screenPosition = screenPos; Main.GraveyardVisualIntensity = 0f; Main.GlobalTimeWrappedHourly = 45.5f;
+			Sandstorm.Happening = sandVisible; Sandstorm.Severity = severity; Main.bgStyle = sandVisible ? 2 : 0; Main.bgDelay = 0;
+			m.ZoneRain = rain; m.ZoneSnow = snow; m.ZoneDesert = desert; m.ZoneSandstorm = sandVisible; m.ZoneShimmer = zoneShimmer;
+			FsSetProp(m, "Center", center); FsSetProp(m, "TileCenter", new Microsoft.Xna.Framework.Point(tcx, tcy)); FsSetProp(m, "ActiveMonolithType", monolith); FsSetProp(m, "BloodMoonMonolith", bloodMoonMonolith);
+			FsSetProp(m, "NoirMonolith", noirMonolith); FsSetProp(m, "CRTMonolith", crtMonolith); FsSetProp(m, "RetroMonolith", retroMonolith); FsSetProp(m, "RadioThingMonolith", radioMonolith);
+			FsSetProp(m, "BehindBackwall", behind); FsSetProp(m, "GraveyardTileCount", graveTiles); FsSetProp(m, "PerspectivePlayer", pl); FsSetProp(m, "TownNPCCount", 0); FsSetProp(m, "ShimmerMonolithState", 0);
+			m.ClosestNPCPosition[493] = st; m.ClosestNPCPosition[507] = ne; m.ClosestNPCPosition[422] = vo; m.ClosestNPCPosition[517] = so; m.ClosestNPCPosition[398] = ml;
+			// Odd states run with gameplay active (the sandstorm and blizzard textures drift); even states do not (FocusHelper).
+			FocusHelper.IsSelectedApplication = (sn & 1) == 1; Main.gamePaused = false;
+			scene.SetValue(null, m);
+			string inputs = "[fs-in] " + label + " tc=" + tcx + "," + tcy + " center=" + FsV2(center) + " rain=" + (rain ? 1 : 0) + " snow=" + (snow ? 1 : 0) + " desert=" + (desert ? 1 : 0)
+				+ " sandvis=" + (sandVisible ? 1 : 0) + " st=" + FsV2(st) + " ne=" + FsV2(ne) + " vo=" + FsV2(vo) + " so=" + FsV2(so) + " ml=" + FsV2(ml) + " monolith=" + monolith
+				+ " bmm=" + (bloodMoonMonolith ? 1 : 0) + " nm=" + (noirMonolith ? 1 : 0) + " crt=" + (crtMonolith ? 1 : 0) + " retro=" + (retroMonolith ? 1 : 0) + " radio=" + (radioMonolith ? 1 : 0)
+				+ " pv=" + (pl.vortexMonolithShader ? 1 : 0) + " pn=" + (pl.nebulaMonolithShader ? 1 : 0) + " ps=" + (pl.stardustMonolithShader ? 1 : 0) + " psol=" + (pl.solarMonolithShader ? 1 : 0)
+				+ " pml=" + (pl.moonLordMonolithShader ? 1 : 0) + " pbm=" + (pl.bloodMoonMonolithShader ? 1 : 0) + " pds=" + (pl.dontStarveShader ? 1 : 0) + " pnoir=" + (pl.noirShader ? 1 : 0)
+				+ " pcrt=" + (pl.CRTMonolithShader ? 1 : 0) + " pretro=" + (pl.retroMonolithShader ? 1 : 0) + " scorch=" + pl.sunScorchCounter + " behind=" + (behind ? 1 : 0) + " grave=" + graveTiles
+				+ " zshimmer=" + (zoneShimmer ? 1 : 0) + " shalpha=" + FsF(shimmerAlpha0) + " bloodmoon=" + (bloodMoon ? 1 : 0) + " day=" + (dayTime ? 1 : 0) + " time=" + FBits((float)time).ToString("x8") + " timeD=" + time.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+				+ " wind=" + FsF(windSpeed) + " cloud=" + FsF(cloud) + " raining=" + FsF(raining) + " severity=" + FsF(severity) + " storm=" + (storm ? 1 : 0) + " heat=" + (heat ? 1 : 0)
+				+ " dsworld=" + (dontStarveWorld ? 1 : 0) + " remix=" + (remix ? 1 : 0) + " wq=" + waveQuality + " moon=" + moonPhase + " spos=" + FsV2(screenPos) + " sh=" + screenHeight
+				+ " tile=" + tile.R + "," + tile.G + "," + tile.B + " mx=" + maxTilesX + " my=" + maxTilesY + " ws=" + worldSurface.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " rl=" + rockLayer.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+				+ " gt=" + FsF(GlobalTimeWrappedHourly) + " active=" + (FocusHelper.UpdateVisualEffects ? 1 : 0);
+			Console.WriteLine(inputs);
+			try
+			{
+				Terraria.Graphics.Effects.Filters.Scene = new FilterManager();
+				Terraria.Graphics.Effects.Overlays.Scene = new OverlayManager();
+				Terraria.Initializers.ScreenEffectInitializer.Load();
+				var state = new SceneState();
+				state.Reset();
+				var filters = Terraria.Graphics.Effects.Filters.Scene;
+				var afField = typeof(FilterManager).GetField("_activeFilters", BindingFlags.NonPublic | BindingFlags.Instance);
+				var aoField = typeof(OverlayManager).GetField("_activeOverlays", BindingFlags.NonPublic | BindingFlags.Instance);
+				var names = new List<string>();
+				foreach (var kv in (Dictionary<string, Filter>)FsGet(filters, "_effects")) names.Add(kv.Key);
+				var onames = new List<string>();
+				foreach (var kv in (Dictionary<string, Overlay>)FsGet(Terraria.Graphics.Effects.Overlays.Scene, "_effects")) onames.Add(kv.Key);
+				for (int k = 0; k < ticks; k++)
+				{
+					Terraria.Graphics.Effects.Filters.Scene.Update(gameTime);
+					Terraria.Graphics.Effects.Overlays.Scene.Update(gameTime);
+					applyVisuals.Invoke(state, new object[] { m });
+					state.skipTransitions = false;
+					foreach (string nm in names)
+					{
+						Filter f = Terraria.Graphics.Effects.Filters.Scene[nm];
+						var list = (LinkedList<Filter>)afField.GetValue(filters);
+						if (!list.Contains(f)) continue;
+						Console.WriteLine("[fs-f] " + label + " t=" + k + " pos=" + Array.IndexOf(list.ToArray(), f) + " name=" + nm + " act=" + (f.Active ? 1 : 0) + " op=" + FsF(f.Opacity) + " hid=" + (f.IsHidden ? 1 : 0)
+							+ " vis=" + (f.IsVisible() ? 1 : 0) + FsShader(f.GetShader()));
+					}
+					foreach (string nm in onames)
+					{
+						Overlay o = Terraria.Graphics.Effects.Overlays.Scene[nm];
+						if (o.Mode == OverlayMode.Inactive && o.Opacity == 0f) continue;
+						Console.WriteLine("[fs-o] " + label + " t=" + k + " name=" + nm + " mode=" + (int)o.Mode + " op=" + FsF(o.Opacity) + " vis=" + (o.IsVisible() ? 1 : 0) + FsShader(((SimpleOverlay)o).GetShader()));
+					}
+					Console.WriteLine("[fs-s] " + label + " t=" + k + " outside=" + FsF(state.outsideWeatherEffectIntensity) + " grave=" + FsF(Main.GraveyardVisualIntensity) + " shalpha=" + FsF(Main.shimmerAlpha)
+						+ " darken=" + FsF(Main.shimmerDarken) + " deer=" + FsF((float)FsGet(state, "_deerclopsBlizzardSmoothedEffect")));
+				}
+				stateNo++;
+			}
+			catch (Exception e)
+			{
+				throws++;
+				Exception inner = e is TargetInvocationException && e.InnerException != null ? e.InnerException : e;
+				Console.WriteLine("[sweep-throw] filter state " + label + " " + inner.GetType().Name + " " + inner.Message + " at " + FirstFrames(inner));
+			}
+		}
+		Console.WriteLine("[sweep] filter states " + stateNo + " ticks " + ticks + " throws " + throws);
+	}
+
 	// Plan 69, 7c part 5 step 1 (NPC_SWEEP_ALL=1): every NPC type (0 .. NPCID.Count-1), one scratch NPC each in three fixed draw
 	// states, "<type>f0" (frame 0 facing right), "<type>fm" (the middle frame facing left) and "<type>fl" (the last frame facing
 	// right), each drawn by vanilla's DrawNPCDirect in its own Begin/End with a DRAW_RECORD mark "npc <label>" and a [draw-state]
@@ -716,6 +903,18 @@ internal sealed class DrawProbeGame : Main
 		catch (Exception e)
 		{
 			Console.WriteLine("[sweep] DyeInitializer stopped: " + e.GetType().Name + " at " + e.StackTrace.Split('\n')[0].Trim());
+		}
+		// Plan 69, 7g5 s6: the screen filters, overlays and skies (Main.cs 11032 runs this in PostContentLoadInitialize, which the
+		// probe never reaches): the lunar pillar shields (422, 493, 507, 517) set `Filters.Scene[key]` in their draw and threw
+		// without it.
+		try
+		{
+			Terraria.Initializers.ScreenEffectInitializer.Load();
+			Console.WriteLine("[sweep] ScreenEffectInitializer done");
+		}
+		catch (Exception e)
+		{
+			Console.WriteLine("[sweep] ScreenEffectInitializer stopped: " + e.GetType().Name + " at " + e.StackTrace.Split('\n')[0].Trim());
 		}
 		// The sizes of the extra and glow sheets, for the port's special draws (`[tex-size] Images/Extra_N WxH`).
 		for (int q = 0; q < TextureAssets.Extra.Length; q++)
