@@ -149,6 +149,8 @@ pub struct PlayerDrawInput {
     pub held_proj: i32,
     /// Version 31 (7e7-m): the held projectile's draw layer (`drawLayer`; -1 when none), read by `DrawPlayer_31_ProjectileOverArm`.
     pub held_proj_draw_layer: i32,
+    /// Version 33 (7e8-s3): `leinforsHair`, read by the shampoo layer 07.
+    pub leinfors_hair: bool,
     pub item_animation: i32,
     pub item_animation_max: i32,
     /// `GolfHelper.IsPlayerHoldingClub(player)`.

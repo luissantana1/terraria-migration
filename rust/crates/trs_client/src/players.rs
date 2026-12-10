@@ -17,6 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use terraria_rs::sim::snapshot::{self, Snapshot};
 use terraria_rs::unified_random::UnifiedRandom;
 use trs_present::player_body::BodyEnv;
+use trs_present::player_shampoo::BodyDust;
 use trs_present::player_body_feed::body_quads;
 use trs_present::player_drawset::PlayerDrawSet;
 use trs_present::player_feed::{draw_sets_from_snapshot, DrawArgs};
@@ -94,7 +95,8 @@ impl PlayerLayer {
     /// The body sprites of the held snapshot's players (7e3 part 3): `cam` is the camera's top left (the screen position
     /// the layers subtract), the draw position is each player's world position. Quads whose sheet is not loaded yet are
     /// skipped (they are asked for, and drawn once loaded).
-    pub fn draw_body(&mut self, snap: &Snapshot, cam: [f32; 2], out: &mut Vec<Sprite>) {
+    /// `dust` is the shampoo layer's dust sink (the effects' pool, `None` when the effects are off).
+    pub fn draw_body(&mut self, snap: &Snapshot, cam: [f32; 2], out: &mut Vec<Sprite>, mut dust: Option<&mut dyn BodyDust>) {
         self.body_partial = 0;
         self.body_none = 0;
         let sheets = &self.body_sheets;
@@ -117,7 +119,7 @@ impl PlayerLayer {
             // Stand-in (plan 69, 7e6-c3): Main.liquidAlpha settled to the water style 0 (the fishron's liquid colour only).
             let mut liquid_alpha = [0f32; 15];
             liquid_alpha[0] = 1f32;
-            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: snap.world.global_time_wrapped_hourly, wind: snap.world.wind_speed, liquid_alpha, time_for_visual_effects: snap.world.time_for_visual_effects, mouse_text_color: i32::from(snap.world.mouse_text_color) };
+            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: snap.world.global_time_wrapped_hourly, wind: snap.world.wind_speed, liquid_alpha, time_for_visual_effects: snap.world.time_for_visual_effects, mouse_text_color: i32::from(snap.world.mouse_text_color), dust: dust.as_mut().map(|d| &mut **d as &mut (dyn BodyDust + '_)) };
             match body_quads(&e, &p, &mut env) {
                 Ok((quads, unported)) => {
                     if !unported.is_empty() {

@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 use std::fs;
 
 use trs_present::player_colour::{colours, sample_tiles, ColourArgs, ColourInput};
+use trs_present::player_shampoo::BodyDust;
+use trs_present::dust::{Color as DColor, Dust, DustEnv, DustPool, DustWorld, NpcView, PlayerView, ProjectileView, Spawn, TileFlags, Vec2 as DVec2};
 use trs_present::player_feed::{input_from_snapshot, snapshot_rows_of, DrawArgs};
 use trs_present::player_mount::MountState;
 use trs_present::player_composite::CompositeArm;
@@ -174,6 +176,7 @@ fn build_input(m: &Kv) -> PlayerDrawInput {
     PlayerDrawInput {
         mount: mount_of(m),
         held_proj_draw_layer: int(m, "heldProjDrawLayer"),
+        leinfors_hair: int(m, "leinforsHair") != 0,
         overlay: overlay_of(m),
         carpet_frame: int(m, "carpetFrame") as i32,
         stool_dye: int(m, "stoolDye") as i32,
@@ -763,6 +766,8 @@ fn port_missing_reason(name: &str) -> &'static str {
 
 /// The screen position the probe draws with (`screenPosition = new Vector2(6000f, 4500f)`, DrawRecordProbe.cs 567).
 const PROBE_SCREEN: [f32; 2] = [6000.0, 4500.0];
+/// The shampoo layer's call name (PlayerDrawLayers.cs 398).
+const SHAMPOO_LAYER: &str = "DrawPlayer_07_LeinforsHairShampoo";
 
 fn quad_bits_equal(port: &Quad, rec: &RecQuad) -> Result<(), String> {
     if port.tex != rec.tex || port.w != rec.w || port.h != rec.h {
@@ -814,7 +819,151 @@ fn is_extra_tex(tex: &str) -> bool {
     (tex.starts_with("Images/Extra_") && tex != "Images/Extra_67") || tex == "Images/JackHat"
 }
 
-fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &RecordData) -> BodyOutcome {
+/// Plan 69 (7e8-s3): the probe's shampoo dust (`[draw-dust-n]` and `[draw-dust]` lines of the sweep log, per state).
+#[derive(Default)]
+struct DustRecs {
+    /// `[draw-dust-n] player <label> n=<count> base=<x bits>:<y bits>`: the layer ran; `base` is the world Position it used.
+    n: BTreeMap<String, Kv>,
+    /// `[draw-dust] player <label> idx=...`, in the layer's cache order.
+    lines: BTreeMap<String, Vec<Kv>>,
+}
+
+fn load_dust(text: &str) -> DustRecs {
+    let mut d = DustRecs::default();
+    for line in text.lines() {
+        if line.starts_with("[draw-dust-n] player ") {
+            if let Some((l, kv)) = parse_line(line) {
+                d.n.insert(l, kv);
+            }
+        } else if line.starts_with("[draw-dust] player ") {
+            if let Some((l, kv)) = parse_line(line) {
+                d.lines.entry(l).or_default().push(kv);
+            }
+        }
+    }
+    d
+}
+
+/// `x:y` of two printed float bit patterns (signed decimal, as the probe's `FloatBitsPair` prints them).
+fn bits_colon(s: &str) -> (i32, i32) {
+    let (a, b) = s.split_once(':').expect("x:y bits");
+    (a.parse::<i64>().expect("x bits") as i32, b.parse::<i64>().expect("y bits") as i32)
+}
+
+/// The world's stand-in for the shampoo dust's `NewDust`: no tiles, white light, no entities (the type-204 spawn reads none).
+struct DustStandIn;
+
+impl DustWorld for DustStandIn {
+    fn max_tiles_x(&self) -> i32 {
+        8400
+    }
+    fn max_tiles_y(&self) -> i32 {
+        2400
+    }
+    fn tile(&self, _x: i32, _y: i32) -> Option<TileFlags> {
+        None
+    }
+    fn light_color(&self, _x: i32, _y: i32) -> DColor {
+        DColor::new(255, 255, 255, 255)
+    }
+    fn my_player(&self) -> usize {
+        0
+    }
+    fn player(&self, _i: usize) -> PlayerView {
+        PlayerView::default()
+    }
+    fn projectile(&self, _i: usize) -> ProjectileView {
+        ProjectileView::default()
+    }
+    fn npc(&self, _i: usize) -> NpcView {
+        NpcView::default()
+    }
+    fn add_light(&mut self, _i: i32, _j: i32, _r: f32, _g: f32, _b: f32) {}
+    fn add_light_torch(&mut self, _i: i32, _j: i32, _torch_id: i32, _amount: f32) {}
+}
+
+/// The `BodyDust` of one state: a fresh `Main.dust` (6000 slots), the screen of the probe (6000, 4500; 800 x 600) and the stand-in world.
+struct ShampooDustSink {
+    pool: DustPool,
+    env: DustEnv,
+    world: DustStandIn,
+}
+
+impl ShampooDustSink {
+    fn new() -> Self {
+        Self {
+            pool: DustPool::new(6000),
+            env: DustEnv {
+                game_menu: false,
+                game_paused: false,
+                generating_world: false,
+                server: false,
+                screen_position: DVec2::new(PROBE_SCREEN[0], PROBE_SCREEN[1]),
+                screen_width: 800,
+                screen_height: 600,
+                max_dust_to_draw: 6000,
+                child_safety_enabled: false,
+                sandstorm_visuals: false,
+            },
+            world: DustStandIn,
+        }
+    }
+}
+
+impl BodyDust for ShampooDustSink {
+    fn new_dust(&mut self, s: Spawn, rng: &mut UnifiedRandom) -> usize {
+        trs_present::dust::new_dust(&mut self.pool, &self.env, &mut self.world, rng, s)
+    }
+    fn dust(&mut self, i: usize) -> &mut Dust {
+        &mut self.pool.dust[i]
+    }
+}
+
+/// One spawned shampoo dust against the probe's line: every field the probe prints (float bits compared exactly).
+fn shampoo_dust_eq(i: usize, d: &Dust, slot: usize, line: &Kv) -> Result<(), String> {
+    let bad = |f: &str| Err(format!("dust {i} {f} differs"));
+    if int(line, "idx") != slot as i32 {
+        return bad("idx");
+    }
+    if int(line, "type") != d.kind {
+        return bad("type");
+    }
+    let (px, py) = bits_colon(line.get("pos").map(String::as_str).unwrap_or(""));
+    if (d.position.x.to_bits() as i32, d.position.y.to_bits() as i32) != (px, py) {
+        return bad("pos");
+    }
+    let (vx, vy) = bits_colon(line.get("vel").map(String::as_str).unwrap_or(""));
+    if (d.velocity.x.to_bits() as i32, d.velocity.y.to_bits() as i32) != (vx, vy) {
+        return bad("vel");
+    }
+    let hex = |k: &str| u32::from_str_radix(line.get(k).map(String::as_str).unwrap_or("x"), 16).unwrap_or(u32::MAX);
+    if hex("scale") != d.scale.to_bits() {
+        return bad("scale");
+    }
+    if hex("fadeIn") != d.fade_in.to_bits() {
+        return bad("fadeIn");
+    }
+    if int(line, "alpha") != d.alpha {
+        return bad("alpha");
+    }
+    let packed = (d.color.r as u32) | (d.color.g as u32) << 8 | (d.color.b as u32) << 16 | (d.color.a as u32) << 24;
+    if line.get("color").and_then(|c| c.parse::<u64>().ok()) != Some(packed as u64) {
+        return bad("color");
+    }
+    if (line.get("noLight").map(String::as_str) == Some("1")) != d.no_light {
+        return bad("noLight");
+    }
+    let shader = match d.shader {
+        None => -1i64,
+        Some(id) => id as i64,
+    };
+    if line.get("shader").and_then(|c| c.parse::<i64>().ok()) != Some(shader) {
+        return bad("shader");
+    }
+    Ok(())
+}
+
+fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &RecordData, dust: &DustRecs) -> BodyOutcome {
     let Some(recs) = rec.by_label.get(label) else { return BodyOutcome::NoRecord };
     let Ok(front) = boring_setup_front(pin) else { return BodyOutcome::NotComparable { reasons: vec!["front section unported"], layers: Vec::new() } };
     let ci = build_colour_input(input);
@@ -932,7 +1081,8 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
     let global_time = f32::from_bits(int(draw, "globalTimeBits") as u32);
     // Main.timeForVisualEffects of the probe (the double bits of the body line), the glitter's clock.
     let time_for_visual_effects = f64::from_bits(draw.get("timeForVisualEffectsBits").expect("timeForVisualEffectsBits").parse::<i64>().expect("tfve bits") as u64);
-    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects, mouse_text_color: mouse_text_via_snapshot(input) };
+    let mut sink = ShampooDustSink::new();
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects, mouse_text_color: mouse_text_via_snapshot(input), dust: Some(&mut sink as &mut dyn BodyDust) };
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     let mut layers = Vec::new();
     let mut detail = String::new();
@@ -983,6 +1133,42 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         let base: &str = name.split('#').next().unwrap_or(name);
         b.cache.clear();
         b.layers_before = cum_layers;
+        // Plan 69 (7e8-s3): layer 07 spawns dust at the world Position (vanilla's drawinfo.Position, the probe's `base`, moved by
+        // the torso bracket before it: base.y + torsoOffset). The draw's own Position is the screen-relative one, so it is swapped
+        // for the call only. The dust is compared with the probe's `[draw-dust]` lines of the state.
+        if name == SHAMPOO_LAYER {
+            let saved = b.position;
+            let base = dust.n.get(label).and_then(|kv| kv.get("base")).map(|v| bits_colon(v));
+            match base {
+                Some((x, y)) => b.position = [f32::from_bits(x as u32), f32::from_bits(y as u32) + b.torso_offset],
+                None => extra.push("DrawPlayer_07 dust: no [draw-dust-n] record"),
+            }
+            f(&mut b, &mut env);
+            b.position = saved;
+            let want_lines: Vec<&Kv> = dust.lines.get(label).map(|v| v.iter().collect()).unwrap_or_default();
+            let n_probe = dust.n.get(label).and_then(|kv| kv.get("n")).and_then(|v| v.parse::<usize>().ok());
+            let sink_ref = env.dust.as_deref_mut().expect("the shampoo sink");
+            let mut ok = n_probe == Some(b.dust_cache.len()) && want_lines.len() == b.dust_cache.len();
+            let mut why = String::new();
+            if !ok {
+                why = format!("count port {} vs probe {:?}", b.dust_cache.len(), n_probe);
+            } else {
+                for (k, &slot) in b.dust_cache.iter().enumerate() {
+                    let d = sink_ref.dust(slot).clone();
+                    if let Err(e) = shampoo_dust_eq(k, &d, slot, want_lines[k]) {
+                        ok = false;
+                        why = e;
+                        break;
+                    }
+                }
+            }
+            if !ok && detail.is_empty() {
+                detail = format!("{label} {name} (dust) {why}");
+            }
+            layers.push((format!("{name} (dust)"), ok as usize, 1));
+            cum_layers += b.cache.len();
+            continue;
+        }
         f(&mut b, &mut env);
         cum_layers += b.cache.len();
         let got: Vec<Quad> = b.cache.iter().filter_map(|d| d.quad()).collect();
@@ -1321,7 +1507,7 @@ fn head_only_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, re
     let global_time = f32::from_bits(int(draw, "globalTimeBits") as u32);
     // Main.timeForVisualEffects of the probe (the double bits of the body line), the glitter's clock.
     let time_for_visual_effects = f64::from_bits(draw.get("timeForVisualEffectsBits").expect("timeForVisualEffectsBits").parse::<i64>().expect("tfve bits") as u64);
-    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects, mouse_text_color: mouse_text_via_snapshot(input) };
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects, mouse_text_color: mouse_text_via_snapshot(input), dust: None };
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     if let Some(hp) = head.head_pos {
         b.head_position = hp;
@@ -1465,6 +1651,7 @@ fn main() {
         std::process::exit(2);
     }
     let text = fs::read_to_string(&args[0]).expect("read log");
+    let dust_recs = load_dust(&text);
     let mut inputs: BTreeMap<String, Kv> = BTreeMap::new();
     let mut draws: BTreeMap<String, Kv> = BTreeMap::new();
     let mut order: Vec<String> = Vec::new();
@@ -1555,7 +1742,7 @@ fn main() {
         }
         let (ok, checked, mut fails) = check_state(label, &inputs[label], &fed, draw);
         if let Some(rec) = &record {
-            let outcome = body_check(label, &inputs[label], &fed, draw, rec);
+            let outcome = body_check(label, &inputs[label], &fed, draw, rec, &dust_recs);
             // The labels of the states that are not comparable (the reasons are counted in the summary).
             if let BodyOutcome::NotComparable { reasons, .. } = &outcome {
                 println!("body state {label} not comparable: {}", reasons.join("; "));

@@ -24,6 +24,7 @@ use trs_present::gore::{new_gore, new_gore_perfect, update_gores, GoreEnv, GoreP
 use trs_present::gore_draw::{draw_gore, draw_gore_behind, GoreDrawEnv};
 use trs_present::dust::{new_dust, update_dust, DustEnv};
 use trs_present::npc_frame::DustBurst;
+use trs_present::player_shampoo::BodyDust;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::light::{torch_light, Engine};
 use trs_world::rng::UnifiedRandom;
@@ -173,6 +174,13 @@ impl Effects {
 
     /// The view's dust and gore environment for `view` drawn in `px`: the screen rectangle in world pixels, and the
     /// floored top left the world is drawn at (`cam`, the screen position).
+    /// The body's dust sink for this view (`None` until the view has a presented light, as the effects wait for one).
+    pub fn body_dust<'a>(&'a mut self, v: &'a WorldView, px: (u32, u32)) -> Option<BodyDustSink<'a>> {
+        let light = v.env.light.clone()?;
+        let (cam, sw, sh) = Self::screen(v, px);
+        Some(BodyDustSink { pool: &mut self.dust, env: dust_env(cam, sw, sh), world: NativeWorld::new(&v.world, light) })
+    }
+
     pub fn screen(v: &WorldView, px: (u32, u32)) -> (Vec2, i32, i32) {
         let tl = v.top_left(px);
         let cam = Vec2::new(tl[0].floor(), tl[1].floor());
@@ -451,6 +459,25 @@ fn burst_dust(pool: &mut DustPool, denv: &DustEnv, nw: &mut NativeWorld, rng: &m
         d.position = Vec2::new(d.position.x - 4.0, d.position.y - 4.0);
         d.velocity = Vec2::new(d.velocity.x * 2.0, d.velocity.y * 2.0);
         d.scale = b.scales[l];
+    }
+}
+
+/// The shampoo layer's dust slots (7e8-s3, `BodyDust`): the effects' pool with the view's native world, so the body's
+/// `Dust.NewDust` calls spawn into the same `Main.dust` the effects draw. The world's `AddLight` calls are not forwarded
+/// (the shampoo dust is `noLight`, and its spawn makes none).
+pub struct BodyDustSink<'a> {
+    pool: &'a mut DustPool,
+    env: DustEnv,
+    world: NativeWorld<'a>,
+}
+
+impl BodyDust for BodyDustSink<'_> {
+    fn new_dust(&mut self, s: Spawn, rng: &mut terraria_rs::unified_random::UnifiedRandom) -> usize {
+        new_dust(self.pool, &self.env, &mut self.world, rng, s)
+    }
+
+    fn dust(&mut self, i: usize) -> &mut trs_present::dust::Dust {
+        &mut self.pool.dust[i]
     }
 }
 

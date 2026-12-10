@@ -1092,6 +1092,65 @@ internal sealed class DrawProbeGame : Main
 
 	// Plan 69 (7e1, diagnostic, PLAYER_SWEEP_TRACE=1): the same calls as LegacyPlayerRenderer.DrawPlayer (its layer list in
 	// order, conditions left out), each preceded by a `[trace]` line, so a layer that faults natively shows as the last line.
+	// Plan 69 (7e8-s3): the id of the first item whose headSlot is `slot` (the hat and full-hair shampoo states), -1 when none.
+	private static Dictionary<int, int> _headIds;
+	private static int ShampooHeadId(int slot)
+	{
+		if (_headIds == null)
+		{
+			_headIds = new Dictionary<int, int>();
+			for (int id = 1; id < ItemID.Count; id++)
+			{
+				Item it = new Item();
+				it.SetDefaults(id);
+				if (it.headSlot >= 0 && !_headIds.ContainsKey(it.headSlot)) _headIds[it.headSlot] = id;
+			}
+		}
+		int found;
+		return _headIds.TryGetValue(slot, out found) ? found : -1;
+	}
+
+	// Plan 69 (7e8-s3): runs DrawPlayer_07_LeinforsHairShampoo on a fresh PlayerDrawSet and the state's stream, then prints the
+	// dust slots of its DustCache: `[draw-dust-n] player <label> n=<count>` (the layer ran), then one `[draw-dust]` line per slot.
+	private void ProbeShampooDust(Player p, Vector2 pos, Vector2 origin, int seed, string label)
+	{
+		var keep = rand;
+		var savedSuspend = DrawRecorder.Suspend;
+		DrawRecorder.Suspend = true;
+		rand = new UnifiedRandom(seed);
+		for (int di = 0; di <= 6000; di++) Terraria.Main.dust[di] = new Dust();
+		PlayerDrawSet ds = default;
+		ds.BoringSetup(p, new List<DrawData>(), new List<int>(), new List<int>(), pos, 0f, 0f, origin, null);
+		// BoringSetup adds its own dust (the debuff dust, PlayerDrawSet.cs 993-1117) to the cache: only the entries the layer adds count.
+		// The draw passes `pos` (the probe's screen-relative draw position) as Position, which puts the dust off the screen, so
+		// NewDust returns the dummy and draws nothing. Vanilla's Position is the world position (LegacyPlayerRenderer 299-305:
+		// drawPlayer.position + netOffset), so after BoringSetup (whose debuff dust then stays as in the draw) Position is set to
+		// the world position, and the torso bracket that precedes layer 07 runs first (DrawPlayer_extra_TorsoPlus).
+		int before = ds.DustCache.Count;
+		ds.Position = new Vector2(p.position.X + p.netOffset.X, p.position.Y + p.netOffset.Y);
+		Vector2 basePos = ds.Position;
+		var args = new object[] { ds };
+		typeof(PlayerDrawLayers).GetMethod("DrawPlayer_extra_TorsoPlus", BindingFlags.Public | BindingFlags.Static).Invoke(null, args);
+		typeof(PlayerDrawLayers).GetMethod("DrawPlayer_07_LeinforsHairShampoo", BindingFlags.Public | BindingFlags.Static).Invoke(null, args);
+		List<int> cache = ((PlayerDrawSet)args[0]).DustCache.GetRange(before, ((PlayerDrawSet)args[0]).DustCache.Count - before);
+		DrawRecorder.Suspend = savedSuspend;
+		rand = keep;
+		Console.WriteLine("[draw-dust-n] player " + label + " n=" + cache.Count + " base=" + FloatBitsPair(basePos.X, basePos.Y));
+		var ic2 = System.Globalization.CultureInfo.InvariantCulture;
+		foreach (int idx in cache)
+		{
+			Dust d = Terraria.Main.dust[idx];
+			string shaderId = d.shader == null ? "-1" : (ReferenceEquals(d.shader, GameShaders.Armor.GetSecondaryShader(p.cLeinShampoo, p)) ? p.cLeinShampoo.ToString() : "-2");
+			Console.WriteLine("[draw-dust] player " + label + " idx=" + idx + " type=" + d.type
+				+ " pos=" + FloatBitsPair(d.position.X, d.position.Y)
+				+ " vel=" + FloatBitsPair(d.velocity.X, d.velocity.Y)
+				+ " scale=" + BitConverter.SingleToInt32Bits(d.scale).ToString("x8", ic2)
+				+ " alpha=" + d.alpha + " color=" + d.color.PackedValue
+				+ " fadeIn=" + BitConverter.SingleToInt32Bits(d.fadeIn).ToString("x8", ic2)
+				+ " noLight=" + (d.noLight ? 1 : 0) + " shader=" + shaderId);
+		}
+	}
+
 	private void TracePlayerDraw(Player p, Vector2 pos, Vector2 origin)
 	{
 		PlayerDrawSet ds = default;
@@ -1798,6 +1857,39 @@ internal sealed class DrawProbeGame : Main
 		// draws it, 31 does not). The probe sets drawLayer; the game sets it in the projectile's AI.
 		states.Add(new KeyValuePair<string, Action<Player>>("projL8", p => { var pr = Main.projectile[900]; pr.SetDefaults(1); pr.active = true; pr.owner = p.whoAmI; pr.position = p.Center; pr.drawLayer = 8; p.heldProj = 900; }));
 		states.Add(new KeyValuePair<string, Action<Player>>("projL7", p => { var pr = Main.projectile[900]; pr.SetDefaults(1); pr.active = true; pr.owner = p.whoAmI; pr.position = p.Center; pr.drawLayer = 7; p.heldProj = 900; }));
+		// Plan 69 (7e8-s3): leinforsHair states for the shampoo layer 07 (dust). Appended at the end; the labels and seeds above are unchanged.
+		// The head of a hat or full-hair state is the first item whose headSlot is the slot (ShampooHeadId).
+		foreach (int hh in new[] { 51, 52, 53, 54, 55, 12 })
+		{
+			foreach (int vv in new[] { 2, -3, 0 })
+			{
+				int h = hh, v = vv;
+				states.Add(new KeyValuePair<string, Action<Player>>("lein" + h + "v" + v, p => { p.leinforsHair = true; p.hair = h; p.velocity = new Vector2(v, 0f); }));
+			}
+		}
+		// More draws of the same three branches (each state has a fresh seed): 30 back-hair states with velocity, 15 hat states, 15 with reversed gravity.
+		for (int k = 0; k < 30; k++)
+		{
+			int kk = k;
+			states.Add(new KeyValuePair<string, Action<Player>>("leinB" + kk, p => { p.leinforsHair = true; p.hair = 52 + (kk % 3); p.velocity = new Vector2(kk % 2 == 0 ? 2f : -2f, 0f); }));
+		}
+		{
+			int hatHelm = ShampooHeadId(13);
+			for (int k = 0; k < 15; k++)
+			{
+				int kk = k;
+				states.Add(new KeyValuePair<string, Action<Player>>("leinH" + kk, p => { p.leinforsHair = true; p.hair = 52; p.velocity = new Vector2(kk % 2 == 0 ? 2f : -2f, 0f); p.armor[0].SetDefaults(hatHelm); }));
+				states.Add(new KeyValuePair<string, Action<Player>>("leinG" + kk, p => { p.leinforsHair = true; p.hair = 53; p.velocity = new Vector2(2f, 0f); p.gravDir = -1f; }));
+			}
+		}
+		states.Add(new KeyValuePair<string, Action<Player>>("leinDir", p => { p.leinforsHair = true; p.hair = 52; p.velocity = new Vector2(2f, 0f); p.direction = -1; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("leinGrav", p => { p.leinforsHair = true; p.hair = 53; p.velocity = new Vector2(-2f, 0f); p.gravDir = -1f; }));
+		{
+			int hatId = ShampooHeadId(13), fullId = ShampooHeadId(10);
+			states.Add(new KeyValuePair<string, Action<Player>>("leinHat", p => { p.leinforsHair = true; p.hair = 52; p.velocity = new Vector2(2f, 0f); p.armor[0].SetDefaults(hatId); }));
+			states.Add(new KeyValuePair<string, Action<Player>>("leinHatGrav", p => { p.leinforsHair = true; p.hair = 53; p.velocity = new Vector2(-3f, 0f); p.gravDir = -1f; p.armor[0].SetDefaults(hatId); }));
+			states.Add(new KeyValuePair<string, Action<Player>>("leinFull", p => { p.leinforsHair = true; p.hair = 52; p.velocity = new Vector2(2f, 0f); p.armor[0].SetDefaults(fullId); }));
+		}
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
@@ -1909,7 +2001,8 @@ internal sealed class DrawProbeGame : Main
 						+ " beetlePos2=" + FloatBitsPair(p.beetlePos[2].X, p.beetlePos[2].Y)
 						+ " beetleVel0=" + FloatBitsPair(p.beetleVel[0].X, p.beetleVel[0].Y) + " beetleVel1=" + FloatBitsPair(p.beetleVel[1].X, p.beetleVel[1].Y)
 						+ " beetleVel2=" + FloatBitsPair(p.beetleVel[2].X, p.beetleVel[2].Y)
-						+ " heldProjDrawLayer=" + (p.heldProj != -1 ? Terraria.Main.projectile[p.heldProj].drawLayer : -1));
+						+ " heldProjDrawLayer=" + (p.heldProj != -1 ? Terraria.Main.projectile[p.heldProj].drawLayer : -1)
+						+ " leinforsHair=" + (p.leinforsHair ? 1 : 0));
 					// Plan 69 (7e6-c3): the inputs of Mount.Draw (the checker merges this line). The mount's private draw state is read by
 					// reflection (as SimHost reads it); the extra-frame and drill data come from _mountSpecificData.
 					{
@@ -2173,6 +2266,9 @@ internal sealed class DrawProbeGame : Main
 				Console.WriteLine("[sweep-throw] player " + label + " draw " + e.GetType().Name + " at " + FirstFrames(e));
 			}
 			spriteBatch.End();
+			// Plan 69 (7e8-s3): the shampoo layer 07's dust. The layer runs alone on a fresh stream seeded as the state (the layers before
+			// it draw none), with Main.dust cleared, and its DustCache is read here; the draw's own stream and dust are left as they were.
+			ProbeShampooDust(p, pos, origin, seed, label);
 			// Plan 69 (7e4-g): the head-only draw (LegacyPlayerRenderer.DrawPlayerHead without its outlines): PlayerDrawHeadSet.BoringSetup,
 			// then PlayerDrawHeadLayers 00-08 with each layer's entries attributed to HeadOnly_<layer>, then the quads drawn in list order
 			// (DrawPlayer_RenderAllLayers without its pixel shader step: Main.pixelShader is null headless). Mark line: "headonly <label>".

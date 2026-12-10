@@ -401,6 +401,33 @@ impl Spawn {
     }
 }
 
+/// The two random draws the spawn path makes (`Main.rand.Next(max)` and `Main.rand.Next(min, max)`), so that `new_dust` can draw
+/// from either stream type: the presentation stream ([`trs_world::rng::UnifiedRandom`]) or the player body's own
+/// ([`terraria_rs::unified_random::UnifiedRandom`], whose draws return a `Result` for an invalid range; the spawn's ranges are
+/// always valid, so the error is never taken).
+pub trait DustRandom {
+    fn draw_max(&mut self, max: i32) -> i32;
+    fn draw_range(&mut self, min: i32, max: i32) -> i32;
+}
+
+impl DustRandom for UnifiedRandom {
+    fn draw_max(&mut self, max: i32) -> i32 {
+        self.next_max(max)
+    }
+    fn draw_range(&mut self, min: i32, max: i32) -> i32 {
+        self.next_range(min, max)
+    }
+}
+
+impl DustRandom for terraria_rs::unified_random::UnifiedRandom {
+    fn draw_max(&mut self, max: i32) -> i32 {
+        self.next_max(max).unwrap_or(0)
+    }
+    fn draw_range(&mut self, min: i32, max: i32) -> i32 {
+        self.next_range(min, max).unwrap_or(0)
+    }
+}
+
 /// `Collision.SolidCollision(Position, Width, Height)` (the three-argument overload, `Collision.cs` 2713): does the
 /// box touch an active, solid, non-top tile, with the half-brick's top eight pixels free.
 pub fn solid_collision(world: &impl DustWorld, position: Vec2, width: i32, height: i32) -> bool {
@@ -438,7 +465,7 @@ pub fn solid_collision(world: &impl DustWorld, position: Vec2, width: i32, heigh
 
 /// `Dust.NewDust`. Returns the index of the new dust, or the dummy index when none was spawned. Draws from `rng`
 /// in vanilla's order (the pool-density rolls, the offsets, the velocity, the frame, the scale, the type tweaks).
-pub fn new_dust(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, rng: &mut UnifiedRandom, s: Spawn) -> usize {
+pub fn new_dust<R: DustRandom + ?Sized>(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, rng: &mut R, s: Spawn) -> usize {
     let dummy = pool.dummy_index();
     if env.game_menu || env.game_paused || env.generating_world || env.server {
         return dummy;
@@ -463,23 +490,23 @@ pub fn new_dust(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, 
         }
         let fi = i as f64;
         if fi > max * 0.9 {
-            if rng.next_max(4) != 0 {
+            if rng.draw_max(4) != 0 {
                 return dummy;
             }
         } else if fi > max * 0.8 {
-            if rng.next_max(3) != 0 {
+            if rng.draw_max(3) != 0 {
                 return dummy;
             }
         } else if fi > max * 0.7 {
-            if rng.next_max(2) == 0 {
+            if rng.draw_max(2) == 0 {
                 return dummy;
             }
         } else if fi > max * 0.6 {
-            if rng.next_max(4) == 0 {
+            if rng.draw_max(4) == 0 {
                 return dummy;
             }
         } else if fi > max * 0.5 {
-            if rng.next_max(5) == 0 {
+            if rng.draw_max(5) == 0 {
                 return dummy;
             }
         } else {
@@ -501,12 +528,12 @@ pub fn new_dust(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, 
         dust.no_gravity = false;
         dust.color = s.color;
         dust.alpha = s.alpha;
-        dust.position.x = s.position.x + rng.next_max(num2 - 4) as f32 + 4.0;
-        dust.position.y = s.position.y + rng.next_max(num3 - 4) as f32 + 4.0;
-        dust.velocity.x = rng.next_range(-20, 21) as f32 * 0.1 + s.speed_x;
-        dust.velocity.y = rng.next_range(-20, 21) as f32 * 0.1 + s.speed_y;
+        dust.position.x = s.position.x + rng.draw_max(num2 - 4) as f32 + 4.0;
+        dust.position.y = s.position.y + rng.draw_max(num3 - 4) as f32 + 4.0;
+        dust.velocity.x = rng.draw_range(-20, 21) as f32 * 0.1 + s.speed_x;
+        dust.velocity.y = rng.draw_range(-20, 21) as f32 * 0.1 + s.speed_y;
         dust.frame.x = 10 * s.kind;
-        dust.frame.y = 10 * rng.next_max(3);
+        dust.frame.y = 10 * rng.draw_max(3);
         dust.shader = None;
         dust.custom_data = CustomData::None;
         dust.no_light_emittance = false;
@@ -520,7 +547,7 @@ pub fn new_dust(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, 
         dust.frame.width = 8;
         dust.frame.height = 8;
         dust.rotation = 0.0;
-        dust.scale = 1.0 + rng.next_range(-20, 21) as f32 * 0.01;
+        dust.scale = 1.0 + rng.draw_range(-20, 21) as f32 * 0.01;
         dust.scale *= s.scale;
         dust.no_light = false;
         dust.first_frame = true;
@@ -531,11 +558,11 @@ pub fn new_dust(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, 
 }
 
 /// The per-type spawn tweaks at the end of `NewDust` (vanilla `Dust.cs` 216-258).
-fn new_dust_type_tweaks(pool: &mut DustPool, i: usize, world: &mut impl DustWorld, rng: &mut UnifiedRandom) {
+fn new_dust_type_tweaks<R: DustRandom + ?Sized>(pool: &mut DustPool, i: usize, world: &mut impl DustWorld, rng: &mut R) {
     let dust = &mut pool.dust[i];
     let t = dust.kind;
     if matches!(t, 228 | 279 | 269 | 135 | 6 | 242 | 75 | 169 | 29 | 59..=65 | 158 | 293 | 294 | 295 | 296 | 297 | 298 | 302 | 307 | 310) {
-        dust.velocity.y = rng.next_range(-10, 6) as f32 * 0.1;
+        dust.velocity.y = rng.draw_range(-10, 6) as f32 * 0.1;
         dust.velocity.x *= 0.3;
         dust.scale *= 0.7;
     }

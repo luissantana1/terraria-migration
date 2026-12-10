@@ -58,6 +58,8 @@ pub struct BodyEnv<'a> {
     pub time_for_visual_effects: f64,
     /// `Main.mouseTextColor` (the server's `WorldSnap::mouse_text_color`, version 32): the CTG gems and the armour tints.
     pub mouse_text_color: i32,
+    /// The dust slots of the shampoo layer (`Main.dust`, 7e8-s3); `None` where the caller keeps no pool.
+    pub dust: Option<&'a mut (dyn crate::player_shampoo::BodyDust + 'a)>,
 }
 
 /// `drawinfo.drawPlayer.GetImmuneAlpha(LiquidRenderer.GetShimmerGlitterColor(top: true, i / 16, 0), shadow)`, then times
@@ -138,6 +140,10 @@ pub struct BodyDraw {
     /// `heldProj` (the selected drawn projectile is `Main.projectile[heldProj]`; -1 when none) and its `drawLayer` (7e7-m).
     pub held_proj: i32,
     pub held_proj_draw_layer: i32,
+    /// `leinforsHair` (7e8-s3): the shampoo layer 07 spawns dust while it is set.
+    pub leinfors_hair: bool,
+    /// `drawinfo.DustCache`: the dust slots the body layers spawned (7e8-s3).
+    pub dust_cache: Vec<usize>,
     /// The draw cache entries of the layers before the running one (the checker runs layers one by one; 0 in the client, which
     /// keeps one cache). `projectile_draw_position` is `layers_before + cache.len()` = vanilla `DrawDataCache.Count` at the call.
     pub layers_before: usize,
@@ -510,6 +516,8 @@ impl BodyDraw {
             overlay: input.overlay,
             held_proj: input.held_proj,
             held_proj_draw_layer: input.held_proj_draw_layer,
+            leinfors_hair: input.leinfors_hair,
+            dust_cache: Vec::new(),
             layers_before: 0,
             projectile_draw_position: -1,
             height_offset_visual: input.mount_player_offset,
@@ -1570,7 +1578,7 @@ pub fn mount_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
 pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     let robe = wears_robe && body != 166;
     // Carpet and stool (03) after 01_2 (net offset 0 there); the webbed back (06) inside a TorsoPlus pair (6 and 12).
-    let mut v = vec!["DrawPlayer_01_2_JimsCloak", "DrawPlayer_02_MountBehindPlayer", "DrawPlayer_03_Carpet", "DrawPlayer_03_PortableStool", "bracket:TorsoPlus", "DrawPlayer_04_ElectrifiedDebuffBack", "DrawPlayer_05_ForbiddenSetRing", "DrawPlayer_05_2_SafemanSun", "DrawPlayer_06_WebbedDebuffBack", "bracket:TorsoMinus", "DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_27_HeldItem#1", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
+    let mut v = vec!["DrawPlayer_01_2_JimsCloak", "DrawPlayer_02_MountBehindPlayer", "DrawPlayer_03_Carpet", "DrawPlayer_03_PortableStool", "bracket:TorsoPlus", "DrawPlayer_04_ElectrifiedDebuffBack", "DrawPlayer_05_ForbiddenSetRing", "DrawPlayer_05_2_SafemanSun", "DrawPlayer_06_WebbedDebuffBack", "DrawPlayer_07_LeinforsHairShampoo", "bracket:TorsoMinus", "DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_27_HeldItem#1", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
     if robe {
         v.push("DrawPlayer_14_Shoes");
         v.push("DrawPlayer_13_Leggings");
@@ -1673,6 +1681,7 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_03_Carpet" => crate::player_debuff::draw_03_carpet,
         "DrawPlayer_03_PortableStool" => crate::player_debuff::draw_03_portable_stool,
         "DrawPlayer_06_WebbedDebuffBack" => crate::player_debuff::draw_06_webbed_back,
+        "DrawPlayer_07_LeinforsHairShampoo" => crate::player_shampoo::draw_07_leinfors_hair_shampoo,
         "DrawPlayer_24_Pulley" => crate::player_debuff::draw_24_pulley,
         "DrawPlayer_33_FrozenOrWebbedDebuff" => crate::player_debuff::draw_33_frozen_or_webbed,
         "DrawPlayer_04_ElectrifiedDebuffBack" => crate::player_overlay::draw_04_electrified_back,

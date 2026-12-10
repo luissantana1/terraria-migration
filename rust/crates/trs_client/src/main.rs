@@ -289,7 +289,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let (Some(pl), Some(snap)) = (&mut players, &players_held) {
                 pl.prepare_body(&mut content, &renderer, &|id| renderer.texture_size(id));
                 let (cam, _, _) = Effects::screen(v, (dw, dh));
-                pl.draw_body(snap, [cam.x, cam.y], &mut sprites);
+                let mut sink = effects.as_mut().and_then(|fx| fx.body_dust(v, (dw, dh)));
+                pl.draw_body(snap, [cam.x, cam.y], &mut sprites, sink.as_mut().map(|s| s as &mut dyn trs_present::player_shampoo::BodyDust));
             }
             if let Some(p) = &mut projs {
                 p.draw(v, (dw, dh), entity_alpha, &mut sprites);

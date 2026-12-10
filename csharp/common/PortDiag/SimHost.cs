@@ -228,6 +228,8 @@ internal static unsafe class SimHost
 		// Version 31 (7e7-m): the draw layer of the held projectile (`Main.projectile[heldProj].drawLayer`; -1 when none), which
 		// DrawPlayer_31_ProjectileOverArm reads (SelectedDrawnProjectile).
 		public int HeldProjDrawLayer;
+		// Version 33 (plan 69, 7e8-s3): `leinforsHair` (the shampoo layer 07 spawns dust while it is set; 1 or 0).
+		public byte LeinforsHair;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -293,7 +295,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 32;
+	internal const uint SnapVersion = 33;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -606,6 +608,7 @@ internal static unsafe class SimHost
 			r.BeetleVel[2 * k] = p.beetleVel[k].X; r.BeetleVel[2 * k + 1] = p.beetleVel[k].Y;
 		}
 		r.HeldProjDrawLayer = p.heldProj != -1 ? Main.projectile[p.heldProj].drawLayer : -1;
+		r.LeinforsHair = (byte)(p.leinforsHair ? 1 : 0);
 		// Version 13 (plan 69, 7e2).
 		r.SkinVariant = p.skinVariant; r.Hair = p.hair; r.HairDye = p.hairDye; r.SkinDyePacked = p.skinDyePacked;
 		r.Legs = p.legs; r.Handon = p.handon; r.Handoff = p.handoff; r.Face = p.face; r.FaceHead = p.faceHead;
