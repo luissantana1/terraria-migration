@@ -79,7 +79,7 @@ fn sprite(tex: trs_render::TextureId, k: usize, a: f32, shader: ShaderId) -> Spr
         flip_y: false,
         blend: Blend::Alpha,
         shader,
-        params: [a, 0.0, 0.0, 0.0],
+        params: [a, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
     }
 }
 

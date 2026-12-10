@@ -52,8 +52,10 @@ pub struct Sprite {
     /// The pixel-shader pass the quad is drawn with (plan 69, 7g1 d); [`ShaderId::NONE`] is the plain sprite pipeline.
     pub shader: ShaderId,
     /// The pass's parameters, read by the pass only: `HorizonClouds` reads `params[0]`, the alpha that vanilla's second
-    /// sampler gives at (0.5, 0.5) (`plan 69, "7g1 c status"`). Zero for the plain path.
-    pub params: [f32; 4],
+    /// sampler gives at (0.5, 0.5) (`plan 69, "7g1 c status"`). The TileShader passes 28-39 read `params[0..6]`: the
+    /// settings `leafMinHue`, `leafMaxHue`, `leafMinSat`, `leafMaxSat` (0-3), `leafHueTestOffset` (4) and
+    /// `invertSpecialGroupResult` (5, 1.0 or 0.0), in that order (plan 69, 7g2 d). Zero for the plain path.
+    pub params: [f32; 8],
 }
 
 /// A sprite's blend mode, as vanilla's `BlendState`s. Each mode is one pipeline in the Vulkan backend.
@@ -91,7 +93,7 @@ impl Sprite {
             flip_y: false,
             blend: Blend::Alpha,
             shader: ShaderId::NONE,
-            params: [0.0; 4],
+            params: [0.0; 8],
         }
     }
 }

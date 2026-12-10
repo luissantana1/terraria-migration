@@ -1189,7 +1189,7 @@ pub(crate) fn sprite(
         flip_y: false,
         blend: Blend::Alpha,
         shader: trs_render::ShaderId::NONE,
-        params: [0.0; 4],
+        params: [0.0; 8],
     }
 }
 

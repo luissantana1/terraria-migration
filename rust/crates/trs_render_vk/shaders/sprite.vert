@@ -13,6 +13,7 @@ layout(location = 6) in vec4 color_br;
 layout(location = 7) in vec4 flags;       // y, z: 1 when the texture is mirrored in x, in y (SpriteEffects)
 layout(location = 8) in vec4 xform;       // cos, sin of the rotation; origin in destination pixels
 layout(location = 9) in vec4 params;      // the sprite's pixel-shader parameters (plan 69, 7g1 d); the plain pass ignores them
+layout(location = 10) in vec4 params_b;   // parameters 4-7 (plan 69, 7g2 d): the TileShader settings c4 and c5
 
 layout(push_constant) uniform Push {
     vec2 viewport;                        // drawable size in pixels
@@ -22,6 +23,7 @@ layout(push_constant) uniform Push {
 layout(location = 0) out vec2 v_uv;
 layout(location = 1) out vec4 v_color;
 layout(location = 2) out vec4 v_params;
+layout(location = 3) out vec4 v_params_b;
 
 void main() {
     // The corner relative to the origin, turned by the rotation (clockwise on screen, y down). With no rotation and
@@ -39,4 +41,5 @@ void main() {
     vec4 bottom = corner.x < 0.5 ? color_bl : color_br;
     v_color = corner.y < 0.5 ? top : bottom;
     v_params = params;
+    v_params_b = params_b;
 }

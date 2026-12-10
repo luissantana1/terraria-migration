@@ -5243,6 +5243,30 @@ is a difference from vanilla. No user decision is needed for 7g2, and no new cli
 - **Not a comparison yet:** slice b has no port maths for the passes, so it cannot show a port mismatch; the GPU comparison
   against this reference is slice c. The reference is the only side here, and it is the disassembly's own operations.
 
+## 7g2 d status (2026-12-10): the sprite parameters, the pass ids, and the 44 pass shaders built (order changed: d before c1-c3)
+
+**Order change (recorded here):** the table's order was c1, c2, c3, then d. The GPU checks of c need the renderer's pipelines
+for their passes and, for family B, the six settings in the sprite's parameters, so d goes first. Nothing changes in what each
+slice checks.
+
+- **The generator (c, the GLSL):** `tools/gen-tile-shader-glsl.py` writes all 44 passes (0-43) to
+  `rust/crates/trs_render_vk/shaders/tile/pNN.frag`, from the same disassembly (`ops`: mov, mul, add, mad, min, max, abs, frc,
+  rcp, cmp, texld from s0). The settings come from the sprite's parameters: c0-c3 in `v_params.xyzw` (location 2), c4-c5 in
+  `v_params_b.xy` (location 3); a shader declares an input only when it reads it. The paint stage: v0 is white, the output is
+  clamped and rounded to 8 bits, then the sprite's tint multiplies it (`sprite.frag`'s order). Generated, not edited.
+- **Parameters:** `Sprite.params` is `[f32; 8]` (13 literal sites and the tests widened from 4); the instance is 160 bytes
+  (`sprite.vert` locations 9 and 10; the layout test checks 160 and the new attribute). `HorizonClouds` still reads `params[0]`.
+- **Pass ids:** `trs_render::shaders`: `ShaderId::tile(i)` = `ShaderId(2 + i)` for passes 0-43 (`TILE_PASS_NAMES`, `tile_pass_NN`),
+  after `HorizonClouds` (id 1). The registry's next id for a mod is 46. `trs_render_vk`'s `pass_code()` builds all 45 pipelines
+  (HorizonClouds and the 44); `build.rs` compiles `shaders/tile/` with naga and writes the pass list.
+- **Gates:** `TRS_SHADER_ASM=$HOME/.cache/xnb-shaders/work-7g1b/PixelShader.asm TRS_REQUIRE_GPU=1 cargo test --release -p trs_render -p trs_render_vk -- --nocapture`:
+  every target passes (trs_render 5, trs_render_vk 5, layout 1, smoke 9, horizon_gpu 1 with the same numbers as 7g1 d:
+  `sprites 20, pixels 3840, exact 2931, within one 8-bit step 909, beyond one step 0, worst step 1: PASS`; the controls caught).
+  Flag-off `world_snapshot` (The_Dope_Base, 2145,274 960x540 1 12:00) `cmp`-equal to `reports/tmp-7c/ws/base.png`.
+  `cargo build --release -p trs_client -p trs_present -p trs_world`: clean.
+- **Not yet:** no tile pass has a device check (c1-c3 are next), and no world sprite uses a tile pass (e). The 44 pipelines
+  exist, and nothing selects them.
+
 ## 7g1 c status (2026-12-10): the check harness, `HorizonClouds` PASS on the CPU reference
 
 **Decision: the CPU route, not a headless capture.** Tried and read first: vanilla's `HorizonClouds` draws through
