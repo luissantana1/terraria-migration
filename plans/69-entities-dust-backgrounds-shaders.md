@@ -5042,7 +5042,7 @@ checks are most of it. `Graphics/Light` (5,452 lines) is the lighting engine, al
 |---|---|---|---|---|
 | 7g1 | **Tooling and the shader path.** Extract and disassemble `ScreenShader` and `TileShader` as `PixelShader` was (pass counts, constants); the check harness: for each pass, the port's GLSL on the GPU against a reference on the same input image (a CPU interpreter of the ps_2_0 disassembly, or vanilla's effect run headless if the probe can capture it — decide by trying); the renderer side: a sprite carries a shader id and parameters, a pipeline per pass, built with `naga` (§6.1); a **shader registry mods can add to** (§10). First pass: `HorizonClouds` | ~0.3k | 1.5-2k | `HorizonClouds` GPU = reference within a tolerance written into the plan; validation clean | **Status (2026-12-10): closed. Slices a1-e committed (56a48a2, 83b1b27, fc87cb0, 299be17, b9f013f, 468b6b5); the gates are in "7g1 status".**
 | 7g2 | **Tile shader.** `TileShader`'s passes (paint, coatings and the other tile/wall effects) wired into the world layers (plan 67's draw selection reads them) | small C# | ~1k | per pass GPU = reference; flag-off world snapshot unchanged, flag-on snapshot of painted tiles equal to a vanilla capture |
-| 7g3 | **Dyes (armour shaders).** The 120 armour dye items (68 direct + 13 calls of `LoadBasicColorDye`; the plan's earlier 67 was wrong) over their 40 `PixelShader` passes, and the 12 hair items; applied where vanilla binds them (NPC, projectile, player, dust draws: the `entity_shader` input of 7c-7e) | ~0.6k C# | ~1.5-2k | per pass GPU = reference; the sweeps' dyed states (new probe states) PASS | **Status (2026-12-10): slices table written (7fb6aee); a done (54d3000, 6f06bd5); b blocked (f371166) on the PixelShader constant-table map; c-i wait on b. Handoff: "Handoff (after 7g3)".**
+| 7g3 | **Dyes (armour shaders).** The 120 armour dye items (68 direct + 13 calls of `LoadBasicColorDye`; the plan's earlier 67 was wrong) over their 40 `PixelShader` passes, and the 12 hair items; applied where vanilla binds them (NPC, projectile, player, dust draws: the `entity_shader` input of 7c-7e) | ~0.6k C# | ~1.5-2k | per pass GPU = reference; the sweeps' dyed states (new probe states) PASS | **Status (2026-12-10, close-out): a, b, c, d (device PASS), e, f (player dyes behind TRS_DYES=1; mount dyes blocked on a snapshot bump), h (legacy hair CPU delegates, behind TRS_DYES=1; 1980/1985 stand-ins) done; g not done (snapshot bump 34 and the dust Apply(null) decision are the user's). See "7g3 status" and "Handoff (after 7g3)".**
 | 7g4 | **Misc shaders and vertex strips.** `MiscShaderData` (22), `VertexStrip`, the eight drawers, `FinalFractalHelper`; the projectile and NPC types waiting on them | ~1.3k | ~1.5-2k | per pass GPU = reference; the waiting projectile/NPC types PASS in their sweeps |
 | 7g5 | **Screen shaders, scene filters and sky passes.** `ScreenShaderData` (20), `Filters.Scene` (25), the shader passes of 7f's skies; the Moon Lord, pillars, 548, 636, 657, 681 | ~1.5k | ~2k | per pass GPU = reference; the waiting NPC types PASS; filtered screen captures equal vanilla's within the tolerance |
 | 7g6 | **Per-frame lights.** The 332 `AddLight` sites: find which already reach the client (the deferred effects of plan 63, the dust layer, the draw-time calls of 7d), wire the rest from the native modules, feed them into the light map | (332 sites) | ~0.5-1k | the `AddLight` call list per matched state recorded from vanilla and compared; plan 68's `light_compare` with the lights: 0 differences beyond float noise |
@@ -8330,3 +8330,45 @@ GPU pass (slice c), unchanged.
 5. Flag-off world snapshot: `env -u TRS_PLAYERS -u TRS_DYES world_snapshot ... a7g3gh.png`, `cmp` with `base.png`: identical.
 
 **Not done.** Slice g (above). Slice h: the four unwired delegates; the probe-level hair colour check; no play test or window.
+
+## 7g3 status (2026-12-10, close-out)
+
+| slice | commit(s) | result |
+|---|---|---|
+| table | 7fb6aee | written |
+| a dye table | 54d3000, 6f06bd5 | PASS: 120 armour, 12 hair rows, generated from the probe's DYE_DUMP |
+| b CPU reference, preshader, object map | 65426a9, 57e1853, 0b95938 | PASS: 64 of 64 pixel bodies named (preshaders); TileShader 45 of 45; CPU reference in f64 |
+| c GLSL, 40 passes | 3752807 | PASS (generated, naga-compiled) |
+| d renderer side and device check | 8ee2b04, 1d9eabf, 677cb85 | PASS: device check 40 passes, 20352 pixels in the first run; 0 beyond one step after the f32 texel emulation (1d9eabf); controls caught |
+| e sampler-1 images | ddce350, b22b7dd | PASS: the image dyes (noise, Extra_156) bind sampler 1; device check 0 beyond one step; controls caught |
+| f player wiring | 8e84f96, 418aa78 | PASS for the wired sites behind TRS_DYES=1; checker 1388 PASS baseline, 1399 PASS with 11 dyed states; mount dyes not wired (see below) |
+| g projectiles and dusts | none | NOT DONE: needs the snapshot bump (cLight, cMinion, cGrapple, cPet owner data) and a stand-in decision for dust Apply(null) (see below) |
+| h legacy hair dyes | be7340e | PASS: 11 CPU delegates ported (13 unit tests); 7 wired behind TRS_DYES=1; 1980 and 1985 use the stand-ins below |
+| i close-out | this section | the gates below |
+
+**User decisions and stand-ins (named, not decided here):**
+- Dye 1980 (coins, `LegacyHairShaderData`): the coins in the inventory are not in the snapshot. Stand-in: zero coins (vanilla's first branch).
+- Dye 1985 (disco hair): `Main.DiscoR/G/B` is a client-kept clock (the 7d2b open item). Stand-in: the client's existing disco value (`anim.disco`). No new clock.
+- Sampler 1 for dyes that do not set an image: still open (the 7e decision). Not acted on; the image dyes bind their images as vanilla does.
+- Snapshot version 34 (approval needed): mana (1978), hairDyeColor, shimmer and water style (1983), raw hairColor (1986, 2863), cLight/cMinion/cGrapple and the mount ids (cMount, cMinecart). Needed for g, for the four unwired hair dyes and for the mount dyes.
+- Dust `Apply(null)` (vanilla's dust draw): the geometry uniforms come from the previous draw. A stand-in is needed before a dust dye can be drawn.
+- Team armour 1969 (`player.team`) and reflective armours (`uLightSource`): wired? Team: the port client runs single-player (netMode 0) so the team colour is not read; reflective: unwired (the light sample is not yet a dye input).
+
+**Gates on the final tree (run in this close-out, after h):**
+- NPC: `V1=m1 V2=m2 reports/tmp-7c/bin/check.sh 7g3gh`: `types 697; PASS 685; counts {'PASS': 685, 'DRAW': 0, 'NO_PORT_PATH': 8, 'FRAME': 0, 'THROWS': 4, 'UNSTABLE': 0}`.
+- Projectile: `V1=m1 V2=m2 reports/tmp-7c/bin/proj-check.sh 7g3gh`: `types 1136; PASS 1092; counts {'PASS': 1092, 'DRAW': 0, 'NO_PORT_PATH': 44, 'THROWS': 3, 'UNSTABLE': 0}`.
+- Player baseline (sweep `player-sweep-7e8s4a.log`, record `player-record-7e8s4a.jsonl`, output `check-7g3gh.json`): `states=1388 pass=1388 fail=0`; `snapshot round trip: states=1388 equal=1388`; `body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3`; `head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0`; `"status": "FAIL"` count 0.
+- Player with dyes (label `7g3f1`, run twice as `7g3f1` and `7g3f2`, both sweep logs and records `cmp`-equal): `states=1399 pass=1399 fail=0`; `body states=1399 pass=1378 fail=0 not_comparable=18 no_record=3`; `head states=1399 pass=1399 fail=0 not_comparable=0 no_record=0`; two shader rows not equal (`DrawPlayer_23_MountFront` 180 of 183 and `DrawPlayer_28_ArmOverItem` 10943 of 10945, both in `dyeMount1007`: the mount dye that is not wired); `"status": "FAIL"` count 0.
+- BG: `draw PASS 360 / 360 in scope`; `port states 600 PASS 600 FAIL 0` (`bg-draw-check.sh p21`, which also runs the port check).
+- Flag-off world snapshot (The_Dope_Base, 2145,274 960x540 1 12:00): identical to `reports/tmp-7c/ws/base.png` (`cmp` rc 0).
+- shader_check (PixelShader.asm): `HorizonClouds (object 62): cases 21780, mismatches 0, max abs diff 0e0, tolerance 1e-6: PASS`; three negative controls caught.
+- GPU device checks (dye_gpu, with the noise and Extra_156 images): `dye GPU check: passes 40, sprites 110, pixels 21120, exact 18601, within one 8-bit step 2519, beyond one step 0, worst step 1: PASS`; controls caught (colour altered 17315, alpha forced 20423, block zeroed 17252, noise replaced 1740, sampler-1 image swapped 1872).
+- `TRS_REQUIRE_GPU=1 ... cargo test --release -q -p trs_render -p trs_render_vk -p trs_present -p trs_client -p trs_world`: every target `ok`, 0 failed.
+
+## Handoff (after 7g3, close-out)
+
+- **Done:** the armour dye path (40 passes, GPU-checked against the CPU reference, one 8-bit step), the sampler-1 images, the player dyes behind `TRS_DYES=1` (the SetShaderForData rule), and the 7 legacy hair delegates with their two stand-ins.
+- **Waiting for the user:** (1) approval of the snapshot bump to 34 (mana, hairDyeColor, shimmer, water style, raw hairColor, cLight/cMinion/cGrapple, cMount/cMinecart) for slice g, the 4 unwired hair dyes and the mount dyes; (2) the dust `Apply(null)` stand-in before a dust dye can be drawn; (3) the sampler-1 decision for image-less dyes; (4) confirmation of the two stand-ins (1980 zero coins; 1985 the client's disco value); (5) the six open 7e decisions (untouched).
+- **Flag-on visual differences (announced):** with `TRS_DYES=1`, the mount-dyed quads, wings, back accessories, backpacks, tails, back hair, carpets, stools, shampoo, the long-coat body/coat dyes and the armour glow masks draw plain where vanilla dyes them (no probe state covers them yet). The reflective and team armours draw plain.
+- **Not verified on screen:** no window or play test was run (the user's quiet machine).
+- **Next (after the user's decisions):** the snapshot bump for g and the mount dyes; then the dust stand-in and the dyed probe states for the remaining sites.
