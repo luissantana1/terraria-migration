@@ -260,15 +260,14 @@ mod tests {
         assert_eq!(image_of(&nebula), Some("Images/Misc/noise"));
         assert!(reads_sampler_1(&nebula));
         assert!(matches!(nebula, Dye::Armour(_)), "an image dye with a sampler-1 pass is wired");
-        // 104 is ArmorHallowBoss with Extra_156: its pass does not read sampler 1, the image is simply unused.
+        // 104 is ArmorHallowBoss with Extra_156: its pass reads sampler 1 (7g4 s1: the pass-to-body binding is by pass index; the
+        // earlier body was the next pass's, which read none), so the image is bound and the dye is wired.
         assert_eq!(image_of(&dye_of(104, 26, 0)), Some("Images/Extra_156"));
-        assert!(!reads_sampler_1(&dye_of(104, 26, 0)));
-        // A sampler-1 pass with no image stays unwired (the open decision): the first such dye in the table.
-        let plain = crate::dye_table::ARMOR_DYES.iter().find(|d| d.image.is_none() && dye_pass(d.pass).is_some_and(samples_sampler_1)).expect("a sampler-1 dye with no image");
-        let d = dye_of(plain.index as i32, 26, 0);
-        assert!(matches!(d, Dye::Unwired { why, .. } if why.contains("sampler 1")), "{} is not wired", plain.pass);
-        assert!(dye_pass(plain.pass).is_some_and(samples_sampler_1), "{} reads sampler 1", plain.pass);
-        assert_eq!(image_of(&d), None);
+        assert!(reads_sampler_1(&dye_of(104, 26, 0)));
+        // With the pass-to-body binding by pass index (7g4 s1), every dye pass that reads sampler 1 has a registration with an image:
+        // no dye is left in the "sampler 1 with no image" case (tools/pixel-shader-passes.py, check C8, is the same fact by name).
+        let orphan = crate::dye_table::ARMOR_DYES.iter().find(|d| d.image.is_none() && dye_pass(d.pass).is_some_and(samples_sampler_1));
+        assert!(orphan.is_none(), "{:?} reads sampler 1 without an image", orphan.map(|d| d.pass));
     }
 
     #[test]

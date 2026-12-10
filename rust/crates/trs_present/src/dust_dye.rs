@@ -9,8 +9,8 @@
 //! - `uLightSource` = (0, 0, 0) for a reflective dye (`entity == null`).
 //!
 //! It does NOT set `uDrawPosition`, `uImageSize0`, `uDirection` and `uLegacyArmorSheetSize`: they keep what the last `Apply` with
-//! a `DrawData` left in the shared effect (the previous dyed draw, often a player's). The passes read `uImageSize0` (28 of the 40)
-//! and `uDirection` (ArmorHades); the other two are not read by any pass. That leftover is a draw-order value the port does not
+//! a `DrawData` left in the shared effect (the previous dyed draw, often a player's). The passes read `uImageSize0` (27 of the 40)
+//! and `uDirection` (ArmorTwilight); the other two are not read by any pass. That leftover is a draw-order value the port does not
 //! keep, so [`Residue`] carries it: the client passes the last dyed player quad's values, and [`Residue::stand_in`] (the dust
 //! sheet's size, direction 1) when there was none. The stand-in is a user decision (plan 69, "7g3 close-out status (final)").
 //!
@@ -109,8 +109,8 @@ mod tests {
 
     #[test]
     fn residue_reaches_the_block_of_a_pass_that_reads_it() {
-        // ArmorBrightnessColored reads uImageSize0: two residues give two blocks.
-        let hades = crate::dye_table::ARMOR_DYES.iter().find(|d| d.pass == "ArmorBrightnessColored").unwrap().index as u32;
+        // ArmorAcid reads uImageSize0 (27 of the 40 passes do): two residues give two blocks.
+        let hades = crate::dye_table::ARMOR_DYES.iter().find(|d| d.pass == "ArmorAcid").unwrap().index as u32;
         let a = dust_dye(hades, 1.0, &Residue { size: [40.0, 56.0], direction: 1.0 }, &|_| true);
         let b = dust_dye(hades, 1.0, &Residue { size: [48.0, 56.0], direction: -1.0 }, &|_| true);
         let (DustDye::Drawn(_, x, _), DustDye::Drawn(_, y, _)) = (a, b) else { panic!("wired") };

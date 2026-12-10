@@ -1,0 +1,1521 @@
+{
+ "caller_images": {
+  "LensFlare": {
+   "1": "caller: Main.HorizonHelper.SunVisibilityPixelTexture (NextHorizonRenderer.cs 383)"
+  },
+  "LitNature": {
+   "1": "caller: Main.HorizonHelper.SunVisibilityPixelTexture (NextNatureRenderer.cs 131)"
+  }
+ },
+ "checks": [
+  "C1",
+  "C2",
+  "C3",
+  "C4",
+  "C5",
+  "C6",
+  "C7",
+  "C8"
+ ],
+ "duplicate_names": [
+  "ArmorPlaid"
+ ],
+ "dye_images_check": {
+  "dye_passes_reading_s1": [
+   "ArmorFog",
+   "ArmorGel",
+   "ArmorHallowBoss",
+   "ArmorNebula",
+   "ArmorPhase",
+   "ArmorShiftingPearlsands",
+   "ArmorShiftingSands",
+   "ArmorStardust",
+   "ArmorTwilight",
+   "ArmorVortex"
+  ],
+  "dye_passes_with_image": {
+   "ArmorFog": 1,
+   "ArmorGel": 4,
+   "ArmorHallowBoss": 1,
+   "ArmorNebula": 1,
+   "ArmorPhase": 1,
+   "ArmorShiftingPearlsands": 1,
+   "ArmorShiftingSands": 1,
+   "ArmorStardust": 1,
+   "ArmorTwilight": 2,
+   "ArmorVortex": 1
+  }
+ },
+ "effect": "PixelShader",
+ "misc_pass_count": 16,
+ "misc_pass_names": [
+  "Aurora",
+  "FinalFractalVertex",
+  "ForceField",
+  "HallowBoss",
+  "HorizonClouds",
+  "LensFlare",
+  "LitNature",
+  "MagicMissile",
+  "MaskedFade",
+  "MouseItem",
+  "QueenSlime",
+  "RainbowTownSlime",
+  "StormLightning",
+  "TitaniumStorm",
+  "WaterDistortionObject",
+  "WaterProcessor"
+ ],
+ "misc_registrations": {
+  "Aurora": {
+   "effect": "PixelShader",
+   "has_vs": true,
+   "images": {
+    "0": 286,
+    "1": 287
+   },
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "Aurora",
+   "pass": "Aurora",
+   "pass_index": 60,
+   "projection_matrix": true,
+   "ps_samplers": [
+    0,
+    1
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "EmpressBlade": {
+   "effect": "PixelShader",
+   "has_vs": true,
+   "images": {
+    "0": 209,
+    "1": 210
+   },
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "EmpressBlade",
+   "pass": "FinalFractalVertex",
+   "pass_index": 55,
+   "projection_matrix": true,
+   "ps_samplers": [
+    0,
+    1
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "FinalFractal": {
+   "effect": "PixelShader",
+   "has_vs": true,
+   "images": {
+    "0": 195,
+    "1": 197
+   },
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "FinalFractal",
+   "pass": "FinalFractalVertex",
+   "pass_index": 55,
+   "projection_matrix": true,
+   "ps_samplers": [
+    0,
+    1
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "FlameLash": {
+   "effect": "PixelShader",
+   "has_vs": true,
+   "images": {
+    "0": 191,
+    "1": 189,
+    "2": 190
+   },
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "FlameLash",
+   "pass": "MagicMissile",
+   "pass_index": 53,
+   "projection_matrix": true,
+   "ps_samplers": [
+    0,
+    1,
+    2
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "ForceField": {
+   "effect": "PixelShader",
+   "has_vs": false,
+   "images": {},
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "ForceField",
+   "pass": "ForceField",
+   "pass_index": 47,
+   "projection_matrix": false,
+   "ps_samplers": [
+    0
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "HallowBoss": {
+   "effect": "PixelShader",
+   "has_vs": false,
+   "images": {
+    "1": 156
+   },
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "HallowBoss",
+   "pass": "HallowBoss",
+   "pass_index": 50,
+   "projection_matrix": false,
+   "ps_samplers": [
+    0,
+    1
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "HorizonClouds": {
+   "effect": "PixelShader",
+   "has_vs": true,
+   "images": {},
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "HorizonClouds",
+   "pass": "HorizonClouds",
+   "pass_index": 58,
+   "projection_matrix": false,
+   "ps_samplers": [
+    0
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "LensFlare": {
+   "effect": "PixelShader",
+   "has_vs": false,
+   "images": {},
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "LensFlare",
+   "pass": "LensFlare",
+   "pass_index": 62,
+   "projection_matrix": false,
+   "ps_samplers": [
+    0,
+    1
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "LightDisc": {
+   "effect": "PixelShader",
+   "has_vs": true,
+   "images": {
+    "0": 195,
+    "1": 195,
+    "2": 252
+   },
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "LightDisc",
+   "pass": "MagicMissile",
+   "pass_index": 53,
+   "projection_matrix": true,
+   "ps_samplers": [
+    0,
+    1,
+    2
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "LitNature": {
+   "effect": "PixelShader",
+   "has_vs": true,
+   "images": {},
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "LitNature",
+   "pass": "LitNature",
+   "pass_index": 59,
+   "projection_matrix": false,
+   "ps_samplers": [
+    0,
+    1
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "MagicMissile": {
+   "effect": "PixelShader",
+   "has_vs": true,
+   "images": {
+    "0": 192,
+    "1": 194,
+    "2": 193
+   },
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "MagicMissile",
+   "pass": "MagicMissile",
+   "pass_index": 53,
+   "projection_matrix": true,
+   "ps_samplers": [
+    0,
+    1,
+    2
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "MaskedFade": {
+   "effect": "PixelShader",
+   "has_vs": false,
+   "images": {
+    "1": 216
+   },
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "MaskedFade",
+   "pass": "MaskedFade",
+   "pass_index": 56,
+   "projection_matrix": false,
+   "ps_samplers": [
+    0,
+    1
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "MouseItem": {
+   "effect": "PixelShader",
+   "has_vs": false,
+   "images": {},
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "MouseItem",
+   "pass": "MouseItem",
+   "pass_index": 63,
+   "projection_matrix": false,
+   "ps_samplers": [
+    0
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "QueenSlime": {
+   "effect": "PixelShader",
+   "has_vs": false,
+   "images": {
+    "1": 180,
+    "2": 179
+   },
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "QueenSlime",
+   "pass": "QueenSlime",
+   "pass_index": 52,
+   "projection_matrix": false,
+   "ps_samplers": [
+    0,
+    1,
+    2
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "RainbowRod": {
+   "effect": "PixelShader",
+   "has_vs": true,
+   "images": {
+    "0": 195,
+    "1": 197,
+    "2": 196
+   },
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "RainbowRod",
+   "pass": "MagicMissile",
+   "pass_index": 53,
+   "projection_matrix": true,
+   "ps_samplers": [
+    0,
+    1,
+    2
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "RainbowTownSlime": {
+   "effect": "PixelShader",
+   "has_vs": false,
+   "images": {},
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "RainbowTownSlime",
+   "pass": "RainbowTownSlime",
+   "pass_index": 57,
+   "projection_matrix": false,
+   "ps_samplers": [
+    0
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "StardewValleyFade": {
+   "effect": "PixelShader",
+   "has_vs": false,
+   "images": {
+    "1": 248
+   },
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "StardewValleyFade",
+   "pass": "MaskedFade",
+   "pass_index": 56,
+   "projection_matrix": false,
+   "ps_samplers": [
+    0,
+    1
+   ],
+   "sampler_state": "SamplerState.LinearClamp",
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "StormLightning": {
+   "effect": "PixelShader",
+   "has_vs": true,
+   "images": {
+    "0": 288
+   },
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "StormLightning",
+   "pass": "StormLightning",
+   "pass_index": 61,
+   "projection_matrix": true,
+   "ps_samplers": [
+    0
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "TitaniumStorm": {
+   "effect": "PixelShader",
+   "has_vs": false,
+   "images": {
+    "1": 156
+   },
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "TitaniumStorm",
+   "pass": "TitaniumStorm",
+   "pass_index": 51,
+   "projection_matrix": false,
+   "ps_samplers": [
+    0,
+    1
+   ],
+   "sampler_state": null,
+   "source": "GameContent/PlayerTitaniumStormBuffTextureContent.cs"
+  },
+  "WaterDebugDraw": {
+   "effect": "ScreenShader",
+   "images": {},
+   "key": "WaterDebugDraw",
+   "pass": "WaterDebugDraw",
+   "projection_matrix": false,
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "WaterDistortionObject": {
+   "effect": "PixelShader",
+   "has_vs": false,
+   "images": {},
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "WaterDistortionObject",
+   "pass": "WaterDistortionObject",
+   "pass_index": 49,
+   "projection_matrix": false,
+   "ps_samplers": [],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  },
+  "WaterProcessor": {
+   "effect": "PixelShader",
+   "has_vs": false,
+   "images": {},
+   "images_missing_for_body": [],
+   "images_unread_by_body": [],
+   "key": "WaterProcessor",
+   "pass": "WaterProcessor",
+   "pass_index": 48,
+   "projection_matrix": false,
+   "ps_samplers": [
+    0
+   ],
+   "sampler_state": null,
+   "source": "Initializers/DyeInitializer.cs"
+  }
+ },
+ "negative_controls": {
+  "old_rule_header_equals_object_id": "caught (C8 under the old rule: C8: UseImage dye pass(es) whose body reads no s1: ['ArmorGel', 'ArmorHallowBoss', 'ArmorPhase', 'ArmorStardust', 'ArmorTwilight']; old rule: vs headers [53, 55, 58, 59, 60, 61] but the ps ids with a vs are [55, 58, 62, 64, 66, 68]; ArmorMartian id 3 -> header 3 has no (0, 2, 3, 0.5))",
+  "shift_pass_index_by_one": "caught (C2: records with a vs [54, 56, 59, 60, 61, 62] vs states with a vs [53, 55, 58, 59, 60, 61])",
+  "wrong_vs_id": "caught (C3: pass 53 vs id)"
+ },
+ "passes": [
+  {
+   "first_of_name": true,
+   "index": 0,
+   "name": "Default",
+   "ps_bytes": 224,
+   "ps_header": [
+    0,
+    0
+   ],
+   "ps_object_id": 1,
+   "ps_offset": 102088,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 1,
+   "name": "ColorOnly",
+   "ps_bytes": 224,
+   "ps_header": [
+    1,
+    0
+   ],
+   "ps_object_id": 2,
+   "ps_offset": 101840,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 2,
+   "name": "ArmorMartian",
+   "ps_bytes": 508,
+   "ps_header": [
+    2,
+    0
+   ],
+   "ps_object_id": 3,
+   "ps_offset": 101308,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 3,
+   "name": "ArmorColored",
+   "ps_bytes": 1432,
+   "ps_header": [
+    3,
+    0
+   ],
+   "ps_object_id": 4,
+   "ps_offset": 99852,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 4,
+   "name": "ArmorColoredAndBlack",
+   "ps_bytes": 1480,
+   "ps_header": [
+    4,
+    0
+   ],
+   "ps_object_id": 5,
+   "ps_offset": 98348,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 5,
+   "name": "ArmorColoredAndSilverTrim",
+   "ps_bytes": 1208,
+   "ps_header": [
+    5,
+    0
+   ],
+   "ps_object_id": 6,
+   "ps_offset": 97116,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 6,
+   "name": "ArmorSilverTrim",
+   "ps_bytes": 1164,
+   "ps_header": [
+    6,
+    0
+   ],
+   "ps_object_id": 7,
+   "ps_offset": 95928,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 7,
+   "name": "ArmorBrightnessColored",
+   "ps_bytes": 388,
+   "ps_header": [
+    7,
+    0
+   ],
+   "ps_object_id": 8,
+   "ps_offset": 95516,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 8,
+   "name": "ArmorColoredGradient",
+   "ps_bytes": 1904,
+   "ps_header": [
+    8,
+    0
+   ],
+   "ps_object_id": 9,
+   "ps_offset": 93588,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 9,
+   "name": "ArmorColoredAndBlackGradient",
+   "ps_bytes": 1952,
+   "ps_header": [
+    9,
+    0
+   ],
+   "ps_object_id": 10,
+   "ps_offset": 91612,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 10,
+   "name": "ArmorBrightnessGradient",
+   "ps_bytes": 1116,
+   "ps_header": [
+    10,
+    0
+   ],
+   "ps_object_id": 11,
+   "ps_offset": 90472,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 11,
+   "name": "ArmorColoredRainbow",
+   "ps_bytes": 1708,
+   "ps_header": [
+    11,
+    0
+   ],
+   "ps_object_id": 12,
+   "ps_offset": 88740,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 12,
+   "name": "ArmorBrightnessRainbow",
+   "ps_bytes": 960,
+   "ps_header": [
+    12,
+    0
+   ],
+   "ps_object_id": 13,
+   "ps_offset": 87756,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 13,
+   "name": "ArmorLivingRainbow",
+   "ps_bytes": 1280,
+   "ps_header": [
+    13,
+    0
+   ],
+   "ps_object_id": 14,
+   "ps_offset": 86452,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 14,
+   "name": "ArmorInvert",
+   "ps_bytes": 292,
+   "ps_header": [
+    14,
+    0
+   ],
+   "ps_object_id": 15,
+   "ps_offset": 86136,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 15,
+   "name": "ArmorLivingOcean",
+   "ps_bytes": 1388,
+   "ps_header": [
+    15,
+    0
+   ],
+   "ps_object_id": 16,
+   "ps_offset": 84724,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 16,
+   "name": "ArmorLivingFlame",
+   "ps_bytes": 1272,
+   "ps_header": [
+    16,
+    0
+   ],
+   "ps_object_id": 17,
+   "ps_offset": 83428,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 17,
+   "name": "ArmorWisp",
+   "ps_bytes": 1232,
+   "ps_header": [
+    17,
+    0
+   ],
+   "ps_object_id": 18,
+   "ps_offset": 82172,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 18,
+   "name": "ArmorHighContrastGlow",
+   "ps_bytes": 1640,
+   "ps_header": [
+    18,
+    0
+   ],
+   "ps_object_id": 19,
+   "ps_offset": 80508,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 19,
+   "name": "ArmorPlaid",
+   "ps_bytes": 1364,
+   "ps_header": [
+    19,
+    0
+   ],
+   "ps_object_id": 20,
+   "ps_offset": 79120,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 20,
+   "name": "ArmorDev",
+   "ps_bytes": 1440,
+   "ps_header": [
+    20,
+    0
+   ],
+   "ps_object_id": 21,
+   "ps_offset": 77656,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": false,
+   "index": 21,
+   "name": "ArmorPlaid",
+   "ps_bytes": 1364,
+   "ps_header": [
+    21,
+    0
+   ],
+   "ps_object_id": 22,
+   "ps_offset": 76268,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 22,
+   "name": "ArmorReflectiveColor",
+   "ps_bytes": 1496,
+   "ps_header": [
+    22,
+    0
+   ],
+   "ps_object_id": 23,
+   "ps_offset": 74748,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 23,
+   "name": "ArmorBasicColor",
+   "ps_bytes": 364,
+   "ps_header": [
+    23,
+    0
+   ],
+   "ps_object_id": 24,
+   "ps_offset": 74360,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 24,
+   "name": "ArmorHades",
+   "ps_bytes": 3124,
+   "ps_header": [
+    24,
+    0
+   ],
+   "ps_object_id": 25,
+   "ps_offset": 71212,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 25,
+   "name": "ArmorTwilight",
+   "ps_bytes": 2024,
+   "ps_header": [
+    25,
+    0
+   ],
+   "ps_object_id": 26,
+   "ps_offset": 69164,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 26,
+   "name": "ArmorAcid",
+   "ps_bytes": 1596,
+   "ps_header": [
+    26,
+    0
+   ],
+   "ps_object_id": 27,
+   "ps_offset": 67544,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 27,
+   "name": "ArmorMushroom",
+   "ps_bytes": 648,
+   "ps_header": [
+    27,
+    0
+   ],
+   "ps_object_id": 28,
+   "ps_offset": 66872,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 28,
+   "name": "ArmorPhase",
+   "ps_bytes": 3216,
+   "ps_header": [
+    28,
+    0
+   ],
+   "ps_object_id": 29,
+   "ps_offset": 63632,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 29,
+   "name": "ArmorReflective",
+   "ps_bytes": 1404,
+   "ps_header": [
+    29,
+    0
+   ],
+   "ps_object_id": 30,
+   "ps_offset": 62204,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 30,
+   "name": "ArmorSolar",
+   "ps_bytes": 2568,
+   "ps_header": [
+    30,
+    0
+   ],
+   "ps_object_id": 31,
+   "ps_offset": 59612,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 31,
+   "name": "ArmorNebula",
+   "ps_bytes": 1564,
+   "ps_header": [
+    31,
+    0
+   ],
+   "ps_object_id": 32,
+   "ps_offset": 58024,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 32,
+   "name": "ArmorVortex",
+   "ps_bytes": 2020,
+   "ps_header": [
+    32,
+    0
+   ],
+   "ps_object_id": 33,
+   "ps_offset": 55980,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 33,
+   "name": "ArmorStardust",
+   "ps_bytes": 1688,
+   "ps_header": [
+    33,
+    0
+   ],
+   "ps_object_id": 34,
+   "ps_offset": 54268,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 34,
+   "name": "ArmorVoid",
+   "ps_bytes": 1344,
+   "ps_header": [
+    34,
+    0
+   ],
+   "ps_object_id": 35,
+   "ps_offset": 52900,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 35,
+   "name": "ArmorShiftingSands",
+   "ps_bytes": 2060,
+   "ps_header": [
+    35,
+    0
+   ],
+   "ps_object_id": 36,
+   "ps_offset": 50816,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 36,
+   "name": "ArmorShiftingPearlsands",
+   "ps_bytes": 2336,
+   "ps_header": [
+    36,
+    0
+   ],
+   "ps_object_id": 37,
+   "ps_offset": 48456,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 37,
+   "name": "ArmorFog",
+   "ps_bytes": 2136,
+   "ps_header": [
+    37,
+    0
+   ],
+   "ps_object_id": 38,
+   "ps_offset": 46296,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 38,
+   "name": "ArmorHallowBoss",
+   "ps_bytes": 896,
+   "ps_header": [
+    38,
+    0
+   ],
+   "ps_object_id": 39,
+   "ps_offset": 45376,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 39,
+   "name": "ArmorMirage",
+   "ps_bytes": 1380,
+   "ps_header": [
+    39,
+    0
+   ],
+   "ps_object_id": 40,
+   "ps_offset": 43972,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 40,
+   "name": "ArmorMidnightRainbow",
+   "ps_bytes": 1968,
+   "ps_header": [
+    40,
+    0
+   ],
+   "ps_object_id": 41,
+   "ps_offset": 41980,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 41,
+   "name": "ArmorColoredAndSilverTrimGradient",
+   "ps_bytes": 1828,
+   "ps_header": [
+    41,
+    0
+   ],
+   "ps_object_id": 42,
+   "ps_offset": 40128,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 42,
+   "name": "ArmorPolarized",
+   "ps_bytes": 408,
+   "ps_header": [
+    42,
+    0
+   ],
+   "ps_object_id": 43,
+   "ps_offset": 39696,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 43,
+   "name": "ArmorGel",
+   "ps_bytes": 3896,
+   "ps_header": [
+    43,
+    0
+   ],
+   "ps_object_id": 44,
+   "ps_offset": 35776,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 44,
+   "name": "ArmorFlow",
+   "ps_bytes": 1020,
+   "ps_header": [
+    44,
+    0
+   ],
+   "ps_object_id": 45,
+   "ps_offset": 34732,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 45,
+   "name": "ArmorForceField",
+   "ps_bytes": 1692,
+   "ps_header": [
+    45,
+    0
+   ],
+   "ps_object_id": 46,
+   "ps_offset": 33016,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 46,
+   "name": "ArmorLoki",
+   "ps_bytes": 3004,
+   "ps_header": [
+    46,
+    0
+   ],
+   "ps_object_id": 47,
+   "ps_offset": 29988,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 47,
+   "name": "ForceField",
+   "ps_bytes": 2036,
+   "ps_header": [
+    47,
+    0
+   ],
+   "ps_object_id": 48,
+   "ps_offset": 27928,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 48,
+   "name": "WaterProcessor",
+   "ps_bytes": 1492,
+   "ps_header": [
+    48,
+    0
+   ],
+   "ps_object_id": 49,
+   "ps_offset": 26412,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 49,
+   "name": "WaterDistortionObject",
+   "ps_bytes": 636,
+   "ps_header": [
+    49,
+    0
+   ],
+   "ps_object_id": 50,
+   "ps_offset": 25752,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 50,
+   "name": "HallowBoss",
+   "ps_bytes": 468,
+   "ps_header": [
+    50,
+    0
+   ],
+   "ps_object_id": 51,
+   "ps_offset": 25260,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 51,
+   "name": "TitaniumStorm",
+   "ps_bytes": 1096,
+   "ps_header": [
+    51,
+    0
+   ],
+   "ps_object_id": 52,
+   "ps_offset": 24140,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 52,
+   "name": "QueenSlime",
+   "ps_bytes": 2396,
+   "ps_header": [
+    52,
+    0
+   ],
+   "ps_object_id": 53,
+   "ps_offset": 21720,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 53,
+   "name": "MagicMissile",
+   "ps_bytes": 976,
+   "ps_header": [
+    53,
+    1
+   ],
+   "ps_object_id": 55,
+   "ps_offset": 20356,
+   "vs_bytes": 340,
+   "vs_header": [
+    53,
+    0
+   ],
+   "vs_object_id": 54,
+   "vs_offset": 21356
+  },
+  {
+   "first_of_name": true,
+   "index": 54,
+   "name": "FinalFractal",
+   "ps_bytes": 1528,
+   "ps_header": [
+    54,
+    0
+   ],
+   "ps_object_id": 56,
+   "ps_offset": 18804,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 55,
+   "name": "FinalFractalVertex",
+   "ps_bytes": 956,
+   "ps_header": [
+    55,
+    1
+   ],
+   "ps_object_id": 58,
+   "ps_offset": 17460,
+   "vs_bytes": 340,
+   "vs_header": [
+    55,
+    0
+   ],
+   "vs_object_id": 57,
+   "vs_offset": 18440
+  },
+  {
+   "first_of_name": true,
+   "index": 56,
+   "name": "MaskedFade",
+   "ps_bytes": 448,
+   "ps_header": [
+    56,
+    0
+   ],
+   "ps_object_id": 59,
+   "ps_offset": 16988,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 57,
+   "name": "RainbowTownSlime",
+   "ps_bytes": 1444,
+   "ps_header": [
+    57,
+    0
+   ],
+   "ps_object_id": 60,
+   "ps_offset": 15520,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 58,
+   "name": "HorizonClouds",
+   "ps_bytes": 1444,
+   "ps_header": [
+    58,
+    1
+   ],
+   "ps_object_id": 62,
+   "ps_offset": 13676,
+   "vs_bytes": 352,
+   "vs_header": [
+    58,
+    0
+   ],
+   "vs_object_id": 61,
+   "vs_offset": 15144
+  },
+  {
+   "first_of_name": true,
+   "index": 59,
+   "name": "LitNature",
+   "ps_bytes": 2756,
+   "ps_header": [
+    59,
+    1
+   ],
+   "ps_object_id": 64,
+   "ps_offset": 10520,
+   "vs_bytes": 352,
+   "vs_header": [
+    59,
+    0
+   ],
+   "vs_object_id": 63,
+   "vs_offset": 13300
+  },
+  {
+   "first_of_name": true,
+   "index": 60,
+   "name": "Aurora",
+   "ps_bytes": 1700,
+   "ps_header": [
+    60,
+    1
+   ],
+   "ps_object_id": 66,
+   "ps_offset": 8432,
+   "vs_bytes": 340,
+   "vs_header": [
+    60,
+    0
+   ],
+   "vs_object_id": 65,
+   "vs_offset": 10156
+  },
+  {
+   "first_of_name": true,
+   "index": 61,
+   "name": "StormLightning",
+   "ps_bytes": 804,
+   "ps_header": [
+    61,
+    1
+   ],
+   "ps_object_id": 68,
+   "ps_offset": 7240,
+   "vs_bytes": 340,
+   "vs_header": [
+    61,
+    0
+   ],
+   "vs_object_id": 67,
+   "vs_offset": 8068
+  },
+  {
+   "first_of_name": true,
+   "index": 62,
+   "name": "LensFlare",
+   "ps_bytes": 348,
+   "ps_header": [
+    62,
+    0
+   ],
+   "ps_object_id": 69,
+   "ps_offset": 6868,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  },
+  {
+   "first_of_name": true,
+   "index": 63,
+   "name": "MouseItem",
+   "ps_bytes": 372,
+   "ps_header": [
+    63,
+    0
+   ],
+   "ps_object_id": 70,
+   "ps_offset": 6472,
+   "vs_bytes": null,
+   "vs_header": null,
+   "vs_object_id": null,
+   "vs_offset": null
+  }
+ ],
+ "rule": "pass index N = the record's N = the `pass N` of the disassembly headers; the ps body is header (N, 1 if the pass has a vs else 0), the vs body (N, 0); the object id (technique state value) is 70 - the record's position; NOT header = object id"
+}

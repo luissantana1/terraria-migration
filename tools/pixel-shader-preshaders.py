@@ -327,13 +327,22 @@ def match_blobs(headers, by_size):
 
 
 def pass_names(asm):
+    """{name: (ps object id, vs object id or None, pass index)} of the FIRST pass of each name (the EffectPassCollection
+    indexer returns the first), and the list of (name, pass index, ps id, vs id) of every pass in technique order.
+
+    The `pass N` of the disassembly headers (and `row["pass"]` below) is the PASS INDEX, not an object id: see
+    tools/pixel-shader-passes.py (7g4 s1), which found that 7g3's dye rows used the object id as the header (off by one
+    for every dye pass)."""
     m = {}
-    for name, body in re.findall(r"\n\s+pass (\w+)\n\s+\{\n(.*?)\n\s+\}", asm, re.S):
+    allp = []
+    for idx, (name, body) in enumerate(re.findall(r"\n\s+pass (\w+)\n\s+\{\n(.*?)\n\s+\}", asm, re.S)):
         ps = re.search(r"PixelShader = <object id (\d+)>", body)
         vs = re.search(r"VertexShader = <object id (\d+)>", body)
         if ps:
-            m[name] = (int(ps.group(1)), int(vs.group(1)) if vs else None)
-    return m
+            entry = (int(ps.group(1)), int(vs.group(1)) if vs else None, idx)
+            allp.append((name,) + entry)
+            m.setdefault(name, entry)
+    return m, allp
 
 
 def effect_table(work, name):
@@ -396,28 +405,30 @@ def main():
         raise SystemExit("TileShader: %d pixel bodies, unnamed %s" % (tcount, tunnamed))
 
     # parameter -> register -> pass
-    names = pass_names(asm)
-    pass_of_obj = defaultdict(list)
-    for n, (ps, _vs) in names.items():
-        pass_of_obj[ps].append(n)
+    names, all_passes = pass_names(asm)
+    pass_of_index = defaultdict(list)
+    for n, _ps, _vs, idx in all_passes:
+        pass_of_index[idx].append(n)
     inv = defaultdict(list)
     for row in rows:
         for r, info in row["registers"].items():
             if info["source"] == "ctab":
-                inv[info["name"]].append({"object": row["pass"], "state": row["state"], "register": int(r), "via": "ctab"})
+                inv[info["name"]].append({"pass_index": row["pass"], "state": row["state"], "register": int(r), "via": "ctab"})
             else:
                 for comp, d in info["components"].items():
                     for p in d["params"]:
-                        inv[p].append({"object": row["pass"], "state": row["state"], "register": int(r), "component": comp, "via": "preshader"})
+                        inv[p].append({"pass_index": row["pass"], "state": row["state"], "register": int(r), "component": comp, "via": "preshader"})
     for p in inv:
-        inv[p].sort(key=lambda e: (e["object"], e["state"], e["register"], e.get("component", "")))
+        inv[p].sort(key=lambda e: (e["pass_index"], e["state"], e["register"], e.get("component", "")))
     dye = json.load(open(DYE_STATUS))
     dye_rows = []
     for name in sorted(dye["armor_passes"]):
-        ps, vs = names[name]
-        match = [r for r in rows if r["pass"] == ps and r["state"] == 0]
+        ps, vs, pidx = names[name]
+        # The body of a dye pass is the one under header (pass index, state 0): dye passes have no vertex shader.
+        assert vs is None, name
+        match = [r for r in rows if r["pass"] == pidx and r["state"] == 0]
         assert len(match) == 1, name
-        dye_rows.append({"pass": name, "pixel_object": ps, "vertex_object": vs,
+        dye_rows.append({"pass": name, "pass_index": pidx, "pixel_object": ps, "vertex_object": vs,
                          "parameters": sorted({info["name"] for info in match[0]["registers"].values() if info["source"] == "ctab"} |
                                               {p for info in match[0]["registers"].values() if info["source"] == "preshader"
                                                for d in info["components"].values() for p in d["params"]})})
@@ -437,7 +448,7 @@ def main():
         "parameters_not_found_in_pristine_strings": not_in_pristine,
         "parameter_pristine_files": sites,
         "parameters_set_by_ArmorShaderData": sorted(p for p, v in armor_sites.items() if v),
-        "pass_names_by_pixel_object": {str(k): v for k, v in sorted(pass_of_obj.items())},
+        "pass_names_by_pass_index": {str(k): v for k, v in sorted(pass_of_index.items())},
         "dye_passes": dye_rows,
         "parameter_to_registers": {k: v for k, v in sorted(inv.items())},
         "object_table": rows,
