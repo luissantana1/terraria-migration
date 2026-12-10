@@ -14,7 +14,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-use terraria_rs::sim::snapshot::{self, Snapshot};
+use terraria_rs::sim::snapshot::{self, EntitySnap, PlayerSnap, Snapshot};
 use terraria_rs::unified_random::UnifiedRandom;
 use trs_present::player_body::BodyEnv;
 use trs_present::player_shampoo::BodyDust;
@@ -127,7 +127,7 @@ impl PlayerLayer {
     /// the layers subtract), the draw position is each player's world position. Quads whose sheet is not loaded yet are
     /// skipped (they are asked for, and drawn once loaded).
     /// `dust` is the shampoo layer's dust sink (the effects' pool, `None` when the effects are off).
-    pub fn draw_body(&mut self, snap: &Snapshot, cam: [f32; 2], out: &mut Vec<Sprite>, mut dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>) {
+    pub fn draw_body(&mut self, snap: &Snapshot, cam: [f32; 2], out: &mut Vec<Sprite>, mut dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>, hair: &HairWorld) {
         self.body_partial = 0;
         self.body_none = 0;
         self.dye_drawn = 0;
@@ -158,6 +158,12 @@ impl PlayerLayer {
             let mut liquid_alpha = [0f32; 15];
             liquid_alpha[0] = 1f32;
             let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: snap.world.global_time_wrapped_hourly, wind: snap.world.wind_speed, liquid_alpha, time_for_visual_effects: snap.world.time_for_visual_effects, mouse_text_color: i32::from(snap.world.mouse_text_color), dust: dust.as_mut().map(|d| &mut **d as &mut (dyn BodyDust + '_)), light: light_ref };
+            // Plan 69, 7g3 h (`TRS_DYES=1`): the legacy hair dyes the client wires replace the snapshot's `hair_color` (the
+            // input of `body_quads`' hair colour). Other hair dyes and the flag off keep the snapshot's value.
+            let p = match (dyes, hair_dye_colour(&e, &p, snap, hair)) {
+                (true, Some(c)) => PlayerSnap { hair_color: [c.r, c.g, c.b, c.a], ..p },
+                _ => p,
+            };
             match body_quads(&e, &p, &mut env) {
                 Ok((quads, unported)) => {
                     if !unported.is_empty() {
@@ -205,6 +211,45 @@ impl PlayerLayer {
         self.unported = unported;
         self.tick(&mut sets);
     }
+}
+
+/// The world values the legacy hair dyes read beside the snapshot (plan 69, 7g3 h): `Main.worldSurface`, `Main.rockLayer`,
+/// `Main.maxTilesY` (the world header) and `Main.DiscoR/G/B` (the client's own disco value, the stand-in of 1985).
+#[derive(Clone, Copy, Debug)]
+pub struct HairWorld {
+    pub world_surface: f64,
+    pub rock_layer: f64,
+    pub max_tiles_y: i32,
+    pub disco: [i32; 3],
+}
+
+/// The ported hair colour of a player whose hair dye is a wired legacy dye (`trs_present::hair_dye::wired_colour`), `None`
+/// for no dye or any other dye. The team and the coins are the stand-ins of the module (single-player `netMode` 0, zero coins).
+fn hair_dye_colour(e: &EntitySnap, p: &PlayerSnap, snap: &Snapshot, hair: &HairWorld) -> Option<trs_present::player_colour::Rgba> {
+    use trs_present::hair_dye::{wired_colour, HairInputs};
+    let item = trs_present::dye_table::hair_dye(u16::try_from(p.hair_dye).ok()?)?.item;
+    let inp = HairInputs {
+        stat_life: p.stat_life,
+        stat_life_max2: p.stat_life_max,
+        center: p.center,
+        position: [e.x, e.y],
+        width: e.width,
+        height: e.height,
+        world_surface: hair.world_surface,
+        rock_layer: hair.rock_layer,
+        max_tiles_y: hair.max_tiles_y,
+        time: snap.world.time,
+        day_time: snap.world.day_time != 0,
+        net_mode: 0,
+        team: 0,
+        mouse_text_color: i32::from(snap.world.mouse_text_color),
+        disco: hair.disco,
+        coins: 0,
+        velocity: [e.velocity_x, e.velocity_y],
+        hair_color: trs_present::player_colour::Rgba { r: p.hair_color[0], g: p.hair_color[1], b: p.hair_color[2], a: p.hair_color[3] },
+        ..HairInputs::default()
+    };
+    wired_colour(item, &inp)
 }
 
 #[cfg(test)]

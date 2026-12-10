@@ -8258,3 +8258,75 @@ its dye has no image (`unwired_pass(pass, class, has_image)`); `image_of` and `r
   are unchanged.
 - The vanilla sampler state of sampler 1 (filter and addressing) is not verified from the device; see "Coordinate and
   addressing" above.
+
+## 7g3 g status (2026-12-10): projectile and dust dyes NOT done (reasons below); no code change
+
+Measured in `pristine/Terraria` and the port, before any wiring:
+- **Projectiles.** Vanilla binds the dye in `Main.GetProjectileDesiredShader` (Main.cs 22448-22482): `cMinion` (minions, and
+  type 818), `cGrapple` (`projHook`), `cPet` (`projPet`, not minion, damage 0, not `LightPet`; and types 623/1020/1105), `cLight`
+  (`LightPet`, not minion, damage 0). The result goes to `CurrentDrawnEntityShader`, and `EntitySpriteDraw` applies it
+  (Main.cs 38841-38897). The snapshot's `PlayerSnap` carries only `c_pet` (cPet); `cLight`, `cMinion` and `cGrapple` are not in
+  it, so the rule cannot be evaluated for 3 of its 4 sources. The `projPet` and `projHook` flags have no table in the port
+  (`LightPet` does, in `content_sets.rs`). Adding the three fields is a snapshot change (`SimHost.cs` and `snapshot.rs`,
+  version 34): not done in this slice.
+- **Sprites.** In the projectile draw range (Main.cs 28400-35800) there are 323 `EntitySpriteDraw` calls and 15 direct
+  `spriteBatch.Draw` calls. Only the first are dyed in vanilla. The port's per-type emitters do not tell the two apart, so a
+  dye applied to "all sprites of the projectile" would be wrong for the 15: a per-site list is needed first.
+- **Probe.** The projectile sweep compares no shader field (`tools/proj-sweep-compare.py` has none), and every probe
+  owner has `cPet` 0. The gate PASS 1092 is unchanged, but that is because nothing is dyed in the probe, not a check of
+  the dye. No dyed projectile state was added (the probe build and the vanilla sweep run were not judged cheap enough here).
+- **Dusts.** Vanilla sets `Dust.shader` in the projectile AI and `PlayerDrawLayers` (`GetSecondaryShader(cPet / cLight /
+  cLeinShampoo / cFlameWaker, player)`). The port's `Dust.shader` is `Option<u32>` and no port code sets it (`dust.rs` only
+  copies it from the record). The draw path also differs: vanilla's dust draw calls `dust.shader.Apply(null)` (Main.cs
+  39712), so the geometry uniforms (`uDrawPosition`, `uImageSize0`, `uDirection`, `uTargetPosition`) keep the previous draw's
+  values and are not a per-dust input. That needs a decision (the stand-in for a null `drawData`) before a dust dye is drawn.
+- **Left for the next slice:** the projectile `entity_shader` from the owner (with the snapshot fields and the projPet
+  table), the per-site split of the 15 direct draws, a dyed probe state for a projectile and a dust, and the dust stand-in
+  decision. The gates for g were run only as the regression check of the tree (projectile check PASS 1092, see 7g3 h).
+
+## 7g3 h status (2026-12-10): the 11 legacy hair dyes as CPU delegates; 7 wired behind TRS_DYES=1
+
+**Code.** `trs_present::hair_dye` (new): one function per delegate of `Initializers/DyeInitializer.cs` `LoadLegacyHairdyes`
+(1977-1986, 2863), in vanilla's f32/f64 arithmetic with truncating byte casts. `legacy_colour(item, inputs, light_at)`
+returns the colour and the `lighting` flag (only 2863 turns it off). `TEAM_COLOURS` is `Main.teamColor` (Main.cs 6802-6807).
+`WIRED_LEGACY_ITEMS` and `wired_colour` name the set the client uses. 13 unit tests; each expected value is written from the
+C# arithmetic on the stated inputs (in the test's comments). `cargo test -p trs_present --lib hair_dye`: 13 passed.
+
+**Two user decisions, named (stand-ins; nothing invented):**
+- **1980 (coins):** the coins in the player's inventory are not in the snapshot. Stand-in: **zero coins** (the delegate's first
+  branch with n = 0: colour (226, 118, 76)). Wired with `coins: 0` in `players.rs` `hair_dye_colour`.
+- **1985 (disco):** `Main.DiscoR/G/B` is a client-kept clock (the 7d2b item). Stand-in: **the client's existing disco value
+  as the view holds it** (`v.env.anim.disco`, passed through `HairWorld.disco` from `main.rs`). No new clock was added.
+
+**Wired (`TRS_DYES=1` only): 1977, 1979, 1980 (zero coins), 1981, 1982, 1984, 1985.** Path changed: `trs_client/src/players.rs`
+`draw_body`, before `body_quads`: when the flag is on and the player's `hair_dye` is one of these, `PlayerSnap.hair_color` is
+replaced by the ported colour. That field is the only input of the body's hair colour (`player_body_feed.rs`
+`hair_color_in`). The light step is unchanged. Inputs: the snapshot's `stat_life`/`stat_life_max`, `center`, `x`/`y`/`width`/`height`,
+`velocity`, `WorldSnap` time, day time and `mouse_text_color`; the world's `world_surface`, `rock_layer`, height (`HairWorld`).
+Team (1982) is read only when `netMode` is not 0; the port's client is single-player, so `netMode` 0 and the team is not read
+(`Main.teamColor[0]` white). Flag off: no change.
+
+**Not wired (reason):** 1978 (mana: `statMana`, `statManaMax2` not in the snapshot), 1983 (`hairDyeColor`, `ZoneShimmer`,
+`Main.waterStyle` not in the snapshot), 1986 and 2863 (`player.hairColor` raw, and 2863's tile light, not in the snapshot).
+These keep the snapshot's `hair_color`, which is vanilla's own value. Adding the fields is a snapshot version bump (the
+snapshot is version 33; `SimHost.cs` and `snapshot.rs`), listed as the next step, not done here.
+
+**Not verified:** the wired colours against the probe's hair colour per state (the checker feeds vanilla's `hairColorIn`,
+so it does not exercise the wiring). The `dyeHair1977` state is in the 7g3f probe, not compared here. Hair dye 3259 is the
+GPU pass (slice c), unchanged.
+
+**Gates (2026-12-10, tree with the h code, `TRS_DYES` unset in all but the first):**
+1. `player_drawset_check` on `player-sweep-7e8s4a.log` / `player-record-7e8s4a.jsonl`, out `check-7g3gh.out`:
+   ```
+   states=1388 pass=1388 fail=0
+   snapshot round trip: states=1388 equal=1388
+   body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3
+   head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0
+   ```
+   `"status": "FAIL"` count: 0. Shader lines: 69.
+2. `V1=m1 V2=m2 proj-check.sh 7g3gh`: `types 1136; PASS 1092; counts {'PASS': 1092, 'DRAW': 0, 'NO_PORT_PATH': 44, 'THROWS': 3, 'UNSTABLE': 0}`
+3. `V1=m1 V2=m2 check.sh 7g3gh`: `types 697; PASS 685; counts {'PASS': 685, 'DRAW': 0, 'NO_PORT_PATH': 8, 'FRAME': 0, 'THROWS': 4, 'UNSTABLE': 0}`
+4. `TRS_REQUIRE_GPU=1 ... cargo test --release -q -p trs_render -p trs_render_vk -p trs_present -p trs_client -p trs_world`: every target `test result: ok` (36, 0, 308, 4, 5, 5, 1, 1, 1, 9, 3, 56, and 0s; 0 failed).
+5. Flag-off world snapshot: `env -u TRS_PLAYERS -u TRS_DYES world_snapshot ... a7g3gh.png`, `cmp` with `base.png`: identical.
+
+**Not done.** Slice g (above). Slice h: the four unwired delegates; the probe-level hair colour check; no play test or window.

@@ -79,6 +79,7 @@ pub mod player_colour;
 pub mod player_composite;
 pub mod player_drawset;
 pub mod player_dye; // plan 69, 7g3 f: vanilla SetShaderForData (the packed id to its dye), the dye block of a player quad
+pub mod hair_dye; // plan 69, 7g3 h: the 11 legacy hair dyes as CPU colour delegates (DyeInitializer.cs)
 pub mod player_feed;
 pub mod player_layer_table;
 pub mod player_quad;

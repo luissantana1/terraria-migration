@@ -293,7 +293,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 pl.prepare_body(&mut content, &renderer, &|id| renderer.texture_size(id));
                 let (cam, _, _) = Effects::screen(v, (dw, dh));
                 let mut sink = effects.as_mut().and_then(|fx| fx.body_dust(v, (dw, dh)));
-                pl.draw_body(snap, [cam.x, cam.y], &mut sprites, sink.as_mut().map(|s| s as &mut dyn trs_present::player_shampoo::BodyDust), v.env.light.as_ref());
+                let hair = trs_client::players::HairWorld { world_surface: v.world.world_surface, rock_layer: v.world.rock_layer, max_tiles_y: v.world.height as i32, disco: v.env.anim.disco };
+                pl.draw_body(snap, [cam.x, cam.y], &mut sprites, sink.as_mut().map(|s| s as &mut dyn trs_present::player_shampoo::BodyDust), v.env.light.as_ref(), &hair);
             }
             if let Some(p) = &mut projs {
                 p.draw(v, (dw, dh), entity_alpha, &mut sprites);
