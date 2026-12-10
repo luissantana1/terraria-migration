@@ -178,6 +178,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut projs = Projs::from_env();
     // The background layer (TRS_BG=1, plan 69 7f1c, 7f3): its state runs per client tick and its sprites are drawn first.
     let mut bg = Background::from_env();
+    // Plan 69, 7g5 s7 (`TRS_FILTERS=1`): the screen filters; `None` runs nothing.
+    let mut filters = trs_client::filters::FilterLayer::from_env();
     if let (Some(b), Some(v)) = (bg.as_mut(), world.as_ref()) {
         b.set_world(&v.world);
     }
@@ -255,6 +257,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     b.feed_snapshot(snap, 0);
                 }
                 b.advance(v, (dw, dh), elapsed);
+            }
+            if let Some(f) = &mut filters {
+                f.advance(v, (dw, dh), elapsed);
             }
             // The player layer (plan 69, 7e2): the draw sets of the held snapshot's players. The draw position and the shadow
             // are the caller's (stand-in: the camera transform is not wired yet); the layers draw nothing until 7e3.
@@ -351,7 +356,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             None => [0.10, 0.14, 0.22, 1.0],
         };
         let misc_draws: Vec<trs_render::MiscDraw> = proj_misc.iter().map(|m| m.draw()).collect();
-        let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites, misc: &misc_draws, screen: &[] })?;
+        let screen_draws: Vec<trs_render::ScreenDraw> = match (&filters, &world) {
+            (Some(f), Some(v)) => f.draws(v, (dw, dh), 0.0),
+            _ => Vec::new(),
+        };
+        let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites, misc: &misc_draws, screen: &screen_draws })?;
         let now = Instant::now();
         // Frame intervals while loading, after the first frame (which includes startup).
         if let (Some(prev), Some(_), None) = (last_frame, content.load_started, content.load_finished) {
