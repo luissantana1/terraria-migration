@@ -214,7 +214,7 @@ fn main() {
         for s in &out {
             let c: Vec<i32> = s.color.iter().map(|v| (v * 255f32).round() as i32).collect();
             println!(
-                "{{\"tex\":\"{}\",\"src\":[{},{},{},{}],\"dst\":[{},{}],\"rot\":{},\"origin\":[{},{}],\"scale\":[{},{}],\"color\":[{},{},{},{}],\"fx\":{}}}",
+                "{{\"tex\":\"{}\",\"src\":[{},{},{},{}],\"dst\":[{},{}],\"rot\":{},\"origin\":[{},{}],\"scale\":[{},{}],\"color\":[{},{},{},{}],\"fx\":{},\"blend\":\"{}\"}}",
                 tex_name(s.texture, proj_type, &names),
                 s.src[0], s.src[1], s.src[2], s.src[3],
                 s.dst[0], s.dst[1],
@@ -222,8 +222,17 @@ fn main() {
                 s.origin[0], s.origin[1],
                 s.dst[2] / s.src[2], s.dst[3] / s.src[3],
                 c[0], c[1], c[2], c[3],
-                i32::from(s.flip_x) | (i32::from(s.flip_y) << 1)
+                i32::from(s.flip_x) | (i32::from(s.flip_y) << 1),
+                blend_name(s.blend)
             );
         }
+    }
+}
+
+/// plan 69, 7g1 a1/a2: the port's blend as the recorder names it (`alpha`, `additive`; the record's `multiply` has no port path).
+fn blend_name(b: trs_render::Blend) -> &'static str {
+    match b {
+        trs_render::Blend::Alpha => "alpha",
+        trs_render::Blend::Additive => "additive",
     }
 }

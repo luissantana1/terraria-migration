@@ -181,6 +181,24 @@ public static class DrawRecorder
 		}
 	}
 
+	/// plan 69, 7g1 a1 (user decision Q5, 2026-12-10): the blend of the SpriteBatch batch now open. The rewriter's Begin hook
+	/// calls SetBlend with the batch's blend state, its End hook with null. Starts as `unset` (no batch seen yet).
+	public static string CurrentBlend = "unset";
+
+	public static void SetBlend(BlendState state)
+	{
+		CurrentBlend = state == null ? "none" : BlendName(state);
+	}
+
+	private static string BlendName(BlendState s)
+	{
+		if (ReferenceEquals(s, BlendState.AlphaBlend)) return "alpha";
+		if (ReferenceEquals(s, BlendState.Additive)) return "additive";
+		// vanilla's Main._multiplyBlendState (Main.cs 27952-27963): ReverseSubtract, source alpha, destination one.
+		if (s.ColorBlendFunction == BlendFunction.ReverseSubtract && s.ColorSourceBlend == Blend.SourceAlpha && s.ColorDestinationBlend == Blend.One) return "multiply";
+		return "other:" + s.ColorSourceBlend + "/" + s.ColorDestinationBlend + "/" + s.ColorBlendFunction;
+	}
+
 	private static string NameOf(Texture2D texture)
 	{
 		string name;
@@ -242,7 +260,7 @@ public static class DrawRecorder
 				+ "\",\"tex\":\"" + name + "\",\"tex_size\":[" + texture.Width + "," + texture.Height + "]"
 				+ ",\"src\":" + RN(src) + ",\"dst\":" + dst + ",\"rot\":" + F(rotation) + ",\"origin\":" + V(origin)
 				+ ",\"scale\":" + V(scale) + ",\"color\":" + C(color) + ",\"fx\":" + (int)effects
-				+ ",\"depth\":" + F(depth) + cornerJson + "}");
+				+ ",\"depth\":" + F(depth) + ",\"blend\":\"" + CurrentBlend + "\"" + cornerJson + "}");
 		}
 		catch (Exception e)
 		{

@@ -3719,7 +3719,48 @@ internal static class Program
 		public readonly SortedDictionary<string, int> Counts = new SortedDictionary<string, int>();
 		public readonly List<string> Manual = new List<string>();
 		public int Edits;
+		// plan 69, 7g1 a1 (user decision Q5, 2026-12-10): the batch blend. Each SpriteBatch.Begin statement of the file (any
+		// method) becomes `{ DrawRecorder.SetBlend(<blendState>); Begin(...); }` and each End `{ DrawRecorder.SetBlend(null); End(); }`,
+		// so each recorded row carries the blend of the batch it was drawn in. Idempotent: a statement already preceded by SetBlend is skipped.
+		public int BlendHooks;
 		private readonly string _file;
+
+		public override SyntaxNode VisitExpressionStatement(ExpressionStatementSyntax node)
+		{
+			var visited = (ExpressionStatementSyntax)base.VisitExpressionStatement(node);
+			var inv = node.Expression as InvocationExpressionSyntax;
+			if (inv == null || !(inv.Expression is MemberAccessExpressionSyntax member)) return visited;
+			string name = member.Name.Identifier.ValueText;
+			if (name != "Begin" && name != "End") return visited;
+			var sym = _model.GetSymbolInfo(inv).Symbol as IMethodSymbol;
+			if (sym == null || !SymbolEqualityComparer.Default.Equals(sym.ContainingType.OriginalDefinition, _spriteBatch)) return visited;
+			if (node.Parent is BlockSyntax pb)
+			{
+				int at = pb.Statements.IndexOf(node);
+				if (at > 0 && pb.Statements[at - 1].ToString().Contains("DrawRecorder.SetBlend(")) return visited;
+			}
+			string arg;
+			if (name == "End") arg = "null";
+			else
+			{
+				var args = inv.ArgumentList.Arguments;
+				if (args.Count == 0) arg = "global::Microsoft.Xna.Framework.Graphics.BlendState.AlphaBlend";
+				else
+				{
+					var a = args.FirstOrDefault(x => x.NameColon != null && x.NameColon.Name.Identifier.ValueText == "blendState");
+					if (a == null && args.Count >= 2 && args[1].NameColon == null) a = args[1];
+					if (a == null || args.Any(x => !x.RefKindKeyword.IsKind(SyntaxKind.None)))
+					{
+						Manual.Add(_file + " line " + (node.GetLocation().GetLineSpan().StartLinePosition.Line + 1) + ": Begin without a plain blend argument");
+						return visited;
+					}
+					arg = a.Expression.ToString();
+				}
+			}
+			BlendHooks++;
+			var set = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.DrawRecorder.SetBlend(" + arg + ");");
+			return SyntaxFactory.Block(set, visited.WithoutTrivia()).WithTriviaFrom(node);
+		}
 
 		public DrawRecordRewriter(SemanticModel model, INamedTypeSymbol spriteBatch, INamedTypeSymbol tileBatch, string file)
 		{
@@ -3743,6 +3784,8 @@ internal static class Program
 			var cls = node.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault();
 			bool inScope = method != null && cls != null && ((cls.Identifier.ValueText == "Main" && IsDrawRecordMethod(method.Identifier.ValueText))
 				|| (cls.Identifier.ValueText == "DrawData" && method.Identifier.ValueText == "Draw")
+				// plan 69, 7g1 a1 (Q5): the laser and the notification icon draws (Utils.cs 440-470 and DrawLaser 2797-2840)
+				|| (cls.Identifier.ValueText == "Utils" && (method.Identifier.ValueText == "DrawLaser" || method.Identifier.ValueText == "DrawNotificationIcon"))
 				|| (cls.Identifier.ValueText == "EmoteBubble" && method.Identifier.ValueText == "Draw") // plan 69, 7c part 3: emotes (GameContent/UI/EmoteBubble.cs)
 				|| (cls.Identifier.ValueText == "SkyEntity" && method.Identifier.ValueText == "CommonDraw") // plan 69, 7f7a: ambient sky sprites (AmbientSky.cs: SkyEntity.CommonDraw)
 				|| (EventSkyClasses.Contains(cls.Identifier.ValueText) && (method.Identifier.ValueText == "Draw" || method.Identifier.ValueText == "DrawLantern")) // plan 69, 7f7b: the event and boss skies
@@ -3801,7 +3844,7 @@ internal static class Program
 		var tileBatch = compilation.GetTypeByMetadataName("Terraria.Graphics.TileBatch");
 		if (tileBatch == null) { Console.Error.WriteLine("draw-record: TileBatch not found in the compilation; nothing written"); return 3; }
 		// Two files: Main.cs (the NPC, projectile and dust methods, EntitySpriteDraw) and DataStructures/DrawData.cs (DrawData.Draw).
-		var targets = new[] { "/Terraria/Main.cs", "/Terraria/DataStructures/DrawData.cs", "/Terraria/GameContent/UI/EmoteBubble.cs", "/Terraria/GameContent/Skies/AmbientSky.cs", "/Terraria/DataStructures/PlayerDrawLayers.cs", "/Terraria/DataStructures/PlayerDrawHeadLayers.cs", "/Terraria/Mount.cs", "/Terraria/Graphics/Renderers/LegacyPlayerRenderer.cs", "/Terraria/DataStructures/SpriteDrawBuffer.cs" }
+		var targets = new[] { "/Terraria/Main.cs", "/Terraria/Utils.cs", "/Terraria/DataStructures/DrawData.cs", "/Terraria/GameContent/UI/EmoteBubble.cs", "/Terraria/GameContent/Skies/AmbientSky.cs", "/Terraria/DataStructures/PlayerDrawLayers.cs", "/Terraria/DataStructures/PlayerDrawHeadLayers.cs", "/Terraria/Mount.cs", "/Terraria/Graphics/Renderers/LegacyPlayerRenderer.cs", "/Terraria/DataStructures/SpriteDrawBuffer.cs" }
 			.Concat(EventSkyFiles.Select(f => "/Terraria/GameContent/Skies/" + f + ".cs")).ToArray(); // plan 69, 7f7b: the event and boss skies
 		int edits = 0, manual = 0, files = 0;
 		foreach (var suffix in targets)
@@ -3810,7 +3853,7 @@ internal static class Program
 			if (tree == null) { Console.Error.WriteLine("draw-record: expected exactly one " + suffix + "; nothing written"); return 4; }
 			var rewriter = new DrawRecordRewriter(compilation.GetSemanticModel(tree), spriteBatch, tileBatch, Rel(tree.FilePath));
 			var outNode = rewriter.Visit(tree.GetRoot());
-			int hooks = 0;
+			int hooks = rewriter.BlendHooks; // plan 69, 7g1 a1: the SpriteBatch Begin/End blend hooks, counted with the draw rewrites
 			if (suffix == "/Terraria/DataStructures/SpriteDrawBuffer.cs")
 			{
 				// plan 69, 7e1: the buffer's DrawRange records its quads and, in the player sweep's CPU-only mode, returns before the GPU.

@@ -5072,6 +5072,41 @@ up as blocked and the next independent slice goes ahead.
 Order: a1, a2, then b, c, d, e. The recorder slices (a) go first and finish with new baselines before any shader work
 (the user's rule). Not decided by this table (the six open 7e decisions) are not acted on here.
 
+## 7g1 a1-a2 status (2026-12-10): the batch blend in the recorder, the port's blend field, runs m1/m2
+
+**a1, the recorder.** `tools/rewriter` (draw-record mode): each `SpriteBatch.Begin` statement of the target files (any
+method) becomes `{ DrawRecorder.SetBlend(<blendState>); Begin(...); }`, each `End` `{ DrawRecorder.SetBlend(null); End(); }`.
+`Utils.cs` joins the targets: `Utils.DrawLaser` and `Utils.DrawNotificationIcon` are in scope (their `SpriteBatch.Draw`
+calls are rewritten, 4 sites). Applied to the gitignored `host/`: 252 edits in 3 files, 0 MANUAL; a second run: 0 edits.
+`DrawRecorder.CurrentBlend` is set by `SetBlend` (`alpha`, `additive`, `multiply` = the `_multiplyBlendState` of Main.cs
+27952-27963, `other:<src>/<dst>/<fn>`, `none` after an End, `unset` before any batch) and each JSON row carries `"blend"`.
+The canonical text the digests use does not change, so the background digests are unaffected.
+The probe's own sweep batch (`DrawRecordProbe.cs`, `AlphaBlend`, the batch `DrawProjectiles` opens; that file is not
+rewritten) is tagged with `SetBlend` in both sweeps. Without the tag 340k projectile rows and 32k NPC rows read `unset`.
+
+**a2, the port and the comparers.** `proj_sweep_check` and `npc_sweep_check` print `"blend"` (`Blend::Alpha` as `alpha`,
+`Blend::Additive` as `additive`). `tools/proj-sweep-compare.py` and `tools/npc-draw-compare.py` (`FIELDS`, which the NPC sweep
+comparer reuses) compare `blend`. The projectile comparer lists the vanilla non-alpha blends of each type in its notes,
+whatever the port draws.
+
+**Runs (new letters, the probe rebuilt; `build-draw-probe.sh` errors=0):** projectile `m1`, `m2` (`run-proj-probe.sh`), NPC
+`m1`, `m2` (`run-probe.sh`). Each pair is `cmp`-equal (records). Records: projectile blends `alpha` 355,557,
+`multiply` 24 and `additive` 8, all from `DrawProj_LightsBane` (974); NPC `alpha` 33,172 (no non-alpha draw). The sweep
+throws are the same as before: projectile 11 `sweep-throw` lines (456, 908, 995), NPC 24. The seven laser and
+notification-icon types now have recorded draws: `DrawLaser` 2,060 rows and `DrawNotificationIcon` 3 rows, all `alpha`
+(466, 580, 632, 642 and 1093, 1112, 1118); the port still has no path for them (NO_PORT_PATH, their routes unchanged).
+
+**Counts before and after (the same numbers, the status files unchanged):**
+
+| sweep | before (7d7 runs, old comparer) | after (m1/m2, blend compared) |
+|---|---|---|
+| projectile `proj-check.sh` | types 1136, PASS 1092, DRAW 0, NO_PORT_PATH 44, THROWS 3, UNSTABLE 0 | the same (`V1=m1 V2=m2 ... proj-check.sh g1a2p`) |
+| NPC `check.sh` | types 697, PASS 685, DRAW 0, NO_PORT_PATH 8, THROWS 4, UNSTABLE 0 | the same (`V1=m1 V2=m2 ... check.sh g1a2n`) |
+
+The projectile compare text differs from the pre-change text in one line: 974's note now reads `vanilla blend additive x8,
+multiply x24`. The NPC compare text is identical. Additive or multiply mismatches for a port path: none (974 has no port path,
+and the listing above is its note). `tools/proj-sweep-status.json` and `tools/npc-sweep-status.json` are unchanged.
+
 ## 7f1a status (2026-12-08): the background probe sweep, the tooling, two identical vanilla runs
 
 **Probe** (`csharp/spike/headless/DrawRecordProbe.cs`, `ProbeBgSweepAll`, `BG_SWEEP_ALL=1`, built by `tools/build-draw-probe.sh`):

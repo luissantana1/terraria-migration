@@ -11,7 +11,7 @@ count of draws per side. A missing or extra draw counts as a mismatch of the dra
 import json
 import sys
 
-FIELDS = ["tex", "src", "dst", "rot", "origin", "scale", "color", "fx"]
+FIELDS = ["tex", "src", "dst", "rot", "origin", "scale", "color", "fx", "blend"]  # plan 69, 7g1 a2: the batch blend
 CLOSE = 1e-4
 
 
@@ -73,6 +73,8 @@ def norm(row, side):
             "scale": row["scale"][0],
             "color": row["color"],
             "fx": row["fx"],
+            # plan 69, 7g1 a1: the batch blend the recorder tagged (`unset` only in records from before a1)
+            "blend": row.get("blend", "unset"),
         }
     return {
         "tex": row["tex_type"],
@@ -83,6 +85,7 @@ def norm(row, side):
         "scale": row["scale"],
         "color": row["color"],
         "fx": row["fx"],
+        "blend": row["blend"],
     }
 
 

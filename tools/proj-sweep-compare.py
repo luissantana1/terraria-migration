@@ -33,7 +33,7 @@ ndc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ndc)
 
 STATES = ("s0", "sm", "sl", "sa", "sw", "sx")
-FIELDS = ["tex", "src", "dst", "rot", "origin", "scale", "color", "fx"]
+FIELDS = ["tex", "src", "dst", "rot", "origin", "scale", "color", "fx", "blend"]  # plan 69, 7g1 a2: the batch blend
 
 
 def read_sweep(path):
@@ -79,6 +79,8 @@ def norm(row):
         "scale": row["scale"],
         "color": row["color"],
         "fx": row["fx"],
+        # plan 69, 7g1 a1: the batch blend the recorder tagged (`unset` only in records from before a1)
+        "blend": row.get("blend", "unset"),
     }
 
 
@@ -160,6 +162,14 @@ def main(argv):
                         continue
                     if not same(w[f], g[f]):
                         bad += 1
+        # plan 69, 7g1 a2: the vanilla blends that are not alpha are listed here, whatever the port draws (not hidden)
+        blends = Counter()
+        for s in STATES:
+            for w in record.get("proj %d%s" % (t, s), []):
+                blends[w.get("blend", "unset")] += 1
+        odd = {k: v for k, v in blends.items() if k != "alpha"}
+        if odd:
+            notes.append("vanilla blend " + ", ".join("%s x%d" % (k, v) for k, v in sorted(odd.items())))
         route = sorted(type_routes)[0] if type_routes else "none"
         route_of[t] = route
         if any(x != "generic" for x in type_routes):

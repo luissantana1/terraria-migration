@@ -741,6 +741,8 @@ internal sealed class DrawProbeGame : Main
 					continue;
 				}
 				DrawRecorder.Mark("npc " + label);
+				// plan 69, 7g1 a1: the sweep batch is tagged for the recorder (this file is not rewritten)
+				DrawRecorder.SetBlend(BlendState.AlphaBlend);
 				spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
 				try
 				{
@@ -782,6 +784,8 @@ internal sealed class DrawProbeGame : Main
 					drawThrows++;
 					Console.WriteLine("[sweep-throw] type " + t + " draw " + label + " " + e.GetType().Name + " at " + e.StackTrace.Split('\n')[0].Trim());
 				}
+				// plan 69, 7g1 a1: the sweep batch is tagged for the recorder (this file is not rewritten)
+				DrawRecorder.SetBlend(null);
 				spriteBatch.End();
 			}
 			// The frame sequence: 120 ticks of vanilla's FindFrame (then the AI-state phase below) with scripted velocity, facing and airborne ticks.
@@ -1032,6 +1036,8 @@ internal sealed class DrawProbeGame : Main
 					continue;
 				}
 				DrawRecorder.Mark("proj " + label);
+				// plan 69, 7g1 a1: the sweep batch is tagged for the recorder (this file is not rewritten)
+				DrawRecorder.SetBlend(BlendState.AlphaBlend);
 				spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
 				try
 				{
@@ -1081,6 +1087,8 @@ internal sealed class DrawProbeGame : Main
 					Console.WriteLine("[sweep-throw] type " + t + " draw " + label + " " + e.GetType().Name + " at " + e.StackTrace.Split('\n')[0].Trim());
 				}
 				gameMenu = false;
+				// plan 69, 7g1 a1: the sweep batch is tagged for the recorder (this file is not rewritten)
+				DrawRecorder.SetBlend(null);
 				spriteBatch.End();
 				projectile[0] = new Projectile();
 				player[0] = savedOwner;
