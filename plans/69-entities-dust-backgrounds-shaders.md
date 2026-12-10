@@ -4970,7 +4970,7 @@ Dye and armour shaders (`ArmorShaderData`, the dye classes) are 7g: 7e draws dye
 | 7e3 | **Body.** Skin and composite skin, back arm and shirt, leggings, sitting legs, shoes, torso and composite torso, long coats, `DrawCompositeArmorPiece`, arm over item | **In progress (2026-12-09, "7e3 part 3 status", "Handoff (after 7e3 part 3)"; the earlier 7e3 status is superseded): 318 probe states (303 plus 15: shoes, long coats, back coat), body 313 PASS, 0 FAIL, 5 not comparable (mount 54, below); the client body draw wired behind TRS_PLAYERS=1 (not yet seen in a window). Earlier: ported and checked per quad: skin 12, leggings 13, back coat 13 (no record state), long coats 15 and 16 (16 unverified), torso 17 and its composite, arm over item 28 and its composite, the body order of the layer table, the `TorsoPlus`/`TorsoMinus` brackets. Checker: body states 298 PASS, 0 FAIL, 5 not comparable (mount 54 = 7e6). Open: the client `TRS_PLAYERS=1` body draw (light stand-in, draw path), shoes unverified (no shoe state), chicken bones (251/259), head 269 (7e4), BalloonFronts (7e5), mount 54 (7e6).** | ~1.2k | sweep: no regression; the body states PASS on 313 of 318 (the 5 mount-54 states wait for 7e6) |
 | 7e4 | **Head.** `DrawPlayer_21_Head` (helmets, hair under hats), the face and eyelid, back hair, back head, face accessories, Chippy's headband, Magiluminescence; the head-only layers (`PlayerDrawHeadLayers`) | ~1.4k | ~1.4k | **Done with leftovers (2026-12-09; "7e4-f status", "7e4-g status", "7e4-h status", "Handoff (after 7e4)"):** body 896 of 924 states PASS, 28 not comparable, each explained; head-only 924 of 924 PASS per quad (4128 quads). Leftovers in "Handoff (after 7e4)". |
 | 7e5 | **Wings and accessories.** Wings (452 lines), back accessories, backpacks, tails, balloons, cloaks, shields, front / waist / neck / offhand / onhand accessories, bladed glove | ~1.1k | ~1.1k | as 7e3; done with open items (see "7e5 status" and "Handoff (after 7e5)") |
-| 7e6 | **Held item and mounts.** `DrawPlayer_27_HeldItem` (441) with its stealth colour and held projectiles; `Mount.Draw` (576), mount front and behind, carpet, stool, pulley, the mount trails | ~1.3k | ~1.3k | as 7e3; mounted states PASS |
+| 7e6 | **Held item and mounts.** `DrawPlayer_27_HeldItem` (441) with its stealth colour and held projectiles; `Mount.Draw` (576), mount front and behind, carpet, stool, pulley, the mount trails | ~1.3k | ~1.3k | as 7e3; mounted states PASS except the 6 mount-54 eyelid states (lighting, plan 68); status in "7e6 status (2026-12-09, final)" |
 | 7e7 | **Overlays and close-out.** The debuff and buff overlays (frozen, webbed, electrified, ice barrier, beetles, solar shield, forbidden ring, Safeman sun, CTG, eyebrella), afterimages and the fractal afterimage, the selection glow; the leftovers listed for 7g (dye and armour shaders) and the final Handoff | ~0.6k | ~0.6k + small | sweep numbers; leftovers with reasons |
 
 Order notes: 7e1 and 7e2 first (every later sub-step needs the sweep and the fields). 7e3 before 7e4 and 7e5 (the body is under
@@ -7121,7 +7121,7 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`, Mou
 - Slices 7e6-b to 7e6-f: not done in this run (stopped after 7e6-a at the user's pacing rule; usage 24% of the 5-hour window, 6% of the week).
 - 7e6-b scope (next run): `DrawPlayer_24_Pulley` (3034), `DrawPlayer_33_FrozenOrWebbedDebuff` (3995), `DrawPlayer_03_Carpet` (230), `DrawPlayer_03_PortableStool` (246). Missing inputs: pulleyDir, pulleyFrame, carpetFrame, portableStoolInfo.IsInUse, webbed, shimmering, the carpet and stool dye shaders (cCarpet, cPortableStool), colorArmorLegs. These need a snapshot v27 bump (SimHost mirror, sweep 0 mismatches), probe states that draw each layer (w1 record has 0 pulley, 0 carpet, 0 stool quads; 1 frozen state with no quads), then the ports and per-quad checks.
 
-## 7e6 status (2026-12-09): not started in code; slices blocked with reasons
+## 7e6 status (2026-12-09): not started in code; slices blocked with reasons (superseded: see "7e6 status (2026-12-09, final)" at the end)
 
 No 7e6 code was written in this run. Gates at HEAD (unchanged code): `states=1192 pass=1192 fail=0`; snapshot round trip `states=1192 equal=1192`; `body states=1192 pass=1139 fail=0 not_comparable=51 no_record=2`; `head states=1192 pass=1192 fail=0 not_comparable=0 no_record=0`; checker JSON `"status": "FAIL"` count 0; `cargo test -p trs_present --lib` 262 passed.
 
@@ -7143,3 +7143,29 @@ No 7e6 code was written in this run. Gates at HEAD (unchanged code): `states=119
 ## 7e table row
 
 | 7e5 | Wings and accessories: 09 wings (open: wing 40 1 px y, wings 11/38/44/45/47/51), 08/08_1/10 back (back 36 shimmer open), 11/12_1 balloons (clock NC), 01_2 cloak, 25/26 shields (cart reverse open), 18 offhand (unreachable), 19 waist, 29 onhand, 32 front (neck-layer and front-12 shimmer open), 30 bladed glove (drawn states NC on 27_HeldItem; frozen NC on 33) | done with open items | checker: body 1192, PASS 1139, FAIL 0, NC 51 |
+
+## 7e6 status (2026-12-09, final): mounts ported; 6 mount-54 states wait for lighting
+
+- Slices: 7e6-a (held item 27), 7e6-b (carpet, stool, pulley, webbed back, frozen/webbed debuff), 7e6-c3 (`Mount.Draw` for 02, drawType 0 and 1), 7e6-c4 (23_MountFront, drawType 2 and 3), 7e6-d part 1 (the mount 54 arm), 7e6-d1 (face vector for 52/55/56/61), 7e6-d2/d3 (mount 54 head, face, eyelid on 288, the arm verified), 7e6-e (meowcart trail). Commits: a9b2dfc, b96a675, 69d8977, 5cb695c, 3a16d77, 1a65a71 (and the earlier 7e6-a/b commits).
+- 7e6-f (client): nothing to add. `players.rs` runs the body layer behind `TRS_PLAYERS=1` (`from_env` is `None` without the flag), so mounts reach the client through the body draws. The one stand-in there is `liquid_alpha` (below).
+- Checker (w1h, current tree, verbatim): `states=1268 pass=1268 fail=0`; `snapshot round trip: states=1268 equal=1268`; `body states=1268 pass=1237 fail=0 not_comparable=28 no_record=3`; `head states=1268 pass=1268 fail=0 not_comparable=0 no_record=0`; JSON `"status": "FAIL"` count 0. Layers: `DrawPlayer_02_MountBehindPlayer` 84 of 84; `DrawPlayer_23_MountFront` 129 of 129; `DrawPlayer_22_FaceAcc` 249 of 249; `DrawPlayer_28_ArmOverItem` 9867 of 9867 (comparable states) and 12 of 12 in the 6 mount-54 states gapped only by the eyelid.
+- Tests (current tree): `cargo test --release -q -p trs_present -p trs_client -p trs_world`: 262, 50 and 35 passed, 0 failed. `terraria_rs --lib`: 1539 passed (at 7e6-c3; the snapshot layout did not change after that).
+- Snapshot: v29 (`mount_super_cart`, `mount_broom_wind`, `mount_petting`, the 7e6-c3 bump). Later slices read existing `PlayerSnap` fields, so the server sweep (0 mismatches at c3) still stands; no server rebuild was needed after e.
+
+## Handoff (after 7e6)
+
+Open items, each with its reason:
+
+1. **Six mount-54 states are NC** (`mount54`, `mtall54`, `velBow`, `velMusket`, `velSwing`, `velTorch`). The eyelid on any head other than 288 takes its colour from `Lighting.GetColorClamped` at the mounted centre (`GetImmuneAlpha`). The snapshot has no light sample. Needs the lighting input (plan 68 handoff; the same gap as babyBird). The arm of these states verifies (12 of 12).
+2. **Meowcart trail (mount 33): segment path unverified.** The probe's mount 33 state has `advShadowCount=0`, so vanilla and the port draw no trail there. Needs a probe state with a moving cart (advanced shadows above 1, shadow 0).
+3. **Queen slime (mount 50)**: NC; the draw goes to a render target, which the headless path throws on.
+4. **Front accessory in the neck layer on mount 54** (`drawFrontAccInNeckAccLayer`): NC (7e5-s6, the front part in the neck layer is not ported).
+5. **`TryPettingMount`** (mounts 62-65, Mount.cs 6144): reads the mouse (`Main.myPlayer == whoAmI`); not ported, no draw effect. For the client's input layer.
+6. **Extra-frame counter (mount 35)**: kept as presentation state, advanced by the draw in the caller's `MountState`, as vanilla advances it per drawn frame. Not carried in the snapshot.
+7. **`liquid_alpha` stand-in** (`players.rs`, `[1, 0, ...]`): only the fishron's liquid colour (mount 12) reads it; the probe uses `Main.liquidAlpha`. Real value with plan 68.
+8. **Shaders are not compared** by the checker. Known differences: the mount-54 eyelid on head 288 uses the skin dye (vanilla: `cMount`); the mount draws use the mount dye as they did in 7e6-c3.
+9. **Mount 54 head-269 front shoulder** (`head 269 front shoulder on mount 54`): NC (the head 269 layer, 7e4).
+10. **Cart reverse**: nothing to draw (`_flipDraw` is update-only, Mount.cs 5427-5513).
+
+Next: the 7e table's 7e7 (overlays) and 7f/7g per the plan order, after the user's go. The 7e6 gate counts above are the ones to compare against.
+
