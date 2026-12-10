@@ -171,7 +171,7 @@ impl MouseTextPulse {
 
 /// The types [`boss_draw`] draws.
 pub fn covers(npc_type: i32) -> bool {
-    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399 | 491 | 549 | 246 | 247 | 248 | 249 | 325 | 327 | 594 | 696)
+    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399 | 491 | 549 | 246 | 247 | 248 | 249 | 325 | 327 | 594 | 696 | 422 | 493 | 507 | 517)
 }
 
 /// The sheets [`boss_draw`] reads for the type (asset names), for the caller to load.
@@ -212,6 +212,10 @@ pub fn textures_of(npc_type: i32) -> &'static [&'static str] {
         246 => &["Images/GolemLights1", "Images/GolemLights2", "Images/Extra_107"],
         247 | 248 => &["Images/Chain21"],
         249 => &["Images/GolemLights1", "Images/Extra_106", "Images/Extra_107"],
+        422 => &["Images/Glow_149"],
+        493 => &["Images/Glow_132"],
+        507 => &["Images/Glow_143"],
+        517 => &["Images/Glow_162"],
         399 => &["Images/Extra_27", "Images/Glow_100", "Images/Extra_20", "Images/Glow_101"],
         _ => &[],
     }
@@ -268,6 +272,39 @@ pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCt
             let mut p = post_place(n, tex_size, half);
             p[1] += n.num46;
             out.push(sprite(tex, src_of(n), p, WHITE, n.rotation, half, n.scale, flip));
+        }
+        // Main.cs 24483-24530: the lunar pillars. The body at the centre (`GetAlpha`), then their `GlowMask` in four (64, 64, 64, 0) copies
+        // along the velocity turned by k * pi / 2 (`4 + |GetAlpha - 0.5| * 4`, 517: `2 + .. * 9` and `+ (2, 0)`), times the opacity.
+        // The force field (`ForceField` misc draw of `Images/Misc/Perlin`) runs only while a shield strength or `ai[3]` is above 0
+        // (the tower's shield state is not in the draw's inputs: not drawn here, listed in plan 69, 7g5 status); the quiet
+        // branch only sets the filter's intensity and progress to 0.
+        422 | 493 | 507 | 517 => {
+            let v = place(n, tex_size, half, n.num47, [0f32, 0f32]);
+            let lit = get_alpha(n, npc_color);
+            out.push(sprite(tex, src_of(n), v, lit, n.rotation, half, n.scale, flip));
+            let name = match t {
+                493 => "Images/Glow_132",
+                507 => "Images/Glow_143",
+                422 => "Images/Glow_149",
+                _ => "Images/Glow_162",
+            };
+            if let Some((glow, _)) = (ctx.named)(name) {
+                let v3 = [lit[0] as f32 / 255f32 - 0.5f32, lit[1] as f32 / 255f32 - 0.5f32, lit[2] as f32 / 255f32 - 0.5f32];
+                let len = (f64::from(v3[0] * v3[0] + v3[1] * v3[1] + v3[2] * v3[2])).sqrt() as f32;
+                let k = if t == 517 { 2f32 + len * 9f32 } else { 4f32 + len * 4f32 };
+                let opacity = 1f32 - n.alpha as f32 / 255f32;
+                for i in 0..4 {
+                    let r = i as f32 * (PI / 2f32);
+                    let (c, sn) = ((r as f64).cos() as f32, (r as f64).sin() as f32);
+                    let vel = n.velocity;
+                    let rv = [vel[0] * c - vel[1] * sn, vel[0] * sn + vel[1] * c];
+                    let mut at = [v[0] + rv[0] * k, v[1] + rv[1] * k];
+                    if t == 517 {
+                        at[0] += 2f32;
+                    }
+                    out.push(sprite(glow, src_of(n), at, cmul([64, 64, 64, 0], opacity), n.rotation, half, n.scale, flip));
+                }
+            }
         }
         // Main.cs 26709: 488 draws nothing.
         488 => {}
