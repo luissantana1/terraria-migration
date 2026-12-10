@@ -282,6 +282,32 @@ fn to_sprites<'a>(draws: impl Iterator<Item = &'a BgDraw>, content: &mut Content
     sprites
 }
 
+/// One cloud's sprite (plan 69, 7g1 e): vanilla's `NextHorizonRenderer.DrawCloud` draws `Images/Cloud_<type>` with its origin at
+/// the centre of the texture, placed at (position.x, cY) plus half the size, rotated and scaled by the cloud's scale, and
+/// flipped when its direction is `FlipHorizontally`. The pass is HorizonClouds with the sampler-1 stand-in 1.0 (the plan's
+/// option (a)); the colour is the draw colour from `bg_cloud::cloud_colour`.
+fn cloud_sprite(c: &CloudDraw, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) -> Option<Sprite> {
+    let texture = content.texture(&format!("Images/Cloud_{}", c.cloud.type_), renderer)?;
+    let (tw, th) = size_of(texture)?;
+    let (w, h) = (tw as f32, th as f32);
+    let (ox, oy) = (w / 2.0, h / 2.0);
+    let scale = c.cloud.scale;
+    Some(Sprite {
+        texture,
+        src: [0.0, 0.0, w, h],
+        dst: [c.cloud.position[0] + ox, c.cy + oy, w * scale, h * scale],
+        color: c.color.map(|v| f32::from(v) / 255.0),
+        corners: None,
+        rot: c.cloud.rotation,
+        origin: [ox, oy],
+        flip_x: c.cloud.sprite_dir == 1,
+        flip_y: false,
+        blend: Blend::Alpha,
+        shader: trs_render::ShaderId::HORIZON_CLOUDS,
+        params: [1.0, 0.0, 0.0, 0.0],
+    })
+}
+
 /// The world's background ids from its header's `setBG` bytes (`WorldGen.setBG`, plan 69 7f2). `None` for a file that
 /// has no `setBG` bytes (before file version 323): the layer keeps its stand-in inputs then.
 pub fn world_ids(w: &World) -> Option<WorldBgIds> {
@@ -838,9 +864,20 @@ impl Background {
     /// The frame's sprites (7f3): the last tick's draws, zoomed like the world's, appended to `out` before the world tiles.
     /// A sheet still loading is skipped. Advances the magma frame (vanilla's `magmaBGFrameCounter`).
     pub fn draw(&mut self, zoom: f32, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>, out: &mut Vec<Sprite>) {
-        // The sky's sprites first (vanilla's DoDraw draws the sky before DrawBG), then the surface and the layers.
-        let draws = self.sky_draws.stars.iter().chain(self.sky_draws.sun.iter()).chain(self.draws.iter());
-        let sprites = to_sprites(draws, content, renderer, size_of);
+        // The sky's sprites first (vanilla's DoDraw draws the sky before DrawBG), then the surface and the layers. The
+        // clouds (plan 69, 7g1 e) go in where the surface had drawn `after` draws: each pass is flushed between the layers.
+        let mut sprites = to_sprites(self.sky_draws.stars.iter().chain(self.sky_draws.sun.iter()), content, renderer, size_of);
+        let mut next = 0;
+        for (i, d) in self.draws.iter().enumerate() {
+            while next < self.cloud_draws.len() && self.cloud_draws[next].after <= i {
+                sprites.extend(cloud_sprite(&self.cloud_draws[next], content, renderer, size_of));
+                next += 1;
+            }
+            sprites.extend(to_sprites(std::iter::once(d), content, renderer, size_of));
+        }
+        for c in &self.cloud_draws[next..] {
+            sprites.extend(cloud_sprite(c, content, renderer, size_of));
+        }
         out.extend(zoomed(sprites, zoom));
         self.magma_counter += 1;
         if self.magma_counter >= 8 {
