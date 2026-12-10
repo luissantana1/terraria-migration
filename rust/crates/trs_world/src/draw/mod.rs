@@ -16,6 +16,8 @@
 //! (trees, wind-swayed grass and vines, flames, the multi-tile special draws).
 
 pub mod liquid;
+pub mod paint;
+mod paint_settings;
 pub mod tile_data;
 mod tiles;
 mod walls;

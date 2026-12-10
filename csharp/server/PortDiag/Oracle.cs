@@ -115,6 +115,7 @@ public static class Oracle
 		WorldTablesDump.Run();
 		WorldFramesDump.Run();
 		WorldLightDump.Run();
+TreePaintDump.Run();
 		if (WorldItemSnapshot.On)
 		{
 			WorldItemSnapshot.Tick(_tick);

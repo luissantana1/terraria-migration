@@ -5200,6 +5200,26 @@ Gates on the final tree (468b6b5), run in this stop:
 to vanilla's target path; the 8-bit rounding of the target is vanilla's (an 8-bit render target), so the port rounds too. Neither
 is a difference from vanilla. No user decision is needed for 7g2, and no new client clock or local-player value is added.
 
+## 7g2 a status (2026-12-10): the binding map and the paint settings, PASS
+
+- **Source of the values:** the oracle dump, not a transcription. `csharp/server/PortDiag/TreePaintDump.cs` (new; hooked
+  in `Oracle.cs` next to the 5b dump, env `TREE_PAINT_DUMP=<path>`, read-only) writes, from the running game: the tile
+  settings for types 0-753 and styles 0-7, the wall settings for 0-366, the foliage settings (0-30 × 0-7), the cage top,
+  and `Main.ConvertPaintIdToTileShaderIndex` for every paint 0-31 × special × wall hacks. Floats are bit patterns.
+  Run: `tools/build-server.sh`, then `TREE_PAINT_DUMP=$PWD/reports/tree-paint/dump.txt tools/run-oracle-server.sh Kingdom_of_Hoodlums out.txt 2`
+  (the dump has 6,776 rows; `TileID.Count` 754, `WallID.Count` 367).
+- **Generated:** `tools/gen-tile-paint.py reports/tree-paint/dump.txt` writes `rust/crates/trs_world/src/draw/paint_settings.rs`
+  (17 distinct settings; the tables index them).
+- **Port:** `rust/crates/trs_world/src/draw/paint.rs`: `tile_settings`, `wall_settings`, `foliage_settings`,
+  `cage_top_settings`, `pass_index`; `PAINT_PASSES` = 44 (the pass 44 is unreachable).
+- **Gates:** `cargo test --release -p trs_world`: 54 passed (including `pass_index_is_vanillas_branches_for_every_paint`,
+  `pass_44_is_not_reachable_and_the_wall_hack_is_only_for_paint_30`, `grass_paints_only_map_to_28_39_on_special_group_tiles`,
+  and `lookups_equal_the_vanilla_dump`: `paint dump: 6776 rows equal`, bit for bit). Negative control: the branch test is the
+  vanilla `Main.cs` 59974 written out, so a wrong branch fails it (the grass branch is covered by its own test).
+- **Not made:** no `tools/tile-paint-status.json` (the test output is the gate; the 6,776-row comparison is the sweep).
+- **Still open for later slices:** the settings are per tile type and style; the draw side (slice e) decides which draws get
+  one (tiles and walls now; tree tops, branches and cage tops wait for their draws).
+
 ## 7g1 c status (2026-12-10): the check harness, `HorizonClouds` PASS on the CPU reference
 
 **Decision: the CPU route, not a headless capture.** Tried and read first: vanilla's `HorizonClouds` draws through
