@@ -2054,7 +2054,7 @@ internal sealed class DrawProbeGame : Main
 				p.UpdateEquips(0);
 				// Plan 69 (7e4-e2): the visible accessories (neck, horn and halo) are set by the private UpdateVisibleAccessories,
 				// which the probe does not otherwise run. Only the new neck, horn and halo states call it (earlier labels unchanged).
-				if (label.StartsWith("neck") || label.StartsWith("horn") || label.StartsWith("halo"))
+				if (label.StartsWith("neck") || label.StartsWith("horn") || label.StartsWith("halo") || label.StartsWith("longBodyCoat")) // 7g3 g item 6: item 5587 sets `coat` there (Player.cs 37348)
 				{
 					System.Reflection.MethodInfo uva = typeof(Player).GetMethod("UpdateVisibleAccessories", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
 					uva.Invoke(p, null);

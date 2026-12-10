@@ -957,7 +957,7 @@ pub fn draw_12_skin(b: &mut BodyDraw, env: &mut BodyEnv) {
             let tex = players_tex(env, b.skin_var, 10);
             let color = b.color_legs;
             let leg = b.legs;
-            draw_sitting_legs(b, env, tex, color, leg, [0f32, 0f32], true);
+            draw_sitting_legs(b, env, tex, color, 0, leg, [0f32, 0f32], true);
             return;
         }
         let pos = body_origin(b, env);
@@ -987,7 +987,7 @@ fn draw_12_skin_composite(b: &mut BodyDraw, env: &mut BodyEnv) {
             let tex = players_tex(env, b.skin_var, 10);
             let color = b.color_legs;
             let leg = b.legs;
-            draw_sitting_legs(b, env, tex, color, leg, [0f32, 0f32], true);
+            draw_sitting_legs(b, env, tex, color, b.skin_dye, leg, [0f32, 0f32], true);
         } else {
             let pos = body_origin(b, env);
             let tex = players_tex(env, b.skin_var, 10);
@@ -1110,7 +1110,7 @@ fn draw_12_skin_composite_back_arm_shirt(b: &mut BodyDraw, env: &mut BodyEnv) {
 /// `DrawSittingLegs` (PlayerDrawLayers.cs 1585-1757): the seated legs in segments, with the leg id's offsets. `skin` is the
 /// skin's call (`legIndex == 169` takes the switch even then). The long-coat branch (`flag`) is 7e3's later part.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_sitting_legs(b: &mut BodyDraw, env: &BodyEnv, tex: Option<Tex>, color: Rgba, leg_index: i32, offset: [f32; 2], skin: bool) {
+pub fn draw_sitting_legs(b: &mut BodyDraw, env: &BodyEnv, tex: Option<Tex>, color: Rgba, shader: i32, leg_index: i32, offset: [f32; 2], skin: bool) {
     let dirs = [b.direction as f32, b.grav_dir];
     let legs_offset = b.legs_offset;
     let leg_frame_wh = [b.leg_frame[2], b.leg_frame[3]];
@@ -1261,7 +1261,7 @@ pub fn draw_sitting_legs(b: &mut BodyDraw, env: &BodyEnv, tex: Option<Tex>, colo
         position[1] += num5 as f32;
         position[0] += (num8 * dir) as f32;
         position[1] += num9 as f32;
-        let d = DrawData::new8(tex.clone(), position, Some(value), color, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+        let d = DrawData { shader, ..DrawData::new8(tex.clone(), position, Some(value), color, b.leg_rotation, b.leg_vect, 1f32, b.player_effect) };
         if flag {
             draw_long_coat(b, env, d, leg_index);
         } else {
@@ -1320,10 +1320,10 @@ pub fn draw_13_leggings(b: &mut BodyDraw, env: &mut BodyEnv) {
             }
             let tex = armor_leg_tex(env, leg);
             let color = b.color_armor_legs;
-            draw_sitting_legs(b, env, tex, color, leg, [0f32, 0f32], false);
+            draw_sitting_legs(b, env, tex, color, b.copied.legs, leg, [0f32, 0f32], false);
             if leg == 60 {
                 let t = extra_tex(env, 278);
-                draw_sitting_legs(b, env, t, color, leg, [0f32, 0f32], false);
+                draw_sitting_legs(b, env, t, color, 0, leg, [0f32, 0f32], false);
             }
             if b.legs_glow_mask == -1 {
                 return;
@@ -1336,19 +1336,19 @@ pub fn draw_13_leggings(b: &mut BodyDraw, env: &mut BodyEnv) {
                     let jy = env.rand.next_range(-10, 10).unwrap_or(0) as f32 * 0.125f32;
                     b.legs_offset = [b.legs_offset[0] + jx, b.legs_offset[1] + jy];
                     let t = glow_tex(env, 274);
-                    draw_sitting_legs(b, env, t, glow_color, leg, [0f32, 0f32], false);
+                    draw_sitting_legs(b, env, t, glow_color, b.copied.legs, leg, [0f32, 0f32], false);
                     b.legs_offset = saved;
                 }
             } else {
                 let t = glow_tex(env, b.legs_glow_mask);
-                draw_sitting_legs(b, env, t, glow_color, leg, [0f32, 0f32], false);
+                draw_sitting_legs(b, env, t, glow_color, b.copied.legs, leg, [0f32, 0f32], false);
             }
         } else if !b.invis && !b.shoes_override() {
             let pants = players_tex(env, b.skin_var, 11);
             let shoes = players_tex(env, b.skin_var, 12);
             let (pc, sc) = (b.color_pants, b.color_shoes);
-            draw_sitting_legs(b, env, pants, pc, leg, [0f32, 0f32], true);
-            draw_sitting_legs(b, env, shoes, sc, leg, [0f32, 0f32], true);
+            draw_sitting_legs(b, env, pants, pc, 0, leg, [0f32, 0f32], true);
+            draw_sitting_legs(b, env, shoes, sc, 0, leg, [0f32, 0f32], true);
         }
     } else if leg == 140 {
         if !b.invis && !b.mount_active {
@@ -1444,7 +1444,7 @@ pub fn draw_14_shoes(b: &mut BodyDraw, env: &mut BodyEnv) {
     let color = b.color_armor_legs;
     if b.is_sitting {
         let leg = b.legs;
-        draw_sitting_legs(b, env, tex, color, leg, offset, false);
+        draw_sitting_legs(b, env, tex, color, b.copied.coat, leg, offset, false);
         let _ = num;
         return;
     }
@@ -1786,7 +1786,7 @@ pub fn draw_15_skin_long_coat(b: &mut BodyDraw, env: &mut BodyEnv) {
             let tex = players_tex(env, skin, 14);
             let color = b.color_shirt;
             let leg = b.legs;
-            draw_sitting_legs(b, env, tex, color, leg, [0f32, 0f32], true);
+            draw_sitting_legs(b, env, tex, color, 0, leg, [0f32, 0f32], true);
             return;
         }
         let pos = b.leg_pos(env);
@@ -1804,10 +1804,10 @@ pub fn draw_16_armor_long_coat(b: &mut BodyDraw, env: &mut BodyEnv) {
         if sit {
             let tex = armor_leg_tex(env, ext);
             let color = b.color_armor_body;
-            draw_sitting_legs(b, env, tex, color, ext, [0f32, 0f32], false);
+            draw_sitting_legs(b, env, tex, color, b.copied.body, ext, [0f32, 0f32], false);
         } else {
             let pos = b.leg_pos(env);
-            let cdd = DrawData::new8(armor_leg_tex(env, ext), pos, Some(b.leg_frame), b.color_armor_body, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+            let cdd = DrawData { shader: b.copied.body, ..DrawData::new8(armor_leg_tex(env, ext), pos, Some(b.leg_frame), b.color_armor_body, b.leg_rotation, b.leg_vect, 1f32, b.player_effect) };
             draw_long_coat(b, env, cdd, ext);
         }
     }
@@ -1816,11 +1816,11 @@ pub fn draw_16_armor_long_coat(b: &mut BodyDraw, env: &mut BodyEnv) {
         if b.is_sitting && ext2 != 195 {
             let tex = armor_leg_tex(env, ext2);
             let color = b.color_armor_body;
-            draw_sitting_legs(b, env, tex, color, ext2, [0f32, 0f32], false);
+            draw_sitting_legs(b, env, tex, color, b.copied.coat, ext2, [0f32, 0f32], false);
             return;
         }
         let pos = b.leg_pos(env);
-        let cdd = DrawData::new8(armor_leg_tex(env, ext2), pos, Some(b.leg_frame), b.color_armor_body, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+        let cdd = DrawData { shader: b.copied.coat, ..DrawData::new8(armor_leg_tex(env, ext2), pos, Some(b.leg_frame), b.color_armor_body, b.leg_rotation, b.leg_vect, 1f32, b.player_effect) };
         draw_long_coat(b, env, cdd, ext2);
     }
 }
@@ -2029,11 +2029,11 @@ pub fn draw_13_armor_back_coat(b: &mut BodyDraw, env: &mut BodyEnv) {
     if b.is_sitting && ext != 195 {
         let tex = armor_leg_tex(env, ext);
         let color = b.color_armor_body;
-        draw_sitting_legs(b, env, tex, color, ext, [0f32, b.seat_y], false);
+        draw_sitting_legs(b, env, tex, color, b.copied.coat, ext, [0f32, b.seat_y], false);
         return;
     }
     let pos = b.leg_pos(env);
-    let cdd = DrawData::new8(armor_leg_tex(env, ext), pos, Some(b.leg_frame), b.color_armor_body, b.leg_rotation, b.leg_vect, 1f32, b.player_effect);
+    let cdd = DrawData { shader: b.copied.coat, ..DrawData::new8(armor_leg_tex(env, ext), pos, Some(b.leg_frame), b.color_armor_body, b.leg_rotation, b.leg_vect, 1f32, b.player_effect) };
     draw_long_coat(b, env, cdd, ext);
 }
 
