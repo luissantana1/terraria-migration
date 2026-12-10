@@ -164,6 +164,9 @@ internal sealed class DrawProbeGame : Main
 		// vanilla's static tables that the draw code reads: projFrames (animation frame counts per projectile type) and the
 		// tile glow masks, set by Initialize_TileAndNPCData1 at the start of Main.Initialize. Pure table fills.
 		typeof(Main).GetMethod("Initialize_TileAndNPCData1", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
+		// Item.staff: the case list of Main.Initialize_Items (Main.cs 6898-6937, 39 ids; generated STAFF_IDS matches). The method
+		// itself calls SetDefaults on every item, which needs assets this headless host does not load, so only its staff fill runs here.
+		foreach (int st in new[] { 683, 723, 726, 739, 740, 741, 742, 743, 744, 788, 1296, 1308, 1326, 1444, 1445, 1446, 1801, 1930, 1931, 2188, 2750, 3006, 3051, 3209, 3210, 3377, 3476, 3569, 3571, 3787, 3852, 3870, 4062, 5065, 6152, 6153, 6154, 6155, 6173 }) Terraria.Item.staff[st] = true;
 		// Item.claw is filled by Main.Initialize_Items (Main.cs 6940) for item 1827 only: set it here (the glove 30 reads it).
 		Terraria.Item.claw[1827] = true;
 	}
@@ -1392,7 +1395,7 @@ internal sealed class DrawProbeGame : Main
 		for (int k = 0; k < held.Length; k++)
 		{
 			short hi = held[k];
-			states.Add(new KeyValuePair<string, Action<Player>>("held" + k, p => { p.inventory[0].SetDefaults(hi); }));  // selectedItem is 0 on a fresh Player (selectedItemState)
+			states.Add(new KeyValuePair<string, Action<Player>>("held" + k, p => { p.inventory[0].SetDefaults(hi); p.lastVisualizedSelectedItem = p.inventory[0].Clone(); }));  // selectedItem is 0 on a fresh Player (selectedItemState)
 		}
 		for (int t = 1; t < MountID.Count; t += 5)
 		{
@@ -1412,13 +1415,13 @@ internal sealed class DrawProbeGame : Main
 			states.Add(new KeyValuePair<string, Action<Player>>("mount" + mm, p => { p.mount.SetMount(mm, p); }));
 		}
 		short[] swordAndBow = { ItemID.CopperShortsword, ItemID.WoodenBow, ItemID.Torch, ItemID.Musket };
-		states.Add(new KeyValuePair<string, Action<Player>>("wolfSword", p => { p.mount.SetMount(52, p); p.inventory[0].SetDefaults(swordAndBow[0]); }));
-		states.Add(new KeyValuePair<string, Action<Player>>("wolfSwing", p => { p.mount.SetMount(52, p); p.inventory[0].SetDefaults(swordAndBow[0]); p.itemAnimation = 10; p.itemAnimationMax = 20; }));
-		states.Add(new KeyValuePair<string, Action<Player>>("wolfBow", p => { p.mount.SetMount(52, p); p.inventory[0].SetDefaults(swordAndBow[1]); }));
-		states.Add(new KeyValuePair<string, Action<Player>>("velBow", p => { p.mount.SetMount(54, p); p.inventory[0].SetDefaults(swordAndBow[1]); }));
-		states.Add(new KeyValuePair<string, Action<Player>>("velSwing", p => { p.mount.SetMount(54, p); p.inventory[0].SetDefaults(swordAndBow[0]); p.itemAnimation = 10; p.itemAnimationMax = 20; }));
-		states.Add(new KeyValuePair<string, Action<Player>>("velTorch", p => { p.mount.SetMount(54, p); p.inventory[0].SetDefaults(swordAndBow[2]); }));
-		states.Add(new KeyValuePair<string, Action<Player>>("velMusket", p => { p.mount.SetMount(54, p); p.inventory[0].SetDefaults(swordAndBow[3]); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("wolfSword", p => { p.mount.SetMount(52, p); p.inventory[0].SetDefaults(swordAndBow[0]); p.lastVisualizedSelectedItem = p.inventory[0].Clone(); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("wolfSwing", p => { p.mount.SetMount(52, p); p.inventory[0].SetDefaults(swordAndBow[0]); p.lastVisualizedSelectedItem = p.inventory[0].Clone(); p.itemAnimation = 10; p.itemAnimationMax = 20; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("wolfBow", p => { p.mount.SetMount(52, p); p.inventory[0].SetDefaults(swordAndBow[1]); p.lastVisualizedSelectedItem = p.inventory[0].Clone(); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("velBow", p => { p.mount.SetMount(54, p); p.inventory[0].SetDefaults(swordAndBow[1]); p.lastVisualizedSelectedItem = p.inventory[0].Clone(); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("velSwing", p => { p.mount.SetMount(54, p); p.inventory[0].SetDefaults(swordAndBow[0]); p.lastVisualizedSelectedItem = p.inventory[0].Clone(); p.itemAnimation = 10; p.itemAnimationMax = 20; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("velTorch", p => { p.mount.SetMount(54, p); p.inventory[0].SetDefaults(swordAndBow[2]); p.lastVisualizedSelectedItem = p.inventory[0].Clone(); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("velMusket", p => { p.mount.SetMount(54, p); p.inventory[0].SetDefaults(swordAndBow[3]); p.lastVisualizedSelectedItem = p.inventory[0].Clone(); }));
 		states.Add(new KeyValuePair<string, Action<Player>>("face1", p => { p.armor[0].SetDefaults(ItemID.CopperHelmet); p.face = 1; }));
 		// Plan 69 (7e1 part 2b, item 4), appended after face1: body and leg frame rows other than 0 (the frame rectangles are set
 		// directly, as the animation would), the composite arm at several itemAnimation values (sword, staff, bow), and a robe
@@ -1433,11 +1436,11 @@ internal sealed class DrawProbeGame : Main
 		foreach (int sa in new[] { 2, 5, 15, 18 })
 		{
 			int sw = sa;
-			states.Add(new KeyValuePair<string, Action<Player>>("swing" + sw, p => { p.inventory[0].SetDefaults(ItemID.CopperShortsword); p.itemAnimation = sw; p.itemAnimationMax = 20; }));
+			states.Add(new KeyValuePair<string, Action<Player>>("swing" + sw, p => { p.inventory[0].SetDefaults(ItemID.CopperShortsword); p.lastVisualizedSelectedItem = p.inventory[0].Clone(); p.itemAnimation = sw; p.itemAnimationMax = 20; }));
 		}
-		states.Add(new KeyValuePair<string, Action<Player>>("staff", p => { p.inventory[0].SetDefaults(ItemID.AmethystStaff); p.itemAnimation = 10; p.itemAnimationMax = 20; }));
-		states.Add(new KeyValuePair<string, Action<Player>>("staffIdle", p => { p.inventory[0].SetDefaults(ItemID.AmethystStaff); }));
-		states.Add(new KeyValuePair<string, Action<Player>>("bowSwing", p => { p.inventory[0].SetDefaults(ItemID.WoodenBow); p.itemAnimation = 10; p.itemAnimationMax = 20; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("staff", p => { p.inventory[0].SetDefaults(ItemID.AmethystStaff); p.lastVisualizedSelectedItem = p.inventory[0].Clone(); p.itemAnimation = 10; p.itemAnimationMax = 20; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("staffIdle", p => { p.inventory[0].SetDefaults(ItemID.AmethystStaff); p.lastVisualizedSelectedItem = p.inventory[0].Clone(); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("bowSwing", p => { p.inventory[0].SetDefaults(ItemID.WoodenBow); p.lastVisualizedSelectedItem = p.inventory[0].Clone(); p.itemAnimation = 10; p.itemAnimationMax = 20; }));
 		states.Add(new KeyValuePair<string, Action<Player>>("robe", p =>
 		{
 			Item robe = ContentSamples.ItemsByType.Values.FirstOrDefault(i => i.bodySlot == 21);
