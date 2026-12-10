@@ -7063,6 +7063,11 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`, Mou
 - Still open for d (vanilla): 21_Head `mountHandlesHeadDraw` branch (PlayerDrawLayers.cs 2579: `TheFace` with the eyelid, 2660 head 288 frame 2 black; `mountDrawsEyelid`); 22_FaceAcc mount 54 path (2825, `CanDrawOnVelociraptorMount`, 2814/2834/2854 helmet addon); 23_MountFront's `mountHandlesHeadDraw` block (3017: 21_Head, 22_FaceAcc, TorsoMinus/FrontAcc when `drawFrontAccInNeckAccLayer`); the head flags are set in PlayerDrawSet.cs 1812-1817 (mount 54 only); head offsets for mounts 52/55/56/61 (`ApplyHeadOffsetFromMount`, `head_offset_from_mount` in player_head.rs: currently zero for them, with the ChippysHeadband and 22_FaceAcc NC reasons).
 - The 5 mount-54 states and the mount 52/55/56/61 states stay NC until this is done.
 
+## 7e6-d1 status (2026-12-09): mount face vector for 52/55/56/61 (22_FaceAcc, Chippy's headband)
+
+- Code: `player_head.rs` `mount_face_vector` (`DrawPlayer_GetMountOffsetForFaceAcc`: 52 = (28, -2) * Directions; 55/56/61 = the head offset; the helmet addon is the velociraptor's only). Used by `draw_22_face_acc` (face, mask, flower, unicorn horn, angel halo) and `draw_chippys_headband` (before the (1, -2) offset). Mount 54 stays unported (d2).
+- Checker (w1h, verbatim): `states=1268 pass=1268 fail=0`; `snapshot round trip: states=1268 equal=1268`; `body states=1268 pass=1236 fail=0 not_comparable=29 no_record=3`; `head states=1268 pass=1268 fail=0 not_comparable=0 no_record=0`; JSON FAIL 0. Layer `DrawPlayer_22_FaceAcc` quads equal 249 of 249.
+
 ## 7e6-c scope (2026-12-09): not started; split into sub-steps
 
 - Mount.Draw: pristine Mount.cs 5568-6144 (577 lines), one branch per mount type, with the queen slime render-target case (type 50).

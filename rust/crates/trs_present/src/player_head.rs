@@ -169,8 +169,8 @@ pub(crate) fn tag_shaders(b: &mut BodyDraw, start: usize, prefix: &str, shader: 
 /// the swing come from the advanced shadows (`GetAdvancedShadow(k).Position`, k up to 30) and `Main.WindForVisuals`
 /// (the snapshot's world wind). A mount's head offset is not ported (mounts 52, 54, 55, 56, 61: unported).
 fn draw_chippys_headband(b: &mut BodyDraw, env: &mut BodyEnv) {
-    if matches!(b.mount_type, 52 | 54 | 55 | 56 | 61) {
-        b.unported.push("DrawPlayer_ChippysHeadband on a mount (mount head offset: not ported)");
+    if b.mount_type == 54 {
+        b.unported.push("DrawPlayer_ChippysHeadband on mount 54 (velociraptor face offset: 7e6-d2)");
         return;
     }
     let d: Dirs = [b.direction as f32, b.grav_dir];
@@ -231,8 +231,8 @@ fn draw_chippys_headband(b: &mut BodyDraw, env: &mut BodyEnv) {
     let ix = (b.position[0] - env.screen[0] - (src[2] / 2) as f32 + (b.width / 2) as f32) as i32;
     let iy = (b.position[1] - env.screen[1] + b.height as f32 - src[3] as f32 + 4.0) as i32;
     let v3 = [((ix as f32) + b.head_position[0]) + origin[0], ((iy as f32) + b.head_position[1]) + origin[1]];
-    // faceDrawOffset (GetFaceDrawOffset(23) is zero) + (1, -2) * Directions, then + zero (no mount), + vector3 + vector4.
-    let fo = add([0.0, 0.0], mul([1.0, -2.0], d));
+    // faceDrawOffset (GetFaceDrawOffset(23) is zero) + the mount vector, then + (1, -2) * Directions, then + vector3 + vector4.
+    let fo = add(mount_face_vector(b.mount_type, b.mount_frame, d), mul([1.0, -2.0], d));
     // vector4 = Main.OffsetsPlayerHeadgear[bodyFrame.Y / bodyFrame.Height] with Y - 2, times Directions.Y.
     let row = if b.body_frame[3] > 0 { (b.body_frame[1] / b.body_frame[3]) as usize } else { 0 };
     let oy = crate::player_body::OFFSETS_PLAYER_HEADGEAR_Y.get(row).copied().unwrap_or(0.0) - 2.0;
@@ -987,6 +987,16 @@ pub fn head_offset_from_mount(mount_type: i32, mount_frame: i32, d: Dirs) -> [f3
     }
 }
 
+/// `DrawPlayer_GetMountOffsetForFaceAcc` (PlayerDrawLayers.cs 2775) for the mounts other than 54: mount 52's (28, -2)
+/// times Directions, and the head offset of 55, 56 and 61 (the helmet addon is the velociraptor's only). Zero otherwise.
+pub(crate) fn mount_face_vector(mount_type: i32, mount_frame: i32, d: Dirs) -> [f32; 2] {
+    match mount_type {
+        52 => mul([28.0, -2.0], d),
+        55 | 56 | 61 => head_offset_from_mount(mount_type, mount_frame, d),
+        _ => [0.0, 0.0],
+    }
+}
+
 /// `flag4`: the head's hair, armour and chain are drawn unless the mount hides the player (`PlayerIsHidden`).
 fn flag4(b: &BodyDraw) -> bool {
     !(b.mount_type >= 0 && PLAYER_IS_HIDDEN.contains(&b.mount_type))
@@ -1033,14 +1043,11 @@ pub fn draw_22_face_acc(b: &mut BodyDraw, env: &mut BodyEnv) {
         b.unported.push("DrawPlayer_22_FaceAcc with mount 54 (velociraptor: 7e6)");
         return;
     }
-    if matches!(b.mount_type, 52 | 55 | 56 | 61) {
-        b.unported.push("DrawPlayer_22_FaceAcc on mounts 52/55/56/61 (mount head offsets: not ported)");
-        return;
-    }
     let d: Dirs = [b.direction as f32, b.grav_dir];
     let bf = b.body_frame;
-    // `vector` (the mount offset) is zero without a mount; the quads add `(int)` origin, headPosition and headVect.
-    let zero = [0.0f32, 0.0];
+    // `vector` (GetMountOffsetForFaceAcc): zero without a mount, and for 52/55/56/61 the mount's offset; the quads add
+    // the `(int)` origin, headPosition and headVect.
+    let zero = mount_face_vector(b.mount_type, b.mount_frame, d);
     let origin = head_origin(b, env);
     let hv = head_vect(b);
     let hp = b.head_position;
