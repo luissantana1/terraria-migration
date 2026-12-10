@@ -5267,6 +5267,35 @@ slice checks.
 - **Not yet:** no tile pass has a device check (c1-c3 are next), and no world sprite uses a tile pass (e). The 44 pipelines
   exist, and nothing selects them.
 
+## 7g2 e and f status (2026-12-10): painted tiles and walls draw through their pass, behind TRS_PAINT=1
+
+**e (commit f557a3c).** `trs_world::draw::paint` gained `PaintPass { pass, settings }`, `tile_paint(paint, type, style)` and
+`wall_paint(paint, wall)` (the pass from `pass_index` with the settings of the tile or wall; `None` for paint 0, the
+`paint & 31` test of `GetTileDrawTexture`). `DrawCmd` has a `paint` field (13 literal sites set `None`; tiles and walls
+set it; liquid, the black tile and the outlines stay unpainted). Tree and palm styles come from the existing
+`get_tree_biome` / `get_palm_tree_biome` (now `pub(crate)`). Tree tops, branches and cage tops are not set (blocked, below).
+The client's `WorldView` reads `TRS_PAINT` once; `paint_sprite` maps a draw to `ShaderId::tile(pass)` and the six
+settings in `params[0..6]`; without the flag every sprite is `ShaderId::NONE` with zero params, as before.
+Tests: `a_painted_tile_carries_its_pass_and_settings` (stone paint 5 = pass 5; dirt paint 5 = pass 32),
+`a_painted_wall_carries_its_pass` (wall paint 30 with the hacks = pass 43); trs_world 56 pass.
+Flag-off `world_snapshot` (The_Dope_Base, 960x540): byte-identical to `reports/tmp-7c/ws/base.png`.
+
+**f (synthetic check).** No vanilla capture was made: the 7g1 c probe does not read pixels back, so the flag-on
+comparison with vanilla is not feasible yet. The check is in two parts: (1) `world_view::paint_tests::a_painted_block_maps_to_its_pass_and_settings`
+runs a painted block through `draw_tiles` and `paint_sprite` and asserts the sprite's shader id and params; (2) the pixels
+come from the device families (`tile_gpu.rs`, c1-c3), which render every pass over the same texture and settings the
+sprite carries. A full DrawCmd-to-pixel device run is not written: it needs a headless frame of the world view, which is
+the client play test (waits for the user's quiet machine).
+
+## 7g2 blocked items (2026-12-10)
+
+- Tree tops, branches and cage tops: vanilla draws them through the special draw path (plan 67's special draws), not the
+  normal tile path, so they carry no paint yet.
+- Pass 44 is unbound in vanilla (`ConvertPaintIdToTileShaderIndex` never selects it); it is not used.
+- Coatings are not shader passes: Glow (1) is fullbright (plan 68 lighting), Echo (2) is the invisible-block alpha path.
+- Open user decisions, not touched: the six 7e decisions, the sampler-1 decision. The bool encoding of
+  `invertSpecialGroupResult` as 1.0 / 0.0 is an assumption to check against vanilla's float register.
+
 ## 7g2 c1-c3 status (2026-12-10): the device checks of the three families, PASS
 
 `rust/crates/trs_render_vk/tests/tile_gpu.rs` (new): each family renders its passes on the device (the renderer's pipelines,

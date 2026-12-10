@@ -257,3 +257,35 @@ impl WorldView {
         out.extend(behind.take().unwrap_or_default());
     }
 }
+
+#[cfg(test)]
+mod paint_tests {
+    use super::*;
+    use trs_world::draw::{draw_tiles, Area, DrawEnv};
+
+    /// A painted stone block (paint 5, no special group) and an unpainted one: the draw carries the pass, and
+    /// `paint_sprite` maps it to the sprite's shader id and the six settings the pass reads. This is the link between the
+    /// world's draw and the device families of `tile_gpu.rs`; the pixels are checked there.
+    #[test]
+    fn a_painted_block_maps_to_its_pass_and_settings() {
+        let mut w = trs_world::World::new(40, 40);
+        let t = w.tile_mut(10, 12);
+        t.set_active(true);
+        t.tile_type = 1;
+        t.frame_x = 36;
+        t.frame_y = 18;
+        t.set_color(5);
+        let mut out = Vec::new();
+        draw_tiles(&w, &DrawEnv::default(), Area { x0: 6, x1: 30, y0: 6, y1: 30 }, true, 0, &mut out);
+        let p = out[0].paint.expect("painted block");
+        let (shader, params) = paint_sprite(p);
+        assert_eq!(shader, trs_render::ShaderId::tile(5));
+        assert_eq!(params[0], p.settings.min_hue);
+        assert_eq!(params[1], p.settings.max_hue);
+        assert_eq!(params[2], p.settings.min_sat);
+        assert_eq!(params[3], p.settings.max_sat);
+        assert_eq!(params[4], p.settings.hue_test_offset);
+        assert_eq!(params[5], if p.settings.invert_special_group_result { 1.0 } else { 0.0 });
+    }
+}
+
