@@ -197,6 +197,8 @@ fn build_input(m: &Kv) -> PlayerDrawInput {
         skin_dye_packed: int(m, "skinDyePacked"),
         // cMount (7g3 g): absent in the records before it; the mount-54 eyelid shader, 0 when no dye.
         c_mount: m.get("cMount").map_or(0, |v| v.parse().unwrap_or(0)),
+        // cMinecart (7g3 g item 3): the mount draws' shader on a cart; absent in the older records, 0 then.
+        c_minecart: m.get("cMinecart").map_or(0, |v| v.parse().unwrap_or(0)),
         head: int(m, "head"),
         body: int(m, "body"),
         legs: int(m, "legs"),
@@ -1220,8 +1222,25 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
             for (i, w) in want.iter().enumerate() {
                 if got_sub_sh.get(i).map(|g| pass_of(*g)) == Some(pass_of(w.sh)) {
                     sh_ok += 1;
-                } else if std::env::var("LAYER_DEBUG").map_or(false, |l| l == name) {
-                    eprintln!("SHDBG {label} {name} {sub} k={} port shader {:?} vs record {}", w.k, got_sub_sh.get(i), w.sh);
+                } else {
+                    // Plan 69, 7g3 g item 1: every unequal shader row is printed (state, layer, quad index, the port's and
+                    // vanilla's raw shader ids, and the pass ids they map to). Never hidden: the rows are counted as FAIL in
+                    // the shader group.
+                    let got_raw = got_sub_sh.get(i).copied();
+                    // Rows with no port quad are the missing-quad failures already reported by the body states.
+                    if got_raw.is_some() { println!(
+                        "SHROW state={label} layer={name} sub={} quad={} got_shader={:?} want_shader={} got_pass={:?} want_pass={:?} head={head} cHead={c_head} tex={}",
+                        if sub.is_empty() { "-" } else { sub },
+                        w.k,
+                        got_raw,
+                        w.sh,
+                        got_raw.map(|g| pass_of(g)),
+                        pass_of(w.sh),
+                        w.tex
+                    ); }
+                    if std::env::var("LAYER_DEBUG").map_or(false, |l| l == name) {
+                        eprintln!("SHDBG {label} {name} {sub} k={} port shader {:?} vs record {}", w.k, got_raw, w.sh);
+                    }
                 }
             }
             let name_label: String = if partial { format!("{name} ({sub})") } else { name.to_string() };

@@ -219,6 +219,8 @@ pub struct BodyDraw {
     pub skin_dye: i32,
     /// `cMount` (the mount-54 eyelid's shader, 7g3 g).
     pub c_mount: i32,
+    /// `cMinecart` (Mount.currentShader on a cart, plan 69 7g3 g item 3).
+    pub c_minecart: i32,
     /// `colorBodySkin`, `colorLegs`, `colorShirt`, `colorUnderShirt`, `colorArmorBody`, `colorArmorLegs`, `floatingTubeColor`.
     pub color_body_skin: Rgba,
     /// `colorHead`, `colorEyeWhites`, `colorEyes` (7e4-a: the face draws).
@@ -577,6 +579,7 @@ impl BodyDraw {
             composite: front.composite.clone(),
             skin_dye: front.skin_dye_packed,
             c_mount: front.c_mount,
+            c_minecart: front.c_minecart,
             color_body_skin: colours.body_skin,
             color_head: colours.head,
             color_eye_whites: colours.eye_whites,

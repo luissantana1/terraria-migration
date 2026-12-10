@@ -107,6 +107,8 @@ pub struct PlayerDrawInput {
     pub skin_dye_packed: i32,
     /// `cMount` (the velociraptor's eyelid shader, 7g3 g; the snapshot's `c_mount`).
     pub c_mount: i32,
+    /// `cMinecart` (Mount.currentShader on a cart, plan 69 7g3 g item 3).
+    pub c_minecart: i32,
     pub head: i32,
     pub body: i32,
     pub legs: i32,
@@ -232,6 +234,8 @@ pub struct FrontDraw {
     pub skin_dye_packed: i32,
     /// `cMount` (7g3 g).
     pub c_mount: i32,
+    /// `cMinecart` (Mount.currentShader on a cart, plan 69 7g3 g item 3).
+    pub c_minecart: i32,
     pub is_sitting: bool,
     pub sitting_index: i32,
     pub is_sleeping: bool,
@@ -641,6 +645,7 @@ pub fn boring_setup_front(i: &PlayerDrawInput) -> Result<FrontDraw, Unported> {
         hair_dye_packed,
         skin_dye_packed: i.skin_dye_packed,
         c_mount: i.c_mount,
+        c_minecart: i.c_minecart,
         is_sitting,
         sitting_index,
         is_sleeping,

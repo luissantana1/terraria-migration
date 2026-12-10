@@ -130,7 +130,26 @@ fn witch_broom_rotation(b: &BodyDraw, env: &BodyEnv<'_>, st: &MountState) -> f32
 
 /// `Mount.Draw(playerDrawData, drawType, drawPlayer, Position, drawColor, playerEffect, shadow)` for the mount of `b`.
 /// The caller checks `mount.Active`. `st` is the mount state (the extra frame is advanced in place).
+/// `Mount.Draw` (PlayerDrawLayers, the mount draws of drawType 0-3). Vanilla gives every quad of `Mount.Draw` the static
+/// `Mount.currentShader` (`item.shader = currentShader`), which PlayerDrawSet sets to `cMinecart` on a cart, `cMount` on
+/// another mount, and 0 with no active mount (PlayerDrawSet.cs 432-437). The quads pushed here take that shader (7g3 g item 1).
 pub fn draw(b: &mut BodyDraw, env: &mut BodyEnv<'_>, draw_type: i32, st: &mut MountState) {
+    let start = b.cache.len();
+    draw_inner(b, env, draw_type, st);
+    let cart = MOUNT_ROWS.get(b.mount_type as usize).and_then(|r| *r).map_or(false, |r| r.minecart);
+    let mount_shader = if !b.mount_active {
+        0
+    } else if cart {
+        b.c_minecart
+    } else {
+        b.c_mount
+    };
+    for d in b.cache[start..].iter_mut() {
+        d.shader = mount_shader;
+    }
+}
+
+fn draw_inner(b: &mut BodyDraw, env: &mut BodyEnv<'_>, draw_type: i32, st: &mut MountState) {
     let mt = b.mount_type;
     let Some(row) = MOUNT_ROWS.get(mt as usize).and_then(|r| *r) else {
         b.unported.push("mount without data");
@@ -523,7 +542,7 @@ pub fn draw(b: &mut BodyDraw, env: &mut BodyEnv<'_>, draw_type: i32, st: &mut Mo
                     d.origin = [0f32, 0f32];
                     d.effect = 0;
                     d.ignore_player_rotation = true;
-                    d.shader = 0;
+                    // the shader is the mount's `currentShader` (set by `draw`)
                     b.push(d);
                 }
             }
