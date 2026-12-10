@@ -7041,13 +7041,20 @@ Vanilla line ranges (`pristine/Terraria/DataStructures/PlayerDrawLayers.cs`, Mou
 - Snapshot v29 (`PlayerSnap` `mount_super_cart`, `mount_broom_wind`, `mount_petting`; SimHost `MountInternals` fills them). The extra-frame counter (35) and the drill data are read per state; the draw advances the extra frame in the caller's `MountState` (presentation state, as vanilla's per drawn frame).
 - Probe: `[draw-mount]` line (all Mount.Draw inputs, reflection like SimHost; `mtNameId` from `ProjTrailReaders.NameId`), merged by the checker.
 - Server: `[SIM] layout ok ... player=1307/1307 version=29`; `[SIM] snapshot sweep: ticks 718, rows 13348, ... player rows 599, mismatches 0` (run-config build=7370df185e0c, log reports/run-server-432932.log).
-- Checker (w1g, verbatim): `states=1268 pass=1268 fail=0`; `snapshot round trip: states=1268 equal=1268`; `body states=1268 pass=1184 fail=0 not_comparable=81 no_record=3`; `head states=1268 pass=1268 fail=0 not_comparable=0 no_record=0`; JSON `"status": "FAIL"` count 0. Layer `DrawPlayer_02_MountBehindPlayer`: quads equal 78 of 78 (comparable states). w1g and w2g records and sweep logs byte-identical (`cmp`).
+- The first c3 checker run had no mount inputs: the probe runner's sweep-log filter did not keep `[draw-mount]`, so the checker used defaults for the mount states (the c3 commit's numbers were taken that way and are superseded). Fixed in the runner (`reports/tmp-7c/bin/run-player-probe.sh`) and recorded in the 7e6-c4 status below.
 - Tests: `cargo test --release -q -p trs_present -p trs_client -p trs_world` (262, 50, 35 passed); `cargo test --release -q -p terraria_rs --lib` 1539 passed.
 - Stand-ins and open items (each with its reason):
   - The client's `liquid_alpha` is a stand-in (`players.rs`: water style 0 settled to 1). It only feeds mount 12's fishron colour; the checker uses the probe's `Main.liquidAlpha`. Real value: 7e6-f.
   - `TryPettingMount` (mounts 62-65, Mount.cs 6144): a mouse input (`Main.myPlayer == whoAmI`); not ported; no draw effect in the probe. Open for the client input layer.
   - Not ported and reported as NC: `DrawMeowcartTrail` (mount 33, 7e6-e); queen slime 50 (render target, headless throws); `DrawPlayer_23_MountFront` (c4); mount 54 head and arm (d).
   - `_shouldSuperCart` and the witch broom's `InAPlaceWithWind` are server-computed snapshot fields; the port's round trip carries them, but no probe state sets a super cart (its dash and run speed are unverified).
+
+## 7e6-c4 status (2026-12-09): DrawPlayer_23_MountFront ported (contexts 2 and 3)
+
+- Code: `player_mount.rs` (`draw_23_mount_front`: drawType 2, then 3 unless the mount is 54; mount 54 reports `mount 54 head and arm (7e6-d)`); body order after 22_FaceAcc and before 24_Pulley; dispatch entry.
+- The probe runner's sweep-log filter now keeps `[draw-mount]` (it was missing: see the c3 status). The c3 numbers above are superseded.
+- Checker (w1h, verbatim): `states=1268 pass=1268 fail=0`; `snapshot round trip: states=1268 equal=1268`; `body states=1268 pass=1225 fail=0 not_comparable=40 no_record=3`; `head states=1268 pass=1268 fail=0 not_comparable=0 no_record=0`; JSON `"status": "FAIL"` count 0. Layers: `DrawPlayer_02_MountBehindPlayer` quads equal 84 of 84; `DrawPlayer_23_MountFront` quads equal 93 of 93 (comparable states). w1g and w1h, w2g and w2h: records and sweep logs byte-identical (`cmp`).
+- The 40 not-comparable states: mounts 54 (6 with its head and arm, 7e6-d), 52/55/56/61 head offsets (11, `DrawPlayer_22_FaceAcc`), and the unported parts of other slices (held backpack 6, wings 7e5); mount 33 (meowcart trail, 7e6-e) and queen slime 50 (no record: the headless throw) are NC as well.
 
 ## 7e6-c scope (2026-12-09): not started; split into sub-steps
 

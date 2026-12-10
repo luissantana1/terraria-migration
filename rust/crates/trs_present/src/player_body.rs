@@ -1544,6 +1544,8 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     // Table lines 52 and 53: Magiluminescence, then 22_FaceAcc (the mount-54 case is excluded by its own condition).
     v.push("DrawPlayer_21_1_Magiluminescence");
     v.push("DrawPlayer_22_FaceAcc");
+    // 23_MountFront: after 22_FaceAcc and before 24_Pulley, as in vanilla's layer order (7e6-c4).
+    v.push("DrawPlayer_23_MountFront");
     // Vanilla 25_Shield and 26_SolarShield (renderer lines 231-233) come after 22 and before 28 (7e5-s5).
     // Renderer 230: the back part of the front accessory, before 25_Shield (7e5-s6).
     // Table line 45 (24_Pulley, after the TorsoPlus at 43): before 32_FrontAcc_BackPart.
@@ -1607,6 +1609,7 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_17_Torso" => draw_17_torso,
         "DrawPlayer_28_ArmOverItem" => draw_28_arm_over_item,
         "DrawPlayer_02_MountBehindPlayer" => crate::player_mount::draw_02_mount_behind_player,
+        "DrawPlayer_23_MountFront" => crate::player_mount::draw_23_mount_front,
         "DrawPlayer_03_Carpet" => crate::player_debuff::draw_03_carpet,
         "DrawPlayer_03_PortableStool" => crate::player_debuff::draw_03_portable_stool,
         "DrawPlayer_06_WebbedDebuffBack" => crate::player_debuff::draw_06_webbed_back,

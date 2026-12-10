@@ -547,6 +547,23 @@ fn draw_tied_balloons(b: &mut BodyDraw, env: &mut BodyEnv<'_>, st: &MountState) 
     b.push(DrawData::new8(tex, pos, Some(src), b.color_mount, rotation, origin, 1f32, b.player_effect));
 }
 
+/// `DrawPlayer_23_MountFront` (PlayerDrawLayers.cs 3010): the mount's front sheet (drawType 2), then its front extra sheet
+/// (drawType 3) unless the mount is 54. Mount 54's head and arm (the mount handles the head draw, 7e6-d) are not ported: a
+/// state with that mount is not comparable.
+pub fn draw_23_mount_front(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
+    if !b.mount_active {
+        return;
+    }
+    let mut st = std::mem::take(&mut b.mount);
+    draw(b, env, 2, &mut st);
+    if b.mount_type == 54 {
+        b.unported.push("mount 54 head and arm (7e6-d)");
+    } else {
+        draw(b, env, 3, &mut st);
+    }
+    b.mount = st;
+}
+
 /// `DrawPlayer_02_MountBehindPlayer` (PlayerDrawLayers.cs 219): the mount's back sheets (drawType 0 and 1). The meowcart trail
 /// (`DrawMeowcartTrail`, mount 33) is not ported (7e6-e): a state that draws it is not comparable.
 pub fn draw_02_mount_behind_player(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
