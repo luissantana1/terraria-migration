@@ -375,6 +375,37 @@ pub struct CloudDraw {
     pub cloud: Cloud,
     pub pass: i32,
     pub cy: f32,
+    /// How many of the surface's draws come before this cloud (`draw_surface_bg` sets it: vanilla draws a pass's clouds at
+    /// the pass's `CloudsEnd`, between the surface layers, plan 69 7g1 e).
+    pub after: usize,
+    /// The colour of the draw: `cloud_colour` of the sky colour, the atmosphere and the global alpha (set by `draw_surface_bg`).
+    pub color: [u8; 4],
+}
+
+/// The colour of one cloud's draw (plan 69, 7g1 e): vanilla's `Cloud.cloudColor(ColorOfTheSkies)` (the scale times the cloud's
+/// alpha, clamped to 1, scales each channel, truncated), then `OriginalColorsForCloud` (pass 1 scales R and G), then
+/// `Main.atmo` when it is below 1, then the draw's colour times the global cloud alpha. XNA's `Color * float` truncates.
+/// `BetterColorsForClouds` has no caller in `NextHorizonRenderer.DrawCloud`, so it is not part of the draw.
+pub fn cloud_colour(sky: [u8; 4], cloud: &Cloud, pass: i32, atmo: f32, global_alpha: f32) -> [u8; 4] {
+    let mut num = cloud.scale * cloud.alpha;
+    if num > 1.0 {
+        num = 1.0;
+    }
+    let mut c = [0u8; 4];
+    for (out, &v) in c.iter_mut().zip(sky.iter()) {
+        *out = ((f32::from(v) * num) as i32) as u8;
+    }
+    if pass == 1 {
+        let n1 = cloud.scale * 0.8f32;
+        let n2 = (cloud.scale + 1f32) / 2f32 * 0.9f32;
+        c[0] = ((f32::from(c[0]) * n1) as i32) as u8;
+        c[1] = ((f32::from(c[1]) * n2) as i32) as u8;
+    }
+    let scale = |v: u8, k: f32| ((f32::from(v) * k) as i32).clamp(0, 255) as u8;
+    if atmo < 1.0 {
+        c = c.map(|v| scale(v, atmo));
+    }
+    c.map(|v| scale(v, global_alpha))
 }
 
 impl CloudDraw {
@@ -382,7 +413,7 @@ impl CloudDraw {
     pub fn canonical(&self) -> String {
         let c = &self.cloud;
         format!(
-            "alpha={:08x} pos={:08x},{:08x} scale={:08x} rot={:08x} A={:08x} type={} dir={} w={} h={} pass={} cY={:08x}",
+            "alpha={:08x} pos={:08x},{:08x} scale={:08x} rot={:08x} A={:08x} type={} dir={} w={} h={} pass={} cY={:08x} color={},{},{},{}",
             self.alpha.to_bits(),
             c.position[0].to_bits(),
             c.position[1].to_bits(),
@@ -394,7 +425,11 @@ impl CloudDraw {
             c.width,
             c.height,
             self.pass,
-            self.cy.to_bits()
+            self.cy.to_bits(),
+            self.color[0],
+            self.color[1],
+            self.color[2],
+            self.color[3]
         )
     }
 }
@@ -425,7 +460,7 @@ pub fn draw_clouds_closest(cl: &[Cloud], alpha: f32, bg_top_y: f32, screen_y: f3
     for c in cl.iter().take(CLOUD_COUNT) {
         if c.active && c.scale >= 1.15f32 {
             let num2 = c.position[1] * ((screen_height as f32) / 600f32) - 100f32;
-            out.push(CloudDraw { alpha, cloud: *c, pass: 3, cy: num2 + num });
+            out.push(CloudDraw { alpha, cloud: *c, pass: 3, cy: num2 + num, after: 0, color: [0; 4] });
         }
     }
 }
@@ -439,7 +474,7 @@ pub fn draw_clouds_closer(cl: &[Cloud], alpha: f32, bg_top_y: f32, screen_y: f32
     for c in cl.iter().take(CLOUD_COUNT) {
         if c.active && (c.scale as f64) < 1.15 && c.scale >= 1f32 {
             let num2 = c.position[1] * ((screen_height as f32) / 600f32);
-            out.push(CloudDraw { alpha, cloud: *c, pass: 2, cy: num2 + num + 200f32 });
+            out.push(CloudDraw { alpha, cloud: *c, pass: 2, cy: num2 + num + 200f32, after: 0, color: [0; 4] });
         }
     }
 }
@@ -467,7 +502,7 @@ pub fn draw_clouds_distant(
     for c in cl.iter().take(CLOUD_COUNT) {
         if c.active && c.scale < 1f32 {
             let y = c.position[1];
-            out.push(CloudDraw { alpha, cloud: *c, pass: 1, cy: y + num });
+            out.push(CloudDraw { alpha, cloud: *c, pass: 1, cy: y + num, after: 0, color: [0; 4] });
         }
     }
 }

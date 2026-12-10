@@ -101,11 +101,33 @@ internal sealed class ProbeHorizon : Terraria.GameContent.Drawing.IHorizonRender
 	public void DrawCloud(float globalCloudAlpha, Terraria.Cloud theCloud, int cloudPass, float cY)
 	{
 		if (Environment.GetEnvironmentVariable("CLOUD_DUMP") == "1" && ProbeDumpState.On) Console.WriteLine("[bg-cloud-canon] alpha=" + Bits(globalCloudAlpha) + " pos=" + Bits(theCloud.position.X) + "," + Bits(theCloud.position.Y) + " scale=" + Bits(theCloud.scale) + " rot=" + Bits(theCloud.rotation) + " A=" + Bits(theCloud.Alpha) + " type=" + theCloud.type + " dir=" + (int)theCloud.spriteDir + " w=" + theCloud.width + " h=" + theCloud.height + " pass=" + cloudPass + " cY=" + Bits(cY));
+		Microsoft.Xna.Framework.Color cc = CloudDrawColour(globalCloudAlpha, theCloud, cloudPass);
 		DrawRecorder.FeedCloud("alpha=" + Bits(globalCloudAlpha) + " pos=" + Bits(theCloud.position.X) + "," + Bits(theCloud.position.Y)
 			+ " scale=" + Bits(theCloud.scale) + " rot=" + Bits(theCloud.rotation) + " A=" + Bits(theCloud.Alpha) + " type=" + theCloud.type
-			+ " dir=" + (int)theCloud.spriteDir + " w=" + theCloud.width + " h=" + theCloud.height + " pass=" + cloudPass + " cY=" + Bits(cY));
+			+ " dir=" + (int)theCloud.spriteDir + " w=" + theCloud.width + " h=" + theCloud.height + " pass=" + cloudPass + " cY=" + Bits(cY)
+			+ " color=" + cc.R + "," + cc.G + "," + cc.B + "," + cc.A);
 		_inner.DrawCloud(globalCloudAlpha, theCloud, cloudPass, cY);
 	}
+	// Plan 69 (7g1 e): the colour the draw of EmptyHorizonRenderer.DrawCloud gets (the same operations, in the same order:
+	// cloudColor(ColorOfTheSkies), the pass-1 scaling, the atmosphere, then the draw's colour times the global alpha).
+	// The port's cloud colour (trs_present::bg_cloud::cloud_colour) is checked against these bytes.
+	private static Microsoft.Xna.Framework.Color CloudDrawColour(float globalCloudAlpha, Terraria.Cloud theCloud, int cloudPass)
+	{
+		Microsoft.Xna.Framework.Color c = theCloud.cloudColor(Terraria.Main.ColorOfTheSkies);
+		if (cloudPass == 1)
+		{
+			float num = theCloud.scale * 0.8f;
+			float num2 = (theCloud.scale + 1f) / 2f * 0.9f;
+			c.R = (byte)((float)(int)c.R * num);
+			c.G = (byte)((float)(int)c.G * num2);
+		}
+		if (Terraria.Main.atmo < 1f)
+		{
+			c *= Terraria.Main.atmo;
+		}
+		return c * globalCloudAlpha;
+	}
+
 	public void CloudsEnd() { _inner.CloudsEnd(); }
 	public void DrawSurfaceLayer(int layerIndex) { _inner.DrawSurfaceLayer(layerIndex); }
 	public void DrawLensFlare() { _inner.DrawLensFlare(); }
