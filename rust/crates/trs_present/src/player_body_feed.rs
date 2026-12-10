@@ -3,8 +3,7 @@
 //! that the snapshot carries: the front section (`input_from_snapshot`, `boring_setup_front`), the colours (`colours`), the
 //! raw body fields (`BodyRaw`, version 14), then the body calls in vanilla's order (`body_call_order`).
 //!
-//! Stand-ins (plan 69, "7e3 status"): the light samples are white (unlit, as the 7e2 hair colour is); `mouse_text_color` is
-//! 0 (the client keeps no mouse pulse); the shroomite, vortex and held-3106 stealth colours are off (`colours()` refuses
+//! Stand-ins (plan 69, "7e3 status"): the light samples are white (unlit, as the 7e2 hair colour is); the shroomite, vortex and held-3106 stealth colours are off (`colours()` refuses
 //! them); the shadow is 0 (a normal draw); the draw position is the player's world position and the camera is the screen.
 
 use terraria_rs::sim::snapshot::{EntitySnap, PlayerSnap, PLAYER_SNAP_DRAW_FULLBRIGHT, PLAYER_SNAP_DRAW_HAT_RACK_DOLL};
@@ -39,7 +38,7 @@ pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(
         shoe_color: packed(rgba(p.shoe_color)),
         immune_alpha: p.immune_alpha,
         shimmer_transparency: p.shimmer_transparency,
-        mouse_text_color: 0,
+        mouse_text_color: env.mouse_text_color,
         ghost_fade: p.ghost_fade,
         is_hat_rack_doll: df & PLAYER_SNAP_DRAW_HAT_RACK_DOLL != 0,
         is_display_doll: false,
@@ -106,7 +105,7 @@ pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(
         solar_shields: p.solar_shields,
         solar_pos0: p.solar_shield_pos0,
         mount_cart: p.mount_cart != 0,
-        mouse_text_color: 0,
+        mouse_text_color: env.mouse_text_color,
         arkhalis_color: under,
         immune_alpha: p.immune_alpha,
         shimmer_transparency: p.shimmer_transparency,

@@ -1821,6 +1821,9 @@ internal sealed class DrawProbeGame : Main
 			player[0] = p;
 			try
 			{
+				// Plan 69 (7e8-s2): Main.mouseTextColor varies per state (0..255, the whole byte), so the mouse pulse reaches the
+				// CTG gems and the armour tints in more than one value. The labels and seeds are unchanged.
+				Main.mouseTextColor = (byte)((si * 37) % 256);
 				states[si].Value(p);
 				p.UpdateEquips(0);
 				// Plan 69 (7e4-e2): the visible accessories (neck, horn and halo) are set by the private UpdateVisibleAccessories,

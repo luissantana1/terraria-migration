@@ -307,6 +307,16 @@ fn vec3(m: &Kv, k: &str) -> [f32; 3] {
     [parts[0], parts[1], parts[2]]
 }
 /// The colour inputs of the probe's `[draw-input]` line (plan 69, 7e1 part 2b).
+/// `Main.mouseTextColor` through the snapshot round trip (plan 69, 7e8-s2): the probe's byte is written into the world part
+/// (`WorldSnap`, as the server packs it) and read back; the port's input is the read value, not the probe's own.
+fn mouse_text_via_snapshot(m: &Kv) -> i32 {
+    use terraria_rs::sim::snapshot::WorldSnap;
+    let world = WorldSnap { mouse_text_color: int(m, "mouseTextColor") as u8, ..WorldSnap::default() };
+    let bytes = unsafe { std::mem::transmute::<WorldSnap, [u8; std::mem::size_of::<WorldSnap>()]>(world) };
+    let back: WorldSnap = unsafe { std::ptr::read_unaligned(bytes.as_ptr() as *const WorldSnap) };
+    i32::from(back.mouse_text_color)
+}
+
 fn build_colour_input(m: &Kv) -> ColourInput {
     ColourInput {
         hair_color_in: packed(m, "hairColorIn"),
@@ -318,7 +328,7 @@ fn build_colour_input(m: &Kv) -> ColourInput {
         shoe_color: packed(m, "shoeColor"),
         immune_alpha: int(m, "immuneAlpha"),
         shimmer_transparency: float(m, "shimmerTransparency"),
-        mouse_text_color: int(m, "mouseTextColor"),
+        mouse_text_color: mouse_text_via_snapshot(m),
         ghost_fade: float(m, "ghostFade"),
         is_hat_rack_doll: flag(m, "isHatRackDoll"),
         is_display_doll: flag(m, "isDisplayDoll"),
@@ -867,7 +877,7 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
         mount_cart: int(draw, "cart") != 0,
         mount_active: int(draw, "mountActive") != 0,
         turtle_armor: int(draw, "turtle") != 0,
-        mouse_text_color: int(input, "mouseTextColor"),
+        mouse_text_color: mouse_text_via_snapshot(input),
         arkhalis_color: under,
         immune_alpha: ci.immune_alpha,
         shimmer_transparency: ci.shimmer_transparency,
@@ -922,7 +932,7 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
     let global_time = f32::from_bits(int(draw, "globalTimeBits") as u32);
     // Main.timeForVisualEffects of the probe (the double bits of the body line), the glitter's clock.
     let time_for_visual_effects = f64::from_bits(draw.get("timeForVisualEffectsBits").expect("timeForVisualEffectsBits").parse::<i64>().expect("tfve bits") as u64);
-    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects };
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects, mouse_text_color: mouse_text_via_snapshot(input) };
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     let mut layers = Vec::new();
     let mut detail = String::new();
@@ -1256,7 +1266,7 @@ fn head_only_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, re
         mount_cart: int(draw, "cart") != 0,
         mount_active: int(draw, "mountActive") != 0,
         turtle_armor: int(draw, "turtle") != 0,
-        mouse_text_color: int(input, "mouseTextColor"),
+        mouse_text_color: mouse_text_via_snapshot(input),
         arkhalis_color: under,
         immune_alpha: ci.immune_alpha,
         shimmer_transparency: ci.shimmer_transparency,
@@ -1311,7 +1321,7 @@ fn head_only_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, re
     let global_time = f32::from_bits(int(draw, "globalTimeBits") as u32);
     // Main.timeForVisualEffects of the probe (the double bits of the body line), the glitter's clock.
     let time_for_visual_effects = f64::from_bits(draw.get("timeForVisualEffectsBits").expect("timeForVisualEffectsBits").parse::<i64>().expect("tfve bits") as u64);
-    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects };
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects, mouse_text_color: mouse_text_via_snapshot(input) };
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     if let Some(hp) = head.head_pos {
         b.head_position = hp;

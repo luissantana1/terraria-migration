@@ -56,6 +56,8 @@ pub struct BodyEnv<'a> {
     /// `Main.timeForVisualEffects` (a double; the server's `WorldSnap::time_for_visual_effects`): the glitter of the
     /// shimmer strips (`LiquidRenderer.GetShimmerGlitterColor`, front 12 and back 36).
     pub time_for_visual_effects: f64,
+    /// `Main.mouseTextColor` (the server's `WorldSnap::mouse_text_color`, version 32): the CTG gems and the armour tints.
+    pub mouse_text_color: i32,
 }
 
 /// `drawinfo.drawPlayer.GetImmuneAlpha(LiquidRenderer.GetShimmerGlitterColor(top: true, i / 16, 0), shadow)`, then times
