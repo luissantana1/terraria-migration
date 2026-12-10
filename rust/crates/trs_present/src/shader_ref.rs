@@ -540,9 +540,8 @@ mod tests {
 
     #[test]
     fn unknown_opcode_is_an_error() {
-        // `log` is not in any body of the PixelShader passes used so far: it stays refused until a pass needs it (`pow` and `exp`
-        // came with the misc passes, 7g4 s2).
-        assert!(PsProgram::from_lines(["log r0.x, r0.x"].into_iter()).is_err());
+        // `texkill` is in no vanilla body: it stays refused. (`log` and `nrm` came with the ScreenShader passes, 7g5 s2.)
+        assert!(PsProgram::from_lines(["texkill r0"].into_iter()).is_err());
         assert!(PsProgram::from_lines(["sincos r0.z, r0.x, c1, c2"].into_iter()).is_err());
     }
 
