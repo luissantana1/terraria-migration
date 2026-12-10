@@ -122,6 +122,8 @@ pub struct BodyDraw {
     /// Version 27 (7e6-b): the carpet, stool, pulley and webbed/shimmering inputs of the layers in `player_debuff`.
     /// The overlay inputs (7e7-s1), copied from the input.
     pub overlay: crate::player_overlay::PlayerOverlay,
+    /// `HeightOffsetVisual` (the mount height offset, `PlayerDrawSet.mountOffSet`; 7e7-e, the CTG gems).
+    pub height_offset_visual: f32,
     pub carpet_frame: i32,
     pub carpet_dye: i32,
     pub stool_dye: i32,
@@ -485,6 +487,7 @@ impl BodyDraw {
             gfx_off_y: input.gfx_off_y,
             mount_playeroffset: input.mount_playeroffset,
             overlay: input.overlay,
+            height_offset_visual: input.mount_player_offset,
             carpet_frame: input.carpet_frame,
             carpet_dye: input.copied.carpet,
             stool_dye: input.stool_dye,
@@ -1525,6 +1528,16 @@ pub fn torso_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
     b.position[1] -= b.torso_offset;
 }
 
+/// `DrawPlayer_extra_MountPlus` (PlayerDrawLayers.cs 30): `Position.Y += (int)mountOffSet / 2` (7e7-l).
+pub fn mount_plus(b: &mut BodyDraw, _env: &mut BodyEnv) {
+    b.position[1] += ((b.height_offset_visual as i32) / 2) as f32;
+}
+
+/// `DrawPlayer_extra_MountMinus` (PlayerDrawLayers.cs 35): the inverse of `mount_plus`.
+pub fn mount_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
+    b.position[1] -= ((b.height_offset_visual as i32) / 2) as f32;
+}
+
 /// The body calls of `DrawPlayer_UseNormalLayers` in vanilla's order (`player_layer_table.rs`), for the state's `wearsRobe`
 /// and body. The leggings and the shoes are each called twice with complementary conditions (the table's lines 40-43): the
 /// `wearsRobe && body != 166` pair first when it holds, the other pair otherwise. Brackets are listed as their call names.
@@ -1532,7 +1545,7 @@ pub fn torso_minus(b: &mut BodyDraw, _env: &mut BodyEnv) {
 pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     let robe = wears_robe && body != 166;
     // Carpet and stool (03) after 01_2 (net offset 0 there); the webbed back (06) inside a TorsoPlus pair (6 and 12).
-    let mut v = vec!["DrawPlayer_01_2_JimsCloak", "DrawPlayer_02_MountBehindPlayer", "DrawPlayer_03_Carpet", "DrawPlayer_03_PortableStool", "bracket:TorsoPlus", "DrawPlayer_04_ElectrifiedDebuffBack", "DrawPlayer_06_WebbedDebuffBack", "bracket:TorsoMinus", "DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_27_HeldItem#1", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
+    let mut v = vec!["DrawPlayer_01_2_JimsCloak", "DrawPlayer_02_MountBehindPlayer", "DrawPlayer_03_Carpet", "DrawPlayer_03_PortableStool", "bracket:TorsoPlus", "DrawPlayer_04_ElectrifiedDebuffBack", "DrawPlayer_05_ForbiddenSetRing", "DrawPlayer_05_2_SafemanSun", "DrawPlayer_06_WebbedDebuffBack", "bracket:TorsoMinus", "DrawPlayer_08_Backpacks", "DrawPlayer_08_1_Tails", "DrawPlayer_09_Wings", "DrawPlayer_01_BackHair", "DrawPlayer_10_BackAcc", "DrawPlayer_01_3_BackHead", "DrawPlayer_11_Balloons", "DrawPlayer_27_HeldItem#1", "DrawPlayer_13_ArmorBackCoat", "DrawPlayer_12_1_BalloonFronts", "DrawPlayer_12_Skin"];
     if robe {
         v.push("DrawPlayer_14_Shoes");
         v.push("DrawPlayer_13_Leggings");
@@ -1560,9 +1573,13 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     // Renderer 230: the back part of the front accessory, before 25_Shield (7e5-s6).
     // Table line 45 (24_Pulley, after the TorsoPlus at 43): before 32_FrontAcc_BackPart.
     v.push("DrawPlayer_24_Pulley");
+    // JimsDroneRadio: after 24_Pulley and before 32_FrontAcc_BackPart (7e7-h).
+    v.push("DrawPlayer_JimsDroneRadio");
     v.push("DrawPlayer_32_FrontAcc_BackPart");
     v.push("DrawPlayer_25_Shield");
+    v.push("bracket:MountPlus");
     v.push("DrawPlayer_26_SolarShield");
+    v.push("bracket:MountMinus");
     // Table lines 54/56 (their TorsoMinus/TorsoPlus pair nets to plus) keep the offset applied up to 28 (line 66); 70 ends it.
     v.push("DrawPlayer_27_HeldItem#2");
     v.push("DrawPlayer_28_ArmOverItem");
@@ -1581,6 +1598,9 @@ pub fn body_call_order(wears_robe: bool, body: i32) -> Vec<&'static str> {
     // After 33 (7e7-a, 7e7-b): 34_ElectrifiedDebuffFront, then 35_IceBarrier.
     v.push("DrawPlayer_34_ElectrifiedDebuffFront");
     v.push("DrawPlayer_35_IceBarrier");
+    // 36_CTG and 37_BeetleBuff (7e7-e, 7e7-f). 38_EyebrellaCloud is not listed: BODY_LAYERS_NOT_PORTED.
+    v.push("DrawPlayer_36_CTG");
+    v.push("DrawPlayer_37_BeetleBuff");
     v
 }
 
@@ -1631,14 +1651,24 @@ pub fn body_fn(name: &str) -> Option<BodyFn> {
         "DrawPlayer_04_ElectrifiedDebuffBack" => crate::player_overlay::draw_04_electrified_back,
         "DrawPlayer_34_ElectrifiedDebuffFront" => crate::player_overlay::draw_34_electrified_front,
         "DrawPlayer_35_IceBarrier" => crate::player_overlay::draw_35_ice_barrier,
+        "DrawPlayer_05_ForbiddenSetRing" => crate::player_overlay::draw_05_forbidden_ring,
+        "DrawPlayer_05_2_SafemanSun" => crate::player_overlay::draw_05_2_safeman_sun,
+        "DrawPlayer_JimsDroneRadio" => crate::player_overlay::draw_jims_drone_radio,
+        "DrawPlayer_36_CTG" => crate::player_overlay::draw_36_ctg,
+        "DrawPlayer_37_BeetleBuff" => crate::player_overlay::draw_37_beetle_buff,
         "bracket:TorsoPlus" => torso_plus,
         "bracket:TorsoMinus" => torso_minus,
+        "bracket:MountPlus" => mount_plus,
+        "bracket:MountMinus" => mount_minus,
         _ => return None,
     })
 }
 
 /// The body layers the port does not draw yet (their quads make a state not comparable).
-pub const BODY_LAYERS_NOT_PORTED: &[&str] = &[];
+pub const BODY_LAYERS_NOT_PORTED: &[&str] = &[
+    // 38_EyebrellaCloud (PlayerDrawLayers.cs 4157): Lighting.GetColor at the player's top; the snapshot has no light sample (plan 68).
+    "DrawPlayer_38_EyebrellaCloud",
+];
 
 /// Record layers ported only in part: a state is comparable only when the record's quads of the layer that are outside the
 /// ported sub-draw are absent (the checker reports the rest as not comparable).

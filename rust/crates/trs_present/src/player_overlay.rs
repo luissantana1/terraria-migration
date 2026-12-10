@@ -4,7 +4,7 @@
 //! its quads when its condition holds; the arithmetic follows vanilla, the `(int)` casts and integer divisions included.
 
 use super::player_body::{BodyDraw, BodyEnv};
-use super::player_colour::Rgba;
+use super::player_colour::{multiply, Rgba};
 use super::player_debuff::body_debuff_anchor;
 use super::player_quad::DrawData;
 use super::player_body::named_tex;
@@ -136,4 +136,203 @@ pub fn draw_35_ice_barrier(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
     let source = [0, num * b.overlay.ice_barrier_frame as i32, iw, num];
     let white = Rgba { r: 255, g: 255, b: 255, a: 255 };
     push(b, env, "Images/IceBarrier", pos, Some(source), white, 0f32, [(fw / 2) as f32, (fh / 2) as f32]);
+}
+
+/// `Color.Lerp(c, Color.White, t)` (XNA: each channel `(int)(a + (b - a) * t)`, clamped amount).
+fn lerp_white(c: Rgba, t: f32) -> Rgba {
+    let ch = |a: u8| (a as f32 + (255f32 - a as f32) * t) as i32 as u8;
+    Rgba { r: ch(c.r), g: ch(c.g), b: ch(c.b), a: ch(c.a) }
+}
+
+/// `Color.MultiplyRGB(other)` (Utils.cs 2111): each channel `(byte)((float)(a * b) / 255)`; the three-argument `Color` gives alpha 255.
+fn multiply_rgb(a: Rgba, o: Rgba) -> Rgba {
+    let ch = |x: u8, y: u8| ((x as i32 * y as i32) as f32 / 255f32) as u8;
+    Rgba { r: ch(a.r, o.r), g: ch(a.g, o.g), b: ch(a.b, o.b), a: 255 }
+}
+
+/// `new Vector2(x, y).ToRotationVector2()` as (cos, sin).
+fn rotation_vector(angle: f32) -> [f32; 2] {
+    [angle.cos(), angle.sin()]
+}
+
+/// One quad with a dye shader (the body's `copied` id; 0 for none).
+fn push_shaded(b: &mut BodyDraw, env: &BodyEnv, name: &str, pos: [f32; 2], source: Option<[i32; 4]>, color: Rgba, rotation: f32, origin: [f32; 2], shader: i32) {
+    let tex = named_tex(env, name);
+    let mut d = DrawData::new8(tex, pos, source, color, rotation, origin, 1f32, b.player_effect);
+    d.shader = shader;
+    b.push(d);
+}
+
+/// The screen offset of the body (`Position - screen`).
+fn screen_pos(b: &BodyDraw, env: &BodyEnv) -> [f32; 2] {
+    [b.position[0] - env.screen[0], b.position[1] - env.screen[1]]
+}
+
+/// `DrawPlayer_05_ForbiddenSetRing` (PlayerDrawLayers.cs 280): the ring's sheet (Extra 74, tinted by the body's armour) and its
+/// four glow copies (GlowMask 217) turning round it. The cooldown lock stops the turn and dims the glow.
+pub fn draw_05_forbidden_ring(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
+    if !(b.overlay.set_forbidden && b.shadow == 0f32) {
+        return;
+    }
+    let tau = std::f32::consts::PI * 2f32;
+    let mut color = lerp_white(b.color_armor_body, 0.7f32);
+    let (vw, vh) = (env.size)("Images/Extra_74");
+    let mc = b.misc_counter as f32;
+    let mut num = ((mc / 300f32 * tau).sin() * 6f32) as i32;
+    let mut num2 = (mc / 75f32 * tau).cos() * 4f32;
+    let base = Rgba { r: 80, g: 70, b: 40, a: 0 };
+    let mut color2 = multiply(multiply(base, num2 / 8f32 + 0.5f32), 0.8f32);
+    let unlocked = !b.overlay.set_forbidden_cooldown_locked;
+    if !unlocked {
+        num = 0;
+        num2 = 2f32;
+        color2 = multiply(base, 0.3f32);
+        color = multiply_rgb(color, Rgba { r: 127, g: 127, b: 255, a: 255 });
+    }
+    let mut vector = anchor_0(b, env);
+    let (mut num3, mut num4) = (10i32, 20i32);
+    if b.head == 238 {
+        num3 += 4;
+        num4 += 4;
+    }
+    let grav = b.grav_dir;
+    vector[0] += (-b.direction * num3) as f32;
+    vector[1] += (-num4) as f32 * grav + num as f32 * grav;
+    let origin = [vw as f32 / 2f32, vh as f32 / 2f32];
+    push_shaded(b, env, "Images/Extra_74", vector, None, color, b.body_rotation, origin, b.copied.body);
+    for k in 0..4 {
+        let r = rotation_vector(k as f32 * (std::f32::consts::PI / 2f32));
+        let at = [vector[0] + r[0] * num2, vector[1] + r[1] * num2];
+        push_shaded(b, env, "Images/Glow_217", at, None, color2, b.body_rotation, origin, 0);
+    }
+}
+
+/// The body-frame anchor of the overlays (`Position - screen`, the bodyFrame and width/height terms, `bodyPosition` and the frame's
+/// centre). The same expression as `player_debuff::body_debuff_anchor` with no extra y.
+fn anchor_0(b: &BodyDraw, env: &BodyEnv) -> [f32; 2] {
+    super::player_debuff::body_debuff_anchor(b, env, 0f32)
+}
+
+/// `DrawPlayer_05_2_SafemanSun` (PlayerDrawLayers.cs 349): Safeman's sun over a head 238, with the same turn as the ring. A mount
+/// 55 or 56 (and 61) lowers it by 22.
+pub fn draw_05_2_safeman_sun(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
+    if b.head != 238 || b.shadow != 0f32 {
+        return;
+    }
+    let tau = std::f32::consts::PI * 2f32;
+    let color = lerp_white(b.color_armor_body, 0.7f32);
+    let (vw, vh) = (env.size)("Images/Extra_152");
+    let mc = b.misc_counter as f32;
+    let num = ((mc / 300f32 * tau).sin() * 6f32) as i32;
+    let num2 = (mc / 75f32 * tau).cos() * 4f32;
+    let color2 = multiply(multiply(Rgba { r: 80, g: 70, b: 40, a: 0 }, num2 / 8f32 + 0.5f32), 0.8f32);
+    let mut vector = anchor_0(b, env);
+    let (num3, mut num4) = (8i32 + 4, 20i32 + 4);
+    if b.mount_active {
+        let t = b.mount_type;
+        if (55..=56).contains(&t) || t == 61 {
+            num4 -= 22;
+        }
+    }
+    let grav = b.grav_dir;
+    vector[0] += (-b.direction * num3) as f32;
+    vector[1] += (-num4) as f32 * grav + num as f32 * grav;
+    let origin = [vw as f32 / 2f32, vh as f32 / 2f32];
+    let shader = b.copied.head;
+    push_shaded(b, env, "Images/Extra_152", vector, None, color, b.body_rotation, origin, shader);
+    for k in 0..4 {
+        let r = rotation_vector(k as f32 * (std::f32::consts::PI / 2f32));
+        let at = [vector[0] + r[0] * num2, vector[1] + r[1] * num2];
+        push_shaded(b, env, "Images/Extra_152", at, None, color2, b.body_rotation, origin, shader);
+    }
+}
+
+/// `DrawPlayer_37_BeetleBuff` (PlayerDrawLayers.cs 4130): each beetle orb as five fading trail copies (the armour colour darkened
+/// by `0.5 - 0.1 j`, trailing back along the orb's velocity) and the orb in the armour colour.
+pub fn draw_37_beetle_buff(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
+    if (!b.overlay.beetle_offense && !b.overlay.beetle_defense) || b.shadow != 0f32 {
+        return;
+    }
+    let (bw, bh) = (env.size)("Images/BeetleOrb");
+    let s = screen_pos(b, env);
+    let source = |frame: i32| [0, bh / 3 * frame + 1, bw, bh / 3 - 2];
+    let origin = [(bw / 2) as f32, (bh / 6) as f32];
+    let base_x = (s[0] + (b.width / 2) as f32) as i32 as f32;
+    let base_y = (s[1] + (b.height / 2) as f32) as i32 as f32;
+    for i in 0..b.overlay.beetle_orbs.max(0) as usize {
+        let pos = b.overlay.beetle_pos[i];
+        let vel = b.overlay.beetle_vel[i];
+        for j in 0..5 {
+            let num = 0.5f32 - (j as f32) * 0.1f32;
+            let colour = multiply(b.color_armor_body, num);
+            let vector = [-vel[0] * j as f32, -vel[1] * j as f32];
+            let at = [base_x + pos[0] + vector[0], base_y + pos[1] + vector[1]];
+            push_shaded(b, env, "Images/BeetleOrb", at, Some(source(b.overlay.beetle_frame)), colour, 0f32, origin, 0);
+        }
+        let at = [base_x + pos[0], base_y + pos[1]];
+        let colour = b.color_armor_body;
+        push_shaded(b, env, "Images/BeetleOrb", at, Some(source(b.overlay.beetle_frame)), colour, 0f32, origin, 0);
+    }
+}
+
+/// `DrawPlayer_JimsDroneRadio` (PlayerDrawLayers.cs 2056): the radio of Jim's drone (held 5451 or 5738) on the waist, when the
+/// item is not in use.
+pub fn draw_jims_drone_radio(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
+    if !(b.held_type == 5451 || b.held_type == 5738) || b.item_animation != 0 {
+        return;
+    }
+    let bf = b.body_frame;
+    let s = screen_pos(b, env);
+    let (bw, bh) = (bf[2], bf[3]);
+    let x = (s[0] - (bw / 2) as f32 + (b.width / 2) as f32) as i32 + b.direction * 2;
+    let y = (s[1] + b.height as f32 - bh as f32 + 4f32 + 14f32) as i32 as f32;
+    let pos = [x as f32 + b.body_position[0] + (bw / 2) as f32, y + b.body_position[1] + (bh / 2) as f32];
+    let shader = b.copied.waist;
+    let colour = b.color_armor_legs;
+    push_shaded(b, env, "Images/Extra_261", pos, Some(bf), colour, b.leg_rotation, b.leg_vect, shader);
+}
+
+/// `DrawPlayer_36_CTG` (PlayerDrawLayers.cs 4051): the owned large gems turning round the head, each at a radius that shrinks with
+/// the count. Its colour and scale read `Main.mouseTextColor` (the client's UI value: `b.mouse_text_color`).
+pub fn draw_36_ctg(b: &mut BodyDraw, env: &mut BodyEnv<'_>) {
+    let owned = b.overlay.owned_large_gems;
+    if b.shadow != 0f32 || owned == 0 {
+        return;
+    }
+    let tau = std::f32::consts::PI * 2f32;
+    let count = (0..7).filter(|i| owned & (1 << i) != 0).count() as f32;
+    let num2 = 1f32 - count * 0.06f32;
+    let mut num3 = (count - 1f32) * 4f32;
+    num3 += match count as i32 {
+        2 => 10f32,
+        3 => 8f32,
+        4 | 5 => 6f32,
+        6 => 2f32,
+        _ => 0f32,
+    };
+    let num4 = b.misc_counter as f32 / 300f32 * tau;
+    if !(count > 0f32) {
+        return;
+    }
+    let num5 = tau / count;
+    let mut num6 = 0f32;
+    let num7 = 38f32 - b.height_offset_visual;
+    let s = screen_pos(b, env);
+    let centre_x = (s[0] + (b.width / 2) as f32) as i32 as f32;
+    let base = [centre_x, (s[1] - num7) as i32 as f32];
+    let mouse = b.mouse_text_color;
+    for j in 0..7 {
+        if owned & (1 << j) == 0 {
+            num6 += 1f32;
+            continue;
+        }
+        let v3 = rotation_vector(num4 + num5 * (j as f32 - num6));
+        let (w, h) = (env.size)(&format!("Images/Gem_{j}"));
+        let at = [base[0] + v3[0] * num3, base[1] + v3[1] * num3];
+        let colour = Rgba { r: 250, g: 250, b: 250, a: (mouse / 2) as u8 };
+        let scale = (mouse as f32 / 1000f32 + 0.8f32) * num2;
+        let tex = named_tex(env, &format!("Images/Gem_{j}"));
+        let d = DrawData::new8(tex, at, None, colour, 0f32, [w as f32 / 2f32, h as f32 / 2f32], scale, 0);
+        b.push(d);
+    }
 }

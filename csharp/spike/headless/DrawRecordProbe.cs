@@ -1771,6 +1771,29 @@ internal sealed class DrawProbeGame : Main
 		states.Add(new KeyValuePair<string, Action<Player>>("iceBarrier0", p => { p.iceBarrier = true; p.iceBarrierFrame = 0; }));
 		states.Add(new KeyValuePair<string, Action<Player>>("iceBarrier5", p => { p.iceBarrier = true; p.iceBarrierFrame = 5; }));
 		states.Add(new KeyValuePair<string, Action<Player>>("iceBarrier11", p => { p.iceBarrier = true; p.iceBarrierFrame = 11; }));
+		// Plan 69 (7e7-c, 7e7-d, 7e7-f, 7e7-h, 7e7-e): the forbidden set ring (05), Safeman's sun (05_2, head 238), the beetle orbs
+		// (37), Jim's drone radio (held 5451 or 5738, not while in use), and the owned large gems (36, CTG).
+		states.Add(new KeyValuePair<string, Action<Player>>("forbidden0", p => { p.setForbidden = true; p.miscCounter = 0; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("forbiddenM150", p => { p.setForbidden = true; p.miscCounter = 150; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("forbiddenM75", p => { p.setForbidden = true; p.miscCounter = 75; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("forbiddenLocked", p => { p.setForbidden = true; p.setForbiddenCooldownLocked = true; p.miscCounter = 150; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("forbiddenHead238", p => { p.setForbidden = true; p.head = 238; p.miscCounter = 150; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("safemanHead238", p => { p.head = 238; p.miscCounter = 150; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("safemanHead238M0", p => { p.head = 238; p.miscCounter = 0; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("safemanMount55", p => { p.head = 238; p.miscCounter = 150; p.mount.SetMount(55, p); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("safemanMount61", p => { p.head = 238; p.miscCounter = 75; p.mount.SetMount(61, p); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("beetleOff1", p => { p.beetleOffense = true; p.beetleOrbs = 1; p.beetleFrame = 0; p.beetlePos[0] = new Vector2(3f, -2f); p.beetleVel[0] = new Vector2(1.5f, 0.5f); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("beetleDef3", p => { p.beetleDefense = true; p.beetleOrbs = 3; p.beetleFrame = 2; p.beetlePos[0] = new Vector2(3f, -2f); p.beetleVel[0] = new Vector2(1.5f, 0.5f); p.beetlePos[1] = new Vector2(-4f, 6f); p.beetleVel[1] = new Vector2(-0.5f, 2f); p.beetlePos[2] = new Vector2(0f, 9f); p.beetleVel[2] = new Vector2(0.25f, -1f); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("beetleNone", p => { p.beetleOrbs = 2; p.beetlePos[0] = new Vector2(3f, -2f); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("drone5451", p => { p.inventory[p.selectedItem].SetDefaults(5451); p.lastVisualizedSelectedItem = p.inventory[p.selectedItem].Clone(); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("drone5738", p => { p.inventory[p.selectedItem].SetDefaults(5738); p.lastVisualizedSelectedItem = p.inventory[p.selectedItem].Clone(); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("droneAnim", p => { p.inventory[p.selectedItem].SetDefaults(5451); p.lastVisualizedSelectedItem = p.inventory[p.selectedItem].Clone(); p.itemAnimation = 5; p.itemAnimationMax = 10; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("gems1", p => { p.ownedLargeGems[0] = true; p.miscCounter = 0; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("gems3M150", p => { p.ownedLargeGems[0] = true; p.ownedLargeGems[2] = true; p.ownedLargeGems[4] = true; p.miscCounter = 150; }));
+		states.Add(new KeyValuePair<string, Action<Player>>("gemsAll", p => { for (int g = 0; g < 7; g++) p.ownedLargeGems[g] = true; p.miscCounter = 30; }));
+		// Plan 69 (7e7-l): the mount brackets (MountPlus, 26_SolarShield, MountMinus): a solar shield on a mount with a height offset.
+		states.Add(new KeyValuePair<string, Action<Player>>("solarMount", p => { p.solarShields = 3; p.solarShieldPos[0] = new Vector2(5f, 3f); p.mount.SetMount(6, p); }));
+		states.Add(new KeyValuePair<string, Action<Player>>("solarMountCart", p => { p.solarShields = 2; p.solarShieldPos[0] = new Vector2(-4f, 2f); p.mount.SetMount(55, p); }));
 		string fromS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_FROM");
 		string toS = Environment.GetEnvironmentVariable("PLAYER_SWEEP_TO");
 		int from = fromS == null ? 0 : int.Parse(fromS);
