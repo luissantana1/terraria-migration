@@ -999,7 +999,7 @@ mod tests {
         assert!(ported(&Row::of(&row(0, 1))));
         assert!(ported(&Row::of(&row(0, 169))));
         assert!(ported(&Row::of(&row(0, 637))));
-        assert!(!ported(&Row::of(&row(0, 657))));
+        assert!(!ported(&Row::of(&row(0, 398))));
         assert!(ported(&Row::of(&row(0, 668))));
         let mut r = row(0, 1);
         r.ai[1] = 364.0;
@@ -1084,9 +1084,9 @@ mod tests {
 
     #[test]
     fn stand_ins_are_the_rows_the_layer_does_not_draw() {
-        let mut n = Npcs::new(vec![Row::of(&row(0, 1)), Row::of(&row(1, 657)), Row::of(&EntitySnap { kind: SNAP_NPC, ..row(2, 0) })]);
+        let mut n = Npcs::new(vec![Row::of(&row(0, 1)), Row::of(&row(1, 398)), Row::of(&EntitySnap { kind: SNAP_NPC, ..row(2, 0) })]);
         let views = n.stand_in_views();
-        assert_eq!(views.iter().map(|v| v.type_).collect::<Vec<_>>(), vec![657, 0]);
+        assert_eq!(views.iter().map(|v| v.type_).collect::<Vec<_>>(), vec![398, 0]);
         assert!(views.iter().all(|v| v.kind == trs_present::entity::Kind::Npc));
         assert_eq!(n.frame.stand_in, 2);
     }
