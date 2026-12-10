@@ -5040,7 +5040,7 @@ checks are most of it. `Graphics/Light` (5,452 lines) is the lighting engine, al
 
 | | What | Vanilla | Rust/GLSL (est.) | Check / gate |
 |---|---|---|---|---|
-| 7g1 | **Tooling and the shader path.** Extract and disassemble `ScreenShader` and `TileShader` as `PixelShader` was (pass counts, constants); the check harness: for each pass, the port's GLSL on the GPU against a reference on the same input image (a CPU interpreter of the ps_2_0 disassembly, or vanilla's effect run headless if the probe can capture it — decide by trying); the renderer side: a sprite carries a shader id and parameters, a pipeline per pass, built with `naga` (§6.1); a **shader registry mods can add to** (§10). First pass: `HorizonClouds` | ~0.3k | 1.5-2k | `HorizonClouds` GPU = reference within a tolerance written into the plan; validation clean |
+| 7g1 | **Tooling and the shader path.** Extract and disassemble `ScreenShader` and `TileShader` as `PixelShader` was (pass counts, constants); the check harness: for each pass, the port's GLSL on the GPU against a reference on the same input image (a CPU interpreter of the ps_2_0 disassembly, or vanilla's effect run headless if the probe can capture it — decide by trying); the renderer side: a sprite carries a shader id and parameters, a pipeline per pass, built with `naga` (§6.1); a **shader registry mods can add to** (§10). First pass: `HorizonClouds` | ~0.3k | 1.5-2k | `HorizonClouds` GPU = reference within a tolerance written into the plan; validation clean | **Status (2026-12-10): slices a1-d committed (56a48a2, 83b1b27, fc87cb0, 299be17); e blocked (cloud colour path not ported); the NPC and projectile sweeps and the body/head lines still to run before close; see "7g1 status".**
 | 7g2 | **Tile shader.** `TileShader`'s passes (paint, coatings and the other tile/wall effects) wired into the world layers (plan 67's draw selection reads them) | small C# | ~1k | per pass GPU = reference; flag-off world snapshot unchanged, flag-on snapshot of painted tiles equal to a vanilla capture |
 | 7g3 | **Dyes (armour shaders).** The 67 `ArmorShaderData` dyes over their `PixelShader` passes, and hair shaders; applied where vanilla binds them (NPC, projectile, player, dust draws: the `entity_shader` input of 7c-7e) | ~0.6k C# | ~1.5-2k | per pass GPU = reference; the sweeps' dyed states (new probe states) PASS |
 | 7g4 | **Misc shaders and vertex strips.** `MiscShaderData` (22), `VertexStrip`, the eight drawers, `FinalFractalHelper`; the projectile and NPC types waiting on them | ~1.3k | ~1.5-2k | per pass GPU = reference; the waiting projectile/NPC types PASS in their sweeps |
@@ -5071,6 +5071,71 @@ up as blocked and the next independent slice goes ahead.
 
 Order: a1, a2, then b, c, d, e. The recorder slices (a) go first and finish with new baselines before any shader work
 (the user's rule). Not decided by this table (the six open 7e decisions) are not acted on here.
+
+## 7g1 d status (2026-12-10): the shader id, the pass parameters, per-pass pipelines (commit 299be17)
+
+- `trs_render::shaders`: `ShaderId` (`NONE` = the plain sprite path; `HORIZON_CLOUDS` = 1, pinned by a test), a
+  `ShaderRegistry` that adds mod passes by name (the next id; registering twice gives the same id). `Sprite.shader` and
+  `Sprite.params` (the pass parameters; `HorizonClouds` reads `params[0]`, the sampler-1 alpha). `FrameStats.sprites_no_pass`
+  counts sprites that name a pass the backend lacks; those are not drawn.
+- `trs_render_vk`: `shaders/horizon_clouds.frag` (the object-62 operations: texel times vertex colour times the alpha, in
+  vanilla's order), compiled by naga in `build.rs`; `sprite.vert` takes the parameters at location 9 (the instance is 144
+  bytes); one pipeline per (pass, blend), built from the same vertex module; draw runs are keyed by (page, blend, pass).
+- The literal `Sprite { .. }` sites in `trs_client` and `trs_present` got `shader: ..::NONE, params: [0.0; 4]` (13 files'
+  sites; the sites that use a `..` base or a function return type needed nothing).
+- Gates on the tree at 299be17: `cargo test --release -p trs_render -p trs_render_vk -p trs_present -p trs_client -p trs_world`
+  (GPU required, `TRS_REQUIRE_GPU=1`): every target passes (trs_render 5, trs_render_vk smoke 9, layout 1, horizon_gpu 1,
+  trs_present 265, trs_client 35, trs_world 50 and the rest, 0 failed).
+- The device check (`rust/crates/trs_render_vk/tests/horizon_gpu.rs`, `TRS_SHADER_ASM=~/.cache/xnb-shaders/work-7g1b/PixelShader.asm`):
+  `horizon_clouds GPU check: sprites 20, pixels 3840, exact 2931, within one 8-bit step 909, beyond one step 0, worst step 1: PASS`.
+  Controls: every alpha forced to 1 gives mismatches beyond one step 2304 (caught); an unknown pass is not drawn and is
+  counted in `sprites_no_pass`.
+- Flag-off world snapshot: `world_snapshot` on The_Dope_Base.wld at 2145,274 960x540 1 12:00 is byte-identical to
+  `reports/tmp-7c/ws/base.png`.
+
+## 7g1 e status (2026-12-10): blocked, not committed
+
+The slice needs more than the wiring the table describes. Vanilla draws each cloud through
+`NextHorizonRenderer.DrawCloud` as a `DrawData` with the colour from `Cloud.cloudColor(Main.ColorOfTheSkies)`, then
+`OriginalColorsForCloud` (pass 1 scales R and G), `Main.atmo`, and the pass-dependent `BetterColorsForClouds` (0.7 and
+0.35 for passes 1 and 2; off with left shift). The port's `CloudDraw` (`trs_present::bg_cloud`) carries the alpha, the
+position, the scale, the rotation, the type and the pass, but not the colour: the colour path is not ported into the
+cloud draw. So the sprite the client would draw has no colour yet, and the flag-on picture cannot be checked without
+the client run. Next step for e (needs the user's go): port `cloudColor`, `OriginalColorsForCloud` and
+`BetterColorsForClouds` into `bg_cloud` with the sky colour the client already holds (`bg_sky`), map each `CloudDraw` to
+a `Sprite` with `ShaderId::HORIZON_CLOUDS` and `params = [1.0, 0, 0, 0]` (option (a) of the sampler decision above),
+behind `TRS_BG=1`. The flag-off snapshot must stay byte-identical; the flag-on check is the quiet machine's.
+
+## 7g1 status (2026-12-10)
+
+| slice | commit | result |
+|---|---|---|
+| table | e11dbea | written, the Q5 decision recorded |
+| a1-a2 recorder blend | 56a48a2 | PASS: the blend field in the recorder, the comparers and the baselines; counts unchanged; 974 notes changed; 7 laser/icon types have alpha rows but stay NO_PORT_PATH |
+| b ScreenShader and TileShader | 83b1b27 | PASS: inventory reproducible (rerun byte-equal): PixelShader 64, ScreenShader 27, TileShader 45 passes |
+| c check harness | fc87cb0 | PASS on the CPU: 21,780 cases, 0 mismatches, controls caught |
+| d renderer side | 299be17 | PASS: section "7g1 d status" above; the device check 3840 pixels, 0 beyond one step |
+| e HorizonClouds in the client | none | blocked (section above) |
+
+Gates run on the final tree (HEAD at the time of this section, 299be17, plus this plan commit):
+- `cargo test --release -p trs_render -p trs_render_vk -p trs_present -p trs_client -p trs_world`: all pass.
+- `bg-draw-check.sh p21`: `draw PASS 360 / 360 in scope`; the port states line: `port states 600 PASS 600 FAIL 0`.
+- `player_drawset_check` on `reports/tmp-7c/probe-player/player-sweep-7e8s4a.log`: `states=1388 pass=1388 fail=0`,
+  `snapshot round trip: states=1388 equal=1388`; the status JSON has 0 `"status": "FAIL"`.
+- Flag-off `world_snapshot` cmp: identical to `reports/tmp-7c/ws/base.png`.
+- Not run in this stop: the NPC sweep (`check.sh` with new labels) and the projectile sweep (`proj-check.sh`), which need
+  new vanilla probe runs and a probe build (they are the long runs, not started); the body and head player lines (the
+  `player_sweep_check` census prints the census, not those lines; the checker that prints body and head was not run).
+  Slice d changed the sprite struct and the draw path, so these two sweeps must run before 7g1 is called closed.
+
+## Handoff (after 7g1)
+
+- The renderer has the pass path: `ShaderId`, the registry, `Sprite.shader`/`params`, per-pass pipelines, and a device
+  check of `HorizonClouds` (PASS). Adding a pass means a `.frag` in `shaders/`, an entry in `PASS_CODE`, and a built-in
+  id or a registry name.
+- Blocked: 7g1 e (the cloud colour path, see its section). Needs the user's go, then the port of the cloud colour.
+- Open user decision: the sampler-1 value (option (a) 1.0 is the plan's default until the user chooses (b)).
+- Before 7g1 closes: the NPC and projectile sweeps with new vanilla runs, and the player body and head lines.
 
 ## 7g1 c status (2026-12-10): the check harness, `HorizonClouds` PASS on the CPU reference
 
