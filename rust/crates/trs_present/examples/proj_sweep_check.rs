@@ -218,6 +218,33 @@ fn main() {
             Route::AlphaCase(l) => println!("{{\"route\":\"alpha_case\",\"line\":{l}}}"),
             Route::Waiting => println!("{{\"route\":\"waiting\",\"line\":0}}"),
         }
+        // plan 69, 7g4 s5: the vertex strip of the drawer that the projectile's case builds before its sprites (the 14 types of
+        // `strip_drawers::STRIP_TYPES`); vanilla's record has the strip row first (`DrawRecorder.Strip`). Compared by
+        // `tools/proj-sweep-compare.py` with the sprites.
+        if trs_present::strip_drawers::STRIP_TYPES.contains(&proj_type) {
+            let old_pos: Vec<[f32; 2]> = kv["oldpos"].split(';').map(|e| {
+                let (x, y) = e.split_once(':').expect("colon");
+                [x.parse().expect("x"), y.parse().expect("y")]
+            }).collect();
+            let old_rot: Vec<f32> = kv["oldrot"].split(';').map(|x| x.parse().expect("rot")).collect();
+            let pr = |s: &str| {
+                let (a, b) = s.split_once(',').expect("pair");
+                [a.parse::<f32>().expect("a"), b.parse::<f32>().expect("b")]
+            };
+            let st = trs_present::strip_drawers::StripState {
+                type_id: proj_type,
+                old_pos: &old_pos,
+                old_rot: &old_rot,
+                size: pr(kv["size"]),
+                screen: pr(kv["screen"]),
+                ai1: f("ai1"),
+                local_ai0: f("localAI0"),
+                gt: f("gt"),
+            };
+            if let Some(d) = trs_present::strip_drawers::strip_draw(&st) {
+                println!("{}", trs_present::strip_drawers::strip_json(&d));
+            }
+        }
         // plan 69, 7g3 g item 3: the state suffix (`s0`, `sm`, `sl`, `sa`, ...) of this label, and the row's shader (the direct draws are 0).
         let state_suffix = label.trim_start_matches(|c: char| c.is_ascii_digit()).to_string();
         for (row_index, s) in out.iter().enumerate() {

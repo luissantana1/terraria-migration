@@ -52,6 +52,29 @@ def read_sweep(path):
     return types, throws, states
 
 
+# plan 69, 7g4 s5: the vertex strips (`{"strip":...}` rows, DrawRecorder.Strip in vanilla's record, strip_check's output in the
+# port's): per mark, in call order, kept apart from the sprites (the sprite rows have a `seq` in vanilla's record).
+PORT_STRIPS, REC_STRIPS = {}, {}
+
+
+def strip_key(s):
+    return (s["misc"], s["n"], s["v"], s["i"], json.dumps(s.get("u"), sort_keys=True))
+
+
+def read_record_strips(path):
+    strips, cur = {}, None
+    for line in open(path, encoding="utf-8"):
+        line = line.strip()
+        if not line:
+            continue
+        row = json.loads(line)
+        if "mark" in row:
+            cur = row["mark"]
+        elif "strip" in row and cur is not None:
+            strips.setdefault(cur, []).append(row["strip"])
+    return strips
+
+
 def read_port(path):
     draws, routes, cur = {}, {}, None
     for line in open(path, encoding="utf-8"):
@@ -64,6 +87,8 @@ def read_port(path):
             draws.setdefault(cur, [])
         elif "route" in row:
             routes[cur] = row
+        elif "strip" in row:
+            PORT_STRIPS.setdefault(cur, []).append(row["strip"])
         else:
             draws[cur].append(row)
     return draws, routes
@@ -120,6 +145,7 @@ def main(argv):
     sweep_log, record_path, port_path = args
     types, throws, states = read_sweep(sweep_log)
     record = ndc.read_record(record_path)
+    REC_STRIPS.update(read_record_strips(record_path))
     port, routes = read_port(port_path)
     unstable = set()
     if "--second-log" in opts and "--second-record" in opts:
@@ -154,6 +180,12 @@ def main(argv):
             want = record.get(mark, [])
             got = port.get(mark, [])
             bad += abs(len(want) - len(got))
+            ws, gs = REC_STRIPS.get(mark, []), PORT_STRIPS.get(mark, [])
+            bad += abs(len(ws) - len(gs))
+            for a, b in zip(ws, gs):
+                if strip_key(a) != strip_key(b):
+                    bad += 1
+                    bad_fields["strip"] += 1
             for w, g in zip(want, got):
                 w, g = norm(w), g
                 for f in FIELDS:

@@ -94,7 +94,12 @@ DRAW_PORTED_7D5B = {29747, 29778, 29825, 29885, 30004, 30154, 30646}
 # 919 (28663, the lance), 972, 973, 982, 997, 1126, 984, 985, 983, 1043 (the sword swings). All return (the case's
 # `flag4` stays true). Not: 974 (28666, LightsBane: a multiply blend `trs_render` lacks) and 995 (28693, a shader pass).
 DRAW_PORTED_7D6 = {28660, 28663, 28669, 28672, 28675, 28678, 28681, 28684, 28687, 28690, 28697}
-DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_7D5A | DRAW_PORTED_7D5B | DRAW_PORTED_7D6
+# Plan 69, 7g4 s5: the vertex-strip cases of the 14 types of `strip_drawers::STRIP_TYPES` (28705 FlameLash, 28709 MagicMissile,
+# 28713 the gem staff shots, 28755 LightDisc, 28759 FinalFractalHelper, 28763 RainbowRod). Each line holds only strip types; the
+# strip is built by the caller (`proj_sweep_check`, and the client later) before the sprites of the later ported cases. 946
+# (28767, EmpressBladeDrawer) stays routed: its colours are open.
+DRAW_PORTED_7G4_S5 = {28705, 28709, 28713, 28755, 28759, 28763}
+DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_7D5A | DRAW_PORTED_7D5B | DRAW_PORTED_7D6 | DRAW_PORTED_7G4_S5
 # Ported cases whose body always returns: a type they take never reaches a later case, so the dispatch answers `None`
 # (the port draws it) at their position even if a later case's condition could match.
 # 7d5a cases whose body always returns.

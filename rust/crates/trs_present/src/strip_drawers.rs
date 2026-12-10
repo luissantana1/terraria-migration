@@ -14,8 +14,26 @@ use crate::vertex_strip::{StripVertex, VertexStrip, V2};
 #[derive(Debug)]
 pub struct StripDraw {
     pub misc: &'static str,
+    pub uni: Uniforms,
     pub verts: Vec<StripVertex>,
     pub indices: Vec<i16>,
+}
+
+/// The `MiscShaderData` uniforms the drawer sets with `Use*` (vanilla's record prints them as `u`): `uColor`, `uSecondaryColor`,
+/// `uSaturation`, `uOpacity`, `uShaderSpecificData`. The defaults are `One`, `One`, 1, 1 and `Zero`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Uniforms {
+    pub col: [f32; 3],
+    pub sec: [f32; 3],
+    pub sat: f32,
+    pub op: f32,
+    pub ssd: [f32; 4],
+}
+
+impl Uniforms {
+    fn plain() -> Self {
+        Uniforms { col: [1.0; 3], sec: [1.0; 3], sat: 1.0, op: 1.0, ssd: [0.0; 4] }
+    }
 }
 
 /// The projectile fields a strip reads: `oldPos`, `oldRot`, `Size`, `Main.screenPosition`, `ai[1]`, `localAI[0]`, and
@@ -56,15 +74,20 @@ fn glv(from: f32, to: f32, t: f32, clamped: bool) -> f32 {
 
 /// The strip of the procedural-padding drawers (MagicMissile, FlameLash, LightDisc, RainbowRod, the gem staff shots):
 /// `PrepareStripWithProceduralPadding(oldPos, oldRot, colours, widths, -screenPosition + Size / 2)`, then `DrawTrail`.
-fn procedural(s: &StripState, misc: &'static str, colour: &dyn Fn(f32) -> Rgba, width: &dyn Fn(f32) -> f32) -> Option<StripDraw> {
+fn procedural(s: &StripState, misc: &'static str, uni: Uniforms, colour: &dyn Fn(f32) -> Rgba, width: &dyn Fn(f32) -> f32) -> Option<StripDraw> {
     let offset = [-s.screen[0] + s.size[0] / 2.0, -s.screen[1] + s.size[1] / 2.0];
     let mut strip = VertexStrip::new();
     strip.prepare_strip_procedural(s.old_pos, s.old_rot, colour, width, offset, false);
-    finish(&strip, misc)
+    finish(&strip, misc, uni)
 }
 
-fn finish(strip: &VertexStrip, misc: &'static str) -> Option<StripDraw> {
-    strip.trail().map(|(v, i)| StripDraw { misc, verts: v.to_vec(), indices: i.to_vec() })
+fn finish(strip: &VertexStrip, misc: &'static str, uni: Uniforms) -> Option<StripDraw> {
+    strip.trail().map(|(v, i)| StripDraw { misc, uni, verts: v.to_vec(), indices: i.to_vec() })
+}
+
+/// The uniforms of a procedural drawer: its saturation and opacity (the `Use*` calls of its `Draw`).
+fn uni_so(sat: f32, op: f32) -> Uniforms {
+    Uniforms { sat, op, ..Uniforms::plain() }
 }
 
 /// MagicMissileDrawer (16).
@@ -76,12 +99,13 @@ fn magic_missile(s: &StripState) -> Option<StripDraw> {
         r
     };
     let width = |p: f32| lerpf(26.0, 32.0, glv(0.0, 0.2, p, true)) * glv(0.0, 0.07, p, true);
-    procedural(s, "MagicMissile", &colour, &width)
+    procedural(s, "MagicMissile", uni_so(-2.8, 2.0), &colour, &width)
 }
 
 /// FlameLashDrawer (34). `transitToDark` from `localAI[0]`.
 fn flame_lash(s: &StripState) -> Option<StripDraw> {
     let transit = glv(0.0, 6.0, s.local_ai0, true);
+    let uni = uni_so(-2.0, lerpf(4.0, 8.0, transit));
     let colour = move |p: f32| {
         let lv = glv(0.0 - 0.1 * transit, 0.7 - 0.2 * transit, p, true);
         let mut r = cmul(clerp(clerp(WHITE, ORANGE, transit * 0.5), RED, lv), 1.0 - glv(0.0, 0.98, p, false));
@@ -93,7 +117,7 @@ fn flame_lash(s: &StripState) -> Option<StripDraw> {
         lv = 1.0 - (1.0 - lv) * (1.0 - lv);
         lerpf(24.0 + transit * 16.0, 8.0, glv(0.0, 1.0, p, true)) * lv
     };
-    procedural(s, "MagicMissile", &colour, &width)
+    procedural(s, "MagicMissile", uni, &colour, &width)
 }
 
 /// LightDiscDrawer (106).
@@ -105,7 +129,7 @@ fn light_disc(s: &StripState) -> Option<StripDraw> {
         r
     };
     let width = |_p: f32| 16.0;
-    procedural(s, "MagicMissile", &colour, &width)
+    procedural(s, "MagicMissile", uni_so(-2.8, 2.0), &colour, &width)
 }
 
 /// RainbowRodDrawer (79): the hue runs with the snapshot clock.
@@ -122,12 +146,13 @@ fn rainbow_rod(s: &StripState) -> Option<StripDraw> {
         let num = 1.0 * (1.0 - (1.0 - lv) * (1.0 - lv));
         lerpf(0.0, 32.0, num)
     };
-    procedural(s, "MagicMissile", &colour, &width)
+    procedural(s, "MagicMissile", uni_so(-2.8, 4.0), &colour, &width)
 }
 
 /// GemStaffShotDrawer with its `RainbowRod` pass (121-126, 597, 1120): the colours of Main.cs 28715-28753.
 fn gem_staff(s: &StripState) -> Option<StripDraw> {
-    // The three trail colours (`color4`, `trailColor`, `trailColor2`) and the intensity (unused by the strip).
+    // The three trail colours (`color4`, `trailColor`, `trailColor2`); the intensity is the `UseOpacity` of the shot (2, or 3 for 123).
+    let intensity = if s.type_id == 123 { 3.0 } else { 2.0 };
     let (c1, c2, c3): (Rgba, Rgba, Rgba) = match s.type_id {
         122 | 1120 => (ORANGE, ORANGE, WHITE),
         123 => {
@@ -150,7 +175,7 @@ fn gem_staff(s: &StripState) -> Option<StripDraw> {
         cmul(clerp(c3, value, glv(-0.2, 0.5, p, true)), 1.0 - glv(0.0, 0.98, p, false))
     };
     let width = |_p: f32| 16.0;
-    procedural(s, "MagicMissile", &colour, &width)
+    procedural(s, "MagicMissile", uni_so(-2.8, intensity), &colour, &width)
 }
 
 /// The fractal profiles of FinalFractalHelper.cs: (`fullBladeLength`, colour) by sword id (`ai[1]`).
@@ -193,7 +218,9 @@ fn final_fractal(s: &StripState) -> Option<StripDraw> {
     let offset = [-s.screen[0] + s.size[0] / 2.0, -s.screen[1] + s.size[1] / 2.0];
     let mut strip = VertexStrip::new();
     strip.prepare_strip(s.old_pos, s.old_rot, &colour, &width, offset, Some(s.old_pos.len()), true);
-    finish(&strip, "FinalFractalVertex")
+    // The `Use*` calls of FinalFractalHelper.Draw: ShaderSpecificData (4, 0, 0, 4); saturation and opacity stay at their defaults.
+    let uni = Uniforms { ssd: [4.0, 0.0, 0.0, 4.0], ..Uniforms::plain() };
+    finish(&strip, "FinalFractalVertex", uni)
 }
 
 /// The strip of one projectile state, when its drawer builds one (the 15 types of the 7g4 s3 check; 946 and 995 are not
@@ -212,3 +239,25 @@ pub fn strip_draw(s: &StripState) -> Option<StripDraw> {
 
 /// The types of the strip check (7g4 s3): the 14 projectile types with a strip here (946 is not: its colours are open).
 pub const STRIP_TYPES: [i32; 14] = [16, 34, 79, 106, 121, 122, 123, 124, 125, 126, 597, 1120, 933, 1100];
+
+/// One strip in the record's format (`DrawRecorder.Strip`): `{"strip":{"misc","u","n","v","i"}}`, floats as quoted IEEE bits.
+pub fn strip_json(d: &StripDraw) -> String {
+    let q = |f: f32| format!("\"{:08x}\"", f.to_bits());
+    let u = &d.uni;
+    let v: Vec<String> = d
+        .verts
+        .iter()
+        .map(|x| {
+            let c = x.color;
+            format!("[{},{},{},{},{},{},{},{},{}]", q(x.pos[0]), q(x.pos[1]), c[0], c[1], c[2], c[3], q(x.uv[0]), q(x.uv[1]), q(x.uv[2]))
+        })
+        .collect();
+    let i: Vec<String> = d.indices.iter().map(|x| x.to_string()).collect();
+    format!(
+        "{{\"strip\":{{\"misc\":\"{}\",\"u\":{{\"col\":[{},{},{}],\"sec\":[{},{},{}],\"sat\":{},\"op\":{},\"ssd\":[{},{},{},{}]}},\"n\":{},\"v\":[{}],\"i\":[{}]}}}}",
+        d.misc,
+        q(u.col[0]), q(u.col[1]), q(u.col[2]), q(u.sec[0]), q(u.sec[1]), q(u.sec[2]), q(u.sat), q(u.op),
+        q(u.ssd[0]), q(u.ssd[1]), q(u.ssd[2]), q(u.ssd[3]),
+        d.verts.len(), v.join(","), i.join(",")
+    )
+}

@@ -5,8 +5,8 @@ usage: strip-compare.py <vanilla DRAW_RECORD jsonl> <port output of examples/str
 
 Vanilla's rows: `{"strip":{"misc","u","n","v","i"}}` (DrawRecorder.Strip, from VertexStrip.DrawTrail) after the mark
 `proj <type><state>`. The port's output has the same marks and strip rows without `u` (the uniforms are 7g4 s4's).
-Per state the comparison is exact: the misc pass name, the vertex count, every vertex (position, colour, texture
-coordinate as IEEE bits) and the index list. Per type: PASS when all its states are equal and it has at least one
+Per state the comparison is exact: the misc pass name, the uniforms `u` (colour, secondary colour, saturation, opacity,
+shader-specific data), the vertex count, every vertex (position, colour, texture coordinate as IEEE bits) and the index list. Per type: PASS when all its states are equal and it has at least one
 strip; MISMATCH otherwise; NO_VANILLA when the port has a strip the record does not (or the reverse).
 """
 import json
@@ -26,7 +26,7 @@ def read_vanilla(path):
             mark = row["mark"]
         elif "strip" in row and mark is not None:
             s = row["strip"]
-            strips[mark].append((s["misc"], s["n"], s["v"], s["i"]))
+            strips[mark].append((s["misc"], s["n"], s["v"], s["i"], json.dumps(s.get("u"), sort_keys=True)))
     return strips
 
 
@@ -41,7 +41,7 @@ def read_port(path):
             mark = row["mark"]
         elif "strip" in row and mark is not None:
             s = row["strip"]
-            strips[mark].append((s["misc"], s["n"], s["v"], s["i"]))
+            strips[mark].append((s["misc"], s["n"], s["v"], s["i"], json.dumps(s.get("u"), sort_keys=True)))
     return strips
 
 
@@ -56,6 +56,8 @@ def first_diff(a, b):
             return "vertex %d: vanilla %s port %s" % (k, x, y)
     if a[3] != b[3]:
         return "indices differ (%d vs %d)" % (len(a[3]), len(b[3]))
+    if a[4] != b[4]:
+        return "uniforms: vanilla %s port %s" % (a[4], b[4])
     return None
 
 

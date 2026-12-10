@@ -8571,3 +8571,40 @@ GPU pass (slice c), unchanged.
   which the state lines do not carry; it moves to s4 with a probe change. 995 is s6.
 - **Gates after s3.** Projectile `V1=g5p1 V2=g5p2 proj-check.sh s3a`: `types 1136; PASS 1092; NO_PORT_PATH 44; THROWS 3` (unchanged).
   NPC `V1=g5n1 V2=g5n2 check.sh s3a`: `types 697; PASS 685; NO_PORT_PATH 8; THROWS 4` (unchanged).
+
+## 7g4 s4 status (2026-12-10): the drawers' uniforms and the call sites (14 of the 15 strip types)
+
+- **Uniforms.** `strip_drawers::Uniforms` (`col`, `sec`, `sat`, `op`, `ssd`) per drawer, as the `Use*` calls of its `Draw`:
+  MagicMissile, LightDisc (sat -2.8, op 2), FlameLash (sat -2, op `Lerp(4, 8, transitToDark)`), RainbowRod (sat -2.8, op 4), the gem
+  staff shots (sat -2.8, op 2, 3 for 123), FinalFractalHelper (ssd (4, 0, 0, 4); the defaults otherwise). `strip-compare.py` compares `u`
+  with vanilla's record: equal for all 14 types (the 56 strips of the four states of each type).
+- **Call sites.** `strip_drawers::strip_draw` is the per-type dispatch of the Main.cs call sites (28705 FlameLash, 28709 MagicMissile,
+  28713 gem staff, 28755 LightDisc, 28759 FinalFractalHelper, 28763 RainbowRod); `strip_json` is the record's row.
+- **Not done in s4: 946 (EmpressBladeDrawer).** Its `ColorStart`/`ColorEnd` are `Projectile.GetFairyQueenWeaponsColor(0, 0, ...)`:
+  `GetFairyQueenWeaponsColorFull` switches on the owner's name (about twenty developer names, some reading `player.Center`), and
+  the hue uses `Player.maxMinions` and `proj.IndexForVisuals`. The sweep's state lines carry none of these, and the port has the full
+  switch only inside `proj_draw_afterimage` (the 7d4 colour helpers). A port of the drawer needs the probe to print the owner's name,
+  `maxMinions`, the key index and `Opacity`, and the colour helper ported in `strip_drawers` (or shared). Left open: 946 stays NO_PORT_PATH.
+- **Not done in s4: the 933/1100 afterimage (Main.cs 30699-31717, `DrawPrettyStarSparkle`, the item sheet chosen by `ai[1]`).** The
+  FinalFractal afterimage branches (30704-30709 item sheets, 30776, 31015, 31426, 31460, 31662-31715) are still routed to 30699 by
+  `DRAW_PORTED_EXCEPT`. Their sprites are the only missing part of 933 and 1100 after the strip.
+- **Not done in s4: the native client draw.** The client's projectile layer draws the strips of no type yet (`Scene.misc`); see s5.
+
+## 7g4 s5 status (2026-12-10): the projectile sweep, 12 more types PASS (1104)
+
+- **Routing.** `tools/gen-proj-draw-tables.py`: the six strip lines of the 14 types (28705, 28709, 28713, 28755, 28759, 28763) are
+  `DRAW_PORTED_7G4_S5` (ported lines: the dispatch goes on to the later ported cases, which draw the sprites; the strip is built by
+  the caller). 946 (28767) and 995 (28693) stay routed. `proj_draw_tables.rs` regenerated (21 unported draw cases).
+- **Checker.** `examples/proj_sweep_check.rs` prints the strip row after each state's route line (`strip_drawers::strip_json`), for the
+  14 types. `tools/proj-sweep-compare.py`: vanilla's strip rows and the port's are compared per state (misc, `u`, `n`, `v`, `i`),
+  counted in the state's bad draws; only for states routed `generic`.
+- **Result** (`V1=h3 V2=h4 tools/../reports/tmp-7c/bin/proj-check.sh s5a`, runs `h3`/`h4` cmp-equal): `types 1136; PASS 1104; NO_PORT_PATH 32;
+  THROWS 3; DRAW 0`. New PASS (12): 16, 34, 79, 106, 121, 122, 123, 124, 125, 126, 597, 1120. No type lost.
+- **Still NO_PORT_PATH, with the reason.** 933 and 1100 (`case:30699`: the afterimage branches, s4 above); 946 (`case:28767`: the colours,
+  s4 above); 995 (`case:28693` and THROWS: s6).
+- **Not promoted to the client (decision).** `tools/proj-sweep-status.json` (which `gen-proj-ported-draw.py` reads for the client's
+  `PORTED_DRAW`) is NOT updated to 1104: the native client draws no strip yet (its layer builds sprites only, and `Scene.misc` is
+  not filled), so promoting these 12 types would show sprites without their trails. The sweep's own status for this run is
+  `reports/tmp-7c/probe-sweep/proj-status-s5a.json`. Next: wire the strip into the client (`trs_client/src/projectiles.rs`: `MiscDraw`
+  from `strip_draw`, the projection and the images), then promote the 12 types in the committed status and regenerate `PORTED_DRAW`.
+- **Gates.** Projectile 1104 (above; the 1092 of the previous PASS list all still PASS). NPC `V1=g5n1 V2=g5n2 check.sh s5` is run in the final gate.

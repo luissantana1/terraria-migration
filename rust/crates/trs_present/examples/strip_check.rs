@@ -8,15 +8,11 @@
 use std::collections::HashMap;
 use std::io::BufRead;
 
-use trs_present::strip_drawers::{strip_draw, StripState, STRIP_TYPES};
+use trs_present::strip_drawers::{strip_draw, strip_json, StripState, STRIP_TYPES};
 
 fn pair(s: &str) -> [f32; 2] {
     let (a, b) = s.split_once(',').expect("pair");
     [a.parse().expect("a"), b.parse().expect("b")]
-}
-
-fn bits(f: f32) -> String {
-    format!("\"{:08x}\"", f.to_bits())
 }
 
 fn main() {
@@ -44,16 +40,7 @@ fn main() {
         };
         println!("{{\"mark\":\"proj {label}\"}}");
         let Some(draw) = strip_draw(&state) else { continue };
-        let v: Vec<String> = draw
-            .verts
-            .iter()
-            .map(|x| {
-                let c = x.color;
-                format!("[{},{},{},{},{},{},{},{},{}]", bits(x.pos[0]), bits(x.pos[1]), c[0], c[1], c[2], c[3], bits(x.uv[0]), bits(x.uv[1]), bits(x.uv[2]))
-            })
-            .collect();
-        let i: Vec<String> = draw.indices.iter().map(|x| x.to_string()).collect();
-        println!("{{\"strip\":{{\"misc\":\"{}\",\"n\":{},\"v\":[{}],\"i\":[{}]}}}}", draw.misc, draw.verts.len(), v.join(","), i.join(","));
+        println!("{}", strip_json(&draw));
     }
 }
 
