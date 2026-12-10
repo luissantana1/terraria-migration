@@ -8372,3 +8372,18 @@ GPU pass (slice c), unchanged.
 - **Flag-on visual differences (announced):** with `TRS_DYES=1`, the mount-dyed quads, wings, back accessories, backpacks, tails, back hair, carpets, stools, shampoo, the long-coat body/coat dyes and the armour glow masks draw plain where vanilla dyes them (no probe state covers them yet). The reflective and team armours draw plain.
 - **Not verified on screen:** no window or play test was run (the user's quiet machine).
 - **Next (after the user's decisions):** the snapshot bump for g and the mount dyes; then the dust stand-in and the dyed probe states for the remaining sites.
+
+## 7g3 g status (2026-12-10, snapshot v34)
+
+- Done: snapshot v34 (commit 383860e). `PlayerSnap` appends `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart`
+  (the resolved dye ids; `c_pet` was already in the snapshot), `stat_mana`, `stat_mana_max2`, `velocity`,
+  `hair_dye_color`, `zone_shimmer`, `water_style`. The C# `NativePlayerSnap` mirror is in `SimHost.cs`.
+- Gate: `tools/build-server.sh` ok; `SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base`
+  gave `[SIM] layout ok: ... player=1422/1422 version=34` and `snapshot sweep: ticks 718, rows 13348, ... player rows 599,
+  mismatches 0`. The `[RUST] liquid: 2122 mismatches` line is the same count as the earlier runs (not from v34).
+- Not done in this step: the client wiring of the mount dyes (the mount-54 eyelid reads `cMount` as its shader in
+  `DrawPlayer_21_Head_TheFace_Eyelid`, which the port draws under `DrawPlayer_23_MountFront`; the arm-over-item rows are the
+  other two shader mismatches), the four hair dyes (1978, 1983, 1986 now have their inputs; 2863 still needs the tile light
+  sample), slice g (projectile shader `GetProjectileDesiredShader` from the owner's `c_minion`, `c_grapple`, `c_pet`,
+  `c_light`; dust `Dust.shader`), and the probe states for the plain-drawn layers. Each of these needs its own build, probe
+  run (run twice, cmp) and checker pass before a status line can say PASS.
