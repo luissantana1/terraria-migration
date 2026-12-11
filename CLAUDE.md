@@ -5,6 +5,7 @@
   more; every change gets a smoke test, and the automated gameplay and visual tests are the checks.
 - **Plans:** `PLATFORM_ARCHITECTURE.md` §11 gives the order of work; `plans/` has one document per step. Step 7 is
   closed: plan 69, "7g7 status (close-out of step 7)" and "Handoff (after step 7)". Plan 68 is lighting, 67 world layers. Step 8 (UI and audio) is plan 70; its latest Handoff is "Handoff (after 8a)".
+- **8a tools:** `tools/rewriter --mode audio-trace` and `--mode ui-record` (plan 70, "8a status"); the UI record has no HUD picture yet.
 - **Code:** never hand-edit `server/` or `host/`; change them only through `tools/rewriter`. Commit locally with
   explicit paths; never push unless the user asks.
 - **Waiting on the user:** the visual validation, the steps 5 and 6 frame comparisons and the client play tests need

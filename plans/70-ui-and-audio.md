@@ -300,45 +300,51 @@ user answers.
 11. **Achievements** (local, 15b): the screen is ported (8g8b), the data is not synced. Confirm.
 12. **Play test:** the on-screen checks wait for the quiet machine. The play-test script is written in 8i. [When the user says so.]
 
-## 8a status (2026-12-10)
+## 8a status (2026-12-10, updated)
 
-Stop 8a, the first stop of plan 70. Partly done; the runtime parts are not.
+Stop 8a, the first stop of plan 70. Three of the four parts have a tool; the UI record has no HUD picture yet.
 
-- **(iii) Census: done.** `tools/ui-audio-census.py` (commit `669aa30`), `--check` mode. The stored output is in
-  `reports/ui-audio-census/` (gitignored; its method names come from the decompile). Numbers, pristine tree, grep-style:
-  - Sound: 1,634 `SoundEngine.PlaySound` sites (equal to the grep count above), plus 12 other `PlaySound(` calls
-    (the `LegacySoundPlayer`-style wrappers). The largest files are `Projectile.cs` (`Kill`: 175), `Main.cs`
-    (`DrawMenu`: 149), `NPC.cs` (`AI`: 61) and `Player.cs` (`PlayHurtSound`: 34).
-  - UI scope (`UI/`, `GameContent/UI/`, `Chat/`, `Map/`, `Minimap/`, and the three `Main.cs` ranges of 8a): 494 sprite
-    `.Draw(` calls, 231 text calls (`DrawString`, `DrawBorderString*`, `MeasureString`, `DrawText*`), 63 nine-slice or
-    panel helpers (`DrawSplicedPanel`, `DrawInvBG`, `DrawNine*`). Total 788; the plan's "about 600" was a rough count.
-    `Main.cs` UI ranges hold 277 of them.
-  - Check: `python3 tools/ui-audio-census.py --check` regenerates the census and compares it with the stored one.
-- **(iv) Parity checklist skeleton: done** (below). Layer names are from `Main.SetupDrawInterfaceLayers` (43 entries).
-  The 25 `UIState` classes are counted by their declarations (the plan's 26 counted files, one of them does not declare
-  a `UIState` subclass). `menuMode` values are not counted yet (8g1a).
-- **(i) UI draw recorder: not done.** Findings:
-  - `tools/rewriter --mode draw-record` (`tools/rewriter/Rewriter.cs`, `IsDrawRecordMethod`, `DrawRecordRewriter`) only
-    rewrites Main's NPC, projectile, dust, background and mask draw methods. The UI draws live in `Main.DrawInterface`
-    layers, `DrawMenu` and `DrawMap` (Main.cs) and in the UI classes, which the rewriter does not visit.
-  - `DrawRecordProbe.cs` sets up NPC, projectile and dust fixtures; it has no UI fixture (no local player inventory,
-    no `UIState` open, no `IngameFancyUI` state). Vanilla's `DrawInterface` reads the local player, the world and the
-    screen state, so a headless setup needs more than the 7a probe.
-  - `DrawString` overloads (ReLogic `DynamicSpriteFont`) need their own shim; the recorder's `DrawTile` path covers only
-    the tile batch.
-  - Blockers: the UI shim in the rewriter, a UI fixture in the probe (player, inventory, a screen), and a run of one
-    frame of `DrawInterface` offscreen. Next stop: the shim for `SpriteBatch.Draw` and `DrawString` in the UI scope, then
-    the HUD fixture (no screen open) before the inventory.
-- **(ii) Audio decision trace: not done.** Findings for the next stop:
-  - The sound choke points are in `pristine/Terraria/Audio/SoundEngine.cs`: four `PlaySound` overloads (lines 83, 88,
-    93, 102) that take `int` or `LegacySoundStyle`, and `PlayTrackedSound` (121, 148). A trace inserts one log call per
-    overload (a rewriter mode, like `draw-record`), not one per call site.
-  - The music choice is in `Main.UpdateAudio` (`pristine/Terraria/Main.cs` 11180): the `newMusic` assignments and the
-    fades. `UpdateAudio_DecideOn*` follows it.
-  - The probe needs one headless tick loop with `SDL_AUDIODRIVER=dummy` and no output device, and the gameplay test's
-    scripted inputs (plan 64). Not built.
-- **Smoke:** no host, server or Rust file was touched by 8a so far; `build-draw-probe.sh`, `build-host.sh` and
-  `build-server.sh` were not rerun for this stop. `cargo test`: not run (no Rust change).
+- **(iii) Census: done** (`669aa30`). `tools/ui-audio-census.py --check`; stored output in `reports/ui-audio-census/`.
+  Sound: 1,634 `SoundEngine.PlaySound` sites, plus 12 other `PlaySound(` calls. UI scope: 494 sprite `.Draw(` calls, 231 text
+  calls, 63 panel helpers (788 in total; the plan's "about 600" was rough). The 25 `UIState` classes; 43 layers.
+- **(ii) Audio decision trace: done** (`01cc4aa`). `tools/rewriter --mode audio-trace [--apply]` (host tree): one recorder
+  call at each of the 7 `SoundEngine` play overloads (`PlaySound` x4, `PlayTrackedSound` x2, `PlayTrackedLoopedSound`), and one
+  before `audioSystem.UpdateAudioEngine()` in `Main.UpdateAudio` (the music decision per tick). Recorder:
+  `csharp/client/PortDiag/AudioRecorder.cs`, gated by `AUDIO_TRACE=<path>` (unset: no-op; the hooks pass references only, no
+  reads that draw random numbers). Probe: `AUDIO_TRACE=<path> AUDIO_TICKS=120` in `DrawRecordProbe.cs` (`ProbeAudioTrace`).
+  - Run (dummy audio driver, offscreen): 11 sound lines (one per overload at tick 0) and 120 music lines. Two runs: identical.
+  - Nondeterminism found and removed: `LegacySoundStyle.Random` and `SoundStyle._random` are clock-seeded `UnifiedRandom`s
+    (vanilla). The probe seeds them by reflection; without that, one line (a variation pick) differed between runs.
+  - Limits of this trace: `FocusHelper.AllowMusic` is false headless (`allow` false on every line), there is no world (the
+    menu flag is toggled), and no music fades in (`fade_*` 0). So the trace covers the call sites and the decision plumbing,
+    not the music choice in a world. For a `LegacySoundStyle` the variation (`style`) and the random pitch are not read (null
+    in the record): vanilla resolves them inside the call.
+- **(i) UI draw recorder: plumbing done, no HUD draw recorded yet** (`60d8b45`). `tools/rewriter --mode ui-record [--apply]`
+  (host tree) covers: Main's `DrawInterface*` methods (layer marks: `DrawRecorder.Layer(name)` at 50 methods), Main's `GUI*`
+  helpers and `DrawHotbarLockIcon`, all of `ItemSlot`, Utils' `DrawBorderString*`, `DrawSplicedPanel`, `DrawInvBG`, `DrawNine*`,
+  and all of `ChatManager`. Shims: `DrawRecorder.Draw` (the rectangle overload `Draw(Texture2D, Rectangle, Rectangle?, Color)`
+  added) and `DrawRecorder.Text` (the two ReLogic `DynamicSpriteFontExtensionMethods.DrawString` overloads the UI uses; the
+  text, font name from `FontAssets`, position, colour, scale, origin, rotation, depth). 87 call sites rewritten (51 + 36), 0
+  manual; a second apply makes 0 edits. Scope is by class and method name: a call-graph scope is not built, so any UI method
+  outside it is not recorded.
+  - Probe: `UI_RECORD=1 DRAW_RECORD=<path>` (`ProbeUiRecord`): the fixture is the world (menu off), the local player with two
+    items, `LoadTextures` (mode 1), no UIState open. Layers are set up with `SetupDrawInterfaceLayers` and each runs with its
+    zoom, Begin and End, calling `DrawSelf` by reflection inside its own try (vanilla's `GameInterfaceLayer.Draw` drops the
+    exception), and the probe sets `ignoreErrors = false` (vanilla swallows the layers' inner exceptions).
+  - **Record counts per layer (run 2 of 2, identical):** 43 layers, 44 record lines = the 44 layer marks and 0 draw or text
+    records. 36 layers ran without an exception and drew nothing; 7 threw headless: Wire Selection (NRE in
+    `DrawInterface_Resources_GolfPower`), Capture Manager Check (`KeyNotFoundException` for `ToggleCameraMode`: the keybinding
+    table is not loaded), Entity Health Bars (NRE), Resource Bars (`GUIBarsDrawInner`), Hotbar (`GUIHotbarDrawInner`), Cursor
+    (`DrawThickCursor`), Mouse Over (`DrawMouseOver`).
+  - **Blocker:** `LoadTextures` stops with an NRE in its managers (the waterfall, resource sets, minimap and achievements that
+    `Main.Initialize` creates; see the probe's note at `ProbeUiRecord`). Without the interface textures and those managers, the
+    layers have nothing to draw. The record is therefore proof of the plumbing (marks, shims, determinism), not a HUD picture.
+    The inventory-open state and the other scenes (chest, crafting, chat, map, bestiary) are not run.
+- **Smoke:** `build-draw-probe.sh` errors=0 (warnings 714, as before); `build-host.sh` errors=0; `build-server.sh` errors=0;
+  `tools/rewriter/build.sh` errors=0. No Rust change, so no `cargo test`.
+- **Not done, and why:** the per-layer counts above are 0 draws; the HUD fixture needs `Main.Initialize`-level state (the
+  managers, the keybindings and the textures) or a scripted world (plan 64), which is the next stop's first item. The sound
+  decision log is not compared with anything yet (8h3 onward).
 
 ## Parity checklist (the §11 gate, skeleton)
 
@@ -376,7 +382,18 @@ until the user says so.
 
 ## Handoff (after 8a)
 
-8a is partly done. Committed: the census (`669aa30`). Not done: the UI draw recorder (i) and the audio decision trace
-(ii), both with blockers and next steps in "8a status". The checklist skeleton is in this plan. The next stop should
-be the UI recorder's shim (rewriter, UI scope) or the audio trace's `SoundEngine` hook, as the user chooses. Each one
-needs its own check, and the user's go before a stop starts (the memory "big steps in stops").
+8a is done except its UI record fixture. Committed: the census (`669aa30`), the audio trace (`01cc4aa`), the UI recorder
+plumbing (`60d8b45`). Numbers, blockers and the record counts per layer are in "8a status" above. Each tool has a
+two-run check, and both pass (the audio trace after seeding the style random streams).
+
+Next, in this order, each needing the user's go before it starts (memory "big steps in stops"):
+1. **HUD fixture** (the blocker): bring the interface state up for `UI_RECORD=1`: the managers `Main.Initialize` creates
+   (waterfall, resource sets, minimap, achievements), the keybindings (`ToggleCameraMode`), and the interface textures. Then
+   the HUD layers draw, and the record gets its per-layer counts. Alternative: run the scripted gameplay inputs of plan 64
+   to a world, which gives the state for free and also serves the music trace (8h5/8h6) with focus on.
+2. The inventory-open state (`UI_RECORD=1` with `playerInventory = true`), then the chest, crafting and chat states.
+3. Then 8b (sprite layer and UI core), starting from the checklist below.
+
+Open decisions the user has not made: none new. The `ui-record` scope is by class and method name (not by a call graph);
+if the HUD fixture shows draws outside it, the scope list in `UiScope` (Rewriter.cs) is the place to widen it.
+
