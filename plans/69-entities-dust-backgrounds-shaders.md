@@ -5045,7 +5045,7 @@ checks are most of it. `Graphics/Light` (5,452 lines) is the lighting engine, al
 | 7g3 | **Dyes (armour shaders).** The 120 armour dye items (68 direct + 13 calls of `LoadBasicColorDye`; the plan's earlier 67 was wrong) over their 40 `PixelShader` passes, and the 12 hair items; applied where vanilla binds them (NPC, projectile, player, dust draws: the `entity_shader` input of 7c-7e) | ~0.6k C# | ~1.5-2k | per pass GPU = reference; the sweeps' dyed states (new probe states) PASS | **Status (2026-12-10, close-out): a, b, c, d (device PASS), e, f (player dyes behind TRS_DYES=1; mount dyes blocked on a snapshot bump), h (legacy hair CPU delegates, behind TRS_DYES=1; 1980/1985 stand-ins) done; g not done (snapshot bump 34 and the dust Apply(null) decision are the user's). See "7g3 status" and "Handoff (after 7g3)".**
 | 7g4 | **Misc shaders and vertex strips.** `MiscShaderData` (22), `VertexStrip`, the eight drawers, `FinalFractalHelper`; the projectile and NPC types waiting on them | ~1.3k | ~1.5-2k | per pass GPU = reference; the waiting projectile/NPC types PASS in their sweeps | **Status (2026-12-10): done but 995 and the cloud draw. s0-s2 (table, binding, GPU passes), s3 (strip builder), s4/s5 (drawers, call sites, 933/1100 sprites, the client strip layer), projectile sweep 1107 PASS; s6 (995) and the HorizonClouds cloud draw left ("7g4 status (final)", "Handoff (after 7g4, final)").**
 | 7g5 | **Screen shaders, scene filters and sky passes.** `ScreenShaderData` (20), `Filters.Scene` (25), the shader passes of 7f's skies; the Moon Lord, pillars, 548, 636, 657, 681 | ~1.5k | ~2k | per pass GPU = reference; the waiting NPC types PASS; filtered screen captures equal vanilla's within the tolerance  **Status (2026-12-10): s1-s8 done except what "7g5 status (final)" lists as open (the Moon Lord parts: user check; the pillar force fields; 636's untested states).** Counts corrected: `Filters.Scene` 27, not 25; 2 overlays; 19 skies.
-| 7g6 | **Per-frame lights.** The 462 `AddLight` sites: find which already reach the client (the deferred effects of plan 63, the dust layer, the draw-time calls of 7d), wire the rest from the native modules, feed them into the light map | (462 sites) | ~0.5-1k | the `AddLight` call list per matched state recorded from vanilla and compared; plan 68's `light_compare` with the lights: 0 differences beyond float noise. **2026-12-11: s2, s3, s4, s6 done (recorder, snapshot v36 light list, client list, IsPlayerSafe input bits); s5 (tree tops, waterfalls) open; AI_067 and HeroicisWingDust read-backs ported (PlayerInput 42 bytes); 174 of 195 entity names exact, 21 listed in "7g6 follow-up": see "7g6 status (final)".** |
+| 7g6 | **Per-frame lights.** The 462 `AddLight` sites: find which already reach the client (the deferred effects of plan 63, the dust layer, the draw-time calls of 7d), wire the rest from the native modules, feed them into the light map | (462 sites) | ~0.5-1k | the `AddLight` call list per matched state recorded from vanilla and compared; plan 68's `light_compare` with the lights: 0 differences beyond float noise. **2026-12-11: s2, s3, s4, s6 done (recorder, snapshot v36 light list, client list, IsPlayerSafe input bits); s5 (tree tops, waterfalls) open; AI_067 and HeroicisWingDust read-backs ported (PlayerInput 42 bytes); 174 of 195 entity names exact, 21 listed in "7g6 follow-up": see "7g6 status (final)". **2026-12-11 (g7): the 21 are not per-name differences: 16 are EQUAL when run alone; the sweep differences are state carried from earlier batches (prefix runs reproduce them); no code fix yet, the cause is open; see "7g6 follow-up 2 (g7)".** |
 | 7g7 | **Close-out.** What is left of step 7 (with reasons), the final Handoff of plan 69, `PLATFORM_ARCHITECTURE.md` §11 step 7 status; the on-screen comparisons per category listed for the user's quiet machine | — | small | the step-7 numbers per category  **Done 2026-12-10** ("7g7 status (close-out of step 7)") |
 
 Order notes: 7g1 first. 7g2-7g6 can swap order; 7g6 needs no shaders and could run any time after 7d. The same rules as 7c-7f:
@@ -9101,10 +9101,67 @@ Tree tops and waterfalls stay open until their draw code is ported.
 
 **Gates (7g6 final)**, run on the final tree by `reports/tmp-7g6/gate-final.sh` (output in `reports/tmp-7g6/gate/`): NPC `V1=g6n1 V2=g6n2`: `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0; DRAW 0; UNSTABLE 0`; projectile `V1=h3 V2=h4`: `types 1136; PASS 1107; NO_PORT_PATH 29; THROWS 3; DRAW 0; UNSTABLE 0`; player 7e8s4a: `states=1388 pass=1388 fail=0`, round trip 1388, FAIL 0; player 7g3j5a: `states=1652 pass=1652 fail=0`, round trip 1652, FAIL 0; BG `port states 600 PASS 600 FAIL 0`, `draw PASS 360 / 360`; flag-off `world_snapshot` (The_Dope_Base) `cmp: identical` to `base.png` (`TRS_ENTITY_LIGHTS` unset); `light_compare`: 3 areas 0 differ, with the recorded lights 2 areas 0 differ and the 60, 144 and 360 Hz sequences 0 cells differ (RESULT: PASS); negative control (no update count) FAILs at 360 Hz with 12 cells differing, as required; cargo tests (`TRS_REQUIRE_GPU=1`, `--no-fail-fast`, terraria_rs, trs_present, trs_client, trs_world, trs_render, trs_render_vk with `TRS_SHADER_ASM` and `TRS_TILE_ASM` set): all pass (a first run without the two `*_ASM` variables failed the four `trs_render_vk` tests that need them, and passed with them); server sweep `SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 ... The_Dope_Base 600`: `layout ok ... version=36`, `snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0`; `tools/build-server.sh`, `tools/build-host.sh` and `tools/build-draw-probe.sh`: csc errors 0. Re-run after the follow-up (`reports/tmp-7g6/gate-final2.sh`): NPC 693, projectile 1107, player 1388/1388 and 1652/1652 (FAIL 0), BG 600/600 and 360/360, flag-off snapshot identical, `light_compare` and the 60/144/360 Hz sequences PASS (negative control FAIL at 360 Hz), cargo 22 targets 2005 passed 0 failed with the two `*_ASM` variables, server sweep `layout ok ... input=42/42 ... version=36`, `snapshot sweep: ticks 718, rows 13348 ... light rows 0, mismatches 0`.
 
-**Handoff (after 7g6):** (0) the 21 open names of "7g6 follow-up" (an NPC position record next to the lights, the effect random stream); (1) s5 (above) with the tree traversal; (2) the DIFF / MISSING / EXTRA names in `compare-sites.txt`
+**Handoff (after 7g6):** (0) the 21 open names of "7g6 follow-up" (see "7g6 follow-up 2 (g7)": the carried-state trace and the projectile kill lines); (1) s5 (above) with the tree traversal; (2) the DIFF / MISSING / EXTRA names in `compare-sites.txt`
 (21 item names are all `UpdateItem_VisualEffects`; check whether the item lights differ by state or by count); (3) the client
 sending `IN_DARK_*`, `light_bits`, `cube_proj` and `wing_light` (platform step 9; the AI_067 and HeroicisWingDust read-backs are ported, see "7g6 follow-up"); (4) s4 sources for
 players, armour and critters were not looked at here (they reach the recorder already through the choke point).
+
+## 7g6 follow-up 2 (g7, 2026-12-11): the 21 open names, isolated and prefix runs (no code change)
+
+**Method.** `reports/tmp-7g6/g7-run.sh` runs one names list on vanilla and port in parallel (the env of `lo-v1` and `lo-p3`,
+the same world, `LIGHT_SWEEP_ONLY`); `reports/tmp-7g6/g7-iso.sh` runs each name alone (one batch). A prefix run keeps the
+full list's order, so each batch keeps its seed (`LightSweep.cs` Plan: 7000 + batch index), and matches the full run's
+first-difference ticks exactly. The isolated results and the prefix results are in `reports/tmp-7g6/iso-*`, `pre-*`, `bs*`
+(ignored by git, like all of `reports/`).
+
+**What the runs show**
+
+1. **Per-name code is equal.** Run alone, 16 of the 21 open names record calls and are EQUAL on every tick, every call and
+   every colour: items 3453, 3454, 3455, 4143, 5043 and npc 484 (group a), npc 388, 525, 526, 527, 566, 583, 584, 585, 653,
+   661 (group c). The differences of the full sweep are therefore carried from earlier batches of the same run.
+2. **The full-sweep differences are real and reproducible.** The prefix runs (all batches before the name) give the same
+   first-difference ticks as the full run: item 3453 at 67576 (vanilla 0.53, port 0.51), npc 355 at 71517 (19 against 8
+   calls), 358 at 71617, 388 at 72065, 484 at 72216, 525 at 72437 after 21 equal calls.
+3. **Item 3453, the carrier is among earlier batches.** The earlier batches were replaced by same-length dummy batches
+   (`i0`, `n0`, `p0`, which keep the indices and so the seeds). Batches 45-90 (items `i2679` to `i3383`) carry the difference;
+   batches 88-90 alone do not (EQUAL); 79-87 (`i3324` to `i3332`) do, and so does either half of them. Vanilla's own first
+   draw moves with the prefix (0.53, 0.545, 0.495, 0.49, 0.515), so the draw position at the first tick depends on state
+   that persists between batches, on both sides. The dummies are not clean no-ops (an `i0` may create an entity), so this
+   bisect is indicative only. Dust is not the carrier: the visual-effects branches of types 2679 to 3332
+   (`pristine/Terraria/WorldItem.cs` 1361-1420) draw no `Main.rand`.
+4. **Group (b), npc 355, 358, 654: the glow countdown starts at a different value.** The critter glow runs only when
+   `!Main.dayTime || position.Y / 16 > worldSurface + 10` (`pristine/Terraria/NPC.cs` 34530-34537), and then sets
+   `localAI[2] = Main.rand.Next(10, 30)`; the glow calls run while the countdown is above 3. Vanilla's 19 calls mean a draw of
+   22, the port's 8 mean 11 (355 and 654; 358 gives 9). The port's mirror is `rust/crates/terraria_rs/src/npc/ai_064.rs:151-153`
+   and has the same branch. The isolated run has no glow at all, because tick 100 is day. So the difference is the draw
+   position at that point, the same class as item 3453.
+5. **Group (d), projectiles 44, 100, 115, 180, 438, 658: no light on either side, in isolation, in the prefix and in the full
+   sweep.** `Projectile.ProjLight` (`pristine/Terraria/Projectile.cs` 16248) runs at line 17138, only if the projectile is still
+   `active` after its AI and movement; projectile 44 has `light = 0.2f` (line 1274 area), so it must be inactive before that
+   point. The owner is not the reason: the synthetic player is active from tick 0 (`csharp/server/PortDiag/Oracle.cs` 2266).
+   The line that kills each type was not found. Projectile 12 lights in the full sweep (4141 calls each side) and not alone:
+   the same carried-state class.
+6. **Not done:** a managed `Main.rand` trace (call sites between the batch reseed and the first flicker, on both sides).
+   That step would name the carrier. It needs a diagnostic change in `csharp/server/PortDiag/` and a rebuild through the
+   rewriter (`server/` is generated), which this run did not do.
+
+**Per name (21 open names, and the 6 projectiles):**
+
+| name | status | cause / where it stands |
+|---|---|---|
+| item 3453, 3454, 3455, 4143, 5043 | EQUAL alone; open in the sweep | carried state from earlier item batches (3453 narrowed to batches 79-87, `i3324` to `i3332`); trace needed |
+| npc 484 | EQUAL alone; open in the sweep | carried state (prefix reproduces it) |
+| npc 355, 358, 654 | open | the glow countdown draw `Main.rand.Next(10, 30)` (`NPC.cs` 34537, port `ai_064.rs` 153) starts at a different position; isolated runs are day |
+| npc 388, 525, 526, 527, 566, 583, 584, 585, 653, 661 | EQUAL alone; open in the sweep | carried state (prefix reproduces 388 and 525); the first differing tick per name is in `classify-p3.txt` |
+| proj 44, 100, 115, 180, 438, 658 | zero calls both sides everywhere | killed before `ProjLight` (`Projectile.cs` 17138); the kill line per type is open |
+| item 58, 282 | not re-run | baseline noise (vanilla against vanilla), as before |
+
+**Counts.** No sim code changed, so the full sweep is unchanged: 174 of 195 entity names EQUAL (`classify-p3.txt`). No
+snapshot bump, no ABI change, no gate re-run (the gates of "7g6 final" and "7g6 follow-up" stand on this tree).
+
+**Handoff (after 7g6 follow-up 2):** (a) the managed `Main.rand` trace described in item 6 (the carrier of items 3453 and of the
+NPC draws of the sweep); (b) the kill line of each projectile in part (d); (c) if the trace finds the carrier, the port fix goes
+in `rust/crates/terraria_rs/src/sim/...` with its gates (NPC, projectile, player, BG, flag-off snapshot, cargo, server sweep).
 
 ## 7g7 status (close-out of step 7) (2026-12-10)
 
