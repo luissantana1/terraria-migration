@@ -547,3 +547,74 @@ registered by name (`KindRegistry`). A mod's layer goes in with `insert_after`; 
 - Commands: `TRS_REQUIRE_GPU=1 TRS_SHADER_ASM=... TRS_TILE_ASM=... cargo test --release -p trs_ui`; the event replay is
   `tests/events.rs`; the layout dump is `tests/layout.rs`. To regenerate the vanilla dumps, use `tools/build-ui-layout-probe.sh`
   and `UI_LAYOUT_SPEC` / `UI_EVENT_SCRIPT` (see the probe header).
+
+## 8b3a status: base widgets, part 1 (partly done)
+
+Scope of this sub-step: 18 widgets of `GameContent/UI/Elements`. Result: **10 of 18 done and checked**; **8 not ported** (not started,
+not blocked by a defect: text widgets need 8b4, the list needs the overflow clip path). Nothing here is marked done beyond what the
+checks show.
+
+### Per widget
+
+Check method: the vanilla probe (`csharp/spike/headless/UiLayoutProbe.cs`, widget mode on `DrawProbeGame.Draw`, fixtures in
+`csharp/spike/headless/ui_widget_fixtures.tsv`) logs the element layout per step and the draw record (`DrawRecorder` calls with
+`DrawBatchProbe` batch rows). `rust/crates/trs_ui/tests/widgets.rs` runs the same fixtures and compares the layout lines and the
+canonical draw lines (`tools/ui-widget-check.py`) with the vanilla references in `rust/crates/trs_ui/tests/data/`.
+
+| Widget | Status | Layout | Draw record | Fixtures / states checked |
+|---|---|---|---|---|
+| UIPanel | DONE | equal | equal | panel_default (normal, hover, press), panel_custom (own textures, corner 8, bar 2, colours) |
+| UIImage | DONE | equal | equal | image_plain, image_scaled (ScaleToFit, scaled, origin, rotation, floor) |
+| UIImageWithBorder | DONE | equal | equal | image_border (border size last, scale 0.75) |
+| UIImageFramed | DONE | equal | equal | image_framed (two frames) |
+| UISlicedImage | DONE | equal | equal | sliced (SetSliceDepths under a UIElement parent) |
+| UIImageButton | DONE | equal | equal | image_button (normal, hover, press, release, SetHoverImage, SetVisibility, border when hovered) |
+| UIColoredImageButton | DONE | equal | equal | colored_button (category and small, selected, hover) |
+| UIToggleImage | DONE | equal | equal | toggle (click toggles, silver off hover, white on hover) |
+| UIProgressBar (+ inner bar) | DONE | equal | equal | progress_half, progress_low (visual easing 0.95/0.05 over frames) |
+| UIScrollbar | DONE | equal | equal | scrollbar (hover handle, drag, release, press off the handle, cyan theme, SetView clamp) |
+| UIText | NOT PORTED | - | - | needs DrawBorderString and ChatManager (8b4) |
+| UIIconTextButton | NOT PORTED | - | - | text (8b4) |
+| UITextPanel | NOT PORTED | - | - | text (8b4) |
+| UISelectableTextPanel | NOT PORTED | - | - | text (8b4) |
+| UIHeader | NOT PORTED | - | - | text (8b4) |
+| UIList | NOT PORTED | - | - | Recalculate, RecalculateChildren, UpdateScrollbar and the overflow clip (8b2 deferred item 4) |
+| UIItemIcon | NOT PORTED | - | - | item texture and ItemSlot draw (8d1); element only is not split out yet |
+| UIItemSlot | NOT PORTED | - | - | ItemSlot.Draw and Handle (8d1); layout only in 8b3a |
+
+Text widgets: a text draw is not checked yet, so no text line is in the references. The text part is 8b4.
+
+### Commits (local, not pushed)
+
+- `5cf0691` slice 1: UIPanel, UIImage, UIImageWithBorder, UIImageFramed, UISlicedImage; the probe widget mode; `begin_scissored` in `trs_render::ui`.
+- `e599656` slice 2: UIImageButton, UIColoredImageButton, UIToggleImage, UIProgressBar with its inner bar; event hooks in `input.rs` dispatch (before and after the base, as vanilla's overrides).
+- `cd21448` slice 3a: UIScrollbar; mouse position read at draw time; probe batch sidecar frame marks.
+
+### Gates (run after `cd21448`)
+
+```
+cargo test: test result lines summed: 2074 passed, 0 failed (rc 0)
+NPC: types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}
+projectile: types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}
+player 7e8s4a: states=1388 pass=1388 fail=0 (snapshot round trip 1388/1388); "status": "FAIL" count 0
+player 7g3j5a: states=1652 pass=1652 fail=0 (snapshot round trip 1652/1652); "status": "FAIL" count 0
+BG draw: draw PASS 360 / 360 in scope (p21)
+port: port states 600 PASS 600 FAIL 0
+flag-off world_snapshot: cmp equal with reports/tmp-7c/ws/base.png
+```
+
+Notes on the gate runs: the player check was run as `player_drawset_check -- <sweep log> <output json>` (the form `gate-l2.sh` uses; the brief's third `<record>` argument was not passed). The snapshot was run with the `env -u` flags of `gate-7g7.sh`.
+
+### Open items
+
+1. **AnisotropicClamp (decision needed).** Vanilla's `UIElement.Draw` overflow `Begin` uses `SamplerState.AnisotropicClamp`. The port has only Point and Linear samplers. Not decided; the port would map this to Linear with a named mismatch unless the user decides otherwise. Needed by UIList and any overflow-clipped element.
+2. **Overflow clip path.** Vanilla replaces the device scissor (not intersects it). `begin_scissored` exists in `trs_render::ui`; the Rust overflow draw walk is not written yet (needed by UIList).
+3. **Sounds are data.** Hover and toggle sounds are appended to `ElementTree::sounds`; the mixer is 8g. Sound calls are not compared with vanilla's `SoundEngine` yet.
+4. **UIList and the 8b2 deferred item 4** (`Recalculate` and `RecalculateChildren`, scroll bar interplay): open.
+5. **Second vanilla run for slice 3a exited with rc=1.** The run output has no error line and completed (draw-probe done, 130 layout lines, record and batch equal to the first run, which exited with rc=0). Cause not found; the outputs were used because they are complete and equal.
+6. **Batch sidecar marks** (`DrawBatchProbe.Mark`) are written but `tools/ui-widget-check.py` does not read them yet; the draws are paired by the record's own marks.
+7. **UIScrollbar jump** uses the event mouse position where vanilla reads `UserInterface.ActiveInstance.MousePosition`; the two are equal in the fixtures (a press is dispatched at the interface's mouse) but not separately checked.
+
+### Handoff to 8b3b
+
+8b3b (base widgets, part 2) can start on its own widgets; it uses the same probe and `widgets.rs` pattern. Before 8b3b closes, 8b3a still has the 8 widgets above; they belong to 8b4 (text), the overflow path and item 4 (UIList), and 8d1 (slot). Decision 1 (AnisotropicClamp) is needed before the list is checked.
