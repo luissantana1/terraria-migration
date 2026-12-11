@@ -4016,11 +4016,35 @@ internal static class Program
 			_file = file;
 		}
 
-		private static bool UiScope(string cls, string name) =>
-			(cls == "Main" && (name.StartsWith("DrawInterface", StringComparison.Ordinal) || name.StartsWith("GUI", StringComparison.Ordinal) || name == "DrawHotbarLockIcon"))
-			|| cls == "ItemSlot"
-			|| (cls == "Utils" && (name.StartsWith("DrawBorderString", StringComparison.Ordinal) || name == "DrawSplicedPanel" || name == "DrawInvBG" || name.StartsWith("DrawNine", StringComparison.Ordinal)))
-			|| cls == "ChatManager";
+		// plan 70 (8a, widened): every method of the UI files the census lists (UI/, GameContent/UI/, Chat/, Map/, Minimap/),
+		// the Main methods of the census ranges that draw (MainUiMethods, from pristine Main.cs), and the helper classes.
+		private static readonly string[] UiDirs = { "/host/Terraria/UI/", "/host/Terraria/GameContent/UI/", "/host/Terraria/Chat/", "/host/Terraria/Map/", "/host/Terraria/Minimap/" };
+		private static readonly HashSet<string> MainUiMethods = new HashSet<string>
+		{
+			"DrawBestiaryIcon", "DrawBlockReplacementIcon", "DrawBuffIcon", "DrawBuilderAccToggles", "DrawCapture", "DrawClothesWindow",
+			"DrawDebugSectionsOnMap", "DrawDefenseCounter", "DrawEmoteBubblesButton", "DrawGuideCraftText", "DrawHairWindow",
+			"DrawHotbarLockIcon", "DrawInfoAccs", "DrawInterface", "DrawInterface_10_CheckCaptureManager", "DrawInterface_11_IngameOptionsMenu",
+			"DrawInterface_12_IngameFancyUI", "DrawInterface_15_InvasionProgressBars", "DrawInterface_17_DiagnoseNet", "DrawInterface_19_SignTileBubble",
+			"DrawInterface_1_2_DrawEntityMarkersInWorld", "DrawInterface_20_MultiplayerPlayerNames", "DrawInterface_33_MouseText", "DrawInterface_35_YouDied",
+			"DrawInterface_36_Cursor", "DrawInterface_38_MouseCarriedObject", "DrawInterface_3_LaserRuler", "DrawInterface_40_InteractItemIcon",
+			"DrawInterface_4_Ruler", "DrawInterface_5_GamepadLockOn", "DrawInterface_6_TileGridOption", "DrawInterface_GolfBallIndicator",
+			"DrawInterface_Resources_Breath", "DrawInterface_Resources_GolfPower", "DrawInvasionProgress", "DrawInventory", "DrawLoadoutButtons",
+			"DrawMap", "DrawMapFullscreenBackground", "DrawMapIcons_LastGolfballHit", "DrawMapIcons_PotionOfReturnAppearAfterUsePosition",
+			"DrawMapIcons_PotionOfReturnHomePosition", "DrawMenu", "DrawMouseOver", "DrawNPCChatBubble", "DrawNPCHousesInUI", "DrawPVPIcons",
+			"DrawPageIcons", "DrawPlayerChat", "DrawPlayerDeathMarker", "DrawSettingButton", "DrawSimpleSurfaceBackground", "DrawSmartCursor",
+			"DrawSmartInteract", "DrawSocialMediaButtons", "DrawTorchBiomeSwapIcon", "DrawTrashItemSlot", "DrawVersionNumber", "DrawWallOfBoulders",
+			"DrawWallOfCopperShortswords", "DrawWallOfFish", "DrawWithOutlines", "GUIBarsDrawInner", "GUIHotbarDrawInner",
+		};
+
+		private bool UiScope(string cls, string name)
+		{
+			string file = _file.Replace('\\', '/');
+			if (UiDirs.Any(d => file.Contains(d))) return true;
+			return (cls == "Main" && (MainUiMethods.Contains(name) || name.StartsWith("DrawInterface", StringComparison.Ordinal) || name.StartsWith("GUI", StringComparison.Ordinal)))
+				|| cls == "ItemSlot"
+				|| (cls == "Utils" && (name.StartsWith("DrawBorderString", StringComparison.Ordinal) || name == "DrawSplicedPanel" || name == "DrawInvBG" || name.StartsWith("DrawNine", StringComparison.Ordinal)))
+				|| cls == "ChatManager";
+		}
 
 		public override SyntaxNode VisitMethodDeclaration(MethodDeclarationSyntax node)
 		{
@@ -4070,7 +4094,7 @@ internal static class Program
 			}
 			if (sym.Name != "Draw" || !SymbolEqualityComparer.Default.Equals(sym.ContainingType.OriginalDefinition, _spriteBatch))
 				return base.VisitInvocationExpression(node);
-			if (!plain || args.Count != sym.Parameters.Length || !DrawRecordOverloads.Contains(key))
+			if (!plain || args.Count != sym.Parameters.Length || (!DrawRecordOverloads.Contains(key) && !UiExtraDrawOverloads.Contains(key)))
 			{
 				Manual.Add(where + ": " + key);
 				return base.VisitInvocationExpression(node);
@@ -4087,10 +4111,17 @@ internal static class Program
 	}
 
 	// DynamicSpriteFontExtensionMethods.DrawString overloads the UI recorder shims (keys: the parameter types, as ToDisplayString).
+	// plan 70 (8a, widened): the UI-only draw and text overloads (position and colour, no rotation or scale).
+	private static readonly HashSet<string> UiExtraDrawOverloads = new HashSet<string>
+	{
+		"Microsoft.Xna.Framework.Graphics.Texture2D, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Color",
+	};
+
 	private static readonly HashSet<string> UiTextOverloads = new HashSet<string>
 	{
 		"Microsoft.Xna.Framework.Graphics.SpriteBatch, ReLogic.Graphics.DynamicSpriteFont, string, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Color, float, Microsoft.Xna.Framework.Vector2, float, Microsoft.Xna.Framework.Graphics.SpriteEffects, float, Microsoft.Xna.Framework.Vector2[], Microsoft.Xna.Framework.Color[]",
 		"Microsoft.Xna.Framework.Graphics.SpriteBatch, ReLogic.Graphics.DynamicSpriteFont, string, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Color, float, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Graphics.SpriteEffects, float",
+		"Microsoft.Xna.Framework.Graphics.SpriteBatch, ReLogic.Graphics.DynamicSpriteFont, string, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Color",
 	};
 
 	private static int RewriteUiRecord(Compilation compilation, List<SyntaxTree> trees, bool apply)

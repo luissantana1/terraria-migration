@@ -399,6 +399,13 @@ public static class DrawRecorder
 		sb.Draw(texture, position, sourceRectangle, color);
 	}
 
+	/// `SpriteBatch.Draw(texture, position, color)` (plan 70, 8a: the UI's plain sprite draws, no source rectangle).
+	public static void Draw(SpriteBatch sb, Texture2D texture, Vector2 position, Color color, [CallerMemberName] string caller = null)
+	{
+		if (On) Line(caller, "pos", texture, V(position), null, color, 0f, Vector2.Zero, Vector2.One, SpriteEffects.None, 0f, CanonPos(position));
+		sb.Draw(texture, position, color);
+	}
+
 	/// Plan 69 (7f3): `SpriteBatch.Draw(texture, destinationRectangle, color)`: a fill of one rectangle.
 	public static void Draw(SpriteBatch sb, Texture2D texture, Rectangle destinationRectangle, Color color, [CallerMemberName] string caller = null)
 	{
@@ -489,6 +496,13 @@ public static class DrawRecorder
 	{
 		if (On) TextLine(caller, font, text, position, color, rotation, origin, new Vector2(scale, scale), effects, layerDepth);
 		DynamicSpriteFontExtensionMethods.DrawString(sb, font, text, position, color, rotation, origin, scale, effects, layerDepth, offsets, colors);
+	}
+
+	/// The text shim for ReLogic's DrawString(SpriteBatch, DynamicSpriteFont, string, Vector2, Color) (plan 70, 8a: the UI's plain labels).
+	public static void Text(SpriteBatch sb, DynamicSpriteFont font, string text, Vector2 position, Color color, [CallerMemberName] string caller = null)
+	{
+		if (On) TextLine(caller, font, text, position, color, 0f, Vector2.Zero, Vector2.One, SpriteEffects.None, 0f);
+		DynamicSpriteFontExtensionMethods.DrawString(sb, font, text, position, color);
 	}
 
 	/// The text shim for ReLogic's DrawString(SpriteBatch, DynamicSpriteFont, string, Vector2, Color, float, Vector2, Vector2, SpriteEffects, float).
