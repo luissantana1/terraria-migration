@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ReLogic.Graphics;
 using Terraria.Graphics;
 
 namespace Terraria.PortDiag;
@@ -403,6 +404,106 @@ public static class DrawRecorder
 	{
 		if (On) Line(caller, "dstrect", texture, R(destinationRectangle), null, color, 0f, Vector2.Zero, Vector2.One, SpriteEffects.None, 0f, CanonRect(destinationRectangle));
 		sb.Draw(texture, destinationRectangle, color);
+	}
+
+	// Plan 70 (8b-prep, the UI recorder; `tools/rewriter --mode ui-record`). The UI draws: the layer marks, the rectangle sprite
+	// overload, and the text shim (ReLogic's DynamicSpriteFontExtensionMethods.DrawString, the two overloads the UI uses). Each
+	// shim forwards to the same call with the same arguments, in the same order. With DRAW_RECORD unset nothing is written.
+	// Layer marks: {"layer":"<name>"}, written at the start of each DrawInterface* method of Main; the draws after it, up to
+	// the next mark, belong to that layer. Text lines: {"seq","caller","shape":"text","font","text","dst","color","rot",
+	// "origin","scale","fx","depth","blend"} (floats with the "R" format, the colour as [r,g,b,a]).
+	private static readonly Dictionary<object, string> FontNames = new Dictionary<object, string>();
+
+	private static string JsonStr(string s)
+	{
+		if (s == null) return "null";
+		var sb = new StringBuilder("\"");
+		foreach (char ch in s)
+		{
+			if (ch == '"') sb.Append("\\\"");
+			else if (ch == '\\') sb.Append("\\\\");
+			else if (ch < 0x20) sb.Append("\\u").Append(((int)ch).ToString("x4", CultureInfo.InvariantCulture));
+			else sb.Append(ch);
+		}
+		return sb.Append('"').ToString();
+	}
+
+	/// The FontAssets name of a font (by reference), or "font?" for a font that is not one of them. Rescans on a miss, since
+	/// a font may load after the last scan.
+	private static string FontName(object font)
+	{
+		if (font == null) return "null";
+		string name;
+		if (FontNames.TryGetValue(font, out name)) return name;
+		foreach (var f in typeof(Terraria.GameContent.FontAssets).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+		{
+			try
+			{
+				object asset = f.GetValue(null);
+				if (asset == null) continue;
+				var prop = asset.GetType().GetProperty("Value");
+				object value = prop == null ? null : prop.GetValue(asset, null);
+				if (value != null && !FontNames.ContainsKey(value)) FontNames[value] = f.Name;
+			}
+			catch (Exception) { }
+		}
+		return FontNames.TryGetValue(font, out name) ? name : "font?";
+	}
+
+	/// plan 70 (ui-record): a layer mark (see above).
+	public static void Layer(string name)
+	{
+		if (!On) return;
+		try
+		{
+			if (_writer == null) _writer = new StreamWriter(Path, false) { AutoFlush = true };
+			_writer.WriteLine("{\"layer\":" + JsonStr(name) + "}");
+		}
+		catch (Exception e)
+		{
+			Console.Error.WriteLine("[DRAW_RECORD] write failed: " + e.Message);
+		}
+	}
+
+	private static void TextLine(string caller, object font, string text, Vector2 pos, Color color, float rot, Vector2 origin, Vector2 scale,
+		SpriteEffects fx, float depth)
+	{
+		if (!On) return;
+		try
+		{
+			if (_writer == null) _writer = new StreamWriter(Path, false) { AutoFlush = true };
+			_writer.WriteLine("{\"seq\":" + (++_seq) + ",\"caller\":\"" + caller + "\",\"shape\":\"text\",\"font\":" + JsonStr(FontName(font))
+				+ ",\"text\":" + JsonStr(text) + ",\"dst\":" + V(pos) + ",\"color\":" + C(color) + ",\"rot\":" + F(rot) + ",\"origin\":" + V(origin)
+				+ ",\"scale\":" + V(scale) + ",\"fx\":" + (int)fx + ",\"depth\":" + F(depth) + ",\"blend\":\"" + CurrentBlend + "\"}");
+			_jsonCount++;
+		}
+		catch (Exception e)
+		{
+			Console.Error.WriteLine("[DRAW_RECORD] write failed: " + e.Message);
+		}
+	}
+
+	/// The text shim for ReLogic's DrawString(SpriteBatch, DynamicSpriteFont, string, Vector2, Color, float, Vector2, float, SpriteEffects, float, Vector2[], Color[]).
+	public static void Text(SpriteBatch sb, DynamicSpriteFont font, string text, Vector2 position, Color color, float rotation, Vector2 origin,
+		float scale, SpriteEffects effects, float layerDepth, Vector2[] offsets, Color[] colors, [CallerMemberName] string caller = null)
+	{
+		if (On) TextLine(caller, font, text, position, color, rotation, origin, new Vector2(scale, scale), effects, layerDepth);
+		DynamicSpriteFontExtensionMethods.DrawString(sb, font, text, position, color, rotation, origin, scale, effects, layerDepth, offsets, colors);
+	}
+
+	/// The text shim for ReLogic's DrawString(SpriteBatch, DynamicSpriteFont, string, Vector2, Color, float, Vector2, Vector2, SpriteEffects, float).
+	public static void Text(SpriteBatch sb, DynamicSpriteFont font, string text, Vector2 position, Color color, float rotation, Vector2 origin,
+		Vector2 scale, SpriteEffects effects, float layerDepth, [CallerMemberName] string caller = null)
+	{
+		if (On) TextLine(caller, font, text, position, color, rotation, origin, scale, effects, layerDepth);
+		DynamicSpriteFontExtensionMethods.DrawString(sb, font, text, position, color, rotation, origin, scale, effects, layerDepth);
+	}
+
+	/// `SpriteBatch.Draw(texture, destinationRectangle, sourceRectangle, color)`: a rectangle destination, the source and colour.
+	public static void Draw(SpriteBatch sb, Texture2D texture, Rectangle destinationRectangle, Rectangle? sourceRectangle, Color color, [CallerMemberName] string caller = null)
+	{
+		if (On) Line(caller, "dstrect+src", texture, R(destinationRectangle), sourceRectangle, color, 0f, Vector2.Zero, Vector2.One, SpriteEffects.None, 0f, CanonRect(destinationRectangle));
+		sb.Draw(texture, destinationRectangle, sourceRectangle, color);
 	}
 
 	/// Plan 69 (7f3): `TileBatch.Draw(texture, position, sourceRectangle, colors, origin, scale, effects)`, the quads of the

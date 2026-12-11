@@ -306,6 +306,7 @@ internal sealed class DrawProbeGame : Main
 			else if (Environment.GetEnvironmentVariable("HEADER_DUMP") != null) ProbeHeaderDump();
 			else if (Environment.GetEnvironmentVariable("DYE_DUMP") != null) ProbeDyeDump();
 			else if (Environment.GetEnvironmentVariable("AUDIO_TRACE") != null) ProbeAudioTrace();
+			else if (Environment.GetEnvironmentVariable("UI_RECORD") != null) ProbeUiRecord();
 			else Probe();
 			Console.WriteLine("[draw-probe] done");
 		}
@@ -4424,6 +4425,56 @@ internal sealed class DrawProbeGame : Main
 	{
 		Entity e = a.entity;
 		return "{\"top_x\":" + Fb(e.Top.X) + ",\"visual_y\":" + Fb(e.VisualPosition.Y) + ",\"direction\":" + e.direction + ",\"width\":" + e.width + "}";
+	}
+
+	// Plan 70 (8b-prep, question i; UI_RECORD=1, DRAW_RECORD=<path>): one frame of the HUD on a fixture: in the world (menu off),
+	// the local player with a minimal inventory, no UIState open. The layers are set up as DrawInterface does (SetupDrawInterfaceLayers),
+	// then each layer is drawn with GameInterfaceLayer.Draw's own zoom, Begin and End, calling its DrawSelf by reflection inside
+	// its own try (the layer's Draw catches exceptions and drops them, so the probe prints them). The layer marks come from the
+	// DrawInterface* methods (rewriter ui-record). A layer that throws prints "[ui-record] layer <name> threw <type>: <message>".
+	// UI_RECORD_ALL=1 is not used: the Draw loop's early stop (a layer returning false) is not reproduced; every layer runs.
+	private void ProbeUiRecord()
+	{
+		// Vanilla swallows the draw exceptions of the layers (ignoreErrors, true by default); the probe rethrows them so the report sees them.
+		ignoreErrors = false;
+		// The interface textures: vanilla's LoadTextures (the mode the NPC sweep uses). It may stop at its managers; the stop is printed.
+		try { typeof(AssetInitializer).GetMethod("LoadTextures", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 }); Console.WriteLine("[ui-record] LoadTextures done"); }
+		catch (TargetInvocationException tie) { Console.WriteLine("[ui-record] LoadTextures stopped: " + (tie.InnerException ?? tie).GetType().Name); }
+		gameMenu = false;
+		myPlayer = 0;
+		player[0] = new Player();
+		player[0].name = "probe";
+		player[0].statLife = 100;
+		player[0].statLifeMax = 100;
+		player[0].inventory[0].SetDefaults(Terraria.ID.ItemID.CopperShortsword);
+		player[0].inventory[1].SetDefaults(Terraria.ID.ItemID.CopperPickaxe);
+		typeof(Main).GetMethod("SetupDrawInterfaceLayers", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(this, null);
+		var layers = (System.Collections.IList)typeof(Main).GetField("_gameInterfaceLayers", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(this);
+		int ok = 0, threw = 0;
+		foreach (object layer in layers)
+		{
+			string name = (string)layer.GetType().GetField("Name").GetValue(layer);
+			var scale = (Terraria.UI.InterfaceScaleType)layer.GetType().GetField("ScaleType").GetValue(layer);
+			Matrix transform;
+			if (scale == Terraria.UI.InterfaceScaleType.Game) { Terraria.GameInput.PlayerInput.SetZoom_World(); transform = GameViewMatrix.ZoomMatrix; }
+			else if (scale == Terraria.UI.InterfaceScaleType.UI) { Terraria.GameInput.PlayerInput.SetZoom_UI(); transform = UIScaleMatrix; }
+			else { Terraria.GameInput.PlayerInput.SetZoom_Unscaled(); transform = Matrix.Identity; }
+			spriteBatch.Begin(SpriteSortMode.Deferred, null, null, null, null, null, transform);
+			try
+			{
+				layer.GetType().GetMethod("DrawSelf", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance).Invoke(layer, null);
+				ok++;
+			}
+			catch (TargetInvocationException tie)
+			{
+				threw++;
+				var e = tie.InnerException ?? tie;
+				string frame = (e.StackTrace ?? "").Split('\n').FirstOrDefault(l => l.Contains(" at ")) ?? "";
+				Console.WriteLine("[ui-record] layer " + name + " threw " + e.GetType().Name + ": " + e.Message.Split('\n')[0] + " @" + frame.Trim());
+			}
+			spriteBatch.End();
+		}
+		Console.WriteLine("[ui-record] layers=" + layers.Count + " drawn=" + ok + " threw=" + threw);
 	}
 
 	// Plan 70 (8a, question ii; AUDIO_TRACE=<path>): the audio decision trace fixture. The audio system is set up as vanilla's
