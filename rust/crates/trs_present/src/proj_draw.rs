@@ -79,6 +79,8 @@ pub struct ProjOwner {
     /// The held item (`inventory[selectedItem]`): type, `holdStyle`, `useStyle`, the sample's `useAnimation`, `ranged`,
     /// `fishingPole != 0`, `ItemID.Sets.Yoyo`, `ItemID.Sets.IsAKite`.
     pub held_type: i32,
+    /// `inventory[selectedItem].scale` (snapshot v37, plan 69 L2 item 4): the held item's draw scale (445's item).
+    pub held_item_scale: f32,
     pub held_hold_style: i32,
     pub held_use_style: i32,
     pub held_use_animation: i32,
@@ -146,6 +148,7 @@ impl Default for ProjOwner {
             item_animation: 0,
             item_animation_max: 0,
             held_type: 0,
+            held_item_scale: 1.0,
             held_hold_style: 0,
             held_use_style: 0,
             // `ContentSamples.ItemsByType[0].useAnimation` (an empty hand: the `Item` default, 100; the probe prints it).

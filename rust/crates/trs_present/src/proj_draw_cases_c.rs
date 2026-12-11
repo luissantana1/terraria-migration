@@ -43,7 +43,7 @@
 
 use std::f32::consts::PI;
 
-use trs_render::Sprite;
+use trs_render::{Sprite, TextureId};
 
 use crate::npc_draw::{clerp, cmul, hsl_to_rgb, is_food, item_animation, item_draw_frame, wrapped_lerp, Rgba};
 use crate::npc_draw_boss::random_int;
@@ -203,7 +203,104 @@ macro_rules! need {
     };
 }
 
-/// `Ok(true)` drawn, `Ok(false)` a sheet is missing, `Err(line)` an unported case (never reached through the dispatch).
+/// `Main.DrawProjDirect`'s laser drill (445, Main.cs 34817-34899): two magic-pixel chains (LimeGreen and CornflowerBlue at half
+/// alpha, the first two before the item and the last two after it, only when not a preview doll and the drill is far enough),
+/// the owner's held item (`inventory[selectedItem]`: `held_type`, `held_item_scale`) on the line from the drill to the owner's
+/// `RotatedRelativePoint(MountedCenter)`, its glow mask 39, and the drill head with glow mask 40 (alpha by `localAI[0]`, only
+/// when not a preview doll). `dir` gets `FlipVertically` at gravDir -1 (34818). Every sheet is looked up before anything is
+/// pushed, so a missing sheet returns `Ok(false)` with `out` untouched.
+fn laser_drill(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> Result<bool, u32> {
+    let env = ctx.env;
+    let owner = &p.owner;
+    let flag = p.preview_display_doll || owner.display_doll;
+    let scr = p.screen;
+    let dir: Fx = (ctx.flip, owner.grav_dir == -1f32);
+    let pc = ctx.projectile_color;
+    let (tw, th) = ctx.tex_size;
+    let Some(mp) = sheet(env, "Images/MagicPixel") else { return Ok(false) };
+    let Some(item) = sheet(env, &format!("Images/Item_{}", owner.held_type)) else { return Ok(false) };
+    let Some(glow39) = sheet(env, "Images/Glow_39") else { return Ok(false) };
+    let glow40 = if flag {
+        None
+    } else {
+        match sheet(env, "Images/Glow_40") {
+            Some(g) => Some(g),
+            None => return Ok(false),
+        }
+    };
+    let scale = owner.held_item_scale;
+
+    // `Vector2 vector116 = proj.position + new Vector2(proj.width, proj.height) / 2f + Vector2.UnitY * proj.gfxOffY - screenPosition`.
+    let pos116 = sub(add(add(p.position, [p.width as f32 / 2f32, p.height as f32 / 2f32]), [0f32, p.gfx_offset_y]), scr);
+    // `vector117 = player.RotatedRelativePoint(mountedCenter) + Vector2.UnitY * player.gfxOffY`.
+    let vec117 = add(rotated_relative_point(owner, owner.mounted_center), [0f32, owner.gfx_off_y]);
+    let vec118 = sub(add(pos116, scr), vec117);
+    let vec119 = normalize_v(vec118);
+    let num458 = length(vec118);
+    let num459 = (vec118[1] as f64).atan2(vec118[0] as f64) as f32 + PI / 2f32;
+    let num460 = -5f32;
+    let num461 = num460 + 30f32;
+    let vec120 = vlerp(add(pos116, scr), add(vec117, mul(vec119, num461)), 0.5f32);
+    // `vector121 = -Vector2.UnitY.RotatedBy(localAI[0] / 60 * PI)`, and its three quarter turns.
+    let a = p.local_ai[0] / 60f32 * PI;
+    let r = rotated_by([0f32, 1f32], a as f64);
+    let v121 = [-r[0], -r[1]];
+    let arms = [
+        v121,
+        rotated_by(v121, 1.5707963705062866f64),
+        rotated_by(v121, 3.1415927410125732f64),
+        rotated_by(v121, 4.71238899230957f64),
+    ];
+    let len = num458 - num461;
+    let chains = !flag && num458 > num461;
+    let base = sub(vec120, scr);
+    if chains {
+        for (k, arm) in arms.iter().enumerate().take(2) {
+            magic_pixel(out, mp.0, base, *arm, num459, len, k % 2 == 0, dir);
+        }
+    }
+    // 34851: `Lighting.GetColor((int)vector117.X / 16, (int)vector117.Y / 16)`.
+    let color120 = crate::proj_draw_cases_a::light(p, env, vec117[0] as i32 / 16, vec117[1] as i32 / 16);
+    let item_pos = add(sub(vec117, scr), mul(vec119, num460));
+    let item_rot = p.rotation + PI / 2f32 + if !dir.0 { PI } else { 0f32 };
+    let item_origin: V = [if dir.0 { item.1 .0 as f32 } else { 0f32 }, item.1 .1 as f32 / 2f32 + 1f32];
+    put(out, item.0, [0f32, 0f32, item.1 .0 as f32, item.1 .1 as f32], item_pos, color120, item_rot, item_origin, [scale, scale], dir);
+    put(out, glow39.0, [0f32, 0f32, glow39.1 .0 as f32, glow39.1 .1 as f32], item_pos, ci(255, 255, 255, 0), item_rot, item_origin, [scale, scale], dir);
+    if chains {
+        for (k, arm) in arms.iter().enumerate().skip(2) {
+            magic_pixel(out, mp.0, base, *arm, num459, len, k % 2 == 0, dir);
+        }
+    }
+    if let Some(glow40) = glow40 {
+        // `float num464 = localAI[0] / 60; if (num464 > 0.5f) num464 = 1f - num464;`
+        let mut num464 = p.local_ai[0] / 60f32;
+        if num464 > 0.5f32 {
+            num464 = 1f32 - num464;
+        }
+        let alpha11 = get_alpha(p, pc);
+        let origin: V = [tw as f32 / 2f32, th as f32 / 2f32];
+        put(out, ctx.tex, [0f32, 0f32, tw as f32, th as f32], pos116, cmul(cmul(alpha11, num464), 2f32), p.rotation, origin, [p.scale, p.scale], dir);
+        put(out, glow40.0, [0f32, 0f32, glow40.1 .0 as f32, glow40.1 .1 as f32], pos116, cmul(cmul(alpha11, 0.5f32 - num464), 2f32), p.rotation, origin, [p.scale, p.scale], dir);
+    }
+    Ok(true)
+}
+
+/// One of the four magic-pixel chain quads (34830-34846): a 1x1 quad at `base + Vector2(arm.X, 0).RotatedBy(rot) * 4`, scaled
+/// `(2, length)`, LimeGreen on the even indices and CornflowerBlue on the odd ones, at half alpha.
+fn magic_pixel(out: &mut Vec<Sprite>, mp: TextureId, base: V, arm: V, rot: f32, len: f32, lime: bool, dir: Fx) {
+    let offset = mul(rotated_by([arm[0], 0f32], rot as f64), 4f32);
+    let colour = if lime { ci(50, 205, 50, 128) } else { ci(100, 149, 237, 128) };
+    put(out, mp, [0f32, 0f32, 1f32, 1f32], add(base, offset), cmul(colour, 0.5f32), rot, [0.5f32, 0.5f32], [2f32, len], dir);
+}
+
+/// `Vector2.Normalize` (XNA: each component divided by the length).
+fn normalize_v(v: V) -> V {
+    let len = (v[0] * v[0] + v[1] * v[1]).sqrt();
+    let inv = 1f32 / len;
+    [v[0] * inv, v[1] * inv]
+}
+
+/// Ok(true) drawn, `Ok(false)` a sheet is missing, `Err(line)` an unported case (never reached through the dispatch).
 fn draw_inner(p: &ProjDraw, ctx: &Ctx, sheets: &Sheets, out: &mut Vec<Sprite>) -> Result<bool, u32> {
     let t = p.proj_type;
     let env = ctx.env;
@@ -230,8 +327,9 @@ fn draw_inner(p: &ProjDraw, ctx: &Ctx, sheets: &Sheets, out: &mut Vec<Sprite>) -
     if t == 580 {
         return Err(34779);
     }
+    // 34817-34899: the laser drill's held item draw (`laser_drill`, L3 part D).
     if t == 445 {
-        return Err(34817);
+        return laser_drill(p, ctx, out);
     }
     // 34903-34996.
     if (393..=395).contains(&t) || matches!(t, 398 | 423 | 1022 | 1036 | 450 | 1093 | 1118 | 1112) {

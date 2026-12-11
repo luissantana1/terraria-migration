@@ -9300,6 +9300,24 @@ Run after the user's answers "Yes to both" and "finish the rest of L2" (the six-
   (The 974 status is `PASS`, route `generic`.) Blend ids compared: `multiply` and `additive`.
 - **Tests:** `cargo test --release -p trs_present`: ok.
 
+## L3 status (2026-12-11): part D, item 445 (the laser drill's held item draw) ported
+
+- **Port:** `proj_draw_cases_c::laser_drill` (Main.cs 34817-34899) replaces the `Err(34817)` stub: the magic-pixel chains (two before
+  the item, two after), the held item `Images/Item_<held_type>` at `RotatedRelativePoint(MountedCenter)` (`rotated_relative_point`),
+  its glow mask 39, the drill head (`ctx.tex`) and glow mask 40 (only when not a preview doll). `dir` gets `FlipVertically` at gravDir -1.
+  Every sheet is looked up before anything is pushed (missing sheet: `Ok(false)`, nothing pushed).
+- **Snapshot:** no new field and no bump. `ProjOwner::held_item_scale` (default 1.0) is read from `PlayerSnap::held_item_scale`
+  (v37, the L2 item 4 field) in `trs_client/src/projectiles.rs` `owner_of`, and from the probe's `ownerHeldScale` in the sweep.
+- **Probe:** `DrawRecordProbe.cs` prints `ownerHeldScale=o.HeldItem.scale` on each draw-state line. The 445 states' owner now holds the
+  Laser Drill (ItemID 2798, the item whose `shoot` is 445) in `player[0]` for that type only, restored after the state; before this the
+  owner was an empty hand (`ownerHeld=0`), which would have checked nothing about the item.
+- **Gap, stated:** the sweep's owner scale is 1 in every 445 state (the Laser Drill has the default scale). The scale path is checked at
+  1 only; a non-1 scale needs a probe state with an item of another scale, not done here.
+- **Route:** `tools/gen-proj-draw-tables.py` `DRAW_PORTED_L3 = {34817}`; `proj_draw_tables.rs` regenerated.
+- **Check:** `PROJ_PORTAL_NETMODE=1 run-proj-probe.sh h13` and `h14` (cmp-equal), `V1=h13 V2=h14 proj-check.sh l3d2`:
+  `types 1136; PASS 1116; DRAW 0; NO_PORT_PATH 20; THROWS 3; UNSTABLE 0`. 445: PASS (generic). 600, 974: PASS.
+- **Note:** `V1=h11 V2=h12` (no portal mode) gives DRAW 3 again (600-602), as expected from the netMode 0 probe.
+
 ## L2 status (2026-12-11): the step 7 leftovers, one run
 
 Run on master from b7e7abb, by the user's decisions table above. Items in the order of the table.

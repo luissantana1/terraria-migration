@@ -1332,6 +1332,15 @@ internal sealed class DrawProbeGame : Main
 				Projectile s = new Projectile();
 				bool white = v != 0;
 				Player savedOwner = player[0];
+				// 2026-12-11 (plan 69 L3 part D): the laser drill's owner holds the Laser Drill (ItemID 2798, `shoot` 445), so the
+				// held item draw (Main.cs 34817) has its item sheet and `held_item_scale`; restored with `savedOwner` below.
+				if (t == 445)
+				{
+					Player drillOwner = new Player();
+					drillOwner.inventory[0] = new Item();
+					drillOwner.inventory[0].SetDefaults(2798);
+					player[0] = drillOwner;
+				}
 				try
 				{
 					s.SetDefaults(t);
@@ -1423,6 +1432,8 @@ internal sealed class DrawProbeGame : Main
 						+ " ownerWhipRange=" + o.whipRangeMultiplier.ToString("R", ic) + " ownerMisc=" + o.miscCounter
 						// 2026-12-11 (plan 69 L3 part A): the local player's miscCounter (1025, 1101/1102 read it), for the sweep's local_misc_counter.
 						+ " localMisc=" + Main.LocalPlayer.miscCounter
+						// 2026-12-11 (plan 69 L3 part D): the owner's held item scale (`inventory[selectedItem].scale`, 445's item draw).
+						+ " ownerHeldScale=" + o.HeldItem.scale.ToString("R", ic)
 						+ " wind=" + Main.WindForVisuals.ToString("R", ic)
 						+ " gameMenu=" + (gameMenu ? 1 : 0) + " rand=" + seed + " tileFrameSeed=" + Main.TileFrameSeed
 						+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic) + " gt=" + Main.GlobalTimeWrappedHourly.ToString("R", ic) + " mtc=" + Main.mouseTextColor

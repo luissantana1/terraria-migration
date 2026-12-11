@@ -105,6 +105,8 @@ fn main() {
             // 7d5a follow-up: the whips' owner state (`ownerHeld`, the sample's `useAnimation`, `itemAnimation`,
             // `itemAnimationMax`, `whipRangeMultiplier`, `miscCounter`); a fresh Player's when the log lacks them.
             held_type: kv.get("ownerHeld").map_or(0, |v| v.parse().unwrap()),
+            // `inventory[selectedItem].scale` as the probe prints it (plan 69 L3 part D); a log without it reads 1.
+            held_item_scale: kv.get("ownerHeldScale").map_or(1f32, |v| v.parse().unwrap()),
             held_use_animation: kv.get("ownerHeldUseAnim").map_or(100, |v| v.parse().unwrap()),
             item_animation: kv.get("ownerAnim").map_or(0, |v| v.parse().unwrap()),
             item_animation_max: kv.get("ownerAnimMax").map_or(0, |v| v.parse().unwrap()),

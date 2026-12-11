@@ -128,6 +128,7 @@ pub fn owner_of(players: &[EntitySnap], table: &[PlayerSnap], slot: i32) -> Proj
         item_animation: t.item_animation,
         item_animation_max: t.item_animation_max,
         held_type: r.held_type,
+        held_item_scale: t.held_item_scale,
         held_hold_style: t.held_hold_style,
         held_use_style: t.held_use_style,
         held_use_animation: t.held_use_animation,
