@@ -34,6 +34,8 @@ pub struct WorldView {
     pub light_env: LightEnv,
     /// Time of day and the rest of what `Main.SetBackColor` reads.
     pub sky: SkyInputs,
+    /// Plan 69, L3 part 3: the client-kept `Main.SmoothedMushroomLightInfluence` (see `advance_mushroom`).
+    pub mushroom: trs_present::mushroom::SmoothedMushroom,
     /// `Main.ColorOfTheSkies` for this frame (the clear colour behind the world until backgrounds exist).
     pub sky_color: [u8; 4],
     lit_this_frame: bool,
@@ -73,11 +75,27 @@ impl WorldView {
             lighting: Some(Engine::new(1, 2, 3)),
             light_env: LightEnv::default(),
             sky: SkyInputs::default(),
+            mushroom: Default::default(),
             sky_color: [255; 4],
             lit_this_frame: false,
             behind: Vec::new(),
             paint_passes: std::env::var("TRS_PAINT").as_deref() == Ok("1"),
         }
+    }
+
+    /// One drawn frame of the client-kept smoothed mushroom value (plan 69, L3 part 3; vanilla's `Main.Draw`, Main.cs 63312).
+    /// `centre` is the local player's `Center` in world pixels. The value feeds `SetBackColor`'s `MushroomBiomeInfluence` and
+    /// `GetVisibilities` through the sky inputs, as vanilla's `SmoothedMushroomLightInfluence` does.
+    pub fn advance_mushroom(&mut self, centre: [f32; 2]) {
+        let (w, h) = (self.world.width as i32, self.world.height as i32);
+        let world = &self.world;
+        let count = trs_present::mushroom::zone_count(w, h, centre, |x, y| {
+            let t = world.tile(x, y);
+            (t.tile_type, t.active())
+        });
+        self.mushroom.advance(count);
+        self.sky.smoothed_mushroom_light_influence = self.mushroom.0;
+        self.sky.info.mushroom_biome_influence = self.mushroom.0;
     }
 
     /// Centres the camera on a tile.

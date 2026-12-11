@@ -288,6 +288,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let (Some(el), Some(snap), Some(engine)) = (&mut entity_lights, &lights_held, v.lighting.as_mut()) {
                 el.advance(snap, engine);
             }
+            // The client-kept smoothed mushroom value (plan 69, L3 part 3), from the local player's centre (Player.Center:
+            // the position plus half the body, 10 x 21 px), once per drawn frame, before the light and the sky colours read it.
+            if let Some(snap) = &bg_held {
+                if let Some(row) = snap.entities.iter().find(|e| e.kind == terraria_rs::sim::snapshot::SNAP_PLAYER && e.index == 0) {
+                    v.advance_mushroom([row.x + 10.0, row.y + 21.0]);
+                }
+            }
             let t0 = Instant::now();
             if light_gpu {
                 let mut gpu = |c: &mut [[f32; 3]], d: &[[f32; 3]], w: usize, h: usize, p: usize| {
