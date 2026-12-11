@@ -197,8 +197,20 @@ struct Slot {
 }
 
 /// The NPC layer of the client.
+/// The Eternia crystal's (548) screen-filter inputs, from its draw (plan 69, L4): vanilla's draw sets the win flash while
+/// `ai[1] == 2` (`Main.cs` 24310-24320), and its AI turns the crystal's filters off at `ai[0] >= 600` (`NPC.cs` 41407-41409).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CrystalEvent {
+    /// The win flash: `ai[0]` and the crystal's centre (world pixels, `NPC.Center`).
+    Win { ai0: f32, center: [f32; 2] },
+    /// The crystal has ended: `CrystalWin`, `CrystalDestructionVortex` and `CrystalDestructionColor` go off.
+    Stop,
+}
+
 pub struct Npcs {
     rows: Vec<Row>,
+    /// The crystal events of the last draw, taken by [`Npcs::take_crystal_events`] (the filter layer's input).
+    crystal_events: std::cell::RefCell<Vec<CrystalEvent>>,
     /// The trail side table of the dump (the NPCs whose draw reads `oldPos`), see [`trail_of`].
     trail_rows: Vec<TrailRow>,
     trail_points: Vec<TrailPoint>,
@@ -317,6 +329,7 @@ impl Npcs {
     pub fn new(rows: Vec<Row>) -> Self {
         Self {
             rows,
+            crystal_events: std::cell::RefCell::new(Vec::new()),
             trail_rows: Vec::new(),
             trail_points: Vec::new(),
             slots: Vec::new(),
@@ -590,6 +603,11 @@ impl Npcs {
 
     /// Appends the NPCs of the ported types (in row order) to `out`, at the frame's interpolation `alpha` (0 = the previous
     /// tick, 1 = the current one), in the view's zoom. Call after the world's draw.
+    /// The crystal events of the last [`Npcs::draw`], taken (see [`CrystalEvent`]).
+    pub fn take_crystal_events(&mut self) -> Vec<CrystalEvent> {
+        std::mem::take(&mut *self.crystal_events.borrow_mut())
+    }
+
     pub fn draw(&mut self, v: &WorldView, px: (u32, u32), alpha: f32, out: &mut Vec<Sprite>) {
         let (cam, _, _) = Effects::screen(v, px);
         // The start of vanilla's `DoDraw`: `TileFrameSeed` steps on every fifth frame.
@@ -808,6 +826,15 @@ impl Npcs {
                         empress_enraged: self.snap_world.is_some_and(|w| w.day_time != 0),
                     };
                     trs_present::npc_draw_boss::boss_draw(&n, tex, (tw, th), &ctx, &mut local);
+                    // Plan 69, L4: the crystal's filter inputs (the win flash and its end), as vanilla's draw and AI set them.
+                    if r.type_ == 548 {
+                        if n.ai1 == 2f32 {
+                            self.crystal_events.borrow_mut().push(CrystalEvent::Win { ai0: n.ai0, center: [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32] });
+                        }
+                        if n.ai0 >= 600f32 {
+                            self.crystal_events.borrow_mut().push(CrystalEvent::Stop);
+                        }
+                    }
                 }
                 // 384 draws nothing of its own (Main.cs 25415): the 383 it is linked to draws its sheet.
                 384 => {}

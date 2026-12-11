@@ -143,6 +143,21 @@ impl FilterLayer {
         }
     }
 
+    /// The Eternia crystal's filter inputs of this frame's NPC draw (plan 69, L4): the win flash of `Win` (`FilterScene::crystal_win`,
+    /// the flash's progress and target), and the end of the crystal's filters on `Stop` (`NPC.cs` 41407-41409).
+    pub fn crystal(&mut self, events: &[crate::npcs::CrystalEvent]) {
+        for e in events {
+            match *e {
+                crate::npcs::CrystalEvent::Win { ai0, center } => self.scene.crystal_win(ai0, center),
+                crate::npcs::CrystalEvent::Stop => {
+                    for name in ["CrystalWin", "CrystalDestructionVortex", "CrystalDestructionColor"] {
+                        let _ = self.scene.deactivate(name);
+                    }
+                }
+            }
+        }
+    }
+
     /// The screen draws of this frame: the visible filters in the active list's order. A filter whose pass the renderer does not hold
     /// (one of the four vanilla passes the port leaves unbound, or a mod's own) is skipped.
     pub fn draws(&self, v: &WorldView, px: (u32, u32), time: f32) -> Vec<ScreenDraw> {

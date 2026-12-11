@@ -317,6 +317,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             v.draw((dw, dh), &mut content, &renderer, &mut sprites);
             if let Some(n) = &mut npcs {
                 n.draw(v, (dw, dh), entity_alpha, &mut sprites);
+                // Plan 69, L4: the Eternia crystal's win flash and end, into the screen filters (before their draws below).
+                let events = n.take_crystal_events();
+                if let Some(f) = &mut filters {
+                    f.crystal(&events);
+                }
             }
             // The player body (plan 69, 7e3 part 3, TRS_PLAYERS=1): the body quads of the held snapshot's players, after the NPCs.
             if let (Some(pl), Some(snap)) = (&mut players, &players_held) {
