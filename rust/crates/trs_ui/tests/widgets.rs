@@ -8,7 +8,8 @@ use trs_render::ui::{Affine2, UiBatch, UiCall};
 use trs_render::{Blend, SpriteSampler};
 use trs_ui::draw::{draw_tree, Assets};
 use trs_ui::style::StyleDimension;
-use trs_ui::tree::{ElementTree, NodeId, KIND_ELEMENT};
+use trs_ui::list;
+use trs_ui::tree::{ElementTree, NodeId, KIND_ELEMENT, KIND_LIST};
 use trs_ui::user_interface::{FrameInput, UserInterface};
 use trs_ui::widgets::{
     image_button_set_hover_image, new_colored_image_button, new_image, new_image_button, new_image_framed, new_image_with_border,
@@ -155,6 +156,7 @@ fn build(tree: &mut ElementTree, assets: &Assets, fx: &Fixture) -> Vec<NodeId> {
                 }
                 "UIProgressBar" => new_progress_bar(tree, assets),
                 "UIScrollbar" => new_scrollbar(tree, assets, a.first() == Some(&"cyan")),
+                "UIList" => list::new_list(tree, "UIList"),
                 other => panic!("widget class {other} is not ported yet"),
             }
         };
@@ -162,9 +164,36 @@ fn build(tree: &mut ElementTree, assets: &Assets, fx: &Fixture) -> Vec<NodeId> {
         members(tree, assets, id, s);
         built.push(id);
         if let Some(p) = s.parent {
-            tree.append(built[p], id);
+            // A UIList takes its items with Add (its own _items list), other elements with Append (the probe does the same).
+            if tree.get(built[p]).kind == KIND_LIST {
+                list::add(tree, built[p], id);
+            } else {
+                tree.append(built[p], id);
+            }
         }
         assert_eq!(s.index, built.len() - 1);
+    }
+    // The probe's second pass, per row in order: ITEMS (a UIList's added items), SCROLL, REMOVE and CLEAR.
+    for s in fx.rows.iter().filter_map(|r| if let Row::Element(s) = r { Some(s) } else { None }) {
+        let id = built[s.index];
+        if let Some(items) = s.field("ITEMS") {
+            let (count, height) = items.split_once('/').unwrap();
+            for _ in 0..count.parse::<usize>().unwrap() {
+                let item = tree.new_element("UIElement", KIND_ELEMENT);
+                tree.get_mut(item).width = StyleDimension::new(0.0, 1.0);
+                tree.get_mut(item).height = StyleDimension::new(height.parse().unwrap(), 0.0);
+                list::add(tree, id, item);
+            }
+        }
+        if let Some(sc) = s.field("SCROLL") {
+            list::set_scrollbar(tree, id, built[sc.parse::<usize>().unwrap()]);
+        }
+        if let Some(rm) = s.field("REMOVE") {
+            list::remove(tree, id, built[rm.parse::<usize>().unwrap()]);
+        }
+        if s.field("CLEAR") == Some("1") {
+            list::clear(tree, id);
+        }
     }
     built
 }
@@ -217,6 +246,10 @@ fn members(tree: &mut ElementTree, assets: &Assets, id: NodeId, s: &Spec) {
     if let Some(set) = s.field("SET") {
         for kv in set.split(';').filter(|x| !x.is_empty()) {
             let (key, value) = kv.split_once('=').unwrap();
+            if key == "OverflowHidden" {
+                tree.get_mut(id).overflow_hidden = flag(value);
+                continue;
+            }
             let w = &mut tree.get_mut(id).widget;
             match (w, key) {
                 (Widget::Panel(p), "BorderColor") => p.border_color = color(value),
@@ -329,26 +362,30 @@ fn rect_text(r: Option<[i32; 4]>) -> String {
 
 /// The canonical draw lines of one frame (`tools/ui-widget-check.py draws`): "# label", then each begin before the call that
 /// follows it, then each texture call.
-fn draw_lines(batch: &UiBatch, assets: &Assets, label: &str, out: &mut Vec<String>) {
+/// The begin line of a batch (`B ...`).
+fn begin_line(b: &trs_render::ui::BatchBegin) -> String {
+    format!(
+        "B {} {} {} {} {}",
+        blend_name(b.blend),
+        sampler_name(b.sampler),
+        if b.scissor.is_some() { 1 } else { 0 },
+        rect_text(b.scissor),
+        matrix_text(b.matrix)
+    )
+}
+
+/// A frame's lines. A begin is written before the first call that follows it in the record, across frames (`pending`), as
+/// `tools/ui-widget-check.py` writes them: a begin after the last call of the record is never written.
+fn draw_lines(batch: &UiBatch, assets: &Assets, label: &str, out: &mut Vec<String>, pending: &mut Vec<String>) {
     out.push(format!("# {label}"));
     let begins = batch.begins();
     let mut bi = 0;
-    let emit_begin = |b: &trs_render::ui::BatchBegin, out: &mut Vec<String>| {
-        let scissor_text = rect_text(b.scissor);
-        out.push(format!(
-            "B {} {} {} {} {}",
-            blend_name(b.blend),
-            sampler_name(b.sampler),
-            if b.scissor.is_some() { 1 } else { 0 },
-            scissor_text,
-            matrix_text(b.matrix)
-        ));
-    };
     for (ci, call) in batch.calls().iter().enumerate() {
         while bi < begins.len() && begins[bi].call_index <= ci {
-            emit_begin(&begins[bi], out);
+            pending.push(begin_line(&begins[bi]));
             bi += 1;
         }
+        out.append(pending);
         let UiCall::Texture { texture, tex_size, src, dst, color, rot, origin, scale, fx, depth, blend, sampler, clip, drawn } = call
         else {
             panic!("text calls are not in slice 1");
@@ -385,7 +422,7 @@ fn draw_lines(batch: &UiBatch, assets: &Assets, label: &str, out: &mut Vec<Strin
         ));
     }
     while bi < begins.len() {
-        emit_begin(&begins[bi], out);
+        pending.push(begin_line(&begins[bi]));
         bi += 1;
     }
 }
@@ -395,6 +432,7 @@ fn run_all() -> (Vec<String>, Vec<String>) {
     let assets = assets();
     let mut layout = Vec::new();
     let mut draws = Vec::new();
+    let mut pending = Vec::new();
     for fx in parse_fixtures() {
         let mut tree = ElementTree::new([1152.0, 864.0], 1.0);
         let built = build(&mut tree, &assets, &fx);
@@ -423,7 +461,7 @@ fn run_all() -> (Vec<String>, Vec<String>) {
             batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(Affine2::IDENTITY)).unwrap();
             draw_tree(&mut ui.tree, root, input.mouse, &mut batch).unwrap();
             batch.end().unwrap();
-            draw_lines(&batch, &assets, &label, &mut draws);
+            draw_lines(&batch, &assets, &label, &mut draws, &mut pending);
             layout_lines(&ui.tree, root, &label, &mut layout);
             step_no += 1;
         }

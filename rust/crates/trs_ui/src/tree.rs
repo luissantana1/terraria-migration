@@ -13,6 +13,8 @@ pub type KindId = u16;
 pub const KIND_ELEMENT: KindId = 0;
 pub const KIND_STATE: KindId = 1;
 pub const KIND_LIST: KindId = 2;
+/// The inner list of a `UIList` (`UIList.UIInnerList`): it holds the items and culls them when drawn.
+pub const KIND_INNER_LIST: KindId = 3;
 
 /// The element kinds by name. Built-ins are registered first; a mod's kind gets the next id.
 #[derive(Clone, Debug)]
@@ -22,7 +24,7 @@ pub struct KindRegistry {
 
 impl Default for KindRegistry {
     fn default() -> Self {
-        KindRegistry { names: vec!["UIElement".into(), "UIState".into(), "UIList".into()] }
+        KindRegistry { names: vec!["UIElement".into(), "UIState".into(), "UIList".into(), "UIInnerList".into()] }
     }
 }
 
@@ -71,6 +73,10 @@ pub struct Element {
     pub is_mouse_hovering: bool,
     /// The widget's data (plan 70, 8b3a): `Plain` for `UIElement` and `UIState`.
     pub widget: crate::widgets::Widget,
+    /// `OverflowHidden`: the children are drawn through a scissor of the inner rectangle (plan 70, 8b3a).
+    pub overflow_hidden: bool,
+    /// The data of a `UIList` (plan 70, 8b3a); `None` for other elements.
+    pub list: Option<crate::list::List>,
     inner: CalculatedStyle,
     dims: CalculatedStyle,
     outer: CalculatedStyle,
@@ -101,6 +107,8 @@ impl Element {
             listens: 0,
             is_mouse_hovering: false,
             widget: crate::widgets::Widget::Plain,
+            overflow_hidden: false,
+            list: None,
             inner: CalculatedStyle::default(),
             dims: CalculatedStyle::default(),
             outer: CalculatedStyle::default(),
@@ -239,13 +247,20 @@ impl ElementTree {
         c.height -= p[1] + p[3];
         self.nodes[id].inner = c;
         self.recalculate_children(id);
+        // `UIList.Recalculate`: after the base, the scroll bar is sized to the list.
+        if self.nodes[id].kind == KIND_LIST && self.nodes[id].list.is_some() {
+            crate::list::update_scrollbar(self, id);
+        }
     }
 
-    /// `RecalculateChildren`: each child, in order.
+    /// `RecalculateChildren`: each child, in order. A `UIList` then lays out its items (`UIList.RecalculateChildren`).
     pub fn recalculate_children(&mut self, id: NodeId) {
         let children = self.nodes[id].children.clone();
         for c in children {
             self.recalculate(c);
+        }
+        if self.nodes[id].kind == KIND_LIST && self.nodes[id].list.is_some() {
+            crate::list::recalculate_items(self, id);
         }
     }
 

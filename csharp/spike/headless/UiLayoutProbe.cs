@@ -290,7 +290,8 @@ public static class UiLayoutProbeProgram
 	// UI_WIDGET_SPEC=<ui_widget_fixtures.tsv>. A fixture is "fixture<TAB><name>", then element rows (the layout spec's columns:
 	// index, parent, el|state, class name, k=v fields) and step rows "step<TAB>mouseX<TAB>mouseY<TAB>left<TAB>right<TAB>scroll".
 	// Fields: ARGS=a,b,... (constructor arguments), SET=key=value;... (public fields and properties), CALL=name:args|name:args
-	// (public methods, arguments split by ','), ITEMS=count/height (a UIList: items added), SCROLL=index (a UIList's scrollbar),
+	// (public methods, arguments split by ','), ITEMS=count/height (a UIList: items added), SCROLL=index (a UIList's scrollbar), REMOVE=index (a UIList's Remove of that row's
+	// element), CLEAR=1 (a UIList's Clear). A UIList's child rows are added with Add, other rows with Append,
 	// L T W H MINW MAXW MINH MAXH PAD MAR HA VA (layout, applied only when present). Values: 1/0 for bool, r/g/b/a for Color,
 	// x/y/w/h for Rectangle, x/y for Point and Vector2, null for a nullable.
 	// Output: "[ui-widget] tex <asset> <w> <h>" per texture argument; per fixture, after a warm-up update (200 ms), per step: the
@@ -473,6 +474,8 @@ public static class UiLayoutProbeProgram
 				}
 			global::Terraria.GameContent.TextureAssets.MagicPixel = global::Terraria.Main.Assets.Request<Texture2D>("Images\\MagicPixel", (AssetRequestMode)1);
 			DrawRecorder.Name(global::Terraria.GameContent.TextureAssets.MagicPixel.Value, "Images/MagicPixel");
+			// The sampler the overflow walk uses (plan 70, 8b3a): FNA's MaxAnisotropy of SamplerState.AnisotropicClamp.
+			Console.WriteLine("[ui-widget] sampler AnisotropicClamp max-anisotropy " + global::Microsoft.Xna.Framework.Graphics.SamplerState.AnisotropicClamp.MaxAnisotropy + " filter " + global::Microsoft.Xna.Framework.Graphics.SamplerState.AnisotropicClamp.Filter);
 			Console.WriteLine("[ui-widget] tex Images/MagicPixel " + global::Terraria.GameContent.TextureAssets.MagicPixel.Value.Width + " " + global::Terraria.GameContent.TextureAssets.MagicPixel.Value.Height);
 			foreach (var fx in fixtures)
 			{
@@ -488,7 +491,12 @@ public static class UiLayoutProbeProgram
 					ApplyWidgetLayout(el, s);
 					ApplyWidgetMembers(el, s);
 					built.Add(el);
-					if (s.Parent >= 0) built[s.Parent].Append(el);
+					if (s.Parent >= 0)
+					{
+						// A UIList takes its items with Add (its own _items list), other elements with Append.
+						if (built[s.Parent] is UIList pl) pl.Add(el);
+						else built[s.Parent].Append(el);
+					}
 				}
 				UIElement root = built[0];
 				for (int i = 0; i < fx.Specs.Count; i++)
@@ -507,6 +515,9 @@ public static class UiLayoutProbeProgram
 						}
 					}
 					if (s.Fields.TryGetValue("SCROLL", out string sc)) ((UIList)built[i]).SetScrollbar((UIScrollbar)built[I(sc)]);
+					// REMOVE=index removes the element of that row from this list; CLEAR=1 clears it (UIList.Remove and Clear).
+					if (s.Fields.TryGetValue("REMOVE", out string rm)) ((UIList)built[i]).Remove(built[I(rm)]);
+					if (s.Fields.TryGetValue("CLEAR", out string cl) && cl == "1") ((UIList)built[i]).Clear();
 				}
 				var ui = new UserInterface();
 				ui.SetState((UIState)root);

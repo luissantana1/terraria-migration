@@ -8,8 +8,10 @@ use std::collections::HashMap;
 use trs_render::ui::{UiBatch, UiError};
 use trs_render::TextureId;
 
+
+use crate::list;
 use crate::style::CalculatedStyle;
-use crate::tree::{ElementTree, NodeId};
+use crate::tree::{ElementTree, NodeId, KIND_INNER_LIST, KIND_LIST};
 use crate::widgets::Widget;
 
 /// A texture of the UI: its id in the sprite layer and its size (`Asset<Texture2D>.Width()` and `.Height()` in vanilla).
@@ -65,15 +67,50 @@ pub fn color_mul(c: [u8; 4], f: f32) -> [u8; 4] {
     [m(c[0]), m(c[1]), m(c[2]), m(c[3])]
 }
 
-/// Draws the element `id` and its descendants, as `UIElement.Draw`: the element's own part, then its children in order. The
-/// element's widget is taken out of the tree while it draws (it may lay out its children), then put back. `mouse` is the
-/// interface's mouse position (`UserInterface.MousePosition`). `batch` must be open (the caller's `SpriteBatch.Begin`).
+/// Draws the element `id` and its descendants, as `UIElement.Draw`: the element's own part (`DrawSelf`), then, for an
+/// overflow-hidden element, the overflow walk (the children are drawn through a scissor of the inner rectangle), then its
+/// children in order. The element's widget is taken out of the tree while it draws (it may lay out its children), then put
+/// back. A `UIList` lays itself out in `DrawSelf` (`list::draw_self`). `mouse` is the interface's mouse position
+/// (`UserInterface.MousePosition`). `batch` must be open (the caller's `SpriteBatch.Begin`).
 pub fn draw_tree(tree: &mut ElementTree, id: NodeId, mouse: [f32; 2], batch: &mut UiBatch) -> Result<(), UiError> {
     let mut widget = std::mem::replace(&mut tree.get_mut(id).widget, Widget::Plain);
     let result = widget.draw_self(id, tree, mouse, batch);
     tree.get_mut(id).widget = widget;
     result?;
-    for child in tree.get(id).children().to_vec() {
+    if tree.get(id).kind == KIND_LIST {
+        list::draw_self(tree, id);
+    }
+    if tree.get(id).overflow_hidden {
+        // `UIElement.Draw`: End, the clipping rectangle as the scissor, Begin with AnisotropicClamp; after the children, End,
+        // the saved scissor back, and Begin again with AnisotropicClamp.
+        let saved = batch.device_scissor();
+        batch.end()?;
+        let clip = list::clipping_rectangle(tree, id, saved);
+        list::begin_overflow(tree, batch, Some(clip))?;
+        draw_children(tree, id, mouse, batch)?;
+        batch.end()?;
+        list::begin_overflow(tree, batch, saved)?;
+        Ok(())
+    } else {
+        draw_children(tree, id, mouse, batch)
+    }
+}
+
+/// `DrawChildren`: each child in order. An inner list of a `UIList` draws only the children its parent's rectangle overlaps
+/// (`UIList.UIInnerList.DrawChildren`).
+fn draw_children(tree: &mut ElementTree, id: NodeId, mouse: [f32; 2], batch: &mut UiBatch) -> Result<(), UiError> {
+    let children = tree.get(id).children().to_vec();
+    if tree.get(id).kind == KIND_INNER_LIST {
+        let Some(parent) = tree.get(id).parent else { return Ok(()) };
+        let parent_dims = tree.dimensions(parent);
+        for child in children {
+            if list::inner_list_culls_in(parent_dims, tree.dimensions(child)) {
+                draw_tree(tree, child, mouse, batch)?;
+            }
+        }
+        return Ok(());
+    }
+    for child in children {
         draw_tree(tree, child, mouse, batch)?;
     }
     Ok(())

@@ -232,6 +232,12 @@ impl UiBatch {
         Ok(())
     }
 
+    /// The device scissor now, as (x, y, w, h): the top of the clip stack; `None` is the whole target (plan 70, 8b3a: the
+    /// overflow walk reads it before it ends the batch, as vanilla's `GraphicsDevice.ScissorRectangle`).
+    pub fn device_scissor(&self) -> Option<[i32; 4]> {
+        self.clips.last().map(|r| [r[0], r[1], r[2] - r[0], r[3] - r[1]])
+    }
+
     /// Restores the scissor to what it was before the matching `push_clip`.
     pub fn pop_clip(&mut self) -> Result<(), UiError> {
         self.open.ok_or(UiError::NoBatch)?;

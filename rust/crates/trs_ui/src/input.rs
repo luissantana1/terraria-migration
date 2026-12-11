@@ -81,6 +81,10 @@ pub fn dispatch(
         dispatch(tree, parent, kind, target, mouse, scroll, out);
     }
     crate::widgets::event_post(tree, node, kind, target, mouse);
+    // `UIList.ScrollWheel` applies its own scroll after the base has bubbled to the parent.
+    if kind == MouseKind::ScrollWheel {
+        crate::list::event_post_scroll(tree, node, scroll.unwrap_or(0));
+    }
 }
 
 /// `GetElementAt(point)`: the deepest element under the point. Children are tried last to first; the first one that contains
@@ -111,6 +115,10 @@ pub fn element_at(tree: &ElementTree, node: NodeId, point: [f32; 2]) -> Option<N
 /// `ContainsPoint`: the element's rectangle (`GetDimensions().ToRectangle()`) contains the point, truncated to whole pixels
 /// (`Vector2.ToPoint`, which truncates: the probe's `prim topoint` lines).
 pub fn contains_point(tree: &ElementTree, node: NodeId, point: [f32; 2]) -> bool {
+    // `UIList.UIInnerList.ContainsPoint` is true for every point.
+    if tree.get(node).kind == crate::tree::KIND_INNER_LIST {
+        return true;
+    }
     let r = tree.dimensions(node).to_rectangle();
     r.contains(point[0] as i32, point[1] as i32)
 }

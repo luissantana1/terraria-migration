@@ -93,3 +93,56 @@ step	20	80	0	0	0
 step	20	20	0	0	0
 step	20	100	1	0	0
 step	65	90	0	0	0
+fixture	list_empty
+0	-	state	UIState
+1	0	el	UIList	L=10/0	T=10/0	W=200/0	H=120/0
+step	0	0	0	0	0
+step	20	20	0	0	0
+fixture	list_panels
+0	-	state	UIState
+1	0	el	UIList	L=10/0	T=10/0	W=200/0	H=120/0
+2	1	el	UIPanel	W=0/1	H=40/0
+3	1	el	UIImage	W=0/1	H=30/0	ARGS=Images/UI/PanelBorder
+4	1	el	UIPanel	W=0/1	H=50/0
+step	0	0	0	0	0
+step	20	20	0	0	0
+step	20	20	1	0	0
+step	20	20	0	0	0
+step	100	60	0	0	0
+fixture	list_many
+0	-	state	UIState
+1	0	el	UIList	L=10/0	T=10/0	W=200/0	H=120/0	ITEMS=30/24	SCROLL=2
+2	0	el	UIScrollbar	L=220/0	T=10/0	H=120/0
+step	0	0	0	0	0
+step	100	60	0	0	-120
+step	100	60	0	0	-120
+step	100	60	0	0	-10000
+step	100	60	0	0	5000
+step	230	20	0	0	0
+step	230	20	1	0	0
+step	230	80	1	0	0
+step	230	120	1	0	0
+step	230	120	0	0	0
+step	100	60	0	0	-30
+step	100	60	0	0	-10000
+fixture	list_clipped_parent
+0	-	state	UIState
+1	0	el	UIElement	L=10/0	T=10/0	W=150/0	H=100/0	SET=OverflowHidden=1
+2	1	el	UIList	L=-20/0	T=-10/0	W=200/0	H=120/0	ITEMS=6/30
+3	1	el	UIPanel	L=0/0	T=90/0	W=60/0	H=30/0
+step	0	0	0	0	0
+step	30	30	0	0	0
+step	30	30	0	0	-50
+step	30	30	0	0	-50
+fixture	list_remove
+0	-	state	UIState
+1	0	el	UIList	L=10/0	T=10/0	W=200/0	H=120/0	ITEMS=5/20	REMOVE=2
+2	1	el	UIPanel	W=0/1	H=30/0
+3	1	el	UIPanel	W=0/1	H=30/0
+step	0	0	0	0	0
+step	20	20	0	0	0
+fixture	list_clear
+0	-	state	UIState
+1	0	el	UIList	L=10/0	T=10/0	W=200/0	H=120/0	ITEMS=4/25	CLEAR=1
+step	0	0	0	0	0
+step	20	20	0	0	0
