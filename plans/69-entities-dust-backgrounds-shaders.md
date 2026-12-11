@@ -9300,3 +9300,15 @@ and `DRAW_PORTED_EXCEPT` for 32697 is {460}. Test `portal_colour_is_the_client_h
 - Not changed: `TileLightScanner` (Graphics/Light, portal light colours at `Main.myPlayer`) still has no port; the light of a
   portal is in plan 68's light engine.
 - VALIDATION_RULES row: 2026-12-11 (portal colours).
+
+**4. Item 445's held-item scale: PARTLY (snapshot field done, draw not ported).** The approved bump is done, v36 to v37 (the only
+snapshot change of this item): `PlayerSnap::held_item_scale` (Rust, `snapshot.rs`, the last field, `repr(C, packed)`) and
+`NativePlayerSnap.HeldItemScale` (C#, `csharp/common/PortDiag/SimHost.cs`, `p.inventory[p.selectedItem].scale`), `SNAP_VERSION` and
+`SnapVersion` 37. Checks: `tools/build-server.sh` built (csc errors 0); `SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1
+tools/run-oracle-server.sh The_Dope_Base reports/tmp-7c/l2/snap37-oracle.txt 600`: `[SIM] layout ok: ... player=1430/1430 ...
+version=37`, `[SIM] snapshot sweep: ... player rows 599 ... mismatches 0` (log `reports/run-server-129252.log`).
+Not done: the 445 draw (Main.cs 34817-34899, `proj_draw_cases_c.rs` `Err(34817)`). It needs the owner's `RotatedRelativePoint`
+(the mount offsets, `ProjOwner` has the inputs but no port of the function for projectiles), the selected item's sheet
+(`Images/Item_N` from `held_type`'s slot, not the selected slot), `GlowMask[39]` and `[40]`, and the two magic-pixel chains. The
+sweep cannot check the scale: the probe does not print the owner's held item scale, so a PASS would need a probe change and new
+vanilla runs. The 445 route (NO_PORT_PATH) is unchanged. No VALIDATION_RULES row (the table asks none).
