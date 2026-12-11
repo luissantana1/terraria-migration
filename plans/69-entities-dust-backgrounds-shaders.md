@@ -9270,3 +9270,20 @@ Run on master from b7e7abb, by the user's decisions table above. Items in the or
 pipelines. Not done: the 974 draw path itself (`DrawProj_LightsBane` stays NO_PORT_PATH). Its port needs the `Begin`/`End`
 blend in the recorder (`tools/rewriter` hook on `SpriteBatch.Begin`, see "7d7 status"), which the decisions row does not cover.
 No VALIDATION_RULES row: the table asks none for 974.
+
+**2. Client-kept `localAI[1..2]` of 23 and the local player's `miscCounter` (1025, 1101, 1102): DONE (sweep).**
+- 23 (30051, `aiStyle` 13): `chain_23` in `proj_draw_early.rs` (the start 40 px along the velocity, the 20 px clamp of the
+  owner's centre, the 12 px links to 25 px, the bend toward the copy for links over 12 px). The copy is `ProjEnv::draw_local_ai`
+  (`writes_draw_local_ai` now 383 and 23). `tools/gen-proj-draw-tables.py` `DRAW_PORTED_7D5B` gets 30051.
+  `proj_sweep_check`: 23 PASS (was NO_PORT_PATH).
+- The local `miscCounter`: `Projs::local_misc` in `trs_client/src/projectiles.rs` (seeded from the local slot's snapshot row,
+  +1 wrap at 300 per drawn frame); `ProjEnv::local_misc_counter`.
+- 1025 (35084): the two NPC 594 hands (`ai[0]` 0) and the body, in `frame_block` (`proj_draw_cases_c.rs`); PASS.
+- 1101/1102 (35621): the glow twice, in `Item.GetPhaseColor` (`phase_colour`, `MultiLerp` of nine colours); PASS.
+- The sweep (`proj_sweep_check`) feeds `local_misc_counter` 0: the probe prints no `miscCounter`, and 1025/1101/1102 PASS at 0.
+- Sweep `V1=h3 V2=h4 proj-check.sh l2c`: **PASS 1111**, DRAW 0, NO_PORT_PATH 25, THROWS 3, UNSTABLE 0.
+- VALIDATION_RULES rows: 2026-12-11 (23's copy) and 2026-12-11 (the local `miscCounter` copy).
+- **Question for the user (not blocking):** `PlayerSnap::misc_counter` has been in snapshot v11 since the whip work (7d3c, the
+  owner's `miscCounter` for `DrawWhip_RainbowWhip`). The local slot's row therefore carries the exact value every tick. The
+  decided client-kept copy follows the drawn frames instead. Keep the copy (as decided), or read the snapshot's value?
+- Not done in this item: the local slot is 0 (`NativeWorld::my_player` default); the sweep's miscCounter is 0.

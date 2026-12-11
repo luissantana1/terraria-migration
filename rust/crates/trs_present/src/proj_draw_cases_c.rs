@@ -21,7 +21,7 @@
 //!   snapshot does not carry it). (Data.)
 //! * 1093, 1112, 1118 (in 34903's list): `Utils.DrawNotificationIcon` (Utils.cs 445-465: a `SpriteBatch.Draw` outside
 //!   Main.cs, which the probe does not record, and `Main.LocalPlayer.gravDir`). (Probe / data.)
-//! * 1025 (35084): `LocalPlayer.miscCounter` (the local player's counter; not in the draw input). (Data.)
+//! * 1025 (35084): `LocalPlayer.miscCounter`, the client's copy (`ProjEnv::local_misc_counter`, 2026-12-11).
 //! * 966 (35153, 35174): `npc[(int)ai[1]].active` and `.Center` (an NPC slot's state, as 7d3b's 537 and 456). (Data.)
 //! * The `bobber` block (35512): `polePosX` / `polePosY` are locals the fishing-line draw computes (28905, 7d5a); every
 //!   bobber type takes that case first. (7d5a.)
@@ -60,6 +60,8 @@ pub fn textures_of(t: i32) -> &'static [&'static str] {
     match t {
         423 => &["Images/Glow_0"],
         1022 => &["Images/Glow_354"],
+        // 35084 (1025): the two hands of NPC 594 (`ai[0]` 0).
+        1025 => &["Images/NPC_594"],
         // Only for a display doll (`flag`): the item sheets of 595 and 735.
         595 => &["Images/Item_3368"],
         735 => &["Images/Item_4144"],
@@ -590,9 +592,12 @@ fn draw_inner(p: &ProjDraw, ctx: &Ctx, sheets: &Sheets, out: &mut Vec<Sprite>) -
     put(out, tex, full, base, body, p.rotation, origin40, sc, dir);
     if p.glow_mask != -1 {
         if t == 1101 || t == 1102 {
-            return Err(35621);
-        }
-        if let Some((glow, _)) = sheets.glow {
+            // 35621 (Main.cs 35621-35629): the glow in `Item.GetPhaseColor(type)`, then at `drawColor: true` (half alpha).
+            let Some((glow, _)) = sheets.glow else { return Ok(false) };
+            let n = env.local_misc_counter as f32 / 300f32;
+            put(out, glow, full, base, phase_colour(false, n), p.rotation, origin40, sc, dir);
+            put(out, glow, full, base, phase_colour(true, n), p.rotation, origin40, sc, dir);
+        } else if let Some((glow, _)) = sheets.glow {
             let color121 = ci(250, 250, 250, alpha_after);
             put(out, glow, full, base, color121, p.rotation, origin40, sc, dir);
         }
@@ -736,7 +741,42 @@ fn frame_block(p: &ProjDraw, ctx: &Ctx, _sheets: &Sheets, flag: bool, out: &mut 
     let origin = [num153, (p.height / 2 + num151) as f32];
     let own = ctx.tex;
     if t == 1025 {
-        return Err(35084);
+        // 35084-35112 (Main.cs): with `ai[0]` 0, two hands from NPC 594 (`Frame(8, 1, 1 + k)`: k 4, 1, 6 for the three) swaying
+        // with the local player's `miscCounter` (the client's copy, `env.local_misc_counter`); the body is drawn at `num483`
+        // in the frame's rectangle, then the block returns.
+        let alpha13 = get_alpha(p, projectile_color);
+        let mut num483 = 0f32;
+        if p.ai[0] == 0f32 {
+            let mc = env.local_misc_counter as f32;
+            let num484 = mc % 75f32 / 75f32;
+            let num485 = mc % 100f32 / 100f32;
+            num483 += (num485 * (PI * 2f32)).sin() * 2f32;
+            let (hand, hand_size) = need!(env, "Images/NPC_594");
+            let c = center(p);
+            let position28 = add(add(c, [0f32, p.gfx_offset_y + num483]), [0f32, -10f32]);
+            let position28 = [position28[0] - scr[0], position28[1] - scr[1]];
+            for num486 in 0..3 {
+                let k = match num486 {
+                    1 => 4,
+                    0 => 1,
+                    _ => 6,
+                };
+                let rect = crate::proj_draw_cases_a::frame(hand_size, 8, 1, 1 + k, 0);
+                let origin37 = [rect[2] as f32 / 2f32, rect[3] as f32 + (num151 - 22) as f32];
+                let mut num487 = match num486 {
+                    1 => 0f32,
+                    0 => PI / 9f32,
+                    _ => -PI / 9f32,
+                };
+                let mut num488 = if num486 == 1 { (num484 * (PI * 2f32)).sin() } else { (num484 * (PI * 2f32)).cos() };
+                num488 *= 0.025f32;
+                num487 += num488;
+                put(out, hand, crate::proj_draw_cases_a::rf(rect), position28, alpha13, num487, origin37, [p.scale, p.scale], dir);
+            }
+        }
+        let pos = [p.position[0] - scr[0] + num153 + num152 as f32, p.position[1] - scr[1] + h2 + p.gfx_offset_y + num483];
+        put(out, own, [0f32, y25 as f32, num481 as f32, (num482 - 1) as f32], pos, alpha13, p.rotation, origin, sc, dir);
+        return Ok(true);
     }
     if t == 111 {
         let [r, g, b, _] = player.shirt_color;
@@ -927,4 +967,43 @@ mod tests {
         let o = ProjOwner::default();
         assert_eq!(rotated_relative_point(&o, o.mounted_center), [10f32, 21f32]);
     }
+}
+
+/// `Item.GetPhaseColor(1101)` (`draw_colour` false) and `GetPhaseColor(1102, drawColor: true)` (Item.cs 49063-49120, 49122-49165):
+/// `Utils.MultiLerp(miscCounterNormalized, _phaseColors)` over the nine `GetPhaseColorDirect` colours of 1059, 1060, 1061,
+/// 1062, 1063, 1064, 1071, 1075 and 1059 (alpha 255 each: `Color(float r, float g, float b)`), with `drawColor` the alpha
+/// `(byte)(255 * 0.5)` = 127. `n` is the local player's `miscCounter / 300`.
+pub(crate) fn phase_colour(draw_colour: bool, n: f32) -> Rgba {
+    fn direct(t: i32) -> Rgba {
+        let (mut a, mut b, mut c) = (1f32, 1f32, 1f32);
+        match t {
+            1059 => { a *= 0.1; b *= 0.5; c *= 1.2; }
+            1060 => { a *= 1f32; b *= 0.2; c *= 0.1; }
+            1061 => { a *= 0.1; b *= 1f32; c *= 0.2; }
+            1062 => { a *= 0.8; b *= 0.1; c *= 1f32; }
+            1063 => { a *= 0.8; b *= 0.9; c *= 1f32; }
+            1064 => { a *= 0.8; b *= 0.8; c *= 0f32; }
+            1071 => { a *= 0.9; b *= 0.5; c *= 0f32; }
+            1075 => { a *= 1.05; b *= 0.1; c *= 0.4; }
+            _ => {}
+        }
+        let f = |v: f32| (v.clamp(0f32, 1f32) * 255f32) as u8;
+        [f(a), f(b), f(c), 255]
+    }
+    let colours = [1059, 1060, 1061, 1062, 1063, 1064, 1071, 1075, 1059].map(direct);
+    // Utils.MultiLerp (Utils.cs 292-303) over nine colours.
+    let k = colours.len();
+    let step = 1f32 / (k as f32 - 1f32);
+    let mut num2 = step;
+    let mut i = 0usize;
+    while n / num2 > 1f32 && i < k - 2 {
+        num2 += step;
+        i += 1;
+    }
+    let amount = (n - step * i as f32) / step;
+    let mut c = clerp(colours[i], colours[i + 1], amount);
+    if draw_colour {
+        c[3] = (255f32 * 0.5f32) as u8;
+    }
+    c
 }

@@ -220,6 +220,11 @@ pub struct Projs {
     /// The snapshot's player rows and player side table (the owners), and its trail side table.
     players: Vec<EntitySnap>,
     player_table: Vec<PlayerSnap>,
+    /// The client's `my_player` slot (the local player's row; `NativeWorld::my_player`, 0 until the client sets another).
+    local_slot: i32,
+    /// The client's copy of the local player's `miscCounter` (2026-12-11, the user's decision): seeded from the local
+    /// player's snapshot row on the first drawn frame, then +1 (back to 0 at 300, vanilla's `UpdateMiscCounter`) per drawn frame.
+    local_misc: Option<i32>,
     trail_rows: Vec<TrailRow>,
     trail_points: Vec<TrailPoint>,
     tex: BTreeMap<String, (TextureId, (i32, i32))>,
@@ -276,6 +281,8 @@ impl Projs {
         Self {
             rows,
             players: Vec::new(),
+            local_slot: 0,
+            local_misc: None,
             player_table: Vec::new(),
             trail_rows: Vec::new(),
             trail_points: Vec::new(),
@@ -401,6 +408,18 @@ impl Projs {
         let nw = v.env.light.clone().map(|light| NativeWorld::new(&v.world, light));
         // The start of vanilla's `DoDraw`: `TileFrameSeed` steps on every fifth frame.
         self.tile_frame_seed.on_draw();
+        // 2026-12-11 (the user's decision): the local player's `miscCounter` is the client's copy, seeded from the snapshot
+        // row of the local slot and advanced once per drawn frame.
+        self.local_misc = Some(match self.local_misc {
+            Some(c) => {
+                if c + 1 >= 300 {
+                    0
+                } else {
+                    c + 1
+                }
+            }
+            None => owner_of(&self.players, &self.player_table, self.local_slot).misc_counter,
+        });
         let mut frame = Counts::default();
         self.misc.clear();
         for r in self.rows.iter().filter(|r| drawable(r.type_)) {
@@ -532,6 +551,8 @@ impl Projs {
                 no_lightning_seed: v.world.no_lightning_seed,
                 // 383: the slot's own copy of the draw-written `localAI[1..2]`.
                 draw_local_ai: local_copy,
+                // 1101/1102 (35621) and 1025 (35084): the local player's `miscCounter`, the client's copy (above).
+                local_misc_counter: self.local_misc.unwrap_or(0),
             };
             let mut local = Vec::new();
             match draw_env(&p, tex, size, &sheets, &env, &mut local) {

@@ -300,6 +300,9 @@ pub struct ProjEnv<'a> {
     /// writes it back. `None`: the row's own values ([`ProjDraw::local_ai`]), the result dropped (the sweep: each draw
     /// state starts from the probe's values).
     pub draw_local_ai: Option<&'a std::cell::Cell<[f32; 2]>>,
+    /// The client's copy of the local player's `miscCounter` (`LocalPlayer.miscCounter`, read by 1101/1102's glow colour, 35621):
+    /// seeded from the snapshot's row, advanced once per drawn frame (user decision 2026-12-11). 0 in the sweep.
+    pub local_misc_counter: i32,
 }
 
 /// No extra sheets, the centre's light everywhere, a 1920x1080 screen, clock 0, not a tenth-anniversary world.
@@ -322,6 +325,7 @@ pub const NO_ENV: ProjEnv<'static> = ProjEnv {
     more_lightning_seed: false,
     no_lightning_seed: false,
     draw_local_ai: None,
+    local_misc_counter: 0,
 };
 
 /// The first per-type case the projectile can take, or [`Route::Generic`].
@@ -1403,11 +1407,15 @@ mod tests {
     }
 
     /// 7d3c: the rest of the final branch (34737-35770) is drawn by `proj_draw_cases_c` but 466, 580, 445, 1093, 1112,
-    /// 1118, 1025, 966, the bobbers and 1101/1102; a spear (aiStyle 19) draws through `DrawProj_Spear`.
+    /// 1118, 966 and the bobbers (1025 and 1101/1102 since 2026-12-11); a spear (aiStyle 19) draws through `DrawProj_Spear`.
     #[test]
     fn final_branch_cases_part_3() {
-        for (t, a, line) in [(466, 88, 34737), (580, 88, 34779), (445, 75, 34817), (1093, 67, 34903), (1025, 197, 35084), (966, 53, 35153), (1101, 3, 35621)] {
+        for (t, a, line) in [(466, 88, 34737), (580, 88, 34779), (445, 75, 34817), (1093, 67, 34903), (966, 53, 35153)] {
             assert_eq!(route(&ProjDraw { ai_style: a, ..base(t) }), Route::Case(line), "type {t}");
+        }
+        // 1025 (35084) and 1101/1102 (35621) are drawn since 2026-12-11 (the client's `miscCounter` copy).
+        for t in [1025, 1101, 1102] {
+            assert_eq!(route(&ProjDraw { ai_style: if t == 1025 { 197 } else { 3 }, ..base(t) }), Route::Generic, "type {t}");
         }
         // The bobber block is drawn since 7d5a (with the fishing line's `polePosX/Y`).
         assert_eq!(route(&ProjDraw { ai_style: 61, bobber: true, ..base(360) }), Route::Generic);

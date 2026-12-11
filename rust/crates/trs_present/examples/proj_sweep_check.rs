@@ -195,6 +195,8 @@ fn main() {
             no_lightning_seed: false,
             // 383's draw-written `localAI[1..2]`: each state starts from the probe's row (`ProjDraw::local_ai`).
             draw_local_ai: None,
+            // The probe prints no `LocalPlayer.miscCounter`; 0 until a record says otherwise (1101/1102's glow colour).
+            local_misc_counter: 0,
         };
         // `Lighting.GetColor(x, y, oldColor)` in the probe: under `Main.gameMenu` (the white states) it returns `oldColor`
         // unchanged; otherwise the no-lights stub's black times the colour, alpha 255.

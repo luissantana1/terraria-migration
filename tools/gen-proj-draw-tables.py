@@ -99,7 +99,10 @@ DRAW_PORTED_7D6 = {28660, 28663, 28669, 28672, 28675, 28678, 28681, 28684, 28687
 # strip is built by the caller (`proj_sweep_check`, and the client later) before the sprites of the later ported cases. 946
 # (28767, EmpressBladeDrawer, 946: its sprites are `proj_draw_methods::empress_blade`, drawn by `draw_env` before the early cases).
 DRAW_PORTED_7G4_S5 = {28705, 28709, 28713, 28755, 28759, 28763, 28767}
-DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_7D5A | DRAW_PORTED_7D5B | DRAW_PORTED_7D6 | DRAW_PORTED_7G4_S5
+# Plan 69, L2 item 2 (2026-12-11): 35084 (1025, the hands of NPC 594 and the body) and 35621 (1101/1102, the glow in
+# `Item.GetPhaseColor`), both on the local player's client-kept `miscCounter`.
+DRAW_PORTED_L2 = {35084, 35621}
+DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_7D5A | DRAW_PORTED_7D5B | DRAW_PORTED_7D6 | DRAW_PORTED_7G4_S5 | DRAW_PORTED_L2
 # Ported cases whose body always returns: a type they take never reaches a later case, so the dispatch answers `None`
 # (the port draws it) at their position even if a later case's condition could match.
 # 7d5a cases whose body always returns.
