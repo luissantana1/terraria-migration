@@ -11,6 +11,7 @@
 
 pub mod atlas;
 pub mod shaders; // plan 69, 7g1 d: the pixel-shader passes and their registry
+pub mod ui; // plan 70, 8b1: the UI batch, nine-slice and glyph runs on the sprite layer
 pub use shaders::{screen_pass_index, ShaderId, ShaderRegistry, SCREEN_PASSES};
 
 /// A texture the renderer holds, returned by [`Renderer::add_texture`].
