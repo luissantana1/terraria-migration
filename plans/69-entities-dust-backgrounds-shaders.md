@@ -9256,7 +9256,8 @@ Answered by the user in one pass; each item's work records its row in `VALIDATIO
 | 7g3 coin dye 1980 | Zero-coins stand-in until 8d1 puts the inventory in the snapshot, then the real count. |
 | 7g3 disco dye 1985 | The client's existing disco colour, no new clock (rules row). |
 | Listed stand-ins (dust `Apply(null)` uniforms, 1123's colour) and sampler 1 | Accepted as listed, revisited in the parity phase; sampler 1 is settled. |
-| Snapshot bumps in general | **Ask the user each time**, except the two approved above (light list, 445's held-item scale). |
+| Snapshot v38 (2026-12-11, "Yes, bump v38") | One bump, approved once, for two fields only: `dont_take_damage_from_hostiles` on NPC rows (548's squash) and the four pillar shield strengths (`ShieldStrengthTowerSolar/Vortex/Nebula/Stardust`, u16) in the world row. Done in L4 parts 2 and 4 (see "L4 status, parts 2 and 4"). No other snapshot field is approved. |
+| Snapshot bumps in general | **Ask the user each time**, except the approved ones above (light list, 445's held-item scale, v38). |
 
 ## L3 status (2026-12-11): part A, the local `miscCounter` from the snapshot
 
@@ -9552,3 +9553,38 @@ Run by the user's brief "do the parts in one run, in order" (HEAD 76ae364). Comm
 **Rules rows:** none added. The 995 port, the crystal wiring and the tower inputs reproduce vanilla's behaviour; no client-kept clock or local-player value was added.
 
 **Handoff to step 8b:** the step 7 leftovers above are the only open renderer work. Two snapshot bumps wait for the user's decision (version 38: the squash flag on NPC rows, part 2; the pillar shield strengths in the world row, part 4). The sky and filter activation (part 3) waits for the tile-count and storm inputs; the client has none of them yet. Step 8b can start from the UI side without them.
+
+## L4 status, parts 2 and 4 (2026-12-11): snapshot v38 and the squash and pillar force fields
+
+Run by the user's answer "Yes, bump v38" (one bump: the two fields above, nothing else). Commits: `b4f1ca5` (the bump: `snapshot.rs`, `SimHost.cs`), `3db35e8` (part 2, 548's squash), `a5f984e` (part 4, the pillar force fields). The earlier L4 status above is superseded for parts 2 and 4 by this section.
+
+**The bump (v37 to v38): DONE.** `EntitySnap::dont_take_damage_from_hostiles: u8` (last field; C# `NativeEntitySnap.DontTakeDamageFromHostiles`, filled in `SimHost.NpcRow` from `NPC.dontTakeDamageFromHostiles`, NPC.cs 6291; projectile rows 0). `WorldSnap::shield_strength_tower_{solar,vortex,nebula,stardust}: u16` (last fields; C# `NativeWorldSnap`, filled from `(ushort)NPC.ShieldStrengthTower*`, the value MessageBuffer.cs 3630 reads). Sizes: entity 195 to 196, world 55 to 63. `SNAP_VERSION` and `SimHost.SnapVersion` 38. `SNAP_EVENT_DOWNED_MOONLORD` (bit 22, a constant, no layout change) gives the max.
+- Check: `SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base <out> 600`: `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=196/196 world=63/63 trailRow=13/13 trailPoint=13/13 player=1430/1430 version=38` and `[SIM] snapshot sweep: ticks 718, rows 13348, ... mismatches 0` (run twice: before and after the last constant; logs `reports/run-server-195742.log`, `reports/run-server-204657.log`).
+- **The pillar values were checked at 0 only.** The sweep was run on The_Dope_Base only (no other world was checked for a live pillar shield), and the sim keeps the pillars only as world bits (`W_SHIELD_*`), so the server sweep compares the four u16 with the managed statics, not with a non-zero value. The non-zero path is checked by the probe (part 4) and by the draw.
+
+**Part 2, 548's squash: DONE** (per-state PASS; flag from the snapshot). The client passes `r.snap.dont_take_damage_from_hostiles != 0` (`trs_client/src/npcs.rs`). The probe has a seventh state for 548, `548fs` (frame 0, right, `dontTakeDamageFromHostiles` set; `csharp/spike/headless/DrawRecordProbe.cs`); every `[draw-state]` line carries `dontTakeDamageFromHostiles=`. The vanilla record of `fs` differs from `f0` (the flare's scale is 0.6 times on its y), and the port matches both. New run letters: `g6sq1`, `g6sq2` in `reports/tmp-7c/probe-sweep-l4sq/` (a new run folder: hardlinks of the old one, with the rebuilt `Terraria.exe`; no old log was touched). `548` PASS in both pairs.
+
+**Part 4, the pillar force fields: DONE, with the caveats below.** Vanilla draws the force field in the pillar's draw (Main.cs 24541-24593): the shielded branch (strength from the tower's static, colour `White * (num318*0.8+0.2)`, scale `1 + num319*0.05`, uniform 1 + num319*0.5) and the breaking branch (`ai[3] > 0`: colour `1 - sqrt(num321)`, scale `1 + num321`, uniform 2), both as the `ForceField` misc pass of `Images/Misc/Perlin` (600 x 600, origin 300, 300), and both set the filter (`Filters.Scene[key]`).
+- **Port:** `trs_present::npc_draw_boss::force_field` (a misc quad, `ShaderId::misc` of `ForceField`, `uColor` in `params[4..7]`), `PillarShields` in `BossCtx` (`strength` by type: 422 vortex, 507 nebula, 517 solar, 493 stardust; `max_for`: 100, halved when `downedMoonlord`), `PERLIN` in the pillars' `textures_of`.
+- **Client:** `trs_client::projectiles::misc_quad` (the `MaskedFade` quad of 995 moved into it; same output), `Npcs::take_misc` into the misc draws in `main.rs` (merged with the projectile list), `Npcs::prepare_misc` loads Perlin, `Npcs::take_pillar_events` and `FilterLayer::pillars` -> `FilterScene::pillar_shield` (intensity and progress, vanilla's filter set in the draw), the shield state from the held world row (`Npcs::pillar_shields`).
+- **Probe:** the four pillar types get two more states: `fh` (the four statics at 60, `ai[3]` 0) and `fk` (no shield, `ai[3]` 10); the statics are reset after the type's states. Run letters `g6pf1`, `g6pf2` (`reports/tmp-7c/probe-sweep-l4sq/`). The vanilla record of `fh` and `fk` has one Perlin quad each (none in `f0`); the port emits the same quad in the same sections. `compare-l4pf.txt`: 422, 493, 507, 517 and 548 PASS.
+- **Not checked:** the filter intensity (the probe has no filter); the Moon Lord branch (max 50: the probe's world has no Moon Lord; the formula is the NPC.cs 6826 getter); the shield at other strengths than 60; the on-screen look (quiet-machine list).
+
+**Gates (run on the tree at `a5f984e`; the last line of each is verbatim):**
+- NPC, verbatim pair: `V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh l4p4gate`: `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`. The new pairs (`g6sq`, `g6pf`) also: `PASS 693`.
+- Projectile: `V1=h15 V2=h16 proj-check.sh l4p4`: `types 1136; PASS 1114; counts ... DRAW 3 ... NO_PORT_PATH 19, THROWS 2, UNSTABLE 0`; `PROJ_PORTAL_NETMODE=1 V1=h17 V2=h18 proj-check.sh l4p4n`: `PASS 1117 ... DRAW 0`.
+- Player: `player_drawset_check -- player-sweep-7e8s4a.log check-l4p4-7e8s4a.json player-record-7e8s4a.jsonl`: `states=1388 pass=1388 fail=0`, `"status": "FAIL"` count 0; 7g3j5a: `states=1652 pass=1652 fail=0`, FAIL count 0.
+- BG: `bg-draw-check.sh p21`: `draw PASS 360 / 360 in scope`; port (`bg_sweep_check -- ../reports/tmp-7c/probe-bg/bg-draw-sweep-p21.log --port ../reports/tmp-7c/l4-port-p21.json`): `surface states 600 PASS 600 FAIL 0`.
+- Flag-off `world_snapshot` (The_Dope_Base, 2145,274 960x540 1 12:00): `cmp: identical` with `reports/tmp-7c/ws/base.png`.
+- `cargo test --release -q --no-fail-fast` (trs_render, trs_render_vk, trs_present, trs_client, trs_world; `TRS_REQUIRE_GPU=1`, both asm paths): exit 0 (trs_present 334, trs_client 41), `reports/tmp-7c/l4p4-cargo.txt`.
+- Server sweep: see the bump's check line above (`version=38`, `mismatches 0`).
+
+**Open items (after parts 2 and 4; none added, none covered by v38):**
+- L4 part 3: the zone, monolith, graveyard, storm and heat inputs for the filters and the sky activation (tile counts at the scan centre, the perspective player's shader flags, storm state). No snapshot field is approved for them.
+- The aurora sky and its `_lastSkyColor` (waits on part 3's zone input).
+- The crystal destruction filters from the projectile (no filter access in the projectile layer); the sky half of `ManageSpecialBiomeVisuals` (the client does not drive the sky registry).
+- 7g4 leftovers, unchanged: `DrawPlayer_MakeIntoFirstFractalAfterImage`, the display-doll branches of 933/1100/106, the item sheets by `ai[1]`.
+- Quiet-machine list (not started): the 995 quad on screen; the crystal's win flash and the pillar force fields and their filters on screen with `TRS_FILTERS=1`; the earlier items (cloud draw with `TRS_BG=1`, the mushroom zone's sky, `gravDir` view).
+
+**Handoff to step 8b:** the step 7 renderer work is closed except part 3 and the open items above. The v38 bump is the last snapshot bump approved for step 7; there is no snapshot bump pending. Step 8b can start from the UI side.
+
