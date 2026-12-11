@@ -9289,6 +9289,17 @@ Run after the user's answers "Yes to both" and "finish the rest of L2" (the six-
 - **Rule:** the 2026-12-11 portal row in VALIDATION_RULES.md still holds (single player differs by engine design); this check confirms the
   multiplayer colour against vanilla's own draw.
 
+## L3 status (2026-12-11): part C, item 974 (`DrawProj_LightsBane`) ported
+
+- **Port:** `proj_draw_methods::lights_bane` (dispatched from `sword` and `proj_draw_early`'s 972-1126 list): the multiply batch's six
+  quads are `Blend::ReverseSubtract` (`put_blend`), the two magenta quads are `Blend::Additive`, in vanilla's order. The glow scales
+  `(1, 6)` and `(2, 2)` times `0.7 * scale`; the glow colour `White * 0.3 * num`. `Blend::ReverseSubtract` pipelines were added in 2a43d0d.
+- **Route:** `tools/gen-proj-draw-tables.py` `DRAW_PORTED_7D6` takes 28666; `proj_draw_tables.rs` regenerated (only that route changed).
+- **Sweep:** `proj_sweep_check.rs` names `ReverseSubtract` as the record's `multiply` (the record's batch name). 974 PASS (was NO_PORT_PATH).
+- **Check:** `V1=h7 V2=h8 proj-check.sh l3c`: `types 1136; PASS 1115; DRAW 0; NO_PORT_PATH 21; THROWS 3; UNSTABLE 0`.
+  (The 974 status is `PASS`, route `generic`.) Blend ids compared: `multiply` and `additive`.
+- **Tests:** `cargo test --release -p trs_present`: ok.
+
 ## L2 status (2026-12-11): the step 7 leftovers, one run
 
 Run on master from b7e7abb, by the user's decisions table above. Items in the order of the table.

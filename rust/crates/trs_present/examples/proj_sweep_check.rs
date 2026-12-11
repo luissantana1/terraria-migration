@@ -270,11 +270,12 @@ fn main() {
     }
 }
 
-/// plan 69, 7g1 a1/a2: the port's blend as the recorder names it (`alpha`, `additive`; the record's `multiply` has no port path).
+/// plan 69, 7g1 a1/a2: the port's blend as the recorder names it (`alpha`, `additive`). `ReverseSubtract` is vanilla's
+/// `_multiplyBlendState` (974's batch, L3 part C), which the recorder names `multiply`.
 fn blend_name(b: trs_render::Blend) -> &'static str {
     match b {
         trs_render::Blend::Alpha => "alpha",
         trs_render::Blend::Additive => "additive",
-        trs_render::Blend::ReverseSubtract => "reverse_subtract",
+        trs_render::Blend::ReverseSubtract => "multiply",
     }
 }

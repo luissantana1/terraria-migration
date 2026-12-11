@@ -92,8 +92,8 @@ DRAW_PORTED_7D5A = DRAW_PORTED_7D5A_B4 | {28578, 28782, 28787, 28573, 28584, 284
 DRAW_PORTED_7D5B = {29747, 29778, 29825, 29885, 30004, 30051, 30154, 30646}
 # Plan 69, 7d6: the `switch (proj.type)` of 28655-28698 (`proj_draw_methods`): 932 (28660, the fairy queen ranged shot),
 # 919 (28663, the lance), 972, 973, 982, 997, 1126, 984, 985, 983, 1043 (the sword swings). All return (the case's
-# `flag4` stays true). Not: 974 (28666, LightsBane: a multiply blend `trs_render` lacks) and 995 (28693, a shader pass).
-DRAW_PORTED_7D6 = {28660, 28663, 28669, 28672, 28675, 28678, 28681, 28684, 28687, 28690, 28697}
+# `flag4` stays true). 974 (28666, LightsBane) since L3 part C (the multiply batch is `Blend::ReverseSubtract`). Not: 995 (28693, a shader pass).
+DRAW_PORTED_7D6 = {28660, 28663, 28666, 28669, 28672, 28675, 28678, 28681, 28684, 28687, 28690, 28697}
 # Plan 69, 7g4 s5: the vertex-strip cases of the 14 types of `strip_drawers::STRIP_TYPES` (28705 FlameLash, 28709 MagicMissile,
 # 28713 the gem staff shots, 28755 LightDisc, 28759 FinalFractalHelper, 28763 RainbowRod). Each line holds only strip types; the
 # strip is built by the caller (`proj_sweep_check`, and the client later) before the sprites of the later ported cases. 946

@@ -7,9 +7,8 @@
 //! * `DrawProj_EmpressBlade` (946, 36734-36767): ported, not dispatched (the 946 branch draws its vertex strip first, 7g);
 //! * `DrawProjWithStarryTrail` (38398-38507): called for 1049 (Main.cs 31604), 764, 856 and 857 (34038-34046).
 //!
-//! Not here: `DrawProj_LightsBane` (974): its draws use the multiply blend (`ReverseSubtract`), which `trs_render::Blend`
-//! does not have; `DrawProj_*` for 995 (`_stardewAnimation`: a shader pass, `MaskedFade`, 7g). Both are left for the user
-//! (plan 69, 7d6 status).
+//! `DrawProj_LightsBane` (974, L3 part C): ported in [`lights_bane`], with the multiply batch as [`Blend::ReverseSubtract`].
+//! Not here: `DrawProj_*` for 995 (`_stardewAnimation`: a shader pass, `MaskedFade`, 7g), left for the user (plan 69, 7d6 status).
 //!
 //! Inputs: the projectile ([`ProjDraw`]), its owner ([`ProjOwner`], the `player` of the draw), the sheets ([`ProjEnv`]),
 //! `Main.screenPosition` ([`ProjDraw::screen`]), `GlobalTimeWrappedHourly` ([`ProjDraw::global_time`]) and
@@ -17,7 +16,7 @@
 
 use std::f32::consts::PI;
 
-use trs_render::{Sprite, TextureId};
+use trs_render::{Blend, Sprite, TextureId};
 
 use crate::npc_draw::{clerp, cmul, hsl_to_rgb, lerp_value, Rgba};
 use crate::proj_draw::{opacity, ProjDraw, ProjEnv};
@@ -111,6 +110,43 @@ fn sq(s: f32) -> V {
 }
 
 // ---- the sword swings ----
+
+/// `DrawProj_LightsBane` (974, Main.cs 28666 case, the body at the `DrawProj_LightsBane` method): three batches in vanilla's order.
+/// The multiply batch (`_multiplyBlendState`: `ReverseSubtract`, `SourceAlpha`, `One`) draws two faded glows (`White * 0.3 * num`,
+/// the scales `(1, 6)` and `(2, 2)` of `0.7 * scale`) and four white frames; the additive batch draws two magenta frames. Their
+/// blends are recorded on each sprite; the quads keep the order of the batches.
+fn lights_bane(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<(), ()> {
+    let (tex, size) = projectile_sheet(p, env)?;
+    let pos = sub(center(p), p.screen);
+    let rectangle = frame(size, 1, 13, 0, p.frame);
+    let vector = half(rectangle);
+    let vector2 = mul(sq(0.7f32), p.scale);
+    let num = remap(p.frame as f32, 0f32, 3f32, 0f32, 1f32) * remap(p.frame as f32, 4f32, 12f32, 1f32, 0f32);
+    let value = frame(size, 1, 13, 0, 12);
+    let origin = vector;
+    let glow = cmul(cmul(WHITE, 0.3f32), num);
+    let scale1: V = [1f32 * vector2[0], 6f32 * vector2[1]];
+    let scale2: V = [2f32 * vector2[0], 2f32 * vector2[1]];
+    let multiply = Blend::ReverseSubtract;
+    put_blend(out, multiply, tex, rf(value), pos, glow, p.rotation, origin, scale1);
+    put_blend(out, multiply, tex, rf(value), pos, glow, p.rotation, origin, scale2);
+    for _ in 0..4 {
+        put_blend(out, multiply, tex, rf(rectangle), pos, WHITE, p.rotation, vector, vector2);
+    }
+    let magenta: Rgba = [255, 0, 255, 255];
+    for _ in 0..2 {
+        put_blend(out, Blend::Additive, tex, rf(rectangle), pos, magenta, p.rotation, vector, vector2);
+    }
+    Ok(())
+}
+
+/// [`put`] with the quad's blend set (the plain `put` is alpha).
+fn put_blend(out: &mut Vec<Sprite>, blend: Blend, tex: TextureId, src: [f32; 4], pos: V, color: Rgba, rot: f32, origin: V, scale: V) {
+    put(out, tex, src, pos, color, rot, origin, scale, NONE);
+    if let Some(s) = out.last_mut() {
+        s.blend = blend;
+    }
+}
 
 /// `DrawProj_NightsEdge` (972, Main.cs 27991-28019).
 fn nights_edge(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<(), ()> {
@@ -526,6 +562,7 @@ pub fn sword(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<(), (
         997 => horsemans(p, env, out),
         1043 => dead_cells(p, env, out),
         1126 => claymore(p, env, out),
+        974 => lights_bane(p, env, out),
         _ => Ok(()),
     }
 }
