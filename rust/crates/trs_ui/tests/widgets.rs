@@ -6,11 +6,14 @@
 
 use trs_render::ui::{Affine2, UiBatch, UiCall};
 use trs_render::{Blend, SpriteSampler};
-use trs_ui::draw::{draw_tree, Assets, NoHost};
+use trs_ui::draw::{draw_tree, Assets};
 use trs_ui::style::StyleDimension;
 use trs_ui::tree::{ElementTree, NodeId, KIND_ELEMENT};
 use trs_ui::user_interface::{FrameInput, UserInterface};
-use trs_ui::widgets::{new_image, new_image_framed, new_image_with_border, new_panel, new_sliced_image, Widget};
+use trs_ui::widgets::{
+    image_button_set_hover_image, new_colored_image_button, new_image, new_image_button, new_image_framed, new_image_with_border,
+    new_panel, new_progress_bar, new_sliced_image, new_toggle_image, progress_bar_set_progress, Widget,
+};
 
 const SPEC: &str = include_str!("../../../../csharp/spike/headless/ui_widget_fixtures.tsv");
 const TEXTURES: &str = include_str!("data/widgets_textures.txt");
@@ -137,11 +140,25 @@ fn build(tree: &mut ElementTree, assets: &Assets, fx: &Fixture) -> Vec<NodeId> {
                 }
                 "UIImageWithBorder" => new_image_with_border(tree, assets, a[0], a[1]),
                 "UISlicedImage" => new_sliced_image(tree, assets, a[0]),
-                other => panic!("widget class {other} is not ported in this slice"),
+                "UIImageButton" => {
+                    let frame = a.get(1).map(|r| {
+                        let r = ints(r);
+                        [r[0], r[1], r[2], r[3]]
+                    });
+                    new_image_button(tree, assets, a[0], frame)
+                }
+                "UIColoredImageButton" => new_colored_image_button(tree, assets, a[0], a.get(1) == Some(&"1")),
+                "UIToggleImage" => {
+                    let on = ints(a[3]);
+                    let off = ints(a[4]);
+                    new_toggle_image(tree, assets, a[0], a[1].parse().unwrap(), a[2].parse().unwrap(), [on[0], on[1]], [off[0], off[1]])
+                }
+                "UIProgressBar" => new_progress_bar(tree, assets),
+                other => panic!("widget class {other} is not ported yet"),
             }
         };
         layout(tree, id, s);
-        members(tree, id, s);
+        members(tree, assets, id, s);
         built.push(id);
         if let Some(p) = s.parent {
             tree.append(built[p], id);
@@ -195,7 +212,7 @@ fn layout(tree: &mut ElementTree, id: NodeId, s: &Spec) {
 }
 
 /// SET (the public fields and properties the probe sets) and CALL (the public methods it calls), for the members slice 1 has.
-fn members(tree: &mut ElementTree, id: NodeId, s: &Spec) {
+fn members(tree: &mut ElementTree, assets: &Assets, id: NodeId, s: &Spec) {
     if let Some(set) = s.field("SET") {
         for kv in set.split(';').filter(|x| !x.is_empty()) {
             let (key, value) = kv.split_once('=').unwrap();
@@ -214,18 +231,36 @@ fn members(tree: &mut ElementTree, id: NodeId, s: &Spec) {
                 (Widget::Image(i), "RemoveFloatingPointsFromDrawPosition") => i.remove_floating_points = flag(value),
                 (Widget::ImageFramed(i), "Color") => i.color = color(value),
                 (Widget::Sliced(i), "Color") => i.color = color(value),
-                (w, key) => panic!("SET {key} on {w:?} is not in slice 1"),
+                (Widget::ImageButton(b), "Color") => b.color = color(value),
+                (Widget::ImageButton(b), "BorderColor") => b.border_color = color(value),
+                (w, key) => panic!("SET {key} on {w:?} is not ported"),
             }
         }
     }
     if let Some(calls) = s.field("CALL") {
         for c in calls.split('|').filter(|x| !x.is_empty()) {
             let (name, args) = c.split_once(':').unwrap();
-            let a: Vec<i32> = args.split(',').map(|x| x.parse().unwrap()).collect();
+            let a: Vec<&str> = args.split(',').collect();
+            let ints_of = |i: usize| -> Vec<i32> { a[i].split('/').map(|x| x.parse().unwrap()).collect() };
+            let number = |i: usize| -> f32 { a[i].parse().unwrap() };
+            let flag_of = |i: usize| flag(a[i]);
             match (&mut tree.get_mut(id).widget, name) {
                 // SetSliceDepths(top, bottom, left, right)
-                (Widget::Sliced(i), "SetSliceDepths") => i.set_slice_depths(a[0], a[1], a[2], a[3]),
-                (w, name) => panic!("CALL {name} on {w:?} is not in slice 1"),
+                (Widget::Sliced(i), "SetSliceDepths") => {
+                    let v: Vec<i32> = a.iter().map(|x| x.parse().unwrap()).collect();
+                    i.set_slice_depths(v[0], v[1], v[2], v[3]);
+                }
+                // SetHoverImage(texture, frame)
+                (Widget::ImageButton(_), "SetHoverImage") => {
+                    let r = ints_of(1);
+                    image_button_set_hover_image(tree, assets, id, a[0], Some([r[0], r[1], r[2], r[3]]));
+                }
+                // SetVisibility(whenActive, whenInactive)
+                (Widget::ImageButton(b), "SetVisibility") => b.set_visibility(number(0), number(1)),
+                (Widget::ColoredImageButton(b), "SetSelected") => b.selected = flag_of(0),
+                (Widget::ToggleImage(t), "SetState") => t.set_state(flag_of(0)),
+                (Widget::ProgressBar(_), "SetProgress") => progress_bar_set_progress(tree, id, number(0)),
+                (w, name) => panic!("CALL {name} on {w:?} is not ported"),
             }
         }
     }
@@ -383,7 +418,7 @@ fn run_all() -> (Vec<String>, Vec<String>) {
             let label = format!("{}/{}", fx.name, step_no);
             let mut batch = UiBatch::new();
             batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(Affine2::IDENTITY)).unwrap();
-            draw_tree(&ui.tree, root, &mut NoHost, &mut batch).unwrap();
+            draw_tree(&mut ui.tree, root, input.mouse, &mut batch).unwrap();
             batch.end().unwrap();
             draw_lines(&batch, &assets, &label, &mut draws);
             layout_lines(&ui.tree, root, &label, &mut layout);

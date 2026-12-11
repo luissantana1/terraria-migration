@@ -121,11 +121,13 @@ pub struct ElementTree {
     pub kinds: KindRegistry,
     pub screen: [f32; 2],
     pub ui_scale: f32,
+    /// The sounds the widgets asked for, in order (vanilla's `SoundEngine.PlaySound` by id; the mixer is 8g). Drained by the host.
+    pub sounds: Vec<i32>,
 }
 
 impl ElementTree {
     pub fn new(screen: [f32; 2], ui_scale: f32) -> Self {
-        ElementTree { nodes: Vec::new(), kinds: KindRegistry::default(), screen, ui_scale }
+        ElementTree { nodes: Vec::new(), kinds: KindRegistry::default(), screen, ui_scale, sounds: Vec::new() }
     }
 
     pub fn get(&self, id: NodeId) -> &Element {

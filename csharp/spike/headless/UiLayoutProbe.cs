@@ -354,6 +354,14 @@ public static class UiLayoutProbeProgram
 		throw new NotSupportedException("widget value type " + u.Name);
 	}
 
+	// The UI textures of the base widgets (the constructors' requests in GameContent/UI/Elements, plan 70, 8b3a).
+	private static readonly string[] WidgetAssetPaths =
+	{
+		"Images/UI/CharCreation/CategoryPanel", "Images/UI/CharCreation/CategoryPanelBorder", "Images/UI/CharCreation/CategoryPanelHighlight",
+		"Images/UI/CharCreation/PanelGrayscale", "Images/UI/CharCreation/SmallPanel", "Images/UI/CharCreation/SmallPanelBorder",
+		"Images/UI/PanelBackground", "Images/UI/PanelBorder", "Images/UI/Scrollbar", "Images/UI/Scrollbar2", "Images/UI/ScrollbarInner",
+	};
+
 	private static UIElement NewWidget(Spec s)
 	{
 		string[] a = Args(s);
@@ -365,6 +373,10 @@ public static class UiLayoutProbeProgram
 			case "UIImageFramed": return new UIImageFramed(Req(a[0]), (Rectangle)WidgetValue(a[1], typeof(Rectangle)));
 			case "UIImageWithBorder": return new UIImageWithBorder(Req(a[0]), Req(a[1]));
 			case "UISlicedImage": return new UISlicedImage(Req(a[0]));
+			case "UIImageButton": return a.Length > 1 ? new UIImageButton(Req(a[0]), (Rectangle)WidgetValue(a[1], typeof(Rectangle))) : new UIImageButton(Req(a[0]));
+			case "UIColoredImageButton": return new UIColoredImageButton(Req(a[0]), a.Length > 1 && a[1] == "1");
+			case "UIToggleImage": return new UIToggleImage(Req(a[0]), I(a[1]), I(a[2]), (Point)WidgetValue(a[3], typeof(Point)), (Point)WidgetValue(a[4], typeof(Point)));
+			case "UIProgressBar": return new UIProgressBar();
 		}
 		throw new NotSupportedException("widget class " + s.Name);
 	}
@@ -442,16 +454,24 @@ public static class UiLayoutProbeProgram
 			try { typeof(AssetInitializer).GetMethod("LoadFonts", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 }); }
 			catch (TargetInvocationException tie) { var e = tie.InnerException ?? tie; Console.WriteLine("[ui-widget] LoadFonts stopped: " + e.GetType().Name + " " + e.Message.Split('\n')[0]); }
 			// Every texture argument is requested once (named for the recorder) and its size printed, for the port's texture table.
+			// Every UI texture the 8b3a widgets load (their constructors' requests, listed by the widget sources), and the texture
+			// arguments of the fixtures. The magic pixel is vanilla's TextureAssets.MagicPixel (LoadTextures), set here.
 			var seen = new HashSet<string>();
+			var fixed_ = new List<string>(WidgetAssetPaths);
 			foreach (var fx in fixtures)
 				foreach (var s in fx.Specs)
 					foreach (string a in Args(s))
-						if (a.StartsWith("Images/") && seen.Add(a))
-						{
-							var asset = Req(a);
-							DrawRecorder.Name(asset.Value, a);
-							Console.WriteLine("[ui-widget] tex " + a + " " + asset.Value.Width + " " + asset.Value.Height);
-						}
+						if (a.StartsWith("Images/")) fixed_.Add(a);
+			foreach (string a in fixed_)
+				if (seen.Add(a))
+				{
+					var asset = Req(a);
+					DrawRecorder.Name(asset.Value, a);
+					Console.WriteLine("[ui-widget] tex " + a + " " + asset.Value.Width + " " + asset.Value.Height);
+				}
+			global::Terraria.GameContent.TextureAssets.MagicPixel = global::Terraria.Main.Assets.Request<Texture2D>("Images\\MagicPixel", (AssetRequestMode)1);
+			DrawRecorder.Name(global::Terraria.GameContent.TextureAssets.MagicPixel.Value, "Images/MagicPixel");
+			Console.WriteLine("[ui-widget] tex Images/MagicPixel " + global::Terraria.GameContent.TextureAssets.MagicPixel.Value.Width + " " + global::Terraria.GameContent.TextureAssets.MagicPixel.Value.Height);
 			foreach (var fx in fixtures)
 			{
 				global::Terraria.Main.screenWidth = 1152;

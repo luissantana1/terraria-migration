@@ -1,7 +1,7 @@
 //! Vanilla's `UIElement.Draw` walk and the sprite helpers the widgets use (plan 70, 8b3a). The walk draws an element's own part
 //! (`DrawSelf`, the widget's `Widget::draw_self`), then its children in order, as `UIElement.DrawChildren` does. Textures are
 //! named assets (`Assets`: the asset path to a `TextureId` and its size), so a widget keeps the texture it was built with.
-//! The audio is a hook point (`Host::play_sound`, the sound's id as data; the mixer is 8g).
+//! The audio is a hook point: a widget that asks for a sound appends its id to `ElementTree::sounds` (the mixer is 8g).
 
 use std::collections::HashMap;
 
@@ -10,6 +10,7 @@ use trs_render::TextureId;
 
 use crate::style::CalculatedStyle;
 use crate::tree::{ElementTree, NodeId};
+use crate::widgets::Widget;
 
 /// A texture of the UI: its id in the sprite layer and its size (`Asset<Texture2D>.Width()` and `.Height()` in vanilla).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,16 +58,6 @@ impl Assets {
     }
 }
 
-/// The audio hook point of the UI (plan 70, 8g): a widget asks for a sound by its id, and nothing plays here.
-pub trait Host {
-    fn play_sound(&mut self, _id: i32) {}
-}
-
-/// A host that ignores the sound requests.
-pub struct NoHost;
-
-impl Host for NoHost {}
-
 /// XNA's `Color * float`: each channel is its value times the factor, truncated and clamped to a byte. Vanilla's
 /// `Color.White * 0.4f` and `new Color(63, 82, 151) * 0.7f` (`UIPanel.BackgroundColor`) are of this kind.
 pub fn color_mul(c: [u8; 4], f: f32) -> [u8; 4] {
@@ -74,13 +65,16 @@ pub fn color_mul(c: [u8; 4], f: f32) -> [u8; 4] {
     [m(c[0]), m(c[1]), m(c[2]), m(c[3])]
 }
 
-/// Draws the element `id` and its descendants, as `UIElement.Draw`: the element's own part, then its children in order.
-/// `batch` must be open (the caller's `SpriteBatch.Begin`).
-pub fn draw_tree(tree: &ElementTree, id: NodeId, host: &mut dyn Host, batch: &mut UiBatch) -> Result<(), UiError> {
-    let dims = tree.dimensions(id);
-    tree.get(id).widget.draw_self(dims, host, batch)?;
-    for &child in tree.get(id).children() {
-        draw_tree(tree, child, host, batch)?;
+/// Draws the element `id` and its descendants, as `UIElement.Draw`: the element's own part, then its children in order. The
+/// element's widget is taken out of the tree while it draws (it may lay out its children), then put back. `mouse` is the
+/// interface's mouse position (`UserInterface.MousePosition`). `batch` must be open (the caller's `SpriteBatch.Begin`).
+pub fn draw_tree(tree: &mut ElementTree, id: NodeId, mouse: [f32; 2], batch: &mut UiBatch) -> Result<(), UiError> {
+    let mut widget = std::mem::replace(&mut tree.get_mut(id).widget, Widget::Plain);
+    let result = widget.draw_self(id, tree, mouse, batch);
+    tree.get_mut(id).widget = widget;
+    result?;
+    for child in tree.get(id).children().to_vec() {
+        draw_tree(tree, child, mouse, batch)?;
     }
     Ok(())
 }

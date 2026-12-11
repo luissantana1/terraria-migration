@@ -1,14 +1,21 @@
 //! The base widgets of vanilla's `GameContent/UI/Elements` (plan 70, 8b3a), ported 1:1: the element's own draw (`DrawSelf`), its
-//! constructor's layout (the sizes and the padding the constructor sets), and the fields a fixture or a caller sets. A widget is
-//! data on its element (`Widget`); the element kind is registered by the class name (`KindRegistry`), so a mod adds a class
-//! the same way (plan 70, §10 rule 4). Slice 1 (this file): `UIPanel`, `UIImage`, `UIImageFramed`, `UIImageWithBorder`,
-//! `UISlicedImage`. The other widgets follow in later slices of 8b3a.
+//! constructor's layout (the sizes and the padding the constructor sets), its mouse handlers (the overrides that run before or
+//! after `base.X(evt)`, as vanilla orders them), and the fields a caller sets. A widget is data on its element (`Widget`); the
+//! element kind is registered by the class name (`KindRegistry`), so a mod adds a class the same way (plan 70, §10 rule 4).
+//! A sound request is data (`ElementTree::sounds`, the audio hook point of 8g).
+//!
+//! Done in 8b3a so far: slice 1 `UIPanel`, `UIImage`, `UIImageFramed`, `UIImageWithBorder`, `UISlicedImage`; slice 2
+//! `UIImageButton`, `UIColoredImageButton`, `UIToggleImage`, `UIProgressBar` (with its inner bar).
 
 use trs_render::ui::{Margins, UiBatch, UiError};
 
-use crate::draw::{color_mul, dst_rect, Assets, Host, Tex};
-use crate::style::{CalculatedStyle, StyleDimension};
+use crate::draw::{color_mul, dst_rect, Assets, Tex};
+use crate::input::MouseKind;
+use crate::style::{clamp, CalculatedStyle, StyleDimension};
 use crate::tree::{ElementTree, NodeId};
+
+/// The sound of a hovered button (vanilla's `SoundEngine.PlaySound(12)`: `SoundID` 12 is the UI tick; plan 70, 8g).
+pub const SOUND_UI_HOVER: i32 = 12;
 
 /// The widget data of an element. `Plain` is `UIElement` and `UIState` (their own draw is nothing).
 #[derive(Clone, Debug, PartialEq)]
@@ -18,18 +25,65 @@ pub enum Widget {
     Image(Image),
     ImageFramed(ImageFramed),
     Sliced(Sliced),
+    ImageButton(ImageButton),
+    ColoredImageButton(ColoredImageButton),
+    ToggleImage(ToggleImage),
+    ProgressBar(ProgressBar),
+    ProgressInner(ProgressInner),
 }
 
 impl Widget {
-    /// The element's own part of `Draw` (vanilla's `DrawSelf`). `dims` is `GetDimensions()`.
-    pub fn draw_self(&self, dims: CalculatedStyle, host: &mut dyn Host, batch: &mut UiBatch) -> Result<(), UiError> {
+    /// The element's own part of `Draw` (vanilla's `DrawSelf`). `id` is the element; its dimensions and hover state are read
+    /// from `tree`. Some widgets change the tree while they draw (their children's layout), as vanilla does.
+    pub fn draw_self(&mut self, id: NodeId, tree: &mut ElementTree, _mouse: [f32; 2], batch: &mut UiBatch) -> Result<(), UiError> {
+        let dims = tree.dimensions(id);
         match self {
             Widget::Plain => Ok(()),
-            Widget::Panel(p) => p.draw_self(dims, host, batch),
-            Widget::Image(i) => i.draw_self(dims, host, batch),
-            Widget::ImageFramed(i) => i.draw_self(dims, host, batch),
-            Widget::Sliced(s) => s.draw_self(dims, host, batch),
+            Widget::Panel(p) => p.draw_self(dims, batch),
+            Widget::Image(i) => i.draw_self(dims, batch),
+            Widget::ImageFramed(i) => i.draw_self(dims, batch),
+            Widget::Sliced(s) => s.draw_self(dims, batch),
+            Widget::ImageButton(b) => b.draw_self(dims, tree.get(id).is_mouse_hovering, batch),
+            Widget::ColoredImageButton(b) => b.draw_self(dims, tree.get(id).is_mouse_hovering, batch),
+            Widget::ToggleImage(t) => t.draw_self(dims, tree.get(id).is_mouse_hovering, batch),
+            Widget::ProgressBar(p) => {
+                // UIProgressBar.DrawSelf: the visual progress eases to the target, and the inner bar is laid out at it.
+                p.visual = p.visual * 0.95 + 0.05 * p.target;
+                let inner = tree.get(id).children()[0];
+                tree.get_mut(inner).width.percent = p.visual;
+                tree.recalculate(inner);
+                Ok(())
+            }
+            Widget::ProgressInner(i) => i.draw_self(dims, batch),
         }
+    }
+}
+
+/// The mouse handlers that run before the element's base handler (`base.X(evt)` after the widget's own code in vanilla's
+/// overrides, e.g. `UIToggleImage.LeftClick`: `Toggle()` then `base.LeftClick`). Called by `dispatch` for each element on the
+/// bubbling path, before the base.
+pub fn event_pre(tree: &mut ElementTree, id: NodeId, kind: MouseKind) {
+    if let Widget::ToggleImage(t) = &mut tree.get_mut(id).widget {
+        if kind == MouseKind::LeftClick {
+            t.toggle();
+        }
+    }
+}
+
+/// The mouse handlers that run after the base handler (`base.X(evt)` first, then the widget's own code, as vanilla's
+/// `UIImageButton.MouseOver` does: the base bubbles to the parent, then the sound plays). Called by `dispatch` after the parent.
+pub fn event_post(tree: &mut ElementTree, id: NodeId, kind: MouseKind) {
+    match &mut tree.get_mut(id).widget {
+        Widget::ImageButton(_) if kind == MouseKind::MouseOver => tree.sounds.push(SOUND_UI_HOVER),
+        Widget::ColoredImageButton(b) => match kind {
+            MouseKind::MouseOver => {
+                b.hovered = true;
+                tree.sounds.push(SOUND_UI_HOVER);
+            }
+            MouseKind::MouseOut => b.hovered = false,
+            _ => {}
+        },
+        _ => {}
     }
 }
 
@@ -72,7 +126,7 @@ impl Panel {
     }
 
     /// `UIPanel.DrawSelf`: the background (with `BackgroundColor`), then the border (with `BorderColor`).
-    fn draw_self(&self, dims: CalculatedStyle, _host: &mut dyn Host, batch: &mut UiBatch) -> Result<(), UiError> {
+    fn draw_self(&self, dims: CalculatedStyle, batch: &mut UiBatch) -> Result<(), UiError> {
         self.draw_panel(self.background, self.background_color, dims, batch)?;
         self.draw_panel(self.border, self.border_color, dims, batch)
     }
@@ -118,7 +172,7 @@ pub struct Image {
 
 impl Image {
     /// `UIImage.DrawSelf` (UIImage.cs 272-301), then `UIImageWithBorder.DrawSelf`'s border part (the same position rule).
-    fn draw_self(&self, dims: CalculatedStyle, _host: &mut dyn Host, batch: &mut UiBatch) -> Result<(), UiError> {
+    fn draw_self(&self, dims: CalculatedStyle, batch: &mut UiBatch) -> Result<(), UiError> {
         let tex = self.texture;
         if self.scale_to_fit {
             batch.draw_rect(tex.id, tex.size, self.frame, dst_rect(dims), self.color)?;
@@ -204,7 +258,7 @@ pub struct ImageFramed {
 
 impl ImageFramed {
     /// `DrawSelf` (UIImageFramed.cs 335): `Draw(texture, Position, frame, Color)`.
-    fn draw_self(&self, dims: CalculatedStyle, _host: &mut dyn Host, batch: &mut UiBatch) -> Result<(), UiError> {
+    fn draw_self(&self, dims: CalculatedStyle, batch: &mut UiBatch) -> Result<(), UiError> {
         batch.draw_at(self.texture.id, self.texture.size, Some(self.frame), dims.position(), self.color, 0.0, [0.0; 2], [1.0; 2], 0, 0.0)
     }
 }
@@ -232,7 +286,7 @@ pub struct Sliced {
 
 impl Sliced {
     /// `DrawSelf` (UISlicedImage.cs 1255): `Utils.DrawSplicedPanel` with the element's rectangle (the `(int)` casts truncate).
-    fn draw_self(&self, dims: CalculatedStyle, _host: &mut dyn Host, batch: &mut UiBatch) -> Result<(), UiError> {
+    fn draw_self(&self, dims: CalculatedStyle, batch: &mut UiBatch) -> Result<(), UiError> {
         let panel = [dims.x as i32, dims.y as i32, dims.width as i32, dims.height as i32];
         let margins = Margins { left: self.left, right: self.right, top: self.top, bottom: self.bottom };
         batch.nine_slice(self.texture.id, self.texture.size, panel, margins, self.color)
@@ -255,6 +309,222 @@ pub fn new_sliced_image(tree: &mut ElementTree, assets: &Assets, texture: &str) 
     let id = new_widget(tree, "UISlicedImage", Widget::Sliced(w));
     set_size(tree, id, tex.size[0] as f32, tex.size[1] as f32);
     id
+}
+
+// ---- UIImageButton (UIImageButton.cs) ----
+
+/// `UIImageButton`: a texture that is faded when the mouse is off it, with a hover border texture drawn on top.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ImageButton {
+    pub texture: Tex,
+    pub frame: Option<[i32; 4]>,
+    pub border: Option<Tex>,
+    pub border_frame: Option<[i32; 4]>,
+    pub color: [u8; 4],
+    pub border_color: [u8; 4],
+    pub visibility_active: f32,
+    pub visibility_inactive: f32,
+}
+
+impl ImageButton {
+    /// `DrawSelf` (UIImageButton.cs 428-436): the texture at the position with `Color` times the visibility, then the hover border.
+    fn draw_self(&self, dims: CalculatedStyle, hovering: bool, batch: &mut UiBatch) -> Result<(), UiError> {
+        let alpha = if hovering { self.visibility_active } else { self.visibility_inactive };
+        let pos = dims.position();
+        batch.draw_at(self.texture.id, self.texture.size, self.frame, pos, color_mul(self.color, alpha), 0.0, [0.0; 2], [1.0; 2], 0, 0.0)?;
+        if let Some(b) = self.border {
+            if hovering {
+                batch.draw_at(b.id, b.size, self.border_frame, pos, self.border_color, 0.0, [0.0; 2], [1.0; 2], 0, 0.0)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// `SetVisibility(whenActive, whenInactive)`: each clamped to 0..1.
+    pub fn set_visibility(&mut self, when_active: f32, when_inactive: f32) {
+        self.visibility_active = clamp(when_active, 0.0, 1.0);
+        self.visibility_inactive = clamp(when_inactive, 0.0, 1.0);
+    }
+}
+
+/// `new UIImageButton(texture, frame)`: the size is the frame's, or the texture's when there is no frame.
+pub fn new_image_button(tree: &mut ElementTree, assets: &Assets, texture: &str, frame: Option<[i32; 4]>) -> NodeId {
+    let tex = assets.get(texture);
+    let b = ImageButton {
+        texture: tex,
+        frame,
+        border: None,
+        border_frame: None,
+        color: [255; 4],
+        border_color: [255; 4],
+        visibility_active: 1.0,
+        visibility_inactive: 0.4,
+    };
+    let id = new_widget(tree, "UIImageButton", Widget::ImageButton(b));
+    let (w, h) = match frame {
+        Some(f) => (f[2] as f32, f[3] as f32),
+        None => (tex.size[0] as f32, tex.size[1] as f32),
+    };
+    set_size(tree, id, w, h);
+    id
+}
+
+/// `SetHoverImage(texture, frame)`: the border drawn while hovered.
+pub fn image_button_set_hover_image(tree: &mut ElementTree, assets: &Assets, id: NodeId, texture: &str, frame: Option<[i32; 4]>) {
+    let tex = assets.get(texture);
+    if let Widget::ImageButton(b) = &mut tree.get_mut(id).widget {
+        b.border = Some(tex);
+        b.border_frame = frame;
+    }
+}
+
+// ---- UIColoredImageButton (UIColoredImageButton.cs) ----
+
+/// `UIColoredImageButton`: a category panel (small or large) with a texture on it, a hover border, a selection highlight and
+/// an optional middle texture.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ColoredImageButton {
+    pub back_panel: Tex,
+    pub texture: Option<Tex>,
+    pub middle: Option<Tex>,
+    pub highlight: Tex,
+    pub back_border: Tex,
+    pub color: [u8; 4],
+    pub visibility_active: f32,
+    pub visibility_inactive: f32,
+    pub selected: bool,
+    pub hovered: bool,
+}
+
+impl ColoredImageButton {
+    /// `DrawSelf` (UIColoredImageButton.cs 500-522): the panel at the centre (faded off the mouse), the border when hovered,
+    /// the highlight when selected, the middle, then the texture in `_color`. Each is drawn at its own size's half as origin.
+    fn draw_self(&self, dims: CalculatedStyle, hovering: bool, batch: &mut UiBatch) -> Result<(), UiError> {
+        let position = [dims.x + dims.width / 2.0, dims.y + dims.height / 2.0];
+        let half = |t: Tex| [t.size[0] as f32 / 2.0, t.size[1] as f32 / 2.0];
+        let alpha = if hovering { self.visibility_active } else { self.visibility_inactive };
+        batch.draw_at(self.back_panel.id, self.back_panel.size, None, position, color_mul([255; 4], alpha), 0.0, half(self.back_panel), [1.0; 2], 0, 0.0)?;
+        if self.hovered {
+            batch.draw_at(self.back_border.id, self.back_border.size, None, position, [255; 4], 0.0, half(self.back_border), [1.0; 2], 0, 0.0)?;
+        }
+        if self.selected {
+            batch.draw_at(self.highlight.id, self.highlight.size, None, position, [255; 4], 0.0, half(self.highlight), [1.0; 2], 0, 0.0)?;
+        }
+        if let Some(m) = self.middle {
+            batch.draw_at(m.id, m.size, None, position, [255; 4], 0.0, half(m), [1.0; 2], 0, 0.0)?;
+        }
+        if let Some(t) = self.texture {
+            batch.draw_at(t.id, t.size, None, position, self.color, 0.0, half(t), [1.0; 2], 0, 0.0)?;
+        }
+        Ok(())
+    }
+}
+
+/// `new UIColoredImageButton(texture, isSmall)`: the panel (small or category) gives the size.
+pub fn new_colored_image_button(tree: &mut ElementTree, assets: &Assets, texture: &str, is_small: bool) -> NodeId {
+    let (panel, border) = if is_small {
+        ("Images/UI/CharCreation/SmallPanel", "Images/UI/CharCreation/SmallPanelBorder")
+    } else {
+        ("Images/UI/CharCreation/CategoryPanel", "Images/UI/CharCreation/CategoryPanelBorder")
+    };
+    let back = assets.get(panel);
+    let b = ColoredImageButton {
+        back_panel: back,
+        texture: Some(assets.get(texture)),
+        middle: None,
+        highlight: assets.get("Images/UI/CharCreation/CategoryPanelHighlight"),
+        back_border: assets.get(border),
+        color: [255; 4],
+        visibility_active: 1.0,
+        visibility_inactive: 0.4,
+        selected: false,
+        hovered: false,
+    };
+    let id = new_widget(tree, "UIColoredImageButton", Widget::ColoredImageButton(b));
+    set_size(tree, id, back.size[0] as f32, back.size[1] as f32);
+    id
+}
+
+// ---- UIToggleImage (UIToggleImage.cs) ----
+
+/// `UIToggleImage`: two frames of one texture (on and off), a click toggles it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ToggleImage {
+    pub texture: Tex,
+    pub draw_width: i32,
+    pub draw_height: i32,
+    pub on_offset: [i32; 2],
+    pub off_offset: [i32; 2],
+    pub is_on: bool,
+}
+
+impl ToggleImage {
+    /// `DrawSelf` (UIToggleImage.cs 1298-1315): the frame of the state at the element, white when hovered and silver otherwise.
+    fn draw_self(&self, dims: CalculatedStyle, hovering: bool, batch: &mut UiBatch) -> Result<(), UiError> {
+        let p = if self.is_on { self.on_offset } else { self.off_offset };
+        let color = if hovering { [255, 255, 255, 255] } else { [192, 192, 192, 255] };
+        let dst = [dims.x as i32, dims.y as i32, self.draw_width, self.draw_height];
+        batch.draw_rect(self.texture.id, self.texture.size, Some([p[0], p[1], self.draw_width, self.draw_height]), dst, color)
+    }
+
+    /// `Toggle()`.
+    pub fn toggle(&mut self) {
+        self.is_on = !self.is_on;
+    }
+
+    /// `SetState(value)`.
+    pub fn set_state(&mut self, value: bool) {
+        self.is_on = value;
+    }
+}
+
+/// `new UIToggleImage(texture, width, height, onTextureOffset, offTextureOffset)`.
+pub fn new_toggle_image(tree: &mut ElementTree, assets: &Assets, texture: &str, width: i32, height: i32, on: [i32; 2], off: [i32; 2]) -> NodeId {
+    let t = ToggleImage { texture: assets.get(texture), draw_width: width, draw_height: height, on_offset: on, off_offset: off, is_on: false };
+    let id = new_widget(tree, "UIToggleImage", Widget::ToggleImage(t));
+    set_size(tree, id, width as f32, height as f32);
+    id
+}
+
+// ---- UIProgressBar (UIProgressBar.cs) ----
+
+/// `UIProgressBar`: a bar whose inner child (a `UIInnerProgressBar`) is laid out at the visual progress each frame.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProgressBar {
+    pub visual: f32,
+    pub target: f32,
+}
+
+/// `UIInnerProgressBar`: the blue fill, a magic pixel stretched to the element (width by width, height / 1000).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProgressInner {
+    pub magic: Tex,
+}
+
+impl ProgressInner {
+    fn draw_self(&self, dims: CalculatedStyle, batch: &mut UiBatch) -> Result<(), UiError> {
+        batch.draw_at(self.magic.id, self.magic.size, None, dims.position(), [0, 0, 255, 255], 0.0, [0.0; 2], [dims.width, dims.height / 1000.0], 0, 0.0)
+    }
+}
+
+/// `new UIProgressBar()`: the inner bar, height 100 percent, appended.
+pub fn new_progress_bar(tree: &mut ElementTree, assets: &Assets) -> NodeId {
+    let id = new_widget(tree, "UIProgressBar", Widget::ProgressBar(ProgressBar { visual: 0.0, target: 0.0 }));
+    let inner = new_widget(tree, "UIInnerProgressBar", Widget::ProgressInner(ProgressInner { magic: assets.get("Images/MagicPixel") }));
+    tree.get_mut(inner).height.percent = 1.0;
+    tree.recalculate(inner);
+    tree.append(id, inner);
+    id
+}
+
+/// `SetProgress(value)`: the target; the visual progress falls at once when the target is lower.
+pub fn progress_bar_set_progress(tree: &mut ElementTree, id: NodeId, value: f32) {
+    if let Widget::ProgressBar(p) = &mut tree.get_mut(id).widget {
+        p.target = value;
+        if value < p.visual {
+            p.visual = value;
+        }
+    }
 }
 
 // ---- shared ----
