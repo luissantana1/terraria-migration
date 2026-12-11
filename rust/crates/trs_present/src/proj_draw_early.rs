@@ -67,6 +67,7 @@ pub fn textures_of(t: i32) -> Vec<String> {
         271 => s(&["Images/Chain18"]),
         273 => s(&["Images/Chain23"]),
         481 => s(&["Images/Chain40"]),
+        23 => s(&["Images/Chain"]),
         26 => s(&["Images/Chain3"]),
         25 => s(&["Images/Chain2"]),
         35 => s(&["Images/Chain6"]),
@@ -1791,7 +1792,8 @@ fn chain(p: &ProjDraw, env: &ProjEnv, mc: V, out: &mut Vec<Sprite>) -> Result<()
         }
         // 29885 (7d5b).
         481 => chain_481(p, env, mc, out)?,
-        // 30051 (7d5b): the aiStyle 13 case is not ported here (23's draw writes `localAI[1..2]`); the dispatch routes 23.
+        // 30051 (7d5b, 2026-12-11): 23's aiStyle 13 chain; its copy of `localAI[1..2]` is `ProjEnv::draw_local_ai`.
+        23 => chain_23(p, env, mc, out)?,
         // 30154 (7d5b): `DrawProj_FlailChains`.
         _ if p.ai_style == 15 => flail_chains(p, env, out)?,
         _ => {}
@@ -1843,6 +1845,96 @@ fn links_from(p: &ProjDraw, env: &ProjEnv, target: V, start: V, stop: f32, step:
         let c = chain_light(p, env, v);
         draw(v, rotation, c, out);
     }
+}
+
+/// 30051 (7d5b, Main.cs 30051-30145), the `aiStyle` 13 case that only 23 reaches here (262, 271, 273 and 481 take their own
+/// cases first). The start is `position + (8, 2)` moved 40 px along the velocity (behind it for `ai[0]` 0); the client's copy
+/// of `localAI[1..2]` (`ProjEnv::draw_local_ai`, the user's decision of 2026-12-11) is averaged with the velocity each drawn
+/// frame, and the links more than 12 px from the owner bend toward it. The owner's centre moves up to 20 px toward the start
+/// (vanilla's `mountedCenter`, a local copy here; it only feeds the owner-light colour, which 23 does not use). The loop's
+/// `x10`/`num144` carry the bent vector into the next step, as vanilla's do.
+fn chain_23(p: &ProjDraw, env: &ProjEnv, mc0: V, out: &mut Vec<Sprite>) -> Result<(), ()> {
+    let s = need!(env, "Images/Chain");
+    let mut mc = mc0;
+    let (vx, vy) = (p.velocity[0], p.velocity[1]);
+    let (mut x10, mut num144) = (vx, vy);
+    if x10 == 0f32 && num144 == 0f32 {
+        num144 = 0.0001f32;
+    }
+    let num145 = hyp(x10, num144);
+    let num145 = 40f32 / num145;
+    let mut vec31 = [p.position[0] + 8f32, p.position[1] + 2f32];
+    if p.ai[0] == 0f32 {
+        vec31[0] -= vx * num145;
+        vec31[1] -= vy * num145;
+    } else {
+        vec31[0] += vx * num145;
+        vec31[1] += vy * num145;
+    }
+    // 30064-30071 (ai[0] 0 averages toward -v with /2, else with 4 * copy + v with /5).
+    let mut lai = env.draw_local_ai.map_or([p.local_ai[1], p.local_ai[2]], |c| c.get());
+    if p.ai[0] == 0f32 {
+        lai[0] = (0f32 - vx + lai[0]) / 2f32;
+        lai[1] = (0f32 - vy + lai[1]) / 2f32;
+    } else {
+        lai[0] = (vx + lai[0] * 4f32) / 5f32;
+        lai[1] = (vy + lai[1] * 4f32) / 5f32;
+    }
+    if let Some(c) = env.draw_local_ai {
+        c.set(lai);
+    }
+    // 30079-30098: the owner's centre moves up to 20 px toward the start, then the start is pulled 6 px toward it.
+    let v32 = sub(vec31, mc);
+    if length(v32) > 20f32 {
+        let d = mul(normalize(v32), 20f32);
+        mc = add(mc, d);
+    }
+    x10 = mc[0] - vec31[0];
+    num144 = mc[1] - vec31[1];
+    let num146 = 12f32 / hyp(x10, num144);
+    x10 *= num146;
+    num144 *= num146;
+    vec31[0] -= x10 / 2f32;
+    vec31[1] -= num144 / 2f32;
+    x10 = mc[0] - vec31[0];
+    num144 = mc[1] - vec31[1];
+    let mut rotation22 = atan2_157(num144, x10);
+    let mut flag = true;
+    while flag {
+        let num147 = hyp(x10, num144);
+        if num147 < 25f32 {
+            flag = false;
+            continue;
+        }
+        if num147.is_nan() {
+            flag = false;
+            continue;
+        }
+        let num148 = num147;
+        let num147 = 12f32 / num147;
+        x10 *= num147;
+        num144 *= num147;
+        vec31[0] += x10;
+        vec31[1] += num144;
+        x10 = mc[0] - vec31[0];
+        num144 = mc[1] - vec31[1];
+        if num148 > 12f32 {
+            let mut num149 = num148 / 1000f32;
+            if num149 as f64 > 0.5 {
+                num149 = 0.5f32;
+            }
+            let v33 = sub(mc, vec31);
+            let num150 = length(v33);
+            let v33 = mul(normalize(v33), num150);
+            let v34 = mul(normalize(lai), num150);
+            x10 = v33[0] * (1f32 - num149) + v34[0] * num149;
+            num144 = v33[1] * (1f32 - num149) + v34[1] * num149;
+            rotation22 = atan2_157(num144, x10);
+        }
+        let c = chain_light(p, env, vec31);
+        link(out, p, s, vec31, rotation22, c);
+    }
+    Ok(())
 }
 
 /// 29885-30003: 481 (`Chain40`, links at 0.85 scale and spacing; the links bend with the owner's velocity).
@@ -2051,7 +2143,7 @@ pub fn trail_221(p: &ProjDraw, ctx: &crate::proj_draw_cases_a::Ctx, out: &mut Ve
 
 /// Whether the draw of this type writes `localAI[1..2]` ([`ProjEnv::draw_local_ai`]): 383 (29678-29690).
 pub fn writes_draw_local_ai(t: i32) -> bool {
-    t == 383
+    t == 383 || t == 23
 }
 
 /// 29591-29746: the type list's chain (`value11`, `texture2D` over it for 646-649).
@@ -2263,10 +2355,10 @@ mod tests {
         assert!(out.is_empty());
     }
 
-    /// 7d5b: 23's aiStyle 13 case (30051) stays routed (its draw writes `localAI[1..2]`); 262 and the flails are drawn.
+    /// 7d5b: 262 and the flails are drawn; 23's aiStyle 13 case (30051) is drawn since 2026-12-11 (its copy of `localAI[1..2]`).
     #[test]
     fn seven_d5b_cases() {
-        assert_eq!(route(&base(23, 13)), Route::Case(30051));
+        assert_eq!(route(&base(23, 13)), Route::Generic);
         assert_eq!(route(&base(262, 13)), Route::Generic);
         assert_eq!(route(&base(481, 13)), Route::Generic);
         assert_eq!(route(&base(948, 15)), Route::Generic);

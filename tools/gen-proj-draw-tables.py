@@ -87,9 +87,9 @@ DRAW_PORTED_7D5A_B4 = {28430, 28434, 28598, 28602, 28646, 28650, 28792, 28825, 2
 DRAW_PORTED_7D5A = DRAW_PORTED_7D5A_B4 | {28578, 28782, 28787, 28573, 28584, 28456, 28905, 35512, 28909, 28955, 28986, 28997, 29028, 29080, 29141, 29201, 29232, 29273, 29305, 29337, 29374, 29411, 29442,
                     29473, 29504, 29535, 29591}
 # 7d5b: the plain hook (29747, `aiStyle` 7), 262, 273, 481, 271 (29778-30050), the flails (30154, `DrawProj_FlailChains`; the
-# chain's end) and 221's trail (30646, not a chain member and not terminal). Not ported: 30051 (`aiStyle` 13), which only 23
-# reaches (262, 271, 273, 481 take their own case first): 23's draw writes `localAI[1..2]`, a new client-kept value (a question).
-DRAW_PORTED_7D5B = {29747, 29778, 29825, 29885, 30004, 30154, 30646}
+# chain's end) and 221's trail (30646, not a chain member and not terminal). 30051 (`aiStyle` 13), which only 23 reaches (262,
+# 271, 273, 481 take their own case first), since 2026-12-11: its `localAI[1..2]` is the client's copy (the user's decision).
+DRAW_PORTED_7D5B = {29747, 29778, 29825, 29885, 30004, 30051, 30154, 30646}
 # Plan 69, 7d6: the `switch (proj.type)` of 28655-28698 (`proj_draw_methods`): 932 (28660, the fairy queen ranged shot),
 # 919 (28663, the lance), 972, 973, 982, 997, 1126, 984, 985, 983, 1043 (the sword swings). All return (the case's
 # `flag4` stays true). Not: 974 (28666, LightsBane: a multiply blend `trs_render` lacks) and 995 (28693, a shader pass).
