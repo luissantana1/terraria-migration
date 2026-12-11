@@ -4449,11 +4449,18 @@ internal sealed class DrawProbeGame : Main
 		MinimapFrameManagerInstance = new MinimapFrameManager();
 		typeof(Main).GetField("_achievements", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(this, new Terraria.Achievements.AchievementManager());
 		typeof(Main).GetField("_achievementAdvisor", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(this, new Terraria.UI.AchievementAdvisor());
+		// The gamepad link points (vanilla's LoadContent, Main.cs 10808: UILinksInitializer.Load). The inventory and the hotbar
+		// settings call UILinkPointNavigator.SetPosition by id, which needs the page registered.
+		Terraria.Initializers.UILinksInitializer.Load();
+		// The creative powers (vanilla's Main.Initialize calls CreativePowerManager.Initialize; the creative menu reads its powers).
+		Terraria.GameContent.Creative.CreativePowerManager.Initialize();
 		// The entity arrays (dust, items, NPCs, players, projectiles, gores, clouds, combat and popup texts): vanilla's
 		// Initialize_Entities (Main.cs 6880s in host/Terraria/Main.cs, called from Initialize_AlmostEverything), by reflection.
 		typeof(Main).GetMethod("Initialize_Entities", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(this, null);
 		// The legacy text tables (Lang.inter, misc, menu, ...): vanilla's Lang.InitializeLegacyLocalization, which Program.cs (228)
 		// calls at launch. The hotbar reads Lang.inter[37] and the mouse text reads Lang.misc.
+		// The active language: vanilla's Program.cs (199) sets the default culture before the game starts (text wrapping reads it).
+		Terraria.Localization.LanguageManager.Instance.SetLanguage(Terraria.Localization.GameCulture.DefaultCulture);
 		Lang.InitializeLegacyLocalization();
 		// ContentSamples.Initialize is not called: its Item.SetDefaults reads the item tables that Initialize_Items (after the textures)
 		// fills, and it throws NRE here. The HUD does not read it.
@@ -4478,6 +4485,24 @@ internal sealed class DrawProbeGame : Main
 		player[0].inventory[1].SetDefaults(Terraria.ID.ItemID.CopperPickaxe);
 		// Item textures load on demand in vanilla (Main.LoadItem): ItemSlot.Draw reads TextureAssets.Item[type] for each slot.
 		foreach (Item fixtureItem in player[0].inventory) if (fixtureItem.type > 0) LoadItem(fixtureItem.type);
+		// The world window (as the other fixtures): empty tiles around the player, so the chest and crafting reads (NearbyChests,
+		// Recipe.CollectItemsFromChests) find air. The player stands in the window (6000, 4500 px).
+		for (int x = 340; x < 460; x++)
+			for (int y = 240; y < 340; y++)
+				if (tile[x, y] == null) tile[x, y] = new Tile();
+		player[0].position = new Microsoft.Xna.Framework.Vector2(6000f, 4500f);
+		// The recipes: vanilla's Main.Initialize calls Recipe.SetupRecipes (Main.cs 6783). Crafting reads Main.recipe.
+		try
+		{
+			// Vanilla's order (Main.cs 6756-6783): Initialize_Items, the recipe slots, the recipe groups, then SetupRecipes.
+			typeof(Main).GetMethod("Initialize_Items", BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance).Invoke(this, null);
+			for (int j = 0; j < Recipe.maxRecipes; j++) recipe[j] = new Recipe();
+			Recipe.SetupRecipeGroups();
+			Recipe.SetupRecipes();
+			Console.WriteLine("[ui-record] recipes: " + Recipe.numRecipes);
+		}
+		catch (TargetInvocationException tie) { var ie = tie.InnerException ?? tie; Console.WriteLine("[ui-record] SetupRecipes stopped: " + ie.GetType().Name + " " + ie.Message.Split('\n')[0] + " @" + string.Join(" <- ", (ie.StackTrace ?? "").Split('\n').Where(l => l.Contains(" at ")).Take(3).Select(l => l.Trim()))); }
+		catch (Exception ex) { Console.WriteLine("[ui-record] SetupRecipes stopped (outer): " + ex.GetType().Name + " " + ex.Message.Split('\n')[0]); }
 		// Plan 70 (8b-prep, step b): which of the hotbar's inputs are null (ItemSlot.Draw context 13, slot 0; GUIHotbarDrawInner).
 		Func<string, Func<object>, string> probeNull = (label, get) => { try { object o = get(); return label + "=" + (o == null ? "NULL" : "ok"); } catch (Exception ex) { return label + "=THREW " + ex.GetType().Name; } };
 		var nullCheck = new List<string>
@@ -4493,9 +4518,57 @@ internal sealed class DrawProbeGame : Main
 			probeNull("retainFavoriteOnMoveAt", () => typeof(ItemSlot).GetField("retainFavoriteOnMoveAt", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null)),
 			probeNull("spriteBatch", () => spriteBatch),
 			probeNull("LocalPlayer", () => LocalPlayer),
+			probeNull("Assets", () => Main.Assets),
+			probeNull("Infinite_Powers", () => Main.Assets.Request<Texture2D>("Images/UI/Creative/Infinite_Powers", (AssetRequestMode)1).Value),
 			probeNull("inventory[0]", () => player[0].inventory[0]),
 		};
 		Console.WriteLine("[ui-record] null-check: " + string.Join(" ", nullCheck));
+		// Plan 70 (8c-prep, step d; UI_STATE=<name>): one UI state on the same fixture. hud (default): none. inventory: the inventory
+		// open; chest: the inventory open with a chest (player.chest, Main.chest[0] with two items); crafting: the inventory open
+		// with the crafting panel (recipes not set up: see the note); chat: the player chat open with two lines; npcchat: a
+		// Guide in the world talking (talkNPC, npcChatText). Each state is one frame of the same layers. A state's setup is a
+		// probe-only fixture (vanilla's own fields, set the way its input does).
+		string uiState = Environment.GetEnvironmentVariable("UI_STATE") ?? "hud";
+		Console.WriteLine("[ui-record] state=" + uiState);
+		try
+		{
+			switch (uiState)
+			{
+				case "hud": break;
+				case "inventory": playerInventory = true; break;
+				case "chest":
+					playerInventory = true;
+					chest[0] = Chest.CreateBank(0);
+					chest[0].item[0].SetDefaults(Terraria.ID.ItemID.Wood);
+					chest[0].item[0].stack = 20;
+					chest[0].item[1].SetDefaults(Terraria.ID.ItemID.IronPickaxe);
+					player[0].chest = 0;
+					break;
+				case "crafting":
+					playerInventory = true;
+					craftingHide = false;
+					break;
+				case "chat":
+					drawingPlayerChat = true;
+					Main.NewText("probe chat line one", 255, 255, 255);
+					Main.NewText("probe chat line two", 255, 255, 0);
+					break;
+				case "npcchat":
+					ShopHelper = new ShopHelper(); // vanilla's Main.Initialize (Main.cs 6722); SetTalkNPC reads it
+					BestiaryTracker = new BestiaryUnlocksTracker(); // vanilla's Main.Initialize (Main.cs 6711); SetTalkNPC registers the chat
+					npc[0].SetDefaults(Terraria.ID.NPCID.Guide);
+					npc[0].active = true;
+					npc[0].position = player[0].position + new Microsoft.Xna.Framework.Vector2(64f, 0f);
+					npc[0].whoAmI = 0;
+					// The talk index by its private setter, not SetTalkNPC: SetTalkNPC reads the bestiary credit of the NPC, and the bestiary
+					// database is not populated headless (7a's finding, the same populator). The chat window reads talkNPC and npcChatText.
+					typeof(Player).GetProperty("talkNPC").GetSetMethod(true).Invoke(player[0], new object[] { 0 });
+					npcChatText = "Hello from the probe.";
+					break;
+				default: throw new Exception("unknown UI_STATE " + uiState);
+			}
+		}
+		catch (Exception ex) { Console.WriteLine("[ui-record] state setup stopped: " + ex.GetType().Name + " " + ex.Message.Split('\n')[0] + " @" + string.Join(" <- ", (ex.StackTrace ?? "").Split('\n').Where(l => l.Contains(" at ")).Take(4).Select(l => l.Trim()))); }
 		typeof(Main).GetMethod("SetupDrawInterfaceLayers", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(this, null);
 		var layers = (System.Collections.IList)typeof(Main).GetField("_gameInterfaceLayers", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(this);
 		int ok = 0, threw = 0;
@@ -4517,7 +4590,7 @@ internal sealed class DrawProbeGame : Main
 			{
 				threw++;
 				var e = tie.InnerException ?? tie;
-				string frame = (e.StackTrace ?? "").Split('\n').FirstOrDefault(l => l.Contains(" at ")) ?? "";
+				string frame = string.Join(" <- ", (e.StackTrace ?? "").Split('\n').Where(l => l.Contains(" at ")).Take(8).Select(l => l.Trim().Split(' ')[1].Split('(')[0] + (l.Contains(":") ? "" : "")));
 				Console.WriteLine("[ui-record] layer " + name + " threw " + e.GetType().Name + ": " + e.Message.Split('\n')[0] + " @" + frame.Trim());
 			}
 			spriteBatch.End();
@@ -4560,9 +4633,29 @@ internal sealed class DrawProbeGame : Main
 		{
 			try { call(); } catch (Exception e) { Console.WriteLine("[audio-trace] failed " + label + ": " + e.GetType().Name + ": " + e.Message); }
 		}
+		// Plan 70 (8a, question ii, the world trace; AUDIO_WORLD=1, AUDIO_SCENE=day|night): the window has focus (FocusHelper's
+		// IsSelectedApplication, which vanilla sets from the window; headless it stays false, so every line had allow false), the
+		// game is not in the menu for any tick, and the fixture's world window and local player stand in the world at the surface.
+		// The time of day is the scene's. Zones are not computed (no world tiles: the window is air), so the biome choice is the
+		// default for a player in air; the scenes differ in time only.
+		bool audioWorld = Environment.GetEnvironmentVariable("AUDIO_WORLD") != null;
+		string audioScene = Environment.GetEnvironmentVariable("AUDIO_SCENE") ?? "day";
+		if (audioWorld)
+		{
+			Terraria.FocusHelper.IsSelectedApplication = true;
+			for (int x = 340; x < 460; x++)
+				for (int y = 240; y < 340; y++)
+					if (tile[x, y] == null) tile[x, y] = new Tile();
+			if (player[0] == null) player[0] = new Player();
+			player[0].position = new Vector2(6000f, 4500f);
+			myPlayer = 0;
+			dayTime = audioScene != "night";
+			time = audioScene == "night" ? 0.0 : 13500.0;
+			Console.WriteLine("[audio-trace] world=1 scene=" + audioScene + " dayTime=" + dayTime + " time=" + time);
+		}
 		for (int i = 0; i < ticks; i++)
 		{
-			gameMenu = i < ticks / 2;
+			gameMenu = !audioWorld && i < ticks / 2;
 			try { update.Invoke(this, null); } catch (Exception e) { Console.WriteLine("[audio-trace] tick " + i + " failed: " + e.GetType().Name); }
 		}
 	}
