@@ -8917,3 +8917,23 @@ outputs in `reports/tmp-7c/gate7g7/`):
 ## Handoff (after step 7)
 
 Step 7 is closed for what can be checked headlessly; its leftovers are the user's decisions and the quiet-machine checks above. 7g6's slices s1-s4 (census tool, the probe's per-frame light record, tree tops and waterfalls, world items and mounts) do not depend on the decisions and can run on the user's go. The next platform step per `PLATFORM_ARCHITECTURE.md` §11 is step 8 (UI and audio). Proposed §11 step-7 status line for the user's document: "7 is closed for headless checks: `plans/69-entities-dust-backgrounds-shaders.md`, \"7g7 status\". NPCs 693/697 and projectiles 1107/1136 draw equal to vanilla; player, backgrounds, sky, weather, dust and gore done; shaders 7g1-7g5 done behind flags; per-frame lights measured (7g6 census), slices wait for decisions. The on-screen comparisons wait for the quiet machine."
+
+## User decisions (2026-12-11): the step 7 leftovers
+
+Answered by the user in one pass; each item's work records its row in `VALIDATION_RULES.md` when it lands.
+
+| Item | Decision |
+|---|---|
+| 7g6 entity lights (NPC, projectile, item, player) | The sim records each light; the snapshot carries a light list; the client adds it to the light map. The snapshot bump for the light list is approved with this answer. |
+| 7g6 `IsPlayerSafe` (darkness damage) | Read the light on the client, as vanilla's multiplayer does; the result reaches the sim as input. A client-decided value (rules row). |
+| 7g6 tile-line callbacks and `AI_067`'s light read | Not a user question: the slice checks whether they feed positions or damage and reports. |
+| 7g4 `gravDir` view and cull | The client reads its local player's `gravDir` from the snapshot and flips view and cull as vanilla does. |
+| 7g4 `SmoothedMushroomLightInfluence` (real `HorizonClouds`) | Client-kept and smoothed as vanilla does, from the local player's mushroom zone (a new client-kept value, approved; rules row). |
+| 7d Q1, 974 | Add the subtractive (`ReverseSubtract`) blend to `trs_render::Blend` and a pipeline in `trs_render_vk`. |
+| 7d Q2/Q3, 23 and 1025/1101/1102 | Client-kept copies (23's `localAI[1..2]`, the local player's `miscCounter`), as 383's (rules rows). |
+| 7d Q4, 600-602 portal colour | Vanilla's multiplayer colours (the native client is always a client); single player differs by engine design (rules row). |
+| 7d 445 and 651 | 445: the owner's held-item scale as a snapshot field (bump approved with this answer). 651: the wire tool mode is client UI state, from step 8's UI. |
+| 7g3 coin dye 1980 | Zero-coins stand-in until 8d1 puts the inventory in the snapshot, then the real count. |
+| 7g3 disco dye 1985 | The client's existing disco colour, no new clock (rules row). |
+| Listed stand-ins (dust `Apply(null)` uniforms, 1123's colour) and sampler 1 | Accepted as listed, revisited in the parity phase; sampler 1 is settled. |
+| Snapshot bumps in general | **Ask the user each time**, except the two approved above (light list, 445's held-item scale). |
