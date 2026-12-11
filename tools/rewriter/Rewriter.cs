@@ -3765,7 +3765,20 @@ internal static class Program
 		// method) becomes `{ DrawRecorder.SetBlend(<blendState>); Begin(...); }` and each End `{ DrawRecorder.SetBlend(null); End(); }`,
 		// so each recorded row carries the blend of the batch it was drawn in. Idempotent: a statement already preceded by SetBlend is skipped.
 		public int BlendHooks;
+		// plan 70, 8b2 slice 1: DrawBatchProbe.Begin / End (the sampler, the rasterizer's scissor test and the transform of each batch).
+		public int BatchHooks;
 		private readonly string _file;
+
+		// The argument of a SpriteBatch.Begin parameter: the named one, else the positional one at `index`, else the default text.
+		// `plain` is false when any argument is a ref or out argument (the caller reports it).
+		private static string BatchArg(SeparatedSyntaxList<ArgumentSyntax> args, string name, int index, string absent, out bool plain)
+		{
+			plain = true;
+			foreach (var x in args) if (!x.RefKindKeyword.IsKind(SyntaxKind.None)) { plain = false; return absent; }
+			var a = args.FirstOrDefault(x => x.NameColon != null && x.NameColon.Name.Identifier.ValueText == name);
+			if (a == null && args.Count > index && args[index].NameColon == null) a = args[index];
+			return a == null ? absent : a.Expression.ToString();
+		}
 
 		// plan 69, 7g3 g item 3 (the entity shader of the recorder rows): each `if (CurrentDrawnEntityShader > 0)` of Main's
 		// EntitySpriteDraw becomes `{ DrawRecorder.SetShader(shader > 0 ? shader : 0); if (...) ...; DrawRecorder.SetShader(0); }`.
@@ -3826,10 +3839,15 @@ internal static class Program
 			if (name != "Begin" && name != "End") return visited;
 			var sym = _model.GetSymbolInfo(inv).Symbol as IMethodSymbol;
 			if (sym == null || !SymbolEqualityComparer.Default.Equals(sym.ContainingType.OriginalDefinition, _spriteBatch)) return visited;
+			// plan 70, 8b2 slice 1: the batch probe (DrawBatchProbe.Begin / End) follows the blend hook. A Begin or End already
+			// preceded by the probe is skipped; one preceded by a blend hook only gets the probe (the migration of the 8a and 7g
+			// hooks, which carried the blend alone); otherwise both are added.
+			bool hasBlend = false;
 			if (node.Parent is BlockSyntax pb)
 			{
 				int at = pb.Statements.IndexOf(node);
-				if (at > 0 && pb.Statements[at - 1].ToString().Contains("DrawRecorder.SetBlend(")) return visited;
+				if (at > 0 && pb.Statements[at - 1].ToString().Contains("DrawBatchProbe.")) return visited;
+				hasBlend = at > 0 && pb.Statements[at - 1].ToString().Contains("DrawRecorder.SetBlend(");
 			}
 			string arg;
 			if (name == "End") arg = "null";
@@ -3849,9 +3867,35 @@ internal static class Program
 					arg = a.Expression.ToString();
 				}
 			}
-			BlendHooks++;
-			var set = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.DrawRecorder.SetBlend(" + arg + ");");
-			return SyntaxFactory.Block(set, visited.WithoutTrivia()).WithTriviaFrom(node);
+			var stmts = new List<StatementSyntax>();
+			if (!hasBlend)
+			{
+				BlendHooks++;
+				stmts.Add(SyntaxFactory.ParseStatement("global::Terraria.PortDiag.DrawRecorder.SetBlend(" + arg + ");"));
+			}
+			if (name == "End")
+			{
+				stmts.Add(SyntaxFactory.ParseStatement("global::Terraria.PortDiag.DrawBatchProbe.End();"));
+			}
+			else
+			{
+				// The state the batch draws with: sampler (XNA: null is LinearClamp), rasterizer (the scissor test is its
+				// ScissorTestEnable; null is no scissor) and transform (XNA: identity). Positional or named, else the default.
+				var args = inv.ArgumentList.Arguments;
+				bool plainS, plainR, plainM;
+				string samplerArg = BatchArg(args, "samplerState", 2, "null", out plainS);
+				string rasterArg = BatchArg(args, "rasterizerState", 4, "null", out plainR);
+				string matrixArg = BatchArg(args, "transformMatrix", 6, "global::Microsoft.Xna.Framework.Matrix.Identity", out plainM);
+				if (!plainS || !plainR || !plainM)
+				{
+					Manual.Add(_file + " line " + (node.GetLocation().GetLineSpan().StartLinePosition.Line + 1) + ": Begin with a ref argument (batch probe)");
+					return visited;
+				}
+				stmts.Add(SyntaxFactory.ParseStatement("global::Terraria.PortDiag.DrawBatchProbe.Begin(" + arg + ", " + samplerArg + ", " + rasterArg + ", " + matrixArg + ");"));
+			}
+			BatchHooks++;
+			stmts.Add(visited.WithoutTrivia());
+			return SyntaxFactory.Block(stmts).WithTriviaFrom(node);
 		}
 
 		public DrawRecordRewriter(SemanticModel model, INamedTypeSymbol spriteBatch, INamedTypeSymbol tileBatch, string file)
@@ -4320,7 +4364,7 @@ internal static class Program
 		var tileBatch = compilation.GetTypeByMetadataName("Terraria.Graphics.TileBatch");
 		if (tileBatch == null) { Console.Error.WriteLine("draw-record: TileBatch not found in the compilation; nothing written"); return 3; }
 		// Two files: Main.cs (the NPC, projectile and dust methods, EntitySpriteDraw) and DataStructures/DrawData.cs (DrawData.Draw).
-		var targets = new[] { "/Terraria/Main.cs", "/Terraria/Utils.cs", "/Terraria/DataStructures/DrawData.cs", "/Terraria/GameContent/UI/EmoteBubble.cs", "/Terraria/GameContent/Skies/AmbientSky.cs", "/Terraria/DataStructures/PlayerDrawLayers.cs", "/Terraria/DataStructures/PlayerDrawHeadLayers.cs", "/Terraria/Mount.cs", "/Terraria/Graphics/Renderers/LegacyPlayerRenderer.cs", "/Terraria/DataStructures/SpriteDrawBuffer.cs", "/Terraria/Graphics/VertexStrip.cs", "/Terraria/Graphics/Shaders/MiscShaderData.cs" }
+		var targets = new[] { "/Terraria/Main.cs", "/Terraria/Utils.cs", "/Terraria/DataStructures/DrawData.cs", "/Terraria/GameContent/UI/EmoteBubble.cs", "/Terraria/GameContent/Skies/AmbientSky.cs", "/Terraria/DataStructures/PlayerDrawLayers.cs", "/Terraria/DataStructures/PlayerDrawHeadLayers.cs", "/Terraria/Mount.cs", "/Terraria/UI/IngameFancyUI.cs", "/Terraria/UI/AchievementAdvisor.cs", "/Terraria/UI/UIElement.cs", "/Terraria/UI/GameInterfaceLayer.cs", "/Terraria/GameContent/UI/LegacyMultiplayerClosePlayersOverlay.cs", "/Terraria/GameContent/UI/NewMultiplayerClosePlayersOverlay.cs", "/Terraria/GameContent/UI/States/UIWorldGenDebug.cs", "/Terraria/GameContent/UI/States/UIWorldCreation.cs", "/Terraria/GameContent/UI/Elements/UICharacter.cs", "/Terraria/Graphics/Renderers/LegacyPlayerRenderer.cs", "/Terraria/DataStructures/SpriteDrawBuffer.cs", "/Terraria/Graphics/VertexStrip.cs", "/Terraria/Graphics/Shaders/MiscShaderData.cs" }
 			.Concat(EventSkyFiles.Select(f => "/Terraria/GameContent/Skies/" + f + ".cs")).ToArray(); // plan 69, 7f7b: the event and boss skies
 		int edits = 0, manual = 0, files = 0;
 		foreach (var suffix in targets)
@@ -4329,7 +4373,7 @@ internal static class Program
 			if (tree == null) { Console.Error.WriteLine("draw-record: expected exactly one " + suffix + "; nothing written"); return 4; }
 			var rewriter = new DrawRecordRewriter(compilation.GetSemanticModel(tree), spriteBatch, tileBatch, Rel(tree.FilePath));
 			var outNode = rewriter.Visit(tree.GetRoot());
-			int hooks = rewriter.BlendHooks + rewriter.ShaderHooks; // plan 69, 7g1 a1: the SpriteBatch Begin/End blend hooks; 7g3 g item 3: the EntitySpriteDraw shader hooks
+			int hooks = rewriter.BlendHooks + rewriter.ShaderHooks + rewriter.BatchHooks; // plan 69, 7g1 a1: the SpriteBatch Begin/End blend hooks; 7g3 g item 3: the EntitySpriteDraw shader hooks
 			if (suffix == "/Terraria/Graphics/VertexStrip.cs")
 			{
 				var strip = new StripHookRewriter();
