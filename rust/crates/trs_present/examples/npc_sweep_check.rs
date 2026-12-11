@@ -355,6 +355,7 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             match s.blend {
                 trs_render::Blend::Alpha => "alpha",
                 trs_render::Blend::Additive => "additive",
+                trs_render::Blend::ReverseSubtract => "reverse_subtract",
             }
         );
     }

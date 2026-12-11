@@ -9257,3 +9257,16 @@ Answered by the user in one pass; each item's work records its row in `VALIDATIO
 | 7g3 disco dye 1985 | The client's existing disco colour, no new clock (rules row). |
 | Listed stand-ins (dust `Apply(null)` uniforms, 1123's colour) and sampler 1 | Accepted as listed, revisited in the parity phase; sampler 1 is settled. |
 | Snapshot bumps in general | **Ask the user each time**, except the two approved above (light list, 445's held-item scale). |
+
+## L2 status (2026-12-11): the step 7 leftovers, one run
+
+Run on master from b7e7abb, by the user's decisions table above. Items in the order of the table.
+
+**1. Item 974, the `ReverseSubtract` blend: DONE (renderer).** `trs_render::Blend::ReverseSubtract` (vanilla's
+`_multiplyBlendState`: `ReverseSubtract`, SourceAlpha, One, the alpha channel the same) and its pipeline in `trs_render_vk`
+(`blend_factors`, `BLEND_MODES` = 3 in `lib.rs`; `misc.rs` and `screen.rs` build the three per pass). The GPU check is
+`rust/crates/trs_render_vk/tests/blend_gpu.rs`: three modes x three colours, read back against the three formulas; `blend_gpu:
+216 pixels, 3 modes x 3 colours, worst step 1`. Existing `misc_gpu` (3), `screen_gpu` (5) and `dye_gpu` (1) pass on the new
+pipelines. Not done: the 974 draw path itself (`DrawProj_LightsBane` stays NO_PORT_PATH). Its port needs the `Begin`/`End`
+blend in the recorder (`tools/rewriter` hook on `SpriteBatch.Begin`, see "7d7 status"), which the decisions row does not cover.
+No VALIDATION_RULES row: the table asks none for 974.

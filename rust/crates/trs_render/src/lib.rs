@@ -80,6 +80,10 @@ pub enum Blend {
     Alpha,
     /// `BlendState.Additive`: added to the target (One, One).
     Additive,
+    /// Vanilla's `_multiplyBlendState` (`Main.DrawProj_LightsBane`, Main.cs 27956): `ColorBlendFunction` and
+    /// `AlphaBlendFunction` `ReverseSubtract`, source `SourceAlpha`, destination `One`, so the target becomes
+    /// `dst - src * src.a` (the target's colour less the source's premultiplied colour). Plan 69, 7d7 Q1 (item 974).
+    ReverseSubtract,
 }
 
 impl Sprite {

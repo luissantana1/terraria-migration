@@ -18,7 +18,7 @@ use gpu_allocator::MemoryLocation;
 use trs_render::{Blend, MiscImageId, MiscSampler, ScreenDraw};
 
 use crate::dye::{upload_image, GpuImage};
-use crate::{blend_index, color_view, fail, shader_module, Buffer, Context, Result};
+use crate::{blend_factors, blend_index, color_view, fail, shader_module, Buffer, Context, Result, BLEND_MODES, BLEND_ORDER};
 
 include!(concat!(env!("OUT_DIR"), "/screen_pass_code.rs"));
 
@@ -49,7 +49,7 @@ pub(crate) struct ScreenGpu {
     samplers: [vk::Sampler; 4],
     stand_in: GpuImage,
     /// `[slot][blend]`, slot = the index in `SCREEN_PASS_CODE`.
-    pipelines: Vec<[vk::Pipeline; 2]>,
+    pipelines: Vec<[vk::Pipeline; BLEND_MODES]>,
     frames: Vec<ScreenFrame>,
     format: vk::Format,
     /// The two capture images and their size, made for the target's size on demand.
@@ -148,7 +148,7 @@ impl ScreenGpu {
 
     fn build_pipelines(&mut self, ctx: &Context) -> Result<()> {
         let vert = shader_module(ctx, SCREEN_VS_FULLSCREEN)?;
-        let mut made: Vec<[vk::Pipeline; 2]> = Vec::new();
+        let mut made: Vec<[vk::Pipeline; BLEND_MODES]> = Vec::new();
         let mut result = Ok(());
         'passes: for (_, code) in SCREEN_PASS_CODE.iter() {
             let frag = match shader_module(ctx, code) {
@@ -158,8 +158,8 @@ impl ScreenGpu {
                     break;
                 }
             };
-            let mut set = [vk::Pipeline::null(); 2];
-            for (b, blend) in [Blend::Alpha, Blend::Additive].into_iter().enumerate() {
+            let mut set = [vk::Pipeline::null(); BLEND_MODES];
+            for (b, blend) in BLEND_ORDER.into_iter().enumerate() {
                 match Self::build(ctx, self.layout, vert, frag, self.format, blend) {
                     Ok(p) => set[b] = p,
                     Err(e) => {
@@ -204,18 +204,15 @@ impl ScreenGpu {
         let viewport = vk::PipelineViewportStateCreateInfo::default().viewport_count(1).scissor_count(1);
         let raster = vk::PipelineRasterizationStateCreateInfo::default().polygon_mode(vk::PolygonMode::FILL).cull_mode(vk::CullModeFlags::NONE).front_face(vk::FrontFace::COUNTER_CLOCKWISE).line_width(1.0);
         let multisample = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(vk::SampleCountFlags::TYPE_1);
-        let dst_factor = match blend {
-            Blend::Alpha => vk::BlendFactor::ONE_MINUS_SRC_ALPHA,
-            Blend::Additive => vk::BlendFactor::ONE,
-        };
+        let (src_factor, dst_factor, op) = blend_factors(blend);
         let blend_attachment = [vk::PipelineColorBlendAttachmentState::default()
             .blend_enable(true)
-            .src_color_blend_factor(vk::BlendFactor::ONE)
+            .src_color_blend_factor(src_factor)
             .dst_color_blend_factor(dst_factor)
-            .color_blend_op(vk::BlendOp::ADD)
-            .src_alpha_blend_factor(vk::BlendFactor::ONE)
+            .color_blend_op(op)
+            .src_alpha_blend_factor(src_factor)
             .dst_alpha_blend_factor(dst_factor)
-            .alpha_blend_op(vk::BlendOp::ADD)
+            .alpha_blend_op(op)
             .color_write_mask(vk::ColorComponentFlags::RGBA)];
         let blend_state = vk::PipelineColorBlendStateCreateInfo::default().attachments(&blend_attachment);
         let dynamic_states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];

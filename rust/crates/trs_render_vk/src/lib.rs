@@ -427,8 +427,8 @@ struct SpritePipeline {
     layout: vk::PipelineLayout,
     /// The layout of the dye passes: set 0 the atlas page, set 1 the frame's dye set (plan 69, 7g3 d).
     dye_layout: vk::PipelineLayout,
-    pipelines: [vk::Pipeline; 2],
-    passes: Vec<(ShaderId, [vk::Pipeline; 2])>,
+    pipelines: [vk::Pipeline; BLEND_MODES],
+    passes: Vec<(ShaderId, [vk::Pipeline; BLEND_MODES])>,
     format: vk::Format,
 }
 
@@ -444,10 +444,28 @@ struct Run {
     count: u32,
 }
 
+/// The blend modes the backend builds a pipeline for: [`Blend::Alpha`], [`Blend::Additive`], [`Blend::ReverseSubtract`].
+pub(crate) const BLEND_MODES: usize = 3;
+
+/// The blend modes in [`blend_index`] order.
+pub(crate) const BLEND_ORDER: [Blend; BLEND_MODES] = [Blend::Alpha, Blend::Additive, Blend::ReverseSubtract];
+
 fn blend_index(blend: Blend) -> usize {
     match blend {
         Blend::Alpha => 0,
         Blend::Additive => 1,
+        Blend::ReverseSubtract => 2,
+    }
+}
+
+/// (source colour and alpha factor, destination colour and alpha factor, operation) of a blend mode, as vanilla's
+/// `BlendState`s set them: `AlphaBlend` (One, InvSrcAlpha, Add), `Additive` (One, One, Add), the multiply
+/// (SourceAlpha, One, ReverseSubtract: destination minus source).
+pub(crate) fn blend_factors(blend: Blend) -> (vk::BlendFactor, vk::BlendFactor, vk::BlendOp) {
+    match blend {
+        Blend::Alpha => (vk::BlendFactor::ONE, vk::BlendFactor::ONE_MINUS_SRC_ALPHA, vk::BlendOp::ADD),
+        Blend::Additive => (vk::BlendFactor::ONE, vk::BlendFactor::ONE, vk::BlendOp::ADD),
+        Blend::ReverseSubtract => (vk::BlendFactor::SRC_ALPHA, vk::BlendFactor::ONE, vk::BlendOp::REVERSE_SUBTRACT),
     }
 }
 
@@ -500,9 +518,9 @@ impl SpritePipeline {
     }
 
     /// The plain sprite pipelines (`sprite.frag`) and one set per built-in pass; all or nothing.
-    fn build_passes(ctx: &Context, layout: vk::PipelineLayout, dye_layout: vk::PipelineLayout, vert: vk::ShaderModule, dye_vert: vk::ShaderModule, format: vk::Format) -> Result<([vk::Pipeline; 2], Vec<(ShaderId, [vk::Pipeline; 2])>)> {
+    fn build_passes(ctx: &Context, layout: vk::PipelineLayout, dye_layout: vk::PipelineLayout, vert: vk::ShaderModule, dye_vert: vk::ShaderModule, format: vk::Format) -> Result<([vk::Pipeline; BLEND_MODES], Vec<(ShaderId, [vk::Pipeline; BLEND_MODES])>)> {
         let plain = Self::build_with(ctx, layout, vert, SPRITE_FRAG, format)?;
-        let mut passes: Vec<(ShaderId, [vk::Pipeline; 2])> = Vec::new();
+        let mut passes: Vec<(ShaderId, [vk::Pipeline; BLEND_MODES])> = Vec::new();
         for (id, code) in pass_code() {
             let (l, v) = if id.is_dye() { (dye_layout, dye_vert) } else { (layout, vert) };
             match Self::build_with(ctx, l, v, code, format) {
@@ -524,7 +542,7 @@ impl SpritePipeline {
     }
 
     /// One fragment module's pipelines (both blends), the module destroyed after the pipelines are made.
-    fn build_with(ctx: &Context, layout: vk::PipelineLayout, vert: vk::ShaderModule, code: &[u8], format: vk::Format) -> Result<[vk::Pipeline; 2]> {
+    fn build_with(ctx: &Context, layout: vk::PipelineLayout, vert: vk::ShaderModule, code: &[u8], format: vk::Format) -> Result<[vk::Pipeline; BLEND_MODES]> {
         let frag = shader_module(ctx, code)?;
         let made = Self::build_all(ctx, layout, vert, frag, format);
         unsafe { ctx.device.destroy_shader_module(frag, None) };
@@ -532,22 +550,29 @@ impl SpritePipeline {
     }
 
     /// The pipelines of a pass (`ShaderId::NONE`: the plain sprite pipelines), `None` when the backend has no such pass.
-    fn pipelines_for(&self, pass: ShaderId) -> Option<[vk::Pipeline; 2]> {
+    fn pipelines_for(&self, pass: ShaderId) -> Option<[vk::Pipeline; BLEND_MODES]> {
         if pass == ShaderId::NONE {
             return Some(self.pipelines);
         }
         self.passes.iter().find(|(id, _)| *id == pass).map(|(_, p)| *p)
     }
 
-    fn build_all(ctx: &Context, layout: vk::PipelineLayout, vert: vk::ShaderModule, frag: vk::ShaderModule, format: vk::Format) -> Result<[vk::Pipeline; 2]> {
-        let alpha = Self::build(ctx, layout, vert, frag, format, Blend::Alpha)?;
-        match Self::build(ctx, layout, vert, frag, format, Blend::Additive) {
-            Ok(additive) => Ok([alpha, additive]),
-            Err(e) => {
-                unsafe { ctx.device.destroy_pipeline(alpha, None) };
-                Err(e)
+    fn build_all(ctx: &Context, layout: vk::PipelineLayout, vert: vk::ShaderModule, frag: vk::ShaderModule, format: vk::Format) -> Result<[vk::Pipeline; BLEND_MODES]> {
+        let mut set = [vk::Pipeline::null(); BLEND_MODES];
+        for (b, blend) in BLEND_ORDER.into_iter().enumerate() {
+            match Self::build(ctx, layout, vert, frag, format, blend) {
+                Ok(p) => set[b] = p,
+                Err(e) => {
+                    unsafe {
+                        for p in set.iter().filter(|p| **p != vk::Pipeline::null()) {
+                            ctx.device.destroy_pipeline(*p, None);
+                        }
+                    }
+                    return Err(e);
+                }
             }
         }
+        Ok(set)
     }
 
     fn build(ctx: &Context, layout: vk::PipelineLayout, vert: vk::ShaderModule, frag: vk::ShaderModule, format: vk::Format, blend: Blend) -> Result<vk::Pipeline> {
@@ -589,18 +614,15 @@ impl SpritePipeline {
         let multisample = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(vk::SampleCountFlags::TYPE_1);
         // Premultiplied alpha over the target (vanilla's BlendState.AlphaBlend: One, InvSrcAlpha), or added to it
         // (BlendState.Additive: One, One).
-        let dst_factor = match blend {
-            Blend::Alpha => vk::BlendFactor::ONE_MINUS_SRC_ALPHA,
-            Blend::Additive => vk::BlendFactor::ONE,
-        };
+        let (src_factor, dst_factor, op) = blend_factors(blend);
         let blend_attachment = [vk::PipelineColorBlendAttachmentState::default()
             .blend_enable(true)
-            .src_color_blend_factor(vk::BlendFactor::ONE)
+            .src_color_blend_factor(src_factor)
             .dst_color_blend_factor(dst_factor)
-            .color_blend_op(vk::BlendOp::ADD)
-            .src_alpha_blend_factor(vk::BlendFactor::ONE)
+            .color_blend_op(op)
+            .src_alpha_blend_factor(src_factor)
             .dst_alpha_blend_factor(dst_factor)
-            .alpha_blend_op(vk::BlendOp::ADD)
+            .alpha_blend_op(op)
             .color_write_mask(vk::ColorComponentFlags::RGBA)];
         let blend = vk::PipelineColorBlendStateCreateInfo::default().attachments(&blend_attachment);
         let dynamic_states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];

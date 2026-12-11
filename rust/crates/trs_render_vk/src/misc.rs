@@ -19,7 +19,7 @@ use trs_render::{Blend, MiscCull, MiscDraw, MiscImageId, MiscS0, MiscSampler, Mi
 
 use crate::dye::{upload_image, GpuImage};
 use crate::misc_stages::VERTEX_STAGE;
-use crate::{blend_index, fail, shader_module, Buffer, Context, Result};
+use crate::{blend_factors, blend_index, fail, shader_module, Buffer, Context, Result, BLEND_MODES, BLEND_ORDER};
 
 include!(concat!(env!("OUT_DIR"), "/misc_pass_code.rs"));
 
@@ -66,7 +66,7 @@ pub(crate) struct MiscGpu {
     stand_in: GpuImage,
     images: Vec<GpuImage>,
     /// `[pass][blend][cull]`.
-    pipelines: Vec<[[vk::Pipeline; 2]; 2]>,
+    pipelines: Vec<[[vk::Pipeline; 2]; BLEND_MODES]>,
     frames: Vec<MiscFrame>,
     format: vk::Format,
 }
@@ -169,7 +169,7 @@ impl MiscGpu {
     fn build_pipelines(&mut self, ctx: &Context) -> Result<()> {
         let vs = [shader_module(ctx, MISC_VS_SPRITE)?, shader_module(ctx, MISC_VS_A)?, shader_module(ctx, MISC_VS_B)?];
         let mut result = Ok(());
-        let mut made: Vec<[[vk::Pipeline; 2]; 2]> = Vec::new();
+        let mut made: Vec<[[vk::Pipeline; 2]; BLEND_MODES]> = Vec::new();
         'passes: for (pass, code) in MISC_PASS_CODE.iter().enumerate() {
             let frag = match shader_module(ctx, code) {
                 Ok(f) => f,
@@ -179,8 +179,8 @@ impl MiscGpu {
                 }
             };
             let vert = vs[VERTEX_STAGE[pass] as usize];
-            let mut set = [[vk::Pipeline::null(); 2]; 2];
-            for (b, blend) in [Blend::Alpha, Blend::Additive].into_iter().enumerate() {
+            let mut set = [[vk::Pipeline::null(); 2]; BLEND_MODES];
+            for (b, blend) in BLEND_ORDER.into_iter().enumerate() {
                 for (c, cull) in [MiscCull::None, MiscCull::CounterClockwise].into_iter().enumerate() {
                     match Self::build(ctx, self.layout, vert, frag, self.format, blend, cull) {
                         Ok(p) => set[b][c] = p,
@@ -244,18 +244,15 @@ impl MiscGpu {
         };
         let raster = vk::PipelineRasterizationStateCreateInfo::default().polygon_mode(vk::PolygonMode::FILL).cull_mode(mode).front_face(front).line_width(1.0);
         let multisample = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(vk::SampleCountFlags::TYPE_1);
-        let dst_factor = match blend {
-            Blend::Alpha => vk::BlendFactor::ONE_MINUS_SRC_ALPHA,
-            Blend::Additive => vk::BlendFactor::ONE,
-        };
+        let (src_factor, dst_factor, op) = blend_factors(blend);
         let blend_attachment = [vk::PipelineColorBlendAttachmentState::default()
             .blend_enable(true)
-            .src_color_blend_factor(vk::BlendFactor::ONE)
+            .src_color_blend_factor(src_factor)
             .dst_color_blend_factor(dst_factor)
-            .color_blend_op(vk::BlendOp::ADD)
-            .src_alpha_blend_factor(vk::BlendFactor::ONE)
+            .color_blend_op(op)
+            .src_alpha_blend_factor(src_factor)
             .dst_alpha_blend_factor(dst_factor)
-            .alpha_blend_op(vk::BlendOp::ADD)
+            .alpha_blend_op(op)
             .color_write_mask(vk::ColorComponentFlags::RGBA)];
         let blend_state = vk::PipelineColorBlendStateCreateInfo::default().attachments(&blend_attachment);
         let dynamic_states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];

@@ -272,5 +272,6 @@ fn blend_name(b: trs_render::Blend) -> &'static str {
     match b {
         trs_render::Blend::Alpha => "alpha",
         trs_render::Blend::Additive => "additive",
+        trs_render::Blend::ReverseSubtract => "reverse_subtract",
     }
 }

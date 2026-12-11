@@ -332,6 +332,7 @@ fn a_filter_is_blended_onto_the_clear_colour() {
                     o[ch] = match blend {
                         Blend::Additive => (w[ch] + c8[ch]).min(255),
                         Blend::Alpha => (w[ch] as f32 + c8[ch] as f32 * (1.0 - w[3] as f32 / 255.0)).round().min(255.0) as i32,
+                        Blend::ReverseSubtract => unreachable!("this check covers Alpha and Additive; ReverseSubtract is in blend_gpu"),
                     };
                 }
                 o
