@@ -192,8 +192,14 @@ fn parse_floats(s: &str) -> Result<[f32; 4], String> {
 impl PsProgram {
     /// Reads the `asm { ... }` block of the state `technique 0, pass <object>, state 0` from a disassembly text.
     pub fn from_disassembly(text: &str, object: u32) -> Result<PsProgram, String> {
-        let key = format!("technique 0, pass {object}, state 0 =");
-        let start = text.find(&key).ok_or_else(|| format!("no state block for object {object}"))?;
+        Self::from_disassembly_state(text, object, 0)
+    }
+
+    /// The body of technique 0, pass `pass`, state `state` (1 is the pixel body of a pass that has a vertex body, such as
+    /// `HorizonClouds` at pass 58, L3 part 1).
+    pub fn from_disassembly_state(text: &str, pass: u32, state: u32) -> Result<PsProgram, String> {
+        let key = format!("technique 0, pass {pass}, state {state} =");
+        let start = text.find(&key).ok_or_else(|| format!("no state block for pass {pass} state {state}"))?;
         let rest = &text[start..];
         let body_start = rest.find("asm {").ok_or("no asm block")? + "asm {".len();
         let body = &rest[body_start..];
