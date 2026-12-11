@@ -121,6 +121,25 @@ pub fn defer_presentation(source: u8, entity: i32, c: &crate::npc::NpcCommand) -
     defer_if(matches!(c.kind, NPC_CMD_PRESENTATION | NPC_CMD_SOUND), source, entity, c.kind, c.ints, &{ c.floats })
 }
 
+/// [`defer_presentation`] for an NPC: the effect also carries the NPC's `position` and `ai[0..4]` at the moment vanilla ran the
+/// presentation (effect floats 8-13, 14 = present), because the effects play after the tick, when both have moved on (plan 69,
+/// 7g6: the lights of an NPC's AI use them).
+pub fn defer_npc_presentation(entity: i32, c: &crate::npc::NpcCommand, r: &crate::npc::NpcRecord) -> bool {
+    use crate::npc::{NPC_CMD_PRESENTATION, NPC_CMD_SOUND};
+    if !matches!(c.kind, NPC_CMD_PRESENTATION | NPC_CMD_SOUND) {
+        return false;
+    }
+    let mut f = [0f32; 16];
+    let base = c.floats;
+    f[..base.len().min(8)].copy_from_slice(&base[..base.len().min(8)]);
+    let ai = r.ai;
+    f[8] = r.position_x;
+    f[9] = r.position_y;
+    f[10..14].copy_from_slice(&ai);
+    f[14] = 1.0;
+    defer_if(true, effect::FX_NPC, entity, c.kind, c.ints, &f)
+}
+
 /// [`defer_presentation`] for a command the caller has checked is presentation only (a module's presentation CALL or
 /// service), given as its kind, ints and floats.
 pub fn defer_if(presentation_only: bool, source: u8, entity: i32, kind: u16, ints: [i32; 8], floats: &[f32]) -> bool {

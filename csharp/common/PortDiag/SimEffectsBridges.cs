@@ -1,3 +1,5 @@
+using Microsoft.Xna.Framework;
+
 namespace Terraria.PortDiag;
 
 // Platform step 1d (plans/63): the deferred effects of the NPC and player pumps, played after the tick by SimEffects
@@ -9,6 +11,16 @@ internal static unsafe partial class NpcBridge
 		NPC npc = entity >= 0 && entity < Main.maxNPCs ? Main.npc[entity] : null;
 		var c = ToCommand(ref e);
 		var result = default(NativeNpcHostResult);
+		// The effect carries position and ai[0..3] of the moment vanilla ran the presentation (floats 8-13, 14 = present): the lights
+		// of an NPC's AI read them (plan 69, 7g6), and the NPC has moved on by the time the effects play.
+		if (npc != null && e.Floats[14] == 1f)
+		{
+			Vector2 savedPosition = npc.position; float a0 = npc.ai[0], a1 = npc.ai[1], a2 = npc.ai[2], a3 = npc.ai[3];
+			npc.position = new Vector2(e.Floats[8], e.Floats[9]);
+			npc.ai[0] = e.Floats[10]; npc.ai[1] = e.Floats[11]; npc.ai[2] = e.Floats[12]; npc.ai[3] = e.Floats[13];
+			try { return Execute(npc, ref c, ref result); }
+			finally { npc.position = savedPosition; npc.ai[0] = a0; npc.ai[1] = a1; npc.ai[2] = a2; npc.ai[3] = a3; }
+		}
 		return Execute(npc, ref c, ref result);
 	}
 

@@ -107,7 +107,10 @@ public static class Oracle
 		int mirrorW = Math.Max(0, Math.Min(Main.maxTilesX, _rectX + _rectW) - mirrorX);
 		int mirrorH = Math.Max(0, Math.Min(Main.maxTilesY, _rectY + _rectH) - mirrorY);
 		TileGridBridge.CompareRegion(mirrorX, mirrorY, mirrorW, mirrorH, _tick);
-		ProjectileBridge.SnapshotTick(_tick);
+		// The projectile fixtures of the first ticks run synthetic entities; their lights are not game play.
+		LightRecorder.Suppressed = true;
+		try { ProjectileBridge.SnapshotTick(_tick); } finally { LightRecorder.Suppressed = false; }
+		if (SimHost.On) SimEffects.DiscardPending();
 		ProjectileBridge.AiCensusTick(_tick);
 		NpcBridge.AiCensusTick(_tick);
 		Emit();
@@ -189,11 +192,15 @@ TreePaintDump.Run();
 		Rust.Available();
 		if(PortDiagEnv.Get("PROJECTILE_AI_ONLY") == "1")
 		{
+			LightRecorder.Suppressed = true;
 			ProjectileBridge.AiDispatchSweep();
+			LightRecorder.Suppressed = false;
 			_enabled = 1;
 			Console.WriteLine("[ORACLE] projectile AI-only fixture mode, " + (_limit > 0 ? _limit : 1) + " tick(s)");
 			return;
 		}
+		// Plan 69, 7g6: the start-up self-checks run synthetic entities; their lights are not game play.
+		LightRecorder.Suppressed = true;
 		TileGridBridge.SelfTest(Math.Max(0, _rectX), Math.Max(0, _rectY));
 		TileGridOwnershipSweep();
 		ProjectileBridge.DefaultsSweep();
@@ -231,6 +238,7 @@ TreePaintDump.Run();
 		LineCollision2Sweep();
 		UnitSixSweep();
 		PickSweep();
+		LightRecorder.Suppressed = false;
 		_enabled = 1;
 		Console.WriteLine("[ORACLE] recording to " + path + ", rect " + _rectX + "," + _rectY + "," + _rectW + "x" + _rectH + (_limit > 0 ? (", " + _limit + " ticks") : ""));
 	}

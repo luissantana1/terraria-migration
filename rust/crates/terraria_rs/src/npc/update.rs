@@ -407,7 +407,7 @@ fn advance_update(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &Np
     // Step 1d: a presentation command becomes an effect and the entry goes on at once (sim::defer_presentation).
     let blank = NpcHostResult::default();
     while let Ok(c) = &result {
-        if !crate::sim::defer_presentation(crate::sim::effect::FX_NPC, state.record.who_am_i, c) {
+        if !crate::sim::defer_npc_presentation(state.record.who_am_i, c, &state.record) {
             break;
         }
         if state.steps >= NPC_AI_MAX_STEPS {

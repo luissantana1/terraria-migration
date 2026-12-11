@@ -37,6 +37,8 @@ internal static unsafe class LightRecorder
 	private static StreamWriter _log;
 	private static bool _logChecked;
 	internal static long Calls;
+	/// True while the oracle's start-up self-checks run (synthetic entities): no light is logged or listed.
+	internal static bool Suppressed;
 	/// A probe that runs updates outside the game loop sets the tick it logs (-1: Main.GameUpdateCount).
 	internal static long TickOverride = -1;
 	private static uint _flushedAt = uint.MaxValue;
@@ -69,6 +71,9 @@ internal static unsafe class LightRecorder
 	[MethodImpl(MethodImplOptions.NoInlining)]
 	public static void Add(int i, int j, float r, float g, float b)
 	{
+		// The port's start-up laboratory (the projectile lifecycle and kill sweeps run synthetic projectiles at tile 0) is not
+		// game play: its lights are neither logged nor part of the tick's list.
+		if (Suppressed || LaboratoryGuard.Active) return;
 		Calls++;
 		if (!_logChecked)
 		{

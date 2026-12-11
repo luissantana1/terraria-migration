@@ -740,7 +740,7 @@ internal static unsafe partial class ProjectileBridge
 				Projectile projectile=Main.projectile[slot];NativeProjectileSchedulerHostResult result=default;bool entities=false;
 				if(command.Kind==298){Main.ProjectileUpdateLoopIndex=slot;Pack(projectile,ref result.Record,ref result.Aux);slotInput=SchedulerInput(projectile,slot);result.HasProjectileDelta=1;}
 				else if(command.Kind==480){NativeProjectileRecord committed=state->Scheduler.Record;NativeProjectileAux committedAux=state->Scheduler.Aux;Apply(projectile,ref committed,ref committedAux);RefreshUpdateAllActive(slot+1);_updateAllCommits++;}
-				else{NativeProjectileSchedulerState inner=state->Scheduler;result=ExecuteSchedulerCommand(projectile,&inner,ref command);_schedulerCommands++;_schedulerCommandKinds|=command.Kind>=200&&command.Kind<=209?1<<((int)command.Kind-200):1<<10;}
+				else{NativeProjectileSchedulerState inner=state->Scheduler;LightRecorder.Push(2,projectile.type,projectile.whoAmI);try{result=ExecuteSchedulerCommand(projectile,&inner,ref command);}finally{LightRecorder.Pop();}_schedulerCommands++;_schedulerCommandKinds|=command.Kind>=200&&command.Kind<=209?1<<((int)command.Kind-200):1<<10;}
 				// The seek after a commit reads no entity context; every other resume runs this slot's scheduler.
 				if(command.Kind!=480){entities=SchedulerNeedsD3(projectile);PackSchedulerContext(projectile,entities);}
 				fixed(NativeProjectileCollisionNpc* npcs=_schedulerNpcs)fixed(NativeProjectileCollisionPeer* peers=_schedulerPeers)fixed(byte* players=_schedulerPlayers,sections=_schedulerSections)

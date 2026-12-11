@@ -23,6 +23,7 @@ internal static class LightSweep
 		internal char Kind; // n, p, i
 		internal int From, To, Length;
 		internal long Start;
+		internal int Seed;
 	}
 
 	private static List<Batch> _batches;
@@ -42,6 +43,23 @@ internal static class LightSweep
 				_batches.Add(new Batch { Kind = kind, From = from, To = Math.Min(count, from + per), Length = length, Start = t });
 				t += length;
 			}
+		}
+		// LIGHT_SWEEP_ONLY=n135,p100,i58: one entity per batch, the random stream reseeded at the batch start on both sides, so
+		// the two runs start every batch from the same state (the compare is exact per name).
+		string only = PortDiagEnv.Get("LIGHT_SWEEP_ONLY");
+		if (!string.IsNullOrEmpty(only))
+		{
+			foreach (string tok in only.Split(','))
+			{
+				if (tok.Length < 2) continue;
+				char kind = tok[0];
+				int type = int.Parse(tok.Substring(1));
+				int length = kind == 'n' ? 100 : kind == 'p' ? 60 : 20;
+				_batches.Add(new Batch { Kind = kind, From = type, To = type + 1, Length = length, Start = t, Seed = 7000 + _batches.Count });
+				t += length;
+			}
+			LastTick = t;
+			return;
 		}
 		if (all || Spec.Contains("npc")) Add('n', NPCID.Count, 25, 100);
 		if (all || Spec.Contains("proj")) Add('p', ProjectileID.Count, 40, 60);
@@ -85,6 +103,7 @@ internal static class LightSweep
 		// The synthetic player stands in the middle of the batch, so the NPCs and projectiles have a target.
 		player.position = new Vector2(baseX, baseY + 200f);
 		player.velocity = Vector2.Zero;
+		if (b.Seed != 0) Main.rand = new Terraria.Utilities.UnifiedRandom(b.Seed);
 		var source = new Terraria.DataStructures.EntitySource_DebugCommand();
 		int n = 0;
 		for (int type = b.From; type < b.To; type++, n++)

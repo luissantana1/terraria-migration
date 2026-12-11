@@ -12,6 +12,13 @@ internal static unsafe class SimEffects
 	private static readonly SimHost.NativeEffect[] _buf = new SimHost.NativeEffect[256];
 	internal static long Played, Unhandled;
 
+	/// Drops the effects queued so far without playing them: the oracle's fixtures (synthetic entities run by the projectile
+	/// checks) queue effects that are not game play (plan 69, 7g6).
+	internal static void DiscardPending()
+	{
+		while (Drain() > 0) { }
+	}
+
 	internal static void Play()
 	{
 		// The stream is swapped in only when there is something to play, so a tick without effects touches nothing.
