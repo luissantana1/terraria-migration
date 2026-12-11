@@ -5045,7 +5045,7 @@ checks are most of it. `Graphics/Light` (5,452 lines) is the lighting engine, al
 | 7g3 | **Dyes (armour shaders).** The 120 armour dye items (68 direct + 13 calls of `LoadBasicColorDye`; the plan's earlier 67 was wrong) over their 40 `PixelShader` passes, and the 12 hair items; applied where vanilla binds them (NPC, projectile, player, dust draws: the `entity_shader` input of 7c-7e) | ~0.6k C# | ~1.5-2k | per pass GPU = reference; the sweeps' dyed states (new probe states) PASS | **Status (2026-12-10, close-out): a, b, c, d (device PASS), e, f (player dyes behind TRS_DYES=1; mount dyes blocked on a snapshot bump), h (legacy hair CPU delegates, behind TRS_DYES=1; 1980/1985 stand-ins) done; g not done (snapshot bump 34 and the dust Apply(null) decision are the user's). See "7g3 status" and "Handoff (after 7g3)".**
 | 7g4 | **Misc shaders and vertex strips.** `MiscShaderData` (22), `VertexStrip`, the eight drawers, `FinalFractalHelper`; the projectile and NPC types waiting on them | ~1.3k | ~1.5-2k | per pass GPU = reference; the waiting projectile/NPC types PASS in their sweeps | **Status (2026-12-10): done but 995 and the cloud draw. s0-s2 (table, binding, GPU passes), s3 (strip builder), s4/s5 (drawers, call sites, 933/1100 sprites, the client strip layer), projectile sweep 1107 PASS; s6 (995) and the HorizonClouds cloud draw left ("7g4 status (final)", "Handoff (after 7g4, final)").**
 | 7g5 | **Screen shaders, scene filters and sky passes.** `ScreenShaderData` (20), `Filters.Scene` (25), the shader passes of 7f's skies; the Moon Lord, pillars, 548, 636, 657, 681 | ~1.5k | ~2k | per pass GPU = reference; the waiting NPC types PASS; filtered screen captures equal vanilla's within the tolerance  **Status (2026-12-10): s1-s8 done except what "7g5 status (final)" lists as open (the Moon Lord parts: user check; the pillar force fields; 636's untested states).** Counts corrected: `Filters.Scene` 27, not 25; 2 overlays; 19 skies.
-| 7g6 | **Per-frame lights.** The 462 `AddLight` sites: find which already reach the client (the deferred effects of plan 63, the dust layer, the draw-time calls of 7d), wire the rest from the native modules, feed them into the light map | (462 sites) | ~0.5-1k | the `AddLight` call list per matched state recorded from vanilla and compared; plan 68's `light_compare` with the lights: 0 differences beyond float noise. **2026-12-11: s2, s3, s4, s6 done (recorder, snapshot v36 light list, client list, IsPlayerSafe input bits); s5 (tree tops, waterfalls) open; AI_067 and HeroicisWingDust read-backs ported (PlayerInput 42 bytes); 174 of 195 entity names exact, 21 listed in "7g6 follow-up": see "7g6 status (final)". **2026-12-11 (g7): the 21 are not per-name differences: 16 are EQUAL when run alone; the sweep differences are state carried from earlier batches (prefix runs reproduce them); no code fix yet, the cause is open; see "7g6 follow-up 2 (g7)".** |
+| 7g6 | **Per-frame lights.** The 462 `AddLight` sites: find which already reach the client (the deferred effects of plan 63, the dust layer, the draw-time calls of 7d), wire the rest from the native modules, feed them into the light map | (462 sites) | ~0.5-1k | the `AddLight` call list per matched state recorded from vanilla and compared; plan 68's `light_compare` with the lights: 0 differences beyond float noise. **closed with known open items, see "7g6 close (2026-12-11)".** |
 | 7g7 | **Close-out.** What is left of step 7 (with reasons), the final Handoff of plan 69, `PLATFORM_ARCHITECTURE.md` §11 step 7 status; the on-screen comparisons per category listed for the user's quiet machine | — | small | the step-7 numbers per category  **Done 2026-12-10** ("7g7 status (close-out of step 7)") |
 
 Order notes: 7g1 first. 7g2-7g6 can swap order; 7g6 needs no shaders and could run any time after 7d. The same rules as 7c-7f:
@@ -9162,6 +9162,47 @@ snapshot bump, no ABI change, no gate re-run (the gates of "7g6 final" and "7g6 
 **Handoff (after 7g6 follow-up 2):** (a) the managed `Main.rand` trace described in item 6 (the carrier of items 3453 and of the
 NPC draws of the sweep); (b) the kill line of each projectile in part (d); (c) if the trace finds the carrier, the port fix goes
 in `rust/crates/terraria_rs/src/sim/...` with its gates (NPC, projectile, player, BG, flag-off snapshot, cargo, server sweep).
+
+## 7g6 close (2026-12-11): closed with known open items (task L1 closed)
+
+**Done:** s1 (census), s2 (recorder), s3 (snapshot light list, version 36), s4 (client adds the list), s6 (`IsPlayerSafe` read on
+the client, input bits), s7 (the read-backs, below). The two read-backs that feed the RNG or damage are ported as client reads,
+under the "Client reads, as darkness" decision: `AI_067_FreakingPirates` (companion cube, host command 117) and
+`Player.HeroicisWingDust`. `PlayerInput` grows from 35 to 42 bytes (`light_bits`, `cube_proj`, `wing_light`); no snapshot bump
+(snapshot stays at version 36). The native client does not send inputs yet (platform step 9), so these paths are unit tested only.
+Details: "7g6 follow-up" and "7g6 status (final)".
+
+**Light-call list result (single-entity run, `lo-v1` against `lo-p3`, 206 names, 10300 ticks):** 174 of 195 entity names are EQUAL
+(every tick, every call, colours to 4 digits; `reports/tmp-7g6/classify-p3.txt`). The other 21 are KNOWN and NOT ROOT-CAUSED. By group:
+
+- **Item 58 and 282:** vanilla run-to-run noise (vanilla `lo-v2` against `lo-v1` differs on exactly these two). Not a port difference.
+- **16 names, EQUAL when run alone:** items 3453, 3454, 3455, 4143, 5043; npc 484, 388, 525, 526, 527, 566, 583, 584, 585, 653, 661.
+  They differ in the full sweep only through state carried from earlier batches (the `Main.rand` draw position). Item 3453 is
+  narrowed to batches 79-87 (`i3324` to `i3332`). Not explained further.
+- **npcs 355, 358, 654 (3 names):** differ in the draw of `localAI[2] = Main.rand.Next(10, 30)` (vanilla `NPC.cs` 34537; port
+  `rust/crates/terraria_rs/src/npc/ai_064.rs` 151-153; 22 against 11 on 355 and 654). The draw position cause is not found.
+- **projectiles 44, 100, 115, 180, 438, 658 (6 names):** make no light on either side in any run (alone, prefix, full sweep),
+  so they are not shown equal. The line that kills each type before `Projectile.ProjLight` (`Projectile.cs` 17138) is not found.
+
+**Criterion:** the user's criterion "zero, or explained by an equal-state run" is met for the 16 names only. It is NOT met for
+the other 9 (the 3 npcs and the 6 projectiles). No more is claimed.
+
+**Open:**
+1. **s5, tree tops and waterfalls** (`TileDrawing.DrawTrees`, mushroom tree style 14; `WaterfallManager.DrawWaterfall`): their
+   draw code is not ported (plan 67 open item), so their lights have no port path yet. Left for a slice of their own.
+2. **Diagnostic A, the managed `Main.rand` trace:** a trace between the batch reseed and the first flicker on both sides. Needs a
+   `csharp/server/PortDiag/` change and a rebuild through `tools/rewriter` (`server/` is generated). It would name the carrier of
+   the 16 names and the NPC draws of 355/358/654.
+3. **Diagnostic B, the projectile kill line per type** (44, 100, 115, 180, 438, 658): the line before `ProjLight` that deactivates
+   each one.
+
+**Gates:** the gates of "7g6 final" and "7g6 follow-up" stand (the last run on the tree with the input change, 42 bytes). "7g6
+follow-up 2" changed no code, so nothing was re-run for it.
+
+**Handoff (after 7g6 close):** the next item is **L2**. Open items carried under it, not blocking L2: (a) s5 tree tops and
+waterfalls; (b) Diagnostic A, the `Main.rand` trace, for the 16 names and the 3 npcs; (c) Diagnostic B, the projectile kill lines
+for the 6 projectiles; (d) the client sending `IN_DARK_*`, `light_bits`, `cube_proj` and `wing_light` (platform step 9); (e) the
+`compare-sites.txt` DIFF / MISSING / EXTRA names as listed in "7g6 status (final)", where they are still open.
 
 ## 7g7 status (close-out of step 7) (2026-12-10)
 
