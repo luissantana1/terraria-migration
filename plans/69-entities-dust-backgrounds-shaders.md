@@ -9318,6 +9318,29 @@ Run after the user's answers "Yes to both" and "finish the rest of L2" (the six-
   `types 1136; PASS 1116; DRAW 0; NO_PORT_PATH 20; THROWS 3; UNSTABLE 0`. 445: PASS (generic). 600, 974: PASS.
 - **Note:** `V1=h11 V2=h12` (no portal mode) gives DRAW 3 again (600-602), as expected from the netMode 0 probe.
 
+## L3 status (2026-12-11): part E, the `gravDir` view flip and cull (decisions row 7g4) implemented
+
+- **Vanilla:** `Main.cs` 63364-63374: `GameViewMatrix.Effects` and `BackgroundViewMatrix.Effects` are `FlipVertically` and `Rasterizer` is
+  `CullClockwise` while the local player's `gravDir` is not 1 (and not in a menu).
+- **Renderer (`trs_render_vk`):** `VulkanRenderer::set_view_flip(on)` (the whole frame) and `set_view_flip_upto(n)` (only the first `n`
+  sprites, the world's; the HUD that follows is not flipped, as vanilla's UI draws without the game view matrix). Off by default.
+  - Sprites: a new per-instance vec4 `view` at location 11 (`Instance` 160 -> 176 bytes; `x` = 1 when flipped). `sprite.vert` and
+    `sprite_dye.vert` mirror `pixel.y = viewport.y - pixel.y` when it is set; texture coordinates stay with their corners. The tile passes
+    use the sprite pipeline, so they follow; the sprite push constant is unchanged (16 bytes).
+  - Misc: the spare word of the misc push block carries the flip; `vs_sprite`, `vs_a` and `vs_b` mirror (`tools/gen-misc-glsl.py`
+    templates, regenerated with `--glsl`; the fragment passes are unchanged). A `CounterClockwise` misc draw is culled `Clockwise` in the
+    flipped view (`MiscCull::Clockwise`, a third cull entry in each pass's pipelines: BACK with `COUNTER_CLOCKWISE` front).
+  - Screen passes (`fullscreen.vert`) are not flipped: they work on the already-flipped target.
+- **Client (`trs_client/src/main.rs`):** `local_grav_dir` = the snapshot dump's row of slot 0 (`NativeWorld::my_player`), 1 when there is no
+  dump; the frame calls `set_view_flip(local_grav_dir != 1)` and `set_view_flip_upto(<sprites before the HUD>)`. The client has no menu state
+  yet, so the vanilla `!gameMenu` condition is not checked (the menu is not in the port's client loop).
+- **Checks:** `rust/crates/trs_render_vk/tests/view_flip_gpu.rs` (new, device, `TRS_REQUIRE_GPU=1`): the sprites' flipped frame is the exact
+  mirror of the unflipped one, and switching back returns the unflipped frame; a strip pass with `CounterClockwise` draws (clockwise triangle
+  kept, the other culled) mirrors exactly under the flip (a wrong cull would drop the triangle). All other `trs_render`/`trs_render_vk`
+  tests pass on the device. Flag-off `world_snapshot` (gravDir 1): `cmp: identical` with `reports/tmp-7c/ws/base.png`.
+- **Not done here (quiet-machine list):** the on-screen check of a flipped world (a player with gravDir -1 in a dumped snapshot): the
+  view, the cull of the strips, and the HUD staying upright. Plan 69's quiet-machine list carries it.
+
 ## L2 status (2026-12-11): the step 7 leftovers, one run
 
 Run on master from b7e7abb, by the user's decisions table above. Items in the order of the table.

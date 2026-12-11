@@ -182,6 +182,10 @@ pub enum MiscCull {
     None,
     /// D3D's `CullCounterClockwise`: triangles wound counter-clockwise on screen are not drawn.
     CounterClockwise,
+    /// D3D's `CullClockwise`: the cull of a flipped view (`Main.Rasterizer` while `gravDir` is not 1, Main.cs 63372): the
+    /// triangles wound clockwise on screen are not drawn. The renderer uses it for a `CounterClockwise` draw when the view is
+    /// flipped (L3 part E).
+    Clockwise,
 }
 
 /// One `MiscShaderData.Apply` plus one indexed triangle list: the parameter block, the images and the vertices of a draw.

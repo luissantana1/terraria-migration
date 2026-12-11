@@ -210,7 +210,9 @@ def vertex(kind):
             PRELUDE,
             VERT_COMMON,
             "void main() {",
-            "    gl_Position = vec4(a_pos.xy / push.viewport * 2.0 - 1.0, 0.0, 1.0);",
+            "    vec2 ndc = a_pos.xy / push.viewport * 2.0 - 1.0;",
+            "    if (push.spare != 0u) ndc.y = -ndc.y;  // the flipped view (gravDir not 1): the mirror in clip space (L3 part E)",
+            "    gl_Position = vec4(ndc, 0.0, 1.0);",
             "    v_color = a_color;",
             "    v_t0 = a_uv;",
             "    v_t1 = a_pos.xy;",
@@ -236,7 +238,8 @@ def vertex(kind):
             "    vec4 c18 = blocks[base + 18];",
             "    vec4 c19 = blocks[base + 19];",
             "    vec4 o = vec4(dot(v0, c16), dot(v0, c17), dot(v0, c18), dot(v0, c19));",
-            "    gl_Position = vec4(o.x, -o.y, o.z, o.w);",
+            "    float sy = (push.spare != 0u) ? o.y : -o.y;  // the flipped view (gravDir not 1) mirrors clip y (L3 part E)",
+            "    gl_Position = vec4(o.x, sy, o.z, o.w);",
             "    v_color = a_color;",
         ]
         if kind == "a":

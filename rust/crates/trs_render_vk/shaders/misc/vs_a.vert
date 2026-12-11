@@ -37,7 +37,8 @@ void main() {
     vec4 c18 = blocks[base + 18];
     vec4 c19 = blocks[base + 19];
     vec4 o = vec4(dot(v0, c16), dot(v0, c17), dot(v0, c18), dot(v0, c19));
-    gl_Position = vec4(o.x, -o.y, o.z, o.w);
+    float sy = (push.spare != 0u) ? o.y : -o.y;  // the flipped view (gravDir not 1) mirrors clip y (L3 part E)
+    gl_Position = vec4(o.x, sy, o.z, o.w);
     v_color = a_color;
     v_t0 = a_uv;
     v_t1 = vec2(0.0);

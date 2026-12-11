@@ -63,13 +63,16 @@ struct Instance {
     src: [f32; 4],
     /// Corner tints: top left, top right, bottom left, bottom right.
     colors: [[f32; 4]; 4],
-    /// x = atlas page, read on the CPU to cut draw runs; y and z are the flips (1 when mirrored), read by the GPU.
+    /// x = atlas page, read on the CPU to cut draw runs; y and z are the flips (1 when mirrored), read by the GPU; w is the
+    /// view flip (1 when the sprite is drawn in the flipped view, L3 part E).
     page: [f32; 4],
     /// cos and sin of the rotation, then the origin in destination pixels (scaled from the source rectangle). The
     /// vertex shader turns each corner about the origin.
     xform: [f32; 4],
     /// The pixel-shader pass's parameters (plan 69, 7g1 d; `shaders/sprite.vert` location 9).
     params: [f32; 8],
+    /// x = 1 when the sprite is drawn in the flipped view (vanilla's `FlipVertically`, L3 part E); the vertex shader mirrors y.
+    view: [f32; 4],
 }
 
 /// The offscreen target's format: RGBA bytes in memory order, so `read_pixels` needs no swizzle.
@@ -129,7 +132,7 @@ pub fn clip_sprites(sprites: &[Sprite], capacity: usize) -> (&[Sprite], usize) {
 }
 
 /// A sprite in atlas terms, or `None` while its texture is still uploading (or the id is unknown).
-fn to_instance(atlas: &Atlas, s: &Sprite) -> Option<Instance> {
+fn to_instance(atlas: &Atlas, s: &Sprite, view_flip: bool) -> Option<Instance> {
     let e = atlas.entries.get(s.texture.0 as usize).filter(|e| e.ready)?;
     Some(Instance {
         dst: s.dst,
@@ -138,6 +141,7 @@ fn to_instance(atlas: &Atlas, s: &Sprite) -> Option<Instance> {
         page: [e.page as f32, s.flip_x as u8 as f32, s.flip_y as u8 as f32, 0.0],
         xform: transform(s),
         params: s.params,
+        view: [view_flip as u8 as f32, 0.0, 0.0, 0.0],
     })
 }
 
@@ -600,6 +604,7 @@ impl SpritePipeline {
             vk::VertexInputAttributeDescription { location: 8, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 112 },
             vk::VertexInputAttributeDescription { location: 9, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 128 },
             vk::VertexInputAttributeDescription { location: 10, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 144 },
+            vk::VertexInputAttributeDescription { location: 11, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 160 },
         ];
         let vertex_input = vk::PipelineVertexInputStateCreateInfo::default()
             .vertex_binding_descriptions(&bindings)
@@ -754,6 +759,10 @@ pub struct VulkanRenderer {
     /// each sprite the number of instances emitted before it (to place the draws among the runs).
     misc: Option<MiscGpu>,
     misc_draws: Vec<misc::Prepared>,
+    /// The view is flipped vertically (vanilla's `FlipVertically` while the local player's `gravDir` is not 1; L3 part E).
+    view_flip: bool,
+    /// How many leading sprites of a frame are in the flipped view (all of them after [`VulkanRenderer::set_view_flip`]).
+    view_flip_sprites: usize,
     /// The screen filters' resources (plan 69, 7g5 s4), made on the first screen draw: a scene without screen draws never makes them.
     screen: Option<ScreenGpu>,
     screen_draws: Vec<screen::PreparedScreen>,
@@ -902,7 +911,7 @@ impl VulkanRenderer {
         };
         stats.width = extent.width;
         stats.height = extent.height;
-        Self { ctx, light: None, target, frames, frame: 0, pipeline, atlas, quad, dye, misc: None, misc_draws: Vec::new(), screen: None, screen_draws: Vec::new(), inst_at: Vec::new(), instances: Vec::new(), runs: Vec::new(), dyes: Vec::new(), size, vsync, stats }
+        Self { ctx, light: None, target, frames, frame: 0, pipeline, atlas, quad, dye, misc: None, misc_draws: Vec::new(), view_flip: false, view_flip_sprites: usize::MAX, screen: None, screen_draws: Vec::new(), inst_at: Vec::new(), instances: Vec::new(), runs: Vec::new(), dyes: Vec::new(), size, vsync, stats }
     }
 
     pub fn device_name(&self) -> &str {
@@ -1019,7 +1028,8 @@ impl VulkanRenderer {
                     let g = self.misc.as_ref().expect("misc draws exist only with the misc resources");
                     dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, g.pipeline(m));
                     dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, g.layout, 0, &[self.atlas.set(m.page), m.set], &[]);
-                    let pc: [u32; 4] = [(target.extent.width as f32).to_bits(), (target.extent.height as f32).to_bits(), m.block, 0];
+                    // The spare word is the view flip (vs_sprite, vs_a and vs_b read it, L3 part E).
+                    let pc: [u32; 4] = [(target.extent.width as f32).to_bits(), (target.extent.height as f32).to_bits(), m.block, self.view_flip as u32];
                     let bytes: &[u8] = std::slice::from_raw_parts(pc.as_ptr().cast(), 16);
                     dev.cmd_push_constants(cmd, g.layout, vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT, 0, bytes);
                     dev.cmd_bind_vertex_buffers(cmd, 0, &[g.vertex_buffer(self.frame)], &[0]);
@@ -1146,7 +1156,7 @@ impl VulkanRenderer {
         self.runs.clear();
         self.dyes.clear();
         self.inst_at.clear();
-        for s in sprites {
+        for (si, s) in sprites.iter().enumerate() {
             self.inst_at.push(self.instances.len() as u32);
             if s.shader != ShaderId::NONE && self.pipeline.pipelines_for(s.shader).is_none() {
                 self.stats.sprites_no_pass += 1;
@@ -1163,7 +1173,8 @@ impl VulkanRenderer {
                 self.stats.sprites_no_pass += 1;
                 continue;
             }
-            match to_instance(&self.atlas, s) {
+            // The first `view_flip_sprites` sprites are the world's (the client's HUD comes after them and is not flipped).
+            match to_instance(&self.atlas, s, self.view_flip && si < self.view_flip_sprites) {
                 Some(mut i) => {
                     if let Some(block) = s.dye {
                         if self.dyes.len() >= MAX_DYE_BLOCKS {
@@ -1192,7 +1203,7 @@ impl VulkanRenderer {
             }
             let atlas = &self.atlas;
             let at = |t: TextureId| atlas.entries.get(t.0 as usize).filter(|e| e.ready).map(|e| (e.page, e.x, e.y, e.w, e.h));
-            let (draws, skipped) = self.misc.as_mut().unwrap().prepare(&self.ctx, fi, scene.misc, PAGE_SIZE as f32, &at);
+            let (draws, skipped) = self.misc.as_mut().unwrap().prepare(&self.ctx, fi, scene.misc, PAGE_SIZE as f32, &at, self.view_flip);
             self.misc_draws = draws;
             self.stats.sprites_no_pass += skipped;
         }
@@ -1257,6 +1268,20 @@ impl VulkanRenderer {
     }
 
     /// The headless target's pixels after the last frame, RGBA, row by row from the top. `None` for a window.
+    /// The view's vertical flip (vanilla's `GameViewMatrix.Effects` `FlipVertically` while the local player's `gravDir` is not 1,
+    /// Main.cs 63364): the sprites and the misc draws are mirrored in y, and a `CounterClockwise` misc draw is culled `Clockwise`.
+    /// Off by default; the flip takes effect on the next [`Renderer::render`] (L3 part E).
+    pub fn set_view_flip(&mut self, on: bool) {
+        self.view_flip = on;
+        self.view_flip_sprites = usize::MAX;
+    }
+
+    /// With the flip on, only the first `n` sprites of the next frame are flipped (the world's; the HUD after them is drawn as
+    /// vanilla draws its UI, without the game view matrix). Call after [`VulkanRenderer::set_view_flip`].
+    pub fn set_view_flip_upto(&mut self, n: usize) {
+        self.view_flip_sprites = n;
+    }
+
     pub fn read_pixels(&mut self) -> Result<Option<Vec<u8>>> {
         let Target::Offscreen(o) = &mut self.target else { return Ok(None) };
         unsafe { self.ctx.device.device_wait_idle() }.map_err(|e| fail(format!("wait idle: {e}")))?;
@@ -1433,8 +1458,8 @@ mod tests {
     #[test]
     fn instance_layout() {
         // The layout the vertex shader reads: dst at 0, src at 16, the four corner colours at 32..96, page at 96,
-        // the transform at 112, the pass parameters at 128.
-        assert_eq!(std::mem::size_of::<Instance>(), 160);
+        // the transform at 112, the pass parameters at 128, the view flip at 160 (L3 part E).
+        assert_eq!(std::mem::size_of::<Instance>(), 176);
         let i = Instance {
             dst: [1.0, 2.0, 3.0, 4.0],
             src: [5.0, 6.0, 7.0, 8.0],
@@ -1442,12 +1467,14 @@ mod tests {
             page: [3.0, 0.0, 0.0, 0.0],
             xform: [13.0, 14.0, 15.0, 16.0],
             params: [17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0],
+            view: [25.0, 0.0, 0.0, 0.0],
         };
-        let floats: [f32; 40] = unsafe { std::mem::transmute(i) };
+        let floats: [f32; 44] = unsafe { std::mem::transmute(i) };
         assert_eq!(&floats[..8], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
         assert_eq!((floats[8], floats[12], floats[16], floats[20], floats[24]), (9.0, 10.0, 11.0, 12.0, 3.0));
         assert_eq!(&floats[28..32], &[13.0, 14.0, 15.0, 16.0]);
-        assert_eq!(&floats[32..], &[17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0]);
+        assert_eq!(&floats[32..40], &[17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0]);
+        assert_eq!(floats[40], 25.0);
     }
 
     #[test]

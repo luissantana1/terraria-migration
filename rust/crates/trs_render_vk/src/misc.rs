@@ -66,9 +66,18 @@ pub(crate) struct MiscGpu {
     stand_in: GpuImage,
     images: Vec<GpuImage>,
     /// `[pass][blend][cull]`.
-    pipelines: Vec<[[vk::Pipeline; 2]; BLEND_MODES]>,
+    pipelines: Vec<[[vk::Pipeline; 3]; BLEND_MODES]>,
     frames: Vec<MiscFrame>,
     format: vk::Format,
+}
+
+/// The cull's index in a pass's pipelines: `None`, `CounterClockwise`, `Clockwise`.
+fn cull_index(c: MiscCull) -> usize {
+    match c {
+        MiscCull::None => 0,
+        MiscCull::CounterClockwise => 1,
+        MiscCull::Clockwise => 2,
+    }
 }
 
 fn sampler_index(s: MiscSampler) -> f32 {
@@ -169,7 +178,7 @@ impl MiscGpu {
     fn build_pipelines(&mut self, ctx: &Context) -> Result<()> {
         let vs = [shader_module(ctx, MISC_VS_SPRITE)?, shader_module(ctx, MISC_VS_A)?, shader_module(ctx, MISC_VS_B)?];
         let mut result = Ok(());
-        let mut made: Vec<[[vk::Pipeline; 2]; BLEND_MODES]> = Vec::new();
+        let mut made: Vec<[[vk::Pipeline; 3]; BLEND_MODES]> = Vec::new();
         'passes: for (pass, code) in MISC_PASS_CODE.iter().enumerate() {
             let frag = match shader_module(ctx, code) {
                 Ok(f) => f,
@@ -179,9 +188,9 @@ impl MiscGpu {
                 }
             };
             let vert = vs[VERTEX_STAGE[pass] as usize];
-            let mut set = [[vk::Pipeline::null(); 2]; BLEND_MODES];
+            let mut set = [[vk::Pipeline::null(); 3]; BLEND_MODES];
             for (b, blend) in BLEND_ORDER.into_iter().enumerate() {
-                for (c, cull) in [MiscCull::None, MiscCull::CounterClockwise].into_iter().enumerate() {
+                for (c, cull) in [MiscCull::None, MiscCull::CounterClockwise, MiscCull::Clockwise].into_iter().enumerate() {
                     match Self::build(ctx, self.layout, vert, frag, self.format, blend, cull) {
                         Ok(p) => set[b][c] = p,
                         Err(e) => {
@@ -241,6 +250,7 @@ impl MiscGpu {
         let (mode, front) = match cull {
             MiscCull::None => (vk::CullModeFlags::NONE, vk::FrontFace::COUNTER_CLOCKWISE),
             MiscCull::CounterClockwise => (vk::CullModeFlags::BACK, vk::FrontFace::CLOCKWISE),
+            MiscCull::Clockwise => (vk::CullModeFlags::BACK, vk::FrontFace::COUNTER_CLOCKWISE),
         };
         let raster = vk::PipelineRasterizationStateCreateInfo::default().polygon_mode(vk::PolygonMode::FILL).cull_mode(mode).front_face(front).line_width(1.0);
         let multisample = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(vk::SampleCountFlags::TYPE_1);
@@ -318,7 +328,7 @@ impl MiscGpu {
     }
 
     pub(crate) fn pipeline(&self, p: &Prepared) -> vk::Pipeline {
-        self.pipelines[p.pass][blend_index(p.blend)][(p.cull == MiscCull::CounterClockwise) as usize]
+        self.pipelines[p.pass][blend_index(p.blend)][cull_index(p.cull)]
     }
 
     /// The view of a held image (`None` for an unknown id).
@@ -343,6 +353,7 @@ impl MiscGpu {
         draws: &[MiscDraw<'_>],
         page_px: f32,
         atlas_of: &dyn Fn(trs_render::TextureId) -> Option<(u32, u32, u32, u32, u32)>,
+        flip: bool,
     ) -> (Vec<Prepared>, u64) {
         let mut out = Vec::new();
         let mut skipped = 0u64;
@@ -431,7 +442,8 @@ impl MiscGpu {
             out.push(Prepared {
                 pass,
                 blend: d.blend,
-                cull: d.cull,
+                // The flipped view (L3 part E) culls the other way: Main.Rasterizer is CullClockwise while gravDir is not 1.
+                cull: if flip && d.cull == MiscCull::CounterClockwise { MiscCull::Clockwise } else { d.cull },
                 page,
                 set,
                 block: blocks.len() as u32,

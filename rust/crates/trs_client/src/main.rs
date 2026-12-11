@@ -189,6 +189,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // The player layer (TRS_PLAYERS=1, plan 69, 7e1-7e2): its draw sets come from the same held snapshot, per client tick.
     let mut players = PlayerLayer::from_env();
     let players_held = players.as_ref().and_then(|_| env("TRS_SNAPSHOT_DUMP").filter(|p| !p.is_empty())).map(|_| trs_client::entities::source_snapshot());
+    // L3 part E (2026-12-11): the local player's `gravDir` (slot 0, `NativeWorld::my_player`) from the snapshot dump, when there is
+    // one; 1 otherwise. Not 1: the world is drawn in the flipped view (vanilla's FlipVertically, Main.cs 63364).
+    let local_grav_dir: f32 = env("TRS_SNAPSHOT_DUMP")
+        .filter(|p| !p.is_empty())
+        .and_then(|_| trs_client::entities::source_snapshot().players.iter().find(|p| p.index == 0).map(|p| p.grav_dir))
+        .unwrap_or(1.0);
     // Plan 69, 7g6 s4: the sim's light list (snapshot version 36) from the same dump.
     let mut entity_lights = trs_client::lights::EntityLights::from_env();
     let lights_held = entity_lights.as_ref().and_then(|_| env("TRS_SNAPSHOT_DUMP").filter(|p| !p.is_empty())).map(|_| trs_client::entities::source_snapshot());
@@ -354,6 +360,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             let boxes = p.stand_in_views();
             trs_client::entities::stand_ins(&boxes, entity_alpha, &mut sprites);
         }
+        // The HUD follows the world's sprites; the flip covers only the world (vanilla draws its UI without the game view matrix).
+        let world_sprites = sprites.len();
         content.draw_sheets(&renderer, (dw, dh), 48.0, 48.0, &mut sprites, &|id| renderer.texture_size(id));
         let (ready, total) = content.progress(&renderer);
         let status_line = if total > 0 { format!("Sheets {ready} / {total}") } else { "Terraria".to_string() };
@@ -370,6 +378,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             _ => Vec::new(),
         };
+        renderer.set_view_flip(local_grav_dir != 1.0);
+        renderer.set_view_flip_upto(world_sprites);
         let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites, misc: &misc_draws, screen: &screen_draws })?;
         let now = Instant::now();
         // Frame intervals while loading, after the first frame (which includes startup).

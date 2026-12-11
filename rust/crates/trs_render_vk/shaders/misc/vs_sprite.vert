@@ -28,7 +28,9 @@ layout(location = 1) out vec3 v_t0;
 layout(location = 2) out vec2 v_t1;
 
 void main() {
-    gl_Position = vec4(a_pos.xy / push.viewport * 2.0 - 1.0, 0.0, 1.0);
+    vec2 ndc = a_pos.xy / push.viewport * 2.0 - 1.0;
+    if (push.spare != 0u) ndc.y = -ndc.y;  // the flipped view (gravDir not 1): the mirror in clip space (L3 part E)
+    gl_Position = vec4(ndc, 0.0, 1.0);
     v_color = a_color;
     v_t0 = a_uv;
     v_t1 = a_pos.xy;
