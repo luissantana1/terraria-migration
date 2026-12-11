@@ -12,7 +12,7 @@ use trs_ui::tree::{ElementTree, NodeId, KIND_ELEMENT};
 use trs_ui::user_interface::{FrameInput, UserInterface};
 use trs_ui::widgets::{
     image_button_set_hover_image, new_colored_image_button, new_image, new_image_button, new_image_framed, new_image_with_border,
-    new_panel, new_progress_bar, new_sliced_image, new_toggle_image, progress_bar_set_progress, Widget,
+    new_panel, new_progress_bar, new_scrollbar, new_sliced_image, new_toggle_image, progress_bar_set_progress, Widget,
 };
 
 const SPEC: &str = include_str!("../../../../csharp/spike/headless/ui_widget_fixtures.tsv");
@@ -154,6 +154,7 @@ fn build(tree: &mut ElementTree, assets: &Assets, fx: &Fixture) -> Vec<NodeId> {
                     new_toggle_image(tree, assets, a[0], a[1].parse().unwrap(), a[2].parse().unwrap(), [on[0], on[1]], [off[0], off[1]])
                 }
                 "UIProgressBar" => new_progress_bar(tree, assets),
+                "UIScrollbar" => new_scrollbar(tree, assets, a.first() == Some(&"cyan")),
                 other => panic!("widget class {other} is not ported yet"),
             }
         };
@@ -260,6 +261,7 @@ fn members(tree: &mut ElementTree, assets: &Assets, id: NodeId, s: &Spec) {
                 (Widget::ColoredImageButton(b), "SetSelected") => b.selected = flag_of(0),
                 (Widget::ToggleImage(t), "SetState") => t.set_state(flag_of(0)),
                 (Widget::ProgressBar(_), "SetProgress") => progress_bar_set_progress(tree, id, number(0)),
+                (Widget::Scrollbar(sb), "SetView") => sb.set_view(number(0), number(1)),
                 (w, name) => panic!("CALL {name} on {w:?} is not ported"),
             }
         }

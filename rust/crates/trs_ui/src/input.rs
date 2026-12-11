@@ -68,7 +68,7 @@ pub fn dispatch(
 ) {
     // The widget's override runs before the base (`event_pre`), then the base: the hover flag and the event, then the parent
     // (vanilla's `base.X(evt)` bubbles to the parent), then the widget's code after the base (`event_post`).
-    crate::widgets::event_pre(tree, node, kind);
+    crate::widgets::event_pre(tree, node, kind, target, mouse);
     match kind {
         MouseKind::MouseOver => tree.get_mut(node).is_mouse_hovering = true,
         MouseKind::MouseOut => tree.get_mut(node).is_mouse_hovering = false,
@@ -80,7 +80,7 @@ pub fn dispatch(
     if let Some(parent) = tree.get(node).parent {
         dispatch(tree, parent, kind, target, mouse, scroll, out);
     }
-    crate::widgets::event_post(tree, node, kind);
+    crate::widgets::event_post(tree, node, kind, target, mouse);
 }
 
 /// `GetElementAt(point)`: the deepest element under the point. Children are tried last to first; the first one that contains

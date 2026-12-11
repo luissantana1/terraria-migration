@@ -5657,6 +5657,13 @@ public static class DrawBatchProbe
 			+ "\",\"scissor_test\":" + (test ? "true" : "false") + ",\"scissor_begin\":" + Rect(DeviceScissor()) + ",\"matrix\":" + m + "}");
 	}
 
+	/// Plan 70, 8b3a: a frame mark in the sidecar too (`{"mark":label,"after_seq":n}`), so the checker pairs each frame's batches with
+	/// its draws exactly (the record's own marks are not in the sidecar).
+	public static void Mark(string label)
+	{
+		Write("{\"mark\":\"" + label + "\",\"after_seq\":" + Seq() + "}");
+	}
+
 	public static void End()
 	{
 		int id = Open.Count > 0 ? Open.Pop() : 0;

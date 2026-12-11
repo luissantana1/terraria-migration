@@ -377,6 +377,8 @@ public static class UiLayoutProbeProgram
 			case "UIColoredImageButton": return new UIColoredImageButton(Req(a[0]), a.Length > 1 && a[1] == "1");
 			case "UIToggleImage": return new UIToggleImage(Req(a[0]), I(a[1]), I(a[2]), (Point)WidgetValue(a[3], typeof(Point)), (Point)WidgetValue(a[4], typeof(Point)));
 			case "UIProgressBar": return new UIProgressBar();
+			case "UIList": return new UIList();
+			case "UIScrollbar": return a.Length > 0 && a[0] == "cyan" ? new UIScrollbar(UIScrollbar.ColorTheme.Cyan) : new UIScrollbar();
 		}
 		throw new NotSupportedException("widget class " + s.Name);
 	}
@@ -537,6 +539,7 @@ public static class UiLayoutProbeProgram
 	{
 		var sb = global::Terraria.Main.spriteBatch;
 		DrawRecorder.Mark(label);
+		DrawBatchProbe.Mark(label);
 		DrawRecorder.SetBlend(BlendState.AlphaBlend);
 		DrawBatchProbe.Begin(BlendState.AlphaBlend, SamplerState.LinearClamp, null, global::Terraria.Main.UIScaleMatrix);
 		sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, null, null, global::Terraria.Main.UIScaleMatrix);

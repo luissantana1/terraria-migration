@@ -30,12 +30,13 @@ pub enum Widget {
     ToggleImage(ToggleImage),
     ProgressBar(ProgressBar),
     ProgressInner(ProgressInner),
+    Scrollbar(Scrollbar),
 }
 
 impl Widget {
     /// The element's own part of `Draw` (vanilla's `DrawSelf`). `id` is the element; its dimensions and hover state are read
     /// from `tree`. Some widgets change the tree while they draw (their children's layout), as vanilla does.
-    pub fn draw_self(&mut self, id: NodeId, tree: &mut ElementTree, _mouse: [f32; 2], batch: &mut UiBatch) -> Result<(), UiError> {
+    pub fn draw_self(&mut self, id: NodeId, tree: &mut ElementTree, mouse: [f32; 2], batch: &mut UiBatch) -> Result<(), UiError> {
         let dims = tree.dimensions(id);
         match self {
             Widget::Plain => Ok(()),
@@ -55,6 +56,7 @@ impl Widget {
                 Ok(())
             }
             Widget::ProgressInner(i) => i.draw_self(dims, batch),
+            Widget::Scrollbar(s) => s.draw_self(id, tree, mouse, batch),
         }
     }
 }
@@ -62,7 +64,7 @@ impl Widget {
 /// The mouse handlers that run before the element's base handler (`base.X(evt)` after the widget's own code in vanilla's
 /// overrides, e.g. `UIToggleImage.LeftClick`: `Toggle()` then `base.LeftClick`). Called by `dispatch` for each element on the
 /// bubbling path, before the base.
-pub fn event_pre(tree: &mut ElementTree, id: NodeId, kind: MouseKind) {
+pub fn event_pre(tree: &mut ElementTree, id: NodeId, kind: MouseKind, _target: NodeId, _mouse: [f32; 2]) {
     if let Widget::ToggleImage(t) = &mut tree.get_mut(id).widget {
         if kind == MouseKind::LeftClick {
             t.toggle();
@@ -72,7 +74,12 @@ pub fn event_pre(tree: &mut ElementTree, id: NodeId, kind: MouseKind) {
 
 /// The mouse handlers that run after the base handler (`base.X(evt)` first, then the widget's own code, as vanilla's
 /// `UIImageButton.MouseOver` does: the base bubbles to the parent, then the sound plays). Called by `dispatch` after the parent.
-pub fn event_post(tree: &mut ElementTree, id: NodeId, kind: MouseKind) {
+pub fn event_post(tree: &mut ElementTree, id: NodeId, kind: MouseKind, target: NodeId, mouse: [f32; 2]) {
+    let is_target = target == id;
+    if let Widget::Scrollbar(_) = tree.get(id).widget {
+        scrollbar_post(tree, id, kind, is_target, mouse);
+        return;
+    }
     match &mut tree.get_mut(id).widget {
         Widget::ImageButton(_) if kind == MouseKind::MouseOver => tree.sounds.push(SOUND_UI_HOVER),
         Widget::ColoredImageButton(b) => match kind {
@@ -83,6 +90,139 @@ pub fn event_post(tree: &mut ElementTree, id: NodeId, kind: MouseKind) {
             MouseKind::MouseOut => b.hovered = false,
             _ => {}
         },
+        _ => {}
+    }
+}
+
+// ---- UIScrollbar (UIScrollbar.cs) ----
+
+/// `UIScrollbar`: a bar with a handle that shows the view position within the view size. The handle follows the mouse while
+/// dragged, and a click on the bar outside the handle jumps to it. `Images/UI/Scrollbar` (or `Scrollbar2`) is the bar and
+/// `Images/UI/ScrollbarInner` the handle.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Scrollbar {
+    pub texture: Tex,
+    pub inner: Tex,
+    pub view_position: f32,
+    pub view_size: f32,
+    pub max_view_size: f32,
+    pub is_dragging: bool,
+    pub hovering_handle: bool,
+    pub drag_y_offset: f32,
+    pub auto_hide: bool,
+}
+
+impl Scrollbar {
+    /// `CanScroll`: the view is smaller than the whole.
+    pub fn can_scroll(&self) -> bool {
+        self.max_view_size != self.view_size
+    }
+
+    /// `ViewPosition` setter: clamped to 0..(max - view).
+    pub fn set_view_position(&mut self, value: f32) {
+        self.view_position = clamp(value, 0.0, self.max_view_size - self.view_size);
+    }
+
+    /// `SetView(viewSize, maxViewSize)`.
+    pub fn set_view(&mut self, view_size: f32, max_view_size: f32) {
+        let view_size = clamp(view_size, 0.0, max_view_size);
+        self.view_position = clamp(self.view_position, 0.0, max_view_size - view_size);
+        self.view_size = view_size;
+        self.max_view_size = max_view_size;
+    }
+
+    /// `GetHandleRectangle`: the handle, 20 wide, from the inner rectangle; both view sizes 0 are set to 1 first (as vanilla).
+    fn handle(&mut self, inner: CalculatedStyle) -> [i32; 4] {
+        if self.max_view_size == 0.0 && self.view_size == 0.0 {
+            self.view_size = 1.0;
+            self.max_view_size = 1.0;
+        }
+        [
+            inner.x as i32,
+            (inner.y + inner.height * (self.view_position / self.max_view_size)) as i32 - 3,
+            20,
+            (inner.height * (self.view_size / self.max_view_size)) as i32 + 7,
+        ]
+    }
+
+    /// `DrawBar`: the top cap, the middle and the bottom cap, as three draws of the texture's slices.
+    fn draw_bar(batch: &mut UiBatch, tex: Tex, d: [i32; 4], color: [u8; 4]) -> Result<(), UiError> {
+        let (x, y, w, h) = (d[0], d[1], d[2], d[3]);
+        let (tw, th) = (tex.size[0] as i32, tex.size[1] as i32);
+        batch.draw_rect(tex.id, tex.size, Some([0, 0, tw, 6]), [x, y - 6, w, 6], color)?;
+        batch.draw_rect(tex.id, tex.size, Some([0, 6, tw, 4]), [x, y, w, h], color)?;
+        batch.draw_rect(tex.id, tex.size, Some([0, th - 6, tw, 6]), [x, y + h, w, 6], color)
+    }
+
+    /// `DrawSelf`: a drag moves the view to the mouse, the handle's hover sound plays on entering it, then the bar and the handle
+    /// (the handle at full colour while dragged or hovered, 85 percent otherwise).
+    fn draw_self(&mut self, id: NodeId, tree: &mut ElementTree, mouse: [f32; 2], batch: &mut UiBatch) -> Result<(), UiError> {
+        if self.auto_hide && !self.can_scroll() {
+            return Ok(());
+        }
+        let dims = tree.dimensions(id);
+        let inner = tree.inner_dimensions(id);
+        if self.is_dragging {
+            let num = mouse[1] - inner.y - self.drag_y_offset;
+            self.view_position = clamp(num / inner.height * self.max_view_size, 0.0, self.max_view_size - self.view_size);
+        }
+        let handle = self.handle(inner);
+        let was = self.hovering_handle;
+        self.hovering_handle = rect_contains(handle, mouse[0] as i32, mouse[1] as i32);
+        if !was && self.hovering_handle {
+            tree.sounds.push(SOUND_UI_HOVER);
+        }
+        Self::draw_bar(batch, self.texture, dst_rect(dims), [255; 4])?;
+        let alpha = if self.is_dragging || self.hovering_handle { 1.0 } else { 0.85 };
+        Self::draw_bar(batch, self.inner, handle, color_mul([255; 4], alpha))
+    }
+}
+
+/// `Rectangle.Contains(x, y)`: the left and top edges included, the right and bottom excluded.
+fn rect_contains(r: [i32; 4], x: i32, y: i32) -> bool {
+    x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]
+}
+
+/// `new UIScrollbar(theme)`: width 20, top and bottom padding 5; the texture is the theme's.
+pub fn new_scrollbar(tree: &mut ElementTree, assets: &Assets, cyan: bool) -> NodeId {
+    let texture = if cyan { "Images/UI/Scrollbar2" } else { "Images/UI/Scrollbar" };
+    let s = Scrollbar {
+        texture: assets.get(texture),
+        inner: assets.get("Images/UI/ScrollbarInner"),
+        view_position: 0.0,
+        view_size: 1.0,
+        max_view_size: 20.0,
+        is_dragging: false,
+        hovering_handle: false,
+        drag_y_offset: 0.0,
+        auto_hide: false,
+    };
+    let id = new_widget(tree, "UIScrollbar", Widget::Scrollbar(s));
+    let e = tree.get_mut(id);
+    e.width = StyleDimension::new(20.0, 0.0);
+    e.max_width = StyleDimension::new(20.0, 0.0);
+    e.padding[1] = 5.0;
+    e.padding[3] = 5.0;
+    id
+}
+
+/// The scrollbar's mouse handlers after the base (`base.LeftMouseDown` first, bubbling to the parent). A press on the handle
+/// starts a drag; a press elsewhere on the bar jumps the view (with the handle centred). A release stops the drag.
+fn scrollbar_post(tree: &mut ElementTree, id: NodeId, kind: MouseKind, is_target: bool, mouse: [f32; 2]) {
+    let inner = tree.inner_dimensions(id);
+    let Widget::Scrollbar(s) = &mut tree.get_mut(id).widget else { return };
+    match kind {
+        MouseKind::LeftDown if is_target => {
+            let handle = s.handle(inner);
+            if rect_contains(handle, mouse[0] as i32, mouse[1] as i32) {
+                s.is_dragging = true;
+                s.drag_y_offset = mouse[1] - handle[1] as f32;
+            } else {
+                let num = mouse[1] - inner.y - (handle[3] >> 1) as f32;
+                s.view_position = clamp(num / inner.height * s.max_view_size, 0.0, s.max_view_size - s.view_size);
+            }
+        }
+        MouseKind::LeftUp => s.is_dragging = false,
         _ => {}
     }
 }
