@@ -401,7 +401,7 @@ pub fn draw_case(t: i32, a: i32, bobber: bool) -> Option<u32> {
     if (t == 384 || t == 386) {
         return None;
     }
-    if (t == 460 || t == 600) {
+    if t == 460 {
         return Some(32697);
     }
     // 32697: ported; its body always returns.
@@ -543,18 +543,12 @@ pub fn draw_case(t: i32, a: i32, bobber: bool) -> Option<u32> {
     None
 }
 
-/// The first unported per-type case of `Projectile.GetAlpha` (pristine Projectile.cs line): 3 of its 161 cases (the
+/// The first unported per-type case of `Projectile.GetAlpha` (pristine Projectile.cs line): 1 of its 161 cases (the
 /// rest are ported in `proj_draw::get_alpha`).
 #[allow(unused_variables)]
 pub fn alpha_case(t: i32, a: i32) -> Option<u32> {
     if (t == 351 || t == 350) {
         return Some(80800);
-    }
-    if t == 601 {
-        return Some(80889);
-    }
-    if t == 602 {
-        return Some(80893);
     }
     None
 }

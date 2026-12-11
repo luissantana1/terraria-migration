@@ -41,9 +41,9 @@ GENERIC_RANGES = [(30158, 30645)]
 # GetAlpha: its first aiStyle 1 test (the PhoenixQuivered / SeraphNecklaced features) is ported.
 ALPHA_GENERIC_RANGES = [(80624, 80631)]
 # Plan 69, 7d2b (2026-12-08): GetAlpha's per-type cases are ported (`proj_draw::get_alpha`) except these, which read
-# what the projectile draw input does not have: 80800 (350, 351: `WorldGen.SolidTile` at the centre tile), 80889 (601) and
-# 80893 (602): `PortalHelper.GetPortalColor` (`Main.netMode`: single-player and multiplayer colours differ).
-ALPHA_UNPORTED = {80800, 80889, 80893}
+# what the projectile draw input does not have: 80800 (350, 351: `WorldGen.SolidTile` at the centre tile). 80889 (601) and
+# 80893 (602), `PortalHelper.GetPortalColor`, are ported since 2026-12-11 (the client's `Main.netMode` branch).
+ALPHA_UNPORTED = {80800}
 # DrawProjDirect cases the port has (plan 69, 7d2b): 28590, the `DespawnItemIcon` block (`TryDespawningProjectile`: the
 # local player's hover and right-click despawn; it draws nothing, the draw goes on).
 # Plan 69, 7d3a: the final branch's cases of 31748-33039 (`proj_draw_cases_a`), all but 32223 (651: the local player's
@@ -109,15 +109,14 @@ DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C |
 DRAW_PORTED_TERMINAL_7D5A = {28578, 28782, 28787, 28573, 28584, 28430, 28434, 28602, 28792, 28825, 28849, 28854, 28859}
 DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TERMINAL_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_TERMINAL_7D5A | DRAW_PORTED_7D6
 # Types of a ported case that the port does not draw yet: they stay routed to the case's line. 32697 (the 439 group):
-# 460 draws projectile 461 inside its draw (`DrawProj(proj2.whoAmI)`), 600 reads `PortalHelper.GetPortalColor`
-# (`Main.netMode`).
+# 460 draws projectile 461 inside its draw (`DrawProj(proj2.whoAmI)`). 600 (the portal glow) is drawn since 2026-12-11.
 # 33808 (7d3b): 535 draws the owner's projectiles 536 inside its draw, 644 reads projectile 643 by `ProjectileKey` (the
 # projectile list is not in the draw input), 764/856/857 call `DrawProjWithStarryTrail` (7d6), 908 draws the owner's
 # `PlayerTitaniumStormBuff` render target.
 # 34903 (7d3c): 1093, 1112, 1118 draw `Utils.DrawNotificationIcon` (a `SpriteBatch.Draw` in Utils.cs the probe does not
 # record; `Main.LocalPlayer.gravDir`).
 # 30699 (7d4): 1049 calls `DrawProjWithStarryTrail` (7d6); 933 and 1100 are ported (7g4 s4).
-DRAW_PORTED_EXCEPT = {32697: [460, 600], 33808: [535, 644, 908], 34903: [1093, 1112, 1118],
+DRAW_PORTED_EXCEPT = {32697: [460], 33808: [535, 644, 908], 34903: [1093, 1112, 1118],
                       # 29591: 383 until its draw-written `localAI[1..2]` got the client's copy (user decision 2026-12-08).
                       # 28456 (7d5a): the six yoyos 541, 545, 546, 551, 560, 564 were routed here until the user decided
                       # (2026-12-08) that the comparer ignores the scale of a zero-extent source rectangle (their last link

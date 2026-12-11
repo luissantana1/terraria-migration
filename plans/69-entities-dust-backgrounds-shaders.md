@@ -9287,3 +9287,16 @@ No VALIDATION_RULES row: the table asks none for 974.
   owner's `miscCounter` for `DrawWhip_RainbowWhip`). The local slot's row therefore carries the exact value every tick. The
   decided client-kept copy follows the drawn frames instead. Keep the copy (as decided), or read the snapshot's value?
 - Not done in this item: the local slot is 0 (`NativeWorld::my_player` default); the sweep's miscCounter is 0.
+
+**3. Portal colours of 600, 601, 602: DONE (formula); the sweep shows the decided difference.** `portal_colour(player, portal)`
+(`proj_draw.rs`) is `PortalHelper.GetPortalColor` for `Main.netMode` != 0 (the native client's branch): the hue `(0.5 + player *
+0.16 + portal * 0.08) % 1`, alpha 66. 600 (32697's group, `proj_draw_cases_a.rs`): glow 173 at alpha 70, with `ai[1]`; 601 and 602
+are GetAlpha's cases (`get_alpha_with_alpha`: 601 `ai[0]`, 602 `ai[1]` at alpha 227); the generator's `ALPHA_UNPORTED` is {80800}
+and `DRAW_PORTED_EXCEPT` for 32697 is {460}. Test `portal_colour_is_the_client_hue`.
+- Sweep `V1=h3 V2=h4 proj-check.sh l2e`: **PASS 1111**, **DRAW 3** (600, 601, 602, each "color" only: 4, 32, 12 mismatches).
+  The probe runs at `netMode` 0 (`csharp/spike/headless/DrawRecordProbe.cs` sets it 0), so vanilla's records show the
+  single-player colours (601 `s0`: `[119, 85, 0, 30]`). The DRAW is the decided difference, not a port error; a netMode-2-style
+  probe run (new letters) would be the only way to check the multiplayer colours against vanilla's own draw. Not done.
+- Not changed: `TileLightScanner` (Graphics/Light, portal light colours at `Main.myPlayer`) still has no port; the light of a
+  portal is in plan 68's light engine.
+- VALIDATION_RULES row: 2026-12-11 (portal colours).

@@ -819,12 +819,13 @@ fn draw_inner(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> Option<bool> {
         put(out, tex, src, add(sub(center(p), p.screen), gfx), get_alpha(p, pc), p.rotation, [tw as f32 / 2f32, num278 as f32 / 2f32], [p.scale, p.scale], dir);
         return Some(true);
     }
-    // 32697-32817, but 460 (draws projectile 461 inside) and 600 (the portal colour reads `Main.netMode`): routed away.
-    if matches!(t, 439 | 615 | 630 | 633 | 705 | 714) {
+    // 32697-32817, but 460 (draws projectile 461 inside): routed away. 600 (the portal colour) since 2026-12-11.
+    if matches!(t, 439 | 600 | 615 | 630 | 633 | 705 | 714) {
         let player = &p.owner;
         let mut dir = dir;
         let glow = match t {
             439 => Some(need!("Images/Glow_35")),
+            600 => Some(need!("Images/Glow_173")),
             615 => Some(need!("Images/Glow_192")),
             630 => Some(need!("Images/Glow_200")),
             _ => None,
@@ -884,6 +885,11 @@ fn draw_inner(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> Option<bool> {
         put(out, value69.0, src, vector62, get_alpha(p, pc), p.rotation, origin, [p.scale, p.scale], dir);
         if t == 439 {
             put(out, glow.unwrap().0, src, vector62, cmul([255, 255, 255, 0], num280), p.rotation, origin, [p.scale, p.scale], dir);
+        } else if t == 600 {
+            // Main.cs 32789: the glow mask 173 in `GetPortalColor(owner, ai[1])` with alpha 70 (no stealth scale).
+            let mut portal = crate::proj_draw::portal_colour(p.owner.index, p.ai[1] as i32);
+            portal[3] = 70;
+            put(out, glow.unwrap().0, src, vector62, portal, p.rotation, origin, [p.scale, p.scale], dir);
         } else if t == 714 {
             y16 = num279 * p.frame;
             let mut color76 = hsl_to_rgb(p.ai[0] / 90f32 % 1f32, 1f32, 0.5f32);

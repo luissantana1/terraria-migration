@@ -25,7 +25,7 @@ use std::cell::RefCell;
 
 use trs_world::rng::UnifiedRandom;
 
-use crate::npc_draw::{clerp, cmul, wrapped_lerp, Rgba};
+use crate::npc_draw::{clerp, cmul, hsl_to_rgb, wrapped_lerp, Rgba};
 use crate::proj_draw_tables::{alpha_case, draw_case, is_a_phaseblade};
 
 /// One entry of a projectile's trail (snapshot version 10, the trail side table): `oldPos[k]`, `oldRot[k]`,
@@ -328,6 +328,18 @@ pub const NO_ENV: ProjEnv<'static> = ProjEnv {
     local_misc_counter: 0,
 };
 
+/// `PortalHelper.GetPortalColor(player, portal)` (PortalHelper.cs 380-394) for a client, the branch of `Main.netMode` other
+/// than 0 (the native client is always a client; the user's decision of 2026-12-11, L2 item 3): the hue
+/// `(0.5 + player * 0.16 + portal * 0.08) % 1` at saturation 1 and lightness 0.5, alpha 66. Single player (`netMode` 0) has
+/// fixed colours; that difference is the engine design (`VALIDATION_RULES.md`), not ported.
+pub(crate) fn portal_colour(player: i32, portal: i32) -> Rgba {
+    let num = 0.08f32;
+    let h = (0.5f32 + player as f32 * (num * 2f32) + portal as f32 * num) % 1f32;
+    let mut c = hsl_to_rgb(h, 1f32, 0.5f32);
+    c[3] = 66;
+    c
+}
+
 /// The first per-type case the projectile can take, or [`Route::Generic`].
 pub fn route(p: &ProjDraw) -> Route {
     if let Some(l) = draw_case(p.proj_type, p.ai_style, p.bobber) {
@@ -576,9 +588,15 @@ pub fn get_alpha_with_alpha(p: &ProjDraw, mut new_color: Rgba) -> (Rgba, i32) {
         if t == 554 {
             return (ci(200, 200, 200, 200), alpha);
         }
-        if t == 601 || t == 602 {
-            // Not ported (`PortalHelper.GetPortalColor` reads `Main.netMode`): `route` sends these types away.
-            return (new_color, alpha);
+        if t == 601 {
+            // Projectile.cs 80889: `PortalHelper.GetPortalColor(owner, ai[0])`, alpha 66 (the client's branch of it).
+            return (portal_colour(p.owner.index, p.ai[0] as i32), alpha);
+        }
+        if t == 602 {
+            // Projectile.cs 80893: `GetPortalColor(owner, ai[1])` with alpha 227.
+            let mut portal = portal_colour(p.owner.index, p.ai[1] as i32);
+            portal[3] = 227;
+            return (portal, alpha);
         }
         if t == 585 {
             let a1 = new_color[3];
@@ -1337,7 +1355,22 @@ mod tests {
         assert!(!out[0].flip_x);
     }
 
-    /// 7d2b: the `GetAlpha` cases route through the generic path; only 350/351, 601 and 602 stay away.
+    /// 7d2b: the `GetAlpha` cases route through the generic path; only 350/351 stay away (601 and 602 since 2026-12-11).
+    /// `PortalHelper.GetPortalColor` (client branch): hue `(0.5 + player * 0.16 + portal * 0.08) % 1`, alpha 66; 602 at 227.
+    #[test]
+    fn portal_colour_is_the_client_hue() {
+        let hue = |h: f32| {
+            let mut c = hsl_to_rgb(h, 1f32, 0.5f32);
+            c[3] = 66;
+            c
+        };
+        assert_eq!(portal_colour(0, 0), hue(0.5));
+        assert_eq!(portal_colour(0, 1), hue(0.58));
+        assert_eq!(portal_colour(2, 1), hue((0.5f32 + 2f32 * 0.16 + 0.08) % 1f32));
+        let p = ProjDraw { ai_style: 0, ai: [0.0, 1.0, 0.0], ..base(602) };
+        assert_eq!(get_alpha(&p, [0, 0, 0, 255])[3], 227);
+    }
+
     #[test]
     fn get_alpha_cases_are_ported() {
         assert_eq!(route(&ProjDraw { ai_style: 42, ..base(226) }), Route::Generic);
@@ -1364,7 +1397,8 @@ mod tests {
         assert_eq!(route(&ProjDraw { ai_style: 5, ..base(12) }), Route::Generic);
         assert_eq!(route(&base(439)), Route::Generic);
         assert_eq!(route(&base(460)), Route::Case(32697));
-        assert_eq!(route(&base(600)), Route::Case(32697));
+        // 600 is drawn since 2026-12-11 (the portal glow in the client's colour).
+        assert_eq!(route(&base(600)), Route::Generic);
         assert_eq!(route(&base(651)), Route::Case(32223));
         assert_eq!(route(&base(632)), Route::Case(32928));
         assert_eq!(route(&base(642)), Route::Case(32957));
