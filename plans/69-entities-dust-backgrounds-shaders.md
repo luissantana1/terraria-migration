@@ -9312,3 +9312,9 @@ Not done: the 445 draw (Main.cs 34817-34899, `proj_draw_cases_c.rs` `Err(34817)`
 (`Images/Item_N` from `held_type`'s slot, not the selected slot), `GlowMask[39]` and `[40]`, and the two magic-pixel chains. The
 sweep cannot check the scale: the probe does not print the owner's held item scale, so a PASS would need a probe change and new
 vanilla runs. The 445 route (NO_PORT_PATH) is unchanged. No VALIDATION_RULES row (the table asks none).
+
+**6. Disco dye on the client's disco colour: DONE (the decided stand-in; rules row only).** The client's disco value is
+`WorldView.env.anim.disco` (`trs_world/src/draw/tile_data.rs`, `[255, 0, 0]`, vanilla's start, no clock). Dye 1985 (hair,
+`hair_dye.rs`) reads it through `HairWorld.disco` (`main.rs`), and so do 1089's trail, string dye 27 and the walls' disco. The
+decision adds no clock, so nothing changed in code: this item records the rule row (2026-12-11, disco colour). The existing
+player gates (7e8s4a, 7g3j5a, with dyes) cover 1985 at that colour.
