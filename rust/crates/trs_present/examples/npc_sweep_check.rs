@@ -199,7 +199,7 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
         }).collect();
         let named = |name: &str| -> Option<(TextureId, (i32, i32))> { Some((other_id(name), *sizes.get(name)?)) };
         let light = n.light;
-        let state = "0mlwab".find(label.chars().last().unwrap()).unwrap() as i32;
+        let state = "0mlwabs".find(label.chars().last().unwrap()).unwrap() as i32;
         let rand = std::cell::RefCell::new(UnifiedRandom::new(20261207 + npc_type * 8 + state));
         let ctx = trs_present::npc_draw_boss::BossCtx {
             trail: &trail,
@@ -218,14 +218,15 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             mouse_text_color: world.mouse_text_color,
             good_world: world.good_world,
             frame_counter: kv.get("frameCounter").map_or(0.0, |v| v.parse().unwrap()),
-            // The probe seeds `Main.rand` with `20261207 + type * 8 + state` before each draw (the states `0mlwab` in order):
+            // The probe seeds `Main.rand` with `20261207 + type * 8 + state` before each draw (the states `0mlwabs` in order):
             // the face copies of 325/327 draw from the same stream.
             rand: &rand,
             // The probe's `Main.TileFrameSeed` for this draw state (696).
             tile_frame_seed: kv.get("tileFrameSeed").map_or(0, |v| v.parse().unwrap()),
             // 594: the probe's `Main.npc[(int)ai[3]]` is no active type 1 at `ai[0] == -999` (no slave slime).
             slave: None,
-            dont_take_damage_from_hostiles: false,
+            // 548's squash (plan 69, L4 part 2): the probe's `dontTakeDamageFromHostiles` (the draw-state line; 0 on every other state).
+            dont_take_damage_from_hostiles: kv.get("dontTakeDamageFromHostiles").is_some_and(|v| *v == "1"),
             // The probe's world is in the day (`Main.dayTime`): the Empress is enraged.
             empress_enraged: true,
         };

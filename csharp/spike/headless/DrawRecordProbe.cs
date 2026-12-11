@@ -1033,9 +1033,11 @@ internal sealed class DrawProbeGame : Main
 			// facing right while `wet` (626, 627 and 692 read it in the draw), and two AI draw states: `fa` (the middle frame,
 			// left, ai[] = 2, 30, 30, 0, localAI[0] = 30, localAI[3] = 30) and `fb` (the last frame, right, ai[] = 1, 10, 0, 0,
 			// localAI[0] = 90, localAI[3] = 120). The compare notes the AI draw states' mismatches without a status.
-			for (int v = 0; v < 6; v++)
+			// Plan 69, L4 part 2 (new run letters): 548 has a seventh state, `fs`: frame 0 facing right with `dontTakeDamageFromHostiles`
+			// set (the squash of its flare, NPC.cs 6291). Every other type keeps the six states.
+			for (int v = 0; v < (t == 548 ? 7 : 6); v++)
 			{
-				string label = t + "f" + "0mlwab"[v];
+				string label = t + "f" + "0mlwabs"[v];
 				NPC s = new NPC();
 				try
 				{
@@ -1044,8 +1046,9 @@ internal sealed class DrawProbeGame : Main
 					s.whoAmI = t;
 					s.active = true;
 					s.position = pos;
-					int k = v == 0 || v == 3 ? 0 : (v == 1 || v == 4 ? frames / 2 : frames - 1);
+					int k = v == 0 || v == 3 || v == 6 ? 0 : (v == 1 || v == 4 ? frames / 2 : frames - 1);
 					s.wet = v == 3;
+					if (v == 6) s.dontTakeDamageFromHostiles = true;
 					if (v == 4) { s.ai[0] = 2f; s.ai[1] = 30f; s.ai[2] = 30f; s.localAI[0] = 30f; s.localAI[3] = 30f; }
 					if (v == 5) { s.ai[0] = 1f; s.ai[1] = 10f; s.localAI[0] = 90f; s.localAI[3] = 120f; }
 					s.frame.Y = k * s.frame.Height;
@@ -1089,6 +1092,7 @@ internal sealed class DrawProbeGame : Main
 						+ " ai2=" + s.ai[2].ToString("R", ic) + " ai3=" + s.ai[3].ToString("R", ic) + " localAI0=" + s.localAI[0].ToString("R", ic)
 						+ " localAI1=" + s.localAI[1].ToString("R", ic) + " localAI2=" + s.localAI[2].ToString("R", ic)
 						+ " whoAmI=" + s.whoAmI + " tileFrameSeed=" + Main.TileFrameSeed
+						+ " dontTakeDamageFromHostiles=" + (s.dontTakeDamageFromHostiles ? 1 : 0)
 						+ " tnvi=" + s.townNpcVariationIndex + " alt=" + s.altTexture
 						+ " townNPC=" + (s.townNPC ? 1 : 0) + " townSlime=" + (NPCID.Sets.IsTownSlime[t] ? 1 : 0)
 						+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic) + " gt=" + Main.GlobalTimeWrappedHourly.ToString("R", ic)

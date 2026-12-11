@@ -840,8 +840,8 @@ impl Npcs {
                         rand: &self.draw_rand,
                         tile_frame_seed: self.tile_frame_seed.seed,
                         slave: slave.as_ref(),
-                        // 548's flare squash: the snapshot row does not carry `dontTakeDamageFromHostiles` (plan 69, 7g5 status: listed gap).
-                        dont_take_damage_from_hostiles: false,
+                        // 548's flare squash: the snapshot row's `dontTakeDamageFromHostiles` (snapshot v38, plan 69 L4 part 2).
+                        dont_take_damage_from_hostiles: r.snap.dont_take_damage_from_hostiles != 0,
                         // `NPC.ShouldEmpressBeEnraged()`: `Main.dayTime` outside the remix rule (the remix NPC scan is not fed).
                         empress_enraged: self.snap_world.is_some_and(|w| w.day_time != 0),
                     };
