@@ -8884,6 +8884,73 @@ so each carries a snapshot bump (a user decision: see below).
   (`/tmp/claude-1000/-home-luis-games-Terraria-port-decomp/24f582b5-b6c3-4f5a-9246-465a90b5d31b/scratchpad/`).
 
 
+## 7g6 slices (2026-12-11): per-frame lights, in slices (task L1)
+
+Brief (user, 2026-12-11): the 462 `Lighting.AddLight` sites of pristine reach the client's light map, as vanilla's
+frame does. Decided (user, 2026-12-11, "User decisions"): the sim records each light; the snapshot carries a light list
+(bump approved once, for this list only); the client adds the list to the light map; `IsPlayerSafe` is read on the
+client and fed to the sim as an input (a client-decided value, rules row). The tile-line callbacks and `AI_067`'s read
+are checked and reported (ported only if they feed positions or damage).
+
+Vanilla's semantics, measured (`LightingEngine.cs` 51-62, 208-234): `AddLight` appends to `_perFrameLights`; each blur
+applies the list of the last game update (the current list if the game updated since the last swap, otherwise the old
+list) and keeps it until the next update. The port's `Engine::blur_and_present_with` clears the list after each blur,
+and the client adds lights only on simulation ticks. At a frame rate above 60 the lights would vanish on the frames
+with no tick. s4 keeps the last update's list until the next update, as vanilla does.
+
+| slice | what | files | gate | status |
+|---|---|---|---|---|
+| **s1** measure and classification | `tools/gen-light-census.py` (the 462 sites by file, group, class; `--tsv` one row per site); the forwarding audit: every (a) site maps to a client path; (b) and (c) mapped to their port counterpart by name | `tools/gen-light-census.py`, plan 69 | the census prints 462 / (a) 103, (b) 19, (c) 340 and no site without an enclosing method | done, with one open audit item (dust 94 vanilla lines vs 76 port call lines; s2 closes it), see "7g6 s1 status" | 
+| **s2** sim-side light recorder | the Rust sim records each `AddLight` call per tick (tile x, y, r, g, b) in the native modules; the vanilla recorder logs every `AddLight` call per probe state (rewriter, new run letters); `light_compare` on the recorded sources | `rust/crates/terraria_rs/src/sim/`, `tools/rewriter`, `csharp/spike/headless/DrawRecordProbe.cs`, `DrawRecorder.cs`, `rust/crates/trs_world/examples/light_compare.rs` | the AddLight list per matched state recorded from vanilla and compared, each pair cmp-equal; 0 differences beyond float noise | pending |
+| **s3** snapshot light list | the approved bump (one): per light x, y, r, g, b (floats), with a count per row, in `SimHost.cs` (NativePlayerSnap-style row layout) and `snapshot.rs`; any other field is a stop and a question | `csharp/common/PortDiag/SimHost.cs` (via rewriter only), `rust/crates/terraria_rs/src/sim/snapshot.rs` | `cargo build --release -p terraria_rs`; `tools/build-server.sh`; `SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base <out> 600` layout ok, 0 mismatches | pending |
+| **s4** the client adds the list | the client reads the light rows of the held snapshot and adds them to the engine each frame, keeping the last update's list until the next update (vanilla's `_oldPerFrameLights`) | `rust/crates/trs_client/src/main.rs`, `effects.rs`, `trs_world/src/light/engine.rs` | `light_compare` with the recorded sources: 0 differences; flag-off `world_snapshot` byte-identical to `reports/tmp-7c/ws/base.png` | pending |
+| **s5** client-computable lights | (b): tree tops (`TileDrawing.DrawTrees`, 6) and waterfalls (`WaterfallManager.DrawWaterfall` 2 and `AddLight` 11, 13 in all): the port has neither draw (plan 67 open item), so the light is computed from the grid and the clock in the presentation layer, without the draw | `rust/crates/trs_present/` (new light module), `trs_client` | s2's compare on the states that hit these sites: 0 differences; the flag-off snapshot identical | pending |
+| **s6** `IsPlayerSafe` and the read-backs | `DontStarveDarknessDamageDealer.IsPlayerSafe` read on the client from the engine's light at the player's centre, fed to the sim as a `PlayerInput` (a client-decided value; a `VALIDATION_RULES.md` row); the NPC and projectile AI sites (80 + 102) wired through the recorder | `terraria_rs/src/player/u1_body_a.rs` (CALL 178/179), `sim/input.rs`, `VALIDATION_RULES.md` | s2's compare per matched state; NPC 693 and projectile 1107 PASS unchanged | pending |
+| **s7** the tile-line callbacks and `AI_067`, `MoonlordDeathDrama` | checked: whether the light read at `Projectile.AI_067_FreakingPirates` (50430) or the tile-line callbacks (5) feed a position or damage; port only if they do, and report here either way | plan 69 | a written finding, with the call paths | pending |
+| **s8** close-out | `7g6 status`, `Handoff (after 7g6)`, the 7g table row, the gates on the final tree | plan 69 | the gates printed in the report | pending |
+
+Order: s1, s2, s3, s4, s5, s6, s7, s8. s2 must pass before any slice claims a light match. The gates that must not
+drop, on every commit that touches the sim, the client or the snapshot: NPC 693 (`V1=g6n1 V2=g6n2
+reports/tmp-7c/bin/check.sh <label>`), projectile 1107 (`V1=h3 V2=h4 reports/tmp-7c/bin/proj-check.sh <label>`), the
+player baselines 7e8s4a and 7g3j5a (`player_drawset_check`), BG draw 360/360 and port 600/600, the flag-off world
+snapshot, and the cargo tests (see the 7g5 final status for the command).
+
+### 7g6 s1 status (2026-12-11): the census tool, the counterparts, one open audit item
+
+- **Tool:** `tools/gen-light-census.py` (read only on `pristine/Terraria`; `--tsv OUT` writes one row per site). Output:
+  462 source sites (the declarations and forwarding calls in `Lighting`, `LightingEngine`, `ILightingEngine` and
+  `LegacyLighting` excluded; 477 `AddLight(` lines in all); class (a) 103, (b) 19, (c) 340; every site has an enclosing
+  method.
+- **By group (sites):** projectile AI and helpers 105 (c); dust update 94 (a); NPC AI and helpers 80 (c); world items
+  `UpdateItem_VisualEffects` 68 and `UpdateShimmer` 1 (c); player 46 (c: held item 22, `Update` 6, `ApplyEquipFunctional`
+  6, `UpdateBuffs` 4, armour lights 3, use visuals 2, wing 1, frame 1, dash 1); waterfalls 13 (b: `DrawWaterfall` 2, the
+  `AddLight` helper 11); tree tops 6 (b, `DrawTrees`); projectile draw 5 (a, `DrawProjDirect`); mounts 14 (c); leashed
+  critters 9 (c); tile-line callbacks 5 (c); particle spawns 4 and particle renderers 3 (c); helpers 2 (c); armour set 1
+  (c); gore 4 (a: `Gore.Update` 3, `UpdateLightningBunnySparks` 1).
+- **Counterparts (a), by path:** the dust sites run through `trs_present/src/dust.rs` (`DustWorld::add_light`, the
+  `NativeWorld` in `trs_client/src/native_world.rs`) into `effects.rs` `forward_lights` at each tick; gore through
+  `trs_present/src/gore.rs` (656 for `UpdateLightningBunnySparks`, 924 and 1066 for `Gore.Update`; the vanilla pair
+  1149/1153 is one port call per branch); draw-time projectile lights through `projectiles.rs` `take_lights` into
+  `main.rs` (about line 311) and `engine.add_light`.
+- **Counterparts (b), none:** the port draws neither tree tops nor waterfalls (`trs_world/src/draw/tiles.rs` lines 5-6
+  and 480: tree tops are not drawn; `draw/liquid.rs` 137: the waterfall list is not built, so `CheckForWaterfall` is
+  always false). Both are open items of plan 67, so s5 must compute the light without the draw, from the grid and the
+  clock, and say so.
+- **Counterparts (c), none forwarded:** the sim records most as presentation ids (`item/world.rs` `ShimmerLight`,
+  `player.rs` `PLAYER_CALL_UPDATE_ARMOR_LIGHTS` 102, `PLAYER_CALL_ADD_LIGHT` 596, the mount ids `MOUNT_FX_*`, the NPC
+  `P_*` light ids in `npc/ai_*.rs`, e.g. `ai_001.rs` 22-35 and `ai_077.rs` `light(v)`); the client forwards none of them,
+  and the snapshot has no light list.
+- **Vanilla semantics that s4 must match** (`LightingEngine.cs` 51-62, 208-234): an update's list stays applied on every
+  blur until the next update (`_oldPerFrameLights`); the port clears its list after each blur (`engine.rs`
+  `apply_per_frame_lights`), and the client adds lights only on simulation ticks. At more than 60 fps this loses lights
+  on the frames with no tick.
+- **Open audit item (not closed by s1):** vanilla's `Dust.cs` has 94 `AddLight` lines; the port's `dust.rs` has 76
+  production call lines (`world.add_light` 6, `add_light_at` 69, `add_light_torch` 1; `fn` declarations and tests
+  excluded). A line-level match is not possible from the source text (the port names its values differently, and
+  one port call can cover a vanilla pattern repeated in several blocks), and the dust fixture (`DUST_DUMP`,
+  `DrawRecordProbe.cs` `ProbeDust`) records no light calls. The gap is therefore unresolved. s2's recorder is the gate
+  that settles it: the vanilla list per tick is compared with the port's, site by site.
+
 ## 7g7 status (close-out of step 7) (2026-12-10)
 
 Documentation and verification only; no porting. Gates rerun on the tree at 1d2e74e (`reports/tmp-7c/bin/gate-7g7.sh`,
