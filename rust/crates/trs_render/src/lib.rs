@@ -87,8 +87,9 @@ pub enum SpriteSampler {
     Anisotropic,
 }
 
-/// `MaxAnisotropy` of vanilla's `SamplerState.AnisotropicClamp` (FNA), the value the Vulkan sampler asks for (clamped to the device).
-pub const ANISOTROPIC_CLAMP_MAX_ANISOTROPY: f32 = 16.0;
+/// `MaxAnisotropy` of vanilla's `SamplerState.AnisotropicClamp` (FNA 4: read from the vanilla probe, `[ui-widget] sampler
+/// AnisotropicClamp max-anisotropy 4`). The Vulkan sampler asks for it, clamped to the device's limit.
+pub const ANISOTROPIC_CLAMP_MAX_ANISOTROPY: f32 = 4.0;
 
 /// One dye pass's constant registers: 16 float4s (`c0`-`c15`).
 pub type DyeBlock = [[f32; 4]; 16];
