@@ -4437,9 +4437,33 @@ internal sealed class DrawProbeGame : Main
 	{
 		// Vanilla swallows the draw exceptions of the layers (ignoreErrors, true by default); the probe rethrows them so the report sees them.
 		ignoreErrors = false;
+		// Plan 70 (8a, the HUD fixture): the managers that Main.Initialize creates before the texture load (host Main.cs 6590-6700:
+		// waterfall, sitting and sleeping, game tips, resource sets, minimap) and the achievement manager and advisor that
+		// LoadContent creates (Main.cs 10805). Probe-only setup: the same constructors, no vanilla code changed. Then
+		// PlayerInput.Initialize (the default keybinding profiles, PlayerInput.cs 725).
+		if (waterfallManager == null) waterfallManager = new WaterfallManager();
+		sittingManager = new AnchoredEntitiesCollection();
+		sleepingManager = new AnchoredEntitiesCollection();
+		gameTips = new GameTipsDisplay(new GameTipsProvider());
+		ResourceSetsManager = new PlayerResourceSetsManager();
+		MinimapFrameManagerInstance = new MinimapFrameManager();
+		typeof(Main).GetField("_achievements", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(this, new Terraria.Achievements.AchievementManager());
+		typeof(Main).GetField("_achievementAdvisor", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(this, new Terraria.UI.AchievementAdvisor());
+		// The entity arrays (dust, items, NPCs, players, projectiles, gores, clouds, combat and popup texts): vanilla's
+		// Initialize_Entities (Main.cs 6880s in host/Terraria/Main.cs, called from Initialize_AlmostEverything), by reflection.
+		typeof(Main).GetMethod("Initialize_Entities", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(this, null);
+		// The legacy text tables (Lang.inter, misc, menu, ...): vanilla's Lang.InitializeLegacyLocalization, which Program.cs (228)
+		// calls at launch. The hotbar reads Lang.inter[37] and the mouse text reads Lang.misc.
+		Lang.InitializeLegacyLocalization();
+		// ContentSamples.Initialize is not called: its Item.SetDefaults reads the item tables that Initialize_Items (after the textures)
+		// fills, and it throws NRE here. The HUD does not read it.
+		Terraria.GameInput.PlayerInput.Initialize();
+		// Screen size: vanilla's default (Main.cs 1728), fixed for the run.
+		screenWidth = 1152;
+		screenHeight = 864;
 		// The interface textures: vanilla's LoadTextures (the mode the NPC sweep uses). It may stop at its managers; the stop is printed.
 		try { typeof(AssetInitializer).GetMethod("LoadTextures", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 }); Console.WriteLine("[ui-record] LoadTextures done"); }
-		catch (TargetInvocationException tie) { Console.WriteLine("[ui-record] LoadTextures stopped: " + (tie.InnerException ?? tie).GetType().Name); }
+		catch (TargetInvocationException tie) { var e = tie.InnerException ?? tie; Console.WriteLine("[ui-record] LoadTextures stopped: " + e.GetType().Name + " " + (e.StackTrace ?? "").Split('\n').FirstOrDefault(l => l.Contains(" at "))?.Trim()); }
 		gameMenu = false;
 		myPlayer = 0;
 		player[0] = new Player();
@@ -4448,6 +4472,8 @@ internal sealed class DrawProbeGame : Main
 		player[0].statLifeMax = 100;
 		player[0].inventory[0].SetDefaults(Terraria.ID.ItemID.CopperShortsword);
 		player[0].inventory[1].SetDefaults(Terraria.ID.ItemID.CopperPickaxe);
+		// Item textures load on demand in vanilla (Main.LoadItem): ItemSlot.Draw reads TextureAssets.Item[type] for each slot.
+		foreach (Item fixtureItem in player[0].inventory) if (fixtureItem.type > 0) LoadItem(fixtureItem.type);
 		typeof(Main).GetMethod("SetupDrawInterfaceLayers", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(this, null);
 		var layers = (System.Collections.IList)typeof(Main).GetField("_gameInterfaceLayers", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(this);
 		int ok = 0, threw = 0;
