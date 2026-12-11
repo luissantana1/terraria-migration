@@ -9247,12 +9247,12 @@ Answered by the user in one pass; each item's work records its row in `VALIDATIO
 | 7g6 entity lights (NPC, projectile, item, player) | The sim records each light; the snapshot carries a light list; the client adds it to the light map. The snapshot bump for the light list is approved with this answer. |
 | 7g6 `IsPlayerSafe` (darkness damage) | Read the light on the client, as vanilla's multiplayer does; the result reaches the sim as input. A client-decided value (rules row). |
 | 7g6 tile-line callbacks and `AI_067`'s light read | Not a user question: the slice checks whether they feed positions or damage and reports. |
-| 7g4 `gravDir` view and cull | The client reads its local player's `gravDir` from the snapshot and flips view and cull as vanilla does. |
+| 7g4 `gravDir` view and cull | The client reads its local player's `gravDir` from the snapshot and flips view and cull as vanilla does. **L3 part E (2026-12-11): implemented, GPU-checked; the on-screen check is on the quiet-machine list.** |
 | 7g4 `SmoothedMushroomLightInfluence` (real `HorizonClouds`) | Client-kept and smoothed as vanilla does, from the local player's mushroom zone (a new client-kept value, approved; rules row). |
-| 7d Q1, 974 | Add the subtractive (`ReverseSubtract`) blend to `trs_render::Blend` and a pipeline in `trs_render_vk`. |
+| 7d Q1, 974 | Add the subtractive (`ReverseSubtract`) blend to `trs_render::Blend` and a pipeline in `trs_render_vk`. **L3 part C: 974 drawn (PASS).** |
 | 7d Q2/Q3, 23 and 1025/1101/1102 | Client-kept copies (23's `localAI[1..2]`, the local player's `miscCounter`), as 383's (rules rows). **Replaced by the user, 2026-12-11 (L3 part A):** the local player's `miscCounter` is the snapshot's `PlayerSnap::misc_counter` of the local slot, exact since snapshot v11, so the client-kept copy and its rules row are gone. Reason: the L2 question (the copy followed drawn frames; the snapshot carries the vanilla value every tick). 23's `localAI[1..2]` stays client-kept. |
 | 7d Q4, 600-602 portal colour | Vanilla's multiplayer colours (the native client is always a client); single player differs by engine design (rules row). |
-| 7d 445 and 651 | 445: the owner's held-item scale as a snapshot field (bump approved with this answer). 651: the wire tool mode is client UI state, from step 8's UI. |
+| 7d 445 and 651 | 445: the owner's held-item scale as a snapshot field (bump approved with this answer). 651: the wire tool mode is client UI state, from step 8's UI. **L3 part D: 445 drawn (PASS); its scale is 1 in every sweep state (see part D); 651 not done (step 8).** |
 | 7g3 coin dye 1980 | Zero-coins stand-in until 8d1 puts the inventory in the snapshot, then the real count. |
 | 7g3 disco dye 1985 | The client's existing disco colour, no new clock (rules row). |
 | Listed stand-ins (dust `Apply(null)` uniforms, 1123's colour) and sampler 1 | Accepted as listed, revisited in the parity phase; sampler 1 is settled. |
@@ -9340,6 +9340,46 @@ Run after the user's answers "Yes to both" and "finish the rest of L2" (the six-
   tests pass on the device. Flag-off `world_snapshot` (gravDir 1): `cmp: identical` with `reports/tmp-7c/ws/base.png`.
 - **Not done here (quiet-machine list):** the on-screen check of a flipped world (a player with gravDir -1 in a dumped snapshot): the
   view, the cull of the strips, and the HUD staying upright. Plan 69's quiet-machine list carries it.
+
+## L3 status (2026-12-11, final): the six parts of the run
+
+Run by the user's "Yes to both" and "finish the rest of L2" (A to F). Commits on master, from `ecb9e93`: `26e597a` (A), `b0cce2c` (B),
+`5d4b350` (C), `800f807` and `51e5517` (D), `626957e` (E), and this F commit.
+
+| Part | Status | Check (lines, from the final run) |
+|---|---|---|
+| A. local `miscCounter` from the snapshot (`PlayerSnap::misc_counter`) | DONE | sweep `V1=h5 V2=h6`: 1025, 1101, 1102 PASS with the probe's `localMisc` (0 or 123) |
+| B. portals 600-602 in the multiplayer branch | DONE (probe mode; default probe unchanged) | `PROJ_PORTAL_NETMODE=1` h7/h8 and h13/h14: 600, 601, 602 PASS (were DRAW 3 at netMode 0) |
+| C. item 974 (`DrawProj_LightsBane`) with the `ReverseSubtract` batch | DONE | 974 PASS; blend ids `multiply`/`additive` compared |
+| D. item 445 held-item draw (snapshot v37 field; no new bump) | DONE, scale checked at 1 | 445 PASS (generic); probe owner holds the Laser Drill (2798) for 445 states |
+| E. `gravDir` view flip and cull | IMPLEMENTED; on-screen check on the quiet-machine list | `view_flip_gpu` 2 tests PASS (mirror exact, cull keeps front faces); flag-off `world_snapshot` identical |
+| F. this status, the decisions rows, the handoff | DONE | — |
+
+**Gates (final run, after part E):**
+- NPC `V1=g6n1 V2=g6n2 check.sh l3f`: `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0; DRAW 0; FRAME 0; UNSTABLE 0`.
+- Projectile, the canonical `V1=h3 V2=h4 proj-check.sh l3f`: `types 1136; PASS 1113; NO_PORT_PATH 20; THROWS 3; DRAW 3 (600-602 at the netMode 0 probe, the old logs); UNSTABLE 0`. The canonical logs predate the probe changes of A, B and D. The new-letter run `V1=h13 V2=h14 proj-check.sh l3f2`: `types 1136; PASS 1116; NO_PORT_PATH 20; THROWS 3; DRAW 0; UNSTABLE 0`; 23, 445, 600, 601, 602, 974, 1025, 1101, 1102 all PASS.
+- Player `gate-l2.sh player`: 7e8s4a `states=1388 pass=1388 fail=0`, round trip 1388, `"status": "FAIL"` 0; 7g3j5a `states=1652 pass=1652 fail=0`, round trip 1652, FAIL 0.
+- BG `gate-l2.sh bg`: `draw PASS 360 / 360 in scope`; port `surface draw PASS 600 / 600 in scope`.
+- Flag-off `world_snapshot` (The_Dope_Base, `2145,274 960x540`, `12:00`): `cmp: identical` with `reports/tmp-7c/ws/base.png`.
+- `gate-l2.sh cargo` (terraria_rs, trs_present, trs_client, trs_world, trs_render_vk, trs_render; `TRS_REQUIRE_GPU=1`, both asm paths): exit 0, every target `ok`.
+- Snapshot code: not changed in this run (v37 is the last bump; no `tools/build-server.sh` or oracle run was needed).
+- The L2 gate outputs before this run are kept in `reports/tmp-7c/l2/gate-l2-final-keep/`.
+
+**Quiet-machine list (added, waits for the user):**
+- `gravDir` view flip and cull (part E): a dumped snapshot with the local player at `gravDir` -1 (`TRS_SNAPSHOT_DUMP`), client on screen:
+  the world is flipped as vanilla's (`Main.cs` 63364), the strips keep their front faces (no missing or extra faces), the HUD stays
+  upright. Also the menu case (vanilla's `!gameMenu`): the port's client loop has no menu state yet, so the flip does not check it.
+- 445's held-item scale other than 1: no probe state with such an item yet (the Laser Drill's scale is 1).
+
+**Open from L2 and L3, with reasons:**
+- 651 (`ToolMode`): step 8's UI, not in L2/L3.
+- 7g6 rows (entity lights, `IsPlayerSafe`, tile-line callbacks, `AI_067`) and the coin dye 1980: not in this run's six parts.
+- The local slot value `NativeWorld::my_player` is still 0 (the client has no multi-player slot yet); A reads the snapshot's row of that slot.
+
+**Handoff (after L3 parts A-F):** the next item is **real `HorizonClouds`** (plan 69, 7g4: the client-kept `SmoothedMushroomLightInfluence`
+from the local player's mushroom zone, smoothed as vanilla does, and the cloud draw). Its rules row is approved (2026-12-11). Start from
+the 7g4 status above and the decisions table; the gravDir flip (part E) is already in the renderer, so the cloud pass can use
+`set_view_flip_upto` for its world sprites.
 
 ## L2 status (2026-12-11): the step 7 leftovers, one run
 
@@ -9444,4 +9484,4 @@ the flag-off `world_snapshot` is unaffected by design (gravDir 1). Next step: it
 
 **Open questions for the user:** (1) the local `miscCounter` copy vs the snapshot's exact `misc_counter` (item 2 above); (2) 601/602 and 600 in the probe run at netMode 0, so their multiplayer colours are checked by formula only (item 3).
 
-**Handoff (after L2):** the next item is **L3 = real HorizonClouds** (the decided client-kept `SmoothedMushroomLightInfluence` and the cloud draw, 7g4). Still open from L2: (a) item 5, the `gravDir` view flip and cull (the design is in item 5 above); (b) item 4's 445 draw (Main.cs 34817-34899; the snapshot field is in place); (c) the local-slot value (`NativeWorld::my_player` is 0) and the sweep's `local_misc_counter` of 0 (the probe prints no `miscCounter`).
+**Handoff (after L2):** (superseded by "L3 status (2026-12-11, final)" above: items 5, 4-draw and the miscCounter question are done) the next item is **L3 = real HorizonClouds** (the decided client-kept `SmoothedMushroomLightInfluence` and the cloud draw, 7g4). Still open from L2: (a) item 5, the `gravDir` view flip and cull (the design is in item 5 above); (b) item 4's 445 draw (Main.cs 34817-34899; the snapshot field is in place); (c) the local-slot value (`NativeWorld::my_player` is 0) and the sweep's `local_misc_counter` of 0 (the probe prints no `miscCounter`).
