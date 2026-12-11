@@ -1,0 +1,41 @@
+# plan 70, 8b3a: base widget fixtures (UiLayoutProbe.cs, UI_WIDGET_SPEC). Fields are documented in the probe header.
+fixture	panel_default
+0	-	state	UIState
+1	0	el	UIPanel	L=10/0	T=10/0	W=200/0	H=120/0
+step	0	0	0	0	0
+step	100	60	0	0	0
+step	100	60	1	0	0
+step	100	60	0	0	0
+fixture	panel_custom
+0	-	state	UIState
+1	0	el	UIPanel	L=10/0	T=10/0	W=200/0	H=120/0	ARGS=Images/UI/PanelBackground,Images/UI/PanelBorder,8,2	SET=BorderColor=255/0/0/255;BackgroundColor=10/20/30/200
+step	0	0	0	0	0
+step	100	60	0	0	0
+fixture	image_plain
+0	-	state	UIState
+1	0	el	UIImage	L=10/0	T=10/0	ARGS=Images/UI/PanelBorder
+step	0	0	0	0	0
+step	100	60	0	0	0
+fixture	image_scaled
+0	-	state	UIState
+1	0	el	UIImage	L=10/0	T=10/0	W=120/0	H=60/0	ARGS=Images/UI/PanelBorder	SET=ScaleToFit=1;Color=255/255/255/128
+2	0	el	UIImage	L=200/0	T=10/0	ARGS=Images/UI/PanelBorder	SET=ImageScale=0.5;NormalizedOrigin=0.5/0.5;Rotation=0.5;RemoveFloatingPointsFromDrawPosition=1
+step	0	0	0	0	0
+step	100	60	0	0	0
+fixture	image_framed
+0	-	state	UIState
+1	0	el	UIImageFramed	L=10/0	T=10/0	ARGS=Images/UI/PanelBorder,0/0/8/8	SET=Color=255/128/0/255
+2	0	el	UIImageFramed	L=60/0	T=10/0	ARGS=Images/UI/PanelBorder,4/4/10/10
+step	0	0	0	0	0
+step	100	60	0	0	0
+fixture	image_border
+0	-	state	UIState
+1	0	el	UIImageWithBorder	L=10/0	T=10/0	ARGS=Images/UI/PanelBorder,Images/UI/PanelBackground	SET=ImageScale=0.75
+step	0	0	0	0	0
+step	100	60	0	0	0
+fixture	sliced
+0	-	state	UIState
+1	0	el	UIElement	L=10/0	T=10/0	W=150/0	H=90/0
+2	1	el	UISlicedImage	ARGS=Images/UI/PanelBorder	W=120/0	H=60/0	CALL=SetSliceDepths:4,4,6,6	SET=Color=255/255/255/255
+step	0	0	0	0	0
+step	100	60	0	0	0

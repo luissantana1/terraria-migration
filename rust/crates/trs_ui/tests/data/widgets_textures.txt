@@ -1,0 +1,2 @@
+tex Images/UI/PanelBackground 28 28
+tex Images/UI/PanelBorder 28 28

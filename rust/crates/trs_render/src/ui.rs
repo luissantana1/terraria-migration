@@ -143,6 +143,16 @@ impl std::fmt::Display for UiError {
 
 impl std::error::Error for UiError {}
 
+/// One `Begin` of the batch: the state it opened with (`scissor` is the device scissor when the test is on, `None` when off).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BatchBegin {
+    pub call_index: usize,
+    pub blend: Blend,
+    pub sampler: SpriteSampler,
+    pub matrix: Option<Affine2>,
+    pub scissor: Option<[i32; 4]>,
+}
+
 #[derive(Clone, Copy, Debug)]
 struct BatchState {
     blend: Blend,
@@ -154,6 +164,7 @@ struct BatchState {
 /// sprites and calls; `end` closes it. The clip stack lives in the batch and is empty at each `begin`.
 #[derive(Clone, Debug, Default)]
 pub struct UiBatch {
+    begins: Vec<BatchBegin>,
     sprites: Vec<Sprite>,
     calls: Vec<UiCall>,
     open: Option<BatchState>,
@@ -166,8 +177,15 @@ impl UiBatch {
         Self::default()
     }
 
-    /// Opens a batch (vanilla's `SpriteBatch.Begin` with `SpriteSortMode.Deferred`).
+    /// Opens a batch (vanilla's `SpriteBatch.Begin` with `SpriteSortMode.Deferred`), with the scissor test off.
     pub fn begin(&mut self, blend: Blend, sampler: SpriteSampler, matrix: Option<Affine2>) -> Result<(), UiError> {
+        self.begin_scissored(blend, sampler, matrix, None)
+    }
+
+    /// Opens a batch with the device scissor set (plan 70, 8b3a): `Some((x, y, w, h))` is a scissor test on that rectangle,
+    /// which REPLACES the scissor (vanilla's `GraphicsDevice.ScissorRectangle = ...` before `Begin`, not an intersection);
+    /// `None` is the scissor test off. The begin is logged (`begins`) with the call count, for the batch rows of the check.
+    pub fn begin_scissored(&mut self, blend: Blend, sampler: SpriteSampler, matrix: Option<Affine2>, scissor: Option<[i32; 4]>) -> Result<(), UiError> {
         if self.open.is_some() {
             return Err(UiError::AlreadyOpen);
         }
@@ -178,7 +196,16 @@ impl UiBatch {
         }
         self.open = Some(BatchState { blend, sampler, matrix });
         self.clips.clear();
+        if let Some([x, y, w, h]) = scissor {
+            self.clips.push([x, y, x.saturating_add(w.max(0)), y.saturating_add(h.max(0))]);
+        }
+        self.begins.push(BatchBegin { call_index: self.calls.len(), blend, sampler, matrix, scissor });
         Ok(())
+    }
+
+    /// The batch begins so far, in order (`call_index` is the number of calls listed before the begin).
+    pub fn begins(&self) -> &[BatchBegin] {
+        &self.begins
     }
 
     /// Closes the batch (`SpriteBatch.End`).
@@ -382,6 +409,7 @@ impl UiBatch {
     pub fn take(&mut self) -> (Vec<Sprite>, Vec<UiCall>) {
         self.open = None;
         self.clips.clear();
+        self.begins.clear();
         (std::mem::take(&mut self.sprites), std::mem::take(&mut self.calls))
     }
 }

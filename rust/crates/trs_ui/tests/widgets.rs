@@ -1,0 +1,414 @@
+//! The widget check (plan 70, 8b3a): the fixtures of `csharp/spike/headless/ui_widget_fixtures.tsv` (the file the vanilla widget
+//! probe reads, `UiLayoutProbe.cs`, `UI_WIDGET_SPEC`), built with the port's widgets, driven through `UserInterface::update` at
+//! the probe's steps, then (a) the layout of every element after each step and (b) the draw calls of the frame (the batch's
+//! begins and the texture calls, in `tools/ui-widget-check.py`'s canonical form) are compared line for line with the vanilla
+//! output stored in `tests/data/` (made by `tools/ui-widget-check.py` from two equal vanilla runs).
+
+use trs_render::ui::{Affine2, UiBatch, UiCall};
+use trs_render::{Blend, SpriteSampler};
+use trs_ui::draw::{draw_tree, Assets, NoHost};
+use trs_ui::style::StyleDimension;
+use trs_ui::tree::{ElementTree, NodeId, KIND_ELEMENT};
+use trs_ui::user_interface::{FrameInput, UserInterface};
+use trs_ui::widgets::{new_image, new_image_framed, new_image_with_border, new_panel, new_sliced_image, Widget};
+
+const SPEC: &str = include_str!("../../../../csharp/spike/headless/ui_widget_fixtures.tsv");
+const TEXTURES: &str = include_str!("data/widgets_textures.txt");
+const VANILLA_LAYOUT: &str = include_str!("data/widgets_vanilla_layout.txt");
+const VANILLA_DRAWS: &str = include_str!("data/widgets_vanilla_draws.txt");
+
+struct Spec {
+    index: usize,
+    parent: Option<usize>,
+    state: bool,
+    name: String,
+    fields: Vec<(String, String)>,
+}
+
+enum Row {
+    Element(Spec),
+    Step([i32; 5]),
+}
+
+struct Fixture {
+    name: String,
+    rows: Vec<Row>,
+}
+
+impl Spec {
+    fn field(&self, key: &str) -> Option<&str> {
+        self.fields.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+    }
+
+    fn args(&self) -> Vec<&str> {
+        match self.field("ARGS") {
+            Some(v) if !v.is_empty() => v.split(',').collect(),
+            _ => Vec::new(),
+        }
+    }
+}
+
+fn parse_fixtures() -> Vec<Fixture> {
+    let mut out: Vec<Fixture> = Vec::new();
+    for raw in SPEC.lines() {
+        if raw.is_empty() || raw.starts_with('#') {
+            continue;
+        }
+        let f: Vec<&str> = raw.split('\t').collect();
+        match f[0] {
+            "fixture" => out.push(Fixture { name: f[1].to_string(), rows: Vec::new() }),
+            "step" => {
+                let v: Vec<i32> = f[1..6].iter().map(|s| s.parse().unwrap()).collect();
+                out.last_mut().unwrap().rows.push(Row::Step([v[0], v[1], v[2], v[3], v[4]]));
+            }
+            _ => {
+                let spec = Spec {
+                    index: f[0].parse().unwrap(),
+                    parent: if f[1] == "-" { None } else { Some(f[1].parse().unwrap()) },
+                    state: f[2] == "state",
+                    name: f[3].to_string(),
+                    fields: f[4..]
+                        .iter()
+                        .map(|kv| {
+                            let eq = kv.find('=').unwrap();
+                            (kv[..eq].to_string(), kv[eq + 1..].to_string())
+                        })
+                        .collect(),
+                };
+                out.last_mut().unwrap().rows.push(Row::Element(spec));
+            }
+        }
+    }
+    out
+}
+
+fn assets() -> Assets {
+    let mut a = Assets::new();
+    for line in TEXTURES.lines() {
+        let f: Vec<&str> = line.split(' ').collect();
+        assert_eq!(f[0], "tex");
+        a.add(f[1], f[2].parse().unwrap(), f[3].parse().unwrap());
+    }
+    a
+}
+
+// ---- value parsers (the probe's formats: "pixels/percent", "r/g/b/a", "x/y", "x/y/w/h", "1" for true) ----
+
+fn style(v: &str) -> StyleDimension {
+    let mut p = v.split('/');
+    StyleDimension::new(p.next().unwrap().parse().unwrap(), p.next().unwrap().parse().unwrap())
+}
+
+fn floats(v: &str) -> Vec<f32> {
+    v.split('/').map(|s| s.parse().unwrap()).collect()
+}
+
+fn ints(v: &str) -> Vec<i32> {
+    v.split('/').map(|s| s.parse().unwrap()).collect()
+}
+
+fn color(v: &str) -> [u8; 4] {
+    let c = ints(v);
+    [c[0] as u8, c[1] as u8, c[2] as u8, c[3] as u8]
+}
+
+fn flag(v: &str) -> bool {
+    v == "1" || v == "true"
+}
+
+/// The fixture's element rows, built as the probe builds them: the widget's constructor, then the layout fields, then SET and
+/// CALL, then `Append` to its parent.
+fn build(tree: &mut ElementTree, assets: &Assets, fx: &Fixture) -> Vec<NodeId> {
+    let mut built: Vec<NodeId> = Vec::new();
+    for row in &fx.rows {
+        let Row::Element(s) = row else { continue };
+        let a = s.args();
+        let id = if s.state {
+            tree.new_state("UIState")
+        } else {
+            match s.name.as_str() {
+                "UIElement" => tree.new_element("UIElement", KIND_ELEMENT),
+                "UIPanel" if a.is_empty() => new_panel(tree, assets, None),
+                "UIPanel" => new_panel(tree, assets, Some((a[0], a[1], a[2].parse().unwrap(), a[3].parse().unwrap()))),
+                "UIImage" => new_image(tree, assets, a[0]),
+                "UIImageFramed" => {
+                    let r = ints(a[1]);
+                    new_image_framed(tree, assets, a[0], [r[0], r[1], r[2], r[3]])
+                }
+                "UIImageWithBorder" => new_image_with_border(tree, assets, a[0], a[1]),
+                "UISlicedImage" => new_sliced_image(tree, assets, a[0]),
+                other => panic!("widget class {other} is not ported in this slice"),
+            }
+        };
+        layout(tree, id, s);
+        members(tree, id, s);
+        built.push(id);
+        if let Some(p) = s.parent {
+            tree.append(built[p], id);
+        }
+        assert_eq!(s.index, built.len() - 1);
+    }
+    built
+}
+
+fn layout(tree: &mut ElementTree, id: NodeId, s: &Spec) {
+    let set = |key: &str| s.field(key).map(style);
+    let e = tree.get_mut(id);
+    if let Some(v) = set("L") {
+        e.left = v;
+    }
+    if let Some(v) = set("T") {
+        e.top = v;
+    }
+    if let Some(v) = set("W") {
+        e.width = v;
+    }
+    if let Some(v) = set("H") {
+        e.height = v;
+    }
+    if let Some(v) = set("MINW") {
+        e.min_width = v;
+    }
+    if let Some(v) = set("MAXW") {
+        e.max_width = v;
+    }
+    if let Some(v) = set("MINH") {
+        e.min_height = v;
+    }
+    if let Some(v) = set("MAXH") {
+        e.max_height = v;
+    }
+    if let Some(v) = s.field("HA") {
+        e.h_align = v.parse().unwrap();
+    }
+    if let Some(v) = s.field("VA") {
+        e.v_align = v.parse().unwrap();
+    }
+    if let Some(v) = s.field("PAD") {
+        let p = floats(v);
+        e.padding = [p[0], p[1], p[2], p[3]];
+    }
+    if let Some(v) = s.field("MAR") {
+        let m = floats(v);
+        e.margin = [m[0], m[1], m[2], m[3]];
+    }
+}
+
+/// SET (the public fields and properties the probe sets) and CALL (the public methods it calls), for the members slice 1 has.
+fn members(tree: &mut ElementTree, id: NodeId, s: &Spec) {
+    if let Some(set) = s.field("SET") {
+        for kv in set.split(';').filter(|x| !x.is_empty()) {
+            let (key, value) = kv.split_once('=').unwrap();
+            let w = &mut tree.get_mut(id).widget;
+            match (w, key) {
+                (Widget::Panel(p), "BorderColor") => p.border_color = color(value),
+                (Widget::Panel(p), "BackgroundColor") => p.background_color = color(value),
+                (Widget::Image(i), "ScaleToFit") => i.scale_to_fit = flag(value),
+                (Widget::Image(i), "Color") => i.color = color(value),
+                (Widget::Image(i), "ImageScale") => i.image_scale = value.parse().unwrap(),
+                (Widget::Image(i), "NormalizedOrigin") => {
+                    let v = floats(value);
+                    i.normalized_origin = [v[0], v[1]];
+                }
+                (Widget::Image(i), "Rotation") => i.rotation = value.parse().unwrap(),
+                (Widget::Image(i), "RemoveFloatingPointsFromDrawPosition") => i.remove_floating_points = flag(value),
+                (Widget::ImageFramed(i), "Color") => i.color = color(value),
+                (Widget::Sliced(i), "Color") => i.color = color(value),
+                (w, key) => panic!("SET {key} on {w:?} is not in slice 1"),
+            }
+        }
+    }
+    if let Some(calls) = s.field("CALL") {
+        for c in calls.split('|').filter(|x| !x.is_empty()) {
+            let (name, args) = c.split_once(':').unwrap();
+            let a: Vec<i32> = args.split(',').map(|x| x.parse().unwrap()).collect();
+            match (&mut tree.get_mut(id).widget, name) {
+                // SetSliceDepths(top, bottom, left, right)
+                (Widget::Sliced(i), "SetSliceDepths") => i.set_slice_depths(a[0], a[1], a[2], a[3]),
+                (w, name) => panic!("CALL {name} on {w:?} is not in slice 1"),
+            }
+        }
+    }
+}
+
+// ---- the output: the layout dump and the canonical draw lines ----
+
+fn bits4(c: trs_ui::style::CalculatedStyle) -> String {
+    format!("{:08x} {:08x} {:08x} {:08x}", c.x.to_bits(), c.y.to_bits(), c.width.to_bits(), c.height.to_bits())
+}
+
+fn layout_lines(tree: &ElementTree, root: NodeId, label: &str, out: &mut Vec<String>) {
+    let mut all = Vec::new();
+    tree.walk(root, &mut all);
+    for (i, &id) in all.iter().enumerate() {
+        let e = tree.get(id);
+        out.push(format!(
+            "layout {label} {i} {} d:{} i:{} o:{}",
+            e.name,
+            bits4(tree.dimensions(id)),
+            bits4(tree.inner_dimensions(id)),
+            bits4(tree.outer_dimensions(id))
+        ));
+    }
+}
+
+fn f(x: f32) -> String {
+    format!("{:08x}", x.to_bits())
+}
+
+fn f2(v: [f32; 2]) -> String {
+    format!("{},{}", f(v[0]), f(v[1]))
+}
+
+fn blend_name(b: Blend) -> &'static str {
+    match b {
+        Blend::Alpha => "alpha",
+        Blend::Additive => "additive",
+        Blend::ReverseSubtract => "multiply",
+    }
+}
+
+fn sampler_name(s: SpriteSampler) -> &'static str {
+    match s {
+        SpriteSampler::Point => "Point/Clamp",
+        SpriteSampler::Linear => "Linear/Clamp",
+    }
+}
+
+fn matrix_text(m: Option<Affine2>) -> String {
+    match m {
+        None => "-".to_string(),
+        Some(m) => format!("{},{},{},{},{},{}", f(m.a), f(m.b), f(m.c), f(m.d), f(m.tx), f(m.ty)),
+    }
+}
+
+fn rect_text(r: Option<[i32; 4]>) -> String {
+    match r {
+        None => "-".to_string(),
+        Some(r) => format!("{},{},{},{}", r[0], r[1], r[2], r[3]),
+    }
+}
+
+/// The canonical draw lines of one frame (`tools/ui-widget-check.py draws`): "# label", then each begin before the call that
+/// follows it, then each texture call.
+fn draw_lines(batch: &UiBatch, assets: &Assets, label: &str, out: &mut Vec<String>) {
+    out.push(format!("# {label}"));
+    let begins = batch.begins();
+    let mut bi = 0;
+    let emit_begin = |b: &trs_render::ui::BatchBegin, out: &mut Vec<String>| {
+        let scissor_text = rect_text(b.scissor);
+        out.push(format!(
+            "B {} {} {} {} {}",
+            blend_name(b.blend),
+            sampler_name(b.sampler),
+            if b.scissor.is_some() { 1 } else { 0 },
+            scissor_text,
+            matrix_text(b.matrix)
+        ));
+    };
+    for (ci, call) in batch.calls().iter().enumerate() {
+        while bi < begins.len() && begins[bi].call_index <= ci {
+            emit_begin(&begins[bi], out);
+            bi += 1;
+        }
+        let UiCall::Texture { texture, tex_size, src, dst, color, rot, origin, scale, fx, depth, blend, sampler, clip, drawn } = call
+        else {
+            panic!("text calls are not in slice 1");
+        };
+        let dst_text = match dst {
+            trs_render::ui::Dst::Pos(p) => format!("P{}", f2(*p)),
+            trs_render::ui::Dst::Rect(r) => format!("R{},{},{},{}", r[0], r[1], r[2], r[3]),
+        };
+        let clip_text = rect_text(*clip);
+        out.push(format!(
+            "T {} {}x{} {} {} {},{},{},{} {} {} {} {} {} {} {} {} {}",
+            assets.name(*texture),
+            tex_size[0],
+            tex_size[1],
+            rect_text(*src),
+            dst_text,
+            color[0],
+            color[1],
+            color[2],
+            color[3],
+            f(*rot),
+            f2(*origin),
+            f2(*scale),
+            fx,
+            f(*depth),
+            match blend {
+                Blend::Alpha => "alpha",
+                Blend::Additive => "additive",
+                Blend::ReverseSubtract => "multiply",
+            },
+            sampler_name(*sampler),
+            clip_text,
+            if *drawn { 1 } else { 0 },
+        ));
+    }
+    while bi < begins.len() {
+        emit_begin(&begins[bi], out);
+        bi += 1;
+    }
+}
+
+/// Runs every fixture: the layout dump and the draw lines, as the vanilla probe prints them.
+fn run_all() -> (Vec<String>, Vec<String>) {
+    let assets = assets();
+    let mut layout = Vec::new();
+    let mut draws = Vec::new();
+    for fx in parse_fixtures() {
+        let mut tree = ElementTree::new([1152.0, 864.0], 1.0);
+        let built = build(&mut tree, &assets, &fx);
+        let root = built[0];
+        let mut ui = UserInterface::new(tree);
+        let quiet = FrameInput { mouse: [0.0, 0.0], left: false, right: false, scroll: 0, total_ms: 0.0, elapsed_ms: 0.0, game_menu: true, ignore_mouse_interface: false };
+        ui.set_state(Some(root), &quiet);
+        // The warm-up update (200 ms), as the probe's: it ends the 200 ms click disable of SetState.
+        ui.update(&FrameInput { total_ms: 200.0, elapsed_ms: 200.0, ..quiet });
+        let mut step_no = 0;
+        for row in &fx.rows {
+            let Row::Step(s) = row else { continue };
+            let input = FrameInput {
+                mouse: [s[0] as f32, s[1] as f32],
+                left: s[2] == 1,
+                right: s[3] == 1,
+                scroll: s[4],
+                total_ms: (1000 + 16 * step_no) as f64,
+                elapsed_ms: 16.0,
+                game_menu: true,
+                ignore_mouse_interface: false,
+            };
+            ui.update(&input);
+            let label = format!("{}/{}", fx.name, step_no);
+            let mut batch = UiBatch::new();
+            batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(Affine2::IDENTITY)).unwrap();
+            draw_tree(&ui.tree, root, &mut NoHost, &mut batch).unwrap();
+            batch.end().unwrap();
+            draw_lines(&batch, &assets, &label, &mut draws);
+            layout_lines(&ui.tree, root, &label, &mut layout);
+            step_no += 1;
+        }
+    }
+    (layout, draws)
+}
+
+fn first_diff(name: &str, got: &[String], want: &str) {
+    let want: Vec<&str> = want.lines().collect();
+    for (i, (g, w)) in got.iter().zip(want.iter()).enumerate() {
+        assert_eq!(g, w, "{name}: line {} differs", i + 1);
+    }
+    assert_eq!(got.len(), want.len(), "{name}: line counts differ");
+}
+
+#[test]
+fn widget_layout_equals_vanilla() {
+    let (layout, _) = run_all();
+    first_diff("layout", &layout, VANILLA_LAYOUT);
+}
+
+#[test]
+fn widget_draw_calls_equal_vanilla() {
+    let (_, draws) = run_all();
+    first_diff("draws", &draws, VANILLA_DRAWS);
+}

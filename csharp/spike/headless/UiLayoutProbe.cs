@@ -24,7 +24,11 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using ReLogic.Content;
+using Terraria.GameContent.UI.Elements;
 using Terraria.GameInput;
+using Terraria.Initializers;
 using Terraria.UI;
 
 namespace Terraria.PortDiag;
@@ -58,7 +62,9 @@ public static class UiLayoutProbeProgram
 		using (var game = new DrawProbeGame())
 		{
 			string script = Environment.GetEnvironmentVariable("UI_EVENT_SCRIPT");
-			if (script != null) Events(Environment.GetEnvironmentVariable("UI_LAYOUT_SPEC"), script);
+			string widgets = Environment.GetEnvironmentVariable("UI_WIDGET_SPEC");
+			if (widgets != null) { using (var game2 = new DrawProbeGame()) game2.Run(); }
+			else if (script != null) Events(Environment.GetEnvironmentVariable("UI_LAYOUT_SPEC"), script);
 			else Layout(Environment.GetEnvironmentVariable("UI_LAYOUT_SPEC"));
 		}
 	}
@@ -278,5 +284,245 @@ public static class UiLayoutProbeProgram
 		int l = current.IndexOf(listening), t = current.IndexOf(target);
 		string extra = evt is UIScrollWheelEvent sw ? " " + sw.ScrollWheelValue : "";
 		Console.WriteLine("[ui-events] " + kind + " " + l + " " + t + " " + evt.MousePosition.X.ToString("R", CultureInfo.InvariantCulture) + " " + evt.MousePosition.Y.ToString("R", CultureInfo.InvariantCulture) + extra);
+	}
+
+	// ---- widgets (plan 70, 8b3a) ----
+	// UI_WIDGET_SPEC=<ui_widget_fixtures.tsv>. A fixture is "fixture<TAB><name>", then element rows (the layout spec's columns:
+	// index, parent, el|state, class name, k=v fields) and step rows "step<TAB>mouseX<TAB>mouseY<TAB>left<TAB>right<TAB>scroll".
+	// Fields: ARGS=a,b,... (constructor arguments), SET=key=value;... (public fields and properties), CALL=name:args|name:args
+	// (public methods, arguments split by ','), ITEMS=count/height (a UIList: items added), SCROLL=index (a UIList's scrollbar),
+	// L T W H MINW MAXW MINH MAXH PAD MAR HA VA (layout, applied only when present). Values: 1/0 for bool, r/g/b/a for Color,
+	// x/y/w/h for Rectangle, x/y for Point and Vector2, null for a nullable.
+	// Output: "[ui-widget] tex <asset> <w> <h>" per texture argument; per fixture, after a warm-up update (200 ms), per step: the
+	// mouse and buttons set, UserInterface.Update (vanilla), then the root drawn through one SpriteBatch (the batch hooks as the
+	// rewriter places them), and the layout of every element in tree order: "[ui-widget] layout <fixture> <step> <i> <class> d:.. i:.. o:..".
+	// The draw record gets a mark "<fixture>/<step>" before each frame's draws (DRAW_RECORD). Probe only: no window.
+	private sealed class WidgetFixture
+	{
+		public string Name;
+		public List<Spec> Specs = new List<Spec>();
+		public List<int[]> Steps = new List<int[]>();
+	}
+
+	private static List<WidgetFixture> ReadWidgetFixtures(string path)
+	{
+		var list = new List<WidgetFixture>();
+		WidgetFixture cur = null;
+		foreach (string raw in File.ReadAllLines(path))
+		{
+			if (raw.Length == 0 || raw[0] == '#') continue;
+			string[] f = raw.Split('\t');
+			if (f[0] == "fixture") { cur = new WidgetFixture { Name = f[1] }; list.Add(cur); continue; }
+			if (f[0] == "step")
+			{
+				cur.Steps.Add(new int[] { int.Parse(f[1], CultureInfo.InvariantCulture), int.Parse(f[2], CultureInfo.InvariantCulture), int.Parse(f[3], CultureInfo.InvariantCulture), int.Parse(f[4], CultureInfo.InvariantCulture), int.Parse(f[5], CultureInfo.InvariantCulture) });
+				continue;
+			}
+			var s = new Spec { Index = int.Parse(f[0], CultureInfo.InvariantCulture), Parent = f[1] == "-" ? -1 : int.Parse(f[1], CultureInfo.InvariantCulture), State = f[2] == "state", Name = f[3] };
+			for (int i = 4; i < f.Length; i++)
+			{
+				int eq = f[i].IndexOf('=');
+				s.Fields[f[i].Substring(0, eq)] = f[i].Substring(eq + 1);
+			}
+			cur.Specs.Add(s);
+		}
+		return list;
+	}
+
+	private static string[] Args(Spec s) => s.Fields.TryGetValue("ARGS", out string v) && v.Length > 0 ? v.Split(',') : new string[0];
+
+	private static int I(string v) => int.Parse(v, CultureInfo.InvariantCulture);
+
+	private static int[] Ints(string v) => Array.ConvertAll(v.Split('/'), x => I(x));
+
+	private static float[] Floats(string v) => Array.ConvertAll(v.Split('/'), x => F(x));
+
+	private static Asset<Texture2D> Req(string path) => global::Terraria.Main.Assets.Request<Texture2D>(path, (AssetRequestMode)1);
+
+	private static object WidgetValue(string v, Type t)
+	{
+		Type u = Nullable.GetUnderlyingType(t) ?? t;
+		if (v == "null") return null;
+		if (u == typeof(bool)) return v == "1" || v == "true";
+		if (u == typeof(int)) return I(v);
+		if (u == typeof(float)) return F(v);
+		if (u == typeof(Color)) { int[] c = Ints(v); return new Color(c[0], c[1], c[2], c[3]); }
+		if (u == typeof(Rectangle)) { int[] r = Ints(v); return new Rectangle(r[0], r[1], r[2], r[3]); }
+		if (u == typeof(Point)) { int[] p = Ints(v); return new Point(p[0], p[1]); }
+		if (u == typeof(Vector2)) { float[] q = Floats(v); return new Vector2(q[0], q[1]); }
+		if (u == typeof(Asset<Texture2D>)) return Req(v);
+		throw new NotSupportedException("widget value type " + u.Name);
+	}
+
+	private static UIElement NewWidget(Spec s)
+	{
+		string[] a = Args(s);
+		switch (s.Name)
+		{
+			case "UIElement": return new UIElement();
+			case "UIPanel": return a.Length == 0 ? new UIPanel() : new UIPanel(Req(a[0]), Req(a[1]), I(a[2]), I(a[3]));
+			case "UIImage": return new UIImage(Req(a[0]));
+			case "UIImageFramed": return new UIImageFramed(Req(a[0]), (Rectangle)WidgetValue(a[1], typeof(Rectangle)));
+			case "UIImageWithBorder": return new UIImageWithBorder(Req(a[0]), Req(a[1]));
+			case "UISlicedImage": return new UISlicedImage(Req(a[0]));
+		}
+		throw new NotSupportedException("widget class " + s.Name);
+	}
+
+	private static void ApplyWidgetLayout(UIElement e, Spec s)
+	{
+		if (s.Fields.TryGetValue("L", out string l)) e.Left = StyleOf(l);
+		if (s.Fields.TryGetValue("T", out string t)) e.Top = StyleOf(t);
+		if (s.Fields.TryGetValue("W", out string w)) e.Width = StyleOf(w);
+		if (s.Fields.TryGetValue("H", out string h)) e.Height = StyleOf(h);
+		if (s.Fields.TryGetValue("MINW", out string minw)) e.MinWidth = StyleOf(minw);
+		if (s.Fields.TryGetValue("MAXW", out string maxw)) e.MaxWidth = StyleOf(maxw);
+		if (s.Fields.TryGetValue("MINH", out string minh)) e.MinHeight = StyleOf(minh);
+		if (s.Fields.TryGetValue("MAXH", out string maxh)) e.MaxHeight = StyleOf(maxh);
+		if (s.Fields.TryGetValue("HA", out string ha)) e.HAlign = F(ha);
+		if (s.Fields.TryGetValue("VA", out string va)) e.VAlign = F(va);
+		if (s.Fields.TryGetValue("PAD", out string pad)) { float[] p = Floats(pad); e.PaddingLeft = p[0]; e.PaddingTop = p[1]; e.PaddingRight = p[2]; e.PaddingBottom = p[3]; }
+		if (s.Fields.TryGetValue("MAR", out string mar)) { float[] m = Floats(mar); e.MarginLeft = m[0]; e.MarginTop = m[1]; e.MarginRight = m[2]; e.MarginBottom = m[3]; }
+	}
+
+	// "pixels/percent" as a StyleDimension (the layout check's format).
+	private static StyleDimension StyleOf(string v)
+	{
+		string[] p = v.Split('/');
+		return new StyleDimension(F(p[0]), F(p[1]));
+	}
+
+	private static void ApplyWidgetMembers(object target, Spec s)
+	{
+		if (s.Fields.TryGetValue("SET", out string set) && set.Length > 0)
+		{
+			foreach (string kv in set.Split(';'))
+			{
+				int eq = kv.IndexOf('=');
+				string key = kv.Substring(0, eq), value = kv.Substring(eq + 1);
+				Type t = target.GetType();
+				FieldInfo fi = t.GetField(key);
+				if (fi != null) { fi.SetValue(target, WidgetValue(value, fi.FieldType)); continue; }
+				PropertyInfo pi = t.GetProperty(key);
+				if (pi == null) throw new MissingMemberException(t.Name, key);
+				pi.SetValue(target, WidgetValue(value, pi.PropertyType));
+			}
+		}
+		if (s.Fields.TryGetValue("CALL", out string calls) && calls.Length > 0)
+		{
+			foreach (string c in calls.Split('|'))
+			{
+				int colon = c.IndexOf(':');
+				string name = c.Substring(0, colon);
+				string[] args = c.Substring(colon + 1).Split(',');
+				Type t = target.GetType();
+				MethodInfo mi = null;
+				foreach (MethodInfo m in t.GetMethods()) if (m.Name == name && m.GetParameters().Length == args.Length) { mi = m; break; }
+				if (mi == null) throw new MissingMethodException(t.Name, name);
+				ParameterInfo[] ps = mi.GetParameters();
+				object[] vals = new object[args.Length];
+				for (int i = 0; i < args.Length; i++) vals[i] = WidgetValue(args[i], ps[i].ParameterType);
+				mi.Invoke(target, vals);
+			}
+		}
+	}
+
+	private static void WalkTree(UIElement e, List<UIElement> outList)
+	{
+		outList.Add(e);
+		foreach (UIElement c in e.Children) WalkTree(c, outList);
+	}
+
+	// Runs in DrawProbeGame.Draw (the game has been initialized by Game.Run: Main.Assets, Main.spriteBatch and the device exist).
+	internal static void Widgets(string specPath)
+	{
+		var fixtures = ReadWidgetFixtures(specPath);
+		{
+			// Fonts and the list's scrollbar textures need the asset tables loaded (vanilla's AssetInitializer.LoadFonts).
+			try { typeof(AssetInitializer).GetMethod("LoadFonts", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 }); }
+			catch (TargetInvocationException tie) { var e = tie.InnerException ?? tie; Console.WriteLine("[ui-widget] LoadFonts stopped: " + e.GetType().Name + " " + e.Message.Split('\n')[0]); }
+			// Every texture argument is requested once (named for the recorder) and its size printed, for the port's texture table.
+			var seen = new HashSet<string>();
+			foreach (var fx in fixtures)
+				foreach (var s in fx.Specs)
+					foreach (string a in Args(s))
+						if (a.StartsWith("Images/") && seen.Add(a))
+						{
+							var asset = Req(a);
+							DrawRecorder.Name(asset.Value, a);
+							Console.WriteLine("[ui-widget] tex " + a + " " + asset.Value.Width + " " + asset.Value.Height);
+						}
+			foreach (var fx in fixtures)
+			{
+				global::Terraria.Main.screenWidth = 1152;
+				global::Terraria.Main.screenHeight = 864;
+				PlayerInput.CacheOriginalScreenDimensions();
+				global::Terraria.Main.UIScale = 1f;
+				global::Terraria.Main.gameMenu = true;
+				var built = new List<UIElement>();
+				foreach (Spec s in fx.Specs)
+				{
+					UIElement el = s.State ? (UIElement)new UIState() : NewWidget(s);
+					ApplyWidgetLayout(el, s);
+					ApplyWidgetMembers(el, s);
+					built.Add(el);
+					if (s.Parent >= 0) built[s.Parent].Append(el);
+				}
+				UIElement root = built[0];
+				for (int i = 0; i < fx.Specs.Count; i++)
+				{
+					Spec s = fx.Specs[i];
+					if (s.Fields.TryGetValue("ITEMS", out string items))
+					{
+						string[] ch = items.Split('/');
+						var list = (UIList)built[i];
+						for (int k = 0; k < I(ch[0]); k++)
+						{
+							var it = new UIElement();
+							it.Width.Set(0f, 1f);
+							it.Height.Set(F(ch[1]), 0f);
+							list.Add(it);
+						}
+					}
+					if (s.Fields.TryGetValue("SCROLL", out string sc)) ((UIList)built[i]).SetScrollbar((UIScrollbar)built[I(sc)]);
+				}
+				var ui = new UserInterface();
+				ui.SetState((UIState)root);
+				ui.Update(new GameTime(TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(200)));
+				for (int st = 0; st < fx.Steps.Count; st++)
+				{
+					int[] step = fx.Steps[st];
+					global::Terraria.Main.mouseX = step[0];
+					global::Terraria.Main.mouseY = step[1];
+					global::Terraria.Main.mouseLeft = step[2] == 1;
+					global::Terraria.Main.mouseRight = step[3] == 1;
+					PlayerInput.ScrollWheelDeltaForUI = step[4];
+					ui.Update(new GameTime(TimeSpan.FromMilliseconds(1000 + 16 * st), TimeSpan.FromMilliseconds(16)));
+					string label = fx.Name + "/" + st;
+					DrawWidgetFrame(root, label);
+					var all = new List<UIElement>();
+					WalkTree(root, all);
+					for (int i = 0; i < all.Count; i++)
+					{
+						UIElement e = all[i];
+						Console.WriteLine("[ui-widget] layout " + label + " " + i + " " + e.GetType().Name + " d:" + Rect(e.GetDimensions()) + " i:" + Rect(e.GetInnerDimensions()) + " o:" + Rect(e.GetOuterDimensions()));
+					}
+				}
+				Console.WriteLine("[ui-widget] fixture " + fx.Name + " steps " + fx.Steps.Count);
+			}
+		}
+	}
+
+	private static void DrawWidgetFrame(UIElement root, string label)
+	{
+		var sb = global::Terraria.Main.spriteBatch;
+		DrawRecorder.Mark(label);
+		DrawRecorder.SetBlend(BlendState.AlphaBlend);
+		DrawBatchProbe.Begin(BlendState.AlphaBlend, SamplerState.LinearClamp, null, global::Terraria.Main.UIScaleMatrix);
+		sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, null, null, global::Terraria.Main.UIScaleMatrix);
+		root.Draw(sb);
+		DrawRecorder.SetBlend(null);
+		DrawBatchProbe.End();
+		sb.End();
 	}
 }

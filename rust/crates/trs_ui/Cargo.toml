@@ -5,5 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 # The UI core (plan 70, 8b2): vanilla's UserInterface, UIState, UIElement tree, styles, snap points and layers, as data and
-# plain code. No drawing here (trs_render::ui draws) and no game state (the screen and the UI scale are inputs).
+# plain code. The drawing is the widgets' (8b3a) calls into trs_render::ui (the sprite batch); no game state (the screen and the
+# UI scale are inputs).
 [dependencies]
+trs_render = { path = "../trs_render" }

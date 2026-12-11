@@ -69,6 +69,8 @@ pub struct Element {
     pub listens: u16,
     /// `IsMouseHovering`, set by `MouseOver` and cleared by `MouseOut`.
     pub is_mouse_hovering: bool,
+    /// The widget's data (plan 70, 8b3a): `Plain` for `UIElement` and `UIState`.
+    pub widget: crate::widgets::Widget,
     inner: CalculatedStyle,
     dims: CalculatedStyle,
     outer: CalculatedStyle,
@@ -98,6 +100,7 @@ impl Element {
             passes_through_mouse: false,
             listens: 0,
             is_mouse_hovering: false,
+            widget: crate::widgets::Widget::Plain,
             inner: CalculatedStyle::default(),
             dims: CalculatedStyle::default(),
             outer: CalculatedStyle::default(),

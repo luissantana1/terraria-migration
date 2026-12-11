@@ -505,6 +505,9 @@ dependencies = [
 [[package]]
 name = "trs_ui"
 version = "0.1.0"
+dependencies = [
+ "trs_render",
+]
 
 [[package]]
 name = "trs_world"
