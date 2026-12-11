@@ -38,8 +38,17 @@ pub struct Engine {
     pub active: LightMap,
     pub working_area: Rect,
     pub active_area: Rect,
-    /// `AddLight` calls since the last blur: (x, y, colour).
+    /// `AddLight` calls since the last blur: (x, y, colour) (vanilla's `_perFrameLights`).
     pub per_frame_lights: Vec<(i32, i32, [f32; 3])>,
+    /// The list of the last game update (vanilla's `_oldPerFrameLights`): applied on every blur until the next update's
+    /// lights replace it (plan 69, 7g6 s4; `LightingEngine.ApplyPerFrameLights`).
+    pub old_per_frame_lights: Vec<(i32, i32, [f32; 3])>,
+    /// `_perFrameLightSwapUpdateCount`: the update count at the last swap.
+    swap_update_count: u32,
+    /// The caller's `Main.GameUpdateCount`, set before each frame. `None`: every blur counts as a new update (the list
+    /// of the calls since the last blur is applied and dropped), as before 7g6.
+    pub game_update_count: Option<u32>,
+    auto_count: u32,
     /// The four-frame cycle position (`EngineState`): 0 minimap, 1 metrics, 2 scan, 3 blur.
     pub state: u8,
 }
@@ -55,6 +64,10 @@ impl Engine {
             working_area: Rect::default(),
             active_area: Rect::default(),
             per_frame_lights: Vec::new(),
+            old_per_frame_lights: Vec::new(),
+            swap_update_count: 0,
+            game_update_count: None,
+            auto_count: 0,
             state: 0,
         }
     }
@@ -125,11 +138,22 @@ impl Engine {
         self.active.get((x - self.active_area.x) as usize, (y - self.active_area.y) as usize)
     }
 
-    /// `ApplyPerFrameLights`: each light raises its cell to at least its colour. (Vanilla keeps last update's list when
-    /// no update ran since, so a frame without an update still shows lights; the client adds lights each update.)
+    /// `ApplyPerFrameLights`: each light raises its cell to at least its colour. Vanilla applies the list of the last game
+    /// update on every blur: when the update count has not moved since the last swap (a frame without an update, at more
+    /// than 60 frames a second) the old list is applied again; when it has moved, the calls since the last swap are applied
+    /// and become the old list (`LightingEngine.cs` 208-234).
     fn apply_per_frame_lights(&mut self) {
+        let count = match self.game_update_count {
+            Some(c) => c,
+            None => {
+                self.auto_count = self.auto_count.wrapping_add(1);
+                self.auto_count
+            }
+        };
         let a = self.working_area;
-        for &(x, y, c) in &self.per_frame_lights {
+        let reuse_old = count == self.swap_update_count;
+        let list = if reuse_old { &self.old_per_frame_lights } else { &self.per_frame_lights };
+        for &(x, y, c) in list {
             if a.contains(x, y) {
                 let (mx, my) = ((x - a.x) as usize, (y - a.y) as usize);
                 let mut v = self.working.get(mx, my);
@@ -139,7 +163,11 @@ impl Engine {
                 self.working.set(mx, my, v);
             }
         }
+        if !reuse_old {
+            std::mem::swap(&mut self.per_frame_lights, &mut self.old_per_frame_lights);
+        }
         self.per_frame_lights.clear();
+        self.swap_update_count = count;
     }
 
     /// The presented map as a [`LightView`] for drawing.

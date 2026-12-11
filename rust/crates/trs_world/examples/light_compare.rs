@@ -20,6 +20,21 @@ fn main() {
     };
     let seeds = list("LIGHT_SEEDS", "1,2,3");
     let tc = list("LIGHT_TILE_COLOR", "255,255,255");
+    // Plan 69, 7g6 s4: the recorded lights (LIGHT_LIGHTS=<LIGHT_RECORD tsv>, LIGHT_LIGHTS_TICK), as the dump's engine was given.
+    let lights_path = std::env::var("LIGHT_LIGHTS").ok().filter(|v| !v.is_empty());
+    let lights_tick: i64 = std::env::var("LIGHT_LIGHTS_TICK").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let read_lights = |tick: i64| -> Vec<(i32, i32, [f32; 3])> {
+        let Some(path) = &lights_path else { return Vec::new() };
+        std::fs::read_to_string(path)
+            .unwrap()
+            .lines()
+            .filter_map(|l| {
+                let f: Vec<&str> = l.split('\t').collect();
+                (f.len() >= 9 && f[0] == "L" && f[1].parse::<i64>().unwrap() == tick)
+                    .then(|| (f[4].parse().unwrap(), f[5].parse().unwrap(), [f[6].parse().unwrap(), f[7].parse().unwrap(), f[8].parse().unwrap()]))
+            })
+            .collect()
+    };
     let mut le = LightEnv::default();
     le.tile_color = [tc[0] as u8, tc[1] as u8, tc[2] as u8];
     let mut p = 0usize;
@@ -37,6 +52,12 @@ fn main() {
         let mut e = Engine::new(seeds[0], seeds[1], seeds[2]);
         let t = std::time::Instant::now();
         e.scan(&world, &env, &le, screen);
+        if lights_path.is_some() {
+            e.game_update_count = Some(1000);
+            for (lx, ly, c) in read_lights(lights_tick) {
+                e.add_light(lx, ly, c);
+            }
+        }
         e.blur_and_present(&le);
         let took = t.elapsed();
         assert_eq!(e.active_area, Rect { x, y, w, h }, "area {n}");
@@ -84,6 +105,67 @@ fn main() {
             println!("  {f}");
         }
         all_ok &= over == 0 && mask_bad == 0;
+    }
+    // The frame sequences (`<dump>.seq`): the engine driven at each render rate, the update count moving at 60 a second.
+    if let Ok(seq) = std::fs::read(format!("{}.seq", args[2])) {
+        let ar: Vec<i32> = std::env::var("LIGHT_SEQ_AREA").unwrap().split(',').map(|v| v.parse().unwrap()).collect();
+        let ticks: Vec<i64> = std::env::var("LIGHT_SEQ_TICKS").unwrap().split(',').map(|v| v.parse().unwrap()).collect();
+        let per_tick: Vec<Vec<(i32, i32, [f32; 3])>> = ticks.iter().map(|&t| read_lights(t)).collect();
+        let screen = Rect { x: ar[0], y: ar[1], w: ar[2], h: ar[3] };
+        let mut p = 0usize;
+        let rd_i = |p: &mut usize| {
+            let v = i32::from_le_bytes(seq[*p..*p + 4].try_into().unwrap());
+            *p += 4;
+            v
+        };
+        let rd_f = |p: &mut usize| {
+            let v = f32::from_le_bytes(seq[*p..*p + 4].try_into().unwrap());
+            *p += 4;
+            v
+        };
+        let cases = rd_i(&mut p);
+        for _ in 0..cases {
+            let (hz, frames) = (rd_i(&mut p), rd_i(&mut p));
+            let (x, y, w, h) = (rd_i(&mut p), rd_i(&mut p), rd_i(&mut p), rd_i(&mut p));
+            let mut e = Engine::new(seeds[0], seeds[1], seeds[2]);
+            e.state = 2;
+            let mut added = 0u32;
+            let (mut blurs, mut over, mut maxd, mut lit_frames) = (0usize, 0usize, 0f32, 0usize);
+            for f in 2..frames + 2 {
+                let (count, blurred) = (rd_i(&mut p) as u32, rd_i(&mut p) != 0);
+                // The port's count and update lights, as the client drives them.
+                assert_eq!(count, (f as i64 * 60 / hz as i64) as u32 + 1, "update count at frame {f}");
+                while added < count {
+                    added += 1;
+                    for &(lx, ly, c) in &per_tick[(added as usize - 1) % ticks.len()] {
+                        e.add_light(lx, ly, c);
+                    }
+                }
+                // LIGHT_SEQ_NEGATIVE=1: the engine without the update count (every blur drops its list), which must fail.
+                e.game_update_count = if std::env::var("LIGHT_SEQ_NEGATIVE").is_ok() { None } else { Some(count) };
+                e.frame(&world, &env, &le, screen);
+                if blurred {
+                    blurs += 1;
+                    assert_eq!(e.active_area, Rect { x, y, w, h }, "sequence area");
+                    let mut frame_lit = false;
+                    for cx in 0..w as usize {
+                        for cy in 0..h as usize {
+                            let v = [rd_f(&mut p), rd_f(&mut p), rd_f(&mut p)];
+                            let ours = e.active.get(cx, cy);
+                            frame_lit |= v.iter().any(|&c| c > 0.0);
+                            let d = (0..3).map(|k| (ours[k] - v[k]).abs()).fold(0.0, f32::max);
+                            maxd = maxd.max(d);
+                            if d > 1e-5 {
+                                over += 1;
+                            }
+                        }
+                    }
+                    lit_frames += frame_lit as usize;
+                }
+            }
+            println!("sequence {hz} Hz: {frames} frames, {blurs} blurs ({lit_frames} lit); {over} cells differ by more than 1e-5 (largest {maxd:e})");
+            all_ok &= over == 0 && blurs > 0;
+        }
     }
     println!("RESULT: {}", if all_ok { "PASS" } else { "FAIL" });
 }

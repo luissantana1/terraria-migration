@@ -61,6 +61,8 @@
 //   rewriter --rsp <refs.rsp> --mode projectile-kill-tile-helper-tape [--apply]
 //   rewriter --rsp <refs.rsp> --mode projectile-kill-helper-item-tape [--apply]
 //   rewriter --rsp <refs.rsp> --mode projectile-bomb-prepare [--apply]
+//   rewriter --rsp <refs.rsp> --mode dark-safe [--apply]      (host and server trees: IsPlayerSafe takes the client input first; plan 69 7g6 s6)
+//   rewriter --rsp <refs.rsp> --mode light-record [--apply]   (host and server trees: Lighting.AddLight recorder, entity contexts; plan 69 7g6 s2)
 //
 // The input is the same response file tools/build-server.sh writes: the same sources, references and defines, so the
 // semantic model here is the one the build compiles against. Field identity is resolved by symbol, not by name, so
@@ -133,7 +135,7 @@ internal static class Program
 		if (projectileLifecycleMode) mode = "projectile-lifecycle-foundation";
 		if (projectileUpdateMode) mode = "report";
 		if (rsp == null || !File.Exists(rsp)) { Console.Error.WriteLine("--rsp <refs.rsp> is required"); return 2; }
-		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "entity-struct-calls" && mode != "draw-record" && mode != "audio-trace" && mode != "ui-record") { Console.Error.WriteLine("unsupported --mode"); return 2; }
+		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "entity-struct-calls" && mode != "draw-record" && mode != "audio-trace" && mode != "ui-record" && mode != "light-record" && mode != "dark-safe") { Console.Error.WriteLine("unsupported --mode"); return 2; }
 		// Entity and Item have a staged path. Any other type is report-only until a decision says otherwise.
 		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
 		if (projectileLifecycleMode) mode = "projectile-lifecycle";
@@ -244,6 +246,8 @@ internal static class Program
 		if (mode == "tile-grid-owner") return RewriteTileGridOwner(trees, texts, apply);
 		if (mode == "draw-record") return RewriteDrawRecord(compilation, trees, texts, apply);
 		if (mode == "audio-trace") return RewriteAudioTrace(trees, apply);
+		if (mode == "light-record") return RewriteLightRecord(trees, apply);
+		if (mode == "dark-safe") return RewriteDarkSafe(trees, apply);
 		if (mode == "ui-record") return RewriteUiRecord(compilation, trees, apply);
 
 		var entity = compilation.GetTypeByMetadataName(targetType);
@@ -4151,6 +4155,116 @@ internal static class Program
 		foreach (var l in layers) Console.WriteLine("  layer mark: " + l);
 		Console.WriteLine("ui-record " + (apply ? "applied" : "would apply") + ": " + edits + " draw edit(s), " + marks + " layer mark(s) in " + files + " file(s), " + manual + " manual");
 		return manual > 0 && apply ? 4 : 0;
+	}
+
+	// plan 69 (7g6 s2): the light recorder (`--mode light-record [--apply]`, host and server trees). The two `Lighting.AddLight`
+	// overloads that reach the engine (the torch-colour one and the (i, j, r, g, b) one) start with one recorder call
+	// (LightRecorder.Add, csharp/common/PortDiag/LightRecorder.cs), before the `gamePaused` / `netMode` guard, so a dedicated
+	// server records too. The entity update methods (NPC.UpdateNPC, Projectile.Update, Player.Update, WorldItem.UpdateItem,
+	// Dust.UpdateDust, Gore.Update) get `LightRecorder.Enter(kind, type, index)` first and `Leave()` in a finally, so each light
+	// is logged under the entity that made it. The recorder reads only its arguments and changes nothing in the game; a second
+	// apply finds the calls and changes nothing.
+	private sealed class LightRecordRewriter : CSharpSyntaxRewriter
+	{
+		public int Hooks;
+		public readonly List<string> Unmatched = new List<string>();
+		private readonly bool _lighting;
+		public LightRecordRewriter(bool lighting) { _lighting = lighting; }
+
+		// (class, method, parameter count) -> the Enter arguments (kind, type, index).
+		private static readonly Dictionary<string, string> Contexts = new Dictionary<string, string>
+		{
+			{ "NPC.UpdateNPC/1", "1, this.type, i" },
+			{ "Projectile.Update/1", "2, this.type, i" },
+			{ "Player.Update/1", "3, 0, i" },
+			{ "WorldItem.UpdateItem/1", "4, this.type, i" },
+			{ "Dust.UpdateDust/0", "5, 0, 0" },
+			{ "Gore.Update/0", "6, this.type, 0" },
+		};
+
+		public override SyntaxNode VisitMethodDeclaration(MethodDeclarationSyntax node)
+		{
+			if (node.Body == null) return base.VisitMethodDeclaration(node);
+			var cls = node.Parent as TypeDeclarationSyntax;
+			string clsName = cls == null ? null : cls.Identifier.ValueText;
+			string name = node.Identifier.ValueText;
+			if (_lighting)
+			{
+				if (clsName != "Lighting" || name != "AddLight") return node;
+				if (node.Body.ToString().Contains("LightRecorder.")) return node;
+				string key = string.Join(",", node.ParameterList.Parameters.Select(p => p.Type.ToString()));
+				if (key == "int,int,int,float")
+				{
+					// After the TorchID.TorchColor(...) line: the colour is R, G, B times the amount.
+					var first = node.Body.Statements[0];
+					var stmt = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.LightRecorder.Add(i, j, R * lightAmount, G * lightAmount, B * lightAmount);");
+					Hooks++;
+					return node.WithBody(node.Body.WithStatements(AudioTraceRewriter.InsertLine(node.Body.Statements, 1, stmt)));
+				}
+				if (key == "int,int,float,float,float")
+				{
+					var stmt = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.LightRecorder.Add(i, j, r, g, b);");
+					Hooks++;
+					return node.WithBody(node.Body.WithStatements(AudioTraceRewriter.InsertLine(node.Body.Statements, 0, stmt)));
+				}
+				return node;
+			}
+			string ctx;
+			string ctxKey = clsName + "." + name + "/" + node.ParameterList.Parameters.Count;
+			if (clsName != null && Contexts.TryGetValue(ctxKey, out ctx) && node.Parent is ClassDeclarationSyntax && !node.Modifiers.Any(m => m.IsKind(SyntaxKind.AbstractKeyword)))
+			{
+				if (node.Body.ToString().Contains("LightRecorder.")) return node;
+				if (clsName == "Player" && node.ParameterList.Parameters[0].Type.ToString() != "int") return node;
+				string args = node.Modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)) ? ctx.Replace("this.type", "0") : ctx;
+				var enter = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.LightRecorder.Enter(" + args + ");");
+				var leave = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.LightRecorder.Leave();");
+				var tryStmt = SyntaxFactory.TryStatement(node.Body.WithoutTrivia(), default(SyntaxList<CatchClauseSyntax>), SyntaxFactory.FinallyClause(SyntaxFactory.Block(leave)));
+				var body = SyntaxFactory.Block(enter, tryStmt).WithTriviaFrom(node.Body);
+				Hooks++;
+				return node.WithBody(body);
+			}
+			return node;
+		}
+	}
+
+	// plan 69 (7g6 s6): `--mode dark-safe [--apply]`. `DontStarveDarknessDamageDealer.IsPlayerSafe(Player)` first asks
+	// SimInput.ClientDarkSafe(player) for the client's reading of the light (the input bits DarkKnown / DarkSafe of this tick's
+	// PlayerInput) and returns it when there is one; otherwise it reads the light as before.
+	private static int RewriteDarkSafe(List<SyntaxTree> trees, bool apply)
+	{
+		const string suffix = "/Terraria/GameContent/DontStarveDarknessDamageDealer.cs";
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith(suffix));
+		if (tree == null) { Console.Error.WriteLine("dark-safe: expected exactly one " + suffix + "; nothing written"); return 4; }
+		var method = tree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "IsPlayerSafe");
+		if (method == null || method.Body == null) { Console.Error.WriteLine("dark-safe: IsPlayerSafe not found"); return 4; }
+		if (method.Body.ToString().Contains("SimInput.")) { Console.WriteLine("dark-safe " + (apply ? "applied" : "would apply") + ": 0 hook(s) (already present)"); return 0; }
+		var stmt = SyntaxFactory.ParseStatement("{ int client = global::Terraria.PortDiag.SimInput.ClientDarkSafe(player); if (client >= 0) { return client == 1; } }");
+		var inner = ((BlockSyntax)stmt).Statements[0];
+		var inner2 = ((BlockSyntax)stmt).Statements[1];
+		var body = method.Body.WithStatements(AudioTraceRewriter.InsertLine(AudioTraceRewriter.InsertLine(method.Body.Statements, 0, inner2), 0, inner));
+		var outNode = tree.GetRoot().ReplaceNode(method, method.WithBody(body));
+		if (apply) File.WriteAllText(tree.FilePath, outNode.ToFullString());
+		Console.WriteLine("dark-safe " + (apply ? "applied" : "would apply") + ": 1 hook(s) in 1 file(s)");
+		return 0;
+	}
+
+	private static int RewriteLightRecord(List<SyntaxTree> trees, bool apply)
+	{
+		var targets = new[] { "/Terraria/Lighting.cs", "/Terraria/NPC.cs", "/Terraria/Projectile.cs", "/Terraria/Player.cs", "/Terraria/WorldItem.cs", "/Terraria/Dust.cs", "/Terraria/Gore.cs" };
+		int hooks = 0, files = 0;
+		foreach (var suffix in targets)
+		{
+			var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith(suffix));
+			if (tree == null) { Console.Error.WriteLine("light-record: expected exactly one " + suffix + "; nothing written"); return 4; }
+			var rewriter = new LightRecordRewriter(suffix == "/Terraria/Lighting.cs");
+			var outNode = rewriter.Visit(tree.GetRoot());
+			Console.WriteLine("  " + Rel(tree.FilePath) + " hooks: " + rewriter.Hooks);
+			if (apply && rewriter.Hooks > 0) File.WriteAllText(tree.FilePath, outNode.ToFullString());
+			hooks += rewriter.Hooks;
+			if (rewriter.Hooks > 0) files++;
+		}
+		Console.WriteLine("light-record " + (apply ? "applied" : "would apply") + ": " + hooks + " hook(s) in " + files + " file(s)");
+		return 0;
 	}
 
 	private static int RewriteAudioTrace(List<SyntaxTree> trees, bool apply)

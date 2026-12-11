@@ -7,6 +7,7 @@ pub mod effects;
 pub mod emote_ctx;
 pub mod entities;
 pub mod filters;
+pub mod lights;
 pub mod native_world;
 pub mod npc_ported_draw;
 pub mod npcs;

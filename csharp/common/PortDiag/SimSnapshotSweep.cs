@@ -10,7 +10,7 @@ internal static unsafe class SimSnapshotSweep
 {
 	private static int _state;
 	private static SimHost.NativeEntitySnap[] _buf = new SimHost.NativeEntitySnap[2048];
-	private static long _ticks, _rows, _mismatches, _trailRows, _trailPoints, _projTrailRows, _playerRows;
+	private static long _ticks, _rows, _mismatches, _trailRows, _trailPoints, _projTrailRows, _playerRows, _lightRows;
 	private static SimHost.NativePlayerSnap[] _playerBuf = new SimHost.NativePlayerSnap[256];
 	private static SimHost.NativeTrailRow[] _trailBuf = new SimHost.NativeTrailRow[256];
 	private static SimHost.NativeTrailPoint[] _pointBuf = new SimHost.NativeTrailPoint[1024];
@@ -68,6 +68,31 @@ internal static unsafe class SimSnapshotSweep
 		}
 		CheckTrails();
 		CheckPlayers();
+		CheckLights();
+	}
+
+	private static LightRecorder.Row[] _lightBuf = new LightRecorder.Row[1024];
+
+	// Version 36: the light list. The native copy of the tick's lights must equal the managed recorder's, row for row, bit for bit.
+	private static void CheckLights()
+	{
+		int count, status;
+		fixed (LightRecorder.Row* p = _lightBuf) status = LightRecorder.trs_sim_snapshot_read_lights(p, _lightBuf.Length, out count);
+		if (status == 2)
+		{
+			_lightBuf = new LightRecorder.Row[count * 2];
+			fixed (LightRecorder.Row* p = _lightBuf) status = LightRecorder.trs_sim_snapshot_read_lights(p, _lightBuf.Length, out count);
+		}
+		if (status != 0) { Miss("light read status " + status); return; }
+		var want = LightRecorder.TickLights;
+		if (count != want.Count) { Miss("lights " + count + " recorded " + want.Count + " at tick " + SimHost.Tick); return; }
+		for (int k = 0; k < count; k++)
+		{
+			_lightRows++;
+			LightRecorder.Row a = _lightBuf[k], b = want[k];
+			byte* pa = (byte*)&a, pb = (byte*)&b;
+			for (int i = 0; i < sizeof(LightRecorder.Row); i++) if (pa[i] != pb[i]) { Miss("light " + k + " byte " + i + " at tick " + SimHost.Tick); break; }
+		}
 	}
 
 	// Version 10: the player side table. One row per active player, in slot order, each compared with the managed player.
@@ -155,6 +180,6 @@ internal static unsafe class SimSnapshotSweep
 	internal static void Report()
 	{
 		if (!On) return;
-		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
+		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }

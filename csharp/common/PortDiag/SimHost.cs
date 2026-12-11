@@ -306,7 +306,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 35;
+	internal const uint SnapVersion = 36;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -365,6 +365,8 @@ internal static unsafe class SimHost
 		ok &= trailOk;
 		int playerRow;
 		ok &= trs_sim_player_layout(out playerRow) == 0 && playerRow == sizeof(NativePlayerSnap);
+		int lightRow;
+		ok &= LightRecorder.trs_sim_light_layout(out lightRow) == 0 && lightRow == sizeof(LightRecorder.Row);
 		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " version=" + snapVersion);
 		return ok;
 	}
@@ -405,6 +407,7 @@ internal static unsafe class SimHost
 	{
 		if (!On) return;
 		_tick = Main.GameUpdateCount;
+		LightRecorder.BeginTick();
 		trs_sim_begin_tick(_tick);
 	}
 
@@ -415,8 +418,10 @@ internal static unsafe class SimHost
 		trs_sim_end_tick();
 		Ticks++;
 		if (trs_sim_input_counts(out int inputs, out int syncs) == 0) { Inputs += inputs; Syncs += syncs; }
-		PublishSnapshot();
+		// Plan 69, 7g6 s3: the effects play first, so the lights their handlers add belong to this tick's snapshot (the list is
+		// published with the snapshot). The handlers only present; the snapshot reads the post-update state either way.
 		SimEffects.Play();
+		PublishSnapshot();
 		if (SimSnapshotSweep.On) SimSnapshotSweep.Check();
 		// The pre-FindFrame captures belong to this tick's rows: cleared after the publish and the sweep's read-back.
 		Array.Clear(_emotePre, 0, _emotePre.Length);
@@ -750,7 +755,8 @@ internal static unsafe class SimHost
 	{
 		int ws = sizeof(NativeWorldSnap), rs = sizeof(NativeEntitySnap), trs = sizeof(NativeTrailRow), tps = sizeof(NativeTrailPoint), pls = sizeof(NativePlayerSnap);
 		int trailAt = 16 + ws + n * rs;
-		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls];
+		int nl = LightRecorder.TickLights.Count, ls = sizeof(LightRecorder.Row);
+		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls];
 		byte[] magic = { (byte)'T', (byte)'R', (byte)'S', (byte)'S', (byte)'N', (byte)'A', (byte)'P', (byte)'1' };
 		for (int i = 0; i < 8; i++) bytes[i] = magic[i];
 		WriteU32(bytes, 8, SnapVersion);
@@ -789,6 +795,16 @@ internal static unsafe class SimHost
 			byte* pq = (byte*)&prow;
 			for (int i = 0; i < pls; i++) bytes[tat + i] = pq[i];
 			tat += pls;
+		}
+		// Version 36: the light list (a u32 count and the packed rows).
+		WriteU32(bytes, tat, (uint)nl);
+		tat += 4;
+		for (int k = 0; k < nl; k++)
+		{
+			LightRecorder.Row lrow = LightRecorder.TickLights[k];
+			byte* pl = (byte*)&lrow;
+			for (int i = 0; i < ls; i++) bytes[tat + i] = pl[i];
+			tat += ls;
 		}
 		System.IO.File.WriteAllBytes(DumpPath, bytes);
 	}

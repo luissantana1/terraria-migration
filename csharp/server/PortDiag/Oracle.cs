@@ -129,6 +129,7 @@ TreePaintDump.Run();
 			WorldItemSnapshot.Report();
 			Rust.ReportShadow();
 			PlayerCensus.Report();
+			LightSweep.Report();
 			ItemCensus.Report();
 			if (SimHost.On) { Console.WriteLine(SimHost.Summary()); SimSnapshotSweep.Report(); }
 			GameplayTrace.Close();
@@ -2334,6 +2335,8 @@ TreePaintDump.Run();
 		}
 		// N32-012: the scripted player census (PlayerCensus.cs), PLAYER_CENSUS=1 only.
 		PlayerCensus.Tick(t);
+		// Plan 69, 7g6 s2: the light sweep scenario, LIGHT_SWEEP only.
+		LightSweep.Tick(t);
 	}
 
 	// ---- plans/11: DamageVar luck branches, behind ORACLE_LUCK=1 -----------------------------------

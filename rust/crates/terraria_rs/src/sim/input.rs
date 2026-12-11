@@ -39,6 +39,11 @@ pub const IN_DOWN_HOLD: u32 = 1 << 26;
 /// `tryKeepingHoveringUp` / `tryKeepingHoveringDown` (case 13).
 pub const IN_HOVER_UP: u32 = 1 << 27;
 pub const IN_HOVER_DOWN: u32 = 1 << 28;
+/// The client's reading of `DontStarveDarknessDamageDealer.IsPlayerSafe` is present (plan 69, 7g6 s6; user decision
+/// 2026-12-11: the darkness is read on the client, as vanilla's multiplayer does, and reaches the sim as input).
+pub const IN_DARK_KNOWN: u32 = 1 << 29;
+/// With [`IN_DARK_KNOWN`]: the light at the player's centre is at least 0.1 (the player is safe from the darkness).
+pub const IN_DARK_SAFE: u32 = 1 << 30;
 
 /// Requests that vanilla runs as a method call while reading input (`TriggersSet.CopyInto`): `QuickBuff`,
 /// `TrySwitchingLoadout(n)`, next / previous loadout.
@@ -84,6 +89,11 @@ impl PlayerInput {
         let c = self.controls;
         c & bit != 0
     }
+
+    /// The client's darkness reading: `Some(safe)` when the input carries one.
+    pub fn dark_safe(&self) -> Option<bool> {
+        self.has(IN_DARK_KNOWN).then(|| self.has(IN_DARK_SAFE))
+    }
 }
 
 /// The state-sync part of `MessageBuffer` case 13 (a remote player's authoritative state, not input). The netcode
@@ -121,6 +131,16 @@ impl TickInput {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_darkness_reading_is_carried_in_two_control_bits() {
+        let none = PlayerInput { controls: IN_LEFT, ..PlayerInput::default() };
+        assert_eq!(none.dark_safe(), None);
+        assert_eq!(PlayerInput { controls: IN_DARK_KNOWN, ..PlayerInput::default() }.dark_safe(), Some(false));
+        assert_eq!(PlayerInput { controls: IN_DARK_KNOWN | IN_DARK_SAFE | IN_UP, ..PlayerInput::default() }.dark_safe(), Some(true));
+        // A safe bit without the known bit is not a reading.
+        assert_eq!(PlayerInput { controls: IN_DARK_SAFE, ..PlayerInput::default() }.dark_safe(), None);
+    }
 
     #[test]
     fn last_input_of_a_player_wins() {

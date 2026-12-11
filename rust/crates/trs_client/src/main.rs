@@ -31,6 +31,7 @@
 //! - `TRS_PLAYERS=1`             the player draw layer: the vanilla layer registry, run per tick over the draw sets built from the `TRS_SNAPSHOT_DUMP` player rows (plan 69, 7e1, 7e2; the layers draw nothing until 7e3)
 //! - `TRS_PROJ=1`                projectiles from the `TRS_SNAPSHOT_DUMP` rows: the sweep's PASS types drawn (plan 69, 7d1), the rest as boxes
 //! - `TRS_BG=1`                 the background state machine ticked per client tick and drawn before the world (plan 69, 7f1c, 7f3); the rain after the projectiles (7f6)
+//! - `TRS_ENTITY_LIGHTS=1`      the sim's light list from the `TRS_SNAPSHOT_DUMP` rows added to the light map, kept per update as vanilla does (plan 69, 7g6 s4)
 //! - `TRS_NPCS_LOG=1`            with `TRS_NPCS=1`: one line per NPC drawn (slot, type, frame, screen box)
 //!
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
@@ -188,6 +189,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // The player layer (TRS_PLAYERS=1, plan 69, 7e1-7e2): its draw sets come from the same held snapshot, per client tick.
     let mut players = PlayerLayer::from_env();
     let players_held = players.as_ref().and_then(|_| env("TRS_SNAPSHOT_DUMP").filter(|p| !p.is_empty())).map(|_| trs_client::entities::source_snapshot());
+    // Plan 69, 7g6 s4: the sim's light list (snapshot version 36) from the same dump.
+    let mut entity_lights = trs_client::lights::EntityLights::from_env();
+    let lights_held = entity_lights.as_ref().and_then(|_| env("TRS_SNAPSHOT_DUMP").filter(|p| !p.is_empty())).map(|_| trs_client::entities::source_snapshot());
     let proj_rows = projs.as_ref().is_some_and(|p| p.has_rows());
     let entities: Vec<_> = entities.into_iter().filter(|e| !(npc_rows && e.kind == Kind::Npc) && !(proj_rows && e.kind == Kind::Projectile)).collect();
     let entity_alpha = env("TRS_ENTITY_ALPHA").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.5);
@@ -274,6 +278,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     Some(fx) => fx.spawn_npc_effects(v, (dw, dh), &pending),
                     None => n.note_unwired(npcs::unwired_without_effects(&pending)),
                 }
+            }
+            if let (Some(el), Some(snap), Some(engine)) = (&mut entity_lights, &lights_held, v.lighting.as_mut()) {
+                el.advance(snap, engine);
             }
             let t0 = Instant::now();
             if light_gpu {

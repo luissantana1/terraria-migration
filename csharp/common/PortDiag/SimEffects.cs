@@ -46,6 +46,22 @@ internal static unsafe class SimEffects
 	// The handler of each source (the module whose pump queued the effect).
 	private static bool Dispatch(ref SimHost.NativeEffect e)
 	{
+		// Plan 69, 7g6 s2: the lights a handler adds are logged under the entity the effect belongs to.
+		int kind = 0, type = 0, slot = e.Entity;
+		switch (e.Source)
+		{
+			case FxNpc: if (slot >= 0 && slot < Main.npc.Length && Main.npc[slot] != null) { kind = 1; type = Main.npc[slot].type; } break;
+			case FxPlayer: if (slot >= 0 && slot < Main.player.Length) kind = 3; break;
+			case FxItem: if (slot >= 0 && slot < Main.item.Length && Main.item[slot] != null) { kind = 4; type = Main.item[slot].type; } break;
+			case FxProjectile: case FxProjectileKill: case FxProjectileScheduler: if (slot >= 0 && slot < Main.projectile.Length && Main.projectile[slot] != null) { kind = 2; type = Main.projectile[slot].type; } break;
+		}
+		LightRecorder.Push(kind, type, slot);
+		try { return DispatchInner(ref e); }
+		finally { LightRecorder.Pop(); }
+	}
+
+	private static bool DispatchInner(ref SimHost.NativeEffect e)
+	{
 		switch (e.Source)
 		{
 			case FxNpc: return NpcBridge.PlayEffect(e.Entity, ref e);

@@ -5240,6 +5240,7 @@ internal sealed class DrawProbeGame : Main
 				}
 			for (int tick = 1; tick <= ticks; tick++)
 			{
+				global::Terraria.PortDiag.LightRecorder.TickOverride = tick;
 				Dust.UpdateDust();
 				int active = 0;
 				for (int i = 0; i < 6000; i++)

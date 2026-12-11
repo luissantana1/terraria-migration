@@ -18,7 +18,26 @@ internal static unsafe class SimInput
 		QuickHeal = 1u << 12, QuickMana = 1u << 13, Dash = 1u << 14, ArmorSetAbility = 1u << 15, Inv = 1u << 16,
 		CreativeMenu = 1u << 17, MapZoomIn = 1u << 18, MapZoomOut = 1u << 19, MapAlphaUp = 1u << 20, MapAlphaDown = 1u << 21,
 		MapFullScreen = 1u << 22, MapStyle = 1u << 23, Pulley = 1u << 24, Shield = 1u << 25, DownHold = 1u << 26,
-		HoverUp = 1u << 27, HoverDown = 1u << 28;
+		HoverUp = 1u << 27, HoverDown = 1u << 28,
+		// Plan 69, 7g6 s6: the client's reading of DontStarveDarknessDamageDealer.IsPlayerSafe (a client-decided value).
+		DarkKnown = 1u << 29, DarkSafe = 1u << 30;
+
+	private static readonly sbyte[] _dark = new sbyte[256];
+	private static readonly uint[] _darkTick = new uint[256];
+
+	/// The darkness reading of this tick's input for `p` (DarkKnown and DarkSafe): 1 safe, 0 not safe, -1 none. The rewritten
+	/// IsPlayerSafe (rewriter mode dark-safe) takes it before it reads the light itself.
+	internal static int ClientDarkSafe(Player p)
+	{
+		int i = p.whoAmI;
+		return i >= 0 && i < 256 && _darkTick[i] == Main.GameUpdateCount + 1 ? _dark[i] : -1;
+	}
+
+	private static void SetDark(int i, bool safe)
+	{
+		_dark[i] = (sbyte)(safe ? 1 : 0);
+		_darkTick[i] = Main.GameUpdateCount + 1;
+	}
 
 	internal static void FromLocal(Player p, int i)
 	{
@@ -66,6 +85,13 @@ internal static unsafe class SimInput
 		Bit(p.mapFullScreen, MapFullScreen); Bit(p.mapStyle, MapStyle); Bit(p.pulley, Pulley); Bit(p.shieldRaised, Shield);
 		Bit(p.controlDownHold, DownHold); Bit(p.tryKeepingHoveringUp, HoverUp); Bit(p.tryKeepingHoveringDown, HoverDown);
 		bool local = p.whoAmI == Main.myPlayer;
+		// The local player's own client reads the light (the host client's engine, or the native client's light map).
+		if (source == Local && !Main.dedServ)
+		{
+			bool safe = Lighting.GetColor((int)p.Center.X / 16, (int)p.Center.Y / 16).ToVector3().Length() >= 0.1f;
+			c |= DarkKnown | (safe ? DarkSafe : 0u);
+			SetDark(p.whoAmI, safe);
+		}
 		return new SimHost.NativePlayerInput
 		{
 			Player = p.whoAmI,
@@ -86,6 +112,7 @@ internal static unsafe class SimInput
 	{
 		uint c = input.Controls;
 		bool B(uint bit) => (c & bit) != 0;
+		if (B(DarkKnown) && p.whoAmI >= 0 && p.whoAmI < 256) SetDark(p.whoAmI, B(DarkSafe));
 		p.controlUp = B(Up); p.controlDown = B(Down); p.controlLeft = B(Left); p.controlRight = B(Right);
 		p.controlJump = B(Jump); p.controlUseItem = B(UseItem); p.controlUseTile = B(UseTile); p.controlThrow = B(Throw);
 		p.controlHook = B(Hook); p.controlTorch = B(Torch); p.controlSmart = B(Smart); p.controlMount = B(Mount);

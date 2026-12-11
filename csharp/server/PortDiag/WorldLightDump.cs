@@ -19,6 +19,13 @@ namespace Terraria.PortDiag;
 //   3. for each area in LIGHT_AREAS ("x,y,w,h;x,y,w,h", tile coordinates of a screen area), makes a new
 //      LightingEngine, seeds its scanner and both light maps' FastRandoms (LIGHT_SEEDS "s,a,b", default 1,2,3), runs
 //      its private ProcessScan(area), ProcessBlur(), Present() and writes the presented map.
+// Plan 69, 7g6 s4: LIGHT_LIGHTS=<LIGHT_RECORD tsv> adds the lights of tick LIGHT_LIGHTS_TICK (default 0) to each area's engine before
+// its blur (Lighting.AddLight's engine call, so vanilla's own ApplyPerFrameLights applies them). LIGHT_SEQ_HZ="144,360" with
+// LIGHT_SEQ_AREA="x,y,w,h" and LIGHT_SEQ_TICKS="t1,t2,..." (ticks of the tsv, one per game update, cycling) also writes
+// <path>.seq: the engine driven by render frames at each rate (60 updates a second; the scan on frame % 4 == 2, the blur and present on
+// frame % 4 == 3 as ProcessArea does, Main.GameUpdateCount set before each frame, each new update's lights added to the engine),
+// the presented map after every blur. The format: the case count (i32), then per case hz, frames, x, y, w, h (i32) and per frame
+// the update count (i32), a blurred flag (i32) and, if blurred, w*h cells of R, G, B (f32), column-major.
 // Output: the area count (i32), then per area x, y, w, h of the processed (inflated) area (i32) and w*h cells
 // column-major of R, G, B (f32) and the mask (byte). Harness only: the world file is never written.
 internal static class WorldLightDump
@@ -68,6 +75,9 @@ internal static class WorldLightDump
 		Main.SceneState.airLightDecay = 1f;
 		Main.SceneState.solidLightDecay = 1f;
 
+		string lightsPath = Environment.GetEnvironmentVariable("LIGHT_LIGHTS");
+		if (string.IsNullOrEmpty(lightsPath)) lightsPath = null;
+		long lightsTick = long.TryParse(Environment.GetEnvironmentVariable("LIGHT_LIGHTS_TICK"), out long lt) ? lt : 0;
 		var list = areas.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
 		using var output = new BinaryWriter(File.Create(path));
 		output.Write(list.Length);
@@ -83,6 +93,11 @@ internal static class WorldLightDump
 			typeof(LightMap).GetField("_random", Any).SetValue(working, new FastRandom(seeds[1]));
 			typeof(LightMap).GetField("_random", Any).SetValue(active, new FastRandom(seeds[2]));
 			t.GetMethod("ProcessScan", Any).Invoke(engine, new object[] { new Rectangle(r[0], r[1], r[2], r[3]) });
+			if (lightsPath != null)
+			{
+				typeof(Main).GetField("_gameUpdateCount", Any).SetValue(null, 1000u);
+				foreach (var l in ReadLights(lightsPath, lightsTick)) engine.AddLight(l.x, l.y, l.c);
+			}
 			t.GetMethod("ProcessBlur", Any).Invoke(engine, null);
 			t.GetMethod("Present", Any).Invoke(engine, null);
 			var map = (LightMap)t.GetField("_activeLightMap", Any).GetValue(engine);
@@ -96,6 +111,7 @@ internal static class WorldLightDump
 					output.Write((byte)map.GetMask(x, y));
 				}
 		}
+		if (lightsPath != null && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIGHT_SEQ_HZ"))) WriteSequence(path + ".seq", lightsPath, seeds);
 		// LIGHT_SKY_DUMP=<path>: Main.SetBackColor + ApplyColorOfTheSkiesToTiles over a sweep of times (every 300 ticks
 		// of day and night, each moon phase at night), default InfoToSetBackColor: per line day, time, moon phase, then
 		// sky, sun, moon RGBA and tile RGB.
@@ -126,6 +142,78 @@ internal static class WorldLightDump
 			Console.WriteLine("[WORLD-LIGHT] sky dump to " + skyPath + "; horizon renderer " + (Main.instance?.HorizonRenderer?.GetType().Name ?? "null"));
 		}
 		Console.WriteLine("[WORLD-LIGHT] dump: " + list.Length + " areas, seeds " + string.Join(",", seeds) + " to " + path);
+	}
+
+	private static System.Collections.Generic.List<(int x, int y, Vector3 c)> ReadLights(string path, long tick)
+	{
+		var list = new System.Collections.Generic.List<(int x, int y, Vector3 c)>();
+		var ic = System.Globalization.CultureInfo.InvariantCulture;
+		foreach (string line in File.ReadLines(path))
+		{
+			string[] f = line.Split('\t');
+			if (f.Length < 9 || f[0] != "L" || long.Parse(f[1], ic) != tick) continue;
+			list.Add((int.Parse(f[4], ic), int.Parse(f[5], ic), new Vector3(float.Parse(f[6], ic), float.Parse(f[7], ic), float.Parse(f[8], ic))));
+		}
+		return list;
+	}
+
+	private static void WriteSequence(string path, string lightsPath, ulong[] seeds)
+	{
+		int[] hz = Array.ConvertAll(Environment.GetEnvironmentVariable("LIGHT_SEQ_HZ").Split(','), int.Parse);
+		int[] r = Array.ConvertAll(Environment.GetEnvironmentVariable("LIGHT_SEQ_AREA").Split(','), int.Parse);
+		long[] ticks = Array.ConvertAll(Environment.GetEnvironmentVariable("LIGHT_SEQ_TICKS").Split(','), long.Parse);
+		int frames = int.TryParse(Environment.GetEnvironmentVariable("LIGHT_SEQ_FRAMES"), out int fr) ? fr : 48;
+		var perTick = new System.Collections.Generic.Dictionary<long, System.Collections.Generic.List<(int x, int y, Vector3 c)>>();
+		foreach (long tk in ticks) perTick[tk] = ReadLights(lightsPath, tk);
+		using var output = new BinaryWriter(File.Create(path));
+		output.Write(hz.Length);
+		foreach (int rate in hz)
+		{
+			var engine = new LightingEngine();
+			Type t = typeof(LightingEngine);
+			object scanner = t.GetField("_tileScanner", Any).GetValue(engine);
+			scanner.GetType().GetField("_random", Any).SetValue(scanner, new FastRandom(seeds[0]));
+			typeof(LightMap).GetField("_random", Any).SetValue(t.GetField("_workingLightMap", Any).GetValue(engine), new FastRandom(seeds[1]));
+			typeof(LightMap).GetField("_random", Any).SetValue(t.GetField("_activeLightMap", Any).GetValue(engine), new FastRandom(seeds[2]));
+			var rect = new Rectangle(r[0], r[1], r[2], r[3]);
+			// The first frame of the cycle is the scan (state 2): the cycle starts at frame 2 of 4.
+			uint added = 0;
+			var map = (LightMap)null;
+			output.Write(rate); output.Write(frames);
+			Rectangle area = default;
+			var body = new System.Collections.Generic.List<(uint count, bool blurred, Vector3[] cells)>();
+			for (int f = 2; f < frames + 2; f++)
+			{
+				uint count = (uint)((long)f * 60 / rate) + 1;
+				while (added < count)
+				{
+					added++;
+					foreach (var l in perTick[ticks[(added - 1) % ticks.Length]]) engine.AddLight(l.x, l.y, l.c);
+				}
+				typeof(Main).GetField("_gameUpdateCount", Any).SetValue(null, count);
+				bool blurred = false;
+				Vector3[] cells = null;
+				if (f % 4 == 2) t.GetMethod("ProcessScan", Any).Invoke(engine, new object[] { rect });
+				else if (f % 4 == 3)
+				{
+					t.GetMethod("ProcessBlur", Any).Invoke(engine, null);
+					t.GetMethod("Present", Any).Invoke(engine, null);
+					map = (LightMap)t.GetField("_activeLightMap", Any).GetValue(engine);
+					area = (Rectangle)t.GetField("_activeProcessedArea", Any).GetValue(engine);
+					cells = new Vector3[area.Width * area.Height];
+					for (int x = 0; x < area.Width; x++) for (int y = 0; y < area.Height; y++) cells[x * area.Height + y] = map[x, y];
+					blurred = true;
+				}
+				body.Add((count, blurred, cells));
+			}
+			output.Write(area.X); output.Write(area.Y); output.Write(area.Width); output.Write(area.Height);
+			foreach (var fb in body)
+			{
+				output.Write(fb.count); output.Write(fb.blurred ? 1 : 0);
+				if (fb.blurred) foreach (Vector3 c in fb.cells) { output.Write(c.X); output.Write(c.Y); output.Write(c.Z); }
+			}
+		}
+		Console.WriteLine("[WORLD-LIGHT] sequence dump: rates " + string.Join(",", hz) + " to " + path);
 	}
 
 	private static ulong[] Parse(string s, ulong[] fallback)

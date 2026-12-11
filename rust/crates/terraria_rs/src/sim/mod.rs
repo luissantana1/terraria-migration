@@ -12,6 +12,7 @@
 
 pub mod effect;
 pub mod input;
+pub mod light;
 pub mod snapshot;
 pub mod tick;
 
@@ -65,6 +66,7 @@ impl Sim {
         back.trail_rows.clear();
         back.trail_points.clear();
         back.players.clear();
+        back.lights.clear();
     }
 
     pub fn end_tick(&mut self) {

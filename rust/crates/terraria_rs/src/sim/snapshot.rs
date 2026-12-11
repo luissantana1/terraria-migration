@@ -525,9 +525,9 @@ pub const SNAP_EVENT_MECH_QUEEN_UP: u64 = 1 << 36;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2). The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2; 36: the light list [`LightRow`] after the player table, one row per `Lighting.AddLight` call of the tick, plan 69 7g6 s3, approved by the user 2026-12-11). The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 35;
+pub const SNAP_VERSION: u32 = 36;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -611,6 +611,17 @@ pub struct WorldSnap {
     pub mouse_text_color: u8,
 }
 
+/// One `Lighting.AddLight` call (version 36): the tile cell and the colour, as vanilla's `AddLight(i, j, r, g, b)` takes them.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct LightRow {
+    pub x: i32,
+    pub y: i32,
+    pub r: f32,
+    pub g: f32,
+    pub b: f32,
+}
+
 /// One tick's snapshot.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
@@ -623,6 +634,8 @@ pub struct Snapshot {
     pub trail_points: Vec<TrailPoint>,
     /// The player side table (version 10): one row per active player, in slot order.
     pub players: Vec<PlayerSnap>,
+    /// The light list (version 36): every `Lighting.AddLight` call of the tick, in call order (plan 69 7g6).
+    pub lights: Vec<LightRow>,
     /// Whether the world part carries the visual clocks (version 5). `false` for a version 4 dump: its clocks are zero
     /// here and are not vanilla's.
     pub has_clocks: bool,
@@ -664,14 +677,14 @@ pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
         let at = 16 + world_bytes + k * row_size;
         entities.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const EntitySnap) });
     }
-    let (trail_rows, trail_points, players) =
-        if bytes.len() == rows_end { (Vec::new(), Vec::new(), Vec::new()) } else { decode_trails(&bytes[rows_end..])? };
-    Ok(Snapshot { world, entities, trail_rows, trail_points, players, has_clocks })
+    let (trail_rows, trail_points, players, lights) =
+        if bytes.len() == rows_end { (Vec::new(), Vec::new(), Vec::new(), Vec::new()) } else { decode_trails(&bytes[rows_end..])? };
+    Ok(Snapshot { world, entities, trail_rows, trail_points, players, lights, has_clocks })
 }
 
 /// The trail side table at the end of a dump (see [`decode_dump`]): the counts, then the packed rows and points; then
 /// the player side table when present.
-fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Vec<PlayerSnap>), String> {
+fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Vec<PlayerSnap>, Vec<LightRow>), String> {
     let (row_size, point_size) = (std::mem::size_of::<TrailRow>(), std::mem::size_of::<TrailPoint>());
     if bytes.len() < 8 {
         return Err(format!("dump has {} bytes after the rows, not a trail table", bytes.len()));
@@ -682,7 +695,7 @@ fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Vec<Pl
     if bytes.len() < trail_end {
         return Err(format!("trail table length {} does not match {nrows} rows and {npoints} points", bytes.len() - 8));
     }
-    let players = if bytes.len() == trail_end { Vec::new() } else { decode_players(&bytes[trail_end..])? };
+    let (players, lights) = if bytes.len() == trail_end { (Vec::new(), Vec::new()) } else { decode_players(&bytes[trail_end..])? };
     let mut rows = Vec::with_capacity(nrows);
     for k in 0..nrows {
         let at = 8 + k * row_size;
@@ -696,21 +709,38 @@ fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Vec<Pl
         // SAFETY: as above.
         points.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const TrailPoint) });
     }
-    Ok((rows, points, players))
+    Ok((rows, points, players, lights))
 }
 
-/// The player side table at the end of a dump: a u32 count, then the packed rows.
-fn decode_players(bytes: &[u8]) -> Result<Vec<PlayerSnap>, String> {
+/// The player side table at the end of a dump: a u32 count, then the packed rows; then (version 36) the light list: a
+/// u32 count and the packed [`LightRow`]s (a dump that ends at its player table reads with no lights).
+fn decode_players(bytes: &[u8]) -> Result<(Vec<PlayerSnap>, Vec<LightRow>), String> {
     let size = std::mem::size_of::<PlayerSnap>();
     if bytes.len() < 4 {
         return Err(format!("dump has {} bytes after the trail table, not a player table", bytes.len()));
     }
     let n = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
-    if bytes.len() != 4 + n * size {
+    let players_end = 4 + n * size;
+    if bytes.len() < players_end {
         return Err(format!("player table length {} does not match {n} rows", bytes.len() - 4));
     }
     // SAFETY: the length was checked above; the type is packed plain data, read unaligned.
-    Ok((0..n).map(|k| unsafe { std::ptr::read_unaligned(bytes[4 + k * size..].as_ptr() as *const PlayerSnap) }).collect())
+    let players = (0..n).map(|k| unsafe { std::ptr::read_unaligned(bytes[4 + k * size..].as_ptr() as *const PlayerSnap) }).collect();
+    let rest = &bytes[players_end..];
+    if rest.is_empty() {
+        return Ok((players, Vec::new()));
+    }
+    let lsize = std::mem::size_of::<LightRow>();
+    if rest.len() < 4 {
+        return Err(format!("dump has {} bytes after the player table, not a light table", rest.len()));
+    }
+    let nl = u32::from_le_bytes(rest[..4].try_into().unwrap()) as usize;
+    if rest.len() != 4 + nl * lsize {
+        return Err(format!("light table length {} does not match {nl} rows", rest.len() - 4));
+    }
+    // SAFETY: as above.
+    let lights = (0..nl).map(|k| unsafe { std::ptr::read_unaligned(rest[4 + k * lsize..].as_ptr() as *const LightRow) }).collect();
+    Ok((players, lights))
 }
 
 #[cfg(test)]

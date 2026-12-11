@@ -166,6 +166,8 @@ struct FixtureWorld {
     light: Color,
     add_light_calls: usize,
     add_torch_calls: usize,
+    /// Plan 69, 7g6 s2: the `AddLight` calls of the pass in progress, torch calls resolved to their colour.
+    lights: Vec<(i32, i32, [f32; 3])>,
 }
 
 impl DustWorld for FixtureWorld {
@@ -197,11 +199,13 @@ impl DustWorld for FixtureWorld {
     fn npc(&self, _i: usize) -> NpcView {
         NpcView::default()
     }
-    fn add_light(&mut self, _i: i32, _j: i32, _r: f32, _g: f32, _b: f32) {
+    fn add_light(&mut self, i: i32, j: i32, r: f32, g: f32, b: f32) {
         self.add_light_calls += 1;
+        self.lights.push((i, j, [r, g, b]));
     }
-    fn add_light_torch(&mut self, _i: i32, _j: i32, _torch_id: i32, _amount: f32) {
+    fn add_light_torch(&mut self, i: i32, j: i32, torch_id: i32, amount: f32) {
         self.add_torch_calls += 1;
+        self.lights.push((i, j, trs_world::light::torch_light(&trs_world::draw::DrawEnv::default(), torch_id, amount)));
     }
 }
 
@@ -339,6 +343,7 @@ fn main() {
         light: Color { r: 255, g: 255, b: 255, a: 255 },
         add_light_calls: 0,
         add_torch_calls: 0,
+        lights: Vec::new(),
     };
     println!("[dust_check] fixture: {} tiles, header ticks {ticks}, capacity {capacity}, maxDustToDraw {max_draw}", world.tiles.len());
 
@@ -427,12 +432,57 @@ fn main() {
             per_tick.push((t, Some(line), Vec::new()));
         }
     }
+    // Plan 69, 7g6 s2: vanilla's `AddLight` calls per tick (the probe's LIGHT_RECORD=<dir>/light.tsv), if recorded.
+    let vanilla_lights: Option<BTreeMap<i64, Vec<(i32, i32, [f32; 3])>>> = std::fs::read_to_string(format!("{dir}/light.tsv")).ok().map(|text| {
+        let mut m: BTreeMap<i64, Vec<(i32, i32, [f32; 3])>> = BTreeMap::new();
+        for l in text.lines() {
+            let f: Vec<&str> = l.split('\t').collect();
+            if f.len() >= 9 && f[0] == "L" {
+                m.entry(f[1].parse().unwrap()).or_default().push((f[4].parse().unwrap(), f[5].parse().unwrap(), [f[6].parse().unwrap(), f[7].parse().unwrap(), f[8].parse().unwrap()]));
+            }
+        }
+        m
+    });
+    let (mut light_v, mut light_p, mut light_ticks_bad) = (0usize, 0usize, 0usize);
+    let mut light_by_type: BTreeMap<i64, (usize, usize)> = BTreeMap::new();
+    let mut light_examples: Vec<String> = Vec::new();
     let mut update_tally = Tally::default();
     let mut update_types = std::collections::BTreeSet::new();
     let mut tick_mismatch_ticks = 0usize;
     let mut first_tick_bad: Option<i64> = None;
     for (t, header_line, dust_lines) in &per_tick {
+        world.lights.clear();
         update_dust(&mut pool, &update_env, &mut world, &mut rng);
+        if let Some(vl) = &vanilla_lights {
+            let empty = Vec::new();
+            let v = vl.get(t).unwrap_or(&empty);
+            let p = &world.lights;
+            light_v += v.len();
+            light_p += p.len();
+            // Multiset difference (the float colours by bits), each side's extras attributed to the dust nearest its cell
+            // in the tick's vanilla state.
+            let key = |l: &(i32, i32, [f32; 3])| (l.0, l.1, l.2[0].to_bits(), l.2[1].to_bits(), l.2[2].to_bits());
+            let mut counts: BTreeMap<(i32, i32, u32, u32, u32), i64> = BTreeMap::new();
+            for l in v { *counts.entry(key(l)).or_default() += 1; }
+            for l in p { *counts.entry(key(l)).or_default() -= 1; }
+            let nearest = |x: i32, y: i32| -> i64 {
+                dust_lines.iter().filter(|d| d.get("active").boolean()).min_by_key(|d| {
+                    let (dx, dy) = ((d.get("px").flt() / 16.0) as i32 - x, (d.get("py").flt() / 16.0) as i32 - y);
+                    dx * dx + dy * dy
+                }).map_or(-1, |d| d.get("type").int())
+            };
+            let mut bad = false;
+            for (k, n) in counts.iter().filter(|(_, n)| **n != 0) {
+                bad = true;
+                let ty = nearest(k.0, k.1);
+                let e = light_by_type.entry(ty).or_default();
+                if *n > 0 { e.0 += *n as usize } else { e.1 += (-*n) as usize }
+                if light_examples.len() < 12 {
+                    light_examples.push(format!("tick {t} cell ({},{}) rgb bits {:08x},{:08x},{:08x}: {} (near dust type {ty})", k.0, k.1, k.2, k.3, k.4, if *n > 0 { format!("vanilla only x{n}") } else { format!("port only x{}", -*n) }));
+                }
+            }
+            if bad { light_ticks_bad += 1; }
+        }
         let h = header_line.expect("tick header");
         let vs = h.get("statics");
         let rs = &pool.statics;
@@ -501,6 +551,15 @@ fn main() {
         "[dust_check] world calls (port): add_light {}, add_light_torch {}",
         world.add_light_calls, world.add_torch_calls
     );
+    if vanilla_lights.is_some() {
+        println!("[dust_check] AddLight per tick: vanilla {light_v} calls, port {light_p} calls, ticks with a different list {light_ticks_bad}");
+        for (ty, (vo, po)) in &light_by_type {
+            println!("[dust_check]   dust type {ty}: vanilla-only {vo}, port-only {po}");
+        }
+        for e in &light_examples {
+            println!("[dust_check]   {e}");
+        }
+    }
     let failed = spawn_tally.mismatched_slots + update_tally.mismatched_slots;
     println!("[dust_check] {}", if failed == 0 && update_tally.first.is_none() { "PASS: 0 mismatches" } else { "FAIL" });
 }
