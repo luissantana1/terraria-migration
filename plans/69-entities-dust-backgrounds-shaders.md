@@ -5045,7 +5045,7 @@ checks are most of it. `Graphics/Light` (5,452 lines) is the lighting engine, al
 | 7g3 | **Dyes (armour shaders).** The 120 armour dye items (68 direct + 13 calls of `LoadBasicColorDye`; the plan's earlier 67 was wrong) over their 40 `PixelShader` passes, and the 12 hair items; applied where vanilla binds them (NPC, projectile, player, dust draws: the `entity_shader` input of 7c-7e) | ~0.6k C# | ~1.5-2k | per pass GPU = reference; the sweeps' dyed states (new probe states) PASS | **Status (2026-12-10, close-out): a, b, c, d (device PASS), e, f (player dyes behind TRS_DYES=1; mount dyes blocked on a snapshot bump), h (legacy hair CPU delegates, behind TRS_DYES=1; 1980/1985 stand-ins) done; g not done (snapshot bump 34 and the dust Apply(null) decision are the user's). See "7g3 status" and "Handoff (after 7g3)".**
 | 7g4 | **Misc shaders and vertex strips.** `MiscShaderData` (22), `VertexStrip`, the eight drawers, `FinalFractalHelper`; the projectile and NPC types waiting on them | ~1.3k | ~1.5-2k | per pass GPU = reference; the waiting projectile/NPC types PASS in their sweeps | **Status (2026-12-10): done but 995 and the cloud draw. s0-s2 (table, binding, GPU passes), s3 (strip builder), s4/s5 (drawers, call sites, 933/1100 sprites, the client strip layer), projectile sweep 1107 PASS; s6 (995) and the HorizonClouds cloud draw left ("7g4 status (final)", "Handoff (after 7g4, final)").**
 | 7g5 | **Screen shaders, scene filters and sky passes.** `ScreenShaderData` (20), `Filters.Scene` (25), the shader passes of 7f's skies; the Moon Lord, pillars, 548, 636, 657, 681 | ~1.5k | ~2k | per pass GPU = reference; the waiting NPC types PASS; filtered screen captures equal vanilla's within the tolerance  **Status (2026-12-10): s1-s8 done except what "7g5 status (final)" lists as open (the Moon Lord parts: user check; the pillar force fields; 636's untested states).** Counts corrected: `Filters.Scene` 27, not 25; 2 overlays; 19 skies.
-| 7g6 | **Per-frame lights.** The 462 `AddLight` sites: find which already reach the client (the deferred effects of plan 63, the dust layer, the draw-time calls of 7d), wire the rest from the native modules, feed them into the light map | (462 sites) | ~0.5-1k | the `AddLight` call list per matched state recorded from vanilla and compared; plan 68's `light_compare` with the lights: 0 differences beyond float noise. **2026-12-11: s2, s3, s4, s6 done (recorder, snapshot v36 light list, client list, IsPlayerSafe input bits); s5 (tree tops, waterfalls) and the AI_067 / HeroicisWingDust read-backs open: see "7g6 status (final)".** |
+| 7g6 | **Per-frame lights.** The 462 `AddLight` sites: find which already reach the client (the deferred effects of plan 63, the dust layer, the draw-time calls of 7d), wire the rest from the native modules, feed them into the light map | (462 sites) | ~0.5-1k | the `AddLight` call list per matched state recorded from vanilla and compared; plan 68's `light_compare` with the lights: 0 differences beyond float noise. **2026-12-11: s2, s3, s4, s6 done (recorder, snapshot v36 light list, client list, IsPlayerSafe input bits); s5 (tree tops, waterfalls) open; AI_067 and HeroicisWingDust read-backs ported (PlayerInput 42 bytes); 174 of 195 entity names exact, 21 listed in "7g6 follow-up": see "7g6 status (final)".** |
 | 7g7 | **Close-out.** What is left of step 7 (with reasons), the final Handoff of plan 69, `PLATFORM_ARCHITECTURE.md` §11 step 7 status; the on-screen comparisons per category listed for the user's quiet machine | — | small | the step-7 numbers per category  **Done 2026-12-10** ("7g7 status (close-out of step 7)") |
 
 Order notes: 7g1 first. 7g2-7g6 can swap order; 7g6 needs no shaders and could run any time after 7d. The same rules as 7c-7f:
@@ -8980,7 +8980,7 @@ snapshot, and the cargo tests (see the 7g5 final status for the command).
   `/tmp/claude-1000/-home-luis-games-Terraria-port-decomp/21faa0b2-b68b-4514-8e3b-0ad6a5737c86/scratchpad/light-census.tsv`
   (regenerate with `tools/gen-light-census.py --tsv <path>`).
 
-## 7g6 status (final) (2026-12-11): s2-s4 and s6 done, s5 and the s7 ports not done
+## 7g6 status (final) (2026-12-11): s2-s4, s6 and the s7 read-backs done, s5 (tree tops, waterfalls) not done
 
 **What ran** (one run, committed in one piece because the s6 input bits touch the rewriter, `lights.rs` and `input.rs` that the
 earlier slices also use).
@@ -9029,7 +9029,7 @@ earlier slices also use).
     (`owner == Main.myPlayer && Main.netMode != 2`) it reads `Lighting.GetColor` at the projectile and at the player,
     counts `localAI[1]` while both are under 0.15, and calls `player.Hurt(..., 3, 0)` with `Main.rand` draws. Porting needs a
     per-projectile client light reading that reaches the sim; there is no such input channel (a new input row or snapshot
-    field), so **this part is stopped for the user's approval** of an ABI change.
+    field), so this part needed an ABI change; the user approved it ("Client reads, as darkness") and it is ported, see "7g6 follow-up" below.
   - Another light read that feeds the RNG: `Player.HeroicisWingDust` (Player.cs 30952) reads the light at the mounted centre and
     gates 8 dust spawns with `Main.rand.NextFloat()`; the number of `Main.rand` draws depends on it. Same decision as above.
   - `Projectile.cs` 35670 and 35684 are gated on `Lighting.NotRetro` (a client setting); no sim effect.
@@ -9043,11 +9043,67 @@ earlier slices also use).
 
 **Gates on the final tree:** see "Gates (7g6 final)" below.
 
-**Gates (7g6 final)**, run on the final tree by `reports/tmp-7g6/gate-final.sh` (output in `reports/tmp-7g6/gate/`): NPC `V1=g6n1 V2=g6n2`: `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0; DRAW 0; UNSTABLE 0`; projectile `V1=h3 V2=h4`: `types 1136; PASS 1107; NO_PORT_PATH 29; THROWS 3; DRAW 0; UNSTABLE 0`; player 7e8s4a: `states=1388 pass=1388 fail=0`, round trip 1388, FAIL 0; player 7g3j5a: `states=1652 pass=1652 fail=0`, round trip 1652, FAIL 0; BG `port states 600 PASS 600 FAIL 0`, `draw PASS 360 / 360`; flag-off `world_snapshot` (The_Dope_Base) `cmp: identical` to `base.png` (`TRS_ENTITY_LIGHTS` unset); `light_compare`: 3 areas 0 differ, with the recorded lights 2 areas 0 differ and the 60, 144 and 360 Hz sequences 0 cells differ (RESULT: PASS); negative control (no update count) FAILs at 360 Hz with 12 cells differing, as required; cargo tests (`TRS_REQUIRE_GPU=1`, `--no-fail-fast`, terraria_rs, trs_present, trs_client, trs_world, trs_render, trs_render_vk with `TRS_SHADER_ASM` and `TRS_TILE_ASM` set): all pass (a first run without the two `*_ASM` variables failed the four `trs_render_vk` tests that need them, and passed with them); server sweep `SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 ... The_Dope_Base 600`: `layout ok ... version=36`, `snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0`; `tools/build-server.sh`, `tools/build-host.sh` and `tools/build-draw-probe.sh`: csc errors 0.
+## 7g6 follow-up (2026-12-11, after the user's answers "Client reads, as darkness" and "Finish L1 diffs first")
 
-**Handoff (after 7g6):** (1) s5 (above) with the tree traversal; (2) the DIFF / MISSING / EXTRA names in `compare-sites.txt`
+**1. The two read-backs are ported under the `IsPlayerSafe` rule** (commit 583e278). The owning client reads its light map and
+sends the result as input. This needed the approved input change and no snapshot change (snapshot stays at version 36):
+`PlayerInput` grows from 35 to 42 bytes (`light_bits` u8, `cube_proj` i16, `wing_light` f32; `layout ok ... input=42/42`).
+- Companion Cube (`AI_067`, type 653, host command 117 in `ProjectileBridge.cs`): `LB_PLAYER_KNOWN`/`LB_PLAYER_DARK` (light at
+  the owner under 0.15), `LB_CUBE_KNOWN`/`LB_CUBE_DARK` (light at the cube under 0.15) and `cube_proj`, the cube's projectile
+  index, so a reading is used only for that cube (another cube of the same owner reads the light itself).
+- `Player.HeroicisWingDust` (rewriter mode `dark-safe`, second hook): `LB_WING_KNOWN` and `wing_light`, the lightness at the
+  mounted centre already remapped `Utils.Remap(.., 0.2, 0.4, 0, 1)`.
+- Client side: `trs_client::lights::{cube_input_fields, wing_light, is_dark15}`; managed side `SimInput.Capture` for the local
+  player and `SimInput.ClientCubeDark` / `ClientWingLight` for the readers. The oracle and the dedicated server carry no
+  reading and read their own light. The native client sends no inputs yet (platform step 9): unit tested only.
+  VALIDATION_RULES.md has the row.
+
+**2. The light-list differences.** New compare tools: `tools/light-classify.py` (per name, tick by tick, exact multisets of
+(x, y, r, g, b), the call site ignored; the first differing tick and the equal calls before it) and
+`tools/light-first-diff.py`. New sweep mode `LIGHT_SWEEP_ONLY=n24,p100,i58,...`: one entity per batch, `Main.rand` reseeded at each
+batch start on both sides (`reports/tmp-7g6/only.txt` lists the 206 names). Three real port causes were found and fixed:
+- **Context lost** (the "no site" EXTRA `Style1Early`, 638 calls, and `proj:438` MISSING): projectile scheduler commands ran
+  outside any entity context, so the lights were logged under `-`. `ExecuteSchedulerCommand` now runs under the projectile's
+  context (`ProjectileBridge.cs`). Not a light bug, a naming one; after it the `-` name is empty on both sides.
+- **Start-up fixtures** (the EXTRA `proj:0` `ExecuteStyle138Presentation`, `proj:335` `CastLightOpen`, the census 1 MISSING /
+  2 EXTRA names): the oracle's own self-checks (laboratory sweeps, `SnapshotTick` fixtures at ticks 0 and 1) run synthetic
+  projectiles and queued effects that played as game effects. Their lights and effects are now not logged and dropped
+  (`LightRecorder.Suppressed`, `SimEffects.DiscardPending`, `LaboratoryGuard.Active`). Gameplay is not touched.
+- **NPC lights one tick ahead** (46 NPC names differed in position from the first call, e.g. 83, 84, 179, 244, 277-280):
+  the NPC's presentation commands play as deferred effects after the tick, so the light code read the NPC's position after
+  the move; vanilla ran it before. The effect now carries `position` and `ai[0..3]` of the moment (`sim::defer_npc_presentation`:
+  effect floats 8-13, 14 = present; `SimEffectsBridges.cs` sets them for the call). NPC names equal went from 124/195 to 174/195.
+
+**Result on the single-entity run** (`lo-v1` vanilla, `lo-p3` port, same 206 names, 10300 ticks; full list in
+`reports/tmp-7g6/classify-p3.txt`): 174 names EQUAL (every tick, every call, colours to 4 digits). item 128 names: 121 EQUAL, 7 other;
+npc 66 names: 52 EQUAL, 14 other; proj 1 name: EQUAL. Calls vanilla / port: item 87642 / 74364, npc 29472 / 29494, proj 4141 / 4141.
+The 21 other names, each with its first differing tick:
+- `item:58`, `item:282` (vanilla-only / position): hearts that stay in the world and are picked up at other times. A second
+  vanilla run (`lo-v2`) differs from `lo-v1` on exactly these two names (126 of 128 item names equal), so they are the
+  baseline noise, not the port.
+- `item:3453`, `3454`, `3455`, `4143`, `5043` and `npc:484` (colour): every call at the same tile with the same colour
+  direction and the same magnitude range (`Main.rand.Next(90, 111) * 0.01` times a clock): the random draw differs, the
+  formula is the same code. The other 120 flicker items are equal, so the effect stream follows vanilla's in most batches;
+  not yet explained why it slips in these five batches. Open.
+- `npc:355`, `358`, `654` (colour, 8-9 calls on the port against 19): constant brightness times `scale`; the scale and the
+  critter's lifetime come from spawn / AI random draws. Open (same question as above for the NPC random stream).
+- `npc:388` (port-only), `525`, `526`, `527`, `566`, `583`, `584`, `585`, `653`, `661` (position after 6 to 69 equal calls): wandering and
+  flying NPCs; the first difference is a position one tile off after the AI's random choice. 52 NPC names with random AI are
+  equal over 100 ticks, so the stream is aligned at the batch start; the divergence point per name is listed in `classify-p3.txt`.
+  Open: either a random draw order difference in those types or an effect-stream slip; the next slice should run the
+  `light-classify` list with an NPC position record next to the lights.
+The earlier batched run (`ls-v1` / `ls-p2`, 25 NPCs, 40 projectiles and 100 items at once) cannot be equal after the first
+interaction: NPC 57 of 69 names equal, items 1 of 128, proj 1 of 7 equal (44, 100, 115, 180, 438, 658 differ by position
+after 0 to 120 equal calls; calls vanilla 26855, port 11341). No projectile name is MISSING or EXTRA any more, and no `-` name
+is left on either side. The projectile names need an entity-level record of their own (projectiles 44, 100, 115, 180, 438, 658
+are shot by other entities, so a single-projectile batch makes no light on either side).
+Tree tops and waterfalls stay open until their draw code is ported.
+
+**Gates (7g6 final)**, run on the final tree by `reports/tmp-7g6/gate-final.sh` (output in `reports/tmp-7g6/gate/`): NPC `V1=g6n1 V2=g6n2`: `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0; DRAW 0; UNSTABLE 0`; projectile `V1=h3 V2=h4`: `types 1136; PASS 1107; NO_PORT_PATH 29; THROWS 3; DRAW 0; UNSTABLE 0`; player 7e8s4a: `states=1388 pass=1388 fail=0`, round trip 1388, FAIL 0; player 7g3j5a: `states=1652 pass=1652 fail=0`, round trip 1652, FAIL 0; BG `port states 600 PASS 600 FAIL 0`, `draw PASS 360 / 360`; flag-off `world_snapshot` (The_Dope_Base) `cmp: identical` to `base.png` (`TRS_ENTITY_LIGHTS` unset); `light_compare`: 3 areas 0 differ, with the recorded lights 2 areas 0 differ and the 60, 144 and 360 Hz sequences 0 cells differ (RESULT: PASS); negative control (no update count) FAILs at 360 Hz with 12 cells differing, as required; cargo tests (`TRS_REQUIRE_GPU=1`, `--no-fail-fast`, terraria_rs, trs_present, trs_client, trs_world, trs_render, trs_render_vk with `TRS_SHADER_ASM` and `TRS_TILE_ASM` set): all pass (a first run without the two `*_ASM` variables failed the four `trs_render_vk` tests that need them, and passed with them); server sweep `SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 ... The_Dope_Base 600`: `layout ok ... version=36`, `snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0`; `tools/build-server.sh`, `tools/build-host.sh` and `tools/build-draw-probe.sh`: csc errors 0. Re-run after the follow-up (`reports/tmp-7g6/gate-final2.sh`): NPC 693, projectile 1107, player 1388/1388 and 1652/1652 (FAIL 0), BG 600/600 and 360/360, flag-off snapshot identical, `light_compare` and the 60/144/360 Hz sequences PASS (negative control FAIL at 360 Hz), cargo 22 targets 2005 passed 0 failed with the two `*_ASM` variables, server sweep `layout ok ... input=42/42 ... version=36`, `snapshot sweep: ticks 718, rows 13348 ... light rows 0, mismatches 0`.
+
+**Handoff (after 7g6):** (0) the 21 open names of "7g6 follow-up" (an NPC position record next to the lights, the effect random stream); (1) s5 (above) with the tree traversal; (2) the DIFF / MISSING / EXTRA names in `compare-sites.txt`
 (21 item names are all `UpdateItem_VisualEffects`; check whether the item lights differ by state or by count); (3) the client
-sending `IN_DARK_*` (platform step 9) and the AI_067 / HeroicisWingDust read-backs (need an ABI decision); (4) s4 sources for
+sending `IN_DARK_*`, `light_bits`, `cube_proj` and `wing_light` (platform step 9; the AI_067 and HeroicisWingDust read-backs are ported, see "7g6 follow-up"); (4) s4 sources for
 players, armour and critters were not looked at here (they reach the recorder already through the choke point).
 
 ## 7g7 status (close-out of step 7) (2026-12-10)
