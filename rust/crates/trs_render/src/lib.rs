@@ -62,6 +62,25 @@ pub struct Sprite {
     /// The dye's image, bound as the pass's sampler 1 (plan 69, 7g3 e: `ArmorShaderData.Apply` sets `Textures[1]` for the
     /// `UseImage` dyes). `None` binds the 1x1 white stand-in, as every dye pass had before 7g3 e. Only a dye pass reads it.
     pub dye_image: Option<DyeImageId>,
+    /// The scissor rectangle in drawable pixels (x, y, w, h), as vanilla's `GraphicsDevice.ScissorRectangle` while a
+    /// `SpriteBatch` has scissor testing on (plan 70, 8b1). Outward-rounded to whole pixels and clamped to the target; a
+    /// rectangle with no area draws nothing. `None` is the whole target, as every sprite drew before 8b1. The rectangle is
+    /// in device pixels: it is not turned by the view flip nor by a UI transform (vanilla's scissor is not transformed).
+    pub clip: Option<[f32; 4]>,
+    /// The texture sampler the quad reads its texels with (plan 70, 8b1: vanilla's `SamplerState.PointClamp` or
+    /// `LinearClamp`). The world draws keep [`SpriteSampler::Point`].
+    pub sampler: SpriteSampler,
+}
+
+/// A sprite's texture sampler, as vanilla's `SamplerState`s (clamped in both directions). Atlas pages have no mipmaps,
+/// so the two differ only in the filter.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SpriteSampler {
+    /// `SamplerState.PointClamp`: nearest texel. The default and the world's sampler.
+    #[default]
+    Point,
+    /// `SamplerState.LinearClamp`: bilinear. Vanilla's UI scales its textures with it (the map, the minimap, the UI scale).
+    Linear,
 }
 
 /// One dye pass's constant registers: 16 float4s (`c0`-`c15`).
@@ -114,6 +133,8 @@ impl Sprite {
             params: [0.0; 8],
             dye: None,
             dye_image: None,
+            clip: None,
+            sampler: SpriteSampler::Point,
         }
     }
 }

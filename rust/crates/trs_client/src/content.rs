@@ -205,7 +205,7 @@ impl Content {
             if y > size.1 as f32 {
                 break;
             }
-            out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [0.0, 0.0, w as f32, h as f32], dst: [x, y, w as f32 * scale, h as f32 * scale], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None });
+            out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [0.0, 0.0, w as f32, h as f32], dst: [x, y, w as f32 * scale, h as f32 * scale], color: [1.0; 4], shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point });
             i += 1;
         }
     }
@@ -234,7 +234,7 @@ impl Content {
                     }
                 };
                 let [sx, sy, sw, sh] = g.src.map(|v| v as f32);
-                out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [sx, sy, sw, sh], dst: [x + g.x + dx, y + g.y + dy, sw, sh], color: trs_render::premultiply(c), shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None });
+                out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [sx, sy, sw, sh], dst: [x + g.x + dx, y + g.y + dy, sw, sh], color: trs_render::premultiply(c), shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point });
             }
         }
     }

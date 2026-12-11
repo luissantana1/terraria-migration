@@ -365,6 +365,6 @@ fn sprite_of(d: &DrawData, sheets: &BTreeMap<String, (TextureId, (i32, i32))>) -
         blend: Blend::Alpha,
         shader: trs_render::ShaderId::NONE,
         params: [0.0; 8],
-        dye: None, dye_image: None,
+        dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point,
     })
 }

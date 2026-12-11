@@ -40,7 +40,7 @@ fn sprite(tex: TextureId, src: [f32; 4], pos: Vec2, color: Color, rot: f32, orig
         blend: Blend::Alpha,
         shader: trs_render::ShaderId::NONE,
         params: [0.0; 8],
-        dye: None, dye_image: None,
+        dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point,
     }
 }
 

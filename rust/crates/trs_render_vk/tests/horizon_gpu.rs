@@ -80,7 +80,7 @@ fn sprite(tex: trs_render::TextureId, k: usize, a: f32, shader: ShaderId) -> Spr
         blend: Blend::Alpha,
         shader,
         params: [a, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        dye: None, dye_image: None,
+        dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point,
     }
 }
 

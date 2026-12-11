@@ -210,6 +210,8 @@ fn sprite(tex: trs_render::TextureId, k: usize, c: &Case, colour: [f32; 4], bloc
         flip_y: false,
         blend: Blend::Alpha,
         shader: ShaderId::dye(c.pass as u16),
+        clip: None,
+        sampler: trs_render::SpriteSampler::Point,
         params: [0.0; 8],
         dye: Some(block),
         dye_image,
