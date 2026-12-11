@@ -299,6 +299,9 @@ user answers.
     play test on the quiet machine? [Yes.]
 11. **Achievements** (local, 15b): the screen is ported (8g8b), the data is not synced. Confirm.
 12. **Play test:** the on-screen checks wait for the quiet machine. The play-test script is written in 8i. [When the user says so.]
+13. **AnisotropicClamp in the sprite layer** (8b3a, decided 2026-12-11, 'Copy vanilla'): added. `SpriteSampler::Anisotropic` is
+    vanilla's `SamplerState.AnisotropicClamp` (the overflow-hidden `Begin` of `UIElement.Draw`), with `MaxAnisotropy` 4 (FNA, read from
+    the vanilla probe). A device without `samplerAnisotropy` filters linearly. [Decided; see 8b3a status.]
 
 ## 8a status (final, 2026-12-10)
 
@@ -548,10 +551,64 @@ registered by name (`KindRegistry`). A mod's layer goes in with `insert_after`; 
   `tests/events.rs`; the layout dump is `tests/layout.rs`. To regenerate the vanilla dumps, use `tools/build-ui-layout-probe.sh`
   and `UI_LAYOUT_SPEC` / `UI_EVENT_SCRIPT` (see the probe header).
 
-## 8b3a status: base widgets, part 1 (partly done)
+## 8b3a status: base widgets, part 1 (partly done; UIList and AnisotropicClamp done 2026-12-11)
 
-Scope of this sub-step: 18 widgets of `GameContent/UI/Elements`. Result: **10 of 18 done and checked**; **8 not ported** (not started,
-not blocked by a defect: text widgets need 8b4, the list needs the overflow clip path). Nothing here is marked done beyond what the
+Scope of this sub-step: 18 widgets of `GameContent/UI/Elements`. Result: **11 of 18 done and checked** (UIList added 2026-12-11);
+**7 not ported** (not blocked by a defect: the five text widgets need 8b4, `UIItemIcon` and `UIItemSlot` need 8d1).
+
+### Update 2026-12-11: AnisotropicClamp and UIList (the 'Copy vanilla' decision)
+
+- **Decision (2026-12-11, 'Copy vanilla'):** the anisotropic clamp is added to the sprite layer and used where vanilla uses it. Vanilla's
+  `UIElement.Draw` overflow-hidden `Begin` (and its restore) uses `SamplerState.AnisotropicClamp`; the port does the same. `MaxAnisotropy`
+  is **4**: the vanilla probe prints `[ui-widget] sampler AnisotropicClamp max-anisotropy 4 filter Anisotropic` (the first draft had 16,
+  corrected before the check). The Vulkan sampler asks for 4, clamped to the device limit. A device without `samplerAnisotropy` (the
+  feature is enabled at device creation when present) filters linearly; this device has it.
+- **Sampler (slice 0, `bf6f897`, fix `be4eba6`):** `SpriteSampler::Anisotropic`, descriptor binding 3 of the atlas set (`sprite_aniso.frag`,
+  its own pipeline per blend, a run key like the linear run). `ui_gpu` (2 new tests): at 1:1 anisotropic equals point; on a 3:1 minification
+  of a 24x4 black and white stripe texture (8x4 draw), linear returns the texel exactly (255, 0, 255, 0, ...) and anisotropic returns about
+  128 (`anisotropic reds (row 1): [106, 128, 128, 128, 128, 128, 128, 149]`): the three taps average the stripes. Measured, not guessed.
+- **UIList (slice 4, `9c22d36`):** `trs_ui/src/list.rs`, ported 1:1 from `UIList.cs`: `Add` (`Append`, `UpdateOrder`, inner `Recalculate`),
+  `Remove` (the sort runs with the item still in the list, as vanilla), `Clear` (no scroll bar or height update, as vanilla), `Goto`,
+  `SetScrollbar`, `UpdateOrder`, `UpdateScrollbar`, `RecalculateChildren` (items' tops and padding; a single item has no padding),
+  `DrawSelf` (the inner list's top is `0 - value`, then `Recalculate`), `ScrollWheel` (the bubbling to the parent first, then the bar's
+  `ViewPosition -= value`). The inner list (kind `UIInnerList`) draws only the children that overlap its parent's rectangle
+  (`Collision.CheckAABBvAABBCollision`) and `ContainsPoint` is true. The overflow walk is `UIElement.Draw`'s: the device scissor is read,
+  End, `GetClippingRectangle` (the inner rectangle through the UI scale, clamped to the screen, then to the device scissor), Begin with
+  the anisotropic clamp, the children, End, the saved scissor back, Begin with the anisotropic clamp. `UpdateOrder` uses .NET's introsort
+  (`dotnet_sort`, the `List.Sort(Comparison)` algorithm): `UIElement.CompareTo` is 0, so the order of 17 or more items is the introsort's,
+  not the insertion order. Vanilla's layout confirms it (the `list_many` item positions).
+- **Checks:** the probe (`UiLayoutProbe.cs`, with `REMOVE` and `CLEAR` fields and the list parent `Add`) on six new fixtures in
+  `ui_widget_fixtures.tsv`: `list_empty`, `list_panels` (UIPanel and UIImage children, a press and a hover), `list_many` (30 items of 24,
+  the bar attached, wheel to 0, middle and end, the bar pressed and dragged to 80 and 120, released, wheel again), `list_clipped_parent`
+  (a list partly outside an overflow-hidden parent, a panel below it), `list_remove` (`Remove` of row 2), `list_clear` (`Clear`).
+  Two vanilla runs (`reports/tmp-8/s5-list-a`, `s5-list-b`) are cmp-equal (layout 642 lines, draws 860 lines). The references in
+  `rust/crates/trs_ui/tests/data/` are these runs. The 130 layout and 386 draw lines of the old fixtures are unchanged (a prefix of the new
+  output). `widgets.rs` runs all twelve fixtures: layout equal, draw record equal (begin lines, the overflow clip and sampler included).
+- **Draw record canonical form:** a begin is written before the first call that follows it in the record, across frames, and a begin after
+  the last call is not written (`tools/ui-widget-check.py` does this; `widgets.rs` now does the same). Found by the first comparison
+  (frames with no draws).
+- **Not ported (named, not decided):** `ManualSortMethod` (no caller in the fixtures; a delegate from the caller), the list items'
+  `CompareTo` overrides (none in the fixtures), `GetSnapPoints` of a list (the generic children walk), `GetViewCullingArea`, `OnDraw` and the
+  `UseImmediateMode` and `OverrideSamplerState` branch of `UIElement.Draw` (not used by the list; the 8b3a widgets do not set them),
+  `UIList.AddRange` (no such method in the pristine source; there is `Add`, `Remove`, `Clear` and `Goto`). `Goto` is ported but not checked
+  by a fixture. The hover of the inner list (`ContainsPoint` true) is not in an event trace: the list fixtures check layout and draws, not
+  the event order (the event script is the 8b2 one, menu only).
+- **Other vanilla users of `AnisotropicClamp`** (`UIWorldCreation`, `CaptureCamera`, `ScreenShaderData`, `LegacyPlayerRenderer`) are not
+  ported with their widgets (8b4 and later); the sampler is there for them.
+
+### Gates (update 2026-12-11, on the tree at `9c22d36`)
+
+- Cargo, the brief's command: `2080 passed, 0 failed`, rc 0 (`reports/tmp-8/s5-cargo-test.log`).
+- Widget check: `widget_layout_equals_vanilla` and `widget_draw_calls_equal_vanilla` pass on the twelve fixtures; `ui_gpu` 6/6 with the
+  two anisotropic tests.
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh s5list`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}` (`reports/tmp-8/s5-npc.txt`).
+- Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh s5list`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}` (`reports/tmp-8/s5-proj.txt`).
+- Player 7e8s4a: `states=1388 pass=1388 fail=0`, `"status": "FAIL"` count 0. Player 7g3j5a: `states=1652 pass=1652 fail=0`, count 0. The checks were run as
+  `player_drawset_check -- <sweep log> <output json>` (two arguments, as `gate-l2.sh`; the third, record, argument is optional and was not passed).
+- BG draw: `draw PASS 360 / 360 in scope`; BG port (`bg_sweep_check ... --port`): `port states 600 PASS 600 FAIL 0` (`reports/tmp-8/s5-bg.txt`).
+- Flag-off world snapshot (`The_Dope_Base`, 2145,274 960x540 1 12:00): `cmp` identical to `reports/tmp-7c/ws/base.png`.
+- No snapshot bump, no ABI change, no new client-kept clock or local-player value, no window or play test.
+ Nothing here is marked done beyond what the
 checks show.
 
 ### Per widget
@@ -578,7 +635,7 @@ canonical draw lines (`tools/ui-widget-check.py`) with the vanilla references in
 | UITextPanel | NOT PORTED | - | - | text (8b4) |
 | UISelectableTextPanel | NOT PORTED | - | - | text (8b4) |
 | UIHeader | NOT PORTED | - | - | text (8b4) |
-| UIList | NOT PORTED | - | - | Recalculate, RecalculateChildren, UpdateScrollbar and the overflow clip (8b2 deferred item 4) |
+| UIList | DONE (8b3a update) | equal | equal | list_empty, list_panels, list_many (30 items: wheel to 0, middle, end; bar pressed and dragged), list_clipped_parent, list_remove, list_clear |
 | UIItemIcon | NOT PORTED | - | - | item texture and ItemSlot draw (8d1); element only is not split out yet |
 | UIItemSlot | NOT PORTED | - | - | ItemSlot.Draw and Handle (8d1); layout only in 8b3a |
 
@@ -589,6 +646,7 @@ Text widgets: a text draw is not checked yet, so no text line is in the referenc
 - `5cf0691` slice 1: UIPanel, UIImage, UIImageWithBorder, UIImageFramed, UISlicedImage; the probe widget mode; `begin_scissored` in `trs_render::ui`.
 - `e599656` slice 2: UIImageButton, UIColoredImageButton, UIToggleImage, UIProgressBar with its inner bar; event hooks in `input.rs` dispatch (before and after the base, as vanilla's overrides).
 - `cd21448` slice 3a: UIScrollbar; mouse position read at draw time; probe batch sidecar frame marks.
+- `bf6f897` and `be4eba6` (2026-12-11): the anisotropic clamp sampler (decision 13); `9c22d36`: UIList with the overflow walk.
 
 ### Gates (run after `cd21448`)
 
@@ -607,14 +665,16 @@ Notes on the gate runs: the player check was run as `player_drawset_check -- <sw
 
 ### Open items
 
-1. **AnisotropicClamp (decision needed).** Vanilla's `UIElement.Draw` overflow `Begin` uses `SamplerState.AnisotropicClamp`. The port has only Point and Linear samplers. Not decided; the port would map this to Linear with a named mismatch unless the user decides otherwise. Needed by UIList and any overflow-clipped element.
-2. **Overflow clip path.** Vanilla replaces the device scissor (not intersects it). `begin_scissored` exists in `trs_render::ui`; the Rust overflow draw walk is not written yet (needed by UIList).
+1. **AnisotropicClamp: closed** (decided 2026-12-11, 'Copy vanilla'; see the update above).
+2. **Overflow clip path: closed.** The walk is in `trs_ui/src/draw.rs` (`draw_tree`), the clip in `list.rs`; the device scissor is replaced, not intersected, as vanilla.
 3. **Sounds are data.** Hover and toggle sounds are appended to `ElementTree::sounds`; the mixer is 8g. Sound calls are not compared with vanilla's `SoundEngine` yet.
-4. **UIList and the 8b2 deferred item 4** (`Recalculate` and `RecalculateChildren`, scroll bar interplay): open.
+4. **UIList: closed** (the 8b2 deferred item 4); what is not ported is named in the update above.
 5. **Second vanilla run for slice 3a exited with rc=1.** The run output has no error line and completed (draw-probe done, 130 layout lines, record and batch equal to the first run, which exited with rc=0). Cause not found; the outputs were used because they are complete and equal.
 6. **Batch sidecar marks** (`DrawBatchProbe.Mark`) are written but `tools/ui-widget-check.py` does not read them yet; the draws are paired by the record's own marks.
 7. **UIScrollbar jump** uses the event mouse position where vanilla reads `UserInterface.ActiveInstance.MousePosition`; the two are equal in the fixtures (a press is dispatched at the interface's mouse) but not separately checked.
 
 ### Handoff to 8b3b
 
-8b3b (base widgets, part 2) can start on its own widgets; it uses the same probe and `widgets.rs` pattern. Before 8b3b closes, 8b3a still has the 8 widgets above; they belong to 8b4 (text), the overflow path and item 4 (UIList), and 8d1 (slot). Decision 1 (AnisotropicClamp) is needed before the list is checked.
+8b3b (base widgets, part 2) can start on its own widgets; it uses the same probe and `widgets.rs` pattern. Before 8b3b closes, 8b3a still has
+the 7 widgets above (11 of 18 done): the five text widgets belong to 8b4, and `UIItemIcon` and `UIItemSlot` to 8d1. The overflow path, the
+anisotropic clamp (decision 13) and UIList are done.
