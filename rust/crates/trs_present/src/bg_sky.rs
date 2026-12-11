@@ -360,11 +360,13 @@ pub struct SkyEnv<'a> {
 }
 
 /// The sun and moon state the draw writes: `sunModY`, `moonModY`, `starsHit`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct SkyState {
     pub sun_mod_y: i16,
     pub moon_mod_y: i16,
     pub stars_hit: i32,
+    /// `LastCelestialBodyPosition * ScreenSize` (pixels) of the last sun or moon draw; zero before the first.
+    pub celestial_px: [f32; 2],
 }
 
 /// `Main.DrawSunAndMoon` (Main.cs 64225-64407), without the title screen's grab and the event branches (asserted off).
@@ -481,6 +483,15 @@ pub fn draw_sun_and_moon(st: &mut SkyState, env: &SkyEnv, out: &mut Vec<BgDraw>)
     }
     st.sun_mod_y = ((st.sun_mod_y as f64) * 0.999) as i16;
     st.moon_mod_y = ((st.moon_mod_y as f64) * 0.999) as i16;
+    // Main.cs 64404 (after the decay at 64361): `LastCelestialBodyPosition` in pixels, before the division by ScreenSize.
+    // Not set on the remix early return above (vanilla returns before it too).
+    st.celestial_px = if env.day_time { [num3 as f32, (num4 + st.sun_mod_y as i32) as f32] } else { [num6 as f32, (num7 + st.moon_mod_y as i32) as f32] };
+}
+
+/// `Main.LastCelestialBodyPosition`: the pixel position times 1 / `ScreenSize` (Main.cs 64405), as the cloud and sky shaders read
+/// it after `* ScreenSize` (`NextHorizonRenderer.GetCelestialBodyPosition`).
+pub fn last_celestial_body_position(st: &SkyState, screen: [f32; 2]) -> [f32; 2] {
+    [st.celestial_px[0] / screen[0], st.celestial_px[1] / screen[1]]
 }
 
 /// The inputs of `DrawStarsInBackground` the port reads from the game.
@@ -661,7 +672,7 @@ impl SkyRun {
             clouds: vec![crate::bg_cloud::Cloud::default(); crate::bg_cloud::CLOUD_COUNT],
             cloud_rng: UnifiedRandom::new(20261209 + sn),
             star_rng: FastRandom::new(seed ^ 0xA5A5_A5A5),
-            sky: SkyState { sun_mod_y: (sn % 11 - 5) as i16, moon_mod_y: (sn % 13 - 6) as i16, stars_hit: 0 },
+            sky: SkyState { sun_mod_y: (sn % 11 - 5) as i16, moon_mod_y: (sn % 13 - 6) as i16, stars_hit: 0, celestial_px: [0.0; 2] },
             reset_pending: true,
         }
     }
@@ -675,7 +686,7 @@ impl SkyRun {
             clouds: vec![crate::bg_cloud::Cloud::default(); crate::bg_cloud::CLOUD_COUNT],
             cloud_rng: UnifiedRandom::new(cloud_seed),
             star_rng: FastRandom::new(star_seed ^ 0xA5A5_A5A5),
-            sky: SkyState { sun_mod_y: 0, moon_mod_y: 0, stars_hit: 0 },
+            sky: SkyState { sun_mod_y: 0, moon_mod_y: 0, stars_hit: 0, celestial_px: [0.0; 2] },
             reset_pending: true,
         }
     }

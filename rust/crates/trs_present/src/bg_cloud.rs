@@ -506,3 +506,134 @@ pub fn draw_clouds_distant(
         }
     }
 }
+
+// ---- L3 part 2 (plan 69, 7g4 "the real HorizonClouds"): the cloud pass's inputs and its quads ----
+
+/// `HorizonHelper.GetCelestialBodyColors`: the sun's colour (a constant) and the moon's (the moon table times the phase's strength).
+pub const SUN_COLOUR: [u8; 3] = [255, 246, 204];
+
+/// `HorizonHelper.MoonColors`, by `Main.moonType`.
+const MOON_COLOURS: [[u8; 3]; 9] = [[230, 235, 255], [250, 235, 160], [230, 255, 230], [160, 240, 255], [180, 255, 255], [230, 255, 230], [255, 180, 255], [255, 200, 180], [225, 180, 255]];
+
+/// The sun and moon colours of `HorizonHelper.GetCelestialBodyColors` (`GetMoonColor`: pumpkin, snow and drunk overrides in
+/// that order; `GetMoonStrength` = `Remap(|4 - moonPhase|, 0, 4, 0, 1)`; `Color * float` truncates each channel).
+pub fn celestial_body_colours(moon_type: i32, moon_phase: i32, pumpkin_moon: bool, snow_moon: bool, drunk_world_gen: bool) -> ([u8; 3], [u8; 3]) {
+    let mut c = MOON_COLOURS[moon_type.clamp(0, 8) as usize];
+    if pumpkin_moon {
+        c = [255, 225, 180];
+    }
+    if snow_moon {
+        c = [220, 220, 255];
+    }
+    if drunk_world_gen {
+        c = [255, 255, 255];
+    }
+    let strength = ((4 - moon_phase).abs() as f32 / 4.0).clamp(0.0, 1.0);
+    (SUN_COLOUR, c.map(|v| ((f32::from(v) * strength) as i32).clamp(0, 255) as u8))
+}
+
+/// The cloud pass's `uColor` colour (`CloudsEnd`): the sun's colour by day, the moon's by night, through
+/// `AuroraSky.ModifyTileColor(ref tileColor, 1f)`. That step lerps toward the aurora's `_lastSkyColor` while the aurora is
+/// on; the aurora's last sky colour is not ported, so `aurora_opacity` above 0 is an error (not a stand-in).
+pub fn cloud_tile_colour(day_time: bool, sun: [u8; 3], moon: [u8; 3], aurora_opacity: f32) -> Result<[u8; 3], String> {
+    if aurora_opacity > 0.0 {
+        return Err("AuroraSky._lastSkyColor is not ported (the aurora is on)".to_string());
+    }
+    Ok(if day_time { sun } else { moon })
+}
+
+/// `NextHorizonRenderer.CloudsEnd`'s `num`: the visibility the pass reads as `uShaderSpecificData.z`.
+pub fn cloud_visibility(sunset: f32, sunrise: f32, celestial: f32, day_time: bool, cloud_bg_alpha: f32) -> f32 {
+    let mut num = sunset.max(sunrise) * celestial;
+    if !day_time {
+        num = num.max(celestial * 0.15);
+    }
+    num * (1.0 - cloud_bg_alpha).clamp(0.0, 1.0)
+}
+
+/// One cloud's quad as `NextHorizonRenderer.DrawCloud` builds its `DrawData` and `SpriteDrawBuffer` places it: the centre at
+/// `DrawData.position` (the cloud's corner plus half the texture), the corners of SpriteBatch (`TL, TR, BL, BR`) turned and
+/// scaled about the origin (the texture's centre), `t0` the texture's 0-1 coordinates (mirrored for `FlipHorizontally`), the
+/// colour the draw's colour. The positions are in the same pixel space as `DrawData.position` (unzoomed).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CloudQuad {
+    pub positions: [[f32; 3]; 4],
+    pub uv: [[f32; 3]; 4],
+    pub color: [u8; 4],
+    /// `DrawData.position`, the pass's `uDrawPosition`.
+    pub draw_position: [f32; 2],
+}
+
+pub fn cloud_quad(c: &CloudDraw, tex: (u32, u32)) -> CloudQuad {
+    let (w, h) = (tex.0 as f32, tex.1 as f32);
+    let (ox, oy) = (w / 2.0, h / 2.0);
+    let position = [c.cloud.position[0] + ox, c.cy + oy];
+    let (sin, cos) = c.cloud.rotation.sin_cos();
+    let scale = c.cloud.scale;
+    let flip = c.cloud.sprite_dir == 1;
+    let corners = [(0.0f32, 0.0f32), (w, 0.0), (0.0, h), (w, h)];
+    let uvs = [(0.0f32, 0.0f32), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)];
+    let mut positions = [[0.0f32; 3]; 4];
+    let mut uv = [[0.0f32; 3]; 4];
+    for k in 0..4 {
+        let (x, y) = ((corners[k].0 - ox) * scale, (corners[k].1 - oy) * scale);
+        positions[k] = [position[0] + cos * x - sin * y, position[1] + sin * x + cos * y, 0.0];
+        let u = if flip { 1.0 - uvs[k].0 } else { uvs[k].0 };
+        uv[k] = [u, uvs[k].1, 0.0];
+    }
+    CloudQuad { positions, uv, color: c.color, draw_position: position }
+}
+
+#[cfg(test)]
+mod horizon_tests {
+    use super::*;
+
+    #[test]
+    fn moon_colours_follow_the_overrides_and_the_phase_strength() {
+        // Full moon (phase 4): strength 0, the moon is black; new moon-phase 0: strength 1, the table's colour.
+        assert_eq!(celestial_body_colours(0, 4, false, false, false), (SUN_COLOUR, [0, 0, 0]));
+        assert_eq!(celestial_body_colours(0, 0, false, false, false).1, [230, 235, 255]);
+        // Pumpkin wins over the table; snow over pumpkin; drunk over both.
+        assert_eq!(celestial_body_colours(3, 0, true, false, false).1, [255, 225, 180]);
+        assert_eq!(celestial_body_colours(3, 0, true, true, false).1, [220, 220, 255]);
+        assert_eq!(celestial_body_colours(3, 0, true, true, true).1, [255, 255, 255]);
+        // A moon type out of range uses the clamped entry (8).
+        assert_eq!(celestial_body_colours(99, 0, false, false, false).1, [225, 180, 255]);
+        // Truncation: 230 * 0.5 = 115.0; 235 * (1 - 0.125 ... ) is the phase 3 strength 0.25: 230 * 0.25 = 57.5 -> 57.
+        assert_eq!(celestial_body_colours(0, 3, false, false, false).1[0], 57);
+    }
+
+    #[test]
+    fn cloud_colour_is_the_sun_by_day_and_refuses_an_active_aurora() {
+        let (s, m) = ([255, 246, 204], [1, 2, 3]);
+        assert_eq!(cloud_tile_colour(true, s, m, 0.0), Ok(s));
+        assert_eq!(cloud_tile_colour(false, s, m, 0.0), Ok(m));
+        assert!(cloud_tile_colour(true, s, m, 0.4).is_err());
+    }
+
+    #[test]
+    fn cloud_visibility_rules() {
+        // Day: the larger of the two horizon visibilities times the celestial power.
+        assert_eq!(cloud_visibility(0.2, 0.5, 0.8, true, 0.0), 0.5 * 0.8);
+        // Night: at least 0.15 of the celestial power.
+        assert!((cloud_visibility(0.0, 0.0, 1.0, false, 0.0) - 0.15).abs() < 1e-6);
+        // The cloud background darkens it: 1 - cloudBGAlpha, clamped.
+        assert!((cloud_visibility(0.0, 0.0, 1.0, false, 0.5) - 0.075).abs() < 1e-6);
+        assert_eq!(cloud_visibility(0.0, 0.0, 1.0, false, 2.0), 0.0);
+    }
+
+    #[test]
+    fn a_cloud_quad_is_the_spritebatch_quad_about_its_centre() {
+        let cloud = Cloud { position: [100.0, 50.0], scale: 2.0, rotation: 0.0, r_speed: 0.0, s_speed: 0.0, active: true, sprite_dir: 1, type_: 1, width: 10, height: 6, alpha: 1.0, kill: false };
+        let c = CloudDraw { alpha: 1.0, cloud, pass: 1, cy: 20.0, after: 0, color: [9, 8, 7, 6] };
+        let q = cloud_quad(&c, (10, 6));
+        // Centre (100 + 5, 20 + 3) = (105, 23); TL = centre + (-5, -3) * 2 = (95, 17).
+        assert_eq!(q.draw_position, [105.0, 23.0]);
+        assert_eq!(q.positions[0], [95.0, 17.0, 0.0]);
+        assert_eq!(q.positions[3], [115.0, 29.0, 0.0]);
+        // FlipHorizontally mirrors the texture coordinates, not the geometry.
+        assert_eq!(q.uv[0], [1.0, 0.0, 0.0]);
+        assert_eq!(q.uv[3], [0.0, 1.0, 0.0]);
+        assert_eq!(q.color, [9, 8, 7, 6]);
+    }
+}

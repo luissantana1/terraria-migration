@@ -594,6 +594,29 @@ fn should_draw_surface_background(i: &SkyInputs) -> bool {
 /// `NextHorizonRenderer.GetVisibilities`: `(sunsetVisibility, sunriseVisibility)` (the celestial power is unused by
 /// `ModifyHorizonLight`).
 fn horizon_visibilities(i: &SkyInputs) -> (f32, f32) {
+    let (s, r, _) = horizon_visibilities3(i);
+    (s, r)
+}
+
+/// `NextHorizonRenderer.GetCelestialEffectPower` (Main.time, dayTime): the celestial body's fade, with the 1800-tick ramps.
+pub fn celestial_effect_power(time: f64, day_time: bool) -> f32 {
+    let num: f32 = 1800.0;
+    let num2: f32 = 1800.0;
+    let to_max: f32 = 0.0;
+    if day_time {
+        return remap(time as f32, 0.0, num * 2.0, 0.0, 1.0) * remap(time as f32, 54000.0 - num, 54000.0, 1.0, to_max);
+    }
+    remap(time as f32, 0.0, num2 * 2.0, 0.0, 1.0) * remap(time as f32, 32400.0 - num2, 32400.0, 1.0, 0.0)
+}
+
+/// `NextHorizonRenderer.GetVisibilities`: `(sunsetVisibility, sunriseVisibility, celestialVisibility)`.
+pub fn horizon_visibilities3(i: &SkyInputs) -> (f32, f32, f32) {
+    let celestial = celestial_effect_power(i.time, i.day_time);
+    let (s, r) = horizon_visibilities_sun(i);
+    (s, r, celestial)
+}
+
+fn horizon_visibilities_sun(i: &SkyInputs) -> (f32, f32) {
     let mut sunset_visibility: f32 = 1.0;
     let mut sunrise_visibility: f32 = 1.0;
     let mut num: f32 = 1.0;
