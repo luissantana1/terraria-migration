@@ -9318,3 +9318,47 @@ vanilla runs. The 445 route (NO_PORT_PATH) is unchanged. No VALIDATION_RULES row
 `hair_dye.rs`) reads it through `HairWorld.disco` (`main.rs`), and so do 1089's trail, string dye 27 and the walls' disco. The
 decision adds no clock, so nothing changed in code: this item records the rule row (2026-12-11, disco colour). The existing
 player gates (7e8s4a, 7g3j5a, with dyes) cover 1985 at that colour.
+
+**5. Client `gravDir` view flip and cull: BLOCKED for this run (not started).** Vanilla sets `GameViewMatrix.Effects` and
+`BackgroundViewMatrix.Effects` to `FlipVertically` when the local player's `gravDir` is not 1, and `Rasterizer` to
+`CullClockwise` (`Main.cs` 63364-63374, not the menu). The port has no view flip: sprites and misc strips are drawn with a fixed
+screen mapping (`sprite.vert`: `pixel = dst.xy + turned`; the misc pipelines cull only `None` or `CounterClockwise`). The flip
+needs, as one change: a flip flag in the push constants of `sprite.vert`, `sprite_dye.vert` and the misc vertex stages
+(`pixel.y = viewport.y - pixel.y`; the texture coordinates stay with their corners); a `MiscCull::Clockwise` pipeline per misc
+pass and blend (the cull of the flipped view); the tile and screen passes checked for the same flip; a setter on the renderer
+(not a `Scene` field: 36 `Scene { .. }` literals); the client reading `gravDir` of slot 0 (`NativeWorld::my_player`) from the
+snapshot. It is a cross-cutting renderer change, and its visual check waits for the quiet machine. Nothing was changed for it;
+the flag-off `world_snapshot` is unaffected by design (gravDir 1). Next step: its own sub-step in L3 or after it.
+
+**4 (draw, the rest of item 4): not done.** See item 4 above: the snapshot part is done; the 445 draw is not ported.
+
+**Gates on the tree at f25868d plus this status (`reports/tmp-7c/bin/gate-l2.sh`, outputs in `reports/tmp-7c/l2/gate/`):**
+- NPC `V1=g6n1 V2=g6n2 check.sh l2`: `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0; DRAW 0; FRAME 0; UNSTABLE 0`.
+- Projectile `V1=h3 V2=h4 proj-check.sh l2`: `types 1136; PASS 1111; NO_PORT_PATH 22; THROWS 3; DRAW 3 (600, 601, 602: colour only, the netMode 0 probe); UNSTABLE 0`. (The gate before L2: PASS 1107, NO_PORT_PATH 29, DRAW 0.)
+- Player 7e8s4a: `states=1388 pass=1388 fail=0`, round trip 1388, `"status": "FAIL"` 0. Player 7g3j5a: `states=1652 pass=1652 fail=0`, round trip 1652, FAIL 0.
+- BG draw `bg-draw-check.sh p21`: `draw PASS 360 / 360 in scope`. BG port `bg_sweep_check -- ../reports/tmp-7c/probe-bg/bg-draw-sweep-p21.log --port ...`: `surface draw PASS 600 / 600 in scope`. (`bg-port-check.sh` with no argument reads the p3 log and panics on `no [bg-sky-size] sun`; this is the script's default, not changed by L2: use the p21 command above.)
+- Flag-off `world_snapshot` (The_Dope_Base, 2145,274 960x540, `12:00`): `cmp: identical` with `reports/tmp-7c/ws/base.png`.
+- `cargo test --release --no-fail-fast` (terraria_rs, trs_present, trs_client, trs_world, trs_render_vk, trs_render; `TRS_REQUIRE_GPU=1`, both asm paths): every target `ok`, exit 0; the six GPU targets (`blend_gpu`, `dye_gpu`, `horizon_gpu`, `misc_gpu`, `screen_gpu`, `tile_gpu`) ran with no skip.
+- Snapshot v37: `tools/build-server.sh` ok; `SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base ... 600`: `layout ok ... version=37`, `snapshot sweep ... mismatches 0`.
+
+**L2 status by decisions row:**
+
+| Decisions row | L2 status |
+|---|---|
+| 7g6 entity lights, the light list (snapshot bump approved) | not in L2 (L1/L3 scope; the v36 light list is in place) |
+| 7g6 `IsPlayerSafe` | not in L2 |
+| 7g6 tile-line callbacks and `AI_067` | not in L2 |
+| 7g4 `gravDir` view and cull | item 5: BLOCKED for this run |
+| 7g4 `SmoothedMushroomLightInfluence` (real `HorizonClouds`) | L3 |
+| 7d Q1, 974 | item 1: DONE (renderer and GPU check; the 974 draw path is NO_PORT_PATH) |
+| 7d Q2/Q3, 23 and 1025/1101/1102 | item 2: DONE (23, 1025, 1101, 1102 PASS) |
+| 7d Q4, 600-602 portal colour | item 3: DONE (formula; DRAW 3 against the netMode 0 probe, decided difference) |
+| 7d 445 and 651 | item 4: snapshot DONE (v37); 445 draw NOT PORTED; 651 (`ToolMode`, step 8 UI) not in L2 |
+| 7g3 coin dye 1980 | not in L2 (waits for 8d1) |
+| 7g3 disco dye 1985 | item 6: DONE (stand-in, rule row) |
+| Listed stand-ins, sampler 1 | not in L2 |
+| Snapshot bumps in general | v37 approved by the 445 row only |
+
+**Open questions for the user:** (1) the local `miscCounter` copy vs the snapshot's exact `misc_counter` (item 2 above); (2) 601/602 and 600 in the probe run at netMode 0, so their multiplayer colours are checked by formula only (item 3).
+
+**Handoff (after L2):** the next item is **L3 = real HorizonClouds** (the decided client-kept `SmoothedMushroomLightInfluence` and the cloud draw, 7g4). Still open from L2: (a) item 5, the `gravDir` view flip and cull (the design is in item 5 above); (b) item 4's 445 draw (Main.cs 34817-34899; the snapshot field is in place); (c) the local-slot value (`NativeWorld::my_player` is 0) and the sweep's `local_misc_counter` of 0 (the probe prints no `miscCounter`).
