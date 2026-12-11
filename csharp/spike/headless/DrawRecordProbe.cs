@@ -4539,6 +4539,7 @@ internal sealed class DrawProbeGame : Main
 				case "chest":
 					playerInventory = true;
 					chest[0] = Chest.CreateBank(0);
+					for (int ci = 0; ci < chest[0].item.Length; ci++) chest[0].item[ci] = new Item();
 					chest[0].item[0].SetDefaults(Terraria.ID.ItemID.Wood);
 					chest[0].item[0].stack = 20;
 					chest[0].item[1].SetDefaults(Terraria.ID.ItemID.IronPickaxe);

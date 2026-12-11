@@ -300,51 +300,56 @@ user answers.
 11. **Achievements** (local, 15b): the screen is ported (8g8b), the data is not synced. Confirm.
 12. **Play test:** the on-screen checks wait for the quiet machine. The play-test script is written in 8i. [When the user says so.]
 
-## 8a status (2026-12-10, updated)
+## 8a status (final, 2026-12-10)
 
-Stop 8a, the first stop of plan 70. Three of the four parts have a tool; the UI record has no HUD picture yet.
+Stop 8a, the first stop of plan 70. All four parts have a tool and a check. The HUD is recorded; the inventory, chest and
+crafting states are blocked (their numbers are the partial ones below); chat and the NPC chat window are recorded.
 
 - **(iii) Census: done** (`669aa30`). `tools/ui-audio-census.py --check`; stored output in `reports/ui-audio-census/`.
   Sound: 1,634 `SoundEngine.PlaySound` sites, plus 12 other `PlaySound(` calls. UI scope: 494 sprite `.Draw(` calls, 231 text
-  calls, 63 panel helpers (788 in total; the plan's "about 600" was rough). The 25 `UIState` classes; 43 layers.
-- **(ii) Audio decision trace: done** (`01cc4aa`). `tools/rewriter --mode audio-trace [--apply]` (host tree): one recorder
-  call at each of the 7 `SoundEngine` play overloads (`PlaySound` x4, `PlayTrackedSound` x2, `PlayTrackedLoopedSound`), and one
-  before `audioSystem.UpdateAudioEngine()` in `Main.UpdateAudio` (the music decision per tick). Recorder:
-  `csharp/client/PortDiag/AudioRecorder.cs`, gated by `AUDIO_TRACE=<path>` (unset: no-op; the hooks pass references only, no
-  reads that draw random numbers). Probe: `AUDIO_TRACE=<path> AUDIO_TICKS=120` in `DrawRecordProbe.cs` (`ProbeAudioTrace`).
-  - Run (dummy audio driver, offscreen): 11 sound lines (one per overload at tick 0) and 120 music lines. Two runs: identical.
-  - Nondeterminism found and removed: `LegacySoundStyle.Random` and `SoundStyle._random` are clock-seeded `UnifiedRandom`s
-    (vanilla). The probe seeds them by reflection; without that, one line (a variation pick) differed between runs.
-  - Limits of this trace: `FocusHelper.AllowMusic` is false headless (`allow` false on every line), there is no world (the
-    menu flag is toggled), and no music fades in (`fade_*` 0). So the trace covers the call sites and the decision plumbing,
-    not the music choice in a world. For a `LegacySoundStyle` the variation (`style`) and the random pitch are not read (null
-    in the record): vanilla resolves them inside the call.
-- **(i) UI draw recorder: plumbing done, no HUD draw recorded yet** (`60d8b45`). `tools/rewriter --mode ui-record [--apply]`
-  (host tree) covers: Main's `DrawInterface*` methods (layer marks: `DrawRecorder.Layer(name)` at 50 methods), Main's `GUI*`
-  helpers and `DrawHotbarLockIcon`, all of `ItemSlot`, Utils' `DrawBorderString*`, `DrawSplicedPanel`, `DrawInvBG`, `DrawNine*`,
-  and all of `ChatManager`. Shims: `DrawRecorder.Draw` (the rectangle overload `Draw(Texture2D, Rectangle, Rectangle?, Color)`
-  added) and `DrawRecorder.Text` (the two ReLogic `DynamicSpriteFontExtensionMethods.DrawString` overloads the UI uses; the
-  text, font name from `FontAssets`, position, colour, scale, origin, rotation, depth). 87 call sites rewritten (51 + 36), 0
-  manual; a second apply makes 0 edits. Scope is by class and method name: a call-graph scope is not built, so any UI method
-  outside it is not recorded.
-  - Probe: `UI_RECORD=1 DRAW_RECORD=<path>` (`ProbeUiRecord`): the fixture is the world (menu off), the local player with two
-    items, `LoadTextures` (mode 1), no UIState open. Layers are set up with `SetupDrawInterfaceLayers` and each runs with its
-    zoom, Begin and End, calling `DrawSelf` by reflection inside its own try (vanilla's `GameInterfaceLayer.Draw` drops the
-    exception), and the probe sets `ignoreErrors = false` (vanilla swallows the layers' inner exceptions).
-  - **Record counts per layer (run 2 of 2, identical):** 43 layers, 44 record lines = the 44 layer marks and 0 draw or text
-    records. 36 layers ran without an exception and drew nothing; 7 threw headless: Wire Selection (NRE in
-    `DrawInterface_Resources_GolfPower`), Capture Manager Check (`KeyNotFoundException` for `ToggleCameraMode`: the keybinding
-    table is not loaded), Entity Health Bars (NRE), Resource Bars (`GUIBarsDrawInner`), Hotbar (`GUIHotbarDrawInner`), Cursor
-    (`DrawThickCursor`), Mouse Over (`DrawMouseOver`).
-  - **Blocker:** `LoadTextures` stops with an NRE in its managers (the waterfall, resource sets, minimap and achievements that
-    `Main.Initialize` creates; see the probe's note at `ProbeUiRecord`). Without the interface textures and those managers, the
-    layers have nothing to draw. The record is therefore proof of the plumbing (marks, shims, determinism), not a HUD picture.
-    The inventory-open state and the other scenes (chest, crafting, chat, map, bestiary) are not run.
-- **Smoke:** `build-draw-probe.sh` errors=0 (warnings 714, as before); `build-host.sh` errors=0; `build-server.sh` errors=0;
+  calls, 63 panel helpers (788 in total). The 25 `UIState` classes; 43 layers.
+- **(ii) Audio decision trace: done** (`01cc4aa`, world scenes `55deb59`). `tools/rewriter --mode audio-trace` (host tree); recorder
+  `csharp/client/PortDiag/AudioRecorder.cs`. Probe: `AUDIO_TRACE=<path> AUDIO_TICKS=120` (`ProbeAudioTrace`); with
+  `AUDIO_WORLD=1 AUDIO_SCENE=day|night` the window has focus (`FocusHelper.IsSelectedApplication`), the game is out of the menu
+  for every tick, and the time of day is the scene's.
+  - Menu run (no focus, as before): 11 sound lines, 120 music lines, `allow` false.
+  - World, day (two runs, identical): 11 sound lines, 120 music lines, `allow` true, music id 42 on every tick.
+  - World, night (two runs, identical): 11 sound lines, 120 music lines, `allow` true, music id 15 on every tick.
+  - Limits: the window is air (no generated world, no zone flags), so no biome is exercised; the music never changes within a
+    run. Biome and time transitions need a generated world (plan 64 scripted inputs, or the 8h5 trace).
+- **(i) UI draw recorder: done for the HUD** (`60d8b45`, scope `7673750`, fixture `80bef22`, states `55deb59`).
+  `tools/rewriter --mode ui-record [--apply]` (host tree). Scope (widened in `7673750`): every method of the UI files the census
+  lists (`UI/`, `GameContent/UI/`, `Chat/`, `Map/`, `Minimap/`), the 64 drawing `Main` methods of the census ranges, `ItemSlot`,
+  the `Utils` helpers and `ChatManager`. Shims: `DrawRecorder.Draw` (position and colour, and rectangle forms), `DrawRecorder.Text`
+  (two ReLogic overloads plus the plain label). 383 draw edits in 59 files, 0 layer marks added, 0 manual sites; a second apply
+  makes 0 edits. `tools/ui-record-counts.py <record>` prints the per-layer counts.
+  - **Hotbar NRE (fixed in `80bef22`):** not `ItemSlot.Draw`. `GUIHotbarDrawInner` reads `FontAssets.MouseText`, which the probe
+    never loaded: vanilla's `AssetInitializer.Load` runs `LoadFonts` after the textures, and the probe now calls it by reflection.
+    Also set up as vanilla's `Main.Initialize` / `LoadContent` do (probe only): `UILinksInitializer.Load`,
+    `CreativePowerManager.Initialize`, the language (`SetLanguage(DefaultCulture)`), the world window, `Initialize_Items` and the
+    recipe slots, `Recipe.SetupRecipeGroups`, `ShopHelper`, `BestiaryTracker`.
+  - **HUD frame (c), `UI_RECORD=1`, the hotbar with two items, no UIState open:** 43 of 43 layers run, 0 throw. Layers with draws:
+    `DrawInterface_25_ResourceBars` 10 draws; `DrawInterface_30_Hotbar` 12 draws and 11 text. Total 22 draws and 11 text lines.
+    Two runs, identical (`cmp`). Caveat: the hotbar's item-name text is the localisation key `ItemName.CopperShortsword` (item
+    names are not localised in the probe), and its colour is alpha 0; the HUD numbers are right, the text content is not yet.
+  - **States (d), each a recorded frame, two runs identical where a record exists:**
+    - inventory open: **blocked.** The Inventory layer draws 121 sprites and 56 text lines, then throws in
+      `Recipe.UpdateRecipeList` -> `Recipe.CollectItemsFromChests` -> `NearbyChests.GetBanksInRangeOf` (NRE; not yet traced
+      further). Settings button 5 text lines and builder toggles 1 draw were recorded. Partial: 132 draws, 61 text.
+    - chest open: **blocked, the same throw** (the chest fixture itself is set up: 40 bank slots; the throw comes first).
+    - crafting visible: **blocked**: the recipes do not set up. `Recipe.SetupRecipes` throws `KeyNotFoundException` (key 2015)
+      after `Initialize_Items`; the full content chain (`ContentSamples`, item groups, sets) is not run headless. Same throw as
+      the inventory.
+    - chat open with two lines: **recorded**, 1 sprite and 10 text in `DrawInterface_34_PlayerChat`. Two runs identical.
+    - NPC chat window: **recorded**, 2 sprites and 5 text in `DrawInterface_23_NPCSignsDialog`. Two runs identical. Set by the
+      talk index's private setter: `Player.SetTalkNPC` reads the NPC's bestiary credit, and the bestiary database is not
+      populated headless (`NPC.GetBestiaryCreditId`, key 22 missing; the same populator as 7a's finding).
+  - Not run: the main menu, the map, the bestiary, the emote menu, the settings screens (the 8g and 8f steps own them).
+- **Smoke:** `build-draw-probe.sh` errors=0 (warnings 714); `build-host.sh` errors=0; `build-server.sh` errors=0.
   `tools/rewriter/build.sh` errors=0. No Rust change, so no `cargo test`.
-- **Not done, and why:** the per-layer counts above are 0 draws; the HUD fixture needs `Main.Initialize`-level state (the
-  managers, the keybindings and the textures) or a scripted world (plan 64), which is the next stop's first item. The sound
-  decision log is not compared with anything yet (8h3 onward).
+- **Run folders:** `reports/tmp-8/run-<state>` (and `audio-<scene>-<n>`, `run-b1`): a copy of the probe exe, the runtime
+  symlinked, `HOME` and XDG under the run folder, `SDL_VIDEODRIVER=offscreen`, `SDL_AUDIODRIVER=dummy`. The launcher binary is
+  copied, not linked (a linked one loads the installed `runtime/Terraria.exe`). Gitignored.
 
 ## Parity checklist (the §11 gate, skeleton)
 
@@ -382,18 +387,18 @@ until the user says so.
 
 ## Handoff (after 8a)
 
-8a is done except its UI record fixture. Committed: the census (`669aa30`), the audio trace (`01cc4aa`), the UI recorder
-plumbing (`60d8b45`). Numbers, blockers and the record counts per layer are in "8a status" above. Each tool has a
-two-run check, and both pass (the audio trace after seeding the style random streams).
+8a is done. Committed: the census (`669aa30`), the audio trace (`01cc4aa`), the UI recorder (`60d8b45`, scope `7673750`), the
+HUD fixture (`80bef22`), and the states and world scenes (`55deb59`). The numbers, the blockers and the partial counts are in
+"8a status (final)" above.
 
-Next, in this order, each needing the user's go before it starts (memory "big steps in stops"):
-1. **HUD fixture** (the blocker): bring the interface state up for `UI_RECORD=1`: the managers `Main.Initialize` creates
-   (waterfall, resource sets, minimap, achievements), the keybindings (`ToggleCameraMode`), and the interface textures. Then
-   the HUD layers draw, and the record gets its per-layer counts. Alternative: run the scripted gameplay inputs of plan 64
-   to a world, which gives the state for free and also serves the music trace (8h5/8h6) with focus on.
-2. The inventory-open state (`UI_RECORD=1` with `playerInventory = true`), then the chest, crafting and chat states.
-3. Then 8b (sprite layer and UI core), starting from the checklist below.
+Carried into 8b (the sprite layer and UI core):
+1. **Recipes and the inventory state:** the crafting and inventory states need the content chain that the probe skips
+   (`Recipe.SetupRecipes` key 2015; `NearbyChests.GetBanksInRangeOf` NRE in `UpdateRecipeList`). First look: whether the
+   throw is a missing world-array entry (the window's tiles are air) or a missing content table. Owner: 8b's first check.
+2. **Item names in the HUD record:** localise the probe (`Lang` item names) so the hotbar text is the item name, not its key.
+3. **Biome and time coverage for the music:** a generated world (plan 64 inputs) for 8h5/8h6.
+4. **Bestiary for NPC chat:** the populator's missing key (7a's finding) when the NPC's own chat is needed in 8e.
 
-Open decisions the user has not made: none new. The `ui-record` scope is by class and method name (not by a call graph);
-if the HUD fixture shows draws outside it, the scope list in `UiScope` (Rewriter.cs) is the place to widen it.
+Open decisions the user has not made: none new. The `ui-record` scope is by class and method name plus the census's file
+directories (not a call graph). If a later HUD check finds a draw outside it, the scope in `UiScope` (Rewriter.cs) is the place.
 
