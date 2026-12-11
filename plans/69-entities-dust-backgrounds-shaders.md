@@ -9250,13 +9250,31 @@ Answered by the user in one pass; each item's work records its row in `VALIDATIO
 | 7g4 `gravDir` view and cull | The client reads its local player's `gravDir` from the snapshot and flips view and cull as vanilla does. |
 | 7g4 `SmoothedMushroomLightInfluence` (real `HorizonClouds`) | Client-kept and smoothed as vanilla does, from the local player's mushroom zone (a new client-kept value, approved; rules row). |
 | 7d Q1, 974 | Add the subtractive (`ReverseSubtract`) blend to `trs_render::Blend` and a pipeline in `trs_render_vk`. |
-| 7d Q2/Q3, 23 and 1025/1101/1102 | Client-kept copies (23's `localAI[1..2]`, the local player's `miscCounter`), as 383's (rules rows). |
+| 7d Q2/Q3, 23 and 1025/1101/1102 | Client-kept copies (23's `localAI[1..2]`, the local player's `miscCounter`), as 383's (rules rows). **Replaced by the user, 2026-12-11 (L3 part A):** the local player's `miscCounter` is the snapshot's `PlayerSnap::misc_counter` of the local slot, exact since snapshot v11, so the client-kept copy and its rules row are gone. Reason: the L2 question (the copy followed drawn frames; the snapshot carries the vanilla value every tick). 23's `localAI[1..2]` stays client-kept. |
 | 7d Q4, 600-602 portal colour | Vanilla's multiplayer colours (the native client is always a client); single player differs by engine design (rules row). |
 | 7d 445 and 651 | 445: the owner's held-item scale as a snapshot field (bump approved with this answer). 651: the wire tool mode is client UI state, from step 8's UI. |
 | 7g3 coin dye 1980 | Zero-coins stand-in until 8d1 puts the inventory in the snapshot, then the real count. |
 | 7g3 disco dye 1985 | The client's existing disco colour, no new clock (rules row). |
 | Listed stand-ins (dust `Apply(null)` uniforms, 1123's colour) and sampler 1 | Accepted as listed, revisited in the parity phase; sampler 1 is settled. |
 | Snapshot bumps in general | **Ask the user each time**, except the two approved above (light list, 445's held-item scale). |
+
+## L3 status (2026-12-11): part A, the local `miscCounter` from the snapshot
+
+Run after the user's answers "Yes to both" and "finish the rest of L2" (the six-part run; plan rows above).
+
+- **Client:** `trs_client/src/projectiles.rs` no longer keeps a counter (`Projs::local_misc` and its per-frame step are removed).
+  `ProjEnv::local_misc_counter` is `owner_of(players, player_table, local_slot).misc_counter`, the snapshot's `PlayerSnap::misc_counter`
+  of the local slot (`NativeWorld::my_player`, 0 until the client sets another; the same slot that 383's copy uses).
+- **Probe:** `csharp/spike/headless/DrawRecordProbe.cs` prints `localMisc=Main.LocalPlayer.miscCounter` on each draw-state line (new
+  field, no other change). Built with `tools/build-draw-probe.sh` (csc errors 0) and installed in the run folder as a new file, then moved.
+  New letters `h5` and `h6` (`run-proj-probe.sh`): logs and records `cmp`-equal. The old `h3`/`h4` logs are untouched. Values: 0 in 4544
+  states, 123 in 36.
+- **Sweep:** `proj_sweep_check.rs` feeds `local_misc_counter` from `localMisc` (0 when the log lacks it). This was the gap: the probe printed no
+  `miscCounter`, so 1025/1101/1102 had been checked at 0 only.
+- **Check:** `V1=h5 V2=h6 proj-check.sh l3a5`: `types 1136; PASS 1111; DRAW 3 (600, 601, 602, the netMode 0 probe, part B); NO_PORT_PATH 22;
+  THROWS 3; UNSTABLE 0`. Status: 1025 PASS, 1101 PASS, 1102 PASS (generic route), with the probe's own `localMisc`.
+- **VALIDATION_RULES.md:** the 2026-12-11 `miscCounter` row is dropped (nothing client-kept remains for it). The `localAI[1..2]` row of 23 stays.
+- **Tests:** `cargo test --release -p trs_present -p trs_client`: all `ok`.
 
 ## L2 status (2026-12-11): the step 7 leftovers, one run
 

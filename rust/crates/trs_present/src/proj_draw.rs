@@ -300,8 +300,8 @@ pub struct ProjEnv<'a> {
     /// writes it back. `None`: the row's own values ([`ProjDraw::local_ai`]), the result dropped (the sweep: each draw
     /// state starts from the probe's values).
     pub draw_local_ai: Option<&'a std::cell::Cell<[f32; 2]>>,
-    /// The client's copy of the local player's `miscCounter` (`LocalPlayer.miscCounter`, read by 1101/1102's glow colour, 35621):
-    /// seeded from the snapshot's row, advanced once per drawn frame (user decision 2026-12-11). 0 in the sweep.
+    /// The local player's `miscCounter` (`LocalPlayer.miscCounter`, read by 1101/1102's glow colour, 35621, and 1025's sway):
+    /// the snapshot's `PlayerSnap::misc_counter` of the local slot (the user's decision 2026-12-11), or the sweep's `localMisc`.
     pub local_misc_counter: i32,
 }
 

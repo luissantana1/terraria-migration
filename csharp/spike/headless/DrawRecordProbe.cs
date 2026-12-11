@@ -1409,6 +1409,8 @@ internal sealed class DrawProbeGame : Main
 						+ " ownerHeldUseAnim=" + (ContentSamples.ItemsByType.TryGetValue(o.HeldItem.type, out Item heldSample) ? heldSample.useAnimation : 0)
 						+ " ownerAnim=" + o.itemAnimation + " ownerAnimMax=" + o.itemAnimationMax
 						+ " ownerWhipRange=" + o.whipRangeMultiplier.ToString("R", ic) + " ownerMisc=" + o.miscCounter
+						// 2026-12-11 (plan 69 L3 part A): the local player's miscCounter (1025, 1101/1102 read it), for the sweep's local_misc_counter.
+						+ " localMisc=" + Main.LocalPlayer.miscCounter
 						+ " wind=" + Main.WindForVisuals.ToString("R", ic)
 						+ " gameMenu=" + (gameMenu ? 1 : 0) + " rand=" + seed + " tileFrameSeed=" + Main.TileFrameSeed
 						+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic) + " gt=" + Main.GlobalTimeWrappedHourly.ToString("R", ic) + " mtc=" + Main.mouseTextColor

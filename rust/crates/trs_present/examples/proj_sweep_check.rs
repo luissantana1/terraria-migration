@@ -195,8 +195,9 @@ fn main() {
             no_lightning_seed: false,
             // 383's draw-written `localAI[1..2]`: each state starts from the probe's row (`ProjDraw::local_ai`).
             draw_local_ai: None,
-            // The probe prints no `LocalPlayer.miscCounter`; 0 until a record says otherwise (1101/1102's glow colour).
-            local_misc_counter: 0,
+            // The local player's `miscCounter` as the probe prints it (`localMisc`, 2026-12-11 part A); a log without the
+            // field reads 0. Feeds 1025 and 1101/1102; the port reads the snapshot's `PlayerSnap::misc_counter` of the local slot.
+            local_misc_counter: kv.get("localMisc").map_or(0, |v| v.parse().unwrap()),
         };
         // `Lighting.GetColor(x, y, oldColor)` in the probe: under `Main.gameMenu` (the white states) it returns `oldColor`
         // unchanged; otherwise the no-lights stub's black times the colour, alpha 255.

@@ -21,7 +21,7 @@
 //!   snapshot does not carry it). (Data.)
 //! * 1093, 1112, 1118 (in 34903's list): `Utils.DrawNotificationIcon` (Utils.cs 445-465: a `SpriteBatch.Draw` outside
 //!   Main.cs, which the probe does not record, and `Main.LocalPlayer.gravDir`). (Probe / data.)
-//! * 1025 (35084): `LocalPlayer.miscCounter`, the client's copy (`ProjEnv::local_misc_counter`, 2026-12-11).
+//! * 1025 (35084): `LocalPlayer.miscCounter`, the snapshot's `PlayerSnap::misc_counter` of the local slot (`ProjEnv::local_misc_counter`, 2026-12-11).
 //! * 966 (35153, 35174): `npc[(int)ai[1]].active` and `.Center` (an NPC slot's state, as 7d3b's 537 and 456). (Data.)
 //! * The `bobber` block (35512): `polePosX` / `polePosY` are locals the fishing-line draw computes (28905, 7d5a); every
 //!   bobber type takes that case first. (7d5a.)
@@ -742,7 +742,7 @@ fn frame_block(p: &ProjDraw, ctx: &Ctx, _sheets: &Sheets, flag: bool, out: &mut 
     let own = ctx.tex;
     if t == 1025 {
         // 35084-35112 (Main.cs): with `ai[0]` 0, two hands from NPC 594 (`Frame(8, 1, 1 + k)`: k 4, 1, 6 for the three) swaying
-        // with the local player's `miscCounter` (the client's copy, `env.local_misc_counter`); the body is drawn at `num483`
+        // with the local player's `miscCounter` (`env.local_misc_counter`, the snapshot's value of the local slot); the body is drawn at `num483`
         // in the frame's rectangle, then the block returns.
         let alpha13 = get_alpha(p, projectile_color);
         let mut num483 = 0f32;
