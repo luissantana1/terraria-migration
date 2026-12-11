@@ -9276,6 +9276,19 @@ Run after the user's answers "Yes to both" and "finish the rest of L2" (the six-
 - **VALIDATION_RULES.md:** the 2026-12-11 `miscCounter` row is dropped (nothing client-kept remains for it). The `localAI[1..2]` row of 23 stays.
 - **Tests:** `cargo test --release -p trs_present -p trs_client`: all `ok`.
 
+## L3 status (2026-12-11): part B, the portals 600-602 in the multiplayer probe
+
+- **Probe:** `DrawRecordProbe.cs` has `ProbeDrawProjAt(s, type)`: with `PROJ_PORTAL_NETMODE=1` (or 2) set in the environment, `Main.netMode`
+  is that value only while the draws of types 600, 601 and 602 run, restored after each draw (`finally`). Unset (the default), nothing
+  changes: `netMode` stays 0 as before. Value 1 is used because the native client is a client (`netMode` 1); PortalHelper's branch is
+  `netMode != 0`, so 2 gives the same colours. No other vanilla draw reads netMode in these three types' draw path except through
+  `PortalHelper.GetPortalColor` (the portal colour; `Projectile.GetAlpha` for 601/602, the 600 draw). Built with `tools/build-draw-probe.sh`.
+- **Runs:** `PROJ_PORTAL_NETMODE=1 run-proj-probe.sh h7` and `... h8`: logs and records `cmp`-equal. The default runs (h5/h6) are untouched.
+- **Check:** `V1=h7 V2=h8 proj-check.sh l3b1`: `types 1136; PASS 1114; DRAW 0; NO_PORT_PATH 22; THROWS 3; UNSTABLE 0`. 600, 601, 602:
+  PASS (were DRAW 3 at netMode 0). The port's formula is unchanged (`portal_colour`).
+- **Rule:** the 2026-12-11 portal row in VALIDATION_RULES.md still holds (single player differs by engine design); this check confirms the
+  multiplayer colour against vanilla's own draw.
+
 ## L2 status (2026-12-11): the step 7 leftovers, one run
 
 Run on master from b7e7abb, by the user's decisions table above. Items in the order of the table.

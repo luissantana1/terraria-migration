@@ -1210,6 +1210,18 @@ internal sealed class DrawProbeGame : Main
 	// velocity.ToRotation() + pi/2, ai[] = 20, 0.8, 0 (`sw`, spriteDirection 1) or 45, -0.6, 0 (`sx`, spriteDirection -1),
 	// localAI[1] 2, white light. Every state's line prints the owner's held type, its sample's useAnimation, itemAnimation,
 	// itemAnimationMax, whipRangeMultiplier and miscCounter.
+	// Plan 69 L3 part B (2026-12-11): PROJ_PORTAL_NETMODE=1|2 draws the portal types 600-602 with Main.netMode set to that value,
+	// the multiplayer branch of PortalHelper.GetPortalColor (Main.cs netMode != 0). Unset (the default), netMode stays 0 as before.
+	// Only these three draws see the value; netMode is restored after each draw.
+	private void ProbeDrawProjAt(Projectile s, int type)
+	{
+		int saved = netMode;
+		string pnm = Environment.GetEnvironmentVariable("PROJ_PORTAL_NETMODE");
+		if (pnm != null && (type == 600 || type == 601 || type == 602)) netMode = int.Parse(pnm);
+		try { DrawProjDirect(s); }
+		finally { netMode = saved; }
+	}
+
 	private void ProbeProjSweepAll()
 	{
 		// Plan 69, 7g3 g item 3: Main.Initialize's loop (Main.cs 6762-6768) sets projHook for aiStyle 7 (the cGrapple rule of
@@ -1417,7 +1429,7 @@ internal sealed class DrawProbeGame : Main
 						+ " oldpos=" + string.Join(";", Array.ConvertAll(s.oldPos, vv => vv.X.ToString("R", ic) + ":" + vv.Y.ToString("R", ic)))
 						+ " oldrot=" + string.Join(";", Array.ConvertAll(s.oldRot, vv => vv.ToString("R", ic))));
 					rand = new UnifiedRandom(seed);
-					DrawProjDirect(s);
+					ProbeDrawProjAt(s, t);
 				}
 				catch (Exception e)
 				{
