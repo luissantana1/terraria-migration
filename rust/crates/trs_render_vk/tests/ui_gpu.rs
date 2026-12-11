@@ -167,3 +167,77 @@ fn linear_clamp_at_one_to_one_is_the_point_sampler() {
     }
     assert_clean(&r);
 }
+
+/// `w` × `h` texture with alternate texel columns black and white (texel x odd is 255), padded by 2 with edge extrusion.
+fn stripes(w: u32, h: u32) -> TextureData {
+    let pad = 2;
+    let (pw, ph) = (w + 2 * pad, h + 2 * pad);
+    let mut rgba = Vec::new();
+    for _ in 0..ph {
+        for px in 0..pw {
+            let x = px.saturating_sub(pad).min(w - 1);
+            let v = if x % 2 == 1 { 255 } else { 0 };
+            rgba.extend_from_slice(&[v, v, v, 255]);
+        }
+    }
+    TextureData { width: pw, height: ph, pad, rgba }
+}
+
+#[test]
+fn anisotropic_clamp_at_one_to_one_is_the_point_sampler() {
+    let (w, h) = (8, 8);
+    let Some(mut r) = renderer(w, h) else { return };
+    let tex = r.add_texture(gradient(8, 8)).unwrap();
+    ready(&mut r, tex);
+    // As the linear test: at 1:1 the footprint is one texel, so anisotropic filtering takes one tap and returns the texel.
+    let mut aniso = Sprite::plain(tex, [0.0, 0.0, 8.0, 8.0], [0.0, 0.0, 8.0, 8.0], [1.0; 4]);
+    aniso.sampler = SpriteSampler::Anisotropic;
+    let mut point = Sprite::plain(tex, [0.0, 0.0, 8.0, 8.0], [0.0, 0.0, 8.0, 8.0], [1.0; 4]);
+    point.sampler = SpriteSampler::Point;
+    let mut out = Vec::new();
+    for sprites in [vec![aniso], vec![point, aniso]] {
+        let scene = Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &sprites, misc: &[], screen: &[] };
+        r.render(&scene).unwrap();
+        out.push(r.read_pixels().unwrap().expect("headless target"));
+    }
+    for y in 0..h {
+        for x in 0..w {
+            let want = [(x * 16) as u8, (y * 16) as u8, 0, 255];
+            assert_eq!(pixel(&out[0], w, x, y), want, "anisotropic ({x}, {y})");
+            assert_eq!(pixel(&out[1], w, x, y), want, "mixed ({x}, {y})");
+        }
+    }
+    assert_clean(&r);
+}
+
+#[test]
+fn anisotropic_clamp_on_an_anisotropic_minification_differs_from_linear() {
+    // A 24x4 stripe texture drawn at 8x4: the footprint is 3 texels wide and 1 high. Linear takes one bilinear tap per
+    // pixel; anisotropic filtering takes 3 taps along the long axis. Pixel p centres sit on texel centres, so linear returns
+    // the texel (0 or 255) and anisotropic returns the average of three neighbouring stripes (85 or 170).
+    let (w, h) = (8, 4);
+    let Some(mut r) = renderer(w, h) else { return };
+    let tex = r.add_texture(stripes(24, 4)).unwrap();
+    ready(&mut r, tex);
+    let mut lin = Sprite::plain(tex, [0.0, 0.0, 24.0, 4.0], [0.0, 0.0, 8.0, 4.0], [1.0; 4]);
+    lin.sampler = SpriteSampler::Linear;
+    let mut aniso = Sprite::plain(tex, [0.0, 0.0, 24.0, 4.0], [0.0, 0.0, 8.0, 4.0], [1.0; 4]);
+    aniso.sampler = SpriteSampler::Anisotropic;
+    let mut rows = Vec::new();
+    for s in [lin, aniso] {
+        let sprites = [s];
+        let scene = Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &sprites, misc: &[], screen: &[] };
+        r.render(&scene).unwrap();
+        let px = r.read_pixels().unwrap().expect("headless target");
+        rows.push((0..w).map(|x| pixel(&px, w, x, 1)[0]).collect::<Vec<u8>>());
+    }
+    eprintln!("linear reds (row 1): {:?}", rows[0]);
+    eprintln!("anisotropic reds (row 1): {:?}", rows[1]);
+    if r.anisotropic_filtering() {
+        assert_ne!(rows[0], rows[1], "anisotropic filtering should differ from linear on a 3:1 minification");
+    } else {
+        // No samplerAnisotropy on this device: the sampler falls back to linear, so the two are equal.
+        assert_eq!(rows[0], rows[1], "without anisotropy the sampler is linear");
+    }
+    assert_clean(&r);
+}

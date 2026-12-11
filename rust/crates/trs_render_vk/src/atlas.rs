@@ -71,6 +71,8 @@ pub(crate) struct Atlas {
     pub sampler: vk::Sampler,
     /// LinearClamp (plan 70, 8b1): the second sampler of every page set, binding 2.
     pub linear_sampler: vk::Sampler,
+    /// AnisotropicClamp (plan 70, 8b3a): vanilla's `SamplerState.AnisotropicClamp`, binding 3. Linear when the device has no anisotropy.
+    pub aniso_sampler: vk::Sampler,
     pub set_layout: vk::DescriptorSetLayout,
     pool: vk::DescriptorPool,
     packer: Packer,
@@ -117,6 +119,29 @@ impl Atlas {
             unsafe { dev.destroy_sampler(sampler, None) };
             fail(format!("linear sampler: {e}"))
         })?;
+        let anisotropy = ctx.max_anisotropy;
+        let aniso_sampler = unsafe {
+            dev.create_sampler(
+                &vk::SamplerCreateInfo::default()
+                    .mag_filter(vk::Filter::LINEAR)
+                    .min_filter(vk::Filter::LINEAR)
+                    .mipmap_mode(vk::SamplerMipmapMode::NEAREST)
+                    .address_mode_u(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+                    .address_mode_v(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+                    .address_mode_w(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+                    .anisotropy_enable(anisotropy.is_some())
+                    .max_anisotropy(anisotropy.map_or(1.0, |m| m.min(trs_render::ANISOTROPIC_CLAMP_MAX_ANISOTROPY)))
+                    .max_lod(0.0),
+                None,
+            )
+        }
+        .map_err(|e| {
+            unsafe {
+                dev.destroy_sampler(linear_sampler, None);
+                dev.destroy_sampler(sampler, None);
+            }
+            fail(format!("anisotropic sampler: {e}"))
+        })?;
         let bindings = [
             vk::DescriptorSetLayoutBinding::default()
                 .binding(0)
@@ -133,6 +158,11 @@ impl Atlas {
                 .descriptor_type(vk::DescriptorType::SAMPLER)
                 .descriptor_count(1)
                 .stage_flags(vk::ShaderStageFlags::FRAGMENT),
+            vk::DescriptorSetLayoutBinding::default()
+                .binding(3)
+                .descriptor_type(vk::DescriptorType::SAMPLER)
+                .descriptor_count(1)
+                .stage_flags(vk::ShaderStageFlags::FRAGMENT),
         ];
         let set_layout = unsafe { dev.create_descriptor_set_layout(&vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings), None) }
             .map_err(|e| fail(format!("descriptor set layout: {e}")));
@@ -140,6 +170,7 @@ impl Atlas {
             Ok(l) => l,
             Err(e) => {
                 unsafe {
+                    dev.destroy_sampler(aniso_sampler, None);
                     dev.destroy_sampler(linear_sampler, None);
                     dev.destroy_sampler(sampler, None);
                 }
@@ -148,7 +179,7 @@ impl Atlas {
         };
         let sizes = [
             vk::DescriptorPoolSize { ty: vk::DescriptorType::SAMPLED_IMAGE, descriptor_count: MAX_PAGES },
-            vk::DescriptorPoolSize { ty: vk::DescriptorType::SAMPLER, descriptor_count: 2 * MAX_PAGES },
+            vk::DescriptorPoolSize { ty: vk::DescriptorType::SAMPLER, descriptor_count: 3 * MAX_PAGES },
         ];
         let pool = unsafe { dev.create_descriptor_pool(&vk::DescriptorPoolCreateInfo::default().max_sets(MAX_PAGES).pool_sizes(&sizes), None) }
             .map_err(|e| fail(format!("descriptor pool: {e}")));
@@ -157,6 +188,7 @@ impl Atlas {
             Err(e) => {
                 unsafe {
                     dev.destroy_descriptor_set_layout(set_layout, None);
+                    dev.destroy_sampler(aniso_sampler, None);
                     dev.destroy_sampler(linear_sampler, None);
                     dev.destroy_sampler(sampler, None);
                 }
@@ -167,6 +199,7 @@ impl Atlas {
             pages: Vec::new(),
             sampler,
             linear_sampler,
+            aniso_sampler,
             set_layout,
             pool,
             packer: Packer::new(PAGE_SIZE),
@@ -390,10 +423,12 @@ impl Atlas {
         let image_info = [vk::DescriptorImageInfo::default().image_view(page.view).image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
         let sampler_info = [vk::DescriptorImageInfo::default().sampler(self.sampler)];
         let linear_info = [vk::DescriptorImageInfo::default().sampler(self.linear_sampler)];
+        let aniso_info = [vk::DescriptorImageInfo::default().sampler(self.aniso_sampler)];
         let writes = [
             vk::WriteDescriptorSet::default().dst_set(page.set).dst_binding(0).descriptor_type(vk::DescriptorType::SAMPLED_IMAGE).image_info(&image_info),
             vk::WriteDescriptorSet::default().dst_set(page.set).dst_binding(1).descriptor_type(vk::DescriptorType::SAMPLER).image_info(&sampler_info),
             vk::WriteDescriptorSet::default().dst_set(page.set).dst_binding(2).descriptor_type(vk::DescriptorType::SAMPLER).image_info(&linear_info),
+            vk::WriteDescriptorSet::default().dst_set(page.set).dst_binding(3).descriptor_type(vk::DescriptorType::SAMPLER).image_info(&aniso_info),
         ];
         unsafe { ctx.device.update_descriptor_sets(&writes, &[]) };
         self.pages.push(page);
@@ -411,6 +446,7 @@ impl Atlas {
             ctx.device.destroy_descriptor_set_layout(self.set_layout, None);
             ctx.device.destroy_sampler(self.sampler, None);
             ctx.device.destroy_sampler(self.linear_sampler, None);
+            ctx.device.destroy_sampler(self.aniso_sampler, None);
         }
     }
 }

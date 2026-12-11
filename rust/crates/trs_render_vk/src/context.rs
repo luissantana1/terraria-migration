@@ -34,6 +34,8 @@ pub(crate) struct Context {
     pub surface: vk::SurfaceKHR,
     pub physical: vk::PhysicalDevice,
     pub device_name: String,
+    /// The device's `maxSamplerAnisotropy` when `samplerAnisotropy` is enabled; `None` falls back to linear.
+    pub max_anisotropy: Option<f32>,
     pub device: ash::Device,
     pub queue_family: u32,
     pub queue: vk::Queue,
@@ -143,9 +145,16 @@ impl Context {
             dev_exts.push(e.as_ptr());
         }
         let mut dynamic_features = vk::PhysicalDeviceDynamicRenderingFeatures::default().dynamic_rendering(true);
+        // Anisotropic filtering (plan 70, 8b3a: vanilla's SamplerState.AnisotropicClamp) is enabled when the device has it.
+        // Without it the anisotropic sampler falls back to linear (`max_anisotropy` is `None`).
+        let supported = unsafe { instance.get_physical_device_features(choice.physical) };
+        let limit = unsafe { instance.get_physical_device_properties(choice.physical) }.limits.max_sampler_anisotropy;
+        let anisotropy = supported.sampler_anisotropy == vk::TRUE && limit >= 1.0;
+        let features = vk::PhysicalDeviceFeatures::default().sampler_anisotropy(anisotropy);
         let device_info = vk::DeviceCreateInfo::default()
             .queue_create_infos(&queue_info)
             .enabled_extension_names(&dev_exts)
+            .enabled_features(&features)
             .push_next(&mut dynamic_features);
         let device = unsafe { instance.create_device(choice.physical, &device_info, None) }
             .map_err(|e| fail(format!("create device: {e}")))?;
@@ -179,6 +188,7 @@ impl Context {
             surface: surface_handle,
             physical: choice.physical,
             device_name: choice.name,
+            max_anisotropy: anisotropy.then_some(limit),
             device,
             queue_family: choice.queue_family,
             queue,

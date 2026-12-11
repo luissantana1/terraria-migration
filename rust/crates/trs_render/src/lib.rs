@@ -82,7 +82,13 @@ pub enum SpriteSampler {
     Point,
     /// `SamplerState.LinearClamp`: bilinear. Vanilla's UI scales its textures with it (the map, the minimap, the UI scale).
     Linear,
+    /// `SamplerState.AnisotropicClamp` (plan 70, 8b3a): `UIElement.Draw`'s overflow-hidden `Begin`. Anisotropic filtering with
+    /// [`ANISOTROPIC_CLAMP_MAX_ANISOTROPY`]; a device without it filters linearly.
+    Anisotropic,
 }
+
+/// `MaxAnisotropy` of vanilla's `SamplerState.AnisotropicClamp` (FNA), the value the Vulkan sampler asks for (clamped to the device).
+pub const ANISOTROPIC_CLAMP_MAX_ANISOTROPY: f32 = 16.0;
 
 /// One dye pass's constant registers: 16 float4s (`c0`-`c15`).
 pub type DyeBlock = [[f32; 4]; 16];

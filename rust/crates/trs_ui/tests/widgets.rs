@@ -309,6 +309,7 @@ fn sampler_name(s: SpriteSampler) -> &'static str {
     match s {
         SpriteSampler::Point => "Point/Clamp",
         SpriteSampler::Linear => "Linear/Clamp",
+        SpriteSampler::Anisotropic => "Anisotropic/Clamp",
     }
 }
 
