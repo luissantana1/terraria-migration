@@ -100,6 +100,13 @@ impl CalculatedStyle {
     }
 }
 
+impl Rect {
+    /// `Rectangle.Contains(Point)`: the left and top edges are inside, the right and bottom edges are not.
+    pub fn contains(self, x: i32, y: i32) -> bool {
+        x >= self.x && x < self.x + self.width && y >= self.y && y < self.y + self.height
+    }
+}
+
 /// `SnapPoint`: a named point on an element, at an anchor (a fraction of its size) plus an offset in pixels.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SnapPoint {

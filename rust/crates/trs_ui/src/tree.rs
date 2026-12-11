@@ -62,6 +62,13 @@ pub struct Element {
     pub margin: [f32; 4],
     pub h_align: f32,
     pub v_align: f32,
+    /// Vanilla's `IgnoresMouseInteraction` and `PassThroughMouseInteraction`: hit testing skips or passes through the element.
+    pub ignores_mouse: bool,
+    pub passes_through_mouse: bool,
+    /// The mouse events this element has handlers for (a bit per `MouseKind`): vanilla's `event != null` checks.
+    pub listens: u16,
+    /// `IsMouseHovering`, set by `MouseOver` and cleared by `MouseOut`.
+    pub is_mouse_hovering: bool,
     inner: CalculatedStyle,
     dims: CalculatedStyle,
     outer: CalculatedStyle,
@@ -87,6 +94,10 @@ impl Element {
             margin: [0.0; 4],
             h_align: 0.0,
             v_align: 0.0,
+            ignores_mouse: false,
+            passes_through_mouse: false,
+            listens: 0,
+            is_mouse_hovering: false,
             inner: CalculatedStyle::default(),
             dims: CalculatedStyle::default(),
             outer: CalculatedStyle::default(),

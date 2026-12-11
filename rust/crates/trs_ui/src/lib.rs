@@ -1,8 +1,16 @@
-//! The UI core of the port (plan 70, step 8b2): the element tree and its layout (`tree`), the styles, alignment and snap
-//! points (`style`). The sprite layer that draws it is `trs_render::ui`. Events and the layer list follow in 8b2 slice 3.
+//! The UI core of the port (plan 70, step 8b2): the element tree and its layout (`tree`, `style`), the mouse events and the
+//! interface's state (`input`, `user_interface`), the layer list (`layers`) and the ingame window switching (`ingame`). The
+//! sprite layer that draws it is `trs_render::ui`.
 
+pub mod ingame;
+pub mod input;
+pub mod layers;
 pub mod style;
 pub mod tree;
+pub mod user_interface;
 
+pub use input::{MouseEvent, MouseKind};
+pub use layers::{Layer, LayerTable, ScaleType};
 pub use style::{clamp, Alignment, CalculatedStyle, Rect, SnapPoint, StyleDimension};
-pub use tree::{ElementTree, Element, KindId, KindRegistry, NodeId, KIND_ELEMENT, KIND_LIST, KIND_STATE};
+pub use tree::{Element, ElementTree, KindId, KindRegistry, NodeId, KIND_ELEMENT, KIND_LIST, KIND_STATE};
+pub use user_interface::{FrameInput, UserInterface};

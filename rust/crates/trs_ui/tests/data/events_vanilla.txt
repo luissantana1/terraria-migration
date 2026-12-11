@@ -1,0 +1,105 @@
+[ui-events] step 0
+[ui-events] step 1
+[ui-events] MouseOut 0 0 576 194
+[ui-events] MouseOver 11 11 576 194
+[ui-events] MouseOver 1 11 576 194
+[ui-events] MouseOver 0 11 576 194
+[ui-events] step 2
+[ui-events] LeftDown 11 11 576 194
+[ui-events] LeftDown 1 11 576 194
+[ui-events] LeftDown 0 11 576 194
+[ui-events] step 3
+[ui-events] LeftClick 11 11 576 194
+[ui-events] LeftClick 1 11 576 194
+[ui-events] LeftClick 0 11 576 194
+[ui-events] LeftUp 11 11 576 194
+[ui-events] LeftUp 1 11 576 194
+[ui-events] LeftUp 0 11 576 194
+[ui-events] step 4
+[ui-events] LeftDown 11 11 576 194
+[ui-events] LeftDown 1 11 576 194
+[ui-events] LeftDown 0 11 576 194
+[ui-events] LeftDoubleClick 11 11 576 194
+[ui-events] LeftDoubleClick 1 11 576 194
+[ui-events] LeftDoubleClick 0 11 576 194
+[ui-events] step 5
+[ui-events] LeftClick 11 11 576 194
+[ui-events] LeftClick 1 11 576 194
+[ui-events] LeftClick 0 11 576 194
+[ui-events] LeftUp 11 11 576 194
+[ui-events] LeftUp 1 11 576 194
+[ui-events] LeftUp 0 11 576 194
+[ui-events] step 6
+[ui-events] LeftDown 11 11 576 250
+[ui-events] LeftDown 1 11 576 250
+[ui-events] LeftDown 0 11 576 250
+[ui-events] LeftDoubleClick 11 11 576 250
+[ui-events] LeftDoubleClick 1 11 576 250
+[ui-events] LeftDoubleClick 0 11 576 250
+[ui-events] step 7
+[ui-events] step 8
+[ui-events] LeftClick 11 11 576 306
+[ui-events] LeftClick 1 11 576 306
+[ui-events] LeftClick 0 11 576 306
+[ui-events] LeftUp 11 11 576 306
+[ui-events] LeftUp 1 11 576 306
+[ui-events] LeftUp 0 11 576 306
+[ui-events] step 9
+[ui-events] RightDown 11 11 576 126
+[ui-events] RightDown 1 11 576 126
+[ui-events] RightDown 0 11 576 126
+[ui-events] step 10
+[ui-events] RightClick 11 11 576 126
+[ui-events] RightClick 1 11 576 126
+[ui-events] RightClick 0 11 576 126
+[ui-events] RightUp 11 11 576 126
+[ui-events] RightUp 1 11 576 126
+[ui-events] RightUp 0 11 576 126
+[ui-events] step 11
+[ui-events] RightDown 11 11 576 126
+[ui-events] RightDown 1 11 576 126
+[ui-events] RightDown 0 11 576 126
+[ui-events] RightDoubleClick 11 11 576 126
+[ui-events] RightDoubleClick 1 11 576 126
+[ui-events] RightDoubleClick 0 11 576 126
+[ui-events] step 12
+[ui-events] RightClick 11 11 576 126
+[ui-events] RightClick 1 11 576 126
+[ui-events] RightClick 0 11 576 126
+[ui-events] RightUp 11 11 576 126
+[ui-events] RightUp 1 11 576 126
+[ui-events] RightUp 0 11 576 126
+[ui-events] step 13
+[ui-events] ScrollWheel 11 11 526 244 120
+[ui-events] ScrollWheel 1 11 526 244 120
+[ui-events] ScrollWheel 0 11 526 244 120
+[ui-events] step 14
+[ui-events] ScrollWheel 11 11 526 244 -120
+[ui-events] ScrollWheel 1 11 526 244 -120
+[ui-events] ScrollWheel 0 11 526 244 -120
+[ui-events] step 15
+[ui-events] MouseOut 11 11 526 244
+[ui-events] MouseOut 1 11 526 244
+[ui-events] MouseOut 0 11 526 244
+[ui-events] MouseOut 11 11 526 244
+[ui-events] MouseOut 1 11 526 244
+[ui-events] MouseOut 0 11 526 244
+[ui-events] step 16
+[ui-events] step 17
+[ui-events] step 18
+[ui-events] MouseOver 11 11 576 194
+[ui-events] MouseOver 1 11 576 194
+[ui-events] MouseOver 0 11 576 194
+[ui-events] step 19
+[ui-events] step 20
+[ui-events] step 21
+[ui-events] LeftDown 11 11 576 194
+[ui-events] LeftDown 1 11 576 194
+[ui-events] LeftDown 0 11 576 194
+[ui-events] step 22
+[ui-events] LeftClick 11 11 576 194
+[ui-events] LeftClick 1 11 576 194
+[ui-events] LeftClick 0 11 576 194
+[ui-events] LeftUp 11 11 576 194
+[ui-events] LeftUp 1 11 576 194
+[ui-events] LeftUp 0 11 576 194

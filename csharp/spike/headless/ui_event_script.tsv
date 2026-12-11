@@ -1,0 +1,29 @@
+# 8b2 slice 3 (plan 70): the scripted mouse sequence for the event order check. Read by csharp/spike/headless/UiLayoutProbe.cs
+# (UI_EVENT_SCRIPT) and rust/crates/trs_ui/tests/events.rs. Fixture: the menu of ui_layout_fixtures.tsv at 1152x864, UI scale 1.
+# Columns: step, mouse x, mouse y, left (0/1), right (0/1), elapsed ms, total ms, scroll delta, action.
+# Action: - (none), set_other (UserInterface.SetState to an empty state), set_menu (back to the menu state).
+# Menu elements (scale 1): logo 2 (576,126), btn0 4 (576,194), btn1 5 (576,250), btn2 6 (576,306), overflow 11 (526,244).
+step	mx	my	left	right	elapsed	total	scroll	action
+0	0	0	0	0	16	1000	0	-
+1	576	194	0	0	16	1016	0	-
+2	576	194	1	0	16	1032	0	-
+3	576	194	0	0	16	1048	0	-
+4	576	194	1	0	16	1100	0	-
+5	576	194	0	0	16	1116	0	-
+6	576	250	1	0	16	1300	0	-
+7	576	306	1	0	16	1316	0	-
+8	576	306	0	0	16	1332	0	-
+9	576	126	0	1	16	1350	0	-
+10	576	126	0	0	16	1366	0	-
+11	576	126	0	1	16	1400	0	-
+12	576	126	0	0	16	1416	0	-
+13	526	244	0	0	16	1432	120	-
+14	526	244	0	0	16	1448	-120	-
+15	526	244	0	0	16	1500	0	set_other
+16	576	194	1	0	16	1516	0	-
+17	576	194	0	0	16	1532	0	-
+18	576	194	0	0	16	1600	0	set_menu
+19	576	194	1	0	100	1700	0	-
+20	576	194	0	0	100	1800	0	-
+21	576	194	1	0	100	1900	0	-
+22	576	194	0	0	16	1916	0	-

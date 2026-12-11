@@ -1,0 +1,43 @@
+layer 0 Vanilla: Interface Logic 1 Game
+layer 1 Vanilla: MP Player Names Game
+layer 2 Vanilla: Emote Bubbles Game
+layer 3 Vanilla: Entity Markers Game
+layer 4 Vanilla: Smart Cursor Targets Game
+layer 5 Vanilla: Laser Ruler Game
+layer 6 Vanilla: Ruler Game
+layer 7 Vanilla: Gamepad Lock On Game
+layer 8 Vanilla: Tile Grid Option Game
+layer 9 Vanilla: Town NPC House Banners Game
+layer 10 Vanilla: Hide UI Toggle UI
+layer 11 Vanilla: Wire Selection UI
+layer 12 Vanilla: Capture Manager Check Game
+layer 13 Vanilla: Ingame Options UI
+layer 14 Vanilla: Fancy UI UI
+layer 15 Vanilla: Achievement Complete Popups UI
+layer 16 Vanilla: Entity Health Bars Game
+layer 17 Vanilla: Invasion Progress Bars UI
+layer 18 Vanilla: Map / Minimap UI
+layer 19 Vanilla: Diagnose Net UI
+layer 20 Vanilla: Sign Tile Bubble Game
+layer 21 Vanilla: Hair Window UI
+layer 22 Vanilla: Dresser Window UI
+layer 23 Vanilla: NPC / Sign Dialog UI
+layer 24 Vanilla: Interface Logic 2 Game
+layer 25 Vanilla: Resource Bars UI
+layer 26 Vanilla: Interface Logic 3 Game
+layer 27 Vanilla: Inventory UI
+layer 28 Vanilla: Info Accessories Bar UI
+layer 29 Vanilla: Settings Button UI
+layer 30 Vanilla: Control Hints UI
+layer 31 Vanilla: Hotbar UI
+layer 32 Vanilla: Builder Accessories Bar UI
+layer 33 Vanilla: Radial Hotbars UI
+layer 34 Vanilla: Mouse Text UI
+layer 35 Vanilla: Player Chat UI
+layer 36 Vanilla: Death Text UI
+layer 37 Vanilla: Cursor UI
+layer 38 Vanilla: Debug Stuff UI
+layer 39 Vanilla: Mouse Item / NPC Head UI
+layer 40 Vanilla: Mouse Over Game
+layer 41 Vanilla: Interact Item Icon UI
+layer 42 Vanilla: Interface Logic 4 UI
