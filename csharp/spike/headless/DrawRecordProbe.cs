@@ -1035,9 +1035,21 @@ internal sealed class DrawProbeGame : Main
 			// localAI[0] = 90, localAI[3] = 120). The compare notes the AI draw states' mismatches without a status.
 			// Plan 69, L4 part 2 (new run letters): 548 has a seventh state, `fs`: frame 0 facing right with `dontTakeDamageFromHostiles`
 			// set (the squash of its flare, NPC.cs 6291). Every other type keeps the six states.
-			for (int v = 0; v < (t == 548 ? 7 : 6); v++)
+			// Plan 69, L4 part 4: the lunar pillars (422, 493, 507, 517) have two more states: `fh` (the shield up: the four
+			// `NPC.ShieldStrengthTower*` statics at 60, `ai[3]` 0) and `fk` (breaking: no shield, `ai[3]` 10). The statics are
+			// reset after the type's states.
+			bool pillarType = t == 422 || t == 493 || t == 507 || t == 517;
+			for (int v = 0; v < (t == 548 ? 7 : (pillarType ? 9 : 6)); v++)
 			{
-				string label = t + "f" + "0mlwabs"[v];
+				if (pillarType)
+				{
+					int shieldSet = v == 7 ? 60 : 0;
+					NPC.ShieldStrengthTowerSolar = shieldSet;
+					NPC.ShieldStrengthTowerVortex = shieldSet;
+					NPC.ShieldStrengthTowerNebula = shieldSet;
+					NPC.ShieldStrengthTowerStardust = shieldSet;
+				}
+				string label = t + "f" + "0mlwabshk"[v];
 				NPC s = new NPC();
 				try
 				{
@@ -1049,6 +1061,7 @@ internal sealed class DrawProbeGame : Main
 					int k = v == 0 || v == 3 || v == 6 ? 0 : (v == 1 || v == 4 ? frames / 2 : frames - 1);
 					s.wet = v == 3;
 					if (v == 6) s.dontTakeDamageFromHostiles = true;
+					if (v == 8) s.ai[3] = 10f;
 					if (v == 4) { s.ai[0] = 2f; s.ai[1] = 30f; s.ai[2] = 30f; s.localAI[0] = 30f; s.localAI[3] = 30f; }
 					if (v == 5) { s.ai[0] = 1f; s.ai[1] = 10f; s.localAI[0] = 90f; s.localAI[3] = 120f; }
 					s.frame.Y = k * s.frame.Height;
@@ -1093,6 +1106,9 @@ internal sealed class DrawProbeGame : Main
 						+ " localAI1=" + s.localAI[1].ToString("R", ic) + " localAI2=" + s.localAI[2].ToString("R", ic)
 						+ " whoAmI=" + s.whoAmI + " tileFrameSeed=" + Main.TileFrameSeed
 						+ " dontTakeDamageFromHostiles=" + (s.dontTakeDamageFromHostiles ? 1 : 0)
+						+ " shieldSolar=" + NPC.ShieldStrengthTowerSolar + " shieldVortex=" + NPC.ShieldStrengthTowerVortex
+						+ " shieldNebula=" + NPC.ShieldStrengthTowerNebula + " shieldStardust=" + NPC.ShieldStrengthTowerStardust
+						+ " shieldMax=" + NPC.ShieldStrengthTowerMax
 						+ " tnvi=" + s.townNpcVariationIndex + " alt=" + s.altTexture
 						+ " townNPC=" + (s.townNPC ? 1 : 0) + " townSlime=" + (NPCID.Sets.IsTownSlime[t] ? 1 : 0)
 						+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic) + " gt=" + Main.GlobalTimeWrappedHourly.ToString("R", ic)
@@ -1111,6 +1127,7 @@ internal sealed class DrawProbeGame : Main
 				DrawRecorder.SetBlend(null);
 				spriteBatch.End();
 			}
+			if (pillarType) { NPC.ShieldStrengthTowerSolar = 0; NPC.ShieldStrengthTowerVortex = 0; NPC.ShieldStrengthTowerNebula = 0; NPC.ShieldStrengthTowerStardust = 0; }
 			// The frame sequence: 120 ticks of vanilla's FindFrame (then the AI-state phase below) with scripted velocity, facing and airborne ticks.
 			NPC fn = new NPC();
 			try { fn.SetDefaults(t); fn.SetFrameSize(); fn.whoAmI = t; fn.position = pos; fn.active = true; }

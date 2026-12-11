@@ -199,7 +199,7 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
         }).collect();
         let named = |name: &str| -> Option<(TextureId, (i32, i32))> { Some((other_id(name), *sizes.get(name)?)) };
         let light = n.light;
-        let state = "0mlwabs".find(label.chars().last().unwrap()).unwrap() as i32;
+        let state = "0mlwabshk".find(label.chars().last().unwrap()).unwrap() as i32;
         let rand = std::cell::RefCell::new(UnifiedRandom::new(20261207 + npc_type * 8 + state));
         let ctx = trs_present::npc_draw_boss::BossCtx {
             trail: &trail,
@@ -218,7 +218,7 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             mouse_text_color: world.mouse_text_color,
             good_world: world.good_world,
             frame_counter: kv.get("frameCounter").map_or(0.0, |v| v.parse().unwrap()),
-            // The probe seeds `Main.rand` with `20261207 + type * 8 + state` before each draw (the states `0mlwabs` in order):
+            // The probe seeds `Main.rand` with `20261207 + type * 8 + state` before each draw (the states `0mlwabshk` in order):
             // the face copies of 325/327 draw from the same stream.
             rand: &rand,
             // The probe's `Main.TileFrameSeed` for this draw state (696).
@@ -227,6 +227,15 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             slave: None,
             // 548's squash (plan 69, L4 part 2): the probe's `dontTakeDamageFromHostiles` (the draw-state line; 0 on every other state).
             dont_take_damage_from_hostiles: kv.get("dontTakeDamageFromHostiles").is_some_and(|v| *v == "1"),
+            // The lunar pillars' shield state (plan 69, L4 part 4): the probe's `NPC.ShieldStrengthTower*` statics and
+            // `ShieldStrengthTowerMax` on the draw-state line (0 when a line has none: the logs before the part 4 probe).
+            pillar_shields: trs_present::npc_draw_boss::PillarShields {
+                solar: kv.get("shieldSolar").map_or(0, |v| v.parse().unwrap()),
+                vortex: kv.get("shieldVortex").map_or(0, |v| v.parse().unwrap()),
+                nebula: kv.get("shieldNebula").map_or(0, |v| v.parse().unwrap()),
+                stardust: kv.get("shieldStardust").map_or(0, |v| v.parse().unwrap()),
+                max: kv.get("shieldMax").map_or(0, |v| v.parse().unwrap()),
+            },
             // The probe's world is in the day (`Main.dayTime`): the Empress is enraged.
             empress_enraged: true,
         };

@@ -6,12 +6,13 @@
 //! [`crate::npc_draw`]. The caller gives the other NPCs a draw reads (`Main.npc[i]`, `NPC.golemBoss`), the light at a tile
 //! (`Lighting.GetColor`), the trail (`oldPos`, `oldRot`) and the named sheets.
 
-use trs_render::{Sprite, TextureId};
+use trs_render::{ShaderId, Sprite, TextureId};
 
 use std::cell::RefCell;
 
 use trs_world::rng::UnifiedRandom;
 
+use crate::misc_draw::misc_pass_index;
 use crate::npc_draw::{body_place, clerp, cmul, generic_draw, get_alpha, get_color, half_size, item_draw_frame, slime_item_draw, sprite, NpcDraw, Rgba};
 use crate::npc_draw_echo::{place, Named};
 use crate::npc_frame_count::frame_count;
@@ -72,6 +73,78 @@ pub struct BossCtx<'a> {
     pub dont_take_damage_from_hostiles: bool,
     /// `NPC.ShouldEmpressBeEnraged()` (the Empress's colour: the world's `dayTime`, or the remix rule): 636's phase-2 glow.
     pub empress_enraged: bool,
+    /// The lunar pillars' shield strengths and `ShieldStrengthTowerMax` (plan 69, L4 part 4: the snapshot's world row).
+    pub pillar_shields: PillarShields,
+}
+
+/// `Images/Misc/Perlin`: the lunar pillars' force field texture (`ForceField` misc draw, Main.cs 24541-24593).
+pub const PERLIN: &str = "Images/Misc/Perlin";
+
+/// The lunar pillars' shield state as the draw reads it (plan 69, L4 part 4): `NPC.ShieldStrengthTowerSolar`, `Vortex`,
+/// `Nebula`, `Stardust` (the snapshot's world row, version 38) and `NPC.ShieldStrengthTowerMax`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PillarShields {
+    pub solar: i32,
+    pub vortex: i32,
+    pub nebula: i32,
+    pub stardust: i32,
+    pub max: i32,
+}
+
+impl PillarShields {
+    /// The strength the force field of pillar `npc_type` reads (Main.cs 24542-24557: 422 vortex, 507 nebula, 517 solar,
+    /// 493 stardust); 0 for other types.
+    pub fn strength(&self, npc_type: i32) -> i32 {
+        match npc_type {
+            422 => self.vortex,
+            507 => self.nebula,
+            517 => self.solar,
+            493 => self.stardust,
+            _ => 0,
+        }
+    }
+
+    /// `NPC.ShieldStrengthTowerMax`: `LunarShieldPowerNormal` (100, NPC.cs 6421), halved once Moon Lord is down
+    /// (`downedMoonlord`, the event bit 22 of the snapshot).
+    pub fn max_for(downed_moonlord: bool) -> i32 {
+        if downed_moonlord { 100 / 2 } else { 100 }
+    }
+}
+
+/// The misc pass of the force field (`GameShaders.Misc["ForceField"]`).
+const FORCE_FIELD_PASS: &str = "ForceField";
+
+/// The lunar pillar's force field (Main.cs 24541-24593), as one misc quad of the `ForceField` pass, or `None` when no shield
+/// is up and the pillar is not breaking (`ai[3] == 0`). The shielded branch (strength > 0): the quad's colour `White * (num318 *
+/// 0.8 + 0.2)` with `num318` the strength over the max, the scale `1 + num319 * 0.05` (`num319` the pulse of `ai[3]` in 1..=30),
+/// uniform colour `1 + num319 * 0.5`. The breaking branch (`ai[3] > 0`): colour `1 - sqrt(num321)` on all four channels, the
+/// scale `1 + num321` (`num321 = min(ai[3] / 30, 1)`), uniform colour 2. The quad's top left is the draw position (the centre
+/// of the NPC minus 10 in y, Main.cs 24489-24490) less the origin (300, 300) times the scale; the texture is 600 x 600.
+/// `params[4..7]` carry the uniform colour (`uColor`), the rest is zero (`uShaderSpecificData` is not read by the pass).
+pub fn force_field(n: &NpcDraw, tex: TextureId, shields: &PillarShields) -> Option<Sprite> {
+    let strength = shields.strength(n.npc_type);
+    let ai3 = n.ai3;
+    let (scale_k, colour, uniform) = if strength > 0 {
+        let num318 = if shields.max > 0 { strength as f32 / shields.max as f32 } else { 0f32 };
+        let num319 = if ai3 > 0f32 && ai3 <= 30f32 { 1f32 - ai3 / 30f32 } else { 0f32 };
+        let a = ((255f32 * (num318 * 0.8f32 + 0.2f32)) as i32).clamp(0, 255) as u8;
+        (1f32 + num319 * 0.05f32, [a, a, a, a], 1f32 + num319 * 0.5f32)
+    } else if ai3 > 0f32 {
+        let num321 = (ai3 / 30f32).min(1f32);
+        let v = ((1f32 - num321.sqrt()).clamp(0f32, 1f32) * 255f32) as u8;
+        (1f32 + num321, [v, v, v, v], 2f32)
+    } else {
+        return None;
+    };
+    let pass = misc_pass_index(FORCE_FIELD_PASS)?;
+    let centre = [n.position[0] + n.width as f32 * 0.5f32 - n.screen[0], n.position[1] + n.height as f32 * 0.5f32 - n.screen[1] - 10f32];
+    let scale = n.scale * scale_k;
+    let origin = [300f32, 300f32];
+    let top_left = [centre[0] - origin[0] * scale, centre[1] - origin[1] * scale];
+    let mut s = sprite(tex, [0f32, 0f32, 600f32, 600f32], top_left, colour, n.rotation, origin, scale, n.sprite_direction == 1);
+    s.shader = ShaderId::misc(pass as u16);
+    s.params = [0f32, 0f32, 0f32, 0f32, uniform, uniform, uniform, 0f32];
+    Some(s)
 }
 
 /// 594's slave slime as its draw reads it: the slime as an [`NpcDraw`] (its position, scale, frame in pixels, `ai[]`, alpha,
@@ -220,10 +293,10 @@ pub fn textures_of(npc_type: i32) -> &'static [&'static str] {
         657 => &["Images/Extra_185", "Images/Extra_186", "Images/Extra_177"],
         548 => &["Images/Glow_239", "Images/Extra_89"],
         681 => &["Images/Extra_250"],
-        422 => &["Images/Glow_149"],
-        493 => &["Images/Glow_132"],
-        507 => &["Images/Glow_143"],
-        517 => &["Images/Glow_162"],
+        422 => &["Images/Glow_149", PERLIN],
+        493 => &["Images/Glow_132", PERLIN],
+        507 => &["Images/Glow_143", PERLIN],
+        517 => &["Images/Glow_162", PERLIN],
         399 => &["Images/Extra_27", "Images/Glow_100", "Images/Extra_20", "Images/Glow_101"],
         _ => &[],
     }
@@ -283,9 +356,9 @@ pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCt
         }
         // Main.cs 24483-24530: the lunar pillars. The body at the centre (`GetAlpha`), then their `GlowMask` in four (64, 64, 64, 0) copies
         // along the velocity turned by k * pi / 2 (`4 + |GetAlpha - 0.5| * 4`, 517: `2 + .. * 9` and `+ (2, 0)`), times the opacity.
-        // The force field (`ForceField` misc draw of `Images/Misc/Perlin`) runs only while a shield strength or `ai[3]` is above 0
-        // (the tower's shield state is not in the draw's inputs: not drawn here, listed in plan 69, 7g5 status); the quiet
-        // branch only sets the filter's intensity and progress to 0.
+        // The force field (`ForceField` misc draw of `Images/Misc/Perlin`, [`force_field`]) runs only while a shield strength or
+        // `ai[3]` is above 0 (plan 69, L4 part 4: the strengths are the snapshot's); the quiet branch only sets the filter's
+        // intensity and progress to 0.
         422 | 493 | 507 | 517 => {
             let v = place(n, tex_size, half, n.num47, [0f32, 0f32]);
             let lit = get_alpha(n, npc_color);
@@ -312,6 +385,10 @@ pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCt
                     }
                     out.push(sprite(glow, src_of(n), at, cmul([64, 64, 64, 0], opacity), n.rotation, half, n.scale, flip));
                 }
+            }
+            // Main.cs 24541-24593: the force field after the glows (its filter is set by the caller, `FilterScene::pillar_shield`).
+            if let Some((perlin, _)) = (ctx.named)(PERLIN) {
+                out.extend(force_field(n, perlin, &ctx.pillar_shields));
             }
         }
         // Main.cs 24262-24383: the Eternia crystal. Drawn from the bottom with its own origin, four copies of the body (alpha 0)

@@ -528,6 +528,8 @@ pub const SNAP_EVENT_DD2_DOWNED_ANY: u64 = 1 << 10;
 /// Version 9: `Main.getGoodWorld` (bit 35) and `NPC.IsMechQueenUp` (bit 36).
 pub const SNAP_EVENT_GET_GOOD_WORLD: u64 = 1 << 35;
 pub const SNAP_EVENT_MECH_QUEEN_UP: u64 = 1 << 36;
+/// `NPC.downedMoonlord` (bit 22, the boss list above): halves `NPC.ShieldStrengthTowerMax` (plan 69, L4 part 4).
+pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the

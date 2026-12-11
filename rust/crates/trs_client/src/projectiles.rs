@@ -197,6 +197,54 @@ pub struct MiscOwned {
     clamp: bool,
 }
 
+/// The misc quad of a sprite drawn with the misc pass `pass_name` (plan 69, L4: 995's `MaskedFade`, part 4: the lunar pillars'
+/// `ForceField`): the sprite's destination rectangle, its source rectangle as uv, `uShaderSpecificData` from `params[0..4]`,
+/// `uColor` from `params[4..7]` (a zero colour keeps the pass default, (1, 1, 1): the `MaskedFade` sprite carries none), the
+/// images as samplers 0 and 1 (their sizes as `uImageSize0/1`). `None` when the sprite is not drawn with that pass.
+pub fn misc_quad(s: &Sprite, pass_name: &str, images: &[(MiscImageId, (i32, i32))], view: [f32; 3], after_sprites: usize, clamp: bool) -> Option<MiscOwned> {
+    let pass = trs_present::misc_draw::misc_pass_index(pass_name)?;
+    if s.shader != ShaderId::misc(pass as u16) {
+        return None;
+    }
+    let &(img0, size0) = images.first()?;
+    let (img1, size1) = images.get(1).map_or((None, (0, 0)), |&(i, sz)| (Some(i), sz));
+    let (src, dst) = (s.src, s.dst);
+    let (tw, th) = (size0.0 as f32, size0.1 as f32);
+    // vanilla's uDrawPosition is the DrawData position: the destination's top left plus the origin scaled.
+    let scale = [dst[2] / src[2], dst[3] / src[3]];
+    let colour_uniform = [s.params[4], s.params[5], s.params[6]];
+    let params = trs_present::misc_draw::MiscParams {
+        shader_specific_data: [s.params[0], s.params[1], s.params[2], s.params[3]],
+        color: if colour_uniform == [0.0; 3] { [1.0; 3] } else { colour_uniform },
+        source_rect: src,
+        draw_position: [dst[0] + s.origin[0] * scale[0], dst[1] + s.origin[1] * scale[1]],
+        image_size0: [tw, th],
+        image_size1: [size1.0 as f32, size1.1 as f32],
+        ..Default::default()
+    };
+    let registers = trs_present::misc_draw::misc_registers(pass, &params).ok()?;
+    let corners = [(0f32, 0f32), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)];
+    let colour = s.color.map(|c| (c * 255.0).round() as u8);
+    let vertices = corners
+        .iter()
+        .map(|&(cx, cy)| trs_render::MiscVertex {
+            position: [dst[0] + cx * dst[2], dst[1] + cy * dst[3], 0.0],
+            color: colour,
+            uv: [(src[0] + cx * src[2]) / tw, (src[1] + cy * src[3]) / th, 0.0],
+        })
+        .collect();
+    Some(MiscOwned {
+        pass: ShaderId::misc(pass as u16),
+        vertices,
+        indices: vec![0, 1, 2, 2, 1, 3],
+        registers,
+        matrix: trs_present::misc_draw::matrix_columns(trs_present::strip_drawers::normalized_view_matrix(view[1], view[2], view[0])),
+        images: [Some(img0), img1, None],
+        after_sprites,
+        clamp,
+    })
+}
+
 impl MiscOwned {
     /// The draw: `UseImage0..2` bound as samplers 0-2 (`LinearWrap`, the default), alpha blend and `CullCounterClockwise` (the
     /// batch's `Main.Rasterizer` for the upright view; the gravity-flipped view is a local-player value the client does not have).
@@ -599,45 +647,9 @@ impl Projs {
     /// sprite's destination rectangle, its source rectangle as uv, `uShaderSpecificData` from the sprite's `params[0..4]`, the
     /// texture `Extra_247` as sampler 0 and the mask `Extra_248` as sampler 1. `None` while an image is not loaded.
     fn stardew_quad(&self, s: &Sprite, view: [f32; 3], after_sprites: usize) -> Option<MiscOwned> {
-        let pass = trs_present::misc_draw::misc_pass_index("MaskedFade")?;
-        if s.shader != ShaderId::misc(pass as u16) {
-            return None;
-        }
         let &(img0, size0) = self.misc_images.get(&247)?;
         let &(img1, size1) = self.misc_images.get(&248)?;
-        let (src, dst) = (s.src, s.dst);
-        let (tw, th) = (size0.0 as f32, size0.1 as f32);
-        // vanilla's uDrawPosition is the DrawData position: the destination's top left plus the origin scaled.
-        let scale = [dst[2] / src[2], dst[3] / src[3]];
-        let params = trs_present::misc_draw::MiscParams {
-            shader_specific_data: [s.params[0], s.params[1], s.params[2], s.params[3]],
-            source_rect: src,
-            draw_position: [dst[0] + s.origin[0] * scale[0], dst[1] + s.origin[1] * scale[1]],
-            image_size0: [tw, th],
-            image_size1: [size1.0 as f32, size1.1 as f32],
-            ..Default::default()
-        };
-        let registers = trs_present::misc_draw::misc_registers(pass, &params).ok()?;
-        let corners = [(0f32, 0f32), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)];
-        let colour = s.color.map(|c| (c * 255.0).round() as u8);
-        let vertices = corners
-            .iter()
-            .map(|&(cx, cy)| trs_render::MiscVertex {
-                position: [dst[0] + cx * dst[2], dst[1] + cy * dst[3], 0.0],
-                color: colour,
-                uv: [(src[0] + cx * src[2]) / tw, (src[1] + cy * src[3]) / th, 0.0],
-            })
-            .collect();
-        Some(MiscOwned {
-            pass: ShaderId::misc(pass as u16),
-            vertices,
-            indices: vec![0, 1, 2, 2, 1, 3],
-            registers,
-            matrix: trs_present::misc_draw::matrix_columns(trs_present::strip_drawers::normalized_view_matrix(view[1], view[2], view[0])),
-            images: [Some(img0), Some(img1), None],
-            after_sprites,
-            clamp: true,
-        })
+        misc_quad(s, "MaskedFade", &[(img0, size0), (img1, size1)], view, after_sprites, true)
     }
 
     /// The strip of one drawn row (`strip_drawers::strip_draw`): `None` when the drawer makes none for this state (a display doll

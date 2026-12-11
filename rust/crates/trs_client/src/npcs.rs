@@ -211,6 +211,13 @@ pub struct Npcs {
     rows: Vec<Row>,
     /// The crystal events of the last draw, taken by [`Npcs::take_crystal_events`] (the filter layer's input).
     crystal_events: std::cell::RefCell<Vec<CrystalEvent>>,
+    /// The lunar pillars' filter inputs of the last draw: (filter key, shield strength, `ai[3]`), taken by
+    /// [`Npcs::take_pillar_events`] (plan 69, L4 part 4: vanilla's draw sets `Filters.Scene[key]`).
+    pillar_events: std::cell::RefCell<Vec<(&'static str, i32, f32)>>,
+    /// The misc quads of the last draw (the pillars' force fields), taken by [`Npcs::take_misc`].
+    misc: std::cell::RefCell<Vec<crate::projectiles::MiscOwned>>,
+    /// `Images/Misc/Perlin` as a misc image, loaded by [`Npcs::prepare_misc`] (plan 69, L4 part 4).
+    perlin: Option<(trs_render::MiscImageId, (i32, i32))>,
     /// The trail side table of the dump (the NPCs whose draw reads `oldPos`), see [`trail_of`].
     trail_rows: Vec<TrailRow>,
     trail_points: Vec<TrailPoint>,
@@ -330,6 +337,9 @@ impl Npcs {
         Self {
             rows,
             crystal_events: std::cell::RefCell::new(Vec::new()),
+            pillar_events: std::cell::RefCell::new(Vec::new()),
+            misc: std::cell::RefCell::new(Vec::new()),
+            perlin: None,
             trail_rows: Vec::new(),
             trail_points: Vec::new(),
             slots: Vec::new(),
@@ -628,6 +638,36 @@ impl Npcs {
         std::mem::take(&mut *self.crystal_events.borrow_mut())
     }
 
+    /// The lunar pillars' filter inputs of the last [`Npcs::draw`], taken (see the field).
+    pub fn take_pillar_events(&mut self) -> Vec<(&'static str, i32, f32)> {
+        std::mem::take(&mut *self.pillar_events.borrow_mut())
+    }
+
+    /// The pillars' misc quads of the last [`Npcs::draw`] (the force fields), taken: each is drawn among the sprites by its
+    /// `after_sprites`.
+    pub fn take_misc(&mut self) -> Vec<crate::projectiles::MiscOwned> {
+        std::mem::take(&mut *self.misc.borrow_mut())
+    }
+
+    /// Loads `Images/Misc/Perlin` as a misc image (the lunar pillars' force field) once a pillar is on the frame's rows.
+    pub fn prepare_misc(&mut self, content: &mut Content, renderer: &mut dyn Renderer) {
+        if self.perlin.is_none() && self.rows.iter().any(|r| matches!(r.type_, 422 | 493 | 507 | 517)) {
+            self.perlin = content.misc_image(trs_present::npc_draw_boss::PERLIN, renderer);
+        }
+    }
+
+    /// The shield state of the lunar pillars from the held snapshot's world row (version 38): the four strengths and
+    /// `ShieldStrengthTowerMax` (Moon Lord's bit, `SNAP_EVENT_DOWNED_MOONLORD`). The default (no world) draws no force field.
+    fn pillar_shields(&self) -> trs_present::npc_draw_boss::PillarShields {
+        self.snap_world.map_or_else(trs_present::npc_draw_boss::PillarShields::default, |w| trs_present::npc_draw_boss::PillarShields {
+            solar: w.shield_strength_tower_solar as i32,
+            vortex: w.shield_strength_tower_vortex as i32,
+            nebula: w.shield_strength_tower_nebula as i32,
+            stardust: w.shield_strength_tower_stardust as i32,
+            max: trs_present::npc_draw_boss::PillarShields::max_for(w.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_DOWNED_MOONLORD != 0),
+        })
+    }
+
     pub fn draw(&mut self, v: &WorldView, px: (u32, u32), alpha: f32, out: &mut Vec<Sprite>) {
         let (cam, _, _) = Effects::screen(v, px);
         // The start of vanilla's `DoDraw`: `TileFrameSeed` steps on every fifth frame.
@@ -844,8 +884,19 @@ impl Npcs {
                         dont_take_damage_from_hostiles: r.snap.dont_take_damage_from_hostiles != 0,
                         // `NPC.ShouldEmpressBeEnraged()`: `Main.dayTime` outside the remix rule (the remix NPC scan is not fed).
                         empress_enraged: self.snap_world.is_some_and(|w| w.day_time != 0),
+                        pillar_shields: self.pillar_shields(),
                     };
                     trs_present::npc_draw_boss::boss_draw(&n, tex, (tw, th), &ctx, &mut local);
+                    // Plan 69, L4 part 4: the pillar's filter intensity and progress (vanilla's `Filters.Scene[key]` in the draw).
+                    if matches!(r.type_, 422 | 493 | 507 | 517) {
+                        let key = match r.type_ {
+                            422 => "Vortex",
+                            507 => "Nebula",
+                            517 => "Solar",
+                            _ => "Stardust",
+                        };
+                        self.pillar_events.borrow_mut().push((key, ctx.pillar_shields.strength(r.type_), n.ai3));
+                    }
                     // Plan 69, L4: the crystal's filter inputs (the win flash and its end), as vanilla's draw and AI set them.
                     if r.type_ == 548 {
                         if n.ai1 == 2f32 {
@@ -953,7 +1004,21 @@ impl Npcs {
                     }
                 }
             }
-            let sprites = zoomed(local, v.zoom);
+            // Plan 69, L4 part 4: a misc-pass sprite (the pillar's force field) is a misc quad, drawn among the sprites by its
+            // position (as the projectile layer does); the others are zoomed as before.
+            let mut kept = Vec::with_capacity(local.len());
+            for s in local {
+                if s.shader.is_misc() {
+                    let quad = self.perlin.and_then(|img| crate::projectiles::misc_quad(&s, "ForceField", &[img], [v.zoom, px.0 as f32, px.1 as f32], out.len() + kept.len(), false));
+                    match quad {
+                        Some(m) => self.misc.borrow_mut().push(m),
+                        None => frame.waiting += 1,
+                    }
+                } else {
+                    kept.push(s);
+                }
+            }
+            let sprites = zoomed(kept, v.zoom);
             if self.log {
                 if let Some(s) = sprites.first() {
                     eprintln!("[npc] slot {} type {} frame {} dst {:?}", r.index, r.type_, state.frame, s.dst);

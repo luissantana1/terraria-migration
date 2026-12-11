@@ -153,6 +153,14 @@ impl FilterLayer {
 
     /// The Eternia crystal's filter inputs of this frame's NPC draw (plan 69, L4): the win flash of `Win` (`FilterScene::crystal_win`,
     /// the flash's progress and target), and the end of the crystal's filters on `Stop` (`NPC.cs` 41407-41409).
+    /// The lunar pillars' filter inputs of this frame's NPC draw (plan 69, L4 part 4): `Filters.Scene[key]`'s intensity and
+    /// progress from the strength and `ai[3]` (`FilterScene::pillar_shield`, Main.cs 24541-24593).
+    pub fn pillars(&mut self, events: &[(&'static str, i32, f32)]) {
+        for &(key, strength, ai3) in events {
+            self.scene.pillar_shield(key, strength, ai3);
+        }
+    }
+
     pub fn crystal(&mut self, events: &[crate::npcs::CrystalEvent]) {
         for e in events {
             match *e {

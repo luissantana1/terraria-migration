@@ -246,6 +246,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         sprites.clear();
         // The vertex strips of the projectile layer (plan 69, 7g4 s4; TRS_PROJ=1): none when the layer is off.
         let mut proj_misc: Vec<trs_client::projectiles::MiscOwned> = Vec::new();
+        let mut npc_misc: Vec<trs_client::projectiles::MiscOwned> = Vec::new();
         // The background's cloud draws (plan 69, L3 part 5, TRS_BG=1): misc draws of the HorizonClouds pass.
         let mut bg_misc: Vec<trs_client::background::BgMisc> = Vec::new();
         if let Some(v) = &mut world {
@@ -285,6 +286,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             if let Some(n) = &mut npcs {
                 n.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));
+                n.prepare_misc(&mut content, &mut renderer);
                 let mut pending = n.advance(elapsed);
                 n.attach_emote_contexts(&mut pending, &v.world);
                 match &mut effects {
@@ -324,8 +326,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 n.draw(v, (dw, dh), entity_alpha, &mut sprites);
                 // Plan 69, L4: the Eternia crystal's win flash and end, into the screen filters (before their draws below).
                 let events = n.take_crystal_events();
+                // Plan 69, L4 part 4: the pillars' force fields (misc quads) and their filter inputs, in the same draw.
+                let pillars = n.take_pillar_events();
+                npc_misc = n.take_misc();
                 if let Some(f) = &mut filters {
                     f.crystal(&events);
+                    f.pillars(&pillars);
                 }
             }
             // The player body (plan 69, 7e3 part 3, TRS_PLAYERS=1): the body quads of the held snapshot's players, after the NPCs.
@@ -390,7 +396,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             Some(v) => [v.sky_color[0] as f32 / 255.0, v.sky_color[1] as f32 / 255.0, v.sky_color[2] as f32 / 255.0, 1.0],
             None => [0.10, 0.14, 0.22, 1.0],
         };
-        let misc_draws: Vec<trs_render::MiscDraw> = bg_misc.iter().map(|m| m.draw()).chain(proj_misc.iter().map(|m| m.draw())).collect();
+        let misc_draws: Vec<trs_render::MiscDraw> = bg_misc.iter().map(|m| m.draw()).chain(npc_misc.iter().map(|m| m.draw())).chain(proj_misc.iter().map(|m| m.draw())).collect();
         let screen_draws: Vec<trs_render::ScreenDraw> = match (&mut filters, &world) {
             (Some(f), Some(v)) => {
                 f.prepare(&mut content, &mut renderer);
