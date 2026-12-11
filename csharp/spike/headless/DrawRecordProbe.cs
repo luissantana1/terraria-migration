@@ -1269,6 +1269,17 @@ internal sealed class DrawProbeGame : Main
 		{
 			Console.WriteLine("[sweep] DyeInitializer stopped: " + e.GetType().Name + " at " + e.StackTrace.Split('\n')[0].Trim());
 		}
+		// Plan 69, L4 (995): `_stardewAnimation` is created in PostContentLoadInitialize (Main.cs 11035), which the probe never
+		// runs; projectile 995's draw (Main.cs 28693) reads it. Created here by reflection, as vanilla's constructor does.
+		try
+		{
+			typeof(Main).GetField("_stardewAnimation", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, new Terraria.GameContent.Animations.StardewValleyAnimation());
+			Console.WriteLine("[sweep] StardewValleyAnimation created");
+		}
+		catch (Exception e)
+		{
+			Console.WriteLine("[sweep] StardewValleyAnimation stopped: " + e.GetType().Name + " at " + e.StackTrace.Split('\n')[0].Trim());
+		}
 		// Plan 69 (7d5a): the content samples, as `Main.Initialize` builds them (Main.cs 6620) before any draw. The whips'
 		// `Projectile.FillWhipControlPoints` reads `ContentSamples.ItemsByType[owner.HeldItem.type]`; without the samples the
 		// 18 whips threw `KeyNotFoundException` in 7d1-7d4.
@@ -1356,6 +1367,9 @@ internal sealed class DrawProbeGame : Main
 					s.velocity = v == 0 ? new Vector2(3f, -1.5f) : (v == 2 ? new Vector2(0f, 4f) : new Vector2(-2f, 1f));
 					if (v == 2) s.alpha = 100;
 					if (v == 3) { s.ai[0] = 1f; s.ai[1] = 12f; s.ai[2] = 0f; s.localAI[0] = 20f; s.localAI[1] = 40f; s.localAI[2] = 3f; }
+					// Plan 69, L4 (995): its animation time is ai[0]; the states sit inside the animation's window (128-548: the
+					// first segment starts at 128, both end at 548), so the draws are not empty. Other types keep their states.
+					if (t == 995) s.ai[0] = new[] { 128f, 200f, 400f, 540f }[v];
 					if (v >= 4)
 					{
 						Player holder = new Player();

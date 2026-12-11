@@ -824,6 +824,7 @@ pub fn textures_of(t: i32) -> &'static [&'static str] {
         972 | 973 | 982 | 983 | 984 | 985 | 997 | 1043 | 1126 => &["Images/Extra_98"],
         919 => &["Images/Extra_178"],
         764 | 856 | 857 | 1049 => &["Images/Extra_91", "Images/Item_75"],
+        995 => &["Images/Extra_247", "Images/Extra_249"],
         _ => &[],
     }
 }

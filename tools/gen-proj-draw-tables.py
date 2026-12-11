@@ -104,7 +104,10 @@ DRAW_PORTED_7G4_S5 = {28705, 28709, 28713, 28755, 28759, 28763, 28767}
 DRAW_PORTED_L2 = {35084, 35621}
 # Plan 69 L3 part D: the laser drill's held item draw (Main.cs 34817, `laser_drill`; 445's owner holds the Laser Drill in the probe).
 DRAW_PORTED_L3 = {34817}
-DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_7D5A | DRAW_PORTED_7D5B | DRAW_PORTED_7D6 | DRAW_PORTED_7G4_S5 | DRAW_PORTED_L2 | DRAW_PORTED_L3
+# Plan 69, L4 (995, `_stardewAnimation.Draw`, Main.cs 28693): its two segments are drawn in the case, then the generic sprite
+# follows (flag4 is false but the body does not return, so this case is NOT terminal). `proj_draw_stardew`.
+DRAW_PORTED_L4 = {28693}
+DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_7D5A | DRAW_PORTED_7D5B | DRAW_PORTED_7D6 | DRAW_PORTED_7G4_S5 | DRAW_PORTED_L2 | DRAW_PORTED_L3 | DRAW_PORTED_L4
 # Ported cases whose body always returns: a type they take never reaches a later case, so the dispatch answers `None`
 # (the port draws it) at their position even if a later case's condition could match.
 # 7d5a cases whose body always returns.

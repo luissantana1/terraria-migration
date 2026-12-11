@@ -213,7 +213,7 @@ fn draw_inner(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<Earl
         draw_trail(p, px, [0f32, 0f32], [140, 234, 180, 255], out);
     }
     // 28655-28703: the `DrawProj_*` swings and the fairy queen weapons (7d6, `proj_draw_methods`; 974 is the
-    // multiply-blend batch, L3 part C); 995 (a shader pass) is routed away. The 28705-28766 vertex-strip trails (7g) are routed away too.
+    // multiply-blend batch, L3 part C); 995 (L4, the Stardew animation and its generic sprite after it). The 28705-28766 vertex-strip trails (7g) are routed away too.
     match p.proj_type {
         932 => {
             crate::proj_draw_methods::fairy_queen_shot(p, env, out)?;
@@ -226,6 +226,10 @@ fn draw_inner(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<Earl
         972 | 973 | 974 | 982 | 983 | 984 | 985 | 997 | 1043 | 1126 => {
             crate::proj_draw_methods::sword(p, env, out)?;
             return Ok(Early::Return(Route::Generic));
+        }
+        // 28693 (L4): `_stardewAnimation.Draw`; not a return: the generic sprite follows (`proj_draw_stardew`).
+        995 => {
+            crate::proj_draw_stardew::draw(p, env, out)?;
         }
         _ => {}
     }

@@ -193,6 +193,8 @@ pub struct MiscOwned {
     matrix: [[f32; 4]; 4],
     images: [Option<MiscImageId>; 3],
     after_sprites: usize,
+    /// `SamplerState.LinearClamp` instead of the wrap sampler (plan 69, L4: 995's `MaskedFade` pans past the texture's edge).
+    clamp: bool,
 }
 
 impl MiscOwned {
@@ -208,7 +210,7 @@ impl MiscOwned {
             s0: self.images[0].map_or(MiscS0::White, MiscS0::Image),
             s1: self.images[1],
             s2: self.images[2],
-            sampler: MiscSampler::LinearWrap,
+            sampler: if self.clamp { MiscSampler::LinearClamp } else { MiscSampler::LinearWrap },
             blend: Blend::Alpha,
             cull: MiscCull::CounterClockwise,
             after_sprites: self.after_sprites,
@@ -383,7 +385,11 @@ impl Projs {
 
     /// Loads the `Images/Extra_N` the strips of the drawable rows bind (7g4 s4), once each, as standalone misc images.
     pub fn prepare_misc(&mut self, content: &mut Content, renderer: &mut dyn Renderer) {
-        let wanted: BTreeSet<u16> = self.rows.iter().filter(|r| drawable(r.type_) && STRIP_TYPES.contains(&{ r.type_ })).flat_map(|r| strip_images(r.type_)).flatten().collect();
+        let mut wanted: BTreeSet<u16> = self.rows.iter().filter(|r| drawable(r.type_) && STRIP_TYPES.contains(&{ r.type_ })).flat_map(|r| strip_images(r.type_)).flatten().collect();
+        // plan 69, L4 (995): segment 1's image and its mask (`StardewValleyFade`).
+        if self.rows.iter().any(|r| drawable(r.type_) && r.type_ == 995) {
+            wanted.extend([247, 248]);
+        }
         for n in wanted {
             if self.misc_images.contains_key(&n) {
                 continue;
@@ -562,7 +568,19 @@ impl Projs {
                     None => {}
                 }
             }
-            out.extend(zoomed(local, v.zoom));
+            // plan 69, L4: a sprite with a misc pass (995's segment 1) is a misc quad, drawn in order with the sprites around it.
+            let mut kept = Vec::with_capacity(local.len());
+            for s in local {
+                if s.shader.is_misc() {
+                    match self.stardew_quad(&s, [v.zoom, px.0 as f32, px.1 as f32], out.len() + kept.len()) {
+                        Some(m) => self.misc.push(m),
+                        None => frame.waiting += 1,
+                    }
+                } else {
+                    kept.push(s);
+                }
+            }
+            out.extend(zoomed(kept, v.zoom));
             frame.drawn += 1;
         }
         self.frame.drawn = frame.drawn;
@@ -575,6 +593,51 @@ impl Projs {
         self.total.drawn += frame.drawn;
         self.total.waiting += frame.waiting;
         self.total.hidden += frame.hidden;
+    }
+
+    /// The misc quad of a sprite drawn with the `MaskedFade` misc pass (plan 69, L4: 995's segment 1, `StardewValleyFade`): the
+    /// sprite's destination rectangle, its source rectangle as uv, `uShaderSpecificData` from the sprite's `params[0..4]`, the
+    /// texture `Extra_247` as sampler 0 and the mask `Extra_248` as sampler 1. `None` while an image is not loaded.
+    fn stardew_quad(&self, s: &Sprite, view: [f32; 3], after_sprites: usize) -> Option<MiscOwned> {
+        let pass = trs_present::misc_draw::misc_pass_index("MaskedFade")?;
+        if s.shader != ShaderId::misc(pass as u16) {
+            return None;
+        }
+        let &(img0, size0) = self.misc_images.get(&247)?;
+        let &(img1, size1) = self.misc_images.get(&248)?;
+        let (src, dst) = (s.src, s.dst);
+        let (tw, th) = (size0.0 as f32, size0.1 as f32);
+        // vanilla's uDrawPosition is the DrawData position: the destination's top left plus the origin scaled.
+        let scale = [dst[2] / src[2], dst[3] / src[3]];
+        let params = trs_present::misc_draw::MiscParams {
+            shader_specific_data: [s.params[0], s.params[1], s.params[2], s.params[3]],
+            source_rect: src,
+            draw_position: [dst[0] + s.origin[0] * scale[0], dst[1] + s.origin[1] * scale[1]],
+            image_size0: [tw, th],
+            image_size1: [size1.0 as f32, size1.1 as f32],
+            ..Default::default()
+        };
+        let registers = trs_present::misc_draw::misc_registers(pass, &params).ok()?;
+        let corners = [(0f32, 0f32), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)];
+        let colour = s.color.map(|c| (c * 255.0).round() as u8);
+        let vertices = corners
+            .iter()
+            .map(|&(cx, cy)| trs_render::MiscVertex {
+                position: [dst[0] + cx * dst[2], dst[1] + cy * dst[3], 0.0],
+                color: colour,
+                uv: [(src[0] + cx * src[2]) / tw, (src[1] + cy * src[3]) / th, 0.0],
+            })
+            .collect();
+        Some(MiscOwned {
+            pass: ShaderId::misc(pass as u16),
+            vertices,
+            indices: vec![0, 1, 2, 2, 1, 3],
+            registers,
+            matrix: trs_present::misc_draw::matrix_columns(trs_present::strip_drawers::normalized_view_matrix(view[1], view[2], view[0])),
+            images: [Some(img0), Some(img1), None],
+            after_sprites,
+            clamp: true,
+        })
     }
 
     /// The strip of one drawn row (`strip_drawers::strip_draw`): `None` when the drawer makes none for this state (a display doll
@@ -619,6 +682,7 @@ impl Projs {
             matrix: trs_present::misc_draw::matrix_columns(normalized_view_matrix(view[1], view[2], view[0])),
             images,
             after_sprites,
+            clamp: false,
         }))
     }
 

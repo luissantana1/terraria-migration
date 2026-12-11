@@ -66,6 +66,7 @@ pub mod proj_draw_early;
 pub mod proj_draw_tables;
 pub mod proj_draw_whips;
 pub mod proj_draw_methods;
+pub mod proj_draw_stardew;
 pub mod proj_trail_readers;
 pub mod armor_framing;
 pub mod player_body;
