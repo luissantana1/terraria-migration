@@ -479,3 +479,71 @@ for mods and vanilla. No new ids were added to any registry.
 - Before the first per-call comparison in 8b2: extend the recorder (item 1 above) and rebuild with `tools/rewriter --mode ui-record`.
 - Commands: `TRS_REQUIRE_GPU=1 TRS_SHADER_ASM=... TRS_TILE_ASM=... cargo test --release -p trs_render -p trs_render_vk` (incl. `ui_gpu`,
   `ui_batch_gpu`); `python3 tools/ui-call-shape-check.py <record.jsonl>`.
+
+## 8b2 status (2026-12-11): the UI core (elements, events, layers, IngameUIWindows)
+
+Stop 8b2 (the second of 8b). Done in one run as the brief asked: four slices and this status. No snapshot bump, no ABI change,
+no new client-kept clock or local-player value, no window, on-screen or play test. The flag-off world snapshot is byte-identical.
+The shape check found no non-similarity matrix in the UI logs, so no STOP case.
+
+| Slice | What | Commit | Check |
+|---|---|---|---|
+| 1 | **Recorder Begin hook logs the sampler, scissor and matrix** (`DrawBatchProbe.Begin`, a sidecar `<record>.batch` joined by `after_seq`; `DrawRecorder.cs` not edited). `tools/ui-call-shape-check.py` joins the batches, checks blend equality per batch, reports non-similarity matrices as STOP cases, counts samplers and scissor. `UIScale = 1f` in the UI probe so the setter fills `UIScaleMatrix`. | `f8ecf7b` | 6 logs (`reports/tmp-8/s1-{hud,chat,npcchat}-{1,2}`): 234 rows, 0 mismatches, 234 joined to batches (similarity 234, scissor off 234, Linear/Clamp 74, Point/Clamp 160), 0 non-similarity batches. The hook sites migrated (142 Begin, 148 End) match after normalisation. |
+| 2 | **Element tree and layout** (`trs_ui`: `style.rs`, `tree.rs`), ported 1:1 from `UIElement.Recalculate`, `CalculatedStyle`, `StyleDimension`, `Alignment`, `SnapPoint`. Probe in layout mode (`csharp/spike/headless/UiLayoutProbe.cs`, fixtures `ui_layout_fixtures.tsv`). | `7006b1f` | Vanilla layout dump on menu, inventory, bestiary (51, 13 and 95 elements), 4 frames, 648 lines: `reports/tmp-8/s2-layout-{1,2}/layout.txt` cmp-equal; `tests/layout.rs` equal to `tests/data/layout_vanilla.txt` line for line (4 tests). |
+| 3 | **Events, layers, IngameUIWindows.** `input.rs` (bubbling, MouseOver/MouseOut hover, hit test order, pass-through), `user_interface.rs` (`Update`, `HandleClick` with the 500 ms double click, scroll, `SetState`/`ResetState` with the 200 ms click disable, `GoBack`, 32/4 history), `layers.rs` (the 43 layers as data, insert/remove by name, `DrawInterface` stop at the first `false`), `ingame.rs` (`IngameUIWindows.CloseAll` and `IngameFancyUI` cover and `OpenUIState`, behind a host trait). | `2460a96` | Vanilla event trace on `ui_event_script.tsv` (23 steps, 105 handler lines): `reports/tmp-8/s3-events-{1,2}/events.txt` cmp-equal; `tests/events.rs` replays the script and matches `tests/data/events_vanilla.txt` line for line. Layers: `tests/data/layers_vanilla.txt` (43 entries, names and scale types) equal to `LayerTable::vanilla()`. Primitives (`Vector2.ToPoint` truncates, `Rectangle.Contains` half-open) pinned. `IngameUIWindows`: 6 unit tests of call order against a recording host. |
+| 4 | This status and the Handoff. | (this commit) | |
+
+### What the vanilla runs show (for the 8b3a and 8c work)
+
+- `SetState` emits `MouseOut` twice on the same element: once in `SetState` (with the previous mouse position) and once in
+  `ResetState`. The port keeps both (the trace is the reference).
+- The 200 ms click disable after a state change swallows presses (steps 16 to 20 of the script). Clicks resume after it.
+- In the menu fixture the overflow element (index 11) is the frame's last child, so it wins the hit test over the buttons.
+  The script does not reach the buttons' own handlers. Kept as vanilla's behaviour.
+- All 43 layers in `SetupDrawInterfaceLayers` are `LegacyGameInterfaceLayer` (27 use `InterfaceScaleType.UI`). The `Draw()`
+  return value is the only per-layer flag.
+
+### Gates (on the tree at `2460a96` plus this status)
+
+- Cargo, the brief's command (`TRS_REQUIRE_GPU=1`, `TRS_SHADER_ASM` and `TRS_TILE_ASM` set, `-p trs_ui` added): exit 0; 508 passed, 0 failed
+  (`reports/tmp-8/s4-cargo-test.log`). The 493 of 8b1 plus the 15 `trs_ui` tests.
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh s4`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh s4`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Player 7e8s4a: `states=1388 pass=1388 fail=0`; `"status": "FAIL"` count 0 (`reports/tmp-7c/probe-player/check-s4-7e8s4a.json`).
+- Player 7g3j5a: `states=1652 pass=1652 fail=0`; `"status": "FAIL"` count 0 (`reports/tmp-7c/probe-player/check-s4-7g3j5a.json`).
+- BG draw (`reports/tmp-7c/bin/bg-draw-check.sh p21`): `draw PASS 360 / 360 in scope`. BG port (`bg_sweep_check ... --port ../reports/tmp-7c/probe-bg/port-draw-p21.json`): `port states 600 PASS 600 FAIL 0`.
+- Flag-off world snapshot (`The_Dope_Base`, 2145,274 960x540 1 12:00): `cmp` identical to `reports/tmp-7c/ws/base.png`.
+- UI call shape (`tools/ui-call-shape-check.py` over the six slice 1 logs): `rows 234, mismatches 0`; `non-similarity batches ... 0`.
+
+### Decisions taken in this stop (for the user to check)
+
+None taken. No vanilla difference was found, so nothing was decided on the user's behalf. The 8b1 quirk decision (`DrawSplicedPanel`,
+"Keep as vanilla") is unchanged.
+
+### Mod-readiness (§10)
+
+The layer list is data (`LayerTable`: name, scale type, insert after a named layer, remove by name), and the element kinds are
+registered by name (`KindRegistry`). A mod's layer goes in with `insert_after`; the draw loop is the same for vanilla and mods.
+
+### Open items
+
+1. The gamepad path (`UILinkPointNavigator`) is not ported. Planned with the gamepad work (8g4).
+2. `IgnoresMouseInteraction` through the local player (`IgnoreMouseInterface`) is passed in as a flag; the value is not computed from a
+   player. Needs the player's input state in 8c.
+3. `OnUpdate`, `Activate` and `Deactivate` are not in the event port. The state's own `Update` is not run by `UserInterface::update`.
+4. `UIList` `Recalculate` and `RecalculateChildren` are not ported (the scroll bar and list layout belong to 8b3a).
+5. `IngameUIWindows` and `IngameFancyUI` are checked by unit tests against a recording host, not by a vanilla run. The host
+   implementation (the window and player state) is client-local and not written yet.
+6. The recorder has 3 End rows with no Begin in the probe setup (id 0, one `Begin` is not hooked in the probe setup). Not yet
+   checked whether these rows fall in the UI logs of slice 1; to check before the 8b3a draw comparison.
+7. The layout test checks elements and the events check checks the menu fixture only. The inventory and bestiary event
+   traces are not recorded (the layout dump covers them).
+
+### Handoff (after 8b2)
+
+- **8b3a (UI widgets, first part)** builds on `trs_ui`: `ElementTree` for the element tree and layout, `UserInterface` for the state,
+  hover, clicks and scroll, `LayerTable` for the 43 layers (the draw side supplies each layer's draw method), and
+  `IngameHost` for the window state. The draw calls go through `trs_render::ui::UiBatch` (8b1).
+- Commands: `TRS_REQUIRE_GPU=1 TRS_SHADER_ASM=... TRS_TILE_ASM=... cargo test --release -p trs_ui`; the event replay is
+  `tests/events.rs`; the layout dump is `tests/layout.rs`. To regenerate the vanilla dumps, use `tools/build-ui-layout-probe.sh`
+  and `UI_LAYOUT_SPEC` / `UI_EVENT_SCRIPT` (see the probe header).
