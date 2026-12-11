@@ -97,6 +97,8 @@ internal static unsafe class SimHost
 		public short Owner, GlowMask, VisualIndex;
 		public byte ExtraUpdates;
 		public int Damage;
+		// Snapshot version 38 (plan 69 L4 part 2): an NPC's dontTakeDamageFromHostiles (548's squash); 0 for other rows.
+		public byte DontTakeDamageFromHostiles;
 	}
 
 	// Snapshot version 10 (plan 69, 7d2): the player side table (PlayerSnap in terraria_rs sim/snapshot.rs): the owner state
@@ -269,6 +271,9 @@ internal static unsafe class SimHost
 		public int DayRate;
 		// Snapshot version 32 (plan 69, 7e8-s2): Main.mouseTextColor, as vanilla holds it after the tick's update.
 		public byte MouseTextColor;
+		// Snapshot version 38 (plan 69 L4 part 4): NPC.ShieldStrengthTowerSolar/Vortex/Nebula/Stardust as the server holds them
+		// (MessageBuffer.cs 3630 sends them as uint16).
+		public ushort ShieldStrengthTowerSolar, ShieldStrengthTowerVortex, ShieldStrengthTowerNebula, ShieldStrengthTowerStardust;
 	}
 
 	// Snapshot version 4 (plan 69, 7c part 3): the trail side table. A row per NPC of the types in NpcTrailReaders.Types; its
@@ -311,7 +316,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 37;
+	internal const uint SnapVersion = 38;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -450,6 +455,11 @@ internal static unsafe class SimHost
 			CloudAlpha = Main.cloudAlpha,
 			DayRate = Main.dayRate,
 			MouseTextColor = Main.mouseTextColor,
+			// Version 38 (plan 69 L4 part 4): the pillar shield strengths, as uint16 on the wire (MessageBuffer.cs 3630).
+			ShieldStrengthTowerSolar = (ushort)NPC.ShieldStrengthTowerSolar,
+			ShieldStrengthTowerVortex = (ushort)NPC.ShieldStrengthTowerVortex,
+			ShieldStrengthTowerNebula = (ushort)NPC.ShieldStrengthTowerNebula,
+			ShieldStrengthTowerStardust = (ushort)NPC.ShieldStrengthTowerStardust,
 		};
 		trs_sim_snapshot_world(&world);
 		int n = 0;
@@ -957,6 +967,7 @@ internal static unsafe class SimHost
 		r.LifeMax = n.lifeMax; // version 9: an NPC's lifeMax too (133's and 262's frames, 346's tank read life against it)
 		r.TownVariant = n.townNpcVariationIndex;
 		r.AltTexture = n.altTexture;
+		r.DontTakeDamageFromHostiles = DontTakeDamageFromHostilesOf(n);
 		return r;
 	}
 
@@ -1035,6 +1046,12 @@ internal static unsafe class SimHost
 		r.ExtraUpdates = (byte)j.extraUpdates;
 		r.Damage = j.damage;
 		return r;
+	}
+
+	// Version 38 (plan 69 L4 part 2): NPC.dontTakeDamageFromHostiles (sticky, NPC.cs 6291), for the squash of 548.
+	private static byte DontTakeDamageFromHostilesOf(NPC n)
+	{
+		return (byte)(n.dontTakeDamageFromHostiles ? 1 : 0);
 	}
 
 	internal static NativeEntitySnap ItemRow(int i)
