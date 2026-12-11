@@ -1,0 +1,9 @@
+[package]
+name = "trs_ui"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+# The UI core (plan 70, 8b2): vanilla's UserInterface, UIState, UIElement tree, styles, snap points and layers, as data and
+# plain code. No drawing here (trs_render::ui draws) and no game state (the screen and the UI scale are inputs).
+[dependencies]
