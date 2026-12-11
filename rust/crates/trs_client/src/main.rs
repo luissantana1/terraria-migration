@@ -246,6 +246,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         sprites.clear();
         // The vertex strips of the projectile layer (plan 69, 7g4 s4; TRS_PROJ=1): none when the layer is off.
         let mut proj_misc: Vec<trs_client::projectiles::MiscOwned> = Vec::new();
+        // The background's cloud draws (plan 69, L3 part 5, TRS_BG=1): misc draws of the HorizonClouds pass.
+        let mut bg_misc: Vec<trs_client::background::BgMisc> = Vec::new();
         if let Some(v) = &mut world {
             let speed = 16.0;
             v.camera[0] += speed * (held[0] as i32 - held[1] as i32) as f32;
@@ -310,6 +312,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Some(b) = &mut bg {
                 // The background's sprites come before the world tiles (7f3, `TRS_BG=1`).
                 b.draw(v.zoom, &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
+                bg_misc = b.take_misc();
             }
             v.draw((dw, dh), &mut content, &renderer, &mut sprites);
             if let Some(n) = &mut npcs {
@@ -377,7 +380,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             Some(v) => [v.sky_color[0] as f32 / 255.0, v.sky_color[1] as f32 / 255.0, v.sky_color[2] as f32 / 255.0, 1.0],
             None => [0.10, 0.14, 0.22, 1.0],
         };
-        let misc_draws: Vec<trs_render::MiscDraw> = proj_misc.iter().map(|m| m.draw()).collect();
+        let misc_draws: Vec<trs_render::MiscDraw> = bg_misc.iter().map(|m| m.draw()).chain(proj_misc.iter().map(|m| m.draw())).collect();
         let screen_draws: Vec<trs_render::ScreenDraw> = match (&mut filters, &world) {
             (Some(f), Some(v)) => {
                 f.prepare(&mut content, &mut renderer);

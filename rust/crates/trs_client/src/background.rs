@@ -283,30 +283,79 @@ fn to_sprites<'a>(draws: impl Iterator<Item = &'a BgDraw>, content: &mut Content
     sprites
 }
 
-/// One cloud's sprite (plan 69, 7g1 e): vanilla's `NextHorizonRenderer.DrawCloud` draws `Images/Cloud_<type>` with its origin at
-/// the centre of the texture, placed at (position.x, cY) plus half the size, rotated and scaled by the cloud's scale, and
-/// flipped when its direction is `FlipHorizontally`. The pass is HorizonClouds with the sampler-1 stand-in 1.0 (the plan's
-/// option (a)); the colour is the draw colour from `bg_cloud::cloud_colour`.
-fn cloud_sprite(c: &CloudDraw, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) -> Option<Sprite> {
+/// The cloud pass's uniforms (`NextHorizonRenderer.CloudsEnd`, plan 69 L3 part 5): the colour (`uColor`), the celestial body's
+/// pixel position (`LastCelestialBodyPosition * ScreenSize`) and the visibility (`uShaderSpecificData`). `None` when the
+/// aurora's colour input would be needed (not ported; see `bg_cloud::cloud_tile_colour`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CloudUniform {
+    pub tile: [u8; 3],
+    pub celestial: [f32; 2],
+    pub visibility: f32,
+}
+
+fn cloud_uniform(i: &BgInputs, v: &WorldView, sky: &trs_present::bg_sky::SkyState, cloud_bg_alpha: f32, screen: [f32; 2]) -> Option<CloudUniform> {
+    let (sunset, sunrise, celestial) = trs_world::light::sky::horizon_visibilities3(&v.sky);
+    let (sun, moon) = trs_present::bg_cloud::celestial_body_colours(i.moon_type, v.sky.moon_phase, i.pumpkin_moon, i.snow_moon, i.drunk_world_gen);
+    let tile = trs_present::bg_cloud::cloud_tile_colour(v.sky.day_time, sun, moon, 0.0).ok()?;
+    let p = trs_present::bg_sky::last_celestial_body_position(sky, screen);
+    let visibility = trs_present::bg_cloud::cloud_visibility(sunset, sunrise, celestial, v.sky.day_time, cloud_bg_alpha);
+    Some(CloudUniform { tile, celestial: [p[0] * screen[0], p[1] * screen[1]], visibility })
+}
+
+/// One cloud as a misc draw of the real `HorizonClouds` pass (plan 69, L3 part 5; the 7g1 e stand-in was the LensFlare pass).
+/// The vertices are the SpriteBatch quad in unzoomed pixels, the matrix maps them through the zoom to the drawable.
+pub struct BgMisc {
+    pass: trs_render::ShaderId,
+    vertices: Vec<trs_render::MiscVertex>,
+    indices: [u16; 6],
+    registers: [[f32; 4]; 16],
+    matrix: [[f32; 4]; 4],
+    s0: trs_render::MiscS0,
+    after_sprites: usize,
+}
+
+impl BgMisc {
+    /// The draw: alpha blend, `CounterClockwise` (the upright view's `Main.Rasterizer`), the atlas sampler of the sprite path.
+    pub fn draw(&self) -> trs_render::MiscDraw<'_> {
+        trs_render::MiscDraw {
+            pass: self.pass,
+            vertices: &self.vertices,
+            indices: &self.indices,
+            registers: self.registers,
+            matrix: self.matrix,
+            s0: self.s0,
+            s1: None,
+            s2: None,
+            sampler: trs_render::MiscSampler::LinearWrap,
+            blend: trs_render::Blend::Alpha,
+            cull: trs_render::MiscCull::CounterClockwise,
+            after_sprites: self.after_sprites,
+        }
+    }
+}
+
+fn cloud_misc(c: &CloudDraw, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>, u: &CloudUniform, view: (f32, f32), zoom: f32, after: usize) -> Option<BgMisc> {
     let texture = content.texture(&format!("Images/Cloud_{}", c.cloud.type_), renderer)?;
     let (tw, th) = size_of(texture)?;
-    let (w, h) = (tw as f32, th as f32);
-    let (ox, oy) = (w / 2.0, h / 2.0);
-    let scale = c.cloud.scale;
-    Some(Sprite {
-        texture,
-        src: [0.0, 0.0, w, h],
-        dst: [c.cloud.position[0] + ox, c.cy + oy, w * scale, h * scale],
-        color: c.color.map(|v| f32::from(v) / 255.0),
-        corners: None,
-        rot: c.cloud.rotation,
-        origin: [ox, oy],
-        flip_x: c.cloud.sprite_dir == 1,
-        flip_y: false,
-        blend: Blend::Alpha,
-        shader: trs_render::ShaderId::HORIZON_CLOUDS,
-        params: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        dye: None, dye_image: None,
+    let q = trs_present::bg_cloud::cloud_quad(c, (tw, th));
+    let idx = trs_present::misc_draw::misc_pass_index("HorizonClouds")?;
+    let params = trs_present::misc_draw::MiscParams {
+        color: u.tile.map(|v| f32::from(v) / 255.0),
+        shader_specific_data: [u.celestial[0], u.celestial[1], u.visibility, 0.0],
+        draw_position: q.draw_position,
+        image_size0: [tw as f32, th as f32],
+        ..Default::default()
+    };
+    let registers = trs_present::misc_draw::misc_registers(idx, &params).ok()?;
+    let vertices = (0..4).map(|k| trs_render::MiscVertex { position: q.positions[k], color: q.color, uv: q.uv[k] }).collect();
+    Some(BgMisc {
+        pass: trs_render::ShaderId::misc(idx as u16),
+        vertices,
+        indices: [0, 1, 2, 2, 1, 3],
+        registers,
+        matrix: trs_present::misc_draw::matrix_columns(trs_present::strip_drawers::normalized_view_matrix(view.0, view.1, zoom)),
+        s0: trs_render::MiscS0::Texture(texture),
+        after_sprites: after,
     })
 }
 
@@ -610,6 +659,10 @@ pub struct Background {
     /// Plan 69 (7f7a, D2): the ambient sky (`TRS_BG=1`); `None` when the layer is off.
     amb: Option<AmbClient>,
     cloud_draws: Vec<CloudDraw>,
+    /// The cloud pass's uniforms of this tick (`None`: no clouds), the drawable size, and the cloud misc draws of the last draw.
+    cloud_uniform: Option<CloudUniform>,
+    view: (f32, f32),
+    misc: Vec<BgMisc>,
     accumulator: f64,
     /// Ticks run so far.
     pub ticks: u64,
@@ -664,6 +717,9 @@ impl Background {
             sky_sizes: SkySizes::default(),
             sky_draws: SkyDraws::default(),
             cloud_draws: Vec::new(),
+            cloud_uniform: None,
+            view: (0.0, 0.0),
+            misc: Vec::new(),
             accumulator: 0.0,
             ticks: 0,
             preferred_style: 0,
@@ -692,6 +748,11 @@ impl Background {
     /// Feeds the held snapshot into the inputs (plan 69, 7f2; the held dump of `TRS_SNAPSHOT_DUMP`, see [`BgInputs::feed_snapshot`]).
     pub fn feed_snapshot(&mut self, snap: &Snapshot, local: u8) {
         self.inputs.feed_snapshot(snap, local);
+    }
+
+    /// The cloud misc draws of the last [`Self::draw`] (taken: each draw is handed to the renderer once).
+    pub fn take_misc(&mut self) -> Vec<BgMisc> {
+        std::mem::take(&mut self.misc)
     }
 
     fn with_missing(mut self, missing: usize) -> Self {
@@ -782,6 +843,10 @@ impl Background {
         self.sky.update(&sky_in, alpha4, &self.sky_sizes);
         self.sky.begin_draw_bg(&sky_in, alpha4, &self.sky_sizes);
         self.sky_draws = self.sky.draw(&sky_in, &self.sky_sizes);
+        // L3 part 5: the cloud pass's uniforms of this tick (the sun or moon position of the draw above, the visibilities of the
+        // sky inputs, the cloud background's alpha).
+        self.view = (px.0 as f32, px.1 as f32);
+        self.cloud_uniform = cloud_uniform(&self.inputs, v, &self.sky.sky, self.geo.cloud_bg_alpha, [self.view.0, self.view.1]);
         bg_state::animate_backgrounds(&mut self.state);
         draw_bg_prelude(&self.state, &mut self.geo, &env);
         bg_state::draw_bg_state(&mut self.state, &w, &scene, &screen);
@@ -868,18 +933,28 @@ impl Background {
     pub fn draw(&mut self, zoom: f32, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>, out: &mut Vec<Sprite>) {
         // The sky's sprites first (vanilla's DoDraw draws the sky before DrawBG), then the surface and the layers. The
         // clouds (plan 69, 7g1 e) go in where the surface had drawn `after` draws: each pass is flushed between the layers.
+        let base = out.len();
         let mut sprites = to_sprites(self.sky_draws.stars.iter().chain(self.sky_draws.sun.iter()), content, renderer, size_of);
+        // The clouds are misc draws of the HorizonClouds pass (L3 part 5), placed after the sprites drawn before them.
+        let uni = self.cloud_uniform;
+        let view = self.view;
+        let mut misc: Vec<BgMisc> = Vec::new();
         let mut next = 0;
         for (i, d) in self.draws.iter().enumerate() {
             while next < self.cloud_draws.len() && self.cloud_draws[next].after <= i {
-                sprites.extend(cloud_sprite(&self.cloud_draws[next], content, renderer, size_of));
+                if let Some(u) = uni {
+                    misc.extend(cloud_misc(&self.cloud_draws[next], content, renderer, size_of, &u, view, zoom, base + sprites.len()));
+                }
                 next += 1;
             }
             sprites.extend(to_sprites(std::iter::once(d), content, renderer, size_of));
         }
         for c in &self.cloud_draws[next..] {
-            sprites.extend(cloud_sprite(c, content, renderer, size_of));
+            if let Some(u) = uni {
+                misc.extend(cloud_misc(c, content, renderer, size_of, &u, view, zoom, base + sprites.len()));
+            }
         }
+        self.misc = misc;
         out.extend(zoomed(sprites, zoom));
         self.magma_counter += 1;
         if self.magma_counter >= 8 {
