@@ -4464,6 +4464,10 @@ internal sealed class DrawProbeGame : Main
 		// The interface textures: vanilla's LoadTextures (the mode the NPC sweep uses). It may stop at its managers; the stop is printed.
 		try { typeof(AssetInitializer).GetMethod("LoadTextures", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 }); Console.WriteLine("[ui-record] LoadTextures done"); }
 		catch (TargetInvocationException tie) { var e = tie.InnerException ?? tie; Console.WriteLine("[ui-record] LoadTextures stopped: " + e.GetType().Name + " " + (e.StackTrace ?? "").Split('\n').FirstOrDefault(l => l.Contains(" at "))?.Trim()); }
+		// Plan 70 (8b-prep, step b): vanilla's Load also loads the fonts (AssetInitializer.LoadFonts, after the textures): the hotbar
+		// reads FontAssets.MouseText. Called by reflection, the same mode as the textures.
+		try { typeof(AssetInitializer).GetMethod("LoadFonts", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 }); Console.WriteLine("[ui-record] LoadFonts done"); }
+		catch (TargetInvocationException tie) { var e = tie.InnerException ?? tie; Console.WriteLine("[ui-record] LoadFonts stopped: " + e.GetType().Name + " " + e.Message.Split('\n')[0]); }
 		gameMenu = false;
 		myPlayer = 0;
 		player[0] = new Player();
@@ -4474,6 +4478,24 @@ internal sealed class DrawProbeGame : Main
 		player[0].inventory[1].SetDefaults(Terraria.ID.ItemID.CopperPickaxe);
 		// Item textures load on demand in vanilla (Main.LoadItem): ItemSlot.Draw reads TextureAssets.Item[type] for each slot.
 		foreach (Item fixtureItem in player[0].inventory) if (fixtureItem.type > 0) LoadItem(fixtureItem.type);
+		// Plan 70 (8b-prep, step b): which of the hotbar's inputs are null (ItemSlot.Draw context 13, slot 0; GUIHotbarDrawInner).
+		Func<string, Func<object>, string> probeNull = (label, get) => { try { object o = get(); return label + "=" + (o == null ? "NULL" : "ok"); } catch (Exception ex) { return label + "=THREW " + ex.GetType().Name; } };
+		var nullCheck = new List<string>
+		{
+			probeNull("InventoryBack", () => TextureAssets.InventoryBack.Value),
+			probeNull("InventoryBack14", () => TextureAssets.InventoryBack14.Value),
+			probeNull("InventoryBack20", () => TextureAssets.InventoryBack20.Value),
+			probeNull("MouseText", () => FontAssets.MouseText.Value),
+			probeNull("Item[copper sword]", () => TextureAssets.Item[Terraria.ID.ItemID.CopperShortsword].Value),
+			probeNull("hotbarScale", () => hotbarScale),
+			probeNull("inter", () => Lang.inter),
+			probeNull("inter[37]", () => Lang.inter[37].Value),
+			probeNull("retainFavoriteOnMoveAt", () => typeof(ItemSlot).GetField("retainFavoriteOnMoveAt", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null)),
+			probeNull("spriteBatch", () => spriteBatch),
+			probeNull("LocalPlayer", () => LocalPlayer),
+			probeNull("inventory[0]", () => player[0].inventory[0]),
+		};
+		Console.WriteLine("[ui-record] null-check: " + string.Join(" ", nullCheck));
 		typeof(Main).GetMethod("SetupDrawInterfaceLayers", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(this, null);
 		var layers = (System.Collections.IList)typeof(Main).GetField("_gameInterfaceLayers", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(this);
 		int ok = 0, threw = 0;
