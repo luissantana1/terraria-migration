@@ -408,6 +408,8 @@ internal static unsafe partial class PlayerBridge
 		try
 		{
 			if (!Rust.Available()) { Console.WriteLine("[PLAYER] native library unavailable; the player stays managed"); return false; }
+			// The client can reach this before Mount.Initialize; wait for the mount table instead of failing for good.
+			if (!MountRecordBridge.MountsLoaded) { _ready = -1; return false; }
 			if (trs_player_layout(out int rs, out int ins, out int fs, out int ss, out int hs, out int ps, out int sts, out int fields, out int irs) != 0
 				|| rs != sizeof(NativePlayerRecord) || ins != sizeof(NativePlayerWorldInput) || fs != sizeof(NativePlayerFacts) || ss != sizeof(NativePlayerState)
 				|| hs != sizeof(NativePlayerHostResult) || ps != sizeof(NativePlayerProjectilePeer) || sts != sizeof(NativePlayerStatics) || fields != RecordFieldCount
@@ -428,7 +430,7 @@ internal static unsafe partial class PlayerBridge
 		}
 		catch (Exception e)
 		{
-			Console.WriteLine("[PLAYER] startup failed, the player stays managed: " + e.GetType().Name + ": " + e.Message);
+			Console.WriteLine("[PLAYER] startup failed, the player stays managed: " + e);
 			_ready = 0;
 			return false;
 		}

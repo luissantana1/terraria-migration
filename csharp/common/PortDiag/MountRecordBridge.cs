@@ -276,6 +276,8 @@ internal static unsafe partial class MountRecordBridge
 	private static readonly FieldInfo MountsField = typeof(Mount).GetField("mounts", BindingFlags.NonPublic | BindingFlags.Static);
 	private static Array _mounts;
 	private static Array Mounts() => _mounts ??= (Array)MountsField.GetValue(null);
+	/// False until vanilla's Mount.Initialize has filled Mount.mounts (on the client the player bridge can start before it).
+	internal static bool MountsLoaded => MountsField.GetValue(null) != null;
 
 	/// The type whose row `data` is (`Mount.mounts[t]`, by reference), -1 for null.
 	private static int DataType(Mount.MountData data)
