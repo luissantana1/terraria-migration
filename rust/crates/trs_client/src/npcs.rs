@@ -603,6 +603,26 @@ impl Npcs {
 
     /// Appends the NPCs of the ported types (in row order) to `out`, at the frame's interpolation `alpha` (0 = the previous
     /// tick, 1 = the current one), in the view's zoom. Call after the world's draw.
+    /// The closest active NPC of each type in `types` to `center` (vanilla's `SceneMetrics.ClosestNPCPosition`: the NPC's centre;
+    /// the first one on a tie; `[0, 0]` when none). The held snapshot's rows (plan 69, L4 part 3: the filters' tower and Moon Lord
+    /// inputs, `SceneState.cs` 105-109).
+    pub fn closest_npc_centres(&self, types: &[i32], center: [f32; 2]) -> Vec<[f32; 2]> {
+        types
+            .iter()
+            .map(|&t| {
+                let mut best: Option<([f32; 2], f32)> = None;
+                for r in self.snap_rows.iter().filter(|r| r.kind == terraria_rs::sim::snapshot::SNAP_NPC && r.type_ == t) {
+                    let c = [r.x + r.width as f32 / 2f32, r.y + r.height as f32 / 2f32];
+                    let d = (c[0] - center[0]).powi(2) + (c[1] - center[1]).powi(2);
+                    if best.is_none_or(|(_, bd)| d < bd) {
+                        best = Some((c, d));
+                    }
+                }
+                best.map_or([0f32, 0f32], |(c, _)| c)
+            })
+            .collect()
+    }
+
     /// The crystal events of the last [`Npcs::draw`], taken (see [`CrystalEvent`]).
     pub fn take_crystal_events(&mut self) -> Vec<CrystalEvent> {
         std::mem::take(&mut *self.crystal_events.borrow_mut())

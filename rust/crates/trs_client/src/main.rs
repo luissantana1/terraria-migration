@@ -270,6 +270,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 b.advance(v, (dw, dh), elapsed);
             }
+            if let (Some(f), Some(n)) = (&mut filters, &npcs) {
+                // Plan 69, L4 part 3: the closest NPCs of the towers and the Moon Lord, from the held snapshot's rows.
+                let c = n.closest_npc_centres(&[493, 507, 422, 517, 398], v.camera);
+                f.set_npc_centres([c[0], c[1], c[2], c[3], c[4]]);
+            }
             if let Some(f) = &mut filters {
                 f.advance(v, (dw, dh), elapsed);
             }

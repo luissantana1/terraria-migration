@@ -34,15 +34,23 @@ pub struct FilterLayer {
     ticks: u64,
     /// The filters' images (`UseImage`) by name: the id and the size, loaded by [`Self::prepare`].
     images: HashMap<String, (MiscImageId, (i32, i32))>,
+    /// The closest NPCs of the towers 493, 507, 422, 517 and the Moon Lord 398 (`SceneMetrics.ClosestNPCPosition`), set per frame by
+    /// [`Self::set_npc_centres`]; `[0, 0]` when none.
+    npc_centres: [[f32; 2]; 5],
 }
 
 impl FilterLayer {
+    /// The closest NPCs of the towers 493, 507, 422, 517 and the Moon Lord 398 (plan 69, L4 part 3), in that order.
+    pub fn set_npc_centres(&mut self, centres: [[f32; 2]; 5]) {
+        self.npc_centres = centres;
+    }
+
     pub fn from_env() -> Option<Self> {
         if !enabled() {
             return None;
         }
         eprintln!("[client] screen filters on (TRS_FILTERS=1): the registry's 27 filters and 2 overlays, quiet scene metrics");
-        Some(FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new() })
+        Some(FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5] })
     }
 
     /// Loads the images the visible filters use (`Images/Misc/noise` and the others), once each.
@@ -59,7 +67,7 @@ impl FilterLayer {
     }
 
     /// The inputs of this tick: what the view carries; the rest quiet (see the module notes).
-    fn inputs(v: &WorldView, px: (u32, u32)) -> FilterInputs {
+    fn inputs(v: &WorldView, px: (u32, u32), npc: [[f32; 2]; 5]) -> FilterInputs {
         let zoom = v.zoom.max(1.0);
         let (w, h) = (px.0 as f32 / zoom, px.1 as f32 / zoom);
         let tl = [v.camera[0] - w / 2.0, v.camera[1] - h / 2.0];
@@ -71,11 +79,11 @@ impl FilterLayer {
             zone_snow: false,
             zone_desert: false,
             sandstorm_visible: false,
-            tower_stardust: [0.0; 2],
-            tower_nebula: [0.0; 2],
-            tower_vortex: [0.0; 2],
-            tower_solar: [0.0; 2],
-            moon_lord: [0.0; 2],
+            tower_stardust: npc[0],
+            tower_nebula: npc[1],
+            tower_vortex: npc[2],
+            tower_solar: npc[3],
+            moon_lord: npc[4],
             active_monolith: -1,
             blood_moon_monolith: false,
             noir_monolith: false,
@@ -132,7 +140,7 @@ impl FilterLayer {
             self.accumulator = 0.0;
         }
         for _ in 0..due {
-            let mut w = Self::inputs(v, px);
+            let mut w = Self::inputs(v, px, self.npc_centres);
             w.shimmer_alpha_for_filters = self.keep.shimmer_alpha;
             let dt = (1.0f64 / TICKS_PER_SECOND) as f32;
             self.scene.update_filters(dt, &w);
