@@ -516,7 +516,7 @@ fn sky_in(i: &BgInputs, v: &WorldView, tl: [f32; 2], px: (u32, u32)) -> SkyIn {
         remix_world: i.remix_world,
         day_rate: i.day_rate,
         scene: SceneArea { bg_top_y, total_width: px.0 as i32, total_height: px.1 as i32 },
-        temp_mushroom_influence: 0.0,
+        temp_mushroom_influence: v.sky.smoothed_mushroom_light_influence,
     }
 }
 
