@@ -402,3 +402,79 @@ Carried into 8b (the sprite layer and UI core):
 Open decisions the user has not made: none new. The `ui-record` scope is by class and method name plus the census's file
 directories (not a call graph). If a later HUD check finds a draw outside it, the scope in `UiScope` (Rewriter.cs) is the place.
 
+
+## 8b1 status (2026-12-11): the 2D sprite layer on Vulkan
+
+Stop 8b1 (the first of 8b). Done in one run, as the brief asked: three slices and this status. No snapshot bump, no ABI change,
+no new client-kept clock or local-player value. The flag-off world snapshot is byte-identical.
+
+| Slice | What | Commit | Check |
+|---|---|---|---|
+| 1 | **Sprite state on the device.** `Sprite` gains `clip` (device-pixel scissor, outward-rounded and clamped; `None` = whole target) and `sampler` (`SpriteSampler::Point`, the default, or `Linear`). Runs break on a clip change. A linear run binds `shaders/sprite_linear.frag` (the plain sprite pass with the atlas set's new binding 2, `LinearClamp`); pass sprites keep their own sampler. 38 `Sprite` literal sites take the two defaults. | `7bc635c` | `ui_gpu` 4/4: scissor edges and clamping, a zero-area clip draws nothing, clip changes between runs keep the order, point vs linear (2x: linear red 4 at device x 1, point 0), linear at 1:1 equals point; existing render tests with `TRS_REQUIRE_GPU=1` and the shader ASM env: all pass |
+| 2 | **The UI batch** (`trs_render::ui`). `UiBatch`: `begin` / `end` (Deferred: calls in order, state per draw: blend, sampler, similarity matrix), a scissor stack (`push_clip` intersects, `pop_clip`; the matrix does not turn it), `draw` / `draw_at` / `draw_rect`, `nine_slice` (`Utils.DrawSplicedPanel` ported line by line, nine calls in vanilla's order), `text` (glyph runs from a layout, placed with the `SpriteFont.DrawString` transform: `pos + R(rot)·(scale·(glyph − origin))`, each glyph turned about its own top left). A non-similarity matrix is `UnsupportedMatrix`. A call with a source of no area is listed (`drawn: false`) and draws nothing. | `69a201d` | 14 `trs_render` unit tests (matrix, 9 nine-slice cases, tiling, clip intersection, batch state, glyph placement); `ui_batch_gpu` 5/5 on the device: nine-slice panels in 9 cases against a CPU reference of their sprites (exact at 1:1; boundary-only mismatches for the fractional cases), transform and additive blend readback, clip plus linear sampler, glyph runs of `Fonts/Mouse_Text` against the reference positions, offscreen scene (panel border, text in the game's font, a clipped child) |
+| 3 | **Recorder shape check** `tools/ui-call-shape-check.py`: every row of the 8a UI recorder logs against the fields `UiCall` keeps. | `7d25e00` | 347 rows of the 8a logs (`run-b1`, `run-chat`, `run-inventory`, `ui-a`, `ui-b`), 0 mismatches |
+| 4 | This status and the Handoff. | (this commit) | |
+
+### Recorder shape (what 8b2+ can compare per call)
+
+The recorder (`csharp/client/PortDiag/DrawRecorder.cs`) logs, per draw: `caller`, `shape`, `tex` (asset name), `tex_size`, `src`
+(null or rectangle), `dst` (position for the `pos*` shapes, rectangle for `dstrect*`), `rot`, `origin`, `scale` (per axis),
+`color` (bytes), `fx` (XNA `SpriteEffects` bits), `depth`, `blend` (`alpha`, `additive`, `multiply`, which is the port's
+`Blend::ReverseSubtract`) and `shader` (always 0 for the UI). A text row has `font` (name), `text`, `dst` (position), `color`,
+`rot`, `origin`, `scale`, `fx`, `depth`, `blend`. `UiCall::Texture` and `UiCall::Text` hold exactly those fields.
+
+**Not logged by the recorder, kept by the layer:** the sampler, the scissor and the matrix. They are per `Begin`, and the recorder
+only logs the blend (`SetBlend` from the `Begin` hook). **Open item for 8b2:** extend the recorder's `Begin` hook to log the sampler
+state, the scissor (`ScissorRectangle`, when scissor testing is on) and the matrix, before any per-call compare of clipped or
+scaled UI (the inventory, the map, the minimap use `LinearClamp` and scaled matrices in vanilla; not checked yet).
+
+### Gates (on the tree at `7d25e00` plus this status)
+
+- Cargo, the brief's command (`TRS_REQUIRE_GPU=1`, both `TRS_SHADER_ASM` and `TRS_TILE_ASM` set): exit 0; 493 passed, 0 failed
+  (`reports/tmp-8/b1-cargo-test.log`).
+- NPC: `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile: `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Player 7e8s4a: `states=1388 pass=1388 fail=0`; body 1367 pass, 18 not comparable, 3 no record; head 1388/1388; `"status": "FAIL"` count 0.
+- Player 7g3j5a: `states=1652 pass=1652 fail=0`; body 1611 pass, 36 not comparable, 5 no record; head 1652/1652; `"status": "FAIL"` count 0.
+- BG draw (`bg-draw-check.sh p21`): `draw PASS 360 / 360 in scope`. BG port (`bg_sweep_check ... --port ../reports/tmp-7c/l4-port-p21.json`): `port states 600 PASS 600 FAIL 0`.
+- Flag-off world snapshot (`The_Dope_Base`, 2145,274 960x540 1 12:00): `cmp` identical to `reports/tmp-7c/ws/base.png` (after slice 1 and again on the final tree).
+
+### Decisions taken in this stop (for the user to check)
+
+- **Vanilla's `DrawSplicedPanel` quirk is kept.** The top-right piece is drawn with width `topEnd` and height `rightEnd`, as
+  Utils.cs writes it. It only shows when the top and right margins differ. The port matches vanilla, so it is not a difference, but
+  it looks like a vanilla bug. `nine_slice_pieces` documents it and a test pins it.
+- **Zero-area sources draw nothing** (the user's 2026-12-08 decision). `DrawSplicedPanel` makes such sources for narrow textures;
+  the layer lists the call and makes no sprite.
+- **Glyph runs use ReLogic's `DynamicSpriteFont`**, not XNA's `SpriteFont` (the task said `SpriteFont`; the fonts are
+  `DynamicSpriteFont`, as plan 66 says). Glyph positions come from `trs_assets::Font::layout`, which plan 66 says follows
+  `InternalDrawFast`. The glyph transform (rotation, origin, scale per glyph) is written from the same rule, and it is not yet
+  compared with a recorded vanilla text line: that is the 8b4 check (`MeasureString` and layout dumps from FNA).
+- **UI texture pages:** no new page set. UI textures and font pages go into the existing atlas (plan 66) through `add_texture`,
+  as `content.rs` already does for the font; the batch takes `TextureId`s. A helper that keys pages by asset name waits for 8b2.
+- **Linear sampling** is per plain sprite (its own pipeline). Pass sprites (dye, TileShader, misc) keep their own sampler; the UI does
+  not use them. The atlas pages have 2 px of extruded padding, which is what the linear sampler reads at a sprite's edge.
+- **Matrices:** only rotation with a uniform scale (and translation). Skew and reflection return `UnsupportedMatrix`. The matrix is
+  not checked against a vanilla `UIScaleMatrix` yet (8b2 uses it).
+
+### Mod-readiness (§10)
+
+Nothing a mod must register at this stop. `SpriteSampler` and the clip are data on the sprite; the layer's call list is the same
+for mods and vanilla. No new ids were added to any registry.
+
+### Open items
+
+1. Recorder: log the sampler, scissor and matrix of each `Begin` (see above). Needed before 8b2 compares scaled or clipped UI.
+2. Glyph runs: compare against FNA's `DrawString` calls for a string set in 8b4 (positions, not only the reference formula).
+3. Non-uniform matrices: none found in the UI so far; to check in 8b2 (`UIScaleMatrix` and the map's matrix).
+4. The vanilla quirk above: decide whether the port keeps it (it does now, to match vanilla); no user decision needed unless the user wants a fix.
+
+### Handoff (after 8b1)
+
+- **8b2 (UI core)** can build on `trs_render::ui::UiBatch`: `begin` with the state of each vanilla `Begin`, `push_clip` for the
+  `Rectangle` scissor, `draw*` for each `Draw`, `nine_slice` for `DrawSplicedPanel`, `text` for `DrawString` (the font as
+  `trs_assets::Font`, the pages as `TextureId`s). Each call is in `UiCall` in the recorder's shape. The layout dump of the
+  elements (the 8b2 check) feeds these calls.
+- Before the first per-call comparison in 8b2: extend the recorder (item 1 above) and rebuild with `tools/rewriter --mode ui-record`.
+- Commands: `TRS_REQUIRE_GPU=1 TRS_SHADER_ASM=... TRS_TILE_ASM=... cargo test --release -p trs_render -p trs_render_vk` (incl. `ui_gpu`,
+  `ui_batch_gpu`); `python3 tools/ui-call-shape-check.py <record.jsonl>`.
