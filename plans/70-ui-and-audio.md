@@ -444,6 +444,7 @@ scaled UI (the inventory, the map, the minimap use `LinearClamp` and scaled matr
 - **Vanilla's `DrawSplicedPanel` quirk is kept.** The top-right piece is drawn with width `topEnd` and height `rightEnd`, as
   Utils.cs writes it. It only shows when the top and right margins differ. The port matches vanilla, so it is not a difference, but
   it looks like a vanilla bug. `nine_slice_pieces` documents it and a test pins it.
+  **User decision (2026-12-11): "Keep as vanilla".** The port keeps vanilla's swapped destination rectangle; this is a decided match, not a difference to fix later.
 - **Zero-area sources draw nothing** (the user's 2026-12-08 decision). `DrawSplicedPanel` makes such sources for narrow textures;
   the layer lists the call and makes no sprite.
 - **Glyph runs use ReLogic's `DynamicSpriteFont`**, not XNA's `SpriteFont` (the task said `SpriteFont`; the fonts are
