@@ -49,6 +49,36 @@ pub fn dark_input_bits(safe: bool) -> u32 {
     IN_DARK_KNOWN | if safe { IN_DARK_SAFE } else { 0 }
 }
 
+/// The light under 0.15 at a world position (`AI_067`'s `Lighting.GetColor(...).ToVector3().Length() < 0.15`).
+pub fn is_dark15(view: &trs_world::light::LightView, x: f32, y: f32) -> bool {
+    let c = view.color((x as i32) / 16, (y as i32) / 16);
+    let (r, g, b) = (f32::from(c[0]) / 255.0, f32::from(c[1]) / 255.0, f32::from(c[2]) / 255.0);
+    (r * r + g * g + b * b).sqrt() < 0.15
+}
+
+/// The Companion Cube's reading as input fields: `(light_bits, cube_proj)` for the cube `proj` at (`cx`, `cy`) and the owner
+/// at (`px`, `py`) (plan 69, 7g6; the owning client reads its own light map).
+pub fn cube_input_fields(view: &trs_world::light::LightView, proj: i16, cx: f32, cy: f32, px: f32, py: f32) -> (u8, i16) {
+    use terraria_rs::sim::input::{LB_CUBE_DARK, LB_CUBE_KNOWN, LB_PLAYER_DARK, LB_PLAYER_KNOWN};
+    let mut b = LB_PLAYER_KNOWN | LB_CUBE_KNOWN;
+    if is_dark15(view, cx, cy) {
+        b |= LB_CUBE_DARK;
+    }
+    if is_dark15(view, px, py) {
+        b |= LB_PLAYER_DARK;
+    }
+    (b, proj)
+}
+
+/// `Player.HeroicisWingDust`'s `Utils.Remap(Main.rgbToHsl(light).Z, 0.2, 0.4, 0, 1)` (clamped), the HSL lightness
+/// (max + min) / 2 of the light at (`x`, `y`).
+pub fn wing_light(view: &trs_world::light::LightView, x: f32, y: f32) -> f32 {
+    let c = view.color((x as i32) / 16, (y as i32) / 16);
+    let (r, g, b) = (f32::from(c[0]) / 255.0, f32::from(c[1]) / 255.0, f32::from(c[2]) / 255.0);
+    let z = (r.max(g).max(b) + r.min(g).min(b)) / 2.0;
+    ((z - 0.2) / (0.4 - 0.2)).clamp(0.0, 1.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -73,6 +103,22 @@ mod tests {
         let known = dark_input_bits(false);
         assert_eq!(known & terraria_rs::sim::input::IN_DARK_SAFE, 0);
         assert_ne!(dark_input_bits(true) & terraria_rs::sim::input::IN_DARK_SAFE, 0);
+    }
+
+    #[test]
+    fn the_cube_and_wing_readings_follow_the_light() {
+        use terraria_rs::sim::input::{LB_CUBE_DARK, LB_CUBE_KNOWN, LB_PLAYER_DARK, LB_PLAYER_KNOWN};
+        use trs_world::light::{LightView, Rect};
+        let area = Rect { x: 0, y: 0, w: 2, h: 1 };
+        let view = LightView { area, colors: vec![[0.0; 3], [0.5, 0.5, 0.5]] };
+        // The cube in the dark cell 0, the player in the lit cell 1.
+        let (b, p) = cube_input_fields(&view, 3, 8.0, 8.0, 24.0, 8.0);
+        assert_eq!(b, LB_PLAYER_KNOWN | LB_CUBE_KNOWN | LB_CUBE_DARK);
+        assert_eq!(p, 3);
+        let (b, _) = cube_input_fields(&view, 3, 24.0, 8.0, 8.0, 8.0);
+        assert_eq!(b, LB_PLAYER_KNOWN | LB_CUBE_KNOWN | LB_PLAYER_DARK);
+        assert_eq!(wing_light(&view, 8.0, 8.0), 0.0);
+        assert!(wing_light(&view, 24.0, 8.0) > 0.0 && wing_light(&view, 24.0, 8.0) <= 1.0);
     }
 
     #[test]

@@ -82,9 +82,37 @@ pub struct PlayerInput {
     /// The mouse in world coordinates (`Main.MouseWorld`), the local player only.
     pub mouse_world_x: f32,
     pub mouse_world_y: f32,
+    /// `LB_*` bits: the owning client's other light readings (plan 69, 7g6, user decision 2026-12-11).
+    pub light_bits: u8,
+    /// With [`LB_CUBE_KNOWN`]: `whoAmI` of the Companion Cube (type 653) whose light was read, else -1.
+    pub cube_proj: i16,
+    /// With [`LB_WING_KNOWN`]: `Utils.Remap(lightness, 0.2, 0.4, 0, 1)` of the light at the mounted centre.
+    pub wing_light: f32,
 }
 
+/// The light at the player's centre is under 0.15 (a reading is present): `AI_067` Companion Cube, the owner's side.
+pub const LB_PLAYER_KNOWN: u8 = 1 << 0;
+pub const LB_PLAYER_DARK: u8 = 1 << 1;
+/// The light at the cube `cube_proj` is under 0.15 (a reading is present).
+pub const LB_CUBE_KNOWN: u8 = 1 << 2;
+pub const LB_CUBE_DARK: u8 = 1 << 3;
+/// `wing_light` is present (`Player.HeroicisWingDust`).
+pub const LB_WING_KNOWN: u8 = 1 << 4;
+
 impl PlayerInput {
+    /// The Companion Cube's darkness reading: `Some((cube_dark, player_dark))` for the cube `proj` when the input carries one.
+    pub fn cube_dark(&self, proj: i32) -> Option<(bool, bool)> {
+        let (b, c) = (self.light_bits, self.cube_proj);
+        let ok = b & (LB_PLAYER_KNOWN | LB_CUBE_KNOWN) == (LB_PLAYER_KNOWN | LB_CUBE_KNOWN) && i32::from(c) == proj;
+        ok.then(|| (b & LB_CUBE_DARK != 0, b & LB_PLAYER_DARK != 0))
+    }
+
+    /// The wing dust's remapped lightness when the input carries one.
+    pub fn wing_light(&self) -> Option<f32> {
+        let (b, w) = (self.light_bits, self.wing_light);
+        (b & LB_WING_KNOWN != 0).then_some(w)
+    }
+
     pub fn has(&self, bit: u32) -> bool {
         let c = self.controls;
         c & bit != 0
@@ -140,6 +168,17 @@ mod tests {
         assert_eq!(PlayerInput { controls: IN_DARK_KNOWN | IN_DARK_SAFE | IN_UP, ..PlayerInput::default() }.dark_safe(), Some(true));
         // A safe bit without the known bit is not a reading.
         assert_eq!(PlayerInput { controls: IN_DARK_SAFE, ..PlayerInput::default() }.dark_safe(), None);
+    }
+
+    #[test]
+    fn the_cube_and_wing_readings_are_carried_in_the_light_fields() {
+        let i = PlayerInput { light_bits: LB_PLAYER_KNOWN | LB_CUBE_KNOWN | LB_CUBE_DARK, cube_proj: 7, ..PlayerInput::default() };
+        assert_eq!(i.cube_dark(7), Some((true, false)));
+        assert_eq!(i.cube_dark(8), None);
+        assert_eq!(PlayerInput { light_bits: LB_CUBE_KNOWN, cube_proj: 7, ..PlayerInput::default() }.cube_dark(7), None);
+        assert_eq!(PlayerInput::default().wing_light(), None);
+        assert_eq!(PlayerInput { light_bits: LB_WING_KNOWN, wing_light: 0.25, ..PlayerInput::default() }.wing_light(), Some(0.25));
+        assert_eq!(std::mem::size_of::<PlayerInput>(), 42);
     }
 
     #[test]

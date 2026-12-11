@@ -28,6 +28,9 @@ internal static unsafe class SimHost
 		public float GravDir;
 		public int SelectedItem;
 		public float MouseWorldX, MouseWorldY;
+		public byte LightBits;
+		public short CubeProj;
+		public float WingLight;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]

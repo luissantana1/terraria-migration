@@ -4232,19 +4232,44 @@ internal static class Program
 	// PlayerInput) and returns it when there is one; otherwise it reads the light as before.
 	private static int RewriteDarkSafe(List<SyntaxTree> trees, bool apply)
 	{
+		int hooks = 0;
+		// (1) IsPlayerSafe.
 		const string suffix = "/Terraria/GameContent/DontStarveDarknessDamageDealer.cs";
 		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith(suffix));
 		if (tree == null) { Console.Error.WriteLine("dark-safe: expected exactly one " + suffix + "; nothing written"); return 4; }
 		var method = tree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "IsPlayerSafe");
 		if (method == null || method.Body == null) { Console.Error.WriteLine("dark-safe: IsPlayerSafe not found"); return 4; }
-		if (method.Body.ToString().Contains("SimInput.")) { Console.WriteLine("dark-safe " + (apply ? "applied" : "would apply") + ": 0 hook(s) (already present)"); return 0; }
-		var stmt = SyntaxFactory.ParseStatement("{ int client = global::Terraria.PortDiag.SimInput.ClientDarkSafe(player); if (client >= 0) { return client == 1; } }");
-		var inner = ((BlockSyntax)stmt).Statements[0];
-		var inner2 = ((BlockSyntax)stmt).Statements[1];
-		var body = method.Body.WithStatements(AudioTraceRewriter.InsertLine(AudioTraceRewriter.InsertLine(method.Body.Statements, 0, inner2), 0, inner));
-		var outNode = tree.GetRoot().ReplaceNode(method, method.WithBody(body));
-		if (apply) File.WriteAllText(tree.FilePath, outNode.ToFullString());
-		Console.WriteLine("dark-safe " + (apply ? "applied" : "would apply") + ": 1 hook(s) in 1 file(s)");
+		if (!method.Body.ToString().Contains("SimInput."))
+		{
+			var stmt = SyntaxFactory.ParseStatement("{ int client = global::Terraria.PortDiag.SimInput.ClientDarkSafe(player); if (client >= 0) { return client == 1; } }");
+			var inner = ((BlockSyntax)stmt).Statements[0];
+			var inner2 = ((BlockSyntax)stmt).Statements[1];
+			var body = method.Body.WithStatements(AudioTraceRewriter.InsertLine(AudioTraceRewriter.InsertLine(method.Body.Statements, 0, inner2), 0, inner));
+			var outNode = tree.GetRoot().ReplaceNode(method, method.WithBody(body));
+			if (apply) File.WriteAllText(tree.FilePath, outNode.ToFullString());
+			hooks++;
+		}
+		// (2) Player.HeroicisWingDust: the remapped lightness comes from the owning client's reading when the input has one.
+		var ptree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Player.cs"));
+		if (ptree == null) { Console.Error.WriteLine("dark-safe: expected exactly one /Terraria/Player.cs; nothing written"); return 4; }
+		var wing = ptree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "HeroicisWingDust");
+		if (wing == null || wing.Body == null) { Console.Error.WriteLine("dark-safe: HeroicisWingDust not found"); return 4; }
+		if (!wing.Body.ToString().Contains("SimInput."))
+		{
+			int at = -1;
+			var stmts = wing.Body.Statements;
+			for (int k = 0; k < stmts.Count; k++)
+				if (stmts[k].ToString().Replace(" ", "").StartsWith("z=Utils.Remap(z,0.2f,0.4f,0f,1f);")) at = k;
+			if (at < 0) { Console.Error.WriteLine("dark-safe: the Remap statement in HeroicisWingDust not found"); return 4; }
+			var hook = SyntaxFactory.ParseStatement("{ float clientZ = global::Terraria.PortDiag.SimInput.ClientWingLight(this); if (clientZ >= 0f) { z = clientZ; } }");
+			var a = ((BlockSyntax)hook).Statements[0];
+			var b = ((BlockSyntax)hook).Statements[1];
+			var nb = wing.Body.WithStatements(AudioTraceRewriter.InsertLine(AudioTraceRewriter.InsertLine(stmts, at + 1, b), at + 1, a));
+			var pout = ptree.GetRoot().ReplaceNode(wing, wing.WithBody(nb));
+			if (apply) File.WriteAllText(ptree.FilePath, pout.ToFullString());
+			hooks++;
+		}
+		Console.WriteLine("dark-safe " + (apply ? "applied" : "would apply") + ": " + hooks + " hook(s)" + (hooks == 0 ? " (already present)" : ""));
 		return 0;
 	}
 

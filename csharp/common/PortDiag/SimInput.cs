@@ -33,6 +33,38 @@ internal static unsafe class SimInput
 		return i >= 0 && i < 256 && _darkTick[i] == Main.GameUpdateCount + 1 ? _dark[i] : -1;
 	}
 
+	// Plan 69, 7g6: the owning client's other light readings (the input's LightBits, CubeProj, WingLight).
+	internal const byte LbPlayerKnown = 1, LbPlayerDark = 2, LbCubeKnown = 4, LbCubeDark = 8, LbWingKnown = 16;
+	private static readonly byte[] _lb = new byte[256];
+	private static readonly short[] _cube = new short[256];
+	private static readonly float[] _wing = new float[256];
+	private static readonly uint[] _lbTick = new uint[256];
+
+	private static void SetLights(int i, byte bits, short cube, float wing)
+	{
+		_lb[i] = bits; _cube[i] = cube; _wing[i] = wing; _lbTick[i] = Main.GameUpdateCount + 1;
+	}
+
+	/// The Companion Cube's reading for `proj` of this tick's input of its owner: true when present (cubeDark: the light at
+	/// the cube is under 0.15, playerDark: the same at the owner).
+	internal static bool ClientCubeDark(Projectile proj, out bool cubeDark, out bool playerDark)
+	{
+		cubeDark = playerDark = false;
+		int o = proj.owner;
+		if (o < 0 || o >= 256 || _lbTick[o] != Main.GameUpdateCount + 1) return false;
+		byte b = _lb[o];
+		if ((b & (LbPlayerKnown | LbCubeKnown)) != (LbPlayerKnown | LbCubeKnown) || _cube[o] != proj.whoAmI) return false;
+		cubeDark = (b & LbCubeDark) != 0; playerDark = (b & LbPlayerDark) != 0;
+		return true;
+	}
+
+	/// HeroicisWingDust's remapped light (0 to 1) of this tick's input of `p`, or -1 when there is none.
+	internal static float ClientWingLight(Player p)
+	{
+		int i = p.whoAmI;
+		return i >= 0 && i < 256 && _lbTick[i] == Main.GameUpdateCount + 1 && (_lb[i] & LbWingKnown) != 0 ? _wing[i] : -1f;
+	}
+
 	private static void SetDark(int i, bool safe)
 	{
 		_dark[i] = (sbyte)(safe ? 1 : 0);
@@ -92,6 +124,27 @@ internal static unsafe class SimInput
 			c |= DarkKnown | (safe ? DarkSafe : 0u);
 			SetDark(p.whoAmI, safe);
 		}
+		byte lb = 0; short cubeProj = -1; float wing = 0f;
+		if (source == Local && !Main.dedServ)
+		{
+			// The Companion Cube (type 653) of this player: the light at the cube and at the player (AI_067's reading).
+			for (int k = 0; k < Main.maxProjectiles; k++)
+			{
+				Projectile q = Main.projectile[k];
+				if (q.active && q.owner == p.whoAmI && q.type == 653)
+				{
+					bool here = Lighting.GetColor((int)q.Center.X / 16, (int)q.Center.Y / 16).ToVector3().Length() < 0.15f;
+					bool there = Lighting.GetColor((int)p.Center.X / 16, (int)p.Center.Y / 16).ToVector3().Length() < 0.15f;
+					lb |= (byte)(LbPlayerKnown | LbCubeKnown | (here ? LbCubeDark : 0) | (there ? LbPlayerDark : 0));
+					cubeProj = (short)k;
+					break;
+				}
+			}
+			// HeroicisWingDust's lightness at the mounted centre.
+			wing = Utils.Remap(Main.rgbToHsl(Lighting.GetColor(p.MountedCenter.ToTileCoordinates())).Z, 0.2f, 0.4f, 0f, 1f);
+			lb |= LbWingKnown;
+			SetLights(p.whoAmI, lb, cubeProj, wing);
+		}
 		return new SimHost.NativePlayerInput
 		{
 			Player = p.whoAmI,
@@ -103,6 +156,9 @@ internal static unsafe class SimInput
 			SelectedItem = p.selectedItem,
 			MouseWorldX = local ? Main.MouseWorld.X : 0f,
 			MouseWorldY = local ? Main.MouseWorld.Y : 0f,
+			LightBits = lb,
+			CubeProj = cubeProj,
+			WingLight = wing,
 		};
 	}
 
@@ -113,6 +169,7 @@ internal static unsafe class SimInput
 		uint c = input.Controls;
 		bool B(uint bit) => (c & bit) != 0;
 		if (B(DarkKnown) && p.whoAmI >= 0 && p.whoAmI < 256) SetDark(p.whoAmI, B(DarkSafe));
+		if (input.LightBits != 0 && p.whoAmI >= 0 && p.whoAmI < 256) SetLights(p.whoAmI, input.LightBits, input.CubeProj, input.WingLight);
 		p.controlUp = B(Up); p.controlDown = B(Down); p.controlLeft = B(Left); p.controlRight = B(Right);
 		p.controlJump = B(Jump); p.controlUseItem = B(UseItem); p.controlUseTile = B(UseTile); p.controlThrow = B(Throw);
 		p.controlHook = B(Hook); p.controlTorch = B(Torch); p.controlSmart = B(Smart); p.controlMount = B(Mount);

@@ -2947,8 +2947,10 @@ internal static unsafe partial class ProjectileBridge
 		// Style 67: 117 653's darkness bite (returning the projectile); 116 and 118-121 are native since P27-010 (431, 436, 438).
 		case 117:
 		{
-			Projectile p=projectile;Vector3 here=Lighting.GetColor((int)p.Center.X/16,(int)p.Center.Y/16).ToVector3();Vector3 there=Lighting.GetColor((int)owner.Center.X/16,(int)owner.Center.Y/16).ToVector3();
-			if(here.Length()<0.15f&&there.Length()<0.15f)p.localAI[1]++;else if(p.localAI[1]>0f)p.localAI[1]--;
+			Projectile p=projectile;bool hereDark,thereDark;
+			// The owning client's reading of its light map (plan 69, 7g6); without one (the oracle, a server) the light is read here.
+			if(!SimInput.ClientCubeDark(p,out hereDark,out thereDark)){hereDark=Lighting.GetColor((int)p.Center.X/16,(int)p.Center.Y/16).ToVector3().Length()<0.15f;thereDark=Lighting.GetColor((int)owner.Center.X/16,(int)owner.Center.Y/16).ToVector3().Length()<0.15f;}
+			if(hereDark&&thereDark)p.localAI[1]++;else if(p.localAI[1]>0f)p.localAI[1]--;
 			p.localAI[1]=MathHelper.Clamp(p.localAI[1],-3600f,120f);
 			if(p.localAI[1]>(float)Main.rand.Next(30,120)&&!owner.immune&&owner.velocity==Vector2.Zero){
 				if(Main.rand.Next(5)==0){SoundEngine.PlaySound(SoundID.Item16,p.Center);p.localAI[1]=-600f;}
