@@ -1443,14 +1443,16 @@ mod tests {
         assert_eq!(out.len(), 2);
     }
 
-    /// 7d3c: the rest of the final branch (34737-35770) is drawn by `proj_draw_cases_c` but 466, 580, 445, 1093, 1112,
+    /// 7d3c: the rest of the final branch (34737-35770) is drawn by `proj_draw_cases_c` but 466, 580, 1093, 1112,
     /// 1118, 966 and the bobbers (1025 and 1101/1102 since 2026-12-11); a spear (aiStyle 19) draws through `DrawProj_Spear`.
+    /// 445 (34817, the laser drill) is drawn since L3 part D.
     #[test]
     fn final_branch_cases_part_3() {
-        for (t, a, line) in [(466, 88, 34737), (580, 88, 34779), (445, 75, 34817), (1093, 67, 34903), (966, 53, 35153)] {
+        for (t, a, line) in [(466, 88, 34737), (580, 88, 34779), (1093, 67, 34903), (966, 53, 35153)] {
             assert_eq!(route(&ProjDraw { ai_style: a, ..base(t) }), Route::Case(line), "type {t}");
         }
-        // 1025 (35084) and 1101/1102 (35621) are drawn since 2026-12-11 (the client's `miscCounter` copy).
+        assert_eq!(route(&ProjDraw { ai_style: 75, ..base(445) }), Route::Generic);
+        // 1025 (35084) and 1101/1102 (35621) are drawn since 2026-12-11 (the snapshot's `miscCounter` of the local slot).
         for t in [1025, 1101, 1102] {
             assert_eq!(route(&ProjDraw { ai_style: if t == 1025 { 197 } else { 3 }, ..base(t) }), Route::Generic, "type {t}");
         }
