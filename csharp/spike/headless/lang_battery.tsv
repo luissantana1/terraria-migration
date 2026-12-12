@@ -1,0 +1,89 @@
+# plan 70, 8b5: the LocalizedText, Language, NetworkText and Lang-name battery. Read by LangProbe.cs (LANG_BATTERY) and by the Rust test.
+# Arguments: i:<int>  s:<string>  b:<0|1>  k:<key> (nested NetworkText.FromKey)  l:<text> (nested FromLiteral). name=arg for LOOK/TRYL/CONDL.
+GET	CommonItemTooltip.UsesLife
+GET	NoSuch.Key
+GET	ItemName.IronPickaxe
+GET	ItemName.GenderChangePotion
+GET	CombineFormat.Prefix
+GETV	CommonItemTooltip.UsesLife	i:20
+GETV1	CommonItemTooltip.UsesLife	i:20
+GETV2	CommonItemTooltip.UsesLife	i:20	s:x
+GETV2	CombineFormat.Prefix	s:Shiny	s:Sword
+GETV3	CommonItemTooltip.UsesLife	i:1	i:2	i:3
+GETV	NoSuch.Key	i:1
+WITH	CombineFormat.Prefix
+WITH	CommonItemTooltip.UsesLife
+FMTW	CommonItemTooltip.UsesLife
+FMTW	BartenderChatter.Chatter_13
+TRYW	BartenderChatter.Chatter_13
+COND	BartenderChatter.Chatter_13
+COND	BartenderChatter.Chatter_14
+COND	BartenderChatter.Chatter_16
+LOOK	CombineFormat.Prefix	PrefixName=s:Shiny	ItemName=s:Sword
+LOOK	CombineFormat.Prefix	PrefixName=s:Shiny
+TRYL	CombineFormat.Prefix	PrefixName=s:Shiny	ItemName=s:Sword
+TRYL	CombineFormat.Prefix	PrefixName=s:Shiny
+TRYL	BartenderChatter.Chatter_13	Day=b:1
+TRYL	BartenderChatter.Chatter_13	Day=b:0
+TRYL	BartenderChatter.Chatter_14	Day=b:0
+TRYL	BartenderChatter.Chatter_16	BloodMoon=b:1
+CONDL	BartenderChatter.Chatter_13	Day=b:1
+CONDL	BartenderChatter.Chatter_13	Day=b:0
+CONDL	BartenderChatter.Chatter_14	Day=b:0
+CONDL	BartenderChatter.Chatter_14	Day=b:1
+CONDL	BartenderChatter.Chatter_13
+VAL	CombineFormat.Prefix
+VAL	CommonItemTooltip.UsesLife
+EXISTS	CombineFormat.Prefix
+EXISTS	NoSuch.Key
+VAR	ItemName.IronPickaxe	Gender
+VAR	NoSuch.Key	Gender
+CAT	ItemName
+CAT	BartenderChatter
+CAT	NoCategory
+RAND	ItemName	42
+RAND	BartenderChatter	7
+RAND	NoCategory	7
+PICK	CommonItemTooltip.	5
+PICK	ItemName.Iron	9
+IDX	1
+FINDP	CombineFormat.
+NT_LIT	hello {0}
+NT_LIT	
+NT_KEY	CommonItemTooltip.UsesLife	i:20
+NT_KEY	CombineFormat.Prefix	s:a	s:b
+NT_KEY	NoSuch.Key	i:1
+NT_KEY	CommonItemTooltip.UsesLife	k:ItemName.IronPickaxe
+NT_KEY	CommonItemTooltip.UsesLife	l:lit
+NT_FMT	{0} and {1}	i:3	s:x
+NT_FMT	{5}	i:1
+NT_FMT	{0:+0;-#}	i:3
+NT_FMT	{0:+0;-#}	i:-2
+NT_FMT	{0:N0}	i:1234
+NT_FMT	{{x}} {0}	i:7
+NT_DESER	CommonItemTooltip.UsesLife	i:20
+NT_DESER	NoSuch.Key
+NT_DESERL	CommonItemTooltip.UsesLife	i:20
+NT_DESERL	ItemName.IronPickaxe
+ITEMNAME	1
+ITEMNAME	-1
+ITEMNAME	5000
+AFFIX	1	0
+AFFIX	3	1
+AFFIX	3	40
+NT_FMT	{0:+0}	i:3
+NT_FMT	{0:+0;-#}	i:0
+NT_FMT	{0:+0;-#}	i:-7
+NT_FMT	{0:0.00}	i:3
+NT_FMT	{0,5}	i:3
+NT_FMT	{0,-5}|	i:3
+NT_FMT	{0}	s:
+NT_FMT	{0}	k:CommonItemTooltip.UsesLife
+GETV1	CommonItemTooltip.PrefixArmorPenetration	i:3
+GETV1	CommonItemTooltip.PrefixArmorPenetration	i:-7
+GETV1	CommonItemTooltip.PrefixArmorPenetration	i:0
+GETV1	CommonItemTooltip.PrefixTagDamage	i:5
+GET	UI.PlayerNameSlot
+EXISTS	UI.PlayerNameSlot
+VAL	UI.PlayerNameSlot
+GET	Misc.Ebonstone

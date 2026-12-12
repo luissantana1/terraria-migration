@@ -1,0 +1,15 @@
+[package]
+name = "trs_lang"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+# The localisation system (plan 70, 8b5): vanilla's `Terraria.Localization` (LanguageManager, LocalizedText, VariableText,
+# NetworkText, GameCulture, Language) and the `Lang` name caches, as plain Rust. The tables are data read at runtime from the
+# user's own install (never committed; see plans/70-ui-and-audio.md, 8b5). No dependencies.
+#
+# Dev-dependency: terraria_rs, for vanilla's UnifiedRandom in the tests (the category picks take the random as a closure).
+[dependencies]
+
+[dev-dependencies]
+terraria_rs = { path = "../terraria_rs" }
