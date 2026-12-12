@@ -2428,3 +2428,91 @@ This section is the only change (commit listed in the final report). No code com
 - Hotbar, lock icon and the inventory draw depend on the inventory fields; these come with 8d (the item-slot code is not ported yet).
 - Settings button, control hints and the info and builder bars can be checked by the probe once their inputs exist: a new `UI_STATE` case per part (hotbar at three UI scales, with and without the lock; info accessories with watch, depth meter, compass, weather radio; builder toggles with several accessories).
 - The hover writes (`mouseInterface`, `cursorItemIconEnabled`, `changeItem`) stay hooks for 8e1 (layers 42 and 35).
+
+## 8c2b part 2 (2026-12-12, Sonnet): snapshot v42 DONE; settings button, control hints DONE; info accessories and builder toggles PARTLY
+
+Commits (local, not pushed): `9bf9c28` (part 1, snapshot v42), `220c826` (part 2, the four layers, probe states, test and data), plus this section.
+Nothing hand-edited in `host/` or `server/`; no window, on-screen or play test; no hash used as a gate.
+
+### Part 1: snapshot v42 (DONE)
+
+`rust/crates/terraria_rs/src/sim/snapshot.rs` (`SNAP_VERSION` 42; `PlayerSnap` +76 bytes, `WorldSnap` +16), `csharp/common/PortDiag/SimHost.cs`
+(`NativePlayerSnap`, `NativeWorldSnap`, `SnapVersion`, `PlayerSnapOf`, `PublishSnapshot`), `SimSnapshotSweep.cs` (`CheckV42Player`, the world check). Sizes
+are printed by the layout check from `sizeof` on both sides (nothing to edit by hand): `player=1934/1934` (was 1858) and `world=92/92` (was 76).
+- Fields added, as the decision 25 list said, each re-read against pristine: player row `selected_item` (i32; `Player.selectedItem` is a property over
+  `selectedItemState.Selected`), `hb_locked`, `hide_info`, `builder_acc_status`, `acc_watch` (i32), `acc_watch_time` (f64), `acc_depth_meter`, `acc_compass`
+  (i32), `acc_calendar`, `acc_weather_radio`, `acc_stopwatch`, `acc_ore_finder`, `acc_fish_finder`, `acc_jar_of_souls`, `acc_dream_catcher`, `acc_critter_guide`
+  (u8), `acc_critter_guide_number`, `acc_critter_guide_counter`, `acc_third_eye` (u8), `acc_third_eye_number`, `acc_third_eye_counter` (bytes in pristine, Player.cs
+  2579-2591), `spectating` (i32), `can_death_spectate` (u8), `sign` (i32), `chest` (i32); world row `world_surface`, `rock_layer` (f64).
+- **Packed `CanDeathSpectate`:** one u8 packed by the host from the managed `Player.CanDeathSpectate` (`dead && !ghost && deadTime >= 60`). `deadTime` is not in the
+  snapshot. The sweep checks the u8 against the formula evaluated on the managed player each tick.
+- **Size differences from the decision text (recorded, nothing added):** `hideInfo` is `bool[13]` in pristine (Player.cs 795), not 15, so 13 u8 are packed (the
+  code reads indexes 0 to 12 only); `builderAccStatus` has 12 entries (`BuilderAccToggleIDs.Count`), as the decision said. `bloodMoon` and `eclipse` were already
+  in the snapshot (`SNAP_EVENT_BLOOD_MOON` bit 1, `SNAP_EVENT_ECLIPSE` bit 2, grep first), so they were skipped.
+- **Name check of `DrawInfoAccs` (47791-48371) against the decision list (Decision 25).** On the list and now in the snapshot: every `acc*` flag, `accWatchTime`, the
+  counters and numbers, `hideInfo`, `chest` and `sign` (`CanShowInfoAccs`), `worldSurface`, `rockLayer`, `bloodMoon`, `eclipse`. **Read by the draw but NOT on the list
+  (a stop for each name, nothing added):** `Main.maxRaining`, `numClouds`, `windSpeedCurrent`, `Sandstorm.Happening`, `IsItStorming` (weather line); `player.lastCreatureHit`
+  and `BannerSystem.GetKillCount` (tally counter); `GetFishingConditions()` and the projectile `bobber` flags (fish finder); `PlayerSceneMetrics.BestOreType`,
+  `BestOrePosition` and the tile world (metal detector); `npc[]` `rarity`, `damage`, `friendly`, `lifeMax`, `dontCountMe` (critter guide, third eye; these two also WRITE
+  `accCritterGuideCounter/Number` and `accThirdEyeCounter/Number`); `getDPS()` and `checkDPSTime()`'s damage history (DPS meter); for the stopwatch `instantMovementAccumulatedThisFrame`,
+  `mount.IsConsideredASlimeMount`, `SlimeDontHyperJump`, `isPerformingJump_DownDash`, `merman`, `ignoreWater`, `shimmerWet`, `trident` (`wet` and `honeyWet` are in the snapshot, the `Mount`
+  type is `mount_type`). For `DrawBuilderAccToggles`: `InfoAccMechShowWires`, `autoPaint`, `autoActuator`, `unlockedBiomeTorches`. For the settings button's
+  `GetAmountOfExtraAccessorySlotsToShow()`: `dye[8..9]`, `armor[18..19]` content and `IsItemSlotUnlockedAndUsable`.
+- Oracle sweep (`reports/run-server-601083.log`, then again on the final tree `reports/run-server-611223.log`): `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=284/284 world=92/92 trailRow=13/13 trailPoint=13/13 player=1934/1934 version=42`; `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0`.
+  The sweep ran with zero values for most accessory fields (the oracle player wears none): the equality check is real, but it does not exercise non-zero flags. Round trip in the dump test (`snapshot.rs`) sets a non-zero value in each new group.
+
+### Part 2: the four layers (code `rust/crates/trs_ui/src/inworld.rs`, section "8c2b part 2")
+
+Probe: `csharp/spike/headless/DrawRecordProbe.cs`, `ProbeInWorld2Fixture`: UI_STATE settingsinv, ctrlhint, ctrlhintspec, ctrlhintearly, infoall, infohide, infoinv, infocal,
+infoinvhover, builder, builderfew, builderhover (env `UI_MOUSE=x,y` moves the mouse; the hover states use 870,360 and 12,78). A `[ui-record] layout at <layer>` line prints `mH`, `EquipPage`,
+`ShouldDrawInfoIconsHorizontally`, the housing icon counts, `mouseExit`, `exitScale`, `mouseText`, `mouseInterface` before layers 28, 29 and 31 (log only; the record is unchanged).
+Runs: every state twice (`tools/ui-inworld-run.sh a1|b1 <state>`, folders `reports/tmp-8/ui-<state>-{a1,b1}`): `rec.jsonl` and `rec.jsonl.batch` cmp-equal for all 12.
+Test: `rust/crates/trs_ui/tests/inworld2.rs` (one test: all 12 states, all four layers each, per call: position, size, colour, order, batch, sampler) with data
+`tests/data/inworld2_<state>_<section>.txt` (from `tools/ui-inworld-check.py`); `ok. 1 passed; 0 failed`. A layer vanilla drew nothing in is checked as "header only".
+
+| part | verdict | per-call result |
+|---|---|---|
+| (a) Settings button (`settings_button`, `settings_button_position`) | **DONE** | equal on settingsinv (inventory branch), ctrlhint and ctrlhintearly (dead branch, +40 px) and the 9 states where it is absent; 5 text calls where drawn. |
+| (b) Control hints (`control_hints`, `any_to_spectate`) | **DONE** | equal on ctrlhint (hint, 5 calls), ctrlhintspec (change-target hint, 5 calls); ctrlhintearly (dead 10 ticks, `CanDeathSpectate` false) draws nothing in both. |
+| (c) Info accessories (`info_accessories`) | **PARTLY** | equal on infoall (72 calls: 12 icons and text), infohide (60), infoinv (6 icons, one dimmed), infoinvhover (7: icon plus highlight), infocal (12: night, blood moon, icon 8). Lines whose value needs fields not on the decision list are inputs (below). |
+| (d) Builder toggles (`builder_toggles`, block replacer and torch swapper icons) | **PARTLY** | equal on builder (12 calls: 10 toggles, the two side icons, `pushSideToolsUp`, the four statuses, colour steps 0.66 and 0.33), builderfew (3), builderhover (13: highlight), and the one-call block replacer in the other inventory states. Four gates are inputs (below). |
+
+Calls drawn: settings 5 text calls; hints 5; infoall 72 (T and X); builder 12; builderfew 3; the rest as in the table.
+
+### Named hooks and inputs (each stated in the module comment)
+
+- **Inputs standing for fields not on the Decision 25 list (a stop for each name; the part is PARTLY, not BLOCKED, because the draw is ported and checked with them as data; the
+  producers need a snapshot or sim list for the user):** (c) `InfoOther` texts for the weather, fish finder, metal detector, critter guide, third eye, tally counter, DPS meter and stopwatch lines
+  (and their `dim`/`gold` colours; the gold critter colour rule `DrawInfoAccs_AdjustInfoTextColorsForNPC` is ported but not covered by a fixture), the writes of the counters and numbers, the stopwatch's smoothing over `speedSlice`
+  (the client keeps `speedSlice`, decision 24, but its input vector needs the names above), `displayedFishingInfo` (client kept; the fish text arrives as input). (d) `BuilderGates` (`InfoAccMechShowWires`, `autoPaint`, `autoActuator`,
+  `unlockedBiomeTorches`). (a) `extra_accessory_slots` (`GetAmountOfExtraAccessorySlotsToShow`), `mH`.
+- **Client values as inputs (decision 24 and the other layers' layout):** `playerInventory`, `ingameOptionsWindow`, `mouseExit` and `exitScale` (`SettingsState`, returned), `mH`, `EquipPage`, `NPCS_IconsPerColumn`,
+  `NPCS_IconsTotal`, `ShouldDrawInfoIconsHorizontally`, `PushEquipmentAreaUp`, `ShowGamepadHints`, `drawingPlayerChat`, the Russian culture shift, `mapStyle`/`mapEnabled`; the lang strings (`InfoLabels`, `BuilderLabels`, the hint texts).
+- **Hooks, not ported (outputs in `SettingsOut`, `InfoOut`, `BuilderOut`):** `Main.mouseInterface` writes, `mouseText`/`MouseTextNoOverride` hover texts, `cursorItemIconEnabled`, `changeItem` (8e1); `SoundEngine.PlaySound(12/22)` and `DoStatefulTickSound` (8h);
+  `UILinkPointNavigator.SetPosition` (UI navigation); `IngameOptions.Open/Close` (8g); the hide-info and builder status click writes (sim commands, player module); the settings button's gamepad glyph (`MapFull`) and trigger click.
+- **Unchecked by the fixtures (compiled from pristine):** the settings button's `ingameOptionsWindow` and pushed-to-side branches and its hover/click branch; `info_icon_position`'s vertical branch (the inventory layer leaves icons horizontal in the probe);
+  the clicks of the hide-info and builder toggles (the fixtures press no mouse button); the critter guide's gold colour; the builder's `sign >= 0` gate; the hover states check the highlight draw only.
+- **Sampler:** the probe's B line shows `Point/Clamp` for these layers except `ctrlhintspec`'s hint (`Linear/Clamp`); the recorder shows the device's sampler, which depends on what the earlier layers drew. The test takes the sampler from the vanilla section, so
+  the sampler of each layer is the client layer driver's choice (8e), not checked here.
+
+### 8a regression (vanilla-equal new calls only; r2 kept)
+
+`tools/ui-inworld-run.sh s8c2b2-<state> <state>`: hud (81 lines), chat (92), npcchat (88), inventory (240), chest (240), crafting (240): `rec.jsonl` and `rec.jsonl.batch` cmp EQUAL to `reports/tmp-8/ui-<state>-r2` for all six.
+
+### Gates (final tree: HEAD `220c826` plus this section; logs `reports/tmp-8/8c2b2-*`)
+
+- cargo tests (`TRS_REQUIRE_GPU=1 ... cargo test --release -q --no-fail-fast --workspace`, log `reports/tmp-8/8c2b2-cargo-test.log`, exit 0): 46 `test result` lines, summed `passed=2128 failed=0` (the +1 is `tests/inworld2.rs`; `bars.rs` and the 8c1 `inworld.rs` tests included).
+- `cargo build --release -p terraria_rs`: exit 0. `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`. `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- oracle: see Part 1 (version=42, mismatches 0).
+- NPC (`V1=g6n1 V2=g6n2 check.sh 8c2b2-npc`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- projectile (`V1=h15 V2=h16 proj-check.sh 8c2b2-proj`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- player drawset (`reports/tmp-8/8c2b2-drawset-{7e8s4a,7g3j5a}.out`): `head states=1388 pass=1388 fail=0` and `head states=1652 pass=1652 fail=0`; body `pass=1367 fail=0 not_comparable=18 no_record=3` and `pass=1611 fail=0 not_comparable=36 no_record=5` (the same counts as the earlier gates' 1388/1652 states).
+- BG: `draw PASS 360 / 360 in scope`; `port states 600 PASS 600 FAIL 0`.
+- world snapshot (flag off, `world_snapshot ... 2145,274 960x540 1 12:00`, output `reports/tmp-8/8c2b2-ws.png`): `cmp` EQUAL with `reports/tmp-7c/ws/base.png`.
+- Not run: window, on-screen and play tests (`tools/run-playtest.sh`).
+
+### Handoff (to 8d; 8d NOT started)
+
+- 8d owns the hotbar, the lock icon and the inventory draw; `selected_item`, `hb_locked`, `hide_info` and `builder_acc_status` are now in the snapshot for it. Inventory slots are still not in the snapshot (Decision 25: none).
+- To finish (c) and (d) the user needs to decide a snapshot or sim list for: the weather and cloud values, the fishing conditions, the ore finder's best ore, NPC rarity and threat scans (or a client-side scan of the entity rows with those fields), `lastCreatureHit` and kill counts, the DPS history, the stopwatch's movement inputs, and `InfoAccMechShowWires`, `autoPaint`, `autoActuator`, `unlockedBiomeTorches`, plus the extra-accessory-slot test (`dye[]`, `armor[18..19]`, `IsItemSlotUnlockedAndUsable`).
+- The hover and click writes are 8e1's hooks; the layer driver (8e) chooses each layer's sampler.
