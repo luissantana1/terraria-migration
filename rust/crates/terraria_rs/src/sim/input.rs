@@ -98,6 +98,10 @@ pub const LB_CUBE_KNOWN: u8 = 1 << 2;
 pub const LB_CUBE_DARK: u8 = 1 << 3;
 /// `wing_light` is present (`Player.HeroicisWingDust`).
 pub const LB_WING_KNOWN: u8 = 1 << 4;
+/// `Player.SmartCursorSettings.SmartAxeAfterPickaxe` (the client's option; plan 70, 8c1 part 6, decision 2026-12-12).
+pub const LB_SMART_AXE_AFTER_PICKAXE: u8 = 1 << 5;
+/// `Main.IsCameraTrackingObject` (the client's camera; plan 70, 8c1 part 6, decision 2026-12-12).
+pub const LB_CAMERA_TRACKING_OBJECT: u8 = 1 << 6;
 
 impl PlayerInput {
     /// The Companion Cube's darkness reading: `Some((cube_dark, player_dark))` for the cube `proj` when the input carries one.
@@ -111,6 +115,16 @@ impl PlayerInput {
     pub fn wing_light(&self) -> Option<f32> {
         let (b, w) = (self.light_bits, self.wing_light);
         (b & LB_WING_KNOWN != 0).then_some(w)
+    }
+
+    /// `SmartCursorSettings.SmartAxeAfterPickaxe` of the owning client (the smart cursor lookup's order of the axe step).
+    pub fn smart_axe_after_pickaxe(&self) -> bool {
+        self.light_bits & LB_SMART_AXE_AFTER_PICKAXE != 0
+    }
+
+    /// `Main.IsCameraTrackingObject` of the owning client (the smart cursor lookup does not run while the camera follows an object).
+    pub fn camera_tracking_object(&self) -> bool {
+        self.light_bits & LB_CAMERA_TRACKING_OBJECT != 0
     }
 
     pub fn has(&self, bit: u32) -> bool {
@@ -179,6 +193,27 @@ mod tests {
         assert_eq!(PlayerInput::default().wing_light(), None);
         assert_eq!(PlayerInput { light_bits: LB_WING_KNOWN, wing_light: 0.25, ..PlayerInput::default() }.wing_light(), Some(0.25));
         assert_eq!(std::mem::size_of::<PlayerInput>(), 42);
+    }
+
+    #[test]
+    fn the_smart_cursor_booleans_are_two_free_light_bits() {
+        let none = PlayerInput::default();
+        assert!(!none.smart_axe_after_pickaxe());
+        assert!(!none.camera_tracking_object());
+        let axe = PlayerInput { light_bits: LB_SMART_AXE_AFTER_PICKAXE, ..PlayerInput::default() };
+        assert!(axe.smart_axe_after_pickaxe());
+        assert!(!axe.camera_tracking_object());
+        let cam = PlayerInput { light_bits: LB_CAMERA_TRACKING_OBJECT, ..PlayerInput::default() };
+        assert!(!cam.smart_axe_after_pickaxe());
+        assert!(cam.camera_tracking_object());
+        // The two bits do not read as darkness or cube or wing readings.
+        assert_eq!(axe.dark_safe(), None);
+        assert_eq!(cam.cube_dark(0), None);
+        assert_eq!(cam.wing_light(), None);
+        // The bits are distinct from the five reading bits (0-4).
+        assert_eq!(LB_SMART_AXE_AFTER_PICKAXE & 0b1_1111, 0);
+        assert_eq!(LB_CAMERA_TRACKING_OBJECT & 0b1_1111, 0);
+        assert_ne!(LB_SMART_AXE_AFTER_PICKAXE, LB_CAMERA_TRACKING_OBJECT);
     }
 
     #[test]

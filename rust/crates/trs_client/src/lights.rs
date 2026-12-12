@@ -49,6 +49,16 @@ pub fn dark_input_bits(safe: bool) -> u32 {
     IN_DARK_KNOWN | if safe { IN_DARK_SAFE } else { 0 }
 }
 
+/// The smart cursor's two client-kept booleans as the `PlayerInput.light_bits` bits (plan 70, 8c1 part 6, decision
+/// 2026-12-12): `smart_axe_after_pickaxe` is the client's `SmartCursorSettings.SmartAxeAfterPickaxe` option, and
+/// `camera_tracking_object` is `Main.IsCameraTrackingObject` (the camera follows an object). Only the local player's
+/// values are sent; the sim reads them as input.
+pub fn smart_cursor_light_bits(smart_axe_after_pickaxe: bool, camera_tracking_object: bool) -> u8 {
+    use terraria_rs::sim::input::{LB_CAMERA_TRACKING_OBJECT, LB_SMART_AXE_AFTER_PICKAXE};
+    (if smart_axe_after_pickaxe { LB_SMART_AXE_AFTER_PICKAXE } else { 0 })
+        | (if camera_tracking_object { LB_CAMERA_TRACKING_OBJECT } else { 0 })
+}
+
 /// The light under 0.15 at a world position (`AI_067`'s `Lighting.GetColor(...).ToVector3().Length() < 0.15`).
 pub fn is_dark15(view: &trs_world::light::LightView, x: f32, y: f32) -> bool {
     let c = view.color((x as i32) / 16, (y as i32) / 16);
@@ -103,6 +113,32 @@ mod tests {
         let known = dark_input_bits(false);
         assert_eq!(known & terraria_rs::sim::input::IN_DARK_SAFE, 0);
         assert_ne!(dark_input_bits(true) & terraria_rs::sim::input::IN_DARK_SAFE, 0);
+    }
+
+    #[test]
+    fn the_smart_cursor_booleans_become_the_two_light_bits() {
+        use terraria_rs::sim::input::{PlayerInput, LB_CAMERA_TRACKING_OBJECT, LB_SMART_AXE_AFTER_PICKAXE};
+        assert_eq!(smart_cursor_light_bits(false, false), 0);
+        let axe = smart_cursor_light_bits(true, false);
+        let cam = smart_cursor_light_bits(false, true);
+        let both = smart_cursor_light_bits(true, true);
+        assert_eq!(axe, LB_SMART_AXE_AFTER_PICKAXE);
+        assert_eq!(cam, LB_CAMERA_TRACKING_OBJECT);
+        assert_eq!(both, axe | cam);
+        // The bits read back through the sim's input accessors, and they never read as a light reading.
+        let i = PlayerInput { light_bits: both, ..PlayerInput::default() };
+        assert!(i.smart_axe_after_pickaxe() && i.camera_tracking_object());
+        assert_eq!(i.wing_light(), None);
+        assert_eq!(i.cube_dark(0), None);
+        // A light reading's bits are untouched by the two booleans.
+        let with_reading = cube_input_fields(
+            &trs_world::light::LightView { area: trs_world::light::Rect { x: 0, y: 0, w: 1, h: 1 }, colors: vec![[0.0; 3]] },
+            3, 8.0, 8.0, 8.0, 8.0,
+        )
+        .0 | both;
+        let i = PlayerInput { light_bits: with_reading, cube_proj: 3, ..PlayerInput::default() };
+        assert_eq!(i.cube_dark(3), Some((true, true)));
+        assert!(i.smart_axe_after_pickaxe());
     }
 
     #[test]

@@ -35,6 +35,9 @@ internal static unsafe class SimInput
 
 	// Plan 69, 7g6: the owning client's other light readings (the input's LightBits, CubeProj, WingLight).
 	internal const byte LbPlayerKnown = 1, LbPlayerDark = 2, LbCubeKnown = 4, LbCubeDark = 8, LbWingKnown = 16;
+	// Plan 70, 8c1 part 6 (decision 2026-12-12): the client's SmartAxeAfterPickaxe option and Main.IsCameraTrackingObject,
+	// the local player's only. They are not readings: they never set the SetLights state (the known bits decide that).
+	internal const byte LbSmartAxeAfterPickaxe = 32, LbCameraTrackingObject = 64;
 	private static readonly byte[] _lb = new byte[256];
 	private static readonly short[] _cube = new short[256];
 	private static readonly float[] _wing = new float[256];
@@ -125,6 +128,12 @@ internal static unsafe class SimInput
 			SetDark(p.whoAmI, safe);
 		}
 		byte lb = 0; short cubeProj = -1; float wing = 0f;
+		byte smart = 0;
+		if (local)
+		{
+			if (Player.SmartCursorSettings.SmartAxeAfterPickaxe) smart |= LbSmartAxeAfterPickaxe;
+			if (Main.IsCameraTrackingObject) smart |= LbCameraTrackingObject;
+		}
 		if (source == Local && !Main.dedServ)
 		{
 			// The Companion Cube (type 653) of this player: the light at the cube and at the player (AI_067's reading).
@@ -156,7 +165,7 @@ internal static unsafe class SimInput
 			SelectedItem = p.selectedItem,
 			MouseWorldX = local ? Main.MouseWorld.X : 0f,
 			MouseWorldY = local ? Main.MouseWorld.Y : 0f,
-			LightBits = lb,
+			LightBits = (byte)(lb | smart),
 			CubeProj = cubeProj,
 			WingLight = wing,
 		};
@@ -169,7 +178,7 @@ internal static unsafe class SimInput
 		uint c = input.Controls;
 		bool B(uint bit) => (c & bit) != 0;
 		if (B(DarkKnown) && p.whoAmI >= 0 && p.whoAmI < 256) SetDark(p.whoAmI, B(DarkSafe));
-		if (input.LightBits != 0 && p.whoAmI >= 0 && p.whoAmI < 256) SetLights(p.whoAmI, input.LightBits, input.CubeProj, input.WingLight);
+		if ((input.LightBits & (LbPlayerKnown | LbCubeKnown | LbWingKnown)) != 0 && p.whoAmI >= 0 && p.whoAmI < 256) SetLights(p.whoAmI, input.LightBits, input.CubeProj, input.WingLight);
 		p.controlUp = B(Up); p.controlDown = B(Down); p.controlLeft = B(Left); p.controlRight = B(Right);
 		p.controlJump = B(Jump); p.controlUseItem = B(UseItem); p.controlUseTile = B(UseTile); p.controlThrow = B(Throw);
 		p.controlHook = B(Hook); p.controlTorch = B(Torch); p.controlSmart = B(Smart); p.controlMount = B(Mount);
