@@ -3010,3 +3010,99 @@ Verbatim lines (commands as the brief gives them; the cargo test with `TRS_REQUI
 - The slot draw is ready: `trs_ui::slot::draw_hotbar_slot(batch, assets, fonts, &SlotFrame, &SlotDraw, &TextInput)` for contexts 13 and 36. `SlotDraw` takes an `ItemRecord` (`trs_client::item_inputs::SlotInput.item`), the colour, the call's position, the light and the scale the layer computes, and the host's count (`item_inputs::hotbar`); `SlotFrame` takes the selected item, the hotbar index, the override, the potion delays and the client values above.
 - 8d1a2 (layer 31) owns: `hotbarScale` and its animation (client, decision 24), the call order (Main.cs 44500-44566: the ten slots, then the selected overlay when `HasActiveOverride || selectedItem >= 10`, `selectedItem != 58`, and the held item is not air; overlay at `(num, 20 + 22 * (1 - 1))` with scale 1.0 and alpha 225), the name text (`GUIHotbarDrawInner`, `AffixName` through `trs_lang`), and the lock icon (decision I).
 - The user decides: `Main.gFade` (client-kept or snapshot) and `essScale` (decision K), and the owner rule (above, as noted).
+
+## 8d1a2 status (2026-12-12): the hotbar layer (layer 31) DONE, the lock icon draw DONE, the lock click PARTLY (decision I open: STOP), no wiring driver exists
+
+Start: HEAD `da2454b` (decision 28 and its validation row, written first). Snapshot v44 unchanged (no bump, no ABI change). Code and tests in `ba3bb12` (below). No window, on-screen or play test (`tools/run-playtest.sh` not run); no hash used as a gate; `host/` and `server/` not hand-edited (the C# probe is `csharp/spike/headless/DrawRecordProbe.cs`, built by `tools/build-draw-probe.sh`). Decision 28 (`Main.gFade` client-kept) and decision K (`essScale` client-kept) applied as the user answered them.
+
+### Part table
+
+| part | verdict | what | per-call result |
+|---|---|---|---|
+| (a) the hotbar layer, `GUIHotbarDrawInner` (Main.cs 44500-44566), `trs_ui::inworld::hotbar_layer` | DONE | the gate (`playerInventory`, `ghost`, `spectating >= 0`); the selected name (`MouseText` at (236 - w/2, 0), colour `mouseTextColor` x4; the name is `AffixName()` when the item has a name, else `Lang.inter[37]`); the ten slots with the scale animation (`hotbarScale[10]` in and out, +/- 0.05 as vanilla, the double compare with 0.75), the position (y from the scale), the light alpha `75 + 150 * scale`, the hover gate and its outputs, the draw through `slot::draw_hotbar_slot` (context 13), the x step `(int)(52 * scale) + 4`; then the selected overlay (context 36 at (num, 20), scale 1, alpha 225) when `HasActiveOverride || selectedItem >= 10`, `selectedItem != 58` and the held item is not air | every draw line equal to vanilla in 28 states (below), 5403 calls, 0 failing |
+| (b) the hotbar lock icon draw, `DrawHotbarLockIcon` (Main.cs 43381-43412), `trs_ui::inworld::draw_hotbar_lock_icon` | DONE for the draw; the click is a HOOK | the texture `Images/Lock_0` (locked) or `Lock_1` (unlocked), the left half at scale 0.9 at (x, 21 + y) or (x, y) with `pushSideToolsUp`; the hover (strict rectangle test, `!IgnoreMouseInterface`) draws the right half in `OurFavoriteColor` over it | `hotbarlock`, `hotbarlockoff`, `hotbarlockhover` (u100), and the `F lock` sections at 0.75 and 0.5: equal; the hover highlight equal at u100 |
+| (b2) the lock click: `mouseLeft && mouseLeftRelease` runs `SoundEngine.PlaySound(22)` and `hbLocked = !hbLocked` (Main.cs 43408-43409) | **PARTLY, STOP (decision I)** | the port returns `LockOut::clicked` and writes nothing: the toggle is NOT applied, no input bit is added, no command is invented | not reached by any run (no click in the fixtures); the toggle is untested by design |
+| (c) the hover outputs of the hotbar layer: `mouseInterface`, `cursorItemIconEnabled`, `changeItem`, `hoverItemName`, `rare` | DONE as outputs (hooks, not draws) | `HotbarOut` (see "Hooks") | the draw record does not show them; the port's values are returned and checked for the hover state only in the lock test (`mouse_interface=true`, `mouse_text=Some(5)` for `hotbarlockhover` u100) |
+| (d) probe states and fixtures (DrawRecordProbe.cs) | DONE | `hotbarsel0`..`hotbarsel9` (the selected slot N, no override), `hotbarover` (override 12, the name of inventory[12], Iron Broadsword prefix 3), `hotbarlock` / `hotbarlockoff` / `hotbarlockhover` (`hbLocked` on / off; the mouse on the lock icon, `CacheZoomableValues` after it), `hotbarscale` (eight extra frames after the main loop's, the selected slot moved 2 to 7 at frame 5, the client's `hotbarScale` carried), `hotbar1`..`hotbar3` (the 8d1a1 fixtures, now with the name line). `UI_SCALE=<float>` sets `Main.UIScale`. The lock icon is its own record section (`DrawRecorder.Layer("DrawHotbarLockIcon")`, `DrawHotbarLockIcon(40, 60, false)` by reflection) | every state runs in about 5 s; `[hb-*]` lines print every input |
+| (e) data and tests | DONE | `tools/ui-hotbar-check.py` (new file; reads the record per frame and the `[hb-*]` lines); `rust/crates/trs_ui/tests/hotbar_layer.rs` runs every `hb_*` tag (28), one batch per frame with vanilla's sampler and UI scale, the lock icon as its own batch, and compares each line (glyph lines `G` excluded, the name text `X MouseText` included) | `hotbar layer: 28 states, 5403 calls compared, 0 failing` |
+| (f) layer wiring | NAMED, not wired | `layers.rs` has the table entry `Vanilla: Hotbar` (index 31, `ScaleType::Ui`) and `LayerTable::draw_all` takes a closure; no live driver calls any in-world layer (8c1 and 8c2b have test calls only, e.g. `tests/inworld2.rs`). So the layer-31 hook is: the driver (8e1, with the other in-world layers) calls `hotbar_layer` with `trs_client::item_inputs::hotbar` and `selected_overlay`, the `HotbarState` kept by the client, and `SlotFrame` from the same producer; the lock icon is called from the inventory driver (8d1b1) | not done (no driver) |
+
+### Verdicts in one place
+
+- The hotbar layer draw: DONE, per call equal to vanilla in 28 states at three UI scales (1.0, 0.75, 0.5).
+- The lock icon draw: DONE. The lock click: PARTLY (STOP, decision I).
+- Hooks: named below. Nothing else was added to the snapshot or the input.
+
+### Hooks (each an output of `hotbar_layer` or `draw_hotbar_lock_icon`, not a draw)
+
+- `HotbarOut.mouse_interface`, `cursor_item_icon_disabled`: the `player.mouseInterface` and `cursorItemIconEnabled` writes (8e1: layers 35, 40, 41).
+- `HotbarOut.change_item`: `player.changeItem = i` on a click (not locked, not `blockMouse`): the existing `selected_item` input, sent by the caller (no new input).
+- `HotbarOut.hover_name`, `hover_rare`: `hoverItemName` (AffixName, ` (stack)` when above 1) and `rare` (-12 for an expert item): the tooltip (8e1).
+- `LockOut.mouse_text`: `MouseText(Lang.inter[5])` (unlocked) or `Lang.inter[6]` (locked), and `mouseText = true`: drawn by the Mouse Text layer (8e1).
+- `LockOut.clicked`: the click; the sound `SoundEngine.PlaySound(22)` (8h) and the toggle (below) are NOT done.
+
+### STOP (decision I): what the lock toggle needs, exactly
+
+- The lock click sets `player.hbLocked = !player.hbLocked` (Main.cs 43408-43409, with the sound). `hbLocked` is sim-owned (in v42 and in the sim record, `player/record.rs` 646, `hb_locked`). The toggle has to reach the sim as an input.
+- The 32-bit `controls` word is full (`IN_GAMEPAD_IDLE` is bit 31, `sim/input.rs` 49), so the toggle needs ONE bit in another input word: `requests` (bits 6 and 7 and the tool mode 8-13 are in use; the free bits are for the user to confirm) or `light_bits`. The sim flips `hb_locked` on the edge of the bit, and the bit is set only for a click on the icon (the hover test is client-side, as in `draw_hotbar_lock_icon`). The input stays 42 bytes.
+- The user decides: the bit and its word (decision I). Not added here. Until then the lock icon draws correctly but cannot change the lock.
+
+### Named gaps and stops (inputs the layer reads that are not in the snapshot or the client; each named, none invented)
+
+- `LocalPlayer.controlTorch` (Player.cs 1725) and `LocalPlayer.channel` (Player.cs 1863): read by the hover gate only (Main.cs 44531), not by any draw. Not in `PlayerSnap` (named in 8c2b A.5). The user decides: a snapshot field (a bump) or a client value.
+- `Main.blockMouse` (Main.cs 2529, client static) and `PlayerInput.IgnoreMouseInterface` (PlayerInput.cs 405, client): client values for the click gate and the lock hover. Not decided: they follow the decision 24 pattern if the user agrees.
+- `Main.mouseX`, `mouseY`, `mouseLeft`, `mouseLeftRelease` and `playerInventory`: client input and client UI (decision 24, approved).
+- `Lang.inter[37]`, `Lang.inter[5]`, `Lang.inter[6]` and `AffixName()`: language input (8b5, `trs_lang`), passed in by the caller; `AffixName()` is the caller's, the layer takes the string.
+- `Main.hotbarScale[10]`: client-kept (decision 24), in and out (`HotbarState`).
+- `Main.gFade`: client-kept (decision 28), read through `SlotFrame.g_fade`. `essScale`: client-kept (decision K), `SlotFrame.ess_scale`.
+
+### Hotbar UI scale (the step-table requirement)
+
+- The probe sets `Main.UIScale` from `UI_SCALE`. Three scales were run: 1.0, 0.75 and 0.5. Vanilla clamps `UIScale` to `UIScaleMax` (`Main.cs` 2660: `max(1, min(realHeight / 600, realWidth / 800))`), which is 1 on this offscreen fixture, so 1.5 is not reachable: the runs requested at 1.5 (letters a6/b6) gave `uiScale=1`. They are cmp-equal and kept as a duplicate of scale 1; the third scale is 0.5 (letters a13/b13 and a10/b10).
+- The slot positions equal vanilla at each scale (the hotbar frames are compared per call with the B line of the vanilla batch, whose matrix is the scale).
+
+### Probe runs (letters; each pair cmp-equal on `rec.jsonl` and `rec.jsonl.batch`)
+
+- Scale 1.0, all 18 states: letters `a8`/`b8` (`hotbar1`, `hotbar2`, `hotbar3`, `hotbarsel0`..`hotbarsel9`, `hotbarover`, `hotbarlock`, `hotbarlockoff`, `hotbarlockhover`, `hotbarscale`); the lock and scale states were rerun as `a11`/`b11` after the sampler fix (the probe's own batches now use Point/Clamp, and the test takes each section's sampler from vanilla's `B` line).
+- Scale 0.75: `a9`/`b9` (`hotbarsel2`, `hotbarover`, `hotbarlock`, `hotbarlockhover`, `hotbarscale`), and `a12`/`b12` (`hotbarlock`, `hotbarlockhover`, `hotbarscale`, after the sampler fix).
+- Scale 0.5: `a10`/`b10` (the same five), and `a13`/`b13` (`hotbarlock`, `hotbarlockhover`, `hotbarscale`, after the sampler fix).
+- Earlier letters, kept and not used for the data: `a4`/`b4` (the 18 states, before the `uiScale` line and the mouse fix; `hotbarsel2-a4` was made before the `uiScale` line existed, so the runner refused to overwrite it and the data are not from it), `a5`/`b5`, `a6`/`b6` (scale 1 duplicate), `a7`/`b7` (scale 0.5). All of them cmp-equal in their pairs.
+
+### Checks (per call; the line format of `tests/common`)
+
+- Name text: `X MouseText` lines equal in every state, including the overflow of the name (`Reinforced Fishing Pole`, `Dangerous Copper Shortsword`, `Iron Broadsword`).
+- Slot draws: equal to vanilla in 103 to 115 calls per frame (the 8d1a1 checks, now inside the layer).
+- Overlay: `hotbarover` (context 36, 110 calls) equal; the hotkey digit and the count (host rule, `hotbarCount` -1 for the sword) equal.
+- Scale animation: `hotbarscale`, nine frames (`frame 0` the main loop's, eight extra), 927 calls per scale, equal in every frame with the state carried (the selected slot 2 grows, slot 7 grows after frame 5 while slot 2 shrinks).
+- Lock: `hotbarlock` (locked, texture `Lock_0`), `hotbarlockoff` (`Lock_1`), `hotbarlockhover` (the highlight draw with `OurFavoriteColor` at u100; at 0.75 and 0.5 the same mouse does not reach the icon in vanilla either, and the port agrees).
+- Vanilla noise: two runs per letter cmp-equal (above).
+
+### Gates (final tree: HEAD `ba3bb12` plus this section; logs in `reports/tmp-8/8d1a2-*`)
+
+Verbatim lines (commands as the brief gives them):
+- cargo tests (`TRS_REQUIRE_GPU=1 TRS_SHADER_ASM=... TRS_TILE_ASM=... TRS_LANG_PROBE=... TRS_LANG_DATA=... cargo test --release -q --no-fail-fast --workspace`, log `reports/tmp-8/8d1a2-cargo-test.log`, exit 0): `test result lines=48 passed=2150 failed=0`.
+- `cargo build --release -p terraria_rs`: exit 0 (`reports/tmp-8/8d1a2-build-rs.log`).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`.
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`.
+- `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- Oracle (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8/8d1a2-oracle 600`, log `reports/run-server-688925.log`, `[run-config]` line present): `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=293/293 world=114/114 trailRow=13/13 trailPoint=13/13 player=2031/2031 item=268/268 items=190/190 version=44`; `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, item tables 718, item rows 136420 (non-empty 0), hotbar counts shown 0, mismatches 0`.
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh 8d1a2-npc`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh 8d1a2-proj`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Player drawset (`player_drawset_check -- reports/tmp-7c/probe-player/player-sweep-<pair>.log reports/tmp-8/8d1a2-drawset-<pair>.json reports/tmp-7c/probe-player/player-record-<pair>.jsonl`): `states=1388 pass=1388 fail=0` (7e8s4a) and `states=1652 pass=1652 fail=0` (7g3j5a); body `pass=1367 fail=0 not_comparable=18 no_record=3` and `pass=1611 fail=0 not_comparable=36 no_record=5`; head `1388/1388` and `1652/1652`.
+- BG draw (`reports/tmp-7c/bin/bg-draw-check.sh p21`): `draw PASS 360 / 360 in scope`; port (`bg_sweep_check -- reports/tmp-7c/probe-bg/bg-draw-sweep-p21.log --port reports/tmp-7c/l4-port-p21.json`): `surface draw PASS 600 / 600 in scope; skipped 0 states`. (The port check re-wrote `reports/tmp-7c/l4-port-p21.json` with the same tool; not checked byte for byte against the old file.)
+- Flag-off world snapshot (`world_snapshot ... 2145,274 960x540 1 12:00`, `reports/tmp-8/8d1a2-ws.png`): `cmp` EQUAL with `reports/tmp-7c/ws/base.png`.
+- 8a regression (`tools/ui-inworld-run.sh 8d1a2 <state>` vs `reports/tmp-8/ui-<state>-r2`, r2 kept): hud (81 lines), chat (92), npcchat (88), inventory (240), chest (240), crafting (240): `rec.jsonl` and `rec.jsonl.batch` EQUAL.
+- Not run: window, on-screen and play tests (`tools/run-playtest.sh`).
+
+### Commits (local, not pushed)
+
+- `da2454b`: decision 28 (`Main.gFade` client-kept) and its VALIDATION_RULES.md row, written first.
+- `ba3bb12`: the hotbar layer and the lock icon draw (`trs_ui/src/inworld.rs`, the section "8d1a2"), the probe states and fixtures (`csharp/spike/headless/DrawRecordProbe.cs`), `tools/ui-hotbar-check.py`, `rust/crates/trs_ui/tests/hotbar_layer.rs`, and the 84 data files `rust/crates/trs_ui/tests/data/hb_*`.
+- The commit of this section (plan 70 only).
+
+### Handoff (to 8d1b1; 8d1a2 lock click STOPPED on decision I; 8d1b1 NOT started)
+
+- The layer and the lock icon draw are ready; the inventory driver (8d1b1) calls `draw_hotbar_lock_icon` with `pivot` and `push_side_tools_up` from the inventory layout (Main.cs 41933), and the lock's hover writes go to the same outputs.
+- The user decides: decision I (the toggle's input bit), `controlTorch` and `channel` (snapshot or client), `blockMouse` and `IgnoreMouseInterface` (client). Until decision I is answered, `clicked` is recorded and not applied.
+- Layer 31's driver is the 8e1 driver (no live in-world driver exists yet).
+- 8d1b1 is not started here.
