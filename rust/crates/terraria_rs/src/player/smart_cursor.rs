@@ -1380,11 +1380,459 @@ impl<'a> Look<'a> {
 const FORCE_SLICE: u8 = 2;
 
 /// The sub-slices ported and green against the battery (the harness runs the states up to it by default).
-pub const IMPLEMENTED_SLICE: u8 = 2;
+pub const IMPLEMENTED_SLICE: u8 = 3;
 
 /// `WorldGen.InWorld(x, y, fluff)`.
 fn in_world(inp: &SmartCursorIn, x: i32, y: i32, fluff: i32) -> bool {
     !(x < fluff || x >= inp.max_tiles_x - fluff || y < fluff || y >= inp.max_tiles_y - fluff)
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// C-L3: the placement steps (walls, torches, lawn mower, blocks, wires, wrenches, actuators).
+
+const WIRE_RED: i32 = 1;
+const WIRE_GREEN: i32 = 2;
+const WIRE_BLUE: i32 = 4;
+const WIRE_YELLOW: i32 = 8;
+const WIRE_CUTTER: i32 = 32;
+
+/// `ItemID.Count`.
+const ITEM_COUNT: i32 = 6196;
+
+/// `AllowNormalBlockPlacementBehaviourForItemType`.
+fn allow_normal_block_placement_behaviour_for_item_type(item_type: i32) -> bool {
+    if item_type < 0 || item_type >= ITEM_COUNT {
+        return false;
+    }
+    if item_type == 213 || item_type == 5295 || crate::item::id_sets::GRASS_SEEDS.get(item_type) != 0 || crate::item::id_sets::MOSS.get(item_type) != 0 {
+        return false;
+    }
+    true
+}
+
+/// `WorldGen.IsOpenDoorAnchorFrame(x, y)`.
+fn is_open_door_anchor_frame(t: &T) -> bool {
+    if !t.active() || t.ty != 11 {
+        return false;
+    }
+    let num = t.fx % 72;
+    if num >= 18 {
+        return num >= 54;
+    }
+    true
+}
+
+impl<'a> Look<'a> {
+    fn step_walls(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 3 {
+            return Ok(());
+        }
+        let inp = self.inp;
+        let width = inp.width;
+        let height = inp.height;
+        if self.info.item.create_wall <= 0 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        let position = self.info.position;
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j)?;
+                if tile.wall == 0 && (!tile.active() || !self.solid(tile.ty) || self.solid_top(tile.ty)) && self.can_hit_not_door_stand(position, width, height, Vec2::new(i as f32 * 16.0, j as f32 * 16.0))? {
+                    let mut flag = false;
+                    for (a, b) in [(i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1)] {
+                        let n = self.t(a, b)?;
+                        if n.active() || n.wall > 0 {
+                            flag = true;
+                        }
+                    }
+                    if is_open_door_anchor_frame(&self.t(i, j)?) {
+                        flag = false;
+                    }
+                    if flag {
+                        self.targets.push(Point::new(i, j));
+                    }
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    /// `Collision.CanHitWithCheck(position, width, height, p2, 16, 16, DelegateMethods.NotDoorStand)`.
+    fn can_hit_not_door_stand(&self, position: Vec2, width: i32, height: i32, p2: Vec2) -> R<bool> {
+        let grid = self.grid;
+        let check = |x: i32, y: i32| -> Option<bool> {
+            // `Main.tile[x, y] != null && active && type == 11`: frameX >= 18 && frameX < 54 stands in a door.
+            let r = if x < 0 || y < 0 || x as usize >= grid.width || y as usize >= grid.height {
+                return None;
+            } else {
+                grid.records[x as usize * grid.height + y as usize]
+            };
+            if r.present != 0 && r.s_header & 0x20 != 0 && r.tile_type == 11 {
+                let fx = r.frame_x as i32;
+                return Some(fx >= 18 && fx < 54);
+            }
+            Some(true)
+        };
+        tile_grid::can_hit_with_native_check(
+            grid,
+            position.x,
+            position.y,
+            width,
+            height,
+            p2.x,
+            p2.y,
+            16,
+            16,
+            self.inp.max_tiles_x,
+            self.inp.max_tiles_y,
+            &check,
+        )
+        .map_err(|_| ERR_RANGE)
+    }
+
+    fn step_torch(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 3 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        let ty = self.info.item.type_;
+        if ty < 0 || ty >= ITEM_COUNT || crate::item::id_sets::TORCHES.get(ty) == 0 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        let flag = crate::item::id_sets::WATER_TORCHES.get(ty) == 0;
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j)?;
+                if (flag && tile.liquid > 0) || (tile.active() && !set(&ts::BREAKABLE_WHEN_PLACING, tile.ty) && (!set(&ms::TILE_CUT, tile.ty) || tile.ty == 82 || tile.ty == 83)) {
+                    continue;
+                }
+                let mut flag2 = false;
+                'k: for k in i - 8..=i + 8 {
+                    for l in j - 8..=j + 8 {
+                        if let Some(t2) = self.tile(k, l)? {
+                            if set(&ts::TORCHES, t2.ty) {
+                                flag2 = true;
+                                break;
+                            }
+                        }
+                    }
+                    if flag2 {
+                        break 'k;
+                    }
+                }
+                if !flag2 && self.is_valid_spot_for_torch(i, j, &tile)? {
+                    self.targets.push(Point::new(i, j));
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    /// `IsValidSpotForTorch(x, y, tileCache)`.
+    fn is_valid_spot_for_torch(&self, x: i32, y: i32, cache: &T) -> R<bool> {
+        if cache.wall > 0 {
+            return Ok(true);
+        }
+        if set(&ts::TORCHES, cache.ty) {
+            return Ok(false);
+        }
+        let tree = |ty: i32| ty >= 0 && set(&ts::IS_A_TREE_TRUNK, ty);
+        let tile = self.t(x - 1, y)?;
+        if tile.active()
+            && (tile.slope() == 0 || tile.slope() % 2 != 1)
+            && ((self.solid(tile.ty) && !self.no_attach(tile.ty) && !self.solid_top(tile.ty) && !set(&ts::NOT_REALLY_SOLID, tile.ty))
+                || set(&ts::IS_BEAM, tile.ty)
+                || (tree(tile.ty) && tree(self.t(x - 1, y - 1)?.ty) && tree(self.t(x - 1, y + 1)?.ty)))
+        {
+            return Ok(true);
+        }
+        let tile2 = self.t(x + 1, y)?;
+        if tile2.active()
+            && (tile2.slope() == 0 || tile2.slope() % 2 != 0)
+            && ((self.solid(tile2.ty) && !self.no_attach(tile2.ty) && !self.solid_top(tile2.ty) && !set(&ts::NOT_REALLY_SOLID, tile2.ty))
+                || set(&ts::IS_BEAM, tile2.ty)
+                || (tree(tile2.ty) && tree(self.t(x + 1, y - 1)?.ty) && tree(self.t(x + 1, y + 1)?.ty)))
+        {
+            return Ok(true);
+        }
+        let tile3 = self.t(x, y + 1)?;
+        if tile3.active()
+            && tile3.slope() == 0
+            && !tile3.half()
+            && ((self.solid(tile3.ty) && !self.solid_top(tile3.ty)) || set(&ts::PLATFORMS, tile3.ty))
+            && !set(&ts::NOT_REALLY_SOLID, tile3.ty)
+        {
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    fn step_lawn_mower(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 3 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        if self.info.item.type_ != 4049 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j)?;
+                if tile.active() && (tile.ty == 2 || tile.ty == 109) {
+                    self.targets.push(Point::new(i, j));
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    /// `Step_BlocksFilling`: its first test returns when `SmartBlocksEnabled` is off, and its second condition starts with
+    /// `SmartBlocksEnabled ||`, so it returns when the setting is on: the step never does anything.
+    fn step_blocks_filling(&mut self, _fx: &mut i32, _fy: &mut i32) -> R<()> {
+        Ok(())
+    }
+
+    fn step_blocks_lines(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 3 {
+            return Ok(());
+        }
+        let item = self.info.item;
+        let ty = item.type_;
+        if ty < 0
+            || ty >= ITEM_COUNT
+            || !self.inp.smart_blocks_enabled
+            || item.create_tile <= -1
+            || !allow_normal_block_placement_behaviour_for_item_type(ty)
+            || !self.solid(item.create_tile)
+            || self.solid_top(item.create_tile)
+            || set(&ms::TILE_FRAME_IMPORTANT, item.create_tile)
+            || *fx != -1
+            || *fy != -1
+        {
+            return Ok(());
+        }
+        self.targets.clear();
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        let (stx, sty) = (self.info.screen_target_x, self.info.screen_target_y);
+        let mut flag = false;
+        if self.t(stx, sty)?.active() {
+            flag = true;
+        }
+        if !in_tile_bounds(stx, sty, rsx, rsy, rex, rey) {
+            flag = true;
+        }
+        if !flag {
+            for i in rsx..=rex {
+                for j in rsy..=rey {
+                    let tile = self.t(i, j)?;
+                    if !tile.active() || set(&ms::TILE_CUT, tile.ty) || set(&ts::BREAKABLE_WHEN_PLACING, tile.ty) {
+                        let mut flag2 = false;
+                        for (a, b) in [(i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1)] {
+                            let n = self.t(a, b)?;
+                            if n.active() && self.solid(n.ty) && !self.solid_top(n.ty) {
+                                flag2 = true;
+                            }
+                        }
+                        if flag2 {
+                            self.targets.push(Point::new(i, j));
+                        }
+                    }
+                }
+            }
+        }
+        let empty = |s: &Self, p: Point| s.empty_tile(p.x, p.y, false);
+        self.finish_nearest(fx, fy, &empty, true)
+    }
+
+    fn step_actuators(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 3 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        if self.info.item.type_ != 849 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j)?;
+                if (tile.wire() || tile.wire2() || tile.wire3() || tile.wire4()) && !tile.actuator() && tile.active() {
+                    self.targets.push(Point::new(i, j));
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    fn step_wire_cutter(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 3 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        if self.info.item.type_ != 510 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j)?;
+                if tile.wire() || tile.wire2() || tile.wire3() || tile.wire4() || tile.actuator() {
+                    self.targets.push(Point::new(i, j));
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    fn step_actuation_rod(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 3 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        let lock = self.inp.actuation_rod_lock;
+        let setting = self.inp.actuation_rod_lock_setting;
+        if self.info.item.type_ != 3620 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j)?;
+                if tile.active() && tile.actuator() && (!lock || setting == tile.inactive()) {
+                    self.targets.push(Point::new(i, j));
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    /// The wire of colour bit `which` (`wire()`, `wire2()` .. `wire4()` for red, blue, green, yellow) on a tile.
+    fn wire_of(t: &T, which: i32) -> bool {
+        match which {
+            WIRE_RED => t.wire(),
+            WIRE_BLUE => t.wire2(),
+            WIRE_GREEN => t.wire3(),
+            _ => t.wire4(),
+        }
+    }
+
+    /// The four neighbours without the wire `which`, in the order left, right, up, down.
+    fn push_wireless_neighbours(&mut self, i: i32, j: i32, which: i32) -> R<()> {
+        for (a, b) in [(i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1)] {
+            if !Self::wire_of(&self.t(a, b)?, which) {
+                self.targets.push(Point::new(a, b));
+            }
+        }
+        Ok(())
+    }
+
+    fn step_colored_wrenches(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 3 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        let ty = self.info.item.type_;
+        if (ty != 509 && ty != 850 && ty != 851 && ty != 3612) || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        // 1 red, 2 blue, 3 green, 4 yellow (the item's colour, not the wire bit values).
+        let num = match ty {
+            509 => 1,
+            850 => 2,
+            851 => 3,
+            _ => 4,
+        };
+        let which = |n: i32| match n {
+            1 => WIRE_RED,
+            2 => WIRE_BLUE,
+            3 => WIRE_GREEN,
+            _ => WIRE_YELLOW,
+        };
+        let target = self.t(self.info.screen_target_x, self.info.screen_target_y)?;
+        let flag = Self::wire_of(&target, which(num));
+        if !flag {
+            for i in rsx..=rex {
+                for j in rsy..=rey {
+                    let tile = self.t(i, j)?;
+                    if !Self::wire_of(&tile, which(num)) {
+                        continue;
+                    }
+                    self.push_wireless_neighbours(i, j, which(num))?;
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    fn step_multicolor_wrench(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 3 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        if self.info.item.type_ != 3625 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        let tool_mode_setting = self.inp.wires_tool_mode;
+        let mut tool_mode = tool_mode_setting;
+        let mut multi = 0;
+        let target = self.t(self.info.screen_target_x, self.info.screen_target_y)?;
+        if target.wire() {
+            multi |= WIRE_RED;
+        }
+        if target.wire2() {
+            multi |= WIRE_BLUE;
+        }
+        if target.wire3() {
+            multi |= WIRE_GREEN;
+        }
+        if target.wire4() {
+            multi |= WIRE_YELLOW;
+        }
+        tool_mode &= !WIRE_CUTTER;
+        let flag = tool_mode == multi;
+        let tool_mode = tool_mode_setting;
+        if !flag {
+            let flag2 = tool_mode & WIRE_RED != 0;
+            let flag3 = tool_mode & WIRE_BLUE != 0;
+            let flag4 = tool_mode & WIRE_GREEN != 0;
+            let flag5 = tool_mode & WIRE_YELLOW != 0;
+            let flag6 = tool_mode & WIRE_CUTTER != 0;
+            for i in rsx..=rex {
+                for j in rsy..=rey {
+                    let tile = self.t(i, j)?;
+                    if flag6 {
+                        if (tile.wire() & flag2) || (tile.wire2() & flag3) || (tile.wire3() & flag4) || (tile.wire4() & flag5) {
+                            self.targets.push(Point::new(i, j));
+                        }
+                    } else {
+                        if !(tile.wire() & flag2) && !(tile.wire2() & flag3) && !(tile.wire3() & flag4) && !(tile.wire4() & flag5) {
+                            continue;
+                        }
+                        if flag2 {
+                            self.push_wireless_neighbours(i, j, WIRE_RED)?;
+                        }
+                        if flag3 {
+                            self.push_wireless_neighbours(i, j, WIRE_BLUE)?;
+                        }
+                        if flag4 {
+                            self.push_wireless_neighbours(i, j, WIRE_GREEN)?;
+                        }
+                        if flag5 {
+                            self.push_wireless_neighbours(i, j, WIRE_YELLOW)?;
+                        }
+                    }
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1392,29 +1840,19 @@ fn in_world(inp: &SmartCursorIn, x: i32, y: i32, fluff: i32) -> bool {
 
 #[allow(unused_variables)]
 impl<'a> Look<'a> {
-    fn step_colored_wrenches(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_multicolor_wrench(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_actuation_rod(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_wire_cutter(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_platforms(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_minecart_tracks(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_walls(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_pumpkin_seeds(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_grass_seeds(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_moss(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_pigronata(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_boulders(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_torch(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_lawn_mower(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_blocks_filling(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_blocks_lines(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_paint_roller(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_paint_brush(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_paint_scrapper(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_acorns(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_gem_corns(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_empty_buckets(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_actuators(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_alchemy_seeds(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_planter_box(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
     fn step_clay_pots(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
