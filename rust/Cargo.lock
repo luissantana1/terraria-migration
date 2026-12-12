@@ -464,6 +464,7 @@ dependencies = [
  "trs_present",
  "trs_render",
  "trs_render_vk",
+ "trs_ui",
  "trs_world",
 ]
 
