@@ -1380,7 +1380,7 @@ impl<'a> Look<'a> {
 const FORCE_SLICE: u8 = 2;
 
 /// The sub-slices ported and green against the battery (the harness runs the states up to it by default).
-pub const IMPLEMENTED_SLICE: u8 = 4;
+pub const IMPLEMENTED_SLICE: u8 = 6;
 
 /// `WorldGen.InWorld(x, y, fluff)`.
 fn in_world(inp: &SmartCursorIn, x: i32, y: i32, fluff: i32) -> bool {
@@ -2602,12 +2602,129 @@ impl<'a> Look<'a> {
     }
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------------
+// C-L5: platforms and the continuity lock (SmartCursorHelper.cs 1333-1462).
+
+impl<'a> Look<'a> {
+    fn is_platform(&self, x: i32, y: i32) -> R<bool> {
+        let t = self.t(x, y)?;
+        Ok(t.active() && set(&ts::PLATFORMS, t.ty))
+    }
+
+    /// `AllowedForContinuity(x, y, skipsAllowed)`.
+    fn allowed_for_continuity(&self, x: i32, y: i32, skips_allowed: i32) -> bool {
+        let Some(mut value) = self.st.locked_continuity_coords else {
+            return true;
+        };
+        if x == value.x && y == value.y {
+            return true;
+        }
+        let Some(dir) = self.st.locked_desired_direction else {
+            return false;
+        };
+        for _ in 0..skips_allowed {
+            value.x += dir.x;
+            value.y += dir.y;
+            if x == value.x && y == value.y {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// `GetDesiredDirectionFrom(offset)`.
+    fn get_desired_direction_from(&self, offset: Vec2) -> Point {
+        if let Some(d) = self.st.locked_desired_direction {
+            return d;
+        }
+        let two_pi = std::f32::consts::PI * 2.0;
+        let mut num = (offset.y as f64).atan2(offset.x as f64) as f32;
+        if num < 0.0 {
+            num += two_pi;
+        }
+        let num2 = std::f32::consts::PI / 4.0;
+        // `(num + num2 / 2f) % (MathF.PI * 2f) / num2`, cast to int, back to float.
+        let r = ((num + num2 / 2.0) % two_pi) / num2;
+        let ang = (r as i32) as f32 * num2;
+        let v = Vec2::new((ang as f64).cos() as f32 * 1.5, (ang as f64).sin() as f32 * 1.5);
+        Point::new(v.x as i32, v.y as i32)
+    }
+
+    fn step_platforms(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 5 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        let ct = self.info.item.create_tile;
+        if ct < 0 || !set(&ts::PLATFORMS, ct) || *fx != -1 || *fy != -1 || self.is_platform(self.info.screen_target_x, self.info.screen_target_y)? {
+            return Ok(());
+        }
+        self.targets.clear();
+        self.points.clear();
+        let mouse = self.info.mouse;
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let d = self.get_desired_direction_from(mouse.sub(tile_center(Point::new(i, j))));
+                let mut flag = !self.is_platform(i, j)?;
+                if flag && d.y == 0 && self.t(i, j)?.active() && !self.solid_tile_at(i, j)? && (self.is_platform(i - 1, j)? || self.is_platform(i + 1, j)?) {
+                    flag = false;
+                }
+                if flag {
+                    continue;
+                }
+                let num = if d.x == d.y {
+                    2
+                } else if d.x == -d.y {
+                    1
+                } else {
+                    0
+                };
+                if (num == 0 || self.t(i, j)?.slope() != num) && (d.x != 0 || (!self.is_platform(i - 1, j + d.y)? && !self.is_platform(i + 1, j + d.y)?)) {
+                    let tile = self.t(i + d.x, j + d.y)?;
+                    if (!tile.active() || set(&ms::TILE_CUT, tile.ty)) && self.allowed_for_continuity(i + d.x, j + d.y, 2) {
+                        self.targets.push(Point::new(i + d.x, j + d.y));
+                        self.points.push(Point::new(d.x, d.y));
+                    }
+                }
+            }
+        }
+        if !self.targets.is_empty() {
+            let mut num2 = -1f32;
+            let mut num3 = -1f32;
+            let mut point = self.targets[0];
+            let mut point2 = self.points[0];
+            for k in 0..self.targets.len() {
+                let point3 = self.targets[k];
+                let point4 = self.points[k];
+                let value = mouse.sub(tile_center(point3));
+                let num4 = value.length();
+                let num5 = value.dot(Vec2::new(point4.x as f32, point4.y as f32));
+                if num2 == -1.0 || num4 < num2 || (num4 == num2 && num5 > num3) {
+                    num2 = num4;
+                    num3 = num5;
+                    point = point3;
+                    point2 = point4;
+                }
+            }
+            if in_tile_bounds(point.x, point.y, rsx, rsy, rex, rey) {
+                *fx = point.x;
+                *fy = point.y;
+                self.st.locked_desired_direction = Some(Point::new(point2.x, point2.y));
+                self.st.locked_continuity_coords = Some(Point::new(*fx, *fy));
+            }
+        }
+        self.targets.clear();
+        self.points.clear();
+        Ok(())
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Steps of the later sub-slices (stubs until their slice lands).
 
 #[allow(unused_variables)]
 impl<'a> Look<'a> {
-    fn step_platforms(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
