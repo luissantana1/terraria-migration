@@ -16,8 +16,8 @@ use trs_ui::draw::Assets;
 use trs_render::ui::UiError;
 use trs_ui::draw::DrawInput;
 use trs_ui::inworld::{
-    fancy_ui_layer, laser_ruler, ruler, sign_bubble, tile_grid, wire_selection, FancyUiHost, PlayerView, Screen, WiresInput, WiresRadial,
-    WiresSettings,
+    entity_markers, fancy_ui_layer, laser_ruler, ruler, sign_bubble, smart_cursor_targets, tile_grid, wire_selection, FancyUiHost, NpcMark,
+    PlayerView, Screen, SmartCursorInput, WiresInput, WiresRadial, WiresSettings,
 };
 use trs_ui::tree::ElementTree;
 use trs_ui::user_interface::{FrameInput, UserInterface};
@@ -30,6 +30,9 @@ fn assets() -> Assets {
     a.add("Images/Extra_68", 18, 36);
     a.add("Images/UI/Radial", 112, 112);
     a.add("Images/Chat2", 32, 28);
+    a.add("Images/Extra_199", 16, 72);
+    a.add("Images/MagicPixel", 1, 1000); // the vanilla record gives the texture as 1 x 1000 (the source rectangle is 1 x 1)
+    a.add("Images/UI/SmartCursorArrow", 144, 18);
     a
 }
 
@@ -418,4 +421,65 @@ fn fancy_ui_layer_is_off_without_the_fancy_ui() {
     let r = fancy_ui_layer(&mut b, &mut ui, DrawInput::default(), &mut Closed(Host { calls: vec![] }), begin).unwrap();
     b.end().unwrap();
     assert!(r, "not in the fancy UI: the layers go on (the state is still drawn, as vanilla does)");
+}
+
+/// Layers 1_2 (Entity Markers) and 2 (Smart Cursor Targets) on the fixture of `UI_STATE=smartcursor` (run `reports/tmp-8/ui-smartcursor-e`,
+/// equal to `-f`): a Blue Slime (NPC 7) at (6060, 4480) is the minion target, a summon is held, the smart cursor is on tile
+/// (376, 281) with the locked direction (0, -1); the lighting is the no-lights stub's black (0, 0, 0, 255) and the tile above is air.
+#[test]
+fn smart_cursor_and_entity_markers_equal_vanilla_per_call() {
+    let a = assets();
+    let (s, p) = (screen(), player());
+    let mut lines: Vec<String> = Vec::new();
+    let mut pending: Vec<String> = Vec::new();
+
+    let mut npcs = vec![NpcMark { active: false, position: [0.0, 0.0], width: 0, height: 0 }; 8];
+    npcs[7] = NpcMark { active: true, position: [6060.0, 4480.0], width: 24, height: 18 };
+    let b = layer_batch(SpriteSampler::Point, |b| {
+        entity_markers(b, &a, &s, &p, true, &npcs, 7, 0.0).unwrap();
+    });
+    draw_lines(&b, &a, "DrawInterface_1_2_DrawEntityMarkersInWorld", &mut lines, &mut pending);
+
+    let sc = SmartCursorInput {
+        showing: true,
+        x: 376,
+        y: 281,
+        locked: Some([0, -1]),
+        lighting: [0, 0, 0, 255],
+        locked_tile_active: false,
+        locked_tile_replaceable: false,
+    };
+    let b = layer_batch(SpriteSampler::Point, |b| {
+        smart_cursor_targets(b, &a, &s, &p, &sc, 0.0).unwrap();
+    });
+    draw_lines(&b, &a, "DrawInterface_2_SmartCursorTargets", &mut lines, &mut pending);
+
+    let expected: Vec<&str> = include_str!("data/inworld_smartcursor_vanilla.txt").lines().collect();
+    let got: Vec<&str> = lines.iter().map(|s| s.as_str()).collect();
+    assert_eq!(got.len(), expected.len(), "line count");
+    for (i, (g, e)) in got.iter().zip(expected.iter()).enumerate() {
+        assert_eq!(g, e, "line {}", i + 1);
+    }
+}
+
+#[test]
+fn smart_cursor_and_markers_draw_nothing_when_hidden_dead_or_not_summoning() {
+    let a = assets();
+    let (s, mut p) = (screen(), player());
+    let npcs = vec![NpcMark { active: true, position: [6060.0, 4480.0], width: 24, height: 18 }; 8];
+    let sc = SmartCursorInput { showing: true, x: 376, y: 281, locked: Some([0, -1]), lighting: [0, 0, 0, 255], locked_tile_active: false, locked_tile_replaceable: false };
+    let mut b = UiBatch::new();
+    b.begin(Blend::Alpha, SpriteSampler::Point, Some(Affine2::scale(1.0))).unwrap();
+    smart_cursor_targets(&mut b, &a, &s, &p, &SmartCursorInput { showing: false, ..sc }, 0.0).unwrap();
+    assert!(b.calls().is_empty(), "the cursor is hidden");
+    entity_markers(&mut b, &a, &s, &p, false, &npcs, 7, 0.0).unwrap();
+    assert!(b.calls().is_empty(), "no summon held");
+    p.dead = true;
+    smart_cursor_targets(&mut b, &a, &s, &p, &sc, 0.0).unwrap();
+    entity_markers(&mut b, &a, &s, &p, true, &npcs, 7, 0.0).unwrap();
+    assert!(b.calls().is_empty(), "dead: nothing");
+    p.dead = false;
+    // A blocked target (active, not replaceable) gets no arrow: only the 8 squares are drawn.
+    smart_cursor_targets(&mut b, &a, &s, &p, &SmartCursorInput { locked_tile_active: true, ..sc }, 0.0).unwrap();
+    assert_eq!(b.calls().len(), 8, "squares only");
 }

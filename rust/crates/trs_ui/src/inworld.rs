@@ -923,3 +923,137 @@ mod tests {
         assert!(max_q);
     }
 }
+
+/// One NPC slot as layer 1_2 reads it (`npc[i]`): `active`, `position` (top-left, world pixels), `width` and `height`
+/// (`Hitbox` is `(int)position`, the size; `Center` is the position plus half the size).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NpcMark {
+    pub active: bool,
+    pub position: [f32; 2],
+    pub width: i32,
+    pub height: i32,
+}
+
+/// `Main.DrawInterface_1_2_DrawEntityMarkersInWorld` (plan 70, 8c1 part 3): one `Extra[199]` marker on each NPC that is on
+/// screen and is the local player's `MinionAttackTargetNPC` (`minion_target`, a slot index, -1 for none), when the local player
+/// is alive and holds a summon item (`held_summon`, `HeldItem.summon`). The frame is `(int)(GlobalTimeWrappedHourly * 10) % 4`
+/// of the 1 x 4 strip, drawn at 0.7 white with the alpha halved. `time_hourly` is `Main.GlobalTimeWrappedHourly`.
+pub fn entity_markers(
+    batch: &mut UiBatch,
+    assets: &Assets,
+    s: &Screen,
+    p: &PlayerView,
+    held_summon: bool,
+    npcs: &[NpcMark],
+    minion_target: i32,
+    time_hourly: f32,
+) -> Result<(), UiError> {
+    if p.dead || !held_summon {
+        return Ok(());
+    }
+    let tex = assets.get("Images/Extra_199");
+    // `new Rectangle((int)screenPosition.X, (int)screenPosition.Y, screenWidth, screenHeight)` and `Rectangle.Intersects`.
+    let (vx, vy, vw, vh) = (s.position[0] as i32, s.position[1] as i32, s.width, s.height);
+    for (i, n) in npcs.iter().enumerate() {
+        if !n.active {
+            continue;
+        }
+        let (hx, hy) = (n.position[0] as i32, n.position[1] as i32);
+        if !(hx < vx + vw && hx + n.width > vx && hy < vy + vh && hy + n.height > vy) {
+            continue;
+        }
+        let center = [n.position[0] + n.width as f32 / 2.0, n.position[1] + n.height as f32 / 2.0];
+        let mut v = [center[0] - s.position[0], center[1] - s.position[1]];
+        if s.grav_dir == -1.0 {
+            v[1] = s.height as f32 - v[1];
+        }
+        if i as i32 == minion_target {
+            let frame_y = ((time_hourly * 10.0) as i32) % 4;
+            // `Texture2D.Frame(1, 4, 0, frameY, 0, -2)`: the strip's width, a quarter of its height less 2.
+            let fw = tex.size[0] as i32;
+            let fh = tex.size[1] as i32 / 4;
+            let src = [0, frame_y * tex.size[1] as i32 / 4, fw, fh - 2];
+            let origin = [src[2] as f32 / 2.0, src[3] as f32 / 2.0];
+            let c = color_mul([255, 255, 255, 255], 0.7);
+            let c = [c[0], c[1], c[2], c[3] / 2];
+            batch.draw(tex.id, tex.size, Some(src), Dst::Pos(v), c, 0.0, origin, [1.0, 1.0], 0, 0.0)?;
+        }
+    }
+    Ok(())
+}
+
+/// `SmartCursorHelper.LockedDesiredDirection`'s table: `Main.SmartCursorDirectionLocks` (Main.cs 68212), in vanilla's order.
+pub const SMART_CURSOR_DIRECTION_LOCKS: [[i32; 2]; 8] = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+
+/// The smart cursor's values as layer 2 reads them (plan 70, 8c1 part 3). `showing`, `x`, `y` and `locked` are the v39
+/// snapshot's `SmartCursorShowing`, `SmartCursorX`/`Y` and `LockedDesiredDirection`. The lighting colour and the tile at the
+/// locked target are client-side reads the port takes as inputs (`Lighting.GetColor` and `PlaceThing_IsReplaceableBlock`,
+/// the same gap as layer 14); their values come from the vanilla fixture.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SmartCursorInput {
+    pub showing: bool,
+    pub x: i32,
+    pub y: i32,
+    pub locked: Option<[i32; 2]>,
+    /// `Lighting.GetColor(SmartCursorX, SmartCursorY) * 1f`, as RGBA bytes.
+    pub lighting: [u8; 4],
+    /// `Main.tile[X + dx, Y + dy].active()` for the locked direction.
+    pub locked_tile_active: bool,
+    /// `LocalPlayer.PlaceThing_IsReplaceableBlock(tile)` for that tile.
+    pub locked_tile_replaceable: bool,
+}
+
+/// `Main.buffColor(newColor, R, G, B, A)`: each channel is `(byte)((float)(int)channel * factor)`.
+fn buff_color(c: [u8; 4], r: f32, g: f32, b: f32, a: f32) -> [u8; 4] {
+    let m = |v: u8, f: f32| (v as f32 * f) as u8;
+    [m(c[0], r), m(c[1], g), m(c[2], b), m(c[3], a)]
+}
+
+/// `Main.DrawInterface_2_SmartCursorTargets` -> `DrawSmartCursor` (Main.cs 47617, plan 70, 8c1 part 3): the eight 1-pixel
+/// squares of the target (8 px each: the dim square, then the bright edges), and the arrow of the locked direction when the
+/// target is free (`num2 >= 0 && !active`) or replaceable. Not drawn while the cursor is hidden or the player is dead.
+pub fn smart_cursor_targets(batch: &mut UiBatch, assets: &Assets, s: &Screen, p: &PlayerView, sc: &SmartCursorInput, time_hourly: f32) -> Result<(), UiError> {
+    if !sc.showing || p.dead {
+        return Ok(());
+    }
+    let mut v = [sc.x as f32 * 16.0 - s.position[0], sc.y as f32 * 16.0 - s.position[1]];
+    if s.grav_dir == -1.0 {
+        v[1] = s.height as f32 - v[1] - 16.0;
+    }
+    let mp = assets.get("Images/MagicPixel");
+    let src = Some([0, 0, 1, 1]);
+    // The four dim squares: r 1, g 0.9, b 0.1, a 1, then the factor 0.6 (num).
+    let dim = color_mul(buff_color(sc.lighting, 1.0, 0.9, 0.1, 1.0), 0.6);
+    for off in [[0.0, 0.0], [8.0, 0.0], [0.0, 8.0], [8.0, 8.0]] {
+        batch.draw(mp.id, mp.size, src, Dst::Pos([v[0] + off[0], v[1] + off[1]]), dim, 0.0, [0.0, 0.0], [8.0, 8.0], 0, 0.0)?;
+    }
+    // The four bright edges: b 0.3, g 0.95, a 1 and factor 1.
+    let bright = buff_color(sc.lighting, 1.0, 0.95, 0.3, 1.0);
+    let edges: [([f32; 2], [f32; 2]); 4] = [
+        ([-2.0, 0.0], [2.0, 16.0]),
+        ([16.0, 0.0], [2.0, 16.0]),
+        ([0.0, -2.0], [16.0, 2.0]),
+        ([0.0, 16.0], [16.0, 2.0]),
+    ];
+    for (off, scale) in edges {
+        batch.draw(mp.id, mp.size, src, Dst::Pos([v[0] + off[0], v[1] + off[1]]), bright, 0.0, [0.0, 0.0], scale, 0, 0.0)?;
+    }
+    // The arrow: `SmartCursorArrow` frame num2 of 8, white, where the target is free or replaceable.
+    if let Some([dx, dy]) = sc.locked {
+        let num2 = SMART_CURSOR_DIRECTION_LOCKS.iter().position(|d| *d == [dx, dy]).map_or(-1, |i| i as i32);
+        if (num2 >= 0 && !sc.locked_tile_active) || sc.locked_tile_replaceable {
+            let arrow = assets.get("Images/UI/SmartCursorArrow");
+            let frame_w = arrow.size[0] as i32 / 8;
+            let flag = num2 % 2 == 1;
+            // `(float)((double)GlobalTimeWrappedHourly / 0.9 % 1.0)` and `2f - 2f * (float)Math.Sin(num3 * MathF.PI)`.
+            let num3 = ((time_hourly as f64 / 0.9) % 1.0) as f32;
+            let num4 = 2.0f32 - 2.0f32 * ((num3 * std::f32::consts::PI) as f64).sin() as f32;
+            let d = [dx as f32, dy as f32];
+            let k = if flag { 16.0 } else { 20.0 };
+            let pos = [v[0] + d[0] * k + d[0] * num4, v[1] + d[1] * k + d[1] * num4];
+            let src = Some([num2 * frame_w, 0, frame_w, arrow.size[1] as i32]);
+            batch.draw(arrow.id, arrow.size, src, Dst::Pos(pos), [255, 255, 255, 255], 0.0, [0.0, 0.0], [1.0, 1.0], 0, 0.0)?;
+        }
+    }
+    Ok(())
+}

@@ -4711,6 +4711,40 @@ internal sealed class DrawProbeGame : Main
 					Console.WriteLine("[ui-record] fancyui: one UIPanel 100,80 300x200");
 					break;
 				}
+				case "smartcursor":
+				{
+					// Plan 70 (8c1 part 3, v39 inputs; UI_STATE=smartcursor): layers 1_2 (Entity Markers) and 2 (Smart Cursor Targets). A
+					// summon held (SlimeStaff 1309 in slot 0), NPC 7 a Blue Slime at (6060,4480) world pixels on screen and the local
+					// player's MinionAttackTargetNPC = 7; the smart cursor on tile (376,281), the tile right of the player, with
+					// LockedDesiredDirection (0,-1) set through SmartCursorHelper's private field (the lookup is not run here). The
+					// screen is the in-world fixture's: position (5900,4400), mouse (300,200) after the zoom setter. The lighting colour
+					// and the tile above the cursor (the locked target) are printed for the port's inputs.
+					screenPosition = new Microsoft.Xna.Framework.Vector2(5900f, 4400f);
+					mouseX = 300;
+					mouseY = 200;
+					Terraria.GameInput.PlayerInput.CacheZoomableValues();
+					player[0].spectating = -1;
+					player[0].inventory[0].SetDefaults(1309);
+					npc[7].SetDefaults(1);
+					npc[7].position = new Microsoft.Xna.Framework.Vector2(6060f, 4480f);
+					npc[7].active = true;
+					player[0].MinionAttackTargetNPC = 7;
+					SmartCursorShowing = true;
+					SmartCursorX = 376;
+					SmartCursorY = 281;
+					typeof(Terraria.GameContent.SmartCursorHelper).GetField("_lockedDesiredDirection", BindingFlags.NonPublic | BindingFlags.Static)
+						.SetValue(null, (Microsoft.Xna.Framework.Point?)new Microsoft.Xna.Framework.Point(0, -1));
+					// The no-lights stub (as the NPC sweep). It gives black (0,0,0,255) here, so the layer 2 colour is black: the RGB of its
+					// draws is 0 in this fixture and the alpha, rectangles and order are what the check compares.
+					Lighting.Initialize();
+					Microsoft.Xna.Framework.Color lit = Lighting.GetColor(376, 281);
+					Tile above = Main.tile[376, 280];
+					Console.WriteLine("[ui-record] smartcursor lighting=" + lit.R + "," + lit.G + "," + lit.B + "," + lit.A
+						+ " lockedTile active=" + above.active() + " type=" + above.type + " replaceable=" + LocalPlayer.PlaceThing_IsReplaceableBlock(above)
+						+ " npc7 active=" + npc[7].active + " size=" + npc[7].width + "x" + npc[7].height + " center=" + npc[7].Center
+						+ " held summon=" + player[0].HeldItem.summon + " minion=" + player[0].MinionAttackTargetNPC);
+					break;
+				}
 				default: throw new Exception("unknown UI_STATE " + uiState);
 			}
 		}
