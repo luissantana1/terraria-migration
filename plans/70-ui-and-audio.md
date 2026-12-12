@@ -1391,3 +1391,53 @@ vanilla values through the v39 fields.
 - `trs_ui::inworld` holds layers 0, 1_2, 2, 3, 4, 6, 8, 9, 12 (window), 19. `tests/inworld.rs` is the pattern; the probe state `smartcursor`
   is the pattern for a fixture that sets vanilla's values through public fields and reflection.
 - Snapshot version is 39 (`SNAP_VERSION`, `SimHost.SnapVersion`). The next bump needs the user's OK.
+
+## 8c1 part 4 (2026-12-11): snapshot v40, layers 14 and 20
+
+Approved field list: the decision of 2026-12-11 (8c1 part 4) above. Snapshot version is now 40 (`SNAP_VERSION`, `SimHost.SnapVersion`).
+
+### Verdicts
+
+| layer (vanilla name) | verdict | check | note |
+|---|---|---|---|
+| 14 Entity Health Bars | PARTLY | 19 draw lines per call equal at `UI_HB_SETTINGS` 1 and 2 (`tests/inworld.rs`, `tests/data/inworld_healthbars_s{1,2}_vanilla.txt`); mutation (destroyer scale 1.5 to 1.4) fails the test | keyboard path DONE. Named hooks: gamepad lock-on plate (step 9), type 548 countdown (DD2), player bar loop (`netOffset` and `ghost` are not in the snapshot). `destroyerHB` smoothing is client state (decision 17). |
+| 20 MP Player Names | PARTLY | 15 text lines per call equal at `UI_MP_NETMODE=1` (`tests/data/inworld_names_vanilla.txt`, run letters j, k, m, cmp equal); single player draws nothing (vanilla returns at once, run n, 0 draw lines); mutation (distance factor 2 to 1) fails | on-screen and off-screen names, distance text (0.85), life bars for off-screen players. Named hooks: the player head and scrying orb (8g). Not in the snapshot (named gaps): player `ghost`, `spectating`, `netOffset`, `chatOverhead.timeLeft`, `emoteTime`. |
+
+Limits that apply to both layers: `Lighting.Brightness` and `GetColor` are the no-lights stub (0 and black), so the default bar alpha is 0 in the
+fixture. `townNPC` (read only when `ai[0] == 5`) and `expertMode` (read only for type 266) are not in the snapshot; they are named gaps.
+Team colours and `teamNamePlateDistance` are client values.
+
+### Scope change
+
+`DrawHealthBar` was added to the ui-record rewriter's Main draw list (`tools/rewriter/Rewriter.cs`, `UiRecordRewriter`). Without it the health
+bar draws were never recorded. The `host/` edit it produced is generated and not tracked.
+
+### Gates (final tree: commit `7dfba27` plus this section)
+
+- Server rebuilt on the final tree: `csc exit=0 errors=0 warnings=710`.
+- Layout: `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=284/284 world=75/75 trailRow=13/13 trailPoint=13/13 player=1479/1479 version=40`.
+- Sweep: `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0`.
+- NPC: `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile: `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Player 7e8s4a: `states=1388 pass=1388 fail=0`, `body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3`, `head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0`; `"status": "FAIL"` count 0.
+- Player 7g3j5a: `states=1652 pass=1652 fail=0`, `body states=1652 pass=1611 fail=0 not_comparable=36 no_record=5`, `head states=1652 pass=1652 fail=0 not_comparable=0 no_record=0`; `"status": "FAIL"` count 0.
+- BG draw: `draw PASS 360 / 360 in scope`; BG port: `port states 600 PASS 600 FAIL 0`.
+- Flag-off `world_snapshot` is byte-identical to `reports/tmp-7c/ws/base.png`.
+- 8a regression, cmp equal to the 8a logs: hud, chat, npcchat (`s1-*-1`), inventory, chest, crafting (`run-*/rec-1.jsonl`).
+- Full workspace `cargo test --release --workspace` (with `TRS_REQUIRE_GPU=1` and the absolute `TRS_LANG_PROBE` path): exit 0, 44 result lines, passed 2118, failed 0, ignored 0.
+
+### Commits (local, not pushed)
+
+- `0e58467` snapshot v40: field additions, `SimHost` mirror, sweep checks (part B).
+- `e6088e9` layer 14 port, test, vanilla file, probe `healthbars` state, rewriter scope (part C, layer 14).
+- `7dfba27` layer 20 port, test, vanilla file, probe `mpnames` state (part C, layer 20).
+- This section (part D).
+
+### Handoff (to 8c1 remaining and 8c2)
+
+- The smart cursor lookup (layers 1_2 and 2, step C) is NOT ported, as the brief said. Layers 14 and 20 are PARTLY: the hooks above need their
+  own sub-slices (gamepad lock-on with step 9; the DD2 countdown; the player bar loop and the heads with the missing fields, which need a
+  bump of their own).
+- Still blocked: layers 5 (step 9), 7 (town manager and home state), 11 (8g), 13 (15b data), 15 (invasion state and `BigBossProgressBar`), 17 (developer screen). Layer 10 is left out (decision 16).
+- Step 8c2 is NOT started.
+- Snapshot version is 40. The next bump needs the user's OK.
