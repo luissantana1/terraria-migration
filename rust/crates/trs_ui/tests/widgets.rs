@@ -4,16 +4,21 @@
 //! begins and the texture calls, in `tools/ui-widget-check.py`'s canonical form) are compared line for line with the vanilla
 //! output stored in `tests/data/` (made by `tools/ui-widget-check.py` from two equal vanilla runs).
 
-use trs_render::ui::{Affine2, UiBatch, UiCall};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use trs_render::ui::{Affine2, UiBatch, UiCall, UiError};
 use trs_render::{Blend, SpriteSampler};
-use trs_ui::draw::{draw_tree, Assets};
+use trs_ui::draw::{draw_tree, Assets, Tex};
+use trs_ui::misc::{Particle, ParticleSettings};
 use trs_ui::style::StyleDimension;
 use trs_ui::list;
 use trs_ui::tree::{ElementTree, NodeId, KIND_ELEMENT, KIND_LIST};
 use trs_ui::user_interface::{FrameInput, UserInterface};
 use trs_ui::widgets::{
-    image_button_set_hover_image, new_colored_image_button, new_image, new_image_button, new_image_framed, new_image_with_border,
-    new_panel, new_progress_bar, new_scrollbar, new_sliced_image, new_toggle_image, progress_bar_set_progress, Widget,
+    image_button_set_hover_image, new_colored_image_button, new_cycling_image, new_horizontal_separator, new_image, new_image_button,
+    new_image_framed, new_image_with_border, new_panel, new_particle_layer, new_progress_bar, new_scrollbar, new_sliced_image,
+    new_toggle_image, new_vertical_separator, progress_bar_set_progress, Widget,
 };
 
 const SPEC: &str = include_str!("../../../../csharp/spike/headless/ui_widget_fixtures.tsv");
@@ -156,6 +161,13 @@ fn build(tree: &mut ElementTree, assets: &Assets, fx: &Fixture) -> Vec<NodeId> {
                 }
                 "UIProgressBar" => new_progress_bar(tree, assets),
                 "UIScrollbar" => new_scrollbar(tree, assets, a.first() == Some(&"cyan")),
+                "UIHorizontalSeparator" => new_horizontal_separator(tree, assets, a.get(1).map_or(true, |v| *v == "1")),
+                "UIVerticalSeparator" => new_vertical_separator(tree, assets),
+                "UICyclingImage" => {
+                    let frames: Vec<&str> = a[0].split('+').collect();
+                    new_cycling_image(tree, assets, &frames)
+                }
+                "UIParticleLayer" => new_particle_layer(tree),
                 "UIList" => list::new_list(tree, "UIList"),
                 other => panic!("widget class {other} is not ported yet"),
             }
@@ -193,6 +205,17 @@ fn build(tree: &mut ElementTree, assets: &Assets, fx: &Fixture) -> Vec<NodeId> {
         }
         if s.field("CLEAR") == Some("1") {
             list::clear(tree, id);
+        }
+        // PARTICLES=n: the probe's n particles, added to the layer in order (UiLayoutProbe.cs ProbeParticle).
+        if let Some(n) = s.field("PARTICLES") {
+            let tex = assets.get("Images/MagicPixel");
+            for k in 0..n.parse::<usize>().unwrap() {
+                let p: Rc<RefCell<dyn Particle>> = Rc::new(RefCell::new(ProbeParticle::new(k, tex)));
+                match &mut tree.get_mut(id).widget {
+                    Widget::ParticleLayer(l) => l.add(p),
+                    w => panic!("PARTICLES on {w:?}"),
+                }
+            }
         }
     }
     built
@@ -267,6 +290,15 @@ fn members(tree: &mut ElementTree, assets: &Assets, id: NodeId, s: &Spec) {
                 (Widget::Sliced(i), "Color") => i.color = color(value),
                 (Widget::ImageButton(b), "Color") => b.color = color(value),
                 (Widget::ImageButton(b), "BorderColor") => b.border_color = color(value),
+                (Widget::CyclingImage(c), "FramesPerCycle") => c.frames_per_cycle = value.parse().unwrap(),
+                (Widget::ParticleLayer(p), "AnchorPositionOffsetByPercents") => {
+                    let v = floats(value);
+                    p.anchor_percents = [v[0], v[1]];
+                }
+                (Widget::ParticleLayer(p), "AnchorPositionOffsetByPixels") => {
+                    let v = floats(value);
+                    p.anchor_pixels = [v[0], v[1]];
+                }
                 (w, key) => panic!("SET {key} on {w:?} is not ported"),
             }
         }
@@ -487,4 +519,37 @@ fn widget_layout_equals_vanilla() {
 fn widget_draw_calls_equal_vanilla() {
     let (_, draws) = run_all();
     first_diff("draws", &draws, VANILLA_DRAWS);
+}
+
+/// The probe's particle (UiLayoutProbe.cs `ProbeParticle`): a fixed step each update, living 30 + 5 * id updates, drawing one
+/// texel of the magic pixel at the anchor plus its offset.
+#[derive(Debug)]
+struct ProbeParticle {
+    id: usize,
+    age: i32,
+    offset: [f32; 2],
+    tex: Tex,
+}
+
+impl ProbeParticle {
+    fn new(id: usize, tex: Tex) -> Self {
+        ProbeParticle { id, age: 0, offset: [id as f32 * 7.0, id as f32 * 3.0], tex }
+    }
+}
+
+impl Particle for ProbeParticle {
+    fn should_be_removed(&self) -> bool {
+        self.age >= 30 + 5 * self.id as i32
+    }
+
+    fn update(&mut self, _settings: &ParticleSettings) {
+        self.age += 1;
+        self.offset = [self.offset[0] + 1.5, self.offset[1] - 0.5];
+    }
+
+    fn draw(&self, settings: &ParticleSettings, batch: &mut UiBatch) -> Result<(), UiError> {
+        let p = [settings.anchor[0] + self.offset[0], settings.anchor[1] + self.offset[1]];
+        let color = [255, (255 - 3 * self.age) as u8, (128 + self.id) as u8, 255];
+        batch.draw_at(self.tex.id, self.tex.size, Some([0, 0, 1, 1]), p, color, 0.0, [0.0; 2], [1.0; 2], 0, 0.0)
+    }
 }

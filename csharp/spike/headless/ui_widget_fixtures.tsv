@@ -146,3 +146,83 @@ fixture	list_clear
 1	0	el	UIList	L=10/0	T=10/0	W=200/0	H=120/0	ITEMS=4/25	CLEAR=1
 step	0	0	0	0	0
 step	20	20	0	0	0
+# plan 70, 8b3b slice 1: the separators, the cycling image (frames "+"-separated) and the particle layer (probe particles).
+fixture	separators
+0	-	state	UIState
+1	0	el	UIElement	L=10/0	T=10/0	W=300/0	H=120/0
+2	1	el	UIHorizontalSeparator	ARGS=2,1	T=20/0	W=200/0
+3	1	el	UIHorizontalSeparator	ARGS=2,0	T=60/0	W=260/0
+4	1	el	UIVerticalSeparator	L=120/0	T=10/0	H=90/0
+5	1	el	UIVerticalSeparator	L=200/0	T=10/0	W=3/0	H=90/0
+step	0	0	0	0	0
+step	40	30	0	0	0
+step	130	40	0	0	0
+step	40	60	1	0	0
+step	40	60	0	0	0
+step	250	100	0	0	0
+step	20	20	0	0	0
+fixture	cycling_image
+0	-	state	UIState
+1	0	el	UIElement	L=10/0	T=10/0	W=200/0	H=100/0
+2	1	el	UICyclingImage	ARGS=Images/UI/PanelBorder+Images/UI/PanelBackground+Images/UI/Scrollbar	SET=FramesPerCycle=3	L=5/0	T=5/0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	20	20	0	0	0
+step	20	20	0	0	0
+step	20	20	0	0	0
+fixture	particles
+0	-	state	UIState
+1	0	el	UIElement	L=10/0	T=10/0	W=200/0	H=120/0
+2	1	el	UIParticleLayer	L=20/0	T=10/0	W=100/0	H=80/0	PARTICLES=4	SET=AnchorPositionOffsetByPercents=0.5/0.25;AnchorPositionOffsetByPixels=3/-2
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	0	0	0	0	0
+step	60	60	1	0	0
+step	60	60	1	0	0

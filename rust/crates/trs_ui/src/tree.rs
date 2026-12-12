@@ -251,6 +251,8 @@ impl ElementTree {
         if self.nodes[id].kind == KIND_LIST && self.nodes[id].list.is_some() {
             crate::list::update_scrollbar(self, id);
         }
+        // `UIParticleLayer.Recalculate`: after the base, the particles' anchor follows the element (misc.rs).
+        crate::misc::after_recalculate(self, id);
     }
 
     /// `RecalculateChildren`: each child, in order. A `UIList` then lays out its items (`UIList.RecalculateChildren`).

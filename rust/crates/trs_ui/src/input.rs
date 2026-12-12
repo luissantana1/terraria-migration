@@ -119,6 +119,10 @@ pub fn contains_point(tree: &ElementTree, node: NodeId, point: [f32; 2]) -> bool
     if tree.get(node).kind == crate::tree::KIND_INNER_LIST {
         return true;
     }
+    // `UIHorizontalSeparator.ContainsPoint` and `UIVerticalSeparator.ContainsPoint` are false.
+    if matches!(tree.get(node).widget, crate::widgets::Widget::HSeparator(_) | crate::widgets::Widget::VSeparator(_)) {
+        return false;
+    }
     let r = tree.dimensions(node).to_rectangle();
     r.contains(point[0] as i32, point[1] as i32)
 }

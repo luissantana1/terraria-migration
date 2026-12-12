@@ -4045,7 +4045,7 @@ internal static class Program
 	// overloads of DrawRecordOverloads) become DrawRecorder.Draw, and DynamicSpriteFontExtensionMethods.DrawString calls become
 	// DrawRecorder.Text (the overloads listed in UiTextOverloads); each DrawInterface* method of Main starts with a layer mark
 	// (DrawRecorder.Layer). The UI scope: Main's DrawInterface* methods, Utils' text and panel helpers (DrawBorderString*,
-	// DrawSplicedPanel, DrawInvBG, DrawNine*), and every method of ChatManager. Other shapes are reported and refused.
+	// DrawSplicedPanel, DrawPanel (8b3b: the separators' edges), DrawInvBG, DrawNine*), and every method of ChatManager. Other shapes are reported and refused.
 	private sealed class UiRecordRewriter : CSharpSyntaxRewriter
 	{
 		private readonly SemanticModel _model;
@@ -4090,7 +4090,7 @@ internal static class Program
 			if (UiDirs.Any(d => file.Contains(d))) return true;
 			return (cls == "Main" && (MainUiMethods.Contains(name) || name.StartsWith("DrawInterface", StringComparison.Ordinal) || name.StartsWith("GUI", StringComparison.Ordinal)))
 				|| cls == "ItemSlot"
-				|| (cls == "Utils" && (name.StartsWith("DrawBorderString", StringComparison.Ordinal) || name == "DrawSplicedPanel" || name == "DrawInvBG" || name.StartsWith("DrawNine", StringComparison.Ordinal)))
+				|| (cls == "Utils" && (name.StartsWith("DrawBorderString", StringComparison.Ordinal) || name == "DrawSplicedPanel" || name == "DrawPanel" || name == "DrawInvBG" || name.StartsWith("DrawNine", StringComparison.Ordinal)))
 				|| cls == "ChatManager";
 		}
 

@@ -201,6 +201,8 @@ impl UserInterface {
                 dispatch(&mut self.tree, u, MouseKind::ScrollWheel, u, pos, Some(input.scroll), &mut self.events);
             }
         }
+        // `_currentState.Update(time)`: the element updates of the state (OnUpdate and the widgets' Update overrides).
+        crate::widgets::update_tree(&mut self.tree, current, input);
     }
 
     fn cache_mut(&mut self, button: Button) -> &mut PointerCache {

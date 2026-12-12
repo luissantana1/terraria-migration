@@ -27,6 +27,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria.GameContent.UI.Elements;
+using Terraria.Graphics.Renderers;
 using Terraria.GameInput;
 using Terraria.Initializers;
 using Terraria.UI;
@@ -340,6 +341,14 @@ public static class UiLayoutProbeProgram
 
 	private static Asset<Texture2D> Req(string path) => global::Terraria.Main.Assets.Request<Texture2D>(path, (AssetRequestMode)1);
 
+	// A "+"-separated list of texture paths (UICyclingImage's list).
+	private static List<Asset<Texture2D>> ReqList(string v)
+	{
+		var list = new List<Asset<Texture2D>>();
+		foreach (string p in v.Split('+')) list.Add(Req(p));
+		return list;
+	}
+
 	private static object WidgetValue(string v, Type t)
 	{
 		Type u = Nullable.GetUnderlyingType(t) ?? t;
@@ -361,6 +370,9 @@ public static class UiLayoutProbeProgram
 		"Images/UI/CharCreation/CategoryPanel", "Images/UI/CharCreation/CategoryPanelBorder", "Images/UI/CharCreation/CategoryPanelHighlight",
 		"Images/UI/CharCreation/PanelGrayscale", "Images/UI/CharCreation/SmallPanel", "Images/UI/CharCreation/SmallPanelBorder",
 		"Images/UI/PanelBackground", "Images/UI/PanelBorder", "Images/UI/Scrollbar", "Images/UI/Scrollbar2", "Images/UI/ScrollbarInner",
+		// 8b3b: the separators' constructors and the slider textures (TextureAssets.ColorBar, ColorBlip, ColorHighlight, ColorSlider).
+		"Images/UI/CharCreation/Separator1", "Images/UI/CharCreation/Separator2", "Images/UI/OnePixel",
+		"Images/ColorBar", "Images/ColorBlip", "Images/UI/Slider_Highlight", "Images/ColorSlider",
 	};
 
 	private static UIElement NewWidget(Spec s)
@@ -380,6 +392,11 @@ public static class UiLayoutProbeProgram
 			case "UIProgressBar": return new UIProgressBar();
 			case "UIList": return new UIList();
 			case "UIScrollbar": return a.Length > 0 && a[0] == "cyan" ? new UIScrollbar(UIScrollbar.ColorTheme.Cyan) : new UIScrollbar();
+			// plan 70, 8b3b slice 1: the separators, the cycling image (its textures are "+"-separated) and the particle layer.
+			case "UIHorizontalSeparator": return a.Length == 0 ? new UIHorizontalSeparator() : new UIHorizontalSeparator(I(a[0]), a[1] == "1");
+			case "UIVerticalSeparator": return new UIVerticalSeparator();
+			case "UICyclingImage": return new UICyclingImage(ReqList(a[0]));
+			case "UIParticleLayer": return new UIParticleLayer();
 		}
 		throw new NotSupportedException("widget class " + s.Name);
 	}
@@ -464,7 +481,8 @@ public static class UiLayoutProbeProgram
 			foreach (var fx in fixtures)
 				foreach (var s in fx.Specs)
 					foreach (string a in Args(s))
-						if (a.StartsWith("Images/")) fixed_.Add(a);
+						foreach (string part in a.Split('+'))
+							if (part.StartsWith("Images/")) fixed_.Add(part);
 			foreach (string a in fixed_)
 				if (seen.Add(a))
 				{
@@ -474,6 +492,15 @@ public static class UiLayoutProbeProgram
 				}
 			global::Terraria.GameContent.TextureAssets.MagicPixel = global::Terraria.Main.Assets.Request<Texture2D>("Images\\MagicPixel", (AssetRequestMode)1);
 			DrawRecorder.Name(global::Terraria.GameContent.TextureAssets.MagicPixel.Value, "Images/MagicPixel");
+			// The slider textures (8b3b): AssetInitializer's LoadTextures assigns them; the probe requests the same files.
+			global::Terraria.GameContent.TextureAssets.ColorBar = Req("Images/ColorBar");
+			global::Terraria.GameContent.TextureAssets.ColorBlip = Req("Images/ColorBlip");
+			global::Terraria.GameContent.TextureAssets.ColorHighlight = Req("Images/UI/Slider_Highlight");
+			global::Terraria.GameContent.TextureAssets.ColorSlider = Req("Images/ColorSlider");
+			DrawRecorder.Name(global::Terraria.GameContent.TextureAssets.ColorBar.Value, "Images/ColorBar");
+			DrawRecorder.Name(global::Terraria.GameContent.TextureAssets.ColorBlip.Value, "Images/ColorBlip");
+			DrawRecorder.Name(global::Terraria.GameContent.TextureAssets.ColorHighlight.Value, "Images/UI/Slider_Highlight");
+			DrawRecorder.Name(global::Terraria.GameContent.TextureAssets.ColorSlider.Value, "Images/ColorSlider");
 			// The sampler the overflow walk uses (plan 70, 8b3a): FNA's MaxAnisotropy of SamplerState.AnisotropicClamp.
 			Console.WriteLine("[ui-widget] sampler AnisotropicClamp max-anisotropy " + global::Microsoft.Xna.Framework.Graphics.SamplerState.AnisotropicClamp.MaxAnisotropy + " filter " + global::Microsoft.Xna.Framework.Graphics.SamplerState.AnisotropicClamp.Filter);
 			Console.WriteLine("[ui-widget] tex Images/MagicPixel " + global::Terraria.GameContent.TextureAssets.MagicPixel.Value.Width + " " + global::Terraria.GameContent.TextureAssets.MagicPixel.Value.Height);
@@ -514,6 +541,12 @@ public static class UiLayoutProbeProgram
 							list.Add(it);
 						}
 					}
+					// PARTICLES=n: the layer gets n probe particles (ProbeParticle, below), added as UIParticleLayer.AddParticle does.
+					if (s.Fields.TryGetValue("PARTICLES", out string pc))
+					{
+						var layer = (UIParticleLayer)built[i];
+						for (int k = 0; k < I(pc); k++) layer.AddParticle(new ProbeParticle(k));
+					}
 					if (s.Fields.TryGetValue("SCROLL", out string sc)) ((UIList)built[i]).SetScrollbar((UIScrollbar)built[I(sc)]);
 					// REMOVE=index removes the element of that row from this list; CLEAR=1 clears it (UIList.Remove and Clear).
 					if (s.Fields.TryGetValue("REMOVE", out string rm)) ((UIList)built[i]).Remove(built[I(rm)]);
@@ -543,6 +576,35 @@ public static class UiLayoutProbeProgram
 				}
 				Console.WriteLine("[ui-widget] fixture " + fx.Name + " steps " + fx.Steps.Count);
 			}
+		}
+	}
+
+	// A probe-only particle (plan 70, 8b3b): no random draws and no clock. It moves by a fixed step each update, lives 30 + 5 * id
+	// updates, and draws one texel of the magic pixel at the anchor plus its offset (through the recorder's Draw shim).
+	public sealed class ProbeParticle : IParticle
+	{
+		private readonly int _id;
+		private int _age;
+		private Vector2 _offset;
+
+		public ProbeParticle(int id)
+		{
+			_id = id;
+			_offset = new Vector2(id * 7f, id * 3f);
+		}
+
+		public bool ShouldBeRemovedFromRenderer => _age >= 30 + 5 * _id;
+
+		public void Update(ref ParticleRendererSettings settings)
+		{
+			_age++;
+			_offset += new Vector2(1.5f, -0.5f);
+		}
+
+		public void Draw(ref ParticleRendererSettings settings, SpriteBatch spriteBatch)
+		{
+			Vector2 p = settings.AnchorPosition + _offset;
+			DrawRecorder.Draw(spriteBatch, global::Terraria.GameContent.TextureAssets.MagicPixel.Value, p, new Rectangle(0, 0, 1, 1), new Color(255, 255 - 3 * _age, 128 + _id, 255));
 		}
 	}
 

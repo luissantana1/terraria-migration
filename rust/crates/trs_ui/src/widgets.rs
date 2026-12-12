@@ -11,6 +11,8 @@ use trs_render::ui::{Margins, UiBatch, UiError};
 
 use crate::draw::{color_mul, dst_rect, Assets, Tex};
 use crate::input::MouseKind;
+use crate::misc::{self, CyclingImage, ParticleLayer, Separator};
+use crate::user_interface::FrameInput;
 use crate::style::{clamp, CalculatedStyle, StyleDimension};
 use crate::tree::{ElementTree, NodeId};
 
@@ -18,7 +20,7 @@ use crate::tree::{ElementTree, NodeId};
 pub const SOUND_UI_HOVER: i32 = 12;
 
 /// The widget data of an element. `Plain` is `UIElement` and `UIState` (their own draw is nothing).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub enum Widget {
     Plain,
     Panel(Panel),
@@ -31,6 +33,10 @@ pub enum Widget {
     ProgressBar(ProgressBar),
     ProgressInner(ProgressInner),
     Scrollbar(Scrollbar),
+    HSeparator(Separator),
+    VSeparator(Separator),
+    CyclingImage(CyclingImage),
+    ParticleLayer(ParticleLayer),
 }
 
 impl Widget {
@@ -57,6 +63,10 @@ impl Widget {
             }
             Widget::ProgressInner(i) => i.draw_self(dims, batch),
             Widget::Scrollbar(s) => s.draw_self(id, tree, mouse, batch),
+            Widget::HSeparator(s) => s.draw_horizontal(dims, batch),
+            Widget::VSeparator(s) => s.draw_vertical(dims, batch),
+            Widget::CyclingImage(c) => c.image.draw_self(dims, batch),
+            Widget::ParticleLayer(p) => misc::particle_draw(p, batch),
         }
     }
 }
@@ -312,7 +322,7 @@ pub struct Image {
 
 impl Image {
     /// `UIImage.DrawSelf` (UIImage.cs 272-301), then `UIImageWithBorder.DrawSelf`'s border part (the same position rule).
-    fn draw_self(&self, dims: CalculatedStyle, batch: &mut UiBatch) -> Result<(), UiError> {
+    pub(crate) fn draw_self(&self, dims: CalculatedStyle, batch: &mut UiBatch) -> Result<(), UiError> {
         let tex = self.texture;
         if self.scale_to_fit {
             batch.draw_rect(tex.id, tex.size, self.frame, dst_rect(dims), self.color)?;
@@ -670,7 +680,7 @@ pub fn progress_bar_set_progress(tree: &mut ElementTree, id: NodeId, value: f32)
 // ---- shared ----
 
 /// Registers the class by name and makes its element with the widget data (no layout yet).
-fn new_widget(tree: &mut ElementTree, class: &str, widget: Widget) -> NodeId {
+pub(crate) fn new_widget(tree: &mut ElementTree, class: &str, widget: Widget) -> NodeId {
     let kind = tree.kinds.register(class);
     let id = tree.new_element(class, kind);
     tree.get_mut(id).widget = widget;
@@ -678,8 +688,90 @@ fn new_widget(tree: &mut ElementTree, class: &str, widget: Widget) -> NodeId {
 }
 
 /// `Width.Set(pixels, 0)` and `Height.Set(pixels, 0)`.
-fn set_size(tree: &mut ElementTree, id: NodeId, width: f32, height: f32) {
+pub(crate) fn set_size(tree: &mut ElementTree, id: NodeId, width: f32, height: f32) {
     let e = tree.get_mut(id);
     e.width = StyleDimension::new(width, 0.0);
     e.height = StyleDimension::new(height, 0.0);
+}
+
+// ---- UIHorizontalSeparator, UIVerticalSeparator, UICyclingImage, UIParticleLayer (misc.rs, 8b3b slice 1) ----
+
+/// `new UIHorizontalSeparator(EdgeWidth, highlightSideUp)`: white, the texture of the side (`Separator1` or `Separator2`), and
+/// the size of the texture. The constructor's `EdgeWidth` parameter does not reach the field (vanilla), so it stays 0.
+pub fn new_horizontal_separator(tree: &mut ElementTree, assets: &Assets, highlight_side_up: bool) -> NodeId {
+    let path = if highlight_side_up { "Images/UI/CharCreation/Separator1" } else { "Images/UI/CharCreation/Separator2" };
+    let tex = assets.get(path);
+    let s = Separator { texture: tex, color: [255; 4], edge_width: 0 };
+    let id = new_widget(tree, "UIHorizontalSeparator", Widget::HSeparator(s));
+    set_size(tree, id, tex.size[0] as f32, tex.size[1] as f32);
+    id
+}
+
+/// `new UIVerticalSeparator()`: white, the one-pixel texture stretched by the layout.
+pub fn new_vertical_separator(tree: &mut ElementTree, assets: &Assets) -> NodeId {
+    let tex = assets.get("Images/UI/OnePixel");
+    let s = Separator { texture: tex, color: [255; 4], edge_width: 0 };
+    let id = new_widget(tree, "UIVerticalSeparator", Widget::VSeparator(s));
+    set_size(tree, id, tex.size[0] as f32, tex.size[1] as f32);
+    id
+}
+
+/// `new UICyclingImage(textures)`: `FramesPerCycle` 45, the first texture (the element takes its size).
+pub fn new_cycling_image(tree: &mut ElementTree, assets: &Assets, frames: &[&str]) -> NodeId {
+    let tex: Vec<Tex> = frames.iter().map(|f| assets.get(f)).collect();
+    let first = tex[0];
+    let image = Image {
+        texture: first,
+        border: None,
+        image_scale: 1.0,
+        rotation: 0.0,
+        scale_to_fit: false,
+        color: [255; 4],
+        normalized_origin: [0.0, 0.0],
+        frame: None,
+        remove_floating_points: false,
+        use_texture_size_for_origin: true,
+    };
+    let c = CyclingImage { image, frames: tex, frames_per_cycle: 45, current: 0, counted: 0 };
+    let id = new_widget(tree, "UICyclingImage", Widget::CyclingImage(c));
+    set_size(tree, id, first.size[0] as f32, first.size[1] as f32);
+    id
+}
+
+/// `new UIParticleLayer()`: no mouse interaction (the constructor sets `IgnoresMouseInteraction`), no particles.
+pub fn new_particle_layer(tree: &mut ElementTree) -> NodeId {
+    let layer = ParticleLayer {
+        settings: misc::ParticleSettings::default(),
+        anchor_percents: [0.0; 2],
+        anchor_pixels: [0.0; 2],
+        particles: Vec::new(),
+    };
+    let id = new_widget(tree, "UIParticleLayer", Widget::ParticleLayer(layer));
+    tree.get_mut(id).ignores_mouse = true;
+    id
+}
+
+/// The element's `OnUpdate` and its widget's update before the children: vanilla's `UIElement.Update` runs `OnUpdate` first.
+fn update_before_children(tree: &mut ElementTree, id: NodeId) {
+    if matches!(tree.get(id).widget, Widget::ParticleLayer(_)) {
+        misc::particle_update(tree, id);
+    }
+}
+
+/// The widget's update after the children (`UICyclingImage.Update` counts after `base.Update`).
+fn update_after_children(tree: &mut ElementTree, id: NodeId) {
+    if matches!(tree.get(id).widget, Widget::CyclingImage(_)) {
+        misc::cycling_update(tree, id);
+    }
+}
+
+/// `UIElement.Update` over the tree (the state's update, the last step of `UserInterface.Update`): each element's update
+/// before its children, the children in order, then its update after them.
+pub fn update_tree(tree: &mut ElementTree, id: NodeId, _input: &FrameInput) {
+    update_before_children(tree, id);
+    let children = tree.get(id).children().to_vec();
+    for c in children {
+        update_tree(tree, c, _input);
+    }
+    update_after_children(tree, id);
 }

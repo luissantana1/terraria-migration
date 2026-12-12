@@ -9,4 +9,11 @@ tex Images/UI/PanelBorder 28 28
 tex Images/UI/Scrollbar 20 16
 tex Images/UI/Scrollbar2 20 16
 tex Images/UI/ScrollbarInner 20 16
+tex Images/UI/CharCreation/Separator1 6 4
+tex Images/UI/CharCreation/Separator2 6 4
+tex Images/UI/OnePixel 2 2
+tex Images/ColorBar 178 16
+tex Images/ColorBlip 2 8
+tex Images/UI/Slider_Highlight 178 16
+tex Images/ColorSlider 11 25
 tex Images/MagicPixel 1 1000
