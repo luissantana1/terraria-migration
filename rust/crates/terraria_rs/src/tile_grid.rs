@@ -443,7 +443,7 @@ fn rectangles_intersect(
         && left_y < right_y.wrapping_add(right_height)
 }
 
-fn empty_tile(
+pub(crate) fn empty_tile(
     grid: &Grid,
     x: i32,
     y: i32,
@@ -1594,6 +1594,98 @@ fn can_hit_with_check(
     }
 }
 
+/// `Collision.CanHitWithCheck` with the check answered natively (plan 70 8c1 part 7: the smart cursor's `DelegateMethods.NotDoorStand`).
+pub(crate) fn can_hit_with_native_check(
+    grid: &Grid,
+    p1x: f32,
+    p1y: f32,
+    w1: i32,
+    h1: i32,
+    p2x: f32,
+    p2y: f32,
+    w2: i32,
+    h2: i32,
+    max_x: i32,
+    max_y: i32,
+    check: &dyn Fn(i32, i32) -> Option<bool>,
+) -> Result<bool, i32> {
+    if !p1x.is_finite()
+        || !p1y.is_finite()
+        || !p2x.is_finite()
+        || !p2y.is_finite()
+        || max_x <= 2
+        || max_y <= 41
+        || max_x as usize > grid.width
+        || max_y as usize > grid.height
+        || grid.solid.is_empty()
+        || grid.solid.len() != grid.solid_top.len()
+    {
+        return Err(BAD_ARGUMENT);
+    }
+    let mut x = clamp_hit_coordinate(((p1x + (w1 / 2) as f32) / 16.0) as i32, max_x, 0);
+    let mut y = clamp_hit_coordinate(((p1y + (h1 / 2) as f32) / 16.0) as i32, max_y, 40);
+    let tx = clamp_hit_coordinate(((p2x + (w2 / 2) as f32) / 16.0) as i32, max_x, 0);
+    let ty = clamp_hit_coordinate(((p2y + (h2 / 2) as f32) / 16.0) as i32, max_y, 40);
+    let cursor = 0usize;
+    let tape: &[CheckTapeEntry] = &[];
+    loop {
+        let dx = (x - tx).abs();
+        let dy = (y - ty).abs();
+        if x == tx && y == ty {
+            return tape_finish(true, cursor, tape);
+        }
+        if dx > dy {
+            x += if x >= tx { -1 } else { 1 };
+            let Some(above) = line_tile(grid, x, y - 1) else {
+                return tape_finish(false, cursor, tape);
+            };
+            let Some(below) = line_tile(grid, x, y + 1) else {
+                return tape_finish(false, cursor, tape);
+            };
+            let Some(ab) = line_full_blocking(grid, above) else {
+                return tape_finish(false, cursor, tape);
+            };
+            let Some(bb) = line_full_blocking(grid, below) else {
+                return tape_finish(false, cursor, tape);
+            };
+            if ab && bb {
+                return tape_finish(false, cursor, tape);
+            }
+        } else {
+            y += if y >= ty { -1 } else { 1 };
+            let Some(left) = line_tile(grid, x - 1, y) else {
+                return tape_finish(false, cursor, tape);
+            };
+            let Some(right) = line_tile(grid, x + 1, y) else {
+                return tape_finish(false, cursor, tape);
+            };
+            let Some(lb) = line_full_blocking(grid, left) else {
+                return tape_finish(false, cursor, tape);
+            };
+            let Some(rb) = line_full_blocking(grid, right) else {
+                return tape_finish(false, cursor, tape);
+            };
+            if lb && rb {
+                return tape_finish(false, cursor, tape);
+            }
+        }
+        let Some(tile) = line_tile(grid, x, y) else {
+            return tape_finish(false, cursor, tape);
+        };
+        let Some(blocking) = line_blocking(grid, tile) else {
+            return tape_finish(false, cursor, tape);
+        };
+        if blocking {
+            return tape_finish(false, cursor, tape);
+        }
+        // The callback (a throw in the managed check is caught by `CanHitWithCheck` and ends the walk with false).
+        match check(x, y) {
+            Some(true) => {}
+            _ => return Ok(false),
+        }
+    }
+}
+
 #[no_mangle]
 pub extern "C" fn trs_can_hit_with_check(
     p1x: f32,
@@ -1895,7 +1987,7 @@ fn line_visit_points(
     }
 }
 
-fn hit_wall_substep(grid: &Grid, x: i32, y: i32) -> Option<bool> {
+pub(crate) fn hit_wall_substep(grid: &Grid, x: i32, y: i32) -> Option<bool> {
     let tile = line_tile(grid, x, y)?;
     if tile.wall == 0 {
         return Some(false);
@@ -2025,6 +2117,36 @@ pub extern "C" fn trs_any_wall_on_line(
         }
         OK
     })
+}
+
+/// `Collision.HitLineWall(x1, y1, x2, y2)` over the grid (the extern below and the smart cursor call this).
+pub(crate) fn hit_line_wall(grid: &Grid, x1: i32, y1: i32, x2: i32, y2: i32, max_x: i32, max_y: i32) -> Result<TrsPoint, i32> {
+    if max_x as usize > grid.width || max_y as usize > grid.height || grid.wall_house.is_empty() {
+        return Err(BAD_ARGUMENT);
+    }
+    let sx = x1.clamp(1, max_x - 1);
+    let sy = y1.clamp(1, max_y - 40);
+    let tx = x2.clamp(1, max_x - 1);
+    let ty = y2.clamp(1, max_y - 40);
+    if sx == tx && sy == ty {
+        return Ok(TrsPoint { x: sx, y: sy });
+    }
+    let points = line_visit_points(x1, y1, x2, y2, max_x, max_y)?;
+    let mut answer = TrsPoint { x: tx, y: ty };
+    for p in points {
+        match hit_wall_substep(grid, p.x, p.y) {
+            Some(true) => {
+                answer = p;
+                break;
+            }
+            Some(false) => {}
+            None => {
+                answer = TrsPoint { x: -1, y: -1 };
+                break;
+            }
+        }
+    }
+    Ok(answer)
 }
 
 #[no_mangle]

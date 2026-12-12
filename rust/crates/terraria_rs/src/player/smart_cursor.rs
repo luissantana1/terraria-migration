@@ -1,0 +1,1765 @@
+//! `SmartCursorHelper.SmartCursorLookup` (pristine `GameContent/SmartCursorHelper.cs`, 2,950 lines), ported 1:1 for the
+//! simulation (plan 70, "8c1 part 7"). Sub-slices: C-L1 entry, usage info, reach, paint lookup, hover check, step order and
+//! the write-back; C-L2 pickaxe, axe and hammer steps; C-L3 placement steps (walls, torches, lawn mower, blocks, wires,
+//! wrenches, actuators); C-L4 plant, paint and item steps; C-L5 forced target and continuity (platforms).
+//!
+//! The function is pure over its inputs: the tile grid (`Main.tile`), the facts of [`SmartCursorIn`] and the state it keeps
+//! between ticks ([`SmartCursorState`]: `_lockedDesiredDirection`, `_lockedContinuityCoords`). Outputs are
+//! [`SmartCursorOut`] (`Main.SmartCursorShowing/X/Y`, `Player.tileTargetX/Y`, `player.poundRelease`). Everything vanilla
+//! reads from objects the sim does not hold is an explicit field of [`SmartCursorIn`] (see the plan 70 "8c1 part 7" table
+//! of inputs).
+//!
+//! A C# exception inside the lookup (a null tile, an index outside `Main.tile`) is `Err`: `Player.Update` catches it
+//! (25609-25620), so the outputs written up to that point stay, as here.
+
+use crate::content_sets::{main as ms, tile as ts};
+use crate::item_record::ItemRecord;
+use crate::tile_grid::{self, EmptyTileNpc, EmptyTilePlayer, Grid, TrsPoint};
+
+/// A tile slot that is null in `Main.tile` (`NullReferenceException`), an index outside it (`IndexOutOfRangeException`) and
+/// a list read past its end (`ArgumentOutOfRangeException`): vanilla throws, `Player.Update` catches.
+pub const ERR_NULL: i32 = 1;
+pub const ERR_RANGE: i32 = 2;
+pub const ERR_ARG: i32 = 3;
+
+type R<T> = Result<T, i32>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct Point {
+    pub x: i32,
+    pub y: i32,
+}
+
+impl Point {
+    fn new(x: i32, y: i32) -> Self {
+        Point { x, y }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct Vec2 {
+    pub x: f32,
+    pub y: f32,
+}
+
+impl Vec2 {
+    fn new(x: f32, y: f32) -> Self {
+        Vec2 { x, y }
+    }
+    fn sub(self, o: Vec2) -> Vec2 {
+        Vec2::new(self.x - o.x, self.y - o.y)
+    }
+    fn add(self, o: Vec2) -> Vec2 {
+        Vec2::new(self.x + o.x, self.y + o.y)
+    }
+    /// `Vector2.Distance`: `(float)Math.Sqrt(dx * dx + dy * dy)` with the sum in float.
+    fn distance(self, o: Vec2) -> f32 {
+        let dx = self.x - o.x;
+        let dy = self.y - o.y;
+        ((dx * dx + dy * dy) as f64).sqrt() as f32
+    }
+    fn length(self) -> f32 {
+        ((self.x * self.x + self.y * self.y) as f64).sqrt() as f32
+    }
+    fn dot(self, o: Vec2) -> f32 {
+        self.x * o.x + self.y * o.y
+    }
+}
+
+/// `new Vector2(p.X, p.Y) * 16f + Vector2.One * 8f` (a tile's centre; also `Point.ToWorldCoordinates()`).
+fn tile_center(p: Point) -> Vec2 {
+    Vec2::new(p.x as f32 * 16.0 + 8.0, p.y as f32 * 16.0 + 8.0)
+}
+
+/// One tile as `Main.tile[x, y]` holds it (`TileRecord` fields; accessors as `Tile.cs`).
+#[derive(Clone, Copy)]
+struct T {
+    ty: i32,
+    wall: i32,
+    liquid: i32,
+    s: u16,
+    b: u8,
+    b3: u8,
+    fx: i32,
+    fy: i32,
+}
+
+impl T {
+    fn active(&self) -> bool {
+        self.s & 0x20 != 0
+    }
+    fn inactive(&self) -> bool {
+        self.s & 0x40 != 0
+    }
+    fn nactive(&self) -> bool {
+        self.s & 0x60 == 0x20
+    }
+    fn half(&self) -> bool {
+        self.s & 0x400 != 0
+    }
+    fn slope(&self) -> i32 {
+        ((self.s & 0x7000) >> 12) as i32
+    }
+    fn actuator(&self) -> bool {
+        self.s & 0x800 != 0
+    }
+    fn wire(&self) -> bool {
+        self.s & 0x80 != 0
+    }
+    fn wire2(&self) -> bool {
+        self.s & 0x100 != 0
+    }
+    fn wire3(&self) -> bool {
+        self.s & 0x200 != 0
+    }
+    fn wire4(&self) -> bool {
+        self.b & 0x80 != 0
+    }
+    fn color(&self) -> i32 {
+        (self.s & 0x1F) as i32
+    }
+    fn wall_color(&self) -> i32 {
+        (self.b & 0x1F) as i32
+    }
+    fn liquid_type(&self) -> i32 {
+        ((self.b & 0x60) >> 5) as i32
+    }
+    fn lava(&self) -> bool {
+        self.b & 0x60 == 0x20
+    }
+    fn fullbright_block(&self) -> bool {
+        self.b3 & 0x80 != 0
+    }
+    fn invisible_block(&self) -> bool {
+        self.b3 & 0x20 != 0
+    }
+    fn fullbright_wall(&self) -> bool {
+        self.s & 0x8000 != 0
+    }
+    fn invisible_wall(&self) -> bool {
+        self.b3 & 0x40 != 0
+    }
+}
+
+fn set(s: &crate::item::id_sets::IdSet, id: i32) -> bool {
+    s.get(id) != 0
+}
+
+/// The held item's fields the lookup reads (`Item`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SmartItem {
+    pub type_: i32,
+    pub create_tile: i32,
+    pub create_wall: i32,
+    pub tile_wand: i32,
+    pub tile_boost: i32,
+    pub pick: i32,
+    pub axe: i32,
+    pub hammer: i32,
+    pub place_style: i32,
+}
+
+impl SmartItem {
+    pub fn from_record(r: &ItemRecord) -> Self {
+        SmartItem {
+            type_: r.type_,
+            create_tile: r.create_tile,
+            create_wall: r.create_wall,
+            tile_wand: r.tile_wand,
+            tile_boost: r.tile_boost,
+            pick: r.pick,
+            axe: r.axe,
+            hammer: r.hammer,
+            place_style: r.place_style,
+        }
+    }
+}
+
+/// Another player (`Main.player[k]`) as the lookup reads it: `Boulders` (hitbox), `Collision.EmptyTile` and the netMode 1
+/// pickaxe offsets (`HeldItem.pick`, `itemAnimation`, `Center`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Peer {
+    pub active: bool,
+    pub dead: bool,
+    pub ghost: bool,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+    pub held_pick: i32,
+    pub item_animation: i32,
+    pub center: Vec2,
+}
+
+/// Everything the lookup reads, besides the tile grid and its own state.
+#[derive(Clone, Debug)]
+pub struct SmartCursorIn {
+    // Player (`player`).
+    pub who_am_i: i32,
+    pub active: bool,
+    pub dead: bool,
+    pub position: Vec2,
+    pub width: i32,
+    pub height: i32,
+    pub direction: i32,
+    pub grav_dir: f32,
+    pub control_use_item: bool,
+    pub pound_release: bool,
+    pub actuation_rod_lock: bool,
+    pub actuation_rod_lock_setting: bool,
+    pub block_range: i32,
+    /// `Player.tileTargetX/Y` (statics) and `tileRangeX/Y`.
+    pub tile_target_x: i32,
+    pub tile_target_y: i32,
+    pub tile_range_x: i32,
+    pub tile_range_y: i32,
+    /// `HeldItem`.
+    pub item: SmartItem,
+    /// `FindPaintOrCoating()`: `Some((paint, paintCoating))` of the first paint item, `None` for null.
+    pub paint_item: Option<(i32, i32)>,
+    /// `Main.projectile[grappling[i]].Center` for `i < grapCount` (pixels).
+    pub grapple_centers: Vec<Vec2>,
+    // Main.
+    pub mouse_world: Vec2,
+    pub max_tiles_x: i32,
+    pub max_tiles_y: i32,
+    pub world_surface: f64,
+    pub net_mode: i32,
+    pub smart_cursor_is_used: bool,
+    pub using_gamepad: bool,
+    /// With `using_gamepad`: `navigatorDirections == Zero && both thumbsticks < 0.05` (`Step_Pickaxe_MineSolids`).
+    pub gamepad_idle: bool,
+    pub day_time: bool,
+    pub blood_moon: bool,
+    pub moon_phase: i32,
+    pub raining: bool,
+    pub cloud_alpha: f32,
+    pub remix_world: bool,
+    pub hard_mode: bool,
+    pub time: f64,
+    /// `Player.SmartCursorSettings.SmartAxeAfterPickaxe` / `SmartBlocksEnabled`; `WiresUI.Settings.ToolMode` (bit 1 red,
+    /// 2 blue, 4 green, 8 yellow, 16 cutter: `MultiToolMode`).
+    pub smart_axe_after_pickaxe: bool,
+    pub smart_blocks_enabled: bool,
+    pub wires_tool_mode: i32,
+    /// `Main.player[0..255]` (index = whoAmI; shorter is fine: the rest are inactive) and the NPC rectangles.
+    pub peers: Vec<Peer>,
+    pub npcs: Vec<EmptyTileNpc>,
+    /// `Chest.CanDestroyChest(x, y)` for a chest origin (the chest's items are managed state).
+    pub can_destroy_chest: fn(i32, i32) -> bool,
+    /// Test harness only: the highest sub-slice whose steps run (C-L1 = 1 .. C-L5 = 5; 9 = all).
+    pub slice_limit: u8,
+}
+
+/// `SmartCursorHelper`'s private statics (kept between ticks).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SmartCursorState {
+    pub locked_desired_direction: Option<Point>,
+    pub locked_continuity_coords: Option<Point>,
+}
+
+/// `Main.SmartCursorShowing/X/Y`, `Player.tileTargetX/Y` and `player.poundRelease` after the call.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SmartCursorOut {
+    pub showing: bool,
+    pub x: i32,
+    pub y: i32,
+    pub tile_target_x: i32,
+    pub tile_target_y: i32,
+    pub pound_release: bool,
+}
+
+/// `SmartCursorUsageInfo` (its `mouse` is mutated by the hammer and pickaxe steps and read by the later ones).
+struct Info {
+    item: SmartItem,
+    mouse: Vec2,
+    position: Vec2,
+    center: Vec2,
+    screen_target_x: i32,
+    screen_target_y: i32,
+    rsx: i32,
+    rex: i32,
+    rsy: i32,
+    rey: i32,
+    paint_lookup: i32,
+    paint_coating_lookup: i32,
+}
+
+struct Look<'a> {
+    grid: &'a Grid,
+    inp: &'a SmartCursorIn,
+    st: &'a mut SmartCursorState,
+    out: &'a mut SmartCursorOut,
+    info: Info,
+    targets: Vec<Point>,
+    points: Vec<Point>,
+    endpoints: Vec<Point>,
+    grapple_targets: Vec<Point>,
+}
+
+fn in_tile_bounds(x: i32, y: i32, sx: i32, sy: i32, ex: i32, ey: i32) -> bool {
+    x >= sx && x <= ex && y >= sy && y <= ey
+}
+
+fn remove_first(v: &mut Vec<Point>, p: Point) {
+    if let Some(i) = v.iter().position(|q| *q == p) {
+        v.remove(i);
+    }
+}
+
+fn clamp(v: i32, lo: i32, hi: i32) -> i32 {
+    // `Utils.Clamp(int, min, max)`.
+    if v < lo {
+        lo
+    } else if v > hi {
+        hi
+    } else {
+        v
+    }
+}
+
+/// `SmartCursorHelper.SmartCursorLookup(player)`. `out` starts as the caller's current statics (`SmartCursorX/Y` and
+/// the tile target keep their values unless the lookup finds a target).
+pub(crate) fn smart_cursor_lookup(grid: &Grid, inp: &SmartCursorIn, st: &mut SmartCursorState, out: &mut SmartCursorOut) -> R<()> {
+    out.showing = false;
+    let continuity = using_smart_cursor_with_continuity(inp);
+    if !inp.control_use_item || !inp.smart_cursor_is_used || !continuity {
+        st.locked_desired_direction = None;
+        st.locked_continuity_coords = None;
+    }
+    if !inp.smart_cursor_is_used {
+        return Ok(());
+    }
+    let item = inp.item;
+    let center = Vec2::new(
+        inp.position.x + inp.width as f32 / 2.0,
+        inp.position.y + inp.height as f32 / 2.0,
+    );
+    let screen_target_x = clamp(inp.tile_target_x, 10, inp.max_tiles_x - 10);
+    let screen_target_y = clamp(inp.tile_target_y, 10, inp.max_tiles_y - 10);
+    let mut look = Look {
+        grid,
+        inp,
+        st,
+        out,
+        info: Info {
+            item,
+            mouse: inp.mouse_world,
+            position: inp.position,
+            center,
+            screen_target_x,
+            screen_target_y,
+            rsx: 0,
+            rex: 0,
+            rsy: 0,
+            rey: 0,
+            paint_lookup: 0,
+            paint_coating_lookup: 0,
+        },
+        targets: Vec::new(),
+        points: Vec::new(),
+        endpoints: Vec::new(),
+        grapple_targets: Vec::new(),
+    };
+    look.run()
+}
+
+/// `UsingSmartCursorWithContinuity(player)`.
+fn using_smart_cursor_with_continuity(inp: &SmartCursorIn) -> bool {
+    let held = inp.item;
+    if held.create_tile >= 0 {
+        return set(&ts::PLATFORMS, held.create_tile);
+    }
+    false
+}
+
+impl<'a> Look<'a> {
+    /// `Main.tile[x, y]`: an index outside the array or a null slot throws in vanilla.
+    fn t(&self, x: i32, y: i32) -> R<T> {
+        match self.tile(x, y)? {
+            Some(t) => Ok(t),
+            None => Err(ERR_NULL),
+        }
+    }
+
+    /// `Main.tile[x, y]` as an optional (a null slot is `None`; an index outside the array is an exception).
+    fn tile(&self, x: i32, y: i32) -> R<Option<T>> {
+        let g = self.grid;
+        if x < 0 || y < 0 || x as usize >= g.width || y as usize >= g.height {
+            return Err(ERR_RANGE);
+        }
+        let r = g.records[x as usize * g.height + y as usize];
+        if r.present == 0 {
+            return Ok(None);
+        }
+        Ok(Some(T {
+            ty: r.tile_type as i32,
+            wall: r.wall as i32,
+            liquid: r.liquid as i32,
+            s: r.s_header,
+            b: r.b_header,
+            b3: r.b_header3,
+            fx: r.frame_x as i32,
+            fy: r.frame_y as i32,
+        }))
+    }
+
+    fn active_at(&self, x: i32, y: i32) -> R<bool> {
+        Ok(self.t(x, y)?.active())
+    }
+
+    fn solid(&self, ty: i32) -> bool {
+        usize::try_from(ty).ok().and_then(|i| self.grid.solid.get(i)).map_or(false, |v| *v != 0)
+    }
+
+    fn solid_top(&self, ty: i32) -> bool {
+        usize::try_from(ty).ok().and_then(|i| self.grid.solid_top.get(i)).map_or(false, |v| *v != 0)
+    }
+
+    fn no_attach(&self, ty: i32) -> bool {
+        usize::try_from(ty).ok().and_then(|i| self.grid.no_attach.get(i)).map_or(false, |v| *v != 0)
+    }
+
+    /// `WorldGen.SolidTile(Tile)`.
+    fn solid_tile(&self, t: &T) -> bool {
+        t.nactive() && self.solid(t.ty) && !self.solid_top(t.ty) && !t.half() && t.slope() == 0
+    }
+
+    /// `WorldGen.SolidTile(int i, int j)` is the same predicate through `Main.tile[i, j]` (null: true).
+    fn solid_tile_at(&self, x: i32, y: i32) -> R<bool> {
+        match self.tile(x, y)? {
+            None => Ok(true),
+            Some(t) => Ok(self.solid_tile(&t)),
+        }
+    }
+
+    /// `WorldGen.SolidTile2(Tile)`.
+    fn solid_tile2(&self, t: &T) -> bool {
+        t.active() && self.solid(t.ty) && t.slope() == 0 && !t.half() && !t.inactive()
+    }
+
+    /// `Collision.EmptyTile(x, y, ignoreTiles)` over every active player and NPC.
+    fn empty_tile(&self, x: i32, y: i32, ignore_tiles: bool) -> R<bool> {
+        let players: Vec<EmptyTilePlayer> = self
+            .inp
+            .peers
+            .iter()
+            .map(|p| EmptyTilePlayer {
+                x: p.x,
+                y: p.y,
+                width: p.width,
+                height: p.height,
+                active: p.active as u8,
+                dead: p.dead as u8,
+                ghost: p.ghost as u8,
+                reserved: 0,
+            })
+            .collect();
+        tile_grid::empty_tile(self.grid, x, y, ignore_tiles, &players, &self.inp.npcs).map_err(|_| ERR_RANGE)
+    }
+
+    /// `WorldGen.EmptyTileCheck(startX, endX, startY, endY, ignoreID)`.
+    fn empty_tile_check(&self, sx: i32, ex: i32, sy: i32, ey: i32, ignore_id: i32) -> R<bool> {
+        if sx < 0 || ex >= self.inp.max_tiles_x || sy < 0 || ey >= self.inp.max_tiles_y {
+            return Ok(false);
+        }
+        let flag = ignore_id != -1 && set(&ts::COMMON_SAPLING, ignore_id);
+        for i in sx..ex + 1 {
+            for j in sy..ey + 1 {
+                let t = self.t(i, j)?;
+                if !t.active() {
+                    continue;
+                }
+                match ignore_id {
+                    -1 => return Ok(false),
+                    11 => {
+                        if t.ty != 11 {
+                            return Ok(false);
+                        }
+                        continue;
+                    }
+                    71 => {
+                        if t.ty != 71 {
+                            return Ok(false);
+                        }
+                        continue;
+                    }
+                    _ => {}
+                }
+                if flag && !set(&ts::COMMON_SAPLING, t.ty) {
+                    match t.ty {
+                        3 | 24 | 32 | 61 | 62 | 69 | 71 | 73 | 74 | 82 | 83 | 84 | 110 | 113 | 184 | 201 | 233 | 352 | 485 | 529 | 530 | 637 | 655 => continue,
+                        _ => {}
+                    }
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
+    }
+
+    /// `WorldGen.CanKillTile(i, j)` (`blockDamaged` is not read here).
+    fn can_kill_tile(&self, i: i32, j: i32) -> R<bool> {
+        if i < 0 || j < 0 || i >= self.inp.max_tiles_x || j >= self.inp.max_tiles_y {
+            return Ok(false);
+        }
+        let tile = match self.tile(i, j)? {
+            None => return Ok(false),
+            Some(t) => t,
+        };
+        if !tile.active() {
+            return Ok(false);
+        }
+        if tile.wall == 350 {
+            return Ok(false);
+        }
+        let tile2 = if j >= 1 { self.tile(i, j - 1)? } else { None };
+        if let Some(t2) = tile2 {
+            if t2.active() {
+                let ty = t2.ty;
+                if set(&ts::IS_A_TREE_TRUNK, ty)
+                    && tile.ty != ty
+                    && (t2.fx != 66 || t2.fy < 0 || t2.fy > 44)
+                    && (t2.fx != 88 || t2.fy < 66 || t2.fy > 110)
+                    && t2.fy < 198
+                {
+                    return Ok(false);
+                }
+                match ty {
+                    323 => {
+                        if tile.ty != ty && (t2.fx == 66 || t2.fx == 220) {
+                            return Ok(false);
+                        }
+                    }
+                    21 | 26 | 72 | 77 | 88 | 467 | 488 => {
+                        if tile.ty != ty {
+                            return Ok(false);
+                        }
+                    }
+                    80 => {
+                        if tile.ty != ty {
+                            let num = t2.fx / 18;
+                            if (num as u32) <= 1 || ((num - 4) as u32) <= 1 {
+                                return Ok(false);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if set(&ts::BOULDERS, tile.ty) && self.check_boulder_chest(i, j)? {
+            return Ok(false);
+        }
+        match tile.ty {
+            10 => {
+                if is_locked_door(&tile) {
+                    return Ok(false);
+                }
+            }
+            235 => {
+                let num2 = i - tile.fx % 54 / 18;
+                for k in 0..3 {
+                    let t3 = self.t(num2 + k, j - 1)?;
+                    if t3.active() && self.reason_to_return_early(tile.ty, &t3, true) {
+                        return Ok(false);
+                    }
+                }
+            }
+            21 | 467 => {
+                if !(self.inp.can_destroy_chest)(i - tile.fx / 18 % 2, j - tile.fy / 18) {
+                    return Ok(false);
+                }
+            }
+            88 => {
+                if !(self.inp.can_destroy_chest)(i - tile.fx / 18 % 3, j - tile.fy / 18) {
+                    return Ok(false);
+                }
+            }
+            _ => {}
+        }
+        Ok(true)
+    }
+
+    /// `WorldGen.CheckTileBreakability_HasReasonToReturnEarly(ignoreType, target, scanForContainer)`.
+    fn reason_to_return_early(&self, ignore_type: i32, target: &T, scan_for_container: bool) -> bool {
+        if ignore_type != target.ty {
+            if target.ty == 77 && !self.inp.hard_mode {
+                return true;
+            }
+            if PREVENTS_TILE_REMOVAL_IF_ON_TOP_OF_IT(target.ty) {
+                return true;
+            }
+        }
+        if is_locked_door(target) {
+            return true;
+        }
+        scan_for_container && is_a_container(target)
+    }
+
+    /// `WorldGen.CheckBoulderChest(i, j)`.
+    fn check_boulder_chest(&self, i: i32, j: i32) -> R<bool> {
+        let here = self.t(i, j)?;
+        let mut num = here.fx / 18 * -1;
+        if num < -1 {
+            num += 2;
+        }
+        num += i;
+        let mut num2 = here.fy;
+        while num2 >= 36 {
+            num2 -= 36;
+        }
+        num2 = j - num2 / 18;
+        let ty = here.ty;
+        let a = self.t(num, num2 - 1)?;
+        let b = self.t(num + 1, num2 - 1)?;
+        Ok(self.reason_to_return_early(ty, &a, true) || self.reason_to_return_early(ty, &b, true))
+    }
+}
+
+fn is_locked_door(t: &T) -> bool {
+    if t.ty == 10 && t.fy >= 594 && t.fy <= 646 {
+        return t.fx < 54;
+    }
+    false
+}
+
+fn is_a_container(t: &T) -> bool {
+    set(&ts::BASIC_DRESSER, t.ty) || t.ty == 470 || t.ty == 475 || set(&ts::BASIC_CHEST, t.ty) || set(&ts::BASIC_CHEST_FAKE, t.ty)
+}
+
+#[allow(non_snake_case)]
+fn PREVENTS_TILE_REMOVAL_IF_ON_TOP_OF_IT(ty: i32) -> bool {
+    set(&ts::PREVENTS_TILE_REMOVAL_IF_ON_TOP_OF_IT, ty)
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// C-L1: the entry (SmartCursorHelper.cs 61-165) and its order of steps.
+
+impl<'a> Look<'a> {
+    fn run(&mut self) -> R<()> {
+        let inp = self.inp;
+        if self.tile(self.info.screen_target_x, self.info.screen_target_y)?.is_none() {
+            return Ok(());
+        }
+        let flag = self.is_hovering_over_an_interactable_tile_that_blocks_smart_cursor()?;
+        self.try_finding_paint_in_player_inventory();
+        let mut num = self.info.item.tile_boost;
+        if self.info.item.create_wall > 0 || self.info.item.create_tile > 0 || self.info.item.tile_wand > 0 {
+            num += inp.block_range;
+        }
+        self.get_tile_region(num);
+        self.info.rsx = clamp(self.info.rsx, 10, inp.max_tiles_x - 10);
+        self.info.rex = clamp(self.info.rex, 10, inp.max_tiles_x - 10);
+        self.info.rsy = clamp(self.info.rsy, 10, inp.max_tiles_y - 10);
+        self.info.rey = clamp(self.info.rey, 10, inp.max_tiles_y - 10);
+        let i = &self.info;
+        if !flag
+            || i.screen_target_x < i.rsx
+            || i.screen_target_x > i.rex
+            || i.screen_target_y < i.rsy
+            || i.screen_target_y > i.rey
+        {
+            self.grapple_targets.clear();
+            for c in inp.grapple_centers.iter() {
+                self.grapple_targets.push(Point::new(c.x as i32 / 16, c.y as i32 / 16));
+            }
+            let mut fx = -1;
+            let mut fy = -1;
+            let lim = inp.slice_limit;
+            if !inp.smart_axe_after_pickaxe {
+                self.step_axe(&mut fx, &mut fy)?;
+            }
+            self.step_force_cursor_to_any_minable_thing(&mut fx, &mut fy)?;
+            self.step_pickaxe_mine_shinies(&mut fx, &mut fy)?;
+            self.step_pickaxe_mine_solids(&mut fx, &mut fy)?;
+            if inp.smart_axe_after_pickaxe {
+                self.step_axe(&mut fx, &mut fy)?;
+            }
+            self.step_colored_wrenches(&mut fx, &mut fy)?;
+            self.step_multicolor_wrench(&mut fx, &mut fy)?;
+            self.step_hammers(&mut fx, &mut fy)?;
+            self.step_actuation_rod(&mut fx, &mut fy)?;
+            self.step_wire_cutter(&mut fx, &mut fy)?;
+            self.step_platforms(&mut fx, &mut fy)?;
+            self.step_minecart_tracks(&mut fx, &mut fy)?;
+            self.step_walls(&mut fx, &mut fy)?;
+            self.step_pumpkin_seeds(&mut fx, &mut fy)?;
+            self.step_grass_seeds(&mut fx, &mut fy)?;
+            self.step_moss(&mut fx, &mut fy)?;
+            self.step_pigronata(&mut fx, &mut fy)?;
+            self.step_boulders(&mut fx, &mut fy)?;
+            self.step_torch(&mut fx, &mut fy)?;
+            self.step_lawn_mower(&mut fx, &mut fy)?;
+            self.step_blocks_filling(&mut fx, &mut fy)?;
+            self.step_blocks_lines(&mut fx, &mut fy)?;
+            self.step_paint_roller(&mut fx, &mut fy)?;
+            self.step_paint_brush(&mut fx, &mut fy)?;
+            self.step_paint_scrapper(&mut fx, &mut fy)?;
+            self.step_acorns(&mut fx, &mut fy)?;
+            self.step_gem_corns(&mut fx, &mut fy)?;
+            self.step_empty_buckets(&mut fx, &mut fy)?;
+            self.step_actuators(&mut fx, &mut fy)?;
+            self.step_alchemy_seeds(&mut fx, &mut fy)?;
+            self.step_planter_box(&mut fx, &mut fy)?;
+            self.step_clay_pots(&mut fx, &mut fy)?;
+            self.step_staff_of_regrowth(&mut fx, &mut fy)?;
+            let _ = lim;
+            if fx != -1 && fy != -1 {
+                self.out.x = fx;
+                self.out.tile_target_x = fx;
+                self.out.y = fy;
+                self.out.tile_target_y = fy;
+                self.out.showing = true;
+            }
+            self.grapple_targets.clear();
+        }
+        Ok(())
+    }
+
+    /// `IsHoveringOverAnInteractableTileThatBlocksSmartCursor`.
+    fn is_hovering_over_an_interactable_tile_that_blocks_smart_cursor(&self) -> R<bool> {
+        let mut result = false;
+        let tile = self.t(self.info.screen_target_x, self.info.screen_target_y)?;
+        if tile.active() {
+            if set(&ts::DISABLE_SMART_CURSOR, tile.ty) {
+                result = true;
+            }
+            if tile.ty == 314 && self.inp.grav_dir == 1.0 {
+                result = true;
+            }
+        }
+        Ok(result)
+    }
+
+    /// `TryFindingPaintInplayerInventory`.
+    fn try_finding_paint_in_player_inventory(&mut self) {
+        self.info.paint_lookup = 0;
+        self.info.paint_coating_lookup = 0;
+        let ty = self.info.item.type_;
+        if ty == 1071 || ty == 1543 || ty == 1072 || ty == 1544 {
+            if let Some((paint, coating)) = self.inp.paint_item {
+                self.info.paint_coating_lookup = coating;
+                self.info.paint_lookup = paint;
+            }
+        }
+    }
+
+    /// `TileReachCheckSettings.Simple.GetTileRegion(player, out sx, out sy, out ex, out ey, TB)`.
+    fn get_tile_region(&mut self, tb: i32) {
+        let inp = self.inp;
+        let mut x = inp.tile_range_x;
+        let mut y = inp.tile_range_y;
+        if x > 20 {
+            x = 20;
+        }
+        if y > 20 {
+            y = 20;
+        }
+        x += tb;
+        y += tb;
+        self.info.rsx = (inp.position.x / 16.0) as i32 - x;
+        self.info.rex = (((inp.position.x + inp.width as f32) / 16.0) as f64).ceil() as i32 - 1 + x;
+        self.info.rsy = (inp.position.y / 16.0) as i32 - y;
+        self.info.rey = (((inp.position.y + inp.height as f32) / 16.0) as f64).ceil() as i32 - 1 + y;
+    }
+
+    /// The common tail of the target steps: the target nearest to `mouse` (the first on a tie), `None` when there is none.
+    /// `filter` skips a target (the `EmptyTile` and "not a track" tests); `Some((num, point))` has `num == -1` when every
+    /// target was skipped.
+    fn nearest(&self, from: Vec2, filter: &dyn Fn(&Self, Point) -> R<bool>) -> R<Option<(f32, Point)>> {
+        if self.targets.is_empty() {
+            return Ok(None);
+        }
+        let mut num = -1f32;
+        let mut point = self.targets[0];
+        for k in 0..self.targets.len() {
+            let t = self.targets[k];
+            if filter(self, t)? {
+                let d = tile_center(t).distance(from);
+                if num == -1.0 || d < num {
+                    num = d;
+                    point = t;
+                }
+            }
+        }
+        Ok(Some((num, point)))
+    }
+
+    /// Nearest target to the mouse, then the reach test: `focused = point` when it is in the reach box (and, with
+    /// `need_found`, when some target passed the filter).
+    fn finish_nearest(&mut self, fx: &mut i32, fy: &mut i32, filter: &dyn Fn(&Self, Point) -> R<bool>, need_found: bool) -> R<()> {
+        if let Some((num, point)) = self.nearest(self.info.mouse, filter)? {
+            let i = &self.info;
+            if in_tile_bounds(point.x, point.y, i.rsx, i.rsy, i.rex, i.rey) && (!need_found || num != -1.0) {
+                *fx = point.x;
+                *fy = point.y;
+            }
+        }
+        self.targets.clear();
+        Ok(())
+    }
+}
+
+fn all(_: &Look, _: Point) -> R<bool> {
+    Ok(true)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// C-L2: the pickaxe, axe and hammer steps (SmartCursorHelper.cs 1546-1732, 2280-2700).
+
+fn sign(v: f32) -> i32 {
+    // `Math.Sign(float)`.
+    if v > 0.0 {
+        1
+    } else if v < 0.0 {
+        -1
+    } else {
+        0
+    }
+}
+
+impl<'a> Look<'a> {
+    fn step_pickaxe_mine_shinies(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 2 {
+            return Ok(());
+        }
+        let i = &self.info;
+        let (rsx, rsy, rex, rey) = (i.rsx, i.rsy, i.rex, i.rey);
+        let item = i.item;
+        if item.pick <= 0 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        let mut num = 0;
+        for x in rsx..=rex {
+            for y in rsy..=rey {
+                let tile = self.t(x, y)?;
+                self.t(x - 1, y)?;
+                self.t(x + 1, y)?;
+                self.t(x, y + 1)?;
+                if !tile.active() {
+                    continue;
+                }
+                let num2 = ts::SMART_CURSOR_PICKAXE_PRIORITY_OVERRIDE.get(tile.ty);
+                if num2 > 0 {
+                    if num < num2 {
+                        num = num2;
+                    }
+                    self.targets.push(Point::new(x, y));
+                }
+            }
+        }
+        // `_targets2` is empty when the two `foreach` loops run, so nothing is removed.
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    fn step_pickaxe_mine_solids(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 2 {
+            return Ok(());
+        }
+        let inp = self.inp;
+        let width = inp.width;
+        let height = inp.height;
+        let grav_dir = inp.grav_dir;
+        let position = inp.position;
+        let center = self.info.center;
+        if self.info.item.pick <= 0 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        if inp.using_gamepad && inp.gamepad_idle {
+            self.info.mouse = center.add(Vec2::new((inp.direction * 1000) as f32, 0.0));
+        }
+        let vector = self.info.mouse.sub(center);
+        let mut num = sign(vector.x);
+        let mut num2 = sign(vector.y);
+        if vector.x.abs() > vector.y.abs() * 3.0 {
+            num2 = 0;
+            self.info.mouse.y = center.y;
+        }
+        if vector.y.abs() > vector.x.abs() * 3.0 {
+            num = 0;
+            self.info.mouse.x = center.x;
+        }
+        self.points.clear();
+        self.endpoints.clear();
+        let mut num3 = 1;
+        if num2 == -1 && num != 0 {
+            num3 = -1;
+        }
+        let num4 = ((position.x + (width / 2) as f32 + ((width / 2 - 1) * num) as f32) / 16.0) as i32;
+        let mut num5 = ((position.y as f64 + 0.1) / 16.0) as i32;
+        if num3 == -1 {
+            num5 = ((position.y + height as f32 - 1.0) / 16.0) as i32;
+        }
+        let num6 = width / 16 + if width % 16 != 0 { 1 } else { 0 };
+        let num7 = height / 16 + if height % 16 != 0 { 1 } else { 0 };
+        if num != 0 {
+            for i in 0..num7 {
+                if self.tile(num4, num5 + i * num3)?.is_some() {
+                    self.points.push(Point::new(num4, num5 + i * num3));
+                }
+            }
+        }
+        if num2 != 0 {
+            for j in 0..num6 {
+                let px = (position.x / 16.0) as i32 + j;
+                if self.tile(px, num5)?.is_some() {
+                    self.points.push(Point::new(px, num5));
+                }
+            }
+        }
+        let mouse = self.info.mouse;
+        let num8 = ((mouse.x + ((width / 2 - 1) * num) as f32) / 16.0) as i32;
+        let mut num9 = ((mouse.y as f64 + 0.1 - (height / 2 + 1) as f64) / 16.0) as i32;
+        if num3 == -1 {
+            num9 = ((mouse.y + (height / 2) as f32 - 1.0) / 16.0) as i32;
+        }
+        if grav_dir == -1.0 && num2 == 0 {
+            num9 += 1;
+        }
+        if grav_dir == 1.0 && num == 0 {
+            num9 += 1;
+        }
+        if num9 < 10 {
+            num9 = 10;
+        }
+        if num9 > inp.max_tiles_y - 10 {
+            num9 = inp.max_tiles_y - 10;
+        }
+        let num10 = width / 16 + if width % 16 != 0 { 1 } else { 0 };
+        let num11 = height / 16 + if height % 16 != 0 { 1 } else { 0 };
+        if in_world(inp, num8, num9, 40) {
+            if num != 0 {
+                for k in 0..num11 {
+                    if self.tile(num8, num9 + k * num3)?.is_some() {
+                        self.endpoints.push(Point::new(num8, num9 + k * num3));
+                    }
+                }
+            }
+            if num2 != 0 {
+                for l in 0..num10 {
+                    let ex = ((mouse.x - (width / 2) as f32) / 16.0) as i32 + l;
+                    if self.tile(ex, num9)?.is_some() {
+                        self.endpoints.push(Point::new(ex, num9));
+                    }
+                }
+            }
+        }
+        self.targets.clear();
+        let gt: Vec<TrsPoint> = self.grapple_targets.iter().map(|p| TrsPoint { x: p.x, y: p.y }).collect();
+        while !self.points.is_empty() && !self.endpoints.is_empty() {
+            let item = self.points[0];
+            let item2 = self.endpoints[0];
+            let (hit, col) = tile_grid::hit_line(
+                self.grid,
+                item.x,
+                item.y,
+                item2.x,
+                item2.y,
+                num * grav_dir as i32,
+                -num2 * grav_dir as i32,
+                &gt,
+                inp.max_tiles_x,
+                inp.max_tiles_y,
+            )
+            .map_err(|_| ERR_RANGE)?;
+            if !hit {
+                remove_first(&mut self.points, item);
+                remove_first(&mut self.endpoints, item2);
+                continue;
+            }
+            let col = Point::new(col.x, col.y);
+            if col.x != item2.x || col.y != item2.y {
+                self.targets.push(col);
+            }
+            let tile = self.t(col.x, col.y)?;
+            if !tile.inactive() && tile.active() && self.solid(tile.ty) && !self.solid_top(tile.ty) && !self.grapple_targets.contains(&col) {
+                self.targets.push(col);
+            }
+            remove_first(&mut self.points, item);
+            remove_first(&mut self.endpoints, item2);
+        }
+        let mut to_remove: Vec<Point> = Vec::new();
+        for m in 0..self.targets.len() {
+            let t = self.targets[m];
+            if !self.can_kill_tile(t.x, t.y)? {
+                to_remove.push(t);
+            }
+        }
+        for t in to_remove {
+            remove_first(&mut self.targets, t);
+        }
+        if !self.targets.is_empty() {
+            let mut num12 = -1f32;
+            let mut point = self.targets[0];
+            let mut value = center;
+            if inp.net_mode == 1 {
+                let mut num13 = 0;
+                let mut num14 = 0;
+                let mut num15 = 0;
+                let me = Peer { center, ..Peer::default() };
+                let dist = |a: Vec2, b: Vec2| a.distance(b);
+                for k in 0..(inp.who_am_i.max(0) as usize) {
+                    let p = inp.peers.get(k).copied().unwrap_or_default();
+                    if p.active && !p.dead && p.held_pick > 0 && p.item_animation > 0 {
+                        if dist(me.center, p.center) <= 8.0 {
+                            num13 += 1;
+                        }
+                        if dist(me.center, p.center) <= 80.0 && (p.center.y - center.y).abs() <= 12.0 {
+                            num14 += 1;
+                        }
+                    }
+                }
+                for k in (inp.who_am_i + 1) as usize..255 {
+                    let p = inp.peers.get(k).copied().unwrap_or_default();
+                    if p.active && !p.dead && p.held_pick > 0 && p.item_animation > 0 && dist(me.center, p.center) <= 8.0 {
+                        num15 += 1;
+                    }
+                }
+                if num13 > 0 {
+                    if num13 % 2 == 1 {
+                        value.x += 12.0;
+                    } else {
+                        value.x -= 12.0;
+                    }
+                    if num14 % 2 == 1 {
+                        value.y -= 12.0;
+                    }
+                }
+                if num15 > 0 && num13 == 0 {
+                    if num15 % 2 == 1 {
+                        value.x -= 12.0;
+                    } else {
+                        value.x += 12.0;
+                    }
+                }
+            }
+            for k in 0..self.targets.len() {
+                let d = tile_center(self.targets[k]).distance(value);
+                if num12 == -1.0 || d < num12 {
+                    num12 = d;
+                    point = self.targets[k];
+                }
+            }
+            let i = &self.info;
+            if in_tile_bounds(point.x, point.y, i.rsx, i.rsy, i.rex, i.rey) {
+                *fx = point.x;
+                *fy = point.y;
+            }
+        }
+        self.points.clear();
+        self.endpoints.clear();
+        self.targets.clear();
+        Ok(())
+    }
+
+    fn step_axe(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 2 {
+            return Ok(());
+        }
+        let i = &self.info;
+        let (rsx, rsy, rex, rey) = (i.rsx, i.rsy, i.rex, i.rey);
+        if i.item.axe <= 0 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        let mouse = i.mouse;
+        let mut num = -1f32;
+        for x in rsx..=rex {
+            for y in rsy..=rey {
+                if !self.active_at(x, y)? {
+                    continue;
+                }
+                let tile = self.t(x, y)?;
+                if !set(&ms::TILE_AXE, tile.ty) || set(&ts::IGNORE_SMART_CURSOR_PRIORITY_AXE, tile.ty) {
+                    continue;
+                }
+                let mut num2 = x;
+                let mut k = y;
+                let ty = tile.ty;
+                let inb = |a: i32, b: i32| in_tile_bounds(a, b, rsx, rsy, rex, rey);
+                if set(&ts::IS_A_TREE_TRUNK, ty) {
+                    if inb(num2 + 1, k) {
+                        let c = self.t(num2, k)?;
+                        if c.fy >= 198 && c.fx == 44 {
+                            num2 += 1;
+                        }
+                        let c = self.t(num2, k)?;
+                        if c.fx == 66 && c.fy <= 44 {
+                            num2 += 1;
+                        }
+                        let c = self.t(num2, k)?;
+                        if c.fx == 44 && c.fy >= 132 && c.fy <= 176 {
+                            num2 += 1;
+                        }
+                    }
+                    if inb(num2 - 1, k) {
+                        let c = self.t(num2, k)?;
+                        if c.fy >= 198 && c.fx == 66 {
+                            num2 -= 1;
+                        }
+                        let c = self.t(num2, k)?;
+                        if c.fx == 88 && c.fy >= 66 && c.fy <= 110 {
+                            num2 -= 1;
+                        }
+                        let c = self.t(num2, k)?;
+                        if c.fx == 22 && c.fy >= 132 && c.fy <= 176 {
+                            num2 -= 1;
+                        }
+                    }
+                    loop {
+                        let c = self.t(num2, k)?;
+                        if !(c.active() && c.ty == ty && self.t(num2, k + 1)?.ty == ty && inb(num2, k + 1)) {
+                            break;
+                        }
+                        k += 1;
+                    }
+                }
+                if tile.ty == 80 {
+                    if inb(num2 + 1, k) {
+                        let c = self.t(num2, k)?;
+                        if c.fx == 54 {
+                            num2 += 1;
+                        }
+                        let c = self.t(num2, k)?;
+                        if c.fx == 108 && c.fy == 36 {
+                            num2 += 1;
+                        }
+                    }
+                    if inb(num2 - 1, k) {
+                        let c = self.t(num2, k)?;
+                        if c.fx == 36 {
+                            num2 -= 1;
+                        }
+                        let c = self.t(num2, k)?;
+                        if c.fx == 108 && c.fy == 18 {
+                            num2 -= 1;
+                        }
+                    }
+                    loop {
+                        let c = self.t(num2, k)?;
+                        if !(c.active() && c.ty == 80 && self.t(num2, k + 1)?.ty == 80 && inb(num2, k + 1)) {
+                            break;
+                        }
+                        k += 1;
+                    }
+                }
+                if tile.ty == 323 || tile.ty == 72 {
+                    loop {
+                        let c = self.t(num2, k)?;
+                        let d = self.t(num2, k + 1)?;
+                        if !(c.active() && ((c.ty == 323 && d.ty == 323) || (c.ty == 72 && d.ty == 72)) && inb(num2, k + 1)) {
+                            break;
+                        }
+                        k += 1;
+                    }
+                }
+                let num3 = Vec2::new(num2 as f32 * 16.0 + 8.0, k as f32 * 16.0 + 8.0).distance(mouse);
+                if num == -1.0 || num3 < num {
+                    num = num3;
+                    *fx = num2;
+                    *fy = k;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn step_hammers(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 2 {
+            return Ok(());
+        }
+        let inp = self.inp;
+        let width = inp.width;
+        let height = inp.height;
+        if self.info.item.hammer > 0 && *fx == -1 && *fy == -1 {
+            let center = self.info.center;
+            let position = self.info.position;
+            let vector = self.info.mouse.sub(center);
+            let mut num = sign(vector.x);
+            let mut num2 = sign(vector.y);
+            if vector.x.abs() > vector.y.abs() * 3.0 {
+                num2 = 0;
+                self.info.mouse.y = center.y;
+            }
+            if vector.y.abs() > vector.x.abs() * 3.0 {
+                num = 0;
+                self.info.mouse.x = center.x;
+            }
+            self.points.clear();
+            self.endpoints.clear();
+            let mut num3 = 1;
+            if num2 == -1 && num != 0 {
+                num3 = -1;
+            }
+            let num4 = ((position.x + (width / 2) as f32 + ((width / 2 - 1) * num) as f32) / 16.0) as i32;
+            let mut num5 = ((position.y as f64 + 0.1) / 16.0) as i32;
+            if num3 == -1 {
+                num5 = ((position.y + height as f32 - 1.0) / 16.0) as i32;
+            }
+            let num6 = width / 16 + if width % 16 != 0 { 1 } else { 0 };
+            let num7 = height / 16 + if height % 16 != 0 { 1 } else { 0 };
+            if num != 0 {
+                for i in 0..num7 {
+                    if self.tile(num4, num5 + i * num3)?.is_some() {
+                        self.points.push(Point::new(num4, num5 + i * num3));
+                    }
+                }
+            }
+            if num2 != 0 {
+                for j in 0..num6 {
+                    let px = (position.x / 16.0) as i32 + j;
+                    if self.tile(px, num5)?.is_some() {
+                        self.points.push(Point::new(px, num5));
+                    }
+                }
+            }
+            let mouse = self.info.mouse;
+            let num8 = ((mouse.x + ((width / 2 - 1) * num) as f32) / 16.0) as i32;
+            let mut num9 = ((mouse.y as f64 + 0.1 - (height / 2 + 1) as f64) / 16.0) as i32;
+            if num3 == -1 {
+                num9 = ((mouse.y + (height / 2) as f32 - 1.0) / 16.0) as i32;
+            }
+            if inp.grav_dir == -1.0 && num2 == 0 {
+                num9 += 1;
+            }
+            if num9 < 10 {
+                num9 = 10;
+            }
+            if num9 > inp.max_tiles_y - 10 {
+                num9 = inp.max_tiles_y - 10;
+            }
+            let num10 = width / 16 + if width % 16 != 0 { 1 } else { 0 };
+            let num11 = height / 16 + if height % 16 != 0 { 1 } else { 0 };
+            if num != 0 {
+                for k in 0..num11 {
+                    if self.tile(num8, num9 + k * num3)?.is_some() {
+                        self.endpoints.push(Point::new(num8, num9 + k * num3));
+                    }
+                }
+            }
+            if num2 != 0 {
+                for l in 0..num10 {
+                    let ex = ((mouse.x - (width / 2) as f32) / 16.0) as i32 + l;
+                    if self.tile(ex, num9)?.is_some() {
+                        self.endpoints.push(Point::new(ex, num9));
+                    }
+                }
+            }
+            self.targets.clear();
+            while !self.points.is_empty() {
+                let item = self.points[0];
+                // `_endpoints[0]` throws (ArgumentOutOfRange) when the list is shorter.
+                let item2 = *self.endpoints.first().ok_or(ERR_ARG)?;
+                let item3 = tile_grid::hit_line_wall(self.grid, item.x, item.y, item2.x, item2.y, inp.max_tiles_x, inp.max_tiles_y)
+                    .map_err(|_| ERR_RANGE)?;
+                let item3 = Point::new(item3.x, item3.y);
+                if item3.x == -1 || item3.y == -1 {
+                    remove_first(&mut self.points, item);
+                    remove_first(&mut self.endpoints, item2);
+                    continue;
+                }
+                if item3.x != item2.x || item3.y != item2.y {
+                    self.targets.push(item3);
+                }
+                self.t(item3.x, item3.y)?;
+                if self.hit_wall_substep(item3.x, item3.y)? {
+                    self.targets.push(item3);
+                }
+                remove_first(&mut self.points, item);
+                remove_first(&mut self.endpoints, item2);
+            }
+            if !self.targets.is_empty() {
+                let mut num12 = -1f32;
+                let mut point = Point::new(-1, -1);
+                for m in 0..self.targets.len() {
+                    let tm = self.targets[m];
+                    let t = self.t(tm.x, tm.y)?;
+                    if !t.active() || t.ty != 26 {
+                        let d = tile_center(tm).distance(center);
+                        if num12 == -1.0 || d < num12 {
+                            num12 = d;
+                            point = tm;
+                        }
+                    }
+                }
+                let i = &self.info;
+                if point.x != -1 && in_tile_bounds(point.x, point.y, i.rsx, i.rsy, i.rex, i.rey) {
+                    self.out.pound_release = false;
+                    *fx = point.x;
+                    *fy = point.y;
+                }
+            }
+            self.targets.clear();
+            self.points.clear();
+            self.endpoints.clear();
+        }
+        if self.info.item.hammer <= 0 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        for n in rsx..=rex {
+            for y in rsy..=rey {
+                if self.t(n, y)?.wall > 0 && self.hit_wall_substep(n, y)? {
+                    self.targets.push(Point::new(n, y));
+                }
+            }
+        }
+        if !self.targets.is_empty() {
+            let mouse = self.info.mouse;
+            let mut num15 = -1f32;
+            let mut point2 = Point::new(-1, -1);
+            for k in 0..self.targets.len() {
+                let tk = self.targets[k];
+                let t = self.t(tk.x, tk.y)?;
+                if !t.active() || t.ty != 26 {
+                    let d = tile_center(tk).distance(mouse);
+                    if num15 == -1.0 || d < num15 {
+                        num15 = d;
+                        point2 = tk;
+                    }
+                }
+            }
+            let i = &self.info;
+            if point2.x != -1 && in_tile_bounds(point2.x, point2.y, i.rsx, i.rsy, i.rex, i.rey) {
+                self.out.pound_release = false;
+                *fx = point2.x;
+                *fy = point2.y;
+            }
+        }
+        self.targets.clear();
+        Ok(())
+    }
+
+    /// `Collision.HitWallSubstep(x, y)` (a null tile in its neighbourhood throws).
+    fn hit_wall_substep(&self, x: i32, y: i32) -> R<bool> {
+        tile_grid::hit_wall_substep(self.grid, x, y).ok_or(ERR_NULL)
+    }
+}
+
+// C-L5 (forced target): SmartCursorHelper.cs 2239-2278.
+impl<'a> Look<'a> {
+    fn step_force_cursor_to_any_minable_thing(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < FORCE_SLICE {
+            return Ok(());
+        }
+        let i = &self.info;
+        let (rsx, rsy, rex, rey) = (i.rsx, i.rsy, i.rex, i.rey);
+        let mouse = i.mouse;
+        let item = i.item;
+        if *fx != -1 || *fy != -1 || self.inp.using_gamepad {
+            return Ok(());
+        }
+        let x = (mouse.x / 16.0) as i32;
+        let y = (mouse.y / 16.0) as i32;
+        if in_tile_bounds(x, y, rsx, rsy, rex, rey) {
+            let tile = self.t(x, y)?;
+            let mut flag = tile.active() && self.can_kill_tile(x, y)? && (!self.solid(tile.ty) || self.solid_top(tile.ty));
+            if flag && set(&ms::TILE_AXE, tile.ty) && item.axe < 1 {
+                flag = false;
+            }
+            if flag && set(&ms::TILE_HAMMER, tile.ty) && item.hammer < 1 {
+                flag = false;
+            }
+            if flag && !set(&ms::TILE_HAMMER, tile.ty) && !set(&ms::TILE_AXE, tile.ty) && item.pick < 1 {
+                flag = false;
+            }
+            if flag {
+                *fx = x;
+                *fy = y;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The sub-slice that runs `Step_ForceCursorToAnyMinableThing`: the pickaxe, axe and hammer states are not equal without it (it runs
+/// before them and takes the tile under the mouse), so it lands with C-L2.
+const FORCE_SLICE: u8 = 2;
+
+/// The sub-slices ported and green against the battery (the harness runs the states up to it by default).
+pub const IMPLEMENTED_SLICE: u8 = 2;
+
+/// `WorldGen.InWorld(x, y, fluff)`.
+fn in_world(inp: &SmartCursorIn, x: i32, y: i32, fluff: i32) -> bool {
+    !(x < fluff || x >= inp.max_tiles_x - fluff || y < fluff || y >= inp.max_tiles_y - fluff)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Steps of the later sub-slices (stubs until their slice lands).
+
+#[allow(unused_variables)]
+impl<'a> Look<'a> {
+    fn step_colored_wrenches(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_multicolor_wrench(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_actuation_rod(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_wire_cutter(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_platforms(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_minecart_tracks(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_walls(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_pumpkin_seeds(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_grass_seeds(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_moss(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_pigronata(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_boulders(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_torch(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_lawn_mower(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_blocks_filling(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_blocks_lines(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_paint_roller(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_paint_brush(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_paint_scrapper(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_acorns(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_gem_corns(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_empty_buckets(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_actuators(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_alchemy_seeds(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_planter_box(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_clay_pots(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+    fn step_staff_of_regrowth(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The comparison battery (plan 70 8c1 part 7, sub-slice 1): the same fixture file as csharp/common/PortDiag/SmartCursorBattery.cs
+// reads, run through the port; the lines are compared with the vanilla lines (csharp/spike/headless/smart_cursor_vanilla.txt,
+// made by tools/smart-cursor-battery.sh). `SMART_CURSOR_PORT_OUT=<file>` writes the port's lines, `SMART_CURSOR_VANILLA=<file>`
+// names another vanilla file, `SMART_CURSOR_SLICE=<n>` runs the states of the sub-slices up to n (states are named `cN_...`).
+#[cfg(test)]
+mod battery {
+    use super::*;
+    use crate::item::defaults::{apply_defaults, DefaultsEnv};
+    use crate::tile_grid::TileRecord;
+    use std::collections::BTreeMap;
+
+    struct Env;
+    impl DefaultsEnv for Env {
+        fn item_count(&self) -> i32 {
+            6196
+        }
+        fn proj_hook(&self, _id: i32) -> bool {
+            false
+        }
+        fn variant_condition(&self, _c: u8) -> bool {
+            false
+        }
+        fn infected_seed(&self) -> bool {
+            false
+        }
+        fn is_a_material(&self, _id: i32) -> bool {
+            false
+        }
+        fn dye_armor(&self, _id: i32) -> i32 {
+            0
+        }
+        fn dye_hair(&self, _id: i32) -> i32 {
+            -1
+        }
+    }
+
+    fn table(s: &crate::item::id_sets::IdSet, n: usize) -> Vec<u8> {
+        (0..n as i32).map(|i| (s.get(i) != 0) as u8).collect()
+    }
+
+    fn scene(w: usize, h: usize, wall_house: &[u8]) -> Grid {
+        let n = 754;
+        let mut g = crate::tile_grid::tests::empty_grid(w, h);
+        g.solid = table(&ms::TILE_SOLID, n);
+        g.solid_top = table(&ms::TILE_SOLID_TOP, n);
+        g.platforms = table(&ts::PLATFORMS, n);
+        g.no_attach = table(&ms::TILE_NO_ATTACH, n);
+        g.closed_doors = vec![0; n];
+        g.wall_house = wall_house.to_vec();
+        g.conveyor_direction = vec![0; n];
+        g.ignored_by_npc_step_up = vec![0; n];
+        g.touch_damage_bleeding = vec![0; n];
+        g.suffocate = vec![0; n];
+        g.touch_damage_immediate = vec![0; n];
+        g.touch_damage_hot = vec![0; n];
+        g
+    }
+
+    fn pi(s: &str) -> i32 {
+        s.parse().unwrap()
+    }
+
+    fn fmt_pt(p: Option<Point>) -> String {
+        match p {
+            None => "-".to_string(),
+            Some(p) => format!("{},{}", p.x, p.y),
+        }
+    }
+
+    fn fill(g: &mut Grid, t: &[&str], kind: u8) {
+        let (x0, y0, x1, y1, a) = (pi(t[1]), pi(t[2]), pi(t[3]), pi(t[4]), pi(t[5]));
+        for x in x0..=x1 {
+            for y in y0..=y1 {
+                let h = g.height;
+                let r: &mut TileRecord = &mut g.records[x as usize * h + y as usize];
+                let (mut s, mut b, mut b3) = (r.s_header, r.b_header, r.b_header3);
+                let _ = &mut b3;
+                match kind {
+                    0 => {
+                        s |= 0x20;
+                        r.tile_type = a as u16;
+                        r.frame_x = 0;
+                        r.frame_y = 0;
+                        for f in &t[6..] {
+                            if *f == "h" {
+                                s |= 0x400;
+                            } else if f.len() == 2 && f.starts_with('s') {
+                                s = (s & !0x7000) | (((f.as_bytes()[1] - b'0') as u16) << 12);
+                            } else if *f == "i" {
+                                s |= 0x40;
+                            } else if *f == "a" {
+                                s |= 0x800;
+                            } else if *f == "air" {
+                                s &= !0x20;
+                            } else if let Some(v) = f.strip_prefix("fx=") {
+                                r.frame_x = pi(v) as i16;
+                            } else if let Some(v) = f.strip_prefix("fy=") {
+                                r.frame_y = pi(v) as i16;
+                            } else if let Some(v) = f.strip_prefix("p=") {
+                                s = (s & !0x1F) | (pi(v) as u16 & 0x1F);
+                            } else {
+                                panic!("tile flag {f}");
+                            }
+                        }
+                    }
+                    1 => r.wall = a as u16,
+                    2 => {
+                        r.liquid = a as u8;
+                        if t.len() > 6 && t[6] == "l" {
+                            b = (b & 0x9F) | 0x20;
+                        } else if t.len() > 6 && t[6] == "h" {
+                            b = (b & 0x9F) | 0x40;
+                        }
+                    }
+                    _ => match a {
+                        1 => s |= 0x80,
+                        2 => s |= 0x100,
+                        3 => s |= 0x200,
+                        _ => b |= 0x80,
+                    },
+                }
+                r.s_header = s;
+                r.b_header = b;
+            }
+        }
+    }
+
+    fn no_chest(_: i32, _: i32) -> bool {
+        true
+    }
+
+    /// Runs the fixture; returns (name, line) pairs in file order and the wallhouse table found in `wall_house`.
+    fn run_fixture(text: &str, wall_house: &[u8], limit: u8) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        let mut grid: Option<Grid> = None;
+        let mut max = (0, 0);
+        let mut surface = 100.0f64;
+        let mut st = SmartCursorState::default();
+        for raw in text.lines() {
+            let line = raw.split('#').next().unwrap();
+            let t: Vec<&str> = line.split_whitespace().collect();
+            if t.is_empty() {
+                continue;
+            }
+            match t[0] {
+                "scene" => {
+                    max = (pi(t[1]), pi(t[2]));
+                    surface = t.get(3).map_or(100.0, |v| v.parse().unwrap());
+                    grid = Some(scene(max.0 as usize, max.1 as usize, wall_house));
+                }
+                "T" => fill(grid.as_mut().unwrap(), &t, 0),
+                "W" => fill(grid.as_mut().unwrap(), &t, 1),
+                "L" => fill(grid.as_mut().unwrap(), &t, 2),
+                "R" => fill(grid.as_mut().unwrap(), &t, 3),
+                "N" => {
+                    let g = grid.as_mut().unwrap();
+                    let h = g.height;
+                    g.records[pi(t[1]) as usize * h + pi(t[2]) as usize].present = 0;
+                }
+                "S" => {
+                    let name = t[1].to_string();
+                    let slice = name.strip_prefix('c').and_then(|r| r.chars().next()).and_then(|c| c.to_digit(10)).unwrap_or(1) as u8;
+                    if slice > limit {
+                        continue;
+                    }
+                    let kv: BTreeMap<&str, &str> = t[2..].iter().map(|a| a.split_once('=').unwrap()).collect();
+                    let get = |k: &str, d: &str| -> String { kv.get(k).map_or(d.to_string(), |v| v.to_string()) };
+                    let px = pi(&get("px", "0"));
+                    let py = pi(&get("py", "0"));
+                    let grav = pi(&get("grav", "1"));
+                    let item = pi(&get("item", "0"));
+                    let (mx, my) = (pi(&get("mx", "0")), pi(&get("my", "0")));
+                    let mut rec = ItemRecord::new_item();
+                    apply_defaults(&mut rec, item, &Env).unwrap();
+                    let paint = pi(&get("paint", "0"));
+                    let paint_item = if paint != 0 {
+                        let mut pr = ItemRecord::new_item();
+                        apply_defaults(&mut pr, paint, &Env).unwrap();
+                        // `FindPaintOrCoating`: the first stack > 0 item with `PaintOrCoating`.
+                        if pr.paint != 0 || pr.paint_coating != 0 { Some((pr.paint as i32, pr.paint_coating as i32)) } else { None }
+                    } else {
+                        None
+                    };
+                    let mut grapple_centers = Vec::new();
+                    if let Some(g) = kv.get("grap") {
+                        for c in g.split(';') {
+                            let (a, b) = c.split_once(',').unwrap();
+                            grapple_centers.push(Vec2::new(pi(a) as f32, pi(b) as f32));
+                        }
+                    }
+                    let mut mouse = Vec2::new(mx as f32, my as f32);
+                    let (mut ttx, mut tty) = ((mouse.x / 16.0) as i32, (mouse.y / 16.0) as i32);
+                    if let Some(v) = kv.get("tt") {
+                        let (a, b) = v.split_once(',').unwrap();
+                        ttx = pi(a);
+                        tty = pi(b);
+                    }
+                    let position = Vec2::new(px as f32, py as f32);
+                    let mut peers = vec![Peer::default(); 1];
+                    peers[0] = Peer { active: true, dead: false, ghost: false, x: px, y: py, width: 20, height: 42, ..Peer::default() };
+                    if get("keep", "0") != "1" {
+                        st = SmartCursorState::default();
+                    }
+                    let repeat = pi(&get("repeat", "1"));
+                    let (rx, ry) = (pi(&get("rx", "0")), pi(&get("ry", "0")));
+                    let mut o = String::new();
+                    for r in 0..repeat {
+                        if r > 0 {
+                            mouse.x += rx as f32;
+                            mouse.y += ry as f32;
+                            ttx = (mouse.x / 16.0) as i32;
+                            tty = (mouse.y / 16.0) as i32;
+                        }
+                        let inp = SmartCursorIn {
+                            who_am_i: 0,
+                            active: true,
+                            dead: false,
+                            position,
+                            width: 20,
+                            height: 42,
+                            direction: pi(&get("dir", "1")),
+                            grav_dir: grav as f32,
+                            control_use_item: get("use", "1") == "1",
+                            pound_release: get("pound", "0") == "1",
+                            actuation_rod_lock: get("rodlock", "0") == "1",
+                            actuation_rod_lock_setting: get("rodset", "0") == "1",
+                            block_range: pi(&get("blockrange", "0")),
+                            tile_target_x: ttx,
+                            tile_target_y: tty,
+                            tile_range_x: 5,
+                            tile_range_y: 3,
+                            item: SmartItem::from_record(&rec),
+                            paint_item,
+                            grapple_centers: grapple_centers.clone(),
+                            mouse_world: mouse,
+                            max_tiles_x: max.0,
+                            max_tiles_y: max.1,
+                            world_surface: surface,
+                            net_mode: 0,
+                            smart_cursor_is_used: get("sc", "1") == "1",
+                            using_gamepad: false,
+                            gamepad_idle: false,
+                            day_time: get("day", "1") == "1",
+                            blood_moon: get("blood", "0") == "1",
+                            moon_phase: pi(&get("moon", "0")),
+                            raining: get("rain", "0") == "1",
+                            cloud_alpha: 0.0,
+                            remix_world: false,
+                            hard_mode: get("hard", "0") == "1",
+                            time: get("time", "0").parse().unwrap(),
+                            smart_axe_after_pickaxe: get("axe", "0") == "1",
+                            smart_blocks_enabled: get("blocks", "0") == "1",
+                            wires_tool_mode: pi(&get("wires", "1")),
+                            peers: peers.clone(),
+                            npcs: Vec::new(),
+                            can_destroy_chest: no_chest,
+                            slice_limit: limit,
+                        };
+                        let mut res = SmartCursorOut { tile_target_x: ttx, tile_target_y: tty, pound_release: inp.pound_release, ..Default::default() };
+                        let r = smart_cursor_lookup(grid.as_ref().unwrap(), &inp, &mut st, &mut res);
+                        let err = match r {
+                            Ok(()) => String::new(),
+                            Err(ERR_NULL) => " throws=NullReferenceException".to_string(),
+                            Err(ERR_RANGE) => " throws=IndexOutOfRangeException".to_string(),
+                            Err(_) => " throws=ArgumentOutOfRangeException".to_string(),
+                        };
+                        if !o.is_empty() {
+                            o.push_str(" | ");
+                        }
+                        o.push_str(&format!(
+                            "show={} x={} y={} tt={},{} lock={} cont={}{}",
+                            res.showing as i32,
+                            res.x,
+                            res.y,
+                            res.tile_target_x,
+                            res.tile_target_y,
+                            fmt_pt(st.locked_desired_direction),
+                            fmt_pt(st.locked_continuity_coords),
+                            err
+                        ));
+                        let _ = res;
+                    }
+                    out.push((name.clone(), format!("{} {}", name, o)));
+                }
+                other => panic!("unknown fixture command {other}"),
+            }
+        }
+        out
+    }
+
+    fn root() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../csharp/spike/headless")
+    }
+
+    #[test]
+    fn smart_cursor_battery_equals_vanilla() {
+        let fixture = std::fs::read_to_string(root().join("smart_cursor_fixtures.tsv")).unwrap();
+        let vanilla_path = std::env::var("SMART_CURSOR_VANILLA").map(std::path::PathBuf::from).unwrap_or_else(|_| root().join("smart_cursor_vanilla.txt"));
+        let vanilla = std::fs::read_to_string(&vanilla_path).unwrap_or_default();
+        let limit: u8 = std::env::var("SMART_CURSOR_SLICE").ok().and_then(|v| v.parse().ok()).unwrap_or(IMPLEMENTED_SLICE);
+        let mut wall_house = vec![0u8; 367];
+        let mut vmap: BTreeMap<String, String> = BTreeMap::new();
+        for l in vanilla.lines() {
+            if let Some(ids) = l.strip_prefix("#wallhouse") {
+                for id in ids.split_whitespace() {
+                    wall_house[pi(id) as usize] = 1;
+                }
+            } else if let Some(f) = l.strip_prefix("#item ") {
+                // `#item <type> <type> createTile createWall tileWand tileBoost pick axe hammer placeStyle paint paintCoating`
+                let v: Vec<i32> = f.split_whitespace().map(pi).collect();
+                let mut r = ItemRecord::new_item();
+                apply_defaults(&mut r, v[0], &Env).unwrap();
+                let got = [r.type_, r.create_tile, r.create_wall, r.tile_wand, r.tile_boost, r.pick, r.axe, r.hammer, r.place_style, r.paint as i32, r.paint_coating as i32];
+                assert_eq!(&got[..], &v[1..], "item {} defaults differ from vanilla", v[0]);
+            } else if let Some((name, _)) = l.split_once(' ') {
+                vmap.insert(name.to_string(), l.to_string());
+            }
+        }
+        let port = run_fixture(&fixture, &wall_house, limit);
+        if let Ok(p) = std::env::var("SMART_CURSOR_PORT_OUT") {
+            let mut s = String::new();
+            for (_, l) in &port {
+                s.push_str(l);
+                s.push('\n');
+            }
+            std::fs::write(p, s).unwrap();
+        }
+        if vmap.is_empty() {
+            return; // no vanilla file yet: smoke only
+        }
+        let mut bad = Vec::new();
+        for (name, line) in &port {
+            match vmap.get(name) {
+                Some(v) if v == line => {}
+                Some(v) => bad.push(format!("{name}\n  vanilla: {v}\n  port:    {line}")),
+                None => bad.push(format!("{name}: no vanilla line")),
+            }
+        }
+        assert!(bad.is_empty(), "{} of {} states differ:\n{}", bad.len(), port.len(), bad.join("\n"));
+    }
+}

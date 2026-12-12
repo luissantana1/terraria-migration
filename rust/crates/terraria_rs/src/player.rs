@@ -2523,6 +2523,7 @@ mod u21_place_tiles;
 mod u22_place_misc;
 mod u23_tools;
 mod u24_owner;
+pub mod smart_cursor;
 // ABI 34: buffs, equipment, set bonuses, luck, regen. `buffs` is the `UpdateBuffs` segment chain (units 25..=27) plus the
 // buff table and the ported buff-list operations every unit calls inline; `equip` is the `ApplyEquipFunctional` chain
 // (units 32..=33).
