@@ -15,9 +15,10 @@ use trs_render::{Blend, SpriteSampler};
 use common::draw_lines;
 use trs_ui::draw::{draw_tree, Assets, DrawInput, Tex};
 use trs_ui::misc::{Particle, ParticleSettings};
-use trs_ui::text::{new_text_box, new_text_panel};
+use trs_ui::text::{new_header, new_icon_text_button, new_selectable_text_panel, new_text_box, new_text_panel, new_ui_text};
 use trs_ui::sliders::{new_colored_slider, new_colored_slider_simple, new_vertical_slider, take_sets, BlipColor};
 use trs_ui::style::StyleDimension;
+use trs_ui::textdraw::TextInput;
 use trs_ui::list;
 use trs_ui::tree::{ElementTree, NodeId, KIND_ELEMENT, KIND_LIST};
 use trs_ui::user_interface::{FrameInput, UserInterface};
@@ -28,9 +29,12 @@ use trs_ui::widgets::{
 };
 
 const SPEC: &str = include_str!("../../../../csharp/spike/headless/ui_widget_fixtures.tsv");
+const SPEC_8B4: &str = include_str!("../../../../csharp/spike/headless/ui_widget_fixtures_8b4.tsv");
 const TEXTURES: &str = include_str!("data/widgets_textures.txt");
 const VANILLA_LAYOUT: &str = include_str!("data/widgets_vanilla_layout.txt");
 const VANILLA_DRAWS: &str = include_str!("data/widgets_vanilla_draws.txt");
+const VANILLA_LAYOUT_8B4: &str = include_str!("data/widgets8b4_vanilla_layout.txt");
+const VANILLA_DRAWS_8B4: &str = include_str!("data/widgets8b4_vanilla_draws.txt");
 
 struct Spec {
     index: usize,
@@ -63,9 +67,9 @@ impl Spec {
     }
 }
 
-fn parse_fixtures() -> Vec<Fixture> {
+fn parse_fixtures(spec: &str) -> Vec<Fixture> {
     let mut out: Vec<Fixture> = Vec::new();
-    for raw in SPEC.lines() {
+    for raw in spec.lines() {
         if raw.is_empty() || raw.starts_with('#') {
             continue;
         }
@@ -198,6 +202,11 @@ fn build(tree: &mut ElementTree, assets: &Assets, fx: &Fixture) -> Vec<NodeId> {
                 // ARGS=text,scale,large ("empty" is the empty string, text.rs).
                 "UITextPanel" => new_text_panel(tree, assets, text_arg(a[0]), a[1].parse().unwrap(), flag(a[2])),
                 "UITextBox" => new_text_box(tree, assets, text_arg(a[0]), a[1].parse().unwrap(), flag(a[2])),
+                "UISelectableTextPanel" => new_selectable_text_panel(tree, assets, text_arg(a[0]), a[1].parse().unwrap(), flag(a[2])),
+                "UIText" => new_ui_text(tree, assets, text_arg(a[0]), a[1].parse().unwrap(), flag(a[2])),
+                "UIHeader" => new_header(tree, assets, if a.is_empty() { None } else { Some(text_arg(a[0])) }),
+                // ARGS=title,textColor,icon (or null),textSize,alignX,widthReduction (the last two are unused by vanilla).
+                "UIIconTextButton" => new_icon_text_button(tree, assets, Some(text_arg(a[0])), color(a[1]), if a[2] == "null" { None } else { Some(a[2]) }, a[3].parse().unwrap()),
                 "UIList" => list::new_list(tree, "UIList"),
                 other => panic!("widget class {other} is not ported yet"),
             }
@@ -303,6 +312,22 @@ fn members(tree: &mut ElementTree, assets: &Assets, id: NodeId, s: &Spec) {
                 tree.get_mut(id).overflow_hidden = flag(value);
                 continue;
             }
+            // The setters that run code on the tree (the property setters of UIText and UIHeader, UIIconTextButton's field).
+            match (&tree.get(id).widget, key) {
+                (Widget::Text(_), "IsWrapped") => {
+                    trs_ui::text::ui_text_set_wrapped(tree, id, flag(value));
+                    continue;
+                }
+                (Widget::Header(_), "Text") => {
+                    trs_ui::text::header_set_text(tree, id, value);
+                    continue;
+                }
+                (Widget::IconButton(_), "FadeFromBlack") => {
+                    trs_ui::text::icon_button_set_fade(tree, id, value.parse().unwrap());
+                    continue;
+                }
+                _ => {}
+            }
             let w = &mut tree.get_mut(id).widget;
             match (w, key) {
                 (Widget::Panel(p), "BorderColor") => p.border_color = color(value),
@@ -335,8 +360,18 @@ fn members(tree: &mut ElementTree, assets: &Assets, id: NodeId, s: &Spec) {
                 (Widget::TextBox(b), "HideSelf") => b.hide_self = flag(value),
                 (Widget::TextBox(b), "DrawPanel") => b.panel.draw_panel = flag(value),
                 (Widget::TextBox(b), "HideContents") => b.panel.hide_contents = flag(value),
+                (Widget::TextBox(b), "TextColor") => b.panel.color = color(value),
                 (Widget::TextPanel(t), "DrawPanel") => t.draw_panel = flag(value),
                 (Widget::TextPanel(t), "HideContents") => t.hide_contents = flag(value),
+                (Widget::TextPanel(t), "TextColor") => t.color = color(value),
+                (Widget::SelectablePanel(p), "DrawPanel") => p.panel.draw_panel = flag(value),
+                (Widget::SelectablePanel(p), "Selected") => p.selected = flag(value),
+                (Widget::SelectablePanel(p), "TextColor") => p.panel.color = color(value),
+                (Widget::Text(t), "TextColor") => t.color = color(value),
+                (Widget::Text(t), "ShadowColor") => t.shadow_color = color(value),
+                (Widget::Text(t), "DynamicallyScaleDownToWidth") => t.dynamically_scale_down_to_width = flag(value),
+                (Widget::Text(t), "TextOriginX") => t.text_origin_x = value.parse().unwrap(),
+                (Widget::Text(t), "TextOriginY") => t.text_origin_y = value.parse().unwrap(),
                 (w, key) => panic!("SET {key} on {w:?} is not ported"),
             }
         }
@@ -417,12 +452,13 @@ fn layout_lines(tree: &ElementTree, root: NodeId, label: &str, out: &mut Vec<Str
 }
 
 /// Runs every fixture: the layout dump and the draw lines, as the vanilla probe prints them.
-fn run_all() -> (Vec<String>, Vec<String>) {
-    let assets = assets();
+fn run_all(spec: &str) -> Option<(Vec<String>, Vec<String>)> {
+    let mut assets = assets();
+    common::load_text_fonts(&mut assets, "widgets")?;
     let mut layout = Vec::new();
     let mut draws = Vec::new();
     let mut pending = Vec::new();
-    for fx in parse_fixtures() {
+    for fx in parse_fixtures(spec) {
         let mut tree = ElementTree::new([1152.0, 864.0], 1.0);
         let built = build(&mut tree, &assets, &fx);
         let root = built[0];
@@ -449,7 +485,7 @@ fn run_all() -> (Vec<String>, Vec<String>) {
             let mut batch = UiBatch::new();
             batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(Affine2::IDENTITY)).unwrap();
             // The trigger is the mouse button (the probe sets PlayerInput.Triggers from the step); no gamepad, no ignored mouse.
-            let draw_input = DrawInput { mouse: input.mouse, left: input.left, trigger_left: input.left, ignore_mouse_interface: false, using_gamepad: false, text: Default::default() };
+            let draw_input = DrawInput { mouse: input.mouse, left: input.left, trigger_left: input.left, ignore_mouse_interface: false, using_gamepad: false, text: TextInput { pulse: 0, mouse: input.mouse, glyph_time: 0.1 } };
             draw_tree(&mut ui.tree, root, draw_input, &mut batch).unwrap();
             // The setter calls of the frame (the probe's SliderStore) are the getter values of the next frame.
             take_sets(&mut ui.tree);
@@ -459,7 +495,7 @@ fn run_all() -> (Vec<String>, Vec<String>) {
             step_no += 1;
         }
     }
-    (layout, draws)
+    Some((layout, draws))
 }
 
 fn first_diff(name: &str, got: &[String], want: &str) {
@@ -472,14 +508,28 @@ fn first_diff(name: &str, got: &[String], want: &str) {
 
 #[test]
 fn widget_layout_equals_vanilla() {
-    let (layout, _) = run_all();
+    let Some((layout, _)) = run_all(SPEC) else { return };
     first_diff("layout", &layout, VANILLA_LAYOUT);
 }
 
 #[test]
 fn widget_draw_calls_equal_vanilla() {
-    let (_, draws) = run_all();
+    let Some((_, draws)) = run_all(SPEC) else { return };
     first_diff("draws", &draws, VANILLA_DRAWS);
+}
+
+/// The text widgets of 8b4 slice 5 (`ui_widget_fixtures_8b4.tsv`): the layout dump and the draw record, text rows and glyph
+/// draws included.
+#[test]
+fn text_widget_layout_equals_vanilla() {
+    let Some((layout, _)) = run_all(SPEC_8B4) else { return };
+    first_diff("layout", &layout, VANILLA_LAYOUT_8B4);
+}
+
+#[test]
+fn text_widget_draw_calls_equal_vanilla() {
+    let Some((_, draws)) = run_all(SPEC_8B4) else { return };
+    first_diff("draws", &draws, VANILLA_DRAWS_8B4);
 }
 
 /// The probe's particle (UiLayoutProbe.cs `ProbeParticle`): a fixed step each update, living 30 + 5 * id updates, drawing one

@@ -16,4 +16,5 @@ tex Images/ColorBar 178 16
 tex Images/ColorBlip 2 8
 tex Images/UI/Slider_Highlight 178 16
 tex Images/ColorSlider 11 25
+tex Images/UI/Glyphs_0 700 84
 tex Images/MagicPixel 1 1000

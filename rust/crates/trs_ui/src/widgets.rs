@@ -43,6 +43,10 @@ pub enum Widget {
     ParticleLayer(ParticleLayer),
     TextPanel(crate::text::TextPanel),
     TextBox(crate::text::TextBox),
+    SelectablePanel(crate::text::SelectablePanel),
+    Text(crate::text::UiText),
+    Header(crate::text::Header),
+    IconButton(crate::text::IconTextButton),
 }
 
 impl Widget {
@@ -53,8 +57,12 @@ impl Widget {
         match self {
             Widget::Plain => Ok(()),
             Widget::Panel(p) => p.draw_self(dims, batch),
-            Widget::TextPanel(t) => crate::text::draw_text_panel(t, dims, tree.inner_dimensions(id), batch),
-            Widget::TextBox(b) => crate::text::draw_text_box(b, dims, tree.inner_dimensions(id), batch),
+            Widget::TextPanel(t) => crate::text::draw_text_panel(t, dims, tree.inner_dimensions(id), &input.text, batch),
+            Widget::TextBox(b) => crate::text::draw_text_box(b, dims, tree.inner_dimensions(id), &input.text, batch),
+            Widget::SelectablePanel(p) => crate::text::draw_selectable(p, dims, tree.inner_dimensions(id), tree.get(id).is_mouse_hovering, &input.text, batch),
+            Widget::Text(t) => crate::text::draw_ui_text(t, tree.inner_dimensions(id), &input.text, batch),
+            Widget::Header(h) => crate::text::draw_header(h, dims, batch),
+            Widget::IconButton(b) => b.draw_self(dims, &mut tree.sounds, batch),
             Widget::Image(i) => i.draw_self(dims, batch),
             Widget::ImageFramed(i) => i.draw_self(dims, batch),
             Widget::Sliced(s) => s.draw_self(dims, batch),
@@ -91,6 +99,10 @@ pub fn event_pre(tree: &mut ElementTree, id: NodeId, kind: MouseKind, _target: N
             t.toggle();
         }
     }
+    // `UIIconTextButton.LeftMouseDown`: the click sound, then the base.
+    if matches!(tree.get(id).widget, Widget::IconButton(_)) && kind == MouseKind::LeftDown {
+        tree.sounds.push(SOUND_UI_HOVER);
+    }
 }
 
 /// The mouse handlers that run after the base handler (`base.X(evt)` first, then the widget's own code, as vanilla's
@@ -103,6 +115,11 @@ pub fn event_post(tree: &mut ElementTree, id: NodeId, kind: MouseKind, target: N
     }
     match &mut tree.get_mut(id).widget {
         Widget::ImageButton(_) if kind == MouseKind::MouseOver => tree.sounds.push(SOUND_UI_HOVER),
+        Widget::IconButton(b) => match kind {
+            MouseKind::MouseOver => crate::text::icon_button_hover(b, true),
+            MouseKind::MouseOut => crate::text::icon_button_hover(b, false),
+            _ => {}
+        },
         Widget::ColoredImageButton(b) => match kind {
             MouseKind::MouseOver => {
                 b.hovered = true;

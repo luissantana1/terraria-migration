@@ -1,9 +1,129 @@
-# plan 70, 8b3b slice 3 (BLOCKED on 8b4): text that is not empty needs the font (measure and glyphs). Vanilla measured
-# "abc" in this box (width 51 = 24 + the text), so the constructor keeps the text. Write and Backspace need the same measure.
-fixture	text_box_8b4
+# plan 70, 8b4 slice 5: the text widgets (UITextPanel and UITextBox with text, UISelectableTextPanel, UIText, UIHeader, UIIconTextButton).
+# Same format as ui_widget_fixtures.tsv. ARGS: text,scale,large for the text widgets; UIHeader ARGS=text; UIIconTextButton
+# ARGS=title,textColor,icon (a path or null),textSize,alignX,widthReduction. SET Selected=1 is UISelectableTextPanel.IsSelected = true.
+fixture	text_panel_text
 0	-	state	UIState
-1	0	el	UIElement	L=10/0	T=10/0	W=300/0	H=300/0
-2	1	el	UITextBox	ARGS=abc,1,0	SET=ShowInputTicker=false	L=20/0	T=60/0	W=0/0	H=0/0
-3	1	el	UITextBox	ARGS=empty,1,0	SET=ShowInputTicker=false	CALL=SetTextMaxLength:3|Write:abcdef|Backspace:	L=20/0	T=160/0	W=0/0	H=0/0
+1	0	el	UIElement	L=10/0	T=10/0	W=400/0	H=560/0
+2	1	el	UITextPanel	ARGS=Hello,1,0	L=20/0	T=20/0	W=0/0	H=0/0
+3	1	el	UITextPanel	ARGS=Hello World,1.5,0	L=20/0	T=80/0	W=0/0	H=0/0
+4	1	el	UITextPanel	ARGS=Big,1,1	L=20/0	T=150/0	W=0/0	H=0/0
+5	1	el	UITextPanel	ARGS=Big,0.75,1	L=20/0	T=230/0	W=0/0	H=0/0
+6	1	el	UITextPanel	ARGS=secret,1,0	SET=HideContents=true	L=20/0	T=300/0	W=0/0	H=0/0
+7	1	el	UITextPanel	ARGS=nopanel,1,0	SET=DrawPanel=false;TextColor=255/200/100/255	L=20/0	T=360/0	W=0/0	H=0/0
+8	1	el	UITextPanel	ARGS=[c/FF0000:Red] and [g:3],1,0	L=20/0	T=400/0	W=0/0	H=0/0
+9	1	el	UITextPanel	ARGS=wide,1,0	L=20/0	T=470/0	W=300/0	H=40/0
 step	0	0	0	0	0
 step	40	40	0	0	0
+step	60	40	0	0	0
+fixture	text_box_ticker
+0	-	state	UIState
+1	0	el	UIElement	L=10/0	T=10/0	W=400/0	H=560/0
+2	1	el	UITextBox	ARGS=abc,1,0	SET=ShowInputTicker=false	L=20/0	T=20/0	W=0/0	H=0/0
+3	1	el	UITextBox	ARGS=empty,1,0	SET=ShowInputTicker=false	CALL=SetTextMaxLength:3|Write:abcdef|Backspace:	L=20/0	T=80/0	W=0/0	H=0/0
+4	1	el	UITextBox	ARGS=empty,1,0	CALL=Write:Hello|CursorLeft:|CursorLeft:|Write:XY	L=20/0	T=140/0	W=0/0	H=0/0
+5	1	el	UITextBox	ARGS=ab,1.5,1	CALL=Write:cd|Backspace:|Backspace:	L=20/0	T=200/0	W=0/0	H=0/0
+6	1	el	UITextBox	ARGS=ticker,1,0	SET=DrawPanel=false	L=20/0	T=280/0	W=0/0	H=0/0
+7	1	el	UITextBox	ARGS=gone,1,0	SET=HideSelf=true	L=20/0	T=340/0	W=0/0	H=0/0
+8	1	el	UITextBox	ARGS=pw,1,0	SET=HideContents=true	L=20/0	T=400/0	W=0/0	H=0/0
+step	0	0	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+fixture	selectable
+0	-	state	UIState
+1	0	el	UIElement	L=10/0	T=10/0	W=400/0	H=560/0
+2	1	el	UISelectableTextPanel	ARGS=Option,1,0	L=20/0	T=20/0	W=0/0	H=0/0
+3	1	el	UISelectableTextPanel	ARGS=Chosen,1,0	SET=Selected=1	L=20/0	T=80/0	W=0/0	H=0/0
+4	1	el	UISelectableTextPanel	ARGS=Large,1,1	L=20/0	T=140/0	W=0/0	H=0/0
+5	1	el	UISelectableTextPanel	ARGS=NoPanel,1,0	SET=DrawPanel=false	L=20/0	T=220/0	W=0/0	H=0/0
+step	0	0	0	0	0
+step	45	40	0	0	0
+step	45	100	0	0	0
+step	300	300	0	0	0
+fixture	ui_text
+0	-	state	UIState
+1	0	el	UIElement	L=10/0	T=10/0	W=400/0	H=560/0
+2	1	el	UIText	ARGS=Plain,1,0	L=20/0	T=20/0	W=0/0	H=0/0
+3	1	el	UIText	ARGS=Scaled,0.75,0	L=20/0	T=50/0	W=0/0	H=0/0
+4	1	el	UIText	ARGS=Scaled,1.5,0	L=20/0	T=80/0	W=0/0	H=0/0
+5	1	el	UIText	ARGS=Large,1,1	L=20/0	T=130/0	W=0/0	H=0/0
+6	1	el	UIText	ARGS=Tags [c/FF0000:red] [g:3] [g:25] [n:Guide],1,0	L=20/0	T=190/0	W=0/0	H=0/0
+7	1	el	UIText	ARGS=Coloured,1,0	SET=TextColor=255/128/0/255;ShadowColor=0/0/255/255	L=20/0	T=220/0	W=0/0	H=0/0
+8	1	el	UIText	ARGS=Half alpha,1,0	SET=TextColor=255/255/255/128	L=20/0	T=250/0	W=0/0	H=0/0
+9	1	el	UIText	ARGS=Wrapped text that is quite long indeed and goes on,1,0	SET=IsWrapped=true	L=20/0	T=280/0	W=200/0	H=120/0
+10	1	el	UIText	ARGS=Scaled down text that is far too wide,1,0	SET=DynamicallyScaleDownToWidth=true	L=20/0	T=420/0	W=120/0	H=30/0
+11	1	el	UIText	ARGS=Origin,1,0	SET=TextOriginX=0;TextOriginY=1	L=20/0	T=460/0	W=200/0	H=50/0
+12	1	el	UIText	ARGS=empty,1,0	L=20/0	T=520/0	W=100/0	H=20/0
+step	0	0	0	0	0
+step	40	40	0	0	0
+fixture	header
+0	-	state	UIState
+1	0	el	UIElement	L=10/0	T=10/0	W=400/0	H=560/0
+2	1	el	UIHeader	ARGS=Header	L=20/0	T=20/0
+3	1	el	UIHeader	ARGS=empty	L=20/0	T=100/0
+4	1	el	UIHeader	ARGS=Changed	SET=Text=Other title	L=20/0	T=150/0
+5	1	el	UIHeader	ARGS=Ångström	L=20/0	T=250/0
+step	0	0	0	0	0
+step	40	40	0	0	0
+fixture	icon_button
+0	-	state	UIState
+1	0	el	UIElement	L=10/0	T=10/0	W=400/0	H=560/0
+2	1	el	UIIconTextButton	ARGS=Play,255/255/255/255,null,1,0.5,10	L=20/0	T=20/0
+3	1	el	UIIconTextButton	ARGS=Create,255/255/0/255,Images/UI/CharCreation/SmallPanel,1,0.5,10	L=20/0	T=80/0
+4	1	el	UIIconTextButton	ARGS=Small,200/200/200/255,Images/UI/CharCreation/SmallPanel,0.75,0.5,10	L=20/0	T=160/0
+5	1	el	UIIconTextButton	ARGS=Faded,255/255/255/255,null,1,0.5,10	SET=FadeFromBlack=0.5	L=20/0	T=240/0
+step	0	0	0	0	0
+step	40	40	0	0	0
+step	40	40	1	0	0
+step	40	40	0	0	0
+step	40	40	0	0	0
+step	300	300	0	0	0
+step	40	100	0	0	0
+step	300	300	0	0	0
