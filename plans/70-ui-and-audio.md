@@ -1984,3 +1984,56 @@ Note on names: vanilla reads `PlayerInput.UsingGamepad` (a derived property of t
 - Answer the decisions above. The switch (sim-owned fill, `SVC_SMART_CURSOR` out of phase 53) waits for `SmartCursorIsUsed` and the currency choice.
 - Next runnable work without decisions: the Rust chest consumer (fetch on miss, `SVC_CHEST_CAN_DESTROY`), the battery fed through the bits with the new states, and the held-item builder from the rows.
 - Snapshot stays v40; input stays 42 bytes.
+
+## 8c1 part 11 (2026-12-12): decisions A to C applied; the sim-owned switch NOT DONE (held pick is missing from the rows: ABI)
+
+Start: HEAD `940c4e2`, snapshot v40 (no bump, no new field), input 42 bytes. Decisions of the user (2026-12-12, 'All recommended'): A
+`SmartCursorIsUsed` as a per-tick `requests` bit 7; B repack the context rows at each player's lookup (host, PortDiag; the held pick
+only if it fits the row layout without an ABI change, else stop and name it); C `SmartInteractLookup` as its own host service with a
+new id; D the batch probe calls in `host/` unchanged.
+
+### Per part
+
+| part | verdict | what | check | battery |
+|---|---|---|---|---|
+| (A) `SmartCursorIsUsed` as `requests` bit 7 | **DONE** | Rust `REQ_SMART_CURSOR_IS_USED` (1 << 7), accessor `PlayerInput::smart_cursor_is_used()`; C# `SimInput.Capture` sets it from `Main.SmartCursorIsUsed` for the local player. VALIDATION_RULES.md row (2026-12-12, decision A) written first. Bit 7 was free (0-5 loadout/quick buff, 6 gamepad, 8-12 tool mode). | `input` unit tests 22 passed (extended with the bit-7 assertions); `tools/build-host.sh` errors=0; `[SIM] layout ok: input=42/42 ... version=40` | not yet fed through the battery (see (6)) |
+| (B) context repack at the lookup | **PARTLY** | `NpcBridge.RepackForLookup()` and `PlayerBridge.RepackForLookup()` (PortDiag) repack the tables; case 201011 calls both before `SmartCursorLookup` for the local player. NPC rectangles and peers' position, size, itemAnimation and Center are in the rows and are current after the repack. | SMART_CURSOR_DRIVE `calls 599, showing 142, mismatches 0`; census `CanHitLine mismatches=0`; NPC `PASS 693`; projectile `PASS 1114 DRAW 3`; BG draw `360/360`, port `600/600` (`bg_sweep_check` not re-run) | n/a |
+| (B) held pick of the peers | **BLOCKED (ABI)** | `NativeNpcPlayer` (NpcBridge.cs 103-113) has no held-pick field; `Reserved1` is one byte and cannot carry an int. The lookup reads `held_pick` and `item_animation` for the peer hit tests (`smart_cursor.rs` 1006 and 1017). Adding `HeldPick` is a row layout change (ABI). Stopped, nothing added. The oracle takes it live from `Main.player[q].HeldItem.pick` (`SmartCursorOracle.Before`). | n/a | n/a |
+| (C) `SmartInteractLookup` as service 201013 | **DONE** | Host case 201013 (`PlayerUnit1BodyA.cs`) runs `p.SmartInteractLookup()` per call, only when case 201011 finished its lookup without a throw (`_smartLookupDone`, the vanilla order). Rust `SVC_SMART_INTERACT = player_unit_id(1, 13)`; u1 phase 53 yields `SVC_SMART_CURSOR` to 57, 57 yields `SVC_SMART_INTERACT` to 58, 58 falls to 54. Host-table row in plan 63 (201013, retire at 8d). | `cargo test` 2123 passed; SMART_CURSOR_DRIVE and census unchanged (above) | n/a |
+| (D) batch probes in `host/` | **unchanged** | no edits in `host/` or `server/` this part (`tools/build-host.sh` and `tools/build-server.sh` rebuilt the outputs) | n/a | n/a |
+| Rust consumer of `SVC_CHEST_CAN_DESTROY` (yield, re-run on a miss) | **NOT DONE** | No caller: the lookup still runs in the host (`SVC_SMART_CURSOR`). A consumer without the sim-side lookup is dead code. Written with the switch below. | n/a | n/a |
+| sim-side held-item builder from the native rows (tileWand, placeStyle, paint, paintCoating, FindPaintOrCoating) | **NOT DONE** | Waits for the switch; the peers' held pick (above) is the same kind of gap. | n/a | n/a |
+| the sim READS the new bits (SmartBlocks light 7, gamepad idle controls 31, ToolMode 8-12, UsingGamepad 6, SmartCursorIsUsed 7, axe 5, camera 6) | **PARTLY** | accessors exist and are unit-tested (`smart_cursor_is_used` added); no caller in the sim yet | `input` unit tests | 3,054 unchanged |
+| battery through the PlayerInput bits, new states (UsingGamepad, gamepad idle, chest 21/467/88 yes/no, held-item paint/tileWand/placeStyle, peers at netMode 1, SmartBlocksEnabled, ToolMode, SmartCursorIsUsed) | **NOT STARTED** | Needs the fixture-to-`PlayerInput` builder and a regenerated vanilla golden (new letter). Not done in this run. | 3,054 unchanged | 3,054 |
+| host apply step (`PortDiag`, writes `Main.SmartCursorShowing/X/Y`, `tileTargetX/Y`, locked states) | **NOT STARTED** | nothing to apply until the sim runs the lookup | n/a | n/a |
+| sim owns the v39 fill from `smart_cursor.rs`; retire `SVC_SMART_CURSOR` as the active path (u1 phase 53, host 201011) | **BLOCKED (held pick of the peers, ABI)** | The sim's lookup needs the peers' held pick for its peer hit tests; the rows do not carry it (B above). Without the pick the sim lookup is not exact, so the switch waits. `SVC_SMART_CURSOR` stays active; its SMART_CURSOR_DRIVE compare is unchanged. | SMART_CURSOR_DRIVE and sweep unchanged | n/a |
+
+### Decision the user must make (not decided here)
+
+- Peers' held pick (B): add `HeldPick` (int) to `NativeNpcPlayer` (ABI change: row layout and version), or pass each peer's pick in the
+  `SVC_SMART_CURSOR` service payload per lookup call (no row change; the oracle already packs it this way). The second keeps the ABI, but
+  it is not "the context rows" the user named, so it needs the user's OK.
+
+### Gates (final tree: commit `8817a7c` plus this section)
+
+- `cargo test --release -q --no-fail-fast --workspace` (TRS_REQUIRE_GPU=1, the 7g1b shader and tile asm, `TRS_LANG_PROBE=.../reports/tmp-8/s10-lang-k/lang-out`, `TRS_LANG_DATA=$HOME/.local/share/terraria-rs/lang/en-US`): `EXIT 0`; 44 `test result` lines, passed 2123, failed 0, ignored 0 (log `reports/cargo-test-part11.log`).
+- `cargo build --release -p terraria_rs`: `Finished \`release\` profile [optimized]`.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`. `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- Snapshot sweep (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-11/sweep 600`, `reports/run-server-533245.log`): `[SIM] layout ok: input=42/42 ... version=40`; `[SIM] snapshot sweep: ticks 718, rows 13348, ... mismatches 0`. Note: the `[check] world` hash line is printed in `reports/tmp-11-sweep.out` (not a gate).
+- SMART_CURSOR_DRIVE (`SMART_CURSOR_DRIVE=1 TILE_GRID_SHADOW=1 ...`, `reports/run-server-533652.log`): `[SIM] smart cursor compare: calls 599, showing 142, mismatches 0, unavailable 0, managed throws 0`. The first try without `TILE_GRID_SHADOW=1` gave `calls 0 ... unavailable 599` (run `533438`); the part 10 runs used `TILE_GRID_SHADOW=1`, so that is the required setting.
+- Census (`PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-11/census 7000`, `reports/run-server-533823.log`): `[PLAYER] update: native=713339 managed=0 failures=0 ready=1`; `[CAN-HIT] CanHitLine calls=156956 mismatches=0`.
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh p11n`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh p11p`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- BG draw (`reports/tmp-7c/bin/bg-draw-check.sh p21`): `draw PASS 360 / 360 in scope`; `port states 600 PASS 600 FAIL 0`.
+- NOT RUN in this part (named, not claimed): player drawset `7e8s4a` and `7g3j5a` (the sweep logs were not located in this run), flag-off `world_snapshot` cmp, the 8a regression (`tools/ui-inworld-run.sh`). The changes touch only the smart cursor case, the context repack at the lookup and the interact service; these gates are to be run before the commit of part 12.
+
+### Commits (local, not pushed)
+
+- `7524524` decision A: `SmartCursorIsUsed` as requests bit 7 (VALIDATION_RULES.md row, `input.rs`, `SimInput.cs`).
+- `8817a7c` decisions B (partly) and C: `RepackForLookup` in `NpcBridge.cs` and `PlayerBridge.cs`, case 201011 and 201013 in `PlayerUnit1BodyA.cs`, `SVC_SMART_INTERACT` and phases 57/58 in `u1_body_a.rs`, Host-table row 201013 in plan 63.
+- This section: one docs commit after `8817a7c`.
+
+### Handoff (to the user; 8c2 NOT started)
+
+- Decide the held pick of the peers (above). Until then the sim-owned switch, the chest consumer's caller, the held-item builder and the battery through the bits stay blocked or not started.
+- Snapshot stays v40; input stays 42 bytes.
