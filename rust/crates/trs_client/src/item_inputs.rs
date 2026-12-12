@@ -1,0 +1,427 @@
+//! The item slots, the hotbar and the inventory panel's inputs, produced from the v44 item table (plan 70, 8d1 part 0, decision 27).
+//! The layers (8d1a1 onward) take these as data; this module is the producer and holds no layer code.
+//!
+//! What comes from the snapshot: the owner's item table ([`ItemRow`], 190 rows in the fixed layout of [`ITEM_TABLE_ROWS`]: inventory
+//! 0-58, armour 0-19, dye 0-9, misc equips 0-4, misc dyes 0-4, trash, then the loadouts' armour and dye), and the player scalars of
+//! [`PlayerSnap`] (`selected_item`, the hotbar, the potion delays, the loadout index, the hide toggles, the owned counts, the owner's
+//! hotbar counts). Other players' tables are not sent, so the table is only the owner's (`ITEM_OWNER_NONE` when no player is active).
+//!
+//! What the client keeps and this module does not produce (decision 27): `essScale` (the hotbar's scale animation is the client's),
+//! `inventoryChestStack` (client-side until 8d2), the carried item (`Main.mouseItem`, copied from its row at pick: see
+//! [`carried_from`]), and the blocked-slot pulse and the hotbar lock input (not in v44: still open).
+
+use terraria_rs::item_record::ItemRecord;
+use terraria_rs::sim::snapshot::{PlayerSnap, ItemRow, ITEM_LIST_LOADOUT_BASE, ITEM_OWNER_NONE, ITEM_TABLE_ROWS};
+
+/// The number of hotbar slots (`Main.InventorySlots` in the hotbar: slots 0-9).
+pub const HOTBAR_SLOTS: usize = 10;
+/// The inventory's item slots (`inventory[0..58]`).
+pub const INVENTORY_SLOTS: usize = 59;
+
+/// One slot's item as the draw reads it: the record and the colour, with the list and the slot it came from.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SlotInput {
+    pub list: u8,
+    pub slot: u8,
+    pub item: ItemRecord,
+    /// `Item.color` as RGBA bytes (the dye tint reads it through `Item.GetColor`).
+    pub color: [u8; 4],
+}
+
+impl SlotInput {
+    /// vanilla `Item.IsAir` (Item.cs 386): `type` is not positive, or the stack is not positive.
+    pub fn is_air(&self) -> bool {
+        let (t, s) = (self.item.type_, self.item.stack);
+        t <= 0 || s <= 0
+    }
+
+    pub fn type_id(&self) -> i32 {
+        self.item.type_
+    }
+
+    pub fn stack(&self) -> i32 {
+        self.item.stack
+    }
+
+    pub fn favorited(&self) -> bool {
+        self.item.favorited != 0
+    }
+
+    pub fn new_and_shiny(&self) -> bool {
+        self.item.new_and_shiny != 0
+    }
+
+    pub fn expert(&self) -> bool {
+        self.item.expert != 0
+    }
+
+    pub fn expert_only(&self) -> bool {
+        self.item.expert_only != 0
+    }
+
+    pub fn potion(&self) -> bool {
+        self.item.potion != 0
+    }
+
+    pub fn accessory(&self) -> bool {
+        self.item.accessory != 0
+    }
+
+    pub fn vanity(&self) -> bool {
+        self.item.vanity != 0
+    }
+}
+
+/// One loadout's armour (20) and dye (10) rows (`EquipmentLoadout.Armor` and `.Dye`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct LoadoutInputs {
+    pub armor: Vec<SlotInput>,
+    pub dye: Vec<SlotInput>,
+}
+
+/// The owner's item table, split into the lists the draws read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ItemTableInputs {
+    /// The owner's slot, or `None` when no player was active (`ITEM_OWNER_NONE`; the rows are then all air).
+    pub owner: Option<u8>,
+    pub inventory: Vec<SlotInput>,
+    pub armor: Vec<SlotInput>,
+    pub dye: Vec<SlotInput>,
+    pub misc_equips: Vec<SlotInput>,
+    pub misc_dyes: Vec<SlotInput>,
+    pub trash: SlotInput,
+    pub loadouts: [LoadoutInputs; 3],
+}
+
+/// The (list, slot) of each of the 190 rows, in the order the host packs them (Decision 27).
+fn layout() -> Vec<(u8, u8)> {
+    let mut v = Vec::with_capacity(ITEM_TABLE_ROWS);
+    v.extend((0..59).map(|k| (0u8, k as u8)));
+    v.extend((0..20).map(|k| (1u8, k as u8)));
+    v.extend((0..10).map(|k| (2u8, k as u8)));
+    v.extend((0..5).map(|k| (3u8, k as u8)));
+    v.extend((0..5).map(|k| (4u8, k as u8)));
+    v.push((5u8, 0u8));
+    for l in 0..3u8 {
+        let armor = ITEM_LIST_LOADOUT_BASE + 2 * l;
+        v.extend((0..20).map(|k| (armor, k as u8)));
+        v.extend((0..10).map(|k| (armor + 1, k as u8)));
+    }
+    v
+}
+
+/// Build the owner's item table from the snapshot's rows. Fails when the row count is not [`ITEM_TABLE_ROWS`] or a row is not at
+/// the (list, slot) its position in [`layout`] names (the producer checks the host's order instead of trusting it).
+pub fn item_table(rows: &[ItemRow], owner: u8) -> Result<ItemTableInputs, String> {
+    if rows.len() != ITEM_TABLE_ROWS {
+        return Err(format!("item table has {} rows, not {ITEM_TABLE_ROWS}", rows.len()));
+    }
+    let expected = layout();
+    let mut t = ItemTableInputs {
+        owner: if owner == ITEM_OWNER_NONE { None } else { Some(owner) },
+        inventory: Vec::with_capacity(INVENTORY_SLOTS),
+        armor: Vec::with_capacity(20),
+        dye: Vec::with_capacity(10),
+        misc_equips: Vec::with_capacity(5),
+        misc_dyes: Vec::with_capacity(5),
+        trash: SlotInput { list: 5, slot: 0, item: ItemRecord::default(), color: [0; 4] },
+        loadouts: [
+            LoadoutInputs { armor: Vec::with_capacity(20), dye: Vec::with_capacity(10) },
+            LoadoutInputs { armor: Vec::with_capacity(20), dye: Vec::with_capacity(10) },
+            LoadoutInputs { armor: Vec::with_capacity(20), dye: Vec::with_capacity(10) },
+        ],
+    };
+    for (k, row) in rows.iter().enumerate() {
+        let (list, slot) = expected[k];
+        let (got_list, got_slot) = (row.list, row.slot);
+        if got_list != list || got_slot != slot {
+            return Err(format!("row {k} is (list {got_list}, slot {got_slot}), expected (list {list}, slot {slot})"));
+        }
+        let input = SlotInput { list, slot, item: row.rec, color: row.color };
+        match list {
+            0 => t.inventory.push(input),
+            1 => t.armor.push(input),
+            2 => t.dye.push(input),
+            3 => t.misc_equips.push(input),
+            4 => t.misc_dyes.push(input),
+            5 => t.trash = input,
+            6..=11 => {
+                let l = ((list - ITEM_LIST_LOADOUT_BASE) / 2) as usize;
+                if (list - ITEM_LIST_LOADOUT_BASE) % 2 == 0 {
+                    t.loadouts[l].armor.push(input)
+                } else {
+                    t.loadouts[l].dye.push(input)
+                }
+            }
+            _ => return Err(format!("row {k} has list {list}, which the layout does not have")),
+        }
+    }
+    Ok(t)
+}
+
+/// The slot of `(list, slot)` in the table, or `None` when the table has no such slot.
+pub fn slot_of(t: &ItemTableInputs, list: u8, slot: u8) -> Option<&SlotInput> {
+    let found = match list {
+        0 => t.inventory.get(slot as usize),
+        1 => t.armor.get(slot as usize),
+        2 => t.dye.get(slot as usize),
+        3 => t.misc_equips.get(slot as usize),
+        4 => t.misc_dyes.get(slot as usize),
+        5 => (slot == 0).then_some(&t.trash),
+        6..=11 => {
+            let l = ((list - ITEM_LIST_LOADOUT_BASE) / 2) as usize;
+            if (list - ITEM_LIST_LOADOUT_BASE) % 2 == 0 {
+                t.loadouts[l].armor.get(slot as usize)
+            } else {
+                t.loadouts[l].dye.get(slot as usize)
+            }
+        }
+        _ => None,
+    };
+    found.filter(|s| s.list == list && s.slot == slot)
+}
+
+/// The carried item (`Main.mouseItem`) as the client copies it from its row when it picks (decision F): a copy of the row's
+/// record and colour, or `None` when the row does not exist.
+pub fn carried_from(t: &ItemTableInputs, list: u8, slot: u8) -> Option<SlotInput> {
+    slot_of(t, list, slot).copied()
+}
+
+/// One hotbar slot: the inventory item and the count text (`None` when the count rule shows no count, or when the owner's counts are
+/// not known because the player is not the owner).
+#[derive(Clone, Debug, PartialEq)]
+pub struct HotbarSlot {
+    pub item: SlotInput,
+    pub count: Option<i32>,
+}
+
+/// The hotbar's inputs: the ten slots, the selected item and the hotbar state (decision 27 and `SelectedItemState`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct HotbarInputs {
+    pub slots: Vec<HotbarSlot>,
+    /// `selectedItemState.Selected` (`selected_item`): the inventory index that is selected.
+    pub selected: i32,
+    /// `selectedItemState.Hotbar`.
+    pub hotbar: i32,
+    /// `selectedItemState.HasActiveOverride`.
+    pub overridden: bool,
+    /// `hbLocked`: the hotbar lock (v42), drawn by the lock icon.
+    pub locked: bool,
+}
+
+/// The hotbar inputs of the player `p`. The counts are the host's (`hotbar_count`), known only for the owner of the table.
+pub fn hotbar(p: &PlayerSnap, t: &ItemTableInputs) -> HotbarInputs {
+    let owns = t.owner.map(i32::from) == Some(p.index);
+    let slots = (0..HOTBAR_SLOTS)
+        .map(|k| {
+            let count = (owns && p.hotbar_count[k] >= 0).then_some(p.hotbar_count[k]);
+            HotbarSlot { item: t.inventory[k], count }
+        })
+        .collect();
+    HotbarInputs {
+        slots,
+        selected: p.selected_item,
+        hotbar: p.selected_hotbar,
+        overridden: p.selected_overridden != 0,
+        locked: p.hb_locked != 0,
+    }
+}
+
+/// The selected-item overlay (ItemSlot.Draw context 36, Main.cs 44517 and the hotbar's selected draw): `inventory[selectedItem]`
+/// when the selection has an active override or is past the hotbar (`selectedItem >= 10`), else `None`.
+pub fn selected_overlay(p: &PlayerSnap, t: &ItemTableInputs) -> Option<SlotInput> {
+    let sel = p.selected_item;
+    let shown = p.selected_overridden != 0 || sel >= HOTBAR_SLOTS as i32;
+    if !shown || sel < 0 || sel as usize >= INVENTORY_SLOTS {
+        return None;
+    }
+    Some(t.inventory[sel as usize])
+}
+
+/// The player scalars the slot draws read beside the table (decision 27).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlayerItemScalars {
+    pub potion_delay: i32,
+    pub potion_delay_time: i32,
+    pub mana_potion_delay: i32,
+    pub current_loadout_index: i32,
+    /// `AnyoneToSpectate()` (the owner's value; false for the other players).
+    pub any_to_spectate: bool,
+    /// `hideVisibleAccessory[0..9]`.
+    pub hide_visible_accessory: [bool; 10],
+    /// `ownedProjectileCounts[1098]` and `[1123]` (the item icon's draw, ItemSlot.cs 2955).
+    pub owned_1098: i32,
+    pub owned_1123: i32,
+}
+
+/// The scalars of `p` (see [`PlayerItemScalars`]).
+pub fn scalars(p: &PlayerSnap) -> PlayerItemScalars {
+    let mut hide = [false; 10];
+    for (k, h) in hide.iter_mut().enumerate() {
+        *h = p.hide_visible_accessory[k] != 0;
+    }
+    PlayerItemScalars {
+        potion_delay: p.potion_delay,
+        potion_delay_time: p.potion_delay_time,
+        mana_potion_delay: p.mana_potion_delay,
+        current_loadout_index: p.current_loadout_index,
+        any_to_spectate: p.any_to_spectate != 0,
+        hide_visible_accessory: hide,
+        owned_1098: i32::from(p.owned_counts[2]),
+        owned_1123: i32::from(p.owned_counts[3]),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(list: u8, slot: u8, type_: i32, stack: i32) -> ItemRow {
+        ItemRow { list, slot, rec: ItemRecord { type_, stack, ..ItemRecord::new_item() }, color: [0; 4] }
+    }
+
+    /// A fixture of the 190 rows in the host's order: every row is air except the ones the tests name.
+    fn fixture() -> Vec<ItemRow> {
+        let mut rows: Vec<ItemRow> = layout().into_iter().map(|(l, s)| row(l, s, 0, 0)).collect();
+        let at = |list: u8, slot: u8| layout().iter().position(|&(l, s)| l == list && s == slot).unwrap();
+        rows[at(0, 0)] = row(0, 0, 5, 3); // a torch-like stack
+        rows[at(0, 0)].rec.favorited = 1;
+        rows[at(0, 2)] = row(0, 2, 40, 100); // arrows, ammo 1 below
+        rows[at(0, 2)].rec.ammo = 1;
+        rows[at(0, 3)] = row(0, 3, 39, 1); // a bow, useAmmo 1
+        rows[at(0, 3)].rec.use_ammo = 1;
+        rows[at(0, 12)] = row(0, 12, 1, 0); // a type with stack 0: air
+        rows[at(1, 0)] = row(1, 0, 2, 1);
+        rows[at(2, 0)] = row(2, 0, 3, 1);
+        rows[at(2, 0)].color = [9, 8, 7, 6];
+        rows[at(5, 0)] = row(5, 0, 99, 10);
+        rows[at(6, 0)] = row(6, 0, 4, 1); // loadout 0, armour
+        rows[at(9, 1)] = row(9, 1, 7, 1); // loadout 1, dye 1
+        rows
+    }
+
+    fn owned_player(rows: &[ItemRow]) -> (PlayerSnap, ItemTableInputs) {
+        let t = item_table(rows, 0).unwrap();
+        let p = PlayerSnap { index: 0, ..PlayerSnap::default() };
+        (p, t)
+    }
+
+    #[test]
+    fn the_table_needs_its_190_rows_in_layout_order() {
+        let rows = fixture();
+        assert!(item_table(&rows, 0).is_ok());
+        assert!(item_table(&rows[..189], 0).is_err());
+        let mut swapped = rows.clone();
+        swapped.swap(0, 1);
+        assert!(item_table(&swapped, 0).unwrap_err().contains("expected (list 0, slot 0)"));
+    }
+
+    #[test]
+    fn each_list_takes_its_rows_and_has_its_length() {
+        let t = item_table(&fixture(), 0).unwrap();
+        assert_eq!(t.inventory.len(), 59);
+        assert_eq!(t.armor.len(), 20);
+        assert_eq!(t.dye.len(), 10);
+        assert_eq!((t.misc_equips.len(), t.misc_dyes.len()), (5, 5));
+        assert_eq!({ t.trash.item.type_ }, 99);
+        assert_eq!({ t.trash.item.stack }, 10);
+        assert_eq!((t.loadouts[0].armor.len(), t.loadouts[0].dye.len()), (20, 10));
+        assert_eq!({ t.loadouts[1].dye[1].item.type_ }, 7);
+        assert_eq!({ t.loadouts[0].armor[0].item.type_ }, 4);
+        assert_eq!({ t.inventory[3].item.type_ }, 39);
+        assert_eq!({ t.armor[0].item.type_ }, 2);
+        assert_eq!({ t.dye[0].item.type_ }, 3);
+        assert_eq!(t.dye[0].color, [9, 8, 7, 6]);
+        assert_eq!(t.owner, Some(0));
+    }
+
+    #[test]
+    fn no_owner_means_no_owner_and_only_air() {
+        let rows: Vec<ItemRow> = layout().into_iter().map(|(l, s)| row(l, s, 0, 0)).collect();
+        let t = item_table(&rows, ITEM_OWNER_NONE).unwrap();
+        assert_eq!(t.owner, None);
+        assert!(t.inventory.iter().all(SlotInput::is_air));
+        assert!(t.loadouts.iter().all(|l| l.armor.iter().chain(l.dye.iter()).all(SlotInput::is_air)));
+        assert!(t.trash.is_air());
+    }
+
+    #[test]
+    fn air_is_a_type_or_stack_that_is_not_positive() {
+        let t = item_table(&fixture(), 0).unwrap();
+        assert!(t.inventory[12].is_air(), "type 1 with stack 0 is air");
+        assert!(t.inventory[1].is_air(), "type 0 is air");
+        assert!(!t.inventory[2].is_air(), "arrows are not air");
+        assert!(!t.trash.is_air());
+    }
+
+    #[test]
+    fn flags_and_the_colour_pass_through_from_the_row() {
+        let t = item_table(&fixture(), 0).unwrap();
+        assert!(t.inventory[0].favorited());
+        assert!(!t.inventory[0].new_and_shiny());
+        assert!(!t.inventory[0].expert() && !t.inventory[0].expert_only() && !t.inventory[0].potion());
+        assert!(!t.inventory[0].accessory() && !t.inventory[0].vanity());
+        assert_eq!(t.inventory[2].stack(), 100);
+        assert_eq!(t.inventory[2].type_id(), 40);
+    }
+
+    #[test]
+    fn the_hotbar_counts_are_the_owners_and_shown_only_when_not_minus_one() {
+        let rows = fixture();
+        let (mut p, t) = owned_player(&rows);
+        p.hotbar_count = [-1, -1, -1, 100, -1, -1, -1, -1, -1, -1];
+        let h = hotbar(&p, &t);
+        assert_eq!(h.slots.len(), HOTBAR_SLOTS);
+        assert_eq!(h.slots[3].count, Some(100));
+        assert_eq!({ h.slots[3].item.item.type_ }, 39);
+        assert_eq!(h.slots[0].count, None);
+        // Another player's counts are not known to this table.
+        p.index = 1;
+        assert!(hotbar(&p, &t).slots.iter().all(|s| s.count.is_none()));
+    }
+
+    #[test]
+    fn the_selected_overlay_follows_the_draw_rule() {
+        let rows = fixture();
+        let (mut p, t) = owned_player(&rows);
+        p.selected_item = 3;
+        assert_eq!(selected_overlay(&p, &t), None, "a hotbar selection without an override is not overlaid");
+        p.selected_overridden = 1;
+        assert_eq!(selected_overlay(&p, &t).map(|s| s.item.type_), Some(39));
+        p.selected_overridden = 0;
+        p.selected_item = 12;
+        assert_eq!(selected_overlay(&p, &t).map(|s| s.item.stack), Some(0), "past the hotbar: inventory[12] is shown");
+        p.selected_item = 58;
+        assert!(selected_overlay(&p, &t).is_some());
+        p.selected_item = -1;
+        assert_eq!(selected_overlay(&p, &t), None);
+    }
+
+    #[test]
+    fn the_scalars_and_the_owned_counts_map_one_to_one() {
+        let rows = fixture();
+        let (mut p, _) = owned_player(&rows);
+        p.potion_delay = 60;
+        p.potion_delay_time = 1800;
+        p.mana_potion_delay = 12;
+        p.current_loadout_index = 2;
+        p.any_to_spectate = 1;
+        p.hide_visible_accessory = [0, 1, 0, 0, 0, 0, 0, 0, 0, 1];
+        p.owned_counts = [0, 0, 3, 4];
+        let s = scalars(&p);
+        assert_eq!((s.potion_delay, s.potion_delay_time, s.mana_potion_delay, s.current_loadout_index), (60, 1800, 12, 2));
+        assert!(s.any_to_spectate);
+        assert_eq!(s.hide_visible_accessory, [false, true, false, false, false, false, false, false, false, true]);
+        assert_eq!((s.owned_1098, s.owned_1123), (3, 4));
+    }
+
+    #[test]
+    fn the_carried_item_is_a_copy_of_its_row() {
+        let t = item_table(&fixture(), 0).unwrap();
+        let carried = carried_from(&t, 0, 3).unwrap();
+        assert_eq!((carried.list, carried.slot, carried.item.type_), (0, 3, 39));
+        assert_eq!(carried_from(&t, 0, 59), None, "no inventory slot 59");
+        assert_eq!(carried_from(&t, 5, 1), None, "the trash has one slot");
+        assert_eq!(carried_from(&t, 12, 0), None, "no such list");
+    }
+}
