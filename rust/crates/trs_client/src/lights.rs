@@ -59,6 +59,14 @@ pub fn smart_cursor_light_bits(smart_axe_after_pickaxe: bool, camera_tracking_ob
         | (if camera_tracking_object { LB_CAMERA_TRACKING_OBJECT } else { 0 })
 }
 
+/// The hotbar lock click as the `requests` bit of the tick (plan 70, 8d1a3, decision 29): `REQ_HOTBAR_LOCK_TOGGLE` (bit 14)
+/// when `DrawHotbarLockIcon` reported a click (`LockOut::clicked`, Main.cs 43408-43409), else 0. The player module flips
+/// `hbLocked` once and plays sound 22 for it. The bit is for that tick only: the caller passes this tick's click.
+pub fn hotbar_lock_request_bits(clicked: bool) -> u32 {
+    use terraria_rs::sim::input::REQ_HOTBAR_LOCK_TOGGLE;
+    if clicked { REQ_HOTBAR_LOCK_TOGGLE } else { 0 }
+}
+
 /// The light under 0.15 at a world position (`AI_067`'s `Lighting.GetColor(...).ToVector3().Length() < 0.15`).
 pub fn is_dark15(view: &trs_world::light::LightView, x: f32, y: f32) -> bool {
     let c = view.color((x as i32) / 16, (y as i32) / 16);
@@ -113,6 +121,19 @@ mod tests {
         let known = dark_input_bits(false);
         assert_eq!(known & terraria_rs::sim::input::IN_DARK_SAFE, 0);
         assert_ne!(dark_input_bits(true) & terraria_rs::sim::input::IN_DARK_SAFE, 0);
+    }
+
+    #[test]
+    fn the_hotbar_lock_click_becomes_request_bit_14_for_its_tick() {
+        use terraria_rs::sim::input::{PlayerInput, REQ_HOTBAR_LOCK_TOGGLE};
+        assert_eq!(hotbar_lock_request_bits(false), 0);
+        assert_eq!(hotbar_lock_request_bits(true), REQ_HOTBAR_LOCK_TOGGLE);
+        assert_eq!(REQ_HOTBAR_LOCK_TOGGLE, 1 << 14);
+        // The bit reads back as the lock toggle and not as a tool mode, a reading or a light bit.
+        let i = PlayerInput { requests: hotbar_lock_request_bits(true), ..PlayerInput::default() };
+        assert_eq!(i.tool_mode(), 0);
+        assert!(!i.using_gamepad() && !i.smart_cursor_is_used());
+        assert!(!i.gamepad_idle() && !i.smart_axe_after_pickaxe() && !i.camera_tracking_object());
     }
 
     #[test]
