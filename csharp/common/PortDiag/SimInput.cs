@@ -24,7 +24,7 @@ internal static unsafe class SimInput
 		DarkKnown = 1u << 29, DarkSafe = 1u << 30,
 		// Plan 70, 8c1 part 9 (decision 2026-12-12): the gamepad idle reading of the smart cursor (local player only).
 		GamepadIdle = 1u << 31;
-	// Plan 70, 8c1 part 9: WiresUI.Settings.ToolMode (MultiToolMode, 5 bits) as a value in `requests` bits 8 to 12.
+	// Plan 70, 8c1 part 9: WiresUI.Settings.ToolMode (MultiToolMode, 6 bits: Cutter = 32) as a value in `requests` bits 8 to 13 (part 12: 6 bits).
 	internal const int ToolModeShift = 8;
 	// Plan 70, 8c1 part 10: PlayerInput.UsingGamepad as `requests` bit 6 (REQ_USING_GAMEPAD).
 	internal const uint UsingGamepadReq = 1u << 6;
@@ -156,7 +156,7 @@ internal static unsafe class SimInput
 		uint requests = 0;
 		if (local)
 		{
-			requests = ((uint)(int)Terraria.GameContent.UI.WiresUI.Settings.ToolMode & 0x1Fu) << ToolModeShift;
+			requests = ((uint)(int)Terraria.GameContent.UI.WiresUI.Settings.ToolMode & 0x3Fu) << ToolModeShift;
 			// Plan 70, 8c1 part 10 (decision 2026-12-12): PlayerInput.UsingGamepad (vanilla's static; the local player only).
 			if (GameInput.PlayerInput.UsingGamepad) requests |= UsingGamepadReq;
 			// Plan 70, 8c1 part 11 (decision A): Main.SmartCursorIsUsed, the persistent smart cursor toggle (local player only).

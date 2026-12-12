@@ -62,10 +62,11 @@ pub const REQ_USING_GAMEPAD: u32 = 1 << 6;
 /// `Main.SmartCursorIsUsed` of the owning client (plan 70, 8c1 part 11, decision A 2026-12-12): the persistent smart cursor
 /// toggle, per tick. A reading, not a request: read with [`PlayerInput::smart_cursor_is_used`]. Bit 7 was free.
 pub const REQ_SMART_CURSOR_IS_USED: u32 = 1 << 7;
-/// `WiresUI.Settings.ToolMode` (`MultiToolMode` flags, 5 bits) as a value in `requests` bits 8 to 12 (plan 70, 8c1 part 9,
-/// decision 2026-12-12). Not a request: the bits are a value field, read with [`PlayerInput::tool_mode`].
+/// `WiresUI.Settings.ToolMode` (`MultiToolMode` flags: Red 1, Green 2, Blue 4, Yellow 8, Actuator 16, Cutter 32; 6 bits) as a
+/// value in `requests` bits 8 to 13 (plan 70, 8c1 part 9, decision 2026-12-12; widened to 6 bits in 8c1 part 12, because
+/// Cutter = 32 does not fit the 5 bits of part 9). Not a request: the bits are a value field, read with [`PlayerInput::tool_mode`].
 pub const REQ_TOOL_MODE_SHIFT: u32 = 8;
-pub const REQ_TOOL_MODE_MASK: u32 = 0b1_1111 << REQ_TOOL_MODE_SHIFT;
+pub const REQ_TOOL_MODE_MASK: u32 = 0b11_1111 << REQ_TOOL_MODE_SHIFT;
 
 /// Where the input came from (the host's three sources).
 pub const SOURCE_LOCAL: u8 = 0;
@@ -267,8 +268,8 @@ mod tests {
         assert!(!PlayerInput { controls: IN_DARK_SAFE, ..PlayerInput::default() }.gamepad_idle());
         assert!(PlayerInput { controls: IN_GAMEPAD_IDLE, ..PlayerInput::default() }.gamepad_idle());
         assert_eq!(PlayerInput { controls: IN_GAMEPAD_IDLE, ..PlayerInput::default() }.dark_safe(), None);
-        // ToolMode: every MultiToolMode value (0..=31) round-trips and the REQ bits stay separate.
-        for mode in 0..32u32 {
+        // ToolMode: every MultiToolMode value (0..=63, Cutter = 32 included) round-trips and the REQ bits stay separate.
+        for mode in 0..64u32 {
             let i = PlayerInput { requests: mode << REQ_TOOL_MODE_SHIFT | REQ_LOADOUT_2, ..PlayerInput::default() };
             assert_eq!(i.tool_mode(), mode as i32);
         }

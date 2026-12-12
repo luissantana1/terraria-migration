@@ -15,6 +15,7 @@
 use crate::content_sets::{main as ms, tile as ts};
 use crate::item_record::ItemRecord;
 use crate::npc::{NpcPeer, NpcPlayer};
+use crate::sim::input::PlayerInput;
 use crate::tile_grid::{self, EmptyTileNpc, EmptyTilePlayer, Grid, TrsPoint};
 
 /// A tile slot that is null in `Main.tile` (`NullReferenceException`), an index outside it (`IndexOutOfRangeException`) and
@@ -2810,6 +2811,18 @@ fn chest_answer_or_miss(x: i32, y: i32) -> bool {
     true
 }
 
+/// The client-kept smart cursor values of one `PlayerInput` (plan 70, 8c1 parts 6 to 10): `SmartAxeAfterPickaxe` and
+/// `SmartBlocksEnabled` (`light_bits`), `ToolMode` (`requests` 8-12), `UsingGamepad` and `SmartCursorIsUsed` (`requests` 6, 7)
+/// and the gamepad idle flag (`controls` bit 31) go into the lookup's fields.
+pub fn apply_input_flags(inp: &mut SmartCursorIn, pi: &PlayerInput) {
+    inp.smart_axe_after_pickaxe = pi.smart_axe_after_pickaxe();
+    inp.smart_blocks_enabled = pi.smart_blocks_enabled();
+    inp.wires_tool_mode = pi.tool_mode();
+    inp.using_gamepad = pi.using_gamepad();
+    inp.gamepad_idle = pi.gamepad_idle();
+    inp.smart_cursor_is_used = pi.smart_cursor_is_used();
+}
+
 /// Runs of one lookup before the driver gives up (each run after the first answers the misses of the run before).
 const MAX_LOOKUP_RUNS: usize = 64;
 
@@ -3113,8 +3126,8 @@ mod battery {
     }
 
     /// Runs the fixture; returns (name, line) pairs in file order and the wallhouse table found in `wall_house`.
-    /// `through`: run each state through [`smart_cursor_lookup_with_queries`] (answering the host queries from the fixture, the chest
-    /// as `CanDestroyChest` = true and the picks as the fixture's) and log the queries it asked.
+    /// `through`: run each state through [`smart_cursor_lookup_with_queries`] with the client-kept flags read from `PlayerInput` bits
+    /// (the fixture's values are encoded first), the chest as `CanDestroyChest` = true and the picks as the fixture's; logs the queries.
     fn run_fixture(text: &str, wall_house: &[u8], limit: u8, through: Option<&std::cell::RefCell<Vec<LookupQuery>>>) -> Vec<(String, String)> {
         let mut out = Vec::new();
         let mut grid: Option<Grid> = None;
@@ -3244,13 +3257,29 @@ mod battery {
                         let mut res = SmartCursorOut { tile_target_x: ttx, tile_target_y: tty, pound_release: inp.pound_release, ..Default::default() };
                         let r = match through {
                             None => smart_cursor_lookup(grid.as_ref().unwrap(), &inp, &mut st, &mut res),
-                            Some(log) => smart_cursor_lookup_with_queries(grid.as_ref().unwrap(), &inp, &mut st, &mut res, &mut |q| {
-                                log.borrow_mut().push(q);
-                                match q {
-                                    LookupQuery::Chest(..) => 1,
-                                    LookupQuery::PeerPick(k) => inp.peers[k].held_pick,
+                            Some(log) => {
+                                // The client-kept flags go through the PlayerInput bits (the fixture's values are encoded, then read back).
+                                let mut bits = PlayerInput::default();
+                                if get("axe", "0") == "1" {
+                                    bits.light_bits |= crate::sim::input::LB_SMART_AXE_AFTER_PICKAXE;
                                 }
-                            }),
+                                if get("blocks", "0") == "1" {
+                                    bits.light_bits |= crate::sim::input::LB_SMART_BLOCKS;
+                                }
+                                bits.requests |= ((pi(&get("wires", "1")) as u32) << crate::sim::input::REQ_TOOL_MODE_SHIFT) & crate::sim::input::REQ_TOOL_MODE_MASK;
+                                if get("sc", "1") == "1" {
+                                    bits.requests |= crate::sim::input::REQ_SMART_CURSOR_IS_USED;
+                                }
+                                let mut inp_bits = inp.clone();
+                                apply_input_flags(&mut inp_bits, &bits);
+                                smart_cursor_lookup_with_queries(grid.as_ref().unwrap(), &inp_bits, &mut st, &mut res, &mut |q| {
+                                    log.borrow_mut().push(q);
+                                    match q {
+                                        LookupQuery::Chest(..) => 1,
+                                        LookupQuery::PeerPick(k) => inp_bits.peers[k].held_pick,
+                                    }
+                                })
+                            }
                         };
                         let err = match r {
                             Ok(()) => String::new(),
