@@ -334,3 +334,4 @@ Added 2026-12-12 (plan 70, 8c1 part 10). Each row is a service the sim yields an
 | Id | Service | Purpose | Direction | Per call or cached | Retire when |
 |---|---|---|---|---|---|
 | 201012 (`SVC_CHEST_CAN_DESTROY`, `player_unit_id(1, 12)`) | `csharp/common/PortDiag/PlayerUnit1BodyA.cs` case 201012 | `Chest.CanDestroyChest(ints[1], ints[2])` for the smart cursor (tiles 21, 467, 88); answered as `bool_value` | sim asks, host answers | per call | step 8d5 (chests native) |
+| 201013 (`SVC_SMART_INTERACT`, `player_unit_id(1, 13)`) | `csharp/common/PortDiag/PlayerUnit1BodyA.cs` case 201013 | `Player.SmartInteractLookup()` (Player.cs 17488) after the smart cursor lookup (plan 70, 8c1 part 11, decision C); runs only when the lookup of case 201011 ran to its end; no answer value | sim asks, host runs it | per call | step 8d (the smart cursor's sim-owned switch and the port of `SmartInteractLookup`) |

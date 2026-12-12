@@ -418,6 +418,11 @@ internal static unsafe partial class NpcBridge
 
 	internal static void InvalidateContext() { _contextTick = -1; }
 
+	// Plan 70, 8c1 part 11 (decision B, 2026-12-12): the smart cursor lookup of the local player repacks the rows at its own
+	// phase, so the peers and NPC rectangles it reads are the values current when that player's update runs (the rows are
+	// otherwise packed once per tick). Host-side only: no vanilla difference, no row layout change.
+	internal static void RepackForLookup() { _contextTick = -1; EnsureContext(); }
+
 	private static void EnsureContext()
 	{
 		long tick = Main.GameUpdateCount;

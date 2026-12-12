@@ -59,8 +59,12 @@ pub const SVC_FALL_CLOUD_SCAN: i32 = player_unit_id(1, 8);
 pub const SVC_FALL_ACHIEVEMENT: i32 = player_unit_id(1, 9);
 /// `Main.tile[x, y] == null` -> `new Tile()` for (i1 - 1, i2), (i1 + 1, i2), (i1, i2), in pristine order.
 pub const SVC_ENSURE_TARGET_TILES: i32 = player_unit_id(1, 10);
-/// The smart-cursor try/catch (25609-25620): `SmartCursorLookup` + `SmartInteractLookup` unless the camera tracks an object.
+/// The smart-cursor try/catch (25609-25620): `SmartCursorLookup` unless the camera tracks an object (plan 70, 8c1 part 11:
+/// `SmartInteractLookup` is its own service, [`SVC_SMART_INTERACT`]). Still the active path until the sim owns the lookup.
 pub const SVC_SMART_CURSOR: i32 = player_unit_id(1, 11);
+/// `Player.SmartInteractLookup()` (Player.cs 17488), per call, after the lookup and only when the lookup ran to its end
+/// (plan 70, 8c1 part 11, decision C; Host-table row in plan 63; retire when ported, 8d).
+pub const SVC_SMART_INTERACT: i32 = player_unit_id(1, 13);
 /// `Chest.CanDestroyChest(ints[1], ints[2])` for the smart cursor's chest origins (tiles 21, 467, 88; the chest's items are
 /// managed state). Per call, answered as `bool_value` (plan 70, 8c1 part 10, decision 2026-12-12; host Host-table row in plan 63).
 pub const SVC_CHEST_CAN_DESTROY: i32 = player_unit_id(1, 12);
@@ -776,10 +780,12 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
             }
             53 => {
                 if state.record.who_am_i == my {
-                    return yield_at(state, 54, service(SVC_SMART_CURSOR));
+                    return yield_at(state, 57, service(SVC_SMART_CURSOR));
                 }
                 phase = 54;
             }
+            57 => return yield_at(state, 58, service(SVC_SMART_INTERACT)),
+            58 => phase = 54,
             54 => return yield_at(state, 55, call(PLAYER_CALL_UPDATE_PARTICLES)),
             55 => return yield_at(state, 56, call(PLAYER_CALL_UPDATE_IMMUNITY)),
             56 => {

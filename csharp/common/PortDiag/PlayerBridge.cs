@@ -574,6 +574,9 @@ internal static unsafe partial class PlayerBridge
 
 	internal static void InvalidateContext() { _contextTick = -1; }
 
+	// Plan 70, 8c1 part 11 (decision B): repack the context tables at the smart cursor lookup of the local player (see NpcBridge).
+	internal static void RepackForLookup() { _contextTick = -1; EnsureContext(); }
+
 	private static void EnsureContext()
 	{
 		long tick = Main.GameUpdateCount;

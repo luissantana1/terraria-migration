@@ -12,6 +12,8 @@ namespace Terraria.PortDiag;
 // set handled = true (an id nobody handles is a native failure: the entry is restored and runs managed).
 internal static unsafe partial class PlayerBridge
 {
+	// Plan 70, 8c1 part 11: set by case 201011 when the lookup ran to its end; read by case 201013 (the vanilla order: interact only after a lookup that did not throw).
+	private static bool _smartLookupDone;
 	private static MethodInfo _unit1SpectateNext;
 
 	static partial void PresentationUnit1(Player p, ref NativeNpcCommand c, ref bool handled)
@@ -168,18 +170,22 @@ internal static unsafe partial class PlayerBridge
 				result->IntValue = result->BoolValue;
 				handled = true;
 				break;
-			case 201011: // smart cursor (25609-25620)
+			case 201011: // smart cursor lookup (25609-25620): the try/catch around SmartCursorLookup; SmartInteractLookup is case 201013
+				_smartLookupDone = false;
 				try
 				{
 					if (p.whoAmI == Main.myPlayer && !Main.IsCameraTrackingObject)
 					{
+						// Plan 70, 8c1 part 11 (decision B): repack the context rows at this player's lookup (current peers and NPCs).
+						NpcBridge.RepackForLookup();
+						PlayerBridge.RepackForLookup();
 						bool oracle = SmartCursorOracle.On;
 						bool threw = false;
 						if (oracle) SmartCursorOracle.Before(p);
 						try { SmartCursorHelper.SmartCursorLookup(p); }
 						catch { threw = true; throw; }
 						finally { if (oracle) SmartCursorOracle.After(threw); }
-						p.SmartInteractLookup();
+						_smartLookupDone = true;
 					}
 				}
 				catch
@@ -187,6 +193,19 @@ internal static unsafe partial class PlayerBridge
 					Main.SmartCursorWanted_GamePad = false;
 					Main.SmartCursorWanted_Mouse = false;
 				}
+				handled = true;
+				break;
+			case 201013: // SmartInteractLookup (Player.cs 17488), per call, after the lookup (plan 70, 8c1 part 11, decision C; Host-table row in plan 63)
+				try
+				{
+					if (_smartLookupDone) p.SmartInteractLookup();
+				}
+				catch
+				{
+					Main.SmartCursorWanted_GamePad = false;
+					Main.SmartCursorWanted_Mouse = false;
+				}
+				_smartLookupDone = false;
 				handled = true;
 				break;
 		}
