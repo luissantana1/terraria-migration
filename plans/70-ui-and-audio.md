@@ -286,6 +286,9 @@ user answers.
    only if the user says so.]
 4. **Languages in 1.0.** Vanilla has 14 languages and CJK fonts with about 160 pages each. [English first; the other
    tables after 8b5, when the user names them.]
+   **Decided 2026-12-11 ('English only for now'):** 1.0 work continues with English only. The other cultures (vanilla's `GameCulture`
+   has 12: English plus de-DE, it-IT, fr-FR, es-ES, ru-RU, zh-Hans, pt-BR, pl-PL, ja-JP, ko-KR, zh-Hant) are not loaded and not ported; the
+   user names any later. The `trs_lang` code is generic, so a language is data plus its font pages.
 5. **Custom music and sound files** (OGG, MP3, WAV: 348 C#, stop 8h7). They belong to the mod-readiness path (step 14)?
    [Not in 1.0 unless the user keeps them.]
 6. **The discovered map** (8f3): sent by the server in chunks as a network message, or kept as a client copy saved on
