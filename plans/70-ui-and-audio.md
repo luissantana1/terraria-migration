@@ -527,6 +527,54 @@ Read but NOT in this bump (not approved; each is a named gap, not added; a furth
   same update and keeps the value. Named in the VALIDATION_RULES.md table (2026-12-12 row, decision 28).
 - `essScale` (Main.cs 63638-63643) stays client-kept too, as decision K and 27 say; the user's 2026-12-12 answer confirms it.
 
+### Decision of 2026-12-12 ('8d1a3', user: "BUILD IT NOW"): the per-player input channel into the player module (decision 29)
+
+The user approved the ABI change on 2026-12-12 and asked for a channel designed to serve three things: the hotbar lock toggle
+(now), the 8d2 inventory actions as input commands (later), and the smart cursor's sim-side reading (later, the switch stays
+paused: decision of 8c1 part 14). Nothing here switches the smart cursor path (`SVC_SMART_CURSOR` stays active).
+
+- **Decision 29 (channel): the player module receives the local player's `PlayerInput` words and a small command table each
+  tick, in the world input.** `PlayerWorldInput.reserved[4]` (16 bytes, never read) is replaced by `local: PlayerLocalInput`
+  (80 bytes; the struct grows by 64 bytes). It carries the words `SimInput.Capture` builds for the local player, so the
+  player module reads the same values the sim records in `TickInput.players`. It is carried by the same copies as the rest
+  of `PlayerWorldInput` (the start's `input` argument and the `ReadInput` refresh of `state->Input`): no FFI signature change.
+- **Layout (Rust `player.rs`, C# `NativePlayerWorldInput` / `NativePlayerLocalInput`, `PlayerBridge.cs`), all little-endian, packed,
+  80 bytes, 8-byte aligned:**
+
+  | offset | size | field | meaning |
+  |---|---|---|---|
+  | 0 | 4 | `player` i32 | `whoAmI` of the owning client's player (`Main.myPlayer`); the module applies the channel only to that player |
+  | 4 | 4 | `controls` u32 | `PlayerInput.controls` words (`IN_*`), as `SimInput.Capture` |
+  | 8 | 4 | `requests` u32 | `PlayerInput.requests` words (`REQ_*`), as `SimInput.Capture` |
+  | 12 | 1 | `light_bits` u8 | `PlayerInput.light_bits` (`LB_*`), as `SimInput.Capture` |
+  | 13 | 1 | `command_count` u8 | valid command records, 0 to 4 |
+  | 14 | 2 | reserved | zero |
+  | 16 | 64 | `commands[4]` | four `PlayerLocalCommand` records, 16 bytes each: `kind` u16 (`PLAYER_LOCAL_CMD_*`), reserved u16, `ints[3]` i32 |
+
+  Four command slots are 64 bytes; two would have been enough for one tick of 8d2 clicks, but four keeps one slot free for
+  a click and a release in the same tick. The record is sized and checked by the test `player_local_input_is_80_bytes`.
+- **Command kinds (`PLAYER_LOCAL_CMD_*`): `TOGGLE_HB_LOCK` = 1 is the only kind implemented.** Unknown kinds are ignored.
+  The toggle runs at most once per tick: it happens when `requests` bit 14 is set OR a command of kind 1 is present
+  (the same tick never flips the lock twice).
+- **`requests` bit 14 = `REQ_HOTBAR_LOCK_TOGGLE`** (the lock click, the user's decision 'I' answered by 'build it now'). Bit 14 was
+  free (bits 0-5 requests, 6-7 readings, 8-13 tool mode). The input stays 42 bytes.
+- **The hotbar lock toggle (vanilla `DrawHotbarLockIcon`, Main.cs 43381-43412):** the click (`mouseLeft && mouseLeftRelease` on the
+  lock icon) runs `SoundEngine.PlaySound(22)` and `hbLocked = !hbLocked`. In the player module: the local player's update flips
+  `record.hb_locked` once and emits `PLAYER_CMD_SOUND` (`PlaySound(22, -1, -1, 1, 1, 0)`, the overload with no position). The
+  write-back of `hbLocked` is the generated `PlayerRecord` apply (`PlayerRecord.g.cs` 2424), the same path as other player
+  fields. Vanilla reads `hbLocked` only in the lock icon and the hotbar draws, so the toggle has no other effect.
+- **Who sets the bit:** the native client (`trs_client`) sets bit 14 for the tick of a click on the lock icon (`LockOut.clicked`).
+  The C# hosts (oracle, dedicated server, headless) never set it: vanilla keeps no click state, so `Capture` never has the bit
+  and the oracle's toggle count is 0 (no click in the fixtures). The sim's input comes from the C# host until step 9.
+- **Client-kept (not in the channel, decision 24 pattern):** `Main.blockMouse` (the click gate of the lock and the hotbar),
+  `PlayerInput.IgnoreMouseInterface` (the hover gate of the lock icon). Both are client UI state, as vanilla keeps them.
+- **Named gap, step 9 (not decided here):** `LocalPlayer.controlTorch` is caller-supplied to the hotbar's hover gate. There is
+  no keybinding or input-action layer yet (`trs_platform` has raw scancodes only); until step 9 the caller passes the value.
+- **Snapshot v45 (one bump, approved with this decision): `PlayerSnap.channel`** (vanilla `Player.channel`, read by the hover
+  gate at Main.cs 44531, `record.rs` ~1006). Nothing else in v45.
+- **Smart cursor: NOT switched.** The lookup keeps reading the bits it reads today; `SVC_SMART_CURSOR` stays the active path.
+  The channel gives the module the bits; the switch is a later decision (plan 70, 8c1 part 14).
+
 ## 8a status (final, 2026-12-10)
 
 Stop 8a, the first stop of plan 70. All four parts have a tool and a check. The HUD is recorded; the inventory, chest and

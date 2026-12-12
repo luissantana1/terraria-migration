@@ -338,3 +338,15 @@ Added 2026-12-12 (plan 70, 8c1 part 10). Each row is a service the sim yields an
 | 201011 mode 1 (`SVC_SMART_CURSOR`, `player_unit_id(1, 11)`, existing row; mode in i1) | `csharp/common/PortDiag/PlayerUnit1BodyA.cs` case 201011, mode 1 | the peer's `HeldItem.pick` for `Main.player[i2]` (plan 70, 8c1 part 12, the user's decision of 2026-12-12: the pick is passed per call, no row or ABI change); answered as `int_value`; no lookup runs in mode 1 | sim asks, host answers | per call (only for the peers the lookup reads) | step 10b (the sim-owned switch, with `SVC_SMART_CURSOR` retired) |
 | (no service) `Main.moonPhase`, `Main.cloudAlpha` | `PlayerWorldInput.moon_phase` / `cloud_alpha` (formerly reserved; `PlayerBridge.cs` `BuildInput`) | per tick world values read by the smart cursor lookup (plan 70, 8c1 part 13, decision 1); not a host row | host writes, sim reads | per tick | step 10b (time and weather go native; the fields then come from the native world) |
 | (item) switch the sim to own the smart cursor fill | `SVC_SMART_CURSOR` (201011) stays the active path; the Rust lookup (`player/smart_cursor.rs`, battery letter g, 3,692 states equal) is ported but not called | paused by the user 2026-12-12 (plan 70, 8c1 part 14): the client-kept `PlayerInput` bits have no path into the player module | n/a | n/a | step 10b: do it when the input path into the player module is reworked (then retire 201011 mode 0, keep 201012, 201013 until ported) |
+
+## Per-player input channel (plan 70, 8d1a3, decision 29; 2026-12-12)
+
+`PlayerWorldInput.local: PlayerLocalInput` (80 bytes; it replaces `reserved[4]`, so the world input grows by 64 bytes). Each tick
+the host packs the local player's `PlayerInput` words (`controls`, `requests`, `light_bits`, the same values `SimInput.Capture`
+records in `TickInput.players`) and up to four command records (`kind` u16, `ints[3]` i32; kind 1 = `PLAYER_LOCAL_CMD_TOGGLE_HB_LOCK`,
+the only kind implemented). The player module applies the channel only to `record.who_am_i == local.player`. `requests` bit 14
+(`REQ_HOTBAR_LOCK_TOGGLE`) toggles `hb_locked` once per tick, with `PLAYER_CMD_SOUND` 22. Full layout: plan 70, decision 29.
+
+| Id | Service | Purpose | Direction | Per call or cached | Retire when |
+|---|---|---|---|---|---|
+| (no service) `PlayerWorldInput.local` | `PlayerBridge.cs` `BuildInput` (from `SimInput`'s last local capture) | the local player's input words and command records, per tick (decision 29, plan 70 8d1a3) | host writes, sim reads | per tick | never (the input path stays; commands grow with 8d2) |
