@@ -131,11 +131,13 @@ pub struct ElementTree {
     pub ui_scale: f32,
     /// The sounds the widgets asked for, in order (vanilla's `SoundEngine.PlaySound` by id; the mixer is 8g). Drained by the host.
     pub sounds: Vec<i32>,
+    /// `UISliderBase`'s statics (the locked and aimed sliders, the set requests of the frame; sliders.rs).
+    pub sliders: crate::sliders::SliderState,
 }
 
 impl ElementTree {
     pub fn new(screen: [f32; 2], ui_scale: f32) -> Self {
-        ElementTree { nodes: Vec::new(), kinds: KindRegistry::default(), screen, ui_scale, sounds: Vec::new() }
+        ElementTree { nodes: Vec::new(), kinds: KindRegistry::default(), screen, ui_scale, sounds: Vec::new(), sliders: Default::default() }
     }
 
     pub fn get(&self, id: NodeId) -> &Element {

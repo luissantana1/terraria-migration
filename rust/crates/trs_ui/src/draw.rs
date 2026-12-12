@@ -60,6 +60,18 @@ impl Assets {
     }
 }
 
+/// The inputs the widgets' draw reads from vanilla's statics, for one frame: the interface's mouse (`UserInterface.MousePosition`),
+/// `Main.mouseLeft`, `PlayerInput.Triggers.Current.MouseLeft`, `PlayerInput.IgnoreMouseInterface` and `PlayerInput.UsingGamepad`.
+/// The caller sets them (the local player's and the input layer's values are inputs, 8c and step 9).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct DrawInput {
+    pub mouse: [f32; 2],
+    pub left: bool,
+    pub trigger_left: bool,
+    pub ignore_mouse_interface: bool,
+    pub using_gamepad: bool,
+}
+
 /// XNA's `Color * float`: each channel is its value times the factor, truncated and clamped to a byte. Vanilla's
 /// `Color.White * 0.4f` and `new Color(63, 82, 151) * 0.7f` (`UIPanel.BackgroundColor`) are of this kind.
 pub fn color_mul(c: [u8; 4], f: f32) -> [u8; 4] {
@@ -70,11 +82,11 @@ pub fn color_mul(c: [u8; 4], f: f32) -> [u8; 4] {
 /// Draws the element `id` and its descendants, as `UIElement.Draw`: the element's own part (`DrawSelf`), then, for an
 /// overflow-hidden element, the overflow walk (the children are drawn through a scissor of the inner rectangle), then its
 /// children in order. The element's widget is taken out of the tree while it draws (it may lay out its children), then put
-/// back. A `UIList` lays itself out in `DrawSelf` (`list::draw_self`). `mouse` is the interface's mouse position
-/// (`UserInterface.MousePosition`). `batch` must be open (the caller's `SpriteBatch.Begin`).
-pub fn draw_tree(tree: &mut ElementTree, id: NodeId, mouse: [f32; 2], batch: &mut UiBatch) -> Result<(), UiError> {
+/// back. A `UIList` lays itself out in `DrawSelf` (`list::draw_self`). `input` carries the frame's mouse and buttons
+/// (`UserInterface.MousePosition`, in `input`). `batch` must be open (the caller's `SpriteBatch.Begin`).
+pub fn draw_tree(tree: &mut ElementTree, id: NodeId, input: DrawInput, batch: &mut UiBatch) -> Result<(), UiError> {
     let mut widget = std::mem::replace(&mut tree.get_mut(id).widget, Widget::Plain);
-    let result = widget.draw_self(id, tree, mouse, batch);
+    let result = widget.draw_self(id, tree, input, batch);
     tree.get_mut(id).widget = widget;
     result?;
     if tree.get(id).kind == KIND_LIST {
@@ -87,31 +99,31 @@ pub fn draw_tree(tree: &mut ElementTree, id: NodeId, mouse: [f32; 2], batch: &mu
         batch.end()?;
         let clip = list::clipping_rectangle(tree, id, saved);
         list::begin_overflow(tree, batch, Some(clip))?;
-        draw_children(tree, id, mouse, batch)?;
+        draw_children(tree, id, input, batch)?;
         batch.end()?;
         list::begin_overflow(tree, batch, saved)?;
         Ok(())
     } else {
-        draw_children(tree, id, mouse, batch)
+        draw_children(tree, id, input, batch)
     }
 }
 
 /// `DrawChildren`: each child in order. An inner list of a `UIList` draws only the children its parent's rectangle overlaps
 /// (`UIList.UIInnerList.DrawChildren`).
-fn draw_children(tree: &mut ElementTree, id: NodeId, mouse: [f32; 2], batch: &mut UiBatch) -> Result<(), UiError> {
+fn draw_children(tree: &mut ElementTree, id: NodeId, input: DrawInput, batch: &mut UiBatch) -> Result<(), UiError> {
     let children = tree.get(id).children().to_vec();
     if tree.get(id).kind == KIND_INNER_LIST {
         let Some(parent) = tree.get(id).parent else { return Ok(()) };
         let parent_dims = tree.dimensions(parent);
         for child in children {
             if list::inner_list_culls_in(parent_dims, tree.dimensions(child)) {
-                draw_tree(tree, child, mouse, batch)?;
+                draw_tree(tree, child, input, batch)?;
             }
         }
         return Ok(());
     }
     for child in children {
-        draw_tree(tree, child, mouse, batch)?;
+        draw_tree(tree, child, input, batch)?;
     }
     Ok(())
 }

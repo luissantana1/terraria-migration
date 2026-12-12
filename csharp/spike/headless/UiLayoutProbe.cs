@@ -341,6 +341,18 @@ public static class UiLayoutProbeProgram
 
 	private static Asset<Texture2D> Req(string path) => global::Terraria.Main.Assets.Request<Texture2D>(path, (AssetRequestMode)1);
 
+	// The probe-side value of a slider: the getter returns it, the setter writes it (the caller's state of vanilla's sliders).
+	private sealed class SliderStore
+	{
+		public float Value;
+		public SliderStore(float v) { Value = v; }
+		public float Get() => Value;
+		public void Set(float v) { Value = v; }
+		public void Gamepad() { }
+	}
+
+	private static SliderStore Store(string arg) => new SliderStore(F(arg.Substring(arg.IndexOf(':') + 1)));
+
 	// A "+"-separated list of texture paths (UICyclingImage's list).
 	private static List<Asset<Texture2D>> ReqList(string v)
 	{
@@ -397,6 +409,11 @@ public static class UiLayoutProbeProgram
 			case "UIVerticalSeparator": return new UIVerticalSeparator();
 			case "UICyclingImage": return new UICyclingImage(ReqList(a[0]));
 			case "UIParticleLayer": return new UIParticleLayer();
+			// plan 70, 8b3b slice 2: the sliders. ARGS: store:<value> (a probe-side value the getter reads and the setter writes),
+			// then the blip ("null" = vanilla's default, "ramp" = a probe function) and the colour (r/g/b/a).
+			case "UIVerticalSlider": { var st = Store(a[0]); return new UIVerticalSlider(new Func<float>(st.Get), new Action<float>(st.Set), new Action(st.Gamepad), (Color)WidgetValue(a[1], typeof(Color))); }
+			case "UIColoredSlider": { var st = Store(a[0]); Func<float, Color> blip = a[1] == "ramp" ? (Func<float, Color>)(s => new Color((int)(s * 255f), (int)((1f - s) * 255f), 128, 255)) : null; return new UIColoredSlider(null, new Func<float>(st.Get), new Action<float>(st.Set), new Action(st.Gamepad), blip, (Color)WidgetValue(a[2], typeof(Color))); }
+			case "UIColoredSliderSimple": return new UIColoredSliderSimple();
 		}
 		throw new NotSupportedException("widget class " + s.Name);
 	}
@@ -476,6 +493,10 @@ public static class UiLayoutProbeProgram
 			// Every texture argument is requested once (named for the recorder) and its size printed, for the port's texture table.
 			// Every UI texture the 8b3a widgets load (their constructors' requests, listed by the widget sources), and the texture
 			// arguments of the fixtures. The magic pixel is vanilla's TextureAssets.MagicPixel (LoadTextures), set here.
+			// The local player (vanilla's Main.player[myPlayer]): PlayerInput.IgnoreMouseInterface reads it. A default player is not
+			// using an item, so the value is false; the port takes the value as an input (plan 70, 8b3b slice 2).
+			if (global::Terraria.Main.player[global::Terraria.Main.myPlayer] == null) global::Terraria.Main.player[global::Terraria.Main.myPlayer] = new global::Terraria.Player();
+			Console.WriteLine("[ui-widget] input using-gamepad " + (PlayerInput.UsingGamepad ? 1 : 0) + " ignore-mouse " + (PlayerInput.IgnoreMouseInterface ? 1 : 0));
 			var seen = new HashSet<string>();
 			var fixed_ = new List<string>(WidgetAssetPaths);
 			foreach (var fx in fixtures)
@@ -506,6 +527,8 @@ public static class UiLayoutProbeProgram
 			Console.WriteLine("[ui-widget] tex Images/MagicPixel " + global::Terraria.GameContent.TextureAssets.MagicPixel.Value.Width + " " + global::Terraria.GameContent.TextureAssets.MagicPixel.Value.Height);
 			foreach (var fx in fixtures)
 			{
+				// The sliders' statics (UISliderBase.CurrentLockedSlider and CurrentAimedSlider) start clear for each fixture (the port's tree is new).
+				UISliderBase.EscapeElements();
 				global::Terraria.Main.screenWidth = 1152;
 				global::Terraria.Main.screenHeight = 864;
 				PlayerInput.CacheOriginalScreenDimensions();
@@ -562,6 +585,8 @@ public static class UiLayoutProbeProgram
 					global::Terraria.Main.mouseY = step[1];
 					global::Terraria.Main.mouseLeft = step[2] == 1;
 					global::Terraria.Main.mouseRight = step[3] == 1;
+					// PlayerInput.Triggers.Current.MouseLeft is the input layer's trigger; the probe sets it from the step (as the mouse button).
+					PlayerInput.Triggers.Current.MouseLeft = step[2] == 1;
 					PlayerInput.ScrollWheelDeltaForUI = step[4];
 					ui.Update(new GameTime(TimeSpan.FromMilliseconds(1000 + 16 * st), TimeSpan.FromMilliseconds(16)));
 					string label = fx.Name + "/" + st;

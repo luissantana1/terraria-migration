@@ -9,9 +9,10 @@
 
 use trs_render::ui::{Margins, UiBatch, UiError};
 
-use crate::draw::{color_mul, dst_rect, Assets, Tex};
+use crate::draw::{color_mul, dst_rect, Assets, DrawInput, Tex};
 use crate::input::MouseKind;
 use crate::misc::{self, CyclingImage, ParticleLayer, Separator};
+use crate::sliders::{ColoredSlider, ColoredSliderSimple, VerticalSlider};
 use crate::user_interface::FrameInput;
 use crate::style::{clamp, CalculatedStyle, StyleDimension};
 use crate::tree::{ElementTree, NodeId};
@@ -34,6 +35,9 @@ pub enum Widget {
     ProgressInner(ProgressInner),
     Scrollbar(Scrollbar),
     HSeparator(Separator),
+    VerticalSlider(VerticalSlider),
+    ColoredSlider(ColoredSlider),
+    ColoredSliderSimple(ColoredSliderSimple),
     VSeparator(Separator),
     CyclingImage(CyclingImage),
     ParticleLayer(ParticleLayer),
@@ -42,7 +46,7 @@ pub enum Widget {
 impl Widget {
     /// The element's own part of `Draw` (vanilla's `DrawSelf`). `id` is the element; its dimensions and hover state are read
     /// from `tree`. Some widgets change the tree while they draw (their children's layout), as vanilla does.
-    pub fn draw_self(&mut self, id: NodeId, tree: &mut ElementTree, mouse: [f32; 2], batch: &mut UiBatch) -> Result<(), UiError> {
+    pub fn draw_self(&mut self, id: NodeId, tree: &mut ElementTree, input: DrawInput, batch: &mut UiBatch) -> Result<(), UiError> {
         let dims = tree.dimensions(id);
         match self {
             Widget::Plain => Ok(()),
@@ -62,7 +66,10 @@ impl Widget {
                 Ok(())
             }
             Widget::ProgressInner(i) => i.draw_self(dims, batch),
-            Widget::Scrollbar(s) => s.draw_self(id, tree, mouse, batch),
+            Widget::Scrollbar(s) => s.draw_self(id, tree, input, batch),
+            Widget::VerticalSlider(s) => s.draw_self(id, tree, &input, batch),
+            Widget::ColoredSlider(s) => s.draw_self(id, tree, &input, batch),
+            Widget::ColoredSliderSimple(s) => s.draw_self(id, tree, batch),
             Widget::HSeparator(s) => s.draw_horizontal(dims, batch),
             Widget::VSeparator(s) => s.draw_vertical(dims, batch),
             Widget::CyclingImage(c) => c.image.draw_self(dims, batch),
@@ -166,7 +173,8 @@ impl Scrollbar {
 
     /// `DrawSelf`: a drag moves the view to the mouse, the handle's hover sound plays on entering it, then the bar and the handle
     /// (the handle at full colour while dragged or hovered, 85 percent otherwise).
-    fn draw_self(&mut self, id: NodeId, tree: &mut ElementTree, mouse: [f32; 2], batch: &mut UiBatch) -> Result<(), UiError> {
+    fn draw_self(&mut self, id: NodeId, tree: &mut ElementTree, input: DrawInput, batch: &mut UiBatch) -> Result<(), UiError> {
+        let mouse = input.mouse;
         if self.auto_hide && !self.can_scroll() {
             return Ok(());
         }
@@ -189,7 +197,7 @@ impl Scrollbar {
 }
 
 /// `Rectangle.Contains(x, y)`: the left and top edges included, the right and bottom excluded.
-fn rect_contains(r: [i32; 4], x: i32, y: i32) -> bool {
+pub(crate) fn rect_contains(r: [i32; 4], x: i32, y: i32) -> bool {
     x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]
 }
 

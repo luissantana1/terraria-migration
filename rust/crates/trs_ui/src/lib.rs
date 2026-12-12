@@ -8,6 +8,7 @@ pub mod input;
 pub mod layers;
 pub mod list;
 pub mod misc;
+pub mod sliders;
 pub mod style;
 pub mod tree;
 pub mod user_interface;

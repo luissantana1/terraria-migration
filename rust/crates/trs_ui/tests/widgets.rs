@@ -9,8 +9,9 @@ use std::rc::Rc;
 
 use trs_render::ui::{Affine2, UiBatch, UiCall, UiError};
 use trs_render::{Blend, SpriteSampler};
-use trs_ui::draw::{draw_tree, Assets, Tex};
+use trs_ui::draw::{draw_tree, Assets, DrawInput, Tex};
 use trs_ui::misc::{Particle, ParticleSettings};
+use trs_ui::sliders::{new_colored_slider, new_colored_slider_simple, new_vertical_slider, take_sets, BlipColor};
 use trs_ui::style::StyleDimension;
 use trs_ui::list;
 use trs_ui::tree::{ElementTree, NodeId, KIND_ELEMENT, KIND_LIST};
@@ -121,6 +122,11 @@ fn color(v: &str) -> [u8; 4] {
     [c[0] as u8, c[1] as u8, c[2] as u8, c[3] as u8]
 }
 
+/// The probe's `store:<value>` argument of a slider.
+fn store_value(v: &str) -> f32 {
+    v.split_once(':').unwrap().1.parse().unwrap()
+}
+
 fn flag(v: &str) -> bool {
     v == "1" || v == "true"
 }
@@ -168,6 +174,17 @@ fn build(tree: &mut ElementTree, assets: &Assets, fx: &Fixture) -> Vec<NodeId> {
                     new_cycling_image(tree, assets, &frames)
                 }
                 "UIParticleLayer" => new_particle_layer(tree),
+                // ARGS: store:<value> (the probe's SliderStore), the blip ("null" or "ramp") and the colour.
+                "UIVerticalSlider" => new_vertical_slider(tree, assets, store_value(a[0]), true),
+                "UIColoredSlider" => {
+                    let blip = if a[1] == "ramp" {
+                        Some(BlipColor(Rc::new(|s: f32| [(s * 255.0) as i32 as u8, ((1.0 - s) * 255.0) as i32 as u8, 128, 255])))
+                    } else {
+                        None
+                    };
+                    new_colored_slider(tree, assets, store_value(a[0]), true, blip, color(a[2]))
+                }
+                "UIColoredSliderSimple" => new_colored_slider_simple(tree, assets),
                 "UIList" => list::new_list(tree, "UIList"),
                 other => panic!("widget class {other} is not ported yet"),
             }
@@ -291,6 +308,8 @@ fn members(tree: &mut ElementTree, assets: &Assets, id: NodeId, s: &Spec) {
                 (Widget::ImageButton(b), "Color") => b.color = color(value),
                 (Widget::ImageButton(b), "BorderColor") => b.border_color = color(value),
                 (Widget::CyclingImage(c), "FramesPerCycle") => c.frames_per_cycle = value.parse().unwrap(),
+                (Widget::ColoredSliderSimple(s), "FillPercent") => s.fill_percent = value.parse().unwrap(),
+                (Widget::ColoredSliderSimple(s), "FilledColor") => s.filled_color = color(value),
                 (Widget::ParticleLayer(p), "AnchorPositionOffsetByPercents") => {
                     let v = floats(value);
                     p.anchor_percents = [v[0], v[1]];
@@ -491,7 +510,11 @@ fn run_all() -> (Vec<String>, Vec<String>) {
             let label = format!("{}/{}", fx.name, step_no);
             let mut batch = UiBatch::new();
             batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(Affine2::IDENTITY)).unwrap();
-            draw_tree(&mut ui.tree, root, input.mouse, &mut batch).unwrap();
+            // The trigger is the mouse button (the probe sets PlayerInput.Triggers from the step); no gamepad, no ignored mouse.
+            let draw_input = DrawInput { mouse: input.mouse, left: input.left, trigger_left: input.left, ignore_mouse_interface: false, using_gamepad: false };
+            draw_tree(&mut ui.tree, root, draw_input, &mut batch).unwrap();
+            // The setter calls of the frame (the probe's SliderStore) are the getter values of the next frame.
+            take_sets(&mut ui.tree);
             batch.end().unwrap();
             draw_lines(&batch, &assets, &label, &mut draws, &mut pending);
             layout_lines(&ui.tree, root, &label, &mut layout);
