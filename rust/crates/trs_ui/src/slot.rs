@@ -1,0 +1,316 @@
+//! vanilla `ItemSlot.Draw` for the hotbar contexts 13 and 36 (plan 70, 8d1a1): `UI/ItemSlot.cs` 2083-2783 as the draw reaches it for
+//! these contexts. Ported: the background choice (2091-2226, the context 13 branch), the icon `DrawItemIcon` (2854-2963) with
+//! `DrawItem_GetColorAndScale` (2972-2988) for an item that is not animated and has no glow mask, the dye tint's second draw, the
+//! hotbar count text (the host's rule, `num22`), the stack text (2689-2704), the hotkey digit (2844-2858 in the source's order: after
+//! the stack text), and the potion and mana cooldown overlays (2710-2732). Context 36 is context 13 with the selected flag (`flag`
+//! is set for 36 at 2083-2091), as vanilla's `case 36`.
+//!
+//! Inputs (data, one set per call): the item record and its colour (`SlotDraw`), the draw scale (vanilla's `inventoryScale`, which the
+//! hotbar layer sets to its `hotbarScale[i]` before each call, Main.cs 44552-44566), the light colour (the layer's
+//! `lightColor = (255, 255, 255, 75 + 150 * scale)`), the host's hotbar count (`num22`, -1 for none: `trs_client::item_inputs`), and
+//! the player and client values the draw reads (`SlotFrame`).
+//!
+//! Named hooks: each is a `SlotDrawError` returned BEFORE anything is drawn, so a slot is either drawn in full or not at all:
+//! - `Coin`: `item.IsACoin` (types 71-74), the coin path (`CoinSlot.DrawItemCoin`, 8d3).
+//! - `Animated`: `Main.itemAnimations[type]` is set (a `DrawAnimation` frame; the caller says so in `SlotDraw::animated`).
+//! - `GlowMask`: `item.glowMask != -1` (not 3779, 46, 5462): the glow layer with its phase, disco, 5669, 3858 and trusty colours
+//!   (DrawItemIcon 2898-2952), and `GetPhaseColor` (Item.cs 49063) and `GetTrustyPalGlowColor` (2999-3006) are not ported.
+//! - `Overlay`: the special overlays of 2530-2600 (types 5324, 5329, 5330, 6168, 6169, 6193, 6194) and `ItemID.Sets.TrapSigned` and
+//!   `ItemID.Sets.DrawUnsafeIndicator` (the wire and the unsafe textures, DrawItemIcon 2919-2935 and 2955-2962 in the source's order).
+//! - `Notification`: the 5667 and 6174 notification icon when `ownedProjectileCounts[1098]` or `[1123]` is positive (2955).
+//! - `MouseGlow`: `Main.DoGlowingMouseItemDraw` (the carried item's glow, 8e1; the flag is a client value).
+//! Not in the frame at all: `_nextTickDrawAvailable` (set by sort and chest open, 8d4 and 8d5; empty here), the gamepad path
+//! (`UILinkPointNavigator` and the radial draw mode: `PlayerInput.UsingGamepadUI` is false in the hotbar), `GetDimSlotForMouseItem`
+//! and `ShouldHighlightSlotForMouseItem` (ItemSlot.cs 1274-1398: no case for context 13, so the fade is 1 and no highlight; the
+//! carried item of 8d1c adds nothing here), and the coin draw state (`CoinSlot.UpdateDrawState` for context 13 is the default state).
+//! `Options.HighlightNewItems` is not read: `hideNewAndShinyHighlightAt[13]` is true (ItemSlot.cs 417), so only the override
+//! (`DrawNewAndShinyHighlightOverride`, a client static) can pick the new-item background, and it is an input.
+
+use terraria_rs::item::id_sets::{DRAW_UNSAFE_INDICATOR, TRAP_SIGNED};
+use terraria_rs::item_record::ItemRecord;
+use trs_present::player_colour::Rgba;
+use trs_present::player_held::{item_get_alpha, item_get_color, item_get_light};
+use trs_render::ui::{Dst, UiBatch, UiError};
+
+use crate::chat::{multiply_rgba, ChatError};
+use crate::draw::{color_mul, Assets};
+use crate::sliders::get_lerp_value;
+use crate::textdraw::{draw_with_shadow, FontId, TextFonts, TextInput};
+
+/// `Color.White`.
+const WHITE: [u8; 4] = [255, 255, 255, 255];
+/// `Color.Transparent`.
+const TRANSPARENT: [u8; 4] = [0, 0, 0, 0];
+/// `ItemSlot.hideNewAndShinyHighlightAt[13]` (ItemSlot.cs 417).
+const HIDE_NEW_AND_SHINY_AT_13: bool = true;
+
+/// The client and player values of one frame that the slot draw reads (the same for every slot of the frame).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SlotFrame {
+    /// `player.selectedItem` (`selectedItemState.Selected`), for the selected flag (2101).
+    pub selected_item: i32,
+    /// `selectedItemState.Hotbar`: the background 20 is drawn on this slot (2213).
+    pub hotbar: i32,
+    /// `selectedItemState.HasActiveOverride`: with an override the selected flag is off (2101).
+    pub has_override: bool,
+    /// `Main.inventoryBack` (the default background colour, `color2`, 2127).
+    pub inventory_back: [u8; 4],
+    /// `Main.mouseTextColor` (the new-item tint, 2141 and 2289).
+    pub mouse_text_colour: u8,
+    /// `Main.essScale` (the icon pulse of `GetItemLight`, Main.cs 63638).
+    pub ess_scale: f32,
+    /// `Main.gFade` (`Item.GetAlpha`).
+    pub g_fade: u8,
+    /// `Main.DiscoR`, `DiscoG`, `DiscoB` (`GetItemLight` and `GetAlpha`).
+    pub disco: [i32; 3],
+    /// `ItemSlot.DrawNewAndShinyHighlightOverride` (a client static, false by default).
+    pub new_and_shiny_override: bool,
+    /// `Main.DoGlowingMouseItemDraw` (the carried item's glow: a hook, 8e1).
+    pub do_glowing_mouse_item_draw: bool,
+    /// `ownedProjectileCounts[1098] > 0 || ownedProjectileCounts[1123] > 0` (the notification icon of 5667 and 6174).
+    pub owned_notification_projectiles: bool,
+    /// `player.potionDelay` and `potionDelayTime` (the potion overlay's fraction, 2713), and `manaPotionDelay` (2719).
+    pub potion_delay: i32,
+    pub potion_delay_time: i32,
+    pub mana_potion_delay: i32,
+}
+
+/// One slot's draw input: the item, the call's position, light, scale and host count.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SlotDraw {
+    /// The item record (the fields the draw reads: `type`, `stack`, `favorited`, `potion`, `healMana`, `alpha`, `glowMask`, `shoot`).
+    pub item: ItemRecord,
+    /// `Item.color` (RGBA, the dye tint of `Item.GetColor`).
+    pub color: [u8; 4],
+    /// The ItemSlot context: 13 (the hotbar slot) or 36 (the selected item overlay, drawn as 13 with the selected flag).
+    pub context: i32,
+    /// The slot index (`slot`): 0-9 for context 13; the selected item index for context 36.
+    pub slot: i32,
+    /// `position` (the call's top left corner).
+    pub position: [f32; 2],
+    /// `lightColor` (the colour argument of `ItemSlot.Draw`; a transparent colour means white).
+    pub light: [u8; 4],
+    /// `Main.inventoryScale` as the call sees it (the layer's `hotbarScale[i]`).
+    pub scale: f32,
+    /// The hotbar count (`num22`, the host's rule; -1 for none).
+    pub count: i32,
+    /// `Main.itemAnimations[type] != null` (a hook; false for the non-animated items).
+    pub animated: bool,
+}
+
+/// Why a slot is not drawn: a named hook (nothing was drawn) or a text or UI error from the batch.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SlotDrawError {
+    Ui(UiError),
+    Chat(String),
+    Coin,
+    Animated,
+    GlowMask,
+    Overlay,
+    Notification,
+    MouseGlow,
+}
+
+impl From<UiError> for SlotDrawError {
+    fn from(e: UiError) -> Self {
+        SlotDrawError::Ui(e)
+    }
+}
+
+fn rgba(c: [u8; 4]) -> Rgba {
+    Rgba { r: c[0], g: c[1], b: c[2], a: c[3] }
+}
+
+fn arr(c: Rgba) -> [u8; 4] {
+    [c.r, c.g, c.b, c.a]
+}
+
+/// `new Color(float r, float g, float b, float a)`: each channel is the value times 255, truncated (as `inworld.rs` `color_f`).
+fn color_f(r: f32, g: f32, b: f32, a: f32) -> [u8; 4] {
+    let m = |v: f32| ((v * 255.0) as i32).clamp(0, 255) as u8;
+    [m(r), m(g), m(b), m(a)]
+}
+
+/// `Utils.Remap(value, fromMin, fromMax, toMin, toMax)` (clamped): `MathHelper.Lerp(toMin, toMax, GetLerpValue(...))`.
+fn remap(value: f32, from_min: f32, from_max: f32, to_min: f32, to_max: f32) -> f32 {
+    let t = get_lerp_value(from_min, from_max, value, true);
+    to_min + (to_max - to_min) * t
+}
+
+/// `Color * float` (the XNA multiply, as the batch's colours: `color_mul`).
+fn mul(c: [u8; 4], f: f32) -> [u8; 4] {
+    color_mul(c, f)
+}
+
+/// `Item.IsACoin`: `type` in 71-74 (Item.cs 373-382).
+fn is_a_coin(t: i32) -> bool {
+    (71..=74).contains(&t)
+}
+
+/// The checks of every hook for a slot that would be drawn (`flag4`: a non-air item). Runs before any draw.
+fn check_hooks(f: &SlotFrame, d: &SlotDraw) -> Result<(), SlotDrawError> {
+    let it = &d.item;
+    let air = it.type_ <= 0 || it.stack <= 0;
+    if air {
+        return Ok(());
+    }
+    if is_a_coin(it.type_) {
+        return Err(SlotDrawError::Coin);
+    }
+    if d.animated {
+        return Err(SlotDrawError::Animated);
+    }
+    if it.glow_mask != -1 && it.type_ != 3779 && it.type_ != 46 && it.type_ != 5462 {
+        return Err(SlotDrawError::GlowMask);
+    }
+    let special = matches!(it.type_, 5324 | 5329 | 5330 | 6168 | 6169 | 6193 | 6194);
+    if special || TRAP_SIGNED.get(it.type_) != 0 || DRAW_UNSAFE_INDICATOR.get(it.type_) != 0 {
+        return Err(SlotDrawError::Overlay);
+    }
+    if (it.type_ == 5667 || it.type_ == 6174) && f.owned_notification_projectiles {
+        return Err(SlotDrawError::Notification);
+    }
+    if f.do_glowing_mouse_item_draw {
+        return Err(SlotDrawError::MouseGlow);
+    }
+    Ok(())
+}
+
+/// The background texture and colour (ItemSlot.cs 2091-2226 for context 13). Returns the asset name and `color2`.
+fn background(f: &SlotFrame, d: &SlotDraw, flag: bool) -> (&'static str, [u8; 4]) {
+    let it = &d.item;
+    let air = it.type_ <= 0 || it.stack <= 0;
+    let mut value = "Images/Inventory_Back";
+    let mut color2 = f.inventory_back;
+    // 2096: favorited with retainFavoriteOnMoveAt[13] (false): no branch.
+    // 2100: newAndShiny highlight. `hideNewAndShinyHighlightAt[13]` is true, so only the override can pick it.
+    let new_and_shiny = !air && (f.new_and_shiny_override || (!HIDE_NEW_AND_SHINY_AT_13 && it.new_and_shiny != 0));
+    if new_and_shiny {
+        value = "Images/Inventory_Back15";
+        let n = (f.mouse_text_colour as f32 / 255.0) * 0.2 + 0.8;
+        color2 = multiply_rgba(color2, color_f(n, n, n, 1.0));
+        return (value, color2);
+    }
+    // 2109: the mouse-highlight branch excludes context 13.
+    // 2184-2226: `case 13`.
+    let mut b: u8 = 200;
+    if d.slot == f.hotbar {
+        value = "Images/Inventory_Back20";
+        b = 255;
+    }
+    if flag {
+        value = "Images/Inventory_Back14";
+        b = 255;
+    }
+    color2 = [b, b, b, b];
+    (value, color2)
+}
+
+/// `ItemSlot.DrawItemIcon(item, context 13, sb, center, scale, 32, environment, itemFade 1)` for a non-animated item with no glow
+/// mask (the hooks are checked first). Returns the final draw scale (`finalDrawScale`).
+fn draw_item_icon(batch: &mut UiBatch, assets: &Assets, f: &SlotFrame, d: &SlotDraw, center: [f32; 2], scale: f32, environment: [u8; 4]) -> Result<f32, SlotDrawError> {
+    let it = &d.item;
+    let t = it.type_;
+    let tex = assets.get(&format!("Images/Item_{t}"));
+    let frame = [0, 0, tex.size[0] as i32, tex.size[1] as i32];
+    // DrawItem_GetColorAndScale (2972-2988): the light, then the fit to sizeLimit 32.
+    let mut scale2: f32 = 1.0;
+    let item_light = arr(item_get_light(rgba(environment), &mut scale2, t, 1.0, f.ess_scale, f.disco));
+    let mut num: f32 = 1.0;
+    let (fw, fh) = (frame[2] as f32, frame[3] as f32);
+    if fw > 32.0 || fh > 32.0 {
+        num = if (frame[2]) <= (frame[3]) { 32.0 / fh } else { 32.0 / fw };
+    }
+    let final_scale = scale * num * scale2;
+    let origin = [fw / 2.0, fh / 2.0];
+    let color = multiply_rgba(arr(item_get_alpha(t, rgba(item_light), it.alpha, f.g_fade, f.disco)), WHITE);
+    batch.draw(tex.id, tex.size, Some(frame), Dst::Pos(center), color, 0.0, origin, [final_scale, final_scale], 0, 0.0)?;
+    if d.color != TRANSPARENT {
+        // 2877-2890: the dye tint, with the alpha of the environment colour forced to 255 for context 13.
+        let mut new_color = environment;
+        new_color[3] = 255;
+        let dyed = multiply_rgba(arr(item_get_color(rgba(d.color), rgba(new_color))), WHITE);
+        batch.draw(tex.id, tex.size, Some(frame), Dst::Pos(center), dyed, 0.0, origin, [final_scale, final_scale], 0, 0.0)?;
+    }
+    Ok(final_scale)
+}
+
+/// The text draw of `ChatManager.DrawColorCodedStringWithShadow` in `FontAssets.ItemStack` (plain digits: no tags).
+#[allow(clippy::too_many_arguments)]
+fn stack_text(batch: &mut UiBatch, fonts: &TextFonts, text: &str, position: [f32; 2], color: [u8; 4], origin: [f32; 2], scale: [f32; 2], spread: f32, input: &TextInput) -> Result<(), SlotDrawError> {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    match draw_with_shadow(batch, fonts, FontId::ItemStack, &units, position, color, 0.0, origin, scale, -1.0, spread, input)? {
+        Ok(()) => Ok(()),
+        Err(ChatError::Blocked(what)) => Err(SlotDrawError::Chat(what.to_string())),
+        Err(e) => Err(SlotDrawError::Chat(format!("{e:?}"))),
+    }
+}
+
+/// `ItemSlot.Draw(spriteBatch, inv, context, slot, position, lightColor)` for the hotbar contexts (13, and 36 as 13 with the
+/// selected flag). Errors name a hook (nothing drawn) or a batch error. `fonts` are the ItemStack font's (`FontAssets.ItemStack`).
+pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, input: &TextInput) -> Result<(), SlotDrawError> {
+    assert!(d.context == 13 || d.context == 36, "slot draw: context {} is not a hotbar context (13 or 36)", d.context);
+    // 2083-2091: the light colour, and the selected flag (`case 36` sets it; `case 13` sets it for the selected slot without an override).
+    let color = if d.light == TRANSPARENT { WHITE } else { d.light };
+    let flag = d.context == 36 || (d.slot == f.selected_item && !f.has_override);
+    let it = &d.item;
+    let air = it.type_ <= 0 || it.stack <= 0;
+    check_hooks(f, d)?;
+
+    let (value_name, color2) = background(f, d, flag);
+    // CoinSlot.UpdateDrawState for context 13 (CoinSlot.cs 324-329): fadeItem 0, fadeScale 1, coinYOffset 0, stackTextScale 1,
+    // stackTextDrawFadeOverload -1. GetDimSlotForMouseItem for context 13: no case, so itemFade 1 (ItemSlot.cs 1336-1398).
+    let item_fade: f32 = 1.0;
+    let value = assets.get(value_name);
+    let s = d.scale;
+    batch.draw(value.id, value.size, None, Dst::Pos(d.position), mul(color2, item_fade), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+
+    // 2145-2163 and the vector of 2180: the icon centre and the background's size times the scale.
+    let vector = [value.size[0] as f32 * s, value.size[1] as f32 * s];
+    let mut scale_out = 0.0f32;
+    let flag4 = !air;
+    if flag4 {
+        let center = [d.position[0] + vector[0] / 2.0, d.position[1] + vector[1] / 2.0];
+        scale_out = draw_item_icon(batch, assets, f, d, center, s, color)?;
+        // 2684-2687: the count (`num22`) replaces the stack text; the hotbar count comes from the host.
+        let num22 = d.count;
+        if num22 != -1 {
+            let text = num22.to_string();
+            stack_text(batch, fonts, &text, [d.position[0] + 8.0 * s, d.position[1] + 30.0 * s], color, [0.0, 0.0], [s * 0.8, s * 0.8], s, input)?;
+        }
+        if it.stack > 1 && num22 == -1 {
+            // 2689-2704: the stack text at (10, 26 + LineSpacing) times the scale, origin (0, LineSpacing).
+            let ls = fonts.font(FontId::ItemStack).line_spacing as f32;
+            let v4 = [10.0f32, 26.0 + ls];
+            let num23 = s * 1.0;
+            let pos = [d.position[0] + v4[0] * s, d.position[1] + v4[1] * s];
+            let stack = { it.stack };
+            stack_text(batch, fonts, &stack.to_string(), pos, color, [0.0, ls], [num23, num23], num23, input)?;
+        }
+        // 2705-2709: the hotkey digit (slot + 1, with 10 written as 0), at (8, 4) times the scale.
+        let mut text = (d.slot + 1).to_string();
+        if text == "10" {
+            text = "0".to_string();
+        }
+        stack_text(batch, fonts, &text, [d.position[0] + 8.0 * s, d.position[1] + 4.0 * s], color, [0.0, 0.0], [s, s], s, input)?;
+        // 2710-2722: the potion cooldown overlay, the colour scaled by potionDelay / potionDelayTime.
+        let cd = assets.get("Images/CoolDown");
+        let cd_size = [cd.size[0] as f32, cd.size[1] as f32];
+        let cd_pos = |p: [f32; 2]| -> [f32; 2] {
+            [p[0] + (value.size[0] as f32 * s) / 2.0 - (cd_size[0] * s) / 2.0, p[1] + (value.size[1] as f32 * s) / 2.0 - (cd_size[1] * s) / 2.0]
+        };
+        if it.potion != 0 {
+            // (float)player.potionDelay / (float)player.potionDelayTime (2713)
+            let fraction = f.potion_delay as f32 / f.potion_delay_time as f32;
+            let c5 = mul(arr(item_get_alpha(it.type_, rgba(color), it.alpha, f.g_fade, f.disco)), fraction);
+            batch.draw(cd.id, cd.size, None, Dst::Pos(cd_pos(d.position)), c5, 0.0, [0.0, 0.0], [scale_out, scale_out], 0, 0.0)?;
+        }
+        // 2716-2722: the mana potion cooldown overlay, Remap(manaPotionDelay, 300, 0, 1, 0).
+        if it.heal_mana > 0 {
+            let fraction = remap(f.mana_potion_delay as f32, 300.0, 0.0, 1.0, 0.0);
+            let c6 = mul(arr(item_get_alpha(it.type_, rgba(color), it.alpha, f.g_fade, f.disco)), fraction);
+            batch.draw(cd.id, cd.size, None, Dst::Pos(cd_pos(d.position)), c6, 0.0, [0.0, 0.0], [scale_out, scale_out], 0, 0.0)?;
+        }
+    }
+    Ok(())
+}

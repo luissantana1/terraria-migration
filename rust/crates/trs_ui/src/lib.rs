@@ -11,6 +11,7 @@ pub mod input;
 pub mod layers;
 pub mod list;
 pub mod misc;
+pub mod slot;
 pub mod sliders;
 pub mod text;
 pub mod textdraw;

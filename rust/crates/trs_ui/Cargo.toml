@@ -11,3 +11,7 @@ publish.workspace = true
 trs_render = { path = "../trs_render" }
 # The fonts (plan 70, 8b4): `trs_assets::Font` (ReLogic's DynamicSpriteFont, plan 66) is the text layout and measure.
 trs_assets = { path = "../trs_assets" }
+# The slot draw (plan 70, 8d1a1) reads the item record and the item colour helpers (`Item.GetAlpha`, `GetColor`, `GetItemLight`):
+# `terraria_rs` (no dependencies) and `trs_present::player_held` (which depends on neither trs_ui nor trs_client): no cycle.
+terraria_rs = { path = "../terraria_rs" }
+trs_present = { path = "../trs_present" }

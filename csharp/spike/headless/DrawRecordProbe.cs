@@ -4613,6 +4613,71 @@ internal sealed class DrawProbeGame : Main
 			+ " maxTilesX=" + maxTilesX + " maxTilesY=" + maxTilesY + " mouseTextColor=" + mouseTextColor + " pos=" + p.position.X + "," + p.position.Y + " size=" + p.width + "x" + p.height);
 	}
 
+	// Plan 70 (8d1a1; UI_STATE=hotbar1, env UI_INV_SCALE=<float>, default 0.85 = vanilla's Main.inventoryScale): the ten hotbar
+	// slots with mixed items for ItemSlot.Draw contexts 13 and 36 (the selected slot, selectedItem 2, is also drawn as context 36 by
+	// the hotbar layer). Probe-only fixture: vanilla's own fields, set the way the input does. Prints one [slot-fixture] line per
+	// slot (the port's inputs, and the host's hotbar count from SimHost.HotbarCountOf on this inventory) and one [slot-client] line
+	// (the client values the draw reads: inventoryScale, mouseTextColor, invAlpha, essScale, gFade, the disco colour, inventoryBack).
+	private void ProbeHotbarFixture(string state)
+	{
+		string sc = Environment.GetEnvironmentVariable("UI_INV_SCALE");
+		inventoryScale = sc == null ? 0.85f : float.Parse(sc, System.Globalization.CultureInfo.InvariantCulture);
+		mouseTextColor = 230;
+		Player p = player[0];
+		p.spectating = -1;
+		{
+			// selectedItem is read-only: the struct's private `selected` is set by reflection (a probe-only fixture)
+			object boxed = p.selectedItemState;
+			boxed.GetType().GetField("selected", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(boxed, 2);
+			p.selectedItemState = (Player.SelectedItemState)boxed;
+		}
+		if (state == "hotbar2")
+		{
+			// hotbar2: an active override (HasActiveOverride), so the hotbar layer draws the selected overlay (context 36) and
+			// the selected slot's own flag is off (ItemSlot.cs 2101). The override is the struct's private `overridden` (probe-only).
+			object boxed = p.selectedItemState;
+			boxed.GetType().GetField("overridden", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(boxed, 5);
+			p.selectedItemState = (Player.SelectedItemState)boxed;
+		}
+		p.potionDelay = 30; p.potionDelayTime = 60; p.manaPotionDelay = 150;
+		p.inventory[0].SetDefaults(ItemID.Torch); p.inventory[0].stack = 999; p.inventory[0].favorited = true;
+		p.inventory[1].SetDefaults(ItemID.WoodenBow);
+		p.inventory[20].SetDefaults(ItemID.WoodenArrow); p.inventory[20].stack = 150;
+		p.inventory[2].SetDefaults(ItemID.ReinforcedFishingPole);
+		p.inventory[21].SetDefaults(ItemID.Worm); p.inventory[21].stack = 15;
+		p.inventory[3].SetDefaults(832);
+		p.inventory[4].SetDefaults(1071);
+		p.inventory[30].SetDefaults(ItemID.RedPaint); p.inventory[30].stack = 40;
+		p.inventory[5].SetDefaults(ItemID.HealingPotion); p.inventory[5].stack = 30;
+		p.inventory[6].SetDefaults(ItemID.ManaPotion); p.inventory[6].stack = 20;
+		p.inventory[7].SetDefaults(ItemID.IronBroadsword); p.inventory[7].newAndShiny = true;
+		p.inventory[8].SetDefaults(ItemID.CopperShortsword); p.inventory[8].prefix = 3; p.inventory[8].color = new Microsoft.Xna.Framework.Color(255, 128, 0, 255);
+		if (state == "hotbar3")
+		{
+			// hotbar3: the count rules hotbar1 does not cover: a flexible tile wand (Coral, 275: the host's
+			// TryGetFlexibleWandAvailableUsageCount) in slot 0, and a DD2 summon (DD2FlameburstTowerT1Popper, 3818, DecidesDD2Summon: the energy crystals 3822 in the
+			// inventory, stack 7, plus one) in slot 9. Probe-only fixture.
+			p.inventory[0].SetDefaults(275); p.inventory[0].favorited = true;
+			p.inventory[9].SetDefaults(3818);
+			p.inventory[40].SetDefaults(3822); p.inventory[40].stack = 7;
+		}
+		// slot 9 stays an empty Item (type 0) in hotbar1 and hotbar2
+		for (int k = 0; k < 10; k++)
+		{
+			Item it = p.inventory[k];
+			int hc = Terraria.PortDiag.SimHost.HotbarCountOf(p, p.inventory, k);
+			Console.WriteLine("[slot-fixture] " + k + " type=" + it.type + " stack=" + it.stack + " favorited=" + (it.favorited ? 1 : 0)
+				+ " newAndShiny=" + (it.newAndShiny ? 1 : 0) + " potion=" + (it.potion ? 1 : 0) + " healMana=" + it.healMana + " alpha=" + it.alpha
+				+ " glowMask=" + it.glowMask + " shoot=" + it.shoot + " dye=" + it.dye + " color=" + it.color.R + "," + it.color.G + "," + it.color.B + "," + it.color.A
+				+ " prefix=" + it.prefix + " hotbarCount=" + hc + " animated=" + (Main.itemAnimations[it.type] != null ? 1 : 0));
+		}
+		Console.WriteLine("[slot-client] inventoryScale=" + inventoryScale + " selected=" + p.selectedItemState.Selected + " override=" + (p.selectedItemState.HasActiveOverride ? 1 : 0)
+			+ " hotbar=" + p.selectedItemState.Hotbar + " mouseTextColor=" + mouseTextColor + " invAlpha=" + invAlpha + " essScale=" + essScale
+			+ " gFade=" + gFade + " disco=" + DiscoR + "," + DiscoG + "," + DiscoB + " inventoryBack=" + inventoryBack.R + "," + inventoryBack.G + "," + inventoryBack.B + "," + inventoryBack.A
+			+ " miscCounter=" + p.miscCounter + " highlightNew=" + (Terraria.UI.ItemSlot.Options.HighlightNewItems ? 1 : 0) + " mouseItemAir=" + (mouseItem.IsAir ? 1 : 0)
+			+ " potionDelay=" + p.potionDelay + "/" + p.potionDelayTime + " manaPotionDelay=" + p.manaPotionDelay + " doGlowingMouseItemDraw=" + (DoGlowingMouseItemDraw ? 1 : 0));
+	}
+
 	// Plan 70 (8b-prep, question i; UI_RECORD=1, DRAW_RECORD=<path>): one frame of the HUD on a fixture: in the world (menu off),
 	// the local player with a minimal inventory, no UIState open. The layers are set up as DrawInterface does (SetupDrawInterfaceLayers),
 	// then each layer is drawn with GameInterfaceLayer.Draw's own zoom, Begin and End, calling its DrawSelf by reflection inside
@@ -4972,6 +5037,7 @@ internal sealed class DrawProbeGame : Main
 				case "breath": case "lava": case "buffs":
 					ProbeBarsFixture(uiState);
 					break;
+				case "hotbar1": case "hotbar2": case "hotbar3": ProbeHotbarFixture(uiState); break;
 				default: throw new Exception("unknown UI_STATE " + uiState);
 			}
 		}
