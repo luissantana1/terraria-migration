@@ -336,6 +336,559 @@ pub fn hide_ui_toggle(hide_ui: bool, max_q: &mut bool) -> bool {
     true
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------
+// Layer 9, Wire Selection (`Main.DrawInterface_9_WireSelection`, Main.cs 47198, and `WiresUI.HandleWiresUI`, WiresUI.cs).
+// ---------------------------------------------------------------------------------------------------------------------------
+
+/// `WiresUI.Settings.MultiToolMode` flags.
+pub const TOOL_RED: u32 = 1;
+pub const TOOL_GREEN: u32 = 2;
+pub const TOOL_BLUE: u32 = 4;
+pub const TOOL_YELLOW: u32 = 8;
+pub const TOOL_ACTUATOR: u32 = 0x10;
+pub const TOOL_CUTTER: u32 = 0x20;
+
+/// `WiresUI.Settings`' two statics: `ToolMode` (the multitool's selected modes; the radial toggles them) and
+/// `_lastActuatorEnabled` (set by reading `DrawToolAllowActuators` with item 3611 or 3625 held). Client UI state of the layer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct WiresSettings {
+    pub tool_mode: u32,
+    last_actuator_enabled: i32,
+}
+
+/// `WiresUI.WiresRadial`: the flower's state (`position`, `active`, `OnWiresMenu`) and the cursor area's fade (`_lineOpacity`).
+/// Client UI state the layer keeps between frames (the same kind as the tile grid's alpha, decision 18).
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct WiresRadial {
+    pub position: [f32; 2],
+    pub active: bool,
+    pub on_wires_menu: bool,
+    pub line_opacity: f32,
+}
+
+/// What `WiresUI` reads from vanilla's statics at one frame. The source of each is named in the plan (8c1 status, layer 9):
+/// the held item is the snapshot's `hold_type` (and the stack), the rest is client input and client UI state.
+/// `mouse_interface` is read and written (the radial sets it when an icon is hovered).
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct WiresInput {
+    /// `HeldItem.type` (`inventory[selectedItem].type`) and `HeldItem.IsAir`.
+    pub held_type: i32,
+    pub held_is_air: bool,
+    pub drawing_player_chat: bool,
+    pub dead: bool,
+    /// `Main.mouseItem.type`.
+    pub mouse_item_type: i32,
+    pub cursor_item_icon_enabled: bool,
+    pub cursor_item_icon_id: i32,
+    pub using_gamepad: bool,
+    pub mouse_interface: bool,
+    pub last_mouse_interface: bool,
+    pub ingame_options_window: bool,
+    /// `Main.InGameUI.IsVisible`.
+    pub ingame_ui_visible: bool,
+    pub mouse_right: bool,
+    pub mouse_right_release: bool,
+    pub lock_gamepad_tile_use_button: bool,
+    pub no_throw: i32,
+    pub hovering_over_npc: bool,
+    pub talk_npc: i32,
+    pub smart_interact_showing_genuine: bool,
+    pub smart_cursor_wanted: bool,
+    pub screen: [i32; 2],
+    /// `Main.MouseScreen` after the UI zoom setter.
+    pub mouse_screen: [f32; 2],
+    pub mouse_left: bool,
+    pub mouse_left_release: bool,
+    pub thumbstick_left: [f32; 2],
+    pub thumbstick_right: [f32; 2],
+    pub gamepad_cursor_alpha: f32,
+}
+
+impl WiresSettings {
+    /// `ToolMode` as given, `_lastActuatorEnabled` at its start value 0.
+    pub fn new(tool_mode: u32) -> Self {
+        WiresSettings { tool_mode, last_actuator_enabled: 0 }
+    }
+
+    /// `Settings.DrawToolModeUI`.
+    fn draw_tool_mode_ui(&self, i: &WiresInput) -> bool {
+        !i.held_is_air && (i.held_type == 3611 || i.held_type == 3625)
+    }
+
+    /// `Settings.DrawToolAllowActuators` (it keeps the last wrench held).
+    fn draw_tool_allow_actuators(&mut self, i: &WiresInput) -> bool {
+        if i.held_type == 3611 {
+            self.last_actuator_enabled = 2;
+        }
+        if i.held_type == 3625 {
+            self.last_actuator_enabled = 1;
+        }
+        self.last_actuator_enabled == 2
+    }
+}
+
+fn sign_f(v: f32) -> f32 {
+    if v > 0.0 {
+        1.0
+    } else if v < 0.0 {
+        -1.0
+    } else {
+        0.0
+    }
+}
+
+/// `Vector2.Distance` (single precision).
+fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
+    length([a[0] - b[0], a[1] - b[1]])
+}
+
+/// `Utils.RotatedBy` of `Vector2.UnitX` times `scale` (the cosine and sine are taken in double and cut to single).
+fn unit_x_rotated(radians: f32, scale: f32) -> [f32; 2] {
+    let c = (radians as f64).cos() as f32;
+    let s = (radians as f64).sin() as f32;
+    [c * scale, s * scale]
+}
+
+/// `MathHelper.WrapAngle`.
+fn wrap_angle(angle: f32) -> f32 {
+    let pi = std::f32::consts::PI;
+    if angle > -pi && angle <= pi {
+        return angle;
+    }
+    let a = angle % std::f32::consts::TAU;
+    if a <= -pi {
+        a + std::f32::consts::TAU
+    } else if a > pi {
+        a - std::f32::consts::TAU
+    } else {
+        a
+    }
+}
+
+/// `Utils.AngleTowards`.
+fn angle_towards(cur: f32, target: f32, max_change: f32) -> f32 {
+    let pi = std::f32::consts::PI;
+    let mut cur = wrap_angle(cur);
+    let target = wrap_angle(target);
+    if cur < target {
+        if target - cur > pi {
+            cur += pi * 2.0;
+        }
+    } else if cur - target > pi {
+        cur -= pi * 2.0;
+    }
+    cur += clamp(target - cur, 0.0 - max_change, max_change);
+    wrap_angle(cur)
+}
+
+/// `Color.Lerp` (FNA: the amount is clamped, each channel is `(int)MathHelper.Lerp`).
+fn color_lerp(a: [u8; 4], b: [u8; 4], t: f32) -> [u8; 4] {
+    let t = clamp(t, 0.0, 1.0);
+    let ch = |x: u8, y: u8| (lerp(x as f32, y as f32, t) as i32).clamp(0, 255) as u8;
+    [ch(a[0], b[0]), ch(a[1], b[1]), ch(a[2], b[2]), ch(a[3], b[3])]
+}
+
+impl WiresRadial {
+    /// `WiresRadial.Update`: `FlowerUpdate` then `LineUpdate`.
+    pub fn update(&mut self, settings: &mut WiresSettings, i: &WiresInput) {
+        self.flower_update(settings, i);
+        self.line_update(settings, i);
+    }
+
+    fn line_update(&mut self, settings: &mut WiresSettings, i: &WiresInput) {
+        let mut value = true;
+        let mut min = 0.75f32;
+        if !settings.draw_tool_mode_ui(i) || i.drawing_player_chat {
+            value = false;
+            min = 0.0;
+        }
+        if i.dead || i.mouse_item_type > 0 {
+            self.line_opacity = 0.0;
+            return;
+        }
+        if i.cursor_item_icon_enabled && i.cursor_item_icon_id != 0 && i.cursor_item_icon_id != 3625 {
+            self.line_opacity = 0.0;
+            return;
+        }
+        if (!i.cursor_item_icon_enabled
+            && ((!i.using_gamepad && !settings.draw_tool_allow_actuators(i)) || i.mouse_interface || i.last_mouse_interface))
+            || i.ingame_options_window
+            || i.ingame_ui_visible
+        {
+            self.line_opacity = 0.0;
+            return;
+        }
+        let num = clamp(self.line_opacity + 0.05 * if value { 1.0 } else { -1.0 }, min, 1.0);
+        self.line_opacity += 0.05 * sign_f(num - self.line_opacity);
+        if (self.line_opacity - num).abs() < 0.05 {
+            self.line_opacity = num;
+        }
+    }
+
+    fn flower_update(&mut self, settings: &mut WiresSettings, i: &WiresInput) {
+        if !settings.draw_tool_mode_ui(i) {
+            self.active = false;
+            return;
+        }
+        if (i.mouse_interface || i.last_mouse_interface) && !self.on_wires_menu {
+            self.active = false;
+            return;
+        }
+        if i.dead || i.mouse_item_type > 0 {
+            self.active = false;
+            self.on_wires_menu = false;
+            return;
+        }
+        self.on_wires_menu = false;
+        if !i.mouse_right
+            || !i.mouse_right_release
+            || i.lock_gamepad_tile_use_button
+            || i.no_throw != 0
+            || i.hovering_over_npc
+            || i.talk_npc != -1
+        {
+            return;
+        }
+        if self.active {
+            self.active = false;
+        } else if !i.smart_interact_showing_genuine {
+            self.active = true;
+            self.position = i.mouse_screen;
+            if i.using_gamepad && i.smart_cursor_wanted {
+                self.position = [i.screen[0] as f32 / 2.0, i.screen[1] as f32 / 2.0];
+            }
+        }
+    }
+
+    /// `WiresRadial.Draw`: the flower, then the cursor area.
+    pub fn draw(&mut self, batch: &mut UiBatch, assets: &Assets, settings: &mut WiresSettings, i: &mut WiresInput) -> Result<(), UiError> {
+        self.draw_flower(batch, assets, settings, i)?;
+        self.draw_cursor_area(batch, assets, settings, i)
+    }
+
+    fn draw_flower(&mut self, batch: &mut UiBatch, assets: &Assets, settings: &mut WiresSettings, i: &mut WiresInput) -> Result<(), UiError> {
+        if !self.active {
+            return Ok(());
+        }
+        let mut vector = i.mouse_screen;
+        let vector2 = self.position;
+        if i.using_gamepad && i.smart_cursor_wanted {
+            vector = if i.thumbstick_right != [0.0, 0.0] {
+                [self.position[0] + i.thumbstick_right[0] * 40.0, self.position[1] + i.thumbstick_right[1] * 40.0]
+            } else if i.thumbstick_left != [0.0, 0.0] {
+                [self.position[0] + i.thumbstick_left[0] * 40.0, self.position[1] + i.thumbstick_left[1] * 40.0]
+            } else {
+                self.position
+            };
+        }
+        let vector3 = [vector[0] - vector2[0], vector[1] - vector2[1]];
+        let num = (vector3[1] as f64).atan2(vector3[0] as f64) as f32;
+        let num2 = length(vector3);
+        let mut flag = false;
+        let allow = settings.draw_tool_allow_actuators(i);
+        let num3 = 4.0 + if allow { 1.0 } else { 0.0 };
+        let num4 = if allow { 11.0f32 } else { -0.5f32 };
+        let pi = std::f32::consts::PI;
+        for k in 0..6i32 {
+            if !allow && k == 5 {
+                continue;
+            }
+            let mut flag2 = (settings.tool_mode & (1u32 << k)) != 0;
+            if k == 5 {
+                flag2 = settings.tool_mode & TOOL_ACTUATOR != 0;
+            }
+            let mut vector4 = [vector2[0] + 45.0 * (k as f32 - 1.5), vector2[1]];
+            match k {
+                0..=3 => {
+                    let mut num5 = k as f32;
+                    if k == 0 {
+                        num5 = 3.0;
+                    }
+                    if k == 3 {
+                        num5 = 0.0;
+                    }
+                    let r = unit_x_rotated(num5 * (pi * 2.0) / num3 - pi / num4, 45.0);
+                    vector4 = [vector2[0] + r[0], vector2[1] + r[1]];
+                }
+                5 => {
+                    let r = unit_x_rotated((k - 1) as f32 * (pi * 2.0) / num3 - pi / num4, 45.0);
+                    vector4 = [vector2[0] + r[0], vector2[1] + r[1]];
+                }
+                4 => {
+                    flag2 = false;
+                    vector4 = vector2;
+                }
+                _ => {}
+            }
+            let mut flag3 = false;
+            match k {
+                4 => flag3 = num2 < 20.0,
+                0 | 1 | 2 | 3 | 5 => {
+                    let d = [vector4[0] - vector2[0], vector4[1] - vector2[1]];
+                    let rot = (d[1] as f64).atan2(d[0] as f64) as f32;
+                    let value = angle_towards(rot, num, pi * 2.0 / (num3 * 2.0)) - num;
+                    if num2 >= 20.0 && value.abs() < 0.01 {
+                        flag3 = true;
+                    }
+                }
+                _ => {}
+            }
+            if !i.using_gamepad {
+                flag3 = distance(vector4, vector) < 19.0;
+            }
+            if flag {
+                flag3 = false;
+            }
+            if flag3 {
+                flag = true;
+            }
+            let cutter = settings.tool_mode & TOOL_CUTTER != 0;
+            let value2 = assets.get(&format!("Images/UI/Wires_{}", (if cutter { 8 } else { 0 }) + flag3 as i32));
+            let tex2 = match k {
+                0..=3 => assets.get(&format!("Images/UI/Wires_{}", 2 + k)),
+                4 => assets.get(&format!("Images/UI/Wires_{}", if cutter { 7 } else { 6 })),
+                _ => assets.get("Images/UI/Wires_10"),
+            };
+            let mut color = [255u8, 255, 255, 255];
+            let mut color2 = [255u8, 255, 255, 255];
+            if !flag2 && k != 4 {
+                if flag3 {
+                    color2 = [120, 120, 120, 255];
+                    color = [200, 200, 200, 255];
+                } else {
+                    color2 = [80, 80, 80, 255];
+                    color = [100, 100, 100, 255];
+                }
+            }
+            if flag3 {
+                if i.mouse_left && i.mouse_left_release {
+                    settings.tool_mode ^= match k {
+                        0 => TOOL_RED,
+                        1 => TOOL_GREEN,
+                        2 => TOOL_BLUE,
+                        3 => TOOL_YELLOW,
+                        4 => TOOL_CUTTER,
+                        _ => TOOL_ACTUATOR,
+                    };
+                }
+                i.mouse_interface = true;
+                self.on_wires_menu = true;
+            }
+            let half = |t: Tex| [t.size[0] as f32 / 2.0, t.size[1] as f32 / 2.0];
+            batch.draw(value2.id, value2.size, None, Dst::Pos(vector4), color, 0.0, half(value2), [1.0, 1.0], 0, 0.0)?;
+            batch.draw(tex2.id, tex2.size, None, Dst::Pos(vector4), color2, 0.0, half(tex2), [1.0, 1.0], 0, 0.0)?;
+        }
+        if i.mouse_left && i.mouse_left_release && !flag {
+            self.active = false;
+        }
+        Ok(())
+    }
+
+    fn draw_cursor_area(&mut self, batch: &mut UiBatch, assets: &Assets, settings: &mut WiresSettings, i: &WiresInput) -> Result<(), UiError> {
+        if self.active || self.line_opacity == 0.0 {
+            return Ok(());
+        }
+        let gp = if i.using_gamepad { 1.0f32 } else { 0.0 };
+        let mut vector = [i.mouse_screen[0] + (10.0 - 9.0 * gp), i.mouse_screen[1] + 25.0];
+        let color = [50u8, 50, 50, 255];
+        let allow = settings.draw_tool_allow_actuators(i);
+        if !allow {
+            if !i.using_gamepad {
+                vector = [vector[0] - 20.0, vector[1] + 10.0];
+            } else {
+                vector = [vector[0], vector[1] + 10.0];
+            }
+        }
+        let tex = assets.get("Images/UI/BuilderIcons");
+        let rect = [140, 2, 6, 6];
+        let rect2 = [148, 2, 6, 6];
+        let rect3 = [128, 0, 10, 10];
+        let num = 1.0f32;
+        let mut num2 = self.line_opacity;
+        if i.using_gamepad {
+            num2 *= i.gamepad_cursor_alpha;
+        }
+        for k in 0..5i32 {
+            if !allow && k == 4 {
+                continue;
+            }
+            let num3 = num2;
+            let mut vec = [vector[0] + 45.0 * (k as f32 - 1.5), vector[1]];
+            let num4 = match k {
+                0 => 3,
+                1 => 2,
+                2 => 1,
+                3 => 0,
+                _ => 5,
+            };
+            let mut num5 = num4;
+            match num5 {
+                2 => num5 = 1,
+                1 => num5 = 2,
+                _ => {}
+            }
+            let mut flag2 = (settings.tool_mode & (1u32 << num5)) != 0;
+            if num5 == 5 {
+                flag2 = settings.tool_mode & TOOL_ACTUATOR != 0;
+            }
+            let mut color2 = [255u8, 105, 180, 255]; // Color.HotPink
+            match num4 {
+                0 => color2 = [253, 58, 61, 255],
+                1 => color2 = [83, 180, 253, 255],
+                2 => color2 = [83, 253, 153, 255],
+                3 => color2 = [253, 254, 83, 255],
+                5 => color2 = [245, 245, 245, 255], // Color.WhiteSmoke
+                _ => {}
+            }
+            if !flag2 {
+                color2 = color_lerp(color2, [0, 0, 0, 255], 0.65);
+            }
+            if allow {
+                match num4 {
+                    0 => vec = [vector[0] + -12.0 * num, vector[1] + 0.0 * num],
+                    3 => vec = [vector[0] + 12.0 * num, vector[1] + 0.0 * num],
+                    1 => vec = [vector[0] + -6.0 * num, vector[1] + 12.0 * num],
+                    2 => vec = [vector[0] + 6.0 * num, vector[1] + 12.0 * num],
+                    5 => vec = [vector[0] + 0.0 * num, vector[1] + 0.0 * num],
+                    _ => {}
+                }
+            } else {
+                let num6 = 0.7f32;
+                match num4 {
+                    0 => vec = [vector[0] + 0.0 * num * num6, vector[1] + -12.0 * num * num6],
+                    3 => vec = [vector[0] + 12.0 * num * num6, vector[1] + 0.0 * num * num6],
+                    1 => vec = [vector[0] + -12.0 * num * num6, vector[1] + 0.0 * num * num6],
+                    2 => vec = [vector[0] + 0.0 * num * num6, vector[1] + 12.0 * num * num6],
+                    _ => {}
+                }
+            }
+            vec = [(vec[0] as i32) as f32, (vec[1] as i32) as f32]; // Utils.Floor: a cast to int (truncates)
+            let origin = |r: [i32; 4]| [r[2] as f32 / 2.0, r[3] as f32 / 2.0];
+            batch.draw(tex.id, tex.size, Some(rect3), Dst::Pos(vec), color_mul(color, num3), 0.0, origin(rect3), [1.0, 1.0], 0, 0.0)?;
+            batch.draw(tex.id, tex.size, Some(rect), Dst::Pos(vec), color_mul(color2, num3), 0.0, origin(rect), [1.0, 1.0], 0, 0.0)?;
+            if settings.tool_mode & TOOL_CUTTER != 0 {
+                batch.draw(tex.id, tex.size, Some(rect2), Dst::Pos(vec), color_mul(color, num3), 0.0, origin(rect2), [1.0, 1.0], 0, 0.0)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// `Main.DrawInterface_9_WireSelection`: when the UI is not hidden the golf power bar and the golf ball indicator draw first
+/// (`golf` is that part: 8c2 ports it; it draws nothing without a golf club), then `WiresUI.HandleWiresUI` (update, draw).
+pub fn wire_selection(
+    batch: &mut UiBatch,
+    assets: &Assets,
+    radial: &mut WiresRadial,
+    settings: &mut WiresSettings,
+    input: &mut WiresInput,
+    hide_ui: bool,
+    golf: impl FnOnce(&mut UiBatch) -> Result<(), UiError>,
+) -> Result<(), UiError> {
+    if !hide_ui {
+        golf(batch)?;
+    }
+    radial.update(settings, input);
+    radial.draw(batch, assets, settings, input)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Layer 12, Fancy UI (`Main.DrawInterface_12_IngameFancyUI`, Main.cs 47150, and `IngameFancyUI.Draw`, IngameFancyUI.cs).
+// ---------------------------------------------------------------------------------------------------------------------------
+
+/// The parts of the fancy UI layer that other steps own. Every method is a call vanilla makes from `IngameFancyUI.Draw`;
+/// the layer calls them in vanilla's order. The bars (`GUIBarsDraw`) are 8c2, `DrawMouseOver` and `DrawCursor` 8e1, the
+/// virtual keyboard state 8g4b; `GUIChatDraw` is 8b4's chat (host side).
+pub trait FancyUiHost {
+    /// `Main.inFancyUI`.
+    fn in_fancy_ui(&self) -> bool;
+    /// `Main.gameMenu`.
+    fn game_menu(&self) -> bool;
+    /// `UIVirtualKeyboard.KeyboardContext` when the current state is a `UIVirtualKeyboard`, else `None`.
+    fn virtual_keyboard_context(&self) -> Option<i32>;
+    fn screen_width(&self) -> i32;
+    fn using_gamepad(&self) -> bool;
+    /// `Main.mouseText = false`.
+    fn clear_mouse_text(&mut self);
+    /// `player.mouseInterface = true` (the interface has an element under the mouse).
+    fn set_mouse_interface(&mut self);
+    fn gui_bars_draw(&mut self, batch: &mut UiBatch) -> Result<(), UiError>;
+    fn gui_chat_draw(&mut self, batch: &mut UiBatch) -> Result<(), UiError>;
+    fn draw_mouse_over(&mut self, batch: &mut UiBatch) -> Result<(), UiError>;
+    /// `Main.DrawCursor(Main.DrawThickCursor())`.
+    fn draw_cursor(&mut self, batch: &mut UiBatch) -> Result<(), UiError>;
+    /// `Main.InGameUI.SetState(null)`.
+    fn clear_ingame_ui_state(&mut self);
+}
+
+/// `IngameFancyUI.Draw`. Returns vanilla's result (true only while a virtual keyboard shows, a gamepad screen of 1705 or
+/// more, or no gamepad). `ui_under_mouse` is `Main.InGameUI.IsElementUnderMouse()`. `begin` re-opens the batch the way the
+/// layer does (`Begin(Deferred, AlphaBlend, SamplerStateForCursor, ..., UIScaleMatrix)`).
+pub fn ingame_fancy_ui_draw(
+    batch: &mut UiBatch,
+    host: &mut impl FancyUiHost,
+    ui_under_mouse: bool,
+    begin: impl Fn(&mut UiBatch) -> Result<(), UiError>,
+) -> Result<bool, UiError> {
+    let mut result = false;
+    let keyboard = host.virtual_keyboard_context().filter(|c| *c > 0);
+    if keyboard.is_some() {
+        if !host.in_fancy_ui() {
+            host.clear_ingame_ui_state();
+        }
+        if host.screen_width() >= 1705 || !host.using_gamepad() {
+            result = true;
+        }
+    }
+    if !host.game_menu() {
+        host.clear_mouse_text();
+        if ui_under_mouse {
+            host.set_mouse_interface();
+        }
+        host.gui_bars_draw(batch)?;
+        if keyboard.is_some() {
+            host.gui_chat_draw(batch)?;
+        }
+        if !host.in_fancy_ui() {
+            host.clear_ingame_ui_state();
+        }
+        host.draw_mouse_over(batch)?;
+        batch.end()?;
+        begin(batch)?;
+        host.draw_cursor(batch)?;
+    }
+    Ok(result)
+}
+
+/// `Main.DrawInterface_12_IngameFancyUI`: ends the layer's batch, begins the cursor-sampler batch (`LinearClamp`, the UI
+/// matrix), draws the fancy `UserInterface`'s current state (`InGameUI.Draw`: laid out when dirty, then drawn), and, when the
+/// fancy UI is open, `IngameFancyUI.Draw`. Returns the layer's result: false stops the layers after it (every open fancy UI
+/// that is not a virtual keyboard).
+pub fn fancy_ui_layer(
+    batch: &mut UiBatch,
+    ui: &mut crate::user_interface::UserInterface,
+    input: crate::draw::DrawInput,
+    host: &mut impl FancyUiHost,
+    begin: impl Fn(&mut UiBatch) -> Result<(), UiError>,
+) -> Result<bool, UiError> {
+    batch.end()?;
+    begin(batch)?;
+    if let Some(state) = ui.current_state() {
+        if ui.is_state_dirty {
+            ui.tree.recalculate(state);
+            ui.is_state_dirty = false;
+        }
+        crate::draw::draw_tree(&mut ui.tree, state, input, batch)?;
+    }
+    if host.in_fancy_ui() {
+        let under = ui.is_element_under_mouse();
+        if !ingame_fancy_ui_draw(batch, host, under, begin)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

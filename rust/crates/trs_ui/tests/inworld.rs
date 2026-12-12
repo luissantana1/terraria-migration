@@ -13,7 +13,16 @@ use trs_render::{Blend, SpriteSampler};
 
 use common::draw_lines;
 use trs_ui::draw::Assets;
-use trs_ui::inworld::{laser_ruler, ruler, sign_bubble, tile_grid, PlayerView, Screen};
+use trs_render::ui::UiError;
+use trs_ui::draw::DrawInput;
+use trs_ui::inworld::{
+    fancy_ui_layer, laser_ruler, ruler, sign_bubble, tile_grid, wire_selection, FancyUiHost, PlayerView, Screen, WiresInput, WiresRadial,
+    WiresSettings,
+};
+use trs_ui::tree::ElementTree;
+use trs_ui::user_interface::{FrameInput, UserInterface};
+use trs_ui::widgets::new_panel;
+use trs_ui::StyleDimension;
 
 fn assets() -> Assets {
     let mut a = Assets::new();
@@ -128,4 +137,285 @@ fn sign_bubble_is_off_without_a_sign() {
     sign_bubble(&mut b, &a, &screen(), &player(), None, 0).unwrap();
     b.end().unwrap();
     assert!(b.calls().is_empty());
+}
+
+// ---- layer 9, Wire Selection (8c1 part 2): six vanilla runs (`ui-wires-{a,c,e,g,i,k}`, each equal to its pair `{b,d,f,h,j,l}`) ----
+
+fn wire_assets() -> Assets {
+    let mut a = Assets::new();
+    for (n, w) in [(0, 40), (1, 40), (2, 32), (3, 32), (4, 32), (5, 32), (6, 32), (7, 32), (8, 40), (9, 40), (10, 32)] {
+        a.add(&format!("Images/UI/Wires_{n}"), w, w);
+    }
+    a.add("Images/UI/BuilderIcons", 160, 32);
+    a
+}
+
+/// The probe's fixture of `UI_STATE=wires`: the mouse at (300, 200) on a 1152 x 864 screen, no chat, no gamepad, nothing carried.
+fn wire_input(item: i32) -> WiresInput {
+    WiresInput {
+        held_type: item,
+        held_is_air: false,
+        talk_npc: -1,
+        screen: [1152, 864],
+        mouse_screen: [300.0, 200.0],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn wire_selection_equals_vanilla_per_call() {
+    let a = wire_assets();
+    // (label, held item, ToolMode, the flower's position when open, the cursor area's fade when preset)
+    let runs: [(&str, i32, u32, Option<[f32; 2]>, f32); 6] = [
+        ("a", 3611, 1, Some([300.0, 200.0]), 0.0),
+        ("c", 3611, 50, Some([255.0, 200.0]), 0.0),
+        ("e", 3625, 12, Some([330.0, 170.0]), 0.0),
+        ("g", 3611, 63, None, 0.0),
+        ("i", 3611, 17, None, 0.0),
+        ("k", 3611, 17, None, 0.8),
+    ];
+    let mut lines: Vec<String> = Vec::new();
+    let mut pending: Vec<String> = Vec::new();
+    for (label, item, mode, open, opacity) in runs {
+        let mut radial = WiresRadial { line_opacity: opacity, ..Default::default() };
+        if let Some(p) = open {
+            radial.active = true;
+            radial.position = p;
+        }
+        let mut settings = WiresSettings::new(mode);
+        let mut input = wire_input(item);
+        let b = layer_batch(SpriteSampler::Point, |b| {
+            wire_selection(b, &a, &mut radial, &mut settings, &mut input, false, |_| Ok(())).unwrap();
+        });
+        draw_lines(&b, &a, &format!("wires-{label}"), &mut lines, &mut pending);
+        if open == Some([300.0, 200.0]) {
+            assert!(input.mouse_interface, "the hovered centre icon sets mouseInterface");
+            assert!(radial.on_wires_menu);
+        }
+    }
+    let expected: Vec<&str> = include_str!("data/inworld_wires_vanilla.txt").lines().collect();
+    let got: Vec<&str> = lines.iter().map(|s| s.as_str()).collect();
+    assert_eq!(got.len(), expected.len(), "line count");
+    for (i, (g, e)) in got.iter().zip(expected.iter()).enumerate() {
+        assert_eq!(g, e, "line {}", i + 1);
+    }
+}
+
+#[test]
+fn wire_radial_opens_on_right_click_and_closes_on_the_second() {
+    let a = wire_assets();
+    let mut radial = WiresRadial::default();
+    let mut settings = WiresSettings::default();
+    let mut input = wire_input(3611);
+    input.mouse_right = true;
+    input.mouse_right_release = true;
+    let mut b = UiBatch::new();
+    b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+    radial.update(&mut settings, &input);
+    assert!(radial.active, "a right click with the wrench opens the flower at the mouse");
+    assert_eq!(radial.position, [300.0, 200.0]);
+    radial.update(&mut settings, &input);
+    assert!(!radial.active, "the second click closes it");
+    // not with another item, with a hovered NPC, or with an item on the mouse
+    for tweak in 0..3 {
+        let mut i2 = input;
+        match tweak {
+            0 => i2.held_type = 3,
+            1 => i2.hovering_over_npc = true,
+            _ => i2.mouse_item_type = 1,
+        }
+        let mut r2 = WiresRadial::default();
+        r2.update(&mut settings, &i2);
+        assert!(!r2.active, "tweak {tweak}");
+    }
+    let _ = (&a, &mut b);
+}
+
+#[test]
+fn wire_cursor_area_fades_in_by_a_twentieth_and_is_off_without_the_wrench() {
+    let mut settings = WiresSettings::default();
+    let mut radial = WiresRadial::default();
+    let input = wire_input(3611);
+    radial.update(&mut settings, &input);
+    assert!((radial.line_opacity - 0.05).abs() < 1e-6, "one frame: 0.05");
+    let mut other = wire_input(3);
+    // with the last wrench held being the actuator one (`_lastActuatorEnabled` 2), another item fades the cursor area out by 0.05
+    let mut r2 = WiresRadial { line_opacity: 0.5, ..Default::default() };
+    r2.update(&mut settings, &other);
+    assert!((r2.line_opacity - 0.45).abs() < 1e-6, "no wrench: min 0, the fade steps down");
+    let mut fresh = WiresSettings::default();
+    let mut r2 = WiresRadial { line_opacity: 0.5, ..Default::default() };
+    r2.update(&mut fresh, &other);
+    assert_eq!(r2.line_opacity, 0.0, "no wrench ever held: not the actuator wrench, no gamepad: the fade is cut to 0");
+    other.held_type = 3625; // no actuators on this wrench: the cursor area stays hidden (not on a gamepad)
+    let mut r3 = WiresRadial::default();
+    r3.update(&mut WiresSettings::default(), &other);
+    assert_eq!(r3.line_opacity, 0.0);
+}
+
+#[test]
+fn wire_toggle_by_click_on_the_hovered_icon() {
+    let a = wire_assets();
+    let mut radial = WiresRadial { active: true, position: [300.0, 200.0], ..Default::default() };
+    let mut settings = WiresSettings::new(1);
+    let mut input = wire_input(3611);
+    input.mouse_left = true;
+    input.mouse_left_release = true;
+    let mut b = UiBatch::new();
+    b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+    radial.update(&mut settings, &input);
+    radial.draw(&mut b, &a, &mut settings, &mut input).unwrap();
+    // the mouse is on the centre icon (item 4): it toggles the cutter
+    assert_eq!(settings.tool_mode, 1 | 0x20);
+    assert!(radial.active, "a click on an icon keeps the flower open");
+}
+
+// ---- layer 12, Fancy UI (8c1 part 2): one window ----
+
+/// A host with the fancy UI open and nothing drawn by the other steps' parts: the bars (8c2), the mouse over and the cursor (8e1).
+struct Host {
+    calls: Vec<&'static str>,
+}
+
+impl FancyUiHost for Host {
+    fn in_fancy_ui(&self) -> bool {
+        true
+    }
+    fn game_menu(&self) -> bool {
+        false
+    }
+    fn virtual_keyboard_context(&self) -> Option<i32> {
+        None
+    }
+    fn screen_width(&self) -> i32 {
+        1152
+    }
+    fn using_gamepad(&self) -> bool {
+        false
+    }
+    fn clear_mouse_text(&mut self) {
+        self.calls.push("mouse_text=false");
+    }
+    fn set_mouse_interface(&mut self) {
+        self.calls.push("mouse_interface");
+    }
+    fn gui_bars_draw(&mut self, _: &mut UiBatch) -> Result<(), UiError> {
+        self.calls.push("bars");
+        Ok(())
+    }
+    fn gui_chat_draw(&mut self, _: &mut UiBatch) -> Result<(), UiError> {
+        self.calls.push("chat");
+        Ok(())
+    }
+    fn draw_mouse_over(&mut self, _: &mut UiBatch) -> Result<(), UiError> {
+        self.calls.push("mouse_over");
+        Ok(())
+    }
+    fn draw_cursor(&mut self, _: &mut UiBatch) -> Result<(), UiError> {
+        self.calls.push("cursor");
+        Ok(())
+    }
+    fn clear_ingame_ui_state(&mut self) {
+        self.calls.push("clear_state");
+    }
+}
+
+fn fancy_ui() -> UserInterface {
+    let mut a = Assets::new();
+    a.add("Images/UI/PanelBackground", 28, 28);
+    a.add("Images/UI/PanelBorder", 28, 28);
+    let mut tree = ElementTree::new([1152.0, 864.0], 1.0);
+    let state = tree.new_state("UIState");
+    let panel = new_panel(&mut tree, &a, None);
+    {
+        let e = tree.get_mut(panel);
+        e.left = StyleDimension::new(100.0, 0.0);
+        e.top = StyleDimension::new(80.0, 0.0);
+        e.width = StyleDimension::new(300.0, 0.0);
+        e.height = StyleDimension::new(200.0, 0.0);
+    }
+    tree.append(state, panel);
+    let mut ui = UserInterface::new(tree);
+    let quiet = FrameInput { mouse: [300.0, 200.0], left: false, right: false, scroll: 0, total_ms: 0.0, elapsed_ms: 0.0, game_menu: false, ignore_mouse_interface: false };
+    ui.set_state(Some(state), &quiet);
+    ui
+}
+
+#[test]
+fn fancy_ui_layer_draws_the_window_first_as_vanilla_and_returns_false() {
+    let mut a = Assets::new();
+    a.add("Images/UI/PanelBackground", 28, 28);
+    a.add("Images/UI/PanelBorder", 28, 28);
+    let mut ui = fancy_ui();
+    let mut host = Host { calls: Vec::new() };
+    let begin = |b: &mut UiBatch| b.begin(Blend::Alpha, SpriteSampler::Linear, Some(Affine2::scale(1.0)));
+    let mut b = UiBatch::new();
+    // the probe's own Begin of the layer (the layer's first act is `spriteBatch.End()`)
+    b.begin(Blend::Alpha, SpriteSampler::Linear, Some(Affine2::scale(1.0))).unwrap();
+    let input = DrawInput { mouse: [300.0, 200.0], ..Default::default() };
+    let result = fancy_ui_layer(&mut b, &mut ui, input, &mut host, begin).unwrap();
+    b.end().unwrap();
+    assert!(!result, "an open fancy UI that is not the virtual keyboard stops the layers after it");
+    assert_eq!(host.calls, vec!["mouse_text=false", "bars", "mouse_over", "cursor"], "IngameFancyUI.Draw's order (no element is under the mouse)");
+    let mut lines = Vec::new();
+    let mut pending = Vec::new();
+    draw_lines(&b, &a, "DrawInterface_12_IngameFancyUI", &mut lines, &mut pending);
+    // the probe's record skips a batch without a call; the port's batch keeps the layer's first (empty) Begin as a pending line
+    let first_b = lines.iter().position(|l| l.starts_with("B ")).unwrap();
+    assert!(lines[first_b + 1].starts_with("B "), "the empty first batch is the probe's own Begin");
+    lines.remove(first_b);
+    let expected: Vec<&str> = include_str!("data/inworld_fancy_vanilla.txt").lines().collect();
+    assert!(expected.len() > lines.len(), "vanilla's layer also draws the bars (8c2), which the host part does here");
+    for (i, (g, e)) in lines.iter().zip(expected.iter()).enumerate() {
+        assert_eq!(g, e, "line {}", i + 1);
+    }
+    assert!(
+        expected[lines.len()].starts_with("T Images/UI/PlayerResourceSets/"),
+        "the lines after the window are GUIBarsDraw's (the hearts): {}",
+        expected[lines.len()]
+    );
+}
+
+#[test]
+fn fancy_ui_layer_is_off_without_the_fancy_ui() {
+    struct Closed(Host);
+    impl FancyUiHost for Closed {
+        fn in_fancy_ui(&self) -> bool {
+            false
+        }
+        fn game_menu(&self) -> bool {
+            self.0.game_menu()
+        }
+        fn virtual_keyboard_context(&self) -> Option<i32> {
+            None
+        }
+        fn screen_width(&self) -> i32 {
+            1152
+        }
+        fn using_gamepad(&self) -> bool {
+            false
+        }
+        fn clear_mouse_text(&mut self) {}
+        fn set_mouse_interface(&mut self) {}
+        fn gui_bars_draw(&mut self, _: &mut UiBatch) -> Result<(), UiError> {
+            panic!("not drawn")
+        }
+        fn gui_chat_draw(&mut self, _: &mut UiBatch) -> Result<(), UiError> {
+            Ok(())
+        }
+        fn draw_mouse_over(&mut self, _: &mut UiBatch) -> Result<(), UiError> {
+            Ok(())
+        }
+        fn draw_cursor(&mut self, _: &mut UiBatch) -> Result<(), UiError> {
+            Ok(())
+        }
+        fn clear_ingame_ui_state(&mut self) {}
+    }
+    let mut ui = fancy_ui();
+    let mut b = UiBatch::new();
+    b.begin(Blend::Alpha, SpriteSampler::Linear, None).unwrap();
+    let begin = |b: &mut UiBatch| b.begin(Blend::Alpha, SpriteSampler::Linear, Some(Affine2::scale(1.0)));
+    let r = fancy_ui_layer(&mut b, &mut ui, DrawInput::default(), &mut Closed(Host { calls: vec![] }), begin).unwrap();
+    b.end().unwrap();
+    assert!(r, "not in the fancy UI: the layers go on (the state is still drawn, as vanilla does)");
 }

@@ -4657,6 +4657,60 @@ internal sealed class DrawProbeGame : Main
 					signX = 6100;
 					signY = 4500;
 					break;
+				case "wires":
+				{
+					// Plan 70 (8c1 part 2; UI_STATE=wires): layer 9 (WiresUI.HandleWiresUI, the wire tool's radial). UI_WIRE_ITEM is the held
+					// item (3611 allows actuators, 3625 does not), UI_WIRE_MODE the WiresUI.Settings.ToolMode flags (1 red, 2 green, 4 blue,
+					// 8 yellow, 16 actuator, 32 cutter), UI_WIRE_OPEN "x,y" opens the flower there (radial.active, radial.position: vanilla's own
+					// private fields, set by reflection; the open-by-right-click path needs mouseRight and mouseRightRelease and would put the
+					// flower under the mouse) and without it the cursor area shows. The mouse is (300,200), as in the in-world fixture.
+					int wireItem = int.Parse(Environment.GetEnvironmentVariable("UI_WIRE_ITEM") ?? "3611");
+					int wireMode = int.Parse(Environment.GetEnvironmentVariable("UI_WIRE_MODE") ?? "1");
+					string wireOpen = Environment.GetEnvironmentVariable("UI_WIRE_OPEN") ?? "";
+					player[0].inventory[player[0].selectedItem].SetDefaults(wireItem);
+					player[0].spectating = -1;
+					typeof(Player).GetProperty("talkNPC").GetSetMethod(true).Invoke(player[0], new object[] { -1 });
+					Terraria.GameContent.UI.WiresUI.Settings.ToolMode = (Terraria.GameContent.UI.WiresUI.Settings.MultiToolMode)wireMode;
+					mouseX = 300;
+					mouseY = 200;
+					Terraria.GameInput.PlayerInput.CacheZoomableValues();
+					if (wireOpen != "")
+					{
+						var radial = typeof(Terraria.GameContent.UI.WiresUI).GetField("radial", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+						var xy = wireOpen.Split(',');
+						radial.GetType().GetField("active").SetValue(radial, true);
+						radial.GetType().GetField("position").SetValue(radial, new Microsoft.Xna.Framework.Vector2(float.Parse(xy[0], CultureInfo.InvariantCulture), float.Parse(xy[1], CultureInfo.InvariantCulture)));
+					}
+					// UI_WIRE_OPACITY sets the cursor area's fade (radial._lineOpacity, vanilla's private field): one frame of LineUpdate moves it
+					// at most 0.05 from 0, so the cursor area would only be seen at 0.05.
+					string wireOpacity = Environment.GetEnvironmentVariable("UI_WIRE_OPACITY") ?? "";
+					if (wireOpacity != "")
+					{
+						var radial2 = typeof(Terraria.GameContent.UI.WiresUI).GetField("radial", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+						radial2.GetType().GetField("_lineOpacity", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(radial2, float.Parse(wireOpacity, CultureInfo.InvariantCulture));
+					}
+					Console.WriteLine("[ui-record] wires item=" + wireItem + " mode=" + wireMode + " open=" + wireOpen + " opacity=" + wireOpacity);
+					break;
+				}
+				case "fancyui":
+				{
+					// Plan 70 (8c1 part 2; UI_STATE=fancyui): layer 12 with the fancy UI open (Main.inFancyUI) and one window: a UIState with one
+					// UIPanel (left 100, top 80, 300 x 200), set on Main.InGameUI. The layer also draws the bars and the cursor (8c2, 8e1).
+					var fancy = new Terraria.UI.UIState();
+					var fancyPanel = new Terraria.GameContent.UI.Elements.UIPanel();
+					fancyPanel.Left.Set(100f, 0f);
+					fancyPanel.Top.Set(80f, 0f);
+					fancyPanel.Width.Set(300f, 0f);
+					fancyPanel.Height.Set(200f, 0f);
+					fancy.Append(fancyPanel);
+					mouseX = 300;
+					mouseY = 200;
+					Terraria.GameInput.PlayerInput.CacheZoomableValues();
+					inFancyUI = true;
+					InGameUI.SetState(fancy);
+					Console.WriteLine("[ui-record] fancyui: one UIPanel 100,80 300x200");
+					break;
+				}
 				default: throw new Exception("unknown UI_STATE " + uiState);
 			}
 		}
