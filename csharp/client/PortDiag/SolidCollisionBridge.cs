@@ -83,29 +83,64 @@ public static unsafe class SolidCollisionBridge
 		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
+	// The rule tables are copied from vanilla's Main.tileSolid, Main.tileSolidTop, the TileID sets and the other
+	// Main tables. Vanilla changes some of them at run time (WorldGen sets Main.tileSolid[484] and Liquid and
+	// WaterfallManager switch Main.tileSolid[546] and others), so the tables are compared with the last copy sent on
+	// every call and sent again when an entry differs. Sending them once left Rust with the table of the first call
+	// (plan 70 8c1 part 8: a CanHitLine mismatch on tile 484 in the player census).
+	private static byte[] _ruleSolid, _ruleTop, _rulePlatforms, _ruleNoAttach, _ruleClosedDoors, _ruleIgnoredStep, _ruleBleeding, _ruleSuffocate, _ruleHot;
+	private static sbyte[] _ruleConveyor;
+	private static int[] _ruleImmediate;
+
+	private static bool Put(byte[] table, int index, byte value)
+	{
+		if (table[index] == value) return false;
+		table[index] = value;
+		return true;
+	}
+
+	private static bool Put(sbyte[] table, int index, sbyte value)
+	{
+		if (table[index] == value) return false;
+		table[index] = value;
+		return true;
+	}
+
+	private static bool Put(int[] table, int index, int value)
+	{
+		if (table[index] == value) return false;
+		table[index] = value;
+		return true;
+	}
+
 	internal static void EnsureRules()
 	{
-		if (_rulesReady)
-		{
-			return;
-		}
 		TileGridBridge.EnsureForReader();
 		int len = new[]{Main.tileSolid.Length,Main.tileSolidTop.Length,Terraria.ID.TileID.Sets.Platforms.Length,Main.tileNoAttach.Length,Terraria.ID.TileID.Sets.ForAdvancedCollision.ClosedDoors.Length,Terraria.ID.TileID.Sets.ConveyorDirection.Length,Terraria.ID.TileID.Sets.IgnoredByNpcStepUp.Length,Terraria.ID.TileID.Sets.TouchDamageBleeding.Length,Terraria.ID.TileID.Sets.Suffocate.Length,Terraria.ID.TileID.Sets.TouchDamageImmediate.Length,Terraria.ID.TileID.Sets.TouchDamageHot.Length}.Min();
-		byte[] solid = new byte[len];
-		byte[] top = new byte[len];
-		byte[] platforms = new byte[len];
-		byte[] noAttach = new byte[len];
-		byte[] closedDoors = new byte[len];
-		sbyte[] conveyor = new sbyte[len]; byte[] ignoredStep=new byte[len],bleeding=new byte[len],suffocate=new byte[len],hot=new byte[len]; int[] immediate=new int[len];
+		bool changed = !_rulesReady || _ruleSolid == null || _ruleSolid.Length != len;
+		if (changed)
+		{
+			_ruleSolid = new byte[len]; _ruleTop = new byte[len]; _rulePlatforms = new byte[len]; _ruleNoAttach = new byte[len];
+			_ruleClosedDoors = new byte[len]; _ruleIgnoredStep = new byte[len]; _ruleBleeding = new byte[len]; _ruleSuffocate = new byte[len]; _ruleHot = new byte[len];
+			_ruleConveyor = new sbyte[len]; _ruleImmediate = new int[len];
+		}
+		byte[] solid = _ruleSolid, top = _ruleTop, platforms = _rulePlatforms, noAttach = _ruleNoAttach, closedDoors = _ruleClosedDoors;
+		sbyte[] conveyor = _ruleConveyor; byte[] ignoredStep = _ruleIgnoredStep, bleeding = _ruleBleeding, suffocate = _ruleSuffocate, hot = _ruleHot; int[] immediate = _ruleImmediate;
 		for (int i = 0; i < len; i++)
 		{
-			solid[i] = Main.tileSolid[i] ? (byte)1 : (byte)0;
-			top[i] = Main.tileSolidTop[i] ? (byte)1 : (byte)0;
-			platforms[i] = Terraria.ID.TileID.Sets.Platforms[i] ? (byte)1 : (byte)0;
-			noAttach[i] = Main.tileNoAttach[i] ? (byte)1 : (byte)0;
-			closedDoors[i] = Terraria.ID.TileID.Sets.ForAdvancedCollision.ClosedDoors[i] ? (byte)1 : (byte)0;
-			conveyor[i]=(sbyte)Terraria.ID.TileID.Sets.ConveyorDirection[i];ignoredStep[i]=Terraria.ID.TileID.Sets.IgnoredByNpcStepUp[i]?(byte)1:(byte)0;bleeding[i]=Terraria.ID.TileID.Sets.TouchDamageBleeding[i]?(byte)1:(byte)0;suffocate[i]=Terraria.ID.TileID.Sets.Suffocate[i]?(byte)1:(byte)0;immediate[i]=Terraria.ID.TileID.Sets.TouchDamageImmediate[i];hot[i]=Terraria.ID.TileID.Sets.TouchDamageHot[i]?(byte)1:(byte)0;
+			changed |= Put(solid, i, Main.tileSolid[i] ? (byte)1 : (byte)0);
+			changed |= Put(top, i, Main.tileSolidTop[i] ? (byte)1 : (byte)0);
+			changed |= Put(platforms, i, Terraria.ID.TileID.Sets.Platforms[i] ? (byte)1 : (byte)0);
+			changed |= Put(noAttach, i, Main.tileNoAttach[i] ? (byte)1 : (byte)0);
+			changed |= Put(closedDoors, i, Terraria.ID.TileID.Sets.ForAdvancedCollision.ClosedDoors[i] ? (byte)1 : (byte)0);
+			changed |= Put(conveyor, i, (sbyte)Terraria.ID.TileID.Sets.ConveyorDirection[i]);
+			changed |= Put(ignoredStep, i, Terraria.ID.TileID.Sets.IgnoredByNpcStepUp[i] ? (byte)1 : (byte)0);
+			changed |= Put(bleeding, i, Terraria.ID.TileID.Sets.TouchDamageBleeding[i] ? (byte)1 : (byte)0);
+			changed |= Put(suffocate, i, Terraria.ID.TileID.Sets.Suffocate[i] ? (byte)1 : (byte)0);
+			changed |= Put(immediate, i, Terraria.ID.TileID.Sets.TouchDamageImmediate[i]);
+			changed |= Put(hot, i, Terraria.ID.TileID.Sets.TouchDamageHot[i] ? (byte)1 : (byte)0);
 		}
+		if (!changed) return;
 		fixed (byte* pSolid = solid)
 		fixed (byte* pTop = top)
 		fixed (byte* pPlatforms = platforms)

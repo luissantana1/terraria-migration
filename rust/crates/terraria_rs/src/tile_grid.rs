@@ -6763,6 +6763,26 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn can_hit_line_follows_the_solid_table_it_is_given() {
+        // Plan 70 8c1 part 8: vanilla sets Main.tileSolid[484] after the first rule send (WorldGen), so the solid table
+        // must be replaced when the C# side re-sends it. Start (3,10) to (5,11) checks (3,11) first.
+        let mut grid = line_grid();
+        grid.solid = vec![0; 485];
+        grid.solid_top = vec![0; 485];
+        set_line_tile(&mut grid, 3, 11, 484, 0x20);
+        grid.solid[484] = 0;
+        assert_eq!(
+            can_hit_line(&grid, 48.0, 160.0, 0, 0, 80.0, 176.0, 0, 0, 12, 60),
+            Ok(true)
+        );
+        grid.solid[484] = 1;
+        assert_eq!(
+            can_hit_line(&grid, 48.0, 160.0, 0, 0, 80.0, 176.0, 0, 0, 12, 60),
+            Ok(false)
+        );
+    }
+
+    #[test]
     fn line_of_sight_exports_reject_invalid_arguments_without_writing_output() {
         let mut output = 77;
         assert_eq!(
