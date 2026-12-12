@@ -2162,3 +2162,72 @@ The user decided (2026-12-12, "Pause it, go to 8c2"): the sim does not take over
 - **Battery gaps (letter g):** the 54 chest states (21/467/88) equal vanilla but the chest query is never asked, so they do not test it; most of the new states (gamepad 96, moon/cloud 384, netMode 1 peers 24, tool 16/32) are show=0 and pin the no-show path only. Fix with a new letter, never overwriting g.
 - **Open item (plan 63 Host table, step 10b):** switch the sim to own the smart cursor fill when the input path into the player module is reworked.
 - **Next:** 8c2 (bars and HUD) on the user's go.
+
+## 8c2a status (2026-12-12): the resource bars, BLOCKED before any port (nothing drawn, no code changed)
+
+The run started on HEAD `ca80c28` (snapshot v40, tree clean). The brief said: port 1:1 what does not depend on a value the snapshot
+or the client does not have, name the rest, and decide nothing. Every part of 8c2a reads at least one such value, so no draw was
+written. The reads were checked against the pristine source line by line; the probe was not changed and no fixture was added.
+
+### Per part
+
+| part | vanilla | verdict | the missing input (exact) | why it is a stop |
+|---|---|---|---|---|
+| A. Layer 26 'Resource Bars', the set draw | `ResourceSetsManager.Draw()` (Main.cs 44089) | **BLOCKED** | `Player.statLifeMax` (base, not `statLifeMax2`); `Player.ghost` | all three sets read both (see part B) |
+| B. Classic set (`ClassicPlayerResourcesDisplaySet`, 206 lines) | hearts (`TextureAssets.Heart`, `Heart2` for fruit hearts) and mana stars | **BLOCKED** | `statLifeMax` (5 reads in the set, the heart count and the fruit-heart split); `ghost` (early return in `DrawLife` and `DrawMana`); `Main.cursorScale` (client cursor pulse, 4 reads: adds `cursorScale - 1` to a flagged heart or star) | the heart count `num4` and `UIDisplay_LifePerHeart` need the base life max |
+| C. Fancy classic set (`FancyClassicPlayerResourcesDisplaySet`, 325 lines) | same inputs as B and the fancy frame | **BLOCKED** | as B (its reads are the same fields: `statLifeMax`, `ghost`, `cursorScale`) | not written |
+| D. Horizontal bars set (`HorizontalBarsPlayerResourcesDisplaySet`, 267 lines, three variants) | bars with text | **BLOCKED** | as B | not written |
+| E. Mouse over (`TryToHover`, `CommonResourceBarMethods`) | the life and mana hover text | **BLOCKED** (partly) | `ghost` is not read here, but `Main.MouseScreen` is client input (present in the client) and `cursorItemIconEnabled` (client UI state, 8e/42) is written; `statLifeMax2` and `statManaMax2` are present | the hover writes `cursorItemIconEnabled` and `Main.mouseText`, which the mouse text layer (35) owns. Stays with 8e1 |
+| F. Breath bubbles (`DrawInterface_Resources_Breath`, Main.cs 44320) | 10 air bubbles (`TextureAssets.Bubble`) and the lava bubbles (`TextureAssets.Flame`) | **BLOCKED** | `Player.breath` and `breathMax` (air); `Player.lavaTime` and `lavaMax`, `lavaWet` (lava); `Player.ghost`; `Player.dead` is present (the snapshot's `dead`) | none of these are in `PlayerSnap` (grep of snapshot.rs for `breath`, `lava` finds nothing) |
+| G. Buffs (`DrawInterface_Resources_Buffs`, 44110; `DrawBuffIcon`; `TryGetBuffTime`) | the buff icons, durations, the tooltip and `TryRemovingBuff` | **BLOCKED** | `Player.buffType[0..maxBuffs]` and `Player.buffTime[...]` (the buff slots: none in the snapshot); `buffAlpha` (client UI state per slot, kept between frames: a client-kept value, not approved); `Player.honeyWet`, `wet`, `vampireSeed` (the honey and vampire checks in `TryGetBuffTime`; `wet` is present, the rest are not); `Player.mount` (`mount.Active`, `CheckBuff`: the snapshot has `mount_type` only); the removal click uses `mouseRight`, `mouseRightRelease` (client input) | the buff list is the player's state and is not sent |
+| H. Clear buffs (`DrawInterface_Resources_ClearBuffs`, 44100) | sets `buffString = ""`, `bannerMouseOver = false`, resets `recStart` | not started | nothing draws; it is client UI state (`buffString`, `bannerMouseOver`, `PipsUseGrid`, `recStart`) that the buffs draw (G) and the hover read | belongs with G |
+| I. Golf power and ball indicator (`DrawInterface_Resources_GolfPower`, 44429; 8c1 hook) | unchanged | hook (8c2 owns it) | golf club state; no draw without a club | stays a hook, as in 8c1 part 2 |
+| J. Set selection and cycling (`PlayerResourceSetsManager`, `CycleResourceSet`, `Configuration` key `PlayerResourcesSet`) | the set name and the cycle | not started | client settings (`Main.Configuration`); no draw | belongs to the settings step (8c2b settings button, and the preferences) |
+
+### The fields that are missing, in one list (for the user)
+
+Each needs the user's OK; none is invented here. The rule (VALIDATION_RULES.md and plan 70's decision 21 pattern): a snapshot bump
+needs the user's approval, and a client-kept value needs a decision.
+
+1. **`statLifeMax`** (player, base life max, i32). Read by all three sets and the heart count. The snapshot has `stat_life_max`
+   (`statLifeMax2`) only. Smallest encoding: one i32 in `PlayerSnap` (version 41).
+2. **`ghost`** (player, bool). Read by all three sets (early return, life and mana) and by the breath draw. Not in `PlayerSnap`
+   (`ghost_fade` is present, but it is a fade, not the flag). Smallest encoding: one u8 in `PlayerSnap`.
+3. **`buffType[]`, `buffTime[]`** (player, per buff slot: `Player.maxBuffs` entries, i32 each). The buff icons and durations. Not in
+   the snapshot. Smallest encoding: two arrays of `maxBuffs` i32 in `PlayerSnap`.
+4. **`breath`, `breathMax`, `lavaTime`, `lavaMax`, `lavaWet`** (player; the breath draw). Not in the snapshot. Smallest encoding: five
+   scalars in `PlayerSnap` (`lavaWet` as u8).
+5. **`honeyWet`, `vampireSeed`** (player flag and world flag, read by `TryGetBuffTime`), and **`mount.CheckBuff`** (the mount's buff
+   list, read by the buff removal). Not in the snapshot.
+6. **`Main.cursorScale`** (client cursor pulse, f32). A client-kept value, like the cursor colour pulse that is in the snapshot as
+   `mouse_text_color` (version 32). Either a snapshot field (WorldSnap) or a client value the client keeps with the cursor; the user
+   decides which. Default in the probe: 1.0.
+7. **`buffAlpha[]`** (client UI state per buff slot, 0.4 to 1.0, kept between frames). A client-kept value like `destroyerHB` (decision 17):
+   passed in and returned. Needs the user's OK before the buffs can be ported.
+
+Not missing (present and read as is, for the record): `stat_life`, `stat_life_max` (`statLifeMax2`), `stat_mana`, `stat_mana_max2`,
+`dead`, `wet`, `gfx_off_y`, `position`, `height`, `mouse_text_color` (WorldSnap, version 32), `Main.screenWidth` (client), `Lang.inter`
+(the lang tables), the textures (assets).
+
+### Checks that were run for this part
+
+- No code changed: `git status` clean at the start; the probe was not edited, no `UI_STATE` case added, no vanilla record made
+  for the new states (a vanilla record needs a port to compare with, and none was written).
+- The fields were checked against `terraria_rs/src/sim/snapshot.rs` (grep `stat_`, `buff`, `breath`, `lava`, `ghost`, `consumed`).
+- The 8a regression states and the other gates are run on the final tree below (they reproduce the baseline).
+
+### Decisions for the user (not decided here)
+
+A. Approve, or refuse, the snapshot bump for items 1 to 5 above (one v41 bump, the fields as listed). Items 1 and 2 block the
+   whole resource layer (A to E); items 3 to 5 block the buffs and the breath (F, G).
+B. For item 6 (`Main.cursorScale`): a snapshot field, or a client-kept value?
+C. For item 7 (`buffAlpha`): the client keeps it (as decision 17), or a snapshot field?
+
+### What the next run needs (handoff, 8c2a not finished)
+
+- Once A to C are answered: write the port of the resource sets with their inputs as data (the 8c1 pattern: a function in
+  `trs_ui/src/inworld.rs` or a new `resources.rs`, the probe `UI_STATE=resources` cases for Classic, Fancy and Horizontal at life
+  and mana values with bonus and fruit hearts, `UI_STATE=breath` and `UI_STATE=buffs`), the two vanilla runs per letter, the check
+  section in `tools/ui-inworld-check.py`, and the unit tests in `rust/crates/trs_ui/tests/inworld.rs`.
+- 8c2b (hotbar, settings button, control hints, DrawInfoAccs, DrawBuilderAccToggles) is NOT started.
+
