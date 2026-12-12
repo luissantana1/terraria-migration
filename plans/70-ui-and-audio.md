@@ -2916,3 +2916,87 @@ Verbatim lines:
 - The producer is ready: `trs_client::item_inputs` gives the slot inputs, the hotbar with counts, the selected overlay and the scalars.
 - 8d1a1 takes `ItemSlot.Draw` without coins and loadouts (contexts 13 and 36) and must add the per-slot count-text check named above.
 - The user decides: the owner rule, and whether the loadouts' `Hide` is needed by 8d1b2.
+
+## 8d1a1 part 1 status (2026-12-12): the hotbar slot draw (`ItemSlot.Draw`, contexts 13 and 36) DONE as a draw; hooks named; not wired into the layer (8d1a2)
+
+Commit (local, not pushed): `8964577` (code, the probe states `hotbar1`, `hotbar2`, `hotbar3`, the test, its data, `tools/ui-slot-check.py`; `Cargo.lock` adds the two `trs_ui` dependency edges). This section is the next commit. No window, on-screen or play test (`tools/run-playtest.sh` not run); no hash as a gate; no snapshot bump (v44 unchanged), no ABI change; `host/` and `server/` not hand-edited.
+
+### Per part (vanilla source as read: `UI/ItemSlot.cs` 2083-2783, `DrawItemIcon` 2854-2963, `DrawItem_GetColorAndScale` 2972-2988)
+
+| part | verdict | per-call result |
+|---|---|---|
+| (a) background choice for contexts 13 and 36 (`Inventory_Back`, 20 on the hotbar slot, 14 on the selected flag; colour `b` 200 or 255) | DONE | `hotbar1`: 10 backgrounds equal; `hotbar2` (override active): the 10 plus the context 36 overlay, equal |
+| (b) icon: `DrawItemIcon` with the fit to 32, the item light (`GetItemLight`), alpha (`GetAlpha`), the dye's second pass (`GetColor`) | DONE for non-animated items with no glow mask | every icon of the three fixtures equal (torch, bow, reinforced fishing pole, tile wand, paint, potions, sword, prefixed dyed sword) |
+| (c) hotbar count text (the host's rule, `hotbarCount`) | DONE; the C# rule is now checked against vanilla | bow + 150 arrows: `150`; fishing pole + 15 worms: `15`; tile wand 832: `0`; paint 1071 + 40: `40`; DD2 summon 3818 + 7 energy crystals (3822): `7` (vanilla starts its counter at -1 and adds 1 for DD2); -1 (stack text) on the rest. Coral (275, flexible wand): -1 in both (see the named gap) |
+| (d) stack text (`stack > 1`), the hotkey digit (slot + 1, 10 written as 0; drawn only for a non-air slot), potion overlay (`potionDelay / potionDelayTime`), mana overlay (`Remap(manaPotionDelay, 300, 0, 1, 0)`) | DONE | `999`, `150`, `30`, `20` stack texts; hotkeys `1` to `0`; potion overlay colour `(127,127,127,93)` (30/60); mana overlay `(127,127,127,93)` (150/300) |
+| (e) hover and carried-item highlight, `GetDimSlotForMouseItem`, the blocked-slot tint | nothing to port for context 13: `ShouldHighlightSlotForMouseItem` and `GetDimSlotForMouseItem` have no case 13 (fade 1, no highlight); `hideNewAndShinyHighlightAt[13]` is true (ItemSlot.cs 417), so `newAndShiny` gives no tint on the hotbar | the fixture's `newAndShiny` slot equals vanilla (no tint) |
+| (f) coins, animated items, glow masks, special overlays, notification icon, the mouse glow | HOOKS: each is a `SlotDrawError` checked before any draw (a slot is drawn in full or not at all); see the list below | not in the fixtures |
+
+### Checks (per call; the batch and the line format of `tests/common`)
+
+- Test: `rust/crates/trs_ui/tests/slots_hotbar1.rs` (three states, every draw line compared in order with the vanilla section of `DrawInterface_30_Hotbar`, minus the layer's own `MouseText` name line and the `G` glyph lines):
+  `slots hotbar1: 102 calls compared, 0 mismatches`; `slots hotbar2: 114 calls compared, 0 mismatches`; `slots hotbar3: 108 calls compared, 0 mismatches`. `ok. 3 passed`.
+- Inputs per slot come from vanilla's own layer values, read from the record: the position and scale of its background draw (the layer's `hotbarScale[i]`, which the layer also sets as `inventoryScale` before each `ItemSlot.Draw`, Main.cs 44552-44554), and the light `(255, 255, 255, 75 + 150 * scale)` (Main.cs 44530-44531). The fixture's item fields and the host's count come from `[slot-fixture]` (the probe's own print, `SimHost.HotbarCountOf` on the same inventory).
+- Vanilla runs (`tools/ui-inworld-run.sh <letter> <state>`, `reports/tmp-8/ui-<state>-<letter>`): `hotbar1` a1, b1 (rec and batch cmp-equal); `hotbar2` a1, b1 (cmp-equal); `hotbar3` a3, b3 (cmp-equal). `hotbar3` a1 and b1 were made before the DD2 item was changed to a real summon (slot 9 was 3828, not a DD2 summon); they are kept, not used. The `UI_INV_SCALE` env of the probe does not change context 13 (the layer overwrites `inventoryScale`); a2 and b2 (scale 1.0) are cmp-equal to a1, and the scale in the fixtures is the layer's own value.
+- Data made by `tools/ui-slot-check.py <run-folder> rust/crates/trs_ui/tests/data <state>` (fixture lines, canonical section, texture sizes).
+- 8a regression (`tools/ui-inworld-run.sh 8d1a1 <state>` vs `reports/tmp-8/ui-<state>-r2`, r2 kept): hud (81 lines), chat (92), npcchat (88), inventory (240), chest (240), crafting (240): `rec.jsonl` and `rec.jsonl.batch` cmp EQUAL for all six.
+
+### Named hooks (each a `SlotDrawError`, checked before any draw; `trs_ui/src/slot.rs` module comment)
+
+- `Coin` (`IsACoin`, types 71-74; `CoinSlot.DrawItemCoin`): 8d3.
+- `Animated` (`Main.itemAnimations[type]`, a `DrawAnimation` frame): the caller passes `animated`; the frame rectangle is not ported (8d1a2 or later, if an animated item is on the hotbar).
+- `GlowMask` (`glowMask != -1`, not 3779, 46, 5462): the glow layer (DrawItemIcon 2898-2952) with its phase colours (`Item.GetPhaseColor`, Item.cs 49063), disco (5146), 5669, 3858 and trusty (`GetTrustyPalGlowColor`, 2999-3006) not ported.
+- `Overlay`: the special overlays of 2530-2600 (types 5324, 5329, 5330, 6168, 6169, 6193, 6194) and `ItemID.Sets.TrapSigned` / `DrawUnsafeIndicator` (the wire and unsafe textures, 2919-2935 and 2955-2962) not ported (the names of their textures are not in the probe's table yet).
+- `Notification`: the 5667 and 6174 notification icon when `ownedProjectileCounts[1098]` or `[1123]` is positive (2955; `Utils.DrawNotificationIcon`).
+- `MouseGlow`: `Main.DoGlowingMouseItemDraw` (the carried item's glow, `CraftingEffects.GetGlow`, `GameShaders.Misc["MouseItem"]`): 8e1.
+- Not in the frame at all: `_nextTickDrawAvailable` (set by sort and chest open: 8d4 and 8d5; empty here); the gamepad path (`UILinkPointNavigator`, the dpad draw mode: `UsingGamepadUI` is false in the hotbar); `Options.HighlightNewItems` (not read for 13, see (e)).
+
+### Client values the draw reads (inputs, not new snapshot fields; the decisions are open)
+
+- The layer's own values per call (`scale`, `light`): the hotbar layer's client animation (decision 24; the 8d1a2 driver computes them: `hotbarScale` +/- 0.05, alpha `75 + 150 * scale`).
+- `Main.inventoryBack`, `mouseTextColor`, `Main.DiscoR/G/B`, the item glow flags: decided client values (2026-12-08, 2026-12-11 rows; the table in section "8d1 plan").
+- `Main.essScale` (`GetItemLight` for the icon-pulse items, Main.cs 63638): decision K asked for confirmation here. **Proposed (not decided): client-kept, as `mouseTextColor`.** The fixture value is 1.0; no hotbar item in the fixtures has `ItemIconPulse`.
+- **NEW, to decide (STOP for this field, nothing added to the snapshot):** `Main.gFade`, read by `Item.GetAlpha` (`case` arms with `newColor.R, G, B, Main.gFade`, Item.cs 49181 and the generated arm table in `trs_present/player_held_alpha.rs`). It is a client static that is not on the decision list. The fixture value is 0. Options: client-kept like `mouseTextColor` (recommended), or a snapshot field. Owner: the user.
+- `ItemSlot.DrawNewAndShinyHighlightOverride` (a client static, false by default) and `DoGlowingMouseItemDraw` (client): inputs in `SlotFrame`, false in the fixtures.
+- `animated` (`Main.itemAnimations`, asset metadata): an input per item.
+- The textures: the port takes each texture by its asset name and size from `Assets` (`Images/Inventory_Back*`, `Images/CoolDown`, `Images/Item_<type>`, the fonts). The fixtures fill the table from the record's `tex_size`. The live client's item texture table is not wired (the 8d1a2 layer driver and the 8e texture loading do that).
+
+### Owner rule (the user's note of 2026-12-12, written here)
+
+The owner of the item table is `Main.myPlayer` when that slot is active, else the first active player (decision 27, `item_inputs.rs`). The slot draw takes the item and the host count as data from that owner's table, so the owner rule is not in the draw. Real multiplayer gets per-owner tables from the step 13 netcode: the owner's table goes to its owner only (decision H); other players' rows are not sent (`item_inputs::item_table` takes one owner).
+
+### Named gaps (not done in this part)
+
+- **Flexible wand, non-negative count:** `TryGetFlexibleWandAvailableUsageCount` gave -1 for Coral (275) in both vanilla and the host (no placement option in the probe world). The `amount` path is not exercised; the test cannot show it without a world with a placement option.
+- **Animated items, glow masks, special overlays, notification, mouse glow:** hooks (above), not in the fixtures.
+- **`Main.gFade` owner** (above): the user decides; the port takes it as data.
+- **Texture table of the live client:** the port draws by asset name; the client's own table is not wired.
+
+### Gates (final tree: HEAD `8964577` plus this section; logs in `reports/tmp-8/8d1a1-*`)
+
+Verbatim lines (commands as the brief gives them; the cargo test with `TRS_REQUIRE_GPU=1 TRS_SHADER_ASM=... TRS_TILE_ASM=... TRS_LANG_PROBE=... TRS_LANG_DATA=... cargo test --release -q --no-fail-fast --workspace`, log `reports/tmp-8/8d1a1-cargo-test.log`):
+
+- cargo tests, `test result` lines summed: `test result lines=47 passed=2149 failed=0`; exit 0 (`cargo exit 0`).
+- `cargo build --release -p terraria_rs`: exit 0.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`.
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`.
+- `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- oracle (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8/8d1a1-oracle-final 600`, log `reports/run-server-669231.log`, `[run-config]` line present): `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=293/293 world=114/114 trailRow=13/13 trailPoint=13/13 player=2031/2031 item=268/268 items=190/190 version=44`; `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, item tables 718, item rows 136420 (non-empty 0), hotbar counts shown 0, mismatches 0`.
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh 8d1a1-npc`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh 8d1a1-proj`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- player drawset (`player_drawset_check`, `reports/tmp-8/8d1a1-drawset-{7e8s4a,7g3j5a}.out`): `head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0` and `body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3`; `head states=1652 pass=1652 fail=0 not_comparable=0 no_record=0` and `body states=1652 pass=1611 fail=0 not_comparable=36 no_record=5`.
+- BG: `draw PASS 360 / 360 in scope`; port (`bg_sweep_check -- reports/tmp-7c/probe-bg/bg-draw-sweep-p21.log --port reports/tmp-7c/l4-port-p21.json`): `port states 600 PASS 600 FAIL 0`.
+- flag-off world snapshot (`world_snapshot ... 2145,274 960x540 1 12:00`, `reports/tmp-8/8d1a1-ws.png`): `cmp` EQUAL with `reports/tmp-7c/ws/base.png`.
+- 8a regression: hud, chat, npcchat, inventory, chest, crafting: `rec.jsonl` and `rec.jsonl.batch` EQUAL to `reports/tmp-8/ui-<state>-r2` (six lines in "Checks" above).
+- Not run: window, on-screen and play tests (`tools/run-playtest.sh`).
+
+### Commits (local, not pushed)
+
+- `8964577`: part 1, the slot draw module, probe states `hotbar1`, `hotbar2`, `hotbar3`, the test and its data, `tools/ui-slot-check.py`, `Cargo.lock` (two dependency edges).
+- The commit of this section (the next commit, plan 70 only).
+
+### Handoff (to 8d1a2; NOT started)
+
+- The slot draw is ready: `trs_ui::slot::draw_hotbar_slot(batch, assets, fonts, &SlotFrame, &SlotDraw, &TextInput)` for contexts 13 and 36. `SlotDraw` takes an `ItemRecord` (`trs_client::item_inputs::SlotInput.item`), the colour, the call's position, the light and the scale the layer computes, and the host's count (`item_inputs::hotbar`); `SlotFrame` takes the selected item, the hotbar index, the override, the potion delays and the client values above.
+- 8d1a2 (layer 31) owns: `hotbarScale` and its animation (client, decision 24), the call order (Main.cs 44500-44566: the ten slots, then the selected overlay when `HasActiveOverride || selectedItem >= 10`, `selectedItem != 58`, and the held item is not air; overlay at `(num, 20 + 22 * (1 - 1))` with scale 1.0 and alpha 225), the name text (`GUIHotbarDrawInner`, `AffixName` through `trs_lang`), and the lock icon (decision I).
+- The user decides: `Main.gFade` (client-kept or snapshot) and `essScale` (decision K), and the owner rule (above, as noted).
