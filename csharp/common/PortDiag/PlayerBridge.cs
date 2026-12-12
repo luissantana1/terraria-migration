@@ -42,7 +42,9 @@ internal unsafe struct NativePlayerWorldInput
 	internal ulong WorldFlags;
 	internal float DebuffTimeMultiplier; // ABI 34: GameDifficultyData.DebuffTimeMultiplier.Sample(Main.Difficulty)
 	internal int DayRate; // ABI 34: Main.dayRate
-	internal fixed int Reserved[6];
+	internal int MoonPhase; // 8c1 part 13: Main.moonPhase (was reserved)
+	internal float CloudAlpha; // 8c1 part 13: Main.cloudAlpha (was reserved)
+	internal fixed int Reserved[4];
 }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]
@@ -647,6 +649,7 @@ internal static unsafe partial class PlayerBridge
 		input.WorldFlags = w;
 		input.DebuffTimeMultiplier = GameDifficultyData.DebuffTimeMultiplier.Sample(Main.Difficulty);
 		input.DayRate = Main.dayRate;
+		input.MoonPhase = Main.moonPhase; input.CloudAlpha = Main.cloudAlpha;
 		return input;
 	}
 

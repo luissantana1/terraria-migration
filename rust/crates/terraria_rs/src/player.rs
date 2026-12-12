@@ -1591,7 +1591,12 @@ pub struct PlayerWorldInput {
     /// ABI 34: `GameDifficultyData.DebuffTimeMultiplier.Sample(Main.Difficulty)` (AddBuff) and `Main.dayRate`.
     pub debuff_time_multiplier: f32,
     pub day_rate: i32,
-    pub reserved: [i32; 6],
+    /// Was reserved (zero, never read) until 8c1 part 13 (plan 70, user decision 2026-12-12): `Main.moonPhase`, per tick.
+    /// The smart cursor lookup reads it (`SmartCursorIn::moon_phase`); the sim takes it from here, no ABI change.
+    pub moon_phase: i32,
+    /// Was reserved until 8c1 part 13: `Main.cloudAlpha` (the float's bits are the same 4 bytes), per tick.
+    pub cloud_alpha: f32,
+    pub reserved: [i32; 4],
 }
 
 pub const PLAYER_WORLD_DAY_TIME: u64 = 1 << 0;

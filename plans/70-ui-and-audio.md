@@ -2095,3 +2095,15 @@ The input stays 42 bytes. Row in VALIDATION_RULES.md (2026-12-12, tool mode).
 - Answer decision 1 (moon phase and cloud alpha) first: the switch (part 4, 5, 6) and the host apply step follow from it.
 - Then, without decisions: the new battery states (UsingGamepad and gamepad idle, chest 21/467/88 yes/no, held paint/tileWand/placeStyle, netMode 1 peers) need `SmartCursorBattery.cs` support and a new golden letter (`tools/smart-cursor-battery.sh <letter>`).
 - Snapshot stays v40; input stays 42 bytes; the tool-mode field is now 6 bits (8-13).
+
+## 8c1 part 13 (2026-12-12): the sim owns the smart cursor (in progress)
+
+Start: HEAD `5bceea5`, snapshot v40 (no bump, no new field), input 42 bytes, no ABI change. Decisions of 2026-12-12 (user):
+(1) `Main.moonPhase` and `Main.cloudAlpha` reach the sim per tick in the existing reserved slots of `PlayerWorldInput`
+(`reserved[6]` became `moon_phase` i32 and `cloud_alpha` f32 plus `reserved[4]`; `PlayerBridge.cs` `BuildInput` fills them;
+the struct stays 24 bytes; VALIDATION_RULES.md row 2026-12-12 moon phase and cloud alpha; plan 63 Host-table note; they go
+native with time and weather in step 10b). The previous tick's `SmartCursorShowing/X/Y` and the locked directions are the
+sim's own state (no input). (2) The peers' held pick stays per call (mode 1 of 201011), revisited in 10b.
+
+Verified before use: the reserved slots were zero-filled by C# (`PlayerBridge.cs` `Reserved[6]`, never written) and never
+read by Rust (`grep` of `player.rs` and `player/`).
