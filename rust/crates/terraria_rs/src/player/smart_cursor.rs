@@ -2732,6 +2732,140 @@ impl<'a> Look<'a> {
 // reads, run through the port; the lines are compared with the vanilla lines (csharp/spike/headless/smart_cursor_vanilla.txt,
 // made by tools/smart-cursor-battery.sh). `SMART_CURSOR_PORT_OUT=<file>` writes the port's lines, `SMART_CURSOR_VANILLA=<file>`
 // names another vanilla file, `SMART_CURSOR_SLICE=<n>` runs the states of the sub-slices up to n (states are named `cN_...`).
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The oracle compare entry (plan 70 8c1 part 7): the server's snapshot sweep packs the managed inputs, calls this before the
+// vanilla lookup runs, and compares the outputs with the managed values afterwards (csharp/common/PortDiag/SmartCursorOracle.cs).
+// The sim keeps its own `SmartCursorState` between calls, like the managed statics.
+
+thread_local! {
+    static CHEST_CB: std::cell::Cell<Option<extern "C" fn(i32, i32) -> i32>> = const { std::cell::Cell::new(None) };
+}
+
+fn chest_via_callback(x: i32, y: i32) -> bool {
+    CHEST_CB.with(|c| c.get()).map(|f| f(x, y) != 0).unwrap_or(true)
+}
+
+static ORACLE_STATE: std::sync::Mutex<SmartCursorState> = std::sync::Mutex::new(SmartCursorState { locked_desired_direction: None, locked_continuity_coords: None });
+
+/// Layout of `ints` (see SmartCursorOracle.cs): 0 whoAmI, 1 active, 2 dead, 3 width, 4 height, 5 direction, 6 controlUseItem,
+/// 7 poundRelease, 8 ActuationRodLock, 9 ActuationRodLockSetting, 10 blockRange, 11 tileTargetX, 12 tileTargetY, 13 tileRangeX,
+/// 14 tileRangeY, 15..23 held item (type, createTile, createWall, tileWand, tileBoost, pick, axe, hammer, placeStyle),
+/// 24 paint item present, 25 paint, 26 paintCoating, 27 maxTilesX, 28 maxTilesY, 29 netMode, 30 SmartCursorIsUsed, 31 UsingGamepad,
+/// 32 gamepad idle, 33 dayTime, 34 bloodMoon, 35 moonPhase, 36 raining, 37 remixWorld, 38 hardMode, 39 SmartAxeAfterPickaxe,
+/// 40 SmartBlocksEnabled, 41 ToolMode, 42 SmartCursorShowing (before), 43 SmartCursorX, 44 SmartCursorY.
+/// `floats`: 0 position.x, 1 position.y, 2 gravDir, 3 mouse.x, 4 mouse.y, 5 cloudAlpha. `doubles`: 0 worldSurface, 1 time.
+/// `peer_i` (9 per peer): active, dead, ghost, x, y, width, height, heldPick, itemAnimation; `peer_f` (2 per peer): center.
+/// `out` (13): showing, x, y, tileTargetX, tileTargetY, poundRelease, lockedSet, lockedX, lockedY, contSet, contX, contY, error.
+#[no_mangle]
+pub extern "C" fn trs_smart_cursor_lookup(
+    ints: *const i32,
+    floats: *const f32,
+    doubles: *const f64,
+    grap: *const f32,
+    n_grap: i32,
+    peer_i: *const i32,
+    peer_f: *const f32,
+    n_peer: i32,
+    npcs: *const EmptyTileNpc,
+    n_npc: i32,
+    chest_cb: Option<extern "C" fn(i32, i32) -> i32>,
+    out: *mut i32,
+) -> i32 {
+    crate::guard(|| {
+        if ints.is_null() || floats.is_null() || doubles.is_null() || out.is_null() || n_grap < 0 || n_peer < 0 || n_npc < 0 {
+            return -1;
+        }
+        let (iv, fv, dv) = unsafe { (std::slice::from_raw_parts(ints, 45), std::slice::from_raw_parts(floats, 6), std::slice::from_raw_parts(doubles, 2)) };
+        let grap_v: Vec<Vec2> = (0..n_grap as usize).map(|k| unsafe { Vec2::new(*grap.add(k * 2), *grap.add(k * 2 + 1)) }).collect();
+        let peers: Vec<Peer> = (0..n_peer as usize)
+            .map(|k| unsafe {
+                let a = |o: usize| *peer_i.add(k * 9 + o);
+                Peer {
+                    active: a(0) != 0,
+                    dead: a(1) != 0,
+                    ghost: a(2) != 0,
+                    x: a(3),
+                    y: a(4),
+                    width: a(5),
+                    height: a(6),
+                    held_pick: a(7),
+                    item_animation: a(8),
+                    center: Vec2::new(*peer_f.add(k * 2), *peer_f.add(k * 2 + 1)),
+                }
+            })
+            .collect();
+        let npc_v: Vec<EmptyTileNpc> = (0..n_npc as usize).map(|k| unsafe { *npcs.add(k) }).collect();
+        CHEST_CB.with(|c| c.set(chest_cb));
+        let inp = SmartCursorIn {
+            who_am_i: iv[0],
+            active: iv[1] != 0,
+            dead: iv[2] != 0,
+            position: Vec2::new(fv[0], fv[1]),
+            width: iv[3],
+            height: iv[4],
+            direction: iv[5],
+            grav_dir: fv[2],
+            control_use_item: iv[6] != 0,
+            pound_release: iv[7] != 0,
+            actuation_rod_lock: iv[8] != 0,
+            actuation_rod_lock_setting: iv[9] != 0,
+            block_range: iv[10],
+            tile_target_x: iv[11],
+            tile_target_y: iv[12],
+            tile_range_x: iv[13],
+            tile_range_y: iv[14],
+            item: SmartItem { type_: iv[15], create_tile: iv[16], create_wall: iv[17], tile_wand: iv[18], tile_boost: iv[19], pick: iv[20], axe: iv[21], hammer: iv[22], place_style: iv[23] },
+            paint_item: if iv[24] != 0 { Some((iv[25], iv[26])) } else { None },
+            grapple_centers: grap_v,
+            mouse_world: Vec2::new(fv[3], fv[4]),
+            max_tiles_x: iv[27],
+            max_tiles_y: iv[28],
+            world_surface: dv[0],
+            net_mode: iv[29],
+            smart_cursor_is_used: iv[30] != 0,
+            using_gamepad: iv[31] != 0,
+            gamepad_idle: iv[32] != 0,
+            day_time: iv[33] != 0,
+            blood_moon: iv[34] != 0,
+            moon_phase: iv[35],
+            raining: iv[36] != 0,
+            cloud_alpha: fv[5],
+            remix_world: iv[37] != 0,
+            hard_mode: iv[38] != 0,
+            time: dv[1],
+            smart_axe_after_pickaxe: iv[39] != 0,
+            smart_blocks_enabled: iv[40] != 0,
+            wires_tool_mode: iv[41],
+            peers,
+            npcs: npc_v,
+            can_destroy_chest: chest_via_callback,
+            slice_limit: IMPLEMENTED_SLICE,
+        };
+        let mut o = SmartCursorOut { showing: iv[42] != 0, x: iv[43], y: iv[44], tile_target_x: iv[11], tile_target_y: iv[12], pound_release: iv[7] != 0 };
+        let lock = crate::tile_grid::grid().lock().unwrap_or_else(|e| e.into_inner());
+        let Some(grid) = lock.as_ref() else {
+            return -2;
+        };
+        let mut st = ORACLE_STATE.lock().unwrap_or_else(|e| e.into_inner());
+        let err = match smart_cursor_lookup(grid, &inp, &mut st, &mut o) {
+            Ok(()) => 0,
+            Err(e) => e,
+        };
+        let pt = |p: Option<Point>| match p {
+            Some(p) => (1, p.x, p.y),
+            None => (0, 0, 0),
+        };
+        let (ls, lx, ly) = pt(st.locked_desired_direction);
+        let (cs, cx, cy) = pt(st.locked_continuity_coords);
+        let r = [o.showing as i32, o.x, o.y, o.tile_target_x, o.tile_target_y, o.pound_release as i32, ls, lx, ly, cs, cx, cy, err];
+        for (k, v) in r.iter().enumerate() {
+            unsafe { *out.add(k) = *v };
+        }
+        0
+    })
+}
+
 #[cfg(test)]
 mod battery {
     use super::*;

@@ -453,7 +453,7 @@ internal static unsafe class SimHost
 		// published with the snapshot). The handlers only present; the snapshot reads the post-update state either way.
 		SimEffects.Play();
 		PublishSnapshot();
-		if (SimSnapshotSweep.On) SimSnapshotSweep.Check();
+		if (SimSnapshotSweep.On) { SimSnapshotSweep.Check(); SmartCursorOracle.Drive(); }
 		// The pre-FindFrame captures belong to this tick's rows: cleared after the publish and the sweep's read-back.
 		Array.Clear(_emotePre, 0, _emotePre.Length);
 		Array.Clear(_framePre, 0, _framePre.Length);

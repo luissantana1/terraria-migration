@@ -168,7 +168,12 @@ internal static unsafe partial class PlayerBridge
 				{
 					if (p.whoAmI == Main.myPlayer && !Main.IsCameraTrackingObject)
 					{
-						SmartCursorHelper.SmartCursorLookup(p);
+						bool oracle = SmartCursorOracle.On;
+						bool threw = false;
+						if (oracle) SmartCursorOracle.Before(p);
+						try { SmartCursorHelper.SmartCursorLookup(p); }
+						catch { threw = true; throw; }
+						finally { if (oracle) SmartCursorOracle.After(threw); }
 						p.SmartInteractLookup();
 					}
 				}

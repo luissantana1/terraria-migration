@@ -210,6 +210,7 @@ internal static unsafe class SimSnapshotSweep
 	internal static void Report()
 	{
 		if (!On) return;
+		SmartCursorOracle.Report();
 		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }
