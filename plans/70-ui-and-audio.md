@@ -403,6 +403,26 @@ Read but NOT in this bump (not approved; each is a named gap, not added; a furth
   `SVC_SMART_CURSOR` leaves the active path and the oracle compare stays as the sweep check (`SMART_CURSOR_DRIVE=1`).
 - Snapshot stays v40; no bump, no new snapshot field.
 
+### Decisions of 2026-12-12 (8c2a answers A to C): snapshot v41 (approved) and two client-kept values
+
+- **Decision 22 (answer B and C): `Main.cursorScale` and `buffAlpha` stay in the client.** The native client computes and keeps both
+  per frame, as vanilla does (`Main.CursorColor()` 53581 for `cursorScale`; the buff draw 44110 and `DrawInventory` 42227 for
+  `buffAlpha`). Neither is a snapshot field. The same rule as decision 17 (`destroyerHB`) and the `mouseTextColor` row of 2026-12-08.
+  VALIDATION_RULES.md has the row of 2026-12-12 (the decision table).
+- **Decision 23 (answer A): snapshot v41, ONE bump, for these fields only.** Approved by the user 2026-12-12. Nothing else may be
+  added to the snapshot; anything else the resource layers need is a stop for the user.
+  - `PlayerSnap` (per player row): `stat_life_max` (i32, `Player.statLifeMax`, the base, not `statLifeMax2`); `ghost` (u8);
+    `buff_type[44]` and `buff_time[44]` (i32 each: `Player.buffType`, `buffTime`, `Player.maxBuffs` is 44 in pristine
+    Player.cs 1491); `breath`, `breath_max` (i32); `lava_time`, `lava_max` (i32); `lava_wet`, `honey_wet` (u8; `lavaWet` and
+    `honeyWet` are `Entity` fields); `mount_buff` (i32: `mount.BuffType` (`_data.buff`) when `mount.Active`, else -1; the only
+    read of the mount is `Mount.CheckBuff` (Mount.cs 2945) in the buff removal (Main.cs 44289), which runs only with the mount
+    active, so this one value gives the same answers).
+  - `WorldSnap` (not the player row): `vampire_seed` (u8, `Main.vampireSeed`, a world flag: Main.cs 348; `TryGetBuffTime`, Main.cs
+    44205, reads it as the bare static `vampireSeed`, next to the player's `honeyWet`, `wet` and `buffTime`).
+  - Not added: `cursorScale` and `buffAlpha` (decision 22).
+- Sources: the host packs the player fields in `PlayerSnapOf` and the world flag in `PublishSnapshot` (SimHost.cs); the sweep
+  compares every new field with the managed statics each tick.
+
 ## 8a status (final, 2026-12-10)
 
 Stop 8a, the first stop of plan 70. All four parts have a tool and a check. The HUD is recorded; the inventory, chest and
