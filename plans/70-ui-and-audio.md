@@ -326,6 +326,9 @@ These were asked in the 8c1 stops (16-21 below). Decision 15 is not in the plan'
     `SmartCursorShowing` (bool), `SmartCursorX`/`SmartCursorY` (i32 tile) and `LockedDesiredDirection` (minimum encoding; the
     fields layer 2 reads are fixed by its draw in pristine). One snapshot bump, v38 to v39, only for these fields. Any other missing
     field (for example NPC health bar fields) needs the user first.
+    **Approved 2026-12-11 as 'Port it now' (answer to this decision, relayed 2026-12-11; read by the 8c1 part 5 run of 2026-12-12).** The
+    approval covers the port itself, not new fields: the port must take its inputs from what the sim already receives, and a missing
+    input is a stop for the user (8c1 part 5 names the two that are missing). The snapshot fields stay as v39 defines them.
 
 ### Decision of 2026-12-11 (8c1 part 4): snapshot v40 for layers 14 and 20 (approved; field list exact)
 
@@ -1441,3 +1444,74 @@ bar draws were never recorded. The `host/` edit it produced is generated and not
 - Still blocked: layers 5 (step 9), 7 (town manager and home state), 11 (8g), 13 (15b data), 15 (invasion state and `BigBossProgressBar`), 17 (developer screen). Layer 10 is left out (decision 16).
 - Step 8c2 is NOT started.
 - Snapshot version is 40. The next bump needs the user's OK.
+
+## 8c1 part 5 (2026-12-12): the smart cursor lookup, C-L1 to C-L5: BLOCKED at the input check (nothing ported)
+
+Decision 21 ('Port it now', 2026-12-11) approves the port. The brief's rule applies: the lookup takes only the inputs the sim already
+receives; a missing input stops the slice and is named here. No code changed in this run (HEAD `e3c511a`, snapshot v40 unchanged, no bump).
+
+### Input check (vanilla `SmartCursorHelper.SmartCursorLookup`, pristine `GameContent/SmartCursorHelper.cs` 61-167, against the sim)
+
+| input | read by vanilla | where the sim gets it now | verdict |
+|---|---|---|---|
+| `Main.MouseWorld` | entry (`mouse`) | `PlayerInput.mouse_world_x/y` (`sim/input.rs`) | present |
+| `Main.mouseX/Y`, `screenPosition`, screen size | steps (screen target) | `PlayerWorldInput` (`player.rs`) | present |
+| held item fields | entry, steps | `PlayerFacts.held_*` and `PlayerItemRow` | present for the fields facts carry; each step's item fields checked per slice |
+| `Main.SmartCursorIsUsed` (= `SmartCursorWanted`, from the settings and the gamepad) | entry guard | host query `U13_S_QUERY`, bit 8 (`PlayerUnit13Use.cs`), already used by u13 and u21 | present through the existing query |
+| `PlayerInput.UsingGamepad` | steps 2249, 2369 | query bit 7 | present through the existing query |
+| `Player.SmartCursorSettings.SmartAxeAfterPickaxe` (static bool, `Player.cs` 328; saved as `UseSmartAxeAfterSmartPickaxe`, `Main.cs` 4244/4504) | entry only (order of `Step_Axe`, lines 118 and 125) | none: not in `PlayerInput`, `PlayerFacts`, `PlayerWorldInput`, or any query bit | **MISSING** |
+| `Main.IsCameraTrackingObject` (`Main.cs` 3129, `GetObjectTrackingCameraPan`) | the entry guard of the smart-cursor try block (`PlayerUnit1BodyA.cs` 171, vanilla `Player.cs` 25639) | none | **MISSING** |
+| `Main.tile`, `maxTilesX/Y`, `Player.tileTargetX/Y`, `tileRangeX/Y` | entry and steps | sim world; `PlayerStatics` | present |
+| `player.controlUseItem` | entry guard | not verified in this run | to check in C-L1 |
+| grapple projectiles (`grappling`, `grapCount`, `Main.projectile` centres) | entry (`_grappleTargets`) | sim projectile rows | present, not verified in this run |
+
+Write-back the port needs (not an input, no snapshot change): the lookup writes `Main.SmartCursorShowing`, `Main.SmartCursorX/Y`,
+`Player.tileTargetX/Y` (the last already written back), and the private `SmartCursorHelper._lockedDesiredDirection` and
+`_lockedContinuityCoords`, which `SimHost.SmartCursorDirectionOf` reads (`SimHost.cs` 465). The sim has no write-back path for the
+`Main` smart cursor statics or for the helper's private state yet.
+
+### Decision for the user (STOP)
+
+Two per-tick values are missing. Each is client-kept state, so the choice is the user's (not made here):
+
+1. **`SmartAxeAfterPickaxe`**: type bool; source the client's options (`Player.SmartCursorSettings`, loaded from the config); read by the
+   entry on every tick the smart cursor is on. Options: (a) one more bit in the existing host query (`U13_S_QUERY` style): no ABI change in
+   `PlayerInput`, one host round trip per read; (b) a `PlayerInput` control bit: an ABI change.
+2. **`IsCameraTrackingObject`**: type bool; source the client camera (`Main.GetObjectTrackingCameraPan`); read by the entry guard, per tick.
+   Same two options. Its result also depends on the camera's tracked object, which the sim does not hold.
+
+### Per sub-slice
+
+Every slice's battery compares `SmartCursorShowing`, `SmartCursorX/Y` and `LockedDesiredDirection` through the entry, so each slice waits on
+the entry's inputs. The steps themselves (C-L2 to C-L4) read only `PlayerInput.UsingGamepad`, which the sim already has.
+
+| sub-slice | verdict | check | note |
+|---|---|---|---|
+| C-L1 entry, usage info, reach bounds, paint lookup, hover check, `_targets` bookkeeping, the 33 step calls in order | BLOCKED | battery 0 (not run) | needs decision 1 and decision 2 above |
+| C-L2 pickaxe and axe steps (`Step_Pickaxe_MineShinies`, `Step_Pickaxe_MineSolids`, `Step_Axe`, `Step_ForceCursorToAnyMinableThing`) | NOT STARTED | 0 | after C-L1 (ordering and usage info come from the entry) |
+| C-L3 placement steps (blocks, walls, platforms, torches, lawn mower, actuators, wires, wrenches, hammers) | NOT STARTED | 0 | after C-L1 |
+| C-L4 plant, paint and item-use steps (grass, moss, pots, planters, alchemy, paint, buckets, minecart tracks, boulders, pumpkin seeds, acorns, gem corns, Pigronata, regrowth) | NOT STARTED | 0 | after C-L1 |
+| C-L5 forced targets and continuity (`AllowedForContinuity`, `IsPlatform`, `TileTargetDesired`, `_lockedContinuityCoords`) | NOT STARTED | 0 | after C-L1; the locked-direction state is the write-back above |
+
+### Why nothing was started beyond the check
+
+- The brief's rule for a missing input is to stop that slice and name the field. C-L1 hits it, and the other slices cannot be
+  compared without C-L1's entry.
+- A partial port without the battery would not be green (the brief: commit each slice when green). Hybrid fallbacks (the entry in the sim,
+  steps still in the host) would need a new per-step service and would still need decision 1 and 2 for the entry.
+- The battery harness does not exist: no headless probe runs `SmartCursorLookup` on a fixture, and the sim has no fixture for the same tiles.
+
+### Gates (final tree: `e3c511a` plus this section)
+
+Pending: see the handoff report. No code changed, so the gate lines are the baseline of `e3c511a` (8c1 part 4 gates).
+
+### Commits (local, not pushed)
+
+- This section and the decision note on 21: one docs commit (see the handoff report).
+
+### Handoff (to the user; 8c2 not started)
+
+- Answer decision 1 (`SmartAxeAfterPickaxe`) and decision 2 (`IsCameraTrackingObject`): the query option (no ABI change) or the bit option (ABI change, needs the OK). Then C-L1 is unblocked.
+- After that, the order is C-L1, C-L2 to C-L5, each with a fixture battery through a headless probe (a new `UI_`-style state or a new spike probe under `csharp/spike/headless`) and the sim's fixture; plus the write-back of the `Main` smart cursor statics.
+- The v39 host service `SVC_SMART_CURSOR` (`u1_body_a.rs` 63, 776; host `PlayerUnit1BodyA.cs` case 201011) stays in the active path until C-L5 passes.
+- Step 8c2 is NOT started. Snapshot version is 40.
