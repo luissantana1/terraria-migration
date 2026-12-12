@@ -171,6 +171,15 @@ internal static unsafe partial class PlayerBridge
 				handled = true;
 				break;
 			case 201011: // smart cursor lookup (25609-25620): the try/catch around SmartCursorLookup; SmartInteractLookup is case 201013
+				// Plan 70, 8c1 part 12 (sub-slice 3): mode 1 = a peer's HeldItem.pick, per call (i2 = Main.player index); no lookup runs.
+				if (c.Ints[1] == 1)
+				{
+					int peer = c.Ints[2];
+					result->IntValue = peer >= 0 && peer < Main.player.Length ? Main.player[peer].HeldItem.pick : 0;
+					result->BoolValue = (byte)(result->IntValue != 0 ? 1 : 0);
+					handled = true;
+					break;
+				}
 				_smartLookupDone = false;
 				try
 				{

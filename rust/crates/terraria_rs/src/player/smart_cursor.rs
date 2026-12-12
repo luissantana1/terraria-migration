@@ -14,6 +14,7 @@
 
 use crate::content_sets::{main as ms, tile as ts};
 use crate::item_record::ItemRecord;
+use crate::npc::{NpcPeer, NpcPlayer};
 use crate::tile_grid::{self, EmptyTileNpc, EmptyTilePlayer, Grid, TrsPoint};
 
 /// A tile slot that is null in `Main.tile` (`NullReferenceException`), an index outside it (`IndexOutOfRangeException`) and
@@ -2738,6 +2739,124 @@ impl<'a> Look<'a> {
 // vanilla lookup runs, and compares the outputs with the managed values afterwards (csharp/common/PortDiag/SmartCursorOracle.cs).
 // The sim keeps its own `SmartCursorState` between calls, like the managed statics.
 
+// ---------------------------------------------------------------------------------------------------------------------
+// The sim-side inputs of the lookup and its host queries (plan 70, 8c1 part 12, sub-slices 1 to 3). Nothing here runs in the
+// game yet: the lookup still runs in the host (SVC_SMART_CURSOR, case 201011); these are the builders and the driver the
+// sim-owned switch will call.
+
+/// `Player.FindPaintOrCoating()` over the native item rows (`inv(k)` = `Player.inventory[k]`, `None` for an empty row or past
+/// the table). Vanilla's order: slots 54..58 first, then 0..58; the first with `stack > 0` and `PaintOrCoating`
+/// (`paint > 0 || paintCoating > 0`). Returns `(paint, paintCoating)` for [`SmartCursorIn::paint_item`].
+pub fn find_paint_or_coating(inv: impl Fn(usize) -> Option<ItemRecord>) -> Option<(i32, i32)> {
+    (54..58).chain(0..58).find_map(|k| {
+        let r = inv(k)?;
+        (r.stack > 0 && (r.paint != 0 || r.paint_coating != 0)).then_some((r.paint as i32, r.paint_coating as i32))
+    })
+}
+
+/// `Main.player[0..255]` as the lookup reads them, from the native player context rows (`PlayerContext::players`, packed by the
+/// host and current after `RepackForLookup`). `Center` is `position + size / 2` as `Entity.Center`. `held_pick` stays 0 here:
+/// the driver asks it per call ([`LookupQuery::PeerPick`]).
+pub fn peers_from_context(players: &[NpcPlayer]) -> Vec<Peer> {
+    players
+        .iter()
+        .map(|q| Peer {
+            active: q.active != 0,
+            dead: q.dead != 0,
+            ghost: q.ghost != 0,
+            x: q.position_x as i32,
+            y: q.position_y as i32,
+            width: q.width,
+            height: q.height,
+            held_pick: 0,
+            item_animation: q.item_animation,
+            center: Vec2::new(q.position_x + q.width as f32 / 2.0, q.position_y + q.height as f32 / 2.0),
+        })
+        .collect()
+}
+
+/// `Main.npc[0..200]` as the lookup reads them (`EmptyTileNpc`: the rectangle, bit 0 of `flags` = active), from the native NPC
+/// context rows (`PlayerContext::npcs`).
+pub fn npcs_from_context(npcs: &[NpcPeer]) -> Vec<EmptyTileNpc> {
+    npcs.iter()
+        .map(|n| EmptyTileNpc { x: n.position_x as i32, y: n.position_y as i32, width: n.width, height: n.height, flags: u8::from(n.active != 0), reserved: [0; 3] })
+        .collect()
+}
+
+/// The host queries of the lookup (plan 70, 8c1 part 12): a chest's `Chest.CanDestroyChest` (SVC_CHEST_CAN_DESTROY, answered
+/// 0 or 1) and a peer's `HeldItem.pick` (SVC_SMART_CURSOR with mode 1 and the peer index in i2, answered as an int).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LookupQuery {
+    Chest(i32, i32),
+    PeerPick(usize),
+}
+
+thread_local! {
+    static CHEST_ANSWERS: std::cell::RefCell<Vec<((i32, i32), bool)>> = const { std::cell::RefCell::new(Vec::new()) };
+    static CHEST_MISSES: std::cell::RefCell<Vec<(i32, i32)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The `can_destroy_chest` of a driver run: the host's answer for (x, y) when it is known, else a provisional `true` and a miss.
+fn chest_answer_or_miss(x: i32, y: i32) -> bool {
+    if let Some(v) = CHEST_ANSWERS.with(|a| a.borrow().iter().find(|(p, _)| *p == (x, y)).map(|(_, v)| *v)) {
+        return v;
+    }
+    CHEST_MISSES.with(|m| {
+        let mut m = m.borrow_mut();
+        if !m.contains(&(x, y)) {
+            m.push((x, y));
+        }
+    });
+    true
+}
+
+/// Runs of one lookup before the driver gives up (each run after the first answers the misses of the run before).
+const MAX_LOOKUP_RUNS: usize = 64;
+
+/// The lookup with its host queries (plan 70, 8c1 part 12, sub-slice 1). The peers' held picks are asked first, for the peers
+/// whose pick the lookup reads (not the local player, active, not dead, `itemAnimation > 0`). A chest the lookup reads that the
+/// host has not answered is a miss: the outputs and the state are restored, the chest is asked, and the lookup runs again
+/// (yield, answer, re-run, like the other host queries of u1). The answers of one call are not kept after it returns.
+pub fn smart_cursor_lookup_with_queries(
+    grid: &Grid,
+    inp: &SmartCursorIn,
+    st: &mut SmartCursorState,
+    out: &mut SmartCursorOut,
+    host: &mut dyn FnMut(LookupQuery) -> i32,
+) -> R<()> {
+    let mut inp = inp.clone();
+    for k in 0..inp.peers.len() {
+        let p = inp.peers[k];
+        if k as i32 != inp.who_am_i && p.active && !p.dead && p.item_animation > 0 {
+            inp.peers[k].held_pick = host(LookupQuery::PeerPick(k));
+        }
+    }
+    CHEST_ANSWERS.with(|a| a.borrow_mut().clear());
+    CHEST_MISSES.with(|m| m.borrow_mut().clear());
+    inp.can_destroy_chest = chest_answer_or_miss;
+    let (st0, out0) = (*st, *out);
+    let mut runs = 0;
+    loop {
+        runs += 1;
+        let result = smart_cursor_lookup(grid, &inp, st, out);
+        let misses = CHEST_MISSES.with(|m| std::mem::take(&mut *m.borrow_mut()));
+        if misses.is_empty() {
+            CHEST_ANSWERS.with(|a| a.borrow_mut().clear());
+            return result;
+        }
+        if runs >= MAX_LOOKUP_RUNS {
+            CHEST_ANSWERS.with(|a| a.borrow_mut().clear());
+            return Err(ERR_ARG);
+        }
+        *st = st0;
+        *out = out0;
+        for (x, y) in misses {
+            let v = host(LookupQuery::Chest(x, y)) != 0;
+            CHEST_ANSWERS.with(|a| a.borrow_mut().push(((x, y), v)));
+        }
+    }
+}
+
 thread_local! {
     static CHEST_CB: std::cell::Cell<Option<extern "C" fn(i32, i32) -> i32>> = const { std::cell::Cell::new(None) };
 }
@@ -2994,7 +3113,9 @@ mod battery {
     }
 
     /// Runs the fixture; returns (name, line) pairs in file order and the wallhouse table found in `wall_house`.
-    fn run_fixture(text: &str, wall_house: &[u8], limit: u8) -> Vec<(String, String)> {
+    /// `through`: run each state through [`smart_cursor_lookup_with_queries`] (answering the host queries from the fixture, the chest
+    /// as `CanDestroyChest` = true and the picks as the fixture's) and log the queries it asked.
+    fn run_fixture(text: &str, wall_house: &[u8], limit: u8, through: Option<&std::cell::RefCell<Vec<LookupQuery>>>) -> Vec<(String, String)> {
         let mut out = Vec::new();
         let mut grid: Option<Grid> = None;
         let mut max = (0, 0);
@@ -3121,7 +3242,16 @@ mod battery {
                             slice_limit: limit,
                         };
                         let mut res = SmartCursorOut { tile_target_x: ttx, tile_target_y: tty, pound_release: inp.pound_release, ..Default::default() };
-                        let r = smart_cursor_lookup(grid.as_ref().unwrap(), &inp, &mut st, &mut res);
+                        let r = match through {
+                            None => smart_cursor_lookup(grid.as_ref().unwrap(), &inp, &mut st, &mut res),
+                            Some(log) => smart_cursor_lookup_with_queries(grid.as_ref().unwrap(), &inp, &mut st, &mut res, &mut |q| {
+                                log.borrow_mut().push(q);
+                                match q {
+                                    LookupQuery::Chest(..) => 1,
+                                    LookupQuery::PeerPick(k) => inp.peers[k].held_pick,
+                                }
+                            }),
+                        };
                         let err = match r {
                             Ok(()) => String::new(),
                             Err(ERR_NULL) => " throws=NullReferenceException".to_string(),
@@ -3158,6 +3288,71 @@ mod battery {
 
     #[test]
     fn smart_cursor_battery_equals_vanilla() {
+        check_battery_against_vanilla(None);
+    }
+
+    /// Plan 70, 8c1 part 12 (sub-slice 1): the same battery through the driver; the queries it asked are printed.
+    #[test]
+    fn smart_cursor_battery_through_the_driver_equals_vanilla() {
+        let log = std::cell::RefCell::new(Vec::new());
+        check_battery_against_vanilla(Some(&log));
+        let chests = log.borrow().iter().filter(|q| matches!(q, LookupQuery::Chest(..))).count();
+        let picks = log.borrow().iter().filter(|q| matches!(q, LookupQuery::PeerPick(..))).count();
+        eprintln!("smart cursor driver battery: queries {} (chest {chests}, peer pick {picks})", log.borrow().len());
+    }
+
+    /// `FindPaintOrCoating`: slots 54..58 are searched before 0..58, and an empty stack does not count.
+    #[test]
+    fn find_paint_or_coating_searches_the_last_four_slots_first() {
+        let item = |stack: i32, paint: u8, coat: u8| {
+            let mut r = ItemRecord::new_item();
+            r.stack = stack;
+            r.paint = paint;
+            r.paint_coating = coat;
+            Some(r)
+        };
+        let rows = |k: usize| match k {
+            3 => item(1, 5, 0),
+            56 => item(2, 0, 7),
+            _ => None,
+        };
+        assert_eq!(find_paint_or_coating(rows), Some((0, 7)));
+        let rows_empty_stack = |k: usize| match k {
+            3 => item(1, 5, 0),
+            56 => item(0, 0, 7),
+            _ => None,
+        };
+        assert_eq!(find_paint_or_coating(rows_empty_stack), Some((5, 0)));
+        assert_eq!(find_paint_or_coating(|_| None), None);
+    }
+
+    /// The context rows become the lookup's peers and NPC rectangles (vanilla `Entity.Center` = position + size / 2).
+    #[test]
+    fn context_rows_become_the_lookup_peers_and_npc_rectangles() {
+        let mut q = NpcPlayer::default();
+        q.active = 1;
+        q.position_x = 10.5;
+        q.position_y = 20.0;
+        q.width = 20;
+        q.height = 42;
+        q.item_animation = 3;
+        let peers = peers_from_context(&[q]);
+        assert_eq!(peers.len(), 1);
+        assert!(peers[0].active && !peers[0].dead);
+        assert_eq!((peers[0].x, peers[0].y, peers[0].width, peers[0].height), (10, 20, 20, 42));
+        assert_eq!(peers[0].center, Vec2::new(20.5, 41.0));
+        assert_eq!((peers[0].held_pick, peers[0].item_animation), (0, 3));
+        let mut n = NpcPeer::default();
+        n.active = 1;
+        n.position_x = -3.9;
+        n.position_y = 7.2;
+        n.width = 16;
+        n.height = 18;
+        let npcs = npcs_from_context(&[n]);
+        assert_eq!((npcs[0].x, npcs[0].y, npcs[0].width, npcs[0].height, npcs[0].flags), (-3, 7, 16, 18, 1));
+    }
+
+    fn check_battery_against_vanilla(through: Option<&std::cell::RefCell<Vec<LookupQuery>>>) {
         let fixture = std::fs::read_to_string(root().join("smart_cursor_fixtures.tsv")).unwrap();
         let vanilla_path = std::env::var("SMART_CURSOR_VANILLA").map(std::path::PathBuf::from).unwrap_or_else(|_| root().join("smart_cursor_vanilla.txt"));
         let vanilla = std::fs::read_to_string(&vanilla_path).unwrap_or_default();
@@ -3180,7 +3375,7 @@ mod battery {
                 vmap.insert(name.to_string(), l.to_string());
             }
         }
-        let port = run_fixture(&fixture, &wall_house, limit);
+        let port = run_fixture(&fixture, &wall_house, limit, through);
         if let Ok(p) = std::env::var("SMART_CURSOR_PORT_OUT") {
             let mut s = String::new();
             for (_, l) in &port {
