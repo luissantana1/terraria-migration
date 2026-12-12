@@ -163,6 +163,11 @@ internal static unsafe partial class PlayerBridge
 				handled = true;
 				break;
 			}
+			case 201012: // Chest.CanDestroyChest(x, y) for the smart cursor (plan 70, 8c1 part 10; per call; retire with native chests, 8d5)
+				result->BoolValue = (byte)(Chest.CanDestroyChest(c.Ints[1], c.Ints[2]) ? 1 : 0);
+				result->IntValue = result->BoolValue;
+				handled = true;
+				break;
 			case 201011: // smart cursor (25609-25620)
 				try
 				{

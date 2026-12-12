@@ -61,6 +61,9 @@ pub const SVC_FALL_ACHIEVEMENT: i32 = player_unit_id(1, 9);
 pub const SVC_ENSURE_TARGET_TILES: i32 = player_unit_id(1, 10);
 /// The smart-cursor try/catch (25609-25620): `SmartCursorLookup` + `SmartInteractLookup` unless the camera tracks an object.
 pub const SVC_SMART_CURSOR: i32 = player_unit_id(1, 11);
+/// `Chest.CanDestroyChest(ints[1], ints[2])` for the smart cursor's chest origins (tiles 21, 467, 88; the chest's items are
+/// managed state). Per call, answered as `bool_value` (plan 70, 8c1 part 10, decision 2026-12-12; host Host-table row in plan 63).
+pub const SVC_CHEST_CAN_DESTROY: i32 = player_unit_id(1, 12);
 
 // Presentation (PRESENTATION, i0 = id).
 /// Mount type 0: three `Lighting.AddLight(i1 + i3 * k, i2, 0.5f, 0.2f, 0.05f)`, k = 0, 1, 2.

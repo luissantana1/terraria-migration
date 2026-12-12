@@ -26,6 +26,8 @@ internal static unsafe class SimInput
 		GamepadIdle = 1u << 31;
 	// Plan 70, 8c1 part 9: WiresUI.Settings.ToolMode (MultiToolMode, 5 bits) as a value in `requests` bits 8 to 12.
 	internal const int ToolModeShift = 8;
+	// Plan 70, 8c1 part 10: PlayerInput.UsingGamepad as `requests` bit 6 (REQ_USING_GAMEPAD).
+	internal const uint UsingGamepadReq = 1u << 6;
 
 	private static readonly sbyte[] _dark = new sbyte[256];
 	private static readonly uint[] _darkTick = new uint[256];
@@ -153,6 +155,8 @@ internal static unsafe class SimInput
 		if (local)
 		{
 			requests = ((uint)(int)Terraria.GameContent.UI.WiresUI.Settings.ToolMode & 0x1Fu) << ToolModeShift;
+			// Plan 70, 8c1 part 10 (decision 2026-12-12): PlayerInput.UsingGamepad (vanilla's static; the local player only).
+			if (GameInput.PlayerInput.UsingGamepad) requests |= UsingGamepadReq;
 		}
 		if (source == Local && !Main.dedServ)
 		{
