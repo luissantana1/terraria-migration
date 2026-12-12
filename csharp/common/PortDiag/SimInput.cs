@@ -28,6 +28,8 @@ internal static unsafe class SimInput
 	internal const int ToolModeShift = 8;
 	// Plan 70, 8c1 part 10: PlayerInput.UsingGamepad as `requests` bit 6 (REQ_USING_GAMEPAD).
 	internal const uint UsingGamepadReq = 1u << 6;
+	// Plan 70, 8c1 part 11 (decision A, 2026-12-12): Main.SmartCursorIsUsed as `requests` bit 7 (REQ_SMART_CURSOR_IS_USED).
+	internal const uint SmartCursorIsUsedReq = 1u << 7;
 
 	private static readonly sbyte[] _dark = new sbyte[256];
 	private static readonly uint[] _darkTick = new uint[256];
@@ -157,6 +159,8 @@ internal static unsafe class SimInput
 			requests = ((uint)(int)Terraria.GameContent.UI.WiresUI.Settings.ToolMode & 0x1Fu) << ToolModeShift;
 			// Plan 70, 8c1 part 10 (decision 2026-12-12): PlayerInput.UsingGamepad (vanilla's static; the local player only).
 			if (GameInput.PlayerInput.UsingGamepad) requests |= UsingGamepadReq;
+			// Plan 70, 8c1 part 11 (decision A): Main.SmartCursorIsUsed, the persistent smart cursor toggle (local player only).
+			if (Main.SmartCursorIsUsed) requests |= SmartCursorIsUsedReq;
 		}
 		if (source == Local && !Main.dedServ)
 		{

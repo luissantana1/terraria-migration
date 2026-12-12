@@ -59,6 +59,9 @@ pub const REQ_PREVIOUS_LOADOUT: u32 = 1 << 5;
 /// `PlayerInput.UsingGamepad` of the owning client (plan 70, 8c1 part 10, decision 2026-12-12). A reading, not a request:
 /// read with [`PlayerInput::using_gamepad`]. Bit 6 was free (bits 0-5 are the requests above, 8-12 the tool mode).
 pub const REQ_USING_GAMEPAD: u32 = 1 << 6;
+/// `Main.SmartCursorIsUsed` of the owning client (plan 70, 8c1 part 11, decision A 2026-12-12): the persistent smart cursor
+/// toggle, per tick. A reading, not a request: read with [`PlayerInput::smart_cursor_is_used`]. Bit 7 was free.
+pub const REQ_SMART_CURSOR_IS_USED: u32 = 1 << 7;
 /// `WiresUI.Settings.ToolMode` (`MultiToolMode` flags, 5 bits) as a value in `requests` bits 8 to 12 (plan 70, 8c1 part 9,
 /// decision 2026-12-12). Not a request: the bits are a value field, read with [`PlayerInput::tool_mode`].
 pub const REQ_TOOL_MODE_SHIFT: u32 = 8;
@@ -152,6 +155,11 @@ impl PlayerInput {
     /// `PlayerInput.UsingGamepad` of the owning client (the smart cursor's gamepad branches, `Step_Pickaxe_MineSolids`).
     pub fn using_gamepad(&self) -> bool {
         self.requests & REQ_USING_GAMEPAD != 0
+    }
+
+    /// `Main.SmartCursorIsUsed` of the owning client (the smart cursor toggle), from [`REQ_SMART_CURSOR_IS_USED`].
+    pub fn smart_cursor_is_used(&self) -> bool {
+        self.requests & REQ_SMART_CURSOR_IS_USED != 0
     }
 
     /// `WiresUI.Settings.ToolMode` (the `MultiToolMode` flags) of the owning client, from [`REQ_TOOL_MODE_MASK`].
@@ -274,6 +282,15 @@ mod tests {
             let i = PlayerInput { requests: mode << REQ_TOOL_MODE_SHIFT | REQ_USING_GAMEPAD, ..PlayerInput::default() };
             assert!(i.using_gamepad());
             assert_eq!(i.tool_mode(), mode as i32, "the gamepad bit does not disturb the tool mode");
+        }
+        // SmartCursorIsUsed: requests bit 7, free of everything above (decision A, 2026-12-12).
+        assert!(!PlayerInput::default().smart_cursor_is_used());
+        assert!(PlayerInput { requests: REQ_SMART_CURSOR_IS_USED, ..PlayerInput::default() }.smart_cursor_is_used());
+        assert_eq!(REQ_SMART_CURSOR_IS_USED & (REQ_USING_GAMEPAD | REQ_TOOL_MODE_MASK | REQ_QUICK_BUFF | REQ_LOADOUT_1 | REQ_LOADOUT_2 | REQ_LOADOUT_3 | REQ_NEXT_LOADOUT | REQ_PREVIOUS_LOADOUT), 0);
+        for mode in 0..32u32 {
+            let i = PlayerInput { requests: mode << REQ_TOOL_MODE_SHIFT | REQ_SMART_CURSOR_IS_USED | REQ_USING_GAMEPAD, ..PlayerInput::default() };
+            assert!(i.smart_cursor_is_used() && i.using_gamepad());
+            assert_eq!(i.tool_mode(), mode as i32, "the smart cursor bit does not disturb the tool mode");
         }
     }
 
