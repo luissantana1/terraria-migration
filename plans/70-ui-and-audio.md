@@ -448,6 +448,44 @@ Read but NOT in this bump (not approved; each is a named gap, not added; a furth
 - Sources: the host packs the player fields in `PlayerSnapOf` and the world fields in `PublishSnapshot` (SimHost.cs); the sweep
   compares every new field with the managed statics each tick.
 
+### Decision of 2026-12-12 ('8c2c', user answer: ONE bump to v43, the server-owned list): snapshot v43 (decision 26)
+
+- **Decision 26: snapshot v43, ONE bump, for these fields only.** Approved by the user 2026-12-12 as the 8c2c list (weather and clouds,
+  lastCreatureHit and kill count, the NPC fields of the critter guide and third eye, the fishing conditions, the ore finder, the wire
+  and builder toggles, the extra-accessory inputs). Nothing else may be added; anything else is a stop named in the '8c2c' section.
+  - `WorldSnap` (after `rock_layer`): `max_raining` (f32, `Main.maxRaining`), `num_clouds` (i32, `Main.numClouds`), `sandstorm` (u8,
+    `Sandstorm.Happening`), `storm` (u8, `Main.IsItStorming`, i.e. `_shouldUseStormMusic`), `best_ore_type` (i32,
+    `PlayerSceneMetrics.BestOreType`), `best_ore_x`, `best_ore_y` (i32, `PlayerSceneMetrics.BestOrePosition`).
+  - Event bit 37 (`SNAP_EVENT_MASTER_MODE`, `Main.masterMode`): the settings button's `IsItemSlotUnlockedAndUsable` reads it. Not a layout change.
+  - `PlayerSnap` (after `chest`): `last_creature_hit` (i32, `lastCreatureHit`, -1 when none), `last_creature_kill_count` (i32,
+    `BannerSystem.GetKillCount(lastCreatureHit)` when `lastCreatureHit > 0`, else 0: the only kill count the draw reads),
+    `fish_bait_type` and `fish_final_level` (i32: `GetFishingConditions()`'s `BaitItemType` and `FinalFishingLevel`; the
+    fish finder's text reads only these two), `info_acc_mech_show_wires`, `auto_paint`, `auto_actuator`, `unlocked_biome_torches`
+    (u8, the four `Player` bools of the builder toggles), `extra_accessory` (u8, `Player.extraAccessory`, read by
+    `IsItemSlotUnlockedAndUsable` for slots 8 and 18).
+  - `EntitySnap` NPC rows (after `given_name`): `rarity` (i32, `NPC.rarity`), `npc_damage` (i32, `NPC.damage`; the field
+    `damage` stays the projectile's), `npc_flags` (u8: bit 0 `friendly`, bit 1 `dontCountMe`). `lifeMax` is already `life_max`
+    (version 9), so it is not added.
+  - **Not added, already in the snapshot (grep first):** `windSpeedCurrent` (= `wind_speed`, which the host packs from
+    `Main.windSpeedCurrent`); `dye[8..9]` and `armor[18..19]` (`dye`, `armor`); the bobber flag (`SNAP_STATUS_PROJ_BOBBER`) and the
+    projectile `owner`; `cloudBGActive` and `cloudAlpha`; `raining`; `Main.expertMode` (event bit 0); `NPC.lifeMax`; the NPC's
+    `GivenName` (`given_name`).
+  - **Client-kept (designed here, not sent; the decision 24 pattern):** the critter guide's and the third eye's counters and numbers
+    (`accCritterGuideCounter`, `accCritterGuideNumber`, `accThirdEyeCounter`, `accThirdEyeNumber`): vanilla writes them in
+    `DrawInfoAccs` (a 15-tick rescan), so the client keeps them, starting at vanilla's start values (0). The v42 snapshot fields of the
+    same names are read only as the sim's copy and are not used by the client's draw.
+  - **Client constant:** `Main.gameMenu` (read by `IsItemSlotUnlockedAndUsable` when the slot's gate is closed) is false in the game; the
+    in-world layers run in the game only.
+- **STOPS, named, nothing added (for the user):**
+  - Stopwatch speed (`DrawInfoAccs`, Main.cs 48138-48200): `instantMovementAccumulatedThisFrame` (the rope movement, Player.cs 26398 and
+    26402) and the flags `merman`, `ignoreWater`, `shimmerWet`, `trident`, `isPerformingJump_DownDash`, `SlimeDontHyperJump`,
+    `mount.IsConsideredASlimeMount` are not in the snapshot and are not on the list. The stopwatch's client part needs them.
+  - DPS meter (`getDPS`, Player.cs 55026; `checkDPSTime`, 55017): the damage history `dpsDamage` is added on a hit (Player.cs 55003-55013)
+    and the timer is wall-clock (`DateTime.Now`). The client cannot compute it without a damage feed for the local player's hits. Not on the
+    list; the user decides whether the hit damage goes in the feed.
+- Sources (to be written in part 1): `SimHost.cs` `NativeWorldSnap`, `NativePlayerSnap`, `NativeEntitySnap`, `PublishSnapshot`,
+  `PlayerSnapOf`, `NpcRow`, `EventFlags`; `SimSnapshotSweep.cs` (a v43 check per group against the managed statics); `snapshot.rs`.
+
 ## 8a status (final, 2026-12-10)
 
 Stop 8a, the first stop of plan 70. All four parts have a tool and a check. The HUD is recorded; the inventory, chest and
