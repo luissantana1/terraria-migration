@@ -2151,3 +2151,14 @@ Owed to the user before (a) can go on: decide the channel that carries the local
 - Decide the input channel for the client-kept bits into the player module (see (a)). Until then the sim-owned switch, the host apply step and the retirement of `SVC_SMART_CURSOR` (parts (a) to (c)) stay blocked; the moon and cloud values already arrive per tick in `PlayerWorldInput` (no reader yet).
 - Battery: make the chest states reach `CanDestroyChest` and make the cloud, moon and gamepad states show (letter g's gaps above); a new letter, never overwriting `g`.
 - Snapshot stays v40 (no bump, no new field); input stays 42 bytes; no ABI change in this part.
+
+## 8c1 part 14 (2026-12-12): the smart cursor switch-over is PAUSED; 8c2 is next
+
+The user decided (2026-12-12, "Pause it, go to 8c2"): the sim does not take over the smart cursor fill now.
+
+- **Active path:** `SVC_SMART_CURSOR` (host case 201011) fills the v39 snapshot fields. Nothing about it changed.
+- **Ported and kept as it is:** the Rust lookup (`rust/crates/terraria_rs/src/player/smart_cursor.rs`, C-L1..C-L5), the battery letter g (3,692 states, two vanilla runs cmp-equal, the port equal on every line), the input bits (light_bits 5-7, controls 31, requests 6-13), moon phase and cloud alpha in the reserved `PlayerWorldInput` slots, the chest query (201012), `SmartInteractLookup` (201013), the pick per call (201011 mode 1), `RepackForLookup`, the held-item and peer builders.
+- **Missing:** the input channel. The sim keeps `PlayerInput` in `TickInput.players` but the player module only receives `PlayerWorldInput`, `PlayerFacts` and `PlayerCommand`, so the client-kept bits (smart cursor and the 7g6 darkness bits) cannot reach the lookup. The previous tick's smart cursor state would be the sim's own state.
+- **Battery gaps (letter g):** the 54 chest states (21/467/88) equal vanilla but the chest query is never asked, so they do not test it; most of the new states (gamepad 96, moon/cloud 384, netMode 1 peers 24, tool 16/32) are show=0 and pin the no-show path only. Fix with a new letter, never overwriting g.
+- **Open item (plan 63 Host table, step 10b):** switch the sim to own the smart cursor fill when the input path into the player module is reworked.
+- **Next:** 8c2 (bars and HUD) on the user's go.
