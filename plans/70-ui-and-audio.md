@@ -2279,3 +2279,69 @@ Commits (local, not pushed): `14a7d2b` (the blocked status section). This gate s
 - The first thing to answer: the snapshot bump (v41) for `statLifeMax`, `ghost`, the buff slots, `breath`/`breathMax`/`lavaTime`/`lavaMax`/`lavaWet`, and the honey/vampire/mount checks. Until then the resource layer (26) and the breath and buffs stay hooks.
 - Golf (`DrawInterface_Resources_GolfPower`, layer 9's marks) remains a hook owned by 8c2.
 - 8c2b (hotbar, settings button, control hints, DrawInfoAccs, DrawBuilderAccToggles) is not started.
+
+## 8c2a part 2 (2026-12-12): the resource bars, PARTLY (draws equal vanilla on the probe fixture; the hooks named below)
+
+Code: `rust/crates/trs_ui/src/inworld.rs` (section "The resource bars", appended after the in-world layers): `resource_set_draw`
+(Classic, FancyClassic with and without text, HorizontalBars with text style 0, 1, 2), `breath_bubbles`, `buffs`, `localized_duration`
+(`Lang.LocalizedDuration`, abbreviated, not showAll), the inputs `BarPlayer`, `BarsUi`, `BarLabels`, the `buff_flags` and
+`handler_text` closures, and `BuffsOut` (hover slot, mouse-interface write, remove request). Probe: `csharp/spike/headless/DrawRecordProbe.cs`
+`ProbeBarsFixture` with UI_STATE barsclassic, barsfancy, barsfancytext, barshorizontal, barshorizontaltext, barshorizontalfull, breath, lava, buffs.
+Test: `rust/crates/trs_ui/tests/bars.rs` (a new file; the brief named inworld.rs, which holds the 8c1 cases) with the data
+`rust/crates/trs_ui/tests/data/bars_<state>_{25_ResourceBars,Resources_Breath,Resources_Buffs}.txt` (27 vanilla sections, from
+`tools/ui-inworld-check.py <rec.jsonl> <section>`; the checker takes section names as arguments, so the bars sections need no change to it).
+Commits: e4903ac (decisions), 9dcaf7b (snapshot v41), b3fc024 (bars port, probe, test, data).
+
+### Checks (line by line, per call; the UI record keeps one `X` line per text call, the port's `G` glyph lines are left to text_draw)
+
+- Vanilla pairs, each state run twice (`tools/ui-inworld-run.sh a|b <state>`, `reports/tmp-8/ui-<state>-{a,b}`): rec.jsonl and rec.jsonl.batch cmp-equal for all nine states.
+- `tests/bars.rs` (TRS_REQUIRE_GPU=1, install present): one test, nine states, three sections each: `ok. 1 passed; 0 failed`.
+  Every bars, breath and buff line equal to vanilla in order, position, size, colour, origin, scale, sampler and batch.
+- Empty vanilla sections (no breath at full breath, the classic set's buffs) are checked as "header only".
+
+### Calls drawn (the fixture)
+
+- barsclassic: 35 lines (life text, 10 hearts with the 2 pools, mana text, 10 stars).
+- barsfancy: 62; barsfancytext: 64; barshorizontal: 66; barshorizontaltext: 68; barshorizontalfull: 70.
+- breath (breath 60/200): 12 bubble draws; lava (lava 250/600, wet): 12 flame draws; buffs: 4 icons with texts "3 m", "2 m", "10 s", none for 28 (buffNoTimeDisplay, Main.cs 9223).
+
+### 8a regression (`tools/ui-inworld-run.sh r3 <state>` vs `reports/tmp-8/ui-<state>-r2`)
+
+hud, chat, npcchat, inventory, chest, crafting: all six cmp-equal to r2 (81, 92, 88, 240, 240, 240 lines). No change in the record; r2 kept.
+
+### Gates (final tree: HEAD `b3fc024` plus this section)
+
+Logs under `reports/tmp-8/8c2a2-*`. Verbatim lines:
+- cargo tests (`TRS_REQUIRE_GPU=1 TRS_SHADER_ASM=... TRS_TILE_ASM=... TRS_LANG_PROBE=... TRS_LANG_DATA=... cargo test --release -q --no-fail-fast --workspace`, log `reports/tmp-8/8c2a2-cargo-test.log`): 45 `test result` lines, summed `passed=2127 failed=0`, exit 0.
+- `cargo build --release -p terraria_rs`: exit 0. `tools/build-server.sh`: exit 0. `tools/build-host.sh`: exit 0.
+- `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- oracle (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8/8c2a2-oracle 600`, log `reports/run-server-589114.log`):
+  `[SIM] layout ok: ... player=1858/1858 version=41`; `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0`.
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh 8c2a2-npc`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh 8c2a2-proj`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- player drawset (`cargo run --release -q -p trs_present --example player_drawset_check`): `states 1388, pass 1388, fail 0` and `states 1652, pass 1652, fail 0`.
+- BG: `draw PASS 360 / 360 in scope`; port (`bg_sweep_check --port reports/tmp-7c/probe-bg/port-draw-p21.json`): `port states 600 PASS 600 FAIL 0`.
+- world snapshot (flag off, `world_snapshot ... 2145,274 960x540 1 12:00`): `cmp` EQUAL with `reports/tmp-7c/ws/base.png`.
+- Not run: the window, on-screen and play tests (`tools/run-playtest.sh` is not run, per the brief).
+
+### Named, not ported (hooks and gaps; each stated in the module comment of inworld.rs)
+
+(a) Buff text handlers (`BuffID.Sets.BuffTextHandlers`, about 50 entries): they read `ownedProjectileCounts` for projectile types the
+snapshot does not carry (only 722 and 970 are). The port takes the handler text as the `handler_text` input; the fixture uses no handler.
+Handler buffs are BLOCKED on the snapshot (a field list is needed: the owned counts per type), not on the UI.
+(b) Click-to-remove (`TryRemovingBuff`: DelBuff, mount dismount, hideMisc, sound) mutates sim state: `BuffsOut::remove_request`
+is the request; the sim command is missing (player module).
+(c) Hover texts (the buff tooltip, `MouseTextHackZoom`, `CommonResourceBarMethods` mouse-over writing `Main.mouseText`
+and `cursorItemIconEnabled`, `TryToHover`): 8e1 (layers 42 and 35). The fixture's mouse (300, 200) is over no icon or bar, so the hover
+branches (alpha +0.1, `mouse_interface` write, `_hoverLife`/`_hoverMana`) are compiled but NOT checked by the fixture.
+(d) `Main.mouseInterface`: the write is `BuffsOut::mouse_interface`; the setter is the client's (8e1).
+(e) `ClearBuffs` (`buffString`, `bannerMouseOver`, `recStart`): client state, 8e1.
+(f) Golf (`DrawInterface_Resources_GolfPower`): a hook, not ported.
+(g) `GameViewMatrix.ZoomMatrix`: its definition is not in pristine; the port takes `zoom` as a uniform scale; the fixture is at zoom 1 (identity assumed).
+(h) Lang labels (`Lang.inter[0]` "Life:", `Lang.inter[2]` "Mana", `Misc.Short*`) and the buff flags (`vanityPet`, `lightPet`, `buffNoTimeDisplay`) are inputs: `trs_ui` does not depend on `terraria_rs` or `trs_lang`.
+(i) Single-heart fancy panel (`Heart_Single_Fancy`), single-star (`Star_Single`), honey fill (`HP_Fill_Honey`, `Heart_Fill_B`) branches: written from pristine, not reached by the fixture (life 317, mana 130 with 10 stars), so unchecked by the vanilla pairs.
+(j) The client-kept `buffAlpha` (decision 22) is an input (`&mut [f32; 44]`), zero on the first frame as vanilla.
+
+### Handoff (to 8c2b; 8c2a part 2 PARTLY, 8c2b NOT started)
+
+The bars draw equals vanilla on the nine fixture states. Open before 8e1 or the full UI: (a) handler buffs (needs the owned-projectile counts in the snapshot: a field list for the user to approve, since it is a snapshot change); (b) the remove command in the player module; (c)-(e) with 8e1; (f) golf with its own part; (g) the zoom matrix definition. Set selection and cycling and settings are 8c2b, not here.
