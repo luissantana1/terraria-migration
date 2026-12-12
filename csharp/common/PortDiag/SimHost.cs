@@ -263,6 +263,17 @@ internal static unsafe class SimHost
 		public int Team;
 		public byte NameLen;
 		public fixed ushort Name[20];
+		// Version 41 (plan 70 8c2a, approved 2026-12-12): Player.statLifeMax (the base), Player.ghost, the 44 buff slots
+		// (buffType, buffTime), breath, breathMax, lavaTime, lavaMax, Entity.lavaWet and honeyWet, and mount.BuffType when the
+		// mount is active (else -1; the buff removal reads it only then).
+		public int StatLifeMaxBase;
+		public byte Ghost;
+		public fixed int BuffType[44];
+		public fixed int BuffTime[44];
+		public int Breath, BreathMax;
+		public int LavaTime, LavaMax;
+		public byte LavaWet, HoneyWet;
+		public int MountBuff;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -295,6 +306,8 @@ internal static unsafe class SimHost
 		public int SmartCursorX, SmartCursorY;
 		public byte LockedDirectionSet;
 		public sbyte LockedDirectionX, LockedDirectionY;
+		// Snapshot version 41 (plan 70 8c2a, approved 2026-12-12): Main.vampireSeed, a world flag (1 or 0).
+		public byte VampireSeed;
 	}
 
 	// Snapshot version 4 (plan 69, 7c part 3): the trail side table. A row per NPC of the types in NpcTrailReaders.Types; its
@@ -337,7 +350,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 40;
+	internal const uint SnapVersion = 41;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -496,6 +509,8 @@ internal static unsafe class SimHost
 			SmartCursorShowing = (byte)(Main.SmartCursorShowing ? 1 : 0),
 			SmartCursorX = Main.SmartCursorX,
 			SmartCursorY = Main.SmartCursorY,
+			// Version 41 (plan 70 8c2a): Main.vampireSeed, a world flag (TryGetBuffTime reads it).
+			VampireSeed = (byte)(Main.vampireSeed ? 1 : 0),
 		};
 		SmartCursorDirectionOf(out world.LockedDirectionSet, out world.LockedDirectionX, out world.LockedDirectionY);
 		trs_sim_snapshot_world(&world);
@@ -638,6 +653,15 @@ internal static unsafe class SimHost
 			Team = p.team,
 		};
 		PackUtf16(p.name, 20, out r.NameLen, r.Name);
+		// Version 41 (plan 70 8c2a, approved 2026-12-12): the resource bar inputs (see NativePlayerSnap).
+		r.StatLifeMaxBase = p.statLifeMax;
+		r.Ghost = (byte)(p.ghost ? 1 : 0);
+		for (int k = 0; k < Player.maxBuffs; k++) { r.BuffType[k] = p.buffType[k]; r.BuffTime[k] = p.buffTime[k]; }
+		r.Breath = p.breath; r.BreathMax = p.breathMax;
+		r.LavaTime = p.lavaTime; r.LavaMax = p.lavaMax;
+		r.LavaWet = (byte)(p.lavaWet ? 1 : 0);
+		r.HoneyWet = (byte)(p.honeyWet ? 1 : 0);
+		r.MountBuff = p.mount.Active ? p.mount.BuffType : -1;
 		Vector2 arm = p.GetArmPosition();
 		r.ArmX = arm.X; r.ArmY = arm.Y;
 		p.sleeping.GetSleepingOffsetInfo(p, out Vector2 sleep);

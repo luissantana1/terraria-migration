@@ -48,6 +48,8 @@ internal static unsafe class SimSnapshotSweep
 			SimHost.SmartCursorDirectionOf(out byte dirSet, out sbyte dirX, out sbyte dirY);
 			if (world.SmartCursorShowing != (Main.SmartCursorShowing ? 1 : 0) || world.SmartCursorX != Main.SmartCursorX || world.SmartCursorY != Main.SmartCursorY
 				|| world.LockedDirectionSet != dirSet || world.LockedDirectionX != dirX || world.LockedDirectionY != dirY) Miss("smart cursor at tick " + SimHost.Tick);
+			// Version 41: Main.vampireSeed (a world flag), against the managed static.
+			if (world.VampireSeed != (Main.vampireSeed ? 1 : 0)) Miss("vampire seed at tick " + SimHost.Tick);
 		}
 		// Version 7: the event flags and the cloud values (bit for bit).
 		if (world.EventFlags != SimHost.EventFlags() || BitConverter.SingleToInt32Bits(world.CloudBGActive) != BitConverter.SingleToInt32Bits(Main.cloudBGActive) || BitConverter.SingleToInt32Bits(world.CloudAlpha) != BitConverter.SingleToInt32Bits(Main.cloudAlpha)) Miss("event flags or clouds at tick " + SimHost.Tick);
@@ -119,6 +121,7 @@ internal static unsafe class SimSnapshotSweep
 			byte* pa = (byte*)&got, pb = (byte*)&want;
 			for (int b = 0; b < sizeof(SimHost.NativePlayerSnap); b++) if (pa[b] != pb[b]) { Miss("player slot " + i + " byte " + b + " at tick " + SimHost.Tick); break; }
 			CheckV40Player(got, i);
+			CheckV41Player(got, i);
 		}
 		if (at != count) Miss("player rows " + count + " expected " + at + " at tick " + SimHost.Tick);
 	}
@@ -171,6 +174,18 @@ internal static unsafe class SimSnapshotSweep
 		byte* pa = (byte*)&a, pb = (byte*)&b;
 		for (int i = 0; i < sizeof(SimHost.NativeTrailPoint); i++) if (pa[i] != pb[i]) return false;
 		return true;
+	}
+
+	// Version 41 (plan 70 8c2a): a player's resource bar inputs (statLifeMax, ghost, the 44 buff slots, breath, lava, honeyWet,
+	// mount.BuffType when active else -1), against the managed player after the tick (not through the packer).
+	private static unsafe void CheckV41Player(SimHost.NativePlayerSnap g, int slot)
+	{
+		Player p = Main.player[slot];
+		bool ok = g.StatLifeMaxBase == p.statLifeMax && g.Ghost == (p.ghost ? 1 : 0) && g.Breath == p.breath && g.BreathMax == p.breathMax
+			&& g.LavaTime == p.lavaTime && g.LavaMax == p.lavaMax && g.LavaWet == (p.lavaWet ? 1 : 0) && g.HoneyWet == (p.honeyWet ? 1 : 0)
+			&& g.MountBuff == (p.mount.Active ? p.mount.BuffType : -1);
+		for (int k = 0; ok && k < Player.maxBuffs; k++) ok = g.BuffType[k] == p.buffType[k] && g.BuffTime[k] == p.buffTime[k];
+		if (!ok) Miss("player version 41 fields slot " + slot + " at tick " + SimHost.Tick);
 	}
 
 	// Version 40 (plan 70 8c1 part 4): an NPC's ShowLife, nameOver, netOffset, realLife, shimmerTransparency, homeless,
