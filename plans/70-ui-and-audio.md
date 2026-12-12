@@ -302,6 +302,9 @@ user answers.
 13. **AnisotropicClamp in the sprite layer** (8b3a, decided 2026-12-11, 'Copy vanilla'): added. `SpriteSampler::Anisotropic` is
     vanilla's `SamplerState.AnisotropicClamp` (the overflow-hidden `Begin` of `UIElement.Draw`), with `MaxAnisotropy` 4 (FNA, read from
     the vanilla probe). A device without `samplerAnisotropy` filters linearly. [Decided; see 8b3a status.]
+14. **Glyph-25 blink clock** (8b4, decided 2026-12-11, 'Yes, shared timer'): the glyph-25 animation (`TextInput.glyph_time`, vanilla's
+    `Main.GlobalTimeWrappedHourly`) is driven by the client's existing global timer, the same one the sky and shaders use. No new
+    clock. The port keeps it an input of the draw; the client passes that timer in when the UI is wired to the client. [Decided.]
 
 ## 8a status (final, 2026-12-10)
 
@@ -782,7 +785,7 @@ text as UTF-16 `units`. Run folders: `reports/tmp-8/s9-*` (`run-s9.sh`, new lett
 
 - **Glyph 25 clock (`Main.GlobalTimeWrappedHourly`)**: frame 17 if `t % 0.6 < 0.3`, else 18. It is an INPUT of the draw
   (`TextInput.glyph_time`); the probe and the tests pin it (0.1 for the widgets; 0.1 to 1.35 in `text_draw`). Where the port gets the
-  real clock is **not decided** (client-kept clock: user's decision).
+  real clock is **decided 2026-12-11 ('Yes, shared timer')**: the client's existing global timer (the one the sky and shaders use); see Decisions, item 14.
 - Pulse `Main.mouseTextColor`: decided 2026-12-08 as an input (`TextInput.pulse`), pinned 0.
 - Mouse position (hover of item snippets): input `TextInput.mouse`.
 - Tenth-anniversary world flag for `UIHeader` colour: a caller-set flag (`Header.hot_pink`), unchecked.
@@ -825,6 +828,5 @@ flag-off world snapshot (The_Dope_Base, 2145,274 960x540 1 12:00): cmp: identica
 ### Handoff (to 8b5)
 
 8b5 (Localisation) is next: `LocalizedText` values for `UIIconTextButton` and `UIText` titles, `UISearchBar` and `UIWrappedSearchBar`
-(with 8g4b IME), item names for `[i:]` tags (`AffixName`), achievement tags. The user decides the source of the glyph-25 clock
-before the port draws glyph tags for real. 8b5 is not started.
+(with 8g4b IME), item names for `[i:]` tags (`AffixName`), achievement tags. The glyph-25 clock is decided (the client's shared global timer, Decisions item 14). 8b5 is not started.
 
