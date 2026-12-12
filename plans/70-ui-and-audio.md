@@ -2620,3 +2620,182 @@ Verbatim lines:
 - The user decides: the stopwatch's movement and water flags (a snapshot or sim list), and the local player's hit damage for the DPS meter (a feed). Until then
   those two lines stay BLOCKED, and the stopwatch and DPS lines of the info accessories are not drawn from the snapshot.
 - 8d owns the inventory, the hotbar draw and its slots (none of them are in the snapshot, Decision 25).
+
+## 8d1 plan (2026-12-12): slot draw, hotbar, inventory panel, hover; snapshot v44 PROPOSED (not approved, not bumped)
+
+Planning stop: no code, no snapshot bump, no gates run. HEAD `1d4654d`, snapshot v43. Everything below is what vanilla reads
+(pristine line numbers) and what the sim and snapshot have today (grep on `snapshot.rs`, `player/record.rs`, `item_record.rs`,
+`SimHost.cs`).
+
+### Scope cut (ItemSlot.cs, 4,688 lines)
+
+- 8d1 (draw and hover): `ItemSlot.Draw` (2083-2783), the loadout colours (2784-2853), `DrawItemIcon` (2854-2963),
+  `DrawItem_GetColorAndScale` (2972-2988), `GetItemLight` (3768-3830), `ShouldHighlightSlotForMouseItem` (1274-1335),
+  `GetDimSlotForMouseItem` (1336-1398), the equip checks `CanEquipInArmorSlot` (1399-1458), `CanEquipBothAccessories` (3476),
+  `HasIncompatibleAccessory` (3499), `CanEquipAccessoryInSlot` (3556), `OverrideHover` (571-600), `MouseHover` (3176-3268).
+- Hover text ends at `Main.hoverItemName` (3190) and the clone `Main.HoverItem = item.Clone()` (3195). The tooltip lines that read the
+  clone are 8e1 (`ItemTooltip`, plan 70 8e1 row). `Main.HoverItem` needs every Item field, so 8e1 is where the full record is needed.
+- 8d2 (clicks, not 8d1): `Handle`'s `LeftClick` (886-1226), `RightClick` (1614-1694), `PickupItemIntoMouse` (1695), `GetAlternateClickAction` (601-701), `OverrideLeftClick` (702-844).
+- 8d3 (coins, not 8d1): `CoinSlot.UpdateDrawState` (CoinSlot.cs 310; a per-slot animation keyed by type and stack, client-kept),
+  `CoinSlot.DrawItemCoin`, `DrawSavings`. The coin draw path (`IsACoin`, ItemSlot.cs 2500-2532) is excluded from 8d1 fixtures.
+
+### Who calls the slot draw (the contexts 8d1 needs)
+
+| Caller (pristine) | Layer (vanilla table index) | Contexts | Slots |
+|---|---|---|---|
+| `GUIHotbarDrawInner` (Main.cs 44500-44566): 44552 and 44564 | Hotbar (31) | 13 (slots 0-9), 36 (the selected item, when `HasActiveOverride` or `selectedItem >= 10`) | `inventory[0..9]`, `inventory[selectedItem]` |
+| `DrawInventory` grid (Main.cs 41905-41926) | Inventory (27) | 0 | `inventory[0..49]` |
+| `DrawInventory` ammo / coin rows (42652-42672) | Inventory (27) | 2 (ammo, 54-57); 1 is coins (`inventory[50..53]`, 8d3) | |
+| `DrawTrashItemSlot` (Main.cs 43266-43268) | Inventory (27) | 6 | `trashItem` |
+| EquipPage 1 (Main.cs 42257-42411) | Inventory (27) | 8 (armour 0-2), 10 (vanity 10-12), 9 (accessories 3-9), 11 (vanity accs), 12 (dye) | `armor[0..19]`, `dye[0..9]` |
+| EquipPage 2 (Main.cs 42059-42177) | Inventory (27) | 16, 17, 18, 19, 20, 33 | `miscEquips[0..4]`, `miscDyes[0..4]` |
+| `DrawHotbarLockIcon` (Main.cs 41933 call, def 43381-43412) | Inventory (27) | none (icon) | `hbLocked` |
+| Mouse item (Main.cs 46128) | Mouse Item (39) | 21 | 8e1 |
+
+Contexts 3, 4, 32 (chests) are 8d5; 15 (shop) 8d5; 5, 7, 22, 35, 42, 43 (reforge, guide, crafting) 8d6; 23-27 (dresser and
+clothes windows) 8e3 (the same draw code, so they come free with 8d1b2 once fixtures exist).
+
+### Item fields read by the draw path (every field, the read site, and the v44 row)
+
+Read site is `UI/ItemSlot.cs` unless marked. "Row" means the proposed v44 item row (section "Proposed v44" below).
+
+| Item field | Type | Bytes in row | Vanilla read (file:line) | Used for | In v43 snapshot |
+|---|---|---|---|---|---|
+| `type` | int | 4 | 2138, 2145, 2484, 2500, 2858 (DrawItemIcon) | every slot: the icon, the background tests | armor, dye, misc: yes (types only); inventory, trash: no |
+| `stack` | int | 4 | 2145, 2484, 2689, 2699 | stack text, empty tests | no |
+| `prefix` | byte | 1 | Lang `AffixName` (Main.cs 44509, 44539) | hotbar name text and hover name | no |
+| `favorited` | flag | (flags) | 2130, 2315, 2383, 2469 | background 10 and 17, loadout share | no |
+| `newAndShiny` | flag | (flags) | 2138 (`Item` field, Item.cs 319) | background 15 | no |
+| `expert` | flag | (flags) | Main.cs 44547 (hotbar hover sets `rare = -12`) | 8e1 name colour, hover write | no |
+| `expertOnly` | flag | (flags) | 2728 | expert overlay, contexts 10 and 18 | no |
+| `potion` | flag | (flags) | 2710 | potion cooldown overlay (context 13) | no |
+| `accessory` | flag | (flags) | 1325, 1385 (mouse item only), 3476-3560 (equip checks) | highlight of the carried item | no |
+| `vanity` | flag | (flags) | 1287 (mouse item) | highlight of the carried item | no |
+| `rare` | int | 4 | Main.cs 44544 (hotbar hover write) | 8e1 text colour | no |
+| `alpha` | int | 4 | 2918 (DrawItemIcon), 2713-2725 (GetAlpha), Item.cs 49181 | item alpha | no |
+| `glowMask` | short | 2 | 2898, 2936, 2939 | glow layer | no |
+| `shoot` | int | 4 | 2906, 2937 (phase colours 5670/5671), 1305, 1365 (mouse item) | phase glow, hook highlight | no |
+| `dye` | byte | 1 | 1297, 1302, 1357, 1362 (mouse item only) | highlight of the carried item | no |
+| `color` (RGBA, Item.cs 191) | Color | 4 | 2889, 2896 (`Item.GetColor`, Item.cs 49355) | dye tint | no (not in `ItemRecord`: a struct, the host packs it from `Item.color`) |
+| `healMana` | int | 4 | 2716, 2719 | mana potion cooldown overlay | no |
+| `buffType` | int | 4 | 1314-1320, 1374-1380 (mouse item only) | highlight of the carried item | no |
+| `mountType` | int | 4 | 1305-1317, 1365-1377 (mouse item only) | highlight of the carried item | no |
+| `headSlot`, `bodySlot`, `legSlot` | int | 12 | 1291, 1294, 1351, 1354, 1399-1458 | armour equip checks | no |
+| `wingSlot` | sbyte | 1 | 3482 (`CanEquipBothAccessories`) | accessory equip check | no |
+| `hotbarCount` (derived, not an Item field) | int | 4 | 2605-2687 (context 13 count rule): ammo, bait, tileWand, DD2 summons, `TryGetFlexibleWandAvailableUsageCount` (Player.cs 41961), `FindPaintOrCoating` (Player.cs 42334). Computed by the host from managed inventory and sent as a value; `-1` for none | the count text on hotbar slots | no |
+| `useAmmo`, `ammo`, `fishingPole`, `bait`, `tileWand`, `DD2Summon`, `paint`, `paintCoating` | | 0 | read only by the count rule (2605-2687) and `FindPaintOrCoating`: the host reads its own managed items | not shipped | no |
+| `IsAir` (derived from `type`, `stack`) | | 0 | Item.cs 386 | every test | derived |
+| `Name` (string) | | 0 | derived from `type` through `trs_lang` (`item_name`, `affix_name`, names.rs 215, 288): 3190, 44509 | hotbar and hover text | no |
+| `scale` | | 0 | not read by the draw: `DrawItem_GetColorAndScale` uses `type` only (2972-2987) | none | no |
+| `IsACoin` (derived from `type`) | | 0 | 2500, 2532 | coin path, 8d3 | derived |
+
+### Player and world state read by the draw
+
+| Field | Type | Bytes (v44) | Vanilla read (file:line) | In v43 snapshot | Owner |
+|---|---|---|---|---|---|
+| `selectedItem` (`selectedItemState.Selected`) | int | in v42 | 2101, 2769 (Player.cs 423, 1445) | yes (`selected_item`) | sim |
+| `selectedItemState.Hotbar` | int | 4 | 2212 (Player.cs 425) | no | sim (add) |
+| `selectedItemState.HasActiveOverride` (`overridden >= 0`) | bool | 1 | 2101, Main.cs 44517 (Player.cs 427) | no | sim (add) |
+| `hbLocked` | bool | in v42 | Main.cs 44531, 43390-43409 (Player.cs 1419) | yes | sim |
+| `potionDelay` | int | 4 | 2713 (Player.cs 1633) | no (in sim record) | sim (add) |
+| `potionDelayTime` | int | 4 | 2713 (Player.cs 2869) | no (in sim record) | sim (add) |
+| `manaPotionDelay` | int | 4 | 2719 (Player.cs 1635) | no (in sim record) | sim (add) |
+| `CurrentLoadoutIndex` | int | 4 | 2377, 2471, 2787 (Player.cs 3191) | no (in sim record) | sim (add) |
+| `AnyoneToSpectate()` | bool | 1 | 2866 (DrawItemIcon, item 5644 only) | no | host computes |
+| `miscCounter` | int | in v11 | 2916, 2923 | yes | sim |
+| `ownedProjectileCounts[1098]`, `[1123]` | int | 8 (extend the owned array) | 2955 (Player.cs 2975) | no (only 722, 970) | host computes |
+| `expertMode`, `masterMode` | bool | events | 2728 | yes (event bits 0, 37) | sim |
+| `armor[0..19]`, `dye[0..9]`, `miscEquips[0..4]`, `miscDyes[0..4]` | Item[] | the row | 42063-42411, 2339-2360 (Player.cs 1471-1477) | types only | sim |
+| `inventory[0..58]` | Item[59] | the row | 41905-41926, 44509-44552, 2605-2687 (Player.cs 1559) | no | sim |
+| `trashItem` | Item | the row | 43266 (Player.cs 1479) | no | sim |
+| `inventoryChestStack[59]` | bool[59] | 59 (decision E) | write at Main.cs 41921-41922 (Player.cs 1561) | no | open |
+| `hideVisibleAccessory[10]` | bool[10] | 10 (decision D) | 42315, 42326 (Player.cs 1691; the sim has it as a call fact, `player.rs` 1772) | no | open |
+| `Loadouts[0..2].Armor`, `.Dye` | Item[] | 90 rows (decision C) | `GetEffectiveArmor`, `GetEffectiveDye` (Player.cs 5678-5760) | no | open |
+| `Main.mouseItem` (carried item) | Item | client copy (decision F) | 2335, 2360 (Main.cs 1782) | no | client |
+| `Main.HoverItem` (clone) | Item | 8e1 | 3195 | no | 8e1 |
+| `mouseInterface`, `cursorItemIconEnabled`, `changeItem` | writes | hooks | Main.cs 44533-44537, 41907 | n/a | 8e1 and the existing `selected_item` input |
+| `GlobalTimeWrappedHourly`, `timeForVisualEffects` | float | in v5 | 2965-2971 | yes (WorldSnap) | sim |
+| `Main.invAlpha`, `inventoryBack`, `mouseTextColor`, `essScale` (Main.cs 63638-63643), `DiscoR/G/B`, `OurFavoriteColor`, `DoGlowingMouseItemDraw`, `stackCounter`, `superFastStack`, `FlashyEffectsInterface` | client | none | 2127, 2141, 2289, 2328, 2508-2530 | no | client-kept (the 2026-12-08 and 2026-12-11 rows; decision 24 pattern) |
+| `inventoryGlowHue/Time(Chest)`, `playerSlotPulseEffects`, `_nextTickDrawAvailable`, `LoadoutSlotColors` (constant, ItemSlot.cs 337) | client | none | 2289-2305, 2492 | no | client (set by sort and chest open: 8d4, 8d5; pulse from `IndicateBlockedSlot`, MessageBuffer.cs 452: an event, 8d2) |
+| `CoinSlot` draw state | client | none | CoinSlot.cs 310 | no | client, 8d3 |
+
+What is already there: the armour, dye and misc arrays as types, the held item's `selectedItem`, the hotbar lock, the event bits and the
+clocks. What is missing: every inventory, trash and equipment-row Item field, and the scalars in the table above marked "add".
+
+### Proposed v44 (for the user to approve; not bumped)
+
+- **Item table (new, after the light table at the end of the dump):** a u32 row count (100), a u8 owner (the local player's slot),
+  then the rows in fixed order: rows 0-58 `inventory[0..58]`, 59-78 `armor[0..19]`, 79-88 `dye[0..9]`, 89-93 `miscEquips[0..4]`,
+  94-98 `miscDyes[0..4]`, 99 `trashItem`. **Row = 58 bytes** (packed: `list` and `slot` are implied by position):
+  type i32 (4), stack i32 (4), prefix u8 (1), flags u8 (1: favorited, newAndShiny, expert, expertOnly, potion, accessory, vanity), rare i32 (4),
+  alpha i32 (4), glowMask i16 (2), shoot i32 (4), dye u8 (1), color RGBA (4), healMana i32 (4), buffType i32 (4), mountType i32 (4),
+  headSlot i32 (4), bodySlot i32 (4), legSlot i32 (4), wingSlot i8 (1), hotbarCount i32 (4). Total **5,805 bytes per tick** (100 x 58 + 5).
+  Packing place: `SimHost.cs` `PublishSnapshot` (519) and `WriteDump` (about 893-930, the new table after the lights); native reader
+  `snapshot.rs` (`decode_dump` tail, a new `ItemRow` struct, `size` checked like the light table, a dump that ends at its lights reads with no items).
+- **Player row (`PlayerSnap`, +30 bytes, 1955 becomes 1985):** `selected_hotbar` i32, `selected_overridden` u8, `potion_delay` i32,
+  `potion_delay_time` i32, `mana_potion_delay` i32, `current_loadout_index` i32, `any_to_spectate` u8, and the owned-count array
+  `PLAYER_SNAP_OWNED_TYPES` extended from `[722, 970]` to `[722, 970, 1098, 1123]` (+8). Packed in `SimHost.cs` `PlayerSnapOf` (674).
+- **Derived in the host (managed code):** `hotbarCount` for slots 0-9 (the vanilla count rule, run by the managed host on its own `Item`
+  objects, which includes `TryGetFlexibleWandAvailableUsageCount` and `FindPaintOrCoating`; `-1` for the other rows); `any_to_spectate`
+  (`AnyoneToSpectate()`); the two owned counts. No client-side re-derivation.
+- **Sweep:** `SimSnapshotSweep.cs`: `CheckItems()` after `CheckPlayers()` compares every item row byte for byte with the managed `Item`
+  (the same packing as `PublishSnapshot`), and each new player scalar with its managed value each tick, as `CheckV43Player` does. The
+  count value is also checked on a fixture with ammo, bait, a tile wand, a DD2 summon, a paint item and a flexible wand (the probe prints the count text).
+- **Optional additions (decisions C to E):** loadout rows +5,220 bytes (90 x 58); `hideVisibleAccessory` +10; `inventoryChestStack` +59.
+- **Size check:** `[SIM] layout ok: ... items=100/100 ... player=1985/1985 version=44` (sizes from `sizeof` on both sides, as v42 and v43).
+- **Not in v44:** `Main.mouseItem`, `Main.HoverItem`, client-kept UI values, the coin animation state, the tooltip's full record.
+  The alternative for decision B is the full `ItemRecord` (262 bytes, plus color and the 2-byte header: 268 x 100 = 26,800 bytes per tick),
+  which also serves 8e1's tooltip clone.
+
+### Decisions for the user (not decided here)
+
+- **A.** Snapshot v44, ONE bump: the item table (5,805 bytes per tick, local owner only) and the player scalars (+30 bytes per player row). Approve the list.
+- **B.** Row content: the 58-byte draw and hover subset (recommended now, smallest), or the full `ItemRecord` (26,800 bytes per tick, no later bump for
+  the 8e1 tooltip). With the subset, 8e1 needs its own bump for the tooltip's full record.
+- **C.** Loadouts (`Loadouts[0..2]`, needed by the shared armour and dye draws when a slot is empty and a favorited loadout item exists): add 90 rows now
+  (+5,220 bytes), or stop in 8d1b2 for a later bump.
+- **D.** `hideVisibleAccessory[10]` (the armour panel's hide toggles, drawn at 42315): add 10 bytes (recommended: the world draw hides the same accessories, so the sim owns it), or keep it client-side with a click command in 8d2.
+- **E.** `inventoryChestStack[59]` (written in the draw at 41921-41922, read by the click gate): client-kept until 8d2 (recommended), or add 59 bytes.
+- **F.** `Main.mouseItem` (the carried item): a client copy taken from the row when the client picks (recommended; the plan's client-local table), or a sim-carried row (+58 bytes and its own commands).
+- **G.** The host computes `hotbarCount`, `any_to_spectate` and the owned counts (recommended), instead of porting `TryGetPlacementOption` to the client (it needs the tiles).
+- **H.** Other players' inventories are not needed for 8d1 (the hotbar and the panel are the local player's; the world draw keeps the armour and dye types from v43). Confirm. The netcode must send the owner's item table only to the owner (NETCODE guide; a netcode step, not 8d1).
+- **I.** The hotbar lock toggle (`hbLocked` on click, Main.cs 43408-43409) needs a new sim input bit, not a snapshot field. Decide in 8d1a2. The hotbar click itself uses the existing `selected_item` input (`changeItem` at Main.cs 44537).
+- **J.** The blocked-slot pulse (`IndicateBlockedSlot`, MessageBuffer.cs 452, QuickStacking.cs 362): a sim event or a message. Decide in 8d2.
+- **K.** Client-kept values follow the existing rows (2026-12-08 `mouseTextColor`, 2026-12-11 `DiscoR/G/B`, decision 24). `essScale` (Main.cs 63638-63643) is new: it is a client animation like `mouseTextColor`; confirm in 8d1a1.
+
+### Sub-steps (each: probe fixture, per-call EQUAL, two runs cmp-equal, the 8a regression, a status section, a handoff, a local commit)
+
+Estimate: about 2.9k Rust lines against the 2k in the table (the loadouts and the count rule add to it).
+
+- **8d1 part 0: snapshot v44 and producer (needs decision A to B).** The bump, the host packing, the sweep, the round-trip test with non-zero
+  values in each group, and the producer `trs_client::item_inputs` (as `info_inputs`). Gates: `cargo test --release --workspace`; `cargo build --release -p terraria_rs`;
+  `tools/build-server.sh` and `tools/build-host.sh` with 0 errors; `tools/build-draw-probe.sh`; the oracle with `SIM_SNAPSHOT_SWEEP=1` (0 mismatches)
+  plus one item-bearing fixture run (the oracle player holds few items, as v42 and v43 found, so a fixture must carry items); 8a regression: hud, chat, npcchat, chest, crafting EQUAL to `r2`.
+- **8d1a1: slot-draw core for contexts 13 and 36.** `ItemSlot.Draw` without coins and loadouts: background choice (2091-2226), count text, the
+  potion, mana and expert overlays (2710-2732), `DrawItemIcon` with `GetItemLight`, `GetAlpha`, `GetColor`, phase colours (`GetPhaseColor`, Item.cs 49063),
+  the trusty-pal glow and the special icons. New module in `trs_ui` (for example `slot.rs`). Probe `UI_STATE=hotbar1` on `DrawRecordProbe.cs`:
+  ten mixed slots (a sword, potions with delays, an ammo stack, a fishing pole, a tile wand, a DD2 summon, an expert-only item, stack 1 and 999,
+  glow masks 5669, 3858, 5146, phase item 5670). Test `trs_ui/tests/slots_hotbar1.rs`, with data from `tools/ui-inworld-check.py`.
+- **8d1a2: the hotbar layer (layer 31).** `GUIHotbarDrawInner` (44500-44566): the scale animation (client, decision 24), slot positions, the
+  selected overlay (context 36), the selected name (`AffixName` through `trs_lang`), and the lock icon's draw (`DrawHotbarLockIcon` 43381-43412,
+  called from the Inventory layer). The lock click is decision I. States: `hotbarsel`, `hotbarover`, `hotbarlock`, `hotbarscale` at three UI scales.
+- **8d1b1: inventory grid, ammo and trash (contexts 0, 2, 6).** The grid (41905-41926, with the chest-stack write per decision E), the ammo row,
+  `DrawTrashItemSlot` (43266). States: `invgrid` (all 50 slots: favorites, new-and-shiny, stacks; no coins), `invammo`, `invtrash`.
+- **8d1b2: equipment pages (contexts 8-12, 16-20, 33) and loadout colours.** EquipPage 1 with the hide toggles (42257-42411) and EquipPage 2 (42059-42177);
+  `GetColorByLoadout` (2784-2800) with `CurrentLoadoutIndex`; the loadout-shared icons only if decision C adds the rows (else STOP). States: `equip1`, `equip2`,
+  `invloadout` (CurrentLoadoutIndex 0-2), `invhide` (hide toggles set).
+- **8d1c: hover, highlight and the carried item.** `OverrideHover` (cursor override only; `GetAlternateClickAction` is 8d2), `MouseHover` (names
+  only; the clone is 8e1), `ShouldHighlightSlotForMouseItem` and `GetDimSlotForMouseItem` with the equip checks (1274-1458, 3476-3560), with the carried
+  item from decision F. States: hover at `UI_MOUSE` over slots, and carried items `mouseitem-armor`, `-acc`, `-dye`, `-vanity`, `-mount`, `-pet`, `-none`.
+
+### Layer drivers and hooks
+
+- Layer 31 (Hotbar) driver: 8d1a2. Layer 27 (Inventory) driver: 8d1b1, 8d1b2, the lock icon call, 8d1c, plus 8d3 (coins, savings) and the 8d2 clicks.
+- 8c2b hooks: `changeItem` is the existing `selected_item` input; `mouseInterface` and `cursorItemIconEnabled` writes go to 8e1 (layers 35, 40, 41);
+  `SoundEngine.PlaySound(22)` (lock) goes to 8h.
+- The sampler of each layer is the 8e driver's choice, as in 8c2b part 2.
+- Every new fixture also checks the vanilla noise: two vanilla runs per state, `cmp`-equal (`tools/ui-inworld-run.sh a1|b1`), then the port's run `cmp`-equal to vanilla per call.
+
+### Gates for this stop
+
+No code, no builds, no snapshot bump. Commit: `plans/70-ui-and-audio.md` only.
