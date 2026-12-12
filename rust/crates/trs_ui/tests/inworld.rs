@@ -483,3 +483,120 @@ fn smart_cursor_and_markers_draw_nothing_when_hidden_dead_or_not_summoning() {
     smart_cursor_targets(&mut b, &a, &s, &p, &SmartCursorInput { locked_tile_active: true, ..sc }, 0.0).unwrap();
     assert_eq!(b.calls().len(), 8, "squares only");
 }
+
+// Layer 14, Entity Health Bars (plan 70, 8c1 part 4). The fixture is the `healthbars` state of `DrawRecordProbe.cs` (run letters
+// f/g for settings 1 and h/i for settings 2, each pair cmp equal). The NPC values are the probe's prints; the reads are the
+// probe's: Lighting.Brightness 0 (the no-lights stub), Lighting.GetColor black, Collision.CanHit true. The worm mark splits the
+// vanilla section, so the expected files hold the layer as one section.
+use trs_ui::inworld::{entity_health_bars, BarWorld, HealthBarReads, NpcBar};
+
+fn health_bar_assets() -> Assets {
+    let mut a = Assets::new();
+    a.add("Images/HealthBar1", 36, 12);
+    a.add("Images/HealthBar2", 36, 12);
+    a.add("Images/UI/UI_quickicon1", 6, 16);
+    a
+}
+
+struct FixtureReads;
+
+impl HealthBarReads for FixtureReads {
+    fn brightness(&self, _x: i32, _y: i32) -> f32 {
+        0.0
+    }
+    fn lighting(&self, _tile: [i32; 2]) -> [u8; 4] {
+        [0, 0, 0, 255]
+    }
+    fn can_hit(&self, _a: [f32; 2], _b: [f32; 2]) -> bool {
+        true
+    }
+}
+
+fn health_bar_npcs() -> Vec<NpcBar> {
+    let base = NpcBar {
+        active: false,
+        type_: 0,
+        life: 0,
+        life_max: 0,
+        position: [0.0, 0.0],
+        width: 0,
+        height: 0,
+        gfx_off_y: 0.0,
+        ai0: 0.0,
+        scale: 1.0,
+        show_life: true,
+        name_over: 0.0,
+        net_offset: [0.0, 0.0],
+        real_life: -1,
+        shimmer_transparency: 0.0,
+        homeless: false,
+        show_indicator: false,
+        town_npc: false,
+        town_slime: false,
+    };
+    let mk = |t: i32, life: i32, max: i32, pos: [f32; 2], w: i32, h: i32, scale: f32| NpcBar {
+        active: true,
+        type_: t,
+        life,
+        life_max: max,
+        position: pos,
+        width: w,
+        height: h,
+        scale,
+        ..base.clone()
+    };
+    let mut v = vec![base.clone(); 12];
+    v[3] = NpcBar { net_offset: [2.0, -3.0], ..mk(1, 12, 25, [6340.0, 4560.0], 24, 18, 1.0) };
+    v[4] = NpcBar { name_over: 0.5, ..mk(4, 933, 2800, [6480.0, 4420.0], 100, 110, 1.0) };
+    v[5] = NpcBar { shimmer_transparency: 0.5, ..mk(1, 5, 25, [6420.0, 4600.0], 24, 18, 1.0) };
+    v[6] = mk(134, 40000, 80000, [6600.0, 4500.0], 47, 47, 1.25);
+    v[7] = NpcBar { real_life: 6, ..mk(135, 79999, 80000, [6640.0, 4500.0], 47, 47, 1.25) };
+    v[8] = NpcBar { real_life: 6, ..mk(136, 79999, 80000, [6680.0, 4500.0], 47, 47, 1.25) };
+    v[9] = mk(7, 50, 100, [6300.0, 4480.0], 22, 22, 1.0);
+    v[10] = mk(9, 99, 100, [6320.0, 4520.0], 22, 22, 1.0);
+    v[11] = NpcBar { homeless: true, town_npc: true, ..mk(22, 249, 250, [6040.0, 4470.0], 18, 40, 1.0) };
+    v
+}
+
+#[test]
+fn entity_health_bars_equal_vanilla_per_call() {
+    let cases = [
+        (1, include_str!("data/inworld_healthbars_s1_vanilla.txt")),
+        (2, include_str!("data/inworld_healthbars_s2_vanilla.txt")),
+    ];
+    for (settings, expected_text) in cases {
+        let a = health_bar_assets();
+        let (s, p) = (screen(), player());
+        let mut npcs = health_bar_npcs();
+        let world = BarWorld { settings, expert_mode: false, time_hourly: 0.0 };
+        let mut destroyer = [0.0f32, 0.0];
+        let b = layer_batch(SpriteSampler::Linear, |b| {
+            destroyer = entity_health_bars(b, &a, &s, &p, &mut npcs, &FixtureReads, world, [0.0, 0.0]).unwrap();
+        });
+        // The Destroyer's nearest segment (the head, slot 6) sets destroyerHB to its position: the layer's arithmetic.
+        assert_eq!(destroyer, [6600.0, 4500.0], "destroyerHB at settings {settings}");
+        // The netOffset add is taken back after each NPC: the positions are the probe's again.
+        assert_eq!(npcs[3].position, [6340.0, 4560.0]);
+        let mut lines: Vec<String> = Vec::new();
+        let mut pending: Vec<String> = Vec::new();
+        draw_lines(&b, &a, "DrawInterface_14_EntityHealthBars", &mut lines, &mut pending);
+        let expected: Vec<&str> = expected_text.lines().collect();
+        let got: Vec<&str> = lines.iter().map(|s| s.as_str()).collect();
+        assert_eq!(got.len(), expected.len(), "line count at settings {settings}");
+        for (i, (g, e)) in got.iter().zip(expected.iter()).enumerate() {
+            assert_eq!(g, e, "settings {settings} line {}", i + 1);
+        }
+    }
+}
+
+#[test]
+fn entity_health_bars_draw_nothing_when_off() {
+    let a = health_bar_assets();
+    let (s, p) = (screen(), player());
+    let mut npcs = health_bar_npcs();
+    let world = BarWorld { settings: 0, expert_mode: false, time_hourly: 0.0 };
+    let b = layer_batch(SpriteSampler::Linear, |b| {
+        entity_health_bars(b, &a, &s, &p, &mut npcs, &FixtureReads, world, [1.0, 2.0]).unwrap();
+    });
+    assert!(b.calls().iter().all(|c| !matches!(c, trs_render::ui::UiCall::Texture { .. })), "no texture draws with HealthBarDrawSettings 0");
+}

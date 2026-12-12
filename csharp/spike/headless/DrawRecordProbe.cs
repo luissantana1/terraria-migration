@@ -4745,6 +4745,55 @@ internal sealed class DrawProbeGame : Main
 						+ " held summon=" + player[0].HeldItem.summon + " minion=" + player[0].MinionAttackTargetNPC);
 					break;
 				}
+				case "healthbars":
+				{
+					// Plan 70 (8c1 part 4, layer 14; UI_STATE=healthbars, env UI_HB_SETTINGS = 1 or 2, default 1): the health bars of
+					// Main.DrawInterface_14_EntityHealthBars on the in-world fixture's screen (5900,4400). NPCs: 3 Blue Slime at half life with
+					// netOffset (2,-3); 4 Eye of Cthulhu (scale 1.5) at a third of its life with nameOver 0.5; 5 a Blue Slime with
+					// shimmerTransparency 0.5 (skipped); 6/7/8 a Destroyer head and two segments (realLife 6 on both segments); 9/10 a Giant
+					// Worm head with its tail 9; 11 a homeless Guide near the player (the homeless icon). The probe prints the reads the
+					// port takes as inputs: Lighting.Brightness at each bar's tile, Lighting.GetColor at the icons, Collision.CanHit from
+					// the player to each Destroyer segment, and the player's centre.
+					screenPosition = new Microsoft.Xna.Framework.Vector2(5900f, 4400f);
+					mouseX = 300;
+					mouseY = 200;
+					Terraria.GameInput.PlayerInput.CacheZoomableValues();
+					player[0].spectating = -1;
+					string hbSetting = Environment.GetEnvironmentVariable("UI_HB_SETTINGS");
+					HealthBarDrawSettings = (byte)(hbSetting == null ? 1 : int.Parse(hbSetting));
+					npc[3].SetDefaults(1); npc[3].position = new Microsoft.Xna.Framework.Vector2(6340f, 4560f); npc[3].active = true;
+					npc[3].life = npc[3].lifeMax / 2; npc[3].netOffset = new Microsoft.Xna.Framework.Vector2(2f, -3f);
+					npc[4].SetDefaults(4); npc[4].position = new Microsoft.Xna.Framework.Vector2(6480f, 4420f); npc[4].active = true;
+					npc[4].life = npc[4].lifeMax / 3; npc[4].nameOver = 0.5f;
+					npc[5].SetDefaults(1); npc[5].position = new Microsoft.Xna.Framework.Vector2(6420f, 4600f); npc[5].active = true;
+					npc[5].life = 5; npc[5].shimmerTransparency = 0.5f;
+					npc[6].SetDefaults(134); npc[6].position = new Microsoft.Xna.Framework.Vector2(6600f, 4500f); npc[6].active = true;
+					npc[6].life = npc[6].lifeMax / 2;
+					npc[7].SetDefaults(135); npc[7].position = new Microsoft.Xna.Framework.Vector2(6640f, 4500f); npc[7].active = true;
+					npc[7].life = npc[7].lifeMax - 1; npc[7].realLife = 6;
+					npc[8].SetDefaults(136); npc[8].position = new Microsoft.Xna.Framework.Vector2(6680f, 4500f); npc[8].active = true;
+					npc[8].life = npc[8].lifeMax - 1; npc[8].realLife = 6;
+					npc[9].SetDefaults(7); npc[9].position = new Microsoft.Xna.Framework.Vector2(6300f, 4480f); npc[9].active = true;
+					npc[9].life = npc[9].lifeMax / 2;
+					npc[10].SetDefaults(9); npc[10].position = new Microsoft.Xna.Framework.Vector2(6320f, 4520f); npc[10].active = true;
+					npc[10].life = npc[10].lifeMax - 1;
+					npc[11].SetDefaults(22); npc[11].position = new Microsoft.Xna.Framework.Vector2(6040f, 4470f); npc[11].active = true;
+					npc[11].life = npc[11].lifeMax - 1; npc[11].homeless = true;
+					Lighting.Initialize();
+					Microsoft.Xna.Framework.Vector2 pc = player[0].Center;
+					Console.WriteLine("[ui-record] hb settings=" + HealthBarDrawSettings + " playerCenter=" + pc.X + "," + pc.Y);
+					for (int k = 3; k <= 11; k++)
+					{
+						Microsoft.Xna.Framework.Vector2 q = npc[k].position;
+						int tx = (int)((q.X + (float)(npc[k].width / 2)) / 16f), ty = (int)((q.Y + (float)(npc[k].height / 2) + npc[k].gfxOffY) / 16f);
+						Console.WriteLine("[ui-record] hb npc " + k + " type=" + npc[k].type + " active=" + npc[k].active + " life=" + npc[k].life + "/" + npc[k].lifeMax
+							+ " pos=" + q.X + "," + q.Y + " size=" + npc[k].width + "x" + npc[k].height + " gfx=" + npc[k].gfxOffY + " scale=" + npc[k].scale
+							+ " ai0=" + npc[k].ai[0] + " showLife=" + npc[k].ShowLife + " nameOver=" + npc[k].nameOver + " netOffset=" + npc[k].netOffset.X + "," + npc[k].netOffset.Y
+							+ " realLife=" + npc[k].realLife + " shimmer=" + npc[k].shimmerTransparency + " homeless=" + npc[k].homeless + " townNPC=" + npc[k].townNPC
+							+ " brightness=" + Lighting.Brightness(tx, ty) + " canHit=" + Collision.CanHit(pc, 1, 1, npc[k].Center, 1, 1));
+					}
+					break;
+				}
 				default: throw new Exception("unknown UI_STATE " + uiState);
 			}
 		}

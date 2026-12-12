@@ -4070,7 +4070,7 @@ internal static class Program
 		private static readonly HashSet<string> MainUiMethods = new HashSet<string>
 		{
 			"DrawBestiaryIcon", "DrawBlockReplacementIcon", "DrawBuffIcon", "DrawBuilderAccToggles", "DrawCapture", "DrawClothesWindow",
-			"DrawDebugSectionsOnMap", "DrawDefenseCounter", "DrawEmoteBubblesButton", "DrawGuideCraftText", "DrawHairWindow",
+			"DrawDebugSectionsOnMap", "DrawDefenseCounter", "DrawEmoteBubblesButton", "DrawGuideCraftText", "DrawHairWindow", "DrawHealthBar",
 			"DrawHotbarLockIcon", "DrawInfoAccs", "DrawInterface", "DrawInterface_10_CheckCaptureManager", "DrawInterface_11_IngameOptionsMenu",
 			"DrawInterface_12_IngameFancyUI", "DrawInterface_15_InvasionProgressBars", "DrawInterface_17_DiagnoseNet", "DrawInterface_19_SignTileBubble",
 			"DrawInterface_1_2_DrawEntityMarkersInWorld", "DrawInterface_20_MultiplayerPlayerNames", "DrawInterface_33_MouseText", "DrawInterface_35_YouDied",

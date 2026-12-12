@@ -1057,3 +1057,365 @@ pub fn smart_cursor_targets(batch: &mut UiBatch, assets: &Assets, s: &Screen, p:
     }
     Ok(())
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Layer 14: entity health bars (plan 70, 8c1 part 4). `DrawInterface_14_EntityHealthBars` (Main.cs 46806) with
+// `DrawHealthBar` (22134), `NPCAddHeight` (22227), `DrawInterface_Healthbar_Worm` (47135) and the notification icon of
+// `Utils.DrawNotificationIcon` (Utils.cs 445). Named hooks, NOT drawn here: the gamepad lock-on plate (step 9), the DD2
+// wave countdown of type 548 (the event timer is not in the snapshot) and the player bars (the player's `netOffset` and
+// `ghost` are not in the snapshot). Named in plan 70, 8c1 part 4.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// The client-side reads of the health bar layer: `Lighting.Brightness`, `Lighting.GetColor` and `Collision.CanHit`. The
+/// client's lighting and collision are not in the UI draw yet (the same gap as layer 2); the fixture passes the values vanilla
+/// gives in the probe run.
+pub trait HealthBarReads {
+    /// `Lighting.Brightness(x, y)`.
+    fn brightness(&self, x: i32, y: i32) -> f32;
+    /// `Lighting.GetColor(tile)` as RGBA bytes.
+    fn lighting(&self, tile: [i32; 2]) -> [u8; 4];
+    /// `Collision.CanHit(a, 1, 1, b, 1, 1)`.
+    fn can_hit(&self, a: [f32; 2], b: [f32; 2]) -> bool;
+}
+
+/// One NPC row as layer 14 reads it: the NPC fields of the v40 snapshot (`ShowLife`, `nameOver`, `netOffset`, `realLife`,
+/// `shimmerTransparency`, `homeless`, the indicator) and the fields the snapshot already carries. `position` is the position
+/// before the layer's `netOffset` add.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NpcBar {
+    pub active: bool,
+    pub type_: i32,
+    pub life: i32,
+    pub life_max: i32,
+    pub position: [f32; 2],
+    pub width: i32,
+    pub height: i32,
+    pub gfx_off_y: f32,
+    pub ai0: f32,
+    pub scale: f32,
+    pub show_life: bool,
+    pub name_over: f32,
+    pub net_offset: [f32; 2],
+    pub real_life: i32,
+    pub shimmer_transparency: f32,
+    pub homeless: bool,
+    pub show_indicator: bool,
+    /// `townNPC`: NOT in the v40 snapshot (a named gap, plan 70 8c1 part 4). `NPCAddHeight` reads it only when `ai0 == 5`.
+    pub town_npc: bool,
+    /// `NPCID.Sets.IsTownSlime[type]`: the client's type table.
+    pub town_slime: bool,
+}
+
+/// The world values layer 14 reads besides the NPC rows: `HealthBarDrawSettings` (0 off, 1 above, 2 below), `Main.expertMode`
+/// (NOT in the v40 snapshot, a named gap: it only gates type 266) and `Main.GlobalTimeWrappedHourly` (the icon's clock).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BarWorld {
+    pub settings: i32,
+    pub expert_mode: bool,
+    pub time_hourly: f32,
+}
+
+/// `(int)(v / 16f)`, the tile index of a world coordinate.
+fn tile_index(v: f32) -> i32 {
+    (v / 16.0f32) as i32
+}
+
+/// `Entity.Center` of an NPC row.
+fn npc_center(n: &NpcBar) -> [f32; 2] {
+    [n.position[0] + n.width as f32 / 2.0, n.position[1] + n.height as f32 / 2.0]
+}
+
+/// The tile a bar reads its brightness at: `(int)((X + width / 2) / 16)` and `(int)((Y + height / 2 + gfxOffY) / 16)`.
+fn npc_bar_tile(n: &NpcBar, pos: [f32; 2]) -> [i32; 2] {
+    [tile_index(pos[0] + (n.width / 2) as f32), tile_index(pos[1] + (n.height / 2) as f32 + n.gfx_off_y)]
+}
+
+/// The scale of the bars of 1.5 (the table of `DrawInterface_14_EntityHealthBars`, Main.cs 46830-46920, not the destroyers).
+fn bar_scale(t: i32) -> f32 {
+    match t {
+        4 | 35 | 36 | 50 | 113 | 114 | 125..=131 | 222 | 245..=249 | 262 | 266 | 564 | 565 | 551 | 576 | 577 | 87 | 510 | 454 | 621 | 439 | 370 => 1.5,
+        _ => 1.0,
+    }
+}
+
+/// `Main.NPCAddHeight(theNPC)` (Main.cs 22227): the height of an NPC's bar above its hitbox, times its scale.
+pub fn npc_add_height(n: &NpcBar) -> f32 {
+    let t = n.type_;
+    let mut num: f32 = match t {
+        125 => 30.0,
+        54 => 2.0,
+        205 => 8.0,
+        182 => 24.0,
+        178 => 2.0,
+        126 => 30.0,
+        6 | 173 => 26.0,
+        94 => 14.0,
+        7..=9 => 13.0,
+        98..=100 => 13.0,
+        95..=97 => 13.0,
+        10..=12 => 8.0,
+        13..=15 => 26.0,
+        175 => 4.0,
+        520 => 2.0,
+        412..=414 => 18.0,
+        48 => 32.0,
+        49 | 51 => 4.0,
+        60 => 10.0,
+        62 | 66 | 156 => 14.0,
+        63 | 64 | 103 => 4.0,
+        65 => 5.0,
+        69 => 4.0,
+        70 => -4.0,
+        72 => -2.0,
+        83 | 84 => 20.0,
+        150 | 151 | 158 => 10.0,
+        152 => 6.0,
+        153 | 154 => 2.0,
+        165 | 237 | 238 | 240 | 531 => 10.0,
+        39..=41 => 26.0,
+        87..=92 => 56.0,
+        134..=136 => 30.0,
+        169 => 8.0,
+        174 => 6.0,
+        369 => 2.0,
+        376 => 6.0,
+        579 => -2.0,
+        612 | 613 => 2.0,
+        _ => 0.0,
+    };
+    if matches!(t, 269 | 270 | 271 | 274 | 277) {
+        num -= 2.0;
+    }
+    if n.town_npc && n.ai0 == 5.0 {
+        num -= 4.0;
+        if t == 124 {
+            num -= 2.0;
+        }
+        if t == 637 || t == 656 || n.town_slime {
+            num -= 10.0;
+        }
+    }
+    if (671..=675).contains(&t) {
+        num += 10.0;
+    }
+    num * n.scale
+}
+
+/// `Main.DrawHealthBar(X, Y, Health, MaxHealth, alpha, scale, noFlip)` (Main.cs 22134): a 36 px bar from `Hb1` and `Hb2`,
+/// filled to `health / max`, coloured from green to red, with the alpha. Nothing is drawn at `health <= 0`.
+pub fn draw_health_bar(batch: &mut UiBatch, assets: &Assets, s: &Screen, x: f32, y: f32, health: i32, max: i32, alpha: f32, scale: f32, no_flip: bool) -> Result<(), UiError> {
+    if health <= 0 {
+        return Ok(());
+    }
+    let mut num = health as f32 / max as f32;
+    if num > 1.0 {
+        num = 1.0;
+    }
+    let mut num2 = (36.0f32 * num) as i32;
+    let num3 = x - 18.0 * scale;
+    let mut num4 = y;
+    if s.grav_dir == -1.0 && !no_flip {
+        num4 -= s.position[1];
+        num4 = s.position[1] + s.height as f32 - num4;
+    }
+    let (mut num5, mut num6) = (0.0f32, 0.0f32);
+    let mut num8 = 255.0f32;
+    num -= 0.1;
+    if num > 0.5 {
+        num6 = 255.0;
+        num5 = 255.0 * (1.0 - num) * 2.0;
+    } else {
+        num6 = 255.0 * num * 2.0;
+        num5 = 255.0;
+    }
+    let num9 = 0.95f32;
+    num5 = num5 * alpha * num9;
+    num6 = num6 * alpha * num9;
+    num8 = num8 * alpha * num9;
+    let c = |v: f32| v.clamp(0.0, 255.0) as u8;
+    let color = [c(num5), c(num6), 0u8, c(num8)];
+    if num2 < 3 {
+        num2 = 3;
+    }
+    let hb1 = assets.get("Images/HealthBar1");
+    let hb2 = assets.get("Images/HealthBar2");
+    let (h1, h2) = (hb1.size[1] as i32, hb2.size[1] as i32);
+    let (bx, by) = (num3 - s.position[0], num4 - s.position[1]);
+    let piece = |batch: &mut UiBatch, tex: Tex, src: [i32; 4], px: f32, py: f32| -> Result<(), UiError> {
+        batch.draw(tex.id, tex.size, Some(src), Dst::Pos([px, py]), color, 0.0, [0.0, 0.0], [scale, scale], 0, 0.0)
+    };
+    if num2 < 34 {
+        piece(batch, hb2, [2, 0, 2, h2], bx + num2 as f32 * scale, by)?;
+        piece(batch, hb2, [num2 + 2, 0, 36 - num2 - 2, h2], bx + (num2 + 2) as f32 * scale, by)?;
+        if num2 > 2 {
+            piece(batch, hb1, [0, 0, num2 - 2, h1], bx, by)?;
+        }
+        piece(batch, hb1, [32, 0, 2, h1], bx + (num2 - 2) as f32 * scale, by)?;
+    } else {
+        if num2 < 36 {
+            piece(batch, hb2, [num2, 0, 36 - num2, h2], bx + num2 as f32 * scale, by)?;
+        }
+        piece(batch, hb1, [0, 0, num2, h1], bx, by)?;
+    }
+    Ok(())
+}
+
+/// `Utils.DrawNotificationIcon(spriteBatch, position, 1f, worldSpace: true)` (Utils.cs 445): the quick icon over an NPC, its
+/// colour the lighting at the tile and its bob and sway from the clock.
+fn notification_icon(batch: &mut UiBatch, assets: &Assets, s: &Screen, reads: &dyn HealthBarReads, pos: [f32; 2], time: f32) -> Result<(), UiError> {
+    let tex = assets.get("Images/UI/UI_quickicon1");
+    let pi2 = std::f32::consts::PI * 2.0;
+    let amount = ((pi2 * (time % 1.0 / 1.0)) as f64).sin() as f32 * 0.5 + 0.5;
+    // `(float)Math.Sin(t % 2f / 2f * (PI * 2f)) * (PI * 2f) * 0.035f * rotationMultiplier`.
+    let mut rot = (((time % 2.0) / 2.0 * pi2) as f64).sin() as f32 * pi2 * 0.035 * 1.0;
+    let color = reads.lighting(tile_of(pos));
+    let mut p = [pos[0] - s.position[0], pos[1] - s.position[1]];
+    if s.grav_dir == -1.0 {
+        rot += std::f32::consts::PI;
+        p = reverse_gravity(s, p, 0.0);
+    }
+    let mut value2 = color;
+    value2[3] /= 2;
+    let color2 = color_lerp(color, value2, amount);
+    batch.draw(tex.id, tex.size, None, Dst::Pos(p), color2, rot, [(tex.size[0] / 2) as f32, tex.size[1] as f32 - 4.0], [1.0, 1.0], 0, 0.0)
+}
+
+/// `Main.DrawInterface_Healthbar_Worm` (Main.cs 47135): the bar of a worm head, at the middle of the head and its tail.
+fn worm_bar(batch: &mut UiBatch, assets: &Assets, s: &Screen, reads: &dyn HealthBarReads, npcs: &[NpcBar], head: usize, tail_id: i32, scale: f32) -> Result<(), UiError> {
+    let h = &npcs[head];
+    let mut tail = h.position;
+    for k in head + 1..npcs.len() {
+        if npcs[k].active && npcs[k].type_ == tail_id {
+            tail = npcs[k].position;
+            break;
+        }
+    }
+    let v = [(h.position[0] + tail[0]) / 2.0, (h.position[1] + tail[1]) / 2.0];
+    let b = {
+        let t = npc_bar_tile(h, h.position);
+        reads.brightness(t[0], t[1])
+    };
+    draw_health_bar(batch, assets, s, v[0] + (h.width / 2) as f32, v[1] + (h.height / 2) as f32, h.life, h.life_max, b, scale, false)
+}
+
+/// `Main.DrawInterface_14_EntityHealthBars` (Main.cs 46806), keyboard path, 1:1 in its order (the NPCs from the last slot to the
+/// first; the `netOffset` add and take-back; the Destroyer's segments, once per call, with `destroyerHB` passed in and returned
+/// (decision 17)). Returns `destroyerHB`. Named hooks, not drawn: the gamepad lock-on plate, the type 548 countdown and the
+/// player bars (see the section comment).
+pub fn entity_health_bars(batch: &mut UiBatch, assets: &Assets, s: &Screen, p: &PlayerView, npcs: &mut [NpcBar], reads: &dyn HealthBarReads, world: BarWorld, destroyer_hb: [f32; 2]) -> Result<[f32; 2], UiError> {
+    if world.settings == 0 {
+        return Ok(destroyer_hb);
+    }
+    let mut dhb = destroyer_hb;
+    let mut flag = false;
+    let n = npcs.len();
+    for i in (0..n).rev() {
+        if !(npcs[i].active && npcs[i].type_ > 0 && npcs[i].shimmer_transparency == 0.0) {
+            continue;
+        }
+        let off = npcs[i].net_offset;
+        npcs[i].position = [npcs[i].position[0] + off[0], npcs[i].position[1] + off[1]];
+        let t = npcs[i].type_;
+        if npcs[i].life != npcs[i].life_max && npcs[i].show_life {
+            let mut scale = bar_scale(t);
+            let mut num3 = 10.0f32;
+            if world.settings == 2 {
+                num3 -= 34.0;
+            }
+            if (!world.expert_mode || t != 266) && t != 690 && ((t != 439 && t != 440) || npcs[i].ai0 != 5.0) {
+                if (134..=136).contains(&t) {
+                    scale = 1.5;
+                    if !flag {
+                        flag = true;
+                        let pc = p.center();
+                        let mut vector = [0.0f32, 0.0];
+                        let mut num4 = 999999.0f32;
+                        for j in 0..n {
+                            if npcs[j].active && (134..=136).contains(&npcs[j].type_) {
+                                let cj = npc_center(&npcs[j]);
+                                let v2 = [pc[0] - cj[0], pc[1] - cj[1]];
+                                let len = (v2[0] * v2[0] + v2[1] * v2[1]).sqrt();
+                                if len < num4 && reads.can_hit(pc, cj) {
+                                    num4 = len;
+                                    vector = npcs[j].position;
+                                }
+                            }
+                        }
+                        if num4 < s.width as f32 {
+                            if dhb[0] < 100.0 && dhb[1] < 100.0 {
+                                dhb = vector;
+                            } else {
+                                dhb = [(dhb[0] * 49.0 + vector[0]) / 50.0, (dhb[1] * 49.0 + vector[1]) / 50.0];
+                            }
+                            let v = dhb;
+                            let mut num5 = i;
+                            if t != 134 && npcs[i].real_life != -1 {
+                                num5 = npcs[i].real_life as usize;
+                            }
+                            let bt = npc_bar_tile(&npcs[i], npcs[i].position);
+                            let num6 = (reads.brightness(bt[0], bt[1]) + 1.0) / 2.0;
+                            let (life, life_max) = (npcs[num5].life, npcs[num5].life_max);
+                            let (w, h) = (npcs[i].width / 2, npcs[i].height / 2);
+                            draw_health_bar(batch, assets, s, v[0] + w as f32, v[1] + h as f32, life, life_max, num6, scale, false)?;
+                        } else {
+                            dhb = [0.0, 0.0];
+                        }
+                    }
+                } else {
+                    let worm_tail = match t {
+                        7 => Some(9),
+                        95 => Some(97),
+                        10 => Some(12),
+                        87 => Some(92),
+                        412 => Some(414),
+                        39 => Some(41),
+                        98 => Some(100),
+                        454 => Some(459),
+                        510 => Some(512),
+                        621 => Some(623),
+                        513 => Some(515),
+                        117 => Some(119),
+                        _ => None,
+                    };
+                    if let Some(tail_id) = worm_tail {
+                        worm_bar(batch, assets, s, reads, npcs, i, tail_id, scale)?;
+                    } else if matches!(t, 118 | 119 | 511 | 512 | 514 | 515 | 622 | 623 | 40 | 41 | 99 | 100 | 413 | 414 | 455..=459 | 8 | 9 | 11 | 12 | 88..=92 | 96 | 97) {
+                        // The types vanilla skips (no bar).
+                    } else if world.settings == 1 {
+                        let ni = npcs[i].clone();
+                        num3 += npc_add_height(&ni);
+                        let bt = npc_bar_tile(&ni, ni.position);
+                        let b = reads.brightness(bt[0], bt[1]);
+                        let (x, y) = (ni.position[0] + (ni.width / 2) as f32, ni.position[1] + ni.height as f32 + num3 + ni.gfx_off_y);
+                        draw_health_bar(batch, assets, s, x, y, ni.life, ni.life_max, b, scale, false)?;
+                    } else if world.settings == 2 {
+                        let ni = npcs[i].clone();
+                        num3 -= npc_add_height(&ni) / 2.0;
+                        let bt = npc_bar_tile(&ni, ni.position);
+                        let b = reads.brightness(bt[0], bt[1]);
+                        let (x, y) = (ni.position[0] + (ni.width / 2) as f32, ni.position[1] + num3 + ni.gfx_off_y);
+                        draw_health_bar(batch, assets, s, x, y, ni.life, ni.life_max, b, scale, false)?;
+                    }
+                }
+            }
+        }
+        // The notification icon (Main.cs 47085): the NPC's indicator, or the homeless text of `CanShowHomelessText`.
+        let mut flag2 = npcs[i].show_indicator;
+        let mut flag3 = false;
+        let homeless_text = npcs[i].homeless && t != 37 && t != 368 && t != 453;
+        if !flag2 && homeless_text {
+            flag2 = true;
+            flag3 = true;
+        }
+        let c = npc_center(&npcs[i]);
+        let dist = ((p.center()[0] - c[0]).powi(2) + (p.center()[1] - c[1]).powi(2)).sqrt();
+        if flag2 && (!flag3 || dist < 105.0) {
+            let top = [npcs[i].position[0] + (npcs[i].width / 2) as f32, npcs[i].position[1] + (npcs[i].gfx_off_y - 10.0)];
+            notification_icon(batch, assets, s, reads, top, world.time_hourly)?;
+        }
+        // Type 548 (the DD2 wave countdown) is a named hook: its timer is not in the snapshot.
+        npcs[i].position = [npcs[i].position[0] - off[0], npcs[i].position[1] - off[1]];
+    }
+    // The player bars (Main.cs 47109) are a named hook: the other players' `netOffset` and `ghost` are not in the snapshot.
+    Ok(dhb)
+}
