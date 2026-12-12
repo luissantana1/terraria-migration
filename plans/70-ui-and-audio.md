@@ -949,18 +949,18 @@ record per call (position, rectangle, colour, rotation, origin, scale, effects, 
 | Interface Logic 1 | 0 | PARTLY | by reading | ported (`interface_logic1`, the `mouseLeftRelease` rule for item 58). No draw; the probe has no call to compare. Unit test only. |
 | MP Player Names | 20 | BLOCKED | none | see the blocked list (netMode, team and names in the snapshot, the head renderer) |
 | Emote Bubbles | 1_1 | out (8g7a) | | |
-| Entity Markers | 1_2 | NOT STARTED | | fields to confirm in the snapshot: `Player.MinionAttackTargetNPC`, the held item's summon flag |
-| Smart Cursor Targets | 2 | NOT STARTED | | `DrawSmartCursor` (Main.cs 47617); needs tile reads and the cursor target state |
+| Entity Markers | 1_2 | BLOCKED (part 2) | | `Player.MinionAttackTargetNPC` is NOT in the snapshot (see part 2 below); the held summon flag is derivable |
+| Smart Cursor Targets | 2 | BLOCKED (part 2) | | the smart cursor target (`SmartCursorShowing`, `SmartCursorX/Y`, `LockedDesiredDirection`) and the lighting colour are not in the port (see part 2 below) |
 | Laser Ruler | 3 | EQUAL | vanilla run `ui-inworld-g` = `h` (cmp), 4680 draws, per call | `laser_ruler` |
 | Ruler | 4 | EQUAL | same run, 16 draws, per call | `ruler`; returns `rulerLineDisplayValues` (11, 4) |
 | Gamepad Lock On | 5 | BLOCKED | | `LockOnHelper` (538 lines, GameInput/LockOnHelper.cs): gamepad, step 9 |
 | Tile Grid Option | 6 | EQUAL | same run, 1 draw, per call | `tile_grid`; the fade (`MouseBuildingGridAlpha`) is an input and output (see decisions) |
 | Town NPC House Banners | 7 | BLOCKED | | see the blocked list |
 | Hide UI Toggle | 8 | PARTLY | by reading | `hide_ui_toggle`: the return value stops the layers (the only flag of this layer). No draw. Unit test. |
-| Wire Selection | 9 | NOT STARTED | | `WiresUI.HandleWiresUI` (GameContent/UI/WiresUI.cs, 705 lines) plus golf (8c2) |
+| Wire Selection | 9 | EQUAL (part 2) | 6 vanilla runs, per call (see part 2 below) | `wire_selection` (the wire tool's radial); the golf part is a hook (8c2) |
 | Capture Manager Check | 10 | NOT STARTED | | `CaptureManager` (Graphics/Capture/CaptureManager.cs, 110 lines); decision 16 below |
 | Ingame Options | 11 | BLOCKED | | `IngameOptions.Draw` is the settings screen (8g) |
-| Fancy UI | 12 | NOT STARTED | | `IngameFancyUI` (UI/IngameFancyUI.cs, 235 lines) and `InGameUI.Draw`; the cover is 8b2's `ingame.rs` host |
+| Fancy UI | 12 | PARTLY (part 2) | window draw EQUAL per call; bars, mouse over, cursor are hooks | `fancy_ui_layer`, `ingame_fancy_ui_draw` (see part 2 below) |
 | Achievement Complete Popups | 13 | BLOCKED | | `InGameNotificationsTracker` (UI/InGameNotificationsTracker.cs, 108 lines): achievement data (15b) |
 | Entity Health Bars | 14 | BLOCKED | | see the blocked list (the largest of the stop: 324 lines) |
 | Invasion Progress Bars | 15 | BLOCKED | | `DrawInvasionProgress` (Main.cs 48800) and `BigBossProgressBar` (8g9b) |
@@ -1007,7 +1007,7 @@ Read on 2026-12-11. A field the snapshot does not carry is a STOP for that layer
   ported only with the tracker's data as an input when 15b lands.
 - **Sign Tile Bubble (19)**: the sign state (`signBubble`, `signX`, `signY`, world pixels, set by the sign tile's interaction) is an input of
   the port. Its source is the sign interaction (8e3). The fixture sets it; the snapshot does not carry it. **Named for 8e3, not invented here.**
-- **Wire Selection (9)**, **Capture (10)**, **Fancy UI (12)**, **Diagnose Net (17)**: see the table (not started, sizes above).
+- **Capture (10)**, **Diagnose Net (17)**: see the table (not started, sizes above). Wire Selection (9) and Fancy UI (12) are ported in part 2 (below).
 
 ### What was tried (for the blocked and not started ones)
 
@@ -1063,6 +1063,104 @@ Logs: `reports/tmp-8/8c1/` (cargo-test.log, bg-port.txt, player-*.json, ws-flago
 - `bb37bcf` Plan 70: 8c1 slices 1-2 (trs_ui::inworld, lib.rs, tests/inworld.rs, tests/data/inworld_vanilla.txt). Layers 3, 4, 6, 19 checked; 0 and 8 by reading.
 - this section (the next commit).
 
+### 8c1 part 2 (2026-12-11, Sonnet): layers 9 and 12 done, layers 1_2 and 2 stopped on missing values
+
+One run, no stop for scope. Code: `rust/crates/trs_ui/src/inworld.rs` (`wire_selection`, `WiresRadial`, `WiresSettings`, `WiresInput`,
+`fancy_ui_layer`, `ingame_fancy_ui_draw`, `FancyUiHost`), `tests/inworld.rs`, `tests/data/inworld_wires_vanilla.txt`,
+`tests/data/inworld_fancy_vanilla.txt`; probe `UI_STATE=wires` and `UI_STATE=fancyui` in `csharp/spike/headless/DrawRecordProbe.cs` (env
+`UI_WIRE_ITEM`, `UI_WIRE_MODE`, `UI_WIRE_OPEN=x,y`, `UI_WIRE_OPACITY`). No snapshot bump, no ABI change, no new vanilla difference, no
+window, on-screen or play test. Run folders: `reports/tmp-8/ui-wires-{a..l}` and `ui-fancyui-{a,b}`; each pair is `cmp` equal (record and
+batch sidecar): wires a=b (item 3611, Red, flower open at 300,200: the centre icon is hovered), c=d (3611, Green+Actuator+Cutter, flower at
+255,200), e=f (3625, Blue+Yellow, flower at 330,170: no actuator icon), g=h (3611, all six modes, cursor area at the 0.05 fade of one frame),
+i=j (3611, Red+Actuator, cursor area: the dimmed colours go through `Color.Lerp`), k=l (same as i with the fade preset to 0.8), fancyui a=b.
+
+| layer | verdict | check |
+|---|---|---|
+| 9 Wire Selection | **DONE** | `wire_selection_equals_vanilla_per_call`: 6 runs, 76 draw lines, per call (position, source rectangle, colour, rotation, origin, scale, sampler Point/Clamp, matrix) equal. Mutation check: `Color.Lerp(.., 0.65)` to `0.6` fails at line 61; restored. Plus 3 behaviour tests (right click opens and closes the flower; the fade steps by 0.05 and is cut when no wrench; the click on the hovered icon toggles the mode). |
+| 12 Fancy UI | **PARTLY** | The window (a `UIState` with one `UIPanel`, 18 draws) and the layer's two batches (`End`, then `Begin` Alpha + Linear/Clamp + UI matrix; and the cursor's re-`Begin`) are EQUAL per call: `fancy_ui_layer_draws_the_window_first_as_vanilla_and_returns_false` compares the port's lines with the first lines of vanilla's layer 12 record and asserts the next vanilla line is a heart of `GUIBarsDraw`. What vanilla's layer also draws and this port leaves as `FancyUiHost` hooks (other steps own them): `GUIBarsDraw` (bars and buffs: 8c2), `GUIChatDraw` (virtual keyboard only), `DrawMouseOver` and `DrawCursor` (8e1), the `UIVirtualKeyboard` state (8g4b, the `virtual_keyboard_context` hook). The return value (false for every open fancy UI that is not a virtual keyboard) and the order of the hook calls are unit-tested. The cover (`CoverNextFrame`, `CanCover`, `OpenUIState`) is 8b2's `ingame.rs`, not repeated. |
+| 1_2 Entity Markers | **BLOCKED** | see below |
+| 2 Smart Cursor Targets | **BLOCKED** | see below |
+
+**What layer 9 is.** The brief spoke of a "selected wire rectangle" and "each wire mode". Vanilla's `DrawInterface_9_WireSelection` has no
+rectangle: it is `WiresUI.HandleWiresUI`, the radial menu of the multicolor wrench (items 3611 and 3625: the flower of six icons, and the
+cursor area of five small icons that shows when the menu is closed), with the modes of `WiresUI.Settings.ToolMode` (Red, Green, Blue,
+Yellow, Actuator, Cutter). The wire overlay itself (`DrawWires`, `Main.cs` 32269 on) is a tile-layer draw, not this layer. The golf power bar and the
+ball indicator that `DrawInterface_9` draws first are a hook (`golf`, 8c2); they draw nothing without a golf club. In the record they are
+the marks `DrawInterface_Resources_GolfPower` and `DrawInterface_GolfBallIndicator`, so the layer's draws sit under the second mark in the
+check tool's output (`tools/ui-inworld-check.py ... DrawInterface_GolfBallIndicator`).
+
+Inputs of layer 9 (`WiresInput`; each is read, none is invented): `held_type` and `held_is_air` (the snapshot's `hold_type`, the stack from the
+inventory: present per player row), `dead` (present), and client input or UI state that the client owns once it exists: `mouse_screen`,
+`mouse_left`, `mouse_left_release`, `mouse_right`, `mouse_right_release`, `mouse_interface` (read and written), `last_mouse_interface`,
+`ingame_options_window`, `ingame_ui_visible`, `drawing_player_chat`, `mouse_item_type`, `cursor_item_icon_enabled`, `cursor_item_icon_id`,
+`talk_npc`, `no_throw`, `hovering_over_npc`, `smart_interact_showing_genuine`, `smart_cursor_wanted`, the gamepad values
+(`using_gamepad`, `lock_gamepad_tile_use_button`, the two thumbsticks, `gamepad_cursor_alpha`). The state the layer keeps between frames is
+`WiresRadial` (`position`, `active`, `on_wires_menu`, `line_opacity`) and `WiresSettings` (`tool_mode`, `_lastActuatorEnabled`): the same
+kind as the tile grid's alpha (decision 18); `tool_mode` is also the user's pick in the menu. Layer 9 is therefore EQUAL for a keyboard and
+mouse player; the gamepad branches (the thumbstick aim, `GamepadCursorAlpha`) are ported from reading only (the probe runs without a gamepad).
+
+**Layer 1_2, Entity Markers (`DrawInterface_1_2`, Main.cs 47474): BLOCKED, fields per the brief:**
+
+| field | type | source in vanilla | in the snapshot / client? |
+|---|---|---|---|
+| `Player.MinionAttackTargetNPC` | i32 (NPC index, -1 none), local player, per tick | set by `Player.UpdateMinionTarget`-style code (Player.cs 57743-57829: the minion targeting click, cleared when the NPC cannot be chased or is 3000 px away) and received in `MessageBuffer.cs` 3606 | **ABSENT.** `PlayerSnap` (snapshot.rs) has `max_minions` and `owned_counts` only; `SimHost.PlayerSnapOf` does not read it. A new per-tick field of the local player's row (or a client-kept value): needs the user's decision, and a snapshot bump needs the user's OK |
+| the held item's `summon` flag | bool, per tick | `LocalPlayer.HeldItem.summon` | **PRESENT (derivable):** `PlayerSnap.hold_type` (the held item's type) plus `ItemRecord.summon` (`terraria_rs/src/item_record.rs`, per item type) |
+| `Player.dead` | bool, per tick | `localPlayer.dead` | PRESENT (`SNAP_STATUS_DEAD`) |
+| NPC `active`, `Hitbox` (position, width, height), `Center` | per NPC row | `npc[i]` | PRESENT (entity rows: `x`, `y`, `width`, `height`; `active` = the row exists) |
+| `Main.GlobalTimeWrappedHourly` | f32, per tick (the frame index of the marker) | client clock | PRESENT (`WorldSnap.global_time_wrapped_hourly`, version 5) |
+| `gravDir`, `screenPosition`, `screenWidth/Height` | per tick | player and camera | PRESENT / client |
+
+The draw itself (one `Extra[199]` sprite on the marked NPC: frame `(int)(GlobalTimeWrappedHourly * 10) % 4` of 4, colour `White * 0.7` with
+the alpha halved) is small and ported-by-reading; it was NOT written, as the brief says to stop a layer that needs a value the snapshot or
+client does not have. Fixture to build when it is unblocked: a minion attack target NPC on screen, and a held summon item.
+
+**Layer 2, Smart Cursor Targets (`DrawSmartCursor`, Main.cs 47617): BLOCKED, fields:**
+
+| field | type | source in vanilla | in the snapshot / client? |
+|---|---|---|---|
+| `Main.SmartCursorShowing` | bool, local player, per frame | set by `Main.DoUpdate` from the smart cursor lookup (`SmartCursorHelper.SmartCursorLookup`, GameContent/SmartCursorHelper.cs) | **ABSENT.** The lookup is not ported (grep `smart_cursor` in the Rust crates finds only the tile sets) |
+| `Main.SmartCursorX`, `SmartCursorY` | i32 tile coordinates, per frame | same lookup (SmartCursorHelper.cs 159) | **ABSENT** |
+| `SmartCursorHelper.LockedDesiredDirection` | Option of a tile offset, per frame | same lookup, plus the direction lock input | **ABSENT** |
+| `Lighting.GetColor(SmartCursorX, SmartCursorY)` | RGBA, per frame | lighting (plan 68) | the client's lighting is not in the UI draw yet (the same gap as layer 14) |
+| `Main.tile[x + dx, y + dy].active()` and `LocalPlayer.PlaceThing_IsReplaceableBlock(tile)` | tile read and the player's placement rule for the held item | world and player | the world copy is client-side; `PlaceThing_IsReplaceableBlock` is a player-module method (held item, tile) not exposed to the UI |
+| `Main.GlobalTimeWrappedHourly`, `player.dead`, `gravDir` | | | PRESENT |
+| textures `MagicPixel`, `SmartCursorArrow` | | assets | assets |
+
+The smart cursor target is a new local-player value of the client (the result of the lookup each frame): **the user's decision (new
+decision 21 below)**; not invented here. The draw (eight `MagicPixel` rectangles with `buffColor`, and the arrow from `SmartCursorArrow`
+frame `num2` of 8) is not written.
+
+### Decisions for the user (part 2; 16-20 above are still pending)
+
+21. **The smart cursor target and the minion attack target as client values.** Layers 2 and 1_2 need `SmartCursorShowing`/`X`/`Y`/
+    `LockedDesiredDirection` (the result of the smart cursor lookup, which the port does not have) and `Player.MinionAttackTargetNPC`.
+    Options: (a) port `SmartCursorHelper.SmartCursorLookup` into the client (a local-player computation from the world copy and the held
+    item) and read `MinionAttackTargetNPC` from the server as a new per-tick field (a snapshot bump); (b) derive both in the client from
+    the input. [Not decided; both layers wait.]
+22. **Layer 12's other parts:** the bars, the mouse over and the cursor in the fancy UI come with 8c2 and 8e1 as hooks; the layer is DONE
+    when those are ported and the full section (not only the window) is compared. [No decision needed; listed so it is not forgotten.]
+
+### Gates part 2 and commits
+
+Commits (local, not pushed): `748a3b5` (layers 9 and 12, probe states `wires` and `fancyui`, tests, data); the next commit is this section.
+Logs: `reports/tmp-8/8c1b/` (cargo-test.log, player-*.json, ws-flagoff.png), not committed.
+
+Gate lines (final tree: `748a3b5` plus this plan edit; the code is unchanged by the edit). The first cargo run had one failure, a relative
+`TRS_LANG_PROBE` path (the test reads it from its crate directory): the run below uses the absolute path of the same folder.
+
+```
+cargo test --release -q --no-fail-fast --workspace (TRS_REQUIRE_GPU=1, TRS_SHADER_ASM, TRS_TILE_ASM, TRS_LANG_PROBE=<abs>/reports/tmp-8/s10-lang-k/lang-out, TRS_LANG_DATA=~/.local/share/terraria-rs/lang/en-US): exit=0; test result lines: 44; passed: 2112 failed: 0 ignored: 0
+NPC (V1=g6n1 V2=g6n2 check.sh 8c1b): types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}
+projectile (V1=h15 V2=h16 proj-check.sh 8c1b): types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}
+player 7e8s4a: states=1388 pass=1388 fail=0 / body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3 / head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0; "status": "FAIL" count 0
+player 7g3j5a: states=1652 pass=1652 fail=0 / body states=1652 pass=1611 fail=0 not_comparable=36 no_record=5 / head states=1652 pass=1652 fail=0 not_comparable=0 no_record=0; "status": "FAIL" count 0
+BG draw (bg-draw-check.sh p21): draw PASS 360 / 360 in scope
+BG port (bg_sweep_check ... --port): port states 600 PASS 600 FAIL 0
+flag-off world_snapshot (The_Dope_Base, 2145,274 960x540 1 12:00): cmp: identical to reports/tmp-7c/ws/base.png
+8a regression (new build, runs ui-{hud,chat,npcchat,inventory,chest,crafting}-r2 vs the 8a logs): hud, chat, npcchat record and batch sidecar cmp equal; inventory, chest, crafting record cmp equal (the 8a logs run-{inventory,chest,crafting}/rec-1.jsonl have no sidecar)
+```
+
+
 ### Decisions for the user (not decided here)
 
 16. **Capture (layer 10):** is the photo/capture mode in 1.0? `CaptureManager` is 110 lines plus the capture UI. [Not ported until the user says.]
@@ -1076,8 +1174,8 @@ Logs: `reports/tmp-8/8c1/` (cargo-test.log, bg-port.txt, player-*.json, ws-flago
 
 ### Open items
 
-- Snapshot fields to check before layers 1_2, 14, 15, 20 and 7 (named above; no bump made): `Player.MinionAttackTargetNPC`, the held item's
-  summon flag, NPC `ShowLife`, `nameOver`, `netOffset`, `shimmerTransparency`, `gfxOffY`, `realLife`, `ai[0]`; the player's `name` and `team`;
+- Snapshot fields to check before layers 1_2, 14, 15, 20 and 7 (named above; no bump made). Checked in part 2: `Player.MinionAttackTargetNPC` ABSENT,
+  the held item's summon flag derivable (`hold_type` + `ItemRecord.summon`). Still to check: NPC `ShowLife`, `nameOver`, `netOffset`, `shimmerTransparency`, `gfxOffY`, `realLife`, `ai[0]`; the player's `name` and `team`;
   the town manager's occupants; the invasion state. The snapshot's field list is the input of the next bump, which needs the user's OK.
 - The sign state (layer 19) comes with the sign interaction (8e3).
 - Layers 0 and 8 have no draw: their checks are by reading and by unit tests. A vanilla state probe (the mouse left release, the hide flag)
@@ -1089,5 +1187,8 @@ Logs: `reports/tmp-8/8c1/` (cargo-test.log, bg-port.txt, player-*.json, ws-flago
 - `trs_ui::inworld` holds the layers ported so far; `tests/inworld.rs` is the pattern (a vanilla record, one batch per layer, `draw_lines`).
   Add a layer by: a function in `inworld.rs` with its inputs as data, a probe fixture case (`UI_STATE`), `tools/ui-inworld-check.py` for
   its section, and a case in the test.
-- The next stop of 8c1 (when the user says so): layers 2, 1_2, 9 and 12 (the fancy UI, 235 lines: its cover is 8b2's host), then 13, 15,
-  14 and 20 once the decisions 16 to 17 and the snapshot checks are in. 8c2 (bars and HUD) is a separate stop after 8b3b.
+- Part 2 is done for layers 9 and 12 (12 with hooks, see above). Left of 8c1: layers 2 and 1_2 (decision 21), then 13, 15,
+  14 and 20 once the decisions 16 to 17 and the snapshot checks are in. Layer 12 closes when 8c2 (bars) and 8e1 (mouse over, cursor) are
+  ported: then its test compares the full section. To add a probe-checked layer: `UI_STATE=<name>` case in `DrawRecordProbe.cs`, two runs of
+  `tools/ui-inworld-run.sh <letter> <state>` (env for variants), `tools/ui-inworld-check.py <rec> <mark...>` for its section (the golf marks
+  `DrawInterface_Resources_GolfPower` and `DrawInterface_GolfBallIndicator` own layer 9's draws). 8c2 (bars and HUD) is a separate stop after 8b3b.
