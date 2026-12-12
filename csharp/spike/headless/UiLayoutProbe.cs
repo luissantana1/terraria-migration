@@ -21,6 +21,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework;
@@ -28,6 +29,7 @@ using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using ReLogic.Graphics;
 using Terraria.GameContent;
+using Terraria.UI.Chat;
 using Terraria.GameContent.UI.Elements;
 using Terraria.Graphics.Renderers;
 using Terraria.GameInput;
@@ -697,6 +699,8 @@ public static class UiLayoutProbeProgram
 		var cultureNames = new List<string>();
 		var widths = new List<float>();
 		var firsts = new List<float>();
+		var tagStrings = new List<string[]>();
+		var lwidths = new List<float>();
 		foreach (string raw in File.ReadAllLines(specPath))
 		{
 			if (raw.Length == 0 || raw[0] == '#') continue;
@@ -709,6 +713,8 @@ public static class UiLayoutProbeProgram
 				case "culture": cultureNames.Add(f[1]); break;
 				case "width": widths.Add(F(f[1])); break;
 				case "first": firsts.Add(F(f[1])); break;
+				case "tag": tagStrings.Add(new string[] { f[1], TextArg(f[2], false) }); break;
+				case "lwidth": lwidths.Add(F(f[1])); break;
 			}
 		}
 		foreach (string label in TextFontLabels)
@@ -772,9 +778,52 @@ public static class UiLayoutProbeProgram
 				}
 			}
 		}
+		// Slice 3 (tags and snippets): ChatManager.ParseMessage (font-free), then the snippets' layout (LayoutSnippets and
+		// GetStringSize) on each label. The pulse is Main.mouseTextColor (0 at the start, as the client's own copy).
+		// The tag handlers are registered by vanilla's ChatInitializer.Load (Main.Initialize calls it; the probe does not run Initialize).
+		try { global::Terraria.Initializers.ChatInitializer.Load(); }
+		catch (Exception e) { Console.WriteLine("[ui-text] ChatInitializer stopped: " + e.GetType().Name + " " + e.Message.Split('\n')[0]); }
+		Console.WriteLine("[ui-text] pulse " + global::Terraria.Main.mouseTextColor);
+		foreach (string[] t in tagStrings)
+		{
+			List<TextSnippet> sn;
+			try { sn = ChatManager.ParseMessage(t[1], Color.White); }
+			catch (Exception e) { Console.WriteLine("[ui-text] parse " + t[0] + " FAIL " + e.GetType().Name); continue; }
+			Console.WriteLine("[ui-text] parse " + t[0] + " " + sn.Count);
+			for (int k = 0; k < sn.Count; k++)
+			{
+				TextSnippet x = sn[k];
+				Console.WriteLine("[ui-text] snip " + t[0] + " " + k + " " + x.GetType().Name + " " + Esc(x.Text) + " " + Rgba(x.Color) + " " + (x.CheckForHover ? 1 : 0) + " " + (x.DeleteWhole ? 1 : 0) + " " + (x.UseRawColor ? 1 : 0) + " " + (x.TextOriginal == null ? "null" : Esc(x.TextOriginal)) + " " + Rgba(x.GetVisibleColor()));
+			}
+		}
+		foreach (string[] t in tagStrings)
+		{
+			foreach (string label in TextFontLabels)
+			{
+				DynamicSpriteFont font = TextFont(label).Value;
+				foreach (float sc in scales)
+				{
+					foreach (float lw in lwidths)
+					{
+						List<PositionedSnippet> ps;
+						try { ps = ChatManager.LayoutSnippets(font, ChatManager.ParseMessage(t[1], Color.White), new Vector2(sc, sc), lw).ToList(); }
+						catch (Exception e) { Console.WriteLine("[ui-text] layout " + label + " " + t[0] + " FAIL " + e.GetType().Name); continue; }
+						Vector2 size = ChatManager.GetStringSize(ps);
+						Console.WriteLine("[ui-text] layout " + label + " " + t[0] + " " + Bits(sc) + " " + Bits(lw) + " " + ps.Count + " " + Bits(size.X) + " " + Bits(size.Y));
+						for (int k = 0; k < ps.Count; k++)
+						{
+							PositionedSnippet p = ps[k];
+							Console.WriteLine("[ui-text] lpos " + label + " " + t[0] + " " + Bits(sc) + " " + Bits(lw) + " " + k + " " + p.OrigIndex + " " + p.Line + " " + Bits(p.Position.X) + " " + Bits(p.Position.Y) + " " + Bits(p.Size.X) + " " + Bits(p.Size.Y) + " " + p.Snippet.GetType().Name + " " + Esc(p.Snippet.Text));
+						}
+					}
+				}
+			}
+		}
 	}
 
 	// The probe's escape for one text in a line: backslash, newline, carriage return and tab (the port writes the same).
+	private static string Rgba(Color c) => c.R.ToString("x2", CultureInfo.InvariantCulture) + c.G.ToString("x2", CultureInfo.InvariantCulture) + c.B.ToString("x2", CultureInfo.InvariantCulture) + c.A.ToString("x2", CultureInfo.InvariantCulture);
+
 	private static string Esc(string t) => t.Replace("\\", "\\\\").Replace("\n", "\\n").Replace("\r", "\\r").Replace("\t", "\\t");
 
 	private static void DrawWidgetFrame(UIElement root, string label)

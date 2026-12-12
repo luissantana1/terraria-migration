@@ -55,7 +55,8 @@ fn parse_fixture(spec: &str) -> Fixture {
             "culture" => fx.cultures.push(f[1].to_string()),
             "width" => fx.widths.push(f[1].parse().unwrap()),
             "first" => fx.firsts.push(f[1].parse().unwrap()),
-            _ => {}
+            "origin" | "tag" | "lwidth" => {}
+            other => panic!("unknown fixture row {other}"),
         }
     }
     fx

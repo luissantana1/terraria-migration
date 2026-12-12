@@ -46,3 +46,45 @@ width	200
 width	460
 first	0
 first	30.25
+# slice 3 (tags, snippets, layout): tag strings are parsed by ChatManager.ParseMessage (raw text: \[ and \] are the escapes); lwidth
+# are the LayoutSnippets widths (-1 is no wrap).
+tag	c_ok	[c/FF0000:Red] text
+tag	c_two	[c/00FF00:a]b[c/0000FF:c]
+tag	c_badhex	[c/ZZZZZZ:bad]
+tag	c_ffffffff	[c/FFFFFFFF:neg]
+tag	c_nine	[c/1FFFFFFFF:long]
+tag	c_lower	[c/00ff00:lower]
+tag	c_noopt	[c:noopt]
+tag	c_emptyopt	[c/:emptyopt]
+tag	c_noclose	[c/FF0000]
+tag	c_emptytext	[c/FF0000:]
+tag	c_firstclose	[c/FF0000:x]y]
+tag	c_escclose	[c/FF0000:a\]b]
+tag	c_escopen	a\[c/FF0000:b]
+tag	n_ok	[n:Guide]
+tag	n_escapes	[n:a\]b\[c]
+tag	i_ok	[i:3]
+tag	i_zero	[i:0]
+tag	i_last	[i:6195]
+tag	i_count	[i:6196]
+tag	i_abc	[i:abc]
+tag	i_opts	[i/s5,p3:3]
+tag	i_x2	[i/x2:3]
+tag	g_ok	[g:3]
+tag	g_25	[g:25]
+tag	g_26	[g:26]
+tag	g_abc	[g:abc]
+tag	g_space	[g: 4 ]
+tag	gx_ok	[gx:3]
+tag	gp_ok	[gp:4]
+tag	gn_ok	[gn:5]
+tag	unknown_tag	[zz:x]
+tag	tag11	[abcdefghijk:x]
+tag	tag10	[abcdefghij:x]
+tag	noend	[c/FF0000:x
+tag	spaces_mid	text [c/0000FF:mid] text
+tag	space_in_tag	[ c/FF0000:x]
+tag	plain	no tags here
+lwidth	-1
+lwidth	100
+lwidth	200

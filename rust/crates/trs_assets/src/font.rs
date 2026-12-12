@@ -114,12 +114,18 @@ impl Font {
     /// first glyph of a line), its left bearing by `kerning.x * scale.x`, and its padding by `padding * scale`. The output
     /// is the sprite's drawn position (`Placed::x`, `y`), absolute, with the glyph's rectangle.
     pub fn draw_positions(&self, text: &str, position: [f32; 2], origin: [f32; 2], scale: [f32; 2], out: &mut Vec<Placed>) {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        self.draw_positions_units(&units, position, origin, scale, out);
+    }
+
+    /// [`Font::draw_positions`] for UTF-16 code units (a C# string as it is, with any lone surrogate).
+    pub fn draw_positions_units(&self, units: &[u16], position: [f32; 2], origin: [f32; 2], scale: [f32; 2], out: &mut Vec<Placed>) {
         out.clear();
         let (ox, oy) = (origin[0] * scale[0], origin[1] * scale[1]);
         let (mut px, mut py) = (position[0] - ox, position[1] - oy);
         let line_x = px;
         let mut first = true;
-        for unit in text.encode_utf16() {
+        for &unit in units {
             match unit {
                 0x0A => {
                     px = line_x;
@@ -148,7 +154,13 @@ impl Font {
 
     /// The text's size (`MeasureString`), walked in UTF-16 code units.
     pub fn measure(&self, text: &str) -> (f32, f32) {
-        if text.is_empty() {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        self.measure_units(&units)
+    }
+
+    /// [`Font::measure`] for UTF-16 code units.
+    pub fn measure_units(&self, units: &[u16]) -> (f32, f32) {
+        if units.is_empty() {
             return (0.0, 0.0);
         }
         let (mut w, mut h) = (0.0f32, self.line_spacing as f32);
@@ -156,7 +168,7 @@ impl Font {
         let mut lines = 0;
         let mut right = 0.0f32;
         let mut first = true;
-        for unit in text.encode_utf16() {
+        for &unit in units {
             match unit {
                 0x0A => {
                     widest = widest.max(w + right.max(0.0));

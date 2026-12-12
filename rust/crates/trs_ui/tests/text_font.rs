@@ -53,8 +53,8 @@ pub fn parse_fixture(spec: &str) -> Fixture {
                 let p: Vec<&str> = f[1].split(',').collect();
                 fx.anchors.push([p[0].parse().unwrap(), p[1].parse().unwrap()]);
             }
-            // The wrap rows belong to text_wrap.rs.
-            "culture" | "width" | "first" => {}
+            // The wrap rows belong to text_wrap.rs, the tag and layout rows to text_chat.rs.
+            "culture" | "width" | "first" | "tag" | "lwidth" => {}
             other => panic!("unknown fixture row {other}"),
         }
     }
