@@ -929,3 +929,165 @@ Run folders: `reports/tmp-8/s10-lang-*` (probe), `reports/tmp-8/s10-gate/` (the 
 - The data folder: `tools/gen-lang-data.sh <probe lang-out>`. Run the probe with `tools/build-lang-probe.sh` and `reports/tmp-8/run-s10.sh`
   (new letters each run, never overwrite). No snapshot bump, no ABI change in this stop.
 - Decisions 1 to 3 above are for the user before 1.0 languages, the globals wiring and the mod loader.
+
+## 8c1 status (2026-12-11): in-world and overlay layers, part 1 (partly done)
+
+Stop 8c1, the first of 8c. Done in one run: two slices with commits (the infrastructure and the port), and this status. Scope
+as the brief asked: `DrawInterface` 0-12, 14-17, 19-20 and `IngameFancyUI`. Result: **6 layers ported and checked by a vanilla
+run or by a vanilla-equal test; 2 more ported without a draw (checked by reading only)**; the other layers are BLOCKED or not
+started, with their exact fields below. No snapshot bump, no ABI change, no new client clock, no new local-player value, no window,
+on-screen or play test. Emote bubbles (layer 1_1) are 8g7a, not 8c1: out of this stop. Map / minimap (layer 16) is 8f1 in the
+parity checklist, not 8c1: out of this stop (the brief's range 14-17 includes it; the checklist and the plan table say 8f).
+
+### Per layer
+
+Vanilla method numbers (`DrawInterface_<n>`), as the probe's record marks them. "Equal" = the port's draw lines equal the vanilla
+record per call (position, rectangle, colour, rotation, origin, scale, effects, depth, texture size, blend, sampler, clip).
+
+| layer (vanilla name) | method | status | check | note |
+|---|---|---|---|---|
+| Interface Logic 1 | 0 | PARTLY | by reading | ported (`interface_logic1`, the `mouseLeftRelease` rule for item 58). No draw; the probe has no call to compare. Unit test only. |
+| MP Player Names | 20 | BLOCKED | none | see the blocked list (netMode, team and names in the snapshot, the head renderer) |
+| Emote Bubbles | 1_1 | out (8g7a) | | |
+| Entity Markers | 1_2 | NOT STARTED | | fields to confirm in the snapshot: `Player.MinionAttackTargetNPC`, the held item's summon flag |
+| Smart Cursor Targets | 2 | NOT STARTED | | `DrawSmartCursor` (Main.cs 47617); needs tile reads and the cursor target state |
+| Laser Ruler | 3 | EQUAL | vanilla run `ui-inworld-g` = `h` (cmp), 4680 draws, per call | `laser_ruler` |
+| Ruler | 4 | EQUAL | same run, 16 draws, per call | `ruler`; returns `rulerLineDisplayValues` (11, 4) |
+| Gamepad Lock On | 5 | BLOCKED | | `LockOnHelper` (538 lines, GameInput/LockOnHelper.cs): gamepad, step 9 |
+| Tile Grid Option | 6 | EQUAL | same run, 1 draw, per call | `tile_grid`; the fade (`MouseBuildingGridAlpha`) is an input and output (see decisions) |
+| Town NPC House Banners | 7 | BLOCKED | | see the blocked list |
+| Hide UI Toggle | 8 | PARTLY | by reading | `hide_ui_toggle`: the return value stops the layers (the only flag of this layer). No draw. Unit test. |
+| Wire Selection | 9 | NOT STARTED | | `WiresUI.HandleWiresUI` (GameContent/UI/WiresUI.cs, 705 lines) plus golf (8c2) |
+| Capture Manager Check | 10 | NOT STARTED | | `CaptureManager` (Graphics/Capture/CaptureManager.cs, 110 lines); decision 16 below |
+| Ingame Options | 11 | BLOCKED | | `IngameOptions.Draw` is the settings screen (8g) |
+| Fancy UI | 12 | NOT STARTED | | `IngameFancyUI` (UI/IngameFancyUI.cs, 235 lines) and `InGameUI.Draw`; the cover is 8b2's `ingame.rs` host |
+| Achievement Complete Popups | 13 | BLOCKED | | `InGameNotificationsTracker` (UI/InGameNotificationsTracker.cs, 108 lines): achievement data (15b) |
+| Entity Health Bars | 14 | BLOCKED | | see the blocked list (the largest of the stop: 324 lines) |
+| Invasion Progress Bars | 15 | BLOCKED | | `DrawInvasionProgress` (Main.cs 48800) and `BigBossProgressBar` (8g9b) |
+| Map / Minimap | 16 | out (8f1) | | |
+| Diagnose Net | 17 | NOT STARTED | | `ActiveNetDiagnosticsUI`: a developer screen (decision 1); off in play (`shouldDrawNetDiagnosticsUI`) |
+| Sign Tile Bubble | 19 | EQUAL | same run, 1 draw, per call (Linear/Clamp batch) | `sign_bubble`; the sign state is an input (see the blocked list) |
+
+The layer list: **equal to vanilla's 43-entry table** (`SetupDrawInterfaceLayers`, Main.cs 45645-45860). The names, in order, of
+`LayerTable::vanilla()` (`rust/crates/trs_ui/src/layers.rs`) and of the pristine table are the same 43 lines
+(`reports/tmp-8/8c1/vanilla-layer-names.txt` and `rust-layer-names.txt`, `cmp` equal; 8b2's `tests/data/layers_vanilla.txt` is the same).
+
+Active flags: vanilla has no per-layer flag. The `Draw()` return value is the flag, and only four layers return `false`: 8 (hide UI),
+10 (capture manager, when active), 11 (ingame options, when open) and 12 (fancy UI, when open). The probe runs every layer
+(`UI_RECORD`, "drawn=43 threw=0" in each run), so the flags are not exercised by the probe: they are unit-tested (`hide_ui_toggle`).
+The `DrawInterface` stop at the first `false` is 8b2's `layers.rs` (tested there).
+
+### Blocked and not started: the exact fields
+
+Read on 2026-12-11. A field the snapshot does not carry is a STOP for that layer; no snapshot bump was made.
+
+- **Entity Health Bars (14)**, `DrawInterface_14_EntityHealthBars` (Main.cs 46806-47130) and `DrawHealthBar` (Main.cs 22134):
+  - client-kept smoothing state `destroyerHB` (Main.cs 362, a `Vector2` that moves 1/50 per frame towards the Destroyer's head):
+    **a client-kept value: the user's decision (decision 17).** Not invented.
+  - `Lighting.Brightness` at the NPC's tile (the lighting of plan 68, read per NPC per frame): the port's lighting is not in the client draw yet.
+  - `Collision.CanHit` (the Destroyer's nearest segment): world collision per NPC.
+  - NPC rows per entry: `active`, `type`, `life`, `lifeMax`, `ShowLife`, `nameOver`, `netOffset`, `shimmerTransparency`, `gfxOffY`,
+    `realLife`, `ai[0]`, `width`, `height`, `position`, `Center`. The snapshot is checked per field before the port (not yet).
+  - Player rows: `position`, `Center` (local), `expertMode` (world).
+  - `HealthBarDrawSettings` (client setting), `PlayerInput.UsingGamepad` (step 9), `MouseWorld` (the mouse, client-local).
+  - **Vanilla quirk to keep:** the layer adds `netOffset` to each NPC's `position` in the draw (`npc[num2].position += npc[num2].netOffset`,
+    Main.cs 46830), so the position a later layer sees is changed. The port must do the same to the NPC copy it draws from.
+- **MP Player Names (20)**, `NewMultiplayerClosePlayersOverlay` (`pristine/Terraria/GameContent/UI/NewMultiplayerClosePlayersOverlay.cs`, 212 lines):
+  - `Main.netMode == 0` returns at once: single player (the probe's mode) draws nothing. The port's netMode is an input from the
+    client's connection state.
+  - `Main.teamNamePlateDistance` (a client setting), `Main.teamColor` (table), `Main.mouseTextColor` (the pulse, decided 2026-12-08).
+  - other players' names and team (`Player.name`, `Player.team`): **the snapshot's player rows must carry them; not checked yet.**
+  - `Main.MapPlayerRenderer.DrawPlayerHead` (the head, not ported: 8g), `Main.GetPlayerHeadBordersColor`, the scrying orb item 5644 texture,
+    `Main.instance.DrawHealthBar` (the helper of layer 14, blocked above), `ChatManager.DrawColorCodedStringWithShadow` (8b4, ported).
+- **Town NPC House Banners (7)**, `DrawNPCHousesInWorld` (Main.cs 41592): NPC rows `townNPC`, `homeless`, `homeTileX`, `homeTileY`,
+  `housingCategory`, `type`; the world's tiles (`active`, `type`, solid); `WorldGen.TownManager.AddOccupantsToList` (the town manager's
+  occupants: **server world state, not in the snapshot**); `UILinkPointNavigator.Shortcuts` (the hover, step 9); `EquipPage` (client UI state, 8g5).
+- **Invasion Progress Bars (15)**: the invasion state (`invasionProgress*`, `invasionSize`, world) and `BigBossProgressBar` (8g9b). Not in the snapshot.
+- **Achievement Complete Popups (13)**: the tracker's entries come from the achievement data (15b, not ported; decision 11). The draw is
+  ported only with the tracker's data as an input when 15b lands.
+- **Sign Tile Bubble (19)**: the sign state (`signBubble`, `signX`, `signY`, world pixels, set by the sign tile's interaction) is an input of
+  the port. Its source is the sign interaction (8e3). The fixture sets it; the snapshot does not carry it. **Named for 8e3, not invented here.**
+- **Wire Selection (9)**, **Capture (10)**, **Fancy UI (12)**, **Diagnose Net (17)**: see the table (not started, sizes above).
+
+### What was tried (for the blocked and not started ones)
+
+- Layer 14: the code was read in full (324 lines). The port needs the Lighting and Collision reads and `destroyerHB`; the NPC rows
+  of the snapshot were not checked. It was not written: the decision on `destroyerHB` comes first.
+- Layer 20: read in full (the class, 212 lines). The netMode 0 return means the single-player probe cannot show it; a netMode 1 fixture
+  needs the server connection of the probe, which is not built. Not written.
+- Layers 7, 9, 10, 12, 1_2, 2, 5, 17: read at the entry point only; the sizes and the inputs above are from that reading.
+
+### Probe and fixture (new)
+
+- `csharp/spike/headless/DrawRecordProbe.cs`, `UI_STATE=inworld`: the ruler on (`rulerLine`, `rulerGrid`, both toggles on: the new
+  player's ruler toggle is 1, i.e. off), velocity (3, 0), `shadowPos[2]` 2 px behind, the mouse (300, 200) on a screen position (5900, 4400),
+  `MouseShowBuildingGrid`, a sign at (6100, 4500).
+- **Found on the way:** the layers read the mouse after `PlayerInput`'s zoom setter, which puts back the cached input
+  (`_originalMouseX`, `CacheOriginalInput`). The first runs had mouseX 0 for that reason. The fixture now calls
+  `PlayerInput.CacheZoomableValues()`. `UI_MOUSE_TRACE=1` prints the mouse at each layer (stdout only; the record is not changed).
+- `tools/build-draw-probe.sh`: now adds `UiLayoutProbe.cs`. The probe's `DrawRecordProbe.cs` referenced its entry types (since 8b4), so the
+  draw-probe build had failed with 3 errors. Fixed with a new file and `mv`.
+- Runs (each a new letter, never overwritten): `reports/tmp-8/ui-inworld-{a,b,c,d}` are before the mouse fix (mouse 0): superseded, not used.
+  `ui-inworld-{e,f}` are the mouse trace runs. **`ui-inworld-g` and `ui-inworld-h` are the checked pair (cmp equal, record and batch sidecar).**
+- Check tool: `tools/ui-inworld-check.py <record> <layer...>` prints per layer the draw lines in the widget check's format.
+
+### Checks (commands and results)
+
+- Vanilla vs port, per call: `rust/crates/trs_ui/tests/inworld.rs` (4 tests): 4698 draw lines from the vanilla record
+  (`tests/data/inworld_vanilla.txt`, made from `ui-inworld-g`, equal to `h`) against the port's batch lines, one batch per layer with its own
+  `Begin` and `End`. Passes. **Mutation check:** the tile grid fade rate 0.2 to 0.3 fails the test at line 4703; restored byte for byte.
+- The 8a UI recorder scenes, regression (new build against the 8a logs, `cmp` equal): HUD (`s1-hud-1`), chat (`s1-chat-1`), NPC chat
+  (`s1-npcchat-1`), inventory (`run-inventory/rec-1`), chest (`run-chest/rec-1`), crafting (`run-crafting/rec-1`). Run folders
+  `reports/tmp-8/ui-{hud,chat,npcchat,inventory,chest,crafting}-r-*`. The main menu, the map and the bestiary are not recorded by 8a either
+  (its "Not run" list), so they are not checked here.
+- Layer order: 43 names equal to the pristine table (see above).
+
+### Gates (final tree: HEAD after the two commits below plus this section)
+
+```
+cargo test --release -q --no-fail-fast --workspace (TRS_REQUIRE_GPU=1, TRS_SHADER_ASM, TRS_TILE_ASM, TRS_LANG_PROBE=reports/tmp-8/s10-lang-k/lang-out, TRS_LANG_DATA=~/.local/share/terraria-rs/lang/en-US): exit=0; test result lines: 44; passed: 2106 failed: 0 ignored: 0
+NPC (V1=g6n1 V2=g6n2 check.sh 8c1a): types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}
+projectile (V1=h15 V2=h16 proj-check.sh 8c1a): types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}
+player 7e8s4a (player_drawset_check, sweep reports/tmp-7c/probe-player/player-sweep-7e8s4a.log, record player-record-7e8s4a.jsonl): states=1388 pass=1388 fail=0; body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3; head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0; "status": "FAIL" count 0
+player 7g3j5a (same): states=1652 pass=1652 fail=0; body states=1652 pass=1611 fail=0 not_comparable=36 no_record=5; head states=1652 pass=1652 fail=0 not_comparable=0 no_record=0; "status": "FAIL" count 0
+BG draw (reports/tmp-7c/bin/bg-draw-check.sh p21): draw PASS 360 / 360 in scope
+BG port (bg_sweep_check ... --port reports/tmp-7c/probe-bg/port-draw-p21.json): port states 600 PASS 600 FAIL 0
+flag-off world_snapshot (The_Dope_Base, 2145,274 960x540 1 12:00): cmp: identical to reports/tmp-7c/ws/base.png
+```
+
+Logs: `reports/tmp-8/8c1/` (cargo-test.log, bg-port.txt, player-*.json, ws-flagoff.png). Not committed (`reports/` is gitignored).
+
+### Commits (local, not pushed)
+
+- `81a02d3` Plan 70: 8c1 probe, the in-world fixture and its per-layer check (DrawRecordProbe.cs, build-draw-probe.sh, ui-inworld-run.sh, ui-inworld-check.py).
+- `bb37bcf` Plan 70: 8c1 slices 1-2 (trs_ui::inworld, lib.rs, tests/inworld.rs, tests/data/inworld_vanilla.txt). Layers 3, 4, 6, 19 checked; 0 and 8 by reading.
+- this section (the next commit).
+
+### Decisions for the user (not decided here)
+
+16. **Capture (layer 10):** is the photo/capture mode in 1.0? `CaptureManager` is 110 lines plus the capture UI. [Not ported until the user says.]
+17. **The Destroyer's health-bar smoothing (`destroyerHB`, layer 14):** a client-kept value that moves 1/50 per frame. Keep it as the
+    client's UI state (vanilla's behaviour), or derive it from the snapshot? [Not decided; layer 14 waits.]
+18. **The tile grid fade (`MouseBuildingGridAlpha`, layer 6) and the ruler's display values (`rulerLineDisplayValues`, layer 4):** both are
+    vanilla's client-kept values, read and written by the layers each frame. The port passes them in and returns them; they are not new
+    clocks. [Kept as the client's UI state; the user confirms.]
+19. **`hideUI` (F11) and `maxQ`:** the F11 toggle is a client input (step 9); `maxQ` is set when the UI is hidden. [Input; no change.]
+20. **Map layer (16) in the brief's range:** the brief lists 14-17 for 8c1; the plan's table and the checklist put the map in 8f1. [Kept in 8f1.]
+
+### Open items
+
+- Snapshot fields to check before layers 1_2, 14, 15, 20 and 7 (named above; no bump made): `Player.MinionAttackTargetNPC`, the held item's
+  summon flag, NPC `ShowLife`, `nameOver`, `netOffset`, `shimmerTransparency`, `gfxOffY`, `realLife`, `ai[0]`; the player's `name` and `team`;
+  the town manager's occupants; the invasion state. The snapshot's field list is the input of the next bump, which needs the user's OK.
+- The sign state (layer 19) comes with the sign interaction (8e3).
+- Layers 0 and 8 have no draw: their checks are by reading and by unit tests. A vanilla state probe (the mouse left release, the hide flag)
+  would make them probe-checked; not done (no draw to record).
+- The map's and the menu's UI recorder scenes are still not recorded (8a's open list).
+
+### Handoff (to 8c2 and the rest of 8c1)
+
+- `trs_ui::inworld` holds the layers ported so far; `tests/inworld.rs` is the pattern (a vanilla record, one batch per layer, `draw_lines`).
+  Add a layer by: a function in `inworld.rs` with its inputs as data, a probe fixture case (`UI_STATE`), `tools/ui-inworld-check.py` for
+  its section, and a case in the test.
+- The next stop of 8c1 (when the user says so): layers 2, 1_2, 9 and 12 (the fancy UI, 235 lines: its cover is 8b2's host), then 13, 15,
+  14 and 20 once the decisions 16 to 17 and the snapshot checks are in. 8c2 (bars and HUD) is a separate stop after 8b3b.
