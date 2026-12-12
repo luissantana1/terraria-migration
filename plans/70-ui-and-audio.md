@@ -375,6 +375,22 @@ Read but NOT in this bump (not approved; each is a named gap, not added; a furth
 - `netMode` (client connection state), the team colour table, `teamNamePlateDistance` and `HealthBarDrawSettings`: client settings,
   no snapshot field (the probe sets netMode through its env variable, like `PROJ_PORTAL_NETMODE`).
 
+### Decision of 2026-12-12 (8c1 part 5 answer, 'Player input'): the two smart cursor booleans as input bits (approved)
+
+- `Player.SmartCursorSettings.SmartAxeAfterPickaxe` and `Main.IsCameraTrackingObject` reach the sim as two bits of
+  `PlayerInput.light_bits`: `LB_SMART_AXE_AFTER_PICKAXE` (bit 5) and `LB_CAMERA_TRACKING_OBJECT` (bit 6). Bits 0-4 were
+  already used by the darkness and light readings (7g6). The input stays 42 bytes (`layout ok ... input=42/42`): no
+  layout change, no snapshot change, no new field. (The brief named `controls` as the first option; `light_bits` has
+  two free bits and `controls` bit 31 is also free, so the byte was chosen to keep the `controls` word unchanged.)
+- Source: the client's options and camera, set by the owning client for the local player only (the lookup runs only
+  for `whoAmI == Main.myPlayer`). The oracle and the dedicated server (headless) take the same two values from their
+  own statics, which is what vanilla reads. The VALIDATION_RULES.md row of 2026-12-12 records it.
+- Vanilla is not rewritten for this: `SmartCursorHelper` keeps reading its statics. The sim reads the bits, and the host
+  packs them from the same statics (`SimInput.Capture`), so both sides see the same booleans. No rewriter mode for the
+  vanilla side is needed.
+- Gaps the approval does not cover (stop, named later): the lookup's other inputs are checked per slice (see the 8c1
+  part 5 table); any new client-kept value beyond these two needs the user.
+
 ## 8a status (final, 2026-12-10)
 
 Stop 8a, the first stop of plan 70. All four parts have a tool and a check. The HUD is recorded; the inventory, chest and
