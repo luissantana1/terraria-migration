@@ -1711,3 +1711,113 @@ locked state) from the sim needs the same decision (those are managed statics th
 - Decide items 1 to 6 above (how the missing inputs reach the sim). Then: add them to the sim input, build `SmartCursorIn` from the sim (the FFI packer in `SmartCursorOracle.cs` shows every field), write the results into the v39 fields and the managed statics, turn the snapshot sweep's compare into the active check, and only then take `SVC_SMART_CURSOR` out of the u1 phase 53.
 - Look at the `CanHitLine` census mismatch on a baseline build.
 - Snapshot version stays 40.
+
+## 8c1 part 8 (2026-12-12): the CanHitLine census mismatch (cause and fix); the plain host build (`build-host.sh`) builds again
+
+Start: HEAD `21c3a85`, snapshot v40 (no bump, no ABI change). Commits: `81b65de` (CanHitLine), `dfe1cdf` (build-host), and the
+docs commit after them.
+
+### (a) CanHitLine census mismatch: present at the baseline `ab3f4d4`, cause found, fixed
+
+- **Baseline run** (worktree `ab3f4d4` built as the head, `tools/build-server.sh` and `cargo build --release -p terraria_rs`; the worktree
+  got the git-ignored inputs it needs: `pristine/`, `runtime/`, `server/`, `host/` copies, `CopyCost.cs`, and
+  `/tmp/claude-1000/terraria-reference`; the run used `ORACLE_SLOT=3`, a copy of the sandbox, not the serial path). Command:
+  `PLAYER_CENSUS=1 PLAYER_LIVE=1 ORACLE_SLOT=3 ORACLE_WAIT_CAP=560 tools/run-oracle-server.sh The_Dope_Base <out> 7000`.
+  Log `reports/tmp-8/p8/baseline-ab3f4d4-census.log` (run `465718`):
+  `[CAN-HIT] MISMATCH CanHitLine call=60974 p1=(49888,11456,1,1) p2=(49920,11472,1,1) csharp=False rust=True status=0`,
+  `[PLAYER] update: native=713214 managed=0 failures=0 ready=1`, `[CAN-HIT] CanHitLine calls=156956 mismatches=2`.
+  The same call and inputs came back in every run of the baseline (4 runs). **The mismatch predates the smart cursor work.**
+- **Cause:** `SolidCollisionBridge.EnsureRules` sent the Rust solid tables (`Main.tileSolid`, `tileSolidTop`, the TileID sets)
+  once, at the first collision call (tick 0). Vanilla sets `Main.tileSolid[484] = true` later (`Main.cs` 7610,
+  `Initialize_TileAndNPCData2`), and changes other entries at run time (`WorldGen.cs` 11051 and the `= false` lines for 484,
+  `Liquid.cs` 72-80 and the swaps at 1371-1378 for 546, `WaterfallManager.cs` 327 and 968 for 546). The probe read the
+  table at the mismatch: `[SOLIDDBG] rules len=754 solid484=0 ... tileSolid[484]=False tick=0`, and
+  `[CANDBG-RULES] ... now tileSolid[484]=True`. The mirror of the tiles was equal to the C# tiles at the call (5,040,000 of
+  5,040,000 records, 0 differences, checked in the worktree), so the tile data was right and only the table was stale.
+  Tile (3118,717) is type 484, solid: the walk from (3118,716) to (3120,717) checks it first, so vanilla says blocked
+  (csharp=False); Rust read it as not solid (rust=True). The Rust walk (`can_hit_line` in `tile_grid.rs`) matches vanilla's
+  `Collision.CanHitLine` (case 1 and case 2, the three-tile checks, the final tile check) and was not changed.
+- **Fix** (`81b65de`): `EnsureRules` compares the source tables with the copy last sent (`Put` helpers, no allocations after
+  the first call) and re-sends the tables when one entry differs; server and client copies (identical files, `csharp/server`
+  and `csharp/client` `PortDiag/SolidCollisionBridge.cs`). Cost: about 754 x 11 compares per collision call while the
+  bridge is on (`TileGridBridge.On`: shadow, live, census runs); nothing when it is off. Rust `trs_tile_grid_set_solid_rules`
+  already replaces the table (`clear` + `extend`), so the Rust side is unchanged except for the regression test
+  `can_hit_line_follows_the_solid_table_it_is_given` (`tile_grid.rs`; start (3,10) to (5,11), tile (3,11) type 484; solid 0 gives
+  clear, solid 1 gives blocked).
+- **Effect on gameplay:** only where the Rust collision answer is used. The census and the shadow runs use the C# answer, so
+  their output is unchanged. The native player path (`PLAYER_LIVE`, `native=...`) and `RUST_LIVE` read Rust's table: there
+  the solid flags of types 484 and 546 (and the other run-time entries) are now the vanilla values, where before they were the
+  values of tick 0. This moves Rust toward vanilla (not an engine-design difference, so no row in the table of expected
+  differences).
+- **Census after the fix** (`reports/tmp-8/p8/census-fix1.txt`, log `reports/run-server-472107.log`, run-config `build=be84e61042a5 ticks=7000 slot=4`):
+  `[CAN-HIT] CanHit calls=724 mismatches=0`, `[CAN-HIT] CanHitLine calls=156950 mismatches=0`, `[CAN-HIT] CanHitWithCheck calls=4 mismatches=0`,
+  `[SOLID-COLLISION] summary calls=1749 mismatches=0 top_calls=12 top_mismatches=0`, `[PLAYER] update: native=714614 managed=0 failures=0 ready=1`.
+- **Note on the census counts:** the call and native counts differ a little between runs of the same build (`CanHitLine calls`
+  156956, 156950; `native` 713214, 713618, 714232, 714614). The mismatch itself is stable. Not investigated; the gate is
+  `mismatches=0`, `managed=0`, `failures=0`.
+- Diagnostics used (worktree only, not committed): a dump in `CanHitBridge.CompareCanHitLine` of the 7x7 tiles around the call
+  (C# backing vs mirror) and of the whole-world mirror; the mirror index is `x * Main.tile.GetLength(1) + y` (2401 rows, not
+  `maxTilesY`). The worktree was removed (`git worktree remove --force`); the logs are in `reports/tmp-8/p8/`
+  (`baseline-ab3f4d4-census.log`, `baseline-ab3f4d4-census-diag.log`).
+
+### (b) `tools/build-host.sh` builds again
+
+- **Why host/ failed:** the rewriter's `draw-record` mode (8b2, `Rewriter.cs` 3768 onward) puts `DrawBatchProbe.Begin/End` calls
+  into `host/` (290 call sites). The class was in `csharp/spike/headless/DrawRecordProbe.cs`, which only
+  `tools/build-draw-probe.sh` compiles. So the plain host build failed since 8b (`csc exit=1 errors=290`), and the probe build
+  passed.
+- **Fix** (`dfe1cdf`): the class moves unchanged to `csharp/client/PortDiag/DrawBatchProbe.cs`, so every build over the client
+  sources has it; `DrawRecordProbe.cs` loses the class. Without `DRAW_RECORD` the class writes nothing (its calls still push the
+  blend and the matrix string, as before). Chosen over regenerating `host/` without the batch probe: `host/` is the result of
+  the rewriter modes applied in order over several sessions, and no single script can reproduce it (open item below).
+- **Output trees:** the plain host build writes `build-host/`, the probe build `reports/draw-probe/`; both use the same sources.
+- **Decision for the user (open):** keep the batch probe calls in `host/` (current state) or regenerate `host/` without them
+  (a rewriter mode or a rebuild of `host/` from `pristine/` in the order the modes were applied). The build is green either way.
+- `tools/run-playtest.sh` was not run (read only). Its prerequisites are in place: `build-host/Terraria.exe` (built this run); it
+  copies that file into `runtime/Terraria.exe` and runs `tools/build-host.sh` itself.
+
+### Checks that the probes still produce the same logs
+
+- UI record (offscreen, `tools/ui-inworld-run.sh p8 <state>`, compared with `reports/tmp-8/ui-<state>-r2`): hud, chat,
+  npcchat, inventory, chest, crafting: `rec.jsonl` and `rec.jsonl.batch` equal in 6 of 6 (`[ui-record] layers=43 drawn=43 threw=0`
+  for hud, chat, npcchat; `drawn=42 threw=1` for inventory, chest, crafting, the known 8a blocked state).
+- Projectile draw sweep (`reports/tmp-7c/bin/run-proj-probe.sh p8p1`): the record equals the record of the probe built from the
+  tree before this part (the shim: only the `DrawBatchProbe` move, `ab3f4d4` otherwise), byte for byte (`cmp`).
+- NPC draw sweep (`run-probe.sh p8n1`): the 4,182 labels of the reference (`record-g6n1.jsonl`) have the same draw rows once the
+  `seq` numbers are removed; the new run adds the 13 lunar-pillar states (`fh`, `fk`, `fs`), added to the probe source in
+  `a5f984e` after the reference was recorded.
+- **Pre-existing drift, not from this part:** the reference projectile log `proj-sweep-p1.log` says `draw-throws 83`; the probe
+  from the current source (and the pre-move build) says `draw-throws 7`, and its records differ from `proj-record-p1.jsonl` in
+  labels (`sw`, `sx` states added to the source after `p1`). The gates below use the references as they were, and pass.
+
+### Gates (final tree: `dfe1cdf` plus the docs commit)
+
+- `cargo test --release -q --no-fail-fast --workspace` (TRS_REQUIRE_GPU=1, `TRS_SHADER_ASM` and `TRS_TILE_ASM` from `work-7g1b`, `TRS_LANG_PROBE=.../reports/tmp-8/s10-lang-k/lang-out`, `TRS_LANG_DATA`): `EXIT 0`; 44 `test result` lines, passed 2122, failed 0, ignored 0 (log `reports/cargo-test-part8.log`). One test more than part 7 (the regression test).
+- `cargo build --release -p terraria_rs`: `Finished release profile`.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`.
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715` (was `csc exit=1 errors=290`).
+- `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- `SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8/p8/gate-sweep.txt 600`
+  (`reports/run-server-481144.log`): `[check] world ... 36be1e8e59558b175afd4db6303424b8 (expect 36be1e8e59558b175afd4db6303424b8)`;
+  `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=284/284 world=75/75 trailRow=13/13 trailPoint=13/13 player=1479/1479 version=40`;
+  `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0`.
+- Player census (7,000 ticks, the lines above, `census-fix1.txt`): `CanHitLine calls=156950 mismatches=0`; `native=714614 managed=0 failures=0`.
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh p8`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh p8`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Player drawset `7e8s4a` (`player_drawset_check -- player-sweep-7e8s4a.log check-p8-7e8s4a.json player-record-7e8s4a.jsonl`): `states=1388 pass=1388 fail=0`; `body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3`; `head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0`; `"status": "FAIL"` count 0.
+- Player drawset `7g3j5a`: `states=1652 pass=1652 fail=0`; `body states=1652 pass=1611 fail=0 not_comparable=36 no_record=5`; `head states=1652 pass=1652 fail=0 not_comparable=0 no_record=0`; `"status": "FAIL"` count 0.
+- BG draw (`reports/tmp-7c/bin/bg-draw-check.sh p21`): `draw PASS 360 / 360 in scope`. Port (`bg_sweep_check -- ../reports/tmp-7c/probe-bg/bg-draw-sweep-p21.log --port ../reports/tmp-7c/probe-bg/port-p7-p21.json`): `surface draw PASS 600 / 600 in scope; skipped 0` (the check rewrote the json with the same result).
+- Flag-off `world_snapshot` (`reports/tmp-7c/ws/p8x.png`): `cmp` with `reports/tmp-7c/ws/base.png`: byte-identical.
+- 8a regression (`tools/ui-inworld-run.sh p8 <state>` vs `reports/tmp-8/ui-<state>-r2`): hud, chat, npcchat, inventory, chest, crafting: record and batch equal (6 of 6).
+
+### Commits (local, not pushed)
+
+- `81b65de` Plan 70 8c1 part 8: solid rule tables re-sent when vanilla changes them (CanHitLine census mismatch).
+- `dfe1cdf` Plan 70 8c1 part 8: DrawBatchProbe compiled with the client sources (build-host gap).
+- This section: one docs commit after them.
+
+### Handoff (to the next run; 8c2 and the sim-owned smart cursor NOT started)
+
+- The smart cursor items 1 to 6 (part 7) are still the user's decision. The `CanHitLine` item is closed (part 8 (a)).
+- Decide the open item of part 8 (b): the batch probe calls in `host/`.
+- Snapshot version stays 40.
