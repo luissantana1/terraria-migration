@@ -4550,6 +4550,69 @@ internal sealed class DrawProbeGame : Main
 			+ " ghost=" + p.ghost + " dead=" + p.dead + " gfxOffY=" + p.gfxOffY + " top=" + p.Top.X + "," + p.Top.Y + " height=" + p.height);
 	}
 
+	// Plan 70 (8c2b part 2; UI_STATE=settingsinv, ctrlhint, ctrlhintspec, ctrlhintearly, infoall, infohide, infoinv, infocal,
+	// infoinvhover, builder, builderfew, builderhover): the settings button (layer 29), the control hints (29B), the info accessories
+	// (28) and the builder toggles (31) on the in-world fixture's screen (5900, 4400); mouse (300, 200) unless UI_MOUSE=x,y.
+	// settingsinv: the inventory open (the button's inventory branch). ctrlhint: the local player dead for 70 ticks (CanDeathSpectate)
+	// with player 1 alive and active (the button's dead branch is in the same record); ctrlhintspec: alive, spectating player 1;
+	// ctrlhintearly: dead for 10 ticks (no hint). infoall: every accessory, time 13500 (watch), moon phase 3, hideInfo all false;
+	// infohide: hideInfo[0] and [3]; infoinv: the inventory open with six accessories and hideInfo[3] (the icons, dimmed when hidden);
+	// infocal: night with a blood moon (the calendar's icon 8) and the watch; infoinvhover: infoinv with the mouse on UI_MOUSE.
+	// builder: the inventory open with every toggle (ruler, grid, actuation device, paint sprayer, wires, torches), mixed statuses;
+	// builderfew: ruler, grid and the block replacer only; builderhover: builder with the mouse on UI_MOUSE.
+	private void ProbeInWorld2Fixture(string state)
+	{
+		screenPosition = new Microsoft.Xna.Framework.Vector2(5900f, 4400f);
+		mouseX = 300;
+		mouseY = 200;
+		string um = Environment.GetEnvironmentVariable("UI_MOUSE");
+		if (um != null) { var parts = um.Split(','); mouseX = int.Parse(parts[0]); mouseY = int.Parse(parts[1]); }
+		Terraria.GameInput.PlayerInput.CacheZoomableValues();
+		mouseTextColor = 230;
+		Player p = player[0];
+		p.spectating = -1;
+		time = 13500.0; dayTime = true; moonPhase = 3; bloodMoon = false; eclipse = false;
+		worldSurface = 300.0; rockLayer = 400.0;
+		for (int k = 0; k < p.hideInfo.Length; k++) p.hideInfo[k] = false;
+		if (state.StartsWith("ctrlhint"))
+		{
+			player[1] = new Player();
+			player[1].active = true;
+			player[1].whoAmI = 1;
+			player[1].position = p.position + new Microsoft.Xna.Framework.Vector2(200f, 0f);
+			if (state == "ctrlhintspec") p.spectating = 1;
+			else { p.dead = true; p.ghost = false; p.deadTime = state == "ctrlhintearly" ? 10 : 70; }
+		}
+		if (state == "settingsinv") playerInventory = true;
+		if (state.StartsWith("info"))
+		{
+			p.accWatch = 3; p.accWatchTime = 0.0; p.accCompass = 1; p.accDepthMeter = 1; p.accCalendar = true; p.accStopwatch = true;
+			if (state == "infoall" || state == "infohide")
+			{
+				p.accWeatherRadio = true; p.accFishFinder = true; p.accOreFinder = true; p.accCritterGuide = true; p.accThirdEye = true;
+				p.accJarOfSouls = true; p.accDreamCatcher = true;
+			}
+			if (state == "infoinv" || state == "infoinvhover") { playerInventory = true; p.accFishFinder = true; p.hideInfo[3] = true; }
+			if (state == "infohide") { p.hideInfo[0] = true; p.hideInfo[3] = true; }
+			if (state == "infocal") { dayTime = false; bloodMoon = true; time = 6000.0; p.accStopwatch = false; p.accCompass = 0; p.accDepthMeter = 0; }
+		}
+		if (state.StartsWith("builder"))
+		{
+			playerInventory = true;
+			p.rulerLine = true; p.rulerGrid = true;
+			for (int k = 0; k < 12; k++) p.builderAccStatus[k] = 0;
+			if (state != "builderfew")
+			{
+				p.InfoAccMechShowWires = true; p.autoPaint = true; p.autoActuator = true; p.unlockedBiomeTorches = true;
+				int[] st = { 0, 1, 0, 1, 1, 2, 3, 0, 1, 1, 1, 0 };
+				for (int k = 0; k < 12; k++) p.builderAccStatus[k] = st[k];
+			}
+		}
+		Console.WriteLine("[ui-record] inworld2 state=" + state + " mouse=" + mouseX + "," + mouseY + " dead=" + p.dead + " deadTime=" + p.deadTime + " spectating=" + p.spectating
+			+ " CanDeathSpectate=" + p.CanDeathSpectate + " playerInventory=" + playerInventory + " extraSlots=" + p.GetAmountOfExtraAccessorySlotsToShow()
+			+ " maxTilesX=" + maxTilesX + " maxTilesY=" + maxTilesY + " mouseTextColor=" + mouseTextColor + " pos=" + p.position.X + "," + p.position.Y + " size=" + p.width + "x" + p.height);
+	}
+
 	// Plan 70 (8b-prep, question i; UI_RECORD=1, DRAW_RECORD=<path>): one frame of the HUD on a fixture: in the world (menu off),
 	// the local player with a minimal inventory, no UIState open. The layers are set up as DrawInterface does (SetupDrawInterfaceLayers),
 	// then each layer is drawn with GameInterfaceLayer.Draw's own zoom, Begin and End, calling its DrawSelf by reflection inside
@@ -4900,6 +4963,11 @@ internal sealed class DrawProbeGame : Main
 					}
 					break;
 				}
+				case "settingsinv": case "ctrlhint": case "ctrlhintspec": case "ctrlhintearly":
+				case "infoall": case "infohide": case "infoinv": case "infocal": case "infoinvhover":
+				case "builder": case "builderfew": case "builderhover":
+					ProbeInWorld2Fixture(uiState);
+					break;
 				case "barsclassic": case "barsfancy": case "barsfancytext": case "barshorizontal": case "barshorizontaltext": case "barshorizontalfull":
 				case "breath": case "lava": case "buffs":
 					ProbeBarsFixture(uiState);
@@ -4921,6 +4989,10 @@ internal sealed class DrawProbeGame : Main
 			else { Terraria.GameInput.PlayerInput.SetZoom_Unscaled(); transform = Matrix.Identity; }
 			spriteBatch.Begin(SpriteSortMode.Deferred, null, null, null, null, null, transform);
 			// Plan 70 (8c1): the mouse at the start of each layer (the in-world layers read it; a layer may change it).
+			if (name.Contains("Info Accessories") || name.Contains("Settings Button") || name.Contains("Builder Accessories"))
+				Console.WriteLine("[ui-record] layout at " + name + " mH=" + typeof(Main).GetField("mH", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null) + " EquipPage=" + EquipPage + " horizontal=" + ShouldDrawInfoIconsHorizontally + " iconsPerColumn=" + Terraria.UI.Gamepad.UILinkPointNavigator.Shortcuts.NPCS_IconsPerColumn
+					+ " iconsTotal=" + Terraria.UI.Gamepad.UILinkPointNavigator.Shortcuts.NPCS_IconsTotal + " playerInventory=" + playerInventory + " ingameOptionsWindow=" + ingameOptionsWindow + " mouseExit=" + mouseExit + " exitScale=" + exitScale
+					+ " mouseText=" + mouseText + " mouseInterface=" + player[0].mouseInterface + " mouse=" + mouseX + "," + mouseY + " UIScreen=" + Terraria.GameInput.PlayerInput.UIScreenWidth + "x" + Terraria.GameInput.PlayerInput.UIScreenHeight + " MapStyle=" + mapStyle + " mapEnabled=" + mapEnabled);
 			if (Environment.GetEnvironmentVariable("UI_MOUSE_TRACE") != null) Console.WriteLine("[ui-record] mouse at " + name + " mouseX=" + mouseX + " mouseY=" + mouseY + " screen=" + screenPosition.X + "," + screenPosition.Y);
 			try
 			{

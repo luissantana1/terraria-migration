@@ -2455,3 +2455,928 @@ pub fn buffs(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, p: &BarPla
     out.hover_slot = num;
     Ok(out)
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// 8c2b part 2 (2026-12-12): the settings button, the control hints, the info accessories and the builder toggles.
+//
+// Layers (vanilla's own names, `reports/tmp-8/8c1/vanilla-layer-names.txt`): "Info Accessories Bar" (`DrawInterface_28_InfoAccs`),
+// "Settings Button" (`DrawInterface_29_SettingsButton`), "Control Hints" (`DrawInterface_29B_ControlHints`), "Builder Accessories
+// Bar" (`DrawInterface_31_BuilderAccToggles`). The hotbar and its lock icon are 8d, not here.
+//
+// Inputs as data: the snapshot's v42 fields (`PlayerSnap`, `WorldSnap`), the client values (decision 24: `mouseExit`, `exitScale`,
+// `playerInventory`, `ingameOptionsWindow`; the client settings `PushEquipmentAreaUp` and `ShowGamepadHints`), the language
+// strings (`InfoLabels`) and the client layout values another layer computes (`mH`, the housing icon counts, the equipment page).
+//
+// Hooks (named, not ported; each is a field of the layer's output, or an input): the hover writes (`Main.mouseInterface`,
+// `cursorItemIconEnabled`, `mouseText` and `MouseTextNoOverride`, `changeItem`) are 8e1's; `SoundEngine.PlaySound(12)` and
+// `DoStatefulTickSound` are 8h's; `UILinkPointNavigator.SetPosition` is the UI navigation's (returned as `link_points`);
+// `IngameOptions.Open`/`Close` are 8g's (`SettingsOut::click`); the hide-info and builder toggle clicks are sim commands (the
+// player module): `InfoOut::toggle_hide`, `BuilderOut::set_status`; the gamepad glyph of the settings button is not drawn
+// (`SettingsOut::gamepad_glyph`).
+//
+// Not computable from the snapshot (v42 has what the decisions list; nothing else may be added), so they are inputs and the
+// part is PARTLY in plan 70 '8c2b part 2': the info lines whose text reads weather and cloud values (`maxRaining`, `numClouds`,
+// `windSpeedCurrent`, `Sandstorm.Happening`, `IsItStorming`), the fishing conditions, the ore finder's `BestOreType`, the NPC
+// scans of the critter guide and the third eye (and their counter writes), `lastCreatureHit` and the banner kill count, the DPS
+// meter, and the stopwatch's speed (`instantMovementAccumulatedThisFrame`, `isPerformingJump_DownDash`, `SlimeDontHyperJump`,
+// `merman`, `ignoreWater`, `shimmerWet`, `trident`); and for the builder toggles `InfoAccMechShowWires`, `autoPaint`,
+// `autoActuator` and `unlockedBiomeTorches`. These arrive as [`InfoOther`] texts and `BuilderGates` bools.
+// ---------------------------------------------------------------------------------------------------------------------------
+
+/// The settings button's inputs (`DrawInterface_29_SettingsButton`, `RefreshSettingsButtonStatus`, `DrawSettingButton`).
+#[derive(Clone, Debug)]
+pub struct SettingsInput<'a> {
+    /// `PlayerInput.UIScreenWidth`, `UIScreenHeight`.
+    pub ui_screen_width: i32,
+    pub ui_screen_height: i32,
+    /// `Main.playerInventory` and `Main.ingameOptionsWindow` (the client's, decision 24), `LocalPlayer.dead`.
+    pub player_inventory: bool,
+    pub ingame_options_window: bool,
+    pub dead: bool,
+    /// `PlayerInput.SettingsForUI.PushEquipmentAreaUp` (client setting).
+    pub push_equipment_area_up: bool,
+    /// `Player.GetAmountOfExtraAccessorySlotsToShow()` (0 to 2): reads `dye[]`, `armor[18..19]` and `IsItemSlotUnlockedAndUsable`,
+    /// which the snapshot does not carry (an input: BLOCKED on those names).
+    pub extra_accessory_slots: i32,
+    /// `Main.mH` (0 or 256: the equipment area rule in the inventory layer, client layout).
+    pub mh: i32,
+    pub mouse: [i32; 2],
+    /// `LocalPlayer.mouseInterface` before this layer, `PlayerInput.IgnoreMouseInterface`, `Main.mouseLeft`, `mouseLeftRelease`.
+    pub mouse_interface: bool,
+    pub ignore_mouse_interface: bool,
+    pub mouse_left: bool,
+    pub mouse_left_release: bool,
+    pub using_gamepad: bool,
+    /// `Lang.inter[62]` ("Settings") and the size matcher "Settings".
+    pub text: &'a str,
+    pub size_matcher: &'a str,
+}
+
+/// The client-kept values of the settings button (decision 24): `Main.mouseExit` and `Main.exitScale` (0.8 at start, Main.cs 20064).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SettingsState {
+    pub mouse_exit: bool,
+    pub exit_scale: f32,
+}
+
+impl Default for SettingsState {
+    fn default() -> Self {
+        SettingsState { mouse_exit: false, exit_scale: 0.8 }
+    }
+}
+
+/// What the settings button writes outside the draw (hooks).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SettingsOut {
+    /// `Main._settingsButtonIsPushedToSide`.
+    pub pushed_to_side: bool,
+    /// The draw ran (vanilla's gate passed) and the button's position (`UILinkPointNavigator.SetPosition(308, ..)`).
+    pub drawn: bool,
+    pub position: [i32; 2],
+    /// `Some(open)`: the click ran `IngameOptions.Open` (true) or `Close` (false) (8g).
+    pub click: Option<bool>,
+    /// `Main.player[myPlayer].mouseInterface = true` was written (8e1).
+    pub mouse_interface: bool,
+    /// `SoundEngine.PlaySound(12)` (8h).
+    pub sound12: bool,
+    /// The gamepad branch ran (`PlayerInput.UsingGamepad`): its glyph (`MapFull`) is not drawn and the click can come from the trigger.
+    pub gamepad_glyph: bool,
+}
+
+/// `Main.RefreshSettingsButtonStatus`: the button's position (and whether it is pushed to the side).
+pub fn settings_button_position(i: &SettingsInput) -> ([i32; 2], bool) {
+    let mut pos_x = i.ui_screen_width - 110;
+    let mut pos_y = i.ui_screen_height - 20;
+    let extra = i.extra_accessory_slots;
+    if i.dead {
+        pos_x += 40;
+        return ([pos_x, pos_y], false);
+    }
+    pos_y -= (i.push_equipment_area_up as i32) * 30;
+    let mut pushed = false;
+    if !i.ingame_options_window {
+        let mut num = 174 + i.mh;
+        let num2 = 950;
+        if i.ui_screen_height < num2 && extra == 2 {
+            num -= (47.600002f32 * (extra - 1) as f32) as i32;
+        }
+        let num3 = num + (47.600002f32 * (8 + extra) as f32) as i32;
+        if pos_y - 28 <= num3 {
+            pos_x -= 140;
+            pos_y = num3;
+            pos_y -= 47;
+            pos_y += 30;
+            pushed = true;
+        }
+    }
+    ([pos_x, pos_y], pushed)
+}
+
+/// `Main.DrawInterface_29_SettingsButton` with `DrawSettingButton` (Main.cs 46519, 46563): the "Settings" text in `DeathText`, four
+/// black shadow copies at 2 px and the white one, scaled by `(scale - 0.2) * matcher.X / text.X` (MouseText measures), the scale
+/// eased 0.02 per frame towards 0.96 (hovered) or 0.8. `state` is the client's `mouseExit`/`exitScale`.
+pub fn settings_button(batch: &mut UiBatch, fonts: &TextFonts, i: &SettingsInput, state: &mut SettingsState) -> Result<SettingsOut, UiError> {
+    let mut out = SettingsOut::default();
+    if !(i.player_inventory || i.ingame_options_window || i.dead) {
+        return Ok(out);
+    }
+    let (pos, pushed) = settings_button_position(i);
+    out.pushed_to_side = pushed;
+    out.drawn = true;
+    out.position = pos;
+    let (pos_x, pos_y) = (pos[0], pos[1]);
+    let text = u16s(i.text);
+    let matcher = measure(fonts, FontId::MouseText, &u16s(i.size_matcher));
+    let size = measure(fonts, FontId::MouseText, &text);
+    let death = measure(fonts, FontId::DeathText, &text);
+    let num = matcher[0] / size[0];
+    if state.mouse_exit {
+        if (state.exit_scale as f64) < 0.96 {
+            state.exit_scale += 0.02;
+        }
+    } else if (state.exit_scale as f64) > 0.8 {
+        state.exit_scale -= 0.02;
+    }
+    for k in 0..5 {
+        let (mut dx, mut dy) = (0i32, 0i32);
+        let mut color = [0u8, 0, 0, 255];
+        match k {
+            0 => dx = -2,
+            1 => dx = 2,
+            2 => dy = -2,
+            3 => dy = 2,
+            _ => color = [255, 255, 255, 255],
+        }
+        draw_string(batch, fonts, FontId::DeathText, &text, [(pos_x + dx) as f32, (pos_y + dy) as f32], color, [death[0] / 2.0, death[1] / 2.0], [(state.exit_scale - 0.2) * num; 2])?;
+    }
+    let mut flag = false;
+    if i.using_gamepad {
+        out.gamepad_glyph = true;
+    }
+    let (mx, my) = (i.mouse[0] as f32, i.mouse[1] as f32);
+    let (px, py) = (pos_x as f32, pos_y as f32);
+    if mx > px - death[0] / 2.0 && mx < px + death[0] / 2.0 && my > py - death[1] / 2.0 && my < py + death[1] / 2.0 - 10.0 && !i.mouse_interface {
+        if !i.ignore_mouse_interface {
+            if !state.mouse_exit {
+                out.sound12 = true;
+            }
+            state.mouse_exit = true;
+            out.mouse_interface = true;
+            if i.mouse_left_release && i.mouse_left {
+                state.mouse_exit = false;
+                state.exit_scale = 0.8;
+                flag = true;
+            }
+        }
+    } else {
+        state.mouse_exit = false;
+    }
+    if flag {
+        out.click = Some(!i.ingame_options_window);
+    }
+    Ok(out)
+}
+
+/// The control hints' inputs (`DrawInterface_29B_ControlHints` -> `DrawSpectatingControlHint`, Main.cs 45945).
+#[derive(Clone, Debug)]
+pub struct ControlHintInput<'a> {
+    pub screen_width: i32,
+    pub screen_height: i32,
+    /// `LocalPlayer.spectating` and `CanDeathSpectate` (snapshot v42), `AnyoneToSpectate()` (see [`any_to_spectate`]).
+    pub spectating: i32,
+    pub can_death_spectate: bool,
+    pub any_to_spectate: bool,
+    /// `Main.drawingPlayerChat` (the chat layer's, 8e) and `PlayerInput.SettingsForUI.ShowGamepadHints` (client setting).
+    pub drawing_player_chat: bool,
+    pub show_gamepad_hints: bool,
+    pub mouse_text_color: u8,
+    /// `Language.GetTextValue("Game.SpectateHint")` and `("Game.SpectateHintChangeTarget")`.
+    pub hint: &'a str,
+    pub hint_change_target: &'a str,
+}
+
+/// `Player.AnyoneToSpectate()` for the local player `local` from the snapshot's player rows (`(slot, dead)`): `CanSpectate(i)` is
+/// `active && (!dead || (i == spectating && deadTime < SpectatingLingerAfterDeath))`. The linger clause needs `deadTime`; it only
+/// matters when `spectating >= 0`, where the hint condition is true anyway (`... || spectating >= 0`), so it is left out.
+pub fn any_to_spectate(local: i32, rows: &[(i32, bool)]) -> bool {
+    rows.iter().any(|&(slot, dead)| slot != local && !dead)
+}
+
+/// `Main.DrawSpectatingControlHint`: the hint text, centred at the bottom of the screen, with the chat manager's shadow.
+pub fn control_hints(batch: &mut UiBatch, fonts: &TextFonts, i: &ControlHintInput) -> Result<bool, UiError> {
+    if !(((i.can_death_spectate && i.any_to_spectate) || i.spectating >= 0) && !i.drawing_player_chat && !i.show_gamepad_hints) {
+        return Ok(false);
+    }
+    let text = u16s(if i.spectating >= 0 { i.hint_change_target } else { i.hint });
+    let w = measure(fonts, FontId::MouseText, &text)[0];
+    let m = i.mouse_text_color;
+    let input = TextInput { pulse: i.mouse_text_color, ..TextInput::default() };
+    let pos = [(i.screen_width / 2) as f32 - w / 2.0, (i.screen_height - 30) as f32];
+    let _ = draw_with_shadow(batch, fonts, FontId::MouseText, &text, pos, [m, m, m, m], 0.0, [0.0, 0.0], [1.0, 1.0], -1.0, 2.0, &input)?;
+    Ok(true)
+}
+
+/// `Main.OurFavoriteColor`.
+pub const OUR_FAVORITE_COLOR: [u8; 4] = [255, 231, 69, 255];
+
+/// The info accessories' player inputs: the v42 snapshot fields and the position.
+#[derive(Clone, Debug, Default)]
+pub struct InfoPlayer {
+    pub acc_watch: i32,
+    pub acc_watch_time: f64,
+    pub acc_depth_meter: i32,
+    pub acc_compass: i32,
+    pub acc_calendar: bool,
+    pub acc_weather_radio: bool,
+    pub acc_stopwatch: bool,
+    pub acc_ore_finder: bool,
+    pub acc_fish_finder: bool,
+    pub acc_jar_of_souls: bool,
+    pub acc_dream_catcher: bool,
+    pub acc_critter_guide: bool,
+    pub acc_third_eye: bool,
+    pub hide_info: [bool; 13],
+    pub position: [f32; 2],
+    pub width: i32,
+    pub height: i32,
+    pub chest: i32,
+    pub sign: i32,
+}
+
+/// The world values of the info accessories (`WorldSnap` and the loaded world's size).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct InfoWorld {
+    pub time: f64,
+    pub day_time: bool,
+    pub moon_phase: i32,
+    pub blood_moon: bool,
+    pub eclipse: bool,
+    pub world_surface: f64,
+    pub rock_layer: f64,
+    pub max_tiles_x: i32,
+    pub max_tiles_y: i32,
+}
+
+/// The client's values for the info accessories: screen, mouse, layout (decision 24 and the other layers' client layout).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct InfoUi {
+    pub screen_width: i32,
+    pub screen_height: i32,
+    pub player_inventory: bool,
+    /// `Main.npcChatText` is non-empty (the NPC dialog is open): `CanShowInfoAccs` reads it.
+    pub npc_chat_open: bool,
+    pub mouse_text_color: u8,
+    pub map_style: i32,
+    pub map_enabled: bool,
+    pub mouse: [i32; 2],
+    pub ignore_mouse_interface: bool,
+    pub mouse_left: bool,
+    pub mouse_left_release: bool,
+    /// `GameCulture.FromCultureName(Russian).IsActive` (English only for now: false).
+    pub russian: bool,
+    /// `Main.ShouldDrawInfoIconsHorizontally` (client layout, set by the inventory layer).
+    pub horizontal_icons: bool,
+    /// `Main.mH`, `Main.EquipPage`, `UILinkPointNavigator.Shortcuts.NPCS_IconsPerColumn` and `NPCS_IconsTotal`.
+    pub mh: i32,
+    pub equip_page: i32,
+    pub npcs_icons_per_column: i32,
+    pub npcs_icons_total: i32,
+    /// `Main.mouseText` is already set by an earlier layer.
+    pub mouse_text_taken: bool,
+}
+
+/// One info line whose text the port cannot compute from the snapshot (see the section note): the finished text and its colour
+/// flags. `dim`: `infoTextColor = (100, 100, 100, mouseTextColor)` (the "none" texts). `gold`: the critter guide's gold critter
+/// (`DrawInfoAccs_AdjustInfoTextColorsForNPC`).
+#[derive(Clone, Debug, Default)]
+pub struct InfoOther {
+    pub text: String,
+    pub dim: bool,
+    pub gold: bool,
+}
+
+/// The language strings of the info accessories (`Language.GetTextValue`; `{0}` is the argument) and the hover labels
+/// (`Lang.inter[95..106]`, by line number `num`).
+#[derive(Clone, Debug)]
+pub struct InfoLabels {
+    pub time_am: String,
+    pub time_pm: String,
+    pub moon_phases: [String; 8],
+    pub compass_east: String,
+    pub compass_center: String,
+    pub compass_west: String,
+    pub depth: String,
+    pub depth_level: String,
+    pub layer_underworld: String,
+    pub layer_caverns: String,
+    pub layer_underground: String,
+    pub layer_space: String,
+    pub layer_surface: String,
+    /// Indexed by `num` (0 watch, 1 weather, 2 fish finder, 3 compass, 4 depth, 5 third eye, 6 jar of souls, 7 calendar,
+    /// 9 stopwatch, 10 ore finder, 11 critter guide, 12 dream catcher); 8 is unused (the calendar's `num` 8 maps to 7 for toggles).
+    pub hover: [String; 13],
+}
+
+/// What the info accessories write outside the draw (hooks).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct InfoOut {
+    /// `Main.mouseText`/`MouseTextNoOverride(text)`: the hover label (8e1). `mouse_text_set`: `Main.mouseText = true` was written.
+    pub hover_text: Option<String>,
+    pub mouse_text_set: bool,
+    /// `Main.player[myPlayer].mouseInterface = true` was written (8e1).
+    pub mouse_interface: bool,
+    /// The clicked toggle's index into `hideInfo` (`num26`): a sim command (the player module). `SoundEngine.PlaySound(12)` goes with it.
+    pub toggle_hide: Option<usize>,
+    /// `DoStatefulTickSound(ref infoAccMouseOver, state)`: the hovered icon's number (1-based) or -1 (8h).
+    pub state: i32,
+    /// `UILinkPointNavigator.SetPosition(1558 + n, pos)` per drawn icon, and `Shortcuts.INFOACCCOUNT`.
+    pub link_points: Vec<(i32, [f32; 2])>,
+    pub icon_count: i32,
+}
+
+fn fmt1(template: &str, arg: i32) -> String {
+    template.replace("{0}", &arg.to_string())
+}
+
+/// `Main.GetInfoAccIconPosition`.
+fn info_icon_position(ui: &InfoUi, drawn_count: i32, start_x: i32) -> (i32, i32) {
+    let (mut x, mut y);
+    if !ui.player_inventory {
+        x = ui.screen_width - 280;
+        y = -32;
+        if ui.map_style == 1 && ui.map_enabled {
+            y += 261;
+        }
+    } else if ui.horizontal_icons {
+        x = ui.screen_width - 280 + 20 * drawn_count - 10;
+        y = 94;
+        if ui.map_style == 1 && ui.map_enabled {
+            y += 261;
+        }
+    } else {
+        // `inventoryScale` is 0.6 here (`DrawInterface_28_InfoAccs` sets it around the call).
+        let num = (52.0f32 * 0.6f32) as i32;
+        let num2 = 0.85f32;
+        let num3 = (52.0f32 * num2) as i32;
+        let per_column = ui.npcs_icons_per_column;
+        let total = ui.npcs_icons_total;
+        let num4 = ((total as f32) / (per_column as f32)).ceil() as i32;
+        let num5 = total - 0.max((num4 - 1) * per_column);
+        let num6 = per_column - num5;
+        let mut num7 = 0.max(num4 - 4);
+        if num4 >= 4 && num6 < 5 {
+            num7 += 1;
+        }
+        let mut num8 = num7 * (num3 + 4);
+        if ui.equip_page != 1 {
+            num8 = 0;
+        }
+        x = 697 - num * 4 + ui.screen_width - 800 + 20 * (drawn_count % 2) - num8;
+        y = 114 + ui.mh + num * 7 + num / 2 + 20 * (drawn_count / 2) + 8 * (drawn_count / 4) - 20;
+        if ui.equip_page == 2 {
+            x += num + num / 2;
+            y -= num;
+        }
+    }
+    x += start_x;
+    (x, y)
+}
+
+/// `Main.DrawInfoAccs` (Main.cs 47791-48371) with `DrawInfoAccs_AdjustInfoTextColorsForNPC` (48372): up to 12 lines, each the first
+/// eligible accessory not yet shown (watch, weather radio, calendar, fish finder, ore finder, critter guide, third eye, jar of
+/// souls, dream catcher, stopwatch, compass, depth meter); the icon (`Images/UI/InfoIcon_<n>`, drawn also in the inventory, dimmed
+/// when hidden) and, outside the inventory, the text with four black copies at 2 px and the coloured one. `other(num)` gives the
+/// lines the snapshot cannot compute (see the section note); None where vanilla shows no line for that `num`.
+pub fn info_accessories(
+    batch: &mut UiBatch,
+    assets: &Assets,
+    fonts: &TextFonts,
+    p: &InfoPlayer,
+    w: &InfoWorld,
+    ui: &InfoUi,
+    labels: &InfoLabels,
+    other: &dyn Fn(usize) -> Option<InfoOther>,
+) -> Result<InfoOut, UiError> {
+    let mut out = InfoOut { state: -1, ..InfoOut::default() };
+    // `CanShowInfoAccs`: `npcChatText` empty (or a chest open) and no sign open.
+    let can_show = (!ui.npc_chat_open || p.chest > -1) && p.sign < 0;
+    if !can_show {
+        return Ok(out);
+    }
+    let (mut flag, mut flag2, mut flag3, mut flag4, mut flag5, mut flag6) = (false, false, false, false, false, false);
+    let (mut flag7, mut flag8, mut flag9, mut flag10, mut flag11, mut flag12) = (false, false, false, false, false, false);
+    let mut num: i32 = -1;
+    let mut num2: i32 = -10;
+    let mut num3: i32 = 0;
+    let mut hover = String::new();
+    let mut num4 = 215.0f32;
+    let mut start_x = 0;
+    if !ui.player_inventory && ui.russian {
+        start_x = -50;
+        num4 += 50.0;
+    }
+    let mtc = ui.mouse_text_color;
+    let color = [100u8, 100, 100, mtc];
+    let inv = ui.player_inventory;
+    let hid = |k: usize| !p.hide_info[k] || inv;
+    for i in 0..12i32 {
+        let mut text2 = String::new();
+        let mut text3 = String::new();
+        let mut info_color = [mtc, mtc, mtc, mtc];
+        let mut shadow_color = [0u8, 0, 0, 255];
+        if p.acc_watch > 0 && !flag && hid(0) {
+            num = 0;
+            text3 = labels.hover[0].clone();
+            let mut morning = labels.time_am.as_str();
+            let mut num5 = w.time;
+            if p.acc_watch_time != 0.0 {
+                num5 = p.acc_watch_time;
+            }
+            if !w.day_time {
+                num5 += 54000.0;
+            }
+            num5 = num5 / 86400.0 * 24.0;
+            let num6 = 7.5f64;
+            num5 = num5 - num6 - 12.0;
+            if num5 < 0.0 {
+                num5 += 24.0;
+            }
+            if num5 >= 12.0 {
+                morning = labels.time_pm.as_str();
+            }
+            let mut num7 = num5 as i32;
+            let mut num8 = num5 - num7 as f64;
+            num8 = ((num8 * 60.0) as i32) as f64;
+            let mut text4 = format!("{}", num8 as i32);
+            if num8 < 10.0 {
+                text4 = format!("0{text4}");
+            }
+            if num7 > 12 {
+                num7 -= 12;
+            }
+            if num7 == 0 {
+                num7 = 12;
+            }
+            if p.acc_watch == 1 {
+                text4 = "00".to_string();
+            } else if p.acc_watch == 2 {
+                text4 = if num8 < 30.0 { "00".to_string() } else { "30".to_string() };
+            }
+            text2 = format!("{num7}:{text4} {morning}");
+            flag = true;
+        } else if p.acc_weather_radio && !flag5 && hid(1) {
+            num = 1;
+            text3 = labels.hover[1].clone();
+            if let Some(o) = other(1) {
+                text2 = o.text;
+            }
+            flag5 = true;
+        } else if p.acc_calendar && !flag8 && hid(7) {
+            num = if w.blood_moon && !w.day_time {
+                8
+            } else if !w.eclipse || !w.day_time {
+                7
+            } else {
+                8
+            };
+            text3 = labels.hover[7].clone();
+            if (0..8).contains(&w.moon_phase) {
+                text2 = labels.moon_phases[w.moon_phase as usize].clone();
+            }
+            flag8 = true;
+        } else if p.acc_fish_finder && !flag4 && hid(2) {
+            num = 2;
+            text3 = labels.hover[2].clone();
+            if let Some(o) = other(2) {
+                text2 = o.text;
+            }
+            flag4 = true;
+        } else if p.acc_ore_finder && !flag10 && hid(10) {
+            num = 10;
+            text3 = labels.hover[10].clone();
+            if let Some(o) = other(10) {
+                text2 = o.text;
+                if o.dim {
+                    info_color = color;
+                }
+            }
+            flag10 = true;
+        } else if p.acc_critter_guide && !flag11 && hid(11) {
+            flag11 = true;
+            num = 11;
+            text3 = labels.hover[11].clone();
+            if let Some(o) = other(11) {
+                text2 = o.text;
+                if o.dim {
+                    info_color = color;
+                }
+                if o.gold {
+                    // `DrawInfoAccs_AdjustInfoTextColorsForNPC`: gold critters use the favourite colour, its shadow at 0.1.
+                    info_color = OUR_FAVORITE_COLOR;
+                    let m = |v: u8| ((v as f32) * 0.1f32) as u8;
+                    shadow_color = [m(info_color[0]), m(info_color[1]), m(info_color[2]), mtc];
+                    info_color[3] = mtc;
+                }
+            }
+        } else if p.acc_third_eye && !flag6 && hid(5) {
+            flag6 = true;
+            num = 5;
+            text3 = labels.hover[5].clone();
+            if let Some(o) = other(5) {
+                text2 = o.text;
+                if o.dim {
+                    info_color = color;
+                }
+            }
+        } else if p.acc_jar_of_souls && !flag7 && hid(6) {
+            flag7 = true;
+            num = 6;
+            text3 = labels.hover[6].clone();
+            if let Some(o) = other(6) {
+                text2 = o.text;
+                if o.dim {
+                    info_color = color;
+                }
+            }
+        } else if p.acc_dream_catcher && !flag12 && hid(12) {
+            num = 12;
+            text3 = labels.hover[12].clone();
+            flag12 = true;
+            if let Some(o) = other(12) {
+                text2 = o.text;
+                if o.dim {
+                    info_color = color;
+                }
+            }
+        } else if p.acc_stopwatch && !flag9 && hid(9) {
+            num = 9;
+            text3 = labels.hover[9].clone();
+            if let Some(o) = other(9) {
+                text2 = o.text;
+            }
+            flag9 = true;
+        } else if p.acc_compass > 0 && !flag3 && hid(3) {
+            num = 3;
+            text3 = labels.hover[3].clone();
+            let n = ((p.position[0] + (p.width / 2) as f32) * 2.0 / 16.0 - w.max_tiles_x as f32) as i32;
+            text2 = if n > 0 {
+                fmt1(&labels.compass_east, n)
+            } else if n >= 0 {
+                labels.compass_center.clone()
+            } else {
+                fmt1(&labels.compass_west, -n)
+            };
+            flag3 = true;
+        } else if p.acc_depth_meter > 0 && !flag2 && hid(4) {
+            num = 4;
+            text3 = labels.hover[4].clone();
+            let mut num22 = ((((p.position[1] + p.height as f32) * 2.0 / 16.0) as f64) - w.world_surface * 2.0) as i32;
+            let mut num23 = w.max_tiles_x as f32 / 4200.0;
+            num23 *= num23;
+            let center_y = p.position[1] + (p.height / 2) as f32;
+            let num24 = ((center_y / 16.0 - (65.0 + 10.0 * num23)) as f64 / (w.world_surface / 5.0)) as f32;
+            let bottom_y = p.position[1] + p.height as f32;
+            let layer = if bottom_y > ((w.max_tiles_y - 204) * 16) as f32 {
+                &labels.layer_underworld
+            } else if (bottom_y as f64) > w.rock_layer * 16.0 {
+                &labels.layer_caverns
+            } else if num22 > 0 {
+                &labels.layer_underground
+            } else if !(num24 >= 1.0) {
+                &labels.layer_space
+            } else {
+                &labels.layer_surface
+            };
+            num22 = num22.abs();
+            let depth = if num22 != 0 { fmt1(&labels.depth, num22) } else { labels.depth_level.clone() };
+            text2 = format!("{depth} {layer}");
+            flag2 = true;
+        }
+        if text2.is_empty() {
+            continue;
+        }
+        let (mut x, y) = info_icon_position(ui, num3, start_x);
+        if num >= 0 {
+            num3 += 1;
+            let num25 = if ui.screen_height < 650 { 20 } else { 22 };
+            let mut vector2 = [x as f32, (y + 74 + num25 * i + 52) as f32];
+            let num26 = if num == 8 { 7 } else { num } as usize;
+            let icon = assets.get(&format!("Images/UI/InfoIcon_{num}"));
+            let (iw, ih) = (icon.size[0] as f32, icon.size[1] as f32);
+            let mut color2 = [255u8, 255, 255, 255];
+            let mut flag14 = false;
+            let (mx, my) = (ui.mouse[0] as f32, ui.mouse[1] as f32);
+            if inv {
+                vector2 = [x as f32, y as f32];
+                if mx >= vector2[0] && my >= vector2[1] && mx <= vector2[0] + iw && my <= vector2[1] + ih {
+                    out.state = num3;
+                    if !ui.ignore_mouse_interface {
+                        flag14 = true;
+                        out.mouse_interface = true;
+                        if ui.mouse_left && ui.mouse_left_release {
+                            out.toggle_hide = Some(num26);
+                        }
+                        if !ui.mouse_text_taken && !out.mouse_text_set {
+                            hover = text3.clone();
+                            out.mouse_text_set = true;
+                        }
+                    }
+                }
+                if p.hide_info[num26] {
+                    color2 = [80, 80, 80, 70];
+                }
+            } else if mx >= vector2[0] && my >= vector2[1] && mx <= vector2[0] + iw && my <= vector2[1] + ih && !ui.mouse_text_taken && !out.mouse_text_set {
+                num2 = i;
+                hover = text3.clone();
+                out.mouse_text_set = true;
+            }
+            out.link_points.push((1558 + num3 - 1, [vector2[0] + iw * 0.75, vector2[1] + ih * 0.75]));
+            batch.draw(icon.id, icon.size, Some([0, 0, icon.size[0] as i32, icon.size[1] as i32]), Dst::Pos(vector2), color2, 0.0, [0.0, 0.0], [1.0, 1.0], 0, 0.0)?;
+            if flag14 {
+                let hl = assets.get("Images/UI/InfoIcon_13");
+                batch.draw(hl.id, hl.size, None, Dst::Pos([vector2[0] - 2.0, vector2[1] - 2.0]), OUR_FAVORITE_COLOR, 0.0, [0.0, 0.0], [1.0, 1.0], 0, 0.0)?;
+            }
+            x += 20;
+        }
+        out.icon_count = num3;
+        if inv {
+            continue;
+        }
+        let units = u16s(&text2);
+        let mut scale = [1.0f32, 1.0];
+        let m4 = measure(fonts, FontId::MouseText, &units);
+        if m4[0] > num4 {
+            scale[0] = num4 / m4[0];
+        }
+        if scale[0] < 0.58 {
+            scale[1] = 1.0 - scale[0] / 3.0;
+        }
+        for n in 0..5 {
+            let (mut dx, mut dy) = (0i32, 0i32);
+            let mut c3 = shadow_color;
+            match n {
+                0 => dx = -2,
+                1 => dx = 2,
+                2 => dy = -2,
+                3 => dy = 2,
+                _ => c3 = info_color,
+            }
+            if i > num2 && i < num2 + 2 {
+                c3 = [c3[0] / 3, c3[1] / 3, c3[2] / 3, c3[3] / 3];
+            }
+            let num29 = if ui.screen_height < 650 { 20 } else { 22 };
+            draw_string(batch, fonts, FontId::MouseText, &units, [(x + dx) as f32, (y + 74 + num29 * i + dy + 48) as f32], c3, [0.0, 0.0], scale)?;
+        }
+    }
+    if !hover.is_empty() {
+        if inv {
+            out.mouse_interface = true;
+        }
+        out.hover_text = Some(hover);
+    }
+    Ok(out)
+}
+
+/// The builder toggles' gates that the snapshot does not carry (`InfoAccMechShowWires`, `autoPaint`, `autoActuator`,
+/// `unlockedBiomeTorches`: BLOCKED on those names; inputs). `rulerLine` and `rulerGrid` are in [`PlayerView`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BuilderGates {
+    pub info_acc_mech_show_wires: bool,
+    pub auto_paint: bool,
+    pub auto_actuator: bool,
+    pub unlocked_biome_torches: bool,
+}
+
+/// What the builder toggles write outside the draw (hooks).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BuilderOut {
+    /// The clicked toggle `(index, new builderAccStatus)`: a sim command (the player module); `PlaySound(12)`/`(22)` goes with it.
+    pub set_status: Vec<(usize, u8)>,
+    /// `Main.player[myPlayer].mouseInterface = true` (8e1) and the hover text (`MouseTextNoOverride`/`MouseText`, 8e1).
+    pub mouse_interface: bool,
+    pub hover_text: Option<String>,
+    /// `DoStatefulTickSound(ref toggleAccMouseOver, state)`: the hovered icon's number or -1 (8h).
+    pub state: i32,
+    /// `UILinkPointNavigator.SetPosition(6000 + n, pos)` and `Shortcuts.BUILDERACCCOUNT`.
+    pub link_points: Vec<(i32, [f32; 2])>,
+    pub icon_count: i32,
+}
+
+/// The builder toggles' hover texts (`Language.GetTextValue`), by `num3`: 0 ruler on/off, 1 mechanical ruler on/off, 2 actuation
+/// device on/off, 3 paint sprayer on/off, 8 wire mode forced/normal, the wire names and the four wire states, and the block
+/// replacer and torch swapper on/off.
+#[derive(Clone, Debug, Default)]
+pub struct BuilderLabels {
+    pub ruler: [String; 2],
+    pub mech_ruler: [String; 2],
+    pub actuation: [String; 2],
+    pub paint_sprayer: [String; 2],
+    pub wire_mode: [String; 2],
+    pub wire_names: [String; 5],
+    pub wire_states: [String; 4],
+    pub block_replacer: [String; 2],
+    pub torch_swapper: [String; 2],
+}
+
+/// The builder toggles' client inputs.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BuilderUi {
+    pub player_inventory: bool,
+    /// `Main.npcChatText` is non-empty, kept as vanilla's dead `false ||` (the gate is `sign >= 0` only), so unused.
+    pub mouse: [i32; 2],
+    pub ignore_mouse_interface: bool,
+    pub mouse_left: bool,
+    pub mouse_left_release: bool,
+}
+
+/// `Main.DrawBuilderAccToggles(start)` (Main.cs 48434-48686; `start` is (10, 77) from `DrawInterface_31_BuilderAccToggles`) with
+/// `DrawBlockReplacementIcon` (43420) and `DrawTorchBiomeSwapIcon` (43460): the toggles for the ruler, the grid, the actuation
+/// device, the paint sprayer, the wires and the actuators, then the block replacer and (when unlocked) the torch swapper.
+#[allow(clippy::too_many_arguments)]
+pub fn builder_toggles(
+    batch: &mut UiBatch,
+    assets: &Assets,
+    start: [f32; 2],
+    status: &[u8; 12],
+    ruler_line: bool,
+    ruler_grid: bool,
+    gates: &BuilderGates,
+    sign: i32,
+    ui: &BuilderUi,
+    l: &BuilderLabels,
+) -> Result<BuilderOut, UiError> {
+    let mut out = BuilderOut { state: -1, ..BuilderOut::default() };
+    if !ui.player_inventory || sign >= 0 {
+        return Ok(out);
+    }
+    let mut start = start;
+    let mut num = 0i32;
+    // `GetBuilderAccsCountToShow`
+    let block_replace_icons = 1;
+    let torch_god_icons = gates.unlocked_biome_torches as i32;
+    let total = gates.info_acc_mech_show_wires as i32 * 6 + ruler_line as i32 + ruler_grid as i32 + gates.auto_actuator as i32 + gates.auto_paint as i32 + block_replace_icons + torch_god_icons;
+    start[1] += (24 * torch_god_icons) as f32;
+    let flag = total >= 10;
+    let mut status = *status;
+    let value = assets.get("Images/UI/BuilderIcons");
+    let hl = assets.get("Images/UI/InfoIcon_13");
+    let c127 = [127u8, 127, 127, 255];
+    for i in 0..10i32 {
+        let mut num3 = i - 2;
+        if i == 0 {
+            num3 = 8;
+        } else if i == 1 {
+            num3 = 9;
+        }
+        let mut rect = [0i32, 16, 14, 14];
+        let mut color = [255u8, 255, 255, 255];
+        let mut vector = [start[0], start[1] + (num * 24) as f32];
+        if flag {
+            vector[1] -= 24.0;
+        }
+        // `Utils.CenteredRectangle(vector, (14, 14)).Contains(MouseScreen.ToPoint())`
+        let (cx, cy) = (vector[0] - 7.0, vector[1] - 7.0);
+        let (px, py) = (ui.mouse[0] as f32, ui.mouse[1] as f32);
+        let flag2 = (px >= cx as f32 && px < cx + 14.0 && py >= cy && py < cy + 14.0) && !ui.ignore_mouse_interface;
+        let flag3 = flag2 && ui.mouse_left && ui.mouse_left_release;
+        let s = status[num3 as usize];
+        match num3 {
+            8 | 0 | 1 | 3 | 2 => {
+                let (gate, texts): (bool, &[String; 2]) = match num3 {
+                    8 => (gates.info_acc_mech_show_wires, &l.wire_mode),
+                    0 => (ruler_line, &l.ruler),
+                    1 => (ruler_grid, &l.mech_ruler),
+                    3 => (gates.auto_paint, &l.paint_sprayer),
+                    _ => (gates.auto_actuator, &l.actuation),
+                };
+                if !gate {
+                    continue;
+                }
+                rect[0] = num3 * 16;
+                color = if s == 0 { color } else { c127 };
+                if flag2 {
+                    out.mouse_interface = true;
+                    // wire mode: forced when status 0; the others: "On" when status 0
+                    out.hover_text = Some(if s == 0 { texts[0].clone() } else { texts[1].clone() });
+                }
+                if flag3 {
+                    let ns = if s == 0 { 1 } else { 0 };
+                    status[num3 as usize] = ns;
+                    out.set_status.push((num3 as usize, ns));
+                }
+            }
+            4 | 5 | 6 | 7 | 9 => {
+                if !gates.info_acc_mech_show_wires {
+                    continue;
+                }
+                rect[0] = num3 * 16;
+                if s != 0 {
+                    color = if s == 1 {
+                        c127
+                    } else if s == 2 {
+                        mul2(c127, 0.66)
+                    } else {
+                        mul2(c127, 0.33)
+                    };
+                }
+                if flag2 {
+                    out.mouse_interface = true;
+                    let name = match num3 {
+                        4 => &l.wire_names[0],
+                        5 => &l.wire_names[1],
+                        6 => &l.wire_names[2],
+                        7 => &l.wire_names[3],
+                        _ => &l.wire_names[4],
+                    };
+                    out.hover_text = Some(format!("{}: {}", name, l.wire_states[(s as usize).min(3)]));
+                }
+                if flag3 {
+                    let mut ns = s + 1;
+                    if ns >= 3 {
+                        ns = 0;
+                    }
+                    status[num3 as usize] = ns;
+                    out.set_status.push((num3 as usize, ns));
+                }
+            }
+            11 => continue,
+            _ => {}
+        }
+        batch.draw(value.id, value.size, Some(rect), Dst::Pos(vector), color, 0.0, [rect[2] as f32 / 2.0, rect[3] as f32 / 2.0], [1.0, 1.0], 0, 0.0)?;
+        if flag2 {
+            batch.draw(hl.id, hl.size, None, Dst::Pos(vector), OUR_FAVORITE_COLOR, 0.0, [hl.size[0] as f32 / 2.0, hl.size[1] as f32 / 2.0], [1.0, 1.0], 0, 0.0)?;
+        }
+        out.link_points.push((6000 + num + block_replace_icons + torch_god_icons, [vector[0] + rect[2] as f32 * 0.15, vector[1] + rect[3] as f32 * 0.15]));
+        if flag2 {
+            out.state = num;
+        }
+        num += 1;
+    }
+    if side_icon(batch, assets, ui, "Images/UI/BlockReplace_0", 3, 10, 44, 23, flag, 0, status[10], &l.block_replacer, &mut out)? {
+        out.state = num;
+    }
+    num += 1;
+    if gates.unlocked_biome_torches {
+        if side_icon(batch, assets, ui, "Images/Extra_211", 4, 11, 68, 47, flag, 1, status[11], &l.torch_swapper, &mut out)? {
+            out.state = num;
+        }
+        num += 1;
+    }
+    out.icon_count = num;
+    Ok(out)
+}
+
+/// `Color.MultiplyRGBA(Color(f, f, f, f))`: each channel times the float, as XNA's `Color.Multiply` (clamped, truncated).
+fn mul2(c: [u8; 4], f: f32) -> [u8; 4] {
+    let m = |v: u8| ((v as f32 * f) as i32).clamp(0, 255) as u8;
+    [m(c[0]), m(c[1]), m(c[2]), m(c[3])]
+}
+
+/// `DrawBlockReplacementIcon` and `DrawTorchBiomeSwapIcon` (pivot (0, 0)): one frame of a `frames`-wide strip, the status on
+/// `builderAccStatus[idx]` (0 is on), the highlight frame when hovered. Returns whether it is hovered.
+#[allow(clippy::too_many_arguments)]
+fn side_icon(
+    batch: &mut UiBatch,
+    assets: &Assets,
+    ui: &BuilderUi,
+    tex: &str,
+    frames: i32,
+    idx: usize,
+    y_normal: i32,
+    y_pushed: i32,
+    push_up: bool,
+    gamepad_offset: i32,
+    status: u8,
+    texts: &[String; 2],
+    out: &mut BuilderOut,
+) -> Result<bool, UiError> {
+    if !ui.player_inventory {
+        return Ok(false);
+    }
+    let _ = gamepad_offset;
+    let y = if push_up { y_pushed } else { y_normal };
+    let scale = 0.9f32;
+    let on = status == 0;
+    let value = assets.get(tex);
+    let fw = value.size[0] as i32 / frames;
+    let fh = value.size[1] as i32;
+    // block replacer: frame 0 when on, 1 when off, highlight 2; torch swapper: frame 1 when on, 0 when off, highlight 3 when on, else 2
+    let (frame, hl_frame) = if frames == 3 { (if on { 0 } else { 1 }, 2) } else { (if on { 1 } else { 0 }, if on { 3 } else { 2 }) };
+    let (mx, my) = (ui.mouse[0], ui.mouse[1]);
+    let mut hovered = false;
+    if mx > 0 && (mx as f32) < fw as f32 * scale && my > y && (my as f32) < y as f32 + fh as f32 * scale && !ui.ignore_mouse_interface {
+        hovered = true;
+        out.mouse_interface = true;
+        out.hover_text = Some(if on { texts[0].clone() } else { texts[1].clone() });
+        if ui.mouse_left && ui.mouse_left_release {
+            out.set_status.push((idx, if on { 1 } else { 0 }));
+        }
+    }
+    let pos = [0.0, y as f32];
+    batch.draw(value.id, value.size, Some([frame * fw, 0, fw, fh]), Dst::Pos(pos), [255, 255, 255, 255], 0.0, [0.0, 0.0], [scale, scale], 0, 0.0)?;
+    if hovered {
+        batch.draw(value.id, value.size, Some([hl_frame * fw, 0, fw, fh]), Dst::Pos(pos), OUR_FAVORITE_COLOR, 0.0, [0.0, 0.0], [scale, scale], 0, 0.0)?;
+    }
+    out.link_points.push((6000 + gamepad_offset, [pos[0] + fw as f32 * 0.65, pos[1] + fh as f32 * 0.65]));
+    Ok(hovered)
+}

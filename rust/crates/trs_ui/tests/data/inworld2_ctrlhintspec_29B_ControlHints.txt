@@ -1,0 +1,7 @@
+# DrawInterface_29B_ControlHints
+B alpha Linear/Clamp 0 - 3f800000,00000000,00000000,3f800000,00000000,00000000
+X MouseText Left/Right to change target. Jump to return P43c70000,44508000 0,0,0,230 00000000 00000000,00000000 3f800000,3f800000 0 00000000 alpha Linear/Clamp -
+X MouseText Left/Right to change target. Jump to return P43c90000,44508000 0,0,0,230 00000000 00000000,00000000 3f800000,3f800000 0 00000000 alpha Linear/Clamp -
+X MouseText Left/Right to change target. Jump to return P43c80000,44500000 0,0,0,230 00000000 00000000,00000000 3f800000,3f800000 0 00000000 alpha Linear/Clamp -
+X MouseText Left/Right to change target. Jump to return P43c80000,44510000 0,0,0,230 00000000 00000000,00000000 3f800000,3f800000 0 00000000 alpha Linear/Clamp -
+X MouseText Left/Right to change target. Jump to return P43c80000,44508000 230,230,230,230 00000000 00000000,00000000 3f800000,3f800000 0 00000000 alpha Linear/Clamp -
