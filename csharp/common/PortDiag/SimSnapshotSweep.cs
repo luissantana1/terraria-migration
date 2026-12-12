@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Terraria.GameContent;
+using Terraria.GameContent.Events;
 
 namespace Terraria.PortDiag;
 
@@ -53,6 +55,14 @@ internal static unsafe class SimSnapshotSweep
 			// Version 42: Main.worldSurface and Main.rockLayer, bit for bit.
 			if (BitConverter.DoubleToInt64Bits(world.WorldSurface) != BitConverter.DoubleToInt64Bits(Main.worldSurface) || BitConverter.DoubleToInt64Bits(world.RockLayer) != BitConverter.DoubleToInt64Bits(Main.rockLayer)) Miss("world surface or rock layer at tick " + SimHost.Tick);
 		}
+		// Version 43 (plan 70 8c2c): the weather, the storm, the ore finder's scan and the master-mode bit, against the managed statics.
+		{
+			var sc = Main.PlayerSceneMetrics;
+			if (BitConverter.SingleToInt32Bits(world.MaxRaining) != BitConverter.SingleToInt32Bits(Main.maxRaining) || world.NumClouds != Main.numClouds
+				|| world.Sandstorm != (Sandstorm.Happening ? 1 : 0) || world.Storm != (Main.IsItStorming ? 1 : 0)
+				|| world.BestOreType != sc.BestOreType || world.BestOreX != sc.BestOrePosition.X || world.BestOreY != sc.BestOrePosition.Y
+				|| ((world.EventFlags >> 37) & 1) != (Main.masterMode ? 1UL : 0UL)) Miss("version 43 world fields at tick " + SimHost.Tick);
+		}
 		// Version 7: the event flags and the cloud values (bit for bit).
 		if (world.EventFlags != SimHost.EventFlags() || BitConverter.SingleToInt32Bits(world.CloudBGActive) != BitConverter.SingleToInt32Bits(Main.cloudBGActive) || BitConverter.SingleToInt32Bits(world.CloudAlpha) != BitConverter.SingleToInt32Bits(Main.cloudAlpha)) Miss("event flags or clouds at tick " + SimHost.Tick);
 		// Version 12: the day rate (Main.dayRate).
@@ -76,7 +86,7 @@ internal static unsafe class SimSnapshotSweep
 			};
 			if (!Same(got, want)) Miss("kind " + got.Kind + " slot " + got.Index + " at tick " + SimHost.Tick);
 			// Version 40: the NPC health bar and name fields, against the managed NPC itself (not through the packer).
-			if (got.Kind == SimHost.SnapNpc) CheckV40Npc(got);
+			if (got.Kind == SimHost.SnapNpc) { CheckV40Npc(got); CheckV43Npc(got); }
 		}
 		CheckTrails();
 		CheckPlayers();
@@ -125,6 +135,7 @@ internal static unsafe class SimSnapshotSweep
 			CheckV40Player(got, i);
 			CheckV41Player(got, i);
 			CheckV42Player(got, i);
+			CheckV43Player(got, i);
 		}
 		if (at != count) Miss("player rows " + count + " expected " + at + " at tick " + SimHost.Tick);
 	}
@@ -209,6 +220,29 @@ internal static unsafe class SimSnapshotSweep
 		for (int k = 0; ok && k < 13; k++) ok = g.HideInfo[k] == (p.hideInfo[k] ? 1 : 0);
 		for (int k = 0; ok && k < 12; k++) ok = g.BuilderAccStatus[k] == p.builderAccStatus[k];
 		if (!ok) Miss("player version 42 fields slot " + slot + " at tick " + SimHost.Tick);
+	}
+
+	// Version 43 (plan 70 8c2c): a player's lastCreatureHit, its kill count, the fishing conditions, the wire and builder bools and
+	// extraAccessory, against the managed player (the fishing conditions through GetFishingConditions()).
+	private static unsafe void CheckV43Player(SimHost.NativePlayerSnap g, int slot)
+	{
+		Player p = Main.player[slot];
+		var fishing = p.GetFishingConditions();
+		bool ok = g.LastCreatureHit == p.lastCreatureHit
+			&& g.LastCreatureKillCount == (p.lastCreatureHit > 0 ? BannerSystem.GetKillCount(p.lastCreatureHit) : 0)
+			&& g.FishBaitType == fishing.BaitItemType && g.FishFinalLevel == fishing.FinalFishingLevel
+			&& g.InfoAccMechShowWires == (p.InfoAccMechShowWires ? 1 : 0) && g.AutoPaint == (p.autoPaint ? 1 : 0)
+			&& g.AutoActuator == (p.autoActuator ? 1 : 0) && g.UnlockedBiomeTorches == (p.unlockedBiomeTorches ? 1 : 0)
+			&& g.ExtraAccessory == (p.extraAccessory ? 1 : 0);
+		if (!ok) Miss("player version 43 fields slot " + slot + " at tick " + SimHost.Tick);
+	}
+
+	// Version 43 (plan 70 8c2c): an NPC's rarity, damage, friendly and dontCountMe, against the managed NPC.
+	private static unsafe void CheckV43Npc(SimHost.NativeEntitySnap g)
+	{
+		NPC n = Main.npc[g.Index];
+		byte flags = (byte)((n.friendly ? 1 : 0) | (n.dontCountMe ? 2 : 0));
+		if (g.Rarity != n.rarity || g.NpcDamage != n.damage || g.NpcFlags != flags) Miss("npc version 43 fields slot " + g.Index + " at tick " + SimHost.Tick);
 	}
 
 	// Version 40 (plan 70 8c1 part 4): an NPC's ShowLife, nameOver, netOffset, realLife, shimmerTransparency, homeless,

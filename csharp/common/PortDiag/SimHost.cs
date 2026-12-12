@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Terraria.GameContent;
+using Terraria.DataStructures;
 using Terraria.GameContent.Events;
 
 namespace Terraria.PortDiag;
@@ -108,6 +109,10 @@ internal static unsafe class SimHost
 		public byte Homeless, ShowIndicator;
 		public byte GivenNameLen;
 		public fixed ushort GivenName[32];
+		// Snapshot version 43 (plan 70 8c2c, decision 26): an NPC's rarity, damage and flags (friendly bit 0, dontCountMe bit 1); 0 for other rows.
+		public int Rarity;
+		public int NpcDamage;
+		public byte NpcFlags;
 	}
 
 	// Snapshot version 10 (plan 69, 7d2): the player side table (PlayerSnap in terraria_rs sim/snapshot.rs): the owner state
@@ -289,6 +294,10 @@ internal static unsafe class SimHost
 		public int Spectating;
 		public byte CanDeathSpectate;
 		public int Sign, Chest;
+		// Snapshot version 43 (plan 70 8c2c, decision 26): lastCreatureHit and its kill count, the fishing conditions' bait and final level,
+		// the four builder and wire bools and extraAccessory (Rust PlayerSnap in the same order).
+		public int LastCreatureHit, LastCreatureKillCount, FishBaitType, FishFinalLevel;
+		public byte InfoAccMechShowWires, AutoPaint, AutoActuator, UnlockedBiomeTorches, ExtraAccessory;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -325,6 +334,12 @@ internal static unsafe class SimHost
 		public byte VampireSeed;
 		// Snapshot version 42 (plan 70 8c2b part 2, approved 2026-12-12): Main.worldSurface and Main.rockLayer.
 		public double WorldSurface, RockLayer;
+		// Snapshot version 43 (plan 70 8c2c, decision 26): maxRaining, numClouds, Sandstorm.Happening, IsItStorming, and the ore
+		// finder's BestOreType and BestOrePosition (PlayerSceneMetrics).
+		public float MaxRaining;
+		public int NumClouds;
+		public byte Sandstorm, Storm;
+		public int BestOreType, BestOreX, BestOreY;
 	}
 
 	// Snapshot version 4 (plan 69, 7c part 3): the trail side table. A row per NPC of the types in NpcTrailReaders.Types; its
@@ -367,7 +382,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 42;
+	internal const uint SnapVersion = 43;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -531,6 +546,14 @@ internal static unsafe class SimHost
 			// Version 42: Main.worldSurface and Main.rockLayer (the depth meter's layers).
 			WorldSurface = Main.worldSurface,
 			RockLayer = Main.rockLayer,
+			// Version 43 (plan 70 8c2c, decision 26): the weather, the storm and the ore finder's scan of the local player.
+			MaxRaining = Main.maxRaining,
+			NumClouds = Main.numClouds,
+			Sandstorm = (byte)(Sandstorm.Happening ? 1 : 0),
+			Storm = (byte)(Main.IsItStorming ? 1 : 0),
+			BestOreType = Main.PlayerSceneMetrics.BestOreType,
+			BestOreX = Main.PlayerSceneMetrics.BestOrePosition.X,
+			BestOreY = Main.PlayerSceneMetrics.BestOrePosition.Y,
 		};
 		SmartCursorDirectionOf(out world.LockedDirectionSet, out world.LockedDirectionX, out world.LockedDirectionY);
 		trs_sim_snapshot_world(&world);
@@ -698,6 +721,15 @@ internal static unsafe class SimHost
 		r.Spectating = p.spectating;
 		r.CanDeathSpectate = (byte)(p.CanDeathSpectate ? 1 : 0);
 		r.Sign = p.sign; r.Chest = p.chest;
+		// Version 43 (plan 70 8c2c, decision 26): see NativePlayerSnap.
+		r.LastCreatureHit = p.lastCreatureHit;
+		r.LastCreatureKillCount = p.lastCreatureHit > 0 ? BannerSystem.GetKillCount(p.lastCreatureHit) : 0;
+		PlayerFishingConditions fishing = p.GetFishingConditions();
+		r.FishBaitType = fishing.BaitItemType; r.FishFinalLevel = fishing.FinalFishingLevel;
+		r.InfoAccMechShowWires = (byte)(p.InfoAccMechShowWires ? 1 : 0);
+		r.AutoPaint = (byte)(p.autoPaint ? 1 : 0); r.AutoActuator = (byte)(p.autoActuator ? 1 : 0);
+		r.UnlockedBiomeTorches = (byte)(p.unlockedBiomeTorches ? 1 : 0);
+		r.ExtraAccessory = (byte)(p.extraAccessory ? 1 : 0);
 		Vector2 arm = p.GetArmPosition();
 		r.ArmX = arm.X; r.ArmY = arm.Y;
 		p.sleeping.GetSleepingOffsetInfo(p, out Vector2 sleep);
@@ -1022,6 +1054,8 @@ internal static unsafe class SimHost
 		// FindFrame and draws).
 		Set(35, Main.getGoodWorld);
 		Set(36, NPC.IsMechQueenUp);
+		// Version 43 (plan 70 8c2c, decision 26): the master-mode difficulty (the settings button's extra accessory slot).
+		Set(37, Main.masterMode);
 		return b;
 	}
 
@@ -1077,6 +1111,10 @@ internal static unsafe class SimHost
 		r.Homeless = (byte)(n.homeless ? 1 : 0);
 		r.ShowIndicator = (byte)(n.nextDialogue != null && n.nextDialogue.ShowIndicator ? 1 : 0);
 		PackUtf16(n.GivenName, 32, out r.GivenNameLen, r.GivenName);
+		// Version 43 (plan 70 8c2c, decision 26): the critter guide's rarity, the third eye's damage, friendly and dontCountMe.
+		r.Rarity = n.rarity;
+		r.NpcDamage = n.damage;
+		r.NpcFlags = (byte)((n.friendly ? SnapNpcFlagFriendly : 0) | (n.dontCountMe ? SnapNpcFlagDontCountMe : 0));
 		return r;
 	}
 
@@ -1168,6 +1206,9 @@ internal static unsafe class SimHost
 	}
 
 	// Version 38 (plan 69 L4 part 2): NPC.dontTakeDamageFromHostiles (sticky, NPC.cs 6291), for the squash of 548.
+	// Version 43: the NPC flag bits of SNAP_NPC_FLAG_FRIENDLY (bit 0) and SNAP_NPC_FLAG_DONT_COUNT_ME (bit 1).
+	internal const byte SnapNpcFlagFriendly = 1, SnapNpcFlagDontCountMe = 2;
+
 	private static byte DontTakeDamageFromHostilesOf(NPC n)
 	{
 		return (byte)(n.dontTakeDamageFromHostiles ? 1 : 0);
