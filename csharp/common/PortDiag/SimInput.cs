@@ -1,4 +1,5 @@
 using System;
+using Microsoft.Xna.Framework;
 
 namespace Terraria.PortDiag;
 
@@ -20,7 +21,11 @@ internal static unsafe class SimInput
 		MapFullScreen = 1u << 22, MapStyle = 1u << 23, Pulley = 1u << 24, Shield = 1u << 25, DownHold = 1u << 26,
 		HoverUp = 1u << 27, HoverDown = 1u << 28,
 		// Plan 69, 7g6 s6: the client's reading of DontStarveDarknessDamageDealer.IsPlayerSafe (a client-decided value).
-		DarkKnown = 1u << 29, DarkSafe = 1u << 30;
+		DarkKnown = 1u << 29, DarkSafe = 1u << 30,
+		// Plan 70, 8c1 part 9 (decision 2026-12-12): the gamepad idle reading of the smart cursor (local player only).
+		GamepadIdle = 1u << 31;
+	// Plan 70, 8c1 part 9: WiresUI.Settings.ToolMode (MultiToolMode, 5 bits) as a value in `requests` bits 8 to 12.
+	internal const int ToolModeShift = 8;
 
 	private static readonly sbyte[] _dark = new sbyte[256];
 	private static readonly uint[] _darkTick = new uint[256];
@@ -38,6 +43,8 @@ internal static unsafe class SimInput
 	// Plan 70, 8c1 part 6 (decision 2026-12-12): the client's SmartAxeAfterPickaxe option and Main.IsCameraTrackingObject,
 	// the local player's only. They are not readings: they never set the SetLights state (the known bits decide that).
 	internal const byte LbSmartAxeAfterPickaxe = 32, LbCameraTrackingObject = 64;
+	// Plan 70, 8c1 part 9 (decision 2026-12-12): SmartCursorSettings.SmartBlocksEnabled, the local player's only.
+	internal const byte LbSmartBlocks = 128;
 	private static readonly byte[] _lb = new byte[256];
 	private static readonly short[] _cube = new short[256];
 	private static readonly float[] _wing = new float[256];
@@ -133,6 +140,19 @@ internal static unsafe class SimInput
 		{
 			if (Player.SmartCursorSettings.SmartAxeAfterPickaxe) smart |= LbSmartAxeAfterPickaxe;
 			if (Main.IsCameraTrackingObject) smart |= LbCameraTrackingObject;
+			if (Player.SmartCursorSettings.SmartBlocksEnabled) smart |= LbSmartBlocks;
+		}
+		// Step_Pickaxe_MineSolids' gamepad test (SmartCursorHelper.cs 2369-2374), read on the local player only.
+		if (local && GameInput.PlayerInput.UsingGamepad)
+		{
+			Vector2 nav = GameInput.PlayerInput.Triggers.Current.GetNavigatorDirections();
+			if (nav == Vector2.Zero && GameInput.PlayerInput.GamepadThumbstickLeft.Length() < 0.05f && GameInput.PlayerInput.GamepadThumbstickRight.Length() < 0.05f)
+				c |= GamepadIdle;
+		}
+		uint requests = 0;
+		if (local)
+		{
+			requests = ((uint)(int)Terraria.GameContent.UI.WiresUI.Settings.ToolMode & 0x1Fu) << ToolModeShift;
 		}
 		if (source == Local && !Main.dedServ)
 		{
@@ -159,6 +179,7 @@ internal static unsafe class SimInput
 			Player = p.whoAmI,
 			Source = source,
 			Controls = c,
+			Requests = requests,
 			Direction = (sbyte)p.direction,
 			PulleyDir = p.pulleyDir,
 			GravDir = p.gravDir,

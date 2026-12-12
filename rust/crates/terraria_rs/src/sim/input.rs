@@ -44,6 +44,9 @@ pub const IN_HOVER_DOWN: u32 = 1 << 28;
 pub const IN_DARK_KNOWN: u32 = 1 << 29;
 /// With [`IN_DARK_KNOWN`]: the light at the player's centre is at least 0.1 (the player is safe from the darkness).
 pub const IN_DARK_SAFE: u32 = 1 << 30;
+/// The client's gamepad idle reading for the smart cursor (plan 70, 8c1 part 9, decision 2026-12-12): `Main.UsingGamepad`,
+/// `navigatorDirections` zero and both thumbsticks under 0.05 (`Step_Pickaxe_MineSolids`). The local player only.
+pub const IN_GAMEPAD_IDLE: u32 = 1 << 31;
 
 /// Requests that vanilla runs as a method call while reading input (`TriggersSet.CopyInto`): `QuickBuff`,
 /// `TrySwitchingLoadout(n)`, next / previous loadout.
@@ -53,6 +56,10 @@ pub const REQ_LOADOUT_2: u32 = 1 << 2;
 pub const REQ_LOADOUT_3: u32 = 1 << 3;
 pub const REQ_NEXT_LOADOUT: u32 = 1 << 4;
 pub const REQ_PREVIOUS_LOADOUT: u32 = 1 << 5;
+/// `WiresUI.Settings.ToolMode` (`MultiToolMode` flags, 5 bits) as a value in `requests` bits 8 to 12 (plan 70, 8c1 part 9,
+/// decision 2026-12-12). Not a request: the bits are a value field, read with [`PlayerInput::tool_mode`].
+pub const REQ_TOOL_MODE_SHIFT: u32 = 8;
+pub const REQ_TOOL_MODE_MASK: u32 = 0b1_1111 << REQ_TOOL_MODE_SHIFT;
 
 /// Where the input came from (the host's three sources).
 pub const SOURCE_LOCAL: u8 = 0;
@@ -102,6 +109,8 @@ pub const LB_WING_KNOWN: u8 = 1 << 4;
 pub const LB_SMART_AXE_AFTER_PICKAXE: u8 = 1 << 5;
 /// `Main.IsCameraTrackingObject` (the client's camera; plan 70, 8c1 part 6, decision 2026-12-12).
 pub const LB_CAMERA_TRACKING_OBJECT: u8 = 1 << 6;
+/// `SmartCursorSettings.SmartBlocksEnabled` (the client's option; plan 70, 8c1 part 9, decision 2026-12-12).
+pub const LB_SMART_BLOCKS: u8 = 1 << 7;
 
 impl PlayerInput {
     /// The Companion Cube's darkness reading: `Some((cube_dark, player_dark))` for the cube `proj` when the input carries one.
@@ -125,6 +134,21 @@ impl PlayerInput {
     /// `Main.IsCameraTrackingObject` of the owning client (the smart cursor lookup does not run while the camera follows an object).
     pub fn camera_tracking_object(&self) -> bool {
         self.light_bits & LB_CAMERA_TRACKING_OBJECT != 0
+    }
+
+    /// `SmartCursorSettings.SmartBlocksEnabled` of the owning client (`Step_BlocksLines`).
+    pub fn smart_blocks_enabled(&self) -> bool {
+        self.light_bits & LB_SMART_BLOCKS != 0
+    }
+
+    /// The gamepad idle reading (with `Main.UsingGamepad`): `Step_Pickaxe_MineSolids`'s mouse override.
+    pub fn gamepad_idle(&self) -> bool {
+        self.has(IN_GAMEPAD_IDLE)
+    }
+
+    /// `WiresUI.Settings.ToolMode` (the `MultiToolMode` flags) of the owning client, from [`REQ_TOOL_MODE_MASK`].
+    pub fn tool_mode(&self) -> i32 {
+        ((self.requests & REQ_TOOL_MODE_MASK) >> REQ_TOOL_MODE_SHIFT) as i32
     }
 
     pub fn has(&self, bit: u32) -> bool {
@@ -214,6 +238,26 @@ mod tests {
         assert_eq!(LB_SMART_AXE_AFTER_PICKAXE & 0b1_1111, 0);
         assert_eq!(LB_CAMERA_TRACKING_OBJECT & 0b1_1111, 0);
         assert_ne!(LB_SMART_AXE_AFTER_PICKAXE, LB_CAMERA_TRACKING_OBJECT);
+    }
+
+    #[test]
+    fn the_smart_blocks_gamepad_and_tool_mode_values_fit_the_input_without_growing_it() {
+        assert!(!PlayerInput::default().smart_blocks_enabled());
+        assert!(PlayerInput { light_bits: LB_SMART_BLOCKS, ..PlayerInput::default() }.smart_blocks_enabled());
+        // The smart blocks bit is free of the five reading bits and the two booleans.
+        assert_eq!(LB_SMART_BLOCKS & 0b111_1111, 0);
+        assert!(!PlayerInput { light_bits: LB_SMART_BLOCKS, ..PlayerInput::default() }.camera_tracking_object());
+        // Gamepad idle is controls bit 31; it does not read as any other flag.
+        assert!(!PlayerInput { controls: IN_DARK_SAFE, ..PlayerInput::default() }.gamepad_idle());
+        assert!(PlayerInput { controls: IN_GAMEPAD_IDLE, ..PlayerInput::default() }.gamepad_idle());
+        assert_eq!(PlayerInput { controls: IN_GAMEPAD_IDLE, ..PlayerInput::default() }.dark_safe(), None);
+        // ToolMode: every MultiToolMode value (0..=31) round-trips and the REQ bits stay separate.
+        for mode in 0..32u32 {
+            let i = PlayerInput { requests: mode << REQ_TOOL_MODE_SHIFT | REQ_LOADOUT_2, ..PlayerInput::default() };
+            assert_eq!(i.tool_mode(), mode as i32);
+        }
+        assert_eq!(PlayerInput::default().tool_mode(), 0);
+        assert_eq!(REQ_TOOL_MODE_MASK & (REQ_QUICK_BUFF | REQ_PREVIOUS_LOADOUT | REQ_LOADOUT_2), 0);
     }
 
     #[test]

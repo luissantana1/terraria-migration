@@ -391,6 +391,18 @@ Read but NOT in this bump (not approved; each is a named gap, not added; a furth
 - Gaps the approval does not cover (stop, named later): the lookup's other inputs are checked per slice (see the 8c1
   part 5 table); any new client-kept value beyond these two needs the user.
 
+### Decision of 2026-12-12 (8c1 part 9, 'Yes, as proposed'): the three remaining smart cursor inputs, and the sim owns the fill
+
+- The user approved (1) the three remaining client values as input bits: `SmartBlocksEnabled` = `light_bits` bit 7
+  (`LB_SMART_BLOCKS`), the gamepad idle reading = `controls` bit 31 (`IN_GAMEPAD_IDLE`), `WiresUI.Settings.ToolMode` (5 bits)
+  = `requests` bits 8 to 12 (`REQ_TOOL_MODE_SHIFT`). The spare bits were free in the input, so the input stays 42 bytes. Row:
+  VALIDATION_RULES.md, 2026-12-12 (the second row of that date).
+- (2) Chest contents and the other per-tick values the lookup reads are computed by the sim from its own state where they are
+  native; the rest go through an existing host query, and each such query is listed in plan 63's Host table.
+- (3) The sim owns the v39 smart cursor fill and the write-back of `Main.SmartCursorShowing/X/Y` and the locked direction;
+  `SVC_SMART_CURSOR` leaves the active path and the oracle compare stays as the sweep check (`SMART_CURSOR_DRIVE=1`).
+- Snapshot stays v40; no bump, no new snapshot field.
+
 ## 8a status (final, 2026-12-10)
 
 Stop 8a, the first stop of plan 70. All four parts have a tool and a check. The HUD is recorded; the inventory, chest and
