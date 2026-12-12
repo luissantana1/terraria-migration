@@ -224,6 +224,8 @@ impl ElementTree {
     /// `Recalculate`: the parent's inner rectangle is the container (the screen for a root). A child of a list gets an
     /// unbounded height. Then the outer rectangle, the margin, the padding, and the children.
     pub fn recalculate(&mut self, id: NodeId) {
+        // `UITextPanel.Recalculate` and `UITextBox`'s: SetText (the min sizes) before the base layout (text.rs).
+        crate::text::before_recalculate(self, id);
         let mut parent_dims = match self.nodes[id].parent {
             None => self.active_dimensions(),
             Some(p) => self.nodes[p].inner,

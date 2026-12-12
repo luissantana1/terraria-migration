@@ -79,6 +79,12 @@ def draws(record_path):
             while bi < len(batches) and batches[bi]["after_seq"] < r["seq"]:
                 cur = emit_batch(batches[bi])
                 bi += 1
+            # Text rows (DrawBorderString* and DrawString, plan 70 8b3b slice 3) have no source texture. Empty text draws
+            # nothing; the port has no glyphs yet (8b4), so non-empty text is listed for a mismatch to show.
+            if r.get("shape") == "text":
+                if r["text"] != "":
+                    out.append("X " + r["text"])
+                continue
             sampler, clip = cur if cur is not None else ("-", "-")
             src = r["src"]
             size = r["tex_size"]

@@ -41,6 +41,8 @@ pub enum Widget {
     VSeparator(Separator),
     CyclingImage(CyclingImage),
     ParticleLayer(ParticleLayer),
+    TextPanel(crate::text::TextPanel),
+    TextBox(crate::text::TextBox),
 }
 
 impl Widget {
@@ -51,6 +53,8 @@ impl Widget {
         match self {
             Widget::Plain => Ok(()),
             Widget::Panel(p) => p.draw_self(dims, batch),
+            Widget::TextPanel(t) => crate::text::draw_text_panel(t, dims, tree.inner_dimensions(id), batch),
+            Widget::TextBox(b) => crate::text::draw_text_box(b, dims, tree.inner_dimensions(id), batch),
             Widget::Image(i) => i.draw_self(dims, batch),
             Widget::ImageFramed(i) => i.draw_self(dims, batch),
             Widget::Sliced(s) => s.draw_self(dims, batch),
@@ -284,7 +288,7 @@ impl Panel {
     }
 
     /// `UIPanel.DrawSelf`: the background (with `BackgroundColor`), then the border (with `BorderColor`).
-    fn draw_self(&self, dims: CalculatedStyle, batch: &mut UiBatch) -> Result<(), UiError> {
+    pub(crate) fn draw_self(&self, dims: CalculatedStyle, batch: &mut UiBatch) -> Result<(), UiError> {
         self.draw_panel(self.background, self.background_color, dims, batch)?;
         self.draw_panel(self.border, self.border_color, dims, batch)
     }
@@ -292,22 +296,28 @@ impl Panel {
 
 /// `new UIPanel()` (the default textures and sizes) or `new UIPanel(background, border, corner, bar)`.
 pub fn new_panel(tree: &mut ElementTree, assets: &Assets, custom: Option<(&str, &str, i32, i32)>) -> NodeId {
+    let panel = make_panel(assets, custom);
+    let corner = panel.corner;
+    let id = new_widget(tree, "UIPanel", Widget::Panel(panel));
+    // SetPadding(_cornerSize): all four sides (UIElement.cs 370-376).
+    tree.set_padding(id, corner as f32);
+    id
+}
+
+/// The `UIPanel` constructor's fields (textures, colours, corner and bar sizes), without an element.
+pub(crate) fn make_panel(assets: &Assets, custom: Option<(&str, &str, i32, i32)>) -> Panel {
     let (background, border, corner, bar) = match custom {
         None => ("Images/UI/PanelBackground", "Images/UI/PanelBorder", 12, 4),
         Some((bg, border, corner, bar)) => (bg, border, corner, bar),
     };
-    let panel = Panel {
+    Panel {
         background: assets.get(background),
         border: assets.get(border),
         border_color: [0, 0, 0, 255],
         background_color: color_mul([63, 82, 151, 255], 0.7),
         corner,
         bar,
-    };
-    let id = new_widget(tree, "UIPanel", Widget::Panel(panel));
-    // SetPadding(_cornerSize): all four sides (UIElement.cs 370-376).
-    tree.set_padding(id, corner as f32);
-    id
+    }
 }
 
 // ---- UIImage, UIImageWithBorder (UIImage.cs, UIImageWithBorder.cs) ----

@@ -351,6 +351,8 @@ public static class UiLayoutProbeProgram
 		public void Gamepad() { }
 	}
 
+	private static string TextArg(string s) => s == "empty" ? "" : s;
+
 	private static SliderStore Store(string arg) => new SliderStore(F(arg.Substring(arg.IndexOf(':') + 1)));
 
 	// A "+"-separated list of texture paths (UICyclingImage's list).
@@ -365,6 +367,7 @@ public static class UiLayoutProbeProgram
 	{
 		Type u = Nullable.GetUnderlyingType(t) ?? t;
 		if (v == "null") return null;
+		if (u == typeof(string)) return v;
 		if (u == typeof(bool)) return v == "1" || v == "true";
 		if (u == typeof(int)) return I(v);
 		if (u == typeof(float)) return F(v);
@@ -414,6 +417,9 @@ public static class UiLayoutProbeProgram
 			case "UIVerticalSlider": { var st = Store(a[0]); return new UIVerticalSlider(new Func<float>(st.Get), new Action<float>(st.Set), new Action(st.Gamepad), (Color)WidgetValue(a[1], typeof(Color))); }
 			case "UIColoredSlider": { var st = Store(a[0]); Func<float, Color> blip = a[1] == "ramp" ? (Func<float, Color>)(s => new Color((int)(s * 255f), (int)((1f - s) * 255f), 128, 255)) : null; return new UIColoredSlider(null, new Func<float>(st.Get), new Action<float>(st.Set), new Action(st.Gamepad), blip, (Color)WidgetValue(a[2], typeof(Color))); }
 			case "UIColoredSliderSimple": return new UIColoredSliderSimple();
+			// plan 70, 8b3b slice 3: ARGS=text,scale,large; "empty" is the empty string (a comma cannot be in a fixture argument).
+			case "UITextPanel": return new UITextPanel<string>(TextArg(a[0]), F(a[1]), (bool)WidgetValue(a[2], typeof(bool)));
+			case "UITextBox": return new UITextBox(TextArg(a[0]), F(a[1]), (bool)WidgetValue(a[2], typeof(bool)));
 		}
 		throw new NotSupportedException("widget class " + s.Name);
 	}
@@ -463,7 +469,8 @@ public static class UiLayoutProbeProgram
 			{
 				int colon = c.IndexOf(':');
 				string name = c.Substring(0, colon);
-				string[] args = c.Substring(colon + 1).Split(',');
+				string rest = c.Substring(colon + 1);
+				string[] args = rest.Length == 0 ? new string[0] : rest.Split(',');
 				Type t = target.GetType();
 				MethodInfo mi = null;
 				foreach (MethodInfo m in t.GetMethods()) if (m.Name == name && m.GetParameters().Length == args.Length) { mi = m; break; }

@@ -1,0 +1,9 @@
+# plan 70, 8b3b slice 3 (BLOCKED on 8b4): text that is not empty needs the font (measure and glyphs). Vanilla measured
+# "abc" in this box (width 51 = 24 + the text), so the constructor keeps the text. Write and Backspace need the same measure.
+fixture	text_box_8b4
+0	-	state	UIState
+1	0	el	UIElement	L=10/0	T=10/0	W=300/0	H=300/0
+2	1	el	UITextBox	ARGS=abc,1,0	SET=ShowInputTicker=false	L=20/0	T=60/0	W=0/0	H=0/0
+3	1	el	UITextBox	ARGS=empty,1,0	SET=ShowInputTicker=false	CALL=SetTextMaxLength:3|Write:abcdef|Backspace:	L=20/0	T=160/0	W=0/0	H=0/0
+step	0	0	0	0	0
+step	40	40	0	0	0

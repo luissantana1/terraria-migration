@@ -11,6 +11,7 @@ use trs_render::ui::{Affine2, UiBatch, UiCall, UiError};
 use trs_render::{Blend, SpriteSampler};
 use trs_ui::draw::{draw_tree, Assets, DrawInput, Tex};
 use trs_ui::misc::{Particle, ParticleSettings};
+use trs_ui::text::{new_text_box, new_text_panel};
 use trs_ui::sliders::{new_colored_slider, new_colored_slider_simple, new_vertical_slider, take_sets, BlipColor};
 use trs_ui::style::StyleDimension;
 use trs_ui::list;
@@ -122,6 +123,11 @@ fn color(v: &str) -> [u8; 4] {
     [c[0] as u8, c[1] as u8, c[2] as u8, c[3] as u8]
 }
 
+/// A text argument of a fixture: "empty" is the empty string.
+fn text_arg(v: &str) -> &str {
+    if v == "empty" { "" } else { v }
+}
+
 /// The probe's `store:<value>` argument of a slider.
 fn store_value(v: &str) -> f32 {
     v.split_once(':').unwrap().1.parse().unwrap()
@@ -185,6 +191,9 @@ fn build(tree: &mut ElementTree, assets: &Assets, fx: &Fixture) -> Vec<NodeId> {
                     new_colored_slider(tree, assets, store_value(a[0]), true, blip, color(a[2]))
                 }
                 "UIColoredSliderSimple" => new_colored_slider_simple(tree, assets),
+                // ARGS=text,scale,large ("empty" is the empty string, text.rs).
+                "UITextPanel" => new_text_panel(tree, assets, text_arg(a[0]), a[1].parse().unwrap(), flag(a[2])),
+                "UITextBox" => new_text_box(tree, assets, text_arg(a[0]), a[1].parse().unwrap(), flag(a[2])),
                 "UIList" => list::new_list(tree, "UIList"),
                 other => panic!("widget class {other} is not ported yet"),
             }
@@ -318,6 +327,12 @@ fn members(tree: &mut ElementTree, assets: &Assets, id: NodeId, s: &Spec) {
                     let v = floats(value);
                     p.anchor_pixels = [v[0], v[1]];
                 }
+                (Widget::TextBox(b), "ShowInputTicker") => b.show_input_ticker = flag(value),
+                (Widget::TextBox(b), "HideSelf") => b.hide_self = flag(value),
+                (Widget::TextBox(b), "DrawPanel") => b.panel.draw_panel = flag(value),
+                (Widget::TextBox(b), "HideContents") => b.panel.hide_contents = flag(value),
+                (Widget::TextPanel(t), "DrawPanel") => t.draw_panel = flag(value),
+                (Widget::TextPanel(t), "HideContents") => t.hide_contents = flag(value),
                 (w, key) => panic!("SET {key} on {w:?} is not ported"),
             }
         }
@@ -329,6 +344,30 @@ fn members(tree: &mut ElementTree, assets: &Assets, id: NodeId, s: &Spec) {
             let ints_of = |i: usize| -> Vec<i32> { a[i].split('/').map(|x| x.parse().unwrap()).collect() };
             let number = |i: usize| -> f32 { a[i].parse().unwrap() };
             let flag_of = |i: usize| flag(a[i]);
+            // The text widgets' calls need the tree (the min sizes they set), so they run first (text.rs).
+            match name {
+                "Write" => {
+                    trs_ui::text::write(tree, id, a[0]);
+                    continue;
+                }
+                "Backspace" => {
+                    trs_ui::text::backspace(tree, id);
+                    continue;
+                }
+                "CursorLeft" => {
+                    trs_ui::text::cursor_left(tree, id);
+                    continue;
+                }
+                "CursorRight" => {
+                    trs_ui::text::cursor_right(tree, id);
+                    continue;
+                }
+                "SetTextMaxLength" => {
+                    trs_ui::text::set_text_max_length(tree, id, a[0].parse().unwrap());
+                    continue;
+                }
+                _ => {}
+            }
             match (&mut tree.get_mut(id).widget, name) {
                 // SetSliceDepths(top, bottom, left, right)
                 (Widget::Sliced(i), "SetSliceDepths") => {

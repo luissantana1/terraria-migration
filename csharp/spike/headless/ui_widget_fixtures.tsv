@@ -266,3 +266,19 @@ fixture	colored_simple
 3	1	el	UIColoredSliderSimple	L=0/0	T=40/0	W=180/0	H=20/0	SET=FillPercent=0.9;FilledColor=10/200/30/255
 step	0	0	0	0	0
 step	400	400	0	0	0
+# plan 70, 8b3b slice 3: UITextPanel and UITextBox with empty text (no glyphs). Non-empty text is blocked on 8b4.
+fixture	text_panel
+0	-	state	UIState
+1	0	el	UIElement	L=10/0	T=10/0	W=300/0	H=240/0
+2	1	el	UITextPanel	ARGS=empty,1,0	L=20/0	T=20/0	W=0/0	H=0/0
+3	1	el	UITextPanel	ARGS=empty,2,1	L=20/0	T=80/0	W=0/0	H=0/0
+4	1	el	UITextPanel	ARGS=empty,1,0	SET=DrawPanel=false	L=20/0	T=160/0	W=0/0	H=0/0
+step	0	0	0	0	0
+step	40	40	0	0	0
+fixture	text_box
+0	-	state	UIState
+1	0	el	UIElement	L=10/0	T=10/0	W=300/0	H=300/0
+2	1	el	UITextBox	ARGS=empty,1,0	SET=ShowInputTicker=false	L=20/0	T=20/0	W=0/0	H=0/0
+3	1	el	UITextBox	ARGS=empty,1,1	SET=ShowInputTicker=false	L=20/0	T=100/0	W=0/0	H=0/0
+step	0	0	0	0	0
+step	40	40	0	0	0
