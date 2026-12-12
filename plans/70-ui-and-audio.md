@@ -846,7 +846,7 @@ for its own scope; 8c1 is the next stop, when the user says so.
 - The rewriter's `host/` copies them (`host/Terraria.Localization.Content.en-US*.json`, gitignored). `tools/gen-lang-data.sh <probe
   lang-out>` copies them, with the probe's `resources.txt`, `idfields.tsv` and `netids.tsv`, into `${TRS_DATA:-~/.local/share/terraria-rs}/lang/en-US`.
   Nothing derived from the game is committed. The probe's `tables_json.tsv` (read from the embedded resources) is the check that the copy is right.
-- The JSON files have trailing commas (Newtonsoft accepts them, strict parsers do not) and 8 duplicate keys (same values); `json.rs` reads them as Newtonsoft does.
+- The JSON files have trailing commas (Newtonsoft accepts them, strict parsers do not) and 8 repeated key occurrences (same values); `json.rs` reads them as Newtonsoft does.
 
 ### Slices
 
@@ -854,7 +854,7 @@ for its own scope; 8c1 is the next stop, when the user says so.
 |---|---|---|---|---|
 | 1 | Tables and loader: `json.rs`, `data.rs`, `LanguageManager::load_json` and `load_english`, `UpdateTextValue` (variations), ProcessCopy (`{$Key}`) | `eb9b5c3` | `tables_json` 20,280 lines equal; `resources` 7 equal; `categories` 20,278 equal; `tables_init` 24,003 equal | DONE |
 | 2 | `LocalizedText`, `VariableText`, `Language` API (`GetText`, `GetTextValue` with 0 to 3 and n args, `GetTextValueWith`, `FormatWith` and `TryFormatWith` with the object and the func lookup, `ConditionsMetWith`, `TryGetVariation`, `Exists`, `GetCategorySize`, `FindAll`, `SelectRandom`, `RandomFromCategory`, `IndexedFromCategory`), `format.rs` (.NET `string.Format` subset) | `eb9b5c3` | battery: 87 operation lines, 0 differing (`GET`, `GETV*`, `WITH`, `FMTW`, `TRYW`, `COND`, `LOOK`, `TRYL`, `CONDL`, `VAL`, `VAR`, `CAT`, `RAND`, `PICK`, `FINDP`, `EXISTS`) | DONE |
-| 3 | `Lang` name caches: `FillNameCacheArray`, `InitializeLegacyLocalization` (legacy arrays, negative NPC names, tooltip keys), `GetItemName`, `GetNPCName`, `GetProjectileName`, `GetBuffName`, `GetBuffDescription`, `GetEmojiName`, `prefix`, `GetPrefixedItemName`, `ItemID.FromNetId` and `NPCID.FromNetId` (read from dumps), `Item.AffixName` (`Lang::affix_name`) | `eb9b5c3` | `names` 74,522 lines equal: 6,196 items, 697 NPCs, 1,136 projectiles, 401 buffs (name and description), 98 prefixes, 151 emotes, 1,000 negative item net ids, 65 negative NPC ids, 1,900 prefixed names (every 37th item, every 11th prefix) | DONE (see open items for what is not ported) |
+| 3 | `Lang` name caches: `FillNameCacheArray`, `InitializeLegacyLocalization` (legacy arrays, negative NPC names, tooltip keys), `GetItemName`, `GetNPCName`, `GetProjectileName`, `GetBuffName`, `GetBuffDescription`, `GetEmojiName`, `prefix`, `GetPrefixedItemName`, `ItemID.FromNetId` and `NPCID.FromNetId` (read from dumps), `Item.AffixName` (`Lang::affix_name`) | `eb9b5c3` | `names` 74,522 lines equal: 6,196 items, 697 NPCs, 1,136 projectiles, 401 buffs (name and description), 98 prefixes, 151 emotes, 1,000 negative item net ids, 65 negative NPC ids, 64,512 prefixed-name lines (every item of the 37th and the 11th prefix, and item 1, as the probe chose) | DONE (see open items for what is not ported) |
 | 4 | `NetworkText`: literal, formattable, key; `ToString` (empty on failure); `Serialize` and `Deserialize` (`BinaryWriter` layout), `DeserializeLiteral` | `eb9b5c3` | battery `NT_*` lines equal, serialised bytes equal (hex) | DONE |
 | 5 | UI wiring (below) | none | see per widget | PARTLY / BLOCKED (no code change in `trs_ui`) |
 
@@ -922,7 +922,7 @@ Run folders: `reports/tmp-8/s10-lang-*` (probe), `reports/tmp-8/s10-gate/` (the 
 ### Handoff (to 8c1)
 
 - The localisation is `trs_lang`: `data::load_english(dir)` gives a `Localization { manager, lang }`. The caller sets `manager.globals`, and reads
-  text with `manager.get_text_value(key)` / `get_text_value_args` / `get_text_with`, names with `lang.item_name(&manager, id)` and friends, and item display names with `lang.affix_name`.
+  text with `manager.get_text_value(key)` / `get_text_value_args` / `get_text_value_with`, names with `lang.item_name(&manager, id)` and friends, and item display names with `lang.affix_name`.
 - The data folder: `tools/gen-lang-data.sh <probe lang-out>`. Run the probe with `tools/build-lang-probe.sh` and `reports/tmp-8/run-s10.sh`
   (new letters each run, never overwrite). No snapshot bump, no ABI change in this stop.
 - Decisions 1 to 3 above are for the user before 1.0 languages, the globals wiring and the mod loader.
