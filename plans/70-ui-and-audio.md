@@ -730,3 +730,20 @@ See the gate lines appended below (run on `5d83ab8`, outputs in `reports/tmp-8/s
 ### Handoff to 8b4
 
 8b4 takes the font: the measure and glyph draw hooks in `text.rs`, the non-empty cases in `ui_widget_fixtures_8b4.tsv` (vanilla values are in `reports/tmp-8/s8-w2-a/layout.txt`), then UISearchBar and UIWrappedSearchBar with the localization. Do not treat the ticker, Write or Backspace as verified until then.
+
+#### 8b3b gate lines (run on `5d83ab8`; outputs in `reports/tmp-8/s8-gate`, cargo in `reports/tmp-8/s8-cargo-test.log`)
+
+```
+cargo test --release --workspace (TRS_REQUIRE_GPU=1, TRS_SHADER_ASM and TRS_TILE_ASM set): test result lines summed: 2080 passed, 0 failed (rc 0)
+NPC (V1=g6n1 V2=g6n2 check.sh s8gate): types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}
+projectile (V1=h15 V2=h16 proj-check.sh s8gate): types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}
+player 7e8s4a (player_drawset_check with the sweep log, output json and record): head states=1388 pass=1388 fail=0; body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3; "status": "FAIL" count 0
+player 7g3j5a (player_drawset_check with the sweep log, output json and record): head states=1652 pass=1652 fail=0; body states=1652 pass=1611 fail=0 not_comparable=36 no_record=5; "status": "FAIL" count 0
+BG draw (bg-draw-check.sh p21): draw PASS 360 / 360 in scope
+BG port (bg-port-check.sh): port states 600 PASS 600 FAIL 0
+flag-off world snapshot (The_Dope_Base, 2145,274 960x540 1 12:00): cmp: identical
+```
+
+Open note: `bg-draw-check.sh` also runs the p8 sweep by default; that part panics in `bg_sweep_sky` ("no [bg-sky-size] sun"),
+in `trs_present` (not in `trs_ui`). The gate line above is the p21 part, as in 8b3a. The p8 log needs a look before the BG gate
+is closed on both sweeps.
