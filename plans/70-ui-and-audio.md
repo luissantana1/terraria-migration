@@ -2037,3 +2037,61 @@ new id; D the batch probe calls in `host/` unchanged.
 
 - Decide the held pick of the peers (above). Until then the sim-owned switch, the chest consumer's caller, the held-item builder and the battery through the bits stay blocked or not started.
 - Snapshot stays v40; input stays 42 bytes.
+
+## 8c1 part 12 (2026-12-12): sim-side builders, query driver, pick per call, battery through the bits; the sim-owned switch BLOCKED (moon phase and cloud alpha are not player inputs)
+
+Start: HEAD `de9da61`, snapshot v40 (no bump, no new field), input 42 bytes, no ABI change. User decision (2026-12-12): the peers' held
+pick is passed per call (no row or ABI change). Validation rows first (VALIDATION_RULES.md, 2026-12-12: the pick row, the tool mode row).
+
+### Per part
+
+| part | verdict | what | check | battery |
+|---|---|---|---|---|
+| (1) Rust side of the chest query (`SVC_CHEST_CAN_DESTROY`, yield and re-run on a miss) | **PARTLY** | `smart_cursor_lookup_with_queries` (smart_cursor.rs, commit `8f23918`): a chest the lookup reads that the host has not answered is a miss; the outputs and the state are restored, the host is asked (`LookupQuery::Chest`), the lookup runs again (max 64 runs). No caller in the game: the lookup still runs in the host (SVC_SMART_CURSOR), so the u1 yield to `SVC_CHEST_CAN_DESTROY` is not wired (it belongs with the switch, part 4). | `find_paint_or_coating...`, `context_rows...` and the battery through the driver pass (below) | queries in the battery: chest 0 (the 3,054 states never reach `CanDestroyChest`) |
+| (2) sim-side held-item builder from the native rows (tileWand, placeStyle, paint, paintCoating, `FindPaintOrCoating()`) | **PARTLY** | The held item is `SmartItem::from_record(ItemRecord)` (existing). `find_paint_or_coating(inv)` (new): vanilla order (slots 54..58, then 0..58), first with `stack > 0 && (paint > 0 || paintCoating > 0)`; returns `(paint, paintCoating)` for `SmartCursorIn::paint_item`. No caller yet (switch). | unit test `find_paint_or_coating_searches_the_last_four_slots_first` passes | the existing states (paint items through the fixture's own scan) |
+| (3) peers and NPC rectangles from the native context rows; peers' held pick per call | **PARTLY** | `peers_from_context(&[NpcPlayer])` (position, size, itemAnimation, active/dead/ghost, `Center` = position + size / 2 as `Entity.Center`) and `npcs_from_context(&[NpcPeer])` (`EmptyTileNpc`, bit 0 = active) (new). Held pick: the driver asks `LookupQuery::PeerPick(k)` for each peer the lookup reads (not the local player, active, not dead, `itemAnimation > 0`). Host: case 201011 **mode 1** (`i1 = 1`, `i2` = player index, answered as `int_value`; no lookup runs; `PlayerUnit1BodyA.cs`), a note in the plan 63 Host table on the existing 201011 row ("for step 10b"). The currency (decision B, part 11) is unchanged. | unit test `context_rows_become_the_lookup_peers_and_npc_rectangles` passes; `tools/build-host.sh` errors=0 | the fixture has one peer (the local player): picks 0 queries (none asked) |
+| (4) the sim READS the new bits, runs the lookup itself, OWNS the v39 fill; `SmartInteractLookup` stays 201013 after it | **BLOCKED (new player inputs: moon phase and cloud alpha; STOP)** | The bit readers are in: `apply_input_flags(&mut SmartCursorIn, &PlayerInput)` (SmartAxe, SmartBlocks, ToolMode, UsingGamepad, gamepad idle, SmartCursorIsUsed) (new, used by the battery, see (7)). The lookup also reads `Main.moonPhase` (smart_cursor.rs ~2027, `inp.moon_phase`) and `Main.cloudAlpha` (~2030, `inp.cloud_alpha`). The player module has neither: they are `WorldSnap` outputs (sim/snapshot.rs 626, 640, host-filled), not in `PlayerWorldInput` (player.rs 1560) or `PlayerContext`; `grep` of player.rs and player/*.rs finds no use. The fixture sets `cloud_alpha: 0.0` (so the battery never tests the cloud branch). Also needed as sim state: the previous tick's `SmartCursorShowing/X/Y` and the two locked directions (`SmartCursorState` is a static `ORACLE_STATE` today). Adding the two values is a new input to the player module, so it needs the user's decision. Nothing of the switch was added; `SVC_SMART_CURSOR` stays the active path. | SMART_CURSOR_DRIVE and sweep unchanged (below) | n/a |
+| (5) host apply step (`csharp/common/PortDiag`: write `Main.SmartCursorShowing/X/Y`, `tileTargetX/Y`, the locked states from the sim's values) | **NOT STARTED (nothing to apply)** | It applies the sim's output; the sim does not run the lookup yet (4). | n/a | n/a |
+| (6) retire `SVC_SMART_CURSOR` as the active path (u1 phase 53, host 201011) | **NOT DONE (blocked on 4)** | Case 201011 gained mode 1 (the pick query); the lookup path and the oracle compare stay as before. | SMART_CURSOR_DRIVE check below | n/a |
+| (7) battery fed THROUGH the PlayerInput bits and the sim-owned state; new states | **PARTLY** | Through the bits: `smart_cursor_battery_through_the_driver_equals_vanilla` encodes each state's flags into `PlayerInput` bits (`light_bits` 5 and 7, `requests` 6, 7 and 8-13, `controls` 31 for idle), reads them back through `apply_input_flags` and the driver: **3,054 of 3,054 equal the vanilla golden**. The sim-owned state is not in (4). New states NOT DONE: UsingGamepad on/off and gamepad idle (the vanilla side needs reflection on `PlayerInput.CurrentInputMode` and the thumbstick statics in `SmartCursorBattery.cs`), chest 21/467/88 yes/no (vanilla chest contents, `SmartCursorBattery.cs` has none), held-item paint/tileWand/placeStyle cases (the generator would add them), peers with a held pick at netMode 1 (the fixture has one peer; vanilla netMode 1 setup). These need the generator (`tools/gen-smart-cursor-fixtures.py`), `SmartCursorBattery.cs` and a new golden letter (`tools/smart-cursor-battery.sh <letter>`): not run in this part. The existing fixture already has `blocks=0/1` (16/585), `axe=0/1` (32/527) and `sc=0` (3 states). | the battery through the bits passes (below) | 3,054 (unchanged; new states NOT ADDED) |
+
+### Bug found and fixed in this part: ToolMode needs 6 bits
+
+`WiresUI.Settings.ToolMode` is `MultiToolMode`: Red 1, Green 2, Blue 4, Yellow 8, Actuator 16, **Cutter 32** (`WiresUI.cs` 13-21). Part 9
+put it in 5 bits (`requests` 8-12) and `SimInput.cs` masked it with `0x1F`, so a Cutter selection would have been read as 0. The fixture
+already has `wires=33`, `38`, `47` (17, 8 and 6 states): these failed through the bits (30 states differ) before the fix. The field is now
+6 bits (`requests` 8-13; bit 13 was free; `REQ_TOOL_MODE_MASK = 0b11_1111 << 8`), the C# mask is `0x3F`, and the input test covers 0..=63.
+The input stays 42 bytes. Row in VALIDATION_RULES.md (2026-12-12, tool mode).
+
+### Gates (final tree: HEAD `a6d75d7` plus this section; code of the parts is in the commits below)
+
+- `cargo test --release -q --no-fail-fast --workspace` (TRS_REQUIRE_GPU=1, the 7g1b shader and tile asm, `TRS_LANG_PROBE=.../reports/tmp-8/s10-lang-k/lang-out`, `TRS_LANG_DATA=$HOME/.local/share/terraria-rs/lang/en-US`): exit 0; `test result` lines 44, passed 2126, failed 0, ignored 0 (log `reports/tmp-12/cargo-test.log`). The smart cursor battery (direct and through the driver), the three new unit tests and the input tests are in it.
+- `cargo build --release -p terraria_rs`: `Finished \`release\` profile [optimized] target(s)`.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`. `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715` (rebuilt after the last C# change, before the UI runs).
+- Snapshot sweep (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-12/sweep 600`, `reports/run-server-546935.log`): `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=284/284 world=75/75 trailRow=13/13 trailPoint=13/13 player=1479/1479 version=40`; `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0`. The sim does NOT own the fill yet (4): the fill is still host-written.
+- SMART_CURSOR_DRIVE (`SMART_CURSOR_DRIVE=1 TILE_GRID_SHADOW=1 ... reports/tmp-12/drive 600`, `reports/run-server-547072.log`): `[SIM] smart cursor compare: calls 599, showing 142, mismatches 0, unavailable 0, managed throws 0`.
+- Census (`PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-12/census 7000`, `reports/run-server-547227.log`): `[PLAYER] update: native=714359 managed=0 failures=0 ready=1 ...`; `[CAN-HIT] CanHitLine calls=156950 mismatches=0`.
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh p12n`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh p12p`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Player drawset (`cargo run --release -q -p trs_present --example player_drawset_check -- <sweep log> <json> <record>`, all three args, absolute paths): `7e8s4a`: `states=1388 pass=1388 fail=0`; `body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3`; `head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0`; FAIL count 0. `7g3j5a`: `states=1652 pass=1652 fail=0`; `body states=1652 pass=1611 fail=0 not_comparable=36 no_record=5`; `head states=1652 pass=1652 fail=0 not_comparable=0 no_record=0`; FAIL count 0.
+- BG draw (`reports/tmp-7c/bin/bg-draw-check.sh p21`): `draw PASS 360 / 360 in scope`. BG port (`bg_sweep_check -- .../bg-draw-sweep-p21.log --port reports/tmp-12/port-p12.json`, a copy of the json): `surface draw PASS 600 / 600 in scope; skipped 0 states: {}`.
+- Flag-off `world_snapshot` (`reports/tmp-12/ws-p12.png`): `cmp` with `reports/tmp-7c/ws/base.png`: IDENTICAL.
+- 8a regression (`tools/ui-inworld-run.sh p12b <state>` after the final draw-probe build; `rec.jsonl` and `rec.jsonl.batch` vs `reports/tmp-8/ui-<state>-r2`): hud, chat, npcchat, inventory, chest, crafting: equal 6 of 6.
+- Not run: `tools/run-playtest.sh` (never, per the rules); no window; the UI runs are offscreen (SDL offscreen driver, as in 8a).
+
+### Commits (local, not pushed)
+
+- `8f23918` Plan 70 8c1 part 12: sim-side smart cursor builders and query driver; peer held pick as a per-call mode of 201011 (`smart_cursor.rs`, `PlayerUnit1BodyA.cs`, VALIDATION_RULES.md row, plan 63 Host-table row).
+- `a6d75d7` Plan 70 8c1 part 12: battery read through the PlayerInput bits; tool mode widened to 6 bits (`smart_cursor.rs`, `sim/input.rs`, `SimInput.cs`, VALIDATION_RULES.md row).
+- This section: one docs commit after `a6d75d7`.
+
+### Decisions for the user (not decided here)
+
+1. **Moon phase and cloud alpha** (the switch, part 4): the lookup reads `Main.moonPhase` and `Main.cloudAlpha`; the player module has no input for them. Approve two per-tick values in the player module's input (a new `PlayerWorldInput` field, a layout and ABI change, or the `reserved` slots if you accept that), or say how else the sim should get them. Until then the sim-owned switch stays blocked and `SVC_SMART_CURSOR` stays active.
+2. **Peers' held pick per call**: passed as mode 1 of the existing 201011 row (one query per peer the lookup reads, so up to 254 host round trips per tick when many players are active). The 8-int payload cannot carry all 255 picks in one call. Keep this, or approve a single per-call array (an ABI change)?
+
+### Handoff (to the user; 8c2 NOT started)
+
+- Answer decision 1 (moon phase and cloud alpha) first: the switch (part 4, 5, 6) and the host apply step follow from it.
+- Then, without decisions: the new battery states (UsingGamepad and gamepad idle, chest 21/467/88 yes/no, held paint/tileWand/placeStyle, netMode 1 peers) need `SmartCursorBattery.cs` support and a new golden letter (`tools/smart-cursor-battery.sh <letter>`).
+- Snapshot stays v40; input stays 42 bytes; the tool-mode field is now 6 bits (8-13).
