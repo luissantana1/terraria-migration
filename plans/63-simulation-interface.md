@@ -326,3 +326,11 @@ constants in `rust/crates/terraria_rs/src`; the split into kinds is an estimate 
   across the tick (step 10).
 - **1e:** every phase is still run by the host. Moving a phase into `trs_sim_tick_next` is the next use of the native
   order; players, NPCs and projectiles come first.
+
+## Host table (per-call queries the sim asks the host)
+
+Added 2026-12-12 (plan 70, 8c1 part 10). Each row is a service the sim yields and the host answers in the same call. Rows are removed when the data goes native.
+
+| Id | Service | Purpose | Direction | Per call or cached | Retire when |
+|---|---|---|---|---|---|
+| 201012 (`SVC_CHEST_CAN_DESTROY`, `player_unit_id(1, 12)`) | `csharp/common/PortDiag/PlayerUnit1BodyA.cs` case 201012 | `Chest.CanDestroyChest(ints[1], ints[2])` for the smart cursor (tiles 21, 467, 88); answered as `bool_value` | sim asks, host answers | per call | step 8d5 (chests native) |

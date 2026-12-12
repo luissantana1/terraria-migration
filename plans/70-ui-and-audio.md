@@ -1895,3 +1895,92 @@ Start: HEAD `6a7b9af`, snapshot v40 (no bump, no new field). Decision of 2026-12
 - Answer decisions 1 to 4. Then part 9 (2) and (3): the held item from the native rows, the chest query, the peers and NPC rectangles, the host write-back,
   the v39 fill from the sim, and `SVC_SMART_CURSOR` out of u1_body_a.rs phase 53; keep the oracle compare as the sweep check (`SMART_CURSOR_DRIVE=1`).
 - Snapshot stays v40. The input stays 42 bytes.
+
+## 8c1 part 10 (2026-12-12): UsingGamepad bit, chest host query, currency check; the sim-owned switch BLOCKED (new client value)
+
+Start: HEAD `c154a0f`, snapshot v40 (no bump, no new snapshot field). Answers of the user to part 9 (2026-12-12): (1) `UsingGamepad` as an input
+bit (approved); (2) `Chest.CanDestroyChest` as a per-call host service with a Host-table row (approved); (3) peers and NPC rectangles from the
+native records, after a currency check (approved as a check; stop the sub-part if not current); (4) a host apply step in `csharp/common/PortDiag`
+(approved). Held-item values come from the native inventory rows.
+
+Note on names: vanilla reads `PlayerInput.UsingGamepad` (a derived property of the input mode, `GameInput/PlayerInput.cs` 391), not a
+`Main.UsingGamepad`; the bit is taken from that property.
+
+### Per part
+
+| part | verdict | what | check | battery |
+|---|---|---|---|---|
+| (1) `UsingGamepad` as input bit | **DONE** | `requests` bit 6 (`REQ_USING_GAMEPAD`, accessor `PlayerInput::using_gamepad()`); C# `SimInput.Capture` sets it from `GameInput.PlayerInput.UsingGamepad` for the local player (`UsingGamepadReq`). Bit 6 was free (requests 0-5, tool mode 8-12). Input stays 42 bytes. Row in VALIDATION_RULES.md (2026-12-12, UsingGamepad row). | `input` unit tests 22 passed (incl. the extended `the_smart_blocks_gamepad_and_tool_mode_values_fit_the_input_without_growing_it`); `[SIM] layout ok: input=42/42 ... version=40` | not yet fed through the battery (see below) |
+| (2) chest query `Chest.CanDestroyChest` (tiles 21, 467, 88) | **PARTLY** | Host side DONE: case 201012 in `csharp/common/PortDiag/PlayerUnit1BodyA.cs` (`Chest.CanDestroyChest(ints[1], ints[2])` as `BoolValue`, per call); Rust id `SVC_CHEST_CAN_DESTROY = player_unit_id(1, 12)` (`u1_body_a.rs`); Host-table row in plan 63 (section "Host table", row 201012, retire at 8d5). NOT DONE: the Rust consumer (yield, answer as `bool_value`, re-run of the lookup on a miss) and the battery's chest yes/no states, because the sim does not run the lookup yet (the switch below). | `tools/build-host.sh` and `build-server.sh` green (with the case) | chest yes/no states NOT added |
+| (3) other players' held pick / itemAnimation / Center and NPC rectangles from the native records | **BLOCKED (currency: vanilla difference)** | See "Currency check" below. Stopped; nothing ported from these sources. | n/a | n/a |
+| (4) held-item values (tileWand, placeStyle, paint, paintCoating, FindPaintOrCoating) from the native rows | **PARTLY** | The lookup's item already comes from `SmartItem::from_record(ItemRecord)` (the battery uses it). The sim-side builder that reads the rows for the local player (and the paint scan over the same rows) is NOT written: it belongs with the switch. | the battery's `#item` rows (existing) | existing 3,054 states equal |
+| (5) the sim READS the bits (SmartBlocks light bit 7, gamepad idle controls bit 31, ToolMode requests 8-12, UsingGamepad requests 6, axe light bit 5, camera light bit 6) | **PARTLY** | Accessors exist and are unit-tested (`smart_blocks_enabled`, `gamepad_idle`, `tool_mode`, `using_gamepad`, `smart_axe_after_pickaxe`, `camera_tracking_object`). No caller in the sim yet: the lookup input is still built from fixtures and the host packer. | input unit tests as above | 3,054 unchanged |
+| (6) the battery fed THROUGH the PlayerInput bits, with new states (UsingGamepad on/off, gamepad idle on/off, chest 21/467/88 yes/no) | **NOT STARTED** | Needs: a fixture-to-`PlayerInput` builder in the Rust harness, reflection to set `PlayerInput.CurrentInputMode` (UsingGamepad) and the thumbstick statics in `SmartCursorBattery.cs`, new fixture states, regenerated vanilla golden (new letter). Not done in this run (time); the 3,054 states still run through the fixture fields. | existing `smart_cursor_battery_equals_vanilla` passes in the workspace run | 3,054 (unchanged) |
+| (7) host apply step (`csharp/common/PortDiag`, writes `Main.SmartCursorShowing/X/Y`, `tileTargetX/Y`, the locked states from the sim) | **NOT STARTED (no sim output to apply)** | Nothing to write until the sim runs the lookup (the switch). Planned: reflection on the two private locked fields, called from `SimHost` after the tick. | n/a | n/a |
+| (8) sim owns the v39 fill from `smart_cursor.rs`; `SVC_SMART_CURSOR` leaves u1 phase 53 (`u1_body_a.rs` ~63, ~776) and host case 201011 | **BLOCKED (new client-kept value: `SmartCursorIsUsed`)** | See "Stop: SmartCursorIsUsed" below. The service stays the active path. `SVC_SMART_INTERACT`-style split also needed: case 201011 runs `p.SmartInteractLookup()` after the lookup, which is not ported. | the sweep and SMART_CURSOR_DRIVE checks still pass (the compare runs as before) | n/a |
+
+### Currency check (part 3): NOT current at phase 53; stopped
+
+- Vanilla order: `Main.DoUpdateInWorld_Inner` runs `UpdatePlayers` (`Main.cs` 18039, `player[i].Update(i)` for i in 0..254, in index order) before
+  `UpdateNPCs` (`Main.cs` 18151). The lookup for player `me` runs inside its `Update`, so a peer with index below `me` has already moved, used its
+  item, and changed its animation in this tick; a peer above `me` has its last-tick values. NPC state at that point is the tick-start state,
+  except for changes made by players during `UpdatePlayers` (a kill sets `active` false, for example).
+- The rows the sim would read for peers and NPCs are the host's context tables: `NpcBridge.EnsureContext` (keyed on `Main.GameUpdateCount`,
+  `csharp/common/PortDiag/NpcBridge.cs` ~415-426) packs every player (`PackPlayer`: position, size, item animation, life, active/dead/ghost) and
+  every NPC (`PackPeer`) **once per tick, at the first native call of the tick**. `PlayerBridge.EnsureContext` (`PlayerBridge.cs` ~575-582) does the same.
+  The only refreshes are the NPC's own peer row after its AI call and `InvalidateContext` after services that change players or NPCs.
+  So for a peer updated earlier in this tick the row holds the tick-start values: a one-tick lag against vanilla's `Main.player[q]` at phase 53.
+- The context player row also has no held pick (`HeldItem.pick` is not in `NativeNpcPlayer`), so the held pick must come from another source.
+- The per-entry native `PlayerRecord`s were not compared: there is no record getter in the FFI (`player.rs` exports list), so the check was made
+  from the packing code. This is code evidence, not a measured mismatch; a measured check (managed `Main.player[q]` against the row at phase 53)
+  is the next step if the user wants the numbers.
+- **Decision for the user (not decided here):** (a) repack the context rows at the start of each player's lookup (a host change, no vanilla
+  difference, once more per tick; the rows are then the tick-start values of the player being updated, which is vanilla's state), or (b) the
+  sim's own records get refreshed after each player's update (native change). The rows are host copies, not the sim's records, so (a) is
+  not "the native records" the user named; (b) needs a native change.
+
+### Stop: SmartCursorIsUsed (new client-kept value, not in the approved list)
+
+- The lookup reads `Main.SmartCursorIsUsed` (`SmartCursorHelper.cs` 64 and 69; `Main.cs` 2985 `=> SmartCursorWanted`, which is
+  `SmartCursorWanted_GamePad` when `PlayerInput.UsingGamepad`, else `SmartCursorWanted_Mouse`).
+- Those two are persistent toggles set in `Player.cs` 25059-25067 (`TryToToggleSmartCursor`: flips on a `controlSmart` release edge, with
+  `releaseSmart`, `cSmartCursorModeIsToggleAndNotHold`, `PlayerInput.SteamDeckIsUsed` and `PlayerInput.SettingsForUI.CurrentCursorMode` as
+  inputs), reset at `Main.cs` 68115 and `Player.cs` 25648, and set on enter-world (`PlayerInput.cs` 764, `Hook_OnEnterWorld`). That is client
+  state that survives across ticks; the sim cannot derive it from one tick's `controls`.
+- **Decision for the user:** approve one per-tick requests bit for the local player's `Main.SmartCursorIsUsed` (proposal: `requests` bit 7,
+  free now), or say how else the sim should get it. Until then the lookup cannot run in the sim and `SVC_SMART_CURSOR` stays active.
+- Related, also for the user: `SmartInteractLookup` (`Player.cs` 17488, called in case 201011 after the lookup) is not ported; retiring
+  `SVC_SMART_CURSOR` needs it kept as a service (a new id), or ported.
+
+### Decisions for the user (not decided here)
+
+1. `SmartCursorIsUsed` as a per-tick bit (requests bit 7 proposed), see above.
+2. Peers and NPC rectangles: option (a) or (b) of the currency check.
+3. `SmartInteractLookup`: keep as its own service (new id) when `SVC_SMART_CURSOR` retires, or port it.
+4. The open part-8 item: the batch-probe calls in `host/` (unchanged).
+
+### Gates (final tree: this section's commit on top of the code commit; code is in the commit list below)
+
+- `cargo test --release -q --no-fail-fast --workspace` (TRS_REQUIRE_GPU=1, the 7g1b shader and tile asm, `TRS_LANG_PROBE=.../reports/tmp-8/s10-lang-k/lang-out`, `TRS_LANG_DATA=$HOME/.local/share/terraria-rs/lang/en-US`): `EXIT 0`; 44 `test result` lines, passed 2123, failed 0, ignored 0 (log `reports/cargo-test-part10.log`).
+- `cargo build --release -p terraria_rs`: `Finished \`release\` profile [optimized]`.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`. `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- Snapshot sweep (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-10/sweep 600`, `reports/run-server-523792.log`): `[check] world ... 36be1e8e59558b175afd4db6303424b8 (expect 36be1e8e59558b175afd4db6303424b8)`; `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=284/284 world=75/75 trailRow=13/13 trailPoint=13/13 player=1479/1479 version=40`; `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0`.
+- SMART_CURSOR_DRIVE (`reports/run-server-523947.log`): `[SIM] smart cursor compare: calls 599, showing 142, mismatches 0, unavailable 0, managed throws 0`.
+- Player census (`PLAYER_CENSUS=1 PLAYER_LIVE=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-10/census 7000`, `reports/run-server-524111.log`): `[PLAYER] update: native=712950 managed=0 failures=0 ready=1`; `[CAN-HIT] CanHitLine calls=156956 mismatches=0`.
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh p10n`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh p10p`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Player drawset `7e8s4a`: `states=1388 pass=1388 fail=0`; `body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3`; `head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0`; FAIL count 0. `7g3j5a`: `states=1652 pass=1652 fail=0`; `body states=1652 pass=1611 fail=0 not_comparable=36 no_record=5`; `head states=1652 pass=1652 fail=0 not_comparable=0 no_record=0`; FAIL count 0.
+- BG draw (`reports/tmp-7c/bin/bg-draw-check.sh p21`): `draw PASS 360 / 360 in scope`. BG port (copy of the json, `reports/tmp-10/port-p10.json`): `surface draw PASS 600 / 600 in scope; skipped 0`.
+- Flag-off `world_snapshot` (`reports/tmp-10/ws-p10.png`) `cmp` with `reports/tmp-7c/ws/base.png`: IDENTICAL.
+- 8a regression (`tools/ui-inworld-run.sh p10 <state>`, `rec.jsonl` and `rec.jsonl.batch` vs `reports/tmp-8/ui-<state>-r2`): hud, chat, npcchat, inventory, chest, crafting: equal 6 of 6 (`layers=43`; inventory, chest, crafting `drawn=42 threw=1`, the known 8a state).
+
+### Commits (local, not pushed)
+
+- Code: the UsingGamepad bit (`rust/crates/terraria_rs/src/sim/input.rs`, `csharp/common/PortDiag/SimInput.cs`), the chest service (`csharp/common/PortDiag/PlayerUnit1BodyA.cs`, `rust/crates/terraria_rs/src/player/u1_body_a.rs`), the validation row (`VALIDATION_RULES.md`), the Host-table row (`plans/63-simulation-interface.md`). Commit ids: see `git log c154a0f..HEAD`.
+- This section: one docs commit after the code commit.
+
+### Handoff (to the user; 8c2 NOT started)
+
+- Answer the decisions above. The switch (sim-owned fill, `SVC_SMART_CURSOR` out of phase 53) waits for `SmartCursorIsUsed` and the currency choice.
+- Next runnable work without decisions: the Rust chest consumer (fetch on miss, `SVC_CHEST_CAN_DESTROY`), the battery fed through the bits with the new states, and the held-item builder from the rows.
+- Snapshot stays v40; input stays 42 bytes.
