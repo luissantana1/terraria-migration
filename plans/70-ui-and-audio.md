@@ -517,6 +517,16 @@ Read but NOT in this bump (not approved; each is a named gap, not added; a furth
     (`NativeItemRow`, `PublishSnapshot`, `PlayerSnapOf`, `WriteDump`, the layout check), `SimSnapshotSweep.cs` (`CheckItems`, `CheckV44Player`),
     `rust/crates/trs_client/src/item_inputs.rs` (the part 2 producer).
 
+### Decision of 2026-12-12 ('8d1a1' open field, user answer): `Main.gFade` is client-kept (decision 28)
+
+- **Decision 28: `Main.gFade` stays in the client, as vanilla keeps it (the decision 24 and `mouseTextColor` pattern). Not in the
+  snapshot; no bump.** Approved by the user 2026-12-12. `gFade` (`byte`, Main.cs 718) is a client UI pulse: `gFader` (float) goes up
+  by 0.1 per call of `DoUpdate_AnimateVisualPlayerAura` (Main.cs 19771-19791) while `gFadeDir` is 1, down while it is 0; `gFade =
+  (byte)gFader`; the direction flips above 150 and below 100. It is read by `Item.GetAlpha` (Item.cs 49263, the alpha of the item
+  colour) and by the player's armour and wing draws (`PlayerDrawSet.cs` 1501-1511, `PlayerDrawLayers.cs` 976). The client runs the
+  same update and keeps the value. Named in the VALIDATION_RULES.md table (2026-12-12 row, decision 28).
+- `essScale` (Main.cs 63638-63643) stays client-kept too, as decision K and 27 say; the user's 2026-12-12 answer confirms it.
+
 ## 8a status (final, 2026-12-10)
 
 Stop 8a, the first stop of plan 70. All four parts have a tool and a check. The HUD is recorded; the inventory, chest and
