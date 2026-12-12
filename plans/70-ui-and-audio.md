@@ -830,3 +830,99 @@ flag-off world snapshot (The_Dope_Base, 2145,274 960x540 1 12:00): cmp: identica
 8b5 (Localisation) is next: `LocalizedText` values for `UIIconTextButton` and `UIText` titles, `UISearchBar` and `UIWrappedSearchBar`
 (with 8g4b IME), item names for `[i:]` tags (`AffixName`), achievement tags. The glyph-25 clock is decided (the client's shared global timer, Decisions item 14). 8b5 is not started.
 
+
+## 8b5 status (localisation, 2026-12-11)
+
+Status: the localisation system is ported and checked against vanilla for English (`trs_lang`, commit `eb9b5c3`). The UI wiring
+is mostly BLOCKED on widgets that are not in the Rust tree yet (8b3b, 8d1, 8g4b, 15b); the reasons are per widget below. 8b5 is done
+for its own scope; 8c1 is the next stop, when the user says so.
+
+### What was there and where the tables come from
+
+- Vanilla's English tables are **embedded resources of `Terraria.exe`**, not loose files: `Terraria.Localization.Content.en-US*.json`
+  (7 files: `.json`, `.Game`, `.Items`, `.Legacy`, `.NPCs`, `.Projectiles`, `.Town`), loaded in the manifest order (vanilla's
+  `GetManifestResourceNames`; the probe writes that order to `resources.txt`: Items, en-US, Town, Legacy, Projectiles, NPCs, Game).
+  The install's `Content/` has no `Localization` folder.
+- The rewriter's `host/` copies them (`host/Terraria.Localization.Content.en-US*.json`, gitignored). `tools/gen-lang-data.sh <probe
+  lang-out>` copies them, with the probe's `resources.txt`, `idfields.tsv` and `netids.tsv`, into `${TRS_DATA:-~/.local/share/terraria-rs}/lang/en-US`.
+  Nothing derived from the game is committed. The probe's `tables_json.tsv` (read from the embedded resources) is the check that the copy is right.
+- The JSON files have trailing commas (Newtonsoft accepts them, strict parsers do not) and 8 duplicate keys (same values); `json.rs` reads them as Newtonsoft does.
+
+### Slices
+
+| slice | what | commit | check | status |
+|---|---|---|---|---|
+| 1 | Tables and loader: `json.rs`, `data.rs`, `LanguageManager::load_json` and `load_english`, `UpdateTextValue` (variations), ProcessCopy (`{$Key}`) | `eb9b5c3` | `tables_json` 20,280 lines equal; `resources` 7 equal; `categories` 20,278 equal; `tables_init` 24,003 equal | DONE |
+| 2 | `LocalizedText`, `VariableText`, `Language` API (`GetText`, `GetTextValue` with 0 to 3 and n args, `GetTextValueWith`, `FormatWith` and `TryFormatWith` with the object and the func lookup, `ConditionsMetWith`, `TryGetVariation`, `Exists`, `GetCategorySize`, `FindAll`, `SelectRandom`, `RandomFromCategory`, `IndexedFromCategory`), `format.rs` (.NET `string.Format` subset) | `eb9b5c3` | battery: 87 operation lines, 0 differing (`GET`, `GETV*`, `WITH`, `FMTW`, `TRYW`, `COND`, `LOOK`, `TRYL`, `CONDL`, `VAL`, `VAR`, `CAT`, `RAND`, `PICK`, `FINDP`, `EXISTS`) | DONE |
+| 3 | `Lang` name caches: `FillNameCacheArray`, `InitializeLegacyLocalization` (legacy arrays, negative NPC names, tooltip keys), `GetItemName`, `GetNPCName`, `GetProjectileName`, `GetBuffName`, `GetBuffDescription`, `GetEmojiName`, `prefix`, `GetPrefixedItemName`, `ItemID.FromNetId` and `NPCID.FromNetId` (read from dumps), `Item.AffixName` (`Lang::affix_name`) | `eb9b5c3` | `names` 74,522 lines equal: 6,196 items, 697 NPCs, 1,136 projectiles, 401 buffs (name and description), 98 prefixes, 151 emotes, 1,000 negative item net ids, 65 negative NPC ids, 1,900 prefixed names (every 37th item, every 11th prefix) | DONE (see open items for what is not ported) |
+| 4 | `NetworkText`: literal, formattable, key; `ToString` (empty on failure); `Serialize` and `Deserialize` (`BinaryWriter` layout), `DeserializeLiteral` | `eb9b5c3` | battery `NT_*` lines equal, serialised bytes equal (hex) | DONE |
+| 5 | UI wiring (below) | none | see per widget | PARTLY / BLOCKED (no code change in `trs_ui`) |
+
+Slices 1 to 4 were written as one crate and checked together, so they are one commit (`eb9b5c3`), not four. The crate is `rust/crates/trs_lang`
+(new workspace member), with `tests/vanilla_probe.rs` (the line-by-line compare, env-gated on `TRS_LANG_PROBE` and `TRS_LANG_DATA`; without them it says it skipped).
+
+### Per widget and per item (slice 5)
+
+| item | status | note |
+|---|---|---|
+| `UIIconTextButton` title | PARTLY | Takes the resolved string from the caller (as in 8b4). The key now resolves: `LanguageManager::get_text_value(key)` gives vanilla's `LocalizedText.Value`. The keyed constructor is the caller's wiring (8c); not added here so that `trs_ui` gets no new dependency. |
+| `UIText` text | PARTLY | As the title above. |
+| `UISearchBar` | BLOCKED | Not in the Rust tree (8b3b). Its hint key is resolved and checked: vanilla's `UIWrappedSearchBar` uses `UI.PlayerNameSlot`, which is `Name:` (battery `GET`, `VAL`, `EXISTS`: equal). Layout and draw wait for 8b3b and the IME (8g4b). |
+| `UIWrappedSearchBar` | BLOCKED | As `UISearchBar`; the empty text default is `UI.PlayerNameSlot`. |
+| item tag `[i:id]` name | DONE in `trs_lang` | `Lang::affix_name` (with `prefix` 0 and with prefixes) equal to vanilla's `GetPrefixedItemName` and `Name` dumps. The tag stop in `trs_ui/src/chat.rs` is unchanged: its width needs the icon, which is `ItemSlot.Draw` (8d1). The stop message still says "AffixName (8b5)", which is now done; it should read "ItemSlot.Draw (8d1)" when 8d1 is open. |
+| item tag negative id | BLOCKED | Needs the negative item data (`Item.netDefaults`, not ported); the name part (`FromNetId`) is ported and checked. |
+| achievement tag `[a:..]` | BLOCKED | Needs the achievement data (15b); the Language part is ported (keys resolve). |
+
+### Decisions for the user (not decided here)
+
+1. **The other languages (the list the user must name).** `GameCulture` has 12 cultures: English (default) and **11** others: German `de-DE`, Italian `it-IT`,
+   French `fr-FR`, Spanish `es-ES`, Russian `ru-RU`, Simplified Chinese `zh-Hans`, Portuguese (Brazil) `pt-BR`, Polish `pl-PL`, Japanese `ja-JP`,
+   Korean `ko-KR`, Traditional Chinese `zh-Hant`. The brief said 13 and plan 70's "14 languages" in the Decisions list do not match vanilla's
+   enum (12); the count to use is the enum's. Not ported, not decided: only English is loaded. The loader already takes any culture's file list
+   (`load_english` is the English entry; the other tables need `load_json` for each file in manifest order, and the culture rules of 8b4 by LCID).
+   **The user must name the languages that go in 1.0.**
+2. **Globals** (`Lang.RegisterGlobalSubstitution`, about 60 keys such as `Nurse`, `WorldName`, `Day`, `HardMode`, the input-trigger tags). Vanilla's
+   are closures over the world and the players. The port keeps a map (`LanguageManager::globals`) that the caller sets. Who sets it, and when, is the 8c/8d decision. Not decided.
+3. **Mod loading of tables** (`LanguageManager.UseSources`, `HotReloadContentFile`): not ported. `load_json` is public, so a mod's JSON can be
+   added in the step 14 loader (mod-ready, PORT_PLAN §10). Not decided: the mod's key namespace rule.
+
+### Checks (commands and results)
+
+- `csharp/spike/headless/LangProbe.cs` (build: `tools/build-lang-probe.sh`; run: `reports/tmp-8/run-s10.sh <letter> csharp/spike/headless/lang_battery.tsv`).
+  Two runs of the final battery (`s10-lang-j`, `s10-lang-k`): every dump is byte-identical (`cmp`).
+- `cargo test -p trs_lang`: 4 unit tests (format, custom numeric, variable patterns, plain text) and the vanilla comparison (all equal).
+- Not checked (unchecked, and why): languages other than English (not loaded); the globals (the battery clears them: vanilla's
+  globals read live state); `FindAll(Regex)` (the battery uses prefix filters; regex is only `Regex.IsMatch` on the key); `ItemTooltip` line
+  text (only the cache keys are ported, the lines come with 8e); `EstimateWordCount` and `ValidateAllCharactersContainedInFont` (debug only, not ported on purpose).
+
+### Gates (final tree: HEAD `eb9b5c3`, plus this plan section; code unchanged since the commit)
+
+```
+cargo test --release -q --no-fail-fast --workspace (TRS_REQUIRE_GPU=1, TRS_SHADER_ASM, TRS_TILE_ASM, TRS_LANG_PROBE, TRS_LANG_DATA): exit=0; test result lines: 43 passed: 2098 failed: 0 ignored: 0
+NPC (V1=g6n1 V2=g6n2 check.sh s10g): types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}
+projectile (V1=h15 V2=h16 proj-check.sh s10g): types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}
+player 7e8s4a (player_drawset_check, sweep log, output json, record): states=1388 pass=1388 fail=0; body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3; head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0; "status": "FAIL" count 0 (both states: 0)
+player 7g3j5a (player_drawset_check, sweep log, output json, record): states=1652 pass=1652 fail=0; body states=1652 pass=1611 fail=0 not_comparable=36 no_record=5; head states=1652 pass=1652 fail=0 not_comparable=0 no_record=0
+BG draw (bg-draw-check.sh p21): draw PASS 360 / 360 in scope
+BG port (bg_sweep_check p21 --port): port states 600 PASS 600 FAIL 0
+flag-off world_snapshot (The_Dope_Base, 2145,274 960x540 1 12:00): cmp: identical
+```
+
+Run folders: `reports/tmp-8/s10-lang-*` (probe), `reports/tmp-8/s10-gate/` (the gate outputs of this stop, `player-*.txt`, `npc.log`, `proj.log`,
+`bg-*.txt`, `cargo-test.log`). Not committed (`reports/` is gitignored).
+
+### Open items
+
+- The item tag icon and layout (8d1), the negative item tags (15b/`Item.netDefaults`), and the achievement tags (15b).
+- `UISearchBar` and `UIWrappedSearchBar` (8b3b, then 8g4b for IME). Their hint key is checked.
+- Lang functions not ported because they read the game state (they are the callers' with the globals): `GetDryadWorldStatusDialog`, `GetBartenderHelpText`, `CreateDeathMessage` and the other NPC chats, `GetInvasionWaveText`, `LocalizedDuration`, `GetSlimeType`, `AnglerQuestChat` (8c/8e/15b, per their owner). `BuildMapAtlas` and `GetMapObjectName` need `MapHelper` (8f).
+- `ItemTooltip` lines (`ItemTooltip.FromLanguageKey` builds only the key; the line split comes with the tooltip, 8e).
+- The stop message in `trs_ui/src/chat.rs` for item tags still names AffixName (8b5), which is now done (see the table above).
+
+### Handoff (to 8c1)
+
+- The localisation is `trs_lang`: `data::load_english(dir)` gives a `Localization { manager, lang }`. The caller sets `manager.globals`, and reads
+  text with `manager.get_text_value(key)` / `get_text_value_args` / `get_text_with`, names with `lang.item_name(&manager, id)` and friends, and item display names with `lang.affix_name`.
+- The data folder: `tools/gen-lang-data.sh <probe lang-out>`. Run the probe with `tools/build-lang-probe.sh` and `reports/tmp-8/run-s10.sh`
+  (new letters each run, never overwrite). No snapshot bump, no ABI change in this stop.
+- Decisions 1 to 3 above are for the user before 1.0 languages, the globals wiring and the mod loader.
