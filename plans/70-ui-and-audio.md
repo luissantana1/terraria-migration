@@ -486,6 +486,37 @@ Read but NOT in this bump (not approved; each is a named gap, not added; a furth
 - Sources (to be written in part 1): `SimHost.cs` `NativeWorldSnap`, `NativePlayerSnap`, `NativeEntitySnap`, `PublishSnapshot`,
   `PlayerSnapOf`, `NpcRow`, `EventFlags`; `SimSnapshotSweep.cs` (a v43 check per group against the managed statics); `snapshot.rs`.
 
+### Decision of 2026-12-12 ('8d1 part 0', user answers): snapshot v44 (decision 27)
+
+- **Decision 27: snapshot v44, ONE bump, approved by the user 2026-12-12 for these fields only.** The user's answers: (1) the full
+  `ItemRecord` for the local player (so 8e1's tooltips need no second bump); (2) loadouts included, in the same full-record form;
+  (3) `essScale` stays client-kept. Recommendations A to K of the 8d1 plan apply as written. The list: the local player's item
+  rows, the loadouts, and the player scalars of the hotbar, potions, loadout index, hide toggles and owned counts. Nothing else is in v44.
+  - **Item table (after the light table at the end of the dump, and pushed in `PublishSnapshot`):** a u32 row count (190), a u8
+    owner (the owner's slot; 255 when no player is active), then 190 rows of **268 bytes**: u8 `list`, u8 `slot` (the index in the
+    list), the `ItemRecord` (262 bytes, `item_record.rs`, every field of vanilla `Item` except `color`), and the `Item.color` as RGBA
+    bytes (4). Lists: 0 `inventory[0..58]` (59 rows), 1 `armor[0..19]` (20), 2 `dye[0..9]` (10), 3 `miscEquips[0..4]` (5), 4
+    `miscDyes[0..4]` (5), 5 `trashItem` (1), then loadouts 0, 1, 2 as 6 `Armor` (20), 7 `Dye` (10), 8, 9, 10, 11 (30 rows each).
+    Total 100 + 90 = 190 rows: **5 + 190 x 268 = 50,925 bytes per tick** (the 100 inventory rows alone are 26,800 bytes, the user's figure).
+  - **Owner (named, for the user to confirm):** the owner is `Main.myPlayer` when that slot is an active player. Vanilla's server sets
+    `Main.myPlayer = 255` (`Netplay.InitializeServer`), and the headless oracle's synthetic player is a remote player in slot 0
+    (`PlayerCensus.cs` line 3), so the fallback is the first active player slot. Only that owner's rows are packed. With no
+    active player: 255 and zero rows.
+  - **Player row (+76 bytes, appended after v43; `PlayerSnap` 1955 becomes 2031):** `selected_hotbar` i32 (`selectedItemState.Hotbar`),
+    `selected_overridden` u8 (`HasActiveOverride`), `potion_delay` i32, `potion_delay_time` i32, `mana_potion_delay` i32,
+    `current_loadout_index` i32, `any_to_spectate` u8 (owner only: `AnyoneToSpectate()`), `hotbar_count[10]` i32 (owner only: the
+    vanilla count rule of `ItemSlot.Draw` context 13, Draw 2605-2687, run by the host on the owner's `inventory`; -1 for none),
+    `hide_visible_accessory[10]` u8 (decision D). `owned_counts` is extended from `[722, 970]` to `[722, 970, 1098, 1123]` in place
+    (i16 each, as v10 packs them: +4 bytes, not +8, so the owned counts stay i16).
+  - **Not in v44:** `inventoryChestStack[59]` (decision E: client-kept until 8d2); `essScale` (decision K: client-kept as vanilla's UI
+    animation; the existing `held_ess_scale` of v26 stays as it is); `Main.mouseItem` (decision F: the client copies it from the row at
+    pick); `Main.HoverItem` (8e1); other players' inventories (decision H); the hotbar lock input bit (8d1a2, decision I) and the
+    blocked-slot pulse (8d2, decision J): both still OPEN, not added.
+  - **Sources:** `rust/crates/terraria_rs/src/sim/snapshot.rs` (`ItemRow`, `PlayerSnap` tail, `SNAP_VERSION` 44, the dump tail), `sim/mod.rs`
+    (`trs_sim_snapshot_push_items`, `trs_sim_snapshot_read_items`, `trs_sim_item_layout`), `csharp/common/PortDiag/SimHost.cs`
+    (`NativeItemRow`, `PublishSnapshot`, `PlayerSnapOf`, `WriteDump`, the layout check), `SimSnapshotSweep.cs` (`CheckItems`, `CheckV44Player`),
+    `rust/crates/trs_client/src/item_inputs.rs` (the part 2 producer).
+
 ## 8a status (final, 2026-12-10)
 
 Stop 8a, the first stop of plan 70. All four parts have a tool and a check. The HUD is recorded; the inventory, chest and
