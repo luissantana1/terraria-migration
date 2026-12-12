@@ -12,6 +12,10 @@
 #                                       rodlock, rodset, blockrange, paint (item type in slot 54), grap (cx,cy;cx,cy), tt (tile
 #                                       target x,y), wires (WiresUI ToolMode bits), day, blood, moon, rain, hard, time,
 #                                       keep=1 (keep the helper's private state), repeat=N rx=N ry=N (N calls, mouse moved)
+# Plan 70 8c1 part 13 keys (section c7): cloud (Main.cloudAlpha), pad (PlayerInput.UsingGamepad: 1 gamepad), idle (gamepad
+#                                       idle: 1 thumbsticks at zero, 0 the left stick moved), scpad (SmartCursorWanted_GamePad), net (netMode),
+#                                       peers (netMode 1 peers: px,py,w,h,anim,item;... with HeldItem = item), chest (x,y,yes|no: a chest at
+#                                       x,y whose items do or do not block CanDestroyChest).
 # The player is 20 x 42 at (px, py): Center (px + 10, py + 21); the default stands at tile (200, 147) on ground from y = 150.
 scene 400 300 100
 T 150 150 250 170 1
@@ -8172,3 +8176,647 @@ S c6_s10_i213_0 px=3200 py=2358 item=213 mx=3199 my=2407
 S c6_s10_i213_1 px=3200 py=2358 item=213 mx=3165 my=2301 grav=-1
 S c6_s10_i213_2 px=3200 py=2358 item=213 mx=3222 my=2406
 S c6_s10_i213_3 px=3200 py=2358 item=213 mx=3150 my=2371 grav=-1
+T 203 147 203 147 21 fx=0 fy=0
+S c7_chest_21_yes px=3200 py=2358 item=3 mx=3256 my=2360 chest=203,147,yes
+S c7_chest_21_yes_m0 px=3200 py=2358 item=3 mx=3304 my=2360 chest=203,147,yes
+S c7_chest_21_yes_m1 px=3200 py=2358 item=3 mx=3304 my=2408 chest=203,147,yes
+S c7_chest_21_yes_m2 px=3200 py=2358 item=3 mx=3256 my=2408 chest=203,147,yes
+S c7_chest_21_yes_m3 px=3200 py=2358 item=3 mx=3208 my=2408 chest=203,147,yes
+S c7_chest_21_yes_m4 px=3200 py=2358 item=3 mx=3208 my=2360 chest=203,147,yes
+S c7_chest_21_yes_m5 px=3200 py=2358 item=3 mx=3208 my=2312 chest=203,147,yes
+S c7_chest_21_yes_m6 px=3200 py=2358 item=3 mx=3256 my=2312 chest=203,147,yes
+S c7_chest_21_yes_m7 px=3200 py=2358 item=3 mx=3304 my=2312 chest=203,147,yes
+S c7_chest_21_no px=3200 py=2358 item=3 mx=3256 my=2360 chest=203,147,no
+S c7_chest_21_no_m0 px=3200 py=2358 item=3 mx=3304 my=2360 chest=203,147,no
+S c7_chest_21_no_m1 px=3200 py=2358 item=3 mx=3304 my=2408 chest=203,147,no
+S c7_chest_21_no_m2 px=3200 py=2358 item=3 mx=3256 my=2408 chest=203,147,no
+S c7_chest_21_no_m3 px=3200 py=2358 item=3 mx=3208 my=2408 chest=203,147,no
+S c7_chest_21_no_m4 px=3200 py=2358 item=3 mx=3208 my=2360 chest=203,147,no
+S c7_chest_21_no_m5 px=3200 py=2358 item=3 mx=3208 my=2312 chest=203,147,no
+S c7_chest_21_no_m6 px=3200 py=2358 item=3 mx=3256 my=2312 chest=203,147,no
+S c7_chest_21_no_m7 px=3200 py=2358 item=3 mx=3304 my=2312 chest=203,147,no
+T 203 147 203 147 0 air
+T 205 147 205 147 467 fx=0 fy=0
+S c7_chest_467_yes px=3200 py=2358 item=3 mx=3288 my=2360 chest=205,147,yes
+S c7_chest_467_yes_m0 px=3200 py=2358 item=3 mx=3336 my=2360 chest=205,147,yes
+S c7_chest_467_yes_m1 px=3200 py=2358 item=3 mx=3336 my=2408 chest=205,147,yes
+S c7_chest_467_yes_m2 px=3200 py=2358 item=3 mx=3288 my=2408 chest=205,147,yes
+S c7_chest_467_yes_m3 px=3200 py=2358 item=3 mx=3240 my=2408 chest=205,147,yes
+S c7_chest_467_yes_m4 px=3200 py=2358 item=3 mx=3240 my=2360 chest=205,147,yes
+S c7_chest_467_yes_m5 px=3200 py=2358 item=3 mx=3240 my=2312 chest=205,147,yes
+S c7_chest_467_yes_m6 px=3200 py=2358 item=3 mx=3288 my=2312 chest=205,147,yes
+S c7_chest_467_yes_m7 px=3200 py=2358 item=3 mx=3336 my=2312 chest=205,147,yes
+S c7_chest_467_no px=3200 py=2358 item=3 mx=3288 my=2360 chest=205,147,no
+S c7_chest_467_no_m0 px=3200 py=2358 item=3 mx=3336 my=2360 chest=205,147,no
+S c7_chest_467_no_m1 px=3200 py=2358 item=3 mx=3336 my=2408 chest=205,147,no
+S c7_chest_467_no_m2 px=3200 py=2358 item=3 mx=3288 my=2408 chest=205,147,no
+S c7_chest_467_no_m3 px=3200 py=2358 item=3 mx=3240 my=2408 chest=205,147,no
+S c7_chest_467_no_m4 px=3200 py=2358 item=3 mx=3240 my=2360 chest=205,147,no
+S c7_chest_467_no_m5 px=3200 py=2358 item=3 mx=3240 my=2312 chest=205,147,no
+S c7_chest_467_no_m6 px=3200 py=2358 item=3 mx=3288 my=2312 chest=205,147,no
+S c7_chest_467_no_m7 px=3200 py=2358 item=3 mx=3336 my=2312 chest=205,147,no
+T 205 147 205 147 0 air
+T 207 147 207 147 88 fx=0 fy=0
+S c7_chest_88_yes px=3200 py=2358 item=3 mx=3320 my=2360 chest=207,147,yes
+S c7_chest_88_yes_m0 px=3200 py=2358 item=3 mx=3368 my=2360 chest=207,147,yes
+S c7_chest_88_yes_m1 px=3200 py=2358 item=3 mx=3368 my=2408 chest=207,147,yes
+S c7_chest_88_yes_m2 px=3200 py=2358 item=3 mx=3320 my=2408 chest=207,147,yes
+S c7_chest_88_yes_m3 px=3200 py=2358 item=3 mx=3272 my=2408 chest=207,147,yes
+S c7_chest_88_yes_m4 px=3200 py=2358 item=3 mx=3272 my=2360 chest=207,147,yes
+S c7_chest_88_yes_m5 px=3200 py=2358 item=3 mx=3272 my=2312 chest=207,147,yes
+S c7_chest_88_yes_m6 px=3200 py=2358 item=3 mx=3320 my=2312 chest=207,147,yes
+S c7_chest_88_yes_m7 px=3200 py=2358 item=3 mx=3368 my=2312 chest=207,147,yes
+S c7_chest_88_no px=3200 py=2358 item=3 mx=3320 my=2360 chest=207,147,no
+S c7_chest_88_no_m0 px=3200 py=2358 item=3 mx=3368 my=2360 chest=207,147,no
+S c7_chest_88_no_m1 px=3200 py=2358 item=3 mx=3368 my=2408 chest=207,147,no
+S c7_chest_88_no_m2 px=3200 py=2358 item=3 mx=3320 my=2408 chest=207,147,no
+S c7_chest_88_no_m3 px=3200 py=2358 item=3 mx=3272 my=2408 chest=207,147,no
+S c7_chest_88_no_m4 px=3200 py=2358 item=3 mx=3272 my=2360 chest=207,147,no
+S c7_chest_88_no_m5 px=3200 py=2358 item=3 mx=3272 my=2312 chest=207,147,no
+S c7_chest_88_no_m6 px=3200 py=2358 item=3 mx=3320 my=2312 chest=207,147,no
+S c7_chest_88_no_m7 px=3200 py=2358 item=3 mx=3368 my=2312 chest=207,147,no
+T 207 147 207 147 0 air
+S c7_pad1_idle1_scpad1_0 px=3200 py=2358 item=4 mx=3274 my=2379 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_1 px=3200 py=2358 item=4 mx=3274 my=2443 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_2 px=3200 py=2358 item=4 mx=3210 my=2443 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_3 px=3200 py=2358 item=4 mx=3146 my=2443 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_4 px=3200 py=2358 item=4 mx=3146 my=2379 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_5 px=3200 py=2358 item=4 mx=3146 my=2315 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_6 px=3200 py=2358 item=4 mx=3210 my=2315 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_7 px=3200 py=2358 item=4 mx=3274 my=2315 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_8 px=3200 py=2358 item=4 mx=3610 my=2379 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_9 px=3200 py=2358 item=4 mx=3610 my=2779 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_10 px=3200 py=2358 item=4 mx=3210 my=2779 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_11 px=3200 py=2358 item=4 mx=2810 my=2779 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_12 px=3200 py=2358 item=4 mx=2810 my=2379 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_13 px=3200 py=2358 item=4 mx=2810 my=1979 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_14 px=3200 py=2358 item=4 mx=3210 my=1979 pad=1 idle=1 scpad=1
+S c7_pad1_idle1_scpad1_15 px=3200 py=2358 item=4 mx=3610 my=1979 pad=1 idle=1 scpad=1
+S c7_pad1_idle0_scpad1_0 px=3200 py=2358 item=4 mx=3274 my=2379 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_1 px=3200 py=2358 item=4 mx=3274 my=2443 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_2 px=3200 py=2358 item=4 mx=3210 my=2443 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_3 px=3200 py=2358 item=4 mx=3146 my=2443 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_4 px=3200 py=2358 item=4 mx=3146 my=2379 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_5 px=3200 py=2358 item=4 mx=3146 my=2315 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_6 px=3200 py=2358 item=4 mx=3210 my=2315 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_7 px=3200 py=2358 item=4 mx=3274 my=2315 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_8 px=3200 py=2358 item=4 mx=3610 my=2379 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_9 px=3200 py=2358 item=4 mx=3610 my=2779 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_10 px=3200 py=2358 item=4 mx=3210 my=2779 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_11 px=3200 py=2358 item=4 mx=2810 my=2779 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_12 px=3200 py=2358 item=4 mx=2810 my=2379 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_13 px=3200 py=2358 item=4 mx=2810 my=1979 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_14 px=3200 py=2358 item=4 mx=3210 my=1979 pad=1 idle=0 scpad=1
+S c7_pad1_idle0_scpad1_15 px=3200 py=2358 item=4 mx=3610 my=1979 pad=1 idle=0 scpad=1
+S c7_pad1_idle1_scpad0_0 px=3200 py=2358 item=4 mx=3274 my=2379 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_1 px=3200 py=2358 item=4 mx=3274 my=2443 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_2 px=3200 py=2358 item=4 mx=3210 my=2443 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_3 px=3200 py=2358 item=4 mx=3146 my=2443 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_4 px=3200 py=2358 item=4 mx=3146 my=2379 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_5 px=3200 py=2358 item=4 mx=3146 my=2315 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_6 px=3200 py=2358 item=4 mx=3210 my=2315 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_7 px=3200 py=2358 item=4 mx=3274 my=2315 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_8 px=3200 py=2358 item=4 mx=3610 my=2379 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_9 px=3200 py=2358 item=4 mx=3610 my=2779 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_10 px=3200 py=2358 item=4 mx=3210 my=2779 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_11 px=3200 py=2358 item=4 mx=2810 my=2779 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_12 px=3200 py=2358 item=4 mx=2810 my=2379 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_13 px=3200 py=2358 item=4 mx=2810 my=1979 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_14 px=3200 py=2358 item=4 mx=3210 my=1979 pad=1 idle=1 scpad=0
+S c7_pad1_idle1_scpad0_15 px=3200 py=2358 item=4 mx=3610 my=1979 pad=1 idle=1 scpad=0
+S c7_pad1_idle0_scpad0_0 px=3200 py=2358 item=4 mx=3274 my=2379 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_1 px=3200 py=2358 item=4 mx=3274 my=2443 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_2 px=3200 py=2358 item=4 mx=3210 my=2443 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_3 px=3200 py=2358 item=4 mx=3146 my=2443 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_4 px=3200 py=2358 item=4 mx=3146 my=2379 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_5 px=3200 py=2358 item=4 mx=3146 my=2315 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_6 px=3200 py=2358 item=4 mx=3210 my=2315 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_7 px=3200 py=2358 item=4 mx=3274 my=2315 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_8 px=3200 py=2358 item=4 mx=3610 my=2379 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_9 px=3200 py=2358 item=4 mx=3610 my=2779 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_10 px=3200 py=2358 item=4 mx=3210 my=2779 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_11 px=3200 py=2358 item=4 mx=2810 my=2779 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_12 px=3200 py=2358 item=4 mx=2810 my=2379 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_13 px=3200 py=2358 item=4 mx=2810 my=1979 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_14 px=3200 py=2358 item=4 mx=3210 my=1979 pad=1 idle=0 scpad=0
+S c7_pad1_idle0_scpad0_15 px=3200 py=2358 item=4 mx=3610 my=1979 pad=1 idle=0 scpad=0
+S c7_pad0_sc0_0 px=3200 py=2358 item=4 mx=3274 my=2379 pad=0 sc=0
+S c7_pad0_sc0_1 px=3200 py=2358 item=4 mx=3274 my=2443 pad=0 sc=0
+S c7_pad0_sc0_2 px=3200 py=2358 item=4 mx=3210 my=2443 pad=0 sc=0
+S c7_pad0_sc0_3 px=3200 py=2358 item=4 mx=3146 my=2443 pad=0 sc=0
+S c7_pad0_sc0_4 px=3200 py=2358 item=4 mx=3146 my=2379 pad=0 sc=0
+S c7_pad0_sc0_5 px=3200 py=2358 item=4 mx=3146 my=2315 pad=0 sc=0
+S c7_pad0_sc0_6 px=3200 py=2358 item=4 mx=3210 my=2315 pad=0 sc=0
+S c7_pad0_sc0_7 px=3200 py=2358 item=4 mx=3274 my=2315 pad=0 sc=0
+S c7_pad0_sc0_8 px=3200 py=2358 item=4 mx=3610 my=2379 pad=0 sc=0
+S c7_pad0_sc0_9 px=3200 py=2358 item=4 mx=3610 my=2779 pad=0 sc=0
+S c7_pad0_sc0_10 px=3200 py=2358 item=4 mx=3210 my=2779 pad=0 sc=0
+S c7_pad0_sc0_11 px=3200 py=2358 item=4 mx=2810 my=2779 pad=0 sc=0
+S c7_pad0_sc0_12 px=3200 py=2358 item=4 mx=2810 my=2379 pad=0 sc=0
+S c7_pad0_sc0_13 px=3200 py=2358 item=4 mx=2810 my=1979 pad=0 sc=0
+S c7_pad0_sc0_14 px=3200 py=2358 item=4 mx=3210 my=1979 pad=0 sc=0
+S c7_pad0_sc0_15 px=3200 py=2358 item=4 mx=3610 my=1979 pad=0 sc=0
+S c7_pad0_sc1_0 px=3200 py=2358 item=4 mx=3274 my=2379 pad=0 sc=1
+S c7_pad0_sc1_1 px=3200 py=2358 item=4 mx=3274 my=2443 pad=0 sc=1
+S c7_pad0_sc1_2 px=3200 py=2358 item=4 mx=3210 my=2443 pad=0 sc=1
+S c7_pad0_sc1_3 px=3200 py=2358 item=4 mx=3146 my=2443 pad=0 sc=1
+S c7_pad0_sc1_4 px=3200 py=2358 item=4 mx=3146 my=2379 pad=0 sc=1
+S c7_pad0_sc1_5 px=3200 py=2358 item=4 mx=3146 my=2315 pad=0 sc=1
+S c7_pad0_sc1_6 px=3200 py=2358 item=4 mx=3210 my=2315 pad=0 sc=1
+S c7_pad0_sc1_7 px=3200 py=2358 item=4 mx=3274 my=2315 pad=0 sc=1
+S c7_pad0_sc1_8 px=3200 py=2358 item=4 mx=3610 my=2379 pad=0 sc=1
+S c7_pad0_sc1_9 px=3200 py=2358 item=4 mx=3610 my=2779 pad=0 sc=1
+S c7_pad0_sc1_10 px=3200 py=2358 item=4 mx=3210 my=2779 pad=0 sc=1
+S c7_pad0_sc1_11 px=3200 py=2358 item=4 mx=2810 my=2779 pad=0 sc=1
+S c7_pad0_sc1_12 px=3200 py=2358 item=4 mx=2810 my=2379 pad=0 sc=1
+S c7_pad0_sc1_13 px=3200 py=2358 item=4 mx=2810 my=1979 pad=0 sc=1
+S c7_pad0_sc1_14 px=3200 py=2358 item=4 mx=3210 my=1979 pad=0 sc=1
+S c7_pad0_sc1_15 px=3200 py=2358 item=4 mx=3610 my=1979 pad=0 sc=1
+S c7_tool1_0 px=3200 py=2358 item=3625 mx=3274 my=2379 wires=1
+S c7_tool1_1 px=3200 py=2358 item=3625 mx=3274 my=2443 wires=1
+S c7_tool1_2 px=3200 py=2358 item=3625 mx=3210 my=2443 wires=1
+S c7_tool1_3 px=3200 py=2358 item=3625 mx=3146 my=2443 wires=1
+S c7_tool1_4 px=3200 py=2358 item=3625 mx=3146 my=2379 wires=1
+S c7_tool1_5 px=3200 py=2358 item=3625 mx=3146 my=2315 wires=1
+S c7_tool1_6 px=3200 py=2358 item=3625 mx=3210 my=2315 wires=1
+S c7_tool1_7 px=3200 py=2358 item=3625 mx=3274 my=2315 wires=1
+S c7_tool2_0 px=3200 py=2358 item=3625 mx=3274 my=2379 wires=2
+S c7_tool2_1 px=3200 py=2358 item=3625 mx=3274 my=2443 wires=2
+S c7_tool2_2 px=3200 py=2358 item=3625 mx=3210 my=2443 wires=2
+S c7_tool2_3 px=3200 py=2358 item=3625 mx=3146 my=2443 wires=2
+S c7_tool2_4 px=3200 py=2358 item=3625 mx=3146 my=2379 wires=2
+S c7_tool2_5 px=3200 py=2358 item=3625 mx=3146 my=2315 wires=2
+S c7_tool2_6 px=3200 py=2358 item=3625 mx=3210 my=2315 wires=2
+S c7_tool2_7 px=3200 py=2358 item=3625 mx=3274 my=2315 wires=2
+S c7_tool4_0 px=3200 py=2358 item=3625 mx=3274 my=2379 wires=4
+S c7_tool4_1 px=3200 py=2358 item=3625 mx=3274 my=2443 wires=4
+S c7_tool4_2 px=3200 py=2358 item=3625 mx=3210 my=2443 wires=4
+S c7_tool4_3 px=3200 py=2358 item=3625 mx=3146 my=2443 wires=4
+S c7_tool4_4 px=3200 py=2358 item=3625 mx=3146 my=2379 wires=4
+S c7_tool4_5 px=3200 py=2358 item=3625 mx=3146 my=2315 wires=4
+S c7_tool4_6 px=3200 py=2358 item=3625 mx=3210 my=2315 wires=4
+S c7_tool4_7 px=3200 py=2358 item=3625 mx=3274 my=2315 wires=4
+S c7_tool8_0 px=3200 py=2358 item=3625 mx=3274 my=2379 wires=8
+S c7_tool8_1 px=3200 py=2358 item=3625 mx=3274 my=2443 wires=8
+S c7_tool8_2 px=3200 py=2358 item=3625 mx=3210 my=2443 wires=8
+S c7_tool8_3 px=3200 py=2358 item=3625 mx=3146 my=2443 wires=8
+S c7_tool8_4 px=3200 py=2358 item=3625 mx=3146 my=2379 wires=8
+S c7_tool8_5 px=3200 py=2358 item=3625 mx=3146 my=2315 wires=8
+S c7_tool8_6 px=3200 py=2358 item=3625 mx=3210 my=2315 wires=8
+S c7_tool8_7 px=3200 py=2358 item=3625 mx=3274 my=2315 wires=8
+S c7_tool16_0 px=3200 py=2358 item=3625 mx=3274 my=2379 wires=16
+S c7_tool16_1 px=3200 py=2358 item=3625 mx=3274 my=2443 wires=16
+S c7_tool16_2 px=3200 py=2358 item=3625 mx=3210 my=2443 wires=16
+S c7_tool16_3 px=3200 py=2358 item=3625 mx=3146 my=2443 wires=16
+S c7_tool16_4 px=3200 py=2358 item=3625 mx=3146 my=2379 wires=16
+S c7_tool16_5 px=3200 py=2358 item=3625 mx=3146 my=2315 wires=16
+S c7_tool16_6 px=3200 py=2358 item=3625 mx=3210 my=2315 wires=16
+S c7_tool16_7 px=3200 py=2358 item=3625 mx=3274 my=2315 wires=16
+S c7_tool32_0 px=3200 py=2358 item=3625 mx=3274 my=2379 wires=32
+S c7_tool32_1 px=3200 py=2358 item=3625 mx=3274 my=2443 wires=32
+S c7_tool32_2 px=3200 py=2358 item=3625 mx=3210 my=2443 wires=32
+S c7_tool32_3 px=3200 py=2358 item=3625 mx=3146 my=2443 wires=32
+S c7_tool32_4 px=3200 py=2358 item=3625 mx=3146 my=2379 wires=32
+S c7_tool32_5 px=3200 py=2358 item=3625 mx=3146 my=2315 wires=32
+S c7_tool32_6 px=3200 py=2358 item=3625 mx=3210 my=2315 wires=32
+S c7_tool32_7 px=3200 py=2358 item=3625 mx=3274 my=2315 wires=32
+S c7_tool47_0 px=3200 py=2358 item=3625 mx=3274 my=2379 wires=47
+S c7_tool47_1 px=3200 py=2358 item=3625 mx=3274 my=2443 wires=47
+S c7_tool47_2 px=3200 py=2358 item=3625 mx=3210 my=2443 wires=47
+S c7_tool47_3 px=3200 py=2358 item=3625 mx=3146 my=2443 wires=47
+S c7_tool47_4 px=3200 py=2358 item=3625 mx=3146 my=2379 wires=47
+S c7_tool47_5 px=3200 py=2358 item=3625 mx=3146 my=2315 wires=47
+S c7_tool47_6 px=3200 py=2358 item=3625 mx=3210 my=2315 wires=47
+S c7_tool47_7 px=3200 py=2358 item=3625 mx=3274 my=2315 wires=47
+S c7_moon0_cloud00_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=0 cloud=0.0 rain=0 day=0
+S c7_moon0_cloud00_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=0 cloud=0.0 rain=0 day=0
+S c7_moon0_cloud00_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=0 cloud=0.0 rain=0 day=0
+S c7_moon0_cloud00_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=0 cloud=0.0 rain=0 day=0
+S c7_moon0_cloud00_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=0 cloud=0.0 rain=0 day=0
+S c7_moon0_cloud00_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=0 cloud=0.0 rain=0 day=0
+S c7_moon0_cloud00_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=0 cloud=0.0 rain=0 day=0
+S c7_moon0_cloud00_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=0 cloud=0.0 rain=0 day=0
+S c7_moon0_cloud00_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=0 cloud=0.0 rain=1 day=0
+S c7_moon0_cloud00_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=0 cloud=0.0 rain=1 day=0
+S c7_moon0_cloud00_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=0 cloud=0.0 rain=1 day=0
+S c7_moon0_cloud00_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=0 cloud=0.0 rain=1 day=0
+S c7_moon0_cloud00_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=0 cloud=0.0 rain=1 day=0
+S c7_moon0_cloud00_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=0 cloud=0.0 rain=1 day=0
+S c7_moon0_cloud00_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=0 cloud=0.0 rain=1 day=0
+S c7_moon0_cloud00_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=0 cloud=0.0 rain=1 day=0
+S c7_moon0_cloud05_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=0 cloud=0.5 rain=0 day=0
+S c7_moon0_cloud05_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=0 cloud=0.5 rain=0 day=0
+S c7_moon0_cloud05_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=0 cloud=0.5 rain=0 day=0
+S c7_moon0_cloud05_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=0 cloud=0.5 rain=0 day=0
+S c7_moon0_cloud05_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=0 cloud=0.5 rain=0 day=0
+S c7_moon0_cloud05_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=0 cloud=0.5 rain=0 day=0
+S c7_moon0_cloud05_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=0 cloud=0.5 rain=0 day=0
+S c7_moon0_cloud05_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=0 cloud=0.5 rain=0 day=0
+S c7_moon0_cloud05_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=0 cloud=0.5 rain=1 day=0
+S c7_moon0_cloud05_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=0 cloud=0.5 rain=1 day=0
+S c7_moon0_cloud05_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=0 cloud=0.5 rain=1 day=0
+S c7_moon0_cloud05_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=0 cloud=0.5 rain=1 day=0
+S c7_moon0_cloud05_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=0 cloud=0.5 rain=1 day=0
+S c7_moon0_cloud05_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=0 cloud=0.5 rain=1 day=0
+S c7_moon0_cloud05_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=0 cloud=0.5 rain=1 day=0
+S c7_moon0_cloud05_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=0 cloud=0.5 rain=1 day=0
+S c7_moon0_cloud10_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=0 cloud=1.0 rain=0 day=0
+S c7_moon0_cloud10_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=0 cloud=1.0 rain=0 day=0
+S c7_moon0_cloud10_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=0 cloud=1.0 rain=0 day=0
+S c7_moon0_cloud10_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=0 cloud=1.0 rain=0 day=0
+S c7_moon0_cloud10_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=0 cloud=1.0 rain=0 day=0
+S c7_moon0_cloud10_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=0 cloud=1.0 rain=0 day=0
+S c7_moon0_cloud10_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=0 cloud=1.0 rain=0 day=0
+S c7_moon0_cloud10_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=0 cloud=1.0 rain=0 day=0
+S c7_moon0_cloud10_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=0 cloud=1.0 rain=1 day=0
+S c7_moon0_cloud10_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=0 cloud=1.0 rain=1 day=0
+S c7_moon0_cloud10_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=0 cloud=1.0 rain=1 day=0
+S c7_moon0_cloud10_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=0 cloud=1.0 rain=1 day=0
+S c7_moon0_cloud10_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=0 cloud=1.0 rain=1 day=0
+S c7_moon0_cloud10_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=0 cloud=1.0 rain=1 day=0
+S c7_moon0_cloud10_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=0 cloud=1.0 rain=1 day=0
+S c7_moon0_cloud10_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=0 cloud=1.0 rain=1 day=0
+S c7_moon1_cloud00_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=1 cloud=0.0 rain=0 day=0
+S c7_moon1_cloud00_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=1 cloud=0.0 rain=0 day=0
+S c7_moon1_cloud00_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=1 cloud=0.0 rain=0 day=0
+S c7_moon1_cloud00_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=1 cloud=0.0 rain=0 day=0
+S c7_moon1_cloud00_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=1 cloud=0.0 rain=0 day=0
+S c7_moon1_cloud00_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=1 cloud=0.0 rain=0 day=0
+S c7_moon1_cloud00_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=1 cloud=0.0 rain=0 day=0
+S c7_moon1_cloud00_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=1 cloud=0.0 rain=0 day=0
+S c7_moon1_cloud00_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=1 cloud=0.0 rain=1 day=0
+S c7_moon1_cloud00_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=1 cloud=0.0 rain=1 day=0
+S c7_moon1_cloud00_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=1 cloud=0.0 rain=1 day=0
+S c7_moon1_cloud00_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=1 cloud=0.0 rain=1 day=0
+S c7_moon1_cloud00_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=1 cloud=0.0 rain=1 day=0
+S c7_moon1_cloud00_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=1 cloud=0.0 rain=1 day=0
+S c7_moon1_cloud00_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=1 cloud=0.0 rain=1 day=0
+S c7_moon1_cloud00_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=1 cloud=0.0 rain=1 day=0
+S c7_moon1_cloud05_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=1 cloud=0.5 rain=0 day=0
+S c7_moon1_cloud05_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=1 cloud=0.5 rain=0 day=0
+S c7_moon1_cloud05_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=1 cloud=0.5 rain=0 day=0
+S c7_moon1_cloud05_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=1 cloud=0.5 rain=0 day=0
+S c7_moon1_cloud05_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=1 cloud=0.5 rain=0 day=0
+S c7_moon1_cloud05_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=1 cloud=0.5 rain=0 day=0
+S c7_moon1_cloud05_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=1 cloud=0.5 rain=0 day=0
+S c7_moon1_cloud05_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=1 cloud=0.5 rain=0 day=0
+S c7_moon1_cloud05_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=1 cloud=0.5 rain=1 day=0
+S c7_moon1_cloud05_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=1 cloud=0.5 rain=1 day=0
+S c7_moon1_cloud05_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=1 cloud=0.5 rain=1 day=0
+S c7_moon1_cloud05_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=1 cloud=0.5 rain=1 day=0
+S c7_moon1_cloud05_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=1 cloud=0.5 rain=1 day=0
+S c7_moon1_cloud05_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=1 cloud=0.5 rain=1 day=0
+S c7_moon1_cloud05_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=1 cloud=0.5 rain=1 day=0
+S c7_moon1_cloud05_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=1 cloud=0.5 rain=1 day=0
+S c7_moon1_cloud10_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=1 cloud=1.0 rain=0 day=0
+S c7_moon1_cloud10_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=1 cloud=1.0 rain=0 day=0
+S c7_moon1_cloud10_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=1 cloud=1.0 rain=0 day=0
+S c7_moon1_cloud10_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=1 cloud=1.0 rain=0 day=0
+S c7_moon1_cloud10_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=1 cloud=1.0 rain=0 day=0
+S c7_moon1_cloud10_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=1 cloud=1.0 rain=0 day=0
+S c7_moon1_cloud10_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=1 cloud=1.0 rain=0 day=0
+S c7_moon1_cloud10_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=1 cloud=1.0 rain=0 day=0
+S c7_moon1_cloud10_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=1 cloud=1.0 rain=1 day=0
+S c7_moon1_cloud10_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=1 cloud=1.0 rain=1 day=0
+S c7_moon1_cloud10_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=1 cloud=1.0 rain=1 day=0
+S c7_moon1_cloud10_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=1 cloud=1.0 rain=1 day=0
+S c7_moon1_cloud10_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=1 cloud=1.0 rain=1 day=0
+S c7_moon1_cloud10_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=1 cloud=1.0 rain=1 day=0
+S c7_moon1_cloud10_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=1 cloud=1.0 rain=1 day=0
+S c7_moon1_cloud10_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=1 cloud=1.0 rain=1 day=0
+S c7_moon2_cloud00_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=2 cloud=0.0 rain=0 day=0
+S c7_moon2_cloud00_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=2 cloud=0.0 rain=0 day=0
+S c7_moon2_cloud00_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=2 cloud=0.0 rain=0 day=0
+S c7_moon2_cloud00_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=2 cloud=0.0 rain=0 day=0
+S c7_moon2_cloud00_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=2 cloud=0.0 rain=0 day=0
+S c7_moon2_cloud00_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=2 cloud=0.0 rain=0 day=0
+S c7_moon2_cloud00_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=2 cloud=0.0 rain=0 day=0
+S c7_moon2_cloud00_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=2 cloud=0.0 rain=0 day=0
+S c7_moon2_cloud00_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=2 cloud=0.0 rain=1 day=0
+S c7_moon2_cloud00_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=2 cloud=0.0 rain=1 day=0
+S c7_moon2_cloud00_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=2 cloud=0.0 rain=1 day=0
+S c7_moon2_cloud00_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=2 cloud=0.0 rain=1 day=0
+S c7_moon2_cloud00_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=2 cloud=0.0 rain=1 day=0
+S c7_moon2_cloud00_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=2 cloud=0.0 rain=1 day=0
+S c7_moon2_cloud00_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=2 cloud=0.0 rain=1 day=0
+S c7_moon2_cloud00_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=2 cloud=0.0 rain=1 day=0
+S c7_moon2_cloud05_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=2 cloud=0.5 rain=0 day=0
+S c7_moon2_cloud05_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=2 cloud=0.5 rain=0 day=0
+S c7_moon2_cloud05_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=2 cloud=0.5 rain=0 day=0
+S c7_moon2_cloud05_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=2 cloud=0.5 rain=0 day=0
+S c7_moon2_cloud05_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=2 cloud=0.5 rain=0 day=0
+S c7_moon2_cloud05_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=2 cloud=0.5 rain=0 day=0
+S c7_moon2_cloud05_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=2 cloud=0.5 rain=0 day=0
+S c7_moon2_cloud05_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=2 cloud=0.5 rain=0 day=0
+S c7_moon2_cloud05_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=2 cloud=0.5 rain=1 day=0
+S c7_moon2_cloud05_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=2 cloud=0.5 rain=1 day=0
+S c7_moon2_cloud05_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=2 cloud=0.5 rain=1 day=0
+S c7_moon2_cloud05_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=2 cloud=0.5 rain=1 day=0
+S c7_moon2_cloud05_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=2 cloud=0.5 rain=1 day=0
+S c7_moon2_cloud05_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=2 cloud=0.5 rain=1 day=0
+S c7_moon2_cloud05_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=2 cloud=0.5 rain=1 day=0
+S c7_moon2_cloud05_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=2 cloud=0.5 rain=1 day=0
+S c7_moon2_cloud10_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=2 cloud=1.0 rain=0 day=0
+S c7_moon2_cloud10_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=2 cloud=1.0 rain=0 day=0
+S c7_moon2_cloud10_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=2 cloud=1.0 rain=0 day=0
+S c7_moon2_cloud10_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=2 cloud=1.0 rain=0 day=0
+S c7_moon2_cloud10_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=2 cloud=1.0 rain=0 day=0
+S c7_moon2_cloud10_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=2 cloud=1.0 rain=0 day=0
+S c7_moon2_cloud10_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=2 cloud=1.0 rain=0 day=0
+S c7_moon2_cloud10_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=2 cloud=1.0 rain=0 day=0
+S c7_moon2_cloud10_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=2 cloud=1.0 rain=1 day=0
+S c7_moon2_cloud10_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=2 cloud=1.0 rain=1 day=0
+S c7_moon2_cloud10_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=2 cloud=1.0 rain=1 day=0
+S c7_moon2_cloud10_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=2 cloud=1.0 rain=1 day=0
+S c7_moon2_cloud10_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=2 cloud=1.0 rain=1 day=0
+S c7_moon2_cloud10_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=2 cloud=1.0 rain=1 day=0
+S c7_moon2_cloud10_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=2 cloud=1.0 rain=1 day=0
+S c7_moon2_cloud10_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=2 cloud=1.0 rain=1 day=0
+S c7_moon3_cloud00_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=3 cloud=0.0 rain=0 day=0
+S c7_moon3_cloud00_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=3 cloud=0.0 rain=0 day=0
+S c7_moon3_cloud00_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=3 cloud=0.0 rain=0 day=0
+S c7_moon3_cloud00_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=3 cloud=0.0 rain=0 day=0
+S c7_moon3_cloud00_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=3 cloud=0.0 rain=0 day=0
+S c7_moon3_cloud00_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=3 cloud=0.0 rain=0 day=0
+S c7_moon3_cloud00_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=3 cloud=0.0 rain=0 day=0
+S c7_moon3_cloud00_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=3 cloud=0.0 rain=0 day=0
+S c7_moon3_cloud00_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=3 cloud=0.0 rain=1 day=0
+S c7_moon3_cloud00_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=3 cloud=0.0 rain=1 day=0
+S c7_moon3_cloud00_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=3 cloud=0.0 rain=1 day=0
+S c7_moon3_cloud00_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=3 cloud=0.0 rain=1 day=0
+S c7_moon3_cloud00_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=3 cloud=0.0 rain=1 day=0
+S c7_moon3_cloud00_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=3 cloud=0.0 rain=1 day=0
+S c7_moon3_cloud00_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=3 cloud=0.0 rain=1 day=0
+S c7_moon3_cloud00_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=3 cloud=0.0 rain=1 day=0
+S c7_moon3_cloud05_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=3 cloud=0.5 rain=0 day=0
+S c7_moon3_cloud05_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=3 cloud=0.5 rain=0 day=0
+S c7_moon3_cloud05_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=3 cloud=0.5 rain=0 day=0
+S c7_moon3_cloud05_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=3 cloud=0.5 rain=0 day=0
+S c7_moon3_cloud05_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=3 cloud=0.5 rain=0 day=0
+S c7_moon3_cloud05_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=3 cloud=0.5 rain=0 day=0
+S c7_moon3_cloud05_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=3 cloud=0.5 rain=0 day=0
+S c7_moon3_cloud05_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=3 cloud=0.5 rain=0 day=0
+S c7_moon3_cloud05_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=3 cloud=0.5 rain=1 day=0
+S c7_moon3_cloud05_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=3 cloud=0.5 rain=1 day=0
+S c7_moon3_cloud05_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=3 cloud=0.5 rain=1 day=0
+S c7_moon3_cloud05_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=3 cloud=0.5 rain=1 day=0
+S c7_moon3_cloud05_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=3 cloud=0.5 rain=1 day=0
+S c7_moon3_cloud05_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=3 cloud=0.5 rain=1 day=0
+S c7_moon3_cloud05_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=3 cloud=0.5 rain=1 day=0
+S c7_moon3_cloud05_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=3 cloud=0.5 rain=1 day=0
+S c7_moon3_cloud10_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=3 cloud=1.0 rain=0 day=0
+S c7_moon3_cloud10_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=3 cloud=1.0 rain=0 day=0
+S c7_moon3_cloud10_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=3 cloud=1.0 rain=0 day=0
+S c7_moon3_cloud10_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=3 cloud=1.0 rain=0 day=0
+S c7_moon3_cloud10_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=3 cloud=1.0 rain=0 day=0
+S c7_moon3_cloud10_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=3 cloud=1.0 rain=0 day=0
+S c7_moon3_cloud10_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=3 cloud=1.0 rain=0 day=0
+S c7_moon3_cloud10_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=3 cloud=1.0 rain=0 day=0
+S c7_moon3_cloud10_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=3 cloud=1.0 rain=1 day=0
+S c7_moon3_cloud10_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=3 cloud=1.0 rain=1 day=0
+S c7_moon3_cloud10_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=3 cloud=1.0 rain=1 day=0
+S c7_moon3_cloud10_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=3 cloud=1.0 rain=1 day=0
+S c7_moon3_cloud10_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=3 cloud=1.0 rain=1 day=0
+S c7_moon3_cloud10_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=3 cloud=1.0 rain=1 day=0
+S c7_moon3_cloud10_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=3 cloud=1.0 rain=1 day=0
+S c7_moon3_cloud10_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=3 cloud=1.0 rain=1 day=0
+S c7_moon4_cloud00_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=4 cloud=0.0 rain=0 day=0
+S c7_moon4_cloud00_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=4 cloud=0.0 rain=0 day=0
+S c7_moon4_cloud00_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=4 cloud=0.0 rain=0 day=0
+S c7_moon4_cloud00_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=4 cloud=0.0 rain=0 day=0
+S c7_moon4_cloud00_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=4 cloud=0.0 rain=0 day=0
+S c7_moon4_cloud00_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=4 cloud=0.0 rain=0 day=0
+S c7_moon4_cloud00_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=4 cloud=0.0 rain=0 day=0
+S c7_moon4_cloud00_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=4 cloud=0.0 rain=0 day=0
+S c7_moon4_cloud00_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=4 cloud=0.0 rain=1 day=0
+S c7_moon4_cloud00_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=4 cloud=0.0 rain=1 day=0
+S c7_moon4_cloud00_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=4 cloud=0.0 rain=1 day=0
+S c7_moon4_cloud00_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=4 cloud=0.0 rain=1 day=0
+S c7_moon4_cloud00_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=4 cloud=0.0 rain=1 day=0
+S c7_moon4_cloud00_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=4 cloud=0.0 rain=1 day=0
+S c7_moon4_cloud00_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=4 cloud=0.0 rain=1 day=0
+S c7_moon4_cloud00_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=4 cloud=0.0 rain=1 day=0
+S c7_moon4_cloud05_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=4 cloud=0.5 rain=0 day=0
+S c7_moon4_cloud05_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=4 cloud=0.5 rain=0 day=0
+S c7_moon4_cloud05_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=4 cloud=0.5 rain=0 day=0
+S c7_moon4_cloud05_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=4 cloud=0.5 rain=0 day=0
+S c7_moon4_cloud05_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=4 cloud=0.5 rain=0 day=0
+S c7_moon4_cloud05_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=4 cloud=0.5 rain=0 day=0
+S c7_moon4_cloud05_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=4 cloud=0.5 rain=0 day=0
+S c7_moon4_cloud05_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=4 cloud=0.5 rain=0 day=0
+S c7_moon4_cloud05_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=4 cloud=0.5 rain=1 day=0
+S c7_moon4_cloud05_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=4 cloud=0.5 rain=1 day=0
+S c7_moon4_cloud05_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=4 cloud=0.5 rain=1 day=0
+S c7_moon4_cloud05_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=4 cloud=0.5 rain=1 day=0
+S c7_moon4_cloud05_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=4 cloud=0.5 rain=1 day=0
+S c7_moon4_cloud05_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=4 cloud=0.5 rain=1 day=0
+S c7_moon4_cloud05_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=4 cloud=0.5 rain=1 day=0
+S c7_moon4_cloud05_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=4 cloud=0.5 rain=1 day=0
+S c7_moon4_cloud10_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=4 cloud=1.0 rain=0 day=0
+S c7_moon4_cloud10_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=4 cloud=1.0 rain=0 day=0
+S c7_moon4_cloud10_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=4 cloud=1.0 rain=0 day=0
+S c7_moon4_cloud10_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=4 cloud=1.0 rain=0 day=0
+S c7_moon4_cloud10_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=4 cloud=1.0 rain=0 day=0
+S c7_moon4_cloud10_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=4 cloud=1.0 rain=0 day=0
+S c7_moon4_cloud10_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=4 cloud=1.0 rain=0 day=0
+S c7_moon4_cloud10_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=4 cloud=1.0 rain=0 day=0
+S c7_moon4_cloud10_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=4 cloud=1.0 rain=1 day=0
+S c7_moon4_cloud10_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=4 cloud=1.0 rain=1 day=0
+S c7_moon4_cloud10_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=4 cloud=1.0 rain=1 day=0
+S c7_moon4_cloud10_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=4 cloud=1.0 rain=1 day=0
+S c7_moon4_cloud10_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=4 cloud=1.0 rain=1 day=0
+S c7_moon4_cloud10_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=4 cloud=1.0 rain=1 day=0
+S c7_moon4_cloud10_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=4 cloud=1.0 rain=1 day=0
+S c7_moon4_cloud10_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=4 cloud=1.0 rain=1 day=0
+S c7_moon5_cloud00_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=5 cloud=0.0 rain=0 day=0
+S c7_moon5_cloud00_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=5 cloud=0.0 rain=0 day=0
+S c7_moon5_cloud00_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=5 cloud=0.0 rain=0 day=0
+S c7_moon5_cloud00_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=5 cloud=0.0 rain=0 day=0
+S c7_moon5_cloud00_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=5 cloud=0.0 rain=0 day=0
+S c7_moon5_cloud00_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=5 cloud=0.0 rain=0 day=0
+S c7_moon5_cloud00_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=5 cloud=0.0 rain=0 day=0
+S c7_moon5_cloud00_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=5 cloud=0.0 rain=0 day=0
+S c7_moon5_cloud00_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=5 cloud=0.0 rain=1 day=0
+S c7_moon5_cloud00_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=5 cloud=0.0 rain=1 day=0
+S c7_moon5_cloud00_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=5 cloud=0.0 rain=1 day=0
+S c7_moon5_cloud00_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=5 cloud=0.0 rain=1 day=0
+S c7_moon5_cloud00_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=5 cloud=0.0 rain=1 day=0
+S c7_moon5_cloud00_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=5 cloud=0.0 rain=1 day=0
+S c7_moon5_cloud00_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=5 cloud=0.0 rain=1 day=0
+S c7_moon5_cloud00_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=5 cloud=0.0 rain=1 day=0
+S c7_moon5_cloud05_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=5 cloud=0.5 rain=0 day=0
+S c7_moon5_cloud05_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=5 cloud=0.5 rain=0 day=0
+S c7_moon5_cloud05_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=5 cloud=0.5 rain=0 day=0
+S c7_moon5_cloud05_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=5 cloud=0.5 rain=0 day=0
+S c7_moon5_cloud05_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=5 cloud=0.5 rain=0 day=0
+S c7_moon5_cloud05_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=5 cloud=0.5 rain=0 day=0
+S c7_moon5_cloud05_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=5 cloud=0.5 rain=0 day=0
+S c7_moon5_cloud05_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=5 cloud=0.5 rain=0 day=0
+S c7_moon5_cloud05_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=5 cloud=0.5 rain=1 day=0
+S c7_moon5_cloud05_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=5 cloud=0.5 rain=1 day=0
+S c7_moon5_cloud05_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=5 cloud=0.5 rain=1 day=0
+S c7_moon5_cloud05_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=5 cloud=0.5 rain=1 day=0
+S c7_moon5_cloud05_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=5 cloud=0.5 rain=1 day=0
+S c7_moon5_cloud05_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=5 cloud=0.5 rain=1 day=0
+S c7_moon5_cloud05_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=5 cloud=0.5 rain=1 day=0
+S c7_moon5_cloud05_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=5 cloud=0.5 rain=1 day=0
+S c7_moon5_cloud10_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=5 cloud=1.0 rain=0 day=0
+S c7_moon5_cloud10_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=5 cloud=1.0 rain=0 day=0
+S c7_moon5_cloud10_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=5 cloud=1.0 rain=0 day=0
+S c7_moon5_cloud10_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=5 cloud=1.0 rain=0 day=0
+S c7_moon5_cloud10_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=5 cloud=1.0 rain=0 day=0
+S c7_moon5_cloud10_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=5 cloud=1.0 rain=0 day=0
+S c7_moon5_cloud10_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=5 cloud=1.0 rain=0 day=0
+S c7_moon5_cloud10_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=5 cloud=1.0 rain=0 day=0
+S c7_moon5_cloud10_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=5 cloud=1.0 rain=1 day=0
+S c7_moon5_cloud10_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=5 cloud=1.0 rain=1 day=0
+S c7_moon5_cloud10_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=5 cloud=1.0 rain=1 day=0
+S c7_moon5_cloud10_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=5 cloud=1.0 rain=1 day=0
+S c7_moon5_cloud10_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=5 cloud=1.0 rain=1 day=0
+S c7_moon5_cloud10_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=5 cloud=1.0 rain=1 day=0
+S c7_moon5_cloud10_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=5 cloud=1.0 rain=1 day=0
+S c7_moon5_cloud10_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=5 cloud=1.0 rain=1 day=0
+S c7_moon6_cloud00_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=6 cloud=0.0 rain=0 day=0
+S c7_moon6_cloud00_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=6 cloud=0.0 rain=0 day=0
+S c7_moon6_cloud00_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=6 cloud=0.0 rain=0 day=0
+S c7_moon6_cloud00_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=6 cloud=0.0 rain=0 day=0
+S c7_moon6_cloud00_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=6 cloud=0.0 rain=0 day=0
+S c7_moon6_cloud00_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=6 cloud=0.0 rain=0 day=0
+S c7_moon6_cloud00_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=6 cloud=0.0 rain=0 day=0
+S c7_moon6_cloud00_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=6 cloud=0.0 rain=0 day=0
+S c7_moon6_cloud00_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=6 cloud=0.0 rain=1 day=0
+S c7_moon6_cloud00_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=6 cloud=0.0 rain=1 day=0
+S c7_moon6_cloud00_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=6 cloud=0.0 rain=1 day=0
+S c7_moon6_cloud00_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=6 cloud=0.0 rain=1 day=0
+S c7_moon6_cloud00_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=6 cloud=0.0 rain=1 day=0
+S c7_moon6_cloud00_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=6 cloud=0.0 rain=1 day=0
+S c7_moon6_cloud00_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=6 cloud=0.0 rain=1 day=0
+S c7_moon6_cloud00_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=6 cloud=0.0 rain=1 day=0
+S c7_moon6_cloud05_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=6 cloud=0.5 rain=0 day=0
+S c7_moon6_cloud05_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=6 cloud=0.5 rain=0 day=0
+S c7_moon6_cloud05_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=6 cloud=0.5 rain=0 day=0
+S c7_moon6_cloud05_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=6 cloud=0.5 rain=0 day=0
+S c7_moon6_cloud05_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=6 cloud=0.5 rain=0 day=0
+S c7_moon6_cloud05_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=6 cloud=0.5 rain=0 day=0
+S c7_moon6_cloud05_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=6 cloud=0.5 rain=0 day=0
+S c7_moon6_cloud05_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=6 cloud=0.5 rain=0 day=0
+S c7_moon6_cloud05_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=6 cloud=0.5 rain=1 day=0
+S c7_moon6_cloud05_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=6 cloud=0.5 rain=1 day=0
+S c7_moon6_cloud05_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=6 cloud=0.5 rain=1 day=0
+S c7_moon6_cloud05_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=6 cloud=0.5 rain=1 day=0
+S c7_moon6_cloud05_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=6 cloud=0.5 rain=1 day=0
+S c7_moon6_cloud05_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=6 cloud=0.5 rain=1 day=0
+S c7_moon6_cloud05_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=6 cloud=0.5 rain=1 day=0
+S c7_moon6_cloud05_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=6 cloud=0.5 rain=1 day=0
+S c7_moon6_cloud10_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=6 cloud=1.0 rain=0 day=0
+S c7_moon6_cloud10_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=6 cloud=1.0 rain=0 day=0
+S c7_moon6_cloud10_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=6 cloud=1.0 rain=0 day=0
+S c7_moon6_cloud10_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=6 cloud=1.0 rain=0 day=0
+S c7_moon6_cloud10_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=6 cloud=1.0 rain=0 day=0
+S c7_moon6_cloud10_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=6 cloud=1.0 rain=0 day=0
+S c7_moon6_cloud10_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=6 cloud=1.0 rain=0 day=0
+S c7_moon6_cloud10_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=6 cloud=1.0 rain=0 day=0
+S c7_moon6_cloud10_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=6 cloud=1.0 rain=1 day=0
+S c7_moon6_cloud10_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=6 cloud=1.0 rain=1 day=0
+S c7_moon6_cloud10_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=6 cloud=1.0 rain=1 day=0
+S c7_moon6_cloud10_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=6 cloud=1.0 rain=1 day=0
+S c7_moon6_cloud10_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=6 cloud=1.0 rain=1 day=0
+S c7_moon6_cloud10_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=6 cloud=1.0 rain=1 day=0
+S c7_moon6_cloud10_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=6 cloud=1.0 rain=1 day=0
+S c7_moon6_cloud10_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=6 cloud=1.0 rain=1 day=0
+S c7_moon7_cloud00_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=7 cloud=0.0 rain=0 day=0
+S c7_moon7_cloud00_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=7 cloud=0.0 rain=0 day=0
+S c7_moon7_cloud00_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=7 cloud=0.0 rain=0 day=0
+S c7_moon7_cloud00_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=7 cloud=0.0 rain=0 day=0
+S c7_moon7_cloud00_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=7 cloud=0.0 rain=0 day=0
+S c7_moon7_cloud00_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=7 cloud=0.0 rain=0 day=0
+S c7_moon7_cloud00_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=7 cloud=0.0 rain=0 day=0
+S c7_moon7_cloud00_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=7 cloud=0.0 rain=0 day=0
+S c7_moon7_cloud00_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=7 cloud=0.0 rain=1 day=0
+S c7_moon7_cloud00_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=7 cloud=0.0 rain=1 day=0
+S c7_moon7_cloud00_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=7 cloud=0.0 rain=1 day=0
+S c7_moon7_cloud00_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=7 cloud=0.0 rain=1 day=0
+S c7_moon7_cloud00_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=7 cloud=0.0 rain=1 day=0
+S c7_moon7_cloud00_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=7 cloud=0.0 rain=1 day=0
+S c7_moon7_cloud00_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=7 cloud=0.0 rain=1 day=0
+S c7_moon7_cloud00_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=7 cloud=0.0 rain=1 day=0
+S c7_moon7_cloud05_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=7 cloud=0.5 rain=0 day=0
+S c7_moon7_cloud05_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=7 cloud=0.5 rain=0 day=0
+S c7_moon7_cloud05_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=7 cloud=0.5 rain=0 day=0
+S c7_moon7_cloud05_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=7 cloud=0.5 rain=0 day=0
+S c7_moon7_cloud05_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=7 cloud=0.5 rain=0 day=0
+S c7_moon7_cloud05_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=7 cloud=0.5 rain=0 day=0
+S c7_moon7_cloud05_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=7 cloud=0.5 rain=0 day=0
+S c7_moon7_cloud05_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=7 cloud=0.5 rain=0 day=0
+S c7_moon7_cloud05_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=7 cloud=0.5 rain=1 day=0
+S c7_moon7_cloud05_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=7 cloud=0.5 rain=1 day=0
+S c7_moon7_cloud05_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=7 cloud=0.5 rain=1 day=0
+S c7_moon7_cloud05_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=7 cloud=0.5 rain=1 day=0
+S c7_moon7_cloud05_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=7 cloud=0.5 rain=1 day=0
+S c7_moon7_cloud05_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=7 cloud=0.5 rain=1 day=0
+S c7_moon7_cloud05_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=7 cloud=0.5 rain=1 day=0
+S c7_moon7_cloud05_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=7 cloud=0.5 rain=1 day=0
+S c7_moon7_cloud10_rain0_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=7 cloud=1.0 rain=0 day=0
+S c7_moon7_cloud10_rain0_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=7 cloud=1.0 rain=0 day=0
+S c7_moon7_cloud10_rain0_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=7 cloud=1.0 rain=0 day=0
+S c7_moon7_cloud10_rain0_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=7 cloud=1.0 rain=0 day=0
+S c7_moon7_cloud10_rain0_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=7 cloud=1.0 rain=0 day=0
+S c7_moon7_cloud10_rain0_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=7 cloud=1.0 rain=0 day=0
+S c7_moon7_cloud10_rain0_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=7 cloud=1.0 rain=0 day=0
+S c7_moon7_cloud10_rain0_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=7 cloud=1.0 rain=0 day=0
+S c7_moon7_cloud10_rain1_0 px=3200 py=2358 item=0 mx=3274 my=2379 moon=7 cloud=1.0 rain=1 day=0
+S c7_moon7_cloud10_rain1_1 px=3200 py=2358 item=0 mx=3274 my=2443 moon=7 cloud=1.0 rain=1 day=0
+S c7_moon7_cloud10_rain1_2 px=3200 py=2358 item=0 mx=3210 my=2443 moon=7 cloud=1.0 rain=1 day=0
+S c7_moon7_cloud10_rain1_3 px=3200 py=2358 item=0 mx=3146 my=2443 moon=7 cloud=1.0 rain=1 day=0
+S c7_moon7_cloud10_rain1_4 px=3200 py=2358 item=0 mx=3146 my=2379 moon=7 cloud=1.0 rain=1 day=0
+S c7_moon7_cloud10_rain1_5 px=3200 py=2358 item=0 mx=3146 my=2315 moon=7 cloud=1.0 rain=1 day=0
+S c7_moon7_cloud10_rain1_6 px=3200 py=2358 item=0 mx=3210 my=2315 moon=7 cloud=1.0 rain=1 day=0
+S c7_moon7_cloud10_rain1_7 px=3200 py=2358 item=0 mx=3274 my=2315 moon=7 cloud=1.0 rain=1 day=0
+S c7_paint1073_0 px=3200 py=2358 item=1071 mx=3274 my=2379 paint=1073
+S c7_paint1073_1 px=3200 py=2358 item=1071 mx=3274 my=2443 paint=1073
+S c7_paint1073_2 px=3200 py=2358 item=1071 mx=3210 my=2443 paint=1073
+S c7_paint1073_3 px=3200 py=2358 item=1071 mx=3146 my=2443 paint=1073
+S c7_paint1073_4 px=3200 py=2358 item=1071 mx=3146 my=2379 paint=1073
+S c7_paint1073_5 px=3200 py=2358 item=1071 mx=3146 my=2315 paint=1073
+S c7_paint1073_6 px=3200 py=2358 item=1071 mx=3210 my=2315 paint=1073
+S c7_paint1073_7 px=3200 py=2358 item=1071 mx=3274 my=2315 paint=1073
+S c7_paint4668_0 px=3200 py=2358 item=1071 mx=3274 my=2379 paint=4668
+S c7_paint4668_1 px=3200 py=2358 item=1071 mx=3274 my=2443 paint=4668
+S c7_paint4668_2 px=3200 py=2358 item=1071 mx=3210 my=2443 paint=4668
+S c7_paint4668_3 px=3200 py=2358 item=1071 mx=3146 my=2443 paint=4668
+S c7_paint4668_4 px=3200 py=2358 item=1071 mx=3146 my=2379 paint=4668
+S c7_paint4668_5 px=3200 py=2358 item=1071 mx=3146 my=2315 paint=4668
+S c7_paint4668_6 px=3200 py=2358 item=1071 mx=3210 my=2315 paint=4668
+S c7_paint4668_7 px=3200 py=2358 item=1071 mx=3274 my=2315 paint=4668
+S c7_placestyle_0 px=3200 py=2358 item=1543 mx=3274 my=2379
+S c7_placestyle_1 px=3200 py=2358 item=1543 mx=3274 my=2443
+S c7_placestyle_2 px=3200 py=2358 item=1543 mx=3210 my=2443
+S c7_placestyle_3 px=3200 py=2358 item=1543 mx=3146 my=2443
+S c7_placestyle_4 px=3200 py=2358 item=1543 mx=3146 my=2379
+S c7_placestyle_5 px=3200 py=2358 item=1543 mx=3146 my=2315
+S c7_placestyle_6 px=3200 py=2358 item=1543 mx=3210 my=2315
+S c7_placestyle_7 px=3200 py=2358 item=1543 mx=3274 my=2315
+S c7_net1_one_0 px=3200 py=2358 item=3 mx=3274 my=2379 net=1 peers=3200,2358,20,42,6,3
+S c7_net1_one_1 px=3200 py=2358 item=3 mx=3274 my=2443 net=1 peers=3200,2358,20,42,6,3
+S c7_net1_one_2 px=3200 py=2358 item=3 mx=3210 my=2443 net=1 peers=3200,2358,20,42,6,3
+S c7_net1_one_3 px=3200 py=2358 item=3 mx=3146 my=2443 net=1 peers=3200,2358,20,42,6,3
+S c7_net1_one_4 px=3200 py=2358 item=3 mx=3146 my=2379 net=1 peers=3200,2358,20,42,6,3
+S c7_net1_one_5 px=3200 py=2358 item=3 mx=3146 my=2315 net=1 peers=3200,2358,20,42,6,3
+S c7_net1_one_6 px=3200 py=2358 item=3 mx=3210 my=2315 net=1 peers=3200,2358,20,42,6,3
+S c7_net1_one_7 px=3200 py=2358 item=3 mx=3274 my=2315 net=1 peers=3200,2358,20,42,6,3
+S c7_net1_two_0 px=3200 py=2358 item=3 mx=3274 my=2379 net=1 peers=3200,2358,20,42,6,3;3230,2358,20,42,0,1
+S c7_net1_two_1 px=3200 py=2358 item=3 mx=3274 my=2443 net=1 peers=3200,2358,20,42,6,3;3230,2358,20,42,0,1
+S c7_net1_two_2 px=3200 py=2358 item=3 mx=3210 my=2443 net=1 peers=3200,2358,20,42,6,3;3230,2358,20,42,0,1
+S c7_net1_two_3 px=3200 py=2358 item=3 mx=3146 my=2443 net=1 peers=3200,2358,20,42,6,3;3230,2358,20,42,0,1
+S c7_net1_two_4 px=3200 py=2358 item=3 mx=3146 my=2379 net=1 peers=3200,2358,20,42,6,3;3230,2358,20,42,0,1
+S c7_net1_two_5 px=3200 py=2358 item=3 mx=3146 my=2315 net=1 peers=3200,2358,20,42,6,3;3230,2358,20,42,0,1
+S c7_net1_two_6 px=3200 py=2358 item=3 mx=3210 my=2315 net=1 peers=3200,2358,20,42,6,3;3230,2358,20,42,0,1
+S c7_net1_two_7 px=3200 py=2358 item=3 mx=3274 my=2315 net=1 peers=3200,2358,20,42,6,3;3230,2358,20,42,0,1
+S c7_net1_three_0 px=3200 py=2358 item=3 mx=3274 my=2379 net=1 peers=3200,2358,20,42,6,1;3150,2300,20,42,6,3;3260,2358,20,42,3,4349
+S c7_net1_three_1 px=3200 py=2358 item=3 mx=3274 my=2443 net=1 peers=3200,2358,20,42,6,1;3150,2300,20,42,6,3;3260,2358,20,42,3,4349
+S c7_net1_three_2 px=3200 py=2358 item=3 mx=3210 my=2443 net=1 peers=3200,2358,20,42,6,1;3150,2300,20,42,6,3;3260,2358,20,42,3,4349
+S c7_net1_three_3 px=3200 py=2358 item=3 mx=3146 my=2443 net=1 peers=3200,2358,20,42,6,1;3150,2300,20,42,6,3;3260,2358,20,42,3,4349
+S c7_net1_three_4 px=3200 py=2358 item=3 mx=3146 my=2379 net=1 peers=3200,2358,20,42,6,1;3150,2300,20,42,6,3;3260,2358,20,42,3,4349
+S c7_net1_three_5 px=3200 py=2358 item=3 mx=3146 my=2315 net=1 peers=3200,2358,20,42,6,1;3150,2300,20,42,6,3;3260,2358,20,42,3,4349
+S c7_net1_three_6 px=3200 py=2358 item=3 mx=3210 my=2315 net=1 peers=3200,2358,20,42,6,1;3150,2300,20,42,6,3;3260,2358,20,42,3,4349
+S c7_net1_three_7 px=3200 py=2358 item=3 mx=3274 my=2315 net=1 peers=3200,2358,20,42,6,1;3150,2300,20,42,6,3;3260,2358,20,42,3,4349

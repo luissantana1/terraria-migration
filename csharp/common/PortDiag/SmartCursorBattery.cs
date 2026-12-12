@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 using Microsoft.Xna.Framework;
 using Terraria.GameContent;
+using Terraria.GameInput;
 
 namespace Terraria.PortDiag;
 
@@ -33,6 +34,7 @@ internal static class SmartCursorBattery
 	}
 
 	private static readonly SortedSet<int> Items = new SortedSet<int>();
+	private static int peersSet;
 
 	private static int I(string s) => int.Parse(s, CultureInfo.InvariantCulture);
 
@@ -193,7 +195,44 @@ internal static class SmartCursorBattery
 		Main.bloodMoon = Get("blood", "0") == "1";
 		Main.moonPhase = I(Get("moon", "0"));
 		Main.raining = Get("rain", "0") == "1";
-		Main.cloudAlpha = 0f;
+		// Plan 70 8c1 part 13 (section c7): cloud alpha, gamepad readings, netMode and peers, chests. Every value is set per state.
+		Main.cloudAlpha = float.Parse(Get("cloud", "0"), CultureInfo.InvariantCulture);
+		Main.SmartCursorWanted_GamePad = Get("scpad", "1") == "1";
+		PlayerInput.CurrentInputMode = Get("pad", "0") == "1" ? InputMode.XBoxGamepad : InputMode.Mouse;
+		PlayerInput.GamepadThumbstickLeft = Get("idle", "1") == "1" ? Vector2.Zero : new Vector2(0.5f, 0f);
+		PlayerInput.GamepadThumbstickRight = Vector2.Zero;
+		Main.netMode = I(Get("net", "0"));
+		for (int k = 1; k <= peersSet; k++) { Main.player[k] = new Player(); Main.player[k].whoAmI = k; }
+		peersSet = 0;
+		if (kv.TryGetValue("peers", out string peerSpec))
+		{
+			foreach (string spec in peerSpec.Split(';'))
+			{
+				string[] a = spec.Split(',');
+				peersSet++;
+				Player q = new Player();
+				q.whoAmI = peersSet;
+				q.active = true;
+				q.dead = false;
+				q.position = new Vector2(I(a[0]), I(a[1]));
+				q.width = I(a[2]);
+				q.height = I(a[3]);
+				q.itemAnimation = I(a[4]);
+				q.inventory[0].SetDefaults(I(a[5]));
+				Items.Add(I(a[5]));
+				Main.player[peersSet] = q;
+			}
+		}
+		if (kv.TryGetValue("chest", out string chestSpec))
+		{
+			string[] a = chestSpec.Split(',');
+			int cx = I(a[0]), cy = I(a[1]);
+			int idx = Chest.FindChest(cx, cy);
+			if (idx == -1) idx = Chest.CreateChest(cx, cy);
+			Chest c = Main.chest[idx];
+			for (int i = 0; i < c.item.Length; i++) c.item[i] = new Item();
+			if (a[2] == "no") { c.item[0].SetDefaults(1); c.item[0].stack = 1; }
+		}
 		Main.remixWorld = false;
 		Main.hardMode = Get("hard", "0") == "1";
 		Main.time = double.Parse(Get("time", "0"), CultureInfo.InvariantCulture);

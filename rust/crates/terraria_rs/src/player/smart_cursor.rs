@@ -1382,7 +1382,7 @@ impl<'a> Look<'a> {
 const FORCE_SLICE: u8 = 2;
 
 /// The sub-slices ported and green against the battery (the harness runs the states up to it by default).
-pub const IMPLEMENTED_SLICE: u8 = 6;
+pub const IMPLEMENTED_SLICE: u8 = 7;
 
 /// `WorldGen.InWorld(x, y, fluff)`.
 fn in_world(inp: &SmartCursorIn, x: i32, y: i32, fluff: i32) -> bool {
@@ -3125,6 +3125,19 @@ mod battery {
         true
     }
 
+    thread_local! {
+        /// Part 13: the chest of the current state (x, y, destroyable); `i32::MIN` = no chest in this state.
+        static STATE_CHEST: std::cell::Cell<(i32, i32, bool)> = const { std::cell::Cell::new((i32::MIN, i32::MIN, true)) };
+    }
+
+    /// `Chest.CanDestroyChest` of the battery's state: the state's answer at its chest, true elsewhere.
+    fn state_chest(x: i32, y: i32) -> bool {
+        STATE_CHEST.with(|c| {
+            let (cx, cy, ok) = c.get();
+            if (x, y) == (cx, cy) { ok } else { true }
+        })
+    }
+
     /// Runs the fixture; returns (name, line) pairs in file order and the wallhouse table found in `wall_house`.
     /// `through`: run each state through [`smart_cursor_lookup_with_queries`] with the client-kept flags read from `PlayerInput` bits
     /// (the fixture's values are encoded first), the chest as `CanDestroyChest` = true and the picks as the fixture's; logs the queries.
@@ -3196,6 +3209,40 @@ mod battery {
                     let position = Vec2::new(px as f32, py as f32);
                     let mut peers = vec![Peer::default(); 1];
                     peers[0] = Peer { active: true, dead: false, ghost: false, x: px, y: py, width: 20, height: 42, ..Peer::default() };
+                    // Part 13 (section c7): netMode 1 peers `peers=x,y,w,h,anim,item;...` (HeldItem = item, its pick is the held pick).
+                    if let Some(spec) = kv.get("peers") {
+                        for spec in spec.split(';') {
+                            let a: Vec<i32> = spec.split(',').map(pi).collect();
+                            let mut r = ItemRecord::new_item();
+                            apply_defaults(&mut r, a[5], &Env).unwrap();
+                            peers.push(Peer {
+                                active: true,
+                                dead: false,
+                                ghost: false,
+                                x: a[0],
+                                y: a[1],
+                                width: a[2],
+                                height: a[3],
+                                held_pick: r.pick,
+                                item_animation: a[4],
+                                center: Vec2::new((a[0] + a[2] / 2) as f32, (a[1] + a[3] / 2) as f32),
+                            });
+                        }
+                    }
+                    let pad = get("pad", "0") == "1";
+                    let idle = get("idle", "1") == "1";
+                    let sc_used = if pad { get("scpad", "1") == "1" } else { get("sc", "1") == "1" };
+                    let cloud: f32 = get("cloud", "0").parse().unwrap();
+                    let net = pi(&get("net", "0"));
+                    // `chest=x,y,yes|no`: the chest's destroyability (yes = no items) for the lookup's chest query.
+                    let chest_state = match kv.get("chest") {
+                        Some(c) => {
+                            let a: Vec<&str> = c.split(',').collect();
+                            (pi(a[0]), pi(a[1]), a[2] == "yes")
+                        }
+                        None => (i32::MIN, i32::MIN, true),
+                    };
+                    STATE_CHEST.with(|c| c.set(chest_state));
                     if get("keep", "0") != "1" {
                         st = SmartCursorState::default();
                     }
@@ -3234,15 +3281,15 @@ mod battery {
                             max_tiles_x: max.0,
                             max_tiles_y: max.1,
                             world_surface: surface,
-                            net_mode: 0,
-                            smart_cursor_is_used: get("sc", "1") == "1",
-                            using_gamepad: false,
-                            gamepad_idle: false,
+                            net_mode: net,
+                            smart_cursor_is_used: sc_used,
+                            using_gamepad: pad,
+                            gamepad_idle: idle,
                             day_time: get("day", "1") == "1",
                             blood_moon: get("blood", "0") == "1",
                             moon_phase: pi(&get("moon", "0")),
                             raining: get("rain", "0") == "1",
-                            cloud_alpha: 0.0,
+                            cloud_alpha: cloud,
                             remix_world: false,
                             hard_mode: get("hard", "0") == "1",
                             time: get("time", "0").parse().unwrap(),
@@ -3251,7 +3298,7 @@ mod battery {
                             wires_tool_mode: pi(&get("wires", "1")),
                             peers: peers.clone(),
                             npcs: Vec::new(),
-                            can_destroy_chest: no_chest,
+                            can_destroy_chest: state_chest,
                             slice_limit: limit,
                         };
                         let mut res = SmartCursorOut { tile_target_x: ttx, tile_target_y: tty, pound_release: inp.pound_release, ..Default::default() };
@@ -3267,15 +3314,21 @@ mod battery {
                                     bits.light_bits |= crate::sim::input::LB_SMART_BLOCKS;
                                 }
                                 bits.requests |= ((pi(&get("wires", "1")) as u32) << crate::sim::input::REQ_TOOL_MODE_SHIFT) & crate::sim::input::REQ_TOOL_MODE_MASK;
-                                if get("sc", "1") == "1" {
+                                if sc_used {
                                     bits.requests |= crate::sim::input::REQ_SMART_CURSOR_IS_USED;
+                                }
+                                if pad {
+                                    bits.requests |= crate::sim::input::REQ_USING_GAMEPAD;
+                                }
+                                if idle {
+                                    bits.controls |= crate::sim::input::IN_GAMEPAD_IDLE;
                                 }
                                 let mut inp_bits = inp.clone();
                                 apply_input_flags(&mut inp_bits, &bits);
                                 smart_cursor_lookup_with_queries(grid.as_ref().unwrap(), &inp_bits, &mut st, &mut res, &mut |q| {
                                     log.borrow_mut().push(q);
                                     match q {
-                                        LookupQuery::Chest(..) => 1,
+                                        LookupQuery::Chest(x, y) => i32::from(state_chest(x, y)),
                                         LookupQuery::PeerPick(k) => inp_bits.peers[k].held_pick,
                                     }
                                 })
@@ -3382,8 +3435,8 @@ mod battery {
     }
 
     fn check_battery_against_vanilla(through: Option<&std::cell::RefCell<Vec<LookupQuery>>>) {
-        let fixture = std::fs::read_to_string(root().join("smart_cursor_fixtures.tsv")).unwrap();
-        let vanilla_path = std::env::var("SMART_CURSOR_VANILLA").map(std::path::PathBuf::from).unwrap_or_else(|_| root().join("smart_cursor_vanilla.txt"));
+        let fixture = std::fs::read_to_string(std::env::var("SMART_CURSOR_FIXTURE").map(std::path::PathBuf::from).unwrap_or_else(|_| root().join("smart_cursor_fixtures.tsv"))).unwrap();
+        let vanilla_path = std::env::var("SMART_CURSOR_VANILLA").map(std::path::PathBuf::from).unwrap_or_else(|_| root().join("smart_cursor_vanilla_g.txt"));
         let vanilla = std::fs::read_to_string(&vanilla_path).unwrap_or_default();
         let limit: u8 = std::env::var("SMART_CURSOR_SLICE").ok().and_then(|v| v.parse().ok()).unwrap_or(IMPLEMENTED_SLICE);
         let mut wall_house = vec![0u8; 367];
