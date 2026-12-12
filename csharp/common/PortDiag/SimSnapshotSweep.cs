@@ -120,6 +120,13 @@ internal static unsafe class SimSnapshotSweep
 		}
 	}
 
+	// Version 45 (plan 70 8d1a3, decision 29): Player.channel against the managed player after the tick.
+	private static unsafe void CheckV45Player(SimHost.NativePlayerSnap g, int slot)
+	{
+		Player p = Main.player[slot];
+		if (g.Channel != (p.channel ? 1 : 0)) Miss("player version 45 channel slot " + slot + " at tick " + SimHost.Tick);
+	}
+
 	// Version 44: a player's hotbar, potion, loadout and hide scalars and owned counts against the managed player after the tick; the
 	// owner-only fields (AnyoneToSpectate, the hotbar counts) against the managed owner, and zero for the other players.
 	private static unsafe void CheckV44Player(SimHost.NativePlayerSnap g, int slot)
@@ -185,6 +192,7 @@ internal static unsafe class SimSnapshotSweep
 			CheckV42Player(got, i);
 			CheckV43Player(got, i);
 			CheckV44Player(got, i);
+			CheckV45Player(got, i);
 		}
 		if (at != count) Miss("player rows " + count + " expected " + at + " at tick " + SimHost.Tick);
 	}

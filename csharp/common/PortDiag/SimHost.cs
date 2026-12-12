@@ -306,6 +306,8 @@ internal static unsafe class SimHost
 		public byte AnyToSpectate;
 		public fixed int HotbarCount[10];
 		public fixed byte HideVisibleAccessory[10];
+		// Version 45 (plan 70 8d1a3, decision 29; Rust PlayerSnap in the same order): Player.channel (1 when set), for every active player.
+		public byte Channel;
 	}
 
 	// Version 44 (decision 27): one row of the owner's item table, as Rust ItemRow (list, slot, the full ItemRecord, the colour).
@@ -400,7 +402,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 44;
+	internal const uint SnapVersion = 45;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -1006,6 +1008,8 @@ internal static unsafe class SimHost
 		r.CurrentLoadoutIndex = p.CurrentLoadoutIndex;
 		r.OwnedCounts[2] = (short)p.ownedProjectileCounts[1098]; r.OwnedCounts[3] = (short)p.ownedProjectileCounts[1123];
 		for (int k = 0; k < 10; k++) r.HideVisibleAccessory[k] = (byte)(p.hideVisibleAccessory[k] ? 1 : 0);
+		// Version 45 (decision 29): Player.channel, the hover gate's input.
+		r.Channel = (byte)(p.channel ? 1 : 0);
 		bool owner = ItemOwnerSlot() == i;
 		r.AnyToSpectate = (byte)(owner && p.AnyoneToSpectate() ? 1 : 0);
 		for (int k = 0; k < 10; k++) r.HotbarCount[k] = owner ? HotbarCountOf(p, p.inventory, k) : 0;
