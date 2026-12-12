@@ -2231,3 +2231,31 @@ C. For item 7 (`buffAlpha`): the client keeps it (as decision 17), or a snapshot
   section in `tools/ui-inworld-check.py`, and the unit tests in `rust/crates/trs_ui/tests/inworld.rs`.
 - 8c2b (hotbar, settings button, control hints, DrawInfoAccs, DrawBuilderAccToggles) is NOT started.
 
+### Gates (final tree: HEAD `14a7d2b` plus this section; no code changed in 8c2a, so the gates reproduce the 8c1 baseline)
+
+Logs: `reports/tmp-8/s8c2a-*`. Verbatim lines:
+
+- cargo tests (`TRS_REQUIRE_GPU=1 ... cargo test --release -q --no-fail-fast --workspace`, log `reports/tmp-8/s8c2a-cargo-test.log`):
+  44 `test result` lines, all `ok`, sum 2126 passed, 0 failed; exit 0. The `trs_ui` inworld test (`cargo test -p trs_ui --test inworld`): `test result: ok. 16 passed; 0 failed`.
+- `cargo build --release -p terraria_rs`: `Finished release profile [optimized]`.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`.
+  `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- Oracle server (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base ... 600`, log `reports/run-server-572440.log`):
+  `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=284/284 world=75/75 trailRow=13/13 trailPoint=13/13 player=1479/1479 version=40`;
+  `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0`.
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh s8c2a`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh s8c2a`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'FRAME': 0, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Player drawset (`player_drawset_check`, outputs `reports/tmp-8/s8c2a-drawset-a.json` and `-b.json`):
+  `states=1388 pass=1388 fail=0` (7e8s4a pair) and `states=1652 pass=1652 fail=0` (7g3j5a pair); `snapshot round trip: 1388/1388` and `1652/1652`.
+- BG draw (`reports/tmp-7c/bin/bg-draw-check.sh p21`): `draw PASS 360 / 360 in scope`; port (`bg_sweep_check --port reports/tmp-7c/probe-bg/port-draw-p21.json`): `port states 600 PASS 600 FAIL 0`.
+- Flag-off world snapshot: `reports/tmp-8/s8c2a-ws.png` `cmp` equal to `reports/tmp-7c/ws/base.png`.
+- 8a regression (`tools/ui-inworld-run.sh s8c2a-<state> <state>`, new folders `reports/tmp-8/ui-<state>-s8c2a-<state>`): `rec.jsonl` and `rec.jsonl.batch` `cmp` EQUAL to `reports/tmp-8/ui-<state>-r2` for hud, chat, npcchat, inventory, chest, crafting. The hud record has no bar calls, so it did not change. The old r2 logs are untouched.
+
+Commits (local, not pushed): `14a7d2b` (the blocked status section). This gate section is a second local commit.
+
+### Handoff (to the user; 8c2a NOT finished, 8c2b NOT started)
+
+- 8c2a is BLOCKED on the decisions A to C above. No resource draw, breath bubble or buff icon was ported; no probe case was added.
+- The first thing to answer: the snapshot bump (v41) for `statLifeMax`, `ghost`, the buff slots, `breath`/`breathMax`/`lavaTime`/`lavaMax`/`lavaWet`, and the honey/vampire/mount checks. Until then the resource layer (26) and the breath and buffs stay hooks.
+- Golf (`DrawInterface_Resources_GolfPower`, layer 9's marks) remains a hook owned by 8c2.
+- 8c2b (hotbar, settings button, control hints, DrawInfoAccs, DrawBuilderAccToggles) is not started.
