@@ -248,6 +248,8 @@ internal static unsafe class SimHost
 		public fixed byte HairColorRaw[4];
 		// Version 37 (plan 69 L2 item 4): the owner's selected item's scale (445's held-item draw, Main.cs 34868).
 		public float HeldItemScale;
+		// Version 39 (plan 70 8c1 part 3): Player.MinionAttackTargetNPC of this row's player.
+		public int MinionAttackTargetNpc;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -274,6 +276,12 @@ internal static unsafe class SimHost
 		// Snapshot version 38 (plan 69 L4 part 4): NPC.ShieldStrengthTowerSolar/Vortex/Nebula/Stardust as the server holds them
 		// (MessageBuffer.cs 3630 sends them as uint16).
 		public ushort ShieldStrengthTowerSolar, ShieldStrengthTowerVortex, ShieldStrengthTowerNebula, ShieldStrengthTowerStardust;
+		// Snapshot version 39 (plan 70 8c1 part 3): the smart cursor outputs of the local player's lookup, as Main holds them
+		// after the tick's update; the locked direction is SmartCursorHelper.LockedDesiredDirection (Point?) as set, else 0.
+		public byte SmartCursorShowing;
+		public int SmartCursorX, SmartCursorY;
+		public byte LockedDirectionSet;
+		public sbyte LockedDirectionX, LockedDirectionY;
 	}
 
 	// Snapshot version 4 (plan 69, 7c part 3): the trail side table. A row per NPC of the types in NpcTrailReaders.Types; its
@@ -316,7 +324,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 38;
+	internal const uint SnapVersion = 39;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -439,6 +447,17 @@ internal static unsafe class SimHost
 		Array.Clear(_framePreRan, 0, _framePreRan.Length);
 	}
 
+	// Version 39: SmartCursorHelper.LockedDesiredDirection (a Point?) as the snapshot carries it: the set flag and the X and Y
+	// offsets as sbyte (the continuity path sets offsets of -1, 0 or 1; any other value would not fit and is an error here).
+	internal static void SmartCursorDirectionOf(out byte set, out sbyte x, out sbyte y)
+	{
+		Microsoft.Xna.Framework.Point? d = Terraria.GameContent.SmartCursorHelper.LockedDesiredDirection;
+		if (!d.HasValue) { set = 0; x = 0; y = 0; return; }
+		if (d.Value.X < sbyte.MinValue || d.Value.X > sbyte.MaxValue || d.Value.Y < sbyte.MinValue || d.Value.Y > sbyte.MaxValue)
+			throw new InvalidOperationException("LockedDesiredDirection " + d.Value + " does not fit the version 39 snapshot");
+		set = 1; x = (sbyte)d.Value.X; y = (sbyte)d.Value.Y;
+	}
+
 	private static void PublishSnapshot()
 	{
 		var world = new NativeWorldSnap
@@ -460,7 +479,12 @@ internal static unsafe class SimHost
 			ShieldStrengthTowerVortex = (ushort)NPC.ShieldStrengthTowerVortex,
 			ShieldStrengthTowerNebula = (ushort)NPC.ShieldStrengthTowerNebula,
 			ShieldStrengthTowerStardust = (ushort)NPC.ShieldStrengthTowerStardust,
+			// Version 39 (plan 70 8c1 part 3): the smart cursor outputs (see SmartCursorOf).
+			SmartCursorShowing = (byte)(Main.SmartCursorShowing ? 1 : 0),
+			SmartCursorX = Main.SmartCursorX,
+			SmartCursorY = Main.SmartCursorY,
 		};
+		SmartCursorDirectionOf(out world.LockedDirectionSet, out world.LockedDirectionX, out world.LockedDirectionY);
 		trs_sim_snapshot_world(&world);
 		int n = 0;
 		for (int i = 0; i < 255; i++) if (Main.player[i].active) Add(ref n, PlayerRow(i));
@@ -597,6 +621,7 @@ internal static unsafe class SimHost
 			NameId = ProjTrailReaders.NameId(p.name),
 			MiscCounter = p.miscCounter,
 			HeldItemScale = p.inventory[p.selectedItem].scale,
+			MinionAttackTargetNpc = p.MinionAttackTargetNPC,
 		};
 		Vector2 arm = p.GetArmPosition();
 		r.ArmX = arm.X; r.ArmY = arm.Y;

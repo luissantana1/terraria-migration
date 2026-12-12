@@ -1210,3 +1210,24 @@ flag-off world_snapshot (The_Dope_Base, 2145,274 960x540 1 12:00): cmp: identica
   ported: then its test compares the full section. To add a probe-checked layer: `UI_STATE=<name>` case in `DrawRecordProbe.cs`, two runs of
   `tools/ui-inworld-run.sh <letter> <state>` (env for variants), `tools/ui-inworld-check.py <rec> <mark...>` for its section (the golf marks
   `DrawInterface_Resources_GolfPower` and `DrawInterface_GolfBallIndicator` own layer 9's draws). 8c2 (bars and HUD) is a separate stop after 8b3b.
+
+## 8c1 part 3 (2026-12-11): snapshot v39 and the smart cursor (in progress)
+
+### Step B: snapshot v39 (done)
+
+- Bump 38 to 39, approved by the user 2026-12-11, for ONLY: `PlayerSnap::minion_attack_target_npc` (i32, per player row; the
+  local row is layer 1_2's input) and the `WorldSnap` smart cursor outputs `smart_cursor_showing` (u8), `smart_cursor_x`/`_y`
+  (i32 tile), `locked_direction_set` (u8) and `locked_direction_x`/`_y` (i8). The locked direction is `SmartCursorHelper.LockedDesiredDirection`
+  (a `Point?`): a set flag and the two offsets, which the continuity path sets to -1, 0 or 1 (the host throws if a value does not
+  fit). Sizes: `WorldSnap` +12 bytes, `PlayerSnap` +4 bytes.
+- Sources: the host (`csharp/common/PortDiag/SimHost.cs`, `PlayerSnapOf` and `PublishSnapshot`) packs them from the vanilla state
+  the server holds. `Player.MinionAttackTargetNPC` is vanilla's `Player` field. The smart cursor values are what vanilla's
+  `SmartCursorHelper.SmartCursorLookup` leaves in `Main`, run by the host through the sim's service call `SVC_SMART_CURSOR`
+  (`rust/crates/terraria_rs/src/player/u1_body_a.rs`, step 53 to 54). So the bump is exact now; the Rust lookup port (step C2 below)
+  replaces the service later.
+- Sweep: `csharp/common/PortDiag/SimSnapshotSweep.cs` checks the four smart cursor world fields; the player rows are compared byte for byte.
+- Checks: `cargo build --release -p terraria_rs` (ok); `tools/build-server.sh` (csc errors=0, log `reports/build-server-v39.log`);
+  `cargo test --release -p terraria_rs snapshot`: 14 passed; oracle run `reports/tmp-8/v39/run-a.txt` (600 ticks) with
+  `reports/run-server-389641.log`:
+  - `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=196/196 world=75/75 trailRow=13/13 trailPoint=13/13 player=1434/1434 version=39`
+  - `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0`

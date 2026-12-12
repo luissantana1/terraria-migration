@@ -43,6 +43,12 @@ internal static unsafe class SimSnapshotSweep
 		if (BitConverter.DoubleToInt64Bits(world.TimeForVisualEffects) != BitConverter.DoubleToInt64Bits(Main.timeForVisualEffects) || BitConverter.SingleToInt32Bits(world.GlobalTimeWrappedHourly) != BitConverter.SingleToInt32Bits(Main.GlobalTimeWrappedHourly)) Miss("visual clocks at tick " + SimHost.Tick);
 		// Version 32: Main.mouseTextColor after the tick's update.
 		if (world.MouseTextColor != Main.mouseTextColor) Miss("mouseTextColor at tick " + SimHost.Tick);
+		// Version 39: the smart cursor outputs and the locked direction, as the managed values are after the tick's update.
+		{
+			SimHost.SmartCursorDirectionOf(out byte dirSet, out sbyte dirX, out sbyte dirY);
+			if (world.SmartCursorShowing != (Main.SmartCursorShowing ? 1 : 0) || world.SmartCursorX != Main.SmartCursorX || world.SmartCursorY != Main.SmartCursorY
+				|| world.LockedDirectionSet != dirSet || world.LockedDirectionX != dirX || world.LockedDirectionY != dirY) Miss("smart cursor at tick " + SimHost.Tick);
+		}
 		// Version 7: the event flags and the cloud values (bit for bit).
 		if (world.EventFlags != SimHost.EventFlags() || BitConverter.SingleToInt32Bits(world.CloudBGActive) != BitConverter.SingleToInt32Bits(Main.cloudBGActive) || BitConverter.SingleToInt32Bits(world.CloudAlpha) != BitConverter.SingleToInt32Bits(Main.cloudAlpha)) Miss("event flags or clouds at tick " + SimHost.Tick);
 		// Version 12: the day rate (Main.dayRate).
