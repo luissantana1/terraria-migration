@@ -1211,7 +1211,7 @@ flag-off world_snapshot (The_Dope_Base, 2145,274 960x540 1 12:00): cmp: identica
   `tools/ui-inworld-run.sh <letter> <state>` (env for variants), `tools/ui-inworld-check.py <rec> <mark...>` for its section (the golf marks
   `DrawInterface_Resources_GolfPower` and `DrawInterface_GolfBallIndicator` own layer 9's draws). 8c2 (bars and HUD) is a separate stop after 8b3b.
 
-## 8c1 part 3 (2026-12-11): snapshot v39 and the smart cursor (in progress)
+## 8c1 part 3 (2026-12-11): snapshot v39, layers 1_2 and 2, the smart cursor lookup not ported
 
 ### Step B: snapshot v39 (done)
 
@@ -1231,3 +1231,118 @@ flag-off world_snapshot (The_Dope_Base, 2145,274 960x540 1 12:00): cmp: identica
   `reports/run-server-389641.log`:
   - `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=196/196 world=75/75 trailRow=13/13 trailPoint=13/13 player=1434/1434 version=39`
   - `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0`
+
+### Step C: layers 1_2 and 2 (done for the draws; the lookup is NOT ported)
+
+- **Layer 1_2 Entity Markers** (`entity_markers` in `trs_ui::inworld`): one `Extra[199]` marker (frame `(int)(GlobalTimeWrappedHourly * 10) % 4`
+  of the 1 x 4 strip, 0.7 white, alpha halved) on the NPC that is the local player's `MinionAttackTargetNPC`, when on screen, when the
+  player is alive and holds a summon. The inputs are data: `held_summon` (`HeldItem.summon`), the NPC rows, the minion target and the clock.
+- **Layer 2 Smart Cursor Targets** (`smart_cursor_targets`): the eight squares and the arrow of `DrawSmartCursor`. The inputs are the v39
+  fields (`showing`, `x`, `y`, `locked`) and two client-side reads passed in: the lighting colour (`Lighting.GetColor`) and the locked tile's
+  `active()` and `PlaceThing_IsReplaceableBlock` (the same gap as layer 14: the client's lighting and tile rules are not in the UI draw yet).
+- **Probe:** `csharp/spike/headless/DrawRecordProbe.cs`, `UI_STATE=smartcursor`: a Slime Staff (1309) in slot 0, NPC 7 (Blue Slime, 24 x 18,
+  centre (6072, 4489)) as `MinionAttackTargetNPC`, the cursor on tile (376, 281), `LockedDesiredDirection` (0, -1) through the private field of
+  `SmartCursorHelper` (reflection; the lookup is not run), `Lighting.Initialize()` (the no-lights stub). The lighting reads black
+  (0, 0, 0, 255) in this stub, so **the RGB of layer 2's draws is 0 in this fixture** (the alpha, rectangles, sizes, order and the arrow are
+  compared). Two runs with the final code: `reports/tmp-8/ui-smartcursor-e` and `-f` (record and batch sidecar cmp equal). Earlier letters
+  `a`-`d` are superseded (a and b threw inside `Lighting.GetColor`: no lighting engine in the headless probe; c and d were the black-lighting
+  runs).
+- **Test:** `rust/crates/trs_ui/tests/inworld.rs`, `smart_cursor_and_entity_markers_equal_vanilla_per_call` (14 lines against
+  `tests/data/inworld_smartcursor_vanilla.txt`, made by `tools/ui-inworld-check.py` from run `e`): passes. Mutation: the dim factor 0.6 to 0.5
+  fails at line 6; restored byte for byte. `smart_cursor_and_markers_draw_nothing_when_hidden_dead_or_not_summoning`: passes.
+- Vanilla facts read from the record: the `MagicPixel` texture is 1 x 1000 in vanilla (the source rectangle is 1 x 1); the arrow's frame is
+  `num2` of 8 (18 px each, `num2` the index of the locked direction in `Main.SmartCursorDirectionLocks`).
+
+**What is NOT done in step C: the smart cursor lookup port (`SmartCursorHelper.SmartCursorLookup`).** Measured on 2026-12-11: `SmartCursorHelper.cs`
+is 2,950 lines: the entry `SmartCursorLookup` (lines 61-167, about 107 lines), `SmartCursorUsageInfo` (14-30), 32 `Step_*` functions (from
+`Step_StaffOfRegrowth` at 224 to `Step_LawnMower` at 2905, with `Step_Pickaxe_MineSolids` at 2360 the largest), the continuity helpers
+(`AllowedForContinuity`, `IsPlatform`, `TileTargetDesired`) and the paint lookup. The port needs the world tile reads (the sim has the world),
+the held item and inventory (the sim has them), the mouse in world coordinates and `reachable*` bounds (the player's input, in the sim), and
+the placement rules of `LocalPlayer` (`PlaceThing_*`, in the player module, unit 21/22). It is far more than a slice. The host still runs
+vanilla's lookup through the service `SVC_SMART_CURSOR`, so the v39 values are exact now. **Battery size: 0 (not run).** Proposed sub-slices,
+each committed with a battery of fixture states (mouse positions, held pick, axe, hammer, block, weapon, tile layouts and smart cursor modes),
+compared against vanilla's values through the probe:
+  - C-L1: the entry and usage info (`SmartCursorLookup` 61-167, the reachable bounds, `_targets` bookkeeping) with the steps that return nothing;
+  - C-L2: the pickaxe and axe steps (`Step_Pickaxe_MineShinies`, `Step_Pickaxe_MineSolids`, `Step_Axe`, `Step_Hammers`);
+  - C-L3: the placement steps (blocks, walls, platforms, torches, lawn mower, actuators, wires, the wrenches);
+  - C-L4: the plant, paint and item-use steps (grass seeds, moss, pots, planters, alchemy, paint scraper, paint brush and roller, buckets,
+    minecart tracks, boulders, pumpkin seeds, acorns, gem corns, Pigronata, staff of regrowth);
+  - C-L5: the forced targets and the continuity (`Step_ForceCursorToAnyMinableThing`, `AllowedForContinuity`, `_lockedContinuityCoords`).
+  Until C-L1 to C-L5 are done, the sim keeps the service call; the v39 fields are filled from the host.
+
+### Step D: layers 14 and 20 (BLOCKED; no port, the rule for missing fields applies)
+
+Read 2026-12-11 against the v39 snapshot (`EntitySnap` NPC rows, `PlayerSnap`, `WorldSnap`):
+
+- **Layer 14 Entity Health Bars** (`DrawInterface_14_EntityHealthBars`, Main.cs 46806-47130) reads, per NPC: `ShowLife`, `nameOver`,
+  `netOffset`, `realLife`, `shimmerTransparency`, `GivenOrTypeName` (the name), `nextDialogue.ShowIndicator`, and `Lighting.Brightness` (the
+  client's lighting), and `Collision.CanHit` (world collision). Present: `life`, `lifeMax`, `type`, `active`, `position`, `width`, `height`,
+  `Center`, `gfxOffY`, `ai[0]`, `dontTakeDamageFromHostiles`. `destroyerHB` is the client's (decision 17). **Missing, named:** `ShowLife`, `nameOver`,
+  `netOffset`, `realLife`, the NPC's `shimmerTransparency` (the snapshot has it for players only), the NPC name, `nextDialogue.ShowIndicator`,
+  `Lighting.Brightness` at the NPC's tile, `Collision.CanHit`. Adding them is a snapshot bump: NOT approved, STOP for the user.
+- **Layer 20 MP Player Names** (`NewMultiplayerClosePlayersOverlay`, 212 lines) reads the netMode (client connection state, not in the
+  snapshot), `Player.team` (not in `PlayerSnap`), the player's name string (`PlayerSnap` has only `name_id`), the team colour table, the
+  `teamNamePlateDistance` setting and the head draw (8g). **Missing, named:** `team`, the name text, netMode 1 in the probe (the probe runs
+  single player, where the layer returns at once). Not approved for a bump: STOP for the user.
+
+### Gates (final tree: HEAD `75c5e4b` plus this section; the code of the layers is in `75c5e4b`, the bump in `081e7fc`)
+
+```
+cargo test --release -q --no-fail-fast --workspace (TRS_REQUIRE_GPU=1, TRS_SHADER_ASM=~/.cache/xnb-shaders/work-7g1b/PixelShader.asm, TRS_TILE_ASM=~/.cache/xnb-shaders/work-7g1b/TileShader.asm, TRS_LANG_PROBE=<abs>/reports/tmp-8/s10-lang-k/lang-out, TRS_LANG_DATA=~/.local/share/terraria-rs/lang/en-US): exit=0; test result lines: 44; passed: 2114 failed: 0 ignored: 0
+[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=196/196 world=75/75 trailRow=13/13 trailPoint=13/13 player=1434/1434 version=39
+[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0   (log reports/run-server-397813.log)
+NPC (V1=g6n1 V2=g6n2 check.sh 8c1c): types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}
+projectile (V1=h15 V2=h16 proj-check.sh 8c1c): types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}
+player 7e8s4a: states=1388 pass=1388 fail=0 / body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3 / head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0; "status": "FAIL" count 0
+player 7g3j5a: states=1652 pass=1652 fail=0 / body states=1652 pass=1611 fail=0 not_comparable=36 no_record=5 / head states=1652 pass=1652 fail=0 not_comparable=0 no_record=0; "status": "FAIL" count 0
+BG draw (bg-draw-check.sh p21): draw PASS 360 / 360 in scope
+BG port (bg_sweep_check ... --port reports/tmp-7c/probe-bg/port-draw-p21.json): port states 600 PASS 600 FAIL 0
+flag-off world_snapshot (The_Dope_Base, 2145,274 960x540 1 12:00): cmp: identical to reports/tmp-8/8c1c/ws-flagoff.png and reports/tmp-7c/ws/base.png
+```
+Logs: `reports/tmp-8/8c1c/` (cargo-test.log, sweep, bg-draw.txt, bg-port.txt, player-*.json, ws-flagoff.png). Not committed (`reports/` is gitignored).
+
+### 8c1 status (final, 2026-12-11)
+
+| layer (vanilla name) | verdict | check | note |
+|---|---|---|---|
+| 0 Interface Logic 1 | PARTLY | by reading, unit test | no draw |
+| 1_2 Entity Markers | **DONE** (draw) | 1 draw per call, equal to vanilla (`UI_STATE=smartcursor`, e=f) | the minion target and the summon are inputs; the client reads them from the v39 snapshot once the UI is wired |
+| 2 Smart Cursor Targets | **PARTLY** | 14 lines per call equal; RGB black in the fixture (no-lights stub) | the lighting colour and the locked tile are client inputs; the lookup is not ported (see step C) |
+| 3 Laser Ruler | DONE | 4680 draws, per call (8c1 part 1) | |
+| 4 Ruler | DONE | 16 draws, per call (8c1 part 1) | |
+| 5 Gamepad Lock On | BLOCKED | | `LockOnHelper` (538 lines): gamepad, step 9 |
+| 6 Tile Grid Option | DONE | 1 draw, per call | the fade is a client value (decision 18) |
+| 7 Town NPC House Banners | BLOCKED | | town manager occupants, invasion-free world state not in the snapshot |
+| 8 Hide UI Toggle | PARTLY | unit test | no draw; F11 is step 9 (decision 19, unconfirmed) |
+| 9 Wire Selection | DONE | 6 runs, 76 lines, per call (part 2) | |
+| 10 Capture Manager Check | LEFT OUT | | decision 16: not ported in 1.0; the record stays |
+| 11 Ingame Options | BLOCKED | | the settings screen (8g) |
+| 12 Fancy UI | PARTLY | window per call; bars, mouse over and cursor are hooks (8c2, 8e1) | decision 22 |
+| 13 Achievement Complete Popups | BLOCKED | | achievement data (15b, decision 11) |
+| 14 Entity Health Bars | BLOCKED | | missing fields named in step D; `destroyerHB` is client-kept (decision 17) |
+| 15 Invasion Progress Bars | BLOCKED | | invasion state (`invasionProgress*`, `invasionSize`) and `BigBossProgressBar` (8g9b), not in the snapshot |
+| 16 Map / Minimap | out (8f1) | | decision 20, unconfirmed |
+| 17 Diagnose Net | NOT STARTED | | developer screen (decision 1) |
+| 19 Sign Tile Bubble | DONE (draw) | 1 draw, per call | the sign state is an input (8e3) |
+| 20 MP Player Names | BLOCKED | | missing fields named in step D |
+
+Still blocked and why: banners 7 (town manager and home state), invasion 15 (invasion state and boss bar), achievements 13 (15b data),
+gamepad 5 (step 9, `LockOnHelper`), capture 10 (left out by decision 16), 11 (settings screen, 8g), 17 (developer screen), 14 and 20 (missing
+snapshot fields, named above; a bump needs the user). The smart cursor lookup is not ported (step C), so layer 2's values are the host's
+vanilla values through the v39 fields.
+
+### Commits (local, not pushed)
+
+- `abe5244` Plan 70: decisions 16, 17, 18, 21 (2026-12-11) and 19, 20 as unconfirmed; 8c1 status text (part A).
+- `081e7fc` Plan 70 8c1 part 3: snapshot v39 (part B).
+- `75c5e4b` Plan 70 8c1 part 3: layers 1_2 and 2 with the smartcursor probe state (part C, draws only).
+- the commit of this section (part E).
+
+### Handoff (to 8c2)
+
+- Step 8c2 is NOT started, as the brief said. The next 8c1 work, in order: the smart cursor lookup sub-slices C-L1 to C-L5 (above, with the
+  battery per sub-slice), then layers 14 and 20 when the user approves the missing snapshot fields (a bump), then the 8c1 layers 7, 13 and 15
+  with their inputs.
+- `trs_ui::inworld` holds layers 0, 1_2, 2, 3, 4, 6, 8, 9, 12 (window), 19. `tests/inworld.rs` is the pattern; the probe state `smartcursor`
+  is the pattern for a fixture that sets vanilla's values through public fields and reflection.
+- Snapshot version is 39 (`SNAP_VERSION`, `SimHost.SnapVersion`). The next bump needs the user's OK.
