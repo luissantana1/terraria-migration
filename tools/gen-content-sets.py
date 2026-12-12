@@ -30,7 +30,7 @@ FAMILIES = [
     ("ammo", "ID/AmmoID.cs", ["AmmoID", "Sets"], "AmmoID"),
 ]
 # Main.cs type tables set by `name[N] = true;` lines (read in Main.Initialize).
-MAIN_TABLES = ["tileRope", "tileBouncy"]
+MAIN_TABLES = ["tileRope", "tileBouncy", "tileCut", "tileTable", "tileFrameImportant", "tileAxe", "tileHammer", "tileSolid", "tileSolidTop", "tileNoAttach"]
 
 
 def snake(name):
@@ -188,10 +188,38 @@ def read_launcher_matches():
 
 
 def read_main_tables():
-    lines = open(os.path.join(PRISTINE, "Main.cs"), encoding="utf-8").read().split("\n")
+    """The `Main.tile*` type tables, replayed in file order over Main.cs's initialisation (before line 11000): `name[N] = true|false;`,
+    the same inside a `for (int v = A; v <= B; v++)` loop (direct body lines only) and `AddEchoFurnitureTile(N);` (tileFrameImportant).
+    A form this does not read shows up in the start-up sweep (CONTENT_SETS_SWEEP=1: `Main.tileX[id] managed .. native ..`)."""
+    lines = open(os.path.join(PRISTINE, "Main.cs"), encoding="utf-8").read().split("\n")[:11000]
+    state = {name: {} for name in MAIN_TABLES}
+    loop = None  # (indent, var, ids)
+    assign = re.compile(r"^(\t+)(\w+)\[(\w+)\] = (true|false);$")
+    for l in lines:
+        if loop and l == "\t" * loop[0] + "}":
+            loop = None
+            continue
+        m = re.match(r"^(\t+)for \((?:ushort|int) (\w+) = (\d+); \2 (<|<=) (\d+); \2\+\+\)$", l)
+        if m:
+            hi = int(m.group(5)) + (1 if m.group(4) == "<=" else 0)
+            loop = (len(m.group(1)), m.group(2), range(int(m.group(3)), hi))
+            continue
+        m = re.match(r"^\t+AddEchoFurnitureTile\((\d+)\);$", l)
+        if m:
+            state["tileFrameImportant"][int(m.group(1))] = 1
+            continue
+        m = assign.match(l)
+        if not m or m.group(2) not in state:
+            continue
+        indent, name, idx, val = len(m.group(1)), m.group(2), m.group(3), 1 if m.group(4) == "true" else 0
+        if loop and indent == loop[0] + 1 and idx == loop[1]:
+            for k in loop[2]:
+                state[name][k] = val
+        elif idx.isdigit() and indent == 2:
+            state[name][int(idx)] = val
     out = {}
     for name in MAIN_TABLES:
-        ids = sorted({int(m.group(1)) for l in lines for m in [re.match(r"^\t\t" + name + r"\[(\d+)\] = true;$", l)] if m})
+        ids = sorted(k for k, v in state[name].items() if v)
         if not ids:
             sys.exit("gen-content-sets: no " + name + " lines in Main.cs")
         out[name] = ("bool", 0, [(k, 1) for k in ids], "Main." + name)

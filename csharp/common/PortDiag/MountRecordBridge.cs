@@ -73,6 +73,7 @@ internal static unsafe partial class MountRecordBridge
 		if (ok && !_swept && Environment.GetEnvironmentVariable("MOUNT_DATA_SWEEP") == "1") { _swept = true; SweepData(); }
 		if (ok && !_minecartSwept && Environment.GetEnvironmentVariable("MINECART_SWEEP") == "1") { _minecartSwept = true; MinecartSweep.Pending = true; }
 		if (ok && !_contentSetsSwept && Environment.GetEnvironmentVariable("CONTENT_SETS_SWEEP") == "1") { _contentSetsSwept = true; ContentSetsSweep.Run(); }
+		if (ok) SmartCursorBattery.RunIfRequested(); // plan 70 8c1 part 7: SMART_CURSOR_BATTERY=<fixture>, exits when done
 		return ok;
 	}
 
