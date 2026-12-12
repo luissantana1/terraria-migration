@@ -7,6 +7,9 @@
 //! `SetZoom_World`): the caller passes that value. Textures are named assets (`Assets`), as vanilla's `TextureAssets.Extra[n]`.
 
 use trs_render::ui::{UiBatch, UiError, Dst};
+use trs_render::ui::Affine2;
+use trs_render::{Blend, SpriteSampler};
+use crate::textdraw::{draw_string, draw_with_shadow, measure, FontId, TextFonts, TextInput};
 
 use crate::draw::{color_mul, Assets, Tex};
 
@@ -1418,4 +1421,206 @@ pub fn entity_health_bars(batch: &mut UiBatch, assets: &Assets, s: &Screen, p: &
     }
     // The player bars (Main.cs 47109) are a named hook: the other players' `netOffset` and `ghost` are not in the snapshot.
     Ok(dhb)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Layer 20: MP player names (plan 70, 8c1 part 4). `Main.DrawInterface_20_MultiplayerPlayerNames` ->
+// `NewMultiplayerClosePlayersOverlay.Draw` (pristine GameContent/UI/NewMultiplayerClosePlayersOverlay.cs). The head of an
+// off-screen player (`Main.MapPlayerRenderer.DrawPlayerHead` and the scrying orb, 8g) is a named hook, NOT drawn here.
+// The player fields `spectating`, `ghost`, `chatOverhead.timeLeft`, `emoteTime` and `netOffset` are NOT in the v40 snapshot
+// (named gaps in plan 70, 8c1 part 4): the port takes them as inputs.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// One player as layer 20 reads it. `name` is `Player.name` in UTF-16 units.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MpPlayer {
+    pub active: bool,
+    pub dead: bool,
+    /// NOT in the v40 snapshot (named gap).
+    pub ghost: bool,
+    /// NOT in the v40 snapshot (named gap).
+    pub spectating: i32,
+    pub team: i32,
+    pub name: Vec<u16>,
+    pub position: [f32; 2],
+    pub width: i32,
+    pub height: i32,
+    pub gfx_off_y: f32,
+    /// NOT in the v40 snapshot (named gap).
+    pub net_offset: [f32; 2],
+    /// `chatOverhead.timeLeft` and `emoteTime`: NOT in the v40 snapshot (named gaps).
+    pub chat_time_left: i32,
+    pub emote_time: i32,
+    pub stat_life: i32,
+    pub stat_life_max2: i32,
+}
+
+/// The values layer 20 reads besides the players: `netMode` (the client's connection state: 0 is single player, and the
+/// layer draws nothing then), `Main.teamNamePlateDistance` (a client setting), `Main.mouseTextColor` (the snapshot's
+/// `MouseTextColor`), the team colour table (client), `Main.myPlayer`, `Main.UIScale` and `Main.ScreenSize`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NamesWorld {
+    pub net_mode: i32,
+    pub plate_distance: i32,
+    pub mouse_text_color: u8,
+    pub team_colors: [[u8; 3]; 6],
+    pub my: usize,
+    pub ui_scale: f32,
+    pub screen_size: [f32; 2],
+}
+
+/// `NewMultiplayerClosePlayersOverlay.GetDistance` (the plate position, the off-screen flag and the name's measure). `pos`
+/// is the plate's position on screen (`Main.GetChatDrawPosition` is the anchor; `ToScreenPosition` subtracts the camera).
+fn names_get_distance(fonts: &TextFonts, s: &Screen, w: &NamesWorld, p: &MpPlayer) -> ([f32; 2], bool, [f32; 2]) {
+    let measurement = measure(fonts, FontId::MouseText, &p.name);
+    // Main.GetChatDrawPosition: (gravDir == 1 ? Top : Bottom) + netOffset + (0, gfxOffY), to screen, plus (0, -2).
+    let (hx, hy) = (p.position[0] + (p.width / 2) as f32, p.position[1]);
+    let base = if s.grav_dir == 1.0 { [hx, hy] } else { [hx, p.position[1] + p.height as f32] };
+    let mut pos = [base[0] + p.net_offset[0] - s.position[0], base[1] + p.net_offset[1] + p.gfx_off_y - s.position[1] - 2.0];
+    pos[1] -= measurement[1] / 2.0;
+    if p.chat_time_left > 0 || p.emote_time > 0 {
+        pos[1] -= measurement[1];
+    }
+    let vector = [w.screen_size[0] / w.ui_scale, w.screen_size[1] / w.ui_scale];
+    let vector2 = [vector[0] / 2.0, vector[1] / 2.0];
+    let vector3 = [(vector[0] / 2.0 - 80.0).max(100.0), (vector[1] / 2.0 - 50.0).max(100.0)];
+    let vector4 = [pos[0] - vector2[0], pos[1] - vector2[1]];
+    let num = ((vector4[0] / vector3[0]).powi(2) + (vector4[1] / vector3[1]).powi(2)).sqrt();
+    let off = num > 1.0;
+    if off {
+        pos = [vector2[0] + vector4[0] / num, vector2[1] + vector4[1] / num];
+    }
+    pos = [pos[0] - measurement[0] / 2.0, pos[1] - measurement[1] / 2.0];
+    (pos, off, measurement)
+}
+
+/// The text of the plates: four black copies at +-2 px, then the colour (`DrawPlayerName_WhenPlayerIsOnScreen`).
+fn names_on_screen(batch: &mut UiBatch, fonts: &TextFonts, name: &[u16], pos: [f32; 2], color: [u8; 4]) -> Result<(), UiError> {
+    let black = [0, 0, 0, 255];
+    let p = [pos[0].floor(), pos[1].floor()];
+    draw_string(batch, fonts, FontId::MouseText, name, [p[0] - 2.0, p[1]], black, [0.0, 0.0], [1.0, 1.0])?;
+    draw_string(batch, fonts, FontId::MouseText, name, [p[0] + 2.0, p[1]], black, [0.0, 0.0], [1.0, 1.0])?;
+    draw_string(batch, fonts, FontId::MouseText, name, [p[0], p[1] - 2.0], black, [0.0, 0.0], [1.0, 1.0])?;
+    draw_string(batch, fonts, FontId::MouseText, name, [p[0], p[1] + 2.0], black, [0.0, 0.0], [1.0, 1.0])?;
+    draw_string(batch, fonts, FontId::MouseText, name, p, color, [0.0, 0.0], [1.0, 1.0])
+}
+
+/// `DrawPlayerDistance`: the distance text at 0.85, four black copies then the colour.
+fn names_distance(batch: &mut UiBatch, fonts: &TextFonts, text: &[u16], pos: [f32; 2], color: [u8; 4]) -> Result<(), UiError> {
+    let black = [0, 0, 0, 255];
+    let scale = [0.85f32, 0.85];
+    draw_string(batch, fonts, FontId::MouseText, text, [pos[0] - 2.0, pos[1]], black, [0.0, 0.0], scale)?;
+    draw_string(batch, fonts, FontId::MouseText, text, [pos[0] + 2.0, pos[1]], black, [0.0, 0.0], scale)?;
+    draw_string(batch, fonts, FontId::MouseText, text, [pos[0], pos[1] - 2.0], black, [0.0, 0.0], scale)?;
+    draw_string(batch, fonts, FontId::MouseText, text, [pos[0], pos[1] + 2.0], black, [0.0, 0.0], scale)?;
+    draw_string(batch, fonts, FontId::MouseText, text, pos, color, [0.0, 0.0], scale)
+}
+
+/// `Main.DrawInterface_20_MultiplayerPlayerNames`: the overlay of the other players of the local player's team, in the batches
+/// vanilla opens (the `End` of the caller's batch, then `Deferred` for the names and the distances, `Deferred` again for the
+/// life bars, and `Immediate` left open for the heads). `distance_text(n)` is `Language.GetTextValue("GameUI.PlayerDistance", n)`
+/// (the client's language). The caller's batch must be open; a missing one is not an error here (the layer test has none).
+pub fn mp_player_names(
+    batch: &mut UiBatch,
+    assets: &Assets,
+    fonts: &TextFonts,
+    input: &TextInput,
+    s: &Screen,
+    players: &[MpPlayer],
+    w: &NamesWorld,
+    distance_text: &dyn Fn(i32) -> String,
+) -> Result<(), UiError> {
+    if w.plate_distance <= 0 {
+        return Ok(());
+    }
+    let num = w.plate_distance * 8;
+    let me = &players[w.my];
+    let me_center = [me.position[0] + (me.width / 2) as f32, me.position[1] + (me.height / 2) as f32];
+    let num2 = w.mouse_text_color as f32 / 255.0;
+    if w.net_mode == 0 {
+        return Ok(());
+    }
+    struct OnCache {
+        name: Vec<u16>,
+        pos: [f32; 2],
+        color: [u8; 4],
+    }
+    struct OffCache {
+        name: Vec<u16>,
+        pos: [f32; 2],
+        color: [u8; 4],
+        dist_pos: [f32; 2],
+        dist_text: Vec<u16>,
+        player: usize,
+    }
+    let mut on: Vec<OnCache> = Vec::new();
+    let mut off: Vec<OffCache> = Vec::new();
+    for (i, p3) in players.iter().enumerate() {
+        if i == w.my {
+            continue;
+        }
+        let flag = p3.spectating == w.my as i32;
+        if !p3.active || (p3.dead && !flag && !p3.ghost) || p3.team != me.team {
+            continue;
+        }
+        if p3.team == 0 && !flag {
+            return Ok(());
+        }
+        let (mut pos, is_off, measurement) = names_get_distance(fonts, s, w, p3);
+        let tc = w.team_colors[p3.team as usize];
+        let color = [(tc[0] as f32 * num2) as u8, (tc[1] as f32 * num2) as u8, (tc[2] as f32 * num2) as u8, w.mouse_text_color];
+        if is_off {
+            let c3 = [p3.position[0] + (p3.width / 2) as f32, p3.position[1] + (p3.height / 2) as f32];
+            let num3 = ((c3[0] - me_center[0]).powi(2) + (c3[1] - me_center[1]).powi(2)).sqrt();
+            if !(num3 > num as f32) {
+                pos[1] += 40.0;
+                let num4 = 20.0f32;
+                let num5 = -27.0 - (measurement[0] - 85.0) / 2.0;
+                let text = distance_text((num3 / 16.0 * 2.0) as i32);
+                let text16: Vec<u16> = text.encode_utf16().collect();
+                let measured = measure(fonts, FontId::MouseText, &text16);
+                let dist = [pos[0] - num5, pos[1] + measurement[1] / 2.0 - measured[1] / 2.0 - num4];
+                off.push(OffCache {
+                    name: p3.name.clone(),
+                    pos: [pos[0].floor(), pos[1].floor()],
+                    color,
+                    dist_pos: [dist[0].floor(), dist[1].floor()],
+                    dist_text: text16,
+                    player: i,
+                });
+            }
+        } else {
+            on.push(OnCache { name: p3.name.clone(), pos, color });
+        }
+    }
+    // spriteBatch.End(): the caller's batch closes; then Begin(Deferred, null, ..., UIScaleMatrix).
+    let _ = batch.end();
+    let matrix = Some(Affine2::scale(w.ui_scale));
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, matrix)?;
+    for c in &on {
+        names_on_screen(batch, fonts, &c.name, c.pos, c.color)?;
+    }
+    for c in &off {
+        // ChatManager.DrawColorCodedStringWithShadow(font, name, namePlatePos + (0, -40), color, 0, Zero, One): spread 2.
+        let pos = [c.pos[0], c.pos[1] - 40.0];
+        // The inner Err is a blocked tag: vanilla's DrawColorCodedStringWithShadow then draws nothing, as here.
+        let _ = draw_with_shadow(batch, fonts, FontId::MouseText, &c.name, pos, c.color, 0.0, [0.0, 0.0], [1.0, 1.0], -1.0, 2.0, input)?;
+    }
+    for c in &off {
+        names_distance(batch, fonts, &c.dist_text, c.dist_pos, c.color)?;
+    }
+    batch.end()?;
+    // Deferred again: the life bars of the off-screen players (DrawLifeBar).
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, matrix)?;
+    for c in &off {
+        let p3 = &players[c.player];
+        let v = [s.position[0] + c.dist_pos[0] + 26.0, s.position[1] + c.dist_pos[1] + 20.0];
+        if p3.stat_life != p3.stat_life_max2 {
+            draw_health_bar(batch, assets, s, v[0], v[1], p3.stat_life, p3.stat_life_max2, 1.0, 1.25, true)?;
+        }
+    }
+    batch.end()?;
+    // Immediate, left open (vanilla opens it for the heads: DrawPlayerHead is a named hook, not drawn here).
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, matrix)?;
+    Ok(())
 }

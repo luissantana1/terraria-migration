@@ -600,3 +600,83 @@ fn entity_health_bars_draw_nothing_when_off() {
     });
     assert!(b.calls().iter().all(|c| !matches!(c, trs_render::ui::UiCall::Texture { .. })), "no texture draws with HealthBarDrawSettings 0");
 }
+
+// Layer 20, MP player names (plan 70, 8c1 part 4). The fixture is the `mpnames` state of `DrawRecordProbe.cs` with
+// UI_MP_NETMODE=1 (run letters j and k, cmp equal): the local player (slot 0, team 1, not active in the probe), Anna (team 1,
+// off screen), Ben (team 1, on screen) and Cy (team 2, not drawn). netMode is 1 only while the overlay draws (the probe wraps
+// it). The vanilla record has no glyph lines, and it writes the null sampler (XNA's LinearClamp default): the expected file
+// holds Linear/Clamp in its place.
+use trs_ui::inworld::{mp_player_names, MpPlayer, NamesWorld};
+use trs_ui::textdraw::TextInput;
+
+fn mp_players() -> Vec<MpPlayer> {
+    let mk = |team: i32, name: &str, pos: [f32; 2]| MpPlayer {
+        active: true,
+        dead: false,
+        ghost: false,
+        spectating: -1,
+        team,
+        name: name.encode_utf16().collect(),
+        position: pos,
+        width: 20,
+        height: 42,
+        gfx_off_y: 0.0,
+        net_offset: [0.0, 0.0],
+        chat_time_left: 0,
+        emote_time: 0,
+        stat_life: 0,
+        stat_life_max2: 0,
+    };
+    vec![
+        MpPlayer { active: false, ..mk(1, "probe", [6000.0, 4500.0]) },
+        mk(1, "Anna", [6200.0, 4500.0]),
+        mk(1, "Ben", [6400.0, 4480.0]),
+        mk(2, "Cy", [6300.0, 4520.0]),
+    ]
+}
+
+fn mp_world(net_mode: i32) -> NamesWorld {
+    NamesWorld {
+        net_mode,
+        plate_distance: 2000,
+        mouse_text_color: 0,
+        team_colors: [[255, 255, 255], [218, 59, 59], [59, 218, 85], [59, 149, 218], [242, 221, 100], [224, 100, 242]],
+        my: 0,
+        ui_scale: 1.0,
+        screen_size: [1152.0, 864.0],
+    }
+}
+
+#[test]
+fn mp_player_names_equal_vanilla_per_call() {
+    let mut a = assets();
+    a.add("Images/UI/Glyphs_0", 700, 84);
+    let Some(fonts) = common::load_text_fonts(&mut a, "inworld_names") else { return };
+    let (s, players) = (screen(), mp_players());
+    let input = TextInput { pulse: 0, mouse: [300.0, 200.0], glyph_time: 0.0 };
+    let mut batch = UiBatch::new();
+    mp_player_names(&mut batch, &a, &fonts, &input, &s, &players, &mp_world(1), &|n| format!("({} ft)", n)).unwrap();
+    batch.end().unwrap();
+    let mut lines: Vec<String> = Vec::new();
+    let mut pending: Vec<String> = Vec::new();
+    draw_lines(&batch, &a, "DrawInterface_20_MultiplayerPlayerNames", &mut lines, &mut pending);
+    lines.retain(|l| !l.starts_with("G "));
+    let expected: Vec<&str> = include_str!("data/inworld_names_vanilla.txt").lines().collect();
+    let got: Vec<&str> = lines.iter().map(|s| s.as_str()).collect();
+    assert_eq!(got.len(), expected.len(), "line count");
+    for (i, (g, e)) in got.iter().zip(expected.iter()).enumerate() {
+        assert_eq!(g, e, "line {}", i + 1);
+    }
+}
+
+#[test]
+fn mp_player_names_draw_nothing_in_single_player() {
+    let mut a = assets();
+    a.add("Images/UI/Glyphs_0", 700, 84);
+    let Some(fonts) = common::load_text_fonts(&mut a, "inworld_names_sp") else { return };
+    let (s, players) = (screen(), mp_players());
+    let input = TextInput { pulse: 0, mouse: [300.0, 200.0], glyph_time: 0.0 };
+    let mut batch = UiBatch::new();
+    mp_player_names(&mut batch, &a, &fonts, &input, &s, &players, &mp_world(0), &|n| format!("({} ft)", n)).unwrap();
+    assert!(batch.calls().is_empty() && batch.begins().is_empty(), "netMode 0 draws nothing (vanilla returns at once)");
+}

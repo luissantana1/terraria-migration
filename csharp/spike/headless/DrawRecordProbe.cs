@@ -1238,6 +1238,22 @@ internal sealed class DrawProbeGame : Main
 	// Plan 69 L3 part B (2026-12-11): PROJ_PORTAL_NETMODE=1|2 draws the portal types 600-602 with Main.netMode set to that value,
 	// the multiplayer branch of PortalHelper.GetPortalColor (Main.cs netMode != 0). Unset (the default), netMode stays 0 as before.
 	// Only these three draws see the value; netMode is restored after each draw.
+	// Plan 70 (8c1 part 4, layer 20; UI_STATE=mpnames, env UI_MP_NETMODE): the overlay that DrawInterface_20 calls, with
+	// Main.netMode set to the env value only while it draws (its netMode 0 return is the single player). Restored after.
+	private sealed class ProbeNetModeOverlay : Terraria.GameContent.UI.IMultiplayerClosePlayersOverlay
+	{
+		private readonly Terraria.GameContent.UI.IMultiplayerClosePlayersOverlay _inner = new Terraria.GameContent.UI.NewMultiplayerClosePlayersOverlay();
+		private readonly int _netMode;
+		public ProbeNetModeOverlay(int netMode) { _netMode = netMode; }
+		public void Draw()
+		{
+			int saved = Main.netMode;
+			Main.netMode = _netMode;
+			try { _inner.Draw(); }
+			finally { Main.netMode = saved; }
+		}
+	}
+
 	private void ProbeDrawProjAt(Projectile s, int type)
 	{
 		int saved = netMode;
@@ -4791,6 +4807,53 @@ internal sealed class DrawProbeGame : Main
 							+ " ai0=" + npc[k].ai[0] + " showLife=" + npc[k].ShowLife + " nameOver=" + npc[k].nameOver + " netOffset=" + npc[k].netOffset.X + "," + npc[k].netOffset.Y
 							+ " realLife=" + npc[k].realLife + " shimmer=" + npc[k].shimmerTransparency + " homeless=" + npc[k].homeless + " townNPC=" + npc[k].townNPC
 							+ " brightness=" + Lighting.Brightness(tx, ty) + " canHit=" + Collision.CanHit(pc, 1, 1, npc[k].Center, 1, 1));
+					}
+					break;
+				}
+				case "mpnames":
+				{
+					// Plan 70 (8c1 part 4, layer 20; UI_STATE=mpnames, env UI_MP_NETMODE=1|2 wraps the overlay, see ProbeNetModeOverlay):
+					// the local player (slot 0, team 1) and three others on screen at (6200,4500) "Anna" team 1, (6400,4480) "Ben" team 1,
+					// and (6300,4520) "Cy" team 2 (not drawn: another team). The team colours are Main.cs 6802-6807. The plate distance is
+					// the default 2000. The probe prints the rows the port takes as inputs.
+					screenPosition = new Microsoft.Xna.Framework.Vector2(5900f, 4400f);
+					mouseX = 300;
+					mouseY = 200;
+					Terraria.GameInput.PlayerInput.CacheZoomableValues();
+					Main.teamColor[0] = Microsoft.Xna.Framework.Color.White;
+					Main.teamColor[1] = new Microsoft.Xna.Framework.Color(218, 59, 59);
+					Main.teamColor[2] = new Microsoft.Xna.Framework.Color(59, 218, 85);
+					Main.teamColor[3] = new Microsoft.Xna.Framework.Color(59, 149, 218);
+					Main.teamColor[4] = new Microsoft.Xna.Framework.Color(242, 221, 100);
+					Main.teamColor[5] = new Microsoft.Xna.Framework.Color(224, 100, 242);
+					player[0].spectating = -1;
+					player[0].team = 1;
+					player[1].active = true; player[1].spectating = -1; player[1].team = 1; player[1].name = "Anna";
+					player[1].position = new Microsoft.Xna.Framework.Vector2(6200f, 4500f);
+					player[2].active = true; player[2].spectating = -1; player[2].team = 1; player[2].name = "Ben";
+					player[2].position = new Microsoft.Xna.Framework.Vector2(6400f, 4480f);
+					player[3].active = true; player[3].spectating = -1; player[3].team = 2; player[3].name = "Cy";
+					player[3].position = new Microsoft.Xna.Framework.Vector2(6300f, 4520f);
+					string mpNetMode = Environment.GetEnvironmentVariable("UI_MP_NETMODE");
+					if (mpNetMode != null) Main.ActiveClosePlayersTeamOverlay = new ProbeNetModeOverlay(int.Parse(mpNetMode));
+					Lighting.Initialize();
+					Console.WriteLine("[ui-record] mpnames netMode=" + Main.netMode + " plateDistance=" + Main.teamNamePlateDistance + " mouseTextColor=" + Main.mouseTextColor
+						+ " overlay=" + Main.ActiveClosePlayersTeamOverlay.GetType().Name + " uiScale=" + Main.UIScale + " screenSize=" + Main.ScreenSize.X + "x" + Main.ScreenSize.Y + " screenWH=" + screenWidth + "x" + screenHeight + " gravDir=" + player[0].gravDir + " screenPosition=" + screenPosition.X + "," + screenPosition.Y);
+					for (int k = 0; k < 4; k++)
+						Console.WriteLine("[ui-record] mp player " + k + " active=" + player[k].active + " team=" + player[k].team + " name=" + player[k].name
+							+ " pos=" + player[k].position.X + "," + player[k].position.Y + " size=" + player[k].width + "x" + player[k].height
+							+ " spectating=" + player[k].spectating + " ghost=" + player[k].ghost + " dead=" + player[k].dead + " gfxOffY=" + player[k].gfxOffY
+							+ " netOffset=" + player[k].netOffset.X + "," + player[k].netOffset.Y + " chatTime=" + player[k].chatOverhead.timeLeft + " emote=" + player[k].emoteTime);
+					// Vanilla's GetDistance for each other player (private static; reflection, as the sweep prints): the plate position,
+					// offScreen and the measurement. The port's inputs are checked against these.
+					var gd = typeof(Terraria.GameContent.UI.NewMultiplayerClosePlayersOverlay).GetMethod("GetDistance", BindingFlags.NonPublic | BindingFlags.Static);
+					var fontMouse = FontAssets.MouseText.Value;
+					for (int k = 1; k <= 3; k++)
+					{
+						object[] ga = new object[] { fontMouse, player[k], player[k].name, null, false, null };
+						gd.Invoke(null, ga);
+						Console.WriteLine("[ui-record] mp getdistance " + k + " name=" + player[k].name + " plate=" + ((Microsoft.Xna.Framework.Vector2)ga[3]).X + "," + ((Microsoft.Xna.Framework.Vector2)ga[3]).Y
+							+ " offScreen=" + ga[4] + " measure=" + ((Microsoft.Xna.Framework.Vector2)ga[5]).X + "," + ((Microsoft.Xna.Framework.Vector2)ga[5]).Y);
 					}
 					break;
 				}
