@@ -678,3 +678,55 @@ Notes on the gate runs: the player check was run as `player_drawset_check -- <sw
 8b3b (base widgets, part 2) can start on its own widgets; it uses the same probe and `widgets.rs` pattern. Before 8b3b closes, 8b3a still has
 the 7 widgets above (11 of 18 done): the five text widgets belong to 8b4, and `UIItemIcon` and `UIItemSlot` to 8d1. The overflow path, the
 anisotropic clamp (decision 13) and UIList are done.
+
+## 8b3b status: base widgets, part 2 (partly done; text parts blocked on 8b4)
+
+Slices (local commits, not pushed): `fa5bcef` slice 1 (separators, cycling image, particle layer), `5aa6cf9` slice 2
+(sliders), `5d83ab8` slice 3 (UITextPanel and UITextBox with empty text). Probe: `csharp/spike/headless/UiLayoutProbe.cs`
+(widget mode); fixtures `ui_widget_fixtures.tsv` (checked, empty text only) and `ui_widget_fixtures_8b4.tsv` (not checked
+until 8b4). Port: `rust/crates/trs_ui/src/misc.rs`, `sliders.rs`, `text.rs`; tests in `rust/crates/trs_ui/tests/widgets.rs`.
+
+### Per widget
+
+| Widget | Status | Layout | Draw record | Fixtures / states checked |
+|---|---|---|---|---|
+| UIHorizontalSeparator | DONE | equal | equal | separator (horizontal, highlight side) |
+| UIVerticalSeparator | DONE | equal | equal | separator (vertical) |
+| UICyclingImage | DONE | equal | equal | cycling_image (counts per Update call, not a clock) |
+| UIParticleLayer | DONE (layer only) | equal | equal | particles (caller's particles; no Main.rand or clock in the layer) |
+| UISliderBase | DONE | equal | equal | statics as `SliderState` in the tree; setter and gamepad calls are queued for the caller (`take_sets`) |
+| UIVerticalSlider | DONE | equal | equal | vertical_slider (value, press, drag, release, outside). Set results checked only through the next frame's handle draw |
+| UIColoredSlider | DONE | equal | equal | colored_slider (default and ramp blips, press, drag, release). `BOTHER_WITH_TEXT` is false in vanilla, so no text; DrawValueBar re-checked against vanilla |
+| UIColoredSliderSimple | DONE | equal | equal | colored_simple (fill, colour) |
+| UITextPanel (base) | PARTLY | equal (empty text) | equal (empty text) | text_panel (scale 1 and 2, large, DrawPanel off). Non-empty text: BLOCKED on 8b4 (measure and glyph draw panic with "blocked on 8b4") |
+| UITextBox | PARTLY | equal (empty text) | equal (empty text) | text_box (empty, large). Write, Backspace, cursor moves and the ticker '|' are ported but NOT verified; fixtures are in `ui_widget_fixtures_8b4.tsv` |
+| UISearchBar | BLOCKED (8b4, 8g4b) | - | - | needs the text box with glyphs (8b4), the localized empty text (Language is not ported), IME and `PlayerInput.WritingText` and the virtual keyboard (8g4b). The MouseOver sound goes to `ElementTree::sounds` as data |
+| UIWrappedSearchBar | BLOCKED (8b4, 8g4b) | - | - | needs UISearchBar and the Language text `UI.PlayerNameSlot`, plus `Main.Assets` textures (UIImageButton itself is ported) |
+
+### Blocked on 8b4 (and 8g4b)
+
+- Non-empty text in UITextPanel and UITextBox: measure (`FontAssets.MouseText`) and glyph drawing (`Utils.DrawBorderString`), in `text.rs` (`measure`, `draw_text`). Until then any non-empty text panics with "blocked on 8b4".
+- UITextBox ticker '|', Write, Backspace (the non-empty cases). Vanilla keeps "abc" in a new box: width 51 = 24 + the text, so `_maxLength` is 20 when the text is first set (the port does this; the probe confirms it).
+- UISearchBar and UIWrappedSearchBar, as in the table; the localized texts need the Language module, IME and virtual keyboard need 8g4b.
+
+### Commits (local, not pushed)
+
+- `fa5bcef` slice 1: separators, cycling image, particle layer.
+- `5aa6cf9` slice 2: sliders (`sliders.rs`), `DrawInput` in `draw.rs`, probe store and local player.
+- `5d83ab8` slice 3: UITextPanel and UITextBox (`text.rs`), probe text arms, `tools/ui-widget-check.py` text rows.
+
+### Open items
+
+1. Text measure and draw, and the 8b4 spec file, are for 8b4.
+2. Gamepad calls (`SliderState::gamepad_calls`) are data; the gamepad input is step 9.
+3. Sounds (`ElementTree::sounds`) are data; not compared with vanilla's `SoundEngine` (8g).
+4. The UI's `IgnoreMouseInterface` and `UsingGamepad` are passed flags (false in the probe; the probe prints them); their source is 8c and step 9.
+5. DrawPanel scope: `Utils.DrawPanel` joined the rewriter's UI scope for the separators' edges (`tools/rewriter/Rewriter.cs`).
+
+### Gates
+
+See the gate lines appended below (run on `5d83ab8`, outputs in `reports/tmp-8/s8-gate`).
+
+### Handoff to 8b4
+
+8b4 takes the font: the measure and glyph draw hooks in `text.rs`, the non-empty cases in `ui_widget_fixtures_8b4.tsv` (vanilla values are in `reports/tmp-8/s8-w2-a/layout.txt`), then UISearchBar and UIWrappedSearchBar with the localization. Do not treat the ticker, Write or Backspace as verified until then.
