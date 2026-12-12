@@ -2830,3 +2830,89 @@ Estimate: about 2.9k Rust lines against the 2k in the table (the loadouts and th
 ### Gates for this stop
 
 No code, no builds, no snapshot bump. Commit: `plans/70-ui-and-audio.md` only.
+
+## 8d1 part 0 status (2026-12-12): snapshot v44 DONE (part 1); the client producer DONE (part 2); no layer code, 8d1a1 NOT started
+
+Commits (local, not pushed): `6b53e79` (decision 27 and its validation row, written first), `c0f3d53` (part 1: snapshot v44, host
+packing, sweep, dump round trip, oracle fixture), `ee59191` (part 2: `trs_client::item_inputs`), plus this section. No window, on-screen
+or play test (`tools/run-playtest.sh` not run); no hash used as a gate; `host/` and `server/` not hand-edited (C# is in `csharp/common`
+and `csharp/server`, which the builds compile).
+
+### Part 1: snapshot v44 (DONE, `c0f3d53`)
+
+- **Sizes (checked on both sides by the layout line):** `PlayerSnap` 1955 becomes **2031** (+76: the scalars below, +72, and
+  `owned_counts` widened from `[i16; 2]` to `[i16; 4]`, +4). `ItemRow` **268** bytes (list u8, slot u8, `ItemRecord` 262, colour RGBA 4).
+  The item table after the light table: u32 count (190), u8 owner, 190 rows = **50,925 bytes per tick**. Loadout rows are in the same
+  268-byte form (90 of the 190 rows: 2 x 40 + ... = 3 loadouts x 30).
+- **Rows (decision 27):** lists 0 inventory (59), 1 armour (20), 2 dye (10), 3 misc equips (5), 4 misc dyes (5), 5 trash (1), then
+  loadout 0 armour (6) and dye (7), loadout 1 (8, 9), loadout 2 (10, 11), 20 and 10 each. The row keeps `ItemRecord` (every field of
+  `Item` but `color`), `Item.color` and the list and slot. `ext` is packed as 0 (`Pack` does not write it).
+- **Player scalars (every active player):** `selected_hotbar`, `selected_overridden`, `potion_delay`, `potion_delay_time`,
+  `mana_potion_delay`, `current_loadout_index`, `hide_visible_accessory[10]`, owned counts 1098 and 1123 (i16, as v10 packs them).
+  **Owner only:** `any_to_spectate` and `hotbar_count[10]` (the vanilla count rule of `ItemSlot.Draw` context 13, Draw 2597-2687,
+  copied into `SimHost.HotbarCountOf` and run on the owner's `inventory`; -1 for none).
+- **Owner rule (NAMED, to confirm):** `Main.myPlayer` when it is an active player; else the first active player. Reason: vanilla's
+  server sets `Main.myPlayer = 255` (`Netplay.InitializeServer`) and the oracle's synthetic player is a remote player in slot 0
+  (`PlayerCensus.cs` line 3). Without the fallback the item table is always empty on the oracle.
+- **Host:** `SimHost.cs` `PackItemTable` (per tick, into `_itemRows`, pushed by `trs_sim_snapshot_push_items`), `PutItemRow`
+  (`ItemRecordBridge.Pack` plus colour), `PlayerSnapOf` (the scalars), `WriteDump` (the tail), the layout line
+  (`item=268/268 items=190/190`). Rust: `sim/snapshot.rs` (`ItemRow`, `ITEM_TABLE_ROWS`, `ITEM_OWNER_NONE`, `ITEM_LIST_LOADOUT_BASE`,
+  `decode_players` split into `decode_lights` and `decode_items`), `sim/mod.rs` (`trs_sim_snapshot_push_items`,
+  `trs_sim_snapshot_read_items`, `trs_sim_item_layout`).
+- **Sweep:** `SimSnapshotSweep.cs` `CheckItems()` (after `CheckPlayers()`): the owner and the count (190), then every row byte for byte
+  against `SimHost.PackItemTable` at the same tick; `CheckV44Player()` for each player's scalars and, for the owner, `AnyoneToSpectate`
+  and the hotbar counts. Report: `item tables`, `item rows N (non-empty E)`, `hotbar counts shown H`.
+- **Non-vacuity (the oracle's own player holds nothing, as v42 and v43 found):** the default oracle run has **non-empty 0**, so its item
+  check proves the layout and the packing only. A new fixture, `SNAP_ITEM_FIXTURE=1` (`csharp/server/PortDiag/SyntheticPlayer.cs`,
+  `GiveSnapshotFixtureItems`; OFF by default), gives the synthetic player a torch, a potion, arrows, a bow, dirt, iron helmet and
+  chainmail, a red dye, gel in the trash and loadout items. With it: **non-empty 6589** rows and **hotbar counts shown 599**.
+  The fixture changes the oracle's gameplay (a torch gives light rows: `light rows 599` instead of 0); it is only for this check.
+- **Dump round trip:** `TRS_V44_DUMP` (the last tick of the fixture run, `reports/tmp-8/8d1p0-last-tick.dump`, version 44, 23 entity
+  rows) decodes with `decode_dump`: 190 rows, owner 0, 11 non-empty rows, the bow (type 39) at inventory 3, the bow's count 100 and
+  the torch slot -1. Unit tests `version_44_item_table_and_player_scalars_survive_the_dump_round_trip_with_non_zero_values` (one
+  non-zero row in each list, loadouts included, and the dump that ends at its lights) and the env-gated real-dump test.
+
+### Part 2: the producer (DONE, `ee59191`)
+
+`rust/crates/trs_client/src/item_inputs.rs`: `item_table(rows, owner)` (checks the 190 rows against the host's (list, slot) order and
+splits them by list), `slot_of`, `carried_from` (the carried item as a copy of its row, decision F), `hotbar` (the ten slots, the
+owner's counts only, `selected`, `hotbar`, `overridden`, `locked`), `selected_overlay` (context 36's rule: `inventory[selectedItem]`
+when overridden or `selectedItem >= 10`), `scalars` (potion delays, loadout index, `any_to_spectate`, hide toggles, owned 1098 and 1123).
+`SlotInput::is_air` is vanilla's `Item.IsAir` (`type <= 0 || stack <= 0`). Nine unit tests on a 190-row fixture (layout, lists and
+lengths, no owner, air, flags and colour, hotbar counts by owner, overlay rule, scalars, carried copy). No layer code.
+
+### Gates (final tree: HEAD `ee59191` plus this section; logs in `reports/tmp-8/8d1p0-*`)
+
+Verbatim lines:
+- cargo tests (`TRS_V44_DUMP=reports/tmp-8/8d1p0-last-tick.dump TRS_REQUIRE_GPU=1 ... cargo test --release -q --no-fail-fast --workspace`, log `reports/tmp-8/8d1p0-cargo-test-final.log`, exit 0): `test result lines=46 passed=2146 failed=0`.
+- `cargo build --release -p terraria_rs`: exit 0. `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`. `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- Oracle, default (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8/8d1p0-oracle-final 600`, `reports/run-server-653055.log`):
+  `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=293/293 world=114/114 trailRow=13/13 trailPoint=13/13 player=2031/2031 item=268/268 items=190/190 version=44`;
+  `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, item tables 718, item rows 136420 (non-empty 0), hotbar counts shown 0, mismatches 0`.
+- Oracle, item fixture (`SNAP_ITEM_FIXTURE=1` added, `reports/run-server-653187.log`): the same layout line and
+  `[SIM] snapshot sweep: ... light rows 599, item tables 718, item rows 136420 (non-empty 6589), hotbar counts shown 599, mismatches 0`.
+- NPC (`V1=g6n1 V2=g6n2 check.sh 8d1p0`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`V1=h15 V2=h16 proj-check.sh 8d1p0`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Player drawset (`player_drawset_check`, `reports/tmp-8/8d1p0-drawset-{a,b}.out`): `head states=1388 pass=1388 fail=0` (7e8s4a pair) and `head states=1652 pass=1652 fail=0` (7g3j5a pair); the body lines equal the 8c2c2 outputs (`body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3`, `body states=1652 pass=1611 fail=0 not_comparable=36 no_record=5`).
+- BG: `draw PASS 360 / 360 in scope`; port (`bg_sweep_check -- .../bg-draw-sweep-p21.log --port .../l4-port-p21.json`): `port states 600 PASS 600 FAIL 0`.
+- Flag-off world snapshot (`world_snapshot ... 2145,274 960x540 1 12:00`, `reports/tmp-8/8d1p0-ws.png`): `cmp` EQUAL with `reports/tmp-7c/ws/base.png`.
+- 8a regression (`tools/ui-inworld-run.sh 8d1p0 <state>`): rec.jsonl and rec.jsonl.batch cmp EQUAL to `reports/tmp-8/ui-<state>-r2` for hud, chat, npcchat, inventory, chest, crafting. r2 kept. (inventory, chest and crafting report `threw=1` in their layer summary; the same records as r2.)
+- Not run: window, on-screen and play tests (`tools/run-playtest.sh`).
+
+### Named gaps and stops (for the user)
+
+- **Owner rule** (above): `myPlayer`, else the first active player. Confirm, or name the rule.
+- **Count rule not checked against vanilla's drawn text.** `HotbarCountOf` is a copy of the vanilla rule, and the sweep compares it with
+  itself (the same function), so the values are checked by the packing and by one hand-made case (the bow's 100 arrows). The
+  per-slot count text against the probe (ammo, bait, tile wand, DD2 summon, paint, flexible wand) is part of 8d1a1's check.
+- **Not in v44 (open, not added):** the hotbar lock input bit (8d1a2, decision I); the blocked-slot pulse (8d2, decision J);
+  `inventoryChestStack` (client-side until 8d2, decision E); `essScale` (client-kept, decision K; note that the existing `held_ess_scale`
+  of v26 is still sent, unchanged); `EquipmentLoadout.Hide` (10 bools per loadout, not in the 8d1 list: 8d1b2 names it if its loadout
+  colours need it).
+- **Other players' tables are not sent** (decision H); the netcode must send the owner's table only to the owner.
+
+### Handoff (to 8d1a1; NOT started)
+
+- The producer is ready: `trs_client::item_inputs` gives the slot inputs, the hotbar with counts, the selected overlay and the scalars.
+- 8d1a1 takes `ItemSlot.Draw` without coins and loadouts (contexts 13 and 36) and must add the per-slot count-text check named above.
+- The user decides: the owner rule, and whether the loadouts' `Hide` is needed by 8d1b2.
