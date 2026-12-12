@@ -4633,6 +4633,30 @@ internal sealed class DrawProbeGame : Main
 					typeof(Player).GetProperty("talkNPC").GetSetMethod(true).Invoke(player[0], new object[] { 0 });
 					npcChatText = "Hello from the probe.";
 					break;
+				case "inworld":
+					// Plan 70 (8c1, slice 1-2; UI_STATE=inworld): the in-world layers' inputs as a fixture. The ruler (player.rulerLine,
+					// velocity 3 px per tick, no builder toggle), the laser ruler (rulerGrid, shadowPos[2] 2 px behind the player), the
+					// tile grid option (MouseShowBuildingGrid, alpha 0 before the lerp), the mouse at (300,200) on screen with the screen
+					// position (5900,4400) (MouseWorld = mouse + screen position), and a sign bubble at (6100,4500) in world pixels.
+					player[0].rulerLine = true;
+					player[0].rulerGrid = true;
+					player[0].spectating = -1;
+					player[0].builderAccStatus[0] = 0; // the ruler toggle on (vanilla's new player has 1: the ruler is off)
+					player[0].builderAccStatus[1] = 0; // the laser ruler (grid) toggle on
+					player[0].velocity = new Microsoft.Xna.Framework.Vector2(3f, 0f);
+					player[0].shadowPos[2] = player[0].position - new Microsoft.Xna.Framework.Vector2(2f, 0f);
+					screenPosition = new Microsoft.Xna.Framework.Vector2(5900f, 4400f);
+					mouseX = 300;
+					mouseY = 200;
+					// The layers read the mouse after PlayerInput's zoom setters, which copy the cached input (PlayerInput._originalMouseX,
+					// filled by CacheOriginalInput). Without the cache the zoom setters put back 0 (the first trace of 8c1 showed mouseX 0).
+					Terraria.GameInput.PlayerInput.CacheZoomableValues();
+					MouseShowBuildingGrid = true;
+					MouseBuildingGridAlpha = 0f;
+					signBubble = true;
+					signX = 6100;
+					signY = 4500;
+					break;
 				default: throw new Exception("unknown UI_STATE " + uiState);
 			}
 		}
@@ -4649,6 +4673,8 @@ internal sealed class DrawProbeGame : Main
 			else if (scale == Terraria.UI.InterfaceScaleType.UI) { Terraria.GameInput.PlayerInput.SetZoom_UI(); transform = UIScaleMatrix; }
 			else { Terraria.GameInput.PlayerInput.SetZoom_Unscaled(); transform = Matrix.Identity; }
 			spriteBatch.Begin(SpriteSortMode.Deferred, null, null, null, null, null, transform);
+			// Plan 70 (8c1): the mouse at the start of each layer (the in-world layers read it; a layer may change it).
+			if (Environment.GetEnvironmentVariable("UI_MOUSE_TRACE") != null) Console.WriteLine("[ui-record] mouse at " + name + " mouseX=" + mouseX + " mouseY=" + mouseY + " screen=" + screenPosition.X + "," + screenPosition.Y);
 			try
 			{
 				layer.GetType().GetMethod("DrawSelf", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance).Invoke(layer, null);
