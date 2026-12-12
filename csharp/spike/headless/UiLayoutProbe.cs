@@ -680,10 +680,23 @@ public static class UiLayoutProbeProgram
 	{
 		try { typeof(AssetInitializer).GetMethod("LoadFonts", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 }); }
 		catch (TargetInvocationException tie) { var e = tie.InnerException ?? tie; Console.WriteLine("[ui-text] LoadFonts stopped: " + e.GetType().Name + " " + e.Message.Split('\n')[0]); }
-		Console.WriteLine("[ui-text] culture " + (global::Terraria.Localization.Language.ActiveCulture == null ? "unset" : global::Terraria.Localization.Language.ActiveCulture.CultureInfo.Name));
+		// Language.ActiveCulture is the localisation's (LanguageManager, loaded from the embedded JSON). The probe sets English, as
+		// the game does at start, so Utils.WordwrapString has its culture; a failure is printed, and the wordwrap lines are then skipped.
+		bool cultureSet = false;
+		try
+		{
+			global::Terraria.Localization.LanguageManager.Instance.SetLanguage(global::Terraria.Localization.GameCulture.FromName("en-US"));
+			cultureSet = global::Terraria.Localization.Language.ActiveCulture != null;
+		}
+		catch (Exception e) { Console.WriteLine("[ui-text] SetLanguage stopped: " + e.GetType().Name + " " + e.Message.Split('\n')[0]); }
+		Console.WriteLine("[ui-text] culture " + (cultureSet ? global::Terraria.Localization.Language.ActiveCulture.CultureInfo.Name : "unset"));
+		Console.WriteLine("[ui-text] lcid zh-Hans " + new CultureInfo("zh-Hans").LCID + " zh-Hant " + new CultureInfo("zh-Hant").LCID);
 		var strings = new List<string[]>();
 		var scales = new List<float>();
 		var anchors = new List<float[]>();
+		var cultureNames = new List<string>();
+		var widths = new List<float>();
+		var firsts = new List<float>();
 		foreach (string raw in File.ReadAllLines(specPath))
 		{
 			if (raw.Length == 0 || raw[0] == '#') continue;
@@ -693,6 +706,9 @@ public static class UiLayoutProbeProgram
 				case "string": strings.Add(new string[] { f[1], TextArg(f[2], true) }); break;
 				case "scale": scales.Add(F(f[1])); break;
 				case "origin": { string[] p = f[1].Split(','); anchors.Add(new float[] { F(p[0]), F(p[1]) }); break; }
+				case "culture": cultureNames.Add(f[1]); break;
+				case "width": widths.Add(F(f[1])); break;
+				case "first": firsts.Add(F(f[1])); break;
 			}
 		}
 		foreach (string label in TextFontLabels)
@@ -726,7 +742,40 @@ public static class UiLayoutProbeProgram
 				}
 			}
 		}
+		// Slice 2 (word wrap): ReLogic's CreateWrappedText for each culture, width and first-line offset; the scaled overload that
+		// LayoutSnippets uses; and Utils.WordwrapString (the Language's culture) with 10 lines.
+		var enUS = new CultureInfo("en-US");
+		foreach (string[] s in strings)
+		{
+			foreach (string label in TextFontLabels)
+			{
+				DynamicSpriteFont font = TextFont(label).Value;
+				foreach (string cn in cultureNames)
+				{
+					var ci = new CultureInfo(cn);
+					foreach (float w in widths)
+						foreach (float first in firsts)
+							Console.WriteLine("[ui-text] wrap " + label + " " + s[0] + " " + cn + " " + ci.LCID + " " + Bits(w) + " " + Bits(first) + " " + Esc(font.CreateWrappedText(s[1], w, first, ci)));
+				}
+				foreach (float sc in scales)
+					foreach (float w in widths)
+						foreach (float first in firsts)
+							Console.WriteLine("[ui-text] wrapscaled " + label + " " + s[0] + " " + Bits(sc) + " " + Bits(w) + " " + Bits(first) + " " + Esc(font.CreateWrappedText(s[1], sc, w, first, enUS)));
+				if (!cultureSet) continue;
+				foreach (float w in widths)
+				{
+					int lineAmount;
+					string[] arr = global::Terraria.Utils.WordwrapString(s[1], font, (int)w, 10, out lineAmount);
+					Console.WriteLine("[ui-text] wordwrap " + label + " " + s[0] + " " + (int)w + " " + lineAmount);
+					for (int k = 0; k < arr.Length; k++)
+						Console.WriteLine("[ui-text] wline " + label + " " + s[0] + " " + (int)w + " " + k + " " + (arr[k] == null ? "null" : Esc(arr[k])));
+				}
+			}
+		}
 	}
+
+	// The probe's escape for one text in a line: backslash, newline, carriage return and tab (the port writes the same).
+	private static string Esc(string t) => t.Replace("\\", "\\\\").Replace("\n", "\\n").Replace("\r", "\\r").Replace("\t", "\\t");
 
 	private static void DrawWidgetFrame(UIElement root, string label)
 	{

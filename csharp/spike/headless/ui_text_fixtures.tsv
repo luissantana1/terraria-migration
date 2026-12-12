@@ -36,3 +36,13 @@ scale	1
 scale	1.5
 origin	0,0
 origin	0.5,1
+# slice 2 (word wrap): cultures by name (the LCID decides BreaksBetweenMostGlyphs), widths and first-line offsets.
+culture	en-US
+culture	zh-Hans
+culture	zh-Hant
+width	37
+width	100
+width	200
+width	460
+first	0
+first	30.25

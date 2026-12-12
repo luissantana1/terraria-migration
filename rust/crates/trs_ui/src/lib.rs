@@ -3,6 +3,7 @@
 //! sprite layer that draws it is `trs_render::ui`.
 
 pub mod draw;
+pub mod fonts;
 pub mod ingame;
 pub mod input;
 pub mod layers;
