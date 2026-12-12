@@ -71,6 +71,8 @@ internal static unsafe class SimSnapshotSweep
 				_ => SimHost.ItemRow(got.Index),
 			};
 			if (!Same(got, want)) Miss("kind " + got.Kind + " slot " + got.Index + " at tick " + SimHost.Tick);
+			// Version 40: the NPC health bar and name fields, against the managed NPC itself (not through the packer).
+			if (got.Kind == SimHost.SnapNpc) CheckV40Npc(got);
 		}
 		CheckTrails();
 		CheckPlayers();
@@ -116,6 +118,7 @@ internal static unsafe class SimSnapshotSweep
 			SimHost.NativePlayerSnap got = _playerBuf[at++], want = SimHost.PlayerSnapOf(i);
 			byte* pa = (byte*)&got, pb = (byte*)&want;
 			for (int b = 0; b < sizeof(SimHost.NativePlayerSnap); b++) if (pa[b] != pb[b]) { Miss("player slot " + i + " byte " + b + " at tick " + SimHost.Tick); break; }
+			CheckV40Player(got, i);
 		}
 		if (at != count) Miss("player rows " + count + " expected " + at + " at tick " + SimHost.Tick);
 	}
@@ -168,6 +171,27 @@ internal static unsafe class SimSnapshotSweep
 		byte* pa = (byte*)&a, pb = (byte*)&b;
 		for (int i = 0; i < sizeof(SimHost.NativeTrailPoint); i++) if (pa[i] != pb[i]) return false;
 		return true;
+	}
+
+	// Version 40 (plan 70 8c1 part 4): an NPC's ShowLife, nameOver, netOffset, realLife, shimmerTransparency, homeless,
+	// nextDialogue.ShowIndicator and GivenName, as the managed NPC has them after the tick.
+	private static unsafe void CheckV40Npc(SimHost.NativeEntitySnap g)
+	{
+		NPC n = Main.npc[g.Index];
+		bool ok = g.ShowLife == (n.ShowLife ? 1 : 0) && g.NameOver == n.nameOver && g.NetOffsetX == n.netOffset.X && g.NetOffsetY == n.netOffset.Y
+			&& g.RealLife == n.realLife && g.ShimmerTransparency == n.shimmerTransparency && g.Homeless == (n.homeless ? 1 : 0)
+			&& g.ShowIndicator == (n.nextDialogue != null && n.nextDialogue.ShowIndicator ? 1 : 0) && g.GivenNameLen == n.GivenName.Length;
+		for (int k = 0; ok && k < n.GivenName.Length; k++) ok = g.GivenName[k] == n.GivenName[k];
+		if (!ok) Miss("npc version 40 fields slot " + g.Index + " at tick " + SimHost.Tick);
+	}
+
+	// Version 40: a player's team and name (UTF-16 units, Player.nameLen 20) against the managed player.
+	private static unsafe void CheckV40Player(SimHost.NativePlayerSnap g, int slot)
+	{
+		Player p = Main.player[slot];
+		bool ok = g.Team == p.team && g.NameLen == p.name.Length;
+		for (int k = 0; ok && k < 20; k++) ok = g.Name[k] == (k < p.name.Length ? p.name[k] : (char)0);
+		if (!ok) Miss("player version 40 fields slot " + slot + " at tick " + SimHost.Tick);
 	}
 
 	private static bool Same(SimHost.NativeEntitySnap a, SimHost.NativeEntitySnap b)

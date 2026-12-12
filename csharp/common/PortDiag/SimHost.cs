@@ -99,6 +99,15 @@ internal static unsafe class SimHost
 		public int Damage;
 		// Snapshot version 38 (plan 69 L4 part 2): an NPC's dontTakeDamageFromHostiles (548's squash); 0 for other rows.
 		public byte DontTakeDamageFromHostiles;
+		// Snapshot version 40 (plan 70 8c1 part 4, approved 2026-12-11): the NPC health bar and name fields (zero for other rows).
+		public byte ShowLife;
+		public float NameOver;
+		public float NetOffsetX, NetOffsetY;
+		public int RealLife;
+		public float ShimmerTransparency;
+		public byte Homeless, ShowIndicator;
+		public byte GivenNameLen;
+		public fixed ushort GivenName[32];
 	}
 
 	// Snapshot version 10 (plan 69, 7d2): the player side table (PlayerSnap in terraria_rs sim/snapshot.rs): the owner state
@@ -250,6 +259,10 @@ internal static unsafe class SimHost
 		public float HeldItemScale;
 		// Version 39 (plan 70 8c1 part 3): Player.MinionAttackTargetNPC of this row's player.
 		public int MinionAttackTargetNpc;
+		// Version 40 (plan 70 8c1 part 4): Player.team, and Player.name as UTF-16 units (NameLen of them, 20 at most).
+		public int Team;
+		public byte NameLen;
+		public fixed ushort Name[20];
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -324,7 +337,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 39;
+	internal const uint SnapVersion = 40;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -622,7 +635,9 @@ internal static unsafe class SimHost
 			MiscCounter = p.miscCounter,
 			HeldItemScale = p.inventory[p.selectedItem].scale,
 			MinionAttackTargetNpc = p.MinionAttackTargetNPC,
+			Team = p.team,
 		};
+		PackUtf16(p.name, 20, out r.NameLen, r.Name);
 		Vector2 arm = p.GetArmPosition();
 		r.ArmX = arm.X; r.ArmY = arm.Y;
 		p.sleeping.GetSleepingOffsetInfo(p, out Vector2 sleep);
@@ -993,7 +1008,26 @@ internal static unsafe class SimHost
 		r.TownVariant = n.townNpcVariationIndex;
 		r.AltTexture = n.altTexture;
 		r.DontTakeDamageFromHostiles = DontTakeDamageFromHostilesOf(n);
+		// Version 40 (plan 70 8c1 part 4): the layer 14 inputs. GivenName is the server's name (the type name is the client's).
+		r.ShowLife = (byte)(n.ShowLife ? 1 : 0);
+		r.NameOver = n.nameOver;
+		r.NetOffsetX = n.netOffset.X; r.NetOffsetY = n.netOffset.Y;
+		r.RealLife = n.realLife;
+		r.ShimmerTransparency = n.shimmerTransparency;
+		r.Homeless = (byte)(n.homeless ? 1 : 0);
+		r.ShowIndicator = (byte)(n.nextDialogue != null && n.nextDialogue.ShowIndicator ? 1 : 0);
+		PackUtf16(n.GivenName, 32, out r.GivenNameLen, r.GivenName);
 		return r;
+	}
+
+	// Version 40 (plan 70 8c1 part 4): a name as UTF-16 code units, zero-padded to the capacity. A name longer than the
+	// capacity is an error here (Player.nameLen is 20 for a player; the given name is checked the same way).
+	private static unsafe void PackUtf16(string s, int capacity, out byte len, ushort* dst)
+	{
+		if (s == null) s = "";
+		if (s.Length > capacity) throw new InvalidOperationException("name '" + s + "' is longer than " + capacity + " units (version 40)");
+		len = (byte)s.Length;
+		for (int k = 0; k < capacity; k++) dst[k] = k < s.Length ? s[k] : (ushort)0;
 	}
 
 	// Snapshot version 8 (plan 69, 7c part 4, side fix). The `ai[0]` 16 branch of FindFrame reads the counters before its own
