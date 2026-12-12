@@ -274,6 +274,21 @@ internal static unsafe class SimHost
 		public int LavaTime, LavaMax;
 		public byte LavaWet, HoneyWet;
 		public int MountBuff;
+		// Version 42 (plan 70 8c2b part 2, approved 2026-12-12, decisions 24 and 25): the hotbar, info accessory and builder toggle
+		// inputs (Rust PlayerSnap in the same order). CanDeathSpectate is packed whole: deadTime is not in the snapshot.
+		public int SelectedItem;
+		public byte HbLocked;
+		public fixed byte HideInfo[13];
+		public fixed byte BuilderAccStatus[12];
+		public int AccWatch;
+		public double AccWatchTime;
+		public int AccDepthMeter, AccCompass;
+		public byte AccCalendar, AccWeatherRadio, AccStopwatch, AccOreFinder, AccFishFinder, AccJarOfSouls, AccDreamCatcher, AccCritterGuide;
+		public byte AccCritterGuideNumber, AccCritterGuideCounter;
+		public byte AccThirdEye, AccThirdEyeNumber, AccThirdEyeCounter;
+		public int Spectating;
+		public byte CanDeathSpectate;
+		public int Sign, Chest;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -308,6 +323,8 @@ internal static unsafe class SimHost
 		public sbyte LockedDirectionX, LockedDirectionY;
 		// Snapshot version 41 (plan 70 8c2a, approved 2026-12-12): Main.vampireSeed, a world flag (1 or 0).
 		public byte VampireSeed;
+		// Snapshot version 42 (plan 70 8c2b part 2, approved 2026-12-12): Main.worldSurface and Main.rockLayer.
+		public double WorldSurface, RockLayer;
 	}
 
 	// Snapshot version 4 (plan 69, 7c part 3): the trail side table. A row per NPC of the types in NpcTrailReaders.Types; its
@@ -350,7 +367,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 41;
+	internal const uint SnapVersion = 42;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -511,6 +528,9 @@ internal static unsafe class SimHost
 			SmartCursorY = Main.SmartCursorY,
 			// Version 41 (plan 70 8c2a): Main.vampireSeed, a world flag (TryGetBuffTime reads it).
 			VampireSeed = (byte)(Main.vampireSeed ? 1 : 0),
+			// Version 42: Main.worldSurface and Main.rockLayer (the depth meter's layers).
+			WorldSurface = Main.worldSurface,
+			RockLayer = Main.rockLayer,
 		};
 		SmartCursorDirectionOf(out world.LockedDirectionSet, out world.LockedDirectionX, out world.LockedDirectionY);
 		trs_sim_snapshot_world(&world);
@@ -662,6 +682,22 @@ internal static unsafe class SimHost
 		r.LavaWet = (byte)(p.lavaWet ? 1 : 0);
 		r.HoneyWet = (byte)(p.honeyWet ? 1 : 0);
 		r.MountBuff = p.mount.Active ? p.mount.BuffType : -1;
+		// Version 42 (plan 70 8c2b part 2, approved 2026-12-12): see NativePlayerSnap.
+		r.SelectedItem = p.selectedItem;
+		r.HbLocked = (byte)(p.hbLocked ? 1 : 0);
+		for (int k = 0; k < 13; k++) r.HideInfo[k] = (byte)(p.hideInfo[k] ? 1 : 0);
+		for (int k = 0; k < 12; k++) r.BuilderAccStatus[k] = (byte)p.builderAccStatus[k];
+		r.AccWatch = p.accWatch; r.AccWatchTime = p.accWatchTime;
+		r.AccDepthMeter = p.accDepthMeter; r.AccCompass = p.accCompass;
+		r.AccCalendar = (byte)(p.accCalendar ? 1 : 0); r.AccWeatherRadio = (byte)(p.accWeatherRadio ? 1 : 0);
+		r.AccStopwatch = (byte)(p.accStopwatch ? 1 : 0); r.AccOreFinder = (byte)(p.accOreFinder ? 1 : 0);
+		r.AccFishFinder = (byte)(p.accFishFinder ? 1 : 0); r.AccJarOfSouls = (byte)(p.accJarOfSouls ? 1 : 0);
+		r.AccDreamCatcher = (byte)(p.accDreamCatcher ? 1 : 0); r.AccCritterGuide = (byte)(p.accCritterGuide ? 1 : 0);
+		r.AccCritterGuideNumber = p.accCritterGuideNumber; r.AccCritterGuideCounter = p.accCritterGuideCounter;
+		r.AccThirdEye = (byte)(p.accThirdEye ? 1 : 0); r.AccThirdEyeNumber = p.accThirdEyeNumber; r.AccThirdEyeCounter = p.accThirdEyeCounter;
+		r.Spectating = p.spectating;
+		r.CanDeathSpectate = (byte)(p.CanDeathSpectate ? 1 : 0);
+		r.Sign = p.sign; r.Chest = p.chest;
 		Vector2 arm = p.GetArmPosition();
 		r.ArmX = arm.X; r.ArmY = arm.Y;
 		p.sleeping.GetSleepingOffsetInfo(p, out Vector2 sleep);

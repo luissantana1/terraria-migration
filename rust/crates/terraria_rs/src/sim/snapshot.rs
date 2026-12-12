@@ -523,6 +523,44 @@ pub struct PlayerSnap {
     /// Version 41. `mount.BuffType` (`Mount._data.buff`, read through `Mount.CheckBuff`) when `mount.Active`, else -1. The
     /// buff removal calls `CheckBuff` only with the mount active, so this one value gives the same answers.
     pub mount_buff: i32,
+    /// Version 42 (plan 70 8c2b part 2, approved by the user 2026-12-12, decisions 24 and 25). `Player.selectedItem` (the
+    /// hotbar index, `selectedItemState.Selected`).
+    pub selected_item: i32,
+    /// Version 42. `Player.hbLocked` (1 when set).
+    pub hb_locked: u8,
+    /// Version 42. `Player.hideInfo`, one u8 per info toggle (pristine Player.cs 795 declares 13, the decision said 15).
+    pub hide_info: [u8; 13],
+    /// Version 42. `Player.builderAccStatus` (`BuilderAccToggleIDs.Count` = 12 entries; each is 0 to 3).
+    pub builder_acc_status: [u8; 12],
+    /// Version 42. The accessory flags `Main.DrawInfoAccs` (47791-48371) reads, as the equip update leaves them: `accWatch`
+    /// (int), `accWatchTime` (double), `accDepthMeter` and `accCompass` (int), then the bools as u8.
+    pub acc_watch: i32,
+    pub acc_watch_time: f64,
+    pub acc_depth_meter: i32,
+    pub acc_compass: i32,
+    pub acc_calendar: u8,
+    pub acc_weather_radio: u8,
+    pub acc_stopwatch: u8,
+    pub acc_ore_finder: u8,
+    pub acc_fish_finder: u8,
+    pub acc_jar_of_souls: u8,
+    pub acc_dream_catcher: u8,
+    pub acc_critter_guide: u8,
+    /// Version 42. `accCritterGuideNumber` and `accCritterGuideCounter` (bytes in pristine).
+    pub acc_critter_guide_number: u8,
+    pub acc_critter_guide_counter: u8,
+    pub acc_third_eye: u8,
+    /// Version 42. `accThirdEyeNumber` and `accThirdEyeCounter` (bytes in pristine).
+    pub acc_third_eye_number: u8,
+    pub acc_third_eye_counter: u8,
+    /// Version 42. `Player.spectating` (-1 when not spectating).
+    pub spectating: i32,
+    /// Version 42. `Player.CanDeathSpectate` (Player.cs 4079: `dead && !ghost && deadTime >= DeadSpectatingLockoutTime` (60)),
+    /// packed by the host as one u8; `deadTime` itself is not in the snapshot.
+    pub can_death_spectate: u8,
+    /// Version 42. `Player.sign` (-1 when no sign is open) and `Player.chest` (-1 when no chest is open).
+    pub sign: i32,
+    pub chest: i32,
 }
 
 /// [`PlayerSnap::held_bits`] (version 26): `JustDroppedAnItem || !IsAllowedToHoldItems`.
@@ -593,9 +631,9 @@ pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2; 36: the light list [`LightRow`] after the player table, one row per `Lighting.AddLight` call of the tick, plan 69 7g6 s3, approved by the user 2026-12-11; 37: `held_item_scale` in [`PlayerSnap`], plan 69 L2 item 4, approved by the user 2026-12-11; 38: `dont_take_damage_from_hostiles` in [`EntitySnap`] (NPC rows) and the four pillar shield strengths in [`WorldSnap`], plan 69 L4 parts 2 and 4, approved by the user 2026-12-11; 39: `minion_attack_target_npc` in [`PlayerSnap`] and the smart cursor outputs in [`WorldSnap`] (`smart_cursor_*`, `locked_direction_*`), plan 70 8c1 part 3, approved by the user 2026-12-11; 40: the NPC health bar and name fields of [`EntitySnap`] (`show_life`, `name_over`, `net_offset`, `real_life`, `shimmer_transparency`, `homeless`, `show_indicator`, `given_name_len`, `given_name`) and the player `team`, `name_len` and `name` of [`PlayerSnap`], plan 70 8c1 part 4, approved by the user 2026-12-11; 41: the resource bar inputs of [`PlayerSnap`] (`stat_life_max`, `ghost`, `buff_type` and `buff_time` for the 44 slots, `breath`, `breath_max`, `lava_time`, `lava_max`, `lava_wet`, `honey_wet`, `mount_buff`) and [`WorldSnap::vampire_seed`], plan 70 8c2a, approved by the user 2026-12-12). The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2; 36: the light list [`LightRow`] after the player table, one row per `Lighting.AddLight` call of the tick, plan 69 7g6 s3, approved by the user 2026-12-11; 37: `held_item_scale` in [`PlayerSnap`], plan 69 L2 item 4, approved by the user 2026-12-11; 38: `dont_take_damage_from_hostiles` in [`EntitySnap`] (NPC rows) and the four pillar shield strengths in [`WorldSnap`], plan 69 L4 parts 2 and 4, approved by the user 2026-12-11; 39: `minion_attack_target_npc` in [`PlayerSnap`] and the smart cursor outputs in [`WorldSnap`] (`smart_cursor_*`, `locked_direction_*`), plan 70 8c1 part 3, approved by the user 2026-12-11; 40: the NPC health bar and name fields of [`EntitySnap`] (`show_life`, `name_over`, `net_offset`, `real_life`, `shimmer_transparency`, `homeless`, `show_indicator`, `given_name_len`, `given_name`) and the player `team`, `name_len` and `name` of [`PlayerSnap`], plan 70 8c1 part 4, approved by the user 2026-12-11; 41: the resource bar inputs of [`PlayerSnap`] (`stat_life_max`, `ghost`, `buff_type` and `buff_time` for the 44 slots, `breath`, `breath_max`, `lava_time`, `lava_max`, `lava_wet`, `honey_wet`, `mount_buff`) and [`WorldSnap::vampire_seed`], plan 70 8c2a, approved by the user 2026-12-12; 42: the hotbar, info and builder accessory inputs of [`PlayerSnap`] (`selected_item`, `hb_locked`, `hide_info`, `builder_acc_status`, the `acc_*` flags, `spectating`, `can_death_spectate`, `sign`, `chest`) and [`WorldSnap::world_surface`] and `rock_layer`, plan 70 8c2b part 2, approved by the user 2026-12-12). The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 41;
+pub const SNAP_VERSION: u32 = 42;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -701,6 +739,10 @@ pub struct WorldSnap {
     /// Version 41 (plan 70 8c2a, approved by the user 2026-12-12): `Main.vampireSeed` (1 or 0), a world flag read by the
     /// buff time code (`TryGetBuffTime`: the vampire seed's short buffs). It is world state, not a player field.
     pub vampire_seed: u8,
+    /// Version 42 (plan 70 8c2b part 2, approved by the user 2026-12-12): `Main.worldSurface` and `Main.rockLayer` (doubles, as
+    /// vanilla declares them). `bloodMoon` and `eclipse` were already carried (event bits 1 and 2).
+    pub world_surface: f64,
+    pub rock_layer: f64,
 }
 
 /// One `Lighting.AddLight` call (version 36): the tile cell and the colour, as vanilla's `AddLight(i, j, r, g, b)` takes them.
@@ -882,8 +924,8 @@ mod dump_tests {
     fn the_visual_clocks_are_carried_and_a_version_4_dump_still_reads_without_them() {
         // The v4 part, the two clocks, then the version 7 fields (event flags u64, two f32), then the version 12 day rate (i32),
         // the version 32 mouse text colour (u8), the version 38 pillar shield strengths (four u16), the version 39 smart
-        // cursor outputs (u8, i32, i32, u8, i8, i8) and the version 41 vampire seed (u8).
-        assert_eq!(std::mem::size_of::<WorldSnap>(), WORLD_SNAP_V4_SIZE + 8 + 4 + 8 + 4 + 4 + 4 + 1 + 4 * 2 + 1 + 4 + 4 + 3 + 1);
+        // cursor outputs (u8, i32, i32, u8, i8, i8) the version 41 vampire seed (u8) and the version 42 world surface and rock layer (two f64).
+        assert_eq!(std::mem::size_of::<WorldSnap>(), WORLD_SNAP_V4_SIZE + 8 + 4 + 8 + 4 + 4 + 4 + 1 + 4 * 2 + 1 + 4 + 4 + 3 + 1 + 8 + 8);
         let world = WorldSnap { tick: 9, time: 2.0, time_for_visual_effects: 215_999.0, global_time_wrapped_hourly: 1234.5, ..WorldSnap::default() };
         let world_bytes = unsafe { std::mem::transmute::<WorldSnap, [u8; std::mem::size_of::<WorldSnap>()]>(world) };
         let mut bytes = Vec::new();
@@ -955,6 +997,16 @@ mod dump_tests {
             buff_type: buffs,
             breath: 150,
             mount_buff: -1,
+            // Version 42: the hotbar, info accessory and builder fields survive the round trip.
+            selected_item: 3,
+            hide_info: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+            builder_acc_status: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3],
+            acc_watch_time: 12.5,
+            acc_third_eye_counter: 15,
+            spectating: -1,
+            can_death_spectate: 1,
+            sign: -1,
+            chest: 4,
             ..PlayerSnap::default()
         };
         let mut with_players = bytes.clone();

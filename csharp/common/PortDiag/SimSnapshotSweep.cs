@@ -50,6 +50,8 @@ internal static unsafe class SimSnapshotSweep
 				|| world.LockedDirectionSet != dirSet || world.LockedDirectionX != dirX || world.LockedDirectionY != dirY) Miss("smart cursor at tick " + SimHost.Tick);
 			// Version 41: Main.vampireSeed (a world flag), against the managed static.
 			if (world.VampireSeed != (Main.vampireSeed ? 1 : 0)) Miss("vampire seed at tick " + SimHost.Tick);
+			// Version 42: Main.worldSurface and Main.rockLayer, bit for bit.
+			if (BitConverter.DoubleToInt64Bits(world.WorldSurface) != BitConverter.DoubleToInt64Bits(Main.worldSurface) || BitConverter.DoubleToInt64Bits(world.RockLayer) != BitConverter.DoubleToInt64Bits(Main.rockLayer)) Miss("world surface or rock layer at tick " + SimHost.Tick);
 		}
 		// Version 7: the event flags and the cloud values (bit for bit).
 		if (world.EventFlags != SimHost.EventFlags() || BitConverter.SingleToInt32Bits(world.CloudBGActive) != BitConverter.SingleToInt32Bits(Main.cloudBGActive) || BitConverter.SingleToInt32Bits(world.CloudAlpha) != BitConverter.SingleToInt32Bits(Main.cloudAlpha)) Miss("event flags or clouds at tick " + SimHost.Tick);
@@ -122,6 +124,7 @@ internal static unsafe class SimSnapshotSweep
 			for (int b = 0; b < sizeof(SimHost.NativePlayerSnap); b++) if (pa[b] != pb[b]) { Miss("player slot " + i + " byte " + b + " at tick " + SimHost.Tick); break; }
 			CheckV40Player(got, i);
 			CheckV41Player(got, i);
+			CheckV42Player(got, i);
 		}
 		if (at != count) Miss("player rows " + count + " expected " + at + " at tick " + SimHost.Tick);
 	}
@@ -186,6 +189,26 @@ internal static unsafe class SimSnapshotSweep
 			&& g.MountBuff == (p.mount.Active ? p.mount.BuffType : -1);
 		for (int k = 0; ok && k < Player.maxBuffs; k++) ok = g.BuffType[k] == p.buffType[k] && g.BuffTime[k] == p.buffTime[k];
 		if (!ok) Miss("player version 41 fields slot " + slot + " at tick " + SimHost.Tick);
+	}
+
+	// Version 42 (plan 70 8c2b part 2): the hotbar, info accessory and builder toggle inputs, against the managed player after the
+	// tick (not through the packer). CanDeathSpectate is re-evaluated from dead, ghost and deadTime (the vanilla rule, Player.cs 4079).
+	private static unsafe void CheckV42Player(SimHost.NativePlayerSnap g, int slot)
+	{
+		Player p = Main.player[slot];
+		bool canSpectate = p.dead && !p.ghost && p.deadTime >= Player.DeadSpectatingLockoutTime;
+		bool ok = g.SelectedItem == p.selectedItem && g.HbLocked == (p.hbLocked ? 1 : 0)
+			&& g.AccWatch == p.accWatch && BitConverter.DoubleToInt64Bits(g.AccWatchTime) == BitConverter.DoubleToInt64Bits(p.accWatchTime)
+			&& g.AccDepthMeter == p.accDepthMeter && g.AccCompass == p.accCompass
+			&& g.AccCalendar == (p.accCalendar ? 1 : 0) && g.AccWeatherRadio == (p.accWeatherRadio ? 1 : 0) && g.AccStopwatch == (p.accStopwatch ? 1 : 0)
+			&& g.AccOreFinder == (p.accOreFinder ? 1 : 0) && g.AccFishFinder == (p.accFishFinder ? 1 : 0) && g.AccJarOfSouls == (p.accJarOfSouls ? 1 : 0)
+			&& g.AccDreamCatcher == (p.accDreamCatcher ? 1 : 0) && g.AccCritterGuide == (p.accCritterGuide ? 1 : 0)
+			&& g.AccCritterGuideNumber == p.accCritterGuideNumber && g.AccCritterGuideCounter == p.accCritterGuideCounter
+			&& g.AccThirdEye == (p.accThirdEye ? 1 : 0) && g.AccThirdEyeNumber == p.accThirdEyeNumber && g.AccThirdEyeCounter == p.accThirdEyeCounter
+			&& g.Spectating == p.spectating && g.CanDeathSpectate == (canSpectate ? 1 : 0) && g.Sign == p.sign && g.Chest == p.chest;
+		for (int k = 0; ok && k < 13; k++) ok = g.HideInfo[k] == (p.hideInfo[k] ? 1 : 0);
+		for (int k = 0; ok && k < 12; k++) ok = g.BuilderAccStatus[k] == p.builderAccStatus[k];
+		if (!ok) Miss("player version 42 fields slot " + slot + " at tick " + SimHost.Tick);
 	}
 
 	// Version 40 (plan 70 8c1 part 4): an NPC's ShowLife, nameOver, netOffset, realLife, shimmerTransparency, homeless,
