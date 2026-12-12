@@ -423,6 +423,31 @@ Read but NOT in this bump (not approved; each is a named gap, not added; a furth
 - Sources: the host packs the player fields in `PlayerSnapOf` and the world flag in `PublishSnapshot` (SimHost.cs); the sweep
   compares every new field with the managed statics each tick.
 
+### Decisions of 2026-12-12 ('8c2b part 2' answers 1 and 2): snapshot v42 (approved) and client-kept UI values
+
+- **Decision 24 (answer 2): the client keeps these UI values, as vanilla does (decision 17 pattern).** Not in the snapshot:
+  `hotbarScale[10]` (the hotbar's slot scale, 8d), the draw gates `playerInventory` (Main.cs 1768) and `ingameOptionsWindow`
+  (Main.cs 706), `mouseExit` and `exitScale` (the settings button, Main.cs 2027, 2029), `speedSlice[8]`, `displayedFishingInfo`
+  and `checkDPSTime` (the info accessories). VALIDATION_RULES.md has the row of 2026-12-12.
+- **Decision 25 (answer 1): snapshot v42, ONE bump, for these fields only.** Approved by the user 2026-12-12. Nothing else may be
+  added; anything else the in-world layers need is a stop for the user.
+  - Player row: `selectedItem` (the hotbar index, `Player.selectedItem`); `hbLocked` (u8); `hideInfo[15]` (u8 each, the info
+    toggles); `builderAccStatus[12]` (u8 each); the accessory flags the info accessories read: `accWatch`, `accWatchTime`,
+    `accDepthMeter`, `accCompass`, `accCalendar`, `accWeatherRadio`, `accStopwatch`, `accOreFinder`, `accFishFinder`,
+    `accJarOfSouls`, `accDreamCatcher`, `accCritterGuide` (+ `accCritterGuideNumber`, `accCritterGuideCounter`), `accThirdEye`
+    (+ `accThirdEyeNumber`, `accThirdEyeCounter`), as the 8c2b table lists them (the full read of `DrawInfoAccs`, 47791-48371,
+    is to be re-checked name by name in part 2; a missing name is a stop, not an addition); `spectating` (i32);
+    `CanDeathSpectate` (u8): vanilla evaluates `dead && !ghost && deadTime >= DeadSpectatingLockoutTime` (Player.cs 4079, lockout
+    60, Player.cs 1623). `dead` and `ghost` are in the snapshot, `deadTime` is not, so it is not computable client-side: the host
+    packs the value, and `deadTime` itself is not added; `sign` (i32, the sign index for the gate at 48449); `chest` (i32, the
+    open chest for the info gate).
+  - World row: `worldSurface`, `rockLayer` (f64, as vanilla declares them), `bloodMoon`, `eclipse` (bool, u8), skipping any the
+    snapshot already has (grep first in part 1).
+  - Not added: inventory slots (8d; the hotbar and its lock icon move with the inventory), `cursorScale` and `buffAlpha`
+    (decision 22), and the client-kept values of decision 24.
+- Sources: the host packs the player fields in `PlayerSnapOf` and the world fields in `PublishSnapshot` (SimHost.cs); the sweep
+  compares every new field with the managed statics each tick.
+
 ## 8a status (final, 2026-12-10)
 
 Stop 8a, the first stop of plan 70. All four parts have a tool and a check. The HUD is recorded; the inventory, chest and
