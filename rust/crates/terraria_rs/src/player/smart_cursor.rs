@@ -1380,7 +1380,7 @@ impl<'a> Look<'a> {
 const FORCE_SLICE: u8 = 2;
 
 /// The sub-slices ported and green against the battery (the harness runs the states up to it by default).
-pub const IMPLEMENTED_SLICE: u8 = 3;
+pub const IMPLEMENTED_SLICE: u8 = 4;
 
 /// `WorldGen.InWorld(x, y, fluff)`.
 fn in_world(inp: &SmartCursorIn, x: i32, y: i32, fluff: i32) -> bool {
@@ -1835,28 +1835,779 @@ impl<'a> Look<'a> {
     }
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------------
+// C-L4: plant, paint and item steps (SmartCursorHelper.cs 224-580, 622-817, 895-1107).
+
+/// `WorldGen.CanCutTile(x, y, context)`.
+fn can_cut_tile_at(l: &Look, x: i32, y: i32) -> R<bool> {
+    let below = l.tile(x, y + 1)?;
+    let here = l.t(x, y)?;
+    if let Some(b) = below {
+        if here.wall != 350 && b.ty != 78 && b.ty != 380 && b.ty != 579 {
+            if here.ty == 254 {
+                return Ok(here.fx >= 144);
+            }
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+impl<'a> Look<'a> {
+    /// `!Main.tile[x - 1, y].active() || ...` (the four neighbours, left, below, right, above).
+    fn edge_open(&self, i: i32, j: i32) -> R<bool> {
+        Ok(!self.active_at(i - 1, j)? || !self.active_at(i, j + 1)? || !self.active_at(i + 1, j)? || !self.active_at(i, j - 1)?)
+    }
+
+    fn corner_open(&self, i: i32, j: i32) -> R<bool> {
+        Ok(!self.active_at(i - 1, j - 1)? || !self.active_at(i - 1, j + 1)? || !self.active_at(i + 1, j + 1)? || !self.active_at(i + 1, j - 1)?)
+    }
+
+    fn step_staff_of_regrowth(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        let ty = self.info.item.type_;
+        if (ty != 213 && ty != 5295) || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j)?;
+                let flag = self.edge_open(i, j)?;
+                let flag2 = self.corner_open(i, j)?;
+                if tile.active() && !tile.inactive() && tile.ty == 0 && (flag || flag2) {
+                    self.targets.push(Point::new(i, j));
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    fn step_grass_seeds(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        if *fx > -1 || *fy > -1 {
+            return Ok(());
+        }
+        let ty = self.info.item.type_;
+        if ty < 0 || ty >= ITEM_COUNT || crate::item::id_sets::GRASS_SEEDS.get(ty) == 0 {
+            return Ok(());
+        }
+        self.targets.clear();
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j)?;
+                let flag = self.edge_open(i, j)?;
+                let flag2 = self.corner_open(i, j)?;
+                if tile.active() && !tile.inactive() && (flag || flag2) {
+                    let ok = match ty {
+                        59 | 2171 => tile.ty == 0 || tile.ty == 59,
+                        194 | 195 => tile.ty == 59,
+                        5214 => tile.ty == 57,
+                        _ => tile.ty == 0,
+                    };
+                    if ok {
+                        self.targets.push(Point::new(i, j));
+                    }
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    fn step_moss(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        if *fx > -1 || *fy > -1 {
+            return Ok(());
+        }
+        let ty = self.info.item.type_;
+        if ty < 0 || ty >= ITEM_COUNT || crate::item::id_sets::MOSS.get(ty) == 0 {
+            return Ok(());
+        }
+        self.targets.clear();
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j)?;
+                let flag = self.edge_open(i, j)?;
+                let flag2 = self.corner_open(i, j)?;
+                if tile.active() && !tile.inactive() && (flag || flag2) && (tile.ty == 1 || tile.ty == 38) {
+                    self.targets.push(Point::new(i, j));
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    /// `Main.tileCut[t.type] || BreakableWhenPlacing[t.type]` on a tile the caller already knows is read.
+    fn cut_or_breakable(&self, ty: i32) -> bool {
+        set(&ms::TILE_CUT, ty) || set(&ts::BREAKABLE_WHEN_PLACING, ty)
+    }
+
+    fn step_clay_pots(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        if self.info.item.create_tile != 78 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        let (stx, sty) = (self.info.screen_target_x, self.info.screen_target_y);
+        let mut flag = false;
+        if self.t(stx, sty)?.active() {
+            flag = true;
+        }
+        if !in_tile_bounds(stx, sty, rsx, rsy, rex, rey) {
+            flag = true;
+        }
+        if !flag {
+            for i in rsx..=rex {
+                for j in rsy..=rey {
+                    let tile = self.t(i, j)?;
+                    let tile2 = self.t(i, j + 1)?;
+                    if (!tile.active() || self.cut_or_breakable(tile.ty)) && tile2.nactive() && !tile2.half() && tile2.slope() == 0 && self.solid(tile2.ty) {
+                        self.targets.push(Point::new(i, j));
+                    }
+                }
+            }
+        }
+        let f = |s: &Self, p: Point| s.empty_tile(p.x, p.y, true);
+        self.finish_nearest(fx, fy, &f, true)
+    }
+
+    fn step_planter_box(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        if self.info.item.create_tile != 380 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        let st = self.t(self.info.screen_target_x, self.info.screen_target_y)?;
+        let flag = st.active() && st.ty == 380;
+        if !flag {
+            for i in rsx..=rex {
+                for j in rsy..=rey {
+                    let tile = self.t(i, j)?;
+                    if tile.active() && tile.ty == 380 {
+                        let l = self.t(i - 1, j)?;
+                        if !l.active() || self.cut_or_breakable(l.ty) {
+                            self.targets.push(Point::new(i - 1, j));
+                        }
+                        let r = self.t(i + 1, j)?;
+                        if !r.active() || self.cut_or_breakable(r.ty) {
+                            self.targets.push(Point::new(i + 1, j));
+                        }
+                    }
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, true)
+    }
+
+    /// `WorldGen.IsAlchemyPlantHarvestable(style, y)`.
+    fn is_alchemy_plant_harvestable(&self, style: i32, y: i32) -> bool {
+        let inp = self.inp;
+        if style == 0 && inp.day_time {
+            return true;
+        }
+        if style == 1 && !inp.day_time {
+            return true;
+        }
+        if style == 3 && !inp.day_time && (inp.blood_moon || inp.moon_phase == 0) {
+            return true;
+        }
+        if style == 4 && (inp.raining || inp.cloud_alpha > 0.0) {
+            return true;
+        }
+        if style == 5 {
+            let mut flag = y as f64 > inp.world_surface;
+            if inp.remix_world {
+                flag = y < inp.max_tiles_y - 350;
+            }
+            if (!inp.raining || flag) && inp.time > 40500.0 {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// `WorldGen.IsHarvestableHerbWithSeed(type, style, y)`.
+    fn is_harvestable_herb_with_seed(&self, ty: i32, style: i32, y: i32) -> bool {
+        match ty {
+            83 | 84 => ty == 84 || self.is_alchemy_plant_harvestable(style, y),
+            _ => false,
+        }
+    }
+
+    fn step_alchemy_seeds(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        if self.info.item.create_tile != 82 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        let style = self.info.item.place_style;
+        self.targets.clear();
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j)?;
+                let tile2 = self.t(i, j + 1)?;
+                let num = !tile.active()
+                    || set(&ts::BREAKABLE_WHEN_PLACING, tile.ty)
+                    || (set(&ms::TILE_CUT, tile.ty) && tile.ty != 82 && tile.ty != 83)
+                    || self.is_harvestable_herb_with_seed(tile.ty, tile.fx / 18, j);
+                let flag = tile2.nactive() && !tile2.half() && tile2.slope() == 0;
+                if !num || !flag {
+                    continue;
+                }
+                let b = tile2.ty;
+                let base = b == 78 || b == 380;
+                let skip = match style {
+                    0 => !(base || b == 2 || b == 477 || b == 109 || b == 492) || tile.liquid > 0,
+                    1 => !(base || b == 60) || tile.liquid > 0,
+                    2 => !(base || b == 0 || b == 59) || tile.liquid > 0,
+                    3 => !(base || b == 203 || b == 199 || b == 23 || b == 25) || tile.liquid > 0,
+                    4 => !(base || b == 53 || b == 116) || (tile.liquid > 0 && tile.lava()),
+                    5 => !(base || b == 57 || b == 633) || (tile.liquid > 0 && !tile.lava()),
+                    6 => !(base || b == 147 || b == 161 || b == 163 || b == 164 || b == 200) || (tile.liquid > 0 && tile.lava()),
+                    _ => false,
+                };
+                if skip {
+                    continue;
+                }
+                self.targets.push(Point::new(i, j));
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    fn step_empty_buckets(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        if self.info.item.type_ != 205 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j)?;
+                if tile.liquid <= 0 {
+                    continue;
+                }
+                let num = tile.liquid_type();
+                let mut num2 = 0;
+                for k in i - 1..=i + 1 {
+                    for l in j - 1..=j + 1 {
+                        let n = self.t(k, l)?;
+                        if n.liquid_type() == num {
+                            num2 += n.liquid;
+                        }
+                    }
+                }
+                if num2 > 100 {
+                    self.targets.push(Point::new(i, j));
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    fn step_paint_scrapper(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        if crate::item::id_sets::IS_PAINT_SCRAPER.get(self.info.item.type_) == 0 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j)?;
+                let mut flag = false;
+                if tile.active() {
+                    flag |= tile.color() > 0;
+                    flag |= tile.ty == 184;
+                    flag |= tile.fullbright_block();
+                    flag |= tile.invisible_block();
+                }
+                if tile.wall > 0 {
+                    flag |= tile.wall_color() > 0;
+                    flag |= tile.fullbright_wall();
+                    flag |= tile.invisible_wall();
+                }
+                if flag {
+                    self.targets.push(Point::new(i, j));
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    fn step_paint_brush(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        let ty = self.info.item.type_;
+        let (paint, coat) = (self.info.paint_lookup, self.info.paint_coating_lookup);
+        if (ty != 1071 && ty != 1543) || (paint == 0 && coat == 0) || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j)?;
+                if tile.active() && ((paint != 0 && tile.color() != paint) || (coat == 1 && !tile.fullbright_block()) || (coat == 2 && !tile.invisible_block())) {
+                    self.targets.push(Point::new(i, j));
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    fn step_paint_roller(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        let ty = self.info.item.type_;
+        let (paint, coat) = (self.info.paint_lookup, self.info.paint_coating_lookup);
+        if (ty != 1072 && ty != 1544) || (paint == 0 && coat == 0) || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j)?;
+                if tile.wall > 0
+                    && (!tile.active() || !self.solid(tile.ty) || self.solid_top(tile.ty))
+                    && ((paint != 0 && tile.wall_color() != paint) || (coat == 1 && !tile.fullbright_wall()) || (coat == 2 && !tile.invisible_wall()))
+                {
+                    self.targets.push(Point::new(i, j));
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    fn step_boulders(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        let ct = self.info.item.create_tile;
+        if ct <= -1 || ct >= TILE_COUNT || !set(&ts::BOULDERS, ct) || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j + 1)?;
+                let tile2 = self.t(i + 1, j + 1)?;
+                let mut flag = true;
+                if !tile2.nactive() || !tile.nactive() {
+                    flag = false;
+                }
+                if tile2.slope() > 0 || tile.slope() > 0 || tile2.half() || tile.half() {
+                    flag = false;
+                }
+                if (!self.solid(tile2.ty) && !set(&ms::TILE_TABLE, tile2.ty)) || (!self.solid(tile.ty) && !set(&ms::TILE_TABLE, tile.ty)) {
+                    flag = false;
+                }
+                if self.no_attach(tile2.ty) || self.no_attach(tile.ty) {
+                    flag = false;
+                }
+                for k in i..=i + 1 {
+                    for l in j - 1..=j {
+                        let t3 = self.t(k, l)?;
+                        if t3.active() && !set(&ms::TILE_CUT, t3.ty) {
+                            flag = false;
+                        }
+                    }
+                }
+                let (rx, ry) = (i * 16, j * 16 - 16);
+                for m in 0..255usize {
+                    let p = self.inp.peers.get(m).copied().unwrap_or_default();
+                    if p.active && !p.dead && p.x < rx + 32 && rx < p.x + p.width && p.y < ry + 32 && ry < p.y + p.height {
+                        flag = false;
+                        break;
+                    }
+                }
+                if flag {
+                    self.targets.push(Point::new(i, j));
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    fn step_pigronata(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        if self.info.item.create_tile != 454 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        for i in rsx..=rex {
+            let mut j = rsy;
+            while j <= rey && !(j as f64 > self.inp.world_surface - 2.0) {
+                let mut flag = true;
+                for k in i - 2..=i + 1 {
+                    for l in j - 1..=j + 2 {
+                        let tile = self.t(k, l)?;
+                        if l == j - 1 {
+                            if !self.solid_tile(&tile) {
+                                flag = false;
+                            }
+                        } else if tile.active() && (!set(&ms::TILE_CUT, tile.ty) || tile.ty == 454) {
+                            flag = false;
+                        }
+                    }
+                }
+                if flag {
+                    self.targets.push(Point::new(i, j));
+                }
+                j += 1;
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    fn step_pumpkin_seeds(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        if self.info.item.create_tile != 254 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let tile = self.t(i, j + 1)?;
+                let tile2 = self.t(i + 1, j + 1)?;
+                if j as f64 > self.inp.world_surface - 2.0 {
+                    break;
+                }
+                let mut flag = true;
+                if !tile2.active() || !tile.active() {
+                    flag = false;
+                }
+                if tile2.slope() > 0 || tile.slope() > 0 || tile2.half() || tile.half() {
+                    flag = false;
+                }
+                let grass = |t: i32| t == 2 || t == 477 || t == 109 || t == 492;
+                if !grass(tile2.ty) || !grass(tile.ty) {
+                    flag = false;
+                }
+                for k in i..=i + 1 {
+                    for l in j - 1..=j {
+                        let t3 = self.t(k, l)?;
+                        if t3.active() && (t3.ty < 0 || t3.ty >= TILE_COUNT || self.solid(t3.ty) || !can_cut_tile_at(self, k, l)?) {
+                            flag = false;
+                        }
+                    }
+                }
+                if flag {
+                    self.targets.push(Point::new(i, j));
+                }
+            }
+        }
+        self.finish_nearest(fx, fy, &all, false)
+    }
+}
+
+/// `TileID.Count`.
+const TILE_COUNT: i32 = 754;
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// C-L4 (continued): minecart tracks, acorns, gem and vanity corns.
+
+/// `Utils.SafeNormalize(v, UnitY)` (`Vector2.Normalize` scales by `1f / (float)Math.Sqrt(x * x + y * y)`).
+fn safe_normalize_unit_y(v: Vec2) -> Vec2 {
+    if v.x == 0.0 && v.y == 0.0 || v.x.is_nan() || v.y.is_nan() {
+        return Vec2::new(0.0, 1.0);
+    }
+    let val = 1.0f32 / (((v.x * v.x + v.y * v.y) as f64).sqrt() as f32);
+    Vec2::new(v.x * val, v.y * val)
+}
+
+impl<'a> Look<'a> {
+    fn is_track(&self, x: i32, y: i32) -> R<bool> {
+        let t = self.t(x, y)?;
+        Ok(t.active() && t.ty == 314)
+    }
+
+    /// `!tile.active() || tileCut[type] || BreakableWhenPlacing[type]` at (x, y).
+    fn open_for_track(&self, x: i32, y: i32) -> R<bool> {
+        let t = self.t(x, y)?;
+        Ok(!t.active() || self.cut_or_breakable(t.ty))
+    }
+
+    /// The tail of the two track steps: the nearest target that has no track above or below it.
+    fn finish_track_targets(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        let f = |s: &Self, p: Point| -> R<bool> { Ok((!s.is_track(p.x, p.y - 1)?) && (!s.is_track(p.x, p.y + 1)?)) };
+        self.finish_nearest(fx, fy, &f, true)
+    }
+
+    fn step_minecart_tracks(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        let ty = self.info.item.type_;
+        let (stx, sty) = (self.info.screen_target_x, self.info.screen_target_y);
+        if (ty == 2340 || ty == 2739) && *fx == -1 && *fy == -1 {
+            self.targets.clear();
+            let value = safe_normalize_unit_y(self.inp.mouse_world.sub(self.info.center));
+            let num = value.dot(Vec2::new(0.0, -1.0));
+            let flag = num >= 0.5;
+            let flag2 = num <= -0.5;
+            let num2 = value.dot(Vec2::new(1.0, 0.0));
+            let mut flag3 = num2 >= 0.5;
+            let mut flag4 = num2 <= -0.5;
+            let flag5 = flag & flag4;
+            let flag6 = flag & flag3;
+            let flag7 = flag2 & flag4;
+            let flag8 = flag2 & flag3;
+            if flag5 {
+                flag4 = false;
+            }
+            if flag6 {
+                flag3 = false;
+            }
+            if flag7 {
+                flag4 = false;
+            }
+            if flag8 {
+                flag3 = false;
+            }
+            let st = self.t(stx, sty)?;
+            let flag9 = st.active() && st.ty == 314;
+            if !flag9 {
+                for i in rsx..=rex {
+                    for j in rsy..=rey {
+                        let tile = self.t(i, j)?;
+                        if tile.active() && tile.ty == 314 {
+                            let flag10 = self.is_track(i + 1, j + 1)?;
+                            let flag11 = self.is_track(i + 1, j - 1)?;
+                            let flag12 = self.is_track(i - 1, j + 1)?;
+                            let flag13 = self.is_track(i - 1, j - 1)?;
+                            if flag5 && self.open_for_track(i - 1, j - 1)? && !(!flag10 & flag11) && !flag12 {
+                                self.targets.push(Point::new(i - 1, j - 1));
+                            }
+                            if flag4 && self.open_for_track(i - 1, j)? {
+                                self.targets.push(Point::new(i - 1, j));
+                            }
+                            if flag7 && self.open_for_track(i - 1, j + 1)? && !(!flag11 & flag10) && !flag13 {
+                                self.targets.push(Point::new(i - 1, j + 1));
+                            }
+                            if flag6 && self.open_for_track(i + 1, j - 1)? && !(!flag12 & flag13) && !flag10 {
+                                self.targets.push(Point::new(i + 1, j - 1));
+                            }
+                            if flag3 && self.open_for_track(i + 1, j)? {
+                                self.targets.push(Point::new(i + 1, j));
+                            }
+                            if flag8 && self.open_for_track(i + 1, j + 1)? && !(!flag13 & flag12) && !flag11 {
+                                self.targets.push(Point::new(i + 1, j + 1));
+                            }
+                        }
+                    }
+                }
+            }
+            self.finish_track_targets(fx, fy)?;
+        }
+        if ty != 2492 || *fx != -1 || *fy != -1 {
+            return Ok(());
+        }
+        self.targets.clear();
+        let st = self.t(stx, sty)?;
+        let flag14 = st.active() && st.ty == 314;
+        if !flag14 {
+            for l in rsx..=rex {
+                for m in rsy..=rey {
+                    let tile2 = self.t(l, m)?;
+                    if tile2.active() && tile2.ty == 314 {
+                        if self.open_for_track(l - 1, m)? {
+                            self.targets.push(Point::new(l - 1, m));
+                        }
+                        if self.open_for_track(l + 1, m)? {
+                            self.targets.push(Point::new(l + 1, m));
+                        }
+                    }
+                }
+            }
+        }
+        self.finish_track_targets(fx, fy)
+    }
+
+    /// The nine tiles the sapling steps read: (i, j), above, below, left, right, i-2, i+2, i-3, i+3 (in that order).
+    fn sapling_tiles(&self, i: i32, j: i32) -> R<[T; 9]> {
+        Ok([
+            self.t(i, j)?,
+            self.t(i, j - 1)?,
+            self.t(i, j + 1)?,
+            self.t(i - 1, j)?,
+            self.t(i + 1, j)?,
+            self.t(i - 2, j)?,
+            self.t(i + 2, j)?,
+            self.t(i - 3, j)?,
+            self.t(i + 3, j)?,
+        ])
+    }
+
+    fn step_acorns(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        let (num, num2, num3) = (9, 14, 20);
+        if self.info.item.type_ != 27 || *fx != -1 || *fy != -1 || rsy <= 20 {
+            return Ok(());
+        }
+        self.targets.clear();
+        let sapling = |t: &T| t.active() && set(&ts::COMMON_SAPLING, t.ty);
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let [tile, tile2, tile3, tile4, tile5, tile6, tile7, tile8, tile9] = self.sapling_tiles(i, j)?;
+                if (tile.active() && !self.cut_or_breakable(tile.ty)) || (tile2.active() && !self.cut_or_breakable(tile2.ty)) || !tile3.active() || !self.solid_tile2(&tile3) {
+                    continue;
+                }
+                let flag = sapling(&tile4) || sapling(&tile5);
+                let flag2 = flag || sapling(&tile6) || sapling(&tile7) || sapling(&tile8) || sapling(&tile9);
+                match tile3.ty {
+                    60 => {
+                        if !flag2 && self.empty_tile_check(i - 2, i + 2, j - num2 + 1, j, 20)? {
+                            self.targets.push(Point::new(i, j));
+                        }
+                    }
+                    2 | 23 | 109 | 147 | 199 | 477 | 492 | 633 | 661 | 662 => {
+                        if !flag2 && tile4.liquid == 0 && tile.liquid == 0 && tile5.liquid == 0 && self.empty_tile_check(i - 2, i + 2, j - num + 1, j, 20)? {
+                            self.targets.push(Point::new(i, j));
+                        }
+                    }
+                    53 | 112 | 116 | 234 => {
+                        if !flag && tile.liquid == 0 && self.empty_tile_check(i, i, j - num3, j, 20)? {
+                            self.targets.push(Point::new(i, j));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let mut keep = Vec::new();
+        for k in 0..self.targets.len() {
+            let tk = self.targets[k];
+            let mut flag3 = false;
+            let mut l = -1;
+            while l < 2 {
+                let tile10 = self.t(tk.x + l, tk.y + 1)?;
+                if tile10.active() && matches!(tile10.ty, 2 | 23 | 53 | 60 | 109 | 112 | 116 | 147 | 199 | 234 | 477 | 492 | 633 | 661 | 662) {
+                    flag3 = true;
+                }
+                l += 2;
+            }
+            if flag3 {
+                keep.push(tk);
+            }
+        }
+        self.targets = keep;
+        self.finish_nearest(fx, fy, &all, false)
+    }
+
+    fn step_gem_corns(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> {
+        if self.inp.slice_limit < 4 {
+            return Ok(());
+        }
+        let (rsx, rsy, rex, rey) = (self.info.rsx, self.info.rsy, self.info.rex, self.info.rey);
+        // `GrowTreeSettings.Profiles.TryGetFromItemId`: (is a vanity tree, tree height max, sapling tile type).
+        let (vanity, ash, height_max, sapling_type) = match self.info.item.type_ {
+            4857 | 4852 | 4856 | 4854 | 4855 | 4853 | 4851 => (false, false, 12, 590),
+            4907 => (true, false, 12, 615),
+            4871 => (true, false, 12, 595),
+            _ => return Ok(()),
+        };
+        let _ = ash;
+        if *fx != -1 || *fy != -1 || rsy <= 20 {
+            return Ok(());
+        }
+        let ground = |ty: i32| -> bool {
+            if vanity {
+                set(&ts::CONVERSION_GRASS, ty) && ty != 23 && ty != 199
+            } else {
+                set(&ts::CONVERSION_STONE, ty) || set(&ts::CONVERSION_MOSS, ty)
+            }
+        };
+        self.targets.clear();
+        let sapling = |t: &T| t.active() && set(&ts::COMMON_SAPLING, t.ty);
+        for i in rsx..=rex {
+            for j in rsy..=rey {
+                let [tile, tile2, tile3, tile4, tile5, tile6, tile7, tile8, tile9] = self.sapling_tiles(i, j)?;
+                if ground(tile3.ty)
+                    && (!tile.active() || self.cut_or_breakable(tile.ty))
+                    && (!tile2.active() || self.cut_or_breakable(tile2.ty))
+                    && !sapling(&tile4)
+                    && !sapling(&tile5)
+                    && !sapling(&tile6)
+                    && !sapling(&tile7)
+                    && !sapling(&tile8)
+                    && !sapling(&tile9)
+                    && tile3.active()
+                    && self.solid_tile2(&tile3)
+                    && tile4.liquid == 0
+                    && tile.liquid == 0
+                    && tile5.liquid == 0
+                    && self.empty_tile_check(i - 2, i + 2, j - height_max, j, sapling_type)?
+                {
+                    self.targets.push(Point::new(i, j));
+                }
+            }
+        }
+        let mut keep = Vec::new();
+        for k in 0..self.targets.len() {
+            let tk = self.targets[k];
+            let mut flag = false;
+            let mut l = -1;
+            while l < 2 {
+                let tile10 = self.t(tk.x + l, tk.y + 1)?;
+                if tile10.active() && ground(tile10.ty) {
+                    flag = true;
+                }
+                l += 2;
+            }
+            if flag {
+                keep.push(tk);
+            }
+        }
+        self.targets = keep;
+        self.finish_nearest(fx, fy, &all, false)
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Steps of the later sub-slices (stubs until their slice lands).
 
 #[allow(unused_variables)]
 impl<'a> Look<'a> {
     fn step_platforms(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_minecart_tracks(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_pumpkin_seeds(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_grass_seeds(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_moss(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_pigronata(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_boulders(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_paint_roller(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_paint_brush(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_paint_scrapper(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_acorns(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_gem_corns(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_empty_buckets(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_alchemy_seeds(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_planter_box(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_clay_pots(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
-    fn step_staff_of_regrowth(&mut self, fx: &mut i32, fy: &mut i32) -> R<()> { Ok(()) }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
