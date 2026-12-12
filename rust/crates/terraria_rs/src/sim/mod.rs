@@ -386,6 +386,62 @@ pub extern "C" fn trs_sim_player_layout(row: *mut i32) -> i32 {
     SIM_OK
 }
 
+/// Append the owner's item table (version 44) to the snapshot being built: `count` rows and the owner's slot
+/// ([`snapshot::ITEM_OWNER_NONE`] when no player is active).
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_push_items(rows: *const snapshot::ItemRow, count: i32, owner: u8) -> i32 {
+    if crate::ffi_slice::is_bad(rows, count) {
+        return SIM_BAD_ARGUMENT;
+    }
+    guard(|| {
+        let rows = unsafe { crate::ffi_slice::slice(rows, count as usize) };
+        with_sim(|s| {
+            let back = s.snapshots.back_mut();
+            back.items.clear();
+            back.items.extend_from_slice(rows);
+            back.item_owner = owner;
+        });
+        SIM_OK
+    })
+}
+
+/// Read the item table of the latest published snapshot (version 44): the count and the owner are always written; the
+/// rows are copied only when `capacity` fits, else the result is [`SIM_WRONG_SIZE`].
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_read_items(rows: *mut snapshot::ItemRow, capacity: i32, out_count: *mut i32, out_owner: *mut u8) -> i32 {
+    if out_count.is_null() || out_owner.is_null() || crate::ffi_slice::is_bad(rows, capacity) {
+        return SIM_BAD_ARGUMENT;
+    }
+    guard(|| {
+        with_sim(|s| {
+            let snap = s.snapshots.read();
+            unsafe {
+                *out_count = snap.items.len() as i32;
+                *out_owner = snap.item_owner;
+            }
+            if snap.items.len() > capacity as usize {
+                return SIM_WRONG_SIZE;
+            }
+            let out = unsafe { crate::ffi_slice::slice_mut(rows, capacity as usize) };
+            out[..snap.items.len()].copy_from_slice(&snap.items);
+            SIM_OK
+        })
+    })
+}
+
+/// The size of [`snapshot::ItemRow`] and the item table's row count (version 44), for the host's layout self-check.
+#[no_mangle]
+pub extern "C" fn trs_sim_item_layout(row: *mut i32, table_rows: *mut i32) -> i32 {
+    if row.is_null() || table_rows.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    unsafe {
+        *row = std::mem::size_of::<snapshot::ItemRow>() as i32;
+        *table_rows = snapshot::ITEM_TABLE_ROWS as i32;
+    }
+    SIM_OK
+}
+
 #[no_mangle]
 pub extern "C" fn trs_sim_snapshot_publish() -> i32 {
     guard(|| {

@@ -91,6 +91,54 @@ internal static unsafe class SimSnapshotSweep
 		CheckTrails();
 		CheckPlayers();
 		CheckLights();
+		CheckItems();
+	}
+
+	// Version 44 (plan 70 8d1 part 0, decision 27): the owner's item table, read back and compared row by row and byte for byte with
+	// the managed items packed at this tick (SimHost.PackItemTable, the same packer the publish used). The count of non-empty rows is
+	// reported, so a run whose owner holds nothing cannot pass as a check.
+	private static readonly SimHost.NativeItemRow[] _itemBuf = new SimHost.NativeItemRow[SimHost.ItemTableRows];
+	private static readonly SimHost.NativeItemRow[] _itemWant = new SimHost.NativeItemRow[SimHost.ItemTableRows];
+	private static long _itemTables, _itemRowsChecked, _itemRowsNonEmpty, _hotbarCountsShown;
+
+	private static unsafe void CheckItems()
+	{
+		int count, status;
+		byte owner;
+		fixed (SimHost.NativeItemRow* p = _itemBuf) status = SimHost.trs_sim_snapshot_read_items(p, _itemBuf.Length, out count, out owner);
+		if (status != 0) { Miss("item read status " + status); return; }
+		_itemTables++;
+		SimHost.PackItemTable(_itemWant, out byte wantOwner);
+		if (count != SimHost.ItemTableRows || owner != wantOwner) { Miss("item table rows " + count + " owner " + owner + " expected " + wantOwner + " at tick " + SimHost.Tick); return; }
+		for (int k = 0; k < count; k++)
+		{
+			_itemRowsChecked++;
+			SimHost.NativeItemRow a = _itemBuf[k], b = _itemWant[k];
+			if (a.Rec.type != 0) _itemRowsNonEmpty++;
+			byte* pa = (byte*)&a, pb = (byte*)&b;
+			for (int i = 0; i < sizeof(SimHost.NativeItemRow); i++) if (pa[i] != pb[i]) { Miss("item row " + k + " byte " + i + " at tick " + SimHost.Tick); break; }
+		}
+	}
+
+	// Version 44: a player's hotbar, potion, loadout and hide scalars and owned counts against the managed player after the tick; the
+	// owner-only fields (AnyoneToSpectate, the hotbar counts) against the managed owner, and zero for the other players.
+	private static unsafe void CheckV44Player(SimHost.NativePlayerSnap g, int slot)
+	{
+		Player p = Main.player[slot];
+		bool ok = g.SelectedHotbar == p.selectedItemState.Hotbar && g.SelectedOverridden == (p.selectedItemState.HasActiveOverride ? 1 : 0)
+			&& g.PotionDelay == p.potionDelay && g.PotionDelayTime == p.potionDelayTime && g.ManaPotionDelay == p.manaPotionDelay
+			&& g.CurrentLoadoutIndex == p.CurrentLoadoutIndex
+			&& g.OwnedCounts[2] == (short)p.ownedProjectileCounts[1098] && g.OwnedCounts[3] == (short)p.ownedProjectileCounts[1123];
+		for (int k = 0; ok && k < 10; k++) ok = g.HideVisibleAccessory[k] == (p.hideVisibleAccessory[k] ? 1 : 0);
+		bool owner = SimHost.ItemOwnerSlot() == slot;
+		ok = ok && g.AnyToSpectate == (owner && p.AnyoneToSpectate() ? 1 : 0);
+		for (int k = 0; ok && k < 10; k++)
+		{
+			int want = owner ? SimHost.HotbarCountOf(p, p.inventory, k) : 0;
+			ok = g.HotbarCount[k] == want;
+			if (want >= 0 && owner) _hotbarCountsShown++;
+		}
+		if (!ok) Miss("player version 44 fields slot " + slot + " at tick " + SimHost.Tick);
 	}
 
 	private static LightRecorder.Row[] _lightBuf = new LightRecorder.Row[1024];
@@ -136,6 +184,7 @@ internal static unsafe class SimSnapshotSweep
 			CheckV41Player(got, i);
 			CheckV42Player(got, i);
 			CheckV43Player(got, i);
+			CheckV44Player(got, i);
 		}
 		if (at != count) Miss("player rows " + count + " expected " + at + " at tick " + SimHost.Tick);
 	}
@@ -283,6 +332,6 @@ internal static unsafe class SimSnapshotSweep
 	{
 		if (!On) return;
 		SmartCursorOracle.Report();
-		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
+		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }

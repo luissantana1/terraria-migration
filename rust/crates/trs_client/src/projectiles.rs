@@ -737,7 +737,7 @@ mod tests {
         assert!(is_ported(1) && drawable(1));
         assert!(is_ported(57) && drawable(57));
         let row = EntitySnap { kind: SNAP_PLAYER, index: 3, x: 100.0, y: 200.0, width: 20, height: 42, direction: -1, held_type: 7, ..EntitySnap::default() };
-        let table = [PlayerSnap { index: 3, grav_dir: -1.0, mounted_center: [110.0, 221.0], flags: PLAYER_SNAP_PETTING, petting_proj: 9, owned_counts: [0, 2], ..PlayerSnap::default() }];
+        let table = [PlayerSnap { index: 3, grav_dir: -1.0, mounted_center: [110.0, 221.0], flags: PLAYER_SNAP_PETTING, petting_proj: 9, owned_counts: [0, 2, 0, 0], ..PlayerSnap::default() }];
         let o = owner_of(&[row], &table, 3);
         assert_eq!((o.direction, o.grav_dir, o.mounted_center, o.held_type, o.petting, o.owned_970), (-1, -1.0, [110.0, 221.0], 7, Some(9), 2));
         // The world's slot (255) and a slot without a row: a fresh Player.

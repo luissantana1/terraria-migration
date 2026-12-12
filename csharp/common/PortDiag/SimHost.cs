@@ -137,7 +137,7 @@ internal static unsafe class SimHost
 		public float Stealth, GhostFade, MeleeSpeed, WhipRangeMultiplier;
 		public int MaxMinions;
 		public int PettingProj;
-		public fixed short OwnedCounts[2];
+		public fixed short OwnedCounts[4];
 		public int CPet;
 		public uint Flags;
 		public byte NameId;
@@ -298,6 +298,24 @@ internal static unsafe class SimHost
 		// the four builder and wire bools and extraAccessory (Rust PlayerSnap in the same order).
 		public int LastCreatureHit, LastCreatureKillCount, FishBaitType, FishFinalLevel;
 		public byte InfoAccMechShowWires, AutoPaint, AutoActuator, UnlockedBiomeTorches, ExtraAccessory;
+		// Version 44 (plan 70 8d1 part 0, decision 27; Rust PlayerSnap in the same order): the hotbar, potion and loadout scalars for every
+		// active player; AnyToSpectate and HotbarCount for the item owner only (zero for the others); the hide toggles.
+		public int SelectedHotbar;
+		public byte SelectedOverridden;
+		public int PotionDelay, PotionDelayTime, ManaPotionDelay, CurrentLoadoutIndex;
+		public byte AnyToSpectate;
+		public fixed int HotbarCount[10];
+		public fixed byte HideVisibleAccessory[10];
+	}
+
+	// Version 44 (decision 27): one row of the owner's item table, as Rust ItemRow (list, slot, the full ItemRecord, the colour).
+	[StructLayout(LayoutKind.Sequential, Pack = 1)]
+	internal unsafe struct NativeItemRow
+	{
+		public byte List;
+		public byte Slot;
+		public NativeItemRecord Rec;
+		public byte ColorR, ColorG, ColorB, ColorA;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -382,7 +400,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 43;
+	internal const uint SnapVersion = 44;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -390,6 +408,9 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_players(NativePlayerSnap* rows, int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_players(NativePlayerSnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_player_layout(out int row);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_items(NativeItemRow* rows, int count, byte owner);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_items(NativeItemRow* rows, int capacity, out int count, out byte owner);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_item_layout(out int row, out int tableRows);
 
 	// Step 1d part 8: true when the pumps and the host queue presentation as effects (SIM_EFFECTS=1, set in On).
 	internal static bool EffectsDeferred;
@@ -443,7 +464,9 @@ internal static unsafe class SimHost
 		ok &= trs_sim_player_layout(out playerRow) == 0 && playerRow == sizeof(NativePlayerSnap);
 		int lightRow;
 		ok &= LightRecorder.trs_sim_light_layout(out lightRow) == 0 && lightRow == sizeof(LightRecorder.Row);
-		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " version=" + snapVersion);
+		int itemRow, itemRows;
+		ok &= trs_sim_item_layout(out itemRow, out itemRows) == 0 && itemRow == sizeof(NativeItemRow) && itemRows == ItemTableRows;
+		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " version=" + snapVersion);
 		return ok;
 	}
 
@@ -569,9 +592,106 @@ internal static unsafe class SimHost
 		int npl = 0;
 		for (int i = 0; i < 255; i++) if (Main.player[i].active) _playerRows[npl++] = PlayerSnapOf(i);
 		fixed (NativePlayerSnap* pp = _playerRows) trs_sim_snapshot_push_players(pp, npl);
+		// Version 44 (decision 27): the owner's item table, after the players.
+		PackItemTable(_itemRows, out _itemOwner);
+		fixed (NativeItemRow* pi = _itemRows) trs_sim_snapshot_push_items(pi, ItemTableRows, _itemOwner);
 		trs_sim_snapshot_publish();
 		Entities += n;
 		if (!string.IsNullOrEmpty(DumpPath)) WriteDump(world, n, nt, np, npl);
+	}
+
+	// Version 44 (decision 27): the item table's shape. Rows 0-58 inventory, 59-78 armor, 79-88 dye, 89-93 miscEquips, 94-98 miscDyes,
+	// 99 trashItem, then the loadouts 0-2 as Armour (20) and Dye (10): lists 6 + 2k and 7 + 2k.
+	internal const int ItemTableRows = 190;
+	internal const byte ItemOwnerNone = 255;
+	internal const byte ItemListLoadoutBase = 6;
+	private static readonly NativeItemRow[] _itemRows = new NativeItemRow[ItemTableRows];
+	private static byte _itemOwner = ItemOwnerNone;
+
+	// The owner of the item table: Main.myPlayer when it names an active player; else the first active player (the headless
+	// oracle's synthetic player is slot 0 and Main.myPlayer is 255: Netplay.InitializeServer, PlayerCensus.cs). -1 when none.
+	internal static int ItemOwnerSlot()
+	{
+		int m = Main.myPlayer;
+		if (m >= 0 && m < 255 && Main.player[m].active) return m;
+		for (int i = 0; i < 255; i++) if (Main.player[i].active) return i;
+		return -1;
+	}
+
+	// Packs the owner's item table into dst (ItemTableRows rows) and sets owner to its slot, or ItemOwnerNone with zero rows.
+	internal static void PackItemTable(NativeItemRow[] dst, out byte owner)
+	{
+		int slot = ItemOwnerSlot();
+		owner = slot < 0 ? ItemOwnerNone : (byte)slot;
+		if (slot < 0) { Array.Clear(dst, 0, dst.Length); return; }
+		Player p = Main.player[slot];
+		int at = 0;
+		for (int k = 0; k < 59; k++) PutItemRow(dst, at++, 0, k, p.inventory[k]);
+		for (int k = 0; k < 20; k++) PutItemRow(dst, at++, 1, k, p.armor[k]);
+		for (int k = 0; k < 10; k++) PutItemRow(dst, at++, 2, k, p.dye[k]);
+		for (int k = 0; k < 5; k++) PutItemRow(dst, at++, 3, k, p.miscEquips[k]);
+		for (int k = 0; k < 5; k++) PutItemRow(dst, at++, 4, k, p.miscDyes[k]);
+		PutItemRow(dst, at++, 5, 0, p.trashItem);
+		for (int l = 0; l < 3; l++)
+		{
+			for (int k = 0; k < 20; k++) PutItemRow(dst, at++, ItemListLoadoutBase + 2 * l, k, p.Loadouts[l].Armor[k]);
+			for (int k = 0; k < 10; k++) PutItemRow(dst, at++, ItemListLoadoutBase + 2 * l + 1, k, p.Loadouts[l].Dye[k]);
+		}
+		if (at != ItemTableRows) throw new InvalidOperationException("item table has " + at + " rows, not " + ItemTableRows);
+	}
+
+	private static void PutItemRow(NativeItemRow[] dst, int at, int list, int slot, Item item)
+	{
+		ref NativeItemRow r = ref dst[at];
+		r.List = (byte)list;
+		r.Slot = (byte)slot;
+		ItemRecordBridge.Pack(item, ref r.Rec);
+		r.Rec.ext = 0; // not written by Pack: the extension slot is zero (plans/59 D2)
+		r.ColorR = item.color.R; r.ColorG = item.color.G; r.ColorB = item.color.B; r.ColorA = item.color.A;
+	}
+
+	// The vanilla count rule of ItemSlot.Draw for context 13 (the hotbar slots, pristine UI/ItemSlot.cs 2597-2687), run on the
+	// given inventory. -1 when the slot shows no count. Used by the host for the item owner only (decision 27).
+	internal static int HotbarCountOf(Player player, Item[] inv, int slot)
+	{
+		Item item = inv[slot];
+		int num22 = -1;
+		if (item.DD2Summon)
+		{
+			for (int i = 0; i < 58; i++) if (inv[i].type == 3822) num22 += inv[i].stack;
+			if (num22 >= 0) num22++;
+		}
+		if (item.useAmmo > 0)
+		{
+			int useAmmo = item.useAmmo;
+			num22 = 0;
+			for (int j = 0; j < 58; j++) if (inv[j].ammo == useAmmo) num22 += inv[j].stack;
+		}
+		if (item.fishingPole > 0)
+		{
+			num22 = 0;
+			for (int k = 0; k < 58; k++) if (inv[k].bait > 0) num22 += inv[k].stack;
+		}
+		if (item.tileWand > 0)
+		{
+			int tileWand = item.tileWand;
+			num22 = 0;
+			for (int l = 0; l < 58; l++) if (inv[l].type == tileWand) num22 += inv[l].stack;
+		}
+		if (player.TryGetFlexibleWandAvailableUsageCount(item, out var amount)) num22 = amount;
+		else if (item.GetFlexibleTileWand() != null && item.GetFlexibleTileWand().ShowsHoverAmmoIcon) num22 = 0;
+		int type = item.type;
+		if ((uint)(type - 1071) <= 1u || (uint)(type - 1543) <= 1u)
+		{
+			Item item2 = player.FindPaintOrCoating();
+			if (item2 != null) num22 = item2.stack;
+		}
+		if (item.type == 509 || item.type == 851 || item.type == 850 || item.type == 3612 || item.type == 3625 || item.type == 3611)
+		{
+			num22 = 0;
+			for (int m = 0; m < 58; m++) if (inv[m].type == 530) num22 += inv[m].stack;
+		}
+		return num22;
 	}
 
 	// Version 4: the trail side table, from the NPCs in NpcTrailReaders.Types (slot order). Each row's length is the set's
@@ -878,6 +998,17 @@ internal static unsafe class SimHost
 			// the private nested classes of _mountSpecificData).
 			MountInternals(p, ref r);
 		}
+		// Version 44 (decision 27): the hotbar, potion and loadout scalars, the owned counts of 1098 and 1123, the hide toggles; the owner's
+		// hotbar counts and AnyoneToSpectate (zero for the other players).
+		r.SelectedHotbar = p.selectedItemState.Hotbar;
+		r.SelectedOverridden = (byte)(p.selectedItemState.HasActiveOverride ? 1 : 0);
+		r.PotionDelay = p.potionDelay; r.PotionDelayTime = p.potionDelayTime; r.ManaPotionDelay = p.manaPotionDelay;
+		r.CurrentLoadoutIndex = p.CurrentLoadoutIndex;
+		r.OwnedCounts[2] = (short)p.ownedProjectileCounts[1098]; r.OwnedCounts[3] = (short)p.ownedProjectileCounts[1123];
+		for (int k = 0; k < 10; k++) r.HideVisibleAccessory[k] = (byte)(p.hideVisibleAccessory[k] ? 1 : 0);
+		bool owner = ItemOwnerSlot() == i;
+		r.AnyToSpectate = (byte)(owner && p.AnyoneToSpectate() ? 1 : 0);
+		for (int k = 0; k < 10; k++) r.HotbarCount[k] = owner ? HotbarCountOf(p, p.inventory, k) : 0;
 		return r;
 	}
 
@@ -904,7 +1035,8 @@ internal static unsafe class SimHost
 		int ws = sizeof(NativeWorldSnap), rs = sizeof(NativeEntitySnap), trs = sizeof(NativeTrailRow), tps = sizeof(NativeTrailPoint), pls = sizeof(NativePlayerSnap);
 		int trailAt = 16 + ws + n * rs;
 		int nl = LightRecorder.TickLights.Count, ls = sizeof(LightRecorder.Row);
-		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls];
+		int irs = sizeof(NativeItemRow);
+		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls + 5 + ItemTableRows * irs];
 		byte[] magic = { (byte)'T', (byte)'R', (byte)'S', (byte)'S', (byte)'N', (byte)'A', (byte)'P', (byte)'1' };
 		for (int i = 0; i < 8; i++) bytes[i] = magic[i];
 		WriteU32(bytes, 8, SnapVersion);
@@ -953,6 +1085,18 @@ internal static unsafe class SimHost
 			byte* pl = (byte*)&lrow;
 			for (int i = 0; i < ls; i++) bytes[tat + i] = pl[i];
 			tat += ls;
+		}
+		// Version 44 (decision 27): the item table (a u32 row count, the u8 owner, the packed rows).
+		WriteU32(bytes, tat, (uint)ItemTableRows);
+		tat += 4;
+		bytes[tat] = _itemOwner;
+		tat += 1;
+		for (int k = 0; k < ItemTableRows; k++)
+		{
+			NativeItemRow irow = _itemRows[k];
+			byte* pi = (byte*)&irow;
+			for (int i = 0; i < irs; i++) bytes[tat + i] = pi[i];
+			tat += irs;
 		}
 		System.IO.File.WriteAllBytes(DumpPath, bytes);
 	}

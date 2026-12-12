@@ -11,6 +11,7 @@
 // Env: SYNTH_PLAYER=0 leaves the slot inactive, which restores the pre-player baseline.
 using System;
 using Microsoft.Xna.Framework;
+using Terraria.ID;
 
 namespace Terraria.PortDiag;
 
@@ -31,6 +32,37 @@ public static class SyntheticPlayer
 	/// point of the oracle's player coverage; `SYNTH_PLAYER=0` restores the no-player baseline.
 	public static bool Wanted => PortDiagEnv.Get("SYNTH_PLAYER") != "0";
 
+	/// Env `SNAP_ITEM_FIXTURE=1` (plan 70 8d1 part 0): the scripted player carries items in the lists of the snapshot's item table
+	/// (inventory, armour, dye, trash and a loadout) and a bow with arrows, so the item rows and the hotbar count are not empty. Off by
+	/// default: the default oracle player holds nothing, so the sweep's item rows are all empty then.
+	private static void GiveSnapshotFixtureItems(Player p)
+	{
+		Give(p, ItemID.Torch, 0, 50);
+		Give(p, ItemID.LesserHealingPotion, 1, 5);
+		Give(p, ItemID.WoodenArrow, 2, 100);
+		Give(p, ItemID.WoodenBow, 3, 1);
+		Give(p, ItemID.DirtBlock, 4, 999);
+		p.armor[0] = Make(ItemID.IronHelmet);
+		p.armor[1] = Make(ItemID.IronChainmail);
+		p.dye[0] = Make(ItemID.RedDye);
+		p.trashItem = Make(ItemID.Gel, 10);
+		p.Loadouts[1].Armor[0] = Make(ItemID.IronHelmet);
+		p.Loadouts[2].Dye[0] = Make(ItemID.RedDye);
+	}
+
+	private static void Give(Player p, int type, int slot, int stack)
+	{
+		p.inventory[slot] = Make(type, stack);
+	}
+
+	private static Item Make(int type, int stack = 1)
+	{
+		var item = new Item();
+		item.SetDefaults(type);
+		item.stack = stack;
+		return item;
+	}
+
 	/// Make the player active, once. Called from `Oracle.Activity` at a fixed tick.
 	public static void Activate()
 	{
@@ -50,6 +82,7 @@ public static class SyntheticPlayer
 		p.statMana = 20;
 		p.position = new Vector2(Main.spawnTileX * 16, (Main.spawnTileY - 3) * 16);
 		p.velocity = Vector2.Zero;
+		if (PortDiagEnv.Get("SNAP_ITEM_FIXTURE") == "1") GiveSnapshotFixtureItems(p);
 		Console.WriteLine("[ORACLE] synthetic player active in slot " + Slot + " at " + p.position);
 	}
 }
