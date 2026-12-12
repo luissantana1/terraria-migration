@@ -309,6 +309,24 @@ user answers.
     `Main.GlobalTimeWrappedHourly`) is driven by the client's existing global timer, the same one the sky and shaders use. No new
     clock. The port keeps it an input of the draw; the client passes that timer in when the UI is wired to the client. [Decided.]
 
+### Decisions of 2026-12-11 (answers relayed by the user; numbers as in 8c1 part 1 and part 2)
+
+These were asked in the 8c1 stops (16-21 below). Decision 15 is not in the plan's list and is not answered here.
+
+16. **Capture mode (layer 10): leave it out.** Not ported in 1.0. The record stays so it can be added later.
+17. **Destroyer health-bar smoothing (`destroyerHB`, layer 14): the client keeps it.** Client UI state, as vanilla. It is passed in and
+    returned like the tile grid fade (18). No new clock.
+18. **Tile grid fade (`MouseBuildingGridAlpha`, layer 6) and ruler values (`rulerLineDisplayValues`, layer 4): the client keeps them.**
+    Client UI state, as vanilla (already so in the port).
+19. **UNCONFIRMED (not asked):** `hideUI` (F11) is a client input in step 9, as the plan proposes. The user has not confirmed it.
+20. **UNCONFIRMED (not asked):** the map (layer 16) stays in 8f1, as the plan proposes. The user has not confirmed it.
+21. **Smart cursor target and minion attack target: the server sends them.** The smart cursor lookup
+    (`SmartCursorHelper.SmartCursorLookup`) is ported into the simulation, where the player's input mouse position and held item live.
+    The snapshot carries `Player.MinionAttackTargetNPC` (the local/owner player row) and the smart cursor outputs the UI reads:
+    `SmartCursorShowing` (bool), `SmartCursorX`/`SmartCursorY` (i32 tile) and `LockedDesiredDirection` (minimum encoding; the
+    fields layer 2 reads are fixed by its draw in pristine). One snapshot bump, v38 to v39, only for these fields. Any other missing
+    field (for example NPC health bar fields) needs the user first.
+
 ## 8a status (final, 2026-12-10)
 
 Stop 8a, the first stop of plan 70. All four parts have a tool and a check. The HUD is recorded; the inventory, chest and
@@ -1136,7 +1154,7 @@ frame `num2` of 8) is not written.
     `LockedDesiredDirection` (the result of the smart cursor lookup, which the port does not have) and `Player.MinionAttackTargetNPC`.
     Options: (a) port `SmartCursorHelper.SmartCursorLookup` into the client (a local-player computation from the world copy and the held
     item) and read `MinionAttackTargetNPC` from the server as a new per-tick field (a snapshot bump); (b) derive both in the client from
-    the input. [Not decided; both layers wait.]
+    the input. [Decided 2026-12-11: option (a) in the form the Decisions of 2026-12-11 give: the server sends both; v39 bump approved for these fields only.]
 22. **Layer 12's other parts:** the bars, the mouse over and the cursor in the fancy UI come with 8c2 and 8e1 as hooks; the layer is DONE
     when those are ported and the full section (not only the window) is compared. [No decision needed; listed so it is not forgotten.]
 
@@ -1163,14 +1181,14 @@ flag-off world_snapshot (The_Dope_Base, 2145,274 960x540 1 12:00): cmp: identica
 
 ### Decisions for the user (not decided here)
 
-16. **Capture (layer 10):** is the photo/capture mode in 1.0? `CaptureManager` is 110 lines plus the capture UI. [Not ported until the user says.]
+16. **Capture (layer 10):** is the photo/capture mode in 1.0? `CaptureManager` is 110 lines plus the capture UI. [Decided 2026-12-11: leave it out; not ported in 1.0, record kept; see the Decisions of 2026-12-11.]
 17. **The Destroyer's health-bar smoothing (`destroyerHB`, layer 14):** a client-kept value that moves 1/50 per frame. Keep it as the
-    client's UI state (vanilla's behaviour), or derive it from the snapshot? [Not decided; layer 14 waits.]
+    client's UI state (vanilla's behaviour), or derive it from the snapshot? [Decided 2026-12-11: the client keeps it, as vanilla.]
 18. **The tile grid fade (`MouseBuildingGridAlpha`, layer 6) and the ruler's display values (`rulerLineDisplayValues`, layer 4):** both are
     vanilla's client-kept values, read and written by the layers each frame. The port passes them in and returns them; they are not new
-    clocks. [Kept as the client's UI state; the user confirms.]
-19. **`hideUI` (F11) and `maxQ`:** the F11 toggle is a client input (step 9); `maxQ` is set when the UI is hidden. [Input; no change.]
-20. **Map layer (16) in the brief's range:** the brief lists 14-17 for 8c1; the plan's table and the checklist put the map in 8f1. [Kept in 8f1.]
+    clocks. [Decided 2026-12-11: the client keeps them, as vanilla.]
+19. **`hideUI` (F11) and `maxQ`:** the F11 toggle is a client input (step 9); `maxQ` is set when the UI is hidden. [Input; no change. UNCONFIRMED: not asked on 2026-12-11; the plan's proposal stands.]
+20. **Map layer (16) in the brief's range:** the brief lists 14-17 for 8c1; the plan's table and the checklist put the map in 8f1. [Kept in 8f1. UNCONFIRMED: not asked on 2026-12-11; the plan's proposal stands.]
 
 ### Open items
 
