@@ -3380,3 +3380,252 @@ fn side_icon(
     out.link_points.push((6000 + gamepad_offset, [pos[0] + fw as f32 * 0.65, pos[1] + fh as f32 * 0.65]));
     Ok(hovered)
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 8d1a2 (plan 70): the hotbar layer, `Main.GUIHotbarDrawInner` (Main.cs 44500-44566; the layer 'Vanilla: Hotbar', table index 31,
+// `DrawInterface_30_Hotbar`), and the hotbar lock icon, `Main.DrawHotbarLockIcon` (Main.cs 43381-43412; called from the inventory
+// draw at Main.cs 41933, so the inventory driver (8d1b1) calls it too).
+//
+// Inputs are data for one frame. The client-kept `Main.hotbarScale[10]` is `HotbarState` (decision 24): read and written, as
+// vanilla's static. The slot draws are `slot::draw_hotbar_slot` (contexts 13 and 36). Not draws, so they are outputs (hooks):
+// `mouseInterface`, `cursorItemIconEnabled` and `hoverItemName`/`rare` (8e1, the tooltip), `changeItem` (the existing
+// `selected_item` input: the caller sends it), the lock icon's `mouseText` (8e1) and `PlaySound(22)` (8h). The lock click's
+// toggle of `hbLocked` is NOT applied here: it needs a new input bit (plan 70, decision I). `clicked` says it happened.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/// `Main.hotbarScale[10]` (Main.cs 1758): the selected slot grows to 1, the others start at 0.75. Client-kept (decision 24).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HotbarState {
+    pub scale: [f32; 10],
+}
+
+impl Default for HotbarState {
+    fn default() -> Self {
+        HotbarState { scale: [1.0, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75] }
+    }
+}
+
+/// One item the hotbar layer reads: the record and its colour, the host's count text (`num22`; -1 for none), `Animated`, and
+/// `AffixName()` (empty when the item has no name: `Item.Name` is empty, as the layer's own test reads it).
+#[derive(Clone, Debug, PartialEq)]
+pub struct HotbarItem {
+    pub item: terraria_rs::item_record::ItemRecord,
+    pub color: [u8; 4],
+    pub count: i32,
+    pub animated: bool,
+    pub affix_name: String,
+}
+
+/// The hotbar layer's inputs for one frame (the frame's `SlotFrame` is passed beside it).
+pub struct HotbarInput<'a> {
+    /// `Main.playerInventory` (client-kept, decision 24), `LocalPlayer.ghost`, `LocalPlayer.spectating` (Main.cs 44504).
+    pub player_inventory: bool,
+    pub ghost: bool,
+    pub spectating: i32,
+    /// `inventory[0..9]`, the ten hotbar slots.
+    pub slots: [HotbarItem; 10],
+    /// `inventory[selectedItem]`, the held item (`LocalPlayer.HeldItem`); `None` when the index is outside the inventory.
+    pub selected: Option<HotbarItem>,
+    /// `Lang.inter[37]`: the name text when the selected item has no name.
+    pub fallback_name: &'a str,
+    /// `Main.mouseX`, `Main.mouseY` (after the UI zoom setter), `Main.mouseLeft`.
+    pub mouse: [i32; 2],
+    pub mouse_left: bool,
+    /// `player.hbLocked`, `PlayerInput.IgnoreMouseInterface`, `LocalPlayer.controlTorch`, `LocalPlayer.channel`, `Main.blockMouse`.
+    pub hb_locked: bool,
+    pub ignore_mouse_interface: bool,
+    pub control_torch: bool,
+    pub channel: bool,
+    pub block_mouse: bool,
+}
+
+/// What the hotbar layer writes outside its draws (the hooks named above). `drawn` false: the gate returned at the top.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HotbarOut {
+    pub drawn: bool,
+    /// `player.mouseInterface = true` (8e1).
+    pub mouse_interface: bool,
+    /// `player.cursorItemIconEnabled = false` (8e1).
+    pub cursor_item_icon_disabled: bool,
+    /// `player.changeItem = i` (a click on slot i while the bar is not locked): the existing `selected_item` input.
+    pub change_item: Option<i32>,
+    /// `hoverItemName` (AffixName, plus ` (stack)` when the stack is above 1): the tooltip (8e1).
+    pub hover_name: Option<String>,
+    /// `rare` (-12 for an expert item): the tooltip's colour (8e1).
+    pub hover_rare: Option<i32>,
+}
+
+/// `Main.GUIHotbarDrawInner` (Main.cs 44500-44566), one frame. Order as vanilla: the gate, the selected name (`MouseText`, at
+/// (236 - w/2, 0) in the colour `mouseTextColor` x4), the ten slots (each with its scale update, position, hover and draw), then
+/// the selected overlay (context 36 at (num, 20), scale 1, light alpha 225) when `HasActiveOverride || selectedItem >= 10`,
+/// `selectedItem != 58` and the held item is not air. `state` is the client's `hotbarScale`, updated in place.
+pub fn hotbar_layer(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, frame: &crate::slot::SlotFrame, state: &mut HotbarState, h: &HotbarInput) -> Result<HotbarOut, crate::slot::SlotDrawError> {
+    use crate::slot::{draw_hotbar_slot, SlotDraw};
+    let mut out = HotbarOut::default();
+    if h.player_inventory || h.ghost || h.spectating >= 0 {
+        return Ok(out);
+    }
+    out.drawn = true;
+
+    // 44504-44509: the name text. `Name` non-empty: `AffixName()`; else `Lang.inter[37]`.
+    let name: &str = match &h.selected {
+        Some(s) if !s.affix_name.is_empty() => &s.affix_name,
+        _ => h.fallback_name,
+    };
+    let units: Vec<u16> = name.encode_utf16().collect();
+    let w = measure(fonts, FontId::MouseText, &units)[0];
+    let c = frame.mouse_text_colour;
+    draw_string(batch, fonts, FontId::MouseText, &units, [236.0 - w / 2.0, 0.0], [c, c, c, c], [0.0, 0.0], [1.0, 1.0])?;
+
+    // 44510-44554: the ten slots. `TextureAssets.InventoryBack` is the slot's background size.
+    let back = assets.get("Images/Inventory_Back").size;
+    let (bw, bh) = (back[0] as f32, back[1] as f32);
+    let mut num: i32 = 20;
+    for k in 0..10 {
+        // 44511-44526: the scale animation. The selected slot (without an override) grows by 0.05 to 1; the others shrink by 0.05
+        // while above 0.75 (the test is a double compare, as vanilla writes it).
+        let mut sc = state.scale[k];
+        if k as i32 == frame.selected_item && !frame.has_override {
+            if sc < 1.0 {
+                sc += 0.05;
+            }
+        } else if (sc as f64) > 0.75 {
+            sc -= 0.05;
+        }
+        state.scale[k] = sc;
+        // 44527-44530: the position (y) and the light alpha of this scale.
+        let y = (20.0f32 + 22.0f32 * (1.0f32 - sc)) as i32;
+        let alpha = (75.0f32 + 150.0f32 * sc) as i32;
+        let slot = &h.slots[k];
+        // 44531-44545: the hover. The mouse is in the background's rectangle (scaled); it writes the hover outputs and a click.
+        let (mx, my) = (h.mouse[0], h.mouse[1]);
+        if !h.hb_locked
+            && !h.ignore_mouse_interface
+            && !h.control_torch
+            && mx >= num
+            && (mx as f32) <= num as f32 + bw * sc
+            && my >= y
+            && (my as f32) <= y as f32 + bh * sc
+            && !h.channel
+        {
+            out.mouse_interface = true;
+            out.cursor_item_icon_disabled = true;
+            if h.mouse_left && !h.hb_locked && !h.block_mouse {
+                out.change_item = Some(k as i32);
+            }
+            let mut text = slot.affix_name.clone();
+            let stack = slot.item.stack;
+            if stack > 1 {
+                text = format!("{text} ({stack})");
+            }
+            out.hover_name = Some(text);
+            out.hover_rare = Some(if slot.item.expert != 0 { -12 } else { slot.item.rare });
+        }
+        // 44552-44554: `ItemSlot.Draw(..., 13, i, (num, y), light)` with `inventoryScale = hotbarScale[i]`.
+        draw_hotbar_slot(
+            batch,
+            assets,
+            fonts,
+            frame,
+            &SlotDraw {
+                item: slot.item,
+                color: slot.color,
+                context: 13,
+                slot: k as i32,
+                position: [num as f32, y as f32],
+                light: [255, 255, 255, alpha as u8],
+                scale: sc,
+                count: slot.count,
+                animated: slot.animated,
+            },
+            input,
+        )?;
+        // 44555: the next slot's x.
+        num += (bw * sc) as i32 + 4;
+    }
+
+    // 44556-44566: the selected overlay (context 36).
+    let shown = (frame.has_override || frame.selected_item >= 10) && frame.selected_item != 58;
+    if let Some(sel) = &h.selected {
+        let air = sel.item.type_ <= 0 || sel.item.stack <= 0;
+        if shown && !air {
+            let y = (20.0f32 + 22.0f32 * (1.0f32 - 1.0f32)) as i32;
+            let alpha = (75.0f32 + 150.0f32 * 1.0f32) as i32;
+            draw_hotbar_slot(
+                batch,
+                assets,
+                fonts,
+                frame,
+                &SlotDraw {
+                    item: sel.item,
+                    color: sel.color,
+                    context: 36,
+                    slot: frame.selected_item,
+                    position: [num as f32, y as f32],
+                    light: [255, 255, 255, alpha as u8],
+                    scale: 1.0,
+                    count: sel.count,
+                    animated: sel.animated,
+                },
+                input,
+            )?;
+        }
+    }
+    Ok(out)
+}
+
+/// The lock icon's inputs: `Main.DrawHotbarLockIcon(pivotTopLeftX, pivotTopLeftY, pushSideToolsUp)` (Main.cs 43381).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LockIcon {
+    pub pivot: [i32; 2],
+    pub push_side_tools_up: bool,
+    /// `player.hbLocked`: the texture is `Images/Lock_0` when locked and `Images/Lock_1` when not (Main.cs 43390).
+    pub hb_locked: bool,
+    pub mouse: [i32; 2],
+    pub mouse_left: bool,
+    pub mouse_left_release: bool,
+    pub ignore_mouse_interface: bool,
+}
+
+/// The lock icon's writes outside its draw. `clicked` is the hook for the `hbLocked` toggle (decision I, NOT applied).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LockOut {
+    /// `player.mouseInterface = true` on hover (8e1).
+    pub mouse_interface: bool,
+    /// The hover text: `Lang.inter[5]` when unlocked, `Lang.inter[6]` when locked (`MouseText`, drawn by the Mouse Text layer, 8e1),
+    /// with `mouseText = true`.
+    pub mouse_text: Option<i32>,
+    /// A click (`mouseLeft && mouseLeftRelease`): `SoundEngine.PlaySound(22)` (8h) and the `hbLocked` toggle (HOOK, decision I).
+    pub clicked: bool,
+}
+
+/// `Main.DrawHotbarLockIcon` (Main.cs 43381-43412): the icon at (pivot x, 21 + pivot y), or (pivot x, pivot y) when the side
+/// tools are pushed up, at scale 0.9 from the left half of its two-frame texture; on hover, the right frame in `OurFavoriteColor`
+/// over it. The click is an output (`LockOut::clicked`).
+pub fn draw_hotbar_lock_icon(batch: &mut UiBatch, assets: &Assets, l: &LockIcon) -> Result<LockOut, UiError> {
+    let mut out = LockOut::default();
+    let num = if l.push_side_tools_up { l.pivot[1] } else { 21 + l.pivot[1] };
+    let tex = assets.get(if !l.hb_locked { "Images/Lock_1" } else { "Images/Lock_0" });
+    let (w, h) = (tex.size[0] as i32, tex.size[1] as i32);
+    // `Texture2D.Frame(2)` is frame 0 (x 0, width Width / 2); `Frame(2, 1, 1)` is frame 1 (x Width / 2).
+    let fw = w / 2;
+    let rect0 = [0, 0, fw, h];
+    let rect1 = [fw, 0, fw, h];
+    let s = 0.9f32;
+    let (mx, my) = (l.mouse[0], l.mouse[1]);
+    let mut flag = false;
+    if mx > l.pivot[0] && (mx as f32) < l.pivot[0] as f32 + fw as f32 * s && my > num && (my as f32) < num as f32 + h as f32 * s && !l.ignore_mouse_interface {
+        flag = true;
+        out.mouse_interface = true;
+        out.mouse_text = Some(if !l.hb_locked { 5 } else { 6 });
+        if l.mouse_left && l.mouse_left_release {
+            out.clicked = true;
+        }
+    }
+    let pos = [l.pivot[0] as f32, num as f32];
+    batch.draw(tex.id, tex.size, Some(rect0), Dst::Pos(pos), [255, 255, 255, 255], 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+    if flag {
+        batch.draw(tex.id, tex.size, Some(rect1), Dst::Pos(pos), OUR_FAVORITE_COLOR, 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+    }
+    Ok(out)
+}

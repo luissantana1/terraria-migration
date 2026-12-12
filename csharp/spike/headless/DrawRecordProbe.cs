@@ -4628,7 +4628,7 @@ internal sealed class DrawProbeGame : Main
 		{
 			// selectedItem is read-only: the struct's private `selected` is set by reflection (a probe-only fixture)
 			object boxed = p.selectedItemState;
-			boxed.GetType().GetField("selected", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(boxed, 2);
+			boxed.GetType().GetField("selected", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(boxed, HotbarSelSlot(state));
 			p.selectedItemState = (Player.SelectedItemState)boxed;
 		}
 		if (state == "hotbar2")
@@ -4639,6 +4639,18 @@ internal sealed class DrawProbeGame : Main
 			boxed.GetType().GetField("overridden", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(boxed, 5);
 			p.selectedItemState = (Player.SelectedItemState)boxed;
 		}
+		if (state == "hotbarover")
+		{
+			// hotbarover: an override from a selectedItem past the bar (12): the layer draws the selected overlay (context 36) and the
+			// name of inventory[12] (an Iron Broadsword with prefix 3). The override is the struct's private `overridden` (probe-only).
+			object boxed = p.selectedItemState;
+			boxed.GetType().GetField("overridden", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(boxed, 12);
+			p.selectedItemState = (Player.SelectedItemState)boxed;
+			p.inventory[12].SetDefaults(ItemID.IronBroadsword); p.inventory[12].prefix = 3;
+		}
+		// The hotbar lock (hbLocked): on for hotbarlock, off otherwise. hotbarlockhover puts the mouse on the lock icon (pivot 40,60).
+		p.hbLocked = state == "hotbarlock";
+		if (state == "hotbarlockhover") { mouseX = 45; mouseY = 90; Terraria.GameInput.PlayerInput.CacheZoomableValues(); }
 		p.potionDelay = 30; p.potionDelayTime = 60; p.manaPotionDelay = 150;
 		p.inventory[0].SetDefaults(ItemID.Torch); p.inventory[0].stack = 999; p.inventory[0].favorited = true;
 		p.inventory[1].SetDefaults(ItemID.WoodenBow);
@@ -4676,6 +4688,90 @@ internal sealed class DrawProbeGame : Main
 			+ " gFade=" + gFade + " disco=" + DiscoR + "," + DiscoG + "," + DiscoB + " inventoryBack=" + inventoryBack.R + "," + inventoryBack.G + "," + inventoryBack.B + "," + inventoryBack.A
 			+ " miscCounter=" + p.miscCounter + " highlightNew=" + (Terraria.UI.ItemSlot.Options.HighlightNewItems ? 1 : 0) + " mouseItemAir=" + (mouseItem.IsAir ? 1 : 0)
 			+ " potionDelay=" + p.potionDelay + "/" + p.potionDelayTime + " manaPotionDelay=" + p.manaPotionDelay + " doGlowingMouseItemDraw=" + (DoGlowingMouseItemDraw ? 1 : 0));
+		// Plan 70 (8d1a2): the hotbar layer's own inputs (GUIHotbarDrawInner): every slot, the selected item, the frame's values, the
+		// fallback name (Lang.inter[37]) and the hotbar gates. Read by tools/ui-hotbar-check.py into the test's fixture.
+		for (int k = 0; k < 10; k++) PrintHbItem("[hb-slot] k=" + k, p.inventory[k], k);
+		int hbSel = p.selectedItemState.Selected;
+		PrintHbItem("[hb-sel] index=" + hbSel, p.inventory[hbSel], hbSel);
+		Console.WriteLine("[hb-client] uiScale=" + UIScale.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " sel=" + hbSel + " override=" + (p.selectedItemState.HasActiveOverride ? 1 : 0) + " hotbar=" + p.selectedItemState.Hotbar
+			+ " mouseText=" + mouseTextColor + " invBack=" + inventoryBack.R + "," + inventoryBack.G + "," + inventoryBack.B + "," + inventoryBack.A
+			+ " essScale=" + essScale + " gFade=" + gFade + " disco=" + DiscoR + "," + DiscoG + "," + DiscoB + " doGlow=" + (DoGlowingMouseItemDraw ? 1 : 0)
+			+ " mouse=" + mouseX + "," + mouseY + " mouseLeft=" + (mouseLeft ? 1 : 0) + " hbLocked=" + (p.hbLocked ? 1 : 0)
+			+ " ignoreMouse=" + (Terraria.GameInput.PlayerInput.IgnoreMouseInterface ? 1 : 0) + " controlTorch=" + (p.controlTorch ? 1 : 0) + " channel=" + (p.channel ? 1 : 0)
+			+ " blockMouse=" + (blockMouse ? 1 : 0) + " playerInventory=" + (playerInventory ? 1 : 0) + " ghost=" + (p.ghost ? 1 : 0) + " spectating=" + p.spectating
+			+ " potionDelay=" + p.potionDelay + " potionDelayTime=" + p.potionDelayTime + " manaPotionDelay=" + p.manaPotionDelay
+			+ " fallback=" + Lang.inter[37].Value);
+		Console.WriteLine("[hb-frame] 0 sel=" + hbSel + " override=" + (p.selectedItemState.HasActiveOverride ? 1 : 0));
+	}
+
+	// Plan 70 (8d1a2): the helpers of the hotbar states. The selected slot of a state; a hotbar item's fixture line (the record's fields
+	// as the slot print of the 8d1a1 fixture, the host's count, and AffixName, last on the line); the selected slot moved mid-run.
+	private static int HotbarSelSlot(string state)
+	{
+		if (state.StartsWith("hotbarsel")) return int.Parse(state.Substring("hotbarsel".Length));
+		return state == "hotbarover" ? 12 : 2;
+	}
+
+	private void PrintHbItem(string tag, Item it, int slot)
+	{
+		int hc = Terraria.PortDiag.SimHost.HotbarCountOf(player[0], player[0].inventory, slot);
+		Console.WriteLine(tag + " type=" + it.type + " stack=" + it.stack + " favorited=" + (it.favorited ? 1 : 0)
+			+ " newAndShiny=" + (it.newAndShiny ? 1 : 0) + " potion=" + (it.potion ? 1 : 0) + " healMana=" + it.healMana + " alpha=" + it.alpha
+			+ " glowMask=" + it.glowMask + " shoot=" + it.shoot + " dye=" + it.dye + " color=" + it.color.R + "," + it.color.G + "," + it.color.B + "," + it.color.A
+			+ " prefix=" + it.prefix + " rare=" + it.rare + " expert=" + (it.expert ? 1 : 0) + " hotbarCount=" + hc + " animated=" + (Main.itemAnimations[it.type] != null ? 1 : 0)
+			+ " affix=" + it.AffixName());
+	}
+
+	private void SetHotbarSelected(int n)
+	{
+		object boxed = player[0].selectedItemState;
+		boxed.GetType().GetField("selected", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(boxed, n);
+		player[0].selectedItemState = (Player.SelectedItemState)boxed;
+	}
+
+	// One layer of the list by its name, drawn as the layer loop draws it (its own zoom, Begin and End).
+	private void DrawLayerNamed(string name)
+	{
+		var layers = (System.Collections.IList)typeof(Main).GetField("_gameInterfaceLayers", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(this);
+		foreach (object layer in layers)
+		{
+			if ((string)layer.GetType().GetField("Name").GetValue(layer) != name) continue;
+			var scale = (Terraria.UI.InterfaceScaleType)layer.GetType().GetField("ScaleType").GetValue(layer);
+			Matrix transform;
+			if (scale == Terraria.UI.InterfaceScaleType.Game) { Terraria.GameInput.PlayerInput.SetZoom_World(); transform = GameViewMatrix.ZoomMatrix; }
+			else if (scale == Terraria.UI.InterfaceScaleType.UI) { Terraria.GameInput.PlayerInput.SetZoom_UI(); transform = UIScaleMatrix; }
+			else { Terraria.GameInput.PlayerInput.SetZoom_Unscaled(); transform = Matrix.Identity; }
+			spriteBatch.Begin(SpriteSortMode.Deferred, Microsoft.Xna.Framework.Graphics.BlendState.AlphaBlend, Microsoft.Xna.Framework.Graphics.SamplerState.PointClamp, null, null, null, transform);
+			layer.GetType().GetMethod("DrawSelf", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance).Invoke(layer, null);
+			spriteBatch.End();
+			return;
+		}
+	}
+
+	// Plan 70 (8d1a2; after the layer loop): hotbarlock, hotbarlockoff and hotbarlockhover draw the lock icon as its own record section
+	// (DrawHotbarLockIcon(40, 60, false) under the UI zoom: the call is private, so by reflection); hotbarscale draws eight more frames
+	// of the hotbar layer, with the selected slot moved from 2 to 7 at frame 5, so the client's hotbarScale carries between frames.
+	private void ProbeHotbarExtras(string uiState)
+	{
+		if (uiState == "hotbarlock" || uiState == "hotbarlockoff" || uiState == "hotbarlockhover")
+		{
+			Terraria.PortDiag.DrawRecorder.Layer("DrawHotbarLockIcon");
+			Terraria.GameInput.PlayerInput.SetZoom_UI();
+			spriteBatch.Begin(SpriteSortMode.Deferred, Microsoft.Xna.Framework.Graphics.BlendState.AlphaBlend, Microsoft.Xna.Framework.Graphics.SamplerState.PointClamp, null, null, null, UIScaleMatrix);
+			typeof(Main).GetMethod("DrawHotbarLockIcon", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(this, new object[] { 40, 60, false });
+			spriteBatch.End();
+			Console.WriteLine("[hb-lock] pivot=40,60 push=0 hbLocked=" + (player[0].hbLocked ? 1 : 0) + " mouse=" + mouseX + "," + mouseY + " mouseLeft=" + (mouseLeft ? 1 : 0)
+				+ " mouseLeftRelease=" + (mouseLeftRelease ? 1 : 0) + " ignoreMouse=" + (Terraria.GameInput.PlayerInput.IgnoreMouseInterface ? 1 : 0));
+		}
+		if (uiState == "hotbarscale")
+		{
+			for (int f = 1; f <= 8; f++)
+			{
+				if (f == 5) SetHotbarSelected(7);
+				Console.WriteLine("[hb-frame] " + f + " sel=" + player[0].selectedItemState.Selected + " override=" + (player[0].selectedItemState.HasActiveOverride ? 1 : 0));
+				DrawLayerNamed("Vanilla: Hotbar");
+			}
+		}
 	}
 
 	// Plan 70 (8b-prep, question i; UI_RECORD=1, DRAW_RECORD=<path>): one frame of the HUD on a fixture: in the world (menu off),
@@ -4721,7 +4817,11 @@ internal sealed class DrawProbeGame : Main
 		screenHeight = 864;
 		// plan 70, 8b2 slice 1: vanilla sets UIScale from the configuration (Main.cs 4579; 1 on a 1x display, the field default).
 		// The setter also fills UIScaleMatrix (Main.cs 2640-2657); without it the UI batches carry a zero matrix.
-		UIScale = 1f;
+		// Plan 70 (8d1a2): UI_SCALE=<float> sets Main.UIScale (default 1, the value the earlier states use).
+		{
+			string us = Environment.GetEnvironmentVariable("UI_SCALE");
+			UIScale = us == null ? 1f : float.Parse(us, System.Globalization.CultureInfo.InvariantCulture);
+		}
 		// The interface textures: vanilla's LoadTextures (the mode the NPC sweep uses). It may stop at its managers; the stop is printed.
 		try { typeof(AssetInitializer).GetMethod("LoadTextures", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 }); Console.WriteLine("[ui-record] LoadTextures done"); }
 		catch (TargetInvocationException tie) { var e = tie.InnerException ?? tie; Console.WriteLine("[ui-record] LoadTextures stopped: " + e.GetType().Name + " " + (e.StackTrace ?? "").Split('\n').FirstOrDefault(l => l.Contains(" at "))?.Trim()); }
@@ -5037,7 +5137,9 @@ internal sealed class DrawProbeGame : Main
 				case "breath": case "lava": case "buffs":
 					ProbeBarsFixture(uiState);
 					break;
-				case "hotbar1": case "hotbar2": case "hotbar3": ProbeHotbarFixture(uiState); break;
+				case "hotbar1": case "hotbar2": case "hotbar3": case "hotbarover": case "hotbarlock": case "hotbarlockoff": case "hotbarlockhover": case "hotbarscale":
+				case "hotbarsel0": case "hotbarsel1": case "hotbarsel2": case "hotbarsel3": case "hotbarsel4": case "hotbarsel5": case "hotbarsel6": case "hotbarsel7": case "hotbarsel8": case "hotbarsel9":
+					ProbeHotbarFixture(uiState); break;
 				default: throw new Exception("unknown UI_STATE " + uiState);
 			}
 		}
@@ -5075,6 +5177,7 @@ internal sealed class DrawProbeGame : Main
 			spriteBatch.End();
 		}
 		Console.WriteLine("[ui-record] layers=" + layers.Count + " drawn=" + ok + " threw=" + threw);
+		ProbeHotbarExtras(uiState);
 	}
 
 	// Plan 70 (8a, question ii; AUDIO_TRACE=<path>): the audio decision trace fixture. The audio system is set up as vanilla's

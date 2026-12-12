@@ -1,0 +1,13 @@
+[hb-slot] k=0 type=8 stack=999 favorited=1 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=Torch
+[hb-slot] k=1 type=39 stack=1 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=1 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=150 animated=0 affix=Wooden Bow
+[hb-slot] k=2 type=2291 stack=1 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=361 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=15 animated=0 affix=Reinforced Fishing Pole
+[hb-slot] k=3 type=832 stack=1 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=1 expert=0 hotbarCount=0 animated=0 affix=Living Wood Wand
+[hb-slot] k=4 type=1071 stack=1 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=40 animated=0 affix=Paintbrush
+[hb-slot] k=5 type=188 stack=30 favorited=0 newAndShiny=0 potion=1 healMana=0 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=1 expert=0 hotbarCount=-1 animated=0 affix=Healing Potion
+[hb-slot] k=6 type=189 stack=20 favorited=0 newAndShiny=0 potion=0 healMana=100 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=1 expert=0 hotbarCount=-1 animated=0 affix=Mana Potion
+[hb-slot] k=7 type=4 stack=1 favorited=0 newAndShiny=1 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=Iron Broadsword
+[hb-slot] k=8 type=3507 stack=1 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=938 dye=0 color=255,128,0,255 prefix=3 rare=0 expert=0 hotbarCount=-1 animated=0 affix=Dangerous Copper Shortsword
+[hb-slot] k=9 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[hb-sel] index=2 type=2291 stack=1 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=361 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=15 animated=0 affix=Reinforced Fishing Pole
+[hb-client] uiScale=1 sel=2 override=0 hotbar=0 mouseText=230 invBack=220,220,220,220 essScale=1 gFade=0 disco=255,0,0 doGlow=0 mouse=0,0 mouseLeft=0 hbLocked=0 ignoreMouse=0 controlTorch=0 channel=0 blockMouse=0 playerInventory=0 ghost=0 spectating=-1 potionDelay=30 potionDelayTime=60 manaPotionDelay=150 fallback=Items
+[hb-frame] 0 sel=2 override=0

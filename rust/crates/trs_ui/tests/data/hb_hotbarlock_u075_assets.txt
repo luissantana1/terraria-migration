@@ -1,0 +1,14 @@
+Images/CoolDown 32 32
+Images/Inventory_Back 52 52
+Images/Inventory_Back14 52 52
+Images/Inventory_Back20 52 52
+Images/Item_1071 26 26
+Images/Item_188 20 26
+Images/Item_189 20 26
+Images/Item_2291 48 48
+Images/Item_3507 32 32
+Images/Item_39 16 32
+Images/Item_4 36 36
+Images/Item_8 14 16
+Images/Item_832 32 32
+Images/Lock_0 50 22
