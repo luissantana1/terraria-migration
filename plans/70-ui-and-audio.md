@@ -750,8 +750,7 @@ is closed on both sweeps.
 
 ## 8b4 status (text and fonts)
 
-Status at the end of this run: slices 1 to 3 are done and checked; slices 4 and 5 are not started. 8b4 is **partly done**.
-8b5 is not started.
+Status: slices 1 to 5 are done and checked. 8b4 is **done** except the blocked items below. 8b5 is not started.
 
 ### Slices
 
@@ -759,59 +758,73 @@ Status at the end of this run: slices 1 to 3 are done and checked; slices 4 and 
 |---|---|---|---|---|
 | 1 | `FontAssets` fonts and `MeasureString`, glyph positions (`trs_assets::Font`) | `a6189f2` | `text_font` test: 14,630 lines equal vanilla (5 fonts, 26 strings, 4 scales, 2 origins) | DONE |
 | 2 | Word wrap (`CreateWrappedText`, `Utils.WordwrapString`, culture rule by LCID) | `1d87495` | `text_wrap` test: 14,500 lines equal vanilla | DONE |
-| 3 | Chat snippets: `ParseMessage`, colour/name/plain/glyph tags, `LayoutSnippets`, `GetStringSize`, `WaveColor` | `bcc369c` (probe), `e74c5b4` (port) | `text_chat` test: 34 parses, 40 snippets, 160 wave lines (pulses 0, 1, 128, 255), 2,040 layouts, 2,728 positioned snippets, equal as f32 bits; two equal probe runs | DONE for the parts listed; item and achievement tags BLOCKED (below) |
-| 4 | Draw record of text rows; `DrawColorCodedString` string path (`sss` codes); shadows; `Utils.DrawBorderString` family | - | - | NOT STARTED |
-| 5 | Widgets: `UIText`, `UIIconTextButton`, `UITextPanel` (non-empty), `UISelectableTextPanel`, `UIHeader`, `UITextBox` (non-empty) | - | - | NOT STARTED |
+| 3 | Chat snippets: `ParseMessage`, colour/name/plain/glyph tags, `LayoutSnippets`, `GetStringSize`, `WaveColor` | `bcc369c`, `e74c5b4` | `text_chat` test, equal as f32 bits; two equal probe runs | DONE; item and achievement tags BLOCKED |
+| 4 | Draw record of text rows: `ChatManager` draw half (`DrawColorCodedString`, shadow, `sss` string path, snippet and glyph draws), `Utils.DrawBorderString`, `DrawBorderStringFourWay`, `DrawBorderStringBig` | `79970af` | `text_draw` test: 562 cases (5 fonts, scales 0.5/0.75/1/1.5, colour tags, wrapped widths, pulses, glyph-25 clocks 0.1 to 1.35), 25.8k text and glyph lines equal vanilla; probe runs s9-draw-e/f cmp-equal (record and batch sidecar); mutation of the glyph-25 threshold fails the test | DONE |
+| 5 | The widgets (below) | `b0a6843` | `widgets` test: old fixtures (references regenerated, diff = 70 added text rows of empty text, nothing else) and `ui_widget_fixtures_8b4.tsv` (6 fixtures, 631 layout lines, 19.6k draw lines incl. 3,220 text rows); runs s9-widget-a/b and c/d cmp-equal; mutations (ticker threshold, title VAlign) fail the test | DONE |
 
-### Per widget
+Recorder: `DRAW_RECORD_GLYPHS=1` makes `DrawRecorder` also write the per-glyph draws (`DrawCustomFast` on the text row), with the
+text as UTF-16 `units`. Run folders: `reports/tmp-8/s9-*` (`run-s9.sh`, new letter each run).
 
-| widget | status | reason |
+### Per widget (layout dump plus draw record against vanilla)
+
+| widget | status | note |
 |---|---|---|
-| UIText | NOT DONE | slice 5 |
-| UIIconTextButton | NOT DONE | slice 5 |
-| UITextPanel (non-empty) | NOT DONE | slice 5; the empty case already works |
-| UISelectableTextPanel | NOT DONE | slice 5 |
-| UIHeader | NOT DONE | slice 5 |
-| UITextBox (non-empty) | NOT DONE | slice 5 (Write, Backspace, cursor, ticker) |
-| UISearchBar | BLOCKED | 8b5 (Language) and 8g4b (IME), not in 8b4 |
-| UIWrappedSearchBar | BLOCKED | 8b5 and 8g4b, not in 8b4 |
+| UIText | DONE, equal | plain, scales, large, colour and glyph tags, `[n:]`, colours, half alpha, wrapped, DynamicallyScaleDownToWidth, TextOrigin, empty |
+| UIIconTextButton | DONE, equal | with and without icon, FadeFromBlack, hover and click steps; title is the resolved string (LocalizedText value) |
+| UITextPanel (non-empty) | DONE, equal | scales, large, HideContents, no panel, colour tag, fixed size |
+| UISelectableTextPanel | DONE, equal | selected, hover, large, no panel |
+| UIHeader | DONE, equal | text, empty, Text setter, non-ASCII; the hot-pink (tenth anniversary world) branch is not checked |
+| UITextBox (non-empty) | DONE, equal | Write, Backspace, cursor moves, `SetTextMaxLength`, ticker over 50 frames (small and large), HideSelf, HideContents |
+| UISearchBar | BLOCKED | 8b5 (Language) and 8g4b (IME) |
+| UIWrappedSearchBar | BLOCKED | 8b5 and 8g4b |
+
+### Inputs the user has to decide (not invented)
+
+- **Glyph 25 clock (`Main.GlobalTimeWrappedHourly`)**: frame 17 if `t % 0.6 < 0.3`, else 18. It is an INPUT of the draw
+  (`TextInput.glyph_time`); the probe and the tests pin it (0.1 for the widgets; 0.1 to 1.35 in `text_draw`). Where the port gets the
+  real clock is **not decided** (client-kept clock: user's decision).
+- Pulse `Main.mouseTextColor`: decided 2026-12-08 as an input (`TextInput.pulse`), pinned 0.
+- Mouse position (hover of item snippets): input `TextInput.mouse`.
+- Tenth-anniversary world flag for `UIHeader` colour: a caller-set flag (`Header.hot_pink`), unchecked.
+- `UIIconTextButton` and `UIText` take the resolved language string from the caller until 8b5.
 
 ### Blocked and open items
 
-- Item tags `[i:id]` with a real id (1 to 6195): the name needs `AffixName` (8b5) and the icon needs `ItemSlot.Draw` (8d1). The
-  probe's layout of those rows fails by design (240 `FAIL` lines, the four item ids over 5 fonts, 4 scales and 3 widths); the
-  reference excludes them and `blocked_item_tags_stop_the_port` checks that the port stops there.
-- Negative item ids (`Item.netDefaults`): not ported, the port stops.
-- Achievement tags `[a:..]`: 8b5 language and 15b data, the port stops.
-- Glyph index 25 is animated by `Main.GlobalTimeWrappedHourly` in the draw only (not in the layout). That clock is a client
-  value, so the animation frame is the user's decision. Not decided here; the layout is unaffected.
-- `DrawStringWithShadowFast` (only the time logger and an unused path): not ported.
-- `Font` glyph draws in the chat path come from `DrawCustomFast`, as in slice 1; the probe's draw record for these is slice 4.
+- Item tags `[i:id]` with a real id: name needs `AffixName` (8b5), icon needs `ItemSlot.Draw` (8d1). The layout probe fails these
+  by design; the port stops (`blocked_item_tags_stop_the_port`). Negative item ids and achievement tags `[a:..]` likewise (8b5, 15b).
+- Hover draw for item snippets: unchecked (needs the item tag).
+- Rotation/effects path of `DynamicSpriteFont.InternalDraw` (not the fast path): not ported; the recorder writes `glyph_skipped`.
+- `StartsWith("sss")` is ordinal as vanilla; kept.
+- `DrawStringWithShadowFast`: not ported.
+- IME composition is empty (8g4b).
+- **p8 (open item from 8b3a)**: `reports/tmp-7c/probe-bg/bg-draw-sweep-p8.log` exists (Dec 8) but is from the older probe, before the
+  `[bg-sky-size]` line (0 lines vs 372 in p21 and p22), so `bg_sweep_check` panics "no [bg-sky-size] sun". Nothing is wrong in the port.
+  What is needed: either regenerate p8 with the current probe (`run-bg-draw-probe.sh p8`) or change the `bg-draw-check.sh` default pair
+  from `p7 p8` to `p21 p22` (p22 is the equal second run). Not done here (the script is shared). `bg-draw-check.sh p21 p22` gives
+  360/360 twice.
 
 ### Decisions taken in this run
 
-- Colour and wave math: `Color.Lerp` is the per-channel `(int)MathHelper.Lerp` after clamping the amount; `WaveColor` takes the
-  pulse as an input (`Main.mouseTextColor`, the client's own copy, decided 2026-12-08), so the port is unchanged by it.
-- Hex colour tags accept an eight-digit value as its two's complement (vanilla does: `[c/80000000:..]` is black).
-- The chat regex is matched by hand (`trs_ui::chat::scan`): the `regex` crate has no look-behind, and the rule is the same.
+- Colour and wave math, hex colour tags and the hand-written chat scan as in slice 3 (see commits).
+- Text is UTF-16 units; the recorder carries `units` because JSON cannot hold lone surrogates.
+- No snapshot bump, no ABI change.
 
-### Gates (this run, HEAD after `e74c5b4`)
+### Gates (final tree, HEAD `b0a6843` plus this plan edit)
 
-Run:
+```
+cargo test --release -q --no-fail-fast --workspace (TRS_REQUIRE_GPU=1, TRS_SHADER_ASM, TRS_TILE_ASM): exit=0; 40 test result lines: 2093 passed, 0 failed, 0 ignored
+NPC (V1=g6n1 V2=g6n2 check.sh s9g): types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}
+projectile (V1=h15 V2=h16 proj-check.sh s9g): types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}
+player 7e8s4a (sweep log, output json, record): states=1388 pass=1388 fail=0; body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3; head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0; "status": "FAIL" count 0
+player 7g3j5a (sweep log, output json, record): states=1652 pass=1652 fail=0; body states=1652 pass=1611 fail=0 not_comparable=36 no_record=5; head states=1652 pass=1652 fail=0 not_comparable=0 no_record=0; "status": "FAIL" count 0
+BG draw (bg-draw-check.sh p21 p22): draw PASS 360 / 360 in scope (both); default p8 panics (see open items)
+BG port (bg_sweep_check p21 --port): port states 600 PASS 600 FAIL 0
+flag-off world snapshot (The_Dope_Base, 2145,274 960x540 1 12:00): cmp: identical
+```
 
-- cargo workspace (`TRS_REQUIRE_GPU=1 TRS_SHADER_ASM=... TRS_TILE_ASM=... cargo test --release -q --no-fail-fast --workspace`):
-  every `test result` line is `ok`, no `FAILED` line. The run's `EXIT` could not be read (`PIPESTATUS` after the pipe).
+### Handoff (to 8b5)
 
-Not run in this run (no per-letter gate was started here; they stay open):
+8b5 (Localisation) is next: `LocalizedText` values for `UIIconTextButton` and `UIText` titles, `UISearchBar` and `UIWrappedSearchBar`
+(with 8g4b IME), item names for `[i:]` tags (`AffixName`), achievement tags. The user decides the source of the glyph-25 clock
+before the port draws glyph tags for real. 8b5 is not started.
 
-- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh <label>`), projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh <label>`),
-  player 7e8s4a and 7g3j5a, BG draw (`reports/tmp-7c/bin/bg-draw-check.sh p21`) and BG port, flag-off `world_snapshot` (`cmp` with
-  `reports/tmp-7c/ws/base.png`). The `bg-draw-check.sh` default also runs p8, which panics in `bg_sweep_sky` ("no [bg-sky-size] sun");
-  that is the open item from 8b3a and it is not looked at in 8b4.
-
-### Handoff
-
-Next: slice 4 (the draw record of text rows in `tools/ui-widget-check.py` and `widgets.rs`, the `DrawColorCodedString` string
-path with `sss` codes, shadows, `DrawBorderString`, compared per call), then slice 5 (the widgets in `trs_ui/src/text.rs`, fixtures
-`csharp/spike/headless/ui_widget_fixtures_8b4.tsv`). 8b5 (Localisation) is the next step after 8b4 is closed. The item and achievement
-tags wait for 8b5 and 8d1. Snapshot bumps: none in this run.
