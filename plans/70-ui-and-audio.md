@@ -2554,3 +2554,69 @@ Calls drawn: settings 5 text calls; hints 5; infoall 72 (T and X); builder 12; b
 - 8d owns the hotbar, the lock icon and the inventory draw; `selected_item`, `hb_locked`, `hide_info` and `builder_acc_status` are now in the snapshot for it. Inventory slots are still not in the snapshot (Decision 25: none).
 - To finish (c) and (d) the user needs to decide a snapshot or sim list for: the weather and cloud values, the fishing conditions, the ore finder's best ore, NPC rarity and threat scans (or a client-side scan of the entity rows with those fields), `lastCreatureHit` and kill counts, the DPS history, the stopwatch's movement inputs, and `InfoAccMechShowWires`, `autoPaint`, `autoActuator`, `unlockedBiomeTorches`, plus the extra-accessory-slot test (`dye[]`, `armor[18..19]`, `IsItemSlotUnlockedAndUsable`).
 - The hover and click writes are 8e1's hooks; the layer driver (8e) chooses each layer's sampler.
+
+## 8c2c status (2026-12-12): snapshot v43 DONE; the info, builder and settings inputs PARTLY (stopwatch and DPS BLOCKED)
+
+Commits (local, not pushed): `121c26c` (decision 26 and its validation row, written first), `630cf36` (part 1: snapshot v43), `6cc6fde` (part 2:
+the producer), plus this section. Nothing hand-edited in `host/` or `server/` (the C# is in `csharp/common/PortDiag`, which the builds compile).
+No window, on-screen or play test; no hash used as a gate.
+
+### Part 1: snapshot v43 (DONE, `630cf36`)
+
+- `rust/crates/terraria_rs/src/sim/snapshot.rs`: `SNAP_VERSION` 43. `EntitySnap` +9 (NPC `rarity`, `npc_damage`, `npc_flags` with the bits
+  `SNAP_NPC_FLAG_FRIENDLY`, `SNAP_NPC_FLAG_DONT_COUNT_ME`), `PlayerSnap` +21 (`last_creature_hit`, `last_creature_kill_count`, `fish_bait_type`,
+  `fish_final_level`, `info_acc_mech_show_wires`, `auto_paint`, `auto_actuator`, `unlocked_biome_torches`, `extra_accessory`), `WorldSnap` +22 (`max_raining`,
+  `num_clouds`, `sandstorm`, `storm`, `best_ore_type`, `best_ore_x`, `best_ore_y`); event bit 37 `SNAP_EVENT_MASTER_MODE` (`Main.masterMode`).
+- `csharp/common/PortDiag/SimHost.cs` (the three native structs, `PublishSnapshot`, `PlayerSnapOf`, `NpcRow`, `EventFlags`) and `SimSnapshotSweep.cs`
+  (`CheckV43Player`, `CheckV43Npc` and the world block: each field against the managed statics each tick).
+- Tests: the dump round trip `version_43_groups_survive_the_dump_round_trip_with_non_zero_values` (one non-zero value in each new group); the world size
+  assertion in `the_visual_clocks_are_carried...` extended by the v43 fields.
+- Not added (already in the snapshot, grep first): `windSpeedCurrent` (= `wind_speed`), `dye[8..9]`, `armor[18..19]` (`dye`, `armor`), the bobber flag and
+  `owner`, `lifeMax` (`life_max`), `cloudBGActive`, `cloudAlpha`, `raining`, expert (bit 0), `GivenName`.
+- Sizes (printed by the layout check): `entity=293/293 world=114/114 player=1955/1955 version=43` (was 284, 92, 1934, 42).
+
+### Part 2: the producer (PARTLY, `6cc6fde`)
+
+Module `rust/crates/trs_client/src/info_inputs.rs` (trs_client gains a `trs_ui` dependency; `rust/Cargo.lock` updated). The layers of `trs_ui::inworld`
+still take their inputs as data: no layer driver (8e) exists yet, so nothing is drawn from the snapshot in the game by this part.
+
+| input group | producer | verdict | check |
+|---|---|---|---|
+| player box, accessory flags, hide toggles, chest, sign (`InfoPlayer`) | `info_player` | DONE | unit test vs the probe states (infoall, infohide, infocal, builder) |
+| clock, moon, eclipse, blood moon, layers (`InfoWorld`) | `info_world` (world size from the loaded world) | DONE | unit test vs infocal's clock and moon |
+| builder gates and status | `builder_gates`, `builder_status` | DONE | unit test vs the builder states' gates and status array |
+| settings button extra slots | `extra_accessory_slots` (`IsItemSlotUnlockedAndUsable` with `gameMenu` false) | DONE | 0 for the probe states (none worn); rule tests for slots 8, 9, 18, 19 |
+| critter guide (rarity scan, 15-tick counter, kept number) | `critter_guide` with `CritterKept` (client-kept) | PARTLY | "No rare creatures" (none) and the pick and kept number on synthetic rows; the gold colour (`DrawInfoAccs_AdjustInfoTextColorsForNPC`) and the name are the driver's |
+| third eye (count, 15-tick counter) | `third_eye` with `ThirdEyeKept` | PARTLY | "No enemies nearby" (none) and the filtered count on synthetic rows |
+| fish finder (bobber, bait, level) | `fish_line`, `bobber_out` | PARTLY | "0 Fishing Power" (default) and the warning bait; the kept `displayedFishingInfo` text is the driver's |
+| ore finder | `ore_line` | DONE (the tile name lookup is the driver's) | "No treasure nearby" for BestOreType -1 |
+| jar of souls tally | `tally_line` | DONE (the banner name is the driver's) | "Kill count unavailable" for lastCreatureHit -1 |
+| weather line (`maxRaining`, `numClouds`, storm, sandstorm, wind) | `weather_line` | PARTLY | the vanilla thresholds on synthetic values; the probe's cloud count is not in its record, so the fixture's "Mostly Cloudy" is not checked |
+| **stopwatch speed** | not produced | BLOCKED | named stop (decision 26): the rope movement `instantMovementAccumulatedThisFrame` and the flags `merman`, `ignoreWater`, `shimmerWet`, `trident`, `isPerformingJump_DownDash`, `SlimeDontHyperJump`, `mount.IsConsideredASlimeMount` are not in the snapshot |
+| **DPS meter** | not produced | BLOCKED | named stop (decision 26): `dpsDamage` grows on a hit (Player.cs 55003-55013) and the timer is wall-clock; the client needs the local player's hit damage |
+
+Other limits, named: the info texts are composed by the driver (the language strings are not in this module); the producer's critter and third eye
+counters are client-kept and start at vanilla's start values (no oracle run of the counters); the fixture's infoall lines are matched by input values
+the probe sets, not by a probe run of the v43 fields (the probe states have no snapshot dump). The 12 probe states of `tests/inworld2.rs` stay equal
+(the layer code is unchanged, and the test is in the workspace run below).
+
+### Gates (final tree: HEAD `6cc6fde` plus this section; logs `reports/tmp-8/8c2c2-*`)
+
+Verbatim lines:
+- cargo tests (`TRS_REQUIRE_GPU=1 ... cargo test --release -q --no-fail-fast --workspace`, log `reports/tmp-8/8c2c2-cargo-test.log`, exit 0): `test result lines=46 passed=2135 failed=0`.
+- `cargo build --release -p terraria_rs`: exit 0. `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`. `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- Oracle (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8/8c2c2-oracle 600`, log `reports/run-server-631484.log`): `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=293/293 world=114/114 trailRow=13/13 trailPoint=13/13 player=1955/1955 version=43`; `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0`.
+- NPC (`V1=g6n1 V2=g6n2 check.sh 8c2c2-npc`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`V1=h15 V2=h16 proj-check.sh 8c2c2-proj`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Player drawset (`player_drawset_check`, outputs `reports/tmp-8/8c2c2-drawset-{a,b}.out`): `states=1388 pass=1388 fail=0` (7e8s4a pair) and `states=1652 pass=1652 fail=0` (7g3j5a pair).
+- BG: `draw PASS 360 / 360 in scope`; port `port states 600 PASS 600 FAIL 0`.
+- Flag-off world snapshot (`world_snapshot ... 2145,274 960x540 1 12:00`, output `reports/tmp-8/8c2c2-ws.png`): `cmp` EQUAL with `reports/tmp-7c/ws/base.png`.
+- 8a regression (`tools/ui-inworld-run.sh 8c2c2-<state> <state>`): rec.jsonl and rec.jsonl.batch cmp EQUAL to `reports/tmp-8/ui-<state>-r2` for hud, chat, npcchat, inventory, chest, crafting. r2 kept.
+- Not run: window, on-screen and play tests (`tools/run-playtest.sh`).
+
+### Handoff (to 8d1; 8d NOT started)
+
+- The producer is ready for the layer driver (8e): the info, builder and settings inputs come from `trs_client::info_inputs`.
+- The user decides: the stopwatch's movement and water flags (a snapshot or sim list), and the local player's hit damage for the DPS meter (a feed). Until then
+  those two lines stay BLOCKED, and the stopwatch and DPS lines of the info accessories are not drawn from the snapshot.
+- 8d owns the inventory, the hotbar draw and its slots (none of them are in the snapshot, Decision 25).
