@@ -1833,3 +1833,65 @@ docs commit after them.
 - The smart cursor items 1 to 6 (part 7) are still the user's decision. The `CanHitLine` item is closed (part 8 (a)).
 - Decide the open item of part 8 (b): the batch probe calls in `host/`.
 - Snapshot version stays 40.
+
+## 8c1 part 9 (2026-12-12): the three remaining inputs as bits (DONE); the sim-owned fill NOT DONE (blocked on the decisions below)
+
+Start: HEAD `6a7b9af`, snapshot v40 (no bump, no new field). Decision of 2026-12-12 (above, 'Yes, as proposed'). Validation rows first
+(VALIDATION_RULES.md, 2026-12-12, the second row of that date), then code.
+
+### Per part
+
+| part | verdict | what | check | battery |
+|---|---|---|---|---|
+| (1) SmartBlocksEnabled, ToolMode and gamepad idle as input bits | **PARTLY** | Rust: `LB_SMART_BLOCKS` (light_bits bit 7), `IN_GAMEPAD_IDLE` (controls bit 31), `REQ_TOOL_MODE_SHIFT`/`MASK` (requests bits 8-12), accessors `smart_blocks_enabled()`, `gamepad_idle()`, `tool_mode()`. C#: `SimInput.Capture` sets them for the local player from vanilla's statics (`SmartBlocksEnabled`, `WiresUI.Settings.ToolMode`, `UsingGamepad` with the navigator and thumbstick test). Input stays 42 bytes. The sim does not read them yet. | `the_smart_blocks_gamepad_and_tool_mode_values_fit_the_input_without_growing_it` passes; `[SIM] layout ok: input=42/42 ... version=40` | 0 new states (see below) |
+| (1b) gamepad idle needs `UsingGamepad` | **BLOCKED on the user** | `Step_Pickaxe_MineSolids` and the lookup's `using_gamepad` test (smart_cursor.rs ~1352) read `PlayerInput.UsingGamepad` as well. That is a fourth client value, not in the approved three. Not invented: stop, see decision 1 below. | n/a | n/a |
+| (2) chest contents (`Chest.CanDestroyChest`, tiles 21, 467, 88) | **BLOCKED on the user** | Chest contents are managed state (`Chest._chestsByCoords`); no native chest store exists. The only path today is the oracle's C callback (`SmartCursorOracle.cs` `Cb`). A sim-owned value needs a new host service (new id, a case in `csharp/common/PortDiag/PlayerUnit1BodyA.cs`) and a row in plan 63's Host table, or a native copy. Decision 2 below. | n/a | n/a |
+| (2) held item (tileWand, placeStyle, paint, paintCoating, FindPaintOrCoating) | **feasible, not started** | The sim has the inventory rows (`PLAYER_ITEM_ROWS`, `ItemRecord.tile_wand/place_style/paint/paint_coating` in `item_record.rs`); `FindPaintOrCoating` is a scan over the same rows. Not wired: it belongs with the fill below. | n/a | n/a |
+| (2) other players' held pick, itemAnimation, Center (netMode 1) | **blocked with the fill** | The lookup's peers (`SmartCursorIn.peers`) come from the host today; the native player records of the other players are not in `PlayerState` or `PlayerWorldInput`. See decision 3. | n/a | n/a |
+| (3) sim-owned fill of the v39 smart cursor fields, write-back, `SVC_SMART_CURSOR` retired | **BLOCKED on the user** | Needs the lookup's peers and NPC rectangles at phase 53 from a native source (none in the player module's state), the chest query (decision 2), the gamepad value (decision 1), and a host write-back of `Main.SmartCursorShowing/X/Y`, `Player.tileTargetX/Y` and the locked states (decision 4). Nothing of the fill was changed; `SVC_SMART_CURSOR` stays the active path (u1_body_a.rs phase 53). | see gates | n/a |
+
+### Decisions for the user (not decided here)
+
+1. `UsingGamepad` (the gamepad-in-use flag, not only idle): a fourth client value. Approve it as a controls or requests bit (for
+   example requests bit 6, which is free), or say how else the sim should get it.
+2. The chest query for `CanDestroyChest(x, y)` of tiles 21, 467, 88: (a) a new per-call host service (a row in plan 63's Host table,
+   retired when chest contents go native), or (b) a native copy of chest emptiness kept by the sim (a larger change).
+3. Peers and NPC rectangles at phase 53: the lookup needs every player's active, dead, ghost, position, size, held pick, itemAnimation and
+   Center, and the NPC rectangles. These are not in `PlayerState` or `PlayerWorldInput`. Options: per-tick rows in the input (an ABI
+   change, not allowed without the user), or reads from the native player and NPC tables (needs the tick order checked first).
+4. Write-back: the sim's values for `Main.SmartCursorShowing/X/Y`, `Player.tileTargetX/Y` and the helper's locked states, applied by the host
+   after the sim's tick. Approve a host apply step (a `csharp/common/PortDiag` change, not a hand edit of `host/`).
+
+### What was tried
+
+- Read the lookup's input struct (`SmartCursorIn`, smart_cursor.rs ~200-260), the FFI packer (`SmartCursorOracle.cs` `Before`), the input
+  struct and its layout (`sim/input.rs`, `SimInput.cs`), `PlayerFacts`, `PlayerState` and `PlayerWorldInput` (player.rs ~1560, ~1711, ~2220).
+  The lookup's peers, NPC rectangles, mouse world and chest query are not reachable from the player module today; that is why (2)(3) stopped.
+- `SmartCursorIn` is built only in tests and the oracle FFI; the sim-side constructor does not exist yet.
+
+### Gates (final tree: commit `867dfc3` plus this section; code of part 1 is in `867dfc3`)
+
+- `cargo test --release -q --no-fail-fast --workspace` (TRS_REQUIRE_GPU=1, the 7g1b shader and tile asm, `TRS_LANG_PROBE=/home/luis/games/Terraria-port-decomp/terraria-migration/reports/tmp-8/s10-lang-k/lang-out`, `TRS_LANG_DATA=$HOME/.local/share/terraria-rs/lang/en-US`): exit 0; 44 `test result` lines, passed 2123, failed 0 (log `reports/cargo-test-part9-a.log`).
+- `cargo build --release -p terraria_rs`: `Finished release profile`.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715` (the part-8 fix holds: the plain host build builds). `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- Snapshot sweep (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-9/p1-sweep 600`, `reports/run-server-491337.log`): `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=284/284 world=75/75 trailRow=13/13 trailPoint=13/13 player=1479/1479 version=40`; `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, mismatches 0`.
+- SMART_CURSOR_DRIVE (`reports/run-server-491463.log`): `[SIM] smart cursor compare: calls 599, showing 142, mismatches 0, unavailable 0, managed throws 0`; snapshot sweep `mismatches 0`.
+- Player census (`PLAYER_CENSUS=1 PLAYER_LIVE=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-9/p1-census 7000`, `reports/run-server-491642.log`): `[PLAYER] update: native=714844 managed=0 failures=0 ready=1`; `[CAN-HIT] CanHitLine calls=156950 mismatches=0`.
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh p9a`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh p9a`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Player drawset (`player_drawset_check` on `reports/tmp-7c/probe-player/player-sweep-7e8s4a.log`): `states=1388 pass=1388 fail=0`; `body states=1388 pass=1367 fail=0 not_comparable=18 no_record=3`; `head states=1388 pass=1388 fail=0 not_comparable=0 no_record=0`; `"status": "FAIL"` count 0. On `player-sweep-7g3j5a.log`: `states=1652 pass=1652 fail=0`; `body states=1652 pass=1611 fail=0 not_comparable=36 no_record=5`; `head states=1652 pass=1652 fail=0 not_comparable=0 no_record=0`; FAIL count 0.
+- BG: `draw PASS 360 / 360 in scope`; port `surface draw PASS 600 / 600 in scope; skipped 0`.
+- Flag-off `world_snapshot` (`reports/tmp-9/ws-p1.png`): `cmp` byte-identical with `reports/tmp-7c/ws/base.png`.
+- 8a regression (`tools/ui-inworld-run.sh p9a <state>`, offscreen): hud, chat, npcchat, inventory, chest, crafting: `rec.jsonl` and `rec.jsonl.batch` equal to `reports/tmp-8/ui-<state>-r2` (6 of 6).
+- Battery: `smart_cursor_battery_equals_vanilla` passes inside the workspace run (3,054 states, unchanged: the battery's inputs still come from the fixture, not from the bits).
+
+### Commits (local, not pushed)
+
+- `867dfc3` Plan 70 8c1 part 9: smart blocks, gamepad idle and tool mode as input bits (VALIDATION_RULES.md row, plan 70 decision, `sim/input.rs`, `SimInput.cs`).
+- This section: one docs commit after it.
+
+### Handoff (to the user; 8c2 NOT started)
+
+- Answer decisions 1 to 4. Then part 9 (2) and (3): the held item from the native rows, the chest query, the peers and NPC rectangles, the host write-back,
+  the v39 fill from the sim, and `SVC_SMART_CURSOR` out of u1_body_a.rs phase 53; keep the oracle compare as the sweep check (`SMART_CURSOR_DRIVE=1`).
+- Snapshot stays v40. The input stays 42 bytes.
