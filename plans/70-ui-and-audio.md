@@ -2843,7 +2843,7 @@ and `csharp/server`, which the builds compile).
 - **Sizes (checked on both sides by the layout line):** `PlayerSnap` 1955 becomes **2031** (+76: the scalars below, +72, and
   `owned_counts` widened from `[i16; 2]` to `[i16; 4]`, +4). `ItemRow` **268** bytes (list u8, slot u8, `ItemRecord` 262, colour RGBA 4).
   The item table after the light table: u32 count (190), u8 owner, 190 rows = **50,925 bytes per tick**. Loadout rows are in the same
-  268-byte form (90 of the 190 rows: 2 x 40 + ... = 3 loadouts x 30).
+  268-byte form (90 of the 190 rows: 3 loadouts x 30).
 - **Rows (decision 27):** lists 0 inventory (59), 1 armour (20), 2 dye (10), 3 misc equips (5), 4 misc dyes (5), 5 trash (1), then
   loadout 0 armour (6) and dye (7), loadout 1 (8, 9), loadout 2 (10, 11), 20 and 10 each. The row keeps `ItemRecord` (every field of
   `Item` but `color`), `Item.color` and the list and slot. `ext` is packed as 0 (`Pack` does not write it).
