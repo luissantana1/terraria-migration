@@ -6,6 +6,7 @@ pub mod chat;
 pub mod draw;
 pub mod fonts;
 pub mod ingame;
+pub mod inworld;
 pub mod input;
 pub mod layers;
 pub mod list;
