@@ -790,6 +790,16 @@ public static class UiLayoutProbeProgram
 			try { sn = ChatManager.ParseMessage(t[1], Color.White); }
 			catch (Exception e) { Console.WriteLine("[ui-text] parse " + t[0] + " FAIL " + e.GetType().Name); continue; }
 			Console.WriteLine("[ui-text] parse " + t[0] + " " + sn.Count);
+			// The visible colour at pulses (Main.mouseTextColor is the client pulse, an input here; reset to 0 after).
+			foreach (int pulse in new[] { 0, 1, 128, 255 })
+			{
+				global::Terraria.Main.mouseTextColor = (byte)pulse;
+				for (int k = 0; k < sn.Count; k++)
+				{
+					Console.WriteLine("[ui-text] wave " + t[0] + " " + k + " " + pulse + " " + Rgba(sn[k].GetVisibleColor()));
+				}
+			}
+			global::Terraria.Main.mouseTextColor = 0;
 			for (int k = 0; k < sn.Count; k++)
 			{
 				TextSnippet x = sn[k];
