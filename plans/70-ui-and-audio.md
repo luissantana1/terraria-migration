@@ -327,6 +327,51 @@ These were asked in the 8c1 stops (16-21 below). Decision 15 is not in the plan'
     fields layer 2 reads are fixed by its draw in pristine). One snapshot bump, v38 to v39, only for these fields. Any other missing
     field (for example NPC health bar fields) needs the user first.
 
+### Decision of 2026-12-11 (8c1 part 4): snapshot v40 for layers 14 and 20 (approved; field list exact)
+
+The user approved (relayed 2026-12-11) ONE bump, v39 to v40, for ONLY the fields that layers 14 (Entity Health Bars,
+`DrawInterface_14_EntityHealthBars`, Main.cs 46806) and 20 (MP Player Names, `NewMultiplayerClosePlayersOverlay`) need and
+the client cannot get otherwise. Values the client has or computes as vanilla's client does (`Lighting.Brightness`,
+`Collision.CanHit` on the client's tile data, `netMode`, the team colour table and the settings) are NOT in the snapshot.
+Decision 17 applies: `destroyerHB` is client UI state, passed in and returned (as the tile grid fade of decision 18).
+
+Field list (the whole bump; nothing else):
+
+- NPC rows (`EntitySnap`, 0 for other kinds), read by layer 14 in `DrawInterface_14_EntityHealthBars`:
+  `show_life` (u8, `ShowLife`), `name_over` (f32, `nameOver`), `net_offset` ([f32; 2], `netOffset`, added to `position` for
+  the draw and taken back), `real_life` (i32, `realLife`, the worm head index), `shimmer_transparency` (f32, the NPC's
+  `shimmerTransparency`: the snapshot had it for players only; the layer skips an NPC whose value is not 0),
+  `homeless` (u8, `NPC.homeless`: read by `NPC.CanShowHomelessText`, which decides the notification icon with
+  `nextDialogue`; read as part of the indicator data, see note 1), `show_indicator` (u8, `nextDialogue != null &&
+  nextDialogue.ShowIndicator`, the value the layer reads), `given_name_len` (u8) and `given_name` ([u16; 32], the NPC's
+  `GivenName` as UTF-16 units, empty for most NPCs; `GivenOrTypeName` is the given name, else the type name, which the
+  client looks up in its own language table and is NOT in the snapshot).
+- Player rows (`PlayerSnap`), read by layer 20 (and by layer 14's player loop, which is a named gap below):
+  `team` (i32, `Player.team`), `name_len` (u8) and `name` ([u16; 20], `Player.name` as UTF-16 units; `Player.nameLen` is
+  20, Player.cs 1421, so the fixed width is the vanilla limit; the host throws if a name is longer, as the v39 locked
+  direction does).
+
+Smallest faithful encoding for the name: UTF-16 code units (the C# string), a length byte and a fixed width (20 for a player,
+32 for an NPC's given name). Not a name id plus table: the player name is free text.
+
+Notes for the user (my reading; say if it should change):
+1. `homeless` is in the bump although the brief's wording was "name and dialogue-indicator data". It is read by layer 14's
+   notification icon (`CanShowHomelessText`), so it is treated as the indicator data. Drop it if the user reads the list strictly.
+2. The NPC given name is packed although only the gamepad lock-on branch of layer 14 draws it (the keyboard branch does not).
+   Packed because the brief names the name text, and the branch is part of the layer.
+
+Read but NOT in this bump (not approved; each is a named gap, not added; a further bump needs the user's OK):
+- layer 14, player bars (`player[k]` loop): the player's `netOffset` and `ghost` (not in `PlayerSnap`). In a single-player
+  probe the loop draws nothing (`k != myPlayer`), so the probe cannot check it.
+- layer 14, type 548 (DD2 wave countdown): `DD2Event.TimeLeftBetweenWaves` (the event's timer; the snapshot has the DD2 event
+  bits only).
+- layer 14, the `NPCAddHeight` helper: reads the NPC's type and fields; checked when the layer is written (see the 8c1 part 4 status).
+- layer 20, the off-screen plates and the on-screen filter read `player.spectating`, `player.ghost`, `chatOverhead.timeLeft` and
+  `emoteTime`: none is in `PlayerSnap`. Named; the port takes them as inputs and the probe sets them from the fixture.
+- layer 20, the head (`Main.MapPlayerRenderer.DrawPlayerHead`, 8g) and the scrying orb item 5644: a hook (8g).
+- `netMode` (client connection state), the team colour table, `teamNamePlateDistance` and `HealthBarDrawSettings`: client settings,
+  no snapshot field (the probe sets netMode through its env variable, like `PROJ_PORTAL_NETMODE`).
+
 ## 8a status (final, 2026-12-10)
 
 Stop 8a, the first stop of plan 70. All four parts have a tool and a check. The HUD is recorded; the inventory, chest and
