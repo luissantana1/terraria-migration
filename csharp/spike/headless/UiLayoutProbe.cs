@@ -26,6 +26,8 @@ using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
+using ReLogic.Graphics;
+using Terraria.GameContent;
 using Terraria.GameContent.UI.Elements;
 using Terraria.Graphics.Renderers;
 using Terraria.GameInput;
@@ -64,7 +66,8 @@ public static class UiLayoutProbeProgram
 		{
 			string script = Environment.GetEnvironmentVariable("UI_EVENT_SCRIPT");
 			string widgets = Environment.GetEnvironmentVariable("UI_WIDGET_SPEC");
-			if (widgets != null) { using (var game2 = new DrawProbeGame()) game2.Run(); }
+			string texts = Environment.GetEnvironmentVariable("UI_TEXT_SPEC");
+			if (widgets != null || texts != null) { using (var game2 = new DrawProbeGame()) game2.Run(); }
 			else if (script != null) Events(Environment.GetEnvironmentVariable("UI_LAYOUT_SPEC"), script);
 			else Layout(Environment.GetEnvironmentVariable("UI_LAYOUT_SPEC"));
 		}
@@ -637,6 +640,91 @@ public static class UiLayoutProbeProgram
 		{
 			Vector2 p = settings.AnchorPosition + _offset;
 			DrawRecorder.Draw(spriteBatch, global::Terraria.GameContent.TextureAssets.MagicPixel.Value, p, new Rectangle(0, 0, 1, 1), new Color(255, 255 - 3 * _age, 128 + _id, 255));
+		}
+	}
+
+	// ---- text (plan 70, 8b4) ----
+	// UI_TEXT_SPEC=<ui_text_fixtures.tsv> (the dispatch in DrawRecordProbe.cs). Runs in DrawProbeGame.Draw after the fonts are
+	// loaded (vanilla's AssetInitializer.LoadFonts). Lines (prefix "[ui-text] "):
+	//   culture <name>                                 Language.ActiveCulture (Utils.WordwrapString's rule)
+	//   font <label> <lineSpacing> <spacing bits> <default char code>
+	//   measure <label> <id> <w bits> <h bits>         DynamicSpriteFont.MeasureString of the raw text (DrawBorderString's measure)
+	//   run <label> <id> <scale bits> <origin x bits>,<origin y bits>      then one "glyph" line per glyph drawn:
+	//   glyph <k> <tex w>x<tex h> <rect x,y,w,h> <x bits> <y bits>
+	// Glyphs: ReLogic's DrawCustomFast on (position - origin * scale), which is a line-for-line twin of InternalDrawFast's loop
+	// (ReLogic.dll, decompiled into terraria-reference/decompiled-pristine); the SpriteBatch calls cannot be hooked per glyph
+	// without rewriting ReLogic. The text row of each DrawString call is recorded by DrawRecorder (the draw record).
+	private static readonly string[] TextFontLabels = { "ItemStack", "MouseText", "DeathText", "CombatText0", "CombatText1" };
+
+	private static Asset<DynamicSpriteFont> TextFont(string label)
+	{
+		switch (label)
+		{
+			case "ItemStack": return FontAssets.ItemStack;
+			case "MouseText": return FontAssets.MouseText;
+			case "DeathText": return FontAssets.DeathText;
+			case "CombatText0": return FontAssets.CombatText[0];
+			case "CombatText1": return FontAssets.CombatText[1];
+		}
+		throw new ArgumentException(label);
+	}
+
+	private static string TextArg(string raw, bool escapes)
+	{
+		if (raw == "empty") return "";
+		if (!escapes) return raw;
+		return raw.Replace("\\n", "\n").Replace("\\r", "\r").Replace("\\t", "\t");
+	}
+
+	internal static void Texts(string specPath)
+	{
+		try { typeof(AssetInitializer).GetMethod("LoadFonts", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 }); }
+		catch (TargetInvocationException tie) { var e = tie.InnerException ?? tie; Console.WriteLine("[ui-text] LoadFonts stopped: " + e.GetType().Name + " " + e.Message.Split('\n')[0]); }
+		Console.WriteLine("[ui-text] culture " + (global::Terraria.Localization.Language.ActiveCulture == null ? "unset" : global::Terraria.Localization.Language.ActiveCulture.CultureInfo.Name));
+		var strings = new List<string[]>();
+		var scales = new List<float>();
+		var anchors = new List<float[]>();
+		foreach (string raw in File.ReadAllLines(specPath))
+		{
+			if (raw.Length == 0 || raw[0] == '#') continue;
+			string[] f = raw.Split('\t');
+			switch (f[0])
+			{
+				case "string": strings.Add(new string[] { f[1], TextArg(f[2], true) }); break;
+				case "scale": scales.Add(F(f[1])); break;
+				case "origin": { string[] p = f[1].Split(','); anchors.Add(new float[] { F(p[0]), F(p[1]) }); break; }
+			}
+		}
+		foreach (string label in TextFontLabels)
+		{
+			DynamicSpriteFont font = TextFont(label).Value;
+			Console.WriteLine("[ui-text] font " + label + " " + font.LineSpacing + " " + Bits(font.CharacterSpacing) + " " + (int)font.DefaultCharacter);
+		}
+		foreach (string[] s in strings)
+		{
+			foreach (string label in TextFontLabels)
+			{
+				DynamicSpriteFont font = TextFont(label).Value;
+				Vector2 m = font.MeasureString(s[1]);
+				Console.WriteLine("[ui-text] measure " + label + " " + s[0] + " " + Bits(m.X) + " " + Bits(m.Y));
+				foreach (float sc in scales)
+				{
+					foreach (float[] an in anchors)
+					{
+						Vector2 scale = new Vector2(sc, sc);
+						Vector2 origin = new Vector2(an[0], an[1]) * m;
+						Vector2 pos = new Vector2(13.375f, 27.5f);
+						Vector2 start = pos - origin * scale;
+						Console.WriteLine("[ui-text] run " + label + " " + s[0] + " " + Bits(sc) + " " + Bits(origin.X) + "," + Bits(origin.Y));
+						int k = 0;
+						font.DrawCustomFast((Texture2D tex, Vector2 p, Rectangle rect, Vector2 sx) =>
+						{
+							Console.WriteLine("[ui-text] glyph " + k + " " + tex.Width + "x" + tex.Height + " " + rect.X + "," + rect.Y + "," + rect.Width + "," + rect.Height + " " + Bits(p.X) + " " + Bits(p.Y));
+							k++;
+						}, s[1], start, scale);
+					}
+				}
+			}
 		}
 	}
 

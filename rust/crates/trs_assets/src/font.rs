@@ -88,38 +88,65 @@ impl Font {
         self.glyphs.get(&c).unwrap_or_else(|| &self.glyphs[&self.default_char])
     }
 
+    /// The glyph of one UTF-16 code unit, as vanilla's `GetCharacterData(char)` takes it: a surrogate half has no glyph of
+    /// its own and gets the default character's.
+    pub fn glyph_unit(&self, unit: u16) -> &Glyph {
+        match char::from_u32(unit as u32) {
+            Some(c) => self.glyph(c),
+            None => &self.glyphs[&self.default_char],
+        }
+    }
+
+    /// The kerning triple of a code unit (left bearing, width, right bearing), the `GlyphMetrics` of ReLogic.
+    pub fn kerning_unit(&self, unit: u16) -> [f32; 3] {
+        self.glyph_unit(unit).kerning
+    }
+
     /// Places `text`'s glyphs (`InternalDrawFast` at scale 1 and origin 0). `\n` starts a new line `line_spacing`
-    /// lower; `\r` is skipped.
+    /// lower; `\r` is skipped. Text is walked in UTF-16 code units, as C# walks a string.
     pub fn layout(&self, text: &str, out: &mut Vec<Placed>) {
+        self.draw_positions(text, [0.0, 0.0], [0.0, 0.0], [1.0, 1.0], out);
+    }
+
+    /// The glyph positions of `DynamicSpriteFont.InternalDrawFast(text, sb, position, color, origin, scale, depth)` (the
+    /// path `DrawString` takes for rotation 0 and no effects), written as the same float operations in the same order:
+    /// the origin is taken off the position as `origin * scale`, each glyph advances by `spacing * scale.x` (not after the
+    /// first glyph of a line), its left bearing by `kerning.x * scale.x`, and its padding by `padding * scale`. The output
+    /// is the sprite's drawn position (`Placed::x`, `y`), absolute, with the glyph's rectangle.
+    pub fn draw_positions(&self, text: &str, position: [f32; 2], origin: [f32; 2], scale: [f32; 2], out: &mut Vec<Placed>) {
         out.clear();
-        let (mut x, mut y) = (0.0f32, 0.0f32);
+        let (ox, oy) = (origin[0] * scale[0], origin[1] * scale[1]);
+        let (mut px, mut py) = (position[0] - ox, position[1] - oy);
+        let line_x = px;
         let mut first = true;
-        for c in text.chars() {
-            match c {
-                '\n' => {
-                    x = 0.0;
-                    y += self.line_spacing as f32;
+        for unit in text.encode_utf16() {
+            match unit {
+                0x0A => {
+                    px = line_x;
+                    py += self.line_spacing as f32 * scale[1];
                     first = true;
                     continue;
                 }
-                '\r' => continue,
+                0x0D => continue,
                 _ => {}
             }
-            let g = self.glyph(c);
+            let g = self.glyph_unit(unit);
             let mut left = g.kerning[0];
             if first {
                 left = left.max(0.0);
             } else {
-                x += self.spacing;
+                px += self.spacing * scale[0];
             }
-            x += left;
-            out.push(Placed { page: g.page, src: g.src, x: x + g.padding[0] as f32, y: y + g.padding[1] as f32 });
-            x += g.kerning[1] + g.kerning[2];
+            px += left * scale[0];
+            let x = px + g.padding[0] as f32 * scale[0];
+            let y = py + g.padding[1] as f32 * scale[1];
+            out.push(Placed { page: g.page, src: g.src, x, y });
+            px += (g.kerning[1] + g.kerning[2]) * scale[0];
             first = false;
         }
     }
 
-    /// The text's size (`MeasureString`).
+    /// The text's size (`MeasureString`), walked in UTF-16 code units.
     pub fn measure(&self, text: &str) -> (f32, f32) {
         if text.is_empty() {
             return (0.0, 0.0);
@@ -129,9 +156,9 @@ impl Font {
         let mut lines = 0;
         let mut right = 0.0f32;
         let mut first = true;
-        for c in text.chars() {
-            match c {
-                '\n' => {
+        for unit in text.encode_utf16() {
+            match unit {
+                0x0A => {
                     widest = widest.max(w + right.max(0.0));
                     right = 0.0;
                     w = 0.0;
@@ -140,10 +167,10 @@ impl Font {
                     lines += 1;
                     continue;
                 }
-                '\r' => continue,
+                0x0D => continue,
                 _ => {}
             }
-            let g = self.glyph(c);
+            let g = self.glyph_unit(unit);
             let mut left = g.kerning[0];
             if first {
                 left = left.max(0.0);

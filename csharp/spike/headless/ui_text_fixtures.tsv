@@ -1,0 +1,38 @@
+# plan 70, 8b4: the text fixtures for the vanilla text probe (UiLayoutProbe.cs, UI_TEXT_SPEC) and the port's check
+# (rust/crates/trs_ui/tests/text.rs). Rows: string<TAB>id<TAB>text (text: 'empty' is the empty string; \n, \r, \t are escapes),
+# scale<TAB>value, origin<TAB>anchorX,anchorY (origin = anchor * MeasureString, as DrawBorderString). Tags are kept raw (measure is raw).
+string	ascii_short	Hello World
+string	ascii_long	The quick brown fox jumps over the lazy dog 0123456789
+string	punct	!"#$%&'()*+,-./:;<=>?@[]^_`{|}~
+string	spaces	   
+string	one_space	 
+string	empty	empty
+string	trailing_nl	abc\n
+string	lead_nl	\nabc
+string	two_lines	line one\nline two
+string	blank_lines	a\n\nb
+string	crlf	a\r\nb
+string	only_nl	\n
+string	tab	a\tb
+string	color_tag	[c/FF0000:Red] text
+string	color_nested	[c/00FF00:a]b[c/0000FF:c]
+string	item_tag	[i:3]
+string	glyph_tag	[g:3]
+string	name_tag	[n:Guide]
+string	escaped_bracket	a\]b
+string	cjk_zh	中文测试
+string	cjk_mixed	游戏 Terraria 世界
+string	cjk_jp	こんにちは世界
+string	cjk_kr	한국어 테스트
+string	greek	Ωμέγα αβγδ
+string	cyrillic	Привет мир
+string	latin_ext	Ångström café naïve
+string	astral	a😀b
+string	digits	1234567890
+string	long_word	Supercalifragilisticexpialidocious-wordwrapping-test
+scale	0.5
+scale	0.75
+scale	1
+scale	1.5
+origin	0,0
+origin	0.5,1

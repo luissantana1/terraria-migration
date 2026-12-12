@@ -506,6 +506,7 @@ dependencies = [
 name = "trs_ui"
 version = "0.1.0"
 dependencies = [
+ "trs_assets",
  "trs_render",
 ]
 

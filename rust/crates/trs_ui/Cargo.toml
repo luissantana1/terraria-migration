@@ -9,3 +9,5 @@ publish.workspace = true
 # UI scale are inputs).
 [dependencies]
 trs_render = { path = "../trs_render" }
+# The fonts (plan 70, 8b4): `trs_assets::Font` (ReLogic's DynamicSpriteFont, plan 66) is the text layout and measure.
+trs_assets = { path = "../trs_assets" }

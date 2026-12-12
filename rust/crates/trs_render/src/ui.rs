@@ -388,6 +388,57 @@ impl UiBatch {
         Ok(())
     }
 
+    /// A glyph run of the rotation-0 `DrawString` path (`InternalDrawFast`): the glyphs are already placed in absolute
+    /// drawn positions (`trs_assets::Font::draw_positions`, with the origin and the scale applied there), so each sprite sits
+    /// at its glyph's `x, y` with the size `src * scale` and no further transform. The call is listed as one text line
+    /// (`pos`, `origin` and `scale` are the `DrawString` arguments, for the recorder's shape).
+    #[allow(clippy::too_many_arguments)]
+    pub fn text_run(&mut self, font: &str, text: &str, glyphs: &[Glyph], pages: &[TextureId], pos: [f32; 2], color: [u8; 4], origin: [f32; 2], scale: [f32; 2], fx: u8, depth: f32) -> Result<(), UiError> {
+        let st = self.open.ok_or(UiError::NoBatch)?;
+        let clip = self.clip_now();
+        self.calls.push(UiCall::Text {
+            font: font.to_string(),
+            text: text.to_string(),
+            pos,
+            color,
+            rot: 0.0,
+            origin,
+            scale,
+            fx,
+            depth,
+            blend: st.blend,
+            sampler: st.sampler,
+            clip,
+        });
+        for g in glyphs {
+            let [sx, sy, sw, sh] = g.src;
+            if sw <= 0 || sh <= 0 {
+                continue;
+            }
+            let Some(&tex) = pages.get(g.page as usize) else { continue };
+            let sprite = Sprite {
+                texture: tex,
+                src: [sx as f32, sy as f32, sw as f32, sh as f32],
+                dst: [g.x, g.y, sw as f32 * scale[0], sh as f32 * scale[1]],
+                color: premultiply(rgba(color)),
+                corners: None,
+                rot: 0.0,
+                origin: [0.0; 2],
+                flip_x: fx & FLIP_HORIZONTALLY != 0,
+                flip_y: fx & FLIP_VERTICALLY != 0,
+                blend: st.blend,
+                shader: crate::ShaderId::NONE,
+                params: [0.0; 8],
+                dye: None,
+                dye_image: None,
+                clip: clip.map(|c| c.map(|v| v as f32)),
+                sampler: st.sampler,
+            };
+            self.emit(sprite, st);
+        }
+        Ok(())
+    }
+
     /// Applies the batch's matrix to a sprite given in the UI's own coordinates and appends it. The matrix maps the destination
     /// point and scales the size; the rotation adds the matrix's angle. The source and the origin (source pixels) are unchanged.
     fn emit(&mut self, mut s: Sprite, st: BatchState) {
@@ -582,6 +633,29 @@ mod tests {
         assert!(s.iter().all(|x| x.blend == Blend::Additive && x.sampler == SpriteSampler::Linear));
         // Calls keep their order and the recorder's fields.
         assert!(matches!(&b.calls()[0], UiCall::Texture { dst: Dst::Pos(p), .. } if *p == [10.0, 10.0]));
+    }
+
+    #[test]
+    fn a_text_run_places_each_glyph_at_its_absolute_position() {
+        let mut b = UiBatch::new();
+        b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+        let glyphs = [
+            Glyph { page: 0, src: [0, 0, 4, 8], x: 11.5, y: 7.0 },
+            Glyph { page: 0, src: [4, 0, 0, 8], x: 20.0, y: 7.0 },
+            Glyph { page: 1, src: [0, 0, 3, 12], x: 25.25, y: 9.5 },
+        ];
+        b.text_run("F", "AB ", &glyphs, &[TextureId(9), TextureId(10)], [16.0, 32.0], [255; 4], [0.0; 2], [0.5, 2.0], 0, 0.0).unwrap();
+        b.end().unwrap();
+        let s = b.sprites();
+        // The empty source (width 0) draws nothing; the others sit at their own x, y and are sized by the scale.
+        assert_eq!(s.len(), 2);
+        assert_eq!(s[0].dst, [11.5, 7.0, 2.0, 16.0]);
+        assert_eq!(s[0].texture, TextureId(9));
+        assert_eq!(s[1].dst, [25.25, 9.5, 1.5, 24.0]);
+        assert_eq!(s[1].texture, TextureId(10));
+        assert_eq!(s[1].rot, 0.0);
+        // One text line, with the DrawString arguments.
+        assert!(matches!(&b.calls()[0], UiCall::Text { text, pos, origin, scale, .. } if text == "AB " && *pos == [16.0, 32.0] && *origin == [0.0; 2] && *scale == [0.5, 2.0]));
     }
 
     #[test]
