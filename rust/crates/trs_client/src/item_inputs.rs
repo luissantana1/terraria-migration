@@ -272,6 +272,36 @@ pub fn scalars(p: &PlayerSnap) -> PlayerItemScalars {
     }
 }
 
+/// The hover gate's inputs of the hotbar layer and the lock icon (plan 70, 8d1a3, decision 29). `channel` is the snapshot's
+/// `Player.channel` (v45, `LocalPlayer.channel` read by the hover gate, Main.cs 44531). `control_torch`, `block_mouse` and
+/// `ignore_mouse_interface` are client values the caller passes: `controlTorch` is the named step 9 gap (no keybinding layer
+/// yet), and the other two are the client's UI state, as vanilla keeps them (`Main.blockMouse`, `PlayerInput.IgnoreMouseInterface`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HoverGate {
+    pub control_torch: bool,
+    pub channel: bool,
+    pub block_mouse: bool,
+    pub ignore_mouse_interface: bool,
+}
+
+/// The hover gate of the player `p` with the client's values.
+pub fn hover_gate(p: &PlayerSnap, control_torch: bool, block_mouse: bool, ignore_mouse_interface: bool) -> HoverGate {
+    HoverGate { control_torch, channel: p.channel != 0, block_mouse, ignore_mouse_interface }
+}
+
+/// Writes the gate into the hotbar layer's inputs (`control_torch`, `channel`, `block_mouse`, `ignore_mouse_interface`).
+pub fn apply_hotbar_gate(h: &mut trs_ui::inworld::HotbarInput<'_>, g: HoverGate) {
+    h.control_torch = g.control_torch;
+    h.channel = g.channel;
+    h.block_mouse = g.block_mouse;
+    h.ignore_mouse_interface = g.ignore_mouse_interface;
+}
+
+/// Writes the gate into the lock icon's input (`ignore_mouse_interface`, the hover test of `DrawHotbarLockIcon`).
+pub fn apply_lock_gate(l: &mut trs_ui::inworld::LockIcon, g: HoverGate) {
+    l.ignore_mouse_interface = g.ignore_mouse_interface;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -423,5 +453,26 @@ mod tests {
         assert_eq!(carried_from(&t, 0, 59), None, "no inventory slot 59");
         assert_eq!(carried_from(&t, 5, 1), None, "the trash has one slot");
         assert_eq!(carried_from(&t, 12, 0), None, "no such list");
+    }
+
+    #[test]
+    fn the_hover_gate_reads_the_channel_and_keeps_the_client_values() {
+        use trs_ui::inworld::{HotbarInput, HotbarItem, LockIcon};
+        let mut p = PlayerSnap::default();
+        let g = hover_gate(&p, true, false, true);
+        assert_eq!(g, HoverGate { control_torch: true, channel: false, block_mouse: false, ignore_mouse_interface: true });
+        p.channel = 1;
+        assert!(hover_gate(&p, false, false, false).channel);
+        // The lock icon takes the interface flag; the hotbar takes all four.
+        let mut lock = LockIcon { pivot: [0, 0], push_side_tools_up: false, hb_locked: false, mouse: [0, 0], mouse_left: false, mouse_left_release: false, ignore_mouse_interface: false };
+        apply_lock_gate(&mut lock, g);
+        assert!(lock.ignore_mouse_interface);
+        let slots: [HotbarItem; 10] = std::array::from_fn(|_| HotbarItem { item: Default::default(), color: [0; 4], count: -1, animated: false, affix_name: String::new() });
+        let mut h = HotbarInput {
+            player_inventory: false, ghost: false, spectating: -1, slots, selected: None, fallback_name: "", mouse: [0, 0], mouse_left: false,
+            hb_locked: false, ignore_mouse_interface: false, control_torch: false, channel: false, block_mouse: false,
+        };
+        apply_hotbar_gate(&mut h, hover_gate(&p, true, true, false));
+        assert_eq!((h.control_torch, h.channel, h.block_mouse, h.ignore_mouse_interface), (true, true, true, false));
     }
 }
