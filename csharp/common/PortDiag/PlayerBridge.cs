@@ -44,7 +44,20 @@ internal unsafe struct NativePlayerWorldInput
 	internal int DayRate; // ABI 34: Main.dayRate
 	internal int MoonPhase; // 8c1 part 13: Main.moonPhase (was reserved)
 	internal float CloudAlpha; // 8c1 part 13: Main.cloudAlpha (was reserved)
-	internal fixed int Reserved[4];
+	internal NativePlayerLocalInput Local; // 8d1a3 (plan 70, decision 29): the local player's input channel (was reserved[4])
+}
+
+/// 8d1a3 (plan 70, decision 29): the local player's input channel, the mirror of `PlayerLocalInput` (player.rs), 80 bytes.
+/// `Commands` holds four records of 16 bytes (kind u16, reserved u16, ints i32 x 3); the host writes none (zero), since
+/// vanilla keeps no command state. The words are the ones `SimInput.Capture` built for the local player (`SimInput.LocalWords`).
+[StructLayout(LayoutKind.Sequential, Pack=1)]
+internal unsafe struct NativePlayerLocalInput
+{
+	internal int Player; // whoAmI of Main.myPlayer
+	internal uint Controls, Requests; // PlayerInput.controls and requests
+	internal byte LightBits, CommandCount; // PlayerInput.light_bits; valid command records (0 for the host)
+	internal byte Reserved0, Reserved1;
+	internal fixed byte Commands[64];
 }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]
@@ -650,6 +663,10 @@ internal static unsafe partial class PlayerBridge
 		input.DebuffTimeMultiplier = GameDifficultyData.DebuffTimeMultiplier.Sample(Main.Difficulty);
 		input.DayRate = Main.dayRate;
 		input.MoonPhase = Main.moonPhase; input.CloudAlpha = Main.cloudAlpha;
+		// 8d1a3 (decision 29): the local player's words, from the same capture the sim records (SimInput.Capture); zero when none.
+		SimHost.NativePlayerInput words = SimInput.LocalWords;
+		input.Local.Player = Main.myPlayer; input.Local.Controls = words.Controls; input.Local.Requests = words.Requests;
+		input.Local.LightBits = words.LightBits;
 		return input;
 	}
 

@@ -182,7 +182,7 @@ internal static unsafe class SimInput
 			lb |= LbWingKnown;
 			SetLights(p.whoAmI, lb, cubeProj, wing);
 		}
-		return new SimHost.NativePlayerInput
+		var words = new SimHost.NativePlayerInput
 		{
 			Player = p.whoAmI,
 			Source = source,
@@ -198,7 +198,15 @@ internal static unsafe class SimInput
 			CubeProj = cubeProj,
 			WingLight = wing,
 		};
+		// 8d1a3 (plan 70, decision 29): the local player's words are also the player module's channel (BuildInput).
+		if (source == Local && local) _localWords = words;
+		return words;
 	}
+
+	// The last words Capture built for the local player (zero before the first capture). The player module's channel
+	// (PlayerWorldInput.local) is packed from these, so it sees the same values as the sim's record of the tick.
+	private static SimHost.NativePlayerInput _localWords;
+	internal static SimHost.NativePlayerInput LocalWords => _localWords;
 
 	// Write the control part of `input` into `p` (the fields Capture reads; requests and the shield are actions, left to
 	// the caller).

@@ -150,6 +150,18 @@ fn teleport_visual_write(r: &mut PlayerRecord) -> Option<(i32, f32, i32, i32)> {
     visual
 }
 
+/// `SoundEngine.PlaySound(22)` (plan 70, 8d1a3): the overload with no position (x = y = -1, style 1, volume 1, pitch 0).
+fn hotbar_lock_sound() -> PlayerCommand {
+    let mut c = PlayerCommand::new(PLAYER_CMD_SOUND);
+    c.ints[0] = 22;
+    c.ints[1] = -1;
+    c.ints[2] = -1;
+    c.ints[3] = 1;
+    c.floats[0] = 1.0;
+    c.floats[1] = 0.0;
+    c
+}
+
 fn call_i(id: i32, a1: i32) -> PlayerCommand {
     let mut c = call(id);
     c.ints[1] = a1;
@@ -806,6 +818,16 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
                     // ResetFloorFlags() (entry 203, ported by unit 12).
                     super::u12_tiles::reset_floor_flags(r);
                 }
+                // Plan 70, 8d1a3 (decision 29): the hotbar lock click of the local player's channel. The click is read by
+                // the same gate as ReadInput (a player controlled by a film reads no input), so a stale channel is not applied.
+                if input.local.player == state.record.who_am_i && input.local.hotbar_lock_toggle() && !state.facts.helper(PLAYER_HELPER_CONTROLLED_BY_FILM) {
+                    return yield_at(state, 59, hotbar_lock_sound());
+                }
+                return segment_next(state, SEGMENT_B);
+            }
+            // Plan 70, 8d1a3: DrawHotbarLockIcon's click, after `SoundEngine.PlaySound(22)`: `hbLocked = !hbLocked` (Main.cs 43408-43409).
+            59 => {
+                state.record.hb_locked ^= 1;
                 return segment_next(state, SEGMENT_B);
             }
             _ => return Err(PLAYER_ERR_BAD_STATE),
@@ -881,6 +903,71 @@ mod tests {
         assert_eq!({ state.statics.jump_height }, 15);
         // num6 = clamp((400/16 - 60 - 10*(60/4200)^2) / (300/6), 0.25, 1) = 0.25
         assert!((({ r.gravity }) - 0.4 * 0.25).abs() < 1e-6);
+    }
+
+    /// The local player's world input (`my_player` 3, the record's `who_am_i`) with the channel words `local`.
+    fn local_input(local: PlayerLocalInput) -> PlayerWorldInput {
+        PlayerWorldInput { net_mode: 0, my_player: 3, max_tiles_x: 60, max_tiles_y: 60, world_surface: 300.0, local, ..PlayerWorldInput::default() }
+    }
+
+    #[test]
+    fn the_hotbar_lock_click_plays_sound_22_and_flips_hb_locked_once() {
+        let _g = crate::player::tests_grid::grid_tiles(60, 60, |_, y| crate::player::tests_grid::solid_below(y, 40));
+        let click = PlayerLocalInput { player: 3, requests: crate::sim::input::REQ_HOTBAR_LOCK_TOGGLE, ..PlayerLocalInput::default() };
+        let (seen, state, status) = drive(base_record(), PlayerFacts::default(), local_input(click));
+        assert_eq!(status, 0, "{seen:?}");
+        assert_eq!(seen.iter().filter(|s| *s == &(PLAYER_CMD_SOUND, 22)).count(), 1, "{seen:?}");
+        assert_eq!({ state.record.hb_locked }, 1);
+    }
+
+    #[test]
+    fn a_tick_without_the_lock_bit_does_nothing() {
+        let _g = crate::player::tests_grid::grid_tiles(60, 60, |_, y| crate::player::tests_grid::solid_below(y, 40));
+        let none = PlayerLocalInput { player: 3, requests: crate::sim::input::REQ_SMART_CURSOR_IS_USED, ..PlayerLocalInput::default() };
+        let (seen, state, status) = drive(base_record(), PlayerFacts::default(), local_input(none));
+        assert_eq!(status, 0, "{seen:?}");
+        assert!(!seen.iter().any(|s| s.0 == PLAYER_CMD_SOUND), "{seen:?}");
+        assert_eq!({ state.record.hb_locked }, 0);
+    }
+
+    #[test]
+    fn the_toggle_command_record_flips_once_and_bit_plus_record_still_flip_once() {
+        let _g = crate::player::tests_grid::grid_tiles(60, 60, |_, y| crate::player::tests_grid::solid_below(y, 40));
+        let mut cmd = PlayerLocalInput { player: 3, command_count: 1, ..PlayerLocalInput::default() };
+        cmd.commands[0].kind = PLAYER_LOCAL_CMD_TOGGLE_HB_LOCK;
+        let (seen, state, status) = drive(base_record(), PlayerFacts::default(), local_input(cmd));
+        assert_eq!(status, 0, "{seen:?}");
+        assert_eq!({ state.record.hb_locked }, 1);
+        // The bit and the record in the same tick: one flip.
+        cmd.requests = crate::sim::input::REQ_HOTBAR_LOCK_TOGGLE;
+        let (seen, state, status) = drive(base_record(), PlayerFacts::default(), local_input(cmd));
+        assert_eq!(status, 0, "{seen:?}");
+        assert_eq!({ state.record.hb_locked }, 1);
+        assert_eq!(seen.iter().filter(|s| *s == &(PLAYER_CMD_SOUND, 22)).count(), 1, "{seen:?}");
+    }
+
+    #[test]
+    fn another_players_channel_and_an_unused_command_slot_do_not_toggle() {
+        let _g = crate::player::tests_grid::grid_tiles(60, 60, |_, y| crate::player::tests_grid::solid_below(y, 40));
+        let other = PlayerLocalInput { player: 4, requests: crate::sim::input::REQ_HOTBAR_LOCK_TOGGLE, ..PlayerLocalInput::default() };
+        let (_, state, status) = drive(base_record(), PlayerFacts::default(), local_input(other));
+        assert_eq!(status, 0);
+        assert_eq!({ state.record.hb_locked }, 0);
+        // A toggle record beyond command_count is not read.
+        let mut unused = PlayerLocalInput { player: 3, command_count: 0, ..PlayerLocalInput::default() };
+        unused.commands[0].kind = PLAYER_LOCAL_CMD_TOGGLE_HB_LOCK;
+        let (_, state, status) = drive(base_record(), PlayerFacts::default(), local_input(unused));
+        assert_eq!(status, 0);
+        assert_eq!({ state.record.hb_locked }, 0);
+    }
+
+    #[test]
+    fn the_channel_layout_is_80_bytes_and_the_world_input_grows_by_64() {
+        assert_eq!(std::mem::size_of::<PlayerLocalCommand>(), 16);
+        assert_eq!(std::mem::size_of::<PlayerLocalInput>(), 80);
+        assert_eq!(std::mem::size_of::<PlayerLocalInput>() % 8, 0);
+        // The 24-byte world input before decision 29 had reserved[4] (16 bytes) after moon_phase and cloud_alpha: 156 bytes.
+        assert_eq!(std::mem::size_of::<PlayerWorldInput>(), 156 - 16 + 80);
     }
 
     fn drive_with_statics(record: PlayerRecord, facts: PlayerFacts, input: PlayerWorldInput, statics: PlayerStatics) -> (Vec<(u16, i32)>, Box<PlayerState>, i32) {

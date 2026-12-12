@@ -67,6 +67,9 @@ pub const REQ_SMART_CURSOR_IS_USED: u32 = 1 << 7;
 /// Cutter = 32 does not fit the 5 bits of part 9). Not a request: the bits are a value field, read with [`PlayerInput::tool_mode`].
 pub const REQ_TOOL_MODE_SHIFT: u32 = 8;
 pub const REQ_TOOL_MODE_MASK: u32 = 0b11_1111 << REQ_TOOL_MODE_SHIFT;
+/// The hotbar lock click (plan 70, 8d1a3, decision 29): the native client sets it for the tick of a click on the lock icon
+/// (`DrawHotbarLockIcon`, Main.cs 43408-43409); the player module flips `hbLocked` once and plays sound 22. Bit 14 was free.
+pub const REQ_HOTBAR_LOCK_TOGGLE: u32 = 1 << 14;
 
 /// Where the input came from (the host's three sources).
 pub const SOURCE_LOCAL: u8 = 0;

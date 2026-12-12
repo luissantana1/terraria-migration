@@ -1596,7 +1596,8 @@ pub struct PlayerWorldInput {
     pub moon_phase: i32,
     /// Was reserved until 8c1 part 13: `Main.cloudAlpha` (the float's bits are the same 4 bytes), per tick.
     pub cloud_alpha: f32,
-    pub reserved: [i32; 4],
+    /// Was reserved (zero, never read) until 8d1a3 (plan 70, decision 29): the local player's input channel, per tick.
+    pub local: PlayerLocalInput,
 }
 
 pub const PLAYER_WORLD_DAY_TIME: u64 = 1 << 0;
@@ -1633,6 +1634,56 @@ pub const PLAYER_WORLD_TENTH_ANNIVERSARY: u64 = 1 << 28; // Main.tenthAnniversar
 impl PlayerWorldInput {
     pub fn has(&self, bit: u64) -> bool {
         self.world_flags & bit != 0
+    }
+}
+
+/// Command kinds of [`PlayerLocalCommand`] (plan 70, 8d1a3, decision 29). Only the toggle is implemented; unknown kinds are
+/// ignored by the module.
+pub const PLAYER_LOCAL_CMD_NONE: u16 = 0;
+/// Flips `hbLocked` once this tick (the same effect as `requests` bit 14, [`crate::sim::input::REQ_HOTBAR_LOCK_TOGGLE`]).
+pub const PLAYER_LOCAL_CMD_TOGGLE_HB_LOCK: u16 = 1;
+/// Command slots in [`PlayerLocalInput`].
+pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
+
+/// One command record of the local player's channel: `kind` (`PLAYER_LOCAL_CMD_*`) and three int arguments. 16 bytes.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PlayerLocalCommand {
+    pub kind: u16,
+    pub reserved: u16,
+    pub ints: [i32; 3],
+}
+
+/// The local player's input channel (plan 70, 8d1a3, decision 29), packed each tick by the host from the words that
+/// `SimInput.Capture` records for the local player, with up to four command records. 80 bytes, 8-byte aligned. The module
+/// applies it only to the player whose `who_am_i` is `player`.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PlayerLocalInput {
+    /// `whoAmI` of the owning client's player (`Main.myPlayer`).
+    pub player: i32,
+    /// `PlayerInput.controls` (`IN_*`).
+    pub controls: u32,
+    /// `PlayerInput.requests` (`REQ_*`).
+    pub requests: u32,
+    /// `PlayerInput.light_bits` (`LB_*`).
+    pub light_bits: u8,
+    /// Valid command records, 0 to [`PLAYER_LOCAL_COMMAND_SLOTS`].
+    pub command_count: u8,
+    pub reserved: [u8; 2],
+    pub commands: [PlayerLocalCommand; PLAYER_LOCAL_COMMAND_SLOTS],
+}
+
+impl PlayerLocalInput {
+    /// True when a command record of `kind` is in use (`command_count` records are read, the rest ignored).
+    pub fn has_command(&self, kind: u16) -> bool {
+        let n = (self.command_count as usize).min(PLAYER_LOCAL_COMMAND_SLOTS);
+        self.commands[..n].iter().any(|c| c.kind == kind)
+    }
+
+    /// The hotbar lock toggle of this tick: `requests` bit 14 or a [`PLAYER_LOCAL_CMD_TOGGLE_HB_LOCK`] record (at most once).
+    pub fn hotbar_lock_toggle(&self) -> bool {
+        self.requests & crate::sim::input::REQ_HOTBAR_LOCK_TOGGLE != 0 || self.has_command(PLAYER_LOCAL_CMD_TOGGLE_HB_LOCK)
     }
 }
 
