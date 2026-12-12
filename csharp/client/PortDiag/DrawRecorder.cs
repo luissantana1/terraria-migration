@@ -448,6 +448,20 @@ public static class DrawRecorder
 			{
 				object asset = f.GetValue(null);
 				if (asset == null) continue;
+				// Plan 70 (8b4): an array of font assets (FontAssets.CombatText) names its elements <field><index>.
+				var elements = asset as System.Collections.IList;
+				if (elements != null)
+				{
+					for (int i = 0; i < elements.Count; i++)
+					{
+						object el = elements[i];
+						if (el == null) continue;
+						var eprop = el.GetType().GetProperty("Value");
+						object evalue = eprop == null ? null : eprop.GetValue(el, null);
+						if (evalue != null && !FontNames.ContainsKey(evalue)) FontNames[evalue] = f.Name + i;
+					}
+					continue;
+				}
 				var prop = asset.GetType().GetProperty("Value");
 				object value = prop == null ? null : prop.GetValue(asset, null);
 				if (value != null && !FontNames.ContainsKey(value)) FontNames[value] = f.Name;
@@ -472,6 +486,40 @@ public static class DrawRecorder
 		}
 	}
 
+	// Plan 70 (8b4 slice 4): with DRAW_RECORD_GLYPHS=1 each text row is followed by the glyph rows of the SpriteBatch.Draw calls
+	// that DynamicSpriteFont.InternalDrawFast makes for it (shape "glyph", tex "Font/<FontAssets field>", the glyph's page size and
+	// rectangle, the drawn position, the text row's colour and scale), and the text row carries its UTF-16 units as hex ("units"),
+	// since a JSON string cannot hold a lone surrogate. The glyph rows come from ReLogic's DrawCustomFast, the line-for-line twin of
+	// InternalDrawFast (ReLogic.dll), on `position - origin * scale`; the SpriteBatch.Draw calls inside ReLogic cannot be hooked
+	// without rewriting it. Only the rotation-0, no-effects path (the one every UI text row takes) is written; another row is
+	// marked {"glyph_skipped":1}. Nothing is written without the variable, so the other records are unchanged.
+	private static readonly bool Glyphs = Environment.GetEnvironmentVariable("DRAW_RECORD_GLYPHS") == "1";
+
+	private static string Units(string text)
+	{
+		var sb = new StringBuilder();
+		foreach (char ch in text) sb.Append(((int)ch).ToString("x4", CultureInfo.InvariantCulture));
+		return sb.ToString();
+	}
+
+	private static void GlyphRows(string caller, DynamicSpriteFont font, string text, Vector2 position, Color color, float rotation, Vector2 origin,
+		Vector2 scale, SpriteEffects fx, float depth)
+	{
+		if (!On || !Glyphs) return;
+		if (rotation != 0f || fx != SpriteEffects.None)
+		{
+			if (_writer == null) _writer = new StreamWriter(Path, false) { AutoFlush = true };
+			_writer.WriteLine("{\"glyph_skipped\":1}");
+			return;
+		}
+		string name = "Font/" + FontName(font);
+		font.DrawCustomFast((Texture2D tex, Vector2 p, Rectangle rect, Vector2 sc) =>
+		{
+			Names[tex] = name;
+			Line(caller, "glyph", tex, V(p), rect, color, 0f, Vector2.Zero, sc, SpriteEffects.None, depth, CanonPos(p));
+		}, text, position - origin * scale, scale);
+	}
+
 	private static void TextLine(string caller, object font, string text, Vector2 pos, Color color, float rot, Vector2 origin, Vector2 scale,
 		SpriteEffects fx, float depth)
 	{
@@ -480,7 +528,7 @@ public static class DrawRecorder
 		{
 			if (_writer == null) _writer = new StreamWriter(Path, false) { AutoFlush = true };
 			_writer.WriteLine("{\"seq\":" + (++_seq) + ",\"caller\":\"" + caller + "\",\"shape\":\"text\",\"font\":" + JsonStr(FontName(font))
-				+ ",\"text\":" + JsonStr(text) + ",\"dst\":" + V(pos) + ",\"color\":" + C(color) + ",\"rot\":" + F(rot) + ",\"origin\":" + V(origin)
+				+ ",\"text\":" + JsonStr(text) + (Glyphs ? ",\"units\":\"" + Units(text) + "\"" : "") + ",\"dst\":" + V(pos) + ",\"color\":" + C(color) + ",\"rot\":" + F(rot) + ",\"origin\":" + V(origin)
 				+ ",\"scale\":" + V(scale) + ",\"fx\":" + (int)fx + ",\"depth\":" + F(depth) + ",\"blend\":\"" + CurrentBlend + "\"}");
 			_jsonCount++;
 		}
@@ -494,14 +542,14 @@ public static class DrawRecorder
 	public static void Text(SpriteBatch sb, DynamicSpriteFont font, string text, Vector2 position, Color color, float rotation, Vector2 origin,
 		float scale, SpriteEffects effects, float layerDepth, Vector2[] offsets, Color[] colors, [CallerMemberName] string caller = null)
 	{
-		if (On) TextLine(caller, font, text, position, color, rotation, origin, new Vector2(scale, scale), effects, layerDepth);
+		if (On) { TextLine(caller, font, text, position, color, rotation, origin, new Vector2(scale, scale), effects, layerDepth); GlyphRows(caller, font, text, position, color, rotation, origin, new Vector2(scale, scale), effects, layerDepth); }
 		DynamicSpriteFontExtensionMethods.DrawString(sb, font, text, position, color, rotation, origin, scale, effects, layerDepth, offsets, colors);
 	}
 
 	/// The text shim for ReLogic's DrawString(SpriteBatch, DynamicSpriteFont, string, Vector2, Color) (plan 70, 8a: the UI's plain labels).
 	public static void Text(SpriteBatch sb, DynamicSpriteFont font, string text, Vector2 position, Color color, [CallerMemberName] string caller = null)
 	{
-		if (On) TextLine(caller, font, text, position, color, 0f, Vector2.Zero, Vector2.One, SpriteEffects.None, 0f);
+		if (On) { TextLine(caller, font, text, position, color, 0f, Vector2.Zero, Vector2.One, SpriteEffects.None, 0f); GlyphRows(caller, font, text, position, color, 0f, Vector2.Zero, Vector2.One, SpriteEffects.None, 0f); }
 		DynamicSpriteFontExtensionMethods.DrawString(sb, font, text, position, color);
 	}
 
@@ -509,7 +557,7 @@ public static class DrawRecorder
 	public static void Text(SpriteBatch sb, DynamicSpriteFont font, string text, Vector2 position, Color color, float rotation, Vector2 origin,
 		Vector2 scale, SpriteEffects effects, float layerDepth, [CallerMemberName] string caller = null)
 	{
-		if (On) TextLine(caller, font, text, position, color, rotation, origin, scale, effects, layerDepth);
+		if (On) { TextLine(caller, font, text, position, color, rotation, origin, scale, effects, layerDepth); GlyphRows(caller, font, text, position, color, rotation, origin, scale, effects, layerDepth); }
 		DynamicSpriteFontExtensionMethods.DrawString(sb, font, text, position, color, rotation, origin, scale, effects, layerDepth);
 	}
 

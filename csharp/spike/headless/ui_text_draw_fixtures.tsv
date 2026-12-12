@@ -1,0 +1,562 @@
+# plan 70, 8b4 slice 4: the text draw cases of the vanilla probe (UiLayoutProbe.cs TextDraws, UI_TEXT_DRAW_SPEC) and the port's check
+# (rust/crates/trs_ui/tests/text_draw.rs). Row: draw<TAB>id<TAB>func<TAB>font<TAB>text<TAB>key=value... (text: 'empty' is the empty string, \n \r \t escapes).
+# Keys: scale, anchor (ax/ay), width, color (r/g/b/a), border, state (ui|pt), spread, ignore, mouse, pulse (Main.mouseTextColor), gtime (Main.GlobalTimeWrappedHourly).
+# Generated once (the generator is not kept); edit by hand if a case is added.
+draw	d0001	border	MouseText	Hello World	scale=0.5	anchor=0/0	state=ui
+draw	d0002	border	MouseText	Hello World	scale=0.5	anchor=0.5/0.5	state=ui
+draw	d0003	border	MouseText	Hello World	scale=0.75	anchor=0/0	state=pt
+draw	d0004	border	MouseText	Hello World	scale=0.75	anchor=0.5/0.5	state=ui
+draw	d0005	border	MouseText	Hello World	scale=1	anchor=0/0	state=ui
+draw	d0006	border	MouseText	Hello World	scale=1	anchor=0.5/0.5	state=pt
+draw	d0007	border	MouseText	Hello World	scale=1.5	anchor=0/0	state=ui
+draw	d0008	border	MouseText	Hello World	scale=1.5	anchor=0.5/0.5	state=ui
+draw	d0009	border	MouseText	The quick brown fox jumps over the lazy dog 0123456789	scale=0.5	anchor=0/0	state=pt
+draw	d0010	border	MouseText	The quick brown fox jumps over the lazy dog 0123456789	scale=0.5	anchor=0.5/0.5	state=ui
+draw	d0011	border	MouseText	The quick brown fox jumps over the lazy dog 0123456789	scale=0.75	anchor=0/0	state=ui
+draw	d0012	border	MouseText	The quick brown fox jumps over the lazy dog 0123456789	scale=0.75	anchor=0.5/0.5	state=pt
+draw	d0013	border	MouseText	The quick brown fox jumps over the lazy dog 0123456789	scale=1	anchor=0/0	state=ui
+draw	d0014	border	MouseText	The quick brown fox jumps over the lazy dog 0123456789	scale=1	anchor=0.5/0.5	state=ui
+draw	d0015	border	MouseText	The quick brown fox jumps over the lazy dog 0123456789	scale=1.5	anchor=0/0	state=pt
+draw	d0016	border	MouseText	The quick brown fox jumps over the lazy dog 0123456789	scale=1.5	anchor=0.5/0.5	state=ui
+draw	d0017	border	MouseText	line one\nline two	scale=0.5	anchor=0/0	state=ui
+draw	d0018	border	MouseText	line one\nline two	scale=0.5	anchor=0.5/0.5	state=pt
+draw	d0019	border	MouseText	line one\nline two	scale=0.75	anchor=0/0	state=ui
+draw	d0020	border	MouseText	line one\nline two	scale=0.75	anchor=0.5/0.5	state=ui
+draw	d0021	border	MouseText	line one\nline two	scale=1	anchor=0/0	state=pt
+draw	d0022	border	MouseText	line one\nline two	scale=1	anchor=0.5/0.5	state=ui
+draw	d0023	border	MouseText	line one\nline two	scale=1.5	anchor=0/0	state=ui
+draw	d0024	border	MouseText	line one\nline two	scale=1.5	anchor=0.5/0.5	state=pt
+draw	d0025	border	MouseText	abc\n	scale=0.5	anchor=0/0	state=ui
+draw	d0026	border	MouseText	abc\n	scale=0.5	anchor=0.5/0.5	state=ui
+draw	d0027	border	MouseText	abc\n	scale=0.75	anchor=0/0	state=pt
+draw	d0028	border	MouseText	abc\n	scale=0.75	anchor=0.5/0.5	state=ui
+draw	d0029	border	MouseText	abc\n	scale=1	anchor=0/0	state=ui
+draw	d0030	border	MouseText	abc\n	scale=1	anchor=0.5/0.5	state=pt
+draw	d0031	border	MouseText	abc\n	scale=1.5	anchor=0/0	state=ui
+draw	d0032	border	MouseText	abc\n	scale=1.5	anchor=0.5/0.5	state=ui
+draw	d0033	border	MouseText	[c/FF0000:Red] text	scale=0.5	anchor=0/0	state=pt
+draw	d0034	border	MouseText	[c/FF0000:Red] text	scale=0.5	anchor=0.5/0.5	state=ui
+draw	d0035	border	MouseText	[c/FF0000:Red] text	scale=0.75	anchor=0/0	state=ui
+draw	d0036	border	MouseText	[c/FF0000:Red] text	scale=0.75	anchor=0.5/0.5	state=pt
+draw	d0037	border	MouseText	[c/FF0000:Red] text	scale=1	anchor=0/0	state=ui
+draw	d0038	border	MouseText	[c/FF0000:Red] text	scale=1	anchor=0.5/0.5	state=ui
+draw	d0039	border	MouseText	[c/FF0000:Red] text	scale=1.5	anchor=0/0	state=pt
+draw	d0040	border	MouseText	[c/FF0000:Red] text	scale=1.5	anchor=0.5/0.5	state=ui
+draw	d0041	border	MouseText	中文测试	scale=0.5	anchor=0/0	state=ui
+draw	d0042	border	MouseText	中文测试	scale=0.5	anchor=0.5/0.5	state=pt
+draw	d0043	border	MouseText	中文测试	scale=0.75	anchor=0/0	state=ui
+draw	d0044	border	MouseText	中文测试	scale=0.75	anchor=0.5/0.5	state=ui
+draw	d0045	border	MouseText	中文测试	scale=1	anchor=0/0	state=pt
+draw	d0046	border	MouseText	中文测试	scale=1	anchor=0.5/0.5	state=ui
+draw	d0047	border	MouseText	中文测试	scale=1.5	anchor=0/0	state=ui
+draw	d0048	border	MouseText	中文测试	scale=1.5	anchor=0.5/0.5	state=pt
+draw	d0049	border	MouseText	Ångström café naïve	scale=0.5	anchor=0/0	state=ui
+draw	d0050	border	MouseText	Ångström café naïve	scale=0.5	anchor=0.5/0.5	state=ui
+draw	d0051	border	MouseText	Ångström café naïve	scale=0.75	anchor=0/0	state=pt
+draw	d0052	border	MouseText	Ångström café naïve	scale=0.75	anchor=0.5/0.5	state=ui
+draw	d0053	border	MouseText	Ångström café naïve	scale=1	anchor=0/0	state=ui
+draw	d0054	border	MouseText	Ångström café naïve	scale=1	anchor=0.5/0.5	state=pt
+draw	d0055	border	MouseText	Ångström café naïve	scale=1.5	anchor=0/0	state=ui
+draw	d0056	border	MouseText	Ångström café naïve	scale=1.5	anchor=0.5/0.5	state=ui
+draw	d0057	border	MouseText	empty	scale=0.5	anchor=0/0	state=pt
+draw	d0058	border	MouseText	empty	scale=0.5	anchor=0.5/0.5	state=ui
+draw	d0059	border	MouseText	empty	scale=0.75	anchor=0/0	state=ui
+draw	d0060	border	MouseText	empty	scale=0.75	anchor=0.5/0.5	state=pt
+draw	d0061	border	MouseText	empty	scale=1	anchor=0/0	state=ui
+draw	d0062	border	MouseText	empty	scale=1	anchor=0.5/0.5	state=ui
+draw	d0063	border	MouseText	empty	scale=1.5	anchor=0/0	state=pt
+draw	d0064	border	MouseText	empty	scale=1.5	anchor=0.5/0.5	state=ui
+draw	d0065	border	MouseText	   	scale=0.5	anchor=0/0	state=ui
+draw	d0066	border	MouseText	   	scale=0.5	anchor=0.5/0.5	state=pt
+draw	d0067	border	MouseText	   	scale=0.75	anchor=0/0	state=ui
+draw	d0068	border	MouseText	   	scale=0.75	anchor=0.5/0.5	state=ui
+draw	d0069	border	MouseText	   	scale=1	anchor=0/0	state=pt
+draw	d0070	border	MouseText	   	scale=1	anchor=0.5/0.5	state=ui
+draw	d0071	border	MouseText	   	scale=1.5	anchor=0/0	state=ui
+draw	d0072	border	MouseText	   	scale=1.5	anchor=0.5/0.5	state=pt
+draw	d0073	border	MouseText	a\tb	scale=0.5	anchor=0/0	state=ui
+draw	d0074	border	MouseText	a\tb	scale=0.5	anchor=0.5/0.5	state=ui
+draw	d0075	border	MouseText	a\tb	scale=0.75	anchor=0/0	state=pt
+draw	d0076	border	MouseText	a\tb	scale=0.75	anchor=0.5/0.5	state=ui
+draw	d0077	border	MouseText	a\tb	scale=1	anchor=0/0	state=ui
+draw	d0078	border	MouseText	a\tb	scale=1	anchor=0.5/0.5	state=pt
+draw	d0079	border	MouseText	a\tb	scale=1.5	anchor=0/0	state=ui
+draw	d0080	border	MouseText	a\tb	scale=1.5	anchor=0.5/0.5	state=ui
+draw	d0081	borderm	MouseText	Hello World	scale=0.75	anchor=0.5/0.5	state=pt
+draw	d0082	borderm	MouseText	Hello World	scale=1.5	anchor=0.5/0.5	state=ui
+draw	d0083	borderm	MouseText	line one\nline two	scale=0.75	anchor=0.5/0.5	state=ui
+draw	d0084	borderm	MouseText	line one\nline two	scale=1.5	anchor=0.5/0.5	state=pt
+draw	d0085	borderm	MouseText	[c/00FF00:a]b	scale=0.75	anchor=0.5/0.5	state=ui
+draw	d0086	borderm	MouseText	[c/00FF00:a]b	scale=1.5	anchor=0.5/0.5	state=ui
+draw	d0087	big	DeathText	Hello World	scale=0.5	anchor=0/0	state=pt
+draw	d0088	big	DeathText	Hello World	scale=0.5	anchor=0.5/0.5	state=ui
+draw	d0089	big	DeathText	Hello World	scale=0.75	anchor=0/0	state=ui
+draw	d0090	big	DeathText	Hello World	scale=0.75	anchor=0.5/0.5	state=pt
+draw	d0091	big	DeathText	Hello World	scale=1	anchor=0/0	state=ui
+draw	d0092	big	DeathText	Hello World	scale=1	anchor=0.5/0.5	state=ui
+draw	d0093	big	DeathText	Hello World	scale=1.5	anchor=0/0	state=pt
+draw	d0094	big	DeathText	Hello World	scale=1.5	anchor=0.5/0.5	state=ui
+draw	d0095	big	DeathText	line one\nline two	scale=0.5	anchor=0/0	state=ui
+draw	d0096	big	DeathText	line one\nline two	scale=0.5	anchor=0.5/0.5	state=pt
+draw	d0097	big	DeathText	line one\nline two	scale=0.75	anchor=0/0	state=ui
+draw	d0098	big	DeathText	line one\nline two	scale=0.75	anchor=0.5/0.5	state=ui
+draw	d0099	big	DeathText	line one\nline two	scale=1	anchor=0/0	state=pt
+draw	d0100	big	DeathText	line one\nline two	scale=1	anchor=0.5/0.5	state=ui
+draw	d0101	big	DeathText	line one\nline two	scale=1.5	anchor=0/0	state=ui
+draw	d0102	big	DeathText	line one\nline two	scale=1.5	anchor=0.5/0.5	state=pt
+draw	d0103	big	DeathText	Ångström café naïve	scale=0.5	anchor=0/0	state=ui
+draw	d0104	big	DeathText	Ångström café naïve	scale=0.5	anchor=0.5/0.5	state=ui
+draw	d0105	big	DeathText	Ångström café naïve	scale=0.75	anchor=0/0	state=pt
+draw	d0106	big	DeathText	Ångström café naïve	scale=0.75	anchor=0.5/0.5	state=ui
+draw	d0107	big	DeathText	Ångström café naïve	scale=1	anchor=0/0	state=ui
+draw	d0108	big	DeathText	Ångström café naïve	scale=1	anchor=0.5/0.5	state=pt
+draw	d0109	big	DeathText	Ångström café naïve	scale=1.5	anchor=0/0	state=ui
+draw	d0110	big	DeathText	Ångström café naïve	scale=1.5	anchor=0.5/0.5	state=ui
+draw	d0111	big	DeathText	empty	scale=0.5	anchor=0/0	state=pt
+draw	d0112	big	DeathText	empty	scale=0.5	anchor=0.5/0.5	state=ui
+draw	d0113	big	DeathText	empty	scale=0.75	anchor=0/0	state=ui
+draw	d0114	big	DeathText	empty	scale=0.75	anchor=0.5/0.5	state=pt
+draw	d0115	big	DeathText	empty	scale=1	anchor=0/0	state=ui
+draw	d0116	big	DeathText	empty	scale=1	anchor=0.5/0.5	state=ui
+draw	d0117	big	DeathText	empty	scale=1.5	anchor=0/0	state=pt
+draw	d0118	big	DeathText	empty	scale=1.5	anchor=0.5/0.5	state=ui
+draw	d0119	big	DeathText	中文测试	scale=0.5	anchor=0/0	state=ui
+draw	d0120	big	DeathText	中文测试	scale=0.5	anchor=0.5/0.5	state=pt
+draw	d0121	big	DeathText	中文测试	scale=0.75	anchor=0/0	state=ui
+draw	d0122	big	DeathText	中文测试	scale=0.75	anchor=0.5/0.5	state=ui
+draw	d0123	big	DeathText	中文测试	scale=1	anchor=0/0	state=pt
+draw	d0124	big	DeathText	中文测试	scale=1	anchor=0.5/0.5	state=ui
+draw	d0125	big	DeathText	中文测试	scale=1.5	anchor=0/0	state=ui
+draw	d0126	big	DeathText	中文测试	scale=1.5	anchor=0.5/0.5	state=pt
+draw	d0127	fourway	ItemStack	Hello World	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0128	fourway	ItemStack	Hello World	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0129	fourway	ItemStack	line one\nline two	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=pt
+draw	d0130	fourway	ItemStack	line one\nline two	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0131	fourway	ItemStack	a\tb	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0132	fourway	ItemStack	a\tb	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=pt
+draw	d0133	fourway	MouseText	Hello World	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0134	fourway	MouseText	Hello World	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0135	fourway	MouseText	line one\nline two	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=pt
+draw	d0136	fourway	MouseText	line one\nline two	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0137	fourway	MouseText	a\tb	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0138	fourway	MouseText	a\tb	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=pt
+draw	d0139	fourway	DeathText	Hello World	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0140	fourway	DeathText	Hello World	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0141	fourway	DeathText	line one\nline two	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=pt
+draw	d0142	fourway	DeathText	line one\nline two	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0143	fourway	DeathText	a\tb	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0144	fourway	DeathText	a\tb	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=pt
+draw	d0145	fourway	CombatText0	Hello World	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0146	fourway	CombatText0	Hello World	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0147	fourway	CombatText0	line one\nline two	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=pt
+draw	d0148	fourway	CombatText0	line one\nline two	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0149	fourway	CombatText0	a\tb	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0150	fourway	CombatText0	a\tb	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=pt
+draw	d0151	fourway	CombatText1	Hello World	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0152	fourway	CombatText1	Hello World	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0153	fourway	CombatText1	line one\nline two	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=pt
+draw	d0154	fourway	CombatText1	line one\nline two	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0155	fourway	CombatText1	a\tb	scale=0.75	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=ui
+draw	d0156	fourway	CombatText1	a\tb	scale=1.5	anchor=0.5/0.5	color=255/200/100/255	border=10/20/30/255	state=pt
+draw	d0157	cws	ItemStack	Hello World	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0158	cws	ItemStack	Hello World	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0159	cws	ItemStack	Hello World	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0160	cws	ItemStack	[c/FF0000:Red] text	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0161	cws	ItemStack	[c/FF0000:Red] text	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0162	cws	ItemStack	[c/FF0000:Red] text	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0163	cws	ItemStack	line one\nline two	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0164	cws	ItemStack	line one\nline two	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0165	cws	ItemStack	line one\nline two	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0166	cws	ItemStack	The quick brown fox jumps over the lazy dog 0123456789	scale=0.5	width=120	color=200/220/255/255	spread=1.5	state=ui
+draw	d0167	cws	ItemStack	The quick brown fox jumps over the lazy dog 0123456789	scale=1	width=120	color=200/220/255/255	spread=1.5	state=ui
+draw	d0168	cws	ItemStack	The quick brown fox jumps over the lazy dog 0123456789	scale=1.5	width=120	color=200/220/255/255	spread=1.5	state=pt
+draw	d0169	cws	MouseText	Hello World	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0170	cws	MouseText	Hello World	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0171	cws	MouseText	Hello World	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0172	cws	MouseText	[c/FF0000:Red] text	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0173	cws	MouseText	[c/FF0000:Red] text	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0174	cws	MouseText	[c/FF0000:Red] text	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0175	cws	MouseText	line one\nline two	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0176	cws	MouseText	line one\nline two	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0177	cws	MouseText	line one\nline two	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0178	cws	MouseText	The quick brown fox jumps over the lazy dog 0123456789	scale=0.5	width=120	color=200/220/255/255	spread=1.5	state=ui
+draw	d0179	cws	MouseText	The quick brown fox jumps over the lazy dog 0123456789	scale=1	width=120	color=200/220/255/255	spread=1.5	state=ui
+draw	d0180	cws	MouseText	The quick brown fox jumps over the lazy dog 0123456789	scale=1.5	width=120	color=200/220/255/255	spread=1.5	state=pt
+draw	d0181	cws	DeathText	Hello World	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0182	cws	DeathText	Hello World	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0183	cws	DeathText	Hello World	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0184	cws	DeathText	[c/FF0000:Red] text	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0185	cws	DeathText	[c/FF0000:Red] text	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0186	cws	DeathText	[c/FF0000:Red] text	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0187	cws	DeathText	line one\nline two	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0188	cws	DeathText	line one\nline two	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0189	cws	DeathText	line one\nline two	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0190	cws	DeathText	The quick brown fox jumps over the lazy dog 0123456789	scale=0.5	width=120	color=200/220/255/255	spread=1.5	state=ui
+draw	d0191	cws	DeathText	The quick brown fox jumps over the lazy dog 0123456789	scale=1	width=120	color=200/220/255/255	spread=1.5	state=ui
+draw	d0192	cws	DeathText	The quick brown fox jumps over the lazy dog 0123456789	scale=1.5	width=120	color=200/220/255/255	spread=1.5	state=pt
+draw	d0193	cws	CombatText0	Hello World	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0194	cws	CombatText0	Hello World	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0195	cws	CombatText0	Hello World	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0196	cws	CombatText0	[c/FF0000:Red] text	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0197	cws	CombatText0	[c/FF0000:Red] text	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0198	cws	CombatText0	[c/FF0000:Red] text	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0199	cws	CombatText0	line one\nline two	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0200	cws	CombatText0	line one\nline two	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0201	cws	CombatText0	line one\nline two	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0202	cws	CombatText0	The quick brown fox jumps over the lazy dog 0123456789	scale=0.5	width=120	color=200/220/255/255	spread=1.5	state=ui
+draw	d0203	cws	CombatText0	The quick brown fox jumps over the lazy dog 0123456789	scale=1	width=120	color=200/220/255/255	spread=1.5	state=ui
+draw	d0204	cws	CombatText0	The quick brown fox jumps over the lazy dog 0123456789	scale=1.5	width=120	color=200/220/255/255	spread=1.5	state=pt
+draw	d0205	cws	CombatText1	Hello World	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0206	cws	CombatText1	Hello World	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0207	cws	CombatText1	Hello World	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0208	cws	CombatText1	[c/FF0000:Red] text	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0209	cws	CombatText1	[c/FF0000:Red] text	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0210	cws	CombatText1	[c/FF0000:Red] text	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0211	cws	CombatText1	line one\nline two	scale=0.5	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0212	cws	CombatText1	line one\nline two	scale=1	width=-1	color=200/220/255/255	spread=1.5	state=ui
+draw	d0213	cws	CombatText1	line one\nline two	scale=1.5	width=-1	color=200/220/255/255	spread=1.5	state=pt
+draw	d0214	cws	CombatText1	The quick brown fox jumps over the lazy dog 0123456789	scale=0.5	width=120	color=200/220/255/255	spread=1.5	state=ui
+draw	d0215	cws	CombatText1	The quick brown fox jumps over the lazy dog 0123456789	scale=1	width=120	color=200/220/255/255	spread=1.5	state=ui
+draw	d0216	cws	CombatText1	The quick brown fox jumps over the lazy dog 0123456789	scale=1.5	width=120	color=200/220/255/255	spread=1.5	state=pt
+draw	d0217	cws	MouseText	[c/00FF00:a]b[c/0000FF:c]	scale=1	pulse=0	color=255/255/255/255	state=ui
+draw	d0218	cws	MouseText	[n:Guide] hi	scale=1	pulse=0	color=255/255/255/255	state=ui
+draw	d0219	cws	MouseText	[g:3]x[g:25]	scale=1	pulse=0	color=255/255/255/255	state=pt
+draw	d0220	cws	MouseText	[c/00FF00:a]b[c/0000FF:c]	scale=1	pulse=100	color=255/255/255/255	state=ui
+draw	d0221	cws	MouseText	[n:Guide] hi	scale=1	pulse=100	color=255/255/255/255	state=ui
+draw	d0222	cws	MouseText	[g:3]x[g:25]	scale=1	pulse=100	color=255/255/255/255	state=pt
+draw	d0223	cws	MouseText	[c/00FF00:a]b[c/0000FF:c]	scale=1	pulse=255	color=255/255/255/255	state=ui
+draw	d0224	cws	MouseText	[n:Guide] hi	scale=1	pulse=255	color=255/255/255/255	state=ui
+draw	d0225	cws	MouseText	[g:3]x[g:25]	scale=1	pulse=255	color=255/255/255/255	state=pt
+draw	d0226	ccs	MouseText	sss1red:sssr normal sss2blue	scale=0.75	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0227	ccs	MouseText	sss1red:sssr normal sss2blue	scale=0.75	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0228	ccs	MouseText	sss1red:sssr normal sss2blue	scale=0.75	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0229	ccs	MouseText	sss1red:sssr normal sss2blue	scale=0.75	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0230	ccs	MouseText	sss1red:sssr normal sss2blue	scale=1	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0231	ccs	MouseText	sss1red:sssr normal sss2blue	scale=1	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0232	ccs	MouseText	sss1red:sssr normal sss2blue	scale=1	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0233	ccs	MouseText	sss1red:sssr normal sss2blue	scale=1	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0234	ccs	MouseText	sss1red:sssr normal sss2blue	scale=1.5	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0235	ccs	MouseText	sss1red:sssr normal sss2blue	scale=1.5	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0236	ccs	MouseText	sss1red:sssr normal sss2blue	scale=1.5	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0237	ccs	MouseText	sss1red:sssr normal sss2blue	scale=1.5	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0238	ccs	ItemStack	sss1red:sssr normal sss2blue	scale=0.75	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0239	ccs	ItemStack	sss1red:sssr normal sss2blue	scale=0.75	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0240	ccs	ItemStack	sss1red:sssr normal sss2blue	scale=0.75	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0241	ccs	ItemStack	sss1red:sssr normal sss2blue	scale=0.75	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0242	ccs	ItemStack	sss1red:sssr normal sss2blue	scale=1	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0243	ccs	ItemStack	sss1red:sssr normal sss2blue	scale=1	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0244	ccs	ItemStack	sss1red:sssr normal sss2blue	scale=1	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0245	ccs	ItemStack	sss1red:sssr normal sss2blue	scale=1	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0246	ccs	ItemStack	sss1red:sssr normal sss2blue	scale=1.5	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0247	ccs	ItemStack	sss1red:sssr normal sss2blue	scale=1.5	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0248	ccs	ItemStack	sss1red:sssr normal sss2blue	scale=1.5	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0249	ccs	ItemStack	sss1red:sssr normal sss2blue	scale=1.5	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0250	ccs	DeathText	sss1red:sssr normal sss2blue	scale=0.75	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0251	ccs	DeathText	sss1red:sssr normal sss2blue	scale=0.75	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0252	ccs	DeathText	sss1red:sssr normal sss2blue	scale=0.75	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0253	ccs	DeathText	sss1red:sssr normal sss2blue	scale=0.75	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0254	ccs	DeathText	sss1red:sssr normal sss2blue	scale=1	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0255	ccs	DeathText	sss1red:sssr normal sss2blue	scale=1	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0256	ccs	DeathText	sss1red:sssr normal sss2blue	scale=1	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0257	ccs	DeathText	sss1red:sssr normal sss2blue	scale=1	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0258	ccs	DeathText	sss1red:sssr normal sss2blue	scale=1.5	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0259	ccs	DeathText	sss1red:sssr normal sss2blue	scale=1.5	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0260	ccs	DeathText	sss1red:sssr normal sss2blue	scale=1.5	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0261	ccs	DeathText	sss1red:sssr normal sss2blue	scale=1.5	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0262	ccs	MouseText	a b c\nd e:sss1f g	scale=0.75	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0263	ccs	MouseText	a b c\nd e:sss1f g	scale=0.75	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0264	ccs	MouseText	a b c\nd e:sss1f g	scale=0.75	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0265	ccs	MouseText	a b c\nd e:sss1f g	scale=0.75	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0266	ccs	MouseText	a b c\nd e:sss1f g	scale=1	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0267	ccs	MouseText	a b c\nd e:sss1f g	scale=1	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0268	ccs	MouseText	a b c\nd e:sss1f g	scale=1	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0269	ccs	MouseText	a b c\nd e:sss1f g	scale=1	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0270	ccs	MouseText	a b c\nd e:sss1f g	scale=1.5	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0271	ccs	MouseText	a b c\nd e:sss1f g	scale=1.5	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0272	ccs	MouseText	a b c\nd e:sss1f g	scale=1.5	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0273	ccs	MouseText	a b c\nd e:sss1f g	scale=1.5	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0274	ccs	ItemStack	a b c\nd e:sss1f g	scale=0.75	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0275	ccs	ItemStack	a b c\nd e:sss1f g	scale=0.75	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0276	ccs	ItemStack	a b c\nd e:sss1f g	scale=0.75	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0277	ccs	ItemStack	a b c\nd e:sss1f g	scale=0.75	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0278	ccs	ItemStack	a b c\nd e:sss1f g	scale=1	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0279	ccs	ItemStack	a b c\nd e:sss1f g	scale=1	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0280	ccs	ItemStack	a b c\nd e:sss1f g	scale=1	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0281	ccs	ItemStack	a b c\nd e:sss1f g	scale=1	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0282	ccs	ItemStack	a b c\nd e:sss1f g	scale=1.5	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0283	ccs	ItemStack	a b c\nd e:sss1f g	scale=1.5	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0284	ccs	ItemStack	a b c\nd e:sss1f g	scale=1.5	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0285	ccs	ItemStack	a b c\nd e:sss1f g	scale=1.5	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0286	ccs	DeathText	a b c\nd e:sss1f g	scale=0.75	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0287	ccs	DeathText	a b c\nd e:sss1f g	scale=0.75	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0288	ccs	DeathText	a b c\nd e:sss1f g	scale=0.75	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0289	ccs	DeathText	a b c\nd e:sss1f g	scale=0.75	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0290	ccs	DeathText	a b c\nd e:sss1f g	scale=1	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0291	ccs	DeathText	a b c\nd e:sss1f g	scale=1	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0292	ccs	DeathText	a b c\nd e:sss1f g	scale=1	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0293	ccs	DeathText	a b c\nd e:sss1f g	scale=1	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0294	ccs	DeathText	a b c\nd e:sss1f g	scale=1.5	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0295	ccs	DeathText	a b c\nd e:sss1f g	scale=1.5	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0296	ccs	DeathText	a b c\nd e:sss1f g	scale=1.5	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0297	ccs	DeathText	a b c\nd e:sss1f g	scale=1.5	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0298	ccs	MouseText	hello world foo bar baz	scale=0.75	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0299	ccs	MouseText	hello world foo bar baz	scale=0.75	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0300	ccs	MouseText	hello world foo bar baz	scale=0.75	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0301	ccs	MouseText	hello world foo bar baz	scale=0.75	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0302	ccs	MouseText	hello world foo bar baz	scale=1	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0303	ccs	MouseText	hello world foo bar baz	scale=1	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0304	ccs	MouseText	hello world foo bar baz	scale=1	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0305	ccs	MouseText	hello world foo bar baz	scale=1	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0306	ccs	MouseText	hello world foo bar baz	scale=1.5	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0307	ccs	MouseText	hello world foo bar baz	scale=1.5	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0308	ccs	MouseText	hello world foo bar baz	scale=1.5	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0309	ccs	MouseText	hello world foo bar baz	scale=1.5	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0310	ccs	ItemStack	hello world foo bar baz	scale=0.75	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0311	ccs	ItemStack	hello world foo bar baz	scale=0.75	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0312	ccs	ItemStack	hello world foo bar baz	scale=0.75	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0313	ccs	ItemStack	hello world foo bar baz	scale=0.75	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0314	ccs	ItemStack	hello world foo bar baz	scale=1	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0315	ccs	ItemStack	hello world foo bar baz	scale=1	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0316	ccs	ItemStack	hello world foo bar baz	scale=1	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0317	ccs	ItemStack	hello world foo bar baz	scale=1	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0318	ccs	ItemStack	hello world foo bar baz	scale=1.5	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0319	ccs	ItemStack	hello world foo bar baz	scale=1.5	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0320	ccs	ItemStack	hello world foo bar baz	scale=1.5	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0321	ccs	ItemStack	hello world foo bar baz	scale=1.5	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0322	ccs	DeathText	hello world foo bar baz	scale=0.75	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0323	ccs	DeathText	hello world foo bar baz	scale=0.75	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0324	ccs	DeathText	hello world foo bar baz	scale=0.75	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0325	ccs	DeathText	hello world foo bar baz	scale=0.75	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0326	ccs	DeathText	hello world foo bar baz	scale=1	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0327	ccs	DeathText	hello world foo bar baz	scale=1	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0328	ccs	DeathText	hello world foo bar baz	scale=1	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0329	ccs	DeathText	hello world foo bar baz	scale=1	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0330	ccs	DeathText	hello world foo bar baz	scale=1.5	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0331	ccs	DeathText	hello world foo bar baz	scale=1.5	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0332	ccs	DeathText	hello world foo bar baz	scale=1.5	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0333	ccs	DeathText	hello world foo bar baz	scale=1.5	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0334	ccs	MouseText	x:sss2y z	scale=0.75	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0335	ccs	MouseText	x:sss2y z	scale=0.75	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0336	ccs	MouseText	x:sss2y z	scale=0.75	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0337	ccs	MouseText	x:sss2y z	scale=0.75	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0338	ccs	MouseText	x:sss2y z	scale=1	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0339	ccs	MouseText	x:sss2y z	scale=1	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0340	ccs	MouseText	x:sss2y z	scale=1	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0341	ccs	MouseText	x:sss2y z	scale=1	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0342	ccs	MouseText	x:sss2y z	scale=1.5	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0343	ccs	MouseText	x:sss2y z	scale=1.5	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0344	ccs	MouseText	x:sss2y z	scale=1.5	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0345	ccs	MouseText	x:sss2y z	scale=1.5	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0346	ccs	ItemStack	x:sss2y z	scale=0.75	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0347	ccs	ItemStack	x:sss2y z	scale=0.75	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0348	ccs	ItemStack	x:sss2y z	scale=0.75	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0349	ccs	ItemStack	x:sss2y z	scale=0.75	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0350	ccs	ItemStack	x:sss2y z	scale=1	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0351	ccs	ItemStack	x:sss2y z	scale=1	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0352	ccs	ItemStack	x:sss2y z	scale=1	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0353	ccs	ItemStack	x:sss2y z	scale=1	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0354	ccs	ItemStack	x:sss2y z	scale=1.5	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0355	ccs	ItemStack	x:sss2y z	scale=1.5	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0356	ccs	ItemStack	x:sss2y z	scale=1.5	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0357	ccs	ItemStack	x:sss2y z	scale=1.5	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0358	ccs	DeathText	x:sss2y z	scale=0.75	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0359	ccs	DeathText	x:sss2y z	scale=0.75	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0360	ccs	DeathText	x:sss2y z	scale=0.75	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0361	ccs	DeathText	x:sss2y z	scale=0.75	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0362	ccs	DeathText	x:sss2y z	scale=1	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0363	ccs	DeathText	x:sss2y z	scale=1	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0364	ccs	DeathText	x:sss2y z	scale=1	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0365	ccs	DeathText	x:sss2y z	scale=1	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0366	ccs	DeathText	x:sss2y z	scale=1.5	width=-1	ignore=0	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0367	ccs	DeathText	x:sss2y z	scale=1.5	width=-1	ignore=1	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0368	ccs	DeathText	x:sss2y z	scale=1.5	width=70	ignore=0	color=255/230/120/255	anchor=0/0	state=ui
+draw	d0369	ccs	DeathText	x:sss2y z	scale=1.5	width=70	ignore=1	color=255/230/120/255	anchor=0/0	state=pt
+draw	d0370	ccs	MouseText	hello world	scale=1	anchor=0.5/0.5	color=9/8/7/255	state=ui
+draw	d0371	ccshadow	MouseText	hello world foo	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0372	ccshadow	MouseText	hello world foo	scale=0.75	width=60	color=0/0/0/255	spread=1.5	state=pt
+draw	d0373	ccshadow	DeathText	hello world foo	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0374	ccshadow	DeathText	hello world foo	scale=0.75	width=60	color=0/0/0/255	spread=1.5	state=ui
+draw	d0375	ccshadow	MouseText	sss1red x	scale=1	width=-1	color=0/0/0/255	spread=2	state=pt
+draw	d0376	ccshadow	MouseText	sss1red x	scale=0.75	width=60	color=0/0/0/255	spread=1.5	state=ui
+draw	d0377	ccshadow	DeathText	sss1red x	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0378	ccshadow	DeathText	sss1red x	scale=0.75	width=60	color=0/0/0/255	spread=1.5	state=pt
+draw	d0379	snip	MouseText	[c/FF0000:Red] text	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0380	snip	MouseText	[c/FF0000:Red] text	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0381	snip	MouseText	[c/FF0000:Red] text	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0382	snip	MouseText	[c/FF0000:Red] text	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0383	snip	DeathText	[c/FF0000:Red] text	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0384	snip	DeathText	[c/FF0000:Red] text	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0385	snip	DeathText	[c/FF0000:Red] text	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0386	snip	DeathText	[c/FF0000:Red] text	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0387	snip	MouseText	[c/00FF00:a]b[c/0000FF:c]	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0388	snip	MouseText	[c/00FF00:a]b[c/0000FF:c]	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0389	snip	MouseText	[c/00FF00:a]b[c/0000FF:c]	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0390	snip	MouseText	[c/00FF00:a]b[c/0000FF:c]	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0391	snip	DeathText	[c/00FF00:a]b[c/0000FF:c]	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0392	snip	DeathText	[c/00FF00:a]b[c/0000FF:c]	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0393	snip	DeathText	[c/00FF00:a]b[c/0000FF:c]	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0394	snip	DeathText	[c/00FF00:a]b[c/0000FF:c]	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0395	snip	MouseText	[g:3]	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0396	snip	MouseText	[g:3]	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0397	snip	MouseText	[g:3]	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0398	snip	MouseText	[g:3]	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0399	snip	DeathText	[g:3]	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0400	snip	DeathText	[g:3]	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0401	snip	DeathText	[g:3]	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0402	snip	DeathText	[g:3]	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0403	snip	MouseText	ab[g:25]cd	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0404	snip	MouseText	ab[g:25]cd	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0405	snip	MouseText	ab[g:25]cd	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0406	snip	MouseText	ab[g:25]cd	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0407	snip	DeathText	ab[g:25]cd	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0408	snip	DeathText	ab[g:25]cd	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0409	snip	DeathText	ab[g:25]cd	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0410	snip	DeathText	ab[g:25]cd	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0411	snip	MouseText	[n:Guide]	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0412	snip	MouseText	[n:Guide]	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0413	snip	MouseText	[n:Guide]	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0414	snip	MouseText	[n:Guide]	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0415	snip	DeathText	[n:Guide]	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0416	snip	DeathText	[n:Guide]	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0417	snip	DeathText	[n:Guide]	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0418	snip	DeathText	[n:Guide]	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0419	snip	MouseText	line one\nline two [c/00FF00:x]	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0420	snip	MouseText	line one\nline two [c/00FF00:x]	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0421	snip	MouseText	line one\nline two [c/00FF00:x]	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0422	snip	MouseText	line one\nline two [c/00FF00:x]	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0423	snip	DeathText	line one\nline two [c/00FF00:x]	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0424	snip	DeathText	line one\nline two [c/00FF00:x]	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0425	snip	DeathText	line one\nline two [c/00FF00:x]	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0426	snip	DeathText	line one\nline two [c/00FF00:x]	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0427	snip	MouseText	[gx:3]t[gp:4]u[gn:5]	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0428	snip	MouseText	[gx:3]t[gp:4]u[gn:5]	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0429	snip	MouseText	[gx:3]t[gp:4]u[gn:5]	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0430	snip	MouseText	[gx:3]t[gp:4]u[gn:5]	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0431	snip	DeathText	[gx:3]t[gp:4]u[gn:5]	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0432	snip	DeathText	[gx:3]t[gp:4]u[gn:5]	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0433	snip	DeathText	[gx:3]t[gp:4]u[gn:5]	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0434	snip	DeathText	[gx:3]t[gp:4]u[gn:5]	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0435	snip	MouseText	[g:26]	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0436	snip	MouseText	[g:26]	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0437	snip	MouseText	[g:26]	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0438	snip	MouseText	[g:26]	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0439	snip	DeathText	[g:26]	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0440	snip	DeathText	[g:26]	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0441	snip	DeathText	[g:26]	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0442	snip	DeathText	[g:26]	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0443	snip	MouseText	[c/FF0000:x]y]	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0444	snip	MouseText	[c/FF0000:x]y]	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0445	snip	MouseText	[c/FF0000:x]y]	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0446	snip	MouseText	[c/FF0000:x]y]	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0447	snip	DeathText	[c/FF0000:x]y]	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0448	snip	DeathText	[c/FF0000:x]y]	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0449	snip	DeathText	[c/FF0000:x]y]	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0450	snip	DeathText	[c/FF0000:x]y]	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0451	snip	MouseText	plain text	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0452	snip	MouseText	plain text	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0453	snip	MouseText	plain text	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0454	snip	MouseText	plain text	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0455	snip	DeathText	plain text	scale=1	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0456	snip	DeathText	plain text	scale=1	width=60	color=200/100/50/255	mouse=45/38	state=pt
+draw	d0457	snip	DeathText	plain text	scale=1.5	width=-1	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0458	snip	DeathText	plain text	scale=1.5	width=60	color=200/100/50/255	mouse=45/38	state=ui
+draw	d0459	snip	MouseText	ab[g:25]cd	scale=1	width=-1	color=255/255/255/255	gtime=0.1	state=pt
+draw	d0460	snip	MouseText	ab[g:25]cd	scale=1	width=-1	color=255/255/255/255	gtime=0.45	state=ui
+draw	d0461	snip	MouseText	ab[g:25]cd	scale=1	width=-1	color=255/255/255/255	gtime=1.1	state=ui
+draw	d0462	snip	MouseText	ab[g:25]cd	scale=1	width=-1	color=255/255/255/255	gtime=1.35	state=pt
+draw	d0463	snip	MouseText	[c/FF0000:Red] [g:3]	scale=1	width=-1	color=255/255/255/255	pulse=0	ignore=0	state=ui
+draw	d0464	snip	MouseText	[c/FF0000:Red] [g:3]	scale=1	width=-1	color=90/90/90/255	pulse=0	ignore=1	state=ui
+draw	d0465	snip	MouseText	[c/FF0000:Red] [g:3]	scale=1	width=-1	color=255/255/255/255	pulse=128	ignore=0	state=pt
+draw	d0466	snip	MouseText	[c/FF0000:Red] [g:3]	scale=1	width=-1	color=90/90/90/255	pulse=128	ignore=1	state=ui
+draw	d0467	snip	MouseText	[c/FF0000:Red] [g:3]	scale=1	width=-1	color=255/255/255/255	pulse=255	ignore=0	state=ui
+draw	d0468	snip	MouseText	[c/FF0000:Red] [g:3]	scale=1	width=-1	color=90/90/90/255	pulse=255	ignore=1	state=pt
+draw	d0469	snip	MouseText	ab[g:25]	scale=1	width=-1	color=255/255/255/255	pulse=0	ignore=0	state=ui
+draw	d0470	snip	MouseText	ab[g:25]	scale=1	width=-1	color=90/90/90/255	pulse=0	ignore=1	state=ui
+draw	d0471	snip	MouseText	ab[g:25]	scale=1	width=-1	color=255/255/255/255	pulse=128	ignore=0	state=pt
+draw	d0472	snip	MouseText	ab[g:25]	scale=1	width=-1	color=90/90/90/255	pulse=128	ignore=1	state=ui
+draw	d0473	snip	MouseText	ab[g:25]	scale=1	width=-1	color=255/255/255/255	pulse=255	ignore=0	state=ui
+draw	d0474	snip	MouseText	ab[g:25]	scale=1	width=-1	color=90/90/90/255	pulse=255	ignore=1	state=pt
+draw	d0475	snipshadow	MouseText	[c/FF0000:Red] text	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0476	snipws	MouseText	[c/FF0000:Red] text	scale=1	width=-1	spread=1.5	state=ui
+draw	d0477	snipwsc	MouseText	[c/FF0000:Red] text	scale=0.75	width=60	color=255/255/255/200	spread=2	state=pt
+draw	d0478	snipwsc	MouseText	[c/FF0000:Red] text	scale=1	width=-1	color=255/255/255/255	spread=2	state=ui
+draw	d0479	snipshadow	CombatText0	[c/FF0000:Red] text	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0480	snipws	CombatText0	[c/FF0000:Red] text	scale=1	width=-1	spread=1.5	state=pt
+draw	d0481	snipwsc	CombatText0	[c/FF0000:Red] text	scale=0.75	width=60	color=255/255/255/200	spread=2	state=ui
+draw	d0482	snipwsc	CombatText0	[c/FF0000:Red] text	scale=1	width=-1	color=255/255/255/255	spread=2	state=ui
+draw	d0483	snipshadow	MouseText	[c/00FF00:a]b[c/0000FF:c]	scale=1	width=-1	color=0/0/0/255	spread=2	state=pt
+draw	d0484	snipws	MouseText	[c/00FF00:a]b[c/0000FF:c]	scale=1	width=-1	spread=1.5	state=ui
+draw	d0485	snipwsc	MouseText	[c/00FF00:a]b[c/0000FF:c]	scale=0.75	width=60	color=255/255/255/200	spread=2	state=ui
+draw	d0486	snipwsc	MouseText	[c/00FF00:a]b[c/0000FF:c]	scale=1	width=-1	color=255/255/255/255	spread=2	state=pt
+draw	d0487	snipshadow	CombatText0	[c/00FF00:a]b[c/0000FF:c]	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0488	snipws	CombatText0	[c/00FF00:a]b[c/0000FF:c]	scale=1	width=-1	spread=1.5	state=ui
+draw	d0489	snipwsc	CombatText0	[c/00FF00:a]b[c/0000FF:c]	scale=0.75	width=60	color=255/255/255/200	spread=2	state=pt
+draw	d0490	snipwsc	CombatText0	[c/00FF00:a]b[c/0000FF:c]	scale=1	width=-1	color=255/255/255/255	spread=2	state=ui
+draw	d0491	snipshadow	MouseText	[g:3]	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0492	snipws	MouseText	[g:3]	scale=1	width=-1	spread=1.5	state=pt
+draw	d0493	snipwsc	MouseText	[g:3]	scale=0.75	width=60	color=255/255/255/200	spread=2	state=ui
+draw	d0494	snipwsc	MouseText	[g:3]	scale=1	width=-1	color=255/255/255/255	spread=2	state=ui
+draw	d0495	snipshadow	CombatText0	[g:3]	scale=1	width=-1	color=0/0/0/255	spread=2	state=pt
+draw	d0496	snipws	CombatText0	[g:3]	scale=1	width=-1	spread=1.5	state=ui
+draw	d0497	snipwsc	CombatText0	[g:3]	scale=0.75	width=60	color=255/255/255/200	spread=2	state=ui
+draw	d0498	snipwsc	CombatText0	[g:3]	scale=1	width=-1	color=255/255/255/255	spread=2	state=pt
+draw	d0499	snipshadow	MouseText	ab[g:25]cd	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0500	snipws	MouseText	ab[g:25]cd	scale=1	width=-1	spread=1.5	state=ui
+draw	d0501	snipwsc	MouseText	ab[g:25]cd	scale=0.75	width=60	color=255/255/255/200	spread=2	state=pt
+draw	d0502	snipwsc	MouseText	ab[g:25]cd	scale=1	width=-1	color=255/255/255/255	spread=2	state=ui
+draw	d0503	snipshadow	CombatText0	ab[g:25]cd	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0504	snipws	CombatText0	ab[g:25]cd	scale=1	width=-1	spread=1.5	state=pt
+draw	d0505	snipwsc	CombatText0	ab[g:25]cd	scale=0.75	width=60	color=255/255/255/200	spread=2	state=ui
+draw	d0506	snipwsc	CombatText0	ab[g:25]cd	scale=1	width=-1	color=255/255/255/255	spread=2	state=ui
+draw	d0507	snipshadow	MouseText	[n:Guide]	scale=1	width=-1	color=0/0/0/255	spread=2	state=pt
+draw	d0508	snipws	MouseText	[n:Guide]	scale=1	width=-1	spread=1.5	state=ui
+draw	d0509	snipwsc	MouseText	[n:Guide]	scale=0.75	width=60	color=255/255/255/200	spread=2	state=ui
+draw	d0510	snipwsc	MouseText	[n:Guide]	scale=1	width=-1	color=255/255/255/255	spread=2	state=pt
+draw	d0511	snipshadow	CombatText0	[n:Guide]	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0512	snipws	CombatText0	[n:Guide]	scale=1	width=-1	spread=1.5	state=ui
+draw	d0513	snipwsc	CombatText0	[n:Guide]	scale=0.75	width=60	color=255/255/255/200	spread=2	state=pt
+draw	d0514	snipwsc	CombatText0	[n:Guide]	scale=1	width=-1	color=255/255/255/255	spread=2	state=ui
+draw	d0515	snipshadow	MouseText	line one\nline two [c/00FF00:x]	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0516	snipws	MouseText	line one\nline two [c/00FF00:x]	scale=1	width=-1	spread=1.5	state=pt
+draw	d0517	snipwsc	MouseText	line one\nline two [c/00FF00:x]	scale=0.75	width=60	color=255/255/255/200	spread=2	state=ui
+draw	d0518	snipwsc	MouseText	line one\nline two [c/00FF00:x]	scale=1	width=-1	color=255/255/255/255	spread=2	state=ui
+draw	d0519	snipshadow	CombatText0	line one\nline two [c/00FF00:x]	scale=1	width=-1	color=0/0/0/255	spread=2	state=pt
+draw	d0520	snipws	CombatText0	line one\nline two [c/00FF00:x]	scale=1	width=-1	spread=1.5	state=ui
+draw	d0521	snipwsc	CombatText0	line one\nline two [c/00FF00:x]	scale=0.75	width=60	color=255/255/255/200	spread=2	state=ui
+draw	d0522	snipwsc	CombatText0	line one\nline two [c/00FF00:x]	scale=1	width=-1	color=255/255/255/255	spread=2	state=pt
+draw	d0523	snipshadow	MouseText	[gx:3]t[gp:4]u[gn:5]	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0524	snipws	MouseText	[gx:3]t[gp:4]u[gn:5]	scale=1	width=-1	spread=1.5	state=ui
+draw	d0525	snipwsc	MouseText	[gx:3]t[gp:4]u[gn:5]	scale=0.75	width=60	color=255/255/255/200	spread=2	state=pt
+draw	d0526	snipwsc	MouseText	[gx:3]t[gp:4]u[gn:5]	scale=1	width=-1	color=255/255/255/255	spread=2	state=ui
+draw	d0527	snipshadow	CombatText0	[gx:3]t[gp:4]u[gn:5]	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0528	snipws	CombatText0	[gx:3]t[gp:4]u[gn:5]	scale=1	width=-1	spread=1.5	state=pt
+draw	d0529	snipwsc	CombatText0	[gx:3]t[gp:4]u[gn:5]	scale=0.75	width=60	color=255/255/255/200	spread=2	state=ui
+draw	d0530	snipwsc	CombatText0	[gx:3]t[gp:4]u[gn:5]	scale=1	width=-1	color=255/255/255/255	spread=2	state=ui
+draw	d0531	snipshadow	MouseText	[g:26]	scale=1	width=-1	color=0/0/0/255	spread=2	state=pt
+draw	d0532	snipws	MouseText	[g:26]	scale=1	width=-1	spread=1.5	state=ui
+draw	d0533	snipwsc	MouseText	[g:26]	scale=0.75	width=60	color=255/255/255/200	spread=2	state=ui
+draw	d0534	snipwsc	MouseText	[g:26]	scale=1	width=-1	color=255/255/255/255	spread=2	state=pt
+draw	d0535	snipshadow	CombatText0	[g:26]	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0536	snipws	CombatText0	[g:26]	scale=1	width=-1	spread=1.5	state=ui
+draw	d0537	snipwsc	CombatText0	[g:26]	scale=0.75	width=60	color=255/255/255/200	spread=2	state=pt
+draw	d0538	snipwsc	CombatText0	[g:26]	scale=1	width=-1	color=255/255/255/255	spread=2	state=ui
+draw	d0539	snipshadow	MouseText	[c/FF0000:x]y]	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0540	snipws	MouseText	[c/FF0000:x]y]	scale=1	width=-1	spread=1.5	state=pt
+draw	d0541	snipwsc	MouseText	[c/FF0000:x]y]	scale=0.75	width=60	color=255/255/255/200	spread=2	state=ui
+draw	d0542	snipwsc	MouseText	[c/FF0000:x]y]	scale=1	width=-1	color=255/255/255/255	spread=2	state=ui
+draw	d0543	snipshadow	CombatText0	[c/FF0000:x]y]	scale=1	width=-1	color=0/0/0/255	spread=2	state=pt
+draw	d0544	snipws	CombatText0	[c/FF0000:x]y]	scale=1	width=-1	spread=1.5	state=ui
+draw	d0545	snipwsc	CombatText0	[c/FF0000:x]y]	scale=0.75	width=60	color=255/255/255/200	spread=2	state=ui
+draw	d0546	snipwsc	CombatText0	[c/FF0000:x]y]	scale=1	width=-1	color=255/255/255/255	spread=2	state=pt
+draw	d0547	snipshadow	MouseText	plain text	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0548	snipws	MouseText	plain text	scale=1	width=-1	spread=1.5	state=ui
+draw	d0549	snipwsc	MouseText	plain text	scale=0.75	width=60	color=255/255/255/200	spread=2	state=pt
+draw	d0550	snipwsc	MouseText	plain text	scale=1	width=-1	color=255/255/255/255	spread=2	state=ui
+draw	d0551	snipshadow	CombatText0	plain text	scale=1	width=-1	color=0/0/0/255	spread=2	state=ui
+draw	d0552	snipws	CombatText0	plain text	scale=1	width=-1	spread=1.5	state=pt
+draw	d0553	snipwsc	CombatText0	plain text	scale=0.75	width=60	color=255/255/255/200	spread=2	state=ui
+draw	d0554	snipwsc	CombatText0	plain text	scale=1	width=-1	color=255/255/255/255	spread=2	state=ui
+draw	d0555	snip	MouseText	ab[g:25]cd	scale=1	width=-1	color=255/255/255/255	gtime=0.25	state=ui
+draw	d0556	snip	MouseText	ab[g:25]cd	scale=1	width=-1	color=255/255/255/255	gtime=0.3	state=ui
+draw	d0557	snip	MouseText	ab[g:25]cd	scale=1	width=-1	color=255/255/255/255	gtime=0.6	state=ui
+draw	d0558	snip	MouseText	ab[g:25]cd	scale=1	width=-1	color=255/255/255/255	gtime=0.899	state=ui

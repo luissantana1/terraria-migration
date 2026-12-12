@@ -199,6 +199,11 @@ fn scan(text: &[u16]) -> Vec<Hit> {
     hits
 }
 
+/// `Regexes.Format.IsMatch(text)`: the text has at least one tag (`ChatManager.MayNeedParsing` without its carriage-return rule).
+pub fn has_tag(text: &[u16]) -> bool {
+    !scan(text).is_empty()
+}
+
 /// Ordinal, non-overlapping `Replace(from, to)` on UTF-16 units.
 fn replace_seq(s: &[u16], from: &str, to: &str) -> Vec<u16> {
     let f: Vec<u16> = from.encode_utf16().collect();

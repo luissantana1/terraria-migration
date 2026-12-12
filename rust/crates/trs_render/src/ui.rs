@@ -73,6 +73,17 @@ pub struct Glyph {
     pub y: f32,
 }
 
+/// One glyph's `SpriteBatch.Draw` of a text row: the page texture and its size, the glyph's rectangle in it, the drawn position
+/// (rotation 0, origin 0, the row's scale), and whether it draws anything (a rectangle with no area does not).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GlyphDraw {
+    pub texture: TextureId,
+    pub tex_size: [u32; 2],
+    pub src: [i32; 4],
+    pub pos: [f32; 2],
+    pub drawn: bool,
+}
+
 /// The destination of a texture draw: a position (the origin lands there) or a rectangle (the source is stretched to it).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Dst {
@@ -114,6 +125,9 @@ pub enum UiCall {
         blend: Blend,
         sampler: SpriteSampler,
         clip: Option<[i32; 4]>,
+        /// The glyph draws of the row, in vanilla's order (`text_run`; empty for `text`): the `SpriteBatch.Draw` calls that
+        /// `DynamicSpriteFont.InternalDrawFast` makes, each with the row's colour, scale, effects and depth (plan 70, 8b4 slice 4).
+        glyphs: Vec<GlyphDraw>,
     },
 }
 
@@ -355,6 +369,7 @@ impl UiBatch {
             blend: st.blend,
             sampler: st.sampler,
             clip,
+            glyphs: Vec::new(),
         });
         let (sin, cos) = if rot == 0.0 { (0.0, 1.0) } else { rot.sin_cos() };
         for g in glyphs {
@@ -393,9 +408,15 @@ impl UiBatch {
     /// at its glyph's `x, y` with the size `src * scale` and no further transform. The call is listed as one text line
     /// (`pos`, `origin` and `scale` are the `DrawString` arguments, for the recorder's shape).
     #[allow(clippy::too_many_arguments)]
-    pub fn text_run(&mut self, font: &str, text: &str, glyphs: &[Glyph], pages: &[TextureId], pos: [f32; 2], color: [u8; 4], origin: [f32; 2], scale: [f32; 2], fx: u8, depth: f32) -> Result<(), UiError> {
+    pub fn text_run(&mut self, font: &str, text: &str, glyphs: &[Glyph], pages: &[(TextureId, [u32; 2])], pos: [f32; 2], color: [u8; 4], origin: [f32; 2], scale: [f32; 2], fx: u8, depth: f32) -> Result<(), UiError> {
         let st = self.open.ok_or(UiError::NoBatch)?;
         let clip = self.clip_now();
+        let mut draws = Vec::with_capacity(glyphs.len());
+        for g in glyphs {
+            if let Some(&(tex, size)) = pages.get(g.page as usize) {
+                draws.push(GlyphDraw { texture: tex, tex_size: size, src: g.src, pos: [g.x, g.y], drawn: g.src[2] > 0 && g.src[3] > 0 });
+            }
+        }
         self.calls.push(UiCall::Text {
             font: font.to_string(),
             text: text.to_string(),
@@ -409,13 +430,14 @@ impl UiBatch {
             blend: st.blend,
             sampler: st.sampler,
             clip,
+            glyphs: draws,
         });
         for g in glyphs {
             let [sx, sy, sw, sh] = g.src;
             if sw <= 0 || sh <= 0 {
                 continue;
             }
-            let Some(&tex) = pages.get(g.page as usize) else { continue };
+            let Some(&(tex, _)) = pages.get(g.page as usize) else { continue };
             let sprite = Sprite {
                 texture: tex,
                 src: [sx as f32, sy as f32, sw as f32, sh as f32],
@@ -644,7 +666,7 @@ mod tests {
             Glyph { page: 0, src: [4, 0, 0, 8], x: 20.0, y: 7.0 },
             Glyph { page: 1, src: [0, 0, 3, 12], x: 25.25, y: 9.5 },
         ];
-        b.text_run("F", "AB ", &glyphs, &[TextureId(9), TextureId(10)], [16.0, 32.0], [255; 4], [0.0; 2], [0.5, 2.0], 0, 0.0).unwrap();
+        b.text_run("F", "AB ", &glyphs, &[(TextureId(9), [64, 64]), (TextureId(10), [32, 32])], [16.0, 32.0], [255; 4], [0.0; 2], [0.5, 2.0], 0, 0.0).unwrap();
         b.end().unwrap();
         let s = b.sprites();
         // The empty source (width 0) draws nothing; the others sit at their own x, y and are sized by the scale.

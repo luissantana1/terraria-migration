@@ -69,7 +69,7 @@ public static class UiLayoutProbeProgram
 			string script = Environment.GetEnvironmentVariable("UI_EVENT_SCRIPT");
 			string widgets = Environment.GetEnvironmentVariable("UI_WIDGET_SPEC");
 			string texts = Environment.GetEnvironmentVariable("UI_TEXT_SPEC");
-			if (widgets != null || texts != null) { using (var game2 = new DrawProbeGame()) game2.Run(); }
+			if (widgets != null || texts != null || Environment.GetEnvironmentVariable("UI_TEXT_DRAW_SPEC") != null) { using (var game2 = new DrawProbeGame()) game2.Run(); }
 			else if (script != null) Events(Environment.GetEnvironmentVariable("UI_LAYOUT_SPEC"), script);
 			else Layout(Environment.GetEnvironmentVariable("UI_LAYOUT_SPEC"));
 		}
@@ -425,6 +425,13 @@ public static class UiLayoutProbeProgram
 			// plan 70, 8b3b slice 3: ARGS=text,scale,large; "empty" is the empty string (a comma cannot be in a fixture argument).
 			case "UITextPanel": return new UITextPanel<string>(TextArg(a[0]), F(a[1]), (bool)WidgetValue(a[2], typeof(bool)));
 			case "UITextBox": return new UITextBox(TextArg(a[0]), F(a[1]), (bool)WidgetValue(a[2], typeof(bool)));
+			// plan 70, 8b4 slice 5: ARGS=text,scale,large for the text widgets; UIHeader ARGS=text; UIIconTextButton
+			// ARGS=title,textColor(r/g/b/a),icon (a path or "null"),textSize,alignX,widthReduction (the title is a LocalizedText made of
+			// the title as its value: the Language module is 8b5, so the port's caller gives the resolved value).
+			case "UIText": return new UIText(TextArg(a[0]), F(a[1]), (bool)WidgetValue(a[2], typeof(bool)));
+			case "UISelectableTextPanel": return new UISelectableTextPanel<string>(TextArg(a[0]), F(a[1]), (bool)WidgetValue(a[2], typeof(bool)));
+			case "UIHeader": return a.Length == 0 ? new UIHeader() : new UIHeader(TextArg(a[0]));
+			case "UIIconTextButton": return new UIIconTextButton(new global::Terraria.Localization.LocalizedText("Probe." + a[0], TextArg(a[0])), (Color)WidgetValue(a[1], typeof(Color)), a[2] == "null" ? null : a[2], F(a[3]), F(a[4]), F(a[5]));
 		}
 		throw new NotSupportedException("widget class " + s.Name);
 	}
@@ -461,6 +468,8 @@ public static class UiLayoutProbeProgram
 				int eq = kv.IndexOf('=');
 				string key = kv.Substring(0, eq), value = kv.Substring(eq + 1);
 				Type t = target.GetType();
+				// 8b4 slice 5: UISelectableTextPanel.IsSelected is a delegate; "Selected=1" sets one that returns the value.
+				if (key == "Selected" && target is UISelectableTextPanel<string> sel) { bool sv = value == "1"; sel.IsSelected = _ => sv; continue; }
 				FieldInfo fi = t.GetField(key);
 				if (fi != null) { fi.SetValue(target, WidgetValue(value, fi.FieldType)); continue; }
 				PropertyInfo pi = t.GetProperty(key);
@@ -525,6 +534,19 @@ public static class UiLayoutProbeProgram
 				}
 			global::Terraria.GameContent.TextureAssets.MagicPixel = global::Terraria.Main.Assets.Request<Texture2D>("Images\\MagicPixel", (AssetRequestMode)1);
 			DrawRecorder.Name(global::Terraria.GameContent.TextureAssets.MagicPixel.Value, "Images/MagicPixel");
+			// 8b4: the glyph tag's texture (AssetInitializer: TextGlyph[0] = Images/UI/Glyphs_0), the tag handlers (ChatInitializer.Load) and
+			// the client values the text draw reads, pinned: Main.GlobalTimeWrappedHourly (glyph 25's frame) and Main.mouseTextColor (the
+			// pulse). Both are client clocks the user has to decide; the port takes them as inputs (plan 70, 8b4 status).
+			global::Terraria.GameContent.TextureAssets.TextGlyph[0] = Req("Images/UI/Glyphs_0");
+			DrawRecorder.Name(global::Terraria.GameContent.TextureAssets.TextGlyph[0].Value, "Images/UI/Glyphs_0");
+			Console.WriteLine("[ui-widget] tex Images/UI/Glyphs_0 " + global::Terraria.GameContent.TextureAssets.TextGlyph[0].Value.Width + " " + global::Terraria.GameContent.TextureAssets.TextGlyph[0].Value.Height);
+			try { global::Terraria.Initializers.ChatInitializer.Load(); }
+			catch (Exception e) { Console.WriteLine("[ui-widget] ChatInitializer stopped: " + e.GetType().Name + " " + e.Message.Split('\n')[0]); }
+			try { global::Terraria.Localization.LanguageManager.Instance.SetLanguage(global::Terraria.Localization.GameCulture.FromName("en-US")); }
+			catch (Exception e) { Console.WriteLine("[ui-widget] SetLanguage stopped: " + e.GetType().Name + " " + e.Message.Split('\n')[0]); }
+			global::Terraria.Main.GlobalTimeWrappedHourly = 0.1f;
+			global::Terraria.Main.mouseTextColor = 0;
+			Console.WriteLine("[ui-widget] pins glyph-time " + global::Terraria.Main.GlobalTimeWrappedHourly + " pulse " + global::Terraria.Main.mouseTextColor + " culture " + (global::Terraria.Localization.Language.ActiveCulture == null ? "unset" : global::Terraria.Localization.Language.ActiveCulture.CultureInfo.Name));
 			// The slider textures (8b3b): AssetInitializer's LoadTextures assigns them; the probe requests the same files.
 			global::Terraria.GameContent.TextureAssets.ColorBar = Req("Images/ColorBar");
 			global::Terraria.GameContent.TextureAssets.ColorBlip = Req("Images/ColorBlip");
@@ -829,6 +851,102 @@ public static class UiLayoutProbeProgram
 				}
 			}
 		}
+	}
+
+	// ---- text draws (plan 70, 8b4 slice 4) ----
+	// UI_TEXT_DRAW_SPEC=<ui_text_draw_fixtures.tsv>. One row per call of vanilla's text draw API (ChatManager's draw half, Utils.DrawBorderString
+	// and friends), each in its own SpriteBatch.Begin/End (state `ui`: alpha, LinearClamp, UIScaleMatrix; `pt`: alpha, PointClamp, identity),
+	// drawn at (40.25, 30.5). The calls reach the record through the rewritten host (DrawRecorder.Text, with DRAW_RECORD_GLYPHS=1 the glyph
+	// rows too, and DrawBatchProbe for the begins). Row: draw<TAB>id<TAB>func<TAB>font<TAB>text<TAB>key=value... Funcs: border, borderm,
+	// big, fourway, cws, ccs, ccshadow, snip, snipshadow, snipws, snipwsc. Keys: scale, anchor (ax/ay), width, color (r/g/b/a), border
+	// (fourway's border colour), state, spread, ignore, mouse (x/y), pulse (Main.mouseTextColor), gtime (Main.GlobalTimeWrappedHourly).
+	// Lines "[ui-text-draw] ret <id> ..." print the return value (a Vector2 as bits) or the hovered snippet index.
+	// Fonts as the text probe's labels. The client values the draw reads (pulse, glyph time, mouse) are pinned per row.
+	internal static void TextDraws(string specPath)
+	{
+		try { typeof(AssetInitializer).GetMethod("LoadFonts", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 }); }
+		catch (TargetInvocationException tie) { var e = tie.InnerException ?? tie; Console.WriteLine("[ui-text-draw] LoadFonts stopped: " + e.GetType().Name + " " + e.Message.Split('\n')[0]); }
+		try { global::Terraria.Localization.LanguageManager.Instance.SetLanguage(global::Terraria.Localization.GameCulture.FromName("en-US")); }
+		catch (Exception e) { Console.WriteLine("[ui-text-draw] SetLanguage stopped: " + e.GetType().Name + " " + e.Message.Split('\n')[0]); }
+		Console.WriteLine("[ui-text-draw] culture " + (global::Terraria.Localization.Language.ActiveCulture == null ? "unset" : global::Terraria.Localization.Language.ActiveCulture.CultureInfo.Name));
+		try { global::Terraria.Initializers.ChatInitializer.Load(); }
+		catch (Exception e) { Console.WriteLine("[ui-text-draw] ChatInitializer stopped: " + e.GetType().Name + " " + e.Message.Split('\n')[0]); }
+		global::Terraria.GameContent.TextureAssets.TextGlyph[0] = Req("Images/UI/Glyphs_0");
+		DrawRecorder.Name(global::Terraria.GameContent.TextureAssets.TextGlyph[0].Value, "Images/UI/Glyphs_0");
+		Console.WriteLine("[ui-text-draw] tex Images/UI/Glyphs_0 " + global::Terraria.GameContent.TextureAssets.TextGlyph[0].Value.Width + " " + global::Terraria.GameContent.TextureAssets.TextGlyph[0].Value.Height);
+		var sb = global::Terraria.Main.spriteBatch;
+		global::Terraria.Main.screenWidth = 1152;
+		global::Terraria.Main.screenHeight = 864;
+		PlayerInput.CacheOriginalScreenDimensions();
+		global::Terraria.Main.UIScale = 1f;
+		foreach (string raw in File.ReadAllLines(specPath))
+		{
+			if (raw.Length == 0 || raw[0] == '#') continue;
+			string[] f = raw.Split('\t');
+			if (f[0] != "draw") continue;
+			string id = f[1], func = f[2];
+			DynamicSpriteFont font = TextFont(f[3]).Value;
+			string text = TextArg(f[4], true);
+			var kv = new Dictionary<string, string>();
+			for (int i = 5; i < f.Length; i++) { int eq = f[i].IndexOf('='); kv[f[i].Substring(0, eq)] = f[i].Substring(eq + 1); }
+			float scale = kv.ContainsKey("scale") ? F(kv["scale"]) : 1f;
+			float[] anchor = kv.ContainsKey("anchor") ? Floats(kv["anchor"]) : new float[] { 0f, 0f };
+			float width = kv.ContainsKey("width") ? F(kv["width"]) : -1f;
+			int[] cc = kv.ContainsKey("color") ? Ints(kv["color"]) : new int[] { 255, 255, 255, 255 };
+			int[] bc = kv.ContainsKey("border") ? Ints(kv["border"]) : new int[] { 0, 0, 0, 255 };
+			Color color = new Color(cc[0], cc[1], cc[2], cc[3]);
+			Color border = new Color(bc[0], bc[1], bc[2], bc[3]);
+			float spread = kv.ContainsKey("spread") ? F(kv["spread"]) : 2f;
+			bool ignore = kv.ContainsKey("ignore") && kv["ignore"] == "1";
+			float[] mouse = kv.ContainsKey("mouse") ? Floats(kv["mouse"]) : new float[] { -1f, -1f };
+			global::Terraria.Main.mouseTextColor = (byte)(kv.ContainsKey("pulse") ? I(kv["pulse"]) : 0);
+			global::Terraria.Main.GlobalTimeWrappedHourly = kv.ContainsKey("gtime") ? F(kv["gtime"]) : 0.1f;
+			global::Terraria.Main.mouseX = (int)mouse[0];
+			global::Terraria.Main.mouseY = (int)mouse[1];
+			bool pt = kv.ContainsKey("state") && kv["state"] == "pt";
+			Vector2 pos = new Vector2(40.25f, 30.5f);
+			DrawRecorder.Mark(id);
+			DrawBatchProbe.Mark(id);
+			DrawRecorder.SetBlend(BlendState.AlphaBlend);
+			SamplerState sampler = pt ? SamplerState.PointClamp : SamplerState.LinearClamp;
+			Matrix matrix = pt ? Matrix.Identity : global::Terraria.Main.UIScaleMatrix;
+			DrawBatchProbe.Begin(BlendState.AlphaBlend, sampler, null, matrix);
+			sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, sampler, DepthStencilState.None, null, null, matrix);
+			string ret = "";
+			Vector2 sc2 = new Vector2(scale, scale);
+			Vector2 origin = new Vector2(anchor[0], anchor[1]) * font.MeasureString(text);
+			int hovered = -1;
+			try
+			{
+				switch (func)
+				{
+					case "border": global::Terraria.Utils.DrawBorderString(sb, text, pos, color, scale, anchor[0], anchor[1]); break;
+					case "borderm": { Vector2 r = global::Terraria.Utils.DrawBorderStringMeasured(sb, text, pos, color, scale, anchor[0], anchor[1]); ret = Bits(r.X) + "," + Bits(r.Y); break; }
+					case "big": { Vector2 r = global::Terraria.Utils.DrawBorderStringBig(sb, text, pos, color, scale, anchor[0], anchor[1]); ret = Bits(r.X) + "," + Bits(r.Y); break; }
+					case "fourway": global::Terraria.Utils.DrawBorderStringFourWay(sb, font, text, pos.X, pos.Y, color, border, origin, scale); break;
+					case "cws": global::Terraria.UI.Chat.ChatManager.DrawColorCodedStringWithShadow(sb, font, text, pos, color, 0f, origin, sc2, width, spread); break;
+					case "ccs": { Vector2 r = global::Terraria.UI.Chat.ChatManager.DrawColorCodedString(sb, font, text, pos, color, 0f, origin, sc2, width, ignore); ret = Bits(r.X) + "," + Bits(r.Y); break; }
+					case "ccshadow": global::Terraria.UI.Chat.ChatManager.DrawColorCodedStringShadow(sb, font, text, pos, color, 0f, origin, sc2, width, spread); break;
+					case "snip": global::Terraria.UI.Chat.ChatManager.DrawColorCodedString(sb, font, ChatManager.ParseMessage(text, Color.White), pos, color, 0f, origin, sc2, out hovered, width, ignore); ret = "hover " + hovered; break;
+					case "snipshadow":
+						{
+							var laid = ChatManager.LayoutSnippets(font, ChatManager.ParseMessage(text, Color.White), sc2, width).ToList();
+							global::Terraria.UI.Chat.ChatManager.DrawColorCodedStringShadow(sb, font, laid, pos, color, 0f, origin, sc2, spread);
+							break;
+						}
+					case "snipws": global::Terraria.UI.Chat.ChatManager.DrawColorCodedStringWithShadow(sb, font, ChatManager.ParseMessage(text, Color.White).ToArray(), pos, 0f, origin, sc2, out hovered, width, spread); ret = "hover " + hovered; break;
+					case "snipwsc": global::Terraria.UI.Chat.ChatManager.DrawColorCodedStringWithShadow(sb, font, ChatManager.ParseMessage(text, Color.White).ToArray(), pos, color, 0f, origin, sc2, out hovered, width, spread); ret = "hover " + hovered; break;
+					default: throw new ArgumentException(func);
+				}
+			}
+			catch (Exception e) { ret = "FAIL " + e.GetType().Name; }
+			DrawRecorder.SetBlend(null);
+			DrawBatchProbe.End();
+			sb.End();
+			Console.WriteLine("[ui-text-draw] ret " + id + " " + ret);
+		}
+		global::Terraria.Main.mouseTextColor = 0;
+		Console.WriteLine("[ui-text-draw] done");
 	}
 
 	// The probe's escape for one text in a line: backslash, newline, carriage return and tab (the port writes the same).

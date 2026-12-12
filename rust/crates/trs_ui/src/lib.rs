@@ -12,6 +12,7 @@ pub mod list;
 pub mod misc;
 pub mod sliders;
 pub mod text;
+pub mod textdraw;
 pub mod style;
 pub mod tree;
 pub mod user_interface;

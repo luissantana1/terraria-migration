@@ -309,6 +309,7 @@ internal sealed class DrawProbeGame : Main
 			else if (Environment.GetEnvironmentVariable("AUDIO_TRACE") != null) ProbeAudioTrace();
 			else if (Environment.GetEnvironmentVariable("UI_RECORD") != null) ProbeUiRecord();
 			else if (Environment.GetEnvironmentVariable("UI_WIDGET_SPEC") != null) Terraria.PortDiag.UiLayoutProbeProgram.Widgets(Environment.GetEnvironmentVariable("UI_WIDGET_SPEC"));
+			else if (Environment.GetEnvironmentVariable("UI_TEXT_DRAW_SPEC") != null) Terraria.PortDiag.UiLayoutProbeProgram.TextDraws(Environment.GetEnvironmentVariable("UI_TEXT_DRAW_SPEC"));
 			else if (Environment.GetEnvironmentVariable("UI_TEXT_SPEC") != null) Terraria.PortDiag.UiLayoutProbeProgram.Texts(Environment.GetEnvironmentVariable("UI_TEXT_SPEC"));
 			else Probe();
 			Console.WriteLine("[draw-probe] done");

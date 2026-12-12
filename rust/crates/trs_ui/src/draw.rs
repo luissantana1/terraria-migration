@@ -4,6 +4,7 @@
 //! The audio is a hook point: a widget that asks for a sound appends its id to `ElementTree::sounds` (the mixer is 8g).
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use trs_render::ui::{UiBatch, UiError};
 use trs_render::TextureId;
@@ -11,6 +12,7 @@ use trs_render::TextureId;
 
 use crate::list;
 use crate::style::CalculatedStyle;
+use crate::textdraw::{TextFonts, TextInput};
 use crate::tree::{ElementTree, NodeId, KIND_INNER_LIST, KIND_LIST};
 use crate::widgets::Widget;
 
@@ -27,6 +29,8 @@ pub struct Assets {
     names: Vec<String>,
     textures: Vec<Tex>,
     by_name: HashMap<String, usize>,
+    /// The fonts and the glyph texture of the text widgets (plan 70, 8b4); set by the caller before a text widget is built.
+    fonts: Option<Rc<TextFonts>>,
 }
 
 impl Assets {
@@ -54,6 +58,16 @@ impl Assets {
         }
     }
 
+    /// Sets the fonts the text widgets measure and draw with (`FontAssets`).
+    pub fn set_fonts(&mut self, fonts: Rc<TextFonts>) {
+        self.fonts = Some(fonts);
+    }
+
+    /// The fonts. Panics when none were set (a text widget needs the font, as vanilla's `FontAssets` must be loaded).
+    pub fn fonts(&self) -> Rc<TextFonts> {
+        self.fonts.clone().expect("text widgets need the fonts (Assets::set_fonts)")
+    }
+
     /// The asset path of a texture id.
     pub fn name(&self, id: TextureId) -> &str {
         &self.names[id.0 as usize]
@@ -70,6 +84,8 @@ pub struct DrawInput {
     pub trigger_left: bool,
     pub ignore_mouse_interface: bool,
     pub using_gamepad: bool,
+    /// The client values of the text draw: the pulse, the glyph clock and the mouse (`textdraw::TextInput`).
+    pub text: TextInput,
 }
 
 /// XNA's `Color * float`: each channel is its value times the factor, truncated and clamped to a byte. Vanilla's

@@ -4,11 +4,15 @@
 //! begins and the texture calls, in `tools/ui-widget-check.py`'s canonical form) are compared line for line with the vanilla
 //! output stored in `tests/data/` (made by `tools/ui-widget-check.py` from two equal vanilla runs).
 
+mod common;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use trs_render::ui::{Affine2, UiBatch, UiCall, UiError};
+use trs_render::ui::{Affine2, UiBatch, UiError};
 use trs_render::{Blend, SpriteSampler};
+
+use common::draw_lines;
 use trs_ui::draw::{draw_tree, Assets, DrawInput, Tex};
 use trs_ui::misc::{Particle, ParticleSettings};
 use trs_ui::text::{new_text_box, new_text_panel};
@@ -412,111 +416,6 @@ fn layout_lines(tree: &ElementTree, root: NodeId, label: &str, out: &mut Vec<Str
     }
 }
 
-fn f(x: f32) -> String {
-    format!("{:08x}", x.to_bits())
-}
-
-fn f2(v: [f32; 2]) -> String {
-    format!("{},{}", f(v[0]), f(v[1]))
-}
-
-fn blend_name(b: Blend) -> &'static str {
-    match b {
-        Blend::Alpha => "alpha",
-        Blend::Additive => "additive",
-        Blend::ReverseSubtract => "multiply",
-    }
-}
-
-fn sampler_name(s: SpriteSampler) -> &'static str {
-    match s {
-        SpriteSampler::Point => "Point/Clamp",
-        SpriteSampler::Linear => "Linear/Clamp",
-        SpriteSampler::Anisotropic => "Anisotropic/Clamp",
-    }
-}
-
-fn matrix_text(m: Option<Affine2>) -> String {
-    match m {
-        None => "-".to_string(),
-        Some(m) => format!("{},{},{},{},{},{}", f(m.a), f(m.b), f(m.c), f(m.d), f(m.tx), f(m.ty)),
-    }
-}
-
-fn rect_text(r: Option<[i32; 4]>) -> String {
-    match r {
-        None => "-".to_string(),
-        Some(r) => format!("{},{},{},{}", r[0], r[1], r[2], r[3]),
-    }
-}
-
-/// The canonical draw lines of one frame (`tools/ui-widget-check.py draws`): "# label", then each begin before the call that
-/// follows it, then each texture call.
-/// The begin line of a batch (`B ...`).
-fn begin_line(b: &trs_render::ui::BatchBegin) -> String {
-    format!(
-        "B {} {} {} {} {}",
-        blend_name(b.blend),
-        sampler_name(b.sampler),
-        if b.scissor.is_some() { 1 } else { 0 },
-        rect_text(b.scissor),
-        matrix_text(b.matrix)
-    )
-}
-
-/// A frame's lines. A begin is written before the first call that follows it in the record, across frames (`pending`), as
-/// `tools/ui-widget-check.py` writes them: a begin after the last call of the record is never written.
-fn draw_lines(batch: &UiBatch, assets: &Assets, label: &str, out: &mut Vec<String>, pending: &mut Vec<String>) {
-    out.push(format!("# {label}"));
-    let begins = batch.begins();
-    let mut bi = 0;
-    for (ci, call) in batch.calls().iter().enumerate() {
-        while bi < begins.len() && begins[bi].call_index <= ci {
-            pending.push(begin_line(&begins[bi]));
-            bi += 1;
-        }
-        out.append(pending);
-        let UiCall::Texture { texture, tex_size, src, dst, color, rot, origin, scale, fx, depth, blend, sampler, clip, drawn } = call
-        else {
-            panic!("text calls are not in slice 1");
-        };
-        let dst_text = match dst {
-            trs_render::ui::Dst::Pos(p) => format!("P{}", f2(*p)),
-            trs_render::ui::Dst::Rect(r) => format!("R{},{},{},{}", r[0], r[1], r[2], r[3]),
-        };
-        let clip_text = rect_text(*clip);
-        out.push(format!(
-            "T {} {}x{} {} {} {},{},{},{} {} {} {} {} {} {} {} {} {}",
-            assets.name(*texture),
-            tex_size[0],
-            tex_size[1],
-            rect_text(*src),
-            dst_text,
-            color[0],
-            color[1],
-            color[2],
-            color[3],
-            f(*rot),
-            f2(*origin),
-            f2(*scale),
-            fx,
-            f(*depth),
-            match blend {
-                Blend::Alpha => "alpha",
-                Blend::Additive => "additive",
-                Blend::ReverseSubtract => "multiply",
-            },
-            sampler_name(*sampler),
-            clip_text,
-            if *drawn { 1 } else { 0 },
-        ));
-    }
-    while bi < begins.len() {
-        pending.push(begin_line(&begins[bi]));
-        bi += 1;
-    }
-}
-
 /// Runs every fixture: the layout dump and the draw lines, as the vanilla probe prints them.
 fn run_all() -> (Vec<String>, Vec<String>) {
     let assets = assets();
@@ -550,7 +449,7 @@ fn run_all() -> (Vec<String>, Vec<String>) {
             let mut batch = UiBatch::new();
             batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(Affine2::IDENTITY)).unwrap();
             // The trigger is the mouse button (the probe sets PlayerInput.Triggers from the step); no gamepad, no ignored mouse.
-            let draw_input = DrawInput { mouse: input.mouse, left: input.left, trigger_left: input.left, ignore_mouse_interface: false, using_gamepad: false };
+            let draw_input = DrawInput { mouse: input.mouse, left: input.left, trigger_left: input.left, ignore_mouse_interface: false, using_gamepad: false, text: Default::default() };
             draw_tree(&mut ui.tree, root, draw_input, &mut batch).unwrap();
             // The setter calls of the frame (the probe's SliderStore) are the getter values of the next frame.
             take_sets(&mut ui.tree);
