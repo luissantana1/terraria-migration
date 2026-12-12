@@ -4507,6 +4507,49 @@ internal sealed class DrawProbeGame : Main
 		return "{\"top_x\":" + Fb(e.Top.X) + ",\"visual_y\":" + Fb(e.VisualPosition.Y) + ",\"direction\":" + e.direction + ",\"width\":" + e.width + "}";
 	}
 
+	// Plan 70 (8c2a part 2; UI_STATE=barsclassic, barsfancy, barsfancytext, barshorizontal, barshorizontaltext, barshorizontalfull,
+	// breath, lava, buffs): the resource bars (layer 25, GUIBarsDraw: the set chosen by its config key, then the breath and the
+	// buffs), on the in-world fixture's screen (5900, 4400), mouse (300, 200). The local player: statLifeMax 420 (four fruit hearts:
+	// (420 - 400) / 5), statLifeMax2 440 (20 bonus life), statLife 317; statManaMax2 200, statMana 130. Breath 60 of 200 (drowning,
+	// state breath), or lavaWet with lavaTime 250 of 600 at full breath (state lava). Buffs 1, 3, 26, 28 in slots 0 to 3 with 7200,
+	// 5400, 600 and 150 ticks (every state). The set is chosen through its private SetActive, as Configuration_OnLoad does, after
+	// LoadContent (the default set is New). Main.CursorColor (the frame's own update) sets cursorScale; mouseTextColor is 230.
+	private void ProbeBarsFixture(string state)
+	{
+		screenPosition = new Microsoft.Xna.Framework.Vector2(5900f, 4400f);
+		mouseX = 300;
+		mouseY = 200;
+		Terraria.GameInput.PlayerInput.CacheZoomableValues();
+		player[0].spectating = -1;
+		ResourceSetsManager.LoadContent((AssetRequestMode)1);
+		string setKey = "New";
+		switch (state)
+		{
+			case "barsclassic": setKey = "Default"; break;
+			case "barsfancy": setKey = "New"; break;
+			case "barsfancytext": setKey = "NewWithText"; break;
+			case "barshorizontal": setKey = "HorizontalBars"; break;
+			case "barshorizontaltext": setKey = "HorizontalBarsWithText"; break;
+			case "barshorizontalfull": setKey = "HorizontalBarsWithFullText"; break;
+		}
+		typeof(PlayerResourceSetsManager).GetMethod("SetActive", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ResourceSetsManager, new object[] { setKey });
+		CursorColor();
+		mouseTextColor = 230;
+		Player p = player[0];
+		p.statLifeMax = 420; p.statLifeMax2 = 440; p.statLife = 317;
+		p.statManaMax2 = 200; p.statMana = 130;
+		p.breath = 200; p.breathMax = 200; p.lavaTime = 0; p.lavaMax = 0; p.lavaWet = false; p.honeyWet = false;
+		if (state == "breath") p.breath = 60;
+		if (state == "lava") { p.lavaWet = true; p.lavaMax = 600; p.lavaTime = 250; }
+		int[] buffTypes = { 1, 3, 26, 28 };
+		int[] buffTimes = { 7200, 5400, 600, 150 };
+		for (int k = 0; k < buffTypes.Length; k++) { p.buffType[k] = buffTypes[k]; p.buffTime[k] = buffTimes[k]; }
+		Console.WriteLine("[ui-record] bars set=" + setKey + " cursorScale=" + cursorScale + " mouseTextColor=" + mouseTextColor
+			+ " life=" + p.statLife + "/" + p.statLifeMax + "/" + p.statLifeMax2 + " mana=" + p.statMana + "/" + p.statManaMax2
+			+ " breath=" + p.breath + "/" + p.breathMax + " lava=" + p.lavaTime + "/" + p.lavaMax + " lavaWet=" + p.lavaWet
+			+ " ghost=" + p.ghost + " dead=" + p.dead + " gfxOffY=" + p.gfxOffY + " top=" + p.Top.X + "," + p.Top.Y + " height=" + p.height);
+	}
+
 	// Plan 70 (8b-prep, question i; UI_RECORD=1, DRAW_RECORD=<path>): one frame of the HUD on a fixture: in the world (menu off),
 	// the local player with a minimal inventory, no UIState open. The layers are set up as DrawInterface does (SetupDrawInterfaceLayers),
 	// then each layer is drawn with GameInterfaceLayer.Draw's own zoom, Begin and End, calling its DrawSelf by reflection inside
@@ -4857,6 +4900,10 @@ internal sealed class DrawProbeGame : Main
 					}
 					break;
 				}
+				case "barsclassic": case "barsfancy": case "barsfancytext": case "barshorizontal": case "barshorizontaltext": case "barshorizontalfull":
+				case "breath": case "lava": case "buffs":
+					ProbeBarsFixture(uiState);
+					break;
 				default: throw new Exception("unknown UI_STATE " + uiState);
 			}
 		}

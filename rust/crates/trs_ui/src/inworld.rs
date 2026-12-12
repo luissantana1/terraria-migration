@@ -1624,3 +1624,834 @@ pub fn mp_player_names(
     batch.begin(Blend::Alpha, SpriteSampler::Linear, matrix)?;
     Ok(())
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The resource bars (plan 70, 8c2a): layer 25 (`GUIBarsDraw`: the set's draw in the layer's batch, then the breath and the
+// buffs in a Point-sampled batch), the breath bubbles (`DrawInterface_Resources_Breath`, Main.cs 44320) and the buff row
+// (`DrawInterface_Resources_Buffs` 44110, `DrawBuffIcon` 44222, `TryGetBuffTime` 44205, `Lang.LocalizedDuration`). The
+// player's values are `BarPlayer` (the v41 snapshot's fields and the rows the snapshot already carries), the client's are
+// `BarsUi` (the screen and camera, the UI scale, the mouse, the input state; `cursorScale` and `buffAlpha` are the client's
+// own, decision 22 of 2026-12-12), the lang strings are `BarLabels`, and the buff flags and the buff text handlers are
+// inputs (`trs_ui` does not depend on the simulation or the lang tables).
+//
+// Named, not ported here (plan 70, 8c2a part 2): `TryToHover` and the mouse over texts (`CommonResourceBarMethods`,
+// `MouseTextHackZoom`, layers 42 and 35: 8e1), the hover text of a buff (`MouseTextHackZoom`, 8e1), the buff removal
+// (`TryRemovingBuff`: a request in `BuffsOut::remove_request`, the sim command is missing), `Main.mouseInterface` (a request
+// flag in `BuffsOut::mouse_interface`), `ClearBuffs` (client state `buffString`, `bannerMouseOver`, `recStart`: 8e1), the
+// golf draws (`DrawInterface_Resources_GolfPower`, a hook), the set selection and cycling (8c2b, client settings), and the
+// buff text handlers (`BuffID.Sets.BuffTextHandlers`: their text is `handler_text`; they read owned projectile counts the
+// snapshot does not carry, see plan 70 8c2a part 2).
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// The local player's values the resource bars read. The v41 snapshot carries the base life max (`stat_life_max_base`),
+/// `ghost`, the buff slots, the breath and lava fields, `lava_wet` and `honey_wet`; `life`, `life_max2`, `mana`, `mana_max2`,
+/// `wet` and `dead` are the earlier rows. `top` is `Entity.Top` (x: `position.X + width / 2`, y: `position.Y`), `gfx_off_y` is
+/// `gfxOffY` and `height` is the hitbox height.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BarPlayer {
+    pub life: i32,
+    /// `statLifeMax`, the base: the heart count and the fruit hearts (`PlayerStatsSnapshot`).
+    pub life_max: i32,
+    /// `statLifeMax2`.
+    pub life_max2: i32,
+    pub mana: i32,
+    pub mana_max2: i32,
+    pub ghost: bool,
+    pub dead: bool,
+    pub breath: i32,
+    pub breath_max: i32,
+    pub lava_time: i32,
+    pub lava_max: i32,
+    pub lava_wet: bool,
+    pub honey_wet: bool,
+    pub wet: bool,
+    pub top: [f32; 2],
+    pub gfx_off_y: f32,
+    pub height: i32,
+    /// `buffType[k]` and `buffTime[k]` for the 44 slots.
+    pub buff_type: [i32; 44],
+    pub buff_time: [i32; 44],
+}
+
+/// The client's values the resource bars read. `mouse` is `Main.mouseX`/`mouseY` after the UI zoom setter, which is also
+/// `Main.MouseScreen`. `cursor_scale` is `Main.cursorScale`, which the client computes per frame (`Main.CursorColor`); the
+/// pulse `mouse_text_color` is the snapshot's (`WorldSnap::mouse_text_color`). `expert_mode` is the snapshot's event flag and
+/// `vampire_seed` is `WorldSnap::vampire_seed`. `zoom` is `GameViewMatrix.ZoomMatrix` as a uniform scale (the fixtures are 1).
+/// `buff_flags(type)` gives bit 0 for `vanityPet`, bit 1 for `lightPet` and bit 2 for `buffNoTimeDisplay` of a buff type.
+pub struct BarsUi<'a> {
+    pub screen_width: i32,
+    pub screen_height: i32,
+    pub screen_position: [f32; 2],
+    pub zoom: f32,
+    pub ui_scale: f32,
+    pub mouse_text_color: u8,
+    pub cursor_scale: f32,
+    pub mouse: [i32; 2],
+    pub player_inventory: bool,
+    pub ingame_options: bool,
+    pub in_fancy_ui: bool,
+    pub capture_active: bool,
+    pub in_game_ui_visible: bool,
+    pub using_gamepad: bool,
+    pub ignore_mouse_interface: bool,
+    pub mouse_left: bool,
+    pub mouse_left_release: bool,
+    pub mouse_right: bool,
+    pub mouse_right_release: bool,
+    pub expert_mode: bool,
+    pub vampire_seed: bool,
+    pub buff_flags: &'a dyn Fn(i32) -> u8,
+}
+
+/// The lang strings the bars draw: `Lang.inter[0]` ("Life:") and `Lang.inter[2]` ("Mana"), and the abbreviated units of
+/// `Lang.LocalizedDuration` (`Misc.ShortDays`, `ShortHours`, `ShortMinutes`, `ShortSeconds`).
+#[derive(Clone, Copy, Debug)]
+pub struct BarLabels<'a> {
+    pub life: &'a str,
+    pub mana: &'a str,
+    pub days: &'a str,
+    pub hours: &'a str,
+    pub minutes: &'a str,
+    pub seconds: &'a str,
+}
+
+/// The set the client has active (`PlayerResourceSetsManager`'s `_activeSet`): `Default` is the classic set, `New` and
+/// `NewWithText` the fancy classic set, the three `HorizontalBars*` keys the horizontal set with text style 0, 1 or 2.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResourceSet {
+    Classic,
+    FancyClassic { with_text: bool },
+    HorizontalBars { text_style: u8 },
+}
+
+/// What the set's draw reports back: whether the mouse is over the life or the mana bar (`_hoverLife`, `_hoverMana`, `_hpHovered`,
+/// `_mpHovered`). The mouse over texts they call are 8e1's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BarHover {
+    pub life: bool,
+    pub mana: bool,
+}
+
+/// `Main.GUIBarsDrawInner`'s condition for the layer's own draw (`DrawInterface_25_ResourceBars`: the local player is not spectating).
+pub fn bars_layer_runs(spectating: i32) -> bool {
+    spectating < 0
+}
+
+/// The condition of `DrawInterface_Resources_Buffs` in `GUIBarsDrawInner`.
+pub fn buffs_run(ui: &BarsUi) -> bool {
+    !ui.ingame_options && !ui.player_inventory && !ui.in_fancy_ui && !ui.capture_active
+}
+
+fn u16s(s: &str) -> Vec<u16> {
+    s.encode_utf16().collect()
+}
+
+/// `FontAssets.MouseText.Value.MeasureString(text).X`.
+fn mouse_width(fonts: &TextFonts, text: &str) -> f32 {
+    measure(fonts, FontId::MouseText, &u16s(text))[0]
+}
+
+/// `DynamicSpriteFontExtensionMethods.DrawString(spriteBatch, FontAssets.MouseText.Value, text, pos, color, 0, origin, 1, ...)`.
+fn mouse_text(batch: &mut UiBatch, fonts: &TextFonts, text: &str, pos: [f32; 2], color: [u8; 4], origin: [f32; 2]) -> Result<(), UiError> {
+    draw_string(batch, fonts, FontId::MouseText, &u16s(text), pos, color, origin, [1.0, 1.0])
+}
+
+/// `new Color(Main.mouseTextColor, ...)`: the pulse on all four channels.
+fn pulse_color(ui: &BarsUi) -> [u8; 4] {
+    let m = ui.mouse_text_color;
+    [m, m, m, m]
+}
+
+/// `Utils.Clamp(v, 0, 10)` as the bars use it (ints).
+fn clamp_ten(v: i32) -> i32 {
+    v.clamp(0, 10)
+}
+
+/// `PlayerStatsSnapshot` (ResourceSets/PlayerStatsSnapshot.cs): the segment sizes and the fruit count from `statLifeMax`
+/// (the base) and the current values from `statLife`, `statLifeMax2`, `statMana`, `statManaMax2`.
+struct StatsSnap {
+    life: i32,
+    life_max: i32,
+    fruit: i32,
+    life_per: f32,
+    mana: i32,
+    mana_max: i32,
+    mana_per: f32,
+}
+
+fn stats(p: &BarPlayer) -> StatsSnap {
+    let mut num = 20.0f32;
+    let mut num2 = p.life_max / 20;
+    let mut num3 = (p.life_max - 400) / 5;
+    if num3 < 0 {
+        num3 = 0;
+    }
+    if num3 > 0 {
+        num2 = p.life_max / (20 + num3 / 4);
+        num = p.life_max as f32 / 20.0;
+    }
+    let num4 = p.life_max2 - p.life_max;
+    if num2 > 0 {
+        num += (num4 / num2) as f32;
+    }
+    StatsSnap { life: p.life, life_max: p.life_max2, fruit: num3, life_per: num, mana: p.mana, mana_max: p.mana_max2, mana_per: 20.0 }
+}
+
+/// `Lang.LocalizedDuration(new TimeSpan(0, 0, seconds), abbreviated: true, showAllAvailableUnits: false)`: the largest unit
+/// only, rounded up when the span is longer than one of that unit (Lang.cs 1191-1270).
+pub fn localized_duration(seconds: i32, l: &BarLabels) -> String {
+    let days = seconds / 86400;
+    let hours = (seconds / 3600) % 24;
+    let minutes = (seconds / 60) % 60;
+    let secs = seconds % 60;
+    if days > 0 {
+        let n = if seconds > 86400 { days + 1 } else { days };
+        return format!("{} {}", n, l.days);
+    }
+    if hours > 0 {
+        let n = if seconds > 3600 { hours + 1 } else { hours };
+        return format!("{} {}", n, l.hours);
+    }
+    if minutes > 0 {
+        let n = if seconds > 60 { minutes + 1 } else { minutes };
+        return format!("{} {}", n, l.minutes);
+    }
+    format!("{} {}", secs, l.seconds)
+}
+
+/// One `ResourceDrawSettings` (ResourceDrawSettings.cs): the anchor, the element count and offset, and the offsets per draw
+/// (absolute, and as a fraction of the texture's size).
+struct Row {
+    anchor: [f32; 2],
+    count: i32,
+    offset: i32,
+    per_draw: [f32; 2],
+    per_draw_pct: [f32; 2],
+    sprite_anchor: [f32; 2],
+    sprite_anchor_pct: [f32; 2],
+}
+
+/// What a texture getter returns for one element: the texture's asset name, its draw offset, its scale and its source rectangle.
+struct Elem {
+    tex: &'static str,
+    offset: [f32; 2],
+    scale: f32,
+    src: Option<[i32; 4]>,
+}
+
+fn elem(tex: &'static str) -> Elem {
+    Elem { tex, offset: [0.0, 0.0], scale: 1.0, src: None }
+}
+
+/// `ResourceDrawSettings.Draw`: one `spriteBatch.Draw` per element, the anchor moving by the per-draw offsets, and the hover test
+/// against the mouse (the rectangle of the drawn source, at the drawn position, `Rectangle.Contains`).
+fn row_draw(batch: &mut UiBatch, assets: &Assets, row: &Row, get: &dyn Fn(i32, i32, i32) -> Elem, mouse: [i32; 2], hovered: &mut bool) -> Result<(), UiError> {
+    let mut top_left = row.anchor;
+    for i in 0..row.count {
+        let e = i + row.offset;
+        let el = get(e, row.offset, row.offset + row.count - 1);
+        let tex = assets.get(el.tex);
+        let rect = el.src.unwrap_or([0, 0, tex.size[0] as i32, tex.size[1] as i32]);
+        let pos = [top_left[0] + el.offset[0], top_left[1] + el.offset[1]];
+        // origin = OffsetSpriteAnchor + rect.Size() * OffsetSpriteAnchorByTexturePercentile
+        let origin = [row.sprite_anchor[0] + rect[2] as f32 * row.sprite_anchor_pct[0], row.sprite_anchor[1] + rect[3] as f32 * row.sprite_anchor_pct[1]];
+        let at = [rect[0] + (pos[0] - origin[0]) as i32, rect[1] + (pos[1] - origin[1]) as i32];
+        if at[0] <= mouse[0] && mouse[0] < at[0] + rect[2] && at[1] <= mouse[1] && mouse[1] < at[1] + rect[3] {
+            *hovered = true;
+        }
+        batch.draw(tex.id, tex.size, Some(rect), Dst::Pos(pos), [255, 255, 255, 255], 0.0, origin, [el.scale, el.scale], 0, 0.0)?;
+        // topLeftAnchor += OffsetPerDraw + rect.Size() * OffsetPerDrawByTexturePercentile
+        top_left = [
+            top_left[0] + (row.per_draw[0] + rect[2] as f32 * row.per_draw_pct[0]),
+            top_left[1] + (row.per_draw[1] + rect[3] as f32 * row.per_draw_pct[1]),
+        ];
+    }
+    Ok(())
+}
+
+/// `FillBarByValues` (HorizontalBars): the source rectangle of a bar's element, cut by the fill percentage.
+fn fill_by_values(e: i32, frame: [i32; 4], seg: i32, percent: f32) -> Elem {
+    let num2 = 1.0f32 / seg as f32;
+    let t = 1.0 - percent;
+    let lerp = crate::sliders::get_lerp_value(num2 * e as f32, num2 * (e + 1) as f32, t, true);
+    let num = 1.0 - lerp;
+    let num3 = (frame[2] as f32 * (1.0 - num)) as i32;
+    Elem { tex: "", offset: [num3 as f32, 0.0], scale: 1.0, src: Some([frame[0] + num3, frame[1], frame[2] - num3, frame[3]]) }
+}
+
+/// The classic set's life text and hearts, the mana stars (`ClassicPlayerResourcesDisplaySet`, Draw, DrawLife, DrawMana).
+fn classic_bars(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, p: &BarPlayer, ui: &BarsUi, l: &BarLabels) -> Result<(), UiError> {
+    let anchor = ui.screen_width - 800; // UI_ScreenAnchorX
+    let color = pulse_color(ui);
+    // DrawLife
+    let mut per_heart: f32 = 20.0;
+    if p.ghost {
+        return Ok(());
+    }
+    let mut num = p.life_max / 20;
+    let mut num2 = (p.life_max - 400) / 5;
+    if num2 < 0 {
+        num2 = 0;
+    }
+    if num2 > 0 {
+        num = p.life_max / (20 + num2 / 4);
+        per_heart = p.life_max as f32 / 20.0;
+    }
+    let num3 = p.life_max2 - p.life_max;
+    per_heart += (num3 / num) as f32;
+    let mut num4 = (p.life_max2 as f32 / per_heart) as i32;
+    if num4 >= 10 {
+        num4 = 10;
+    }
+    let text = format!("{} {}/{}", l.life, p.life_max2, p.life_max2);
+    let vx = mouse_width(fonts, &text);
+    let base = (500 + 13 * num4) as f32;
+    mouse_text(batch, fonts, l.life, [base - vx * 0.5 + anchor as f32, 6.0], color, [0.0, 0.0])?;
+    let cur = format!("{}/{}", p.life, p.life_max2);
+    let cw = mouse_width(fonts, &cur);
+    mouse_text(batch, fonts, &cur, [base + vx * 0.5 + anchor as f32, 6.0], color, [cw, 0.0])?;
+    let heart = assets.get("Images/Heart");
+    let (hw, hh) = (heart.size[0] as i32, heart.size[1] as i32);
+    let life = p.life as f32;
+    let count = (p.life_max2 as f32 / per_heart) as i32;
+    for i in 1..count + 1 {
+        let mut num5: i32 = 255;
+        let mut num6: f32 = 1.0;
+        let mut flag = false;
+        if life >= i as f32 * per_heart {
+            num5 = 255;
+            if life == i as f32 * per_heart {
+                flag = true;
+            }
+        } else {
+            let num7 = (life - (i - 1) as f32 * per_heart) / per_heart;
+            num5 = (30.0 + 225.0 * num7) as i32;
+            if num5 < 30 {
+                num5 = 30;
+            }
+            num6 = num7 / 4.0 + 0.75;
+            if (num6 as f64) < 0.75 {
+                num6 = 0.75;
+            }
+            if num7 > 0.0 {
+                flag = true;
+            }
+        }
+        if flag {
+            num6 += ui.cursor_scale - 1.0;
+        }
+        let mut num8 = 0;
+        let mut num9 = 0;
+        if i > 10 {
+            num8 -= 260;
+            num9 += 26;
+        }
+        let alpha = (num5 as f64 * 0.9) as i32;
+        let name = if num2 > 0 {
+            num2 -= 1;
+            "Images/Heart2"
+        } else {
+            "Images/Heart"
+        };
+        let tex = assets.get(name);
+        let x = (500 + 26 * (i - 1) + num8 + anchor + hw / 2) as f32;
+        let y = 32.0f32 + ((hh as f32) - (hh as f32) * num6) / 2.0 + num9 as f32 + (hh / 2) as f32;
+        let c = num5 as u8;
+        batch.draw(tex.id, tex.size, Some([0, 0, hw, hh]), Dst::Pos([x, y]), [c, c, c, alpha as u8], 0.0, [(hw / 2) as f32, (hh / 2) as f32], [num6, num6], 0, 0.0)?;
+    }
+    // DrawMana
+    if p.ghost || p.mana_max2 <= 0 {
+        return Ok(());
+    }
+    let mw = mouse_width(fonts, l.mana);
+    let mut num10 = 50;
+    if mw >= 45.0 {
+        num10 = mw as i32 + 5;
+    }
+    mouse_text(batch, fonts, l.mana, [(800 - num10 + anchor) as f32, 6.0], color, [0.0, 0.0])?;
+    let mana = assets.get("Images/Mana");
+    let (mw_px, mh) = (mana.size[0] as i32, mana.size[1] as i32);
+    for i in 1..(p.mana_max2 / 20 + 1) {
+        let mut num2m: i32 = 255;
+        let mut flag = false;
+        let mut num3m: f32 = 1.0;
+        if p.mana >= i * 20 {
+            num2m = 255;
+            if p.mana == i * 20 {
+                flag = true;
+            }
+        } else {
+            let num4m = (p.mana - (i - 1) * 20) as f32 / 20.0;
+            num2m = (30.0 + 225.0 * num4m) as i32;
+            if num2m < 30 {
+                num2m = 30;
+            }
+            num3m = num4m / 4.0 + 0.75;
+            if (num3m as f64) < 0.75 {
+                num3m = 0.75;
+            }
+            if num4m > 0.0 {
+                flag = true;
+            }
+        }
+        if flag {
+            num3m += ui.cursor_scale - 1.0;
+        }
+        let alpha = (num2m as f64 * 0.9) as i32;
+        let x = (775 + anchor) as f32;
+        let y = (30 + mh / 2) as f32 + ((mh as f32) - (mh as f32) * num3m) / 2.0 + (28 * (i - 1)) as f32;
+        let c = num2m as u8;
+        batch.draw(mana.id, mana.size, Some([0, 0, mw_px, mh]), Dst::Pos([x, y]), [c, c, c, alpha as u8], 0.0, [(mw_px / 2) as f32, (mh / 2) as f32], [num3m, num3m], 0, 0.0)?;
+    }
+    Ok(())
+}
+
+/// `DrawLifeBarText` of the fancy set (dy -24) and of the horizontal bars (dy -20): the life label and "current/max".
+fn life_label(batch: &mut UiBatch, fonts: &TextFonts, top_left: [f32; 2], dy: f32, p: &BarPlayer, ui: &BarsUi, l: &BarLabels) -> Result<(), UiError> {
+    let v = [top_left[0] + 130.0, top_left[1] + dy];
+    let color = pulse_color(ui);
+    let text = format!("{} {}/{}", l.life, p.life_max2, p.life_max2);
+    let w = mouse_width(fonts, &text);
+    mouse_text(batch, fonts, l.life, [v[0] + (0.0 - w) * 0.5, v[1] + 0.0], color, [0.0, 0.0])?;
+    let cur = format!("{}/{}", p.life, p.life_max2);
+    let cw = mouse_width(fonts, &cur);
+    mouse_text(batch, fonts, &cur, [v[0] + w * 0.5, v[1] + 0.0], color, [cw, 0.0])
+}
+
+/// `HorizontalBarsPlayerResourcesDisplaySet.DrawManaText`: "Mana: current/max", centred on screen width minus 180.
+fn horizontal_mana_text(batch: &mut UiBatch, fonts: &TextFonts, p: &BarPlayer, ui: &BarsUi, l: &BarLabels) -> Result<(), UiError> {
+    let color = pulse_color(ui);
+    let text = format!("{}:", l.mana);
+    let text2 = format!("{}/{}", p.mana, p.mana_max2);
+    let v = [(ui.screen_width - 180) as f32, 65.0];
+    let text3 = format!("{} {}", text, text2);
+    let w = mouse_width(fonts, &text3);
+    mouse_text(batch, fonts, &text, [v[0] + (0.0 - w) * 0.5, v[1] + 0.0], color, [0.0, 0.0])?;
+    let cw = mouse_width(fonts, &text2);
+    mouse_text(batch, fonts, &text2, [v[0] + w * 0.5, v[1] + 0.0], color, [cw, 0.0])
+}
+
+fn fancy_heart_panel(e: i32, first: i32, last: i32, last_panel: i32) -> Elem {
+    const DIR: &str = "Images/UI/PlayerResourceSets/FancyClassic/";
+    let _ = DIR;
+    if e == last && e == first {
+        Elem { tex: "Images/UI/PlayerResourceSets/FancyClassic/Heart_Single_Fancy", offset: [-4.0, -4.0], scale: 1.0, src: None }
+    } else if e == last && last == last_panel {
+        Elem { tex: "Images/UI/PlayerResourceSets/FancyClassic/Heart_Right_Fancy", offset: [-8.0, -4.0], scale: 1.0, src: None }
+    } else if e == last {
+        elem("Images/UI/PlayerResourceSets/FancyClassic/Heart_Right")
+    } else if e != first {
+        elem("Images/UI/PlayerResourceSets/FancyClassic/Heart_Middle")
+    } else {
+        elem("Images/UI/PlayerResourceSets/FancyClassic/Heart_Left")
+    }
+}
+
+/// `FancyClassicPlayerResourcesDisplaySet.HeartFillingDrawer`: the fill's texture (honey or not) and its scale (the lerp of
+/// the life over the element's span, plus the cursor pulse on the last filled heart).
+fn fancy_heart_fill(e: i32, per_heart: f32, life: f32, last_fill: i32, fruit: i32, cursor_scale: f32) -> Elem {
+    let tex = if e < fruit { "Images/UI/PlayerResourceSets/FancyClassic/Heart_Fill_B" } else { "Images/UI/PlayerResourceSets/FancyClassic/Heart_Fill" };
+    let mut scale = crate::sliders::get_lerp_value(per_heart * e as f32, per_heart * (e + 1) as f32, life, true);
+    if e == last_fill && scale > 0.0 {
+        scale += cursor_scale - 1.0;
+    }
+    Elem { tex, offset: [0.0, 0.0], scale, src: None }
+}
+
+fn fancy_star_panel(e: i32, first: i32, last: i32) -> Elem {
+    if e == last && e == first {
+        elem("Images/UI/PlayerResourceSets/FancyClassic/Star_Single")
+    } else if e == last {
+        elem("Images/UI/PlayerResourceSets/FancyClassic/Star_C")
+    } else if e != first {
+        elem("Images/UI/PlayerResourceSets/FancyClassic/Star_B")
+    } else {
+        elem("Images/UI/PlayerResourceSets/FancyClassic/Star_A")
+    }
+}
+
+fn fancy_star_fill(e: i32, per_star: f32, mana: f32, last_star: i32, cursor_scale: f32) -> Elem {
+    let mut scale = crate::sliders::get_lerp_value(per_star * e as f32, per_star * (e + 1) as f32, mana, true);
+    if e == last_star && scale > 0.0 {
+        scale += cursor_scale - 1.0;
+    }
+    Elem { tex: "Images/UI/PlayerResourceSets/FancyClassic/Star_Fill", offset: [0.0, 0.0], scale, src: None }
+}
+
+/// `FancyClassicPlayerResourcesDisplaySet.Draw` (PrepareFields, DrawLifeBar, DrawManaBar; the text when `with_text`).
+fn fancy_bars(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, with_text: bool, p: &BarPlayer, ui: &BarsUi, l: &BarLabels) -> Result<BarHover, UiError> {
+    let s = stats(p);
+    let per_heart = s.life_per;
+    let life = s.life as f32;
+    let row1 = clamp_ten((s.life_max as f32 / per_heart) as i32);
+    let row2 = clamp_ten(((s.life_max - 200) as f32 / per_heart) as i32);
+    let fruit = s.fruit;
+    let last_fill = (life / per_heart) as i32;
+    let last_panel = row1 + row2 - 1;
+    let stars = (s.mana_max as f32 / s.mana_per) as i32;
+    let mana = s.mana as f32;
+    let last_star = (mana / s.mana_per) as i32;
+    let mouse = ui.mouse;
+    let cs = ui.cursor_scale;
+    let mut hover = BarHover::default();
+    // DrawLifeBar
+    let mut v = [(ui.screen_width - 300 + 4) as f32, 15.0];
+    if with_text {
+        v[1] += 6.0;
+        life_label(batch, fonts, [v[0] - 4.0, v[1] + 3.0], -24.0, p, ui, l)?;
+    }
+    let mut is_hover = false;
+    let panel = |e: i32, a: i32, b: i32| fancy_heart_panel(e, a, b, last_panel);
+    let fill = |e: i32, _a: i32, _b: i32| fancy_heart_fill(e, per_heart, life, last_fill, fruit, cs);
+    let plain = |anchor: [f32; 2], count: i32, offset: i32| Row {
+        anchor,
+        count,
+        offset,
+        per_draw: [0.0, 0.0],
+        per_draw_pct: [1.0, 0.0],
+        sprite_anchor: [0.0, 0.0],
+        sprite_anchor_pct: [0.0, 0.0],
+    };
+    let filling = |anchor: [f32; 2], count: i32, offset: i32| Row {
+        anchor,
+        count,
+        offset,
+        per_draw: [2.0, 0.0],
+        per_draw_pct: [1.0, 0.0],
+        sprite_anchor: [0.0, 0.0],
+        sprite_anchor_pct: [0.5, 0.5],
+    };
+    row_draw(batch, assets, &plain(v, row1, 0), &panel, mouse, &mut is_hover)?;
+    row_draw(batch, assets, &plain([v[0], v[1] + 28.0], row2, 10), &panel, mouse, &mut is_hover)?;
+    row_draw(batch, assets, &filling([v[0] + 15.0, v[1] + 15.0], row1, 0), &fill, mouse, &mut is_hover)?;
+    row_draw(batch, assets, &filling([v[0] + 15.0 + 0.0, v[1] + 15.0 + 28.0], row2, 10), &fill, mouse, &mut is_hover)?;
+    hover.life = is_hover;
+    // DrawManaBar
+    let mv = [(ui.screen_width - 40) as f32, 22.0];
+    let mut is_hover = false;
+    let star_panel = |e: i32, a: i32, b: i32| fancy_star_panel(e, a, b);
+    let star_fill = |e: i32, _a: i32, _b: i32| fancy_star_fill(e, s.mana_per, mana, last_star, cs);
+    row_draw(
+        batch,
+        assets,
+        &Row { anchor: mv, count: stars, offset: 0, per_draw: [0.0, 0.0], per_draw_pct: [0.0, 1.0], sprite_anchor: [0.0, 0.0], sprite_anchor_pct: [0.0, 0.0] },
+        &star_panel,
+        mouse,
+        &mut is_hover,
+    )?;
+    row_draw(
+        batch,
+        assets,
+        &Row { anchor: [mv[0] + 15.0, mv[1] + 16.0], count: stars, offset: 0, per_draw: [0.0, -2.0], per_draw_pct: [0.0, 1.0], sprite_anchor: [0.0, 0.0], sprite_anchor_pct: [0.5, 0.5] },
+        &star_fill,
+        mouse,
+        &mut is_hover,
+    )?;
+    hover.mana = is_hover;
+    Ok(hover)
+}
+
+/// `HorizontalBarsPlayerResourcesDisplaySet.Draw` (PrepareFields, the text by style, the two bars with their panels).
+fn horizontal_bars(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, text_style: u8, p: &BarPlayer, ui: &BarsUi, l: &BarLabels) -> Result<BarHover, UiError> {
+    let s = stats(p);
+    let hp_seg = (s.life_max as f32 / s.life_per) as i32;
+    let mp_seg = (s.mana_max as f32 / s.mana_per) as i32;
+    let max_seg = 20;
+    let hp_fruit = s.fruit;
+    let hp_pct = s.life as f32 / s.life_max as f32;
+    let mp_pct = s.mana as f32 / s.mana_max as f32;
+    let mouse = ui.mouse;
+    let num = 16;
+    let mut num2 = 18;
+    let num3 = ui.screen_width - 300 - 22 + num;
+    if text_style == 2 {
+        num2 += 2;
+        life_label(batch, fonts, [num3 as f32, num2 as f32], -20.0, p, ui, l)?;
+        horizontal_mana_text(batch, fonts, p, ui, l)?;
+    } else if text_style == 1 {
+        num2 += 4;
+        life_label(batch, fonts, [num3 as f32, num2 as f32], -20.0, p, ui, l)?;
+    }
+    let hp_panel_mid = assets.get("Images/UI/PlayerResourceSets/HorizontalBars/HP_Panel_Middle").size[0] as i32;
+    let mp_panel_mid = assets.get("Images/UI/PlayerResourceSets/HorizontalBars/MP_Panel_Middle").size[0] as i32;
+    let hp_fill_w = assets.get("Images/UI/PlayerResourceSets/HorizontalBars/HP_Fill").size[0] as f32;
+    let mp_fill_w = assets.get("Images/UI/PlayerResourceSets/HorizontalBars/MP_Fill").size[0] as f32;
+    let mut v = [num3 as f32, num2 as f32];
+    v[0] += ((max_seg - hp_seg) * hp_panel_mid) as f32;
+    let life_panel = |e: i32, first: i32, last: i32| {
+        if e == last {
+            Elem { tex: "Images/UI/PlayerResourceSets/HorizontalBars/Panel_Left", offset: [0.0, 0.0], scale: 1.0, src: None }
+                .with_tex("Images/UI/PlayerResourceSets/HorizontalBars/HP_Panel_Right", [-16.0, -10.0])
+        } else if e != first {
+            elem("Images/UI/PlayerResourceSets/HorizontalBars/HP_Panel_Middle")
+        } else {
+            elem("Images/UI/PlayerResourceSets/HorizontalBars/Panel_Left")
+        }
+    };
+    let life_fill = |e: i32, _a: i32, _b: i32| {
+        let frame = assets.get("Images/UI/PlayerResourceSets/HorizontalBars/HP_Fill").size;
+        let tex = if e >= hp_seg - hp_fruit { "Images/UI/PlayerResourceSets/HorizontalBars/HP_Fill_Honey" } else { "Images/UI/PlayerResourceSets/HorizontalBars/HP_Fill" };
+        let mut el = fill_by_values(e, [0, 0, frame[0] as i32, frame[1] as i32], hp_seg, hp_pct);
+        el.tex = tex;
+        el
+    };
+    let mut is_hover = false;
+    row_draw(batch, assets, &Row { anchor: v, count: hp_seg + 2, offset: 0, per_draw: [0.0, 0.0], per_draw_pct: [1.0, 0.0], sprite_anchor: [0.0, 0.0], sprite_anchor_pct: [0.0, 0.0] }, &life_panel, mouse, &mut is_hover)?;
+    row_draw(batch, assets, &Row { anchor: [v[0] + 6.0, v[1] + 6.0], count: hp_seg, offset: 0, per_draw: [hp_fill_w, 0.0], per_draw_pct: [0.0, 0.0], sprite_anchor: [0.0, 0.0], sprite_anchor_pct: [0.0, 0.0] }, &life_fill, mouse, &mut is_hover)?;
+    let hp_hover = is_hover;
+    let mut is_hover = false;
+    let mut v2 = [(num3 - 10) as f32, (num2 + 24) as f32];
+    v2[0] += ((max_seg - mp_seg) * mp_panel_mid) as f32;
+    let mana_panel = |e: i32, first: i32, last: i32| {
+        if e == last {
+            elem("Images/UI/PlayerResourceSets/HorizontalBars/Panel_Left").with_tex("Images/UI/PlayerResourceSets/HorizontalBars/MP_Panel_Right", [-16.0, -6.0])
+        } else if e != first {
+            elem("Images/UI/PlayerResourceSets/HorizontalBars/MP_Panel_Middle")
+        } else {
+            elem("Images/UI/PlayerResourceSets/HorizontalBars/Panel_Left")
+        }
+    };
+    let mana_fill = |e: i32, _a: i32, _b: i32| {
+        let frame = assets.get("Images/UI/PlayerResourceSets/HorizontalBars/MP_Fill").size;
+        let mut el = fill_by_values(e, [0, 0, frame[0] as i32, frame[1] as i32], mp_seg, mp_pct);
+        el.tex = "Images/UI/PlayerResourceSets/HorizontalBars/MP_Fill";
+        el
+    };
+    row_draw(batch, assets, &Row { anchor: v2, count: mp_seg + 2, offset: 0, per_draw: [0.0, 0.0], per_draw_pct: [1.0, 0.0], sprite_anchor: [0.0, 0.0], sprite_anchor_pct: [0.0, 0.0] }, &mana_panel, mouse, &mut is_hover)?;
+    row_draw(batch, assets, &Row { anchor: [v2[0] + 6.0, v2[1] + 6.0], count: mp_seg, offset: 0, per_draw: [mp_fill_w, 0.0], per_draw_pct: [0.0, 0.0], sprite_anchor: [0.0, 0.0], sprite_anchor_pct: [0.0, 0.0] }, &mana_fill, mouse, &mut is_hover)?;
+    Ok(BarHover { life: hp_hover, mana: is_hover })
+}
+
+impl Elem {
+    fn with_tex(self, tex: &'static str, offset: [f32; 2]) -> Elem {
+        Elem { tex, offset, scale: self.scale, src: self.src }
+    }
+}
+
+/// The set's draw (`PlayerResourceSetsManager.Draw` -> the active set's `Draw`): the first part of `GUIBarsDrawInner`, in the
+/// layer's batch (sampler as the layer's Begin). Returns the hover flags the set keeps for its `TryToHover`.
+pub fn resource_set_draw(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, set: ResourceSet, p: &BarPlayer, ui: &BarsUi, l: &BarLabels) -> Result<BarHover, UiError> {
+    match set {
+        ResourceSet::Classic => {
+            classic_bars(batch, assets, fonts, p, ui, l)?;
+            Ok(BarHover::default())
+        }
+        ResourceSet::FancyClassic { with_text } => fancy_bars(batch, assets, fonts, with_text, p, ui, l),
+        ResourceSet::HorizontalBars { text_style } => horizontal_bars(batch, assets, fonts, text_style, p, ui, l),
+    }
+}
+
+/// `Main.DrawInterface_Resources_Breath` (Main.cs 44320): the air bubbles while the player is under water, or the lava bubbles
+/// while lava-wet at full breath. Drawn in the second batch of `GUIBarsDrawInner` (Point-sampled, the UI matrix). The lava
+/// bubbles take their source rectangle from the air bubble's size (vanilla's `TextureAssets.Bubble` in that draw).
+pub fn breath_bubbles(batch: &mut UiBatch, assets: &Assets, p: &BarPlayer, ui: &BarsUi) -> Result<(), UiError> {
+    if p.dead {
+        return Ok(());
+    }
+    let flag = (p.lava_time < p.lava_max && p.lava_wet) || (p.lava_time < p.lava_max && p.breath == p.breath_max);
+    let mut v = [p.top[0], p.top[1] + p.gfx_off_y];
+    if ui.player_inventory && ui.screen_height < 1000 {
+        v[1] += (p.height - 20) as f32;
+    }
+    // Vector2.Transform(vector - screenPosition, GameViewMatrix.ZoomMatrix), the zoom as a uniform scale
+    v = [(v[0] - ui.screen_position[0]) * ui.zoom, (v[1] - ui.screen_position[1]) * ui.zoom];
+    if !ui.player_inventory || ui.screen_height >= 1000 {
+        v[1] -= 100.0;
+    }
+    v = [v[0] / ui.ui_scale, v[1] / ui.ui_scale];
+    if ui.ingame_options || ui.in_game_ui_visible {
+        v = [(ui.screen_width / 2) as f32, (ui.screen_height / 2 + 236) as f32];
+        if ui.in_game_ui_visible {
+            v[1] = (ui.screen_height - 64) as f32;
+        }
+    }
+    if p.breath < p.breath_max && !p.ghost && !flag {
+        let bubble = assets.get("Images/Bubble");
+        let (bw, bh) = (bubble.size[0] as i32, bubble.size[1] as i32);
+        for i in 1..(p.breath_max / 20 + 1) {
+            let mut num2: i32 = 255;
+            let mut num3: f32 = 1.0;
+            if p.breath >= i * 20 {
+                num2 = 255;
+            } else {
+                let num4 = (p.breath - (i - 1) * 20) as f32 / 20.0;
+                num2 = (30.0 + 225.0 * num4) as i32;
+                if num2 < 30 {
+                    num2 = 30;
+                }
+                num3 = num4 / 4.0 + 0.75;
+                if (num3 as f64) < 0.75 {
+                    num3 = 0.75;
+                }
+            }
+            let mut num5 = 0;
+            let mut num6 = 0;
+            if i > 10 {
+                num5 -= 260;
+                num6 += 26;
+            }
+            let pos = [v[0] + ((26 * (i - 1) + num5) as f32 - 125.0), v[1] + (32.0 + ((bh as f32) - (bh as f32) * num3) / 2.0 + num6 as f32)];
+            let c = num2 as u8;
+            batch.draw(bubble.id, bubble.size, Some([0, 0, bw, bh]), Dst::Pos(pos), [c, c, c, c], 0.0, [0.0, 0.0], [num3, num3], 0, 0.0)?;
+        }
+    }
+    if !((p.lava_time < p.lava_max && !p.ghost) && flag) {
+        return Ok(());
+    }
+    let num7 = p.lava_max / 10;
+    let flame = assets.get("Images/Flame");
+    let fh = flame.size[1] as i32;
+    let bubble = assets.get("Images/Bubble");
+    let (bw, bh) = (bubble.size[0] as i32, bubble.size[1] as i32);
+    for j in 1..(p.lava_max / num7 + 1) {
+        let mut num8: i32 = 255;
+        let mut num9: f32 = 1.0;
+        if p.lava_time >= j * num7 {
+            num8 = 255;
+        } else {
+            let num10 = (p.lava_time - (j - 1) * num7) as f32 / num7 as f32;
+            num8 = (30.0 + 225.0 * num10) as i32;
+            if num8 < 30 {
+                num8 = 30;
+            }
+            num9 = num10 / 4.0 + 0.75;
+            if (num9 as f64) < 0.75 {
+                num9 = 0.75;
+            }
+        }
+        let mut num11 = 0;
+        let mut num12 = 0;
+        if j > 10 {
+            num11 -= 260;
+            num12 += 26;
+        }
+        let pos = [v[0] + ((26 * (j - 1) + num11) as f32 - 125.0), v[1] + (32.0 + ((fh as f32) - (fh as f32) * num9) / 2.0 + num12 as f32)];
+        let c = num8 as u8;
+        batch.draw(flame.id, flame.size, Some([0, 0, bw, bh]), Dst::Pos(pos), [c, c, c, c], 0.0, [0.0, 0.0], [num9, num9], 0, 0.0)?;
+    }
+    Ok(())
+}
+
+/// The result of the buff row: `hover_slot` is `drawBuffText` (the slot under the mouse, -1 for none, as
+/// `DrawInterface_Resources_Buffs` returns it to its hover text, which is 8e1's); `mouse_interface` is the write to
+/// `player.mouseInterface`; `remove_request` is the slot whose click vanilla would remove (`TryRemovingBuff`), which the sim
+/// does not take yet (no command in the player module).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BuffsOut {
+    pub hover_slot: i32,
+    pub mouse_interface: bool,
+    pub remove_request: Option<usize>,
+}
+
+/// `Main.TryGetBuffTime` (Main.cs 44205): the duration shown, or none for a buff that shows no time (the pet and
+/// no-time flags, honey and the wet expert check, and the vampire seed's short buffs).
+fn try_get_buff_time(p: &BarPlayer, ui: &BarsUi, slot: usize) -> Option<i32> {
+    let num = p.buff_type[slot];
+    let flags = (ui.buff_flags)(num);
+    let vanity = flags & 1 != 0;
+    let light = flags & 2 != 0;
+    let no_time = flags & 4 != 0;
+    if !vanity && !light && !no_time && (!p.honey_wet || num != 48) && (!p.wet || !ui.expert_mode || num != 46) {
+        if ui.vampire_seed && p.buff_time[slot] < 10 && (num == 24 || num == 23 || num == 32) {
+            return None;
+        }
+        return Some(p.buff_time[slot]);
+    }
+    None
+}
+
+/// `Main.DrawBuffIcon` (Main.cs 44222): the icon in the buff's alpha, its text (the handler's, else the duration when over 2
+/// ticks' seconds), and the hover that raises the alpha, the click request and the alpha's clamp.
+fn draw_buff_icon(
+    batch: &mut UiBatch,
+    assets: &Assets,
+    fonts: &TextFonts,
+    p: &BarPlayer,
+    ui: &BarsUi,
+    alpha: &mut [f32; 44],
+    handler_text: &dyn Fn(i32) -> Option<String>,
+    l: &BarLabels,
+    draw_buff_text: i32,
+    slot: usize,
+    x: i32,
+    y: i32,
+    out: &mut BuffsOut,
+) -> Result<i32, UiError> {
+    let num = p.buff_type[slot];
+    if num == 0 {
+        return Ok(draw_buff_text);
+    }
+    let a = alpha[slot];
+    let color = color_f(a, a, a, a);
+    let tex = assets.get(&format!("Images/Buff_{num}"));
+    let (w, h) = (tex.size[0] as i32, tex.size[1] as i32);
+    batch.draw(tex.id, tex.size, Some([0, 0, w, h]), Dst::Pos([x as f32, y as f32]), color, 0.0, [0.0, 0.0], [1.0, 1.0], 0, 0.0)?;
+    let mut text = handler_text(num);
+    if text.is_none() {
+        if let Some(t) = try_get_buff_time(p, ui, slot) {
+            if t > 2 {
+                text = Some(localized_duration(t / 60, l));
+            }
+        }
+    }
+    if let Some(t) = text {
+        draw_string(batch, fonts, FontId::ItemStack, &u16s(&t), [x as f32, (y + h) as f32], color, [0.0, 0.0], [0.8, 0.8])?;
+    }
+    let mut draw_buff_text = draw_buff_text;
+    let (mx, my) = (ui.mouse[0], ui.mouse[1]);
+    if mx < x + w && my < y + h && mx > x && my > y && !ui.ignore_mouse_interface {
+        draw_buff_text = slot as i32;
+        alpha[slot] += 0.1;
+        let mut flag = ui.mouse_right && ui.mouse_right_release;
+        if ui.using_gamepad {
+            flag = ui.mouse_left && ui.mouse_left_release && ui.player_inventory;
+            if ui.player_inventory {
+                out.mouse_interface = true;
+            }
+        } else {
+            out.mouse_interface = true;
+        }
+        if flag {
+            out.remove_request = Some(slot);
+        }
+    } else {
+        alpha[slot] -= 0.05;
+    }
+    if alpha[slot] > 1.0 {
+        alpha[slot] = 1.0;
+    } else if (alpha[slot] as f64) < 0.4 {
+        alpha[slot] = 0.4;
+    }
+    if ui.using_gamepad && !ui.player_inventory {
+        draw_buff_text = -1;
+    }
+    Ok(draw_buff_text)
+}
+
+/// `Main.DrawInterface_Resources_Buffs` (Main.cs 44110): the buff icons in rows of 11 (`x` 32 + 38 per column, `y` 76 and +50 per
+/// row), the empty slots' alpha set to 0.4. `alpha` is `Main.buffAlpha` (the client's, kept between frames). `handler_text(type)`
+/// is the buff's `BuffTextHandlers` text, None when it has no handler or returns none (an input: see the module note).
+pub fn buffs(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, p: &BarPlayer, ui: &BarsUi, alpha: &mut [f32; 44], handler_text: &dyn Fn(i32) -> Option<String>, l: &BarLabels) -> Result<BuffsOut, UiError> {
+    let mut out = BuffsOut { hover_slot: -1, mouse_interface: false, remove_request: None };
+    let mut num: i32 = -1;
+    let num2 = 11;
+    let mut num3 = 0;
+    for i in 0..44usize {
+        if p.buff_type[i] > 0 {
+            let mut x = 32 + num3 * 38;
+            let mut num4 = 76;
+            let mut num5 = num3;
+            while num5 >= num2 {
+                num5 -= num2;
+                x = 32 + num5 * 38;
+                num4 += 50;
+            }
+            num = draw_buff_icon(batch, assets, fonts, p, ui, alpha, handler_text, l, num, i, x, num4, &mut out)?;
+            num3 += 1;
+        } else {
+            alpha[i] = 0.4;
+        }
+    }
+    out.hover_slot = num;
+    Ok(out)
+}
