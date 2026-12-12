@@ -3154,3 +3154,68 @@ Verbatim lines (commands as the brief gives them):
 - The user decides: decision I (the toggle's input bit), `controlTorch` and `channel` (snapshot or client), `blockMouse` and `IgnoreMouseInterface` (client). Until decision I is answered, `clicked` is recorded and not applied.
 - Layer 31's driver is the 8e1 driver (no live in-world driver exists yet).
 - 8d1b1 is not started here.
+
+## 8d1a3 status (2026-12-12): the per-player input channel (decision 29) DONE; the hotbar lock toggle DONE in the player module; snapshot v45 DONE; the hover gate producer DONE; no live driver yet
+
+Start: HEAD `0ab29c5`. Decision 29 and its rows first (`1c08b9d`). No window, on-screen or play test (`tools/run-playtest.sh` not run). No hash is a gate. `host/` and `server/` not hand-edited (built from `csharp/common` by `tools/build-server.sh` and `tools/build-host.sh`). The smart cursor is NOT switched: `SVC_SMART_CURSOR` (201011) stays the active fill. 8d1b1 NOT started. Snapshot v45 is the one bump the user approved with decision 29.
+
+### Part table
+
+| part | verdict | what | check |
+|---|---|---|---|
+| (0) decision 29, plan 63 row, VALIDATION_RULES rows (4) | DONE (`1c08b9d`) | the channel, bit 14, the client-kept values, v45, the smart cursor not switched | docs only |
+| (1) the channel and the toggle in the player module | DONE (`17c30d9`) | `PlayerWorldInput.local` (see ABI below) carries the local player's `controls`, `requests`, `light_bits` (the words `SimInput.Capture` records) and four command records; `u1_body_a` phase 56 yields `PLAYER_CMD_SOUND` 22 (`PlaySound(22, -1, -1, 1, 1, 0)`) and phase 59 flips `record.hb_locked` once; applied only to `who_am_i == local.player` and not while controlled by a film (as the `ReadInput` CALL). The bit and a command record in the same tick flip once. `hbLocked` write-back: generated `PlayerRecord.g.cs` `Apply` (line 2424, `p.hbLocked = r.hbLocked != 0`), run after every command (`PlayerBridge.cs` 920). | unit tests (new): `the_hotbar_lock_click_plays_sound_22_and_flips_hb_locked_once`, `a_tick_without_the_lock_bit_does_nothing`, `the_toggle_command_record_flips_once_and_bit_plus_record_still_flip_once`, `another_players_channel_and_an_unused_command_slot_do_not_toggle`, `the_channel_layout_is_80_bytes_and_the_world_input_grows_by_64`; `terraria_rs --lib` 1558 passed |
+| (2) the client's click -> requests bit 14 | DONE as the helper (`0b4a279`); the call from a live driver is NOT possible yet | `trs_client::lights::hotbar_lock_request_bits(clicked)` returns `REQ_HOTBAR_LOCK_TOGGLE` (bit 14, `sim/input.rs`) for the tick of a click on the lock icon (`LockOut::clicked`). No loop calls it: the lock icon's driver is 8d1b1 / 8e1 (none exists) | `the_hotbar_lock_click_becomes_request_bit_14_for_its_tick` passes |
+| (3) snapshot v45: `PlayerSnap.channel` | DONE (`a1e50ee`) | `channel: u8` at the end of `PlayerSnap` (vanilla `Player.channel`, the hover gate's input); `SNAP_VERSION` 45; C# `SimHost.SnapVersion` 45, `NativePlayerSnap.Channel`, `PlayerSnapOf`; the per-tick compare `CheckV45Player` in `SimSnapshotSweep.cs`; the v44 round-trip fixture sets `channel: 1` and asserts it | oracle `version=45`, sweep `mismatches 0` (below); Rust `sim::` tests 44 passed |
+| (4) the hover-gate producer | DONE (`19da4ad`); the live caller is NOT built | `trs_client::item_inputs::hover_gate(p, control_torch, block_mouse, ignore_mouse_interface)` takes `channel` from the snapshot (v45) and the three client values; `apply_hotbar_gate` writes all four into `HotbarInput`; `apply_lock_gate` writes `ignore_mouse_interface` into `LockIcon`. The hotbar layer's draws are unchanged (no draw code touched, no new probe state) | `the_hover_gate_reads_the_channel_and_keeps_the_client_values` passes; `hotbar layer: 28 states, 5403 calls compared, 0 failing` |
+
+### The ABI change (exact)
+
+- **Player input (`PlayerWorldInput`, Rust `player.rs`, C# `NativePlayerWorldInput` in `PlayerBridge.cs`):** `reserved: [i32; 4]` (16 bytes, never read) is replaced by `local: PlayerLocalInput`. The struct goes from 156 to 220 bytes (`size_of::<PlayerWorldInput>() == 156 - 16 + 80`, test in `u1_body_a`).
+- **`PlayerLocalInput` (80 bytes, `repr(C, packed)`):** `player` i32 (offset 0, the owner's `whoAmI`); `controls` u32 (4); `requests` u32 (8); `light_bits` u8 (12); `command_count` u8 (13); `reserved` [u8; 2] (14); `commands` [`PlayerLocalCommand`; 4] (16).
+- **`PlayerLocalCommand` (16 bytes):** `kind` u16, `reserved` u16, `ints` [i32; 3].
+- **Constants:** `PLAYER_LOCAL_COMMAND_SLOTS` 4; `PLAYER_LOCAL_CMD_NONE` 0; `PLAYER_LOCAL_CMD_TOGGLE_HB_LOCK` 1 (the only kind implemented; unknown kinds ignored); `REQ_HOTBAR_LOCK_TOGGLE` = 1 << 14 (`sim/input.rs`).
+- **Snapshot:** `SNAP_VERSION` 44 to 45. `PlayerSnap` 2031 to 2032 bytes (`channel` u8 at the end). The `[SIM] layout` line reads `player=2032/2032 ... version=45`.
+- **FFI:** no signature change (`trs_player_update_start` and `resume` carry `input`, which holds the channel; the `ReadInput` refresh of `state->Input` carries it too). `trs_player_layout` keeps its nine outputs; its input size is now 220.
+- **Size of the channel in the C# bridge:** `NativePlayerLocalInput` (`PlayerBridge.cs`, 80 bytes, `Commands` a 64-byte fixed buffer the host leaves zero); filled in `BuildInput` from `SimInput.LocalWords`, the words the last local `Capture` built (`SimInput.cs`). The oracle and the headless hosts give zeros except what `Capture` gives (no command records, no click bit: vanilla keeps no click state).
+
+### Checks that are NOT done, and why (named)
+
+- No live run toggles `hbLocked`: the C# hosts never set `requests` bit 14 (vanilla has no click state in `Capture`), and the native client has no driver that sends clicks to the sim (8d1b1 / 8e1). The toggle is tested by the unit tests above only.
+- `controlTorch` is supplied by the caller to the hover gate (named gap, step 9: no keybinding or input-action layer; `trs_platform` has raw scancodes only).
+- `blockMouse` and `IgnoreMouseInterface` are client values (decision 24 pattern), passed by the caller.
+- The smart cursor is not switched; the channel only gives the module the bits (plan 70, 8c1 part 14).
+
+### Gates (final tree: HEAD `19da4ad` plus this section; logs in `reports/tmp-8d1a3-*` and the run logs named)
+
+Verbatim lines:
+- `cargo test --release -q --no-fail-fast --workspace` (`TRS_REQUIRE_GPU=1`, the 7g1b shader and tile asm, `TRS_LANG_PROBE`, `TRS_LANG_DATA`), exit 0, 48 `test result` lines summed: `passed=2157 failed=0` (log `reports/tmp-8d1a3-cargo-test.log`; was 2150 at 8d1a2).
+- `hotbar layer: 28 states, 5403 calls compared, 0 failing` (`cargo test -p trs_ui --test hotbar_layer -- --nocapture`); `slots_hotbar1`: `test result: ok. 1 passed`.
+- `cargo build --release -p terraria_rs`: `Finished \`release\` profile [optimized] target(s) in 0.02s` (the final tree).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`. `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- Oracle (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8d1a3/sweep-final 600`, log `reports/run-server-714300.log`, `[run-config]` line present): `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=293/293 world=114/114 trailRow=13/13 trailPoint=13/13 player=2032/2032 item=268/268 items=190/190 version=45`; `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, item tables 718, item rows 136420 (non-empty 0), hotbar counts shown 0, mismatches 0`.
+- Player census (`PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8d1a3/census 7000`, log `reports/run-server-707180.log`): `[PLAYER] update: native=715317 managed=0 failures=0 ready=1`; `[CAN-HIT] CanHitLine calls=156950 mismatches=0`.
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh 8d1a3-npc`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh 8d1a3-proj`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Player drawset (`reports/tmp-8d1a3/drawset-{7e8s4a,7g3j5a}.out`): `states=1388 pass=1388 fail=0` and `states=1652 pass=1652 fail=0`; head `1388/1388` and `1652/1652`.
+- BG draw (`reports/tmp-7c/bin/bg-draw-check.sh p21`): `draw PASS 360 / 360 in scope`; port (`bg_sweep_check ... --port reports/tmp-8d1a3/bg-port-p21.json`): `surface draw PASS 600 / 600 in scope; skipped 0 states: {}`.
+- Flag-off `world_snapshot` (`2145,274 960x540 1 12:00`, `reports/tmp-8d1a3/ws-p3.png`): `cmp` EQUAL with `reports/tmp-7c/ws/base.png`.
+- 8a regression (`tools/ui-inworld-run.sh 8d1a3 <state>` vs `reports/tmp-8/ui-<state>-r2`): hud (81 lines), chat (92), npcchat (88), inventory (240), chest (240), crafting (240): `rec.jsonl` and `rec.jsonl.batch` EQUAL in all six.
+- Known and unchanged: the oracle's `[RUST] shadow` and `[RUST] liquid` lines show `2122 mismatches` (C# live); the same count is in the 8d1a2 baseline log `reports/run-server-688925.log`, so they are not from this change.
+- Not run: `tools/run-playtest.sh` (never, per the rules).
+
+### Commits (local, not pushed)
+
+- `1c08b9d` decision 29, the plan 63 row, the VALIDATION_RULES rows.
+- `17c30d9` part 1: the channel, the toggle (`sim/input.rs`, `player.rs`, `player/u1_body_a.rs`, `PlayerBridge.cs`, `SimInput.cs`).
+- `0b4a279` part 2: the client helper (`trs_client/src/lights.rs`).
+- `a1e50ee` part 3: snapshot v45 (`sim/snapshot.rs`, `SimHost.cs`, `SimSnapshotSweep.cs`).
+- `19da4ad` part 4: the hover gate producer (`trs_client/src/item_inputs.rs`).
+- This section: one docs commit after `19da4ad`.
+
+### Handoff (to the user; 8d1b1 NOT started; smart cursor NOT switched)
+
+- The channel and the toggle are in place. The lock click reaches the sim only when a native driver sends the click bit (8d1b1 / 8e1 driver); until then no live run toggles the lock.
+- The command records are defined (four slots, kind 1 implemented). 8d2 adds kinds here, not new bits.
+- Named gaps (decided by the user later): `controlTorch` (step 9, caller-supplied now); `blockMouse` and `IgnoreMouseInterface` (client, caller-supplied now).
+- The smart cursor switch stays paused (plan 70, 8c1 part 14): the channel gives the module its bits; the switch is a separate decision.
