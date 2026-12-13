@@ -112,9 +112,6 @@ pub enum SlotDrawError {
     /// A new-and-shiny item outside the override: `Options.HighlightNewItems` (a client option) decides the background, and the
     /// frame does not carry it (8d1b1 named gap).
     NewAndShiny,
-    /// The carried item in a mount or pet context (16-20, ItemSlot.cs 1274-1398): `Main.projHook` and `Main.vanityPet` are not ported
-    /// (plan 70, 8d1c named gap), so the highlight and the fade cannot be computed.
-    CarriedMountOrPet,
 }
 
 impl From<UiError> for SlotDrawError {
@@ -421,4 +418,45 @@ pub struct InvItem {
     pub item: ItemRecord,
     pub color: [u8; 4],
     pub animated: bool,
+}
+
+/// `DrawInterface_38_MouseCarriedObject` (Main.cs 46114-46131): the carried item drawn at the cursor, as `ItemSlot.Draw(spriteBatch,
+/// ref inv, 21, new Vector2(mouseX, mouseY))` with `Main.inventoryScale = cursorScale`. Context 21 has no background (`flag3`, ItemSlot.cs
+/// 2226-2228), no fade and no highlight (`GetDimSlotForMouseItem` and `ShouldHighlightSlotForMouseItem` have no case for 21), no empty
+/// icon, no coin path unless the item is a coin (`check_hooks`), the icon (`DrawItemIcon`, `itemFade` 1, the environment colour White), and
+/// the stack text (2689-2704, the same as the inventory contexts). The potion and mana overlays are for context 13 and 34 only.
+///
+/// Inputs (each a caller value, not stored by the client): `cursor` (`mouseX`, `mouseY`, the cursor position in the UI scale: a live
+/// driver input, as `mH` in 8d1b2), `cursor_scale` (`Main.cursorScale`, the client's own value, decision 22), `glow` (the value of
+/// `CraftingEffects.GetGlow(item)`) and `flashy` (`Main.FlashyEffectsInterface`). A glow above zero with the flashy effects on draws a
+/// second, shader-tinted icon (ItemSlot.cs 2508-2530): not ported, so it is `SlotDrawError::MouseGlow` and nothing is drawn.
+/// Returns `Ok(false)` when the carried item is air (vanilla's `else` branch of layer 38 is not in this function).
+#[allow(clippy::too_many_arguments)]
+pub fn draw_carried_item(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, item: &InvItem, cursor: [f32; 2], cursor_scale: f32, glow: f32, flashy: bool, input: &TextInput) -> Result<bool, SlotDrawError> {
+    let it = &item.item;
+    if it.type_ <= 0 || it.stack <= 0 {
+        return Ok(false);
+    }
+    let d = SlotDraw { item: *it, color: item.color, context: 21, slot: 0, position: cursor, light: [0, 0, 0, 0], scale: cursor_scale, count: -1, animated: item.animated };
+    // The layer sets DoGlowingMouseItemDraw itself; its glow is the separate check below, so the frame's flag is off here.
+    let mut f2 = *f;
+    f2.do_glowing_mouse_item_draw = false;
+    check_hooks(&f2, &d)?;
+    if glow > 0.0 && flashy {
+        return Err(SlotDrawError::MouseGlow);
+    }
+    let s = cursor_scale;
+    let value = assets.get("Images/Inventory_Back");
+    // `vector = value.Size() * inventoryScale` (the icon centre); no background is drawn for context 21.
+    let vector = [value.size[0] as f32 * s, value.size[1] as f32 * s];
+    let center = [cursor[0] + vector[0] / 2.0, cursor[1] + vector[1] / 2.0];
+    draw_item_icon(batch, assets, &f2, &d, center, s, WHITE, 1.0)?;
+    if it.stack > 1 {
+        let ls = fonts.font(FontId::ItemStack).line_spacing as f32;
+        let v4 = [10.0f32, 26.0 + ls];
+        let pos = [cursor[0] + v4[0] * s, cursor[1] + v4[1] * s];
+        let stack = { it.stack };
+        stack_text(batch, fonts, &stack.to_string(), pos, WHITE, [0.0, ls], [s, s], s, input)?;
+    }
+    Ok(true)
 }

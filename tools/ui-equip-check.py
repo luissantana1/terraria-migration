@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("uic_inv", os.path.join(HERE, "ui-inventory-check.py"))
 uic_inv = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(uic_inv)
-uic_inv.MARKS = ("DrawEquipArmour", "DrawEquipMisc")
+uic_inv.MARKS = ("DrawEquipArmour", "DrawEquipMisc", "DrawInterface_38_MouseCarriedObject")
 
 
 def main():

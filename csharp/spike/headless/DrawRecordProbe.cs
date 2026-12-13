@@ -4929,6 +4929,15 @@ internal sealed class DrawProbeGame : Main
 			if (state == "eqcarryacc") mouseItem.SetDefaults(ItemID.CobaltShield);
 			if (state == "eqcarrydye") mouseItem.SetDefaults(ItemID.RedDye);
 			if (state == "eqcarryvanity") mouseItem.SetDefaults(ItemID.FamiliarShirt);
+			// Plan 70 (8d1c part 1, B2): the cursor is at (300, 200) and Main.CursorColor (the frame's own update, Main.cs 53581) has run
+			// once, so cursorScale is vanilla's value after one frame (layer 38 draws the carried item at the cursor with it).
+			// eqcarrymount: item 1914 (a mount, mountType 0, not a cart: context 17); eqcarrypet: ZephyrFish (a vanity pet, buff 191: context 19).
+			if (state == "eqcarrymount") mouseItem.SetDefaults(1914);
+			if (state == "eqcarrypet") mouseItem.SetDefaults(ItemID.ZephyrFish);
+			// The layers read the mouse through SetZoom_UI, from the values CacheZoomableValues copies out of Main.mouseX (as ProbeBarsFixture does).
+			mouseX = 300; mouseY = 200;
+			Terraria.GameInput.PlayerInput.CacheZoomableValues();
+			Main.CursorColor();
 		}
 		// Plan 70 (8d1c, decision 32): the super cart icon of EquipPage 2. eqcartu: unlocked and enabled (texture Extra 255); eqcartd: unlocked and disabled (Extra 256).
 		if (state == "eqcartu" || state == "eqcartd") { p.unlockedSuperCart = true; p.enabledSuperCart = state == "eqcartu"; }
@@ -4977,6 +4986,7 @@ internal sealed class DrawProbeGame : Main
 		int hideMiscBits = 0, hideVisibleBits = 0;
 		for (int k = 0; k < 5; k++) if (p.hideMisc[k]) hideMiscBits |= 1 << k;
 		for (int k = 0; k < 10; k++) if (p.hideVisibleAccessory[k]) hideVisibleBits |= 1 << k;
+		Console.WriteLine("[eq-cursor] mouseX=" + mouseX + " mouseY=" + mouseY + " cursorScale=" + cursorScale.ToString("R", CultureInfo.InvariantCulture) + " cursorAlpha=" + cursorAlpha.ToString("R", CultureInfo.InvariantCulture));
 		Console.WriteLine("[eq-client] state=" + uiState + " currentLoadout=" + p.CurrentLoadoutIndex + " screenWidth=" + screenWidth + " screenHeight=" + screenHeight
 			+ " mH=" + mapPush + " inventoryScale=0.85 inventoryBack=" + inventoryBack.R + "," + inventoryBack.G + "," + inventoryBack.B + "," + inventoryBack.A
 			+ " mouseItemAir=" + (mouseItem.IsAir ? 1 : 0) + " mouseTextColor=" + mouseTextColor + " essScale=" + essScale + " gFade=" + gFade
@@ -5461,7 +5471,7 @@ internal sealed class DrawProbeGame : Main
 					break;
 				case "invgrid": case "invammo": case "invtrash": case "invtrashfull":
 					ProbeInvFixture(uiState); break;
-				case "eqloadout0": case "eqloadout1": case "eqloadout2": case "eqhide": case "eqflash": case "eqmisc": case "eqmischide": case "eqcartu": case "eqcartd": case "eqcarryarmor": case "eqcarryacc": case "eqcarrydye": case "eqcarryvanity":
+				case "eqloadout0": case "eqloadout1": case "eqloadout2": case "eqhide": case "eqflash": case "eqmisc": case "eqmischide": case "eqcartu": case "eqcartd": case "eqcarryarmor": case "eqcarryacc": case "eqcarrydye": case "eqcarryvanity": case "eqcarrymount": case "eqcarrypet":
 					ProbeEquipFixture(uiState); break;
 				case "hotbar1": case "hotbar2": case "hotbar3": case "hotbarover": case "hotbarlock": case "hotbarlockoff": case "hotbarlockhover": case "hotbarscale":
 				case "hotbarsel0": case "hotbarsel1": case "hotbarsel2": case "hotbarsel3": case "hotbarsel4": case "hotbarsel5": case "hotbarsel6": case "hotbarsel7": case "hotbarsel8": case "hotbarsel9":

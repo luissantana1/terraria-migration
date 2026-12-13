@@ -446,8 +446,9 @@ fn color_f(r: f32, g: f32, b: f32, a: f32) -> [u8; 4] {
 /// The hide icon of a slot (`spriteBatch.Draw(tick, point, White * 0.7f)`, Main.cs 42117-42119 and 42314-42319).
 /// `ItemSlot.GetDimSlotForMouseItem` and `ShouldHighlightSlotForMouseItem` (ItemSlot.cs 1274-1398) for the equipment contexts 8-12 and
 /// 33, with the carried item `f.carried`: returns the fade (1, or 0.5 when the slot would dim) and whether the slot is highlighted.
-/// Contexts 16-20 need `Main.projHook` and `Main.vanityPet` (not ported) for an item with a mount, a buff or a shoot; such a carried
-/// item is `CarriedMountOrPet`, and any other item dims every slot of 16-20 without a highlight.
+/// Contexts 16-20 (`ShouldHighlightSlotForMouseItem` 1274-1398 and `GetDimSlotForMouseItem`): the tests read `Main.projHook` (a
+/// projectile with `aiStyle` 7), `Main.vanityPet`, `Main.lightPet` and `MountID.Sets.Cart`, which are static content tables (the
+/// port's `native_lookups` and `content_sets`, no client value).
 pub fn carried_effect(f: &EquipFrame, t: &EquipTables, context: i32, slot: usize) -> Result<(f32, bool), SlotDrawError> {
     let Some(c) = f.carried else {
         return Ok((1.0, false));
@@ -467,17 +468,31 @@ pub fn carried_effect(f: &EquipFrame, t: &EquipTables, context: i32, slot: usize
             (!usable || it.dye == 0, usable && it.dye > 0)
         }
         33 => (it.dye == 0, it.dye > 0),
-        16..=20 => {
-            // Every test of 16-20 needs a mount, a buff or a hook projectile to be true; an item with none of them fails each
-            // highlight and fails each fade test (so 0.5), without the tables. An item with any of them needs the tables.
-            if it.mount_type != -1 || it.buff_type > 0 || it.shoot != 0 {
-                return Err(SlotDrawError::CarriedMountOrPet);
-            }
-            (true, false)
-        }
+        16..=20 => carried_mount_or_pet(it, context),
         _ => (false, false),
     };
     Ok((if dim { 0.5 } else { 1.0 }, highlight))
+}
+
+/// The highlight and the fade of a carried item in contexts 16-20 (ItemSlot.cs 1274-1398): the highlight test, and the fade is its
+/// negation (each `GetDimSlotForMouseItem` case is the complement of its `ShouldHighlightSlotForMouseItem` case).
+fn carried_mount_or_pet(it: &ItemRecord, context: i32) -> (bool, bool) {
+    use terraria_rs::content_sets::mount::CART;
+    use terraria_rs::item::native_lookups::{light_pet, proj_hook, vanity_pet};
+    let cart = |m: i32| CART.get(m) != 0;
+    let hl = match context {
+        // 16: mountType == -1 && Main.projHook[shoot]
+        16 => it.mount_type == -1 && proj_hook(it.shoot),
+        // 17: mountType != -1 && !Cart
+        17 => it.mount_type != -1 && !cart(it.mount_type),
+        // 18: mountType != -1 && Cart
+        18 => it.mount_type != -1 && cart(it.mount_type),
+        // 19: buffType > 0 && vanityPet && !lightPet
+        19 => it.buff_type > 0 && vanity_pet(it.buff_type) && !light_pet(it.buff_type),
+        // 20: buffType > 0 && lightPet
+        _ => it.buff_type > 0 && light_pet(it.buff_type),
+    };
+    (!hl, hl)
 }
 
 fn draw_tick(batch: &mut UiBatch, assets: &Assets, hidden: bool, at: [f32; 2]) -> Result<(), SlotDrawError> {

@@ -8,7 +8,9 @@
 //! for the same call, in order (glyph lines are not compared, the stack text and the rest are).
 //! The fixture is checked for the named gaps (`trs_ui::equip`): the map push 0. The super cart (v47, decision 32) is in the
 //! fixture: states `eqcartu` (unlocked, enabled) and `eqcartd` (unlocked, disabled). The carried item (8d1c part B1): states
-//! `eqcarryarmor`, `eqcarryacc`, `eqcarrydye`, `eqcarryvanity` (both pages in one run).
+//! `eqcarryarmor`, `eqcarryacc`, `eqcarrydye`, `eqcarryvanity`, `eqcarrymount` (context 17), `eqcarrypet` (context 19), both pages in one
+//! run. The carried states also check the layer 38 section (`DrawInterface_38_MouseCarriedObject`, the carried item at the cursor, 8d1c
+//! part 1): the cursor and `cursorScale` are the `[eq-cursor]` line.
 
 mod common;
 
@@ -20,7 +22,7 @@ use trs_render::ui::{Affine2, UiBatch};
 use trs_render::{Blend, SpriteSampler};
 use trs_ui::draw::Assets;
 use trs_ui::equip::{equip_page0, equip_page2, EquipFrame, EquipLayout, EquipTables, LoadoutRows};
-use trs_ui::slot::{InvItem, SlotFrame};
+use trs_ui::slot::{draw_carried_item, InvItem, SlotFrame};
 use trs_ui::textdraw::TextInput;
 
 use common::{draw_lines, load_text_fonts};
@@ -125,6 +127,11 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
         assets.add(f[0], f[1].parse().unwrap(), f[2].parse().unwrap());
     }
     assets.add("Images/UI/Glyphs_0", 700, 84);
+    // The carried item's icon centre reads the size of Images/Inventory_Back (layer 38 draws no background, so the record does not
+    // name it: 52 by 52, as the record's background draws of the same texture).
+    if !assets_text.lines().any(|l| l.starts_with("Images/Inventory_Back ")) {
+        assets.add("Images/Inventory_Back", 52, 52);
+    }
     let Some(fonts) = load_text_fonts(&mut assets, tag) else {
         return Ok(0);
     };
@@ -136,6 +143,7 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
     let mut loadout_armor: [Vec<InvItem>; 3] = Default::default();
     let mut loadout_dye: [Vec<InvItem>; 3] = Default::default();
     let mut draw: Option<HashMap<String, String>> = None;
+    let mut cursor: Option<HashMap<String, String>> = None;
     let mut carried: Option<InvItem> = None;
     for line in fixture.lines() {
         if let Some(rest) = line.strip_prefix("[eq-carried] ") {
@@ -161,11 +169,21 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
             } else if let Some(rest) = rest.strip_prefix("dye ") {
                 loadout_dye[l].push(item_of(rest));
             }
+        } else if let Some(rest) = line.strip_prefix("[eq-cursor] ") {
+            cursor = Some(fields(rest));
         } else if let Some(rest) = line.strip_prefix("[eq-client] ") {
             draw = Some(fields(rest));
         }
     }
     let d = draw.ok_or("no [eq-client] line")?;
+    // The cursor (8d1c part 1): the layer 38 draw's position and `Main.cursorScale` (a client value, decision 22).
+    // The states without a carried item (eqloadout*, eqhide, eqflash, eqmisc, eqmischide, eqcartu, eqcartd) were recorded before the
+    // cursor line existed; they have no layer 38 section, so the cursor is not read for them.
+    let (cursor_at, cursor_scale): ([f32; 2], f32) = match cursor {
+        Some(c) => ([num(&c, "mouseX"), num(&c, "mouseY")], num(&c, "cursorScale")),
+        None if carried.is_none() => ([0.0, 0.0], 0.0),
+        None => return Err("a carried item without the [eq-cursor] line".into()),
+    };
     // The carried item is in the fixture as `[eq-carried]` exactly when `mouseItemAir` is 0 (decision F).
     if (num::<i32>(&d, "mouseItemAir") == 0) != carried.is_some() {
         return Err("the carried item line and mouseItemAir disagree".into());
@@ -216,9 +234,9 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
     let layout = EquipLayout::new(num(&d, "screenWidth"));
     let text = TextInput::default();
 
-    // The carried-item states' batches are recorded with the sampler `null` in the vanilla lines (not the Point or Linear
-    // names of the other states; the cause is not found). The compared draws are the same; the port's batch sampler is
-    // Linear (the SpriteBatch default), so the vanilla `null` token is read as Linear here.
+    // The layer 38 batch (the carried item at the cursor) is recorded with the sampler `null`: vanilla's own call
+    // `SpriteBatch.Begin(Immediate, null, ...)` (Main.cs 46127), not a recorder gap. A null sampler is XNA's LinearClamp, so the
+    // token is read as Linear/Clamp here (8d1c named gap 4, closed in 8d1c part 1).
     let canon = if canon.contains(" null ") { canon.replace(" null ", " Linear/Clamp ") } else { canon };
     let secs = sections(&canon);
     let mut compared = 0usize;
@@ -229,6 +247,12 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
         match label.as_str() {
             "DrawEquipArmour" => equip_page0(&mut batch, &assets, &fonts, &frame, &tables, layout, &text).map_err(|e| format!("{label}: {e:?}"))?,
             "DrawEquipMisc" => equip_page2(&mut batch, &assets, &fonts, &frame, &tables, layout, &text).map_err(|e| format!("{label}: {e:?}"))?,
+            "DrawInterface_38_MouseCarriedObject" => {
+                // Glow 0 (no crafting glow in the fixture; CraftingEffects is not ported) and flashy as the record's client line.
+                let carried_item = frame.carried.as_ref().ok_or("layer 38 section without a carried item")?;
+                draw_carried_item(&mut batch, &assets, &fonts, &frame.slot, carried_item, cursor_at, cursor_scale, 0.0, frame.flashy, &text)
+                    .map_err(|e| format!("{label}: {e:?}"))?;
+            }
             other => return Err(format!("unknown section {other}")),
         }
         batch.end().unwrap();

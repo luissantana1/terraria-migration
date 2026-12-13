@@ -8,6 +8,7 @@ Images/Inventory_Back22 52 52
 Images/Inventory_Back3 52 52
 Images/Item_1007 16 24
 Images/Item_2420 34 34
+Images/Item_269 30 28
 Images/Item_372 24 20
 Images/Item_49 28 20
 Images/Item_54 34 28
