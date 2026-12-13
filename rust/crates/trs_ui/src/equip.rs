@@ -13,8 +13,8 @@
 //! Named gaps (each checked by the probe fixture, `tests/equip_page.rs`):
 //! - the carried item (`Main.mouseItem`) is taken as air (8d1c): no `GetDimSlotForMouseItem` fade, no highlight, no hide-icon hover;
 //! - `Options.HighlightNewItems` (a client option): a new-and-shiny item outside the override is `SlotDrawError::NewAndShiny`;
-//! - the super cart icon of EquipPage 2 (`unlockedSuperCart` / `enabledSuperCart`): these are not in the snapshot (decision needed);
-//!   the page draws no super cart icon, so a player with the cart unlocked differs from vanilla until they are sent;
+//! - the super cart icon of EquipPage 2 (v47, decision 32): drawn from `unlockedSuperCart` / `enabledSuperCart`; its hover texture
+//!   (the cursor over the icon, Main.cs 42170) is not taken until the cursor input (8d1c);
 //! - not part of this part (other page parts, named in plan 70): `DrawLoadoutButtons`, `DrawDefenseCounter`, the achievement advisor,
 //!   `DrawPageIcons`, the buff icons of EquipPage 2, the hover and click handling (8d2, 8e1), the gamepad path.
 
@@ -70,6 +70,9 @@ pub struct EquipFrame {
     /// `hideVisibleAccessory[0..9]` and `hideMisc[0..4]` (v46).
     pub hide_visible_accessory: [bool; 10],
     pub hide_misc: [bool; 5],
+    /// `unlockedSuperCart` and `enabledSuperCart` (v47, decision 32): the super cart icon of EquipPage 2.
+    pub unlocked_super_cart: bool,
+    pub enabled_super_cart: bool,
     /// The client's visual-effects time and its record of the last loadout change (decision 30).
     pub time_for_visual_effects: f64,
     pub loadout_change_time: f64,
@@ -412,6 +415,14 @@ fn draw_tick(batch: &mut UiBatch, assets: &Assets, hidden: bool, at: [f32; 2]) -
     Ok(())
 }
 
+/// The super cart icon (Main.cs 42170-42180): `Images/Extra_255` when enabled, `Images/Extra_256` when disabled, drawn at full alpha.
+fn draw_super_cart(batch: &mut UiBatch, assets: &Assets, enabled: bool, at: [f32; 2]) -> Result<(), SlotDrawError> {
+    let name = if enabled { "Images/Extra_255" } else { "Images/Extra_256" };
+    let tex = assets.get(name);
+    batch.draw(tex.id, tex.size, None, Dst::Pos(at), WHITE, 0.0, [0.0, 0.0], [1.0, 1.0], 0, 0.0)?;
+    Ok(())
+}
+
 /// EquipPage 0 (Main.cs 42257-42411): the armour loop (slots 0-9, contexts 8 and 10, with the accessory hide icons of slots 3-9),
 /// the accessory and vanity loop (slots 10-19, contexts 9 and 11), the dye loop (slots 0-9, context 12). Each slot's background
 /// colour is `Main.inventoryBack` when its slot is unlocked, else (80, 80, 80, 80). The loadout buttons, the defense counter and
@@ -489,7 +500,9 @@ pub fn equip_page0(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &
 }
 
 /// EquipPage 2 (Main.cs 42059-42177): the misc equips (contexts 19, 20, 18, 17, 16 for slots 0-4, with the hide icons of slots 0 and 1)
-/// and the misc dyes (context 33, no hide icon). The buff icons and the super cart icon are not drawn here (named in the module comment).
+/// and the misc dyes (context 33, no hide icon), and the super cart icon (Main.cs 42118-42180, context 18, when the cart is unlocked:
+/// `Extra` 255 when enabled, 256 when disabled, at full alpha, at the tick's position). The buff icons are not drawn here (named in
+/// the module comment). The cart's hover texture (256 under the cursor) waits for the cursor input (8d1c).
 pub fn equip_page2(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &EquipFrame, t: &EquipTables, lay: EquipLayout, input: &TextInput) -> Result<(), SlotDrawError> {
     let num20 = 174 + lay.map_push;
     let num23 = lay.screen_width - 92;
@@ -508,6 +521,9 @@ pub fn equip_page2(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &
             draw_equip_slot(batch, assets, fonts, f, t, context, m, [x as f32, y as f32], lay.scale, input)?;
             if num25 != -1 {
                 draw_tick(batch, assets, f.hide_misc[num25 as usize], [(x + 34) as f32, (y - 2) as f32])?;
+            }
+            if context == 18 && f.unlocked_super_cart {
+                draw_super_cart(batch, assets, f.enabled_super_cart, [(x + 34) as f32, (y - 2) as f32])?;
             }
         }
     }

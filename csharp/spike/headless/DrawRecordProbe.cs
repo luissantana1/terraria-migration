@@ -4920,6 +4920,8 @@ internal sealed class DrawProbeGame : Main
 		p.CurrentLoadoutIndex = state == "eqloadout1" || state == "eqflash" ? 1 : (state == "eqloadout2" ? 2 : 0);
 		if (state == "eqhide") { p.hideVisibleAccessory[3] = true; p.hideVisibleAccessory[5] = true; }
 		if (state == "eqmischide") { p.hideMisc[0] = true; p.hideMisc[4] = true; }
+		// Plan 70 (8d1c, decision 32): the super cart icon of EquipPage 2. eqcartu: unlocked and enabled (texture Extra 255); eqcartd: unlocked and disabled (Extra 256).
+		if (state == "eqcartu" || state == "eqcartd") { p.unlockedSuperCart = true; p.enabledSuperCart = state == "eqcartu"; }
 		// The window size is 0 in this run (no window): the fixture fixes the screen at 1920x1080, and the map is off (vanilla
 		// DrawInterface_16_MapOrMinimap sets mH to 0 when the map is not drawn, and to 0 at 1080 high when the map style is not 1).
 		timeForVisualEffects = state == "eqflash" ? 100.0 : 1000.0;
@@ -4947,7 +4949,7 @@ internal sealed class DrawProbeGame : Main
 	private void ProbeEquipExtras(string uiState)
 	{
 		if (!uiState.StartsWith("eq")) return;
-		bool page2 = uiState == "eqmisc" || uiState == "eqmischide";
+		bool page2 = uiState == "eqmisc" || uiState == "eqmischide" || uiState == "eqcartu" || uiState == "eqcartd";
 		Player p = player[0];
 		// SetZoom_UI resets the screen size (0 in this run, no window): the fixture sets it after the zoom, at 1920x1080, and mH at 0 (the map is
 		// not drawn here; vanilla sets mH to 0 when the map is off).
@@ -5034,6 +5036,9 @@ internal sealed class DrawProbeGame : Main
 		{
 			// DrawInventory's EquipPage 2 (Main.cs 42059-42177), the misc loops: no per-slot inventoryBack; the buff icons are not drawn.
 			Terraria.PortDiag.DrawRecorder.Layer("DrawEquipMisc");
+			// The names of the super cart textures (vanilla TextureAssets.Extra 255 and 256), for the recorder.
+			DrawRecorder.Name(TextureAssets.Extra[255].Value, "Images/Extra_255");
+			DrawRecorder.Name(TextureAssets.Extra[256].Value, "Images/Extra_256");
 			int num23 = screenWidth - 92;
 			int num24 = num20;
 			Microsoft.Xna.Framework.Rectangle r = new Microsoft.Xna.Framework.Rectangle(0, 0, (int)((float)TextureAssets.InventoryBack.Value.Width * inventoryScale), (int)((float)TextureAssets.InventoryBack.Value.Height * inventoryScale));
@@ -5064,7 +5069,14 @@ internal sealed class DrawProbeGame : Main
 						if (p.hideMisc[num25]) value2 = TextureAssets.InventoryTickOff.Value;
 						Terraria.PortDiag.DrawRecorder.Draw(spriteBatch, value2, new Microsoft.Xna.Framework.Vector2(r2.X, r2.Y), Microsoft.Xna.Framework.Color.White * 0.7f, caller: "DrawEquipTick");
 					}
-					if (flag2) { /* the super cart icon: named gap (unlockedSuperCart is not in the snapshot) */ }
+					// Main.cs 42118-42180: the super cart icon (context 18 only): after ItemSlot.Draw, when the mouse item is air. The
+					// texture is Extra 255 when enabled, Extra 256 when disabled; drawn at the tick's position at full alpha. The cursor is at
+					// (0,0) in this fixture, so the hover texture (256) is not taken.
+					if (flag2 && mouseItem.IsAir)
+					{
+						Microsoft.Xna.Framework.Graphics.Texture2D cart = p.enabledSuperCart ? TextureAssets.Extra[255].Value : TextureAssets.Extra[256].Value;
+						Terraria.PortDiag.DrawRecorder.Draw(spriteBatch, cart, new Microsoft.Xna.Framework.Vector2(r2.X, r2.Y), Microsoft.Xna.Framework.Color.White, caller: "DrawEquipSuperCart");
+					}
 				}
 			}
 		}
@@ -5436,7 +5448,7 @@ internal sealed class DrawProbeGame : Main
 					break;
 				case "invgrid": case "invammo": case "invtrash": case "invtrashfull":
 					ProbeInvFixture(uiState); break;
-				case "eqloadout0": case "eqloadout1": case "eqloadout2": case "eqhide": case "eqflash": case "eqmisc": case "eqmischide":
+				case "eqloadout0": case "eqloadout1": case "eqloadout2": case "eqhide": case "eqflash": case "eqmisc": case "eqmischide": case "eqcartu": case "eqcartd":
 					ProbeEquipFixture(uiState); break;
 				case "hotbar1": case "hotbar2": case "hotbar3": case "hotbarover": case "hotbarlock": case "hotbarlockoff": case "hotbarlockhover": case "hotbarscale":
 				case "hotbarsel0": case "hotbarsel1": case "hotbarsel2": case "hotbarsel3": case "hotbarsel4": case "hotbarsel5": case "hotbarsel6": case "hotbarsel7": case "hotbarsel8": case "hotbarsel9":

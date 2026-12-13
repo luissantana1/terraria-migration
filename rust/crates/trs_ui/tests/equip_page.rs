@@ -6,7 +6,8 @@
 //! folders `reports/tmp-8d1b2/ui-<state>-<letter>`, letters a and b cmp-equal on the draw records). The fixture's `[eq-...]` lines are
 //! the inputs; the canon's `F <section>` blocks are the vanilla draws of each section. Each draw line of the port equals vanilla's line
 //! for the same call, in order (glyph lines are not compared, the stack text and the rest are).
-//! The fixture is checked for the named gaps (`trs_ui::equip`): no carried item, no super cart, the map push 0.
+//! The fixture is checked for the named gaps (`trs_ui::equip`): no carried item, the map push 0. The super cart (v47, decision 32)
+//! is in the fixture: states `eqcartu` (unlocked, enabled) and `eqcartd` (unlocked, disabled); the other states have it locked.
 
 mod common;
 
@@ -153,12 +154,9 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
         }
     }
     let d = draw.ok_or("no [eq-client] line")?;
-    // The named gaps (trs_ui::equip): no carried item, no super cart, the map push 0, the screen as the fixture sets it.
+    // The named gaps (trs_ui::equip): no carried item, the map push 0, the screen as the fixture sets it.
     if num::<i32>(&d, "mouseItemAir") != 1 {
         return Err("a carried item is in the fixture (8d1c): not ported".into());
-    }
-    if num::<i32>(&d, "unlockedSuperCart") != 0 {
-        return Err("the super cart is unlocked: the page's icon is a named gap".into());
     }
     if num::<i32>(&d, "mH") != 0 {
         return Err("the map push is not 0: the map layer (8f) is not ported".into());
@@ -199,6 +197,8 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
         time_for_visual_effects: num(&d, "timeForVisualEffects"),
         loadout_change_time: num(&d, "lastLoadoutChange"),
         flashy: num::<i32>(&d, "flashy") != 0,
+        unlocked_super_cart: num::<i32>(&d, "unlockedSuperCart") != 0,
+        enabled_super_cart: num::<i32>(&d, "enabledSuperCart") != 0,
     };
     let layout = EquipLayout::new(num(&d, "screenWidth"));
     let text = TextInput::default();
