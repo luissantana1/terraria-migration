@@ -629,7 +629,11 @@ pub const ITEM_OWNER_NONE: u8 = 255;
 
 /// Version 44: the item table's row count: `inventory[0..58]` (59), `armor[0..19]` (20), `dye[0..9]` (10), `miscEquips[0..4]`
 /// (5), `miscDyes[0..4]` (5), `trashItem` (1), then the three loadouts' `Armor` (20) and `Dye` (10) in order (90).
-pub const ITEM_TABLE_ROWS: usize = 190;
+/// Version 48 (plan 70 8d2a, decision 33): one more row last, the carried item (`Main.mouseItem`): 191 rows.
+pub const ITEM_TABLE_ROWS: usize = 191;
+
+/// Version 48: the `list` of the carried item's row (`Main.mouseItem`, slot 0), the last row of the item table.
+pub const ITEM_LIST_CARRIED: u8 = 12;
 
 /// Version 44: the `list` of an [`ItemRow`] for the loadouts' armour and dye: loadout `k` (0-2) has armour at
 /// `ITEM_LIST_LOADOUT_BASE + 2k` and dye at `ITEM_LIST_LOADOUT_BASE + 2k + 1`.
@@ -724,9 +728,9 @@ pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2; 36: the light list [`LightRow`] after the player table, one row per `Lighting.AddLight` call of the tick, plan 69 7g6 s3, approved by the user 2026-12-11; 37: `held_item_scale` in [`PlayerSnap`], plan 69 L2 item 4, approved by the user 2026-12-11; 38: `dont_take_damage_from_hostiles` in [`EntitySnap`] (NPC rows) and the four pillar shield strengths in [`WorldSnap`], plan 69 L4 parts 2 and 4, approved by the user 2026-12-11; 39: `minion_attack_target_npc` in [`PlayerSnap`] and the smart cursor outputs in [`WorldSnap`] (`smart_cursor_*`, `locked_direction_*`), plan 70 8c1 part 3, approved by the user 2026-12-11; 40: the NPC health bar and name fields of [`EntitySnap`] (`show_life`, `name_over`, `net_offset`, `real_life`, `shimmer_transparency`, `homeless`, `show_indicator`, `given_name_len`, `given_name`) and the player `team`, `name_len` and `name` of [`PlayerSnap`], plan 70 8c1 part 4, approved by the user 2026-12-11; 41: the resource bar inputs of [`PlayerSnap`] (`stat_life_max`, `ghost`, `buff_type` and `buff_time` for the 44 slots, `breath`, `breath_max`, `lava_time`, `lava_max`, `lava_wet`, `honey_wet`, `mount_buff`) and [`WorldSnap::vampire_seed`], plan 70 8c2a, approved by the user 2026-12-12; 42: the hotbar, info and builder accessory inputs of [`PlayerSnap`] (`selected_item`, `hb_locked`, `hide_info`, `builder_acc_status`, the `acc_*` flags, `spectating`, `can_death_spectate`, `sign`, `chest`) and [`WorldSnap::world_surface`] and `rock_layer`, plan 70 8c2b part 2, approved by the user 2026-12-12); 43: the weather and cloud values, the lastCreatureHit kill count, the fishing conditions, the ore finder, the wire and builder toggles, extraAccessory and the NPC rarity, damage and flags of [`EntitySnap`], the master-mode event bit [`SNAP_EVENT_MASTER_MODE`], plan 70 8c2c, decision 26, approved by the user 2026-12-12; 44: the item table [`ItemRow`] after the light table (the owner's [`ITEM_TABLE_ROWS`] rows), the hotbar, potion, loadout and hide scalars and the 1098 and 1123 owned counts of [`PlayerSnap`], plan 70 8d1 part 0, decision 27, approved by the user 2026-12-12; 45: `channel` at the end of [`PlayerSnap`] (plan 70 8d1a3, decision 29, approved by the user 2026-12-12); 46: `hide_misc` at the end of [`PlayerSnap`] (plan 70 8d1b2, decision 31, approved by the user 2026-12-13); 47: `super_cart` at the end of [`PlayerSnap`] (plan 70 8d1c, decision 32, approved by the user 2026-12-13). The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2; 36: the light list [`LightRow`] after the player table, one row per `Lighting.AddLight` call of the tick, plan 69 7g6 s3, approved by the user 2026-12-11; 37: `held_item_scale` in [`PlayerSnap`], plan 69 L2 item 4, approved by the user 2026-12-11; 38: `dont_take_damage_from_hostiles` in [`EntitySnap`] (NPC rows) and the four pillar shield strengths in [`WorldSnap`], plan 69 L4 parts 2 and 4, approved by the user 2026-12-11; 39: `minion_attack_target_npc` in [`PlayerSnap`] and the smart cursor outputs in [`WorldSnap`] (`smart_cursor_*`, `locked_direction_*`), plan 70 8c1 part 3, approved by the user 2026-12-11; 40: the NPC health bar and name fields of [`EntitySnap`] (`show_life`, `name_over`, `net_offset`, `real_life`, `shimmer_transparency`, `homeless`, `show_indicator`, `given_name_len`, `given_name`) and the player `team`, `name_len` and `name` of [`PlayerSnap`], plan 70 8c1 part 4, approved by the user 2026-12-11; 41: the resource bar inputs of [`PlayerSnap`] (`stat_life_max`, `ghost`, `buff_type` and `buff_time` for the 44 slots, `breath`, `breath_max`, `lava_time`, `lava_max`, `lava_wet`, `honey_wet`, `mount_buff`) and [`WorldSnap::vampire_seed`], plan 70 8c2a, approved by the user 2026-12-12; 42: the hotbar, info and builder accessory inputs of [`PlayerSnap`] (`selected_item`, `hb_locked`, `hide_info`, `builder_acc_status`, the `acc_*` flags, `spectating`, `can_death_spectate`, `sign`, `chest`) and [`WorldSnap::world_surface`] and `rock_layer`, plan 70 8c2b part 2, approved by the user 2026-12-12); 43: the weather and cloud values, the lastCreatureHit kill count, the fishing conditions, the ore finder, the wire and builder toggles, extraAccessory and the NPC rarity, damage and flags of [`EntitySnap`], the master-mode event bit [`SNAP_EVENT_MASTER_MODE`], plan 70 8c2c, decision 26, approved by the user 2026-12-12; 44: the item table [`ItemRow`] after the light table (the owner's [`ITEM_TABLE_ROWS`] rows), the hotbar, potion, loadout and hide scalars and the 1098 and 1123 owned counts of [`PlayerSnap`], plan 70 8d1 part 0, decision 27, approved by the user 2026-12-12; 45: `channel` at the end of [`PlayerSnap`] (plan 70 8d1a3, decision 29, approved by the user 2026-12-12); 46: `hide_misc` at the end of [`PlayerSnap`] (plan 70 8d1b2, decision 31, approved by the user 2026-12-13); 47: `super_cart` at the end of [`PlayerSnap`] (plan 70 8d1c, decision 32, approved by the user 2026-12-13); 48: the carried item row (`Main.mouseItem`, list [`ITEM_LIST_CARRIED`], slot 0) last in the item table, plan 70 8d2a, decision 33, approved by the user 2026-12-13. The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 47;
+pub const SNAP_VERSION: u32 = 48;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -1179,7 +1183,7 @@ mod v43_tests {
 
     #[test]
     fn version_43_groups_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 47);
+        assert_eq!(SNAP_VERSION, 48);
         assert_eq!(SNAP_EVENT_MASTER_MODE, 1 << 37);
         // One non-zero value in each new group: the weather and storm, the ore scan, the NPC rarity, damage and flags, and the
         // player's kill count, fishing, wire and builder bools and extraAccessory.
@@ -1248,14 +1252,14 @@ mod v44_tests {
 
     #[test]
     fn version_44_item_table_and_player_scalars_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 47);
+        assert_eq!(SNAP_VERSION, 48);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(PLAYER_SNAP_OWNED_TYPES, [722, 970, 1098, 1123]);
-        assert_eq!(ITEM_TABLE_ROWS, 190);
+        assert_eq!(ITEM_TABLE_ROWS, 191);
         // One non-zero row in each list: inventory 0, armour 1, dye 2, misc equips 3, misc dyes 4, trash 5, loadout 0's armour 6,
         // loadout 1's dye 9 and loadout 2's dye 11. The record's type and stack, a colour, and the extension slot is zero.
         let mut table = vec![ItemRow::default(); ITEM_TABLE_ROWS];
-        let marks: [(u8, u8, i32, i32, [u8; 4]); 9] = [
+        let marks: [(u8, u8, i32, i32, [u8; 4]); 10] = [
             (0, 58, 3, 1, [1, 2, 3, 4]),
             (1, 19, 4, 1, [5, 6, 7, 8]),
             (2, 9, 5, 1, [9, 10, 11, 12]),
@@ -1265,11 +1269,13 @@ mod v44_tests {
             (6, 3, 9, 1, [0, 0, 0, 0]),
             (9, 1, 10, 3, [0, 0, 0, 0]),
             (11, 9, 11, 1, [255, 0, 0, 255]),
+            (12, 0, 12, 2, [16, 32, 64, 128]),
         ];
         for (list, slot, type_, stack, color) in marks {
             // The row index of the (list, slot) pair: lists 0-5 are the first 100 rows; the loadout lists follow in order.
             let index = match list {
                 0..=5 => [0usize, 59, 79, 89, 94, 99][list as usize] + slot as usize,
+                12 => ITEM_TABLE_ROWS - 1,
                 _ => 100 + ((list as usize - 6) / 2) * 30 + if list % 2 == 0 { slot as usize } else { 20 + slot as usize },
             };
             table[index] = ItemRow { list, slot, rec: ItemRecord { type_, stack, ..ItemRecord::new_item() }, color };
@@ -1312,6 +1318,10 @@ mod v44_tests {
         assert_eq!(snap.players, vec![player]);
         assert_eq!({ snap.items[58].rec.type_ }, 3);
         assert_eq!({ snap.items[189].rec.type_ }, 11);
+        // Version 48 (decision 33): the carried item row is the last row, list 12.
+        assert_eq!(({ snap.items[190].list }, { snap.items[190].rec.type_ }), (ITEM_LIST_CARRIED, 12));
+        // Version 48 (decision 33): the carried item row is the last row, list 12.
+        assert_eq!(({ snap.items[190].list }, { snap.items[190].rec.type_ }), (ITEM_LIST_CARRIED, 12));
         assert_eq!({ snap.players[0].hotbar_count[1] }, -1);
         // Version 45 (decision 29): the channel survives the round trip.
         assert_eq!({ snap.players[0].channel }, 1);

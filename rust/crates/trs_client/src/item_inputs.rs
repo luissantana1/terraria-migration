@@ -1,17 +1,17 @@
 //! The item slots, the hotbar and the inventory panel's inputs, produced from the v44 item table (plan 70, 8d1 part 0, decision 27).
 //! The layers (8d1a1 onward) take these as data; this module is the producer and holds no layer code.
 //!
-//! What comes from the snapshot: the owner's item table ([`ItemRow`], 190 rows in the fixed layout of [`ITEM_TABLE_ROWS`]: inventory
-//! 0-58, armour 0-19, dye 0-9, misc equips 0-4, misc dyes 0-4, trash, then the loadouts' armour and dye), and the player scalars of
+//! What comes from the snapshot: the owner's item table ([`ItemRow`], 191 rows in the fixed layout of [`ITEM_TABLE_ROWS`]: inventory
+//! 0-58, armour 0-19, dye 0-9, misc equips 0-4, misc dyes 0-4, trash, then the loadouts' armour and dye, then the carried item
+//! (`Main.mouseItem`, version 48)), and the player scalars of
 //! [`PlayerSnap`] (`selected_item`, the hotbar, the potion delays, the loadout index, the hide toggles, the owned counts, the owner's
 //! hotbar counts). Other players' tables are not sent, so the table is only the owner's (`ITEM_OWNER_NONE` when no player is active).
 //!
 //! What the client keeps and this module does not produce (decision 27): `essScale` (the hotbar's scale animation is the client's),
-//! `inventoryChestStack` (client-side until 8d2), the carried item (`Main.mouseItem`, copied from its row at pick: see
-//! [`carried_from`]), and the blocked-slot pulse and the hotbar lock input (not in v44: still open).
+//! `inventoryChestStack` (client-side until 8d2), and the blocked-slot pulse and the hotbar lock input (not in v44: still open).
 
 use terraria_rs::item_record::ItemRecord;
-use terraria_rs::sim::snapshot::{PlayerSnap, ItemRow, ITEM_LIST_LOADOUT_BASE, ITEM_OWNER_NONE, ITEM_TABLE_ROWS};
+use terraria_rs::sim::snapshot::{PlayerSnap, ItemRow, ITEM_LIST_CARRIED, ITEM_LIST_LOADOUT_BASE, ITEM_OWNER_NONE, ITEM_TABLE_ROWS};
 
 /// The number of hotbar slots (`Main.InventorySlots` in the hotbar: slots 0-9).
 pub const HOTBAR_SLOTS: usize = 10;
@@ -90,10 +90,12 @@ pub struct ItemTableInputs {
     pub misc_equips: Vec<SlotInput>,
     pub misc_dyes: Vec<SlotInput>,
     pub trash: SlotInput,
+    /// The carried item (`Main.mouseItem`, version 48): the sim owns it, so it is read from its row.
+    pub carried: SlotInput,
     pub loadouts: [LoadoutInputs; 3],
 }
 
-/// The (list, slot) of each of the 190 rows, in the order the host packs them (Decision 27).
+/// The (list, slot) of each of the 191 rows, in the order the host packs them (Decisions 27 and 33).
 fn layout() -> Vec<(u8, u8)> {
     let mut v = Vec::with_capacity(ITEM_TABLE_ROWS);
     v.extend((0..59).map(|k| (0u8, k as u8)));
@@ -107,6 +109,7 @@ fn layout() -> Vec<(u8, u8)> {
         v.extend((0..20).map(|k| (armor, k as u8)));
         v.extend((0..10).map(|k| (armor + 1, k as u8)));
     }
+    v.push((ITEM_LIST_CARRIED, 0u8));
     v
 }
 
@@ -125,6 +128,7 @@ pub fn item_table(rows: &[ItemRow], owner: u8) -> Result<ItemTableInputs, String
         misc_equips: Vec::with_capacity(5),
         misc_dyes: Vec::with_capacity(5),
         trash: SlotInput { list: 5, slot: 0, item: ItemRecord::default(), color: [0; 4] },
+        carried: SlotInput { list: ITEM_LIST_CARRIED, slot: 0, item: ItemRecord::default(), color: [0; 4] },
         loadouts: [
             LoadoutInputs { armor: Vec::with_capacity(20), dye: Vec::with_capacity(10) },
             LoadoutInputs { armor: Vec::with_capacity(20), dye: Vec::with_capacity(10) },
@@ -145,6 +149,7 @@ pub fn item_table(rows: &[ItemRow], owner: u8) -> Result<ItemTableInputs, String
             3 => t.misc_equips.push(input),
             4 => t.misc_dyes.push(input),
             5 => t.trash = input,
+            12 => t.carried = input,
             6..=11 => {
                 let l = ((list - ITEM_LIST_LOADOUT_BASE) / 2) as usize;
                 if (list - ITEM_LIST_LOADOUT_BASE) % 2 == 0 {
@@ -168,6 +173,7 @@ pub fn slot_of(t: &ItemTableInputs, list: u8, slot: u8) -> Option<&SlotInput> {
         3 => t.misc_equips.get(slot as usize),
         4 => t.misc_dyes.get(slot as usize),
         5 => (slot == 0).then_some(&t.trash),
+        12 => (slot == 0).then_some(&t.carried),
         6..=11 => {
             let l = ((list - ITEM_LIST_LOADOUT_BASE) / 2) as usize;
             if (list - ITEM_LIST_LOADOUT_BASE) % 2 == 0 {
@@ -181,8 +187,8 @@ pub fn slot_of(t: &ItemTableInputs, list: u8, slot: u8) -> Option<&SlotInput> {
     found.filter(|s| s.list == list && s.slot == slot)
 }
 
-/// The carried item (`Main.mouseItem`) as the client copies it from its row when it picks (decision F): a copy of the row's
-/// record and colour, or `None` when the row does not exist.
+/// The row at (list, slot), a copy of its record and colour, or `None` when the row does not exist. The carried item is
+/// `carried_from(t, ITEM_LIST_CARRIED, 0)` (version 48: the sim owns `Main.mouseItem`; decision 33 reverses decision F).
 pub fn carried_from(t: &ItemTableInputs, list: u8, slot: u8) -> Option<SlotInput> {
     slot_of(t, list, slot).copied()
 }
@@ -334,6 +340,88 @@ impl LoadoutClock {
     /// `_lastTimeForVisualEffectsThatLoadoutWasChanged`.
     pub fn last_change(&self) -> f64 {
         self.last_change
+    }
+}
+
+/// The client-kept stack-split clocks (plan 70, 8d2a, decision 36: approved as client-kept, not in the snapshot). Vanilla keeps
+/// them in `Main` (`stackSplit`, `stackDelay`, `stackCounter`, `timesTriedToFastStack`, `superFastStack`, `quickCraftStackSplit`).
+/// The draw-time part is `Main.DoDraw` 63129-63174, the update-time part is `Main.DoUpdate` 63842-63848, and the cooldown is
+/// `ItemSlot.RefreshStackSplitCooldown` 1752-1762. Each click the sim receives is one command (decision 36); the split gate
+/// is vanilla's `Main.stackSplit > 1` (ItemSlot.cs 1678, 1996).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StackSplitClocks {
+    pub stack_split: i32,
+    pub stack_delay: i32,
+    pub stack_counter: i32,
+    pub times_tried_to_fast_stack: i32,
+    pub super_fast_stack: i32,
+    pub quick_craft_stack_split: bool,
+}
+
+impl Default for StackSplitClocks {
+    /// Vanilla's start values: `stackSplit` 0, `stackDelay` 7 (Main.cs 1778), the counters 0.
+    fn default() -> Self {
+        StackSplitClocks { stack_split: 0, stack_delay: 7, stack_counter: 0, times_tried_to_fast_stack: 0, super_fast_stack: 0, quick_craft_stack_split: false }
+    }
+}
+
+impl StackSplitClocks {
+    /// `Main.DoDraw`'s part (Main.cs 63129-63174): the repeat clock of a held split.
+    pub fn draw_step(&mut self) {
+        if self.stack_split == 0 {
+            self.times_tried_to_fast_stack = 0;
+            self.stack_counter = 0;
+            self.stack_delay = 7;
+            self.super_fast_stack = 0;
+            return;
+        }
+        self.stack_counter += 1;
+        let period = match self.stack_delay {
+            7 => 30,
+            6 => 25,
+            5 => 20,
+            4 => 15,
+            3 => 10,
+            _ => 5,
+        };
+        if self.stack_counter >= period {
+            self.stack_delay -= 1;
+            if self.stack_delay < 2 {
+                self.stack_delay = 2;
+                self.super_fast_stack += 1;
+            }
+            if self.times_tried_to_fast_stack < 10 {
+                self.super_fast_stack = 0;
+            }
+            self.times_tried_to_fast_stack += 1;
+            self.stack_counter = 0;
+        }
+    }
+
+    /// `Main.DoUpdate`'s part (Main.cs 63842-63848): the split ends when no mouse button and no grapple is held (unless a quick
+    /// craft split holds it), then the cooldown counts down to 0. `mouse_left`, `mouse_right` and `grapple` are this tick's
+    /// `PlayerInput.Triggers.Current` readings.
+    pub fn update_step(&mut self, mouse_left: bool, mouse_right: bool, grapple: bool) {
+        if !mouse_right && !mouse_left && (!self.quick_craft_stack_split || !grapple) {
+            self.stack_split = 0;
+        }
+        if self.stack_split > 0 {
+            self.stack_split -= 1;
+        }
+        if self.stack_split == 0 {
+            self.quick_craft_stack_split = false;
+        }
+    }
+
+    /// `ItemSlot.RefreshStackSplitCooldown` (ItemSlot.cs 1752-1762): 30 when no split runs, else `stackDelay`.
+    pub fn refresh_cooldown(&mut self) {
+        self.stack_split = if self.stack_split == 0 { 30 } else { self.stack_delay };
+    }
+
+    /// The split gate of vanilla's pick code (`Main.stackSplit > 1` returns, ItemSlot.cs 1678, 1996): open when the cooldown is 1
+    /// or less.
+    pub fn split_gate_open(&self) -> bool {
+        self.stack_split <= 1
     }
 }
 
@@ -517,7 +605,9 @@ mod tests {
         assert_eq!((carried.list, carried.slot, carried.item.type_), (0, 3, 39));
         assert_eq!(carried_from(&t, 0, 59), None, "no inventory slot 59");
         assert_eq!(carried_from(&t, 5, 1), None, "the trash has one slot");
-        assert_eq!(carried_from(&t, 12, 0), None, "no such list");
+        assert_eq!(carried_from(&t, 12, 0).map(|s| s.list), Some(12), "the carried row is list 12 (version 48)");
+        assert_eq!(carried_from(&t, 12, 1), None, "the carried item has one slot");
+        assert_eq!(carried_from(&t, 13, 0), None, "no such list");
     }
 
     #[test]
@@ -539,5 +629,53 @@ mod tests {
         };
         apply_hotbar_gate(&mut h, hover_gate(&p, true, true, false));
         assert_eq!((h.control_torch, h.channel, h.block_mouse, h.ignore_mouse_interface), (true, true, true, false));
+    }
+
+    #[test]
+    fn the_stack_split_clocks_follow_vanilla_steps() {
+        let mut c = StackSplitClocks::default();
+        assert_eq!((c.stack_split, c.stack_delay), (0, 7));
+        // The cooldown starts at 30 (no split ran) and then holds `stackDelay`.
+        c.refresh_cooldown();
+        assert_eq!(c.stack_split, 30);
+        c.refresh_cooldown();
+        assert_eq!(c.stack_split, 7, "a split is running: the cooldown is stackDelay");
+        assert!(!c.split_gate_open());
+        // The repeat accelerates: the delay drops every 30 draws at 7, then 25 at 6, and so on, down to 2.
+        c.stack_split = 9999;
+        for _ in 0..30 {
+            c.draw_step();
+        }
+        assert_eq!((c.stack_delay, c.stack_counter, c.times_tried_to_fast_stack), (6, 0, 1));
+        for _ in 0..25 + 20 + 15 + 10 + 5 + 5 + 5 {
+            c.draw_step();
+        }
+        assert_eq!(c.stack_delay, 2 + 0, "the delay reaches its floor of 2");
+        assert_eq!(c.super_fast_stack, 0, "fast stacking counts only after the tenth try");
+        for _ in 0..5 * 40 {
+            c.draw_step();
+        }
+        assert!(c.super_fast_stack > 0 && c.stack_delay == 2);
+        // With no split the draw step resets the repeat.
+        c.stack_split = 0;
+        c.draw_step();
+        assert_eq!((c.stack_delay, c.super_fast_stack, c.times_tried_to_fast_stack, c.stack_counter), (7, 0, 0, 0));
+        // The update ends a split at once when no button is held (vanilla sets 0 first), and counts down while one is.
+        c.stack_split = 3;
+        c.update_step(false, false, false);
+        assert_eq!(c.stack_split, 0);
+        c.stack_split = 3;
+        c.update_step(true, false, false);
+        assert_eq!(c.stack_split, 2);
+        c.update_step(true, false, false);
+        assert_eq!(c.stack_split, 1, "a held button keeps the split running");
+        assert!(c.split_gate_open());
+        // A quick craft split holds through a grapple; without one, the split ends and the quick craft flag clears.
+        c.stack_split = 5;
+        c.quick_craft_stack_split = true;
+        c.update_step(false, false, true);
+        assert_eq!((c.stack_split, c.quick_craft_stack_split), (4, true), "the grapple keeps a quick craft split");
+        c.update_step(false, false, false);
+        assert_eq!((c.stack_split, c.quick_craft_stack_split), (0, false));
     }
 }

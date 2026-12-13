@@ -406,7 +406,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 47;
+	internal const uint SnapVersion = 48;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -607,8 +607,10 @@ internal static unsafe class SimHost
 	}
 
 	// Version 44 (decision 27): the item table's shape. Rows 0-58 inventory, 59-78 armor, 79-88 dye, 89-93 miscEquips, 94-98 miscDyes,
-	// 99 trashItem, then the loadouts 0-2 as Armour (20) and Dye (10): lists 6 + 2k and 7 + 2k.
-	internal const int ItemTableRows = 190;
+	// 99 trashItem, then the loadouts 0-2 as Armour (20) and Dye (10): lists 6 + 2k and 7 + 2k, then (version 48, decision 33)
+	// the carried item Main.mouseItem as list 12, slot 0 (row 190).
+	internal const int ItemTableRows = 191;
+	internal const byte ItemListCarried = 12;
 	internal const byte ItemOwnerNone = 255;
 	internal const byte ItemListLoadoutBase = 6;
 	private static readonly NativeItemRow[] _itemRows = new NativeItemRow[ItemTableRows];
@@ -643,6 +645,7 @@ internal static unsafe class SimHost
 			for (int k = 0; k < 20; k++) PutItemRow(dst, at++, ItemListLoadoutBase + 2 * l, k, p.Loadouts[l].Armor[k]);
 			for (int k = 0; k < 10; k++) PutItemRow(dst, at++, ItemListLoadoutBase + 2 * l + 1, k, p.Loadouts[l].Dye[k]);
 		}
+		PutItemRow(dst, at++, ItemListCarried, 0, Main.mouseItem);
 		if (at != ItemTableRows) throw new InvalidOperationException("item table has " + at + " rows, not " + ItemTableRows);
 	}
 
