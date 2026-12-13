@@ -4899,6 +4899,20 @@ internal sealed class DrawProbeGame : Main
 		Player p = player[0];
 		p.spectating = -1;
 		p.extraAccessory = false;
+		// Plan 70 (8d1c part 2): the hover states. The cursor is on the icon's tick (the rectangle at (x + 34, y - 2) of misc slot 0, 1 or 2
+		// at x 1828, y 174 + 47 m); the inventory layer (27) is drawn, so vanilla's DrawInventory sets hoverItemName and mouseInterface.
+		// eqhover-tick: the pet toggle shown; eqhover-tickhid: hidden; eqhover-cart: the super cart enabled; eqhover-cartd: disabled;
+		// eqhover-none: the cursor on the empty corner (no hover).
+		if (state.StartsWith("eqhover-"))
+		{
+			playerInventory = true;
+			Main.EquipPage = 2;
+			mouseX = state == "eqhover-tick" || state == "eqhover-tickhid" ? 1866 : (state == "eqhover-none" ? 5 : 1866);
+			mouseY = state == "eqhover-tick" || state == "eqhover-tickhid" ? 176 : (state == "eqhover-none" ? 5 : 270);
+			if (state == "eqhover-tickhid") p.hideMisc[0] = true;
+			if (state == "eqhover-cart" || state == "eqhover-cartd") { p.unlockedSuperCart = true; p.enabledSuperCart = state == "eqhover-cart"; }
+			Terraria.GameInput.PlayerInput.CacheZoomableValues();
+		}
 		p.armor[1].SetDefaults(ItemID.IronChainmail);
 		p.armor[2].SetDefaults(ItemID.IronGreaves);
 		p.armor[3].SetDefaults(ItemID.HermesBoots);
@@ -4969,7 +4983,46 @@ internal sealed class DrawProbeGame : Main
 	private void ProbeEquipExtras(string uiState)
 	{
 		if (!uiState.StartsWith("eq")) return;
-		bool page2 = uiState == "eqmisc" || uiState == "eqmischide" || uiState == "eqcartu" || uiState == "eqcartd";
+		// Plan 70 (8d1c part 2): the hover after the layers: vanilla's hoverItemName (its Lang key, or "none") and mouseInterface.
+		if (uiState.StartsWith("eqhover-"))
+		{
+			// The replica of the icons' hover (Main.cs 42105-42180, the misc page): the layer 27 draw aborts in this probe (the crafting
+			// `Recipe.CollectItems` reads the chests and throws, the known 8a inventory state), so vanilla's hover lines are copied here
+			// (as the draws are), with the same rectangles: misc slots 0 and 1 (the pet and light toggles), slot 2 (the super cart).
+			{
+				Microsoft.Xna.Framework.Point mp = new Microsoft.Xna.Framework.Point(mouseX, mouseY);
+				// The fixture's screen (1920 by 1080) and map push (mH 0), as the equipment draws below set them.
+				int num20h = 174 + 0;
+				int num23h = 1920 - 92;
+				for (int m = 0; m < 3; m++)
+				{
+					int num25 = m < 2 ? m : -1;
+					bool flag2 = m == 2 && player[0].unlockedSuperCart;
+					Microsoft.Xna.Framework.Graphics.Texture2D tick = TextureAssets.InventoryTickOn.Value;
+					Microsoft.Xna.Framework.Rectangle r2 = new Microsoft.Xna.Framework.Rectangle(num23h + 34, num20h + m * 47 - 2, tick.Width, tick.Height);
+					if (num25 != -1 && mouseItem.IsAir && r2.Contains(mp) && !Terraria.GameInput.PlayerInput.IgnoreMouseInterface)
+					{
+						player[0].mouseInterface = true;
+						int num26 = !player[0].hideMisc[num25] ? 1 : 2;
+						Main.hoverItemName = Lang.inter[58 + num26].Value;
+					}
+					else if (flag2 && mouseItem.IsAir && r2.Contains(mp) && !Terraria.GameInput.PlayerInput.IgnoreMouseInterface)
+					{
+						player[0].mouseInterface = true;
+						int num26 = !player[0].enabledSuperCart ? 1 : 2;
+						Main.hoverItemName = Terraria.Localization.Language.GetTextValue(num26 == 1 ? "GameUI.SuperCartDisabled" : "GameUI.SuperCartEnabled");
+					}
+				}
+			}
+			string hn = Main.hoverItemName ?? "";
+			string key = "none";
+			if (hn.Length > 0 && hn == Lang.inter[59].Value) key = "inter:59";
+			else if (hn.Length > 0 && hn == Lang.inter[60].Value) key = "inter:60";
+			else if (hn.Length > 0 && hn == Terraria.Localization.Language.GetTextValue("GameUI.SuperCartDisabled")) key = "gameui:GameUI.SuperCartDisabled";
+			else if (hn.Length > 0 && hn == Terraria.Localization.Language.GetTextValue("GameUI.SuperCartEnabled")) key = "gameui:GameUI.SuperCartEnabled";
+			Console.WriteLine("[eq-hover] name=" + key + " mouseInterface=" + (player[0].mouseInterface ? 1 : 0) + " raw=" + hn.Replace(' ', '_'));
+		}
+		bool page2 = uiState == "eqmisc" || uiState == "eqmischide" || uiState == "eqcartu" || uiState == "eqcartd" || uiState.StartsWith("eqhover-");
 		// Plan 70 (8d1c part B1): the carried-item states draw both equipment pages in one run (armour page, then misc page).
 		bool carry = uiState.StartsWith("eqcarry");
 		Player p = player[0];
@@ -5472,6 +5525,7 @@ internal sealed class DrawProbeGame : Main
 				case "invgrid": case "invammo": case "invtrash": case "invtrashfull":
 					ProbeInvFixture(uiState); break;
 				case "eqloadout0": case "eqloadout1": case "eqloadout2": case "eqhide": case "eqflash": case "eqmisc": case "eqmischide": case "eqcartu": case "eqcartd": case "eqcarryarmor": case "eqcarryacc": case "eqcarrydye": case "eqcarryvanity": case "eqcarrymount": case "eqcarrypet":
+				case "eqhover-tick": case "eqhover-tickhid": case "eqhover-cart": case "eqhover-cartd": case "eqhover-none":
 					ProbeEquipFixture(uiState); break;
 				case "hotbar1": case "hotbar2": case "hotbar3": case "hotbarover": case "hotbarlock": case "hotbarlockoff": case "hotbarlockhover": case "hotbarscale":
 				case "hotbarsel0": case "hotbarsel1": case "hotbarsel2": case "hotbarsel3": case "hotbarsel4": case "hotbarsel5": case "hotbarsel6": case "hotbarsel7": case "hotbarsel8": case "hotbarsel9":

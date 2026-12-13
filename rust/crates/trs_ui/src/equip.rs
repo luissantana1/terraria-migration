@@ -75,6 +75,9 @@ pub struct EquipFrame {
     pub enabled_super_cart: bool,
     /// `Main.mouseItem` (decision F: a copy of its row), `None` when the carried item is air.
     pub carried: Option<InvItem>,
+    /// The cursor in the UI scale (`mouseX`, `mouseY`, a live driver input: 8d1c part 2) and `PlayerInput.IgnoreMouseInterface`.
+    pub cursor: [i32; 2],
+    pub ignore_mouse_interface: bool,
     /// The client's visual-effects time and its record of the last loadout change (decision 30).
     pub time_for_visual_effects: f64,
     pub loadout_change_time: f64,
@@ -441,6 +444,62 @@ pub fn draw_equip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, 
 fn color_f(r: f32, g: f32, b: f32, a: f32) -> [u8; 4] {
     let m = |v: f32| ((v * 255.0) as i32).clamp(0, 255) as u8;
     [m(r), m(g), m(b), m(a)]
+}
+
+/// The hover of EquipPage 2's icons (the hide icons of contexts 19 and 20, the super cart of 18; Main.cs 42059-42177): the hover name
+/// (`hoverItemName`, a Lang or a GameUI text) and `player.mouseInterface`, as the draw sets them when the cursor is over the icon
+/// (its rectangle is the tick's, at (x + 34, y - 2)), with no carried item and no `IgnoreMouseInterface`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EquipHover {
+    pub name: Option<HoverName>,
+    pub mouse_interface: bool,
+}
+
+/// A hover name by its key: `Lang.inter[i]`, or a `Language.GetTextValue` key.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum HoverName {
+    Inter(usize),
+    GameUi(&'static str),
+}
+
+/// The EquipPage 2 icons' hover (Main.cs 42105-42180): the hide icons of misc slots 0 and 1 (`num26` 1 when the toggle is shown,
+/// 2 when hidden: `Lang.inter[58 + num26]`) and the super cart (`GameUI.SuperCartDisabled` for 1, `SuperCartEnabled` for 2). The
+/// clicks that toggle the icons are 8d2: the name is computed from the state before a click. Slot hovers (MouseHover, `Handle`)
+/// are not here (named gap, 8d1c part 2).
+pub fn misc_icon_hover(f: &EquipFrame, assets: &Assets, lay: EquipLayout) -> EquipHover {
+    let mut out = EquipHover::default();
+    if f.carried.is_some() || f.ignore_mouse_interface {
+        return out;
+    }
+    let num20 = 174 + lay.map_push;
+    let num23 = lay.screen_width - 92;
+    let tick = assets.get("Images/Inventory_Tick_On");
+    let inside = |x: i32, y: i32| -> bool {
+        let (cx, cy) = (f.cursor[0], f.cursor[1]);
+        cx >= x && cx < x + tick.size[0] as i32 && cy >= y && cy < y + tick.size[1] as i32
+    };
+    for m in 0..5i32 {
+        let (x, y) = (num23, num20 + m * 47);
+        match m {
+            0 | 1 => {
+                let hide = f.hide_misc[m as usize];
+                if inside(x + 34, y - 2) {
+                    out.mouse_interface = true;
+                    let num26 = if !hide { 1 } else { 2 };
+                    out.name = Some(HoverName::Inter((58 + num26) as usize));
+                }
+            }
+            2 if f.unlocked_super_cart => {
+                if inside(x + 34, y - 2) {
+                    out.mouse_interface = true;
+                    let num26 = if !f.enabled_super_cart { 1 } else { 2 };
+                    out.name = Some(HoverName::GameUi(if num26 == 1 { "GameUI.SuperCartDisabled" } else { "GameUI.SuperCartEnabled" }));
+                }
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
 /// The hide icon of a slot (`spriteBatch.Draw(tick, point, White * 0.7f)`, Main.cs 42117-42119 and 42314-42319).

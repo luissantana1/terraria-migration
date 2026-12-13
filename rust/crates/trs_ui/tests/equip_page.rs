@@ -21,7 +21,7 @@ use terraria_rs::item_record::ItemRecord;
 use trs_render::ui::{Affine2, UiBatch};
 use trs_render::{Blend, SpriteSampler};
 use trs_ui::draw::Assets;
-use trs_ui::equip::{equip_page0, equip_page2, EquipFrame, EquipLayout, EquipTables, LoadoutRows};
+use trs_ui::equip::{equip_page0, equip_page2, misc_icon_hover, EquipFrame, EquipLayout, EquipTables, HoverName, LoadoutRows};
 use trs_ui::slot::{draw_carried_item, InvItem, SlotFrame};
 use trs_ui::textdraw::TextInput;
 
@@ -92,7 +92,10 @@ fn sections(canon: &str) -> Vec<(String, Vec<String>)> {
 
 /// The sampler of a section: the batch's sampler as vanilla's first `B` line names it.
 fn sampler_of(section: &[String]) -> SpriteSampler {
-    let b = section.iter().find(|l| l.starts_with("B ")).expect("a batch line");
+    // A section with no draws (layer 38 with an air carried item) has no batch line: any sampler, nothing is drawn.
+    let Some(b) = section.iter().find(|l| l.starts_with("B ")) else {
+        return SpriteSampler::Linear;
+    };
     match b.split_whitespace().nth(2).expect("sampler") {
         "Point/Clamp" => SpriteSampler::Point,
         "Linear/Clamp" => SpriteSampler::Linear,
@@ -179,11 +182,12 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
     // The cursor (8d1c part 1): the layer 38 draw's position and `Main.cursorScale` (a client value, decision 22).
     // The states without a carried item (eqloadout*, eqhide, eqflash, eqmisc, eqmischide, eqcartu, eqcartd) were recorded before the
     // cursor line existed; they have no layer 38 section, so the cursor is not read for them.
-    let (cursor_at, cursor_scale): ([f32; 2], f32) = match cursor {
-        Some(c) => ([num(&c, "mouseX"), num(&c, "mouseY")], num(&c, "cursorScale")),
+    let (cursor_at, cursor_scale): ([f32; 2], f32) = match &cursor {
+        Some(c) => ([num(c, "mouseX"), num(c, "mouseY")], num(c, "cursorScale")),
         None if carried.is_none() => ([0.0, 0.0], 0.0),
         None => return Err("a carried item without the [eq-cursor] line".into()),
     };
+    let cursor_at_frame: [i32; 2] = [cursor_at[0] as i32, cursor_at[1] as i32];
     // The carried item is in the fixture as `[eq-carried]` exactly when `mouseItemAir` is 0 (decision F).
     if (num::<i32>(&d, "mouseItemAir") == 0) != carried.is_some() {
         return Err("the carried item line and mouseItemAir disagree".into());
@@ -230,9 +234,28 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
         unlocked_super_cart: num::<i32>(&d, "unlockedSuperCart") != 0,
         enabled_super_cart: num::<i32>(&d, "enabledSuperCart") != 0,
         carried,
+        cursor: cursor_at_frame,
+        ignore_mouse_interface: false,
     };
     let layout = EquipLayout::new(num(&d, "screenWidth"));
     let text = TextInput::default();
+    // The hover of the icons (8d1c part 2): vanilla's `hoverItemName` key and `mouseInterface` after the layers (the probe's `[eq-hover]`
+    // line, read only for the states that record it).
+    let hover_want: Option<(String, i32)> = fixture.lines().find_map(|l| l.strip_prefix("[eq-hover] ")).map(|rest| {
+        let m = fields(rest);
+        (m["name"].clone(), num(&m, "mouseInterface"))
+    });
+    let hover_got = misc_icon_hover(&frame, &assets, layout);
+    if let Some((name, mi)) = &hover_want {
+        let key = match hover_got.name {
+            Some(HoverName::Inter(i)) => format!("inter:{i}"),
+            Some(HoverName::GameUi(k)) => format!("gameui:{k}"),
+            None => "none".to_string(),
+        };
+        if key != *name || (hover_got.mouse_interface as i32) != *mi {
+            return Err(format!("hover: vanilla name {name} mouseInterface {mi}, port name {key} mouseInterface {}", hover_got.mouse_interface as i32));
+        }
+    }
 
     // The layer 38 batch (the carried item at the cursor) is recorded with the sampler `null`: vanilla's own call
     // `SpriteBatch.Begin(Immediate, null, ...)` (Main.cs 46127), not a recorder gap. A null sampler is XNA's LinearClamp, so the
@@ -249,9 +272,11 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
             "DrawEquipMisc" => equip_page2(&mut batch, &assets, &fonts, &frame, &tables, layout, &text).map_err(|e| format!("{label}: {e:?}"))?,
             "DrawInterface_38_MouseCarriedObject" => {
                 // Glow 0 (no crafting glow in the fixture; CraftingEffects is not ported) and flashy as the record's client line.
-                let carried_item = frame.carried.as_ref().ok_or("layer 38 section without a carried item")?;
-                draw_carried_item(&mut batch, &assets, &fonts, &frame.slot, carried_item, cursor_at, cursor_scale, 0.0, frame.flashy, &text)
-                    .map_err(|e| format!("{label}: {e:?}"))?;
+                // An air carried item draws nothing (vanilla's `else` branch of layer 38 is not in this section).
+                if let Some(carried_item) = frame.carried.as_ref() {
+                    draw_carried_item(&mut batch, &assets, &fonts, &frame.slot, carried_item, cursor_at, cursor_scale, 0.0, frame.flashy, &text)
+                        .map_err(|e| format!("{label}: {e:?}"))?;
+                }
             }
             other => return Err(format!("unknown section {other}")),
         }

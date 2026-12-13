@@ -1,0 +1,6 @@
+Images/Extra_54 102 238
+Images/Inventory_Back12 52 52
+Images/Inventory_Back3 52 52
+Images/Inventory_Tick_On 16 12
+Images/Item_1007 16 24
+Images/Item_2420 34 34
