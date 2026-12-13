@@ -575,6 +575,22 @@ paused: decision of 8c1 part 14). Nothing here switches the smart cursor path (`
 - **Smart cursor: NOT switched.** The lookup keeps reading the bits it reads today; `SVC_SMART_CURSOR` stays the active path.
   The channel gives the module the bits; the switch is a later decision (plan 70, 8c1 part 14).
 
+### Decisions of 2026-12-13 (8d1b2 answers K1 and K2): decision 30 (client-kept loadout clock) and decision 31 (snapshot v46, `hide_misc`)
+
+- **Decision 30 (K1): the loadout-change clock is client-kept. No snapshot field, no bump.** Vanilla's
+  `ItemSlot._lastTimeForVisualEffectsThatLoadoutWasChanged` (ItemSlot.cs 284, `double`, set by `RecordLoadoutChange`, ItemSlot.cs
+  2800-2802, from the loadout switch, Player.cs 5666) is kept by the native client. The client records its own visual-effects time
+  when it sees `CurrentLoadoutIndex` change in the snapshot (the first snapshot seeds the index and does not record). `GetColorByLoadout`
+  takes that time as a draw input: the caller passes the client's `timeForVisualEffects` and the recorded time, and the flash term is
+  `Remap(now - last, 0, 30, 0.5, 0)` (zero unless `Main.FlashyEffectsInterface`), as vanilla computes it. Timing: the client sees the
+  change one tick after the switch, so the flash starts up to one tick later than vanilla (named gap; the flash lasts 30 ticks).
+  Approved by the user 2026-12-13.
+- **Decision 31 (K2): snapshot v46, ONE bump, approved by the user 2026-12-13 for this one field only.** `PlayerSnap.hide_misc` (u8,
+  vanilla `Player.hideMisc`, a `BitsByte`, bits 0-4 for `miscEquips[0..4]`), added at the end of `PlayerSnap` after `channel`. The C#
+  host packs it (`NativePlayerSnap.HideMisc`, `PlayerSnapOf`), the per-tick sweep compares it (`CheckV46Player`), and the `[SIM] layout`
+  line shows `version=46`. Nothing else is in v46.
+- **K3 (EquipmentLoadout.Hide): stays OPEN, not added.** No draw in 8d1b2 reads it.
+
 ## 8a status (final, 2026-12-10)
 
 Stop 8a, the first stop of plan 70. All four parts have a tool and a check. The HUD is recorded; the inventory, chest and
