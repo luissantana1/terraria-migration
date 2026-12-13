@@ -5226,22 +5226,38 @@ internal sealed class DrawProbeGame : Main
 		foreach (Item fixtureItem in player[0].inventory) if (fixtureItem.type > 0) LoadItem(fixtureItem.type);
 		// The world window (as the other fixtures): empty tiles around the player, so the chest and crafting reads (NearbyChests,
 		// Recipe.CollectItemsFromChests) find air. The player stands in the window (6000, 4500 px).
-		for (int x = 340; x < 460; x++)
-			for (int y = 240; y < 340; y++)
+		// Plan 70 (8d2 part 0): the window covers the chest and bank rectangle of NearbyChests.GetBanksInRangeOf (range 600 px:
+		// tiles 336-414 x, 242-320 y around the player at tile 375, 281). The old window (340-459, 240-339) left x 336-339 null,
+		// and the NRE was `Main.tile[j, k].type` in that loop (the known 8a inventory throw).
+		for (int x = 320; x < 480; x++)
+			for (int y = 220; y < 360; y++)
 				if (tile[x, y] == null) tile[x, y] = new Tile();
 		player[0].position = new Microsoft.Xna.Framework.Vector2(6000f, 4500f);
 		// The recipes: vanilla's Main.Initialize calls Recipe.SetupRecipes (Main.cs 6783). Crafting reads Main.recipe.
 		try
 		{
 			// Vanilla's order (Main.cs 6756-6783): Initialize_Items, the recipe slots, the recipe groups, then SetupRecipes.
+			// Plan 70 (8d2 part 0): the whole chain of Main.Initialize (Main.cs 6620, 6755-6790), in vanilla's order: the content
+			// samples (ItemsByType, which RecipeGroup reads), the tile data 2, the items, the recipe groups, the dyes, the recipes,
+			// then the post-recipe fixes and the sorting white lists. Each step is vanilla's own method, called as it is called there.
+			try { ContentSamples.Initialize(); Console.WriteLine("[ui-record] ContentSamples done items=" + ContentSamples.ItemsByType.Count); }
+			catch (Exception ex0) { Console.WriteLine("[ui-record] ContentSamples stopped: " + ex0.GetType().Name + " " + ex0.Message.Split('\n')[0] + " @" + string.Join(" <- ", (ex0.StackTrace ?? "").Split('\n').Where(l => l.Contains(" at ")).Take(3).Select(l => l.Trim()))); }
+			typeof(Main).GetMethod("Initialize_TileAndNPCData2", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
 			typeof(Main).GetMethod("Initialize_Items", BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance).Invoke(this, null);
+			// vanilla's Main.Initialize (Main.cs 6732, non-dedicated): the map tile lookup that the recipe environment check reads
+			// (Recipe.GetRequiredTileName -> MapHelper.TileToLookup, the 8d2 part 0 throw).
+			try { MapHelper.Initialize(); } catch (Exception exm) { Console.WriteLine("[ui-record] MapHelper stopped: " + exm.GetType().Name + " " + exm.Message.Split('\n')[0]); }
 			for (int j = 0; j < Recipe.maxRecipes; j++) recipe[j] = new Recipe();
 			Recipe.SetupRecipeGroups();
+			try { DyeInitializer.Load(); } catch (Exception exd) { Console.WriteLine("[ui-record] DyeInitializer stopped: " + exd.GetType().Name + " " + exd.Message.Split('\n')[0]); }
 			Recipe.SetupRecipes();
+			ContentSamples.FixItemsAfterRecipesAreAdded();
+			ItemSorting.SetupWhiteLists();
+			ContentSamples.RebuildItemCreativeSortingIDsAfterRecipesAreSetUp();
 			Console.WriteLine("[ui-record] recipes: " + Recipe.numRecipes);
 		}
 		catch (TargetInvocationException tie) { var ie = tie.InnerException ?? tie; Console.WriteLine("[ui-record] SetupRecipes stopped: " + ie.GetType().Name + " " + ie.Message.Split('\n')[0] + " @" + string.Join(" <- ", (ie.StackTrace ?? "").Split('\n').Where(l => l.Contains(" at ")).Take(3).Select(l => l.Trim()))); }
-		catch (Exception ex) { Console.WriteLine("[ui-record] SetupRecipes stopped (outer): " + ex.GetType().Name + " " + ex.Message.Split('\n')[0]); }
+		catch (Exception ex) { Console.WriteLine("[ui-record] SetupRecipes stopped (outer): " + ex.GetType().Name + " " + ex.Message.Split('\n')[0] + " @" + string.Join(" <- ", (ex.StackTrace ?? "").Split('\n').Where(l => l.Contains(" at ")).Take(4).Select(l => l.Trim()))); }
 		// Plan 70 (8b-prep, step b): which of the hotbar's inputs are null (ItemSlot.Draw context 13, slot 0; GUIHotbarDrawInner).
 		Func<string, Func<object>, string> probeNull = (label, get) => { try { object o = get(); return label + "=" + (o == null ? "NULL" : "ok"); } catch (Exception ex) { return label + "=THREW " + ex.GetType().Name; } };
 		var nullCheck = new List<string>
@@ -5283,6 +5299,13 @@ internal sealed class DrawProbeGame : Main
 					chest[0].item[0].stack = 20;
 					chest[0].item[1].SetDefaults(Terraria.ID.ItemID.IronPickaxe);
 					player[0].chest = 0;
+					// Plan 70 (8d2 part 0): vanilla opens a chest on its tile. DrawInventory (Main.cs 42713) reads tile[chestX, chestY]
+					// and closes the chest when the tile is not a container; (0, 0) is outside the window (the 8a chest throw).
+					// The fixture puts a chest tile (TileID.Containers) at the player's window tile and the chest on it.
+					player[0].chestX = 375;
+					player[0].chestY = 281;
+					tile[375, 281].type = Terraria.ID.TileID.Containers;
+					tile[375, 281].active(true);
 					break;
 				case "crafting":
 					playerInventory = true;
