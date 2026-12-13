@@ -4885,6 +4885,192 @@ internal sealed class DrawProbeGame : Main
 		spriteBatch.End();
 	}
 
+	// Plan 70 (8d1b2; UI_STATE=eqloadout0, eqloadout1, eqloadout2, eqhide, eqflash on EquipPage 0; eqmisc, eqmischide on EquipPage 2):
+	// the equipment pages' slot loops with the same positions, contexts, backgrounds and tick icons as the page code. EquipPage 0
+	// (the armour, accessory and dye loops, Main.cs 42257-42411) is drawn in the section "DrawEquipArmour"; EquipPage 2 (the misc
+	// equips and dyes, Main.cs 42059-42177, without the buff icons) in "DrawEquipMisc". Not drawn here (not part of the section; named
+	// in plan 70): DrawLoadoutButtons, DrawDefenseCounter, the achievement advisor, DrawPageIcons and the buff icons. Fixture: vanilla's
+	// own fields. The loadout clock is set by reflection to vanilla's private static (eqflash: 100 now, 90 at the switch; the others:
+	// 1000 now, 0 at the switch, so the flash term is 0).
+	private void ProbeEquipFixture(string state)
+	{
+		mouseX = 0; mouseY = 0;
+		playerInventory = false;
+		Player p = player[0];
+		p.spectating = -1;
+		p.extraAccessory = false;
+		p.armor[1].SetDefaults(ItemID.IronChainmail);
+		p.armor[2].SetDefaults(ItemID.IronGreaves);
+		p.armor[3].SetDefaults(ItemID.HermesBoots);
+		p.armor[5].SetDefaults(ItemID.BandofRegeneration);
+		p.armor[10].SetDefaults(ItemID.CobaltHelmet);
+		p.dye[0].SetDefaults(ItemID.RedDye);
+		p.dye[3].SetDefaults(ItemID.RedDye); p.dye[3].stack = 1;
+		p.miscEquips[0].SetDefaults(ItemID.ZephyrFish);
+		p.miscEquips[2].SetDefaults(ItemID.ZephyrFish); p.miscEquips[2].favorited = true;
+		p.miscDyes[1].SetDefaults(ItemID.RedDye);
+		for (int k = 0; k < 3; k++)
+		{
+			p.Loadouts[k].Armor[3 + k].SetDefaults(ItemID.LavaCharm); p.Loadouts[k].Armor[3 + k].favorited = true;
+		}
+		p.Loadouts[0].Armor[0].SetDefaults(ItemID.IronHelmet); p.Loadouts[0].Armor[0].favorited = true;
+		p.Loadouts[1].Armor[1].SetDefaults(ItemID.IronChainmail); p.Loadouts[1].Armor[1].favorited = true;
+		p.Loadouts[2].Dye[2].SetDefaults(ItemID.RedDye); p.Loadouts[2].Dye[2].favorited = true;
+		p.Loadouts[0].Dye[0].SetDefaults(ItemID.RedDye);
+		p.CurrentLoadoutIndex = state == "eqloadout1" || state == "eqflash" ? 1 : (state == "eqloadout2" ? 2 : 0);
+		if (state == "eqhide") { p.hideVisibleAccessory[3] = true; p.hideVisibleAccessory[5] = true; }
+		if (state == "eqmischide") { p.hideMisc[0] = true; p.hideMisc[4] = true; }
+		// The window size is 0 in this run (no window): the fixture fixes the screen at 1920x1080, and the map is off (vanilla
+		// DrawInterface_16_MapOrMinimap sets mH to 0 when the map is not drawn, and to 0 at 1080 high when the map style is not 1).
+		timeForVisualEffects = state == "eqflash" ? 100.0 : 1000.0;
+		typeof(Terraria.UI.ItemSlot).GetField("_lastTimeForVisualEffectsThatLoadoutWasChanged", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, state == "eqflash" ? 90.0 : 0.0);
+		// the fixture lines (the same fields as [inv-slot], plus the equipment fields the draws read)
+		Func<string, Item, string> line = (tag, it) => tag + " type=" + it.type + " stack=" + it.stack + " favorited=" + (it.favorited ? 1 : 0)
+			+ " newAndShiny=" + (it.newAndShiny ? 1 : 0) + " potion=" + (it.potion ? 1 : 0) + " healMana=" + it.healMana + " alpha=" + it.alpha
+			+ " glowMask=" + it.glowMask + " shoot=" + it.shoot + " dye=" + it.dye + " color=" + it.color.R + "," + it.color.G + "," + it.color.B + "," + it.color.A
+			+ " prefix=" + it.prefix + " rare=" + it.rare + " expert=" + (it.expert ? 1 : 0) + " expertOnly=" + (it.expertOnly ? 1 : 0)
+			+ " accessory=" + (it.accessory ? 1 : 0) + " vanity=" + (it.vanity ? 1 : 0) + " headSlot=" + it.headSlot + " bodySlot=" + it.bodySlot
+			+ " legSlot=" + it.legSlot + " wingSlot=" + it.wingSlot + " animated=" + (Main.itemAnimations[it.type] != null ? 1 : 0)
+			+ " affix=" + it.AffixName();
+		for (int k = 0; k < 20; k++) Console.WriteLine(line("[eq-slot] armor k=" + k, p.armor[k]));
+		for (int k = 0; k < 10; k++) Console.WriteLine(line("[eq-slot] dye k=" + k, p.dye[k]));
+		for (int k = 0; k < 5; k++) Console.WriteLine(line("[eq-slot] misc k=" + k, p.miscEquips[k]));
+		for (int k = 0; k < 5; k++) Console.WriteLine(line("[eq-slot] miscdye k=" + k, p.miscDyes[k]));
+		for (int l = 0; l < 3; l++)
+		{
+			for (int k = 0; k < 20; k++) Console.WriteLine(line("[eq-slot] loadout" + l + "-armor k=" + k, p.Loadouts[l].Armor[k]));
+			for (int k = 0; k < 10; k++) Console.WriteLine(line("[eq-slot] loadout" + l + "-dye k=" + k, p.Loadouts[l].Dye[k]));
+		}
+	}
+
+	// Plan 70 (8d1b2): the equipment pages' draws (see ProbeEquipFixture). The client values line is printed first.
+	private void ProbeEquipExtras(string uiState)
+	{
+		if (!uiState.StartsWith("eq")) return;
+		bool page2 = uiState == "eqmisc" || uiState == "eqmischide";
+		Player p = player[0];
+		// SetZoom_UI resets the screen size (0 in this run, no window): the fixture sets it after the zoom, at 1920x1080, and mH at 0 (the map is
+		// not drawn here; vanilla sets mH to 0 when the map is off).
+		Terraria.GameInput.PlayerInput.SetZoom_UI();
+		screenWidth = 1920; screenHeight = 1080;
+		typeof(Main).GetField("mH", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, 0);
+		spriteBatch.Begin(SpriteSortMode.Deferred, Microsoft.Xna.Framework.Graphics.BlendState.AlphaBlend, Microsoft.Xna.Framework.Graphics.SamplerState.PointClamp, null, null, null, UIScaleMatrix);
+		inventoryScale = 0.85f;
+		int mapPush = (int)typeof(Main).GetField("mH", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+		int num20 = 174 + mapPush;
+		double lastChange = (double)typeof(Terraria.UI.ItemSlot).GetField("_lastTimeForVisualEffectsThatLoadoutWasChanged", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+		int hideMiscBits = 0, hideVisibleBits = 0;
+		for (int k = 0; k < 5; k++) if (p.hideMisc[k]) hideMiscBits |= 1 << k;
+		for (int k = 0; k < 10; k++) if (p.hideVisibleAccessory[k]) hideVisibleBits |= 1 << k;
+		Console.WriteLine("[eq-client] state=" + uiState + " currentLoadout=" + p.CurrentLoadoutIndex + " screenWidth=" + screenWidth + " screenHeight=" + screenHeight
+			+ " mH=" + mapPush + " inventoryScale=0.85 inventoryBack=" + inventoryBack.R + "," + inventoryBack.G + "," + inventoryBack.B + "," + inventoryBack.A
+			+ " mouseItemAir=" + (mouseItem.IsAir ? 1 : 0) + " mouseTextColor=" + mouseTextColor + " essScale=" + essScale + " gFade=" + gFade
+			+ " disco=" + DiscoR + "," + DiscoG + "," + DiscoB + " flashy=" + (Main.FlashyEffectsInterface ? 1 : 0)
+			+ " timeForVisualEffects=" + timeForVisualEffects.ToString("R", CultureInfo.InvariantCulture) + " lastLoadoutChange=" + lastChange.ToString("R", CultureInfo.InvariantCulture)
+			+ " expertMode=" + (Main.expertMode ? 1 : 0) + " masterMode=" + (Main.masterMode ? 1 : 0) + " extraAccessory=" + (p.extraAccessory ? 1 : 0)
+			+ " unlockedSuperCart=" + (p.unlockedSuperCart ? 1 : 0) + " enabledSuperCart=" + (p.enabledSuperCart ? 1 : 0)
+			+ " hideMisc=" + hideMiscBits + " hideVisible=" + hideVisibleBits + " demonHeartShown=" + (p.CanDemonHeartAccessoryBeShown() ? 1 : 0)
+			+ " masterShown=" + (p.CanMasterModeAccessoryBeShown() ? 1 : 0) + " ghost=" + (p.ghost ? 1 : 0));
+		if (!page2)
+		{
+			// DrawInventory's EquipPage 0 (Main.cs 42257-42411), the three slot loops.
+			Microsoft.Xna.Framework.Color color = inventoryBack;
+			Microsoft.Xna.Framework.Color color2 = new Microsoft.Xna.Framework.Color(80, 80, 80, 80);
+			bool flag4 = p.CanDemonHeartAccessoryBeShown();
+			bool flag5 = p.CanMasterModeAccessoryBeShown();
+			int num35 = 4;
+			int num39 = -1;
+			Terraria.PortDiag.DrawRecorder.Layer("DrawEquipArmour");
+			for (int num40 = 0; num40 < 10; num40++)
+			{
+				if ((num40 == 8 && !flag4) || (num40 == 9 && !flag5)) continue;
+				num39++;
+				bool flag6 = p.IsItemSlotUnlockedAndUsable(num40);
+				int num41 = screenWidth - 64 - 28;
+				int num42 = (int)((float)num20 + (float)(num39 * 56) * inventoryScale);
+				int num43 = screenWidth - 58;
+				int num44 = (int)((float)(num20 - 2) + (float)(num39 * 56) * inventoryScale);
+				int context2 = 8;
+				if (num40 > 2) { num42 += num35; num44 += num35; context2 = 10; }
+				Microsoft.Xna.Framework.Graphics.Texture2D value3 = TextureAssets.InventoryTickOn.Value;
+				if (p.hideVisibleAccessory[num40]) value3 = TextureAssets.InventoryTickOff.Value;
+				inventoryBack = (flag6 ? color : color2);
+				Terraria.UI.ItemSlot.Draw(spriteBatch, p.armor, context2, num40, new Microsoft.Xna.Framework.Vector2(num41, num42));
+				if (num40 > 2) Terraria.PortDiag.DrawRecorder.Draw(spriteBatch, value3, new Microsoft.Xna.Framework.Vector2(num43, num44), Microsoft.Xna.Framework.Color.White * 0.7f, caller: "DrawEquipTick");
+			}
+			num39 = -1;
+			for (int num46 = 10; num46 < 20; num46++)
+			{
+				if ((num46 != 18 || flag4) && (num46 != 19 || flag5))
+				{
+					num39++;
+					bool flag7 = p.IsItemSlotUnlockedAndUsable(num46);
+					int num47 = screenWidth - 64 - 28 - 47;
+					int num48 = (int)((float)num20 + (float)(num39 * 56) * inventoryScale);
+					if (num46 > 12) num48 += num35;
+					int context3 = 9;
+					if (num46 > 12) context3 = 11;
+					inventoryBack = (flag7 ? color : color2);
+					Terraria.UI.ItemSlot.Draw(spriteBatch, p.armor, context3, num46, new Microsoft.Xna.Framework.Vector2(num47, num48));
+				}
+			}
+			num39 = -1;
+			for (int num49 = 0; num49 < 10; num49++)
+			{
+				if ((num49 != 8 || flag4) && (num49 != 9 || flag5))
+				{
+					num39++;
+					bool flag8 = p.IsItemSlotUnlockedAndUsable(num49);
+					int num50 = screenWidth - 64 - 28 - 47 - 47;
+					int num51 = (int)((float)num20 + (float)(num39 * 56) * inventoryScale);
+					if (num49 > 2) num51 += num35;
+					inventoryBack = (flag8 ? color : color2);
+					Terraria.UI.ItemSlot.Draw(spriteBatch, p.dye, 12, num49, new Microsoft.Xna.Framework.Vector2(num50, num51));
+				}
+			}
+			inventoryBack = color;
+		}
+		else
+		{
+			// DrawInventory's EquipPage 2 (Main.cs 42059-42177), the misc loops: no per-slot inventoryBack; the buff icons are not drawn.
+			Terraria.PortDiag.DrawRecorder.Layer("DrawEquipMisc");
+			int num23 = screenWidth - 92;
+			int num24 = num20;
+			Microsoft.Xna.Framework.Rectangle r = new Microsoft.Xna.Framework.Rectangle(0, 0, (int)((float)TextureAssets.InventoryBack.Value.Width * inventoryScale), (int)((float)TextureAssets.InventoryBack.Value.Height * inventoryScale));
+			for (int l = 0; l < 2; l++)
+			{
+				Item[] inv = l == 0 ? p.miscEquips : p.miscDyes;
+				r.X = num23 + l * -47;
+				for (int m = 0; m < 5; m++)
+				{
+					int context = 0;
+					int num25 = -1;
+					bool flag2 = false;
+					switch (m)
+					{
+					case 0: context = 19; num25 = 0; break;
+					case 1: context = 20; num25 = 1; break;
+					case 2: context = 18; flag2 = p.unlockedSuperCart; break;
+					case 3: context = 17; break;
+					case 4: context = 16; break;
+					}
+					if (l == 1) { context = 33; num25 = -1; flag2 = false; }
+					r.Y = num24 + m * 47;
+					Microsoft.Xna.Framework.Graphics.Texture2D value2 = TextureAssets.InventoryTickOn.Value;
+					Microsoft.Xna.Framework.Rectangle r2 = new Microsoft.Xna.Framework.Rectangle(r.Left + 34, r.Top - 2, value2.Width, value2.Height);
+					Terraria.UI.ItemSlot.Draw(spriteBatch, inv, context, m, new Microsoft.Xna.Framework.Vector2(r.X, r.Y));
+					if (num25 != -1)
+					{
+						if (p.hideMisc[num25]) value2 = TextureAssets.InventoryTickOff.Value;
+						Terraria.PortDiag.DrawRecorder.Draw(spriteBatch, value2, new Microsoft.Xna.Framework.Vector2(r2.X, r2.Y), Microsoft.Xna.Framework.Color.White * 0.7f, caller: "DrawEquipTick");
+					}
+					if (flag2) { /* the super cart icon: named gap (unlockedSuperCart is not in the snapshot) */ }
+				}
+			}
+		}
+		spriteBatch.End();
+	}
+
 	// Plan 70 (8b-prep, question i; UI_RECORD=1, DRAW_RECORD=<path>): one frame of the HUD on a fixture: in the world (menu off),
 	// the local player with a minimal inventory, no UIState open. The layers are set up as DrawInterface does (SetupDrawInterfaceLayers),
 	// then each layer is drawn with GameInterfaceLayer.Draw's own zoom, Begin and End, calling its DrawSelf by reflection inside
@@ -5250,6 +5436,8 @@ internal sealed class DrawProbeGame : Main
 					break;
 				case "invgrid": case "invammo": case "invtrash": case "invtrashfull":
 					ProbeInvFixture(uiState); break;
+				case "eqloadout0": case "eqloadout1": case "eqloadout2": case "eqhide": case "eqflash": case "eqmisc": case "eqmischide":
+					ProbeEquipFixture(uiState); break;
 				case "hotbar1": case "hotbar2": case "hotbar3": case "hotbarover": case "hotbarlock": case "hotbarlockoff": case "hotbarlockhover": case "hotbarscale":
 				case "hotbarsel0": case "hotbarsel1": case "hotbarsel2": case "hotbarsel3": case "hotbarsel4": case "hotbarsel5": case "hotbarsel6": case "hotbarsel7": case "hotbarsel8": case "hotbarsel9":
 					ProbeHotbarFixture(uiState); break;
@@ -5292,6 +5480,7 @@ internal sealed class DrawProbeGame : Main
 		Console.WriteLine("[ui-record] layers=" + layers.Count + " drawn=" + ok + " threw=" + threw);
 		ProbeHotbarExtras(uiState);
 		ProbeInvExtras(uiState);
+		ProbeEquipExtras(uiState);
 	}
 
 	// Plan 70 (8a, question ii; AUDIO_TRACE=<path>): the audio decision trace fixture. The audio system is set up as vanilla's

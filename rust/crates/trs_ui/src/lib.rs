@@ -4,6 +4,7 @@
 
 pub mod chat;
 pub mod draw;
+pub mod equip;
 pub mod fonts;
 pub mod ingame;
 pub mod inworld;

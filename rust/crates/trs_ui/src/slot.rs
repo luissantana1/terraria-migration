@@ -151,7 +151,7 @@ fn is_a_coin(t: i32) -> bool {
 }
 
 /// The checks of every hook for a slot that would be drawn (`flag4`: a non-air item). Runs before any draw.
-fn check_hooks(f: &SlotFrame, d: &SlotDraw) -> Result<(), SlotDrawError> {
+pub(crate) fn check_hooks(f: &SlotFrame, d: &SlotDraw) -> Result<(), SlotDrawError> {
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
     if air {
@@ -211,7 +211,8 @@ fn background(f: &SlotFrame, d: &SlotDraw, flag: bool) -> (&'static str, [u8; 4]
 
 /// `ItemSlot.DrawItemIcon(item, context 13, sb, center, scale, 32, environment, itemFade 1)` for a non-animated item with no glow
 /// mask (the hooks are checked first). Returns the final draw scale (`finalDrawScale`).
-fn draw_item_icon(batch: &mut UiBatch, assets: &Assets, f: &SlotFrame, d: &SlotDraw, center: [f32; 2], scale: f32, environment: [u8; 4]) -> Result<f32, SlotDrawError> {
+/// `fade` is `itemFade` (1 for the hotbar and the inventory; the equipment pages take 0.6 for a shared loadout item, plan 70 8d1b2).
+pub(crate) fn draw_item_icon(batch: &mut UiBatch, assets: &Assets, f: &SlotFrame, d: &SlotDraw, center: [f32; 2], scale: f32, environment: [u8; 4], fade: f32) -> Result<f32, SlotDrawError> {
     let it = &d.item;
     let t = it.type_;
     let tex = assets.get(&format!("Images/Item_{t}"));
@@ -226,13 +227,13 @@ fn draw_item_icon(batch: &mut UiBatch, assets: &Assets, f: &SlotFrame, d: &SlotD
     }
     let final_scale = scale * num * scale2;
     let origin = [fw / 2.0, fh / 2.0];
-    let color = multiply_rgba(arr(item_get_alpha(t, rgba(item_light), it.alpha, f.g_fade, f.disco)), WHITE);
+    let color = mul(multiply_rgba(arr(item_get_alpha(t, rgba(item_light), it.alpha, f.g_fade, f.disco)), WHITE), fade);
     batch.draw(tex.id, tex.size, Some(frame), Dst::Pos(center), color, 0.0, origin, [final_scale, final_scale], 0, 0.0)?;
     if d.color != TRANSPARENT {
         // 2877-2890: the dye tint, with the alpha of the environment colour forced to 255 for context 13.
         let mut new_color = environment;
         new_color[3] = 255;
-        let dyed = multiply_rgba(arr(item_get_color(rgba(d.color), rgba(new_color))), WHITE);
+        let dyed = mul(multiply_rgba(arr(item_get_color(rgba(d.color), rgba(new_color))), WHITE), fade);
         batch.draw(tex.id, tex.size, Some(frame), Dst::Pos(center), dyed, 0.0, origin, [final_scale, final_scale], 0, 0.0)?;
     }
     Ok(final_scale)
@@ -240,7 +241,7 @@ fn draw_item_icon(batch: &mut UiBatch, assets: &Assets, f: &SlotFrame, d: &SlotD
 
 /// The text draw of `ChatManager.DrawColorCodedStringWithShadow` in `FontAssets.ItemStack` (plain digits: no tags).
 #[allow(clippy::too_many_arguments)]
-fn stack_text(batch: &mut UiBatch, fonts: &TextFonts, text: &str, position: [f32; 2], color: [u8; 4], origin: [f32; 2], scale: [f32; 2], spread: f32, input: &TextInput) -> Result<(), SlotDrawError> {
+pub(crate) fn stack_text(batch: &mut UiBatch, fonts: &TextFonts, text: &str, position: [f32; 2], color: [u8; 4], origin: [f32; 2], scale: [f32; 2], spread: f32, input: &TextInput) -> Result<(), SlotDrawError> {
     let units: Vec<u16> = text.encode_utf16().collect();
     match draw_with_shadow(batch, fonts, FontId::ItemStack, &units, position, color, 0.0, origin, scale, -1.0, spread, input)? {
         Ok(()) => Ok(()),
@@ -274,7 +275,7 @@ pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
     let flag4 = !air;
     if flag4 {
         let center = [d.position[0] + vector[0] / 2.0, d.position[1] + vector[1] / 2.0];
-        scale_out = draw_item_icon(batch, assets, f, d, center, s, color)?;
+        scale_out = draw_item_icon(batch, assets, f, d, center, s, color, 1.0)?;
         // 2684-2687: the count (`num22`) replaces the stack text; the hotbar count comes from the host.
         let num22 = d.count;
         if num22 != -1 {
@@ -352,7 +353,7 @@ pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFon
     let vector = [value.size[0] as f32 * s, value.size[1] as f32 * s];
     if !air {
         let center = [d.position[0] + vector[0] / 2.0, d.position[1] + vector[1] / 2.0];
-        draw_item_icon(batch, assets, f, d, center, s, WHITE)?;
+        draw_item_icon(batch, assets, f, d, center, s, WHITE, 1.0)?;
         // 2689-2704: the stack text (num22 is -1 in these contexts).
         if it.stack > 1 {
             let ls = fonts.font(FontId::ItemStack).line_spacing as f32;
