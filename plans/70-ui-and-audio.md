@@ -3296,74 +3296,97 @@ Verbatim lines:
 - Next per plan 70's 8d1b2 line: equipment pages (contexts 8-12, 16-20, 33) and loadout colours (`GetColorByLoadout`). The `Hide` field question (plan 70, 8d1a3 handoff) is still open for the user.
 - The user decides whether to go on with 8d1b2 now.
 
-## 8d1b2 status (2026-12-13): STOPPED at the hard-stop check; no code, no bump, no probe state added
+## 8d1b2 status (2026-12-13): equipment pages and loadout colours DONE as draws (EquipPage 0 and 2 slots, hide icons, shares); snapshot v46 DONE; 8d1c NOT started
 
-Start: HEAD `d4cd0f4` (tree clean). The check came first, as the stop rules say: which fields the equipment pages and the
-loadout colours read, and whether v44/v45 carry them. Result: two draw inputs are blocked, so 8d1b2 was not started as code.
+Start: HEAD `83253e1` (the stop). The user answered the stop: K1 = decision 30 (client-kept loadout clock), K2 = decision 31 (snapshot
+v46, `hide_misc`), K3 stays open (`EquipmentLoadout.Hide` not added). Decisions and rows: commit `1e9a1ea`. No window, no play test
+(`tools/run-playtest.sh` not run). No hash is a gate. `host/` and `server/` built by `tools/build-server.sh` and `tools/build-host.sh`,
+never hand-edited. The smart cursor is NOT switched. No input bit, no ABI change beyond the snapshot field.
 
-### What is in v44/v45 (checked in `SimHost.cs`, `snapshot.rs`, `item_inputs.rs`)
+Naming: the plan's "EquipPage 1" is the armour, accessory and dye page (Main.cs 42257-42411), which is the `else` of the page chain
+(`EquipPage == 2` at 42059, `EquipPage == 1` at 42257), so it is EquipPage 0 here. "EquipPage 2" is the misc page (42059-42177).
 
-- Item rows for `armor[0..19]`, `dye[0..9]`, `miscEquips[0..4]`, `miscDyes[0..4]` and loadouts 0-2 (`Armor`, `Dye`: 90 rows,
-  decision C taken in 8d1 part 1): the loadout shares (`GetEffectiveArmor`, `GetEffectiveDye`, Player.cs 5678-5760) can be
-  ported from these rows.
-- `CurrentLoadoutIndex` (player scalar), `hide_visible_accessory[10]` (`hideVisibleAccessory`, Player.cs 1691): the EquipPage 1
-  hide toggles (Main.cs 42315-42326) read only this.
+### Part table
 
-### Blocked (hard stops)
+| part | verdict | what | check |
+|---|---|---|---|
+| (0) decisions 30 and 31, validation rows | DONE (`1e9a1ea`) | plan 70 "Decisions of 2026-12-13", VALIDATION_RULES rows (2) | docs only |
+| (1) snapshot v46: `PlayerSnap.hide_misc` | DONE (`41d05db`) | `hide_misc` u8 at the end of `PlayerSnap` (bits 0-4, `Player.hideMisc`); `SNAP_VERSION` 46; C# `NativePlayerSnap.HideMisc` packed in `PlayerSnapOf` from `hideMisc[k]`; `CheckV46Player` in `SimSnapshotSweep.cs`; the v45 round-trip test sets `0b1_0100` | oracle sweep (below) |
+| (2) the client producer | DONE (`dc74a99`) | `PlayerItemScalars.hide_misc` (from v46); `LoadoutClock` (client-kept, decision 30: records the client's visual-effects time when `current_loadout_index` changes; the first snapshot seeds it) | `the_loadout_clock_records_the_clients_time_when_the_index_changes`, `the_hide_misc_bits_are_read_from_the_snapshot_byte` |
+| (3) the equipment pages | DONE (`0e60646`) | `trs_ui/src/equip.rs`: `equip_page0` (contexts 8-12, the hide icons of slots 3-9, unlock rules), `equip_page2` (contexts 16-20 and 33, the hide icons of misc slots 0-1), `draw_equip_slot` (`ItemSlot.Draw` for these contexts: backgrounds 13 / 3 / 12, the empty-slot icons, the shares and their loadout icons, the expert overlay), `loadout_color` (`GetColorByLoadout`, decision 30 input), `effective_armor` / `effective_dye` with the armour rules; `slot.rs` exports `check_hooks`, `draw_item_icon` (new `fade` argument, 1.0 for the hotbar and inventory: unchanged), `stack_text` | `tests/equip_page.rs`, per call, 7 states |
 
-1. **Loadout-change clock (new client-kept clock).** `ItemSlot._lastTimeForVisualEffectsThatLoadoutWasChanged` (`double`,
-   ItemSlot.cs 284), set by `ItemSlot.RecordLoadoutChange()` (ItemSlot.cs 2800-2802), called from the loadout switch (Player.cs
-   5666, owner only). Read by `GetColorByLoadout` (ItemSlot.cs 2787-2796): `Remap(timeForVisualEffects - last, 0, 30, 0.5, 0)`,
-   zero unless `Main.FlashyEffectsInterface`, then cubed into a lerp to white. It applies to the loadout colour of every
-   context 8-12 and 16-20 slot that uses it (ItemSlot.cs 2377 background 13, 2471 and 2787). Size: 8 bytes (one `f64`).
-   Not in v44/v45 and not in the client. Needs the user: a client-kept value set from the loadout message echo (decision
-   of 2026-12-12 pattern), or a snapshot field (f64, +8 bytes, a version bump, v46).
-2. **`hideMisc` (EquipPage 2 hide state).** `Player.hideMisc` is a `BitsByte` (Player.cs 1693; bits 0-4 used for
-   `miscEquips[0..4]`). EquipPage 2 reads it for the eye icon and the hide state of each misc slot (Main.cs 42059-42177:
-   reads at 42117 and 42142; toggles at ItemSlot.cs 4158, 4214, 4288; vanity pets at Player.cs 17417, 17432, 17458, 17467).
-   Grep of `csharp/common`, `csharp/server` and `rust` for `hideMisc` / `hide_misc`: 0 hits. Size: 1 byte per player
-   (5 bits used), so it needs a snapshot field: **a version bump (v46)**. Blocked until the user approves.
+### The ABI change (exact)
 
-### Not blocking the draw (named for the sim later)
+- **Snapshot v46 (decision 31, approved for this field only):** `PlayerSnap` gains `hide_misc: u8` after `channel` (2032 to 2033 bytes;
+  `[SIM] layout ... player=2033/2033 ... version=46`). Nothing else. No input bit, no FFI signature change, no new client value in the
+  snapshot.
+- **Client-kept (decision 30, no snapshot field):** the loadout-change clock (`LoadoutClock` in `trs_client::item_inputs`), and the
+  draw inputs `time_for_visual_effects`, `loadout_change_time`, `flashy` (`EquipFrame`).
 
-- **`EquipmentLoadout.Hide`** (`bool[10]` per loadout, EquipmentLoadout.cs 12, 18; 10 bytes each, 30 for three). No draw path
-  reads it (grep of Main.cs, ItemSlot.cs, Player.cs: only the save and the swap). `EquipmentLoadout.Swap` exchanges it with
-  `hideVisibleAccessory` (EquipmentLoadout.cs 76-79). So a loadout switch changes the hide toggles in the sim, which v44
-  does not carry for the other two loadouts. That is a sim part of the loadout switch (not 8d1b2's draw); it needs its own
-  decision before the switch is ported.
+### Probe states and the per-call numbers
 
-### What can be ported without the blocked fields (not started; the next run's first step)
+- Probe: `csharp/spike/headless/DrawRecordProbe.cs` `ProbeEquipFixture` and `ProbeEquipExtras`, states `eqloadout0`, `eqloadout1`,
+  `eqloadout2` (CurrentLoadoutIndex 0-2, shares and favourites), `eqhide` (hideVisibleAccessory 3 and 5), `eqflash` (the loadout switch
+  at vanilla's clock: now 100, change 90), `eqmisc` (page 2, no hide), `eqmischide` (page 2, hideMisc bits 0 and 4). Sections:
+  `DrawEquipArmour` (page 0) and `DrawEquipMisc` (page 2). Records `reports/tmp-8d1b2/ui-<state>-a` and `-b`: `rec.jsonl` and
+  `rec.jsonl.batch` cmp-equal for all seven states (the `run.out` of each differs only in the `[RUST] unified_random` call count, which
+  is not a draw).
+- Per call (`cargo test -p trs_ui --test equip_page -- --nocapture`): `equipment eq_eqflash: 56 calls compared`, `eq_eqhide: 56`,
+  `eq_eqloadout0: 56`, `eq_eqloadout1: 56`, `eq_eqloadout2: 56`, `eq_eqmisc: 22`, `eq_eqmischide: 22`;
+  `equipment pages: 7 states, 324 calls compared, 0 failing`.
+- The probe's screen is fixed at 1920x1080 (the run has no window: `screenWidth` is 0 there; the fixture sets it after `SetZoom_UI`).
+  The map push `mH` is 0 in the fixture (the map is not drawn).
+- Mismatches found and fixed on the way (both port-side): the loadout icons draw the whole texture with an explicit source rectangle
+  (`Frame()`), and the hide icons go through the recorder (`DrawRecorder.Draw`), so they are recorded as vanilla records them.
 
-- EquipPage 1 (Main.cs 42257-42411, contexts 8, 9, 10, 11, 12 with the `hideVisibleAccessory` toggles) and the shared icons
-  (`canLoadoutShareAt`, ItemSlot.cs 367-371; the `GetEffectiveArmor` and `GetEffectiveDye` rules), with the loadout colour
-  taking the flash term as a **draw input** (the caller supplies the Remap value; the probe fixtures use 0, which is
-  vanilla's value with no loadout change in the last 30 ticks). The flash input is a named gap until the clock (blocked 1)
-  is decided. The probe states `equip1`, `invloadout` (CurrentLoadoutIndex 0-2) and `invhide` would then be checked per call.
-- EquipPage 2 (contexts 16-20 and 33) is blocked on the `hideMisc` bump (blocked 2) for its hide state only; its draw
-  without the eye state is not a faithful state, so it waits.
+### Named gaps (each in the module comment of `trs_ui/src/equip.rs` or the probe)
 
-### Checks not done, and why
+1. **Super cart icon (EquipPage 2, Main.cs 42118-42150):** `unlockedSuperCart` and `enabledSuperCart` are not in the snapshot (they are
+   in `PlayerRecord.g.cs` only). The page draws no super cart icon; a player with the cart unlocked differs from vanilla. Needs a
+   decision: a snapshot field (another bump) or client-kept. Not added here (hard stop).
+2. **Map push `mH`:** the layout takes it as an input (`EquipLayout.map_push`, 0 when the map is not drawn). It is a map-layer value
+   (plan 70 8f, not ported). The live driver must pass it until 8f.
+3. **Visual-effects clock and the flash option:** the client has no `timeForVisualEffects` yet; `loadout_color` takes the time and the
+   loadout change time as inputs, and `flashy` (`Main.FlashyEffectsInterface`, a client option) is an input too. The client sees a
+   loadout change one tick after the switch, so the flash starts up to one tick later than vanilla (decision 30's named timing).
+4. **Carried item:** taken as air (8d1c): no `GetDimSlotForMouseItem` fade, no highlight, no hover of the hide icons.
+5. **`Options.HighlightNewItems`** (client option): a new-and-shiny item outside the override is `SlotDrawError::NewAndShiny`.
+6. **Not in this part:** `DrawLoadoutButtons` (Main.cs 42829), `DrawDefenseCounter` (43002), the achievement advisor, `DrawPageIcons`,
+   the buff icons of EquipPage 2, the hover and click handling (8d2, 8e1), the gamepad path.
+7. **`EquipmentLoadout.Hide` (K3):** still open, not added; no draw here reads it.
 
-- No probe state, no fixture, no per-call test, no build of the probe (no code written).
-- Gates were not rerun: the code did not change (HEAD `d4cd0f4`, the 8d1b1 gates stand as recorded in "8d1b1 status").
-- Window, on-screen and play tests: not run (rules).
+### Gates (final tree: HEAD `0e60646` plus this section; logs in `reports/tmp-8d1b2-*`)
 
-### Gates
+Verbatim lines:
+- `cargo test --release -q --no-fail-fast --workspace` (`TRS_REQUIRE_GPU=1`, the 7g1b shader and tile asm, `TRS_LANG_PROBE=.../reports/tmp-8/s10-lang-k/lang-out`, `TRS_LANG_DATA=$HOME/.local/share/terraria-rs/lang/en-US`): `EXIT 0`; 50 `test result` lines, `passed=2161 failed=0 ignored=0` (log `reports/tmp-8d1b2-cargo-test.log`; was 2157 at 8d1a3, plus the new tests).
+- `equipment pages: 7 states, 324 calls compared, 0 failing` (`cargo test --release -p trs_ui --test equip_page -- --nocapture`).
+- `inventory layer: 4 states, 177 calls compared, 0 failing`; `hotbar layer: 28 states, 5403 calls compared, 0 failing` (run after the `slot.rs` change).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`. `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- Oracle (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8d1b2/sweep-final 600`, log `reports/run-server-36532.log`, `[run-config]` line present): `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=293/293 world=114/114 trailRow=13/13 trailPoint=13/13 player=2033/2033 item=268/268 items=190/190 version=46`; `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, item tables 718, item rows 136420 (non-empty 0), hotbar counts shown 0, mismatches 0`. (The oracle's `hideMisc` is zero in this world; the non-zero case is the v46 round-trip test and the per-tick compare in the C# sweep.)
+- Player census (`PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8d1b2/census 7000`, log `reports/run-server-36652.log`): `[PLAYER] update: native=712643 managed=0 failures=0 ready=1`; `[CAN-HIT] CanHitLine calls=156950 mismatches=0`.
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh 8d1b2-npc`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh 8d1b2-proj`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Flag-off `world_snapshot` (`2145,274 960x540 1 12:00`, `reports/tmp-8d1b2/ws-p1.png`): `cmp` EQUAL with `reports/tmp-7c/ws/base.png`.
+- 8a UI regression (`reports/tmp-8d1b2/run-eq.sh g <state>`, the copy of `tools/ui-inworld-run.sh` under the scratch folder, vs `reports/tmp-8/ui-<state>-r2`, `rec.jsonl` and `rec.jsonl.batch`): hud (`layers=43 drawn=43 threw=0`, 81 lines) EQUAL; chat (92) EQUAL; npcchat (88) EQUAL; inventory (`drawn=42 threw=1`, the known 8a state, 240) EQUAL; chest (240) EQUAL; crafting (240) EQUAL.
+- Not run: `tools/run-playtest.sh` (never, per the rules).
 
-No code change, so no gate ran for this stop. The 8d1b1 gate lines are the last verified ones (HEAD `7730e5b` with its docs).
+### Commits (local, not pushed)
+
+- `1e9a1ea` decisions 30 and 31 and the validation rows.
+- `41d05db` part 1: snapshot v46 (`rust/.../sim/snapshot.rs`, `SimHost.cs`, `SimSnapshotSweep.cs`).
+- `dc74a99` part 2: the client producer (`trs_client/src/item_inputs.rs`).
+- `0e60646` part 3: the equipment pages, the loadout colours, the probe states, the per-call test and data (`trs_ui/src/equip.rs`, `slot.rs`, `lib.rs`, `tests/equip_page.rs`, `tests/data/eq_*`, `tools/ui-equip-check.py`, `DrawRecordProbe.cs`).
+- This section and the CLAUDE.md step-8 pointer and `Snapshot: v46`: one docs commit after `0e60646`.
 
 ### Decisions for the user (not decided here)
 
-- **K1 (blocked 1).** The loadout-change clock: client-kept (set by the loadout switch echo; no bump), or a snapshot field
-  (f64, v46). The recommended route is client-kept with the same timing as the vanilla switch.
-- **K2 (blocked 2).** `hideMisc` (1 byte per player, the 5 misc hide bits): **snapshot v46** (approve, with the field list
-  above), or defer EquipPage 2's hide state to a later bump.
-- **K3 (not blocking).** `EquipmentLoadout.Hide` (30 bytes for three loadouts): add now with the sim's loadout switch, or
-  later. Not needed by any 8d1b2 draw.
+- **Super cart (named gap 1):** a snapshot field for `unlockedSuperCart` and `enabledSuperCart` (a bump), or client-kept (the user says which).
+- **K3 (`EquipmentLoadout.Hide`):** still open; the sim's loadout switch needs it before the switch is ported.
 
-### Handoff (to the next run)
+### Handoff (to 8d1c; 8d1c NOT started)
 
-- 8d1b2 is stopped at this check. Next: the user answers K1 and K2. If K1 is client-kept and K2 is approved, port EquipPage 1
-  and the shared icons, then EquipPage 2 with `hideMisc` (after the v46 bump, with its own gates).
-- If the user defers K2, port EquipPage 1 only, with the flash input named (K1 open).
-- The tree is at `d4cd0f4` plus this section; nothing else changed.
+- Next per plan 70's 8d1c line: the carried item (`Main.mouseItem`, copied from its row at pick, decision F) and its draws
+  (`DoGlowingMouseItemDraw` hook, `GetDimSlotForMouseItem` and `ShouldHighlightSlotForMouseItem` for the equipment and inventory
+  contexts). The equipment pages' carried-item states are then added to the probe and the per-call test.
+- The live driver for the equipment pages and the inventory (8e1 with the in-world layers) must supply: the map push (8f), the visual
+  clock and `flashy`, and the super cart flags once decided.
