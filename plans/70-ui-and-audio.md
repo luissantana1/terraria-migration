@@ -591,6 +591,13 @@ paused: decision of 8c1 part 14). Nothing here switches the smart cursor path (`
   line shows `version=46`. Nothing else is in v46.
 - **K3 (EquipmentLoadout.Hide): stays OPEN, not added.** No draw in 8d1b2 reads it.
 
+### Decision of 2026-12-13 (8d1c part 1 answer, super cart): decision 32, snapshot v47 (approved for this field only)
+
+- **Decision 32: snapshot v47 adds ONE byte to `PlayerSnap`, after `hide_misc`.** Bit 0 = vanilla `Player.unlockedSuperCart`,
+  bit 1 = vanilla `Player.enabledSuperCart`. The C# host packs it (`NativePlayerSnap` / `PlayerSnapOf`), the per-tick sweep
+  compares it, and the `[SIM] layout` line shows `version=47`. Nothing else is in v47. The approval covers only this byte.
+  Approved by the user 2026-12-13. This closes 8d1b2 named gap 1 (EquipPage 2 super cart icon, Main.cs 42118-42150).
+
 ## 8a status (final, 2026-12-10)
 
 Stop 8a, the first stop of plan 70. All four parts have a tool and a check. The HUD is recorded; the inventory, chest and
