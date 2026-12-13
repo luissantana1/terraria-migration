@@ -3519,3 +3519,207 @@ Verbatim lines:
 - The live driver must supply the cursor (`EquipFrame.cursor`), `cursorScale` (client-kept, decision 22), the glow (0 until gap 1 is decided),
   the visual clock and `flashy`, and the carried item (decision F).
 - Decisions the user owes: gap 1 (the crafting glow state).
+
+## 8d2 part 0 (2026-12-13): the inventory layer (27) runs in the probe; the oracle for 8d2 (DONE, `2e8d34b`)
+
+Probe only (`csharp/spike/headless/DrawRecordProbe.cs`); no vanilla, host or server change; no snapshot, input, ABI or client value.
+The three throws were four probe setup gaps, each fixed as vanilla sets it up:
+
+- **Tiles (NRE in `NearbyChests.GetBanksInRangeOf`, the loop reads `Main.tile[j, k].type`):** the window was 340-459 x 240-339, but the
+  chest rectangle at the player (tile 375, 281, range 600 px) is 336-414 x 242-320. The window is now 320-479 x 220-359 (air tiles).
+- **`Recipe.SetupRecipes` KeyNotFound 2015:** `RecipeGroup` reads `ContentSamples.ItemsByType`, which the probe never filled.
+  The probe now calls vanilla's `ContentSamples.Initialize`, `Initialize_TileAndNPCData2`, then (as Main.cs 6756-6783) the recipe
+  groups, `DyeInitializer.Load`, `SetupRecipes`, `FixItemsAfterRecipesAreAdded`, `ItemSorting.SetupWhiteLists` and
+  `RebuildItemCreativeSortingIDsAfterRecipesAreSetUp`.
+- **Crafting throw (`MapHelper.TileToLookup` in `Recipe.GetRequiredTileName`):** `MapHelper.Initialize()` (vanilla Main.cs 6732, non-dedicated)
+  was not called. It is called now.
+- **Chest throw (`DrawInventory` 42713, `tile[player.chestX, player.chestY]` at (0, 0)):** the chest fixture sets `chestX/Y` to 375, 281 and
+  makes that tile a container (`TileID.Containers`), as vanilla has a chest tile under an open chest.
+
+### Part 0 check
+
+| state | threw (before) | threw (after) | two runs (x, y) cmp-equal |
+|---|---|---|---|
+| inventory | 1 (NRE, NearbyChests) | 0 | EQUAL (254 lines) |
+| chest | 1 (NRE, NearbyChests, then DrawInventory 42713) | 0 | EQUAL (344 lines) |
+| crafting | 1 (KeyNotFound 2015, then MapHelper) | 0 | EQUAL (254 lines) |
+| hud, chat, npcchat | 0 | 0 | EQUAL to `reports/tmp-8/ui-<state>-r2` (81, 92, 88 lines) |
+
+- **New baseline r3** (the six 8a UI recordings change for inventory, chest and crafting only, as the 8a status predicted):
+  `reports/tmp-8/ui-inventory-r3`, `ui-chest-r3`, `ui-crafting-r3` (`rec.jsonl`, `rec.jsonl.batch`, `run.out`). The r2 files stay
+  as they are. The r3 records add the layer's draws (r2 had 240 lines per state; r3 has 254, 344, 254).
+- **The hover oracle is no longer a replica:** the layer 27 draw runs in the probe, so `ProbeEquipExtras`'s hover lines (8d1c named gap 6) can
+  now be compared with vanilla's own layer 27 hover output in the 8d2 work. The per-call tests still pass with the same numbers:
+  `equipment pages: 20 states, 924 calls`; `hotbar layer: 28 states, 5403 calls`; `inventory layer: 4 states, 177 calls` (0 failing).
+- Gates: `tools/build-draw-probe.sh` errors=0 (warnings 715); NPC `V1=g6n1 V2=g6n2`: `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0`
+  (the same as 8d1c); projectile `V1=h15 V2=h16`: `types 1136; PASS 1114; DRAW 3; NO_PORT_PATH 19; THROWS 2` (the same as 8d1c).
+  Not run: `cargo test --release --workspace` and the oracle sweep and census (no Rust, sim or host code changed; the per-call tests
+  above were run); the flag-off `world_snapshot` (the probe's UI path only).
+- Scratch: `reports/tmp-8d2/` (`run-state.sh` is a copy of `tools/ui-inworld-run.sh` for the scratch folders; the run folders
+  `reports/tmp-8d2/<state>-<letter>`). Build logs `reports/tmp-8d2/build-probe-1..4.log`.
+
+## 8d2 plan (2026-12-13, Part 1): the clicks, where each effect lives, and what needs the user's OK
+
+Scope: `ItemSlot.Handle` and its click paths (`pristine/Terraria/UI/ItemSlot.cs`, 4,688 lines). The line numbers below are that file's.
+Principle (decision 29 and E, J): an inventory change is sim state, so each click becomes a player-local command in the channel
+(`PlayerLocalInput.commands`, the player module applies it, gameplay equal to vanilla). Presentation (the flying-item effects, the
+glow, the pulse animation, the hold-repeat clock, the hover names) stays in `trs_ui`/the client.
+
+### The click paths and what each one changes
+
+| vanilla (ItemSlot.cs) | what it does | where it must live |
+|---|---|---|
+| `Handle` 560 (`Handle(Item[] inv, context, slot, allowInteract)`) | order: `OverrideHover` 571 (favourite key branch, named gap 4), the clicks, then `MouseHover` 3176 | the clicks are commands; `OverrideHover` and `MouseHover` are client (draw/hover) |
+| `OverrideLeftClick` 702 | loadout share toggles (`ToggleLoadoutShare` 851, `ClearSlotShareInOtherLoadouts` 863), favourite (`ToggleFavorited` 845), some trash/sell cases | sim (rows change): command kind A |
+| `LeftClick` 886-1226 | pick the stack into the mouse, place it, swap (`MouseItemSwap` 1227, `SwapClearFavorite` 1237), research a Journey item (`TryResearchingItem` 1244/1249), `PickItemMovementAction` 1459 | sim: command kind B; the mouse item must be sim state (ABI S1) |
+| `RightClick` 1614-1694 | half or one item into the mouse, or use-the-slot | sim: kind C |
+| `PickupItemIntoMouse` 1695 | the pick primitive used by the above | sim (inside B and C) |
+| `GetAlternateClickAction` 601-701 | shift/ctrl alternate actions (trash, quick move, transfer to/from chest, sell): the choice is a function of the row and the modifier keys | the choice is client (it reads only the item and the modifiers); the action it picks is a command: kind D (transfer/trash) |
+| `TryOpenContainer` 1764, `TryItemSwap` 1879, `AfterItemSwap` 1975, `SwapVanityEquip` 1845, `SwapEquip` 3295 | open a chest/bank item, swap an accessory or armour with the equipment, the swap sounds | sim: kind E (equip swap), and the sound is `PLAYER_CMD_SOUND` (exists) |
+| hide icons (`TogglePet`, `ToggleLight`, super cart, misc hide: 8d1c) | write `hideMisc` (v46), `unlockedSuperCart`/`enabledSuperCart` (v47), the pet and light flags | sim fields already exist (v46, v47; the pet and light flags are in the v40 and v43 sets): kind F |
+| `HandleShopSlot` 2013 | shop buy and sell | 8d5 (shop contents: decision 7), not 8d2 |
+| `IndicateBlockedSlot` 527 (called from `MessageBuffer.cs` 452 when the server refuses a move, and `QuickStacking.cs` 362) | pulses the slot (`AddPulseEffect` 532) | decision J (below) |
+
+### New command kinds (all in the decision-29 channel, `ints[3]` per record; four slots per tick)
+
+Each kind changes the player module's behaviour, so each needs the user's OK (the rule of this stop). Proposed numbering, after kind 1 (`TOGGLE_HB_LOCK`):
+
+- **A `SLOT_TOGGLE` (2):** favourite, loadout share, clear share (`ints`: context, slot, which toggle).
+- **B `SLOT_LEFT` (3):** `LeftClick` and `OverrideLeftClick` (`ints`: context, slot, modifier bits: shift, control; the mouse-item state is the sim's).
+- **C `SLOT_RIGHT` (4):** `RightClick` (`ints`: context, slot).
+- **D `SLOT_ALT` (5):** the alternate actions of `GetAlternateClickAction` (trash, transfer to/from chest, quick move, equip swap by shift). `ints`: context, slot, the action id (the enum of the client's `AlternateClickAction`).
+- **E `EQUIP_SWAP` (6):** `SwapEquip` and `SwapVanityEquip` (`ints`: context, slot).
+- **F `HIDE_TOGGLE` (7):** the icon toggles (misc hide, super cart, pet, light). `ints`: which toggle, slot.
+
+Six kinds, if approved as proposed. Each is a separate approval unless the user approves the list as one. Research (Journey,
+`TryResearchingItem`) is part of kind B; if the research state is not in the sim snapshot, it needs its own field (S5).
+
+### What each click needs in the snapshot, the input and the client (exact list, for the user)
+
+- **S1 (the carried item, decision F reversed): the mouse item must be sim state.** `LeftClick`, `RightClick` and `PickupItemIntoMouse`
+  read and write `Main.mouseItem`. A command carries only three `i32` (12 bytes), so the sim cannot get the carried row from the
+  command, and the client copy (decision F, recommended in 8d1) cannot be applied by the sim. Options: (a) a sim-owned carried row, one
+  more row in the item table (list 6, `ItemRecord` 262 bytes + color 4) and a snapshot bump (v48); (b) keep the clicks on the client and
+  send the sim only the final rows (not possible with the channel as built: the command has no room for rows). **Recommended: (a).** It
+  is +268 bytes per tick for the owner. **Needs the user's OK (snapshot v48).** It reverses decision F.
+- **S2 (chest contents, for kind D and B with an open chest): chest rows.** The chest's items (`Main.chest[i].item`, 40 rows for a
+  chest, the bank and piggy/safe rows) are not in the snapshot (only `PlayerSnap.chest`, the index, is). Chest clicks cannot run in the sim
+  without them. Options: (a) add the open chest's rows to the item table (list 7, up to 40 rows) and bump v48 (with S1, one bump);
+  (b) defer the chest clicks to a later part (8d2 part E) and keep them client-side until the user decides. **Needs the user's decision.**
+- **S3 (decision J, the blocked-slot pulse): an event.** Vanilla gets the pulse from the server message (`MessageBuffer.cs` 452), and
+  `QuickStacking.cs` 362 calls it locally. The port needs the sim to say which slot was refused. Options: (a) one byte of "last refused
+  slot" per player row (`PlayerSnap`, v48, the same bump as S1); (b) the client infers the refusal from the command it sent and the rows
+  it gets back (no field; needs the user's OK on the inference). **Recommended: (b)**, no bump, if the inference matches vanilla's refusal
+  cases; the test is the scripted click sequences. **Needs the user's OK.**
+- **I1 (modifier keys): the shift and control state is not in the input.** `ItemSlot.ControlInUse` (312) reads `Main.keyState`, and
+  `GetAlternateClickAction` reads shift. There is no `IN_*` bit for either. Options: two input bits in `requests`
+  (`REQ_SHIFT_HELD`, `REQ_CONTROL_HELD` at bits 15 and 16; `controls` is full at 32 bits, `requests` has 15 bits used). The input stays
+  42 bytes. **Needs the user's OK (two input bits).** The modifier words also go to kind
+  B's `ints` when the sim must know them.
+- **C1 (client-kept clocks, not in the sim): `Main.stackSplit`, `stackDelay`, the stack-split cooldown (`RefreshStackSplitCooldown` 1752,
+  `AddCooldown` 3462) and the held-click repeat.** A held click repeats with the client's timer, so the sim receives one command per repeat.
+  This is a new client-kept value set, the same pattern as decision 30. **Needs the user's OK.**
+- **C2 (client-kept, no change): the glow and pulse timers** (`inventoryGlowTime`, `playerSlotPulseEffects`, `GetGlow`, 8d1c named gap 1
+  crafting glow). Presentation only; the existing client rule. Named gap 1 (8d1c) still needs the user's answer; 8d2 does not decide it.
+- **C3 (decision E, `inventoryChestStack`): 8d2 reads it in the click gate** (`Draw` 41921-41924 writes it, `Handle` reads it through
+  `inventoryChestStack`). Keep it client-kept (decision E, recommended). **Confirm** that the click gate runs on the client and the sim
+  does not need it (a click on a chest-stack slot is a command with the gate applied before it is sent).
+- **S5 (Journey research state): check.** `TryResearchingItem` reads the research counts (`CreativeItemSacrificesCatalog` or the
+  player's creative tracker). If they are not in `PlayerSnap` or the world rows, a field is needed. The check is part of 8d2 part B's
+  first step (no new field until the check is done, and the field then needs the user's OK).
+- **Named, not decided here:** `Main.HoverItem` (8e1), `Main.keyState` for the favourite key (named gap 4: the favourite key is an input,
+  so a bit or the existing request set needs the user's OK; it is not part of the clicks above).
+
+### Slot hover (named gap 3 of 8d1c; moved here by the plan)
+
+- `MouseHover` 3176 (air slot: `Lang.inter` 9, 11-14, 57, 90-94; non-air: `Item.Name` and the `Main.HoverItem` clone, 8e1) and
+  `mouseInterface` for slots. Both are a function of the cursor and the rows, drawn each frame as the icon hover is (8d1c B2.2, `EquipHover`).
+  No snapshot field, no command, no client-kept value expected; the `mouseInterface` value is per-frame UI output, the same as the icons'.
+  **To confirm** with the user only if a client-kept value is wanted for `mouseInterface` (no new value is proposed).
+
+### The parts (after the user's answers; each its own stop, probe fixture, per-call test, two runs, status and commit)
+
+| part | what | needs first | est. |
+|---|---|---|---|
+| 8d2a | kinds B and C (the left and right clicks on the inventory grid), S1 (v48 with the carried row) | S1 (v48), kinds B and C, C1 | ~600 C# / 500 Rust |
+| 8d2b | kind A (favourite, loadout share) and kind D for trash and quick move (not chests) | kinds A and D; I1 for shift | ~400 / 350 |
+| 8d2c | kind E (equip swap, vanity, `TryItemSwap`, the swap sounds) | kind E | ~500 / 450 |
+| 8d2d | kind F (the icon toggles, the hide icons' click on `mouseLeftRelease`) | kind F | ~250 / 200 |
+| 8d2e | chest and bank clicks (`TryOpenContainer`, transfers) | S2 decision | ~400 / 400 |
+| 8d2f | blocked-slot pulse (decision J) | S3 decision | ~100 / 100 |
+| 8d2g | slot hover (`MouseHover` names, `OverrideHover` non-favourite branch, `mouseInterface`), draws only | none (no new value), after 8d2a to 8d2d | ~300 / 200 |
+
+### The exact list of things that need the user's OK (the stop)
+
+1. **Command kinds A to F** (six kinds in the decision-29 channel, numbers 2 to 7), or a narrower list.
+2. **Snapshot v48 (one bump):** the carried item row (S1, reverses decision F) and, if chests run in the sim, the open chest's rows (S2a).
+3. **Decision on chests (S2):** the chest rows in v48, or chest clicks deferred to 8d2e with the chest client-side for now.
+4. **Decision J (the blocked pulse):** inference on the client (S3b, recommended, no field) or a sim byte (S3a).
+5. **Input bits I1:** `requests` bits 15 and 16 for shift and control (the favourite key is not in this list: named gap 4).
+6. **Client-kept clocks C1:** `stackSplit`, `stackDelay`, the split cooldown and the held-click repeat.
+7. **Journey research (S5):** whether the research counts need a field (checked in 8d2b's first step; not decided here).
+8. **Carried over (not 8d2):** 8d1c named gap 1 (the crafting glow state), decision E's confirmation (C3), and the shop (8d5, decision 7).
+
+No code is written for these in Part 1. Part 0 is done (`2e8d34b`); the slot hover (8d2g) waits for the list above.
+
+
+## 8d2 status (2026-12-13): part 0 DONE (`2e8d34b`); the plan (Part 1) written; HARD STOP for the user's OK (no click code)
+
+Start: HEAD `4e9008b`. No window, no play test (`tools/run-playtest.sh` not run), no live driver, the smart cursor not touched. No
+snapshot, input, client-kept value or ABI change in this stop. Scratch under `reports/tmp-8d2/`.
+
+### Part table
+
+| part | verdict | what | check |
+|---|---|---|---|
+| 0 (the layer 27 oracle) | DONE (`2e8d34b`) | probe setup: tile window, vanilla content chain, `MapHelper.Initialize`, a tile-backed chest fixture; inventory, chest, crafting `threw=0` | see "8d2 part 0" above |
+| 1 (the plan) | DONE (this commit) | "8d2 part 0" and "8d2 plan" sections: the click paths, the command kinds A to F, S1 to S5, I1, C1 to C3, the parts 8d2a to 8d2g | docs only |
+| 8d2a to 8d2g (the code) | NOT STARTED: HARD STOP | each needs the list in "The exact list of things that need the user's OK" | none |
+
+Why the stop: the plan needs a snapshot bump (the carried item, S1; reverses decision F), six new command kinds (A to F), two input bits
+(I1), and a client-kept clock set (C1). The rule of this stop treats each of those as the user's decision. Slot hover (8d2g) needs no new
+value, but it comes after the clicks in vanilla's order, so it waits too.
+
+### The user's OK, exact (repeated from the plan)
+
+1. Command kinds 2 to 7 (A `SLOT_TOGGLE`, B `SLOT_LEFT`, C `SLOT_RIGHT`, D `SLOT_ALT`, E `EQUIP_SWAP`, F `HIDE_TOGGLE`), or a narrower list.
+2. Snapshot v48, one bump: the carried item row (S1, reverses decision F); the open chest's rows too if the chest clicks run in the sim (S2).
+3. Chest clicks: in v48 (S2a), or deferred to 8d2e with the chest client-side.
+4. Decision J, the blocked pulse: client inference (S3b, recommended, no field) or a sim byte (S3a).
+5. Input bits `REQ_SHIFT_HELD` (bit 15) and `REQ_CONTROL_HELD` (bit 16) (I1).
+6. Client-kept clocks `stackSplit`, `stackDelay`, the split cooldown, the held-click repeat (C1).
+7. Journey research state: whether it needs a field (S5; checked in 8d2b).
+8. Not 8d2 but open: 8d1c gap 1 (the crafting glow), decision E's confirmation (C3), the shop (8d5, decision 7).
+
+### Gates (part 0; the tree at `2e8d34b` plus this section)
+
+- `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715` (logs `reports/tmp-8d2/build-probe-4.log`).
+- `tools/build-server.sh` and `tools/build-host.sh`: not run (no server or host change).
+- Per-call (`rust/`, `cargo test --release -p trs_ui --test equip_page --test hotbar_layer --test inventory_layer`): `equipment pages: 20 states,
+  924 calls compared, 0 failing`; `hotbar layer: 28 states, 5403 calls compared, 0 failing`; `inventory layer: 4 states, 177 calls compared, 0 failing`.
+- NPC `V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh 8d2p0-npc`: `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0`. Projectile
+  `V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh 8d2p0-proj`: `types 1136; PASS 1114; DRAW 3; NO_PORT_PATH 19; THROWS 2`. Both the same as 8d1c.
+- UI recordings: `inventory`, `chest`, `crafting` each run twice (`x`, `y`): `rec.jsonl` and `rec.jsonl.batch` EQUAL; `hud`, `chat`, `npcchat`
+  EQUAL to `reports/tmp-8/ui-<state>-r2`. New baseline `reports/tmp-8/ui-{inventory,chest,crafting}-r3` (the r2 files kept).
+- NOT run: `cargo test --release --workspace` (no Rust change; the three per-call tests above ran); the flag-off `world_snapshot`
+  cmp (the probe's UI path only, no world render change; recorded here as not run); the oracle sweep and the player census (no sim or
+  host change). Equipment recordings (`eq*` states) were not re-recorded: the tile window change is in the UI-record path and the
+  per-call tests (which use the stored canon) pass; a before/after record of an `eq*` state is a named gap.
+
+### Commits (local, not pushed)
+
+- `2e8d34b` part 0: the probe setup (`csharp/spike/headless/DrawRecordProbe.cs`).
+- This commit: the plan (Part 1 and this status) in `plans/70-ui-and-audio.md`, and the CLAUDE.md step-8 pointer.
+
+### Named gaps
+
+1. The `eq*` records are not compared before and after the probe change (see the gates).
+2. Layer 27 is a vanilla run now, so the 8d1c hover replica (`ProbeEquipExtras`) can be checked against it; that check is 8d2g's work.
+3. Shift and control (I1), the stack-split clocks (C1), the carried item (S1), chest rows (S2), the blocked pulse (S3), the Journey research
+   state (S5): all waiting for the user (the list above).
+4. The favourite key (`OverrideHover`, 8d1c named gap 4) is an input and needs the user's decision with I1.
+
+### Handoff (to the user, then the next run)
+
+- Answer the eight items above. The next run starts at 8d2a (B and C, with S1 and v48 if approved), or at the item the user picks.
+- Until the answers, 8d2 is stopped: no command kind, no bump, no input bit, no client value is in the tree.
