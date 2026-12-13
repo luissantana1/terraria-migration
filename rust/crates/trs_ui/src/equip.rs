@@ -73,6 +73,8 @@ pub struct EquipFrame {
     /// `unlockedSuperCart` and `enabledSuperCart` (v47, decision 32): the super cart icon of EquipPage 2.
     pub unlocked_super_cart: bool,
     pub enabled_super_cart: bool,
+    /// `Main.mouseItem` (decision F: a copy of its row), `None` when the carried item is air.
+    pub carried: Option<InvItem>,
     /// The client's visual-effects time and its record of the last loadout change (decision 30).
     pub time_for_visual_effects: f64,
     pub loadout_change_time: f64,
@@ -254,6 +256,22 @@ fn remap(value: f32, from_min: f32, from_max: f32, to_min: f32, to_max: f32) -> 
 /// `ItemSlot.GetColorByLoadout(slot, context)` (ItemSlot.cs 2784-2798): the loadout colour times `Main.inventoryBack` (the Vector4
 /// product, truncated to bytes), then `Color.Lerp` towards white by the flash term `Remap(now - lastChange, 0, 30, 0.5, 0)` cubed
 /// (zero unless `flashy`). The clock values are the client's (decision 30).
+/// `ItemSlot.TryGetSlotColor` (ItemSlot.cs 2805-2833): the loadout's slot colour as the table holds it (no background, no flash);
+/// `[0, 0, 0, 0]` when the context or the loadout has none (vanilla returns false and leaves the default colour).
+pub fn slot_color(context: i32, loadout_index: i32) -> [u8; 4] {
+    let num = match context {
+        8 | 10 => 0,
+        9 | 11 => 1,
+        12 => 2,
+        _ => return [0, 0, 0, 0],
+    };
+    if (0..3).contains(&loadout_index) {
+        LOADOUT_SLOT_COLORS[loadout_index as usize][num]
+    } else {
+        [0, 0, 0, 0]
+    }
+}
+
 pub fn loadout_color(context: i32, loadout_index: i32, inventory_back: [u8; 4], now: f64, last_change: f64, flashy: bool) -> [u8; 4] {
     let mut color = WHITE;
     let num = match context {
@@ -319,7 +337,9 @@ pub fn draw_equip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, 
     let mut num15 = empty_icon(context, slot);
     let mut num16: i32 = -1;
     let mut num18: i32 = -1;
-    let mut fade = 1.0f32;
+    // The carried item's fade (dim) and highlight (ItemSlot.Draw 2334-2336, 2360); the shared item's 0.6 multiplies the dim (2465-2467).
+    let (dim, highlight) = carried_effect(f, t, context, slot)?;
+    let mut fade = dim;
     if can_share(context) {
         let (shared, from) = if context == 12 { effective_dye(t, slot) } else { effective_armor(t, slot) };
         if air(&own.item) && from.is_some() {
@@ -355,7 +375,23 @@ pub fn draw_equip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, 
     }
     let value = assets.get(name);
     let s = scale;
-    batch.draw(value.id, value.size, None, Dst::Pos(position), color_mul(color2, 1.0), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+    let bg = color_mul(color2, dim);
+    batch.draw(value.id, value.size, None, Dst::Pos(position), bg, 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+    // The highlight (ItemSlot.cs 2360-2380): the slot colour (`TryGetSlotColor` on Inventory_Back13, else the fixed colour of the
+    // background), with the background's alpha, doubled, drawn as Inventory_Back22 at the slot.
+    if highlight {
+        let a = bg[3];
+        let c4 = if name == "Images/Inventory_Back3" {
+            [50, 106, 46, a]
+        } else if name == "Images/Inventory_Back12" {
+            [45, 85, 105, a]
+        } else {
+            let lc = slot_color(context, f.loadout_index);
+            [lc[0], lc[1], lc[2], a]
+        };
+        let hl = assets.get("Images/Inventory_Back22");
+        batch.draw(hl.id, hl.size, None, Dst::Pos(position), color_mul(c4, 2.0), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+    }
 
     let vector = [value.size[0] as f32 * s, value.size[1] as f32 * s];
     // The empty-slot icon (ItemSlot.cs 2474-2482): Extra 54 is a 3 by 7 sheet of 34 by 34 frames, drawn 2 pixels smaller, at 0.35.
@@ -396,7 +432,7 @@ pub fn draw_equip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, 
         if num16 != -1 {
             let idx = (313 + num16).clamp(313, 315);
             let tex = assets.get(&format!("Images/Extra_{idx}"));
-            batch.draw(tex.id, tex.size, Some([0, 0, tex.size[0] as i32, tex.size[1] as i32]), Dst::Pos(position), color_mul(WHITE, 0.7), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+            batch.draw(tex.id, tex.size, Some([0, 0, tex.size[0] as i32, tex.size[1] as i32]), Dst::Pos(position), color_mul(WHITE, 0.7 * dim), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
         }
     }
     Ok(())
@@ -408,6 +444,42 @@ fn color_f(r: f32, g: f32, b: f32, a: f32) -> [u8; 4] {
 }
 
 /// The hide icon of a slot (`spriteBatch.Draw(tick, point, White * 0.7f)`, Main.cs 42117-42119 and 42314-42319).
+/// `ItemSlot.GetDimSlotForMouseItem` and `ShouldHighlightSlotForMouseItem` (ItemSlot.cs 1274-1398) for the equipment contexts 8-12 and
+/// 33, with the carried item `f.carried`: returns the fade (1, or 0.5 when the slot would dim) and whether the slot is highlighted.
+/// Contexts 16-20 need `Main.projHook` and `Main.vanityPet` (not ported) for an item with a mount, a buff or a shoot; such a carried
+/// item is `CarriedMountOrPet`, and any other item dims every slot of 16-20 without a highlight.
+pub fn carried_effect(f: &EquipFrame, t: &EquipTables, context: i32, slot: usize) -> Result<(f32, bool), SlotDrawError> {
+    let Some(c) = f.carried else {
+        return Ok((1.0, false));
+    };
+    let it = &c.item;
+    if air(it) {
+        return Ok((1.0, false));
+    }
+    let (dim, highlight) = match context {
+        8..=11 => {
+            let fits = unlocked(f, slot) && can_equip_in_armor_slot(&t.armor, it, slot);
+            let highlight = (it.vanity != 0) == (slot >= 10) && t.armor[slot].item.type_ != it.type_ && fits;
+            (!fits, highlight)
+        }
+        12 => {
+            let usable = unlocked(f, slot);
+            (!usable || it.dye == 0, usable && it.dye > 0)
+        }
+        33 => (it.dye == 0, it.dye > 0),
+        16..=20 => {
+            // Every test of 16-20 needs a mount, a buff or a hook projectile to be true; an item with none of them fails each
+            // highlight and fails each fade test (so 0.5), without the tables. An item with any of them needs the tables.
+            if it.mount_type != -1 || it.buff_type > 0 || it.shoot != 0 {
+                return Err(SlotDrawError::CarriedMountOrPet);
+            }
+            (true, false)
+        }
+        _ => (false, false),
+    };
+    Ok((if dim { 0.5 } else { 1.0 }, highlight))
+}
+
 fn draw_tick(batch: &mut UiBatch, assets: &Assets, hidden: bool, at: [f32; 2]) -> Result<(), SlotDrawError> {
     let name = if hidden { "Images/Inventory_Tick_Off" } else { "Images/Inventory_Tick_On" };
     let tex = assets.get(name);
@@ -459,7 +531,7 @@ pub fn equip_page0(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &
         let mut f2 = *f;
         f2.slot.inventory_back = if flag6 { back } else { locked };
         at(&f2, context2, num40, num41, num42, batch)?;
-        if num40 > 2 {
+        if num40 > 2 && f.carried.is_none() {
             draw_tick(batch, assets, f.hide_visible_accessory[num40], [num43 as f32, num44 as f32])?;
         }
     }
@@ -519,10 +591,10 @@ pub fn equip_page2(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &
             };
             let y = num20 + m as i32 * 47;
             draw_equip_slot(batch, assets, fonts, f, t, context, m, [x as f32, y as f32], lay.scale, input)?;
-            if num25 != -1 {
+            if num25 != -1 && f.carried.is_none() {
                 draw_tick(batch, assets, f.hide_misc[num25 as usize], [(x + 34) as f32, (y - 2) as f32])?;
             }
-            if context == 18 && f.unlocked_super_cart {
+            if context == 18 && f.unlocked_super_cart && f.carried.is_none() {
                 draw_super_cart(batch, assets, f.enabled_super_cart, [(x + 34) as f32, (y - 2) as f32])?;
             }
         }

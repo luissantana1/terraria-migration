@@ -112,6 +112,9 @@ pub enum SlotDrawError {
     /// A new-and-shiny item outside the override: `Options.HighlightNewItems` (a client option) decides the background, and the
     /// frame does not carry it (8d1b1 named gap).
     NewAndShiny,
+    /// The carried item in a mount or pet context (16-20, ItemSlot.cs 1274-1398): `Main.projHook` and `Main.vanityPet` are not ported
+    /// (plan 70, 8d1c named gap), so the highlight and the fade cannot be computed.
+    CarriedMountOrPet,
 }
 
 impl From<UiError> for SlotDrawError {

@@ -4920,6 +4920,16 @@ internal sealed class DrawProbeGame : Main
 		p.CurrentLoadoutIndex = state == "eqloadout1" || state == "eqflash" ? 1 : (state == "eqloadout2" ? 2 : 0);
 		if (state == "eqhide") { p.hideVisibleAccessory[3] = true; p.hideVisibleAccessory[5] = true; }
 		if (state == "eqmischide") { p.hideMisc[0] = true; p.hideMisc[4] = true; }
+		// Plan 70 (8d1c part B1): the carried item (Main.mouseItem, decision F: a copy of a row). eqcarryarmor: a helmet (highlights the armour
+		// slots); eqcarryacc: a shield (the accessory slots); eqcarrydye: a dye (the dye slots and the misc dyes); eqcarryvanity: a vanity shirt.
+		if (state.StartsWith("eqcarry"))
+		{
+			mouseItem = new Item();
+			if (state == "eqcarryarmor") mouseItem.SetDefaults(ItemID.IronHelmet);
+			if (state == "eqcarryacc") mouseItem.SetDefaults(ItemID.CobaltShield);
+			if (state == "eqcarrydye") mouseItem.SetDefaults(ItemID.RedDye);
+			if (state == "eqcarryvanity") mouseItem.SetDefaults(ItemID.FamiliarShirt);
+		}
 		// Plan 70 (8d1c, decision 32): the super cart icon of EquipPage 2. eqcartu: unlocked and enabled (texture Extra 255); eqcartd: unlocked and disabled (Extra 256).
 		if (state == "eqcartu" || state == "eqcartd") { p.unlockedSuperCart = true; p.enabledSuperCart = state == "eqcartu"; }
 		// The window size is 0 in this run (no window): the fixture fixes the screen at 1920x1080, and the map is off (vanilla
@@ -4934,6 +4944,7 @@ internal sealed class DrawProbeGame : Main
 			+ " accessory=" + (it.accessory ? 1 : 0) + " vanity=" + (it.vanity ? 1 : 0) + " headSlot=" + it.headSlot + " bodySlot=" + it.bodySlot
 			+ " legSlot=" + it.legSlot + " wingSlot=" + it.wingSlot + " animated=" + (Main.itemAnimations[it.type] != null ? 1 : 0)
 			+ " affix=" + it.AffixName();
+		if (!mouseItem.IsAir) Console.WriteLine(line("[eq-carried]", mouseItem) + " mountType=" + mouseItem.mountType + " buffType=" + mouseItem.buffType);
 		for (int k = 0; k < 20; k++) Console.WriteLine(line("[eq-slot] armor k=" + k, p.armor[k]));
 		for (int k = 0; k < 10; k++) Console.WriteLine(line("[eq-slot] dye k=" + k, p.dye[k]));
 		for (int k = 0; k < 5; k++) Console.WriteLine(line("[eq-slot] misc k=" + k, p.miscEquips[k]));
@@ -4950,6 +4961,8 @@ internal sealed class DrawProbeGame : Main
 	{
 		if (!uiState.StartsWith("eq")) return;
 		bool page2 = uiState == "eqmisc" || uiState == "eqmischide" || uiState == "eqcartu" || uiState == "eqcartd";
+		// Plan 70 (8d1c part B1): the carried-item states draw both equipment pages in one run (armour page, then misc page).
+		bool carry = uiState.StartsWith("eqcarry");
 		Player p = player[0];
 		// SetZoom_UI resets the screen size (0 in this run, no window): the fixture sets it after the zoom, at 1920x1080, and mH at 0 (the map is
 		// not drawn here; vanilla sets mH to 0 when the map is off).
@@ -4973,7 +4986,7 @@ internal sealed class DrawProbeGame : Main
 			+ " unlockedSuperCart=" + (p.unlockedSuperCart ? 1 : 0) + " enabledSuperCart=" + (p.enabledSuperCart ? 1 : 0)
 			+ " hideMisc=" + hideMiscBits + " hideVisible=" + hideVisibleBits + " demonHeartShown=" + (p.CanDemonHeartAccessoryBeShown() ? 1 : 0)
 			+ " masterShown=" + (p.CanMasterModeAccessoryBeShown() ? 1 : 0) + " ghost=" + (p.ghost ? 1 : 0));
-		if (!page2)
+		if (!page2 || carry)
 		{
 			// DrawInventory's EquipPage 0 (Main.cs 42257-42411), the three slot loops.
 			Microsoft.Xna.Framework.Color color = inventoryBack;
@@ -4998,7 +5011,7 @@ internal sealed class DrawProbeGame : Main
 				if (p.hideVisibleAccessory[num40]) value3 = TextureAssets.InventoryTickOff.Value;
 				inventoryBack = (flag6 ? color : color2);
 				Terraria.UI.ItemSlot.Draw(spriteBatch, p.armor, context2, num40, new Microsoft.Xna.Framework.Vector2(num41, num42));
-				if (num40 > 2) Terraria.PortDiag.DrawRecorder.Draw(spriteBatch, value3, new Microsoft.Xna.Framework.Vector2(num43, num44), Microsoft.Xna.Framework.Color.White * 0.7f, caller: "DrawEquipTick");
+				if (num40 > 2 && mouseItem.IsAir) Terraria.PortDiag.DrawRecorder.Draw(spriteBatch, value3, new Microsoft.Xna.Framework.Vector2(num43, num44), Microsoft.Xna.Framework.Color.White * 0.7f, caller: "DrawEquipTick");
 			}
 			num39 = -1;
 			for (int num46 = 10; num46 < 20; num46++)
@@ -5032,7 +5045,7 @@ internal sealed class DrawProbeGame : Main
 			}
 			inventoryBack = color;
 		}
-		else
+		if (page2 || carry)
 		{
 			// DrawInventory's EquipPage 2 (Main.cs 42059-42177), the misc loops: no per-slot inventoryBack; the buff icons are not drawn.
 			Terraria.PortDiag.DrawRecorder.Layer("DrawEquipMisc");
@@ -5064,7 +5077,7 @@ internal sealed class DrawProbeGame : Main
 					Microsoft.Xna.Framework.Graphics.Texture2D value2 = TextureAssets.InventoryTickOn.Value;
 					Microsoft.Xna.Framework.Rectangle r2 = new Microsoft.Xna.Framework.Rectangle(r.Left + 34, r.Top - 2, value2.Width, value2.Height);
 					Terraria.UI.ItemSlot.Draw(spriteBatch, inv, context, m, new Microsoft.Xna.Framework.Vector2(r.X, r.Y));
-					if (num25 != -1)
+					if (num25 != -1 && mouseItem.IsAir)
 					{
 						if (p.hideMisc[num25]) value2 = TextureAssets.InventoryTickOff.Value;
 						Terraria.PortDiag.DrawRecorder.Draw(spriteBatch, value2, new Microsoft.Xna.Framework.Vector2(r2.X, r2.Y), Microsoft.Xna.Framework.Color.White * 0.7f, caller: "DrawEquipTick");
@@ -5448,7 +5461,7 @@ internal sealed class DrawProbeGame : Main
 					break;
 				case "invgrid": case "invammo": case "invtrash": case "invtrashfull":
 					ProbeInvFixture(uiState); break;
-				case "eqloadout0": case "eqloadout1": case "eqloadout2": case "eqhide": case "eqflash": case "eqmisc": case "eqmischide": case "eqcartu": case "eqcartd":
+				case "eqloadout0": case "eqloadout1": case "eqloadout2": case "eqhide": case "eqflash": case "eqmisc": case "eqmischide": case "eqcartu": case "eqcartd": case "eqcarryarmor": case "eqcarryacc": case "eqcarrydye": case "eqcarryvanity":
 					ProbeEquipFixture(uiState); break;
 				case "hotbar1": case "hotbar2": case "hotbar3": case "hotbarover": case "hotbarlock": case "hotbarlockoff": case "hotbarlockhover": case "hotbarscale":
 				case "hotbarsel0": case "hotbarsel1": case "hotbarsel2": case "hotbarsel3": case "hotbarsel4": case "hotbarsel5": case "hotbarsel6": case "hotbarsel7": case "hotbarsel8": case "hotbarsel9":

@@ -6,8 +6,9 @@
 //! folders `reports/tmp-8d1b2/ui-<state>-<letter>`, letters a and b cmp-equal on the draw records). The fixture's `[eq-...]` lines are
 //! the inputs; the canon's `F <section>` blocks are the vanilla draws of each section. Each draw line of the port equals vanilla's line
 //! for the same call, in order (glyph lines are not compared, the stack text and the rest are).
-//! The fixture is checked for the named gaps (`trs_ui::equip`): no carried item, the map push 0. The super cart (v47, decision 32)
-//! is in the fixture: states `eqcartu` (unlocked, enabled) and `eqcartd` (unlocked, disabled); the other states have it locked.
+//! The fixture is checked for the named gaps (`trs_ui::equip`): the map push 0. The super cart (v47, decision 32) is in the
+//! fixture: states `eqcartu` (unlocked, enabled) and `eqcartd` (unlocked, disabled). The carried item (8d1c part B1): states
+//! `eqcarryarmor`, `eqcarryacc`, `eqcarrydye`, `eqcarryvanity` (both pages in one run).
 
 mod common;
 
@@ -93,6 +94,9 @@ fn sampler_of(section: &[String]) -> SpriteSampler {
     match b.split_whitespace().nth(2).expect("sampler") {
         "Point/Clamp" => SpriteSampler::Point,
         "Linear/Clamp" => SpriteSampler::Linear,
+        // The carried-item states' batch is recorded as `null` (the SpriteBatch default is LinearClamp when Begin gets no sampler).
+        // Only the sampler of the batch is affected; the compared draw lines do not carry it (8d1c named gap: check on the play test).
+        "null" => SpriteSampler::Linear,
         "Anisotropic/Clamp" => SpriteSampler::Anisotropic,
         other => panic!("unknown sampler {other}"),
     }
@@ -132,8 +136,16 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
     let mut loadout_armor: [Vec<InvItem>; 3] = Default::default();
     let mut loadout_dye: [Vec<InvItem>; 3] = Default::default();
     let mut draw: Option<HashMap<String, String>> = None;
+    let mut carried: Option<InvItem> = None;
     for line in fixture.lines() {
-        if let Some(rest) = line.strip_prefix("[eq-slot] armor ") {
+        if let Some(rest) = line.strip_prefix("[eq-carried] ") {
+            // The carried item's mount and buff ids (the probe appends them: the slot rows do not carry them).
+            let mut item = item_of(rest);
+            let m = fields(rest);
+            item.item.mount_type = num(&m, "mountType");
+            item.item.buff_type = num(&m, "buffType");
+            carried = Some(item);
+        } else if let Some(rest) = line.strip_prefix("[eq-slot] armor ") {
             armor.push(item_of(rest));
         } else if let Some(rest) = line.strip_prefix("[eq-slot] dye ") {
             dye.push(item_of(rest));
@@ -154,9 +166,9 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
         }
     }
     let d = draw.ok_or("no [eq-client] line")?;
-    // The named gaps (trs_ui::equip): no carried item, the map push 0, the screen as the fixture sets it.
-    if num::<i32>(&d, "mouseItemAir") != 1 {
-        return Err("a carried item is in the fixture (8d1c): not ported".into());
+    // The carried item is in the fixture as `[eq-carried]` exactly when `mouseItemAir` is 0 (decision F).
+    if (num::<i32>(&d, "mouseItemAir") == 0) != carried.is_some() {
+        return Err("the carried item line and mouseItemAir disagree".into());
     }
     if num::<i32>(&d, "mH") != 0 {
         return Err("the map push is not 0: the map layer (8f) is not ported".into());
@@ -199,10 +211,15 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
         flashy: num::<i32>(&d, "flashy") != 0,
         unlocked_super_cart: num::<i32>(&d, "unlockedSuperCart") != 0,
         enabled_super_cart: num::<i32>(&d, "enabledSuperCart") != 0,
+        carried,
     };
     let layout = EquipLayout::new(num(&d, "screenWidth"));
     let text = TextInput::default();
 
+    // The carried-item states' batches are recorded with the sampler `null` in the vanilla lines (not the Point or Linear
+    // names of the other states; the cause is not found). The compared draws are the same; the port's batch sampler is
+    // Linear (the SpriteBatch default), so the vanilla `null` token is read as Linear here.
+    let canon = if canon.contains(" null ") { canon.replace(" null ", " Linear/Clamp ") } else { canon };
     let secs = sections(&canon);
     let mut compared = 0usize;
     let mut mismatches: Vec<String> = Vec::new();
