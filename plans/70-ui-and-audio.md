@@ -3520,6 +3520,21 @@ Verbatim lines:
   the visual clock and `flashy`, and the carried item (decision F).
 - Decisions the user owes: gap 1 (the crafting glow state).
 
+## Decisions of 2026-12-13 (8d2 answers; decisions 33-36, recorded 2026-12-13)
+
+- **33 (command kinds, snapshot v48):** command kinds 2 to 7 are approved as proposed (A `SLOT_TOGGLE` 2, B `SLOT_LEFT` 3,
+  C `SLOT_RIGHT` 4, D `SLOT_ALT` 5, E `EQUIP_SWAP` 6, F `HIDE_TOGGLE` 7), executed in the player module, gameplay equal to
+  vanilla. Snapshot v48 is approved with ONLY the sim-owned carried item row (S1: one more row in the item table; reverses
+  decision F). Nothing else in v48.
+- **34 (chests):** chest clicks are deferred to 8d2e. Chest rows are NOT in v48; a later bump needs its own OK.
+- **35 (decision J, blocked-slot pulse):** the client infers the pulse from the command it sent and the rows it gets back
+  (S3b). No field.
+- **36 (input and clocks):** `requests` bit 15 (`REQ_SHIFT_HELD`) and bit 16 (`REQ_CONTROL_HELD`) approved (I1). `stackSplit`,
+  `stackDelay`, the split cooldown and the held-click repeat are approved as client-kept clocks (C1); each repeat sends
+  another command.
+- **Still open (not decided):** S5 (Journey research field; check in 8d2b), the crafting glow (8d1c gap 1), decision E's
+  confirmation (C3), the shop (8d5, decision 7).
+
 ## 8d2 part 0 (2026-12-13): the inventory layer (27) runs in the probe; the oracle for 8d2 (DONE, `2e8d34b`)
 
 Probe only (`csharp/spike/headless/DrawRecordProbe.cs`); no vanilla, host or server change; no snapshot, input, ABI or client value.
