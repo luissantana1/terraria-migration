@@ -3738,3 +3738,64 @@ value, but it comes after the clicks in vanilla's order, so it waits too.
 
 - Answer the eight items above. The next run starts at 8d2a (B and C, with S1 and v48 if approved), or at the item the user picks.
 - Until the answers, 8d2 is stopped: no command kind, no bump, no input bit, no client value is in the tree.
+
+## 8d2a status (2026-12-13): snapshot v48 (the carried row) DONE (`ddd66f8`); bits 15-16 DONE (`f06345f`); the client clocks DONE (`ddd66f8`); kinds B and C and the click battery NOT DONE: HARD STOP (ABI)
+
+Start: HEAD `fb3a519`. Decisions 33-36 recorded first (`88fbfd7`). No window, no play test (`tools/run-playtest.sh` not run), no live driver, the smart cursor not touched.
+
+### Part table
+
+| part | verdict | what | check |
+|---|---|---|---|
+| 0 (decisions 33-36, rows) | DONE (`88fbfd7`) | plan 70 "Decisions of 2026-12-13", VALIDATION_RULES rows (4) | docs only |
+| 1 (S1: snapshot v48, the carried row) | DONE (`ddd66f8`) | `ITEM_TABLE_ROWS` 190 to 191; the carried row last: list `ITEM_LIST_CARRIED` (12), slot 0, `Main.mouseItem` packed for the owner (empty with no owner); `SNAP_VERSION` 48; C# `SimHost.SnapVersion` 48, `ItemTableRows` 191; the client `item_table` and `carried_from` read the row | oracle `version=48`; sweep `mismatches 0` (below) |
+| 2 (I1: bits 15 and 16) | DONE (`f06345f`) | `REQ_SHIFT_HELD` (bit 15) = `Main.keyState.PressingShift()`, `REQ_CONTROL_HELD` (bit 16) = `PressingControl()`, local player only; `PlayerInput::shift_held`, `control_held`; C# `SimInput.Capture`. Input stays 42 bytes | unit test in `sim::input` (23 pass) |
+| 3 (C1: client-kept clocks) | DONE (`ddd66f8`) | `trs_client::item_inputs::StackSplitClocks`: `draw_step` (Main.cs 63129-63174), `update_step` (63842-63848), `refresh_cooldown` (ItemSlot 1752-1762), `split_gate_open` (`stackSplit > 1` returns) | unit test `the_stack_split_clocks_follow_vanilla_steps` (14 item_inputs pass) |
+| 4 (kinds B and C, the click battery) | NOT DONE: HARD STOP | see "The stop" | none |
+
+### The ABI change (exact, part 1 and 2 only)
+
+- Snapshot v48: `ITEM_TABLE_ROWS` 191 (row 190 = list 12, slot 0, the carried item); `PlayerSnap` unchanged (2034 bytes); `[SIM] layout ... items=191/191 version=48`.
+- Input: `requests` bits 15 and 16 (no size change, 42 bytes).
+- No command kind, no player-record change, no FFI signature change.
+
+### The stop (kinds B and C)
+
+The Rust player module holds no inventory. `PlayerRecord` (generated `PlayerRecord.g.cs`, `player/record.rs`) has no item rows; the item table is output only (the host packs it, nothing writes it back). The only item data in the module is read-only (`ItemRecord` facts, `OutWriter::call` into C# for item functions). So a native `LeftClick`/`RightClick` cannot change a row or the carried item without either:
+- (a) a new item state in `PlayerRecord` and its generated `Apply` / `Capture` (a record ABI change, not in decisions 33-36), or
+- (b) the module calling back into C# to run vanilla `ItemSlot.LeftClick`/`RightClick` (a CALL-based run, not a port; the battery would compare vanilla with itself).
+
+Either is beyond the approved list, so kinds B and C are not implemented, the click helper is not written (a helper that builds records nothing consumes is not useful), and the click battery is not run. The user decides (a) or (b). Kinds A, D, E, F wait behind the same decision.
+
+### Gates (HEAD `f06345f` plus this section)
+
+- `cargo test --release --workspace` with `TRS_REQUIRE_GPU=1 TRS_LANG_PROBE=reports/tmp-8/s10-lang-k/lang-out TRS_LANG_DATA=~/.local/share/terraria-rs/lang/en-US` (log `reports/tmp-8d2a/cargo-test-workspace.log`): 50 result lines, passed 2159, failed 4; the 4 were `TRS_SHADER_ASM` and `TRS_TILE_ASM` not set. Rerun with `TRS_SHADER_ASM=~/.cache/xnb-shaders/work-7g1b/PixelShader.asm TRS_TILE_ASM=~/.cache/xnb-shaders/work-7g1b/TileShader.asm`: `horizon_gpu` 1 passed, `tile_gpu` 3 passed. Result: all pass.
+- Per-call: `equipment pages: 20 states, 924 calls compared, 0 failing`; `hotbar layer: 28 states, 5403 calls compared, 0 failing`; `inventory layer: 4 states, 177 calls compared, 0 failing`.
+- Battery: NOT RUN (no native command kind).
+- Builds: `tools/build-server.sh` csc exit=0 errors=0 warnings=710; `tools/build-host.sh` errors=0 warnings=715; `tools/build-draw-probe.sh` errors=0 warnings=715 (all after the last C# edit; logs `reports/tmp-8d2a/build-*.log`).
+- Oracle sweep (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8d2a/sweep-s1b 600`, `reports/run-server-91857.log`): `[SIM] layout ok: input=42/42 sync=30/30 effect=107/107 entity=293/293 world=114/114 trailRow=13/13 trailPoint=13/13 player=2034/2034 item=268/268 items=191/191 version=48`; `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, item tables 718, item rows 137138 (non-empty 0), hotbar counts shown 0, mismatches 0`. With `SNAP_ITEM_FIXTURE=1` (`reports/run-server-*` of `sweep-s1-fixture`): the same layout line and `item rows 137138 (non-empty 6589), hotbar counts shown 599, mismatches 0`.
+- Player census (`PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1`, `reports/tmp-8d2a/census`): `[PLAYER] update: native=713374 managed=0 failures=0 ready=1`; `[CAN-HIT] CanHitLine calls=156950 mismatches=0`.
+- NPC (`V1=g6n1 V2=g6n2 check.sh 8d2a-npc`): `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0`.
+- Projectile (`V1=h15 V2=h16 proj-check.sh 8d2a-proj`): `types 1136; PASS 1114; DRAW 3; NO_PORT_PATH 19; THROWS 2`.
+- Flag-off `world_snapshot` (`2145,274 960x540 1 12:00`, `reports/tmp-8d2a/ws.png`): `cmp` EQUAL to `reports/tmp-7c/ws/base.png`.
+- UI recordings (`tools/ui-inworld-run.sh 8d2a <state>`, folders `reports/tmp-8/ui-<state>-8d2a`): hud (81 lines), chat (92), npcchat (88) EQUAL to r2; inventory (254), chest (344), crafting (254) EQUAL to r3; `rec.jsonl` and `rec.jsonl.batch` both EQUAL; `threw=0` for the three layer states.
+
+### Named gaps
+
+1. The battery (kinds B and C) is not run: the stop above.
+2. `ShiftForcedOn` (ItemSlot.cs 252, 4477, 4495) is not in bit 15: the bit is the key state only. Vanilla's `ShiftInUse` also reads it. Needed by 8d2b (kind D / shift).
+3. The carried row is non-empty only in the sweep when `Main.mouseItem` is set; the oracle fixture does not set it (`csharp/server/PortDiag/SyntheticPlayer.cs` is not touched), so the non-empty packing of row 190 is checked by the Rust round-trip test only.
+4. The env-gated dump test `a_csharp_dump_with_the_item_fixture_reads_back_its_item_table` (`TRS_V44_DUMP`) expects 191 rows; a v44 dump no longer matches (not run with the variable).
+5. S5 (Journey research state), chest rows (decision 34, 8d2e), the blocked pulse (decision 35, client inference, 8d2f), the crafting glow, decision E, the shop: not touched.
+
+### Commits (local, not pushed)
+
+- `88fbfd7` decisions 33-36 (plan 70 and VALIDATION_RULES, 4 rows).
+- `ddd66f8` snapshot v48 (`SimHost.cs`, `sim/snapshot.rs`) and the client clocks (`trs_client/src/item_inputs.rs`).
+- `f06345f` bits 15-16 (`sim/input.rs`, `SimInput.cs`).
+- This section and the CLAUDE.md pointer: one docs commit after `f06345f`.
+
+### Handoff (to the user; 8d2a kinds B and C NOT started)
+
+- Decide the item state for the player module: (a) add the owner's item rows and the carried row to `PlayerRecord` (a record ABI change; needs an OK and its exact field list), or (b) keep vanilla's `ItemSlot` clicks as a C# call from the module (a CALL, not a port). Until then kinds B and C stay out.
+- Then 8d2a's battery and kinds B and C run as written in the part table.
