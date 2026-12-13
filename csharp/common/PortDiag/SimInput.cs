@@ -30,6 +30,8 @@ internal static unsafe class SimInput
 	internal const uint UsingGamepadReq = 1u << 6;
 	// Plan 70, 8c1 part 11 (decision A, 2026-12-12): Main.SmartCursorIsUsed as `requests` bit 7 (REQ_SMART_CURSOR_IS_USED).
 	internal const uint SmartCursorIsUsedReq = 1u << 7;
+	// Plan 70, 8d2a (decision 36, 2026-12-13): the shift and control keys held, as vanilla's Main.keyState reads (local player only).
+	internal const uint ShiftHeldReq = 1u << 15, ControlHeldReq = 1u << 16;
 
 	private static readonly sbyte[] _dark = new sbyte[256];
 	private static readonly uint[] _darkTick = new uint[256];
@@ -161,6 +163,9 @@ internal static unsafe class SimInput
 			if (GameInput.PlayerInput.UsingGamepad) requests |= UsingGamepadReq;
 			// Plan 70, 8c1 part 11 (decision A): Main.SmartCursorIsUsed, the persistent smart cursor toggle (local player only).
 			if (Main.SmartCursorIsUsed) requests |= SmartCursorIsUsedReq;
+			// Plan 70, 8d2a (decision 36): Main.keyState.PressingShift() / PressingControl(), as ItemSlot.ShiftInUse and ControlInUse read them.
+			if (Main.keyState.PressingShift()) requests |= ShiftHeldReq;
+			if (Main.keyState.PressingControl()) requests |= ControlHeldReq;
 		}
 		if (source == Local && !Main.dedServ)
 		{

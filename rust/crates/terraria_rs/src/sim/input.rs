@@ -70,6 +70,13 @@ pub const REQ_TOOL_MODE_MASK: u32 = 0b11_1111 << REQ_TOOL_MODE_SHIFT;
 /// The hotbar lock click (plan 70, 8d1a3, decision 29): the native client sets it for the tick of a click on the lock icon
 /// (`DrawHotbarLockIcon`, Main.cs 43408-43409); the player module flips `hbLocked` once and plays sound 22. Bit 14 was free.
 pub const REQ_HOTBAR_LOCK_TOGGLE: u32 = 1 << 14;
+/// The shift key held by the owning client (plan 70, 8d2a, decision 36): `Main.keyState.PressingShift()`, per tick, local
+/// player only. A reading, not a request: read with [`PlayerInput::shift_held`]. Bit 15 was free. It is the key state only;
+/// vanilla's `ItemSlot.ShiftInUse` also reads `ItemSlot.ShiftForcedOn` (a client static, named gap of 8d2a).
+pub const REQ_SHIFT_HELD: u32 = 1 << 15;
+/// The control key held by the owning client (plan 70, 8d2a, decision 36): `Main.keyState.PressingControl()`, per tick, local
+/// player only (vanilla's `ItemSlot.ControlInUse`). A reading, not a request: read with [`PlayerInput::control_held`]. Bit 16.
+pub const REQ_CONTROL_HELD: u32 = 1 << 16;
 
 /// Where the input came from (the host's three sources).
 pub const SOURCE_LOCAL: u8 = 0;
@@ -164,6 +171,16 @@ impl PlayerInput {
     /// `Main.SmartCursorIsUsed` of the owning client (the smart cursor toggle), from [`REQ_SMART_CURSOR_IS_USED`].
     pub fn smart_cursor_is_used(&self) -> bool {
         self.requests & REQ_SMART_CURSOR_IS_USED != 0
+    }
+
+    /// The shift key held by the owning client, from [`REQ_SHIFT_HELD`] (decision 36).
+    pub fn shift_held(&self) -> bool {
+        self.requests & REQ_SHIFT_HELD != 0
+    }
+
+    /// The control key held by the owning client, from [`REQ_CONTROL_HELD`] (decision 36).
+    pub fn control_held(&self) -> bool {
+        self.requests & REQ_CONTROL_HELD != 0
     }
 
     /// `WiresUI.Settings.ToolMode` (the `MultiToolMode` flags) of the owning client, from [`REQ_TOOL_MODE_MASK`].
@@ -296,6 +313,14 @@ mod tests {
             assert!(i.smart_cursor_is_used() && i.using_gamepad());
             assert_eq!(i.tool_mode(), mode as i32, "the smart cursor bit does not disturb the tool mode");
         }
+        // Shift and control held (plan 70, 8d2a, decision 36): requests bits 15 and 16, free of everything above.
+        assert_eq!((REQ_SHIFT_HELD, REQ_CONTROL_HELD), (1 << 15, 1 << 16));
+        assert_eq!((REQ_SHIFT_HELD | REQ_CONTROL_HELD) & (REQ_HOTBAR_LOCK_TOGGLE | REQ_SMART_CURSOR_IS_USED | REQ_USING_GAMEPAD | REQ_TOOL_MODE_MASK | REQ_QUICK_BUFF | REQ_LOADOUT_1 | REQ_LOADOUT_2 | REQ_LOADOUT_3 | REQ_NEXT_LOADOUT | REQ_PREVIOUS_LOADOUT), 0);
+        assert!(!PlayerInput::default().shift_held() && !PlayerInput::default().control_held());
+        let both = PlayerInput { requests: REQ_SHIFT_HELD | REQ_CONTROL_HELD | REQ_HOTBAR_LOCK_TOGGLE | (31 << REQ_TOOL_MODE_SHIFT), ..PlayerInput::default() };
+        assert!(both.shift_held() && both.control_held() && both.requests & REQ_HOTBAR_LOCK_TOGGLE != 0);
+        assert_eq!(both.tool_mode(), 31, "the modifier bits do not disturb the tool mode");
+        assert!(PlayerInput { requests: REQ_SHIFT_HELD, ..PlayerInput::default() }.shift_held() && !PlayerInput { requests: REQ_SHIFT_HELD, ..PlayerInput::default() }.control_held());
     }
 
     #[test]
