@@ -5,7 +5,7 @@
   more; every change gets a smoke test, and the automated gameplay and visual tests are the checks.
 - **Plans:** `PLATFORM_ARCHITECTURE.md` §11 gives the order of work; `plans/` has one document per step. Step 7 is
   closed: plan 69, "7g7 status (close-out of step 7)", "Handoff (after step 7)" and the leftovers L1-L4 (done to
-  snapshot v38; their open items are listed there). Plan 68 is lighting, 67 world layers. Step 8 (UI and audio) is plan 70, in progress: 8a, 8b1-8b5, 8c1, 8c2 done; 8d1 at "8d1a3 status" (its last
+  snapshot v38; their open items are listed there). Plan 68 is lighting, 67 world layers. Step 8 (UI and audio) is plan 70, in progress: 8a, 8b1-8b5, 8c1, 8c2 done; 8d1 at "8d1b1 status" (its last
   Handoff is the current state). The user's decisions are plan 70's "Decisions" list (1-29); the C# calls still left
   are plan 63's "Host table".
 - **8a tools:** `tools/rewriter --mode audio-trace` and `--mode ui-record` (plan 70, "8a status"); the UI probe records

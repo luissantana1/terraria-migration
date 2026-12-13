@@ -3219,3 +3219,63 @@ Verbatim lines:
 - The command records are defined (four slots, kind 1 implemented). 8d2 adds kinds here, not new bits.
 - Named gaps (decided by the user later): `controlTorch` (step 9, caller-supplied now); `blockMouse` and `IgnoreMouseInterface` (client, caller-supplied now).
 - The smart cursor switch stays paused (plan 70, 8c1 part 14): the channel gives the module its bits; the switch is a separate decision.
+
+## 8d1b1 status (2026-12-13): inventory grid, ammo row and trash slot draws (contexts 0, 2, 6) DONE as draws; the inventory layer (27) is NOT wired to a live driver; 8d1b2 NOT started
+
+Start: HEAD `7730e5b` (the 8d1b1 code commit, on top of `d56b326`). No window, on-screen or play test (`tools/run-playtest.sh` not run). No hash is a gate. `host/` and `server/` not hand-edited (built by `tools/build-server.sh` and `tools/build-host.sh`). No snapshot bump, no client-kept value, no input bit, no ABI change. The smart cursor is NOT switched.
+
+### Part table
+
+| part | verdict | what | check |
+|---|---|---|---|
+| (1) the grid (41905-41926, chest-stack write per decision E) | DONE (`7730e5b`) | `trs_ui/src/slot.rs` and `inworld.rs`; state `invgrid` (50 slots: favorites, new-and-shiny, stacks; no coins) | `inventory_layer` invgrid 150 calls, 0 failing; a1/b1 vanilla recordings cmp-equal per state |
+| (2) the ammo row | DONE (`7730e5b`) | state `invammo` | invammo 23 calls, 0 failing; cmp-equal |
+| (3) `DrawTrashItemSlot` (43266) | DONE (`7730e5b`) | states `invtrash`, `invtrashfull` | invtrash 2, invtrashfull 2 calls, 0 failing; cmp-equal |
+| (4) probe and check tool | DONE (`7730e5b`) | `DrawRecordProbe.cs`, `tools/ui-inventory-check.py`, fixtures and canon files under `tests/data/inv_*` | build-draw-probe.sh (below) |
+
+Per-call test: `cargo test -p trs_ui --test inventory_layer`: 177 calls (invgrid 150, invammo 23, invtrash 2, invtrashfull 2), 0 failing. Hotbar layer: 5403 calls, 0 failing.
+
+### Named gaps
+
+- The inventory glow and pulse are taken as inactive (fixture-checked only; no live state).
+- `Options.HighlightNewItems` is not read (taken as its fixture value).
+- The carried item (the mouse-held item) is taken as air: 8d1c.
+- The trash slot takes `ChestOrShopUIVisible` as an input (the caller passes it; no live driver).
+- No live driver calls the inventory layer (27); the driver is 8e1 with the other in-world layers, plus 8d2 for clicks.
+
+### Checks that are NOT done, and why
+
+- Play tests and `tools/run-playtest.sh`: never run in this part (rules; the user's quiet machine).
+- Oracle and census runs: not run; this part changes draw code only, no sim or snapshot field.
+- Equipment pages (8d1b2), coins and savings (8d3), clicks (8d2), carried item (8d1c): not in this part.
+
+### Gates (HEAD `7730e5b` plus this section; logs in `reports/tmp-8d1b1-*` and the run logs named)
+
+Verbatim lines:
+- `cargo test --release --workspace`: 49 `test result` lines, `passed=2158 failed=0` (log `reports/tmp-8d1b1-cargo-test.log`; already run before this close-out, not rerun).
+- `cargo test -p trs_ui --test inventory_layer`: 177 calls (invgrid 150, invammo 23, invtrash 2, invtrashfull 2), 0 failing; a1/b1 vanilla recordings cmp-equal per state (already run).
+- `hotbar layer: 5403 calls, 0 failing` (already run).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`.
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`.
+- `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715` (already run).
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh 8d1b1-npc`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh 8d1b1-proj`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Flag-off `world_snapshot` (`cargo run --release -q -p trs_client --example world_snapshot -- ../reports/tmp-8d1b1-ws/The_Dope_Base.wld ../reports/tmp-8d1b1/ws-p1.png 2145,274 960x540 1 12:00`, run in `rust/`, with the `TRS_*` flags unset as in `gate-7g7.sh`): `cmp` EQUAL with `reports/tmp-7c/ws/base.png`.
+- 8a UI regression (`tools/ui-inworld-run.sh d1b1 <state>` vs `reports/tmp-8/ui-<state>-r2`, `rec.jsonl` and `rec.jsonl.batch`):
+  - hud: `[ui-record] layers=43 drawn=43 threw=0`; EQUAL (81 lines).
+  - chat: `layers=43 drawn=43 threw=0`; EQUAL (92 lines).
+  - npcchat: `layers=43 drawn=43 threw=0`; EQUAL (88 lines).
+  - inventory: `layers=43 drawn=42 threw=1`; EQUAL (240 lines).
+  - chest: `layers=43 drawn=42 threw=1`; EQUAL (240 lines).
+  - crafting: `layers=43 drawn=42 threw=1`; EQUAL (240 lines). The inventory, chest and crafting `threw=1` is the known 8a state, also in the r2 references.
+  - Six of six EQUAL.
+
+### Commits (local, not pushed)
+
+- `7730e5b` 8d1b1: inventory grid, ammo row and trash slot draws (contexts 0, 2, 6).
+- This section and the CLAUDE.md pointer: one docs commit after `7730e5b`.
+
+### Handoff (to 8d1b2; 8d1b2 NOT started)
+
+- Next per plan 70's 8d1b2 line: equipment pages (contexts 8-12, 16-20, 33) and loadout colours (`GetColorByLoadout`). The `Hide` field question (plan 70, 8d1a3 handoff) is still open for the user.
+- The user decides whether to go on with 8d1b2 now.
