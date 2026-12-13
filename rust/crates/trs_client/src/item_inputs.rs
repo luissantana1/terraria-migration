@@ -251,6 +251,9 @@ pub struct PlayerItemScalars {
     pub hide_visible_accessory: [bool; 10],
     /// `hideMisc[0..4]` (v46, decision 31): the misc equip slots' hide bits (`miscEquips[k]` hidden when set).
     pub hide_misc: [bool; 5],
+    /// `unlockedSuperCart` and `enabledSuperCart` (v47, decision 32: bits 0 and 1 of the snapshot byte).
+    pub unlocked_super_cart: bool,
+    pub enabled_super_cart: bool,
     /// `ownedProjectileCounts[1098]` and `[1123]` (the item icon's draw, ItemSlot.cs 2955).
     pub owned_1098: i32,
     pub owned_1123: i32,
@@ -270,6 +273,8 @@ pub fn scalars(p: &PlayerSnap) -> PlayerItemScalars {
         any_to_spectate: p.any_to_spectate != 0,
         hide_visible_accessory: hide,
         hide_misc: std::array::from_fn(|k| p.hide_misc & (1 << k) != 0),
+        unlocked_super_cart: p.super_cart & 1 != 0,
+        enabled_super_cart: p.super_cart & 2 != 0,
         owned_1098: i32::from(p.owned_counts[2]),
         owned_1123: i32::from(p.owned_counts[3]),
     }
@@ -354,6 +359,16 @@ mod tests {
     fn the_hide_misc_bits_are_read_from_the_snapshot_byte() {
         let p = PlayerSnap { hide_misc: 0b1_0100, ..PlayerSnap::default() };
         assert_eq!(scalars(&p).hide_misc, [false, false, true, false, true]);
+    }
+
+    #[test]
+    fn the_super_cart_bits_are_read_from_the_snapshot_byte() {
+        let p = PlayerSnap { super_cart: 0b10, ..PlayerSnap::default() };
+        let s = scalars(&p);
+        assert!(!s.unlocked_super_cart && s.enabled_super_cart);
+        let p = PlayerSnap { super_cart: 0b11, ..PlayerSnap::default() };
+        let s = scalars(&p);
+        assert!(s.unlocked_super_cart && s.enabled_super_cart);
     }
 
     fn row(list: u8, slot: u8, type_: i32, stack: i32) -> ItemRow {
