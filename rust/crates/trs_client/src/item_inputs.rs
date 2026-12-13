@@ -249,6 +249,8 @@ pub struct PlayerItemScalars {
     pub any_to_spectate: bool,
     /// `hideVisibleAccessory[0..9]`.
     pub hide_visible_accessory: [bool; 10],
+    /// `hideMisc[0..4]` (v46, decision 31): the misc equip slots' hide bits (`miscEquips[k]` hidden when set).
+    pub hide_misc: [bool; 5],
     /// `ownedProjectileCounts[1098]` and `[1123]` (the item icon's draw, ItemSlot.cs 2955).
     pub owned_1098: i32,
     pub owned_1123: i32,
@@ -267,6 +269,7 @@ pub fn scalars(p: &PlayerSnap) -> PlayerItemScalars {
         current_loadout_index: p.current_loadout_index,
         any_to_spectate: p.any_to_spectate != 0,
         hide_visible_accessory: hide,
+        hide_misc: std::array::from_fn(|k| p.hide_misc & (1 << k) != 0),
         owned_1098: i32::from(p.owned_counts[2]),
         owned_1123: i32::from(p.owned_counts[3]),
     }
@@ -302,9 +305,56 @@ pub fn apply_lock_gate(l: &mut trs_ui::inworld::LockIcon, g: HoverGate) {
     l.ignore_mouse_interface = g.ignore_mouse_interface;
 }
 
+/// The client-kept loadout-change clock (plan 70, 8d1b2, decision 30). Vanilla's `ItemSlot._lastTimeForVisualEffectsThatLoadoutWasChanged`
+/// is set by `RecordLoadoutChange` at the switch; the native client sees the switch as a change of `current_loadout_index` in the
+/// snapshot, and records its own visual-effects time then. The first snapshot seeds the index and records nothing (the clock starts
+/// at 0, as vanilla's static does). Not in the snapshot; no bump.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct LoadoutClock {
+    seen: Option<i32>,
+    last_change: f64,
+}
+
+impl LoadoutClock {
+    /// Looks at the snapshot's loadout index; `now` is the client's visual-effects time (vanilla `Main.timeForVisualEffects`).
+    pub fn observe(&mut self, current_loadout_index: i32, now: f64) {
+        if let Some(prev) = self.seen {
+            if prev != current_loadout_index {
+                self.last_change = now;
+            }
+        }
+        self.seen = Some(current_loadout_index);
+    }
+
+    /// `_lastTimeForVisualEffectsThatLoadoutWasChanged`.
+    pub fn last_change(&self) -> f64 {
+        self.last_change
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_loadout_clock_records_the_clients_time_when_the_index_changes() {
+        let mut c = LoadoutClock::default();
+        assert_eq!(c.last_change(), 0.0);
+        c.observe(0, 50.0); // the first snapshot seeds the index, records nothing
+        assert_eq!(c.last_change(), 0.0);
+        c.observe(0, 60.0); // no change
+        assert_eq!(c.last_change(), 0.0);
+        c.observe(2, 61.5); // the switch: the client's time at the change
+        assert_eq!(c.last_change(), 61.5);
+        c.observe(1, 70.0);
+        assert_eq!(c.last_change(), 70.0);
+    }
+
+    #[test]
+    fn the_hide_misc_bits_are_read_from_the_snapshot_byte() {
+        let p = PlayerSnap { hide_misc: 0b1_0100, ..PlayerSnap::default() };
+        assert_eq!(scalars(&p).hide_misc, [false, false, true, false, true]);
+    }
 
     fn row(list: u8, slot: u8, type_: i32, stack: i32) -> ItemRow {
         ItemRow { list, slot, rec: ItemRecord { type_, stack, ..ItemRecord::new_item() }, color: [0; 4] }
