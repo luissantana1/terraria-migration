@@ -582,7 +582,7 @@ Rules 1–5 are cheap while a module is being ported and expensive afterwards.
 | 16. Optimization experiments | 12 | `FUTURE_CHUNK_OPTIMIZATION_GUIDE.md` rules |
 | Phase 11 look parity, Phase 12 behaviour parity | all | per the user's rule: finish first, parity later |
 
-**Status (2026-12-05):**
+**Status (2026-12-05; steps 7 and 8 added 2026-12-13):**
 - 0b is done: `plans/62-mod-readiness-audit.md`.
 - 1 is done: `plans/63-simulation-interface.md`, including the deferred player effects (1d parts 5-8). Its "Open" list
   keeps what belongs to later steps (damage-pump hit visuals, native snapshot copies, moving phases native).
@@ -604,7 +604,19 @@ Rules 1–5 are cheap while a module is being ported and expensive afterwards.
   two worlds) and the same sky colours (1,044 times). The blur runs on GPU compute, bit-equal to the CPU reference;
   measured, the synchronous GPU blur costs about 0.8 ms per frame more than the CPU one; the user kept the GPU blur as
   the default (2026-12-05). The frame comparison against vanilla's client waits for the user's quiet machine.
-- Next is step 7 (entities, dust, backgrounds, shaders).
+- 7 is closed for headless checks (2026-12-10, leftovers L1-L4 done 2026-12-11): `plans/69-entities-dust-backgrounds-shaders.md`,
+  "7g7 status" and the L1-L4 sections. NPCs 693/697 and projectiles 1114 draw equal to vanilla per call (1117 on the
+  multiplayer probe); player, backgrounds, sky, weather, dust, gore, the shader passes and the per-frame light list
+  are ported. Open: the sky filters that need zone and weather inputs, projectile 37017's filters, 9 unexplained light
+  differences, tree tops and waterfalls, and the on-screen checks (the user's quiet machine).
+- 8 is in progress (status 2026-12-13): `plans/70-ui-and-audio.md`. Done: 8a (UI and audio recorders), 8b1-8b5 (2D
+  sprite layer, UI core, widgets, text and fonts, English localisation), 8c1 (in-world overlays), 8c2 (bars and HUD),
+  8d1 part 0, 8d1a1 and 8d1a2 (item table, hotbar). Each port is compared per draw call against vanilla's recorded
+  draws. Snapshot is at v45. The sim now has a per-player input channel (plan 70 decision 29), meant for 8d2's
+  inventory actions. Paused by the user: the smart cursor's switch from the C# service to the Rust lookup (ported,
+  equal to vanilla on 3,692 states). Nothing of step 8 is wired into the client window yet; the user looks at it once
+  the native client plays (step 10a).
+- Next: the rest of step 8 (8d1b1 on), then 9 (input; the smart cursor part is already ported in 8c1).
 
 Validation from step 1 on follows `VALIDATION_RULES.md`: the same input gives the same gameplay and visuals, except for
 the user's decisions and the announced engine-design differences. Oracle hashes are not a gate any more.
