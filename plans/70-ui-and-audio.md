@@ -3398,7 +3398,7 @@ Verbatim lines:
 - The live driver for the equipment pages and the inventory (8e1 with the in-world layers) must supply: the map push (8f), the visual
   clock and `flashy`, and the super cart flags once decided.
 
-## 8d1c status (2026-12-13): super cart icon (decision 32, snapshot v47) DONE; carried item's fade and highlight on the equipment pages DONE; the carried item's draw at the cursor, OverrideHover and MouseHover NOT DONE; 8d2 NOT started
+## 8d1c status (final, 2026-12-13): super cart icon (v47) DONE; carried item fade, highlight and the draw at the cursor DONE; icon hover DONE; slot hover, OverrideHover and the clicks NOT DONE (8d2)
 
 Start: HEAD `ae74b6c`. Decision 32 and its validation row: `728d570` (docs first). No window, no play test (`tools/run-playtest.sh` not run). No hash is a gate. `server/`, `host/` built by `tools/build-server.sh` and `tools/build-host.sh`, never hand-edited. The smart cursor is NOT switched. Logs in `reports/tmp-8d1c/` and the run folders `reports/tmp-8/ui-<state>-<letter>`.
 
@@ -3411,7 +3411,11 @@ Start: HEAD `ae74b6c`. Decision 32 and its validation row: `728d570` (docs first
 | (A2) client producer | DONE (`7d4c6f2`) | `PlayerItemScalars.unlocked_super_cart` / `enabled_super_cart` from bits 0 and 1 | `the_super_cart_bits_are_read_from_the_snapshot_byte` |
 | (A3) EquipPage 2 super cart icon | DONE (`c097c98`) | `equip.rs` `draw_super_cart` (Extra 255 enabled, 256 disabled, full alpha, at the tick's position; context 18 only; not while carrying); probe states `eqcartu`, `eqcartd` | `tests/equip_page.rs`: the two states 23 calls each, cmp-equal runs |
 | (B1) carried item on the pages: fade and highlight | DONE (`fafbad7`) | `equip.rs` `carried_effect` (`GetDimSlotForMouseItem` and `ShouldHighlightSlotForMouseItem` for contexts 8-12, 33; 16-20 for items with no mount, buff or shoot); highlight drawn as `Inventory_Back22` with the slot colour (`slot_color`, `TryGetSlotColor`) doubled; loadout share icon alpha `0.7 * dim` (vanilla `num17`); tick and cart hidden while carrying (`mouseItem.IsAir` guards, Main.cs 42115, 42145, 42321, 42343); `SlotDrawError::CarriedMountOrPet` | per call (below) |
-| (B2) the carried item drawn at the cursor (layer 38), OverrideHover, MouseHover | NOT DONE | see named gaps | none |
+| (B2.1) the carried item at the cursor (layer 38, context 21, `cursorScale`, glow as an input) | DONE (`8bcb22a`) | `slot.rs` `draw_carried_item`; cursor and `cursorScale` are caller inputs; the glow above zero with flashy is `MouseGlow` (not drawn) | per call: `equipment_pages_and_loadout_colours_equal_vanilla_per_call` (layer 38 section, six carried states) |
+| (B2.2) the icon hover (hide toggles, super cart): `hoverItemName` and `mouseInterface` | DONE for the icons (`ea96238`) | `equip.rs` `misc_icon_hover`, `EquipHover`, `HoverName`; cursor input `EquipFrame.cursor` | per call: five `eqhover-*` states, names and mouseInterface equal to the probe's `[eq-hover]` replica |
+| (B2.3) `OverrideHover`, `MouseHover` for slots (the hover names of `Handle`) | NOT DONE | named gaps 3 and 4 | none |
+| (3) the sampler `null` in the carried recordings (gap 4) | CLOSED: vanilla, not the recorder | see "Part 3" below | none (recorder unchanged) |
+| (4) `Main.projHook` and `Main.vanityPet` (gap 3) | CLOSED: static tables, ported as data (no new value) | see "Part 4" below; `eqcarrymount` (context 17) and `eqcarrypet` (context 19) per-call | per call (carried states, 20 equip states, 924 calls, 0 failing) |
 
 ### The ABI change (exact)
 
@@ -3425,40 +3429,93 @@ Start: HEAD `ae74b6c`. Decision 32 and its validation row: `728d570` (docs first
 - `cargo test --release -p trs_ui --test equip_page -- --nocapture`: `equipment pages: 13 states, 661 calls compared, 0 failing` (was 7 states, 324 at 8d1b2; the cart states add 46, the carried states 291).
 - `inventory_layer`: `inventory layer: 4 states, 177 calls compared, 0 failing`. `hotbar_layer`: `hotbar layer: 28 states, 5403 calls compared, 0 failing`.
 
-### Gates (final tree: HEAD `fafbad7` plus this section; logs in `reports/tmp-8d1c/`)
+### Part 3: the sampler `null` (finding; no code changed)
+
+- The `null` is vanilla's own call, not a recorder gap. `DrawInterface_38_MouseCarriedObject` (Main.cs 46125-46127) calls
+  `spriteBatch.Begin(SpriteSortMode.Immediate, null, null, null, null, null, UIScaleMatrix)`: the sampler argument is `null`. The
+  recorder (`DrawBatchProbe.Begin`, `csharp/client/PortDiag/DrawBatchProbe.cs`) writes exactly the argument it gets; XNA's
+  `SpriteBatch.Begin` treats a `null` sampler as `SamplerState.LinearClamp`. The batch with `null` is the one whose first draw is the
+  layer 38 icon (the record's `DrawItemIcon` at seq 34 of `ui-eqcarryarmor-*`).
+- The equipment test read `null` as Linear/Clamp (correct). Its comment now says so; the layer 38 section is compared with it.
+
+### Part 4: `Main.projHook` and `Main.vanityPet` (answer: static tables; no new client value)
+
+- `Main.projHook[i]` is set in `Main.Initialize` (Main.cs 6759-6769) from `Projectile.SetDefaults(i).aiStyle == 7`: a function of the
+  projectile's defaults. `Main.vanityPet[buff]` is a hard-coded list in Main.cs (9340-9420+). Neither changes while the game runs.
+- The port already has both as data: `terraria_rs::item::native_lookups::proj_hook` (over `projectile::default_ai_style`),
+  `vanity_pet` and `light_pet` (the generated `lookup_table.rs`, from `tools/gen-item-lookups.py`, step 2b); and `MountID.Sets.Cart` is
+  `terraria_rs::content_sets::mount::CART`. The equipment code (`equip.rs` `carried_mount_or_pet`) reads them; no client value, no snapshot
+  field, no clock.
+- The old `CarriedMountOrPet` stop is removed.
+
+### Probe states and the per-call numbers (8d1c, this run)
+
+- New states in `csharp/spike/headless/DrawRecordProbe.cs` (`ProbeEquipFixture`, `ProbeEquipExtras`): `eqcarrymount` (item 1914,
+  context 17), `eqcarrypet` (ZephyrFish, buff 191, context 19); the carried states now put the cursor at (300, 200) and run
+  `Main.CursorColor()` once (`cursorScale` 0.98, vanilla's value after one frame); `eqhover-tick`, `eqhover-tickhid`, `eqhover-cart`,
+  `eqhover-cartd`, `eqhover-none` (the cursor on the icon's rectangle; the misc page is drawn). `[eq-cursor]` and `[eq-hover]` lines.
+- Two runs per state, `cmp`-equal on `rec.jsonl` and `rec.jsonl.batch`: the six carried states (letters e and f) and the five hover states
+  (letters i and j).
+- `cargo test --release -p trs_ui --test equip_page -- --nocapture`: `equipment pages: 20 states, 924 calls compared, 0 failing` (was
+  7 states, 324 at 8d1b2; 13 states, 661 at 8d1c part B1).
+
+### Hover oracle: a replica, not the vanilla layer
+
+- The layer 27 draw (DrawInventory, which sets the icons' hover) aborts in the probe: `Recipe.CollectItems` reads the nearby chests and
+  throws a NullReferenceException in `NearbyChests.GetBanksInRangeOf` (the known 8a inventory state, `threw=1`), and `SetupRecipes` stops
+  earlier (`KeyNotFound 2015`). So the hover lines are a replica of Main.cs 42105-42180, placed in `ProbeEquipExtras` (as the draws
+  are). The check is port against the replica, not against a vanilla layer run. Named gap 6.
+
+### Gates (final tree: HEAD `ea96238` plus this section; logs in `reports/tmp-8d1c/`)
 
 Verbatim lines:
-- `cargo test --release -q --no-fail-fast --workspace` (`TRS_REQUIRE_GPU=1`, `TRS_SHADER_ASM=/home/luis/.cache/xnb-shaders/work-7g1b/PixelShader.asm`, `TRS_TILE_ASM=/home/luis/.cache/xnb-shaders/work-7g1b/TileShader.asm`, `TRS_LANG_PROBE=.../reports/tmp-8/s10-lang-k/lang-out`, `TRS_LANG_DATA=$HOME/.local/share/terraria-rs/lang/en-US`): `EXIT 0`; 50 `test result` lines, `passed=2162 failed=0` (log `reports/tmp-8d1c/cargo-test-b1.log`).
+- `cargo test --release -q --no-fail-fast --workspace` (`TRS_REQUIRE_GPU=1`, `TRS_SHADER_ASM=.../work-7g1b/PixelShader.asm`, `TRS_TILE_ASM=.../work-7g1b/TileShader.asm`, `TRS_LANG_PROBE=.../reports/tmp-8/s10-lang-k/lang-out`, `TRS_LANG_DATA=$HOME/.local/share/terraria-rs/lang/en-US`): `passed=2162 failed=0` (log `reports/tmp-8d1c/cargo-test-b2.log`).
 - `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`. `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
-- Oracle sweep (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8d1c/sweep-final 600`, log `reports/run-server-41023.log` for the v47 build, final log in `reports/tmp-8d1c/sweep-final.out`, `[run-config]` line present): `[SIM] layout ok: ... player=2034/2034 ... version=47`; `[SIM] snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, light rows 0, item tables 718, item rows 136420 (non-empty 0), hotbar counts shown 0, mismatches 0`.
-- Player census (`PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8d1c/census 7000`): `[PLAYER] update: native=713877 managed=0 failures=0 ready=1`; `[CAN-HIT] CanHitLine calls=156950 mismatches=0`.
-- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh 8d1c-npc`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
-- Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh 8d1c-proj`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
-- Flag-off `world_snapshot` (`2145,274 960x540 1 12:00`, `reports/tmp-8d1c/ws-p1.png`): `cmp` EQUAL with `reports/tmp-7c/ws/base.png`.
-- 8a UI regression (`tools/ui-inworld-run.sh h <state>` vs `reports/tmp-8/ui-<state>-r2`, `rec.jsonl` and `rec.jsonl.batch`): hud (`layers=43 drawn=43 threw=0`, 81 lines) EQUAL; chat (92) EQUAL; npcchat (88) EQUAL; inventory (`drawn=42 threw=1`, the known 8a state, 240) EQUAL; chest (240) EQUAL; crafting (240) EQUAL.
-- Per-call 8d1c test: none written (the per-call test is the equip test's carried states; the hover test waits for B2).
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh 8d1c2-npc`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh 8d1c2-proj`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Flag-off `world_snapshot` (`The_Dope_Base`, `2145,274 960x540 1 12:00`, `reports/tmp-8d1c/ws-p1.png`): `cmp` identical to `reports/tmp-7c/ws/base.png`.
+- 8a UI recordings (`tools/ui-inworld-run.sh k <state>`, fresh run folders, vs `reports/tmp-8/ui-<state>-r2`, `rec.jsonl` and `rec.jsonl.batch`): hud, chat, npcchat, inventory, chest, crafting: all EQUAL.
+- Per call: equip_page 20 states, 924 calls, 0 failing (above).
+- Oracle sweep and player census: NOT run. The sim and the C# host were not touched (only the spike probe, `csharp/spike/headless`).
 
 ### Commits (local, not pushed)
 
 - `728d570` decision 32 and the validation row (docs).
 - `6a74e48` snapshot v47 (`rust/.../sim/snapshot.rs`, `SimHost.cs`, `SimSnapshotSweep.cs`).
 - `7d4c6f2` the client producer (`trs_client/src/item_inputs.rs`).
-- `c097c98` the super cart icon, the probe states `eqcartu`, `eqcartd`, the test data.
-- `fafbad7` the carried item's fade and highlight (B1), the probe states `eqcarry*`, the test data.
-- This section and the CLAUDE.md pointer: one docs commit after `fafbad7`.
+- `c097c98` the super cart icon, the probe states `eqcartu`, `eqcartd`.
+- `fafbad7` the carried item's fade and highlight (B1), the probe states `eqcarry*`.
+- `8bcb22a` the carried item at the cursor (B2.1) and the mount and pet tables (part 4); probe states `eqcarrymount`, `eqcarrypet`, the cursor fixture.
+- `ea96238` the icon hover (B2.2); probe states `eqhover-*`.
+- The docs commit of this section and the CLAUDE.md pointer.
 
 ### Named gaps and stops (for the user and the next run)
 
-1. **Carried item draw at the cursor (B2, not done):** `DrawInterface_38_MouseCarriedObject` (Main.cs 46114-46131): `ItemSlot.Draw` with context 21 at `(mouseX, mouseY)`, `inventoryScale = cursorScale`, `DoGlowingMouseItemDraw` (the glow, ItemSlot.cs 2508-2530). Needs the caller's cursor position (a client input, not a snapshot field) and the context 21 draw (not in `slot.rs`).
-2. **OverrideHover and MouseHover (B2, not done):** `ItemSlot.OverrideHover` (ItemSlot.cs 571: `Main.cursorOverride` from `GetAlternateClickAction`, which is 8d2) and `MouseHover` (the hover names, `Main.HoverItem`, `hoverItemName`; the hover of the hide icons and the cart's hover texture 256, Main.cs 42128, 42178). Needs the cursor input.
-3. **Mount, buff and shoot items in contexts 16-20:** the fade and highlight need `Main.projHook` (Main.cs 6767) and `Main.vanityPet` (Main.cs ~9360), not ported; such a carried item is `SlotDrawError::CarriedMountOrPet`. The carried states `mouseitem-mount`, `-pet` are not probed for this reason. Port the two tables (client data, no decision).
-4. **Carried-state batches recorded with sampler `null`:** the vanilla records of the four `eqcarry*` runs say `null` for the sampler (the other states say `Linear/Clamp`); the cause is not found. The test reads `null` as `Linear/Clamp` (the SpriteBatch default). The draws compared do not depend on it, but check the sampler on the play test or in a pixel compare before 8d2.
-5. **Hover states (UI_MOUSE over slots) not probed**, and no 8d1c per-call test for them.
-6. **`EquipmentLoadout.Hide` (K3)** still open (unchanged).
-7. **Inventory contexts (0, 2, 6) and the hotbar (13, 36)** have no fade or highlight in vanilla (`GetDimSlotForMouseItem` and `ShouldHighlightSlotForMouseItem` have no case for them), so the carried item changes nothing there; confirmed by reading the code, not probed.
+1. **Crafting glow (layer 38's `GetGlow`, ItemSlot.cs 2508-2530):** `CraftingEffects._mouseItemGlow` and `_justCraftedItemType` are
+   client state that the port does not keep. `draw_carried_item` takes the glow as a caller value and returns `MouseGlow` when it is above
+   zero with the flashy effects on (nothing drawn). The live driver must pass 0 until the user decides whether the client keeps it
+   (a new client-kept value: needs the user's OK; decide with 8d5, where crafting runs).
+2. **Layer 38's other writes (Main.cs 46120-46121):** `mouseText = true` and `SetMouseNPC(-1, -1)` are not ported (the cursor and mouse-text
+   layers, 8e1).
+3. **Slot hover (`ItemSlot.MouseHover`, reached from `Handle`):** not ported. `Handle` is `OverrideHover`, the clicks, then `MouseHover`; the
+   hover names of an air slot are context strings (`Lang.inter` 9, 11, 12, 13, 14, 57, 90-94), of a non-air slot the item's name (`Item.Name`,
+   the stack) and the `Main.HoverItem` clone (8e1). Slot hovers also set `player.mouseInterface` (`mouseInterface` is not computed for slots;
+   only the icons are, `misc_icon_hover`).
+4. **`OverrideHover` (ItemSlot.cs 571-600):** the favourite-key branch (`Main.keyState`, the FavoriteKey: a live input) is not ported; the
+   non-favourite branch is `GetAlternateClickAction` (8d2).
+5. **The cart's texture is not hover-dependent:** Extra 255 or 256 at full alpha in both cases (Main.cs 42136-42180). The earlier note
+   about a cart hover texture was wrong: only the hover name and `mouseInterface` depend on the cursor.
+6. **The hover oracle is a replica** (see "Hover oracle"), not a vanilla layer run; the layer 27 throw (`NearbyChests` in `Recipe.CollectItems`)
+   and the `SetupRecipes` stop are probe problems for the next run to fix before the inventory layer can be an oracle.
+7. **The layer 38 test asset:** the test adds `Images/Inventory_Back` at 52 by 52 (the carried icon's centre reads its size; layer 38 draws no
+   background, so the record does not name it).
+8. **`EquipmentLoadout.Hide` (K3)** still open (unchanged). The carried item stays the client's copy at pick (decision F).
 
-### Handoff (to the next run; 8d1c NOT finished, 8d2 NOT started)
+### Handoff (to 8d2; 8d1c NOT fully finished: items 3 and 4 above are 8d2 work)
 
-- Next: B2 (named gaps 1, 2, and the hover states of gap 5) with a cursor input in the frame, then the per-call test for them (`mouseitem-*` at `UI_MOUSE`), then 8d2 (clicks: `Handle`, `GetAlternateClickAction`, `OverrideLeftClick`, `PickupItemIntoMouse`, `RightClick`).
-- The live driver must supply the cursor, the cursor scale, the map push (8f), the visual clock and `flashy` (8d1b2 handoff), and the carried item (decision F: the client copy at pick).
-- The user decides nothing new for B2; the projHook and vanityPet tables are data ports (gap 3).
+- 8d2 (clicks): `Handle`'s `LeftClick` and `RightClick`, `GetAlternateClickAction`, `OverrideLeftClick`, `PickupItemIntoMouse`, the hide
+  icons' click (`TogglePet`, `ToggleLight`, the super cart toggle: `mouseLeftRelease` state), the blocked-slot pulse (decision J). The
+  slot hover (named gap 3) comes with `Handle`, after the clicks, as vanilla orders it.
+- The live driver must supply the cursor (`EquipFrame.cursor`), `cursorScale` (client-kept, decision 22), the glow (0 until gap 1 is decided),
+  the visual clock and `flashy`, and the carried item (decision F).
+- Decisions the user owes: gap 1 (the crafting glow state).
