@@ -3279,3 +3279,75 @@ Verbatim lines:
 
 - Next per plan 70's 8d1b2 line: equipment pages (contexts 8-12, 16-20, 33) and loadout colours (`GetColorByLoadout`). The `Hide` field question (plan 70, 8d1a3 handoff) is still open for the user.
 - The user decides whether to go on with 8d1b2 now.
+
+## 8d1b2 status (2026-12-13): STOPPED at the hard-stop check; no code, no bump, no probe state added
+
+Start: HEAD `d4cd0f4` (tree clean). The check came first, as the stop rules say: which fields the equipment pages and the
+loadout colours read, and whether v44/v45 carry them. Result: two draw inputs are blocked, so 8d1b2 was not started as code.
+
+### What is in v44/v45 (checked in `SimHost.cs`, `snapshot.rs`, `item_inputs.rs`)
+
+- Item rows for `armor[0..19]`, `dye[0..9]`, `miscEquips[0..4]`, `miscDyes[0..4]` and loadouts 0-2 (`Armor`, `Dye`: 90 rows,
+  decision C taken in 8d1 part 1): the loadout shares (`GetEffectiveArmor`, `GetEffectiveDye`, Player.cs 5678-5760) can be
+  ported from these rows.
+- `CurrentLoadoutIndex` (player scalar), `hide_visible_accessory[10]` (`hideVisibleAccessory`, Player.cs 1691): the EquipPage 1
+  hide toggles (Main.cs 42315-42326) read only this.
+
+### Blocked (hard stops)
+
+1. **Loadout-change clock (new client-kept clock).** `ItemSlot._lastTimeForVisualEffectsThatLoadoutWasChanged` (`double`,
+   ItemSlot.cs 284), set by `ItemSlot.RecordLoadoutChange()` (ItemSlot.cs 2800-2802), called from the loadout switch (Player.cs
+   5666, owner only). Read by `GetColorByLoadout` (ItemSlot.cs 2787-2796): `Remap(timeForVisualEffects - last, 0, 30, 0.5, 0)`,
+   zero unless `Main.FlashyEffectsInterface`, then cubed into a lerp to white. It applies to the loadout colour of every
+   context 8-12 and 16-20 slot that uses it (ItemSlot.cs 2377 background 13, 2471 and 2787). Size: 8 bytes (one `f64`).
+   Not in v44/v45 and not in the client. Needs the user: a client-kept value set from the loadout message echo (decision
+   of 2026-12-12 pattern), or a snapshot field (f64, +8 bytes, a version bump, v46).
+2. **`hideMisc` (EquipPage 2 hide state).** `Player.hideMisc` is a `BitsByte` (Player.cs 1693; bits 0-4 used for
+   `miscEquips[0..4]`). EquipPage 2 reads it for the eye icon and the hide state of each misc slot (Main.cs 42059-42177:
+   reads at 42117 and 42142; toggles at ItemSlot.cs 4158, 4214, 4288; vanity pets at Player.cs 17417, 17432, 17458, 17467).
+   Grep of `csharp/common`, `csharp/server` and `rust` for `hideMisc` / `hide_misc`: 0 hits. Size: 1 byte per player
+   (5 bits used), so it needs a snapshot field: **a version bump (v46)**. Blocked until the user approves.
+
+### Not blocking the draw (named for the sim later)
+
+- **`EquipmentLoadout.Hide`** (`bool[10]` per loadout, EquipmentLoadout.cs 12, 18; 10 bytes each, 30 for three). No draw path
+  reads it (grep of Main.cs, ItemSlot.cs, Player.cs: only the save and the swap). `EquipmentLoadout.Swap` exchanges it with
+  `hideVisibleAccessory` (EquipmentLoadout.cs 76-79). So a loadout switch changes the hide toggles in the sim, which v44
+  does not carry for the other two loadouts. That is a sim part of the loadout switch (not 8d1b2's draw); it needs its own
+  decision before the switch is ported.
+
+### What can be ported without the blocked fields (not started; the next run's first step)
+
+- EquipPage 1 (Main.cs 42257-42411, contexts 8, 9, 10, 11, 12 with the `hideVisibleAccessory` toggles) and the shared icons
+  (`canLoadoutShareAt`, ItemSlot.cs 367-371; the `GetEffectiveArmor` and `GetEffectiveDye` rules), with the loadout colour
+  taking the flash term as a **draw input** (the caller supplies the Remap value; the probe fixtures use 0, which is
+  vanilla's value with no loadout change in the last 30 ticks). The flash input is a named gap until the clock (blocked 1)
+  is decided. The probe states `equip1`, `invloadout` (CurrentLoadoutIndex 0-2) and `invhide` would then be checked per call.
+- EquipPage 2 (contexts 16-20 and 33) is blocked on the `hideMisc` bump (blocked 2) for its hide state only; its draw
+  without the eye state is not a faithful state, so it waits.
+
+### Checks not done, and why
+
+- No probe state, no fixture, no per-call test, no build of the probe (no code written).
+- Gates were not rerun: the code did not change (HEAD `d4cd0f4`, the 8d1b1 gates stand as recorded in "8d1b1 status").
+- Window, on-screen and play tests: not run (rules).
+
+### Gates
+
+No code change, so no gate ran for this stop. The 8d1b1 gate lines are the last verified ones (HEAD `7730e5b` with its docs).
+
+### Decisions for the user (not decided here)
+
+- **K1 (blocked 1).** The loadout-change clock: client-kept (set by the loadout switch echo; no bump), or a snapshot field
+  (f64, v46). The recommended route is client-kept with the same timing as the vanilla switch.
+- **K2 (blocked 2).** `hideMisc` (1 byte per player, the 5 misc hide bits): **snapshot v46** (approve, with the field list
+  above), or defer EquipPage 2's hide state to a later bump.
+- **K3 (not blocking).** `EquipmentLoadout.Hide` (30 bytes for three loadouts): add now with the sim's loadout switch, or
+  later. Not needed by any 8d1b2 draw.
+
+### Handoff (to the next run)
+
+- 8d1b2 is stopped at this check. Next: the user answers K1 and K2. If K1 is client-kept and K2 is approved, port EquipPage 1
+  and the shared icons, then EquipPage 2 with `hideMisc` (after the v46 bump, with its own gates).
+- If the user defers K2, port EquipPage 1 only, with the flash input named (K1 open).
+- The tree is at `d4cd0f4` plus this section; nothing else changed.
