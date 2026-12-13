@@ -1,0 +1,15 @@
+Images/Inventory_Back 52 52
+Images/Inventory_Back10 52 52
+Images/Inventory_Back9 52 52
+Images/Item_1071 26 26
+Images/Item_1073 22 20
+Images/Item_188 20 26
+Images/Item_189 20 26
+Images/Item_2002 20 20
+Images/Item_2291 48 48
+Images/Item_3507 32 32
+Images/Item_39 16 32
+Images/Item_4 36 36
+Images/Item_40 14 32
+Images/Item_8 14 16
+Images/Item_832 32 32

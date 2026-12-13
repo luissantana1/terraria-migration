@@ -1,0 +1,2 @@
+Images/Inventory_Back7 52 52
+Images/Trash 32 32

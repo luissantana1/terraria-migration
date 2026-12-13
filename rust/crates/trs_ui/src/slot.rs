@@ -109,6 +109,9 @@ pub enum SlotDrawError {
     Overlay,
     Notification,
     MouseGlow,
+    /// A new-and-shiny item outside the override: `Options.HighlightNewItems` (a client option) decides the background, and the
+    /// frame does not carry it (8d1b1 named gap).
+    NewAndShiny,
 }
 
 impl From<UiError> for SlotDrawError {
@@ -313,4 +316,105 @@ pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
         }
     }
     Ok(())
+}
+
+/// The inventory contexts of `draw_inventory_slot` (plan 70, 8d1b1): 0 (the grid, `DrawInventory` Main.cs 41905-41926), 2 (the ammo
+/// row, 42652-42672) and 6 (the trash slot, `DrawTrashItemSlot` 43251-43268).
+///
+/// Ported from `ItemSlot.Draw` (ItemSlot.cs 2083-2783) for these contexts, with the same draw order: the background (2127-2226,
+/// the favourite background 10 for contexts 0 and 2, background 9 for slot < 10 of context 0, background 7 for context 6, the
+/// default background otherwise), the icon `DrawItemIcon` (2506, the same as the hotbar), the stack text (2689-2704, `num22` is -1
+/// here: the hotbar count is context 13 only), the trash icon of an empty context 6 slot (2753-2757), and the hotkey digit of context
+/// 0 slots 0-9 (2759-2776, drawn last, at `(6, 4 + num30) * inventoryScale`, with `num30` -2 for the selected slot; the scale is
+/// `inventoryScale`, as the call passes it, not the `num29` that the selected slot multiplies).
+///
+/// Named gaps (each a named hook or input; the probe fixtures are checked for them, see `tests/inventory_layer.rs`):
+/// - `Main.inventoryGlowTime` / `inventoryGlowHue` (contexts 0 and 2, 2287-2296: the pickup glow, a client animation with `Main.invAlpha`):
+///   not in the frame; the draw takes them as zero (the fixture prints `glowTimeSet=0`).
+/// - `playerSlotPulseEffects[slot]` (contexts 0 and 2, 2340-2352: `IndicateBlockedSlot`, decision J, 8d2): not in the frame; taken as
+///   inactive (the fixture prints `pulseActive=0`).
+/// - `Options.HighlightNewItems` (context 0 reads it, 2138): a new-and-shiny item outside the override is `SlotDrawError::NewAndShiny`.
+/// - the carried item `Main.mouseItem` (`ShouldHighlightSlotForMouseItem` 2360, `GetDimSlotForMouseItem` 2335, decision F, 8d1c): taken
+///   as air (the fixture prints `mouseItemAir=1`), so no highlight and no fade.
+/// - `Main.DoGlowingMouseItemDraw` (2508) and the coin path (`IsACoin`, 2500): the same named hooks as the hotbar (`check_hooks`).
+/// - the loadout shares (`canLoadoutShareAt`) are false for contexts 0, 2 and 6 (ItemSlot.cs 367-371): no loadout icon here.
+pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, input: &TextInput) -> Result<(), SlotDrawError> {
+    assert!(matches!(d.context, 0 | 2 | 6), "slot draw: context {} is not an inventory context (0, 2 or 6)", d.context);
+    let color = if d.light == TRANSPARENT { WHITE } else { d.light };
+    let it = &d.item;
+    let air = it.type_ <= 0 || it.stack <= 0;
+    check_hooks(f, d)?;
+    let (value_name, color2) = inventory_background(f, d)?;
+    let value = assets.get(value_name);
+    let s = d.scale;
+    batch.draw(value.id, value.size, None, Dst::Pos(d.position), mul(color2, 1.0), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+
+    let vector = [value.size[0] as f32 * s, value.size[1] as f32 * s];
+    if !air {
+        let center = [d.position[0] + vector[0] / 2.0, d.position[1] + vector[1] / 2.0];
+        draw_item_icon(batch, assets, f, d, center, s, WHITE)?;
+        // 2689-2704: the stack text (num22 is -1 in these contexts).
+        if it.stack > 1 {
+            let ls = fonts.font(FontId::ItemStack).line_spacing as f32;
+            let v4 = [10.0f32, 26.0 + ls];
+            let pos = [d.position[0] + v4[0] * s, d.position[1] + v4[1] * s];
+            let stack = { it.stack };
+            stack_text(batch, fonts, &stack.to_string(), pos, color, [0.0, ls], [s, s], s, input)?;
+        }
+    } else if d.context == 6 {
+        // 2753-2757: the trash icon of an empty slot, centred, colour (100, 100, 100, 100).
+        let trash = assets.get("Images/Trash");
+        let p6 = [
+            d.position[0] + vector[0] / 2.0 - (trash.size[0] as f32 * s) / 2.0,
+            d.position[1] + vector[1] / 2.0 - (trash.size[1] as f32 * s) / 2.0,
+        ];
+        batch.draw(trash.id, trash.size, None, Dst::Pos(p6), [100, 100, 100, 100], 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+    }
+    // 2759-2776: the hotkey digit of context 0 slots 0-9 (10 is written 0), with the selected slot's colour and offset.
+    if d.context == 0 && d.slot < 10 {
+        let mut text = (d.slot + 1).to_string();
+        if text == "10" {
+            text = "0".to_string();
+        }
+        let selected = d.slot == f.selected_item;
+        let (base, num30) = if selected { ([255, 255, 255, 200], -2.0f32) } else { (f.inventory_back, 0.0f32) };
+        let pos = [d.position[0] + 6.0 * s, d.position[1] + (4.0 + num30) * s];
+        stack_text(batch, fonts, &text, pos, base, [0.0, 0.0], [s, s], s, input)?;
+    }
+    Ok(())
+}
+
+/// The background of an inventory slot (ItemSlot.cs 2127-2226 for contexts 0, 2 and 6; see `draw_inventory_slot`).
+fn inventory_background(f: &SlotFrame, d: &SlotDraw) -> Result<(&'static str, [u8; 4]), SlotDrawError> {
+    let it = &d.item;
+    let air = it.type_ <= 0 || it.stack <= 0;
+    let back = f.inventory_back;
+    // 2096: favorited with retainFavoriteOnMoveAt (contexts 0, 1, 2, 5, 32): 0 and 2 draw background 10 (no colour change).
+    if !air && it.favorited != 0 && (d.context == 0 || d.context == 2) {
+        return Ok(("Images/Inventory_Back10", back));
+    }
+    // 2100: the new-and-shiny highlight: the override picks it; otherwise the client option decides, which is a named gap.
+    if !air && it.new_and_shiny != 0 {
+        if !f.new_and_shiny_override {
+            return Err(SlotDrawError::NewAndShiny);
+        }
+        let n = (f.mouse_text_colour as f32 / 255.0) * 0.2 + 0.8;
+        return Ok(("Images/Inventory_Back15", multiply_rgba(back, color_f(n, n, n, 1.0))));
+    }
+    // 2184-2226 (the switch): context 0 slot < 10 is background 9 (2172-2175, before the switch), context 6 is background 7.
+    if d.context == 0 && d.slot < 10 {
+        return Ok(("Images/Inventory_Back9", back));
+    }
+    if d.context == 6 {
+        return Ok(("Images/Inventory_Back7", back));
+    }
+    Ok(("Images/Inventory_Back", back))
+}
+
+/// One inventory slot's input for the layer drivers below: the item record, its dye colour and the non-animated flag.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InvItem {
+    pub item: ItemRecord,
+    pub color: [u8; 4],
+    pub animated: bool,
 }

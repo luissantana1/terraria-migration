@@ -4774,6 +4774,117 @@ internal sealed class DrawProbeGame : Main
 		}
 	}
 
+	// Plan 70 (8d1b1; UI_STATE=invgrid, invammo, invtrash, invtrashfull): the inventory grid (ItemSlot contexts 0), the ammo row
+	// (context 2) and the trash slot (context 6), each drawn as its own record section. The grid and ammo loops are the draw calls of
+	// DrawInventory (Main.cs 41905-41926, 42652-42672) with the same positions, scales and order; the mouse branches there are input
+	// (mouseInterface, Handle), so the mouse is kept off every slot and no Handle runs. The trash slot is vanilla's own
+	// DrawTrashItemSlot(0, 0), called by reflection (it is private). The main loop draws no Inventory layer (playerInventory is off),
+	// so the sections are the only inventory draws. Probe-only fixture: vanilla's own fields. Prints [inv-slot] lines (the port's
+	// inputs, the same fields as [hb-slot]) and one [inv-client] line (the client values and layout flags the draws read).
+	private void ProbeInvFixture(string state)
+	{
+		mouseX = 0; mouseY = 0;
+		playerInventory = false;
+		Player p = player[0];
+		p.spectating = -1;
+		p.potionDelay = 30; p.potionDelayTime = 60; p.manaPotionDelay = 150;
+		if (state == "invgrid")
+		{
+			p.inventory[0].SetDefaults(ItemID.Torch); p.inventory[0].stack = 999; p.inventory[0].favorited = true;
+			p.inventory[1].SetDefaults(ItemID.WoodenBow);
+			p.inventory[2].SetDefaults(ItemID.ReinforcedFishingPole);
+			p.inventory[3].SetDefaults(832);
+			p.inventory[4].SetDefaults(1071);
+			p.inventory[5].SetDefaults(ItemID.HealingPotion); p.inventory[5].stack = 30;
+			p.inventory[6].SetDefaults(ItemID.ManaPotion); p.inventory[6].stack = 20;
+			p.inventory[8].SetDefaults(ItemID.CopperShortsword); p.inventory[8].prefix = 3; p.inventory[8].color = new Microsoft.Xna.Framework.Color(255, 128, 0, 255);
+			p.inventory[10].SetDefaults(ItemID.WoodenArrow); p.inventory[10].stack = 150; p.inventory[10].favorited = true;
+			p.inventory[11].SetDefaults(ItemID.RedPaint); p.inventory[11].stack = 40;
+			p.inventory[23].SetDefaults(ItemID.IronBroadsword); p.inventory[23].prefix = 3;
+			p.inventory[34].SetDefaults(ItemID.Worm); p.inventory[34].stack = 15;
+			p.inventory[45].SetDefaults(ItemID.CopperShortsword); p.inventory[45].stack = 1;
+			p.inventory[49].SetDefaults(ItemID.Torch); p.inventory[49].stack = 2;
+		}
+		if (state == "invammo")
+		{
+			p.inventory[54].SetDefaults(ItemID.WoodenArrow); p.inventory[54].stack = 150;
+			p.inventory[55].SetDefaults(ItemID.MusketBall); p.inventory[55].stack = 99; p.inventory[55].favorited = true;
+			p.inventory[57].SetDefaults(ItemID.Worm); p.inventory[57].stack = 15; p.inventory[57].color = new Microsoft.Xna.Framework.Color(0, 200, 90, 255);
+		}
+		if (state == "invtrashfull") p.trashItem.SetDefaults(ItemID.WoodenBow);
+		if (state == "invtrash") p.trashItem = new Item();
+		Func<string, Item, int, string> line = (tag, it, k) => tag + " type=" + it.type + " stack=" + it.stack + " favorited=" + (it.favorited ? 1 : 0)
+			+ " newAndShiny=" + (it.newAndShiny ? 1 : 0) + " potion=" + (it.potion ? 1 : 0) + " healMana=" + it.healMana + " alpha=" + it.alpha
+			+ " glowMask=" + it.glowMask + " shoot=" + it.shoot + " dye=" + it.dye + " color=" + it.color.R + "," + it.color.G + "," + it.color.B + "," + it.color.A
+			+ " prefix=" + it.prefix + " rare=" + it.rare + " expert=" + (it.expert ? 1 : 0) + " hotbarCount=-1 animated=" + (Main.itemAnimations[it.type] != null ? 1 : 0)
+			+ " affix=" + it.AffixName();
+		if (state == "invgrid") for (int k = 0; k < 50; k++) Console.WriteLine(line("[inv-slot] grid k=" + k, p.inventory[k], k));
+		if (state == "invammo") for (int k = 54; k < 58; k++) Console.WriteLine(line("[inv-slot] ammo k=" + k, p.inventory[k], k));
+		Console.WriteLine(line("[inv-slot] trash k=0", p.trashItem, 0));
+		var glowTime = typeof(Terraria.UI.ItemSlot).GetField("inventoryGlowTime", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null) as int[];
+		var pulses = typeof(Terraria.UI.ItemSlot).GetField("playerSlotPulseEffects", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null) as Array;
+		int glowSet = 0, pulseSet = 0;
+		foreach (int g in glowTime) if (g > 0) glowSet++;
+		foreach (object pe in pulses) if ((bool)pe.GetType().GetProperty("IsActive").GetValue(pe)) pulseSet++;
+		// GetBuilderAccsCountToShow (private: by reflection, probe only); its out value is the drawn icon count (pushSideToolsUp at >= 10).
+		var gbac = typeof(Main).GetMethod("GetBuilderAccsCountToShow", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static);
+		object[] gbacArgs = { p, 0, 0, 0 };
+		gbac.Invoke(gbac.IsStatic ? null : this, gbacArgs);
+		int pushCount = (int)gbacArgs[3];
+		Console.WriteLine("[inv-client] mouseTextColor=" + mouseTextColor + " invAlpha=" + invAlpha + " essScale=" + essScale + " gFade=" + gFade
+			+ " disco=" + DiscoR + "," + DiscoG + "," + DiscoB + " inventoryBack=" + inventoryBack.R + "," + inventoryBack.G + "," + inventoryBack.B + "," + inventoryBack.A
+			+ " mouseItemAir=" + (mouseItem.IsAir ? 1 : 0) + " doGlowingMouseItemDraw=" + (DoGlowingMouseItemDraw ? 1 : 0)
+			+ " glowTimeSet=" + glowSet + " pulseActive=" + pulseSet + " highlightNew=" + (Terraria.UI.ItemSlot.Options.HighlightNewItems ? 1 : 0)
+			+ " anyoneToSpectate=" + (p.AnyoneToSpectate() ? 1 : 0) + " builderCount=" + pushCount + " pushSideToolsUp=" + (pushCount >= 10 ? 1 : 0)
+			+ " mouse=" + mouseX + "," + mouseY + " ghost=" + (p.ghost ? 1 : 0) + " playerInventory=" + (playerInventory ? 1 : 0));
+	}
+
+	// Plan 70 (8d1b1; after the layer loop): the three inventory sections (see ProbeInvFixture). Each draws under the UI zoom.
+	private void ProbeInvExtras(string uiState)
+	{
+		if (!uiState.StartsWith("inv")) return;
+		Item[] inv = player[0].inventory;
+		// The client values at the sections (after the layer loop: the main Draw sets inventoryBack from invAlpha, Main.cs 46703).
+		Console.WriteLine("[inv-draw] inventoryBack=" + inventoryBack.R + "," + inventoryBack.G + "," + inventoryBack.B + "," + inventoryBack.A
+			+ " invAlpha=" + invAlpha + " mouseTextColor=" + mouseTextColor + " mouseItemAir=" + (mouseItem.IsAir ? 1 : 0)
+			+ " chestOrShopVisible=" + (Main.ChestOrShopUIVisible ? 1 : 0) + " highlightNew=" + (Terraria.UI.ItemSlot.Options.HighlightNewItems ? 1 : 0));
+		Terraria.GameInput.PlayerInput.SetZoom_UI();
+		spriteBatch.Begin(SpriteSortMode.Deferred, Microsoft.Xna.Framework.Graphics.BlendState.AlphaBlend, Microsoft.Xna.Framework.Graphics.SamplerState.PointClamp, null, null, null, UIScaleMatrix);
+		if (uiState == "invgrid")
+		{
+			// DrawInventory: inventoryScale 0.85, the grid's columns outer (i), rows inner (j), slot = i + 10 j.
+			Terraria.PortDiag.DrawRecorder.Layer("DrawInventoryGrid");
+			inventoryScale = 0.85f;
+			for (int i = 0; i < 10; i++)
+			{
+				for (int j = 0; j < 5; j++)
+				{
+					int num7 = (int)(20f + (float)(i * 56) * inventoryScale) + 0;
+					int num8 = (int)(20f + (float)(j * 56) * inventoryScale) + 0;
+					Terraria.UI.ItemSlot.Draw(spriteBatch, inv, 0, i + j * 10, new Vector2(num7, num8));
+				}
+			}
+		}
+		if (uiState == "invammo")
+		{
+			// DrawInventory's ammo row (42652-42672): inventoryScale 0.6, context 2, slots 54-57 at x 534.
+			Terraria.PortDiag.DrawRecorder.Layer("DrawInventoryAmmo");
+			inventoryScale = 0.6f;
+			for (int num73 = 0; num73 < 4; num73++)
+			{
+				int num75 = (int)(85f + (float)(num73 * 56) * inventoryScale + 20f);
+				Terraria.UI.ItemSlot.Draw(spriteBatch, inv, 2, 54 + num73, new Vector2(534, num75));
+			}
+		}
+		if (uiState.StartsWith("invtrash"))
+		{
+			// DrawTrashItemSlot(0, 0) (vanilla, private): the trash slot, context 6, with its own inventoryScale.
+			Terraria.PortDiag.DrawRecorder.Layer("DrawTrashItemSlot");
+			typeof(Main).GetMethod("DrawTrashItemSlot", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { 0, 0 });
+		}
+		spriteBatch.End();
+	}
+
 	// Plan 70 (8b-prep, question i; UI_RECORD=1, DRAW_RECORD=<path>): one frame of the HUD on a fixture: in the world (menu off),
 	// the local player with a minimal inventory, no UIState open. The layers are set up as DrawInterface does (SetupDrawInterfaceLayers),
 	// then each layer is drawn with GameInterfaceLayer.Draw's own zoom, Begin and End, calling its DrawSelf by reflection inside
@@ -5137,6 +5248,8 @@ internal sealed class DrawProbeGame : Main
 				case "breath": case "lava": case "buffs":
 					ProbeBarsFixture(uiState);
 					break;
+				case "invgrid": case "invammo": case "invtrash": case "invtrashfull":
+					ProbeInvFixture(uiState); break;
 				case "hotbar1": case "hotbar2": case "hotbar3": case "hotbarover": case "hotbarlock": case "hotbarlockoff": case "hotbarlockhover": case "hotbarscale":
 				case "hotbarsel0": case "hotbarsel1": case "hotbarsel2": case "hotbarsel3": case "hotbarsel4": case "hotbarsel5": case "hotbarsel6": case "hotbarsel7": case "hotbarsel8": case "hotbarsel9":
 					ProbeHotbarFixture(uiState); break;
@@ -5178,6 +5291,7 @@ internal sealed class DrawProbeGame : Main
 		}
 		Console.WriteLine("[ui-record] layers=" + layers.Count + " drawn=" + ok + " threw=" + threw);
 		ProbeHotbarExtras(uiState);
+		ProbeInvExtras(uiState);
 	}
 
 	// Plan 70 (8a, question ii; AUDIO_TRACE=<path>): the audio decision trace fixture. The audio system is set up as vanilla's

@@ -1,0 +1,3 @@
+[inv-slot] trash k=0 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-client] mouseTextColor=0 invAlpha=1 essScale=1 gFade=0 disco=255,0,0 inventoryBack=220,220,220,220 mouseItemAir=1 doGlowingMouseItemDraw=0 glowTimeSet=0 pulseActive=0 highlightNew=1 anyoneToSpectate=0 builderCount=1 pushSideToolsUp=0 mouse=0,0 ghost=0 playerInventory=0
+[inv-draw] inventoryBack=180,180,180,180 invAlpha=180 mouseTextColor=0 mouseItemAir=1 chestOrShopVisible=0 highlightNew=1

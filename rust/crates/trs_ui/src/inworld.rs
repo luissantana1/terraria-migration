@@ -3629,3 +3629,52 @@ pub fn draw_hotbar_lock_icon(batch: &mut UiBatch, assets: &Assets, l: &LockIcon)
     }
     Ok(out)
 }
+
+// ---- plan 70, 8d1b1: the inventory grid, the ammo row and the trash slot (layer 27, Inventory) ----
+
+/// `DrawInventory`'s grid (Main.cs 41905-41926, `inventoryScale` 0.85): ten columns (i) of five rows (j), slot `i + 10 j`, drawn
+/// column by column; the position is `(int)(20 + 56 i * 0.85)` by `(int)(20 + 56 j * 0.85)` (the `num + num2` of `DrawInventory` are 0).
+/// `items[k]` is inventory slot k (k < 50). The mouse branches of the vanilla loop are input (8e1 and 8d2), not draws.
+pub fn inventory_grid(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, f: &crate::slot::SlotFrame, items: &[crate::slot::InvItem]) -> Result<(), crate::slot::SlotDrawError> {
+    assert!(items.len() >= 50, "inventory_grid: 50 slots");
+    let scale = 0.85f32;
+    for i in 0..10 {
+        for j in 0..5 {
+            let x = (20.0f32 + (i * 56) as f32 * scale) as i32 as f32;
+            let y = (20.0f32 + (j * 56) as f32 * scale) as i32 as f32;
+            let slot = i + j * 10;
+            let it = items[slot as usize];
+            let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 0, slot, position: [x, y], light: [0, 0, 0, 0], scale, count: -1, animated: it.animated };
+            crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, input)?;
+        }
+    }
+    Ok(())
+}
+
+/// `DrawInventory`'s ammo row (Main.cs 42652-42672, `inventoryScale` 0.6): context 2, slots 54-57 at x 534, y `(int)(85 + 56 n * 0.6 + 20)`.
+/// `items[n]` is slot 54 + n. The coin row (context 1, slots 50-53) is 8d3.
+pub fn inventory_ammo(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, f: &crate::slot::SlotFrame, items: &[crate::slot::InvItem; 4]) -> Result<(), crate::slot::SlotDrawError> {
+    let scale = 0.6f32;
+    for n in 0..4 {
+        let y = (85.0f32 + (n * 56) as f32 * scale + 20.0) as i32 as f32;
+        let it = items[n as usize];
+        let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 2, slot: 54 + n, position: [534.0, y], light: [0, 0, 0, 0], scale, count: -1, animated: it.animated };
+        crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, input)?;
+    }
+    Ok(())
+}
+
+/// `DrawTrashItemSlot(pivotTopLeftX, pivotTopLeftY)` (Main.cs 43251-43268): context 6 at `(448 + px, 258 + py)`, scale 0.85. While
+/// `ChestOrShopUIVisible` (a client UI flag, an input) the slot moves to `(453 + px, 426 + py)` with scale 0.755. The pivot is the
+/// layout's (the caller passes it; DrawInventory passes (0, 0)).
+pub fn inventory_trash(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, f: &crate::slot::SlotFrame, item: crate::slot::InvItem, pivot: [i32; 2], chest_or_shop_visible: bool) -> Result<(), crate::slot::SlotDrawError> {
+    let (mut x, mut y, scale) = (448 + pivot[0], 258 + pivot[1], 0.85f32);
+    let mut scale = scale;
+    if chest_or_shop_visible {
+        y += 168;
+        scale = 0.755;
+        x += 5;
+    }
+    let d = crate::slot::SlotDraw { item: item.item, color: item.color, context: 6, slot: 0, position: [x as f32, y as f32], light: [0, 0, 0, 0], scale, count: -1, animated: item.animated };
+    crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, input)
+}

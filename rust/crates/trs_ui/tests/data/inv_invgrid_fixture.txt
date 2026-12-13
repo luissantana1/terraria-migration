@@ -1,0 +1,53 @@
+[inv-slot] grid k=0 type=8 stack=999 favorited=1 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=Torch
+[inv-slot] grid k=1 type=39 stack=1 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=1 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=Wooden Bow
+[inv-slot] grid k=2 type=2291 stack=1 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=361 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=Reinforced Fishing Pole
+[inv-slot] grid k=3 type=832 stack=1 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=1 expert=0 hotbarCount=-1 animated=0 affix=Living Wood Wand
+[inv-slot] grid k=4 type=1071 stack=1 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=Paintbrush
+[inv-slot] grid k=5 type=188 stack=30 favorited=0 newAndShiny=0 potion=1 healMana=0 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=1 expert=0 hotbarCount=-1 animated=0 affix=Healing Potion
+[inv-slot] grid k=6 type=189 stack=20 favorited=0 newAndShiny=0 potion=0 healMana=100 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=1 expert=0 hotbarCount=-1 animated=0 affix=Mana Potion
+[inv-slot] grid k=7 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=8 type=3507 stack=1 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=938 dye=0 color=255,128,0,255 prefix=3 rare=0 expert=0 hotbarCount=-1 animated=0 affix=Dangerous Copper Shortsword
+[inv-slot] grid k=9 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=10 type=40 stack=150 favorited=1 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=1 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=Wooden Arrow
+[inv-slot] grid k=11 type=1073 stack=40 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=Red Paint
+[inv-slot] grid k=12 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=13 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=14 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=15 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=16 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=17 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=18 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=19 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=20 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=21 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=22 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=23 type=4 stack=1 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=3 rare=0 expert=0 hotbarCount=-1 animated=0 affix=Dangerous Iron Broadsword
+[inv-slot] grid k=24 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=25 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=26 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=27 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=28 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=29 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=30 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=31 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=32 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=33 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=34 type=2002 stack=15 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=1 expert=0 hotbarCount=-1 animated=0 affix=Worm
+[inv-slot] grid k=35 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=36 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=37 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=38 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=39 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=40 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=41 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=42 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=43 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=44 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=45 type=3507 stack=1 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=938 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=Copper Shortsword
+[inv-slot] grid k=46 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=47 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=48 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-slot] grid k=49 type=8 stack=2 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=-1 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=Torch
+[inv-slot] trash k=0 type=0 stack=0 favorited=0 newAndShiny=0 potion=0 healMana=0 alpha=0 glowMask=0 shoot=0 dye=0 color=0,0,0,0 prefix=0 rare=0 expert=0 hotbarCount=-1 animated=0 affix=
+[inv-client] mouseTextColor=0 invAlpha=1 essScale=1 gFade=0 disco=255,0,0 inventoryBack=220,220,220,220 mouseItemAir=1 doGlowingMouseItemDraw=0 glowTimeSet=0 pulseActive=0 highlightNew=1 anyoneToSpectate=0 builderCount=1 pushSideToolsUp=0 mouse=0,0 ghost=0 playerInventory=0
+[inv-draw] inventoryBack=180,180,180,180 invAlpha=180 mouseTextColor=0 mouseItemAir=1 chestOrShopVisible=0 highlightNew=1

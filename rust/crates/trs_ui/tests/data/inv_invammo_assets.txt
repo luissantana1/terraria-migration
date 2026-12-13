@@ -1,0 +1,5 @@
+Images/Inventory_Back 52 52
+Images/Inventory_Back10 52 52
+Images/Item_2002 20 20
+Images/Item_40 14 32
+Images/Item_97 12 12
