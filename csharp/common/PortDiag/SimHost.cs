@@ -310,6 +310,8 @@ internal static unsafe class SimHost
 		public byte Channel;
 		// Version 46 (plan 70 8d1b2, decision 31; Rust PlayerSnap in the same order): Player.hideMisc bits 0-4 (bit k set = miscEquips[k] hidden).
 		public byte HideMisc;
+		// Version 47 (plan 70 8d1c, decision 32; Rust PlayerSnap in the same order): bit 0 = Player.unlockedSuperCart, bit 1 = Player.enabledSuperCart.
+		public byte SuperCart;
 	}
 
 	// Version 44 (decision 27): one row of the owner's item table, as Rust ItemRow (list, slot, the full ItemRecord, the colour).
@@ -404,7 +406,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 46;
+	internal const uint SnapVersion = 47;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -1014,6 +1016,8 @@ internal static unsafe class SimHost
 		r.Channel = (byte)(p.channel ? 1 : 0);
 		// Version 46 (decision 31): Player.hideMisc, bits 0-4 (BitsByte has no public value; read by index).
 		for (int k = 0; k < 5; k++) if (p.hideMisc[k]) r.HideMisc |= (byte)(1 << k);
+		// Version 47 (decision 32): the super cart flags.
+		r.SuperCart = (byte)((p.unlockedSuperCart ? 1 : 0) | (p.enabledSuperCart ? 2 : 0));
 		bool owner = ItemOwnerSlot() == i;
 		r.AnyToSpectate = (byte)(owner && p.AnyoneToSpectate() ? 1 : 0);
 		for (int k = 0; k < 10; k++) r.HotbarCount[k] = owner ? HotbarCountOf(p, p.inventory, k) : 0;

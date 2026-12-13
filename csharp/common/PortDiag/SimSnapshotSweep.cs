@@ -136,6 +136,14 @@ internal static unsafe class SimSnapshotSweep
 		if (g.HideMisc != want) Miss("player version 46 hideMisc slot " + slot + " at tick " + SimHost.Tick);
 	}
 
+	// Version 47 (plan 70 8d1c, decision 32): Player.unlockedSuperCart (bit 0) and Player.enabledSuperCart (bit 1) against the managed player after the tick.
+	private static unsafe void CheckV47Player(SimHost.NativePlayerSnap g, int slot)
+	{
+		Player p = Main.player[slot];
+		int want = (p.unlockedSuperCart ? 1 : 0) | (p.enabledSuperCart ? 2 : 0);
+		if (g.SuperCart != want) Miss("player version 47 superCart slot " + slot + " at tick " + SimHost.Tick);
+	}
+
 	// Version 44: a player's hotbar, potion, loadout and hide scalars and owned counts against the managed player after the tick; the
 	// owner-only fields (AnyoneToSpectate, the hotbar counts) against the managed owner, and zero for the other players.
 	private static unsafe void CheckV44Player(SimHost.NativePlayerSnap g, int slot)
@@ -203,6 +211,7 @@ internal static unsafe class SimSnapshotSweep
 			CheckV44Player(got, i);
 			CheckV45Player(got, i);
 			CheckV46Player(got, i);
+			CheckV47Player(got, i);
 		}
 		if (at != count) Miss("player rows " + count + " expected " + at + " at tick " + SimHost.Tick);
 	}
