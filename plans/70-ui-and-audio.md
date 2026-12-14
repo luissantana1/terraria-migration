@@ -3887,3 +3887,101 @@ States 33: empty mouse (stack 10, 1, favourite 1, favourite 5), same type, mouse
 
 ### Handoff (to 8d2a-4b)
 `LeftClick` (cases 0 and 1 native; 2 and 5 CALLed or declined; entry 897 in unit 56, add its rule to `player_item_rows` the same way; mode `item-slot-boundaries` extended with a second hook). Context 6 (trash) still needs S5. The battery harness takes new states by adding lines to `States()`.
+
+## 8d2a-4b status (2026-12-14): `ItemSlot.LeftClick` plain pick, place, swap and merge (contexts 0 and 2) DONE as native entry 897; battery 62 states (29 left), 0 mismatches; 4c NOT started
+
+Start: HEAD `28dc671`. Headless only; no window, no play test, no live driver, the smart cursor untouched. No PlayerRecord change, no
+snapshot field or bump, no new client-kept value, no new input bit (the shift and control bits are the existing `requests` bits 15 and
+16 of decision 36, read by the host from the owner's keys), no S5 state (context 6 and the research paths decline).
+
+### What was added (exact)
+- **Entry 897** `PLAYER_ENTRY_SLOT_LEFT` (unit 56, same unit as 896): `player_item_rows(897)` = 61 (rows 0..58 inventory, 59 loose
+  `Main.mouseItem`), the same rule as 896. `u56_slot::advance` dispatches on `state.args.kind`. Rust: `player/u56_slot.rs`
+  (`advance_left`, `start_left`, `next_left_effect`, 7 unit tests plus the kind B record test).
+- **CALL 866** `PLAYER_CALL_SLOT_FX` gets op 2 `SLOT_FX_NOTIFY` (`AchievementsHelper.NotifyItemPickup(player, item)`: i2 type, i3 stack);
+  ops 0 (AnnounceTransfer, now with the transfer amount computed in Rust as vanilla's `ItemTransferInfo` does) and 1 (CoinSlot.ForceSlotState)
+  are unchanged. The sound is `PLAYER_CMD_SOUND` 7.
+- **Kind B** `PLAYER_LOCAL_CMD_SLOT_LEFT` = 3 (decision 33 list). `ints`: context, slot, the `SLOT_L_FLAG_*` bits (8 bits, below). Client
+  record: `trs_client::item_inputs::slot_left_record` + `left_entry_args` test. No live driver: nothing sends it (as kind C).
+- **Flags** (`u56_slot::SLOT_L_FLAG_*`, i2): `MOUSE_LEFT` 1, `MOUSE_LEFT_RELEASE` 2, `PENDING` 4, `MOUSE_FITS_AMMO` 8 (`Main.mouseItem.FitsAmmoSlot()`),
+  `OVERRIDE_CURSOR` 16 (`Main.cursorOverride` is 2, 3, 6..10: OverrideLeftClick acts), `SHIFT_TILE_ENTITY` 32 (`tileEntityAnchor.IsInValidUseTileEntity()`
+  and `ItemSlot.ShiftInUse`), `SHIFT_HELD` 64 (`requests` bit 15), `CONTROL_HELD` 128 (`requests` bit 16). The last two are not read by the
+  plain path; they are passed as the decision-36 inputs.
+- **Rewriter** `item-slot-boundaries` now wraps both `RightClick` (`RunSlotRight`, entry 896) and `LeftClick` (`RunSlotLeft`, entry 897),
+  bodies moved to `RightClickCSharp` and `LeftClickCSharp`. Applied: `build-server/refs.rsp` 1 edit (LeftClick), `build-host/refs.rsp` 1 edit;
+  rerun on both = `0 edit(s) in 0 file(s)` (fixed point). `server/` and `host/` are ignored by git: the edits are in the tree, not in commits.
+- **C#** `PlayerEntry.SlotLeft` = 897 (`PlayerBridge.cs`); `PlayerSlotCalls.cs`: `RunSlotLeft` (same eligibility as `RunSlotRight`: the local
+  inventory, contexts 0 and 2, slot 0..57, `Main.mouseItem` set), flags from `Main.mouseLeft`, `Main.mouseLeftRelease`,
+  `LocalPlayerHasPendingInventoryActions()`, `FitsAmmoSlot()`, `cursorOverride`, `ShiftInUse`, `keyState` shift and control; `ExecuteSlotCall` op 2.
+
+### Inputs the entry takes and what it gives back
+`i0` context, `i1` slot, `i2` the flags above. Output: DONE, no ints. The carried item is loose row 59 (field copies: `MouseItemSwap` is a
+record swap, `new Item()` is `ItemRecord::new_item()`, `Clone()` a record copy). `itemAnimation` and `itemTime` come from the record.
+
+### Branches (vanilla `LeftClick` 886-1226; `OverrideLeftClick` 702; `PickItemMovementAction` 1459)
+- Native: the pending return (no write); `newAndShiny = false`; a release with `itemAnimation` or `itemTime` returns; the switch case 0 for
+  context 0 (always) and context 2 (only when the carried item fits the ammo slot); on a press without release (or a context 2 non-ammo
+  release) nothing else. The case 0 body: `MouseItemSwap` (both contexts retain the favourite, so no clear), the announce (the slot's row
+  from 21 to the context, or the carried row from the context to 21), `NotifyItemPickup` (context 0 only), clear the slot if air, the
+  `CanStack` favourite swap and merge with overflow (second announce), clear the carried row if empty, the sound 7 if either row is set,
+  `CoinSlot.ForceSlotState`.
+- Declined before any write: a release with `OVERRIDE_CURSOR` or `SHIFT_TILE_ENTITY`; contexts other than 0 and 2; a slot outside 0..57
+  (58 and 59 are not grid slots in this entry). Counted as a decline (the managed body runs).
+- Not reached by the entry (managed, not declined): contexts 6 (trash, TryResearchingItem = S5), 1, 3-5, 8-12, 15 (shop), 23-27, 32-39, and the
+  cursor paths 2, 3, 6-10 of `OverrideLeftClick` (kinds A and D, S5). The entry is only called for the owner's inventory.
+- Sounds and `NetMessage`: context 3 (chest), 23-27, 38, 39 and 26 (`NetMessage.SendData` under `netMode 1`) are not in the entry's contexts.
+
+### Battery (`SlotClickBattery.cs`, census phase `slot-clicks`; vanilla `LeftClickCSharp` vs the wrapper on the same state, 59 rows and the carried row byte for byte)
+States 62 = 33 right (unchanged) + 29 left. `[SLOT-BATTERY] states 62, native 57, declined 5, failed 0, mismatches 0`.
+- Right (33): native 29, declined 4 (as 8d2a-4a).
+- Left (29): native 28, declined 1 (`cursor override 3`, the favourite path, managed). Left states: empty mouse (stack 10, 1, favourite 1, 5),
+  same type merge, slot at max stack, overflow at max stack (990 + 20), mouse at max stack, different type swap, different prefix swap,
+  favourites on both sides and favourite-in-slot swap, coins, air slot (empty mouse; item in mouse), single pickaxe, new and shiny, last
+  grid slot (57), button not released, animation running, item time running, shift held, control held, shift and control held,
+  ammo context 2 (arrows into empty mouse, same arrows merge, helmet in mouse: no change), cursor 3 (declined), cursor 3 without release (native).
+- Census (`PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1`, 7000 ticks, cap 400 s, slot 1, hook live): `[PLAYER] update: native=714054
+  managed=5 failures=0 ready=1`; unit `56-slot:57/5/0` (right 29/4/0 plus left 28/1/0); `[CAN-HIT] CanHitLine calls=156386 mismatches=0`.
+
+### Gates (HEAD = `cd908f7` plus this section; logs in `reports/tmp-8d2a4b/`)
+- `cargo test --release --workspace --no-fail-fast`: 50 result lines, 2178 passed, 0 failed (4a: 2170; the +8 are the new left and
+  kind B tests). Needs `TRS_LANG_PROBE` pointing at a probe output folder that exists: `reports/lang-probe` has none, so the run used
+  `reports/tmp-8/s10-lang-k/lang-out` (the probe of plan 70 8b5, `TRS_LANG_DATA=~/.local/share/terraria-rs/lang/en-US`). With `TRS_LANG_PROBE`
+  set and the folder missing or `TRS_LANG_DATA` unset, `english_tables_and_names_match_vanilla` fails (the test panics); that is a setup
+  issue of the gate, not this change.
+- Per-call: `equipment pages: 20 states, 924 calls compared, 0 failing`; `hotbar layer: 28 states, 5403 calls compared, 0 failing`;
+  `inventory layer: 4 states, 177 calls compared, 0 failing` (`cargo test -p trs_ui --test equip_page --test inventory_layer --test hotbar_layer`).
+- Builds: `build-server` errors=0 (710 warnings), `build-host` errors=0 (715), `build-draw-probe` errors=0 (715).
+- Oracle sweep (600 ticks, slot 1, `SIM_INTERFACE=1 SIM_LIVE=1 SIM_SNAPSHOT_SWEEP=1`): `[SIM] layout ok ... items=191/191 version=48`;
+  `[SIM] snapshot sweep: ticks 718, ... item rows 137138 ..., mismatches 0`.
+- NPC (`V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh 8d2a4b`): `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0; DRAW 0; UNSTABLE 0`.
+  Projectile (`V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh 8d2a4b`): `types 1136; PASS 1114; DRAW 3; NO_PORT_PATH 19; THROWS 2`. Same as 4a.
+  (Both checks write their port side into `reports/tmp-7c/probe-sweep/` as the gate always did.)
+- Flag-off world snapshot (`trs_client --example world_snapshot`, `2145,274 960x540 1 '12:00'`): `cmp` EQUAL to `reports/tmp-7c/ws/base.png`.
+- UI recordings (`tools/ui-inworld-run.sh 8d2a4b <state>`, run folders `reports/tmp-8/ui-<state>-8d2a4b`): hud 81, chat 92, npcchat 88 lines
+  EQUAL to `-r2`; inventory 254, chest 344, crafting 254 EQUAL to `-r3`; `rec.jsonl.batch` equal; `threw=0`.
+
+### Commits (local, not pushed)
+- `1021d3f` the code: entry 897 (`u56_slot.rs`, `player.rs`), kind B (`item_inputs.rs`), C# wrapper and op 2 (`PlayerBridge.cs`, `PlayerSlotCalls.cs`),
+  the battery states (`csharp/server/PortDiag/SlotClickBattery.cs`), the rewriter mode (`tools/rewriter/Rewriter.cs`).
+- `cd908f7` the route test's item-row check (entry 898 unused).
+- This section and the CLAUDE.md pointer (docs commit).
+
+### Named gaps
+1. The battery compares rows and the carried row only. The effects (AnnounceTransfer, NotifyItemPickup, ForceSlotState, the sound) are not
+   captured by it; their order and arguments are checked by the Rust unit tests only.
+2. Not in the battery (no setter in the census): the pending-actions state (`LocalPlayerHasPendingInventoryActions`), the tile-entity shift path
+   (`SHIFT_TILE_ENTITY`) and the `ShiftForcedOn` gap (8d2a gap 2). The decline for `SHIFT_TILE_ENTITY` is by reading the flag, not tested.
+3. Cursor paths 2 (chat) and 10 (sell) were tried and removed from the battery: vanilla's managed body needs the chat and shop objects, which
+   a headless census does not have. The native declines them by the flag; no test.
+4. Context 6 (trash) and the other managed-only contexts are not counted as declines: the wrapper's eligibility check runs before the entry, so
+   the battery sees them only as `_managed`; no battery state covers them.
+5. The carried item is a field copy, not the same object (vanilla replaces `Main.mouseItem` with `new Item()`); nothing else holds the object in the battery.
+6. Kind B is not driven (no live driver; no consumer of `PLAYER_LOCAL_CMD_SLOT_LEFT` in the sim input path), the same as kind C.
+7. The gap of 4a stands: the sound and `AnnounceTransfer` are not compared with vanilla's `SoundEngine`/`OnItemTransferred` subscribers.
+
+### Handoff (to 8d2a-4c)
+8d2a-4a and 8d2a-4b are done: kinds B and C exist as entries 896 and 897 with the battery and the gates above. 4c (next): (a) the decline and
+managed-only states above (pending actions, tile-entity shift, context 6 after S5) if the user wants them in the battery; (b) the capture of
+the effects in the battery; (c) the driver that sends kinds B and C from the client is a separate decision (no live driver, no play test).
+S5 (Journey research) is still open and blocks context 6 and cursor 6. Chests (8d2e), kinds A, D, E, F, the blocked pulse (decision J) and
+the crafting glow are untouched.
