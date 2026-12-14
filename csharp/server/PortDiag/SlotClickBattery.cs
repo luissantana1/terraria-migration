@@ -97,8 +97,11 @@ internal static unsafe class SlotClickBattery
 		AddE("E helmet, new and shiny", 0, 43, () => It(ItemID.IronHelmet, 1, false, 0, true));
 		AddE("E accessory, empty mouse (equip swap)", 0, 44, () => It(ItemID.HermesBoots, 1));
 		AddE("E armour with a dye, empty mouse (DyeSwap)", 0, 45, () => { Item i = It(ItemID.IronHelmet, 1); i.dye = 1; return i; });
-		// 8d2c gap: the misc equips (projHook 16, mount 17-18, pets 19-20) call AchievementsHelper.HandleOnEquip, and the headless
-		// server has no Main.Achievements (a null reference): not in the battery; the host CALL would throw there too (named gap).
+		// 8d2c2 (decision 39): the misc equips (projHook 16, mount 17, pet 20) reach AchievementsHelper.HandleOnEquip, which returns at once
+		// on a host without an achievements manager (the rewriter mode achievements-server-guard). Before the guard they threw here.
+		AddE("E grappling hook, empty mouse (misc equip, projHook 16)", 0, 46, () => It(ItemID.GrapplingHook, 1));
+		AddE("E mount item 1914, empty mouse (misc equip, mount 17)", 0, 51, () => It(1914, 1));
+		AddE("E light pet ZephyrFish, empty mouse (misc equip, light pet 20)", 0, 53, () => It(ItemID.ZephyrFish, 1));
 		AddE("E item swap 4131 (TryItemSwap)", 0, 47, () => It(4131, 1));
 		AddE("E item swap 5325 (TryItemSwap, reverse)", 0, 48, () => It(5325, 1));
 		AddE("E item swap 5059 (TryItemSwap)", 0, 39, () => It(5059, 1));

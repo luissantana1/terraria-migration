@@ -4132,14 +4132,14 @@ Start: HEAD `4a4ae01`, clean tree. Headless only; no window, no play test, no li
 
 ### Named gaps (not done in 8d2c, and why)
 1. **The swap bodies are not native** (the stop above): the host CALLs run vanilla's `TryItemSwap` and `SwapEquip`. Gate-level exactness is proved by the battery; body-level exactness is by construction (the same vanilla code runs). A native port waits for the user's answer to questions 1 and 2.
-2. **Misc equips crash a headless server (found in the battery, a real risk).** `SwapEquip`'s projHook (`HandleOnEquip` context 16), mount (17, 18) and pet (19, 20) branches call `AchievementsHelper.HandleOnEquip`, which uses `Main.Achievements`; the headless server has no achievements manager, so it throws a NullReferenceException (`reports/run-server-111259.log`). The battery's grappling-hook state crashed the server; the state is out of the battery. In the game, the client has achievements, so a client is fine. A server that gets a misc-equip command would throw in the host CALL (the managed arm runs the same code). Question 3.
+2. **CLOSED in 8d2c2 (decision 39): misc equips on a headless server.** The misc branches (projHook 16, mount 17-18, pets 19-20) reach `AchievementsHelper.HandleOnEquip`, which dereferenced a null `Main.Achievements` on the server and threw. Fixed by the rewriter mode `achievements-server-guard` (see "8d2c2 status" below); the grappling-hook, mount and light-pet states are back in the battery.
 3. **Vanity swaps (`SwapVanityEquip`, contexts 9 and 11)** are not in kind E: vanilla reaches them only from the equipment pages (the right click on contexts 9 and 11), not from the local inventory's contexts 0 and 2. Not done; the equipment page's clicks are a later sub-step (named for 8d2d or 8d2g, the user to say which).
 4. **Gamepad branches** (`UsingGamepadUI`) decline to 896's managed path; no battery state (the battery cannot set the gamepad UI).
 5. **Sounds, achievements, `DisplayTransfer_TwoWay`, `AddCooldown` and `EquipPageSelected` are not captured** by the battery (no hooks, as in 8d2a-4c and 8d2b); the sound ids are checked by reading the code only.
 6. **Journey research and the chest and bank equipment** (contexts 3, 4, 32 and the chests): unchanged from 8d2a and 8d2b (S5, 8d2e).
 7. Unchanged: the blocked pulse (decision J, 8d2f), the crafting glow, decision E (C3), the shop (8d5), the `mouseItem` object identity (gap 5 of 4b).
 
-### Questions for the user (HARD STOP for the native swap bodies; no code guessed)
+### Questions for the user (answered 2026-12-14: decisions 37-39 below)
 1. **`ItemSlot.dyeSwapCounter`** (a static that picks the dye slot for an armour dye swap, `ItemSlot.cs` `DyeSwap` 3565-3592; it keeps its value between clicks). The native body needs it as sim state, which means a snapshot field and a bump (v49) or a new client-kept value. Which do you want: (a) the sim owns it (a bump, needs your OK), (b) it stays a host static (the host CALL, the current state), or (c) client-kept (needs your OK)?
 2. **`Main.EquipPageSelected`** (the equipment page that a swap switches to: 0 for armour, 2 for misc; `SwapEquip` 3295-3400). It is the client's UI state (plan 8g5). The native body needs it as a command output for the client, which is a new client-kept write. Keep the host CALL (current) until 8g5, or add the output now (needs your OK)?
 3. **Achievements on a server (gap 2).** The misc-equip branches throw on a server with no achievements manager. Options: (a) skip the achievement hook when the host has none (a null guard in the bridge, which means a `tools/rewriter` change, not a hand edit), (b) the misc-equip kinds run on the client only (the server never gets them), or (c) leave it and let the server fail the command. Which?
@@ -4148,3 +4148,48 @@ Start: HEAD `4a4ae01`, clean tree. Headless only; no window, no play test, no li
 - 8d2d is kind F (the icon toggles: misc hide, super cart, pet, light; `HIDE_TOGGLE`, `ints`: which toggle, slot). Kind E's open parts are the three questions above, the vanity swap (contexts 9 and 11, gap 3) and the gamepad states (gap 4); none blocks 8d2d.
 - Before 8d2d, the user answers questions 1 to 3 (or says to leave them as they are, which keeps the host CALLs and gap 2 open).
 - Commit: one local commit with this section, the code, the battery and CLAUDE.md (not pushed); its hash is in the report to the user.
+
+## Decisions of 2026-12-14 (8d2c answers; decisions 37-39, recorded 2026-12-14)
+
+- **37 (`ItemSlot.dyeSwapCounter`, 8d2c question 1): it stays a host static, reached through the host call. No snapshot bump, no
+  client-kept value, no native port of `DyeSwap` for now.** The counter (the dye slot `DyeSwap` picks, kept between clicks) is
+  read and written only by the managed body that the kind E host CALL (op 6, `SwapEquip`) runs on the host. Its state is therefore
+  the host's, as vanilla keeps it. A native body, if wanted later, needs a new answer (a bump or a client-kept value).
+- **38 (`Main.EquipPageSelected`, 8d2c question 2): the host call stays until 8g5. No client-kept write now.** `SwapEquip` sets the
+  equipment page (0 for armour, 2 for misc) in the managed host, as vanilla does; the native client's equipment page (`trs_ui`
+  `EquipPage`, plan 8g5) does not read that value yet, so the page is not driven by a swap in the Rust UI until 8g5.
+- **39 (achievements on the server, 8d2c question 3): option (a). `AchievementsHelper.HandleOnEquip` returns at once when
+  `Main.Achievements` is null.** Done as the rewriter mode `achievements-server-guard` (`tools/rewriter/Rewriter.cs`), applied to
+  `server/` and `host/` through the rewriter (no hand edit; both trees are untracked build inputs). Vanilla's dedicated server never
+  awards achievements, so skipping the body there matches vanilla's server; the client, which has the manager, is unchanged. The
+  body only completes achievements (no other effect), so the guard drops nothing else.
+
+## 8d2c2 status (2026-12-14): the server crash fixed by the rewriter guard (decision 39); misc-equip states back in the battery
+
+Start: HEAD `c24f979`. Headless only; no play test. Logs in `reports/tmp-8d2c2/`.
+
+### The guard (exact)
+- `tools/rewriter/Rewriter.cs`: new mode `achievements-server-guard` (`RewriteAchievementsServerGuard`, dispatch and mode lists
+  updated). It finds `Terraria/GameContent/Achievements/AchievementsHelper.cs`, class `AchievementsHelper`, method `HandleOnEquip`
+  (3 parameters), and inserts `if (Main.Achievements == null) return;` as its first statement. Idempotent (a rerun reports
+  "already applied"). `tools/rewriter/build.sh`, then `dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp
+  --mode achievements-server-guard --apply` (and `build-host/refs.rsp`).
+- Applied: `server/Terraria/GameContent/Achievements/AchievementsHelper.cs` line 241 and `host/...` line 241 (the same line).
+  Rerun: 0 edits in both trees.
+
+### Battery
+- `csharp/server/PortDiag/SlotClickBattery.cs`: the grappling-hook (projHook 16), mount (item 1914, mount 17) and light-pet
+  (ZephyrFish, pet 20) states are back as kind E states (3 new states; the total is 106).
+- `[SLOT-BATTERY] states 106, native 95, declined 8, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 78`
+  (log `reports/run-server-129828.log`, the run `reports/tmp-8d2c2/battery-1`; the server did not crash). The vanity pet is not covered.
+
+### Gates (HEAD `c24f979` plus this change; logs in `reports/tmp-8d2c2/`, chain `reports/tmp-8d2c2/gates.sh`, status `gates.status`)
+- `cargo test --release --workspace --no-fail-fast`: 50 result lines, 2193 passed, 0 failed, exit 0.
+- Builds: `build-server` errors=0 (710 warnings), `build-host` errors=0 (715), `build-draw-probe` errors=0 (715).
+- Oracle sweep (600 ticks, slot 1; log `reports/run-server-138608.log`): `[SIM] layout ok ... items=191/191 version=48`; `snapshot sweep: ticks 718, ... mismatches 0`.
+- NPC (`g6n1`/`g6n2`): `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0; DRAW 0; UNSTABLE 0`. Projectile (`h15`/`h16`): `types 1136; PASS 1114; DRAW 3; NO_PORT_PATH 19; THROWS 2; UNSTABLE 0` (both as in 8d2c).
+- Flag-off world snapshot: `cmp` EQUAL to `reports/tmp-7c/ws/base.png`.
+- UI (`ui-inworld-run.sh 8d2c2 <state>`, `threw=0` on all six): rec.jsonl and rec.jsonl.batch EQUAL to `-r2` (hud, chat, npcchat) and `-r3` (inventory, chest, crafting).
+
+### Commits
+- The guard and the battery: the commit that adds this section, `tools/rewriter/Rewriter.cs`, `csharp/server/PortDiag/SlotClickBattery.cs`, `plans/70-ui-and-audio.md`, `CLAUDE.md` (local, not pushed). `server/` and `host/` are untracked build inputs, so the guard reaches them through the rewriter only.
