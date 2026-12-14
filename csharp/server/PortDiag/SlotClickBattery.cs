@@ -511,6 +511,238 @@ internal static unsafe class SlotClickBattery
 			Main.mouseLeft = savedL; Main.mouseLeftRelease = savedLR; Main.cursorOverride = savedCursor; Main.keyState = savedKeys;
 		}
 		RunHide(p);
+		// SLOT_CHEST_BATTERY=0 skips the container battery (plan 70 8d2e part D: the managed count check).
+		if (PortDiagEnv.Get("SLOT_CHEST_BATTERY") != "0") RunContainer(p);
 		Console.WriteLine("[SLOT-BATTERY] states " + states + ", native " + native + ", declined " + declined + ", managed-only " + managedOnly + ", failed " + failed + ", mismatches " + mismatches + ", effect mismatches " + effectMismatches + ", effects compared " + effectsCompared);
+	}
+
+	// ---- Plan 70 8d2e part D: the open container's clicks (contexts 3, 4, 32; entries 896 and 897 on the store's rows) ----
+	// Each state runs twice on the census player with the container open: the managed ItemSlot.RightClickCSharp or LeftClickCSharp
+	// on the container's managed array (the vanilla arm), then the wrapper (native when it admits the state; the store's rows are
+	// the native side). Compared after each arm: the owner's rows (Snapshot), every container row (presence and each ItemRecord
+	// byte), Main.stackSplit and the effects (AnnounceTransfer). Expect: 'N' the entry runs natively, 'D' the entry declines
+	// before any write (the managed body runs), 'M' the wrapper does not admit the state (the array is not the open container).
+	// Not captured: sounds and the coin slot (no hook), the client's message 32 (netMode 1 is declined by the wrapper).
+	private sealed class CState
+	{
+		internal string Name; internal int Context, Chest, Slot; internal bool Left, Release = true, Foreign;
+		internal int Split, Fast, Cursor, Anim; internal Func<Item> Mouse = () => new Item(); internal char Expect = 'N';
+		internal bool Pending; internal Action<Item[]> Rows;
+	}
+
+	private static readonly int[] ContainerContexts = { 3, 4, 32 };
+
+	private static State AsState(CState s) => new State
+	{
+		Name = s.Name, Context = s.Context, Slot = s.Slot, Setup = (a, sl) => { }, Mouse = s.Mouse, Split = s.Split, Fast = s.Fast,
+		Anim = s.Anim, Right = !s.Left, Release = s.Release, Left = s.Left, Cursor = s.Cursor, Pending = s.Pending,
+	};
+
+	/// The rows every container state starts from: wood, dirt (a stack of 5, a favourite of 1, a full stack of 999), iron bars,
+	/// coins (10 and 30), a copper helmet (equippable, stack 1) and a shiny wood.
+	private static void BaseRows(Item[] arr)
+	{
+		arr[0] = It(ItemID.Wood, 20);
+		arr[1] = It(ItemID.DirtBlock, 5);
+		arr[2] = It(ItemID.DirtBlock, 1, fav: true);
+		arr[3] = It(ItemID.IronBar, 7);
+		arr[4] = It(ItemID.CopperCoin, 10);
+		arr[5] = It(ItemID.DirtBlock, 999);
+		arr[8] = It(ItemID.CopperCoin, 30);
+		arr[9] = It(ItemID.CopperHelmet, 1);
+		arr[10] = It(ItemID.Wood, 1, shiny: true);
+	}
+
+	private static Item[] ContainerArray(Player p, int chest)
+	{
+		if (chest >= 0) return Main.chest[chest].item;
+		return p.GetCurrentContainer().item;
+	}
+
+	/// The owner, the mouse and the flags (Build), then the open container (`chest`: a world chest, or -2..-5 for a bank) with the
+	/// base rows and the state's rows, flushed to the store before a native arm. A foreign state runs on the owner's inventory.
+	private static Item[] BuildContainer(Player p, CState s, int seq)
+	{
+		Build(p, AsState(s), seq);
+		p.chest = s.Chest;
+		Item[] arr = s.Foreign ? p.inventory : ContainerArray(p, s.Chest);
+		if (!s.Foreign)
+		{
+			// Every row is cleared first: a managed arm's writes must not survive into the next arm's rebuild.
+			for (int i = 0; i < arr.Length; i++) arr[i] = new Item();
+			BaseRows(arr);
+			s.Rows?.Invoke(arr);
+		}
+		ChestBridge.BeforeNative();
+		return arr;
+	}
+
+	private static unsafe byte[] RowsBytes(Item[] arr)
+	{
+		int size = sizeof(NativeItemRecord), stride = size + 1;
+		byte[] v = new byte[arr.Length * stride];
+		fixed (byte* basePtr = v)
+		{
+			for (int i = 0; i < arr.Length; i++)
+			{
+				if (arr[i] == null) continue;
+				v[i * stride] = 1;
+				ItemRecordBridge.Pack(arr[i], ref *(NativeItemRecord*)(basePtr + i * stride + 1));
+			}
+		}
+		return v;
+	}
+
+	private static string FirstRowDiff(byte[] a, byte[] b, int stride)
+	{
+		if (a.Length != b.Length) return "container length " + (a.Length / stride) + " vs " + (b.Length / stride);
+		for (int k = 0; k < a.Length; k++)
+		{
+			if (a[k] == b[k]) continue;
+			int off = k % stride;
+			return "container row " + (k / stride) + (off == 0 ? " presence" : " byte " + (off - 1)) + " managed " + a[k] + " native " + b[k];
+		}
+		return null;
+	}
+
+	private static List<CState> ContainerStates(int worldChest, int ctx)
+	{
+		int chest = ctx == 3 ? worldChest : ctx == 4 ? -2 : -5;
+		var l = new List<CState>();
+		void L(string n, int slot, Func<Item> mouse = null, char expect = 'N', int cursor = 0, bool release = true, int anim = 0, bool pending = false, Action<Item[]> rows = null, bool foreign = false)
+			=> l.Add(new CState { Name = "ctx " + ctx + " left: " + n, Context = ctx, Chest = chest, Slot = slot, Left = true, Mouse = mouse ?? (() => new Item()), Expect = expect, Cursor = cursor, Release = release, Anim = anim, Pending = pending, Rows = rows, Foreign = foreign });
+		void R(string n, int slot, Func<Item> mouse = null, char expect = 'N', int split = 0, int fast = 0, bool release = true, int anim = 0, bool pending = false, Action<Item[]> rows = null)
+			=> l.Add(new CState { Name = "ctx " + ctx + " right: " + n, Context = ctx, Chest = chest, Slot = slot, Left = false, Mouse = mouse ?? (() => new Item()), Expect = expect, Split = split, Fast = fast, Release = release, Anim = anim, Pending = pending, Rows = rows });
+		Func<Item> dirt5 = () => It(ItemID.DirtBlock, 5);
+		L("empty cursor, stack 20 picked", 0);
+		L("empty cursor, favourite 1 picked", 2);
+		L("carried dirt 5 into an empty slot", 6, dirt5);
+		L("carried dirt 5 merges into dirt 5", 1, dirt5);
+		L("carried dirt 5 onto a full dirt 999 (swap)", 5, dirt5);
+		L("carried iron 7 swaps with dirt 5", 1, () => It(ItemID.IronBar, 7));
+		L("carried favourite dirt 1 into an empty slot", 6, () => It(ItemID.DirtBlock, 1, fav: true));
+		L("carried coins 10 into an empty slot", 6, () => It(ItemID.CopperCoin, 10));
+		L("carried coins 10 merge into coins 30", 8, () => It(ItemID.CopperCoin, 10));
+		L("carried dirt 20 overflows dirt 990", 7, () => It(ItemID.DirtBlock, 20), rows: a => a[7] = It(ItemID.DirtBlock, 990));
+		L("no release (press only), carried dirt 5", 1, dirt5, release: false);
+		L("pending inventory action", 1, dirt5, pending: true);
+		L("bank rule: favourite 3213 (piggy)", 6, () => It(3213, 1, fav: true), expect: ctx == 4 && chest == -2 ? 'D' : 'N');
+		L("bank rule: favourite 4131 (void vault item)", 6, () => It(4131, 1, fav: true), expect: ctx == 32 && chest == -5 ? 'D' : 'N');
+		L("shift out of the chest (cursor 8)", 0, cursor: 8, expect: 'D');
+		L("shift into the chest (cursor 9)", 6, dirt5, cursor: 9, expect: 'D');
+		L("trash (cursor 6) on a chest slot", 0, cursor: 6, expect: 'D');
+		L("favourite (cursor 3) on a chest slot", 0, cursor: 3, expect: 'D');
+		L("foreign array (the owner's inventory) in this context", 0, foreign: true, expect: 'M');
+		R("empty cursor, one of 20 picked", 0);
+		R("empty cursor, super fast 2", 0, fast: 2);
+		R("carried dirt 5 gains one", 1, dirt5);
+		R("stackSplit 5 (no pick)", 0, split: 5);
+		R("favourite stack 1 picked", 2);
+		R("coins 10 picked", 4);
+		R("equippable stack 1, release (SwapEquip: declined)", 9, expect: 'D');
+		R("different type, not stackable (no pick)", 3, dirt5);
+		R("carried full dirt 999 (no pick)", 5, () => It(ItemID.DirtBlock, 999));
+		return l;
+	}
+
+	internal static void RunContainer(Player p)
+	{
+		if (!ChestBridge.On) { Console.WriteLine("[CHEST-BATTERY] off: the chest store is off"); return; }
+		int worldIndex = -1;
+		for (int i = 0; i < Main.chest.Length && worldIndex < 0; i++)
+			if (Main.chest[i] != null && Main.chest[i].item != null && Main.chest[i].item.Length >= 40) worldIndex = i;
+		if (worldIndex < 0) { Console.WriteLine("[CHEST-BATTERY] no world chest with 40 rows: not run"); return; }
+		MethodInfo managedRight = typeof(ItemSlot).GetMethod("RightClickCSharp", BindingFlags.NonPublic | BindingFlags.Static);
+		MethodInfo managedLeft = typeof(ItemSlot).GetMethod("LeftClickCSharp", BindingFlags.NonPublic | BindingFlags.Static);
+		Item[] savedWorld = (Item[])Main.chest[worldIndex].item.Clone();
+		Item[] savedBank = (Item[])p.bank.item.Clone(), savedBank2 = (Item[])p.bank2.item.Clone(), savedBank3 = (Item[])p.bank3.item.Clone(), savedBank4 = (Item[])p.bank4.item.Clone();
+		Item[] savedInv = new Item[59];
+		for (int i = 0; i < 59; i++) savedInv[i] = p.inventory[i];
+		Item savedMouse = Main.mouseItem;
+		int savedChest = p.chest, savedMy = Main.myPlayer, savedSplit = Main.stackSplit, savedFast = Main.superFastStack, savedDelay = Main.stackDelay;
+		bool savedR = Main.mouseRight, savedRR = Main.mouseRightRelease, savedL = Main.mouseLeft, savedLR = Main.mouseLeftRelease;
+		int savedCursor = Main.cursorOverride, savedAnim = p.itemAnimation, savedTime = p.itemTime;
+		KeyboardState savedKeys = Main.keyState;
+		UnifiedRandom savedRand = Main.rand;
+		Main.myPlayer = p.whoAmI;
+		var states = new int[3]; var native = new int[3]; var declined = new int[3]; var managedOnly = new int[3];
+		var failed = new int[3]; var mismatches = new int[3]; var effMismatches = new int[3]; var fxCompared = new int[3];
+		int seq = 0;
+		ItemSlot.OnItemTransferred += OnTransfer;
+		AchievementsHelper.OnItemPickup += OnPickup;
+		try
+		{
+			foreach (int ctx in ContainerContexts)
+			{
+				int ci = ctx == 3 ? 0 : ctx == 4 ? 1 : 2;
+				foreach (CState s in ContainerStates(worldIndex, ctx))
+				{
+					seq++;
+					states[ci]++;
+					Item[] arr = BuildContainer(p, s, seq);
+					Item[] inv = s.Foreign ? p.inventory : arr;
+					_fx = new List<string>();
+					(s.Left ? managedLeft : managedRight).Invoke(null, new object[] { inv, s.Context, s.Slot });
+					List<string> fxA = _fx;
+					int splitA = 0, splitB = 0;
+					byte[] a = Snapshot(p, ref splitA);
+					byte[] ca = s.Foreign ? new byte[0] : RowsBytes(ContainerArray(p, s.Chest));
+					// The second arm: the same state, rebuilt, then the wrapper.
+					arr = BuildContainer(p, s, seq);
+					inv = s.Foreign ? p.inventory : arr;
+					int entry = s.Left ? PlayerEntry.SlotLeft : PlayerEntry.SlotRight;
+					long n0 = PlayerBridge.NativeCalls(entry), d0 = PlayerBridge.DeclinedCalls(entry), f0 = PlayerBridge.Failures(entry), m0 = PlayerBridge.ManagedCalls(entry);
+					_fx = new List<string>();
+					if (s.Left) ItemSlot.LeftClick(inv, s.Context, s.Slot); else ItemSlot.RightClick(inv, s.Context, s.Slot);
+					List<string> fxB = _fx;
+					long dn = PlayerBridge.NativeCalls(entry) - n0, dd = PlayerBridge.DeclinedCalls(entry) - d0, df = PlayerBridge.Failures(entry) - f0, dm = PlayerBridge.ManagedCalls(entry) - m0;
+					byte[] b = Snapshot(p, ref splitB);
+					byte[] cb = s.Foreign ? new byte[0] : RowsBytes(ContainerArray(p, s.Chest));
+					native[ci] += (int)dn; declined[ci] += (int)dd; failed[ci] += (int)df; if (dn == 0 && dd == 0 && dm == 1) managedOnly[ci]++;
+					string where = null;
+					if (df != 0) where = "native failed";
+					else if (s.Expect == 'N' && !(dn == 1 && dd == 0)) where = "expected native, native " + dn + " declined " + dd + " managed " + dm;
+					else if (s.Expect == 'D' && !(dn == 0 && dd == 1)) where = "expected decline, native " + dn + " declined " + dd + " managed " + dm;
+					else if (s.Expect == 'M' && !(dn == 0 && dd == 0 && dm == 1)) where = "expected managed-only, native " + dn + " declined " + dd + " managed " + dm;
+					if (where == null && splitA != splitB) where = "stackSplit " + splitA + " vs " + splitB;
+					if (where == null)
+					{
+						int size = sizeof(NativeItemRecord);
+						for (int k = 0; k < a.Length && where == null; k++)
+							if (a[k] != b[k]) where = (k / size == 59 ? "carried item" : k / size == 60 ? "trash row" : k / size > 60 ? "equip row " + (k / size - 61) : "row " + (k / size)) + " byte " + (k % size) + " managed " + a[k] + " native " + b[k];
+						if (where == null) where = FirstRowDiff(ca, cb, size + 1);
+					}
+					if (where != null) { mismatches[ci]++; Console.WriteLine("[CHEST-BATTERY] MISMATCH " + s.Name + ": " + where); }
+					fxCompared[ci] += fxA.Count;
+					bool fxSame = fxA.Count == fxB.Count;
+					for (int k = 0; fxSame && k < fxA.Count; k++) fxSame = fxA[k] == fxB[k];
+					if (!fxSame) { effMismatches[ci]++; Console.WriteLine("[CHEST-BATTERY] EFFECT MISMATCH " + s.Name + ": managed [" + string.Join("; ", fxA) + "] native [" + string.Join("; ", fxB) + "]"); }
+				}
+			}
+		}
+		finally
+		{
+			ItemSlot.OnItemTransferred -= OnTransfer;
+			AchievementsHelper.OnItemPickup -= OnPickup;
+			FakeCursorItem.Reset();
+			Item[] wa = Main.chest[worldIndex].item;
+			for (int i = 0; i < wa.Length; i++) wa[i] = savedWorld[i];
+			Item[][] banks = { p.bank.item, p.bank2.item, p.bank3.item, p.bank4.item };
+			Item[][] saved = { savedBank, savedBank2, savedBank3, savedBank4 };
+			for (int k = 0; k < 4; k++) for (int i = 0; i < banks[k].Length; i++) banks[k][i] = saved[k][i];
+			for (int i = 0; i < 59; i++) p.inventory[i] = savedInv[i];
+			p.chest = savedChest;
+			ChestBridge.BeforeNative();
+			Main.mouseItem = savedMouse; Main.myPlayer = savedMy; p.itemAnimation = savedAnim; p.itemTime = savedTime;
+			Main.stackSplit = savedSplit; Main.superFastStack = savedFast; Main.stackDelay = savedDelay; Main.mouseRight = savedR; Main.mouseRightRelease = savedRR;
+			Main.mouseLeft = savedL; Main.mouseLeftRelease = savedLR; Main.cursorOverride = savedCursor; Main.keyState = savedKeys; Main.rand = savedRand;
+		}
+		int t0 = 0, t1 = 0, t2 = 0, t3 = 0, t4 = 0, t5 = 0, t6 = 0, t7 = 0;
+		for (int ci = 0; ci < 3; ci++)
+		{
+			Console.WriteLine("[CHEST-BATTERY] context " + ContainerContexts[ci] + " states " + states[ci] + ", native " + native[ci] + ", declined " + declined[ci] + ", managed-only " + managedOnly[ci] + ", failed " + failed[ci] + ", mismatches " + mismatches[ci] + ", effect mismatches " + effMismatches[ci] + ", effects compared " + fxCompared[ci]);
+			t0 += states[ci]; t1 += native[ci]; t2 += declined[ci]; t3 += managedOnly[ci]; t4 += failed[ci]; t5 += mismatches[ci]; t6 += effMismatches[ci]; t7 += fxCompared[ci];
+		}
+		Console.WriteLine("[CHEST-BATTERY] states " + t0 + ", native " + t1 + ", declined " + t2 + ", managed-only " + t3 + ", failed " + t4 + ", mismatches " + t5 + ", effect mismatches " + t6 + ", effects compared " + t7);
 	}
 }

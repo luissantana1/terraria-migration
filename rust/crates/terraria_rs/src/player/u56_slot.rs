@@ -57,6 +57,58 @@ pub fn right_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
     OutWriter::done().int(ints[0]).int(ints[1]).int(w & 0xFF).int((w >> 24) & 0xFF).int((w >> 8) & 0xFF).int((w >> 16) & 0xFF).build().unwrap_or_default()
 }
 
+// ---- Plan 70 8d2e part D: the open container's rows (contexts 3, 4, 32) ----
+//
+// Context 3 is the open world chest (`Main.chest[record.chest]`), contexts 4 and 32 the open bank (`record.chest` -2..-5,
+// `GetCurrentContainer()`). The rows are the native chest store's (`chest_store`), keyed by `snapshot::container_key(who_am_i,
+// chest)`; the item table is not used for them. A row that is absent, or a slot outside the container, declines before any write.
+
+pub fn is_container_context(context: i32) -> bool {
+    context == 3 || context == 4 || context == 32
+}
+
+/// The store key of `context`'s container, or `None` when the open container is not the context's kind (a world chest for
+/// context 3, a bank for 4 and 32).
+fn context_key(state: &PlayerState, context: i32) -> Option<i32> {
+    let chest = state.record.chest;
+    if (context == 3) != (chest >= 0) {
+        return None;
+    }
+    crate::sim::snapshot::container_key(state.record.who_am_i as u8, chest)
+}
+
+fn container_slot_ok(state: &PlayerState, context: i32, slot: i32) -> Result<(), i32> {
+    let key = context_key(state, context).ok_or(PLAYER_ERR_DECLINED)?;
+    if slot < 0 || slot as usize >= crate::chest_store::container_len(key) {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    match crate::chest_store::container_row(key, slot) {
+        Some((_, present)) if present != 0 => Ok(()),
+        _ => Err(PLAYER_ERR_DECLINED),
+    }
+}
+
+/// Row `slot` of `context`'s table: the open container's store row for contexts 3, 4 and 32, the item table otherwise.
+fn read_slot(state: &PlayerState, ctx: &PlayerContext, context: i32, slot: i32) -> Result<ItemRecord, i32> {
+    if is_container_context(context) {
+        let key = context_key(state, context).ok_or(PLAYER_ERR_TABLE)?;
+        return match crate::chest_store::container_row(key, slot) {
+            Some((r, present)) if present != 0 => Ok(r),
+            _ => Err(PLAYER_ERR_TABLE),
+        };
+    }
+    ctx.item_record(slot).ok_or(PLAYER_ERR_TABLE)
+}
+
+/// Writes row `slot` of `context`'s table (the store for contexts 3, 4 and 32; a null-free row, presence 1).
+fn write_slot(state: &mut PlayerState, ctx: &PlayerContext, context: i32, slot: i32, record: ItemRecord) -> Result<(), i32> {
+    if is_container_context(context) {
+        let key = context_key(state, context).ok_or(PLAYER_ERR_TABLE)?;
+        return crate::chest_store::container_set(key, slot, record, 1).map_err(|_| PLAYER_ERR_TABLE);
+    }
+    set_item(state, ctx, slot, record)
+}
+
 const MOUSE_ROW: i32 = PLAYER_ITEM_ROW_LOOSE_0;
 const L_I: usize = 0;
 const L_NUM: usize = 1;
@@ -137,10 +189,13 @@ fn start(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, 
     let fast = a.int()?;
     let delay = a.int()?;
     let has = |bit: i32| flags & bit != 0;
-    if (context != 0 && context != 2) || !(0..58).contains(&slot) {
+    let cont = is_container_context(context);
+    if cont {
+        container_slot_ok(state, context, slot)?;
+    } else if (context != 0 && context != 2) || !(0..58).contains(&slot) {
         return Err(PLAYER_ERR_DECLINED);
     }
-    let inv = ctx.item_record(slot).ok_or(PLAYER_ERR_DECLINED)?;
+    let inv = read_slot(state, ctx, context, slot).map_err(|_| PLAYER_ERR_DECLINED)?;
     let mouse = ctx.item_record(MOUSE_ROW).ok_or(PLAYER_ERR_DECLINED)?;
     state.locals[L_SPLIT] = split;
     state.locals[L_CTX] = context;
@@ -153,9 +208,10 @@ fn start(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, 
     let mut special = false;
     if !pending && !animating && has(SLOT_FLAG_MOUSE_RIGHT) && context != 6 && context != 34 && (is_air(&mouse) || !same_stack(&inv, &mouse)) {
         let gamepad = has(SLOT_FLAG_GAMEPAD_UI);
+        // The equipment case is `case 0, 3, 4, 32` of RightClick's switch (SwapEquip on release: declined here).
         special = (!gamepad && context == 0 && has(SLOT_FLAG_OPENABLE_BAG))
             || (!gamepad && has(SLOT_FLAG_CAN_ITEM_SWAP_AT) && inv.stack == 1 && has(SLOT_FLAG_HAS_ITEM_SWAP))
-            || (context == 0 && inv.stack == 1 && !gamepad && (has(SLOT_FLAG_CAN_BE_EQUIPPED) || inv.dye > 0));
+            || ((context == 0 || cont) && inv.stack == 1 && !gamepad && (has(SLOT_FLAG_CAN_BE_EQUIPPED) || inv.dye > 0));
         if special && has(SLOT_FLAG_MOUSE_RIGHT_RELEASE) {
             return Err(PLAYER_ERR_DECLINED);
         }
@@ -167,7 +223,7 @@ fn start(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, 
     if inv.new_and_shiny != 0 {
         let mut r = inv;
         r.new_and_shiny = 0;
-        set_item(state, ctx, slot, r)?;
+        write_slot(state, ctx, context, slot, r)?;
     }
     if animating || !has(SLOT_FLAG_MOUSE_RIGHT) || context == 6 || context == 34 || special {
         return finish_with_split(state);
@@ -182,10 +238,11 @@ fn start(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, 
 /// The loop's test: `(CanStack(mouse, inv[slot]) && mouse.stack < mouse.maxStack) || mouse.type == 0`.
 fn loop_head(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     let slot = state.locals[L_SLOT];
+    let context = state.locals[L_CTX];
     if state.locals[L_I] >= state.locals[L_NUM] {
         return finish_with_split(state);
     }
-    let inv = ctx.item_record(slot).ok_or(PLAYER_ERR_TABLE)?;
+    let inv = read_slot(state, ctx, context, slot)?;
     let mouse = ctx.item_record(MOUSE_ROW).ok_or(PLAYER_ERR_TABLE)?;
     if !((same_stack(&mouse, &inv) && mouse.stack < mouse.max_stack) || mouse.type_ == 0) {
         // The loop body does nothing for this and every later iteration (nothing changes between them).
@@ -206,15 +263,16 @@ fn loop_head(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerComma
 /// `Main.mouseItem.stack++; inv[slot].stack--; if (inv[slot].stack <= 0) inv[slot] = new Item();` then the coin slot state.
 fn pickup_count(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     let slot = state.locals[L_SLOT];
+    let context = state.locals[L_CTX];
     let mut mouse = ctx.item_record(MOUSE_ROW).ok_or(PLAYER_ERR_TABLE)?;
     mouse.stack += 1;
     set_item(state, ctx, MOUSE_ROW, mouse)?;
-    let mut inv = ctx.item_record(slot).ok_or(PLAYER_ERR_TABLE)?;
+    let mut inv = read_slot(state, ctx, context, slot)?;
     inv.stack -= 1;
     if inv.stack <= 0 {
         inv = ItemRecord::new_item();
     }
-    set_item(state, ctx, slot, inv)?;
+    write_slot(state, ctx, context, slot, inv)?;
     let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_COIN_STATE).int(slot).int(state.locals[L_CTX]).int(inv.type_).int(inv.stack).build()?;
     yield_at(state, P_AFTER_COIN, c)
 }
@@ -271,6 +329,11 @@ fn advance_left(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &
     }
 }
 
+/// IsBlockedFromTransferIntoChest for the open container `chest` (the piggy bank -2, the void vault -5).
+fn blocked_from_bank(mouse: &ItemRecord, chest: i32) -> bool {
+    (mouse.type_ == 3213 && mouse.favorited != 0 && chest == -2) || ((mouse.type_ == 4131 || mouse.type_ == 5325) && mouse.favorited != 0 && chest == -5)
+}
+
 fn done_left(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
     let c = OutWriter::done().build()?;
     finish(state, c)
@@ -282,10 +345,13 @@ fn start_left(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerComm
     let slot = a.int()?;
     let flags = a.int()?;
     let has = |bit: i32| flags & bit != 0;
-    if (context != 0 && context != 2) || !(0..58).contains(&slot) {
+    let cont = is_container_context(context);
+    if cont {
+        container_slot_ok(state, context, slot)?;
+    } else if (context != 0 && context != 2) || !(0..58).contains(&slot) {
         return Err(PLAYER_ERR_DECLINED);
     }
-    let mut inv = ctx.item_record(slot).ok_or(PLAYER_ERR_DECLINED)?;
+    let mut inv = read_slot(state, ctx, context, slot).map_err(|_| PLAYER_ERR_DECLINED)?;
     let mut mouse = ctx.item_record(MOUSE_ROW).ok_or(PLAYER_ERR_DECLINED)?;
     // `if (Main.LocalPlayerHasPendingInventoryActions()) return;` comes first.
     if has(SLOT_L_FLAG_PENDING) {
@@ -296,21 +362,31 @@ fn start_left(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerComm
     if release && (has(SLOT_L_FLAG_OVERRIDE_CURSOR) || has(SLOT_L_FLAG_SHIFT_TILE_ENTITY)) {
         return Err(PLAYER_ERR_DECLINED);
     }
+    // PickItemMovementAction case 4 and 32 (the bank): IsBlockedFromTransferIntoChest, a favourite 3213 into the piggy bank
+    // (bank, -2) or a favourite 4131 / 5325 into the void vault (bank4, -5). Declined before any write (vanilla does nothing).
+    if release && (context == 4 || context == 32) && blocked_from_bank(&mouse, state.record.chest) {
+        return Err(PLAYER_ERR_DECLINED);
+    }
     // `inv[slot].newAndShiny = false;`
     if inv.new_and_shiny != 0 {
         inv.new_and_shiny = 0;
-        set_item(state, ctx, slot, inv)?;
+        write_slot(state, ctx, context, slot, inv)?;
     }
     if release && (!super::item_use::item_time_is_zero(&state.record) || state.record.item_animation != 0) {
         return done_left(state);
     }
-    // PickItemMovementAction: context 0 is case 0; context 2 is case 0 only for ammo. Other results switch to nothing.
-    let case0 = context == 0 || has(SLOT_L_FLAG_MOUSE_FITS_AMMO);
+    // PickItemMovementAction: context 0 is case 0; context 2 is case 0 only for ammo; 3, 4 and 32 are case 0 (the bank
+    // rule above). Other results switch to nothing.
+    let case0 = context == 0 || (context == 2 && has(SLOT_L_FLAG_MOUSE_FITS_AMMO)) || cont;
     if !release || !case0 {
         return done_left(state);
     }
-    // MouseItemSwap: both contexts retain the favourite, so the swap is the record swap.
+    // MouseItemSwap (retainFavoriteOnMoveAt: contexts 0, 1, 2, 5 and 32; contexts 3 and 4 clear both favourites).
     std::mem::swap(&mut inv, &mut mouse);
+    if !matches!(context, 0 | 1 | 2 | 5 | 32) {
+        inv.favorited = 0;
+        mouse.favorited = 0;
+    }
     let mut mask = LE_COIN | LE_ANN1;
     // AnnounceTransfer 1: the slot's row (from 21 to the context) or the carried row (from the context to 21).
     let (ann1_type, ann1_amount, ann1_from, ann1_to) = if inv.stack > 0 {
@@ -366,7 +442,7 @@ fn start_left(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerComm
     if mouse.type_ > 0 || inv.type_ > 0 {
         mask |= LE_SOUND;
     }
-    set_item(state, ctx, slot, inv)?;
+    write_slot(state, ctx, context, slot, inv)?;
     set_item(state, ctx, MOUSE_ROW, mouse)?;
     state.extra[LE_SLOT] = slot;
     state.extra[LE_CTX] = context;
@@ -418,7 +494,7 @@ fn next_left_effect(state: &mut PlayerState, ctx: &PlayerContext) -> Result<Play
         state.extra[0] = mask & !LE_COIN;
         // CoinSlot.ForceSlotState(slot, context, inv[slot]): the row as it is after the writes.
         let slot = state.extra[LE_SLOT];
-        let item = ctx.item_record(slot).ok_or(PLAYER_ERR_TABLE)?;
+        let item = read_slot(state, ctx, state.extra[LE_CTX], slot)?;
         let c = OutWriter::call(PLAYER_CALL_SLOT_FX)
             .int(SLOT_FX_COIN_STATE)
             .int(slot)

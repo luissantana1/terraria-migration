@@ -345,6 +345,28 @@ pub fn bank_len(slot: i32, bank: i32) -> usize {
     store().bank_len(slot, bank)
 }
 
+/// Native container rows (plan 70 8d2e part D): the row and presence of `slot` of store entry `key` (a world chest, or a bank
+/// key as `snapshot::container_key` gives it). `None` when the entry or the row does not exist.
+pub fn container_row(key: i32, slot: i32) -> Option<(ItemRecord, u8)> {
+    let guard = store();
+    let rec = guard.get(key).ok()?;
+    if slot < 0 || slot as usize >= rec.items.len() {
+        return None;
+    }
+    Some((rec.items[slot as usize], rec.present[slot as usize]))
+}
+
+/// The row count of store entry `key` (0 when the entry does not exist).
+pub fn container_len(key: i32) -> usize {
+    store().get(key).map(|r| r.items.len()).unwrap_or(0)
+}
+
+/// A native write of one row of store entry `key` (plan 70 8d2e part D): the row, presence and dirty bit are set, and the
+/// managed handle applies the row on its next read (`ChestBridge`).
+pub fn container_set(key: i32, slot: i32, record: ItemRecord, present: u8) -> Result<(), i32> {
+    store().native_set(key, slot, record, present)
+}
+
 /// Runs `f` on the store (plan 70 8d2e part C): the snapshot's container section reads its rows and name here.
 pub fn with_store<R>(f: impl FnOnce(&ChestStore) -> R) -> R {
     f(&store())

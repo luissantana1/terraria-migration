@@ -109,16 +109,50 @@ internal static unsafe partial class PlayerBridge
 		return _canItemSwapAt[context];
 	}
 
-	/// ItemSlot.RightClick (the rewriter's wrapper): native for the local player's own inventory, contexts 0 and 2.
+	/// Plan 70 8d2e part D: the open container's array, when `inv` is the array of context 3 (`Main.chest[p.chest]`) or of
+	/// contexts 4 and 32 (`GetCurrentContainer()`, the bank). False when the native store is off, when the client's sync
+	/// (netMode 1, message 32 stays host-side) applies to context 3, or when `inv` is another array.
+	internal static bool IsOpenContainer(Player p, Item[] inv, int context)
+	{
+		if (p == null || inv == null || !ChestBridge.On) return false;
+		if (context == 3)
+		{
+			if (p.chest < 0 || p.chest >= Main.chest.Length || Main.netMode == 1) return false;
+			Chest c = Main.chest[p.chest];
+			return c != null && ReferenceEquals(c.item, inv);
+		}
+		if (context == 4 || context == 32)
+		{
+			if (p.chest > -2 || p.chest < -5) return false;
+			Chest c = p.GetCurrentContainer();
+			return c != null && ReferenceEquals(c.item, inv);
+		}
+		return false;
+	}
+
+	/// Before a native container entry: the managed changes reach the store (`ChestBridge.BeforeNative`: bank binding, flush).
+	/// After it: the native rows reach the managed items (the handle's getter applies them). The negative switch
+	/// `SLOT_CHEST_NEG=1` corrupts the managed copy of the slot after a native success (the battery must then fail).
+	private static void AfterContainerEntry(Player p, Item[] inv, int slot)
+	{
+		Chest c = p.chest >= 0 ? Main.chest[p.chest] : p.GetCurrentContainer();
+		ChestBridge.Touch(c);
+		if (PortDiagEnv.Get("SLOT_CHEST_NEG") == "1") { inv[slot] ??= new Item(); inv[slot].stack += 1; }
+	}
+
+	/// ItemSlot.RightClick (the rewriter's wrapper): native for the local player's own inventory, contexts 0 and 2, and the
+	/// open container's rows for contexts 3, 4 and 32 (plan 70 8d2e part D).
 	internal static void RunSlotRight(Item[] inv, int context, int slot, int entry, Action<Item[], int, int> managed)
 	{
 		if (!PortDiagEnv.PlayerLive) { CountOff(entry); managed(inv, context, slot); return; }
 		Player p = Main.myPlayer >= 0 && Main.myPlayer < Main.player.Length ? Main.player[Main.myPlayer] : null;
-		bool eligible = p != null && p.inventory != null && ReferenceEquals(inv, p.inventory) && (context == 0 || context == 2) && slot >= 0 && slot < 58 && Main.mouseItem != null;
+		bool owner = p != null && p.inventory != null && ReferenceEquals(inv, p.inventory) && (context == 0 || context == 2) && slot >= 0 && slot < 58;
+		bool container = !owner && slot >= 0 && slot < (inv?.Length ?? 0) && IsOpenContainer(p, inv, context);
+		bool eligible = (owner || container) && Main.mouseItem != null;
 		if (!eligible) { if (entry >= 0 && entry < PlayerEntry.Slots) _managed[entry]++; managed(inv, context, slot); return; }
 		if (!Wants(p, entry)) { managed(inv, context, slot); return; }
-		// Plan 70 8d2c: the equipment branches of RightClick are kind E (entry 900), not this entry.
-		if (RunSlotEquipBranch(p, inv, context, slot, managed)) return;
+		// Plan 70 8d2c: the equipment branches of RightClick are kind E (entry 900), not this entry (context 0 only).
+		if (owner && RunSlotEquipBranch(p, inv, context, slot, managed)) return;
 		Item it = inv[slot];
 		int flags = 0;
 		if (Main.mouseRight) flags |= SlotCall.FlagMouseRight;
@@ -137,7 +171,13 @@ internal static unsafe partial class PlayerBridge
 		a.I(context); a.I(slot); a.I(flags); a.I(Main.stackSplit); a.I(Main.superFastStack); a.I(Main.stackDelay);
 		a.Loose0 = Main.mouseItem;
 		a.MaxRowPlus1 = ItemRowLoose0 + 1;
-		if (RunEntry(p, entry, ref a)) { Main.stackSplit = a.Done.Ints[0]; return; }
+		if (container) ChestBridge.BeforeNative();
+		if (RunEntry(p, entry, ref a))
+		{
+			if (container) AfterContainerEntry(p, inv, slot);
+			Main.stackSplit = a.Done.Ints[0];
+			return;
+		}
 		managed(inv, context, slot);
 	}
 
@@ -168,13 +208,18 @@ internal static unsafe partial class PlayerBridge
 	{
 		if (!PortDiagEnv.PlayerLive) { CountOff(entry); managed(inv, context, slot); return; }
 		Player p = Main.myPlayer >= 0 && Main.myPlayer < Main.player.Length ? Main.player[Main.myPlayer] : null;
-		bool eligible = p != null && p.inventory != null && ReferenceEquals(inv, p.inventory) && (context == 0 || context == 2) && slot >= 0 && slot < 58 && Main.mouseItem != null;
+		bool owner = p != null && p.inventory != null && ReferenceEquals(inv, p.inventory) && (context == 0 || context == 2) && slot >= 0 && slot < 58;
+		bool container = !owner && slot >= 0 && slot < (inv?.Length ?? 0) && IsOpenContainer(p, inv, context);
+		bool eligible = (owner || container) && Main.mouseItem != null;
 		if (!eligible) { if (entry >= 0 && entry < PlayerEntry.Slots) _managed[entry]++; managed(inv, context, slot); return; }
 		if (!Wants(p, entry)) { managed(inv, context, slot); return; }
-		// Plan 70 8d2b: a release with cursor 6 is OverrideLeftClick's trash case, the entry 898 (kind D), not a pick.
-		if (Main.mouseLeft && Main.mouseLeftRelease && Main.cursorOverride == SlotCall.TrashCursor) { RunSlotAltTrash(p, inv, context, slot, managed); return; }
-		// Plan 70 8d2b: a release with cursor 3 is OverrideLeftClick's favourite case (kind A, entry 899).
-		if (Main.mouseLeft && Main.mouseLeftRelease && Main.cursorOverride == SlotCall.FavoriteCursor) { RunSlotToggle(p, inv, context, slot, managed); return; }
+		if (owner)
+		{
+			// Plan 70 8d2b: a release with cursor 6 is OverrideLeftClick's trash case, the entry 898 (kind D), not a pick.
+			if (Main.mouseLeft && Main.mouseLeftRelease && Main.cursorOverride == SlotCall.TrashCursor) { RunSlotAltTrash(p, inv, context, slot, managed); return; }
+			// Plan 70 8d2b: a release with cursor 3 is OverrideLeftClick's favourite case (kind A, entry 899).
+			if (Main.mouseLeft && Main.mouseLeftRelease && Main.cursorOverride == SlotCall.FavoriteCursor) { RunSlotToggle(p, inv, context, slot, managed); return; }
+		}
 		int flags = 0;
 		if (Main.mouseLeft) flags |= SlotCall.LeftMouseLeft;
 		if (Main.mouseLeftRelease) flags |= SlotCall.LeftMouseLeftRelease;
@@ -189,7 +234,13 @@ internal static unsafe partial class PlayerBridge
 		a.I(context); a.I(slot); a.I(flags);
 		a.Loose0 = Main.mouseItem;
 		a.MaxRowPlus1 = ItemRowLoose0 + 1;
-		if (RunEntry(p, entry, ref a)) return;
+		// A container release with an overriding cursor (trash, favourite, shift transfers, sell) is declined by the entry itself.
+		if (container) ChestBridge.BeforeNative();
+		if (RunEntry(p, entry, ref a))
+		{
+			if (container) AfterContainerEntry(p, inv, slot);
+			return;
+		}
 		managed(inv, context, slot);
 	}
 

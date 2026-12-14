@@ -4815,3 +4815,66 @@ Byte compare of the dumps (`reports/tmp-8d2e-a5/*.bin`, `cmp`): on vs off withou
 
 ### Handoff (to 8d2e part D; part D NOT started)
 - Part D (native clicks in contexts 3, 4, 32, shift moves, the equip swap in chest slots, the sync effect op 8, the battery) is next, with Q5 and Q8 as recorded in the plan's section (f). No further bump is planned in D; a change to the v49 field list asks again.
+
+## 8d2e part D status (2026-12-14): native clicks in contexts 3, 4, 32 (plain left and right clicks on the store's rows) DONE; the rest PARTLY (declined to managed); no snapshot bump, no ABI change, no hand edits to `server/` or `host/`
+
+### What was added (exact)
+- `rust/crates/terraria_rs/src/chest_store.rs`: `container_row(key, slot)`, `container_len(key)`, `container_set(key, slot, record, present)` (the store's native read and write for world chests and banks; the write sets the dirty bit and the managed handle applies it on its next read).
+- `rust/crates/terraria_rs/src/player/u56_slot.rs`: contexts 3, 4 and 32 in entry 896 (RightClick, kind C) and entry 897 (LeftClick, kind B). `is_container_context`, `context_key` (`snapshot::container_key(who_am_i, record.chest)`; context 3 needs a world chest, 4 and 32 a bank), `container_slot_ok`, `read_slot`, `write_slot`. Left click: the favourite is cleared on the move for contexts 3 and 4 (`retainFavoriteOnMoveAt` is false there; kept for 32), and the bank rule (`blocked_from_bank`: 3213 into the piggy bank, 4131 and 5325 into the void vault) declines before any write.
+- `csharp/common/PortDiag/PlayerSlotCalls.cs`: `IsOpenContainer` (context 3: `Main.chest[p.chest].item` is the array and netMode is not 1; contexts 4 and 32: `GetCurrentContainer().item` is the array), `AfterContainerEntry` (touches the chest so native rows reach the managed items; `SLOT_CHEST_NEG=1` corrupts the managed copy after a native success, the negative switch). The container path runs `ChestBridge.BeforeNative()` before the entry. The owner-only trash and favourite branches are skipped for container contexts (declined to managed).
+- `csharp/server/PortDiag/SlotClickBattery.cs`: `RunContainer` (called from `Run` after `RunHide`; `SLOT_CHEST_BATTERY=0` skips it). 28 states per context, 84 in all. Each state runs the managed `LeftClickCSharp` or `RightClickCSharp` on the container's managed array, then the wrapper on the same state (rebuilt, every container row cleared first). Compared: the owner's rows and the carried item (`Snapshot`), every container row (presence and each `ItemRecord` byte), `stackSplit`, and the announce effects. Expected per state: `N` native (one entry call, done), `D` declined (the entry declines before any write; both arms run the managed body and the bytes are compared managed against managed), `M` managed-only (the array is the owner's inventory, so the wrapper does not admit it).
+
+### Battery lines (verbatim; census 7000 ticks, `CHEST_CENSUS=1 PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1 ORACLE_SLOT=8 ORACLE_WAIT_CAP=1500`, log `reports/run-server-301205.log`)
+```
+[CHEST-BATTERY] context 3 states 28, native 22, declined 5, managed-only 1, failed 0, mismatches 0, effect mismatches 0, effects compared 24
+[CHEST-BATTERY] context 4 states 28, native 21, declined 6, managed-only 1, failed 0, mismatches 0, effect mismatches 0, effects compared 23
+[CHEST-BATTERY] context 32 states 28, native 21, declined 6, managed-only 1, failed 0, mismatches 0, effect mismatches 0, effects compared 22
+[CHEST-BATTERY] states 84, native 64, declined 17, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 69
+[SLOT-BATTERY-HIDE] states 23, native 19, declined 4, failed 0, mismatches 0
+[SLOT-BATTERY] states 106, native 95, declined 8, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 78
+```
+Negative (`SLOT_CHEST_NEG=1`, census on slot 4, log `reports/run-server-294985.log`), must fail:
+```
+[CHEST-BATTERY] states 84, native 64, declined 17, managed-only 3, failed 0, mismatches 64, effect mismatches 0, effects compared 69
+```
+Fixed run before the verbatim census above (slot 3, `reports/run-server-286648.log`): the same per-context lines, mismatches 0.
+
+The first run (`reports/run-server-285347.log`, before the fix) is discarded: the battery did not clear the container rows between arms, so the managed arm's write leaked into the native arm and the battery showed 13 mismatches. The native merge was not at fault. Fixed by clearing every row in `BuildContainer`; the runs above are after the fix.
+
+### managed=15 gate wording (proven)
+The census gate prints `[PLAYER] update: ... managed=N`. The container battery runs managed bodies on purpose (17 declined states, which `TryEntry` counts as managed, and 3 managed-only states). The two census runs with the same build, differing only in the battery switch:
+```
+battery off (SLOT_CHEST_BATTERY=0, log reports/run-server-301203.log): [PLAYER] update: native=715439 managed=15 failures=0
+battery on  (log reports/run-server-301205.log):                   [PLAYER] update: native=715161 managed=35 failures=0
+```
+35 - 15 = 20 = 17 declined + 3 managed-only, exactly. Gate wording: `managed=15` holds with the container battery off; with it on, `managed` is 15 plus the container battery's declined and managed-only count (20 now). `failures=0` in both.
+
+### Other gates (HEAD after this part; logs in `reports/tmp-8d2e-d/`, chain `gates-d.sh` and `gates-d2.sh`, status `gates.status`)
+- `cargo test --release --workspace` (`cargo-test.log`): 2215 passed, 0 failed (exit 0).
+- Sweep, 600 ticks, `SIM_SNAPSHOT_SWEEP=1` (`run-server-293611.log`): `[SIM] layout ok: ... containers=40/40 containerRow=268/268 scalars=62/62 version=49`; `snapshot sweep: ticks 718 ... mismatches 0`.
+- Sweep with `SNAP_CHEST_FIXTURE=1` (`run-server-294330.log`): `version=49`; `containers 718 (closed 318, open chest 200, open bank 200)`, `container rows 16000`, `mismatches 0`.
+- NPC check (`npc-check.txt`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile check (`proj-check.txt`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- UI (`ui-<state>.log`): six runs `[ui-record] layers=43 drawn=43 threw=0` (hud, chat, npcchat, inventory, chest, crafting). `cmp` to r2 (hud, chat, npcchat) and r3 (inventory, chest, crafting): all exit 0 (outputs empty, equal). World snapshot `cmp` to `reports/tmp-7c/ws/base.png`: exit 0.
+
+### Status per context
+- **Context 3 (chest): PARTLY.** Native: plain left click (pick, place, swap, merge, overflow, coins, favourite clear) and right click (pick, super fast, one more, no pick). Managed: equip swap (declined on release), item-swap items, favourite toggle (cursor 3), shift out (cursor 8), shift in (cursor 9), trash (cursor 6), sell (cursor 10), client message 32 (netMode 1).
+- **Context 4 (bank: piggy and safe and forge):** the same native and managed split. The piggy rule (3213 into the piggy bank, `chest == -2`) declines to managed; other banks are native.
+- **Context 32 (void vault):** the same split. The 4131 and 5325 rule (`chest == -5`) declines to managed.
+
+### Managed by design (the honest list; counted as declined or managed-only in the battery)
+1. Equip swap in chest slots (`SwapEquip` on release, Q8): the host body takes no container argument yet.
+2. Item-swap items in chest slots (`TryItemSwap`, `HasItemSwap` with stack 1): host body takes the owner's inventory only.
+3. Favourite toggle for chests (cursor 3, kind A): the kind A entry handles contexts 0 and 2 only.
+4. Shift quick moves: `TransferFromChest` (cursor 8, `GetItem`) and `TransferToChest` (cursor 9, `TryPlacingInChest`). Native `get_item` exists; the port is not done.
+5. Trash and sell on chests (cursors 6 and 10).
+6. Client sync message 32 (`NetMessage.SendData(32)`, op 8 not implemented): netMode 1 is declined to managed; messages stay host-side until step 13.
+7. netMode 1 in general (client play): declined for context 3.
+
+### Named gaps (not done in part D, and why)
+- No live client sender for kinds B and C on chests (Q5): the native clicks are battery-validated only.
+- Shift moves (item 4) and the equip swap (item 1) are the largest remaining pieces of part D; they need a container argument on host op 6 or a native port.
+- Plan 63 Host table: not changed (no new CALL op in part D; the container path adds no host CALL).
+
+### Decisions
+- None taken. The brief's sizing (about 550 Rust, 450 C#) was not reached: the native part is about 160 Rust lines (`chest_store.rs` +30, `u56_slot.rs` about +140); the battery is about 300 C# lines. Shift moves and the equip swap would add the rest.
