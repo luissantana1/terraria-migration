@@ -4728,3 +4728,48 @@ The NOFLUSH bank count was 0 before a fixture bug was fixed: the managed bank wr
 
 - Part C (snapshot v49, decision 40) is NOT started: no bump, no snapshot field. Part B's store and bank census are the base for it.
 - Open for the user: B7 (the u14 void-bag fallback), B8 (A5 needs a save hook), the +14 managed owner entries in the item census, and deviation 2 (255 bound players in the oracle; `active players only` would cut the census cost).
+
+## 8d2e A5/A6 status (2026-12-14): the save round trip (A5) and the flush after `LoadWorld` (A6) closed; no bump (v48), no ABI change, no play test
+
+Start: HEAD `d96cd9d` (part B). Oracle runs on copies only (`ORACLE_SLOT` 1-6, `~/.cache/ref-sandbox-slots/`); no real save, no sandbox original written; no `run-playtest.sh`.
+
+### Gap table
+
+| gap | status | what |
+|---|---|---|
+| A5. save round trip: `WorldFile.SaveChests` bytes, store on vs off | DONE (for the scope set for this step: the fixture is a stack change, see the caveat) | test hook `csharp/common/PortDiag/ChestSaveDump.cs` (env `CHEST_SAVE_TICK`, `CHEST_SAVE_FIXTURE`, `CHEST_SAVE_OUT`; called from `SimHost` after the census). Store off = `CHEST_STORE=0`. Negative = `CHEST_TEST_NOAPPLY=1`. |
+| A6. store and managed chests agree after `LoadWorld` | DONE | rewriter mode `chest-load-flush` (`tools/rewriter/Rewriter.cs`, `RewriteChestLoadFlush`): `ChestBridge.FlushAll()` is the last statement of `WorldFile.LoadWorld()` in `server/` and `host/`. The first flush after the load packs the 175 borrowed chests (1080 rows); the tick-end flush then has nothing to do. |
+
+### A5 (byte compare), oracle The_Dope_Base copy, save at the first tick at or after `CHEST_SAVE_TICK=100` (logged tick 65537, the `Main.GameUpdateCount`); 320 ticks each
+
+Verbatim `[CHEST-SAVE]` lines (sha256 abbreviated only where noted; full values in the logs):
+
+- `[CHEST-SAVE] tick 65537: store on, fixture off, changed rows 0, chests 21677, bytes 21677, sha256 8ff66387c168dfa96c435642a9909fb9ee4e064333678fbd54da8bf5437bdbfe` (`reports/tmp-8d2e-a5/on-nofix.run.log`)
+- `[CHEST-SAVE] tick 65537: store off, fixture off, changed rows 0, chests 21677, bytes 21677, sha256 8ff66387c168dfa96c435642a9909fb9ee4e064333678fbd54da8bf5437bdbfe` (`off-nofix.run.log`)
+- `[CHEST-SAVE] tick 65537: store on, fixture on, changed rows 20, chests 21677, bytes 21677, sha256 0627e763e4dfe403ed0d963d7f7bcf35be27d799d654bab4b3ae15463192136d` (`on-fix.run.log`)
+- `[CHEST-SAVE] tick 65537: store off, fixture on, changed rows 20, chests 21677, bytes 21677, sha256 0627e763e4dfe403ed0d963d7f7bcf35be27d799d654bab4b3ae15463192136d` (`off-fix.run.log`)
+- Negative `[CHEST-SAVE] tick 65537: store on, fixture on, changed rows 20, chests 21677, bytes 21677, sha256 8ff66387c168dfa96c435642a9909fb9ee4e064333678fbd54da8bf5437bdbfe` (`CHEST_TEST_NOAPPLY=1`, `noapply-fix.run.log`)
+
+Byte compare of the dumps (`reports/tmp-8d2e-a5/*.bin`, `cmp`): on vs off without fixture EQUAL; on vs off with fixture EQUAL; NOAPPLY vs on-with-fixture DIFFER in 20 bytes (the 20 stack bytes that the native writes changed; the NOAPPLY dump equals the no-fixture dump, so the native writes never reached the managed rows).
+
+- "chests" in the line is the value `WorldFile.SaveChests` returns (21677, the same as the byte count); the field is named as the game names it.
+- Caveat: the fixture changes one row per chest (stack +1) by a native write (store on) or the same managed write (store off). The writer set listed in the part A table (hopper, extractinator, mimic, 3822 removal, message 32, gas trap, resize, create, destroy) is NOT run by this compare; that wider list is still open.
+
+### A6 (flush after load), `CHEST_CENSUS=1 CHEST_FLUSH_LOG=1`, 20 ticks, The_Dope_Base copy (`reports/tmp-8d2e-a5/census-tick1.run.log`, server log `reports/run-server-251862.log`)
+
+- `[CHEST] flush call 1: borrowed 175, rows changed so far 0` (the call after `LoadWorld`: the load's borrowed chests are packed here)
+- `[CHEST] flush call 2: borrowed 0, rows changed so far 1080` (first tick end: nothing left to flush)
+- `[CHEST] census tick 65537: chests 175 (store 1195), rows 7000, non-empty 1080, mismatches 0` (first census tick after the load)
+
+### Gates (build `65e5d64eee29`; chain `reports/tmp-8d2e-a5/gates.sh`, status `reports/tmp-8d2e-a5/gates/gates.status`)
+
+- `cargo test --release --workspace` (`TRS_REQUIRE_GPU=1` and the part A env): exit 0; sum of `test result` lines `passed 2210 failed 0` (same as part B).
+- 600-tick sweep (`CHEST_CENSUS=1 SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1`, slot 1): `[CHEST] census: ticks 718, chests compared 125650 (max per tick 175), rows compared 5026000, non-empty items compared 775440, mismatches 0`; `[BANK] census: players bound (max) 255, banks compared 732360, rows compared 29294400, non-empty items compared 0, mismatches 0 (bank keys; all mismatches 0)`; `[SIM] layout ok: ... item=268/268 items=191/191 version=48`; `[SIM] snapshot sweep: ticks 718, rows 13348, ... player rows 599, ... mismatches 0`.
+- 7,000-tick player census (`PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1`, `ORACLE_WAIT_CAP=1500`, slot 2): `[PLAYER] update: native=712842 managed=15 failures=0 ready=1 ...`; `[SLOT-BATTERY-HIDE] states 23, native 19, declined 4, failed 0, mismatches 0`; `[SLOT-BATTERY] states 106, native 95, declined 8, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 78`; `[CHEST] census: ticks 7118, chests compared 1245650 (max per tick 175), rows compared 49826000, non-empty items compared 7687440, mismatches 0`; `[BANK] census: ... mismatches 0`; `[CAN-HIT] CanHit calls=697 mismatches=0`.
+- `[ITEM-CENSUS] entries native/managed/failures: 0/2847492/0 (owner managed 292, owner native 0), declined: 0` (part B was `0/2847497/0 (owner managed 297)`; the part B note on the +14 owner entries still stands and is not explained here).
+
+### Notes
+
+- The part A/B gate lines are unchanged; the save hook and the load flush add no tick-time work when their switches are off (the hook returns at its first check; the load flush runs once per load).
+- `server/` and `host/` are generated and untracked; the rewriter edit (`chest-load-flush`, 1 edit per tree) is in them, not in git. Fixed point checked: `chest-load-flush already applied: 0 edit(s)` on both trees.
+- Open after this step: B7 (the u14 void-bag fallback), the wider A5 writer set above, and the item census owner-count note.

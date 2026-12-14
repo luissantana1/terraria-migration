@@ -81,6 +81,8 @@ internal static unsafe class ChestBridge
 
 	/// Counters for the census lines (plan 70 8d2e part A status).
 	internal static long FlushedRows, FlushErrors, NativeApplied, NativeErrors, NativeWrites, Syncs;
+	private static int _flushLogs;
+	internal static readonly bool FlushLog = PortDiagEnv.Get("CHEST_FLUSH_LOG") == "1";
 
 	// Negative tests of the census (census runs only; expect mismatches): CHEST_TEST_NOFLUSH=1 skips the managed-to-store
 	// flush, CHEST_TEST_NOAPPLY=1 skips the store-to-managed apply.
@@ -207,6 +209,14 @@ internal static unsafe class ChestBridge
 	/// Flushes every borrowed chest into the store (managed to native). Called at each tick end and by the census.
 	internal static void FlushAll()
 	{
+		// A6 evidence (CHEST_FLUSH_LOG=1): the first three flush calls, with the borrowed count before each. The first call of a
+		// run is the one after WorldFile.LoadWorld (rewriter mode chest-load-flush); a borrowed count of 0 at the first tick
+		// shows the load already made the store current.
+		if (FlushLog && On && _flushLogs < 3)
+		{
+			_flushLogs++;
+			Console.WriteLine("[CHEST] flush call " + _flushLogs + ": borrowed " + _borrowed.Count + ", rows changed so far " + FlushedRows);
+		}
 		if (!On || _borrowed.Count == 0 || TestNoFlush) return;
 		var list = new List<Chest>(_borrowed);
 		_borrowed.Clear();
@@ -549,7 +559,7 @@ internal static unsafe class ChestCensus
 		_bankRowsCompared += bankRowsN;
 		_bankNonEmptyCompared += bankNonEmpty;
 		_boundPlayersMax = Math.Max(_boundPlayersMax, boundNow);
-		if (tick % 600 == 0 || tick == 1)
+		if (tick % 600 == 0 || tick == 1 || _ticks == 1)
 			Console.WriteLine("[CHEST] census tick " + tick + ": chests " + chests + " (store " + storeCount + "), rows " + rows + ", non-empty " + nonEmpty + ", mismatches " + _mismatches);
 	}
 

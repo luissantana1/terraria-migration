@@ -523,6 +523,7 @@ internal static unsafe class SimHost
 		// checks it. Before the sim guard: Main calls EndTick in every run, so the census does not need the sim on.
 		ChestBridge.EndTick();
 		ChestCensus.EndTick((long)Main.GameUpdateCount);
+		ChestSaveDump.EndTick((long)Main.GameUpdateCount);
 		if (!On) return;
 		trs_sim_end_tick();
 		Ticks++;
