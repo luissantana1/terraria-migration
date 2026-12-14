@@ -2,12 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Microsoft.Xna.Framework.Input;
+using Terraria.DataStructures;
+using Terraria.GameContent;
+using Terraria.GameContent.Achievements;
 using Terraria.ID;
 using Terraria.UI;
+using Terraria.Utilities;
 
 namespace Terraria.PortDiag;
 
-// Plan 70 8d2a-4a/4b: the click battery. Each state is built twice on the census player (acting as the local player):
+// Plan 70 8d2a-4a/4b/4c: the click battery. 8d2a-4c adds the effects (ItemSlot.OnItemTransferred and AchievementsHelper.OnItemPickup,
+// recorded per arm and compared in order), the pending-actions, tile-entity and shop-cursor states and the managed-only states. Each state is built twice on the census player (acting as the local player):
 // vanilla's managed ItemSlot.RightClickCSharp or LeftClickCSharp, then the wrapper (native entry 896 or 897 when it admits
 // the state). Every inventory row, the carried item and Main.stackSplit are compared after the click (packed item records,
 // byte for byte). Prints `[SLOT-BATTERY] states N, native N, declined N, failed N, mismatches N` and one line per mismatch.
@@ -21,7 +26,18 @@ internal static unsafe class SlotClickBattery
 		internal int Split, Fast, Anim; internal bool Right = true, Release = true;
 		// Plan 70 8d2a-4b: a left click (ItemSlot.LeftClick, entry 897), the cursor override, the item time and the keys held.
 		internal bool Left; internal int Cursor, Time; internal Keys[] Held;
+		// 8d2a-4c: a carried item in FakeCursorItem (pending inventory actions), a TileEntity anchor (shift path), a managed-only context.
+		internal bool Pending, Tile, Managed;
 	}
+
+	// 8d2a-4c: a harness-only tile entity; PerformShiftClickAction is the base's (false), so the managed body runs.
+	private sealed class BattTileEntity : TileEntity { }
+	private const int TileEntityId = 9000;
+
+	// 8d2a-4c: the effects of one arm, in order (ItemSlot.AnnounceTransfer's event and AchievementsHelper.NotifyItemPickup's event).
+	private static List<string> _fx = new List<string>();
+	private static void OnTransfer(ItemSlot.ItemTransferInfo info) => _fx.Add("announce type " + info.ItemType + " amount " + info.TransferAmount + " from " + info.FromContenxt + " to " + info.ToContext);
+	private static void OnPickup(Player player, short type, int stack) => _fx.Add("notify type " + type + " stack " + stack);
 
 	private static Item It(int type, int stack, bool fav = false, byte prefix = 0, bool shiny = false)
 	{
@@ -37,8 +53,8 @@ internal static unsafe class SlotClickBattery
 	private static List<State> States()
 	{
 		var l = new List<State>();
-		void Add(string n, int ctx, int slot, Func<Item> inv, Func<Item> mouse = null, int split = 0, int fast = 0, int anim = 0, bool right = true, bool release = true, bool native = true)
-			=> l.Add(new State { Name = n, Context = ctx, Slot = slot, Setup = (a, s) => { a[s] = inv(); a[(s + 7) % 50] = It(ItemID.Wood, 33); }, Mouse = mouse ?? (() => new Item()), Split = split, Fast = fast, Anim = anim, Right = right, Release = release, ExpectNative = native });
+		void Add(string n, int ctx, int slot, Func<Item> inv, Func<Item> mouse = null, int split = 0, int fast = 0, int anim = 0, bool right = true, bool release = true, bool native = true, bool pending = false, bool managed = false)
+			=> l.Add(new State { Name = n, Context = ctx, Slot = slot, Setup = (a, s) => { a[s] = inv(); a[(s + 7) % 50] = It(ItemID.Wood, 33); }, Mouse = mouse ?? (() => new Item()), Split = split, Fast = fast, Anim = anim, Right = right, Release = release, ExpectNative = native, Pending = pending, Managed = managed });
 		Add("empty mouse, stack 10", 0, 10, () => It(ItemID.DirtBlock, 10));
 		Add("empty mouse, stack 1", 0, 11, () => It(ItemID.DirtBlock, 1));
 		Add("empty mouse, favourite stack 1", 0, 12, () => It(ItemID.DirtBlock, 1, true));
@@ -72,9 +88,13 @@ internal static unsafe class SlotClickBattery
 		Add("item swap item (managed)", 0, 36, () => It(5325, 1), native: false);
 		Add("dye (managed)", 0, 37, () => It(ItemID.RedDye, 1), native: false);
 		Add("ammo context 2, equippable helmet", 2, 57, () => It(ItemID.IronHelmet, 1));
+		// 8d2a-4c: pending inventory actions (a carried item in FakeCursorItem) and the trash context (managed only: the wrapper
+		// admits contexts 0 and 2, so the entry is not called; counted as managed).
+		Add("pending: FakeCursorItem holds an item", 0, 38, () => It(ItemID.DirtBlock, 4), () => It(ItemID.StoneBlock, 2), pending: true);
+		Add("trash context 6, managed only", 6, 0, () => It(ItemID.DirtBlock, 4), managed: true);
 		// ---- 8d2a-4b: ItemSlot.LeftClick (release states unless named) ----
-		void AddL(string n, int ctx, int slot, Func<Item> inv, Func<Item> mouse = null, int anim = 0, bool release = true, bool native = true, int cursor = 0, Keys[] held = null, int time = 0)
-			=> l.Add(new State { Name = n, Left = true, Context = ctx, Slot = slot, Setup = (a, s) => { a[s] = inv(); a[(s + 7) % 50] = It(ItemID.Wood, 33); }, Mouse = mouse ?? (() => new Item()), Anim = anim, Time = time, Release = release, ExpectNative = native, Cursor = cursor, Held = held });
+		void AddL(string n, int ctx, int slot, Func<Item> inv, Func<Item> mouse = null, int anim = 0, bool release = true, bool native = true, int cursor = 0, Keys[] held = null, int time = 0, bool pending = false, bool tile = false, bool managed = false)
+			=> l.Add(new State { Name = n, Left = true, Context = ctx, Slot = slot, Setup = (a, s) => { a[s] = inv(); a[(s + 7) % 50] = It(ItemID.Wood, 33); }, Mouse = mouse ?? (() => new Item()), Anim = anim, Time = time, Release = release, ExpectNative = native, Cursor = cursor, Held = held, Pending = pending, Tile = tile, Managed = managed });
 		AddL("L empty mouse, stack 10", 0, 10, () => It(ItemID.DirtBlock, 10));
 		AddL("L empty mouse, stack 1", 0, 11, () => It(ItemID.DirtBlock, 1));
 		AddL("L empty mouse, favourite stack 1", 0, 12, () => It(ItemID.DirtBlock, 1, true));
@@ -104,6 +124,13 @@ internal static unsafe class SlotClickBattery
 		AddL("L ammo context 2, helmet in mouse (does not fit: no change)", 2, 55, () => It(ItemID.WoodenArrow, 5), () => It(ItemID.IronHelmet, 1));
 		AddL("L cursor override 3 (managed: favourite path)", 0, 33, () => It(ItemID.DirtBlock, 4), cursor: 3, native: false);
 		AddL("L cursor override set, button not released (native)", 0, 36, () => It(ItemID.DirtBlock, 4), release: false, cursor: 3);
+		// 8d2a-4c: pending actions; the tile-entity shift path (anchor set, shift held: the flag, decline on release); the sell
+		// cursor 10 (a harness shop chest, decline on release); the trash context (managed only).
+		AddL("L pending: FakeCursorItem holds an item", 0, 38, () => It(ItemID.DirtBlock, 4), () => It(ItemID.StoneBlock, 2), pending: true);
+		AddL("L tile entity anchor, shift held, release (decline)", 0, 44, () => It(ItemID.DirtBlock, 4), () => It(ItemID.StoneBlock, 2), held: new[] { Keys.LeftShift }, tile: true, native: false);
+		AddL("L tile entity anchor, shift held, button not released (native)", 0, 45, () => It(ItemID.DirtBlock, 4), release: false, held: new[] { Keys.LeftShift }, tile: true);
+		AddL("L cursor override 10 sell, release (decline)", 0, 46, () => It(ItemID.DirtBlock, 4), cursor: 10, native: false);
+		AddL("L trash context 6, managed only", 6, 0, () => It(ItemID.DirtBlock, 4), managed: true);
 		return l;
 	}
 
@@ -120,7 +147,7 @@ internal static unsafe class SlotClickBattery
 		return b;
 	}
 
-	private static void Build(Player p, State s)
+	private static void Build(Player p, State s, int seq)
 	{
 		for (int i = 0; i < 59; i++) p.inventory[i] = new Item();
 		for (int i = 0; i < p.armor.Length; i++) p.armor[i] = new Item();
@@ -134,6 +161,18 @@ internal static unsafe class SlotClickBattery
 		Main.keyState = s.Held == null ? default(KeyboardState) : new KeyboardState(s.Held);
 		p.itemAnimation = s.Anim;
 		p.itemTime = s.Time;
+		// 8d2a-4c: the pending state is a fake-cursor item (LocalPlayerHasPendingInventoryActions); the others have none.
+		if (s.Pending) FakeCursorItem.Add(ItemID.DirtBlock, 1); else FakeCursorItem.Reset();
+		if (s.Tile)
+		{
+			TileEntity.ByID[TileEntityId] = new BattTileEntity { ID = TileEntityId };
+			p.tileEntityAnchor.Set(TileEntityId, 0, 0);
+		}
+		else p.tileEntityAnchor.Clear();
+		// The sell path (cursor 10) reads Main.instance.shop[Main.npcShop]: a harness chest, as vanilla's shop init leaves one.
+		if (s.Cursor == 10) Main.instance.shop[Main.npcShop] = Chest.CreateShop();
+		// Both arms draw the same random future (bag loot, the managed body's rolls): the same seed for each state, in each arm.
+		Main.rand = new UnifiedRandom(7001 + seq);
 	}
 
 	internal static void Run(Player p)
@@ -148,28 +187,39 @@ internal static unsafe class SlotClickBattery
 		bool savedR = Main.mouseRight, savedRR = Main.mouseRightRelease, savedL = Main.mouseLeft, savedLR = Main.mouseLeftRelease;
 		int savedCursor = Main.cursorOverride, savedTime = p.itemTime;
 		KeyboardState savedKeys = Main.keyState;
-		int states = 0, native = 0, declined = 0, mismatches = 0, failed = 0;
+		PlayerInteractionAnchor savedAnchor = p.tileEntityAnchor;
+		Chest savedShop = Main.instance.shop[Main.npcShop];
+		UnifiedRandom savedRand = Main.rand;
+		int states = 0, native = 0, declined = 0, managedOnly = 0, mismatches = 0, failed = 0, effectMismatches = 0, effectsCompared = 0;
 		Main.myPlayer = p.whoAmI;
+		ItemSlot.OnItemTransferred += OnTransfer;
+		AchievementsHelper.OnItemPickup += OnPickup;
 		try
 		{
 			foreach (State s in States())
 			{
 				states++;
-				Build(p, s);
+				Build(p, s, states);
+				// The managed arm: vanilla's body, with the effects it raises recorded in order.
+				_fx = new List<string>();
 				(s.Left ? managedLeft : managedRight).Invoke(null, new object[] { p.inventory, s.Context, s.Slot });
+				List<string> fxA = _fx;
 				int splitA = 0, splitB = 0;
 				byte[] a = Snapshot(p, ref splitA);
-				Build(p, s);
+				Build(p, s, states);
 				int entry = s.Left ? PlayerEntry.SlotLeft : PlayerEntry.SlotRight;
-				long n0 = PlayerBridge.NativeCalls(entry), d0 = PlayerBridge.DeclinedCalls(entry), f0 = PlayerBridge.Failures(entry);
+				long n0 = PlayerBridge.NativeCalls(entry), d0 = PlayerBridge.DeclinedCalls(entry), f0 = PlayerBridge.Failures(entry), m0 = PlayerBridge.ManagedCalls(entry);
+				_fx = new List<string>();
 				if (s.Left) ItemSlot.LeftClick(p.inventory, s.Context, s.Slot); else ItemSlot.RightClick(p.inventory, s.Context, s.Slot);
-				long dn = PlayerBridge.NativeCalls(entry) - n0, dd = PlayerBridge.DeclinedCalls(entry) - d0, df = PlayerBridge.Failures(entry) - f0;
+				List<string> fxB = _fx;
+				long dn = PlayerBridge.NativeCalls(entry) - n0, dd = PlayerBridge.DeclinedCalls(entry) - d0, df = PlayerBridge.Failures(entry) - f0, dm = PlayerBridge.ManagedCalls(entry) - m0;
 				byte[] b = Snapshot(p, ref splitB);
-				native += (int)dn; declined += (int)dd; failed += (int)df;
+				native += (int)dn; declined += (int)dd; failed += (int)df; managedOnly += (int)(s.Managed ? dm : 0);
 				string where = null;
 				// A declined state runs the managed body both times (TryOpenContainer draws random loot, SwapEquip moves equipment):
-				// only the decline is checked.
-				if (!s.ExpectNative) { }
+				// only the decline is checked. A managed-only state (the wrapper does not admit its context) is only counted.
+				if (s.Managed) { if (dn != 0 || dd != 0 || dm != 1) where = "managed-only: native " + dn + " declined " + dd + " managed " + dm; }
+				else if (!s.ExpectNative) { }
 				else if (splitA != splitB) where = "stackSplit " + splitA + " vs " + splitB;
 				else
 				{
@@ -177,13 +227,29 @@ internal static unsafe class SlotClickBattery
 					for (int k = 0; k < a.Length && where == null; k++) if (a[k] != b[k]) where = (k / size == 59 ? "carried item" : "row " + (k / size)) + " byte " + (k % size);
 				}
 				if (df != 0) where = (where ?? "") + " (native failed)";
-				if (s.ExpectNative && dn != 1) where = (where ?? "") + " (expected native, native " + dn + " declined " + dd + ")";
-				if (!s.ExpectNative && dd != 1) where = (where ?? "") + " (expected decline, native " + dn + " declined " + dd + ")";
+				if (!s.Managed && s.ExpectNative && dn != 1) where = (where ?? "") + " (expected native, native " + dn + " declined " + dd + ")";
+				if (!s.Managed && !s.ExpectNative && dd != 1) where = (where ?? "") + " (expected decline, native " + dn + " declined " + dd + ")";
 				if (where != null) { mismatches++; Console.WriteLine("[SLOT-BATTERY] MISMATCH " + s.Name + ": " + where); }
+				// The effects, in order, of both arms (the same states, the same events). Compared for every state.
+				effectsCompared += fxA.Count;
+				bool fxSame = fxA.Count == fxB.Count;
+				for (int k = 0; fxSame && k < fxA.Count; k++) fxSame = fxA[k] == fxB[k];
+				if (!fxSame)
+				{
+					effectMismatches++;
+					Console.WriteLine("[SLOT-BATTERY] EFFECT MISMATCH " + s.Name + ": managed [" + string.Join("; ", fxA) + "] native [" + string.Join("; ", fxB) + "]");
+				}
 			}
 		}
 		finally
 		{
+			ItemSlot.OnItemTransferred -= OnTransfer;
+			AchievementsHelper.OnItemPickup -= OnPickup;
+			TileEntity.ByID.Remove(TileEntityId);
+			FakeCursorItem.Reset();
+			p.tileEntityAnchor = savedAnchor;
+			Main.rand = savedRand;
+			Main.instance.shop[Main.npcShop] = savedShop;
 			for (int i = 0; i < 59; i++) p.inventory[i] = savedInv[i];
 			for (int i = 0; i < savedArmor.Length; i++) p.armor[i] = savedArmor[i];
 			for (int i = 0; i < savedDye.Length; i++) p.dye[i] = savedDye[i];
@@ -191,6 +257,6 @@ internal static unsafe class SlotClickBattery
 			Main.stackSplit = savedSplit; Main.superFastStack = savedFast; Main.stackDelay = savedDelay; Main.mouseRight = savedR; Main.mouseRightRelease = savedRR;
 			Main.mouseLeft = savedL; Main.mouseLeftRelease = savedLR; Main.cursorOverride = savedCursor; Main.keyState = savedKeys;
 		}
-		Console.WriteLine("[SLOT-BATTERY] states " + states + ", native " + native + ", declined " + declined + ", failed " + failed + ", mismatches " + mismatches);
+		Console.WriteLine("[SLOT-BATTERY] states " + states + ", native " + native + ", declined " + declined + ", managed-only " + managedOnly + ", failed " + failed + ", mismatches " + mismatches + ", effect mismatches " + effectMismatches + ", effects compared " + effectsCompared);
 	}
 }
