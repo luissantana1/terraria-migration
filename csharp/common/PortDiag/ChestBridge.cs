@@ -603,8 +603,11 @@ internal static unsafe class ChestCensus
 					Item t = barr[0]; barr[0] = barr[1]; barr[1] = t;
 					_bankFixtureManaged++;
 				}
-				if (barr[2] == null) { barr[2] = new Item(); barr[2].SetDefaults(ItemID.Wood); barr[2].stack = 3; }
-				else if (barr[2].stack > 1) barr[2].stack--;
+				// The managed write goes to row 3, the native write to row 2: a native write to the same row would overwrite a
+				// managed write that was never flushed, and hide the NOFLUSH negative test.
+				// Bank rows are empty Item objects (stack 0), not null: an empty row takes the write.
+				if (barr[3] == null || barr[3].stack <= 0) { barr[3] = new Item(); barr[3].SetDefaults(ItemID.Wood); barr[3].stack = 3; }
+				else if (barr[3].stack > 1) barr[3].stack--;
 				_bankFixtureManaged++;
 				int key = ChestBridge.BankKey(sl, b);
 				NativeItemRecord brec;
