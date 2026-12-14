@@ -3660,6 +3660,7 @@ Six kinds, if approved as proposed. Each is a separate approval unless the user 
 | 8d2b (DONE, `4a4ae01`) | kind A (favourite, loadout share) and kind D for trash and quick move (not chests) | kinds A and D; I1 for shift | ~400 / 350 |
 | 8d2c (DONE, `c24f979`, `d540d44`) | kind E (equip swap, vanity, `TryItemSwap`, the swap sounds) | kind E | ~500 / 450 |
 | 8d2d (DONE, `a892464`) | kind F (the icon toggles, the hide icons' click on `mouseLeftRelease`) | kind F | ~250 / 200 |
+| 8d2d2 (DONE, `9abb45f`, this section) | the hide-icon clicks extracted from `Main.DrawInventory` (`inventory-hide-extract`); the battery's vanilla arm runs the extracted vanilla code; the native wrapper is not in the live path (no driver) | none | ~150 / 0 |
 | 8d2e | chest and bank clicks (`TryOpenContainer`, transfers) | S2 decision | ~400 / 400 |
 | 8d2f | blocked-slot pulse (decision J) | S3 decision | ~100 / 100 |
 | 8d2g | slot hover (`MouseHover` names, `OverrideHover` non-favourite branch, `mouseInterface`), draws only | none (no new value), after 8d2a to 8d2d | ~300 / 200 |
@@ -4264,3 +4265,61 @@ Start: HEAD `d540d44`, clean tree. Headless only; no window, no play test, no li
 - **Unassigned:** the vanity swaps (8d2c gap 3, 8d2d gap 6, contexts 9 and 11); the user says which sub-step takes them.
 - **Size so far (8d2b-8d2d):** Rust about 1,020 lines, C# about 420.
 
+
+## 8d2d2 status (2026-12-14): the hide-icon clicks extracted from `Main.DrawInventory` by a rewriter mode; the battery's vanilla arm is now the vanilla code; 23 states, 0 mismatches; 8d2e NOT started
+
+Start: HEAD `b02b7b0`, snapshot v48 (no bump, no ABI change, no input bit, no PlayerRecord change). Headless only; no window, no play test, no `run-playtest.sh`.
+
+### Part table
+
+| part | status | what |
+|---|---|---|
+| 1. rewriter mode | DONE (`9abb45f`) | `tools/rewriter --mode inventory-hide-extract` (`RewriteInventoryHideExtract`) |
+| 2. `server/` and `host/` regenerated | DONE (4 edits each, rerun 0) | the three extracted methods and the three calls in `Main.DrawInventory` |
+| 3. battery's vanilla arm switched | DONE | `HideIconManaged` now runs the extracted methods; hide battery 23 states, 0 mismatches |
+| 4. native wrapper in the live path | BLOCKED (no driver) | `PlayerBridge.RunSlotHide` is still called only by the battery; see gap 1 |
+| 5. gates | DONE | verbatim lines below |
+
+### The rewriter mode (exact)
+`tools/rewriter/Rewriter.cs`, mode `inventory-hide-extract`. It finds `Terraria/Main.cs`, class `Main`, method `DrawInventory`, and three `if` statements in it (each must match exactly once; no change is written otherwise):
+- **Misc (pet and light), pristine 42121:** `if (r2.Contains(value) && !PlayerInput.IgnoreMouseInterface)` under the `if (num25 != -1 && mouseItem.IsAir)` gate. Extracted as `private static void InventoryHideMiscClickCSharp(int num25, Rectangle r2, Point value, ref bool flag3, ref int num26)`.
+- **Super cart, pristine 42154:** the same condition under `if (flag2 && mouseItem.IsAir)`. Extracted as `private static void InventoryHideCartClickCSharp(Rectangle r2, Point value, ref bool flag3, ref int num26)`.
+- **Accessory, pristine 42321:** `if (num40 > 2 && rectangle.Contains(...) && !PlayerInput.IgnoreMouseInterface && mouseItem.IsAir)` with its `else if` chain. Extracted as `private static bool InventoryHideAccessoryClickCSharp(int num40, Rectangle rectangle, ref int num45)`.
+
+The extracted body is the pristine `if` statement with its condition text and its inner statements copied byte for byte (the statements' own trivia included). The only generated text is the method header, the `if (` line, the braces, and, in the accessory method only, `return true;` at the end of the taken branch and `return false;` after it. In `DrawInventory`, the misc and cart ifs are replaced by a call with `ref flag3, ref num26`; the accessory if keeps its `else if` chain, with the call as its condition and an empty block (so the chain is unchanged). `DrawInventory`'s gates, texture picks, draws, and the loop are untouched. The methods are inserted after `DrawInventory`. Idempotent: a rerun prints `already applied: 0 edit(s)`; a partial state stops with an error.
+
+Applied: `host/Terraria/Main.cs` and `server/Terraria/Main.cs` (4 edits each: 3 replacements and the insertion). `build-host` errors=0, `build-server` errors=0, `build-draw-probe` errors=0.
+
+### The battery (`csharp/server/PortDiag/SlotClickBattery.cs`, `HideIconManaged`, census phase `slot-clicks`)
+- The vanilla arm is now reflection calls to the three extracted methods (`VanillaMisc`, `VanillaCart`, `VanillaAcc`), not a transcription.
+- What DrawInventory keeps around the extracted blocks is transcribed in the harness, and it is named here: the misc gate `num25 != -1 && mouseItem.IsAir` (slots 0 and 1 only, and `air`), the cart gate `flag2 && mouseItem.IsAir` (`flag2` = `unlockedSuperCart`, and `air`), and the accessory loop range 0..9. The icon geometry is the harness's: an icon rectangle with the mouse point inside it (`onIcon`) or outside it; for the accessories the harness sets `Main.mouseX`/`mouseY` and restores them. The conditions inside the extracted methods (`r2.Contains(value)`, `rectangle.Contains(...)`, `mouseItem.IsAir`, the `mouseLeft && mouseLeftRelease` tests) are vanilla.
+- `RunHide` now sets `Main.myPlayer` to the census player for the run (the extracted bodies read `player[myPlayer]`) and restores it; it refuses to run if the census player is not `Main.player[whoAmI]`.
+- Results: `[SLOT-BATTERY-HIDE] states 23, native 19, declined 4, failed 0, mismatches 0`. No mismatch, so no native entry was changed and no finding to report.
+- The 106-state click battery is unchanged: `[SLOT-BATTERY] states 106, native 95, declined 8, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 78`.
+
+### Gates (HEAD `9abb45f` plus this section; logs in `reports/tmp-8d2d2/`, chain `reports/tmp-8d2d2/gates.sh`, status `gates.status`)
+- `cargo test --release --workspace --no-fail-fast` (TRS env as the gate template): 50 result lines, 2201 passed, 0 failed, exit 0 (was 2201: unchanged, no Rust change).
+- `cargo build --release -p terraria_rs`: exit 0.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`. `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- Oracle sweep (`SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8d2d2/sweep.txt 600`): `[SIM] layout ok: ... player=2034/2034 item=268/268 items=191/191 version=48`; `[SIM] snapshot sweep: ticks 718, rows 13348, ... player rows 599, ... mismatches 0`.
+- Census (`PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1 ORACLE_SLOT=1 ORACLE_WAIT_CAP=400 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8d2d2/census 7000`): `[SLOT-BATTERY-HIDE] states 23, native 19, declined 4, failed 0, mismatches 0`; `[SLOT-BATTERY] states 106, ... mismatches 0, effect mismatches 0, effects compared 78`; `[PLAYER] update: native=714095 managed=15 failures=0 ready=1`; `[CAN-HIT] CanHit calls=697 mismatches=0`, `CanHitLine calls=156486 mismatches=0`, `CanHitWithCheck calls=4 mismatches=0`. The `managed=15` is the same as 8d2d (`56-slot:114/15/0`, the existing managed slot count); the gate line in the task says `managed=0`, and 8d2d already had 15, so it is not from this change. Not decided here; named for the user.
+- NPC (`g6n1`/`g6n2`): `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0; DRAW 0; UNSTABLE 0`, counts `{'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`. Projectile (`h15`/`h16`): `types 1136; PASS 1114; DRAW 3; NO_PORT_PATH 19; THROWS 2; UNSTABLE 0`.
+- Player drawset: `states=1388 pass=1388 fail=0` (7e8s4a; head `1388/1388`, body `pass=1367 fail=0 not_comparable=18 no_record=3`); `states=1652 pass=1652 fail=0` (7g3j5a; head `1652/1652`, body `pass=1611 fail=0 not_comparable=36 no_record=5`).
+- BG draw: `draw PASS 360 / 360 in scope`. BG port: `surface draw PASS 600 / 600 in scope; skipped 0 states: {}`.
+- Flag-off world snapshot: `cmp` EQUAL to `reports/tmp-7c/ws/base.png` (no output).
+- Layer tests: `cargo test -p trs_ui --test hotbar_layer`: `1 passed; 0 failed`; `--test slots_hotbar1`: `3 passed; 0 failed`.
+- UI (`tools/ui-inworld-run.sh 8d2d2 <state>`, `threw=0`, `layers=43 drawn=43 threw=0` on all six). `rec.jsonl` and `rec.jsonl.batch`:
+  - hud, chat, npcchat: EQUAL to `-r2`.
+  - inventory, chest, crafting: EQUAL to `-r3` and to the 8d2d run folders (`reports/tmp-8/ui-<state>-8d2d`). NOT EQUAL to `-r2` (differ at byte 47200 of `rec.jsonl`, line 220, and byte 685, line 7, of `rec.jsonl.batch`). The `-r2` folders for these three predate the inventory layer's wiring (8d2 part 0, `2e8d34b`); 8d2d, which was checked against `-r3`, already had this record, so the difference is not from this change. Named for the user: r2 is not the reference for these three states.
+
+### Named gaps (not done in 8d2d2, and why)
+1. **The native wrapper is not in the live path (BLOCKED on a driver).** `DrawInventory` now calls the vanilla methods, so the live click runs the managed code as before. `PlayerBridge.RunSlotHide` (entry 901) is wired only from the battery. The driver that would call it is the client sender of the kind F record (`slot_hide_record`, kind 7), which does not exist (8d2d gap 1). Nothing was invented: no call to the wrapper was added inside the extracted methods.
+2. **The gates DrawInventory keeps are transcribed in the harness**, as listed above (`num25 != -1 && mouseItem.IsAir`, `flag2 && mouseItem.IsAir`, the loop range, and the icon geometry). Moving them into the extracted methods would need the texture picks (`TextureAssets`), which the headless server does not set up; left out on purpose.
+3. **Sounds are not captured** (as in 8d2d; `SoundEngine.PlaySound(12)` is read from the code).
+4. **Client-only effects not modelled** (`NetMessage.SendData(4)` when `netMode == 1`), as in 8d2d.
+5. **Gamepad hints, vanity swaps (contexts 9 and 11) and the hide bits' native fields** stay as in 8d2d (gaps 5-7 there).
+
+### Handoff (to 8d2e; 8d2e NOT started; no snapshot bump)
+- No decision is needed for 8d2d2. The parts table row for 8d2d2 is marked done.
+- 8d2e (chests and banks) needs the user first. Plan 70's "8d2 progress and review after 8d2d" says why: decision 34 keeps the chest rows out of v48, and a native chest click needs the open chest's rows in the snapshot, which is the v49 bump. 8d2e's first stop is to list what the bump carries and ask. Snapshot bumps need the user's OK (CLAUDE.md).
+- Commits: `9abb45f` (the rewriter mode and the battery; code) and the commit that adds this section and the CLAUDE.md pointer (local, not pushed).
