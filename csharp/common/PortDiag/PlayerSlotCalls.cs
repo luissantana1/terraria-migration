@@ -11,6 +11,10 @@ internal static class SlotCall
 {
 	internal const int Fx = 866;
 	internal const int Announce = 0, CoinState = 1, Notify = 2, SoundTrash = 3, TurnToAir = 4;
+	// kind E (entry 900, plan 70 8d2c): the managed bodies of RightClick's equipment branches, run as host CALLs.
+	internal const int TryItemSwap = 5, SwapEquip = 6;
+	// kind E flags: the u56_slot.rs SLOT_E_FLAG_* bits.
+	internal const int EquipMouseRight = 1, EquipMouseRightRelease = 2, EquipPending = 4, EquipGamepadUI = 8, EquipMouseCannotStack = 16, EquipOpenableBag = 32, EquipItemSwap = 64, EquipEquip = 128, EquipItemAnimation = 256;
 	internal const int FlagMouseRight = 1, FlagMouseRightRelease = 2, FlagGamepadUI = 4, FlagPending = 8, FlagCanItemSwapAt = 16, FlagOpenableBag = 32, FlagHasItemSwap = 64, FlagCanBeEquipped = 128;
 	// kind B (ItemSlot.LeftClick): the u56_slot.rs SLOT_L_FLAG_* bits.
 	internal const int LeftMouseLeft = 1, LeftMouseLeftRelease = 2, LeftPending = 4, LeftFitsAmmo = 8, LeftOverrideCursor = 16, LeftShiftTileEntity = 32, LeftShiftHeld = 64, LeftControlHeld = 128;
@@ -55,6 +59,17 @@ internal static unsafe partial class PlayerBridge
 			case SlotCall.SoundTrash:
 				Terraria.Audio.SoundEngine.PlaySound(Terraria.ID.SoundID.TrashItem);
 				return true;
+			case SlotCall.TryItemSwap:
+				// ItemSlot.TryItemSwap(inv[slot]) (private): the managed body, with AfterItemSwap's sounds and Main.stackSplit = 30.
+				if (c.Ints[2] < 0 || c.Ints[2] >= p.inventory.Length) return false;
+				_tryItemSwap ??= typeof(ItemSlot).GetMethod("TryItemSwap", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+				_tryItemSwap.Invoke(null, new object[] { p.inventory[c.Ints[2]] });
+				return true;
+			case SlotCall.SwapEquip:
+				// ItemSlot.SwapEquip(inv, 0, slot) (public): the managed body (dye, misc, armour and accessory swaps).
+				if (c.Ints[2] < 0 || c.Ints[2] >= p.inventory.Length) return false;
+				ItemSlot.SwapEquip(p.inventory, 0, c.Ints[2]);
+				return true;
 			case SlotCall.TurnToAir:
 				// ItemSlot.OverrideLeftClick's `item.TurnToAir()` on the inventory object (the managed call, so SetDefaults(0) keeps its fields).
 				if (c.Ints[2] < 0 || c.Ints[2] >= p.inventory.Length) return false;
@@ -64,6 +79,7 @@ internal static unsafe partial class PlayerBridge
 		}
 	}
 
+	private static System.Reflection.MethodInfo _tryItemSwap;
 	private static bool[] _canItemSwapAt;
 	private static bool CanItemSwapAt(int context)
 	{
@@ -79,6 +95,8 @@ internal static unsafe partial class PlayerBridge
 		bool eligible = p != null && p.inventory != null && ReferenceEquals(inv, p.inventory) && (context == 0 || context == 2) && slot >= 0 && slot < 58 && Main.mouseItem != null;
 		if (!eligible) { if (entry >= 0 && entry < PlayerEntry.Slots) _managed[entry]++; managed(inv, context, slot); return; }
 		if (!Wants(p, entry)) { managed(inv, context, slot); return; }
+		// Plan 70 8d2c: the equipment branches of RightClick are kind E (entry 900), not this entry.
+		if (RunSlotEquipBranch(p, inv, context, slot, managed)) return;
 		Item it = inv[slot];
 		int flags = 0;
 		if (Main.mouseRight) flags |= SlotCall.FlagMouseRight;
@@ -129,6 +147,39 @@ internal static unsafe partial class PlayerBridge
 		a.MaxRowPlus1 = ItemRowLoose0 + 1;
 		if (RunEntry(p, entry, ref a)) return;
 		managed(inv, context, slot);
+	}
+
+	/// ItemSlot.RightClick's equipment branches (plan 70 8d2c, kind E, entry 900): context 0, a held button, the mouse air or not
+	/// stackable with the slot, and the item-swap or the equip case. Returns false when the click is not such a branch (entry 896 runs);
+	/// a bag, the gamepad UI and every other case stay with 896 (its declines). The bodies run as host CALLs (ops 5 and 6).
+	private static bool RunSlotEquipBranch(Player p, Item[] inv, int context, int slot, Action<Item[], int, int> managed)
+	{
+		if (context != 0 || !Main.mouseRight || Main.mouseItem == null) return false;
+		Item it = inv[slot];
+		int t = it.type;
+		bool known = t >= 0 && t < ID.ItemID.Count;
+		bool cannotStack = Main.mouseItem.IsAir || !Item.CanStack(it, Main.mouseItem);
+		bool openable = known && ID.ItemID.Sets.OpenableBag[t];
+		bool itemSwap = CanItemSwapAt(context) && it.stack == 1 && known && ID.ItemID.Sets.HasItemSwap[t];
+		bool equip = it.stack == 1 && (it.CanBeEquipped() || it.dye > 0);
+		if (!cannotStack || openable || !(itemSwap || equip) || Terraria.GameInput.PlayerInput.UsingGamepadUI) return false;
+		int flags = 0;
+		if (Main.mouseRight) flags |= SlotCall.EquipMouseRight;
+		if (Main.mouseRightRelease) flags |= SlotCall.EquipMouseRightRelease;
+		if (Main.LocalPlayerHasPendingInventoryActions()) flags |= SlotCall.EquipPending;
+		if (Terraria.GameInput.PlayerInput.UsingGamepadUI) flags |= SlotCall.EquipGamepadUI;
+		if (cannotStack) flags |= SlotCall.EquipMouseCannotStack;
+		if (openable) flags |= SlotCall.EquipOpenableBag;
+		if (itemSwap) flags |= SlotCall.EquipItemSwap;
+		if (equip) flags |= SlotCall.EquipEquip;
+		if (p.itemAnimation > 0) flags |= SlotCall.EquipItemAnimation;
+		PlayerArgs a = default;
+		a.I(context); a.I(slot); a.I(flags);
+		a.Loose0 = Main.mouseItem;
+		a.MaxRowPlus1 = ItemRowLoose0 + 1;
+		if (!Wants(p, PlayerEntry.SlotEquip)) { managed(inv, context, slot); return true; }
+		if (!RunEntry(p, PlayerEntry.SlotEquip, ref a)) managed(inv, context, slot);
+		return true;
 	}
 
 	/// ItemSlot.OverrideLeftClick's trash case (cursor 6, plan 70 8d2b, kind D): native entry 898 for the local player's own inventory,

@@ -720,6 +720,28 @@ pub fn slot_toggle_record(context: i32, slot: i32, flags: i32) -> terraria_rs::p
     terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_TOGGLE, reserved: 0, ints: [context, slot, flags] }
 }
 
+/// The kind E record (`EQUIP_SWAP`, decision 33) for the equipment branches of RightClick (TryItemSwap, SwapEquip) on the owner's
+/// inventory slot, context 0, plan 70 8d2c. `flags` are the `u56_slot::SLOT_E_FLAG_*` bits. The client's gamepad and bag tests
+/// are flags; the swap bodies run on the host. No live driver yet (8d2c): nothing sends it.
+pub fn slot_equip_record(context: i32, slot: i32, flags: i32) -> terraria_rs::player::PlayerLocalCommand {
+    terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_EQUIP, reserved: 0, ints: [context, slot, flags] }
+}
+
+#[cfg(test)]
+mod slot_equip_tests {
+    use super::*;
+
+    #[test]
+    fn the_equip_record_becomes_the_entry_args() {
+        use terraria_rs::player::u56_slot::*;
+        let flags = SLOT_E_FLAG_MOUSE_RIGHT | SLOT_E_FLAG_MOUSE_RIGHT_RELEASE | SLOT_E_FLAG_EQUIP;
+        let rec = slot_equip_record(0, 12, flags);
+        assert_eq!({ rec.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_EQUIP);
+        let a = equip_entry_args(&rec);
+        assert_eq!({ a.ints }[..3], [0, 12, flags]);
+    }
+}
+
 #[cfg(test)]
 mod slot_toggle_tests {
     use super::*;

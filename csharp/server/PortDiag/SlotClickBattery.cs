@@ -32,6 +32,8 @@ internal static unsafe class SlotClickBattery
 		// made by OverrideHover). Forced: ItemSlot.ShiftForcedOn (the gamepad hint's). Trash: the trash row. Chest: a chest is open.
 		internal bool Alt, Forced, Chest; internal Func<Item> Trash = () => new Item();
 		internal int Resolved; // the cursor value the click ran with (set by Build)
+		// 8d2c: a right click that is an equipment branch (kind E, entry 900) counts on 900; the others on 896.
+		internal bool Equip;
 	}
 
 	// 8d2a-4c: a harness-only tile entity; PerformShiftClickAction is the base's (false), so the managed body runs.
@@ -84,13 +86,28 @@ internal static unsafe class SlotClickBattery
 		Add("animation running", 0, 29, () => It(ItemID.DirtBlock, 4, false, 0, true), anim: 5);
 		Add("button not down", 0, 30, () => It(ItemID.DirtBlock, 4, false, 0, true), right: false);
 		Add("last slot of the grid", 0, 49, () => It(ItemID.DirtBlock, 4));
-		Add("helmet, empty mouse (equip swap: managed)", 0, 31, () => It(ItemID.IronHelmet, 1), native: false);
-		Add("helmet, button held", 0, 32, () => It(ItemID.IronHelmet, 1), release: false);
+		// 8d2c: the equipment branches of RightClick (context 0, the mouse air or not stackable) are kind E (entry 900).
+		void AddE(string n, int ctx, int slot, Func<Item> inv, Func<Item> mouse = null, bool release = true, bool right = true, bool native = true, bool pending = false, int anim = 0)
+		{ Add(n, ctx, slot, inv, mouse, 0, 0, anim, right, release, native, pending); l[l.Count - 1].Equip = true; }
+		AddE("E helmet, empty mouse (equip swap, entry 900)", 0, 31, () => It(ItemID.IronHelmet, 1));
+		AddE("E helmet, button held (branch returns, nothing changes)", 0, 32, () => It(ItemID.IronHelmet, 1), release: false);
+		AddE("E helmet, carried dirt in mouse (equip swap)", 0, 52, () => It(ItemID.IronHelmet, 1), () => It(ItemID.DirtBlock, 3));
+		AddE("E helmet, pending inventory actions (nothing changes)", 0, 41, () => It(ItemID.IronHelmet, 1), pending: true);
+		AddE("E helmet, item animation running (new and shiny cleared)", 0, 42, () => It(ItemID.IronHelmet, 1, false, 0, true), anim: 5);
+		AddE("E helmet, new and shiny", 0, 43, () => It(ItemID.IronHelmet, 1, false, 0, true));
+		AddE("E accessory, empty mouse (equip swap)", 0, 44, () => It(ItemID.HermesBoots, 1));
+		AddE("E armour with a dye, empty mouse (DyeSwap)", 0, 45, () => { Item i = It(ItemID.IronHelmet, 1); i.dye = 1; return i; });
+		// 8d2c gap: the misc equips (projHook 16, mount 17-18, pets 19-20) call AchievementsHelper.HandleOnEquip, and the headless
+		// server has no Main.Achievements (a null reference): not in the battery; the host CALL would throw there too (named gap).
+		AddE("E item swap 4131 (TryItemSwap)", 0, 47, () => It(4131, 1));
+		AddE("E item swap 5325 (TryItemSwap, reverse)", 0, 48, () => It(5325, 1));
+		AddE("E item swap 5059 (TryItemSwap)", 0, 39, () => It(5059, 1));
+		AddE("E item swap 4131, carried item in mouse", 0, 40, () => It(4131, 1), () => It(ItemID.DirtBlock, 2));
+		AddE("E item swap 4131, button held", 0, 50, () => It(4131, 1), release: false);
 		Add("helmet stack 2, empty mouse", 0, 33, () => { Item i = It(ItemID.IronHelmet, 2); i.maxStack = 2; return i; });
 		Add("openable bag (managed)", 0, 34, () => It(ItemID.WoodenCrate, 3), native: false);
 		Add("openable bag, same in mouse", 0, 35, () => It(ItemID.WoodenCrate, 3), () => It(ItemID.WoodenCrate, 1));
-		Add("item swap item (managed)", 0, 36, () => It(5325, 1), native: false);
-		Add("dye (managed)", 0, 37, () => It(ItemID.RedDye, 1), native: false);
+		AddE("E dye item, empty mouse (equip branch: CanBeEquipped is true for a dye, SwapEquip runs)", 0, 37, () => It(ItemID.RedDye, 1));
 		Add("ammo context 2, equippable helmet", 2, 57, () => It(ItemID.IronHelmet, 1));
 		// 8d2a-4c: pending inventory actions (a carried item in FakeCursorItem) and the trash context (managed only: the wrapper
 		// admits contexts 0 and 2, so the entry is not called; counted as managed).
@@ -170,13 +187,18 @@ internal static unsafe class SlotClickBattery
 	private static byte[] Snapshot(Player p, ref int stackSplit)
 	{
 		// 8d2b: the trash row (row 60, trashItem) is compared too.
-		int n = 59 + 2, size = sizeof(NativeItemRecord);
+		// 8d2c: the equipment rows (armour 0..19, dye 0..9, misc equips 0..4) are compared too (the swap bodies write them).
+		int n = 59 + 2 + 20 + 10 + 5, size = sizeof(NativeItemRecord);
 		byte[] b = new byte[n * size];
 		fixed (byte* basePtr = b)
 		{
 			for (int i = 0; i < 59; i++) ItemRecordBridge.Pack(p.inventory[i], ref *(NativeItemRecord*)(basePtr + i * size));
 			ItemRecordBridge.Pack(Main.mouseItem, ref *(NativeItemRecord*)(basePtr + 59 * size));
 			ItemRecordBridge.Pack(p.trashItem, ref *(NativeItemRecord*)(basePtr + 60 * size));
+			int at = 61;
+			for (int i = 0; i < 20; i++, at++) ItemRecordBridge.Pack(p.armor[i], ref *(NativeItemRecord*)(basePtr + at * size));
+			for (int i = 0; i < 10; i++, at++) ItemRecordBridge.Pack(p.dye[i], ref *(NativeItemRecord*)(basePtr + at * size));
+			for (int i = 0; i < 5; i++, at++) ItemRecordBridge.Pack(p.miscEquips[i], ref *(NativeItemRecord*)(basePtr + at * size));
 		}
 		stackSplit = Main.stackSplit;
 		return b;
@@ -192,7 +214,10 @@ internal static unsafe class SlotClickBattery
 	private static void Build(Player p, State s, int seq)
 	{
 		for (int i = 0; i < 59; i++) p.inventory[i] = new Item();
-		for (int i = 0; i < p.armor.Length; i++) p.armor[i] = new Item();
+		// 8d2c: the equipment stacks are 0 (a new Item() has stack 1, which makes HandleOnEquip's full-set checks read
+		// Main.Achievements, which is null on the headless server): the same for both arms.
+		for (int i = 0; i < p.armor.Length; i++) { p.armor[i] = new Item(); p.armor[i].stack = 0; }
+		for (int i = 0; i < p.miscEquips.Length; i++) { p.miscEquips[i] = new Item(); p.miscEquips[i].stack = 0; }
 		for (int i = 0; i < p.dye.Length; i++) p.dye[i] = new Item();
 		s.Setup(p.inventory, s.Slot);
 		Main.mouseItem = s.Mouse();
@@ -265,7 +290,7 @@ internal static unsafe class SlotClickBattery
 				Build(p, s, states);
 				// 8d2b: a release with cursor 6 is the alternate click's trash (entry 898); every other left click is entry 897.
 				// A managed-only state (context not 0 or 2) is counted on 897: the eligibility check runs before the routing.
-				int entry = !s.Left ? PlayerEntry.SlotRight : s.Managed ? PlayerEntry.SlotLeft : (s.Release && Main.mouseLeftRelease && s.Resolved == 6) ? PlayerEntry.SlotAlt : (s.Release && Main.mouseLeftRelease && s.Resolved == 3) ? PlayerEntry.SlotToggle : PlayerEntry.SlotLeft;
+				int entry = !s.Left ? (s.Equip ? PlayerEntry.SlotEquip : PlayerEntry.SlotRight) : s.Managed ? PlayerEntry.SlotLeft : (s.Release && Main.mouseLeftRelease && s.Resolved == 6) ? PlayerEntry.SlotAlt : (s.Release && Main.mouseLeftRelease && s.Resolved == 3) ? PlayerEntry.SlotToggle : PlayerEntry.SlotLeft;
 				long n0 = PlayerBridge.NativeCalls(entry), d0 = PlayerBridge.DeclinedCalls(entry), f0 = PlayerBridge.Failures(entry), m0 = PlayerBridge.ManagedCalls(entry);
 				_fx = new List<string>();
 				if (s.Left) ItemSlot.LeftClick(p.inventory, s.Context, s.Slot); else ItemSlot.RightClick(p.inventory, s.Context, s.Slot);
@@ -282,7 +307,7 @@ internal static unsafe class SlotClickBattery
 				else
 				{
 					int size = sizeof(NativeItemRecord);
-					for (int k = 0; k < a.Length && where == null; k++) if (a[k] != b[k]) where = (k / size == 59 ? "carried item" : k / size == 60 ? "trash row" : "row " + (k / size)) + " byte " + (k % size) + " managed " + a[k] + " native " + b[k] + " (row record: " + DumpRow(a, k / size * size) + " | " + DumpRow(b, k / size * size) + ")";
+					for (int k = 0; k < a.Length && where == null; k++) if (a[k] != b[k]) where = (k / size == 59 ? "carried item" : k / size == 60 ? "trash row" : k / size > 60 ? "equip row " + (k / size - 61) : "row " + (k / size)) + " byte " + (k % size) + " managed " + a[k] + " native " + b[k] + " (row record: " + DumpRow(a, k / size * size) + " | " + DumpRow(b, k / size * size) + ")";
 				}
 				if (df != 0) where = (where ?? "") + " (native failed)";
 				if (!s.Managed && s.ExpectNative && dn != 1) where = (where ?? "") + " (expected native, native " + dn + " declined " + dd + ")";

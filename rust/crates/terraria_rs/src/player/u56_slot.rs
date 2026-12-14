@@ -27,7 +27,7 @@ use super::*;
 pub const ADMITTED: bool = true;
 
 pub fn admits(entry: i32) -> bool {
-    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE)
+    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE || entry == PLAYER_ENTRY_SLOT_EQUIP)
 }
 
 pub const SLOT_FLAG_MOUSE_RIGHT: i32 = 1 << 0;
@@ -79,6 +79,9 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
     }
     if state.args.kind as i32 == PLAYER_ENTRY_SLOT_TOGGLE {
         return advance_toggle(state, host, ctx);
+    }
+    if state.args.kind as i32 == PLAYER_ENTRY_SLOT_EQUIP {
+        return advance_equip(state, host, ctx);
     }
     match (state.phase, host) {
         (0, None) => start(state, ctx),
@@ -646,6 +649,95 @@ fn start_toggle(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCo
     yield_at(state, P_TOGGLE_SOUND, c)
 }
 
+
+// ---- Plan 70 8d2c: ItemSlot.RightClick's equipment branches (entry 900, kind E `EQUIP_SWAP`) ----
+//
+// Vanilla `RightClick` (pristine UI/ItemSlot.cs 1614-1694), context 0 (the only context here: `canItemSwapAt[2]` is false and
+// the equip switch has no case 2). Order: the pending return; `inv[slot].newAndShiny = false`; the `itemAnimation > 0` return;
+// `!Main.mouseRight` returns; then, when the mouse is air or cannot stack with the slot: the openable bag (TryOpenContainer,
+// 8d2e: declined), `canItemSwapAt[0] && stack == 1 && HasItemSwap` -> `if (mouseRightRelease) TryItemSwap(inv[slot])` and return;
+// the equip case (`stack == 1 && !UsingGamepadUI && (CanBeEquipped || dye > 0)`) -> `if (mouseRightRelease) SwapEquip(inv, 0,
+// slot)` and return.
+//
+// What is native: the decision (a pure function of the flags, so every decline happens before any write) and the newAndShiny
+// clear. What is not native: the swap bodies. `TryItemSwap` and `SwapEquip` (with `DyeSwap`, `ArmorSwap`, `EquipSwap`,
+// `DisplayTransfer_TwoWay` and `AfterItemSwap`) run as host CALLs (PLAYER_CALL_SLOT_FX ops 5 and 6). Native ports of them need
+// two values that are not in the snapshot (`ItemSlot.dyeSwapCounter`, which picks the dye slot, and `Main.EquipPageSelected`,
+// the client's equipment page): see plan 70, "8d2c status", the questions for the user.
+// Inputs (ints): `i0` context, `i1` slot, `i2` the `SLOT_E_FLAG_*` bits. Output: DONE with no ints.
+
+pub const SLOT_E_FLAG_MOUSE_RIGHT: i32 = 1 << 0;
+pub const SLOT_E_FLAG_MOUSE_RIGHT_RELEASE: i32 = 1 << 1;
+/// `Main.LocalPlayerHasPendingInventoryActions()`: RightClick returns before anything (no write).
+pub const SLOT_E_FLAG_PENDING: i32 = 1 << 2;
+/// `PlayerInput.UsingGamepadUI`: the branches are the gamepad's (the hint's Grapple), not this path: declined.
+pub const SLOT_E_FLAG_GAMEPAD_UI: i32 = 1 << 3;
+/// `Main.mouseItem.IsAir || !Item.CanStack(inv[slot], Main.mouseItem)`: the branch chain is reached only then.
+pub const SLOT_E_FLAG_MOUSE_CANNOT_STACK: i32 = 1 << 4;
+/// `ItemID.Sets.OpenableBag[inv[slot].type]` (context 0): TryOpenContainer runs first (8d2e): declined.
+pub const SLOT_E_FLAG_OPENABLE_BAG: i32 = 1 << 5;
+/// `canItemSwapAt[0] && inv[slot].stack == 1 && ItemID.Sets.HasItemSwap[inv[slot].type]`.
+pub const SLOT_E_FLAG_ITEM_SWAP: i32 = 1 << 6;
+/// `inv[slot].stack == 1 && (inv[slot].CanBeEquipped() || inv[slot].dye > 0)` (the case 0 equip branch).
+pub const SLOT_E_FLAG_EQUIP: i32 = 1 << 7;
+/// `player.itemAnimation > 0` (RightClick returns after the newAndShiny clear).
+pub const SLOT_E_FLAG_ITEM_ANIMATION: i32 = 1 << 8;
+
+const P_EQUIP_CALL: u16 = 8;
+
+/// The entry arguments (`PLAYER_ENTRY_SLOT_EQUIP`) of a kind E record: the three ints as they are.
+pub fn equip_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
+    let ints = cmd.ints;
+    OutWriter::done().int(ints[0]).int(ints[1]).int(ints[2]).build().unwrap_or_default()
+}
+
+fn advance_equip(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    match (state.phase, host) {
+        (0, None) => start_equip(state, ctx),
+        (P_EQUIP_CALL, Some(_)) => done_equip(state),
+        _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
+fn done_equip(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
+    let c = OutWriter::done().build()?;
+    finish(state, c)
+}
+
+fn start_equip(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let mut a = ArgReader::args(state);
+    let context = a.int()?;
+    let slot = a.int()?;
+    let flags = a.int()?;
+    let has = |bit: i32| flags & bit != 0;
+    if context != 0 || !(0..58).contains(&slot) {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    // Every decline is decided here, before the first write: the managed RightClick then runs from the start.
+    if has(SLOT_E_FLAG_PENDING) {
+        return done_equip(state);
+    }
+    if !has(SLOT_E_FLAG_MOUSE_RIGHT) || has(SLOT_E_FLAG_GAMEPAD_UI) || has(SLOT_E_FLAG_OPENABLE_BAG) || !has(SLOT_E_FLAG_MOUSE_CANNOT_STACK) {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    if !(has(SLOT_E_FLAG_ITEM_SWAP) || has(SLOT_E_FLAG_EQUIP)) {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    let mut inv = ctx.item_record(slot).ok_or(PLAYER_ERR_DECLINED)?;
+    // `inv[slot].newAndShiny = false;` (before the itemAnimation return).
+    if inv.new_and_shiny != 0 {
+        inv.new_and_shiny = 0;
+        set_item(state, ctx, slot, inv)?;
+    }
+    if has(SLOT_E_FLAG_ITEM_ANIMATION) || !has(SLOT_E_FLAG_MOUSE_RIGHT_RELEASE) {
+        return done_equip(state);
+    }
+    // The branch: TryItemSwap first, then SwapEquip (the switch's case 0). The host runs the managed body.
+    let op = if has(SLOT_E_FLAG_ITEM_SWAP) { SLOT_FX_TRY_ITEM_SWAP } else { SLOT_FX_SWAP_EQUIP };
+    let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(op).int(slot).build()?;
+    yield_at(state, P_EQUIP_CALL, c)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1124,3 +1216,91 @@ mod toggle_tests {
     }
 }
 
+#[cfg(test)]
+mod equip_tests {
+    use super::*;
+    use crate::player::tests::{item_table, resume_items, run_item_entry};
+
+    const EQUIP_RELEASE: i32 = SLOT_E_FLAG_MOUSE_RIGHT | SLOT_E_FLAG_MOUSE_RIGHT_RELEASE | SLOT_E_FLAG_MOUSE_CANNOT_STACK;
+
+    fn put(items: &mut [PlayerItemRow], row: usize, t: i32, stack: i32) {
+        items[row].record.type_ = t;
+        items[row].record.stack = stack;
+        items[row].record.max_stack = 1;
+        items[row].present = 1;
+        items[row].sets = 0;
+    }
+
+    fn args(context: i32, slot: i32, flags: i32) -> PlayerCommand {
+        OutWriter::done().int(context).int(slot).int(flags).build().unwrap()
+    }
+
+    /// Drive a kind E entry to DONE: (status, the (kind, ints[0], ints[1]) of each command).
+    fn drive(items: &mut [PlayerItemRow], a: PlayerCommand) -> (i32, Vec<(u16, i32, i32)>) {
+        let (mut status, mut state, mut c) = run_item_entry(PLAYER_ENTRY_SLOT_EQUIP, a, PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), items);
+        let mut seen = Vec::new();
+        while status == 0 && c.kind != PLAYER_CMD_DONE {
+            seen.push((c.kind, { c.ints }[0], { c.ints }[1]));
+            let (s, n, next) = resume_items(&state, PlayerHostResult::default(), items);
+            status = s;
+            state = n;
+            c = next;
+        }
+        (status, seen)
+    }
+
+    #[test]
+    fn the_item_swap_branch_calls_the_managed_try_item_swap_after_the_new_and_shiny_clear() {
+        let mut items = item_table();
+        put(&mut items, 3, 4131, 1);
+        items[3].record.new_and_shiny = 1;
+        let (status, seen) = drive(&mut items, args(0, 3, EQUIP_RELEASE | SLOT_E_FLAG_ITEM_SWAP));
+        assert_eq!(status, 0);
+        assert_eq!(items[3].record.new_and_shiny, 0);
+        assert_eq!(seen, vec![(PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_TRY_ITEM_SWAP)]);
+    }
+
+    #[test]
+    fn the_equip_branch_calls_the_managed_swap_equip_and_the_item_swap_wins_when_both_hold() {
+        let mut items = item_table();
+        put(&mut items, 7, 2, 1);
+        let (status, seen) = drive(&mut items, args(0, 7, EQUIP_RELEASE | SLOT_E_FLAG_EQUIP));
+        assert_eq!((status, seen), (0, vec![(PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_SWAP_EQUIP)]));
+        let (status, seen) = drive(&mut items, args(0, 7, EQUIP_RELEASE | SLOT_E_FLAG_EQUIP | SLOT_E_FLAG_ITEM_SWAP));
+        assert_eq!((status, seen), (0, vec![(PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_TRY_ITEM_SWAP)]));
+    }
+
+    #[test]
+    fn no_release_or_an_item_animation_is_a_return_with_no_call() {
+        let mut items = item_table();
+        put(&mut items, 5, 2, 1);
+        let held = SLOT_E_FLAG_MOUSE_RIGHT | SLOT_E_FLAG_MOUSE_CANNOT_STACK | SLOT_E_FLAG_EQUIP;
+        assert_eq!(drive(&mut items, args(0, 5, held)), (0, vec![]));
+        assert_eq!(drive(&mut items, args(0, 5, EQUIP_RELEASE | SLOT_E_FLAG_EQUIP | SLOT_E_FLAG_ITEM_ANIMATION)), (0, vec![]));
+        assert_eq!(drive(&mut items, args(0, 5, EQUIP_RELEASE | SLOT_E_FLAG_EQUIP | SLOT_E_FLAG_PENDING)), (0, vec![]));
+    }
+
+    #[test]
+    fn every_other_case_declines_before_any_write() {
+        let mut items = item_table();
+        put(&mut items, 9, 2, 1);
+        items[9].record.new_and_shiny = 1;
+        let base = EQUIP_RELEASE | SLOT_E_FLAG_EQUIP;
+        for flags in [
+            base & !SLOT_E_FLAG_MOUSE_RIGHT,
+            base | SLOT_E_FLAG_GAMEPAD_UI,
+            base | SLOT_E_FLAG_OPENABLE_BAG,
+            base & !SLOT_E_FLAG_MOUSE_CANNOT_STACK,
+            SLOT_E_FLAG_MOUSE_RIGHT | SLOT_E_FLAG_MOUSE_RIGHT_RELEASE | SLOT_E_FLAG_MOUSE_CANNOT_STACK,
+        ] {
+            let (status, seen) = drive(&mut items, args(0, 9, flags));
+            assert_eq!(status, PLAYER_ERR_DECLINED, "flags {flags:#x}");
+            assert!(seen.is_empty());
+            assert_eq!(items[9].record.new_and_shiny, 1, "no write before a decline");
+        }
+        let (status, _) = drive(&mut items, args(2, 9, base));
+        assert_eq!(status, PLAYER_ERR_DECLINED, "context 2 has no equip branch");
+        let (status, _) = drive(&mut items, args(0, 58, base));
+        assert_eq!(status, PLAYER_ERR_DECLINED, "slot 58 is the carried row's slot range");
+    }
+}

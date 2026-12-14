@@ -4089,3 +4089,62 @@ Start: HEAD `753174e`. Headless only; no window, no play test, no live driver. S
 
 ### Handoff (to 8d2c; 8d2c NOT started)
 8d2c is kind E (`EQUIP_SWAP`, `SwapEquip` and `SwapVanityEquip`, `TryItemSwap`, the swap sounds), as the part table has it. Start with its own sub-stop (its equipment rows are the item table's armour and dye rows: check the unit 56 row rule for 0-based equip rows before code).
+
+## 8d2c status (2026-12-14): kind E (equip swap, entry 900) DONE as a native gate with the swap bodies as host CALLs; battery 103 states, 0 mismatches; gates green; the native swap bodies NOT done (two values need the user's answer, below)
+
+Start: HEAD `4a4ae01`, clean tree. Headless only; no window, no play test, no live driver. No snapshot field or bump, no input bit, no PlayerRecord change, no new client-kept value, no rewriter change (the wrapper and the battery are hand-written in `csharp/`).
+
+### Sub-stop 0: the item rows (answer)
+- `player_item_rows` gave 896-899 only the ABI 33 table (61 rows, 0..=60), so the armour, dye and misc rows 61..=100 were not in their tables. Entry 900 gets all 101 rows (`PLAYER_ITEM_ROWS`): the extension of the entry-row rule the brief allowed. No PlayerRecord change. The host repacks the table after each command, so the managed writes to armour, dye and misc equips made by the CALLs are seen by the next command.
+
+### What was added (exact)
+1. **Entry 900, `SLOT_EQUIP` (kind E, command kind 6, `PLAYER_LOCAL_CMD_SLOT_EQUIP`), unit 56 (`u56_slot.rs`, `start_equip`).** Context 0 only. Native order (vanilla `RightClick`, UI/ItemSlot.cs 1614-1694): the pending return; the `newAndShiny` clear (the only write, through `set_item`); the `itemAnimation > 0` return; `!mouseRight` return; then the branch: `TryItemSwap` (CALL op 5) when the item-swap flag holds, else `SwapEquip` (CALL op 6). Every decline (`context != 0`, slot outside 0..58, no held button, gamepad UI, openable bag, mouse can stack, no branch) is decided before the first write, so the managed body runs from the start.
+2. **CALL 866 ops 5 and 6** (`PLAYER_CALL_SLOT_FX`, `SLOT_FX_TRY_ITEM_SWAP` and `SLOT_FX_SWAP_EQUIP`, both `i2` = slot), executed in `PlayerBridge.ExecuteSlotCall` (`PlayerSlotCalls.cs`): `ItemSlot.TryItemSwap(inv[slot])` (private, by reflection) and `ItemSlot.SwapEquip(p.inventory, 0, slot)` (public).
+3. **Wrapper:** `RunSlotEquipBranch` (`PlayerSlotCalls.cs`), called from `RunSlotRight` after its `Wants` check: a context-0 right click with the button held, the mouse air or not stackable, not gamepad, not an openable bag, and the item-swap or equip case goes to entry 900 with the `SLOT_E_FLAG_*` bits; every other click stays on 896. `PlayerEntry.SlotEquip = 900` (`PlayerBridge.cs`).
+4. **Record:** `slot_equip_record` (`trs_client/src/item_inputs.rs`, kind 6, `[context, slot, flags]`); no live driver yet, nothing sends it.
+5. **Route and row tests:** `player.rs` asserts entry 900 has 101 rows and 901 has 0 (the next free entry); `u56_slot.rs` `equip_tests` (4 tests: the item-swap call after the newAndShiny clear, the equip call and the item-swap win when both hold, the no-release and animation returns, every decline before any write).
+
+### Why the swap bodies are host CALLs (the stop)
+`TryItemSwap`, `SwapEquip` and their helpers do more than the gate and need values that are not in the snapshot:
+- `ItemSlot.dyeSwapCounter` (a static: `DyeSwap` picks the dye slot and keeps the next one between clicks). Not in any snapshot: a native port needs it sim-owned (a snapshot field, a bump) or client-kept (a new client-kept value).
+- `Main.EquipPageSelected` (set to 0 for armour and 2 for misc equips by the swap; the client's equipment page, plan 8g5 "client UI state"). Not in the snapshot; a native port needs it as a command output for the client UI (a new client-kept value).
+- `DisplayTransfer_TwoWay` and `AddCooldown` (the flying-item presentation and the draw cooldowns: client UI), `AchievementsHelper.HandleOnEquip` (achievements: client), the sounds (`AfterItemSwap` 22 or 7, `DyeSwap` and `ArmorSwap` 7), `Main.stackSplit = 30` and `Main.mouseRightRelease = false` (`AfterItemSwap`).
+- So the native entry takes the decision and the newAndShiny clear; the bodies run on the host (vanilla code, exact by construction). The questions are at the end of this section.
+
+### Battery (`SlotClickBattery.cs`, census phase `slot-clicks`)
+`[SLOT-BATTERY] states 103, native 92, declined 8, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 78`
+- 8d2b had 93 states. Four of its states moved to kind E (helmet empty mouse, helmet button held, item swap item, dye), and 10 are new: 14 kind E states in all (`AddE`, counted on 900): helmet with the mouse empty, held button, carried dirt in the mouse, pending, item animation running, new and shiny; accessory; armour with a dye (DyeSwap path); item swap 4131, 5325, 5059; 4131 with carried dirt; 4131 with the button held; the dye item (equip branch, `CanBeEquipped` true for a dye).
+- The compare now covers the equipment rows too (armour 0..19, dye 0..9, misc 0..4: snapshot rows 61..=95; the labels say "equip row"), so the bodies' writes are compared byte for byte for both arms.
+- Harness change: the armour and misc stacks are set to 0 in `Build` (a `new Item()` has stack 1), the same for both arms. The first runs crashed the server (see gap 2); the cause was the grappling-hook state, which is now removed.
+- Census (`PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1 ORACLE_SLOT=1 ORACLE_WAIT_CAP=400 tools/run-oracle-server.sh The_Dope_Base <out> 7000`, log `reports/run-server-113662.log`): `56-slot:92/11/0`, `900:14` (native calls), `[PLAYER] update: native=714361 managed=11 failures=0`.
+
+### Gates (HEAD `4a4ae01` plus this section; logs in `reports/tmp-8d2c/`)
+- `cargo test --release --workspace --no-fail-fast` (env lines as in the 8d2a close-out template): 50 result lines, 2193 passed, 0 failed, exit 0 (`cargo-test.log`; the 8d2b count was 2188: +4 equip tests, +1 client record test).
+- Builds: `build-server` errors=0 (710 warnings), `build-host` errors=0 (715), `build-draw-probe` errors=0 (715).
+- Oracle sweep (`ORACLE_SLOT=1 SIM_INTERFACE=1 SIM_LIVE=1 SIM_SNAPSHOT_SWEEP=1`, 600 ticks): `[SIM] layout ok ... items=191/191 version=48`; `snapshot sweep: ticks 718, ... mismatches 0`.
+- NPC (`g6n1`/`g6n2`): `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0; DRAW 0; UNSTABLE 0`. Projectile (`h15`/`h16`): `types 1136; PASS 1114; DRAW 3; NO_PORT_PATH 19; THROWS 2; UNSTABLE 0` (both as in 8d2b).
+- Flag-off world snapshot: `cmp` EQUAL to `reports/tmp-7c/ws/base.png`.
+- UI (`ui-inworld-run.sh 8d2c <state>`, `threw=0` on all six): hud 81, chat 92, npcchat 88 lines EQUAL to `-r2`; inventory 254, chest 344, crafting 254 EQUAL to `-r3`; `rec.jsonl.batch` EQUAL on all six. Chain: `reports/tmp-8d2c/gates.sh` (status `reports/tmp-8d2c/gates.status`).
+
+### Size
+- Rust: +221 lines (`u56_slot.rs` +181, `player.rs` +18, `trs_client/src/item_inputs.rs` +22).
+- C#: +85 lines (`PlayerSlotCalls.cs` +51, `SlotClickBattery.cs` +33 / -8, `PlayerBridge.cs` +1).
+
+### Named gaps (not done in 8d2c, and why)
+1. **The swap bodies are not native** (the stop above): the host CALLs run vanilla's `TryItemSwap` and `SwapEquip`. Gate-level exactness is proved by the battery; body-level exactness is by construction (the same vanilla code runs). A native port waits for the user's answer to questions 1 and 2.
+2. **Misc equips crash a headless server (found in the battery, a real risk).** `SwapEquip`'s projHook (`HandleOnEquip` context 16), mount (17, 18) and pet (19, 20) branches call `AchievementsHelper.HandleOnEquip`, which uses `Main.Achievements`; the headless server has no achievements manager, so it throws a NullReferenceException (`reports/run-server-111259.log`). The battery's grappling-hook state crashed the server; the state is out of the battery. In the game, the client has achievements, so a client is fine. A server that gets a misc-equip command would throw in the host CALL (the managed arm runs the same code). Question 3.
+3. **Vanity swaps (`SwapVanityEquip`, contexts 9 and 11)** are not in kind E: vanilla reaches them only from the equipment pages (the right click on contexts 9 and 11), not from the local inventory's contexts 0 and 2. Not done; the equipment page's clicks are a later sub-step (named for 8d2d or 8d2g, the user to say which).
+4. **Gamepad branches** (`UsingGamepadUI`) decline to 896's managed path; no battery state (the battery cannot set the gamepad UI).
+5. **Sounds, achievements, `DisplayTransfer_TwoWay`, `AddCooldown` and `EquipPageSelected` are not captured** by the battery (no hooks, as in 8d2a-4c and 8d2b); the sound ids are checked by reading the code only.
+6. **Journey research and the chest and bank equipment** (contexts 3, 4, 32 and the chests): unchanged from 8d2a and 8d2b (S5, 8d2e).
+7. Unchanged: the blocked pulse (decision J, 8d2f), the crafting glow, decision E (C3), the shop (8d5), the `mouseItem` object identity (gap 5 of 4b).
+
+### Questions for the user (HARD STOP for the native swap bodies; no code guessed)
+1. **`ItemSlot.dyeSwapCounter`** (a static that picks the dye slot for an armour dye swap, `ItemSlot.cs` `DyeSwap` 3565-3592; it keeps its value between clicks). The native body needs it as sim state, which means a snapshot field and a bump (v49) or a new client-kept value. Which do you want: (a) the sim owns it (a bump, needs your OK), (b) it stays a host static (the host CALL, the current state), or (c) client-kept (needs your OK)?
+2. **`Main.EquipPageSelected`** (the equipment page that a swap switches to: 0 for armour, 2 for misc; `SwapEquip` 3295-3400). It is the client's UI state (plan 8g5). The native body needs it as a command output for the client, which is a new client-kept write. Keep the host CALL (current) until 8g5, or add the output now (needs your OK)?
+3. **Achievements on a server (gap 2).** The misc-equip branches throw on a server with no achievements manager. Options: (a) skip the achievement hook when the host has none (a null guard in the bridge, which means a `tools/rewriter` change, not a hand edit), (b) the misc-equip kinds run on the client only (the server never gets them), or (c) leave it and let the server fail the command. Which?
+
+### Handoff (to 8d2d)
+- 8d2d is kind F (the icon toggles: misc hide, super cart, pet, light; `HIDE_TOGGLE`, `ints`: which toggle, slot). Kind E's open parts are the three questions above, the vanity swap (contexts 9 and 11, gap 3) and the gamepad states (gap 4); none blocks 8d2d.
+- Before 8d2d, the user answers questions 1 to 3 (or says to leave them as they are, which keeps the host CALLs and gap 2 open).
+- Commit: one local commit with this section, the code, the battery and CLAUDE.md (not pushed); its hash is in the report to the user.
