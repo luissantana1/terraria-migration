@@ -700,6 +700,56 @@ pub fn slot_left_record(context: i32, slot: i32, flags: i32) -> terraria_rs::pla
     terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_LEFT, reserved: 0, ints: [context, slot, flags] }
 }
 
+/// The kind D record (`SLOT_ALT`, decision 33) for the alternate click's trash action on the owner's inventory slot (contexts 0
+/// and 2), plan 70 8d2b. `action` is the cursor value the client's `GetAlternateClickAction` chose (6 = trash); `flags` are the
+/// `u56_slot::SLOT_ALT_FLAG_*` bits. The client's choice (its options, its keys, its favourite test) stays on the client; the
+/// shift bit that the gamepad hint's `ShiftForcedOn` changes is folded into `SLOT_ALT_FLAG_SHIFT_TILE_ENTITY` (`ShiftInUse`).
+/// No live driver yet (8d2b): nothing sends it.
+pub fn slot_alt_record(context: i32, slot: i32, action: i32, flags: i32) -> terraria_rs::player::PlayerLocalCommand {
+    terraria_rs::player::PlayerLocalCommand {
+        kind: terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_ALT,
+        reserved: 0,
+        ints: [context, slot, terraria_rs::player::u56_slot::pack_alt_word(action, flags)],
+    }
+}
+
+/// The kind A record (`SLOT_TOGGLE`, decision 33) for the favourite toggle on the owner's inventory slot (contexts 0 and 2), plan 70
+/// 8d2b. The client's choice (the favourite key held, `OverrideHover`'s cursor 3) stays on the client; `flags` are the
+/// `u56_slot::SLOT_T_FLAG_*` bits. No live driver yet (8d2b): nothing sends it.
+pub fn slot_toggle_record(context: i32, slot: i32, flags: i32) -> terraria_rs::player::PlayerLocalCommand {
+    terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_TOGGLE, reserved: 0, ints: [context, slot, flags] }
+}
+
+#[cfg(test)]
+mod slot_toggle_tests {
+    use super::*;
+
+    #[test]
+    fn the_favourite_record_becomes_the_entry_args() {
+        use terraria_rs::player::u56_slot::*;
+        let flags = SLOT_T_FLAG_MOUSE_LEFT | SLOT_T_FLAG_MOUSE_LEFT_RELEASE | SLOT_T_FLAG_CAN_FAVORITE;
+        let rec = slot_toggle_record(0, 12, flags);
+        assert_eq!({ rec.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_TOGGLE);
+        let a = toggle_entry_args(&rec);
+        assert_eq!({ a.ints }[..3], [0, 12, flags]);
+    }
+}
+
+#[cfg(test)]
+mod slot_alt_tests {
+    use super::*;
+
+    #[test]
+    fn the_alt_click_record_becomes_the_entry_args() {
+        use terraria_rs::player::u56_slot::*;
+        let flags = SLOT_ALT_FLAG_MOUSE_LEFT | SLOT_ALT_FLAG_MOUSE_LEFT_RELEASE | SLOT_ALT_FLAG_SHIFT_TILE_ENTITY;
+        let rec = slot_alt_record(0, 12, SLOT_ALT_ACTION_TRASH, flags);
+        assert_eq!({ rec.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_ALT);
+        let a = alt_entry_args(&rec);
+        assert_eq!({ a.ints }[..4], [0, 12, 6, flags]);
+    }
+}
+
 #[cfg(test)]
 mod slot_left_tests {
     use super::*;

@@ -27,7 +27,7 @@ use super::*;
 pub const ADMITTED: bool = true;
 
 pub fn admits(entry: i32) -> bool {
-    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT)
+    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE)
 }
 
 pub const SLOT_FLAG_MOUSE_RIGHT: i32 = 1 << 0;
@@ -73,6 +73,12 @@ const P_AFTER_SOUND: u16 = 4;
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     if state.args.kind as i32 == PLAYER_ENTRY_SLOT_LEFT {
         return advance_left(state, host, ctx);
+    }
+    if state.args.kind as i32 == PLAYER_ENTRY_SLOT_ALT {
+        return advance_alt(state, host, ctx);
+    }
+    if state.args.kind as i32 == PLAYER_ENTRY_SLOT_TOGGLE {
+        return advance_toggle(state, host, ctx);
     }
     match (state.phase, host) {
         (0, None) => start(state, ctx),
@@ -419,6 +425,227 @@ fn next_left_effect(state: &mut PlayerState, ctx: &PlayerContext) -> Result<Play
     done_left(state)
 }
 
+// ---- Plan 70 8d2b: the alternate click's trash action (entry 898, kind D `SLOT_ALT`) ----
+//
+// `ItemSlot.OverrideLeftClick` case 6 (pristine UI/ItemSlot.cs 702-885, cursor override 6 = `AlternateClickAction.Trash`),
+// on contexts 0 and 2 of the local player's own inventory, reached through `LeftClick` on a release (the 897 wrapper routes
+// the release with cursor 6 here; vanilla's `OverrideLeftClick` runs inside `LeftClick` after the pending return and
+// `newAndShiny`). Vanilla's order, native: `trashItem = item.Clone()` (the research call is Journey only: declined), the
+// sound `TrashItem`, the sound 7, `AnnounceTransfer(trash, context, 6)`, `item.TurnToAir()`, `CoinSlot.ForceSlotState`.
+//
+// Who chooses the action: `GetAlternateClickAction` (choice from the row, the modifier keys and the options) runs on the
+// client, as the `OverrideHover` result, and the record carries its cursor value. The sim does not re-derive it.
+// Declined before any write (the managed `LeftClickCSharp` runs): a cursor value other than 6, a release that is not
+// there, the tile-entity shift path (`ShiftInUse`, which includes `ItemSlot.ShiftForcedOn`: the gamepad hint's forced
+// shift, folded into this bit by the wrapper), an open menu or chest or shop (`SLOT_ALT_FLAG_MENU`: the decision 34
+// chests and the shop and the reforge, guide and research menus write other state), Journey mode (the research call,
+// S5), a favourite item (vanilla's choice is null for a favourite) and an air slot.
+//
+// Inputs (ints): `i0` context, `i1` slot, `i2` the cursor value, `i3` the `SLOT_ALT_FLAG_*` bits. Output: DONE with no ints.
+// Loose row 60 is `trashItem` (the wrapper passes it as loose 1). Effects are queued in `state.extra` (mask in `extra[0]`).
+
+pub const SLOT_ALT_ACTION_TRASH: i32 = 6;
+pub const SLOT_ALT_FLAG_MOUSE_LEFT: i32 = 1 << 0;
+pub const SLOT_ALT_FLAG_MOUSE_LEFT_RELEASE: i32 = 1 << 1;
+/// `Main.LocalPlayerHasPendingInventoryActions()`: LeftClick returns before anything (vanilla, no write).
+pub const SLOT_ALT_FLAG_PENDING: i32 = 1 << 2;
+/// A chest, the shop, the research menu, the reforge menu or the guide craft menu is open.
+pub const SLOT_ALT_FLAG_MENU: i32 = 1 << 3;
+/// `tileEntityAnchor.IsInValidUseTileEntity() && ShiftInUse` (OverrideLeftClick's first branch; `ShiftInUse` includes the
+/// gamepad hint's `ShiftForcedOn`).
+pub const SLOT_ALT_FLAG_SHIFT_TILE_ENTITY: i32 = 1 << 4;
+/// `Main.IsJourneyMode`: the research call (TryResearchingItem) runs, which needs the research state (S5).
+pub const SLOT_ALT_FLAG_JOURNEY: i32 = 1 << 5;
+
+const AE_SND_TRASH: i32 = 1 << 0;
+const AE_SND_7: i32 = 1 << 1;
+const AE_ANNOUNCE: i32 = 1 << 2;
+const AE_COIN: i32 = 1 << 3;
+const AE_TURN: i32 = 1 << 4;
+const P_ALT_EFFECTS: u16 = 6;
+const TRASH_ROW: i32 = PLAYER_ITEM_ROW_LOOSE_1;
+
+/// The packed second word of a kind D record: the cursor value in bits 0..8, the `SLOT_ALT_FLAG_*` bits from bit 8.
+pub fn pack_alt_word(action: i32, flags: i32) -> i32 {
+    (action & 0xFF) | ((flags & 0xFFFF) << 8)
+}
+
+/// The entry arguments (`PLAYER_ENTRY_SLOT_ALT`) of a kind D record: context, slot, cursor value, flags.
+pub fn alt_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
+    let ints = cmd.ints;
+    let w = ints[2];
+    OutWriter::done().int(ints[0]).int(ints[1]).int(w & 0xFF).int((w >> 8) & 0xFFFF).build().unwrap_or_default()
+}
+
+fn advance_alt(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    match (state.phase, host) {
+        (0, None) => start_alt(state, ctx),
+        (P_ALT_EFFECTS, Some(_)) => next_alt_effect(state, ctx),
+        _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
+fn start_alt(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let mut a = ArgReader::args(state);
+    let context = a.int()?;
+    let slot = a.int()?;
+    let action = a.int()?;
+    let flags = a.int()?;
+    let has = |bit: i32| flags & bit != 0;
+    if (context != 0 && context != 2) || !(0..58).contains(&slot) || action != SLOT_ALT_ACTION_TRASH {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    if !(has(SLOT_ALT_FLAG_MOUSE_LEFT) && has(SLOT_ALT_FLAG_MOUSE_LEFT_RELEASE)) {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    // LeftClick's pending return comes first: nothing changes.
+    if has(SLOT_ALT_FLAG_PENDING) {
+        return done_left(state);
+    }
+    let inv = ctx.item_record(slot).ok_or(PLAYER_ERR_DECLINED)?;
+    ctx.item_record(TRASH_ROW).ok_or(PLAYER_ERR_DECLINED)?;
+    if has(SLOT_ALT_FLAG_SHIFT_TILE_ENTITY) || has(SLOT_ALT_FLAG_MENU) || has(SLOT_ALT_FLAG_JOURNEY) {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    if inv.favorited != 0 || is_air(&inv) {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    // `inv[slot].newAndShiny = false;` (LeftClick, before OverrideLeftClick).
+    let mut inv = inv;
+    if inv.new_and_shiny != 0 {
+        inv.new_and_shiny = 0;
+        set_item(state, ctx, slot, inv)?;
+    }
+    // `Main.LocalPlayer.trashItem = item.Clone();` (a copy of the record).
+    let trash = inv;
+    set_item(state, ctx, TRASH_ROW, trash)?;
+    // `item.TurnToAir()` is the managed call (CALL 866 op 4): `SetDefaults(0)` keeps the fields it does not reset (the
+    // width and height), which a native new record would not. The slot row is not written here, so the host's copy is the one.
+    state.extra[1] = trash.type_;
+    state.extra[2] = trash.stack;
+    state.extra[3] = context;
+    state.extra[4] = slot;
+    state.extra[5] = context;
+    state.extra[6] = 0;
+    state.extra[7] = 0;
+    state.extra[0] = AE_SND_TRASH | AE_SND_7 | AE_ANNOUNCE | AE_TURN | AE_COIN;
+    next_alt_effect(state, ctx)
+}
+
+fn next_alt_effect(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let mask = state.extra[0];
+    if mask & AE_SND_TRASH != 0 {
+        state.extra[0] = mask & !AE_SND_TRASH;
+        let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_SOUND_TRASH).build()?;
+        return yield_at(state, P_ALT_EFFECTS, c);
+    }
+    if mask & AE_SND_7 != 0 {
+        state.extra[0] = mask & !AE_SND_7;
+        let mut c = PlayerCommand::new(PLAYER_CMD_SOUND);
+        c.ints[0] = 7;
+        c.ints[1] = -1;
+        c.ints[2] = -1;
+        c.ints[3] = 1;
+        c.floats[0] = 1.0;
+        c.floats[1] = 0.0;
+        return yield_at(state, P_ALT_EFFECTS, c);
+    }
+    if mask & AE_ANNOUNCE != 0 {
+        state.extra[0] = mask & !AE_ANNOUNCE;
+        let c = OutWriter::call(PLAYER_CALL_SLOT_FX)
+            .int(SLOT_FX_ANNOUNCE)
+            .int(state.extra[1])
+            .int(state.extra[2])
+            .int(state.extra[3])
+            .int(SLOT_ALT_ACTION_TRASH)
+            .build()?;
+        return yield_at(state, P_ALT_EFFECTS, c);
+    }
+    if mask & AE_TURN != 0 {
+        state.extra[0] = mask & !AE_TURN;
+        let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_TURN_TO_AIR).int(state.extra[4]).build()?;
+        return yield_at(state, P_ALT_EFFECTS, c);
+    }
+    if mask & AE_COIN != 0 {
+        state.extra[0] = mask & !AE_COIN;
+        let c = OutWriter::call(PLAYER_CALL_SLOT_FX)
+            .int(SLOT_FX_COIN_STATE)
+            .int(state.extra[4])
+            .int(state.extra[5])
+            .int(state.extra[6])
+            .int(state.extra[7])
+            .build()?;
+        return yield_at(state, P_ALT_EFFECTS, c);
+    }
+    done_left(state)
+}
+
+// ---- Plan 70 8d2b: the favourite toggle (entry 899, kind A `SLOT_TOGGLE`) ----
+//
+// `ItemSlot.OverrideLeftClick` case 3 (cursor override 3, set by `OverrideHover` while the favourite key is held), on
+// contexts 0 and 2 (`canFavoriteAt`): `ToggleFavorited(item)`, `item.favorited = !item.favorited` then `PlaySound(12)`, and
+// LeftClick returns. Vanilla order inside LeftClick: the pending return, `newAndShiny = false`, then OverrideLeftClick (the
+// tile-entity shift branch first). Declined before any write (the managed body runs): no release, `canFavoriteAt` false
+// (the loadout share branch is for the armour and dye contexts only: not in 0 and 2), and the tile-entity shift path.
+// Inputs (ints): `i0` context, `i1` slot, `i2` the `SLOT_T_FLAG_*` bits. Output: DONE with no ints.
+
+pub const SLOT_T_FLAG_MOUSE_LEFT: i32 = 1 << 0;
+pub const SLOT_T_FLAG_MOUSE_LEFT_RELEASE: i32 = 1 << 1;
+pub const SLOT_T_FLAG_PENDING: i32 = 1 << 2;
+/// `canFavoriteAt[context]` (true for contexts 0, 1, 2 and 32; the wrapper passes it, the entry takes contexts 0 and 2).
+pub const SLOT_T_FLAG_CAN_FAVORITE: i32 = 1 << 3;
+/// `tileEntityAnchor.IsInValidUseTileEntity() && ShiftInUse` (OverrideLeftClick's first branch).
+pub const SLOT_T_FLAG_SHIFT_TILE_ENTITY: i32 = 1 << 4;
+
+/// The entry arguments (`PLAYER_ENTRY_SLOT_TOGGLE`) of a kind A record: context, slot, flags.
+pub fn toggle_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
+    let ints = cmd.ints;
+    OutWriter::done().int(ints[0]).int(ints[1]).int(ints[2]).build().unwrap_or_default()
+}
+
+fn advance_toggle(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    match (state.phase, host) {
+        (0, None) => start_toggle(state, ctx),
+        (P_TOGGLE_SOUND, Some(_)) => done_left(state),
+        _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
+const P_TOGGLE_SOUND: u16 = 7;
+
+fn start_toggle(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let mut a = ArgReader::args(state);
+    let context = a.int()?;
+    let slot = a.int()?;
+    let flags = a.int()?;
+    let has = |bit: i32| flags & bit != 0;
+    if (context != 0 && context != 2) || !(0..58).contains(&slot) {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    if !(has(SLOT_T_FLAG_MOUSE_LEFT) && has(SLOT_T_FLAG_MOUSE_LEFT_RELEASE)) || !has(SLOT_T_FLAG_CAN_FAVORITE) || has(SLOT_T_FLAG_SHIFT_TILE_ENTITY) {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    if has(SLOT_T_FLAG_PENDING) {
+        return done_left(state);
+    }
+    let mut inv = ctx.item_record(slot).ok_or(PLAYER_ERR_DECLINED)?;
+    // `inv[slot].newAndShiny = false;` (LeftClick, before OverrideLeftClick).
+    if inv.new_and_shiny != 0 {
+        inv.new_and_shiny = 0;
+    }
+    // `ToggleFavorited(item)`: the flag flips, then the sound 12.
+    inv.favorited = (inv.favorited == 0) as u8;
+    set_item(state, ctx, slot, inv)?;
+    let mut c = PlayerCommand::new(PLAYER_CMD_SOUND);
+    c.ints[0] = 12;
+    c.ints[1] = -1;
+    c.ints[2] = -1;
+    c.ints[3] = 1;
+    c.floats[0] = 1.0;
+    c.floats[1] = 0.0;
+    yield_at(state, P_TOGGLE_SOUND, c)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -703,3 +930,197 @@ mod tests {
         assert_eq!({ items[5].record.stack }, 9);
     }
 }
+
+#[cfg(test)]
+mod alt_tests {
+    use super::*;
+    use crate::player::tests::{item_table, resume_items, run_item_entry};
+
+    fn put(items: &mut [PlayerItemRow], row: usize, t: i32, stack: i32, max: i32) {
+        items[row].record.type_ = t;
+        items[row].record.stack = stack;
+        items[row].record.max_stack = max;
+        items[row].sets = 0;
+    }
+
+    fn altargs(context: i32, slot: i32, action: i32, flags: i32) -> PlayerCommand {
+        OutWriter::done().int(context).int(slot).int(action).int(flags).build().unwrap()
+    }
+
+    /// Drive a kind D entry to DONE: (status, the (kind, ints[0], ints[1]) of each command).
+    fn drive_alt(items: &mut [PlayerItemRow], a: PlayerCommand, record: PlayerRecord) -> (i32, Vec<(u16, i32, i32)>) {
+        let (mut status, mut state, mut c) = run_item_entry(PLAYER_ENTRY_SLOT_ALT, a, record, PlayerFacts::default(), PlayerWorldInput::default(), items);
+        let mut seen = Vec::new();
+        while status == 0 && c.kind != PLAYER_CMD_DONE {
+            seen.push((c.kind, { c.ints }[0], { c.ints }[1]));
+            let (s, n, next) = resume_items(&state, PlayerHostResult::default(), items);
+            status = s;
+            state = n;
+            c = next;
+        }
+        (status, seen)
+    }
+
+    const ALT_RELEASE: i32 = SLOT_ALT_FLAG_MOUSE_LEFT | SLOT_ALT_FLAG_MOUSE_LEFT_RELEASE;
+
+    fn rec(items: &[PlayerItemRow], row: usize) -> (i32, i32, i32, u8, u8) {
+        let r = items[row].record;
+        ({ r.type_ }, { r.stack }, { r.prefix } as i32, { r.favorited }, { r.new_and_shiny })
+    }
+
+    #[test]
+    fn the_trash_action_moves_the_stack_to_the_trash_row_and_empties_the_slot() {
+        let mut items = item_table();
+        put(&mut items, 3, 206, 10, 999);
+        items[3].record.new_and_shiny = 1;
+        items[TRASH_ROW as usize].present = 1;
+        put(&mut items, TRASH_ROW as usize, 75, 4, 999);
+        let (status, seen) = drive_alt(&mut items, altargs(0, 3, 6, ALT_RELEASE), PlayerRecord::default());
+        assert_eq!(status, 0);
+        assert_eq!(rec(&items, 3), (206, 10, 0, 0, 0), "the slot is left to the host's TurnToAir (CALL 866 op 4); new and shiny is cleared first");
+        assert_eq!(rec(&items, TRASH_ROW as usize).0, 206, "the trash row takes the stack");
+        assert_eq!(rec(&items, TRASH_ROW as usize).1, 10);
+        assert_eq!(
+            seen,
+            vec![
+                (PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_SOUND_TRASH),
+                (PLAYER_CMD_SOUND, 7, -1),
+                (PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_ANNOUNCE),
+                (PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_TURN_TO_AIR),
+                (PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_COIN_STATE),
+            ],
+            "TrashItem sound, sound 7, the announce (to trash, 6), TurnToAir, the coin slot state, in vanilla's order"
+        );
+    }
+
+    #[test]
+    fn the_ammo_context_trashes_too_and_the_declines_write_nothing() {
+        let mut items = item_table();
+        put(&mut items, 54, 771, 40, 999);
+        items[54].record.new_and_shiny = 1;
+        items[TRASH_ROW as usize].present = 1;
+        let (status, _) = drive_alt(&mut items, altargs(2, 54, 6, ALT_RELEASE), PlayerRecord::default());
+        assert_eq!((status, rec(&items, TRASH_ROW as usize).0), (0, 771));
+        // Declines, each before any write: a held button, another cursor value, the menu, the tile entity, Journey, a favourite, air.
+        let mut items = item_table();
+        put(&mut items, 11, 75, 10, 999);
+        items[11].record.new_and_shiny = 1;
+        items[TRASH_ROW as usize].present = 1;
+        put(&mut items, TRASH_ROW as usize, 0, 0, 999);
+        let before = rec(&items, 11);
+        for (ctx, slot, action, flags) in [
+            (0, 11, 6, SLOT_ALT_FLAG_MOUSE_LEFT),
+            (0, 11, 9, ALT_RELEASE),
+            (0, 11, 10, ALT_RELEASE),
+            (1, 11, 6, ALT_RELEASE),
+            (0, 58, 6, ALT_RELEASE),
+            (0, 11, 6, ALT_RELEASE | SLOT_ALT_FLAG_MENU),
+            (0, 11, 6, ALT_RELEASE | SLOT_ALT_FLAG_SHIFT_TILE_ENTITY),
+            (0, 11, 6, ALT_RELEASE | SLOT_ALT_FLAG_JOURNEY),
+        ] {
+            let status = run_item_entry(PLAYER_ENTRY_SLOT_ALT, altargs(ctx, slot, action, flags), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items).0;
+            assert_eq!(status, PLAYER_ERR_DECLINED, "ctx {ctx} slot {slot} action {action} flags {flags}");
+        }
+        assert_eq!(rec(&items, 11), before, "a decline changes nothing");
+        assert_eq!(rec(&items, TRASH_ROW as usize).0, 0);
+        // A favourite and an air slot decline.
+        items[11].record.favorited = 1;
+        let status = run_item_entry(PLAYER_ENTRY_SLOT_ALT, altargs(0, 11, 6, ALT_RELEASE), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items).0;
+        assert_eq!(status, PLAYER_ERR_DECLINED);
+        items[11].record = ItemRecord::new_item();
+        let status = run_item_entry(PLAYER_ENTRY_SLOT_ALT, altargs(0, 11, 6, ALT_RELEASE), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items).0;
+        assert_eq!(status, PLAYER_ERR_DECLINED);
+    }
+
+    #[test]
+    fn a_pending_inventory_action_returns_before_anything() {
+        let mut items = item_table();
+        put(&mut items, 12, 75, 10, 999);
+        items[12].record.new_and_shiny = 1;
+        items[TRASH_ROW as usize].present = 1;
+        let (status, seen) = drive_alt(&mut items, altargs(0, 12, 6, ALT_RELEASE | SLOT_ALT_FLAG_PENDING), PlayerRecord::default());
+        assert_eq!(status, 0);
+        assert!(seen.is_empty());
+        assert_eq!(rec(&items, 12), (75, 10, 0, 0, 1), "nothing is cleared or moved");
+    }
+
+    #[test]
+    fn a_kind_d_record_becomes_the_entry_arguments() {
+        let word = pack_alt_word(SLOT_ALT_ACTION_TRASH, ALT_RELEASE | SLOT_ALT_FLAG_SHIFT_TILE_ENTITY);
+        let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_SLOT_ALT, reserved: 0, ints: [2, 54, word] };
+        assert_eq!({ cmd.kind }, PLAYER_LOCAL_CMD_SLOT_ALT);
+        let a = alt_entry_args(&cmd);
+        assert_eq!({ a.ints }[..4], [2, 54, 6, (ALT_RELEASE | SLOT_ALT_FLAG_SHIFT_TILE_ENTITY)]);
+    }
+
+    #[test]
+    fn entry_898_takes_the_mouse_and_the_trash_rows() {
+        assert_eq!(player_item_rows(PLAYER_ENTRY_SLOT_ALT), PLAYER_ITEM_ROWS_ABI33);
+        assert!(player_admitted(PLAYER_ENTRY_SLOT_ALT));
+    }
+}
+
+#[cfg(test)]
+mod toggle_tests {
+    use super::*;
+    use crate::player::tests::{item_table, resume_items, run_item_entry};
+
+    const TREL: i32 = SLOT_T_FLAG_MOUSE_LEFT | SLOT_T_FLAG_MOUSE_LEFT_RELEASE | SLOT_T_FLAG_CAN_FAVORITE;
+
+    fn targs(context: i32, slot: i32, flags: i32) -> PlayerCommand {
+        OutWriter::done().int(context).int(slot).int(flags).build().unwrap()
+    }
+
+    fn drive_toggle(items: &mut [PlayerItemRow], a: PlayerCommand, record: PlayerRecord) -> (i32, Vec<(u16, i32, i32)>) {
+        let (mut status, mut state, mut c) = run_item_entry(PLAYER_ENTRY_SLOT_TOGGLE, a, record, PlayerFacts::default(), PlayerWorldInput::default(), items);
+        let mut seen = Vec::new();
+        while status == 0 && c.kind != PLAYER_CMD_DONE {
+            seen.push((c.kind, { c.ints }[0], { c.ints }[1]));
+            let (s, n, next) = resume_items(&state, PlayerHostResult::default(), items);
+            status = s;
+            state = n;
+            c = next;
+        }
+        (status, seen)
+    }
+
+    #[test]
+    fn the_favourite_flips_with_the_sound_and_nothing_moves() {
+        let mut items = item_table();
+        items[5].record.type_ = 2;
+        items[5].record.stack = 10;
+        items[5].record.new_and_shiny = 1;
+        let (status, seen) = drive_toggle(&mut items, targs(0, 5, TREL), PlayerRecord::default());
+        assert_eq!(status, 0);
+        assert_eq!((items[5].record.favorited, items[5].record.stack, items[5].record.new_and_shiny), (1, 10, 0));
+        assert_eq!(seen, vec![(PLAYER_CMD_SOUND, 12, -1)]);
+        let (_, _) = drive_toggle(&mut items, targs(2, 5, TREL), PlayerRecord::default());
+        assert_eq!(items[5].record.favorited, 0, "a second toggle clears it");
+    }
+
+    #[test]
+    fn the_declines_and_the_pending_return() {
+        let mut items = item_table();
+        items[6].record.type_ = 2;
+        items[6].record.stack = 10;
+        let before = items[6].record;
+        for flags in [SLOT_T_FLAG_MOUSE_LEFT | SLOT_T_FLAG_CAN_FAVORITE, TREL | SLOT_T_FLAG_SHIFT_TILE_ENTITY, SLOT_T_FLAG_MOUSE_LEFT_RELEASE | SLOT_T_FLAG_MOUSE_LEFT] {
+            let status = run_item_entry(PLAYER_ENTRY_SLOT_TOGGLE, targs(0, 6, flags), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items).0;
+            assert_eq!(status, PLAYER_ERR_DECLINED, "flags {flags}");
+        }
+        assert_eq!(items[6].record.favorited, before.favorited);
+        assert!(run_item_entry(PLAYER_ENTRY_SLOT_TOGGLE, targs(1, 6, TREL), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items).0 == PLAYER_ERR_DECLINED);
+        let (status, seen) = drive_toggle(&mut items, targs(0, 6, TREL | SLOT_T_FLAG_PENDING), PlayerRecord::default());
+        assert_eq!((status, seen.len(), items[6].record.favorited), (0, 0, 0), "pending: nothing changes");
+    }
+
+    #[test]
+    fn a_kind_a_record_becomes_the_entry_arguments() {
+        let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_SLOT_TOGGLE, reserved: 0, ints: [2, 54, TREL] };
+        let a = toggle_entry_args(&cmd);
+        assert_eq!({ a.ints }[..3], [2, 54, TREL]);
+        assert_eq!(player_item_rows(PLAYER_ENTRY_SLOT_TOGGLE), PLAYER_ITEM_ROWS_ABI33);
+        assert!(player_admitted(PLAYER_ENTRY_SLOT_TOGGLE));
+    }
+}
+

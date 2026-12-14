@@ -199,6 +199,8 @@ internal static class PlayerEntry
 		MountHover = 887, MountUpdateDrill = 888, MountUseDrill = 889, MountUseAbility = 890, MountAimAbility = 891, MountStartAbilityCharge = 892; // unit 55 mount (ABI 42)
 	internal const int SlotRight = 896; // unit 56 slot (plan 70 8d2a-4a): ItemSlot.RightClick
 	internal const int SlotLeft = 897; // unit 56 slot (plan 70 8d2a-4b): ItemSlot.LeftClick
+	internal const int SlotAlt = 898; // unit 56 slot (plan 70 8d2b): OverrideLeftClick's trash case (cursor 6), kind D
+	internal const int SlotToggle = 899; // unit 56 slot (plan 70 8d2b): OverrideLeftClick's favourite case (cursor 3), kind A
 	internal const int FirstItemEntry = 208;
 	internal const int Slots = 912; // 57 units * 16 (units 43..54 are the item pump's: never routed here)
 }

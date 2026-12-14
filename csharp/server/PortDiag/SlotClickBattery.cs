@@ -28,6 +28,10 @@ internal static unsafe class SlotClickBattery
 		internal bool Left; internal int Cursor, Time; internal Keys[] Held;
 		// 8d2a-4c: a carried item in FakeCursorItem (pending inventory actions), a TileEntity anchor (shift path), a managed-only context.
 		internal bool Pending, Tile, Managed;
+		// 8d2b: the alternate click (kind D). Alt: the cursor value is vanilla's GetAlternateClickAction for the state (the choice
+		// made by OverrideHover). Forced: ItemSlot.ShiftForcedOn (the gamepad hint's). Trash: the trash row. Chest: a chest is open.
+		internal bool Alt, Forced, Chest; internal Func<Item> Trash = () => new Item();
+		internal int Resolved; // the cursor value the click ran with (set by Build)
 	}
 
 	// 8d2a-4c: a harness-only tile entity; PerformShiftClickAction is the base's (false), so the managed body runs.
@@ -122,7 +126,7 @@ internal static unsafe class SlotClickBattery
 		AddL("L ammo context 2, arrows into empty mouse", 2, 54, () => It(ItemID.WoodenArrow, 40));
 		AddL("L ammo context 2, same arrows merge", 2, 56, () => It(ItemID.WoodenArrow, 5), () => It(ItemID.WoodenArrow, 5));
 		AddL("L ammo context 2, helmet in mouse (does not fit: no change)", 2, 55, () => It(ItemID.WoodenArrow, 5), () => It(ItemID.IronHelmet, 1));
-		AddL("L cursor override 3 (managed: favourite path)", 0, 33, () => It(ItemID.DirtBlock, 4), cursor: 3, native: false);
+		AddL("L cursor override 3, release (favourite toggle, entry 899)", 0, 33, () => It(ItemID.DirtBlock, 4), cursor: 3);
 		AddL("L cursor override set, button not released (native)", 0, 36, () => It(ItemID.DirtBlock, 4), release: false, cursor: 3);
 		// 8d2a-4c: pending actions; the tile-entity shift path (anchor set, shift held: the flag, decline on release); the sell
 		// cursor 10 (a harness shop chest, decline on release); the trash context (managed only).
@@ -131,20 +135,58 @@ internal static unsafe class SlotClickBattery
 		AddL("L tile entity anchor, shift held, button not released (native)", 0, 45, () => It(ItemID.DirtBlock, 4), release: false, held: new[] { Keys.LeftShift }, tile: true);
 		AddL("L cursor override 10 sell, release (decline)", 0, 46, () => It(ItemID.DirtBlock, 4), cursor: 10, native: false);
 		AddL("L trash context 6, managed only", 6, 0, () => It(ItemID.DirtBlock, 4), managed: true);
+		// ---- 8d2b: the alternate click, trash (ItemSlot.OverrideLeftClick case 6; kind D, entry 898) ----
+		// The cursor value of each Alt state is vanilla's GetAlternateClickAction for the state (OverrideHover's choice).
+		void AddD(string n, int ctx, int slot, Func<Item> inv, Func<Item> mouse = null, Func<Item> trash = null, bool alt = true, int cursor = 0, Keys[] held = null, bool forced = false, bool chest = false, bool tile = false, bool pending = false, bool native = true, bool release = true)
+			=> l.Add(new State { Name = n, Left = true, Context = ctx, Slot = slot, Setup = (a, s) => { a[s] = inv(); a[(s + 7) % 50] = It(ItemID.Wood, 33); }, Mouse = mouse ?? (() => new Item()), Trash = trash ?? (() => new Item()), Alt = alt, Cursor = cursor, Held = held, Forced = forced, Chest = chest, Tile = tile, Pending = pending, ExpectNative = native, Release = release });
+		AddD("D trash, ShiftForcedOn (gamepad hint), slot 10", 0, 10, () => It(ItemID.DirtBlock, 10), forced: true);
+		AddD("D trash, shift held, slot 12 (carried item in mouse)", 0, 12, () => It(ItemID.DirtBlock, 10), () => It(ItemID.StoneBlock, 3), held: new[] { Keys.LeftShift });
+		AddD("D trash, shift held, ammo context 2", 2, 54, () => It(ItemID.WoodenArrow, 40), held: new[] { Keys.LeftShift });
+		AddD("D trash, shift held, trash row full", 0, 13, () => It(ItemID.DirtBlock, 5), trash: () => It(ItemID.StoneBlock, 9), held: new[] { Keys.LeftShift });
+		AddD("D trash, shift held, trash row empty", 0, 14, () => It(ItemID.IronPickaxe, 1), held: new[] { Keys.LeftShift });
+		AddD("D trash, shift held, new and shiny", 0, 15, () => It(ItemID.DirtBlock, 4, false, 0, true), held: new[] { Keys.LeftShift });
+		AddD("D trash, shift held, prefixed stack", 0, 16, () => It(ItemID.Shuriken, 10, false, 3), held: new[] { Keys.LeftShift });
+		AddD("D no action: shift held, favourite (choice null, pick path)", 0, 17, () => It(ItemID.DirtBlock, 4, true), held: new[] { Keys.LeftShift }, alt: true, native: true);
+		AddD("D favourite with cursor 6 (declined: favourite)", 0, 18, () => It(ItemID.DirtBlock, 4, true), cursor: 6, alt: false, native: false);
+		AddD("D air slot with cursor 6 (declined: air)", 0, 19, () => new Item(), cursor: 6, alt: false, native: false);
+		AddD("D chest open, cursor 6 (declined: menu)", 0, 20, () => It(ItemID.DirtBlock, 4), cursor: 6, alt: false, chest: true, native: false);
+		AddD("D tile entity anchor, shift held, cursor 6 (declined: tile)", 0, 21, () => It(ItemID.DirtBlock, 4), cursor: 6, alt: false, held: new[] { Keys.LeftShift }, tile: true, native: false);
+		AddD("D pending, cursor 6 (nothing changes)", 0, 22, () => It(ItemID.DirtBlock, 4, false, 0, true), cursor: 6, alt: false, pending: true, native: true);
+		AddD("D button not released, cursor 6 (pick path, no trash)", 0, 23, () => It(ItemID.DirtBlock, 4), cursor: 6, alt: false, release: false, native: true);
+		AddD("D cursor 6 on the grid's last slot", 0, 57, () => It(ItemID.DirtBlock, 4), cursor: 6, alt: false, native: true);
+		// ---- 8d2b kind A: the favourite toggle (ItemSlot.OverrideLeftClick case 3, entry 899) ----
+		AddL("A favourite on, stack 4", 0, 34, () => It(ItemID.DirtBlock, 4), cursor: 3);
+		AddL("A favourite off, stack 4", 0, 35, () => It(ItemID.DirtBlock, 4, true), cursor: 3);
+		AddL("A favourite on, ammo context 2", 2, 54, () => It(ItemID.WoodenArrow, 40), cursor: 3);
+		AddL("A favourite on, carried item in mouse", 0, 36, () => It(ItemID.DirtBlock, 10), () => It(ItemID.StoneBlock, 3), cursor: 3);
+		AddL("A favourite on, shift held", 0, 37, () => It(ItemID.DirtBlock, 10), cursor: 3, held: new[] { Keys.LeftShift });
+		AddL("A favourite on, new and shiny cleared", 0, 47, () => It(ItemID.DirtBlock, 4, false, 0, true), cursor: 3);
+		AddL("A favourite on, pending (nothing changes)", 0, 48, () => It(ItemID.DirtBlock, 4), cursor: 3, pending: true);
+		AddL("A favourite, tile entity anchor, shift held (declined: tile)", 0, 49, () => It(ItemID.DirtBlock, 4), cursor: 3, held: new[] { Keys.LeftShift }, tile: true, native: false);
+		AddL("A favourite, context 6 (managed only)", 6, 0, () => It(ItemID.DirtBlock, 4), cursor: 3, managed: true);
 		return l;
 	}
 
 	private static byte[] Snapshot(Player p, ref int stackSplit)
 	{
-		int n = 59 + 1, size = sizeof(NativeItemRecord);
+		// 8d2b: the trash row (row 60, trashItem) is compared too.
+		int n = 59 + 2, size = sizeof(NativeItemRecord);
 		byte[] b = new byte[n * size];
 		fixed (byte* basePtr = b)
 		{
 			for (int i = 0; i < 59; i++) ItemRecordBridge.Pack(p.inventory[i], ref *(NativeItemRecord*)(basePtr + i * size));
 			ItemRecordBridge.Pack(Main.mouseItem, ref *(NativeItemRecord*)(basePtr + 59 * size));
+			ItemRecordBridge.Pack(p.trashItem, ref *(NativeItemRecord*)(basePtr + 60 * size));
 		}
 		stackSplit = Main.stackSplit;
 		return b;
+	}
+
+	private static string DumpRow(byte[] v, int at)
+	{
+		var sb = new System.Text.StringBuilder();
+		for (int i = 0; i < sizeof(NativeItemRecord) && at + i < v.Length; i++) sb.Append(v[at + i].ToString("x2"));
+		return sb.ToString();
 	}
 
 	private static void Build(Player p, State s, int seq)
@@ -173,6 +215,18 @@ internal static unsafe class SlotClickBattery
 		if (s.Cursor == 10) Main.instance.shop[Main.npcShop] = Chest.CreateShop();
 		// Both arms draw the same random future (bag loot, the managed body's rolls): the same seed for each state, in each arm.
 		Main.rand = new UnifiedRandom(7001 + seq);
+		// 8d2b: the trash row, the forced shift (ItemSlot.ShiftForcedOn, the gamepad hint's), an open chest.
+		p.trashItem = s.Trash();
+		ItemSlot.ShiftForcedOn = s.Forced;
+		ItemSlot.Options.DisableLeftShiftTrashCan = !s.Alt; // the shift-trash option is off by default on the mouse (vanilla); the choice states turn it on
+		p.chest = s.Chest ? 0 : -1; // every state sets it (the chest state must not leak into the next one)
+		// The alternate click's choice: vanilla's GetAlternateClickAction for this state (what OverrideHover puts in cursorOverride).
+		if (s.Alt)
+		{
+			ItemSlot.AlternateClickAction? act = ItemSlot.GetAlternateClickAction(p.inventory, s.Context, s.Slot);
+			Main.cursorOverride = act.HasValue ? act.Value.cursorOverride : 0;
+		}
+		s.Resolved = Main.cursorOverride;
 	}
 
 	internal static void Run(Player p)
@@ -190,6 +244,8 @@ internal static unsafe class SlotClickBattery
 		PlayerInteractionAnchor savedAnchor = p.tileEntityAnchor;
 		Chest savedShop = Main.instance.shop[Main.npcShop];
 		UnifiedRandom savedRand = Main.rand;
+		Item savedTrash = p.trashItem;
+		int savedChest = p.chest;
 		int states = 0, native = 0, declined = 0, managedOnly = 0, mismatches = 0, failed = 0, effectMismatches = 0, effectsCompared = 0;
 		Main.myPlayer = p.whoAmI;
 		ItemSlot.OnItemTransferred += OnTransfer;
@@ -207,7 +263,9 @@ internal static unsafe class SlotClickBattery
 				int splitA = 0, splitB = 0;
 				byte[] a = Snapshot(p, ref splitA);
 				Build(p, s, states);
-				int entry = s.Left ? PlayerEntry.SlotLeft : PlayerEntry.SlotRight;
+				// 8d2b: a release with cursor 6 is the alternate click's trash (entry 898); every other left click is entry 897.
+				// A managed-only state (context not 0 or 2) is counted on 897: the eligibility check runs before the routing.
+				int entry = !s.Left ? PlayerEntry.SlotRight : s.Managed ? PlayerEntry.SlotLeft : (s.Release && Main.mouseLeftRelease && s.Resolved == 6) ? PlayerEntry.SlotAlt : (s.Release && Main.mouseLeftRelease && s.Resolved == 3) ? PlayerEntry.SlotToggle : PlayerEntry.SlotLeft;
 				long n0 = PlayerBridge.NativeCalls(entry), d0 = PlayerBridge.DeclinedCalls(entry), f0 = PlayerBridge.Failures(entry), m0 = PlayerBridge.ManagedCalls(entry);
 				_fx = new List<string>();
 				if (s.Left) ItemSlot.LeftClick(p.inventory, s.Context, s.Slot); else ItemSlot.RightClick(p.inventory, s.Context, s.Slot);
@@ -224,12 +282,12 @@ internal static unsafe class SlotClickBattery
 				else
 				{
 					int size = sizeof(NativeItemRecord);
-					for (int k = 0; k < a.Length && where == null; k++) if (a[k] != b[k]) where = (k / size == 59 ? "carried item" : "row " + (k / size)) + " byte " + (k % size);
+					for (int k = 0; k < a.Length && where == null; k++) if (a[k] != b[k]) where = (k / size == 59 ? "carried item" : k / size == 60 ? "trash row" : "row " + (k / size)) + " byte " + (k % size) + " managed " + a[k] + " native " + b[k] + " (row record: " + DumpRow(a, k / size * size) + " | " + DumpRow(b, k / size * size) + ")";
 				}
 				if (df != 0) where = (where ?? "") + " (native failed)";
 				if (!s.Managed && s.ExpectNative && dn != 1) where = (where ?? "") + " (expected native, native " + dn + " declined " + dd + ")";
 				if (!s.Managed && !s.ExpectNative && dd != 1) where = (where ?? "") + " (expected decline, native " + dn + " declined " + dd + ")";
-				if (where != null) { mismatches++; Console.WriteLine("[SLOT-BATTERY] MISMATCH " + s.Name + ": " + where); }
+				if (where != null) { mismatches++; Console.WriteLine("[SLOT-BATTERY] MISMATCH " + s.Name + ": " + where + " | cursor " + s.Resolved + " entry " + entry + " managed fx [" + string.Join("; ", fxA) + "] native fx [" + string.Join("; ", fxB) + "]"); }
 				// The effects, in order, of both arms (the same states, the same events). Compared for every state.
 				effectsCompared += fxA.Count;
 				bool fxSame = fxA.Count == fxB.Count;
@@ -247,6 +305,10 @@ internal static unsafe class SlotClickBattery
 			AchievementsHelper.OnItemPickup -= OnPickup;
 			TileEntity.ByID.Remove(TileEntityId);
 			FakeCursorItem.Reset();
+			ItemSlot.ShiftForcedOn = false;
+			ItemSlot.Options.DisableLeftShiftTrashCan = true;
+			p.trashItem = savedTrash;
+			p.chest = savedChest;
 			p.tileEntityAnchor = savedAnchor;
 			Main.rand = savedRand;
 			Main.instance.shop[Main.npcShop] = savedShop;

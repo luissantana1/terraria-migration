@@ -803,6 +803,10 @@ pub const PLAYER_ENTRY_MOUNT_START_ABILITY_CHARGE: i32 = 892; // Mount.StartAbil
 pub const PLAYER_ENTRY_SLOT_RIGHT: i32 = 896; // ItemSlot.RightClick(Item[] inv, int context, int slot): plain pickup, contexts 0 and 2
 // Plan 70 8d2a-4b: ItemSlot.LeftClick(Item[] inv, int context, int slot): the plain pick, place, swap and merge, contexts 0 and 2.
 pub const PLAYER_ENTRY_SLOT_LEFT: i32 = 897;
+// Plan 70 8d2b: ItemSlot.OverrideLeftClick's trash case (cursor override 6, `ItemSlot.Trash`), contexts 0 and 2 (kind D `SLOT_ALT`).
+pub const PLAYER_ENTRY_SLOT_ALT: i32 = 898;
+// Plan 70 8d2b (kind A): ItemSlot.OverrideLeftClick's favourite case (cursor override 3, `ToggleFavorited`), contexts 0 and 2.
+pub const PLAYER_ENTRY_SLOT_TOGGLE: i32 = 899;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1458,6 +1462,10 @@ pub const SLOT_FX_ANNOUNCE: i32 = 0;
 pub const SLOT_FX_COIN_STATE: i32 = 1;
 /// `ItemSlot.NotifyItemPickup`-side call: `AchievementsHelper.NotifyItemPickup(player, item)`: i2 type, i3 stack.
 pub const SLOT_FX_NOTIFY: i32 = 2;
+/// `SoundEngine.PlaySound(SoundID.TrashItem)` (plan 70 8d2b, kind D): no operands.
+pub const SLOT_FX_SOUND_TRASH: i32 = 3;
+/// `item.TurnToAir()` on `Main.LocalPlayer.inventory[slot]` (the managed call: `SetDefaults(0)` keeps the fields it does not reset): i2 slot.
+pub const SLOT_FX_TURN_TO_AIR: i32 = 4;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -1663,6 +1671,13 @@ pub const PLAYER_LOCAL_CMD_SLOT_RIGHT: u16 = 4;
 /// Kind B `SLOT_LEFT` (plan 70 8d2a-4b, decision 33): `ItemSlot.LeftClick` on the owner's inventory, run as entry
 /// [`PLAYER_ENTRY_SLOT_LEFT`]. `ints`: context, slot, the `u56_slot::SLOT_L_FLAG_*` bits (the shift and control bits are decision 36's).
 pub const PLAYER_LOCAL_CMD_SLOT_LEFT: u16 = 3;
+/// Kind D `SLOT_ALT` (plan 70 8d2b, decision 33): the alternate click's trash action (`ItemSlot.OverrideLeftClick` case 6) on
+/// the owner's inventory, run as entry [`PLAYER_ENTRY_SLOT_ALT`]. `ints`: context, slot, and the packed word of
+/// [`u56_slot::pack_alt_word`] (the cursor override that the client's choice made, and the `SLOT_ALT_FLAG_*` bits).
+pub const PLAYER_LOCAL_CMD_SLOT_ALT: u16 = 5;
+/// Kind A `SLOT_TOGGLE` (plan 70 8d2b, decision 33): the favourite toggle of `ItemSlot.OverrideLeftClick` (cursor 3) on the owner's
+/// inventory, run as entry [`PLAYER_ENTRY_SLOT_TOGGLE`]. `ints`: context, slot, the `u56_slot::SLOT_T_FLAG_*` bits.
+pub const PLAYER_LOCAL_CMD_SLOT_TOGGLE: u16 = 2;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2021,8 +2036,8 @@ pub const fn is_kill_me_item_entry(entry: i32) -> bool {
 /// for ABI 32 entries and the hot item-free ABI 34 entries, rows 0..=60 for ABI 33 entries, all 101 for the other ABI 34
 /// entries.
 pub const fn player_item_rows(entry: i32) -> usize {
-    if entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT {
-        // Unit 56: the inventory rows and the loose row 59 (`Main.mouseItem`).
+    if entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE {
+        // Unit 56: the inventory rows, the loose row 59 (`Main.mouseItem`) and, for 898, the loose row 60 (`trashItem`).
         PLAYER_ITEM_ROWS_ABI33
     } else if entry < PLAYER_ENTRY_FIRST_ITEM || (entry >= PLAYER_ENTRY_FIRST_ABI35 && !is_kill_me_item_entry(entry)) {
         0

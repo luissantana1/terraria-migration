@@ -10,10 +10,16 @@ namespace Terraria.PortDiag;
 internal static class SlotCall
 {
 	internal const int Fx = 866;
-	internal const int Announce = 0, CoinState = 1, Notify = 2;
+	internal const int Announce = 0, CoinState = 1, Notify = 2, SoundTrash = 3, TurnToAir = 4;
 	internal const int FlagMouseRight = 1, FlagMouseRightRelease = 2, FlagGamepadUI = 4, FlagPending = 8, FlagCanItemSwapAt = 16, FlagOpenableBag = 32, FlagHasItemSwap = 64, FlagCanBeEquipped = 128;
 	// kind B (ItemSlot.LeftClick): the u56_slot.rs SLOT_L_FLAG_* bits.
 	internal const int LeftMouseLeft = 1, LeftMouseLeftRelease = 2, LeftPending = 4, LeftFitsAmmo = 8, LeftOverrideCursor = 16, LeftShiftTileEntity = 32, LeftShiftHeld = 64, LeftControlHeld = 128;
+	// kind D (entry 898, plan 70 8d2b): the u56_slot.rs SLOT_ALT_FLAG_* bits.
+	internal const int AltMouseLeft = 1, AltMouseLeftRelease = 2, AltPending = 4, AltMenu = 8, AltShiftTileEntity = 16, AltJourney = 32;
+	internal const int TrashCursor = 6;
+	// kind A (entry 899, plan 70 8d2b): the u56_slot.rs SLOT_T_FLAG_* bits.
+	internal const int ToggleMouseLeft = 1, ToggleMouseLeftRelease = 2, TogglePending = 4, ToggleCanFavorite = 8, ToggleShiftTileEntity = 16;
+	internal const int FavoriteCursor = 3;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -46,6 +52,14 @@ internal static unsafe partial class PlayerBridge
 				AchievementsHelper.NotifyItemPickup(p, probe);
 				return true;
 			}
+			case SlotCall.SoundTrash:
+				Terraria.Audio.SoundEngine.PlaySound(Terraria.ID.SoundID.TrashItem);
+				return true;
+			case SlotCall.TurnToAir:
+				// ItemSlot.OverrideLeftClick's `item.TurnToAir()` on the inventory object (the managed call, so SetDefaults(0) keeps its fields).
+				if (c.Ints[2] < 0 || c.Ints[2] >= p.inventory.Length) return false;
+				p.inventory[c.Ints[2]].TurnToAir();
+				return true;
 			default: return false;
 		}
 	}
@@ -95,6 +109,10 @@ internal static unsafe partial class PlayerBridge
 		bool eligible = p != null && p.inventory != null && ReferenceEquals(inv, p.inventory) && (context == 0 || context == 2) && slot >= 0 && slot < 58 && Main.mouseItem != null;
 		if (!eligible) { if (entry >= 0 && entry < PlayerEntry.Slots) _managed[entry]++; managed(inv, context, slot); return; }
 		if (!Wants(p, entry)) { managed(inv, context, slot); return; }
+		// Plan 70 8d2b: a release with cursor 6 is OverrideLeftClick's trash case, the entry 898 (kind D), not a pick.
+		if (Main.mouseLeft && Main.mouseLeftRelease && Main.cursorOverride == SlotCall.TrashCursor) { RunSlotAltTrash(p, inv, context, slot, managed); return; }
+		// Plan 70 8d2b: a release with cursor 3 is OverrideLeftClick's favourite case (kind A, entry 899).
+		if (Main.mouseLeft && Main.mouseLeftRelease && Main.cursorOverride == SlotCall.FavoriteCursor) { RunSlotToggle(p, inv, context, slot, managed); return; }
 		int flags = 0;
 		if (Main.mouseLeft) flags |= SlotCall.LeftMouseLeft;
 		if (Main.mouseLeftRelease) flags |= SlotCall.LeftMouseLeftRelease;
@@ -112,4 +130,53 @@ internal static unsafe partial class PlayerBridge
 		if (RunEntry(p, entry, ref a)) return;
 		managed(inv, context, slot);
 	}
+
+	/// ItemSlot.OverrideLeftClick's trash case (cursor 6, plan 70 8d2b, kind D): native entry 898 for the local player's own inventory,
+	/// contexts 0 and 2. The client's choice (`ShiftInUse`, the menus, the journey mode) is passed as flags; a decline runs the managed body.
+	private static void RunSlotAltTrash(Player p, Item[] inv, int context, int slot, Action<Item[], int, int> managed)
+	{
+		if (!Wants(p, PlayerEntry.SlotAlt)) { managed(inv, context, slot); return; }
+		int flags = 0;
+		if (Main.mouseLeft) flags |= SlotCall.AltMouseLeft;
+		if (Main.mouseLeftRelease) flags |= SlotCall.AltMouseLeftRelease;
+		if (Main.LocalPlayerHasPendingInventoryActions()) flags |= SlotCall.AltPending;
+		if (p.chest != -1 || Main.npcShop > 0 || Main.CreativeMenu.IsShowingResearchMenu() || Main.InReforgeMenu || Main.InGuideCraftMenu) flags |= SlotCall.AltMenu;
+		// ShiftInUse includes ItemSlot.ShiftForcedOn (the gamepad hint's forced shift): the forced value is folded into this bit.
+		if (p.tileEntityAnchor.IsInValidUseTileEntity() && ItemSlot.ShiftInUse) flags |= SlotCall.AltShiftTileEntity;
+		if (Main.IsJourneyMode) flags |= SlotCall.AltJourney;
+		PlayerArgs a = default;
+		a.I(context); a.I(slot); a.I(Main.cursorOverride); a.I(flags);
+		a.Loose0 = Main.mouseItem;
+		a.Loose1 = p.trashItem;
+		a.MaxRowPlus1 = ItemRowLoose0 + 2;
+		if (RunEntry(p, PlayerEntry.SlotAlt, ref a)) return;
+		managed(inv, context, slot);
+	}
+
+	private static bool[] _canFavoriteAt;
+	private static bool CanFavoriteAt(int context)
+	{
+		_canFavoriteAt ??= (bool[])typeof(ItemSlot).GetField("canFavoriteAt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null);
+		return _canFavoriteAt[context];
+	}
+
+	/// ItemSlot.OverrideLeftClick's favourite case (cursor 3, plan 70 8d2b, kind A): native entry 899 for the local player's own inventory,
+	/// contexts 0 and 2. Declines (the managed body) when `canFavoriteAt` is false or the tile-entity shift path is taken.
+	private static void RunSlotToggle(Player p, Item[] inv, int context, int slot, Action<Item[], int, int> managed)
+	{
+		if (!Wants(p, PlayerEntry.SlotToggle)) { managed(inv, context, slot); return; }
+		int flags = 0;
+		if (Main.mouseLeft) flags |= SlotCall.ToggleMouseLeft;
+		if (Main.mouseLeftRelease) flags |= SlotCall.ToggleMouseLeftRelease;
+		if (Main.LocalPlayerHasPendingInventoryActions()) flags |= SlotCall.TogglePending;
+		if (CanFavoriteAt(context)) flags |= SlotCall.ToggleCanFavorite;
+		if (p.tileEntityAnchor.IsInValidUseTileEntity() && ItemSlot.ShiftInUse) flags |= SlotCall.ToggleShiftTileEntity;
+		PlayerArgs a = default;
+		a.I(context); a.I(slot); a.I(flags);
+		a.Loose0 = Main.mouseItem;
+		a.MaxRowPlus1 = ItemRowLoose0 + 1;
+		if (RunEntry(p, PlayerEntry.SlotToggle, ref a)) return;
+		managed(inv, context, slot);
+	}
 }
+
