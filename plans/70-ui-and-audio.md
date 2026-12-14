@@ -4572,3 +4572,80 @@ Handoff: 8d2e part A NOT started (no bump, no code). The first stop is Q1 to Q3.
 - **44 (8d2e go, user answers 2026-12-14):** (1) "Native chests now": the 8d2e plan's parts A to F are approved as written (plus E2, see below), in the order A, B, C, D, E, E2, F, one stop per part. (2) Q1 to Q10 as recommended: Q1 design D1 (the native store is the owner; the managed `Chest` is a compatibility handle with flush before native reads); Q2 the host feeds the store from the managed `WorldFile` load, and a Rust `.wld` chest parser is only a test oracle (optional, part A); Q3 the server's store is authoritative for world chests, the client's store is the replica, banks are client-local, messages 31-34, 69, 85, 155 stay host-side until step 13; Q4 banks in their own part B, before clicks (D needs B); Q5 native click kinds are battery-validated only until a live client sender exists; Q6 sort runs as the host CALL of `ItemSorting.SortChest` through the handle until E2, then native; Q7 `inventoryChestStack` is a packed copy (8 bytes, owner), written by the managed writers; Q8 the chest-slot equip swap calls the 8d2c host body (op 6); Q9 placement and destruction stay managed, with hooks; Q10 the census runs in the gate scripts until step 13. (3) E2 INCLUDED: the native `ItemSorting` port is part E2. (4) Order: the store (A) and the banks (B) are done BEFORE snapshot v49 (C).
 - **Size note (recorded, not decided):** the plan's part sizes (section (f)) sum to 4,290 Rust and 2,570 C# lines with E2 (6,860 in all); 2,990 Rust and 2,270 C# (5,260) without E2. The figure of about 5,260 in the brief is the total without E2.
 - **Not decided by 44:** snapshot v49 (part C) needs its own run and its field list is approved (decision 40); a change to the list asks again. Snapshot bumps still need the user's OK each time (`CLAUDE.md`, memory rule "Snapshot bumps: ask each time"), unless the decision names the bump.
+
+## 8d2e part A status (2026-12-14): the native chest store, the managed handle (rewriter mode `chest-handle`) and the census DONE; the save round trip and the `LoadWorld` flush NOT done (PARTLY); no bump, no click code, no banks
+
+Start: HEAD `d468444` (decision 44 recorded). Snapshot v48 unchanged. Headless only: no window, no play test, no `run-playtest.sh`. No hand edit of `host/` or `server/`: the trees were changed only by the rewriter (see the handle below).
+
+### Part table
+
+| part | status | what |
+|---|---|---|
+| A1. the store (`chest_store.rs`, `trs_chest_*` exports) | DONE | 8000 world chests, `ChestRec` (index, x, y, flags, name 20 u16, rows `ItemRecord` 262 B + presence byte, epoch, 256-bit dirty mask), coordinate map with vanilla's `_chestsByCoords` keys and remove rule. 7 unit tests. |
+| A2. the managed handle (rewriter mode `chest-handle`) | DONE (applied through the rewriter to `server/` and `host/`) | `Chest.item` is a property over the stable array `itemArr` (getter: apply pending native rows, borrow the chest; setter: full sync); `Chest.name` a property over `_name` (borrows); hooks at the end of `Assign`, `RemoveChest`, `Clear`, `Resize`; `ref item` in `Resize` becomes `ref itemArr`; `Testing/Cloning/ChestCloneHelper.cs` restore gets `ref current.itemArr` plus `ChestBridge.Replaced(current)`. |
+| A3. the bridge (`csharp/common/PortDiag/ChestBridge.cs`) | DONE | Only registered world chests (`Main.chest[index] == c`, not a bank) are mirrored. Borrowed chests are flushed at each tick end (`SimHost.EndTick`, before the sim guard) and before any native write (`ChestBridge.NativeSet`). Pending native rows are applied before a flush packs a chest. `CHEST_STORE=0` turns the store off. |
+| A4. the census (`CHEST_CENSUS=1`, `ChestCensus`) and the fixture (`CHEST_CENSUS_FIXTURE=1`) | DONE | Every tick: every world chest of `Main.chest` against the store (presence, index, x, y, maxItems, name, coordinate key, each row presence and every `ItemRecord` field). Fixture: every 100 ticks, up to 20 chests: managed swap, in-place field write, rename, and a native write. Negative switches `CHEST_TEST_NOFLUSH=1` and `CHEST_TEST_NOAPPLY=1`. |
+| A5. the save round trip (`WorldFile.SaveChests` bytes, handle on and off) | NOT DONE | Named gap (plan part A's gate list). Needs a save-to-file run with `CHEST_STORE=0` against the default; not run here. |
+| A6. `FlushAll` after `WorldFile.LoadWorld` | NOT DONE | The load fills the store through the hooks and the borrowed list; the first tick-end flush brings the store current (the census shows 1080 rows changed by the load fills, then 0). Named gap, not a decision. |
+| A7. the Rust `.wld` chest parser (oracle, optional) | NOT DONE (optional, Q2) | |
+| A8. gates | DONE (verbatim below) | |
+
+### What the census compares and what it counts (exact)
+
+- A world chest with `Main.chest[i] != null` and no store entry is a mismatch, and so is the reverse, and so is an entry-count difference.
+- Per chest: `index`, `x`, `y`, `maxItems` against the store's row count, the name (length and each unit; a name longer than 20 units is a mismatch), the coordinate key (`trs_chest_find(x, y) == i`), and every row: the presence byte and every `ItemRecord` field (`ItemRecordBridge.FirstDifference`, byte-exact over the record).
+- Counts printed: chests compared, rows compared, non-empty items compared, mismatches, plus the flush counters (rows changed by managed writes, syncs, native writes, native rows applied, errors).
+
+### The handle's fixed point (proof)
+
+- `tools/rewriter` mode `chest-handle` (`RewriteChestHandle`, ensure style: each part checked on its own). Dry run and apply were run with `reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode chest-handle [--apply]` and the same for `build-host/refs.rsp`. The build scripts do NOT run the rewriter (they only compile); the rewriter was run by hand, as in 8d2d2.
+- First apply (7 edits) dropped the property text (`ParseMemberDeclaration` parses one member). The server build failed with 790 errors. Repair: the mode now completes a partly applied tree (the backing field present, the property missing), and the `ChestCloneHelper` edit was added. Result on both trees: `chest-handle applied: 3 edit(s) in 2 file(s)`, then a rerun `chest-handle already applied: 0 edit(s)`.
+- An attempt to undo the broken state by a direct edit of `host/` and `server/` was denied by the permission check (the rule is never to hand-edit those trees). It was not retried; the repair above was done through the rewriter.
+- The earlier edits of other modes in `server/Terraria/Chest.cs` (ShopBridge, TileGridBridge) are untouched (diff against pristine shows them as before).
+
+### Readers and writers covered
+
+- Every managed access to `item` and `name` goes through the property (the compile is the coverage: `server/` and `host/` build with 0 errors). The registry writers (`Main.chest[...] =`) are only in `Chest.cs` (grep over pristine: `Assign` 108, `RemoveChest` 133). `Resize` callers: `MessageBuffer` 4461 and `WorldFile` 2770. `Clear`/`Assign` callers: `TileSnapshot` 465-468. `RemoveChest` callers: `WorldFile` 1662, 2821, 2831.
+- `ref chest.item[i]` (Wiring 2769, 2776) passes an element, which works through the property.
+- Not checked one by one: the 112 + 78 + 154 sites of the plan's (b) table. The census would show a missed write as a mismatch, and the fixture writes go through the same path.
+
+### Census lines (exact, from the gate runs below)
+
+- 600-tick, census on, fixture off (`reports/tmp-8d2e-a/gates/sweep.txt`): `[CHEST] census: ticks 718, chests compared 125650 (max per tick 175), rows compared 5026000, non-empty items compared 775440, mismatches 0`; `[CHEST] flush: rows changed 1080, syncs 350, native writes 0, native rows applied 0`.
+- 7,000-tick player census with `CHEST_CENSUS=1` (`census.run.log`): `[CHEST] census: ticks 7118, chests compared 1245650 (max per tick 175), rows compared 49826000, non-empty items compared 7687440, mismatches 0`.
+- 600-tick fixture census (`census-fixture.run.log`): `[CHEST] census: ticks 718, chests compared 125650 (max per tick 175), rows compared 5026000, non-empty items compared 777555, mismatches 0`; `[CHEST] flush: rows changed 1499, syncs 350, native writes 160, native rows applied 160, errors flush 0 native 0`; `[CHEST] fixture: managed swaps 136, in-place field writes 147, renames 160, native writes 160`.
+- Negative tests (expect mismatches; 300 ticks, fixture on):
+  - `CHEST_TEST_NOAPPLY=1`: `mismatches 100 first="chest 0: row 2 stack (byte 0)"`, `native writes 100, native rows applied 0`. The census catches a native write the managed side never applied.
+  - `CHEST_TEST_NOFLUSH=1`: `mismatches 452652 first="chest 2: row 0 width (byte 0)"`.
+- Design bug found and fixed by the negative test (recorded so it is not repeated): the flush packed stale managed rows over pending native writes, so the census agreed with the lost write. Fixed by (1) the managed flush applies pending native rows before it packs, (2) `ChestBridge.NativeSet` flushes managed changes before a native write, (3) the Rust `put` never replaces a row whose dirty bit is set (unit test `a_managed_flush_does_not_overwrite_a_pending_native_row`).
+- Sizes: store 652 lines (`chest_store.rs`, tests included), bridge and census 414 lines (`ChestBridge.cs`), rewriter mode about 130 lines (`Rewriter.cs`), hooks 6 lines.
+
+### Gates (final tree: HEAD `d468444` plus the part A commits; logs in `reports/tmp-8d2e-a/gates/`, chain `reports/tmp-8d2e-a/gates.sh`, status `gates/gates.status`)
+
+- cargo tests (`TRS_REQUIRE_GPU=1 ... cargo test --release -q --no-fail-fast --workspace`): exit 0; 50 result lines; `passed 2208 failed 0` (was 2201 in 8d2d2; the 7 new chest tests).
+- `cargo build --release -p terraria_rs`: exit 0.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`. `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- Sweep: `[SIM] layout ok: input=42/42 ... item=268/268 items=191/191 version=48`; `[SIM] snapshot sweep: ticks 718, rows 13348, ... player rows 599, ... mismatches 0`.
+- Player census: `[PLAYER] update: native=713405 managed=15 failures=0 ready=1`; `[SLOT-BATTERY-HIDE] states 23, native 19, declined 4, failed 0, mismatches 0`; `[SLOT-BATTERY] states 106, native 95, declined 8, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 78`; `[CAN-HIT] CanHit calls=697 mismatches=0`, `CanHitLine calls=156386 mismatches=0`, `CanHitWithCheck calls=4 mismatches=0`. `managed=15` is the known value since 8d2d (56-slot unit), not from this change. `[ITEM-CENSUS] entries native/managed/failures: 0/2847483/0 (owner managed 283, owner native 0), declined: 0`. `[PLAYER-CENSUS] declined: 896-SlotRight:1 897-SlotLeft:2 898-SlotAlt:4 899-SlotToggle:1 901-SlotHide:4`.
+- NPC: `types 697; PASS 693; ... NO_PORT_PATH 4; THROWS 0; DRAW 0; UNSTABLE 0`.
+- Projectile: `types 1136; PASS 1114; DRAW 3; NO_PORT_PATH 19; THROWS 2; UNSTABLE 0`.
+- Player drawset: `states=1388 pass=1388 fail=0` (7e8s4a); `states=1652 pass=1652 fail=0` (7g3j5a).
+- BG: `draw PASS 360 / 360 in scope`; `surface draw PASS 600 / 600 in scope; skipped 0 states: {}`.
+- Flag-off world snapshot: `cmp` equal to `reports/tmp-7c/ws/base.png` (exit 0, no output).
+- Layer tests: `hotbar_layer`: `1 passed; 0 failed`; `slots_hotbar1`: `3 passed; 0 failed`.
+- UI (offscreen draw probe, `threw=0`, `layers=43 drawn=43 threw=0` on all six): hud, chat, npcchat equal to `-r2`, `-r3` and the 8d2d runs; inventory, chest, crafting equal to `-r3` and the 8d2d runs; NOT equal to `-r2` (as 8d2d2 reported: r2 predates the inventory layer's wiring).
+
+### Named gaps (not done in part A, and why)
+
+1. A5 (save round trip) and A6 (`FlushAll` after `LoadWorld`): see the table.
+2. The census and the store run in every run with the store on (the default), but the default run without `CHEST_CENSUS` was not separately gate-run here (the chain sets `CHEST_CENSUS=1`); the store's behaviour is the same, only the census reading differs.
+3. Native chest writes exist only in the census fixture and the tests. No native reader and no native writer of a chest exists yet (parts B-F).
+4. Banks, the open-container snapshot and the chest clicks are not in part A.
+
+### Commits (local, not pushed)
+
+- Store (`chest_store.rs`, `lib.rs`) and the handle, bridge, census (`Rewriter.cs`, `ChestBridge.cs`, `SimHost.cs`, `Oracle.cs`): see the commit list in the final report.
+
+### Handoff (to part B; part B NOT started)
+
+- Part B (banks, `Player.bank` to `bank4`, owner reference and occupant id in `Player`, the 7 slot-assign sites) needs the user's go: decision 44 orders A, then B, then C; B is the next stop.
