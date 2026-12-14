@@ -1,15 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Microsoft.Xna.Framework.Input;
 using Terraria.ID;
 using Terraria.UI;
 
 namespace Terraria.PortDiag;
 
-// Plan 70 8d2a-4a: the right-click battery. Each state is built twice on the census player (acting as the local player):
-// vanilla's managed ItemSlot.RightClickCSharp, then the wrapper (native entry 896 when it admits the state). Every inventory
-// row, the carried item and Main.stackSplit are compared after the click (packed item records, byte for byte).
-// Prints `[SLOT-BATTERY] states N, native N, declined N, mismatches N` and one line per mismatch.
+// Plan 70 8d2a-4a/4b: the click battery. Each state is built twice on the census player (acting as the local player):
+// vanilla's managed ItemSlot.RightClickCSharp or LeftClickCSharp, then the wrapper (native entry 896 or 897 when it admits
+// the state). Every inventory row, the carried item and Main.stackSplit are compared after the click (packed item records,
+// byte for byte). Prints `[SLOT-BATTERY] states N, native N, declined N, failed N, mismatches N` and one line per mismatch.
 internal static unsafe class SlotClickBattery
 {
 	private sealed class State
@@ -18,6 +19,8 @@ internal static unsafe class SlotClickBattery
 		internal Action<Item[], int> Setup; // (inventory, slot) -> fills the slot and others
 		internal Func<Item> Mouse = () => new Item();
 		internal int Split, Fast, Anim; internal bool Right = true, Release = true;
+		// Plan 70 8d2a-4b: a left click (ItemSlot.LeftClick, entry 897), the cursor override, the item time and the keys held.
+		internal bool Left; internal int Cursor, Time; internal Keys[] Held;
 	}
 
 	private static Item It(int type, int stack, bool fav = false, byte prefix = 0, bool shiny = false)
@@ -69,6 +72,38 @@ internal static unsafe class SlotClickBattery
 		Add("item swap item (managed)", 0, 36, () => It(5325, 1), native: false);
 		Add("dye (managed)", 0, 37, () => It(ItemID.RedDye, 1), native: false);
 		Add("ammo context 2, equippable helmet", 2, 57, () => It(ItemID.IronHelmet, 1));
+		// ---- 8d2a-4b: ItemSlot.LeftClick (release states unless named) ----
+		void AddL(string n, int ctx, int slot, Func<Item> inv, Func<Item> mouse = null, int anim = 0, bool release = true, bool native = true, int cursor = 0, Keys[] held = null, int time = 0)
+			=> l.Add(new State { Name = n, Left = true, Context = ctx, Slot = slot, Setup = (a, s) => { a[s] = inv(); a[(s + 7) % 50] = It(ItemID.Wood, 33); }, Mouse = mouse ?? (() => new Item()), Anim = anim, Time = time, Release = release, ExpectNative = native, Cursor = cursor, Held = held });
+		AddL("L empty mouse, stack 10", 0, 10, () => It(ItemID.DirtBlock, 10));
+		AddL("L empty mouse, stack 1", 0, 11, () => It(ItemID.DirtBlock, 1));
+		AddL("L empty mouse, favourite stack 1", 0, 12, () => It(ItemID.DirtBlock, 1, true));
+		AddL("L empty mouse, favourite stack 5", 0, 13, () => It(ItemID.DirtBlock, 5, true));
+		AddL("L same type merge", 0, 14, () => It(ItemID.DirtBlock, 10), () => It(ItemID.DirtBlock, 3));
+		AddL("L same type, slot at max stack", 0, 15, () => It(ItemID.DirtBlock, 999), () => It(ItemID.DirtBlock, 20));
+		AddL("L same type, overflow at max stack", 0, 16, () => It(ItemID.DirtBlock, 990), () => It(ItemID.DirtBlock, 20));
+		AddL("L same type, mouse at max stack", 0, 17, () => It(ItemID.DirtBlock, 10), () => It(ItemID.DirtBlock, 999));
+		AddL("L different type, swap", 0, 18, () => It(ItemID.DirtBlock, 10), () => It(ItemID.StoneBlock, 3));
+		AddL("L same type, different prefix, swap", 0, 19, () => It(ItemID.Shuriken, 10, false, 0), () => It(ItemID.Shuriken, 3, false, 1));
+		AddL("L favourites on both sides, merge", 0, 20, () => It(ItemID.DirtBlock, 10, true), () => It(ItemID.DirtBlock, 3, true));
+		AddL("L favourite in slot, carried plain, swap", 0, 21, () => It(ItemID.DirtBlock, 10, true), () => It(ItemID.StoneBlock, 3));
+		AddL("L coins into empty mouse", 0, 27, () => It(ItemID.GoldCoin, 7));
+		AddL("L air slot, empty mouse", 0, 23, () => new Item());
+		AddL("L air slot, item in mouse", 0, 24, () => new Item(), () => It(ItemID.DirtBlock, 5));
+		AddL("L single item (pickaxe)", 0, 25, () => It(ItemID.IronPickaxe, 1));
+		AddL("L new and shiny, release", 0, 28, () => It(ItemID.DirtBlock, 4, false, 0, true));
+		AddL("L last slot of the grid", 0, 57, () => It(ItemID.DirtBlock, 4), () => It(ItemID.DirtBlock, 2));
+		AddL("L button not released", 0, 30, () => It(ItemID.DirtBlock, 4, false, 0, true), release: false);
+		AddL("L animation running", 0, 29, () => It(ItemID.DirtBlock, 4, false, 0, true), anim: 5, time: 5);
+		AddL("L item time running", 0, 40, () => It(ItemID.DirtBlock, 4), time: 3);
+		AddL("L shift held, merge", 0, 41, () => It(ItemID.DirtBlock, 10), () => It(ItemID.DirtBlock, 3), held: new[] { Keys.LeftShift });
+		AddL("L control held, swap", 0, 42, () => It(ItemID.DirtBlock, 10), () => It(ItemID.StoneBlock, 3), held: new[] { Keys.LeftControl });
+		AddL("L shift and control held, empty mouse", 0, 43, () => It(ItemID.DirtBlock, 10), held: new[] { Keys.LeftShift, Keys.LeftControl });
+		AddL("L ammo context 2, arrows into empty mouse", 2, 54, () => It(ItemID.WoodenArrow, 40));
+		AddL("L ammo context 2, same arrows merge", 2, 56, () => It(ItemID.WoodenArrow, 5), () => It(ItemID.WoodenArrow, 5));
+		AddL("L ammo context 2, helmet in mouse (does not fit: no change)", 2, 55, () => It(ItemID.WoodenArrow, 5), () => It(ItemID.IronHelmet, 1));
+		AddL("L cursor override 3 (managed: favourite path)", 0, 33, () => It(ItemID.DirtBlock, 4), cursor: 3, native: false);
+		AddL("L cursor override set, button not released (native)", 0, 36, () => It(ItemID.DirtBlock, 4), release: false, cursor: 3);
 		return l;
 	}
 
@@ -94,18 +129,25 @@ internal static unsafe class SlotClickBattery
 		Main.mouseItem = s.Mouse();
 		Main.stackSplit = s.Split; Main.superFastStack = s.Fast; Main.stackDelay = 7;
 		Main.mouseRight = s.Right; Main.mouseRightRelease = s.Release;
+		Main.mouseLeft = s.Left; Main.mouseLeftRelease = s.Left && s.Release;
+		Main.cursorOverride = s.Cursor;
+		Main.keyState = s.Held == null ? default(KeyboardState) : new KeyboardState(s.Held);
 		p.itemAnimation = s.Anim;
+		p.itemTime = s.Time;
 	}
 
 	internal static void Run(Player p)
 	{
-		MethodInfo managed = typeof(ItemSlot).GetMethod("RightClickCSharp", BindingFlags.NonPublic | BindingFlags.Static);
+		MethodInfo managedRight = typeof(ItemSlot).GetMethod("RightClickCSharp", BindingFlags.NonPublic | BindingFlags.Static);
+		MethodInfo managedLeft = typeof(ItemSlot).GetMethod("LeftClickCSharp", BindingFlags.NonPublic | BindingFlags.Static);
 		Item[] savedArmor = (Item[])p.armor.Clone(), savedDye = (Item[])p.dye.Clone();
 		Item[] savedInv = new Item[59];
 		for (int i = 0; i < 59; i++) savedInv[i] = p.inventory[i];
 		Item savedMouse = Main.mouseItem;
 		int savedMy = Main.myPlayer, savedAnim = p.itemAnimation, savedSplit = Main.stackSplit, savedFast = Main.superFastStack, savedDelay = Main.stackDelay;
-		bool savedR = Main.mouseRight, savedRR = Main.mouseRightRelease;
+		bool savedR = Main.mouseRight, savedRR = Main.mouseRightRelease, savedL = Main.mouseLeft, savedLR = Main.mouseLeftRelease;
+		int savedCursor = Main.cursorOverride, savedTime = p.itemTime;
+		KeyboardState savedKeys = Main.keyState;
 		int states = 0, native = 0, declined = 0, mismatches = 0, failed = 0;
 		Main.myPlayer = p.whoAmI;
 		try
@@ -114,13 +156,14 @@ internal static unsafe class SlotClickBattery
 			{
 				states++;
 				Build(p, s);
-				managed.Invoke(null, new object[] { p.inventory, s.Context, s.Slot });
+				(s.Left ? managedLeft : managedRight).Invoke(null, new object[] { p.inventory, s.Context, s.Slot });
 				int splitA = 0, splitB = 0;
 				byte[] a = Snapshot(p, ref splitA);
 				Build(p, s);
-				long n0 = PlayerBridge.NativeCalls(PlayerEntry.SlotRight), d0 = PlayerBridge.DeclinedCalls(PlayerEntry.SlotRight), f0 = PlayerBridge.Failures(PlayerEntry.SlotRight);
-				ItemSlot.RightClick(p.inventory, s.Context, s.Slot);
-				long dn = PlayerBridge.NativeCalls(PlayerEntry.SlotRight) - n0, dd = PlayerBridge.DeclinedCalls(PlayerEntry.SlotRight) - d0, df = PlayerBridge.Failures(PlayerEntry.SlotRight) - f0;
+				int entry = s.Left ? PlayerEntry.SlotLeft : PlayerEntry.SlotRight;
+				long n0 = PlayerBridge.NativeCalls(entry), d0 = PlayerBridge.DeclinedCalls(entry), f0 = PlayerBridge.Failures(entry);
+				if (s.Left) ItemSlot.LeftClick(p.inventory, s.Context, s.Slot); else ItemSlot.RightClick(p.inventory, s.Context, s.Slot);
+				long dn = PlayerBridge.NativeCalls(entry) - n0, dd = PlayerBridge.DeclinedCalls(entry) - d0, df = PlayerBridge.Failures(entry) - f0;
 				byte[] b = Snapshot(p, ref splitB);
 				native += (int)dn; declined += (int)dd; failed += (int)df;
 				string where = null;
@@ -144,8 +187,9 @@ internal static unsafe class SlotClickBattery
 			for (int i = 0; i < 59; i++) p.inventory[i] = savedInv[i];
 			for (int i = 0; i < savedArmor.Length; i++) p.armor[i] = savedArmor[i];
 			for (int i = 0; i < savedDye.Length; i++) p.dye[i] = savedDye[i];
-			Main.mouseItem = savedMouse; Main.myPlayer = savedMy; p.itemAnimation = savedAnim;
+			Main.mouseItem = savedMouse; Main.myPlayer = savedMy; p.itemAnimation = savedAnim; p.itemTime = savedTime;
 			Main.stackSplit = savedSplit; Main.superFastStack = savedFast; Main.stackDelay = savedDelay; Main.mouseRight = savedR; Main.mouseRightRelease = savedRR;
+			Main.mouseLeft = savedL; Main.mouseLeftRelease = savedLR; Main.cursorOverride = savedCursor; Main.keyState = savedKeys;
 		}
 		Console.WriteLine("[SLOT-BATTERY] states " + states + ", native " + native + ", declined " + declined + ", failed " + failed + ", mismatches " + mismatches);
 	}

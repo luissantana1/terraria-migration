@@ -693,6 +693,28 @@ pub fn slot_right_record(context: i32, slot: i32, flags: i32, clocks: &StackSpli
     }
 }
 
+/// The kind B record (`SLOT_LEFT`, decision 33) for a left click on the owner's inventory slot (contexts 0 and 2), plan 70
+/// 8d2a-4b. `flags` are the `u56_slot::SLOT_L_FLAG_*` bits; the shift and control bits come from the owner's keys
+/// (`requests` bits 15 and 16, decision 36). No live driver yet (8d2a-4b): nothing sends it.
+pub fn slot_left_record(context: i32, slot: i32, flags: i32) -> terraria_rs::player::PlayerLocalCommand {
+    terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_LEFT, reserved: 0, ints: [context, slot, flags] }
+}
+
+#[cfg(test)]
+mod slot_left_tests {
+    use super::*;
+
+    #[test]
+    fn the_left_click_record_becomes_the_entry_args() {
+        use terraria_rs::player::u56_slot::*;
+        let flags = SLOT_L_FLAG_MOUSE_LEFT | SLOT_L_FLAG_MOUSE_LEFT_RELEASE | SLOT_L_FLAG_SHIFT_HELD;
+        let rec = slot_left_record(2, 54, flags);
+        assert_eq!({ rec.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_LEFT);
+        let a = left_entry_args(&rec);
+        assert_eq!({ a.ints }[..3], [2, 54, flags]);
+    }
+}
+
 #[cfg(test)]
 mod slot_right_tests {
     use super::*;

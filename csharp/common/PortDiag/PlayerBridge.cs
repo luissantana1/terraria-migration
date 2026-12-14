@@ -198,6 +198,7 @@ internal static class PlayerEntry
 	internal const int MountDismount = 880, MountSetMount = 881, MountTryDismount = 882, MountCheckBuff = 883, MountTryEarlyDismount = 884, MountUpdateFrame = 885, MountUpdateEffects = 886,
 		MountHover = 887, MountUpdateDrill = 888, MountUseDrill = 889, MountUseAbility = 890, MountAimAbility = 891, MountStartAbilityCharge = 892; // unit 55 mount (ABI 42)
 	internal const int SlotRight = 896; // unit 56 slot (plan 70 8d2a-4a): ItemSlot.RightClick
+	internal const int SlotLeft = 897; // unit 56 slot (plan 70 8d2a-4b): ItemSlot.LeftClick
 	internal const int FirstItemEntry = 208;
 	internal const int Slots = 912; // 57 units * 16 (units 43..54 are the item pump's: never routed here)
 }

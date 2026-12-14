@@ -2563,38 +2563,49 @@ internal static class Program
 		return 0;
 	}
 
-	// Plan 70 8d2a-4a (unit 56): ItemSlot.RightClick is a player-module entry for the local player's own inventory. The
-	// method keeps its signature and calls PlayerBridge.RunSlotRight(inv, context, slot, entry, RightClickCSharp); the pristine
-	// body moves, private, to RightClickCSharp. Fixed point on rerun.
+	// Plan 70 8d2a-4a/4b (unit 56): ItemSlot.RightClick (entry 896) and ItemSlot.LeftClick (entry 897) are player-module entries
+	// for the local player's own inventory. Each method keeps its signature and calls PlayerBridge.RunSlot*(inv, context, slot,
+	// entry, <Name>CSharp); the pristine body moves, private, to <Name>CSharp. Fixed point on rerun.
 	private static int RewriteItemSlotBoundaries(List<SyntaxTree> trees, bool apply)
 	{
 		const string tag = "item-slot-boundaries";
+		var hooks = new[] { (Method: "RightClick", Run: "RunSlotRight", Entry: "SlotRight"), (Method: "LeftClick", Run: "RunSlotLeft", Entry: "SlotLeft") };
 		var matches = trees.Where(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/UI/ItemSlot.cs")).ToList();
 		if (matches.Count != 1) { Console.Error.WriteLine(tag + ": expected exactly one Terraria/UI/ItemSlot.cs, found " + matches.Count + "; nothing written"); return 4; }
 		var tree = matches[0]; var root = tree.GetRoot();
 		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().SingleOrDefault(c => c.Identifier.ValueText == "ItemSlot" && c.Parent is not ClassDeclarationSyntax);
 		if (cls == null) { Console.Error.WriteLine(tag + ": class ItemSlot not found; nothing written"); return 4; }
 		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
-		var current = methods.Where(m => m.Identifier.ValueText == "RightClick" && m.ParameterList.Parameters.Count == 3).ToList();
-		var renamed = methods.Where(m => m.Identifier.ValueText == "RightClickCSharp" && m.ParameterList.Parameters.Count == 3).ToList();
-		if (current.Count != 1 || renamed.Count > 1 || current[0].Body == null || !current[0].Modifiers.Any(t => t.IsKind(SyntaxKind.StaticKeyword))) { Console.Error.WriteLine(tag + ": ItemSlot.RightClick is not a single bodied static method; nothing written"); return 4; }
-		var names = current[0].ParameterList.Parameters.Select(p => p.Identifier.ValueText).ToArray();
-		if (!names.SequenceEqual(new[] { "inv", "context", "slot" })) { Console.Error.WriteLine(tag + ": unexpected parameters; nothing written"); return 4; }
-		bool wrapped = current[0].Body.ToFullString().Contains("PlayerBridge.RunSlotRight", StringComparison.Ordinal);
-		if (wrapped != (renamed.Count == 1)) { Console.Error.WriteLine(tag + ": partial transformation; nothing written"); return 4; }
+		var newMembers = new List<MemberDeclarationSyntax>();
 		int edits = 0;
-		if (!wrapped)
+		foreach (var hook in hooks)
 		{
-			var statement = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.PlayerBridge.RunSlotRight(inv, context, slot, global::Terraria.PortDiag.PlayerEntry.SlotRight, RightClickCSharp);");
-			var wrapper = current[0].WithBody(SyntaxFactory.Block(statement).WithOpenBraceToken(current[0].Body.OpenBraceToken.WithTrailingTrivia())).WithExpressionBody(null).WithSemicolonToken(default).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"));
-			var body = MakePrivate(current[0].WithIdentifier(SyntaxFactory.Identifier(current[0].Identifier.LeadingTrivia, "RightClickCSharp", current[0].Identifier.TrailingTrivia)));
-			var rebuilt = new List<MemberDeclarationSyntax>();
-			foreach (var member in cls.Members) { if (member == current[0]) { rebuilt.Add(wrapper); rebuilt.Add(body); } else rebuilt.Add(member); }
-			root = root.ReplaceNode(cls, cls.WithMembers(SyntaxFactory.List(rebuilt)));
-			edits = 1;
+			var csName = hook.Method + "CSharp";
+			var current = methods.Where(m => m.Identifier.ValueText == hook.Method && m.ParameterList.Parameters.Count == 3).ToList();
+			var renamed = methods.Where(m => m.Identifier.ValueText == csName && m.ParameterList.Parameters.Count == 3).ToList();
+			if (current.Count != 1 || renamed.Count > 1 || current[0].Body == null || !current[0].Modifiers.Any(t => t.IsKind(SyntaxKind.StaticKeyword))) { Console.Error.WriteLine(tag + ": ItemSlot." + hook.Method + " is not a single bodied static method; nothing written"); return 4; }
+			var names = current[0].ParameterList.Parameters.Select(p => p.Identifier.ValueText).ToArray();
+			if (!names.SequenceEqual(new[] { "inv", "context", "slot" })) { Console.Error.WriteLine(tag + ": unexpected parameters of " + hook.Method + "; nothing written"); return 4; }
+			bool wrapped = current[0].Body.ToFullString().Contains("PlayerBridge." + hook.Run, StringComparison.Ordinal);
+			if (wrapped != (renamed.Count == 1)) { Console.Error.WriteLine(tag + ": partial transformation of " + hook.Method + "; nothing written"); return 4; }
 		}
-		if (apply && edits > 0) File.WriteAllText(tree.FilePath, root.ToFullString());
-		Console.WriteLine(tag + " " + (apply ? "applied" : "would apply") + ": " + edits + " edit(s) in " + edits + " file(s)");
+		foreach (var member in cls.Members)
+		{
+			var hook = member is MethodDeclarationSyntax md ? hooks.FirstOrDefault(h => h.Method == md.Identifier.ValueText && md.ParameterList.Parameters.Count == 3) : default;
+			if (hook.Method == null || ((MethodDeclarationSyntax)member).Body.ToFullString().Contains("PlayerBridge." + hook.Run, StringComparison.Ordinal)) { newMembers.Add(member); continue; }
+			var current = (MethodDeclarationSyntax)member;
+			var statement = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.PlayerBridge." + hook.Run + "(inv, context, slot, global::Terraria.PortDiag.PlayerEntry." + hook.Entry + ", " + hook.Method + "CSharp);");
+			var wrapper = current.WithBody(SyntaxFactory.Block(statement).WithOpenBraceToken(current.Body.OpenBraceToken.WithTrailingTrivia())).WithExpressionBody(null).WithSemicolonToken(default).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"));
+			var body = MakePrivate(current.WithIdentifier(SyntaxFactory.Identifier(current.Identifier.LeadingTrivia, hook.Method + "CSharp", current.Identifier.TrailingTrivia)));
+			newMembers.Add(wrapper); newMembers.Add(body);
+			edits++;
+		}
+		if (apply && edits > 0)
+		{
+			root = root.ReplaceNode(cls, cls.WithMembers(SyntaxFactory.List(newMembers)));
+			File.WriteAllText(tree.FilePath, root.ToFullString());
+		}
+		Console.WriteLine(tag + " " + (apply ? "applied" : "would apply") + ": " + edits + " edit(s) in " + (edits > 0 ? 1 : 0) + " file(s)");
 		return 0;
 	}
 

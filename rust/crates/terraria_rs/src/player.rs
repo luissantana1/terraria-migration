@@ -801,6 +801,8 @@ pub const PLAYER_ENTRY_MOUNT_AIM_ABILITY: i32 = 891; // Mount.AimAbility(Player,
 pub const PLAYER_ENTRY_MOUNT_START_ABILITY_CHARGE: i32 = 892; // Mount.StartAbilityCharge(Player)
 // Plan 70 8d2a-4a unit 56 (slot): `ItemSlot` static methods on the local player's own inventory (`inv == Main.LocalPlayer.inventory`).
 pub const PLAYER_ENTRY_SLOT_RIGHT: i32 = 896; // ItemSlot.RightClick(Item[] inv, int context, int slot): plain pickup, contexts 0 and 2
+// Plan 70 8d2a-4b: ItemSlot.LeftClick(Item[] inv, int context, int slot): the plain pick, place, swap and merge, contexts 0 and 2.
+pub const PLAYER_ENTRY_SLOT_LEFT: i32 = 897;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1454,6 +1456,8 @@ pub const PLAYER_CALL_SLOT_FX: i32 = 866;
 pub const SLOT_FX_ANNOUNCE: i32 = 0;
 /// `CoinSlot.ForceSlotState(slot, context, item)`: i2 slot, i3 context, i4 item type, i5 item stack.
 pub const SLOT_FX_COIN_STATE: i32 = 1;
+/// `ItemSlot.NotifyItemPickup`-side call: `AchievementsHelper.NotifyItemPickup(player, item)`: i2 type, i3 stack.
+pub const SLOT_FX_NOTIFY: i32 = 2;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -1656,6 +1660,9 @@ pub const PLAYER_LOCAL_CMD_TOGGLE_HB_LOCK: u16 = 1;
 /// [`PLAYER_ENTRY_SLOT_RIGHT`]. `ints`: context, slot, and the packed word of [`u56_slot::pack_right_word`] (flags, the
 /// client-kept clocks `stackSplit`, `stackDelay` and `superFastStack`).
 pub const PLAYER_LOCAL_CMD_SLOT_RIGHT: u16 = 4;
+/// Kind B `SLOT_LEFT` (plan 70 8d2a-4b, decision 33): `ItemSlot.LeftClick` on the owner's inventory, run as entry
+/// [`PLAYER_ENTRY_SLOT_LEFT`]. `ints`: context, slot, the `u56_slot::SLOT_L_FLAG_*` bits (the shift and control bits are decision 36's).
+pub const PLAYER_LOCAL_CMD_SLOT_LEFT: u16 = 3;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2014,7 +2021,7 @@ pub const fn is_kill_me_item_entry(entry: i32) -> bool {
 /// for ABI 32 entries and the hot item-free ABI 34 entries, rows 0..=60 for ABI 33 entries, all 101 for the other ABI 34
 /// entries.
 pub const fn player_item_rows(entry: i32) -> usize {
-    if entry == PLAYER_ENTRY_SLOT_RIGHT {
+    if entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT {
         // Unit 56: the inventory rows and the loose row 59 (`Main.mouseItem`).
         PLAYER_ITEM_ROWS_ABI33
     } else if entry < PLAYER_ENTRY_FIRST_ITEM || (entry >= PLAYER_ENTRY_FIRST_ABI35 && !is_kill_me_item_entry(entry)) {
@@ -3337,6 +3344,7 @@ pub(crate) mod tests {
         assert_eq!(player_admitted(PLAYER_ENTRY_SHOOT), shoot.iter().all(|&a| a), "ItemCheck_Shoot is admitted only when all three segments are");
         assert_eq!(PLAYER_ENTRY_SLOTS, 912);
         assert_eq!((player_item_rows(PLAYER_ENTRY_SLOT_RIGHT), trs_player_item_rows(PLAYER_ENTRY_SLOT_RIGHT + 1)), (61, 0));
+        assert_eq!((player_item_rows(PLAYER_ENTRY_SLOT_LEFT), trs_player_item_rows(PLAYER_ENTRY_SLOT_LEFT + 1)), (61, 0));
         assert!(player_admitted(PLAYER_ENTRY_APPLY_REUSE_DELAY) && player_admitted(PLAYER_ENTRY_HAS_AMMO) && player_admitted(PLAYER_ENTRY_SET_MELEE_HIT_COOLDOWN), "N33-001 ports");
         let buff_segments = [u25_buffs_a::ADMITTED, u26_buffs_b::ADMITTED, u27_buffs_c::ADMITTED];
         assert_eq!(player_admitted(PLAYER_ENTRY_UPDATE_BUFFS), buff_segments.iter().all(|&a| a), "UpdateBuffs is admitted only when all three segments are");

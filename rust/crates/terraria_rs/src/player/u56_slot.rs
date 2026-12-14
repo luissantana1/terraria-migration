@@ -27,7 +27,7 @@ use super::*;
 pub const ADMITTED: bool = true;
 
 pub fn admits(entry: i32) -> bool {
-    ADMITTED && entry == PLAYER_ENTRY_SLOT_RIGHT
+    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT)
 }
 
 pub const SLOT_FLAG_MOUSE_RIGHT: i32 = 1 << 0;
@@ -71,6 +71,9 @@ const P_AFTER_COIN: u16 = 3;
 const P_AFTER_SOUND: u16 = 4;
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    if state.args.kind as i32 == PLAYER_ENTRY_SLOT_LEFT {
+        return advance_left(state, host, ctx);
+    }
     match (state.phase, host) {
         (0, None) => start(state, ctx),
         (P_AFTER_ANNOUNCE, Some(_)) => {
@@ -204,6 +207,218 @@ fn pickup_count(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCo
     yield_at(state, P_AFTER_COIN, c)
 }
 
+// ---- Plan 70 8d2a-4b: ItemSlot.LeftClick (entry 897, kind B `SLOT_LEFT`) ----
+//
+// LeftClick on contexts 0 (inventory grid) and 2 (ammo) on the local player's own inventory, `case 0` of the switch only
+// (PickItemMovementAction: context 0 is always 0, context 2 is 0 only when the carried item FitsAmmoSlot). Native: the
+// pending return, `newAndShiny`, the release-click early returns (animation, time), MouseItemSwap (retainFavoriteOnMoveAt
+// is true for both contexts, so no favourite clear), the merge into the carried stack (CanStack, favourite swap, overflow).
+// Declined before any write: a release with `Main.cursorOverride` in 2, 3, 6..10 (OverrideLeftClick's cursor paths, kinds A
+// and D, S5) and a release with the tile-entity shift path (`PerformShiftClickAction`). Effects, in vanilla's order, are
+// CALL 866 (AnnounceTransfer op 0, notify op 2, the coin slot op 1) and the sound 7.
+//
+// Inputs (ints): `i0` context, `i1` slot, `i2` the `SLOT_L_FLAG_*` bits. Output: DONE with no ints.
+// Locals: none; the effects are queued in `state.extra` (mask in `extra[0]`, announce 1 in 1..=4, notify in 5..=6,
+// announce 2 in 7..=10, the coin slot and context in 11 and 12).
+
+pub const SLOT_L_FLAG_MOUSE_LEFT: i32 = 1 << 0;
+pub const SLOT_L_FLAG_MOUSE_LEFT_RELEASE: i32 = 1 << 1;
+/// `Main.LocalPlayerHasPendingInventoryActions()`.
+pub const SLOT_L_FLAG_PENDING: i32 = 1 << 2;
+/// `Main.mouseItem.FitsAmmoSlot()` (context 2 only).
+pub const SLOT_L_FLAG_MOUSE_FITS_AMMO: i32 = 1 << 3;
+/// `Main.cursorOverride` is one of 2, 3, 6, 7, 8, 9, 10 (OverrideLeftClick acts): the host declines a release with it.
+pub const SLOT_L_FLAG_OVERRIDE_CURSOR: i32 = 1 << 4;
+/// `tileEntityAnchor.IsInValidUseTileEntity() && ShiftInUse` (OverrideLeftClick's shift path): the host declines a release with it.
+pub const SLOT_L_FLAG_SHIFT_TILE_ENTITY: i32 = 1 << 5;
+/// `requests` bit 15, `Main.keyState.PressingShift()` (decision 36). Not read by the plain path.
+pub const SLOT_L_FLAG_SHIFT_HELD: i32 = 1 << 6;
+/// `requests` bit 16, `Main.keyState.PressingControl()` (decision 36). Not read by the plain path.
+pub const SLOT_L_FLAG_CONTROL_HELD: i32 = 1 << 7;
+
+const LE_ANN1: i32 = 1 << 0;
+const LE_NOTE: i32 = 1 << 1;
+const LE_ANN2: i32 = 1 << 2;
+const LE_SOUND: i32 = 1 << 3;
+const LE_COIN: i32 = 1 << 4;
+const LE_SLOT: usize = 11;
+const LE_CTX: usize = 12;
+const P_LEFT_EFFECTS: u16 = 5;
+
+/// The entry arguments of a kind B record (`PLAYER_LOCAL_CMD_SLOT_LEFT`): the three ints as they are.
+pub fn left_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
+    let ints = cmd.ints;
+    OutWriter::done().int(ints[0]).int(ints[1]).int(ints[2]).build().unwrap_or_default()
+}
+
+fn advance_left(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    match (state.phase, host) {
+        (0, None) => start_left(state, ctx),
+        (P_LEFT_EFFECTS, Some(_)) => next_left_effect(state, ctx),
+        _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
+fn done_left(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
+    let c = OutWriter::done().build()?;
+    finish(state, c)
+}
+
+fn start_left(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let mut a = ArgReader::args(state);
+    let context = a.int()?;
+    let slot = a.int()?;
+    let flags = a.int()?;
+    let has = |bit: i32| flags & bit != 0;
+    if (context != 0 && context != 2) || !(0..58).contains(&slot) {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    let mut inv = ctx.item_record(slot).ok_or(PLAYER_ERR_DECLINED)?;
+    let mut mouse = ctx.item_record(MOUSE_ROW).ok_or(PLAYER_ERR_DECLINED)?;
+    // `if (Main.LocalPlayerHasPendingInventoryActions()) return;` comes first.
+    if has(SLOT_L_FLAG_PENDING) {
+        return done_left(state);
+    }
+    let release = has(SLOT_L_FLAG_MOUSE_LEFT) && has(SLOT_L_FLAG_MOUSE_LEFT_RELEASE);
+    // OverrideLeftClick's acting paths: declined before any write.
+    if release && (has(SLOT_L_FLAG_OVERRIDE_CURSOR) || has(SLOT_L_FLAG_SHIFT_TILE_ENTITY)) {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    // `inv[slot].newAndShiny = false;`
+    if inv.new_and_shiny != 0 {
+        inv.new_and_shiny = 0;
+        set_item(state, ctx, slot, inv)?;
+    }
+    if release && (!super::item_use::item_time_is_zero(&state.record) || state.record.item_animation != 0) {
+        return done_left(state);
+    }
+    // PickItemMovementAction: context 0 is case 0; context 2 is case 0 only for ammo. Other results switch to nothing.
+    let case0 = context == 0 || has(SLOT_L_FLAG_MOUSE_FITS_AMMO);
+    if !release || !case0 {
+        return done_left(state);
+    }
+    // MouseItemSwap: both contexts retain the favourite, so the swap is the record swap.
+    std::mem::swap(&mut inv, &mut mouse);
+    let mut mask = LE_COIN | LE_ANN1;
+    // AnnounceTransfer 1: the slot's row (from 21 to the context) or the carried row (from the context to 21).
+    let (ann1_type, ann1_amount, ann1_from, ann1_to) = if inv.stack > 0 {
+        (inv.type_, inv.stack, 21, context)
+    } else {
+        (mouse.type_, mouse.stack, context, 21)
+    };
+    state.extra[1] = ann1_type;
+    state.extra[2] = ann1_amount;
+    state.extra[3] = ann1_from;
+    state.extra[4] = ann1_to;
+    // AchievementsHelper.NotifyItemPickup(player, inv[slot]) on the grid only.
+    if inv.stack > 0 && context == 0 {
+        mask |= LE_NOTE;
+        state.extra[5] = inv.type_;
+        state.extra[6] = inv.stack;
+    }
+    // `if (inv[slot].type == 0 || inv[slot].stack < 1) inv[slot] = new Item();`
+    if inv.type_ == 0 || inv.stack < 1 {
+        inv = ItemRecord::new_item();
+    }
+    // Item.CanStack(Main.mouseItem, inv[slot]): the favourite swap, then the stack merge.
+    if same_stack(&mouse, &inv) {
+        let f = inv.favorited;
+        inv.favorited = mouse.favorited;
+        mouse.favorited = f;
+        if inv.stack != inv.max_stack && mouse.stack != mouse.max_stack {
+            if mouse.stack + inv.stack <= mouse.max_stack {
+                inv.stack += mouse.stack;
+                mouse.stack = 0;
+                state.extra[7] = inv.type_;
+                state.extra[8] = inv.stack;
+                state.extra[9] = 21;
+                state.extra[10] = context;
+            } else {
+                let n = mouse.max_stack - inv.stack;
+                inv.stack += n;
+                mouse.stack -= n;
+                state.extra[7] = inv.type_;
+                // The transfer amount is `n`, or the item's stack when `n` is 0 (ItemTransferInfo).
+                state.extra[8] = if n != 0 { n } else { inv.stack };
+                state.extra[9] = 21;
+                state.extra[10] = context;
+            }
+            mask |= LE_ANN2;
+        }
+    }
+    // `if (Main.mouseItem.type == 0 || Main.mouseItem.stack < 1) Main.mouseItem = new Item();`
+    if mouse.type_ == 0 || mouse.stack < 1 {
+        mouse = ItemRecord::new_item();
+    }
+    // `if (Main.mouseItem.type > 0 || inv[slot].type > 0) SoundEngine.PlaySound(7);`
+    if mouse.type_ > 0 || inv.type_ > 0 {
+        mask |= LE_SOUND;
+    }
+    set_item(state, ctx, slot, inv)?;
+    set_item(state, ctx, MOUSE_ROW, mouse)?;
+    state.extra[LE_SLOT] = slot;
+    state.extra[LE_CTX] = context;
+    state.extra[0] = mask;
+    next_left_effect(state, ctx)
+}
+
+fn next_left_effect(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let mask = state.extra[0];
+    if mask & LE_ANN1 != 0 {
+        state.extra[0] = mask & !LE_ANN1;
+        let c = OutWriter::call(PLAYER_CALL_SLOT_FX)
+            .int(SLOT_FX_ANNOUNCE)
+            .int(state.extra[1])
+            .int(state.extra[2])
+            .int(state.extra[3])
+            .int(state.extra[4])
+            .build()?;
+        return yield_at(state, P_LEFT_EFFECTS, c);
+    }
+    if mask & LE_NOTE != 0 {
+        state.extra[0] = mask & !LE_NOTE;
+        let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_NOTIFY).int(state.extra[5]).int(state.extra[6]).build()?;
+        return yield_at(state, P_LEFT_EFFECTS, c);
+    }
+    if mask & LE_ANN2 != 0 {
+        state.extra[0] = mask & !LE_ANN2;
+        let c = OutWriter::call(PLAYER_CALL_SLOT_FX)
+            .int(SLOT_FX_ANNOUNCE)
+            .int(state.extra[7])
+            .int(state.extra[8])
+            .int(state.extra[9])
+            .int(state.extra[10])
+            .build()?;
+        return yield_at(state, P_LEFT_EFFECTS, c);
+    }
+    if mask & LE_SOUND != 0 {
+        state.extra[0] = mask & !LE_SOUND;
+        let mut c = PlayerCommand::new(PLAYER_CMD_SOUND);
+        c.ints[0] = 7;
+        c.ints[1] = -1;
+        c.ints[2] = -1;
+        c.ints[3] = 1;
+        c.floats[0] = 1.0;
+        c.floats[1] = 0.0;
+        return yield_at(state, P_LEFT_EFFECTS, c);
+    }
+    if mask & LE_COIN != 0 {
+        state.extra[0] = mask & !LE_COIN;
+        // CoinSlot.ForceSlotState(slot, context, inv[slot]): the row as it is after the writes.
+        let slot = state.extra[LE_SLOT];
+        let item = ctx.item_record(slot).ok_or(PLAYER_ERR_TABLE)?;
+        let c = OutWriter::call(PLAYER_CALL_SLOT_FX)
+            .int(SLOT_FX_COIN_STATE)
+            .int(slot)
+            .int(state.extra[LE_CTX])
+            .int(item.type_)
+            .int(item.stack)
+            .build()?;
+        return yield_at(state, P_LEFT_EFFECTS, c);
+    }
+    done_left(state)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -238,6 +453,158 @@ mod tests {
             c = next;
         }
         (status, seen, c)
+    }
+
+    // ---- 8d2a-4b: ItemSlot.LeftClick (entry 897) ----
+
+    const LREL: i32 = SLOT_L_FLAG_MOUSE_LEFT | SLOT_L_FLAG_MOUSE_LEFT_RELEASE;
+
+    fn largs(context: i32, slot: i32, flags: i32) -> PlayerCommand {
+        OutWriter::done().int(context).int(slot).int(flags).build().unwrap()
+    }
+
+    /// Drive a left entry to DONE: (status, the (kind, ints[0], ints[1]) of each command, the DONE command).
+    fn drive_left(items: &mut [PlayerItemRow], a: PlayerCommand, record: PlayerRecord) -> (i32, Vec<(u16, i32, i32)>, PlayerCommand) {
+        let (mut status, mut state, mut c) = run_item_entry(PLAYER_ENTRY_SLOT_LEFT, a, record, PlayerFacts::default(), PlayerWorldInput::default(), items);
+        let mut seen = Vec::new();
+        while status == 0 && c.kind != PLAYER_CMD_DONE {
+            seen.push((c.kind, { c.ints }[0], { c.ints }[1]));
+            let (s, n, next) = resume_items(&state, PlayerHostResult::default(), items);
+            status = s;
+            state = n;
+            c = next;
+        }
+        (status, seen, c)
+    }
+
+    fn fav_stack(items: &[PlayerItemRow], row: usize) -> (i32, u8, i32, u8) {
+        let r = items[row].record;
+        ({ r.type_ }, { r.favorited }, { r.stack }, { r.new_and_shiny })
+    }
+
+    /// The effects of a plain grid release: the announce (CALL 866 op 0), the coin state (op 1) and the sound (7).
+    #[test]
+    fn a_left_release_picks_up_the_whole_stack() {
+        let mut items = item_table();
+        put(&mut items, 3, 206, 10, 999);
+        items[59].present = 1;
+        let (status, seen, _) = drive_left(&mut items, largs(0, 3, LREL), PlayerRecord::default());
+        assert_eq!(status, 0);
+        assert_eq!(fav_stack(&items, 3), (0, 0, 0, 0), "the slot is air");
+        assert_eq!(fav_stack(&items, 59).0, 206);
+        assert_eq!(fav_stack(&items, 59).2, 10);
+        assert_eq!(seen, vec![(PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_ANNOUNCE), (PLAYER_CMD_SOUND, 7, -1), (PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_COIN_STATE)]);
+    }
+
+    #[test]
+    fn a_left_release_places_the_carried_stack_and_notifies_on_the_grid() {
+        let mut items = item_table();
+        put(&mut items, 4, 0, 0, 999);
+        items[4].record = ItemRecord::new_item();
+        put(&mut items, 59, 206, 3, 999);
+        items[59].present = 1;
+        let (_, seen, _) = drive_left(&mut items, largs(0, 4, LREL), PlayerRecord::default());
+        assert_eq!(fav_stack(&items, 4).0, 206);
+        assert_eq!(fav_stack(&items, 4).2, 3);
+        assert_eq!(fav_stack(&items, 59).0, 0, "the carried row is air");
+        assert!(seen.iter().any(|s| *s == (PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_NOTIFY)), "the grid notifies the pickup");
+        // The ammo context places without the notify.
+        let mut items2 = item_table();
+        put(&mut items2, 54, 0, 0, 999);
+        items2[54].record = ItemRecord::new_item();
+        put(&mut items2, 59, 206, 3, 999);
+        items2[59].present = 1;
+        let (_, seen2, _) = drive_left(&mut items2, largs(2, 54, LREL | SLOT_L_FLAG_MOUSE_FITS_AMMO), PlayerRecord::default());
+        assert!(!seen2.iter().any(|s| s.1 == PLAYER_CALL_SLOT_FX && s.2 == SLOT_FX_NOTIFY));
+        assert_eq!(fav_stack(&items2, 54).2, 3);
+    }
+
+    #[test]
+    fn a_merge_adds_up_to_the_max_and_keeps_the_rest_in_the_mouse() {
+        let mut items = item_table();
+        put(&mut items, 5, 75, 10, 999);
+        put(&mut items, 59, 75, 5, 999);
+        items[59].present = 1;
+        let (_, seen, _) = drive_left(&mut items, largs(0, 5, LREL), PlayerRecord::default());
+        assert_eq!((fav_stack(&items, 5).2, fav_stack(&items, 59).0), (15, 0), "the merged stack, the carried row emptied");
+        assert_eq!(seen.iter().filter(|s| s.1 == PLAYER_CALL_SLOT_FX && s.2 == SLOT_FX_ANNOUNCE).count(), 2, "the pick and the merge are both announced");
+        // Overflow: the slot holds 990 of 999 and the carried stack is 20: the slot takes 9 and the mouse keeps 11.
+        put(&mut items, 6, 75, 20, 999);
+        put(&mut items, 59, 75, 990, 999);
+        let _ = drive_left(&mut items, largs(0, 6, LREL), PlayerRecord::default());
+        assert_eq!((fav_stack(&items, 6).2, fav_stack(&items, 59).2), (999, 11));
+    }
+
+    #[test]
+    fn a_different_type_swaps_and_a_favourite_moves_with_the_stack() {
+        let mut items = item_table();
+        put(&mut items, 7, 3, 10, 999);
+        put(&mut items, 59, 1, 3, 999);
+        items[59].present = 1;
+        let _ = drive_left(&mut items, largs(0, 7, LREL), PlayerRecord::default());
+        assert_eq!((fav_stack(&items, 7).0, fav_stack(&items, 7).2, fav_stack(&items, 59).0, fav_stack(&items, 59).2), (1, 3, 3, 10));
+        // A favourite slot picked into a free mouse: the favourite goes with the stack (the swap moves the record).
+        let mut items = item_table();
+        put(&mut items, 8, 75, 10, 999);
+        items[8].record.favorited = 1;
+        items[59].present = 1;
+        let _ = drive_left(&mut items, largs(0, 8, LREL), PlayerRecord::default());
+        assert_eq!(fav_stack(&items, 59).1, 1);
+        // Same type, favourite in the slot, merge: the favourite follows the swapped record and then the favourite swap.
+        let mut items = item_table();
+        put(&mut items, 9, 75, 10, 999);
+        items[9].record.favorited = 1;
+        put(&mut items, 59, 75, 5, 999);
+        items[59].present = 1;
+        let _ = drive_left(&mut items, largs(0, 9, LREL), PlayerRecord::default());
+        assert_eq!((fav_stack(&items, 9).1, fav_stack(&items, 9).2), (1, 15));
+    }
+
+    #[test]
+    fn a_press_without_release_only_clears_new_and_shiny() {
+        let mut items = item_table();
+        put(&mut items, 10, 75, 10, 999);
+        items[10].record.new_and_shiny = 1;
+        put(&mut items, 59, 0, 0, 999);
+        items[59].present = 1;
+        let (_, seen, _) = drive_left(&mut items, largs(0, 10, SLOT_L_FLAG_MOUSE_LEFT), PlayerRecord::default());
+        assert_eq!((fav_stack(&items, 10), seen.len()), ((75, 0, 10, 0), 0));
+    }
+
+    #[test]
+    fn the_declines_and_the_early_returns_write_nothing() {
+        let mut items = item_table();
+        put(&mut items, 11, 75, 10, 999);
+        items[11].record.new_and_shiny = 1;
+        put(&mut items, 59, 0, 0, 999);
+        items[59].present = 1;
+        // The cursor paths of OverrideLeftClick and the tile-entity shift path: declined before any write.
+        for flag in [SLOT_L_FLAG_OVERRIDE_CURSOR, SLOT_L_FLAG_SHIFT_TILE_ENTITY] {
+            let status = run_item_entry(PLAYER_ENTRY_SLOT_LEFT, largs(0, 11, LREL | flag), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items).0;
+            assert_eq!(status, PLAYER_ERR_DECLINED, "flag {flag}");
+        }
+        assert_eq!(fav_stack(&items, 11), (75, 0, 10, 1), "a decline changes nothing");
+        // Other contexts and the bad slot decline.
+        assert_eq!(run_item_entry(PLAYER_ENTRY_SLOT_LEFT, largs(1, 11, LREL), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items).0, PLAYER_ERR_DECLINED);
+        assert_eq!(run_item_entry(PLAYER_ENTRY_SLOT_LEFT, largs(0, 58, LREL), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items).0, PLAYER_ERR_DECLINED);
+        // The pending return happens before newAndShiny is cleared.
+        let _ = drive_left(&mut items, largs(0, 11, LREL | SLOT_L_FLAG_PENDING), PlayerRecord::default());
+        assert_eq!(fav_stack(&items, 11), (75, 0, 10, 1));
+        // A held animation: newAndShiny clears, nothing else moves.
+        let record = PlayerRecord { item_animation: 3, ..PlayerRecord::default() };
+        let _ = drive_left(&mut items, largs(0, 11, LREL), record);
+        assert_eq!(fav_stack(&items, 11), (75, 0, 10, 0));
+        // Context 2 with a carried item that does not fit the ammo slot: nothing is picked.
+        let _ = drive_left(&mut items, largs(2, 11, LREL), PlayerRecord::default());
+        assert_eq!(fav_stack(&items, 11), (75, 0, 10, 0));
+        assert_eq!(fav_stack(&items, 59).0, 0);
+    }
+
+    #[test]
+    fn a_kind_b_record_becomes_the_entry_arguments() {
+        let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_SLOT_LEFT, reserved: 0, ints: [2, 54, SLOT_L_FLAG_MOUSE_LEFT | SLOT_L_FLAG_CONTROL_HELD] };
+        let a = left_entry_args(&cmd);
+        assert_eq!({ a.ints }[..3], [2, 54, SLOT_L_FLAG_MOUSE_LEFT | SLOT_L_FLAG_CONTROL_HELD]);
     }
 
     #[test]
