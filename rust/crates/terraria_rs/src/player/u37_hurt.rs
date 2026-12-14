@@ -27,6 +27,8 @@ use crate::item::inventory::{get_item, GetItemSettings, LogTarget};
 use crate::item::world_native::{PickupEffect, PickupRecorder};
 use super::u14_gate::item_rec;
 use crate::item::world_native::NativeDefaults;
+use crate::chest_store::{bank_len, bank_row, BANK_VOID};
+use crate::item_record::ItemRecord;
 
 /// Admitted: every entry of the unit is ported (Hurt, KillMe, KillMeForGood, KillMe_DustExplosion).
 pub const ADMITTED: bool = true;
@@ -738,7 +740,7 @@ fn kill_me(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
                 // the pickup's side effects are ordered CALLs 856..860, then the rows are written), then the owner's
                 // `Main.mouseItem = inventory[58]`. The effects are recomputed on each resume (the rows they read do not change).
                 let mine = owner(state);
-                match inventory_58_native(ctx, mine)? {
+                match inventory_58_native(ctx, mine, state.record.who_am_i)? {
                     Some((changes, effects)) => {
                         let n = state.extra[12] as usize;
                         if let Some(&e) = effects.get(n) {
@@ -995,7 +997,7 @@ fn coins_owned(ctx: &PlayerContext) -> Result<i64, i32> {
 
 /// `inventory[58] = GetItem(inventory[58], ReturnItemFromSlot)` on a copy of rows 0..=58 (the void vault is not reachable
 /// with ReturnItemFromSlot). Returns the rows to write, or `None` when a defaults or presentation lookup had no native copy.
-fn inventory_58_native(ctx: &PlayerContext, my_player: bool) -> Result<Option<(Vec<(i32, ItemRecord)>, Vec<PickupEffect>)>, i32> {
+fn inventory_58_native(ctx: &PlayerContext, my_player: bool, slot: i32) -> Result<Option<(Vec<(i32, ItemRecord)>, Vec<PickupEffect>)>, i32> {
     let mut before = Vec::with_capacity(PLAYER_INVENTORY_SLOTS as usize);
     for row in 0..PLAYER_INVENTORY_SLOTS {
         before.push(item_rec(ctx, row)?);
@@ -1009,18 +1011,31 @@ fn inventory_58_native(ctx: &PlayerContext, my_player: bool) -> Result<Option<(V
     let use_void_bag = before[..58].iter().any(|r| r.stack > 0 && r.type_ == 4131);
     let effects = std::cell::RefCell::new(Vec::new());
     let mut env = NativeDefaults::recording(ctx.input.has(PLAYER_WORLD_REMIX), &fault, PickupRecorder { log: &effects, my_player, use_void_bag });
-    let mut bank: Vec<ItemRecord> = Vec::new();
+    // Plan 70 8d2e part B: the void vault is the player's bank4 rows from the native store (read; an empty entry when the
+    // player has none). A lookup that would write the vault declines to the managed path, so no write is lost.
+    let mut bank = bank4_rows(slot);
+    let bank_before = bank.clone();
     let left = match get_item(&mut env, &mut inventory, &mut bank, before[58], GetItemSettings::RETURN_ITEM_FROM_SLOT) {
         Ok(left) => left,
         Err(_) => return Ok(None),
     };
     inventory[58] = left;
     // Only a lookup with no native copy (the defaults, the void vault) declines to the managed CALL 761.
-    if fault.get() != 0 {
+    if fault.get() != 0 || bank != bank_before {
         return Ok(None);
     }
     let changes = (0..PLAYER_INVENTORY_SLOTS).filter(|&i| inventory[i as usize] != before[i as usize]).map(|i| (i, inventory[i as usize])).collect();
     Ok(Some((changes, effects.into_inner())))
+}
+
+/// The void vault's rows of player `slot` as the native store holds them (absent rows as `new Item()`).
+fn bank4_rows(slot: i32) -> Vec<ItemRecord> {
+    (0..bank_len(slot, BANK_VOID) as i32)
+        .map(|i| match bank_row(slot, BANK_VOID, i) {
+            Some((rec, present)) if present != 0 => rec,
+            _ => ItemRecord::new_item(),
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -1176,7 +1191,7 @@ mod item_tests {
         rows[58].record.type_ = 71;
         rows[58].record.stack = 5;
         let cells = std::cell::Cell::from_mut(&mut rows[..]).as_slice_of_cells();
-        let (_, effects) = inventory_58_native(&ctx(cells, &input), false).unwrap().expect("native");
+        let (_, effects) = inventory_58_native(&ctx(cells, &input), false, 0).unwrap().expect("native");
         assert_eq!(effects.first(), Some(&PickupEffect::Sound(38)), "a coin plays sound 38");
         // Full: 58 inventory slots of the same non-stacking item and the mouse slot the same: nothing moves.
         let mut rows = item_table();
@@ -1185,11 +1200,11 @@ mod item_tests {
             row.record.stack = 1;
         }
         let cells = std::cell::Cell::from_mut(&mut rows[..]).as_slice_of_cells();
-        assert_eq!(inventory_58_native(&ctx(cells, &input), false).unwrap(), Some((Vec::new(), Vec::new())));
+        assert_eq!(inventory_58_native(&ctx(cells, &input), false, 0).unwrap(), Some((Vec::new(), Vec::new())));
         // Air: nothing to do.
         let mut rows = item_table();
         let cells = std::cell::Cell::from_mut(&mut rows[..]).as_slice_of_cells();
-        assert_eq!(inventory_58_native(&ctx(cells, &input), false).unwrap(), Some((Vec::new(), Vec::new())));
+        assert_eq!(inventory_58_native(&ctx(cells, &input), false, 0).unwrap(), Some((Vec::new(), Vec::new())));
     }
 
     #[test]
@@ -1360,7 +1375,7 @@ mod pickup_tests {
         let cs = cells(&[(58, mouse)]);
         let input = PlayerWorldInput::default();
         let ctx = PlayerContext { input: &input, players: &[], npcs: &[], projectiles: &[], items: &cs };
-        let (changes, effects) = inventory_58_native(&ctx, true).unwrap().expect("the pickup is native");
+        let (changes, effects) = inventory_58_native(&ctx, true, 0).unwrap().expect("the pickup is native");
         let kinds: Vec<&str> = effects
             .iter()
             .map(|e| match e {
@@ -1385,7 +1400,7 @@ mod pickup_tests {
         let cs = cells(&[]);
         let input = PlayerWorldInput::default();
         let ctx = PlayerContext { input: &input, players: &[], npcs: &[], projectiles: &[], items: &cs };
-        let (changes, effects) = inventory_58_native(&ctx, false).unwrap().expect("native");
+        let (changes, effects) = inventory_58_native(&ctx, false, 0).unwrap().expect("native");
         assert!(changes.is_empty() && effects.is_empty());
     }
 }

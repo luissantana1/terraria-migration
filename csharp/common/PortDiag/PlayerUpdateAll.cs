@@ -106,6 +106,9 @@ internal static unsafe partial class PlayerBridge
 	/// One walk call. A changed canary (bytes past the walk header) is reported as StatusCanary: the walk is then aborted.
 	private static int CallWalk(int depth, byte* walk, NativePlayerHostResult* result, byte* active, NativePlayerWorldInput* input, NativeNpcPlayer* players, NativeNpcPeer* peers, NativePlayerProjectilePeer* projectiles, NativeNpcCommand* command)
 	{
+		// Plan 70 8d2e part B: the native store must hold the banks as the managed side has them before the walk reads them (the
+		// bank rows are read natively by units 30, 14 and 37): bind the occupied slots, flush the borrowed chests.
+		ChestBridge.BeforeNative();
 		int status = trs_player_update_all(walk, result, active, input, players, PlayerSlots, peers, NpcSlots, projectiles, ProjectileSlots, command);
 		if (!WalkCanaryOk(depth)) return StatusCanary;
 		return status;

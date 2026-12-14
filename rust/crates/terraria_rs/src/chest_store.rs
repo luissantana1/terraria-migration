@@ -41,6 +41,8 @@ pub const BANKS: usize = 4;
 pub const BANK_BASE: i32 = WORLD_CHESTS as i32;
 /// Every key the table holds: the world chests and every bank of every slot.
 pub const KEYS: usize = WORLD_CHESTS + BANK_SLOTS * BANKS;
+/// The void vault's bank number (`Player.bank4`, the fourth bank).
+pub const BANK_VOID: i32 = 3;
 /// `ChestRec.flags` bit 0: the entry is a bank (`Chest.bankChest`).
 pub const FLAG_BANK: u8 = 1;
 

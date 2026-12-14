@@ -14,9 +14,10 @@ namespace Terraria.PortDiag;
 
 internal static unsafe partial class PlayerBridge
 {
-	internal const int EquipCallTeamPlayerInfo = 704, EquipCallBank4Item = 641, EquipCallMountUpdateAfterEquips = 642,
+	// Plan 70 8d2e part B: CALLs 641 (bank4 item) and 677 (bank4 count) are retired; the native walk reads the store's rows.
+	internal const int EquipCallTeamPlayerInfo = 704, EquipCallMountUpdateAfterEquips = 642,
 		EquipCallDpsEndNow = 643, EquipCallTileIsTorch = 644, EquipCallSceneHasClock = 645,
-		EquipCallSpawnHallucinationBody = 646, EquipCallIsAKite = 647, EquipCallBank4Count = 677;
+		EquipCallSpawnHallucinationBody = 646, EquipCallIsAKite = 647;
 
 
 	private static bool ExecuteEquipCall(Player p, int id, ref NativeNpcCommand c, NativePlayerHostResult* result, int depth)
@@ -51,18 +52,6 @@ internal static unsafe partial class PlayerBridge
 				result->Floats[1] = o.Center.Y;
 				return true;
 			}
-			case EquipCallBank4Item:
-			{
-				// bank4.item[a1].type (pristine 13000-13008): the type, and whether the loop refreshes it (type < 0, type > ItemID.Count or
-				// ItemID.Sets.WorksInVoidBag[type]). The refresh helpers are native in unit 30.
-				int type2 = p.bank4.item[a1].type;
-				result->IntValue = type2;
-				SetBool(result, type2 < 0 || type2 > ItemID.Count || ItemID.Sets.WorksInVoidBag[type2]);
-				return true;
-			}
-			case EquipCallBank4Count:
-				result->IntValue = p.bank4.maxItems;
-				return true;
 			case EquipCallMountUpdateAfterEquips:
 				// mount.UpdateAfterEquips(this) (Mount.cs 2995).
 				p.mount.UpdateAfterEquips(p);

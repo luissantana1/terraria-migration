@@ -114,7 +114,15 @@ internal static unsafe class LootBridge
 		var work = new NativeItemRecord[invLen + bankLen];
 		var npcs = new List<NativeLootNpc>();
 		for (int i = 0; i < invLen; i++) PackRow(p.inventory, i, before, work);
-		for (int i = 0; i < bankLen; i++) PackRow(p.bank4.item, i, before, work, invLen);
+		// Plan 70 8d2e part B: the bound player's void vault rows come from the native store (flushed first); an unbound
+		// player (a scratch player of the loot queries) keeps the managed pack.
+		int bankSlot = ChestBridge.SlotOf(p);
+		bool nativeBank = bankSlot >= 0 && ChestBridge.On;
+		if (nativeBank) ChestBridge.BeforeNative();
+		for (int i = 0; i < bankLen; i++)
+		{
+			if (!nativeBank || !PackBankRowNative(bankSlot, i, before, work, invLen)) PackRow(p.bank4.item, i, before, work, invLen);
+		}
 		NativeNpcRng rng = NpcBridge.ReadRng();
 		NativeNpcRng rngStart = rng;
 		int[] cached = Item.cachedItemSpawnsByType;
@@ -173,6 +181,19 @@ internal static unsafe class LootBridge
 		ApplyRows(p, before, work, invLen);
 		for (int k = 0; k < count; k++) ApplyEffect(p, ref _effects[k]);
 		NpcBridge.WriteRng(ref rng);
+		return true;
+	}
+
+	/// Plan 70 8d2e part B: row `i` of the bound player's bank4 from the native store. An absent row packs as a new Item, as
+	/// PackRow does. False when the store has no such row (the caller packs managed).
+	private static unsafe bool PackBankRowNative(int slot, int i, NativeItemRecord[] before, NativeItemRecord[] work, int offset)
+	{
+		NativeItemRecord rec;
+		byte present;
+		if (ChestBridge.trs_chest_get_item(ChestBridge.BankKey(slot, 3), i, &rec, &present) != 0) return false;
+		if (present == 0) ItemRecordBridge.Pack(new Item(), ref rec);
+		before[offset + i] = rec;
+		work[offset + i] = rec;
 		return true;
 	}
 
