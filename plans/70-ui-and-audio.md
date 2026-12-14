@@ -3851,3 +3851,39 @@ carried row fixture, 4 the `TRS_V44_DUMP` test, 5 S5, chests, the blocked pulse,
 Commits (local, not pushed): this section and the CLAUDE.md pointer, one docs commit after `df904ee`.
 
 Handoff: 8d2a kinds B and C NOT started. Next: 8d2a-4a (`RightClick`) as above; S5 needed only for context 6 (trash).
+
+## 8d2a-4a status (2026-12-14): `ItemSlot.RightClick` plain pickup (contexts 0 and 2) DONE as native entry 896; battery 33 states, 0 mismatches; 4b (LeftClick) NOT started
+
+Start: HEAD `78aab1c`. Headless only; no window, no play test, no live driver, the smart cursor untouched. No PlayerRecord change, no snapshot field or bump, no new client-kept value, no new input bit, no S5 state.
+
+### What was added (exact)
+- **Entry 896** `PLAYER_ENTRY_SLOT_RIGHT` (new unit 56, `PLAYER_UNIT_SLOT`; `PLAYER_UNIT_COUNT` 57, `PLAYER_ENTRY_SLOTS` / C# `PlayerEntry.Slots` 912). Rust: `player/u56_slot.rs` (5 unit tests). `player_item_rows(896)` = 61 (rows 0..58 inventory, row 59 = loose `Main.mouseItem`), every other entry unchanged (the ABI 35+ rule for 0 rows stays).
+- **CALL 866** `PLAYER_CALL_SLOT_FX` (`PlayerSlotCalls.cs`): op 0 `ItemSlot.AnnounceTransfer(new ItemTransferInfo(item, from, to))` (i2 type, i3 stack, i4 from, i5 to), op 1 `CoinSlot.ForceSlotState(slot, context, item)` (i2 slot, i3 context, i4 type, i5 stack). The sound is a sound command (`PlaySound(12)`). Contexts 0 and 2 have no `NetMessage`, no achievement in this path.
+- **Rewriter mode** `item-slot-boundaries` (`tools/rewriter`): `ItemSlot.RightClick` keeps its signature and calls `PlayerBridge.RunSlotRight(inv, context, slot, 896, RightClickCSharp)`; the pristine body is `RightClickCSharp` (private). Applied to `server/` and `host/` (1 edit each, fixed point on rerun). Native only when `inv` is `Main.player[Main.myPlayer].inventory`, context 0 or 2, slot 0..57; otherwise managed (counted managed).
+- **Client** (decision-29 channel kind C = 4): `PLAYER_LOCAL_CMD_SLOT_RIGHT`, `u56_slot::pack_right_word` / `right_entry_args` (record to entry arguments) and the helper `trs_client::item_inputs::slot_right_record` (+ 2 tests). No live driver: nothing sends it.
+
+### Inputs the entry takes (ints) and what it gives back
+`i0` context, `i1` slot, `i2` flag bits (mouseRight, mouseRightRelease, UsingGamepadUI, `LocalPlayerHasPendingInventoryActions()`, `canItemSwapAt[context]`, `OpenableBag[type]`, `HasItemSwap[type]`, `inv[slot].CanBeEquipped()`; the last three are host facts for `inv[slot]`), `i3` `Main.stackSplit`, `i4` `Main.superFastStack`, `i5` `Main.stackDelay` (the client-kept clocks of decision 36). `itemAnimation` comes from the record. DONE `i0` = the new `Main.stackSplit` (the wrapper writes it back; `RefreshStackSplitCooldown` runs once per picked item). The carried item is written back as the dirty loose row 59 (field copy; `Clone()` = record copy, `new Item()` = `ItemRecord::new_item()`, no object CALL).
+### Branches
+Native: pending-actions return, `newAndShiny = false`, the `itemAnimation`, `mouseRight`, context 6/34 and split-gate/air returns, the whole `PickupItemIntoMouse` loop of `superFastStack + 1` iterations, favourite carry-over. Declined to the managed body before any write (counted declined, not failure): other contexts (shop 15 -> 8d5, trash 6 -> S5, chests/banks -> 8d2e), and on a release click the `TryOpenContainer` (8d2e), `TryItemSwap` and `SwapEquip`/dye (kind E) branches. The same branches with the button held return unchanged natively.
+
+### Battery (`SlotClickBattery.cs`, census phase `slot-clicks`, vanilla `RightClickCSharp` vs the wrapper on the same state; all 59 inventory records, the carried record and `stackSplit` compared byte for byte)
+States 33: empty mouse (stack 10, 1, favourite 1, favourite 5), same type, mouse at max, different type, different prefix, split gate 2, cooldown 1, superFastStack 3 / drain / nearly full mouse, ammo context 2 (40, last, same in mouse, equippable helmet), air slot (empty and full mouse), single items, coins, newAndShiny, animation running, button not down, last grid slot, helmet/dye/bag/item-swap (declined: only the decline is checked, they draw random loot or move equipment), bag with the same bag in the mouse (stacks natively). Result: `[SLOT-BATTERY] states 33, native 29, declined 4, failed 0, mismatches 0`.
+
+### Gates (HEAD = the 8d2a-4a commit; logs in `reports/tmp-8d2a4/`)
+- `cargo test --release --workspace --no-fail-fast`: 50 result lines, 2170 passed, 0 failed (needed absolute `TRS_LANG_PROBE`). Per-call: equipment pages 20 states 924 calls 0 failing; hotbar 28 states 5403 calls 0 failing; inventory 4 states 177 calls 0 failing.
+- Builds: `build-server` errors=0 (710 warnings), `build-host` errors=0 (715), `build-draw-probe` errors=0 (715).
+- Oracle sweep: `layout ok ... items=191/191 version=48`; `snapshot sweep: ticks 718 ... mismatches 0`.
+- Census (`PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1`, 7000 ticks, hook live): `[PLAYER] update: native=712896 managed=4 failures=0 ready=1`; `56-slot:29/4/0`; entry `896:29`; `CanHitLine mismatches=0`. The 4 managed are the declined battery states.
+- NPC `check.sh` (g6n1/g6n2): PASS 693, NO_PORT_PATH 4, THROWS 0. Projectile (h15/h16): PASS 1114, DRAW 3, NO_PORT_PATH 19, THROWS 2 (as before).
+- Flag-off `world_snapshot` (`2145,274 960x540 1 12:00`): `cmp` EQUAL to `reports/tmp-7c/ws/base.png`.
+- UI recordings (`ui-inworld-run.sh 8d2a4`): hud 81, chat 92, npcchat 88 EQUAL to r2; inventory 254, chest 344, crafting 254 EQUAL to r3; `rec.jsonl.batch` equal; `threw=0`.
+
+### Named gaps
+1. The sound and the `AnnounceTransfer`/`ForceSlotState` effects are not captured by the battery (rows and `stackSplit` are); they are plain CALLs/commands.
+2. `inv` that is not the local player's, contexts other than 0/2, and `mouseItem` object identity (vanilla replaces the object, the port copies fields) are not covered; nothing else held the object in the battery.
+3. Kind C is not driven (no live driver); `PLAYER_LOCAL_CMD_SLOT_RIGHT` has no consumer in the sim input path yet.
+4. Gaps 2-5 of "8d2a status" stand (ShiftForcedOn, carried-row fixture, TRS_V44_DUMP test, S5/chests/pulse/glow/decision E/shop).
+
+### Handoff (to 8d2a-4b)
+`LeftClick` (cases 0 and 1 native; 2 and 5 CALLed or declined; entry 897 in unit 56, add its rule to `player_item_rows` the same way; mode `item-slot-boundaries` extended with a second hook). Context 6 (trash) still needs S5. The battery harness takes new states by adding lines to `States()`.
