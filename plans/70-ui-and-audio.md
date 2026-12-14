@@ -3799,3 +3799,55 @@ Either is beyond the approved list, so kinds B and C are not implemented, the cl
 
 - Decide the item state for the player module: (a) add the owner's item rows and the carried row to `PlayerRecord` (a record ABI change; needs an OK and its exact field list), or (b) keep vanilla's `ItemSlot` clicks as a C# call from the module (a CALL, not a port). Until then kinds B and C stay out.
 - Then 8d2a's battery and kinds B and C run as written in the part table.
+
+## 8d2a part 4 status (2026-12-14): kinds B and C NOT implemented (scoping only, no code); the item path is the per-entry table
+
+Start: HEAD `df904ee`. No Rust, C#, rewriter or tool change; no battery and no gate run in this part (the gates of
+`f06345f` above still stand). The run stopped at a committed docs state: the port is too large to finish with its
+battery and gates in one run without leaving a half-port in the tree.
+
+Findings (pristine `UI/ItemSlot.cs`; line numbers are that file's):
+
+- The item path is consistent with the code. `LeftClick` (886) and `RightClick` (1614) take `Item[] inv`. The entry can
+  take "inv is `Main.LocalPlayer.inventory`" (decline otherwise) and the slot as ints; the carried item `Main.mouseItem`
+  is an `Item` argument, so it is loose row 59 (`Loose0`, `PlayerItems.cs` 59-70).
+- `MouseItemSwap` (1227) uses `Utils.Swap` on object references. The port must swap fields. The `new Item()` replacements
+  (`inv[slot] = new Item()`, `Main.mouseItem = new Item()`) can be field copies of a packed empty record, with no object
+  CALL, if nothing else holds the object. The battery must show this.
+- Gotcha: `player_item_rows` (`player.rs` ~2003) returns 0 for every entry from `PLAYER_ENTRY_FIRST_ABI35` unless
+  `is_kill_me_item_entry`. A new unit (56, entries 896..) needs that rule extended, or its entries get no item table.
+- Hook: `LeftClick` and `RightClick` are static methods of `ItemSlot`, not of `Player`. `player-unit-boundaries` edits only
+  `Player.cs`. A new rewriter mode is needed on `ItemSlot.cs`, with the wrapper shape of `RewriteMountUnitBoundaries`
+  (`<Name>CSharp` keeps the managed body). The gate runs the native entry only for the player's own inventory.
+- Branches of the clicks, each one a native branch, a managed CALL (the host re-packs the table after it), or a decline to
+  the managed body:
+  - `OverrideLeftClick` (702) runs on every release click. Its `Main.cursorOverride` cases 2, 3, 6, 7 are kinds A and D;
+    case 6 calls `TryResearchingItem` (S5). `cursorOverride` is a client UI value: the gate reads it, the battery sets 0.
+  - `TryResearchingItem` (LeftClick case 0 with context 6, and OverrideLeftClick case 6): the Journey research state. This is
+    the S5 path of the hard stop. Context 6 (trash) declines to the managed body until S5 is answered. Other contexts do not
+    touch research.
+  - `RightClick`: `TryOpenContainer` (1764, chests, 8d2e), `TryItemSwap` and `SwapEquip` / `SwapVanityEquip` (kind E),
+    `HandleShopSlot` (context 15, 8d5). Each is a decline or a CALL, not part of the plain pickup.
+  - Side effects of the plain paths: sounds (`SoundEngine.PlaySound` 7, 12, `TrashItem`: sound commands), `AnnounceTransfer`
+    (431), `AchievementsHelper.NotifyItemPickup` / `HandleOnEquip`, `CoinSlot.ForceSlotState`, `NetMessage.SendData` under
+    `Main.netMode == 1` (contexts 3, 23-27, 38, 39), `Main.stackSplit` (C1 clock, client side) and `RefreshStackSplitCooldown`.
+- `PickItemMovementAction` (1459) decides the case per context (0, 1, 2 ...): contexts 0 and 2 are inventory-array cases;
+  context 1 filters coin item types (71-74); 15 is the shop. The context table (`canFavoriteAt`, `retainFavoriteOnMoveAt`,
+  `canItemSwapAt`, line 324 on) and the coin and ammo arrays are still to be read before code.
+- `ShiftForcedOn` (named gap 2 of 8d2a) matters only to shift paths (`GetAlternateClickAction`, kind D), not to B and C's
+  plain paths.
+
+Plan for the next run (the user's order stands; each sub-part is its own stop, probe fixture, check and commit):
+
+1. 8d2a-4a: `RightClick` plain pickup (contexts 0 and 2; the other branches declined or CALLed as above). New entry in
+   unit 56 (`SLOT_RIGHT`), the extended `player_item_rows` rule, rewriter mode on `ItemSlot.cs`, C# executors for its CALLs.
+2. 8d2a-4b: `LeftClick` (cases 0 and 1 natively; 2 and 5 CALLed or declined; `SLOT_LEFT`).
+3. 8d2a-4c: the click battery (`tools/slot-click-battery.sh`, template `tools/smart-cursor-battery.sh`) on the states the
+   user listed, the census with the hook live, the oracle sweep v48, and the gates in the "8d2a status" list.
+
+No entry or CALL number is added in this part: none is in the tree. Named gaps as before (1 battery, 2 ShiftForcedOn, 3 the
+carried row fixture, 4 the `TRS_V44_DUMP` test, 5 S5, chests, the blocked pulse, crafting glow, decision E, the shop).
+
+Commits (local, not pushed): this section and the CLAUDE.md pointer, one docs commit after `df904ee`.
+
+Handoff: 8d2a kinds B and C NOT started. Next: 8d2a-4a (`RightClick`) as above; S5 needed only for context 6 (trash).
