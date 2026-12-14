@@ -3985,3 +3985,50 @@ managed-only states above (pending actions, tile-entity shift, context 6 after S
 the effects in the battery; (c) the driver that sends kinds B and C from the client is a separate decision (no live driver, no play test).
 S5 (Journey research) is still open and blocks context 6 and cursor 6. Chests (8d2e), kinds A, D, E, F, the blocked pulse (decision J) and
 the crafting glow are untouched.
+
+## 8d2a-4c status (2026-12-14): the click battery completed (69 states, effects of both arms compared); gates green; 8d2a CLOSED
+
+Start: HEAD `a57c1ef`. Headless only; no window, no play test, no live driver; no native code change (the battery and its harness only), no snapshot field or bump, no new client-kept value, no input bit, the smart cursor untouched. Commit `80b56a6` (`csharp/server/PortDiag/SlotClickBattery.cs`).
+
+### What was added (harness only)
+1. **Effects per arm.** The battery subscribes to `ItemSlot.OnItemTransferred` (the `AnnounceTransfer` event) and `AchievementsHelper.OnItemPickup` (the `NotifyItemPickup` event) around each arm, in order: the managed `RightClickCSharp`/`LeftClickCSharp`, then the wrapper (its CALL 866 ops 0 and 2 run the same vanilla statics, so the events fire the same way). Both lists are compared for every state. Not hooked: the sound (`SoundEngine.PlaySound`: no event in vanilla; the audio trace hook exists only in the client host tree), `CoinSlot.ForceSlotState` (no event; the native executor's op 1 is not observable from the harness), and `NetMessage.SendData` (no event; the contexts in the battery do not send one).
+2. **Random future per state.** `Main.rand` is seeded with the same value for each state in both arms (`UnifiedRandom(7001 + state index)`), restored after the run. The first census showed one effect mismatch, on the declined `openable bag (managed)` state: the managed body draws bag loot, so the two arms rolled different stacks (64 vs 69). That was the harness, not the native path; the seed fixed it and the second census had 0.
+3. **New states** (`SlotClickBattery.States()`): `pending: FakeCursorItem holds an item` (right and left: `LocalPlayerHasPendingInventoryActions` true, native, no write); `L tile entity anchor, shift held, release (decline)` (a harness `TileEntity` in `TileEntity.ByID` with the base `PerformShiftClickAction`, anchor set, shift held: the SHIFT_TILE_ENTITY flag, declined); `L tile entity anchor ... button not released (native)`; `L cursor override 10 sell, release (decline)` (a harness shop chest from `Chest.CreateShop()` in `Main.instance.shop[Main.npcShop]`, restored after); `trash context 6, managed only` (right and left: the wrapper admits contexts 0 and 2, so the entry is not called; counted as managed, and the battery checks native 0, declined 0, managed 1).
+
+### Battery (census phase `slot-clicks`; `PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1 ORACLE_SLOT=1 ORACLE_WAIT_CAP=400 tools/run-oracle-server.sh The_Dope_Base <out> 7000`)
+`[SLOT-BATTERY] states 69, native 60, declined 7, managed-only 2, failed 0, mismatches 0, effect mismatches 0, effects compared 63`
+- Right: 33 + 2 new (pending native, trash managed-only). Left: 29 + 6 new (pending native, tile-entity decline, tile-entity native, cursor 10 decline, trash managed-only; the cursor 3 decline and the cursor-3 native state carried over).
+- Declined 7: right helmet, bag, item swap, dye (as 4a); left cursor 3 (favourite), tile-entity decline, cursor 10 sell.
+- Census: `[PLAYER] update: native=713771 managed=9 failures=0`; `56-slot:60/9/0`; `896:30`, `897:30`; `[CAN-HIT] CanHitLine calls=156486 mismatches=0`. Log `reports/run-server-59602.log`, battery line in `reports/tmp-8d2a4c/battery-line.txt`.
+
+### Gaps that remain (named, with the reason)
+1. **Sound, `ForceSlotState`, `NetMessage`** are not captured by the battery: no hook in the server tree (see 1 above). Their order and arguments are checked by the Rust unit tests only; their expected ids are checked by reading the code only (`PlaySound(12)` for the toggles, `7` for the transfers).
+2. **Cursor override 2 (chat)** is not run. Vanilla's `OverrideLeftClick` case 2 calls `ChatManager.AddChatText(FontAssets.MouseText.Value, ...)`, which measures the text with a `DynamicSpriteFont` (`GetStringSize`). The headless server has no font asset, so the managed arm cannot run (analysis from the code, not tested); the native wrapper declines on the flag (`LeftOverrideCursor`, release). Not tested headless; a chat state needs the client.
+3. **Context 6 (trash) in the Journey research path** (S5) is not run: the battery world is not Journey mode, so `TryResearchingItem` does not reach the research branch. The managed-only states show that the context is not admitted by the entry.
+4. **Shop contexts (15) and the other managed-only contexts** (3, 23-27, 32-39): not added to the battery (their managed bodies need the chest or shop UI state); the wrapper counts them as managed (`_managed`), which the battery does not check for them.
+5. **The `mouseItem` object identity** (gap 5 of 4b) stands: the carried item is a field copy.
+6. **Kinds B and C are not driven** (no live driver), as before.
+7. Unchanged from 8d2a: the ShiftForcedOn gap (ItemSlot.cs ~252), chests (8d2e), the blocked pulse (decision J, 8d2f), the crafting glow, decision E, the shop (8d5), S5.
+
+### Gate template (env lines, exact; use absolute paths on each command)
+- Cargo, from `rust/` (the lang probe is the 8b5 output folder, the data folder is what `tools/gen-lang-data.sh` wrote for it):
+  `TRS_SHADER_ASM=$HOME/.cache/xnb-shaders/work-7g1b/PixelShader.asm TRS_TILE_ASM=$HOME/.cache/xnb-shaders/work-7g1b/TileShader.asm TRS_LANG_PROBE=/home/luis/games/Terraria-port-decomp/terraria-migration/reports/tmp-8/s10-lang-k/lang-out TRS_LANG_DATA=$HOME/.local/share/terraria-rs/lang/en-US cargo test --release --workspace --no-fail-fast`
+  The probe folder (`reports/tmp-8/s10-lang-k/lang-out`: `tables_json.tsv`, `tables_init.tsv`, `categories.tsv`, `variations.tsv`, `names.tsv`, `battery.tsv`, `resources.txt`, `idfields.tsv`) and the data folder (`~/.local/share/terraria-rs/lang/en-US`) both exist. `reports/lang-probe` (the `build-lang-probe.sh` output folder) holds no probe output, so it is not the source. The test is env-gated (`vanilla_probe.rs`: without `TRS_LANG_PROBE` it prints that the comparison is skipped); with the variable set and the folder or data missing it panics (`expect("TRS_LANG_DATA")`), which is a setup error, not a failure of the code. Not changed.
+- Battery: the census line above, then `grep '\[SLOT-BATTERY\]'` on the server log. (There is no `tools/slot-click-battery.sh`: the battery is the census phase `slot-clicks`.)
+- Oracle sweep: `ORACLE_SLOT=1 SIM_INTERFACE=1 SIM_LIVE=1 SIM_SNAPSHOT_SWEEP=1 tools/run-oracle-server.sh The_Dope_Base <out> 600`; check the `[run-config]` line and the `[SIM] layout ok` and `snapshot sweep` lines in the server log.
+- NPC and projectile checks: `V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh <letter>` and `V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh <letter>`.
+- Flag-off world snapshot: `cd rust && cargo run --release -q -p trs_client --example world_snapshot -- <slot1 Worlds/The_Dope_Base.wld> <out.png> 2145,274 960x540 1 '12:00'`, then `cmp` with `reports/tmp-7c/ws/base.png`.
+- UI recordings: `tools/ui-inworld-run.sh <letter> <hud|chat|npcchat|inventory|chest|crafting>`, then `cmp` of `rec.jsonl` and `rec.jsonl.batch` against `reports/tmp-8/ui-<state>-r2` (hud, chat, npcchat) or `-r3` (inventory, chest, crafting). Chain script: `reports/tmp-8d2a4c/gates.sh`.
+
+### Gates (HEAD `80b56a6`; logs in `reports/tmp-8d2a4c/`)
+- `cargo test --release --workspace --no-fail-fast`: 50 result lines, 2178 passed, 0 failed, exit 0 (`cargo-test.log`).
+- Builds: `build-server` errors=0 (710 warnings), `build-host` errors=0 (715), `build-draw-probe` errors=0 (715).
+- Oracle sweep (600 ticks, slot 1): `[SIM] layout ok ... items=191/191 version=48`; `snapshot sweep: ticks 718, ... mismatches 0`.
+- NPC (`g6n1`/`g6n2`): `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0; DRAW 0; UNSTABLE 0`. Projectile (`h15`/`h16`): `types 1136; PASS 1114; DRAW 3; NO_PORT_PATH 19; THROWS 2; UNSTABLE 0` (same as 4a and 4b).
+- Flag-off world snapshot: `cmp` EQUAL to `reports/tmp-7c/ws/base.png`.
+- UI (`ui-inworld-run.sh 8d2a4c <state>`, `threw=0` on all six): hud 81, chat 92, npcchat 88 lines EQUAL to `-r2`; inventory 254, chest 344, crafting 254 EQUAL to `-r3`; `rec.jsonl.batch` EQUAL on all six.
+
+### 8d2a close-out
+- **Delivered (8d2a):** the carried row (snapshot v48, `ddd66f8`), bits 15-16 (`f06345f`), the client clocks (`ddd66f8`), `ItemSlot.RightClick` (entry 896, `03fb4de`) and `ItemSlot.LeftClick` (entry 897, `1021d3f`) for the plain pick, place, swap and merge in contexts 0 and 2 of the local inventory, CALL 866 ops 0, 1 and 2 (`AnnounceTransfer`, `ForceSlotState`, `NotifyItemPickup`), the `item-slot-boundaries` rewriter mode, kinds B and C (no driver), and the click battery (69 states, 0 mismatches, 0 effect mismatches over 63 compared effects; the sound and the coin and net calls not captured).
+- **Not in 8d2a:** the branches listed in the 4a/4b branch lists as declined (shop 15 to 8d5, trash 6 to S5, chests and banks to 8d2e, the release-click container, item swap and dye/equip to kind E), cursor overrides 2 (chat, font needed) and 6-10 of `OverrideLeftClick` (kinds A and D, S5; 10 is run only as a decline).
+- **Handoff to 8d2b:** the `ShiftForcedOn` gap (bit 15 is the key only; vanilla's `ShiftInUse` reads it too, `ItemSlot.cs` ~252) comes first, then kind D (`SLOT_ALT`) and the shift path that `SHIFT_TILE_ENTITY` declines. Kinds B and C need the client driver (a separate user decision) before any play test. S5 (Journey research) is still open and blocks context 6 and cursor 6.
