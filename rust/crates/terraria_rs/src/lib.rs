@@ -23,6 +23,7 @@ pub mod ffi_slice;
 pub mod hooks;
 pub mod item;
 pub mod item_record;
+pub mod chest_store;
 pub mod liquid;
 pub mod liquid_bridge;
 pub mod liquid_scheduler;
