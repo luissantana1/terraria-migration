@@ -192,7 +192,7 @@ internal static unsafe partial class PlayerBridge
 		if (id >= PlayerBridge.AuditCallFirst && id <= PlayerBridge.AuditCallLast) return ExecuteAuditCall(p, id, ref c, result);
 		// ABI 42 unit 55 (PlayerMountCalls.cs): the mount effects CALL 861.
 		if (id >= PlayerBridge.MountCallFirst && id <= PlayerBridge.MountCallLast) return ExecuteMountCall(p, id, ref c, result);
-		if (id == SlotCall.Fx) return ExecuteSlotCall(p, ref c);
+		if (id == SlotCall.Fx) return ExecuteSlotCall(p, ref c, result);
 		if (id >= CallReflectedFirst) return ExecuteReflectedCall(p, ref c, result);
 		if (id >= PlayerCall.CutTilesForItem && id <= PlayerCall.IsNotSameAsLastVisualized) return ExecuteItemSpecialCall(p, id, ref c, result);
 		switch (id)

@@ -27,7 +27,7 @@ use super::*;
 pub const ADMITTED: bool = true;
 
 pub fn admits(entry: i32) -> bool {
-    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE || entry == PLAYER_ENTRY_SLOT_EQUIP)
+    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE || entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE)
 }
 
 pub const SLOT_FLAG_MOUSE_RIGHT: i32 = 1 << 0;
@@ -82,6 +82,9 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
     }
     if state.args.kind as i32 == PLAYER_ENTRY_SLOT_EQUIP {
         return advance_equip(state, host, ctx);
+    }
+    if state.args.kind as i32 == PLAYER_ENTRY_SLOT_HIDE {
+        return advance_hide(state, host, ctx);
     }
     match (state.phase, host) {
         (0, None) => start(state, ctx),
@@ -738,6 +741,161 @@ fn start_equip(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCom
     yield_at(state, P_EQUIP_CALL, c)
 }
 
+// ---- Plan 70 8d2d: the hide-icon clicks of the equipment pages (entry 901, kind F `HIDE_TOGGLE`) ----
+//
+// Vanilla (pristine Main.cs): page 0 accessory hide, 42314-42333 (`hideVisibleAccessory[slot]` for slots 3..=9; no
+// `mouseLeftRelease` clear); misc page pet and light, 42119-42145 (`TogglePet` / `ToggleLight` for misc slots 0 and 1, then
+// `mouseLeftRelease = false`); misc page super cart, 42147-42170 (`enabledSuperCart` flipped when `unlockedSuperCart`, then
+// `mouseLeftRelease = false`). Each click plays sound 12. A click needs the button held and released, the mouse air (no carried
+// item) and the cursor on the icon (the client's hit test, `!IgnoreMouseInterface` included).
+//
+// What is native: the decision (every decline before any write), the buff clear of `TogglePet` / `ToggleLight` (ClearBuff, entry
+// 450 through a CALL, the 27 rule of `ToggleLight`: ClearBuff 102 and 101), the super cart flip (the record's
+// `enabled_super_cart`) and the sound. What is a host CALL: the flip of the managed hide bit (`hideVisibleAccessory[slot]` or
+// `hideMisc[slot]`, op 7), which the managed side owns (the snapshot reads it, and no native field exists); the result is the new bit.
+// Inputs (ints): `i0` toggle, `i1` slot, `i2` the `SLOT_H_FLAG_*` bits. Output: DONE, no ints.
+
+/// Toggle 0: `hideVisibleAccessory[slot]` (page 0, slots 3..=9).
+pub const SLOT_H_TOGGLE_ACCESSORY: i32 = 0;
+/// Toggle 1: `TogglePet` (slot 0) or `ToggleLight` (slot 1), `hideMisc[slot]` (misc page).
+pub const SLOT_H_TOGGLE_MISC: i32 = 1;
+/// Toggle 2: the super cart icon (`enabledSuperCart`, slot 0, shown only when `unlockedSuperCart`).
+pub const SLOT_H_TOGGLE_CART: i32 = 2;
+/// `Main.mouseLeft && Main.mouseLeftRelease` (the click).
+pub const SLOT_H_FLAG_MOUSE_LEFT: i32 = 1 << 0;
+pub const SLOT_H_FLAG_MOUSE_LEFT_RELEASE: i32 = 1 << 1;
+/// `Main.mouseItem.IsAir` (the icon branch needs an empty cursor).
+pub const SLOT_H_FLAG_MOUSE_AIR: i32 = 1 << 2;
+/// The cursor is on the icon's rectangle and `!PlayerInput.IgnoreMouseInterface` (the client's hit test).
+pub const SLOT_H_FLAG_ON_ICON: i32 = 1 << 3;
+
+const P_HIDE_FLIP: u16 = 9;
+const P_HIDE_BUFF: u16 = 10;
+const P_HIDE_SOUND: u16 = 11;
+const H_BUFF_ROW: usize = L_SPLIT;
+const SLOT_FX_HIDE_BUFF_TYPE_LIGHT: i32 = 27;
+
+/// The entry arguments (`PLAYER_ENTRY_SLOT_HIDE`) of a kind F record: the three ints as they are.
+pub fn hide_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
+    let ints = cmd.ints;
+    OutWriter::done().int(ints[0]).int(ints[1]).int(ints[2]).build().unwrap_or_default()
+}
+
+/// A CALL of a hooked entry with ints from ints[1..] (the shape of `u40_teleport`'s `call_with`).
+fn call_with(id: i32, ints: &[i32], floats: &[f32]) -> PlayerCommand {
+    let mut c = call(id);
+    for (k, v) in ints.iter().enumerate() {
+        c.ints[k + 1] = *v;
+    }
+    for (k, v) in floats.iter().enumerate() {
+        c.floats[k] = *v;
+    }
+    c
+}
+
+fn advance_hide(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    match (state.phase, host) {
+        (0, None) => start_hide(state, ctx),
+        (P_HIDE_FLIP, Some(h)) => after_hide_flip(state, h, ctx),
+        (P_HIDE_BUFF, Some(_)) => next_hide_buff(state, ctx),
+        (P_HIDE_SOUND, Some(_)) => done_hide(state),
+        _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
+fn done_hide(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
+    let c = OutWriter::done().build()?;
+    finish(state, c)
+}
+
+fn hide_sound(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
+    let mut c = PlayerCommand::new(PLAYER_CMD_SOUND);
+    c.ints[0] = 12;
+    c.ints[1] = -1;
+    c.ints[2] = -1;
+    c.ints[3] = 1;
+    c.floats[0] = 1.0;
+    c.floats[1] = 0.0;
+    yield_at(state, P_HIDE_SOUND, c)
+}
+
+fn start_hide(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let mut a = ArgReader::args(state);
+    let toggle = a.int()?;
+    let slot = a.int()?;
+    let flags = a.int()?;
+    let has = |bit: i32| flags & bit != 0;
+    // The toggle and slot are kept in the locals: the args are not read again after the managed flip.
+    state.locals[L_CTX] = toggle;
+    state.locals[L_SLOT] = slot;
+    // Declines, all before any write: an unknown toggle, a slot the icon does not have.
+    let slot_ok = match toggle {
+        SLOT_H_TOGGLE_ACCESSORY => (3..=9).contains(&slot),
+        SLOT_H_TOGGLE_MISC => (0..=1).contains(&slot),
+        SLOT_H_TOGGLE_CART => slot == 0,
+        _ => return Err(PLAYER_ERR_DECLINED),
+    };
+    if !slot_ok {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    // No click (or the cursor not on the icon, or a carried item): vanilla's branch does nothing.
+    if !(has(SLOT_H_FLAG_MOUSE_LEFT) && has(SLOT_H_FLAG_MOUSE_LEFT_RELEASE) && has(SLOT_H_FLAG_MOUSE_AIR) && has(SLOT_H_FLAG_ON_ICON)) {
+        return done_hide(state);
+    }
+    match toggle {
+        SLOT_H_TOGGLE_ACCESSORY => {
+            let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_HIDE_TOGGLE).int(0).int(slot).build()?;
+            yield_at(state, P_HIDE_FLIP, c)
+        }
+        SLOT_H_TOGGLE_MISC => {
+            // The pet or light row must exist (the clear reads its buffType); decline otherwise, before the managed flip.
+            if ctx.item_record(PLAYER_ITEM_ROW_MISC_EQUIP + slot).is_none() {
+                return Err(PLAYER_ERR_DECLINED);
+            }
+            let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_HIDE_TOGGLE).int(1).int(slot).build()?;
+            yield_at(state, P_HIDE_FLIP, c)
+        }
+        _ => {
+            // The icon is drawn only when `unlockedSuperCart`; otherwise the managed branch runs (declined here).
+            if state.record.unlocked_super_cart == 0 {
+                return Err(PLAYER_ERR_DECLINED);
+            }
+            state.record.enabled_super_cart ^= 1;
+            hide_sound(state)
+        }
+    }
+}
+
+fn after_hide_flip(state: &mut PlayerState, host: &PlayerHostResult, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let toggle = state.locals[L_CTX];
+    let slot = state.locals[L_SLOT];
+    // The accessory has no buff clear.
+    if toggle != SLOT_H_TOGGLE_MISC || host.int_value == 0 {
+        return hide_sound(state);
+    }
+    // TogglePet / ToggleLight hid the item: ClearBuff(miscEquips[slot].buffType); ToggleLight also clears 102 and 101 when that
+    // buffType is 27. The row was checked at the start and the flip does not change items.
+    let buff = ctx.item_record(PLAYER_ITEM_ROW_MISC_EQUIP + slot).ok_or(PLAYER_ERR_TABLE)?.buff_type;
+    state.locals[L_SPLIT] = buff;
+    state.locals[L_I] = 0;
+    state.locals[L_NUM] = if slot == 1 && buff == SLOT_FX_HIDE_BUFF_TYPE_LIGHT { 3 } else { 1 };
+    next_hide_buff(state, ctx)
+}
+
+fn next_hide_buff(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let i = state.locals[L_I];
+    if i >= state.locals[L_NUM] {
+        return hide_sound(state);
+    }
+    let value = match i {
+        0 => state.locals[H_BUFF_ROW],
+        1 => 102,
+        _ => 101,
+    };
+    state.locals[L_I] = i + 1;
+    yield_at(state, P_HIDE_BUFF, call_with(PLAYER_CALL_ENTRY_BASE + PLAYER_ENTRY_CLEAR_BUFF, &[value], &[]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1302,5 +1460,116 @@ mod equip_tests {
         assert_eq!(status, PLAYER_ERR_DECLINED, "context 2 has no equip branch");
         let (status, _) = drive(&mut items, args(0, 58, base));
         assert_eq!(status, PLAYER_ERR_DECLINED, "slot 58 is the carried row's slot range");
+    }
+}
+
+#[cfg(test)]
+mod hide_tests {
+    use super::*;
+    use crate::player::tests::{item_table, resume_items, run_item_entry};
+
+    const ALL: i32 = SLOT_H_FLAG_MOUSE_LEFT | SLOT_H_FLAG_MOUSE_LEFT_RELEASE | SLOT_H_FLAG_MOUSE_AIR | SLOT_H_FLAG_ON_ICON;
+
+    fn hargs(toggle: i32, slot: i32, flags: i32) -> PlayerCommand {
+        OutWriter::done().int(toggle).int(slot).int(flags).build().unwrap()
+    }
+
+    /// Drives the entry; `int_value` is the host's answer to the managed flip (the new bit). Returns the status, the final
+    /// state's record and the commands seen as (kind, ints[0], ints[1]).
+    fn drive(items: &mut [PlayerItemRow], a: PlayerCommand, record: PlayerRecord, int_value: i32) -> (i32, PlayerRecord, Vec<(u16, i32, i32)>) {
+        let (mut status, mut state, mut c) = run_item_entry(PLAYER_ENTRY_SLOT_HIDE, a, record, PlayerFacts::default(), PlayerWorldInput::default(), items);
+        let mut seen = Vec::new();
+        while status == 0 && c.kind != PLAYER_CMD_DONE {
+            seen.push((c.kind, { c.ints }[0], { c.ints }[1]));
+            let host = PlayerHostResult { int_value, ..PlayerHostResult::default() };
+            let (s, n, next) = resume_items(&state, host, items);
+            status = s;
+            state = n;
+            c = next;
+        }
+        (status, state.record, seen)
+    }
+
+    fn misc_row(items: &mut [PlayerItemRow], slot: usize, buff: i32) {
+        items[(PLAYER_ITEM_ROW_MISC_EQUIP as usize) + slot].present = 1;
+        items[(PLAYER_ITEM_ROW_MISC_EQUIP as usize) + slot].record.buff_type = buff;
+    }
+
+    #[test]
+    fn the_accessory_click_flips_the_managed_bit_then_plays_the_sound() {
+        let mut items = item_table();
+        let (status, _, seen) = drive(&mut items, hargs(SLOT_H_TOGGLE_ACCESSORY, 5, ALL), PlayerRecord::default(), 1);
+        assert_eq!(status, 0);
+        // CALL 866 (op 7: toggle 0, slot 5), then the sound 12.
+        assert_eq!(seen, vec![(PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_HIDE_TOGGLE), (PLAYER_CMD_SOUND, 12, -1)]);
+    }
+
+    #[test]
+    fn the_pet_hide_clears_its_buff_natively_and_the_light_clears_three() {
+        let mut items = item_table();
+        misc_row(&mut items, 0, 60);
+        let (status, _, seen) = drive(&mut items, hargs(SLOT_H_TOGGLE_MISC, 0, ALL), PlayerRecord::default(), 1);
+        assert_eq!(status, 0);
+        assert_eq!(seen, vec![(PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_HIDE_TOGGLE), (PLAYER_CMD_CALL, PLAYER_CALL_ENTRY_BASE + PLAYER_ENTRY_CLEAR_BUFF, 60), (PLAYER_CMD_SOUND, 12, -1)]);
+        let mut items = item_table();
+        misc_row(&mut items, 1, SLOT_FX_HIDE_BUFF_TYPE_LIGHT);
+        let (_, _, seen) = drive(&mut items, hargs(SLOT_H_TOGGLE_MISC, 1, ALL), PlayerRecord::default(), 1);
+        let clears: Vec<i32> = seen.iter().filter(|s| s.1 == PLAYER_CALL_ENTRY_BASE + PLAYER_ENTRY_CLEAR_BUFF).map(|s| s.2).collect();
+        assert_eq!(clears, vec![27, 102, 101], "ToggleLight clears its buff, then 102 and 101 when the buff is 27");
+    }
+
+    #[test]
+    fn a_misc_show_clears_nothing() {
+        let mut items = item_table();
+        misc_row(&mut items, 0, 60);
+        let (status, _, seen) = drive(&mut items, hargs(SLOT_H_TOGGLE_MISC, 0, ALL), PlayerRecord::default(), 0);
+        assert_eq!(status, 0);
+        assert_eq!(seen, vec![(PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_HIDE_TOGGLE), (PLAYER_CMD_SOUND, 12, -1)]);
+    }
+
+    #[test]
+    fn the_super_cart_flips_the_record_when_unlocked() {
+        let mut items = item_table();
+        let mut record = PlayerRecord::default();
+        record.unlocked_super_cart = 1;
+        let (status, record, seen) = drive(&mut items, hargs(SLOT_H_TOGGLE_CART, 0, ALL), record, 0);
+        assert_eq!((status, record.enabled_super_cart), (0, 1));
+        assert_eq!(seen, vec![(PLAYER_CMD_SOUND, 12, -1)]);
+        let (_, record, _) = drive(&mut items, hargs(SLOT_H_TOGGLE_CART, 0, ALL), record, 0);
+        assert_eq!(record.enabled_super_cart, 0, "a second click turns it off");
+    }
+
+    #[test]
+    fn the_declines_come_before_any_write() {
+        let mut items = item_table();
+        let mut record = PlayerRecord::default();
+        record.unlocked_super_cart = 0;
+        for a in [hargs(SLOT_H_TOGGLE_ACCESSORY, 2, ALL), hargs(SLOT_H_TOGGLE_ACCESSORY, 10, ALL), hargs(SLOT_H_TOGGLE_MISC, 2, ALL), hargs(SLOT_H_TOGGLE_CART, 1, ALL), hargs(7, 0, ALL), hargs(SLOT_H_TOGGLE_CART, 0, ALL)] {
+            let status = run_item_entry(PLAYER_ENTRY_SLOT_HIDE, a, record, PlayerFacts::default(), PlayerWorldInput::default(), &mut items).0;
+            assert_eq!(status, PLAYER_ERR_DECLINED, "{:?}", { a.ints });
+        }
+        // The misc pet with no item row (the table is short): declined before the managed flip.
+        let mut short = item_table();
+        short[PLAYER_ITEM_ROW_MISC_EQUIP as usize].present = 0;
+        let status = run_item_entry(PLAYER_ENTRY_SLOT_HIDE, hargs(SLOT_H_TOGGLE_MISC, 0, ALL), record, PlayerFacts::default(), PlayerWorldInput::default(), &mut short).0;
+        assert_eq!(status, PLAYER_ERR_DECLINED);
+    }
+
+    #[test]
+    fn no_click_is_a_no_op() {
+        let mut items = item_table();
+        for flags in [ALL & !SLOT_H_FLAG_MOUSE_LEFT_RELEASE, ALL & !SLOT_H_FLAG_MOUSE_AIR, ALL & !SLOT_H_FLAG_ON_ICON, 0] {
+            let (status, _, seen) = drive(&mut items, hargs(SLOT_H_TOGGLE_ACCESSORY, 3, flags), PlayerRecord::default(), 1);
+            assert_eq!((status, seen.len()), (0, 0), "flags {flags}");
+        }
+    }
+
+    #[test]
+    fn a_kind_f_record_becomes_the_entry_arguments() {
+        let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_SLOT_HIDE, reserved: 0, ints: [1, 1, ALL] };
+        let a = hide_entry_args(&cmd);
+        assert_eq!({ a.ints }[..3], [1, 1, ALL]);
+        assert_eq!(player_item_rows(PLAYER_ENTRY_SLOT_HIDE), PLAYER_ITEM_ROWS);
+        assert!(player_admitted(PLAYER_ENTRY_SLOT_HIDE));
     }
 }

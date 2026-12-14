@@ -4193,3 +4193,56 @@ Start: HEAD `c24f979`. Headless only; no play test. Logs in `reports/tmp-8d2c2/`
 
 ### Commits
 - The guard and the battery: the commit that adds this section, `tools/rewriter/Rewriter.cs`, `csharp/server/PortDiag/SlotClickBattery.cs`, `plans/70-ui-and-audio.md`, `CLAUDE.md` (local, not pushed). `server/` and `host/` are untracked build inputs, so the guard reaches them through the rewriter only.
+
+## 8d2d status (2026-12-14): kind F (the hide-icon clicks, entry 901) DONE natively; the managed hide bit flip is host CALL 866 op 7; battery 23 hide states, 0 mismatches; gates green; 8d2e NOT started
+
+Start: HEAD `d540d44`, clean tree. Headless only; no window, no play test, no live driver (no production hook in `Main.DrawInventory`). No snapshot bump, no input bit, no PlayerRecord change, no new client-kept value, no rewriter change. Super cart: `enabledSuperCart` and `unlockedSuperCart` are in the v47/v48 snapshot (`super_cart`) and in the native record (`enabled_super_cart`, `unlocked_super_cart`), so the cart toggle needed no question and no hard stop.
+
+### What was added (exact)
+1. **Entry 901, `SLOT_HIDE` (kind F, command kind 7, `PLAYER_LOCAL_CMD_SLOT_HIDE`), unit 56 (`u56_slot.rs`, `start_hide` / `after_hide_flip` / `next_hide_buff`).** Inputs `ints`: `i0` toggle (`SLOT_H_TOGGLE_ACCESSORY` 0, `SLOT_H_TOGGLE_MISC` 1, `SLOT_H_TOGGLE_CART` 2), `i1` slot, `i2` flags (`SLOT_H_FLAG_MOUSE_LEFT`, `_MOUSE_LEFT_RELEASE`, `_MOUSE_AIR`, `_ON_ICON`). Native order:
+   - Declines before any write: unknown toggle; accessory slot outside 3..=9 (page 0 icons); misc slot outside 0..=1; cart slot not 0; misc item row missing; cart locked (`unlocked_super_cart == 0`).
+   - No click (any of the four flags missing): DONE, no effect (vanilla's branch does nothing).
+   - Accessory (toggle 0): CALL 866 op 7 (managed `hideVisibleAccessory[slot]` flipped), then sound 12.
+   - Misc (toggle 1, pet = slot 0, light = slot 1): CALL 866 op 7 (managed `hideMisc[slot]` flipped; the result is the new bit in `IntValue`). When the new bit is hidden: `ClearBuff(miscEquips[slot].buffType)` as entry 450 through `PLAYER_CALL_ENTRY_BASE + 450`, and for light with buffType 27 also 102 and 101 (`ToggleLight`'s rule); then sound 12.
+   - Cart (toggle 2): `record.enabled_super_cart ^= 1` (native), then sound 12.
+2. **CALL 866 op 7 (`SLOT_FX_HIDE_TOGGLE`, `SlotCall.HideToggle`)**, `PlayerSlotCalls.cs` `ExecuteSlotCall` (now takes the host result): i2 0 = `hideVisibleAccessory[i3]`, 1 = `hideMisc[i3]`; flips the managed bit and returns it in `IntValue`. The managed `TogglePet` / `ToggleLight` are not called (their buff clear is native).
+3. **Wrapper `PlayerBridge.RunSlotHide`** (`PlayerSlotCalls.cs`): `Wants` check, flags, `RunEntry(901)`; a decline runs the managed branch passed in; after a native click on toggle 1 or 2 it sets `Main.mouseLeftRelease = false` (vanilla's client statement). `PlayerEntry.SlotHide = 901` (`PlayerBridge.cs`).
+4. **Route and row tests (`player.rs`):** entry 901 takes the full 101 item rows (`player_item_rows`, same as 900); the route test now expects 901 to have 101 rows and 902 to have 0 (it expected 901 to have 0 before). `PLAYER_ENTRY_SLOT_HIDE`, `PLAYER_LOCAL_CMD_SLOT_HIDE` (7), `SLOT_FX_HIDE_TOGGLE` (7) added.
+5. **Client record:** `slot_hide_record` (`trs_client/src/item_inputs.rs`, kind 7, `[toggle, slot, flags]`); no live driver yet, nothing sends it.
+6. **Unit tests (`u56_slot.rs` `hide_tests`, 7 tests):** the accessory click (CALL op 7 then sound, no clear), the pet clear (ClearBuff 60) and the light clear of three (27, 102, 101), a misc show (no clear), the cart flip on the record (on, then off), every decline before any write, no click is a no-op, the kind F record becomes the entry arguments.
+
+### Why the managed flip is a host CALL (not a native write)
+`hideVisibleAccessory` and `hideMisc` have no native writable field: the native player record carries `hide_visible_accessory` only as a per-tick input (`PlayerFacts`), and `hideMisc` is in no record at all. The snapshot (v46 `hide_misc`) is packed from the managed player. A native field would be a PlayerRecord change (a hard stop), so the flip is the host's, as the plan's "Any host-only effect goes through a CALL 866 op" rule says. The native side still owns the decision, the buff clears and the cart.
+
+### Battery (`SlotClickBattery.cs`, `RunHide`, census phase `slot-clicks`)
+- `[SLOT-BATTERY-HIDE] states 23, native 19, declined 4, failed 0, mismatches 0`
+- The vanilla arm is `HideIconManaged`: a transcription of Main.cs 42119-42145 (pet and light), 42147-42170 (cart) and 42314-42333 (accessories), with the vanilla `TogglePet` and `ToggleLight` calls (so the managed buff clear runs there). The native arm is `PlayerBridge.RunSlotHide` on the same state. Compared after each arm: `hideVisibleAccessory[0..9]`, `hideMisc[0..4]`, the cart flags, `Main.mouseLeftRelease`, and every `buffType` and `buffTime` (so the native buff clears must reach the managed player).
+- States: accessory 3, 5, 9 and 4 (show and hide), button held, carried item, cursor off the icon, slot 2 and slot 10 (declined); pet shown to hidden with buff 60, hidden to shown, buff absent; light shown to hidden with buff 27 (clears 27, 102, 101), with buff 40, hidden to shown, button held, carried item; misc slot 2 (declined); cart unlocked on to off and off to on, locked (declined), carried item, button held.
+- The existing click battery is unchanged in the census: `[SLOT-BATTERY] states 106, native 95, declined 8, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 78`.
+- Census (`PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1 ORACLE_SLOT=1 ORACLE_WAIT_CAP=400 tools/run-oracle-server.sh The_Dope_Base reports/tmp-8d2d/census 7000`, log `reports/run-server-150825.log`, `EXIT 0`): `[PLAYER] update: native=715751 managed=15 failures=0 ready=1`; `[CAN-HIT] CanHit calls=697 mismatches=0`, `CanHitLine calls=156486 mismatches=0`.
+- A first run crashed the server (`IndexOutOfRangeException` in the vanilla arm's transcription for slot 10: the icon test is the caller's, so the transcription now returns when the slot has no icon). The stuck process of that run was stopped by PID; the rerun is the one above.
+
+### Gates (HEAD `d540d44` plus this section; logs in `reports/tmp-8d2d/`, chain `reports/tmp-8d2d/gates.sh`, status `gates.status`)
+- `cargo test --release --workspace --no-fail-fast` (the 8d2a template env lines): 50 result lines, 2201 passed, 0 failed, exit 0 (`cargo-test.log`; was 2193, plus 7 kind F tests and 1 client test).
+- Builds: `build-server` errors=0 (710 warnings), `build-host` errors=0 (715), `build-draw-probe` errors=0 (715).
+- Oracle sweep (600 ticks, slot 1; `sweep.run.log`, server log `reports/run-server-159518.log`): `[SIM] layout ok: ... player=2034/2034 item=268/268 items=191/191 version=48`; `snapshot sweep: ticks 718, rows 13348, ... player rows 599, ... mismatches 0`.
+- NPC (`g6n1`/`g6n2`): `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0; DRAW 0; UNSTABLE 0`. Projectile (`h15`/`h16`): `types 1136; PASS 1114; DRAW 3; NO_PORT_PATH 19; THROWS 2; UNSTABLE 0` (both as before).
+- Flag-off world snapshot: `ws-cmp.txt` cmp EQUAL to `reports/tmp-7c/ws/base.png`.
+- UI (`ui-inworld-run.sh 8d2d <state>`, `threw=0` (`layers=43 drawn=43 threw=0`) on all six): `rec.jsonl` and `rec.jsonl.batch` EQUAL to `-r2` (hud, chat, npcchat) and `-r3` (inventory, chest, crafting).
+
+### Size
+- Rust: +308 lines changed (`u56_slot.rs` +271, `player.rs` +14 with one removed line, `trs_client/src/item_inputs.rs` +23).
+- C#: +199 lines changed (`SlotClickBattery.cs` +150, `PlayerSlotCalls.cs` +46 with one changed line, `PlayerBridge.cs` +1, `PlayerCalls.cs` 1 changed line).
+
+### Named gaps (not done in 8d2d, and why)
+1. **No live driver:** the wrapper runs only from the battery. The production clicks in `Main.DrawInventory` (42119-42170, 42314-42333) are not wrapped (no rewriter hook for them in this sub-step), so the live click still runs the managed branch. Same status as kinds A to E's clients (nothing sends the record).
+2. **The vanilla arm is a transcription** (the blocks are inline in `Main.DrawInventory` and cannot be called alone), not the renamed vanilla body as for `RightClickCSharp` and `LeftClickCSharp`.
+3. **Sounds are not captured by the battery** (no hook on `SoundEngine`); the sound 12 of each click is read from the code and from the entry's unit test (`(PLAYER_CMD_SOUND, 12, -1)`).
+4. **Client-only effects not modelled:** `NetMessage.SendData(4)` when `netMode == 1` (the client's sync, the snapshot carries the state), and the page-0 accessory branch does not clear `mouseLeftRelease` (vanilla; kept as is).
+5. **Gamepad hints** (the Grapple key branches, `ItemSlot.cs` 4125-4280): not covered; they run the managed body.
+6. **Vanity swaps** (8d2c gap 3, contexts 9 and 11) and the equipment page's right clicks: still open, not kind F.
+7. **Hide bits stay managed:** the native side has no field for `hideVisibleAccessory` or `hideMisc` (see above). Moving them native would be a PlayerRecord change (a question for the user).
+
+### Handoff (to 8d2e; 8d2e NOT started)
+- Next per the parts table: 8d2e (chest and bank clicks, `TryOpenContainer`, transfers; decision S2 needed), then 8d2f (blocked pulse, S3) and 8d2g (slot hover, draws only). Vanity swaps (named gap 6) are not assigned yet: the user says which sub-step takes them.
+- No hard stop was reached in 8d2d. Decision S2 (the chest rows) is still the user's, as in 8d2c.

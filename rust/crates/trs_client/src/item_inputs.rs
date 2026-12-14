@@ -727,6 +727,14 @@ pub fn slot_equip_record(context: i32, slot: i32, flags: i32) -> terraria_rs::pl
     terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_EQUIP, reserved: 0, ints: [context, slot, flags] }
 }
 
+/// The kind F record (`HIDE_TOGGLE`, decision 33) for a click on a hide icon of the equipment pages (plan 70 8d2d): `toggle` is
+/// `u56_slot::SLOT_H_TOGGLE_*` (accessory, misc, super cart), `flags` the `u56_slot::SLOT_H_FLAG_*` bits (the client's hit test
+/// and the mouse state). The client's `mouseLeftRelease = false` after a misc or cart click stays on the client. No live driver
+/// yet (8d2d): nothing sends it.
+pub fn slot_hide_record(toggle: i32, slot: i32, flags: i32) -> terraria_rs::player::PlayerLocalCommand {
+    terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_HIDE, reserved: 0, ints: [toggle, slot, flags] }
+}
+
 #[cfg(test)]
 mod slot_equip_tests {
     use super::*;
@@ -799,5 +807,20 @@ mod slot_right_tests {
         assert_eq!({ rec.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_RIGHT);
         let a = right_entry_args(&rec);
         assert_eq!({ a.ints }[..6], [0, 12, 3, 7, 2, 5]);
+    }
+}
+
+#[cfg(test)]
+mod slot_hide_tests {
+    use super::*;
+
+    #[test]
+    fn the_hide_record_becomes_the_entry_args() {
+        use terraria_rs::player::u56_slot::*;
+        let flags = SLOT_H_FLAG_MOUSE_LEFT | SLOT_H_FLAG_MOUSE_LEFT_RELEASE | SLOT_H_FLAG_MOUSE_AIR | SLOT_H_FLAG_ON_ICON;
+        let rec = slot_hide_record(SLOT_H_TOGGLE_MISC, 1, flags);
+        assert_eq!({ rec.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_HIDE);
+        let a = hide_entry_args(&rec);
+        assert_eq!({ a.ints }[..3], [1, 1, flags]);
     }
 }

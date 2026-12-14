@@ -257,6 +257,155 @@ internal static unsafe class SlotClickBattery
 		s.Resolved = Main.cursorOverride;
 	}
 
+	// ---- Plan 70 8d2d, kind F: the hide-icon clicks (entry 901). Each state is run twice on the census player: the vanilla
+	// branch (HideIconManaged, a transcription of Main.cs 42119-42170 and 42314-42333) and the wrapper (PlayerBridge.RunSlotHide,
+	// native entry 901, the managed flip as CALL 866 op 7). The hide bits, the super cart, the buffs and the client's
+	// mouseLeftRelease are compared after each arm. Sounds are not captured (the SoundEngine has no hook here).
+	private sealed class HideState
+	{
+		internal string Name; internal int Toggle, Slot; internal bool Left = true, Release = true, Air = true, OnIcon = true;
+		internal bool Unlocked, Enabled; internal bool[] Hide = new bool[10]; internal bool[] Misc = new bool[5];
+		internal int PetBuff, LightBuff; internal int[] Buffs = new int[0]; // pairs: index, type
+		internal bool ExpectNative = true;
+	}
+
+	/// The vanilla branch of one hide click (Main.cs 42119-42145 for pet and light, 42147-42170 for the super cart, 42314-42333 for the accessories).
+	private static void HideIconManaged(Player p, int toggle, int slot, bool mouseLeft, bool release, bool air, bool onIcon)
+	{
+		if (!air || !onIcon || !(mouseLeft && release)) return;
+		// The icon exists only for these slots (the vanilla branch is not reached for any other); the wrapper declines them.
+		if (toggle == SlotCall.HideAccessory ? !(slot >= 3 && slot <= 9) : toggle == SlotCall.HideMisc ? !(slot == 0 || slot == 1) : slot != 0) return;
+		switch (toggle)
+		{
+			case SlotCall.HideAccessory:
+				p.hideVisibleAccessory[slot] = !p.hideVisibleAccessory[slot];
+				Terraria.Audio.SoundEngine.PlaySound(12);
+				break;
+			case SlotCall.HideMisc:
+				if (slot == 0) p.TogglePet();
+				if (slot == 1) p.ToggleLight();
+				Main.mouseLeftRelease = false;
+				Terraria.Audio.SoundEngine.PlaySound(12);
+				break;
+			default:
+				if (!p.unlockedSuperCart) return;
+				p.enabledSuperCart = !p.enabledSuperCart;
+				Main.mouseLeftRelease = false;
+				Terraria.Audio.SoundEngine.PlaySound(12);
+				break;
+		}
+	}
+
+	private static string HideSig(Player p)
+	{
+		var sb = new System.Text.StringBuilder();
+		sb.Append("acc:");
+		for (int k = 0; k < 10; k++) sb.Append(p.hideVisibleAccessory[k] ? '1' : '0');
+		sb.Append(" misc:");
+		for (int k = 0; k < 5; k++) sb.Append(p.hideMisc[k] ? '1' : '0');
+		sb.Append(" cart:").Append(p.unlockedSuperCart ? 'u' : '-').Append(p.enabledSuperCart ? 'e' : '-');
+		sb.Append(" lr:").Append(Main.mouseLeftRelease ? 1 : 0);
+		sb.Append(" buffs:");
+		for (int k = 0; k < p.buffType.Length; k++) if (p.buffType[k] != 0 || p.buffTime[k] != 0) sb.Append(k).Append('=').Append(p.buffType[k]).Append('/').Append(p.buffTime[k]).Append(' ');
+		return sb.ToString();
+	}
+
+	private static List<HideState> HideStates()
+	{
+		var l = new List<HideState>();
+		void Add(string n, int toggle, int slot, Action<HideState> f = null, bool left = true, bool release = true, bool air = true, bool onIcon = true, bool native = true)
+		{
+			var s = new HideState { Name = n, Toggle = toggle, Slot = slot, Left = left, Release = release, Air = air, OnIcon = onIcon, ExpectNative = native, PetBuff = 60, LightBuff = 27 };
+			f?.Invoke(s);
+			l.Add(s);
+		}
+		Add("H accessory 3 shown -> hidden", SlotCall.HideAccessory, 3);
+		Add("H accessory 5 hidden -> shown", SlotCall.HideAccessory, 5, s => s.Hide[5] = true);
+		Add("H accessory 9 hidden -> shown", SlotCall.HideAccessory, 9, s => s.Hide[9] = true);
+		Add("H accessory 4 hidden, other slots hidden too", SlotCall.HideAccessory, 4, s => { s.Hide[4] = true; s.Hide[6] = true; });
+		Add("H accessory 3, button held (no release)", SlotCall.HideAccessory, 3, release: false);
+		Add("H accessory 3, carried item in the mouse", SlotCall.HideAccessory, 3, air: false);
+		Add("H accessory 3, cursor off the icon", SlotCall.HideAccessory, 3, onIcon: false);
+		Add("H accessory 2 (declined: no icon)", SlotCall.HideAccessory, 2, native: false);
+		Add("H accessory 10 (declined: out of range)", SlotCall.HideAccessory, 10, native: false);
+		Add("H pet shown -> hidden, buff 60 cleared", SlotCall.HideMisc, 0, s => s.Buffs = new[] { 3, 60, 4, 40 });
+		Add("H pet hidden -> shown (no clear)", SlotCall.HideMisc, 0, s => { s.Misc[0] = true; s.Buffs = new[] { 3, 60 }; });
+		Add("H pet shown -> hidden, buff absent", SlotCall.HideMisc, 0, s => s.Buffs = new[] { 4, 40 });
+		Add("H light shown -> hidden, buff 27 clears 27, 102, 101", SlotCall.HideMisc, 1, s => s.Buffs = new[] { 4, 27, 5, 102, 6, 101, 7, 40 });
+		Add("H light shown -> hidden, buff 40 clears 40 only", SlotCall.HideMisc, 1, s => { s.LightBuff = 40; s.Buffs = new[] { 4, 40, 5, 102 }; });
+		Add("H light hidden -> shown (no clear)", SlotCall.HideMisc, 1, s => { s.Misc[1] = true; s.Buffs = new[] { 4, 27 }; });
+		Add("H light, button held (no release)", SlotCall.HideMisc, 1, release: false);
+		Add("H light, carried item in the mouse", SlotCall.HideMisc, 1, air: false);
+		Add("H misc slot 2 (declined: no icon)", SlotCall.HideMisc, 2, native: false);
+		Add("H cart unlocked, enabled -> disabled", SlotCall.HideCart, 0, s => { s.Unlocked = true; s.Enabled = true; });
+		Add("H cart unlocked, disabled -> enabled", SlotCall.HideCart, 0, s => { s.Unlocked = true; s.Enabled = false; });
+		Add("H cart locked (declined: no icon)", SlotCall.HideCart, 0, s => { s.Unlocked = false; s.Enabled = true; }, native: false);
+		Add("H cart unlocked, carried item (no-op)", SlotCall.HideCart, 0, s => { s.Unlocked = true; s.Enabled = true; }, air: false);
+		Add("H cart unlocked, button held (no-op)", SlotCall.HideCart, 0, s => { s.Unlocked = true; s.Enabled = false; }, release: false);
+		return l;
+	}
+
+	private static void BuildHide(Player p, HideState s, int seq)
+	{
+		for (int k = 0; k < 10; k++) p.hideVisibleAccessory[k] = s.Hide[k];
+		for (int k = 0; k < 5; k++) p.hideMisc[k] = s.Misc[k];
+		p.unlockedSuperCart = s.Unlocked;
+		p.enabledSuperCart = s.Enabled;
+		p.miscEquips[0] = new Item(); p.miscEquips[0].buffType = s.PetBuff;
+		p.miscEquips[1] = new Item(); p.miscEquips[1].buffType = s.LightBuff;
+		Array.Clear(p.buffType, 0, p.buffType.Length);
+		Array.Clear(p.buffTime, 0, p.buffTime.Length);
+		for (int k = 0; k + 1 < s.Buffs.Length; k += 2) { p.buffType[s.Buffs[k]] = s.Buffs[k + 1]; p.buffTime[s.Buffs[k]] = 600; }
+		Main.mouseItem = s.Air ? new Item() : It(ItemID.DirtBlock, 1);
+		Main.mouseLeft = s.Left;
+		Main.mouseLeftRelease = s.Release;
+		Main.rand = new UnifiedRandom(7101 + seq);
+	}
+
+	private static void RunHide(Player p)
+	{
+		bool[] savedHide = (bool[])p.hideVisibleAccessory.Clone();
+		bool[] savedMisc = new bool[5];
+		for (int k = 0; k < 5; k++) savedMisc[k] = p.hideMisc[k];
+		int[] savedType = (int[])p.buffType.Clone(), savedTime = (int[])p.buffTime.Clone();
+		Item savedPet = p.miscEquips[0], savedLight = p.miscEquips[1], savedMouse = Main.mouseItem;
+		bool savedUnlocked = p.unlockedSuperCart, savedEnabled = p.enabledSuperCart, savedL = Main.mouseLeft, savedLR = Main.mouseLeftRelease;
+		UnifiedRandom savedRand = Main.rand;
+		int states = 0, native = 0, declined = 0, failed = 0, mismatches = 0;
+		try
+		{
+			foreach (HideState s in HideStates())
+			{
+				states++;
+				BuildHide(p, s, states);
+				HideIconManaged(p, s.Toggle, s.Slot, s.Left, s.Release, s.Air, s.OnIcon);
+				string a = HideSig(p);
+				BuildHide(p, s, states);
+				long n0 = PlayerBridge.NativeCalls(PlayerEntry.SlotHide), d0 = PlayerBridge.DeclinedCalls(PlayerEntry.SlotHide), f0 = PlayerBridge.Failures(PlayerEntry.SlotHide);
+				PlayerBridge.RunSlotHide(p, s.Toggle, s.Slot, s.Left, s.Release, s.Air, s.OnIcon, () => HideIconManaged(p, s.Toggle, s.Slot, s.Left, s.Release, s.Air, s.OnIcon));
+				long dn = PlayerBridge.NativeCalls(PlayerEntry.SlotHide) - n0, dd = PlayerBridge.DeclinedCalls(PlayerEntry.SlotHide) - d0, df = PlayerBridge.Failures(PlayerEntry.SlotHide) - f0;
+				string b = HideSig(p);
+				native += (int)dn; declined += (int)dd; failed += (int)df;
+				string where = null;
+				if (a != b) where = "managed [" + a + "] native [" + b + "]";
+				if (df != 0) where = (where ?? "") + " (native failed)";
+				if (s.ExpectNative && dn != 1) where = (where ?? "") + " (expected native, native " + dn + " declined " + dd + ")";
+				if (!s.ExpectNative && dd != 1) where = (where ?? "") + " (expected decline, native " + dn + " declined " + dd + ")";
+				if (where != null) { mismatches++; Console.WriteLine("[SLOT-BATTERY-HIDE] MISMATCH " + s.Name + ": " + where); }
+			}
+		}
+		finally
+		{
+			for (int k = 0; k < 10; k++) p.hideVisibleAccessory[k] = savedHide[k];
+			for (int k = 0; k < 5; k++) p.hideMisc[k] = savedMisc[k];
+			for (int k = 0; k < savedType.Length; k++) { p.buffType[k] = savedType[k]; p.buffTime[k] = savedTime[k]; }
+			p.miscEquips[0] = savedPet; p.miscEquips[1] = savedLight;
+			p.unlockedSuperCart = savedUnlocked; p.enabledSuperCart = savedEnabled;
+			Main.mouseItem = savedMouse; Main.mouseLeft = savedL; Main.mouseLeftRelease = savedLR; Main.rand = savedRand;
+		}
+		Console.WriteLine("[SLOT-BATTERY-HIDE] states " + states + ", native " + native + ", declined " + declined + ", failed " + failed + ", mismatches " + mismatches);
+	}
+
 	internal static void Run(Player p)
 	{
 		MethodInfo managedRight = typeof(ItemSlot).GetMethod("RightClickCSharp", BindingFlags.NonPublic | BindingFlags.Static);
@@ -347,6 +496,7 @@ internal static unsafe class SlotClickBattery
 			Main.stackSplit = savedSplit; Main.superFastStack = savedFast; Main.stackDelay = savedDelay; Main.mouseRight = savedR; Main.mouseRightRelease = savedRR;
 			Main.mouseLeft = savedL; Main.mouseLeftRelease = savedLR; Main.cursorOverride = savedCursor; Main.keyState = savedKeys;
 		}
+		RunHide(p);
 		Console.WriteLine("[SLOT-BATTERY] states " + states + ", native " + native + ", declined " + declined + ", managed-only " + managedOnly + ", failed " + failed + ", mismatches " + mismatches + ", effect mismatches " + effectMismatches + ", effects compared " + effectsCompared);
 	}
 }

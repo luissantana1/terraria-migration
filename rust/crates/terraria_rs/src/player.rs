@@ -810,6 +810,9 @@ pub const PLAYER_ENTRY_SLOT_TOGGLE: i32 = 899;
 // Plan 70 8d2c: ItemSlot.RightClick's equipment branches on context 0 (TryItemSwap, SwapEquip): kind E `EQUIP_SWAP`. The
 // bodies are host CALLs (PLAYER_CALL_SLOT_FX ops 5 and 6); the native entry takes the decision and the newAndShiny clear.
 pub const PLAYER_ENTRY_SLOT_EQUIP: i32 = 900;
+// Plan 70 8d2d (kind F): the hide-icon toggles of the equipment pages (accessory hide on page 0, pet and light hide and the super
+// cart on the misc page), run as entry 901. The managed hide bit is flipped by CALL op 7; the buff clears are native.
+pub const PLAYER_ENTRY_SLOT_HIDE: i32 = 901;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1475,6 +1478,10 @@ pub const SLOT_FX_TRY_ITEM_SWAP: i32 = 5;
 /// `ItemSlot.SwapEquip(inv, 0, slot)` (plan 70 8d2c, kind E): the managed call (dye, misc, armour and accessory swaps with
 /// their sounds and achievements, and the display transfers): i2 slot.
 pub const SLOT_FX_SWAP_EQUIP: i32 = 6;
+/// The managed flip of a hide bit (plan 70 8d2d, kind F): `Player.hideVisibleAccessory[slot]` (i2 = 0) or `Player.hideMisc[slot]`
+/// (i2 = 1) is inverted on the host; the result (`IntValue`) is the new bit (1 when hidden). The buff clear of `TogglePet` and
+/// `ToggleLight` is native (entry 450 through a CALL). i3 slot.
+pub const SLOT_FX_HIDE_TOGGLE: i32 = 7;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -1690,6 +1697,9 @@ pub const PLAYER_LOCAL_CMD_SLOT_TOGGLE: u16 = 2;
 /// Kind E `EQUIP_SWAP` (plan 70 8d2c, decision 33): the equipment branches of `ItemSlot.RightClick` on the owner's inventory,
 /// context 0, run as entry [`PLAYER_ENTRY_SLOT_EQUIP`]. `ints`: context, slot, the `u56_slot::SLOT_E_FLAG_*` bits.
 pub const PLAYER_LOCAL_CMD_SLOT_EQUIP: u16 = 6;
+/// Kind F `HIDE_TOGGLE` (plan 70 8d2d, decision 33): the hide-icon click of the equipment pages, run as entry
+/// [`PLAYER_ENTRY_SLOT_HIDE`]. `ints`: toggle (`u56_slot::SLOT_H_TOGGLE_*`), slot, the `u56_slot::SLOT_H_FLAG_*` bits.
+pub const PLAYER_LOCAL_CMD_SLOT_HIDE: u16 = 7;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2048,7 +2058,7 @@ pub const fn is_kill_me_item_entry(entry: i32) -> bool {
 /// for ABI 32 entries and the hot item-free ABI 34 entries, rows 0..=60 for ABI 33 entries, all 101 for the other ABI 34
 /// entries.
 pub const fn player_item_rows(entry: i32) -> usize {
-    if entry == PLAYER_ENTRY_SLOT_EQUIP {
+    if entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE {
         // Unit 56 kind E (8d2c): the equipment rows 61..=100 too (the swap bodies write armour, dye and misc equips; the host
         // runs them as CALLs and repacks the table after each command).
         PLAYER_ITEM_ROWS
@@ -3374,7 +3384,7 @@ pub(crate) mod tests {
         let shoot = [u17_shoot_a::ADMITTED, u18_shoot_b::ADMITTED, u19_shoot_c::ADMITTED];
         assert_eq!(player_admitted(PLAYER_ENTRY_SHOOT), shoot.iter().all(|&a| a), "ItemCheck_Shoot is admitted only when all three segments are");
         assert_eq!(PLAYER_ENTRY_SLOTS, 912);
-        assert_eq!((player_item_rows(PLAYER_ENTRY_SLOT_RIGHT), player_item_rows(PLAYER_ENTRY_SLOT_LEFT), player_item_rows(PLAYER_ENTRY_SLOT_EQUIP), trs_player_item_rows(PLAYER_ENTRY_SLOT_EQUIP + 1)), (61, 61, 101, 0));
+        assert_eq!((player_item_rows(PLAYER_ENTRY_SLOT_RIGHT), player_item_rows(PLAYER_ENTRY_SLOT_LEFT), player_item_rows(PLAYER_ENTRY_SLOT_EQUIP), player_item_rows(PLAYER_ENTRY_SLOT_HIDE), trs_player_item_rows(PLAYER_ENTRY_SLOT_HIDE + 1)), (61, 61, 101, 101, 0));
         assert!(player_admitted(PLAYER_ENTRY_APPLY_REUSE_DELAY) && player_admitted(PLAYER_ENTRY_HAS_AMMO) && player_admitted(PLAYER_ENTRY_SET_MELEE_HIT_COOLDOWN), "N33-001 ports");
         let buff_segments = [u25_buffs_a::ADMITTED, u26_buffs_b::ADMITTED, u27_buffs_c::ADMITTED];
         assert_eq!(player_admitted(PLAYER_ENTRY_UPDATE_BUFFS), buff_segments.iter().all(|&a| a), "UpdateBuffs is admitted only when all three segments are");

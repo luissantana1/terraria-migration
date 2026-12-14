@@ -13,6 +13,11 @@ internal static class SlotCall
 	internal const int Announce = 0, CoinState = 1, Notify = 2, SoundTrash = 3, TurnToAir = 4;
 	// kind E (entry 900, plan 70 8d2c): the managed bodies of RightClick's equipment branches, run as host CALLs.
 	internal const int TryItemSwap = 5, SwapEquip = 6;
+	// kind F (entry 901, plan 70 8d2d): the managed hide bit flip (i2 0 = hideVisibleAccessory[i3], 1 = hideMisc[i3]); the result is the new bit.
+	internal const int HideToggle = 7;
+	internal const int HideAccessory = 0, HideMisc = 1, HideCart = 2;
+	// kind F flags: the u56_slot.rs SLOT_H_FLAG_* bits.
+	internal const int HideMouseLeft = 1, HideMouseLeftRelease = 2, HideMouseAir = 4, HideOnIcon = 8;
 	// kind E flags: the u56_slot.rs SLOT_E_FLAG_* bits.
 	internal const int EquipMouseRight = 1, EquipMouseRightRelease = 2, EquipPending = 4, EquipGamepadUI = 8, EquipMouseCannotStack = 16, EquipOpenableBag = 32, EquipItemSwap = 64, EquipEquip = 128, EquipItemAnimation = 256;
 	internal const int FlagMouseRight = 1, FlagMouseRightRelease = 2, FlagGamepadUI = 4, FlagPending = 8, FlagCanItemSwapAt = 16, FlagOpenableBag = 32, FlagHasItemSwap = 64, FlagCanBeEquipped = 128;
@@ -28,7 +33,7 @@ internal static class SlotCall
 
 internal static unsafe partial class PlayerBridge
 {
-	private static bool ExecuteSlotCall(Player p, ref NativeNpcCommand c)
+	private static bool ExecuteSlotCall(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result)
 	{
 		switch (c.Ints[1])
 		{
@@ -70,6 +75,23 @@ internal static unsafe partial class PlayerBridge
 				if (c.Ints[2] < 0 || c.Ints[2] >= p.inventory.Length) return false;
 				ItemSlot.SwapEquip(p.inventory, 0, c.Ints[2]);
 				return true;
+			case SlotCall.HideToggle:
+				// kind F: the managed hide bit (`hideVisibleAccessory[slot]` or `hideMisc[slot]`) inverted, as TogglePet and the accessory click do;
+				// the buff clear of TogglePet / ToggleLight is native (entry 450). The new bit goes back in IntValue.
+				{
+					int slot = c.Ints[3];
+					if (c.Ints[2] == SlotCall.HideAccessory)
+					{
+						if (slot < 0 || slot >= p.hideVisibleAccessory.Length) return false;
+						p.hideVisibleAccessory[slot] = !p.hideVisibleAccessory[slot];
+						result->IntValue = p.hideVisibleAccessory[slot] ? 1 : 0;
+						return true;
+					}
+					if (c.Ints[2] != SlotCall.HideMisc || slot < 0 || slot > 1) return false;
+					p.hideMisc[slot] = !p.hideMisc[slot];
+					result->IntValue = p.hideMisc[slot] ? 1 : 0;
+					return true;
+				}
 			case SlotCall.TurnToAir:
 				// ItemSlot.OverrideLeftClick's `item.TurnToAir()` on the inventory object (the managed call, so SetDefaults(0) keeps its fields).
 				if (c.Ints[2] < 0 || c.Ints[2] >= p.inventory.Length) return false;
@@ -117,6 +139,28 @@ internal static unsafe partial class PlayerBridge
 		a.MaxRowPlus1 = ItemRowLoose0 + 1;
 		if (RunEntry(p, entry, ref a)) { Main.stackSplit = a.Done.Ints[0]; return; }
 		managed(inv, context, slot);
+	}
+
+	/// The hide-icon click of the equipment pages (plan 70 8d2d, kind F, entry 901). `managed` is vanilla's branch for this click
+	/// (the battery's transcription of Main.cs 42119-42170 and 42314-42333); a decline runs it. The click itself is `clicked`:
+	/// the button held and released, the mouse air and the cursor on the icon. Returns true when the entry handled it.
+	internal static bool RunSlotHide(Player p, int toggle, int slot, bool mouseLeft, bool mouseLeftRelease, bool mouseAir, bool onIcon, Action managed)
+	{
+		bool clicked = mouseLeft && mouseLeftRelease && mouseAir && onIcon;
+		if (!Wants(p, PlayerEntry.SlotHide)) { managed(); return false; }
+		int flags = 0;
+		if (mouseLeft) flags |= SlotCall.HideMouseLeft;
+		if (mouseLeftRelease) flags |= SlotCall.HideMouseLeftRelease;
+		if (mouseAir) flags |= SlotCall.HideMouseAir;
+		if (onIcon) flags |= SlotCall.HideOnIcon;
+		PlayerArgs a = default;
+		a.I(toggle); a.I(slot); a.I(flags);
+		a.Loose0 = Main.mouseItem;
+		a.MaxRowPlus1 = ItemRowLoose0 + 1;
+		if (!RunEntry(p, PlayerEntry.SlotHide, ref a)) { managed(); return false; }
+		// TogglePet, ToggleLight and the cart set the client's mouseLeftRelease (the accessory branch does not).
+		if (clicked && toggle != SlotCall.HideAccessory) Main.mouseLeftRelease = false;
+		return true;
 	}
 
 	/// ItemSlot.LeftClick (the rewriter's wrapper): native for the local player's own inventory, contexts 0 and 2 (plan 70 8d2a-4b).
