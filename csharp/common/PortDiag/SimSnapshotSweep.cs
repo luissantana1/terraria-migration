@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Terraria.GameContent;
 using Terraria.GameContent.Events;
+using Terraria.ID;
 
 namespace Terraria.PortDiag;
 
@@ -92,6 +93,52 @@ internal static unsafe class SimSnapshotSweep
 		CheckPlayers();
 		CheckLights();
 		CheckItems();
+		CheckContainer();
+	}
+
+	// Version 49 (plan 70 8d2e part C, decision 40): the open container of the item owner, read back and compared with the managed
+	// container of the owner after this tick: the row count, the owner, every row byte for byte (the managed rows, colours
+	// included), and the 62 scalars when rows are present. Non-vacuity: the non-empty rows are counted per kind (chest, bank).
+	private static readonly SimHost.NativeItemRow[] _contBuf = new SimHost.NativeItemRow[SimHost.ContainerRows];
+	private static readonly SimHost.NativeItemRow[] _contWant = new SimHost.NativeItemRow[SimHost.ContainerRows];
+	private static readonly byte[] _contColours = new byte[SimHost.ContainerRows * 4];
+	private static long _contTables, _contClosed, _contOpenChest, _contOpenBank, _contRowsChecked, _contChestNonEmpty, _contBankNonEmpty, _contScalarsChecked;
+
+	private static unsafe void CheckContainer()
+	{
+		int count;
+		byte owner;
+		SimHost.NativeContainerScalars got;
+		byte hasGot;
+		int status = SimHost.ReadContainer(_contBuf, out count, out owner, out got, out hasGot);
+		if (status != 0) { Miss("container read status " + status); return; }
+		_contTables++;
+		int slot = SimHost.ItemOwnerSlot();
+		byte wantOwner = slot < 0 ? SimHost.ItemOwnerNone : (byte)slot;
+		Player p = slot < 0 ? null : Main.player[slot];
+		int chest = p == null ? -1 : p.chest;
+		if (chest == -1 || p == null) _contClosed++;
+		else if (chest >= 0) _contOpenChest++;
+		else _contOpenBank++;
+		Chest c = SimHost.ContainerObjectOf(p, chest);
+		int want = SimHost.PackContainerRows(c, _contWant);
+		SimHost.ColoursOf(_contWant, want, _contColours);
+		if (count != want || owner != wantOwner || hasGot != (want > 0 ? 1 : 0)) { Miss("container header rows " + count + " expected " + want + " owner " + owner + " expected " + wantOwner + " at tick " + SimHost.Tick); return; }
+		for (int k = 0; k < count; k++)
+		{
+			_contRowsChecked++;
+			SimHost.NativeItemRow a = _contBuf[k], b = _contWant[k];
+			if (a.Rec.type != 0) { if (chest >= 0) _contChestNonEmpty++; else _contBankNonEmpty++; }
+			byte* pa = (byte*)&a, pb = (byte*)&b;
+			for (int i = 0; i < sizeof(SimHost.NativeItemRow); i++) if (pa[i] != pb[i]) { Miss("container row " + k + " byte " + i + " at tick " + SimHost.Tick); break; }
+		}
+		if (want > 0)
+		{
+			_contScalarsChecked++;
+			SimHost.NativeContainerScalars sc = SimHost.ContainerScalarsOf(p, c);
+			byte* pa = (byte*)&got, pb = (byte*)&sc;
+			for (int i = 0; i < sizeof(SimHost.NativeContainerScalars); i++) if (pa[i] != pb[i]) { Miss("container scalars byte " + i + " at tick " + SimHost.Tick); break; }
+		}
 	}
 
 	// Version 44 (plan 70 8d1 part 0, decision 27): the owner's item table, read back and compared row by row and byte for byte with
@@ -359,6 +406,61 @@ internal static unsafe class SimSnapshotSweep
 	{
 		if (!On) return;
 		SmartCursorOracle.Report();
-		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
+		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + "), container scalars " + _contScalarsChecked + ", mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
+	}
+}
+
+// Version 49 (plan 70 8d2e part C): SNAP_CHEST_FIXTURE=1 (off by default, oracle copies only) makes the owner's container change so the
+// sweep's open-container check is not vacuous. Every 100 ticks the phase cycles: a world chest open (the first chest with 3+ rows: rows
+// 0-2 get wood with a stack and a colour), the owner's piggy bank open (its rows 0-2 likewise), then closed. The owner's voidVault,
+// disableVoidBag and one chest-stack bit are set during the open phases. Managed writes only; the store takes them at the flush.
+internal static class SnapChestFixture
+{
+	internal static readonly bool On = PortDiagEnv.Get("SNAP_CHEST_FIXTURE") == "1";
+	internal static long Phases;
+
+	internal static void Run()
+	{
+		if (!On) return;
+		int slot = SimHost.ItemOwnerSlot();
+		if (slot < 0) return;
+		Player p = Main.player[slot];
+		int phase = (int)((SimHost.Tick / 100) % 3);
+		Phases++;
+		if (phase == 2)
+		{
+			p.chest = -1;
+			return;
+		}
+		Chest c = null;
+		if (phase == 0)
+		{
+			for (int i = 0; i < ChestBridge.WorldChests && c == null; i++)
+			{
+				Chest cand = Main.chest[i];
+				if (cand != null && !cand.bankChest && cand.item.Length >= 3) c = cand;
+			}
+			if (c == null) { p.chest = -1; return; }
+			p.chest = Array.IndexOf(Main.chest, c);
+			p.chestX = c.x;
+			p.chestY = c.y;
+		}
+		else
+		{
+			c = p.bank;
+			p.chest = -2;
+		}
+		p.disableVoidBag = 2;
+		p.voidVaultInfo[0] = true;
+		p.inventoryChestStack[5] = true;
+		Item[] arr = c.item;
+		for (int k = 0; k < 3; k++)
+		{
+			Item it = arr[k];
+			if (it == null) { it = new Item(); arr[k] = it; }
+			if (it.type != ItemID.Wood) it.SetDefaults(ItemID.Wood);
+			it.stack = k + 1;
+			it.color = new Microsoft.Xna.Framework.Color(10 * k + 1, 20, 30, 255);
+		}
 	}
 }

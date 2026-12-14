@@ -324,6 +324,19 @@ internal static unsafe class SimHost
 		public byte ColorR, ColorG, ColorB, ColorA;
 	}
 
+	// Version 49 (plan 70 8d2e part C, decision 40): the open container's scalars, 62 bytes, sent only while a container is open.
+	[StructLayout(LayoutKind.Sequential, Pack = 1)]
+	internal unsafe struct NativeContainerScalars
+	{
+		public int ChestX;
+		public int ChestY;
+		public byte NameLen;
+		public fixed ushort Name[20];
+		public int DisableVoidBag;
+		public byte VoidVault;
+		public ulong ChestStack;
+	}
+
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
 	internal struct NativeWorldSnap
 	{
@@ -406,7 +419,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 48;
+	internal const uint SnapVersion = 49;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -416,6 +429,10 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_player_layout(out int row);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_items(NativeItemRow* rows, int count, byte owner);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_items(NativeItemRow* rows, int capacity, out int count, out byte owner);
+	// Version 49 (plan 70 8d2e part C, decision 40): the open container of the item owner (rows packed natively from the store).
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_container(int chest, byte owner, NativeContainerScalars* scalars, byte* colors, int ncolors);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_read_container(NativeItemRow* rows, int capacity, out int count, out byte owner, NativeContainerScalars* scalars, out byte hasScalars);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_container_layout(out int row, out int scalars, out int rows);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_item_layout(out int row, out int tableRows);
 
 	// Step 1d part 8: true when the pumps and the host queue presentation as effects (SIM_EFFECTS=1, set in On).
@@ -472,7 +489,9 @@ internal static unsafe class SimHost
 		ok &= LightRecorder.trs_sim_light_layout(out lightRow) == 0 && lightRow == sizeof(LightRecorder.Row);
 		int itemRow, itemRows;
 		ok &= trs_sim_item_layout(out itemRow, out itemRows) == 0 && itemRow == sizeof(NativeItemRow) && itemRows == ItemTableRows;
-		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " version=" + snapVersion);
+		int contRow, contScalars, contRows;
+		ok &= trs_sim_container_layout(out contRow, out contScalars, out contRows) == 0 && contRow == sizeof(NativeItemRow) && contScalars == sizeof(NativeContainerScalars) && contRows == ContainerRows;
+		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " containers=" + contRows + "/" + ContainerRows + " containerRow=" + contRow + "/" + sizeof(NativeItemRow) + " scalars=" + contScalars + "/" + sizeof(NativeContainerScalars) + " version=" + snapVersion);
 		return ok;
 	}
 
@@ -521,6 +540,8 @@ internal static unsafe class SimHost
 	{
 		// Plan 70 8d2e part A: the managed chest rows reach the native store at each tick end, and the census (CHEST_CENSUS=1)
 		// checks it. Before the sim guard: Main calls EndTick in every run, so the census does not need the sim on.
+		// Version 49 (plan 70 8d2e part C): the open-container fixture (SNAP_CHEST_FIXTURE=1, off by default) before the flush.
+		SnapChestFixture.Run();
 		ChestBridge.EndTick();
 		ChestCensus.EndTick((long)Main.GameUpdateCount);
 		ChestSaveDump.EndTick((long)Main.GameUpdateCount);
@@ -606,6 +627,8 @@ internal static unsafe class SimHost
 		// Version 44 (decision 27): the owner's item table, after the players.
 		PackItemTable(_itemRows, out _itemOwner);
 		fixed (NativeItemRow* pi = _itemRows) trs_sim_snapshot_push_items(pi, ItemTableRows, _itemOwner);
+		// Version 49 (decision 40): the item owner's open container, after the item table.
+		PushContainer();
 		trs_sim_snapshot_publish();
 		Entities += n;
 		if (!string.IsNullOrEmpty(DumpPath)) WriteDump(world, n, nt, np, npl);
@@ -652,6 +675,111 @@ internal static unsafe class SimHost
 		}
 		PutItemRow(dst, at++, ItemListCarried, 0, Main.mouseItem);
 		if (at != ItemTableRows) throw new InvalidOperationException("item table has " + at + " rows, not " + ItemTableRows);
+	}
+
+	// Version 49 (plan 70 8d2e part C, decision 40): the open container of the item owner. Player.chest >= 0 is a world chest
+	// (Main.chest), -2 to -5 the owner's bank (piggy, safe, defender's forge, void vault), -1 closed. The rows come from the native
+	// store (trs_sim_snapshot_push_container packs them, with the name); the colours (the store keeps none) and the scalars come
+	// from the managed owner. SNAP_CHEST_NEG=1 pushes a closed container (the sweep's negative: the open one must mismatch).
+	internal const int ContainerRows = 40;
+	internal const byte ItemListChest = 13;
+	internal static readonly bool ContainerSkip = PortDiagEnv.Get("SNAP_CHEST_NEG") == "1";
+	private static readonly NativeItemRow[] _containerRows = new NativeItemRow[ContainerRows];
+	private static readonly NativeItemRow[] _containerDump = new NativeItemRow[ContainerRows];
+	private static readonly byte[] _containerColors = new byte[ContainerRows * 4];
+
+	// The managed container of Player.chest, or null when closed or absent.
+	internal static Chest ContainerObjectOf(Player p, int chest)
+	{
+		if (p == null) return null;
+		if (chest >= 0) return chest < Main.chest.Length ? Main.chest[chest] : null;
+		switch (chest)
+		{
+			case -2: return p.bank;
+			case -3: return p.bank2;
+			case -4: return p.bank3;
+			case -5: return p.bank4;
+			default: return null;
+		}
+	}
+
+	// The managed rows of a container into dst[0..n): a null row is a zero row. Returns n = min(item count, ContainerRows).
+	internal static int PackContainerRows(Chest c, NativeItemRow[] dst)
+	{
+		if (c == null) return 0;
+		Item[] arr = c.item;
+		int n = Math.Min(arr.Length, ContainerRows);
+		for (int k = 0; k < n; k++)
+		{
+			Item it = arr[k];
+			if (it == null)
+			{
+				dst[k] = default;
+				dst[k].List = ItemListChest;
+				dst[k].Slot = (byte)k;
+			}
+			else PutItemRow(dst, k, ItemListChest, k, it);
+		}
+		return n;
+	}
+
+	// The colours of the first n rows, RGBA, zero for the rest.
+	internal static void ColoursOf(NativeItemRow[] rows, int n, byte[] colours)
+	{
+		Array.Clear(colours, 0, colours.Length);
+		for (int k = 0; k < n; k++)
+		{
+			colours[4 * k] = rows[k].ColorR; colours[4 * k + 1] = rows[k].ColorG;
+			colours[4 * k + 2] = rows[k].ColorB; colours[4 * k + 3] = rows[k].ColorA;
+		}
+	}
+
+	// The owner's scalars of an open container: chest x and y, disableVoidBag, voidVaultInfo bit 0, inventoryChestStack as bits
+	// 0-58, and the container's name (the managed name; the native side replaces it with the store's, which must be equal).
+	internal static unsafe NativeContainerScalars ContainerScalarsOf(Player p, Chest c)
+	{
+		NativeContainerScalars sc = default;
+		sc.ChestX = p.chestX;
+		sc.ChestY = p.chestY;
+		sc.DisableVoidBag = p.disableVoidBag;
+		sc.VoidVault = (byte)(p.voidVaultInfo[0] ? 1 : 0);
+		for (int k = 0; k < 59; k++) if (p.inventoryChestStack[k]) sc.ChestStack |= 1UL << k;
+		if (c != null)
+		{
+			string nm = c.name ?? string.Empty;
+			int len = Math.Min(nm.Length, 20);
+			sc.NameLen = (byte)len;
+			for (int k = 0; k < len; k++) sc.Name[k] = nm[k];
+		}
+		return sc;
+	}
+
+	// Pushes the item owner's container for this tick (after the item table). A closed owner, or no owner, pushes no rows.
+	private static unsafe void PushContainer()
+	{
+		int slot = _itemOwner == ItemOwnerNone ? -1 : _itemOwner;
+		Player p = slot < 0 ? null : Main.player[slot];
+		int chest = p == null ? -1 : p.chest;
+		Chest c = ContainerObjectOf(p, chest);
+		int n = PackContainerRows(c, _containerRows);
+		ColoursOf(_containerRows, n, _containerColors);
+		NativeContainerScalars sc = p == null ? default : ContainerScalarsOf(p, c);
+		if (ContainerSkip) chest = -1;
+		fixed (byte* pc = _containerColors)
+			trs_sim_snapshot_push_container(chest, _itemOwner, &sc, pc, ContainerRows);
+	}
+
+	// Reads the published container back: the row count, the owner, the scalars and whether they follow. Returns the status.
+	internal static unsafe int ReadContainer(NativeItemRow[] rows, out int count, out byte owner, out NativeContainerScalars sc, out byte hasScalars)
+	{
+		NativeContainerScalars local = default;
+		int n = 0;
+		byte o = 0, h = 0;
+		int status;
+		fixed (NativeItemRow* pr = rows)
+			status = trs_sim_snapshot_read_container(pr, rows.Length, out n, out o, &local, out h);
+		count = n; owner = o; hasScalars = h; sc = local;
+		return status;
 	}
 
 	private static void PutItemRow(NativeItemRow[] dst, int at, int list, int slot, Item item)
@@ -1056,7 +1184,11 @@ internal static unsafe class SimHost
 		int trailAt = 16 + ws + n * rs;
 		int nl = LightRecorder.TickLights.Count, ls = sizeof(LightRecorder.Row);
 		int irs = sizeof(NativeItemRow);
-		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls + 5 + ItemTableRows * irs];
+		// Version 49: the container section as the published snapshot holds it (read back).
+		ReadContainer(_containerDump, out int nc, out byte co, out NativeContainerScalars csc, out byte chas);
+		int cs = sizeof(NativeContainerScalars);
+		int containerBytes = 5 + nc * irs + (nc > 0 ? cs : 0);
+		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls + 5 + ItemTableRows * irs + containerBytes];
 		byte[] magic = { (byte)'T', (byte)'R', (byte)'S', (byte)'S', (byte)'N', (byte)'A', (byte)'P', (byte)'1' };
 		for (int i = 0; i < 8; i++) bytes[i] = magic[i];
 		WriteU32(bytes, 8, SnapVersion);
@@ -1117,6 +1249,24 @@ internal static unsafe class SimHost
 			byte* pi = (byte*)&irow;
 			for (int i = 0; i < irs; i++) bytes[tat + i] = pi[i];
 			tat += irs;
+		}
+		// Version 49 (decision 40): the container section (a u32 row count, the u8 owner, the rows, the scalars with rows).
+		WriteU32(bytes, tat, (uint)nc);
+		tat += 4;
+		bytes[tat] = co;
+		tat += 1;
+		for (int k = 0; k < nc; k++)
+		{
+			NativeItemRow crow = _containerDump[k];
+			byte* pc = (byte*)&crow;
+			for (int i = 0; i < irs; i++) bytes[tat + i] = pc[i];
+			tat += irs;
+		}
+		if (nc > 0)
+		{
+			byte* pk = (byte*)&csc;
+			for (int i = 0; i < cs; i++) bytes[tat + i] = pk[i];
+			tat += cs;
 		}
 		System.IO.File.WriteAllBytes(DumpPath, bytes);
 	}

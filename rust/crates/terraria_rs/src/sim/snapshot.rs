@@ -657,6 +657,89 @@ impl Default for ItemRow {
     }
 }
 
+/// Version 49 (plan 70 8d2e part C, decision 40): the `list` of an [`ItemRow`] of the open container; its slot is the
+/// container's row (0-39).
+pub const ITEM_LIST_CHEST: u8 = 13;
+
+/// Version 49: the open container's rows in the snapshot (the panel containers all have `Chest.maxItems` 40).
+pub const CONTAINER_ROWS: usize = 40;
+
+/// Version 49: the container section's header: a u32 row count and the u8 owner. It is sent at rest too (count 0).
+pub const CONTAINER_HEADER_SIZE: usize = 5;
+
+/// Version 49 (plan 70 8d2e part C, decision 40): the scalars of the open container, 62 bytes, sent only with rows:
+/// `chest_x`, `chest_y`, the name (`name_len` and 20 UTF-16 units, from the store), `disable_void_bag`, `void_vault`
+/// (`voidVaultInfo` bit 0) and `chest_stack` (bit k = `inventoryChestStack[k]`, 59 bits).
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ContainerScalars {
+    pub chest_x: i32,
+    pub chest_y: i32,
+    pub name_len: u8,
+    pub name: [u16; 20],
+    pub disable_void_bag: i32,
+    pub void_vault: u8,
+    pub chest_stack: u64,
+}
+
+/// Version 49: the open container of the item owner. `rows` and `scalars` are empty (and `None`) while no container is
+/// open, or when the store has no entry for it; the header's owner is always written.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ContainerSection {
+    pub owner: u8,
+    pub rows: Vec<ItemRow>,
+    pub scalars: Option<ContainerScalars>,
+}
+
+/// Version 49: the store key of the container `chest` (`Player.chest`) of player `owner`: a world chest's index (0 to
+/// 7999), or the bank key of the owner's bank for -2 (piggy), -3 (safe), -4 (defender's forge), -5 (void vault). `None`
+/// when closed (-1) or when the key is out of range.
+pub fn container_key(owner: u8, chest: i32) -> Option<i32> {
+    use crate::chest_store::{bank_key, WORLD_CHESTS};
+    if chest >= 0 {
+        return ((chest as usize) < WORLD_CHESTS).then_some(chest);
+    }
+    if (-5..=-2).contains(&chest) {
+        return bank_key(owner as i32, -2 - chest).ok();
+    }
+    None
+}
+
+/// Version 49 (plan 70 8d2e part C): packs the open container from the store. The rows (at most [`CONTAINER_ROWS`]) and the
+/// name come from the entry [`container_key`] names; a row that is not present is a zero record, as the managed null is.
+/// `colors[k]` is row k's `Item.color` (RGBA): the store keeps no colour, so the host packs it (zero when missing).
+/// `scalars` carries `chest_x`, `chest_y`, `disable_void_bag`, `void_vault` and `chest_stack`; its name is replaced by the
+/// store's. With no entry, or closed, the section has no rows and no scalars.
+pub fn pack_container(
+    store: &crate::chest_store::ChestStore,
+    owner: u8,
+    chest: i32,
+    scalars: ContainerScalars,
+    colors: &[[u8; 4]],
+) -> ContainerSection {
+    let mut section = ContainerSection { owner, rows: Vec::new(), scalars: None };
+    let Some(key) = container_key(owner, chest) else {
+        return section;
+    };
+    let Ok(rec) = store.get(key) else {
+        return section;
+    };
+    let n = rec.items.len().min(CONTAINER_ROWS);
+    if n == 0 {
+        return section;
+    }
+    for k in 0..n {
+        let record = if rec.present[k] != 0 { rec.items[k] } else { ItemRecord::default() };
+        let color = colors.get(k).copied().unwrap_or([0; 4]);
+        section.rows.push(ItemRow { list: ITEM_LIST_CHEST, slot: k as u8, rec: record, color });
+    }
+    let mut sc = scalars;
+    sc.name_len = rec.name_len;
+    sc.name = rec.name;
+    section.scalars = Some(sc);
+    section
+}
+
 /// [`PlayerSnap::held_bits`] (version 26): `JustDroppedAnItem || !IsAllowedToHoldItems`.
 pub const PLAYER_SNAP_HELD_BLOCKED: u32 = 1 << 0;
 /// `CanVisuallyHoldItem(heldItem)`.
@@ -728,9 +811,9 @@ pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2; 36: the light list [`LightRow`] after the player table, one row per `Lighting.AddLight` call of the tick, plan 69 7g6 s3, approved by the user 2026-12-11; 37: `held_item_scale` in [`PlayerSnap`], plan 69 L2 item 4, approved by the user 2026-12-11; 38: `dont_take_damage_from_hostiles` in [`EntitySnap`] (NPC rows) and the four pillar shield strengths in [`WorldSnap`], plan 69 L4 parts 2 and 4, approved by the user 2026-12-11; 39: `minion_attack_target_npc` in [`PlayerSnap`] and the smart cursor outputs in [`WorldSnap`] (`smart_cursor_*`, `locked_direction_*`), plan 70 8c1 part 3, approved by the user 2026-12-11; 40: the NPC health bar and name fields of [`EntitySnap`] (`show_life`, `name_over`, `net_offset`, `real_life`, `shimmer_transparency`, `homeless`, `show_indicator`, `given_name_len`, `given_name`) and the player `team`, `name_len` and `name` of [`PlayerSnap`], plan 70 8c1 part 4, approved by the user 2026-12-11; 41: the resource bar inputs of [`PlayerSnap`] (`stat_life_max`, `ghost`, `buff_type` and `buff_time` for the 44 slots, `breath`, `breath_max`, `lava_time`, `lava_max`, `lava_wet`, `honey_wet`, `mount_buff`) and [`WorldSnap::vampire_seed`], plan 70 8c2a, approved by the user 2026-12-12; 42: the hotbar, info and builder accessory inputs of [`PlayerSnap`] (`selected_item`, `hb_locked`, `hide_info`, `builder_acc_status`, the `acc_*` flags, `spectating`, `can_death_spectate`, `sign`, `chest`) and [`WorldSnap::world_surface`] and `rock_layer`, plan 70 8c2b part 2, approved by the user 2026-12-12); 43: the weather and cloud values, the lastCreatureHit kill count, the fishing conditions, the ore finder, the wire and builder toggles, extraAccessory and the NPC rarity, damage and flags of [`EntitySnap`], the master-mode event bit [`SNAP_EVENT_MASTER_MODE`], plan 70 8c2c, decision 26, approved by the user 2026-12-12; 44: the item table [`ItemRow`] after the light table (the owner's [`ITEM_TABLE_ROWS`] rows), the hotbar, potion, loadout and hide scalars and the 1098 and 1123 owned counts of [`PlayerSnap`], plan 70 8d1 part 0, decision 27, approved by the user 2026-12-12; 45: `channel` at the end of [`PlayerSnap`] (plan 70 8d1a3, decision 29, approved by the user 2026-12-12); 46: `hide_misc` at the end of [`PlayerSnap`] (plan 70 8d1b2, decision 31, approved by the user 2026-12-13); 47: `super_cart` at the end of [`PlayerSnap`] (plan 70 8d1c, decision 32, approved by the user 2026-12-13); 48: the carried item row (`Main.mouseItem`, list [`ITEM_LIST_CARRIED`], slot 0) last in the item table, plan 70 8d2a, decision 33, approved by the user 2026-12-13. The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2; 36: the light list [`LightRow`] after the player table, one row per `Lighting.AddLight` call of the tick, plan 69 7g6 s3, approved by the user 2026-12-11; 37: `held_item_scale` in [`PlayerSnap`], plan 69 L2 item 4, approved by the user 2026-12-11; 38: `dont_take_damage_from_hostiles` in [`EntitySnap`] (NPC rows) and the four pillar shield strengths in [`WorldSnap`], plan 69 L4 parts 2 and 4, approved by the user 2026-12-11; 39: `minion_attack_target_npc` in [`PlayerSnap`] and the smart cursor outputs in [`WorldSnap`] (`smart_cursor_*`, `locked_direction_*`), plan 70 8c1 part 3, approved by the user 2026-12-11; 40: the NPC health bar and name fields of [`EntitySnap`] (`show_life`, `name_over`, `net_offset`, `real_life`, `shimmer_transparency`, `homeless`, `show_indicator`, `given_name_len`, `given_name`) and the player `team`, `name_len` and `name` of [`PlayerSnap`], plan 70 8c1 part 4, approved by the user 2026-12-11; 41: the resource bar inputs of [`PlayerSnap`] (`stat_life_max`, `ghost`, `buff_type` and `buff_time` for the 44 slots, `breath`, `breath_max`, `lava_time`, `lava_max`, `lava_wet`, `honey_wet`, `mount_buff`) and [`WorldSnap::vampire_seed`], plan 70 8c2a, approved by the user 2026-12-12; 42: the hotbar, info and builder accessory inputs of [`PlayerSnap`] (`selected_item`, `hb_locked`, `hide_info`, `builder_acc_status`, the `acc_*` flags, `spectating`, `can_death_spectate`, `sign`, `chest`) and [`WorldSnap::world_surface`] and `rock_layer`, plan 70 8c2b part 2, approved by the user 2026-12-12); 43: the weather and cloud values, the lastCreatureHit kill count, the fishing conditions, the ore finder, the wire and builder toggles, extraAccessory and the NPC rarity, damage and flags of [`EntitySnap`], the master-mode event bit [`SNAP_EVENT_MASTER_MODE`], plan 70 8c2c, decision 26, approved by the user 2026-12-12; 44: the item table [`ItemRow`] after the light table (the owner's [`ITEM_TABLE_ROWS`] rows), the hotbar, potion, loadout and hide scalars and the 1098 and 1123 owned counts of [`PlayerSnap`], plan 70 8d1 part 0, decision 27, approved by the user 2026-12-12; 45: `channel` at the end of [`PlayerSnap`] (plan 70 8d1a3, decision 29, approved by the user 2026-12-12); 46: `hide_misc` at the end of [`PlayerSnap`] (plan 70 8d1b2, decision 31, approved by the user 2026-12-13); 47: `super_cart` at the end of [`PlayerSnap`] (plan 70 8d1c, decision 32, approved by the user 2026-12-13); 48: the carried item row (`Main.mouseItem`, list [`ITEM_LIST_CARRIED`], slot 0) last in the item table, plan 70 8d2a, decision 33, approved by the user 2026-12-13; 49: the open container section after the item table (a u32 row count and the u8 owner, 5 bytes at rest; while a container is open its [`CONTAINER_ROWS`] rows of [`ItemRow`] (list [`ITEM_LIST_CHEST`]) and the 62-byte [`ContainerScalars`]), plan 70 8d2e part C, decision 40, approved by the user 2026-12-14. The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 48;
+pub const SNAP_VERSION: u32 = 49;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -886,6 +969,8 @@ pub struct Snapshot {
     pub items: Vec<ItemRow>,
     /// The owner's slot ([`ITEM_OWNER_NONE`] when no player is active). Meaningful only with [`Snapshot::items`].
     pub item_owner: u8,
+    /// Version 49 (plan 70 8d2e part C): the open container of the item owner (none while closed).
+    pub container: ContainerSection,
 }
 
 /// The magic of a snapshot dump (`SIM_SNAPSHOT_DUMP`, written by the C# host each tick): 8 bytes, then the version
@@ -924,12 +1009,12 @@ pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
         let at = 16 + world_bytes + k * row_size;
         entities.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const EntitySnap) });
     }
-    let (trail_rows, trail_points, (players, lights, items, item_owner)) = if bytes.len() == rows_end {
-        (Vec::new(), Vec::new(), (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE))
+    let (trail_rows, trail_points, (players, lights, items, item_owner, container)) = if bytes.len() == rows_end {
+        (Vec::new(), Vec::new(), (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default()))
     } else {
         decode_trails(&bytes[rows_end..])?
     };
-    Ok(Snapshot { world, entities, trail_rows, trail_points, players, lights, has_clocks, items, item_owner })
+    Ok(Snapshot { world, entities, trail_rows, trail_points, players, lights, has_clocks, items, item_owner, container })
 }
 
 /// The trail side table at the end of a dump (see [`decode_dump`]): the counts, then the packed rows and points; then
@@ -945,7 +1030,11 @@ fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Tail),
     if bytes.len() < trail_end {
         return Err(format!("trail table length {} does not match {nrows} rows and {npoints} points", bytes.len() - 8));
     }
-    let tail = if bytes.len() == trail_end { (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE) } else { decode_players(&bytes[trail_end..])? };
+    let tail = if bytes.len() == trail_end {
+        (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default())
+    } else {
+        decode_players(&bytes[trail_end..])?
+    };
     let mut rows = Vec::with_capacity(nrows);
     for k in 0..nrows {
         let at = 8 + k * row_size;
@@ -963,7 +1052,7 @@ fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Tail),
 }
 
 /// The tail of a dump after the rows and trails: the players, the lights, the item table's rows and its owner.
-type Tail = (Vec<PlayerSnap>, Vec<LightRow>, Vec<ItemRow>, u8);
+type Tail = (Vec<PlayerSnap>, Vec<LightRow>, Vec<ItemRow>, u8, ContainerSection);
 
 /// The player side table at the end of a dump: a u32 count, then the packed rows; then (version 36) the light list: a
 /// u32 count and the packed [`LightRow`]s; then (version 44) the item table: a u32 row count, the u8 owner and the packed
@@ -982,8 +1071,9 @@ fn decode_players(bytes: &[u8]) -> Result<Tail, String> {
     // SAFETY: the length was checked above; the type is packed plain data, read unaligned.
     let players = (0..n).map(|k| unsafe { std::ptr::read_unaligned(bytes[4 + k * size..].as_ptr() as *const PlayerSnap) }).collect();
     let (lights, rest) = decode_lights(&bytes[players_end..])?;
-    let (items, owner) = decode_items(rest)?;
-    Ok((players, lights, items, owner))
+    let (items, owner, after) = decode_items(rest)?;
+    let container = decode_container(after)?;
+    Ok((players, lights, items, owner, container))
 }
 
 /// The light table (version 36) at the head of `rest`: empty when `rest` is empty; else a u32 count and the rows. Returns
@@ -1008,9 +1098,9 @@ fn decode_lights(rest: &[u8]) -> Result<(Vec<LightRow>, &[u8]), String> {
 
 /// The item table (version 44) at the head of `rest`: empty with [`ITEM_OWNER_NONE`] when `rest` is empty; else a u32 row
 /// count, the u8 owner, and the packed rows (the length must match).
-fn decode_items(rest: &[u8]) -> Result<(Vec<ItemRow>, u8), String> {
+fn decode_items(rest: &[u8]) -> Result<(Vec<ItemRow>, u8, &[u8]), String> {
     if rest.is_empty() {
-        return Ok((Vec::new(), ITEM_OWNER_NONE));
+        return Ok((Vec::new(), ITEM_OWNER_NONE, rest));
     }
     let rsize = std::mem::size_of::<ItemRow>();
     if rest.len() < 5 {
@@ -1018,12 +1108,49 @@ fn decode_items(rest: &[u8]) -> Result<(Vec<ItemRow>, u8), String> {
     }
     let n = u32::from_le_bytes(rest[..4].try_into().unwrap()) as usize;
     let owner = rest[4];
-    if rest.len() != 5 + n * rsize {
+    let end = 5 + n * rsize;
+    if rest.len() < end {
         return Err(format!("item table length {} does not match {n} rows", rest.len() - 5));
     }
     // SAFETY: the length was checked above; the type is packed plain data, read unaligned.
     let items = (0..n).map(|k| unsafe { std::ptr::read_unaligned(rest[5 + k * rsize..].as_ptr() as *const ItemRow) }).collect();
-    Ok((items, owner))
+    Ok((items, owner, &rest[end..]))
+}
+
+/// The container section (version 49) at the head of `rest`, after the item table: empty (no rows, owner none) when `rest`
+/// is empty; else a u32 row count, the u8 owner, the packed [`ItemRow`]s and, only with rows, the packed [`ContainerScalars`].
+/// The length must match exactly.
+fn decode_container(rest: &[u8]) -> Result<ContainerSection, String> {
+    if rest.is_empty() {
+        return Ok(ContainerSection { owner: ITEM_OWNER_NONE, rows: Vec::new(), scalars: None });
+    }
+    if rest.len() < CONTAINER_HEADER_SIZE {
+        return Err(format!("dump has {} bytes after the item table, not a container section", rest.len()));
+    }
+    let n = u32::from_le_bytes(rest[..4].try_into().unwrap()) as usize;
+    let owner = rest[4];
+    if n > CONTAINER_ROWS {
+        return Err(format!("container has {n} rows, more than {CONTAINER_ROWS}"));
+    }
+    let rsize = std::mem::size_of::<ItemRow>();
+    let ssize = std::mem::size_of::<ContainerScalars>();
+    let scalars_len = if n > 0 { ssize } else { 0 };
+    if rest.len() != CONTAINER_HEADER_SIZE + n * rsize + scalars_len {
+        return Err(format!("container length {} does not match {n} rows", rest.len() - CONTAINER_HEADER_SIZE));
+    }
+    let rows = (0..n)
+        .map(|k| {
+            let at = CONTAINER_HEADER_SIZE + k * rsize;
+            // SAFETY: the length was checked above; the type is packed plain data, read unaligned.
+            unsafe { std::ptr::read_unaligned(rest[at..].as_ptr() as *const ItemRow) }
+        })
+        .collect();
+    let scalars = (n > 0).then(|| {
+        let at = CONTAINER_HEADER_SIZE + n * rsize;
+        // SAFETY: as above.
+        unsafe { std::ptr::read_unaligned(rest[at..].as_ptr() as *const ContainerScalars) }
+    });
+    Ok(ContainerSection { owner, rows, scalars })
 }
 
 #[cfg(test)]
@@ -1183,7 +1310,7 @@ mod v43_tests {
 
     #[test]
     fn version_43_groups_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 48);
+        assert_eq!(SNAP_VERSION, 49);
         assert_eq!(SNAP_EVENT_MASTER_MODE, 1 << 37);
         // One non-zero value in each new group: the weather and storm, the ore scan, the NPC rarity, damage and flags, and the
         // player's kill count, fishing, wire and builder bools and extraAccessory.
@@ -1252,7 +1379,7 @@ mod v44_tests {
 
     #[test]
     fn version_44_item_table_and_player_scalars_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 48);
+        assert_eq!(SNAP_VERSION, 49);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(PLAYER_SNAP_OWNED_TYPES, [722, 970, 1098, 1123]);
         assert_eq!(ITEM_TABLE_ROWS, 191);
@@ -1312,6 +1439,9 @@ mod v44_tests {
         for row in &table {
             bytes.extend(raw(row));
         }
+        // Version 49: a closed container (count 0, owner 0) and no scalars.
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.push(0);
         let snap = decode_dump(&bytes).unwrap();
         assert_eq!(snap.items, table);
         assert_eq!(snap.item_owner, 0);
@@ -1332,7 +1462,7 @@ mod v44_tests {
         assert_eq!({ snap.players[0].owned_counts[3] }, 4);
         assert_eq!({ snap.items[1].rec.type_ }, 0);
         // A dump that ends at its lights has no item table; one with a short table is an error.
-        let mut ends_at_lights = bytes[..bytes.len() - (5 + ITEM_TABLE_ROWS * 268)].to_vec();
+        let mut ends_at_lights = bytes[..bytes.len() - (5 + ITEM_TABLE_ROWS * 268) - CONTAINER_HEADER_SIZE].to_vec();
         assert!(decode_dump(&ends_at_lights).unwrap().items.is_empty());
         ends_at_lights.push(0);
         assert!(decode_dump(&ends_at_lights).is_err());
@@ -1419,5 +1549,121 @@ mod tests {
         // Two publishes since the last read: the reader skips to the latest.
         assert_eq!(b.read(), &vec![3, 3, 3]);
         assert_eq!(b.read(), &vec![3, 3, 3]);
+    }
+}
+
+#[cfg(test)]
+mod v49_tests {
+    use super::*;
+    use crate::chest_store::{bank_key, ChestStore, FLAG_BANK};
+
+    fn raw<T: Copy>(v: &T) -> Vec<u8> {
+        // SAFETY: a packed plain-data value read as its bytes, for the test's dump only.
+        unsafe { std::slice::from_raw_parts(v as *const T as *const u8, std::mem::size_of::<T>()).to_vec() }
+    }
+
+    /// A container of `n` rows: row k has type `base + k` and stack k + 1 (presence 1); the name is "Ab".
+    fn fill(store: &mut ChestStore, key: i32, x: i32, y: i32, flags: u8, n: usize, base: i32) {
+        let items: Vec<ItemRecord> = (0..n).map(|k| ItemRecord { type_: base + k as i32, stack: k as i32 + 1, ..ItemRecord::new_item() }).collect();
+        let present = vec![1u8; n];
+        store.assign(key, x, y, flags, &items, &present, &[b'A' as u16, b'b' as u16]).unwrap();
+    }
+
+    fn scalars() -> ContainerScalars {
+        ContainerScalars { chest_x: 10, chest_y: 20, name_len: 0, name: [0; 20], disable_void_bag: 2, void_vault: 1, chest_stack: 1 << 5 }
+    }
+
+    #[test]
+    fn version_49_layout_sizes_and_keys() {
+        assert_eq!(SNAP_VERSION, 49);
+        assert_eq!(std::mem::size_of::<ItemRow>(), 268);
+        assert_eq!(std::mem::size_of::<ContainerScalars>(), 62);
+        assert_eq!(CONTAINER_ROWS, 40);
+        assert_eq!(CONTAINER_HEADER_SIZE, 5);
+        assert_eq!(ITEM_LIST_CHEST, 13);
+        assert_eq!(container_key(0, -1), None);
+        assert_eq!(container_key(0, 7999), Some(7999));
+        assert_eq!(container_key(0, 8000), None);
+        // The banks: -2 piggy (bank 0), -5 void vault (bank 3), under the owner's bank keys.
+        assert_eq!(container_key(3, -2), Some(bank_key(3, 0).unwrap()));
+        assert_eq!(container_key(3, -5), Some(bank_key(3, 3).unwrap()));
+        assert_eq!(container_key(255, -2), None);
+    }
+
+    #[test]
+    fn a_world_chest_packs_its_rows_and_name_from_the_store() {
+        let mut store = ChestStore::new();
+        fill(&mut store, 5, 10, 20, 0, 40, 100);
+        let colors: Vec<[u8; 4]> = (0..40).map(|k| [k as u8, 1, 2, 255]).collect();
+        let section = pack_container(&store, 0, 5, scalars(), &colors);
+        assert_eq!(section.owner, 0);
+        assert_eq!(section.rows.len(), CONTAINER_ROWS);
+        assert_eq!(section.rows[3].list, ITEM_LIST_CHEST);
+        assert_eq!(section.rows[3].slot, 3);
+        assert_eq!({ section.rows[3].rec.type_ }, 103);
+        assert_eq!(section.rows[3].color, [3, 1, 2, 255]);
+        let sc = section.scalars.unwrap();
+        assert_eq!(({ sc.name_len }, { sc.name[0] }, { sc.name[1] }), (2, b'A' as u16, b'b' as u16));
+        assert_eq!(({ sc.chest_x }, { sc.disable_void_bag }, { sc.chest_stack }), (10, 2, 1 << 5));
+    }
+
+    #[test]
+    fn a_bank_packs_from_its_bank_key_and_only_for_its_owner() {
+        let mut store = ChestStore::new();
+        // Owner 3, the safe (bank 1): the entry at the bank key, with the bank flag and no coordinates.
+        fill(&mut store, bank_key(3, 1).unwrap(), 0, 0, FLAG_BANK, 40, 300);
+        let section = pack_container(&store, 3, -3, scalars(), &[]);
+        assert_eq!(section.rows.len(), CONTAINER_ROWS);
+        assert_eq!({ section.rows[39].rec.type_ }, 339);
+        assert_eq!(section.rows[39].color, [0; 4], "no colours given: zero");
+        // Another owner's safe is another key: nothing is packed.
+        let other = pack_container(&store, 2, -3, scalars(), &[]);
+        assert!(other.rows.is_empty() && other.scalars.is_none());
+        // The piggy bank of the same owner has no entry in this store.
+        assert!(pack_container(&store, 3, -2, scalars(), &[]).rows.is_empty());
+    }
+
+    #[test]
+    fn a_closed_container_sends_nothing_extra() {
+        let mut store = ChestStore::new();
+        fill(&mut store, 5, 10, 20, 0, 40, 100);
+        let closed = pack_container(&store, 0, -1, scalars(), &[]);
+        assert!(closed.rows.is_empty() && closed.scalars.is_none());
+        // The section is the 5-byte header alone: the dump's tail for a closed container.
+        let mut tail = Vec::new();
+        tail.extend_from_slice(&0u32.to_le_bytes());
+        tail.push(closed.owner);
+        let decoded = decode_container(&tail).unwrap();
+        assert!(decoded.rows.is_empty() && decoded.scalars.is_none());
+        assert_eq!(tail.len(), CONTAINER_HEADER_SIZE);
+    }
+
+    #[test]
+    fn an_open_container_survives_the_dump_round_trip() {
+        let mut store = ChestStore::new();
+        fill(&mut store, 5, 10, 20, 0, 40, 100);
+        let section = pack_container(&store, 0, 5, scalars(), &[]);
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(DUMP_MAGIC);
+        bytes.extend_from_slice(&SNAP_VERSION.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend(raw(&WorldSnap::default()));
+        for _ in 0..4 {
+            bytes.extend_from_slice(&0u32.to_le_bytes()); // trail rows, trail points, players, lights
+        }
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // items: none
+        bytes.push(ITEM_OWNER_NONE);
+        bytes.extend_from_slice(&(CONTAINER_ROWS as u32).to_le_bytes());
+        bytes.push(section.owner);
+        for row in &section.rows {
+            bytes.extend(raw(row));
+        }
+        bytes.extend(raw(section.scalars.as_ref().unwrap()));
+        let snap = decode_dump(&bytes).unwrap();
+        assert_eq!(snap.container, section);
+        // A dump with a short container is an error.
+        let mut short = bytes.clone();
+        short.pop();
+        assert!(decode_dump(&short).is_err());
     }
 }

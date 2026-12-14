@@ -345,6 +345,11 @@ pub fn bank_len(slot: i32, bank: i32) -> usize {
     store().bank_len(slot, bank)
 }
 
+/// Runs `f` on the store (plan 70 8d2e part C): the snapshot's container section reads its rows and name here.
+pub fn with_store<R>(f: impl FnOnce(&ChestStore) -> R) -> R {
+    f(&store())
+}
+
 /// `trs_chest_layout`: writes `[size of ItemRecord, WORLD_CHESTS, MAX_ITEMS, NAME_LEN, DIRTY_WORDS * 64]` and returns the
 /// number of words written. The C# side compares them before it uses the store.
 #[no_mangle]
