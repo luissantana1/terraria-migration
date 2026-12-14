@@ -679,3 +679,31 @@ mod tests {
         assert_eq!((c.stack_split, c.quick_craft_stack_split), (0, false));
     }
 }
+
+
+/// The kind C record (`SLOT_RIGHT`, decision 33) for a right click on the owner's inventory slot (contexts 0 and 2): the
+/// client builds it from its own input and clocks and the sim applies it as entry `PLAYER_ENTRY_SLOT_RIGHT`. The client keeps
+/// `stackSplit`, `stackDelay` and `superFastStack` (decision 36) and sends them in the record; the click's gate
+/// ([`StackSplitClocks::split_gate_open`]) stays with the client too. No live driver yet (8d2a-4a): nothing sends it.
+pub fn slot_right_record(context: i32, slot: i32, flags: i32, clocks: &StackSplitClocks) -> terraria_rs::player::PlayerLocalCommand {
+    terraria_rs::player::PlayerLocalCommand {
+        kind: terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_RIGHT,
+        reserved: 0,
+        ints: [context, slot, terraria_rs::player::u56_slot::pack_right_word(flags, clocks.super_fast_stack, clocks.stack_delay, clocks.stack_split)],
+    }
+}
+
+#[cfg(test)]
+mod slot_right_tests {
+    use super::*;
+
+    #[test]
+    fn the_right_click_record_carries_the_clocks_and_becomes_the_entry_args() {
+        use terraria_rs::player::u56_slot::*;
+        let clocks = StackSplitClocks { stack_split: 7, stack_delay: 5, super_fast_stack: 2, ..StackSplitClocks::default() };
+        let rec = slot_right_record(0, 12, SLOT_FLAG_MOUSE_RIGHT | SLOT_FLAG_MOUSE_RIGHT_RELEASE, &clocks);
+        assert_eq!({ rec.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_RIGHT);
+        let a = right_entry_args(&rec);
+        assert_eq!({ a.ints }[..6], [0, 12, 3, 7, 2, 5]);
+    }
+}

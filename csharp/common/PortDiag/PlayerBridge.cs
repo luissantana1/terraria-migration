@@ -197,8 +197,9 @@ internal static class PlayerEntry
 	internal const int OnHit = 672, CollideWithNpcs = 673, ApplyDamageToNpcByIdentifier = 674, ApplyDamageToNpc = 675, GiveImmuneTimeForCollisionAttack = 676, CanNpcBeHitByPlayerOrPlayerProjectile = 677; // unit 42 onhit_contact
 	internal const int MountDismount = 880, MountSetMount = 881, MountTryDismount = 882, MountCheckBuff = 883, MountTryEarlyDismount = 884, MountUpdateFrame = 885, MountUpdateEffects = 886,
 		MountHover = 887, MountUpdateDrill = 888, MountUseDrill = 889, MountUseAbility = 890, MountAimAbility = 891, MountStartAbilityCharge = 892; // unit 55 mount (ABI 42)
+	internal const int SlotRight = 896; // unit 56 slot (plan 70 8d2a-4a): ItemSlot.RightClick
 	internal const int FirstItemEntry = 208;
-	internal const int Slots = 896; // 56 units * 16 (units 43..54 are the item pump's: never routed here)
+	internal const int Slots = 912; // 57 units * 16 (units 43..54 are the item pump's: never routed here)
 }
 
 internal static unsafe partial class PlayerBridge
@@ -376,7 +377,7 @@ internal static unsafe partial class PlayerBridge
 		"use", "gate", "styles", "melee", "shootA", "shootB", "shootC", "mining", "placeTiles", "placeMisc", "tools", "owner",
 		"buffsA", "buffsB", "buffsC", "buffOps", "reset", "equips", "armor", "equipFuncA", "equipFuncB", "sets", "luck", "regen",
 		"hurt", "dodgeDeadGhost", "spawn", "teleport", "status", "onhitContact",
-		"item43", "item44", "item45", "item46", "item47", "item48", "item49", "item50", "item51", "item52", "item53", "item54", "mount" };
+		"item43", "item44", "item45", "item46", "item47", "item48", "item49", "item50", "item51", "item52", "item53", "item54", "mount", "slot" };
 	internal static int UnitCount => UnitNames.Length;
 
 	internal static long NativeCalls(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _native[entry] : 0;

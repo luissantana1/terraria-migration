@@ -531,7 +531,9 @@ pub const PLAYER_UNIT_ONHIT_CONTACT: i32 = 42;
 // Units 43..=54 are the item pump's (entries 688..=879, plans/59 D6): never routed here.
 // ABI 42 (plans/61): the mount.
 pub const PLAYER_UNIT_MOUNT: i32 = 55;
-pub const PLAYER_UNIT_COUNT: i32 = 56;
+// Plan 70 8d2a-4a: `ItemSlot` clicks (the UI's inventory clicks as player-module entries, decision 33).
+pub const PLAYER_UNIT_SLOT: i32 = 56;
+pub const PLAYER_UNIT_COUNT: i32 = 57;
 
 pub const PLAYER_ENTRY_SELFTEST: i32 = 1;
 pub const PLAYER_ENTRY_UPDATE: i32 = 16;
@@ -797,6 +799,8 @@ pub const PLAYER_ENTRY_MOUNT_USE_DRILL: i32 = 889; // Mount.UseDrill(Player)
 pub const PLAYER_ENTRY_MOUNT_USE_ABILITY: i32 = 890; // Mount.UseAbility(Player, Vector2 mousePosition, bool toggleOn)
 pub const PLAYER_ENTRY_MOUNT_AIM_ABILITY: i32 = 891; // Mount.AimAbility(Player, Vector2 mousePosition) -> bool
 pub const PLAYER_ENTRY_MOUNT_START_ABILITY_CHARGE: i32 = 892; // Mount.StartAbilityCharge(Player)
+// Plan 70 8d2a-4a unit 56 (slot): `ItemSlot` static methods on the local player's own inventory (`inv == Main.LocalPlayer.inventory`).
+pub const PLAYER_ENTRY_SLOT_RIGHT: i32 = 896; // ItemSlot.RightClick(Item[] inv, int context, int slot): plain pickup, contexts 0 and 2
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1444,6 +1448,12 @@ pub const PLAYER_CALL_PICKUP_LOG: i32 = 857; // V: i1 void (0 inventory, 1 void 
 pub const PLAYER_CALL_PICKUP_POPUP: i32 = 858; // V: i1 count, i2 long text, i3 void: PopupText.NewText(pickup, row 59, Center, count, false, long)
 pub const PLAYER_CALL_PICKUP_NOTIFY: i32 = 859; // V: i1 has count, i2 count: AchievementsHelper.NotifyItemPickup(player, row 59[, count])
 pub const PLAYER_CALL_PICKUP_LUCY_AXE: i32 = 860; // V: LucyAxeMessage.Create(PickedUp, Top, (0, -7))
+// Plan 70 8d2a-4a (unit 56): the host's part of an ItemSlot click, executed by PlayerSlotCalls.cs; ints[1] is the op.
+pub const PLAYER_CALL_SLOT_FX: i32 = 866;
+/// `ItemSlot.AnnounceTransfer(new ItemTransferInfo(item, from, to, 0))`: i2 item type, i3 stack, i4 from context, i5 to context.
+pub const SLOT_FX_ANNOUNCE: i32 = 0;
+/// `CoinSlot.ForceSlotState(slot, context, item)`: i2 slot, i3 context, i4 item type, i5 item stack.
+pub const SLOT_FX_COIN_STATE: i32 = 1;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -1642,6 +1652,10 @@ impl PlayerWorldInput {
 pub const PLAYER_LOCAL_CMD_NONE: u16 = 0;
 /// Flips `hbLocked` once this tick (the same effect as `requests` bit 14, [`crate::sim::input::REQ_HOTBAR_LOCK_TOGGLE`]).
 pub const PLAYER_LOCAL_CMD_TOGGLE_HB_LOCK: u16 = 1;
+/// Kind C `SLOT_RIGHT` (plan 70 8d2a-4a, decision 33): `ItemSlot.RightClick` on the owner's inventory, run as entry
+/// [`PLAYER_ENTRY_SLOT_RIGHT`]. `ints`: context, slot, and the packed word of [`u56_slot::pack_right_word`] (flags, the
+/// client-kept clocks `stackSplit`, `stackDelay` and `superFastStack`).
+pub const PLAYER_LOCAL_CMD_SLOT_RIGHT: u16 = 4;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2000,7 +2014,10 @@ pub const fn is_kill_me_item_entry(entry: i32) -> bool {
 /// for ABI 32 entries and the hot item-free ABI 34 entries, rows 0..=60 for ABI 33 entries, all 101 for the other ABI 34
 /// entries.
 pub const fn player_item_rows(entry: i32) -> usize {
-    if entry < PLAYER_ENTRY_FIRST_ITEM || (entry >= PLAYER_ENTRY_FIRST_ABI35 && !is_kill_me_item_entry(entry)) {
+    if entry == PLAYER_ENTRY_SLOT_RIGHT {
+        // Unit 56: the inventory rows and the loose row 59 (`Main.mouseItem`).
+        PLAYER_ITEM_ROWS_ABI33
+    } else if entry < PLAYER_ENTRY_FIRST_ITEM || (entry >= PLAYER_ENTRY_FIRST_ABI35 && !is_kill_me_item_entry(entry)) {
         0
     } else if entry < PLAYER_ENTRY_FIRST_ABI34 {
         PLAYER_ITEM_ROWS_ABI33
@@ -2607,6 +2624,7 @@ mod u42_onhit_contact;
 mod u55_mount;
 mod u55_mount_frame;
 mod u55_mount_ability;
+pub mod u56_slot;
 pub(crate) mod minecart;
 pub(crate) mod minecart_table;
 // Plan 61 (ABI 42): mounts and minecarts. The generated record first (unit 43).
@@ -2666,6 +2684,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_STATUS => u41_status::admits(entry),
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::admits(entry),
         PLAYER_UNIT_MOUNT => u55_mount::admits(entry),
+        PLAYER_UNIT_SLOT => u56_slot::admits(entry),
         _ => false,
     }
 }
@@ -2734,6 +2753,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_STATUS => u41_status::advance(state, host, ctx, rng),
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::advance(state, host, ctx, rng),
         PLAYER_UNIT_MOUNT => u55_mount::advance(state, host, ctx, rng),
+        PLAYER_UNIT_SLOT => u56_slot::advance(state, host, ctx),
         _ => Err(PLAYER_ERR_NOT_ADMITTED),
     }
 }
@@ -3315,7 +3335,8 @@ pub(crate) mod tests {
         }
         let shoot = [u17_shoot_a::ADMITTED, u18_shoot_b::ADMITTED, u19_shoot_c::ADMITTED];
         assert_eq!(player_admitted(PLAYER_ENTRY_SHOOT), shoot.iter().all(|&a| a), "ItemCheck_Shoot is admitted only when all three segments are");
-        assert_eq!(PLAYER_ENTRY_SLOTS, 896);
+        assert_eq!(PLAYER_ENTRY_SLOTS, 912);
+        assert_eq!((player_item_rows(PLAYER_ENTRY_SLOT_RIGHT), trs_player_item_rows(PLAYER_ENTRY_SLOT_RIGHT + 1)), (61, 0));
         assert!(player_admitted(PLAYER_ENTRY_APPLY_REUSE_DELAY) && player_admitted(PLAYER_ENTRY_HAS_AMMO) && player_admitted(PLAYER_ENTRY_SET_MELEE_HIT_COOLDOWN), "N33-001 ports");
         let buff_segments = [u25_buffs_a::ADMITTED, u26_buffs_b::ADMITTED, u27_buffs_c::ADMITTED];
         assert_eq!(player_admitted(PLAYER_ENTRY_UPDATE_BUFFS), buff_segments.iter().all(|&a| a), "UpdateBuffs is admitted only when all three segments are");

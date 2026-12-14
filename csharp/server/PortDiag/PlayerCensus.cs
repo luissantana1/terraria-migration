@@ -138,6 +138,8 @@ internal static class PlayerCensus
 		int fx = _floor;
 		return new List<Phase>
 		{
+			// Plan 70 8d2a-4a: ItemSlot.RightClick, managed against native on the same states (SlotClickBattery.cs).
+			P("slot-clicks", 2, p => SlotClickBattery.Run(p), (p, r) => { }),
 			P("walk", 90, p => Place(p, _ax + 15, fx), (p, r) => { p.controlRight = r < 40; p.controlLeft = r >= 40 && r < 80; }),
 			P("run", 100, p => { Place(p, _ax + 4, fx); Equip(p, 3, ItemID.HermesBoots); }, (p, r) => { p.controlRight = r < 55; p.controlLeft = r >= 55 && r < 95; }, p => Unequip(p, 3)),
 			P("jumps", 150, p => Place(p, _ax + 15, fx), (p, r) =>
