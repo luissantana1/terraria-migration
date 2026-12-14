@@ -14,7 +14,10 @@
 //!   bumps the epoch and sets the dirty bit; the managed getter takes the dirty rows (`trs_chest_take_dirty`) and applies
 //!   them to the same `Item` objects.
 //!
-//! The bank chests (`Player.bank` to `bank4`) are part B and are not in this store.
+//! The banks (plan 70 8d2e part B; `Player.bank` to `bank4`) are entries of the same table, under keys above the world
+//! range: `bank_key(slot, bank)` = `WORLD_CHESTS + 4 * slot + bank` (bank 0 piggy, 1 safe, 2 defender's forge, 3 void
+//! vault). A bank entry has x = y = 0, flags BANK, and no coordinate key. The C# side (`ChestBridge`) binds a bank to its
+//! player's slot and occupant id; the store keeps no occupant (a new occupant is re-assigned in full by the bridge).
 
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -30,6 +33,16 @@ pub const MAX_ITEMS: usize = 200;
 pub const NAME_LEN: usize = 20;
 /// 200 rows fit in four 64-bit words.
 pub const DIRTY_WORDS: usize = 4;
+/// Player slots that can hold a bank (`Main.player` has 255 entries, as the native walk).
+pub const BANK_SLOTS: usize = 255;
+/// Banks per player: `Player.bank`, `bank2`, `bank3`, `bank4`.
+pub const BANKS: usize = 4;
+/// The first bank key (`WORLD_CHESTS`); the table holds the world chests, then the banks.
+pub const BANK_BASE: i32 = WORLD_CHESTS as i32;
+/// Every key the table holds: the world chests and every bank of every slot.
+pub const KEYS: usize = WORLD_CHESTS + BANK_SLOTS * BANKS;
+/// `ChestRec.flags` bit 0: the entry is a bank (`Chest.bankChest`).
+pub const FLAG_BANK: u8 = 1;
 
 pub const OK: i32 = 0;
 /// The index is outside `0..WORLD_CHESTS`.
@@ -42,6 +55,15 @@ pub const ERR_SIZE: i32 = -3;
 pub const ERR_SLOT: i32 = -4;
 /// A null pointer with a positive count, or a negative count.
 pub const ERR_ARG: i32 = -5;
+
+/// The key of bank `bank` (0..4) of player slot `slot` (0..255), or `ERR_INDEX`.
+pub fn bank_key(slot: i32, bank: i32) -> Result<i32, i32> {
+    if slot < 0 || slot as usize >= BANK_SLOTS || bank < 0 || bank as usize >= BANKS {
+        Err(ERR_INDEX)
+    } else {
+        Ok(BANK_BASE + slot * BANKS as i32 + bank)
+    }
+}
 
 /// One world chest. `items.len()` is the chest's `maxItems` (the managed array length).
 #[derive(Clone, Debug)]
@@ -87,7 +109,7 @@ impl Default for ChestStore {
 }
 
 fn slot_index(index: i32) -> Result<usize, i32> {
-    if index < 0 || index as usize >= WORLD_CHESTS {
+    if index < 0 || index as usize >= KEYS {
         Err(ERR_INDEX)
     } else {
         Ok(index as usize)
@@ -96,7 +118,7 @@ fn slot_index(index: i32) -> Result<usize, i32> {
 
 impl ChestStore {
     pub fn new() -> Self {
-        ChestStore { chests: vec![None; WORLD_CHESTS], coords: HashMap::new(), count: 0 }
+        ChestStore { chests: vec![None; KEYS], coords: HashMap::new(), count: 0 }
     }
 
     /// `Chest.Assign` (Chest.cs 106): the entry at `index` is replaced, and the coordinate key is set. The rows and the
@@ -137,7 +159,9 @@ impl ChestStore {
             self.count += 1;
         }
         self.chests[i] = Some(rec);
-        self.coords.insert((x, y), index);
+        if (index as usize) < WORLD_CHESTS {
+            self.coords.insert((x, y), index);
+        }
         Ok(())
     }
 
@@ -179,7 +203,9 @@ impl ChestStore {
     pub fn remove(&mut self, index: i32) -> Result<(), i32> {
         let i = slot_index(index)?;
         if let Some(rec) = self.chests[i].take() {
-            self.coords.remove(&(rec.x, rec.y));
+            if (index as usize) < WORLD_CHESTS {
+                self.coords.remove(&(rec.x, rec.y));
+            }
             self.count -= 1;
         }
         Ok(())
@@ -267,6 +293,24 @@ impl ChestStore {
         Ok(out)
     }
 
+    /// The row and presence of one bank slot (part B): `None` when the bank has no entry.
+    pub fn bank_row(&self, slot: i32, bank: i32, row: i32) -> Option<(ItemRecord, u8)> {
+        let key = bank_key(slot, bank).ok()?;
+        let rec = self.get(key).ok()?;
+        if row < 0 || row as usize >= rec.items.len() {
+            return None;
+        }
+        Some((rec.items[row as usize], rec.present[row as usize]))
+    }
+
+    /// The row count of one bank (part B), 0 when the bank has no entry.
+    pub fn bank_len(&self, slot: i32, bank: i32) -> usize {
+        match bank_key(slot, bank).ok().and_then(|k| self.get(k).ok()) {
+            Some(rec) => rec.items.len(),
+            None => 0,
+        }
+    }
+
     pub fn info(&self, index: i32) -> Result<ChestInfoC, i32> {
         let rec = self.get(index)?;
         Ok(ChestInfoC {
@@ -285,6 +329,18 @@ impl ChestStore {
 fn store() -> MutexGuard<'static, ChestStore> {
     static STORE: OnceLock<Mutex<ChestStore>> = OnceLock::new();
     STORE.get_or_init(|| Mutex::new(ChestStore::new())).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Native readers (plan 70 8d2e part B): the row and presence of bank `bank` of player `slot`, `None` when absent.
+/// Readers are the sim's units (u30, u14, u37) and the loot bridge; the managed side keeps the rows current by flushing
+/// (`ChestBridge`) before each native walk segment.
+pub fn bank_row(slot: i32, bank: i32, row: i32) -> Option<(ItemRecord, u8)> {
+    store().bank_row(slot, bank, row)
+}
+
+/// The row count of bank `bank` of player `slot` (0 when the bank has no entry).
+pub fn bank_len(slot: i32, bank: i32) -> usize {
+    store().bank_len(slot, bank)
 }
 
 /// `trs_chest_layout`: writes `[size of ItemRecord, WORLD_CHESTS, MAX_ITEMS, NAME_LEN, DIRTY_WORDS * 64]` and returns the
@@ -542,7 +598,7 @@ mod tests {
         // Removing an absent entry is not an error.
         st.remove(3).unwrap();
         assert_eq!(st.count(), 1);
-        assert_eq!(st.remove(8000), Err(ERR_INDEX));
+        assert_eq!(st.remove(KEYS as i32), Err(ERR_INDEX));
     }
 
     #[test]
@@ -648,5 +704,39 @@ mod tests {
         assert_eq!(trs_chest_layout(layout.as_mut_ptr(), 8), 5);
         assert_eq!(layout[..5], [262, 8000, 200, 20, 256]);
         assert_eq!(trs_chest_layout(layout.as_mut_ptr(), 2), ERR_ARG);
+    }
+
+    #[test]
+    fn bank_keys_sit_above_the_world_and_leave_its_coordinates_alone() {
+        let mut st = ChestStore::new();
+        // A world chest at (5, 6) and a bank at slot 2, bank 3: the bank has x = y = 0 and no coordinate key.
+        st.assign(7, 5, 6, 0, &[rec(1, 1)], &[1], &name("w")).unwrap();
+        let key = bank_key(2, 3).unwrap();
+        assert_eq!(key, WORLD_CHESTS as i32 + 2 * 4 + 3);
+        st.assign(key, 0, 0, FLAG_BANK, &[rec(4, 9); 40], &[1; 40], &[]).unwrap();
+        assert_eq!(st.find(0, 0), -1);
+        assert_eq!(st.find(5, 6), 7);
+        assert_eq!(st.bank_len(2, 3), 40);
+        let row39 = st.bank_row(2, 3, 39).unwrap().0;
+        assert_eq!({ row39.type_ }, 4);
+        assert_eq!(st.bank_row(2, 3, 40), None);
+        assert_eq!(st.bank_len(2, 2), 0);
+        assert_eq!(st.count(), 2);
+        // Removing the bank keeps the world chest and its key.
+        st.remove(key).unwrap();
+        assert_eq!(st.count(), 1);
+        assert_eq!(st.find(5, 6), 7);
+        assert_eq!(st.bank_len(2, 3), 0);
+    }
+
+    #[test]
+    fn bank_key_rejects_bad_slots_and_banks() {
+        assert_eq!(bank_key(-1, 0), Err(ERR_INDEX));
+        assert_eq!(bank_key(255, 0), Err(ERR_INDEX));
+        assert_eq!(bank_key(0, 4), Err(ERR_INDEX));
+        assert_eq!(bank_key(254, 3), Ok(WORLD_CHESTS as i32 + 254 * 4 + 3));
+        assert_eq!(KEYS, WORLD_CHESTS + 255 * 4);
+        let mut st = ChestStore::new();
+        assert_eq!(st.assign(KEYS as i32, 0, 0, 0, &[], &[], &[]), Err(ERR_INDEX));
     }
 }
