@@ -134,6 +134,7 @@ TreePaintDump.Run();
 			PlayerCensus.Report();
 			LightSweep.Report();
 			ItemCensus.Report();
+			ChestCensus.Report();
 			if (SimHost.On) { Console.WriteLine(SimHost.Summary()); SimSnapshotSweep.Report(); }
 			GameplayTrace.Close();
 			SpatialReport.Report();

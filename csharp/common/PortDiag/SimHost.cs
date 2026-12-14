@@ -519,6 +519,10 @@ internal static unsafe class SimHost
 	// After the tick's phases: count the inputs, publish the snapshot, play the effects.
 	internal static void EndTick()
 	{
+		// Plan 70 8d2e part A: the managed chest rows reach the native store at each tick end, and the census (CHEST_CENSUS=1)
+		// checks it. Before the sim guard: Main calls EndTick in every run, so the census does not need the sim on.
+		ChestBridge.EndTick();
+		ChestCensus.EndTick((long)Main.GameUpdateCount);
 		if (!On) return;
 		trs_sim_end_tick();
 		Ticks++;

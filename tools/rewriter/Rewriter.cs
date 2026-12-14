@@ -62,6 +62,7 @@
 //   rewriter --rsp <refs.rsp> --mode projectile-kill-helper-item-tape [--apply]
 //   rewriter --rsp <refs.rsp> --mode projectile-bomb-prepare [--apply]
 //   rewriter --rsp <refs.rsp> --mode dark-safe [--apply]      (host and server trees: IsPlayerSafe takes the client input first; plan 69 7g6 s6)
+//   rewriter --rsp <refs.rsp> --mode chest-handle [--apply]   (host and server trees: Chest.item and Chest.name become the native chest store handle; plan 70 8d2e part A)
 //   rewriter --rsp <refs.rsp> --mode light-record [--apply]   (host and server trees: Lighting.AddLight recorder, entity contexts; plan 69 7g6 s2)
 //
 // The input is the same response file tools/build-server.sh writes: the same sources, references and defines, so the
@@ -135,9 +136,9 @@ internal static class Program
 		if (projectileLifecycleMode) mode = "projectile-lifecycle-foundation";
 		if (projectileUpdateMode) mode = "report";
 		if (rsp == null || !File.Exists(rsp)) { Console.Error.WriteLine("--rsp <refs.rsp> is required"); return 2; }
-		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "item-slot-boundaries" && mode != "achievements-server-guard" && mode != "inventory-hide-extract" && mode != "entity-struct-calls" && mode != "draw-record" && mode != "audio-trace" && mode != "ui-record" && mode != "light-record" && mode != "dark-safe") { Console.Error.WriteLine("unsupported --mode"); return 2; }
+		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "item-slot-boundaries" && mode != "achievements-server-guard" && mode != "inventory-hide-extract" && mode != "entity-struct-calls" && mode != "draw-record" && mode != "audio-trace" && mode != "ui-record" && mode != "light-record" && mode != "dark-safe" && mode != "chest-handle") { Console.Error.WriteLine("unsupported --mode"); return 2; }
 		// Entity and Item have a staged path. Any other type is report-only until a decision says otherwise.
-		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "item-slot-boundaries" && mode != "achievements-server-guard" && mode != "inventory-hide-extract") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
+		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "item-slot-boundaries" && mode != "achievements-server-guard" && mode != "inventory-hide-extract" && mode != "chest-handle") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
 		if (projectileLifecycleMode) mode = "projectile-lifecycle";
 		if (projectileUpdateMode) mode = "projectile-update";
 
@@ -208,6 +209,7 @@ internal static class Program
 		if (mode == "mount-unit-boundaries") return RewriteMountUnitBoundaries(trees, apply);
 		if (mode == "item-slot-boundaries") return RewriteItemSlotBoundaries(trees, apply);
 		if (mode == "achievements-server-guard") return RewriteAchievementsServerGuard(trees, apply);
+		if (mode == "chest-handle") return RewriteChestHandle(trees, apply);
 		if (mode == "inventory-hide-extract") return RewriteInventoryHideExtract(trees, apply);
 		if (mode == "mount-private-fields") return RewritePrivateFields(trees, apply, "mount-private-fields", "/Terraria/Mount.cs", "Mount", exposeNestedClasses: true);
 		if (mode == "projectile-kill-foundation") return RewriteProjectileKillFoundation(trees, texts, apply);
@@ -2568,6 +2570,126 @@ internal static class Program
 	// Plan 70 8d2a-4a/4b (unit 56): ItemSlot.RightClick (entry 896) and ItemSlot.LeftClick (entry 897) are player-module entries
 	// for the local player's own inventory. Each method keeps its signature and calls PlayerBridge.RunSlot*(inv, context, slot,
 	// entry, <Name>CSharp); the pristine body moves, private, to <Name>CSharp. Fixed point on rerun.
+	// Plan 70 8d2e part A (decision 44, design D1, plan section (b)): the managed Chest becomes the handle over the native chest
+	// store (csharp/common/PortDiag/ChestBridge.cs). `Chest.item` becomes a property over the stable array `itemArr` (the getter
+	// applies pending native rows and borrows the chest; the setter syncs the store), `Chest.name` a property over `_name` that
+	// borrows the chest, and the registry methods call the bridge at their end: Assign (Assigned), RemoveChest (Removed), Clear
+	// (Cleared), Resize (Replaced). `Array.Resize(ref item, ...)` in Resize becomes `ref itemArr` (a property cannot be passed by
+	// ref). Testing/Cloning/ChestCloneHelper.cs restores a chest with `Array.Resize(ref current.item, ...)`: the same ref becomes
+	// `ref current.itemArr`, followed by `ChestBridge.Replaced(current)`.
+	// Ensure style: each part is checked on its own, so a partly applied tree (an earlier run that stopped midway) is completed,
+	// and a finished tree prints "already applied: 0 edit(s)" (the fixed point). Nothing is written without --apply.
+	private static int RewriteChestHandle(List<SyntaxTree> trees, bool apply)
+	{
+		const string tag = "chest-handle";
+		var chestMatches = trees.Where(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Chest.cs")).ToList();
+		var cloneMatches = trees.Where(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Testing/Cloning/ChestCloneHelper.cs")).ToList();
+		if (chestMatches.Count != 1 || cloneMatches.Count != 1) { Console.Error.WriteLine(tag + ": expected one Terraria/Chest.cs and one Terraria/Testing/Cloning/ChestCloneHelper.cs; nothing written"); return 4; }
+		var tree = chestMatches[0]; var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().SingleOrDefault(c => c.Identifier.ValueText == "Chest" && c.Parent is not ClassDeclarationSyntax);
+		if (cls == null) { Console.Error.WriteLine(tag + ": class Chest not found; nothing written"); return 4; }
+		bool FieldNamed(ClassDeclarationSyntax c, string n, string type) => c.Members.OfType<FieldDeclarationSyntax>().Any(f => f.Declaration.Variables.Count == 1 && f.Declaration.Variables[0].Identifier.ValueText == n && f.Declaration.Type.ToString().Trim() == type && f.Declaration.Variables[0].Initializer == null);
+		bool PropNamed(ClassDeclarationSyntax c, string n) => c.Members.OfType<PropertyDeclarationSyntax>().Any(p => p.Identifier.ValueText == n);
+		const string itemProp = "public Item[] item\n{\n\tget\n\t{\n\t\tglobal::Terraria.PortDiag.ChestBridge.Touch(this);\n\t\treturn itemArr;\n\t}\n\tset\n\t{\n\t\titemArr = value;\n\t\tglobal::Terraria.PortDiag.ChestBridge.Replaced(this);\n\t}\n}\n";
+		const string nameProp = "public string name\n{\n\tget\n\t{\n\t\treturn _name;\n\t}\n\tset\n\t{\n\t\t_name = value;\n\t\tglobal::Terraria.PortDiag.ChestBridge.NameChanged(this);\n\t}\n}\n";
+		var hooks = new (string Method, int Params, string Statement)[]
+		{
+			("Resize", 1, "global::Terraria.PortDiag.ChestBridge.Replaced(this);"),
+			("Clear", 0, "global::Terraria.PortDiag.ChestBridge.Cleared();"),
+			("Assign", 1, "global::Terraria.PortDiag.ChestBridge.Assigned(chest);"),
+			("RemoveChest", 1, "global::Terraria.PortDiag.ChestBridge.Removed(chestIndex);"),
+		};
+		int edits = 0;
+		var newMembers = new List<MemberDeclarationSyntax>();
+		foreach (var member in cls.Members)
+		{
+			if (member is FieldDeclarationSyntax fd && fd.Declaration.Variables.Count == 1 && fd.Declaration.Variables[0].Identifier.ValueText == "item" && FieldNamed(cls, "item", "Item[]"))
+			{
+				newMembers.Add(SyntaxFactory.ParseMemberDeclaration("internal Item[] itemArr;\n").WithLeadingTrivia(member.GetLeadingTrivia()).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n")));
+				newMembers.Add(SyntaxFactory.ParseMemberDeclaration("\n" + itemProp).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n")));
+				edits += 2; continue;
+			}
+			if (member is FieldDeclarationSyntax nf && nf.Declaration.Variables.Count == 1 && nf.Declaration.Variables[0].Identifier.ValueText == "name" && FieldNamed(cls, "name", "string"))
+			{
+				newMembers.Add(SyntaxFactory.ParseMemberDeclaration("private string _name;\n").WithLeadingTrivia(member.GetLeadingTrivia()).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n")));
+				newMembers.Add(SyntaxFactory.ParseMemberDeclaration("\n" + nameProp).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n")));
+				edits += 2; continue;
+			}
+			newMembers.Add(member);
+			// Repair of a partly applied tree: the backing field is there, its property is not.
+			if (member is FieldDeclarationSyntax af && af.Declaration.Variables.Count == 1 && af.Declaration.Variables[0].Identifier.ValueText == "itemArr" && !PropNamed(cls, "item"))
+			{
+				newMembers.Add(SyntaxFactory.ParseMemberDeclaration("\n" + itemProp).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n")));
+				edits++; continue;
+			}
+			if (member is FieldDeclarationSyntax bf && bf.Declaration.Variables.Count == 1 && bf.Declaration.Variables[0].Identifier.ValueText == "_name" && !PropNamed(cls, "name"))
+			{
+				newMembers.Add(SyntaxFactory.ParseMemberDeclaration("\n" + nameProp).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n")));
+				edits++; continue;
+			}
+		}
+		// The rest of the class: the hooks (appended once each), and the ref uses of `item` (renamed).
+		var withMembers = cls.WithMembers(SyntaxFactory.List(newMembers));
+		var hookedMembers = new List<MemberDeclarationSyntax>();
+		foreach (var member in withMembers.Members)
+		{
+			if (member is MethodDeclarationSyntax md)
+			{
+				var hook = hooks.FirstOrDefault(h => h.Method == md.Identifier.ValueText && md.ParameterList.Parameters.Count == h.Params);
+				if (hook.Method != null)
+				{
+					if (md.Body == null) { Console.Error.WriteLine(tag + ": Chest." + hook.Method + " has no body; nothing written"); return 4; }
+					if (!md.Body.ToFullString().Contains(hook.Statement))
+					{
+						var stmt = SyntaxFactory.ParseStatement(hook.Statement).WithLeadingTrivia(SyntaxFactory.Whitespace("\t\t")).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"));
+						hookedMembers.Add(md.WithBody(md.Body.WithStatements(md.Body.Statements.Add(stmt))));
+						edits++; continue;
+					}
+				}
+			}
+			hookedMembers.Add(member);
+		}
+		var updated = withMembers.WithMembers(SyntaxFactory.List(hookedMembers));
+		var refNodes = updated.DescendantNodes().OfType<ArgumentSyntax>().Where(a => a.RefKindKeyword.IsKind(SyntaxKind.RefKeyword) && a.Expression is IdentifierNameSyntax id && id.Identifier.ValueText == "item").ToList();
+		if (refNodes.Count > 1) { Console.Error.WriteLine(tag + ": unexpected ref uses of Chest.item (" + refNodes.Count + "); nothing written"); return 4; }
+		if (refNodes.Count == 1)
+		{
+			updated = updated.ReplaceNodes(refNodes, (old, _) => old.WithExpression(SyntaxFactory.IdentifierName("itemArr")));
+			edits++;
+		}
+		// ChestCloneHelper.TryQuickRestore: `Array.Resize(ref current.item, n)` -> `ref current.itemArr` and the Replaced hook after the statement.
+		var cloneTree = cloneMatches[0]; var cloneRoot = cloneTree.GetRoot();
+		var cloneRefs = cloneRoot.DescendantNodes().OfType<ArgumentSyntax>().Where(a => a.RefKindKeyword.IsKind(SyntaxKind.RefKeyword) && a.Expression is MemberAccessExpressionSyntax ma && ma.Name.Identifier.ValueText == "item").ToList();
+		var cloneUpdated = cloneRoot;
+		if (cloneRefs.Count > 1) { Console.Error.WriteLine(tag + ": unexpected ref uses of .item in ChestCloneHelper (" + cloneRefs.Count + "); nothing written"); return 4; }
+		if (cloneRefs.Count == 1)
+		{
+			var arg = cloneRefs[0];
+			var ma = (MemberAccessExpressionSyntax)arg.Expression;
+			var stmtNode = arg.Ancestors().OfType<ExpressionStatementSyntax>().First();
+			var block = stmtNode.Parent as BlockSyntax;
+			if (block == null) { Console.Error.WriteLine(tag + ": the resize is not in a block; nothing written"); return 4; }
+			var newArg = arg.WithExpression(ma.WithName(SyntaxFactory.IdentifierName("itemArr")));
+			var newStmt = stmtNode.ReplaceNode(arg, newArg);
+			var hookStmt = SyntaxFactory.ParseStatement("global::Terraria.PortDiag.ChestBridge.Replaced(" + ma.Expression + ");").WithLeadingTrivia(stmtNode.GetLeadingTrivia()).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"));
+			var newStmts = block.Statements.Replace(stmtNode, newStmt).Insert(block.Statements.IndexOf(stmtNode) + 1, hookStmt);
+			cloneUpdated = cloneRoot.ReplaceNode(block, block.WithStatements(newStmts));
+			edits++;
+		}
+		if (edits == 0)
+		{
+			Console.WriteLine(tag + " already applied: 0 edit(s)");
+			return 0;
+		}
+		if (apply)
+		{
+			File.WriteAllText(tree.FilePath, root.ReplaceNode(cls, updated).ToFullString());
+			if (cloneRefs.Count == 1) File.WriteAllText(cloneTree.FilePath, cloneUpdated.ToFullString());
+		}
+		Console.WriteLine(tag + " " + (apply ? "applied" : "would apply") + ": " + edits + " edit(s) in " + (cloneRefs.Count == 1 ? 2 : 1) + " file(s)");
+		return 0;
+	}
+
 	// Plan 70 8d2c2 (decision 39): AchievementsHelper.HandleOnEquip returns at once when the host has no achievements manager
 	// (Main.Achievements == null: the headless server). Its body only completes achievements, and vanilla's dedicated server never
 	// does, so skipping it there is vanilla's server behaviour; the client (which has the manager) is unchanged. Without the guard,
