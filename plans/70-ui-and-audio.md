@@ -4649,3 +4649,82 @@ Start: HEAD `d468444` (decision 44 recorded). Snapshot v48 unchanged. Headless o
 ### Handoff (to part B; part B NOT started)
 
 - Part B (banks, `Player.bank` to `bank4`, owner reference and occupant id in `Player`, the 7 slot-assign sites) needs the user's go: decision 44 orders A, then B, then C; B is the next stop.
+
+## 8d2e part B status (2026-12-14): the four banks in the native store, bound by the slot's occupant; CALLs 641 and 677 retired; A5 NOT DONE, A6 PARTLY; u14 void-bag fallback NOT removed
+
+Start: HEAD `1e5a92d` (part A). Snapshot v48 unchanged, no bump, no new vanilla difference, no new client value, no window, no play test, no `run-playtest.sh`. The rewriter ran by hand on `server/` and `host/` (mode `bank-handle`); no hand edit of those trees. Commits: see the list at the end.
+
+### Sub-parts
+
+| sub-part | status | what |
+|---|---|---|
+| B1. the store holds the banks (`chest_store.rs`) | DONE | Keys above the world range: `bank_key(slot, bank)` = `8000 + 4 * slot + bank` (slot 0..254, bank 0 piggy, 1 safe, 2 forge, 3 void vault). The existing `trs_chest_*` exports take the bank keys, so no new FFI name was added. A bank entry has x = y = 0, flags BANK, and no coordinate key. Native readers for the sim: `bank_row`, `bank_len`. Unit tests: 9 chest_store tests pass (2 new). |
+| B2. owner references and occupant id (rewriter mode `bank-handle`, `tools/rewriter/Rewriter.cs`) | DONE | `Player.PortPlayerId` (field initializer from `ChestBridge.NextPlayerId()`), `Chest.PortBankOwner`, and in the one parameterless `Player` constructor the four statements `bank.PortBankOwner = this;` ... `bank4.PortBankOwner = this;`. Applied to `server/` and `host/`: `bank-handle applied: 3 edit(s) in 2 file(s)`, then `bank-handle already applied: 0 edit(s)` (fixed point). |
+| B3. binding, flush, census, fixture (`csharp/common/PortDiag/ChestBridge.cs`) | DONE | `BindBanks` (run at each tick end and before each native walk segment): for each slot with a Player object that is the occupant of `Main.player[s]`, the mirror `_bankOccupant` is compared with the player's `PortPlayerId`; a different id gets a full assign of the four banks from the managed rows; an empty slot loses its bank entries. A bank handle is bound only while its owner is an occupant (found by occupancy: `whoAmI` is not set at every assign site). `Flush` for a bank with a stale occupant assigns in full. |
+| B4. retirement of CALLs 641 and 677 | DONE | `u30_equips.rs` bank loop reads `bank_len` / `bank_row` (phase 5 and 28; phases 27 and 29 gone). `PlayerEquipCalls.cs` cases and constants removed; `PlayerCalls.cs` range narrowed; `player.rs` constants removed. Plan 63 Host table: retired row added. |
+| B5. LootBridge bank4 rows | DONE (partly by design) | For a bound player the loot call's void-vault rows are copied from the store (`PackBankRowNative`, a null row packs as `new Item()` as `PackRow` does); an unbound scratch player keeps the managed pack. The Rust loot ABI is unchanged (the C# side still fills the call buffer). |
+| B6. u37 void vault (`u37_hurt.rs`, `inventory_58_native`) | DONE | The lookup reads the store's bank4 rows; if the lookup would write the vault (rows differ after `get_item`), the native path declines to the managed CALL 761 (no write is lost). Callers pass the slot (`state.record.who_am_i`). |
+| B7. u14 void-bag fallback (CALLs 554 and 552, `u14_gate.rs` 43 and 358) | NOT DONE (named) | Removing it needs a native `useVoidBag` and a native QuickMana void branch, which runs `ItemCheck_TryStartUse` on a bank row: item logic that is not a read of the store, and the step is not cheap. The managed path reads the real bank4 through the handle, so it is correct today. Named for the user. |
+| B8. A5 (`WorldFile.SaveChests` bytes, handle on and off) | NOT DONE (named) | No save hook exists in the oracle (`csharp/server`, `csharp/common`: only `DropBridge` has a private `SaveWorld`); a save run needs a new hook. Not cheap; named again. |
+| B9. A6 (`FlushAll` after `LoadWorld`) | PARTLY | Native readers now flush first: `ChestBridge.BeforeNative` runs in `PlayerUpdateAll.CallWalk` before every walk segment and in the loot bridge before its bank read. The first census tick after a load still shows the load's 1,080 rows flushed. No `LoadWorld` hook was added (it would need a rewriter edit in `WorldFile.cs`). |
+
+### What the sim reads now, and what it does not
+
+- Bound players: all 255 occupied slots in the oracle (vanilla fills `Main.player` with inactive Player objects), so the bank census covers 255 players x 4 banks = 1,020 entries (the oracle's banks are empty; the fixture fills them).
+- Native readers: unit 30 (bank4, flag set), unit 37 (bank4 read-only), the loot bridge (bank4). Not read natively: `bank`, `bank2`, `bank3`.
+- Native writes to banks: none in part B (part D). The fixture's native write goes through `trs_chest_native_set_item` (existing export) and is applied by the managed getter.
+
+### Census lines (exact)
+
+- Final 600-tick sweep, census on (`reports/tmp-8d2e-b/gates/sweep-final.run.log`, server log `reports/run-server-*.log` of that run): `[CHEST] census: ticks 718, chests compared 125650 (max per tick 175), rows compared 5026000, non-empty items compared 775440, mismatches 0`; `[BANK] census: players bound (max) 255, banks compared 732360, rows compared 29294400, non-empty items compared 0, mismatches 0 (bank keys; all mismatches 0)`; `[BANK] binds: assigns 1020, removes 0, occupant steps 0`.
+- 7,000-tick player census (`census3`, server log `reports/run-server-236046.log`): `[CHEST] census: ticks 7118, chests compared 1245650 (max per tick 175), rows compared 49826000, non-empty items compared 7687440, mismatches 0`; `[BANK] census: players bound (max) 255, banks compared 7260360, rows compared 290414400, non-empty items compared 0, mismatches 0 (bank keys; all mismatches 0)`; `[BANK] binds: assigns 1020, removes 0, occupant steps 0`.
+- Fixture, 600 ticks (`reports/run-server-242159.log`, `CHEST_CENSUS=1 CHEST_CENSUS_FIXTURE=1`): `[CHEST] census: ticks 718, ... mismatches 0`; `[CHEST] fixture: managed swaps 136, in-place field writes 147, renames 160, native writes 160`; `[BANK] census: players bound (max) 255, banks compared 732360, rows compared 29294400, non-empty items compared 718200, mismatches 0 (bank keys; all mismatches 0)`; `[BANK] binds: assigns 1032, removes 0, occupant steps 3, fixture managed writes 4080, native writes 4080`; `[BANK] occupant fixture step 1/2/3 at tick 65550/65650/65750 (slot 1)`. The occupant test: slot 1's inactive occupant is replaced by A (rows in its safe), then by an empty B (the store must hold B's banks, not A's rows), then the original is put back; every step passes the census of its own tick. 12 extra assigns (4 per step).
+
+### Negative tests (300 ticks, fixture on; each must fail)
+
+| switch | `[BANK] census` mismatches (bank keys) | all mismatches | log |
+|---|---|---|---|
+| `CHEST_TEST_NOAPPLY=1` | 205950 (first: `chest 8000...`) | 214050 | `reports/run-server-241832.log` |
+| `CHEST_TEST_NOFLUSH=1` | 205950 | 658605 | `reports/run-server-241448.log` |
+| `CHEST_TEST_NOBIND=1` | 219614 (first: `bound bank without store entry (status -2)`) | 220032 | `reports/run-server-242013.log` |
+
+The NOFLUSH bank count was 0 before a fixture bug was fixed: the managed bank write went to an empty `Item` that the fixture did not change (bank rows are empty objects, not null), so the negative test was vacuous for banks. The fix is in commit `8e15d1e`; the table above is the fixed build.
+
+### Gates (final tree; logs in `reports/tmp-8d2e-b/gates/`, chain `reports/tmp-8d2e-b/gates2.sh`, status `gates/gates.status`)
+
+- cargo tests (`TRS_REQUIRE_GPU=1 ... cargo test --release -q --no-fail-fast --workspace`): exit 0; 50 result lines; sum `passed 2210 failed 0` (part A 2208; +2 bank key tests).
+- `cargo build --release -p terraria_rs`: exit 0.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`. `tools/build-draw-probe.sh`: `csc exit=0 errors=0 warnings=715`.
+- Click batteries (from the census3 run): `[SLOT-BATTERY] states 106, native 95, declined 8, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 78`; `[SLOT-BATTERY-HIDE] states 23, native 19, declined 4, failed 0, mismatches 0`.
+- Sweep (final tree): `[SIM] layout ok: ... player=2034/2034 item=268/268 items=191/191 version=48`; `[SIM] snapshot sweep: ticks 718, rows 13348, ... player rows 599, ... mismatches 0`.
+- Player census (census3): `[PLAYER] update: native=714845 managed=15 failures=0 ready=1`; `[CAN-HIT] CanHit calls=697 mismatches=0`; `[CAN-HIT] CanHitLine calls=156486 mismatches=0`; `[PLAYER-CENSUS] declined ... 896-SlotRight:1 897-SlotLeft:2 898-SlotAlt:4 899-SlotToggle:1 901-SlotHide:4`.
+- Item census (census3): `[ITEM-CENSUS] entries native/managed/failures: 0/2847497/0 (owner managed 297, owner native 0), declined: 0`. Part A's census gave `0/2847483/0 (owner managed 283)`. The difference is +14 managed owner entries in a 7,000-tick run; this is named, not explained: the run is not repeatable at that level (VALIDATION_RULES), and the native bank read removed no managed item call that the census counts. Flagged for the user to judge.
+- NPC: `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile: `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- Player drawset: `states=1388 pass=1388 fail=0` (7e8s4a); `states=1652 pass=1652 fail=0` (7g3j5a).
+- BG: `draw PASS 360 / 360 in scope`; `surface draw PASS 600 / 600 in scope; skipped 0 states: {}`; port `port states 600 PASS 600 FAIL 0`.
+- Flag-off world snapshot: `cmp` exit 0 against `reports/tmp-7c/ws/base.png`.
+- `hotbar_layer`: `test result: ok. 1 passed; 0 failed`; `slots_hotbar1`: `test result: ok. 3 passed; 0 failed`.
+- UI (`tools/ui-inworld-run.sh 8d2e-b <state>`): `layers=43 drawn=43 threw=0` for all six; `rec.jsonl` byte-equal to `reports/tmp-8/ui-hud-r2`, `ui-chat-r2`, `ui-npcchat-r2` (hud, chat, npcchat) and `ui-inventory-r3`, `ui-chest-r3`, `ui-crafting-r3` (inventory, chest, crafting).
+- Liquid shadow (`[RUST] liquid: 1269 calls, 2122 mismatches`, `TILE_GRID_SHADOW` unset): pre-existing, not a bank result; the same 2122 appears in part A's own fixture logs (`reports/run-server-211224.log`, `212468`) and in the first run of this part.
+
+### Deviations and named risks (for the user)
+
+1. The census gate (7,000 ticks) needed `ORACLE_WAIT_CAP=1500` instead of 400: with 255 bound players the census compares 1,020 bank entries per tick, and the 400-second wait cap stopped the run at about tick 70,800 (`run-config cap=400s`, `Terminated`). The first two runs were killed; the run that counts is `census3` (`cap=1500s`, `ticks=7000`, completed).
+2. Binding counts every occupied slot, which in vanilla is all 255. The plan's "created lazily for bound players" holds, but in the oracle every slot is bound. A change to "active players only" would cut the cost; not done (it changes what the census covers).
+3. `CHEST_STORE=0` turns the store off, and then the sim's bank4 reads see no rows (unit 30 then skips the bank loop; unit 37 sees an empty vault). That is a behaviour difference when the switch is off. The switch is a test switch; the gates run with the store on.
+4. `trs_chest_reset` (`Chest.Clear`) now also clears the banks; the bridge then re-assigns every bound bank (the mirror is cleared with it). The part A census is unchanged.
+5. No ABI change: no new export. The rewriter mode `bank-handle` is new (a tool, not an ABI).
+6. The occupant test replaces an inactive player object of the oracle; the game may iterate `Main.player` during the test. It ran with 0 census mismatches and no error in the server logs (checked: only the `Error Logging Enabled` line and the flush counter line match `error`).
+
+### Commits (local, not pushed)
+
+- `53578e0` Plan 70 8d2e part B1: the store holds the banks (keys, readers, tests).
+- `c28e6c8` Plan 70 8d2e part B2-B3: bank-handle mode, bridge, census, fixture; CALLs 641 and 677 retired; u37 reads the vault; loot bridge reads bank4 for bound players.
+- `8e15d1e` Plan 70 8d2e part B: the bank fixture write fix (the NOFLUSH negative).
+- this section and the plan 63 row: committed with the handoff.
+
+### Handoff (to part C; part C NOT started)
+
+- Part C (snapshot v49, decision 40) is NOT started: no bump, no snapshot field. Part B's store and bank census are the base for it.
+- Open for the user: B7 (the u14 void-bag fallback), B8 (A5 needs a save hook), the +14 managed owner entries in the item census, and deviation 2 (255 bound players in the oracle; `active players only` would cut the census cost).
