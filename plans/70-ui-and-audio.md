@@ -3661,7 +3661,7 @@ Six kinds, if approved as proposed. Each is a separate approval unless the user 
 | 8d2c (DONE, `c24f979`, `d540d44`) | kind E (equip swap, vanity, `TryItemSwap`, the swap sounds) | kind E | ~500 / 450 |
 | 8d2d (DONE, `a892464`) | kind F (the icon toggles, the hide icons' click on `mouseLeftRelease`) | kind F | ~250 / 200 |
 | 8d2d2 (DONE, `9abb45f`, this section) | the hide-icon clicks extracted from `Main.DrawInventory` (`inventory-hide-extract`); the battery's vanilla arm runs the extracted vanilla code; the native wrapper is not in the live path (no driver) | none | ~150 / 0 |
-| 8d2e | chest and bank clicks (`TryOpenContainer`, transfers) | S2 decision | ~400 / 400 |
+| 8d2e | chest and bank clicks (`TryOpenContainer`, transfers); REVISED 2026-12-14: native chest and bank storage, v49, kind G (see "8d2e plan (revised 2026-12-14", decisions 40-43; parts A-F) | decisions 40-43 given; Q1-Q10 open | ~2,990 / 2,270 |
 | 8d2f | blocked-slot pulse (decision J) | S3 decision | ~100 / 100 |
 | 8d2g | slot hover (`MouseHover` names, `OverrideHover` non-favourite branch, `mouseInterface`), draws only | none (no new value), after 8d2a to 8d2d | ~300 / 200 |
 
@@ -4324,9 +4324,16 @@ Applied: `host/Terraria/Main.cs` and `server/Terraria/Main.cs` (4 edits each: 3 
 - 8d2e (chests and banks) needs the user first. Plan 70's "8d2 progress and review after 8d2d" says why: decision 34 keeps the chest rows out of v48, and a native chest click needs the open chest's rows in the snapshot, which is the v49 bump. 8d2e's first stop is to list what the bump carries and ask. Snapshot bumps need the user's OK (CLAUDE.md).
 - Commits: `9abb45f` (the rewriter mode and the battery; code) and the commit that adds this section and the CLAUDE.md pointer (local, not pushed).
 
-## 8d2e plan (2026-12-14): the v49 field list (planning stop, NO code, NO bump, NO builds)
+## 8d2e plan (revised 2026-12-14: native chest storage; planning stop, NO code, NO bump, NO builds)
 
-Scope: the chest and bank clicks and panel (`pristine/Terraria/UI/ChestUI.cs`, `UI/ItemSlot.cs` contexts 3, 4, 32, `Chest.cs`, `Player.cs`). This stop only lists what v49 would carry and asks. The NPC shop (`Main.npcShop`, ItemSlot 1191-1194 sell branch, `HandleShopSlot` 2013) is NOT covered (8d5). Decision 34 still holds: chest rows are not in v48.
+Revision of the same day's "v49 field list" plan, after the user's answers (decisions 40-43 below). The vanilla facts, the field table, the option sizes and the "why option E" check of the first version are kept unchanged (next four subsections); everything after them is new and replaces the first version's decisions 4, 5, 9 (as recommendations), 12, the battery note, the sub-step split and the "needs the user's OK" list. Scope as before: the chest and bank panel and clicks (`pristine/Terraria/UI/ChestUI.cs`, `UI/ItemSlot.cs` contexts 3, 4, 32, `Chest.cs`, `Player.cs`). The NPC shop (`Main.npcShop`, `HandleShopSlot` 2013, `Chest.AddItemToShop`) is NOT covered (8d5). Decision 34 still holds for v48 (chest rows are not in v48).
+
+### Decisions of 2026-12-14 (8d2e answers; decisions 40-43, recorded 2026-12-14)
+
+- **40 (v49):** snapshot v49 is approved, for the open container only (option E): the open container's 40 rows (`ItemRow`, full record, 268 bytes each), the container header (5 bytes) and the 62 bytes of owner scalars, only while a container is open (5 bytes at rest). Approved as a design; the bump itself is made in its own part below (the user's OK is not asked again for the same field list; a change to the list asks again).
+- **41 (changed scope, "Move chests to Rust now"):** the chest storage itself is ported in 8d2e instead of staying managed until 8d5: the chest array (`Main.chest[]`, 8000 chests x 40 items, name, x, y) and the four banks (`Player.bank`, `bank2`, `bank3`, `bank4`) become sim-owned, so item moves happen natively, not as host CALLs. This supersedes the first version's decision 4 (containers stay managed, CALL bodies) and decision 5 (one chest-touching command per tick), and the "host CALL 201012 stays" part of decision 12.
+- **42 (`inventoryChestStack` and the close rule):** `inventoryChestStack` becomes a sim field (8 bytes, owner; reverses decision E for this value). The chest close rule (`Main.cs` 42714-42717) moves into the sim tick by a rewriter extraction (the 8d2d2 pattern).
+- **43 (kind G):** new command kind G `CHEST_BUTTON` (8) for loot all, deposit all, quick stack, restock and sort. Defaults as in the first version: the client keeps the name text (rename is a client text plus a commit), other viewers, NPC shops, locked chests and the slot pulse come later.
 
 ### What the chest and bank state is (vanilla, as read)
 
@@ -4379,54 +4386,183 @@ For comparison, the v48 item table is 5 + 191 x 268 = **51,193** bytes per tick.
 - The one place a second container is touched is `LootAll`'s bank branch, which is reached only when the open container is a bank (the early `return` at ChestUI.cs 454-456 exits the world-chest branch).
 - Open check (part 0): the coin sums over all banks (`Player.cs` 35692-35773, `ItemSlot.cs` 3738) and `Utils.CoinsCount` callers outside the panel. If a non-panel reader needs the other banks' coins, that reader gets a host value (a total, 8 bytes), not the rows. Option E stays the answer for rows.
 
-### Decisions (each with the recommendation; none decided here)
+### Revision notes to the field table above (what the decisions change)
 
-1. **Snapshot v49 (one bump, the user's OK):** the open container's 40 rows (option E), the container header, and the owner scalars of the table above (62 bytes). Nothing else.
-2. **Scope of the rows: option E** (recommended). Alternatives: D (+53,600 per tick while open; only if a bank-to-bank path is found in part 0) or C (+53,605 every tick; not recommended).
-3. **Row form: the full `ItemRow` (268 bytes)** (recommended), the same as v44 and v48, because a transfer moves whole items and the tooltip reads the full record. The 20-byte subset is rejected.
-4. **Who owns the containers:** managed, as today (recommended). The sim decides a click natively (the gate and the slot rules) and the write to the container and to the inventory is a host CALL, as the equip swaps were in 8d2c (the CALL writes `Main.chest[...]` and the managed `Player`; the next snapshot gives the sim its copy). Alternative: move `Main.chest` into the sim (world state, large; defer, not in 8d2e).
-5. **One chest-touching command per tick** (recommended, needs the OK): a CALL writes the managed rows and the inventory, so the sim's copy is stale until the next snapshot. The channel carries four commands per tick; the sim applies at most one command that touches a container or the chest-stack lock per tick and holds the rest for the next tick (the client sends them again on the held-click repeat or the next press). Alternative: the CALL returns the new rows and the sim applies them in the same tick (more code, no hold).
-6. **`inventoryChestStack` becomes a sim field** (8 bytes, owner, recommended; reverses decision E for this one value). Reason: `QuickStacking.cs` 295 (the managed quick-stack) writes it, and the click gate reads it (8d2 C3). The alternative (keep it client-kept, the gate on the client only) holds only if the client gets the CALL's result in the same tick; that is not a clean path.
-7. **Chest name: the text stays client-kept; the name is read-only in the snapshot** (41 bytes, open chest only; recommended). The commit is a host CALL (`ChestUI.RenameChestSubmit`), and the `editedChestName` sync (message 33) stays host-side. No command kind for rename.
-8. **Default-name tile fields** (chest tile type and frameX): read from the sim tile grid (recommended, plan 38; no field). If the grid cannot be read at (chestX, chestY), add 4 bytes.
-9. **The chest close rule** (`Main.cs` 42714-42717, the panel closes when the tile is not a container): move it into the sim's tick (recommended), by a rewriter extraction (the 8d2d2 pattern), so the same rule runs once per tick, not in the draw path. Vanilla runs it every frame; the port runs it per tick. It is a timing change only if the sim tick and the frame differ, which must be shown in the battery.
-10. **Command kinds:** no new kind for the slot clicks. Chest and bank slot clicks reuse B (`SLOT_LEFT`, 897), C (`SLOT_RIGHT`, 896) and D (`SLOT_ALT`, 898) with context 3, 4 or 32 (today these contexts go to the managed path, `native: false` in the battery). **New kind G `CHEST_BUTTON` (8):** `ints[1]` = the `ChestUI.ButtonID` (0 `LootAll`, 1 `DepositAll`, 2 `QuickStack`, 3 `Restock`, 4 `Sort`), body as a host CALL. Rename (ID 5 and 6) is not a kind (client text, CALL commit).
-11. **Other players viewing:** not needed for the owner path (recommended: no v49 field). The server sync messages (32 per slot, 33 for the name) stay host-side.
-12. **Host query 201012** (`CanDestroyChest`) stays a host CALL: it needs the contents of any chest at a tile, which the sim does not hold. Its own comment says it retires with native chests (8d5). `FindChest` needs positions only and stays managed (no field).
-13. **Slot pulse on chest slots** (decision J): the client infers it from the command and the rows (8d2f, no field), as decided.
-14. **Out of 8d2e:** the NPC shop (8d5), `Chest.Unlock` and `IsLocked` (the open path), and `CoinSlot` (client).
+- Rows: unchanged (option E, 40 x 268 B + 5 B header, only while open). They are now copied natively from the sim's chest store (decision 41) instead of being packed from managed objects, so `SimHost.cs` gets no managed pack code for list 13.
+- `inventoryChestStack` (8 B): sim field (decision 42). Its vanilla writers stay managed in 8d2e (see (g) Q7).
+- `chestX`, `chestY`, `chest`, `disableVoidBag` are already `PlayerRecord` fields (`rust/crates/terraria_rs/src/player/record.rs` 1896-1902 `last_chest`, `chest`, `chest_x`, `chest_y`; 2090 `disable_void_bag`), so the sim already reads them; only the snapshot (what the client draws from) lacks them. v49 adds them to `PlayerSnap` (same 62-byte scalar group).
+- The chest name is now a store field (native), so the 41 bytes are copied from the store, not from `Main.chest[...].name`.
+- `Chest.FindChest` and the `CanDestroyChest` host query are no longer "needs managed": the store holds x, y and the contents of every chest (see (d)).
+- Banks: `Player.bank` to `bank4` become store entries (see (a)); the rows in v49 are the open bank's rows.
 
-### Battery (validating the native clicks)
+### (a) What "native chest storage" means, concretely
 
-- Yes, the same click battery can validate them: `csharp/server/PortDiag/SlotClickBattery.cs`, census phase `slot-clicks`. Today the chest state is `AddD("D chest open, cursor 6 ...", ..., chest: true, native: false)` (line 172) and sets `p.chest = 0` (line 250) with no populated `Main.chest[0]`.
-- Needed for 8d2e: a real world chest made by `Chest.CreateWorldChest(k, x, y)` (so `_chestsByCoords` is filled, Chest.cs 98-103), 40 populated items (empty, stack, full stack, favourited, blocked types: 3213 favourited into `bank`, 4131 and 5325 favourited into `bank4`), `chestX/Y` on a container tile, the four banks populated, and the same save and restore as the existing states (lines 436-502).
-- Vanilla arm: `LeftClickCSharp` and `RightClickCSharp` (already extracted, 8d2a) plus the `ChestUI` statics for the buttons; the native arm: the entries 896-898 with context 3, 4, 32. Size estimate: about 60-90 states (contexts 3, 4, 32 x left and right x item classes, plus the five buttons x 3-4 states); the exact count is set in part 1.
+**Today (grep, pristine tree):**
+- The registry is `Main.chest` (`Chest[8000]`, Main.cs 1710) plus the managed dictionary `_chestsByCoords` (Chest.cs 86). Six methods write the registry: `Clear` (92), `CreateWorldChest` (98), `Assign` (106), `Resize` (112), `RemoveChest` (126) and the constructor (185); `FillWithEmptyInstances` (151) writes the contents. `CreateChest` (584), `DestroyChest` (619) and `DestroyChestDirect` (641) go through them, so every create and remove in the game passes through 4 methods.
+- Banks are `public readonly Chest bank/bank2/bank3/bank4 = Chest.CreateBank(-2..-5)` in `Player` (Player.cs 1565-1571; `CreateBank` Chest.cs 136). They have no position and no owner reference. `Player` instances are created at 21 sites (`new Player()`: Main.cs 6, Player.cs 4, MessageBuffer.cs 2, Netplay.cs, RemoteClient.cs, and UI/preview classes), and `Main.player[...]` is assigned at 7 sites (Netplay.cs 440, MessageBuffer.cs 243 and 1074, `IO/PlayerFileData.cs` 65, Main.cs 6618 and 6622, `UICharacter.cs` 146 and 148, the last being a UI preview swap).
+- Nothing in Rust holds a chest today. `item/chest.rs` (ABI 41) has pure slice helpers (`is_empty`, `fill_with_empty_instances`, `clone_with_separate_items`, `resize`, `add_item_to_shop`) and `trs_chest_is_empty` / `trs_chest_fill_with_empty` exports (shop_native.rs); `item/inventory.rs` has `get_item`, `item_space`, `fill_*_void`, `do_coins`, `can_void_vault_accept`, `fits_ammo_slot`, `consume_item` taking `bank: &mut [ItemRecord]` (the void bag) as an input slice; `item/recipe_avail.rs` takes `RecipeChest` slices. Bank4 reaches the sim only through host CALLs (`PlayerEquipCalls.cs` 17-19 and 54-64: CALL 641 `bank4.item[i].type`, 677 `bank4.maxItems`) and packed copies (`LootBridge.cs` 112-117 and 345; `u14_gate.rs` 43 and 358 falls back to a CALL when the void bag is the only source; `u37_hurt.rs` 1012 uses an empty bank). The other three banks are not read by any native code.
+- The world is loaded and saved by managed code (`IO/WorldFile.cs`: `LoadChests` 2752 creates chests with `Chest.CreateWorldChest` at 2765 and fills `chest.item`; `SaveChests` 1632 reads `Main.chest` at 1637 and 1672; `FixAgainstExploits` 1890 and 1894; the cleanup of invalid chests 2816-2831). The sim never reads the `.wld` (the native client's `trs_world` reader skips the chests section: `trs_world/src/wld.rs` 3). Tiles are owned natively only with `TILE_GRID_LIVE`; otherwise C# is authoritative and the grid is a mirror (plan 63, 1f table, "liquid / tile grid"). The tile grid (plan 38) is the precedent for an owner with compatibility handles: managed `Tile` objects are bound to the native record, writes go through, and a journal reconciles.
 
-### Sub-step split for 8d2e (each its own stop: probe or battery, per-call test, two runs where a draw is involved, status, commit)
+**The store (Rust, new `rust/crates/terraria_rs/src/chest_store.rs`, exported as `trs_chest_*`):**
 
-| part | what | needs first |
+```
+ChestRec  { index: i32,            // world index 0..7999, or -2..-5 for a bank (vanilla `Chest.index`)
+            x: i32, y: i32,        // 0, 0 for a bank (vanilla readonly x, y)
+            name_len: u8, name: [u16; 20],   // MaxNameLength 20 (Chest.cs 64); vanilla `name` is a string
+            flags: u8,             // BANK 1 (Chest.bankChest), ITEMS_GOT_SET 2 (Chest._itemsGotSet)
+            max_items: u16,        // 40 (DefaultMaxItems 55); up to 200 (AbsoluteMaxItemsWeCanEverReachInAChestForNow 60)
+            items: Vec<ItemRecord>,// len == max_items, 262 B each (the plan 59 record)
+            epoch: u32,            // bumped by every native write
+            dirty: [u64; 4] }      // rows changed natively since the managed side last applied them (200 bits)
+world:  Vec<Option<Box<ChestRec>>>   // 8000 slots, as `Main.chest`; `coords: HashMap<(i32,i32), u16>` = `_chestsByCoords`
+banks:  HashMap<(player: u8, bank: u8 0..3), ChestRec>   // only for players bound to a slot (0..254), created lazily
+```
+
+Not in the record (stay managed, presentation only): `frameCounter`, `frame`, `eatingAnimationTime` (Chest.cs 78-82, the chest tile animation, `UpdateChestFrames` 3606). Memory: 40 x 262 = 10,480 B per chest, so about 10.5 MB for 1,000 chests; 8,000 chests would be 84 MB (the cap, not seen); a bound player's four banks are 42 KB.
+
+**How the managed `Chest` methods map:**
+
+| managed (file:line) | after 8d2e | note |
 |---|---|---|
-| 8d2e part 0 | snapshot v49 (option E, header, scalars), host packing and the layout check, the sweep, the dump round trip, a non-vacuity fixture (`SNAP_CHEST_FIXTURE=1`: an open world chest with items) | the user's OK on the bump (decision 1), decisions 2, 3, 6, 7, 8 |
-| 8d2e part 1 | the Rust producer (`trs_client`, the container rows and the scalars); the chest panel draws per call (layer 27 chest state, the probe fixture from 8d2 part 0) | part 0 |
-| 8d2e-1 | native clicks in contexts 3, 4, 32 (kinds B, C, D), host CALL bodies for the container and inventory writes, the one-command-per-tick rule (decision 5), the battery | decisions 4 and 5 |
-| 8d2e-2 | the chest close rule moved into the sim tick (rewriter extraction, the battery arm) | decision 9 |
-| 8d2e-3 | kind G `CHEST_BUTTON` (LootAll, DepositAll, QuickStack, Restock, Sort) as host CALLs, the battery per button (vanilla arm = the `ChestUI` statics on the same state) | decision 10 |
-| 8d2e-4 | rename: the CALL commit, the name in the draw (`DrawName`), per-call | decision 7 |
-| 8d2e close-out | gates, the status, the handoff; 8d2f (pulse) and 8d2g (hover) follow | all above |
+| `CreateWorldChest` 98 / `Assign` 106 / ctor 185 | managed code stays; the rewriter adds `ChestBridge.Create(index, x, y, max_items, flags)` into `Assign` (and the bank constructor path) | placement logic (`FindEmptyChest` 516, `NearOtherChests` 537, `AfterPlacement_Hook` 553, `CreateChest` 584) stays managed: it is tile placement, owned by the world module (plan 59, "Chest world operations") |
+| `RemoveChest` 126 / `DestroyChest` 619 / `DestroyChestDirect` 641 / `Clear` 92 | managed code stays; hooks call `ChestBridge.Remove(index)` / `Clear()` | `DestroyChest`'s "no items" test (632) reads through the handle (below) |
+| `FindChest` 507 | managed dictionary stays for managed callers (MessageBuffer 1876, 2031, 2066, 2108; NetMessage 1988, 1997; WorldGen); native `chest_find(x, y)` for the sim | both are fed by the same create/remove hooks |
+| `CanDestroyChest` 603 | native `chest_can_destroy(x, y)` for the sim (retires host query 201012); the managed method stays for managed callers (`Player.cs`, `WorldGen`) | |
+| `IsEmpty` 160, `FillWithEmptyInstances` 151, `Resize` 112, `CloneWithSeparateItems` 209 | already native helpers (ABI 41); they now run on the store | `Resize` replaces the managed array, so its hook re-sizes the store row vector |
+| `Unlock` 340 / `Lock` 422 / `IsLocked` 290 / `IsLockedOrInUse` 172 / `UsingChest` 492 / `IsPlayerInChest` 265 / `GetCurrentlyOpenChests` 277 | stay managed | tile frames and player scans; they read only x, y, the tile and `player.chest` (no item reads except `IsLockedOrInUse` 172, which calls `IsEmpty`) |
+| `AddItemToShop` 664, `SetupShop` 1354, `SetupTravelShop*` | stay managed (native helpers from ABI 41 unchanged) | shop storage is `Main.instance.shop[]`, created by `Chest.CreateShop()` (Chest.cs 141); NOT bound to the store (8d5) |
+| `ChestUI.LootAll` 389, `DepositAll` 536, `QuickStack` 657, `Restock` 867, `MoveCoins` 993, `TryPlacingInChest` 1205, `IsBlockedFromTransferIntoChest` 1287 | native (kinds B, C, D and G) | the only readers of the open container in the panel |
+| `ItemSorting.SortChest` 1573 / `SortInventory(Chest,...)` 1599 / `Sort` 1436 | decision Q6 (host CALL through the handle, or native port) | |
+| `QuickStacking.QuickStackToNearbyChests` (QuickStacking.cs 252, 569 lines; the inventory's "quick stack to nearby chests", server message 85) | stays managed; runs through the handle layer | it touches every chest within `chestStackRange` 600 (Chest.cs 44) and the banks, not only the open container, so it cannot be a kind G button; native later (netcode step 13) |
 
-Size estimate: about 400 C# and 400 Rust (the table in 8d2 Part 1), to be re-counted at each part.
+**What item moves need from managed Item logic (checked, all native today):** record copy and swap (`ItemRecord` is `Copy`; `Clone`, `MouseItemSwap`, `new Item()` = `ItemRecord::new_item()`, as in entries 896-899), `Item.IsAir` / `TurnToAir` (`stacking::is_air`, `DefaultsEnv::turn_to_air`), `CanStack` (`stacking::can_stack`), coin merge (`inventory::do_coins`, `is_a_coin`), `GetItem` with `LootAllFromChest` / `LootAllFromBank` settings (inventory.rs 54-55 and 445), `ItemSpace` (628), void vault rules (`can_void_vault_accept` 146, `fill_*_void`), `FitsAmmoSlot` (123), favourites (`favorited` is a record field), `newAndShiny`, prefix (record fields). No move calls `SetDefaults`, so the 28 variant-refused types (plan 59, D8) do not matter for moves. `IsBlockedFromTransferIntoChest` compares the container array with `LocalPlayer.bank.item` / `bank4.item` by reference; natively it becomes a comparison of the store key (bank 1 or 4) with the types 3213, 4131 and 5325 and the favourite flag. Presentation the moves emit as effects, not state: `ItemSlot.DisplayTransfer_*` and `AnnounceTransfer` (CALL 866 op 0 exists), `Chest.VisualizeChestTransfer` (Chest.cs 312, 323), sounds (`PLAYER_CMD_SOUND`), `CoinSlot.ForceSlotState` (op 1 exists), the slot glow (`ItemSlot.SetGlow`, client). `Player.GetItemLogger` (diagnostics) is dropped.
+
+### (b) Where the world loads and saves the chests; the single source of truth
+
+**Load and save path (recommended: the host feeds the store; the sim does not read the `.wld`).** Managed `WorldFile.LoadWorld` runs as today. Every chest it creates goes through `CreateWorldChest` / `Assign`, whose hook creates the store entry; the item fills (`LoadChests` 2765 onward writes `chest.item[...]`) are writes through the handle (below), pulled into the store at the first native access or by one `ChestBridge.FlushAll()` the rewriter adds at the end of `LoadWorld` (and at the end of the client's tile-section receive). Save is unchanged: `SaveChests` reads `chest.item` through the handle, which first applies any native writes. The vanilla `.wld` format and the `FixAgainstExploits` cleanup (1890-1894, 2816-2831) therefore run on managed objects with no change. A Rust `.wld` chest parser (`trs_world`, WorldFile 2752-2830 layout, about 150 Rust lines) is NOT needed to run; it is proposed only as a test oracle for the store (parse the same file, compare to the managed load) and it is the piece step 15b needs anyway (decision Q2).
+
+**Readers and writers of the managed chest state (grep, pristine, counts):**
+
+| file | `Main.chest` lines | other chest touches | what they do | after this step |
+|---|---|---|---|---|
+| `WorldGen.cs` | 25 | 374 `chest.item` accesses, 12 `Chest.*` calls | world creation only: `AddBuriedChest`-style fills, the error-world swap 1308-1341, trapify 21116, flavour passes; in play: `KillTile` and `PlaceChest` reach `DestroyChest` / `CreateChest` | W, handle; ported at step 15 |
+| `Player.cs` | 16 | 14 `Chest.*`, about 100 `bank..bank4` lines | name reads for the cursor text (32382, 34083, 35126), x and y reads (29009-29018), message 33 sends (33210, 33424), `GetCurrentContainer` 33823-33834, the key and open path (33400-33540), one writer (31817: removes item 3822) and the bank fills (33150, 33542) | R + 3 W, handle |
+| `UI/ChestUI.cs` | 12 | 18 `chest.item`, 57 bank lines | the panel: draw, all buttons, rename (849-851) | W and R become native or client (this step) |
+| `MessageBuffer.cs` | 12 | 10 `Chest.*` | message 31 (open), 32 (slot write 1904-1912), 33, 34 (place and destroy), 69 (name and create, 3070-3096), 155 (resize 4461), 85 | W, handle; step 13 |
+| `Chest.cs` | 11 | registry | `Clear`, `Assign`, `RemoveChest`, `DestroyChestDirect`, reads | hooks |
+| `NetMessage.cs` | 8 | 3 `Chest.*` | sends 32 (869), 33, 69 (1127), 155 (1888-1889), the tile-section chest list (2241, 2770); `CreateWorldChest` on receive (2471) | R + 1 W, handle; step 13 |
+| `IO/WorldFile.cs` | 5 | 6 `Chest.*`, 6 `chest.item` | save 1637 and 1672; load 2765; `FixLoadedData` 1894; cleanup 2816-2831; `FixDresserChests` 3303 | handle (feed) |
+| `Wiring.cs` | 3 | 7 `Chest.*` | extractinator 2646 (`--stack`, `TurnToAir`), hopper 2742 (`TryAddingToStack`, `TryAddingToEmptySlot` into `chest.item[i]`) | 2 W, handle; 10b |
+| `GameContent/Biomes/DeadMansChestBiome.cs` | 3 | 1 `Chest.*` | world creation: swaps the item array (`item = ...; chest.item = item` 508-519) | W, handle (needs the setter); 15 |
+| `NPC.cs` | 2 | 3 `Chest.*`, 6 `chest.item` | 78483 read for the mimic check; 78521-: `BigMimicSummonCheck` clears the items and calls `DestroyChest` | 1 W, handle; 10b |
+| `Projectile.cs` | 1 | 1 `Chest.*` | `UseGasTrapInChest` 41809 (reads item 5346 and writes `item.stack++` for 5356) | 1 W, handle; 10b |
+| `GameContent/Events/DD2Event.cs` | 1 | 2 `chest.item` | 675-690: removes item 3822 from open chests (`TurnToAir`, message 32) | W, handle |
+| `UI/ItemSorting.cs` | 1 | `SortInventory(Chest...)` | sorts the container array in place | decision Q6 |
+| `GameContent/QuickStacking.cs` | 0 | 3 `Chest.*`, writes via `PositionedChest` | nearby-chest quick stack, `LockNetSlot` (295) | W, handle; 13 |
+| `Main.cs` (bare `chest[...]`) | 5 (17779, 17781, 57089, 57897, 57899) | 2 `Chest.*`, `GetCurrentContainer` 3 | name reads for hover text and message 33 | R, handle |
+| readers only (1 line each) | `Utilities/TileSnapshot.cs`, `Testing/StateSnapshot.cs`, `UI/IngameFancyUI.cs` (name 102), `Initializers/UILinksInitializer.cs` (682), `GameContent/NearbyChests.cs` (20), `GameContent/CraftingRequests.cs` (64), `GameContent/Drawing/TileDrawing.cs` (4344, the frame) | | | R, handle |
+| **total** | **107 lines in 20 files** (+5 bare in `Main.cs` = 112) | **78 `Chest.*` calls in 16 files**; **154 `.bank`..`.bank4` lines in 13 files** (`ChestUI.cs` 57, `Player.cs` 46 plus about 54 bare `bank4.item` uses inside the class, `CustomCurrencyManager.cs` 12, `AchievementsHelper.cs` 8, `Main.cs` 5, 4 each in `ItemSorting`, `ItemSlot`, `MessageBuffer`, `UILinksInitializer`, `PlayerItemSlotID`, `NearbyChests`, 1 each in `Recipe` and `QuickStacking`); `GetCurrentContainer` 11 | about 15 real writer sites in play (rows marked W; the rest of the W count is world creation) | |
+
+Plus the C# bridges: `PlayerUnit1BodyA.cs` 168 (201012), `SmartCursorBattery.cs` 2, `SmartCursorOracle.cs` 1, `LootBridge.cs` (bank4 packing), `PlayerEquipCalls.cs` and `PlayerHurtCalls.cs` 536-537 (bank4 reads).
+
+The sim cannot become the only owner in this step: the writers in `WorldGen` (world creation, step 15), `MessageBuffer` / `NetMessage` (step 13), and `Wiring`, `NPC`, `Projectile`, `DD2Event` (step 10b) stay managed until those steps, and all of them reach the contents only through `chest.item` (arrays) and `chest.name`. That is the one seam.
+
+**Designs (sizes are added over the parts of (f); Rust / C# lines):**
+
+| design | what | size | verdict |
+|---|---|---|---|
+| D0 (first version, decision 4) | managed owns; native gate with CALL bodies and a per-tick command limit | about 400 / 400 | rejected by decision 41 |
+| **D1 (recommended): native store is the owner; the managed `Chest` is a compatibility handle** | `Chest.item` and `Chest.name` become properties (rewriter mode `chest-handle`, applied to `server/` and `host/`, fixed point). The getter returns a stable per-chest array (same object every call, so `container == bank.item` in `IsBlockedFromTransferIntoChest` 1289 and the sort code keep working); before returning it applies rows the store changed (epoch and dirty mask differ from what the handle last saw) into the same `Item` objects (identity kept: `chest.item[j].TurnToAir()` in `DD2Event` 683 acts on the live object) and puts the chest on a per-tick borrowed list. Native code never reads a borrowed chest stale: every native entry that reads or writes a container first calls `ChestBridge.Flush()`, which packs the borrowed chests' managed rows, compares them with the store (byte compare, 40 x 262 B) and copies the differences into the store, then clears the list. Flush points: before each kind B, C, D, E (contexts 3, 4, 32), kind G command, before the sim's chest queries (smart cursor, close rule), before the snapshot copy, at `BeginTick` and `EndTick`. The registry hooks (`Assign`, `RemoveChest`, `Clear`, `Resize`, ctor) keep the store's existence in step; `Main.chest[]` and `_chestsByCoords` stay as the managed registry. | Rust about 720 (store, FFI, tests), C# about 700 (bridge 380, rewriter mode 260, hooks 60) for chests; banks add 250 / 350 | the minimal correct design: one rewriter mode at the data class covers all 112 + 78 + 154 sites, no per-site edits |
+| D2 | managed objects stay the owner for everything except the open container; native keeps a per-tick scan-and-copy of changed chests (compare all bound chests each tick) | Rust about 600, C# about 450 | cheaper but not an owner: a managed writer and a native command in the same tick can disagree (the hopper runs in the wiring phase, the click in the player phase), and the scan costs about 40,000 item compares per tick for 1,000 chests; not recommended |
+| D3 | retire every managed reader and writer (port the ~112 + 78 + 154 sites) | not this step: WorldGen alone has 374 `chest.item` accesses (step 15), the network handlers are step 13, Wiring/NPC/Projectile 10b | rejected for now; D1's handle is retired site by site as those steps land |
+
+**Why D1 is correct (the checks it needs, each a gate in part A):**
+1. Managed to native: a managed writer mutates the array it got from the getter (so the chest is on the borrowed list) and a native entry always flushes first, so the store is current at every native read. A managed method that holds the array across a native command cannot exist in one thread of straight-line code; the only cross-tick holders are UI statics (`ChestUI`, `UILinksInitializer` 682), which re-read each frame.
+2. Native to managed: native writes bump the epoch and set dirty bits; the next getter call applies them before returning, so `WorldFile.SaveChests`, the hover text and every other reader see the new data. Applying writes into the existing `Item` objects keeps references valid.
+3. Replaced arrays: `Resize` (Chest.cs 112, message 155) and `chest.item = ...` (DeadMansChestBiome 519) replace the array; the setter and the `Resize` hook resize the store; the handle returns the new array afterwards.
+4. Item fields outside `ItemRecord` (the record "holds no colour", plan 59): an item moved natively keeps the destination object's non-record fields. The census compares the managed object's `SetDefaults`-derived non-record fields for a sample of moved items; any difference is a bug to fix before part D.
+5. Cost: the draw reads `chest.item` every frame (one borrowed chest, 10 KB compare per flush); `SaveChests` touches every chest once per save; `NearbyChests.cs` 20 loops the 8,000 slots reading only the registry entry (no `.item`).
+6. Single thread: the borrowed list and the epoch check assume the managed phases and native phases do not overlap (true until step 11; plan 38 has the same limit for the tile grid). Step 11 must replace the list with the snapshot exchange.
+
+**Banks (same handle, bound by the slot's occupant).** A bank `Chest` has no owner today. The rewriter adds an owner reference and a per-instance unique id to `Player` (set in its constructor, one statement for each of the four fields). A bank handle is bound only while `Main.player[owner.whoAmI] == owner`; the store entry key is (slot, bank id), and it records the occupant's id. When the getter sees a different occupant (the 7 assignment sites above, in particular `PlayerFileData.cs` 65 at world entry and `MessageBuffer.cs` 243 and 1074), it re-imports the new occupant's managed rows into the store instead of applying the store's rows. Unbound players (character-select previews, `UICharacter` 146-148, `Player.Clone` temporaries, the 21 `new Player()` sites in general) stay purely managed. This is the riskiest piece of the handle layer (decision Q4 puts it in its own part).
+
+### (c) Multiplayer chest sync
+
+- Vanilla authority (read from `MessageBuffer.cs`): the server's `Main.chest` is authoritative for world chests. A client asks to open (message 31, `MessageBuffer.cs` 1868-1895; the server answers with one message 32 per slot via `NetMessage.SendData` 1888-1889 and message 33 for the name and the open index), edits its own copy and sends message 32 for each changed slot (ItemSlot.cs 742, 984, 1726, 3380; `ChestUI` `LootAll` 407; `ItemSorting` 1618-1623), and the server applies it (1904-1912) and broadcasts to the other viewers. Place and destroy are message 34 (1984-2154), rename is 69 (3070-3096), size is 155 (4461), nearby quick stack is 85. Banks are client-local; the server mirrors only the slots the player syncs.
+- The store has the same two roles with no new field: on a server (netMode 2) and in single player it is the authoritative table; on a client (netMode 1) it is the replica of the chests the server has sent (entries created by message 34 and the tile section, rows filled by 32). The replica rule needs no code: the managed handlers already write through the handle.
+- Native moves in netMode 1 must still tell the server, as `ItemSlot` and `ChestUI` do (`NetMessage.SendData(32, ..., chest, slot)` per changed slot). The native entries emit that as an effect (a new CALL 866 op, `SLOT_FX_CHEST_SYNC`, i2 = slot) that the host plays with `NetMessage.SendData`; it stays host-side. This is the only netcode piece in 8d2e.
+- Step 13 (own protocol): the server's store becomes the source of the open-container subscription (rows pushed as a delta to the viewers of that chest). That is the natural fit: the table already has per-chest epochs and a dirty-row mask, so "which rows changed since the viewer's last ack" is a field read. The messages 31-34, 69, 85, 155 and the `RemoteClient`/tile-section code stay managed (they write through the handle) until step 13 replaces them.
+- Other viewers (a second player with the same chest open): not handled by the owner's path; they stay as vanilla (the server broadcast).
+
+### (d) Host services and plan 63 Host table rows
+
+| item | after 8d2e | when |
+|---|---|---|
+| 201012 `SVC_CHEST_CAN_DESTROY` (`PlayerUnit1BodyA.cs` 168-169, `Chest.CanDestroyChest`) | RETIRED: the store answers `chest_can_destroy(x, y)` natively (it holds x, y and the contents); the smart cursor battery re-runs on the native answer | part F (was step 8d5) |
+| CALLs 641 `EquipCallBank4Item`, 677 `EquipCallBank4Count` (`PlayerEquipCalls.cs` 54-64, `u30_equips.rs` 355-360; one CALL per bank4 slot per equip update) | RETIRED: the sim reads `bank4` rows from the store | part B |
+| bank4 packing in `LootBridge.cs` 112-117 and 345, the empty `bank` in `u37_hurt.rs` 1012 and 1140 (`u14_gate.rs`), the `bank` slice inputs of `item_space` / `get_item` / `consume_item` | the sim passes the store's bank4 rows (the void-bag fallback to CALL 552 at `u14_gate.rs` 43 and 358 is removed) | part B (fills a known gap: `u37_hurt` and `u14_gate` ignore the void bag today) |
+| Managed-contents queries | `CanDestroyChest` (above) and `FindChest` (native copy) are the two; no others exist in the sim (`grep Chest` in `rust/crates/terraria_rs/src/player` finds none) | A and F |
+| Chest-related CALL 866 ops (8d2a-8d2d): 0 `AnnounceTransfer`, 1 `ForceSlotState`, 2 `NotifyItemPickup` | stay (presentation, client) and are used by the chest moves | with 8d2f / step 13 |
+| NEW CALL 866 ops | `SLOT_FX_CHEST_SYNC` (8, message 32 in netMode 1) and `SLOT_FX_CHEST_NAME` (9, message 33 after a rename commit); each retires with step 13 | parts D and F |
+| STAY for 8d5 | `Chest.AddItemToShop`, `Chest.SetupShop` and the shop storage `Main.instance.shop[]` (`Chest.CreateShop`, not in the store); `HandleShopSlot` | 8d5 |
+| STAY (world module) | chest placement and destruction logic (`FindEmptyChest`, `AfterPlacement_Hook`, `CreateChest`, `DestroyChest`), `Unlock`, `Lock`, `IsLocked`, `UsingChest`, the open path (`Player.cs` 33400-33540, `OpenChest` 33836) | 10b / 15 |
+| NEW, not a service | the handle layer (`ChestBridge.Flush`, the borrowed list): a row of plan 63's table "(no service) chest handle layer, per entry, retire when WorldGen, Wiring, NPC, Projectile, DD2Event, MessageBuffer and NetMessage have no managed `Chest` access (steps 10b, 13, 15)" | 10b / 13 / 15 |
+
+**Pure native after this step (no host CALL for the item move itself):** contexts 3, 4 and 32 left, right and shift clicks; loot all, deposit all, quick stack, restock; the coin moves; the blocked-transfer rule; the bank4 void-vault rules. Still host-effect (not item logic): the sync message, the announce and slot-state effects, the sounds, and (until the decision Q6) sort.
+
+### (e) The one-chest-touching-command-per-tick rule
+
+Not needed any more (decision 41 retires the first version's decision 5). The reason for it was a managed copy that went stale after a CALL body wrote it; now every command works on the store, each chest-touching command flushes the borrowed list first, and the next command in the same tick sees the previous command's rows. The channel still carries at most four commands per tick (decision 29), applied in order. The one remaining ordering rule is the flush before each native chest read (part A gate). `inventoryChestStack` is not a reason for a limit: the sim only reads it in 8d2e (Q7).
+
+### (f) Sub-step split, sizes, gates and what the user is asked at each stop
+
+Each part is its own stop (the "big steps in stops" rule): per-call or battery test, status section, local commit, then the question. Sizes are Rust / C# lines (new code, tests included in Rust).
+
+| part | what | size | gates (all on a quiet build; no hash gate) | asked at the stop |
+|---|---|---|---|---|
+| **8d2e-A** | the store (`chest_store.rs`), FFI, `ChestBridge.cs`, rewriter mode `chest-handle` (properties, registry hooks, `FlushAll` after `LoadWorld`), flush points, census `CHEST_CENSUS=1`. No behaviour change, no bump, no click code | 720 / 700 | cargo tests; builds (server, host, draw probe, fixed point of the rewriter on both trees); census on The_Dope_Base: every chest and its rows equal (native vs managed) after load and every 600 ticks, 7,000 ticks `[CHEST] mismatches 0`; save round trip: `WorldFile.SaveChests` bytes with the handle on and off equal after a scripted set of managed writers (hopper, extractinator, mimic, 3822 removal, message 32, gas trap, resize, create, destroy); NPC, projectile, player and item censuses and sweeps as in the 8d2d2 gate list unchanged | Q1 (design), Q2 (load path), Q3 (writer coverage) |
+| **8d2e-B** | banks: owner reference and occupant id in `Player` (rewriter), bank entries in the store, the `.plr` load and the 7 slot-assign sites, native bank4 reads (CALLs 641 and 677 retired), `LootBridge`, `u14_gate`, `u37_hurt` read the store | 250 / 350 | the same census for banks (bound players only); the equip and hurt and loot batteries unchanged (equal results with the void bag now seen); `PLAYER_CENSUS` managed count not higher | Q4 (banks in this part) |
+| **8d2e-C** | **snapshot v49** (the user's OK given, decision 40): `snapshot.rs` list 13 (the container header, 40 rows), `PlayerSnap` scalars (chest x, y, name 41 B, `disableVoidBag`, `voidVaultInfo` bit 0, the chest-stack bitset), copied natively from the store, the C# layout check, `trs_client` producer and the chest panel draws per call (layer 27 chest state with the 8d2 part 0 fixture), `SNAP_CHEST_FIXTURE=1` | 400 / 200 | sweep (`layout ok ... version=49`, 0 mismatches), dump round trip, non-vacuity fixture, layer draws EQUAL per call against vanilla in two runs, the flag-off world snapshot `cmp`, `ui-inworld-run.sh` six states | none (approved); a change to the field list asks again |
+| **8d2e-D** | native clicks in contexts 3, 4, 32 (kinds B, C, D; the container slice is the store's rows, no packing), shift moves (`TryPlacingInChest`, `TransferFromChest` through native `get_item`), the equip swap in chest slots (kind E contexts 3, 4, 32), the blocked-transfer rule, the sync effect op 8, the battery (about 60-90 states) | 550 / 450 | `SlotClickBattery` contexts 3, 4, 32 x left, right, shift x item classes, effects compared against the vanilla arm (`LeftClickCSharp`, `RightClickCSharp`, `ItemSlot` alternate action) byte for byte, 0 mismatches; census `slot-clicks` managed-only count not higher | Q5 (what to do about the no-live-driver state), Q8 (equip swaps in chest slots) |
+| **8d2e-E** | kind G `CHEST_BUTTON` (8): `LootAll`, `DepositAll`, `QuickStack`, `Restock` native (ChestUI.cs 389-469, 471-656, 657-822, 867-992, `MoveCoins` 993-1204); `Sort` per Q6 (default: host CALL of `ItemSorting.SortChest` through the handle in this part) | 870 / 350 | the battery per button (4 to 6 states each, world chest and the four banks), vanilla arm = the `ChestUI` statics on the same state; the 8d2a battery still 0 mismatches | Q6 (sort native or not) |
+| **8d2e-E2 (optional)** | native `ItemSorting` (`Sort`, the layers 11-1140, `SetupWhiteLists` 1272, `SortCoins`, `FillAmmoFromInventory`; also gives the inventory sort button) | 1,300 / 300 | sort battery over item mixes: output order equal to vanilla | the user's go |
+| **8d2e-F** | the close rule extracted from `Main.DrawInventory` (rewriter mode `chest-close-extract`, Main.cs 42714-42717) and run once per tick in the sim; `inventoryChestStack` as the 8-byte sim field and the click gate reading it; native `chest_can_destroy` and `chest_find`, 201012 retired; the smart cursor battery re-run; close-out | 200 / 220 | close battery (tile gone, tile present, tile changed by a managed writer in the same tick); smart cursor battery equal; `grep 201012` gone from the Host table; the full gate list of 8d2d2; status; handoff to 8d2f | close-out question |
+
+Totals: about 2,990 Rust and 2,270 C# lines (without E2). The first version said about 400 each because the storage stayed managed and the moves were CALL bodies; the growth is the native buttons (E, 870), the handle layer and bridge (A, 1,400 together) and the bank binding (B).
+
+### (g) New decisions for the user, each with a recommendation
+
+- **Q1 (design):** D1, the native store as the owner with the managed `Chest` as a compatibility handle (properties, epoch, borrowed list, flush before native reads). Alternatives: D2 (scan and copy; not an owner) or D3 (retire all 112 + 78 + 154 sites; not possible in this step). Recommendation: D1.
+- **Q2 (load and save path):** the host feeds the store from the managed `WorldFile` load through the create hook and the item writes; save reads the handle. The sim does not read the `.wld`. Add the Rust chest parser only as a test oracle (150 lines, in part A, optional) and as the piece step 15b needs. Recommendation: host feed, parser in part A as an oracle only if you want it now.
+- **Q3 (multiplayer authority):** the server's store is authoritative for world chests (vanilla), the client's store is the replica of what the server sent, banks are client-local; all messages (31-34, 69, 85, 155) and the one new effect op stay host-side until step 13. Recommendation: as written in (c).
+- **Q4 (banks in the same part as the chests?):** separate part B, after the world chests (the binding to `Player` instances and the 7 assign sites is the riskiest piece, and the world chests do not need it). Contexts 4 and 32 (D) need B first. Recommendation: B before C and D, own stop.
+- **Q5 (the click drivers):** kinds B-F still have no live client sender (the battery validates them; "no live driver" in 8d2a-8d2d). Native chest clicks are therefore also battery-validated only until the client sender exists. Recommendation: accept, as for 8d2a-8d2d; name it again in the close-out.
+- **Q6 (sort):** native `ItemSorting` is 1,869 lines in vanilla (about 1,300 Rust, optional E2). Recommendation: in E, sort runs as a host CALL of the vanilla `SortChest` through the handle (the store picks up the result by the next flush), and the native port is decided after E.
+- **Q7 (`inventoryChestStack`):** the sim field is the packed copy of the player's managed array (8 bytes, owner, read by the click gate). Its writers (`QuickStacking` `LockNetSlot` 295, `MessageBuffer` 447, `Main.cs` 41922, `Player.cs` 23295 and 23313) stay managed (message 85 and the draw path; step 13). The sim does not write it in 8d2e. Alternative: the sim is the master and the four writers get hooks (more edits, no benefit before step 13). Recommendation: packed copy.
+- **Q8 (equip swaps in chest slots):** vanilla lets a right click on an equippable item in contexts 3, 4 and 32 run `SwapEquip` (ItemSlot.cs 1660-1675). `SwapEquip` is a host CALL body today (8d2c, decisions 37-39). Recommendation: the chest-slot case calls the same host body (op 6) in part D, so it stays equal to 8d2c; a native `SwapEquip` is separate.
+- **Q9 (placed and destroyed chests):** world generation, tile kill and placement stay managed; the store follows through the hooks. Making them native belongs to the world module (10b / 15). Recommendation: hooks only.
+- **Q10 (ownership of chests the sim does not know):** a chest created before the store exists (a hook missed) is a bug the census catches; the census runs every tick for borrowed and every 600 ticks for all. Recommendation: keep the census on by default in the gate scripts until step 13.
+
+**Risks and how they are checked:**
+1. Regression in other steps: the rewriter mode changes `Chest`, a class every module and WorldGen use; it is applied only to `server/` and `host/`, is a fixed point, and every gate of the 8d2d2 list is re-run in part A (NPC `g6n1`/`g6n2`, projectile `h15`/`h16`, player census, item census, the sweep, the flag-off world snapshot, the UI runs). The world hash is NOT a gate (VALIDATION_RULES); the save round trip compares two arms of the same build, which is a differential check, not an oracle hash.
+2. Non-record `Item` fields (see D1 check 4).
+3. Bank binding (Q4), unbound players, UI preview swaps.
+4. The sort size (Q6) and the nearby quick stack staying managed (it writes through the handle; covered by the writer scripts in part A).
+5. No live driver (Q5): a native click the client never sends proves nothing in play.
+6. Step 11: the borrowed list is single-threaded.
+7. Memory: 10.5 MB per 1,000 chests.
+
+### (h) Effect on plan 63's Host table and on the snapshot
+
+- Host table: retire row 201012 in part F (earlier than the table says, 8d5); add the handle layer row and the two new CALL 866 ops; the bank4 CALLs 641 and 677 (plan 58 list) retire in part B. Update the table when each part lands, not before.
+- Snapshot: v49 as decision 40; the rows are copied natively from the store (list 13 = the open container, slot 0-39; for a bank, the owner's bank entry), the header's count is `max_items` of the open container (40 in vanilla; the format allows up to the store's 200 for resized chests, capped to 40 rows until a mod needs more), the owner is the local player (the v44 owner rule). Banks' rows are not in the snapshot when closed. At rest the cost is 5 bytes; open, 10,725 bytes per tick plus the 62-byte scalars.
 
 ### Gates for this stop
 
-No code, no bump, no build, no gate was run (planning only). The vanilla reads above are from `pristine/Terraria` as it is in the tree; line numbers are that tree's. The snapshot facts (v48: `PlayerSnap.chest` at snapshot.rs 579, `ITEM_TABLE_ROWS` 191, carried row list 12, no chest rows, no bank scalars) are from `rust/crates/terraria_rs/src/sim/snapshot.rs` 628-640 and `csharp/common/PortDiag/SimHost.cs` 611 and 852.
+No code, no bump, no build, no gate was run (planning only). Facts above are from `pristine/Terraria` as it is in the tree (line numbers are that tree's), from `rust/crates/terraria_rs/src` (`player/record.rs`, `item/chest.rs`, `item/inventory.rs`, `item/recipe_avail.rs`, `sim/snapshot.rs`), from `csharp/common/PortDiag` (`PlayerUnit1BodyA.cs`, `PlayerEquipCalls.cs`, `LootBridge.cs`) and from plans 38, 58, 59 and 63.
 
-### Needs the user's OK
+### Needs the user's OK (the stop)
 
-- **Snapshot v49 (bump):** the open container's 40 rows of `ItemRow` (10,725 bytes per tick while a container is open; option E), the container header, and the owner scalars (chest x and y, the open chest's name, `disableVoidBag`, `voidVaultInfo` bit 0, the chest-stack bitset: 62 bytes). Decisions 1 to 3 (scope E, full rows, the name read-only).
-- **Decision 4** (the containers stay managed; native gates with host CALL bodies, as in 8d2c) and **decision 5** (one chest-touching command per tick).
-- **Decision 6** (`inventoryChestStack` as an 8-byte sim field; it reverses decision E for this value).
-- **Decision 9** (the chest close rule moved into the sim tick, a timing-only change to check).
-- **Decision 10** (new command kind G `CHEST_BUTTON`, number 8, the five buttons as host CALLs).
-- Decisions 7, 8, 11 to 14 are recommendations the user may confirm in one line.
+Q1 to Q10 above, each with its recommendation; nothing is started. The decisions already taken (40-43) are recorded; part A starts on the user's go and Q1 to Q3. The user is asked again after each part (parts A, B, C, D, E, E2 if wanted, F).
 
-Handoff: 8d2e part 0 NOT started (no bump, no code). The bump waits for the user's OK on the list above.
+Handoff: 8d2e part A NOT started (no bump, no code). The first stop is Q1 to Q3.
