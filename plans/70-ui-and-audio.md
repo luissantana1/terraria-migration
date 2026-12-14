@@ -4032,3 +4032,60 @@ Start: HEAD `a57c1ef`. Headless only; no window, no play test, no live driver; n
 - **Delivered (8d2a):** the carried row (snapshot v48, `ddd66f8`), bits 15-16 (`f06345f`), the client clocks (`ddd66f8`), `ItemSlot.RightClick` (entry 896, `03fb4de`) and `ItemSlot.LeftClick` (entry 897, `1021d3f`) for the plain pick, place, swap and merge in contexts 0 and 2 of the local inventory, CALL 866 ops 0, 1 and 2 (`AnnounceTransfer`, `ForceSlotState`, `NotifyItemPickup`), the `item-slot-boundaries` rewriter mode, kinds B and C (no driver), and the click battery (69 states, 0 mismatches, 0 effect mismatches over 63 compared effects; the sound and the coin and net calls not captured).
 - **Not in 8d2a:** the branches listed in the 4a/4b branch lists as declined (shop 15 to 8d5, trash 6 to S5, chests and banks to 8d2e, the release-click container, item swap and dye/equip to kind E), cursor overrides 2 (chat, font needed) and 6-10 of `OverrideLeftClick` (kinds A and D, S5; 10 is run only as a decline).
 - **Handoff to 8d2b:** the `ShiftForcedOn` gap (bit 15 is the key only; vanilla's `ShiftInUse` reads it too, `ItemSlot.cs` ~252) comes first, then kind D (`SLOT_ALT`) and the shift path that `SHIFT_TILE_ENTITY` declines. Kinds B and C need the client driver (a separate user decision) before any play test. S5 (Journey research) is still open and blocks context 6 and cursor 6.
+
+## 8d2b status (2026-12-14): ShiftForcedOn answered (folded, no bit); kind D (trash, entry 898) and kind A (favourite, entry 899) DONE natively; click battery 93 states, 0 mismatches; gates green; 8d2c NOT started
+
+Start: HEAD `753174e`. Headless only; no window, no play test, no live driver. Scope per the user's order: ShiftForcedOn, then kind D, then the battery; the coordinator added kind A (part table, 8d2b) after ShiftForcedOn and D.
+
+### ShiftForcedOn (8d2a gap 2): answer, no hard stop
+- It is set in one place only: `GetGamepadInstructions` (pristine `UI/ItemSlot.cs` 4477-4495, the gamepad hint's default branch). The hint builder sets `ShiftForcedOn = true`, reads `GetAlternateClickAction` for the hint text, and on a SmartSelect press runs `LeftClick` with the cursor override of that action (the gamepad's simulated click, `CanDoSimulatedClickAction`), then clears it. It is a per-frame gamepad UI transient, not a state the sim keeps.
+- Its only reader is `ShiftInUse` (`ItemSlot.cs` 300-308): `ShiftInUse` is true when `ShiftForcedOn` is set, whether or not shift is pressed. `GetAlternateClickAction` (the choice) and `OverrideLeftClick`'s tile-entity branch read `ShiftInUse`.
+- Answer: no new input bit and no client-kept value. The choice stays on the client (kind D's record carries the cursor value it chose), and the tile-entity decline bit (`SLOT_L_FLAG_SHIFT_TILE_ENTITY` in 897, `SLOT_ALT_FLAG_SHIFT_TILE_ENTITY` in 898, `SLOT_T_FLAG_SHIFT_TILE_ENTITY` in 899) is computed by the wrapper from `ItemSlot.ShiftInUse`, which already includes the forced value. So the forced shift is folded into the existing flag, with no argument change. The gamepad's SmartSelect press is not a sim input; the record is what the sim sees.
+
+### Finding (vanilla default, checked in the battery)
+- `ItemSlot.Options.DisableLeftShiftTrashCan` defaults to `true` (`ItemSlot.cs` 28). With it on, `GetAlternateClickAction` does not choose trash for a mouse shift-click (only with the gamepad or with the option off), so a mouse shift-click does not trash by default. The battery's alternate states set it to false for their run and restore it. The native entries do not read the option: the choice is on the client.
+
+### What was added (exact)
+1. **Entry 898, `SLOT_ALT` (kind D, command kind 5), unit 56.** `ItemSlot.OverrideLeftClick` case 6 (cursor override 6, `AlternateClickAction.Trash`), contexts 0 and 2 of the owner's inventory. Native order: `trashItem = item.Clone()` (loose row 60 = `Main.LocalPlayer.trashItem`, a field copy), the sound `TrashItem`, the sound 7, `AnnounceTransfer(trash, context, 6)`, `item.TurnToAir()` as the managed call (CALL 866 op 4), `CoinSlot.ForceSlotState`. The newAndShiny clear comes first, as in LeftClick.
+   - Why the TurnToAir is a host call: `SetDefaults(0)` keeps the fields it does not reset (`width` and `height`). A native `new_item()` record differs. The first battery run showed it (row 57, width 12 vs 0). The host call is exact.
+   - Declines (managed `LeftClickCSharp` runs; nothing written before them): cursor value not 6, no release (the held button), a tile-entity shift, an open menu (`SLOT_ALT_FLAG_MENU`: chest, shop, research, reforge, guide craft), Journey mode (`SLOT_ALT_FLAG_JOURNEY`: the research call, S5), a favourite item, an air slot, context not 0 or 2, slot outside 0..57. Pending: LeftClick's return, nothing changes.
+   - Entry 898's rows: 61 (the ABI 33 table; row 60 is `trashItem`).
+2. **Entry 899, `SLOT_TOGGLE` (kind A, command kind 2), unit 56.** `ItemSlot.OverrideLeftClick` case 3 (cursor override 3, set by `OverrideHover` while the favourite key is held) for contexts 0 and 2 (`canFavoriteAt`): `ToggleFavorited` (the flag flips, then `PlaySound(12)`). The newAndShiny clear first. Declined: no release, `canFavoriteAt` false, tile-entity shift. Pending: nothing changes. The loadout-share branch of case 3 is for the armour and dye contexts (8-12), not 0 and 2, so it is not in this entry.
+3. **CALL 866 ops:** op 3 `SoundEngine.PlaySound(SoundID.TrashItem)`, op 4 `Main.LocalPlayer.inventory[i2].TurnToAir()`. Ops 0-2 unchanged.
+4. **Wrapper (`csharp/common/PortDiag/PlayerSlotCalls.cs`):** `RunSlotLeft` (the 897 wrapper that `item-slot-boundaries` already calls) routes a release with cursor 6 to `RunSlotAltTrash` (898) and a release with cursor 3 to `RunSlotToggle` (899); other releases stay on 897, which still declines cursors 2, 7 to 10. No rewriter change (the routing is in the hand-written wrapper, and the `LeftClick` hook already exists).
+5. **Command records (`trs_client/src/item_inputs.rs`):** `slot_alt_record` (kind 5: context, slot, the packed cursor and `SLOT_ALT_FLAG_*` word) and `slot_toggle_record` (kind 2: context, slot, `SLOT_T_FLAG_*`), each with a client test. No live driver: nothing sends them.
+6. **Rust:** `u56_slot.rs` (entries 898 and 899, the flag constants, `pack_alt_word`, `alt_entry_args`, `toggle_entry_args`, the state machines, and the tests `alt_tests` and `toggle_tests`), `player.rs` (the constants `PLAYER_ENTRY_SLOT_ALT`, `PLAYER_ENTRY_SLOT_TOGGLE`, `PLAYER_LOCAL_CMD_SLOT_ALT`, `PLAYER_LOCAL_CMD_SLOT_TOGGLE`, `SLOT_FX_SOUND_TRASH`, `SLOT_FX_TURN_TO_AIR`; the item-row rule for 898 and 899).
+- **Argument changes to existing entries: none.** 896 and 897 are unchanged. No snapshot field or bump (the trash row is in v44 and v48 already), no input bit, no client-kept value, no PlayerRecord change.
+
+### Choices made (for the user to check)
+- Kind D and A as separate entries (898, 899), not branches of 897. Vanilla runs these as cases of `OverrideLeftClick` inside `LeftClick`, so the entries are called from the 897 wrapper's routing (the structure is vanilla's; the number is ours).
+- The client keeps the choice (`GetAlternateClickAction`, `OverrideHover`'s cursor). The records carry the chosen cursor value; the sim does not re-derive it.
+- Menus, chests and the shop are declined by a flag computed from live state, not by a new snapshot field (decision 34: chest rows are not in v48).
+
+### Battery (`SlotClickBattery.cs`, census phase `slot-clicks`)
+`[SLOT-BATTERY] states 93, native 79, declined 11, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 77`
+- Kind D, 15 states (choice states use `GetAlternateClickAction` of the vanilla state, with `ShiftForcedOn` or a shift key and the option off): trash with ShiftForcedOn, shift held (carried item, ammo context 2, trash row full, trash row empty, new and shiny, a prefixed stack), favourite with no choice (pick path), declines (favourite with cursor 6, air, chest open, tile-entity shift), pending, not released, last grid slot.
+- Kind A, 9 states: favourite on and off, ammo context 2, carried item in mouse, shift held, new and shiny, pending, tile-entity decline, context 6 managed only. The old state "L cursor override 3 (managed: favourite path)" is now native (899).
+- Compared per state: the 59 rows, the carried row, the trash row (row 60, new in the battery), `stackSplit`, and the effects in order (the `OnItemTransferred` events).
+- Census: `[PLAYER-CENSUS] 56-slot:79/14/0`; `[PLAYER] update: native=713231 managed=14 failures=0`; `[CAN-HIT] CanHitLine calls=156386 mismatches=0`.
+- Not captured: the sounds (`PlaySound` 7, 12 and `TrashItem`: no event in vanilla, as in 8d2a-4c), `CoinSlot.ForceSlotState`. Their order and ids are checked by the Rust unit tests and by reading the code.
+
+### Gates (HEAD `bec701c`; logs in `reports/tmp-8d2b/`)
+- `cargo test --release --workspace --no-fail-fast` (env lines as in the 8d2a close-out template): 50 result lines, 2188 passed, 0 failed (`cargo-test.log`).
+- Builds: `build-server` errors=0 (710 warnings), `build-host` errors=0 (715), `build-draw-probe` errors=0 (715).
+- Oracle sweep (`ORACLE_SLOT=1 SIM_INTERFACE=1 SIM_LIVE=1 SIM_SNAPSHOT_SWEEP=1`, 600 ticks, slot 1): `[SIM] layout ok ... version=48`; `snapshot sweep: ticks 718, ... mismatches 0`.
+- NPC (`g6n1`/`g6n2`): `types 697; PASS 693; NO_PORT_PATH 4; THROWS 0; DRAW 0; UNSTABLE 0`. Projectile (`h15`/`h16`): `types 1136; PASS 1114; DRAW 3; NO_PORT_PATH 19; THROWS 2; UNSTABLE 0` (both as in 8d2a-4c).
+- Flag-off world snapshot: `cmp` EQUAL to `reports/tmp-7c/ws/base.png`.
+- UI (`ui-inworld-run.sh 8d2b <state>`, `threw=0` on all six): hud 81, chat 92, npcchat 88 lines EQUAL to `-r2`; inventory 254, chest 344, crafting 254 EQUAL to `-r3`; `rec.jsonl.batch` EQUAL on all six. Chain script: `reports/tmp-8d2b/gates.sh`.
+
+### Named gaps (not done in 8d2b, and why)
+1. **Journey research (S5):** the trash and cursor 6 paths in Journey mode decline to managed (the research call needs the research state). Not tested: the battery cannot set Journey mode without running the research branch on the managed arm.
+2. **Other alternate actions** decline to managed: 7 (transfer to backpack, unequip: contexts 5 to 7, 8 to 20, 29 and 33), 8 (transfer from chest), 9 (transfer to chest, reforge, guide craft, research, chest rows: decision 34, 8d2e), 10 (sell: shop, 8d5). Contexts 0 and 2 only ever choose 6 (trash) or 9 (to chest) in vanilla, so the "quick move" of the part table is chest work (8d2e) for these contexts.
+3. **Cursor overrides 2 (chat) and 7 to 10** on the release still decline (897); 2 needs the font, as in 8d2a-4c.
+4. **Context 6 (trash slot)** stays managed (S5, as in 8d2a); the favourite toggle for context 6 is managed-only.
+5. **Sounds and `CoinSlot.ForceSlotState`** are not captured by the battery (no hook in the server tree); checked by unit tests and reading only.
+6. **The choice (`GetAlternateClickAction`) is not native.** It runs on the client; the battery calls vanilla's function for the state. No client driver exists to send the records (kinds 2, 3, 4, 5 remain unsent).
+7. Unchanged from 8d2a: chests (8d2e), the blocked pulse (decision J, 8d2f), crafting glow, decision E (C3), the shop (8d5), and the `mouseItem` object identity (gap 5 of 4b).
+
+### Handoff (to 8d2c; 8d2c NOT started)
+8d2c is kind E (`EQUIP_SWAP`, `SwapEquip` and `SwapVanityEquip`, `TryItemSwap`, the swap sounds), as the part table has it. Start with its own sub-stop (its equipment rows are the item table's armour and dye rows: check the unit 56 row rule for 0-based equip rows before code).

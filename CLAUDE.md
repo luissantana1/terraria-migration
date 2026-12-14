@@ -5,7 +5,7 @@
   more; every change gets a smoke test, and the automated gameplay and visual tests are the checks.
 - **Plans:** `PLATFORM_ARCHITECTURE.md` §11 gives the order of work; `plans/` has one document per step. Step 7 is
   closed: plan 69, "7g7 status (close-out of step 7)", "Handoff (after step 7)" and the leftovers L1-L4 (done to
-  snapshot v38; their open items are listed there). Plan 68 is lighting, 67 world layers. Step 8 (UI and audio) is plan 70, in progress: 8a, 8b1-8b5, 8c1, 8c2 done; 8d1 at "8d1c status" (final). 8d2 at "8d2a status": 8d2a part 1 (snapshot v48, the carried row), part 2 (bits 15-16) and part 3 (client clocks) done; 8d2a is closed: 8d2a-4a (RightClick, entry 896), 8d2a-4b (LeftClick, entry 897, kind B) and 8d2a-4c (battery, effects; "8d2a close-out"); next 8d2b (its handoff). The user's decisions are plan 70's "Decisions" list (1-36); the C# calls still left
+  snapshot v38; their open items are listed there). Plan 68 is lighting, 67 world layers. Step 8 (UI and audio) is plan 70, in progress: 8a, 8b1-8b5, 8c1, 8c2 done; 8d1 at "8d1c status" (final). 8d2 at "8d2a status": 8d2a part 1 (snapshot v48, the carried row), part 2 (bits 15-16) and part 3 (client clocks) done; 8d2a is closed: 8d2a-4a (RightClick, entry 896), 8d2a-4b (LeftClick, entry 897, kind B) and 8d2a-4c (battery, effects; "8d2a close-out"); 8d2b (kinds D and A, the battery; plan 70 "8d2b status"); next 8d2c (kind E). The user's decisions are plan 70's "Decisions" list (1-36); the C# calls still left
   are plan 63's "Host table".
 - **8a tools:** `tools/rewriter --mode audio-trace` and `--mode ui-record` (plan 70, "8a status"); the UI probe records
   per-layer draws, which each sub-step compares per call against vanilla.
