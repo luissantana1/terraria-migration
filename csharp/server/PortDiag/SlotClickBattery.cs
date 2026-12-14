@@ -258,7 +258,7 @@ internal static unsafe class SlotClickBattery
 	}
 
 	// ---- Plan 70 8d2d, kind F: the hide-icon clicks (entry 901). Each state is run twice on the census player: the vanilla
-	// branch (HideIconManaged, a transcription of Main.cs 42119-42170 and 42314-42333) and the wrapper (PlayerBridge.RunSlotHide,
+	// branch (HideIconManaged, which runs the extracted Main.DrawInventory blocks; plan 70 8d2d2) and the wrapper (PlayerBridge.RunSlotHide,
 	// native entry 901, the managed flip as CALL 866 op 7). The hide bits, the super cart, the buffs and the client's
 	// mouseLeftRelease are compared after each arm. Sounds are not captured (the SoundEngine has no hook here).
 	private sealed class HideState
@@ -269,30 +269,40 @@ internal static unsafe class SlotClickBattery
 		internal bool ExpectNative = true;
 	}
 
-	/// The vanilla branch of one hide click (Main.cs 42119-42145 for pet and light, 42147-42170 for the super cart, 42314-42333 for the accessories).
+	/// The vanilla branch of one hide click, now the extracted Main.DrawInventory blocks (`tools/rewriter --mode inventory-hide-extract`,
+	/// plan 70 8d2d2): InventoryHideMiscClickCSharp, InventoryHideCartClickCSharp and InventoryHideAccessoryClickCSharp, run by
+	/// reflection. What DrawInventory keeps around them is transcribed here: the misc gate `num25 != -1 && mouseItem.IsAir`, the
+	/// cart gate `flag2 && mouseItem.IsAir` (flag2 = unlockedSuperCart), and the loop range 0..9 of the accessories. The icon
+	/// geometry is the harness's: an icon rectangle, and the mouse point inside it (onIcon) or outside it.
+	private static readonly MethodInfo VanillaMisc = typeof(Main).GetMethod("InventoryHideMiscClickCSharp", BindingFlags.NonPublic | BindingFlags.Static);
+	private static readonly MethodInfo VanillaCart = typeof(Main).GetMethod("InventoryHideCartClickCSharp", BindingFlags.NonPublic | BindingFlags.Static);
+	private static readonly MethodInfo VanillaAcc = typeof(Main).GetMethod("InventoryHideAccessoryClickCSharp", BindingFlags.NonPublic | BindingFlags.Static);
+
 	private static void HideIconManaged(Player p, int toggle, int slot, bool mouseLeft, bool release, bool air, bool onIcon)
 	{
-		if (!air || !onIcon || !(mouseLeft && release)) return;
-		// The icon exists only for these slots (the vanilla branch is not reached for any other); the wrapper declines them.
-		if (toggle == SlotCall.HideAccessory ? !(slot >= 3 && slot <= 9) : toggle == SlotCall.HideMisc ? !(slot == 0 || slot == 1) : slot != 0) return;
+		var icon = new Microsoft.Xna.Framework.Rectangle(500, 300, 26, 26);
+		var at = onIcon ? new Microsoft.Xna.Framework.Point(510, 310) : new Microsoft.Xna.Framework.Point(0, 0);
 		switch (toggle)
 		{
-			case SlotCall.HideAccessory:
-				p.hideVisibleAccessory[slot] = !p.hideVisibleAccessory[slot];
-				Terraria.Audio.SoundEngine.PlaySound(12);
-				break;
 			case SlotCall.HideMisc:
-				if (slot == 0) p.TogglePet();
-				if (slot == 1) p.ToggleLight();
-				Main.mouseLeftRelease = false;
-				Terraria.Audio.SoundEngine.PlaySound(12);
-				break;
+				// DrawInventory: if (num25 != -1 && mouseItem.IsAir) { ... if (r2.Contains(value) ...) <block> }; num25 is 0 or 1 for the icons.
+				if (!air || !(slot == 0 || slot == 1)) return;
+				VanillaMisc.Invoke(null, new object[] { slot, icon, at, false, 0 });
+				return;
+			case SlotCall.HideCart:
+				// DrawInventory: if (flag2 && mouseItem.IsAir) { ... if (r2.Contains(value) ...) <block> }; flag2 = unlockedSuperCart.
+				if (!air || !p.unlockedSuperCart) return;
+				VanillaCart.Invoke(null, new object[] { icon, at, false, 0 });
+				return;
 			default:
-				if (!p.unlockedSuperCart) return;
-				p.enabledSuperCart = !p.enabledSuperCart;
-				Main.mouseLeftRelease = false;
-				Terraria.Audio.SoundEngine.PlaySound(12);
-				break;
+				// DrawInventory: for num40 in 0..9 (the icons are 3..9; the if's own condition declines 0..2).
+				if (slot < 0 || slot > 9) return;
+				var rect = new Microsoft.Xna.Framework.Rectangle(800, 400 + 56 * slot, 26, 26);
+				int savedX = Main.mouseX, savedY = Main.mouseY;
+				Main.mouseX = onIcon ? rect.X + 13 : 0; Main.mouseY = onIcon ? rect.Y + 13 : 0;
+				try { VanillaAcc.Invoke(null, new object[] { slot, rect, 0 }); }
+				finally { Main.mouseX = savedX; Main.mouseY = savedY; }
+				return;
 		}
 	}
 
@@ -371,6 +381,10 @@ internal static unsafe class SlotClickBattery
 		Item savedPet = p.miscEquips[0], savedLight = p.miscEquips[1], savedMouse = Main.mouseItem;
 		bool savedUnlocked = p.unlockedSuperCart, savedEnabled = p.enabledSuperCart, savedL = Main.mouseLeft, savedLR = Main.mouseLeftRelease;
 		UnifiedRandom savedRand = Main.rand;
+		int savedMyPlayer = Main.myPlayer;
+		// The extracted vanilla bodies read player[myPlayer]: the census player is the local player here (the caller restored myPlayer).
+		if (!ReferenceEquals(Main.player[p.whoAmI], p)) { Console.WriteLine("[SLOT-BATTERY-HIDE] census player is not Main.player[whoAmI]; not run"); return; }
+		Main.myPlayer = p.whoAmI;
 		int states = 0, native = 0, declined = 0, failed = 0, mismatches = 0;
 		try
 		{
@@ -401,7 +415,7 @@ internal static unsafe class SlotClickBattery
 			for (int k = 0; k < savedType.Length; k++) { p.buffType[k] = savedType[k]; p.buffTime[k] = savedTime[k]; }
 			p.miscEquips[0] = savedPet; p.miscEquips[1] = savedLight;
 			p.unlockedSuperCart = savedUnlocked; p.enabledSuperCart = savedEnabled;
-			Main.mouseItem = savedMouse; Main.mouseLeft = savedL; Main.mouseLeftRelease = savedLR; Main.rand = savedRand;
+			Main.mouseItem = savedMouse; Main.mouseLeft = savedL; Main.mouseLeftRelease = savedLR; Main.rand = savedRand; Main.myPlayer = savedMyPlayer;
 		}
 		Console.WriteLine("[SLOT-BATTERY-HIDE] states " + states + ", native " + native + ", declined " + declined + ", failed " + failed + ", mismatches " + mismatches);
 	}
