@@ -3656,10 +3656,10 @@ Six kinds, if approved as proposed. Each is a separate approval unless the user 
 
 | part | what | needs first | est. |
 |---|---|---|---|
-| 8d2a | kinds B and C (the left and right clicks on the inventory grid), S1 (v48 with the carried row) | S1 (v48), kinds B and C, C1 | ~600 C# / 500 Rust |
-| 8d2b | kind A (favourite, loadout share) and kind D for trash and quick move (not chests) | kinds A and D; I1 for shift | ~400 / 350 |
-| 8d2c | kind E (equip swap, vanity, `TryItemSwap`, the swap sounds) | kind E | ~500 / 450 |
-| 8d2d | kind F (the icon toggles, the hide icons' click on `mouseLeftRelease`) | kind F | ~250 / 200 |
+| 8d2a (DONE, `753174e`) | kinds B and C (the left and right clicks on the inventory grid), S1 (v48 with the carried row) | S1 (v48), kinds B and C, C1 | ~600 C# / 500 Rust |
+| 8d2b (DONE, `4a4ae01`) | kind A (favourite, loadout share) and kind D for trash and quick move (not chests) | kinds A and D; I1 for shift | ~400 / 350 |
+| 8d2c (DONE, `c24f979`, `d540d44`) | kind E (equip swap, vanity, `TryItemSwap`, the swap sounds) | kind E | ~500 / 450 |
+| 8d2d (DONE, `a892464`) | kind F (the icon toggles, the hide icons' click on `mouseLeftRelease`) | kind F | ~250 / 200 |
 | 8d2e | chest and bank clicks (`TryOpenContainer`, transfers) | S2 decision | ~400 / 400 |
 | 8d2f | blocked-slot pulse (decision J) | S3 decision | ~100 / 100 |
 | 8d2g | slot hover (`MouseHover` names, `OverrideHover` non-favourite branch, `mouseInterface`), draws only | none (no new value), after 8d2a to 8d2d | ~300 / 200 |
@@ -4246,3 +4246,21 @@ Start: HEAD `d540d44`, clean tree. Headless only; no window, no play test, no li
 ### Handoff (to 8d2e; 8d2e NOT started)
 - Next per the parts table: 8d2e (chest and bank clicks, `TryOpenContainer`, transfers; decision S2 needed), then 8d2f (blocked pulse, S3) and 8d2g (slot hover, draws only). Vanity swaps (named gap 6) are not assigned yet: the user says which sub-step takes them.
 - No hard stop was reached in 8d2d. Decision S2 (the chest rows) is still the user's, as in 8d2c.
+
+## 8d2 progress and review after 8d2d (2026-12-14, coordinator)
+
+- **Parts done:** 8d2a, 8d2b, 8d2c (with 8d2c2) and 8d2d (marked in the parts table). **Left:** 8d2e (chests and banks),
+  8d2f (blocked-slot pulse, decision 35: client inference, no field), 8d2g (slot hover, draws only).
+- **Review of 8d2d (weak validation):** the hide-icon clicks are inline in `Main.DrawInventory`, so the battery's vanilla
+  arm (`HideIconManaged`) is a hand transcription of Main.cs 42119-42170 and 42314-42333, not vanilla running, and no
+  live driver calls entry 901 (gaps 1 and 2 above). A transcription error would not be caught.
+- **Proposed fix (8d2d2, NOT started; awaits the user's go):** a `tools/rewriter` mode that extracts those inline blocks
+  into their own methods (renamed vanilla bodies, as `RightClickCSharp` / `LeftClickCSharp`), so the battery compares
+  against vanilla running and the wrapper becomes the live path. Small: the rewriter mode, the battery's vanilla arm,
+  the gates.
+- **8d2e needs the user first:** decision 34 deferred the chest clicks here and keeps the chest rows out of v48; a
+  native chest click needs the open chest's rows in the snapshot, which is a version bump (v49) and needs the user's OK.
+  8d2e's first stop is to list exactly what the bump carries and ask.
+- **Unassigned:** the vanity swaps (8d2c gap 3, 8d2d gap 6, contexts 9 and 11); the user says which sub-step takes them.
+- **Size so far (8d2b-8d2d):** Rust about 1,020 lines, C# about 420.
+
