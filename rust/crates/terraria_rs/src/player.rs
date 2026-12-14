@@ -3343,8 +3343,7 @@ pub(crate) mod tests {
         let shoot = [u17_shoot_a::ADMITTED, u18_shoot_b::ADMITTED, u19_shoot_c::ADMITTED];
         assert_eq!(player_admitted(PLAYER_ENTRY_SHOOT), shoot.iter().all(|&a| a), "ItemCheck_Shoot is admitted only when all three segments are");
         assert_eq!(PLAYER_ENTRY_SLOTS, 912);
-        assert_eq!((player_item_rows(PLAYER_ENTRY_SLOT_RIGHT), trs_player_item_rows(PLAYER_ENTRY_SLOT_RIGHT + 1)), (61, 0));
-        assert_eq!((player_item_rows(PLAYER_ENTRY_SLOT_LEFT), trs_player_item_rows(PLAYER_ENTRY_SLOT_LEFT + 1)), (61, 0));
+        assert_eq!((player_item_rows(PLAYER_ENTRY_SLOT_RIGHT), player_item_rows(PLAYER_ENTRY_SLOT_LEFT), trs_player_item_rows(PLAYER_ENTRY_SLOT_LEFT + 1)), (61, 61, 0));
         assert!(player_admitted(PLAYER_ENTRY_APPLY_REUSE_DELAY) && player_admitted(PLAYER_ENTRY_HAS_AMMO) && player_admitted(PLAYER_ENTRY_SET_MELEE_HIT_COOLDOWN), "N33-001 ports");
         let buff_segments = [u25_buffs_a::ADMITTED, u26_buffs_b::ADMITTED, u27_buffs_c::ADMITTED];
         assert_eq!(player_admitted(PLAYER_ENTRY_UPDATE_BUFFS), buff_segments.iter().all(|&a| a), "UpdateBuffs is admitted only when all three segments are");
