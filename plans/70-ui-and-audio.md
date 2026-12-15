@@ -4760,6 +4760,64 @@ Open risks for E2-2 (carried from E2-1):
 - E2-3 wiring: entry 902 button 4 runs `sort_container` in place of host CALL op 9 (`SLOT_FX_SORT_CHEST`); the inventory sort button runs `sort_inventory`; the battery extension in `ChestButtonBattery.cs` compares the native and vanilla arms; message 32 stays host-side (Q3). No snapshot field, no bump.
 - Blocked on D-A (the records source) before the native sort can run on real items. D-B only affects a state vanilla crashes on.
 
+## 8d2e E2-3 status (2026-12-15): native sort tables and names push DONE; button 4 native PARTLY (completes only where no effect has a route: in practice an empty or favourites-only container); battery code written, NOT run; compile and unit tests only; ABI 38 -> 39 (the one approved export); no snapshot bump, no new field, no client value, no play test
+
+### What was added (exact)
+- `rust/crates/terraria_rs/src/item_sorting_tables.rs` (new): `NET_DEFAULTS_NEG` (the 48 negative-id mappings, extracted from pristine Item.cs 1212-1368 by script and checked against the cases), `net_defaults_source`, `TableEnv` (a `DefaultsEnv` over the native lookups: `native_lookups::proj_hook`, `is_a_material`, `dye_armor`, `dye_hair`; the registry's count and world word; the remix flag of the run), `sort_tables(remix)` (builds `records` for -48..count with `ItemRecord::new_item` and `apply_defaults_with_variant(..., None)`, then `setup_white_lists`; cached per thread by (remix, world word, count)), the names store (`names()`, `names_from_parts`), `completes_natively` (no glow, no overflow spawn, no sync slot), and the export `trs_item_sort_names_push(count, blob, blob_len, offsets, offsets_len)`. 4 unit tests.
+- `rust/crates/terraria_rs/src/item/registry.rs`: `world_word()` (the pushed condition word, no internal flag).
+- `rust/crates/terraria_rs/src/lib.rs`: `pub mod item_sorting_tables;`; `trs_abi_version` 38 -> 39 (the export is the approved ABI change; both C# `ExpectedAbi` constants set to 39).
+- `rust/crates/terraria_rs/src/player/u56_slot.rs`: `native_chest_sort(state)`, called from `start_chest_button` for button 4 after the `chest == -1` and `< -5` checks. Returns true only when the sort completed with no effect; then the rows that changed are written with `cont_put` and the entry is DONE. Otherwise the existing CALL 866 op 9 (`SLOT_FX_SORT_CHEST`) is yielded, as before, with nothing written.
+- `csharp/common/PortDiag/ItemSortBridge.cs` (new): the DllImport, `EnsureNames()` (once; the UTF-8 blob of `Lang.GetItemNameValue(t)` for t in 0..ItemID.Count with offsets; a rejected push is printed and retried later), and `HostRuns` (count of op 9 runs).
+- `csharp/common/PortDiag/PlayerSlotCalls.cs`: op 9 executor increments `ItemSortBridge.HostRuns`; `RunChestButton` calls `EnsureNames()` and `ItemDefaultsBridge.PushWorldConditions()` before the entry; `AfterChestButton` touches the open container for button 4 too (the native rows reach the managed `Chest`).
+- `csharp/server/PortDiag/ChestButtonBattery.cs`: sort states compute the expected route before arm B: the host sort when the container has a sortable row (stack, type, not favourite), the native sort otherwise (nothing open is native). The state fails when the host-run count differs. The sort summary line now reads `native-computed` and `host sort (glow)`. Header comment updated. Container bytes and pickup effects are compared as before.
+- `csharp/client/PortDiag/Rust.cs`, `csharp/server/PortDiag/Rust.cs`: `ExpectedAbi` 39.
+
+### Decision 47 applied (see "Decision 47" above)
+- (a) The startup export pushes the names only. The records are built natively from the native lookups, which already exist (`native_lookups.rs`), so no lookup array is pushed. This is an amendment of the user's wording and is recorded as taken; the user may overrule it.
+- (b) D-B: `SortError` (Unsupported, Invariant, BadInput) returns before any write; the host sort runs.
+- (c) Glow, the one effect with no route (see below).
+
+### Piece status
+| piece | status | note |
+|---|---|---|
+| (1) startup export, names | DONE (names only) | Pushed once, before the first chest button entry, not at bring-up: Lang's name cache is filled by the loader and bring-up does not wait for it. A language switch needs a restart (the push is not repeated). |
+| (1) netDefaults(-48..count) built natively | DONE | `sort_tables`, cached per world word. Not compared with the managed `netDefaults` table yet (the battery is not run). |
+| (1) white lists, names of tile layers | DONE / DONE | `setup_white_lists` on the native records. The names are the pushed `Lang` names; the `Item.Name` override (7 pristine call sites: achievement cards, title link, crafting text) only sets fake UI items, never container rows, so the native table does not model it. |
+| (2) button 4 native on the store's rows | PARTLY | Native runs `sort_container` (world chest and banks) with the owner's damage (`melee_damage` .. `minion_damage` of the record). It completes only when there are no glow, sync or spawn effects. |
+| (2) glow (`ItemSlot.SetGlow`) | NOT DONE: no route | Vanilla `SortChest` passes `withFeedback: true` and glows every placed item, so any container with a sortable row declines to op 9. CALL 866 has no glow op; adding one is a new ABI op and was not approved. |
+| (2) overflow spawns | N/A for the chest sort | `SortCoins` runs only in the inventory sort, which is not part of entry 902. |
+| (2) message 32 sync | declined | netMode 1 declines to op 9 (step 13). |
+| (2) inventory sort button (`SortInventory()`) | NOT DONE | Not a chest button; not in entry 902. Left to the host. |
+| (3) battery | written, NOT run | Compiles (server build). The one full gate run is for someone else. |
+
+### Declined cases (named)
+1. Any container with a sortable row (glow): host sort, CALL op 9. This is most real sorts.
+2. netMode 1; a container or table row absent; the names not pushed; `SortError` (no `Invariant` case is reachable with the 52 predicates on the vanilla records, so the case is unexercised).
+3. Chest -1 needs no sort (vanilla does nothing) and is DONE natively.
+
+What this means in practice: the native sort does real work only once a glow route exists. Until then the native path changes no output: it is either a no-op (nothing to sort) or the host sort. Decision needed (see the report): a glow route, or leave the native sort as a checked no-op path.
+
+### Dictionary order (E2-1 risk 4): confirmed from source
+`_layerWhiteLists` (ItemSorting.cs 1244) is cleared at 1274, filled by `Add` in the layer-list order at 1351, and never removed from; `GetSortingLayer` (1543) enumerates it. The native order is that insertion order. The remaining assumption is .NET's `Dictionary` enumeration order (insertion order without removals), which is an implementation detail, not a promise.
+
+### Build and test lines (verbatim)
+- `cargo build --release -p terraria_rs`: `    Finished \`release\` profile [optimized] target(s) in 0.05s` (after the change; 0 errors; the warnings are the crate's existing ones)
+- `cargo test --release -p terraria_rs item_sorting`: `test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 1642 filtered out; finished in 0.06s` (42 + 4 new: the netDefaults mapping, the names bounds, the completion rule, the table at vanilla count)
+- `cargo test --release -p terraria_rs chest_button`: `test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 1682 filtered out; finished in 0.00s`
+- `cargo test --release -p terraria_rs u56`: `test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 1635 filtered out; finished in 0.08s`
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`
+- Not run, by the rule: the whole workspace test, sweeps, censuses, batteries, oracle runs.
+
+### Commits (local, not pushed)
+- `41f5883` decision 47 (docs, own commit, before the code)
+- `03c2c15` the code (Rust tables, export, button 4 gate, C# names bridge, op 9 count, battery, ABI 39)
+- This status section: the commit after `03c2c15`.
+
+### Handoff
+- For the user: decide the glow route (a new CALL 866 op carrying `(slot, value, chest)`, which is an ABI change, or the client keeps the glow from the host sort's effect, or leave the native sort as the no-op path). Until then the native sort cannot complete on a container with items.
+- The battery (`[CHEST-BUTTON-BATTERY] sort (button 4, E2-3)`) is the gate for this part and is not run.
+
 ## Decisions of 2026-12-14 (8d2e go; decision 44, recorded 2026-12-14, before part A)
 
 - **44 (8d2e go, user answers 2026-12-14):** (1) "Native chests now": the 8d2e plan's parts A to F are approved as written (plus E2, see below), in the order A, B, C, D, E, E2, F, one stop per part. (2) Q1 to Q10 as recommended: Q1 design D1 (the native store is the owner; the managed `Chest` is a compatibility handle with flush before native reads); Q2 the host feeds the store from the managed `WorldFile` load, and a Rust `.wld` chest parser is only a test oracle (optional, part A); Q3 the server's store is authoritative for world chests, the client's store is the replica, banks are client-local, messages 31-34, 69, 85, 155 stay host-side until step 13; Q4 banks in their own part B, before clicks (D needs B); Q5 native click kinds are battery-validated only until a live client sender exists; Q6 sort runs as the host CALL of `ItemSorting.SortChest` through the handle until E2, then native; Q7 `inventoryChestStack` is a packed copy (8 bytes, owner), written by the managed writers; Q8 the chest-slot equip swap calls the 8d2c host body (op 6); Q9 placement and destruction stay managed, with hooks; Q10 the census runs in the gate scripts until step 13. (3) E2 INCLUDED: the native `ItemSorting` port is part E2. (4) Order: the store (A) and the banks (B) are done BEFORE snapshot v49 (C).
