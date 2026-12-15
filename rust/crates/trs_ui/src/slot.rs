@@ -11,7 +11,8 @@
 //! the player and client values the draw reads (`SlotFrame`).
 //!
 //! Named hooks: each is a `SlotDrawError` returned BEFORE anything is drawn, so a slot is either drawn in full or not at all:
-//! - `Coin`: `item.IsACoin` (types 71-74), the coin path (`CoinSlot.DrawItemCoin`, 8d3).
+//! - `Coin`: `item.IsACoin` (types 71-74) in the contexts 3-4 and the hotbar (8d5 and later); contexts 0-2 draw the coin
+//!   path (`CoinSlot.DrawItemCoin`, 8d3b, `draw_item_coin`).
 //! - `Animated`: `Main.itemAnimations[type]` is set (a `DrawAnimation` frame; the caller says so in `SlotDraw::animated`).
 //! - `GlowMask`: `item.glowMask != -1` (not 3779, 46, 5462): the glow layer with its phase, disco, 5669, 3858 and trusty colours
 //!   (DrawItemIcon 2898-2952), and `GetPhaseColor` (Item.cs 49063) and `GetTrustyPalGlowColor` (2999-3006) are not ported.
@@ -33,6 +34,7 @@ use trs_present::player_held::{item_get_alpha, item_get_color, item_get_light};
 use trs_render::ui::{Dst, UiBatch, UiError};
 
 use crate::chat::{multiply_rgba, ChatError};
+use crate::coin::CoinDrawState;
 use crate::draw::{color_mul, Assets};
 use crate::sliders::get_lerp_value;
 use crate::textdraw::{draw_with_shadow, FontId, TextFonts, TextInput};
@@ -171,7 +173,8 @@ pub(crate) fn check_hooks(f: &SlotFrame, d: &SlotDraw) -> Result<(), SlotDrawErr
     if air {
         return Ok(());
     }
-    if is_a_coin(it.type_) {
+    // The coin path is drawn for the inventory contexts 0-2 (8d3b); contexts 3-4 (chests) are 8d5 and the hotbar stays a hook.
+    if is_a_coin(it.type_) && !(0..=2).contains(&d.context) {
         return Err(SlotDrawError::Coin);
     }
     if d.animated {
@@ -251,6 +254,46 @@ pub(crate) fn draw_item_icon(batch: &mut UiBatch, assets: &Assets, f: &SlotFrame
         batch.draw(tex.id, tex.size, Some(frame), Dst::Pos(center), dyed, 0.0, origin, [final_scale, final_scale], 0, 0.0)?;
     }
     Ok(final_scale)
+}
+
+/// `CoinSlot.DrawItemCoin` (CoinSlot.cs 254-272): the coin `coin_type` (71-74) as frame `coin_frame` of the texture
+/// `Images/Coin_{coin_type - 71}`, which is a 1 x 8 sheet of frames. `center` is the screen position of the frame's centre
+/// (`ItemSlot.Draw` passes the slot centre minus `coinYOffset * inventoryScale`). The scale is `scale * fit`, where the fit
+/// shrinks a frame larger than `size_limit` (32 in the slots). The colour is `GetAlpha(itemColor)` times White, times
+/// `item_fade` (`itemFade * fadeScale`). `item_alpha` is the alpha of the coin's `ContentSamples` item (the caller passes 0:
+/// the coin items have no alpha). Returns the draw scale (vanilla's `num3`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_item_coin(batch: &mut UiBatch, assets: &Assets, coin_type: i32, coin_frame: i32, center: [f32; 2], scale: f32, size_limit: f32, item_color: [u8; 4], item_alpha: i32, g_fade: u8, disco: [i32; 3], item_fade: f32) -> Result<f32, SlotDrawError> {
+    let tex = assets.get(&format!("Images/Coin_{}", coin_type - 71));
+    let (sheet_w, sheet_h) = (tex.size[0] as i32, tex.size[1] as i32);
+    // `Texture.Frame(1, 8, 0, coinFrame)`: one column, eight rows.
+    let frame = [0, sheet_h * coin_frame / 8, sheet_w, sheet_h / 8];
+    let (fw, fh) = (frame[2] as f32, frame[3] as f32);
+    let mut num2: f32 = 1.0;
+    if fw > size_limit || fh > size_limit {
+        num2 = if frame[2] <= frame[3] { size_limit / fh } else { size_limit / fw };
+    }
+    let num3 = scale * num2;
+    let origin = [fw / 2.0, fh / 2.0];
+    let color = mul(multiply_rgba(arr(item_get_alpha(coin_type, rgba(item_color), item_alpha, g_fade, disco)), WHITE), item_fade);
+    batch.draw(tex.id, tex.size, Some(frame), Dst::Pos(center), color, 0.0, origin, [num3, num3], 0, 0.0)?;
+    Ok(num3)
+}
+
+/// The coin stack text's scale and alpha (ItemSlot.cs 2693-2703): `num23 = inventoryScale * stackTextScale`, and the alpha
+/// `num24` is `stackTextDrawFadeOverload` when it is above 0, else 1. A non-coin slot (`CoinDrawState::default()`) gives
+/// `(scale, 1)`, the same as before the coin path.
+pub(crate) fn coin_stack_text_scale_alpha(scale: f32, coin: &CoinDrawState) -> (f32, f32) {
+    let num23 = scale * coin.stack_text_scale;
+    let num24 = if coin.stack_text_draw_fade_overload > 0.0 { coin.stack_text_draw_fade_overload } else { 1.0 };
+    (num23, num24)
+}
+
+/// `stack_text` with an alpha: the colour is `color * alpha` (vanilla's `color * num24`). An alpha of 1 is the colour as it is.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn stack_text_faded(batch: &mut UiBatch, fonts: &TextFonts, text: &str, position: [f32; 2], color: [u8; 4], origin: [f32; 2], scale: [f32; 2], spread: f32, alpha: f32, input: &TextInput) -> Result<(), SlotDrawError> {
+    let color = if alpha == 1.0 { color } else { mul(color, alpha) };
+    stack_text(batch, fonts, text, position, color, origin, scale, spread, input)
 }
 
 /// The text draw of `ChatManager.DrawColorCodedStringWithShadow` in `FontAssets.ItemStack` (plain digits: no tags).
@@ -353,7 +396,11 @@ pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
 ///   as air (the fixture prints `mouseItemAir=1`), so no highlight and no fade.
 /// - `Main.DoGlowingMouseItemDraw` (2508) and the coin path (`IsACoin`, 2500): the same named hooks as the hotbar (`check_hooks`).
 /// - the loadout shares (`canLoadoutShareAt`) are false for contexts 0, 2 and 6 (ItemSlot.cs 367-371): no loadout icon here.
-pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, input: &TextInput) -> Result<(), SlotDrawError> {
+///
+/// `coin` is the slot's `CoinSlot.UpdateDrawState` result (8d3a, `coin.rs`), taken from the caller: `CoinDrawState::default()` for
+/// a slot with no coin animation. A coin (`IsACoin`, types 71-74) and an air slot still fading (`fade_item > 0`) are drawn by the
+/// coin path (`CoinSlot.DrawItemCoin`, ItemSlot.cs 2500-2506); the coin stack text uses `stackTextScale` and the overload alpha.
+pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput) -> Result<(), SlotDrawError> {
     assert!(matches!(d.context, 0 | 2 | 6), "slot draw: context {} is not an inventory context (0, 2 or 6)", d.context);
     let color = if d.light == TRANSPARENT { WHITE } else { d.light };
     let it = &d.item;
@@ -370,16 +417,27 @@ pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFon
     }
 
     let vector = [value.size[0] as f32 * s, value.size[1] as f32 * s];
-    if !air {
+    // 2484: flag4 is a non-air item or a fading coin (`drawState.fadeItem > 0`).
+    let fading = coin.fade_item > 0;
+    if !air || fading {
         let center = [d.position[0] + vector[0] / 2.0, d.position[1] + vector[1] / 2.0];
-        draw_item_icon(batch, assets, f, d, center, s, WHITE, 1.0)?;
-        // 2689-2704: the stack text (num22 is -1 in these contexts).
-        if it.stack > 1 {
+        if is_a_coin(it.type_) || fading {
+            // 2500-2503: the coin (the fading coin's type when fadeItem > 0), raised by coinYOffset * inventoryScale, in the
+            // light colour, with itemFade * fadeScale (itemFade is 1: the carried item is air, see the named gaps).
+            let coin_type = if fading { coin.fade_item } else { it.type_ };
+            let at = [center[0], center[1] - coin.coin_y_offset * s];
+            draw_item_coin(batch, assets, coin_type, coin.coin_anim_frame, at, s, 32.0, color, 0, f.g_fade, f.disco, coin.fade_scale)?;
+        } else {
+            draw_item_icon(batch, assets, f, d, center, s, WHITE, 1.0)?;
+        }
+        // 2689-2704: the stack text (num22 is -1 in these contexts). A coin also shows it while its overload is above 0.
+        if it.stack > 1 || coin.stack_text_draw_fade_overload > 0.0 {
             let ls = fonts.font(FontId::ItemStack).line_spacing as f32;
             let v4 = [10.0f32, 26.0 + ls];
             let pos = [d.position[0] + v4[0] * s, d.position[1] + v4[1] * s];
+            let (num23, alpha) = coin_stack_text_scale_alpha(s, coin);
             let stack = { it.stack };
-            stack_text(batch, fonts, &stack.to_string(), pos, color, [0.0, ls], [s, s], s, input)?;
+            stack_text_faded(batch, fonts, &stack.to_string(), pos, color, [0.0, ls], [num23, num23], num23, alpha, input)?;
         }
     } else if d.context == 6 {
         // 2753-2757: the trash icon of an empty slot, centred, colour (100, 100, 100, 100).
@@ -606,5 +664,126 @@ mod hover_tests {
     fn other_contexts_keep_the_prior_name() {
         assert_eq!(slot_hover_name(0, 0, 0, 0, inter(9)), inter(9));
         assert_eq!(slot_hover_name(2, 0, 0, 0, None), None);
+    }
+}
+
+#[cfg(test)]
+mod coin_draw_tests {
+    use super::*;
+    use trs_render::{Blend, SpriteSampler};
+
+    fn frame_of(t: i32, stack: i32, context: i32) -> SlotDraw {
+        // glowMask -1 is "no glow mask" (the hook of `check_hooks`); the record default is 0.
+        let item = ItemRecord { type_: t, stack, glow_mask: -1, ..ItemRecord::default() };
+        SlotDraw { item, color: [0, 0, 0, 0], context, slot: 3, position: [10.0, 20.0], light: [0, 0, 0, 0], scale: 1.0, count: -1, animated: false, pulse: 0 }
+    }
+
+    fn slot_frame() -> SlotFrame {
+        SlotFrame {
+            selected_item: 0,
+            hotbar: 0,
+            has_override: false,
+            inventory_back: [200, 200, 200, 200],
+            mouse_text_colour: 255,
+            ess_scale: 1.0,
+            g_fade: 255,
+            disco: [0, 0, 0],
+            new_and_shiny_override: false,
+            do_glowing_mouse_item_draw: false,
+            owned_notification_projectiles: false,
+            potion_delay: 0,
+            potion_delay_time: 1,
+            mana_potion_delay: 0,
+        }
+    }
+
+    /// A batch with one open begin, and the assets for the coin sheets (1 x 8 frames: 16 x 64 is an 8-pixel frame,
+    /// 64 x 512 is a 64-pixel frame that the size limit fits to 32). The sizes are test values, not the extracted ones.
+    fn setup(name: &str, w: u32, h: u32) -> (UiBatch, Assets) {
+        let mut assets = Assets::new();
+        assets.add(name, w, h);
+        let mut batch = UiBatch::new();
+        batch.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+        (batch, assets)
+    }
+
+    /// (src, dst, colour, origin, scale) of the texture call `i`.
+    fn texture_call(batch: &UiBatch, i: usize) -> (Option<[i32; 4]>, Dst, [u8; 4], [f32; 2], [f32; 2], f32) {
+        match &batch.calls()[i] {
+            trs_render::ui::UiCall::Texture { src, dst, color, origin, scale, .. } => (*src, *dst, *color, *origin, *scale, 0.0),
+            other => panic!("expected a texture call, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn coin_draw_takes_frame_from_the_sheet_and_centres_the_origin() {
+        // Coin 72 (Coin_1), frame 3 of a 16 x 64 sheet: the frame is 16 x 8 at y 24 (one column, eight rows).
+        let (mut batch, assets) = setup("Images/Coin_1", 16, 64);
+        let s = draw_item_coin(&mut batch, &assets, 72, 3, [50.0, 60.0], 0.75, 32.0, [255, 255, 255, 255], 0, 255, [0, 0, 0], 1.0).unwrap();
+        assert_eq!(s, 0.75); // 16 x 8 fits the limit: the fit is 1
+        let (src, dst, color, origin, scale, _) = texture_call(&batch, 0);
+        assert_eq!(src, Some([0, 24, 16, 8]));
+        assert_eq!(dst, Dst::Pos([50.0, 60.0]));
+        assert_eq!(origin, [8.0, 4.0]); // the frame's centre
+        assert_eq!(scale, [0.75, 0.75]);
+        assert_eq!(color, mul(multiply_rgba(arr(item_get_alpha(72, rgba([255, 255, 255, 255]), 0, 255, [0, 0, 0])), WHITE), 1.0));
+    }
+
+    #[test]
+    fn coin_draw_fits_a_large_frame_to_the_size_limit() {
+        // 64 x 512 sheet: the frame is 64 x 64, width <= height is false -> fit = limit / width = 0.5.
+        let (mut batch, assets) = setup("Images/Coin_0", 64, 512);
+        let s = draw_item_coin(&mut batch, &assets, 71, 0, [0.0, 0.0], 1.0, 32.0, [255, 255, 255, 255], 0, 255, [0, 0, 0], 1.0).unwrap();
+        assert_eq!(s, 0.5);
+        let (src, _, _, origin, scale, _) = texture_call(&batch, 0);
+        assert_eq!(src, Some([0, 0, 64, 64]));
+        assert_eq!(origin, [32.0, 32.0]);
+        assert_eq!(scale, [0.5, 0.5]);
+    }
+
+    #[test]
+    fn fade_out_draws_the_fading_coin_type_with_its_fade_scale() {
+        // An emptied slot: the coin type 73 keeps drawing (Coin_2), with itemFade * fadeScale = 0.6 in the colour.
+        let (mut batch, assets) = setup("Images/Coin_2", 16, 64);
+        draw_item_coin(&mut batch, &assets, 73, 1, [5.0, 5.0], 1.0, 32.0, [255, 255, 255, 255], 0, 255, [0, 0, 0], 0.6).unwrap();
+        let (src, _, color, _, _, _) = texture_call(&batch, 0);
+        assert_eq!(src, Some([0, 8, 16, 8]));
+        let full = mul(multiply_rgba(arr(item_get_alpha(73, rgba([255, 255, 255, 255]), 0, 255, [0, 0, 0])), WHITE), 1.0);
+        assert_eq!(color, mul(full, 0.6));
+    }
+
+    #[test]
+    fn coin_hook_is_lifted_for_inventory_contexts_only() {
+        let f = slot_frame();
+        for ctx in [0, 2] {
+            assert!(check_hooks(&f, &frame_of(71, 1, ctx)).is_ok(), "context {ctx} draws the coin");
+        }
+        // Chests (3, 4 until 8d5) and the hotbar keep the named hook.
+        for ctx in [3, 4, 13] {
+            assert_eq!(check_hooks(&f, &frame_of(72, 2, ctx)), Err(SlotDrawError::Coin), "context {ctx}");
+        }
+        // An air slot passes the hooks (the fade-out path), for any context.
+        assert!(check_hooks(&f, &frame_of(0, 0, 0)).is_ok());
+    }
+
+    #[test]
+    fn stack_text_scale_and_alpha_follow_the_coin_state() {
+        // num23 = inventoryScale * stackTextScale; num24 = the overload when above 0, else 1.
+        let c = CoinDrawState { stack_text_scale: 1.25, stack_text_draw_fade_overload: 0.7, ..CoinDrawState::default() };
+        assert_eq!(coin_stack_text_scale_alpha(0.5, &c), (0.625, 0.7));
+        // A coin at rest: overload -1 gives alpha 1; the scale is the inventory scale.
+        assert_eq!(coin_stack_text_scale_alpha(0.5, &CoinDrawState::default()), (0.5, 1.0));
+    }
+
+    #[test]
+    fn non_coin_slot_keeps_the_scale_and_alpha_it_had() {
+        // The default draw state leaves the stack text as it was for every scale (exact f32 products).
+        for s in [0.6f32, 0.75, 1.0, 1.3] {
+            assert_eq!(coin_stack_text_scale_alpha(s, &CoinDrawState::default()), (s, 1.0));
+        }
+        // A non-coin item is not a coin: the hooks do not change for it in any inventory context.
+        let f = slot_frame();
+        assert!(check_hooks(&f, &frame_of(75, 5, 0)).is_ok());
+        assert!(check_hooks(&f, &frame_of(75, 5, 2)).is_ok());
     }
 }

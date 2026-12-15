@@ -3643,7 +3643,7 @@ pub fn inventory_grid(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, i
             let slot = i + j * 10;
             let it = items[slot as usize];
             let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 0, slot, position: [x, y], light: [0, 0, 0, 0], scale, count: -1, animated: it.animated, pulse: 0, };
-            crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, input)?;
+            crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &crate::coin::CoinDrawState::default(), input)?;
         }
     }
     Ok(())
@@ -3657,7 +3657,7 @@ pub fn inventory_ammo(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, i
         let y = (85.0f32 + (n * 56) as f32 * scale + 20.0) as i32 as f32;
         let it = items[n as usize];
         let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 2, slot: 54 + n, position: [534.0, y], light: [0, 0, 0, 0], scale, count: -1, animated: it.animated, pulse: 0, };
-        crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, input)?;
+        crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &crate::coin::CoinDrawState::default(), input)?;
     }
     Ok(())
 }
@@ -3674,5 +3674,5 @@ pub fn inventory_trash(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, 
         x += 5;
     }
     let d = crate::slot::SlotDraw { item: item.item, color: item.color, context: 6, slot: 0, position: [x as f32, y as f32], light: [0, 0, 0, 0], scale, count: -1, animated: item.animated, pulse: 0, };
-    crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, input)
+    crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &crate::coin::CoinDrawState::default(), input)
 }
