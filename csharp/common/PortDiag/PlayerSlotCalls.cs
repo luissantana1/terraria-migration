@@ -38,6 +38,11 @@ internal static class SlotCall
 	// it (netMode 1, a SortError, a missing table or name, an overflow spawn, a SetDefaults failure); it runs vanilla
 	// `ItemSorting.SortInventory()` and nothing else (the glow is set by vanilla's own loop, sound 12 is the native command after it).
 	internal const int SortInventory = 11;
+	// kind 10 (entry 904, plan 70 8d5f-2/-3, decision 67): the host part of the native NPC shop right click. i2 the shop row, i3 the
+	// flags, i4 the sellback stack, i5 the new buy-once stack. Flags: 1 sellback (`shopSellbackHelper.Add` of the row's type and prefix),
+	// 2 buy-once stock (`stack = i5`, `SetDefaults(0)` at 0), 4 `newAndShiny = false`. Number 12; 8 stays reserved.
+	internal const int ShopBuyState = 12;
+	internal const int ShopSellback = 1, ShopBuyOnce = 2, ShopClearNew = 4;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -126,6 +131,31 @@ internal static unsafe partial class PlayerBridge
 				ItemSortBridge.InvHostRuns++;
 				ItemSorting.SortInventory();
 				return true;
+			case SlotCall.ShopBuyState:
+				// kind 10 (plan 70 8d5f-2/-3): the managed shop row of `Main.npcShop` (`HandleShopSlot`'s `inv[slot]`, the same array the
+				// managed body reads). Declines (nothing changes) unless this is the local player with the shop open and no chest.
+				{
+					int row = c.Ints[2], flags = c.Ints[3];
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || p.chest != -1 || Main.npcShop <= 0) return false;
+					Item[] shop = Main.instance.shop[Main.npcShop].item;
+					if (row < 0 || row >= shop.Length) return false;
+					Item item = shop[row];
+					if ((flags & SlotCall.ShopClearNew) != 0) item.newAndShiny = false;
+					if ((flags & SlotCall.ShopSellback) != 0)
+					{
+						Item probe = new Item();
+						probe.type = item.type;
+						probe.prefix = item.prefix;
+						probe.stack = c.Ints[4];
+						Main.shopSellbackHelper.Add(probe);
+					}
+					if ((flags & SlotCall.ShopBuyOnce) != 0)
+					{
+						item.stack = c.Ints[5];
+						if (item.stack <= 0) item.SetDefaults(0);
+					}
+					return true;
+				}
 			case SlotCall.TurnToAir:
 				// ItemSlot.OverrideLeftClick's `item.TurnToAir()` on the inventory object (the managed call, so SetDefaults(0) keeps its fields).
 				if (c.Ints[2] < 0 || c.Ints[2] >= p.inventory.Length) return false;

@@ -1510,6 +1510,11 @@ pub const SLOT_FX_SET_GLOW: i32 = 10;
 /// the native plan declines (overflow spawn, netMode 1, `SortError`, a missing table or name). No operands (the host runs the
 /// vanilla body on the local player). Number 8 stays reserved for `SLOT_FX_CHEST_SYNC`.
 pub const SLOT_FX_SORT_INVENTORY: i32 = 11;
+/// Plan 70 8d5f-2/-3 (decision 67): the native NPC shop buy's host part (kind 10, entry 904, `shop_buy.rs`): i2 the shop row,
+/// i3 the flags (`SHOP_FX_SELLBACK` 1: `Main.shopSellbackHelper.Add` of the row's type and prefix with stack i4; `SHOP_FX_BUYONCE` 2:
+/// `shop[npcShop].item[i2].stack = i5`, and `SetDefaults(0)` when i5 is 0; `SHOP_FX_CLEAR_NEW` 4: `newAndShiny = false`). Host-owned
+/// (the managed shop row); the sim's rows follow on the next tick's push. Number 12; 8 stays reserved, as for SLOT_FX_SET_GLOW.
+pub const SLOT_FX_SHOP_BUY_STATE: i32 = 12;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -2787,6 +2792,7 @@ mod u55_mount_frame;
 mod u55_mount_ability;
 pub mod u56_slot;
 pub mod shop_coins;
+pub mod shop_buy;
 pub mod pick_movement;
 pub(crate) mod minecart;
 pub(crate) mod minecart_table;

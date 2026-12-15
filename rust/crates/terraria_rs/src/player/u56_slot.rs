@@ -1342,20 +1342,19 @@ fn advance_inv_sort(state: &mut PlayerState, host: Option<&PlayerHostResult>, ct
 // (inventory 54..58 and the four banks), the bought item goes to the carried row (59), sound 18 (or 7), `shopSellbackHelper`
 // and the buy-once stock change.
 //
-// Status (8d5c-2): the command, the wire format and the validation are native and unit-tested; the PURCHASE is NOT native.
-// `Player.BuyItem`'s coin removal and change (TryPurchasing), the bulk loop, `Main.shopSellbackHelper` (host state) and the
-// buy-once stock change (the shop rows live in the host) are not built. So every verdict DECLINES: the entry writes nothing
-// and the managed body runs vanilla's `HandleShopSlot`. No CALL op is added (decision pending, see the plan).
-//
+// Status (8d5f-3): the right click's purchase is native (`shop_buy.rs`, entry 904 through `shop_buy::start`): the verdict decides,
+// the loop runs for `Buyable`. The left click, a prefixed row, a custom currency and the managed decline cases stay declined. The
+// word layout (`ints[2]`): bits 0..8 `stackSplit`, 8..16 `superFastStack`, 16 `cursorOverride == 2`, 17..25 `stackDelay`, 25 pending
+// inventory actions, 26 `ShiftInUse`; bits 27..31 reserved (must be 0). The host part is CALL op 12 (`SLOT_FX_SHOP_BUY_STATE`).
+
 // Shop rows: the open shop's rows (`chest_store::shop_row`), pushed with the snapshot each tick (sim/mod.rs push). The coins:
 // `Utils.CoinsCount` over inventory 54..58 and the four banks (piggy, safe, forge, void vault). The carried row: row 59.
 
 /// Shop slots (`shop[npcShop].item`, 40 rows).
 pub const SHOP_BUY_SLOTS: i32 = 40;
-/// `ints[2]` bits 17..32 are reserved (must be 0): `stackSplit` 0..8, `superFastStack` 8..16, `cursorOverride == 2` bit 16.
-const SHOP_BUY_RESERVED_MASK: i32 = !0x1_FFFF;
 
-/// Facts the buy reads, as the entry gathers them (pure input to [`shop_buy_verdict`]).
+/// Facts the buy reads, as the entry gathers them (pure input to [`shop_buy_verdict`]). Plan 70 8d5f-2 (the word layout of the
+/// section header): bits 17..25 `stackDelay`, bit 25 `LocalPlayerHasPendingInventoryActions`, bit 26 `ShiftInUse`.
 #[derive(Clone, Copy, Debug)]
 pub struct ShopBuyFacts {
     /// `Main.npcShop` and `Player.chest` (the shop is open only with no chest open).
@@ -1367,11 +1366,18 @@ pub struct ShopBuyFacts {
     pub custom_price: Option<i32>,
     /// The carried item (`Main.mouseItem`, row 59).
     pub carried: ItemRecord,
-    /// `Main.stackSplit`, `Main.superFastStack`, `Main.cursorOverride == 2`, the button (0 left, 1 right).
+    /// `Main.stackSplit`, `Main.superFastStack`, `Main.cursorOverride == 2`, `Main.stackDelay`, the button (0 left, 1 right).
     pub stack_split: i32,
     pub super_fast_stack: i32,
     pub cursor_override_two: bool,
+    pub stack_delay: i32,
     pub button: i32,
+    /// `Main.LocalPlayerHasPendingInventoryActions()`: `RightClick` returns at once.
+    pub pending: bool,
+    /// `ItemSlot.ShiftInUse` (the shift key; the forced shift is folded in, as for kind B).
+    pub shift_held: bool,
+    /// `Player.itemAnimation > 0`: `RightClick` returns after the `newAndShiny` clear.
+    pub item_animation: bool,
     /// `discountAvailable` (`Player.discountAvailable`).
     pub discount: bool,
     /// The coins the buy can spend: [`shop_buy_coins`].
@@ -1383,22 +1389,26 @@ pub struct ShopBuyFacts {
 pub enum ShopBuyVerdict {
     /// The arguments or the shop rows do not fit (a malformed record, or no row for the slot).
     Malformed,
-    /// No shop is open (`npcShop <= 0`) or a chest is open: `HandleShopSlot` is not reached.
+    /// No shop is open (`npcShop <= 0`) or a chest is open: `HandleShopSlot` is not reached (the managed body runs).
     NoShop,
-    /// Vanilla returns before any effect: `cursorOverride == 2`, `stackSplit > 1`, an empty shop slot, a carried item that
-    /// cannot take it (`CanStack`, or a full carried stack).
+    /// `LocalPlayerHasPendingInventoryActions()`: `RightClick` returns before anything (no clear, no effect).
+    Pending,
+    /// Vanilla does nothing after the `newAndShiny` clear: the item animation, `cursorOverride == 2`, `stackSplit > 1`, an empty
+    /// shop slot, a carried item that cannot take it (`CanStack`, or a full carried stack).
     NoEffect,
-    /// The left click without `PickItemMovementAction` result 3 (1544-1550): not a buy; the left path is not ported here.
-    LeftNotPick,
-    /// A custom currency item (`shopSpecialCurrency != -1`): `CustomCurrencyManager` (8g9b), not ported.
+    /// The left click: `PickItemMovementAction` result 3 and `OverrideLeftClick` are not ported. Declines.
+    LeftNotNative,
+    /// A custom currency item (`shopSpecialCurrency != -1`): `CustomCurrencyManager` (8g9b), not ported. Declines.
     CustomCurrency,
-    /// `Player.BuyItem` fails (fewer coins than the price): vanilla does nothing.
+    /// A prefixed shop item: `Item.Prefix` is not native. Declines.
+    Unsupported,
+    /// `Player.BuyItem` fails (fewer coins than the price): the loop buys nothing (the clear is still yielded).
     CannotAfford { price: i64, coins: i64 },
-    /// The buy goes ahead for `price` (the purchase itself is not native yet: the entry declines).
+    /// The buy goes ahead for `price` (native, `shop_buy.rs`).
     Buyable { price: i64 },
 }
 
-/// The coins a buy can spend: `Utils.CoinsCount` over inventory rows 54..58 (`Player.BuyItem`, 35748) plus the four banks.
+/// The coins a buy can spend: `Utils.CoinsCount` over the inventory without rows 54..58 (`Player.BuyItem`, 35748) plus the four banks.
 /// `inventory` is the 59 inventory rows; `banks` are the banks' rows (piggy, safe, forge, void vault), each whole.
 pub fn shop_buy_coins(inventory: &[ItemRecord], banks: &[Vec<ItemRecord>]) -> i64 {
     // Utils.CoinsCount(inventory, 58, 57, 56, 55, 54): rows 0..=53 (the coin slots are ignored), plus each bank in full.
@@ -1407,7 +1417,8 @@ pub fn shop_buy_coins(inventory: &[ItemRecord], banks: &[Vec<ItemRecord>]) -> i6
     inv + bank_sum
 }
 
-/// The verdict of a shop buy click, from the facts alone (vanilla's order: `HandleShopSlot` then `BuyItem`).
+/// The verdict of a shop buy click, from the facts alone (vanilla's order: `RightClick` (pending, the clear, the item
+/// animation), then `HandleShopSlot` (the left click declines), then `BuyItem`).
 pub fn shop_buy_verdict(f: &ShopBuyFacts) -> ShopBuyVerdict {
     use crate::item::stacking::can_stack;
     use crate::item::value::{shop_buy_price, store_value};
@@ -1421,18 +1432,16 @@ pub fn shop_buy_verdict(f: &ShopBuyFacts) -> ShopBuyVerdict {
         Some(r) => r,
         None => return ShopBuyVerdict::Malformed,
     };
-    if f.cursor_override_two || f.stack_split > 1 {
+    if f.pending {
+        return ShopBuyVerdict::Pending;
+    }
+    if f.button == 0 {
+        return ShopBuyVerdict::LeftNotNative;
+    }
+    if f.item_animation || f.cursor_override_two || f.stack_split > 1 {
         return ShopBuyVerdict::NoEffect;
     }
     let carried = f.carried;
-    if f.button == 0 {
-        // PickItemMovementAction (context 15) result 3: the carried row empty over a shop item, or the same type with room.
-        let result3 = (carried.type_ == 0 && row.type_ > 0)
-            || (carried.type_ == row.type_ && carried.type_ > 0 && carried.stack < carried.max_stack && row.stack > 0);
-        if !result3 {
-            return ShopBuyVerdict::LeftNotPick;
-        }
-    }
     if row.type_ <= 0 {
         return ShopBuyVerdict::NoEffect;
     }
@@ -1446,6 +1455,9 @@ pub fn shop_buy_verdict(f: &ShopBuyFacts) -> ShopBuyVerdict {
     }
     if row.shop_special_currency != -1 {
         return ShopBuyVerdict::CustomCurrency;
+    }
+    if row.prefix != 0 {
+        return ShopBuyVerdict::Unsupported;
     }
     // Price: `GetItemExpectedPrice` with no custom currency: `GetStoreValue` (the custom price when set, else the value; plan 70
     // 8d5d, decision 68). `priceAdjustment` is 1.0 (the happiness price is deferred, decision 66).
@@ -1474,38 +1486,13 @@ fn owner_bank_rows(owner: i32, bank: i32) -> Vec<ItemRecord> {
 }
 
 fn start_shop_buy(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
-    let mut a = ArgReader::args(state);
-    let slot = a.int()?;
-    let button = a.int()?;
-    let word = a.int()?;
-    if !(0..SHOP_BUY_SLOTS).contains(&slot) || (button != 0 && button != 1) || word < 0 || word & SHOP_BUY_RESERVED_MASK != 0 {
-        return Err(PLAYER_ERR_DECLINED);
-    }
-    let inventory = inventory_rows(ctx).map_err(|_| PLAYER_ERR_DECLINED)?;
-    let carried = ctx.item_record(PLAYER_ITEM_ROW_LOOSE_0).ok_or(PLAYER_ERR_DECLINED)?;
-    let owner = state.record.who_am_i;
-    let banks: Vec<Vec<ItemRecord>> = (0..4).map(|b| owner_bank_rows(owner, b)).collect();
-    let facts = ShopBuyFacts {
-        npc_shop: state.input.npc_shop,
-        chest: state.record.chest,
-        shop_row: crate::chest_store::shop_row(slot),
-        custom_price: crate::chest_store::shop_custom_price(slot),
-        carried,
-        stack_split: word & 0xFF,
-        super_fast_stack: (word >> 8) & 0xFF,
-        cursor_override_two: (word >> 16) & 1 != 0,
-        button,
-        discount: state.record.discount_available != 0,
-        coins: shop_buy_coins(&inventory, &banks),
-    };
-    // The purchase is not native yet (see the header): every verdict declines, and the managed body runs vanilla.
-    let _verdict = shop_buy_verdict(&facts);
-    Err(PLAYER_ERR_DECLINED)
+    super::shop_buy::start(state, ctx)
 }
 
 fn advance_shop_buy(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     match (state.phase, host) {
         (0, None) => start_shop_buy(state, ctx),
+        (p, _) if p == super::shop_buy::P_SHOP_AFTER => super::shop_buy::drive(state, ctx),
         _ => Err(PLAYER_ERR_BAD_STATE),
     }
 }
@@ -3990,7 +3977,11 @@ mod shop_buy_tests {
             stack_split: 0,
             super_fast_stack: 0,
             cursor_override_two: false,
+            stack_delay: 0,
             button: 1,
+            pending: false,
+            shift_held: false,
+            item_animation: false,
             discount: false,
             coins: 1_000_000,
         }
@@ -4052,21 +4043,43 @@ mod shop_buy_tests {
     }
 
     #[test]
-    fn the_left_click_buys_only_on_pickup_result_three() {
-        // Carried air over a shop item: result 3, the buy goes ahead.
+    fn the_left_click_declines_because_it_is_not_native() {
+        // PickItemMovementAction result 3 and OverrideLeftClick are not ported: every left click declines, whatever the carried item.
         let mut f = base();
         f.button = 0;
-        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Buyable { price: 100 });
-        // A different carried item: not result 3.
-        f.carried = item(7, 1, 0);
-        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::LeftNotPick);
-        // The same type with room (stack 1 of 99) is result 3; a full stack is not.
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::LeftNotNative);
         f.carried = item(5, 1, 0);
-        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Buyable { price: 100 });
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::LeftNotNative);
+    }
+
+    #[test]
+    fn a_full_carried_stack_takes_nothing_on_the_right() {
+        let mut f = base();
         f.carried = item(5, 99, 0);
-        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::LeftNotPick, "a full carried stack is not result 3 on the left");
-        f.button = 1;
         assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::NoEffect, "a full carried stack takes nothing on the right");
+    }
+
+    #[test]
+    fn pending_actions_and_the_item_animation_are_the_right_click_returns() {
+        // Pending: RightClick returns before the clear, so no effect at all.
+        let mut f = base();
+        f.pending = true;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Pending);
+        // The item animation: the clear happens, then RightClick returns: nothing is bought.
+        let mut f = base();
+        f.item_animation = true;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::NoEffect);
+    }
+
+    #[test]
+    fn a_prefixed_row_is_declined_and_the_shift_and_delay_facts_do_not_change_the_verdict() {
+        let mut f = base();
+        f.shop_row = Some(ItemRecord { prefix: 3, ..item(5, 1, 100) });
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Unsupported);
+        let mut f = base();
+        f.shift_held = true;
+        f.stack_delay = 9;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Buyable { price: 100 }, "shift and the delay only size the loop");
     }
 
     #[test]
@@ -4164,12 +4177,10 @@ mod shop_buy_tests {
     fn the_entry_declines_every_buy_and_writes_nothing() {
         let _guard = SHOP_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let shop = [item(5, 1, 100)];
-        // A valid right click with coins: a Buyable verdict, declined (the purchase is not native yet).
-        assert_eq!(drive([0, 1, 0], &shop, ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
         // Slot out of range, bad button, reserved bits, a negative word: malformed, declined.
         assert_eq!(drive([40, 1, 0], &shop, ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
         assert_eq!(drive([0, 2, 0], &shop, ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
-        assert_eq!(drive([0, 1, 1 << 17], &shop, ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
+        assert_eq!(drive([0, 1, 1 << 27], &shop, ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
         assert_eq!(drive([0, 1, -1], &shop, ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
         // No shop rows (the shop closed): declined.
         assert_eq!(drive([0, 1, 0], &[], ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
