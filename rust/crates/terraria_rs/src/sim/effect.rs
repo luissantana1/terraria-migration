@@ -32,9 +32,10 @@ pub struct Effect {
     pub floats: [f32; 16],
 }
 
-/// Version 51 (plan 70 8d3d, decision 56): the effect kinds the snapshot's client-effect section carries (the per-tick copy
-/// the client reads; the host still drains every effect through `trs_sim_drain_effects`). A kind is matched on its number
-/// only. Initially just the coin-state reset (`PLAYER_FX_COIN_STATE`, 24); later UI effects are added here.
+/// Version 51 (plan 70 8d3d, decision 56; decision 57): the effect kinds the snapshot's client-effect section carries (the
+/// per-tick copy the client reads). Such a row always goes to the section (`sim::defer_client_fx`); it goes to the host's
+/// effect queue (drained by `trs_sim_drain_effects`) only while the sim defers effects (SIM_EFFECTS=1). A kind is matched on
+/// its number only. Initially just the coin-state reset (`PLAYER_FX_COIN_STATE`, 24); later UI effects are added here.
 pub const CLIENT_EFFECT_KINDS: &[u16] = &[crate::player::PLAYER_FX_COIN_STATE];
 
 /// Version 51: the bytes of one [`Effect`] row on the wire (tick u32, source u8, entity i32, kind u16, ints 8 x i32, floats

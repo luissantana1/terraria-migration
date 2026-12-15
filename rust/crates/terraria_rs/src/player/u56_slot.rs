@@ -872,18 +872,16 @@ const P_HIDE_SOUND: u16 = 11;
 const H_BUFF_ROW: usize = L_SPLIT;
 const SLOT_FX_HIDE_BUFF_TYPE_LIGHT: i32 = 27;
 
-/// Plan 70 8d3d (decision 54): queue the coin-state effect of a `CoinSlot.ForceSlotState(slot, context, item)` reset beside
-/// its host CALL `SLOT_FX_COIN_STATE`, which is still yielded as before. `defer_if` queues it only while the sim defers its
-/// effects (SIM_EFFECTS=1) and only from the pump, the same path the presentation commands use. Nothing carries the effect
-/// to the client yet (see plan 70, "8d3d status").
+/// Plan 70 8d3d (decision 54, amended by decision 57): queue the coin-state effect of a `CoinSlot.ForceSlotState(slot,
+/// context, item)` reset beside its host CALL `SLOT_FX_COIN_STATE`, which is still yielded as before. The row always goes
+/// to the snapshot's client-effect section; it goes to the host's effect queue only while the sim defers its effects
+/// (SIM_EFFECTS=1). See `sim::defer_client_fx`.
 fn queue_coin_state_fx(who: i32, slot: i32, context: i32, item_type: i32, stack: i32) {
-    let _ = crate::sim::defer_if(
-        true,
+    let _ = crate::sim::defer_client_fx(
         crate::sim::effect::FX_PLAYER,
         who,
         PLAYER_FX_COIN_STATE,
         [slot, context, item_type, stack, 0, 0, 0, 0],
-        &[],
     );
 }
 

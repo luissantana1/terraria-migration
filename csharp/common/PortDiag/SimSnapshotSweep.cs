@@ -124,10 +124,14 @@ internal static unsafe class SimSnapshotSweep
 	// (floats bit for bit). Non-vacuity: the ticks with rows and the rows compared. SNAP_CFX_NEG=1 packs no section (the negative: every
 	// tick with rows must mismatch).
 	private static readonly SimHost.NativeEffect[] _cfxGot = new SimHost.NativeEffect[SimHost.ClientFxMax];
-	private static long _cfxTicks, _cfxRowsCompared;
+	// Version 51 (decision 57): the reference is the host's drained list, which only exists while the sim defers its effects (SIM_EFFECTS=1).
+	// With SIM_EFFECTS off the section still gets the coin-state rows but the host drains none, so the comparison is skipped there and
+	// counted as "client-effect skipped ticks" in the summary.
+	private static long _cfxTicks, _cfxRowsCompared, _cfxSkippedTicks;
 
 	private static unsafe void CheckClientFx()
 	{
+		if (!SimHost.EffectsDeferred) { _cfxSkippedTicks++; return; }
 		var want = SimEffects.TickClientFx;
 		int keep = Math.Min(want.Count, SimHost.ClientFxMax);
 		int wantDropped = want.Count - keep;
@@ -460,7 +464,7 @@ internal static unsafe class SimSnapshotSweep
 	{
 		if (!On) return;
 		SmartCursorOracle.Report();
-		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + "), container scalars " + _contScalarsChecked + ", pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), client-effect ticks " + _cfxTicks + " (rows " + _cfxRowsCompared + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
+		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + "), container scalars " + _contScalarsChecked + ", pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), client-effect ticks " + _cfxTicks + " (rows " + _cfxRowsCompared + ", skipped without SIM_EFFECTS " + _cfxSkippedTicks + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }
 

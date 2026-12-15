@@ -95,6 +95,14 @@ impl Sim {
     pub fn push_effect(&mut self, mut e: Effect) {
         e.tick = self.tick;
         // Version 51 (decision 56): the client copy of the kinds the client reads; the host queue below keeps every effect.
+        self.copy_client_fx(e);
+        self.effects.push(e);
+    }
+
+    /// Version 51 (decision 57): the client copy only, for a row of a kind in `CLIENT_EFFECT_KINDS` (other kinds are ignored).
+    /// At most `snapshot::CLIENT_FX_MAX` rows; the rest count as dropped.
+    fn copy_client_fx(&mut self, mut e: Effect) {
+        e.tick = self.tick;
         if effect::CLIENT_EFFECT_KINDS.contains(&{ e.kind }) {
             if self.client_fx.len() < snapshot::CLIENT_FX_MAX {
                 self.client_fx.push(e);
@@ -102,7 +110,20 @@ impl Sim {
                 self.client_fx_dropped = self.client_fx_dropped.saturating_add(1);
             }
         }
-        self.effects.push(e);
+    }
+
+    /// Version 51 (decision 57): a client-effect row from a pump call site. Always copied to the client section; queued
+    /// for the host (the effect queue, which the host drains) only while `deferring` (SIM_EFFECTS=1). Returns whether the
+    /// host queue got it. The caller yields its host command as before either way.
+    pub fn defer_client_fx(&mut self, deferring: bool, source: u8, entity: i32, kind: u16, ints: [i32; 8]) -> bool {
+        let e = Effect { tick: self.tick, source, entity, kind, ints, floats: [0.0; 16] };
+        if deferring {
+            self.push_effect(e);
+            true
+        } else {
+            self.copy_client_fx(e);
+            false
+        }
     }
 }
 
@@ -154,6 +175,13 @@ pub fn defer_npc_presentation(entity: i32, c: &crate::npc::NpcCommand, r: &crate
     f[10..14].copy_from_slice(&ai);
     f[14] = 1.0;
     defer_if(true, effect::FX_NPC, entity, c.kind, c.ints, &f)
+}
+
+/// Version 51 (decision 57): a client-effect row (`effect::CLIENT_EFFECT_KINDS`) from a pump call site, see
+/// [`Sim::defer_client_fx`]: the client section always gets it; the host queue gets it only while the sim defers effects.
+pub fn defer_client_fx(source: u8, entity: i32, kind: u16, ints: [i32; 8]) -> bool {
+    let d = deferring();
+    with_sim(|s| s.defer_client_fx(d, source, entity, kind, ints))
 }
 
 /// [`defer_presentation`] for a command the caller has checked is presentation only (a module's presentation CALL or
@@ -731,6 +759,61 @@ mod tests {
         s.begin_tick(2);
         s.record_input(PlayerInput { player: 5, ..PlayerInput::default() });
         assert_eq!(s.input.players.iter().map(|i| (i.player, i.tick)).collect::<Vec<_>>(), vec![(4, 2), (5, 2)]);
+    }
+
+    fn coin_row_args(k: i32) -> [i32; 8] {
+        [k, 1, 72, 2, 0, 0, 0, 0]
+    }
+
+    #[test]
+    fn a_client_kind_with_deferring_off_fills_the_section_and_not_the_host_queue() {
+        let mut s = Sim::new();
+        s.begin_tick(4);
+        let queued = s.defer_client_fx(false, effect::FX_PLAYER, 3, crate::player::PLAYER_FX_COIN_STATE, coin_row_args(1));
+        assert!(!queued, "deferring off: the host queue is not fed");
+        assert_eq!(s.client_fx.len(), 1);
+        assert_eq!(
+            (s.client_fx[0].kind, s.client_fx[0].source, s.client_fx[0].entity, { s.client_fx[0].tick }),
+            (crate::player::PLAYER_FX_COIN_STATE, effect::FX_PLAYER, 3, 4)
+        );
+        assert!(s.effects.is_empty(), "the host queue stays empty with SIM_EFFECTS off");
+    }
+
+    #[test]
+    fn a_client_kind_with_deferring_on_is_queued_once_for_each_side() {
+        let mut s = Sim::new();
+        s.begin_tick(5);
+        assert!(s.defer_client_fx(true, effect::FX_PLAYER, 3, crate::player::PLAYER_FX_COIN_STATE, coin_row_args(2)));
+        assert_eq!(s.client_fx.len(), 1, "the section gets the row once");
+        assert_eq!(s.effects.len(), 1, "the host queue gets the row once");
+        let mut out = [Effect::default(); 1];
+        assert_eq!(s.effects.drain_into(&mut out), 1);
+        assert_eq!(s.client_fx[0], out[0], "the same row on both sides");
+    }
+
+    #[test]
+    fn a_non_client_kind_never_reaches_the_section() {
+        let mut s = Sim::new();
+        s.begin_tick(6);
+        s.defer_client_fx(false, effect::FX_PLAYER, 3, 20, coin_row_args(3));
+        assert!(s.client_fx.is_empty() && s.effects.is_empty());
+        s.defer_client_fx(true, effect::FX_PLAYER, 3, 20, coin_row_args(3));
+        assert!(s.client_fx.is_empty(), "kind 20 is not a client kind");
+        assert_eq!(s.effects.len(), 1, "deferring still queues the host row");
+    }
+
+    #[test]
+    fn client_rows_beyond_the_cap_are_dropped_and_counted_with_deferring_off() {
+        let mut s = Sim::new();
+        s.begin_tick(7);
+        for k in 0..(snapshot::CLIENT_FX_MAX as i32 + 5) {
+            s.defer_client_fx(false, effect::FX_PLAYER, 3, crate::player::PLAYER_FX_COIN_STATE, coin_row_args(k));
+        }
+        assert_eq!(s.client_fx.len(), snapshot::CLIENT_FX_MAX);
+        assert_eq!(s.client_fx_dropped, 5);
+        assert!(s.effects.is_empty());
+        s.begin_tick(8);
+        assert!(s.client_fx.is_empty() && s.client_fx_dropped == 0, "the section clears each tick");
     }
 
     #[test]
