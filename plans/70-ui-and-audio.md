@@ -5916,3 +5916,62 @@ Stop here. The first stop is D1 to D4 and the go for 8d4a. 8d4a's brief: draw on
 
 ### Handoff (to 8d4c; NOT started)
 8d4c: the C# executor for op 11 (`SortInventory()` on the host, in `csharp/common/PortDiag/PlayerSlotCalls.cs` beside op 9 and 10), the battery over the 200 fixture inventories. The battery and the full gate wait for the user's go.
+
+## 8d4c status (2026-12-15): the host route (CALL 866 op 11, `SLOT_FX_SORT_INVENTORY`), its C# executor, and the inventory battery WRITTEN, NOT run; 8d4c DONE (compile only); the battery and the full gate wait for the user's go (decision 58)
+
+### What was added (exact)
+- `csharp/common/PortDiag/PlayerSlotCalls.cs`: `SlotCall.SortInventory = 11`. The executor (beside op 9 and 10) runs `ItemSorting.SortInventory()` once on the managed local player and returns false (nothing sorted) when the player is not the local one or `chest != -1` (the button is drawn only with `chest == -1`); a false return makes the entry fail, and the managed body then runs, so the inventory is sorted once either way. `PlayerBridge.RunInvSort(Player, Action managed)`: the wrapper. `INV_SORT_NEG=1` adds one to the first occupied inventory row after a native success (the negative switch).
+- `csharp/common/PortDiag/PlayerBridge.cs`: `PlayerEntry.InvSort = 903`; the player pump's sound case calls `ItemSortBridge.NoteSound` (a list the battery sets, null otherwise).
+- `csharp/common/PortDiag/ItemSortBridge.cs`: `InvHostRuns` (host sorts of op 11), `SoundLog`, `NoteSound`.
+- `csharp/server/PortDiag/InventorySortBattery.cs` (new), registered in `csharp/server/PortDiag/SlotClickBattery.cs` next to `ChestButtonBattery.Run(p)` under `INV_SORT_BATTERY=1` (default off).
+- No Rust change, no ABI bump, no input bit, no snapshot change, no new client value. The op number 11 is the next free one after 10 (8 stays reserved).
+
+### Double sort and the decline order (checked in code)
+- Native decline: the Rust plan yields CALL 866 op 11, then sound 12, then DONE (u56_slot.rs `start_inv_sort`). The host op only sorts; the sound is the native command after it. The glow is set by vanilla's own loop inside `SortInventory`.
+- The wrapper runs `managed` only when `RunEntry` returns false, so after a true (native, or the host op) the managed click body never runs: one sort per click.
+
+### Vanilla difference found (NOT changed in 8d4c; the user decides)
+- Main.cs 42772 gates the whole inventory-sort click on `!LocalPlayerHasPendingInventoryActions()`: with a pending action there is no sort and NO sound 12.
+- The 8d4b Rust branch (`start_inv_sort`, `locked = is_stacking_items || pending`) plays sound 12 when the pending flag is set. The live path is safe: `RunInvSort` returns before the entry when a pending action exists, and the wrapper passes flags 0. A direct entry call with the pending flag still plays the sound: a Rust fix (no sound when pending, so the locked branch must split pending from the stacking bits) is the next step, the user's call. Its unit test (`inv_sort_tests`) expects the sound and would change with it.
+
+### The battery (written, NOT run)
+- Switches: `INV_SORT_BATTERY=1` runs it (off by default); `INV_SORT_NEG=1` must make it report mismatches.
+- 200 fixtures (`Gen(i)`): ten kinds by `i % 10` (random mix; overflow with helmets in the main rows and coins in the coin slots; empty; ammo; favourites; item 905 present; `inventoryChestStack` bits; coins only; pending action; void-bag lock) and twenty variants by `i / 10` (density and seed). Deterministic LCG.
+- Arm A: vanilla click body (the pending gate, `ItemSorting.SortInventory()`, sound 12 logged by the battery where vanilla calls `PlaySound(12)`). Arm B: `PlayerBridge.RunInvSort` on the same state (rebuilt before the arm).
+- Compared after each arm: the inventory records (presence and each ItemRecord byte), `inventoryChestStack`, `disableVoidBag`, the 58 glow slots (`inventoryGlowTime`, `inventoryGlowHue`), the sounds (arm B from the pump through `SoundLog`), and the world items the sort spawns (slot, type, stack).
+- Routes: native (entry ran, no host CALL), declined (entry ran and the host CALL 11 ran: the native plan declined), managed-only (entry declined before any write), failed (native failure), pending gate (no click in either arm, counted on its own line).
+- Limits: the managed arm's sound 12 is the battery's transcription of Main.cs 42782, not a measurement; the Rust pending branch is not reached by the battery (the wrapper gates it, see above).
+- Prints: `[INV-SORT-BATTERY] MISMATCH <fixture>: <where>` lines, `[INV-SORT-BATTERY] pending gate (no click in either arm) P states`, and the total line `[INV-SORT-BATTERY] states N, native A, declined B, managed-only C, failed F, mismatches M, effect mismatches E, effects compared K`. Not printed when `PLAYER_LIVE` is off (`not run`) or when the cursor item is not air.
+- Run command (for the user's go; the census line of `reports/tmp-8d2-closeout/gates-co.sh` line 17, with the battery switch and a new log directory `$E` as that script sets it):
+  `INV_SORT_BATTERY=1 CHEST_CENSUS=1 PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1 ORACLE_SLOT=8 ORACLE_WAIT_CAP=1500 tools/run-oracle-server.sh The_Dope_Base $E/inv-sort 7000`
+  The negative run adds `INV_SORT_NEG=1` to the same line and expects MISMATCH lines and `mismatches` above 0. The oracle runs on copies, never the real saves or the sandbox originals (CLAUDE.md).
+
+### Gates (compile only, decisions 55 and 58; HEAD after this part)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.09s` (no Rust file changed in 8d4c; the build was cached).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710` (log `reports/rebuild-server.log`).
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715` (log `reports/rebuild.log`; the `SoundLog` warning was fixed with the CS0649 pragma used elsewhere in PortDiag).
+- `cargo test --release --lib -p terraria_rs`: `test result: ok. 1713 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.54s`.
+- Not run, by the rule: the battery, sweeps, censuses, oracle runs.
+
+### Commits
+- 8d4c code: the commit that adds the five C# files above (local, not pushed).
+- 8d4c docs: this section and the 8d4 close-out (local, not pushed).
+
+## 8d4 close-out (2026-12-15): parts 8d4a-8d4c DONE (compile only); the inventory sort is native on the sort click, with the host route; NOT closed as a gated step
+
+| part | scope | commit | status |
+|---|---|---|---|
+| 8d4a | the sort button's draw in layer 27 (534, 244; 30 x 30; Sort_0/Sort_1; hover flag client-kept, decision 59; `npcShop` an argument, decision 60) | 4103c74 | DONE, compile only |
+| 8d4b | kind 9 `INV_SORT` (`PLAYER_LOCAL_CMD_INV_SORT`), entry 903, native sort, glow CALL 866 op 10, sound 12 (decisions 58) | 49d8991 (code), 4c8a5f1 (status) | DONE, compile and unit tests (1713 passed) |
+| 8d4c | host route CALL 866 op 11 (`SLOT_FX_SORT_INVENTORY`, decision 61), C# executor and wrapper `RunInvSort`, inventory battery (200 fixtures) | the code commit and this docs commit (hashes in the 8d4c report) | DONE, compile only; battery written, NOT run |
+
+### What remains open (not done in 8d4)
+- No live sender for kind 9 (Q5): no client record builder and no driver. Nothing calls `inventory_sort_button` (layer 27) or `PlayerBridge.RunInvSort` in the running game yet.
+- The pending-action sound in the Rust locked branch (see 8d4c above): a vanilla difference on the direct entry path, not on the live path. The user decides the Rust fix.
+- `npcShop` is client-kept for the draw gate until 8d5 (decision 60).
+- The pending full gate set, including the `INV_SORT_BATTERY=1` run, needs the user's go (decision 58). The v51 gates are still pending (decision 55: no full gate since v51).
+- The battery's managed sound is logged, not measured (see above).
+
+### Decisions the user must make
+- The Rust pending branch: no sound 12 when a pending action is set (vanilla), or keep the 8d4b behaviour and document it.
+- Whether the battery run is the full gate for 8d4 (decision 58 says yes: it is a wire and op change).
