@@ -499,11 +499,46 @@ internal static class SnapPulseFixture
 	private static long _ticks;
 	private static readonly System.Collections.Generic.List<int> _picked = new System.Collections.Generic.List<int>();
 
+	private static System.Reflection.FieldInfo _tableField, _itemInSlotField, _timeField, _slotRefField;
+	private static System.Type _pulseType;
+
+	// Vanilla's pulse tick (ItemSlot.UpdateInterface, ItemSlot.cs 517-523: time + 1, a pulse dropped at EffectDuration or when its slot
+	// is air). The only caller is ItemSlot.UpdateInterface in Main.DoUpdate, inside `if (!dedServ)` (Main.cs 17142-17379), so the
+	// dedicated server never ticks the table. Fixture only (SNAP_PULSE_FIXTURE=1): the same loop, run here once per tick.
+	private static void TickPulses()
+	{
+		if (_tableField == null)
+		{
+			_pulseType = typeof(Terraria.UI.ItemSlot).GetNestedType("PulseEffect", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+			_tableField = typeof(Terraria.UI.ItemSlot).GetField("playerSlotPulseEffects", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+			_itemInSlotField = _pulseType.GetField("itemInSlot", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+			_timeField = _pulseType.GetField("time", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+			_slotRefField = _pulseType.GetField("slotRef", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+		}
+		System.Array table = (System.Array)_tableField.GetValue(null);
+		if (table == null) return;
+		for (int k = 0; k < table.Length; k++)
+		{
+			object e = table.GetValue(k);
+			if (_itemInSlotField.GetValue(e) == null) continue;
+			int t = (int)_timeField.GetValue(e) + 1;
+			_timeField.SetValue(e, t);
+			var slotRef = (Terraria.ID.PlayerItemSlotID.SlotReference)_slotRefField.GetValue(e);
+			if (t >= 40 || slotRef.Item.IsAir) table.SetValue(System.Activator.CreateInstance(_pulseType), k);
+			else table.SetValue(e, k);
+		}
+	}
+
 	internal static void Run()
 	{
 		if (!On) return;
 		long phase = _ticks++ % 80;
-		Terraria.Player p = Terraria.Main.player[Terraria.Main.myPlayer];
+		TickPulses();
+		// The item owner: the same helper as the snapshot's item table and container (SimHost.ItemOwnerSlot). Main.myPlayer is 255 on the
+		// dedicated server, where Main.player[255] is inactive, so the fixture used to return here on every tick (SNAP_PULSE_FIXTURE void).
+		int owner = SimHost.ItemOwnerSlot();
+		if (owner < 0) return;
+		Terraria.Player p = Terraria.Main.player[owner];
 		if (p == null || !p.active) return;
 		if (phase == 0)
 		{
