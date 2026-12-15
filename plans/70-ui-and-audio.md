@@ -6702,11 +6702,18 @@ Code: commit `71c99cc` (trs_ui `crafting.rs`, `slot.rs`; trs_client `craft_input
 
 ## Decisions of 2026-12-15 (user-level resolutions for 8d6a2 and 8d6b; decisions 81-85)
 
-- **81 (decision 77, resolved as built):** the NewCraftingUI grid is first-seen per session, as vanilla (`UpdateContents` 672-700), NOT book order. Book order would be a vanilla difference. The code keeps `CraftingUiState.seen`.
-- **82 (decision 79, confirmed):** the recipe selection click is client-side UI state (`CraftingUiState.selected`), not a command.
-- **83 (decision 80):** `RecipeEnv` in `item/recipe.rs` is made public (or a public constructor is added) so the client builds item records with `item::defaults`. No snapshot bump.
-- **84 (F13):** the window's element layout (panel, search bar, filters, scroll bar and wheel, the UIDynamicItemCollection cell positions) is ported next, as part 8d6a2. The positions come from the vanilla element arithmetic at a given UI scale and screen size, not from the caller.
-- **85 (F2 numbers):** the craft command kind is number 11 (the next free after 10). The reforge kind will be 12. Decision 78 (the source of the nearby chest rows for the CLIENT draw) stays OPEN: the sim derives the nearby chests natively from the chest store, and the client draw takes them as a caller input. The user's choice is needed before the end of 8d.
+- **81 (decision 77, resolved as built):** the NewCraftingUI grid is first-seen per session, as vanilla (`UpdateContents` 672-700), NOT book order. Book order would be a vanilla difference. The code keeps `CraftingUiState.seen`. **Pending user confirmation (decision 89).**
+- **82 (decision 79, confirmed):** the recipe selection click is client-side UI state (`CraftingUiState.selected`), not a command. **Pending user confirmation (decision 89).**
+- **83 (decision 80):** `RecipeEnv` in `item/recipe.rs` is made public (or a public constructor is added) so the client builds item records with `item::defaults`. No snapshot bump. **Pending user confirmation (decision 89).**
+- **84 (F13):** the window's element layout (panel, search bar, filters, scroll bar and wheel, the UIDynamicItemCollection cell positions) is ported next, as part 8d6a2. The positions come from the vanilla element arithmetic at a given UI scale and screen size, not from the caller. **Pending user confirmation (decision 89).**
+- **85 (F2 numbers):** the craft command kind is number 11 (the next free after 10). The reforge kind will be 12. Decision 78 (the source of the nearby chest rows for the CLIENT draw) stays OPEN: the sim derives the nearby chests natively from the chest store, and the client draw takes them as a caller input. The user's choice is needed before the end of 8d. **Pending user confirmation (decision 89).**
+
+## Decisions of 2026-12-15 (8d6c answers; decisions 86-89, recorded 2026-12-15, before the 8d6c2 code)
+
+- **86 (8d6c-reforge, user decision 2026-12-15): "C# does the roll".** The sim validates the reforge click and its price; the managed game rolls the prefix, until a shared generator exists.
+- **87 (user decision 2026-12-15): the reforge slot and the guide item stay managed (C#) for now.** No item is held only by the client (F7 owner part, F8).
+- **88 (8d6c craft host effects, user decision 2026-12-15: "Yes, add it"): ONE new CALL op for the craft's host effects, op 13 (`SLOT_FX_CRAFT_GRANTED`).** It covers the achievements (`NotifyItemCraft`, `NotifyItemPickup`), the craft text and glow (`CraftingEffects.OnCraftItemGranted`, `OnCraft`), and `HandleWeirdCrafts`, so ordinary crafts run natively. Alchemy-table savings and prefix rolls still decline. (Coordinator note: in pristine the glow is set by `OnCraft`, after the loop; `OnCraftItemGranted` is the craft text. Op 13 covers both; the layout is in the 8d6c2 status.)
+- **89 (coordinator, docs only):** decisions 81-85 were written by the coordinator as resolutions, not answered by the user directly. They are PENDING THE USER'S CONFIRMATION: 81 (first-seen grid order as vanilla), 82 (selection click is client UI state), 83 (`RecipeEnv` public), 84 (window layout ported), 85 (craft kind 11, reforge kind 12). Marked in their text; content unchanged.
 
 ## 8d6a2 status (2026-12-15): the window's element layout DONE (compile and unit tests only); no bump, no input bit, no CALL op, no ABI change
 
