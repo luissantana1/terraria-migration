@@ -429,7 +429,23 @@ pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFon
 /// `Main.inventoryBack` (the caller's colour), before the icon. `None` is `draw_inventory_slot`.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_inventory_slot_highlighted(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, highlight: Option<[u8; 4]>) -> Result<(), SlotDrawError> {
-    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 15 | 32 | 41 | 42 | 43), "slot draw: context {} is not an inventory context (0, 1, 2, 3, 4, 6, 15, 32, 41, 42 or 43)", d.context);
+    draw_slot_inner(batch, assets, fonts, f, d, coin, input, highlight, false)
+}
+
+/// `ItemSlot.Draw` for a slot of the pip list (context 22: the recipe icons and their ingredients, `CraftingUI.DrawRecipesList`
+/// 161-266). The background is `Images/Inventory_Back4` in `Main.inventoryBack` (the caller's colour; ItemSlot.cs 2244-2248). With
+/// `gold` (`DrawGoldBGForCraftingMaterial`, set for the focused recipe by the pip list, CraftingUI.cs 211) it is background 14 in
+/// White times the alpha lerp (2259-2264). The light colour is the icon's only (it is not multiplied into context 22's background).
+#[allow(clippy::too_many_arguments)]
+pub fn draw_pip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, gold: bool) -> Result<(), SlotDrawError> {
+    assert!(d.context == 22, "slot draw: context {} is not the pip list's (22)", d.context);
+    draw_slot_inner(batch, assets, fonts, f, d, coin, input, None, gold)
+}
+
+/// The body of `draw_inventory_slot_highlighted` and `draw_pip_slot` (`gold` only reaches context 22's background).
+#[allow(clippy::too_many_arguments)]
+fn draw_slot_inner(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, highlight: Option<[u8; 4]>, gold: bool) -> Result<(), SlotDrawError> {
+    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 15 | 22 | 32 | 41 | 42 | 43), "slot draw: context {} is not an inventory context (0, 1, 2, 3, 4, 6, 15, 22, 32, 41, 42 or 43)", d.context);
     let color = if d.light == TRANSPARENT { WHITE } else { d.light };
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
@@ -438,7 +454,7 @@ pub fn draw_inventory_slot_highlighted(batch: &mut UiBatch, assets: &Assets, fon
     // highlight of 2100, which is why the glow comes first here).
     let (value_name, color2) = match glow_background(d) {
         Some(g) => g,
-        None => inventory_background(f, d)?,
+        None => inventory_background(f, d, gold)?,
     };
     let value = assets.get(value_name);
     let s = d.scale;
@@ -535,7 +551,7 @@ fn glow_background(d: &SlotDraw) -> Option<(&'static str, [u8; 4])> {
 }
 
 /// The background of an inventory slot (ItemSlot.cs 2127-2226 for contexts 0, 2 and 6; see `draw_inventory_slot`).
-fn inventory_background(f: &SlotFrame, d: &SlotDraw) -> Result<(&'static str, [u8; 4]), SlotDrawError> {
+fn inventory_background(f: &SlotFrame, d: &SlotDraw, gold: bool) -> Result<(&'static str, [u8; 4]), SlotDrawError> {
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
     let back = f.inventory_back;
@@ -567,6 +583,16 @@ fn inventory_background(f: &SlotFrame, d: &SlotDraw) -> Result<(&'static str, [u
     }
     if d.context == 4 || d.context == 32 {
         return Ok(("Images/Inventory_Back2", back));
+    }
+    // 2244-2264 (the switch): the pip list's slots (22) are background 4 in the caller's colour; the focused recipe's gold background is
+    // background 14 in White times `num5` (A / 255, lerped from 0 to 0.7 below 0.7, else 1), `DrawGoldBGForCraftingMaterial` (8d6b-2).
+    if d.context == 22 {
+        if gold {
+            let a = back[3] as f32 / 255.0;
+            let num5 = if a < 0.7 { get_lerp_value(0.0, 0.7, a, true) } else { 1.0 };
+            return Ok(("Images/Inventory_Back14", mul([255, 255, 255, 255], num5)));
+        }
+        return Ok(("Images/Inventory_Back4", back));
     }
     // 2230 (the switch): the shop grid (15) is background 6 (8d5c-1). Its size is taken as 52 x 52 (the other backgrounds'), not checked.
     if d.context == 15 {
@@ -978,7 +1004,7 @@ mod glow_draw_tests {
         // With no glow the switch draws; the default glow is not drawn as a glow, so an ordinary slot keeps background 9 (slot < 10).
         let plain = slot_of(0, 1, 0, SlotGlow::default());
         assert!(glow_background(&plain).is_none());
-        let (name, _) = inventory_background(&slot_frame_for_glow(), &plain).unwrap();
+        let (name, _) = inventory_background(&slot_frame_for_glow(), &plain, false).unwrap();
         assert_eq!(name, "Images/Inventory_Back9");
     }
 
