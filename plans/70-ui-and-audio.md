@@ -6174,3 +6174,56 @@ Vanilla's shop draw (`Main.cs` 42674 and 42678) tests `npcShop > 0` and `!PipsUs
 ### Handoff
 - 8d5c-2: the buy command (kind 10, decision 66) and its sim validation, the left/right rules above, the carried-item checks. Needs decisions 1 and 4 for the bank totals and the rules.
 - The caller wiring (the layer 27 call with `items` from `item_inputs::shop_rows` and `bank_coins` from the decision 1 source) is not in this stop.
+
+## 8d5c-2 status (2026-12-15): the shop buy command kind 10 and entry 904, the VALIDATION SUBSET DONE (compile and unit tests only); the purchase itself is NOT native (every verdict declines); no snapshot bump, no input bit, no CALL op, no ABI change
+
+Code: commit `6b8fe02` (the code and the `shop_panel` gate fix). This section is the docs commit after it. Nothing was run beyond `cargo build --release --workspace`, `tools/build-server.sh` and the unit tests (decision 63).
+
+### Command layout (exact)
+- Local command record: `kind` 10 (`PLAYER_LOCAL_CMD_SHOP_BUY`), `reserved` 0, `ints[0]` the shop slot (0 to 39, the open shop's row), `ints[1]` the button (0 left, 1 right), `ints[2]` the client facts: bits 0..8 `Main.stackSplit`, bits 8..16 `Main.superFastStack`, bit 16 `Main.cursorOverride == 2`; bits 17..32 reserved and must be 0 (a negative word is malformed). No container, no input bit, no snapshot field.
+- Entry: 904 (`PLAYER_ENTRY_SHOP_BUY`, unit 56), args = the three ints as they are (`shop_buy_entry_args`), rows `PLAYER_ITEM_ROWS_ABI33` (0..=60; the carried row is 59, the coins are 54..58).
+- The shop rows: the sim reads them from the chest store's shop rows (`chest_store::shop_row`), which `trs_sim_snapshot_push_container` fills each tick from the same rows it packs into the snapshot (only with `chest == -1` and `npcShop > 0`). So the sim validates against the rows the client saw in the push.
+- Admission: `admits` and `player_admitted` accept 904. Entry 905 is still refused (the wiring test checks it).
+
+### What was done
+- `rust/crates/terraria_rs/src/player.rs`: `PLAYER_LOCAL_CMD_SHOP_BUY` 10, `PLAYER_ENTRY_SHOP_BUY` 904, the ABI33 branch in `player_item_rows`.
+- `rust/crates/terraria_rs/src/player/u56_slot.rs` (section "Plan 70 8d5c-2, kind J"): `ShopBuyFacts`, `ShopBuyVerdict`, `shop_buy_verdict` (vanilla's order: `HandleShopSlot` then `BuyItem`), `shop_buy_coins` (`Utils.CoinsCount` over inventory 54..58 and the four banks), `start_shop_buy` / `advance_shop_buy`. Tests in `shop_buy_tests` (12).
+- `rust/crates/terraria_rs/src/chest_store.rs`: the shop rows holder (`set_shop_rows`, `shop_row`, `shop_len`).
+- `rust/crates/terraria_rs/src/sim/mod.rs`: `trs_sim_snapshot_push_container` fills the holder (no FFI change).
+- `rust/crates/terraria_rs/src/item/value.rs`: `shop_buy_price` moved here from `trs_ui` (`trs_ui` now delegates; one copy of the formula).
+- `rust/crates/trs_ui/src/inworld.rs`: the `shop_panel` gate is vanilla's `npcShop > 0 && !PipsUseGrid` (Main.cs 42674, 42678), without the `chest == -1` test. The gate test now asserts a world chest and a bank open with a shop still draw the shop (`the_shop_gate_ignores_the_open_chest_as_vanilla_does`).
+- Two existing tests moved past 904 (`kind_9_and_entry_903_are_wired`, `the_record_becomes_the_three_entry_ints...`): they asserted 904 is not admitted.
+
+### What the entry does now
+- Every verdict DECLINES (`PLAYER_ERR_DECLINED`): the entry writes nothing and the managed body runs vanilla's `HandleShopSlot`, as before. So there is no live behaviour change; the verdict is computed and tested.
+- Verdicts (`shop_buy_verdict`): `Malformed`; `NoShop` (npcShop <= 0 or a chest open); `NoEffect` (cursorOverride 2, stackSplit > 1, empty row, `CanStack` false, full carried stack on the right); `LeftNotPick` (the left click without `PickItemMovementAction` result 3); `CustomCurrency`; `CannotAfford { price, coins }`; `Buyable { price }`.
+
+### What is missing (the purchase is not native)
+1. **`Player.BuyItem`'s coin removal and change** (`TryPurchasing`, Player.cs 35748 to about 35905 and the change-making after it): about 200 lines of vanilla, not ported. Without it no success path can write, so the "success with exact coin removal across inventory and bank" test is NOT written.
+2. **The bulk loop** (`superFastStack + 1` times, `GetBulkBuyAmount`, `CanBulkBuy`, ItemSlot.cs 3132-3142): not ported; `superFastStack` is packed but unused.
+3. **`Main.shopSellbackHelper`** (`Chest.AddItemToShop`'s sellback count, `item/chest.rs` 40-71): host state. The sim needs a channel to it, or a host effect after each buy.
+4. **The buy-once stock change** (`--inv[slot].stack` and `SetDefaults(0)` on empty, ItemSlot.cs 2058): the shop rows live in the host (the snapshot push each tick). A buy-once purchase changes a row, so it needs a host effect. STOP: no channel invented (the brief's rule).
+5. **The carried item write** (`Main.mouseItem.SetDefaults(type)`, `Prefix`, the stack++): not written.
+6. **Sounds** (18 when `value > 0`, else 7, on the first buy): not sent.
+7. **`shopCustomPrice` is missing from `ItemRecord`.** Vanilla `Item.GetStoreValue()` uses the nullable `shopCustomPrice` (Item.cs 291, 49906). `ItemRecord` has no such field (checked), so `shop_buy_verdict` uses `store_value(None, value)`. For an item with a custom shop price the `Buyable`/`CannotAfford` price is WRONG. Not visible yet (the entry declines), but the price is not trustworthy until the field is in the record or the host passes it. A layout change: decision needed (below).
+8. **Left-click non-result-3 and the right click's full path** of `ItemSlot.Handle` context 15 are not ported (declined).
+9. **No live sender** for kind 10 (no client record builder, no driver; the C# host does not send it), as for kind 9.
+
+### Gates (compile and unit tests; decision 63)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 37.75s` (EXIT 0; the first build of this step printed the same, `0 errors`).
+- `cd rust && cargo test --release --lib -p terraria_rs`: `test result: ok. 1733 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.58s`.
+- `cd rust && cargo test --release --lib -p terraria_rs shop_buy`: `test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 1721 filtered out; finished in 0.00s`.
+- `cd rust && cargo test --release --lib -p trs_ui`: `test result: ok. 80 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s` (includes the gate test).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh` NOT run: no C# file changed in 8d5c-2.
+- Not run, by the rule: sweeps, censuses, batteries, oracle runs.
+
+### Decisions the user must make (none taken here)
+1. **The purchase: build it now or later.** The subset above declines every purchase. The native purchase needs items 1-6: about 200 lines of `TryPurchasing` plus the bulk loop and the carried write; items 3 and 4 need a channel or host effect (decision needed). Default: decline (no change in behaviour).
+2. **`shopCustomPrice` (gap 7):** (a) add the nullable custom price to the item record (a snapshot ItemRecord layout change: needs the OK, and a bump), or (b) the host passes it with the shop rows per slot (a snapshot change too), or (c) defer until the shop buy is native and the verdict's price is used. Default: (c), with the verdict's price marked unreliable for custom-price items.
+3. **The shop-sellback helper and the buy-once stock (gaps 3-4):** a host effect or a new channel. Not invented here. Default: none; the managed body keeps doing it.
+4. **The gate change (`npcShop` only, no `chest == -1`):** applied as the brief asked, per Main.cs 42674 and 42678. A world chest or a bank open while a shop is open now draws the shop too, as vanilla's draw does. Confirm that this is wanted (the chest panel and the shop grid can both be drawn in the same place).
+5. **Attribution:** the commit ends with `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>` (the current attribution instruction); the brief said `Claude Haiku`. Confirm which line is wanted.
+
+### Handoff
+- 8d5c-2 native purchase (when the decisions 1-3 are answered): port `TryPurchasing` and the change into `u56_slot.rs` (the coin rows 54..58 and the banks via `chest_store::container_row`/`container_set`), the bulk loop, the carried write, sounds 18/7; the shop-sellback and buy-once rows need the channel of decision 3.
+- 8d5c-3 (not started): the shop's hover price text (Main.cs 20660-20745) and the happiness price (decision 66, deferred).
