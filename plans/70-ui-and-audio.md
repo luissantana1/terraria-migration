@@ -5743,7 +5743,7 @@ Code commit `7b9258c` (rust and csharp/common only). Start HEAD `5508e91` (8d3c)
 
 The brief said to write them only if they fit in about 100 lines. They need new states in `csharp/spike/headless/DrawRecordProbe.cs` plus a check script, which is more than that. Skipped. The draw-record gate waits for the later full check (decision 55).
 
-## 8d3 close-out (2026-12-15): parts 8d3a to 8d3d, compile-only; NOT a full close
+## 8d3 close-out (2026-12-15): CLOSED (compile-only, decision 55; the draw-record gate waits for a named full check)
 
 | part | commit | content |
 |---|---|---|
@@ -5766,3 +5766,50 @@ The brief said to write them only if they fit in about 100 lines. They need new 
 
 - **Transport (hard limit a):** option 1 (a snapshot effect section, `SNAP_VERSION` 50 to 51, a layout change) or option 2 (a netcode wire message). Which one, and is the bump OK?
 - Confirm that kind 24 (not 20) is the right kind for the host-ignored effect (it avoids the double run of CALL 866).
+
+### Update 2026-12-15: 8d3d transport built (decision 56, snapshot v51) and 8d3 CLOSED
+
+Commits (local, not pushed): decision 56 `d33b9fa` (docs); code `ce7f428`. Start HEAD `d33b9fa`. Scope as decision 56: the transport of decision 54 is a per-tick client-effect section; no other field, no other client value, no input bit, no vanilla difference.
+
+| part | commit | content |
+|---|---|---|
+| 8d3a | `946d82f` | CoinSlot animation state, client-kept (decision 53), `trs_ui/src/coin.rs` |
+| 8d3b | `8b1186b` | the coin draw in the inventory slot (`trs_ui/src/slot.rs`), `Coin` error removed for contexts 0-2 |
+| 8d3c | `5508e91` | the inventory coin row, the "Coins" and "Ammo" labels, hotbar coins (`trs_ui`) |
+| 8d3d | `7b9258c` | the coin-state effect message (decision 54), the sim side and the host ignore for kind 24 |
+| 8d3d transport | `d33b9fa`, `ce7f428` | decision 56 and snapshot v51: the client-effect section, the client read and the coin apply (below) |
+
+### Layout record: snapshot v51 (decision 56)
+
+- **Layout line (new fields before `version=`):** `clientFx=107/107 clientFxMax=32/32` (row size and capacity; the header is 4 bytes and the section is checked as `clientFxHeader` in the code, not printed). The line is now `... pulse=80/80 pulseHeader=1/1 clientFx=107/107 clientFxMax=32/32 version=51`.
+- **Section, after the v50 pulse section (the last section of the dump):** a u16 row count (LE), a u16 dropped count (LE), then `count` rows of 107 bytes each (`tick` u32, `source` u8, `entity` i32, `kind` u16, `ints` 8 x i32, `floats` 16 x f32; little-endian, no padding; `encode_effect` / `decode_effect`). At rest it is 4 bytes (`0 0 0 0`). Count above 32, a short section or bytes after the section are errors.
+- **Rows:** the sim's copy of the rows whose kind is in `CLIENT_EFFECT_KINDS` (`rust/crates/terraria_rs/src/sim/effect.rs`; initially only `PLAYER_FX_COIN_STATE` = 24), kind matched on its number only. `Sim::push_effect` copies them into a per-tick buffer (`Sim::client_fx`, cap 32, overflow counted in `Sim::client_fx_dropped`); `begin_tick` clears the buffer and the back snapshot's section. The host still drains every effect through `trs_sim_drain_effects`.
+- **Dropped:** a row beyond 32 is dropped and counted in the dropped field (saturating at 65535).
+- **Packing:** the C# host calls `trs_sim_snapshot_push_client_fx()` in `PublishSnapshot` after the pulse (no arguments: the sim packs its own buffer). `SNAP_CFX_NEG=1` skips the call; the section then stays empty and the sweep must mismatch on every tick with rows.
+- **FFI:** `trs_sim_snapshot_push_client_fx`, `trs_sim_snapshot_read_client_fx(output, capacity, out count, out dropped)`, `trs_sim_client_fx_layout(row, max, header)`.
+- **Client:** `trs_client::entities::client_effects_of(&Snapshot)` returns the rows; `trs_ui::coin::apply_client_effects(&mut CoinSlotState, &[Effect]) -> usize` applies them through `apply_coin_state_effect` in order.
+- **Sweep (written, NOT run):** `SimSnapshotSweep.CheckClientFx` compares the section each tick with the host's own list of drained kind-24 rows (`SimEffects.TickClientFx`, recorded in `Play`): count, dropped count, and every field of every row (floats bit for bit). Summary: `client-effect ticks N (rows M)`.
+- **Decode order:** the dump decoder reads the pulse section by its own length now (a flag 0 is one byte, a flag 1 is 81 bytes), then the client-effect section; nothing may follow it.
+
+### Gates (compile and unit tests only, decision 55)
+
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s)` (0 errors).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`.
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`.
+- `cargo test --release -p terraria_rs --lib`: `1702 passed; 0 failed` (includes `v51_tests` x6 and `an_effect_row_round_trips_in_107_bytes`).
+- `cargo test --release -p trs_client --lib`: `73 passed; 0 failed`.
+- `cargo test --release -p trs_ui --lib`: `44 passed; 0 failed`.
+- The integration tests of `trs_ui` (per-call vanilla comparisons, for example `hotbar_layer`, `inventory_layer`) were not run in full: they run long probes, which decision 55 keeps for the later full check (a run was started and stopped).
+
+### What remains open (not done in 8d3)
+
+1. **The per-frame driver:** no layer-27 driver calls `update_slot_anims` (vanilla runs it once per frame from `Main.Draw`, Main.cs 45869), and no client UI state holds a `CoinSlotState` yet; `apply_client_effects` has no live caller.
+2. **Gap in the sim gate:** `defer_if` queues the coin-state effect only with `SIM_EFFECTS=1`. Without that flag the section is always empty, so a live client does not see the reset. The flag is the same one the host uses to defer effects; a decision is needed if the client must get resets without it.
+3. **Carried-item coin context 21** still returns the Coin hook.
+4. **Blocked-slot pulse input and the glow** are not wired in the grid or the coin row (the glow is the `MouseGlow` hook, 8e1).
+5. **Stack text `0` on a fading emptied slot** follows vanilla by reading and is unverified.
+6. **Draw-record gate and 600-tick trace** are NOT run and the probes are NOT written (decision 55).
+7. **Coin Savings and `DrawMoney`** belong to 8d5 and 8d6 (bank coins need a snapshot decision there).
+8. **SNAP_CFX_NEG** is written, not run. The full gate set is needed at the next major change or at the step 8 close (this change is a snapshot bump).
+9. **Stale-field note:** `PulseSkip` (SNAP_PULSE_NEG) leaves the back slot's pulse as it was; the client section is reset at each tick start, so SNAP_CFX_NEG is clean.
+
