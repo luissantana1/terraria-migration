@@ -891,6 +891,21 @@ fn queue_coin_state_fx(who: i32, slot: i32, context: i32, item_type: i32, stack:
     );
 }
 
+/// Plan 70 8d5e (decision 69): queue the glow of one `ItemSlot.SetGlow(slot, value, chest)` beside its host CALL
+/// `SLOT_FX_SET_GLOW` (op 10), which is still yielded as before. Ints `[slot, chest flag]`, floats[0] the value. The row always
+/// goes to the snapshot's client-effect section; the host queue gets it only while the sim defers its effects (SIM_EFFECTS=1).
+fn queue_set_glow_fx(who: i32, slot: i32, chest: bool, value: f32) {
+    let mut floats = [0.0f32; 16];
+    floats[0] = value;
+    let _ = crate::sim::defer_client_row(
+        crate::sim::effect::FX_PLAYER,
+        who,
+        PLAYER_FX_SET_GLOW,
+        [slot, chest as i32, 0, 0, 0, 0, 0, 0],
+        floats,
+    );
+}
+
 /// The entry arguments (`PLAYER_ENTRY_SLOT_HIDE`) of a kind F record: the three ints as they are.
 pub fn hide_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
     let ints = cmd.ints;
@@ -1147,6 +1162,7 @@ fn native_sort_step(state: &mut PlayerState, plan: (Vec<ItemRecord>, SortOutput)
     let i = state.scratch[3] as usize;
     if let Some(g) = out.effects.glow.get(i) {
         state.scratch[3] += 1;
+        queue_set_glow_fx(state.record.who_am_i as i32, g.slot as i32, g.chest, g.value);
         let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_SET_GLOW).int(g.slot as i32).bool(g.chest).float(g.value).build()?;
         return yield_at(state, P_CHEST_GLOW, c);
     }
@@ -1288,6 +1304,7 @@ fn inv_sort_step(state: &mut PlayerState, ctx: &PlayerContext, plan: (Vec<ItemRe
     let i = state.scratch[3] as usize;
     if let Some(g) = out.effects.glow.get(i) {
         state.scratch[3] += 1;
+        queue_set_glow_fx(state.record.who_am_i as i32, g.slot as i32, g.chest, g.value);
         let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_SET_GLOW).int(g.slot as i32).bool(g.chest).float(g.value).build()?;
         return yield_at(state, P_INV_GLOW, c);
     }
@@ -3612,6 +3629,8 @@ mod chest_sort_glow_tests {
         assert_ne!(out.rows, input, "the sort changes the rows, so the write is observable");
         assert!(!out.effects.glow.is_empty());
 
+        let _sim = crate::sim::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::sim::with_sim(|s| s.begin_tick(3));
         let (status, steps) = drive_sort(owner);
         assert_eq!(status, 0);
         assert_eq!(steps.len(), out.effects.glow.len(), "one CALL per glow, nothing else");
@@ -3624,9 +3643,26 @@ mod chest_sort_glow_tests {
             assert_eq!(step.value.to_bits(), g.value.to_bits(), "the glow value, bit for bit");
             assert_eq!(step.store, input, "no row is written while glows are still to play");
         }
+        // Plan 70 8d5e (decision 69): each CALL has its glow effect in the client section, in the same order, with the same operands.
+        assert_glow_rows_match(owner, &out.effects.glow);
         let after = container_rows(key).unwrap();
         assert_eq!(after, out.rows, "the sorted rows are written after the last glow");
         test_set_names(None);
+    }
+
+    /// The client-effect section of the global sim, read after a sort on `owner`: one glow row per glow, in order, with the
+    /// slot and chest flag in ints[0..2] and the value in floats[0] (bit for bit). The caller holds `SIM_TEST_LOCK`.
+    pub(super) fn assert_glow_rows_match(owner: i32, glows: &[crate::item_sorting_layers::GlowEffect]) {
+        let rows: Vec<crate::sim::effect::Effect> = crate::sim::with_sim(|s| s.client_fx.iter().copied().filter(|e| { e.kind } == PLAYER_FX_SET_GLOW).collect());
+        assert_eq!(rows.len(), glows.len(), "one client glow row per glow");
+        for (row, g) in rows.iter().zip(glows.iter()) {
+            assert_eq!(row.source, crate::sim::effect::FX_PLAYER);
+            let (entity, ints, floats) = ({ row.entity }, { row.ints }, { row.floats });
+            assert_eq!(entity, owner, "the owner is the entity");
+            assert_eq!((ints[0], ints[1]), (g.slot as i32, g.chest as i32), "ints: slot, chest flag");
+            assert_eq!(floats[0].to_bits(), g.value.to_bits(), "floats[0] is the glow value, bit for bit");
+            assert!(ints[2..].iter().all(|v| *v == 0) && floats[1..].iter().all(|v| *v == 0.0), "the other operands are 0");
+        }
     }
 }
 
@@ -3746,6 +3782,24 @@ mod inv_sort_tests {
 
     fn fixture_full_ammo() -> Vec<ItemRecord> {
         fixture(&[(10, row(40, 20)), (11, row(5, 1)), (54, row(40, 30)), (55, row(14, 40)), (56, row(40, 10)), (57, row(14, 5))])
+    }
+
+    /// Plan 70 8d5e (decision 69): the inventory sort's glows are client glow rows too, beside their CALLs (the `inv_sort_step` site).
+    #[test]
+    fn inventory_sort_glows_are_also_client_glow_rows() {
+        let _g = TEST_NAMES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        ready();
+        let _sim = crate::sim::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let rows = fixture_full_ammo();
+        let rec = record();
+        let owner = rec.who_am_i;
+        let want = expected(&rows, false);
+        assert!(!want.effects.glow.is_empty(), "the fixture glows");
+        crate::sim::with_sim(|s| s.begin_tick(5));
+        let mut items = table_with(&rows);
+        let (status, _seen) = drive(&mut items, 0, rec, 0);
+        assert_eq!(status, 0);
+        super::chest_sort_glow_tests::assert_glow_rows_match(owner, &want.effects.glow);
     }
 
     #[test]

@@ -1478,6 +1478,11 @@ pub const SLOT_FX_COIN_STATE: i32 = 1;
 /// item type, stack]`, the arguments of `CoinSlot.ForceSlotState`. 24 is past every command kind (`NPC_CMD_WALK_FALLBACK`
 /// is 23), so no other effect of the player source has it.
 pub const PLAYER_FX_COIN_STATE: u16 = 24;
+/// Plan 70 8d5e (decision 69, glow effect kind): `ItemSlot.SetGlow(slot, value, chest)`, queued as an effect beside the host CALL
+/// `SLOT_FX_SET_GLOW` (op 10), which stays (the host runs the glow from it). Operands: `ints[0]` slot, `ints[1]` chest flag (0 or 1),
+/// `floats[0]` the glow value (vanilla's hue, `num4`); the other ints and floats are 0. `PlayerBridge.PlayEffect` ignores it. 25 is
+/// the next kind after `PLAYER_FX_COIN_STATE` (no command kind of any module is 24 or above).
+pub const PLAYER_FX_SET_GLOW: u16 = 25;
 /// `ItemSlot.NotifyItemPickup`-side call: `AchievementsHelper.NotifyItemPickup(player, item)`: i2 type, i3 stack.
 pub const SLOT_FX_NOTIFY: i32 = 2;
 /// `SoundEngine.PlaySound(SoundID.TrashItem)` (plan 70 8d2b, kind D): no operands.

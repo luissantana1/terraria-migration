@@ -7,6 +7,7 @@ pub mod coin;
 pub mod draw;
 pub mod equip;
 pub mod fonts;
+pub mod glow;
 pub mod ingame;
 pub mod inworld;
 pub mod input;

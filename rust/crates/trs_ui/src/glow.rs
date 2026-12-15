@@ -1,0 +1,261 @@
+//! Item slot glow state (plan 70, 8d5e; decision 69: client-kept, carried by the v51 client-effect section as kind 25).
+//!
+//! Port of the glow arrays of pristine `Terraria/UI/ItemSlot.cs`: `inventoryGlowTime` / `inventoryGlowHue` (58 slots, contexts 0
+//! and 2), `inventoryGlowTimeChest` / `inventoryGlowHueChest` (sized by `PrepareForChest`, `ItemSlot.cs` 439-449), `SetGlow` (the
+//! chest flag selects the chest arrays; a chest call with a negative hue clears the slot, 466-486) and the per-frame step of
+//! `UpdateInterface` (494-516: a glow counts down from 300, its hue is cleared at 0; the chest hue is also cleared while
+//! `forceClearGlowsOnChest` is set, and that flag is reset after the chest loop).
+//!
+//! The sim sends one row per `SetGlow` call (`PLAYER_FX_SET_GLOW`, `player.rs`): ints `[slot, chest flag]`, floats[0] the value.
+//! The draw does not read this state yet: `slot.rs` takes the glow as zero (the named gap of the inventory draw, 2287-2296), so
+//! the accessors [`GlowState::glow_for`] are for the panels that will pass it.
+
+use terraria_rs::player::PLAYER_FX_SET_GLOW;
+use terraria_rs::sim::effect::{Effect, FX_PLAYER};
+
+/// `ItemSlot.SetGlow` sets a glow to 300 ticks (`ItemSlot.cs` 477, 483).
+pub const GLOW_TIME: i32 = 300;
+/// The inventory glow arrays (`ItemSlot.Initialize`, `new int[58]`, `ItemSlot.cs` 331-333).
+pub const INVENTORY_GLOW_LEN: usize = 58;
+
+/// The client-kept glow state (decision 69). Chest arrays start empty, as vanilla's do, until [`GlowState::prepare_chest`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct GlowState {
+    inventory_time: Vec<i32>,
+    inventory_hue: Vec<f32>,
+    chest_time: Vec<i32>,
+    chest_hue: Vec<f32>,
+    /// `ItemSlot.forceClearGlowsOnChest` (set by `Player.cs` 29020): clears the chest hues in the next step. No effect carries it yet.
+    force_clear_chest: bool,
+}
+
+impl Default for GlowState {
+    fn default() -> Self {
+        GlowState {
+            inventory_time: vec![0; INVENTORY_GLOW_LEN],
+            inventory_hue: vec![0.0; INVENTORY_GLOW_LEN],
+            chest_time: Vec::new(),
+            chest_hue: Vec::new(),
+            force_clear_chest: false,
+        }
+    }
+}
+
+/// A decoded glow row: `ItemSlot.SetGlow(slot, hue, chest)`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SetGlow {
+    pub slot: i32,
+    pub chest: bool,
+    pub hue: f32,
+}
+
+/// Decodes a glow row; `None` for any other effect, or a chest flag that is neither 0 nor 1.
+pub fn decode_set_glow_effect(e: &Effect) -> Option<SetGlow> {
+    let (source, kind) = ({ e.source }, { e.kind });
+    if source != FX_PLAYER || kind != PLAYER_FX_SET_GLOW {
+        return None;
+    }
+    let (ints, floats) = ({ e.ints }, { e.floats });
+    let chest = match ints[1] {
+        0 => false,
+        1 => true,
+        _ => return None,
+    };
+    Some(SetGlow { slot: ints[0], chest, hue: floats[0] })
+}
+
+impl GlowState {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// `ItemSlot.PrepareForChest`: the chest arrays grow to `max_items` (they are never shrunk).
+    pub fn prepare_chest(&mut self, max_items: usize) {
+        if self.chest_time.len() < max_items {
+            self.chest_time.resize(max_items, 0);
+            self.chest_hue.resize(max_items, 0.0);
+        }
+    }
+
+    /// `ItemSlot.SetGlow(index, hue, chest)`. A chest call with a negative hue clears the slot (time 0, hue 0); any other chest
+    /// call starts the glow at 300. A non-chest call always starts it at 300 with that hue, as vanilla does. Returns false, and
+    /// changes nothing, for a slot outside its array (vanilla would throw there; the chest array is sized by `prepare_chest`).
+    pub fn set_glow(&mut self, slot: usize, hue: f32, chest: bool) -> bool {
+        if chest {
+            let (Some(t), Some(h)) = (self.chest_time.get_mut(slot), self.chest_hue.get_mut(slot)) else {
+                return false;
+            };
+            if hue < 0.0 {
+                *t = 0;
+                *h = 0.0;
+            } else {
+                *t = GLOW_TIME;
+                *h = hue;
+            }
+            return true;
+        }
+        let (Some(t), Some(h)) = (self.inventory_time.get_mut(slot), self.inventory_hue.get_mut(slot)) else {
+            return false;
+        };
+        *t = GLOW_TIME;
+        *h = hue;
+        true
+    }
+
+    /// `ItemSlot.forceClearGlowsOnChest = true`: the next [`GlowState::update`] clears the chest hues.
+    pub fn force_clear_chest_glows(&mut self) {
+        self.force_clear_chest = true;
+    }
+
+    /// The glow of a slot as `(time, hue)`, as the draw reads `inventoryGlowTime[slot]` and `inventoryGlowHue[slot]` (or the chest
+    /// arrays). A slot outside its array reads as no glow: `(0, 0.0)`.
+    pub fn glow_for(&self, slot: usize, chest: bool) -> (i32, f32) {
+        let (times, hues) = if chest { (&self.chest_time, &self.chest_hue) } else { (&self.inventory_time, &self.inventory_hue) };
+        match (times.get(slot), hues.get(slot)) {
+            (Some(t), Some(h)) => (*t, *h),
+            _ => (0, 0.0),
+        }
+    }
+
+    /// One frame of `ItemSlot.UpdateInterface`'s glow loops (494-516): a glow above 0 counts down by 1; when it reaches 0 its hue
+    /// is cleared. The chest loop also clears a hue while `forceClearGlowsOnChest` is set, and the flag is reset after that loop.
+    pub fn update(&mut self) {
+        for (t, h) in self.inventory_time.iter_mut().zip(self.inventory_hue.iter_mut()) {
+            if *t > 0 {
+                *t -= 1;
+                if *t == 0 {
+                    *h = 0.0;
+                }
+            }
+        }
+        for (t, h) in self.chest_time.iter_mut().zip(self.chest_hue.iter_mut()) {
+            if *t > 0 {
+                *t -= 1;
+                if *t == 0 || self.force_clear_chest {
+                    *h = 0.0;
+                }
+            }
+        }
+        self.force_clear_chest = false;
+    }
+}
+
+/// Applies a glow row to the glow state (`PLAYER_FX_SET_GLOW`). Returns whether it applied: a decodable row whose slot is inside its
+/// array. Any other effect leaves the state unchanged.
+pub fn apply_set_glow_effect(state: &mut GlowState, e: &Effect) -> bool {
+    let Some(g) = decode_set_glow_effect(e) else {
+        return false;
+    };
+    if g.slot < 0 {
+        return false;
+    }
+    state.set_glow(g.slot as usize, g.hue, g.chest)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use terraria_rs::player::PLAYER_FX_COIN_STATE;
+
+    fn glow_row(slot: i32, chest: i32, hue: f32) -> Effect {
+        let mut floats = [0.0f32; 16];
+        floats[0] = hue;
+        Effect { source: FX_PLAYER, entity: 3, kind: PLAYER_FX_SET_GLOW, ints: [slot, chest, 0, 0, 0, 0, 0, 0], floats, ..Effect::default() }
+    }
+
+    #[test]
+    fn decode_reads_slot_chest_and_value_and_skips_other_rows() {
+        assert_eq!(decode_set_glow_effect(&glow_row(12, 1, 0.5)), Some(SetGlow { slot: 12, chest: true, hue: 0.5 }));
+        assert_eq!(decode_set_glow_effect(&glow_row(0, 0, -1.0)), Some(SetGlow { slot: 0, chest: false, hue: -1.0 }));
+        assert!(decode_set_glow_effect(&glow_row(0, 2, 0.5)).is_none(), "a chest flag other than 0 or 1 is malformed");
+        let mut other_source = glow_row(0, 0, 0.5);
+        other_source.source = 1;
+        assert!(decode_set_glow_effect(&other_source).is_none());
+        let coin = Effect { source: FX_PLAYER, kind: PLAYER_FX_COIN_STATE, ..Effect::default() };
+        assert!(decode_set_glow_effect(&coin).is_none());
+    }
+
+    #[test]
+    fn set_glow_follows_vanilla_for_inventory_and_chest() {
+        let mut g = GlowState::new();
+        assert!(g.set_glow(4, 0.25, false));
+        assert_eq!(g.glow_for(4, false), (GLOW_TIME, 0.25));
+        // A non-chest call with a negative hue still starts the glow (vanilla sets 300 and the hue).
+        assert!(g.set_glow(5, -1.0, false));
+        assert_eq!(g.glow_for(5, false), (GLOW_TIME, -1.0));
+        g.prepare_chest(40);
+        assert!(g.set_glow(7, 0.5, true));
+        assert_eq!(g.glow_for(7, true), (GLOW_TIME, 0.5));
+        // A chest call with a negative hue clears the slot.
+        assert!(g.set_glow(7, -1.0, true));
+        assert_eq!(g.glow_for(7, true), (0, 0.0));
+    }
+
+    #[test]
+    fn the_chest_flag_selects_the_chest_array() {
+        let mut g = GlowState::new();
+        g.prepare_chest(40);
+        assert!(apply_set_glow_effect(&mut g, &glow_row(5, 1, 0.75)));
+        assert_eq!(g.glow_for(5, true), (GLOW_TIME, 0.75));
+        assert_eq!(g.glow_for(5, false), (0, 0.0), "the inventory array of slot 5 is untouched");
+        assert!(apply_set_glow_effect(&mut g, &glow_row(5, 0, 0.1)));
+        assert_eq!(g.glow_for(5, false), (GLOW_TIME, 0.1));
+        assert_eq!(g.glow_for(5, true), (GLOW_TIME, 0.75), "the chest glow of slot 5 is still set");
+    }
+
+    #[test]
+    fn slots_outside_their_array_are_not_applied() {
+        let mut g = GlowState::new();
+        let before = g.clone();
+        assert!(!apply_set_glow_effect(&mut g, &glow_row(0, 1, 0.5)), "no chest array before prepare_chest");
+        assert!(!apply_set_glow_effect(&mut g, &glow_row(58, 0, 0.5)), "inventory has 58 slots (0-57)");
+        assert!(!apply_set_glow_effect(&mut g, &glow_row(-1, 0, 0.5)));
+        assert_eq!(g, before);
+        g.prepare_chest(40);
+        assert!(!apply_set_glow_effect(&mut g, &glow_row(40, 1, 0.5)));
+        assert!(apply_set_glow_effect(&mut g, &glow_row(39, 1, 0.5)));
+        assert_eq!(g.glow_for(99, true), (0, 0.0), "out of range reads as no glow");
+    }
+
+    #[test]
+    fn the_per_frame_step_counts_down_and_expires_with_its_hue() {
+        let mut g = GlowState::new();
+        g.set_glow(2, 0.5, false);
+        for _ in 0..(GLOW_TIME - 1) {
+            g.update();
+        }
+        assert_eq!(g.glow_for(2, false), (1, 0.5), "one tick before the end: the hue is still set");
+        g.update();
+        assert_eq!(g.glow_for(2, false), (0, 0.0), "at 0 the hue is cleared");
+        g.update();
+        assert_eq!(g.glow_for(2, false), (0, 0.0), "a glow at 0 stays at 0");
+    }
+
+    #[test]
+    fn the_chest_step_clears_the_hue_on_force_and_resets_the_flag() {
+        let mut g = GlowState::new();
+        g.prepare_chest(40);
+        g.set_glow(9, 0.5, true);
+        g.update();
+        assert_eq!(g.glow_for(9, true), (GLOW_TIME - 1, 0.5));
+        g.force_clear_chest_glows();
+        g.update();
+        assert_eq!(g.glow_for(9, true), (GLOW_TIME - 2, 0.0), "the forced clear drops the hue, the time keeps counting");
+        g.update();
+        assert_eq!(g.glow_for(9, true), (GLOW_TIME - 3, 0.0), "the flag was reset after the chest loop");
+    }
+
+    #[test]
+    fn a_section_of_rows_applies_each_glow_once_through_apply_client_effects() {
+        use crate::coin::{apply_client_effects, CoinSlotState};
+        use terraria_rs::sim::snapshot::pack_client_fx;
+        let mut coin = CoinSlotState::default();
+        let mut glow = GlowState::new();
+        glow.prepare_chest(40);
+        let rows = [glow_row(3, 0, 0.5), glow_row(3, 1, 0.25), glow_row(99, 0, 0.5)];
+        let sec = pack_client_fx(&rows, 0);
+        assert_eq!(apply_client_effects(&mut coin, &mut glow, &sec.rows), 2, "the slot 99 row does not apply");
+        assert_eq!(glow.glow_for(3, false), (GLOW_TIME, 0.5));
+        assert_eq!(glow.glow_for(3, true), (GLOW_TIME, 0.25));
+    }
+}

@@ -116,7 +116,12 @@ impl Sim {
     /// for the host (the effect queue, which the host drains) only while `deferring` (SIM_EFFECTS=1). Returns whether the
     /// host queue got it. The caller yields its host command as before either way.
     pub fn defer_client_fx(&mut self, deferring: bool, source: u8, entity: i32, kind: u16, ints: [i32; 8]) -> bool {
-        let e = Effect { tick: self.tick, source, entity, kind, ints, floats: [0.0; 16] };
+        self.defer_client_row(deferring, source, entity, kind, ints, [0.0; 16])
+    }
+
+    /// Plan 70 8d5e (decision 69): [`Sim::defer_client_fx`] with floats too (the glow's value is `floats[0]`).
+    pub fn defer_client_row(&mut self, deferring: bool, source: u8, entity: i32, kind: u16, ints: [i32; 8], floats: [f32; 16]) -> bool {
+        let e = Effect { tick: self.tick, source, entity, kind, ints, floats };
         if deferring {
             self.push_effect(e);
             true
@@ -180,9 +185,18 @@ pub fn defer_npc_presentation(entity: i32, c: &crate::npc::NpcCommand, r: &crate
 /// Version 51 (decision 57): a client-effect row (`effect::CLIENT_EFFECT_KINDS`) from a pump call site, see
 /// [`Sim::defer_client_fx`]: the client section always gets it; the host queue gets it only while the sim defers effects.
 pub fn defer_client_fx(source: u8, entity: i32, kind: u16, ints: [i32; 8]) -> bool {
-    let d = deferring();
-    with_sim(|s| s.defer_client_fx(d, source, entity, kind, ints))
+    defer_client_row(source, entity, kind, ints, [0.0; 16])
 }
+
+/// Plan 70 8d5e (decision 69): [`defer_client_fx`] with the floats of the row (the glow's value, `PLAYER_FX_SET_GLOW`).
+pub fn defer_client_row(source: u8, entity: i32, kind: u16, ints: [i32; 8], floats: [f32; 16]) -> bool {
+    let d = deferring();
+    with_sim(|s| s.defer_client_row(d, source, entity, kind, ints, floats))
+}
+
+/// Serialises the tests that read or write the global sim (its client-effect buffer is shared by the whole test binary).
+#[cfg(test)]
+pub static SIM_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// [`defer_presentation`] for a command the caller has checked is presentation only (a module's presentation CALL or
 /// service), given as its kind, ints and floats.
@@ -842,6 +856,25 @@ mod tests {
         let mut out = [Effect::default(); 1];
         assert_eq!(s.effects.drain_into(&mut out), 1);
         assert_eq!(s.client_fx[0], out[0], "the same row on both sides");
+    }
+
+    /// Plan 70 8d5e (decision 69): the glow row (kind 25) carries its floats into the section with SIM_EFFECTS off, and the
+    /// host queue stays empty.
+    #[test]
+    fn a_glow_row_with_its_float_fills_the_section_with_deferring_off() {
+        let mut s = Sim::new();
+        s.begin_tick(9);
+        let mut f = [0.0f32; 16];
+        f[0] = 0.25;
+        let queued = s.defer_client_row(false, effect::FX_PLAYER, 4, crate::player::PLAYER_FX_SET_GLOW, [7, 1, 0, 0, 0, 0, 0, 0], f);
+        assert!(!queued);
+        assert!(s.effects.is_empty(), "SIM_EFFECTS off: no host row");
+        assert_eq!(s.client_fx.len(), 1);
+        let row = s.client_fx[0];
+        assert_eq!((row.kind, row.source, row.entity, { row.tick }), (crate::player::PLAYER_FX_SET_GLOW, effect::FX_PLAYER, 4, 9));
+        let (ints, floats) = ({ row.ints }, { row.floats });
+        assert_eq!(ints[..2], [7, 1]);
+        assert_eq!(floats[0], 0.25);
     }
 
     #[test]

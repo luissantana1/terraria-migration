@@ -14,6 +14,7 @@ use terraria_rs::player::PLAYER_FX_COIN_STATE;
 use terraria_rs::sim::effect::{Effect, FX_PLAYER};
 
 use crate::draw::Assets;
+use crate::glow::{apply_set_glow_effect, GlowState};
 
 /// The four coin textures `TextureAssets.Coin[0..3]` (pristine `AssetInitializer.cs` 667-668: `Images/Coin_0..3`), with their
 /// sizes read from the extracted `.xnb` headers (8d3c). Each is a 1 x 8 sheet of frames: `Coin_0` 12 x 112 (frames 12 x 14),
@@ -337,10 +338,12 @@ pub fn apply_coin_state_effect(state: &mut CoinSlotState, e: &Effect) -> bool {
     true
 }
 
-/// Applies the coin-state resets of one tick's client-effect rows (plan 70 8d3d, decision 56: the section rows from
-/// `trs_client::entities::client_effects_of`) in order, through [`apply_coin_state_effect`]. Returns how many applied.
-pub fn apply_client_effects(state: &mut CoinSlotState, effects: &[Effect]) -> usize {
-    effects.iter().filter(|e| apply_coin_state_effect(state, e)).count()
+/// Applies one tick's client-effect rows (plan 70 8d3d, decision 56: the section rows from
+/// `trs_client::entities::client_effects_of`) in order: the coin-state resets through [`apply_coin_state_effect`] and the glow
+/// rows (plan 70 8d5e, decision 69) through [`apply_set_glow_effect`]. Returns how many applied. Each kind is its own row, so one
+/// row reaches at most one of the two.
+pub fn apply_client_effects(coin: &mut CoinSlotState, glow: &mut GlowState, effects: &[Effect]) -> usize {
+    effects.iter().filter(|e| apply_coin_state_effect(coin, e) || apply_set_glow_effect(glow, e)).count()
 }
 
 #[cfg(test)]
@@ -615,7 +618,8 @@ mod tests {
         let mut state = CoinSlotState::default();
         let rows = [reset_effect(3, 1, 72, 2), reset_effect(3, 3, 72, 2), reset_effect(54, 2, 71, 1), reset_effect(7, 4, 73, 5)];
         let sec = pack_client_fx(&rows, 0);
-        assert_eq!(apply_client_effects(&mut state, &sec.rows), 4, "all four rows apply: contexts 0-2 and 3-4 are held");
+        let mut glow = GlowState::new();
+        assert_eq!(apply_client_effects(&mut state, &mut glow, &sec.rows), 4, "all four rows apply: contexts 0-2 and 3-4 are held");
         assert_eq!((state.chest[7].item_type, state.chest[7].stack), (73, 5));
         assert_eq!(sec.rows.len(), 4);
     }

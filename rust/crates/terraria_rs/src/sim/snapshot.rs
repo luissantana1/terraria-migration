@@ -2079,7 +2079,7 @@ mod v51_tests {
         assert_eq!(CLIENT_FX_HEADER_SIZE, 4);
         assert_eq!(EFFECT_ROW_BYTES, 107);
         assert_eq!(std::mem::size_of::<Effect>(), 107);
-        assert_eq!(CLIENT_EFFECT_KINDS, &[24u16]);
+        assert_eq!(CLIENT_EFFECT_KINDS, &[24u16, 25u16]);
     }
 
     #[test]

@@ -119,7 +119,7 @@ internal static unsafe class SimSnapshotSweep
 		}
 	}
 
-	// Version 51 (plan 70 8d3d, decision 56): the client-effect section, read back after this tick and compared with the host's own list
+	// Version 51 (plan 70 8d3d, decision 56; kinds 24 and 25 since 8d5e, decision 69): the client-effect section, read back after this tick and compared with the host's own list
 	// of the client kinds drained for this tick (SimEffects.TickClientFx): the row count, the dropped count and every row field for field
 	// (floats bit for bit). Non-vacuity: the ticks with rows and the rows compared. SNAP_CFX_NEG=1 packs no section (the negative: every
 	// tick with rows must mismatch).
