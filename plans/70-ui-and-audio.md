@@ -6699,3 +6699,11 @@ Code: commit `71c99cc` (trs_ui `crafting.rs`, `slot.rs`; trs_client `craft_input
 ### Handoff
 - 8d6b (toggles 11001/11003 and the glow) and 8d6c (the craft command: a LOCAL COMMAND KIND, F2) follow; both need decisions 77-80 and F2 first. 8d6d needs F7 and F8.
 - The full gate for 8d (decision 63) runs at the end of 8d on the user's go; the recipe-list gate (5 fixtures) is open until then.
+
+## Decisions of 2026-12-15 (user-level resolutions for 8d6a2 and 8d6b; decisions 81-85)
+
+- **81 (decision 77, resolved as built):** the NewCraftingUI grid is first-seen per session, as vanilla (`UpdateContents` 672-700), NOT book order. Book order would be a vanilla difference. The code keeps `CraftingUiState.seen`.
+- **82 (decision 79, confirmed):** the recipe selection click is client-side UI state (`CraftingUiState.selected`), not a command.
+- **83 (decision 80):** `RecipeEnv` in `item/recipe.rs` is made public (or a public constructor is added) so the client builds item records with `item::defaults`. No snapshot bump.
+- **84 (F13):** the window's element layout (panel, search bar, filters, scroll bar and wheel, the UIDynamicItemCollection cell positions) is ported next, as part 8d6a2. The positions come from the vanilla element arithmetic at a given UI scale and screen size, not from the caller.
+- **85 (F2 numbers):** the craft command kind is number 11 (the next free after 10). The reforge kind will be 12. Decision 78 (the source of the nearby chest rows for the CLIENT draw) stays OPEN: the sim derives the nearby chests natively from the chest store, and the client draw takes them as a caller input. The user's choice is needed before the end of 8d.
