@@ -6411,3 +6411,65 @@ The executor declines (returns false, nothing changes) unless the player is the 
 
 ### Handoff
 The next part is the live sender (the client's record builder for kind 10, the managed right-click route that sends it), which needs the user's go: it makes the native loop run in the game. Also open: the left click, the prefix (`Item.Prefix`), and the custom currency (8g9b).
+
+## 8d5 close-out (2026-12-15): CLOSED (compile-only, decisions 63-70)
+
+Every part of 8d5 is built and compiles, with unit tests green. Nothing of 8d5 was run (no sweep, no battery, no census, no oracle run, decision 63). The full gate set waits for the end of 8d. The close-out adds no code, no snapshot bump, no input bit, no CALL op and no client value; the only code of this close-out is the glow draw (last row of the table).
+
+### Parts table (local commits, not pushed)
+| part | commits | what | state |
+|---|---|---|---|
+| 8d5a | cf1cdc1, 72af8a8 | world chest panel draw (layer 27), contexts 3 (chest) | DONE (its glow draw: the last row) |
+| 8d5b | 2799efc, 4885ee8 | snapshot v52: bank rows, the shop rows, `npcShop` as a field (decision 65) | DONE (data) |
+| 8d5b-2 | c01f73c, edd67a7 | bank panel draw (piggy, safe, forge, void vault), contexts 4 and 32 | DONE |
+| 8d5c-1 | 8b8bd29, 32687ee | NPC shop draw (layer 27), savings text, buy candidate | DONE (draw) |
+| 8d5c-2 | 6b8fe02, 2618653 | shop buy command kind 10, entry 904, validation subset | DONE (validation only; no live sender) |
+| 8d5d | 73d99bc, 5959ef1, 76c5cce | decisions 67-70 (docs); snapshot v53 (bank coin totals, shop custom prices) | DONE (bump, NOT run) |
+| 8d5e | f6e5712, 95de30e | glow effect kind 25 (`PLAYER_FX_SET_GLOW`) and the client glow state | DONE |
+| 8d5f | 3b95962, 1a5f0e8, 6af1bea | native right-click shop purchase: coins, the loop, CALL 866 op 12, the verdict | DONE (right click only) |
+| 8d5e glow draw | a946997 | the pickup glow in the slot draw (`ItemSlot.Draw` 2287-2310): `SlotDraw::glow`, `GlowInput`, chest panel and inventory grid take the glow | DONE (compile; no driver) |
+
+### The current snapshot: v53
+Layout (`snapshot.rs`, little-endian; the record of 8d5d):
+- **Container section:** header 43 bytes: `rows` u32 (0-40), `owner` u8 (255 for none), `kind` u8 (0 none, 1 chest, 2 bank, 3 shop), `bank` u8 (0-3 for a bank), `npc_shop` i32 (always), `bank_coins` 4 x i64 (piggy, safe, forge, void vault; zeros at rest). Then `rows` x 268 bytes; then the 62-byte scalars (chest or bank with rows), or the 168-byte shop custom prices (shop with rows: u64 mask, i32 x 40), or nothing.
+- **Pulse section:** 80 bytes plus a 1-byte header (v50).
+- **Client-effect section:** up to 32 rows of 107 bytes (v51); kind 24 coin state (decision 56), kind 25 glow (decision 69). The sim copies only the kinds in `CLIENT_EFFECT_KINDS`.
+- Layout line (from the code, NOT RUN): `... containers=40/40 containerRow=268/268 scalars=62/62 containerHeader=43/43 containerCustom=168/168 pulse=80/80 pulseHeader=1/1 clientFx=... version=53`.
+
+### What rides where
+- **Snapshot (sim to client, every tick):** the container section (the open chest, bank or shop, with the bank totals and the shop's custom prices), the pulse section, the client-effect section (coin state, glow).
+- **Local commands (client to sim):** kind 9 `INV_SORT` (8d4b, the inventory sort), kind 10 shop buy (8d5c-2, entry 904), kind G (the chest buttons, entry 902, 8d2e). None has a live sender yet (see the open items).
+- **Host CALL 866:** op 8 (chest sync), op 9 (chest rename), op 10 `SLOT_FX_SET_GLOW` (the host runs `SetGlow` from it, beside the sim's glow row), op 11 `SLOT_FX_SORT_INVENTORY` (8d4c), op 12 `SLOT_FX_SHOP_BUY_STATE` (decision 67: the sellback helper, the buy-once stock, the new-and-shiny clear).
+
+### Open items (the user's decision is needed where marked)
+1. **No live sender for kinds 9 and 10.** Both native paths run only from tests; the managed host still does the sort and the buy.
+2. **No layer-27 driver.** Nothing calls `inventory_sort_button`, `chest_panel`, `shop_panel`, `savings_panel`, the coin state (`CoinSlotState`), or the glow (`GlowState::update` and `apply_client_effects` per tick). The panels and the glow draw exist as functions and are tested with fixtures.
+3. **Left-click shop buy, prefixed shop rows and custom currency decline to the managed body** (8g9b). The left path needs its own flag word and the `OverrideLeftClick` port; `Item.Prefix` is not native; the custom currency is 8g9b.
+4. **`forceClearGlowsOnChest` (Player.cs 29020) has no carrier: NEEDS THE USER'S DECISION.** The state exists (`GlowState::force_clear_chest_glows`, cleared in `update`), but no effect carries it. Suggestion: a small second client-effect kind, or fold it into the glow kind (kind 25 with a flag in `ints[2]`).
+5. **`Main.invAlpha` has no keeper: NEEDS THE USER'S DECISION.** The glow draw takes `invAlpha` as the caller's input (`GlowInput::inv_alpha`, 0 to 255 scale). Vanilla keeps it as a per-frame animation (`DrawInterface_24_InterfaceLogic2`, `Main.cs` 46692: +0.2 per frame between 180 and 240). A keeper is a new client-kept value (the brief's rule), so none was added.
+6. **The happiness price and the hover price tooltip** stay deferred (decision 66). The shop's price is ready (`shop_buy_price`).
+7. **The gamepad link point** (`flag2`, `ItemSlot.cs` 2107, 8g4) is not ported: the glow and the favourite background ignore it, as the existing draw does.
+
+### The SNAP switches: written, NOT run
+- Snapshot sweeps (`SimSnapshotSweep.cs`): `SNAP_PULSE_FIXTURE`, `SNAP_PULSE_NEG` (v50), `SNAP_CFX_NEG` (v51, the client-effect rows), `SNAP_BANK_FIXTURE` (v52), `SNAP_SHOP_FIXTURE` (v52), `SNAP_CUSTOM_FIXTURE` (v53, needs `SNAP_SHOP_FIXTURE`), `SNAP_COINS_NEG` (v53).
+- Inventory sort battery: `INV_SORT_BATTERY`, `INV_SORT_NEG` (8d4c).
+- All are off by default and run on the oracle copy only.
+
+### The pending full gate set (end of 8d, decision 63)
+- The sweeps above, for v50 to v53.
+- Kinds 9 and 10 (validation and the native paths).
+- CALL 866 ops 11 and 12, and op 10 in the host.
+- The client-effect section (kinds 24 and 25, the glow rows included, `SimSnapshotSweep.CheckClientFx`).
+- The inventory sort battery.
+- Run on the user's go only (the quiet machine rule).
+
+### Client-kept values added during 8d3-8d5 (for `VALIDATION_RULES.md`)
+- **Coin state** (8d3, `coin.rs`, `CoinSlotState`): `InventoryEntries` (the inventory coin slots 54-58), `Savings` (the four savings counts, decision 53), `ChestEntries` (the chest's coin slots). Reset by the coin-state effect (kind 24, decision 56).
+- **Chest panel state** (8d5a-8d5b-2, `ChestUiState`): the hover flag per chest button (decision 59 pattern, decision 64), the scroll position (`starting_row`), the rename text field (text, caret, active flag, decision 43, 64).
+- **Sort button hover flag** (8d4, `inventory_sort_button`).
+- **Glow state** (8d5e, `GlowState`, decision 69): the inventory arrays (58), the chest arrays (sized by `prepare_chest`), the `force_clear_chest` flag (not carried yet, open item 4).
+- **Proposed, not kept:** `Main.invAlpha` (open item 5). The shop has no client-kept value: the npc shop index and the bank totals come from the snapshot (decisions 65 and 68).
+
+### Handoff
+- Decisions needed: open items 4 (forced chest glow clear) and 5 (`invAlpha`); the go for the live senders and the layer driver (open items 1 and 2, the playable client, decision 63); the go for the full gate set at the end of 8d.
+- `CLAUDE.md` line 12 still says v51 (stale since v52); the user's update (as noted in 8d5d). `VALIDATION_RULES.md` has no rows for v52 and v53 (the parent's update).
