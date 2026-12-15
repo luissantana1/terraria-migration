@@ -5830,6 +5830,13 @@ Gates (compile and unit tests only, decision 55):
 8. **SNAP_CFX_NEG** is written, not run. The full gate set is needed at the next major change or at the step 8 close (this change is a snapshot bump).
 9. **Stale-field note:** `PulseSkip` (SNAP_PULSE_NEG) leaves the back slot's pulse as it was; the client section is reset at each tick start, so SNAP_CFX_NEG is clean.
 
+## Decisions of 2026-12-15 (8d4 answers; decisions 58-61, recorded 2026-12-15, before the code)
+
+- **58 (D1, the inventory sort click, user decision 2026-12-15):** the click is a NEW LOCAL COMMAND KIND 9 (input/command change approved; no new input bit). Part 8d4b carries it. The full gate set runs at the close of the later battery run, which waits for the user's separate go; until then everything is compile-only.
+- **59 (D2, the sort button hover flag, user decision 2026-12-15):** `inventorySortMouseOver` is CLIENT-KEPT (the pattern of decision 24 and decision 53). No snapshot field, no snapshot bump, no input bit.
+- **60 (D3, `npcShop` for the button's draw gate, user decision 2026-12-15):** `npcShop` is CLIENT-KEPT for the draw gate until 8d5 decides the shop state. Part 8d4a passes it into the draw function as an argument; the caller supplies the value.
+- **61 (D4, the host fallback, user decision 2026-12-15):** a new CALL op `SLOT_FX_SORT_INVENTORY` (the next free op after 10; op 8 stays reserved) is the host fallback when the native plan declines (spawn, netMode 1, `SortError`). No ABI version bump (decision 48 precedent). The 200-inventory battery and the full gate wait for the user's separate go; everything is compile-only until then.
+
 ## 8d4 status (2026-12-15): plan, parts 8d4a..8d4c; NO code, NO builds, NO probe runs; 8d4 NOT started
 
 Scope read from the plan rows (137, 4917, 4530-4550), this plan's E2 and E2-3 sections, decisions 45-49, `pristine/Terraria/UI/ItemSorting.cs` (1436-1640, 1800-1825), `pristine/Terraria/Main.cs` (42771-42796, 3316), `pristine/Terraria/Player.cs` (23271-23278), `pristine/Terraria/Initializers/AssetInitializer.cs` (574-576) and the rust files named below. The user's framing ("mostly the inventory sort button") is confirmed: the chest sort is native except for its host fallbacks, and the inventory button is absent from the port (no draw, no click, no command).
