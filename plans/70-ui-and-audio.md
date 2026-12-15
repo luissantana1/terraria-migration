@@ -6879,3 +6879,60 @@ Helpers: `chest_in_craft_range` (the 600 px rule, a test at the exact boundary),
 ### Handoff
 - The next part (8d6c, after the decisions above): the banks and the in-use state, then the consumption and the carried write, behind the host-effects decision. Snapshot v54 unchanged; no bump was needed.
 - The reforge (kind 12) remains 8d6d; F7 and F8 are still open.
+
+## 8d6c2 status (2026-12-15): the native craft DONE for ordinary crafts (compile and unit tests only); op 13 is the one new CALL op (decision 88); no snapshot bump, no input bit, no client value, no ABI change, no live sender
+
+Code: commit `c10aa64` (`rust/crates/terraria_rs/src/player/craft_native.rs` new; `craft_cmd.rs` (the verdict and the shared `facts_for`), `player.rs` (`SLOT_FX_CRAFT_GRANTED` = 13, `CRAFT_FX_GLOW`), `u56_slot.rs` (the resume arm), `shop_buy.rs` (`shop_sound` made `pub(super)`), `csharp/common/PortDiag/PlayerSlotCalls.cs` (`SlotCall.CraftGranted`)). This section is the docs commit after it. Decisions 86-89 are in the "Decisions of 2026-12-15 (8d6c answers)" block above; 81-85 are marked pending the user's confirmation.
+
+### CALL op 13 (`SLOT_FX_CRAFT_GRANTED`, `player.rs`)
+Emitted once per craft, after that craft's rows are written. Operands (`PlayerCommand.ints`): `ints[0]` 866 (the CALL), `ints[1]` 13, `ints[2]` i2 the recipe index (`Main.recipe`, the book order), `ints[3]` i3 the created type, `ints[4]` i4 the granted stack (the created stack plus the carried stack before the grant: `CraftItem_GrantItem`'s `result.stack += mouseItem.stack`), `ints[5]` i5 the prefix (0), `ints[6]` i6 the flags (`CRAFT_FX_GLOW` 1). Unused operands are not sent (the call has 7 ints; the limit is 8).
+
+Executor (`PlayerSlotCalls.cs`, `case SlotCall.CraftGranted`), in vanilla's order, for the local player only, declining (returns false) on a bad index or a type that is not the recipe's `createItem.type`:
+1. `PopupText.NewText(PopupTextContext.ItemCraft, result, p.Center, recipe.createItem.stack)`: `OnCraftItemGranted`'s craft text. (`result` is the merged item, type, granted stack and prefix.)
+2. `HandleWeirdCrafts`: type 6148 kills projectiles 1093, type 6149 kills 1094 (owner = the local player).
+3. `AchievementsHelper.NotifyItemCraft(recipe)`, then `NotifyItemPickup(p, recipe.createItem)`.
+4. For the glow flag: `CraftingEffects._mouseItemGlow = 1` and `_justCraftedItemType = createItem.type` (private statics, set by reflection, the same way `TryItemSwap` is reached).
+
+The sim's rows are not touched by the executor. The rows are written before the CALL (as the shop buy does).
+
+### What is native (`craft_native.rs`; the verdict `Craftable` in `craft_cmd.rs`)
+- **The click**: `num = superFastStack + 1`, times 10 with Shift. Each craft: the first is unconditional; a later one runs only while `CollectedEnoughItemsToCraft` (on the rows) and `CursorHasSpaceToCraftRecipe` (the carried item air, or non-prefixable, stackable and fitting) hold.
+- **The consumption** (`Recipe.Consume`, in `requiredItemQuickLookup` order): the inventory's rows 0..57 first, then the recipe chests in `Recipe._recipeChests` order (the open chest, then the nearby chests when the setting is on); the first matching rows; a group key matches its members (`RequiredItemEntry.Matches`); an emptied row becomes `new Item()` (type 0, present), a partial row keeps its other fields. A shortfall declines.
+- **The result** (`CreateResult`): `ItemRecord::new_item()` with `apply_defaults(createItem.type)` and the recipe's stack.
+- **The grant** (`CraftItem_GrantItem`): the result's stack gains the carried stack, and the result becomes the carried row (row 59) through `set_item`. Chest rows through `container_set` (present 1 for a consumed row).
+- **Sound 7** (`OnCraft`): yielded once, after the last craft, before DONE. DONE carries the new `Main.stackSplit` (`RefreshStackSplitCooldown`, computed once per click).
+- **Two passes**: `plan` runs the whole click on copies (`Vec` of granted stacks); the resumes (`drive`, phase `P_CRAFT_AFTER` = 1) re-read the rows and run one craft each. A decline never comes after an effect.
+- **Owned counts** are recomputed from the rows each time (`owned_of`). That equals vanilla's per-key subtraction exactly when no two keys of the recipe overlap, which is why overlapping keys decline (`keys_overlap`).
+
+### What declines (the entry writes nothing; the managed `CraftItem` runs)
+- The earlier verdicts: `Malformed`, `Multiplayer` (netMode != 0, decision 75), `Pending`, `OpenBank`, `VoidBag`, `StationsOther`, `ZoneNotNative` (snow, graveyard), `NoStation`, `NotAvailable`.
+- **New in this part**: `CarriedFull` (a carried item that may have a prefix, or that does not stack with the result, or whose stack would pass its max; this is vanilla's `CanStack` assert, so it is declined, not guessed), `SharedIngredients` (two keys whose items overlap: a type and a group that holds it, or two groups sharing a member), `OnCreatedHook` (type 5437, `Item.OnCreated`'s `SetDefaults(5358)`).
+- `AlchemyRoll` (the alchemy table saves ingredients with `Main.rand.Next(3)`, decision 88: stays declined) and `PrefixRoll` (`Prefix(-1)` for a single prefixable result, decision 88: stays declined).
+
+### Brief note (the difference from the brief's wording)
+The brief names the glow under `OnCraftItemGranted`. In pristine, `OnCraftItemGranted` is the craft text (`PopupText`) only. The glow (`_mouseItemGlow`, `_justCraftedItemType`) and sound 7 are set by `OnCraft`, which runs once after the loop (`CraftingRequests.cs` 119). Op 13 covers both, as decision 88 asks; the executor's order is the pristine order of `CraftItem_GrantItem`, and the glow is idempotent (set on every grant, the same values). No vanilla difference is known.
+
+### Named gaps (not done; each is a stop for the sender or a later part)
+1. **No live sender** for kind 11 (as for kinds 9 and 10): the native path runs only from tests and once a sender exists. The client mirror of the glow (`trs_ui` `CraftingGlow::on_craft`) is client-kept and is not set by the sim; the sender must call it when it sends a native craft.
+2. **Managed state not updated natively**: `Recipe._ownedItems` (`SubtractOwnedItem`, `CraftingRequests.cs` 116) and `Main._currentRecipeBeingCrafted` (the managed click, Main.cs 43186). The managed UI recomputes `_ownedItems` in `UpdateRecipeList`; whether that is run each frame after a native craft is to be checked with the sender.
+3. **FakeCursorItem** (the request path's cursor item) is not read; it is non-air only in netMode != 0, which declines.
+4. **In-use state** of a nearby chest (`IsLockedOrInUse`) is not read (passed as false), as in 8d6c.
+5. **Banks and the void bag**: declined (`OpenBank`, `VoidBag`), as in 8d6c.
+6. **Alchemy and prefix rolls**: declined (see above); the RNG stream is decision 88's open part, not this step's.
+7. **Prefixed result or createItem.prefix**: the result is `SetDefaults(type)` with the recipe's stack; a `createItem` with a prefix is not checked; not verified against the recipe table.
+8. **Size**: the native craft is about 420 lines in `craft_native.rs` plus about 150 in `craft_cmd.rs`, about 650 with the C# and the op. That is past the brief's ~500-line guide; it was kept as one coherent unit (the consumption, the grant and the op are one behaviour), and the declines are the stop points.
+
+### Checks (commands and results; compile and unit tests only, decision 63)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 36.70s` (no errors; no warning from the new or changed craft files).
+- `cd rust && timeout 100 cargo test --release --lib -p terraria_rs craft`: `test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 1765 filtered out; finished in 0.04s`.
+- `cd rust && timeout 100 cargo test --release --lib -p terraria_rs`: `test result: ok. 1795 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s`.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`. (One build error on the first try, a local named `result` that shadowed the parameter, fixed by renaming it to `craftResult`.)
+- The unit tests: the consumption across the inventory and a chest (`consumption_takes_the_inventory_first_then_the_chest`), a partial row keeping its fields, the group ingredient (`a_group_ingredient_takes_from_any_member_in_row_order`), the shortfall, the result into an empty carried item, the stacking of results onto the carried item (`2, 4, 6`), the first-craft decline that writes nothing, the cursor-space rule, the key overlap, the op 13 layout, the split refresh, and the verdicts `Craftable`, `CarriedFull` and the 5437 hook.
+- Not run, by the rule: sweeps, censuses, batteries, oracle runs.
+- Not touched: the snapshot (still v54), the input bits, the other CALL ops, the ABI, `CLAUDE.md`, `VALIDATION_RULES.md`. `server/` and `host/` are generated (untracked) and were rebuilt by the scripts, not edited.
+
+### What is left (8d6c)
+- The sender for kind 11 (needs the user's go; it makes the native craft run in the game).
+- The gaps 1-2 above (the managed owned counts and `_currentRecipeBeingCrafted`), and the in-use state (gap 4).
+- The alchemy RNG and the prefix roll (decision 88 kept them declined).
+- The reforge (kind 12) is 8d6d, decision 86: the managed game rolls the prefix; the sim validates the click and the price.
