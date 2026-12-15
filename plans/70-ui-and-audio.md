@@ -6707,3 +6707,59 @@ Code: commit `71c99cc` (trs_ui `crafting.rs`, `slot.rs`; trs_client `craft_input
 - **83 (decision 80):** `RecipeEnv` in `item/recipe.rs` is made public (or a public constructor is added) so the client builds item records with `item::defaults`. No snapshot bump.
 - **84 (F13):** the window's element layout (panel, search bar, filters, scroll bar and wheel, the UIDynamicItemCollection cell positions) is ported next, as part 8d6a2. The positions come from the vanilla element arithmetic at a given UI scale and screen size, not from the caller.
 - **85 (F2 numbers):** the craft command kind is number 11 (the next free after 10). The reforge kind will be 12. Decision 78 (the source of the nearby chest rows for the CLIENT draw) stays OPEN: the sim derives the nearby chests natively from the chest store, and the client draw takes them as a caller input. The user's choice is needed before the end of 8d.
+
+## 8d6a2 status (2026-12-15): the window's element layout DONE (compile and unit tests only); no bump, no input bit, no CALL op, no ABI change
+
+Code: commit `97d3325` (trs_ui `crafting_layout.rs` new; `crafting.rs`, `slot.rs`; terraria_rs `item/recipe.rs`; trs_client `craft_inputs.rs`).
+
+### What is in
+- **`trs_ui::crafting_layout`** (new): `build(LayoutInput) -> CraftingLayout` lays out the window on the UIElement tree port (`tree.rs`, `list.rs`): NewCraftingUI (Left 20, Top 312, Width 490, Height -350 plus the screen over `Main.UIScale`), the total container, the panel (padding 12, right 8), the description text, the search bar (width `-text - 10` plus the panel width), the grid container (`-77` plus fill, VAlign 1), the separator, the `UIList` (`-20`, `-7`), the scroll bar (20 wide, `-19` high, Top -4, HAlign 1), the item collection (100 percent wide, HAlign 0.5, `MinHeight = 44 * rows`, rows from `items_per_line = width / 44`), and the filter bar (40 per filter, 40 high, Top 4, HAlign 0.5).
+- **Cells:** `cell_rect(i)` is `GetItemSlotHitbox` (startX = collection centre minus `22 * per`, row-major, 44 by 44). `visible_cells()` is `GetGridParameters` with the list as the culling area. `hovered_cell(mouse, ignore)` is the collection's rectangle and the cell box.
+- **Scroll and wheel:** the view is a pixel `CraftingUiState::view` (`UIScrollbar.ViewPosition`), clamped as `SetView` (`clamp_view`). `wheel_view` is `UIList.ScrollWheel` (`ViewPosition -= value`), applied when the mouse is on the list. `reset()` keeps the bar (ResetRecipes does not touch it).
+- **Grid draw:** the cells are drawn inside the list's overflow clip (`list::clipping_rectangle` and `begin_overflow`, as `UIElement.Draw`). The cell scale is `3465 / 4095` (`DrawSelf`). Hover is 44 by 44 (vanilla's `itemSlotHitbox`), not the texture size as before.
+- **Selection highlight:** `slot::draw_inventory_slot_highlighted` draws `Images/Inventory_Back24` at the slot in `Main.inventoryBack` (the caller's colour), after the background and before the icon (ItemSlot.cs 2355-2357). The flag is read from the selection before the click, as `NewCraftingUI.DrawSlot` does.
+- **Coin path:** contexts 41, 42 and 43 are lifted from the coin hook, with the default coin state (the `CoinSlot` has no entry for them).
+- **Records:** `terraria_rs::item::recipe::RecipeEnv` is public (decision 83). `trs_client::craft_inputs::craft_record(type, stack)` is `ItemRecord::new_item`, `apply_defaults` with `RecipeEnv`, then the stack. The panel's record closure is fallible (`SlotDrawError::Defaults`, a new variant for it).
+
+### Checks (commands and results)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.03s` (the last run; no errors).
+- `timeout 100 cargo test --release --lib -p trs_ui crafting_layout`: `test result: ok. 6 passed; 0 failed` (1920x1080 and 1280x720 rectangles, cells, the visible range at a view, the clamp, the wheel, the hover).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 110 passed; 0 failed` (the first run of the layout; later 113 with the glow tests).
+- `timeout 100 cargo test --release --lib -p trs_client`: `test result: ok. 81 passed; 0 failed`.
+
+### Gaps (named in the code)
+- The search bar's children (the search button, the text box), the filter buttons' own sizes (40 px step only), the separator's height, and the scroll bar widget (not attached: the view is the caller's state, clamped here).
+- The gamepad path; the guide menu (`Main.InGuideCraftMenu`: the grid container is 130 high there, not built, 8d6d).
+- The highlight and the coin path have no direct unit test (the slot draw needs the texture fixture; the existing draw tests do not reach them). They are checked by reading the code only.
+- `DrawGoldBGForCraftingMaterial`: set only by the pip list (`CraftingUI.cs` 211, 8d6b), not by `NewCraftingUI`. Not drawn here, as vanilla's NewCraftingUI path does not set it.
+- **The defaults error path is not exercised:** no type in the table is refused by a `Raw` statement under the registry count (checked by a scan), so `SlotDrawError::Defaults` from `craft_record` has no test.
+- **The registry count is not set outside tests:** `item::registry::set_item_count` has no caller in non-test code. `craft_record` now refuses until the client sets it (a startup call is needed; not added: a global side effect, the caller's decision).
+- The window's hover over the clipped cells: vanilla hovers through the element under the mouse; here it is the collection's rectangle and the cell box. Recorded as an open difference to check against the draw record.
+
+### Decisions needed (not decided here)
+- **The size of this part:** the code is about 575 lines with the new module (the brief's ~500 cap was passed by about 15 percent); it is one coherent layout change.
+- **Decision 77-80:** 77 (first-seen order), 79 (selection as UI state), 80 (`RecipeEnv` public) are the user's resolutions 81-83 (plan 70, "Decisions of 2026-12-15 (user-level resolutions...)").
+
+## 8d6b status (2026-12-15): PARTLY DONE: the crafting glow state (compile and unit tests only); toggles, the pip list and the glow draw NOT DONE
+
+Code: commit `be9b44c` (trs_ui `crafting_glow.rs` new, `lib.rs`; trs_client `craft_inputs.rs`, the registry guard). This section is the docs commit after it.
+
+### What is in
+- **`trs_ui::crafting_glow::CraftingGlow`** (client-kept, decision 73): `on_craft(type, quick)` (`CraftingEffects.OnCraft`: the type is remembered; a non-quick craft sets the glow to 1), `update()` (falls by 0.035 while above 0; once per update step, `Main.cs` 17235), `get_glow(cursor_type)` (`GetGlow`: the glow only for the crafted carried type). Tests: 3 (a normal craft and the decay; the glow ends after 29 steps; a quick craft gives no glow).
+
+### What is NOT done (the brief's scope is larger than one run; each named)
+1. **The pip list** `CraftingUI.DrawRecipesList` (161-266) and `DrawRecipesGrid` (446-603, with the scrolling 572-603): about 400 lines of vanilla, and the default inventory crafting view. Not started: it is over the 500-line cap for this part.
+2. **The toggles** `DrawGridToggle` (267-335, id 11001) and `DrawCraftFromNearbyChestsToggle` (336-429, id 11003): their state is NOT a client-kept bool in a struct as the brief assumed. The grid toggle reads and writes `Main.PipsUseGrid` (a Main static, with `Main.TryChangePipsPage`), `Player.Settings.CraftingGridControl` (a player client setting, Classic or Modern), and `NewCraftingUI.Visible` / `ToggleInInventory` / `Close`. The click changes those, and the frame index (`CraftToggle[num]`, 0 to 7) depends on them. Porting the click needs those four pieces first (decision needed below).
+3. **Main.cs 42584-42610** (the gating of the toggles in `DrawInventory`): not ported (depends on 1 and 2).
+4. **The glow draw:** the glow is NOT a grid-cell glow. `ItemSlot.cs` 2508-2530 runs under `Main.DoGlowingMouseItemDraw` (`Main.cs` 46125), which is set only for the carried item's draw in context 21 (the cursor). So the glow belongs to the cursor draw (8e1; `slot.rs` `MouseGlow` hook), not to the grid, and it is NOT drawn through the `GlowInput` path (that path is the inventory slot glow, `glow.rs`, a different effect). Not drawn here.
+5. **The craft that sets the glow** (`OnCraft`) is 8d6c: nothing calls `on_craft` yet.
+
+### Decisions needed
+- **D-8d6b-1 (the glow's owner):** confirm that the carried item's glow is drawn by the cursor layer (8e1), with `CraftingGlow` as its state (client-kept, the 8d6c craft sets it). The brief's "grid glow" wording is corrected by this.
+- **D-8d6b-2 (the toggle state):** `Main.PipsUseGrid` and `Player.Settings.CraftingGridControl` are the state of the toggles, not new bools. Options: (a) a client struct that mirrors them (the setting is a player option, so it may need its own save path), or (b) keep them where vanilla keeps them (the managed side) until the pip list is ported. The brief's default was a new struct; this needs the user's choice.
+- **D-8d6b-3 (the pip list's scope):** the pip list (1) is a separate part (about 400 lines); the user's go is needed for splitting it (8d6b-2) and its order relative to 8d6c.
+- **D-8d6b-4 (the registry count at client start):** `craft_record` needs `item::registry::set_item_count` called at client start; no caller exists yet (see 8d6a2 gaps). The user decides where it is set (a host start hook or the client's own start).
+
+### Handoff
+- Next: 8d6b-2 (the pip list draw, DrawRecipesList and DrawRecipesGrid, with the scroll state in its own struct), then the toggles (after D-8d6b-2), then the cursor glow draw with 8e1. 8d6c (the craft command, kind 11, decision 85) calls `CraftingGlow::on_craft` and the craft's own rules.
+- The full gate for 8d (decision 63) runs at the end of 8d, on the user's go. No bump, no input bit, no CALL op was made in 8d6a2 or 8d6b.
