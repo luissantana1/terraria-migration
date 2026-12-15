@@ -1401,9 +1401,10 @@ pub enum ShopBuyVerdict {
 /// The coins a buy can spend: `Utils.CoinsCount` over inventory rows 54..58 (`Player.BuyItem`, 35748) plus the four banks.
 /// `inventory` is the 59 inventory rows; `banks` are the banks' rows (piggy, safe, forge, void vault), each whole.
 pub fn shop_buy_coins(inventory: &[ItemRecord], banks: &[Vec<ItemRecord>]) -> i64 {
-    let inv = inventory.get(54..59).unwrap_or(&[]);
+    // Utils.CoinsCount(inventory, 58, 57, 56, 55, 54): rows 0..=53 (the coin slots are ignored), plus each bank in full.
+    let inv = crate::item_sorting::coins_count(inventory, &[54, 55, 56, 57, 58]);
     let bank_sum: i64 = banks.iter().map(|b| crate::item_sorting::coins_count(b, &[])).sum();
-    crate::item_sorting::coins_count(inv, &[]) + bank_sum
+    inv + bank_sum
 }
 
 /// The verdict of a shop buy click, from the facts alone (vanilla's order: `HandleShopSlot` then `BuyItem`).
@@ -4123,19 +4124,19 @@ mod shop_buy_tests {
     }
 
     #[test]
-    fn coins_come_from_inventory_54_to_58_and_the_four_banks() {
+    fn coins_come_from_inventory_0_to_53_and_the_four_banks() {
         let mut inv = vec![ItemRecord::new_item(); 59];
-        inv[54] = coin(71, 5); // copper, five
-        inv[58] = coin(73, 2); // gold, two: 20000
-        inv[10] = coin(74, 9); // platinum in a plain slot: not counted (Utils.CoinsCount ignores it)
+        inv[54] = coin(71, 5); // copper in a coin slot: ignored (Utils.CoinsCount ignores 54..58)
+        inv[58] = coin(73, 2); // gold in a coin slot: ignored
+        inv[10] = coin(74, 9); // platinum in a plain slot: counted
         let banks = vec![
             vec![coin(74, 1)],        // piggy: one platinum
             vec![ItemRecord::new_item()],
             vec![coin(72, 3)],        // forge: three silver
             vec![coin(71, 7)],        // void vault: seven copper
         ];
-        assert_eq!(shop_buy_coins(&inv, &banks), 5 + 20_000 + 1_000_000 + 300 + 7);
-        assert_eq!(shop_buy_coins(&inv, &[]), 20_005);
+        assert_eq!(shop_buy_coins(&inv, &banks), 9_000_000 + 1_000_000 + 300 + 7);
+        assert_eq!(shop_buy_coins(&inv, &[]), 9_000_000);
     }
 
     /// Drives entry 904 with `args` (`[slot, button, word]`) and returns the status.

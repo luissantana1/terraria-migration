@@ -2786,6 +2786,7 @@ mod u55_mount;
 mod u55_mount_frame;
 mod u55_mount_ability;
 pub mod u56_slot;
+pub mod shop_coins;
 pub mod pick_movement;
 pub(crate) mod minecart;
 pub(crate) mod minecart_table;
