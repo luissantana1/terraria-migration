@@ -5883,3 +5883,36 @@ Order: 8d4a, then 8d4b, then 8d4c. 8d4a can be drawn with `npcShop` passed as 0 
 ### Handoff (to 8d4a; NOT started)
 Stop here. The first stop is D1 to D4 and the go for 8d4a. 8d4a's brief: draw only, compile only, one file group, under about 400 lines, Haiku.
 
+
+## 8d4b status (2026-12-15): kind 9 `INV_SORT` and the native inventory sort DONE (compile and unit tests only); no battery, no snapshot bump; 8d4c NOT started
+
+### Command layout (exact)
+- Local command record: `kind` 9 (`PLAYER_LOCAL_CMD_INV_SORT`), `reserved` 0, `ints[0]` the flags (only `SLOT_FLAG_PENDING_ACTIONS` = 1 << 3 may be set; the pending inventory actions), `ints[1]` and `ints[2]` reserved, must be 0. No container, no input bit.
+- Entry: 903 (`PLAYER_ENTRY_INV_SORT`, unit 56), args = the three ints as they are, rows `PLAYER_ITEM_ROWS_ABI33` (0..=60).
+- Host fallback CALL: `PLAYER_CALL_SLOT_FX` (866), `ints[1]` = op 11 (`SLOT_FX_SORT_INVENTORY`), no operands. Op 8 stays reserved; op 10 is `SLOT_FX_SET_GLOW`.
+- Output order (native): CALL 866 op 10 per glow (i2 slot, i3 chest flag from the sort output, floats[0] the value), changed rows written, sound 12 (`PLAYER_CMD_SOUND`, ints[0] = 12), DONE. Decline: CALL 866 op 11, sound 12, DONE.
+
+### What was done
+- `rust/crates/terraria_rs/src/player.rs`: `PLAYER_ENTRY_INV_SORT` 903, `PLAYER_LOCAL_CMD_INV_SORT` 9, `SLOT_FX_SORT_INVENTORY` 11, `player_item_rows` branch for 903.
+- `rust/crates/terraria_rs/src/player/u56_slot.rs`: `admits`, dispatch, `start_inv_sort` / `native_inv_sort_plan` / `inv_sort_step` / `advance_inv_sort`, `is_stacking_items` (vanilla's bit clearing kept), tests in `inv_sort_tests` (7).
+- `rust/crates/terraria_rs/src/item_sorting_tables.rs`: `sort_set_defaults` (native `SetDefaults` for the sort).
+- Commit: `49d8991` (code). No C# change: nothing in csharp/common switches on command kinds, so no `csharp/common` case was needed; no `tools/build-server.sh` or `tools/build-host.sh` run for this step.
+
+### Decisions taken in the code (the user may overrule)
+- A locked inventory (the stack bits or the pending flag) sorts nothing and still plays sound 12, as vanilla's `Main.DrawInventory` plays it after `SortInventory()`.
+- The glow's chest flag comes from the sort output (`Main.player.chest != -1`, as vanilla's `Sort`); the button is drawn only with `chest == -1`, so in practice it is false.
+- `HasItem(905)` true skips `SortCoins` (vanilla); it does not refuse the sort.
+
+### Gates (HEAD `49d8991`)
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 35.61s`, 0 errors.
+- `cargo test --release --lib -p terraria_rs inv_sort`: 7 passed, 0 failed (fixtures equal `sort_inventory`, locked and 905 gates, decline and overflow decline, malformed args, wiring).
+- `cargo test --release --lib -p terraria_rs`: `test result: ok. 1713 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.56s`.
+- Not run, by the rule: sweeps, censuses, batteries, oracle runs.
+
+### Open for the user
+- No live sender for kind 9 exists (Q5); the client side (`trs_client`) has no record builder for it yet, as none was invented.
+- The brief's phrase "missing item 905 gates refuse" is read as: item 905 present skips the coin sort; it does not refuse. Confirm.
+- The overflow decline is reached only through `sort_coins`'s tries limit (two coin rows outside the placement slots); the test fixture uses that.
+
+### Handoff (to 8d4c; NOT started)
+8d4c: the C# executor for op 11 (`SortInventory()` on the host, in `csharp/common/PortDiag/PlayerSlotCalls.cs` beside op 9 and 10), the battery over the 200 fixture inventories. The battery and the full gate wait for the user's go.
