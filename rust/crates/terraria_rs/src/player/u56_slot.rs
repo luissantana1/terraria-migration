@@ -333,6 +333,7 @@ fn advance_left(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &
 }
 
 use super::pick_movement::{blocked_from_bank, pick_item_movement_action, PickFacts};
+use crate::item_sorting_layers::SortOutput;
 use crate::item::defaults::{apply_defaults, DefaultsEnv};
 
 /// The left click's facts: the host's `FitsAmmoSlot` answer for the carried item, the open container for the bank rule.
@@ -992,9 +993,9 @@ fn next_hide_buff(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<Playe
 // ---- Plan 70 8d2e E-a, kind G `CHEST_BUTTON` (command kind 8), entry 902 ----
 // Wire format (fixed by E-a; the command record is [`PlayerLocalCommand`] with `kind` 8, `reserved` 0): `ints[0]` the button
 // id, `ints[1]` and `ints[2]` reserved and 0. Entry args: the same three ints. Output: DONE, no ints.
-// * Button 4, Sort: `ItemSorting.SortChest()` is the host CALL `PLAYER_CALL_SLOT_FX` op `SLOT_FX_SORT_CHEST`, with i2 = the open
-//   container (`record.chest`; the host checks it against its own `Main.player[Main.myPlayer].chest`). The sort works on the
-//   store's rows through the handle, so the host runs the vanilla body and the native entry only routes it.
+// * Button 4, Sort: native (E2-3, decisions 47 and 48): `native_sort_plan` / `native_sort_step`, the glow as CALL op
+//   `SLOT_FX_SET_GLOW` (10), one per resume, then the rows. The host `ItemSorting.SortChest()` (CALL op `SLOT_FX_SORT_CHEST`, 9,
+//   i2 = the open container) runs only on a decline (netMode 1, a missing table or name, a `SortError`, an overflow spawn or a sync slot).
 // * `record.chest == -1` (nothing open): DONE with no work, as vanilla's `SortChest` does (`chest != -1`).
 // * Declines, before any write, so the managed `ChestUI` body runs: buttons 0 to 3 (LootAll, DepositAll, QuickStack, Restock:
 //   E-b to E-d), any other id, reserved words not zero, and a container below -5.
@@ -1010,6 +1011,7 @@ const P_CHEST_SORT: u16 = 1;
 const P_CHEST_DEPOSIT: u16 = 2;
 const P_CHEST_LOOT: u16 = 3;
 const P_CHEST_RESTOCK: u16 = 4;
+const P_CHEST_GLOW: u16 = 5;
 
 /// The entry arguments (`PLAYER_ENTRY_CHEST_BUTTON`) of a kind G record: the three ints as they are.
 pub fn chest_button_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
@@ -1021,6 +1023,11 @@ fn advance_chest_button(state: &mut PlayerState, host: Option<&PlayerHostResult>
     match (state.phase, host) {
         (0, None) => start_chest_button(state, ctx),
         (P_CHEST_SORT, Some(_)) => done_chest_button(state),
+        // The native sort's glow calls (decision 48); the plan is recomputed from the unchanged rows.
+        (P_CHEST_GLOW, Some(_)) => {
+            let plan = native_sort_plan(state).ok_or(PLAYER_ERR_BAD_STATE)?;
+            native_sort_step(state, plan)
+        }
         // The deposit and quick-stack loops resume here after each sound or coin command; `scratch[0]` is the button.
         (P_CHEST_DEPOSIT, Some(_)) if state.scratch[0] == CHEST_BUTTON_DEPOSIT_ALL => deposit_drive(state, ctx),
         (P_CHEST_DEPOSIT, Some(_)) if state.scratch[0] == CHEST_BUTTON_QUICK_STACK => quick_drive(state, ctx),
@@ -1068,48 +1075,66 @@ fn start_chest_button(state: &mut PlayerState, ctx: &PlayerContext) -> Result<Pl
     }
     // Plan 70 8d2e E2-3: the native sort completes only when it routes no effect (see `native_chest_sort`); otherwise the
     // host sort (CALL op 9) runs as before.
-    if native_chest_sort(state) {
-        return done_chest_button(state);
+    if let Some(plan) = native_sort_plan(state) {
+        state.scratch[3] = 0;
+        return native_sort_step(state, plan);
     }
     let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_SORT_CHEST).int(chest).build()?;
     yield_at(state, P_CHEST_SORT, c)
 }
 
-/// Plan 70 8d2e E2-3: `ItemSorting.SortChest()` on the open container (world chest or bank) natively, from the native sort tables
-/// (`item_sorting_tables`) and the owner's damage multipliers. Returns true when the sort completed and its rows are written
-/// (the only effect of a native sort is the row order). Returns false, with nothing written, for every other case: netMode 1, an
-/// absent container or table, a name table not pushed, any `SortError` (Unsupported, Invariant, BadInput: decision 47 (b)), and
-/// any run that would route glow, an overflow spawn or a sync slot (no route exists; the host sort runs them).
-fn native_chest_sort(state: &mut PlayerState) -> bool {
+/// Plan 70 8d2e E2-3 (glow routed by decision 48): `ItemSorting.SortChest()` on the open container (world chest or bank)
+/// natively, from the native sort tables (`item_sorting_tables`) and the owner's damage multipliers. Returns the plan: the rows
+/// before the sort and the output, when the sort can complete natively. None (nothing written) for every other case: netMode 1,
+/// an absent container or table, a name table not pushed, any `SortError` (Unsupported, Invariant, BadInput: decision 47 (b)),
+/// and any run that would route an overflow spawn or a sync slot (no route exists; the host sort runs them).
+fn native_sort_plan(state: &PlayerState) -> Option<(Vec<ItemRecord>, SortOutput)> {
+    use crate::item::registry;
     use crate::item_sorting::NativeSortLookups;
     use crate::item_sorting_layers::{sort_container, SortTables};
     use crate::item_sorting_tables::{completes_natively, names, sort_tables};
     let net_mode = { state.input.net_mode };
     if net_mode == 1 {
-        return false;
+        return None;
     }
     let chest = state.record.chest;
-    let Ok(key) = chest_key(state) else { return false };
-    let Ok(rows) = container_rows(key) else { return false };
-    let Ok(tables) = sort_tables(state.input.has(PLAYER_WORLD_REMIX)) else { return false };
-    let Some(names) = names() else { return false };
-    let Ok(count) = crate::item::registry::item_count() else { return false };
+    let key = chest_key(state).ok()?;
+    let rows = container_rows(key).ok()?;
+    let tables = sort_tables(state.input.has(PLAYER_WORLD_REMIX)).ok()?;
+    let names = names()?;
+    let count = registry::item_count().ok()?;
     let lk = NativeSortLookups { item_count: count };
     let damage = {
         let r = &state.record;
         [r.melee_damage, r.ranged_damage, r.magic_damage, r.minion_damage]
     };
     let t = SortTables { records: &tables.records, names: &names, white: &tables.white, lk: &lk };
-    let Ok(out) = sort_container(&rows, &t, damage, chest, net_mode) else { return false };
+    let out = sort_container(&rows, &t, damage, chest, net_mode).ok()?;
     if !completes_natively(&out.effects) {
-        return false;
+        return None;
     }
-    for (i, (before, after)) in rows.iter().zip(out.rows.iter()).enumerate() {
-        if before != after && cont_put(key, i as i32, *after).is_err() {
-            return false;
+    Some((rows, out))
+}
+
+/// One step of a native chest sort (decision 48): every glow of the plan is one CALL 866 op `SLOT_FX_SET_GLOW` (i2 slot, i3 chest,
+/// floats[0] the value), in the glow loop's order, yielded one per resume. The plan is recomputed on each resume from the rows,
+/// which are unchanged until the last glow has played (the glow reads no row, so its order against the writes is not observable).
+/// Then the changed rows are written with `cont_put` and the entry is DONE. `scratch[3]` counts the glows played.
+fn native_sort_step(state: &mut PlayerState, plan: (Vec<ItemRecord>, SortOutput)) -> Result<PlayerCommand, i32> {
+    let (before, out) = plan;
+    let i = state.scratch[3] as usize;
+    if let Some(g) = out.effects.glow.get(i) {
+        state.scratch[3] += 1;
+        let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_SET_GLOW).int(g.slot as i32).bool(g.chest).float(g.value).build()?;
+        return yield_at(state, P_CHEST_GLOW, c);
+    }
+    let key = chest_key(state)?;
+    for (r, (b, a)) in before.iter().zip(out.rows.iter()).enumerate() {
+        if b != a {
+            cont_put(key, r as i32, *a)?;
         }
     }
-    true
+    done_chest_button(state)
 }
 
 // ---- Plan 70 8d2e E-b: DepositAll (button 1) and QuickStack (button 2), native ----
@@ -2028,6 +2053,10 @@ mod chest_button_tests {
 
     #[test]
     fn sort_is_one_host_call_with_the_open_container_then_done() {
+        // Without the names table the native sort declines, so the host sort runs (decision 47 (b)); the lock keeps the glow
+        // tests from setting the table meanwhile.
+        let _g = crate::item_sorting_tables::TEST_NAMES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::item_sorting_tables::test_set_names(None);
         for chest in [-2, -3, -4, -5, 0, 7] {
             let (status, seen) = drive(CHEST_BUTTON_SORT, 0, 0, chest);
             assert_eq!(status, 0, "chest {chest}");
@@ -3142,5 +3171,103 @@ mod chest_loot_restock_tests {
         assert_eq!({ items[57].record.type_ }, 40);
         assert_eq!({ items[57].record.stack }, 50);
         test_clear_bank(owner, 0);
+    }
+}
+
+#[cfg(test)]
+mod chest_sort_glow_tests {
+    use super::*;
+    use crate::chest_store::test_set_bank;
+    use crate::item_sorting_tables::{test_set_names, TEST_NAMES_LOCK};
+    use crate::player::tests::{item_table, resume_items, run_item_entry};
+
+    fn ready() {
+        let _ = crate::item::registry::set_item_count(crate::item::defaults_table::VANILLA_ITEM_COUNT);
+        crate::item::registry::set_world_conditions(0);
+    }
+
+    fn bank(rows: &[(usize, i32, i32, i32)]) -> Vec<ItemRecord> {
+        let mut v = vec![ItemRecord::new_item(); 40];
+        for &(i, t, s, m) in rows {
+            v[i].type_ = t;
+            v[i].stack = s;
+            v[i].max_stack = m;
+        }
+        v
+    }
+
+    /// One command seen by the test: its kind, the 866 op, i2, i3, the float, and the container rows at the moment it was emitted.
+    struct Step {
+        kind: u16,
+        call: i32,
+        op: i32,
+        slot: i32,
+        chest: i32,
+        value: f32,
+        store: Vec<ItemRecord>,
+    }
+
+    /// Drives entry 902, button 4 (Sort), on the piggy bank (-2) of `owner`, and records every command with the store at that point.
+    fn drive_sort(owner: i32) -> (i32, Vec<Step>) {
+        let mut items = item_table();
+        let args = OutWriter::done().int(CHEST_BUTTON_SORT).int(0).int(0).build().unwrap();
+        let mut record = PlayerRecord::default();
+        record.who_am_i = owner;
+        record.chest = -2;
+        let key = crate::sim::snapshot::container_key(owner as u8, -2).unwrap();
+        let (mut status, mut state, mut c) = run_item_entry(PLAYER_ENTRY_CHEST_BUTTON, args, record, PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
+        let mut steps = Vec::new();
+        while status == 0 && c.kind != PLAYER_CMD_DONE {
+            let (ints, floats) = ({ c.ints }, { c.floats });
+            steps.push(Step { kind: c.kind, call: ints[0], op: ints[1], slot: ints[2], chest: ints[3], value: floats[0], store: container_rows(key).unwrap() });
+            let (s, n, next) = resume_items(&state, PlayerHostResult::default(), &mut items);
+            status = s;
+            state = n;
+            c = next;
+        }
+        (status, steps)
+    }
+
+    #[test]
+    fn glow_calls_carry_the_plan_slots_and_values_in_order_and_the_rows_are_written_last() {
+        let _g = TEST_NAMES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        ready();
+        let owner = 44;
+        let names = vec![String::new(); crate::item::defaults_table::VANILLA_ITEM_COUNT as usize + 48];
+        test_set_names(Some(names));
+        // Four single items of different types: a non-trivial order, so the sort changes the rows.
+        // Real items: the native defaults record of each type with its stack (a bare row would disagree with its white list).
+        let defaults = crate::item_sorting_tables::sort_tables(false).expect("tables");
+        let mut input = vec![ItemRecord::new_item(); 40];
+        for (i, t) in [5, 1, 3, 2].into_iter().enumerate() {
+            input[i] = defaults.records[(t + 48) as usize];
+            input[i].stack = 1;
+        }
+        test_set_bank(owner, 0, &input);
+        let key = crate::sim::snapshot::container_key(owner as u8, -2).unwrap();
+        // The expected plan, from the same unchanged store.
+        let mut pre = PlayerState::default();
+        pre.record.who_am_i = owner;
+        pre.record.chest = -2;
+        let (rows_before, out) = native_sort_plan(&pre).expect("the native sort completes with glow only");
+        assert_eq!(rows_before, input, "the store holds the input before the sort");
+        assert_ne!(out.rows, input, "the sort changes the rows, so the write is observable");
+        assert!(!out.effects.glow.is_empty());
+
+        let (status, steps) = drive_sort(owner);
+        assert_eq!(status, 0);
+        assert_eq!(steps.len(), out.effects.glow.len(), "one CALL per glow, nothing else");
+        for (step, g) in steps.iter().zip(out.effects.glow.iter()) {
+            assert_eq!(step.kind, PLAYER_CMD_CALL);
+            assert_eq!(step.call, PLAYER_CALL_SLOT_FX, "CALL 866");
+            assert_eq!(step.op, SLOT_FX_SET_GLOW, "the op number");
+            assert_eq!(step.slot, g.slot as i32, "i2 is the slot");
+            assert_eq!(step.chest, g.chest as i32, "i3 is the chest flag");
+            assert_eq!(step.value.to_bits(), g.value.to_bits(), "the glow value, bit for bit");
+            assert_eq!(step.store, input, "no row is written while glows are still to play");
+        }
+        let after = container_rows(key).unwrap();
+        assert_eq!(after, out.rows, "the sorted rows are written after the last glow");
+        test_set_names(None);
     }
 }

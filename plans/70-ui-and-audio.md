@@ -4791,7 +4791,7 @@ Open risks for E2-2 (carried from E2-1):
 | (1) netDefaults(-48..count) built natively | DONE | `sort_tables`, cached per world word. Not compared with the managed `netDefaults` table yet (the battery is not run). |
 | (1) white lists, names of tile layers | DONE / DONE | `setup_white_lists` on the native records. The names are the pushed `Lang` names; the `Item.Name` override (7 pristine call sites: achievement cards, title link, crafting text) only sets fake UI items, never container rows, so the native table does not model it. |
 | (2) button 4 native on the store's rows | PARTLY | Native runs `sort_container` (world chest and banks) with the owner's damage (`melee_damage` .. `minion_damage` of the record). It completes only when there are no glow, sync or spawn effects. |
-| (2) glow (`ItemSlot.SetGlow`) | NOT DONE: no route | Vanilla `SortChest` passes `withFeedback: true` and glows every placed item, so any container with a sortable row declines to op 9. CALL 866 has no glow op; adding one is a new ABI op and was not approved. |
+| (2) glow (`ItemSlot.SetGlow`) | DONE (E2-3 glow status, decision 48): CALL 866 op 10 `SLOT_FX_SET_GLOW` | Vanilla `SortChest` passes `withFeedback: true` and glows every placed item; the native sort now routes each glow as op 10 (see "8d2e E2-3 glow status"). |
 | (2) overflow spawns | N/A for the chest sort | `SortCoins` runs only in the inventory sort, which is not part of entry 902. |
 | (2) message 32 sync | declined | netMode 1 declines to op 9 (step 13). |
 | (2) inventory sort button (`SortInventory()`) | NOT DONE | Not a chest button; not in entry 902. Left to the host. |
@@ -4824,6 +4824,37 @@ What this means in practice: the native sort does real work only once a glow rou
 ### Handoff
 - For the user: decide the glow route (a new CALL 866 op carrying `(slot, value, chest)`, which is an ABI change, or the client keeps the glow from the host sort's effect, or leave the native sort as the no-op path). Until then the native sort cannot complete on a container with items.
 - The battery (`[CHEST-BUTTON-BATTERY] sort (button 4, E2-3)`) is the gate for this part and is not run.
+
+## 8d2e E2-3 glow status (2026-12-15): glow DONE (decision 48: CALL 866 op 10 `SLOT_FX_SET_GLOW`); button 4 native for non-empty containers; ABI number 39 unchanged (ops add no bump); compile and unit tests only; battery NOT run; no snapshot bump, no new field, no client value, no play test
+
+### What changed (exact)
+- `rust/crates/terraria_rs/src/player.rs`: `SLOT_FX_SET_GLOW: i32 = 10` (after `SLOT_FX_SORT_CHEST`). 8 stays reserved for `SLOT_FX_CHEST_SYNC` (the "NEW CALL 866 ops" row above).
+- `csharp/common/PortDiag/PlayerSlotCalls.cs`: `SlotCall.SetGlow = 10`; `ExecuteSlotCall` case: `ItemSlot.SetGlow(c.Ints[2], c.Floats[0], c.Ints[3] != 0)` (i2 slot, i3 chest, floats[0] the value); a negative slot declines.
+- `rust/crates/terraria_rs/src/player/u56_slot.rs`: `native_chest_sort` replaced by `native_sort_plan(state) -> Option<(rows before, SortOutput)>` (the same declines as before, except glow) and `native_sort_step(state, plan)`: one `SLOT_FX_SET_GLOW` CALL per glow of the plan, yielded one per resume (phase `P_CHEST_GLOW` = 5, `scratch[3]` = glows played), then the changed rows are written with `cont_put` and the entry is DONE. The plan is recomputed on every resume from the rows, which are unchanged until the writes.
+- `rust/crates/terraria_rs/src/item_sorting_tables.rs`: `completes_natively` ignores glow (overflow spawns and sync slots still decline); test `glow_completes_natively_but_spawn_or_sync_declines`. Test-only `TEST_NAMES_LOCK` and `test_set_names`: the names table is process-global, so the host-route test holds the lock and sets it unset.
+- `csharp/server/PortDiag/ChestButtonBattery.cs`: the sort states expect the native route for every container (`expectHost` is constant false: zero host runs); the sort line reads `native-computed N, host sort N`. Not run.
+
+### Decisions taken in the code (recorded in decision 48; the user may overrule)
+- **The op number is 10**, not 8 (8 is reserved in the plan for `SLOT_FX_CHEST_SYNC`).
+- **Glow comes before the writes, not after.** Vanilla glows each placed slot and then writes it; the glow reads no row, so only the glow order is observable, and it is the placement order in both. The writes come last so the plan can be recomputed from unchanged rows on each resume.
+- **No ABI bump.** `trs_abi_version` stays 39: the CALL ops 0-7 and 9 were added without one.
+
+### Tests (Rust, `cargo test --release -p terraria_rs`, the touched modules only)
+- `chest_sort_glow_tests::glow_calls_carry_the_plan_slots_and_values_in_order_and_the_rows_are_written_last` (new): four real items in the piggy bank (-2) of owner 44. One CALL per glow: CALL 866, op 10, i2 = the planned slot, i3 = chest 1, floats[0] = the plan's value (bit for bit). Every step sees the input rows; the store equals the sorted rows at the end; the sort changes the rows (asserted).
+- `sort_is_one_host_call_with_the_open_container_then_done` (existing): now holds the names lock and unsets the names, so the host route is still what it checks.
+
+### Build and test lines (verbatim)
+- `cd rust && cargo build --release -p terraria_rs`: `    Finished \`release\` profile [optimized] target(s) in 26.64s` (0 errors).
+- `cargo test --release -p terraria_rs item_sorting`: `test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 1643 filtered out; finished in 0.10s`
+- `cargo test --release -p terraria_rs u56`: `test result: ok. 54 passed; 0 failed; 0 ignored; 0 measured; 1635 filtered out; finished in 0.10s`
+- `cargo test --release -p terraria_rs chest_button`: `test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 1683 filtered out; finished in 0.00s`
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`
+- Not run, by the rule: the whole workspace test, sweeps, censuses, the `[CHEST-BUTTON-BATTERY]` battery, oracle runs.
+
+### Open for the user
+- Decide whether the glow-before-write order (decision 48) and the no-bump reading of the op are right; both are the agent's calls on the brief's wording.
+- The battery sort lines have not been run; the first run will show whether the native sort matches vanilla on non-empty containers.
 
 ## Decisions of 2026-12-14 (8d2e go; decision 44, recorded 2026-12-14, before part A)
 

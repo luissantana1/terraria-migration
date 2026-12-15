@@ -154,10 +154,22 @@ pub fn names_from_parts(count: usize, blob: &[u8], offsets: &[i32]) -> Result<Ve
     Ok(out)
 }
 
-/// The native run completes only when it routes no effect: glow, overflow spawns and sync slots have no route (CALL 866 has
-/// no glow op), so any of them declines the whole sort to the host call (rows unchanged).
+/// The native run completes when every effect has a route: glow goes through CALL 866 op 10 (`SLOT_FX_SET_GLOW`, decision 48);
+/// overflow spawns and sync slots have no route, so either one declines the whole sort to the host call (rows unchanged).
 pub fn completes_natively(e: &SortEffects) -> bool {
-    e.glow.is_empty() && e.overflow_spawns.is_empty() && e.sync_slots.is_empty()
+    e.overflow_spawns.is_empty() && e.sync_slots.is_empty()
+}
+
+/// Test helpers (plan 70 8d2e E2-3, decision 48): the names table is process-global, so a test that sets it or needs it unset holds
+/// `TEST_NAMES_LOCK` for its whole run.
+#[cfg(test)]
+pub static TEST_NAMES_LOCK: Mutex<()> = Mutex::new(());
+
+#[cfg(test)]
+pub fn test_set_names(v: Option<Vec<String>>) {
+    if let Ok(mut g) = NAMES.lock() {
+        *g = v.map(Arc::new);
+    }
 }
 
 /// `trs_item_sort_names_push`: the startup push of the item names (decision 47). `count` must be the registry's count.
@@ -224,12 +236,12 @@ mod tests {
     }
 
     #[test]
-    fn any_glow_spawn_or_sync_declines_the_native_run() {
+    fn glow_completes_natively_but_spawn_or_sync_declines() {
         use crate::item_sorting_layers::GlowEffect;
         let mut e = SortEffects::default();
         assert!(completes_natively(&e));
         e.glow.push(GlowEffect { slot: 0, value: 0.5, chest: true });
-        assert!(!completes_natively(&e));
+        assert!(completes_natively(&e), "glow has a route (decision 48)");
         let e = SortEffects { overflow_spawns: vec![(71, 1)], ..Default::default() };
         assert!(!completes_natively(&e));
         let e = SortEffects { sync_slots: vec![3], ..Default::default() };

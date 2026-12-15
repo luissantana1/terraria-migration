@@ -1486,6 +1486,10 @@ pub const SLOT_FX_HIDE_TOGGLE: i32 = 7;
 /// `ItemSorting.SortChest()` (plan 70 8d2e E-a, kind G button 4, vanilla `ChestUI` sort): the host runs the managed sort on the
 /// container the owner has open (`Main.player[Main.myPlayer].chest`); i2 the container (`record.chest`), checked by the host.
 pub const SLOT_FX_SORT_CHEST: i32 = 9;
+/// `ItemSlot.SetGlow(slot, glowTime, chest)` (plan 70 8d2e E2-3, decision 48): the sort's glow, one call per placed item, in the
+/// vanilla glow loop's order: i2 slot, i3 chest (0 or 1), floats[0] the glow value (f32). Number 8 stays reserved for
+/// `SLOT_FX_CHEST_SYNC` (plan 70).
+pub const SLOT_FX_SET_GLOW: i32 = 10;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.

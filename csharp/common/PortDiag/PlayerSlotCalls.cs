@@ -31,6 +31,9 @@ internal static class SlotCall
 	internal const int FavoriteCursor = 3;
 	// kind G (entry 902, plan 70 8d2e E-a): ItemSorting.SortChest() on the open container; i2 is the container (record.chest).
 	internal const int SortChest = 9;
+	// kind G button 4 glow (plan 70 8d2e E2-3, decision 48): ItemSlot.SetGlow(slot, value, chest) from the native sort's glow loop;
+	// i2 slot, i3 chest (0 or 1), floats[0] the glow value. Number 8 stays reserved for SLOT_FX_CHEST_SYNC.
+	internal const int SetGlow = 10;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -106,6 +109,11 @@ internal static unsafe partial class PlayerBridge
 					if (ChestBridge.On && chest != -1) ChestBridge.Touch(chest >= 0 ? Main.chest[chest] : p.GetCurrentContainer());
 					return true;
 				}
+			case SlotCall.SetGlow:
+				// ItemSorting's glow loop: `ItemSlot.SetGlow(num5, num4, Main.player[Main.myPlayer].chest != -1)`, the value as a float.
+				if (c.Ints[2] < 0) return false;
+				ItemSlot.SetGlow(c.Ints[2], c.Floats[0], c.Ints[3] != 0);
+				return true;
 			case SlotCall.TurnToAir:
 				// ItemSlot.OverrideLeftClick's `item.TurnToAir()` on the inventory object (the managed call, so SetDefaults(0) keeps its fields).
 				if (c.Ints[2] < 0 || c.Ints[2] >= p.inventory.Length) return false;
