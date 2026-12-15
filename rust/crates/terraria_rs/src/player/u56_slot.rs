@@ -333,6 +333,7 @@ fn advance_left(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &
 }
 
 use super::pick_movement::{blocked_from_bank, pick_item_movement_action, PickFacts};
+use crate::item::defaults::{apply_defaults, DefaultsEnv};
 
 /// The left click's facts: the host's `FitsAmmoSlot` answer for the carried item, the open container for the bank rule.
 struct LeftFacts {
@@ -1076,8 +1077,8 @@ fn start_chest_button(state: &mut PlayerState, ctx: &PlayerContext) -> Result<Pl
 // move (`PLAYER_CMD_SOUND`), and for DepositAll `CoinSlot.ForceSlotState(slot, 0, inv[slot])` per qualifying slot (CALL 866 op 1).
 // `ItemSlot.DisplayTransfer_OneWay` is a no-op here (`TryDisplayTransfer` returns false, pristine ItemSlot.cs 3471), so it is not
 // an effect. Declined before any write: netMode 1 (the sync messages stay host-side), chest -1 and below -5 (vanilla throws or
-// has no container), an absent row, and a target container that `ChestUI.MoveCoins` would change (a coin row, or a malformed row
-// that its normalisation rewrites). DepositAll always calls MoveCoins on its target; QuickStack only on the banks (-2..-5).
+// has no container), and an absent row. DepositAll always calls MoveCoins on its target; QuickStack only on the banks (-2..-5).
+// MoveCoins itself is native since E-d (`run_move_coins`, before the loops; its sound is yielded first).
 //
 // Each command is yielded after the writes of its move, with the next state already stored; the sound does not read state, so
 // the order of the write and the sound is not observable. The loops keep their position in `locals` (`CD_*`) and, for QuickStack,
@@ -1102,7 +1103,7 @@ const CHEST_DEPOSIT_LAST_SLOT: i32 = 50;
 const CHEST_BANK_LAST_SLOT: i32 = 54;
 
 /// `Main.netMode == 1` is the client; the sync messages (32) stay host-side (plan 70 step 13).
-fn chest_button_gate(state: &PlayerState, ctx: &PlayerContext, moves_coins: bool) -> Result<i32, i32> {
+fn chest_button_gate(state: &PlayerState, ctx: &PlayerContext) -> Result<i32, i32> {
     let net_mode = { state.input.net_mode };
     if net_mode == 1 {
         return Err(PLAYER_ERR_DECLINED);
@@ -1118,13 +1119,10 @@ fn chest_button_gate(state: &PlayerState, ctx: &PlayerContext, moves_coins: bool
             return Err(PLAYER_ERR_DECLINED);
         }
     }
+    // An absent container row declines; coins do not (plan 70 E-d: MoveCoins is native, `run_move_coins`).
     let len = crate::chest_store::container_len(key) as i32;
-    let mut rows = Vec::with_capacity(len.max(0) as usize);
     for i in 0..len {
-        rows.push(cont_row(key, i).map_err(|_| PLAYER_ERR_DECLINED)?);
-    }
-    if moves_coins && coin_move_possible(&rows) {
-        return Err(PLAYER_ERR_DECLINED);
+        cont_row(key, i).map_err(|_| PLAYER_ERR_DECLINED)?;
     }
     Ok(key)
 }
@@ -1154,10 +1152,192 @@ fn is_coin_row(r: &ItemRecord) -> bool {
     (71..=74).contains(&t)
 }
 
-/// `ChestUI.MoveCoins`: a coin with stack above 0 moves coins (decline); a row with stack below 1 or type below 1 that is not the
-/// default record is rewritten by its first loop (decline). Otherwise MoveCoins returns before any write.
-fn coin_move_possible(rows: &[ItemRecord]) -> bool {
-    rows.iter().any(|r| (r.stack > 0 && is_coin_row(r)) || ((r.stack < 1 || r.type_ < 1) && *r != ItemRecord::new_item()))
+// ---- Plan 70 8d2e E-d: `ChestUI.MoveCoins` (pristine ChestUI.cs 993-1204), native ----
+//
+// DepositAll (button 1) calls it on the owner's inventory and the target container (ChestUI.cs 541-557); QuickStack (button 2) on
+// the banks only (665-680). LootAll and Restock never call it (plan 70, E-c "Finding"). The mirror keeps vanilla's order of
+// operations and its quirks: the container's coin stacks and empty rows are gathered (the first loop also resets malformed
+// rows), the inventory's non-favourited coin stacks (rows 0..57, not 58) are gathered, the copper, silver, gold and platinum counts
+// carry at 100 (platinum never carries), each coin slot gets back its own denomination first, then the highest denominations fill
+// the other empty rows, then the inventory's emptied slots, then the leftover empty rows. `PlaySound(7)` is last and plays only
+// when coins came out of the inventory and none went back into it. Nothing is returned that DepositAll or QuickStack read:
+// `Utils.CoinsCount` never sets `overFlowing`, so the vanilla return value is only a difference, and both callers ignore it.
+// The effect is the sound command (the caller yields it after the writes). Net mode 1 declines before this (E-b gate).
+
+/// `Item.type` 71..74 as the denomination index 1..4; 0 for any other type.
+fn coin_index(t: i32) -> usize {
+    match t {
+        71 => 1,
+        72 => 2,
+        73 => 3,
+        74 => 4,
+        _ => 0,
+    }
+}
+
+/// `SetDefaults(71 + denom)` on a new Item (denom 0..3); the caller sets the stack and clamps it to `max_stack`.
+fn coin_item<E: DefaultsEnv>(env: &E, denom: usize) -> Result<ItemRecord, i32> {
+    let mut r = ItemRecord::new_item();
+    apply_defaults(&mut r, 71 + denom as i32, env).map_err(|_| PLAYER_ERR_DECLINED)?;
+    Ok(r)
+}
+
+/// `List.Remove(value)`: the first occurrence, if any.
+fn remove_value(v: &mut Vec<usize>, x: usize) {
+    if let Some(p) = v.iter().position(|&y| y == x) {
+        v.remove(p);
+    }
+}
+
+/// `ChestUI.MoveCoins(pInv, cInv, cInv.Length)` on copies: `inv` the owner's rows 0..=58 (`pInv`), `cont` the target container
+/// rows (`cInv`). Changes both in place; returns the sound 7 flag.
+fn move_coins<E: DefaultsEnv>(env: &E, inv: &mut [ItemRecord], cont: &mut [ItemRecord]) -> Result<bool, i32> {
+    let n = cont.len();
+    let mut array = [0i32; 4];
+    let mut list: Vec<usize> = Vec::new();
+    let mut list2: Vec<usize> = Vec::new();
+    let mut flag = false;
+    let mut flag2 = false;
+    let mut array2: Vec<i32> = vec![-1; n];
+    // First loop: the container's rows. Empty or malformed rows go to list2 and are reset; coin stacks are taken (their
+    // denomination is kept in array2 for the return to their own slot).
+    for i in 0..n {
+        array2[i] = -1;
+        if cont[i].stack < 1 || cont[i].type_ < 1 {
+            list2.push(i);
+            cont[i] = ItemRecord::new_item();
+        }
+        if cont[i].stack > 0 {
+            let num2 = coin_index(cont[i].type_);
+            array2[i] = num2 as i32 - 1;
+            if num2 > 0 {
+                array[num2 - 1] += cont[i].stack;
+                list2.push(i);
+                cont[i] = ItemRecord::new_item();
+                flag2 = true;
+            }
+        }
+    }
+    if !flag2 {
+        // Vanilla returns 0 here; the first loop's resets above are already written.
+        return Ok(false);
+    }
+    // The inventory's non-favourited coin stacks (`j != 58`).
+    for j in 0..inv.len() {
+        if j != 58 && inv[j].stack > 0 && inv[j].favorited == 0 {
+            let num3 = coin_index(inv[j].type_);
+            if num3 > 0 {
+                flag = true;
+                array[num3 - 1] += inv[j].stack;
+                list.push(j);
+                inv[j] = ItemRecord::new_item();
+            }
+        }
+    }
+    // Carry: 100 of a denomination makes one of the next; platinum (index 3) never carries.
+    for k in 0..3 {
+        while array[k] >= 100 {
+            array[k] -= 100;
+            array[k + 1] += 1;
+        }
+    }
+    // Second loop: each empty container slot gets its own denomination back, if that is left.
+    for l in 0..n {
+        if array2[l] < 0 || cont[l].type_ != 0 {
+            continue;
+        }
+        let d = array2[l] as usize;
+        if array[d] > 0 {
+            let mut r = coin_item(env, d)?;
+            r.stack = array[d].min(r.max_stack);
+            array[d] -= r.stack;
+            cont[l] = r;
+            array2[l] = -1;
+        }
+        remove_value(&mut list2, l);
+    }
+    // Third loop: the remaining empty container slots take the highest denomination left.
+    for m in 0..n {
+        if array2[m] < 0 || cont[m].type_ != 0 {
+            continue;
+        }
+        let mut d: i32 = 3;
+        while d >= 0 {
+            let u = d as usize;
+            if array[u] > 0 {
+                let mut r = coin_item(env, u)?;
+                r.stack = array[u].min(r.max_stack);
+                array[u] -= r.stack;
+                cont[m] = r;
+                array2[m] = -1;
+                break;
+            }
+            d -= 1;
+        }
+        remove_value(&mut list2, m);
+    }
+    // Fourth loop: the rest of list2 (empty rows that were not coin slots), highest denomination first.
+    while !list2.is_empty() {
+        let num8 = list2[0];
+        let mut d: i32 = 3;
+        while d >= 0 {
+            let u = d as usize;
+            if array[u] > 0 {
+                let mut r = coin_item(env, u)?;
+                r.stack = array[u].min(r.max_stack);
+                array[u] -= r.stack;
+                cont[num8] = r;
+                break;
+            }
+            d -= 1;
+        }
+        list2.remove(0);
+    }
+    // Fifth loop: the inventory slots the coins came out of, highest denomination first.
+    let mut d: i32 = 3;
+    while d >= 0 && !list.is_empty() {
+        let u = d as usize;
+        let num11 = list[0];
+        if array[u] > 0 {
+            let mut r = coin_item(env, u)?;
+            r.stack = array[u].min(r.max_stack);
+            array[u] -= r.stack;
+            inv[num11] = r;
+            flag = false;
+            list.remove(0);
+        }
+        if array[u] <= 0 {
+            d -= 1;
+        }
+    }
+    Ok(flag)
+}
+
+/// Runs `ChestUI.MoveCoins` for the container `key` on the owner's inventory rows 0..=58: declines before any write when a
+/// native lookup has no copy (the fault cell); then writes the changed rows (inventory through `set_item`, the container through
+/// the store). Returns the sound flag, which the caller yields after these writes.
+fn run_move_coins(state: &mut PlayerState, ctx: &PlayerContext, key: i32) -> Result<bool, i32> {
+    let before_inv = inventory_rows(ctx)?;
+    let before_cont = container_rows(key)?;
+    let mut inv = before_inv.clone();
+    let mut cont = before_cont.clone();
+    let fault = std::cell::Cell::new(0);
+    let env = crate::item::world_native::NativeDefaults::new(ctx.input.has(PLAYER_WORLD_REMIX), &fault);
+    let sound = move_coins(&env, &mut inv, &mut cont)?;
+    if fault.get() != 0 {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    for r in 0..inv.len() {
+        if inv[r] != before_inv[r] {
+            set_item(state, ctx, r as i32, inv[r])?;
+        }
+    }
+    for r in 0..cont.len() {
+        if cont[r] != before_cont[r] {
+            cont_put(key, r as i32, cont[r])?;
+        }
+    }
+    Ok(sound)
 }
 
 /// `Item.CanStack` (the same type and prefix) on two records.
@@ -1213,10 +1393,15 @@ fn dict_bit(j: i32) -> u64 {
 }
 
 fn start_deposit(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
-    chest_button_gate(state, ctx, true)?;
+    let key = chest_button_gate(state, ctx)?;
+    // `ChestUI.DepositAll` calls MoveCoins on the target first (541-557); its sound comes after its writes, before the loop.
+    let sound = run_move_coins(state, ctx, key)?;
     state.locals[CD_NUM] = 49;
     state.locals[CD_ROW] = 0;
     state.locals[CD_STAGE] = D_NUM_START;
+    if sound {
+        return yield_at(state, P_CHEST_DEPOSIT, sound_seven());
+    }
     deposit_drive(state, ctx)
 }
 
@@ -1309,7 +1494,9 @@ fn deposit_drive(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerC
 /// at most 0) from the first slot of the dictionary, the first one as a whole record.
 fn start_quick(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     let chest = state.record.chest;
-    let key = chest_button_gate(state, ctx, chest <= -2)?;
+    let key = chest_button_gate(state, ctx)?;
+    // `ChestUI.QuickStack` calls MoveCoins for the banks only (665-680, the piggy bank, safe, forge and void vault); a world chest has none.
+    let sound = if chest <= -2 { run_move_coins(state, ctx, key)? } else { false };
     let len = crate::chest_store::container_len(key) as i32;
     let mut types = Vec::new();
     for i in 0..len {
@@ -1331,6 +1518,9 @@ fn start_quick(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCom
     state.locals[CD_NUM] = CHEST_QUICK_FIRST_SLOT;
     state.locals[CD_ROW] = 0;
     state.locals[CD_STAGE] = Q_ROW1;
+    if sound {
+        return yield_at(state, P_CHEST_DEPOSIT, sound_seven());
+    }
     quick_drive(state, ctx)
 }
 
@@ -1569,7 +1759,7 @@ fn loot_skips(src: &ItemRecord, chest: i32) -> bool {
 }
 
 fn start_loot(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
-    let key = chest_button_gate(state, ctx, false)?;
+    let key = chest_button_gate(state, ctx)?;
     let chest = state.record.chest;
     let owner = state.record.who_am_i == state.input.my_player;
     let mut inventory = inventory_rows(ctx)?;
@@ -1733,7 +1923,7 @@ fn restock_compute(inventory: &mut [ItemRecord], item: &mut [ItemRecord], lookup
 }
 
 fn start_restock(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
-    let key = chest_button_gate(state, ctx, false)?;
+    let key = chest_button_gate(state, ctx)?;
     let chest = state.record.chest;
     let before = inventory_rows(ctx)?;
     let cont_before = container_rows(key)?;
@@ -2540,6 +2730,13 @@ mod chest_deposit_tests {
     // Each test owns one player (the store is global; the tests run in parallel).
     const PIGGY: i32 = -2;
 
+    /// The defaults table needs the item count and the world conditions (MoveCoins' SetDefaults(71..74)); the bridge pushes both
+    /// in the server, so the tests push the vanilla count and no world condition. Every test calls this before its first drive.
+    fn ready_defaults() {
+        let _ = crate::item::registry::set_item_count(crate::item::defaults_table::VANILLA_ITEM_COUNT);
+        crate::item::registry::set_world_conditions(0);
+    }
+
     fn set_row(items: &mut [PlayerItemRow], row: usize, t: i32, stack: i32, max: i32, fav: u8) {
         items[row].record.type_ = t;
         items[row].record.stack = stack;
@@ -2601,16 +2798,147 @@ mod chest_deposit_tests {
         test_clear_bank(owner, 0);
     }
 
+    /// The bank's rows (piggy bank, row 0 to 39) as records.
+    fn bank_rows(owner: i32) -> Vec<ItemRecord> {
+        (0..40).map(|i| crate::chest_store::bank_row(owner, 0, i).map(|(r, _)| r).unwrap_or(ItemRecord::new_item())).collect()
+    }
+
+    /// (type, stack) of a record, by value (the record is packed).
+    fn ts(r: ItemRecord) -> (i32, i32) {
+        (r.type_, r.stack)
+    }
+
+    /// The coin value (copper units) of records: 1, 100, 10000 and 1000000 per copper, silver, gold and platinum stack item.
+    fn coin_value(rows: &[ItemRecord]) -> i64 {
+        rows.iter()
+            .map(|r| {
+                let s = r.stack as i64;
+                match r.type_ {
+                    71 => s,
+                    72 => s * 100,
+                    73 => s * 10_000,
+                    74 => s * 1_000_000,
+                    _ => 0,
+                }
+            })
+            .sum()
+    }
+
+    /// The owner's rows 0..=58 and the piggy bank, as records (for the value of all coins).
+    fn all_rows(owner: i32, items: &[PlayerItemRow]) -> Vec<ItemRecord> {
+        let mut v: Vec<ItemRecord> = (0..59).map(|i| items[i].record).collect();
+        v.extend(bank_rows(owner));
+        v
+    }
+
     #[test]
-    fn deposit_all_declines_a_bank_with_a_coin_and_net_mode_one() {
+    fn deposit_all_moves_coins_into_the_bank_and_keeps_their_value() {
+        let owner = 25;
+        let mut items = item_table();
+        ready_defaults();
+        set_row(&mut items, 12, 71, 40, 100, 0);
+        set_row(&mut items, 50, 72, 3, 100, 0);
+        set_row(&mut items, 13, 73, 2, 100, 1);
+        test_set_bank(owner, 0, &bank(&[(0, 71, 70, 100)]));
+        let before: i64 = coin_value(&all_rows(owner, &items));
+        let (status, _) = drive(owner, &mut items, 1, PIGGY, 0);
+        assert_eq!(status, 0);
+        assert_eq!(coin_value(&all_rows(owner, &items)), before, "MoveCoins and the deposit keep the coin value");
+        assert_eq!({ items[13].record.stack }, 2, "a favourited coin stack is not moved");
+        assert!(bank_rows(owner).iter().any(|r| r.type_ == 71 && r.stack > 0), "copper is in the bank");
+        test_clear_bank(owner, 0);
+    }
+
+    #[test]
+    fn deposit_all_caps_platinum_at_the_max_stack_per_slot() {
+        // Platinum keeps the item default maxStack (CommonMaxStack 9999, vanilla Item.SetDefaults): the cap is 9999 per slot.
+        let owner = 26;
+        let mut items = item_table();
+        ready_defaults();
+        set_row(&mut items, 13, 74, 9999, 9999, 0);
+        set_row(&mut items, 14, 74, 9999, 9999, 0);
+        set_row(&mut items, 15, 74, 5, 9999, 0);
+        test_set_bank(owner, 0, &bank(&[(0, 74, 9999, 9999)]));
+        let before: i64 = coin_value(&all_rows(owner, &items));
+        assert_eq!(drive(owner, &mut items, 1, PIGGY, 0).0, 0);
+        assert_eq!(coin_value(&all_rows(owner, &items)), before, "the platinum is kept over the slots");
+        assert!(all_rows(owner, &items).iter().all(|r| r.stack <= 9999), "no stack above 9999");
+        assert_eq!({ bank_rows(owner)[0].stack }, 9999, "the bank's first row is full");
+        test_clear_bank(owner, 0);
+    }
+
+    #[test]
+    fn quick_stack_with_a_full_bank_of_copper_carries_to_silver_in_row_zero() {
+        let owner = 27;
+        let mut items = item_table();
+        ready_defaults();
+        test_set_bank(owner, 0, &bank(&(0..40).map(|i| (i, 71, 100, 100)).collect::<Vec<_>>()));
+        let before: i64 = coin_value(&all_rows(owner, &items));
+        let (status, seen) = drive(owner, &mut items, 2, PIGGY, 0);
+        assert_eq!(status, 0);
+        assert_eq!(coin_value(&all_rows(owner, &items)), before, "4000 copper is kept");
+        let b = bank_rows(owner);
+        assert_eq!(ts(b[0]), (72, 40), "row 0 gets the 40 silver");
+        assert!(b[1..].iter().all(|r| r.stack == 0), "the other rows are empty");
+        assert!(seen.iter().all(|s| s.0 != PLAYER_CMD_SOUND), "no coin came out of the inventory: MoveCoins plays no sound");
+        test_clear_bank(owner, 0);
+    }
+
+    #[test]
+    fn quick_stack_puts_a_leftover_coin_in_the_first_empty_bank_row_before_the_inventory() {
+        // ChestUI.cs MoveCoins: the empty container rows (`list2`) take the leftover coins before the emptied inventory slots do.
+        let owner = 28;
+        let mut items = item_table();
+        ready_defaults();
+        set_row(&mut items, 12, 71, 40, 100, 0);
+        test_set_bank(owner, 0, &bank(&[(0, 71, 70, 100)]));
+        let before: i64 = coin_value(&all_rows(owner, &items));
+        let (status, seen) = drive(owner, &mut items, 2, PIGGY, 0);
+        assert_eq!(status, 0);
+        assert_eq!(coin_value(&all_rows(owner, &items)), before);
+        assert_eq!(ts(bank_rows(owner)[0]), (71, 10));
+        assert_eq!(ts(bank_rows(owner)[1]), (72, 1), "the silver goes to the first empty bank row");
+        assert_eq!({ items[12].record.stack }, 0, "the inventory slot stays empty");
+        assert_eq!(seen, vec![(PLAYER_CMD_SOUND, 7, -1, -1)], "no coin came back into the inventory: the sound plays");
+        test_clear_bank(owner, 0);
+    }
+
+    #[test]
+    fn deposit_all_with_no_coin_in_the_bank_leaves_inventory_coins_to_the_loop() {
+        let owner = 29;
+        let mut items = item_table();
+        ready_defaults();
+        set_row(&mut items, 10, 71, 40, 100, 1);
+        set_row(&mut items, 11, 72, 2, 100, 0);
+        test_set_bank(owner, 0, &bank(&[]));
+        let before: i64 = coin_value(&all_rows(owner, &items));
+        assert_eq!(drive(owner, &mut items, 1, PIGGY, 0).0, 0);
+        assert_eq!(coin_value(&all_rows(owner, &items)), before);
+        assert_eq!(ts(bank_rows(owner)[0]), (72, 2), "the silver is deposited into the first empty row");
+        assert_eq!({ items[10].record.stack }, 40, "the favourited copper stays");
+        test_clear_bank(owner, 0);
+    }
+
+    #[test]
+    fn deposit_all_plays_the_move_coins_sound_when_no_coin_comes_back() {
+        let owner = 30;
+        let mut items = item_table();
+        ready_defaults();
+        set_row(&mut items, 12, 71, 3, 100, 0);
+        test_set_bank(owner, 0, &bank(&[(0, 71, 5, 100)]));
+        let (status, seen) = drive(owner, &mut items, 1, PIGGY, 0);
+        assert_eq!(status, 0);
+        assert_eq!(seen, vec![(PLAYER_CMD_SOUND, 7, -1, -1)], "MoveCoins' sound comes first; the emptied slot adds no command");
+        assert_eq!(ts(bank_rows(owner)[0]), (71, 8));
+        assert_eq!({ items[12].record.stack }, 0);
+        test_clear_bank(owner, 0);
+    }
+
+    #[test]
+    fn deposit_all_declines_net_mode_one_and_nothing_open() {
         let owner = 22;
         let mut items = item_table();
         set_row(&mut items, 10, 9, 20, 999, 0);
-        test_set_bank(owner, 0, &bank(&[(0, 71, 3, 100)]));
-        let before = items[10].record;
-        assert_eq!(drive(owner, &mut items, 1, PIGGY, 0).0, PLAYER_ERR_DECLINED, "a coin in the target: MoveCoins");
-        assert!(items[10].record == before, "declined before any write");
-        test_clear_bank(owner, 0);
         test_set_bank(owner, 0, &bank(&[(0, 9, 5, 999)]));
         assert_eq!(drive(owner, &mut items, 1, PIGGY, 1).0, PLAYER_ERR_DECLINED, "netMode 1");
         assert_eq!(drive(owner, &mut items, 2, PIGGY, 1).0, PLAYER_ERR_DECLINED, "netMode 1 quick stack");

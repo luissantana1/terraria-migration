@@ -5170,3 +5170,64 @@ Battery off (`SLOT_CHEST_BATTERY=0 CHEST_BUTTON_BATTERY=0`, log `reports/run-ser
 
 ### Handoff
 - E-d (MoveCoins) NOT started: only DepositAll and QuickStack need it. Snapshot v49, ABI unchanged beyond decision 45. Commit local, not pushed.
+
+## 8d2e E-d status (2026-12-15): MoveCoins (ChestUI.cs 993-1204) native for DepositAll (button 1) and QuickStack (button 2) in kind G entry 902: DONE for both (native on every battery state with an open container; netMode 1 and nothing open decline); no snapshot bump (v49), no new client value, no new effect op, no ABI change beyond decision 45; LootAll and Restock unchanged (E-c); F NOT started
+
+Decision 46 (hair dye fix kept) and the coin correction are recorded at the top of the "Decisions of 2026-12-14" list and in the E split above. The only coin callers are DepositAll (541-557, every target) and QuickStack (665-680, the banks -2..-5 only); LootAll and Restock never call MoveCoins.
+
+### What was added (exact)
+- `rust/crates/terraria_rs/src/player/u56_slot.rs`: `move_coins` (the vanilla body on copies, generic over `DefaultsEnv`; the five loops in vanilla order: the container's first loop with resets, the inventory's non-favourited coin stacks (rows 0..=57, not 58), the carry at 100 (platinum never carries), the container's own denominations back, the highest denominations into the other empty rows, the rest of `list2`, then the emptied inventory slots; `PlaySound(7)` last when coins left the inventory and none went back). `coin_item` (`SetDefaults(71 + d)` on `ItemRecord::new_item()`, stack clamped to `max_stack`), `run_move_coins` (declines through the fault cell before any write; writes the changed inventory rows through `set_item` and the container rows through `cont_put`). `chest_button_gate` no longer declines coins (`coin_move_possible` removed); an absent container row still declines.
+- DepositAll: `start_deposit` runs `run_move_coins` on the target before the loop; the sound (if any) is yielded after the writes, then `deposit_drive`. QuickStack: `start_quick` runs it for chest -2..-5 before the container is read, the sound is yielded before `quick_drive`.
+- Unit tests (`chest_deposit_tests`, 34 `chest_` tests pass): value conservation over inventory and bank (`deposit_all_moves_coins_into_the_bank_and_keeps_their_value`), the platinum cap at the item default maxStack 9999 (`deposit_all_caps_platinum_at_the_max_stack_per_slot`), a full bank of copper carrying to silver in row 0 (`quick_stack_with_a_full_bank_of_copper...`), the leftover coin going to the first empty bank row before the inventory (`quick_stack_puts_a_leftover_coin_in_the_first_empty_bank_row_before_the_inventory`), the sound rule (`deposit_all_plays_the_move_coins_sound_when_no_coin_comes_back`), favourited coins left alone. The old "declines a bank with a coin" test is replaced; net mode 1 and nothing open still decline.
+- `csharp/server/PortDiag/ChestButtonBattery.cs`: coin mixes `CoinsOnly`, `CoinsCarry`, `CoinsPlatinum`, `CoinsFull` and inventory mix `CoinsA` (`FillInvCoins`: copper 3 at 10, wood at 11, favourited copper 99 at 12, silver 50 at 13, coin slots 50-53). 45 states (`AddCoin`, category 5): DepositAll in all five containers (25) and QuickStack in all five (20; the world chest QuickStack has no MoveCoins and must leave its coins alone). The old `Mix.Coins` states of E-b are now native (`Add`). The sort loop skips the coin mixes (sort still 31). No change to `PlayerSlotCalls.cs`.
+
+### Battery lines (verbatim; census 7000 ticks, `CHEST_CENSUS=1 PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1 ORACLE_SLOT=8 ORACLE_WAIT_CAP=1500`, log `reports/run-server-35385.log`; chain `reports/tmp-8d2e-ed/gates-ed.sh`, status `reports/tmp-8d2e-ed/gates.status`)
+```
+[CHEST-BUTTON-CODEC] ok: round trip 0-4, unknown ids 5/9/-1/100 rejected, reserved words rejected, other kind rejected, channel limit 4
+[CHEST-BUTTON-BATTERY] sort (button 4) states 31, native 31, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] buttons 1-2 (DepositAll, QuickStack, E-b) states 56, native 56, declined 0, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] button 0 (LootAll, E-c) states 47, native 45, declined 1, managed-only 1, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] button 3 (Restock, E-c) states 46, native 45, declined 1, managed-only 0, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] coins (DepositAll, QuickStack, MoveCoins, E-d) states 45, native 45, declined 0, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] unknown ids states 3, declined 3, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] states 228, native 222, declined 5, managed-only 1, failed 0, mismatches 0, effect mismatches 0, effects compared 1165
+[CHEST-BATTERY] states 84, native 64, declined 17, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 69
+[QM-BATTERY] states 46, native 40, declined-552 6 (expected 3), declined-entry 0, failed 0, mismatches 0
+[SLOT-BATTERY] states 106, native 95, declined 8, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 78
+[CHEST] census: ticks 7118, chests compared 1245650 (max per tick 175), rows compared 49826000, non-empty items compared 7687440, mismatches 0
+[BANK] census: players bound (max) 255, banks compared 7260360, rows compared 290414400, non-empty items compared 0, mismatches 0 (bank keys; all mismatches 0)
+[PLAYER] update: native=713206 managed=41 failures=0
+```
+Negative (`CHEST_BUTTON_NEG=1`, log `reports/run-server-38836.log`), must fail:
+```
+[CHEST-BUTTON-BATTERY] buttons 1-2 (DepositAll, QuickStack, E-b) states 56, native 56, declined 0, failed 0, mismatches 51
+[CHEST-BUTTON-BATTERY] coins (DepositAll, QuickStack, MoveCoins, E-d) states 45, native 45, declined 0, failed 0, mismatches 45
+[CHEST-BUTTON-BATTERY] states 228, native 222, declined 5, managed-only 1, failed 0, mismatches 179, effect mismatches 0, effects compared 1165
+```
+Battery off (`SLOT_CHEST_BATTERY=0 CHEST_BUTTON_BATTERY=0`, log `reports/run-server-36960.log`): `[CHEST-BUTTON-BATTERY] off (CHEST_BUTTON_BATTERY=0)` and `[PLAYER] update: native=712976 managed=15 failures=0`.
+
+### managed=15 vs managed=41 (explained)
+15 is the census base. With the batteries on: 15 + 20 (container battery: 17 declined + 3 managed-only, part D) + 6 (this battery's 5 declined and 1 managed-only, the stale void bit state) = 41. E-c had 50 (E-b's 9 coin declines are gone: 50 - 9 = 41).
+
+### Sweeps and gates (logs in `reports/tmp-8d2e-ed/`, chain `gates-ed.sh`, status `gates.status`)
+- `cargo test --release --workspace` (`cargo-test.log`): 2249 passed, 0 failed, exit 0.
+- Sweep 600 ticks (`reports/run-server-34958.log`): exit 0; `version=49`; `[CHEST] census: ticks 718 ... mismatches 0`; `[BANK] ... mismatches 0`; `[SIM] snapshot sweep: ... mismatches 0`.
+- Sweep with `SNAP_CHEST_FIXTURE=1` (`reports/run-server-35113.log`): exit 0; `[CHEST] ... mismatches 0`; `[BANK] census: ... non-empty items compared 1362, mismatches 0`; snapshot sweep `mismatches 0`.
+- Census-on (`reports/run-server-35385.log`), census-off (`reports/run-server-36960.log`), negative (`reports/run-server-38836.log`): exit 0 each; lines above.
+- Liquid line in both sweeps: `[RUST] shadow: 6166312 calls, 2122 mismatches (C# live)`. The same line appears in the E-c sweep (`reports/run-server-13259.log`); pre-existing, liquid path, not chest, not changed here.
+- NPC (`npc-check.txt`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`proj-check.txt`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- UI (`tools/ui-inworld-run.sh 8d2e-ed <state>`): six runs `layers=43 drawn=43 threw=0`; `cmp` hud, chat, npcchat equal r2; inventory, chest, crafting equal r3 (all exit 0). World snapshot `cmp` to `reports/tmp-7c/ws/base.png`: exit 0.
+
+### Status per button
+- **Button 1 (DepositAll): DONE.** Native in every battery state with an open container: stackable merges, empty-slot deposits, coin targets (MoveCoins, all five containers), favourited coins left alone, the coin inventory in slots 10-53. Declined: netMode 1 (the sync messages stay host-side, step 13), nothing open (-1; vanilla NRE path not reproduced), chest below -5, an absent container row.
+- **Button 2 (QuickStack): DONE.** Native in every battery state. MoveCoins runs for the banks only (-2..-5), as vanilla; the world chest has no MoveCoins and its coin rows are left as they are. Declined: the same cases as button 1. The voidStack variant of `ChestUI.QuickStack` is not reached by button 2 and is not ported.
+
+### Named gaps
+1. Sound 7 of MoveCoins is not captured by the battery (no sound hook on the headless server); its order and the "no coin came back" rule are checked by the Rust unit tests only.
+2. No live client sender (Q5): the battery and census are server-side.
+3. `NetMessage.SendData(32)` in MoveCoins (netMode 1 only) stays host-side (step 13), as for E-b.
+4. The liquid shadow mismatch (2122) is pre-existing and unrelated to the chest path.
+
+### Handoff
+- F NOT started. Snapshot v49, ABI unchanged beyond decision 45, no new effect op. Commits local, not pushed.
