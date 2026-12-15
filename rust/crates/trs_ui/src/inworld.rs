@@ -3727,3 +3727,201 @@ pub fn inventory_trash(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, 
     let cd = coin.update_draw_state(0, 6, coin_item(&item));
     crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &cd, input)
 }
+
+// ---- plan 70, 8d4a: the inventory sort button (layer 27, Inventory; Main.cs 42771-42796; decisions 59-60) ----
+
+/// `TextureAssets.InventorySort[0..1]` (`Images/UI/Sort_0`, `Sort_1`; AssetInitializer 574-576), sizes read from the `.xnb`
+/// headers (8d4a): both 30 x 30.
+pub const INVENTORY_SORT_TEXTURES: [(&str, u32, u32); 2] = [("Images/UI/Sort_0", 30, 30), ("Images/UI/Sort_1", 30, 30)];
+
+/// Adds the two sort-button textures to a UI `Assets` table (the sizes of `INVENTORY_SORT_TEXTURES`).
+pub fn add_inventory_sort_textures(assets: &mut Assets) {
+    for (name, w, h) in INVENTORY_SORT_TEXTURES {
+        assets.add(name, w, h);
+    }
+}
+
+/// The button's top-left corner (Main.cs 42775-42777: `num86 = 534`, `num87 = 244`) and its size (`num88`, `num89` = 30).
+pub const INVENTORY_SORT_POS: [i32; 2] = [534, 244];
+pub const INVENTORY_SORT_SIZE: i32 = 30;
+
+/// `inventorySortMouseOver` (decision 59): the client-kept hover flag of the sort button (the flag of `DoStatefulTickSound`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct InventorySortState {
+    pub mouse_over: bool,
+}
+
+/// The inputs of the sort button that are not the client's draw state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InventorySortInput {
+    /// `Main.mouseX`, `Main.mouseY` (screen pixels).
+    pub mouse: [i32; 2],
+    /// `PlayerInput.IgnoreMouseInterface`.
+    pub ignore_mouse_interface: bool,
+    /// `LocalPlayerHasPendingInventoryActions()`: the hit test is off while a pending action locks the inventory.
+    pub pending_actions: bool,
+    /// `mouseText` (a tooltip already set earlier in the layer): the sort tooltip is not shown then.
+    pub mouse_text: bool,
+    /// `player[myPlayer].chest` (the draw gate needs -1).
+    pub chest: i32,
+    /// `npcShop` (decision 60: client-kept, passed in by the caller until 8d5 decides the shop state).
+    pub npc_shop: i32,
+}
+
+/// What the sort button writes outside the draw (the hooks of vanilla's branch).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InventorySortOut {
+    /// The button was drawn (the gate passed).
+    pub drawn: bool,
+    /// `player[myPlayer].mouseInterface = true` while the mouse is on the button.
+    pub mouse_interface: bool,
+    /// `DoStatefulTickSound` turned the hover flag on: sound 12 is played by the caller.
+    pub play_tick_sound: bool,
+    /// `MouseTextNoOverride(Language.GetTextValue("GameUI.SortInventory"))`: the English text, when shown.
+    pub hover_text: Option<String>,
+}
+
+/// `Main.DrawInventory`'s sort button (Main.cs 42771-42796, layer 27): drawn only when `chest == -1 && npcShop == 0`, at (534, 244),
+/// 30 x 30, with texture `Sort_1` while the hover flag is on and `Sort_0` otherwise. The hit test is vanilla's inclusive box
+/// (534..=564, 244..=274) and needs `!ignore_mouse_interface && !pending_actions`. The hover flag is updated as
+/// `DoStatefulTickSound` does it (`state.mouse_over` becomes the hit result). The click (`mouseLeft && mouseLeftRelease`,
+/// `ItemSorting.SortInventory()`) is 8d4b and is not here. When the gate fails, nothing is drawn and the flag keeps its value
+/// (vanilla does not reach `DoStatefulTickSound`).
+pub fn inventory_sort_button(batch: &mut UiBatch, assets: &Assets, state: &mut InventorySortState, input: &InventorySortInput) -> Result<InventorySortOut, UiError> {
+    let mut out = InventorySortOut::default();
+    if !(input.chest == -1 && input.npc_shop == 0) {
+        return Ok(out);
+    }
+    out.drawn = true;
+    let [x, y] = INVENTORY_SORT_POS;
+    let s = INVENTORY_SORT_SIZE;
+    let [mx, my] = input.mouse;
+    let hover = mx >= x && mx <= x + s && my >= y && my <= y + s && !input.ignore_mouse_interface && !input.pending_actions;
+    if hover {
+        out.mouse_interface = true;
+        if !input.mouse_text {
+            out.hover_text = Some("Sort Inventory".to_string());
+        }
+    }
+    if hover != state.mouse_over {
+        state.mouse_over = hover;
+        out.play_tick_sound = hover;
+    }
+    let name = if state.mouse_over { "Images/UI/Sort_1" } else { "Images/UI/Sort_0" };
+    draw_at(batch, assets.get(name), None, [x as f32, y as f32], [255, 255, 255, 255], [0.0, 0.0])?;
+    Ok(out)
+}
+
+#[cfg(test)]
+mod inventory_sort_tests {
+    use super::*;
+    use trs_render::ui::UiCall;
+    use trs_render::{Blend, TextureId};
+
+    fn setup() -> (UiBatch, Assets) {
+        let mut assets = Assets::new();
+        add_inventory_sort_textures(&mut assets);
+        let mut batch = UiBatch::new();
+        batch.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+        (batch, assets)
+    }
+
+    fn open(mouse: [i32; 2]) -> InventorySortInput {
+        InventorySortInput { mouse, ignore_mouse_interface: false, pending_actions: false, mouse_text: false, chest: -1, npc_shop: 0 }
+    }
+
+    /// (texture id, dst, colour, origin, scale) of the texture call `i`.
+    fn texture_call(batch: &UiBatch, i: usize) -> (TextureId, Dst, [u8; 4], [f32; 2], [f32; 2]) {
+        match &batch.calls()[i] {
+            UiCall::Texture { texture, dst, color, origin, scale, .. } => (*texture, *dst, *color, *origin, *scale),
+            other => panic!("expected a texture call, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn position_and_size_are_vanilla() {
+        assert_eq!(INVENTORY_SORT_POS, [534, 244]);
+        assert_eq!(INVENTORY_SORT_SIZE, 30);
+        assert_eq!(INVENTORY_SORT_TEXTURES, [("Images/UI/Sort_0", 30, 30), ("Images/UI/Sort_1", 30, 30)]);
+    }
+
+    #[test]
+    fn idle_button_draws_sort_0_at_the_corner_without_hover() {
+        let (mut batch, assets) = setup();
+        let mut st = InventorySortState::default();
+        let out = inventory_sort_button(&mut batch, &assets, &mut st, &open([0, 0])).unwrap();
+        assert!(out.drawn && !out.mouse_interface && !out.play_tick_sound && out.hover_text.is_none());
+        assert!(!st.mouse_over);
+        let (tex, dst, color, origin, scale) = texture_call(&batch, 0);
+        assert_eq!(tex, assets.get("Images/UI/Sort_0").id);
+        assert_eq!(dst, Dst::Pos([534.0, 244.0]));
+        assert_eq!((color, origin, scale), ([255, 255, 255, 255], [0.0, 0.0], [1.0, 1.0]));
+    }
+
+    #[test]
+    fn hover_turns_the_flag_on_draws_sort_1_and_shows_the_tooltip() {
+        let (mut batch, assets) = setup();
+        let mut st = InventorySortState::default();
+        let out = inventory_sort_button(&mut batch, &assets, &mut st, &open([540, 250])).unwrap();
+        assert!(st.mouse_over && out.mouse_interface && out.play_tick_sound);
+        assert_eq!(out.hover_text.as_deref(), Some("Sort Inventory"));
+        assert_eq!(texture_call(&batch, 0).0, assets.get("Images/UI/Sort_1").id);
+        // Still hovered: no second tick sound.
+        let again = inventory_sort_button(&mut batch, &assets, &mut st, &open([540, 250])).unwrap();
+        assert!(!again.play_tick_sound && st.mouse_over);
+    }
+
+    #[test]
+    fn hit_box_is_inclusive_on_both_far_edges() {
+        let (mut batch, assets) = setup();
+        let mut st = InventorySortState::default();
+        assert!(inventory_sort_button(&mut batch, &assets, &mut st, &open([564, 274])).unwrap().mouse_interface);
+        let mut st = InventorySortState::default();
+        assert!(!inventory_sort_button(&mut batch, &assets, &mut st, &open([565, 274])).unwrap().mouse_interface);
+        let mut st = InventorySortState::default();
+        assert!(!inventory_sort_button(&mut batch, &assets, &mut st, &open([540, 275])).unwrap().mouse_interface);
+        let mut st = InventorySortState::default();
+        assert!(!inventory_sort_button(&mut batch, &assets, &mut st, &open([533, 250])).unwrap().mouse_interface);
+    }
+
+    #[test]
+    fn ignore_mouse_interface_and_pending_actions_block_the_hover() {
+        let (mut batch, assets) = setup();
+        let mut st = InventorySortState::default();
+        let ignore = InventorySortInput { ignore_mouse_interface: true, ..open([540, 250]) };
+        assert!(!inventory_sort_button(&mut batch, &assets, &mut st, &ignore).unwrap().mouse_interface);
+        let pending = InventorySortInput { pending_actions: true, ..open([540, 250]) };
+        assert!(!inventory_sort_button(&mut batch, &assets, &mut st, &pending).unwrap().mouse_interface);
+        assert!(!st.mouse_over);
+    }
+
+    #[test]
+    fn an_open_chest_hides_the_button_and_keeps_the_flag() {
+        let (mut batch, assets) = setup();
+        let mut st = InventorySortState { mouse_over: true };
+        let chest = InventorySortInput { chest: 3, ..open([540, 250]) };
+        let out = inventory_sort_button(&mut batch, &assets, &mut st, &chest).unwrap();
+        assert!(!out.drawn && out.hover_text.is_none() && !out.mouse_interface);
+        assert!(st.mouse_over);
+        assert!(batch.calls().is_empty());
+    }
+
+    #[test]
+    fn an_open_shop_hides_the_button() {
+        let (mut batch, assets) = setup();
+        let mut st = InventorySortState::default();
+        let shop = InventorySortInput { npc_shop: 17, ..open([540, 250]) };
+        let out = inventory_sort_button(&mut batch, &assets, &mut st, &shop).unwrap();
+        assert!(!out.drawn && !st.mouse_over);
+        assert!(batch.calls().is_empty());
+    }
+
+    #[test]
+    fn an_earlier_tooltip_suppresses_the_sort_tooltip_only() {
+        let (mut batch, assets) = setup();
+        let mut st = InventorySortState::default();
+        let busy = InventorySortInput { mouse_text: true, ..open([540, 250]) };
+        let out = inventory_sort_button(&mut batch, &assets, &mut st, &busy).unwrap();
+        assert!(out.mouse_interface && out.hover_text.is_none() && st.mouse_over);
+    }
+}
