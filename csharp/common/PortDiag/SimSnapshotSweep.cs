@@ -490,7 +490,9 @@ internal static class SnapChestFixture
 // Version 50 (plan 70 8d2f, decision 52): SNAP_PULSE_FIXTURE=1 (off by default, oracle copies only) makes the blocked-slot pulse
 // non-vacuous. Every 80 ticks vanilla's own ItemSlot.IndicateBlockedSlot refuses up to three of the owner's non-air slots (inventory
 // 10-49 and the void bag 0-39), re-refuses the first one at +5 ticks (the clock restarts at 0), refuses the second at +20, and lets
-// the pulses run out (40 ticks). A refusal of an air slot does nothing, as in vanilla, so the fixture picks only non-air slots.
+// the pulses run out (40 ticks). A refusal of an air slot does nothing, as in vanilla (ItemSlot.AddPulseEffect drops it), so the
+// fixture first puts a real item (IronBar x5) into each chosen slot that is empty. The picks are deterministic: the first two
+// inventory slots from Inventory0 + 10 and the first void bag slot Bank4_0 + 0. Oracle copies only; the items are not restored.
 internal static class SnapPulseFixture
 {
 	internal static readonly bool On = PortDiagEnv.Get("SNAP_PULSE_FIXTURE") == "1";
@@ -516,7 +518,15 @@ internal static class SnapPulseFixture
 
 	private static void Pick(Terraria.Player p, int id)
 	{
-		if (!new Terraria.ID.PlayerItemSlotID.SlotReference(p, id).Item.IsAir) _picked.Add(id);
+		var slot = new Terraria.ID.PlayerItemSlotID.SlotReference(p, id);
+		if (slot.Item.IsAir)
+		{
+			Terraria.Item it = new Terraria.Item();
+			it.SetDefaults(Terraria.ID.ItemID.IronBar);
+			it.stack = 5;
+			slot.Item = it;
+		}
+		_picked.Add(id);
 	}
 
 	private static void Refuse(Terraria.Player p, int id)
