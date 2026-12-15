@@ -203,6 +203,7 @@ internal static class PlayerEntry
 	internal const int SlotToggle = 899; // unit 56 slot (plan 70 8d2b): OverrideLeftClick's favourite case (cursor 3), kind A
 	internal const int SlotEquip = 900; // unit 56 slot (plan 70 8d2c): RightClick's equipment branches (TryItemSwap, SwapEquip), kind E
 	internal const int SlotHide = 901; // unit 56 slot (plan 70 8d2d): the hide-icon clicks of the equipment pages, kind F
+	internal const int ChestButton = 902; // unit 56 slot (plan 70 8d2e E-a): the chest panel's buttons, kind G (button 4 native, 0-3 declined)
 	internal const int FirstItemEntry = 208;
 	internal const int Slots = 912; // 57 units * 16 (units 43..54 are the item pump's: never routed here)
 }

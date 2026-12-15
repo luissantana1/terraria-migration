@@ -27,7 +27,7 @@ use super::*;
 pub const ADMITTED: bool = true;
 
 pub fn admits(entry: i32) -> bool {
-    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE || entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE)
+    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE || entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE || entry == PLAYER_ENTRY_CHEST_BUTTON)
 }
 
 pub const SLOT_FLAG_MOUSE_RIGHT: i32 = 1 << 0;
@@ -137,6 +137,9 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
     }
     if state.args.kind as i32 == PLAYER_ENTRY_SLOT_HIDE {
         return advance_hide(state, host, ctx);
+    }
+    if state.args.kind as i32 == PLAYER_ENTRY_CHEST_BUTTON {
+        return advance_chest_button(state, host);
     }
     match (state.phase, host) {
         (0, None) => start(state, ctx),
@@ -970,6 +973,160 @@ fn next_hide_buff(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<Playe
     };
     state.locals[L_I] = i + 1;
     yield_at(state, P_HIDE_BUFF, call_with(PLAYER_CALL_ENTRY_BASE + PLAYER_ENTRY_CLEAR_BUFF, &[value], &[]))
+}
+
+// ---- Plan 70 8d2e E-a, kind G `CHEST_BUTTON` (command kind 8), entry 902 ----
+// Wire format (fixed by E-a; the command record is [`PlayerLocalCommand`] with `kind` 8, `reserved` 0): `ints[0]` the button
+// id, `ints[1]` and `ints[2]` reserved and 0. Entry args: the same three ints. Output: DONE, no ints.
+// * Button 4, Sort: `ItemSorting.SortChest()` is the host CALL `PLAYER_CALL_SLOT_FX` op `SLOT_FX_SORT_CHEST`, with i2 = the open
+//   container (`record.chest`; the host checks it against its own `Main.player[Main.myPlayer].chest`). The sort works on the
+//   store's rows through the handle, so the host runs the vanilla body and the native entry only routes it.
+// * `record.chest == -1` (nothing open): DONE with no work, as vanilla's `SortChest` does (`chest != -1`).
+// * Declines, before any write, so the managed `ChestUI` body runs: buttons 0 to 3 (LootAll, DepositAll, QuickStack, Restock:
+//   E-b to E-d), any other id, reserved words not zero, and a container below -5.
+// The button ids are vanilla's `ChestUI.DrawButtons` ids (`ChestUI.cs` 20-41, the `switch` at 255-285).
+
+pub const CHEST_BUTTON_LOOT_ALL: i32 = 0;
+pub const CHEST_BUTTON_DEPOSIT_ALL: i32 = 1;
+pub const CHEST_BUTTON_QUICK_STACK: i32 = 2;
+pub const CHEST_BUTTON_RESTOCK: i32 = 3;
+pub const CHEST_BUTTON_SORT: i32 = 4;
+
+const P_CHEST_SORT: u16 = 1;
+
+/// The entry arguments (`PLAYER_ENTRY_CHEST_BUTTON`) of a kind G record: the three ints as they are.
+pub fn chest_button_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
+    let ints = cmd.ints;
+    OutWriter::done().int(ints[0]).int(ints[1]).int(ints[2]).build().unwrap_or_default()
+}
+
+fn advance_chest_button(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
+    match (state.phase, host) {
+        (0, None) => start_chest_button(state),
+        (P_CHEST_SORT, Some(_)) => done_chest_button(state),
+        _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
+fn done_chest_button(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
+    let c = OutWriter::done().build()?;
+    finish(state, c)
+}
+
+fn start_chest_button(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
+    let mut a = ArgReader::args(state);
+    let button = a.int()?;
+    let r1 = a.int()?;
+    let r2 = a.int()?;
+    // Declines before any write: an unknown id, buttons 0 to 3 (the managed body until E-b to E-d), reserved words set.
+    if button != CHEST_BUTTON_SORT || r1 != 0 || r2 != 0 {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    let chest = state.record.chest;
+    // Vanilla `SortChest` does nothing without an open container.
+    if chest == -1 {
+        return done_chest_button(state);
+    }
+    // World chests (>= 0) and the four banks (-2..-5) are the containers `GetCurrentContainer` knows.
+    if chest < -5 {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_SORT_CHEST).int(chest).build()?;
+    yield_at(state, P_CHEST_SORT, c)
+}
+
+#[cfg(test)]
+mod chest_button_tests {
+    use super::*;
+    use crate::player::tests::{resume, run_entry};
+
+    /// Drives entry 902 (no item rows): (status, commands seen as (kind, ints[0], ints[1], ints[2])).
+    fn drive(button: i32, r1: i32, r2: i32, chest: i32) -> (i32, Vec<(u16, i32, i32, i32)>) {
+        let args = OutWriter::done().int(button).int(r1).int(r2).build().unwrap();
+        let mut record = PlayerRecord::default();
+        record.chest = chest;
+        let (mut status, mut state, mut c) = run_entry(PLAYER_ENTRY_CHEST_BUTTON, args, record, PlayerFacts::default(), PlayerWorldInput::default());
+        let mut seen = Vec::new();
+        while status == 0 && c.kind != PLAYER_CMD_DONE {
+            let ints = c.ints;
+            seen.push((c.kind, ints[0], ints[1], ints[2]));
+            let (s, n, next) = resume(&state, PlayerHostResult::default());
+            status = s;
+            state = n;
+            c = next;
+        }
+        (status, seen)
+    }
+
+    #[test]
+    fn the_record_becomes_the_three_entry_ints_and_the_entry_has_no_item_rows() {
+        let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_CHEST_BUTTON, reserved: 0, ints: [4, 0, 0] };
+        let args = chest_button_entry_args(&cmd);
+        let ints = args.ints;
+        assert_eq!([ints[0], ints[1], ints[2]], [4, 0, 0]);
+        assert!(admits(PLAYER_ENTRY_CHEST_BUTTON));
+        assert_eq!(player_item_rows(PLAYER_ENTRY_CHEST_BUTTON), 0);
+        assert!(player_admitted(PLAYER_ENTRY_CHEST_BUTTON));
+        assert!(!player_admitted(PLAYER_ENTRY_CHEST_BUTTON + 1));
+    }
+
+    #[test]
+    fn sort_is_one_host_call_with_the_open_container_then_done() {
+        for chest in [-2, -3, -4, -5, 0, 7] {
+            let (status, seen) = drive(CHEST_BUTTON_SORT, 0, 0, chest);
+            assert_eq!(status, 0, "chest {chest}");
+            assert_eq!(seen, vec![(PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_SORT_CHEST, chest)], "chest {chest}");
+        }
+    }
+
+    #[test]
+    fn sort_with_nothing_open_is_done_with_no_call() {
+        let (status, seen) = drive(CHEST_BUTTON_SORT, 0, 0, -1);
+        assert_eq!(status, 0);
+        assert!(seen.is_empty());
+    }
+
+    #[test]
+    fn buttons_zero_to_three_decline_before_any_write() {
+        for button in [CHEST_BUTTON_LOOT_ALL, CHEST_BUTTON_DEPOSIT_ALL, CHEST_BUTTON_QUICK_STACK, CHEST_BUTTON_RESTOCK] {
+            for chest in [-2, -5, 3] {
+                let (status, seen) = drive(button, 0, 0, chest);
+                assert_eq!(status, PLAYER_ERR_DECLINED, "button {button} chest {chest}");
+                assert!(seen.is_empty(), "button {button} chest {chest}");
+            }
+        }
+    }
+
+    #[test]
+    fn unknown_ids_reserved_words_and_bad_containers_decline() {
+        for button in [5, 9, -1, 100] {
+            assert_eq!(drive(button, 0, 0, 0).0, PLAYER_ERR_DECLINED, "button {button}");
+        }
+        assert_eq!(drive(CHEST_BUTTON_SORT, 1, 0, 0).0, PLAYER_ERR_DECLINED, "reserved i1 set");
+        assert_eq!(drive(CHEST_BUTTON_SORT, 0, 1, 0).0, PLAYER_ERR_DECLINED, "reserved i2 set");
+        assert_eq!(drive(CHEST_BUTTON_SORT, 0, 0, -6).0, PLAYER_ERR_DECLINED, "container below the banks");
+    }
+
+    #[test]
+    fn the_command_slot_reads_at_most_four_records_and_only_kind_eight() {
+        let rec = |kind: u16, b: i32| PlayerLocalCommand { kind, reserved: 0, ints: [b, 0, 0] };
+        let mut input = PlayerLocalInput { player: 3, command_count: 4, ..PlayerLocalInput::default() };
+        input.commands[0] = rec(PLAYER_LOCAL_CMD_CHEST_BUTTON, 0);
+        input.commands[1] = rec(PLAYER_LOCAL_CMD_TOGGLE_HB_LOCK, 9);
+        input.commands[2] = rec(PLAYER_LOCAL_CMD_CHEST_BUTTON, 4);
+        input.commands[3] = rec(PLAYER_LOCAL_CMD_CHEST_BUTTON, 3);
+        let mut out = [[0i32; 3]; PLAYER_LOCAL_COMMAND_SLOTS];
+        assert_eq!(input.chest_button_records(&mut out), 3);
+        assert_eq!([out[0][0], out[1][0], out[2][0]], [0, 4, 3]);
+        // A count of five is clamped to four, and a record past the count is never read.
+        input.command_count = 5;
+        assert_eq!(input.chest_button_records(&mut out), 3);
+        input.command_count = 2;
+        assert_eq!(input.chest_button_records(&mut out), 1);
+        assert_eq!(out[0][0], 0);
+        input.command_count = 0;
+        assert_eq!(input.chest_button_records(&mut out), 0);
+    }
 }
 
 #[cfg(test)]

@@ -735,6 +735,30 @@ pub fn slot_hide_record(toggle: i32, slot: i32, flags: i32) -> terraria_rs::play
     terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_HIDE, reserved: 0, ints: [toggle, slot, flags] }
 }
 
+/// The kind G record (`CHEST_BUTTON`, decision 43, plan 70 8d2e E-a) for one of the open container's panel buttons: `button` is
+/// the `u56_slot::CHEST_BUTTON_*` id (0 loot all, 1 deposit all, 2 quick stack, 3 restock, 4 sort). The words after the button
+/// are reserved and zero. Nothing sends it yet (no live driver, Q5).
+pub fn chest_button_record(button: i32) -> terraria_rs::player::PlayerLocalCommand {
+    terraria_rs::player::PlayerLocalCommand { kind: terraria_rs::player::PLAYER_LOCAL_CMD_CHEST_BUTTON, reserved: 0, ints: [button, 0, 0] }
+}
+
+#[cfg(test)]
+mod chest_button_record_tests {
+    use super::*;
+
+    #[test]
+    fn the_chest_button_record_round_trips_into_the_entry_args() {
+        use terraria_rs::player::u56_slot::*;
+        for button in [CHEST_BUTTON_LOOT_ALL, CHEST_BUTTON_DEPOSIT_ALL, CHEST_BUTTON_QUICK_STACK, CHEST_BUTTON_RESTOCK, CHEST_BUTTON_SORT] {
+            let rec = chest_button_record(button);
+            assert_eq!({ rec.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_CHEST_BUTTON);
+            assert_eq!(terraria_rs::player::PLAYER_LOCAL_CMD_CHEST_BUTTON, 8);
+            let a = chest_button_entry_args(&rec);
+            assert_eq!({ a.ints }[..3], [button, 0, 0]);
+        }
+    }
+}
+
 #[cfg(test)]
 mod slot_equip_tests {
     use super::*;

@@ -29,6 +29,8 @@ internal static class SlotCall
 	// kind A (entry 899, plan 70 8d2b): the u56_slot.rs SLOT_T_FLAG_* bits.
 	internal const int ToggleMouseLeft = 1, ToggleMouseLeftRelease = 2, TogglePending = 4, ToggleCanFavorite = 8, ToggleShiftTileEntity = 16;
 	internal const int FavoriteCursor = 3;
+	// kind G (entry 902, plan 70 8d2e E-a): ItemSorting.SortChest() on the open container; i2 is the container (record.chest).
+	internal const int SortChest = 9;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -90,6 +92,17 @@ internal static unsafe partial class PlayerBridge
 					if (c.Ints[2] != SlotCall.HideMisc || slot < 0 || slot > 1) return false;
 					p.hideMisc[slot] = !p.hideMisc[slot];
 					result->IntValue = p.hideMisc[slot] ? 1 : 0;
+					return true;
+				}
+			case SlotCall.SortChest:
+				// kind G button 4 (plan 70 8d2e E-a): the vanilla sort of the open container. ItemSorting.SortChest reads
+				// Main.player[Main.myPlayer].chest; the entry checked that it is this player and the container i2.
+				{
+					int chest = c.Ints[2];
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || p.chest != chest || chest < -5) return false;
+					if (ChestBridge.On) ChestBridge.BeforeNative();
+					ItemSorting.SortChest();
+					if (ChestBridge.On && chest != -1) ChestBridge.Touch(chest >= 0 ? Main.chest[chest] : p.GetCurrentContainer());
 					return true;
 				}
 			case SlotCall.TurnToAir:
@@ -201,6 +214,34 @@ internal static unsafe partial class PlayerBridge
 		// TogglePet, ToggleLight and the cart set the client's mouseLeftRelease (the accessory branch does not).
 		if (clicked && toggle != SlotCall.HideAccessory) Main.mouseLeftRelease = false;
 		return true;
+	}
+
+	/// ChestUI's panel button (kind G, plan 70 8d2e E-a, entry 902): button 4 (Sort) runs natively as host CALL op 9 (the vanilla
+	/// `ItemSorting.SortChest`); buttons 0 to 3 and unknown ids are declined by the entry before any write, so `managed` runs.
+	/// Only the local player's container is admitted here (the entry's container rule is in u56_slot.rs). Returns true when the
+	/// entry handled the click; a false return has already run `managed` exactly once.
+	internal static bool RunChestButton(Player p, int button, Action managed)
+	{
+		if (!PortDiagEnv.PlayerLive || p == null || Main.myPlayer != p.whoAmI || !Wants(p, PlayerEntry.ChestButton)) { managed(); return false; }
+		PlayerArgs a = default;
+		a.I(button); a.I(0); a.I(0);
+		if (ChestBridge.On) ChestBridge.BeforeNative();
+		if (RunEntry(p, PlayerEntry.ChestButton, ref a))
+		{
+			AfterChestButton(p);
+			return true;
+		}
+		managed();
+		return false;
+	}
+
+	/// After a native sort: the managed copy reaches the store on the next flush. The negative switch `CHEST_BUTTON_NEG=1` adds one
+	/// to the first occupied row of the open container (the battery must then fail).
+	private static void AfterChestButton(Player p)
+	{
+		if (PortDiagEnv.Get("CHEST_BUTTON_NEG") != "1" || p.chest < -5 || p.chest == -1) return;
+		Item[] arr = p.chest >= 0 ? Main.chest[p.chest].item : p.GetCurrentContainer().item;
+		foreach (Item it in arr) { if (it != null && it.type > 0 && it.stack > 0) { it.stack += 1; return; } }
 	}
 
 	/// ItemSlot.LeftClick (the rewriter's wrapper): native for the local player's own inventory, contexts 0 and 2 (plan 70 8d2a-4b).

@@ -4541,6 +4541,72 @@ Part E (kind G `CHEST_BUTTON`, command kind 8) is split into four stops. Each st
 
 Q6 (sort) stays as decided: host CALL in E-a; native `ItemSorting` is E2.
 
+## 8d2e E-a status (2026-12-14): kind G wire format, command slot, entry 902 (Sort as host CALL op 9) DONE; buttons 0-3 declined; no bump, no new field, no new client value; no live driver (Q5); E-b to E-d NOT started
+
+### Wire format (fixed in E-a)
+- Command record `PlayerLocalCommand`: `kind` 8 (`PLAYER_LOCAL_CMD_CHEST_BUTTON`), `reserved` 0, `ints` = [button, 0, 0].
+- `ints[0]` the button id: 0 loot all, 1 deposit all, 2 quick stack, 3 restock, 4 sort (`u56_slot::CHEST_BUTTON_*`, vanilla `ChestUI.DrawButtons` ids). `ints[1]` and `ints[2]` reserved, must be 0.
+- The command slot holds four records (`PlayerLocalInput`); the reader takes min(count, 4) records and only kind 8 (`PlayerLocalInput::chest_button_records`).
+- Entry 902 (`PLAYER_ENTRY_CHEST_BUTTON`, unit 56, the next free entry of the unit; C# `PlayerEntry.ChestButton`). Item rows 0 (it reads the open container, not the owner's table).
+
+### What was added (exact)
+- `rust/crates/terraria_rs/src/player.rs`: `PLAYER_ENTRY_CHEST_BUTTON` (902), `PLAYER_LOCAL_CMD_CHEST_BUTTON` (8), `SLOT_FX_SORT_CHEST` (CALL 866 op 9), `PlayerLocalInput::chest_button_records`.
+- `rust/crates/terraria_rs/src/player/u56_slot.rs`: `advance_chest_button`, `start_chest_button`, `chest_button_entry_args`, `admits` (902), `chest_button_tests` (6 tests).
+- `rust/crates/trs_client/src/item_inputs.rs`: `chest_button_record(button)` and one round-trip test.
+- `csharp/common/PortDiag/SimInput.cs`: `ChestButtonCommand` (Kind 8, Encode, Decode, SelfTest, channel limit 4).
+- `csharp/common/PortDiag/PlayerBridge.cs`: `PlayerEntry.ChestButton` = 902.
+- `csharp/common/PortDiag/PlayerSlotCalls.cs`: `SlotCall.SortChest` = 9 and its executor (checks the player is `Main.player[Main.myPlayer]` and `p.chest == i2`, flushes, runs `ItemSorting.SortChest()`, touches the container); `PlayerBridge.RunChestButton` (the wrapper, managed on decline); `AfterChestButton` (negative switch `CHEST_BUTTON_NEG=1`).
+- `csharp/server/PortDiag/ChestButtonBattery.cs` (new): the battery; hooked from `SlotClickBattery.Run` (after `QuickManaBattery.Run`), its own switch `CHEST_BUTTON_BATTERY=0`.
+- No rewriter mode, no edit to `server/` or `host/` (`csharp/` is compiled directly by `tools/build-server.sh` and `build-host.sh`).
+
+### Routing decisions
+- Sort (button 4) with a container open (`chest` -2..-5 or >= 0): one native entry run, host CALL op 9, DONE.
+- `chest == -1` (nothing open): DONE with no work, as vanilla `SortChest` (which does nothing when `chest == -1`).
+- Buttons 0-3 and unknown ids (5, 9, -1, 100), reserved words set, a container below -5, or a foreign player: declined before any write, the managed body runs (counted as declined by the entry).
+- Vanilla `SortChest` has no lock or net guard of its own; the host call keeps it that way. In netMode 1 the sync messages stay host-side (step 13).
+
+### Battery (`ChestButtonBattery.cs`, 42 states: 31 sort, 11 declined)
+Arm A vanilla (`ItemSorting.SortChest()` for button 4; nothing for the declined ids), arm B the wrapper on the same state. Compared: the owner's inventory and every container (world chest and the four banks, presence and each record byte). Sort states: one native run, no decline, no managed run, bytes equal. Declined states: one decline, one managed run, bytes unchanged. Mixes per container (world chest, piggy, safe, forge, void vault): mixed rows, empty, full (40 rows), favourites, coins, ammo; plus sort with nothing open.
+Because the sort is the vanilla body on the host, equality is structural; the battery checks the routing, the container, and the bytes.
+
+### Gates (HEAD `06a6e05` plus this part, build with `tools/build-server.sh` and `tools/build-host.sh`; logs in `reports/tmp-8d2e-ea/`, chain `gates-ea.sh`, status `gates.status`)
+- `cargo test --release --workspace --no-fail-fast`: 2226 passed, 0 failed (`cargo-test.log`); the chest button unit tests 6 passed.
+- Sweep, 600 ticks (`sweep.run.log`): `[SIM] layout ok: ... containers=40/40 containerRow=268/268 scalars=62/62 version=49`; `[CHEST] census: ticks 718, chests compared 125650 ... mismatches 0`; `[BANK] census: ... mismatches 0`; `snapshot sweep: ticks 718 ... mismatches 0`.
+- Sweep with `SNAP_CHEST_FIXTURE=1` (`sweep-fixture.run.log`): same layout line, `[CHEST] census ... mismatches 0`, `[BANK] census ... mismatches 0`, `snapshot sweep ... containers 718 (closed 318, open chest 200, open bank 200)`, `mismatches 0`.
+- Battery on, 7000-tick census (`census-on.run.log`, server log `reports/run-server-336338.log`):
+```
+[CHEST-BUTTON-CODEC] ok: round trip 0-4, unknown ids 5/9/-1/100 rejected, reserved words rejected, other kind rejected, channel limit 4
+[CHEST-BUTTON-BATTERY] sort (button 4) states 31, native 31, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] buttons 0-3 and unknown ids states 11, declined 11, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] states 42, native 31, declined 11, managed-only 0, failed 0, mismatches 0
+[SLOT-BATTERY] states 106, native 95, declined 8, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 78
+[SLOT-BATTERY-HIDE] states 23, native 19, declined 4, failed 0, mismatches 0
+[CHEST-BATTERY] states 84, native 64, declined 17, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 69
+[QM-BATTERY] states 46, native 40, declined-552 6 (expected 3), declined-entry 0, failed 0, mismatches 0
+[PLAYER] update: native=713898 managed=46 failures=0 ready=1 ...
+[CHEST] census: ticks 7118, chests compared 1245650 (max per tick 175), rows compared 49826000, non-empty items compared 7687440, mismatches 0
+[BANK] census: players bound (max) 255, banks compared 7260360, rows compared 290414400, non-empty items compared 0, mismatches 0
+```
+- Battery off, 7000-tick census (`CHEST_BUTTON_BATTERY=0 SLOT_CHEST_BATTERY=0`, `census-off.run.log`, `reports/run-server-343944.log`): `[PLAYER] update: native=713109 managed=15 failures=0 ready=1`; `[CHEST-BUTTON-BATTERY] off (CHEST_BUTTON_BATTERY=0)`; `[CHEST] census: ... mismatches 0`; `[BANK] census: ... mismatches 0`.
+- managed count explained: 46 - 15 = 31 = 20 (container battery: 17 declined + 3 managed-only) + 11 (chest button declines). The sort states are native and add none. 15 is the census base.
+- Negative, `CHEST_BUTTON_NEG=1` (`neg.run.log`, `reports/run-server-347199.log`), must fail:
+```
+[CHEST-BUTTON-BATTERY] MISMATCH sort world chest Mixed: container bytes byte 15583 managed 40 native 41
+[CHEST-BUTTON-BATTERY] states 42, native 31, declined 11, managed-only 0, failed 0, mismatches 25
+```
+- NPC `check.sh` (g6n1/g6n2): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (h15/h16): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- UI (`ui-inworld-run.sh 8d2e-ea <state>`): six runs `[ui-record] layers=43 drawn=43 threw=0`; `cmp` to r2 (hud, chat, npcchat) and r3 (inventory, chest, crafting): all exit 0. World snapshot `cmp` to `reports/tmp-7c/ws/base.png`: exit 0.
+- Note: `[QM-BATTERY] declined-552 6 (expected 3)` is the B7 open item named in step 0 (`aaad1a8`), unchanged by this part; QM mismatches 0.
+
+### Named gaps
+1. No live client sender for kind G (Q5): the battery validates the entry and the host call only.
+2. Buttons 0-3 (E-b to E-d) decline; no native LootAll, DepositAll, QuickStack, Restock, MoveCoins yet.
+3. The sort is the vanilla body on the host, not native (Q6, E2).
+
+### Handoff (to E-b; E-b NOT started)
+- E-b: DepositAll and QuickStack native (buttons 1 and 2); coin moves decline until E-d. Use entry 902 with the same routing shape; the battery gets states per button.
+
 ### (g) New decisions for the user, each with a recommendation
 
 - **Q1 (design):** D1, the native store as the owner with the managed `Chest` as a compatibility handle (properties, epoch, borrowed list, flush before native reads). Alternatives: D2 (scan and copy; not an owner) or D3 (retire all 112 + 78 + 154 sites; not possible in this step). Recommendation: D1.

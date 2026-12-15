@@ -234,3 +234,37 @@ internal static unsafe class SimInput
 		p.gravDir = input.GravDir;
 	}
 }
+
+// Plan 70 8d2e E-a, kind G `CHEST_BUTTON` (command kind 8, decision 43): the wire format of the local command record (player.rs
+// PLAYER_LOCAL_CMD_CHEST_BUTTON; the Rust side is u56_slot.rs CHEST_BUTTON_* and chest_button_entry_args). ints[0] is the button
+// id (0 loot all, 1 deposit all, 2 quick stack, 3 restock, 4 sort); ints[1] and ints[2] are reserved and zero. The command slot
+// holds four records (PlayerLocalInput), so at most four are read per tick. No live sender yet (8d2e Q5).
+internal static class ChestButtonCommand
+{
+	internal const ushort Kind = 8;
+	internal const int LootAll = 0, DepositAll = 1, QuickStack = 2, Restock = 3, Sort = 4, Count = 5;
+	internal const int ChannelSlots = 4;
+
+	/// The record's three ints for `button`.
+	internal static int[] Encode(int button) => new[] { button, 0, 0 };
+
+	/// The button of a kind G record, or -1 when the record is malformed (another kind, an unknown id, a reserved word set).
+	/// The entry declines a -1 before any write.
+	internal static int Decode(int kind, int i0, int i1, int i2)
+	{
+		if (kind != Kind || i1 != 0 || i2 != 0) return -1;
+		return i0 >= 0 && i0 < Count ? i0 : -1;
+	}
+
+	/// Round trip for the five ids, the unknown ids, reserved words, another kind and the four-slot channel. Null when all hold.
+	internal static string SelfTest()
+	{
+		for (int b = 0; b < Count; b++) { int[] e = Encode(b); if (Decode(Kind, e[0], e[1], e[2]) != b) return "round trip " + b; }
+		foreach (int bad in new[] { -1, 5, 9, 100 }) if (Decode(Kind, bad, 0, 0) != -1) return "unknown id " + bad + " accepted";
+		if (Decode(Kind, Sort, 1, 0) != -1 || Decode(Kind, Sort, 0, 1) != -1) return "reserved word accepted";
+		if (Decode(7, Sort, 0, 0) != -1) return "another kind accepted";
+		// The channel reads min(commandCount, ChannelSlots) records (the Rust test covers the real reader).
+		if (Math.Min(5, ChannelSlots) != 4 || Math.Min(2, ChannelSlots) != 2) return "channel limit";
+		return null;
+	}
+}

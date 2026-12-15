@@ -813,6 +813,10 @@ pub const PLAYER_ENTRY_SLOT_EQUIP: i32 = 900;
 // Plan 70 8d2d (kind F): the hide-icon toggles of the equipment pages (accessory hide on page 0, pet and light hide and the super
 // cart on the misc page), run as entry 901. The managed hide bit is flipped by CALL op 7; the buff clears are native.
 pub const PLAYER_ENTRY_SLOT_HIDE: i32 = 901;
+// Plan 70 8d2e E-a (kind G, command kind 8): the chest panel's buttons (`ChestUI.DrawButtons`, ids 0-4). E-a runs only button 4
+// (Sort) natively, as CALL op `SLOT_FX_SORT_CHEST`; buttons 0-3 and unknown ids decline to the managed body. Unit 56, the next
+// free entry of the unit. Item rows: none (the sort works on the open container, not the owner's table).
+pub const PLAYER_ENTRY_CHEST_BUTTON: i32 = 902;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1479,6 +1483,9 @@ pub const SLOT_FX_SWAP_EQUIP: i32 = 6;
 /// (i2 = 1) is inverted on the host; the result (`IntValue`) is the new bit (1 when hidden). The buff clear of `TogglePet` and
 /// `ToggleLight` is native (entry 450 through a CALL). i3 slot.
 pub const SLOT_FX_HIDE_TOGGLE: i32 = 7;
+/// `ItemSorting.SortChest()` (plan 70 8d2e E-a, kind G button 4, vanilla `ChestUI` sort): the host runs the managed sort on the
+/// container the owner has open (`Main.player[Main.myPlayer].chest`); i2 the container (`record.chest`), checked by the host.
+pub const SLOT_FX_SORT_CHEST: i32 = 9;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -1697,6 +1704,10 @@ pub const PLAYER_LOCAL_CMD_SLOT_EQUIP: u16 = 6;
 /// Kind F `HIDE_TOGGLE` (plan 70 8d2d, decision 33): the hide-icon click of the equipment pages, run as entry
 /// [`PLAYER_ENTRY_SLOT_HIDE`]. `ints`: toggle (`u56_slot::SLOT_H_TOGGLE_*`), slot, the `u56_slot::SLOT_H_FLAG_*` bits.
 pub const PLAYER_LOCAL_CMD_SLOT_HIDE: u16 = 7;
+/// Kind G `CHEST_BUTTON` (plan 70 8d2e E-a, decision 43): one of the open container's panel buttons, run as entry
+/// [`PLAYER_ENTRY_CHEST_BUTTON`]. `ints[0]` the button id (`u56_slot::CHEST_BUTTON_*`: 0 loot all, 1 deposit all, 2 quick stack,
+/// 3 restock, 4 sort), `ints[1]` and `ints[2]` reserved (0). Wire format fixed in plan 70 8d2e E-a.
+pub const PLAYER_LOCAL_CMD_CHEST_BUTTON: u16 = 8;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -1734,6 +1745,21 @@ impl PlayerLocalInput {
     pub fn has_command(&self, kind: u16) -> bool {
         let n = (self.command_count as usize).min(PLAYER_LOCAL_COMMAND_SLOTS);
         self.commands[..n].iter().any(|c| c.kind == kind)
+    }
+
+    /// The kind G records of this tick (plan 70 8d2e E-a), in slot order, as their `ints` (button and the two reserved words).
+    /// Only the first [`PLAYER_LOCAL_COMMAND_SLOTS`] records are read (the count is clamped to four), so a fifth record is
+    /// never seen. Returns the number of records written to `out`.
+    pub fn chest_button_records(&self, out: &mut [[i32; 3]; PLAYER_LOCAL_COMMAND_SLOTS]) -> usize {
+        let n = (self.command_count as usize).min(PLAYER_LOCAL_COMMAND_SLOTS);
+        let mut k = 0;
+        for c in self.commands[..n].iter() {
+            if c.kind == PLAYER_LOCAL_CMD_CHEST_BUTTON {
+                out[k] = c.ints;
+                k += 1;
+            }
+        }
+        k
     }
 
     /// The hotbar lock toggle of this tick: `requests` bit 14 or a [`PLAYER_LOCAL_CMD_TOGGLE_HB_LOCK`] record (at most once).
