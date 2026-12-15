@@ -11,6 +11,8 @@
 //! `Savings[4]` is held (state only); the bank-coin callers come with 8d5 and 8d6.
 
 use terraria_rs::item::id_sets::COMMON_COIN;
+use terraria_rs::player::PLAYER_FX_COIN_STATE;
+use terraria_rs::sim::effect::{Effect, FX_PLAYER};
 
 use crate::draw::Assets;
 
@@ -284,6 +286,40 @@ impl CoinSlotState {
     }
 }
 
+/// The coin-state reset the sim queues for a `CoinSlot.ForceSlotState(slot, context, item)` (plan 70, 8d3d, decision 54):
+/// effect source `FX_PLAYER`, kind `PLAYER_FX_COIN_STATE`, ints `[slot, context, item type, stack]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CoinStateReset {
+    pub slot: i32,
+    pub context: i32,
+    pub item: CoinItem,
+}
+
+/// Decodes a coin-state reset from an effect; `None` for any other effect. Every context decodes; [`apply_coin_state_effect`]
+/// decides what applies.
+pub fn decode_coin_state_effect(e: &Effect) -> Option<CoinStateReset> {
+    let (source, kind) = ({ e.source }, { e.kind });
+    if source != FX_PLAYER || kind != PLAYER_FX_COIN_STATE {
+        return None;
+    }
+    let ints = { e.ints };
+    Some(CoinStateReset { slot: ints[0], context: ints[1], item: CoinItem { item_type: ints[2], stack: ints[3] } })
+}
+
+/// Applies a coin-state reset to the client's coin state (`CoinSlotState::force_slot_state`). Returns whether it applied:
+/// contexts 0-2 with a slot inside `InventoryEntries` do; contexts 3-4 (8d5), a slot outside the table and any other
+/// effect do not, and leave the state as it is.
+pub fn apply_coin_state_effect(state: &mut CoinSlotState, e: &Effect) -> bool {
+    let Some(r) = decode_coin_state_effect(e) else {
+        return false;
+    };
+    if !(0..=2).contains(&r.context) || !(0..INVENTORY_LEN as i32).contains(&r.slot) {
+        return false;
+    }
+    state.force_slot_state(r.slot as usize, r.context, r.item);
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -495,5 +531,55 @@ mod tests {
         assert_eq!(s.savings[2].item_type, 73);
         assert_eq!(s.savings[2].stack, 5);
         assert_eq!(d.stack_text_scale, 1.0);
+    }
+
+    fn effect(source: u8, kind: u16, ints: [i32; 8]) -> Effect {
+        Effect { source, kind, ints, ..Effect::default() }
+    }
+
+    fn reset_effect(slot: i32, context: i32, item_type: i32, stack: i32) -> Effect {
+        effect(FX_PLAYER, PLAYER_FX_COIN_STATE, [slot, context, item_type, stack, 0, 0, 0, 0])
+    }
+
+    #[test]
+    fn decode_reads_the_force_slot_state_args_and_skips_other_effects() {
+        let r = decode_coin_state_effect(&reset_effect(52, 1, 71, 9)).unwrap();
+        assert_eq!(r, CoinStateReset { slot: 52, context: 1, item: coin(71, 9) });
+        // The host CALL kind (20, ints[0] = CALL 866) is a different effect and is not decoded here.
+        assert!(decode_coin_state_effect(&effect(FX_PLAYER, 20, [866, 1, 52, 1, 71, 9, 0, 0])).is_none());
+        // Same kind from another source (NPC) is not a coin reset.
+        assert!(decode_coin_state_effect(&effect(1, PLAYER_FX_COIN_STATE, [0; 8])).is_none());
+    }
+
+    #[test]
+    fn apply_matches_force_slot_state_for_contexts_0_to_2() {
+        let mut a = CoinSlotState::default();
+        let mut b = CoinSlotState::default();
+        for _ in 0..5 {
+            a.update_draw_state(3, 1, coin(71, 5));
+            b.update_draw_state(3, 1, coin(71, 5));
+            a.update_slot_anims();
+            b.update_slot_anims();
+        }
+        assert!(apply_coin_state_effect(&mut a, &reset_effect(3, 1, 72, 2)));
+        b.force_slot_state(3, 1, coin(72, 2));
+        assert_eq!(a, b);
+        assert_eq!(a.inventory[3].item_type, 72);
+        assert_eq!(a.inventory[3].stack, 2);
+        assert!(apply_coin_state_effect(&mut a, &reset_effect(54, 2, 71, 1)));
+        assert!(apply_coin_state_effect(&mut a, &reset_effect(10, 0, 71, 4)));
+        assert_eq!((a.inventory[54].item_type, a.inventory[10].stack), (71, 4));
+    }
+
+    #[test]
+    fn apply_ignores_contexts_3_and_4_bad_slots_and_other_effects() {
+        let mut s = CoinSlotState::default();
+        let before = s.clone();
+        assert!(!apply_coin_state_effect(&mut s, &reset_effect(3, 3, 72, 2)));
+        assert!(!apply_coin_state_effect(&mut s, &reset_effect(3, 4, 72, 2)));
+        assert!(!apply_coin_state_effect(&mut s, &reset_effect(59, 0, 72, 2)));
+        assert!(!apply_coin_state_effect(&mut s, &reset_effect(-1, 0, 72, 2)));
+        assert!(!apply_coin_state_effect(&mut s, &effect(FX_PLAYER, 20, [866, 1, 3, 1, 72, 2, 0, 0])));
+        assert_eq!(s, before);
     }
 }

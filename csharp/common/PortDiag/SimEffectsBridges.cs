@@ -36,10 +36,14 @@ internal static unsafe partial class PlayerBridge
 {
 	/// NPC_CMD_CALL (npc.rs): the kind of a player CALL on the wire.
 	private const ushort PlayerEffectCallKind = 20;
+	/// Platform step 8d3d (decision 54): `PLAYER_FX_COIN_STATE` (player.rs), the coin-state reset queued for the client beside
+	/// CALL 866 op 1. The host's CALL already ran the reset, so the effect plays as nothing here (not applied twice).
+	private const ushort PlayerEffectCoinStateKind = 24;
 
 	internal static bool PlayEffect(int entity, ref SimHost.NativeEffect e)
 	{
 		if (entity < 0 || entity >= 255) return false;
+		if (e.Kind == PlayerEffectCoinStateKind) return true;
 		// Platform step 1d part 6: the item-row visuals (CALLs 512..516) play on a stand-in item built from the fields the
 		// Rust side copied into the effect at defer time (player.rs item_presentation_payload), never the live inventory.
 		if (e.Kind == PlayerEffectCallKind && e.Ints[0] >= 512 && e.Ints[0] <= 516) return PlayItemVisual(Main.player[entity], ref e);

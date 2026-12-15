@@ -1467,6 +1467,12 @@ pub const PLAYER_CALL_SLOT_FX: i32 = 866;
 pub const SLOT_FX_ANNOUNCE: i32 = 0;
 /// `CoinSlot.ForceSlotState(slot, context, item)`: i2 slot, i3 context, i4 item type, i5 item stack.
 pub const SLOT_FX_COIN_STATE: i32 = 1;
+/// Plan 70 8d3d (decision 54): the effect kind of a coin-state reset, queued as an effect beside the CALL above (the CALL
+/// stays: the host runs the reset from it). Not a CALL and not a command the host executes: `PlayerBridge.PlayEffect`
+/// returns at once for it (csharp/common/PortDiag/SimEffectsBridges.cs). Its ints are the CALL's args: `[slot, context,
+/// item type, stack]`, the arguments of `CoinSlot.ForceSlotState`. 24 is past every command kind (`NPC_CMD_WALK_FALLBACK`
+/// is 23), so no other effect of the player source has it.
+pub const PLAYER_FX_COIN_STATE: u16 = 24;
 /// `ItemSlot.NotifyItemPickup`-side call: `AchievementsHelper.NotifyItemPickup(player, item)`: i2 type, i3 stack.
 pub const SLOT_FX_NOTIFY: i32 = 2;
 /// `SoundEngine.PlaySound(SoundID.TrashItem)` (plan 70 8d2b, kind D): no operands.

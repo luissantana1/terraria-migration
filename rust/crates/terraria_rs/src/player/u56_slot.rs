@@ -276,6 +276,7 @@ fn pickup_count(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCo
         inv = ItemRecord::new_item();
     }
     write_slot(state, ctx, context, slot, inv)?;
+    queue_coin_state_fx(state.record.who_am_i as i32, slot, state.locals[L_CTX], inv.type_, inv.stack);
     let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_COIN_STATE).int(slot).int(state.locals[L_CTX]).int(inv.type_).int(inv.stack).build()?;
     yield_at(state, P_AFTER_COIN, c)
 }
@@ -513,6 +514,7 @@ fn next_left_effect(state: &mut PlayerState, ctx: &PlayerContext) -> Result<Play
         // CoinSlot.ForceSlotState(slot, context, inv[slot]): the row as it is after the writes.
         let slot = state.extra[LE_SLOT];
         let item = read_slot(state, ctx, state.extra[LE_CTX], slot)?;
+        queue_coin_state_fx(state.record.who_am_i as i32, slot, state.extra[LE_CTX], item.type_, item.stack);
         let c = OutWriter::call(PLAYER_CALL_SLOT_FX)
             .int(SLOT_FX_COIN_STATE)
             .int(slot)
@@ -668,6 +670,7 @@ fn next_alt_effect(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<Play
     }
     if mask & AE_COIN != 0 {
         state.extra[0] = mask & !AE_COIN;
+        queue_coin_state_fx(state.record.who_am_i as i32, state.extra[4], state.extra[5], state.extra[6], state.extra[7]);
         let c = OutWriter::call(PLAYER_CALL_SLOT_FX)
             .int(SLOT_FX_COIN_STATE)
             .int(state.extra[4])
@@ -868,6 +871,21 @@ const P_HIDE_BUFF: u16 = 10;
 const P_HIDE_SOUND: u16 = 11;
 const H_BUFF_ROW: usize = L_SPLIT;
 const SLOT_FX_HIDE_BUFF_TYPE_LIGHT: i32 = 27;
+
+/// Plan 70 8d3d (decision 54): queue the coin-state effect of a `CoinSlot.ForceSlotState(slot, context, item)` reset beside
+/// its host CALL `SLOT_FX_COIN_STATE`, which is still yielded as before. `defer_if` queues it only while the sim defers its
+/// effects (SIM_EFFECTS=1) and only from the pump, the same path the presentation commands use. Nothing carries the effect
+/// to the client yet (see plan 70, "8d3d status").
+fn queue_coin_state_fx(who: i32, slot: i32, context: i32, item_type: i32, stack: i32) {
+    let _ = crate::sim::defer_if(
+        true,
+        crate::sim::effect::FX_PLAYER,
+        who,
+        PLAYER_FX_COIN_STATE,
+        [slot, context, item_type, stack, 0, 0, 0, 0],
+        &[],
+    );
+}
 
 /// The entry arguments (`PLAYER_ENTRY_SLOT_HIDE`) of a kind F record: the three ints as they are.
 pub fn hide_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
@@ -1547,6 +1565,7 @@ fn deposit_drive(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerC
                 let inv = inv_row(ctx, num)?;
                 state.locals[CD_NUM] = num - 1;
                 state.locals[CD_STAGE] = D_NUM_START;
+                queue_coin_state_fx(state.record.who_am_i as i32, num, 0, inv.type_, inv.stack);
                 let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_COIN_STATE).int(num).int(0).int(inv.type_).int(inv.stack).build()?;
                 return yield_at(state, P_CHEST_DEPOSIT, c);
             }
@@ -1909,6 +1928,7 @@ fn loot_drive(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerComm
         }
         cont_put(key, row, run.left)?;
         state.locals[CD_STAGE] = L_STAGE_COIN;
+        queue_coin_state_fx(state.record.who_am_i as i32, row, loot_context(chest), run.left.type_, run.left.stack);
         let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_COIN_STATE).int(row).int(loot_context(chest)).int(run.left.type_).int(run.left.stack).build()?;
         return yield_at(state, P_CHEST_LOOT, c);
     }
