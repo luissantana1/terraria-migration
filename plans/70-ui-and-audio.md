@@ -4530,6 +4530,17 @@ Each part is its own stop (the "big steps in stops" rule): per-call or battery t
 
 Totals: about 2,990 Rust and 2,270 C# lines (without E2). The first version said about 400 each because the storage stayed managed and the moves were CALL bodies; the growth is the native buttons (E, 870), the handle layer and bridge (A, 1,400 together) and the bank binding (B).
 
+#### 8d2e part E split (recorded 2026-12-14, before E-a; one stop per sub-step; E-b to E-d NOT started)
+
+Part E (kind G `CHEST_BUTTON`, command kind 8) is split into four stops. Each stop is a status section with its own gates.
+
+- **E-a: wire format, command slot, and Sort as a host call.** Kind 8 in the local command slot: `ints[0]` the button id (0 loot all, 1 deposit all, 2 quick stack, 3 restock, 4 sort), `ints[1]` and `ints[2]` reserved (must be 0). Entry 902 (`PLAYER_ENTRY_CHEST_BUTTON`, unit 56, the next free slot of the unit; no new unit, no new ABI count). Buttons 0 to 3 and unknown ids decline to the managed `ChestUI` body. Button 4 runs as CALL 866 op 9 (`SLOT_FX_SORT_CHEST`), the host's vanilla `ItemSorting.SortChest()` on the container the owner has open (`Player.chest`; -1 means no container and no work, as in vanilla). Battery `[CHEST-BUTTON-BATTERY]` (sort states and the buttons that must decline), negative `CHEST_BUTTON_NEG=1`, skip switch `CHEST_BUTTON_BATTERY=0`. No live client sender (Q5): the battery validates the entry only. No snapshot field, no bump.
+- **E-b: DepositAll and QuickStack native** (buttons 1 and 2; `ChestUI.cs` 536-656 and 657-822). Their coin moves go through the E-d sub-path until E-d lands, so E-b declines any case that moves coins.
+- **E-c: LootAll and Restock native** (buttons 0 and 3; `ChestUI.cs` 389-469 and 867-992). Same coin rule as E-b.
+- **E-d: MoveCoins sub-path** (`ChestUI.cs` 993-1204), native, used by E-b and E-c. After E-d the buttons 0 to 3 are native in every case the battery lists; any case still declined is named in the E-d status.
+
+Q6 (sort) stays as decided: host CALL in E-a; native `ItemSorting` is E2.
+
 ### (g) New decisions for the user, each with a recommendation
 
 - **Q1 (design):** D1, the native store as the owner with the managed `Chest` as a compatibility handle (properties, epoch, borrowed list, flush before native reads). Alternatives: D2 (scan and copy; not an owner) or D3 (retire all 112 + 78 + 154 sites; not possible in this step). Recommendation: D1.
