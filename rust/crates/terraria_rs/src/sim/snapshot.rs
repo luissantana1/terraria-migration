@@ -883,6 +883,102 @@ pub fn pack_open(
     section
 }
 
+/// Version 54 (plan 70 8d6e, decision 74): the crafting stations next to the item owner, as `Recipe.PlayerMeetsEnvironmentConditions`
+/// reads them. Always present (at rest: owner none, nothing set), after the container section and before the pulse section.
+/// Wire layout, [`STATIONS_SIZE`] bytes: the u8 owner (`ITEM_OWNER_NONE` when no player is active), the u8 flags (the
+/// `STATION_FLAG_*` bits, 4-7 zero), the u64 `tiles` (bit k is `Player.adjTile[STATION_TILES[k]]`, bits 35-63 zero).
+pub const STATIONS_SIZE: usize = 10;
+/// The crafting stations a recipe names (`requiredTile`): the distinct non-negative `station` values of
+/// `item::recipe_table::RECIPE_ROWS`, sorted. Bit k of [`StationsSection::tiles`] is `STATION_TILES[k]`. A unit test keeps it equal to the table.
+pub const STATION_TILES: [i32; 35] = [
+    13, 16, 17, 18, 26, 77, 86, 94, 96, 101, 106, 114, 125, 133, 134, 215, 217, 218, 220, 228, 243, 247, 283, 300, 301, 302, 303, 304, 305,
+    306, 307, 308, 412, 499, 622,
+];
+/// [`StationsSection::flags`]: `Player.adjWaterSource`.
+pub const STATION_FLAG_WATER: u8 = 1 << 0;
+/// [`StationsSection::flags`]: `Player.adjHoney`.
+pub const STATION_FLAG_HONEY: u8 = 1 << 1;
+/// [`StationsSection::flags`]: `Player.adjLava`.
+pub const STATION_FLAG_LAVA: u8 = 1 << 2;
+/// [`StationsSection::flags`]: `SpecialSeedFeatures.Mechdusa` (the world's seed flag, read by the Mechdusa recipes).
+pub const STATION_FLAG_MECHDUSA: u8 = 1 << 3;
+const STATION_FLAGS_ALL: u8 = 0x0f;
+
+/// The version 54 crafting stations of the item owner (see [`STATIONS_SIZE`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StationsSection {
+    /// The item owner's slot, [`ITEM_OWNER_NONE`] when no player is active.
+    pub owner: u8,
+    /// The `STATION_FLAG_*` bits.
+    pub flags: u8,
+    /// Bit k: `Player.adjTile[STATION_TILES[k]]`.
+    pub tiles: u64,
+}
+
+impl Default for StationsSection {
+    fn default() -> Self {
+        Self::none()
+    }
+}
+
+impl StationsSection {
+    /// No owner, nothing set (the section at rest).
+    pub fn none() -> Self {
+        Self { owner: ITEM_OWNER_NONE, flags: 0, tiles: 0 }
+    }
+
+    /// `Player.adjTile[tile]` for a station tile; false for a tile that no recipe names.
+    pub fn adj_tile(&self, tile: i32) -> bool {
+        STATION_TILES.iter().position(|&t| t == tile).is_some_and(|k| (self.tiles >> k) & 1 == 1)
+    }
+
+    /// The wire bytes of the section (see [`STATIONS_SIZE`]).
+    pub fn encode(&self) -> [u8; STATIONS_SIZE] {
+        let mut b = [0u8; STATIONS_SIZE];
+        b[0] = self.owner;
+        b[1] = self.flags;
+        b[2..].copy_from_slice(&self.tiles.to_le_bytes());
+        b
+    }
+}
+
+/// Packs the item owner's stations: `adj_tiles[t]` is `Player.adjTile[t]` (nonzero is set; tiles past the slice are unset), and
+/// `flags` the `STATION_FLAG_*` bits (bits past 3 are cut). No owner gives [`StationsSection::none`].
+pub fn pack_stations(owner: u8, flags: u8, adj_tiles: &[u8]) -> StationsSection {
+    if owner == ITEM_OWNER_NONE {
+        return StationsSection::none();
+    }
+    let mut tiles = 0u64;
+    for (k, &t) in STATION_TILES.iter().enumerate() {
+        if adj_tiles.get(t as usize).is_some_and(|&v| v != 0) {
+            tiles |= 1 << k;
+        }
+    }
+    StationsSection { owner, flags: flags & STATION_FLAGS_ALL, tiles }
+}
+
+/// The stations section at the head of `rest` (the bytes after the container section). Empty is none (a dump that ends before it).
+/// Else [`STATIONS_SIZE`] bytes; a flag past bit 3, a tile bit past 34, or any bit set with no owner, is an error.
+fn decode_stations(rest: &[u8]) -> Result<(StationsSection, &[u8]), String> {
+    if rest.is_empty() {
+        return Ok((StationsSection::none(), rest));
+    }
+    if rest.len() < STATIONS_SIZE {
+        return Err(format!("stations section of {} bytes, expected {STATIONS_SIZE}", rest.len()));
+    }
+    let s = StationsSection { owner: rest[0], flags: rest[1], tiles: u64::from_le_bytes(rest[2..STATIONS_SIZE].try_into().unwrap()) };
+    if s.flags & !STATION_FLAGS_ALL != 0 {
+        return Err(format!("stations flags {:#x} name bits past 3", s.flags));
+    }
+    if s.tiles >> STATION_TILES.len() != 0 {
+        return Err(format!("stations tiles {:#x} name bits past {}", s.tiles, STATION_TILES.len()));
+    }
+    if s.owner == ITEM_OWNER_NONE && (s.flags != 0 || s.tiles != 0) {
+        return Err("stations set with no owner".into());
+    }
+    Ok((s, &rest[STATIONS_SIZE..]))
+}
+
 /// Version 50 (plan 70 8d2f, decision 52): the refusable slots that can carry a blocked-slot pulse: the owner's inventory slots
 /// `Inventory0 + 10 ..= + 49` (bytes 0-39, quick stack's refusable range), then the void-bag slots `Bank4_0 + 0 ..= + 39`
 /// (bytes 40-79).
@@ -1052,7 +1148,8 @@ pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 /// `npc_shop`, always) and the open NPC shop's 40 rows ([`CONTAINER_SHOP`]) share the container section. Version 53 (plan 70 8d5d,
 /// decision 68): the header is 43 bytes (the four bank coin totals), and the open shop has its `shopCustomPrice` section
 /// ([`ShopCustomPrices`], 168 bytes) after its rows. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 53;
+/// Version 54 (plan 70 8d6e, decision 74): the crafting stations section ([`StationsSection`]) follows the container section.
+pub const SNAP_VERSION: u32 = 54;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -1210,6 +1307,8 @@ pub struct Snapshot {
     pub item_owner: u8,
     /// Version 49 (plan 70 8d2e part C): the open container of the item owner (none while closed).
     pub container: ContainerSection,
+    /// Version 54 (plan 70 8d6e, decision 74): the crafting stations of the item owner (none at rest).
+    pub stations: StationsSection,
     /// Version 50 (plan 70 8d2f, decision 52): the blocked-slot pulse of the refusable slots (none while no pulse is active).
     pub pulse: PulseSection,
     /// Version 51 (plan 70 8d3d, decision 56): the per-tick client-effect section (empty at rest).
@@ -1252,12 +1351,12 @@ pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
         let at = 16 + world_bytes + k * row_size;
         entities.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const EntitySnap) });
     }
-    let (trail_rows, trail_points, (players, lights, items, item_owner, container, pulse, client_fx)) = if bytes.len() == rows_end {
-        (Vec::new(), Vec::new(), (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default(), PulseSection::default(), ClientFxSection::default()))
+    let (trail_rows, trail_points, (players, lights, items, item_owner, container, stations, pulse, client_fx)) = if bytes.len() == rows_end {
+        (Vec::new(), Vec::new(), (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default(), StationsSection::none(), PulseSection::default(), ClientFxSection::default()))
     } else {
         decode_trails(&bytes[rows_end..])?
     };
-    Ok(Snapshot { world, entities, trail_rows, trail_points, players, lights, has_clocks, items, item_owner, container, pulse, client_fx })
+    Ok(Snapshot { world, entities, trail_rows, trail_points, players, lights, has_clocks, items, item_owner, container, stations, pulse, client_fx })
 }
 
 /// The trail side table at the end of a dump (see [`decode_dump`]): the counts, then the packed rows and points; then
@@ -1274,7 +1373,7 @@ fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Tail),
         return Err(format!("trail table length {} does not match {nrows} rows and {npoints} points", bytes.len() - 8));
     }
     let tail = if bytes.len() == trail_end {
-        (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default(), PulseSection::default(), ClientFxSection::default())
+        (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default(), StationsSection::none(), PulseSection::default(), ClientFxSection::default())
     } else {
         decode_players(&bytes[trail_end..])?
     };
@@ -1295,7 +1394,7 @@ fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Tail),
 }
 
 /// The tail of a dump after the rows and trails: the players, the lights, the item table's rows and its owner.
-type Tail = (Vec<PlayerSnap>, Vec<LightRow>, Vec<ItemRow>, u8, ContainerSection, PulseSection, ClientFxSection);
+type Tail = (Vec<PlayerSnap>, Vec<LightRow>, Vec<ItemRow>, u8, ContainerSection, StationsSection, PulseSection, ClientFxSection);
 
 /// The player side table at the end of a dump: a u32 count, then the packed rows; then (version 36) the light list: a
 /// u32 count and the packed [`LightRow`]s; then (version 44) the item table: a u32 row count, the u8 owner and the packed
@@ -1316,12 +1415,13 @@ fn decode_players(bytes: &[u8]) -> Result<Tail, String> {
     let (lights, rest) = decode_lights(&bytes[players_end..])?;
     let (items, owner, after) = decode_items(rest)?;
     let (container, after_container) = decode_container(after)?;
-    let (pulse, after_pulse) = decode_pulse(after_container)?;
+    let (stations, after_stations) = decode_stations(after_container)?;
+    let (pulse, after_pulse) = decode_pulse(after_stations)?;
     let (client_fx, after_fx) = decode_client_fx(after_pulse)?;
     if !after_fx.is_empty() {
         return Err(format!("dump has {} bytes after the client-effect section", after_fx.len()));
     }
-    Ok((players, lights, items, owner, container, pulse, client_fx))
+    Ok((players, lights, items, owner, container, stations, pulse, client_fx))
 }
 
 /// The light table (version 36) at the head of `rest`: empty when `rest` is empty; else a u32 count and the rows. Returns
@@ -1608,7 +1708,7 @@ mod v43_tests {
 
     #[test]
     fn version_43_groups_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 53);
+        assert_eq!(SNAP_VERSION, 54);
         assert_eq!(SNAP_EVENT_MASTER_MODE, 1 << 37);
         // One non-zero value in each new group: the weather and storm, the ore scan, the NPC rarity, damage and flags, and the
         // player's kill count, fishing, wire and builder bools and extraAccessory.
@@ -1677,7 +1777,7 @@ mod v44_tests {
 
     #[test]
     fn version_44_item_table_and_player_scalars_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 53);
+        assert_eq!(SNAP_VERSION, 54);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(PLAYER_SNAP_OWNED_TYPES, [722, 970, 1098, 1123]);
         assert_eq!(ITEM_TABLE_ROWS, 191);
@@ -1872,7 +1972,7 @@ mod v49_tests {
 
     #[test]
     fn version_49_layout_sizes_and_keys() {
-        assert_eq!(SNAP_VERSION, 53);
+        assert_eq!(SNAP_VERSION, 54);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(std::mem::size_of::<ContainerScalars>(), 62);
         assert_eq!(CONTAINER_ROWS, 40);
@@ -1974,6 +2074,11 @@ mod v50_tests {
 
     /// A dump up to and including an empty container (11 bytes at rest), then `tail` (the pulse section bytes).
     fn dump_with_tail(tail: &[u8]) -> Vec<u8> {
+        dump_with_stations(&StationsSection::none().encode(), tail)
+    }
+
+    /// A dump as [`dump_with_tail`], with the stations bytes `stations` before `tail`.
+    fn dump_with_stations(stations: &[u8], tail: &[u8]) -> Vec<u8> {
         let mut bytes = Vec::new();
         bytes.extend_from_slice(DUMP_MAGIC);
         bytes.extend_from_slice(&SNAP_VERSION.to_le_bytes());
@@ -1985,6 +2090,7 @@ mod v50_tests {
         bytes.extend_from_slice(&0u32.to_le_bytes()); // items: none
         bytes.push(ITEM_OWNER_NONE);
         bytes.extend(raw(&ContainerHeader { rows: 0, owner: ITEM_OWNER_NONE, kind: 0, bank: 0, npc_shop: 0, bank_coins: [0; 4] })); // container: no rows
+        bytes.extend_from_slice(stations);
         bytes.extend_from_slice(tail);
         bytes
     }
@@ -1999,7 +2105,7 @@ mod v50_tests {
 
     #[test]
     fn version_50_layout_sizes() {
-        assert_eq!(SNAP_VERSION, 53);
+        assert_eq!(SNAP_VERSION, 54);
         assert_eq!(PULSE_SLOTS, 80);
         assert_eq!(PULSE_INV_SLOTS, 40);
         assert_eq!(PULSE_HEADER_SIZE, 1);
@@ -2063,6 +2169,7 @@ mod v51_tests {
         bytes.extend_from_slice(&0u32.to_le_bytes()); // items: none
         bytes.push(ITEM_OWNER_NONE);
         bytes.extend(raw(&ContainerHeader { rows: 0, owner: ITEM_OWNER_NONE, kind: 0, bank: 0, npc_shop: 0, bank_coins: [0; 4] })); // container: no rows
+        bytes.extend_from_slice(&StationsSection::none().encode()); // version 54: stations, none at rest
         bytes.push(0); // pulse: flag 0
         bytes.extend_from_slice(fx);
         bytes
@@ -2074,7 +2181,7 @@ mod v51_tests {
 
     #[test]
     fn version_51_layout_and_the_kind_table() {
-        assert_eq!(SNAP_VERSION, 53);
+        assert_eq!(SNAP_VERSION, 54);
         assert_eq!(CLIENT_FX_MAX, 32);
         assert_eq!(CLIENT_FX_HEADER_SIZE, 4);
         assert_eq!(EFFECT_ROW_BYTES, 107);
@@ -2379,7 +2486,7 @@ mod v53_tests {
 
     #[test]
     fn the_sizes_are_the_v53_layout() {
-        assert_eq!(SNAP_VERSION, 53);
+        assert_eq!(SNAP_VERSION, 54);
         assert_eq!(CONTAINER_HEADER_SIZE, 43);
         assert_eq!(std::mem::size_of::<ShopCustomPrices>(), SHOP_CUSTOM_SIZE);
         assert_eq!(SHOP_CUSTOM_SIZE, 168);
@@ -2472,3 +2579,87 @@ mod v53_tests {
     }
 }
 
+#[cfg(test)]
+mod stations_tests {
+    use super::*;
+    use crate::item::recipe_table::RECIPE_ROWS;
+
+    fn raw<T: Copy>(v: &T) -> Vec<u8> {
+        // SAFETY: a plain-data test record, read as its bytes.
+        unsafe { std::slice::from_raw_parts(v as *const T as *const u8, std::mem::size_of::<T>()).to_vec() }
+    }
+
+    /// A dump of the closed state (no rows, no items, an empty container) with the stations bytes `stations` and the tail `tail`.
+    fn dump_of(stations: &[u8], tail: &[u8]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(DUMP_MAGIC);
+        bytes.extend_from_slice(&SNAP_VERSION.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend(raw(&WorldSnap::default()));
+        for _ in 0..4 {
+            bytes.extend_from_slice(&0u32.to_le_bytes());
+        }
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.push(ITEM_OWNER_NONE);
+        bytes.extend(raw(&ContainerHeader { rows: 0, owner: ITEM_OWNER_NONE, kind: 0, bank: 0, npc_shop: 0, bank_coins: [0; 4] }));
+        bytes.extend_from_slice(stations);
+        bytes.extend_from_slice(tail);
+        bytes
+    }
+
+    fn adj(tiles: &[i32]) -> Vec<u8> {
+        let mut v = vec![0u8; 700];
+        for &t in tiles {
+            v[t as usize] = 1;
+        }
+        v
+    }
+
+    #[test]
+    fn station_tiles_are_the_distinct_recipe_stations_in_order() {
+        let mut want: Vec<i32> = RECIPE_ROWS.iter().map(|r| r.station).filter(|&s| s >= 0).collect();
+        want.sort_unstable();
+        want.dedup();
+        assert_eq!(want, STATION_TILES.to_vec());
+    }
+
+    #[test]
+    fn a_station_is_set_by_its_tile_and_a_tile_no_recipe_names_is_never_set() {
+        let s = pack_stations(0, STATION_FLAG_WATER | STATION_FLAG_MECHDUSA, &adj(&[18, 622, 19]));
+        assert!(s.adj_tile(18) && s.adj_tile(622));
+        assert!(!s.adj_tile(19) && !s.adj_tile(17), "19 is not a station; 17 is one but not set");
+        assert_eq!((s.owner, s.flags), (0, STATION_FLAG_WATER | STATION_FLAG_MECHDUSA));
+        assert_eq!(s.tiles.count_ones(), 2);
+    }
+
+    #[test]
+    fn no_owner_packs_none_and_the_flags_are_cut_to_four_bits() {
+        assert_eq!(pack_stations(ITEM_OWNER_NONE, 0xff, &adj(&[18])), StationsSection::none());
+        assert_eq!(pack_stations(2, 0xff, &[]).flags, 0x0f);
+    }
+
+    #[test]
+    fn the_section_round_trips_through_its_bytes_and_a_dump() {
+        let s = pack_stations(1, STATION_FLAG_LAVA | STATION_FLAG_HONEY, &adj(&[13, 308]));
+        assert_eq!(decode_stations(&s.encode()).unwrap(), (s, &[][..]));
+        let snap = decode_dump(&dump_of(&s.encode(), &[])).unwrap();
+        assert_eq!(snap.stations, s);
+        assert!(snap.pulse.times.is_none());
+        // At rest (the none section) and an empty tail both read as none.
+        assert_eq!(decode_dump(&dump_of(&[], &[])).unwrap().stations, StationsSection::none());
+    }
+
+    #[test]
+    fn malformed_stations_are_errors() {
+        let mut b = pack_stations(0, 0, &adj(&[18])).encode();
+        assert!(decode_stations(&b[..9]).is_err(), "a short section");
+        b[1] = 0x10;
+        assert!(decode_stations(&b).is_err(), "a flag past bit 3");
+        b[1] = 0;
+        b[9] = 0x08; // tile bit 63
+        assert!(decode_stations(&b).is_err(), "a tile bit past 34");
+        let mut none = StationsSection::none().encode();
+        none[1] = 1;
+        assert!(decode_stations(&none).is_err(), "a flag with no owner");
+    }
+}

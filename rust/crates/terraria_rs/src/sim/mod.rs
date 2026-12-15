@@ -665,6 +665,69 @@ pub extern "C" fn trs_sim_pulse_layout(slots: *mut i32, header: *mut i32) -> i32
     SIM_OK
 }
 
+/// Set the crafting stations section of the snapshot being built (version 54, plan 70 8d6e, decision 74): `owner` the item owner's
+/// slot (`ITEM_OWNER_NONE` for none), `flags` the `STATION_FLAG_*` bits, and `adj` the owner's `Player.adjTile` (`nadj` bytes,
+/// nonzero = set; the tiles past `nadj` are unset). Replaces the section every tick.
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_push_stations(owner: u8, flags: u8, adj: *const u8, nadj: i32) -> i32 {
+    if nadj < 0 || (nadj > 0 && adj.is_null()) {
+        return SIM_BAD_ARGUMENT;
+    }
+    guard(|| {
+        let bytes: &[u8] = if nadj > 0 { unsafe { crate::ffi_slice::slice(adj, nadj as usize) } } else { &[] };
+        let section = snapshot::pack_stations(owner, flags, bytes);
+        with_sim(|s| s.snapshots.back_mut().stations = section);
+        SIM_OK
+    })
+}
+
+/// Read the crafting stations of the latest published snapshot (version 54): the owner, the flags and the tile bits.
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_read_stations(out_owner: *mut u8, out_flags: *mut u8, out_tiles: *mut u64) -> i32 {
+    if out_owner.is_null() || out_flags.is_null() || out_tiles.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    guard(|| {
+        with_sim(|s| {
+            let st = s.snapshots.read().stations;
+            unsafe {
+                *out_owner = st.owner;
+                *out_flags = st.flags;
+                *out_tiles = st.tiles;
+            }
+            SIM_OK
+        })
+    })
+}
+
+/// The sizes of the crafting stations section (version 54): its byte count and the number of station tiles.
+#[no_mangle]
+pub extern "C" fn trs_sim_stations_layout(size: *mut i32, tiles: *mut i32) -> i32 {
+    if size.is_null() || tiles.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    unsafe {
+        *size = snapshot::STATIONS_SIZE as i32;
+        *tiles = snapshot::STATION_TILES.len() as i32;
+    }
+    SIM_OK
+}
+
+/// The station tile ids in bit order (version 54): writes them to `out` (`cap` entries) and returns their count; a `cap`
+/// below the count is [`SIM_WRONG_SIZE`].
+#[no_mangle]
+pub extern "C" fn trs_sim_station_tiles(out: *mut i32, cap: i32) -> i32 {
+    let n = snapshot::STATION_TILES.len();
+    if out.is_null() && cap > 0 {
+        return SIM_BAD_ARGUMENT;
+    }
+    if cap < n as i32 {
+        return SIM_WRONG_SIZE;
+    }
+    unsafe { std::ptr::copy_nonoverlapping(snapshot::STATION_TILES.as_ptr(), out, n) };
+    n as i32
+}
+
 /// Version 51 (plan 70 8d3d, decision 56): sets the client-effect section of the snapshot being built from this tick's
 /// client rows (the sim's copy, see `Sim::push_effect`). Replaces the section every tick.
 #[no_mangle]

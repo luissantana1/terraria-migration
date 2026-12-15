@@ -479,6 +479,17 @@ pub fn bank_coins(c: &terraria_rs::sim::snapshot::ContainerSection) -> [i64; 4] 
     c.bank_coins
 }
 
+/// Version 54 (plan 70 8d6e, decision 74): `Player.adjTile[tile]` of the item owner, as the crafting stations carry it (the recipe
+/// list's station check); false for a tile that no recipe names.
+pub fn station_adj_tile(st: &terraria_rs::sim::snapshot::StationsSection, tile: i32) -> bool {
+    st.adj_tile(tile)
+}
+
+/// Version 54: one of the station flags (`STATION_FLAG_WATER`, `_HONEY`, `_LAVA`, `_MECHDUSA`) of the item owner.
+pub fn station_flag(st: &terraria_rs::sim::snapshot::StationsSection, flag: u8) -> bool {
+    st.flags & flag != 0
+}
+
 /// Version 53 (plan 70 8d5d, decision 68): the open NPC shop's `shopCustomPrice` per row (one entry per shop row, `None` where the
 /// row has none); empty unless the section is the shop with rows (the custom prices ride only with the shop's rows).
 pub fn shop_custom_prices(c: &terraria_rs::sim::snapshot::ContainerSection) -> Vec<Option<i32>> {
@@ -974,6 +985,18 @@ mod container52_tests {
         assert_eq!((open_container_kind(&bank), open_bank(&bank)), (2, Some(2)));
         assert_eq!(bank_rows(&bank).len(), 2);
         assert!(shop_rows(&bank).is_empty());
+    }
+
+    #[test]
+    fn the_crafting_stations_read_the_v54_fields() {
+        use terraria_rs::sim::snapshot::{pack_stations, StationsSection, STATION_FLAG_LAVA, STATION_FLAG_MECHDUSA, STATION_FLAG_WATER};
+        let mut adj = vec![0u8; 700];
+        adj[18] = 1; // a station (the workbench's tile is 18)
+        adj[19] = 1; // not a station: never reported
+        let st = pack_stations(0, STATION_FLAG_WATER | STATION_FLAG_MECHDUSA, &adj);
+        assert!(station_adj_tile(&st, 18) && !station_adj_tile(&st, 19));
+        assert!(station_flag(&st, STATION_FLAG_WATER) && station_flag(&st, STATION_FLAG_MECHDUSA) && !station_flag(&st, STATION_FLAG_LAVA));
+        assert!(!station_adj_tile(&StationsSection::none(), 18));
     }
 
     #[test]

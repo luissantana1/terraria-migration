@@ -94,6 +94,7 @@ internal static unsafe class SimSnapshotSweep
 		CheckLights();
 		CheckItems();
 		CheckContainer();
+		CheckStations();
 		CheckPulse();
 		CheckClientFx();
 	}
@@ -517,6 +518,55 @@ internal static unsafe class SimSnapshotSweep
 		return true;
 	}
 
+	// Version 54 (plan 70 8d6e, decision 74): the crafting stations, read back and compared with the managed owner's adjTile and adjacency
+	// flags after this tick (the station table comes from Rust: trs_sim_station_tiles). SNAP_STATIONS_NEG=1 inverts the managed side:
+	// every tick must then mismatch (the negative).
+	internal static readonly bool StationsNeg = PortDiagEnv.Get("SNAP_STATIONS_NEG") == "1";
+	private static long _stTicks, _stSet, _stBits;
+	private static int[] _stTiles;
+
+	private static unsafe void CheckStations()
+	{
+		if (_stTiles == null)
+		{
+			_stTiles = new int[SimHost.StationTileCount];
+			int n;
+			fixed (int* pt = _stTiles) n = SimHost.trs_sim_station_tiles(pt, _stTiles.Length);
+			if (n != _stTiles.Length) { Miss("station tile table " + n); _stTiles = null; return; }
+		}
+		byte owner, flags;
+		ulong tiles;
+		int status = SimHost.trs_sim_snapshot_read_stations(out owner, out flags, out tiles);
+		if (status != 0) { Miss("stations read status " + status); return; }
+		_stTicks++;
+		_stBits += _stTiles.Length;
+		int slot = SimHost.ItemOwnerSlot();
+		byte wantOwner = slot < 0 ? SimHost.ItemOwnerNone : (byte)slot;
+		Player p = slot < 0 ? null : Main.player[slot];
+		byte wantFlags = 0;
+		ulong wantTiles = 0;
+		if (p != null)
+		{
+			if (p.adjWaterSource) wantFlags |= SimHost.StationFlagWater;
+			if (p.adjHoney) wantFlags |= SimHost.StationFlagHoney;
+			if (p.adjLava) wantFlags |= SimHost.StationFlagLava;
+			if (global::Terraria.GameContent.SpecialSeedFeatures.Mechdusa) wantFlags |= SimHost.StationFlagMechdusa;
+			for (int k = 0; k < _stTiles.Length; k++)
+			{
+				int t = _stTiles[k];
+				if (t < p.adjTile.Length && p.adjTile[t]) wantTiles |= 1UL << k;
+			}
+		}
+		if (StationsNeg)
+		{
+			wantFlags = (byte)(~wantFlags & 0x0f);
+			wantTiles = ~wantTiles & ((1UL << _stTiles.Length) - 1);
+		}
+		if (wantFlags != 0 || wantTiles != 0) _stSet++;
+		if (owner != wantOwner || flags != wantFlags || tiles != wantTiles)
+			Miss("stations owner " + owner + "/" + wantOwner + " flags " + flags + "/" + wantFlags + " tiles " + tiles + "/" + wantTiles + " at tick " + SimHost.Tick);
+	}
+
 	private static void Miss(string what)
 	{
 		_mismatches++;
@@ -527,6 +577,7 @@ internal static unsafe class SimSnapshotSweep
 	{
 		if (!On) return;
 		SmartCursorOracle.Report();
+		Console.WriteLine("[SIM] snapshot sweep stations (v54): ticks " + _stTicks + ", ticks with a station set " + _stSet + ", station bits compared " + _stBits + (StationsNeg ? " (NEG)" : ""));
 		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + ", open shop " + _contOpenShop + ", npcShop ticks " + _contNpcShopTicks + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + ", shop " + _contShopNonEmpty + "), container scalars " + _contScalarsChecked + ", bank coin totals " + _contCoinsChecked + " (ticks with coins " + _contCoinTicks + "), shop custom prices " + _contCustomChecked + " (ticks with a custom price " + _contCustomTicks + ", rows " + _contCustomRows + "), pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), client-effect ticks " + _cfxTicks + " (rows " + _cfxRowsCompared + ", skipped without SIM_EFFECTS " + _cfxSkippedTicks + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }

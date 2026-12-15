@@ -442,7 +442,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 53;
+	internal const uint SnapVersion = 54;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -463,6 +463,11 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_read_pulse(byte* times, out byte present);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_pulse_layout(out int slots, out int header);
 	// Version 51 (plan 70 8d3d, decision 56): the per-tick client-effect section (the sim's copy of the CLIENT_EFFECT_KINDS rows, after the pulse).
+	// Version 54 (plan 70 8d6e, decision 74): the crafting stations (the owner's adjTile and adjacency flags), pushed each tick, read back.
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_stations(byte owner, byte flags, byte* adj, int nadj);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_stations(out byte owner, out byte flags, out ulong tiles);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_stations_layout(out int size, out int tiles);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_station_tiles(int* tiles, int cap);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_client_fx();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_read_client_fx(NativeEffect* output, int capacity, out int count, out ushort dropped);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_client_fx_layout(out int row, out int max, out int header);
@@ -529,7 +534,10 @@ internal static unsafe class SimHost
 		// Version 51 (decision 56): the client-effect section's row size, row capacity and header.
 		int fxRow, fxMax, fxHeader;
 		ok &= trs_sim_client_fx_layout(out fxRow, out fxMax, out fxHeader) == 0 && fxRow == sizeof(NativeEffect) && fxMax == ClientFxMax && fxHeader == ClientFxHeader;
-		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " containers=" + contRows + "/" + ContainerRows + " containerRow=" + contRow + "/" + sizeof(NativeItemRow) + " scalars=" + contScalars + "/" + sizeof(NativeContainerScalars) + " containerHeader=" + contHeader + "/" + sizeof(NativeContainerHeader) + " containerCustom=" + contCustom + "/" + sizeof(NativeShopCustom) + " pulse=" + pulseSlots + "/" + PulseSlots + " pulseHeader=" + pulseHeader + "/1" + " clientFx=" + fxRow + "/" + sizeof(NativeEffect) + " clientFxMax=" + fxMax + "/" + ClientFxMax + " version=" + snapVersion);
+		// Version 54 (decision 74): the crafting stations section's byte count and its station tile count.
+		int stSize, stTiles;
+		ok &= trs_sim_stations_layout(out stSize, out stTiles) == 0 && stSize == StationsSize && stTiles == StationTileCount;
+		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " containers=" + contRows + "/" + ContainerRows + " containerRow=" + contRow + "/" + sizeof(NativeItemRow) + " scalars=" + contScalars + "/" + sizeof(NativeContainerScalars) + " containerHeader=" + contHeader + "/" + sizeof(NativeContainerHeader) + " containerCustom=" + contCustom + "/" + sizeof(NativeShopCustom) + " pulse=" + pulseSlots + "/" + PulseSlots + " pulseHeader=" + pulseHeader + "/1" + " clientFx=" + fxRow + "/" + sizeof(NativeEffect) + " clientFxMax=" + fxMax + "/" + ClientFxMax + " stations=" + stSize + "/" + StationsSize + " stationTiles=" + stTiles + "/" + StationTileCount + " version=" + snapVersion);
 		return ok;
 	}
 
@@ -671,6 +679,8 @@ internal static unsafe class SimHost
 		fixed (NativeItemRow* pi = _itemRows) trs_sim_snapshot_push_items(pi, ItemTableRows, _itemOwner);
 		// Version 49 (decision 40): the item owner's open container, after the item table.
 		PushContainer();
+		// Version 54 (decision 74): the crafting stations, after the container.
+		PushStations();
 		// Version 50 (decision 52): the blocked-slot pulse, after the container.
 		PushPulse();
 		// Version 51 (decision 56): the client-effect section, after the pulse.
@@ -844,6 +854,29 @@ internal static unsafe class SimHost
 		ulong customMask = nshop > 0 ? ShopCustomMask : 0;
 		fixed (byte* pc = _containerColors) fixed (NativeItemRow* ps = _shopRows) fixed (int* pcu = ShopCustomPrices)
 			trs_sim_snapshot_push_container(chest, _itemOwner, npcShop, &sc, pc, ContainerRows, ps, nshop, customMask, pcu, ContainerRows);
+	}
+
+	// Version 54 (plan 70 8d6e, decision 74): the item owner's crafting stations, as vanilla's Recipe.PlayerMeetsEnvironmentConditions reads
+	// them: Player.adjTile (one byte per tile, nonzero = set), adjWaterSource, adjHoney, adjLava, and SpecialSeedFeatures.Mechdusa (the
+	// world's seed flag). The managed state is the truth; the snapshot only carries it.
+	internal const int StationsSize = 10;
+	internal const int StationTileCount = 35;
+	internal const byte StationFlagWater = 1, StationFlagHoney = 2, StationFlagLava = 4, StationFlagMechdusa = 8;
+	private static byte[] _stationAdj = new byte[0];
+
+	private static unsafe void PushStations()
+	{
+		int slot = _itemOwner == ItemOwnerNone ? -1 : _itemOwner;
+		Player p = slot < 0 ? null : Main.player[slot];
+		if (p == null) { trs_sim_snapshot_push_stations(ItemOwnerNone, 0, null, 0); return; }
+		if (_stationAdj.Length != p.adjTile.Length) _stationAdj = new byte[p.adjTile.Length];
+		for (int t = 0; t < _stationAdj.Length; t++) _stationAdj[t] = p.adjTile[t] ? (byte)1 : (byte)0;
+		byte flags = 0;
+		if (p.adjWaterSource) flags |= StationFlagWater;
+		if (p.adjHoney) flags |= StationFlagHoney;
+		if (p.adjLava) flags |= StationFlagLava;
+		if (global::Terraria.GameContent.SpecialSeedFeatures.Mechdusa) flags |= StationFlagMechdusa;
+		fixed (byte* pa = _stationAdj) trs_sim_snapshot_push_stations(_itemOwner, flags, pa, _stationAdj.Length);
 	}
 
 	// Reads the published container back: the header (rows, owner, kind, bank, npcShop), the scalars and whether they follow. Returns the status.
@@ -1349,6 +1382,8 @@ internal static unsafe class SimHost
 		int cs = sizeof(NativeContainerScalars);
 		int chs = sizeof(NativeContainerHeader);
 		int containerBytes = chs + nc * irs + (chas != 0 ? cs : 0) + (chc != 0 ? sizeof(NativeShopCustom) : 0);
+		// Version 54 (decision 74): the crafting stations as the published snapshot holds them (read back): owner, flags, tile bits.
+		trs_sim_snapshot_read_stations(out byte stOwner, out byte stFlags, out ulong stTiles);
 		// Version 50 (decision 52): the pulse section as the published snapshot holds it (read back): a flag, and the pulse bytes when active.
 		byte[] pulseDump = new byte[PulseSlots];
 		ReadPulse(pulseDump, out byte pulseOn);
@@ -1357,7 +1392,7 @@ internal static unsafe class SimHost
 		NativeEffect[] fxDump = new NativeEffect[ClientFxMax];
 		ReadClientFx(fxDump, out int nfx, out ushort dfx);
 		int fxBytes = ClientFxHeader + nfx * sizeof(NativeEffect);
-		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls + 5 + ItemTableRows * irs + containerBytes + pulseBytes + fxBytes];
+		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls + 5 + ItemTableRows * irs + containerBytes + StationsSize + pulseBytes + fxBytes];
 		byte[] magic = { (byte)'T', (byte)'R', (byte)'S', (byte)'S', (byte)'N', (byte)'A', (byte)'P', (byte)'1' };
 		for (int i = 0; i < 8; i++) bytes[i] = magic[i];
 		WriteU32(bytes, 8, SnapVersion);
@@ -1442,6 +1477,11 @@ internal static unsafe class SimHost
 			for (int i = 0; i < sizeof(NativeShopCustom); i++) bytes[tat + i] = pcu[i];
 			tat += sizeof(NativeShopCustom);
 		}
+		// Version 54: the crafting stations (owner, flags, then the u64 tile bits little-endian).
+		bytes[tat] = stOwner;
+		bytes[tat + 1] = stFlags;
+		for (int i = 0; i < 8; i++) bytes[tat + 2 + i] = (byte)(stTiles >> (8 * i));
+		tat += StationsSize;
 		bytes[tat] = pulseOn;
 		tat += 1;
 		if (pulseOn != 0)
