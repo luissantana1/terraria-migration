@@ -95,6 +95,7 @@ internal static unsafe class SimSnapshotSweep
 		CheckItems();
 		CheckContainer();
 		CheckPulse();
+		CheckClientFx();
 	}
 
 	// Version 50 (plan 70 8d2f, decision 52): the blocked-slot pulse, read back and compared with the managed table after this tick: the
@@ -116,6 +117,37 @@ internal static unsafe class SimSnapshotSweep
 			_pulseBytesCompared++;
 			if (_pulseGot[k] != _pulseWant[k]) Miss("pulse byte " + k + " got " + _pulseGot[k] + " want " + _pulseWant[k] + " at tick " + SimHost.Tick);
 		}
+	}
+
+	// Version 51 (plan 70 8d3d, decision 56): the client-effect section, read back after this tick and compared with the host's own list
+	// of the client kinds drained for this tick (SimEffects.TickClientFx): the row count, the dropped count and every row field for field
+	// (floats bit for bit). Non-vacuity: the ticks with rows and the rows compared. SNAP_CFX_NEG=1 packs no section (the negative: every
+	// tick with rows must mismatch).
+	private static readonly SimHost.NativeEffect[] _cfxGot = new SimHost.NativeEffect[SimHost.ClientFxMax];
+	private static long _cfxTicks, _cfxRowsCompared;
+
+	private static unsafe void CheckClientFx()
+	{
+		var want = SimEffects.TickClientFx;
+		int keep = Math.Min(want.Count, SimHost.ClientFxMax);
+		int wantDropped = want.Count - keep;
+		int status = SimHost.ReadClientFx(_cfxGot, out int n, out ushort dropped);
+		if (status != 0) { Miss("client-effect read status " + status + " at tick " + SimHost.Tick); return; }
+		if (keep > 0) _cfxTicks++;
+		if (n != keep || dropped != wantDropped) { Miss("client-effect count " + n + " dropped " + dropped + ", expected " + keep + " and " + wantDropped + " at tick " + SimHost.Tick); return; }
+		for (int k = 0; k < keep; k++)
+		{
+			_cfxRowsCompared++;
+			if (!SameEffect(_cfxGot[k], want[k])) Miss("client-effect row " + k + " at tick " + SimHost.Tick);
+		}
+	}
+
+	private static unsafe bool SameEffect(SimHost.NativeEffect a, SimHost.NativeEffect b)
+	{
+		if (a.Tick != b.Tick || a.Source != b.Source || a.Entity != b.Entity || a.Kind != b.Kind) return false;
+		for (int k = 0; k < 8; k++) if (a.Ints[k] != b.Ints[k]) return false;
+		for (int k = 0; k < 16; k++) if (BitConverter.SingleToInt32Bits(a.Floats[k]) != BitConverter.SingleToInt32Bits(b.Floats[k])) return false;
+		return true;
 	}
 
 	// Version 49 (plan 70 8d2e part C, decision 40): the open container of the item owner, read back and compared with the managed
@@ -428,7 +460,7 @@ internal static unsafe class SimSnapshotSweep
 	{
 		if (!On) return;
 		SmartCursorOracle.Report();
-		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + "), container scalars " + _contScalarsChecked + ", pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
+		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + "), container scalars " + _contScalarsChecked + ", pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), client-effect ticks " + _cfxTicks + " (rows " + _cfxRowsCompared + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }
 

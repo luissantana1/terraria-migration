@@ -2,6 +2,7 @@
 //! through a [`TripleBuffer`], so a reader always gets a whole tick (PLATFORM_ARCHITECTURE §3).
 
 use crate::item_record::ItemRecord;
+use super::effect::{decode_effect, encode_effect, Effect, EFFECT_ROW_BYTES};
 
 /// What an [`EntitySnap`] row is.
 pub const SNAP_PLAYER: u8 = 0;
@@ -770,6 +771,69 @@ pub fn pack_pulse(times: &[u8]) -> PulseSection {
     PulseSection { times: Some(out) }
 }
 
+/// Version 51 (plan 70 8d3d, decision 56): the most client-effect rows one tick carries. A row beyond it is dropped and counted in
+/// [`ClientFxSection::dropped`] (the host still plays every effect; only the client copy is cut).
+pub const CLIENT_FX_MAX: usize = 32;
+
+/// Version 51: the client-effect section's header, a u16 row count and a u16 dropped count (4 bytes, also at rest).
+pub const CLIENT_FX_HEADER_SIZE: usize = 4;
+
+/// Version 51 (plan 70 8d3d, decision 56): the per-tick client-effect section: the effects of the kinds in
+/// [`crate::sim::effect::CLIENT_EFFECT_KINDS`], in emission order, copied by the sim for this tick (cleared at its start).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ClientFxSection {
+    /// The rows of the tick, at most [`CLIENT_FX_MAX`].
+    pub rows: Vec<Effect>,
+    /// The rows of the tick that did not fit (saturating at `u16::MAX`).
+    pub dropped: u16,
+}
+
+/// Version 51: packs the section from the tick's client rows and the count of rows already dropped before them. Rows beyond
+/// [`CLIENT_FX_MAX`] are dropped and added to `dropped`.
+pub fn pack_client_fx(rows: &[Effect], dropped: u32) -> ClientFxSection {
+    let keep = rows.len().min(CLIENT_FX_MAX);
+    let all_dropped = dropped as u64 + (rows.len() - keep) as u64;
+    ClientFxSection { rows: rows[..keep].to_vec(), dropped: all_dropped.min(u16::MAX as u64) as u16 }
+}
+
+/// Version 51: the section's wire bytes: the u16 row count, the u16 dropped count, then the rows ([`encode_effect`]).
+pub fn encode_client_fx(s: &ClientFxSection) -> Vec<u8> {
+    let mut out = Vec::with_capacity(CLIENT_FX_HEADER_SIZE + s.rows.len() * EFFECT_ROW_BYTES);
+    out.extend_from_slice(&(s.rows.len() as u16).to_le_bytes());
+    out.extend_from_slice(&s.dropped.to_le_bytes());
+    for r in &s.rows {
+        out.extend_from_slice(&encode_effect(r));
+    }
+    out
+}
+
+/// Version 51: the client-effect section at the head of `rest` (the bytes after the pulse section). Empty is no section; else
+/// the header and exactly its rows follow. Returns the bytes after the section.
+fn decode_client_fx(rest: &[u8]) -> Result<(ClientFxSection, &[u8]), String> {
+    if rest.is_empty() {
+        return Ok((ClientFxSection::default(), rest));
+    }
+    if rest.len() < CLIENT_FX_HEADER_SIZE {
+        return Err(format!("dump has {} bytes after the pulse section, not a client-effect section", rest.len()));
+    }
+    let n = u16::from_le_bytes([rest[0], rest[1]]) as usize;
+    let dropped = u16::from_le_bytes([rest[2], rest[3]]);
+    if n > CLIENT_FX_MAX {
+        return Err(format!("client-effect section has {n} rows, more than {CLIENT_FX_MAX}"));
+    }
+    let end = CLIENT_FX_HEADER_SIZE + n * EFFECT_ROW_BYTES;
+    if rest.len() < end {
+        return Err(format!("client-effect section length {} does not match {n} rows", rest.len() - CLIENT_FX_HEADER_SIZE));
+    }
+    let rows = (0..n)
+        .map(|k| {
+            let at = CLIENT_FX_HEADER_SIZE + k * EFFECT_ROW_BYTES;
+            decode_effect(&rest[at..at + EFFECT_ROW_BYTES])
+        })
+        .collect();
+    Ok((ClientFxSection { rows, dropped }, &rest[end..]))
+}
+
 /// [`PlayerSnap::held_bits`] (version 26): `JustDroppedAnItem || !IsAllowedToHoldItems`.
 pub const PLAYER_SNAP_HELD_BLOCKED: u32 = 1 << 0;
 /// `CanVisuallyHoldItem(heldItem)`.
@@ -841,9 +905,9 @@ pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2; 36: the light list [`LightRow`] after the player table, one row per `Lighting.AddLight` call of the tick, plan 69 7g6 s3, approved by the user 2026-12-11; 37: `held_item_scale` in [`PlayerSnap`], plan 69 L2 item 4, approved by the user 2026-12-11; 38: `dont_take_damage_from_hostiles` in [`EntitySnap`] (NPC rows) and the four pillar shield strengths in [`WorldSnap`], plan 69 L4 parts 2 and 4, approved by the user 2026-12-11; 39: `minion_attack_target_npc` in [`PlayerSnap`] and the smart cursor outputs in [`WorldSnap`] (`smart_cursor_*`, `locked_direction_*`), plan 70 8c1 part 3, approved by the user 2026-12-11; 40: the NPC health bar and name fields of [`EntitySnap`] (`show_life`, `name_over`, `net_offset`, `real_life`, `shimmer_transparency`, `homeless`, `show_indicator`, `given_name_len`, `given_name`) and the player `team`, `name_len` and `name` of [`PlayerSnap`], plan 70 8c1 part 4, approved by the user 2026-12-11; 41: the resource bar inputs of [`PlayerSnap`] (`stat_life_max`, `ghost`, `buff_type` and `buff_time` for the 44 slots, `breath`, `breath_max`, `lava_time`, `lava_max`, `lava_wet`, `honey_wet`, `mount_buff`) and [`WorldSnap::vampire_seed`], plan 70 8c2a, approved by the user 2026-12-12; 42: the hotbar, info and builder accessory inputs of [`PlayerSnap`] (`selected_item`, `hb_locked`, `hide_info`, `builder_acc_status`, the `acc_*` flags, `spectating`, `can_death_spectate`, `sign`, `chest`) and [`WorldSnap::world_surface`] and `rock_layer`, plan 70 8c2b part 2, approved by the user 2026-12-12); 43: the weather and cloud values, the lastCreatureHit kill count, the fishing conditions, the ore finder, the wire and builder toggles, extraAccessory and the NPC rarity, damage and flags of [`EntitySnap`], the master-mode event bit [`SNAP_EVENT_MASTER_MODE`], plan 70 8c2c, decision 26, approved by the user 2026-12-12; 44: the item table [`ItemRow`] after the light table (the owner's [`ITEM_TABLE_ROWS`] rows), the hotbar, potion, loadout and hide scalars and the 1098 and 1123 owned counts of [`PlayerSnap`], plan 70 8d1 part 0, decision 27, approved by the user 2026-12-12; 45: `channel` at the end of [`PlayerSnap`] (plan 70 8d1a3, decision 29, approved by the user 2026-12-12); 46: `hide_misc` at the end of [`PlayerSnap`] (plan 70 8d1b2, decision 31, approved by the user 2026-12-13); 47: `super_cart` at the end of [`PlayerSnap`] (plan 70 8d1c, decision 32, approved by the user 2026-12-13); 48: the carried item row (`Main.mouseItem`, list [`ITEM_LIST_CARRIED`], slot 0) last in the item table, plan 70 8d2a, decision 33, approved by the user 2026-12-13; 49: the open container section after the item table (a u32 row count and the u8 owner, 5 bytes at rest; while a container is open its [`CONTAINER_ROWS`] rows of [`ItemRow`] (list [`ITEM_LIST_CHEST`]) and the 62-byte [`ContainerScalars`]), plan 70 8d2e part C, decision 40, approved by the user 2026-12-14; 50: the blocked-slot pulse section after the container section (a u8 flag: 0 at rest, 1 while a pulse is active and then the 80 pulse bytes of [`PulseSection`]), plan 70 8d2f, decision 52, approved by the user 2026-12-15. The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2; 36: the light list [`LightRow`] after the player table, one row per `Lighting.AddLight` call of the tick, plan 69 7g6 s3, approved by the user 2026-12-11; 37: `held_item_scale` in [`PlayerSnap`], plan 69 L2 item 4, approved by the user 2026-12-11; 38: `dont_take_damage_from_hostiles` in [`EntitySnap`] (NPC rows) and the four pillar shield strengths in [`WorldSnap`], plan 69 L4 parts 2 and 4, approved by the user 2026-12-11; 39: `minion_attack_target_npc` in [`PlayerSnap`] and the smart cursor outputs in [`WorldSnap`] (`smart_cursor_*`, `locked_direction_*`), plan 70 8c1 part 3, approved by the user 2026-12-11; 40: the NPC health bar and name fields of [`EntitySnap`] (`show_life`, `name_over`, `net_offset`, `real_life`, `shimmer_transparency`, `homeless`, `show_indicator`, `given_name_len`, `given_name`) and the player `team`, `name_len` and `name` of [`PlayerSnap`], plan 70 8c1 part 4, approved by the user 2026-12-11; 41: the resource bar inputs of [`PlayerSnap`] (`stat_life_max`, `ghost`, `buff_type` and `buff_time` for the 44 slots, `breath`, `breath_max`, `lava_time`, `lava_max`, `lava_wet`, `honey_wet`, `mount_buff`) and [`WorldSnap::vampire_seed`], plan 70 8c2a, approved by the user 2026-12-12; 42: the hotbar, info and builder accessory inputs of [`PlayerSnap`] (`selected_item`, `hb_locked`, `hide_info`, `builder_acc_status`, the `acc_*` flags, `spectating`, `can_death_spectate`, `sign`, `chest`) and [`WorldSnap::world_surface`] and `rock_layer`, plan 70 8c2b part 2, approved by the user 2026-12-12); 43: the weather and cloud values, the lastCreatureHit kill count, the fishing conditions, the ore finder, the wire and builder toggles, extraAccessory and the NPC rarity, damage and flags of [`EntitySnap`], the master-mode event bit [`SNAP_EVENT_MASTER_MODE`], plan 70 8c2c, decision 26, approved by the user 2026-12-12; 44: the item table [`ItemRow`] after the light table (the owner's [`ITEM_TABLE_ROWS`] rows), the hotbar, potion, loadout and hide scalars and the 1098 and 1123 owned counts of [`PlayerSnap`], plan 70 8d1 part 0, decision 27, approved by the user 2026-12-12; 45: `channel` at the end of [`PlayerSnap`] (plan 70 8d1a3, decision 29, approved by the user 2026-12-12); 46: `hide_misc` at the end of [`PlayerSnap`] (plan 70 8d1b2, decision 31, approved by the user 2026-12-13); 47: `super_cart` at the end of [`PlayerSnap`] (plan 70 8d1c, decision 32, approved by the user 2026-12-13); 48: the carried item row (`Main.mouseItem`, list [`ITEM_LIST_CARRIED`], slot 0) last in the item table, plan 70 8d2a, decision 33, approved by the user 2026-12-13; 49: the open container section after the item table (a u32 row count and the u8 owner, 5 bytes at rest; while a container is open its [`CONTAINER_ROWS`] rows of [`ItemRow`] (list [`ITEM_LIST_CHEST`]) and the 62-byte [`ContainerScalars`]), plan 70 8d2e part C, decision 40, approved by the user 2026-12-14; 50: the blocked-slot pulse section after the container section (a u8 flag: 0 at rest, 1 while a pulse is active and then the 80 pulse bytes of [`PulseSection`]), plan 70 8d2f, decision 52, approved by the user 2026-12-15; 51: the client-effect section after the pulse section (a u16 row count and a u16 dropped count, then the rows as [`encode_effect`] writes them, at most [`CLIENT_FX_MAX`]), plan 70 8d3d, decision 56, approved by the user 2026-12-15. The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 50;
+pub const SNAP_VERSION: u32 = 51;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -1003,6 +1067,8 @@ pub struct Snapshot {
     pub container: ContainerSection,
     /// Version 50 (plan 70 8d2f, decision 52): the blocked-slot pulse of the refusable slots (none while no pulse is active).
     pub pulse: PulseSection,
+    /// Version 51 (plan 70 8d3d, decision 56): the per-tick client-effect section (empty at rest).
+    pub client_fx: ClientFxSection,
 }
 
 /// The magic of a snapshot dump (`SIM_SNAPSHOT_DUMP`, written by the C# host each tick): 8 bytes, then the version
@@ -1041,12 +1107,12 @@ pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
         let at = 16 + world_bytes + k * row_size;
         entities.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const EntitySnap) });
     }
-    let (trail_rows, trail_points, (players, lights, items, item_owner, container, pulse)) = if bytes.len() == rows_end {
-        (Vec::new(), Vec::new(), (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default(), PulseSection::default()))
+    let (trail_rows, trail_points, (players, lights, items, item_owner, container, pulse, client_fx)) = if bytes.len() == rows_end {
+        (Vec::new(), Vec::new(), (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default(), PulseSection::default(), ClientFxSection::default()))
     } else {
         decode_trails(&bytes[rows_end..])?
     };
-    Ok(Snapshot { world, entities, trail_rows, trail_points, players, lights, has_clocks, items, item_owner, container, pulse })
+    Ok(Snapshot { world, entities, trail_rows, trail_points, players, lights, has_clocks, items, item_owner, container, pulse, client_fx })
 }
 
 /// The trail side table at the end of a dump (see [`decode_dump`]): the counts, then the packed rows and points; then
@@ -1063,7 +1129,7 @@ fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Tail),
         return Err(format!("trail table length {} does not match {nrows} rows and {npoints} points", bytes.len() - 8));
     }
     let tail = if bytes.len() == trail_end {
-        (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default(), PulseSection::default())
+        (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default(), PulseSection::default(), ClientFxSection::default())
     } else {
         decode_players(&bytes[trail_end..])?
     };
@@ -1084,7 +1150,7 @@ fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Tail),
 }
 
 /// The tail of a dump after the rows and trails: the players, the lights, the item table's rows and its owner.
-type Tail = (Vec<PlayerSnap>, Vec<LightRow>, Vec<ItemRow>, u8, ContainerSection, PulseSection);
+type Tail = (Vec<PlayerSnap>, Vec<LightRow>, Vec<ItemRow>, u8, ContainerSection, PulseSection, ClientFxSection);
 
 /// The player side table at the end of a dump: a u32 count, then the packed rows; then (version 36) the light list: a
 /// u32 count and the packed [`LightRow`]s; then (version 44) the item table: a u32 row count, the u8 owner and the packed
@@ -1105,8 +1171,12 @@ fn decode_players(bytes: &[u8]) -> Result<Tail, String> {
     let (lights, rest) = decode_lights(&bytes[players_end..])?;
     let (items, owner, after) = decode_items(rest)?;
     let (container, after_container) = decode_container(after)?;
-    let pulse = decode_pulse(after_container)?;
-    Ok((players, lights, items, owner, container, pulse))
+    let (pulse, after_pulse) = decode_pulse(after_container)?;
+    let (client_fx, after_fx) = decode_client_fx(after_pulse)?;
+    if !after_fx.is_empty() {
+        return Err(format!("dump has {} bytes after the client-effect section", after_fx.len()));
+    }
+    Ok((players, lights, items, owner, container, pulse, client_fx))
 }
 
 /// The light table (version 36) at the head of `rest`: empty when `rest` is empty; else a u32 count and the rows. Returns
@@ -1189,15 +1259,16 @@ fn decode_container(rest: &[u8]) -> Result<(ContainerSection, &[u8]), String> {
 }
 
 /// Version 50 (plan 70 8d2f, decision 52): the pulse section at the head of `rest` (the bytes after the container section). Empty,
-/// or a 0 flag alone, is no pulse; a 1 flag is followed by the [`PULSE_SLOTS`] pulse bytes. Any other length is an error.
-fn decode_pulse(rest: &[u8]) -> Result<PulseSection, String> {
+/// or a 0 flag, is no pulse; a 1 flag is followed by the [`PULSE_SLOTS`] pulse bytes. Returns the bytes after the section. A flag
+/// other than 0 or 1, or a 1 flag with too few bytes, is an error.
+fn decode_pulse(rest: &[u8]) -> Result<(PulseSection, &[u8]), String> {
     match rest.first() {
-        None => Ok(PulseSection::default()),
-        Some(0) if rest.len() == PULSE_HEADER_SIZE => Ok(PulseSection::default()),
-        Some(1) if rest.len() == PULSE_HEADER_SIZE + PULSE_SLOTS => {
+        None => Ok((PulseSection::default(), rest)),
+        Some(0) => Ok((PulseSection::default(), &rest[PULSE_HEADER_SIZE..])),
+        Some(1) if rest.len() >= PULSE_HEADER_SIZE + PULSE_SLOTS => {
             let mut times = [0u8; PULSE_SLOTS];
-            times.copy_from_slice(&rest[PULSE_HEADER_SIZE..]);
-            Ok(PulseSection { times: Some(times) })
+            times.copy_from_slice(&rest[PULSE_HEADER_SIZE..PULSE_HEADER_SIZE + PULSE_SLOTS]);
+            Ok((PulseSection { times: Some(times) }, &rest[PULSE_HEADER_SIZE + PULSE_SLOTS..]))
         }
         _ => Err(format!(
             "pulse section of {} bytes (flag {:?}): expected 1 byte at rest or {} bytes with a pulse",
@@ -1365,7 +1436,7 @@ mod v43_tests {
 
     #[test]
     fn version_43_groups_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 50);
+        assert_eq!(SNAP_VERSION, 51);
         assert_eq!(SNAP_EVENT_MASTER_MODE, 1 << 37);
         // One non-zero value in each new group: the weather and storm, the ore scan, the NPC rarity, damage and flags, and the
         // player's kill count, fishing, wire and builder bools and extraAccessory.
@@ -1434,7 +1505,7 @@ mod v44_tests {
 
     #[test]
     fn version_44_item_table_and_player_scalars_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 50);
+        assert_eq!(SNAP_VERSION, 51);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(PLAYER_SNAP_OWNED_TYPES, [722, 970, 1098, 1123]);
         assert_eq!(ITEM_TABLE_ROWS, 191);
@@ -1630,7 +1701,7 @@ mod v49_tests {
 
     #[test]
     fn version_49_layout_sizes_and_keys() {
-        assert_eq!(SNAP_VERSION, 50);
+        assert_eq!(SNAP_VERSION, 51);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(std::mem::size_of::<ContainerScalars>(), 62);
         assert_eq!(CONTAINER_ROWS, 40);
@@ -1760,7 +1831,7 @@ mod v50_tests {
 
     #[test]
     fn version_50_layout_sizes() {
-        assert_eq!(SNAP_VERSION, 50);
+        assert_eq!(SNAP_VERSION, 51);
         assert_eq!(PULSE_SLOTS, 80);
         assert_eq!(PULSE_INV_SLOTS, 40);
         assert_eq!(PULSE_HEADER_SIZE, 1);
@@ -1797,5 +1868,112 @@ mod v50_tests {
         assert!(decode_dump(&dump_with_tail(&short)).is_err());
         assert!(decode_dump(&dump_with_tail(&[2])).is_err());
         assert!(decode_dump(&dump_with_tail(&[0, 0])).is_err());
+    }
+}
+
+#[cfg(test)]
+mod v51_tests {
+    use super::*;
+    use crate::sim::effect::{CLIENT_EFFECT_KINDS, FX_PLAYER};
+    use crate::sim::Sim;
+
+    fn raw<T: Copy>(v: &T) -> Vec<u8> {
+        // SAFETY: a packed plain-data value read as its bytes, for the test's dump only.
+        unsafe { std::slice::from_raw_parts(v as *const T as *const u8, std::mem::size_of::<T>()).to_vec() }
+    }
+
+    /// A dump up to and including the empty container and a 0 pulse flag, then `fx` (the client-effect section bytes).
+    fn dump_with(fx: &[u8]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(DUMP_MAGIC);
+        bytes.extend_from_slice(&SNAP_VERSION.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend(raw(&WorldSnap::default()));
+        for _ in 0..4 {
+            bytes.extend_from_slice(&0u32.to_le_bytes()); // trail rows, trail points, players, lights
+        }
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // items: none
+        bytes.push(ITEM_OWNER_NONE);
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // container: no rows
+        bytes.push(ITEM_OWNER_NONE);
+        bytes.push(0); // pulse: flag 0
+        bytes.extend_from_slice(fx);
+        bytes
+    }
+
+    fn fx_row(kind: u16, k: i32) -> Effect {
+        Effect { tick: 3, source: FX_PLAYER, entity: 5, kind, ints: [k, 1, 72, 2, 0, 0, 0, 0], floats: [0.0; 16] }
+    }
+
+    #[test]
+    fn version_51_layout_and_the_kind_table() {
+        assert_eq!(SNAP_VERSION, 51);
+        assert_eq!(CLIENT_FX_MAX, 32);
+        assert_eq!(CLIENT_FX_HEADER_SIZE, 4);
+        assert_eq!(EFFECT_ROW_BYTES, 107);
+        assert_eq!(std::mem::size_of::<Effect>(), 107);
+        assert_eq!(CLIENT_EFFECT_KINDS, &[24u16]);
+    }
+
+    #[test]
+    fn pack_keeps_the_first_rows_and_counts_the_rest_as_dropped() {
+        let rows: Vec<Effect> = (0..40).map(|k| fx_row(24, k)).collect();
+        let s = pack_client_fx(&rows, 2);
+        assert_eq!(s.rows.len(), CLIENT_FX_MAX);
+        assert_eq!(s.dropped, 2 + 8);
+        assert_eq!({ s.rows[31].ints[0] }, 31);
+        assert_eq!(pack_client_fx(&[], 0), ClientFxSection::default());
+    }
+
+    #[test]
+    fn an_effect_row_survives_the_wire_and_the_dump() {
+        let sec = pack_client_fx(&[fx_row(24, 1), fx_row(24, -2)], 7);
+        assert_eq!(encode_client_fx(&sec).len(), CLIENT_FX_HEADER_SIZE + 2 * EFFECT_ROW_BYTES);
+        let snap = decode_dump(&dump_with(&encode_client_fx(&sec))).unwrap();
+        assert_eq!(snap.client_fx, sec);
+        assert_eq!(snap.client_fx.dropped, 7);
+    }
+
+    #[test]
+    fn at_rest_and_absent_sections_have_no_rows() {
+        assert_eq!(decode_dump(&dump_with(&[0, 0, 0, 0])).unwrap().client_fx, ClientFxSection::default());
+        assert_eq!(decode_dump(&dump_with(&[])).unwrap().client_fx, ClientFxSection::default());
+    }
+
+    #[test]
+    fn a_malformed_client_effect_section_is_an_error() {
+        // 33 rows: more than the capacity.
+        let mut over = vec![33, 0, 0, 0];
+        over.extend(vec![0u8; 33 * EFFECT_ROW_BYTES]);
+        assert!(decode_dump(&dump_with(&over)).is_err());
+        // Two rows announced, one given.
+        let mut short = vec![2, 0, 0, 0];
+        short.extend(vec![0u8; EFFECT_ROW_BYTES]);
+        assert!(decode_dump(&dump_with(&short)).is_err());
+        // Bytes after the section.
+        assert!(decode_dump(&dump_with(&[0, 0, 0, 0, 9])).is_err());
+        // Shorter than the header.
+        assert!(decode_dump(&dump_with(&[1, 0])).is_err());
+    }
+
+    #[test]
+    fn the_sim_copies_only_the_client_kinds_and_clears_each_tick() {
+        let mut s = Sim::new();
+        s.begin_tick(1);
+        s.push_effect(fx_row(24, 1));
+        s.push_effect(fx_row(20, 2));
+        assert_eq!(s.client_fx.len(), 1, "kind 20 is not a client kind");
+        assert_eq!(s.effects.len(), 2, "the host queue keeps every effect");
+        for k in 0..40 {
+            s.push_effect(fx_row(24, 100 + k));
+        }
+        assert_eq!(s.client_fx.len(), CLIENT_FX_MAX);
+        assert_eq!(s.client_fx_dropped, 9, "1 + 40 client rows, 32 kept");
+        let sec = pack_client_fx(&s.client_fx, s.client_fx_dropped);
+        assert_eq!((sec.rows.len(), sec.dropped), (32, 9));
+        s.begin_tick(2);
+        assert!(s.client_fx.is_empty());
+        assert_eq!(s.client_fx_dropped, 0);
+        assert_eq!(pack_client_fx(&s.client_fx, s.client_fx_dropped), ClientFxSection::default());
     }
 }

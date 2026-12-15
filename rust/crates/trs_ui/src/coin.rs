@@ -320,6 +320,12 @@ pub fn apply_coin_state_effect(state: &mut CoinSlotState, e: &Effect) -> bool {
     true
 }
 
+/// Applies the coin-state resets of one tick's client-effect rows (plan 70 8d3d, decision 56: the section rows from
+/// `trs_client::entities::client_effects_of`) in order, through [`apply_coin_state_effect`]. Returns how many applied.
+pub fn apply_client_effects(state: &mut CoinSlotState, effects: &[Effect]) -> usize {
+    effects.iter().filter(|e| apply_coin_state_effect(state, e)).count()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -581,5 +587,15 @@ mod tests {
         assert!(!apply_coin_state_effect(&mut s, &reset_effect(-1, 0, 72, 2)));
         assert!(!apply_coin_state_effect(&mut s, &effect(FX_PLAYER, 20, [866, 1, 3, 1, 72, 2, 0, 0])));
         assert_eq!(s, before);
+    }
+
+    #[test]
+    fn client_rows_apply_in_order_through_the_section() {
+        use terraria_rs::sim::snapshot::pack_client_fx;
+        let mut state = CoinSlotState::default();
+        let rows = [reset_effect(3, 1, 72, 2), reset_effect(3, 3, 72, 2), reset_effect(54, 2, 71, 1)];
+        let sec = pack_client_fx(&rows, 0);
+        assert_eq!(apply_client_effects(&mut state, &sec.rows), 2, "the context 3 row does not apply");
+        assert_eq!(sec.rows.len(), 3);
     }
 }

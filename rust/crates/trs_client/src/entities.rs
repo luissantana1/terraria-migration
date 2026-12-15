@@ -35,6 +35,12 @@ pub fn views_of(snap: &Snapshot) -> Vec<EntityView> {
     snap.entities.iter().filter_map(view_of).collect()
 }
 
+/// The client-effect rows of a decoded snapshot, in emission order (version 51, plan 70 8d3d, decision 56): the sim's copy of
+/// the client kinds for that tick, cleared at each tick's start. Empty for a snapshot without them.
+pub fn client_effects_of(snap: &Snapshot) -> Vec<terraria_rs::sim::effect::Effect> {
+    snap.client_fx.rows.clone()
+}
+
 /// The snapshot of the dump named by `TRS_SNAPSHOT_DUMP` (rows and the trail table); empty when none is named or it does
 /// not read. The NPC layer's source (plan 69, 7c part 3 and 4).
 pub fn source_snapshot() -> Snapshot {
@@ -97,4 +103,19 @@ pub fn stand_ins(entities: &[EntityView], alpha: f32, out: &mut Vec<Sprite>) {
         dispatch.draw(e, alpha, &mut list);
     }
     list.append_sorted(out);
+}
+
+#[cfg(test)]
+mod client_fx_tests {
+    use super::*;
+    use terraria_rs::sim::effect::{Effect, FX_PLAYER};
+
+    #[test]
+    fn the_client_effects_are_the_section_rows_in_order() {
+        let row = |k: i32| Effect { source: FX_PLAYER, kind: 24, ints: [k, 0, 0, 0, 0, 0, 0, 0], ..Effect::default() };
+        let snap = Snapshot { client_fx: snapshot::pack_client_fx(&[row(3), row(4)], 1), ..Snapshot::default() };
+        let got = client_effects_of(&snap);
+        assert_eq!(got.iter().map(|e| e.ints[0]).collect::<Vec<_>>(), vec![3, 4]);
+        assert!(client_effects_of(&Snapshot::default()).is_empty());
+    }
 }

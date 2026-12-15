@@ -37,6 +37,11 @@ pub struct Sim {
     /// Inputs recorded between two ticks (network packets, the oracle's script): they belong to the next tick.
     pending: TickInput,
     pub effects: EffectQueue,
+    /// Version 51 (decision 56): this tick's client-effect rows (the kinds of [`effect::CLIENT_EFFECT_KINDS`]), at most
+    /// `snapshot::CLIENT_FX_MAX`, cleared at the start of each tick.
+    pub client_fx: Vec<Effect>,
+    /// Version 51: the client-effect rows of this tick that did not fit in `client_fx`.
+    pub client_fx_dropped: u32,
     pub snapshots: TripleBuffer<Snapshot>,
     pub order: tick::TickOrder,
 }
@@ -67,6 +72,9 @@ impl Sim {
         back.trail_points.clear();
         back.players.clear();
         back.lights.clear();
+        back.client_fx = snapshot::ClientFxSection::default();
+        self.client_fx.clear();
+        self.client_fx_dropped = 0;
     }
 
     pub fn end_tick(&mut self) {
@@ -86,6 +94,14 @@ impl Sim {
 
     pub fn push_effect(&mut self, mut e: Effect) {
         e.tick = self.tick;
+        // Version 51 (decision 56): the client copy of the kinds the client reads; the host queue below keeps every effect.
+        if effect::CLIENT_EFFECT_KINDS.contains(&{ e.kind }) {
+            if self.client_fx.len() < snapshot::CLIENT_FX_MAX {
+                self.client_fx.push(e);
+            } else {
+                self.client_fx_dropped = self.client_fx_dropped.saturating_add(1);
+            }
+        }
         self.effects.push(e);
     }
 }
@@ -553,6 +569,59 @@ pub extern "C" fn trs_sim_pulse_layout(slots: *mut i32, header: *mut i32) -> i32
     unsafe {
         *slots = snapshot::PULSE_SLOTS as i32;
         *header = snapshot::PULSE_HEADER_SIZE as i32;
+    }
+    SIM_OK
+}
+
+/// Version 51 (plan 70 8d3d, decision 56): sets the client-effect section of the snapshot being built from this tick's
+/// client rows (the sim's copy, see `Sim::push_effect`). Replaces the section every tick.
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_push_client_fx() -> i32 {
+    guard(|| {
+        with_sim(|s| {
+            let section = snapshot::pack_client_fx(&s.client_fx, s.client_fx_dropped);
+            s.snapshots.back_mut().client_fx = section;
+        });
+        SIM_OK
+    })
+}
+
+/// Read the client-effect section of the latest published snapshot (version 51): up to `capacity` rows into `output`
+/// (`out_count` rows, the rest zeroed) and the dropped count. `capacity` below the row count is `SIM_WRONG_SIZE`.
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_read_client_fx(output: *mut Effect, capacity: i32, out_count: *mut i32, out_dropped: *mut u16) -> i32 {
+    if crate::ffi_slice::is_bad(output, capacity) || out_count.is_null() || out_dropped.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    guard(|| {
+        with_sim(|s| {
+            let snap = s.snapshots.read();
+            let n = snap.client_fx.rows.len();
+            if n > capacity as usize {
+                return SIM_WRONG_SIZE;
+            }
+            let out = unsafe { crate::ffi_slice::slice_mut(output, capacity as usize) };
+            out.fill(Effect::default());
+            out[..n].copy_from_slice(&snap.client_fx.rows);
+            unsafe {
+                *out_count = n as i32;
+                *out_dropped = snap.client_fx.dropped;
+            }
+            SIM_OK
+        })
+    })
+}
+
+/// The sizes of the client-effect section (version 51): the row size, the row capacity and the header's byte count.
+#[no_mangle]
+pub extern "C" fn trs_sim_client_fx_layout(row: *mut i32, max: *mut i32, header: *mut i32) -> i32 {
+    if row.is_null() || max.is_null() || header.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    unsafe {
+        *row = std::mem::size_of::<Effect>() as i32;
+        *max = snapshot::CLIENT_FX_MAX as i32;
+        *header = snapshot::CLIENT_FX_HEADER_SIZE as i32;
     }
     SIM_OK
 }

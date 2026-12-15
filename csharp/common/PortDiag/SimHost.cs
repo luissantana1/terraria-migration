@@ -419,7 +419,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 50;
+	internal const uint SnapVersion = 51;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -438,6 +438,10 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_pulse(byte* times, int ntimes);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_read_pulse(byte* times, out byte present);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_pulse_layout(out int slots, out int header);
+	// Version 51 (plan 70 8d3d, decision 56): the per-tick client-effect section (the sim's copy of the CLIENT_EFFECT_KINDS rows, after the pulse).
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_client_fx();
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_read_client_fx(NativeEffect* output, int capacity, out int count, out ushort dropped);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_client_fx_layout(out int row, out int max, out int header);
 
 	// Step 1d part 8: true when the pumps and the host queue presentation as effects (SIM_EFFECTS=1, set in On).
 	internal static bool EffectsDeferred;
@@ -498,7 +502,10 @@ internal static unsafe class SimHost
 		// Version 50 (decision 52): the pulse section's slot count and its header (one flag byte).
 		int pulseSlots, pulseHeader;
 		ok &= trs_sim_pulse_layout(out pulseSlots, out pulseHeader) == 0 && pulseSlots == PulseSlots && pulseHeader == 1;
-		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " containers=" + contRows + "/" + ContainerRows + " containerRow=" + contRow + "/" + sizeof(NativeItemRow) + " scalars=" + contScalars + "/" + sizeof(NativeContainerScalars) + " pulse=" + pulseSlots + "/" + PulseSlots + " pulseHeader=" + pulseHeader + "/1" + " version=" + snapVersion);
+		// Version 51 (decision 56): the client-effect section's row size, row capacity and header.
+		int fxRow, fxMax, fxHeader;
+		ok &= trs_sim_client_fx_layout(out fxRow, out fxMax, out fxHeader) == 0 && fxRow == sizeof(NativeEffect) && fxMax == ClientFxMax && fxHeader == ClientFxHeader;
+		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " containers=" + contRows + "/" + ContainerRows + " containerRow=" + contRow + "/" + sizeof(NativeItemRow) + " scalars=" + contScalars + "/" + sizeof(NativeContainerScalars) + " pulse=" + pulseSlots + "/" + PulseSlots + " pulseHeader=" + pulseHeader + "/1" + " clientFx=" + fxRow + "/" + sizeof(NativeEffect) + " clientFxMax=" + fxMax + "/" + ClientFxMax + " version=" + snapVersion);
 		return ok;
 	}
 
@@ -640,6 +647,8 @@ internal static unsafe class SimHost
 		PushContainer();
 		// Version 50 (decision 52): the blocked-slot pulse, after the container.
 		PushPulse();
+		// Version 51 (decision 56): the client-effect section, after the pulse.
+		PushClientFx();
 		trs_sim_snapshot_publish();
 		Entities += n;
 		if (!string.IsNullOrEmpty(DumpPath)) WriteDump(world, n, nt, np, npl);
@@ -838,6 +847,30 @@ internal static unsafe class SimHost
 		int n = PackPulseManaged(_pulseTimes);
 		if (PulseSkip) n = 0;
 		fixed (byte* pt = _pulseTimes) trs_sim_snapshot_push_pulse(pt, n > 0 ? PulseSlots : 0);
+	}
+
+	// Version 51 (plan 70 8d3d, decision 56): the client-effect section. SNAP_CFX_NEG=1 packs none (the sweep's negative: the section
+	// stays empty, so every tick with rows must mismatch). The sim's copy is per tick and cleared at each tick's start.
+	internal const int ClientFxMax = 32;
+	internal const int ClientFxHeader = 4;
+	internal static readonly bool ClientFxSkip = PortDiagEnv.Get("SNAP_CFX_NEG") == "1";
+
+	private static void PushClientFx()
+	{
+		if (ClientFxSkip) return;
+		trs_sim_snapshot_push_client_fx();
+	}
+
+	// Reads the published client-effect section back: the row count and the dropped count (rows into dst, first `count`).
+	internal static unsafe int ReadClientFx(NativeEffect[] dst, out int count, out ushort dropped)
+	{
+		int n = 0;
+		ushort d = 0;
+		int status;
+		fixed (NativeEffect* p = dst) status = trs_sim_snapshot_read_client_fx(p, dst.Length, out n, out d);
+		count = n;
+		dropped = d;
+		return status;
 	}
 
 	// Reads the published pulse back (version 50): the PulseSlots bytes (zeros when closed) and whether a pulse is active.
@@ -1260,7 +1293,11 @@ internal static unsafe class SimHost
 		byte[] pulseDump = new byte[PulseSlots];
 		ReadPulse(pulseDump, out byte pulseOn);
 		int pulseBytes = 1 + (pulseOn != 0 ? PulseSlots : 0);
-		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls + 5 + ItemTableRows * irs + containerBytes + pulseBytes];
+		// Version 51 (decision 56): the client-effect section as the published snapshot holds it (read back): a u16 row count, a u16 dropped count, the rows.
+		NativeEffect[] fxDump = new NativeEffect[ClientFxMax];
+		ReadClientFx(fxDump, out int nfx, out ushort dfx);
+		int fxBytes = ClientFxHeader + nfx * sizeof(NativeEffect);
+		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls + 5 + ItemTableRows * irs + containerBytes + pulseBytes + fxBytes];
 		byte[] magic = { (byte)'T', (byte)'R', (byte)'S', (byte)'S', (byte)'N', (byte)'A', (byte)'P', (byte)'1' };
 		for (int i = 0; i < 8; i++) bytes[i] = magic[i];
 		WriteU32(bytes, 8, SnapVersion);
@@ -1346,6 +1383,17 @@ internal static unsafe class SimHost
 		{
 			for (int i = 0; i < PulseSlots; i++) bytes[tat + i] = pulseDump[i];
 			tat += PulseSlots;
+		}
+		// Version 51 (decision 56): the client-effect section after the pulse.
+		bytes[tat] = (byte)nfx; bytes[tat + 1] = (byte)(nfx >> 8);
+		bytes[tat + 2] = (byte)dfx; bytes[tat + 3] = (byte)(dfx >> 8);
+		tat += ClientFxHeader;
+		for (int k = 0; k < nfx; k++)
+		{
+			NativeEffect frow = fxDump[k];
+			byte* pf = (byte*)&frow;
+			for (int i = 0; i < sizeof(NativeEffect); i++) bytes[tat + i] = pf[i];
+			tat += sizeof(NativeEffect);
 		}
 		System.IO.File.WriteAllBytes(DumpPath, bytes);
 	}

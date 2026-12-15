@@ -11,6 +11,10 @@ internal static unsafe class SimEffects
 	internal const byte FxPlayer = 0, FxNpc = 1, FxProjectile = 2, FxItem = 3, FxWorld = 4, FxProjectileKill = 5, FxProjectileScheduler = 6;
 	private static readonly SimHost.NativeEffect[] _buf = new SimHost.NativeEffect[256];
 	internal static long Played, Unhandled;
+	// Version 51 (plan 70 8d3d, decision 56): this tick's drained effects of the client kinds (the host's own list, the sweep's
+	// reference). Cleared at each Play; the kind is the one in the sim's CLIENT_EFFECT_KINDS table (only the coin state, 24).
+	internal const ushort ClientFxKind = 24;
+	internal static readonly System.Collections.Generic.List<SimHost.NativeEffect> TickClientFx = new System.Collections.Generic.List<SimHost.NativeEffect>();
 
 	/// Drops the effects queued so far without playing them: the oracle's fixtures (synthetic entities run by the projectile
 	/// checks) queue effects that are not game play (plan 69, 7g6).
@@ -21,6 +25,7 @@ internal static unsafe class SimEffects
 
 	internal static void Play()
 	{
+		TickClientFx.Clear();
 		// The stream is swapped in only when there is something to play, so a tick without effects touches nothing.
 		int n = Drain();
 		if (n == 0) return;
@@ -30,6 +35,7 @@ internal static unsafe class SimEffects
 			{
 				for (int k = 0; k < n; k++)
 				{
+					if (_buf[k].Kind == ClientFxKind) TickClientFx.Add(_buf[k]);
 					Played++;
 					bool ok;
 					// A handler's failure is counted and logged, never thrown into the tick.
