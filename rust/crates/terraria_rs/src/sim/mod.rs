@@ -486,11 +486,12 @@ pub extern "C" fn trs_sim_item_layout(row: *mut i32, table_rows: *mut i32) -> i3
     SIM_OK
 }
 
-/// Set the open container's section of the snapshot being built (version 49, plan 70 8d2e part C; version 52, plan 70 8d5b): `chest`
-/// is the item owner's `Player.chest` (-1 closed), `owner` the item owner's slot, `npc_shop` `Main.npcShop` (always carried),
-/// `scalars` the host's scalars (its name is replaced by the store's), `colors` the `Item.color` of each store row as RGBA
-/// (`ncolors` rows, 4 bytes each), and `shop` the managed `shop[npcShop].item` rows (`nshop` of them, host-packed; used only
-/// when no chest is open and `npc_shop` > 0). Replaces the section every tick.
+/// Set the open container's section of the snapshot being built (version 49, plan 70 8d2e part C; version 52, plan 70 8d5b;
+/// version 53, plan 70 8d5d): `chest` is the item owner's `Player.chest` (-1 closed), `owner` the item owner's slot, `npc_shop`
+/// `Main.npcShop` (always carried), `scalars` the host's scalars (its name is replaced by the store's), `colors` the `Item.color` of
+/// each store row as RGBA (`ncolors` rows, 4 bytes each), `shop` the managed `shop[npcShop].item` rows (`nshop` of them, host-packed;
+/// used only when no chest is open and `npc_shop` > 0), and `custom_mask` with `custom` (`ncustom` = 40 i32) the rows'
+/// `shopCustomPrice` (bit k of the mask: row k has one). Replaces the section every tick.
 #[no_mangle]
 pub extern "C" fn trs_sim_snapshot_push_container(
     chest: i32,
@@ -501,8 +502,17 @@ pub extern "C" fn trs_sim_snapshot_push_container(
     ncolors: i32,
     shop: *const snapshot::ItemRow,
     nshop: i32,
+    custom_mask: u64,
+    custom: *const i32,
+    ncustom: i32,
 ) -> i32 {
-    if scalars.is_null() || ncolors < 0 || (ncolors > 0 && colors.is_null()) || crate::ffi_slice::is_bad(shop, nshop) {
+    if scalars.is_null()
+        || ncolors < 0
+        || (ncolors > 0 && colors.is_null())
+        || crate::ffi_slice::is_bad(shop, nshop)
+        || custom.is_null()
+        || ncustom != snapshot::CONTAINER_ROWS as i32
+    {
         return SIM_BAD_ARGUMENT;
     }
     guard(|| {
@@ -510,22 +520,30 @@ pub extern "C" fn trs_sim_snapshot_push_container(
         let bytes: &[u8] = if ncolors > 0 { unsafe { crate::ffi_slice::slice(colors, ncolors as usize * 4) } } else { &[] };
         let colors: Vec<[u8; 4]> = bytes.chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]).collect();
         let shop_rows: &[snapshot::ItemRow] = if nshop > 0 { unsafe { crate::ffi_slice::slice(shop, nshop as usize) } } else { &[] };
-        let section = crate::chest_store::with_store(|st| snapshot::pack_open(st, owner, chest, npc_shop, scalars, &colors, shop_rows));
-        // Plan 70 8d5c-2: the buy validation reads the same shop rows (the open shop only: no chest, npcShop > 0).
-        let open_shop: Vec<crate::item_record::ItemRecord> = if chest == -1 && npc_shop > 0 {
+        let mut prices = [0i32; snapshot::CONTAINER_ROWS];
+        prices.copy_from_slice(unsafe { crate::ffi_slice::slice(custom, snapshot::CONTAINER_ROWS) });
+        let custom_prices = snapshot::ShopCustomPrices { mask: custom_mask, prices };
+        let section = crate::chest_store::with_store(|st| {
+            snapshot::pack_open(st, owner, chest, npc_shop, scalars, &colors, shop_rows, custom_prices)
+        });
+        // Plan 70 8d5c-2 and 8d5d: the buy validation reads the same shop rows and custom prices (the open shop only: no chest, npcShop > 0).
+        let shop_open = chest == -1 && npc_shop > 0;
+        let open_shop: Vec<crate::item_record::ItemRecord> = if shop_open {
             shop_rows.iter().take(snapshot::CONTAINER_ROWS).map(|r| r.rec).collect()
         } else {
             Vec::new()
         };
         crate::chest_store::set_shop_rows(&open_shop);
+        crate::chest_store::set_shop_custom(if shop_open { custom_prices } else { snapshot::ShopCustomPrices::none() });
         with_sim(|s| s.snapshots.back_mut().container = section);
         SIM_OK
     })
 }
 
-/// Read the open container of the latest published snapshot (version 49; the header is version 52): the 11-byte header (row count,
-/// owner, kind, bank, npc_shop) is always written, and the scalars when present; the rows are copied only when `capacity` fits, else
-/// [`SIM_WRONG_SIZE`].
+/// Read the open container of the latest published snapshot (version 49; the header is version 53): the 43-byte header (row count,
+/// owner, kind, bank, npc_shop, the bank coin totals) is always written, the scalars and the shop's custom prices (version 53) when
+/// present (`out_has_scalars`, `out_has_custom`; `out_custom` is zero when absent); the rows are copied only when `capacity` fits,
+/// else [`SIM_WRONG_SIZE`].
 #[no_mangle]
 pub extern "C" fn trs_sim_snapshot_read_container(
     rows: *mut snapshot::ItemRow,
@@ -533,8 +551,16 @@ pub extern "C" fn trs_sim_snapshot_read_container(
     out_header: *mut snapshot::ContainerHeader,
     out_scalars: *mut snapshot::ContainerScalars,
     out_has_scalars: *mut u8,
+    out_custom: *mut snapshot::ShopCustomPrices,
+    out_has_custom: *mut u8,
 ) -> i32 {
-    if out_header.is_null() || out_scalars.is_null() || out_has_scalars.is_null() || crate::ffi_slice::is_bad(rows, capacity) {
+    if out_header.is_null()
+        || out_scalars.is_null()
+        || out_has_scalars.is_null()
+        || out_custom.is_null()
+        || out_has_custom.is_null()
+        || crate::ffi_slice::is_bad(rows, capacity)
+    {
         return SIM_BAD_ARGUMENT;
     }
     guard(|| {
@@ -550,12 +576,15 @@ pub extern "C" fn trs_sim_snapshot_read_container(
                         kind: snap.container.kind,
                         bank: snap.container.bank,
                         npc_shop: snap.container.npc_shop,
+                        bank_coins: snap.container.bank_coins,
                     },
                 );
                 *out_has_scalars = snap.container.scalars.is_some() as u8;
                 if let Some(sc) = snap.container.scalars {
                     std::ptr::write_unaligned(out_scalars, sc);
                 }
+                *out_has_custom = snap.container.custom_prices.is_some() as u8;
+                std::ptr::write_unaligned(out_custom, snap.container.custom_prices.unwrap_or(snapshot::ShopCustomPrices::none()));
             }
             if n > capacity as usize {
                 return SIM_WRONG_SIZE;
@@ -675,11 +704,11 @@ pub extern "C" fn trs_sim_client_fx_layout(row: *mut i32, max: *mut i32, header:
     SIM_OK
 }
 
-/// The sizes of the container section (version 49; header version 52): [`snapshot::ItemRow`], [`snapshot::ContainerScalars`], the row
-/// capacity and the header ([`snapshot::ContainerHeader`], 11 bytes).
+/// The sizes of the container section (version 49; header version 53): [`snapshot::ItemRow`], [`snapshot::ContainerScalars`], the row
+/// capacity, the header ([`snapshot::ContainerHeader`], 43 bytes) and the shop's custom prices ([`snapshot::ShopCustomPrices`], 168 bytes).
 #[no_mangle]
-pub extern "C" fn trs_sim_container_layout(row: *mut i32, scalars: *mut i32, rows: *mut i32, header: *mut i32) -> i32 {
-    if row.is_null() || scalars.is_null() || rows.is_null() || header.is_null() {
+pub extern "C" fn trs_sim_container_layout(row: *mut i32, scalars: *mut i32, rows: *mut i32, header: *mut i32, custom: *mut i32) -> i32 {
+    if row.is_null() || scalars.is_null() || rows.is_null() || header.is_null() || custom.is_null() {
         return SIM_BAD_ARGUMENT;
     }
     unsafe {
@@ -687,6 +716,7 @@ pub extern "C" fn trs_sim_container_layout(row: *mut i32, scalars: *mut i32, row
         *scalars = std::mem::size_of::<snapshot::ContainerScalars>() as i32;
         *rows = snapshot::CONTAINER_ROWS as i32;
         *header = std::mem::size_of::<snapshot::ContainerHeader>() as i32;
+        *custom = std::mem::size_of::<snapshot::ShopCustomPrices>() as i32;
     }
     SIM_OK
 }

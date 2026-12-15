@@ -1346,6 +1346,8 @@ pub struct ShopBuyFacts {
     pub chest: i32,
     /// The clicked row `shop[npcShop].item[slot]`; `None` when the slot is past the open shop's rows.
     pub shop_row: Option<ItemRecord>,
+    /// Plan 70 8d5d (decision 68): the row's `shopCustomPrice` (`Item.shopCustomPrice`, an `int?`); `None` when the row has none.
+    pub custom_price: Option<i32>,
     /// The carried item (`Main.mouseItem`, row 59).
     pub carried: ItemRecord,
     /// `Main.stackSplit`, `Main.superFastStack`, `Main.cursorOverride == 2`, the button (0 left, 1 right).
@@ -1427,9 +1429,9 @@ pub fn shop_buy_verdict(f: &ShopBuyFacts) -> ShopBuyVerdict {
     if row.shop_special_currency != -1 {
         return ShopBuyVerdict::CustomCurrency;
     }
-    // Price: `GetItemExpectedPrice` with no custom currency. `shopCustomPrice` is not in the record: `store_value(None, value)`.
-    // `priceAdjustment` is 1.0 (the happiness price is deferred, decision 66).
-    let price = shop_buy_price(store_value(None, row.value), row.buy_once != 0, f.discount, 1.0);
+    // Price: `GetItemExpectedPrice` with no custom currency: `GetStoreValue` (the custom price when set, else the value; plan 70
+    // 8d5d, decision 68). `priceAdjustment` is 1.0 (the happiness price is deferred, decision 66).
+    let price = shop_buy_price(store_value(f.custom_price, row.value), row.buy_once != 0, f.discount, 1.0);
     if f.coins < price {
         return ShopBuyVerdict::CannotAfford { price, coins: f.coins };
     }
@@ -1469,6 +1471,7 @@ fn start_shop_buy(state: &mut PlayerState, ctx: &PlayerContext) -> Result<Player
         npc_shop: state.input.npc_shop,
         chest: state.record.chest,
         shop_row: crate::chest_store::shop_row(slot),
+        custom_price: crate::chest_store::shop_custom_price(slot),
         carried,
         stack_split: word & 0xFF,
         super_fast_stack: (word >> 8) & 0xFF,
@@ -3927,6 +3930,7 @@ mod shop_buy_tests {
             npc_shop: 2,
             chest: -1,
             shop_row: Some(item(5, 1, 100)),
+            custom_price: None,
             carried: ItemRecord::new_item(),
             stack_split: 0,
             super_fast_stack: 0,
@@ -4036,6 +4040,20 @@ mod shop_buy_tests {
         assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::CannotAfford { price: 100, coins: 99 });
         f.coins = 100;
         assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Buyable { price: 100 }, "exactly enough buys");
+    }
+
+    #[test]
+    fn a_custom_shop_price_replaces_the_value_as_get_store_value_does() {
+        // Plan 70 8d5d (decision 68): `GetStoreValue` is `shopCustomPrice ?? value`, so a custom price of 7 on a row of 100 costs 7.
+        let mut f = base();
+        f.custom_price = Some(7);
+        f.coins = 6;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::CannotAfford { price: 7, coins: 6 });
+        f.coins = 7;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Buyable { price: 7 });
+        // A custom price of 0 is still set (not the value): it buys for nothing, as vanilla's `HasValue` test does.
+        f.custom_price = Some(0);
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Buyable { price: 0 });
     }
 
     #[test]

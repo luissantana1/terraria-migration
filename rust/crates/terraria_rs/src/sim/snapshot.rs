@@ -675,12 +675,14 @@ pub const CONTAINER_BANK: u8 = 2;
 /// Version 52: the NPC shop (`Main.npcShop` > 0 while no chest is open); its rows are `shop[npcShop].item`, no scalars.
 pub const CONTAINER_SHOP: u8 = 3;
 
-/// Version 49: the container section's header, now 11 bytes (version 52, [`ContainerHeader`]). It is sent at rest too (count 0).
-pub const CONTAINER_HEADER_SIZE: usize = 11;
+/// Version 53 (plan 70 8d5d, decision 68): the container section's header, 43 bytes (version 52: 11; version 53 adds the four
+/// bank coin totals, [`ContainerHeader::bank_coins`]). It is sent at rest too (count 0).
+pub const CONTAINER_HEADER_SIZE: usize = 43;
 
-/// Version 52 (plan 70 8d5b, decision 65): the container section's header, 11 bytes on the wire: the u32 row count, the u8 owner,
-/// the u8 `kind` ([`CONTAINER_NONE`] to [`CONTAINER_SHOP`]), the u8 `bank` (0 to 3 for a bank, else 0) and the i32 `npc_shop`
-/// (`Main.npcShop`, always written, also with nothing open). The rows follow it, then the scalars (chest and bank, with rows).
+/// Version 53 (plan 70 8d5d, decision 68): the container section's header, 43 bytes on the wire: the u32 row count, the u8 owner,
+/// the u8 `kind` ([`CONTAINER_NONE`] to [`CONTAINER_SHOP`]), the u8 `bank` (0 to 3 for a bank, else 0), the i32 `npc_shop`
+/// (`Main.npcShop`, always written, also with nothing open) and the four i64 `bank_coins` (always written; zeros with nothing open).
+/// The rows follow it, then the scalars (chest and bank, with rows) or the shop's custom prices (shop, with rows).
 #[repr(C, packed)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContainerHeader {
@@ -689,7 +691,35 @@ pub struct ContainerHeader {
     pub kind: u8,
     pub bank: u8,
     pub npc_shop: i32,
+    pub bank_coins: [i64; 4],
 }
+
+/// Version 53 (plan 70 8d5d, decision 68): the open NPC shop's `shopCustomPrice` per row (vanilla `Item.shopCustomPrice`, an
+/// `int?`; `GetStoreValue` uses it when set). Sent after the shop's rows, only for [`CONTAINER_SHOP`] with rows: the u64 presence
+/// mask (bit k: row k has a custom price; bits past the rows are 0) and the [`CONTAINER_ROWS`] i32 prices (0 where the bit is clear).
+/// 168 bytes.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ShopCustomPrices {
+    pub mask: u64,
+    pub prices: [i32; CONTAINER_ROWS],
+}
+
+impl ShopCustomPrices {
+    /// No row has a custom price.
+    pub fn none() -> Self {
+        ShopCustomPrices { mask: 0, prices: [0; CONTAINER_ROWS] }
+    }
+
+    /// The custom price of row `k`, when that row has one.
+    pub fn price(&self, k: usize) -> Option<i32> {
+        let (mask, prices) = (self.mask, self.prices);
+        (k < CONTAINER_ROWS && ((mask >> k) & 1) == 1).then(|| prices[k])
+    }
+}
+
+/// Version 53: the bytes of a [`ShopCustomPrices`] section (mask and prices).
+pub const SHOP_CUSTOM_SIZE: usize = 8 + 4 * CONTAINER_ROWS;
 
 /// Version 49 (plan 70 8d2e part C, decision 40): the scalars of the open container, 62 bytes, sent only with rows:
 /// `chest_x`, `chest_y`, the name (`name_len` and 20 UTF-16 units, from the store), `disable_void_bag`, `void_vault`
@@ -717,14 +747,18 @@ pub struct ContainerSection {
     pub bank: u8,
     /// Version 52: `Main.npcShop`, always (0 with no shop).
     pub npc_shop: i32,
+    /// Version 53: the savings totals of the owner's banks (piggy, safe, forge, void vault), zeros with nothing open.
+    pub bank_coins: [i64; 4],
     pub rows: Vec<ItemRow>,
     pub scalars: Option<ContainerScalars>,
+    /// Version 53: the shop's custom prices (kind [`CONTAINER_SHOP`] with rows only).
+    pub custom_prices: Option<ShopCustomPrices>,
 }
 
 impl ContainerSection {
     /// Version 52: the section with nothing open (kind none, no rows, no scalars), for `owner` and `npc_shop`.
     pub fn closed(owner: u8, npc_shop: i32) -> Self {
-        ContainerSection { owner, kind: CONTAINER_NONE, bank: 0, npc_shop, rows: Vec::new(), scalars: None }
+        ContainerSection { owner, kind: CONTAINER_NONE, bank: 0, npc_shop, bank_coins: [0; 4], rows: Vec::new(), scalars: None, custom_prices: None }
     }
 }
 
@@ -756,7 +790,7 @@ pub fn pack_container(
     colors: &[[u8; 4]],
 ) -> ContainerSection {
     let (kind, bank) = container_kind(owner, chest);
-    let mut section = ContainerSection { owner, kind, bank, npc_shop, rows: Vec::new(), scalars: None };
+    let mut section = ContainerSection { owner, kind, bank, npc_shop, bank_coins: [0; 4], rows: Vec::new(), scalars: None, custom_prices: None };
     let Some(key) = container_key(owner, chest) else {
         return section;
     };
@@ -794,18 +828,42 @@ pub fn container_kind(owner: u8, chest: i32) -> (u8, u8) {
 
 /// Version 52 (plan 70 8d5b, decision 65): the NPC shop section: [`CONTAINER_SHOP`] with the shop's rows (at most
 /// [`CONTAINER_ROWS`], list [`ITEM_LIST_CHEST`], slot k) and no scalars. `shop` is the managed `shop[npcShop].item`, packed by the host.
-pub fn pack_shop(owner: u8, npc_shop: i32, shop: &[ItemRow]) -> ContainerSection {
-    let rows = shop
+/// Version 53 (decision 68): `custom` is the rows' `shopCustomPrice`, kept only with rows and with the mask cut to the row count.
+pub fn pack_shop(owner: u8, npc_shop: i32, shop: &[ItemRow], custom: ShopCustomPrices) -> ContainerSection {
+    let rows: Vec<ItemRow> = shop
         .iter()
         .take(CONTAINER_ROWS)
         .enumerate()
         .map(|(k, r)| ItemRow { list: ITEM_LIST_CHEST, slot: k as u8, ..*r })
         .collect();
-    ContainerSection { owner, kind: CONTAINER_SHOP, bank: 0, npc_shop, rows, scalars: None }
+    let n = rows.len();
+    let custom_prices = (n > 0).then(|| ShopCustomPrices { mask: custom.mask & ((1u64 << n) - 1), prices: custom.prices });
+    ContainerSection { owner, kind: CONTAINER_SHOP, bank: 0, npc_shop, bank_coins: [0; 4], rows, scalars: None, custom_prices }
+}
+
+/// Version 53 (plan 70 8d5d, decision 68): the savings totals of the owner's four banks (piggy, safe, defender's forge, void
+/// vault): `Utils.CoinsCount` over each bank's store entry, present rows only (`ItemSlot.DrawSavings` 3730-3745 sums the four
+/// banks with no check on the void vault). Zeros for a bank with no entry.
+pub fn bank_coin_totals(store: &crate::chest_store::ChestStore, owner: u8) -> [i64; 4] {
+    let mut out = [0i64; 4];
+    for (b, total) in out.iter_mut().enumerate() {
+        let Ok(key) = crate::chest_store::bank_key(owner as i32, b as i32) else {
+            continue;
+        };
+        let Ok(rec) = store.get(key) else {
+            continue;
+        };
+        let items: Vec<ItemRecord> = (0..rec.items.len())
+            .map(|k| if rec.present[k] != 0 { rec.items[k] } else { ItemRecord::default() })
+            .collect();
+        *total = crate::item_sorting::coins_count(&items, &[]);
+    }
+    out
 }
 
 /// Version 52 (plan 70 8d5b, decision 65): the open container of one tick. With no chest open (`chest` -1) and `npc_shop` > 0 the
-/// section is the shop ([`pack_shop`] of `shop`); otherwise it is [`pack_container`] (a chest, a bank, or closed).
+/// section is the shop ([`pack_shop`] of `shop` and `custom`); otherwise it is [`pack_container`] (a chest, a bank, or closed).
+/// Version 53 (decision 68): the bank coin totals ride with any open container (chest, bank or shop); zeros with nothing open.
 pub fn pack_open(
     store: &crate::chest_store::ChestStore,
     owner: u8,
@@ -814,11 +872,15 @@ pub fn pack_open(
     scalars: ContainerScalars,
     colors: &[[u8; 4]],
     shop: &[ItemRow],
+    custom: ShopCustomPrices,
 ) -> ContainerSection {
-    if chest == -1 && npc_shop > 0 {
-        return pack_shop(owner, npc_shop, shop);
-    }
-    pack_container(store, owner, chest, npc_shop, scalars, colors)
+    let mut section = if chest == -1 && npc_shop > 0 {
+        pack_shop(owner, npc_shop, shop, custom)
+    } else {
+        pack_container(store, owner, chest, npc_shop, scalars, colors)
+    };
+    section.bank_coins = if section.kind == CONTAINER_NONE { [0; 4] } else { bank_coin_totals(store, owner) };
+    section
 }
 
 /// Version 50 (plan 70 8d2f, decision 52): the refusable slots that can carry a blocked-slot pulse: the owner's inventory slots
@@ -987,8 +1049,10 @@ pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
 /// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2; 36: the light list [`LightRow`] after the player table, one row per `Lighting.AddLight` call of the tick, plan 69 7g6 s3, approved by the user 2026-12-11; 37: `held_item_scale` in [`PlayerSnap`], plan 69 L2 item 4, approved by the user 2026-12-11; 38: `dont_take_damage_from_hostiles` in [`EntitySnap`] (NPC rows) and the four pillar shield strengths in [`WorldSnap`], plan 69 L4 parts 2 and 4, approved by the user 2026-12-11; 39: `minion_attack_target_npc` in [`PlayerSnap`] and the smart cursor outputs in [`WorldSnap`] (`smart_cursor_*`, `locked_direction_*`), plan 70 8c1 part 3, approved by the user 2026-12-11; 40: the NPC health bar and name fields of [`EntitySnap`] (`show_life`, `name_over`, `net_offset`, `real_life`, `shimmer_transparency`, `homeless`, `show_indicator`, `given_name_len`, `given_name`) and the player `team`, `name_len` and `name` of [`PlayerSnap`], plan 70 8c1 part 4, approved by the user 2026-12-11; 41: the resource bar inputs of [`PlayerSnap`] (`stat_life_max`, `ghost`, `buff_type` and `buff_time` for the 44 slots, `breath`, `breath_max`, `lava_time`, `lava_max`, `lava_wet`, `honey_wet`, `mount_buff`) and [`WorldSnap::vampire_seed`], plan 70 8c2a, approved by the user 2026-12-12; 42: the hotbar, info and builder accessory inputs of [`PlayerSnap`] (`selected_item`, `hb_locked`, `hide_info`, `builder_acc_status`, the `acc_*` flags, `spectating`, `can_death_spectate`, `sign`, `chest`) and [`WorldSnap::world_surface`] and `rock_layer`, plan 70 8c2b part 2, approved by the user 2026-12-12); 43: the weather and cloud values, the lastCreatureHit kill count, the fishing conditions, the ore finder, the wire and builder toggles, extraAccessory and the NPC rarity, damage and flags of [`EntitySnap`], the master-mode event bit [`SNAP_EVENT_MASTER_MODE`], plan 70 8c2c, decision 26, approved by the user 2026-12-12; 44: the item table [`ItemRow`] after the light table (the owner's [`ITEM_TABLE_ROWS`] rows), the hotbar, potion, loadout and hide scalars and the 1098 and 1123 owned counts of [`PlayerSnap`], plan 70 8d1 part 0, decision 27, approved by the user 2026-12-12; 45: `channel` at the end of [`PlayerSnap`] (plan 70 8d1a3, decision 29, approved by the user 2026-12-12); 46: `hide_misc` at the end of [`PlayerSnap`] (plan 70 8d1b2, decision 31, approved by the user 2026-12-13); 47: `super_cart` at the end of [`PlayerSnap`] (plan 70 8d1c, decision 32, approved by the user 2026-12-13); 48: the carried item row (`Main.mouseItem`, list [`ITEM_LIST_CARRIED`], slot 0) last in the item table, plan 70 8d2a, decision 33, approved by the user 2026-12-13; 49: the open container section after the item table (a u32 row count and the u8 owner, 5 bytes at rest; while a container is open its [`CONTAINER_ROWS`] rows of [`ItemRow`] (list [`ITEM_LIST_CHEST`]) and the 62-byte [`ContainerScalars`]), plan 70 8d2e part C, decision 40, approved by the user 2026-12-14; 50: the blocked-slot pulse section after the container section (a u8 flag: 0 at rest, 1 while a pulse is active and then the 80 pulse bytes of [`PulseSection`]), plan 70 8d2f, decision 52, approved by the user 2026-12-15; 51: the client-effect section after the pulse section (a u16 row count and a u16 dropped count, then the rows as [`encode_effect`] writes them, at most [`CLIENT_FX_MAX`]), plan 70 8d3d, decision 56, approved by the user 2026-12-15. 52: the container header is 11 bytes (the u32 row count, the u8 owner, the u8 kind, the u8 bank, the i32 npc_shop, always) and, with no chest open and a shop open, the shop's rows (kind 3, no scalars), plan 70 8d5b, decision 65, approved by the user 2026-12-15. The C# host packs with the same number, and the layout check
 /// compares both. Version 52 (plan 70 8d5b, decision 65): the container header is 11 bytes ([`ContainerHeader`]: kind, bank and
-/// `npc_shop`, always) and the open NPC shop's 40 rows ([`CONTAINER_SHOP`]) share the container section. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 52;
+/// `npc_shop`, always) and the open NPC shop's 40 rows ([`CONTAINER_SHOP`]) share the container section. Version 53 (plan 70 8d5d,
+/// decision 68): the header is 43 bytes (the four bank coin totals), and the open shop has its `shopCustomPrice` section
+/// ([`ShopCustomPrices`], 168 bytes) after its rows. Version 4 dumps still read (see [`decode_dump`]).
+pub const SNAP_VERSION: u32 = 53;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -1328,9 +1392,15 @@ fn decode_container(rest: &[u8]) -> Result<(ContainerSection, &[u8]), String> {
     }
     let rsize = std::mem::size_of::<ItemRow>();
     let ssize = std::mem::size_of::<ContainerScalars>();
+    // Version 53: the bank coin totals are never negative; the shop's custom prices (with rows) use a mask of its rows only.
+    let bank_coins = { h.bank_coins };
+    if bank_coins.iter().any(|&c| c < 0) {
+        return Err(format!("container bank coins {bank_coins:?} are negative"));
+    }
     // Version 50: the section is followed by the pulse section, so the container takes only its own bytes.
     let has_scalars = n > 0 && kind != CONTAINER_SHOP;
-    let used = CONTAINER_HEADER_SIZE + n * rsize + if has_scalars { ssize } else { 0 };
+    let has_custom = n > 0 && kind == CONTAINER_SHOP;
+    let used = CONTAINER_HEADER_SIZE + n * rsize + if has_scalars { ssize } else { 0 } + if has_custom { SHOP_CUSTOM_SIZE } else { 0 };
     if rest.len() < used {
         return Err(format!("container length {} does not match {n} rows", rest.len() - CONTAINER_HEADER_SIZE));
     }
@@ -1346,7 +1416,18 @@ fn decode_container(rest: &[u8]) -> Result<(ContainerSection, &[u8]), String> {
         // SAFETY: as above.
         unsafe { std::ptr::read_unaligned(rest[at..].as_ptr() as *const ContainerScalars) }
     });
-    Ok((ContainerSection { owner, kind, bank, npc_shop, rows, scalars }, &rest[used..]))
+    let custom_prices = has_custom.then(|| {
+        let at = CONTAINER_HEADER_SIZE + n * rsize;
+        // SAFETY: as above (the length was checked against `used`, which includes the custom section).
+        unsafe { std::ptr::read_unaligned(rest[at..].as_ptr() as *const ShopCustomPrices) }
+    });
+    if let Some(c) = custom_prices {
+        let mask = { c.mask };
+        if mask >> n != 0 {
+            return Err(format!("shop custom price mask {mask:#x} names rows past {n}"));
+        }
+    }
+    Ok((ContainerSection { owner, kind, bank, npc_shop, bank_coins, rows, scalars, custom_prices }, &rest[used..]))
 }
 
 /// Version 50 (plan 70 8d2f, decision 52): the pulse section at the head of `rest` (the bytes after the container section). Empty,
@@ -1527,7 +1608,7 @@ mod v43_tests {
 
     #[test]
     fn version_43_groups_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 52);
+        assert_eq!(SNAP_VERSION, 53);
         assert_eq!(SNAP_EVENT_MASTER_MODE, 1 << 37);
         // One non-zero value in each new group: the weather and storm, the ore scan, the NPC rarity, damage and flags, and the
         // player's kill count, fishing, wire and builder bools and extraAccessory.
@@ -1596,7 +1677,7 @@ mod v44_tests {
 
     #[test]
     fn version_44_item_table_and_player_scalars_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 52);
+        assert_eq!(SNAP_VERSION, 53);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(PLAYER_SNAP_OWNED_TYPES, [722, 970, 1098, 1123]);
         assert_eq!(ITEM_TABLE_ROWS, 191);
@@ -1791,11 +1872,11 @@ mod v49_tests {
 
     #[test]
     fn version_49_layout_sizes_and_keys() {
-        assert_eq!(SNAP_VERSION, 52);
+        assert_eq!(SNAP_VERSION, 53);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(std::mem::size_of::<ContainerScalars>(), 62);
         assert_eq!(CONTAINER_ROWS, 40);
-        assert_eq!(CONTAINER_HEADER_SIZE, 11);
+        assert_eq!(CONTAINER_HEADER_SIZE, 43);
         assert_eq!(ITEM_LIST_CHEST, 13);
         assert_eq!(container_key(0, -1), None);
         assert_eq!(container_key(0, 7999), Some(7999));
@@ -1847,7 +1928,7 @@ mod v49_tests {
         assert!(closed.rows.is_empty() && closed.scalars.is_none());
         // The section is the 11-byte header alone: the dump's tail for a closed container.
         let mut tail = Vec::new();
-        tail.extend(raw(&ContainerHeader { rows: 0, owner: closed.owner, kind: 0, bank: 0, npc_shop: 0 }));
+        tail.extend(raw(&ContainerHeader { rows: 0, owner: closed.owner, kind: 0, bank: 0, npc_shop: 0, bank_coins: [0; 4] }));
         let (decoded, rest) = decode_container(&tail).unwrap();
         assert!(decoded.rows.is_empty() && decoded.scalars.is_none() && rest.is_empty());
         assert_eq!(tail.len(), CONTAINER_HEADER_SIZE);
@@ -1868,7 +1949,7 @@ mod v49_tests {
         }
         bytes.extend_from_slice(&0u32.to_le_bytes()); // items: none
         bytes.push(ITEM_OWNER_NONE);
-        bytes.extend(raw(&ContainerHeader { rows: CONTAINER_ROWS as u32, owner: section.owner, kind: section.kind, bank: section.bank, npc_shop: section.npc_shop }));
+        bytes.extend(raw(&ContainerHeader { rows: CONTAINER_ROWS as u32, owner: section.owner, kind: section.kind, bank: section.bank, npc_shop: section.npc_shop, bank_coins: [0; 4] }));
         for row in &section.rows {
             bytes.extend(raw(row));
         }
@@ -1903,7 +1984,7 @@ mod v50_tests {
         }
         bytes.extend_from_slice(&0u32.to_le_bytes()); // items: none
         bytes.push(ITEM_OWNER_NONE);
-        bytes.extend(raw(&ContainerHeader { rows: 0, owner: ITEM_OWNER_NONE, kind: 0, bank: 0, npc_shop: 0 })); // container: no rows
+        bytes.extend(raw(&ContainerHeader { rows: 0, owner: ITEM_OWNER_NONE, kind: 0, bank: 0, npc_shop: 0, bank_coins: [0; 4] })); // container: no rows
         bytes.extend_from_slice(tail);
         bytes
     }
@@ -1918,7 +1999,7 @@ mod v50_tests {
 
     #[test]
     fn version_50_layout_sizes() {
-        assert_eq!(SNAP_VERSION, 52);
+        assert_eq!(SNAP_VERSION, 53);
         assert_eq!(PULSE_SLOTS, 80);
         assert_eq!(PULSE_INV_SLOTS, 40);
         assert_eq!(PULSE_HEADER_SIZE, 1);
@@ -1981,7 +2062,7 @@ mod v51_tests {
         }
         bytes.extend_from_slice(&0u32.to_le_bytes()); // items: none
         bytes.push(ITEM_OWNER_NONE);
-        bytes.extend(raw(&ContainerHeader { rows: 0, owner: ITEM_OWNER_NONE, kind: 0, bank: 0, npc_shop: 0 })); // container: no rows
+        bytes.extend(raw(&ContainerHeader { rows: 0, owner: ITEM_OWNER_NONE, kind: 0, bank: 0, npc_shop: 0, bank_coins: [0; 4] })); // container: no rows
         bytes.push(0); // pulse: flag 0
         bytes.extend_from_slice(fx);
         bytes
@@ -1993,7 +2074,7 @@ mod v51_tests {
 
     #[test]
     fn version_51_layout_and_the_kind_table() {
-        assert_eq!(SNAP_VERSION, 52);
+        assert_eq!(SNAP_VERSION, 53);
         assert_eq!(CLIENT_FX_MAX, 32);
         assert_eq!(CLIENT_FX_HEADER_SIZE, 4);
         assert_eq!(EFFECT_ROW_BYTES, 107);
@@ -2090,7 +2171,8 @@ mod v52_tests {
             .collect()
     }
 
-    /// The section's bytes as the dump writes them: the 11-byte header, the rows, then the scalars when the section has them.
+    /// The section's bytes as the dump writes them: the 43-byte header, the rows, then the scalars (chest, bank) or the custom
+    /// prices (shop) when the section has them.
     fn section_bytes(sec: &ContainerSection) -> Vec<u8> {
         let mut out = raw(&ContainerHeader {
             rows: sec.rows.len() as u32,
@@ -2098,6 +2180,7 @@ mod v52_tests {
             kind: sec.kind,
             bank: sec.bank,
             npc_shop: sec.npc_shop,
+            bank_coins: sec.bank_coins,
         });
         for row in &sec.rows {
             out.extend(raw(row));
@@ -2105,13 +2188,16 @@ mod v52_tests {
         if let Some(sc) = &sec.scalars {
             out.extend(raw(sc));
         }
+        if let Some(c) = &sec.custom_prices {
+            out.extend(raw(c));
+        }
         out
     }
 
     #[test]
     fn the_header_is_eleven_bytes_and_the_kinds_are_fixed() {
-        assert_eq!(std::mem::size_of::<ContainerHeader>(), 11);
-        assert_eq!(CONTAINER_HEADER_SIZE, 11);
+        assert_eq!(std::mem::size_of::<ContainerHeader>(), 43);
+        assert_eq!(CONTAINER_HEADER_SIZE, 43);
         assert_eq!((CONTAINER_NONE, CONTAINER_CHEST, CONTAINER_BANK, CONTAINER_SHOP), (0, 1, 2, 3));
     }
 
@@ -2135,7 +2221,7 @@ mod v52_tests {
         assert_eq!((sec.kind, sec.bank, sec.npc_shop), (CONTAINER_CHEST, 0, 7));
         assert_eq!(sec.rows.len(), 40);
         let bytes = section_bytes(&sec);
-        assert_eq!(bytes.len(), 11 + 40 * std::mem::size_of::<ItemRow>() + 62);
+        assert_eq!(bytes.len(), CONTAINER_HEADER_SIZE + 40 * std::mem::size_of::<ItemRow>() + 62);
         let (back, rest) = decode_container(&bytes).unwrap();
         assert!(rest.is_empty());
         assert_eq!(back, sec);
@@ -2159,27 +2245,27 @@ mod v52_tests {
 
     #[test]
     fn a_shop_round_trips_its_rows_and_has_no_scalars() {
-        let sec = pack_shop(2, 4, &shop_rows(40));
+        let sec = pack_shop(2, 4, &shop_rows(40), ShopCustomPrices::none());
         assert_eq!((sec.kind, sec.bank, sec.npc_shop), (CONTAINER_SHOP, 0, 4));
         assert!(sec.scalars.is_none());
         assert_eq!(sec.rows[11].list, ITEM_LIST_CHEST);
         assert_eq!(sec.rows[11].slot, 11);
         let bytes = section_bytes(&sec);
-        assert_eq!(bytes.len(), 11 + 40 * std::mem::size_of::<ItemRow>(), "no scalars after a shop's rows");
+        assert_eq!(bytes.len(), CONTAINER_HEADER_SIZE + 40 * std::mem::size_of::<ItemRow>() + SHOP_CUSTOM_SIZE, "no scalars after a shop's rows; the custom prices follow");
         let (back, rest) = decode_container(&bytes).unwrap();
         assert!(rest.is_empty());
         assert_eq!(back, sec);
         // More than 40 managed rows are cut to the section's 40.
-        assert_eq!(pack_shop(2, 4, &shop_rows(45)).rows.len(), CONTAINER_ROWS);
+        assert_eq!(pack_shop(2, 4, &shop_rows(45), ShopCustomPrices::none()).rows.len(), CONTAINER_ROWS);
     }
 
     #[test]
     fn the_header_at_rest_carries_npc_shop_with_nothing_open() {
         let store = ChestStore::new();
-        let closed = pack_open(&store, 1, -1, 0, scalars(), &[], &[]);
-        assert_eq!(section_bytes(&closed), raw(&ContainerHeader { rows: 0, owner: 1, kind: 0, bank: 0, npc_shop: 0 }));
+        let closed = pack_open(&store, 1, -1, 0, scalars(), &[], &[], ShopCustomPrices::none());
+        assert_eq!(section_bytes(&closed), raw(&ContainerHeader { rows: 0, owner: 1, kind: 0, bank: 0, npc_shop: 0, bank_coins: [0; 4] }));
         // npcShop alone (a shop index, with no shop rows) is a shop with zero rows: the header carries the index.
-        let shop = pack_open(&store, 1, -1, 9, scalars(), &[], &[]);
+        let shop = pack_open(&store, 1, -1, 9, scalars(), &[], &[], ShopCustomPrices::none());
         assert_eq!((shop.kind, shop.npc_shop, shop.rows.len()), (CONTAINER_SHOP, 9, 0));
         let bytes = section_bytes(&closed);
         let (back, rest) = decode_container(&bytes).unwrap();
@@ -2193,19 +2279,19 @@ mod v52_tests {
         let mut store = ChestStore::new();
         fill(&mut store, 5, 10, 20, 0, 40, 100);
         let rows = shop_rows(40);
-        let shop = pack_open(&store, 0, -1, 3, scalars(), &[], &rows);
+        let shop = pack_open(&store, 0, -1, 3, scalars(), &[], &rows, ShopCustomPrices::none());
         assert_eq!((shop.kind, shop.rows[0].rec.type_), (CONTAINER_SHOP, 900));
         // A chest open: the chest wins, the shop rows are not used, npcShop still rides in the header.
-        let chest = pack_open(&store, 0, 5, 3, scalars(), &[], &rows);
+        let chest = pack_open(&store, 0, 5, 3, scalars(), &[], &rows, ShopCustomPrices::none());
         assert_eq!((chest.kind, chest.npc_shop), (CONTAINER_CHEST, 3));
         assert_eq!({ chest.rows[0].rec.type_ }, 100);
         // No shop open: npcShop 0 and nothing to show.
-        assert_eq!(pack_open(&store, 0, -1, 0, scalars(), &[], &rows).kind, CONTAINER_NONE);
+        assert_eq!(pack_open(&store, 0, -1, 0, scalars(), &[], &rows, ShopCustomPrices::none()).kind, CONTAINER_NONE);
     }
 
     #[test]
     fn malformed_containers_are_rejected() {
-        let sec = pack_shop(0, 1, &shop_rows(2));
+        let sec = pack_shop(0, 1, &shop_rows(2), ShopCustomPrices::none());
         let good = section_bytes(&sec);
         assert!(decode_container(&good).is_ok());
         // Byte 5 is the kind, byte 6 the bank (the header's layout: rows 0-3, owner 4, kind 5, bank 6, npc_shop 7-10).
@@ -2229,3 +2315,160 @@ mod v52_tests {
         assert!(decode_container(&too_many).is_err(), "41 rows");
     }
 }
+
+/// Version 53 (plan 70 8d5d, decision 68): the bank coin totals in the header and the shop's custom prices after its rows.
+#[cfg(test)]
+mod v53_tests {
+    use super::*;
+    use crate::chest_store::{bank_key, ChestStore, FLAG_BANK};
+
+    fn raw<T: Copy>(v: &T) -> Vec<u8> {
+        // SAFETY: a packed plain-data value read as its bytes, for the test only.
+        unsafe { std::slice::from_raw_parts(v as *const T as *const u8, std::mem::size_of::<T>()).to_vec() }
+    }
+
+    fn coin(t: i32, stack: i32) -> ItemRecord {
+        ItemRecord { type_: t, stack, ..ItemRecord::new_item() }
+    }
+
+    /// Fills the owner's bank `bank` with `items` (rows past them are absent).
+    fn fill_bank(store: &mut ChestStore, owner: i32, bank: i32, items: &[ItemRecord]) {
+        let mut all = vec![ItemRecord::new_item(); CONTAINER_ROWS];
+        let mut present = vec![0u8; CONTAINER_ROWS];
+        for (k, it) in items.iter().enumerate() {
+            all[k] = *it;
+            present[k] = 1;
+        }
+        store.assign(bank_key(owner, bank).unwrap(), 0, 0, FLAG_BANK, &all, &present, &[b'A' as u16]).unwrap();
+    }
+
+    fn shop_rows(n: usize) -> Vec<ItemRow> {
+        (0..n).map(|k| ItemRow { list: 0, slot: 0, rec: ItemRecord { type_: 900 + k as i32, stack: 1, ..ItemRecord::new_item() }, color: [0; 4] }).collect()
+    }
+
+    /// The section's bytes as the dump writes them (as `v52_tests`): the header, the rows, then scalars or custom prices.
+    fn section_bytes(sec: &ContainerSection) -> Vec<u8> {
+        let mut out = raw(&ContainerHeader {
+            rows: sec.rows.len() as u32,
+            owner: sec.owner,
+            kind: sec.kind,
+            bank: sec.bank,
+            npc_shop: sec.npc_shop,
+            bank_coins: sec.bank_coins,
+        });
+        for row in &sec.rows {
+            out.extend(raw(row));
+        }
+        if let Some(sc) = &sec.scalars {
+            out.extend(raw(sc));
+        }
+        if let Some(c) = &sec.custom_prices {
+            out.extend(raw(c));
+        }
+        out
+    }
+
+    fn custom(mask: u64, prices: &[(usize, i32)]) -> ShopCustomPrices {
+        let mut c = ShopCustomPrices::none();
+        c.mask = mask;
+        for &(k, p) in prices {
+            c.prices[k] = p;
+        }
+        c
+    }
+
+    #[test]
+    fn the_sizes_are_the_v53_layout() {
+        assert_eq!(SNAP_VERSION, 53);
+        assert_eq!(CONTAINER_HEADER_SIZE, 43);
+        assert_eq!(std::mem::size_of::<ShopCustomPrices>(), SHOP_CUSTOM_SIZE);
+        assert_eq!(SHOP_CUSTOM_SIZE, 168);
+        assert_eq!(std::mem::size_of::<ContainerHeader>(), 43);
+    }
+
+    #[test]
+    fn bank_coin_totals_sum_each_bank_with_coins_counted_as_vanilla() {
+        let mut store = ChestStore::default();
+        // Piggy: one platinum and five copper (no other coins): 1_000_005. Safe: two gold (20_000). Forge: none. Void vault: a
+        // coin in a row that is not present (not counted), and a non-coin item (not counted).
+        fill_bank(&mut store, 3, 0, &[coin(74, 1), coin(71, 5)]);
+        fill_bank(&mut store, 3, 1, &[coin(73, 2)]);
+        let mut vault = vec![ItemRecord::new_item(); CONTAINER_ROWS];
+        vault[0] = coin(74, 9);
+        vault[1] = coin(1, 4);
+        let mut present = vec![0u8; CONTAINER_ROWS];
+        present[1] = 1;
+        store.assign(bank_key(3, 3).unwrap(), 0, 0, FLAG_BANK, &vault, &present, &[b'A' as u16]).unwrap();
+        assert_eq!(bank_coin_totals(&store, 3), [1_000_005, 20_000, 0, 0]);
+        assert_eq!(bank_coin_totals(&store, 4), [0; 4], "another owner has no banks");
+    }
+
+    #[test]
+    fn the_totals_ride_with_an_open_container_and_are_zero_when_closed() {
+        let mut store = ChestStore::default();
+        fill_bank(&mut store, 0, 0, &[coin(71, 7)]);
+        fill_bank(&mut store, 0, 2, &[coin(72, 3)]);
+        let scalars = ContainerScalars { chest_x: 0, chest_y: 0, name_len: 0, name: [0; 20], disable_void_bag: 0, void_vault: 0, chest_stack: 0 };
+        let closed = pack_open(&store, 0, -1, 0, scalars, &[], &[], ShopCustomPrices::none());
+        assert_eq!(closed.bank_coins, [0; 4], "nothing open: zeros");
+        let piggy = pack_open(&store, 0, -2, 0, scalars, &[], &[], ShopCustomPrices::none());
+        assert_eq!(piggy.bank_coins, [7, 0, 300, 0], "a bank open: all four totals");
+        let shop = pack_open(&store, 0, -1, 5, scalars, &[], &shop_rows(2), ShopCustomPrices::none());
+        assert_eq!(shop.bank_coins, [7, 0, 300, 0], "the shop open: all four totals");
+    }
+
+    #[test]
+    fn a_shop_carries_its_custom_prices_with_rows_and_the_mask_is_cut_to_them() {
+        let sec = pack_shop(2, 4, &shop_rows(3), custom(0b101 | (1 << 9), &[(0, 11), (2, 33), (9, 99)]));
+        assert_eq!(sec.custom_prices.map(|c| c.mask), Some(0b101), "bit 9 is past the 3 rows");
+        let c = sec.custom_prices.unwrap();
+        assert_eq!((c.price(0), c.price(1), c.price(2)), (Some(11), None, Some(33)));
+        assert!(pack_shop(2, 4, &[], custom(1, &[(0, 5)])).custom_prices.is_none(), "no rows, no section");
+    }
+
+    #[test]
+    fn the_shop_section_round_trips_through_the_dump_bytes() {
+        let sec = pack_shop(2, 4, &shop_rows(5), custom(0b10010, &[(1, -7), (4, 1_000)]));
+        let mut bytes = section_bytes(&sec);
+        assert_eq!(bytes.len(), CONTAINER_HEADER_SIZE + 5 * std::mem::size_of::<ItemRow>() + SHOP_CUSTOM_SIZE);
+        bytes.extend_from_slice(&[0xAB, 0xCD]); // the pulse section follows
+        let (back, rest) = decode_container(&bytes).unwrap();
+        assert_eq!(back, sec);
+        assert_eq!(rest, &[0xAB, 0xCD]);
+        // A chest carries no custom prices and the bank totals survive the round trip too.
+        let mut store = ChestStore::default();
+        fill_bank(&mut store, 0, 1, &[coin(74, 2)]);
+        let scalars = ContainerScalars { chest_x: 1, chest_y: 2, name_len: 0, name: [0; 20], disable_void_bag: 0, void_vault: 0, chest_stack: 0 };
+        let mut store2 = ChestStore::default();
+        store2.assign(5, 0, 0, 0, &vec![coin(71, 1); CONTAINER_ROWS], &vec![1u8; CONTAINER_ROWS], &[b'A' as u16]).unwrap();
+        let chest = pack_open(&store2, 0, 5, 0, scalars, &[], &[], ShopCustomPrices::none());
+        let (cback, _) = decode_container(&section_bytes(&chest)).unwrap();
+        assert_eq!(cback, chest);
+        assert!(cback.custom_prices.is_none());
+        let bank = pack_open(&store, 0, -3, 0, scalars, &[], &[], ShopCustomPrices::none());
+        assert_eq!(bank.bank_coins[1], 2_000_000);
+        assert_eq!(decode_container(&section_bytes(&bank)).unwrap().0, bank);
+    }
+
+    #[test]
+    fn malformed_v53_sections_are_rejected() {
+        let sec = pack_shop(0, 1, &shop_rows(2), custom(0b11, &[(0, 1)]));
+        let good = section_bytes(&sec);
+        // Negative bank coins (bytes 11-18 are bank 0's total).
+        let mut negative = good.clone();
+        negative[11..19].copy_from_slice(&(-1i64).to_le_bytes());
+        assert!(decode_container(&negative).is_err(), "a negative bank total");
+        // A mask bit past the rows (the mask is the first 8 bytes after the rows).
+        let mut past = good.clone();
+        let at = CONTAINER_HEADER_SIZE + 2 * std::mem::size_of::<ItemRow>();
+        past[at..at + 8].copy_from_slice(&(1u64 << 2).to_le_bytes());
+        assert!(decode_container(&past).is_err(), "a custom price past the rows");
+        // A short custom section.
+        assert!(decode_container(&good[..good.len() - 1]).is_err(), "a short shop section");
+        // A zero-row shop carries no custom section: the bytes end at the header.
+        let empty = pack_shop(0, 1, &[], ShopCustomPrices::none());
+        assert_eq!(section_bytes(&empty).len(), CONTAINER_HEADER_SIZE);
+        assert_eq!(decode_container(&section_bytes(&empty)).unwrap().0, empty);
+    }
+}
+

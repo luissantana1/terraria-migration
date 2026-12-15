@@ -473,6 +473,21 @@ pub fn npc_shop(c: &terraria_rs::sim::snapshot::ContainerSection) -> i32 {
     c.npc_shop
 }
 
+/// Version 53 (plan 70 8d5d, decision 68): the savings totals of the owner's four banks (piggy, safe, defender's forge, void vault),
+/// as `ItemSlot.DrawSavings` reads them; zeros with nothing open (always present, also at rest).
+pub fn bank_coins(c: &terraria_rs::sim::snapshot::ContainerSection) -> [i64; 4] {
+    c.bank_coins
+}
+
+/// Version 53 (plan 70 8d5d, decision 68): the open NPC shop's `shopCustomPrice` per row (one entry per shop row, `None` where the
+/// row has none); empty unless the section is the shop with rows (the custom prices ride only with the shop's rows).
+pub fn shop_custom_prices(c: &terraria_rs::sim::snapshot::ContainerSection) -> Vec<Option<i32>> {
+    match c.custom_prices {
+        Some(p) => (0..c.rows.len()).map(|k| p.price(k)).collect(),
+        None => Vec::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -934,7 +949,7 @@ mod slot_hide_tests {
 #[cfg(test)]
 mod container52_tests {
     use super::*;
-    use terraria_rs::sim::snapshot::{pack_container, pack_shop, ContainerScalars, ItemRow, CONTAINER_NONE};
+    use terraria_rs::sim::snapshot::{pack_container, pack_shop, ContainerScalars, ItemRow, ShopCustomPrices, CONTAINER_NONE};
 
     fn scalars() -> ContainerScalars {
         ContainerScalars { chest_x: 0, chest_y: 0, name_len: 0, name: [0; 20], disable_void_bag: 0, void_vault: 0, chest_stack: 0 }
@@ -947,7 +962,7 @@ mod container52_tests {
         assert_eq!((open_container_kind(&closed), open_bank(&closed), npc_shop(&closed)), (CONTAINER_NONE, None, 0));
         assert!(bank_rows(&closed).is_empty() && shop_rows(&closed).is_empty());
 
-        let shop = pack_shop(0, 5, &[ItemRow::default(); 3]);
+        let shop = pack_shop(0, 5, &[ItemRow::default(); 3], ShopCustomPrices::none());
         assert_eq!((open_container_kind(&shop), open_bank(&shop), npc_shop(&shop)), (3, None, 5));
         assert_eq!(shop_rows(&shop).len(), 3);
         assert!(bank_rows(&shop).is_empty(), "a shop's rows are not bank rows");
@@ -959,5 +974,30 @@ mod container52_tests {
         assert_eq!((open_container_kind(&bank), open_bank(&bank)), (2, Some(2)));
         assert_eq!(bank_rows(&bank).len(), 2);
         assert!(shop_rows(&bank).is_empty());
+    }
+
+    #[test]
+    fn the_bank_totals_and_the_shop_custom_prices_read_the_v53_fields() {
+        let store = terraria_rs::chest_store::ChestStore::new();
+        let closed = pack_container(&store, 0, -1, 0, scalars(), &[]);
+        assert_eq!((bank_coins(&closed), shop_custom_prices(&closed)), ([0; 4], Vec::new()));
+
+        // A shop with three rows: row 0 and row 2 have a custom price, the mask's bit 7 is past the rows and is cut.
+        let mut custom = ShopCustomPrices::none();
+        custom.mask = 0b101 | (1 << 7);
+        custom.prices[0] = 11;
+        custom.prices[2] = -4;
+        let mut shop = pack_shop(0, 5, &[ItemRow::default(); 3], custom);
+        shop.bank_coins = [1_000_005, 20_000, 0, 300];
+        assert_eq!(bank_coins(&shop), [1_000_005, 20_000, 0, 300]);
+        assert_eq!(shop_custom_prices(&shop), vec![Some(11), None, Some(-4)]);
+
+        // A shop with no custom prices in its rows: the section has the mask 0 and every row reads None.
+        let plain = pack_shop(0, 5, &[ItemRow::default(); 2], ShopCustomPrices::none());
+        assert_eq!(shop_custom_prices(&plain), vec![None, None]);
+
+        // A bank has no custom prices.
+        let bank = pack_container(&store, 0, -2, 0, scalars(), &[]);
+        assert!(shop_custom_prices(&bank).is_empty());
     }
 }

@@ -410,6 +410,22 @@ pub fn set_shop_rows(rows: &[ItemRecord]) {
     guard.extend_from_slice(rows);
 }
 
+/// The open NPC shop's `shopCustomPrice` per row (plan 70 8d5d, decision 68), as the host pushed them with the rows.
+fn shop_custom_store() -> MutexGuard<'static, crate::sim::snapshot::ShopCustomPrices> {
+    static SHOP_CUSTOM: OnceLock<Mutex<crate::sim::snapshot::ShopCustomPrices>> = OnceLock::new();
+    SHOP_CUSTOM.get_or_init(|| Mutex::new(crate::sim::snapshot::ShopCustomPrices::none())).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Sets the open NPC shop's custom prices (plan 70 8d5d); [`crate::sim::snapshot::ShopCustomPrices::none`] when no shop is open.
+pub fn set_shop_custom(custom: crate::sim::snapshot::ShopCustomPrices) {
+    *shop_custom_store() = custom;
+}
+
+/// The `shopCustomPrice` of row `slot` of the open NPC shop (`None` when the row has none, or no shop is open).
+pub fn shop_custom_price(slot: i32) -> Option<i32> {
+    usize::try_from(slot).ok().and_then(|k| shop_custom_store().price(k))
+}
+
 /// Row `slot` of the open NPC shop (`None` when no shop is open or the slot is past its rows).
 pub fn shop_row(slot: i32) -> Option<ItemRecord> {
     usize::try_from(slot).ok().and_then(|i| shop_store().get(i).copied())

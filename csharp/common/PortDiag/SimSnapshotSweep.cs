@@ -162,14 +162,19 @@ internal static unsafe class SimSnapshotSweep
 	private static readonly SimHost.NativeItemRow[] _contBuf = new SimHost.NativeItemRow[SimHost.ContainerRows];
 	private static readonly SimHost.NativeItemRow[] _contWant = new SimHost.NativeItemRow[SimHost.ContainerRows];
 	private static readonly byte[] _contColours = new byte[SimHost.ContainerRows * 4];
+	// Version 53 (plan 70 8d5d, decision 68): SNAP_COINS_NEG=1 adds 1 copper-equivalent to every managed bank total (the negative: every tick must mismatch).
+	internal static readonly bool CoinsNeg = PortDiagEnv.Get("SNAP_COINS_NEG") == "1";
 	private static long _contTables, _contClosed, _contOpenChest, _contOpenBank, _contOpenShop, _contRowsChecked, _contChestNonEmpty, _contBankNonEmpty, _contShopNonEmpty, _contScalarsChecked, _contNpcShopTicks;
+	private static long _contCoinsChecked, _contCoinTicks, _contCustomChecked, _contCustomTicks, _contCustomRows;
 
 	private static unsafe void CheckContainer()
 	{
 		SimHost.NativeContainerHeader hd;
 		SimHost.NativeContainerScalars got;
 		byte hasGot;
-		int status = SimHost.ReadContainer(_contBuf, out hd, out got, out hasGot);
+		SimHost.NativeShopCustom gotCustom;
+		byte hasCustom;
+		int status = SimHost.ReadContainer(_contBuf, out hd, out got, out hasGot, out gotCustom, out hasCustom);
 		if (status != 0) { Miss("container read status " + status); return; }
 		_contTables++;
 		int slot = SimHost.ItemOwnerSlot();
@@ -216,6 +221,37 @@ internal static unsafe class SimSnapshotSweep
 			}
 			byte* pa = (byte*)&a, pb = (byte*)&b;
 			for (int i = 0; i < sizeof(SimHost.NativeItemRow); i++) if (pa[i] != pb[i]) { Miss("container row " + k + " byte " + i + " kind " + wantKind + " at tick " + SimHost.Tick); break; }
+		}
+		// Version 53 (decision 68): the four bank totals (Utils.CoinsCount over each managed bank, as DrawSavings reads them; zeros with
+		// nothing open or no owner) and the shop's custom prices (the managed shop rows packed this tick), read back and compared.
+		long[] wantCoins = new long[4];
+		if (p != null && wantKind != SimHost.ContainerKindNone)
+		{
+			Chest[] banks = { p.bank, p.bank2, p.bank3, p.bank4 };
+			for (int b = 0; b < 4; b++) if (banks[b] != null) wantCoins[b] = Utils.CoinsCount(out var _, banks[b].item);
+		}
+		long[] gotCoins = { hd.BankCoin0, hd.BankCoin1, hd.BankCoin2, hd.BankCoin3 };
+		bool anyCoins = false;
+		for (int b = 0; b < 4; b++)
+		{
+			long w = wantCoins[b] + (CoinsNeg ? 1 : 0);
+			_contCoinsChecked++;
+			if (wantCoins[b] != 0) anyCoins = true;
+			if (gotCoins[b] != w) Miss("container bank coins " + b + " " + gotCoins[b] + " expected " + w + " at tick " + SimHost.Tick);
+		}
+		if (anyCoins) _contCoinTicks++;
+		bool wantCustom = wantKind == SimHost.ContainerKindShop && want > 0;
+		if ((hasCustom != 0) != wantCustom) Miss("container custom prices present " + hasCustom + " expected " + (wantCustom ? 1 : 0) + " at tick " + SimHost.Tick);
+		else if (wantCustom)
+		{
+			_contCustomChecked++;
+			if (SimHost.ShopCustomMask != 0) _contCustomTicks++;
+			if (gotCustom.Mask != SimHost.ShopCustomMask) Miss("container custom price mask " + gotCustom.Mask + " expected " + SimHost.ShopCustomMask + " at tick " + SimHost.Tick);
+			for (int k = 0; k < SimHost.ContainerRows; k++)
+			{
+				if (((SimHost.ShopCustomMask >> k) & 1) != 0) _contCustomRows++;
+				if (gotCustom.Prices[k] != SimHost.ShopCustomPrices[k]) { Miss("container custom price row " + k + " " + gotCustom.Prices[k] + " expected " + SimHost.ShopCustomPrices[k] + " at tick " + SimHost.Tick); break; }
+			}
 		}
 		if (scalarsWanted)
 		{
@@ -491,7 +527,7 @@ internal static unsafe class SimSnapshotSweep
 	{
 		if (!On) return;
 		SmartCursorOracle.Report();
-		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + ", open shop " + _contOpenShop + ", npcShop ticks " + _contNpcShopTicks + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + ", shop " + _contShopNonEmpty + "), container scalars " + _contScalarsChecked + ", pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), client-effect ticks " + _cfxTicks + " (rows " + _cfxRowsCompared + ", skipped without SIM_EFFECTS " + _cfxSkippedTicks + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
+		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + ", open shop " + _contOpenShop + ", npcShop ticks " + _contNpcShopTicks + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + ", shop " + _contShopNonEmpty + "), container scalars " + _contScalarsChecked + ", bank coin totals " + _contCoinsChecked + " (ticks with coins " + _contCoinTicks + "), shop custom prices " + _contCustomChecked + " (ticks with a custom price " + _contCustomTicks + ", rows " + _contCustomRows + "), pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), client-effect ticks " + _cfxTicks + " (rows " + _cfxRowsCompared + ", skipped without SIM_EFFECTS " + _cfxSkippedTicks + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }
 
@@ -640,6 +676,8 @@ internal static class SnapContainerFixture
 {
 	internal static readonly bool BankOn = PortDiagEnv.Get("SNAP_BANK_FIXTURE") == "1";
 	internal static readonly bool ShopOn = PortDiagEnv.Get("SNAP_SHOP_FIXTURE") == "1";
+	// Version 53 (decision 68): SNAP_CUSTOM_FIXTURE=1 (with SNAP_SHOP_FIXTURE=1) sets shop row 0's shopCustomPrice to 7 each tick, so the custom-price check has rows.
+	internal static readonly bool CustomOn = PortDiagEnv.Get("SNAP_CUSTOM_FIXTURE") == "1";
 	private const int ShopIndex = 1;
 
 	internal static void Run()
@@ -661,5 +699,10 @@ internal static class SnapContainerFixture
 			Main.instance.shop[ShopIndex].SetupShop(ShopIndex);
 		}
 		Main.SetNPCShopIndex(ShopIndex);
+		if (CustomOn)
+		{
+			Item first = Main.instance.shop[ShopIndex].item[0];
+			if (first != null) first.shopCustomPrice = 7;
+		}
 	}
 }
