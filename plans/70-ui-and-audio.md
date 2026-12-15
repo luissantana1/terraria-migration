@@ -6648,3 +6648,54 @@ Total `STATIONS_SIZE` = 10 bytes. A dump that ends before the section reads as n
 - 8d6a/8d6c (F5): the sim's nearby chests (derive from the chest store, or a field) and the native `RequirementsMet` over `Environment` (`recipe_avail.rs`), fed from this section and the player row.
 - The sweep run and the layout line check at the end of 8d (decision 63; on the user's go).
 - The "include each" question on the three environment inputs (see the table): duplicate them or keep them in the player row (the current choice).
+
+## 8d6a status (2026-12-15): the crafting window draw and the recipe list inputs DONE (compile and unit tests only); no bump, no input bit, no CALL op, no ABI change, no new snapshot field; the command and the full gate wait
+
+Code: commit `71c99cc` (trs_ui `crafting.rs`, `slot.rs`; trs_client `craft_inputs.rs`). This section is the docs commit after it.
+
+### What is in (native, read-only; the craft click is NOT here)
+- **`trs_ui::crafting`** (new): `crafting_panel(batch, assets, fonts, input_text, frame, state, input) -> Result<CraftingPanelOut, SlotDrawError>`. Order as `NewCraftingUI.DrawChildren` (397-456): the description (`Lang.inter[25]`), the grid cells (context 41, light White when available else `DISABLED_SLOT_COLOR` (160,160,160,255)), then the detail of the hovered or the selected recipe: the result (context 42, scale 1), the craft arrow (`Images/UI/Craft`, 0.8 at `(47, 13)`), and the materials (context 43, scale `0.7 * num`, `num = min(11 / i, 1)`) with their owned counts ("999+" above 999; green when enough, red else; `0.8 * num`).
+- **Layout functions:** `detail_layout(inner_origin, materials) -> DetailLayout`; `grid.cell_position`, `visible_range`, `clamp_scroll`.
+- **State** `CraftingUiState` (client-kept, decision 73): `selected: Option<usize>` (the book index, `_selectedRecipeIndex`), `seen: Vec<usize>` (the grid order, see the finding below), `scroll_row: i32`, `hovered_grid`, `hovered_result`, `hovered_material` (the hover flags of the last draw). Methods `reset()` (`ResetRecipes`) and `note_available(&[usize])` (`UpdateContents`).
+- **The selection click** (grid cell, left or right click on a cell that is not the selected one: `HandleCraftSlot`'s `flag` branch) is client-side UI state, not a command: `out.select_sound` reports `PlaySound(12)`. The CRAFT click on the result (`HandleCraftSlot` with context 42 when selected) stays for 8d6c.
+- **`trs_client::craft_inputs`** (new): `chest_in_craft_range` (`NearbyChests.GetChestsInRangeOf`: chest centre `(x*16+16, y*16+16)`, distance `<= 600` from the player's top-left pixel corner), `pairs(rows)`, `craft_environment(stations, zone_snow, zone_graveyard, unlocked_biome_torches) -> Environment` (the v54 stations section and the three player-row facts the caller passes), `craft_owned(inventory, chests)` (`owned_for_player`: the first 58 slots, then the chests, then the group keys), `craft_available(book, owned, env)` (`update_recipe_list`, no filter), `craft_chests(...)` (`recipe_chests`).
+- **`trs_ui::slot`:** contexts 41, 42 and 43 are accepted by `draw_inventory_slot`. Background 18 with the cyan theme (`shift_blue_to_cyan(Color(16,36,56,180) * 0.9)`, the `Utils.ShiftBlueToCyanTheme` port with `Main.rgbToHsl` and the existing `trs_present::npc_draw::hsl_to_rgb`), multiplied by the light colour (ItemSlot.cs 2324-2326). The stack text of context 43 moves by `(-5, 7)` and scales by 1.2 (2694-2698). The icon's environment colour is now the light colour (`color`), which is White for every existing caller (none passes a light colour; `TRANSPARENT` maps to White).
+
+### Which UI is the default (the brief's question)
+- **`CraftingUI` (the pip list, `DrawRecipesList` 161-266, `DrawRecipesGrid` 446-603) is the default** inventory view: `Main.DrawInventory` (Main.cs 42584-42610) draws it when `NewCraftingUI.Visible` is false and the pip is the crafting one (`InPipCrafting`), with the toggles 11001 (`DrawGridToggle`) and 11003 (`DrawCraftFromNearbyChestsToggle`, 8d6b).
+- **`NewCraftingUI` is a toggle:** `NewCraftingUI.ToggleInInventory()` is called from the crafting pip click (`ItemSlot.cs` 4439, context 22, when the pip is not switched to the grid). Its `Draw` is the window of this part. So 8d6a ports `NewCraftingUI` as the plan names it; the pip list (`CraftingUI.DrawRecipesList`) is NOT ported here and stays managed until 8d6b (it is the other half of the same table row).
+
+### Finding (decision 77 below): the grid order is first-seen, not book order
+- `NewCraftingUI.UpdateContents` (lines 672-700) adds an entry to `_recipes` and `_filteredRecipes` the first time its recipe is in `Main.availableRecipe`, and never removes it until `ResetRecipes` (search, filter, guide item). `Available` is `availableIndex >= 0` (now). So the grid shows every recipe seen since the last reset, in the order first seen, with the unavailable ones greyed. The implementation keeps this (`note_available`).
+- This makes the list depend on the session's history: a client-kept value (`seen`). Not in the snapshot, no bump.
+
+### Gaps (not done; each named in the code)
+- The window's element tree: panel and search bar geometry, filters (`FitsFilter`, `_filter`, the tile filter), the scroll bar and the wheel (`scroll_row` is clamped, nothing scrolls it), the grid's cell layout (`UIDynamicItemCollection`): the caller gives `GridLayout` and the panel rectangle. The positions are NOT derived from the element tree; the layout is the caller's until the element layout of this window is ported.
+- The grid highlight of the selected cell (`DrawSelectionHighlightForGridSlot`, ItemSlot.cs 2355, `InventoryBack24`): not drawn (needs a field in the slot draw or a second pass; not invented).
+- `DrawGoldBGForCraftingMaterial` (the gold background): not drawn (false by default in vanilla's flow here; named).
+- The coin path hook of `check_hooks` still applies to contexts 41-43 (`SlotDrawError::Coin` for a coin item in a recipe slot; not lifted: no recipe in the table is a coin, but the rule is kept).
+- The gamepad path (`UsingGamepad`), the missing-requirement tooltip TEXT (`GetReasonForRecipeNotAvailable`: `CraftingPanelOut.missing` gives the `Missing` list; the caller formats it with `Lang`), `Main.focusRecipe`, `ItemSlot.HoverOverrideClick` (assumed false).
+- The guide menu (`InGuideCraftMenu`, 8d6d), the toggles (8d6b), the glow (8d6b), the craft click and `CraftItem` (8d6c), `CraftViaRequest` (F9: stays managed).
+- **The item records:** `trs_ui` takes a `record(type, stack) -> ItemRecord` closure; the builder (`item::defaults::apply_defaults`, which needs `RecipeEnv` from `item/recipe.rs`, private) is NOT in `craft_inputs` yet. A record without the defaults would hit the glow-mask hook for glowing items: the caller must build them with the defaults, not with `ItemRecord::default()`.
+- **The nearby chest ROWS** are an input (the snapshot has no nearby list; see the decision below). The bank (`NearbyChests.GetBanksInRangeOf`: projectiles and tiles) is not in `craft_inputs`: banks need their own source (the container rows of the banks are the v52 rows only for the open one).
+- **Pending requests** (`CraftingRequests.pending`, `subtract_owned`): not built (managed, F9).
+
+### Checks (commands and results; compile and unit tests only, decision 63)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 2.69s` (the first build of the tree, after the edits, showed warnings only in `terraria_rs`; no errors).
+- `timeout 100 cargo test --release --lib -p trs_ui crafting`: `test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 98 filtered out; finished in 0.02s` (layout positions, scroll clamp, first-seen order, the reset, the selection drop, a fixture recipe list in book order, the hidden window).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 106 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s` (the existing slot tests still pass with the 41-43 and icon-colour changes).
+- `timeout 100 cargo test --release --lib -p trs_client craft`: `test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 75 filtered out; finished in 0.02s`.
+- `timeout 100 cargo test --release --lib -p trs_client`: `test result: ok. 80 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s`.
+- Not run: any probe, the battery, the draw-record comparison against vanilla (`--mode ui-record`), the recipe-list gate for 5 fixtures (end of 8d, decision 63). The "5 fixture inventories" gate is open: the tests use 2 fixtures.
+- Not touched: `server/`, `host/`, `CLAUDE.md`, `VALIDATION_RULES.md`, the snapshot version (still v54), the input bits, the CALL ops, the ABI.
+
+### Decisions needed (not decided here; numbers continue from 76)
+- **77 (grid order, 8d6a):** the grid is first-seen per session, client-kept (`seen`), as vanilla does. Confirm that this is the intended behaviour, or ask for the book order (the vanilla difference would then be a decision of the user's).
+- **78 (nearby chest rows, F5 open source):** the window needs the rows of the nearby chests (the list is the chest store's, within 600 px, and not locked or in use). They are not in the snapshot. Options: (a) a snapshot section with the nearby chests' rows (a bump: ask first); (b) the sim's chest store sends them through the existing container path. The brief said do not invent: the input is a slice from the caller, and the source is open.
+- **79 (selection click, client-kept):** the click that selects a recipe is UI state in `CraftingUiState` (no command). Confirm that it is not a command (the craft click is 8d6c).
+- **80 (item records):** `item::defaults` needs `RecipeEnv` (private in `item/recipe.rs`): make it `pub`, or give the client its own defaults environment. Either is no bump; the user chooses.
+- **F13 (the window's geometry):** the panel, search bar and grid cell positions come from the caller until the window's element tree is ported: confirm that the element layout is the next part (8d6a2) or that a fixed layout is accepted.
+
+### Handoff
+- 8d6b (toggles 11001/11003 and the glow) and 8d6c (the craft command: a LOCAL COMMAND KIND, F2) follow; both need decisions 77-80 and F2 first. 8d6d needs F7 and F8.
+- The full gate for 8d (decision 63) runs at the end of 8d on the user's go; the recipe-list gate (5 fixtures) is open until then.
