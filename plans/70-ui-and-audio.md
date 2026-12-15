@@ -6299,3 +6299,52 @@ The startup check prints `[SIM] layout ok: ... containers=40/40 containerRow=268
 - Decision 67 (the native purchase: coin removal and change, bulk loop, carried write, sounds 18 and 7, and the new CALL op for the sellback helper and the buy-once stock) is NOT in this part: no CALL op was added (the brief's rule).
 - Decision 69 (the chest glow on the client-effect section as a new glow kind) is NOT in this part.
 - Caller wiring of the savings text (`savings_panel` with `bank_coins(...)`) and the shop price tooltip are in the layer driver, not here.
+
+## 8d5e status (glow effect kind 25?, decision 69): effect kind 25 DONE, client glow state DONE (compile and unit tests only)
+
+Code commit `f6e5712`. Start HEAD `76c5cce` (8d5d status). Compile-only (decision 55): no sweep, no battery, no play test. No snapshot bump (v53 unchanged), no input bit, no CALL op, no other client value, no vanilla difference.
+
+### Effect layout (decision 69, the glow row of the v51 client-effect section)
+
+- **Kind:** `PLAYER_FX_SET_GLOW` = **25** (`rust/crates/terraria_rs/src/player.rs`, beside `PLAYER_FX_COIN_STATE` = 24). Kind 25 is past every command kind of every module (the highest `_CMD_` constant is 23, `NPC_CMD_WALK_FALLBACK`). Not 20.
+- **Row:** the existing `Effect` (107 bytes). `source` = `FX_PLAYER` (0); `entity` = the owner's player slot (`state.record.who_am_i`); `tick` as usual.
+- **ints:** `ints[0]` = slot (`g.slot`); `ints[1]` = chest flag (0 inventory, 1 chest); `ints[2..7]` = 0.
+- **floats:** `floats[0]` = the glow value (vanilla `num4`, the hue), f32 bit for bit; `floats[1..15]` = 0.
+- **Emitted:** by `queue_set_glow_fx` (`rust/crates/terraria_rs/src/player/u56_slot.rs`), once beside each host CALL `PLAYER_CALL_SLOT_FX` op `SLOT_FX_SET_GLOW` (10) at the two sites: `native_sort_step` (chest sort, `P_CHEST_GLOW`) and `inv_sort_step` (inventory sort, `P_INV_GLOW`). These are the only two sites that emit op 10 (grep `SLOT_FX_SET_GLOW`). The CALL stays; the host runs `SetGlow` from it.
+- **Routing:** `sim::defer_client_row` (new, with floats; `sim::defer_client_fx` is now its zero-floats wrapper). The section always gets the row; the host queue gets it only with SIM_EFFECTS=1 (decision 57).
+- **Host:** `PlayerBridge.PlayEffect` (`csharp/common/PortDiag/SimEffectsBridges.cs`) returns true at once for kind 25 (not applied twice). `SimEffects.Play` records kinds 24 and 25 into `TickClientFx`, so `SimSnapshotSweep.CheckClientFx` now compares the glow rows too (written, NOT run).
+- **Table:** `CLIENT_EFFECT_KINDS` = `[PLAYER_FX_COIN_STATE, PLAYER_FX_SET_GLOW]` (`rust/crates/terraria_rs/src/sim/effect.rs`). The sim copies by kind number only (as before), so no other source may emit kind 25: none does today.
+
+### Client (trs_ui)
+
+- **`rust/crates/trs_ui/src/glow.rs` (new):** `GlowState` (client-kept, decision 69): inventory arrays of 58 (`inventoryGlowTime`/`Hue`), chest arrays sized by `prepare_chest` (`PrepareForChest`, empty until then, never shrunk).
+  - `decode_set_glow_effect(&Effect) -> Option<SetGlow { slot, chest, hue }>`: source FX_PLAYER, kind 25, chest flag 0 or 1 only.
+  - `set_glow(slot, hue, chest) -> bool`: vanilla `SetGlow`. Chest with hue < 0 clears (time 0, hue 0); chest otherwise sets 300 and the hue; inventory always sets 300 and the hue. Out-of-range slot: false, no change.
+  - `update()`: vanilla `UpdateInterface` glow loops (count down, hue cleared at 0; chest hue also cleared while `force_clear_chest`, reset after the chest loop).
+  - `force_clear_chest_glows()`: the `forceClearGlowsOnChest` setter (Player.cs 29020). No effect carries it yet.
+  - `glow_for(slot, chest) -> (time, hue)`: out of range reads `(0, 0.0)`.
+  - `apply_set_glow_effect(&mut GlowState, &Effect) -> bool`.
+- **`rust/crates/trs_ui/src/coin.rs`:** `apply_client_effects(coin, glow, effects) -> usize` now dispatches both kinds (signature changed; its only caller is the coin test).
+
+### Not wired (left, as the brief asks)
+
+- **The draw does not take the glow.** `slot.rs` `draw_inventory_slot` / `draw_chest_slots` have no glow parameter, and the glow draw itself (`ItemSlot.Draw` 2287-2296, the pickup glow with `invAlpha`) is a named gap (`slot.rs` 403-404). Adding a parameter now would mean porting that draw, which is a visual change beyond this compile-only step. So the accessors exist and nothing reads them yet.
+- **No live driver:** nothing holds a `GlowState` per frame or calls `update()`; `apply_client_effects` has no caller outside tests (same as the coin state, 8d3d).
+- **`force_clear_chest_glows`:** no source (no effect, no snapshot field) carries Player.cs 29020's flag. Decide later whether it gets a row kind (a new kind would need the user's OK).
+- **Crafting glow** (8d1c gap 1) and the blocked-slot pulse are unrelated and unchanged.
+
+### Tests (run, all green)
+
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s)` (no errors).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`.
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`.
+- `cargo test --release -p terraria_rs --lib`: `test result: ok. 1742 passed; 0 failed; 0 ignored`.
+- `cargo test --release -p trs_ui --lib`: `test result: ok. 87 passed; 0 failed; 0 ignored` (the `glow::tests` x7 among them).
+- New tests: `sim::tests::a_glow_row_with_its_float_fills_the_section_with_deferring_off`; `player::u56_slot::chest_sort_glow_tests::glow_calls_carry_...` now also checks the section rows (`assert_glow_rows_match`, under `sim::SIM_TEST_LOCK`); `player::u56_slot::inv_sort_tests::inventory_sort_glows_are_also_client_glow_rows`; `trs_ui::glow::tests` (decode, set_glow rules, chest flag selects the array, bounds, per-frame expiry, forced chest clear, section apply through `apply_client_effects`).
+- `csharp/common` `SimSnapshotSweep` change: written, NOT run.
+
+### What is left
+
+1. The draw takes the glow (needs the port of `ItemSlot.Draw` 2287-2296 and a parameter on the slot draw and `ChestPanelInput`/`draw_chest_slots`; the chest glow of contexts 3-4 included).
+2. The live driver: one `GlowState` (and `CoinSlotState`) in the client, `update()` per frame from the UI loop, the section's rows through `apply_client_effects` each tick.
+3. The sweep run and the full gate set at the end of 8d (decision 63).
