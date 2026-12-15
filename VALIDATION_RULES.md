@@ -58,11 +58,14 @@ recorded.
 
 ## How to validate
 
-1. **Every change: a smoke test.**
-   - `cargo test` passes.
-   - The server and host C# builds have 0 errors.
-   - One short run with the change's flag on finishes without errors, failures or unhandled commands.
-   - Commit locally.
+1. **Every sub-step or part: it compiles** (set by the user on 2026-12-15: "From now on unless it's a mayor change you
+   the agents don't need to run the whole project, just validate the new sub step compiles").
+   - `cargo build` succeeds, and the server and host C# builds have 0 errors. Commit locally.
+   - No sweeps, censuses, batteries, snapshot comparisons or oracle runs for an ordinary sub-step.
+   - **A major change** gets the full gate set (`cargo test`, the sweeps, censuses, batteries and comparisons): shared
+     code that many paths use, a snapshot version bump, or a wire-format or input change. If unsure whether a change is
+     major, ask the user.
+   - Before 2026-12-15 every change also needed `cargo test` and one short oracle run with its flag on.
 2. **Gameplay: automated gameplay tests.** These are scripted input sequences run on vanilla and on the port. They
    compare gameplay outcomes, not bits:
    - positions and velocities within a tolerance;
