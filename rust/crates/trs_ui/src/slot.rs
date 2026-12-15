@@ -174,9 +174,9 @@ pub(crate) fn check_hooks(f: &SlotFrame, d: &SlotDraw) -> Result<(), SlotDrawErr
         return Ok(());
     }
     // The coin path (ItemSlot.cs 2500) runs in every context vanilla draws a slot in: the inventory contexts 0, 1, 2 and 6 (8d3b,
-    // 8d3c), the chest contexts 3 and 4 (8d5a, `ChestEntries`) and the hotbar 13 and 36 (8d3c, with the default coin state).
-    // The rest keep the hook.
-    if is_a_coin(it.type_) && !matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 13 | 36) {
+    // 8d3c), the chest contexts 3 and 4 (8d5a, `ChestEntries`), the void bag 32 (8d5b-2, default coin state: vanilla's
+    // `CoinSlot` has no entry for it) and the hotbar 13 and 36 (8d3c, with the default coin state). The rest keep the hook.
+    if is_a_coin(it.type_) && !matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 13 | 32 | 36) {
         return Err(SlotDrawError::Coin);
     }
     if d.animated {
@@ -410,7 +410,7 @@ pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
 /// a slot with no coin animation. A coin (`IsACoin`, types 71-74) and an air slot still fading (`fade_item > 0`) are drawn by the
 /// coin path (`CoinSlot.DrawItemCoin`, ItemSlot.cs 2500-2506); the coin stack text uses `stackTextScale` and the overload alpha.
 pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput) -> Result<(), SlotDrawError> {
-    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6), "slot draw: context {} is not an inventory context (0, 1, 2, 3, 4 or 6)", d.context);
+    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 32), "slot draw: context {} is not an inventory context (0, 1, 2, 3, 4, 6 or 32)", d.context);
     let color = if d.light == TRANSPARENT { WHITE } else { d.light };
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
@@ -419,8 +419,9 @@ pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFon
     let value = assets.get(value_name);
     let s = d.scale;
     batch.draw(value.id, value.size, None, Dst::Pos(d.position), mul(color2, 1.0), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
-    // 2343-2350: the blocked-slot pulse, drawn over the background for contexts 0 and 2 (`IndicateBlockedSlot`, decision 52).
-    if d.pulse > 0 && (d.context == 0 || d.context == 1 || d.context == 2) {
+    // 2343-2350: the blocked-slot pulse, drawn over the background for contexts 0, 1, 2 and 32 (`IndicateBlockedSlot`, decision 52;
+    // context 32 reads the void-bag pulse bytes, `item_inputs::bag_pulse`, 8d5b-2).
+    if d.pulse > 0 && (d.context == 0 || d.context == 1 || d.context == 2 || d.context == 32) {
         let pulse = assets.get("Images/Inventory_Back21");
         batch.draw(pulse.id, pulse.size, None, Dst::Pos(d.position), pulse_color(d.pulse), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
     }
@@ -476,9 +477,11 @@ fn inventory_background(f: &SlotFrame, d: &SlotDraw) -> Result<(&'static str, [u
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
     let back = f.inventory_back;
-    // 2096: favorited with retainFavoriteOnMoveAt (contexts 0, 1, 2, 5, 32): 0, 1 and 2 draw background 10 (no colour change).
-    if !air && it.favorited != 0 && (d.context == 0 || d.context == 1 || d.context == 2) {
-        return Ok(("Images/Inventory_Back10", back));
+    // 2096: favorited with retainFavoriteOnMoveAt (contexts 0, 1, 2, 5, 32): 0, 1 and 2 draw background 10 (no colour change),
+    // the void bag (32) draws background 19 (ItemSlot.cs 2139-2141).
+    if !air && it.favorited != 0 && (d.context == 0 || d.context == 1 || d.context == 2 || d.context == 32) {
+        let name = if d.context == 32 { "Images/Inventory_Back19" } else { "Images/Inventory_Back10" };
+        return Ok((name, back));
     }
     // 2100: the new-and-shiny highlight: the override picks it; otherwise the client option decides, which is a named gap.
     if !air && it.new_and_shiny != 0 {
@@ -495,11 +498,12 @@ fn inventory_background(f: &SlotFrame, d: &SlotDraw) -> Result<(&'static str, [u
     if d.context == 6 {
         return Ok(("Images/Inventory_Back7", back));
     }
-    // 3 (the world chest, ChestUI.DrawSlots) is background 5, 4 (the bank) is background 2 (ItemSlot.cs 2195-2199, 8d5a).
+    // 3 (the world chest, ChestUI.DrawSlots) is background 5, 4 and 32 (the bank and the void bag) are background 2 (ItemSlot.cs
+    // 2195-2199, 8d5a; 8d5b-2).
     if d.context == 3 {
         return Ok(("Images/Inventory_Back5", back));
     }
-    if d.context == 4 {
+    if d.context == 4 || d.context == 32 {
         return Ok(("Images/Inventory_Back2", back));
     }
     Ok(("Images/Inventory_Back", back))
@@ -771,11 +775,11 @@ mod coin_draw_tests {
     #[test]
     fn coin_hook_is_lifted_for_inventory_contexts_only() {
         let f = slot_frame();
-        for ctx in [0, 1, 2, 3, 4, 6, 13, 36] {
+        for ctx in [0, 1, 2, 3, 4, 6, 13, 32, 36] {
             assert!(check_hooks(&f, &frame_of(71, 1, ctx)).is_ok(), "context {ctx} draws the coin");
         }
         // Other contexts keep the named hook (the shop, 15, is 8d5c).
-        for ctx in [15, 32] {
+        for ctx in [15] {
             assert_eq!(check_hooks(&f, &frame_of(72, 2, ctx)), Err(SlotDrawError::Coin), "context {ctx}");
         }
         // An air slot passes the hooks (the fade-out path), for any context.

@@ -3927,7 +3927,9 @@ mod inventory_sort_tests {
 }
 
 // ---- plan 70, 8d5a: the world chest panel (ChestUI.cs 53-78 UpdateHover, 79-101 Draw, 102-180 DrawName, 182-305 DrawButton(s),
-// 324-356 DrawSlots for contexts 3 and 4 with the world chest; decisions 43, 59, 64). Bank modes (chest < -1) are 8d5b. ----
+// 324-356 DrawSlots for contexts 3 and 4 with the world chest; decisions 43, 59, 64). ---- plan 70, 8d5b-2: the bank modes (chest < -1:
+// piggy, safe, forge, void vault) use the same panel: the name is the bank's, the rename button is hidden, the slots are context 4
+// (piggy, safe, forge) or 32 (void vault, with the bag pulse). The savings text (8d5c) is not here. ----
 
 /// `ChestUI.ButtonID` (ChestUI.cs 9-24).
 pub mod chest_button {
@@ -3966,7 +3968,8 @@ pub struct TileRef {
 
 /// The English legacy strings the chest panel reads, resolved by the caller from the legacy keys of `trs_lang` (decision 4):
 /// `Lang.inter` (the whole array, by vanilla index), `Lang.chestType`, `Lang.chestType2`, `Lang.dresserType`, and the item name
-/// of id 3988 (`Lang.GetItemNameValue(3988)`).
+/// of id 3988 (`Lang.GetItemNameValue(3988)`). `bank_name` is `DrawName`'s bank text by bank index (piggy 0, safe 1, forge 2, void
+/// vault 3): `Lang.inter[32]`, `Lang.inter[33]`, `Lang.GetItemNameValue(3813)`, `Lang.GetItemNameValue(4076)` (ChestUI.cs 143-155).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ChestLang {
     pub inter: Vec<String>,
@@ -3974,6 +3977,28 @@ pub struct ChestLang {
     pub chest_type2: Vec<String>,
     pub dresser_type: Vec<String>,
     pub item_3988: String,
+    pub bank_name: [String; 4],
+}
+
+/// The bank index of a `player.chest` value below -1 (`-2` piggy 0, `-3` safe 1, `-4` defender's forge 2, `-5` void vault 3), or
+/// `None` for a world chest (> -1) or closed (-1). The slot context is `container_slot_context`.
+pub fn bank_index(chest: i32) -> Option<u8> {
+    if (-5..=-2).contains(&chest) {
+        Some((-2 - chest) as u8)
+    } else {
+        None
+    }
+}
+
+/// The slot context of the open container's grid (`ChestUI.DrawSlots`, 324-356): 3 for a world chest, 4 for the piggy, safe and
+/// forge, 32 for the void vault. Closed (-1) has no grid: `None`.
+pub fn container_slot_context(chest: i32) -> Option<i32> {
+    match chest {
+        c if c > -1 => Some(3),
+        -4..=-2 => Some(4),
+        -5 => Some(32),
+        _ => None,
+    }
 }
 
 /// `DrawName`'s default name of a world chest with an empty name (ChestUI.cs 135-158): tile 21 is `chestType[frameX / 36]`,
@@ -4031,7 +4056,8 @@ pub struct ChestUiState {
 }
 
 /// The chest panel's inputs that are not the client's draw state. `name` is the open chest's name (the snapshot's name units,
-/// `name_len` of them; empty when it has none).
+/// `name_len` of them; empty when it has none). `pulse` is the void vault's blocked-slot pulse bytes (`item_inputs::bag_pulse`,
+/// 40 entries), read for context 32 only; empty for the other containers.
 #[derive(Clone)]
 pub struct ChestPanelInput<'a> {
     /// `Main.mouseX`, `Main.mouseY` (screen pixels).
@@ -4041,7 +4067,7 @@ pub struct ChestPanelInput<'a> {
     /// `Main.mouseLeft`, `Main.mouseLeftRelease`.
     pub mouse_left: bool,
     pub mouse_left_release: bool,
-    /// `player[myPlayer].chest`: -1 when closed; the world chest is > -1 (the bank ids are 8d5b).
+    /// `player[myPlayer].chest`: -1 when closed; a world chest is > -1; a bank is -2 to -5 (`bank_index`, `container_slot_context`).
     pub chest: i32,
     /// `PipsUseGrid` or `NewCraftingUI.Visible`: vanilla's `Draw` gate also hides the panel (and resets the buttons).
     pub hidden_by_ui: bool,
@@ -4051,12 +4077,14 @@ pub struct ChestPanelInput<'a> {
     pub mouse_text_color: u8,
     /// `Main.OurFavoriteColor` (the colour of a hovered button).
     pub our_favorite_color: [u8; 4],
-    /// The open chest's name (UTF-16 units), empty for an unnamed chest.
+    /// The open chest's name (UTF-16 units), empty for an unnamed chest (and for a bank: its name is `lang.bank_name`).
     pub name: &'a [u16],
     /// The chest's tile, for the default name.
     pub tile: TileRef,
     /// The English legacy strings.
     pub lang: &'a ChestLang,
+    /// The void vault's pulse bytes (see the struct's doc).
+    pub pulse: &'a [u8],
 }
 
 /// What the chest panel writes outside the draw (the hooks of vanilla's branches).
@@ -4134,17 +4162,24 @@ fn chest_button_label(lang: &ChestLang, id: usize, editing: bool) -> String {
     lang.inter.get(idx).cloned().unwrap_or_default()
 }
 
-/// The name line (`DrawName`, ChestUI.cs 102-180): the rename text while editing, else the chest's name, else the tile's default
-/// name. Its colour is `Color.White * (1 - (255 - mouseTextColor) / 255 * 0.5)` with alpha 255. While editing, the caret is drawn
-/// after the text (the IME composition is a named gap).
-fn draw_chest_name(batch: &mut UiBatch, fonts: &TextFonts, input_text: &TextInput, state: &mut ChestUiState, input: &ChestPanelInput) -> Result<(), UiError> {
-    let text: Vec<u16> = if state.rename.active {
+/// The text of the name line (`DrawName` 102-180 for the text): the rename text while editing, else a bank's name, else the chest's
+/// name, else the tile's default name.
+fn chest_name_text(state: &ChestUiState, input: &ChestPanelInput) -> Vec<u16> {
+    if state.rename.active {
         state.rename.text.clone()
+    } else if let Some(k) = bank_index(input.chest) {
+        input.lang.bank_name[k as usize].encode_utf16().collect()
     } else if !input.name.is_empty() {
         input.name.to_vec()
     } else {
         default_chest_name(input.tile, input.lang).encode_utf16().collect()
-    };
+    }
+}
+
+/// The name line (`DrawName`, ChestUI.cs 102-180): `chest_name_text`. Its colour is `Color.White * (1 - (255 - mouseTextColor) / 255
+/// * 0.5)` with alpha 255. While editing, the caret is drawn after the text (the IME composition is a named gap).
+fn draw_chest_name(batch: &mut UiBatch, fonts: &TextFonts, input_text: &TextInput, state: &mut ChestUiState, input: &ChestPanelInput) -> Result<(), UiError> {
+    let text: Vec<u16> = chest_name_text(state, input);
     let factor = 1.0 - (255.0 - input.mouse_text_color as f32) / 255.0 * 0.5;
     let mut color = color_mul([255, 255, 255, 255], factor);
     color[3] = 255;
@@ -4166,7 +4201,9 @@ fn draw_chest_name(batch: &mut UiBatch, fonts: &TextFonts, input_text: &TextInpu
 /// 16 wide when the button is already hovered). The click (`mouseLeft && mouseLeftRelease`) is reported, not run.
 fn draw_chest_button(batch: &mut UiBatch, fonts: &TextFonts, input_text: &TextInput, state: &mut ChestUiState, input: &ChestPanelInput, out: &mut ChestPanelOut, id: usize) -> Result<(), UiError> {
     let editing = state.rename.active;
-    if id == chest_button::RENAME_CANCEL && !editing {
+    // ChestUI.cs 182-185: the rename button (5) is hidden for a bank (`chest < -1`), the cancel (6) unless editing.
+    let rename_hidden = id == chest_button::RENAME && bank_index(input.chest).is_some();
+    if rename_hidden || (id == chest_button::RENAME_CANCEL && !editing) {
         chest_update_hover(state, out, id, false);
         return Ok(());
     }
@@ -4201,11 +4238,12 @@ fn draw_chest_button(batch: &mut UiBatch, fonts: &TextFonts, input_text: &TextIn
     Ok(())
 }
 
-/// The slot grid of a world chest (`DrawSlots`, ChestUI.cs 324-356, contexts 3): `items` are the chest's 40 rows (the caller builds
-/// them from the snapshot's container section). The scroll row is clamped as vanilla does (`num3`, always 0 for 40 items), and
+/// The slot grid of the open container (`DrawSlots`, ChestUI.cs 324-356: context 3 for a world chest, 4 or 32 for a bank): `items` are
+/// the container's 40 rows (the caller builds them from the snapshot's container section, `item_inputs::bank_rows`). The scroll row is clamped as vanilla does (`num3`, always 0 for 40 items), and
 /// the slots are drawn through `draw_inventory_slot` with the coin state of contexts 3-4 (`ChestEntries`). Each slot under the
 /// mouse (not ignored) is reported as `hovered_slot`. The grid's own box takes the mouse too.
 fn draw_chest_slots(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input_text: &TextInput, f: &crate::slot::SlotFrame, state: &mut ChestUiState, input: &ChestPanelInput, items: &[crate::slot::InvItem], coin: &mut crate::coin::CoinSlotState, out: &mut ChestPanelOut) -> Result<(), crate::slot::SlotDrawError> {
+    let ctx = container_slot_context(input.chest).unwrap_or(3);
     let max_items = items.len() as i32;
     let num3 = ((max_items as f64 / CHEST_COLS as f64).ceil() - CHEST_ROWS as f64).max(0.0) as i32;
     state.starting_row = state.starting_row.clamp(0, num3);
@@ -4231,26 +4269,25 @@ fn draw_chest_slots(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, inp
                 out.hovered_slot = Some(idx as usize);
             }
             let it = &items[idx as usize];
-            let cd = coin.update_draw_state(idx as usize, 3, coin_item(it));
-            let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 3, slot: idx, position: [x as f32, y as f32], light: [0, 0, 0, 0], scale: s, count: -1, animated: it.animated, pulse: 0 };
+            let cd = coin.update_draw_state(idx as usize, ctx, coin_item(it));
+            // The void vault's pulse (context 32 only, ItemSlot.cs 2346-2350).
+            let pulse = if ctx == 32 { input.pulse.get(idx as usize).copied().unwrap_or(0) } else { 0 };
+            let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: ctx, slot: idx, position: [x as f32, y as f32], light: [0, 0, 0, 0], scale: s, count: -1, animated: it.animated, pulse };
             crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &cd, input_text)?;
         }
     }
     Ok(())
 }
 
-/// `ChestUI.Draw` (ChestUI.cs 79-101) for a world chest: the panel's gate is `chest != -1 && !hidden_by_ui`. Open, it takes the
-/// mouse on its box (73, invBottom, 560 x 224 at the chest scale), draws the name, the buttons and the 10 x 4 slots. Closed or
-/// hidden, the buttons reset to scale 0.75 and not hovered (vanilla's else branch) and nothing is drawn. A bank (`chest < -1`) is
-/// not drawn here (8d5b), and the state is not touched.
+/// `ChestUI.Draw` (ChestUI.cs 79-101) for a world chest or a bank: the panel's gate is `chest != -1 && !hidden_by_ui`. Open, it takes
+/// the mouse on its box (73, invBottom, 560 x 224 at the chest scale), draws the name, the buttons and the 10 x 4 slots. Closed or
+/// hidden, the buttons reset to scale 0.75 and not hovered (vanilla's else branch) and nothing is drawn. The shop (`npcShop`, 8d5c) is
+/// not a chest: with `chest == -1` the panel is not drawn here.
 pub fn chest_panel(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input_text: &TextInput, f: &crate::slot::SlotFrame, state: &mut ChestUiState, input: &ChestPanelInput, items: &[crate::slot::InvItem], coin: &mut crate::coin::CoinSlotState) -> Result<ChestPanelOut, crate::slot::SlotDrawError> {
     let mut out = ChestPanelOut::default();
     if input.chest == -1 || input.hidden_by_ui {
         state.button_scale = [CHEST_SCALE_MIN; chest_button::COUNT];
         state.button_hovered = [false; chest_button::COUNT];
-        return Ok(out);
-    }
-    if input.chest < -1 {
         return Ok(out);
     }
     out.drawn = true;
@@ -4279,6 +4316,8 @@ mod chest_panel_tests {
         a.add("Images/Inventory_Back", 52, 52);
         a.add("Images/Inventory_Back5", 52, 52);
         a.add("Images/Inventory_Back2", 52, 52);
+        a.add("Images/Inventory_Back19", 52, 52);
+        a.add("Images/Inventory_Back21", 52, 52);
         a.add("Images/Coin_0", 64, 512);
         a
     }
@@ -4286,10 +4325,15 @@ mod chest_panel_tests {
     /// Five empty fonts (no glyphs, no pages): the paths tested here draw no text (air slots, closed and bank gates).
     fn empty_fonts(a: &mut Assets) -> Rc<TextFonts> {
         let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+        // One zero-size default glyph (' '), so a label measures and draws as an empty string (`glyph` falls back to it).
         let entries = (0..5)
-            .map(|_| crate::textdraw::FontEntry {
-                font: trs_assets::font::Font { pages: Vec::new(), glyphs: std::collections::HashMap::new(), spacing: 0.0, line_spacing: 0, default_char: ' ' },
-                pages: Vec::new(),
+            .map(|_| {
+                let mut glyphs = std::collections::HashMap::new();
+                glyphs.insert(' ', trs_assets::font::Glyph { page: 0, src: [0; 4], padding: [0; 4], kerning: [0.0; 3] });
+                crate::textdraw::FontEntry {
+                    font: trs_assets::font::Font { pages: Vec::new(), glyphs, spacing: 0.0, line_spacing: 0, default_char: ' ' },
+                    pages: Vec::new(),
+                }
             })
             .collect();
         TextFonts::new(entries, glyph, false)
@@ -4332,6 +4376,7 @@ mod chest_panel_tests {
             chest_type2: vec!["Locked".into(), "Ice".into()],
             dresser_type: vec!["Dresser A".into(), "Dresser B".into()],
             item_3988: "Ice Chest".into(),
+            bank_name: ["Piggy Bank".into(), "Safe".into(), "Defender's Forge".into(), "Void Vault".into()],
         }
     }
 
@@ -4349,6 +4394,7 @@ mod chest_panel_tests {
             name: &[],
             tile: TileRef { tile_type: 21, frame_x: 0 },
             lang,
+            pulse: &[],
         }
     }
 
@@ -4492,16 +4538,138 @@ mod chest_panel_tests {
         }
     }
 
+    fn bank_name_text(lang: &ChestLang, chest: i32) -> String {
+        let st = ChestUiState::default();
+        let inp = input(lang, chest);
+        String::from_utf16(&chest_name_text(&st, &inp)).unwrap()
+    }
+
     #[test]
-    fn a_bank_is_not_drawn_here_and_keeps_the_state() {
+    fn bank_names_follow_the_bank_index_and_the_world_chest_keeps_its_own() {
+        let l = lang();
+        assert_eq!(bank_index(-2), Some(0));
+        assert_eq!(bank_index(-5), Some(3));
+        assert_eq!((bank_index(-1), bank_index(0), bank_index(-6)), (None, None, None));
+        assert_eq!(bank_name_text(&l, -2), "Piggy Bank");
+        assert_eq!(bank_name_text(&l, -3), "Safe");
+        assert_eq!(bank_name_text(&l, -4), "Defender's Forge");
+        assert_eq!(bank_name_text(&l, -5), "Void Vault");
+        // A world chest with no name shows the tile's default name (tile 21, frame 36: "Gold").
+        let mut world = input(&l, 3);
+        world.tile = TileRef { tile_type: 21, frame_x: 36 };
+        assert_eq!(String::from_utf16(&chest_name_text(&ChestUiState::default(), &world)).unwrap(), "Gold");
+    }
+
+    #[test]
+    fn bank_slot_contexts_are_4_for_piggy_safe_forge_and_32_for_the_void_vault() {
+        assert_eq!(container_slot_context(3), Some(3));
+        assert_eq!([-2, -3, -4].map(container_slot_context), [Some(4), Some(4), Some(4)]);
+        assert_eq!(container_slot_context(-5), Some(32));
+        assert_eq!(container_slot_context(-1), None);
+    }
+
+    #[test]
+    fn a_bank_draws_its_forty_slots_with_the_context_background() {
+        let mut a = assets();
+        let fonts = empty_fonts(&mut a);
+        let lang = lang();
+        let mut b = batch();
+        let mut st = ChestUiState::default();
+        let mut coin = crate::coin::CoinSlotState::default();
+        let out = chest_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &input(&lang, -2), &air_items(), &mut coin).unwrap();
+        assert!(out.drawn, "a bank panel is drawn (vanilla's Draw gate is chest != -1)");
+        let back2 = a.get("Images/Inventory_Back2").id;
+        let dsts = texture_dsts(&b, back2);
+        assert_eq!(dsts.len(), 40);
+        assert_eq!(dsts[0], Dst::Pos([73.0, 100.0]));
+        assert_eq!(dsts[39], Dst::Pos([453.0, 226.0]));
+    }
+
+    #[test]
+    fn a_bank_hides_the_rename_button_and_a_world_chest_shows_it() {
+        // The rename button's box is at (506, invBottom + 40 + 26 * 5) = (506, 270); the mouse there clicks it for a world chest.
+        let mut a = assets();
+        let fonts = empty_fonts(&mut a);
+        let lang = lang();
+        let click_rename = |chest: i32| {
+            let mut b = batch();
+            let mut st = ChestUiState::default();
+            let mut coin = crate::coin::CoinSlotState::default();
+            let inp = ChestPanelInput { mouse: [506, 270], mouse_left: true, mouse_left_release: true, ..input(&lang, chest) };
+            chest_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &inp, &air_items(), &mut coin).unwrap()
+        };
+        assert_eq!(click_rename(3).clicked_button, Some(chest_button::RENAME));
+        let bank = click_rename(-2);
+        assert_eq!((bank.clicked_button, bank.mouse_interface), (None, false), "no rename button for a bank");
+        // The buttons 0-4 are shown for a bank: Loot All at y = invBottom + 40 = 140.
+        let loot = ChestPanelInput { mouse: [506, 140], mouse_left: true, mouse_left_release: true, ..input(&lang, -3) };
+        let mut b = batch();
+        let mut st = ChestUiState::default();
+        let mut coin = crate::coin::CoinSlotState::default();
+        let out = chest_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &loot, &air_items(), &mut coin).unwrap();
+        assert_eq!(out.clicked_button, Some(chest_button::LOOT_ALL));
+    }
+
+    #[test]
+    fn a_coin_in_a_bank_slot_uses_the_chest_entries_and_a_void_coin_the_default_state() {
+        let mut a = assets();
+        let fonts = empty_fonts(&mut a);
+        let lang = lang();
+        let mut items = air_items();
+        items[2].item = ItemRecord { type_: 71, stack: 1, glow_mask: -1, ..ItemRecord::default() };
+        for chest in [-2, -5] {
+            let mut b = batch();
+            let mut st = ChestUiState::default();
+            let mut coin = crate::coin::CoinSlotState::default();
+            let mut out = ChestPanelOut::default();
+            let inp = input(&lang, chest);
+            draw_chest_slots(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &inp, &items, &mut coin, &mut out).unwrap();
+            let coin_tex = a.get("Images/Coin_0").id;
+            assert_eq!(texture_dsts(&b, coin_tex).len(), 1, "one coin drawn in a bank slot (chest {chest})");
+            assert_eq!(coin.inventory, crate::coin::CoinSlotState::default().inventory, "the inventory entries are untouched");
+        }
+        // The void vault's coin goes through the default state: vanilla has no CoinSlot entry for context 32.
+        let mut coin = crate::coin::CoinSlotState::default();
+        let before = coin.chest.clone();
+        let mut b = batch();
+        let mut st = ChestUiState::default();
+        let mut out = ChestPanelOut::default();
+        draw_chest_slots(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &input(&lang, -5), &items, &mut coin, &mut out).unwrap();
+        assert_eq!(coin.chest, before, "the void vault does not touch the chest entries");
+    }
+
+    #[test]
+    fn the_void_vault_pulses_its_slots_and_the_piggy_bank_does_not() {
+        let mut a = assets();
+        let fonts = empty_fonts(&mut a);
+        let lang = lang();
+        let mut pulse = vec![0u8; CHEST_SLOTS];
+        pulse[5] = 7;
+        let pulse_tex = a.get("Images/Inventory_Back21").id;
+        let mut counts = Vec::new();
+        for chest in [-5, -2] {
+            let mut b = batch();
+            let mut st = ChestUiState::default();
+            let mut coin = crate::coin::CoinSlotState::default();
+            let mut out = ChestPanelOut::default();
+            let inp = ChestPanelInput { pulse: &pulse, ..input(&lang, chest) };
+            draw_chest_slots(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &inp, &air_items(), &mut coin, &mut out).unwrap();
+            counts.push(texture_dsts(&b, pulse_tex).len());
+        }
+        assert_eq!(counts, vec![1, 0], "one pulse for the void vault, none for the piggy bank");
+    }
+
+    #[test]
+    fn a_closed_panel_is_not_drawn_and_resets_the_buttons() {
+        // The shop (`npcShop`, 8d5c) is not a chest: with `chest == -1` nothing is drawn here.
         let mut a = assets();
         let fonts = empty_fonts(&mut a);
         let lang = lang();
         let mut b = batch();
         let mut st = ChestUiState { button_scale: [0.9; chest_button::COUNT], ..Default::default() };
         let mut coin = crate::coin::CoinSlotState::default();
-        let out = chest_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &input(&lang, -2), &air_items(), &mut coin).unwrap();
+        let out = chest_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &input(&lang, -1), &air_items(), &mut coin).unwrap();
         assert!(!out.drawn && b.calls().is_empty());
-        assert_eq!(st.button_scale, [0.9; chest_button::COUNT]);
+        assert_eq!(st.button_scale, [0.75; chest_button::COUNT]);
     }
 }
