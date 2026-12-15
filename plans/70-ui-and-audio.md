@@ -6567,3 +6567,84 @@ Order: 8d6a, then 8d6b and 8d6c (both need 8d6a's inputs; 8d6c needs F2 first), 
 ### Handoff
 - The next go: decisions F1-F5 and F7 (the parts 8d6a and 8d6b need F1, F3, F5; 8d6c needs F2 and F5; 8d6d needs F7 and F8). No code, no bump, no input bit, no CALL op until then.
 - The full gate set for 8d (decision 63) runs at the end of 8d, after 8d6a-8d6d, on the user's go.
+
+## 8d6e status (v54, 2026-12-15): snapshot v54 written (compile and unit tests only); the sweep NOT RUN; no CALL op, no input bit, no client value
+
+Code: commit `6ff4597`. Decision 74 (ONE bump, v53 -> v54). This section is the docs commit after it.
+
+### The STOP check (first, as the brief asked): the bump is needed
+- The snapshot (`sim/snapshot.rs`, `PlayerSnap` and every section) carries no adjacency field: there is no `adj` in the file before this change.
+- The sim's player record (`player/record.rs`, from `PlayerRecord.g.cs`) carries `adjWaterSource`, `adjHoney`, `adjLava` and `alchemyTable`, but NOT `adjTile`, and nothing in Rust writes those fields (the record is filled from the managed Player; the Rust side only reads it).
+- The managed writer is `Player.AdjTiles()` (`host/Terraria/Player.cs` 37052), called from `UpdateNearbyCraftingTiles` (29654, only while the inventory is open) and from the crafting station click (34648). It sets `adjTile[]` (through `SetAdjTile`, which also follows `Recipe.TileCountsAs`), `adjWaterSource`, `adjHoney`, `adjLava`, and clears them first.
+- The client had none of them (`trs_client` has no adjacency reference before this change).
+- So `adjTile` reached neither the snapshot nor the client: the bump was needed.
+
+### Inputs that `Recipe.PlayerMeetsEnvironmentConditions` reads (`host/Terraria/Recipe.cs` 324-355; `item/recipe_avail.rs` `Environment` is the Rust mirror)
+| input | source | where it is already | in v54 |
+|---|---|---|---|
+| `adjTile[requiredTile]` | managed `Player.adjTile` | not in the snapshot | yes: 35 bits (`STATION_TILES`) |
+| `adjWaterSource` | managed | not in the snapshot | yes: flag bit 0 |
+| `adjHoney` | managed | not in the snapshot | yes: flag bit 1 |
+| `adjLava` | managed | not in the snapshot | yes: flag bit 2 |
+| `ZoneSnow` | managed | snapshot: `SNAP_STATUS_ZONE_SNOW` (the player row's status bits) | no (already carried) |
+| `ZoneGraveyard` | managed | snapshot: `PlayerSnap::zone_graveyard` | no (already carried) |
+| `SpecialSeedFeatures.Mechdusa` | world seed | not in the snapshot | yes: flag bit 3 |
+| `unlockedBiomeTorches` | managed | snapshot: `PlayerSnap::unlocked_biome_torches` (v43) | no (already carried) |
+- **Shimmer is NOT read** by `RequirementsMet` (no `adjShimmer` in the method), so it is not included.
+- **Deviation from the brief's "include each":** the three environment inputs the player row already carries (snow, graveyard, torch gods) are NOT duplicated into the new section: a second copy would be a second source of truth. Only the Mechdusa seed flag was missing. The user may want the three duplicated for the recipe list's sake; that is a choice to make (not built).
+
+### The layout record (exact, `sim/snapshot.rs`, little-endian; always present, after the container section, before the pulse section)
+| offset | size | field | value |
+|---|---|---|---|
+| 0 | u8 | owner | the item owner's slot; `ITEM_OWNER_NONE` (255) when no player is active (then everything is 0) |
+| 1 | u8 | flags | bit 0 `STATION_FLAG_WATER` (adjWaterSource), bit 1 `STATION_FLAG_HONEY`, bit 2 `STATION_FLAG_LAVA`, bit 3 `STATION_FLAG_MECHDUSA`; bits 4-7 must be 0 |
+| 2 | u64 | tiles | bit k = `Player.adjTile[STATION_TILES[k]]`; bits 35-63 must be 0 |
+
+Total `STATIONS_SIZE` = 10 bytes. A dump that ends before the section reads as none (`StationsSection::none()`: owner 255, zeros). Decoder rejects: flags past bit 3, tile bits past 34, and any bit set with owner 255.
+
+`STATION_TILES` (35, sorted; the distinct non-negative `station` values of `item::recipe_table::RECIPE_ROWS`, a unit test keeps them equal): 13, 16, 17, 18, 26, 77, 86, 94, 96, 101, 106, 114, 125, 133, 134, 215, 217, 218, 220, 228, 243, 247, 283, 300, 301, 302, 303, 304, 305, 306, 307, 308, 412, 499, 622.
+
+### Nearby chests: NOT included (decision 74: included only if needed and cheap)
+- Not needed in v54: the nearby chest list is not a snapshot input. `ChestRec` (`chest_store.rs` 72-75) carries `x` and `y`, and the player's position is in the player row, so the sim can derive the nearby list natively from the store (no field). The list size varies with the world (no fixed bit field), so a field would not be cheap. The choice of "derive in the sim" versus "a snapshot field" is for 8d6a/8d6c (F5); this bump does not decide it.
+
+### SNAP_VERSION 54 everywhere (done)
+- Rust: `SNAP_VERSION = 54` (`sim/snapshot.rs`); the dump decoder reads 54 and 4 only; the test layouts that assert the version now assert 54; the dump helpers (`v49_tests::dump_with_tail`, `v51_tests::dump_with`) write the none section before the tail.
+- C#: `SimHost.SnapVersion = 54`; the layout check requires the stations size 10 and the 35 tiles; the dump writer (`WriteDump`) writes the 10 bytes between the container and the pulse flag, read back from the sim.
+
+### FFI (`sim/mod.rs`)
+- `trs_sim_snapshot_push_stations(owner: u8, flags: u8, adj: *const u8, nadj: i32) -> i32`: replaces the section every tick (nonzero byte = `adjTile` set; tiles past `nadj` unset).
+- `trs_sim_snapshot_read_stations(out_owner: *mut u8, out_flags: *mut u8, out_tiles: *mut u64) -> i32`: the latest published snapshot.
+- `trs_sim_stations_layout(size: *mut i32, tiles: *mut i32) -> i32`: 10 and 35.
+- `trs_sim_station_tiles(out: *mut i32, cap: i32) -> i32`: the table in bit order (35; `SIM_WRONG_SIZE` when `cap` is short).
+
+### Host fill (`csharp/common/PortDiag/SimHost.cs`, `PushStations`)
+- Called each tick after `PushContainer()`. Owner `_itemOwner` (the item owner, as the container and item table). `Main.player[slot]` gives `adjTile` (the managed array, as last computed by `AdjTiles()`; the host does not recompute it), `adjWaterSource`, `adjHoney`, `adjLava`, and `SpecialSeedFeatures.Mechdusa`. No player: owner 255, zeros.
+
+### Client (`trs_client/src/item_inputs.rs`)
+- `station_adj_tile(&StationsSection, tile) -> bool` and `station_flag(&StationsSection, flag) -> bool`. Test `the_crafting_stations_read_the_v54_fields`.
+
+### Sweep (`csharp/common/PortDiag/SimSnapshotSweep.cs`, `CheckStations`): written, NOT RUN
+- Each tick: the owner, the four flags and the 35 tile bits, read back and compared with the managed owner (`ItemOwnerSlot`, the same `adjTile` and flags as the host packs). Table from `trs_sim_station_tiles`.
+- Summary line (`Report`): `[SIM] snapshot sweep stations (v54): ticks N, ticks with a station set M, station bits compared K` (plus ` (NEG)` when on).
+- Negative: `SNAP_STATIONS_NEG=1` inverts the managed side (flags and tile bits), so every tick must mismatch.
+
+### Layout line (expected from the code; NOT RUN)
+`[SIM] layout ok: ... clientFx=… clientFxMax=…/… stations=10/10 stationTiles=35/35 version=54`
+(the `stations=` and `stationTiles=` fields are appended before `version=`; the rest of the line is unchanged from v53.)
+
+### Gates (compile and unit tests; decision 63)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 8.82s` (EXIT 0).
+- `timeout 100 cargo test --release --lib -p terraria_rs`: `test result: ok. 1769 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.85s` (5 new: `sim::snapshot::stations_tests`).
+- `timeout 100 cargo test --release --lib -p trs_client`: `test result: ok. 76 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s` (1 new).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`.
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`.
+- Both C# builds compile `csharp/common` directly; `server/` and `host/` were not edited.
+
+### Rule documents that mention v53 (NOT edited here; listed for the user)
+- `CLAUDE.md` line 8: "... (v51-v53; ...)" and line 12: "**Snapshot:** v53 (...)". Both need v54 (line 12 gets "v54 the crafting stations section, decision 74").
+- `VALIDATION_RULES.md` line 123: the v53 row. A v54 row is needed (the stations section, decision 74, the sweep written and not run).
+
+### What remains
+- 8d6a/8d6c (F5): the sim's nearby chests (derive from the chest store, or a field) and the native `RequirementsMet` over `Environment` (`recipe_avail.rs`), fed from this section and the player row.
+- The sweep run and the layout line check at the end of 8d (decision 63; on the user's go).
+- The "include each" question on the three environment inputs (see the table): duplicate them or keep them in the player row (the current choice).
