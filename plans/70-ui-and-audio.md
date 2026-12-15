@@ -6113,3 +6113,64 @@ None beyond 8d5a's (decision 64): the bank path reads no new state. The rename f
 - **Named gaps kept:** the inventory glow for contexts 3, 4 and 32 (`inventoryGlowTimeChest`, ItemSlot.cs 2303-2312; the same gap as contexts 0 and 2); the carried-item highlight and fade (see correction 2); the IME composition in the rename field; the gamepad link points (`UILinkPointNavigator`, 8g4).
 - **Bank name text sources:** `ChestLang.bank_name` must be filled by the caller from the legacy keys (`trs_lang`), as the other `ChestLang` strings are.
 - **Gates:** compile only (decision 63). No sweep, census or oracle run.
+
+## 8d5c-1 status (2026-12-15): the NPC shop draw, layer 27 DONE (compile and unit tests only); no snapshot bump, no input bit, no ABI change, no buy command
+
+Result: **DONE** for the draw and the hit test. Code: `rust/crates/trs_ui/src/inworld.rs` (section "plan 70, 8d5c-1", before `chest_panel_tests`) and `slot.rs` (commit `8b8bd29`). This section is the docs commit after it. Nothing was run beyond `cargo build --release --workspace` and `cargo test --release --lib -p trs_ui` (decision 63).
+
+### What is done
+- **`shop_panel`** (layer 27, `Main.cs` 42674-42700): gate `chest == -1 && npc_shop > 0 && !pips_use_grid` (see the gate note below). Order as vanilla: the "Shop" heading (`Lang.inter[28]`) at (504, invBottom), the savings (`savings_panel`), the grid box mouse test (73 < x < 495, invBottom < y < invBottom + 169), then the 40 slots at `SHOP_SCALE` 0.755, context 15, with their hit test and the buy candidate.
+- **`shop_slot_origin`** = `chest_slot_origin` (same formula, same values; a unit test checks all 40).
+- **Context 15 in `slot.rs`:** an inventory context now (`draw_inventory_slot` accepts it); background `Images/Inventory_Back6` (ItemSlot.cs 2230, `case 15`); the coin hook is lifted for 15 with the default coin state (`CoinSlot` has no entry for 15, as for 32); the stack text and icon are the generic ones.
+- **`savings_panel`** (`ItemSlot.DrawSavings` 3728-3765, `DrawMoney` 3677-3715 with `fromSavings`): the four bank icons (void vault 4076 at (70, 45), forge 3813 at (92, 45), safe 346 at (80, 50), piggy 87 at (70, 60); size times 0.65, centred as `Utils.CenteredRectangle`), the label `Lang.inter[66]` at y + 40, the four coin rows (platinum first, x 11 + 24 j, y 75; the platinum text moves -6 when its raw count is above 99), each count capped at 999 and stored with `CoinSlot.UpdateSavings(j, count)`. The horizontal layout (the chest and bank headers, `horizontal: true`) is ported too; the shop does not use it.
+- **`shop_buy_price`** (`Player.GetItemExpectedPrice` 35707-35745, no custom currency): `store_value`, `discount`, `price_adjustment` as inputs; Math.Round ties-to-even; buy-once divided by 5 with the minimum 1. Used by the buy command (8d5c-2) and the tooltip price (below).
+- **`combine_bank_coins`** (`Utils.CoinsCombineStacks`, capped at 9999999999).
+- **Named hook `SlotDrawError::CustomCurrency`** (8g9b): the panel returns it before anything is drawn.
+
+### Corrections to the brief (checked in pristine code)
+1. **The savings coins are the four BANKS only**, not the inventory: `ItemSlot.DrawSavings` (3730-3745) sums `bank`, `bank2`, `bank3`, `bank4` (piggy, safe, forge, void vault), with no check on the void vault being enabled. The inventory coins (slots 54-58) are used by `Player.BuyItem` (35748), not by the savings line. `ShopPanelInput.bank_coins` takes the four totals, one per bank.
+2. **Line numbers:** the "Shop" heading is at 42674-42681 (`Lang.inter[28]` at 504, invBottom), not 42666 (42666 is the "Ammo" label). The grid is 42692-42700.
+3. **Price text is not in the slot draw.** The slot draw for context 15 has no price text (`ItemSlot.Draw` has no price code; `context == 15` appears only in the background switch, the hover id 2700 + slot, and the hover buy flag). The price is in the hover tooltip (`Main.cs` 20660-20745, `hoverItem.buy`, `Lang.tip[50]`), which is the hover layer's, not this draw. `shop_buy_price` is ready for it.
+4. **The happiness icon and text** (42683-42692, `priceAdjustment`, `shopHappinessTextOffset`) are deferred (decision 66): the price adjustment is 1.0 in the port until the NPC data exists.
+5. **`SetNPCShopIndex(0)`** (42674-42676, the shop closes when the inventory is closed or the talk NPC is gone) is a state change, not a draw: it stays with the caller (the state owner), not here.
+
+### Gate note: vanilla differs from the brief (named difference)
+Vanilla's shop draw (`Main.cs` 42674 and 42678) tests `npcShop > 0` and `!PipsUseGrid` only; it does not test `player.chest`. The brief asked for `chest == -1` too, which matches the snapshot's rule (the shop rows are packed only with no chest open, decision 65). So the port draws less than vanilla in one case: a chest open while a shop is open. I did not verify whether that state can happen (the NPC chat is closed while a chest is open, `Main.cs` 44627 and 45128, which suggests it cannot be reached by talking to an NPC). Needs a check or the user's decision (decision 1 below).
+
+### Client-kept state
+- **None new.** `Main.stackSplit` (the buy click's `<= 1` gate, and the right click's repeat timer) is already client-kept (decision 36, `u56_slot.rs`). `CoinSlotState.savings[4]` is already client-kept (decision 53, 8d3a). The grid's hover flags are not kept (vanilla keeps no hover state for the shop).
+- **Named input (not state):** `ShopPanelInput.custom_currency` (`ItemSlot._customCurrencyForSavings`, a client static that vanilla sets on hover, `ItemSlot.cs` 3189). The caller passes -1 until 8g9b. This is a client value with a source to name (decision 3 below).
+
+### The buy click (reported, not a command)
+- `ShopPanelOut.buy` is a candidate: a hovered non-air slot, `stack_split <= 1`, the left press (`mouse_left && mouse_left_release`, the `LeftClick` flag) or the right button (`mouse_right`). Left is checked first.
+- **Not yet vanilla-exact** (8d5c-2 must do these):
+  (a) the left click in vanilla runs only when `PickItemMovementAction` returns 3 for context 15 (`ItemSlot.cs` 1544-1550, reads the carried item); the candidate ignores the carried item;
+  (b) `HandleShopSlot` (2013-2060) checks `CanStack(mouseItem, slot)` and the full-stack test, and it buys `superFastStack + 1` times with `GetBulkBuyAmount` for bulk items (`CanBulkBuy`, 3132-3142); the candidate buys once;
+  (c) the buy moves the item to the carried slot and sets `shopSellbackHelper`; the command kind 10 (decision 66) is the sim's.
+
+### Gaps (named, not ported)
+1. **The four bank coin totals** for the savings line are a caller input, and the snapshot has the bank's rows only while that bank is open (8d5b). The savings need all four banks at all times (vanilla). See decision 1 below.
+2. **Item textures for the savings icons:** `Images/Item_{4076, 3813, 346, 87}` sizes are the full texture (vanilla's `GetItemDrawFrame` frame for 4076 and 3813 equals the full texture only if they are not animated; not checked).
+3. **`Images/Inventory_Back6` size** is taken as 52 x 52 (the other backgrounds'); no asset file was found in the repo to check it.
+4. **Custom currency** (8g9b): the savings branch and the price (`CustomCurrencyManager`) are not ported; the panel returns the hook.
+5. **Shop slots with a custom currency item** (`shopSpecialCurrency != -1`) are not checked per slot (the grid draws them as normal items).
+6. **The happiness icon and text** (decision 66) are not drawn.
+7. **Tooltip price** (Main.cs 20660-20745) is the hover layer's, not drawn here.
+8. **Named difference:** the gate (see above).
+
+### Tests and gates (compile and unit tests only)
+- `cd rust && cargo build --release --workspace`: `Finished` (no errors).
+- `cd rust && cargo test --release --lib -p trs_ui`: `test result: ok. 79 passed; 0 failed`.
+- New tests (`shop_panel_tests`, in `inworld.rs`): the origins equal the chest grid's (all 40); the gate (a closed chest with a shop draws; a world chest, a bank, npcShop 0 and PipsUseGrid draw nothing); 40 background-6 draws at the vanilla positions; the custom-currency hook draws nothing; a coin in a shop slot draws with the default state; the buy candidate (right, left, the `stack_split` gate, an air slot); savings zero draws nothing; the combine cap; the vertical layout (the void icon rect (563, 134, 20, 20), the coin rows at x 515, 539, 563, 587, y 175, the state indices); the horizontal layout (x from the label width + 45, 24 apart); the 999 cap; the buy price (store value, discount, buy-once, minimum 1, ties-to-even).
+- No sweep, census or oracle run (decision 63).
+
+### Decisions needed (none taken here)
+1. **The source of the four bank coin totals for the savings line.** Options: (a) a snapshot field with the four totals (a bump: ask first), (b) the sim sends them each tick in an existing section (a bump too), (c) keep them client-side (not possible: the client does not own the banks). Default: none; the savings draw stays with a caller input until decided.
+2. **The shop gate: vanilla (`npcShop > 0 && !PipsUseGrid`) or the brief's (`chest == -1` as well).** The port uses the brief's. Confirm, or confirm that a chest and a shop cannot be open together (then the two agree).
+3. **`_customCurrencyForSavings` (8g9b):** its source is the hover path (the shop item under the mouse, `ItemSlot.cs` 3189). Default: -1 until 8g9b.
+4. **The buy click rules (8d5c-2):** the left click's `PickItemMovementAction` result 3 rule and the bulk buy (`superFastStack`, `GetBulkBuyAmount`) are part of 8d5c-2. Default: as in vanilla; no new client state.
+5. **The happiness icon and text and the tooltip price:** which layer draws the tooltip (8e), and when the NPC's happiness reaches the client (step 15). Default: deferred (decision 66).
+
+### Handoff
+- 8d5c-2: the buy command (kind 10, decision 66) and its sim validation, the left/right rules above, the carried-item checks. Needs decisions 1 and 4 for the bank totals and the rules.
+- The caller wiring (the layer 27 call with `items` from `item_inputs::shop_rows` and `bank_coins` from the decision 1 source) is not in this stop.
