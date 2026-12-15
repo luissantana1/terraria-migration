@@ -732,7 +732,16 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
                 phase = 49;
             }
             // ---------------------------------------------------------------------------------------------- 25579-25671
-            49 => return yield_at(state, 50, call(PLAYER_CALL_CHEST_CHANGE_EVENTS)),
+            49 => {
+                // Plan 70 8d5g (decision 71): the glow-clear flag of ChestChangeEvents, from the pre-call record (the managed call
+                // sets lastChest after this; the record is repacked after the CALL). The managed call runs the rest.
+                let r = &state.record;
+                let exists = crate::chest_store::with_store(|st| st.get(r.chest).is_ok());
+                if super::u56_slot::chest_change_clears_glows(r.last_chest, r.chest, exists) {
+                    super::u56_slot::queue_clear_chest_glows_fx(r.who_am_i as i32);
+                }
+                return yield_at(state, 50, call(PLAYER_CALL_CHEST_CHANGE_EVENTS));
+            }
             50 => {
                 let r = &mut state.record;
                 if r.mouse_interface != 0 {

@@ -906,6 +906,22 @@ fn queue_set_glow_fx(who: i32, slot: i32, chest: bool, value: f32) {
     );
 }
 
+/// Plan 70 8d5g (decision 71): the glow-clear flag row of kind 25 (`ItemSlot.forceClearGlowsOnChest = true`, `Player.cs` 29020),
+/// queued where the body's `ChestChangeEvents` step sees the change (`u1_body_a.rs`, step 49). Same routing as [`queue_set_glow_fx`].
+pub(super) fn queue_clear_chest_glows_fx(who: i32) {
+    let mut ints = [0i32; 8];
+    ints[0] = -1;
+    ints[1] = 1;
+    ints[2] = crate::player::PLAYER_FX_SET_GLOW_CLEAR_CHEST;
+    let _ = crate::sim::defer_client_row(crate::sim::effect::FX_PLAYER, who, PLAYER_FX_SET_GLOW, ints, [0.0f32; 16]);
+}
+
+/// Plan 70 8d5g (decision 71): `Player.ChestChangeEvents` (`Player.cs` 29005-29022), the flag's condition, outside `Main.netMode == 1`:
+/// `lastChest != chest && chest >= 0 && Main.chest[chest] != null`. `exists` is the world chest at `chest`. Pure, for the tests.
+pub(super) fn chest_change_clears_glows(last_chest: i32, chest: i32, exists: bool) -> bool {
+    last_chest != chest && chest >= 0 && exists
+}
+
 /// The entry arguments (`PLAYER_ENTRY_SLOT_HIDE`) of a kind F record: the three ints as they are.
 pub fn hide_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
     let ints = cmd.ints;
@@ -4184,5 +4200,19 @@ mod shop_buy_tests {
         assert_eq!(drive([0, 1, -1], &shop, ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
         // No shop rows (the shop closed): declined.
         assert_eq!(drive([0, 1, 0], &[], ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
+    }
+}
+
+#[cfg(test)]
+mod chest_change_flag_tests {
+    use super::*;
+
+    #[test]
+    fn the_flag_condition_is_vanilla_chest_changed_to_an_existing_chest() {
+        assert!(chest_change_clears_glows(-1, 3, true), "a chest opened from none");
+        assert!(chest_change_clears_glows(3, 5, true), "a chest changed to another");
+        assert!(!chest_change_clears_glows(3, 3, true), "the same chest: no change");
+        assert!(!chest_change_clears_glows(3, -1, true), "closed: chest < 0");
+        assert!(!chest_change_clears_glows(-1, 3, false), "no world chest at the index");
     }
 }

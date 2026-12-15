@@ -10,7 +10,7 @@
 //! The draw does not read this state yet: `slot.rs` takes the glow as zero (the named gap of the inventory draw, 2287-2296), so
 //! the accessors [`GlowState::glow_for`] are for the panels that will pass it.
 
-use terraria_rs::player::PLAYER_FX_SET_GLOW;
+use terraria_rs::player::{PLAYER_FX_SET_GLOW, PLAYER_FX_SET_GLOW_CLEAR_CHEST};
 use terraria_rs::sim::effect::{Effect, FX_PLAYER};
 
 /// `ItemSlot.SetGlow` sets a glow to 300 ticks (`ItemSlot.cs` 477, 483).
@@ -49,8 +49,17 @@ pub struct SetGlow {
     pub hue: f32,
 }
 
-/// Decodes a glow row; `None` for any other effect, or a chest flag that is neither 0 nor 1.
-pub fn decode_set_glow_effect(e: &Effect) -> Option<SetGlow> {
+/// A decoded kind 25 row (plan 70 8d5g, decision 71): a `SetGlow`, or the glow-clear flag (`ints[2]` bit 0, slot -1).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum GlowRow {
+    Set(SetGlow),
+    /// `ItemSlot.forceClearGlowsOnChest = true`: the next [`GlowState::update`] clears the chest hues.
+    ClearChest,
+}
+
+/// Decodes a kind 25 row. `ints[1]` is the chest flag (0 or 1); `ints[2]` is 0 for a `SetGlow` row or 1 for the glow-clear flag,
+/// which needs `ints[0]` = -1 (no slot). `None` for any other effect or a malformed row.
+pub fn decode_glow_effect(e: &Effect) -> Option<GlowRow> {
     let (source, kind) = ({ e.source }, { e.kind });
     if source != FX_PLAYER || kind != PLAYER_FX_SET_GLOW {
         return None;
@@ -61,7 +70,19 @@ pub fn decode_set_glow_effect(e: &Effect) -> Option<SetGlow> {
         1 => true,
         _ => return None,
     };
-    Some(SetGlow { slot: ints[0], chest, hue: floats[0] })
+    match ints[2] {
+        0 => Some(GlowRow::Set(SetGlow { slot: ints[0], chest, hue: floats[0] })),
+        PLAYER_FX_SET_GLOW_CLEAR_CHEST if ints[0] == -1 => Some(GlowRow::ClearChest),
+        _ => None,
+    }
+}
+
+/// Decodes a `SetGlow` row; `None` for any other effect, the glow-clear flag, or a malformed row.
+pub fn decode_set_glow_effect(e: &Effect) -> Option<SetGlow> {
+    match decode_glow_effect(e)? {
+        GlowRow::Set(s) => Some(s),
+        GlowRow::ClearChest => None,
+    }
 }
 
 impl GlowState {
@@ -168,16 +189,72 @@ impl GlowInput<'_> {
     }
 }
 
-/// Applies a glow row to the glow state (`PLAYER_FX_SET_GLOW`). Returns whether it applied: a decodable row whose slot is inside its
-/// array. Any other effect leaves the state unchanged.
-pub fn apply_set_glow_effect(state: &mut GlowState, e: &Effect) -> bool {
-    let Some(g) = decode_set_glow_effect(e) else {
-        return false;
-    };
-    if g.slot < 0 {
-        return false;
+/// Plan 70 8d5g (decision 71): `Main.invAlpha`, the client-kept inventory fade (approved as a new client-kept value). Vanilla
+/// `DrawInterface_24_InterfaceLogic2` (`Main.cs` 46678-46691) steps it once per interface draw: `invAlpha += invDir * 0.2`, then
+/// clamped to 240 (with `invDir` -1) and to 180 (with `invDir` 1). It starts at 1.0 with `invDir` 1.0, so the first step gives 180.
+/// It needs no other input. `inventoryBack` is `(byte)invAlpha` (the truncation of [`InvAlphaState::back_byte`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InvAlphaState {
+    inv_alpha: f32,
+    inv_dir: f32,
+}
+
+impl Default for InvAlphaState {
+    fn default() -> Self {
+        InvAlphaState { inv_alpha: 1.0, inv_dir: 1.0 }
     }
-    state.set_glow(g.slot as usize, g.hue, g.chest)
+}
+
+impl InvAlphaState {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// One `DrawInterface_24_InterfaceLogic2` step, in vanilla's order (the high clamp first, then the low one).
+    pub fn update(&mut self) {
+        self.inv_alpha += self.inv_dir * 0.2;
+        if self.inv_alpha > 240.0 {
+            self.inv_alpha = 240.0;
+            self.inv_dir = -1.0;
+        }
+        if self.inv_alpha < 180.0 {
+            self.inv_alpha = 180.0;
+            self.inv_dir = 1.0;
+        }
+    }
+
+    /// `Main.invAlpha` as the draw reads it (0 to 255 scale).
+    pub fn value(&self) -> f32 {
+        self.inv_alpha
+    }
+
+    /// `(byte)Main.invAlpha`: the byte of `inventoryBack` (truncation, as the C# cast).
+    pub fn back_byte(&self) -> u8 {
+        self.inv_alpha as u8
+    }
+
+    /// The glow input of a slot draw: this keeper's `invAlpha` with the glow state.
+    pub fn glow_input<'a>(&self, state: &'a GlowState) -> GlowInput<'a> {
+        GlowInput { state, inv_alpha: self.inv_alpha }
+    }
+}
+
+/// Applies a kind 25 row to the glow state: a `SetGlow` row (returns whether its slot is inside its array), or the glow-clear flag
+/// (sets `forceClearGlowsOnChest`, returns true). Any other effect leaves the state unchanged.
+pub fn apply_set_glow_effect(state: &mut GlowState, e: &Effect) -> bool {
+    match decode_glow_effect(e) {
+        Some(GlowRow::ClearChest) => {
+            state.force_clear_chest_glows();
+            true
+        }
+        Some(GlowRow::Set(g)) => {
+            if g.slot < 0 {
+                return false;
+            }
+            state.set_glow(g.slot as usize, g.hue, g.chest)
+        }
+        None => false,
+    }
 }
 
 #[cfg(test)]
@@ -304,5 +381,105 @@ mod input_tests {
         let chest = input.slot_glow(5, true);
         assert_eq!((chest.time, chest.hue), (GLOW_TIME, 0.75));
         assert_eq!(input.slot_glow(99, true), SlotGlow { time: 0, hue: 0.0, inv_alpha: 200.0 }, "out of range reads no glow");
+    }
+}
+
+#[cfg(test)]
+mod flag_tests {
+    use super::*;
+    use terraria_rs::player::PLAYER_FX_COIN_STATE;
+
+    fn row(slot: i32, chest: i32, flag: i32, hue: f32) -> Effect {
+        let mut floats = [0.0f32; 16];
+        floats[0] = hue;
+        Effect { source: FX_PLAYER, entity: 3, kind: PLAYER_FX_SET_GLOW, ints: [slot, chest, flag, 0, 0, 0, 0, 0], floats, ..Effect::default() }
+    }
+
+    #[test]
+    fn the_flag_row_decodes_only_with_no_slot_and_a_known_flag() {
+        assert_eq!(decode_glow_effect(&row(-1, 1, 1, 0.0)), Some(GlowRow::ClearChest));
+        assert_eq!(decode_glow_effect(&row(-1, 0, 1, 0.0)), Some(GlowRow::ClearChest), "the chest flag is not read for the clear");
+        assert!(decode_glow_effect(&row(4, 1, 1, 0.0)).is_none(), "a flag row with a slot is malformed");
+        assert!(decode_glow_effect(&row(-1, 1, 2, 0.0)).is_none(), "an unknown flag bit is malformed");
+        assert!(decode_glow_effect(&row(-1, 2, 1, 0.0)).is_none(), "a chest flag other than 0 or 1 is malformed");
+        assert_eq!(decode_glow_effect(&row(3, 0, 0, 0.5)), Some(GlowRow::Set(SetGlow { slot: 3, chest: false, hue: 0.5 })));
+        assert!(decode_set_glow_effect(&row(-1, 1, 1, 0.0)).is_none(), "the SetGlow decode does not see the flag");
+        let coin = Effect { source: FX_PLAYER, kind: PLAYER_FX_COIN_STATE, ints: [-1, 1, 1, 0, 0, 0, 0, 0], ..Effect::default() };
+        assert!(decode_glow_effect(&coin).is_none());
+    }
+
+    #[test]
+    fn the_flag_clears_the_chest_hues_on_the_next_step_and_leaves_the_inventory() {
+        let mut g = GlowState::new();
+        g.prepare_chest(40);
+        assert!(g.set_glow(6, 0.5, true));
+        assert!(g.set_glow(6, 0.25, false));
+        assert!(apply_set_glow_effect(&mut g, &row(-1, 1, 1, 0.0)), "the flag applies");
+        g.update();
+        assert_eq!(g.glow_for(6, true), (GLOW_TIME - 1, 0.0), "the chest hue is cleared, the time keeps counting");
+        assert_eq!(g.glow_for(6, false), (GLOW_TIME - 1, 0.25), "the inventory glow is untouched");
+        g.update();
+        assert_eq!(g.glow_for(6, true), (GLOW_TIME - 2, 0.0), "the flag was reset after one step");
+    }
+
+    #[test]
+    fn a_flag_applies_without_a_chest_array_and_a_malformed_row_changes_nothing() {
+        let mut g = GlowState::new();
+        let before = g.clone();
+        assert!(apply_set_glow_effect(&mut g, &row(-1, 1, 1, 0.0)), "no chest array is needed for the flag");
+        assert!(!apply_set_glow_effect(&mut g, &row(4, 1, 1, 0.0)));
+        assert!(!apply_set_glow_effect(&mut g, &row(-1, 1, 5, 0.0)));
+        g.update();
+        assert_eq!(g, before, "only a valid flag changes the state");
+    }
+
+    #[test]
+    fn inv_alpha_starts_at_180_and_steps_as_vanilla_with_its_clamps() {
+        let mut k = InvAlphaState::new();
+        assert_eq!(k.value(), 1.0, "vanilla starts at 1");
+        k.update();
+        assert_eq!(k.value(), 180.0, "1.2 is below 180: clamped to 180 at once");
+        assert_eq!(k.back_byte(), 180);
+        k.update();
+        assert!((k.value() - 180.2).abs() < 1e-4, "the step is +0.2 with invDir 1");
+        let mut hit_top = false;
+        for _ in 0..1000 {
+            k.update();
+            let v = k.value();
+            assert!((180.0..=240.0).contains(&v), "value {v} is outside 180 to 240");
+            if v == 240.0 {
+                hit_top = true;
+                break;
+            }
+        }
+        assert!(hit_top, "the top is reached and is exactly 240");
+        k.update();
+        assert!(k.value() < 240.0, "after the top the fade goes down");
+        assert_eq!(k.back_byte(), k.value() as u8);
+    }
+
+    #[test]
+    fn inv_alpha_reverses_at_the_bottom_and_feeds_the_glow_input() {
+        let mut k = InvAlphaState::new();
+        k.update();
+        k.update();
+        k.update();
+        // Walk down: invDir is -1 only after the top, so the bottom clamp is reached from above; check the keeper ends in range.
+        let mut seen_low_again = false;
+        let mut prev = k.value();
+        for _ in 0..2000 {
+            k.update();
+            let v = k.value();
+            if v == 180.0 && prev > 180.0 {
+                seen_low_again = true;
+                break;
+            }
+            prev = v;
+        }
+        assert!(seen_low_again, "the fade returns to 180 and reverses");
+        let g = GlowState::new();
+        let input = k.glow_input(&g);
+        assert_eq!(input.inv_alpha, k.value());
+        assert_eq!(input.slot_glow(0, false).inv_alpha, k.value());
     }
 }

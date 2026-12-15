@@ -1483,6 +1483,10 @@ pub const PLAYER_FX_COIN_STATE: u16 = 24;
 /// `floats[0]` the glow value (vanilla's hue, `num4`); the other ints and floats are 0. `PlayerBridge.PlayEffect` ignores it. 25 is
 /// the next kind after `PLAYER_FX_COIN_STATE` (no command kind of any module is 24 or above).
 pub const PLAYER_FX_SET_GLOW: u16 = 25;
+/// Plan 70 8d5g (decision 71): the glow-clear flag of kind 25, `ints[2]` bit 0 = `ItemSlot.forceClearGlowsOnChest = true` (`Player.cs`
+/// 29020, `ChestChangeEvents`). A flag row has `ints[0]` = -1 (no slot), `ints[1]` = 1 (chest) and `ints[2]` = this flag; its
+/// `floats` are 0. A row with `ints[2]` = 0 is a plain `SetGlow` row (as in 8d5e).
+pub const PLAYER_FX_SET_GLOW_CLEAR_CHEST: i32 = 1;
 /// `ItemSlot.NotifyItemPickup`-side call: `AchievementsHelper.NotifyItemPickup(player, item)`: i2 type, i3 stack.
 pub const SLOT_FX_NOTIFY: i32 = 2;
 /// `SoundEngine.PlaySound(SoundID.TrashItem)` (plan 70 8d2b, kind D): no operands.
