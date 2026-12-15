@@ -511,6 +511,13 @@ pub extern "C" fn trs_sim_snapshot_push_container(
         let colors: Vec<[u8; 4]> = bytes.chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]).collect();
         let shop_rows: &[snapshot::ItemRow] = if nshop > 0 { unsafe { crate::ffi_slice::slice(shop, nshop as usize) } } else { &[] };
         let section = crate::chest_store::with_store(|st| snapshot::pack_open(st, owner, chest, npc_shop, scalars, &colors, shop_rows));
+        // Plan 70 8d5c-2: the buy validation reads the same shop rows (the open shop only: no chest, npcShop > 0).
+        let open_shop: Vec<crate::item_record::ItemRecord> = if chest == -1 && npc_shop > 0 {
+            shop_rows.iter().take(snapshot::CONTAINER_ROWS).map(|r| r.rec).collect()
+        } else {
+            Vec::new()
+        };
+        crate::chest_store::set_shop_rows(&open_shop);
         with_sim(|s| s.snapshots.back_mut().container = section);
         SIM_OK
     })

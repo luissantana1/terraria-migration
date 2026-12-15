@@ -4459,25 +4459,12 @@ pub fn savings_panel(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, la
 /// `store_value` is `item.GetStoreValue()`, `discount` is `discountAvailable`, and `price_adjustment` is
 /// `currentShoppingSettings.PriceAdjustment` (1.0 until the happiness text is ported, decision 66). Math.Round is ties-to-even.
 pub fn shop_buy_price(store_value: i32, buy_once: bool, discount: bool, price_adjustment: f32) -> i64 {
-    let mut buying = store_value;
-    if discount && !buy_once {
-        buying = (buying as f32 * 0.8) as i32;
-    }
-    let mut price: i64 = if buy_once {
-        (buying as f32 / price_adjustment).round_ties_even() as i64
-    } else {
-        (buying as f32 * price_adjustment).round_ties_even() as i64
-    };
-    if buy_once {
-        price /= 5;
-        if store_value != 0 && price < 1 {
-            price = 1;
-        }
-    }
-    price
+    // The formula lives in terraria_rs (shared with the sim's buy validation, plan 70 8d5c-2).
+    terraria_rs::item::value::shop_buy_price(store_value, buy_once, discount, price_adjustment)
 }
 
-/// `ShopItemSlots`'s draw and hit test (Main.cs 42662-42700), layer 27: drawn only when `chest == -1 && npcShop > 0`, and not with
+/// `ShopItemSlots`'s draw and hit test (Main.cs 42662-42700), layer 27: drawn when `npcShop > 0` and not with `PipsUseGrid`
+/// (Main.cs 42674, 42678; no `player.chest` test, as vanilla, plan 70 8d5c-2), and not with
 /// `PipsUseGrid` (vanilla's gate, 42678; the chest test is the brief's, see the status). Order as vanilla: the "Shop" heading (`Lang`
 /// index 28) at (504, invBottom), the savings (`savings_panel`; the happiness icon and text are deferred, decision 66), the grid
 /// box's mouse test (73 < x < 495, invBottom < y < invBottom + 169), then the 40 slots at `SHOP_SCALE` (context 15, background 6)
@@ -4485,7 +4472,7 @@ pub fn shop_buy_price(store_value: i32, buy_once: bool, discount: bool, price_ad
 pub fn shop_panel(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input_text: &TextInput, f: &crate::slot::SlotFrame, lang: &ChestLang, input: &ShopPanelInput, items: &[crate::slot::InvItem], coin: &mut crate::coin::CoinSlotState) -> Result<ShopPanelOut, crate::slot::SlotDrawError> {
     use crate::slot::{SlotDraw, SlotDrawError};
     let mut out = ShopPanelOut::default();
-    if !(input.chest == -1 && input.npc_shop > 0) || input.pips_use_grid {
+    if input.npc_shop <= 0 || input.pips_use_grid {
         return Ok(out);
     }
     if input.custom_currency != -1 {
@@ -4614,14 +4601,24 @@ mod shop_panel_tests {
         let (r, b, _a) = run(&input(-1, 2), &air(), &mut coin);
         assert!(r.unwrap().drawn);
         assert!(b.calls().iter().any(|c| matches!(c, UiCall::Texture { .. })));
-        // An open chest (world or bank), no shop (npcShop 0), or the grid hidden by PipsUseGrid: nothing is drawn.
-        for (chest, npc, pips) in [(3, 2, false), (-2, 2, false), (-1, 0, false), (-1, 2, true)] {
+        // No shop (npcShop 0) or the grid hidden by PipsUseGrid: nothing is drawn.
+        for (chest, npc, pips) in [(-1, 0, false), (-1, 2, true), (3, 0, false), (-2, 2, true)] {
             let mut i = input(chest, npc);
             i.pips_use_grid = pips;
             let (r, b, _a) = run(&i, &air(), &mut coin);
             let out = r.unwrap();
             assert!(!out.drawn, "chest {chest} npc {npc} pips {pips}");
             assert!(b.calls().iter().all(|c| !matches!(c, UiCall::Texture { .. })), "nothing is drawn");
+        }
+    }
+
+    #[test]
+    fn the_shop_gate_ignores_the_open_chest_as_vanilla_does() {
+        // Main.cs 42674 and 42678 test `npcShop > 0` and `!PipsUseGrid` only: a world chest or a bank open with a shop still draws it.
+        let mut coin = crate::coin::CoinSlotState::default();
+        for chest in [3, -2] {
+            let (r, _b, _a) = run(&input(chest, 2), &air(), &mut coin);
+            assert!(r.unwrap().drawn, "chest {chest} with npcShop 2 draws the shop");
         }
     }
 

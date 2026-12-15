@@ -397,6 +397,29 @@ pub fn with_store<R>(f: impl FnOnce(&ChestStore) -> R) -> R {
     f(&store())
 }
 
+fn shop_store() -> MutexGuard<'static, Vec<ItemRecord>> {
+    static SHOP_ROWS: OnceLock<Mutex<Vec<ItemRecord>>> = OnceLock::new();
+    SHOP_ROWS.get_or_init(|| Mutex::new(Vec::new())).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The open NPC shop's rows (plan 70 8d5c-2): `shop[npcShop].item` as the host pushed them with the snapshot this tick
+/// (`trs_sim_snapshot_push_container`). Empty when no shop is open (`chest == -1` and `npcShop > 0` are the push's gate).
+pub fn set_shop_rows(rows: &[ItemRecord]) {
+    let mut guard = shop_store();
+    guard.clear();
+    guard.extend_from_slice(rows);
+}
+
+/// Row `slot` of the open NPC shop (`None` when no shop is open or the slot is past its rows).
+pub fn shop_row(slot: i32) -> Option<ItemRecord> {
+    usize::try_from(slot).ok().and_then(|i| shop_store().get(i).copied())
+}
+
+/// The row count of the open NPC shop (0 when no shop is open).
+pub fn shop_len() -> usize {
+    shop_store().len()
+}
+
 /// `trs_chest_layout`: writes `[size of ItemRecord, WORLD_CHESTS, MAX_ITEMS, NAME_LEN, DIRTY_WORDS * 64]` and returns the
 /// number of words written. The C# side compares them before it uses the store.
 #[no_mangle]

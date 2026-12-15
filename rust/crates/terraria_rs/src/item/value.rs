@@ -21,6 +21,29 @@ pub fn store_value(custom_price: Option<i32>, value: i32) -> i32 {
     custom_price.unwrap_or(value)
 }
 
+/// `Player.GetItemExpectedPrice` (pristine Player.cs 35707-35745) for `calcForBuying`, no custom currency: `store_value` is
+/// `Item.GetStoreValue()`, `discount` is `discountAvailable`, `price_adjustment` `currentShoppingSettings.PriceAdjustment`.
+/// The discount (0.8, truncated) skips a buy-once item; buy-once is divided by 5 after the adjustment, minimum 1 for a non-zero
+/// store value. `Math.Round` ties to even. Shared by the UI's tooltip and the sim's buy validation (plan 70 8d5c-1, 8d5c-2).
+pub fn shop_buy_price(store_value: i32, buy_once: bool, discount: bool, price_adjustment: f32) -> i64 {
+    let mut buying = store_value;
+    if discount && !buy_once {
+        buying = (buying as f32 * 0.8) as i32;
+    }
+    let mut price: i64 = if buy_once {
+        (buying as f32 / price_adjustment).round_ties_even() as i64
+    } else {
+        (buying as f32 * price_adjustment).round_ties_even() as i64
+    };
+    if buy_once {
+        price /= 5;
+        if store_value != 0 && price < 1 {
+            price = 1;
+        }
+    }
+    price
+}
+
 /// The `rare` update that `Item.Prefix` applies from the prefix's value factor `num2` (Item.cs 580-595), then the clamp
 /// to [-1, 11] when `rare` is above -11.
 pub fn prefix_rarity(rare: i32, num2: f32) -> i32 {

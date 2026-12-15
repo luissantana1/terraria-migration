@@ -820,6 +820,8 @@ pub const PLAYER_ENTRY_CHEST_BUTTON: i32 = 902;
 // Plan 70 8d4b (kind I, command kind 9, decision 58): the inventory sort button (`Main.DrawInventory` 42772-42782). No container:
 // the sort works on the owner's inventory rows 0..=58. Unit 56, the next free entry of the unit (911 is the last).
 pub const PLAYER_ENTRY_INV_SORT: i32 = 903;
+/// Kind J `SHOP_BUY` (plan 70 8d5c-2, decision 66): the NPC shop's buy click, run as entry [`PLAYER_ENTRY_SHOP_BUY`].
+pub const PLAYER_ENTRY_SHOP_BUY: i32 = 904;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1729,6 +1731,11 @@ pub const PLAYER_LOCAL_CMD_CHEST_BUTTON: u16 = 8;
 /// flags (only `u56_slot::SLOT_FLAG_PENDING_ACTIONS` may be set: the pending inventory actions of `LocalPlayerHasPendingInventoryActions`),
 /// `ints[1]` and `ints[2]` reserved (0). Wire format fixed in plan 70 8d4b. No input bit; the client sender does not exist yet (Q5).
 pub const PLAYER_LOCAL_CMD_INV_SORT: u16 = 9;
+/// Kind J `SHOP_BUY` (plan 70 8d5c-2, decision 66): the shop buy click (`ItemSlot.HandleShopSlot` on context 15), run as entry
+/// [`PLAYER_ENTRY_SHOP_BUY`]. `ints[0]` the shop slot (0..=39), `ints[1]` the button (0 left, 1 right), `ints[2]` the client
+/// facts: bits 0..8 `Main.stackSplit`, bits 8..16 `Main.superFastStack`, bit 16 `Main.cursorOverride == 2`; bits 17..32 reserved (0).
+/// No input bit, no snapshot field: the shop rows are the open shop's (chest_store shop rows, pushed with the snapshot).
+pub const PLAYER_LOCAL_CMD_SHOP_BUY: u16 = 10;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2109,7 +2116,8 @@ pub const fn player_item_rows(entry: i32) -> usize {
     } else if entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE {
         // Unit 56: the inventory rows, the loose row 59 (`Main.mouseItem`) and, for 898, the loose row 60 (`trashItem`).
         PLAYER_ITEM_ROWS_ABI33
-    } else if entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT {
+    } else if entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT || entry == PLAYER_ENTRY_SHOP_BUY {
+        // Unit 56 kind J (plan 70 8d5c-2): the buy reads the carried row 59 and the coins (inventory 54..58); the shop rows are native.
         // Unit 56 kind G (plan 70 8d2e E-b): DepositAll and QuickStack write the inventory rows (0..=57, 58 unused).
         PLAYER_ITEM_ROWS_ABI33
     } else if entry < PLAYER_ENTRY_FIRST_ITEM || (entry >= PLAYER_ENTRY_FIRST_ABI35 && !is_kill_me_item_entry(entry)) {

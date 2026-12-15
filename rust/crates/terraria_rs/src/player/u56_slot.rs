@@ -27,7 +27,7 @@ use super::*;
 pub const ADMITTED: bool = true;
 
 pub fn admits(entry: i32) -> bool {
-    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE || entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE || entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT)
+    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE || entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE || entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT || entry == PLAYER_ENTRY_SHOP_BUY)
 }
 
 pub const SLOT_FLAG_MOUSE_RIGHT: i32 = 1 << 0;
@@ -143,6 +143,9 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
     }
     if state.args.kind as i32 == PLAYER_ENTRY_INV_SORT {
         return advance_inv_sort(state, host, ctx);
+    }
+    if state.args.kind as i32 == PLAYER_ENTRY_SHOP_BUY {
+        return advance_shop_buy(state, host, ctx);
     }
     match (state.phase, host) {
         (0, None) => start(state, ctx),
@@ -1314,6 +1317,178 @@ fn advance_inv_sort(state: &mut PlayerState, host: Option<&PlayerHostResult>, ct
     }
 }
 
+// ---- Plan 70 8d5c-2, kind J `SHOP_BUY` (command kind 10), entry 904: the NPC shop buy click (VALIDATION SUBSET) ----
+//
+// Vanilla `ItemSlot.HandleShopSlot` (pristine UI/ItemSlot.cs 2013-2060) on context 15 (the shop grid): the click runs only
+// when `Main.stackSplit <= 1` and the button is valid (the left click only when `PickItemMovementAction` returns 3, 1544-1550);
+// it buys `superFastStack + 1` times (`GetBulkBuyAmount` for bulk items), each time `Player.BuyItem` removes the coins
+// (inventory 54..58 and the four banks), the bought item goes to the carried row (59), sound 18 (or 7), `shopSellbackHelper`
+// and the buy-once stock change.
+//
+// Status (8d5c-2): the command, the wire format and the validation are native and unit-tested; the PURCHASE is NOT native.
+// `Player.BuyItem`'s coin removal and change (TryPurchasing), the bulk loop, `Main.shopSellbackHelper` (host state) and the
+// buy-once stock change (the shop rows live in the host) are not built. So every verdict DECLINES: the entry writes nothing
+// and the managed body runs vanilla's `HandleShopSlot`. No CALL op is added (decision pending, see the plan).
+//
+// Shop rows: the open shop's rows (`chest_store::shop_row`), pushed with the snapshot each tick (sim/mod.rs push). The coins:
+// `Utils.CoinsCount` over inventory 54..58 and the four banks (piggy, safe, forge, void vault). The carried row: row 59.
+
+/// Shop slots (`shop[npcShop].item`, 40 rows).
+pub const SHOP_BUY_SLOTS: i32 = 40;
+/// `ints[2]` bits 17..32 are reserved (must be 0): `stackSplit` 0..8, `superFastStack` 8..16, `cursorOverride == 2` bit 16.
+const SHOP_BUY_RESERVED_MASK: i32 = !0x1_FFFF;
+
+/// Facts the buy reads, as the entry gathers them (pure input to [`shop_buy_verdict`]).
+#[derive(Clone, Copy, Debug)]
+pub struct ShopBuyFacts {
+    /// `Main.npcShop` and `Player.chest` (the shop is open only with no chest open).
+    pub npc_shop: i32,
+    pub chest: i32,
+    /// The clicked row `shop[npcShop].item[slot]`; `None` when the slot is past the open shop's rows.
+    pub shop_row: Option<ItemRecord>,
+    /// The carried item (`Main.mouseItem`, row 59).
+    pub carried: ItemRecord,
+    /// `Main.stackSplit`, `Main.superFastStack`, `Main.cursorOverride == 2`, the button (0 left, 1 right).
+    pub stack_split: i32,
+    pub super_fast_stack: i32,
+    pub cursor_override_two: bool,
+    pub button: i32,
+    /// `discountAvailable` (`Player.discountAvailable`).
+    pub discount: bool,
+    /// The coins the buy can spend: [`shop_buy_coins`].
+    pub coins: i64,
+}
+
+/// The verdict of a shop buy click (see the header of this section for what each one means for the entry).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ShopBuyVerdict {
+    /// The arguments or the shop rows do not fit (a malformed record, or no row for the slot).
+    Malformed,
+    /// No shop is open (`npcShop <= 0`) or a chest is open: `HandleShopSlot` is not reached.
+    NoShop,
+    /// Vanilla returns before any effect: `cursorOverride == 2`, `stackSplit > 1`, an empty shop slot, a carried item that
+    /// cannot take it (`CanStack`, or a full carried stack).
+    NoEffect,
+    /// The left click without `PickItemMovementAction` result 3 (1544-1550): not a buy; the left path is not ported here.
+    LeftNotPick,
+    /// A custom currency item (`shopSpecialCurrency != -1`): `CustomCurrencyManager` (8g9b), not ported.
+    CustomCurrency,
+    /// `Player.BuyItem` fails (fewer coins than the price): vanilla does nothing.
+    CannotAfford { price: i64, coins: i64 },
+    /// The buy goes ahead for `price` (the purchase itself is not native yet: the entry declines).
+    Buyable { price: i64 },
+}
+
+/// The coins a buy can spend: `Utils.CoinsCount` over inventory rows 54..58 (`Player.BuyItem`, 35748) plus the four banks.
+/// `inventory` is the 59 inventory rows; `banks` are the banks' rows (piggy, safe, forge, void vault), each whole.
+pub fn shop_buy_coins(inventory: &[ItemRecord], banks: &[Vec<ItemRecord>]) -> i64 {
+    let inv = inventory.get(54..59).unwrap_or(&[]);
+    let bank_sum: i64 = banks.iter().map(|b| crate::item_sorting::coins_count(b, &[])).sum();
+    crate::item_sorting::coins_count(inv, &[]) + bank_sum
+}
+
+/// The verdict of a shop buy click, from the facts alone (vanilla's order: `HandleShopSlot` then `BuyItem`).
+pub fn shop_buy_verdict(f: &ShopBuyFacts) -> ShopBuyVerdict {
+    use crate::item::stacking::can_stack;
+    use crate::item::value::{shop_buy_price, store_value};
+    if f.button != 0 && f.button != 1 {
+        return ShopBuyVerdict::Malformed;
+    }
+    if f.npc_shop <= 0 || f.chest != -1 {
+        return ShopBuyVerdict::NoShop;
+    }
+    let row = match f.shop_row {
+        Some(r) => r,
+        None => return ShopBuyVerdict::Malformed,
+    };
+    if f.cursor_override_two || f.stack_split > 1 {
+        return ShopBuyVerdict::NoEffect;
+    }
+    let carried = f.carried;
+    if f.button == 0 {
+        // PickItemMovementAction (context 15) result 3: the carried row empty over a shop item, or the same type with room.
+        let result3 = (carried.type_ == 0 && row.type_ > 0)
+            || (carried.type_ == row.type_ && carried.type_ > 0 && carried.stack < carried.max_stack && row.stack > 0);
+        if !result3 {
+            return ShopBuyVerdict::LeftNotPick;
+        }
+    }
+    if row.type_ <= 0 {
+        return ShopBuyVerdict::NoEffect;
+    }
+    // `!Item.CanStack(Main.mouseItem, inv[slot]) && Main.mouseItem.type != 0`: return.
+    if carried.type_ != 0 && !can_stack(carried.type_, carried.prefix, row.type_, row.prefix) {
+        return ShopBuyVerdict::NoEffect;
+    }
+    // Every iteration `continue`s on a full carried stack (`stack >= maxStack`), so nothing is bought.
+    if carried.type_ != 0 && carried.stack >= carried.max_stack {
+        return ShopBuyVerdict::NoEffect;
+    }
+    if row.shop_special_currency != -1 {
+        return ShopBuyVerdict::CustomCurrency;
+    }
+    // Price: `GetItemExpectedPrice` with no custom currency. `shopCustomPrice` is not in the record: `store_value(None, value)`.
+    // `priceAdjustment` is 1.0 (the happiness price is deferred, decision 66).
+    let price = shop_buy_price(store_value(None, row.value), row.buy_once != 0, f.discount, 1.0);
+    if f.coins < price {
+        return ShopBuyVerdict::CannotAfford { price, coins: f.coins };
+    }
+    ShopBuyVerdict::Buyable { price }
+}
+
+/// The entry arguments (`PLAYER_ENTRY_SHOP_BUY`) of a kind J record: the three ints as they are.
+pub fn shop_buy_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
+    let ints = cmd.ints;
+    OutWriter::done().int(ints[0]).int(ints[1]).int(ints[2]).build().unwrap_or_default()
+}
+
+/// The bank rows of `owner`'s bank `bank` as whole records (air for an absent row), for [`shop_buy_coins`].
+fn owner_bank_rows(owner: i32, bank: i32) -> Vec<ItemRecord> {
+    let len = crate::chest_store::bank_len(owner, bank) as i32;
+    (0..len)
+        .map(|row| match crate::chest_store::bank_row(owner, bank, row) {
+            Some((r, present)) if present != 0 => r,
+            _ => ItemRecord::new_item(),
+        })
+        .collect()
+}
+
+fn start_shop_buy(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let mut a = ArgReader::args(state);
+    let slot = a.int()?;
+    let button = a.int()?;
+    let word = a.int()?;
+    if !(0..SHOP_BUY_SLOTS).contains(&slot) || (button != 0 && button != 1) || word < 0 || word & SHOP_BUY_RESERVED_MASK != 0 {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    let inventory = inventory_rows(ctx).map_err(|_| PLAYER_ERR_DECLINED)?;
+    let carried = ctx.item_record(PLAYER_ITEM_ROW_LOOSE_0).ok_or(PLAYER_ERR_DECLINED)?;
+    let owner = state.record.who_am_i;
+    let banks: Vec<Vec<ItemRecord>> = (0..4).map(|b| owner_bank_rows(owner, b)).collect();
+    let facts = ShopBuyFacts {
+        npc_shop: state.input.npc_shop,
+        chest: state.record.chest,
+        shop_row: crate::chest_store::shop_row(slot),
+        carried,
+        stack_split: word & 0xFF,
+        super_fast_stack: (word >> 8) & 0xFF,
+        cursor_override_two: (word >> 16) & 1 != 0,
+        button,
+        discount: state.record.discount_available != 0,
+        coins: shop_buy_coins(&inventory, &banks),
+    };
+    // The purchase is not native yet (see the header): every verdict declines, and the managed body runs vanilla.
+    let _verdict = shop_buy_verdict(&facts);
+    Err(PLAYER_ERR_DECLINED)
+}
+
+fn advance_shop_buy(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    match (state.phase, host) {
+        (0, None) => start_shop_buy(state, ctx),
+        _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
 // ---- Plan 70 8d2e E-b: DepositAll (button 1) and QuickStack (button 2), native ----
 //
 // Vanilla `ChestUI.DepositAll` (pristine ChestUI.cs 471-656) and `QuickStack` (657-822) on the owner's inventory rows 10..49
@@ -2228,7 +2403,7 @@ mod chest_button_tests {
         assert_eq!(player_item_rows(PLAYER_ENTRY_CHEST_BUTTON), PLAYER_ITEM_ROWS_ABI33);
         assert!(player_admitted(PLAYER_ENTRY_CHEST_BUTTON));
         assert!(player_admitted(PLAYER_ENTRY_INV_SORT));
-        assert!(!player_admitted(PLAYER_ENTRY_CHEST_BUTTON + 2));
+        assert!(!player_admitted(PLAYER_ENTRY_CHEST_BUTTON + 3), "904 is the shop buy (kind J)");
     }
 
     #[test]
@@ -3713,12 +3888,217 @@ mod inv_sort_tests {
         assert_eq!(PLAYER_ENTRY_INV_SORT, 903);
         assert!(admits(PLAYER_ENTRY_INV_SORT));
         assert!(player_admitted(PLAYER_ENTRY_INV_SORT));
-        assert!(!player_admitted(PLAYER_ENTRY_INV_SORT + 1));
+        assert!(!player_admitted(PLAYER_ENTRY_INV_SORT + 2), "904 is the shop buy (kind J)");
         assert_eq!(player_item_rows(PLAYER_ENTRY_INV_SORT), PLAYER_ITEM_ROWS_ABI33);
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_INV_SORT, reserved: 0, ints: [SLOT_FLAG_PENDING_ACTIONS, 0, 0] };
         let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };
         assert!(input.has_command(PLAYER_LOCAL_CMD_INV_SORT));
         let a = inv_sort_entry_args(&cmd);
         assert_eq!({ a.ints }[0], SLOT_FLAG_PENDING_ACTIONS);
+    }
+}
+
+#[cfg(test)]
+mod shop_buy_tests {
+    use super::*;
+    use crate::player::tests::{item_table, run_item_entry};
+    use std::sync::Mutex;
+
+    /// The shop rows are one global store: these tests take the lock while they set it.
+    static SHOP_LOCK: Mutex<()> = Mutex::new(());
+
+    /// A real-looking item of `t` with `stack` and `value` (no tables needed).
+    fn item(t: i32, stack: i32, value: i32) -> ItemRecord {
+        let mut r = ItemRecord::new_item();
+        r.type_ = t;
+        r.stack = stack;
+        r.max_stack = 99;
+        r.value = value;
+        r
+    }
+
+    fn coin(t: i32, stack: i32) -> ItemRecord {
+        item(t, stack, 0)
+    }
+
+    /// A shop click the shop accepts: open shop, a right click (no carried-item rule), coins to spare, the row of 100.
+    fn base() -> ShopBuyFacts {
+        ShopBuyFacts {
+            npc_shop: 2,
+            chest: -1,
+            shop_row: Some(item(5, 1, 100)),
+            carried: ItemRecord::new_item(),
+            stack_split: 0,
+            super_fast_stack: 0,
+            cursor_override_two: false,
+            button: 1,
+            discount: false,
+            coins: 1_000_000,
+        }
+    }
+
+    #[test]
+    fn kind_10_and_entry_904_are_wired() {
+        assert_eq!(PLAYER_LOCAL_CMD_SHOP_BUY, 10);
+        assert_eq!(PLAYER_ENTRY_SHOP_BUY, 904);
+        assert!(admits(PLAYER_ENTRY_SHOP_BUY));
+        assert!(player_admitted(PLAYER_ENTRY_SHOP_BUY));
+        assert!(!player_admitted(PLAYER_ENTRY_SHOP_BUY + 1));
+        assert_eq!(player_item_rows(PLAYER_ENTRY_SHOP_BUY), PLAYER_ITEM_ROWS_ABI33);
+        let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_SHOP_BUY, reserved: 0, ints: [3, 1, 0x1_0005] };
+        let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };
+        assert!(input.has_command(PLAYER_LOCAL_CMD_SHOP_BUY));
+        let a = shop_buy_entry_args(&cmd);
+        assert_eq!({ a.ints }[..3], [3, 1, 0x1_0005]);
+    }
+
+    #[test]
+    fn no_shop_or_an_open_chest_is_refused() {
+        let mut f = base();
+        f.npc_shop = 0;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::NoShop);
+        let mut f = base();
+        f.chest = 3;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::NoShop);
+        let mut f = base();
+        f.chest = -2;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::NoShop, "a bank open is a chest open (chest < -1 is not -1)");
+    }
+
+    #[test]
+    fn a_slot_past_the_rows_or_a_bad_button_is_malformed() {
+        let mut f = base();
+        f.shop_row = None;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Malformed);
+        let mut f = base();
+        f.button = 2;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Malformed);
+    }
+
+    #[test]
+    fn an_empty_shop_slot_does_nothing() {
+        let mut f = base();
+        f.shop_row = Some(ItemRecord::new_item());
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::NoEffect);
+    }
+
+    #[test]
+    fn stack_split_above_one_and_cursor_override_do_nothing() {
+        let mut f = base();
+        f.stack_split = 2;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::NoEffect);
+        let mut f = base();
+        f.cursor_override_two = true;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::NoEffect);
+    }
+
+    #[test]
+    fn the_left_click_buys_only_on_pickup_result_three() {
+        // Carried air over a shop item: result 3, the buy goes ahead.
+        let mut f = base();
+        f.button = 0;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Buyable { price: 100 });
+        // A different carried item: not result 3.
+        f.carried = item(7, 1, 0);
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::LeftNotPick);
+        // The same type with room (stack 1 of 99) is result 3; a full stack is not.
+        f.carried = item(5, 1, 0);
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Buyable { price: 100 });
+        f.carried = item(5, 99, 0);
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::LeftNotPick, "a full carried stack is not result 3 on the left");
+        f.button = 1;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::NoEffect, "a full carried stack takes nothing on the right");
+    }
+
+    #[test]
+    fn a_carried_item_that_cannot_stack_refuses_the_buy() {
+        let mut f = base();
+        f.carried = item(9, 1, 0);
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::NoEffect, "a different type on the right click");
+        // Same type, different prefix: CanStack is false.
+        let mut f = base();
+        f.carried = item(5, 1, 0);
+        f.carried.prefix = 3;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::NoEffect);
+    }
+
+    #[test]
+    fn a_custom_currency_item_is_refused() {
+        let mut f = base();
+        f.shop_row = Some(ItemRecord { shop_special_currency: 2, ..item(5, 1, 100) });
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::CustomCurrency);
+    }
+
+    #[test]
+    fn the_price_is_the_store_value_and_the_buy_needs_it() {
+        let mut f = base();
+        f.coins = 99;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::CannotAfford { price: 100, coins: 99 });
+        f.coins = 100;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Buyable { price: 100 }, "exactly enough buys");
+    }
+
+    #[test]
+    fn the_discount_applies_to_a_repeat_item_only() {
+        let mut f = base();
+        f.discount = true;
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Buyable { price: 80 }, "0.8 of 100");
+        // A buy-once item: 500 / 5 = 100, no discount, the same with the discount flag.
+        let mut f = base();
+        f.discount = true;
+        f.shop_row = Some(ItemRecord { buy_once: 1, ..item(5, 1, 500) });
+        assert_eq!(shop_buy_verdict(&f), ShopBuyVerdict::Buyable { price: 100 });
+    }
+
+    #[test]
+    fn coins_come_from_inventory_54_to_58_and_the_four_banks() {
+        let mut inv = vec![ItemRecord::new_item(); 59];
+        inv[54] = coin(71, 5); // copper, five
+        inv[58] = coin(73, 2); // gold, two: 20000
+        inv[10] = coin(74, 9); // platinum in a plain slot: not counted (Utils.CoinsCount ignores it)
+        let banks = vec![
+            vec![coin(74, 1)],        // piggy: one platinum
+            vec![ItemRecord::new_item()],
+            vec![coin(72, 3)],        // forge: three silver
+            vec![coin(71, 7)],        // void vault: seven copper
+        ];
+        assert_eq!(shop_buy_coins(&inv, &banks), 5 + 20_000 + 1_000_000 + 300 + 7);
+        assert_eq!(shop_buy_coins(&inv, &[]), 20_005);
+    }
+
+    /// Drives entry 904 with `args` (`[slot, button, word]`) and returns the status.
+    fn drive(args: [i32; 3], shop: &[ItemRecord], carried: ItemRecord, coins: ItemRecord) -> i32 {
+        let mut rows = vec![ItemRecord::new_item(); 59];
+        rows[54] = coins;
+        let mut items = item_table();
+        for (i, r) in rows.iter().enumerate() {
+            items[i].record = *r;
+            items[i].present = 1;
+            items[i].sets = 0;
+        }
+        items[PLAYER_ITEM_ROW_LOOSE_0 as usize].record = carried;
+        items[PLAYER_ITEM_ROW_LOOSE_0 as usize].present = 1;
+        crate::chest_store::set_shop_rows(shop);
+        let a = OutWriter::done().int(args[0]).int(args[1]).int(args[2]).build().unwrap();
+        let rec = PlayerRecord { chest: -1, disable_void_bag: -1, ..PlayerRecord::default() };
+        let input = PlayerWorldInput { npc_shop: 2, ..PlayerWorldInput::default() };
+        let (status, _state, _c) = run_item_entry(PLAYER_ENTRY_SHOP_BUY, a, rec, PlayerFacts::default(), input, &mut items);
+        crate::chest_store::set_shop_rows(&[]);
+        status
+    }
+
+    #[test]
+    fn the_entry_declines_every_buy_and_writes_nothing() {
+        let _guard = SHOP_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let shop = [item(5, 1, 100)];
+        // A valid right click with coins: a Buyable verdict, declined (the purchase is not native yet).
+        assert_eq!(drive([0, 1, 0], &shop, ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
+        // Slot out of range, bad button, reserved bits, a negative word: malformed, declined.
+        assert_eq!(drive([40, 1, 0], &shop, ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
+        assert_eq!(drive([0, 2, 0], &shop, ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
+        assert_eq!(drive([0, 1, 1 << 17], &shop, ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
+        assert_eq!(drive([0, 1, -1], &shop, ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
+        // No shop rows (the shop closed): declined.
+        assert_eq!(drive([0, 1, 0], &[], ItemRecord::new_item(), coin(74, 1)), PLAYER_ERR_DECLINED);
     }
 }
