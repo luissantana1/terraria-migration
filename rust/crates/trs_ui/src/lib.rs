@@ -3,6 +3,7 @@
 //! sprite layer that draws it is `trs_render::ui`.
 
 pub mod chat;
+pub mod coin;
 pub mod draw;
 pub mod equip;
 pub mod fonts;
