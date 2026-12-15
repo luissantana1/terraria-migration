@@ -12,6 +12,20 @@
 
 use terraria_rs::item::id_sets::COMMON_COIN;
 
+use crate::draw::Assets;
+
+/// The four coin textures `TextureAssets.Coin[0..3]` (pristine `AssetInitializer.cs` 667-668: `Images/Coin_0..3`), with their
+/// sizes read from the extracted `.xnb` headers (8d3c). Each is a 1 x 8 sheet of frames: `Coin_0` 12 x 112 (frames 12 x 14),
+/// `Coin_1` 12 x 128 (12 x 16), `Coin_2` 12 x 144 (12 x 18), `Coin_3` 14 x 144 (14 x 18).
+pub const COIN_TEXTURES: [(&str, u32, u32); 4] = [("Images/Coin_0", 12, 112), ("Images/Coin_1", 12, 128), ("Images/Coin_2", 12, 144), ("Images/Coin_3", 14, 144)];
+
+/// Adds the four coin textures to a UI `Assets` table (the sizes of `COIN_TEXTURES`).
+pub fn add_coin_textures(assets: &mut Assets) {
+    for (name, w, h) in COIN_TEXTURES {
+        assets.add(name, w, h);
+    }
+}
+
 /// `CoinSlot.FadeAnimKeys` (21 keys).
 pub const FADE_ANIM_KEYS: [f32; 21] = [
     0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.0, 1.0, //

@@ -173,8 +173,9 @@ pub(crate) fn check_hooks(f: &SlotFrame, d: &SlotDraw) -> Result<(), SlotDrawErr
     if air {
         return Ok(());
     }
-    // The coin path is drawn for the inventory contexts 0-2 (8d3b); contexts 3-4 (chests) are 8d5 and the hotbar stays a hook.
-    if is_a_coin(it.type_) && !(0..=2).contains(&d.context) {
+    // The coin path (ItemSlot.cs 2500) runs in every context vanilla draws a slot in: the inventory contexts 0, 1, 2 and 6 (8d3b,
+    // 8d3c) and the hotbar 13 and 36 (8d3c, with the default coin state). Contexts 3-4 (chests) are 8d5; the rest keep the hook.
+    if is_a_coin(it.type_) && !matches!(d.context, 0 | 1 | 2 | 6 | 13 | 36) {
         return Err(SlotDrawError::Coin);
     }
     if d.animated {
@@ -332,7 +333,12 @@ pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
     let flag4 = !air;
     if flag4 {
         let center = [d.position[0] + vector[0] / 2.0, d.position[1] + vector[1] / 2.0];
-        scale_out = draw_item_icon(batch, assets, f, d, center, s, color, 1.0)?;
+        // 2500-2503: a coin is drawn by `CoinSlot.DrawItemCoin` (the default coin state: frame 0, no offset, fade 1).
+        scale_out = if is_a_coin(it.type_) {
+            draw_item_coin(batch, assets, it.type_, 0, center, s, 32.0, color, 0, f.g_fade, f.disco, 1.0)?
+        } else {
+            draw_item_icon(batch, assets, f, d, center, s, color, 1.0)?
+        };
         // 2684-2687: the count (`num22`) replaces the stack text; the hotbar count comes from the host.
         let num22 = d.count;
         if num22 != -1 {
@@ -401,7 +407,7 @@ pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
 /// a slot with no coin animation. A coin (`IsACoin`, types 71-74) and an air slot still fading (`fade_item > 0`) are drawn by the
 /// coin path (`CoinSlot.DrawItemCoin`, ItemSlot.cs 2500-2506); the coin stack text uses `stackTextScale` and the overload alpha.
 pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput) -> Result<(), SlotDrawError> {
-    assert!(matches!(d.context, 0 | 2 | 6), "slot draw: context {} is not an inventory context (0, 2 or 6)", d.context);
+    assert!(matches!(d.context, 0 | 1 | 2 | 6), "slot draw: context {} is not an inventory context (0, 1, 2 or 6)", d.context);
     let color = if d.light == TRANSPARENT { WHITE } else { d.light };
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
@@ -411,7 +417,7 @@ pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFon
     let s = d.scale;
     batch.draw(value.id, value.size, None, Dst::Pos(d.position), mul(color2, 1.0), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
     // 2343-2350: the blocked-slot pulse, drawn over the background for contexts 0 and 2 (`IndicateBlockedSlot`, decision 52).
-    if d.pulse > 0 && (d.context == 0 || d.context == 2) {
+    if d.pulse > 0 && (d.context == 0 || d.context == 1 || d.context == 2) {
         let pulse = assets.get("Images/Inventory_Back21");
         batch.draw(pulse.id, pulse.size, None, Dst::Pos(d.position), pulse_color(d.pulse), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
     }
@@ -467,8 +473,8 @@ fn inventory_background(f: &SlotFrame, d: &SlotDraw) -> Result<(&'static str, [u
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
     let back = f.inventory_back;
-    // 2096: favorited with retainFavoriteOnMoveAt (contexts 0, 1, 2, 5, 32): 0 and 2 draw background 10 (no colour change).
-    if !air && it.favorited != 0 && (d.context == 0 || d.context == 2) {
+    // 2096: favorited with retainFavoriteOnMoveAt (contexts 0, 1, 2, 5, 32): 0, 1 and 2 draw background 10 (no colour change).
+    if !air && it.favorited != 0 && (d.context == 0 || d.context == 1 || d.context == 2) {
         return Ok(("Images/Inventory_Back10", back));
     }
     // 2100: the new-and-shiny highlight: the override picks it; otherwise the client option decides, which is a named gap.
@@ -697,8 +703,8 @@ mod coin_draw_tests {
         }
     }
 
-    /// A batch with one open begin, and the assets for the coin sheets (1 x 8 frames: 16 x 64 is an 8-pixel frame,
-    /// 64 x 512 is a 64-pixel frame that the size limit fits to 32). The sizes are test values, not the extracted ones.
+    /// A batch with one open begin and one texture of the given size. The coin tests pass the extracted sizes (`coin::COIN_TEXTURES`);
+    /// the size-limit test passes a synthetic sheet, since it tests the rule and not a real texture.
     fn setup(name: &str, w: u32, h: u32) -> (UiBatch, Assets) {
         let mut assets = Assets::new();
         assets.add(name, w, h);
@@ -717,21 +723,21 @@ mod coin_draw_tests {
 
     #[test]
     fn coin_draw_takes_frame_from_the_sheet_and_centres_the_origin() {
-        // Coin 72 (Coin_1), frame 3 of a 16 x 64 sheet: the frame is 16 x 8 at y 24 (one column, eight rows).
-        let (mut batch, assets) = setup("Images/Coin_1", 16, 64);
+        // Coin 72 (Coin_1, 12 x 128), frame 3: the frame is 12 x 16 at y 48 (one column, eight rows). It fits the limit: the fit is 1.
+        let (mut batch, assets) = setup("Images/Coin_1", 12, 128);
         let s = draw_item_coin(&mut batch, &assets, 72, 3, [50.0, 60.0], 0.75, 32.0, [255, 255, 255, 255], 0, 255, [0, 0, 0], 1.0).unwrap();
-        assert_eq!(s, 0.75); // 16 x 8 fits the limit: the fit is 1
+        assert_eq!(s, 0.75);
         let (src, dst, color, origin, scale, _) = texture_call(&batch, 0);
-        assert_eq!(src, Some([0, 24, 16, 8]));
+        assert_eq!(src, Some([0, 48, 12, 16]));
         assert_eq!(dst, Dst::Pos([50.0, 60.0]));
-        assert_eq!(origin, [8.0, 4.0]); // the frame's centre
+        assert_eq!(origin, [6.0, 8.0]); // the frame's centre
         assert_eq!(scale, [0.75, 0.75]);
         assert_eq!(color, mul(multiply_rgba(arr(item_get_alpha(72, rgba([255, 255, 255, 255]), 0, 255, [0, 0, 0])), WHITE), 1.0));
     }
 
     #[test]
     fn coin_draw_fits_a_large_frame_to_the_size_limit() {
-        // 64 x 512 sheet: the frame is 64 x 64, width <= height is false -> fit = limit / width = 0.5.
+        // A synthetic 64 x 512 sheet (not an extracted size): the frame is 64 x 64, width <= height is false -> fit = limit / width = 0.5.
         let (mut batch, assets) = setup("Images/Coin_0", 64, 512);
         let s = draw_item_coin(&mut batch, &assets, 71, 0, [0.0, 0.0], 1.0, 32.0, [255, 255, 255, 255], 0, 255, [0, 0, 0], 1.0).unwrap();
         assert_eq!(s, 0.5);
@@ -743,11 +749,11 @@ mod coin_draw_tests {
 
     #[test]
     fn fade_out_draws_the_fading_coin_type_with_its_fade_scale() {
-        // An emptied slot: the coin type 73 keeps drawing (Coin_2), with itemFade * fadeScale = 0.6 in the colour.
-        let (mut batch, assets) = setup("Images/Coin_2", 16, 64);
+        // An emptied slot: the coin type 73 keeps drawing (Coin_2, 12 x 144: frame 1 is 12 x 18 at y 18), with itemFade * fadeScale = 0.6.
+        let (mut batch, assets) = setup("Images/Coin_2", 12, 144);
         draw_item_coin(&mut batch, &assets, 73, 1, [5.0, 5.0], 1.0, 32.0, [255, 255, 255, 255], 0, 255, [0, 0, 0], 0.6).unwrap();
         let (src, _, color, _, _, _) = texture_call(&batch, 0);
-        assert_eq!(src, Some([0, 8, 16, 8]));
+        assert_eq!(src, Some([0, 18, 12, 18]));
         let full = mul(multiply_rgba(arr(item_get_alpha(73, rgba([255, 255, 255, 255]), 0, 255, [0, 0, 0])), WHITE), 1.0);
         assert_eq!(color, mul(full, 0.6));
     }
@@ -755,11 +761,11 @@ mod coin_draw_tests {
     #[test]
     fn coin_hook_is_lifted_for_inventory_contexts_only() {
         let f = slot_frame();
-        for ctx in [0, 2] {
+        for ctx in [0, 1, 2, 6, 13, 36] {
             assert!(check_hooks(&f, &frame_of(71, 1, ctx)).is_ok(), "context {ctx} draws the coin");
         }
-        // Chests (3, 4 until 8d5) and the hotbar keep the named hook.
-        for ctx in [3, 4, 13] {
+        // Chests (3, 4 until 8d5) keep the named hook.
+        for ctx in [3, 4] {
             assert_eq!(check_hooks(&f, &frame_of(72, 2, ctx)), Err(SlotDrawError::Coin), "context {ctx}");
         }
         // An air slot passes the hooks (the fade-out path), for any context.

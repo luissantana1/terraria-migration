@@ -3633,7 +3633,7 @@ pub fn draw_hotbar_lock_icon(batch: &mut UiBatch, assets: &Assets, l: &LockIcon)
 /// `DrawInventory`'s grid (Main.cs 41905-41926, `inventoryScale` 0.85): ten columns (i) of five rows (j), slot `i + 10 j`, drawn
 /// column by column; the position is `(int)(20 + 56 i * 0.85)` by `(int)(20 + 56 j * 0.85)` (the `num + num2` of `DrawInventory` are 0).
 /// `items[k]` is inventory slot k (k < 50). The mouse branches of the vanilla loop are input (8e1 and 8d2), not draws.
-pub fn inventory_grid(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, f: &crate::slot::SlotFrame, items: &[crate::slot::InvItem]) -> Result<(), crate::slot::SlotDrawError> {
+pub fn inventory_grid(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, f: &crate::slot::SlotFrame, items: &[crate::slot::InvItem], coin: &mut crate::coin::CoinSlotState) -> Result<(), crate::slot::SlotDrawError> {
     assert!(items.len() >= 50, "inventory_grid: 50 slots");
     let scale = 0.85f32;
     for i in 0..10 {
@@ -3643,21 +3643,70 @@ pub fn inventory_grid(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, i
             let slot = i + j * 10;
             let it = items[slot as usize];
             let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 0, slot, position: [x, y], light: [0, 0, 0, 0], scale, count: -1, animated: it.animated, pulse: 0, };
-            crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &crate::coin::CoinDrawState::default(), input)?;
+            let cd = coin.update_draw_state(slot as usize, 0, coin_item(&it));
+            crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &cd, input)?;
         }
+    }
+    Ok(())
+}
+
+/// The `CoinSlot.UpdateDrawState` input of a slot: its item type and stack (air slots pass their record as it is).
+fn coin_item(it: &crate::slot::InvItem) -> crate::coin::CoinItem {
+    crate::coin::CoinItem { item_type: it.item.type_, stack: it.item.stack }
+}
+
+/// `mouseTextColor` label of `DrawInventory` (Main.cs 42638-42642 "Coins", 42656-42659 "Ammo"): `MouseText` at `(x, 84 + (h - h * ratio) / 2)`,
+/// scale `0.75 * ratio`, where `ratio` is the width of the C# literal over the width of the `Lang.inter` text, and `h` the literal's
+/// height. The colour is `mouseTextColor` in all three channels and alpha. `literal` is the C# string, `text` the Lang value (English).
+fn inventory_label(batch: &mut UiBatch, fonts: &TextFonts, f: &crate::slot::SlotFrame, literal: &str, text: &str, x: f32) -> Result<(), crate::slot::SlotDrawError> {
+    let m_lit = measure(fonts, FontId::MouseText, &u16s(literal));
+    let m_txt = measure(fonts, FontId::MouseText, &u16s(text));
+    let ratio = m_lit[0] / m_txt[0];
+    let y = 84.0f32 + (m_lit[1] - m_lit[1] * ratio) / 2.0;
+    let c = f.mouse_text_colour;
+    draw_string(batch, fonts, FontId::MouseText, &u16s(text), [x, y], [c, c, c, c], [0.0, 0.0], [0.75 * ratio, 0.75 * ratio])?;
+    Ok(())
+}
+
+/// `Lang.inter[26]` ("Coins" in English) at x 496 (Main.cs 42638-42642).
+pub fn inventory_coins_label(batch: &mut UiBatch, fonts: &TextFonts, f: &crate::slot::SlotFrame) -> Result<(), crate::slot::SlotDrawError> {
+    inventory_label(batch, fonts, f, "Coins", "Coins", 496.0)
+}
+
+/// `Lang.inter[27]` ("Ammo" in English) at x 532 (Main.cs 42656-42659). Drawn before the ammo row, as its own call: the recorded
+/// section `DrawInventoryAmmo` starts at the row, so the label is not part of `inventory_ammo`.
+pub fn inventory_ammo_label(batch: &mut UiBatch, fonts: &TextFonts, f: &crate::slot::SlotFrame) -> Result<(), crate::slot::SlotDrawError> {
+    inventory_label(batch, fonts, f, "Ammo", "Ammo", 532.0)
+}
+
+/// `DrawInventory`'s coin row (Main.cs 42638-42655): the "Coins" label, then slots 50-53 in context 1 at x 497 and
+/// `y = (int)(85 + n * 56 * 0.6 + 20)`, scale 0.6, each with its `CoinSlot` state (`update_draw_state`, context 1).
+/// `items[n]` is slot 50 + n.
+pub fn inventory_coin_row(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, f: &crate::slot::SlotFrame, items: &[crate::slot::InvItem; 4], coin: &mut crate::coin::CoinSlotState) -> Result<(), crate::slot::SlotDrawError> {
+    inventory_coins_label(batch, fonts, f)?;
+    let scale = 0.6f32;
+    for n in 0..4 {
+        let y = (85.0f32 + (n * 56) as f32 * scale + 20.0) as i32 as f32;
+        let it = items[n as usize];
+        let slot = 50 + n;
+        let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 1, slot, position: [497.0, y], light: [0, 0, 0, 0], scale, count: -1, animated: it.animated, pulse: 0, };
+        let cd = coin.update_draw_state(slot as usize, 1, coin_item(&it));
+        crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &cd, input)?;
     }
     Ok(())
 }
 
 /// `DrawInventory`'s ammo row (Main.cs 42652-42672, `inventoryScale` 0.6): context 2, slots 54-57 at x 534, y `(int)(85 + 56 n * 0.6 + 20)`.
 /// `items[n]` is slot 54 + n. The coin row (context 1, slots 50-53) is 8d3.
-pub fn inventory_ammo(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, f: &crate::slot::SlotFrame, items: &[crate::slot::InvItem; 4]) -> Result<(), crate::slot::SlotDrawError> {
+pub fn inventory_ammo(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, f: &crate::slot::SlotFrame, items: &[crate::slot::InvItem; 4], coin: &mut crate::coin::CoinSlotState) -> Result<(), crate::slot::SlotDrawError> {
     let scale = 0.6f32;
     for n in 0..4 {
         let y = (85.0f32 + (n * 56) as f32 * scale + 20.0) as i32 as f32;
         let it = items[n as usize];
-        let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 2, slot: 54 + n, position: [534.0, y], light: [0, 0, 0, 0], scale, count: -1, animated: it.animated, pulse: 0, };
-        crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &crate::coin::CoinDrawState::default(), input)?;
+        let slot = 54 + n;
+        let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 2, slot, position: [534.0, y], light: [0, 0, 0, 0], scale, count: -1, animated: it.animated, pulse: 0, };
+        let cd = coin.update_draw_state(slot as usize, 2, coin_item(&it));
+        crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &cd, input)?;
     }
     Ok(())
 }
@@ -3665,7 +3714,7 @@ pub fn inventory_ammo(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, i
 /// `DrawTrashItemSlot(pivotTopLeftX, pivotTopLeftY)` (Main.cs 43251-43268): context 6 at `(448 + px, 258 + py)`, scale 0.85. While
 /// `ChestOrShopUIVisible` (a client UI flag, an input) the slot moves to `(453 + px, 426 + py)` with scale 0.755. The pivot is the
 /// layout's (the caller passes it; DrawInventory passes (0, 0)).
-pub fn inventory_trash(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, f: &crate::slot::SlotFrame, item: crate::slot::InvItem, pivot: [i32; 2], chest_or_shop_visible: bool) -> Result<(), crate::slot::SlotDrawError> {
+pub fn inventory_trash(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, f: &crate::slot::SlotFrame, item: crate::slot::InvItem, pivot: [i32; 2], chest_or_shop_visible: bool, coin: &mut crate::coin::CoinSlotState) -> Result<(), crate::slot::SlotDrawError> {
     let (mut x, mut y, scale) = (448 + pivot[0], 258 + pivot[1], 0.85f32);
     let mut scale = scale;
     if chest_or_shop_visible {
@@ -3674,5 +3723,7 @@ pub fn inventory_trash(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, 
         x += 5;
     }
     let d = crate::slot::SlotDraw { item: item.item, color: item.color, context: 6, slot: 0, position: [x as f32, y as f32], light: [0, 0, 0, 0], scale, count: -1, animated: item.animated, pulse: 0, };
-    crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &crate::coin::CoinDrawState::default(), input)
+    // Context 6 has no coin animation (`UpdateDrawState` default branch): the call is made for the same shape as the others.
+    let cd = coin.update_draw_state(0, 6, coin_item(&item));
+    crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &cd, input)
 }

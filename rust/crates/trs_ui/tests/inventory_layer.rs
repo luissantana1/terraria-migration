@@ -161,6 +161,7 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
     let scale_affine = Affine2::scale(1.0);
 
     let secs = sections(&canon);
+    let mut coin = trs_ui::coin::CoinSlotState::default();
     let mut compared = 0usize;
     let mut mismatches: Vec<String> = Vec::new();
     for (label, want) in &secs {
@@ -172,15 +173,15 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
                 if grid.len() != 50 {
                     return Err(format!("{} [inv-slot] grid lines, want 50", grid.len()));
                 }
-                inventory_grid(&mut batch, &assets, &fonts, &text, &frame, &grid).map_err(|e| format!("{label}: {e:?}"))?;
+                inventory_grid(&mut batch, &assets, &fonts, &text, &frame, &grid, &mut coin).map_err(|e| format!("{label}: {e:?}"))?;
             }
             "DrawInventoryAmmo" => {
                 let a: [InvItem; 4] = ammo.clone().try_into().map_err(|_| "ammo count: want 4".to_string())?;
-                inventory_ammo(&mut batch, &assets, &fonts, &text, &frame, &a).map_err(|e| format!("{label}: {e:?}"))?;
+                inventory_ammo(&mut batch, &assets, &fonts, &text, &frame, &a, &mut coin).map_err(|e| format!("{label}: {e:?}"))?;
             }
             "DrawTrashItemSlot" => {
                 let t = trash.ok_or("no [inv-slot] trash line")?;
-                inventory_trash(&mut batch, &assets, &fonts, &text, &frame, t, [0, 0], chest).map_err(|e| format!("{label}: {e:?}"))?;
+                inventory_trash(&mut batch, &assets, &fonts, &text, &frame, t, [0, 0], chest, &mut coin).map_err(|e| format!("{label}: {e:?}"))?;
             }
             other => return Err(format!("unknown section {other}")),
         }
