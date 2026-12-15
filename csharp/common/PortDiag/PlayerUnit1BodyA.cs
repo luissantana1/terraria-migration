@@ -165,11 +165,6 @@ internal static unsafe partial class PlayerBridge
 				handled = true;
 				break;
 			}
-			case 201012: // Chest.CanDestroyChest(x, y) for the smart cursor (plan 70, 8c1 part 10; per call; retire with native chests, 8d5)
-				result->BoolValue = (byte)(Chest.CanDestroyChest(c.Ints[1], c.Ints[2]) ? 1 : 0);
-				result->IntValue = result->BoolValue;
-				handled = true;
-				break;
 			case 201011: // smart cursor lookup (25609-25620): the try/catch around SmartCursorLookup; SmartInteractLookup is case 201013
 				// Plan 70, 8c1 part 12 (sub-slice 3): mode 1 = a peer's HeldItem.pick, per call (i2 = Main.player index); no lookup runs.
 				if (c.Ints[1] == 1)

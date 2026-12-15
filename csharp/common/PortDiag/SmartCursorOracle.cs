@@ -25,7 +25,9 @@ internal static unsafe class SmartCursorOracle
 	private static extern int trs_smart_cursor_lookup(int* ints, float* floats, double* doubles, float* grap, int nGrap, int* peerI, float* peerF, int nPeer, NativeNpc* npcs, int nNpc, IntPtr chestCb, int* output);
 
 	private static readonly FieldInfo LockedCont = typeof(SmartCursorHelper).GetField("_lockedContinuityCoords", BindingFlags.NonPublic | BindingFlags.Static);
-	private static readonly ChestCb Cb = (x, y) => Chest.CanDestroyChest(x, y) ? 1 : 0;
+	// Plan 70 8d2e part F (201012 retired): the chest query is the native store's answer when the store is on (flushed once per
+	// lookup below), else the managed Chest.CanDestroyChest.
+	private static readonly ChestCb Cb = (x, y) => ChestBridge.On ? ChestBridge.CanDestroyNative(x, y) : (Chest.CanDestroyChest(x, y) ? 1 : 0);
 	private static long _showing, _calls, _mismatches, _unavailable, _managedThrows, _simErrors;
 	private static readonly System.Collections.Generic.List<string> _first = new System.Collections.Generic.List<string>();
 	private static int[] _out = new int[13];
@@ -76,6 +78,7 @@ internal static unsafe class SmartCursorOracle
 			NPC n = Main.npc[i];
 			npcs[i] = new NativeNpc { X = (int)n.position.X, Y = (int)n.position.Y, Width = n.width, Height = n.height, Active = n.active ? (byte)1 : (byte)0 };
 		}
+		if (ChestBridge.On) ChestBridge.BeforeNative();
 		fixed (int* o = _out)
 		{
 			int status = trs_smart_cursor_lookup(ints, floats, doubles, grap, nGrap, peerI, peerF, 255, npcs, nNpc, Marshal.GetFunctionPointerForDelegate(Cb), o);

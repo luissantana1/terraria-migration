@@ -57,6 +57,8 @@ ARRAYS = {
     "buffType": ("int", 44, "Player.maxBuffs"),
     "buffTime": ("int", 44, "Player.maxBuffs"),
     "buffImmune": ("bits", 401, "BuffID.Count"),
+    # Plan 70 8d2e part F (decision 42): the chest-stack flags of the inventory (Player.cs 1561, bool[59]), an 8-byte sim field.
+    "inventoryChestStack": ("bits", 59, None),
     "grappling": ("int", 20, None),
     "hurtCooldowns": ("int", 6, "ImmunityCooldownID.Count"),
     "doubleTapCardinalTimer": ("int", 4, None),

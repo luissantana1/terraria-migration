@@ -243,6 +243,16 @@ impl ChestStore {
         self.coords.get(&(x, y)).copied().unwrap_or(-1)
     }
 
+    /// `Chest.CanDestroyChest(x, y)` (Chest.cs 603-617, plan 70 8d2e part F): true when no chest is at (x, y) (the coordinate map
+    /// misses, vanilla's `return true`); else false when a row that is present (`item[i] != null`) holds an item (type > 0 and
+    /// stack > 0) among the chest's `maxItems` rows.
+    pub fn can_destroy(&self, x: i32, y: i32) -> bool {
+        let Ok(rec) = self.get(self.find(x, y)) else {
+            return true;
+        };
+        !rec.items.iter().zip(rec.present.iter()).any(|(it, &p)| p != 0 && it.type_ > 0 && it.stack > 0)
+    }
+
     pub fn count(&self) -> usize {
         self.count
     }
@@ -500,6 +510,14 @@ pub extern "C" fn trs_chest_count() -> i32 {
 #[no_mangle]
 pub extern "C" fn trs_chest_find(x: i32, y: i32) -> i32 {
     crate::guard(|| store().find(x, y))
+}
+
+/// `trs_chest_can_destroy` (plan 70 8d2e part F): `Chest.CanDestroyChest(x, y)` over the native store, 1 or 0. Answers the
+/// smart cursor's chest query natively (the host query 201012 is retired). The caller flushes the managed rows first
+/// (`ChestBridge.BeforeNative`).
+#[no_mangle]
+pub extern "C" fn trs_chest_can_destroy(x: i32, y: i32) -> i32 {
+    crate::guard(|| i32::from(store().can_destroy(x, y)))
 }
 
 /// `trs_chest_info`: the fixed fields of one entry (`ChestInfoC`); an absent entry is `ERR_ABSENT`.
@@ -782,5 +800,74 @@ mod tests {
         assert_eq!(KEYS, WORLD_CHESTS + 255 * 4);
         let mut st = ChestStore::new();
         assert_eq!(st.assign(KEYS as i32, 0, 0, 0, &[], &[], &[]), Err(ERR_INDEX));
+    }
+
+    #[test]
+    fn can_destroy_follows_vanilla_chest_can_destroy() {
+        let mut st = ChestStore::new();
+        // No chest at the coordinates: vanilla returns true.
+        assert!(st.can_destroy(10, 20));
+        // An empty chest: true.
+        st.assign(3, 10, 20, 0, &vec![rec(0, 0); 40], &vec![1; 40], &[]).unwrap();
+        assert!(st.can_destroy(10, 20));
+        // A row with type > 0 and stack > 0 blocks it.
+        let mut items = vec![rec(0, 0); 40];
+        items[39] = rec(5, 2);
+        st.assign(4, 30, 40, 0, &items, &vec![1; 40], &[]).unwrap();
+        assert!(!st.can_destroy(30, 40));
+        // The same row, but the managed slot is null (presence 0): not an item, true.
+        let mut present = vec![1u8; 40];
+        present[39] = 0;
+        st.assign(5, 50, 60, 0, &items, &present, &[]).unwrap();
+        assert!(st.can_destroy(50, 60));
+        // A stack of 0, or a type of 0, does not block.
+        let mut stack0 = vec![rec(0, 0); 40];
+        stack0[0] = rec(7, 0);
+        stack0[1] = rec(0, 3);
+        st.assign(6, 70, 80, 0, &stack0, &vec![1; 40], &[]).unwrap();
+        assert!(st.can_destroy(70, 80));
+        // The same chest after its item is taken away (native write of an empty row): true again.
+        st.native_set(4, 39, ItemRecord::new_item(), 1).unwrap();
+        assert!(st.can_destroy(30, 40));
+    }
+
+    #[test]
+    fn can_destroy_uses_the_coordinate_map_of_the_newest_chest() {
+        let mut st = ChestStore::new();
+        let mut items = vec![rec(0, 0); 40];
+        items[0] = rec(9, 1);
+        st.assign(1, 5, 5, 0, &items, &vec![1; 40], &[]).unwrap();
+        assert!(!st.can_destroy(5, 5));
+        // A second chest at the same coordinates (empty): the map points at it, so the answer is true.
+        st.assign(2, 5, 5, 0, &vec![rec(0, 0); 40], &vec![1; 40], &[]).unwrap();
+        assert_eq!(st.find(5, 5), 2);
+        assert!(st.can_destroy(5, 5));
+        // Removing the newer chest removes the key: no chest at (5, 5), true.
+        st.remove(2).unwrap();
+        assert!(st.can_destroy(5, 5));
+    }
+
+    #[test]
+    fn can_destroy_ignores_banks_and_unknown_indexes() {
+        let mut st = ChestStore::new();
+        let mut items = vec![rec(0, 0); 40];
+        items[0] = rec(9, 1);
+        // A bank has no coordinate key (x = y = 0 in the table), so (0, 0) is not a chest here.
+        st.assign(bank_key(0, 0).unwrap(), 0, 0, FLAG_BANK, &items, &vec![1; 40], &[]).unwrap();
+        assert_eq!(st.find(0, 0), -1);
+        assert!(st.can_destroy(0, 0));
+        // The sentinel of `find` (-1) never reads a row.
+        assert!(st.can_destroy(-1, -1));
+    }
+
+    #[test]
+    fn find_is_the_coordinate_map_and_ffi_answers_one_or_zero() {
+        // The native find of FindChest: the index of the chest at (x, y), -1 when none (the same map as `find`).
+        let mut st = ChestStore::new();
+        st.assign(12, 100, 200, 0, &vec![rec(0, 0); 40], &vec![1; 40], &[]).unwrap();
+        assert_eq!(st.find(100, 200), 12);
+        assert_eq!(st.find(200, 100), -1);
+        // The FFI wrapper: no chest at a coordinate no test uses, so 1.
+        assert_eq!(trs_chest_can_destroy(-30_000, -30_000), 1);
     }
 }

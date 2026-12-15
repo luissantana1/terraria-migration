@@ -5231,3 +5231,50 @@ Battery off (`SLOT_CHEST_BATTERY=0 CHEST_BUTTON_BATTERY=0`, log `reports/run-ser
 
 ### Handoff
 - F NOT started. Snapshot v49, ABI unchanged beyond decision 45, no new effect op. Commits local, not pushed.
+
+## 8d2e part F status (2026-12-15): the close rule in the sim tick DONE; the `inventoryChestStack` sim field DONE (record) with its gate switch NOT DONE; native `chest_can_destroy` DONE (smart cursor oracle), native `chest_find` as a Rust function DONE with the managed callers NOT re-pointed; host row 201012 RETIRED; 8d2e NOT complete (part D PARTLY, E2 not started)
+
+Start: the tree after part E-d (parent of this commit; decision 46 kept). Snapshot v49, no bump, no new client-kept value, no new effect op, no play test, no batteries or sweeps (VALIDATION_RULES: compile plus the unit tests this part touches). Local commit, not pushed.
+
+### Part table (plan row F, the sub-items)
+
+| item | status | what |
+|---|---|---|
+| (1) close rule out of the draw path | DONE | rewriter mode `chest-close-extract` (`RewriteChestCloseExtract`, `tools/rewriter/Rewriter.cs`); applied by hand to `server/` and `host/` (`--apply`), rerun prints `chest-close-extract already applied: 0 edit(s)` on both trees |
+| (2) `inventoryChestStack` as an 8-byte sim field | PARTLY | the field is in `PlayerRecord` (generator `tools/gen-player-record.py`, ARRAYS entry `inventoryChestStack` bits 59 = 2 words), filled by the existing `PlayerBridge.Pack` and written back by `Apply`; writers stay managed. The click gate is NOT switched (see gap G1) |
+| (3) native `FindChest` and `CanDestroyChest` | PARTLY | `ChestStore::can_destroy` (Rust, `chest_store.rs`), `trs_chest_can_destroy` (FFI), unit tests; `trs_chest_find` / `ChestStore::find` were already there (part A) and are now tested. The managed callers of `Chest.FindChest` (many) are NOT re-pointed (gap G2) |
+| (4) host row 201012 retired (plan 63 Host table) | DONE | the row in plan 63 says RETIRED; the `case 201012` in `csharp/common/PortDiag/PlayerUnit1BodyA.cs` is removed; the smart cursor oracle's chest callback is the native store (`ChestBridge.CanDestroyNative`, flushed once per lookup by `SmartCursorOracle`) |
+
+### What was done (exact)
+
+- **Close rule (1).** Pristine `Main.DrawInventory` (Main.cs 42714-42717): `if (player[myPlayer].chest > -1 && !tileContainer[tile[player[myPlayer].chestX, player[myPlayer].chestY].type]) { player[myPlayer].chest = -1; }`. The mode copies that if byte for byte into `internal static void ChestCloseRuleCSharp()` (after `DrawInventory`), removes the if from `DrawInventory`, and adds the call `ChestCloseRuleCSharp();` right after `global::Terraria.PortDiag.SimHost.BeginTick();` in `Main.DoUpdateInWorld_Inner`. So it runs once per world update, before the sim phases, and is not behind the sim guard. The mode needs the `sim-tick` mode to have run first (it finds the BeginTick statement). Results: `server/Terraria/Main.cs` 42920-42926 and the call at 17947; `host/Terraria/Main.cs` the same shape.
+- **Field (2).** `inventoryChestStack` is `bool[59]` (Player.cs 1561). The generated record now holds it as `inventory_chest_stack: [u32; 2]` (record.rs 752), `PLAYER_RECORD_SIZE` 10017 -> 10025, and the C# mirror `NativePlayerRecord` and Pack/Apply in `PlayerRecord.g.cs` (regenerated; `--check` after regeneration reports unchanged). Helpers `inventory_chest_stack_bit` / `set_inventory_chest_stack_bit` (player.rs), test `player::inventory_chest_stack_tests::the_field_is_eight_bytes_and_holds_59_flags`.
+- **Native checks (3).** `ChestStore::can_destroy(x, y)` (chest_store.rs): no chest at (x, y) (the coordinate map misses) is true; else false when a present row has type > 0 and stack > 0 among the chest's rows. `trs_chest_can_destroy(x, y)` returns 1 or 0. Tests: `chest_store::tests::can_destroy_follows_vanilla_chest_can_destroy`, `can_destroy_uses_the_coordinate_map_of_the_newest_chest`, `can_destroy_ignores_banks_and_unknown_indexes`, `find_is_the_coordinate_map_and_ffi_answers_one_or_zero`.
+- **201012 (4).** `ChestBridge` gets the `trs_chest_can_destroy` import and `CanDestroyNative`. `SmartCursorOracle.Cb` answers from the native store when `ChestBridge.On` (else the managed `Chest.CanDestroyChest`), and calls `ChestBridge.BeforeNative()` once before each lookup. The Rust side had no caller of `SVC_CHEST_CAN_DESTROY` (only the constant in `u1_body_a.rs`), so no Rust change was needed. Plan 63 Host table row 336 is RETIRED; row 343 no longer lists 201012 as kept.
+
+### Gates (what was run; the user's rule is compile-only for a part)
+
+- `cargo build --release -p terraria_rs`: `Finished \`release\` profile [optimized] target(s) in 24.80s` (758 warnings, the crate's usual count; no errors).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`.
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`.
+- `cd rust && cargo test --release -p terraria_rs chest`: `test result: ok. 42 passed; 0 failed` (the chest_store, u56_slot chest, v49 snapshot tests).
+- `cargo test --release -p terraria_rs inventory_chest_stack`: `test result: ok. 1 passed; 0 failed`.
+- `tools/rewriter/build.sh`: `rewriter build exit=0 errors=0`.
+- NOT run (by the user's rule): sweeps, censuses, batteries (the smart cursor battery and the close battery), snapshot comparisons, oracle runs, play tests.
+
+### Named gaps (not done in part F, and why)
+
+- **G1, the click gate is not switched (2).** The gate is `ItemSlot.Handle(player[myPlayer].inventory, 0, slot, allowInteract: !inventoryChestStack[slot])` in `Main.DrawInventory` (pristine 41920-41924), plus the clear of a stale flag when the slot is air (41920-41922). The `allowInteract` argument is evaluated in the managed draw path, and the native slot clicks (`RunSlotLeft`, `RunSlotRight`) only run after `Handle` has passed that gate. There is no native gate that reads the flag, so there is no native source to switch to. The gate keeps reading the managed array. Also: the field is refreshed only when a player entry packs the record, so it is as fresh as the last Pack; no sim code reads it yet. The switch belongs to the sim-side click path (a later part) and needs the user's word on where the gate lives.
+- **G2, managed `Chest.FindChest` callers not re-pointed (3).** The native function exists (`ChestStore::find`, `trs_chest_find`, tested). Re-pointing `Chest.FindChest` changes a shared body with many callers (WorldGen, Chest, UI); it needs the census, which is not run under the compile-only rule. Declined for this part.
+- **G3, the close rule now runs on the server too.** Vanilla ran it in the client's draw only (a headless server never drew the inventory, so a server never closed a chest from it). The rule moves into the sim tick, as decision 42 asks, so the headless server now also sets `chest = -1` when the chest's tile is gone. The client result is the same; the server's `Player.chest` now follows the tile one tick earlier than before. This is a difference from vanilla's server; it is covered by decision 42 (not a new decision). Not announced as an engine difference separately.
+- **G4, the record layout changed (shared code).** `PlayerRecord` grows by 8 bytes (10017 -> 10025), which every player entry uses. The C# side checks the layout through `trs_player_layout` (not run here). This is the field plan row F lists, but it is a layout change in shared code: a major change under VALIDATION_RULES, so the full gate set (cargo test workspace, the player census, the sweeps) is needed before close-out. Not run.
+- **G5, the smart cursor battery and the close battery (F's gate list) are not run** (compile-only rule). The change to the oracle's chest callback is the part that needs the smart cursor battery.
+- **G6, 8d2e is NOT complete.** Parts A, B, C, E (E-a to E-d) are done; part D is PARTLY (shift moves, the equip swap and the favourite toggle in chest slots are managed; see part D status); E2 (native `ItemSorting`) is not started; F is done except G1 and G2. Decision 44 approved E2, so 8d2e stays open until D and E2 are done (or the user declines them).
+
+### Commits (local, not pushed)
+
+- `ed2dd12` Plan 70 8d2e part F (local, not pushed; the build-tree outputs `server/` and `host/` are gitignored and were produced by the rewriter modes run by hand).
+
+### Handoff
+
+- The next step is the user's answer on G1 (where the sim-side click gate lives), G2 (whether the managed `FindChest` callers are re-pointed now or in the sim's click part), and whether the record layout change (G4) gets the full gate set before 8d2e closes. Part D's remaining items and E2 are open. Snapshot v49 unchanged.

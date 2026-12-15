@@ -748,6 +748,8 @@ pub struct PlayerRecord {
     pub is_first_fractal_after_image: u8,
     /// `firstFractalAfterImageOpacity (float)`
     pub first_fractal_after_image_opacity: f32,
+    /// `inventoryChestStack` (bool[59]) as bits
+    pub inventory_chest_stack: [u32; 2],
     /// `headRotation (float)`
     pub head_rotation: f32,
     /// `bodyRotation (float)`
@@ -2160,9 +2162,9 @@ pub struct PlayerRecord {
 }
 
 /// `size_of::<PlayerRecord>()`; the C# side checks the same number through `trs_player_layout`.
-pub const PLAYER_RECORD_SIZE: usize = 10017;
+pub const PLAYER_RECORD_SIZE: usize = 10025;
 /// Number of fields in the record (a Vector2 or an array counts once; the extension slot counts).
-pub const PLAYER_RECORD_FIELDS: usize = 1044;
+pub const PLAYER_RECORD_FIELDS: usize = 1045;
 
 impl Default for PlayerRecord {
     /// All zero. Every field is a plain number, so zero is valid.

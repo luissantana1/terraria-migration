@@ -2483,6 +2483,41 @@ impl PlayerRecord {
     pub fn grappling_at(&self, k: i32) -> i32 {
         usize::try_from(k).ok().and_then(|i| { self.grappling }.get(i).copied()).unwrap_or(-1)
     }
+    /// `inventoryChestStack[k]` (plan 70 8d2e part F, decision 42): the 59 flags as bits, 8 bytes (false out of range).
+    pub fn inventory_chest_stack_bit(&self, k: i32) -> bool {
+        bit(&{ self.inventory_chest_stack }, k)
+    }
+    pub fn set_inventory_chest_stack_bit(&mut self, k: i32, value: bool) {
+        let mut words = self.inventory_chest_stack;
+        set_bit(&mut words, k, value);
+        self.inventory_chest_stack = words;
+    }
+}
+
+#[cfg(test)]
+mod inventory_chest_stack_tests {
+    use super::*;
+
+    // Plan 70 8d2e part F: the field is the packed copy of `Player.inventoryChestStack` (bool[59], Player.cs 1561).
+    #[test]
+    fn the_field_is_eight_bytes_and_holds_59_flags() {
+        assert_eq!(std::mem::size_of_val(&{ unsafe { std::mem::zeroed::<PlayerRecord>() }.inventory_chest_stack }), 8);
+        let mut r: PlayerRecord = unsafe { std::mem::zeroed() };
+        assert!(!r.inventory_chest_stack_bit(0));
+        r.set_inventory_chest_stack_bit(0, true);
+        r.set_inventory_chest_stack_bit(5, true);
+        r.set_inventory_chest_stack_bit(58, true);
+        assert!(r.inventory_chest_stack_bit(0) && r.inventory_chest_stack_bit(5) && r.inventory_chest_stack_bit(58));
+        assert!(!r.inventory_chest_stack_bit(59));
+        assert!(!r.inventory_chest_stack_bit(-1));
+        // Bit 58 is bit 26 of word 1, as the generated Pack writes it (`b >> 5`, `1u << (b & 31)`).
+        assert_eq!({ r.inventory_chest_stack }[1], 1u32 << 26);
+        r.set_inventory_chest_stack_bit(58, false);
+        assert_eq!({ r.inventory_chest_stack }, [(1u32 << 0) | (1u32 << 5), 0]);
+        // Out-of-range writes change nothing.
+        r.set_inventory_chest_stack_bit(64, true);
+        assert_eq!({ r.inventory_chest_stack }, [(1u32 << 0) | (1u32 << 5), 0]);
+    }
 }
 
 /// Bit `b` of a bool-array bit set (false out of range).

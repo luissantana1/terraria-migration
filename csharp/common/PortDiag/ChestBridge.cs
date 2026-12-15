@@ -40,6 +40,7 @@ internal static unsafe class ChestBridge
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_chest_remove(int index);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_chest_count();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_chest_find(int x, int y);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_chest_can_destroy(int x, int y);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_chest_info(int index, ChestInfoC* info);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_chest_get_item(int index, int slot, NativeItemRecord* record, byte* present);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_chest_get_name(int index, char* name, int cap);
@@ -297,6 +298,10 @@ internal static unsafe class ChestBridge
 		BindBanks();
 		FlushAll();
 	}
+
+	/// Plan 70 8d2e part F: `Chest.CanDestroyChest(x, y)` answered by the native store (`trs_chest_can_destroy`, 1 or 0). The
+	/// caller calls BeforeNative once before a run of queries; this does not flush (the smart cursor oracle does it per lookup).
+	internal static int CanDestroyNative(int x, int y) => trs_chest_can_destroy(x, y);
 
 	/// A native write to one row (the rule of plan 70 8d2e (b): the managed changes are flushed first, then the native write
 	/// is made; the managed getter applies it later). Census fixture and tests only in part A.
