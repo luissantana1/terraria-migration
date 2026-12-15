@@ -817,6 +817,9 @@ pub const PLAYER_ENTRY_SLOT_HIDE: i32 = 901;
 // (Sort) natively, as CALL op `SLOT_FX_SORT_CHEST`; buttons 0-3 and unknown ids decline to the managed body. Unit 56, the next
 // free entry of the unit. Item rows: none (the sort works on the open container, not the owner's table).
 pub const PLAYER_ENTRY_CHEST_BUTTON: i32 = 902;
+// Plan 70 8d4b (kind I, command kind 9, decision 58): the inventory sort button (`Main.DrawInventory` 42772-42782). No container:
+// the sort works on the owner's inventory rows 0..=58. Unit 56, the next free entry of the unit (911 is the last).
+pub const PLAYER_ENTRY_INV_SORT: i32 = 903;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1496,6 +1499,10 @@ pub const SLOT_FX_SORT_CHEST: i32 = 9;
 /// vanilla glow loop's order: i2 slot, i3 chest (0 or 1), floats[0] the glow value (f32). Number 8 stays reserved for
 /// `SLOT_FX_CHEST_SYNC` (plan 70).
 pub const SLOT_FX_SET_GLOW: i32 = 10;
+/// `ItemSorting.SortInventory()` (plan 70 8d4c, decision 61): the host fallback of the inventory sort (kind 9, entry 903) when
+/// the native plan declines (overflow spawn, netMode 1, `SortError`, a missing table or name). No operands (the host runs the
+/// vanilla body on the local player). Number 8 stays reserved for `SLOT_FX_CHEST_SYNC`.
+pub const SLOT_FX_SORT_INVENTORY: i32 = 11;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -1718,6 +1725,10 @@ pub const PLAYER_LOCAL_CMD_SLOT_HIDE: u16 = 7;
 /// [`PLAYER_ENTRY_CHEST_BUTTON`]. `ints[0]` the button id (`u56_slot::CHEST_BUTTON_*`: 0 loot all, 1 deposit all, 2 quick stack,
 /// 3 restock, 4 sort), `ints[1]` and `ints[2]` reserved (0). Wire format fixed in plan 70 8d2e E-a.
 pub const PLAYER_LOCAL_CMD_CHEST_BUTTON: u16 = 8;
+/// Kind I `INV_SORT` (plan 70 8d4b, decision 58): the inventory sort button, run as entry [`PLAYER_ENTRY_INV_SORT`]. `ints[0]` the
+/// flags (only `u56_slot::SLOT_FLAG_PENDING_ACTIONS` may be set: the pending inventory actions of `LocalPlayerHasPendingInventoryActions`),
+/// `ints[1]` and `ints[2]` reserved (0). Wire format fixed in plan 70 8d4b. No input bit; the client sender does not exist yet (Q5).
+pub const PLAYER_LOCAL_CMD_INV_SORT: u16 = 9;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2098,7 +2109,7 @@ pub const fn player_item_rows(entry: i32) -> usize {
     } else if entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE {
         // Unit 56: the inventory rows, the loose row 59 (`Main.mouseItem`) and, for 898, the loose row 60 (`trashItem`).
         PLAYER_ITEM_ROWS_ABI33
-    } else if entry == PLAYER_ENTRY_CHEST_BUTTON {
+    } else if entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT {
         // Unit 56 kind G (plan 70 8d2e E-b): DepositAll and QuickStack write the inventory rows (0..=57, 58 unused).
         PLAYER_ITEM_ROWS_ABI33
     } else if entry < PLAYER_ENTRY_FIRST_ITEM || (entry >= PLAYER_ENTRY_FIRST_ABI35 && !is_kill_me_item_entry(entry)) {

@@ -27,7 +27,7 @@ use super::*;
 pub const ADMITTED: bool = true;
 
 pub fn admits(entry: i32) -> bool {
-    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE || entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE || entry == PLAYER_ENTRY_CHEST_BUTTON)
+    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE || entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE || entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT)
 }
 
 pub const SLOT_FLAG_MOUSE_RIGHT: i32 = 1 << 0;
@@ -140,6 +140,9 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
     }
     if state.args.kind as i32 == PLAYER_ENTRY_CHEST_BUTTON {
         return advance_chest_button(state, host, ctx);
+    }
+    if state.args.kind as i32 == PLAYER_ENTRY_INV_SORT {
+        return advance_inv_sort(state, host, ctx);
     }
     match (state.phase, host) {
         (0, None) => start(state, ctx),
@@ -1153,6 +1156,157 @@ fn native_sort_step(state: &mut PlayerState, plan: (Vec<ItemRecord>, SortOutput)
     done_chest_button(state)
 }
 
+// ---- Plan 70 8d4b, kind I `INV_SORT` (command kind 9), entry 903: the inventory sort button ----
+//
+// Vanilla `Main.DrawInventory` 42772-42782: a click (`mouseLeft && mouseLeftRelease`, outside the pending actions) calls
+// `ItemSorting.SortInventory()` (1560) and then `SoundEngine.PlaySound(12)`. `SortInventory` does nothing when
+// `HasLockedInventory()` (`IsStackingItems()` or the pending flag); otherwise `SortCoins` (unless `HasItem(905)`), `SortAmmo`,
+// then `Sort` over the non-ignored slots. Order here: glows (CALL 866 op 10, one per resume), the changed rows written with
+// `write_slot`, then sound 12 (`PLAYER_CMD_SOUND`), then DONE. A locked inventory sorts nothing but still plays sound 12 (vanilla).
+//
+// Wire format (fixed by 8d4b): the command record is [`PlayerLocalCommand`] with `kind` 9, `reserved` 0; `ints[0]` the flags
+// (only `SLOT_FLAG_PENDING_ACTIONS` may be set), `ints[1]` and `ints[2]` reserved and 0. Entry args: the same three ints.
+// Declines before any write (the managed body runs): malformed flags or reserved words, an absent inventory row.
+// Native plan declines to the host CALL `SLOT_FX_SORT_INVENTORY` (11, plan 70 8d4c; the host runs vanilla `SortInventory()`):
+// netMode 1, a `SortError`, a missing table or name, an overflow spawn (coins that do not fit), a `SetDefaults` failure.
+// The host route is followed by sound 12 as in vanilla.
+
+const P_INV_GLOW: u16 = 1;
+const P_INV_HOST: u16 = 2;
+const P_INV_SOUND: u16 = 3;
+
+/// The entry arguments (`PLAYER_ENTRY_INV_SORT`) of a kind I record: the three ints as they are.
+pub fn inv_sort_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
+    let ints = cmd.ints;
+    OutWriter::done().int(ints[0]).int(ints[1]).int(ints[2]).build().unwrap_or_default()
+}
+
+/// `PlayerCommand` sound 12 (`SoundEngine.PlaySound(12)`), the same shape as `sound_seven`.
+fn sound_twelve() -> PlayerCommand {
+    let mut c = PlayerCommand::new(PLAYER_CMD_SOUND);
+    c.ints[0] = 12;
+    c.ints[1] = -1;
+    c.ints[2] = -1;
+    c.ints[3] = 1;
+    c.floats[0] = 1.0;
+    c.floats[1] = 0.0;
+    c
+}
+
+/// `Player.IsStackingItems()` (pristine Player.cs 23285-23301): a set `inventoryChestStack` bit over a non-empty row returns
+/// true; a set bit over an empty row is cleared (vanilla's write, kept). Then `disableVoidBag >= 0` is true.
+fn is_stacking_items(state: &mut PlayerState, rows: &[ItemRecord]) -> bool {
+    for i in 0..INVENTORY_LEN_CHEST_STACK {
+        if state.record.inventory_chest_stack_bit(i as i32) {
+            if rows[i].type_ != 0 && rows[i].stack != 0 {
+                return true;
+            }
+            state.record.set_inventory_chest_stack_bit(i as i32, false);
+        }
+    }
+    state.record.disable_void_bag >= 0
+}
+
+const INVENTORY_LEN_CHEST_STACK: usize = 59;
+
+fn start_inv_sort(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let mut a = ArgReader::args(state);
+    let flags = a.int()?;
+    let r1 = a.int()?;
+    let r2 = a.int()?;
+    if flags & !SLOT_FLAG_PENDING_ACTIONS != 0 || r1 != 0 || r2 != 0 {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    let rows = inventory_rows(ctx).map_err(|_| PLAYER_ERR_DECLINED)?;
+    // HasLockedInventory(): IsStackingItems() (evaluated first, as vanilla) or the pending flag.
+    let locked = is_stacking_items(state, &rows) || flags & SLOT_FLAG_PENDING_ACTIONS != 0;
+    if locked {
+        return yield_at(state, P_INV_SOUND, sound_twelve());
+    }
+    match native_inv_sort_plan(state, &rows) {
+        Some(plan) => {
+            state.scratch[3] = 0;
+            inv_sort_step(state, ctx, plan)
+        }
+        None => {
+            let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_SORT_INVENTORY).build()?;
+            yield_at(state, P_INV_HOST, c)
+        }
+    }
+}
+
+/// The native inventory sort (vanilla `SortInventory()` on the owner's rows 0..=58): the rows before the sort and the output,
+/// when it can complete natively. None (nothing written) for netMode 1, a missing table or name, any `SortError`, a
+/// `SetDefaults` failure and an overflow spawn (no route for a spawn: the host call runs it). `rows` must be the 59 inventory rows.
+fn native_inv_sort_plan(state: &PlayerState, rows: &[ItemRecord]) -> Option<(Vec<ItemRecord>, SortOutput)> {
+    use crate::item::registry;
+    use crate::item_sorting::NativeSortLookups;
+    use crate::item_sorting_layers::{sort_inventory, SortTables};
+    use crate::item_sorting_tables::{completes_natively, names, sort_tables};
+    if { state.input.net_mode } == 1 {
+        return None;
+    }
+    let remix = state.input.has(PLAYER_WORLD_REMIX);
+    let tables = sort_tables(remix).ok()?;
+    let names = names()?;
+    let count = registry::item_count().ok()?;
+    let lk = NativeSortLookups { item_count: count };
+    let damage = {
+        let r = &state.record;
+        [r.melee_damage, r.ranged_damage, r.magic_damage, r.minion_damage]
+    };
+    let t = SortTables { records: &tables.records, names: &names, white: &tables.white, lk: &lk };
+    // HasItem(905): inventory[0..58] (vanilla's loop runs to 58), type 905 with stack > 0.
+    let has_905 = rows[..58].iter().any(|r| r.type_ == 905 && r.stack > 0);
+    let failed = std::cell::Cell::new(false);
+    let sd = |r: &mut ItemRecord, ty: i32| {
+        if crate::item_sorting_tables::sort_set_defaults(remix, r, ty).is_err() {
+            failed.set(true);
+        }
+    };
+    let out = sort_inventory(rows, &t, damage, state.record.chest, false, has_905, &sd).ok()?;
+    if failed.get() || !completes_natively(&out.effects) {
+        return None;
+    }
+    Some((rows.to_vec(), out))
+}
+
+/// One step of the native inventory sort: each glow is one CALL 866 op `SLOT_FX_SET_GLOW` (i2 slot, i3 chest, floats[0] the value),
+/// yielded one per resume; then the changed rows are written (`write_slot`, context 0); then sound 12.
+fn inv_sort_step(state: &mut PlayerState, ctx: &PlayerContext, plan: (Vec<ItemRecord>, SortOutput)) -> Result<PlayerCommand, i32> {
+    let (before, out) = plan;
+    let i = state.scratch[3] as usize;
+    if let Some(g) = out.effects.glow.get(i) {
+        state.scratch[3] += 1;
+        let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_SET_GLOW).int(g.slot as i32).bool(g.chest).float(g.value).build()?;
+        return yield_at(state, P_INV_GLOW, c);
+    }
+    for (r, (b, a)) in before.iter().zip(out.rows.iter()).enumerate() {
+        if b != a {
+            write_slot(state, ctx, 0, r as i32, *a)?;
+        }
+    }
+    yield_at(state, P_INV_SOUND, sound_twelve())
+}
+
+fn advance_inv_sort(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    match (state.phase, host) {
+        (0, None) => start_inv_sort(state, ctx),
+        // The plan is recomputed from the rows, which are unchanged until the writes (after the last glow).
+        (P_INV_GLOW, Some(_)) => {
+            let rows = inventory_rows(ctx).map_err(|_| PLAYER_ERR_BAD_STATE)?;
+            let plan = native_inv_sort_plan(state, &rows).ok_or(PLAYER_ERR_BAD_STATE)?;
+            inv_sort_step(state, ctx, plan)
+        }
+        (P_INV_HOST, Some(_)) => yield_at(state, P_INV_SOUND, sound_twelve()),
+        (P_INV_SOUND, Some(_)) => {
+            let c = OutWriter::done().build()?;
+            finish(state, c)
+        }
+        _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
 // ---- Plan 70 8d2e E-b: DepositAll (button 1) and QuickStack (button 2), native ----
 //
 // Vanilla `ChestUI.DepositAll` (pristine ChestUI.cs 471-656) and `QuickStack` (657-822) on the owner's inventory rows 10..49
@@ -2066,7 +2220,8 @@ mod chest_button_tests {
         assert!(admits(PLAYER_ENTRY_CHEST_BUTTON));
         assert_eq!(player_item_rows(PLAYER_ENTRY_CHEST_BUTTON), PLAYER_ITEM_ROWS_ABI33);
         assert!(player_admitted(PLAYER_ENTRY_CHEST_BUTTON));
-        assert!(!player_admitted(PLAYER_ENTRY_CHEST_BUTTON + 1));
+        assert!(player_admitted(PLAYER_ENTRY_INV_SORT));
+        assert!(!player_admitted(PLAYER_ENTRY_CHEST_BUTTON + 2));
     }
 
     #[test]
@@ -3287,5 +3442,275 @@ mod chest_sort_glow_tests {
         let after = container_rows(key).unwrap();
         assert_eq!(after, out.rows, "the sorted rows are written after the last glow");
         test_set_names(None);
+    }
+}
+
+#[cfg(test)]
+mod inv_sort_tests {
+    use super::*;
+    use crate::item_sorting::NativeSortLookups;
+    use crate::item_sorting_layers::{sort_inventory, GlowEffect, SortOutput, SortTables};
+    use crate::item_sorting_tables::{names, sort_set_defaults, sort_tables, test_set_names, TEST_NAMES_LOCK};
+    use crate::player::tests::{item_table, resume_items, run_item_entry};
+
+    fn ready() {
+        let _ = crate::item::registry::set_item_count(crate::item::defaults_table::VANILLA_ITEM_COUNT);
+        crate::item::registry::set_world_conditions(0);
+        test_set_names(Some(vec![String::new(); crate::item::defaults_table::VANILLA_ITEM_COUNT as usize + 48]));
+    }
+
+    /// A real row of type `t` with `stack` (the defaults record, as the sort tables build it).
+    fn row(t: i32, stack: i32) -> ItemRecord {
+        let defaults = sort_tables(false).expect("tables");
+        let mut r = defaults.records[(t + 48) as usize];
+        r.stack = stack;
+        r
+    }
+
+    /// The 59 inventory rows of a fixture, in the item table layout (rows 0..58 set, the rest air).
+    fn fixture(cells: &[(usize, ItemRecord)]) -> Vec<ItemRecord> {
+        let mut v = vec![ItemRecord::new_item(); 59];
+        for (i, r) in cells {
+            v[*i] = *r;
+        }
+        v
+    }
+
+    fn table_with(rows: &[ItemRecord]) -> Vec<PlayerItemRow> {
+        let mut items = item_table();
+        for (i, r) in rows.iter().enumerate() {
+            items[i].record = *r;
+            items[i].present = 1;
+            items[i].sets = 0;
+        }
+        items
+    }
+
+    /// `PlayerRecord` as the sim gives it: no open container, void bag enabled check off (`disableVoidBag` -1).
+    fn record() -> PlayerRecord {
+        let mut r = PlayerRecord::default();
+        r.chest = -1;
+        r.disable_void_bag = -1;
+        r
+    }
+
+    /// The vanilla result on the same rows (the same tables, names and lookups the native plan reads).
+    fn expected(rows: &[ItemRecord], has905: bool) -> SortOutput {
+        let tables = sort_tables(false).expect("tables");
+        let names = names().expect("names");
+        let lk = NativeSortLookups { item_count: crate::item::registry::item_count().expect("count") };
+        let t = SortTables { records: &tables.records, names: &names, white: &tables.white, lk: &lk };
+        let r = PlayerRecord::default();
+        let damage = [r.melee_damage, r.ranged_damage, r.magic_damage, r.minion_damage];
+        let sd = |x: &mut ItemRecord, ty: i32| {
+            sort_set_defaults(false, x, ty).expect("defaults");
+        };
+        sort_inventory(rows, &t, damage, -1, false, has905, &sd).expect("sort")
+    }
+
+    /// Drives entry 903 with `flags` and returns (status, commands as (kind, ints, float)).
+    fn drive(items: &mut [PlayerItemRow], flags: i32, rec: PlayerRecord, net_mode: i32) -> (i32, Vec<(u16, [i32; 4], f32)>) {
+        let args = OutWriter::done().int(flags).int(0).int(0).build().unwrap();
+        let input = PlayerWorldInput { net_mode, ..PlayerWorldInput::default() };
+        let (mut status, mut state, mut c) = run_item_entry(PLAYER_ENTRY_INV_SORT, args, rec, PlayerFacts::default(), input, items);
+        let mut seen = Vec::new();
+        while status == 0 && c.kind != PLAYER_CMD_DONE {
+            let i = { c.ints };
+            seen.push((c.kind, [i[0], i[1], i[2], i[3]], { c.floats }[0]));
+            let (s, n, next) = resume_items(&state, PlayerHostResult::default(), items);
+            status = s;
+            state = n;
+            c = next;
+        }
+        if status == 0 {
+            seen.push((PLAYER_CMD_DONE, [0; 4], 0.0));
+        }
+        (status, seen)
+    }
+
+    fn is_sound12(c: &(u16, [i32; 4], f32)) -> bool {
+        c.0 == PLAYER_CMD_SOUND && c.1[0] == 12
+    }
+
+    /// Checks the sort's commands: one glow CALL (866, op 10) per expected glow, in order, then sound 12, then DONE.
+    fn check_glows_then_sound(seen: &[(u16, [i32; 4], f32)], glows: &[GlowEffect]) {
+        assert_eq!(seen.len(), glows.len() + 2, "glows, sound, done: {seen:?}");
+        for (c, g) in seen.iter().zip(glows.iter()) {
+            assert_eq!(c.0, PLAYER_CMD_CALL);
+            assert_eq!(c.1[0], PLAYER_CALL_SLOT_FX);
+            assert_eq!(c.1[1], SLOT_FX_SET_GLOW, "op 10");
+            assert_eq!(c.1[2], g.slot as i32, "i2 is the slot");
+            assert_eq!(c.1[3], g.chest as i32, "i3 is the chest flag (false for the inventory sort)");
+            assert_eq!(c.2.to_bits(), g.value.to_bits(), "the glow value bit for bit");
+        }
+        assert!(is_sound12(&seen[glows.len()]), "sound 12 after the glows");
+        assert_eq!(seen[glows.len() + 1].0, PLAYER_CMD_DONE);
+    }
+
+    fn fixture_favourites() -> Vec<ItemRecord> {
+        let mut fav = row(1, 1);
+        fav.favorited = 1;
+        let mut fav2 = row(1, 1);
+        fav2.favorited = 1;
+        fixture(&[(0, row(3, 1)), (10, row(5, 1)), (11, fav), (12, row(3, 1)), (30, fav2)])
+    }
+
+    fn fixture_coin_in_grid() -> Vec<ItemRecord> {
+        fixture(&[(0, row(3, 1)), (10, row(5, 1)), (11, row(71, 5)), (12, row(3, 1)), (13, row(74, 1))])
+    }
+
+    fn fixture_full_ammo() -> Vec<ItemRecord> {
+        fixture(&[(10, row(40, 20)), (11, row(5, 1)), (54, row(40, 30)), (55, row(14, 40)), (56, row(40, 10)), (57, row(14, 5))])
+    }
+
+    #[test]
+    fn native_sort_equals_sort_inventory_on_fixtures() {
+        let _g = TEST_NAMES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        ready();
+        let mut changed = 0;
+        for rows in [fixture_favourites(), fixture_coin_in_grid(), fixture_full_ammo()] {
+            let mut items = table_with(&rows);
+            let (status, seen) = drive(&mut items, 0, record(), 0);
+            assert_eq!(status, 0, "the native route completes");
+            let want = expected(&rows, false);
+            if want.rows != rows {
+                changed += 1;
+            }
+            check_glows_then_sound(&seen, &want.effects.glow);
+            for r in 0..59 {
+                assert_eq!(items[r].record, want.rows[r], "row {r} equals sort_inventory's");
+            }
+        }
+        assert!(changed >= 2, "the sort changes the fixtures (non-vacuous)");
+        test_set_names(None);
+    }
+
+    #[test]
+    fn locked_inventory_changes_nothing_and_still_plays_the_sound() {
+        let _g = TEST_NAMES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        ready();
+        let rows = fixture_favourites();
+        // (a) the pending inventory actions (the flag from the command).
+        let mut items = table_with(&rows);
+        let (status, seen) = drive(&mut items, SLOT_FLAG_PENDING_ACTIONS, record(), 0);
+        assert_eq!(status, 0);
+        assert_eq!(seen.len(), 2, "sound and done only: {seen:?}");
+        assert!(is_sound12(&seen[0]));
+        for r in 0..59 {
+            assert_eq!(items[r].record, rows[r], "no row changes (pending)");
+        }
+        // (b) IsStackingItems: a set chest-stack bit over a non-empty row.
+        let mut rec = record();
+        rec.set_inventory_chest_stack_bit(10, true);
+        let mut items = table_with(&rows);
+        let (status, seen) = drive(&mut items, 0, rec, 0);
+        assert_eq!(status, 0);
+        assert_eq!(seen.len(), 2, "locked by the stack bit: {seen:?}");
+        for r in 0..59 {
+            assert_eq!(items[r].record, rows[r], "no row changes (stack bit)");
+        }
+        // (c) a set bit over an empty row is cleared (vanilla's write) and the sort runs.
+        let mut rec = record();
+        rec.set_inventory_chest_stack_bit(40, true);
+        let mut items = table_with(&rows);
+        let (status, seen) = drive(&mut items, 0, rec, 0);
+        assert_eq!(status, 0);
+        assert!(seen.len() > 2, "not locked, the sort glows");
+        test_set_names(None);
+    }
+
+    #[test]
+    fn item_905_in_the_inventory_skips_the_coin_sort() {
+        let _g = TEST_NAMES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        ready();
+        let mut rows = fixture_coin_in_grid();
+        rows[20] = row(905, 1);
+        let without = expected(&rows, false);
+        let with = expected(&rows, true);
+        assert_ne!(with.rows, without.rows, "HasItem(905) changes the result (non-vacuous)");
+        let mut items = table_with(&rows);
+        let (status, seen) = drive(&mut items, 0, record(), 0);
+        assert_eq!(status, 0);
+        check_glows_then_sound(&seen, &with.effects.glow);
+        for r in 0..59 {
+            assert_eq!(items[r].record, with.rows[r], "row {r} equals the has-905 result");
+        }
+        test_set_names(None);
+    }
+
+    #[test]
+    fn decline_paths_yield_the_host_call_then_sound() {
+        let _g = TEST_NAMES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        ready();
+        let rows = fixture_favourites();
+        // (a) names missing: no table, the host runs the sort.
+        test_set_names(None);
+        let mut items = table_with(&rows);
+        let (status, seen) = drive(&mut items, 0, record(), 0);
+        assert_eq!(status, 0);
+        assert_eq!(seen.len(), 3, "CALL, sound, done: {seen:?}");
+        assert_eq!((seen[0].0, seen[0].1[0], seen[0].1[1]), (PLAYER_CMD_CALL, PLAYER_CALL_SLOT_FX, SLOT_FX_SORT_INVENTORY));
+        assert_eq!(SLOT_FX_SORT_INVENTORY, 11);
+        assert!(is_sound12(&seen[1]));
+        for r in 0..59 {
+            assert_eq!(items[r].record, rows[r], "no native write on decline");
+        }
+        // (b) netMode 1 with the names present.
+        ready();
+        let mut items = table_with(&rows);
+        let (status, seen) = drive(&mut items, 0, record(), 1);
+        assert_eq!(status, 0);
+        assert_eq!((seen[0].0, seen[0].1[1]), (PLAYER_CMD_CALL, SLOT_FX_SORT_INVENTORY), "netMode 1 declines");
+        test_set_names(None);
+    }
+
+    #[test]
+    fn overflow_spawn_declines_to_the_host_call() {
+        let _g = TEST_NAMES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        ready();
+        // Slots 0..=53 full of non-coins; two copper stacks in slots 54 and 55 (coin rows outside the placement slots 0..=53).
+        // 100 copper is one silver: SortCoins has two coin rows for one stack (no early return) and no free placement slot, so
+        // the silver is given back as overflow when the tries run out.
+        let mut cells: Vec<(usize, ItemRecord)> = (0..54).map(|i| (i, row(3, 1))).collect();
+        cells.push((54, row(71, 50)));
+        cells.push((55, row(71, 50)));
+        let rows = fixture(&cells);
+        assert!(!expected(&rows, false).effects.overflow_spawns.is_empty(), "the fixture overflows (non-vacuous)");
+        let mut items = table_with(&rows);
+        let (status, seen) = drive(&mut items, 0, record(), 0);
+        assert_eq!(status, 0);
+        assert_eq!((seen[0].0, seen[0].1[1]), (PLAYER_CMD_CALL, SLOT_FX_SORT_INVENTORY), "the spawn goes to the host");
+        test_set_names(None);
+    }
+
+    #[test]
+    fn malformed_args_decline_before_any_write() {
+        let _g = TEST_NAMES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        ready();
+        let rows = fixture_favourites();
+        // A flag other than the pending bit (the mouse-right bit).
+        let mut items = table_with(&rows);
+        let (status, seen) = drive(&mut items, SLOT_FLAG_MOUSE_RIGHT, record(), 0);
+        assert_eq!(status, PLAYER_ERR_DECLINED);
+        assert!(seen.is_empty(), "no command before the decline");
+        for r in 0..59 {
+            assert_eq!(items[r].record, rows[r]);
+        }
+        test_set_names(None);
+    }
+
+    #[test]
+    fn kind_9_and_entry_903_are_wired() {
+        assert_eq!(PLAYER_LOCAL_CMD_INV_SORT, 9);
+        assert_eq!(PLAYER_ENTRY_INV_SORT, 903);
+        assert!(admits(PLAYER_ENTRY_INV_SORT));
+        assert!(player_admitted(PLAYER_ENTRY_INV_SORT));
+        assert!(!player_admitted(PLAYER_ENTRY_INV_SORT + 1));
+        assert_eq!(player_item_rows(PLAYER_ENTRY_INV_SORT), PLAYER_ITEM_ROWS_ABI33);
+        let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_INV_SORT, reserved: 0, ints: [SLOT_FLAG_PENDING_ACTIONS, 0, 0] };
+        let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };
+        assert!(input.has_command(PLAYER_LOCAL_CMD_INV_SORT));
+        let a = inv_sort_entry_args(&cmd);
+        assert_eq!({ a.ints }[0], SLOT_FLAG_PENDING_ACTIONS);
     }
 }

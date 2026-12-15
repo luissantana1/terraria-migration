@@ -108,6 +108,20 @@ pub fn sort_tables(remix: bool) -> Result<Rc<SortTableSet>, i32> {
     Ok(built)
 }
 
+/// `Item.SetDefaults(t)` on an existing row for the native inventory sort (plan 70 8d4b): the sort's `SetDefaultsFn`, with the
+/// same environment as the tables (`TableEnv`) and the world variant (`variant == null`). Err is the export code of the run.
+pub fn sort_set_defaults(remix: bool, rec: &mut ItemRecord, t: i32) -> Result<(), i32> {
+    let item_count = registry::item_count()?;
+    let word = registry::world_word().ok_or(ERR_ENV_NOT_SET)?;
+    let env = TableEnv {
+        item_count,
+        remix,
+        conditions: word & 0xFFFF,
+        infected: word & registry::WORLD_INFECTED_SEED != 0,
+    };
+    apply_defaults_with_variant(rec, t, &env, None).map(|_| ()).map_err(|_| ERR_RAW)
+}
+
 fn build((remix, word, item_count): Key) -> Result<SortTableSet, i32> {
     // The lookups the defaults read must exist (the recipe book behind IsAMaterial); otherwise the table is not built.
     native_lookups::is_a_material(0)?;
