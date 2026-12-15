@@ -822,6 +822,9 @@ pub const PLAYER_ENTRY_CHEST_BUTTON: i32 = 902;
 pub const PLAYER_ENTRY_INV_SORT: i32 = 903;
 /// Kind J `SHOP_BUY` (plan 70 8d5c-2, decision 66): the NPC shop's buy click, run as entry [`PLAYER_ENTRY_SHOP_BUY`].
 pub const PLAYER_ENTRY_SHOP_BUY: i32 = 904;
+/// Kind K `CRAFT` (plan 70 8d6c, decision 85): the craft click (`CraftingRequests.CraftItem`), run as entry [`PLAYER_ENTRY_CRAFT`].
+/// Validation subset: every verdict declines (see `player/craft_cmd.rs`).
+pub const PLAYER_ENTRY_CRAFT: i32 = 905;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1750,6 +1753,9 @@ pub const PLAYER_LOCAL_CMD_INV_SORT: u16 = 9;
 /// facts: bits 0..8 `Main.stackSplit`, bits 8..16 `Main.superFastStack`, bit 16 `Main.cursorOverride == 2`; bits 17..32 reserved (0).
 /// No input bit, no snapshot field: the shop rows are the open shop's (chest_store shop rows, pushed with the snapshot).
 pub const PLAYER_LOCAL_CMD_SHOP_BUY: u16 = 10;
+/// Kind K `CRAFT` (plan 70 8d6c, decision 85): the craft click, run as entry [`PLAYER_ENTRY_CRAFT`]. `ints[0]` the recipe index,
+/// `ints[1]` the button (0 left, 1 right), `ints[2]` the facts word of `player/craft_cmd.rs` (`CraftWord`). No input bit.
+pub const PLAYER_LOCAL_CMD_CRAFT: u16 = 11;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2130,7 +2136,7 @@ pub const fn player_item_rows(entry: i32) -> usize {
     } else if entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE {
         // Unit 56: the inventory rows, the loose row 59 (`Main.mouseItem`) and, for 898, the loose row 60 (`trashItem`).
         PLAYER_ITEM_ROWS_ABI33
-    } else if entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT || entry == PLAYER_ENTRY_SHOP_BUY {
+    } else if entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT || entry == PLAYER_ENTRY_SHOP_BUY || entry == PLAYER_ENTRY_CRAFT {
         // Unit 56 kind J (plan 70 8d5c-2): the buy reads the carried row 59 and the coins (inventory 54..58); the shop rows are native.
         // Unit 56 kind G (plan 70 8d2e E-b): DepositAll and QuickStack write the inventory rows (0..=57, 58 unused).
         PLAYER_ITEM_ROWS_ABI33
@@ -2797,6 +2803,7 @@ mod u55_mount_ability;
 pub mod u56_slot;
 pub mod shop_coins;
 pub mod shop_buy;
+pub mod craft_cmd;
 pub mod pick_movement;
 pub(crate) mod minecart;
 pub(crate) mod minecart_table;

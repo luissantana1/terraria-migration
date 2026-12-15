@@ -676,6 +676,7 @@ pub extern "C" fn trs_sim_snapshot_push_stations(owner: u8, flags: u8, adj: *con
     guard(|| {
         let bytes: &[u8] = if nadj > 0 { unsafe { crate::ffi_slice::slice(adj, nadj as usize) } } else { &[] };
         let section = snapshot::pack_stations(owner, flags, bytes);
+        crate::player::craft_cmd::set_stations(section);
         with_sim(|s| s.snapshots.back_mut().stations = section);
         SIM_OK
     })
