@@ -4713,6 +4713,7 @@ Open risks for E2-2 (carried from E2-1):
 - **54 (ForceSlotState channel, user decision 2026-12-15: approved):** a `ForceSlotState` reaches the client through a NEW EFFECT MESSAGE from the sim: a new effect channel sim -> client for the coin-state reset. This is an ABI/wire change that the user approved, for this channel only. Its implementation is part 8d3d (the effect-message channel), and its exact layout must be recorded in this plan when it is built. No other ABI or snapshot change is approved by this decision.
 - **55 (8d3 gate, user decision 2026-12-15): NO full gate at 8d3's close.** No draw-record run and no 600-tick trace at 8d3's close. 8d3 is compile-only for every part (`cargo build --release --workspace`, plus `cargo test --release` for the crates touched). The draw-record gate (the probes, `tools/ui-inventory-check.py`, the 600-tick trace) waits for a later full check that the user names. So 8d3d is re-scoped: its gate-probe work (probe states, check script) is written but NOT run, and its main content is the effect-message channel of decision 54.
 - **56 (snapshot v51, the per-tick client-effect section; user decision 2026-12-15, approved; AMENDS decision 54):** the transport of decision 54 is a general PER-TICK CLIENT-EFFECT SECTION in the snapshot, after the v50 pulse section. Its layout: a u16 count (0 at rest) and a u16 dropped count, then up to 32 rows of the existing `Effect` row (107 bytes, the same layout as the sim's effect struct). Only the kinds in the Rust const table `CLIENT_EFFECT_KINDS` are copied into it; at first that table holds only `PLAYER_FX_COIN_STATE` (24). The host still gets every effect through `trs_sim_drain_effects`; the section is an ADDITIONAL per-tick copy of the client-relevant effects, cleared at the start of each tick. Rows beyond 32 are dropped and counted in the dropped field. The section is built so later UI effects (sounds, popups, glow) can reuse it. `SNAP_VERSION` 50 -> 51. Approved for this section only: no other bump, no other client value, no input bit, no vanilla difference.
+- **57 (AMENDS decision 56: client rows are always sent; user decision 2026-12-15, "Always send them"):** a row of a kind in `CLIENT_EFFECT_KINDS` is ALWAYS queued into the v51 client-effect section, whatever `SIM_EFFECTS` says. The host's own draining is unchanged: with `SIM_EFFECTS` off the host queue gets no new row (the CALL-based host path and the oracle behaviour do not change); with `SIM_EFFECTS=1` the row goes to both, once each, as before. Code: `sim::defer_client_fx` / `Sim::defer_client_fx(deferring, ...)` (`rust/crates/terraria_rs/src/sim/mod.rs`), used by `queue_coin_state_fx` (`player/u56_slot.rs`, five sites). The host's CALL 866 op 1 stays in place. No snapshot layout or version change (still v51), no input bit, no other client value, no vanilla difference.
 
 ## 8d2f status (2026-12-15): NOT DONE (STOP: the inference cannot be made from the client's data); compile-only; no code, no field, no bump
 
@@ -5801,10 +5802,26 @@ Commits (local, not pushed): decision 56 `d33b9fa` (docs); code `ce7f428`. Start
 - `cargo test --release -p trs_ui --lib`: `44 passed; 0 failed`.
 - The integration tests of `trs_ui` (per-call vanilla comparisons, for example `hotbar_layer`, `inventory_layer`) were not run in full: they run long probes, which decision 55 keeps for the later full check (a run was started and stopped).
 
+### Update 2026-12-15: decision 57 (client rows always sent), 8d3d status
+
+Code `6ac636d` (decision 57; start HEAD `f1c0872`). Behaviour now:
+
+- **Deferring off (SIM_EFFECTS unset):** the coin-state row (kind 24) goes ONLY into the per-tick client-effect section (`Sim::client_fx`, cap 32, overflow in `client_fx_dropped`). The host queue (`trs_sim_drain_effects`) stays empty; `SimEffects.Play` drains nothing new; the CALL 866 op 1 is yielded as before.
+- **Deferring on (SIM_EFFECTS=1):** the row goes to the host queue and to the section, once each (`Sim::push_effect`), as before.
+- **Sweep (`SimSnapshotSweep.CheckClientFx`, written, NOT run):** compares the section with the host's drained list only when `SimHost.EffectsDeferred`. Without SIM_EFFECTS the check is skipped and counted (`client-effect ticks N (rows M, skipped without SIM_EFFECTS K)`), because the host has no reference list there. `SNAP_CFX_NEG` is therefore meaningful only with SIM_EFFECTS=1.
+- The old `defer_if`-based helper is no longer used by the coin state; `defer_if` itself is unchanged for the other pumps.
+
+Gates (compile and unit tests only, decision 55):
+
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 36.37s` (0 errors).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`.
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`.
+- `cargo test --release -p terraria_rs --lib`: `1706 passed; 0 failed` (4 new tests: deferring off fills only the section; deferring on queues once per side; a non-client kind never reaches the section; the cap and dropped count with deferring off, cleared each tick).
+
 ### What remains open (not done in 8d3)
 
 1. **The per-frame driver:** no layer-27 driver calls `update_slot_anims` (vanilla runs it once per frame from `Main.Draw`, Main.cs 45869), and no client UI state holds a `CoinSlotState` yet; `apply_client_effects` has no live caller.
-2. **Gap in the sim gate:** `defer_if` queues the coin-state effect only with `SIM_EFFECTS=1`. Without that flag the section is always empty, so a live client does not see the reset. The flag is the same one the host uses to defer effects; a decision is needed if the client must get resets without it.
+2. **Gap in the sim gate: CLOSED by decision 57 (`6ac636d`).** The coin-state row now reaches the section whatever SIM_EFFECTS says; the host queue still gets it only with SIM_EFFECTS=1.
 3. **Carried-item coin context 21** still returns the Coin hook.
 4. **Blocked-slot pulse input and the glow** are not wired in the grid or the coin row (the glow is the `MouseGlow` hook, 8e1).
 5. **Stack text `0` on a fading emptied slot** follows vanilla by reading and is unverified.
