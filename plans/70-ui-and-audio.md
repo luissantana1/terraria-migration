@@ -6348,3 +6348,66 @@ Code commit `f6e5712`. Start HEAD `76c5cce` (8d5d status). Compile-only (decisio
 1. The draw takes the glow (needs the port of `ItemSlot.Draw` 2287-2296 and a parameter on the slot draw and `ChestPanelInput`/`draw_chest_slots`; the chest glow of contexts 3-4 included).
 2. The live driver: one `GlowState` (and `CoinSlotState`) in the client, `update()` per frame from the UI loop, the section's rows through `apply_client_effects` each tick.
 3. The sweep run and the full gate set at the end of 8d (decision 63).
+
+## 8d5f status (native shop purchase, decision 67): the right click is native (compile and unit tests only); the left click, prefixed rows and custom currency decline; no live sender for kind 10
+
+Result: **DONE** for the right-click purchase (8d5f-1 coins, 8d5f-2 the loop, 8d5f-3 CALL op 12 and its C# executor, 8d5f-4 the verdict). No snapshot bump, no input bit, no client value. The ONE new CALL op is op 12 (approved). Kind 10 and entry 904 are unchanged in number. Commits (local, not pushed): `3b95962` (coins), `1a5f0e8` (loop, op 12, verdict); this section is the docs commit after them. Nothing was run beyond `cargo build --release --workspace`, `tools/build-server.sh`, `tools/build-host.sh` and the unit tests (decision 63).
+
+### The kind 10 word, final layout (`ints[2]`; this step extends the reserved bits, see the decision note below)
+| bits | field | vanilla source |
+|---|---|---|
+| 0..8 | `Main.stackSplit` | `HandleShopSlot` gate `stackSplit <= 1`, `RefreshStackSplitCooldown` |
+| 8..16 | `Main.superFastStack` | the bulk count `superFastStack + 1` |
+| 16 | `Main.cursorOverride == 2` | `HandleShopSlot`'s first return |
+| 17..25 | `Main.stackDelay` (8 bits) | `RefreshStackSplitCooldown` (stackSplit becomes stackDelay after the first buy) |
+| 25 | `LocalPlayerHasPendingInventoryActions()` | `RightClick`'s first return: no effect at all |
+| 26 | `ItemSlot.ShiftInUse` | `CanBulkBuy` (the key state; `ShiftForcedOn` folded, as for kind B) |
+| 27..31 | reserved, must be 0 | a set bit (or a negative word) declines |
+
+`ints[0]` the shop slot (0..39), `ints[1]` the button (0 left, 1 right, as before). The mouse button states (`mouseRight`, `mouseLeft`) are not in the word: the sender sends the command only for a click the managed `HandleShopSlot` would accept (the sender contract, as for kind C).
+
+**Decision note (for the user to check):** the 8d5c-2 layout reserved bits 17..31 as 0. This step uses bits 17..26 for the stack delay, the pending flag and the shift key, because the native loop reads all three (vanilla reads them). No live sender exists, so no running behaviour changes. If the user wants another layout, the word can move without changing the entry's other parts.
+
+### The host part: CALL 866 op 12 (`SLOT_FX_SHOP_BUY_STATE`, `player.rs`)
+Operands: `i1` = 12 (the op), `i2` the shop row, `i3` the flags, `i4` the sellback stack, `i5` the new buy-once stack.
+| flag | value | effect (C# executor, `PlayerSlotCalls.cs`, `case SlotCall.ShopBuyState`) |
+|---|---|---|
+| `SHOP_FX_SELLBACK` | 1 | `Main.shopSellbackHelper.Add(probe)`, the probe has the row's type and prefix and stack `i4` (`HandleShopSlot`: `!buyOnce && shopSpecialCurrency == -1`) |
+| `SHOP_FX_BUYONCE` | 2 | `shop[npcShop].item[i2].stack = i5`; `SetDefaults(0)` when `i5 <= 0` (`--inv[slot].stack <= 0`) |
+| `SHOP_FX_CLEAR_NEW` | 4 | `shop[npcShop].item[i2].newAndShiny = false` (`RightClick`, after the pending return) |
+
+The executor declines (returns false, nothing changes) unless the player is the local one, `chest == -1`, `npcShop > 0` and the row index is in range.
+
+### What is native (`player/shop_buy.rs`, `player/shop_coins.rs`, `player/u56_slot.rs`)
+- **Coins (`shop_coins::buy_item`, 8d5f-1):** `Player.BuyItem`'s affordability check and `TryPurchasing`: the removal from the highest denomination down (the inventory rows 0..53 first, then banks 1..4), the change (one coin broken into 100 of the next smaller one in an empty row of the same container, else the inventory's list), the rollback with vanilla's saved-row overwrite. Writes nothing itself; returns the rows.
+- **The right-click loop (`shop_buy::start`, `drive`):** the verdict first (below). For `Buyable` the loop is run on copies (`simulate`) before any yield; a decline there writes nothing. Then one iteration per resume: the rows are read again, the changed rows are written (`set_item` for the inventory and the carried row 59, `container_set` for the banks), and the iteration's sound (18 when the row's value > 0, else 7, on iteration 0 only) and CALL op 12 are yielded in vanilla's order. DONE carries the new `Main.stackSplit` in `ints[0]`.
+- **The verdict (`u56_slot::shop_buy_verdict`):** the order is vanilla's: `Malformed`, `NoShop`, `Pending` (no effect at all), `LeftNotNative` (declines), `NoEffect` (the item animation, `cursorOverride == 2`, `stackSplit > 1`, an empty row, `CanStack` false, a full carried stack: the clear CALL is yielded and nothing else), `CustomCurrency` (declines), `Unsupported` (a prefixed row, declines), `CannotAfford` (the clear CALL only), `Buyable` (the loop).
+- **Shop coins fix (8d5f-1):** `shop_buy_coins` summed inventory rows 54..58; vanilla's `Utils.CoinsCount(inventory, 58..54)` ignores exactly those rows. Fixed, with the test corrected.
+
+### What declines (the entry writes nothing; the managed `HandleShopSlot` runs)
+1. **The left click** (`LeftNotNative`): `PickItemMovementAction` result 3 and `OverrideLeftClick` (with the release flag and the cursor cases) are not ported. Named gap: the left path needs its own flag word (release and held state) and the `OverrideLeftClick` port for context 15.
+2. **A prefixed shop row** (`Unsupported`): `Item.Prefix` is not native (`item::prefix::prefix_item` needs the rng and the accessory/vanity flags). Named gap.
+3. **A custom currency row** (`CustomCurrency`): `CustomCurrencyManager`, 8g9b, not ported.
+4. **netMode 1** (the sync packet), **a missing bank entry** (a bank without its 40 rows), **a defaults fault** (`NativeDefaults` fault cell after the simulation), **a tie in the change list** (below).
+
+### Tie guard (decision 2 of the coordinator's note: kept)
+`Player.BuyItem`'s `slotsEmpty` can hold an inventory slot and a bank slot with the same index (a removed bank coin joins the inventory list). `List.Sort(CompareYReverse)` on equal keys is not reproduced: `shop_coins` declines (`PLAYER_ERR_DECLINED`, nothing written; the managed body runs vanilla). No behaviour change, but the purchase is managed in that case.
+
+### Not done (the rest of 8d5f)
+- **No live sender for kind 10** (no client record builder, no driver; the managed host does not send it). So none of this runs in the game yet, as for kind 9. The native path is reachable only from tests.
+- **The left click** and the prefixed rows (gaps 1 and 2 above).
+- **The sellback memo and the buy-once stock are host effects** (op 12): the managed `shopSellbackHelper` and `shop[npcShop].item` change in the host, not in the sim's rows (the shop rows are pushed each tick).
+- **Stack-delay bits:** the word's stackDelay is the client's value as the sender reads it; no sender yet to check it.
+- **The hover price text and the happiness price** stay deferred (decision 66).
+
+### Tests and gates (compile and unit tests; decision 63)
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized]`, no errors.
+- `cargo test --release --lib -p terraria_rs`: `test result: ok. 1763 passed; 0 failed`.
+- `shop_coins`: 9 tests (exact removal from one coin, removal across inventory and bank, change in the inventory, change in a bank's own list, rollback, the affordability rule over rows 54..58, the tie decline, the wrong shape, the zero price).
+- `shop_buy_native`: 8 tests (one buy with the change, sound 7 and the first-iteration rule, bulk stack and the delay refresh, the buy-once stock to air, an unaffordable buy, a full carried stack, a prefixed row declines in the simulation, the tie declines the whole loop).
+- `shop_buy` verdicts: updated for the new facts and the renamed `LeftNotNative`; new tests for `Pending`, the item animation, `Unsupported`, and that shift and the delay do not change the verdict.
+- `tools/build-server.sh`: `csc exit=0 errors=0`. `tools/build-host.sh`: `csc exit=0 errors=0`.
+- Not run, by the rule: sweeps, censuses, batteries, oracle runs.
+
+### Handoff
+The next part is the live sender (the client's record builder for kind 10, the managed right-click route that sends it), which needs the user's go: it makes the native loop run in the game. Also open: the left click, the prefix (`Item.Prefix`), and the custom currency (8g9b).
