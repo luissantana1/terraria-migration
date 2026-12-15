@@ -6764,6 +6764,43 @@ Code: commit `be9b44c` (trs_ui `crafting_glow.rs` new, `lib.rs`; trs_client `cra
 - Next: 8d6b-2 (the pip list draw, DrawRecipesList and DrawRecipesGrid, with the scroll state in its own struct), then the toggles (after D-8d6b-2), then the cursor glow draw with 8e1. 8d6c (the craft command, kind 11, decision 85) calls `CraftingGlow::on_craft` and the craft's own rules.
 - The full gate for 8d (decision 63) runs at the end of 8d, on the user's go. No bump, no input bit, no CALL op was made in 8d6a2 or 8d6b.
 
+## 8d6b-2 status (2026-12-15): the pip list, the grid, the toggles and the gate DONE (compile and unit tests only); no bump, no input bit, no CALL op, no ABI change, no new snapshot field
+
+Code: commit `ac5313e` (trs_ui `crafting_pips.rs` new; `slot.rs` context 22 and `draw_pip_slot`; `lib.rs`). This section is the docs commit after it.
+
+### What is in
+- **`trs_ui::crafting_pips`** (new): `draw_recipes_list(...) -> PipsOut` (CraftingUI.cs 161-266), `draw_recipes_grid(...) -> PipsOut` (446-603, the page buttons and the cells), `CraftingToggles::grid_toggle(&GridToggleIn) -> (frame, PipsOut)` (267-335), `CraftingToggles::chest_toggle(&ChestToggleIn) -> (frame, PipsOut)` (336-429), `pips_gate(&PipsGateIn) -> PipsGate` (Main.cs 42584-42610 and 42627, pure), `draw_toggle_sprite`, and the pure layout functions `list_entry`, `item_slot_colors`, `ingredient_position`, `ingredient_alpha`, `grid_dims`, `grid_cell`, `grid_clamp_start`, `focus_click`.
+- **State, client-kept (decision 73):** `PipsState { focus, rec_start, fast_scroll, offsets }` (`Main.focusRecipe`, `Main.recStart`, `Main.PipsFastScroll`, `CraftingUI.availableRecipeY` with `Recipe.maxRecipes` = 3700 entries, `65 * i` at the start). Methods: `adjust_offsets` (the snap, `DrawRecipes_AdjustRecipeOffsetSnappy`), `scroll_focus` (`ScrollCraftingList`), `scroll_grid` (`ScrollCraftingGrid`), `clear_buffs`.
+- **`CraftingToggles { pips_use_grid, craft_from_chests }`**: `pips_use_grid` = `Main.PipsUseGrid` (false), `craft_from_chests` = `Player.Settings.CraftFromNearbyChests` (true; the Default impl says so). The grid control (`Player.Settings.CraftingGridControl`, Modern at the start) is NOT in the struct: it is an input (`classic`) of the grid toggle, and its flip is returned as `PipsEvent::SetGridControlClassic`.
+- **`PipsEvent`** (what the caller does, managed side): `Sound12`, `StackSplit15` (the focus click sets `Main.stackSplit = 15`), `ChangePipsPage`, `CloseNewCrafting`, `ToggleNewCrafting`, `SetGridControlClassic(bool)`, `CraftFromChestsChanged` (refresh the grid and save the setting).
+- **`trs_ui::slot`:** context 22 is accepted; `draw_pip_slot(..., gold)` draws background `Images/Inventory_Back4` in the caller's colour, or with `gold` `Images/Inventory_Back14` in White times the alpha lerp (ItemSlot.cs 2244-2264). The light colour is the icon's only (vanilla multiplies it into the background only for 41-43).
+- **Checks:** `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.03s` (no errors; the last incremental run). `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 137 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`. Not run: `trs_client` tests (nothing changed there), any probe, `--mode ui-record`.
+
+### Corrections to the brief (checked against the pristine source)
+- **The gold background is the FOCUSED RECIPE's**, not the material slots: CraftingUI.cs 209-212 sets `DrawGoldBGForCraftingMaterial` for `i == focusRecipe` when `HighlightThingsForMouse`, and the same iteration's `ItemSlot.Draw` (context 22) consumes it. The ingredients never get it. Only `CraftingUI.cs` 211 sets the flag.
+- **`Main.cs` 42584-42610 does not gate the grid on the new window**: the grid block (`PipsUseGrid && !flag9`) is separate from the pip block (`NewCraftingUI.Visible` else-branch), so both can draw when the new window is visible and the grid is on. The gate reproduces that; it is an observation to check against the draw record.
+- **The toggles' state is not only the two bools**: the grid toggle's click also calls `NewCraftingUI.Close`/`ToggleInInventory` and reads `Player.Settings.CraftingGridControl` (see above). Those are events, not performed here.
+
+### Gaps (not done; each named in the code)
+- **Gamepad paths:** `GamepadPage9` (`ChangePage(9)` and `LockCraftingForThisCraftClickDuration`), `UILinkPointNavigator` points and shortcuts, the `UsingGamepadUI` branch of the grid click, and `num52 -= 132` is ported only as the gate's y.
+- **Tooltips and hover sounds:** the hovered recipe's name (`HoverItem`, `hoverItemName`, the `(stack)` suffix), `MouseTextNoOverride` for the toggles' text, the ingredient's `SetRecipeMaterialDisplayName` name override, `Main.DoStatefulTickSound` for `GridToggleMouseOverCrafting` and `nearbyCraftingMouseOver` (no state kept for them yet).
+- **`ItemSlot.HoverOverrideClick`** (cursor override, `OverrideLeftClick`) is assumed false; the guide item is assumed air (8d6d).
+- **The craft click:** a click on the focused recipe's icon is returned as `PipsOut::craft_click` (the book index); nothing crafts here (8d6c).
+- **`RecipeFilterHack`** (the filter's description) is not ported: the description is always `inter[25]`.
+- **Selected-page indicator** (`Utils.DrawSelectedCraftingBarIndicator`, `BlackTile`) is not drawn.
+- **Carried-item highlight** of context 22 (`ShouldHighlightSlotForMouseItem`): the carried item is taken as air, as in slot.rs (named gap).
+- **Empty focus:** when `focus >= n` the ingredients are not drawn (vanilla reads a stale `availableRecipe` entry).
+- **The draw functions have no unit test** (they need the item and texture fixtures, which the window's own draw test does not build either). Their parts are tested as pure functions (layout, offsets, scroll, click, gate, toggles); the draw calls are checked by reading the code only.
+
+### Decisions needed
+- **D-8d6b-5 (the grid control):** keep `Player.Settings.CraftingGridControl` as a managed value read by the caller (current: an input and an event), or add a third client field to `CraftingToggles`. The brief asked for two fields; I kept two.
+- **D-8d6b-6 (save path of the two settings):** `CraftFromChestsChanged` and `SetGridControlClassic` are events for the host's `Main.SaveSettings` path. The user confirms that the host keeps the save (the setting is a player option).
+- **D-8d6b-7 (grid over the new window):** vanilla draws the pip grid while the new window is visible when the grid is on. Keep it (as built) or gate it on `!new_visible`; the second would be a vanilla difference and needs the user's OK.
+
+### Handoff
+- Next: the toggle sprites and the tooltip text go with the cursor layer and the text draws (8e1); the gamepad paths stay declined until their part. 8d6c (the craft click, `craft_click`) and 8d6d (guide, reforge) follow.
+- Full gate for 8d (decision 63) runs at the end of 8d on the user's go.
+
 ## 8d6c status (2026-12-15): the craft command, kind 11 and entry 905, the VALIDATION SUBSET DONE (compile and unit tests only); every verdict declines, so nothing is native yet; no snapshot bump, no input bit, no CALL op, no ABI change, no live sender
 
 Code: commit `2c04cfb` (`rust/crates/terraria_rs/src/player/craft_cmd.rs` new; `player.rs`, `player/u56_slot.rs`, `sim/mod.rs`). This section is the docs commit after it.
