@@ -4647,6 +4647,8 @@ Handoff: 8d2e part A NOT started (no bump, no code). The first stop is Q1 to Q3.
 ## Decisions of 2026-12-14 (8d2e go; decision 44, recorded 2026-12-14, before part A)
 
 - **44 (8d2e go, user answers 2026-12-14):** (1) "Native chests now": the 8d2e plan's parts A to F are approved as written (plus E2, see below), in the order A, B, C, D, E, E2, F, one stop per part. (2) Q1 to Q10 as recommended: Q1 design D1 (the native store is the owner; the managed `Chest` is a compatibility handle with flush before native reads); Q2 the host feeds the store from the managed `WorldFile` load, and a Rust `.wld` chest parser is only a test oracle (optional, part A); Q3 the server's store is authoritative for world chests, the client's store is the replica, banks are client-local, messages 31-34, 69, 85, 155 stay host-side until step 13; Q4 banks in their own part B, before clicks (D needs B); Q5 native click kinds are battery-validated only until a live client sender exists; Q6 sort runs as the host CALL of `ItemSorting.SortChest` through the handle until E2, then native; Q7 `inventoryChestStack` is a packed copy (8 bytes, owner), written by the managed writers; Q8 the chest-slot equip swap calls the 8d2c host body (op 6); Q9 placement and destruction stay managed, with hooks; Q10 the census runs in the gate scripts until step 13. (3) E2 INCLUDED: the native `ItemSorting` port is part E2. (4) Order: the store (A) and the banks (B) are done BEFORE snapshot v49 (C).
+- **45 (entry 902 item-row contract, user approval 2026-12-14):** approved 2026-12-14: entry 902 (`PLAYER_ENTRY_CHEST_BUTTON`) uses `PLAYER_ITEM_ROWS_ABI33` (61 item rows, the same contract as entries 896-899); the widening 0 -> 61 is the only ABI change in 8d2e part E, and no other ABI change is approved by this decision.
+
 - **Size note (recorded, not decided):** the plan's part sizes (section (f)) sum to 4,290 Rust and 2,570 C# lines with E2 (6,860 in all); 2,990 Rust and 2,270 C# (5,260) without E2. The figure of about 5,260 in the brief is the total without E2.
 - **Not decided by 44:** snapshot v49 (part C) needs its own run and its field list is approved (decision 40); a change to the list asks again. Snapshot bumps still need the user's OK each time (`CLAUDE.md`, memory rule "Snapshot bumps: ask each time"), unless the decision names the bump.
 
@@ -5078,8 +5080,8 @@ The census gate counts `managed` per `TryEntry` decline. With the chest button b
 - Sound 7 (`PLAYER_CMD_SOUND` [7,-1,-1,1]) is emitted natively and is NOT captured by the battery: the headless server has no sound hook. Its effect is covered only by the Rust unit tests (sound-only states).
 - No live client sender for buttons 1 and 2 (the battery and the census are server-side).
 
-### Item-row contract: needs the user's OK
-Entry 902 item-row contract widened 0 -> 61 rows (`PLAYER_ITEM_ROWS_ABI33`), the same contract as entries 896 (`PLAYER_ENTRY_SLOT_RIGHT`), 897 (`PLAYER_ENTRY_SLOT_LEFT`), 898 and 899 (ALT and TOGGLE). Entries 900 and 901 (equip and hide) use `PLAYER_ITEM_ROWS` (101). This is an ABI change beyond the entry itself; it is in the build but needs the user's OK before it is treated as settled.
+### Item-row contract: approved (decision 45, 2026-12-14)
+Entry 902 item-row contract widened 0 -> 61 rows (`PLAYER_ITEM_ROWS_ABI33`), the same contract as entries 896 (`PLAYER_ENTRY_SLOT_RIGHT`), 897 (`PLAYER_ENTRY_SLOT_LEFT`), 898 and 899 (ALT and TOGGLE). Entries 900 and 901 (equip and hide) use `PLAYER_ITEM_ROWS` (101). Approved by the user 2026-12-14 (decision 45); no other ABI change.
 
 ### Commit
 Local only, not pushed. See the commit hash in the report.
