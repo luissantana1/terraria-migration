@@ -4684,6 +4684,13 @@ Open risks for E2-2 (carried from E2-1):
   order is that insertion order. The remaining assumption is .NET's `Dictionary` enumerating in insertion order when nothing was
   removed, which the runtime does not promise.
 
+## Decisions of 2026-12-15 (8d2e E2-3 glow route; decisions 48-49, recorded 2026-12-15, before the code)
+
+- **48 (glow route, user decision 2026-12-15, (a)):** APPROVED: a new CALL 866 op for the sort glow, `SLOT_FX_SET_GLOW`, which runs the vanilla `ItemSlot.SetGlow(slot, glowTime, chest)` exactly as the glow loop of `ItemSorting.Sort` (pristine ItemSorting.cs 1520-1535, `withFeedback`, `chest: Main.player[Main.myPlayer].chest != -1`). It is the only additional ABI change approved for E2-3, so that the native chest sort completes for non-empty containers. The op number is **10**, not 8: plan 70's "NEW CALL 866 ops" row (line of the 8d2e part list) reserves 8 for `SLOT_FX_CHEST_SYNC`, which is not implemented, so 8 stays reserved. Operands: i2 slot, i3 chest (0 or 1), floats[0] the glow value (f32, the vanilla `num4`).
+  - ABI: the ABI number stays 39. Ops 0-7 and 9 were added without a bump (`trs_abi_version` changes only with a Rust export or a record/row contract; plan 70 records "no ABI change" for each of those steps). A new op is treated the same way. The user may overrule this: if they want the op to bump the number, ABI 40 in `lib.rs` and both C# `ExpectedAbi` constants.
+- **48 (order of the glow and the writes, recorded as taken; the user may overrule):** the brief said "after the writes". Vanilla does not write all rows and then glow: the loop glows slot `num5` and only then writes `inv[num5]`, for each placed item. The glow reads no row, so the observable order of glows is the placement order either way. The native entry runs the glow CALLs first, one per resume, and writes the rows last, when every glow has played. The glow plan is recomputed from the rows, which are unchanged until the writes, so no state needs to hold the glow list (`PlayerState` has no room for it).
+- **49 (startup names push and ABI 38 -> 39, user decision 2026-12-15, (b) ACCEPTED):** the startup push sends item names only. This amends decision 47 (a): the records are built natively from the native lookups, as decision 47 (a) amendment already records, and the names are the only pushed data. ABI 38 -> 39 is accepted; it is the E2-3 export already in the code (`trs_item_sort_names_push`).
+
 ## 8d2e E2-1 status (2026-12-15): helpers and the white-list membership DONE (the static-table part PARTLY); compile-only; no bump, no ABI change, no new field, no client value, no play test
 
 ### What was added (exact)
