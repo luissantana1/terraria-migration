@@ -4711,6 +4711,31 @@ What the user must choose (no code until then):
 
 Not done: no `slot.rs` pulse input (the inventory draw still takes `playerSlotPulseEffects` as inactive, as documented at `slot.rs` 335), no `item_inputs.rs` change. Single player and the server path are covered by the same rule (the quick stack runs in the host, `RestoreToPlayer` runs in every netMode but 2).
 
+## 8d2f status (2026-12-15, after decision 51): NOT DONE (STOP: shape and lifetime of the field are the user's choice); no code, no bump, no builds
+
+Result: DONE / PARTLY / NOT DONE = **NOT DONE**. Snapshot stays v49 (CLAUDE.md, VALIDATION_RULES.md and the code are unchanged). No code was changed, so no build or test was run for this step; the tree is as at `87d2751`.
+
+### What the read of the sources established (pristine files)
+- Refusable slots are NOT inventory 0..58. `PackQuickStackableItems` (`QuickStacking.cs` 379-389) takes `Inventory0 + 10` to `+49` (40 slots; hotbar 0-9 never pulses from quick stack), and, only when `useVoidBag()` and `includeVoidBag` (the nearby-chests path, 267), the void bag `Bank4_0` slots (`bank4.maxItems`, 40). Favourited items and coins are never sources. So the field needs the 40 inventory slots 10-49 and up to 40 void-bag slots. A 59-bit mask covers the inventory only; void-bag refusals (drawn in context 32, `ItemSlot.cs` 2338-2339) would be missing.
+- Both quick-stack paths reach `RestoreToPlayer`: `QuickStackAllChests` (249, banks, no void bag) and `QuickStackToNearbyChests` (267). `RestoreToPlayer` sends message 5 with the flag in netMode 2 and calls `IndicateBlockedSlot` otherwise (345-362).
+- The pulse clock is the game tick: `ItemSlot.UpdateInterface` (`ItemSlot.cs` 505-525) is called from `DoUpdate` (`Main.cs` 17234), once per update. Each entry's `time` is incremented per tick, and the entry is dropped at `EffectDuration` (40) or when the item in the slot is air. A new refusal of a slot overwrites its entry and restarts `time` at 0 (`AddPulseEffect` 532-538).
+- The draw (`ItemSlot.cs` 2343-2350) uses `time / 40` in the colour curve (`0.5 + 0.2 * -cos(...)`) and the fade `1 - t^4`. The colour is `(250, 40, 40)`.
+
+### Why a 59-bit mask (or the 8-byte shape of decision 51's approval) cannot be the whole field
+1. The draw needs each slot's own `time` (0 to 39). A mask gives only "active or not".
+2. A mask cannot show a re-refusal. A slot refused again while its pulse is still running looks the same in the mask, but vanilla restarts its clock at 0. So a mask-driven client clock (the only way to get `time` from a mask, which would be a new client-kept value and needs the user's OK) is wrong in exactly the case of repeated quick stacks.
+3. An event-per-tick mask (set only on the refusal tick) gives a one-tick flash, not vanilla's 40-tick pulse. That is a vanilla difference, needs the user's decision under VALIDATION_RULES, and is not chosen here.
+
+### Options for the user (choose one; no code until then)
+- **A (recommended, exact):** the sim (managed clock, pushed each tick) reports, per refusable slot, the pulse time as one byte (0 = no pulse, otherwise `time + 1`, with 1 to 40 meaning time 0 to 39). Slots are the 40 inventory slots 10-49 and the 40 void-bag slots, so 80 bytes (or 80 bytes sent only while a pulse is active, with a header like the v49 container section). The field grows from 8 bytes to 80 bytes. This departs from the "59-bit mask" shape of the approved list, so it needs the user's OK on the shape (the approval of decision 51 is for the field; the size is the user's choice).
+- **B:** the 8-byte mask as approved, plus a client-kept per-slot clock. Not exact (point 2) and adds a client-kept value: not allowed without the user's OK. Not recommended.
+- **C:** the 8-byte mask as an event per tick with a fixed draw. A vanilla difference: the user must decide it under VALIDATION_RULES.
+
+### What the sweep must show once the shape is chosen (for the later gate run; nothing run here)
+- Host (`host/`, `server/`, via a rewriter mode only, fixed point): a hook in `RestoreToPlayer` (`QuickStacking.cs` 345-362) that records `transferBlocked[i]` for `slots[i].SlotId` into a managed table with the vanilla clock (set to 0 on refusal, incremented per tick, dropped at 40 or on air), and the push each tick in `PublishSnapshot`, as the v49 container section.
+- `SimSnapshotSweep`: compare every refusable slot's managed pulse (active, time) with the snapshot field each tick; a non-vacuity count (ticks with at least one active pulse, and pulse entries compared, per inventory and void-bag slot); an env-gated fixture (for example `SNAP_PULSE_FIXTURE=1`) that refuses some slots on a schedule; a negative switch (for example `SNAP_PULSE_NEG=1`, skips the packing) that must give mismatches on every active tick.
+- Client: `trs_ui` `slot.rs` (the 'pulse inactive' stub near line 335) replaced by the vanilla draw from the field's time; tests for decode, the draw parameter, and the snapshot layout, pack and dump round trip.
+
 ## 8d2g status (2026-12-15): PARTLY DONE (the hover names as keys, `67dee60`); compile-only; no snapshot, input, client value or sim change
 
 What was done: `trs_ui/src/slot.rs` `slot_hover_name` ports `ItemSlot.MouseHover` (ItemSlot.cs 3176-3268) to a name key: `Inter(i)` for `Lang.inter[i]`, `GameUi(key)` for `Language.GetTextValue` (context 38), `Item { item_type, stack }` for a non-air slot (the caller formats `Item.Name` and ` (stack)` when the stack is above 1), `Joined(11, rest)` for `Lang.inter[11] + " " + rest` (contexts 11, and 8/9/23/26 with a slot of 10 or more). Its input `prior` is `Main.hoverItemName` before the call (a per-frame client global, not a snapshot field). Tests: `hover_tests` (8 tests, all context branches and the null-prior concatenation). Build: `cargo build --release --workspace` finished (warnings only, none in the new code). Tests: 70 trs_ui and 21 trs_client passed.
