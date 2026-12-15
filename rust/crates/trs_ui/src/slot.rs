@@ -460,3 +460,132 @@ pub fn draw_carried_item(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts
     }
     Ok(true)
 }
+
+/// A slot's hover name (`Main.hoverItemName`, written by `ItemSlot.MouseHover` 3176-3268), as a key the caller resolves to text.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SlotHoverName {
+    /// `Lang.inter[i]`.
+    Inter(usize),
+    /// `Language.GetTextValue(key)` (context 38: `UI.DisplayDollWeapon`).
+    GameUi(&'static str),
+    /// The item's `Item.Name`, then `" (stack)"` when the stack is above 1 (the caller formats both: `item_type`, `stack`).
+    Item { item_type: i32, stack: i32 },
+    /// `Lang.inter[first] + " " + rest` (contexts 11 and 8/9/23/26 with a slot of 10 or more). A null `rest` is an empty suffix
+    /// (C# string concatenation with null), so `None` gives `Lang.inter[first] + " "`.
+    Joined(usize, Option<Box<SlotHoverName>>),
+}
+
+/// `ItemSlot.MouseHover(inv, context, slot)` (ItemSlot.cs 3176-3268): the hover name of one slot, for the item in it.
+///
+/// Inputs: `context` and `slot`; `item_type` and `stack` of the item the caller resolved (for a loadout context with an empty
+/// slot, `canLoadoutShareAt` and `GetSharedLoadoutItem` are the caller's: pass the shared item, or air); and `prior`, the value of
+/// `Main.hoverItemName` before this call (a client global, the caller's per-frame value: the contexts 6, 8/9/23/26 and 11 read it).
+/// Returns the new `Main.hoverItemName` (`None` for a null name).
+///
+/// Not written here: `Main.HoverItem` (the clone with `tooltipContext`, `tooltipSlot`, `wornArmor`, `social` and `buy`: the tooltip
+/// item is 8e1), and `_customCurrencyForSavings` (a shop state, 8d5). Vanilla's `MouseHover` does not write `player.mouseInterface`
+/// (the only write in ItemSlot.cs is the read in the context 28 branch of `Draw`), so a slot hover sets no mouse interface.
+pub fn slot_hover_name(context: i32, slot: i32, item_type: i32, stack: i32, prior: Option<SlotHoverName>) -> Option<SlotHoverName> {
+    // 3178: the trash slot's default name, before the item branch (which overwrites it for a non-air item).
+    let mut name = if context == 6 && prior.is_none() { Some(SlotHoverName::Inter(3)) } else { prior.clone() };
+    if item_type > 0 && stack > 0 {
+        return Some(SlotHoverName::Item { item_type, stack });
+    }
+    if matches!(context, 10 | 11 | 24) {
+        name = Some(SlotHoverName::Inter(9));
+    }
+    if context == 11 {
+        // 3218: Lang.inter[11] + " " + the name just set above.
+        name = Some(SlotHoverName::Joined(11, name.clone().map(Box::new)));
+    }
+    if matches!(context, 8 | 9 | 23 | 26) {
+        if slot == 0 || slot == 10 || context == 26 {
+            name = Some(SlotHoverName::Inter(12));
+        } else if slot == 1 || slot == 11 {
+            name = Some(SlotHoverName::Inter(13));
+        } else if slot == 2 || slot == 12 {
+            name = Some(SlotHoverName::Inter(14));
+        } else if slot >= 10 {
+            // 3237: Lang.inter[11] + " " + the name before this branch (the caller's prior value).
+            name = Some(SlotHoverName::Joined(11, prior.clone().map(Box::new)));
+        }
+    }
+    match context {
+        12 | 25 | 27 | 33 => name = Some(SlotHoverName::Inter(57)),
+        16 => name = Some(SlotHoverName::Inter(90)),
+        17 | 39 => name = Some(SlotHoverName::Inter(91)),
+        19 => name = Some(SlotHoverName::Inter(92)),
+        18 => name = Some(SlotHoverName::Inter(93)),
+        20 => name = Some(SlotHoverName::Inter(94)),
+        38 => name = Some(SlotHoverName::GameUi("UI.DisplayDollWeapon")),
+        _ => {}
+    }
+    name
+}
+
+#[cfg(test)]
+mod hover_tests {
+    use super::*;
+
+    fn inter(i: usize) -> Option<SlotHoverName> {
+        Some(SlotHoverName::Inter(i))
+    }
+
+    #[test]
+    fn item_name_is_the_item_and_stack_for_any_context() {
+        let n = slot_hover_name(0, 3, 75, 5, inter(9));
+        assert_eq!(n, Some(SlotHoverName::Item { item_type: 75, stack: 5 }));
+        // A non-air item overwrites the trash default and the prior name (the early return of 3207-3209).
+        assert_eq!(slot_hover_name(6, 0, 75, 1, None), Some(SlotHoverName::Item { item_type: 75, stack: 1 }));
+    }
+
+    #[test]
+    fn air_trash_slot_defaults_to_inter_3_only_when_null() {
+        assert_eq!(slot_hover_name(6, 0, 0, 0, None), inter(3));
+        assert_eq!(slot_hover_name(6, 0, 0, 0, Some(SlotHoverName::GameUi("x"))), Some(SlotHoverName::GameUi("x")));
+    }
+
+    #[test]
+    fn air_contexts_with_fixed_names() {
+        assert_eq!(slot_hover_name(10, 0, 0, 0, None), inter(9));
+        assert_eq!(slot_hover_name(24, 0, 0, 0, None), inter(9));
+        assert_eq!(slot_hover_name(12, 4, 0, 0, None), inter(57));
+        assert_eq!(slot_hover_name(33, 4, 0, 0, None), inter(57));
+        assert_eq!(slot_hover_name(16, 0, 0, 0, None), inter(90));
+        assert_eq!(slot_hover_name(17, 0, 0, 0, None), inter(91));
+        assert_eq!(slot_hover_name(39, 0, 0, 0, None), inter(91));
+        assert_eq!(slot_hover_name(19, 0, 0, 0, None), inter(92));
+        assert_eq!(slot_hover_name(18, 0, 0, 0, None), inter(93));
+        assert_eq!(slot_hover_name(20, 0, 0, 0, None), inter(94));
+        assert_eq!(slot_hover_name(38, 0, 0, 0, None), Some(SlotHoverName::GameUi("UI.DisplayDollWeapon")));
+    }
+
+    #[test]
+    fn context_11_joins_its_prefix_to_the_name_just_set() {
+        assert_eq!(slot_hover_name(11, 0, 0, 0, None), Some(SlotHoverName::Joined(11, Some(Box::new(SlotHoverName::Inter(9))))));
+    }
+
+    #[test]
+    fn equipment_slot_names_by_slot_index() {
+        assert_eq!(slot_hover_name(8, 0, 0, 0, None), inter(12));
+        assert_eq!(slot_hover_name(9, 10, 0, 0, None), inter(12));
+        assert_eq!(slot_hover_name(23, 1, 0, 0, None), inter(13));
+        assert_eq!(slot_hover_name(8, 11, 0, 0, None), inter(13));
+        assert_eq!(slot_hover_name(9, 2, 0, 0, None), inter(14));
+        assert_eq!(slot_hover_name(26, 7, 0, 0, None), inter(12));
+    }
+
+    #[test]
+    fn equipment_slot_of_10_or_more_joins_the_prior_name() {
+        let n = slot_hover_name(8, 13, 0, 0, Some(SlotHoverName::Inter(57)));
+        assert_eq!(n, Some(SlotHoverName::Joined(11, Some(Box::new(SlotHoverName::Inter(57))))));
+        // A null prior name is an empty suffix (C# concatenation with null).
+        assert_eq!(slot_hover_name(8, 13, 0, 0, None), Some(SlotHoverName::Joined(11, None)));
+    }
+
+    #[test]
+    fn other_contexts_keep_the_prior_name() {
+        assert_eq!(slot_hover_name(0, 0, 0, 0, inter(9)), inter(9));
+        assert_eq!(slot_hover_name(2, 0, 0, 0, None), None);
+    }
+}
