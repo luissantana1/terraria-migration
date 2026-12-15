@@ -5085,3 +5085,22 @@ Entry 902 item-row contract widened 0 -> 61 rows (`PLAYER_ITEM_ROWS_ABI33`), the
 
 ### Commit
 Local only, not pushed. See the commit hash in the report.
+
+## 8d2e E-c status (2026-12-14): LootAll (button 0) and Restock (button 3): NOT STARTED (stopped before code; declined as before; buttons 1, 2, 4 unchanged)
+
+### Why E-c stopped before code
+- **Button 0 (LootAll): NOT DONE.** Vanilla `ChestUI.LootAll` (pristine ChestUI.cs 389-469) runs `Player.GetItem` (settings `LootAllFromChest` for a world chest, `LootAllFromBank` for the banks) over each occupied row, and the banks -3 and -4 and -5 have their own variants (-5 skips favourited rows). Each `GetItem` can play sounds, show pickup or void popups, write logs and notify pickups, and the chest path adds `NetMessage.SendData(32)` in netMode 1 and a `CoinSlot.ForceSlotState` per row. The Rust `get_item` (`item/inventory.rs` 445) is a full port, and `LootNative` (`item/loot_native.rs` 178-334) maps its env to pickup effects, but the chest command has no route for them yet: popups are `PLAYER_CALL_PICKUP_POPUP` (858), which the chest command does not emit, and the coin state needs CALL 866 op 1 per row. A native LootAll needs that effect routing designed and battery-checked first.
+- **Button 3 (Restock): NOT DONE.** Vanilla `ChestUI.Restock` (pristine ChestUI.cs 867-992) calls `ItemSlot.PickItemMovementAction(inventory, context, slot, item)` with context 0 for inventory slots below 50 and context 2 for 50 and above, on the container row as the carried item, and `Utils.Swap`. The Rust port covers only the mouse-item case of `PickItemMovementAction` (`player/u56_slot.rs` 286-381: case 0 for context 0, and context 2 for ammo). The vanilla function is `ItemSlot.cs` 1459-1612 (154 lines, cases for every context). Restock needs that general port, with its effects, before a native Restock can match vanilla exactly.
+- **Coins:** both buttons reach `ChestUI.MoveCoins` only through their targets' coin rows, which E-d owns. Under E-c's rule, any coin state in the target or the loot path declines to managed.
+
+### Battery and gates
+- Not run. No battery states were added to `csharp/server/PortDiag/ChestButtonBattery.cs`, no builds were run, no gate chain was run (nothing changed in code since the E-b commit, so the E-b gate results stand).
+- `CHEST_BUTTON_NEG=1` was not changed; the per-button split line for buttons 0 and 3 is not printed yet (named gap).
+
+### Proposed split (for the user to decide; not decided here)
+- **E-c1: LootAll native.** Route the `get_item` effects of the chest command (popup 858, sound, log, notify, coin state op 1) and run `get_item` over the store rows with the `LootAll` settings per container; battery states for the world chest, the four banks, favourited rows, coins, full and empty inventory, and bank -5 favourites.
+- **E-c2: Restock native.** Port `ItemSlot.PickItemMovementAction` in full (ItemSlot.cs 1459-1612) as a general function over (inventory, context, slot, item) and use it for Restock; battery states for contexts 0 and 2, ammo, favourites, same-type merge and empty-slot swap.
+- Both stay declined to managed until their battery shows 0 mismatches; E-d (coins) remains separate.
+
+### Handoff
+- E-c NOT started in code. The next run needs the user's answer on the E-c1 / E-c2 split (or a go for both in that order). Snapshot: unchanged (v49). ABI: unchanged beyond decision 45.
