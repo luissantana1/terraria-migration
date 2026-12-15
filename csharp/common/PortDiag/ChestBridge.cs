@@ -73,6 +73,11 @@ internal static unsafe class ChestBridge
 		public int Dirty;
 	}
 
+	/// Plan 70 8d2e part A (save race): the save thread (WorldFile.SaveChests, Chest.get_item) reads chests through Touch while the
+	/// main thread flushes and binds them. Every entry point that touches the shared state below takes this lock; it is reentrant,
+	/// so the nested calls (Touch -> ApplyNative, FlushAll -> Flush) are safe. The managed Item objects themselves are not locked.
+	private static readonly object Gate = new object();
+
 	private static int _state; // 0 not checked, 1 on, 2 off
 	private static readonly HashSet<Chest> _borrowed = new HashSet<Chest>();
 	private static readonly NativeItemRecord[] _rows = new NativeItemRecord[MaxItems];
@@ -124,7 +129,7 @@ internal static unsafe class ChestBridge
 	{
 		get
 		{
-			if (_state == 0) Init();
+			lock (Gate) { if (_state == 0) Init(); }
 			return _state == 1;
 		}
 	}
@@ -161,70 +166,91 @@ internal static unsafe class ChestBridge
 	/// The handle getter (`Chest.item`): applies native rows that are waiting for this chest and borrows the chest.
 	internal static void Touch(Chest c)
 	{
-		if (!On) return;
-		int key = KeyOf(c);
-		if (key < 0) return;
-		if (!TestNoApply && trs_chest_dirty_count(key) > 0) ApplyNative(c, key);
-		_borrowed.Add(c);
+		lock (Gate)
+		{
+			if (!On) return;
+			int key = KeyOf(c);
+			if (key < 0) return;
+			if (!TestNoApply && trs_chest_dirty_count(key) > 0) ApplyNative(c, key);
+			_borrowed.Add(c);
+		}
 	}
 
 	/// The handle's name setter: the chest is borrowed (the name is flushed with the rows).
 	internal static void NameChanged(Chest c)
 	{
-		if (!On || KeyOf(c) < 0) return;
-		_borrowed.Add(c);
+		lock (Gate)
+		{
+			if (!On || KeyOf(c) < 0) return;
+			_borrowed.Add(c);
+		}
 	}
 
 	/// The item array was replaced or resized (`Chest.Resize`, the item setter): the store takes the whole chest.
 	internal static void Replaced(Chest c)
 	{
-		if (!On) return;
-		int key = KeyOf(c);
-		if (key >= 0) FullSync(c, key);
+		lock (Gate)
+		{
+			if (!On) return;
+			int key = KeyOf(c);
+			if (key >= 0) FullSync(c, key);
+		}
 	}
 
 	/// `Chest.Assign` (the registry now holds `chest`): the store entry is created or replaced with the full state.
 	internal static void Assigned(Chest chest)
 	{
-		if (!On || !Registered(chest)) return;
-		FullSync(chest, chest.index);
+		lock (Gate)
+		{
+			if (!On || !Registered(chest)) return;
+			FullSync(chest, chest.index);
+		}
 	}
 
 	/// `Chest.RemoveChest`: the entry and its coordinate key go (the store removes its own x and y).
 	internal static void Removed(int index)
 	{
-		if (!On || index < 0 || index >= WorldChests) return;
-		if (trs_chest_remove(index) != 0) FlushErrors++;
+		lock (Gate)
+		{
+			if (!On || index < 0 || index >= WorldChests) return;
+			if (trs_chest_remove(index) != 0) FlushErrors++;
+		}
 	}
 
 	/// `Chest.Clear`: every entry goes (the banks too); no chest is borrowed any more. The bank mirror is cleared, so
 	/// `BindBanks` assigns every bound bank again.
 	internal static void Cleared()
 	{
-		if (!On) return;
-		_borrowed.Clear();
-		Array.Clear(_bankOccupant, 0, _bankOccupant.Length);
-		trs_chest_reset();
+		lock (Gate)
+		{
+			if (!On) return;
+			_borrowed.Clear();
+			Array.Clear(_bankOccupant, 0, _bankOccupant.Length);
+			trs_chest_reset();
+		}
 	}
 
 	/// Flushes every borrowed chest into the store (managed to native). Called at each tick end and by the census.
 	internal static void FlushAll()
 	{
-		// A6 evidence (CHEST_FLUSH_LOG=1): the first three flush calls, with the borrowed count before each. The first call of a
-		// run is the one after WorldFile.LoadWorld (rewriter mode chest-load-flush); a borrowed count of 0 at the first tick
-		// shows the load already made the store current.
-		if (FlushLog && On && _flushLogs < 3)
+		lock (Gate)
 		{
-			_flushLogs++;
-			Console.WriteLine("[CHEST] flush call " + _flushLogs + ": borrowed " + _borrowed.Count + ", rows changed so far " + FlushedRows);
-		}
-		if (!On || _borrowed.Count == 0 || TestNoFlush) return;
-		var list = new List<Chest>(_borrowed);
-		_borrowed.Clear();
-		foreach (Chest c in list)
-		{
-			int key = KeyOf(c);
-			if (key >= 0) Flush(c, key);
+			// A6 evidence (CHEST_FLUSH_LOG=1): the first three flush calls, with the borrowed count before each. The first call of a
+			// run is the one after WorldFile.LoadWorld (rewriter mode chest-load-flush); a borrowed count of 0 at the first tick
+			// shows the load already made the store current.
+			if (FlushLog && On && _flushLogs < 3)
+			{
+				_flushLogs++;
+				Console.WriteLine("[CHEST] flush call " + _flushLogs + ": borrowed " + _borrowed.Count + ", rows changed so far " + FlushedRows);
+			}
+			if (!On || _borrowed.Count == 0 || TestNoFlush) return;
+			var list = new List<Chest>(_borrowed);
+			_borrowed.Clear();
+			foreach (Chest c in list)
+			{
+				int key = KeyOf(c);
+				if (key >= 0) Flush(c, key);
+			}
 		}
 	}
 
@@ -235,33 +261,36 @@ internal static unsafe class ChestBridge
 
 	internal static void BindBanks()
 	{
-		if (!On || TestNoBind || Main.player == null) return;
-		int bound = 0;
-		for (int s = 0; s < BankSlots; s++)
+		lock (Gate)
 		{
-			Player p = Main.player[s];
-			if (p == null)
+			if (!On || TestNoBind || Main.player == null) return;
+			int bound = 0;
+			for (int s = 0; s < BankSlots; s++)
 			{
+				Player p = Main.player[s];
+				if (p == null)
+				{
+					for (int b = 0; b < Banks; b++)
+					{
+						if (_bankOccupant[s * Banks + b] == 0) continue;
+						if (trs_chest_remove(BankKey(s, b)) == 0) BankRemoves++;
+						_bankOccupant[s * Banks + b] = 0;
+					}
+					continue;
+				}
+				bound++;
+				Chest[] banks = { p.bank, p.bank2, p.bank3, p.bank4 };
 				for (int b = 0; b < Banks; b++)
 				{
-					if (_bankOccupant[s * Banks + b] == 0) continue;
-					if (trs_chest_remove(BankKey(s, b)) == 0) BankRemoves++;
-					_bankOccupant[s * Banks + b] = 0;
+					long want = p.PortPlayerId;
+					if (_bankOccupant[s * Banks + b] == want) continue;
+					Chest c = banks[b];
+					if (c.PortBankOwner != p) continue; // a bank that is not this player's: left alone
+					if (AssignBank(c, s, b, BankKey(s, b))) _bankOccupant[s * Banks + b] = want;
 				}
-				continue;
 			}
-			bound++;
-			Chest[] banks = { p.bank, p.bank2, p.bank3, p.bank4 };
-			for (int b = 0; b < Banks; b++)
-			{
-				long want = p.PortPlayerId;
-				if (_bankOccupant[s * Banks + b] == want) continue;
-				Chest c = banks[b];
-				if (c.PortBankOwner != p) continue; // a bank that is not this player's: left alone
-				if (AssignBank(c, s, b, BankKey(s, b))) _bankOccupant[s * Banks + b] = want;
-			}
+			BoundPlayers = bound;
 		}
-		BoundPlayers = bound;
 	}
 
 	/// The store entry of one bank is replaced with the bank's managed rows (no native rows survive: the managed side wins).
@@ -288,15 +317,21 @@ internal static unsafe class ChestBridge
 	/// walk segment (SimHost) and before a native read in the loot bridge. Binding first, then the borrowed chests' flush.
 	internal static void BeforeNative()
 	{
-		if (!On) return;
-		BindBanks();
-		FlushAll();
+		lock (Gate)
+		{
+			if (!On) return;
+			BindBanks();
+			FlushAll();
+		}
 	}
 
 	internal static void EndTick()
 	{
-		BindBanks();
-		FlushAll();
+		lock (Gate)
+		{
+			BindBanks();
+			FlushAll();
+		}
 	}
 
 	/// Plan 70 8d2e part F: `Chest.CanDestroyChest(x, y)` answered by the native store (`trs_chest_can_destroy`, 1 or 0). The
@@ -319,10 +354,13 @@ internal static unsafe class ChestBridge
 	/// is made; the managed getter applies it later). Census fixture and tests only in part A.
 	internal static int NativeSet(int index, int slot, NativeItemRecord rec, byte present)
 	{
-		if (!On) return -1;
-		FlushAll();
-		NativeWrites++;
-		return trs_chest_native_set_item(index, slot, &rec, present);
+		lock (Gate)
+		{
+			if (!On) return -1;
+			FlushAll();
+			NativeWrites++;
+			return trs_chest_native_set_item(index, slot, &rec, present);
+		}
 	}
 
 	private static void Flush(Chest c, int key)

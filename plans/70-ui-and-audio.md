@@ -4977,6 +4977,8 @@ What this means in practice: the native sort does real work only once a glow rou
 
 ## 8d2e part A status (2026-12-14): the native chest store, the managed handle (rewriter mode `chest-handle`) and the census DONE; the save round trip and the `LoadWorld` flush NOT done (PARTLY); no bump, no click code, no banks
 
+Correction (2026-12-15, save race): the single-thread claim in the `ChestBridge` header was wrong. `WorldFile.SaveChests` runs on a thread-pool save thread and reads `Chest.item`, which reaches `ChestBridge.Touch`, while the main thread flushes and binds the same chests. The run 120711 crash (`HashSet.Add` in `Touch` during a save) is that race. The early return on the save thread (not main thread) was rejected: a native write stays pending in the store until a managed `Touch` applies it (`ApplyNative`), so a save that skipped `Touch` would write stale rows; and `trs_chest_take_dirty` is destructive, so two threads must not drain it. The fix is one reentrant lock (`ChestBridge.Gate`) around every entry point that touches the shared state (`Touch`, `NameChanged`, `Replaced`, `Assigned`, `Removed`, `Cleared`, `FlushAll`, `BindBanks`, `BeforeNative`, `EndTick`, `NativeSet`, and the lazy `On` init). The managed `Item` objects are not locked, as in vanilla's background save. No snapshot or wire change. Build: server and host 0 errors.
+
 Start: HEAD `d468444` (decision 44 recorded). Snapshot v48 unchanged. Headless only: no window, no play test, no `run-playtest.sh`. No hand edit of `host/` or `server/`: the trees were changed only by the rewriter (see the handle below).
 
 ### Part table
