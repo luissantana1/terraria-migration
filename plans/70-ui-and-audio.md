@@ -6234,3 +6234,68 @@ Code: commit `6b8fe02` (the code and the `shop_panel` gate fix). This section is
 ### Handoff
 - 8d5c-2 native purchase (when the decisions 1-3 are answered): port `TryPurchasing` and the change into `u56_slot.rs` (the coin rows 54..58 and the banks via `chest_store::container_row`/`container_set`), the bulk loop, the carried write, sounds 18/7; the shop-sellback and buy-once rows need the channel of decision 3.
 - 8d5c-3 (not started): the shop's hover price text (Main.cs 20660-20745) and the happiness price (decision 66, deferred).
+
+## 8d5d status (v53, 2026-12-15): snapshot v53 written (compile and unit tests only); NOT RUN; no CALL op, no input bit, no client value
+
+Result: **DONE** for the bump (decision 68, ONE bump, v52 -> v53). Code: commit `5959ef1`. This section is the docs commit after it. Nothing was run: no sweep (`SNAP_COINS_NEG`, `SNAP_CUSTOM_FIXTURE`, `SNAP_SHOP_FIXTURE`), no census, no battery, no oracle run (decision 63). The diff is 507 added lines, right at the brief's ~500 limit; the bump is one atomic layout change, so it was not split (a partial layout would not decode).
+
+### Routes chosen (and why)
+- **(a) Bank coin totals: in the container header.** The header grows 11 -> 43 bytes: four i64 `bank_coins` (piggy, safe, defender's forge, void vault), always present. A separate section would cost the same 32 bytes and one more read; the header is already the always-present part of the container section. Computed in the sim (`snapshot::bank_coin_totals`, `Utils.CoinsCount` over each bank's store entry, present rows only, as `ItemSlot.DrawSavings` 3730-3745 sums the four banks). **Rule:** the totals are written when the container kind is not none (a chest, a bank, or the shop is open); zeros at rest. Vanilla draws the savings only in the shop and in the bank and chest headers, so the rule covers every draw; computing them at rest would be wasted work.
+- **(b) shopCustomPrice: a per-shop-row block, not a field in the item row.** Vanilla `Item.shopCustomPrice` is an `int?` (Item.cs 291); `GetStoreValue` (Item.cs 49913) returns it when set, else `value`. `ItemRecord` has no spare field (checked). A field in every row would add 5 bytes (presence plus i32) to each of the item table (61 rows), the container (40) and the shop (40) rows, about 700 bytes at rest; the per-shop block is 168 bytes and only while a shop is open. Layout: the u64 presence mask (bit k: row k has a custom price; bits past the rows are cut to 0) and 40 i32 prices (0 where the bit is clear). Host fills it from `Main.instance.shop[npcShop].item[k].shopCustomPrice` (`ShopCustomPrices`, `ShopCustomMask` in `SimHost.PackShopRows`).
+- **Sim use:** `chest_store::set_shop_custom` (pushed with the shop rows, cleared when no shop is open); `shop_buy_verdict` takes `ShopBuyFacts::custom_price` from it and prices with `store_value(custom_price, value)`, which is `GetStoreValue`. The 8d5c-2 note "the price is unreliable for custom-price items" is resolved for the verdict. `trs_ui` does not compute the price yet (no price text is drawn, decision 66).
+
+### The v53 layout record (exact, `snapshot.rs`, little-endian)
+Container section (after the item table, before the pulse section):
+
+| offset | size | field | value |
+|---|---|---|---|
+| 0 | u32 | rows | 0 to 40 |
+| 4 | u8 | owner | the item owner's slot, 255 when none |
+| 5 | u8 | kind | 0 none, 1 chest, 2 bank, 3 shop |
+| 6 | u8 | bank | 0 to 3 for a bank, else 0 |
+| 7 | i32 | npc_shop | `Main.npcShop`, always |
+| 11 | i64 x4 | bank_coins | piggy, safe, defender's forge, void vault: `Utils.CoinsCount`; zeros when kind is none |
+
+Then `rows` x 268 bytes (`ItemRow`), then:
+- chest or bank with rows: the 62-byte `ContainerScalars` (as v49-v52);
+- shop with rows: the 168-byte `ShopCustomPrices`: u64 mask at 0, i32 prices[40] at 8 (up to 167);
+- otherwise nothing.
+
+Header size `CONTAINER_HEADER_SIZE` 43; `SHOP_CUSTOM_SIZE` 168; `SNAP_VERSION` 53.
+
+Decoder rejects (new in v53): a negative bank total; a custom mask with a bit past the rows. The length must match exactly (a short custom section is an error).
+
+### FFI (signatures changed; the C# host follows)
+- `trs_sim_snapshot_push_container(chest, owner, npc_shop, scalars*, colors*, ncolors, shop*, nshop, custom_mask: u64, custom: i32*, ncustom)`; `ncustom` must be 40.
+- `trs_sim_snapshot_read_container(rows*, capacity, header*, scalars*, has_scalars*, custom*, has_custom*)`; the header carries `bank_coins`.
+- `trs_sim_container_layout(row*, scalars*, rows*, header*, custom*)`: the fifth size is `ShopCustomPrices` (168).
+
+### Client (`trs_client/src/item_inputs.rs`)
+`bank_coins(&ContainerSection) -> [i64; 4]` and `shop_custom_prices(&ContainerSection) -> Vec<Option<i32>>` (one entry per shop row; empty unless the shop has rows). Test `the_bank_totals_and_the_shop_custom_prices_read_the_v53_fields`. The savings source is now the snapshot (decision 68): the 8d5c-1 "decision 1" (the source of the bank totals) is answered, and the caller passes `bank_coins(...)` to `savings_panel`.
+
+### Sweep (`SimSnapshotSweep.cs` `CheckContainer`, written, NOT run)
+- Each tick: the four bank totals against `Utils.CoinsCount` over the managed `bank`, `bank2`, `bank3`, `bank4` (zeros when closed or no owner); the custom prices present flag, the mask and all 40 prices against the managed shop rows packed this tick.
+- Non-vacuity counters (in the summary line): `bank coin totals N (ticks with coins M)`, `shop custom prices K (ticks with a custom price J, rows R)`.
+- Negative: `SNAP_COINS_NEG=1` adds 1 to every managed total (every tick must mismatch).
+- Fixture: `SNAP_CUSTOM_FIXTURE=1` (with `SNAP_SHOP_FIXTURE=1`) sets shop row 0's `shopCustomPrice` to 7 each tick, so the custom-price check has rows. Off by default, oracle copy only, like the other container fixtures.
+
+### Gates (compile and unit tests; decision 63)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 2.41s` (EXIT 0, 0 errors).
+- `cd rust && cargo test --release --lib -p terraria_rs`: `test result: ok. 1740 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s`.
+- `cd rust && cargo test --release --lib -p trs_client`: `test result: ok. 75 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s`.
+- New tests: `v53_tests` in `snapshot.rs` (sizes, bank totals per bank and per owner, totals with and without an open container, custom prices cut to the rows, the dump round trip for a shop with custom prices and for a chest and a bank, malformed v53 sections); `a_custom_shop_price_replaces_the_value_as_get_store_value_does` in `u56_slot.rs`; the client accessor test above.
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`.
+
+### Layout line (expected from the code; NOT RUN)
+The startup check prints `[SIM] layout ok: ... containers=40/40 containerRow=268/268 scalars=62/62 containerHeader=43/43 containerCustom=168/168 pulse=80/80 pulseHeader=1/1 clientFx=... version=53`. The `clientFx` part is unchanged from v51 (not re-read here).
+
+### Rule documents that mention the version (NOT edited)
+- `CLAUDE.md` line 12, "**Snapshot:** v51 (...)": stale since v52 (2799efc) and now v53; the user's update.
+- `VALIDATION_RULES.md`: no row for v52 (the rows stop at v51, line 120, decision 56). A v52 row and a v53 row are needed: v53 adds the bank coin totals (header, always), the shop's custom prices (after the shop rows, kind shop only), and the FFI signature changes. The v53 row should also record that the sweep is written, not run.
+
+### What remains (8d5d and after)
+- The sweep and any full gate set run at the end of 8d (decision 63), not here.
+- Decision 67 (the native purchase: coin removal and change, bulk loop, carried write, sounds 18 and 7, and the new CALL op for the sellback helper and the buy-once stock) is NOT in this part: no CALL op was added (the brief's rule).
+- Decision 69 (the chest glow on the client-effect section as a new glow kind) is NOT in this part.
+- Caller wiring of the savings text (`savings_panel` with `bank_coins(...)`) and the shop price tooltip are in the layer driver, not here.
