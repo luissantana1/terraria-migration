@@ -9,7 +9,8 @@
 use trs_render::ui::{UiBatch, UiError, Dst};
 use trs_render::ui::Affine2;
 use trs_render::{Blend, SpriteSampler};
-use crate::textdraw::{draw_string, draw_with_shadow, measure, FontId, TextFonts, TextInput};
+use crate::textdraw::{draw_border_string_four_way, draw_string, draw_with_shadow, measure, FontId, TextFonts, TextInput};
+use crate::slot::draw_item_coin;
 
 use crate::draw::{color_mul, Assets, Tex};
 
@@ -4302,6 +4303,488 @@ pub fn chest_panel(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, inpu
     Ok(out)
 }
 
+// ---- plan 70, 8d5c-1: the NPC shop draw (layer 27; Main.cs 42674-42700, ItemSlot.cs 3677-3765; decisions 65 and 66) ----
+
+/// `Main.inventoryScale` of the shop grid (Main.cs 42683, `0.755f`).
+pub const SHOP_SCALE: f32 = 0.755;
+/// The grid: 10 columns and 4 rows, slot `i + 10 j` of `shop[npcShop].item` (Main.cs 42692-42699).
+pub const SHOP_COLS: i32 = 10;
+pub const SHOP_ROWS: i32 = 4;
+pub const SHOP_SLOTS: usize = 40;
+/// The grid's left edge (Main.cs 42692, `73f`), and the x of the heading and the savings (Main.cs 42676-42681, `504f`).
+const SHOP_LEFT: i32 = 73;
+pub const SHOP_TEXT_X: i32 = 504;
+/// The slot context of the shop grid (`ItemSlot.Draw` and `ItemSlot.Handle`, Main.cs 42697-42699).
+pub const SHOP_CONTEXT: i32 = 15;
+
+/// The grid slot's top-left corner (Main.cs 42692-42699): `x = (int)(73 + i * 56 * 0.755)`, `y = (int)(invBottom + j * 56 * 0.755)`.
+/// The same values as the chest grid's (`chest_slot_origin`).
+pub fn shop_slot_origin(i: i32, j: i32, inv_bottom: i32) -> [i32; 2] {
+    [(SHOP_LEFT as f32 + (i * 56) as f32 * SHOP_SCALE) as i32, (inv_bottom as f32 + (j * 56) as f32 * SHOP_SCALE) as i32]
+}
+
+/// The shop panel's inputs that are not the client's draw state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShopPanelInput {
+    /// `Main.mouseX`, `Main.mouseY` (screen pixels).
+    pub mouse: [i32; 2],
+    /// `PlayerInput.IgnoreMouseInterface`.
+    pub ignore_mouse_interface: bool,
+    /// `Main.mouseLeft` and `Main.mouseLeftRelease` (the left click `LeftClick` reads), and `Main.mouseRight`.
+    pub mouse_left: bool,
+    pub mouse_left_release: bool,
+    pub mouse_right: bool,
+    /// `Main.stackSplit`: the buy click runs only at `<= 1` (`HandleShopSlot`). Client-kept since decision 36, not new state.
+    pub stack_split: i32,
+    /// `player[myPlayer].chest`: the panel needs -1 (the snapshot's shop rows exist only then, decision 65).
+    pub chest: i32,
+    /// `npcShop` (the snapshot's `npc_shop`, decision 65): the panel needs > 0.
+    pub npc_shop: i32,
+    /// `PipsUseGrid`: vanilla's gate also hides the shop (Main.cs 42678).
+    pub pips_use_grid: bool,
+    /// `Main.instance.invBottom`.
+    pub inv_bottom: i32,
+    /// `Main.mouseTextColor`.
+    pub mouse_text_color: u8,
+    /// `ItemSlot._customCurrencyForSavings` (-1 for none). Any other value is the custom currency path (8g9b): `CustomCurrency`.
+    pub custom_currency: i32,
+    /// The owner's coins in the four banks, in copper (`Utils.CoinsCount` of `bank`, `bank2`, `bank3`, `bank4`: piggy, safe,
+    /// defender's forge, void vault). A caller value: the snapshot holds a bank's rows only while it is open (8d5b), so the
+    /// source of these four totals is a decision (see the 8d5c-1 status). Vanilla's savings ignore the inventory coins.
+    pub bank_coins: [i64; 4],
+}
+
+/// The buy button of a shop click: `LeftClick` (result 3) or `RightClick` (context 15).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShopButton {
+    Left,
+    Right,
+}
+
+/// A buy click on a grid slot. Reported only: the buy command (kind 10, decision 66) is 8d5c-2.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShopClick {
+    pub slot: usize,
+    pub button: ShopButton,
+}
+
+/// What the shop panel writes outside the draw (the hooks of vanilla's branches).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ShopPanelOut {
+    /// The panel drew (the gate passed).
+    pub drawn: bool,
+    /// `player[myPlayer].mouseInterface = true` (the grid's box or a slot took the mouse).
+    pub mouse_interface: bool,
+    /// The slot whose box holds the mouse (`ItemSlot.Handle` context 15 runs on it).
+    pub hovered_slot: Option<usize>,
+    /// The buy click candidate: a hovered non-air slot with the button pressed and `stack_split <= 1`. The carried item's check
+    /// (`HandleShopSlot`: `CanStack` with the mouse item and the full-stack test) is not here; 8d5c-2 applies it.
+    pub buy: Option<ShopClick>,
+}
+
+/// The `Lang.inter` string at `index` (the English legacy text), or the empty string when the table is short.
+fn shop_inter(lang: &ChestLang, index: usize) -> &str {
+    lang.inter.get(index).map(String::as_str).unwrap_or("")
+}
+
+/// `Utils.CoinsCombineStacks` (Utils.cs 1097-1108): the sum, capped at 9999999999 (`overFlowing` is not kept).
+pub fn combine_bank_coins(coins: [i64; 4]) -> i64 {
+    let mut n: i64 = 0;
+    for c in coins {
+        n += c;
+        if n >= 9_999_999_999 {
+            return 9_999_999_999;
+        }
+    }
+    n
+}
+
+/// `Utils.CenteredRectangle` (Utils.cs 961-964): `(int)` of the corner and the size, as vanilla casts them.
+fn centered_rect(center: [f32; 2], size: [f32; 2]) -> [i32; 4] {
+    [(center[0] - size[0] / 2.0) as i32, (center[1] - size[1] / 2.0) as i32, size[0] as i32, size[1] as i32]
+}
+
+/// `ItemSlot.DrawSavings` (ItemSlot.cs 3728-3765) for the bank coins, at `(x, y)` (the shop passes `504, invBottom`).
+/// The four bank icons (drawn when the bank holds coins, `Main.GetItemDrawFrame` sizes times 0.65: items 4076, 3813, 346, 87 for
+/// the void vault, the forge, the safe and the piggy bank), then `DrawMoney` with `fromSavings` (the label `label` at y + 40, then
+/// the four coin denominations). Nothing at all when the total is 0. Coin counts are capped at 999 for the display and the state
+/// (`CoinSlot.UpdateSavings`). `horizontal` is the layout of the chest and bank headers (the caller's; the shop uses vertical).
+/// The custom-currency branch of `DrawSavings` (8g9b) is not here: the shop panel returns `CustomCurrency` before this.
+#[allow(clippy::too_many_arguments)]
+pub fn savings_panel(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, label: &str, x: f32, y: f32, bank_coins: [i64; 4], horizontal: bool, mouse_text_colour: u8, g_fade: u8, disco: [i32; 3], coin: &mut crate::coin::CoinSlotState) -> Result<(), crate::slot::SlotDrawError> {
+    let total = combine_bank_coins(bank_coins);
+    if total <= 0 {
+        return Ok(());
+    }
+    // ItemSlot.cs 3741-3760: the void vault (bank 3, item 4076), the forge (2, 3813), the safe (1, 346), the piggy bank (0, 87).
+    for (bank, item, dx, dy) in [(3usize, 4076, 70.0f32, 45.0f32), (2, 3813, 92.0, 45.0), (1, 346, 80.0, 50.0), (0, 87, 70.0, 60.0)] {
+        if bank_coins[bank] > 0 {
+            let tex = assets.get(&format!("Images/Item_{item}"));
+            let size = [tex.size[0] as f32 * 0.65, tex.size[1] as f32 * 0.65];
+            let dst = centered_rect([x + dx, y + dy], size);
+            batch.draw_rect(tex.id, tex.size, None, dst, [255, 255, 255, 255])?;
+        }
+    }
+    // DrawMoney (ItemSlot.cs 3677-3715) with fromSavings: the label, then the coins.
+    let c = mouse_text_colour;
+    draw_border_string_four_way(batch, fonts, FontId::MouseText, &u16s(label), x, y + 40.0, [c, c, c, c], [0, 0, 0, 255], [0.0, 0.0], 1.0)?;
+    let split = terraria_rs::item_sorting::coins_split(total); // [copper, silver, gold, platinum]
+    let ls = fonts.font(FontId::ItemStack).line_spacing as f32;
+    let white = [255u8, 255, 255, 255];
+    let black = [0u8, 0, 0, 255];
+    if horizontal {
+        let label_w = measure(fonts, FontId::MouseText, &u16s(label))[0];
+        for i in 0..4usize {
+            let count = split[3 - i].min(999);
+            let st = coin.update_savings(i, count);
+            let vx = x + label_w + (24 * i) as f32 + 45.0;
+            let vy = y + 50.0;
+            draw_item_coin(batch, assets, 74 - i as i32, st.coin_anim_frame, [vx, vy - st.coin_y_offset], 1.0, 1024.0, white, 0, g_fade, disco, 1.0)?;
+            draw_border_string_four_way(batch, fonts, FontId::ItemStack, &u16s(&count.to_string()), vx - 11.0, vy + ls * 0.75, white, black, [0.0, ls], 0.75 * st.stack_text_scale)?;
+        }
+        return Ok(());
+    }
+    for j in 0..4usize {
+        // The platinum count above 99 moves its text 6 left (ItemSlot.cs 3700, on the raw count).
+        let shift = if j == 0 && split[3] > 99 { -6.0f32 } else { 0.0 };
+        let count = split[3 - j].min(999);
+        let st = coin.update_savings(j, count);
+        draw_item_coin(batch, assets, 74 - j as i32, st.coin_anim_frame, [x + 11.0 + (24 * j) as f32, y + 75.0 - st.coin_y_offset], 1.0, 1024.0, white, 0, g_fade, disco, 1.0)?;
+        draw_border_string_four_way(batch, fonts, FontId::ItemStack, &u16s(&count.to_string()), x + (24 * j) as f32 + shift, y + 75.0 + ls * 0.75, white, black, [0.0, ls], 0.75 * st.stack_text_scale)?;
+    }
+    Ok(())
+}
+
+/// `Player.GetItemExpectedPrice` (Player.cs 35707-35745), the branch with no custom currency: the buying price of a shop item.
+/// `store_value` is `item.GetStoreValue()`, `discount` is `discountAvailable`, and `price_adjustment` is
+/// `currentShoppingSettings.PriceAdjustment` (1.0 until the happiness text is ported, decision 66). Math.Round is ties-to-even.
+pub fn shop_buy_price(store_value: i32, buy_once: bool, discount: bool, price_adjustment: f32) -> i64 {
+    let mut buying = store_value;
+    if discount && !buy_once {
+        buying = (buying as f32 * 0.8) as i32;
+    }
+    let mut price: i64 = if buy_once {
+        (buying as f32 / price_adjustment).round_ties_even() as i64
+    } else {
+        (buying as f32 * price_adjustment).round_ties_even() as i64
+    };
+    if buy_once {
+        price /= 5;
+        if store_value != 0 && price < 1 {
+            price = 1;
+        }
+    }
+    price
+}
+
+/// `ShopItemSlots`'s draw and hit test (Main.cs 42662-42700), layer 27: drawn only when `chest == -1 && npcShop > 0`, and not with
+/// `PipsUseGrid` (vanilla's gate, 42678; the chest test is the brief's, see the status). Order as vanilla: the "Shop" heading (`Lang`
+/// index 28) at (504, invBottom), the savings (`savings_panel`; the happiness icon and text are deferred, decision 66), the grid
+/// box's mouse test (73 < x < 495, invBottom < y < invBottom + 169), then the 40 slots at `SHOP_SCALE` (context 15, background 6)
+/// with their hit test and the buy candidate. A custom currency returns `CustomCurrency` before anything is drawn.
+pub fn shop_panel(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input_text: &TextInput, f: &crate::slot::SlotFrame, lang: &ChestLang, input: &ShopPanelInput, items: &[crate::slot::InvItem], coin: &mut crate::coin::CoinSlotState) -> Result<ShopPanelOut, crate::slot::SlotDrawError> {
+    use crate::slot::{SlotDraw, SlotDrawError};
+    let mut out = ShopPanelOut::default();
+    if !(input.chest == -1 && input.npc_shop > 0) || input.pips_use_grid {
+        return Ok(out);
+    }
+    if input.custom_currency != -1 {
+        return Err(SlotDrawError::CustomCurrency);
+    }
+    out.drawn = true;
+    let inv = input.inv_bottom;
+    let c = input.mouse_text_color;
+    draw_border_string_four_way(batch, fonts, FontId::MouseText, &u16s(shop_inter(lang, 28)), SHOP_TEXT_X as f32, inv as f32, [c, c, c, c], [0, 0, 0, 255], [0.0, 0.0], 1.0)?;
+    savings_panel(batch, assets, fonts, shop_inter(lang, 66), SHOP_TEXT_X as f32, inv as f32, input.bank_coins, false, c, f.g_fade, f.disco, coin)?;
+
+    let [mx, my] = input.mouse;
+    // Main.cs 42692-42693: the grid's box, `mouseX > 73 && mouseX < (int)(73 + 560 * 0.755)`, and the same for y with 224.
+    if mx > SHOP_LEFT && mx < (SHOP_LEFT as f32 + 560.0 * SHOP_SCALE) as i32 && my > inv && my < (inv as f32 + 224.0 * SHOP_SCALE) as i32 && !input.ignore_mouse_interface {
+        out.mouse_interface = true;
+    }
+    let back = assets.get("Images/Inventory_Back");
+    let (back_w, back_h) = (back.size[0] as f32 * SHOP_SCALE, back.size[1] as f32 * SHOP_SCALE);
+    let air = crate::slot::InvItem { item: terraria_rs::item_record::ItemRecord::default(), color: [0; 4], animated: false };
+    for j in 0..SHOP_ROWS {
+        for i in 0..SHOP_COLS {
+            let slot = (i + j * SHOP_COLS) as usize;
+            let [x, y] = shop_slot_origin(i, j, inv);
+            let it = items.get(slot).copied().unwrap_or(air);
+            let inside = mx >= x && (mx as f32) <= x as f32 + back_w && my >= y && (my as f32) <= y as f32 + back_h && !input.ignore_mouse_interface;
+            if inside {
+                out.mouse_interface = true;
+                out.hovered_slot = Some(slot);
+                if out.buy.is_none() && it.item.type_ > 0 && input.stack_split <= 1 {
+                    if input.mouse_left && input.mouse_left_release {
+                        out.buy = Some(ShopClick { slot, button: ShopButton::Left });
+                    } else if input.mouse_right {
+                        out.buy = Some(ShopClick { slot, button: ShopButton::Right });
+                    }
+                }
+            }
+            // The shop has no CoinSlot entry: the default coin state (`update_draw_state`, context 15).
+            let cd = coin.update_draw_state(slot, SHOP_CONTEXT, coin_item(&it));
+            let d = SlotDraw { item: it.item, color: it.color, context: SHOP_CONTEXT, slot: slot as i32, position: [x as f32, y as f32], light: [0, 0, 0, 0], scale: SHOP_SCALE, count: -1, animated: it.animated, pulse: 0 };
+            crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &cd, input_text)?;
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod shop_panel_tests {
+    use super::chest_panel_tests::{batch, empty_fonts, frame, texture_dsts};
+    use super::*;
+    use crate::slot::InvItem;
+    use terraria_rs::item_record::ItemRecord;
+    use trs_render::ui::{Dst, UiCall};
+
+    fn shop_assets() -> Assets {
+        let mut a = Assets::new();
+        a.add("Images/Inventory_Back", 52, 52);
+        a.add("Images/Inventory_Back6", 52, 52);
+        for item in [87, 346, 3813, 4076] {
+            a.add(&format!("Images/Item_{item}"), 32, 32);
+        }
+        crate::coin::add_coin_textures(&mut a);
+        a
+    }
+
+    fn lang() -> ChestLang {
+        let mut inter = vec![String::new(); 129];
+        inter[28] = "Shop".into();
+        inter[66] = "Savings".into();
+        ChestLang { inter, ..ChestLang::default() }
+    }
+
+    fn input(chest: i32, npc_shop: i32) -> ShopPanelInput {
+        ShopPanelInput {
+            mouse: [0, 0],
+            ignore_mouse_interface: false,
+            mouse_left: false,
+            mouse_left_release: false,
+            mouse_right: false,
+            stack_split: 0,
+            chest,
+            npc_shop,
+            pips_use_grid: false,
+            inv_bottom: 100,
+            mouse_text_color: 255,
+            custom_currency: -1,
+            bank_coins: [0; 4],
+        }
+    }
+
+    fn air() -> Vec<InvItem> {
+        vec![InvItem { item: ItemRecord::default(), color: [0; 4], animated: false }; SHOP_SLOTS]
+    }
+
+    fn coin_stack(t: i32, stack: i32) -> InvItem {
+        let mut it = ItemRecord::default();
+        it.type_ = t;
+        it.stack = stack;
+        it.glow_mask = -1; // "no glow mask" (`check_hooks`)
+        InvItem { item: it, color: [0; 4], animated: false }
+    }
+
+    /// Runs `shop_panel` with a fresh batch and returns the output, the batch and the coin state.
+    fn run(inp: &ShopPanelInput, items: &[InvItem], coin: &mut crate::coin::CoinSlotState) -> (Result<ShopPanelOut, crate::slot::SlotDrawError>, UiBatch, Assets) {
+        let mut a = shop_assets();
+        let fonts = empty_fonts(&mut a);
+        let mut b = batch();
+        let r = shop_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &lang(), inp, items, coin);
+        (r, b, a)
+    }
+
+    #[test]
+    fn shop_origins_are_the_chest_grid_origins() {
+        assert_eq!(shop_slot_origin(0, 0, 100), [73, 100]);
+        assert_eq!(shop_slot_origin(9, 3, 100), [453, 226]);
+        for j in 0..SHOP_ROWS {
+            for i in 0..SHOP_COLS {
+                assert_eq!(shop_slot_origin(i, j, 100), chest_slot_origin(i, j, 100), "slot {i},{j}");
+            }
+        }
+        assert_eq!((SHOP_COLS * SHOP_ROWS) as usize, SHOP_SLOTS);
+    }
+
+    #[test]
+    fn the_gate_is_a_closed_chest_with_a_shop_and_no_grid() {
+        let mut coin = crate::coin::CoinSlotState::default();
+        let (r, b, _a) = run(&input(-1, 2), &air(), &mut coin);
+        assert!(r.unwrap().drawn);
+        assert!(b.calls().iter().any(|c| matches!(c, UiCall::Texture { .. })));
+        // An open chest (world or bank), no shop (npcShop 0), or the grid hidden by PipsUseGrid: nothing is drawn.
+        for (chest, npc, pips) in [(3, 2, false), (-2, 2, false), (-1, 0, false), (-1, 2, true)] {
+            let mut i = input(chest, npc);
+            i.pips_use_grid = pips;
+            let (r, b, _a) = run(&i, &air(), &mut coin);
+            let out = r.unwrap();
+            assert!(!out.drawn, "chest {chest} npc {npc} pips {pips}");
+            assert!(b.calls().iter().all(|c| !matches!(c, UiCall::Texture { .. })), "nothing is drawn");
+        }
+    }
+
+    #[test]
+    fn forty_slots_draw_background_six_at_the_vanilla_positions() {
+        let mut coin = crate::coin::CoinSlotState::default();
+        let (r, b, a) = run(&input(-1, 2), &air(), &mut coin);
+        r.unwrap();
+        let back6 = a.get("Images/Inventory_Back6").id;
+        let dsts = texture_dsts(&b, back6);
+        assert_eq!(dsts.len(), SHOP_SLOTS);
+        let mut expected = Vec::new();
+        for j in 0..SHOP_ROWS {
+            for i in 0..SHOP_COLS {
+                let [x, y] = shop_slot_origin(i, j, 100);
+                expected.push(Dst::Pos([x as f32, y as f32]));
+            }
+        }
+        assert_eq!(dsts, expected);
+    }
+
+    #[test]
+    fn a_custom_currency_is_a_named_hook_and_draws_nothing() {
+        let mut coin = crate::coin::CoinSlotState::default();
+        let mut i = input(-1, 2);
+        i.custom_currency = 3;
+        let (r, b, _a) = run(&i, &air(), &mut coin);
+        assert_eq!(r.err(), Some(crate::slot::SlotDrawError::CustomCurrency));
+        assert!(b.calls().iter().all(|c| !matches!(c, UiCall::Texture { .. })));
+    }
+
+    #[test]
+    fn a_coin_in_a_shop_slot_draws_with_the_default_state() {
+        let mut coin = crate::coin::CoinSlotState::default();
+        let mut items = air();
+        items[0] = coin_stack(71, 5);
+        let (r, _b, _a) = run(&input(-1, 2), &items, &mut coin);
+        assert!(r.is_ok(), "the coin hook is lifted for context 15");
+        // The default state leaves the coin tables untouched.
+        assert_eq!(coin.inventory[0].stack, 0);
+        assert_eq!(coin.chest[0].stack, 0);
+    }
+
+    #[test]
+    fn a_hovered_slot_reports_the_buy_button_only_with_stack_split_at_most_one() {
+        let mut a = shop_assets();
+        let fonts = empty_fonts(&mut a);
+        let mut items = air();
+        items[1] = coin_stack(71, 1);
+        // Slot 1 is at (73 + 56 * 0.755, 100) = (115, 100); the pointer is inside it.
+        let [x, y] = shop_slot_origin(1, 0, 100);
+        let mut coin = crate::coin::CoinSlotState::default();
+        let mut i = input(-1, 2);
+        i.mouse = [x + 2, y + 2];
+        i.mouse_right = true;
+        let mut b = batch();
+        let out = shop_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &lang(), &i, &items, &mut coin).unwrap();
+        assert_eq!(out.hovered_slot, Some(1));
+        assert_eq!(out.buy, Some(ShopClick { slot: 1, button: ShopButton::Right }));
+        i.mouse_right = false;
+        i.mouse_left = true;
+        i.mouse_left_release = true;
+        let out = shop_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &lang(), &i, &items, &mut coin).unwrap();
+        assert_eq!(out.buy, Some(ShopClick { slot: 1, button: ShopButton::Left }));
+        // The repeat timer (stackSplit) above 1 blocks the click; an air slot never buys.
+        i.stack_split = 2;
+        let out = shop_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &lang(), &i, &items, &mut coin).unwrap();
+        assert_eq!(out.buy, None);
+        i.stack_split = 0;
+        i.mouse = [73 + 2, 100 + 2];
+        let out = shop_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &lang(), &i, &items, &mut coin).unwrap();
+        assert_eq!(out.hovered_slot, Some(0));
+        assert_eq!(out.buy, None);
+    }
+
+    #[test]
+    fn savings_are_the_four_bank_totals_and_nothing_at_zero() {
+        let mut a = shop_assets();
+        let fonts = empty_fonts(&mut a);
+        let mut coin = crate::coin::CoinSlotState::default();
+        let mut b = batch();
+        savings_panel(&mut b, &a, &fonts, "Savings", 504.0, 100.0, [0; 4], false, 255, 255, [0; 3], &mut coin).unwrap();
+        assert!(b.calls().iter().all(|c| !matches!(c, UiCall::Texture { .. })));
+        assert_eq!(coin.savings[0].stack, 0, "no savings state when nothing is owned");
+        assert_eq!(combine_bank_coins([9_000_000_000, 9_000_000_000, 0, 0]), 9_999_999_999);
+        assert_eq!(combine_bank_coins([1, 2, 3, 4]), 10);
+    }
+
+    #[test]
+    fn savings_coins_in_the_vertical_layout_and_the_void_icon() {
+        let mut a = shop_assets();
+        let fonts = empty_fonts(&mut a);
+        let mut coin = crate::coin::CoinSlotState::default();
+        let mut b = batch();
+        // 150 copper in the void vault: the split is copper 50, silver 1; the platinum and gold rows are drawn too (count 0).
+        savings_panel(&mut b, &a, &fonts, "Savings", 504.0, 100.0, [0, 0, 0, 150], false, 255, 255, [0; 3], &mut coin).unwrap();
+        // The void vault icon (4076, 32 x 32 at 0.65): centred on (504 + 70, 100 + 45).
+        let void = a.get("Images/Item_4076").id;
+        let rects: Vec<Dst> = texture_dsts(&b, void);
+        assert_eq!(rects, vec![Dst::Rect([563, 134, 20, 20])]);
+        // Coin rows: platinum, gold, silver, copper at x 515, 539, 563, 587 and y 175, as DrawMoney (no count check).
+        let mut xs = Vec::new();
+        for id in ["Images/Coin_3", "Images/Coin_2", "Images/Coin_1", "Images/Coin_0"] {
+            let t = a.get(id).id;
+            for d in texture_dsts(&b, t) {
+                if let Dst::Pos(p) = d {
+                    xs.push((id, p));
+                }
+            }
+        }
+        assert_eq!(xs.len(), 4);
+        assert_eq!(xs[0].1, [515.0, 175.0]); // platinum
+        assert_eq!(xs[3].1, [587.0, 175.0]); // copper
+        // The state index is the loop index j (ItemSlot.cs 3710), with type 71 + j: copper is j 3 here, silver j 2.
+        assert_eq!(coin.savings[3].stack, 50);
+        assert_eq!(coin.savings[3].item_type, 74);
+        assert_eq!(coin.savings[2].stack, 1);
+        assert_eq!(coin.savings[0].stack, 0);
+    }
+
+    #[test]
+    fn savings_coins_in_the_horizontal_layout_start_at_the_label_width() {
+        let mut a = shop_assets();
+        let fonts = empty_fonts(&mut a);
+        let mut coin = crate::coin::CoinSlotState::default();
+        let mut b = batch();
+        savings_panel(&mut b, &a, &fonts, "Savings", 504.0, 100.0, [0, 0, 0, 150], true, 255, 255, [0; 3], &mut coin).unwrap();
+        let label_w = measure(&fonts, FontId::MouseText, &u16s("Savings"))[0];
+        let coin_3 = texture_dsts(&b, a.get("Images/Coin_3").id);
+        // Platinum first, then gold, silver and copper, 24 apart from the label's end plus 45.
+        assert_eq!(coin_3, vec![Dst::Pos([504.0 + label_w + 45.0, 150.0])]);
+        let coin_0 = texture_dsts(&b, a.get("Images/Coin_0").id);
+        assert_eq!(coin_0, vec![Dst::Pos([504.0 + label_w + 45.0 + 72.0, 150.0])]);
+    }
+
+    #[test]
+    fn a_platinum_count_over_99_shifts_its_text_and_counts_cap_at_999() {
+        let mut a = shop_assets();
+        let fonts = empty_fonts(&mut a);
+        let mut coin = crate::coin::CoinSlotState::default();
+        let mut b = batch();
+        // 1,000,000,000 copper = 1000 platinum: the display count is 999 and the state holds 999.
+        savings_panel(&mut b, &a, &fonts, "Savings", 504.0, 100.0, [1_000_000_000, 0, 0, 0], false, 255, 255, [0; 3], &mut coin).unwrap();
+        // The platinum row is loop index j 0 (coinsArray[3]), so its state is savings[0], capped at 999.
+        assert_eq!(coin.savings[0].stack, 999);
+    }
+
+    #[test]
+    fn shop_buy_price_follows_get_item_expected_price() {
+        // Not buy-once, no discount, adjustment 1: the store value.
+        assert_eq!(shop_buy_price(100, false, false, 1.0), 100);
+        // Discount applies to a repeat item (`!buyOnce`): 0.8, truncated.
+        assert_eq!(shop_buy_price(100, false, true, 1.0), 80);
+        // A buy-once item is divided by 5 after the adjustment, and never below 1 for a non-zero store value.
+        assert_eq!(shop_buy_price(500, true, true, 1.0), 100);
+        assert_eq!(shop_buy_price(2, true, false, 1.0), 1);
+        assert_eq!(shop_buy_price(0, true, false, 1.0), 0);
+        // The adjustment: 100 * 1.1f = 110.0000024 -> 110 (Math.Round ties-to-even on the float product).
+        assert_eq!(shop_buy_price(100, false, false, 1.1), 110);
+        assert_eq!(shop_buy_price(5, false, false, 0.5), 2); // 2.5 -> 2 (ties to even)
+    }
+}
+
 #[cfg(test)]
 mod chest_panel_tests {
     use super::*;
@@ -4323,7 +4806,7 @@ mod chest_panel_tests {
     }
 
     /// Five empty fonts (no glyphs, no pages): the paths tested here draw no text (air slots, closed and bank gates).
-    fn empty_fonts(a: &mut Assets) -> Rc<TextFonts> {
+    pub(super) fn empty_fonts(a: &mut Assets) -> Rc<TextFonts> {
         let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
         // One zero-size default glyph (' '), so a label measures and draws as an empty string (`glyph` falls back to it).
         let entries = (0..5)
@@ -4339,13 +4822,13 @@ mod chest_panel_tests {
         TextFonts::new(entries, glyph, false)
     }
 
-    fn batch() -> UiBatch {
+    pub(super) fn batch() -> UiBatch {
         let mut b = UiBatch::new();
         b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
         b
     }
 
-    fn frame() -> SlotFrame {
+    pub(super) fn frame() -> SlotFrame {
         SlotFrame {
             selected_item: 0,
             hotbar: 0,
@@ -4402,7 +4885,7 @@ mod chest_panel_tests {
         vec![InvItem { item: ItemRecord::default(), color: [0; 4], animated: false }; CHEST_SLOTS]
     }
 
-    fn texture_dsts(b: &UiBatch, id: TextureId) -> Vec<Dst> {
+    pub(super) fn texture_dsts(b: &UiBatch, id: TextureId) -> Vec<Dst> {
         b.calls()
             .iter()
             .filter_map(|c| match c {
