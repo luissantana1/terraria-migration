@@ -4692,6 +4692,39 @@ Open risks for E2-2 (carried from E2-1):
 - **49 (startup names push and ABI 38 -> 39, user decision 2026-12-15, (b) ACCEPTED):** the startup push sends item names only. This amends decision 47 (a): the records are built natively from the native lookups, as decision 47 (a) amendment already records, and the names are the only pushed data. ABI 38 -> 39 is accepted; it is the E2-3 export already in the code (`trs_item_sort_names_push`).
 - **50 (decision J closed, user decision 2026-12-15: "Client works it out"):** the blocked-slot pulse (`IndicateBlockedSlot`, MessageBuffer.cs 452, QuickStacking.cs 362) is decided as the client inference of decision 35 (S3b): no new snapshot field, no new sim event, no bump. Decision J is closed that way. Open after the read for 8d2f (2026-12-15): vanilla sets the pulse only in the quick stack to nearby chests (`QuickStacking.Transfer`, `RestoreToPlayer` sends the flag, message 5, and calls `IndicateBlockedSlot` in single player too), when a destination chest is `IsLockedOrInUse` (another player in it, or the tile lock). A slot click never pulses in vanilla. The inference needs the nearby chests' rows and their lock state, which the client does not have. See "8d2f status" for the stop and the options the user must choose between.
 
+## 8d2f status (2026-12-15): NOT DONE (STOP: the inference cannot be made from the client's data); compile-only; no code, no field, no bump
+
+Read of the sources (pristine `ItemSlot.cs` 505-545, 2336-2356; `MessageBuffer.cs` 400-457; `QuickStacking.cs` 250-505, 325-362; `Chest.cs` 172-186, 290-300; `NetMessage.cs` 2954-3010; `Main.cs` 17753-17911):
+
+- The pulse source is `IndicateBlockedSlot` (`AddPulseEffect`, colour 250, 40, 40). Its only callers are `QuickStacking.RestoreToPlayer` (QuickStacking.cs 362, when `transferBlocked[i]` and not netMode 2) and `MessageBuffer` 452 (netMode 1, the server's message 5 with the flag bit).
+- The flag is sent by exactly one server site: `QuickStacking.cs` 358 (`SendData(5, ..., flag ? 1 : 0)`, from the same `RestoreToPlayer`). Slot clicks, the sort, the trash and the equip swaps send message 5 without the flag and never pulse.
+- `transferBlocked` is set in `Transfer` (QuickStacking.cs 437-442, 496-497) only: a source item is blocked when its destination helper is `locked`, and `locked = inventory.chest.IsLockedOrInUse()` (line 54). `IsLockedOrInUse` is true when another player is in that chest (`IsPlayerInChest`) or the tile is locked (`Chest.IsLocked(tile)`).
+- So in vanilla the pulse appears only for a quick stack to nearby chests that refuses a source item because the destination is locked. It is not a slot-move refusal, and in single player it also appears (`RestoreToPlayer` calls `IndicateBlockedSlot` when netMode is not 2).
+
+Why 8d2f cannot be done as the decision reads (the stop, per the brief): the inference must answer "was this slot blocked by a locked matching chest", and the client has neither (a) the nearby chests' rows (matching types and free room: the chest rows of the nearby chests are not in v49; only the open chest is, per 8d2e C), nor (b) `IsLockedOrInUse` (the tile lock and the chests' occupancy: `Chest.IsLocked` is "not in v49", per the 8d2e list). With only "the command sent and the rows back" the client sees an unchanged source row, which is also what a quick stack with no matching chest or no room produces. An inference from that alone would pulse slots vanilla does not pulse, or miss ones it does. Neither the input nor the rows give the lock state.
+
+What the user must choose (no code until then):
+1. **Client inference with the data added:** add the nearby chests' rows and the lock state (`IsLockedOrInUse` inputs) to the snapshot. That is a snapshot bump and a new field: ask first (snapshot bumps need the user's OK).
+2. **Client inference without those rows:** a vanilla difference (no pulse for a locked-chest quick stack, or a pulse wrongly shown): needs the user's decision under VALIDATION_RULES (a difference is allowed only when the user decides it).
+3. **The sim says which slot was refused (decision S3a):** one byte per refused slot in the quick-stack result, a field and a bump: ask first.
+
+Not done: no `slot.rs` pulse input (the inventory draw still takes `playerSlotPulseEffects` as inactive, as documented at `slot.rs` 335), no `item_inputs.rs` change. Single player and the server path are covered by the same rule (the quick stack runs in the host, `RestoreToPlayer` runs in every netMode but 2).
+
+## 8d2g status (2026-12-15): PARTLY DONE (the hover names as keys, `67dee60`); compile-only; no snapshot, input, client value or sim change
+
+What was done: `trs_ui/src/slot.rs` `slot_hover_name` ports `ItemSlot.MouseHover` (ItemSlot.cs 3176-3268) to a name key: `Inter(i)` for `Lang.inter[i]`, `GameUi(key)` for `Language.GetTextValue` (context 38), `Item { item_type, stack }` for a non-air slot (the caller formats `Item.Name` and ` (stack)` when the stack is above 1), `Joined(11, rest)` for `Lang.inter[11] + " " + rest` (contexts 11, and 8/9/23/26 with a slot of 10 or more). Its input `prior` is `Main.hoverItemName` before the call (a per-frame client global, not a snapshot field). Tests: `hover_tests` (8 tests, all context branches and the null-prior concatenation). Build: `cargo build --release --workspace` finished (warnings only, none in the new code). Tests: 70 trs_ui and 21 trs_client passed.
+
+Interpretation (the plan's text was not specific enough, recorded here as the brief asked):
+- "`mouseInterface` for slots": vanilla `MouseHover` writes no `player.mouseInterface` (the only mention in ItemSlot.cs is a read at 2328). The plan's 8d1c note that slot hovers set it is wrong against the pristine source, so no mouse interface is set for slots.
+- "Hover highlight": the highlight is the draw's (`ShouldHighlightSlotForMouseItem`, already in 8d1c and 8d2a), not a hover-name state; nothing new was added for it.
+
+Open (not done, named):
+1. `Main.HoverItem` (the tooltip clone with `tooltipContext`, `tooltipSlot`, `wornArmor`, `social`, `buy`) is 8e1, not written here.
+2. The shared loadout item for an empty loadout slot (`canLoadoutShareAt`, `GetSharedLoadoutItem`) is the caller's: the function takes the resolved item.
+3. `OverrideHover`'s favourite-key branch (`Main.keyState`, the FavoriteKey) is still named gap 4 (not 8d2g).
+4. `_customCurrencyForSavings` (shop state, 8d5) is not written.
+5. The live driver does not yet call `slot_hover_name` per slot (there is no slot-hover layer in the frame yet); it is compile-only, so no per-call check against the probe was run (the brief forbids probe runs).
+
 ## 8d2e E2-1 status (2026-12-15): helpers and the white-list membership DONE (the static-table part PARTLY); compile-only; no bump, no ABI change, no new field, no client value, no play test
 
 ### What was added (exact)
