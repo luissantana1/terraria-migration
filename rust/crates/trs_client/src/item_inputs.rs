@@ -447,6 +447,32 @@ pub fn bag_pulse(pulse: &PulseSection, k: usize) -> u8 {
     }
 }
 
+/// Version 52 (plan 70 8d5b, decision 65): the open container's kind of a decoded snapshot's section (`CONTAINER_NONE` 0,
+/// `CONTAINER_CHEST` 1, `CONTAINER_BANK` 2, `CONTAINER_SHOP` 3).
+pub fn open_container_kind(c: &terraria_rs::sim::snapshot::ContainerSection) -> u8 {
+    c.kind
+}
+
+/// Version 52: the bank index (0 piggy, 1 safe, 2 defender's forge, 3 void vault) of an open bank; `None` for any other kind.
+pub fn open_bank(c: &terraria_rs::sim::snapshot::ContainerSection) -> Option<u8> {
+    (c.kind == terraria_rs::sim::snapshot::CONTAINER_BANK).then_some(c.bank)
+}
+
+/// Version 52: the open bank's rows (its 40 store rows); empty for any other kind.
+pub fn bank_rows(c: &terraria_rs::sim::snapshot::ContainerSection) -> &[terraria_rs::sim::snapshot::ItemRow] {
+    if c.kind == terraria_rs::sim::snapshot::CONTAINER_BANK { &c.rows } else { &[] }
+}
+
+/// Version 52: the open NPC shop's rows (`shop[npcShop].item`, up to 40); empty unless the kind is the shop.
+pub fn shop_rows(c: &terraria_rs::sim::snapshot::ContainerSection) -> &[terraria_rs::sim::snapshot::ItemRow] {
+    if c.kind == terraria_rs::sim::snapshot::CONTAINER_SHOP { &c.rows } else { &[] }
+}
+
+/// Version 52: `Main.npcShop` as the snapshot carries it: the shop index, 0 with no shop (always present, also with nothing open).
+pub fn npc_shop(c: &terraria_rs::sim::snapshot::ContainerSection) -> i32 {
+    c.npc_shop
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -902,5 +928,36 @@ mod slot_hide_tests {
         assert_eq!({ rec.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_HIDE);
         let a = hide_entry_args(&rec);
         assert_eq!({ a.ints }[..3], [1, 1, flags]);
+    }
+}
+
+#[cfg(test)]
+mod container52_tests {
+    use super::*;
+    use terraria_rs::sim::snapshot::{pack_container, pack_shop, ContainerScalars, ItemRow, CONTAINER_NONE};
+
+    fn scalars() -> ContainerScalars {
+        ContainerScalars { chest_x: 0, chest_y: 0, name_len: 0, name: [0; 20], disable_void_bag: 0, void_vault: 0, chest_stack: 0 }
+    }
+
+    #[test]
+    fn the_accessors_read_each_kind_of_the_section() {
+        let store = terraria_rs::chest_store::ChestStore::new();
+        let closed = pack_container(&store, 0, -1, 0, scalars(), &[]);
+        assert_eq!((open_container_kind(&closed), open_bank(&closed), npc_shop(&closed)), (CONTAINER_NONE, None, 0));
+        assert!(bank_rows(&closed).is_empty() && shop_rows(&closed).is_empty());
+
+        let shop = pack_shop(0, 5, &[ItemRow::default(); 3]);
+        assert_eq!((open_container_kind(&shop), open_bank(&shop), npc_shop(&shop)), (3, None, 5));
+        assert_eq!(shop_rows(&shop).len(), 3);
+        assert!(bank_rows(&shop).is_empty(), "a shop's rows are not bank rows");
+
+        let mut bank = pack_container(&store, 0, -4, 0, scalars(), &[]);
+        bank.kind = 2;
+        bank.bank = 2;
+        bank.rows = vec![ItemRow::default(); 2];
+        assert_eq!((open_container_kind(&bank), open_bank(&bank)), (2, Some(2)));
+        assert_eq!(bank_rows(&bank).len(), 2);
+        assert!(shop_rows(&bank).is_empty());
     }
 }

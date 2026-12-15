@@ -154,43 +154,70 @@ internal static unsafe class SimSnapshotSweep
 		return true;
 	}
 
-	// Version 49 (plan 70 8d2e part C, decision 40): the open container of the item owner, read back and compared with the managed
-	// container of the owner after this tick: the row count, the owner, every row byte for byte (the managed rows, colours
-	// included), and the 62 scalars when rows are present. Non-vacuity: the non-empty rows are counted per kind (chest, bank).
+	// Version 49 (plan 70 8d2e part C, decision 40), header version 52 (plan 70 8d5b, decision 65): the open container of the item owner,
+	// read back and compared with the managed state after this tick: the header (row count, owner, kind, bank, npcShop), every row byte
+	// for byte, and the 62 scalars for a chest or a bank with rows. The managed kind is written here from Player.chest and Main.npcShop
+	// (independent of the native rule): a chest, a bank, the shop when no chest is open and npcShop > 0, else none. Non-vacuity: the
+	// kinds and the non-empty rows are counted.
 	private static readonly SimHost.NativeItemRow[] _contBuf = new SimHost.NativeItemRow[SimHost.ContainerRows];
 	private static readonly SimHost.NativeItemRow[] _contWant = new SimHost.NativeItemRow[SimHost.ContainerRows];
 	private static readonly byte[] _contColours = new byte[SimHost.ContainerRows * 4];
-	private static long _contTables, _contClosed, _contOpenChest, _contOpenBank, _contRowsChecked, _contChestNonEmpty, _contBankNonEmpty, _contScalarsChecked;
+	private static long _contTables, _contClosed, _contOpenChest, _contOpenBank, _contOpenShop, _contRowsChecked, _contChestNonEmpty, _contBankNonEmpty, _contShopNonEmpty, _contScalarsChecked, _contNpcShopTicks;
 
 	private static unsafe void CheckContainer()
 	{
-		int count;
-		byte owner;
+		SimHost.NativeContainerHeader hd;
 		SimHost.NativeContainerScalars got;
 		byte hasGot;
-		int status = SimHost.ReadContainer(_contBuf, out count, out owner, out got, out hasGot);
+		int status = SimHost.ReadContainer(_contBuf, out hd, out got, out hasGot);
 		if (status != 0) { Miss("container read status " + status); return; }
 		_contTables++;
 		int slot = SimHost.ItemOwnerSlot();
 		byte wantOwner = slot < 0 ? SimHost.ItemOwnerNone : (byte)slot;
 		Player p = slot < 0 ? null : Main.player[slot];
 		int chest = p == null ? -1 : p.chest;
-		if (chest == -1 || p == null) _contClosed++;
-		else if (chest >= 0) _contOpenChest++;
-		else _contOpenBank++;
-		Chest c = SimHost.ContainerObjectOf(p, chest);
-		int want = SimHost.PackContainerRows(c, _contWant);
-		SimHost.ColoursOf(_contWant, want, _contColours);
-		if (count != want || owner != wantOwner || hasGot != (want > 0 ? 1 : 0)) { Miss("container header rows " + count + " expected " + want + " owner " + owner + " expected " + wantOwner + " at tick " + SimHost.Tick); return; }
-		for (int k = 0; k < count; k++)
+		int npcShop = Main.npcShop;
+		if (npcShop > 0) _contNpcShopTicks++;
+		byte wantKind = SimHost.ContainerKindNone, wantBank = 0;
+		if (chest == -1) wantKind = npcShop > 0 ? SimHost.ContainerKindShop : SimHost.ContainerKindNone;
+		else if (chest >= 0) wantKind = SimHost.ContainerKindChest;
+		else { wantKind = SimHost.ContainerKindBank; wantBank = (byte)(-2 - chest); }
+		int want;
+		Chest c = null;
+		if (wantKind == SimHost.ContainerKindShop)
+		{
+			want = SimHost.PackShopRows(_contWant);
+			_contOpenShop++;
+		}
+		else
+		{
+			c = SimHost.ContainerObjectOf(p, chest);
+			want = SimHost.PackContainerRows(c, _contWant);
+			SimHost.ColoursOf(_contWant, want, _contColours);
+			if (wantKind == SimHost.ContainerKindNone) _contClosed++;
+			else if (wantKind == SimHost.ContainerKindChest) _contOpenChest++;
+			else _contOpenBank++;
+		}
+		bool scalarsWanted = want > 0 && (wantKind == SimHost.ContainerKindChest || wantKind == SimHost.ContainerKindBank);
+		if (hd.Rows != want || hd.Owner != wantOwner || hd.Kind != wantKind || hd.Bank != wantBank || hd.NpcShop != npcShop || hasGot != (scalarsWanted ? 1 : 0))
+		{
+			Miss("container header rows " + hd.Rows + " expected " + want + " owner " + hd.Owner + " expected " + wantOwner + " kind " + hd.Kind + " expected " + wantKind + " bank " + hd.Bank + " expected " + wantBank + " npcShop " + hd.NpcShop + " expected " + npcShop + " at tick " + SimHost.Tick);
+			return;
+		}
+		for (int k = 0; k < hd.Rows; k++)
 		{
 			_contRowsChecked++;
 			SimHost.NativeItemRow a = _contBuf[k], b = _contWant[k];
-			if (a.Rec.type != 0) { if (chest >= 0) _contChestNonEmpty++; else _contBankNonEmpty++; }
+			if (a.Rec.type != 0)
+			{
+				if (wantKind == SimHost.ContainerKindShop) _contShopNonEmpty++;
+				else if (wantKind == SimHost.ContainerKindChest) _contChestNonEmpty++;
+				else _contBankNonEmpty++;
+			}
 			byte* pa = (byte*)&a, pb = (byte*)&b;
-			for (int i = 0; i < sizeof(SimHost.NativeItemRow); i++) if (pa[i] != pb[i]) { Miss("container row " + k + " byte " + i + " at tick " + SimHost.Tick); break; }
+			for (int i = 0; i < sizeof(SimHost.NativeItemRow); i++) if (pa[i] != pb[i]) { Miss("container row " + k + " byte " + i + " kind " + wantKind + " at tick " + SimHost.Tick); break; }
 		}
-		if (want > 0)
+		if (scalarsWanted)
 		{
 			_contScalarsChecked++;
 			SimHost.NativeContainerScalars sc = SimHost.ContainerScalarsOf(p, c);
@@ -464,7 +491,7 @@ internal static unsafe class SimSnapshotSweep
 	{
 		if (!On) return;
 		SmartCursorOracle.Report();
-		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + "), container scalars " + _contScalarsChecked + ", pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), client-effect ticks " + _cfxTicks + " (rows " + _cfxRowsCompared + ", skipped without SIM_EFFECTS " + _cfxSkippedTicks + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
+		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + ", open shop " + _contOpenShop + ", npcShop ticks " + _contNpcShopTicks + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + ", shop " + _contShopNonEmpty + "), container scalars " + _contScalarsChecked + ", pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), client-effect ticks " + _cfxTicks + " (rows " + _cfxRowsCompared + ", skipped without SIM_EFFECTS " + _cfxSkippedTicks + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }
 
@@ -603,5 +630,36 @@ internal static class SnapPulseFixture
 	private static void Refuse(Terraria.Player p, int id)
 	{
 		Terraria.UI.ItemSlot.IndicateBlockedSlot(new Terraria.ID.PlayerItemSlotID.SlotReference(p, id));
+	}
+}
+
+// Version 52 (plan 70 8d5b, decision 65): the container fixtures, fixture only (off by default, on the oracle copy). SNAP_BANK_FIXTURE=1
+// sets the item owner's Player.chest to -2 (the piggy bank) each tick; SNAP_SHOP_FIXTURE=1 closes the chests (-1) and opens shop 1
+// (creating and setting it up once, as OpenShop does). Both run before the flush, so the sweep compares the open state each tick.
+internal static class SnapContainerFixture
+{
+	internal static readonly bool BankOn = PortDiagEnv.Get("SNAP_BANK_FIXTURE") == "1";
+	internal static readonly bool ShopOn = PortDiagEnv.Get("SNAP_SHOP_FIXTURE") == "1";
+	private const int ShopIndex = 1;
+
+	internal static void Run()
+	{
+		if (!BankOn && !ShopOn) return;
+		int slot = SimHost.ItemOwnerSlot();
+		if (slot < 0) return;
+		Player p = Main.player[slot];
+		if (BankOn)
+		{
+			p.chest = -2;
+			Main.SetNPCShopIndex(0);
+			return;
+		}
+		p.chest = -1;
+		if (Main.instance.shop[ShopIndex] == null)
+		{
+			Main.instance.shop[ShopIndex] = Chest.CreateShop();
+			Main.instance.shop[ShopIndex].SetupShop(ShopIndex);
+		}
+		Main.SetNPCShopIndex(ShopIndex);
 	}
 }

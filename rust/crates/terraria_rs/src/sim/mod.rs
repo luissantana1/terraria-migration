@@ -486,42 +486,48 @@ pub extern "C" fn trs_sim_item_layout(row: *mut i32, table_rows: *mut i32) -> i3
     SIM_OK
 }
 
-/// Set the open container's section of the snapshot being built (version 49, plan 70 8d2e part C): `chest` is the item owner's
-/// `Player.chest` (-1 closed), `owner` the item owner's slot, `scalars` the host's scalars (its name is replaced by the store's),
-/// and `colors` the `Item.color` of each container row as RGBA (`ncolors` rows, 4 bytes each). Replaces the section every tick.
+/// Set the open container's section of the snapshot being built (version 49, plan 70 8d2e part C; version 52, plan 70 8d5b): `chest`
+/// is the item owner's `Player.chest` (-1 closed), `owner` the item owner's slot, `npc_shop` `Main.npcShop` (always carried),
+/// `scalars` the host's scalars (its name is replaced by the store's), `colors` the `Item.color` of each store row as RGBA
+/// (`ncolors` rows, 4 bytes each), and `shop` the managed `shop[npcShop].item` rows (`nshop` of them, host-packed; used only
+/// when no chest is open and `npc_shop` > 0). Replaces the section every tick.
 #[no_mangle]
 pub extern "C" fn trs_sim_snapshot_push_container(
     chest: i32,
     owner: u8,
+    npc_shop: i32,
     scalars: *const snapshot::ContainerScalars,
     colors: *const u8,
     ncolors: i32,
+    shop: *const snapshot::ItemRow,
+    nshop: i32,
 ) -> i32 {
-    if scalars.is_null() || ncolors < 0 || (ncolors > 0 && colors.is_null()) {
+    if scalars.is_null() || ncolors < 0 || (ncolors > 0 && colors.is_null()) || crate::ffi_slice::is_bad(shop, nshop) {
         return SIM_BAD_ARGUMENT;
     }
     guard(|| {
         let scalars = unsafe { std::ptr::read_unaligned(scalars) };
         let bytes: &[u8] = if ncolors > 0 { unsafe { crate::ffi_slice::slice(colors, ncolors as usize * 4) } } else { &[] };
         let colors: Vec<[u8; 4]> = bytes.chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]).collect();
-        let section = crate::chest_store::with_store(|st| snapshot::pack_container(st, owner, chest, scalars, &colors));
+        let shop_rows: &[snapshot::ItemRow] = if nshop > 0 { unsafe { crate::ffi_slice::slice(shop, nshop as usize) } } else { &[] };
+        let section = crate::chest_store::with_store(|st| snapshot::pack_open(st, owner, chest, npc_shop, scalars, &colors, shop_rows));
         with_sim(|s| s.snapshots.back_mut().container = section);
         SIM_OK
     })
 }
 
-/// Read the open container of the latest published snapshot (version 49): the row count, the owner and whether scalars follow
-/// are always written, and the scalars when present; the rows are copied only when `capacity` fits, else [`SIM_WRONG_SIZE`].
+/// Read the open container of the latest published snapshot (version 49; the header is version 52): the 11-byte header (row count,
+/// owner, kind, bank, npc_shop) is always written, and the scalars when present; the rows are copied only when `capacity` fits, else
+/// [`SIM_WRONG_SIZE`].
 #[no_mangle]
 pub extern "C" fn trs_sim_snapshot_read_container(
     rows: *mut snapshot::ItemRow,
     capacity: i32,
-    out_count: *mut i32,
-    out_owner: *mut u8,
+    out_header: *mut snapshot::ContainerHeader,
     out_scalars: *mut snapshot::ContainerScalars,
     out_has_scalars: *mut u8,
 ) -> i32 {
-    if out_count.is_null() || out_owner.is_null() || out_scalars.is_null() || out_has_scalars.is_null() || crate::ffi_slice::is_bad(rows, capacity) {
+    if out_header.is_null() || out_scalars.is_null() || out_has_scalars.is_null() || crate::ffi_slice::is_bad(rows, capacity) {
         return SIM_BAD_ARGUMENT;
     }
     guard(|| {
@@ -529,8 +535,16 @@ pub extern "C" fn trs_sim_snapshot_read_container(
             let snap = s.snapshots.read();
             let n = snap.container.rows.len();
             unsafe {
-                *out_count = n as i32;
-                *out_owner = snap.container.owner;
+                std::ptr::write_unaligned(
+                    out_header,
+                    snapshot::ContainerHeader {
+                        rows: n as u32,
+                        owner: snap.container.owner,
+                        kind: snap.container.kind,
+                        bank: snap.container.bank,
+                        npc_shop: snap.container.npc_shop,
+                    },
+                );
                 *out_has_scalars = snap.container.scalars.is_some() as u8;
                 if let Some(sc) = snap.container.scalars {
                     std::ptr::write_unaligned(out_scalars, sc);
@@ -654,16 +668,18 @@ pub extern "C" fn trs_sim_client_fx_layout(row: *mut i32, max: *mut i32, header:
     SIM_OK
 }
 
-/// The sizes of the container section (version 49): [`snapshot::ItemRow`], [`snapshot::ContainerScalars`] and the row capacity.
+/// The sizes of the container section (version 49; header version 52): [`snapshot::ItemRow`], [`snapshot::ContainerScalars`], the row
+/// capacity and the header ([`snapshot::ContainerHeader`], 11 bytes).
 #[no_mangle]
-pub extern "C" fn trs_sim_container_layout(row: *mut i32, scalars: *mut i32, rows: *mut i32) -> i32 {
-    if row.is_null() || scalars.is_null() || rows.is_null() {
+pub extern "C" fn trs_sim_container_layout(row: *mut i32, scalars: *mut i32, rows: *mut i32, header: *mut i32) -> i32 {
+    if row.is_null() || scalars.is_null() || rows.is_null() || header.is_null() {
         return SIM_BAD_ARGUMENT;
     }
     unsafe {
         *row = std::mem::size_of::<snapshot::ItemRow>() as i32;
         *scalars = std::mem::size_of::<snapshot::ContainerScalars>() as i32;
         *rows = snapshot::CONTAINER_ROWS as i32;
+        *header = std::mem::size_of::<snapshot::ContainerHeader>() as i32;
     }
     SIM_OK
 }

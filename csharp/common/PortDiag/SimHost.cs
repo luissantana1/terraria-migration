@@ -337,6 +337,18 @@ internal static unsafe class SimHost
 		public ulong ChestStack;
 	}
 
+	// Version 52 (plan 70 8d5b, decision 65): the container header, 11 bytes: the row count, the owner, the kind (0 none, 1 chest,
+	// 2 bank, 3 NPC shop), the bank index (0-3 for a bank, else 0) and Main.npcShop (always).
+	[StructLayout(LayoutKind.Sequential, Pack = 1)]
+	internal struct NativeContainerHeader
+	{
+		public uint Rows;
+		public byte Owner;
+		public byte Kind;
+		public byte Bank;
+		public int NpcShop;
+	}
+
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
 	internal struct NativeWorldSnap
 	{
@@ -419,7 +431,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 51;
+	internal const uint SnapVersion = 52;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -430,9 +442,10 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_items(NativeItemRow* rows, int count, byte owner);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_items(NativeItemRow* rows, int capacity, out int count, out byte owner);
 	// Version 49 (plan 70 8d2e part C, decision 40): the open container of the item owner (rows packed natively from the store).
-	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_container(int chest, byte owner, NativeContainerScalars* scalars, byte* colors, int ncolors);
-	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_read_container(NativeItemRow* rows, int capacity, out int count, out byte owner, NativeContainerScalars* scalars, out byte hasScalars);
-	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_container_layout(out int row, out int scalars, out int rows);
+	// Version 52 (plan 70 8d5b): the shop rows (nshop, host-packed) and npcShop ride with the chest; the shop is used only with no chest open.
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_container(int chest, byte owner, int npcShop, NativeContainerScalars* scalars, byte* colors, int ncolors, NativeItemRow* shop, int nshop);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_read_container(NativeItemRow* rows, int capacity, NativeContainerHeader* header, NativeContainerScalars* scalars, out byte hasScalars);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_container_layout(out int row, out int scalars, out int rows, out int header);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_item_layout(out int row, out int tableRows);
 	// Version 50 (plan 70 8d2f, decision 52): the blocked-slot pulse section (80 pulse bytes after a flag, after the container).
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_pulse(byte* times, int ntimes);
@@ -497,15 +510,15 @@ internal static unsafe class SimHost
 		ok &= LightRecorder.trs_sim_light_layout(out lightRow) == 0 && lightRow == sizeof(LightRecorder.Row);
 		int itemRow, itemRows;
 		ok &= trs_sim_item_layout(out itemRow, out itemRows) == 0 && itemRow == sizeof(NativeItemRow) && itemRows == ItemTableRows;
-		int contRow, contScalars, contRows;
-		ok &= trs_sim_container_layout(out contRow, out contScalars, out contRows) == 0 && contRow == sizeof(NativeItemRow) && contScalars == sizeof(NativeContainerScalars) && contRows == ContainerRows;
+		int contRow, contScalars, contRows, contHeader;
+		ok &= trs_sim_container_layout(out contRow, out contScalars, out contRows, out contHeader) == 0 && contRow == sizeof(NativeItemRow) && contScalars == sizeof(NativeContainerScalars) && contRows == ContainerRows && contHeader == sizeof(NativeContainerHeader);
 		// Version 50 (decision 52): the pulse section's slot count and its header (one flag byte).
 		int pulseSlots, pulseHeader;
 		ok &= trs_sim_pulse_layout(out pulseSlots, out pulseHeader) == 0 && pulseSlots == PulseSlots && pulseHeader == 1;
 		// Version 51 (decision 56): the client-effect section's row size, row capacity and header.
 		int fxRow, fxMax, fxHeader;
 		ok &= trs_sim_client_fx_layout(out fxRow, out fxMax, out fxHeader) == 0 && fxRow == sizeof(NativeEffect) && fxMax == ClientFxMax && fxHeader == ClientFxHeader;
-		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " containers=" + contRows + "/" + ContainerRows + " containerRow=" + contRow + "/" + sizeof(NativeItemRow) + " scalars=" + contScalars + "/" + sizeof(NativeContainerScalars) + " pulse=" + pulseSlots + "/" + PulseSlots + " pulseHeader=" + pulseHeader + "/1" + " clientFx=" + fxRow + "/" + sizeof(NativeEffect) + " clientFxMax=" + fxMax + "/" + ClientFxMax + " version=" + snapVersion);
+		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " containers=" + contRows + "/" + ContainerRows + " containerRow=" + contRow + "/" + sizeof(NativeItemRow) + " scalars=" + contScalars + "/" + sizeof(NativeContainerScalars) + " containerHeader=" + contHeader + "/" + sizeof(NativeContainerHeader) + " pulse=" + pulseSlots + "/" + PulseSlots + " pulseHeader=" + pulseHeader + "/1" + " clientFx=" + fxRow + "/" + sizeof(NativeEffect) + " clientFxMax=" + fxMax + "/" + ClientFxMax + " version=" + snapVersion);
 		return ok;
 	}
 
@@ -556,6 +569,8 @@ internal static unsafe class SimHost
 		// checks it. Before the sim guard: Main calls EndTick in every run, so the census does not need the sim on.
 		// Version 49 (plan 70 8d2e part C): the open-container fixture (SNAP_CHEST_FIXTURE=1, off by default) before the flush.
 		SnapChestFixture.Run();
+		// Version 52 (plan 70 8d5b): the bank and shop fixtures (SNAP_BANK_FIXTURE=1, SNAP_SHOP_FIXTURE=1, off by default).
+		SnapContainerFixture.Run();
 		// Version 50 (plan 70 8d2f): the blocked-slot pulse fixture (SNAP_PULSE_FIXTURE=1, off by default) before the flush.
 		SnapPulseFixture.Run();
 		ChestBridge.EndTick();
@@ -707,6 +722,19 @@ internal static unsafe class SimHost
 	private static readonly NativeItemRow[] _containerRows = new NativeItemRow[ContainerRows];
 	private static readonly NativeItemRow[] _containerDump = new NativeItemRow[ContainerRows];
 	private static readonly byte[] _containerColors = new byte[ContainerRows * 4];
+	// Version 52 (decision 65): the container kinds of the header, and the open NPC shop's rows (Main.instance.shop[npcShop].item).
+	internal const byte ContainerKindNone = 0, ContainerKindChest = 1, ContainerKindBank = 2, ContainerKindShop = 3;
+	private static readonly NativeItemRow[] _shopRows = new NativeItemRow[ContainerRows];
+
+	// The managed NPC shop's rows for this tick into dst: Main.instance.shop[Main.npcShop].item, or 0 rows when no shop is open
+	// (npcShop 0 or out of range, or no chest in the slot). The sim decides whether the shop is the open container (no chest open).
+	internal static int PackShopRows(NativeItemRow[] dst)
+	{
+		int idx = Main.npcShop;
+		if (idx <= 0 || idx >= Main.instance.shop.Length) return 0;
+		Chest s = Main.instance.shop[idx];
+		return s == null ? 0 : PackContainerRows(s, dst);
+	}
 
 	// The managed container of Player.chest, or null when closed or absent.
 	internal static Chest ContainerObjectOf(Player p, int chest)
@@ -784,21 +812,24 @@ internal static unsafe class SimHost
 		int n = PackContainerRows(c, _containerRows);
 		ColoursOf(_containerRows, n, _containerColors);
 		NativeContainerScalars sc = p == null ? default : ContainerScalarsOf(p, c);
-		if (ContainerSkip) chest = -1;
-		fixed (byte* pc = _containerColors)
-			trs_sim_snapshot_push_container(chest, _itemOwner, &sc, pc, ContainerRows);
+		// Version 52: npcShop always; the shop rows only while a shop is open (the sim takes them with no chest open).
+		int npcShop = Main.npcShop;
+		int nshop = PackShopRows(_shopRows);
+		if (ContainerSkip) { chest = -1; nshop = 0; }
+		fixed (byte* pc = _containerColors) fixed (NativeItemRow* ps = _shopRows)
+			trs_sim_snapshot_push_container(chest, _itemOwner, npcShop, &sc, pc, ContainerRows, ps, nshop);
 	}
 
-	// Reads the published container back: the row count, the owner, the scalars and whether they follow. Returns the status.
-	internal static unsafe int ReadContainer(NativeItemRow[] rows, out int count, out byte owner, out NativeContainerScalars sc, out byte hasScalars)
+	// Reads the published container back: the header (rows, owner, kind, bank, npcShop), the scalars and whether they follow. Returns the status.
+	internal static unsafe int ReadContainer(NativeItemRow[] rows, out NativeContainerHeader header, out NativeContainerScalars sc, out byte hasScalars)
 	{
 		NativeContainerScalars local = default;
-		int n = 0;
-		byte o = 0, h = 0;
+		NativeContainerHeader hd = default;
+		byte h = 0;
 		int status;
 		fixed (NativeItemRow* pr = rows)
-			status = trs_sim_snapshot_read_container(pr, rows.Length, out n, out o, &local, out h);
-		count = n; owner = o; hasScalars = h; sc = local;
+			status = trs_sim_snapshot_read_container(pr, rows.Length, &hd, &local, out h);
+		header = hd; hasScalars = h; sc = local;
 		return status;
 	}
 
@@ -1286,9 +1317,11 @@ internal static unsafe class SimHost
 		int nl = LightRecorder.TickLights.Count, ls = sizeof(LightRecorder.Row);
 		int irs = sizeof(NativeItemRow);
 		// Version 49: the container section as the published snapshot holds it (read back).
-		ReadContainer(_containerDump, out int nc, out byte co, out NativeContainerScalars csc, out byte chas);
+		ReadContainer(_containerDump, out NativeContainerHeader chd, out NativeContainerScalars csc, out byte chas);
+		int nc = (int)chd.Rows;
 		int cs = sizeof(NativeContainerScalars);
-		int containerBytes = 5 + nc * irs + (nc > 0 ? cs : 0);
+		int chs = sizeof(NativeContainerHeader);
+		int containerBytes = chs + nc * irs + (chas != 0 ? cs : 0);
 		// Version 50 (decision 52): the pulse section as the published snapshot holds it (read back): a flag, and the pulse bytes when active.
 		byte[] pulseDump = new byte[PulseSlots];
 		ReadPulse(pulseDump, out byte pulseOn);
@@ -1359,11 +1392,10 @@ internal static unsafe class SimHost
 			for (int i = 0; i < irs; i++) bytes[tat + i] = pi[i];
 			tat += irs;
 		}
-		// Version 49 (decision 40): the container section (a u32 row count, the u8 owner, the rows, the scalars with rows).
-		WriteU32(bytes, tat, (uint)nc);
-		tat += 4;
-		bytes[tat] = co;
-		tat += 1;
+		// Version 49 (decision 40), header version 52 (decision 65): the container section (the 11-byte header, the rows, the scalars when present).
+		byte* phd = (byte*)&chd;
+		for (int i = 0; i < chs; i++) bytes[tat + i] = phd[i];
+		tat += chs;
 		for (int k = 0; k < nc; k++)
 		{
 			NativeItemRow crow = _containerDump[k];
@@ -1371,7 +1403,7 @@ internal static unsafe class SimHost
 			for (int i = 0; i < irs; i++) bytes[tat + i] = pc[i];
 			tat += irs;
 		}
-		if (nc > 0)
+		if (chas != 0)
 		{
 			byte* pk = (byte*)&csc;
 			for (int i = 0; i < cs; i++) bytes[tat + i] = pk[i];
