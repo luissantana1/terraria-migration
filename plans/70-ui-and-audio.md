@@ -4684,6 +4684,58 @@ Open risks for E2-2 (carried from E2-1):
 - `SortCoins` and `FillAmmoFromInventory` are pure over the player's inventory rows; the caller applies the overflow spawns (`QuickSpawnItem`) and the glow effects.
 - No play test, no sweep, no census, no oracle run (VALIDATION_RULES item 1).
 
+## 8d2e E2-2 status (2026-12-15): comparators, layer order, `Sort`, `SortInventory` and `SortChest` DONE as pure functions over rows; the native records and names NOT DONE (STOP: a new export is needed, see the decision list below); no wiring (E2-3); compile and unit tests only; no bump, no ABI change, no new field, no client value, no play test
+
+### What was added (exact)
+- `rust/crates/terraria_rs/src/item_sorting_layers.rs` (new, about 1,050 lines with tests), registered in `lib.rs` after `item_sorting`. It sits beside `item_sorting.rs` (1,087 lines after E2-1), which is unchanged.
+- `compare_layer(layer, ctx, x, y)`: the 52 layer comparators, each key in the C# lambda's order; `then` moves to the next key only on a tie.
+- `layer_order(damage)`: `SetupSortingPriorities` (1381) with `AddSortingPrioritiesBasedOnPlayerDamage` (1356) through E2-1's `damage_ranking_order`; the four damage layers first, then the fixed 48.
+- `sort_core`: `Sort` (1436): the stack merge (the C# `j--` re-examination kept), the free slots (ascending), the layer loop (`take_layer`: the live `Where` predicate, `Validate` against the white list, removal, `sort_indices_stable`), the clear, the placement with the glow as data.
+- `sort_inventory`: `SortInventory()` (1560): `HasLockedInventory` and `HasItem(905)` are caller inputs; then `SortCoins` (E2-1), `SortAmmo` (E2-1), `Sort` over `INVENTORY_IGNORE` (0..=9, 50..=58).
+- `sort_container`: `SortChest` (1573) and `SortInventory(Chest, withSync, withFeedback)` (1599): the caller resolves the container rows; sync slots come back only for a world chest (`player_chest > -1`) on netMode 1.
+- Types: `SortTables` (records, names, white lists, lookups), `SortOutput` (the new rows and `SortEffects`: `glow`, `overflow_spawns`, `sync_slots`), `GlowEffect`, `SortError` (`Unsupported`, `Invariant`, `BadInput`). Entries take the rows by reference and return a new `Vec`; nothing is written on `Err`.
+- Tests: 20 new in `item_sorting_layers::tests` (42 with E2-1's 22).
+
+### Piece status
+| piece | status | note |
+|---|---|---|
+| 52 layer comparators (C# 39-1140) | DONE (code); hand tests per family | Hand cases: melee (rarity, original damage), ranged (priority set first), armor (rarity, defense, type), accessories (vanity first), pickaxes (ascending pick), tiles (name ignore-case, then stack), healing potions (heal, then stack), ammo, trash (value, stack), materials (set priority, descending), fishing (pole, guarded on the set membership). Not every comparator has its own hand case. |
+| tie-break in every comparator | DONE; nothing flagged | Every comparator runs through `sort_indices_stable` (C# 1142), which adds the slot-index tie-break. No comparator in ItemSorting.cs bypasses it, so none is flagged. The damage ranking (`Descending`) ends in the entry index too. Test: identical rows keep index order (melee, trash, life potion). |
+| `SetupSortingPriorities`, `AddSortingPrioritiesBasedOnPlayerDamage` | DONE | `layer_order`; test: the damage ranking, then the fixed order, each of the 52 layers once. |
+| `Sort` (1436) | DONE | `sort_core`. Glow as data. A live row that fits no layer returns `Invariant` before any write (see the decisions list). |
+| `SortInventory()` (1560) | DONE with caller inputs | `has_locked_inventory`, `has_item_905` supplied by the caller; the glow chest flag is `player_chest != -1`. |
+| `SortChest` (1573), `SortInventory(Chest...)` (1599) | DONE | `sort_container`; the sync is the changed-slot set of the `MemoryStamp`s (E2-1). |
+| `SortCoins`, `SortAmmo`, `FillAmmoFromInventory` | DONE in E2-1 | reused; the inventory entry calls them in vanilla order. |
+| `OriginalRarity`, `OriginalDamage`, `OriginalDefense` | PARTLY | Read from the caller's defaults table: `records[type + 48]`, fields `rare`, `damage`, `defense`. The native build is NOT DONE (next row). |
+| `netDefaults(-48..ItemID.Count)` built natively | NOT DONE: needs a decision | `defaults_env::Inputs` takes the managed arrays `Main.projHook` and `ItemID.Sets.IsAMaterial` plus the dye values per type, pushed per call. `item/registry.rs` holds only the item count, the world conditions and the infected seed. A native table needs those pushed once at startup: a new export (an ABI change, STOP per the brief). Also not read yet: the negative-id mapping of `netDefaults` (Item.cs 1212-1368). |
+| names (`Lang.GetItemNameValue`) | PARTLY | The caller supplies `names[type + 48]`. The native lang source is NOT DONE. ASCII only: a sorted name with non-ASCII characters returns `SortError::Unsupported` before any write (test). |
+| glow, overflow spawns, sync slots | DONE as data | The caller plays the glow, spawns the overflow and sends message 32 (E2-3). |
+
+### E2-1 open items, decided here (recorded; the user is not asked for these)
+1. White lists stay computed at run time from the caller's records; no static table (as E2-1).
+2. `OriginalRarity`, `OriginalDamage`, `OriginalDefense` are the defaults record's `rare`, `damage`, `defense` for the row's type. The records come from the caller in E2-2; the native build waits on the decision in the next list.
+3. Names: the ASCII ignore-case compare stays; a non-ASCII sorted name returns `Unsupported`; the test `ordinal_ignore_case_is_ascii_only_documented_limitation` records the limit.
+4. Dictionary order (E2-1 risk 4), written down as a risk to confirm with the E2-3 battery: `get_sorting_layer` and the layer loop use the `SetupWhiteLists` order (a `Vec`); the C# `Dictionary` insertion order is assumed.
+
+### Decisions needed from the user (STOP; E2-3 does not start until these are answered)
+- **D-A, the records source.** (a) a new startup export pushes `Main.projHook`, `ItemID.Sets.IsAMaterial` and the dye values once, so the native `netDefaults` table is built in Rust (an ABI change; needs the go); (b) keep the host building the table and packing it per call (as E2-2 assumes; no ABI change); (c) a generated static table (E2-1 "later generator"). Recommendation: (b) for E2-3, then (a) as its own step if wanted.
+- **D-B, the leftover case.** When a live row fits no layer, vanilla clears the sorted slots and then throws in the glow loop (`_sort_counts[0]--` past the end), losing the cached items. E2-2 declines before any write (`Invariant`). Keep the decline (recommended; the managed sort then runs and throws as before), or mirror the crash.
+
+### Risks for E2-3
+- The brief named 7 risks for E2-2; plan 70 lists 6 (the "Open risks for E2-2" bullets). Carried: the sort algorithm (the total order by the index tie-break; check on the battery), the Dictionary order (item 4 above), membership vs order (no dependence), the records (D-A), the names (native lang source), the float ties (`cmp_f32` as C# `CompareTo`).
+- New: the negative-id `netDefaults` mapping is not read; the `BuffID.Count = 401` bound (`item_sorting_layers::BUFF_ID_COUNT`) is from the `npc.rs` note, not from the pristine enum; the food-buff comparator reads an out-of-range `x` as the set default where C# would throw (unreachable for valid buff ids).
+- `HasItem(905)` and `HasLockedInventory()` are caller inputs; E2-3 must compute them the way vanilla does at the call.
+- The chest glow flag in `SortChest` is `player.chest != -1`, which is always true there; check it on the battery.
+- Chest sort on a bank: no sync (player chest below -1), as vanilla.
+
+### Gates (compile and unit tests only, VALIDATION_RULES item 1; no sweep, census, battery, oracle run or C# build)
+- `cd rust && cargo build --release -p terraria_rs`: `    Finished \`release\` profile [optimized] target(s) in 26.07s` (0 errors; no warnings from `item_sorting*`).
+- `cargo test --release -p terraria_rs item_sorting`: `test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 1642 filtered out; finished in 0.01s`.
+
+### Handoff (to E2-3; E2-3 NOT started)
+- E2-3 wiring: entry 902 button 4 runs `sort_container` in place of host CALL op 9 (`SLOT_FX_SORT_CHEST`); the inventory sort button runs `sort_inventory`; the battery extension in `ChestButtonBattery.cs` compares the native and vanilla arms; message 32 stays host-side (Q3). No snapshot field, no bump.
+- Blocked on D-A (the records source) before the native sort can run on real items. D-B only affects a state vanilla crashes on.
+
 ## Decisions of 2026-12-14 (8d2e go; decision 44, recorded 2026-12-14, before part A)
 
 - **44 (8d2e go, user answers 2026-12-14):** (1) "Native chests now": the 8d2e plan's parts A to F are approved as written (plus E2, see below), in the order A, B, C, D, E, E2, F, one stop per part. (2) Q1 to Q10 as recommended: Q1 design D1 (the native store is the owner; the managed `Chest` is a compatibility handle with flush before native reads); Q2 the host feeds the store from the managed `WorldFile` load, and a Rust `.wld` chest parser is only a test oracle (optional, part A); Q3 the server's store is authoritative for world chests, the client's store is the replica, banks are client-local, messages 31-34, 69, 85, 155 stay host-side until step 13; Q4 banks in their own part B, before clicks (D needs B); Q5 native click kinds are battery-validated only until a live client sender exists; Q6 sort runs as the host CALL of `ItemSorting.SortChest` through the handle until E2, then native; Q7 `inventoryChestStack` is a packed copy (8 bytes, owner), written by the managed writers; Q8 the chest-slot equip swap calls the 8d2c host body (op 6); Q9 placement and destruction stay managed, with hooks; Q10 the census runs in the gate scripts until step 13. (3) E2 INCLUDED: the native `ItemSorting` port is part E2. (4) Order: the store (A) and the banks (B) are done BEFORE snapshot v49 (C).
