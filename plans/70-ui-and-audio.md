@@ -5836,6 +5836,8 @@ Gates (compile and unit tests only, decision 55):
 - **59 (D2, the sort button hover flag, user decision 2026-12-15):** `inventorySortMouseOver` is CLIENT-KEPT (the pattern of decision 24 and decision 53). No snapshot field, no snapshot bump, no input bit.
 - **60 (D3, `npcShop` for the button's draw gate, user decision 2026-12-15):** `npcShop` is CLIENT-KEPT for the draw gate until 8d5 decides the shop state. Part 8d4a passes it into the draw function as an argument; the caller supplies the value.
 - **61 (D4, the host fallback, user decision 2026-12-15):** a new CALL op `SLOT_FX_SORT_INVENTORY` (the next free op after 10; op 8 stays reserved) is the host fallback when the native plan declines (spawn, netMode 1, `SortError`). No ABI version bump (decision 48 precedent). The 200-inventory battery and the full gate wait for the user's separate go; everything is compile-only until then.
+- **62 (the inventory sort pending-action case, user decision 2026-12-15):** with a pending inventory action the sort click does nothing and plays NO sound 12, as Main.cs 42772 does (`!LocalPlayerHasPendingInventoryActions()` gates the whole click). The 8d4b native entry now returns DONE only when the pending flag is set (`start_inv_sort`, commit 979b152); the stack-bit lock (`IsStackingItems`) keeps sound 12. The battery's pending fixtures expect no sound (written, not run).
+- **63 (no full gate now, user decision 2026-12-15):** NO full gate set and NO battery run now. The full set (snapshot v51, command kind 9, CALL op 11, the 200-inventory `INV_SORT` battery, the 8d3 client-effect section sweeps `SNAP_CFX_NEG`, and everything compile-only since 8d2's close) waits for the END OF 8d, at a bigger milestone. Everything in 8d stays compile-only until then.
 
 ## 8d4 status (2026-12-15): plan, parts 8d4a..8d4c; NO code, NO builds, NO probe runs; 8d4 NOT started
 
@@ -5957,7 +5959,7 @@ Stop here. The first stop is D1 to D4 and the go for 8d4a. 8d4a's brief: draw on
 - 8d4c code: the commit that adds the five C# files above (local, not pushed).
 - 8d4c docs: this section and the 8d4 close-out (local, not pushed).
 
-## 8d4 close-out (2026-12-15): parts 8d4a-8d4c DONE (compile only); the inventory sort is native on the sort click, with the host route; NOT closed as a gated step
+## 8d4 close-out (2026-12-15): CLOSED (compile-only, decisions 62-63): parts 8d4a-8d4c DONE; the inventory sort is native on the sort click, with the host route; the pending-action sound fixed (decision 62); the full gate waits for the end of 8d (decision 63)
 
 | part | scope | commit | status |
 |---|---|---|---|
@@ -5967,11 +5969,11 @@ Stop here. The first stop is D1 to D4 and the go for 8d4a. 8d4a's brief: draw on
 
 ### What remains open (not done in 8d4)
 - No live sender for kind 9 (Q5): no client record builder and no driver. Nothing calls `inventory_sort_button` (layer 27) or `PlayerBridge.RunInvSort` in the running game yet.
-- The pending-action sound in the Rust locked branch (see 8d4c above): a vanilla difference on the direct entry path, not on the live path. The user decides the Rust fix.
+- The pending-action sound: FIXED (decision 62, commit 979b152); the 8d4c "vanilla difference" note above is resolved.
 - `npcShop` is client-kept for the draw gate until 8d5 (decision 60).
-- The pending full gate set, including the `INV_SORT_BATTERY=1` run, needs the user's go (decision 58). The v51 gates are still pending (decision 55: no full gate since v51).
+- The pending full gate set, including the `INV_SORT_BATTERY=1` run, waits for the END OF 8d (decision 63; decision 58 says the full gate at the battery run). The v51 gates are still pending (decision 55: no full gate since v51).
 - The battery's managed sound is logged, not measured (see above).
 
 ### Decisions the user must make
-- The Rust pending branch: no sound 12 when a pending action is set (vanilla), or keep the 8d4b behaviour and document it.
+- DECIDED (decision 62): the Rust pending branch plays no sound 12 when a pending action is set (vanilla). Done in 979b152.
 - Whether the battery run is the full gate for 8d4 (decision 58 says yes: it is a wire and op change).
