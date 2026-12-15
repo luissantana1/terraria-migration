@@ -48,6 +48,16 @@ pub fn world_condition(condition: u8) -> Option<bool> {
     world_bit(1 << (condition - 1))
 }
 
+/// The pushed world word (the condition bits and `WORLD_INFECTED_SEED`), or `None` before the bridge pushed the world.
+pub fn world_word() -> Option<u32> {
+    let w = WORLD_CONDITIONS.load(Ordering::SeqCst);
+    if w & WORLD_SET == 0 {
+        None
+    } else {
+        Some(w & !WORLD_SET)
+    }
+}
+
 /// `Main.infectedSeed`, or `None` before the bridge pushed the world.
 pub fn world_infected_seed() -> Option<bool> {
     world_bit(WORLD_INFECTED_SEED)

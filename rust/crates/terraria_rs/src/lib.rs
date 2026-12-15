@@ -25,6 +25,7 @@ pub mod item;
 pub mod item_record;
 pub mod item_sorting;
 pub mod item_sorting_layers;
+pub mod item_sorting_tables;
 pub mod chest_store;
 pub mod liquid;
 pub mod liquid_bridge;
@@ -54,7 +55,7 @@ pub extern "C" fn trs_add(a: i32, b: i32) -> i32 {
 /// so a stale `.so` beside a fresh host fails loudly instead of corrupting state silently.
 #[no_mangle]
 pub extern "C" fn trs_abi_version() -> i32 {
-    38
+    39
 }
 
 /// `Main.CalculateDamageNPCsTake` (server/Terraria/Main.cs:67646).

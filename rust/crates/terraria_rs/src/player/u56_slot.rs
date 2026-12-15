@@ -1066,8 +1066,50 @@ fn start_chest_button(state: &mut PlayerState, ctx: &PlayerContext) -> Result<Pl
     if chest < -5 {
         return Err(PLAYER_ERR_DECLINED);
     }
+    // Plan 70 8d2e E2-3: the native sort completes only when it routes no effect (see `native_chest_sort`); otherwise the
+    // host sort (CALL op 9) runs as before.
+    if native_chest_sort(state) {
+        return done_chest_button(state);
+    }
     let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_SORT_CHEST).int(chest).build()?;
     yield_at(state, P_CHEST_SORT, c)
+}
+
+/// Plan 70 8d2e E2-3: `ItemSorting.SortChest()` on the open container (world chest or bank) natively, from the native sort tables
+/// (`item_sorting_tables`) and the owner's damage multipliers. Returns true when the sort completed and its rows are written
+/// (the only effect of a native sort is the row order). Returns false, with nothing written, for every other case: netMode 1, an
+/// absent container or table, a name table not pushed, any `SortError` (Unsupported, Invariant, BadInput: decision 47 (b)), and
+/// any run that would route glow, an overflow spawn or a sync slot (no route exists; the host sort runs them).
+fn native_chest_sort(state: &mut PlayerState) -> bool {
+    use crate::item_sorting::NativeSortLookups;
+    use crate::item_sorting_layers::{sort_container, SortTables};
+    use crate::item_sorting_tables::{completes_natively, names, sort_tables};
+    let net_mode = { state.input.net_mode };
+    if net_mode == 1 {
+        return false;
+    }
+    let chest = state.record.chest;
+    let Ok(key) = chest_key(state) else { return false };
+    let Ok(rows) = container_rows(key) else { return false };
+    let Ok(tables) = sort_tables(state.input.has(PLAYER_WORLD_REMIX)) else { return false };
+    let Some(names) = names() else { return false };
+    let Ok(count) = crate::item::registry::item_count() else { return false };
+    let lk = NativeSortLookups { item_count: count };
+    let damage = {
+        let r = &state.record;
+        [r.melee_damage, r.ranged_damage, r.magic_damage, r.minion_damage]
+    };
+    let t = SortTables { records: &tables.records, names: &names, white: &tables.white, lk: &lk };
+    let Ok(out) = sort_container(&rows, &t, damage, chest, net_mode) else { return false };
+    if !completes_natively(&out.effects) {
+        return false;
+    }
+    for (i, (before, after)) in rows.iter().zip(out.rows.iter()).enumerate() {
+        if before != after && cont_put(key, i as i32, *after).is_err() {
+            return false;
+        }
+    }
+    true
 }
 
 // ---- Plan 70 8d2e E-b: DepositAll (button 1) and QuickStack (button 2), native ----

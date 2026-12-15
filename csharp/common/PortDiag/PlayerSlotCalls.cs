@@ -101,6 +101,7 @@ internal static unsafe partial class PlayerBridge
 					int chest = c.Ints[2];
 					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || p.chest != chest || chest < -5) return false;
 					if (ChestBridge.On) ChestBridge.BeforeNative();
+					ItemSortBridge.HostRuns++;
 					ItemSorting.SortChest();
 					if (ChestBridge.On && chest != -1) ChestBridge.Touch(chest >= 0 ? Main.chest[chest] : p.GetCurrentContainer());
 					return true;
@@ -225,6 +226,9 @@ internal static unsafe partial class PlayerBridge
 		if (!PortDiagEnv.PlayerLive || p == null || Main.myPlayer != p.whoAmI || !Wants(p, PlayerEntry.ChestButton)) { managed(); return false; }
 		// E-c: LootAll reads `IsVoidVaultEnabled` (a bit the player update refreshes as HasItem(4131)) as HasItem(4131); a world chest with a stale bit runs managed.
 		if (button == ChestButtonCommand.LootAll && p.chest >= 0 && p.IsVoidVaultEnabled != p.HasItem(4131)) { _managed[PlayerEntry.ChestButton]++; managed(); return false; }
+		// Plan 70 8d2e E2-3: the names of the native sort, once (decision 47), and the world word the native defaults read.
+		ItemSortBridge.EnsureNames();
+		ItemDefaultsBridge.PushWorldConditions();
 		PlayerArgs a = default;
 		a.I(button); a.I(0); a.I(0);
 		// The pickup popups and notifies of LootAll travel in loose row 59 (a scratch Item: the host's CALLs 858 and 859 read it).
@@ -245,7 +249,7 @@ internal static unsafe partial class PlayerBridge
 	private static void AfterChestButton(Player p, int button)
 	{
 		// E-b: DepositAll and QuickStack write the store's rows; ChestBridge.Touch applies them to the managed items of the open container.
-		if (ChestBridge.On && (button == ChestButtonCommand.DepositAll || button == ChestButtonCommand.QuickStack || button == ChestButtonCommand.LootAll || button == ChestButtonCommand.Restock) && p.chest != -1 && p.chest >= -5)
+		if (ChestBridge.On && (button == ChestButtonCommand.DepositAll || button == ChestButtonCommand.QuickStack || button == ChestButtonCommand.LootAll || button == ChestButtonCommand.Restock || button == ChestButtonCommand.Sort) && p.chest != -1 && p.chest >= -5)
 		{
 			ChestBridge.Touch(p.chest >= 0 ? Main.chest[p.chest] : p.GetCurrentContainer());
 			// E-c: LootAll from a world chest can put items into the void vault (the native store row), so its managed copy is applied too.

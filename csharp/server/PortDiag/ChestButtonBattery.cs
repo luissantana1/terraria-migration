@@ -7,7 +7,8 @@ using Terraria.UI;
 namespace Terraria.PortDiag;
 
 // Plan 70 8d2e E-a to E-d: the chest button battery (kind G, command kind 8, entry 902; decision 43). Button 4 (Sort) is the native
-// entry that runs vanilla `ItemSorting.SortChest` as host CALL op 9. Buttons 1 (DepositAll) and 2 (QuickStack) are native (E-b); MoveCoins
+// entry; since E2-3 (decision 47) the native sort completes only with no effect to route (no sortable row), and any other sort runs
+// vanilla `ItemSorting.SortChest` as host CALL op 9 (glow has no route). Buttons 1 (DepositAll) and 2 (QuickStack) are native (E-b); MoveCoins
 // is native since E-d (the coin states, category 5: DepositAll always, QuickStack on the banks), so the only declines left for them are
 // netMode 1 and nothing open. Buttons 0 (LootAll) and 3 (Restock) are native since E-c (neither vanilla body calls MoveCoins) except with
 // nothing open (-1) and a stale `IsVoidVaultEnabled` bit (the wrapper runs managed); unknown ids decline before any write.
@@ -447,6 +448,9 @@ internal static unsafe class ChestButtonBattery
 		int states = 0, native = 0, declined = 0, managedOnly = 0, failed = 0, mismatches = 0, effMismatches = 0, effCompared = 0;
 		int[] catStates = new int[6], catNative = new int[6], catDeclined = new int[6], catFailed = new int[6], catMismatch = new int[6], catManagedOnly = new int[6];
 		int catManaged = 0;
+		// Plan 70 8d2e E2-3: the sort states. The native sort completes only when it routes no effect; glow has no route, and
+		// vanilla SortChest glows every placed item, so a container with a sortable item runs the host sort (CALL op 9).
+		int sortComputed = 0, sortHost = 0;
 		var picks = new List<int>();
 		Terraria.GameContent.Achievements.AchievementsHelper.ItemPickupEvent onPick = (pl, type, stack) => { picks.Add(type); picks.Add(stack); };
 		Terraria.GameContent.Achievements.AchievementsHelper.OnItemPickup += onPick;
@@ -473,6 +477,14 @@ internal static unsafe class ChestButtonBattery
 				ResetCoins();
 				picks.Clear();
 				long n0 = PlayerBridge.NativeCalls(entry), d0 = PlayerBridge.DeclinedCalls(entry), f0 = PlayerBridge.Failures(entry);
+				// The expected route of a sort: the host sort when the container has a sortable (stack, type, not favourite) row.
+				bool expectHost = false;
+				if (s.Button == Sort && s.Chest != -1)
+				{
+					Item[] box = s.Chest >= 0 ? Main.chest[s.Chest].item : p.GetCurrentContainer().item;
+					foreach (Item it in box) if (it != null && it.stack != 0 && it.type != 0 && !it.favorited) { expectHost = true; break; }
+				}
+				long host0 = ItemSortBridge.HostRuns;
 				int managedRuns = 0;
 				bool handled = PlayerBridge.RunChestButton(p, s.Button, () =>
 				{
@@ -480,6 +492,8 @@ internal static unsafe class ChestButtonBattery
 					RunVanilla(s.Button);
 				});
 				long dn = PlayerBridge.NativeCalls(entry) - n0, dd = PlayerBridge.DeclinedCalls(entry) - d0, df = PlayerBridge.Failures(entry) - f0;
+				long hostRuns = ItemSortBridge.HostRuns - host0;
+				if (s.Button == Sort) { if (hostRuns > 0) sortHost++; else sortComputed++; }
 				int[] eb = ReadCoins();
 				int[] pb = picks.ToArray();
 				byte[] mb = Snapshot(p, world);
@@ -490,6 +504,7 @@ internal static unsafe class ChestButtonBattery
 				if (df != 0) where = "native failed";
 				else if (s.Guard && !(!handled && dn == 0 && dd == 0 && managedRuns == 1)) where = "expected the stale-bit guard (managed only), handled " + handled + " native " + dn + " declined " + dd + " managed " + managedRuns;
 				else if (s.Native && !(handled && dn == 1 && dd == 0 && managedRuns == 0)) where = "expected native, handled " + handled + " native " + dn + " declined " + dd + " managed " + managedRuns;
+				else if (s.Button == Sort && hostRuns != (expectHost ? 1 : 0)) where = "expected " + (expectHost ? "the host sort (glow)" : "the native sort (no sortable row)") + ", host runs " + hostRuns;
 				else if (!s.Native && !s.Guard && !(!handled && dn == 0 && dd == 1 && managedRuns == 1)) where = "expected decline, handled " + handled + " native " + dn + " declined " + dd + " managed " + managedRuns;
 				if (where == null)
 				{
@@ -521,7 +536,7 @@ internal static unsafe class ChestButtonBattery
 			ChestBridge.BeforeNative();
 			Main.myPlayer = savedMy;
 		}
-		Console.WriteLine("[CHEST-BUTTON-BATTERY] sort (button 4) states " + catStates[0] + ", native " + catNative[0] + ", failed " + catFailed[0] + ", mismatches " + catMismatch[0]);
+		Console.WriteLine("[CHEST-BUTTON-BATTERY] sort (button 4, E2-3) states " + catStates[0] + ", native entry " + catNative[0] + ", native-computed " + sortComputed + ", host sort (glow) " + sortHost + ", failed " + catFailed[0] + ", mismatches " + catMismatch[0]);
 		Console.WriteLine("[CHEST-BUTTON-BATTERY] buttons 1-2 (DepositAll, QuickStack, E-b) states " + catStates[1] + ", native " + catNative[1] + ", declined " + catDeclined[1] + ", failed " + catFailed[1] + ", mismatches " + catMismatch[1]);
 		Console.WriteLine("[CHEST-BUTTON-BATTERY] button 0 (LootAll, E-c) states " + catStates[2] + ", native " + catNative[2] + ", declined " + catDeclined[2] + ", managed-only " + catManagedOnly[2] + ", failed " + catFailed[2] + ", mismatches " + catMismatch[2]);
 		Console.WriteLine("[CHEST-BUTTON-BATTERY] button 3 (Restock, E-c) states " + catStates[3] + ", native " + catNative[3] + ", declined " + catDeclined[3] + ", managed-only " + catManagedOnly[3] + ", failed " + catFailed[3] + ", mismatches " + catMismatch[3]);
