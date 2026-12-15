@@ -6034,6 +6034,13 @@ Order: 8d5a first (no decision needed for the draw itself, apart from (a)-(c) ab
 - **Decision 66 (8d5c):** the shop BUY click (context 15) is a new local command kind validated by the sim (kind 10, the next after 9). Custom currencies (8g9b) and the happiness price text stay deferred unless they need no extra decision.
 - **Status:** 8d5a is the next part (compile-only). 8d5b waits for the bump's field layout to be written, then runs under decision 65. 8d5c follows decision 66.
 
+## Decisions of 2026-12-15 (8d5c-2 follow-up answers; decisions 67-70, recorded 2026-12-15, before the code)
+
+- **67 (8d5c-2, user decision 2026-12-15, approved): the native shop purchase is built in Rust.** The sim does the coin removal and change, the bulk loop (`superFastStack + 1`, `GetBulkBuyAmount`), the carried-item write, and sounds 18 and 7. It needs a NEW CALL op for the sellback helper (`Main.shopSellbackHelper`) and for the buy-once stock change (the shop rows live in the host). The approval covers the CALL op; no snapshot bump for this. It is built in a later part, not in the step that records this decision.
+- **68 (8d5c-2, user decision 2026-12-15, approved): ONE more snapshot bump, v53.** It adds (a) the four bank coin totals (piggy, safe, forge, void vault) for the savings text, as i64 each, always present, and (b) `shopCustomPrice` for the shop buy price. For (b) the smaller of the two routes is used (per shop row or in the item record); the part that builds it says which and why. The bump is built in the step after this record (8d5d).
+- **69 (8d5a-8d5b, user decision 2026-12-15, approved): the chest glow (`inventoryGlowTimeChest` and `inventoryGlowHueChest`) rides the v51 client-effect section as a new glow effect kind.** No snapshot bump for this; built in a later part.
+- **70 (user decision 2026-12-15): after decisions 67-69, the 8d5 close-out follows. The full gate set waits for the end of 8d (decision 63).**
+
 ## 8d5b status (2026-12-15): snapshot v52 data DONE (compile and unit tests only); no draw, no buy command, no bump beyond v52
 
 Result: **DONE** for the data part of 8d5b. Snapshot v51 -> v52, ONE bump (decision 65). The code is commit `2799efc`; this section is the docs commit after it. Nothing was run: the sweep (`SNAP_BANK_FIXTURE=1`, `SNAP_SHOP_FIXTURE=1`) is written, not run; no battery, no census, no oracle run (decision 63).
