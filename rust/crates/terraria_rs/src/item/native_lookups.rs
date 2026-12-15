@@ -32,9 +32,14 @@ pub fn dye_armor(id: i32) -> i32 {
     DYE_ARMOR.get(id)
 }
 
-/// `GameShaders.Hair.GetShaderIdFromItemId(id)`: 0 when the item has no hair shader.
+/// `GameShaders.Hair.GetShaderIdFromItemId(id)`: -1 when the item has no hair shader (`HairShaderDataSet` returns -1, not 0 like
+/// the armor set; the table's default 0 is "not bound"). Plan 70 8d2e E-c found the 0: `SetDefaults(t)` through the native
+/// defaults left `hairDye` 0 instead of the managed -1 for every item without a hair dye.
 pub fn dye_hair(id: i32) -> i32 {
-    DYE_HAIR.get(id)
+    match DYE_HAIR.get(id) {
+        0 => -1,
+        v => v,
+    }
 }
 
 /// `Main.vanityPet[buff]`.
@@ -61,7 +66,7 @@ mod tests {
         // Hair: the legacy binds first (1977 is 1), then the twilight dye (3259) last.
         assert_eq!(dye_hair(1977), 1);
         assert_eq!(dye_hair(3259), 12);
-        assert_eq!(dye_hair(1), 0);
+        assert_eq!(dye_hair(1), -1, "HairShaderDataSet.GetShaderIdFromItemId returns -1 for an unbound item");
     }
 
     #[test]

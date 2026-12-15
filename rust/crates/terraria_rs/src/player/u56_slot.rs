@@ -332,9 +332,21 @@ fn advance_left(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &
     }
 }
 
-/// IsBlockedFromTransferIntoChest for the open container `chest` (the piggy bank -2, the void vault -5).
-fn blocked_from_bank(mouse: &ItemRecord, chest: i32) -> bool {
-    (mouse.type_ == 3213 && mouse.favorited != 0 && chest == -2) || ((mouse.type_ == 4131 || mouse.type_ == 5325) && mouse.favorited != 0 && chest == -5)
+use super::pick_movement::{blocked_from_bank, pick_item_movement_action, PickFacts};
+
+/// The left click's facts: the host's `FitsAmmoSlot` answer for the carried item, the open container for the bank rule.
+struct LeftFacts {
+    chest: i32,
+    fits_ammo: bool,
+}
+
+impl PickFacts for LeftFacts {
+    fn fits_ammo_slot(&self, _item: &ItemRecord) -> bool {
+        self.fits_ammo
+    }
+    fn blocked_into_container(&self, item: &ItemRecord) -> bool {
+        blocked_from_bank(item, self.chest)
+    }
 }
 
 fn done_left(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
@@ -380,7 +392,8 @@ fn start_left(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerComm
     }
     // PickItemMovementAction: context 0 is case 0; context 2 is case 0 only for ammo; 3, 4 and 32 are case 0 (the bank
     // rule above). Other results switch to nothing.
-    let case0 = context == 0 || (context == 2 && has(SLOT_L_FLAG_MOUSE_FITS_AMMO)) || cont;
+    let facts = LeftFacts { chest: state.record.chest, fits_ammo: has(SLOT_L_FLAG_MOUSE_FITS_AMMO) };
+    let case0 = matches!(context, 0 | 2 | 3 | 4 | 32) && pick_item_movement_action(&[], context, slot, &mouse, &facts) == Some(0);
     if !release || !case0 {
         return done_left(state);
     }
@@ -994,6 +1007,8 @@ pub const CHEST_BUTTON_SORT: i32 = 4;
 
 const P_CHEST_SORT: u16 = 1;
 const P_CHEST_DEPOSIT: u16 = 2;
+const P_CHEST_LOOT: u16 = 3;
+const P_CHEST_RESTOCK: u16 = 4;
 
 /// The entry arguments (`PLAYER_ENTRY_CHEST_BUTTON`) of a kind G record: the three ints as they are.
 pub fn chest_button_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
@@ -1008,6 +1023,8 @@ fn advance_chest_button(state: &mut PlayerState, host: Option<&PlayerHostResult>
         // The deposit and quick-stack loops resume here after each sound or coin command; `scratch[0]` is the button.
         (P_CHEST_DEPOSIT, Some(_)) if state.scratch[0] == CHEST_BUTTON_DEPOSIT_ALL => deposit_drive(state, ctx),
         (P_CHEST_DEPOSIT, Some(_)) if state.scratch[0] == CHEST_BUTTON_QUICK_STACK => quick_drive(state, ctx),
+        (P_CHEST_LOOT, Some(_)) => loot_drive(state, ctx),
+        (P_CHEST_RESTOCK, Some(_)) => done_chest_button(state),
         _ => Err(PLAYER_ERR_BAD_STATE),
     }
 }
@@ -1029,6 +1046,12 @@ fn start_chest_button(state: &mut PlayerState, ctx: &PlayerContext) -> Result<Pl
     if button == CHEST_BUTTON_DEPOSIT_ALL || button == CHEST_BUTTON_QUICK_STACK {
         state.scratch[0] = button;
         return if button == CHEST_BUTTON_DEPOSIT_ALL { start_deposit(state, ctx) } else { start_quick(state, ctx) };
+    }
+    if button == CHEST_BUTTON_LOOT_ALL {
+        return start_loot(state, ctx);
+    }
+    if button == CHEST_BUTTON_RESTOCK {
+        return start_restock(state, ctx);
     }
     if button != CHEST_BUTTON_SORT {
         return Err(PLAYER_ERR_DECLINED);
@@ -1453,6 +1476,288 @@ fn quick_drive(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCom
         }
     }
 }
+
+
+// ---- Plan 70 8d2e E-c: LootAll (button 0) and Restock (button 3), native ----
+//
+// Neither vanilla body calls `ChestUI.MoveCoins` (ChestUI.cs 389-469 and 867-992), so coin rows are not a decline here: the coin
+// merges of `Player.GetItem` (`DoCoins`) are part of the ported `get_item`.
+//
+// LootAll (ChestUI.cs 389-469): for each container row with a type (the void vault, -5, also skips favourites) `chest.item[i] =
+// player.GetItem(chest.item[i], settings)`, with `LootAllFromChest` (void vault allowed) for a world chest and `LootAllFromBank`
+// for the banks; then `CoinSlot.ForceSlotState(i, context, chest.item[i])` (context 3 chest, 4 banks, 32 void vault; CALL 866 op 1).
+// Each row's pickup effects (sound, log, popup, notify, Lucy; the same records and CALLs 856-860 as the KillMe pickup) come out in
+// the order `get_item` makes them, before the row's writes (the effects read no rows; row 59 carries the popup and notify item).
+// The row's plan is recomputed on every resume from the unchanged rows (as the KillMe pickup does); the writes of a row happen
+// after its last effect. `IsVoidVaultEnabled` (a host bit, refreshed every tick for the local player as `HasItem(4131)`) is read as
+// `HasItem(4131)`; the C# wrapper runs managed when the bit differs. `DisplayTransfer_GetItem` and `GetItemLogger.Start/Stop` have no
+// observable effect: there is no CALL op for Start/Stop, so the logger stays disabled and CALL 857's `Add` is a no-op, and the
+// logger's entries are only read by the no-op `DisplayTransfer_GetItem`.
+// The whole loop is simulated on copies in `start_loot` first; a fault (a lookup with no native copy), a void vault that is not in
+// the store, or any error declines before the first write.
+//
+// Restock (ChestUI.cs 867-992) is `restock_compute` on copies of the inventory rows and the container rows, written back at once,
+// then `SoundEngine.PlaySound(7)` when anything moved. `ItemSlot.PickItemMovementAction` is `pick_movement`.
+
+const L_STAGE_PLAN: i32 = 0;
+const L_STAGE_COIN: i32 = 1;
+const L_EFFECT: usize = 12;
+const LOOT_INV_ROWS: i32 = 59;
+
+fn loot_context(chest: i32) -> i32 {
+    if chest >= 0 {
+        3
+    } else if chest == -5 {
+        32
+    } else {
+        4
+    }
+}
+
+/// The rows 0..=58 as records, or a decline when one is absent.
+fn inventory_rows(ctx: &PlayerContext) -> Result<Vec<ItemRecord>, i32> {
+    (0..LOOT_INV_ROWS).map(|r| ctx.item_record(r).ok_or(PLAYER_ERR_DECLINED)).collect()
+}
+
+fn container_rows(key: i32) -> Result<Vec<ItemRecord>, i32> {
+    let len = crate::chest_store::container_len(key) as i32;
+    (0..len).map(|r| cont_row(key, r).map_err(|_| PLAYER_ERR_DECLINED)).collect()
+}
+
+/// `useVoidBag()` / `HasItem(4131)` over rows 0..=57.
+fn has_void_bag(inventory: &[ItemRecord]) -> bool {
+    inventory[..58].iter().any(|r| r.stack > 0 && r.type_ == 4131)
+}
+
+struct LootRun {
+    effects: Vec<crate::item::world_native::PickupEffect>,
+    left: ItemRecord,
+}
+
+/// One `player.GetItem(src, settings)` on the copies (`inventory` 59 rows, `bank` the void vault rows when reachable).
+fn loot_core(ctx: &PlayerContext, owner: bool, inventory: &mut [ItemRecord], bank: &mut [ItemRecord], src: ItemRecord, chest: i32, vault: bool) -> Result<LootRun, i32> {
+    use crate::item::inventory::{get_item, GetItemSettings};
+    use crate::item::world_native::{NativeDefaults, PickupRecorder};
+    let settings = if chest > -1 { GetItemSettings::LOOT_ALL_FROM_CHEST } else { GetItemSettings::LOOT_ALL_FROM_BANK };
+    let bag = has_void_bag(inventory);
+    let fault = std::cell::Cell::new(0);
+    let effects = std::cell::RefCell::new(Vec::new());
+    let mut env = NativeDefaults::recording(ctx.input.has(PLAYER_WORLD_REMIX), &fault, PickupRecorder { log: &effects, my_player: owner, use_void_bag: bag, void_vault: Some(vault) });
+    let left = get_item(&mut env, inventory, bank, src, settings).map_err(|_| PLAYER_ERR_DECLINED)?;
+    if fault.get() != 0 {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    Ok(LootRun { effects: effects.into_inner(), left })
+}
+
+/// The void vault's rows (`bank4`) of this player when the loot can reach them (a world chest and a void bag); an empty vec
+/// otherwise. A vault the store does not hold declines.
+fn loot_bank(state: &PlayerState, chest: i32, vault: bool) -> Result<(i32, Vec<ItemRecord>), i32> {
+    if chest < 0 || !vault {
+        return Ok((-1, Vec::new()));
+    }
+    let key = crate::sim::snapshot::container_key(state.record.who_am_i as u8, -5).ok_or(PLAYER_ERR_DECLINED)?;
+    let rows = container_rows(key)?;
+    if rows.is_empty() {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    Ok((key, rows))
+}
+
+fn loot_skips(src: &ItemRecord, chest: i32) -> bool {
+    src.type_ <= 0 || (chest == -5 && src.favorited != 0)
+}
+
+fn start_loot(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let key = chest_button_gate(state, ctx, false)?;
+    let chest = state.record.chest;
+    let owner = state.record.who_am_i == state.input.my_player;
+    let mut inventory = inventory_rows(ctx)?;
+    // `IsVoidVaultEnabled` is a bit fixed for the whole click (the player update refreshes it), so it is read once.
+    let vault = has_void_bag(&inventory);
+    state.extra[13] = vault as i32;
+    let (_, mut bank) = loot_bank(state, chest, vault)?;
+    let mut rows = container_rows(key)?;
+    for row in rows.iter_mut() {
+        if loot_skips(row, chest) {
+            continue;
+        }
+        let run = loot_core(ctx, owner, &mut inventory, &mut bank, *row, chest, vault)?;
+        *row = run.left;
+    }
+    state.locals[CD_ROW] = 0;
+    state.locals[CD_STAGE] = L_STAGE_PLAN;
+    state.extra[L_EFFECT] = 0;
+    loot_drive(state, ctx)
+}
+
+fn pickup_call(state: &mut PlayerState, ctx: &PlayerContext, e: crate::item::world_native::PickupEffect) -> Result<PlayerCommand, i32> {
+    use crate::item::world_native::PickupEffect as E;
+    let (id, ints): (i32, Vec<i32>) = match e {
+        E::Sound(id) => (PLAYER_CALL_PICKUP_SOUND, vec![id]),
+        E::Log { target, slot, context, count } => (PLAYER_CALL_PICKUP_LOG, vec![(target == crate::item::inventory::LogTarget::Void) as i32, slot as i32, context, count]),
+        E::Popup { item, count, long_text, void } => {
+            set_item(state, ctx, MOUSE_ROW, item)?;
+            (PLAYER_CALL_PICKUP_POPUP, vec![count, long_text as i32, void as i32])
+        }
+        E::Notify { item, count } => {
+            set_item(state, ctx, MOUSE_ROW, item)?;
+            (PLAYER_CALL_PICKUP_NOTIFY, vec![count.is_some() as i32, count.unwrap_or(0)])
+        }
+        E::LucyAxe => (PLAYER_CALL_PICKUP_LUCY_AXE, vec![]),
+    };
+    yield_at(state, P_CHEST_LOOT, call_with(id, &ints, &[]))
+}
+
+fn loot_drive(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let chest = state.record.chest;
+    let key = chest_key(state)?;
+    let len = crate::chest_store::container_len(key) as i32;
+    let owner = state.record.who_am_i == state.input.my_player;
+    loop {
+        if state.locals[CD_STAGE] == L_STAGE_COIN {
+            state.locals[CD_ROW] += 1;
+            state.locals[CD_STAGE] = L_STAGE_PLAN;
+            state.extra[L_EFFECT] = 0;
+        }
+        let row = state.locals[CD_ROW];
+        if row >= len {
+            return done_chest_button(state);
+        }
+        let src = cont_row(key, row).map_err(|_| PLAYER_ERR_TABLE)?;
+        if loot_skips(&src, chest) {
+            state.locals[CD_ROW] = row + 1;
+            continue;
+        }
+        let before = inventory_rows(ctx).map_err(|_| PLAYER_ERR_TABLE)?;
+        let mut inventory = before.clone();
+        let vault = state.extra[13] != 0;
+        let (bank_key, mut bank) = loot_bank(state, chest, vault).map_err(|_| PLAYER_ERR_TABLE)?;
+        let bank_before = bank.clone();
+        let run = loot_core(ctx, owner, &mut inventory, &mut bank, src, chest, vault).map_err(|_| PLAYER_ERR_TABLE)?;
+        let n = state.extra[L_EFFECT] as usize;
+        if let Some(&e) = run.effects.get(n) {
+            state.extra[L_EFFECT] = (n + 1) as i32;
+            return pickup_call(state, ctx, e);
+        }
+        for r in 0..LOOT_INV_ROWS as usize {
+            if inventory[r] != before[r] {
+                set_item(state, ctx, r as i32, inventory[r])?;
+            }
+        }
+        for r in 0..bank.len() {
+            if bank[r] != bank_before[r] {
+                cont_put(bank_key, r as i32, bank[r])?;
+            }
+        }
+        cont_put(key, row, run.left)?;
+        state.locals[CD_STAGE] = L_STAGE_COIN;
+        let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_COIN_STATE).int(row).int(loot_context(chest)).int(run.left.type_).int(run.left.stack).build()?;
+        return yield_at(state, P_CHEST_LOOT, c);
+    }
+}
+
+/// `ChestUI.Restock` on copies: `inventory` the rows 0..=58, `item` the container rows. Returns whether anything moved
+/// (`flag`), or `None` when `PickItemMovementAction` has no native answer.
+fn restock_compute(inventory: &mut [ItemRecord], item: &mut [ItemRecord], lookups: &dyn crate::item::stacking::ItemLookups, chest: i32) -> Option<bool> {
+    use super::pick_movement::{pick_item_movement_action as pick, OwnerFacts};
+    let facts = OwnerFacts { chest };
+    let mut types: Vec<i32> = Vec::new();
+    let mut list: Vec<usize> = Vec::new();
+    let mut list2: Vec<usize> = Vec::new();
+    for num in (0..=57usize).rev() {
+        let it = inventory[num];
+        if (num < 50 || num >= 54) && !(71..=74).contains(&{ it.type_ }) {
+            if it.stack == 0 || it.type_ == 0 {
+                list2.push(num);
+            } else if it.max_stack > 1 && (it.favorited == 0 || !crate::item::stacking::only_need_one_in_record(&it, lookups)) {
+                types.push(it.type_);
+                if it.stack < it.max_stack {
+                    list.push(num);
+                }
+            }
+        }
+    }
+    let mut flag = false;
+    for i in 0..item.len() {
+        if item[i].stack < 1 || item[i].prefix != 0 || !types.contains(&{ item[i].type_ }) {
+            continue;
+        }
+        let mut flag2 = false;
+        let mut j = 0usize;
+        while j < list.len() {
+            let num2 = list[j];
+            let context = if num2 >= 50 { 2 } else { 0 };
+            if !same_stack(&inventory[num2], &item[i]) || pick(inventory, context, num2 as i32, &item[i], &facts)? == -1 {
+                j += 1;
+                continue;
+            }
+            let mut num3 = item[i].stack;
+            if inventory[num2].max_stack - inventory[num2].stack < num3 {
+                num3 = inventory[num2].max_stack - inventory[num2].stack;
+            }
+            inventory[num2].stack += num3;
+            item[i].stack -= num3;
+            flag = true;
+            let removed = inventory[num2].stack == inventory[num2].max_stack;
+            if removed {
+                list.remove(j);
+            }
+            if item[i].stack == 0 {
+                item[i] = ItemRecord::new_item();
+                flag2 = true;
+                break;
+            }
+            if !removed {
+                j += 1;
+            }
+        }
+        if flag2 || list2.is_empty() || item[i].ammo == 0 {
+            continue;
+        }
+        for k in 0..list2.len() {
+            let slot = list2[k];
+            let context2 = if slot >= 50 { 2 } else { 0 };
+            if pick(inventory, context2, slot as i32, &item[i], &facts)? != -1 {
+                let tmp = inventory[slot];
+                inventory[slot] = item[i];
+                item[i] = tmp;
+                list.push(slot);
+                list2.remove(k);
+                flag = true;
+                break;
+            }
+        }
+    }
+    Some(flag)
+}
+
+fn start_restock(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let key = chest_button_gate(state, ctx, false)?;
+    let chest = state.record.chest;
+    let before = inventory_rows(ctx)?;
+    let cont_before = container_rows(key)?;
+    let mut inventory = before.clone();
+    let mut item = cont_before.clone();
+    let fault = std::cell::Cell::new(0);
+    let lookups = crate::item::world_native::NativeDefaults::new(ctx.input.has(PLAYER_WORLD_REMIX), &fault);
+    let flag = restock_compute(&mut inventory, &mut item, &lookups, chest).ok_or(PLAYER_ERR_DECLINED)?;
+    for r in 0..58usize {
+        if inventory[r] != before[r] {
+            set_item(state, ctx, r as i32, inventory[r])?;
+        }
+    }
+    for r in 0..item.len() {
+        if item[r] != cont_before[r] {
+            cont_put(key, r as i32, item[r])?;
+        }
+    }
+    if flag {
+        return yield_at(state, P_CHEST_RESTOCK, sound_seven());
+    }
+    done_chest_button(state)
+}
+
 
 #[cfg(test)]
 mod chest_button_tests {
@@ -2341,6 +2646,131 @@ mod chest_deposit_tests {
         let (row, _) = crate::chest_store::bank_row(owner, 0, 1).expect("row 1");
         assert_eq!(({ row.type_ }, { row.stack }), (9, 3));
         assert_eq!({ items[12].record.type_ }, 0);
+        test_clear_bank(owner, 0);
+    }
+}
+
+#[cfg(test)]
+mod chest_loot_restock_tests {
+    use super::*;
+    use crate::chest_store::{test_clear_bank, test_set_bank};
+    use crate::player::tests::{item_table, resume_items, run_item_entry};
+
+    const PIGGY: i32 = -2;
+
+    fn set_row(items: &mut [PlayerItemRow], row: usize, t: i32, stack: i32, max: i32, fav: u8) {
+        items[row].record.type_ = t;
+        items[row].record.stack = stack;
+        items[row].record.max_stack = max;
+        items[row].record.favorited = fav;
+        items[row].sets = 0;
+    }
+
+    fn table() -> Vec<PlayerItemRow> {
+        let mut items = item_table();
+        items[59].present = 1;
+        items[59].record = ItemRecord::new_item();
+        items
+    }
+
+    fn bank(rows: &[(usize, i32, i32, i32)]) -> Vec<ItemRecord> {
+        let mut v = vec![ItemRecord::new_item(); 40];
+        for &(i, t, s, m) in rows {
+            v[i].type_ = t;
+            v[i].stack = s;
+            v[i].max_stack = m;
+        }
+        v
+    }
+
+    fn drive(owner: i32, items: &mut [PlayerItemRow], button: i32, chest: i32, net_mode: i32) -> (i32, Vec<(u16, i32, i32, i32)>) {
+        let args = OutWriter::done().int(button).int(0).int(0).build().unwrap();
+        let mut record = PlayerRecord::default();
+        record.who_am_i = owner;
+        record.chest = chest;
+        let input = PlayerWorldInput { net_mode, my_player: owner, ..PlayerWorldInput::default() };
+        let (mut status, mut state, mut c) = run_item_entry(PLAYER_ENTRY_CHEST_BUTTON, args, record, PlayerFacts::default(), input, items);
+        let mut seen = Vec::new();
+        while status == 0 && c.kind != PLAYER_CMD_DONE {
+            seen.push((c.kind, { c.ints }[0], { c.ints }[1], { c.ints }[2]));
+            let (s, n, next) = resume_items(&state, PlayerHostResult::default(), items);
+            status = s;
+            state = n;
+            c = next;
+        }
+        (status, seen)
+    }
+
+    #[test]
+    fn loot_all_moves_a_row_to_the_inventory_and_ends_with_the_coin_state() {
+        let owner = 31;
+        let mut items = table();
+        test_set_bank(owner, 0, &bank(&[(0, 9, 5, 999)]));
+        let (status, seen) = drive(owner, &mut items, CHEST_BUTTON_LOOT_ALL, PIGGY, 0);
+        test_clear_bank(owner, 0);
+        // Declined is acceptable only when the test host lacks a native lookup; report which.
+        assert_eq!(status, 0, "status {status}");
+        let last = seen.last().copied().expect("effects");
+        assert_eq!(last, (OutWriter::call(PLAYER_CALL_SLOT_FX).build().unwrap().kind, PLAYER_CALL_SLOT_FX, SLOT_FX_COIN_STATE, 0));
+        assert!(seen.iter().any(|c| c.1 == PLAYER_CALL_PICKUP_SOUND || c.0 == PLAYER_CMD_SOUND || c.1 == PLAYER_CALL_PICKUP_POPUP));
+        let total: i32 = (0..50).map(|r| if { items[r].record.type_ } == 9 { { items[r].record.stack } } else { 0 }).sum();
+        assert_eq!(total, 5);
+    }
+
+    #[test]
+    fn loot_all_declines_net_mode_one_and_nothing_open() {
+        let owner = 32;
+        let mut items = table();
+        test_set_bank(owner, 0, &bank(&[(0, 9, 5, 999)]));
+        assert_eq!(drive(owner, &mut items, CHEST_BUTTON_LOOT_ALL, PIGGY, 1).0, PLAYER_ERR_DECLINED);
+        assert_eq!(drive(owner, &mut items, CHEST_BUTTON_LOOT_ALL, -1, 0).0, PLAYER_ERR_DECLINED);
+        assert_eq!(drive(owner, &mut items, CHEST_BUTTON_RESTOCK, PIGGY, 1).0, PLAYER_ERR_DECLINED);
+        assert_eq!(drive(owner, &mut items, CHEST_BUTTON_RESTOCK, -1, 0).0, PLAYER_ERR_DECLINED);
+        test_clear_bank(owner, 0);
+    }
+
+    #[test]
+    fn restock_tops_up_a_partial_stack_from_the_container_and_plays_the_sound_once() {
+        let owner = 33;
+        let mut items = table();
+        set_row(&mut items, 12, 9, 3, 999, 0);
+        test_set_bank(owner, 0, &bank(&[(0, 9, 10, 999), (1, 9, 4, 999)]));
+        let (status, seen) = drive(owner, &mut items, CHEST_BUTTON_RESTOCK, PIGGY, 0);
+        assert_eq!(status, 0);
+        assert_eq!(seen, vec![(PLAYER_CMD_SOUND, 7, -1, -1)]);
+        assert_eq!({ items[12].record.stack }, 17);
+        assert_eq!(crate::chest_store::bank_row(owner, 0, 0).map(|(r, _)| ({ r.type_ }, { r.stack })), Some((0, 0)));
+        assert_eq!(crate::chest_store::bank_row(owner, 0, 1).map(|(r, _)| ({ r.type_ }, { r.stack })), Some((0, 0)));
+        test_clear_bank(owner, 0);
+    }
+
+    #[test]
+    fn restock_with_nothing_to_move_is_silent() {
+        let owner = 34;
+        let mut items = table();
+        set_row(&mut items, 12, 9, 3, 999, 0);
+        test_set_bank(owner, 0, &bank(&[(0, 10, 10, 999)]));
+        let (status, seen) = drive(owner, &mut items, CHEST_BUTTON_RESTOCK, PIGGY, 0);
+        assert_eq!((status, seen.len()), (0, 0));
+        assert_eq!({ items[12].record.stack }, 3);
+        test_clear_bank(owner, 0);
+    }
+
+    #[test]
+    fn restock_swaps_ammo_into_an_empty_ammo_slot_only_when_it_fits() {
+        let owner = 35;
+        let mut items = table();
+        // The inventory has an arrow stack (type 40) somewhere, so arrows in the container are restocked; row 54 is an empty ammo slot.
+        set_row(&mut items, 12, 40, 999, 999, 0);
+        let mut b = bank(&[(0, 40, 50, 999)]);
+        b[0].ammo = 40;
+        test_set_bank(owner, 0, &b);
+        let (status, seen) = drive(owner, &mut items, CHEST_BUTTON_RESTOCK, PIGGY, 0);
+        assert_eq!(status, 0);
+        // Row 12 is full (list holds only partial stacks), so the arrows go to the first empty slot that fits: the ammo slot 57.
+        assert_eq!(seen, vec![(PLAYER_CMD_SOUND, 7, -1, -1)]);
+        assert_eq!({ items[57].record.type_ }, 40);
+        assert_eq!({ items[57].record.stack }, 50);
         test_clear_bank(owner, 0);
     }
 }

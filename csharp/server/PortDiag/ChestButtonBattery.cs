@@ -6,10 +6,11 @@ using Terraria.UI;
 
 namespace Terraria.PortDiag;
 
-// Plan 70 8d2e E-a and E-b: the chest button battery (kind G, command kind 8, entry 902; decision 43). Button 4 (Sort) is the native
+// Plan 70 8d2e E-a, E-b and E-c: the chest button battery (kind G, command kind 8, entry 902; decision 43). Button 4 (Sort) is the native
 // entry that runs vanilla `ItemSorting.SortChest` as host CALL op 9. Buttons 1 (DepositAll) and 2 (QuickStack) are native (E-b)
 // unless the state needs MoveCoins (a coin in the target container, for DepositAll; a coin in a bank, for QuickStack) or netMode 1 or
-// nothing open; buttons 0 (LootAll) and 3 (Restock) and unknown ids decline before any write (E-c).
+// nothing open; buttons 0 (LootAll) and 3 (Restock) are native since E-c (neither vanilla body calls MoveCoins, so coin rows are native)
+// except with nothing open (-1) and a stale `IsVoidVaultEnabled` bit (the wrapper runs managed); unknown ids decline before any write.
 // Each state is built twice on the census player (acting as the local player, with the chest open): arm A is vanilla (the managed
 // `ItemSorting.SortChest()` for button 4, `ChestUI.DepositAll()` for 1, `ChestUI.QuickStack()` for 2, nothing for the declined ids),
 // arm B is `PlayerSlotCalls.RunChestButton` on the same state (the inventory is restored to the state before arm A). Compared: the
@@ -24,12 +25,12 @@ namespace Terraria.PortDiag;
 internal static unsafe class ChestButtonBattery
 {
 	private const int Sort = ChestButtonCommand.Sort;
-	private const int Deposit = ChestButtonCommand.DepositAll, Quick = ChestButtonCommand.QuickStack;
+	private const int Deposit = ChestButtonCommand.DepositAll, Quick = ChestButtonCommand.QuickStack, LootAll = ChestButtonCommand.LootAll, Restock = ChestButtonCommand.Restock;
 	private const int InvFirst = 10, InvEnd = 50, InvQuickEnd = 54;
 
-	private enum Mix { Mixed, Empty, Full, Favourites, Coins, Ammo, Clean }
+	private enum Mix { Mixed, Empty, Full, Favourites, Coins, Ammo, Clean, Restock }
 
-	private enum InvMix { None, Stacks, Favourites, NoStack, Empty, Ammo }
+	private enum InvMix { None, Stacks, Favourites, NoStack, Empty, Ammo, LootEmpty, LootPartial, LootFull, LootCoins, LootAmmo, LootBag, RestockMix, RestockFav, RestockAmmo, RestockFull }
 
 	private sealed class CState
 	{
@@ -38,7 +39,11 @@ internal static unsafe class ChestButtonBattery
 		internal Mix Rows;
 		internal InvMix Inv;
 		internal bool Native;
-		internal int Category => Button == Sort ? 0 : (Button == Deposit || Button == Quick) ? 1 : 2;
+		/// E-c: the managed-only expectation (the wrapper's stale void bit guard): not native, not declined, one managed run.
+		internal bool Guard;
+		/// E-c: the void bit the state sets (`IsVoidVaultEnabled`); null means HasItem(4131), the value the player update gives.
+		internal bool? StaleBit;
+		internal int Category => Button == Sort ? 0 : (Button == Deposit || Button == Quick) ? 1 : Button == LootAll ? 2 : Button == Restock ? 3 : 4;
 	}
 
 	private static Item It(int type, int stack, bool fav = false)
@@ -78,6 +83,11 @@ internal static unsafe class ChestButtonBattery
 				arr[1] = It(ItemID.WoodenArrow, 200); arr[4] = It(ItemID.MusketBall, 150); arr[6] = It(ItemID.WoodenArrow, 40, fav: true);
 				arr[11] = It(ItemID.Wood, 15);
 				break;
+			case Mix.Restock:
+				arr[0] = It(ItemID.Wood, 50); arr[1] = It(ItemID.DirtBlock, 10); arr[2] = It(ItemID.IronBar, 20); arr[3] = It(ItemID.WoodenArrow, 200);
+				arr[4] = It(ItemID.MusketBall, 30); arr[5] = It(ItemID.Wood, 5); arr[5].prefix = 1; arr[6] = It(ItemID.CopperCoin, 10);
+				arr[7] = It(ItemID.CopperHelmet, 1); arr[8] = It(ItemID.Wood, 999); arr[9] = It(ItemID.Wood, 7, fav: true); arr[10] = It(ItemID.WoodenArrow, 60);
+				break;
 			case Mix.Clean:
 				// No coin: the rows DepositAll and QuickStack merge into and fill (partial stacks, a favourite, a full stack, a helmet).
 				arr[0] = It(ItemID.Wood, 20); arr[1] = It(ItemID.DirtBlock, 5); arr[2] = It(ItemID.DirtBlock, 1, fav: true);
@@ -91,6 +101,7 @@ internal static unsafe class ChestButtonBattery
 	private static void FillInv(Item[] inv, InvMix m)
 	{
 		if (m == InvMix.None) return;
+		if (m >= InvMix.LootEmpty) { FillInvEc(inv, m); return; }
 		for (int i = InvFirst; i < InvQuickEnd; i++) inv[i] = new Item();
 		switch (m)
 		{
@@ -115,6 +126,55 @@ internal static unsafe class ChestButtonBattery
 		}
 	}
 
+	/// E-c: LootAll and Restock read every row 0..57 (GetItem scans the main slots, the coin slots and the ammo slots), so these mixes clear them all.
+	private static void FillInvEc(Item[] inv, InvMix m)
+	{
+		for (int i = 0; i < 59; i++) inv[i] = new Item();
+		switch (m)
+		{
+			case InvMix.LootEmpty:
+				break;
+			case InvMix.LootPartial:
+				inv[0] = It(ItemID.Wood, 990); inv[1] = It(ItemID.DirtBlock, 5); inv[10] = It(ItemID.IronBar, 7); inv[11] = It(ItemID.Wood, 20); inv[12] = It(ItemID.CopperHelmet, 1);
+				inv[13] = It(ItemID.Wood, 999, fav: true); inv[14] = It(ItemID.DirtBlock, 998); inv[20] = It(ItemID.Wood, 4);
+				break;
+			case InvMix.LootFull:
+				for (int i = 0; i < 50; i++) inv[i] = It(ItemID.CopperHelmet, 1);
+				break;
+			case InvMix.LootCoins:
+				inv[50] = It(ItemID.CopperCoin, 90); inv[51] = It(ItemID.SilverCoin, 99); inv[52] = It(ItemID.GoldCoin, 5); inv[10] = It(ItemID.CopperCoin, 3); inv[11] = It(ItemID.Wood, 3);
+				break;
+			case InvMix.LootAmmo:
+				inv[54] = It(ItemID.WoodenArrow, 100); inv[55] = It(ItemID.MusketBall, 990); inv[10] = It(ItemID.WoodenArrow, 5); inv[11] = It(ItemID.Wood, 3);
+				break;
+			case InvMix.LootBag:
+				// The void bag in a full inventory: the world chest's rows that do not fit go to the void vault (its rows are the mixed ones).
+				for (int i = 0; i < 50; i++) inv[i] = It(ItemID.CopperHelmet, 1);
+				inv[49] = It(4131, 1);
+				break;
+			case InvMix.RestockMix:
+				inv[10] = It(ItemID.Wood, 20); inv[11] = It(ItemID.DirtBlock, 5); inv[12] = It(ItemID.Wood, 999); inv[14] = It(ItemID.IronBar, 7);
+				inv[15] = It(ItemID.Wood, 3, fav: true); inv[16] = It(ItemID.CopperHelmet, 1); inv[54] = It(ItemID.WoodenArrow, 100); inv[56] = It(ItemID.MusketBall, 10);
+				inv[17] = It(ItemID.CopperCoin, 5);
+				break;
+			case InvMix.RestockFav:
+				inv[10] = It(ItemID.Wood, 20, fav: true); inv[11] = It(ItemID.IronBar, 7, fav: true); inv[12] = It(ItemID.DirtBlock, 5, fav: true); inv[13] = It(ItemID.WoodenArrow, 5, fav: true);
+				break;
+			case InvMix.RestockAmmo:
+				inv[10] = It(ItemID.WoodenArrow, 5); inv[11] = It(ItemID.MusketBall, 5); inv[54] = It(ItemID.WoodenArrow, 900);
+				break;
+			case InvMix.RestockFull:
+				// Every main slot holds a partial stack of one of three types, no empty row: only the merge path runs.
+				for (int i = 0; i < 50; i++) inv[i] = i % 3 == 0 ? It(ItemID.Wood, 10 + i) : i % 3 == 1 ? It(ItemID.DirtBlock, 10 + i) : It(ItemID.IronBar, 3 + i);
+				break;
+		}
+	}
+
+	private static void AddEc(List<CState> l, string verb, string where, int chest, int button, Mix rows, InvMix inv, bool native = true)
+	{
+		l.Add(new CState { Name = verb + " " + where + " " + rows + " " + inv, Chest = chest, Button = button, Rows = rows, Inv = inv, Native = native && chest != -1 });
+	}
+
 	private static List<CState> States(int world)
 	{
 		var l = new List<CState>();
@@ -122,13 +182,37 @@ internal static unsafe class ChestButtonBattery
 		string[] names = { "world chest", "piggy bank", "safe", "defender's forge", "void vault" };
 		for (int c = 0; c < chests.Length; c++)
 			foreach (Mix m in Enum.GetValues(typeof(Mix)))
-				if (m != Mix.Clean) l.Add(new CState { Name = "sort " + names[c] + " " + m, Chest = chests[c], Button = Sort, Rows = m, Native = true });
+				if (m != Mix.Clean && m != Mix.Restock) l.Add(new CState { Name = "sort " + names[c] + " " + m, Chest = chests[c], Button = Sort, Rows = m, Native = true });
 		l.Add(new CState { Name = "sort with nothing open", Chest = -1, Button = Sort, Rows = Mix.Mixed, Native = true });
-		foreach (int b in new[] { ChestButtonCommand.LootAll, ChestButtonCommand.Restock })
+		// Plan 70 8d2e E-c: LootAll (button 0), native in every container with something open; the coin rows are native too (no MoveCoins).
+		for (int c = 0; c < chests.Length; c++)
 		{
-			l.Add(new CState { Name = "button " + b + " on the world chest (declined)", Chest = world, Button = b, Rows = Mix.Mixed });
-			l.Add(new CState { Name = "button " + b + " on the void vault (declined)", Chest = -5, Button = b, Rows = Mix.Mixed });
+			AddEc(l, "loot all", names[c], chests[c], LootAll, Mix.Mixed, InvMix.LootPartial);
+			AddEc(l, "loot all", names[c], chests[c], LootAll, Mix.Empty, InvMix.LootEmpty);
+			AddEc(l, "loot all", names[c], chests[c], LootAll, Mix.Full, InvMix.LootEmpty);
+			AddEc(l, "loot all", names[c], chests[c], LootAll, Mix.Full, InvMix.LootFull);
+			AddEc(l, "loot all", names[c], chests[c], LootAll, Mix.Favourites, InvMix.LootPartial);
+			AddEc(l, "loot all", names[c], chests[c], LootAll, Mix.Coins, InvMix.LootCoins);
+			AddEc(l, "loot all", names[c], chests[c], LootAll, Mix.Ammo, InvMix.LootAmmo);
+			AddEc(l, "loot all", names[c], chests[c], LootAll, Mix.Mixed, InvMix.LootFull);
+			AddEc(l, "loot all", names[c], chests[c], LootAll, Mix.Full, InvMix.LootBag);
 		}
+		AddEc(l, "loot all", "nothing open (piggy bank, declined)", -1, LootAll, Mix.Mixed, InvMix.LootPartial);
+		l.Add(new CState { Name = "loot all world chest Full LootBag with a stale void bit (managed)", Chest = world, Button = LootAll, Rows = Mix.Full, Inv = InvMix.LootBag, Guard = true, StaleBit = false });
+		// Plan 70 8d2e E-c: Restock (button 3).
+		for (int c = 0; c < chests.Length; c++)
+		{
+			AddEc(l, "restock", names[c], chests[c], Restock, Mix.Restock, InvMix.RestockMix);
+			AddEc(l, "restock", names[c], chests[c], Restock, Mix.Restock, InvMix.LootEmpty);
+			AddEc(l, "restock", names[c], chests[c], Restock, Mix.Restock, InvMix.RestockFull);
+			AddEc(l, "restock", names[c], chests[c], Restock, Mix.Restock, InvMix.RestockFav);
+			AddEc(l, "restock", names[c], chests[c], Restock, Mix.Restock, InvMix.RestockAmmo);
+			AddEc(l, "restock", names[c], chests[c], Restock, Mix.Empty, InvMix.RestockMix);
+			AddEc(l, "restock", names[c], chests[c], Restock, Mix.Full, InvMix.RestockMix);
+			AddEc(l, "restock", names[c], chests[c], Restock, Mix.Coins, InvMix.RestockMix);
+			AddEc(l, "restock", names[c], chests[c], Restock, Mix.Ammo, InvMix.RestockAmmo);
+		}
+		AddEc(l, "restock", "nothing open (piggy bank, declined)", -1, Restock, Mix.Mixed, InvMix.RestockMix);
 		foreach (int b in new[] { 5, 9, -1 })
 			l.Add(new CState { Name = "unknown id " + b + " on the world chest (declined)", Chest = world, Button = b, Rows = Mix.Mixed });
 		// Plan 70 8d2e E-b: DepositAll and QuickStack. Native unless MoveCoins would move (a coin in the target). The nothing-open state is
@@ -169,8 +253,12 @@ internal static unsafe class ChestButtonBattery
 		Item[] target = s.Chest == -1 ? Main.chest[world].item : s.Chest >= 0 ? Main.chest[s.Chest].item : p.GetCurrentContainer().item;
 		Fill(target, s.Rows);
 		FillInv(p.inventory, s.Inv);
+		SyncVoidBit(p, s);
 		ChestBridge.BeforeNative();
 	}
+
+	/// `IsVoidVaultEnabled` as the player update leaves it (`HasItem(4131)`), or the state's stale value.
+	private static void SyncVoidBit(Player p, CState s) { p.IsVoidVaultEnabled = s.StaleBit ?? p.HasItem(4131); }
 
 	/// Deep copy of the owner's inventory (the vanilla arm mutates its items in place).
 	private static Item[] DeepItems(Item[] src)
@@ -223,6 +311,8 @@ internal static unsafe class ChestButtonBattery
 
 	// The coin slot effects: `CoinSlot.ForceSlotState(slot, 0, item)` writes `InventoryEntries[slot]` (Type, Stack).
 	private static readonly FieldInfo CoinInventory = typeof(CoinSlot).GetField("InventoryEntries", BindingFlags.NonPublic | BindingFlags.Static);
+	private static readonly FieldInfo CoinChest = typeof(CoinSlot).GetField("ChestEntries", BindingFlags.NonPublic | BindingFlags.Static);
+	private const int ChestCoinSlots = 40;
 	private const int CoinSentinel = -7;
 
 	private static void ResetCoins()
@@ -231,18 +321,27 @@ internal static unsafe class ChestButtonBattery
 		sent.type = CoinSentinel;
 		sent.stack = CoinSentinel;
 		for (int s = InvFirst; s < InvEnd; s++) CoinSlot.ForceSlotState(s, 0, sent);
+		for (int s = 0; s < ChestCoinSlots; s++) CoinSlot.ForceSlotState(s, 3, sent);
 	}
 
 	/// The (Type, Stack) of the coin slots 10..49 (the sentinel where nothing was forced).
 	private static int[] ReadCoins()
 	{
 		var arr = (Array)CoinInventory.GetValue(null);
-		var v = new int[(InvEnd - InvFirst) * 2];
+		var carr = (Array)CoinChest.GetValue(null);
+		int invLen = (InvEnd - InvFirst) * 2;
+		var v = new int[invLen + ChestCoinSlots * 2];
 		for (int s = InvFirst; s < InvEnd; s++)
 		{
 			object e = arr.GetValue(s);
 			v[(s - InvFirst) * 2] = (int)e.GetType().GetField("Type").GetValue(e);
 			v[(s - InvFirst) * 2 + 1] = (int)e.GetType().GetField("Stack").GetValue(e);
+		}
+		for (int s = 0; s < ChestCoinSlots; s++)
+		{
+			object e = carr.GetValue(s);
+			v[invLen + s * 2] = (int)e.GetType().GetField("Type").GetValue(e);
+			v[invLen + s * 2 + 1] = (int)e.GetType().GetField("Stack").GetValue(e);
 		}
 		return v;
 	}
@@ -257,8 +356,24 @@ internal static unsafe class ChestButtonBattery
 	private static string FirstCoinDiff(int[] a, int[] b)
 	{
 		for (int k = 0; k < a.Length; k++)
-			if (a[k] != b[k]) return "coin slot " + (InvFirst + k / 2) + (k % 2 == 0 ? " type " : " stack ") + "managed " + a[k] + " native " + b[k];
+			if (a[k] != b[k]) return (k < (InvEnd - InvFirst) * 2 ? "coin slot " + (InvFirst + k / 2) : "chest coin slot " + ((k - (InvEnd - InvFirst) * 2) / 2)) + (k % 2 == 0 ? " type " : " stack ") + "managed " + a[k] + " native " + b[k];
 		return null;
+	}
+
+	private static void RunVanilla(int button)
+	{
+		if (button == Sort) ItemSorting.SortChest();
+		else if (button == Deposit) ChestUI.DepositAll();
+		else if (button == Quick) ChestUI.QuickStack();
+		else if (button == LootAll) ChestUI.LootAll();
+		else if (button == Restock) ChestUI.Restock();
+	}
+
+	private static bool SameInts(int[] a, int[] b)
+	{
+		if (a.Length != b.Length) return false;
+		for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+		return true;
 	}
 
 	internal static void Run(Player p)
@@ -279,8 +394,11 @@ internal static unsafe class ChestButtonBattery
 		Main.myPlayer = p.whoAmI;
 		int entry = PlayerEntry.ChestButton;
 		int states = 0, native = 0, declined = 0, managedOnly = 0, failed = 0, mismatches = 0, effMismatches = 0, effCompared = 0;
-		int[] catStates = new int[3], catNative = new int[3], catDeclined = new int[3], catFailed = new int[3], catMismatch = new int[3];
+		int[] catStates = new int[5], catNative = new int[5], catDeclined = new int[5], catFailed = new int[5], catMismatch = new int[5], catManagedOnly = new int[5];
 		int catManaged = 0;
+		var picks = new List<int>();
+		Terraria.GameContent.Achievements.AchievementsHelper.ItemPickupEvent onPick = (pl, type, stack) => { picks.Add(type); picks.Add(stack); };
+		Terraria.GameContent.Achievements.AchievementsHelper.OnItemPickup += onPick;
 		try
 		{
 			foreach (CState s in States(world))
@@ -292,40 +410,43 @@ internal static unsafe class ChestButtonBattery
 				Setup(p, s, world);
 				Item[] invPre = DeepItems(p.inventory);
 				ResetCoins();
-				if (s.Button == Sort) ItemSorting.SortChest();
-				else if (s.Button == Deposit) ChestUI.DepositAll();
-				else if (s.Button == Quick) ChestUI.QuickStack();
+				picks.Clear();
+				RunVanilla(s.Button);
 				int[] ea = ReadCoins();
+				int[] pa = picks.ToArray();
 				byte[] ma = Snapshot(p, world);
 				// Arm B: the wrapper on the same state (the inventory back to the state before arm A).
 				Setup(p, s, world);
 				RestoreItems(p.inventory, invPre);
+				SyncVoidBit(p, s);
 				ResetCoins();
+				picks.Clear();
 				long n0 = PlayerBridge.NativeCalls(entry), d0 = PlayerBridge.DeclinedCalls(entry), f0 = PlayerBridge.Failures(entry);
 				int managedRuns = 0;
 				bool handled = PlayerBridge.RunChestButton(p, s.Button, () =>
 				{
 					managedRuns++;
-					if (s.Button == Sort) ItemSorting.SortChest();
-					else if (s.Button == Deposit) ChestUI.DepositAll();
-					else if (s.Button == Quick) ChestUI.QuickStack();
+					RunVanilla(s.Button);
 				});
 				long dn = PlayerBridge.NativeCalls(entry) - n0, dd = PlayerBridge.DeclinedCalls(entry) - d0, df = PlayerBridge.Failures(entry) - f0;
 				int[] eb = ReadCoins();
+				int[] pb = picks.ToArray();
 				byte[] mb = Snapshot(p, world);
 				native += (int)dn; declined += (int)dd; failed += (int)df;
 				catNative[cat] += (int)dn; catDeclined[cat] += (int)dd; catFailed[cat] += (int)df;
-				if (dn == 0 && dd == 0 && managedRuns == 1) { managedOnly++; catManaged++; }
+				if (dn == 0 && dd == 0 && managedRuns == 1) { managedOnly++; catManaged++; catManagedOnly[cat]++; }
 				string where = null;
 				if (df != 0) where = "native failed";
+				else if (s.Guard && !(!handled && dn == 0 && dd == 0 && managedRuns == 1)) where = "expected the stale-bit guard (managed only), handled " + handled + " native " + dn + " declined " + dd + " managed " + managedRuns;
 				else if (s.Native && !(handled && dn == 1 && dd == 0 && managedRuns == 0)) where = "expected native, handled " + handled + " native " + dn + " declined " + dd + " managed " + managedRuns;
-				else if (!s.Native && !(!handled && dn == 0 && dd == 1 && managedRuns == 1)) where = "expected decline, handled " + handled + " native " + dn + " declined " + dd + " managed " + managedRuns;
+				else if (!s.Native && !s.Guard && !(!handled && dn == 0 && dd == 1 && managedRuns == 1)) where = "expected decline, handled " + handled + " native " + dn + " declined " + dd + " managed " + managedRuns;
 				if (where == null)
 				{
 					string diff = FirstDiff(ma, mb);
 					if (diff != null) where = "container bytes " + diff;
 				}
-				effCompared += CoinsForced(ea);
+				effCompared += CoinsForced(ea) + pa.Length / 2;
+				if (where == null && !SameInts(pa, pb)) { effMismatches++; where = "pickup notifies managed [" + string.Join(",", pa) + "] native [" + string.Join(",", pb) + "]"; }
 				string coinDiff = FirstCoinDiff(ea, eb);
 				if (coinDiff != null) { effMismatches++; if (where == null) where = "coin effect " + coinDiff; }
 				if (where != null)
@@ -338,6 +459,7 @@ internal static unsafe class ChestButtonBattery
 		}
 		finally
 		{
+			Terraria.GameContent.Achievements.AchievementsHelper.OnItemPickup -= onPick;
 			Item[] wa = Main.chest[world].item;
 			for (int i = 0; i < wa.Length; i++) wa[i] = savedWorld[i];
 			Item[][] banks = { p.bank.item, p.bank2.item, p.bank3.item, p.bank4.item };
@@ -350,7 +472,9 @@ internal static unsafe class ChestButtonBattery
 		}
 		Console.WriteLine("[CHEST-BUTTON-BATTERY] sort (button 4) states " + catStates[0] + ", native " + catNative[0] + ", failed " + catFailed[0] + ", mismatches " + catMismatch[0]);
 		Console.WriteLine("[CHEST-BUTTON-BATTERY] buttons 1-2 (DepositAll, QuickStack, E-b) states " + catStates[1] + ", native " + catNative[1] + ", declined " + catDeclined[1] + ", failed " + catFailed[1] + ", mismatches " + catMismatch[1]);
-		Console.WriteLine("[CHEST-BUTTON-BATTERY] buttons 0, 3 and unknown ids states " + catStates[2] + ", declined " + catDeclined[2] + ", failed " + catFailed[2] + ", mismatches " + catMismatch[2]);
+		Console.WriteLine("[CHEST-BUTTON-BATTERY] button 0 (LootAll, E-c) states " + catStates[2] + ", native " + catNative[2] + ", declined " + catDeclined[2] + ", managed-only " + catManagedOnly[2] + ", failed " + catFailed[2] + ", mismatches " + catMismatch[2]);
+		Console.WriteLine("[CHEST-BUTTON-BATTERY] button 3 (Restock, E-c) states " + catStates[3] + ", native " + catNative[3] + ", declined " + catDeclined[3] + ", managed-only " + catManagedOnly[3] + ", failed " + catFailed[3] + ", mismatches " + catMismatch[3]);
+		Console.WriteLine("[CHEST-BUTTON-BATTERY] unknown ids states " + catStates[4] + ", declined " + catDeclined[4] + ", failed " + catFailed[4] + ", mismatches " + catMismatch[4]);
 		Console.WriteLine("[CHEST-BUTTON-BATTERY] states " + states + ", native " + native + ", declined " + declined + ", managed-only " + managedOnly + ", failed " + failed + ", mismatches " + mismatches + ", effect mismatches " + effMismatches + ", effects compared " + effCompared);
 	}
 }

@@ -1010,7 +1010,7 @@ fn inventory_58_native(ctx: &PlayerContext, my_player: bool, slot: i32) -> Resul
     // useVoidBag() (pristine 23354): a stack of type 4131 among rows 0..=57.
     let use_void_bag = before[..58].iter().any(|r| r.stack > 0 && r.type_ == 4131);
     let effects = std::cell::RefCell::new(Vec::new());
-    let mut env = NativeDefaults::recording(ctx.input.has(PLAYER_WORLD_REMIX), &fault, PickupRecorder { log: &effects, my_player, use_void_bag });
+    let mut env = NativeDefaults::recording(ctx.input.has(PLAYER_WORLD_REMIX), &fault, PickupRecorder { log: &effects, my_player, use_void_bag, void_vault: None });
     // Plan 70 8d2e part B: the void vault is the player's bank4 rows from the native store (read; an empty entry when the
     // player has none). A lookup that would write the vault declines to the managed path, so no write is lost.
     let mut bank = bank4_rows(slot);

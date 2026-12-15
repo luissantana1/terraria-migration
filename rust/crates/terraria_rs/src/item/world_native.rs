@@ -70,6 +70,8 @@ pub(crate) struct PickupRecorder<'a> {
     pub log: &'a std::cell::RefCell<Vec<PickupEffect>>,
     pub my_player: bool,
     pub use_void_bag: bool,
+    /// `IsVoidVaultEnabled` when the caller knows it (the chest buttons); `None` keeps the fault (no native copy).
+    pub void_vault: Option<bool>,
 }
 
 /// One presentation side effect of a pickup (`SoundEngine.PlaySound`, `GetItemLogger.Add`, `PopupText.NewText`,
@@ -172,7 +174,10 @@ impl InventoryEnv for NativeDefaults<'_> {
         }
     }
     fn void_vault_enabled(&self) -> bool {
-        self.lack(false)
+        match self.rec.as_ref().and_then(|r| r.void_vault) {
+            Some(v) => v,
+            None => self.lack(false),
+        }
     }
 }
 

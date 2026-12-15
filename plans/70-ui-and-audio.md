@@ -5086,21 +5086,86 @@ Entry 902 item-row contract widened 0 -> 61 rows (`PLAYER_ITEM_ROWS_ABI33`), the
 ### Commit
 Local only, not pushed. See the commit hash in the report.
 
-## 8d2e E-c status (2026-12-14): LootAll (button 0) and Restock (button 3): NOT STARTED (stopped before code; declined as before; buttons 1, 2, 4 unchanged)
+## 8d2e E-c status (2026-12-15): LootAll (button 0) and Restock (button 3) native in kind G entry 902: PARTLY for both (native on every battery state with an open container; nothing open and netMode 1 decline); no snapshot bump (v49), no new client value, no new effect op, no ABI change beyond decision 45; one latent native-lookup bug fixed (hair dye, below); E-d NOT started
 
-### Why E-c stopped before code
-- **Button 0 (LootAll): NOT DONE.** Vanilla `ChestUI.LootAll` (pristine ChestUI.cs 389-469) runs `Player.GetItem` (settings `LootAllFromChest` for a world chest, `LootAllFromBank` for the banks) over each occupied row, and the banks -3 and -4 and -5 have their own variants (-5 skips favourited rows). Each `GetItem` can play sounds, show pickup or void popups, write logs and notify pickups, and the chest path adds `NetMessage.SendData(32)` in netMode 1 and a `CoinSlot.ForceSlotState` per row. The Rust `get_item` (`item/inventory.rs` 445) is a full port, and `LootNative` (`item/loot_native.rs` 178-334) maps its env to pickup effects, but the chest command has no route for them yet: popups are `PLAYER_CALL_PICKUP_POPUP` (858), which the chest command does not emit, and the coin state needs CALL 866 op 1 per row. A native LootAll needs that effect routing designed and battery-checked first.
-- **Button 3 (Restock): NOT DONE.** Vanilla `ChestUI.Restock` (pristine ChestUI.cs 867-992) calls `ItemSlot.PickItemMovementAction(inventory, context, slot, item)` with context 0 for inventory slots below 50 and context 2 for 50 and above, on the container row as the carried item, and `Utils.Swap`. The Rust port covers only the mouse-item case of `PickItemMovementAction` (`player/u56_slot.rs` 286-381: case 0 for context 0, and context 2 for ammo). The vanilla function is `ItemSlot.cs` 1459-1612 (154 lines, cases for every context). Restock needs that general port, with its effects, before a native Restock can match vanilla exactly.
-- **Coins:** both buttons reach `ChestUI.MoveCoins` only through their targets' coin rows, which E-d owns. Under E-c's rule, any coin state in the target or the loot path declines to managed.
+User decision 2026-12-15: E-c kept whole (no E-c1/E-c2 split), Sonnet approved for E-c only. The earlier "NOT STARTED, split proposed" section is replaced by this one.
 
-### Battery and gates
-- Not run. No battery states were added to `csharp/server/PortDiag/ChestButtonBattery.cs`, no builds were run, no gate chain was run (nothing changed in code since the E-b commit, so the E-b gate results stand).
-- `CHEST_BUTTON_NEG=1` was not changed; the per-button split line for buttons 0 and 3 is not printed yet (named gap).
+### Finding: neither button reaches `MoveCoins`
+The earlier E-c note (and the task) said coin rows decline for E-d. The pristine code says otherwise: `ChestUI.LootAll` (389-469) and `ChestUI.Restock` (867-992) never call `MoveCoins` (only DepositAll 541-557 and QuickStack 668-680 do). Coins in the loot or restock path are `Player.GetItem`'s own coin merge (`DoCoins`, ported in `item/inventory.rs`) and `Restock`'s plain stack rules (coin types 71-74 are excluded from its sets). So coin states are NATIVE here and are in the battery (loot coins states and restock coin rows); no state in E-c declines for coins.
 
-### Proposed split (for the user to decide; not decided here)
-- **E-c1: LootAll native.** Route the `get_item` effects of the chest command (popup 858, sound, log, notify, coin state op 1) and run `get_item` over the store rows with the `LootAll` settings per container; battery states for the world chest, the four banks, favourited rows, coins, full and empty inventory, and bank -5 favourites.
-- **E-c2: Restock native.** Port `ItemSlot.PickItemMovementAction` in full (ItemSlot.cs 1459-1612) as a general function over (inventory, context, slot, item) and use it for Restock; battery states for contexts 0 and 2, ammo, favourites, same-type merge and empty-slot swap.
-- Both stay declined to managed until their battery shows 0 mismatches; E-d (coins) remains separate.
+### What was added (exact)
+- `rust/crates/terraria_rs/src/player/pick_movement.rs` (new): `ItemSlot.PickItemMovementAction` (ItemSlot.cs 1459-1612), every context, as `pick_item_movement_action(inv, context, slot, check, facts) -> Option<i32>`. Facts with no native copy (`CanEquipInArmorSlot` for contexts 8-11, the display doll accessory rule for 24) answer `None` and the caller declines; everything else (0-7, 12, 15-20, 23, 25-27, 29, 30, 32, 33, 38, 39) is native (`MountID.Sets.Cart` copied, `Main.projHook`, `vanityPet`, `lightPet`, `CanHavePrefixes` from the native lookups). `blocked_from_bank` moved here. 8 unit tests.
+- `u56_slot.rs`: `start_left` now takes its "is it case 0" decision from `pick_item_movement_action` (contexts 0, 2, 3, 4, 32; context 2 keeps the host's FitsAmmoSlot flag through `LeftFacts`), same results (the 106-state slot battery and the 84-state chest battery are the proof: 0 mismatches). New: `start_loot`/`loot_drive`/`loot_core`/`loot_bank`/`pickup_call` (button 0) and `start_restock`/`restock_compute` (button 3); phases `P_CHEST_LOOT` 3 and `P_CHEST_RESTOCK` 4. 5 unit tests (`chest_loot_restock_tests`).
+- `item/world_native.rs`: `PickupRecorder.void_vault: Option<bool>` (None keeps the old fault; the KillMe pickup passes None). `u37_hurt.rs`: the one construction site passes None.
+- `item/native_lookups.rs` (bug fix): `dye_hair` returned 0 for an item with no hair shader; `HairShaderDataSet.GetShaderIdFromItemId` returns -1. Every native `SetDefaults(t)` therefore left `hairDye` 0 where the managed one leaves -1 (found by the first LootAll battery run: coin merge rows, byte 38 of the record, managed 255 native 0). The test asserting 0 was asserting the bug. This affects the native defaults everywhere they run (loot bags, KillMe rewards, item entries); every battery and census of the chain still shows 0 mismatches.
+- `csharp/common/PortDiag/PlayerSlotCalls.cs`: `RunChestButton` passes a scratch `Item` as loose row 59 (the host CALLs 858 and 859 read the popup and notify item there; `MaxRowPlus1` 60), runs managed when LootAll targets a world chest and `p.IsVoidVaultEnabled != p.HasItem(4131)` (counted in the entry's managed count), `AfterChestButton` touches the container for buttons 0 and 3 and `p.bank4` after a world-chest LootAll (the void vault rows are written natively).
+- `csharp/server/PortDiag/ChestButtonBattery.cs`: states for buttons 0 and 3, per-button lines, pickup notifies (`AchievementsHelper.OnItemPickup`) and chest coin slots (`CoinSlot.ChestEntries`) compared as effects.
+
+### LootAll (button 0), as built
+- Mirrors ChestUI.cs 389-469: world chest rows (`LootAllFromChest`, void vault allowed), banks -2..-4 (context 4), void vault -5 (context 32, skips favourited rows, `LootAllFromBank`). Per row with `type > 0`: `get_item` on copies of inventory rows 0..58 (and the void vault rows when a world chest and a void bag), the row's pickup effects as ordered CALLs (856 sound, 857 log, 858 popup with the item in row 59, 859 notify, 860 Lucy; the same CALLs as the KillMe pickup), then the row's writes (inventory rows, void vault rows, the container row = the returned item), then `CoinSlot.ForceSlotState(i, context, row)` as CALL 866 op 1 (context 3 chest, 4 banks, 32 vault). The row's plan is recomputed on every resume from unchanged rows (as the KillMe pickup does); writes come after the row's last effect (no effect reads a row).
+- `start_loot` first simulates the whole loop on copies; a lookup with no native copy, a void vault the store lacks (world chest with a void bag), or any error declines before the first write.
+- `IsVoidVaultEnabled` is a host bit (refreshed every tick as `HasItem(4131)`, `Player.cs` 24744). The entry reads it once per click as `HasItem(4131)`; the C# wrapper runs managed on a stale bit.
+- `GetItemLogger.Start/Stop` and `DisplayTransfer_GetItem` are not emitted: no CALL op exists for Start/Stop (a new op is outside E-c), the logger stays disabled so CALL 857's `Add` is a no-op, and the logger's entries are read only by `DisplayTransfer_GetItem`, which is a no-op (`TryDisplayTransfer` is false). Not observable.
+
+### Restock (button 3), as built
+- Mirrors ChestUI.cs 867-992 on copies: the `hashSet`, `list` (partial stacks) and `list2` (empty slots) from rows 57 down to 0 (excluding 50-53 and coins), the merge loop with `PickItemMovementAction` contexts 0 and 2 and the `RemoveAt/j--` rule, the ammo swap into `list2` slots (record swap), the sound 7 once at the end when anything moved. Rows are written back at once. No netMode 1 sync (declined).
+
+### Declined cases (named)
+- netMode 1 (both buttons): `NetMessage.SendData(32)` stays host-side (step 13).
+- Nothing open (`chest == -1`) and a container below -5 (both buttons): vanilla loots or restocks from the piggy bank by fall-through; not reproduced. Battery states: "nothing open" for each button, declined, equal to vanilla.
+- LootAll from a world chest with a void bag when the store holds no void vault rows (declined by the entry).
+- Stale void bit (wrapper): LootAll from a world chest when `IsVoidVaultEnabled != HasItem(4131)` (battery state "stale void bit", managed-only).
+- A lookup with no native copy inside `get_item` (the defaults fault): declined whole, before the first write.
+- `pick_item_movement_action` contexts 8-11 and 24 (equipment facts): not used by either button; the function answers `None`.
+
+### Named gaps
+- Sounds and popups are not captured: the headless server has no sound hook and `PopupText.NewText` returns at netMode 2. The effect order is covered by the Rust unit tests and by being the same `get_item` effect list as the KillMe pickup. Compared by the battery: pickup notifies (type and stack, in order) and the container, inventory, void vault bytes and the coin slot states (inventory and chest).
+- Logger Start/Stop not emitted (above).
+- Effects are issued before the row's writes (as in the KillMe pickup); nothing reads the rows in between.
+- No live client sender (Q5): the battery and the census are server-side.
+
+### Battery lines (verbatim; census 7000 ticks, `CHEST_CENSUS=1 PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1 ORACLE_SLOT=8 ORACLE_WAIT_CAP=1500`, log `reports/run-server-13680.log`; chain `reports/tmp-8d2e-ec/gates-ec.sh`, status `gates.status`)
+```
+[CHEST-BUTTON-CODEC] ok: round trip 0-4, unknown ids 5/9/-1/100 rejected, reserved words rejected, other kind rejected, channel limit 4
+[CHEST-BUTTON-BATTERY] sort (button 4) states 31, native 31, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] buttons 1-2 (DepositAll, QuickStack, E-b) states 56, native 47, declined 9, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] button 0 (LootAll, E-c) states 47, native 45, declined 1, managed-only 1, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] button 3 (Restock, E-c) states 46, native 45, declined 1, managed-only 0, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] unknown ids states 3, declined 3, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] states 183, native 168, declined 14, managed-only 1, failed 0, mismatches 0, effect mismatches 0, effects compared 1130
+[CHEST-BATTERY] states 84, native 64, declined 17, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 69
+[QM-BATTERY] states 46, native 40, declined-552 6 (expected 3), declined-entry 0, failed 0, mismatches 0
+[SLOT-BATTERY] states 106, native 95, declined 8, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 78
+[CHEST] census: ticks 7118, chests compared 1245650 (max per tick 175), rows compared 49826000, non-empty items compared 7687440, mismatches 0
+[BANK] census: players bound (max) 255, banks compared 7260360, rows compared 290414400, non-empty items compared 0, mismatches 0 (bank keys; all mismatches 0)
+[PLAYER] update: native=715081 managed=50 failures=0
+```
+Negative (`CHEST_BUTTON_NEG=1`, log `reports/run-server-18998.log`), must fail:
+```
+[CHEST-BUTTON-BATTERY] sort (button 4) states 31, native 31, failed 0, mismatches 25
+[CHEST-BUTTON-BATTERY] buttons 1-2 (DepositAll, QuickStack, E-b) states 56, native 47, declined 9, failed 0, mismatches 42
+[CHEST-BUTTON-BATTERY] button 0 (LootAll, E-c) states 47, native 45, declined 1, managed-only 1, failed 0, mismatches 18
+[CHEST-BUTTON-BATTERY] button 3 (Restock, E-c) states 46, native 45, declined 1, managed-only 0, failed 0, mismatches 40
+[CHEST-BUTTON-BATTERY] states 183, native 168, declined 14, managed-only 1, failed 0, mismatches 125, effect mismatches 0, effects compared 1130
+```
+(Button 0 shows 18 of 45 native states failing because the negative switch changes the first occupied row of the container after the native run, and a LootAll that empties the container leaves no occupied row for the switch.)
+Battery off (`SLOT_CHEST_BATTERY=0 CHEST_BUTTON_BATTERY=0`, log `reports/run-server-15855.log`): `[CHEST-BUTTON-BATTERY] off (CHEST_BUTTON_BATTERY=0)` and `[PLAYER] update: native=714427 managed=15 failures=0`.
+
+### managed=15 vs managed=50 (proven)
+15 is the census base. With the batteries on: 15 + 20 (container battery: 17 declined + 3 managed-only, part D) + 15 (this battery: 14 declined + 1 managed-only, the stale void bit state) = 50.
+
+### Gates (HEAD before the commit `44f6862`; logs in `reports/tmp-8d2e-ec/`)
+- `cargo test --release --workspace` (`cargo-test.log`): 2243 passed, 0 failed, exit 0 (2230 before; +8 pick_movement, +5 loot and restock).
+- Sweep 600 ticks (`sweep.run.log`, `reports/run-server-13259.log`): exit 0; `version=49`, `[CHEST] census: ticks 718 ... mismatches 0`, `[BANK] ... mismatches 0`, snapshot sweep `mismatches 0`.
+- Sweep with `SNAP_CHEST_FIXTURE=1` (`reports/run-server-13463.log`): exit 0; `[CHEST] ... mismatches 0`, `[BANK] ... mismatches 0`, snapshot sweep `mismatches 0`.
+- NPC (`npc-check.txt`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`proj-check.txt`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- UI: six runs `layers=43 drawn=43 threw=0`; `cmp` hud, chat, npcchat equal r2; inventory, chest, crafting equal r3 (all exit 0). World snapshot `cmp` against `reports/tmp-7c/ws/base.png`: exit 0.
+
+### Status per button
+- **Button 0 (LootAll): PARTLY.** Native on every battery state with something open (world chest, piggy bank, safe, forge, void vault; empty, full, favourites (void vault skips them), coins, ammo, partial stacks, full inventory, void bag with void vault rows). Declined: nothing open, netMode 1, stale void bit (managed), a vault the store lacks.
+- **Button 3 (Restock): PARTLY.** Native on every battery state with something open (same containers; partial stacks, full stacks, favourites, ammo into ammo slots and empty slots, prefixed rows skipped, coin rows, empty and full containers). Declined: nothing open, netMode 1.
+- Buttons 1, 2 (E-b) and 4 (sort): unchanged, 0 mismatches.
 
 ### Handoff
-- E-c NOT started in code. The next run needs the user's answer on the E-c1 / E-c2 split (or a go for both in that order). Snapshot: unchanged (v49). ABI: unchanged beyond decision 45.
+- E-d (MoveCoins) NOT started: only DepositAll and QuickStack need it. Snapshot v49, ABI unchanged beyond decision 45. Commit local, not pushed.

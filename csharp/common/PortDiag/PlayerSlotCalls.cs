@@ -223,8 +223,13 @@ internal static unsafe partial class PlayerBridge
 	internal static bool RunChestButton(Player p, int button, Action managed)
 	{
 		if (!PortDiagEnv.PlayerLive || p == null || Main.myPlayer != p.whoAmI || !Wants(p, PlayerEntry.ChestButton)) { managed(); return false; }
+		// E-c: LootAll reads `IsVoidVaultEnabled` (a bit the player update refreshes as HasItem(4131)) as HasItem(4131); a world chest with a stale bit runs managed.
+		if (button == ChestButtonCommand.LootAll && p.chest >= 0 && p.IsVoidVaultEnabled != p.HasItem(4131)) { _managed[PlayerEntry.ChestButton]++; managed(); return false; }
 		PlayerArgs a = default;
 		a.I(button); a.I(0); a.I(0);
+		// The pickup popups and notifies of LootAll travel in loose row 59 (a scratch Item: the host's CALLs 858 and 859 read it).
+		a.Loose0 = new Item();
+		a.MaxRowPlus1 = ItemRowLoose0 + 1;
 		if (ChestBridge.On) ChestBridge.BeforeNative();
 		if (RunEntry(p, PlayerEntry.ChestButton, ref a))
 		{
@@ -240,8 +245,12 @@ internal static unsafe partial class PlayerBridge
 	private static void AfterChestButton(Player p, int button)
 	{
 		// E-b: DepositAll and QuickStack write the store's rows; ChestBridge.Touch applies them to the managed items of the open container.
-		if (ChestBridge.On && (button == ChestButtonCommand.DepositAll || button == ChestButtonCommand.QuickStack) && p.chest != -1 && p.chest >= -5)
+		if (ChestBridge.On && (button == ChestButtonCommand.DepositAll || button == ChestButtonCommand.QuickStack || button == ChestButtonCommand.LootAll || button == ChestButtonCommand.Restock) && p.chest != -1 && p.chest >= -5)
+		{
 			ChestBridge.Touch(p.chest >= 0 ? Main.chest[p.chest] : p.GetCurrentContainer());
+			// E-c: LootAll from a world chest can put items into the void vault (the native store row), so its managed copy is applied too.
+			if (button == ChestButtonCommand.LootAll && p.chest >= 0) ChestBridge.Touch(p.bank4);
+		}
 		if (PortDiagEnv.Get("CHEST_BUTTON_NEG") != "1" || p.chest < -5 || p.chest == -1) return;
 		Item[] arr = p.chest >= 0 ? Main.chest[p.chest].item : p.GetCurrentContainer().item;
 		foreach (Item it in arr) { if (it != null && it.type > 0 && it.stack > 0) { it.stack += 1; return; } }
