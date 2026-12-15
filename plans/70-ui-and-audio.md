@@ -5615,3 +5615,87 @@ Start: the tree after part E-d (parent of this commit; decision 46 kept). Snapsh
 - Fixes: `de70786` (fixture uses `SimHost.ItemOwnerSlot()`, fills the slots, ticks pulses itself because vanilla's `UpdateInterface` is skipped on the dedicated server) and `72dff8a` (`ChestBridge.Gate` lock; the batteries-on census had died once with a HashSet race on the save thread).
 - Rerun (`reports/tmp-8d2-closeout3/`): pulse sweep `pulse ticks 420 (slots active 1015, bytes compared 33600), mismatches 0`; negative control `mismatches 420` (first: pulse flag 0 expected 1); chest+bank+pulse sweep `pulse ticks 420 ... mismatches 0`; batteries-on census `managed=41`, `[CHEST]`/`[BANK]` 0 mismatches, `CanHitLine` 156,486 calls 0 mismatches, no FATAL.
 - Open, not blocking: void-bag pulse bytes not drawn yet (context 32); multi-player owner for the pulse table; `[RUST] shadow` totals unexplained; census-on declined-552 6 vs 3 expected. 8d3 not started.
+
+## 8d3 status (2026-12-15): plan, parts 8d3a..8d3d; NO code, NO builds, NO probe runs; 8d3 NOT started
+
+Start: HEAD `50be61f`, clean tree. Scope only, written from the pristine code (`pristine/Terraria`) and the Rust tree as it is at this HEAD. No snapshot bump, no ABI change, no input bit, no client value is added by this section. The user's go is still needed before 8d3a (decision 53 below).
+
+### What the Rust inventory layer (27) draws today
+
+- `inventory_grid` (8d1b1, `trs_ui/src/inworld.rs` 3636): slots 0-49, context 0. Not the coin row.
+- `inventory_ammo` (8d1b1, 3654): slots 54-57, context 2. Not the coin row.
+- `inventory_trash` (8d1b1, 3668): context 6.
+- Equipment pages, carried item, hide icons, super cart (8d1b2, 8d1c): done as draws.
+- Clicks and hover of the slots (8d2): the clicks are done in the sim (entries 896-902). Slot hover (`OverrideHover`, `MouseHover`) is still 8d1c gap B2.3 and 8e1.
+
+### What is NOT ported (checked against `Main.DrawInventory` 41888-42796 and `CoinSlot.cs`)
+
+1. **The coin row** (slots 50-53, context 1, `Main.cs` 42643-42655). No Rust call draws it.
+2. **The "Coins" label** (`Lang.inter[26]`, 496, 84 + offset, `mouseTextColor`, Main.cs 42638-42642) and **the "Ammo" label** (`Lang.inter[27]`, 532, Main.cs 42656-42659). The Ammo label was an 8d1b1 gap: the row is drawn, the label is not.
+3. **The coin draw path** of `ItemSlot.Draw`: `IsACoin` or a fading coin picks `CoinSlot.DrawItemCoin` (ItemSlot.cs 2500-2503). Today `check_hooks` returns `SlotDrawError::Coin` for every coin (`trs_ui/src/slot.rs` 174-176).
+4. **The fade-out of an emptied coin slot** (`drawState.fadeItem > 0` with an air item, ItemSlot.cs 2484): today an air item is never drawn.
+5. **The coin stack text** with `stackTextScale` and `stackTextDrawFadeOverload` (ItemSlot.cs 2689-2704). The Rust `stack_text` takes a fixed scale.
+6. **The CoinSlot state** (`InventoryEntries[59]`, `Savings[4]`, `UpdateDrawState`, `UpdateSlotAnims`, `ForceSlotState`). Nothing in Rust holds it.
+7. **`DrawSavings` / `DrawMoney`** (ItemSlot.cs 3677-3766). Its three callers in `DrawInventory` are not coin-row draws: the reforge price (Main.cs 42527, 8d6), the shop savings (42681, 8d5). The hair window's price text (44780) is 8e3. The bank coins it reads (`player.bank..bank4`) are not in the snapshot (`snapshot.rs` has no bank field), so it cannot be drawn before 8d5 decides that.
+
+**A bug in what is drawn today (fixed in 8d3b and 8d3c):** `inventory_grid` uses `?` on each slot. A coin in slots 0-49 (possible: `SortCoins` puts coins in free slots 0-49 when 50-53 are full, `item_sorting.rs` 553-575) makes the whole layer 27 draw fail with `Coin`. The fixtures of 8d1b1 have no coins, so this was not caught.
+
+### What exists and can be used (checked)
+
+- Item rows: `inventory[0..58]` (type, stack, prefix, favourite and the rest) are in the v44 snapshot (8d1 part 0). No new field for coin rows or labels.
+- `ItemID.Sets.CommonCoin`: `terraria_rs/src/item/id_sets.rs` 44.
+- `item_get_alpha` (the `GetAlpha` used by `DrawItemCoin`): `trs_present/src/player_held.rs` 47.
+- The client-kept state pattern: `HotbarState` (`trs_ui/src/inworld.rs` 3398, decision 24). CoinSlot state follows it.
+- The label text: `trs_lang/src/names.rs` 127 (`inter`, English only, decision 4).
+- The coin textures: pristine `AssetInitializer.cs` 667-668 loads `Images/Coin_0..3`. The Rust asset code finds textures by name (as `Images/Inventory_Back*`, `equip.rs` 366-371); whether the extraction already has `Coin_0..3` is the first check of 8d3b.
+- The ForceSlotState effect is already emitted by the sim: `SLOT_FX_COIN_STATE` (`terraria_rs/src/player.rs` 1469; CALL 866 op 1 in `player/u56_slot.rs` 279, 513, 672, 1550, 1912). No Rust consumer exists yet (grep of `trs_client` and `trs_ui` for `SLOT_FX` finds nothing). The host runs `CoinSlot.ForceSlotState` in C# today.
+
+### Pristine facts that shape the split
+
+- `CoinSlot.UpdateDrawState` runs on every `ItemSlot.Draw` in contexts 0, 1, 2 (ItemSlot.cs 2333), **including air slots**. So the state of slots 0-58 moves only while the window is drawn.
+- `CoinSlot.UpdateSlotAnims` runs once per frame from `Main.Draw` (Main.cs 45869), for `Savings`, `ChestEntries` and `InventoryEntries`, whether or not the inventory is drawn. The port must call it at the same point in the frame.
+- `ForceSlotState` (CoinSlot.cs 294-308) resets the animation of a slot. It is called from the clicks (ItemSlot.cs 746-1725, sim-side since 8d2), from `ChestUI` (ItemSlot.cs 462, 8d5) and from DepositAll and QuickStack (8d2e). Each call is a sim effect, so the client needs to get it (decision 54).
+- Contexts 3 and 4 (`ChestEntries[200]`) are 8d5. `Custom` (CoinSlot.cs 237, 244-252) is 8g9b.
+- The animation is per frame and keyed on the tables only. No `Main.rand`, no clock. So it is not a presentation random draw (2026-12-03 row), and vanilla's values are reproducible.
+
+### Parts table
+
+| part | content | files | pristine lines | needs decision |
+|---|---|---|---|---|
+| **8d3a** | CoinSlot state, no draws: `CoinEntry` (fields, `ForceState`, `UpdateState`, `UpdateAnim`), the tables (`FadeAnimKeys` 21, `TextAnimKeys` 17, `JumpAnimKeys` 25), the constants (`JumpApex` 12, trigger and spin ranges 9-13, scales 10, hold 12, spin modulo 14), `CoinDrawState`, `InventoryEntries[59]` for contexts 0-2, `Savings[4]` (state only), `update_slot_anims`, `force_slot_state(slot, context, item)`, `update_draw_state(slot, context, item)` (the default state for other contexts). Unit tests with hand-computed values from the tables. About 330 lines. | new `rust/crates/trs_ui/src/coin.rs`; `trs_ui/src/lib.rs` (`mod coin`) | CoinSlot.cs 9-38, 40-126, 128-172, 180-229, 231, 235, 239-242, 274-308, 310-330 | **YES, decision 53** (client-kept state, not yet approved by name). Decision 54 for the `ForceSlotState` source is needed before 8d3d, not before 8d3a (the entry point is written either way). |
+| **8d3b** | The coin draw in the slot: `draw_item_coin` (texture `Images/Coin_N` as frame 1x8 of `coinFrame`, size limit 32, `scale * fit`, `GetAlpha * itemFade`, origin at the frame's centre); the coin branch of `draw_inventory_slot` (`IsACoin` or `fadeItem > 0`, the yoffset `coinYOffset * inventoryScale`); the fade-out draw of an air slot with `fadeItem > 0` (flag4); the coin stack text (`stackTextScale`, `stackTextDrawFadeOverload`) through a `stack_text` variant that takes the scale and the alpha. `check_hooks`: the `Coin` error is removed for contexts 0-2 only; contexts 3-4 keep it until 8d5. The glow branch (ItemSlot.cs 2505-2532) stays the `MouseGlow` hook (8e1). About 300 lines. | `trs_ui/src/slot.rs` (`check_hooks` 160-200, `draw_inventory_slot` 356-), `trs_ui/src/coin.rs` (the draw), `stack_text` (slot.rs 258) | ItemSlot.cs 2333-2334, 2484, 2500-2506, 2689-2704; CoinSlot.cs 254-272 | no (uses 8d3a's state). Check first: `Images/Coin_0..3` extracted (`trs_assets`). |
+| **8d3c** | The inventory coin row and the two labels: slots 50-53 at x 497, y `(int)(85 + n * 56 * 0.6 + 20)`, context 1, scale 0.6; the "Coins" label (`inter[26]`, x 496, y 84 + offset, scale `0.75 * width ratio of the literal and the text`, `mouseTextColor`); the "Ammo" label (`inter[27]`, x 532, the same rule; the 8d1b1 leftover); the order inside layer 27 (grid, coin label and row, ammo label and row, ammo row); the grid's coin slots (0-49) through 8d3b so the layer no longer fails. About 250 lines. | `trs_ui/src/inworld.rs` (new fns after `inventory_ammo`, about 3654), the layer 27 driver (`trs_ui/src/layers.rs` or the inventory layer's caller; find with grep `inventory_grid`), `trs_ui/tests/inventory_layer.rs` (one coin state) | Main.cs 42638-42672 (labels and rows), 41905-41926 (grid, the coin case) | no. English only (decision 4). |
+| **8d3d** | The gate set: probe states for the coin row (`invcoin`: coins in 50-53 of three types; `invcoingrid`: a coin in slot 0; `invcoinfade`: a coin emptied the frame before; `invcoinjump`: a stack change on a coin with the jump animation), the per-call check through `tools/ui-inventory-check.py` (or a new `tools/ui-coin-check.py` beside it), and the 600-tick trace (below). Headless only: no window, no play test. About 350 lines (C# probe and Rust test). | `csharp/spike/headless/DrawRecordProbe.cs` (probe only, not `server/` or `host/`), `tools/build-draw-probe.sh`, `tools/ui-inventory-check.py`, `trs_ui/tests/inventory_layer.rs`, new `trs_ui/tests/data/inv_coin_*` | CoinSlot.cs 274-330 (trace), ItemSlot.cs 2333-2334, 2484-2532 | **YES, decision 55** (the close gate below is run once, at 8d3's close, not per part). |
+
+Sub-steps 8d3a-8d3c: compile only (`cargo build`, `cargo test -p trs_ui` for the unit tests in the part). 8d3d runs the probes once, at the close. No hand edit of `server/` or `host/`.
+
+### The draw-record gate at 8d3's close (proposed; runs only with decision 55)
+
+1. **Per-call draw record of layer 27** on the probe states `invgrid`, `invammo`, `invtrash`, `invcoin`, `invcoingrid`, `invcoinfade`, `invcoinjump` (vanilla recording of `Main.DrawInventory` against the Rust layer's calls): every call's texture, source rectangle, destination, colour, scale, origin and effects equal; every text call (the labels) equal. Two runs of each, cmp-equal.
+2. **Coin animation trace, 600 ticks:** a scripted sequence (types 71-74, stack changes, an emptied slot, a jump and a spin; the script is fixed in the probe) run through the vanilla `CoinSlot` (headless) and through `coin.rs` (the Rust test). Per frame and per slot: `stackTextScale`, `coinYOffset`, `coinAnimFrame`, `fadeItem`, `fadeScale`, `stackTextDrawFadeOverload`, compared bit for bit as f32.
+3. **No regression:** the 177 calls of `inventory_layer` (invgrid, invammo, invtrash) and the hotbar layer (5403 calls) still equal; `SNAP_VERSION` is still 50; `cargo test -p trs_ui` passes.
+4. Not run at 8d3's close: the sweeps, censuses, batteries and the play test (not a snapshot or input change). Ask first if the close proves to be a major change.
+
+### Decisions the user must make (none taken here)
+
+- **Decision 53: the CoinSlot state is client-kept.** Vanilla's `InventoryEntries[59]` (contexts 0-2) and `Savings[4]` are UI animation state, like `hotbarScale` (decision 24). The approved decisions 17, 22, 24 and 28 name specific values and the 2026-12-08 row names `mouseTextColor`; none names `CoinSlot`. So this is **not** covered by an approved decision yet. Proposed: client-kept, updated per frame as vanilla (`UpdateSlotAnims`), no snapshot field, no bump, no input bit. Needs the user's yes before 8d3a.
+- **Decision 54: how a `ForceSlotState` reaches the client.** The sim already emits `SLOT_FX_COIN_STATE` (CALL 866 op 1), which the host runs in C#. The client has no consumer. Options: (a) the sim sends the coin-state effects to the client as a per-tick list (a new channel: an ABI or wire change, needs the user's go); (b) the client infers the reset from the snapshot's coin rows (type or stack changed). (b) is not exact: a click that sets the same coin again fires `ForceSlotState` but changes no row, so it would miss the reset. No default is taken; 8d3a writes `force_slot_state` as the entry point either way.
+- **Decision 55: the close gate of 8d3 runs** (the probes in headless mode, once, at 8d3's close). Proposed yes. The per-part compile-only rule is unchanged.
+- **Savings (`DrawSavings`, `DrawMoney`):** the reforge price (42527) is 8d6 by the context table (contexts 5, 7, 22, 35, 42, 43), and the shop savings (42681) is 8d5. Both read the bank coins, which are not in the snapshot: 8d5 needs a snapshot decision (a bump) when it gets there. Asked now so that 8d3 does not take them: is that the agreed split? (Proposed: yes.)
+
+### Vanilla differences and engine differences
+
+- None expected from 8d3a-8d3d: the state and the draws follow vanilla's per-frame code, keyed on the tables. The labels are English (decision 4).
+- Note only: the coin animation runs at the frame rate of the client, as vanilla's other UI animations do (`hotbarScale`). It is not a new difference; the user can object.
+
+### Open questions for the user (answer each; default in brackets)
+
+1. Decision 53: approve the CoinSlot state as client-kept? [not yet; 8d3a waits]
+2. Decision 54: which way does a `ForceSlotState` reach the client, (a) or (b) above? [none; 8d3d waits]
+3. Decision 55: run the draw-record and the 600-tick trace at 8d3's close? [yes]
+4. The Savings split: the reforge price to 8d6, the shop savings to 8d5 (bank coins need a bump there)? [yes]
+5. Confirm the Ammo label as 8d3c's job (it is an 8d1b1 leftover, not a new feature). [yes]
+
+### Handoff (to 8d3a; NOT started)
+
+Start 8d3a only after decision 53 is answered yes. 8d3b, 8d3c and 8d3d follow in order; each is compile-only except 8d3d's close gate. Each brief goes to one Haiku agent with its part's files and line ranges above. Commit locally, explicit paths, never push.
