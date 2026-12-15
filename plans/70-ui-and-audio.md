@@ -6085,3 +6085,31 @@ Layout line (the `[SIM] layout` line in `SimHost.cs`, from the code; NOT run): `
 ### Named gaps
 1. The shop rows come from the host's managed `shop[npcShop].item` each tick, not from a sim-side `SetupShop` (decision 65 chose the snapshot; the sim's buy validation in 8d5c needs its own rows source, to be decided there).
 2. The snapshot section is written from the managed state each tick, so the bank rows come from the store, which is bound to the managed bank by part B; a store/managed mismatch would show in the sweep only.
+
+## 8d5b-2 status (2026-12-15): the bank panel draw DONE (compile and unit tests only); no bump, no input bit, no ABI change
+
+Result: **DONE** for the bank panel draw. Code: `rust/crates/trs_ui/src/inworld.rs` and `slot.rs` (commit `c01f73c`). This section is the docs commit after it. Nothing was run beyond `cargo build --release --workspace` and `cargo test --release --lib -p trs_ui` (decision 63).
+
+### What is done
+- **The panel draws banks** (`chest_panel`, chest -2 to -5) through the same gate as a world chest (ChestUI.cs 79-101 gate is `chest != -1`). The bank path of `chest < -1` no longer returns early.
+- **Bank index and slot context:** `bank_index(chest)` (-2 piggy 0, -3 safe 1, -4 forge 2, -5 void vault 3) and `container_slot_context(chest)` (3 world chest, 4 for piggy, safe and forge, 32 for the void vault). These are derived from `ChestPanelInput.chest`; no separate field was added, so the two cannot disagree.
+- **Name line:** `chest_name_text` gives the rename text while editing, else the bank's name (`ChestLang.bank_name`: `Lang.inter[32]`, `Lang.inter[33]`, `GetItemNameValue(3813)`, `GetItemNameValue(4076)`, as `DrawName` 143-155 reads them), else the chest's name or tile default name.
+- **Buttons:** Loot All, Deposit All, Quick Stack, Restock and Sort are shown for a bank (`DrawButtons` shows ids 0-4 for every container). The rename button (5) is hidden for a bank (ChestUI.cs 182-185); the cancel (6) is hidden unless editing, as before.
+- **Slots:** contexts 4 (piggy, safe, forge) and 32 (void vault), with the coin path by context. The void vault's pulse goes through `SlotDraw.pulse` for context 32 only, from `ChestPanelInput.pulse` (the caller passes `item_inputs::bag_pulse` values, 40 bytes).
+- **slot.rs:** context 32 is lifted from the coin hook (`check_hooks`). Its background is 2 (favourite: 19, `ItemSlot.cs` 2139-2141). It is accepted by `draw_inventory_slot`, and its pulse is drawn (ItemSlot.cs 2346-2350).
+- **Tests (`chest_panel_tests`, 68 trs_ui unit tests pass):** bank contexts and index mapping; bank names; 40 slots at the vanilla positions for a bank (context 4 background); rename hidden for a bank and shown for a world chest (click test at (506, 270)); Loot All clickable for a bank; a coin in a piggy slot uses the chest entries, a coin in a void slot uses the default state and leaves the chest entries alone; the void vault pulse draws once and the piggy bank never pulses; a closed panel (`chest == -1`, which is also the shop's case, 8d5c) is not drawn and resets the buttons.
+
+### Corrections to the brief (checked in pristine code)
+1. **Context 32 does not use the `ChestEntries` array.** `CoinSlot.UpdateDrawState` and `ForceSlotState` have entries for contexts 0-4 only (`CoinSlot.cs` 296-330). Context 32 uses the default state, so the void vault's coins do not animate. The port does the same (`coin.rs`, `update_draw_state` default arm).
+2. **The void bag's "transparency" is not a fade in `ItemSlot.Draw`.** `GetDimSlotForMouseItem` has no case for 4 or 32. The blocked-transfer rule (`ChestUI.IsBlockedFromTransferIntoChest`: favourited bank-1 item into `bank`, or item 4131/5325 into `bank4`) feeds the highlight (`ItemSlot.cs` ~1487), and that depends on the carried item. The carried item is air in the port (named gap 8d1c), so this is covered by that gap.
+3. **Bank `maxItems` is taken as 40** (`CHEST_SLOTS`), the same as a world chest. This is what the v52 rows carry. Not checked against `Player.bank4`'s `Chest` constructor in this stop.
+
+### New client-kept values
+None beyond 8d5a's (decision 64): the bank path reads no new state. The rename field and the hover flags are the same as the world chest's.
+
+### What is left (8d5b-2 and after)
+- **Caller wiring:** `chest_panel` has no caller yet. The layer 27 call (the panel, with the bank rows from `item_inputs::bank_rows` and the open kind from `open_container_kind`) is part of the layer driver, which is not in this stop.
+- **Savings with bank coins (8d5c, `DrawSavings`):** not here, as the brief says.
+- **Named gaps kept:** the inventory glow for contexts 3, 4 and 32 (`inventoryGlowTimeChest`, ItemSlot.cs 2303-2312; the same gap as contexts 0 and 2); the carried-item highlight and fade (see correction 2); the IME composition in the rename field; the gamepad link points (`UILinkPointNavigator`, 8g4).
+- **Bank name text sources:** `ChestLang.bank_name` must be filled by the caller from the legacy keys (`trs_lang`), as the other `ChestLang` strings are.
+- **Gates:** compile only (decision 63). No sweep, census or oracle run.
