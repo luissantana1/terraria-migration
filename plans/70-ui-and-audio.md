@@ -5978,6 +5978,12 @@ Stop here. The first stop is D1 to D4 and the go for 8d4a. 8d4a's brief: draw on
 - DECIDED (decision 62): the Rust pending branch plays no sound 12 when a pending action is set (vanilla). Done in 979b152.
 - Whether the battery run is the full gate for 8d4 (decision 58 says yes: it is a wire and op change).
 
+## Decisions of 2026-12-15 (8d5 answers; decisions 64-66, recorded 2026-12-15, before the 8d5 code)
+
+- **64 (8d5a, user decision 2026-12-15): the world chest panel's client state is CLIENT-KEPT, no snapshot field, no bump.** (a) The chest panel's hover state, per button, is client-kept as decision 59 (the pattern of `UpdateHover`, ChestUI.cs 53-78). (b) The rename text field (the text, and the caret or active flag, as decision 43 defines) is client-kept; the commit stays a command (CALL 866 op 9, native since 8d2e). (c) The client reads the tile's default chest name from the world tiles (the tile type and frame, as `DrawName` 102-180 does), not from the snapshot. No snapshot bump, no input bit. Values new in this decision, for `VALIDATION_RULES.md`: the chest hover flags (one per button) and the rename field state (text, caret or active flag).
+- **65 (8d5b and 8d5c, user decision 2026-12-15, approved): ONE snapshot bump, v52, for these fields only.** (a) The open BANK's rows (piggy, safe, forge, void vault: the bank the open chest panel shows when `player.chest < -1`, `bank2..bank4` and the void vault). (b) The open SHOP's item rows (`shop[npcShop].item`, 40 rows). (c) `npcShop` as a snapshot field. From v52 the draw gate reads the snapshot field, which supersedes decision 60 (client-kept `npcShop`). The three share the existing v49 open-container section (list 13, the 40 item rows and the scalars while open): extend it where that is cheapest, and do not duplicate it. The exact layout is defined in part 8d5b, and the bump happens there, not in 8d5a.
+- **66 (8d5c, user decision 2026-12-15, approved): the shop BUY click (context 15) is a NEW LOCAL COMMAND KIND that the sim validates.** It is the next kind number after 9 (kind 10). This is an approved input and command change; no new input bit. The custom currencies (8g9b) and the happiness price text (`priceAdjustment`) stay DEFERRED unless they need no extra decision of their own. Until 8d5c, the shop's left and right clicks decline to managed as before.
+
 ## 8d5 status (2026-12-15): plan, parts 8d5a..8d5c; NO code, NO builds, NO probe runs; 8d5 NOT started
 
 ### What is already native or in the snapshot (checked)
@@ -6021,3 +6027,9 @@ Order: 8d5a first (no decision needed for the draw itself, apart from (a)-(c) ab
 
 ### Handoff
 - 8d5a can start on the user's go (answers to decisions 7 and 8 and the correction 9). 8d5b and 8d5c wait for their decisions.
+
+### Decided 2026-12-15 (8d5 answers; recorded as decisions 64-66)
+- **Decision 64 (8d5a):** the chest hover flags (per button, decision 59 pattern) and the rename text field state (text, caret or active flag, decision 43) are CLIENT-KEPT; the tile's default chest name is read on the client from the world tiles; no snapshot bump.
+- **Decision 65 (8d5b and 8d5c):** snapshot v52, ONE bump, approved: open bank rows (piggy, safe, forge, void vault), open shop item rows, and `npcShop` as a snapshot field (supersedes decision 60 from v52). Shares the v49 open-container section. Layout defined in 8d5b; the bump happens there.
+- **Decision 66 (8d5c):** the shop BUY click (context 15) is a new local command kind validated by the sim (kind 10, the next after 9). Custom currencies (8g9b) and the happiness price text stay deferred unless they need no extra decision.
+- **Status:** 8d5a is the next part (compile-only). 8d5b waits for the bump's field layout to be written, then runs under decision 65. 8d5c follows decision 66.
