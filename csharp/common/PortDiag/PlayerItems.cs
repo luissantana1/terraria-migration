@@ -596,8 +596,12 @@ internal static unsafe partial class PlayerBridge
 	/// An entry CALL (id >= 1000) or a reflected CALL (512..): arguments from Ints[1..] / Floats[0..] by the rule, item
 	/// rows of the calling pump; the return value and every ref/out parameter back in result Ints / Floats (and the return
 	/// value also in IntValue / FloatValue / BoolValue).
+	/// Plan 70 8d2e B7: how often each reflected CALL id ran (the QuickMana battery counts CALL 552 per state).
+	internal static readonly long[] ReflectedCallCounts = new long[1024];
+
 	private static bool ExecuteReflectedCall(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result)
 	{
+		if (c.Ints[0] >= 0 && c.Ints[0] < ReflectedCallCounts.Length) ReflectedCallCounts[c.Ints[0]]++;
 		MethodInfo m = ReflectedMethod(c.Ints[0]);
 		if (m == null) return false;
 		int depth = _depth - 1;

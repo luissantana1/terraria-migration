@@ -340,6 +340,21 @@ pub fn bank_row(slot: i32, bank: i32, row: i32) -> Option<(ItemRecord, u8)> {
     store().bank_row(slot, bank, row)
 }
 
+/// Test helper (plan 70 8d2e B7): sets the rows of bank `bank` of player `slot` in the global store (all present).
+#[cfg(test)]
+pub fn test_set_bank(slot: i32, bank: i32, items: &[ItemRecord]) {
+    let key = bank_key(slot, bank).expect("bank key");
+    let present = vec![1u8; items.len()];
+    store().assign(key, 0, 0, FLAG_BANK, items, &present, &[]).expect("assign bank");
+}
+
+/// Test helper (plan 70 8d2e B7): removes the entry of bank `bank` of player `slot` from the global store.
+#[cfg(test)]
+pub fn test_clear_bank(slot: i32, bank: i32) {
+    let key = bank_key(slot, bank).expect("bank key");
+    let _ = store().remove(key);
+}
+
 /// The row count of bank `bank` of player `slot` (0 when the bank has no entry).
 pub fn bank_len(slot: i32, bank: i32) -> usize {
     store().bank_len(slot, bank)

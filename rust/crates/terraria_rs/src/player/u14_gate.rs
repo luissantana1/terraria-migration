@@ -39,8 +39,11 @@
 //!   the mana cost, 7 pay.
 //! * `QuickMana` (pristine 5590), native since ABI 39 part 6a, phases 300..=310 of the calling entry (224 or 226;
 //!   `extra[0]` return kind, `extra[1]` the inventory row). Its inventory branch is native (the selection, the
-//!   nested entries 224 / 228 / 229, CALL 169 for the dismount, the sound presentation, CALL 538 and the consumption);
-//!   a void-bag branch (no inventory hit and `useVoidBag()`) falls back to the managed CALL 552 (`bank4` is not packed).
+//!   nested entries 224 / 228 / 229, CALL 169 for the dismount, the sound presentation, CALL 538 and the consumption).
+//!   The void-bag branch (no inventory hit): `useVoidBag()` is native (plan 70 8d2e B7, the inventory rows; CALL 554
+//!   retired); no void bag, or no candidate in bank4 (read from the store, flushed before the walk), ends the call
+//!   natively. Only a bank4 candidate (or a bank the store has no entry for) falls back to the managed CALL 552: the
+//!   candidate would need the item pipeline on a bank row, and the item table has no free row for it.
 //! * 228 `ApplyPotionDelay`: 0; 1 after CALL 93 `AddBuff(21, ..)`; 2 after CALL 531 `TryToResetHungerToNeutral`.
 //! * 229 `ApplyLifeAndOrMana`: 0; 1 after CALL 551 `SetImmuneTimeForAllTypes`; 2 after CALL 526 `HealEffect`; 3 after
 //!   CALL 93 `AddBuff(94, manaSickTime)`; 4 after CALL 527 `ManaEffect`. scratch: 0 heal life, 1 heal mana.
@@ -56,6 +59,10 @@ use crate::item::inventory::{consume_item, count_item, SEARCH_SLOTS};
 use crate::item::player_items::{quick_mana_item, ItemSlot};
 use super::u13_use::{query, Q_PENDING_INV};
 use crate::item::world_native::NativeDefaults;
+use crate::chest_store::{bank_len, bank_row, BANK_VOID};
+
+/// `ItemID` of the void bag (`Player.useVoidBag()`, pristine Player.cs 23354, `type == 4131`).
+const ITEM_VOID_BAG: i32 = 4131;
 
 /// `ItemID.DD2EnergyCrystal` (the crystal the DD2 summons and turrets cost).
 const ITEM_DD2_ENERGY_CRYSTAL: i32 = 3822;
@@ -305,9 +312,8 @@ const QM_BASE: u16 = 300;
 const QM_QUERY: u16 = 300;
 /// yielded: CALL entry 224 `ItemCheck_TryStartUse(row, false)` on the inventory row.
 const QM_INV_TRY: u16 = 301;
-/// yielded: CALL 554 `useVoidBag()` (no inventory hit).
-const QM_VOID: u16 = 302;
-/// yielded: CALL 552 `QuickMana()` managed: the void-bag branch (documented fallback).
+/// Phase 302 (CALL 554 `useVoidBag()`) is retired: plan 70 8d2e B7 made `useVoidBag()` native.
+/// yielded: CALL 552 `QuickMana()` managed: the void-bag branch with a bank4 candidate (the declined case of B7).
 const QM_FALLBACK: u16 = 303;
 /// yielded: CALL 169 `mount.TryEarlyDismount(this)`.
 const QM_MOUNT: u16 = 304;
@@ -335,6 +341,31 @@ fn quick_mana_begin(state: &mut PlayerState, ret: i32) -> Result<PlayerCommand, 
     yield_at(state, QM_QUERY, query(Q_PENDING_INV))
 }
 
+/// `QuickMana_GetItemToUse()`'s bank4 loop (pristine 5630-5640) when the inventory has no candidate. Plan 70 8d2e B7:
+/// `useVoidBag()` (pristine 23354, the inventory rows 0..=57 for a stack of type 4131) is native, and so is the
+/// bank4 scan on the store's rows. Nothing to pick (no void bag, or no candidate in bank4) ends `QuickMana` natively,
+/// as the managed body does. A candidate, or a bank the store has no entry for (unknown rows), falls back to the
+/// managed `QuickMana()` (CALL 552): that is the declined case, the item pipeline on a bank row has no free item row.
+fn quick_mana_void(state: &mut PlayerState, ctx: &PlayerContext, inventory: &[ItemRecord], potion_delay: i32) -> Result<PlayerCommand, i32> {
+    let void_bag = inventory.iter().take(58).any(|s| s.stack > 0 && s.type_ == ITEM_VOID_BAG);
+    if !void_bag {
+        return quick_mana_end(state, ctx);
+    }
+    let slot = state.record.who_am_i;
+    let len = bank_len(slot, BANK_VOID) as i32;
+    let candidate = len == 0 || (0..len).any(|j| bank_row(slot, BANK_VOID, j).is_some_and(|(r, _)| quick_mana_candidate(&r, potion_delay)));
+    if candidate {
+        return yield_at(state, QM_FALLBACK, OutWriter::call(PLAYER_CALL_QUICK_MANA).build()?);
+    }
+    quick_mana_end(state, ctx)
+}
+
+/// The predicate of `QuickMana_GetItemToUse` (pristine 5621-5640) for one row: a healing item with a stack, not a
+/// potion while the potion delay runs.
+fn quick_mana_candidate(s: &ItemRecord, potion_delay: i32) -> bool {
+    s.stack > 0 && s.type_ > 0 && s.heal_mana > 0 && (potion_delay == 0 || s.potion == 0)
+}
+
 fn quick_mana_step(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     let h = host.ok_or(PLAYER_ERR_BAD_STATE);
     match state.phase {
@@ -355,8 +386,8 @@ fn quick_mana_step(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx
                     state.extra[QM_ROW] = i as i32;
                     yield_at(state, QM_INV_TRY, OutWriter::call_entry(PLAYER_ENTRY_TRY_START_USE).item(i as i32).bool(false).build()?)
                 }
-                // No inventory candidate: the void bag (`bank4`) is the only other source, and it is not packed.
-                _ => yield_at(state, QM_VOID, OutWriter::call(PLAYER_CALL_USE_VOID_BAG).build()?),
+                // No inventory candidate: the void bag (`bank4`) is the only other source.
+                _ => quick_mana_void(state, ctx, &inventory, potion_delay),
             }
         }
         QM_INV_TRY => {
@@ -364,12 +395,6 @@ fn quick_mana_step(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx
                 return quick_mana_end(state, ctx);
             }
             quick_mana_mount(state)
-        }
-        QM_VOID => {
-            if h?.bool_value == 0 {
-                return quick_mana_end(state, ctx);
-            }
-            yield_at(state, QM_FALLBACK, OutWriter::call(PLAYER_CALL_QUICK_MANA).build()?)
         }
         QM_FALLBACK => quick_mana_end(state, ctx),
         QM_MOUNT => quick_mana_sound(state),
@@ -1837,9 +1862,9 @@ mod tests {
         (trace, state, c)
     }
 
-    /// The pristine answers of the quick-mana trace: no pending inventory actions, TryStartUse true, `useVoidBag()` is
-    /// `void_bag`, `CanConsumeConsumableItem` true.
-    fn quick_answers(void_bag: u8) -> impl Fn(&PlayerCommand) -> PlayerHostResult {
+    /// The pristine answers of the quick-mana trace: no pending inventory actions, TryStartUse true,
+    /// `CanConsumeConsumableItem` true. (`useVoidBag()` is native since plan 70 8d2e B7: no host answer for it.)
+    fn quick_answers() -> impl Fn(&PlayerCommand) -> PlayerHostResult {
         move |c: &PlayerCommand| {
             let mut h = PlayerHostResult::default();
             let id = { c.ints }[0];
@@ -1847,8 +1872,6 @@ mod tests {
                 h.int_value = 0;
             } else if id == PLAYER_CALL_ENTRY_BASE + PLAYER_ENTRY_TRY_START_USE {
                 h.ints[0] = 1;
-            } else if id == PLAYER_CALL_USE_VOID_BAG {
-                h.bool_value = void_bag;
             } else if id == PLAYER_CALL_CAN_CONSUME_CONSUMABLE_ITEM {
                 h.bool_value = 1;
             }
@@ -1872,7 +1895,7 @@ mod tests {
         let mut items = item_table();
         mana_potion_row(&mut items, 4);
         let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), mana_flower_record(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
-        let (trace, state, c) = quick_trace(first, &mut items, &quick_answers(0));
+        let (trace, state, c) = quick_trace(first, &mut items, &quick_answers());
         let nested = |e: i32| PLAYER_CALL_ENTRY_BASE + e;
         assert_eq!(trace, vec![U13_S_QUERY, nested(PLAYER_ENTRY_TRY_START_USE), P_QUICK_MANA_SOUND, nested(PLAYER_ENTRY_APPLY_POTION_DELAY), nested(PLAYER_ENTRY_APPLY_LIFE_AND_OR_MANA), PLAYER_CALL_CAN_CONSUME_CONSUMABLE_ITEM]);
         // The stack went 3 -> 2 (no TurnToAir) and the row is dirty; CheckMana then finished with the ManaV2 empty bar.
@@ -1884,9 +1907,94 @@ mod tests {
     fn quick_mana_with_no_potion_and_no_void_bag_does_nothing() {
         let mut items = item_table();
         let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), mana_flower_record(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
-        let (trace, state, c) = quick_trace(first, &mut items, &quick_answers(0));
-        assert_eq!(trace, vec![U13_S_QUERY, PLAYER_CALL_USE_VOID_BAG]);
+        let (trace, state, c) = quick_trace(first, &mut items, &quick_answers());
+        assert_eq!(trace, vec![U13_S_QUERY]);
         assert_eq!(({ c.kind }, { c.ints }[0], { state.record.stat_mana }), (PLAYER_CMD_DONE, 1, 0));
+    }
+
+    // The void-bag tests each own one bank slot (the chest store is process-global and the tests run in parallel).
+
+
+    fn void_bag_row(items: &mut [PlayerItemRow], row: usize) {
+        items[row].record.type_ = ITEM_VOID_BAG;
+        items[row].record.stack = 1;
+    }
+
+    fn void_record(slot: i32) -> PlayerRecord {
+        PlayerRecord { who_am_i: slot, ..mana_flower_record() }
+    }
+
+    /// A bank of 40 rows, every row air except the rows in `rows` (a record each).
+    fn bank_with(rows: &[(usize, ItemRecord)]) -> Vec<ItemRecord> {
+        let mut bank = vec![ItemRecord::default(); 40];
+        for (i, r) in rows {
+            bank[*i] = *r;
+        }
+        bank
+    }
+
+    fn bank_potion(stack: i32) -> ItemRecord {
+        ItemRecord { type_: 110, stack, heal_mana: 100, potion: 1, ..ItemRecord::default() }
+    }
+
+    #[test]
+    fn quick_mana_void_bag_with_a_bank_candidate_is_declined_to_the_managed_quick_mana() {
+        let mut items = item_table();
+        void_bag_row(&mut items, 10);
+        crate::chest_store::test_set_bank(251, BANK_VOID, &bank_with(&[(7, bank_potion(3))]));
+        let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), void_record(251), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
+        let (trace, _, c) = quick_trace(first, &mut items, &quick_answers());
+        assert_eq!(trace, vec![U13_S_QUERY, PLAYER_CALL_QUICK_MANA]);
+        assert_eq!(({ c.kind }, { c.ints }[0]), (PLAYER_CMD_DONE, 1));
+        crate::chest_store::test_clear_bank(251, BANK_VOID);
+    }
+
+    #[test]
+    fn quick_mana_void_bag_with_an_empty_bank_ends_natively() {
+        let mut items = item_table();
+        void_bag_row(&mut items, 10);
+        crate::chest_store::test_set_bank(250, BANK_VOID, &bank_with(&[]));
+        let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), void_record(250), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
+        let (trace, state, c) = quick_trace(first, &mut items, &quick_answers());
+        assert_eq!(trace, vec![U13_S_QUERY]);
+        assert_eq!(({ c.kind }, { c.ints }[0], { state.record.stat_mana }), (PLAYER_CMD_DONE, 1, 0));
+        crate::chest_store::test_clear_bank(250, BANK_VOID);
+    }
+
+    #[test]
+    fn quick_mana_void_bag_with_a_bank_candidate_under_mana_sickness_ends_natively() {
+        // The potion delay makes a potion no candidate (pristine `potionDelay == 0 || !item.potion`).
+        let mut items = item_table();
+        void_bag_row(&mut items, 10);
+        crate::chest_store::test_set_bank(249, BANK_VOID, &bank_with(&[(7, bank_potion(3))]));
+        let record = PlayerRecord { potion_delay: 60, ..void_record(249) };
+        let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), record, PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
+        let (trace, _, c) = quick_trace(first, &mut items, &quick_answers());
+        assert_eq!(trace, vec![U13_S_QUERY]);
+        assert_eq!({ c.kind }, PLAYER_CMD_DONE);
+        crate::chest_store::test_clear_bank(249, BANK_VOID);
+    }
+
+    #[test]
+    fn quick_mana_bank_candidate_without_a_void_bag_ends_natively() {
+        let mut items = item_table();
+        crate::chest_store::test_set_bank(248, BANK_VOID, &bank_with(&[(7, bank_potion(3))]));
+        let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), void_record(248), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
+        let (trace, _, c) = quick_trace(first, &mut items, &quick_answers());
+        assert_eq!(trace, vec![U13_S_QUERY]);
+        assert_eq!({ c.kind }, PLAYER_CMD_DONE);
+        crate::chest_store::test_clear_bank(248, BANK_VOID);
+    }
+
+    #[test]
+    fn quick_mana_void_bag_with_no_bank_entry_is_declined_to_the_managed_quick_mana() {
+        // The store has no entry for the bank: the rows are unknown, so the managed body decides.
+        let mut items = item_table();
+        void_bag_row(&mut items, 10);
+        crate::chest_store::test_clear_bank(247, BANK_VOID);
+        let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), void_record(247), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
+        let (trace, _, _) = quick_trace(first, &mut items, &quick_answers());
+        assert_eq!(trace, vec![U13_S_QUERY, PLAYER_CALL_QUICK_MANA]);
     }
 
     #[test]
@@ -1895,7 +2003,7 @@ mod tests {
         mana_potion_row(&mut items, 4);
         let record = PlayerRecord { mana_potion_delay: 300, ..mana_flower_record() };
         let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), record, PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
-        let (trace, _, c) = quick_trace(first, &mut items, &quick_answers(0));
+        let (trace, _, c) = quick_trace(first, &mut items, &quick_answers());
         assert_eq!(trace, vec![U13_S_QUERY]);
         assert_eq!({ c.kind }, PLAYER_CMD_DONE);
     }
@@ -1907,17 +2015,9 @@ mod tests {
         let facts = PlayerFacts { mount_flags: PLAYER_MOUNT_ACTIVE, mount_type: 55, ..PlayerFacts::default() };
         assert!(mount_dismounts_on_item_use(55) && !mount_dismounts_on_item_use(7));
         let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), mana_flower_record(), facts, PlayerWorldInput::default(), &mut items);
-        let (trace, _, _) = quick_trace(first, &mut items, &quick_answers(0));
+        let (trace, _, _) = quick_trace(first, &mut items, &quick_answers());
         let nested = |e: i32| PLAYER_CALL_ENTRY_BASE + e;
         assert_eq!(trace, vec![U13_S_QUERY, nested(PLAYER_ENTRY_TRY_START_USE), PLAYER_CALL_MOUNT_TRY_EARLY_DISMOUNT, P_QUICK_MANA_SOUND, nested(PLAYER_ENTRY_APPLY_POTION_DELAY), nested(PLAYER_ENTRY_APPLY_LIFE_AND_OR_MANA), PLAYER_CALL_CAN_CONSUME_CONSUMABLE_ITEM]);
     }
 
-    #[test]
-    fn quick_mana_void_bag_hit_falls_back_to_the_managed_quick_mana() {
-        let mut items = item_table();
-        let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), mana_flower_record(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
-        let (trace, _, c) = quick_trace(first, &mut items, &quick_answers(1));
-        assert_eq!(trace, vec![U13_S_QUERY, PLAYER_CALL_USE_VOID_BAG, PLAYER_CALL_QUICK_MANA]);
-        assert_eq!(({ c.kind }, { c.ints }[0]), (PLAYER_CMD_DONE, 1));
-    }
 }

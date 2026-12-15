@@ -4390,7 +4390,7 @@ For comparison, the v48 item table is 5 + 191 x 268 = **51,193** bytes per tick.
 
 - Rows: unchanged (option E, 40 x 268 B + 5 B header, only while open). They are now copied natively from the sim's chest store (decision 41) instead of being packed from managed objects, so `SimHost.cs` gets no managed pack code for list 13.
 - `inventoryChestStack` (8 B): sim field (decision 42). Its vanilla writers stay managed in 8d2e (see (g) Q7).
-- `chestX`, `chestY`, `chest`, `disableVoidBag` are already `PlayerRecord` fields (`rust/crates/terraria_rs/src/player/record.rs` 1896-1902 `last_chest`, `chest`, `chest_x`, `chest_y`; 2090 `disable_void_bag`), so the sim already reads them; only the snapshot (what the client draws from) lacks them. v49 adds them to `PlayerSnap` (same 62-byte scalar group).
+- `chestX`, `chestY`, `chest`, `disableVoidBag` are already `PlayerRecord` fields (`rust/crates/terraria_rs/src/player/record.rs` 1896-1902 `last_chest`, `chest`, `chest_x`, `chest_y`; 2090 `disable_void_bag`), so the sim already reads them; only the snapshot (what the client draws from) lacks them. v49 adds them as the 62-byte scalar group of the open-container section, not to `PlayerSnap`: the scalars (chest x, y, name, `disableVoidBag`, `voidVaultInfo` bit 0, the chest-stack bits) are sent only while a container is open (decision 40, conditional open-container section, as built in commit 6cebc05). `PlayerSnap` is unchanged.
 - The chest name is now a store field (native), so the 41 bytes are copied from the store, not from `Main.chest[...].name`.
 - `Chest.FindChest` and the `CanDestroyChest` host query are no longer "needs managed": the store holds x, y and the contents of every chest (see (d)).
 - Banks: `Player.bank` to `bank4` become store entries (see (a)); the rows in v49 are the open bank's rows.
@@ -4664,7 +4664,7 @@ Start: HEAD `1e5a92d` (part A). Snapshot v48 unchanged, no bump, no new vanilla 
 | B4. retirement of CALLs 641 and 677 | DONE | `u30_equips.rs` bank loop reads `bank_len` / `bank_row` (phase 5 and 28; phases 27 and 29 gone). `PlayerEquipCalls.cs` cases and constants removed; `PlayerCalls.cs` range narrowed; `player.rs` constants removed. Plan 63 Host table: retired row added. |
 | B5. LootBridge bank4 rows | DONE (partly by design) | For a bound player the loot call's void-vault rows are copied from the store (`PackBankRowNative`, a null row packs as `new Item()` as `PackRow` does); an unbound scratch player keeps the managed pack. The Rust loot ABI is unchanged (the C# side still fills the call buffer). |
 | B6. u37 void vault (`u37_hurt.rs`, `inventory_58_native`) | DONE | The lookup reads the store's bank4 rows; if the lookup would write the vault (rows differ after `get_item`), the native path declines to the managed CALL 761 (no write is lost). Callers pass the slot (`state.record.who_am_i`). |
-| B7. u14 void-bag fallback (CALLs 554 and 552, `u14_gate.rs` 43 and 358) | NOT DONE (named) | Removing it needs a native `useVoidBag` and a native QuickMana void branch, which runs `ItemCheck_TryStartUse` on a bank row: item logic that is not a read of the store, and the step is not cheap. The managed path reads the real bank4 through the handle, so it is correct today. Named for the user. |
+| B7. u14 void-bag fallback (CALLs 554 and 552, `u14_gate.rs` 43 and 358) | PARTLY (8d2e B7: CALL 554 retired; CALL 552 kept for one case, the bank4 candidate; see "8d2e B7 status") | The first version named the step as too costly. B7 made `useVoidBag()` and the bank4 scan native; only a bank4 candidate still runs the managed `QuickMana()` (CALL 552), because the candidate would need `ItemCheck_TryStartUse` on a bank row and the item table has no free row for it. |
 | B8. A5 (`WorldFile.SaveChests` bytes, handle on and off) | NOT DONE (named) | No save hook exists in the oracle (`csharp/server`, `csharp/common`: only `DropBridge` has a private `SaveWorld`); a save run needs a new hook. Not cheap; named again. |
 | B9. A6 (`FlushAll` after `LoadWorld`) | PARTLY | Native readers now flush first: `ChestBridge.BeforeNative` runs in `PlayerUpdateAll.CallWalk` before every walk segment and in the loot bridge before its bank read. The first census tick after a load still shows the load's 1,080 rows flushed. No `LoadWorld` hook was added (it would need a rewriter edit in `WorldFile.cs`). |
 
@@ -4878,3 +4878,66 @@ battery on  (log reports/run-server-301205.log):                   [PLAYER] upda
 
 ### Decisions
 - None taken. The brief's sizing (about 550 Rust, 450 C#) was not reached: the native part is about 160 Rust lines (`chest_store.rs` +30, `u56_slot.rs` about +140); the battery is about 300 C# lines. Shift moves and the equip swap would add the rest.
+
+## 8d2e B7 status (2026-12-14): the u14 void-bag fallback PARTLY removed: CALL 554 retired; CALL 552 kept for one declined case (bank4 candidate); no snapshot bump, no ABI change, no new client value, no play test
+
+Start: HEAD `77d96d1` (part D). `server/` and `host/` only rebuilt with `tools/build-server.sh` and `tools/build-host.sh` (no hand edit). Snapshot stays v49.
+
+### What changed (exact)
+- `rust/crates/terraria_rs/src/player/u14_gate.rs`: the QuickMana void branch (`quick_mana_void`, reached when the inventory has no candidate). `useVoidBag()` is a native scan of the inventory rows 0..=57 for a stack of type 4131 (`ITEM_VOID_BAG`). No void bag ends `QuickMana` natively (`quick_mana_end`). With a void bag, the bank4 scan reads the store (`bank_len` / `bank_row`, `BANK_VOID`, flushed before the walk, as unit 30 does): no candidate ends natively; a candidate (`quick_mana_candidate`: stack > 0, type > 0, healMana > 0, potion only with no potion delay) or a bank with no store entry (`bank_len` 0, rows unknown) falls back to CALL 552 (`QM_FALLBACK`). Phase 302 (CALL 554) is gone.
+- `rust/crates/terraria_rs/src/chest_store.rs`: `#[cfg(test)]` helpers `test_set_bank` and `test_clear_bank` for the unit tests (the store is process-global).
+- Rust unit tests (u14_gate.rs, 10 `quick_mana` tests pass): the old CALL 554 answer is gone from `quick_answers`; `quick_mana_with_no_potion_and_no_void_bag_does_nothing` now expects `[S_QUERY]`; the old `quick_mana_void_bag_hit_falls_back_to_the_managed_quick_mana` is replaced by four tests: a bank candidate is declined (CALL 552), an empty bank ends natively, a bank candidate under potion delay ends natively, a bank candidate without a void bag ends natively, and a void bag with no bank entry is declined. Each void-bag test owns one bank slot (the store is shared by parallel tests; one shared slot made two tests fail).
+- `csharp/common/PortDiag/PlayerItems.cs`: `ReflectedCallCounts` (per reflected CALL id; the battery reads CALL 552).
+- `csharp/server/PortDiag/QuickManaBattery.cs` (new): the QuickMana battery, 46 states (bag, inventory potion, bank4 kind, potion delay; no flower, block, cursed, dead, disableVoidBag). Each state runs the managed `CheckManaCSharp` (vanilla QuickMana, managed) and then the wrapper `CheckMana` (entry 226, native), compared: the return value, statMana, potionDelay, manaPotionDelay, the 59 inventory rows and the 40 bank4 rows (every `ItemRecord` byte). Runs from `SlotClickBattery.Run` under `SLOT_CHEST_BATTERY` (the same switch as the container battery, so the census counts stay comparable). Negative: `QM_BATTERY_NEG=1` skips `ChestBridge.BeforeNative` in both arms, so the native bank read sees the store as it was at load.
+- `csharp/server/PortDiag/SlotClickBattery.cs`: one call (`QuickManaBattery.Run(p)`).
+- `plans/63-simulation-interface.md` Host table: two rows: RETIRED CALL 554 (8d2e B7); NARROWED CALL 552 (only the declined case).
+
+### Cases (what runs natively and what stays managed)
+- Native: a void bag absent (any bank); a void bag present with no inventory candidate and no bank4 candidate; a void bag present with the inventory candidate (the inventory branch, as before).
+- Managed (CALL 552, declined): a void bag present, no inventory candidate, and a bank4 candidate; and a void bag present when the store has no entry for the bank (`bank_len` 0). The first is the declined case: the candidate would need `ItemCheck_TryStartUse` on a bank row, and the item table (ABI 33, rows 0..=60) has no free row for it: rows 59 and 60 are the loose arguments of the running entry and may hold the caller's own item.
+- Observed in the battery (see below): the same managed CALL 552 also runs for bank potions under a potion delay (3 states), which vanilla does not drink: native reports them as candidates. The managed body decides them, so the result is equal (see "Open").
+
+### Battery lines (verbatim)
+- 7,000 ticks, battery on (`CHEST_CENSUS=1 PLAYER_CENSUS=1 PLAYER_LIVE=1 LOOT_LIVE=1 TILE_GRID_SHADOW=1 ORACLE_SLOT=3 ORACLE_WAIT_CAP=1500`, log `reports/run-server-324291.log`):
+  `[QM-BATTERY] states 46, native 40, declined-552 6 (expected 3), declined-entry 0, failed 0, mismatches 0`
+- 600 ticks, final build, battery on (`reports/tmp-8d2e-b7/diag600-pos.run.log`):
+  `[QM-BATTERY] states 46, native 40, declined-552 6 (expected 3), declined-entry 0, failed 0, mismatches 0`
+  with the six CALL 552 states named: bag, inventory potion off, bank kind 1 or 4 (potion delay off and on) and the two `disableVoidBag` states (`[QM-BATTERY] CALL552 ...`, 6 lines).
+- Negative, 600 ticks, `QM_BATTERY_NEG=1` (`reports/tmp-8d2e-b7/diag600-neg.run.log`), must fail:
+  `[QM-BATTERY] states 46, native 46, declined-552 0 (expected 3), declined-entry 0, failed 0, mismatches 6 (NEGATIVE: flush skipped)`
+  with `MISMATCH` lines for the six bank-candidate states (managed True, native True; rows 26050/26050: the native arm ends on the stale store and the bank row keeps its potion).
+- The first negative (flush skipped in the second arm only, 7,000 ticks, `reports/run-server-326581.log`) did NOT fail (`mismatches 0`): the first arm flushed the same state into the store, so the second arm read the right rows. It is kept as a record; the negative now skips the flush in both arms.
+- Battery mismatches are against vanilla (managed) results; `expected 3` is the battery's own predicate (vanilla candidate rules, with no potion-delay effect on the native side), not a native model. The 6 declines are the native over-declines named above.
+
+### Census lines (verbatim; same config except where noted)
+- 7,000 ticks, battery off (`SLOT_CHEST_BATTERY=0`, `reports/run-server-322113.log`):
+  `[PLAYER] update: native=714531 managed=15 failures=0 ready=1 ...`
+  `[ITEM-CENSUS] entries native/managed/failures: 0/2847477/0 (owner managed 277, owner native 0), declined: 0`
+  `[LOOT] native=2 managed=0 failures=0 needNpc=0 overflows=0 overflowRngMismatch=0`
+- 7,000 ticks, battery on (`reports/run-server-324291.log`):
+  `[PLAYER] update: native=713383 managed=35 failures=0 ready=1 ...` (35 = 15 + 20 container declines and managed-only; the QuickMana battery adds CALL 552 host runs, not entry managed counts, so 35 is the same as in part D)
+  `[ITEM-CENSUS] entries native/managed/failures: 0/2847496/0 (owner managed 296, owner native 0), declined: 0`
+  `[CHEST-BATTERY] states 84, native 64, declined 17, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 69`
+  `[SLOT-BATTERY] states 106, native 95, declined 8, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 78`
+  `[CHEST] census: ticks 7118, chests compared 1245650 (max per tick 175), rows compared 49826000, non-empty items compared 7687440, mismatches 0`
+  `[BANK] census: players bound (max) 255, banks compared 7260360, rows compared 290414400, non-empty items compared 0, mismatches 0 (bank keys; all mismatches 0)`
+- Hurt census: no `[HURT...]` line appears in these configs (the hurt census is not switched on by `PLAYER_CENSUS` here); not checked.
+- The item census (`managed` WorldItem calls) differs between the runs of this step (2847477 battery off, 2847496 battery on, 2847469 negative) and from part D (2847486, other switches). Not proven equal to the pre-change tree; it is not a stable gate in this config.
+
+### Sweeps and gates (logs in `reports/tmp-8d2e-b7/`, chain `gates-b7.sh`, status `gates.status`)
+- `cargo test --release --workspace`: 2219 passed, 0 failed (part D: 2215; +5 new u14 tests, -1 removed).
+- 600-tick sweep, census on (`reports/run-server-321652.log`): `[SIM] layout ok: ... containers=40/40 containerRow=268/268 scalars=62/62 version=49`; `[CHEST] census: ticks 718, chests compared 125650 (max per tick 175), rows compared 5026000, non-empty items compared 775440, mismatches 0`; `[BANK] census: players bound (max) 255, banks compared 732360, rows compared 29294400, non-empty items compared 0, mismatches 0 (bank keys; all mismatches 0)`; snapshot sweep `mismatches 0`.
+- 600-tick sweep, `SNAP_CHEST_FIXTURE=1` (`reports/run-server-321874.log`): `version=49`; `[CHEST] census: ... mismatches 0`; `[BANK] census: ... non-empty items compared 1362, mismatches 0`; snapshot sweep `mismatches 0`.
+- NPC (`npc-check.txt`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile (`proj-check.txt`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- World snapshot (`ws-cmp.txt`): `cmp` exit 0 (empty output).
+- UI (`ui-<state>.log`): six runs, all exit 0; `cmp` of `rec.jsonl` to r2 (hud, chat, npcchat) and r3 (inventory, chest, crafting): exit 0 each (empty outputs).
+
+### Open (not decided here)
+1. Over-decline: native treats a bank potion as a candidate under a potion delay (3 battery states, 6 CALL 552 lines with the two `disableVoidBag` states). The managed body decides these, so the battery shows equal results, but the native rule is not right in the live path. A Rust unit test with a potion row under `potion_delay: 60` ends natively, so the cause is in the live record or store row, not the rule. Not found in this step.
+2. Stale store window: a managed caller that runs `CheckMana` outside a walk segment (for example a projectile AI through entry 432) reads bank4 without a flush first. Unit 30 has the same window (B9). Not changed here.
+3. The item census count moves between runs (see above); a same-config pre-change baseline would be needed to call it equal.
+4. Remaining managed for B7: the bank4-candidate case (CALL 552) and the no-store-entry case. Making the first native needs a free item row for a bank item in the ABI 33 table, or a snapshot/ABI change: STOP, user decision.
+
+### Handoff
+- B7 PARTLY. Parts D (remaining), E, E2, F: not touched (as asked). No snapshot bump, no ABI change, no new client value.

@@ -513,6 +513,8 @@ internal static unsafe class SlotClickBattery
 		RunHide(p);
 		// SLOT_CHEST_BATTERY=0 skips the container battery (plan 70 8d2e part D: the managed count check).
 		if (PortDiagEnv.Get("SLOT_CHEST_BATTERY") != "0") RunContainer(p);
+		// Plan 70 8d2e B7: the QuickMana void-bag battery (under the same switch: it adds no managed entry count).
+		if (PortDiagEnv.Get("SLOT_CHEST_BATTERY") != "0") QuickManaBattery.Run(p);
 		Console.WriteLine("[SLOT-BATTERY] states " + states + ", native " + native + ", declined " + declined + ", managed-only " + managedOnly + ", failed " + failed + ", mismatches " + mismatches + ", effect mismatches " + effectMismatches + ", effects compared " + effectsCompared);
 	}
 
