@@ -240,6 +240,12 @@ def rust(fields):
     out.append("pub const PLAYER_RECORD_SIZE: usize = " + str(total) + ";")
     out.append("/// Number of fields in the record (a Vector2 or an array counts once; the extension slot counts).")
     out.append("pub const PLAYER_RECORD_FIELDS: usize = " + str(len(fields)) + ";")
+    # Flag counts of the bit-set fields: the bits above the count (up to the word size) are padding that the C# side never
+    # packs (plan 70 8d2e part F correction), so the Rust setters refuse them.
+    for f in fields:
+        if f["kind"] == "bits":
+            out.append("/// Number of flags in `" + f["cs"] + "` (bool[" + str(f["length"]) + "]); bits from here up to the word size are padding.")
+            out.append("pub const " + snake(f["cs"]).upper() + "_BITS: usize = " + str(f["length"]) + ";")
     out.append("")
     out.append("impl Default for PlayerRecord {")
     out.append("    /// All zero. Every field is a plain number, so zero is valid.")
@@ -339,6 +345,14 @@ def csharp(fields):
             row = []
     if row:
         o.append("\t\t" + ", ".join(row) + ",")
+    o.append("\t};")
+    o.append("")
+    o.append("\t/// (bit-set field, flag count) for the bool[] fields kept as bits: the self-check's fill sets only flags below the count,")
+    o.append("\t/// because Pack and Apply keep only those (the padding bits of a word are never packed).")
+    o.append("\tinternal static readonly (string Name, int Bits)[] RecordBitLengths =")
+    o.append("\t{")
+    bit_rows = ['("' + f["cs"] + '", ' + str(f["length"]) + ")" for f in fields if f["kind"] == "bits"]
+    o.append("\t\t" + ", ".join(bit_rows) + ",")
     o.append("\t};")
     o.append("}")
     o.append("")

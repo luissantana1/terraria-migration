@@ -2165,6 +2165,14 @@ pub struct PlayerRecord {
 pub const PLAYER_RECORD_SIZE: usize = 10025;
 /// Number of fields in the record (a Vector2 or an array counts once; the extension slot counts).
 pub const PLAYER_RECORD_FIELDS: usize = 1045;
+/// Number of flags in `buffImmune` (bool[401]); bits from here up to the word size are padding.
+pub const BUFF_IMMUNE_BITS: usize = 401;
+/// Number of flags in `inventoryChestStack` (bool[59]); bits from here up to the word size are padding.
+pub const INVENTORY_CHEST_STACK_BITS: usize = 59;
+/// Number of flags in `npcTypeNoAggro` (bool[697]); bits from here up to the word size are padding.
+pub const NPC_TYPE_NO_AGGRO_BITS: usize = 697;
+/// Number of flags in `nearbyTorch` (bool[24]); bits from here up to the word size are padding.
+pub const NEARBY_TORCH_BITS: usize = 24;
 
 impl Default for PlayerRecord {
     /// All zero. Every field is a plain number, so zero is valid.

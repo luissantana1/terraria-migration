@@ -518,6 +518,13 @@ internal static unsafe partial class PlayerBridge
 		return null;
 	}
 
+	// Flag count of a bit-set field from the generated RecordBitLengths (the word size when the name is not listed).
+	private static int BitsLength(string name, int wordBits)
+	{
+		foreach (var b in RecordBitLengths) if (b.Name == name) return b.Bits;
+		return wordBits;
+	}
+
 	private static void FillDistinct(NativePlayerRecord* r)
 	{
 		byte* bytes = (byte*)r;
@@ -541,7 +548,7 @@ internal static unsafe partial class PlayerBridge
 				case "av": for (int j = 0; j < f.Size / 4; j++) ((float*)at)[j] = k + j * 0.5f; break;
 				case "bits":
 				{
-					int length = f.Name == "buffImmune" ? BuffID.Count : f.Name == "npcTypeNoAggro" ? NPCID.Count : f.Name == "nearbyTorch" ? TorchID.Count : f.Size * 8;
+					int length = f.Name == "buffImmune" ? BuffID.Count : f.Name == "npcTypeNoAggro" ? NPCID.Count : f.Name == "nearbyTorch" ? TorchID.Count : BitsLength(f.Name, f.Size * 8);
 					for (int bit = 0; bit < f.Size * 8; bit++) if (bit < length && (bit + k) % 3 == 0) ((uint*)at)[bit >> 5] |= 1u << (bit & 31);
 					break;
 				}

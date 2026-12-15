@@ -3343,4 +3343,11 @@ internal static unsafe partial class PlayerBridge
 		("cannonCooldown", 9203, 2, "int2"), ("framesInMovementForPlacementPreview", 9205, 4, "int4"), ("meleeNPCHitCooldown", 9209, 800, "ai"), ("musicDist", 10009, 4, "f4"), ("killingCardFireType", 10013, 4, "int4"), ("CurrentLoadoutIndex", 10017, 4, "int4"),
 		("ext", 10021, 4, "native"),
 	};
+
+	/// (bit-set field, flag count) for the bool[] fields kept as bits: the self-check's fill sets only flags below the count,
+	/// because Pack and Apply keep only those (the padding bits of a word are never packed).
+	internal static readonly (string Name, int Bits)[] RecordBitLengths =
+	{
+		("buffImmune", 401), ("inventoryChestStack", 59), ("npcTypeNoAggro", 697), ("nearbyTorch", 24),
+	};
 }

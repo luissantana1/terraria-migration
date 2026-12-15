@@ -2492,6 +2492,10 @@ impl PlayerRecord {
         bit(&{ self.inventory_chest_stack }, k)
     }
     pub fn set_inventory_chest_stack_bit(&mut self, k: i32, value: bool) {
+        // Flags from INVENTORY_CHEST_STACK_BITS (59) up are padding: the C# record never packs them (plan 70 part F correction).
+        if usize::try_from(k).is_ok_and(|i| i >= record::INVENTORY_CHEST_STACK_BITS) {
+            return;
+        }
         let mut words = self.inventory_chest_stack;
         set_bit(&mut words, k, value);
         self.inventory_chest_stack = words;
@@ -2521,6 +2525,20 @@ mod inventory_chest_stack_tests {
         // Out-of-range writes change nothing.
         r.set_inventory_chest_stack_bit(64, true);
         assert_eq!({ r.inventory_chest_stack }, [(1u32 << 0) | (1u32 << 5), 0]);
+    }
+
+    // The C# bool[59] has no bits 59..63: a flag written there is lost in the C# Pack -> Apply -> Pack round trip, which is
+    // the self-check's "per-field mapping differs at inventoryChestStack (byte 7)". The padding must stay clear.
+    #[test]
+    fn padding_bits_above_59_are_never_stored() {
+        assert_eq!(record::INVENTORY_CHEST_STACK_BITS, 59);
+        let mut r: PlayerRecord = unsafe { std::mem::zeroed() };
+        for k in 59..64 {
+            r.set_inventory_chest_stack_bit(k, true);
+        }
+        assert_eq!({ r.inventory_chest_stack }, [0, 0]);
+        r.set_inventory_chest_stack_bit(58, true);
+        assert_eq!({ r.inventory_chest_stack }[1] >> 27, 0);
     }
 }
 
