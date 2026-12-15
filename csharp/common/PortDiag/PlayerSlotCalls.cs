@@ -34,6 +34,10 @@ internal static class SlotCall
 	// kind G button 4 glow (plan 70 8d2e E2-3, decision 48): ItemSlot.SetGlow(slot, value, chest) from the native sort's glow loop;
 	// i2 slot, i3 chest (0 or 1), floats[0] the glow value. Number 8 stays reserved for SLOT_FX_CHEST_SYNC.
 	internal const int SetGlow = 10;
+	// kind I (command kind 9, entry 903; plan 70 8d4c, decision 61): the host route of the inventory sort. The native plan declines to
+	// it (netMode 1, a SortError, a missing table or name, an overflow spawn, a SetDefaults failure); it runs vanilla
+	// `ItemSorting.SortInventory()` and nothing else (the glow is set by vanilla's own loop, sound 12 is the native command after it).
+	internal const int SortInventory = 11;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -113,6 +117,14 @@ internal static unsafe partial class PlayerBridge
 				// ItemSorting's glow loop: `ItemSlot.SetGlow(num5, num4, Main.player[Main.myPlayer].chest != -1)`, the value as a float.
 				if (c.Ints[2] < 0) return false;
 				ItemSlot.SetGlow(c.Ints[2], c.Floats[0], c.Ints[3] != 0);
+				return true;
+			case SlotCall.SortInventory:
+				// kind I host route (plan 70 8d4c): the vanilla sort of the managed local player's inventory, once per command. Returns
+				// false (nothing sorted) when the player is not the local one or a container is open (the button is drawn only with
+				// chest == -1); the entry then fails and the managed body runs, so the inventory is sorted once either way.
+				if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || p.chest != -1) return false;
+				ItemSortBridge.InvHostRuns++;
+				ItemSorting.SortInventory();
 				return true;
 			case SlotCall.TurnToAir:
 				// ItemSlot.OverrideLeftClick's `item.TurnToAir()` on the inventory object (the managed call, so SetDefaults(0) keeps its fields).
@@ -266,6 +278,42 @@ internal static unsafe partial class PlayerBridge
 		if (PortDiagEnv.Get("CHEST_BUTTON_NEG") != "1" || p.chest < -5 || p.chest == -1) return;
 		Item[] arr = p.chest >= 0 ? Main.chest[p.chest].item : p.GetCurrentContainer().item;
 		foreach (Item it in arr) { if (it != null && it.type > 0 && it.stack > 0) { it.stack += 1; return; } }
+	}
+
+	/// The inventory sort button's click (plan 70 8d4c, command kind 9, entry 903, decision 58). Called where vanilla's click body runs
+	/// (Main.cs 42777-42782): `managed` is that body after its gate, `ItemSorting.SortInventory()` then `SoundEngine.PlaySound(12)`,
+	/// and a decline runs it once. The gate's pending half (Main.cs 42772, `!LocalPlayerHasPendingInventoryActions()`) is checked first:
+	/// with a pending action there is no click, so nothing runs (false, `managed` not run). Returns true when the entry handled the
+	/// click (native, or with the host CALL 11); the native entry plays sound 12 itself, so `managed` must not run after a true.
+	/// The negative switch `INV_SORT_NEG=1` adds one to the first occupied inventory row after a native success (the battery must fail).
+	internal static bool RunInvSort(Player p, Action managed)
+	{
+		if (Main.LocalPlayerHasPendingInventoryActions()) return false;
+		if (!PortDiagEnv.PlayerLive || p == null || Main.myPlayer != p.whoAmI || !Wants(p, PlayerEntry.InvSort)) { managed(); return false; }
+		// The names and the world word the native sort reads (as the chest sort, decisions 47 and 48).
+		ItemSortBridge.EnsureNames();
+		ItemDefaultsBridge.PushWorldConditions();
+		// The pending half is 0 here: the gate above is the vanilla click gate, so the entry never sees a pending action.
+		PlayerArgs a = default;
+		a.I(0); a.I(0); a.I(0);
+		a.Loose0 = new Item();
+		a.MaxRowPlus1 = ItemRowLoose0 + 1;
+		if (RunEntry(p, PlayerEntry.InvSort, ref a))
+		{
+			if (PortDiagEnv.Get("INV_SORT_NEG") == "1") CorruptFirstInventoryRow(p);
+			return true;
+		}
+		managed();
+		return false;
+	}
+
+	private static void CorruptFirstInventoryRow(Player p)
+	{
+		for (int i = 0; i < 58; i++)
+		{
+			Item it = p.inventory[i];
+			if (it != null && it.type > 0 && it.stack > 0) { it.stack += 1; return; }
+		}
 	}
 
 	/// ItemSlot.LeftClick (the rewriter's wrapper): native for the local player's own inventory, contexts 0 and 2 (plan 70 8d2a-4b).

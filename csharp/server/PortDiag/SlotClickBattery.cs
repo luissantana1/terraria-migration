@@ -517,6 +517,8 @@ internal static unsafe class SlotClickBattery
 		if (PortDiagEnv.Get("SLOT_CHEST_BATTERY") != "0") QuickManaBattery.Run(p);
 		// Plan 70 8d2e E-a: the chest button battery (kind G, entry 902); its own switch CHEST_BUTTON_BATTERY=0.
 		ChestButtonBattery.Run(p);
+		// Plan 70 8d4c: the inventory sort battery (command kind 9, entry 903); off unless INV_SORT_BATTERY=1 (default off, not run in 8d4c).
+		if (PortDiagEnv.Get("INV_SORT_BATTERY") == "1") InventorySortBattery.Run(p);
 		Console.WriteLine("[SLOT-BATTERY] states " + states + ", native " + native + ", declined " + declined + ", managed-only " + managedOnly + ", failed " + failed + ", mismatches " + mismatches + ", effect mismatches " + effectMismatches + ", effects compared " + effectsCompared);
 	}
 

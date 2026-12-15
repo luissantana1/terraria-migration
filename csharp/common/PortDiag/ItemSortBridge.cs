@@ -22,6 +22,21 @@ internal static unsafe class ItemSortBridge
 	/// Host sort runs (CALL 866 op 9, `ItemSorting.SortChest`): the native sort declined to them. Read by the battery.
 	internal static int HostRuns;
 
+	/// Host inventory sort runs (CALL 866 op 11, `SLOT_FX_SORT_INVENTORY`, plan 70 8d4c): the native inventory sort declined to them.
+	/// Read by the inventory battery (InventorySortBattery.cs).
+	internal static int InvHostRuns;
+
+	/// The sound ids the player pump plays, while the inventory battery sets this list (null otherwise). Native sounds only.
+#pragma warning disable CS0649 // set by the server's inventory battery only
+	internal static System.Collections.Generic.List<int> SoundLog;
+#pragma warning restore CS0649
+
+	internal static void NoteSound(int id)
+	{
+		System.Collections.Generic.List<int> log = SoundLog;
+		if (log != null) log.Add(id);
+	}
+
 	/// Pushes the names once. Returns true when the names are in Rust (now or before). A failed push is retried next time.
 	internal static bool EnsureNames()
 	{
