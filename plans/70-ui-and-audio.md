@@ -4660,6 +4660,30 @@ Open risks for E2-2 (carried from E2-1):
 - **Names:** `OrdinalIgnoreCase` is ASCII-only in E2-1. Item names are ASCII in the English build; a localized build would need the invariant upper case (E2-2, if the names are not ASCII).
 - **Float ties:** the damage multipliers compare as C# floats (NaN least, -0 equal to +0); `cmp_f32` is in E2-1.
 
+## Decision 47 (2026-12-15, user; 8d2e E2-3 records source and wiring)
+
+- **Decision 47 (a): the sort's records come from one startup export.** The user approved one new startup export for the sort
+  data, pushed once, from which Rust builds `netDefaults(-48..ItemID.Count)` natively (the negative ids map to the types of
+  `Item.netDefaults`, Item.cs 1212-1368). This is the only ABI change approved for E2-3; no other ABI change, no snapshot field,
+  no client value.
+- **Decision 47 (a), amendment found in E2-3 (recorded as taken; the user may overrule):** the lookups the defaults need are
+  already native and are not pushed: `Main.projHook` (`native_lookups::proj_hook`), `ItemID.Sets.IsAMaterial`
+  (`native_lookups::is_a_material`), the armor and hair dyes (`native_lookups::dye_armor`, `dye_hair`), the item count
+  (`registry`, set at bring-up) and the world conditions (`registry`, pushed by `trs_item_set_world_conditions` before the
+  native runs that need them). A push of the same values would be a second source of truth. So the one export pushes only the
+  item NAMES (`Lang.GetItemNameValue(type)`, which the native sort needs for the tile layers and which has no native copy). The
+  names push is allowed by the same decision ("a startup push of the item name table is allowed in the same export").
+- **Decision 47 (b), D-B:** a sort that hits an `Unsupported` or `Invariant` case declines before any write, to the managed host
+  sort (CALL 866 op 9). Approved as written.
+- **Decision 47 (c), the effects (E2-3, not a decision by the user):** the sort emits glow (`ItemSlot.SetGlow`) for every placed
+  item, and vanilla `SortChest` always passes `withFeedback: true`. No existing route carries glow (CALL 866 has no glow op), so a
+  native run that would glow declines to op 9 and nothing is added. Overflow spawns and sync slots decline the same way. Named
+  for the user: a glow route is needed before the native sort can run on a non-empty container (see "8d2e E2-3 status").
+- **Dictionary order (E2-1 risk 4), confirmed from the source:** `_layerWhiteLists` (ItemSorting.cs 1244) is cleared at 1274,
+  filled only by `Add` in the layer-list order (1351), and never removed from; `GetSortingLayer` (1543) enumerates it. The native
+  order is that insertion order. The remaining assumption is .NET's `Dictionary` enumerating in insertion order when nothing was
+  removed, which the runtime does not promise.
+
 ## 8d2e E2-1 status (2026-12-15): helpers and the white-list membership DONE (the static-table part PARTLY); compile-only; no bump, no ABI change, no new field, no client value, no play test
 
 ### What was added (exact)
