@@ -1162,7 +1162,8 @@ fn native_sort_step(state: &mut PlayerState, plan: (Vec<ItemRecord>, SortOutput)
 // `ItemSorting.SortInventory()` (1560) and then `SoundEngine.PlaySound(12)`. `SortInventory` does nothing when
 // `HasLockedInventory()` (`IsStackingItems()` or the pending flag); otherwise `SortCoins` (unless `HasItem(905)`), `SortAmmo`,
 // then `Sort` over the non-ignored slots. Order here: glows (CALL 866 op 10, one per resume), the changed rows written with
-// `write_slot`, then sound 12 (`PLAYER_CMD_SOUND`), then DONE. A locked inventory sorts nothing but still plays sound 12 (vanilla).
+// `write_slot`, then sound 12 (`PLAYER_CMD_SOUND`), then DONE. With the pending flag the click is gated off before the call
+// (Main.cs 42760): no sort, no sound, DONE only (decision 62). A stack-bit lock sorts nothing but still plays sound 12 (vanilla).
 //
 // Wire format (fixed by 8d4b): the command record is [`PlayerLocalCommand`] with `kind` 9, `reserved` 0; `ints[0]` the flags
 // (only `SLOT_FLAG_PENDING_ACTIONS` may be set), `ints[1]` and `ints[2]` reserved and 0. Entry args: the same three ints.
@@ -1218,9 +1219,15 @@ fn start_inv_sort(state: &mut PlayerState, ctx: &PlayerContext) -> Result<Player
         return Err(PLAYER_ERR_DECLINED);
     }
     let rows = inventory_rows(ctx).map_err(|_| PLAYER_ERR_DECLINED)?;
-    // HasLockedInventory(): IsStackingItems() (evaluated first, as vanilla) or the pending flag.
-    let locked = is_stacking_items(state, &rows) || flags & SLOT_FLAG_PENDING_ACTIONS != 0;
-    if locked {
+    // Main.cs 42760: the whole click is gated on !LocalPlayerHasPendingInventoryActions(), so with the pending flag there
+    // is no SortInventory call and no sound 12: the entry changes nothing and plays nothing (decision 62).
+    if flags & SLOT_FLAG_PENDING_ACTIONS != 0 {
+        let c = OutWriter::done().build()?;
+        return finish(state, c);
+    }
+    // HasLockedInventory() via IsStackingItems() (evaluated first, as vanilla): SortInventory does nothing, the click's
+    // sound 12 still plays.
+    if is_stacking_items(state, &rows) {
         return yield_at(state, P_INV_SOUND, sound_twelve());
     }
     match native_inv_sort_plan(state, &rows) {
@@ -3586,7 +3593,7 @@ mod inv_sort_tests {
     }
 
     #[test]
-    fn locked_inventory_changes_nothing_and_still_plays_the_sound() {
+    fn locked_inventory_changes_nothing() {
         let _g = TEST_NAMES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         ready();
         let rows = fixture_favourites();
@@ -3594,8 +3601,8 @@ mod inv_sort_tests {
         let mut items = table_with(&rows);
         let (status, seen) = drive(&mut items, SLOT_FLAG_PENDING_ACTIONS, record(), 0);
         assert_eq!(status, 0);
-        assert_eq!(seen.len(), 2, "sound and done only: {seen:?}");
-        assert!(is_sound12(&seen[0]));
+        assert_eq!(seen.len(), 1, "done only, no sound 12 (Main.cs 42760 gates the click): {seen:?}");
+        assert_eq!(seen[0].0, PLAYER_CMD_DONE);
         for r in 0..59 {
             assert_eq!(items[r].record, rows[r], "no row changes (pending)");
         }
@@ -3606,6 +3613,7 @@ mod inv_sort_tests {
         let (status, seen) = drive(&mut items, 0, rec, 0);
         assert_eq!(status, 0);
         assert_eq!(seen.len(), 2, "locked by the stack bit: {seen:?}");
+        assert!(is_sound12(&seen[0]), "the stack-bit lock still plays sound 12");
         for r in 0..59 {
             assert_eq!(items[r].record, rows[r], "no row changes (stack bit)");
         }

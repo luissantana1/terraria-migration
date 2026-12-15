@@ -289,7 +289,7 @@ internal static unsafe class InventorySortBattery
 				if (s.Pending) pendingGate++;
 				string where = null;
 				if (df != 0) { failed++; where = "native failed"; }
-				else if (s.Pending) { if (handled || managedRuns != 0 || dn != 0) where = "pending action: expected no click, handled " + handled + " native " + dn + " managed " + managedRuns; }
+				else if (s.Pending) { if (handled || managedRuns != 0 || dn != 0) where = "pending action: expected no click, handled " + handled + " native " + dn + " managed " + managedRuns; else if (soundsA.Count != 0 || soundsB.Count != 0) where = "pending action: expected no sound (Main.cs 42772 gates the click, decision 62), sounds managed " + soundsA.Count + " native " + soundsB.Count; }
 				else if (managedRuns == 1 && dn == 0 && hostRuns == 0 && !handled) managedOnly++;
 				else if (handled && dn == 1 && managedRuns == 0 && hostRuns == 0) native++;
 				else if (handled && dn == 1 && managedRuns == 0 && hostRuns == 1) declined++;
