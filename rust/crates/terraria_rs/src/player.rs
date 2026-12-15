@@ -1522,6 +1522,15 @@ pub const SLOT_FX_SORT_INVENTORY: i32 = 11;
 /// `shop[npcShop].item[i2].stack = i5`, and `SetDefaults(0)` when i5 is 0; `SHOP_FX_CLEAR_NEW` 4: `newAndShiny = false`). Host-owned
 /// (the managed shop row); the sim's rows follow on the next tick's push. Number 12; 8 stays reserved, as for SLOT_FX_SET_GLOW.
 pub const SLOT_FX_SHOP_BUY_STATE: i32 = 12;
+/// Plan 70 8d6c2 (decision 88, "Yes, add it"): the host part of one native craft (kind 11, entry 905, `craft_native.rs`), run
+/// once per crafted item after the rows are written. Operands: i2 the recipe index (`Main.recipe`), i3 the created item's type,
+/// i4 the granted stack (the created stack plus the carried stack before the grant, `CraftItem_GrantItem`), i5 the prefix (0),
+/// i6 the flags (`CRAFT_FX_GLOW` 1: `CraftingEffects` `_mouseItemGlow = 1` and `_justCraftedItemType`, the `OnCraft` part of a
+/// non-quick craft). The executor (`PlayerSlotCalls.cs`) runs `OnCraftItemGranted`'s craft text, `HandleWeirdCrafts`,
+/// `AchievementsHelper.NotifyItemCraft` and `NotifyItemPickup`. Number 13 (the next free after 12; 8 stays reserved).
+pub const SLOT_FX_CRAFT_GRANTED: i32 = 13;
+/// `SLOT_FX_CRAFT_GRANTED` flag 1: the glow of `CraftingEffects.OnCraft` (set on every native grant; idempotent per click).
+pub const CRAFT_FX_GLOW: i32 = 1;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -2804,6 +2813,7 @@ pub mod u56_slot;
 pub mod shop_coins;
 pub mod shop_buy;
 pub mod craft_cmd;
+pub mod craft_native;
 pub mod pick_movement;
 pub(crate) mod minecart;
 pub(crate) mod minecart_table;

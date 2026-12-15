@@ -213,7 +213,7 @@ fn write_world(state: &mut PlayerState, ctx: &PlayerContext, owner: i32, before:
 }
 
 /// The sound command (`SoundEngine.PlaySound(id)`, as `sound_seven` builds it).
-fn shop_sound(id: i32) -> PlayerCommand {
+pub(super) fn shop_sound(id: i32) -> PlayerCommand {
     let mut c = PlayerCommand::new(PLAYER_CMD_SOUND);
     c.ints[0] = id;
     c.ints[1] = -1;

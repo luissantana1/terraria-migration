@@ -2,14 +2,15 @@
 //! (`PLAYER_ENTRY_CRAFT`, unit 56). The pristine click is `CraftingRequests.CraftItem(recipe, num)` (Main.cs 43180; the quick
 //! craft in `UILinksInitializer.cs` 2228 is not this entry).
 //!
-//! VALIDATION SUBSET (the brief's stop rule). The verdict ([`craft_verdict`]) reads the sim's own rows, the stations section
-//! (the holder [`set_stations`], pushed by `trs_sim_snapshot_push_stations`) and the chest store. EVERY verdict declines, so the
-//! entry writes nothing and the managed `CraftItem` runs as before. Nothing is consumed, created or granted natively yet.
+//! The verdict ([`craft_verdict`]) reads the sim's own rows, the stations section (the holder [`set_stations`], pushed by
+//! `trs_sim_snapshot_push_stations`) and the chest store. A [`CraftVerdict::Craftable`] craft runs natively in
+//! `craft_native.rs` (plan 70 8d6c2, decisions 86-88): the ingredients are consumed, the result is granted into the carried
+//! row, and the host part of each craft is CALL op 13 (`SLOT_FX_CRAFT_GRANTED`). Every other verdict declines and the managed
+//! `CraftItem` runs.
 //!
-//! Why the native craft is not built (named for plan 70 8d6c):
-//! 1. `CraftItem_GrantItem` runs after every craft and calls host effects that are not native: `AchievementsHelper.NotifyItemCraft`
-//!    and `NotifyItemPickup`, `CraftingEffects.OnCraftItemGranted` (the glow, client-kept since 8d6b) and `HandleWeirdCrafts`
-//!    (projectile kills for two types). No CALL op for them is approved, so a native craft would skip them. [`HostEffects`].
+//! The declines (named for plan 70 8d6c):
+//! 1. (Former stop, now answered by decision 88: op 13 covers the achievements, the craft text and glow, and `HandleWeirdCrafts`.)
+//!    The host effects of `CraftItem_GrantItem` are no longer a decline.
 //! 2. The alchemy table saves ingredients with `Main.rand.Next(3)` per unit (`Recipe.GetIngredientCraftingDiscount`). The
 //!    native sim has no game RNG, so the craft declines. [`AlchemyRoll`].
 //! 3. `CreateResult` runs `Prefix(-1)` for a single item, which draws the RNG for a prefixable type, and `OnCreated`. [`PrefixRoll`].
@@ -26,12 +27,13 @@
 //! 16 `Player.Settings.CraftFromNearbyChests`, 17..25 `Main.stackDelay`, 25 `LocalPlayerHasPendingInventoryActions()`, 26
 //! `ItemSlot.ShiftInUse`; bits 27..31 reserved (must be 0; a negative word declines). No input bit, no snapshot field.
 //!
-//! Output: always [`PLAYER_ERR_DECLINED`] in this subset.
+//! Output: `DONE` with the new `Main.stackSplit` (`ints[0]`) for a native craft; [`PLAYER_ERR_DECLINED`] for every decline.
 
 use super::*;
 use crate::chest_store::{with_store, WORLD_CHESTS};
 use crate::item::prefix::can_have_prefixes;
-use crate::item::recipe::{RecipeBook, RecipeEntry};
+use crate::item::recipe::{Lookup, RecipeBook, RecipeEntry, FAKE_ITEM_ID_OFFSET};
+use crate::item::stacking::can_stack;
 use crate::item::recipe_avail::{collected_enough, owned_for_player, player_meets_environment, recipe_chests, Environment, RecipeChest};
 use crate::item::recipe_export;
 use crate::item::recipe_table::{RECIPE_ALCHEMY, RECIPE_GROUPS, RECIPE_NEED_GRAVEYARD_BIOME, RECIPE_NEED_SNOW_BIOME};
@@ -123,9 +125,21 @@ pub struct NearbyChest {
     pub locked_or_in_use: bool,
 }
 
+/// The carried item (`Main.mouseItem`, row 59) as the verdict reads it. `may_prefix` is `Item.CanHavePrefixes()` of the instance.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CarriedFact {
+    pub type_: i32,
+    pub stack: i32,
+    pub prefix: u8,
+    pub max_stack: i32,
+    pub may_prefix: bool,
+}
+
 /// What the verdict reads (all from the sim's own rows, the stations section and the chest store).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CraftFacts {
+    /// `Main.mouseItem` (row 59).
+    pub carried: CarriedFact,
     /// `ints[0]`: the recipe index (`Main.recipe` order).
     pub recipe: i32,
     /// `ints[1]`: 0 left, 1 right.
@@ -175,8 +189,51 @@ pub enum CraftVerdict {
     AlchemyRoll,
     /// `CreateResult` rolls a prefix (`Prefix(-1)`, a single prefixable item).
     PrefixRoll,
-    /// Every other check passed: the craft still needs the host effects (achievements, glow, weird crafts), so it declines.
-    HostEffects,
+    /// The carried item cannot take the result (`CraftItem_GrantItem`'s `CanStack` assert, or the stack would pass the max, or
+    /// the carried item may have a prefix): declined, the managed body decides.
+    CarriedFull,
+    /// Two ingredient keys share an item (a group and one of its members, or two groups): vanilla's owned-count subtraction
+    /// is per key and would differ from the rows, so the craft declines (`keys_overlap`).
+    SharedIngredients,
+    /// `Item.OnCreated` changes the created item (type 5437 becomes 5358): declined.
+    OnCreatedHook,
+    /// Every check passed: the craft runs natively (`craft_native`), the host part is CALL op 13.
+    Craftable,
+}
+
+/// `Item.OnCreated`'s one vanilla rule (type 5437 is replaced by `SetDefaults(5358)`).
+pub fn on_created_hook(item_type: i32) -> bool {
+    item_type == 5437
+}
+
+/// Whether two lookup keys can match the same item type (a type and a group that contains it, or two groups that share a
+/// member). Identical keys and disjoint keys do not overlap, and vanilla's per-key subtraction is then exact.
+pub fn keys_overlap(lookups: &[Lookup], groups: &[crate::item::recipe_table::RecipeGroupDef]) -> bool {
+    let members = |key: i32| -> Option<Vec<i32>> {
+        if key >= FAKE_ITEM_ID_OFFSET {
+            groups.get((key - FAKE_ITEM_ID_OFFSET) as usize).map(|g| g.items.to_vec())
+        } else {
+            None
+        }
+    };
+    for (i, a) in lookups.iter().enumerate() {
+        for b in &lookups[i + 1..] {
+            if a.key == b.key {
+                continue;
+            }
+            let (ma, mb) = (members(a.key), members(b.key));
+            let overlap = match (ma, mb) {
+                (None, None) => false,
+                (Some(m), None) => m.contains(&b.key),
+                (None, Some(m)) => m.contains(&a.key),
+                (Some(x), Some(y)) => x.iter().any(|t| y.contains(t)),
+            };
+            if overlap {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn rc(c: &NearbyChest) -> RecipeChest<'_> {
@@ -217,17 +274,30 @@ pub fn craft_verdict(f: &CraftFacts, book: &RecipeBook) -> CraftVerdict {
     let Ok(owned) = owned_for_player(&f.inventory, &list, RECIPE_GROUPS) else {
         return CraftVerdict::Malformed;
     };
-    if !collected_enough(&book.lookups[f.recipe as usize], &owned) {
+    let lookups = &book.lookups[f.recipe as usize];
+    if !collected_enough(lookups, &owned) {
         return CraftVerdict::NotAvailable;
+    }
+    if keys_overlap(lookups, RECIPE_GROUPS) {
+        return CraftVerdict::SharedIngredients;
+    }
+    let (result_type, result_stack) = entry.result;
+    if on_created_hook(result_type) {
+        return CraftVerdict::OnCreatedHook;
+    }
+    if f.carried.type_ != 0 {
+        let c = f.carried;
+        if c.may_prefix || !can_stack(c.type_, c.prefix, result_type, 0) || c.stack + result_stack > c.max_stack {
+            return CraftVerdict::CarriedFull;
+        }
     }
     if entry.has_flag(RECIPE_ALCHEMY) && f.alchemy_table {
         return CraftVerdict::AlchemyRoll;
     }
-    let (result_type, result_stack) = entry.result;
     if result_stack <= 1 && (can_have_prefixes(result_type, false, false) || can_have_prefixes(result_type, true, false)) {
         return CraftVerdict::PrefixRoll;
     }
-    CraftVerdict::HostEffects
+    CraftVerdict::Craftable
 }
 
 /// `Recipe.PlayerMeetsEnvironmentConditions`'s inputs from the stations section (the mirror of `trs_client::craft_inputs`).
@@ -246,7 +316,7 @@ pub fn craft_environment(st: &StationsSection, unlocked_biome_torches: bool) -> 
 }
 
 /// The open world chest as a [`NearbyChest`] (air where the managed item is null); `None` when the index has no chest.
-fn chest_snapshot(index: i32, locked_or_in_use: bool) -> Option<NearbyChest> {
+pub(super) fn chest_snapshot(index: i32, locked_or_in_use: bool) -> Option<NearbyChest> {
     with_store(|s| {
         let c = s.get(index).ok()?;
         Some(NearbyChest { id: index as u32, slots: chest_pairs(c), max_items: c.items.len(), locked_or_in_use })
@@ -262,7 +332,7 @@ fn chest_pairs(c: &crate::chest_store::ChestRec) -> Vec<(i32, i32)> {
 }
 
 /// The chests within range of `player_px`, in chest-index order (the caller applies the craft-from-nearby setting).
-fn nearby_chests(player_px: [f32; 2]) -> Vec<NearbyChest> {
+pub(super) fn nearby_chests(player_px: [f32; 2]) -> Vec<NearbyChest> {
     with_store(|s| {
         let mut out = Vec::new();
         for i in 0..WORLD_CHESTS as i32 {
@@ -284,18 +354,47 @@ pub fn start(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerComma
     let button = a.int()?;
     let word = CraftWord::decode(a.int()?).ok_or(PLAYER_ERR_DECLINED)?;
     let book = recipe_export::book().map_err(|_| PLAYER_ERR_TABLE)?;
+    let facts = facts_for(state, ctx, recipe, button, word)?;
+    match craft_verdict(&facts, book) {
+        CraftVerdict::Craftable => super::craft_native::begin(state, ctx, &facts),
+        _ => Err(PLAYER_ERR_DECLINED),
+    }
+}
+
+/// The chests a click may draw from, in `Recipe._recipeChests` order: the open chest, then the nearby chests when the setting is
+/// on (the same list the verdict counts; the void bag and the banks are not native).
+pub(super) fn chest_ids_of(f: &CraftFacts) -> Vec<u32> {
+    let mut ids: Vec<u32> = f.current.iter().map(|c| c.id).collect();
+    if f.word.craft_from_nearby {
+        ids.extend(f.nearby.iter().map(|c| c.id));
+    }
+    ids
+}
+
+/// The facts of one click: the inventory's 58 rows, the carried row, the open and nearby chests, the stations and the
+/// player's flags. Reads only; the verdict and the native craft both use it. A missing row declines.
+pub(super) fn facts_for(state: &PlayerState, ctx: &PlayerContext, recipe: i32, button: i32, word: CraftWord) -> Result<CraftFacts, i32> {
     let mut inventory = Vec::with_capacity(CRAFT_INV_SLOTS);
     for row in 0..CRAFT_INV_SLOTS as i32 {
         let rec = ctx.item_record(row).ok_or(PLAYER_ERR_DECLINED)?;
         inventory.push((rec.type_, rec.stack));
     }
+    let carried_rec = ctx.item_record(PLAYER_ITEM_ROW_LOOSE_0).ok_or(PLAYER_ERR_DECLINED)?;
+    let carried = CarriedFact {
+        type_: carried_rec.type_,
+        stack: carried_rec.stack,
+        prefix: carried_rec.prefix,
+        max_stack: carried_rec.max_stack,
+        may_prefix: can_have_prefixes(carried_rec.type_, carried_rec.accessory != 0, carried_rec.vanity != 0),
+    };
     let chest = state.record.chest;
-    let facts = CraftFacts {
+    Ok(CraftFacts {
         recipe,
         button,
         net_mode: state.input.net_mode,
         word,
         inventory,
+        carried,
         open_bank: chest < -1,
         current: if chest >= 0 { chest_snapshot(chest, false) } else { None },
         nearby: nearby_chests([state.record.position_x, state.record.position_y]),
@@ -303,10 +402,7 @@ pub fn start(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerComma
         stations: stations(),
         unlocked_biome_torches: state.record.unlocked_biome_torches != 0,
         alchemy_table: state.record.alchemy_table != 0,
-    };
-    // Every verdict declines here (the module comment names why); the verdict is what the next part acts on.
-    let _verdict = craft_verdict(&facts, book);
-    Err(PLAYER_ERR_DECLINED)
+    })
 }
 
 #[cfg(test)]
@@ -362,6 +458,7 @@ mod craft_tests {
             net_mode: 0,
             word: CraftWord::default(),
             inventory: inventory_for(e),
+            carried: CarriedFact::default(),
             open_bank: false,
             current: None,
             nearby: Vec::new(),
@@ -440,7 +537,7 @@ mod craft_tests {
         f.word.craft_from_nearby = false;
         assert_eq!(craft_verdict(&f, book()), CraftVerdict::NotAvailable, "the setting is off: the chest is not a source");
         f.word.craft_from_nearby = true;
-        assert_eq!(craft_verdict(&f, book()), CraftVerdict::HostEffects, "the chest counts, and the craft needs the host effects");
+        assert_eq!(craft_verdict(&f, book()), CraftVerdict::Craftable, "the chest counts, and the craft needs the host effects");
         let mut locked = chest;
         locked.locked_or_in_use = true;
         f.nearby = vec![locked];
@@ -465,7 +562,7 @@ mod craft_tests {
         f.stations = StationsSection { owner: 0, flags: 0, tiles: 0 };
         assert_eq!(craft_verdict(&f, book()), CraftVerdict::NoStation, "the owner is right but the station is not next to the player");
         f.stations = stations_for(e);
-        assert_eq!(craft_verdict(&f, book()), CraftVerdict::HostEffects);
+        assert_eq!(craft_verdict(&f, book()), CraftVerdict::Craftable);
     }
 
     #[test]
@@ -498,7 +595,7 @@ mod craft_tests {
         let e = &book().entries[r];
         let mut f = facts(r, e);
         f.alchemy_table = false;
-        assert_eq!(craft_verdict(&f, book()), CraftVerdict::HostEffects);
+        assert_eq!(craft_verdict(&f, book()), CraftVerdict::Craftable);
         f.alchemy_table = true;
         assert_eq!(craft_verdict(&f, book()), CraftVerdict::AlchemyRoll);
     }
@@ -509,6 +606,27 @@ mod craft_tests {
         let e = &book().entries[r];
         let f = facts(r, e);
         assert_eq!(craft_verdict(&f, book()), CraftVerdict::PrefixRoll);
+    }
+
+    #[test]
+    fn a_carried_item_that_cannot_take_the_result_declines() {
+        let r = find(|e| plain(e) && e.station < 0 && !can_have_prefixes(e.result.0, false, false));
+        let e = &book().entries[r];
+        let mut f = facts(r, e);
+        assert_eq!(craft_verdict(&f, book()), CraftVerdict::Craftable, "air takes the result");
+        f.carried = CarriedFact { type_: 9, stack: 1, prefix: 0, max_stack: 99, may_prefix: false };
+        assert_eq!(craft_verdict(&f, book()), CraftVerdict::CarriedFull, "another type does not stack");
+        let (rt, rs) = e.result;
+        f.carried = CarriedFact { type_: rt, stack: 99 - rs + 1, prefix: 0, max_stack: 99, may_prefix: false };
+        assert_eq!(craft_verdict(&f, book()), CraftVerdict::CarriedFull, "the stack would pass the max");
+        f.carried = CarriedFact { type_: rt, stack: 1, prefix: 0, max_stack: 99, may_prefix: true };
+        assert_eq!(craft_verdict(&f, book()), CraftVerdict::CarriedFull, "a carried item that may have a prefix declines");
+    }
+
+    #[test]
+    fn the_on_created_hook_is_the_one_vanilla_rule() {
+        assert!(on_created_hook(5437));
+        assert!(!on_created_hook(5358));
     }
 
     #[test]

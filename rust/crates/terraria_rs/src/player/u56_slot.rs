@@ -150,6 +150,7 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
     if state.args.kind as i32 == PLAYER_ENTRY_CRAFT {
         return match (state.phase, host) {
             (0, None) => super::craft_cmd::start(state, ctx),
+            (p, _) if p == super::craft_native::P_CRAFT_AFTER => super::craft_native::drive(state, ctx),
             _ => Err(PLAYER_ERR_BAD_STATE),
         };
     }

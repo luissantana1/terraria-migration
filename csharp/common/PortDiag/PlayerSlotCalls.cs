@@ -43,6 +43,10 @@ internal static class SlotCall
 	// 2 buy-once stock (`stack = i5`, `SetDefaults(0)` at 0), 4 `newAndShiny = false`. Number 12; 8 stays reserved.
 	internal const int ShopBuyState = 12;
 	internal const int ShopSellback = 1, ShopBuyOnce = 2, ShopClearNew = 4;
+	// kind 11 (entry 905, plan 70 8d6c2, decision 88): the host part of one native craft (`SLOT_FX_CRAFT_GRANTED`, player.rs). i2 the
+	// recipe index, i3 the created type, i4 the granted stack, i5 the prefix, i6 the flags (1 glow). Number 13; 8 stays reserved.
+	internal const int CraftGranted = 13;
+	internal const int CraftGlow = 1;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -156,6 +160,26 @@ internal static unsafe partial class PlayerBridge
 					}
 					return true;
 				}
+			case SlotCall.CraftGranted:
+				// kind 11 (plan 70 8d6c2): CraftItem_GrantItem's host part for one native craft, in vanilla's order: OnCraftItemGranted
+				// (the craft text), HandleWeirdCrafts, AchievementsHelper.NotifyItemCraft and NotifyItemPickup; then, for the glow flag,
+				// OnCraft's glow (`_mouseItemGlow = 1`, `_justCraftedItemType`). The rows are the sim's and are not touched here.
+				{
+					int recipeIndex = c.Ints[2], createdType = c.Ints[3], granted = c.Ints[4], prefix = c.Ints[5], flags = c.Ints[6];
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || recipeIndex < 0 || recipeIndex >= Main.recipe.Length) return false;
+					Recipe recipe = Main.recipe[recipeIndex];
+					if (recipe == null || recipe.createItem.type != createdType) return false;
+					Item craftResult = new Item();
+					craftResult.type = createdType;
+					craftResult.stack = granted;
+					craftResult.prefix = (byte)prefix;
+					PopupText.NewText(PopupTextContext.ItemCraft, craftResult, p.Center, recipe.createItem.stack);
+					HandleWeirdCrafts(recipe);
+					AchievementsHelper.NotifyItemCraft(recipe);
+					AchievementsHelper.NotifyItemPickup(p, recipe.createItem);
+					if ((flags & SlotCall.CraftGlow) != 0) SetCraftGlow(recipe.createItem.type);
+					return true;
+				}
 			case SlotCall.TurnToAir:
 				// ItemSlot.OverrideLeftClick's `item.TurnToAir()` on the inventory object (the managed call, so SetDefaults(0) keeps its fields).
 				if (c.Ints[2] < 0 || c.Ints[2] >= p.inventory.Length) return false;
@@ -166,6 +190,33 @@ internal static unsafe partial class PlayerBridge
 	}
 
 	private static System.Reflection.MethodInfo _tryItemSwap;
+	private static System.Reflection.FieldInfo _craftGlowField, _craftTypeField;
+
+	// kind 11 (plan 70 8d6c2): `Main.projectile` kills of `HandleWeirdCrafts` (the managed body of Main.cs 43532, private).
+	private static void HandleWeirdCrafts(Recipe recipe)
+	{
+		if (recipe.createItem.type == 6148) KillProjectilesOfTypeForLocalPlayer(1093);
+		if (recipe.createItem.type == 6149) KillProjectilesOfTypeForLocalPlayer(1094);
+	}
+
+	private static void KillProjectilesOfTypeForLocalPlayer(short projIdTokill)
+	{
+		for (int i = 0; i < 1000; i++)
+		{
+			Projectile projectile = Main.projectile[i];
+			if (projectile.active && projectile.owner == Main.myPlayer && projectile.type == projIdTokill) projectile.Kill();
+		}
+	}
+
+	// kind 11 (plan 70 8d6c2): `CraftingEffects.OnCraft`'s glow, the private statics `_mouseItemGlow = 1f` and `_justCraftedItemType`.
+	private static void SetCraftGlow(int type)
+	{
+		Type t = typeof(Terraria.GameContent.CraftingEffects);
+		_craftGlowField ??= t.GetField("_mouseItemGlow", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+		_craftTypeField ??= t.GetField("_justCraftedItemType", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+		_craftGlowField.SetValue(null, 1f);
+		_craftTypeField.SetValue(null, type);
+	}
 	private static bool[] _canItemSwapAt;
 	private static bool CanItemSwapAt(int context)
 	{
