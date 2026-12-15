@@ -171,8 +171,7 @@ fn check_state(fixture_text: &str, canon: &str, assets_text: &str, state: &str) 
             light: [255, 255, 255, light_alpha as u8],
             scale,
             count,
-            animated,
-        };
+            animated, pulse: 0 };
         draw_hotbar_slot(&mut batch, &assets, &fonts, &frame, &draw, &TextInput::default())
             .unwrap_or_else(|e| panic!("{state} call {k}: {e:?}"));
     }

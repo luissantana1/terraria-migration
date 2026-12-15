@@ -419,7 +419,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 49;
+	internal const uint SnapVersion = 50;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -434,6 +434,10 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_read_container(NativeItemRow* rows, int capacity, out int count, out byte owner, NativeContainerScalars* scalars, out byte hasScalars);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_container_layout(out int row, out int scalars, out int rows);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_item_layout(out int row, out int tableRows);
+	// Version 50 (plan 70 8d2f, decision 52): the blocked-slot pulse section (80 pulse bytes after a flag, after the container).
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_pulse(byte* times, int ntimes);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_read_pulse(byte* times, out byte present);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_pulse_layout(out int slots, out int header);
 
 	// Step 1d part 8: true when the pumps and the host queue presentation as effects (SIM_EFFECTS=1, set in On).
 	internal static bool EffectsDeferred;
@@ -491,7 +495,10 @@ internal static unsafe class SimHost
 		ok &= trs_sim_item_layout(out itemRow, out itemRows) == 0 && itemRow == sizeof(NativeItemRow) && itemRows == ItemTableRows;
 		int contRow, contScalars, contRows;
 		ok &= trs_sim_container_layout(out contRow, out contScalars, out contRows) == 0 && contRow == sizeof(NativeItemRow) && contScalars == sizeof(NativeContainerScalars) && contRows == ContainerRows;
-		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " containers=" + contRows + "/" + ContainerRows + " containerRow=" + contRow + "/" + sizeof(NativeItemRow) + " scalars=" + contScalars + "/" + sizeof(NativeContainerScalars) + " version=" + snapVersion);
+		// Version 50 (decision 52): the pulse section's slot count and its header (one flag byte).
+		int pulseSlots, pulseHeader;
+		ok &= trs_sim_pulse_layout(out pulseSlots, out pulseHeader) == 0 && pulseSlots == PulseSlots && pulseHeader == 1;
+		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " containers=" + contRows + "/" + ContainerRows + " containerRow=" + contRow + "/" + sizeof(NativeItemRow) + " scalars=" + contScalars + "/" + sizeof(NativeContainerScalars) + " pulse=" + pulseSlots + "/" + PulseSlots + " pulseHeader=" + pulseHeader + "/1" + " version=" + snapVersion);
 		return ok;
 	}
 
@@ -542,6 +549,8 @@ internal static unsafe class SimHost
 		// checks it. Before the sim guard: Main calls EndTick in every run, so the census does not need the sim on.
 		// Version 49 (plan 70 8d2e part C): the open-container fixture (SNAP_CHEST_FIXTURE=1, off by default) before the flush.
 		SnapChestFixture.Run();
+		// Version 50 (plan 70 8d2f): the blocked-slot pulse fixture (SNAP_PULSE_FIXTURE=1, off by default) before the flush.
+		SnapPulseFixture.Run();
 		ChestBridge.EndTick();
 		ChestCensus.EndTick((long)Main.GameUpdateCount);
 		ChestSaveDump.EndTick((long)Main.GameUpdateCount);
@@ -629,6 +638,8 @@ internal static unsafe class SimHost
 		fixed (NativeItemRow* pi = _itemRows) trs_sim_snapshot_push_items(pi, ItemTableRows, _itemOwner);
 		// Version 49 (decision 40): the item owner's open container, after the item table.
 		PushContainer();
+		// Version 50 (decision 52): the blocked-slot pulse, after the container.
+		PushPulse();
 		trs_sim_snapshot_publish();
 		Entities += n;
 		if (!string.IsNullOrEmpty(DumpPath)) WriteDump(world, n, nt, np, npl);
@@ -779,6 +790,63 @@ internal static unsafe class SimHost
 		fixed (NativeItemRow* pr = rows)
 			status = trs_sim_snapshot_read_container(pr, rows.Length, out n, out o, &local, out h);
 		count = n; owner = o; hasScalars = h; sc = local;
+		return status;
+	}
+
+	// Version 50 (plan 70 8d2f, decision 52): the blocked-slot pulse. The managed table is vanilla's ItemSlot.playerSlotPulseEffects
+	// (ItemSlot.cs 225-240, 505-525, 532-538), read by reflection because the field is private. Byte k of the PulseSlots bytes is 0 for
+	// no pulse, else the entry's time + 1: bytes 0-39 are the owner's inventory slots Inventory0 + 10 .. + 49 (quick stack's refusable
+	// range), bytes 40-79 the void bag's Bank4_0 + 0 .. + 39. The managed state is the truth; the snapshot only carries it.
+	// SNAP_PULSE_NEG=1 pushes no pulse (the sweep's negative: every active tick must then mismatch).
+	internal const int PulseSlots = 80;
+	internal const int PulseInvSlots = 40;
+	private const int PulseFirstInvSlot = 10;
+	internal static readonly bool PulseSkip = PortDiagEnv.Get("SNAP_PULSE_NEG") == "1";
+	private static readonly byte[] _pulseTimes = new byte[PulseSlots];
+	private static FieldInfo _pulseTable, _pulseTime;
+	private static PropertyInfo _pulseActive;
+
+	// The managed pulse of the refusable slots into dst (PulseSlots bytes, zeroed first). Returns the number of active bytes (0: none).
+	// Not affected by the negative switch: the sweep compares against this.
+	internal static int PackPulseManaged(byte[] dst)
+	{
+		Array.Clear(dst, 0, dst.Length);
+		if (_pulseTable == null)
+		{
+			_pulseTable = typeof(Terraria.UI.ItemSlot).GetField("playerSlotPulseEffects", BindingFlags.NonPublic | BindingFlags.Static);
+			Type pe = typeof(Terraria.UI.ItemSlot).GetNestedType("PulseEffect", BindingFlags.Public | BindingFlags.NonPublic);
+			_pulseTime = pe.GetField("time", BindingFlags.Public | BindingFlags.Instance);
+			_pulseActive = pe.GetProperty("IsActive", BindingFlags.Public | BindingFlags.Instance);
+		}
+		Array table = (Array)_pulseTable.GetValue(null);
+		if (table == null) return 0;
+		int n = 0;
+		for (int k = 0; k < PulseSlots; k++)
+		{
+			int slot = k < PulseInvSlots ? Terraria.ID.PlayerItemSlotID.Inventory0 + PulseFirstInvSlot + k : Terraria.ID.PlayerItemSlotID.Bank4_0 + (k - PulseInvSlots);
+			object e = table.GetValue(slot);
+			if (!(bool)_pulseActive.GetValue(e)) continue;
+			dst[k] = (byte)Math.Min((int)_pulseTime.GetValue(e) + 1, 255);
+			n++;
+		}
+		return n;
+	}
+
+	// Pushes this tick's pulse section (after the container). No active pulse pushes 0 bytes (the flag 0 alone on the wire).
+	private static unsafe void PushPulse()
+	{
+		int n = PackPulseManaged(_pulseTimes);
+		if (PulseSkip) n = 0;
+		fixed (byte* pt = _pulseTimes) trs_sim_snapshot_push_pulse(pt, n > 0 ? PulseSlots : 0);
+	}
+
+	// Reads the published pulse back (version 50): the PulseSlots bytes (zeros when closed) and whether a pulse is active.
+	internal static unsafe int ReadPulse(byte[] dst, out byte present)
+	{
+		byte pr = 0;
+		int status;
+		fixed (byte* pt = dst) status = trs_sim_snapshot_read_pulse(pt, out pr);
+		present = pr;
 		return status;
 	}
 
@@ -1188,7 +1256,11 @@ internal static unsafe class SimHost
 		ReadContainer(_containerDump, out int nc, out byte co, out NativeContainerScalars csc, out byte chas);
 		int cs = sizeof(NativeContainerScalars);
 		int containerBytes = 5 + nc * irs + (nc > 0 ? cs : 0);
-		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls + 5 + ItemTableRows * irs + containerBytes];
+		// Version 50 (decision 52): the pulse section as the published snapshot holds it (read back): a flag, and the pulse bytes when active.
+		byte[] pulseDump = new byte[PulseSlots];
+		ReadPulse(pulseDump, out byte pulseOn);
+		int pulseBytes = 1 + (pulseOn != 0 ? PulseSlots : 0);
+		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls + 5 + ItemTableRows * irs + containerBytes + pulseBytes];
 		byte[] magic = { (byte)'T', (byte)'R', (byte)'S', (byte)'S', (byte)'N', (byte)'A', (byte)'P', (byte)'1' };
 		for (int i = 0; i < 8; i++) bytes[i] = magic[i];
 		WriteU32(bytes, 8, SnapVersion);
@@ -1267,6 +1339,13 @@ internal static unsafe class SimHost
 			byte* pk = (byte*)&csc;
 			for (int i = 0; i < cs; i++) bytes[tat + i] = pk[i];
 			tat += cs;
+		}
+		bytes[tat] = pulseOn;
+		tat += 1;
+		if (pulseOn != 0)
+		{
+			for (int i = 0; i < PulseSlots; i++) bytes[tat + i] = pulseDump[i];
+			tat += PulseSlots;
 		}
 		System.IO.File.WriteAllBytes(DumpPath, bytes);
 	}

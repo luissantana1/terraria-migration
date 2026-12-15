@@ -502,6 +502,61 @@ pub extern "C" fn trs_sim_snapshot_read_container(
     })
 }
 
+/// Set the blocked-slot pulse section of the snapshot being built (version 50, plan 70 8d2f, decision 52): `times` holds the
+/// [`snapshot::PULSE_SLOTS`] pulse bytes (`ntimes` of them; 0 bytes, or any count below that, is no pulse). Replaces the section
+/// every tick.
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_push_pulse(times: *const u8, ntimes: i32) -> i32 {
+    if ntimes < 0 || (ntimes > 0 && times.is_null()) {
+        return SIM_BAD_ARGUMENT;
+    }
+    guard(|| {
+        let bytes: &[u8] = if ntimes > 0 { unsafe { crate::ffi_slice::slice(times, ntimes as usize) } } else { &[] };
+        let section = snapshot::pack_pulse(bytes);
+        with_sim(|s| s.snapshots.back_mut().pulse = section);
+        SIM_OK
+    })
+}
+
+/// Read the blocked-slot pulse of the latest published snapshot (version 50): `out_times` receives the pulse bytes (zeros when
+/// no pulse is active) and `out_present` is 1 while a pulse is active, else 0.
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_read_pulse(out_times: *mut u8, out_present: *mut u8) -> i32 {
+    if out_times.is_null() || out_present.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    guard(|| {
+        with_sim(|s| {
+            let snap = s.snapshots.read();
+            let out = unsafe { crate::ffi_slice::slice_mut(out_times, snapshot::PULSE_SLOTS) };
+            match snap.pulse.times {
+                Some(t) => {
+                    out.copy_from_slice(&t);
+                    unsafe { *out_present = 1 };
+                }
+                None => {
+                    out.fill(0);
+                    unsafe { *out_present = 0 };
+                }
+            }
+            SIM_OK
+        })
+    })
+}
+
+/// The sizes of the pulse section (version 50): the pulse slots and the header's byte count.
+#[no_mangle]
+pub extern "C" fn trs_sim_pulse_layout(slots: *mut i32, header: *mut i32) -> i32 {
+    if slots.is_null() || header.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    unsafe {
+        *slots = snapshot::PULSE_SLOTS as i32;
+        *header = snapshot::PULSE_HEADER_SIZE as i32;
+    }
+    SIM_OK
+}
+
 /// The sizes of the container section (version 49): [`snapshot::ItemRow`], [`snapshot::ContainerScalars`] and the row capacity.
 #[no_mangle]
 pub extern "C" fn trs_sim_container_layout(row: *mut i32, scalars: *mut i32, rows: *mut i32) -> i32 {

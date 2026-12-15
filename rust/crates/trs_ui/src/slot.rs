@@ -96,6 +96,9 @@ pub struct SlotDraw {
     pub count: i32,
     /// `Main.itemAnimations[type] != null` (a hook; false for the non-animated items).
     pub animated: bool,
+    /// The blocked-slot pulse of this slot (version 50, plan 70 8d2f, decision 52): 0 for no pulse, else the vanilla entry's
+    /// `time + 1` (`playerSlotPulseEffects[slot]`, read from the snapshot). Drawn in contexts 0 and 2 (ItemSlot.cs 2340-2349).
+    pub pulse: u8,
 }
 
 /// Why a slot is not drawn: a named hook (nothing was drawn) or a text or UI error from the batch.
@@ -143,6 +146,17 @@ fn remap(value: f32, from_min: f32, from_max: f32, to_min: f32, to_max: f32) -> 
 /// `Color * float` (the XNA multiply, as the batch's colours: `color_mul`).
 fn mul(c: [u8; 4], f: f32) -> [u8; 4] {
     color_mul(c, f)
+}
+
+/// The colour of the blocked-slot pulse for a `SlotDraw::pulse` byte `pulse` (1 to 40, that is `time + 1`): vanilla's
+/// `ItemSlot.Draw` (ItemSlot.cs 2343-2350) with `PulseEffect` (225-240: `EffectDuration` 40, `NumPulses` 2, colour (250, 40, 40, 255)).
+/// `t = time / 40`; the colour is `color * (0.5 + 0.2 * (0 - cos(t * pi * 2 * 0.5 + pi)))`, then `* (1 - t^4)`, both as `Color * float`.
+pub fn pulse_color(pulse: u8) -> [u8; 4] {
+    let time = pulse.max(1) as i32 - 1;
+    let t = time as f32 / 40.0;
+    let factor = 0.5 + 0.2 * (0.0 - (t as f64 * std::f64::consts::PI * 2.0 * 0.5 + std::f64::consts::PI).cos());
+    let c = color_mul([250, 40, 40, 255], factor as f32);
+    color_mul(c, 1.0 - t * t * t * t)
 }
 
 /// `Item.IsACoin`: `type` in 71-74 (Item.cs 373-382).
@@ -332,8 +346,8 @@ pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
 /// Named gaps (each a named hook or input; the probe fixtures are checked for them, see `tests/inventory_layer.rs`):
 /// - `Main.inventoryGlowTime` / `inventoryGlowHue` (contexts 0 and 2, 2287-2296: the pickup glow, a client animation with `Main.invAlpha`):
 ///   not in the frame; the draw takes them as zero (the fixture prints `glowTimeSet=0`).
-/// - `playerSlotPulseEffects[slot]` (contexts 0 and 2, 2340-2352: `IndicateBlockedSlot`, decision J, 8d2): not in the frame; taken as
-///   inactive (the fixture prints `pulseActive=0`).
+/// - `playerSlotPulseEffects[slot]` (contexts 0 and 2, 2340-2352: `IndicateBlockedSlot`, decision 52): the `SlotDraw::pulse` input
+///   (from the snapshot's pulse section, `item_inputs::inventory_pulse`); a draw with no pulse passes 0 (`pulseActive=0`).
 /// - `Options.HighlightNewItems` (context 0 reads it, 2138): a new-and-shiny item outside the override is `SlotDrawError::NewAndShiny`.
 /// - the carried item `Main.mouseItem` (`ShouldHighlightSlotForMouseItem` 2360, `GetDimSlotForMouseItem` 2335, decision F, 8d1c): taken
 ///   as air (the fixture prints `mouseItemAir=1`), so no highlight and no fade.
@@ -349,6 +363,11 @@ pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFon
     let value = assets.get(value_name);
     let s = d.scale;
     batch.draw(value.id, value.size, None, Dst::Pos(d.position), mul(color2, 1.0), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+    // 2343-2350: the blocked-slot pulse, drawn over the background for contexts 0 and 2 (`IndicateBlockedSlot`, decision 52).
+    if d.pulse > 0 && (d.context == 0 || d.context == 2) {
+        let pulse = assets.get("Images/Inventory_Back21");
+        batch.draw(pulse.id, pulse.size, None, Dst::Pos(d.position), pulse_color(d.pulse), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+    }
 
     let vector = [value.size[0] as f32 * s, value.size[1] as f32 * s];
     if !air {
@@ -437,7 +456,7 @@ pub fn draw_carried_item(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts
     if it.type_ <= 0 || it.stack <= 0 {
         return Ok(false);
     }
-    let d = SlotDraw { item: *it, color: item.color, context: 21, slot: 0, position: cursor, light: [0, 0, 0, 0], scale: cursor_scale, count: -1, animated: item.animated };
+    let d = SlotDraw { item: *it, color: item.color, context: 21, slot: 0, position: cursor, light: [0, 0, 0, 0], scale: cursor_scale, count: -1, animated: item.animated, pulse: 0, };
     // The layer sets DoGlowingMouseItemDraw itself; its glow is the separate check below, so the frame's flag is off here.
     let mut f2 = *f;
     f2.do_glowing_mouse_item_draw = false;

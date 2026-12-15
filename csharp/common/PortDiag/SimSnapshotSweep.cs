@@ -94,6 +94,28 @@ internal static unsafe class SimSnapshotSweep
 		CheckLights();
 		CheckItems();
 		CheckContainer();
+		CheckPulse();
+	}
+
+	// Version 50 (plan 70 8d2f, decision 52): the blocked-slot pulse, read back and compared with the managed table after this tick: the
+	// flag, and the PulseSlots bytes while a pulse is active. The managed bytes are packed without the SNAP_PULSE_NEG switch.
+	private static readonly byte[] _pulseWant = new byte[SimHost.PulseSlots];
+	private static readonly byte[] _pulseGot = new byte[SimHost.PulseSlots];
+	private static long _pulseTicks, _pulseSlotsActive, _pulseBytesCompared;
+
+	private static void CheckPulse()
+	{
+		int want = SimHost.PackPulseManaged(_pulseWant);
+		int status = SimHost.ReadPulse(_pulseGot, out byte present);
+		if (status != 0) { Miss("pulse read status " + status + " at tick " + SimHost.Tick); return; }
+		if (want > 0) { _pulseTicks++; _pulseSlotsActive += want; }
+		if ((present != 0) != (want > 0)) { Miss("pulse flag " + present + " expected " + (want > 0 ? 1 : 0) + " (active bytes " + want + ") at tick " + SimHost.Tick); return; }
+		if (want == 0) return;
+		for (int k = 0; k < SimHost.PulseSlots; k++)
+		{
+			_pulseBytesCompared++;
+			if (_pulseGot[k] != _pulseWant[k]) Miss("pulse byte " + k + " got " + _pulseGot[k] + " want " + _pulseWant[k] + " at tick " + SimHost.Tick);
+		}
 	}
 
 	// Version 49 (plan 70 8d2e part C, decision 40): the open container of the item owner, read back and compared with the managed
@@ -406,7 +428,7 @@ internal static unsafe class SimSnapshotSweep
 	{
 		if (!On) return;
 		SmartCursorOracle.Report();
-		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + "), container scalars " + _contScalarsChecked + ", mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
+		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + "), container scalars " + _contScalarsChecked + ", pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }
 
@@ -462,5 +484,43 @@ internal static class SnapChestFixture
 			it.stack = k + 1;
 			it.color = new Microsoft.Xna.Framework.Color(10 * k + 1, 20, 30, 255);
 		}
+	}
+}
+
+// Version 50 (plan 70 8d2f, decision 52): SNAP_PULSE_FIXTURE=1 (off by default, oracle copies only) makes the blocked-slot pulse
+// non-vacuous. Every 80 ticks vanilla's own ItemSlot.IndicateBlockedSlot refuses up to three of the owner's non-air slots (inventory
+// 10-49 and the void bag 0-39), re-refuses the first one at +5 ticks (the clock restarts at 0), refuses the second at +20, and lets
+// the pulses run out (40 ticks). A refusal of an air slot does nothing, as in vanilla, so the fixture picks only non-air slots.
+internal static class SnapPulseFixture
+{
+	internal static readonly bool On = PortDiagEnv.Get("SNAP_PULSE_FIXTURE") == "1";
+	private static long _ticks;
+	private static readonly System.Collections.Generic.List<int> _picked = new System.Collections.Generic.List<int>();
+
+	internal static void Run()
+	{
+		if (!On) return;
+		long phase = _ticks++ % 80;
+		Terraria.Player p = Terraria.Main.player[Terraria.Main.myPlayer];
+		if (p == null || !p.active) return;
+		if (phase == 0)
+		{
+			_picked.Clear();
+			for (int k = 10; k < 50 && _picked.Count < 2; k++) Pick(p, Terraria.ID.PlayerItemSlotID.Inventory0 + k);
+			for (int k = 0; k < 40 && _picked.Count < 3; k++) Pick(p, Terraria.ID.PlayerItemSlotID.Bank4_0 + k);
+			foreach (int id in _picked) Refuse(p, id);
+		}
+		else if (phase == 5 && _picked.Count > 0) Refuse(p, _picked[0]);
+		else if (phase == 20 && _picked.Count > 1) Refuse(p, _picked[1]);
+	}
+
+	private static void Pick(Terraria.Player p, int id)
+	{
+		if (!new Terraria.ID.PlayerItemSlotID.SlotReference(p, id).Item.IsAir) _picked.Add(id);
+	}
+
+	private static void Refuse(Terraria.Player p, int id)
+	{
+		Terraria.UI.ItemSlot.IndicateBlockedSlot(new Terraria.ID.PlayerItemSlotID.SlotReference(p, id));
 	}
 }

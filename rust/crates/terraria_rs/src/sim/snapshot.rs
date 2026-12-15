@@ -740,6 +740,36 @@ pub fn pack_container(
     section
 }
 
+/// Version 50 (plan 70 8d2f, decision 52): the refusable slots that can carry a blocked-slot pulse: the owner's inventory slots
+/// `Inventory0 + 10 ..= + 49` (bytes 0-39, quick stack's refusable range), then the void-bag slots `Bank4_0 + 0 ..= + 39`
+/// (bytes 40-79).
+pub const PULSE_SLOTS: usize = 80;
+
+/// Version 50: how many of the [`PULSE_SLOTS`] are the owner's inventory slots (the first ones).
+pub const PULSE_INV_SLOTS: usize = 40;
+
+/// Version 50: the pulse section's header, a u8 flag (1 byte).
+pub const PULSE_HEADER_SIZE: usize = 1;
+
+/// Version 50 (plan 70 8d2f, decision 52): the blocked-slot pulse of the refusable slots. `times[k]` is 0 for no pulse, else the
+/// vanilla entry's `time + 1` (`ItemSlot.PulseEffect.time`, 0 to 39, as `playerSlotPulseEffects` holds it). `None` while no pulse
+/// is active: the flag is 0 and nothing follows it on the wire.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PulseSection {
+    pub times: Option<[u8; PULSE_SLOTS]>,
+}
+
+/// Version 50: packs the pulse section from the [`PULSE_SLOTS`] bytes the host read. Fewer bytes than that, or all zero, is no
+/// pulse (the closed state; the host passes 0 bytes to skip the pulse, as the negative switch does).
+pub fn pack_pulse(times: &[u8]) -> PulseSection {
+    if times.len() < PULSE_SLOTS || times[..PULSE_SLOTS].iter().all(|&t| t == 0) {
+        return PulseSection::default();
+    }
+    let mut out = [0u8; PULSE_SLOTS];
+    out.copy_from_slice(&times[..PULSE_SLOTS]);
+    PulseSection { times: Some(out) }
+}
+
 /// [`PlayerSnap::held_bits`] (version 26): `JustDroppedAnItem || !IsAllowedToHoldItems`.
 pub const PLAYER_SNAP_HELD_BLOCKED: u32 = 1 << 0;
 /// `CanVisuallyHoldItem(heldItem)`.
@@ -811,9 +841,9 @@ pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2; 36: the light list [`LightRow`] after the player table, one row per `Lighting.AddLight` call of the tick, plan 69 7g6 s3, approved by the user 2026-12-11; 37: `held_item_scale` in [`PlayerSnap`], plan 69 L2 item 4, approved by the user 2026-12-11; 38: `dont_take_damage_from_hostiles` in [`EntitySnap`] (NPC rows) and the four pillar shield strengths in [`WorldSnap`], plan 69 L4 parts 2 and 4, approved by the user 2026-12-11; 39: `minion_attack_target_npc` in [`PlayerSnap`] and the smart cursor outputs in [`WorldSnap`] (`smart_cursor_*`, `locked_direction_*`), plan 70 8c1 part 3, approved by the user 2026-12-11; 40: the NPC health bar and name fields of [`EntitySnap`] (`show_life`, `name_over`, `net_offset`, `real_life`, `shimmer_transparency`, `homeless`, `show_indicator`, `given_name_len`, `given_name`) and the player `team`, `name_len` and `name` of [`PlayerSnap`], plan 70 8c1 part 4, approved by the user 2026-12-11; 41: the resource bar inputs of [`PlayerSnap`] (`stat_life_max`, `ghost`, `buff_type` and `buff_time` for the 44 slots, `breath`, `breath_max`, `lava_time`, `lava_max`, `lava_wet`, `honey_wet`, `mount_buff`) and [`WorldSnap::vampire_seed`], plan 70 8c2a, approved by the user 2026-12-12; 42: the hotbar, info and builder accessory inputs of [`PlayerSnap`] (`selected_item`, `hb_locked`, `hide_info`, `builder_acc_status`, the `acc_*` flags, `spectating`, `can_death_spectate`, `sign`, `chest`) and [`WorldSnap::world_surface`] and `rock_layer`, plan 70 8c2b part 2, approved by the user 2026-12-12); 43: the weather and cloud values, the lastCreatureHit kill count, the fishing conditions, the ore finder, the wire and builder toggles, extraAccessory and the NPC rarity, damage and flags of [`EntitySnap`], the master-mode event bit [`SNAP_EVENT_MASTER_MODE`], plan 70 8c2c, decision 26, approved by the user 2026-12-12; 44: the item table [`ItemRow`] after the light table (the owner's [`ITEM_TABLE_ROWS`] rows), the hotbar, potion, loadout and hide scalars and the 1098 and 1123 owned counts of [`PlayerSnap`], plan 70 8d1 part 0, decision 27, approved by the user 2026-12-12; 45: `channel` at the end of [`PlayerSnap`] (plan 70 8d1a3, decision 29, approved by the user 2026-12-12); 46: `hide_misc` at the end of [`PlayerSnap`] (plan 70 8d1b2, decision 31, approved by the user 2026-12-13); 47: `super_cart` at the end of [`PlayerSnap`] (plan 70 8d1c, decision 32, approved by the user 2026-12-13); 48: the carried item row (`Main.mouseItem`, list [`ITEM_LIST_CARRIED`], slot 0) last in the item table, plan 70 8d2a, decision 33, approved by the user 2026-12-13; 49: the open container section after the item table (a u32 row count and the u8 owner, 5 bytes at rest; while a container is open its [`CONTAINER_ROWS`] rows of [`ItemRow`] (list [`ITEM_LIST_CHEST`]) and the 62-byte [`ContainerScalars`]), plan 70 8d2e part C, decision 40, approved by the user 2026-12-14. The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2; 36: the light list [`LightRow`] after the player table, one row per `Lighting.AddLight` call of the tick, plan 69 7g6 s3, approved by the user 2026-12-11; 37: `held_item_scale` in [`PlayerSnap`], plan 69 L2 item 4, approved by the user 2026-12-11; 38: `dont_take_damage_from_hostiles` in [`EntitySnap`] (NPC rows) and the four pillar shield strengths in [`WorldSnap`], plan 69 L4 parts 2 and 4, approved by the user 2026-12-11; 39: `minion_attack_target_npc` in [`PlayerSnap`] and the smart cursor outputs in [`WorldSnap`] (`smart_cursor_*`, `locked_direction_*`), plan 70 8c1 part 3, approved by the user 2026-12-11; 40: the NPC health bar and name fields of [`EntitySnap`] (`show_life`, `name_over`, `net_offset`, `real_life`, `shimmer_transparency`, `homeless`, `show_indicator`, `given_name_len`, `given_name`) and the player `team`, `name_len` and `name` of [`PlayerSnap`], plan 70 8c1 part 4, approved by the user 2026-12-11; 41: the resource bar inputs of [`PlayerSnap`] (`stat_life_max`, `ghost`, `buff_type` and `buff_time` for the 44 slots, `breath`, `breath_max`, `lava_time`, `lava_max`, `lava_wet`, `honey_wet`, `mount_buff`) and [`WorldSnap::vampire_seed`], plan 70 8c2a, approved by the user 2026-12-12; 42: the hotbar, info and builder accessory inputs of [`PlayerSnap`] (`selected_item`, `hb_locked`, `hide_info`, `builder_acc_status`, the `acc_*` flags, `spectating`, `can_death_spectate`, `sign`, `chest`) and [`WorldSnap::world_surface`] and `rock_layer`, plan 70 8c2b part 2, approved by the user 2026-12-12); 43: the weather and cloud values, the lastCreatureHit kill count, the fishing conditions, the ore finder, the wire and builder toggles, extraAccessory and the NPC rarity, damage and flags of [`EntitySnap`], the master-mode event bit [`SNAP_EVENT_MASTER_MODE`], plan 70 8c2c, decision 26, approved by the user 2026-12-12; 44: the item table [`ItemRow`] after the light table (the owner's [`ITEM_TABLE_ROWS`] rows), the hotbar, potion, loadout and hide scalars and the 1098 and 1123 owned counts of [`PlayerSnap`], plan 70 8d1 part 0, decision 27, approved by the user 2026-12-12; 45: `channel` at the end of [`PlayerSnap`] (plan 70 8d1a3, decision 29, approved by the user 2026-12-12); 46: `hide_misc` at the end of [`PlayerSnap`] (plan 70 8d1b2, decision 31, approved by the user 2026-12-13); 47: `super_cart` at the end of [`PlayerSnap`] (plan 70 8d1c, decision 32, approved by the user 2026-12-13); 48: the carried item row (`Main.mouseItem`, list [`ITEM_LIST_CARRIED`], slot 0) last in the item table, plan 70 8d2a, decision 33, approved by the user 2026-12-13; 49: the open container section after the item table (a u32 row count and the u8 owner, 5 bytes at rest; while a container is open its [`CONTAINER_ROWS`] rows of [`ItemRow`] (list [`ITEM_LIST_CHEST`]) and the 62-byte [`ContainerScalars`]), plan 70 8d2e part C, decision 40, approved by the user 2026-12-14; 50: the blocked-slot pulse section after the container section (a u8 flag: 0 at rest, 1 while a pulse is active and then the 80 pulse bytes of [`PulseSection`]), plan 70 8d2f, decision 52, approved by the user 2026-12-15. The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 49;
+pub const SNAP_VERSION: u32 = 50;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -971,6 +1001,8 @@ pub struct Snapshot {
     pub item_owner: u8,
     /// Version 49 (plan 70 8d2e part C): the open container of the item owner (none while closed).
     pub container: ContainerSection,
+    /// Version 50 (plan 70 8d2f, decision 52): the blocked-slot pulse of the refusable slots (none while no pulse is active).
+    pub pulse: PulseSection,
 }
 
 /// The magic of a snapshot dump (`SIM_SNAPSHOT_DUMP`, written by the C# host each tick): 8 bytes, then the version
@@ -1009,12 +1041,12 @@ pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
         let at = 16 + world_bytes + k * row_size;
         entities.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const EntitySnap) });
     }
-    let (trail_rows, trail_points, (players, lights, items, item_owner, container)) = if bytes.len() == rows_end {
-        (Vec::new(), Vec::new(), (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default()))
+    let (trail_rows, trail_points, (players, lights, items, item_owner, container, pulse)) = if bytes.len() == rows_end {
+        (Vec::new(), Vec::new(), (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default(), PulseSection::default()))
     } else {
         decode_trails(&bytes[rows_end..])?
     };
-    Ok(Snapshot { world, entities, trail_rows, trail_points, players, lights, has_clocks, items, item_owner, container })
+    Ok(Snapshot { world, entities, trail_rows, trail_points, players, lights, has_clocks, items, item_owner, container, pulse })
 }
 
 /// The trail side table at the end of a dump (see [`decode_dump`]): the counts, then the packed rows and points; then
@@ -1031,7 +1063,7 @@ fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Tail),
         return Err(format!("trail table length {} does not match {nrows} rows and {npoints} points", bytes.len() - 8));
     }
     let tail = if bytes.len() == trail_end {
-        (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default())
+        (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default(), PulseSection::default())
     } else {
         decode_players(&bytes[trail_end..])?
     };
@@ -1052,7 +1084,7 @@ fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Tail),
 }
 
 /// The tail of a dump after the rows and trails: the players, the lights, the item table's rows and its owner.
-type Tail = (Vec<PlayerSnap>, Vec<LightRow>, Vec<ItemRow>, u8, ContainerSection);
+type Tail = (Vec<PlayerSnap>, Vec<LightRow>, Vec<ItemRow>, u8, ContainerSection, PulseSection);
 
 /// The player side table at the end of a dump: a u32 count, then the packed rows; then (version 36) the light list: a
 /// u32 count and the packed [`LightRow`]s; then (version 44) the item table: a u32 row count, the u8 owner and the packed
@@ -1072,8 +1104,9 @@ fn decode_players(bytes: &[u8]) -> Result<Tail, String> {
     let players = (0..n).map(|k| unsafe { std::ptr::read_unaligned(bytes[4 + k * size..].as_ptr() as *const PlayerSnap) }).collect();
     let (lights, rest) = decode_lights(&bytes[players_end..])?;
     let (items, owner, after) = decode_items(rest)?;
-    let container = decode_container(after)?;
-    Ok((players, lights, items, owner, container))
+    let (container, after_container) = decode_container(after)?;
+    let pulse = decode_pulse(after_container)?;
+    Ok((players, lights, items, owner, container, pulse))
 }
 
 /// The light table (version 36) at the head of `rest`: empty when `rest` is empty; else a u32 count and the rows. Returns
@@ -1120,9 +1153,9 @@ fn decode_items(rest: &[u8]) -> Result<(Vec<ItemRow>, u8, &[u8]), String> {
 /// The container section (version 49) at the head of `rest`, after the item table: empty (no rows, owner none) when `rest`
 /// is empty; else a u32 row count, the u8 owner, the packed [`ItemRow`]s and, only with rows, the packed [`ContainerScalars`].
 /// The length must match exactly.
-fn decode_container(rest: &[u8]) -> Result<ContainerSection, String> {
+fn decode_container(rest: &[u8]) -> Result<(ContainerSection, &[u8]), String> {
     if rest.is_empty() {
-        return Ok(ContainerSection { owner: ITEM_OWNER_NONE, rows: Vec::new(), scalars: None });
+        return Ok((ContainerSection { owner: ITEM_OWNER_NONE, rows: Vec::new(), scalars: None }, rest));
     }
     if rest.len() < CONTAINER_HEADER_SIZE {
         return Err(format!("dump has {} bytes after the item table, not a container section", rest.len()));
@@ -1135,7 +1168,9 @@ fn decode_container(rest: &[u8]) -> Result<ContainerSection, String> {
     let rsize = std::mem::size_of::<ItemRow>();
     let ssize = std::mem::size_of::<ContainerScalars>();
     let scalars_len = if n > 0 { ssize } else { 0 };
-    if rest.len() != CONTAINER_HEADER_SIZE + n * rsize + scalars_len {
+    // Version 50: the section is followed by the pulse section, so the container takes only its own bytes.
+    let used = CONTAINER_HEADER_SIZE + n * rsize + scalars_len;
+    if rest.len() < used {
         return Err(format!("container length {} does not match {n} rows", rest.len() - CONTAINER_HEADER_SIZE));
     }
     let rows = (0..n)
@@ -1150,7 +1185,27 @@ fn decode_container(rest: &[u8]) -> Result<ContainerSection, String> {
         // SAFETY: as above.
         unsafe { std::ptr::read_unaligned(rest[at..].as_ptr() as *const ContainerScalars) }
     });
-    Ok(ContainerSection { owner, rows, scalars })
+    Ok((ContainerSection { owner, rows, scalars }, &rest[used..]))
+}
+
+/// Version 50 (plan 70 8d2f, decision 52): the pulse section at the head of `rest` (the bytes after the container section). Empty,
+/// or a 0 flag alone, is no pulse; a 1 flag is followed by the [`PULSE_SLOTS`] pulse bytes. Any other length is an error.
+fn decode_pulse(rest: &[u8]) -> Result<PulseSection, String> {
+    match rest.first() {
+        None => Ok(PulseSection::default()),
+        Some(0) if rest.len() == PULSE_HEADER_SIZE => Ok(PulseSection::default()),
+        Some(1) if rest.len() == PULSE_HEADER_SIZE + PULSE_SLOTS => {
+            let mut times = [0u8; PULSE_SLOTS];
+            times.copy_from_slice(&rest[PULSE_HEADER_SIZE..]);
+            Ok(PulseSection { times: Some(times) })
+        }
+        _ => Err(format!(
+            "pulse section of {} bytes (flag {:?}): expected 1 byte at rest or {} bytes with a pulse",
+            rest.len(),
+            rest.first(),
+            PULSE_HEADER_SIZE + PULSE_SLOTS
+        )),
+    }
 }
 
 #[cfg(test)]
@@ -1310,7 +1365,7 @@ mod v43_tests {
 
     #[test]
     fn version_43_groups_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 49);
+        assert_eq!(SNAP_VERSION, 50);
         assert_eq!(SNAP_EVENT_MASTER_MODE, 1 << 37);
         // One non-zero value in each new group: the weather and storm, the ore scan, the NPC rarity, damage and flags, and the
         // player's kill count, fishing, wire and builder bools and extraAccessory.
@@ -1379,7 +1434,7 @@ mod v44_tests {
 
     #[test]
     fn version_44_item_table_and_player_scalars_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 49);
+        assert_eq!(SNAP_VERSION, 50);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(PLAYER_SNAP_OWNED_TYPES, [722, 970, 1098, 1123]);
         assert_eq!(ITEM_TABLE_ROWS, 191);
@@ -1575,7 +1630,7 @@ mod v49_tests {
 
     #[test]
     fn version_49_layout_sizes_and_keys() {
-        assert_eq!(SNAP_VERSION, 49);
+        assert_eq!(SNAP_VERSION, 50);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(std::mem::size_of::<ContainerScalars>(), 62);
         assert_eq!(CONTAINER_ROWS, 40);
@@ -1633,8 +1688,8 @@ mod v49_tests {
         let mut tail = Vec::new();
         tail.extend_from_slice(&0u32.to_le_bytes());
         tail.push(closed.owner);
-        let decoded = decode_container(&tail).unwrap();
-        assert!(decoded.rows.is_empty() && decoded.scalars.is_none());
+        let (decoded, rest) = decode_container(&tail).unwrap();
+        assert!(decoded.rows.is_empty() && decoded.scalars.is_none() && rest.is_empty());
         assert_eq!(tail.len(), CONTAINER_HEADER_SIZE);
     }
 
@@ -1665,5 +1720,82 @@ mod v49_tests {
         let mut short = bytes.clone();
         short.pop();
         assert!(decode_dump(&short).is_err());
+    }
+}
+
+#[cfg(test)]
+mod v50_tests {
+    use super::*;
+
+    fn raw<T: Copy>(v: &T) -> Vec<u8> {
+        // SAFETY: a packed plain-data value read as its bytes, for the test's dump only.
+        unsafe { std::slice::from_raw_parts(v as *const T as *const u8, std::mem::size_of::<T>()).to_vec() }
+    }
+
+    /// A dump up to and including an empty container (5 bytes at rest), then `tail` (the pulse section bytes).
+    fn dump_with_tail(tail: &[u8]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(DUMP_MAGIC);
+        bytes.extend_from_slice(&SNAP_VERSION.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend(raw(&WorldSnap::default()));
+        for _ in 0..4 {
+            bytes.extend_from_slice(&0u32.to_le_bytes()); // trail rows, trail points, players, lights
+        }
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // items: none
+        bytes.push(ITEM_OWNER_NONE);
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // container: no rows
+        bytes.push(ITEM_OWNER_NONE);
+        bytes.extend_from_slice(tail);
+        bytes
+    }
+
+    fn pattern() -> [u8; PULSE_SLOTS] {
+        let mut t = [0u8; PULSE_SLOTS];
+        t[0] = 1; // time 0 of inventory slot 10
+        t[12] = 40; // time 39 of inventory slot 22
+        t[79] = 21; // time 20 of the last void-bag slot
+        t
+    }
+
+    #[test]
+    fn version_50_layout_sizes() {
+        assert_eq!(SNAP_VERSION, 50);
+        assert_eq!(PULSE_SLOTS, 80);
+        assert_eq!(PULSE_INV_SLOTS, 40);
+        assert_eq!(PULSE_HEADER_SIZE, 1);
+    }
+
+    #[test]
+    fn pack_pulse_is_none_when_closed_or_short_and_keeps_the_bytes_otherwise() {
+        assert_eq!(pack_pulse(&[0u8; PULSE_SLOTS]), PulseSection::default());
+        assert_eq!(pack_pulse(&[]), PulseSection::default());
+        assert_eq!(pack_pulse(&pattern()[..79]), PulseSection::default());
+        assert_eq!(pack_pulse(&pattern()).times, Some(pattern()));
+    }
+
+    #[test]
+    fn a_dump_without_a_pulse_section_or_with_a_zero_flag_has_none() {
+        assert_eq!(decode_dump(&dump_with_tail(&[])).unwrap().pulse, PulseSection::default());
+        assert_eq!(decode_dump(&dump_with_tail(&[0])).unwrap().pulse, PulseSection::default());
+    }
+
+    #[test]
+    fn an_active_pulse_survives_the_dump_round_trip() {
+        let mut tail = vec![1u8];
+        tail.extend_from_slice(&pattern());
+        let snap = decode_dump(&dump_with_tail(&tail)).unwrap();
+        assert_eq!(snap.pulse.times, Some(pattern()));
+        assert_eq!(snap.container, ContainerSection { owner: ITEM_OWNER_NONE, rows: Vec::new(), scalars: None });
+    }
+
+    #[test]
+    fn a_malformed_pulse_section_is_an_error() {
+        // A flag of 1 with 79 bytes, a flag of 2, and a flag of 0 with bytes after it.
+        let mut short = vec![1u8];
+        short.extend_from_slice(&pattern()[..79]);
+        assert!(decode_dump(&dump_with_tail(&short)).is_err());
+        assert!(decode_dump(&dump_with_tail(&[2])).is_err());
+        assert!(decode_dump(&dump_with_tail(&[0, 0])).is_err());
     }
 }

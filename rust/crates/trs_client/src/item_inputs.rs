@@ -8,10 +8,11 @@
 //! hotbar counts). Other players' tables are not sent, so the table is only the owner's (`ITEM_OWNER_NONE` when no player is active).
 //!
 //! What the client keeps and this module does not produce (decision 27): `essScale` (the hotbar's scale animation is the client's),
-//! `inventoryChestStack` (client-side until 8d2), and the blocked-slot pulse and the hotbar lock input (not in v44: still open).
+//! `inventoryChestStack` (client-side until 8d2), and the hotbar lock input (not in v44: still open). The blocked-slot pulse comes
+//! from the snapshot's pulse section (version 50, decision 52): [`inventory_pulse`] and [`bag_pulse`] give each slot's `SlotDraw::pulse`.
 
 use terraria_rs::item_record::ItemRecord;
-use terraria_rs::sim::snapshot::{PlayerSnap, ItemRow, ITEM_LIST_CARRIED, ITEM_LIST_LOADOUT_BASE, ITEM_OWNER_NONE, ITEM_TABLE_ROWS};
+use terraria_rs::sim::snapshot::{PlayerSnap, ItemRow, PulseSection, ITEM_LIST_CARRIED, ITEM_LIST_LOADOUT_BASE, ITEM_OWNER_NONE, ITEM_TABLE_ROWS, PULSE_INV_SLOTS};
 
 /// The number of hotbar slots (`Main.InventorySlots` in the hotbar: slots 0-9).
 pub const HOTBAR_SLOTS: usize = 10;
@@ -425,9 +426,64 @@ impl StackSplitClocks {
     }
 }
 
+/// The first owner inventory slot that quick stack can refuse (`Inventory0 + 10`; hotbar slots 0-9 never pulse).
+pub const PULSE_FIRST_INV_SLOT: usize = 10;
+
+/// The blocked-slot pulse byte (`SlotDraw::pulse`, decision 52) of the owner's inventory slot `slot` (0-58): byte `slot - 10` of the
+/// snapshot's pulse section for slots 10-49, and 0 for every other slot, and 0 while no pulse is active.
+pub fn inventory_pulse(pulse: &PulseSection, slot: usize) -> u8 {
+    match pulse.times {
+        Some(t) if (PULSE_FIRST_INV_SLOT..PULSE_FIRST_INV_SLOT + PULSE_INV_SLOTS).contains(&slot) => t[slot - PULSE_FIRST_INV_SLOT],
+        _ => 0,
+    }
+}
+
+/// The blocked-slot pulse byte of the void-bag slot `Bank4_0 + k` (k 0-39): byte `40 + k` of the pulse section; 0 while no pulse is
+/// active. Context 32 (the void bag's draw) is not drawn by the client yet, so nothing reads it yet.
+pub fn bag_pulse(pulse: &PulseSection, k: usize) -> u8 {
+    match pulse.times {
+        Some(t) if k < PULSE_INV_SLOTS => t[PULSE_INV_SLOTS + k],
+        _ => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_pulse_bytes_map_to_the_refusable_slots_only() {
+        // Byte k is the owner's inventory slot 10 + k (k < 40), and the void bag's k is byte 40 + k.
+        let mut times = [0u8; 80];
+        times[0] = 1;
+        times[39] = 40;
+        times[40] = 7;
+        times[79] = 9;
+        let on = PulseSection { times: Some(times) };
+        assert_eq!(inventory_pulse(&on, 10), 1);
+        assert_eq!(inventory_pulse(&on, 49), 40);
+        assert_eq!(inventory_pulse(&on, 9), 0, "hotbar slots are never refused");
+        assert_eq!(inventory_pulse(&on, 50), 0, "slots 50-58 are not quick stack sources");
+        assert_eq!(bag_pulse(&on, 0), 7);
+        assert_eq!(bag_pulse(&on, 39), 9);
+        assert_eq!(bag_pulse(&on, 40), 0);
+        // Closed (no pulse section): every slot is 0.
+        let off = PulseSection::default();
+        assert_eq!(inventory_pulse(&off, 10), 0);
+        assert_eq!(bag_pulse(&off, 0), 0);
+    }
+
+    #[test]
+    fn a_packed_pulse_section_feeds_the_draw_input() {
+        // pack_pulse is the snapshot's own rule: an all-zero read is closed, and an active one keeps its bytes for the draw.
+        let mut bytes = [0u8; 80];
+        bytes[5] = 3; // time 2 of inventory slot 15
+        assert_eq!(inventory_pulse(&terraria_rs::sim::snapshot::pack_pulse(&[0u8; 80]), 15), 0);
+        let section = terraria_rs::sim::snapshot::pack_pulse(&bytes);
+        assert_eq!(inventory_pulse(&section, 15), 3);
+        assert_eq!(inventory_pulse(&section, 14), 0);
+    }
+
 
     #[test]
     fn the_loadout_clock_records_the_clients_time_when_the_index_changes() {
