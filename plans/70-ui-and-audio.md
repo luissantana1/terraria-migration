@@ -4748,6 +4748,44 @@ Result: DONE / PARTLY / NOT DONE = **NOT DONE**. Snapshot stays v49 (CLAUDE.md, 
 - `SimSnapshotSweep`: compare every refusable slot's managed pulse (active, time) with the snapshot field each tick; a non-vacuity count (ticks with at least one active pulse, and pulse entries compared, per inventory and void-bag slot); an env-gated fixture (for example `SNAP_PULSE_FIXTURE=1`) that refuses some slots on a schedule; a negative switch (for example `SNAP_PULSE_NEG=1`, skips the packing) that must give mismatches on every active tick.
 - Client: `trs_ui` `slot.rs` (the 'pulse inactive' stub near line 335) replaced by the vanilla draw from the field's time; tests for decode, the draw parameter, and the snapshot layout, pack and dump round trip.
 
+## 8d2f status (2026-12-15, decision 52): DONE (code, snapshot v50, client draw, host fill, sweep written); builds and unit tests green; the sweep NOT run
+
+Result: **DONE** for the code and the compile and unit-test checks. The sweep is written with its switches and is NOT run (the brief: someone else runs the full gate set). Snapshot v49 -> v50 for this field only (decision 52, option A). No new client-kept value, no input bit, no other field, no vanilla difference.
+
+### What was built
+- **Snapshot (`rust/crates/terraria_rs/src/sim/snapshot.rs`, `sim/mod.rs`):** `PULSE_SLOTS` 80 (bytes 0-39 = owner inventory `Inventory0 + 10 .. + 49`, bytes 40-79 = void bag `Bank4_0 + 0 .. + 39`), `PULSE_INV_SLOTS` 40, `PULSE_HEADER_SIZE` 1; `PulseSection { times: Option<[u8; 80]> }`; `pack_pulse` (all zero or fewer than 80 bytes = None); `decode_pulse` (empty or flag 0 = none; flag 1 = 80 bytes; anything else is an error); `decode_container` now returns the bytes after it, so the pulse follows the v49 container. Wire: a u8 flag, 0 at rest (one byte), 1 while a pulse is active, then the 80 bytes. `SNAP_VERSION` 49 -> 50 (the three older version asserts moved to 50 too). FFI: `trs_sim_snapshot_push_pulse`, `trs_sim_snapshot_read_pulse`, `trs_sim_pulse_layout`. Tests: `v50_tests` (layout, pack, closed and zero-flag dumps, active round trip, malformed sections are errors).
+- **Host fill (`csharp/common/PortDiag/SimHost.cs`):** no hook and no rewriter edit. `PackPulseManaged` reads `ItemSlot.playerSlotPulseEffects` each tick by reflection (the field is private, as the probe does) and maps each entry to a byte: `IsActive` (`itemInSlot != null`) then `min(time + 1, 255)`. `PushPulse()` runs after `PushContainer()` in `PublishSnapshot`. The dump writes the section after the container (flag, and 80 bytes while active), read back from the published snapshot. Layout check: `trs_sim_pulse_layout` gives 80 slots and a 1-byte header. `SnapVersion` 50. `SNAP_PULSE_NEG=1` makes `PushPulse` push no pulse (the managed pack is not affected).
+- **Client (`rust/crates/trs_ui/src/slot.rs`, `rust/crates/trs_client/src/item_inputs.rs`):** `SlotDraw::pulse: u8` (0 = none, else `time + 1`); `pulse_color` is `ItemSlot.Draw` 2343-2350 (`PulseEffect`: colour (250, 40, 40, 255), `t = time / 40`, factor `0.5 + 0.2 * (0 - cos(t*pi + pi))`, then `* (1 - t^4)`, both through the batch's `color_mul`); the draw of `Images/Inventory_Back21` is over the background in contexts 0 and 2, as vanilla (`pulse` drawn before the icon). `item_inputs::inventory_pulse(section, slot)` (slots 10-49 map to bytes 0-39, others 0) and `bag_pulse(section, k)` (byte 40 + k). The "pulse inactive" stub in `slot.rs` is replaced. All `SlotDraw` literals carry `pulse: 0` (none of them pulses).
+- **Sweep (`csharp/common/PortDiag/SimSnapshotSweep.cs`):** `CheckPulse()` runs every tick after `CheckContainer()`: the managed bytes (packed without the switch) against the read-back flag and bytes; counts ticks with an active pulse and the active bytes. `SnapPulseFixture` (`SNAP_PULSE_FIXTURE=1`, runs in `EndTick` before the publish): every 80 ticks it refuses, through vanilla's `ItemSlot.IndicateBlockedSlot`, up to two non-air inventory slots (10-49) and one or two non-air void-bag slots; it re-refuses the first at +5 ticks (the clock restarts at 0) and the second at +20. An air slot does nothing in vanilla, so the fixture picks only non-air ones: on a save whose owner has no items in those slots the fixture is vacuous (the counts show it).
+
+### Checks (commands and results)
+- `cd rust && cargo build --release --workspace`: Finished (no errors).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710` (log `reports/rebuild-server.log`).
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715` (log `reports/rebuild.log`).
+- `cargo test --release -p terraria_rs sim::snapshot`: `test result: ok. 18 passed; 0 failed`.
+- `cargo test --release -p trs_ui`: all test binaries `ok`, no FAILED (run in the background; the last binary's line is `test result: ok.`).
+- `cargo test --release -p trs_client`: `test result: ok. 72 passed; 0 failed` (plus the doc-test line `0 passed`).
+- No sweep, census, battery or play test was run; no snapshot oracle run; `tools/run-playtest.sh` not run.
+
+### The new layout line (for the gate run)
+The `[SIM] layout` line gains `pulse=80/80 pulseHeader=1/1` before `version=50`; the expected form is
+`[SIM] layout ok: ... containers=40/40 containerRow=268/268 scalars=62/62 pulse=80/80 pulseHeader=1/1 version=50`
+(the rest of the line as before).
+
+### What the gate run must show (not run here)
+Env switches (both off by default; oracle copies only):
+- default (no switch): `[SIM] snapshot sweep: ... pulse ticks N (slots active M, bytes compared K), mismatches 0`. With no refusal N and M may be 0 (the default world has no active pulse), so the default run proves only that the flag stays 0.
+- `SNAP_PULSE_FIXTURE=1`: `pulse ticks` > 0 and `slots active` > 0 (non-vacuity), `bytes compared` = 80 per active tick, `mismatches 0`. If `pulse ticks` is 0 the owner had no non-air slots 10-49 or in the void bag: the fixture did nothing and the run is void.
+- `SNAP_PULSE_NEG=1` (with `SNAP_PULSE_FIXTURE=1`): every active tick must mismatch (`pulse flag 0 expected 1 ...`), so `mismatches` > 0; a `mismatches 0` here means the sweep is blind.
+- The full gate set applies (a snapshot bump is a major change): `cargo test` for the workspace, the sweep, the census, the batteries and the comparisons, run by the user's gate run.
+
+### Named gaps and things to know
+- The void-bag bytes (40-79) are carried and sweep-checked; no draw reads them yet (context 32 is not drawn by `slot.rs`; `bag_pulse` is ready for it).
+- `inventory_pulse` is the producer; the inventory layer is not wired to a live driver (8d1b1), so the pulse reaches a draw only in the client's tests until that layer runs.
+- The managed table is process-wide and has no owner field: the host reads it for the local player (`Main.myPlayer`, the single process). A multi-player host would need a per-owner check.
+- The pulse colour is computed with the batch's `color_mul` (the same multiply as the background); whether it matches XNA's `Color * float` bit for bit is not checked here (the sweep and the visual check do not cover the colour).
+- Decision 51's "NOT decided here" is now decided by decision 52 (the shape). No other decision is needed for 8d2f.
+
 ## 8d2g status (2026-12-15): PARTLY DONE (the hover names as keys, `67dee60`); compile-only; no snapshot, input, client value or sim change
 
 What was done: `trs_ui/src/slot.rs` `slot_hover_name` ports `ItemSlot.MouseHover` (ItemSlot.cs 3176-3268) to a name key: `Inter(i)` for `Lang.inter[i]`, `GameUi(key)` for `Language.GetTextValue` (context 38), `Item { item_type, stack }` for a non-air slot (the caller formats `Item.Name` and ` (stack)` when the stack is above 1), `Joined(11, rest)` for `Lang.inter[11] + " " + rest` (contexts 11, and 8/9/23/26 with a slot of 10 or more). Its input `prior` is `Main.hoverItemName` before the call (a per-frame client global, not a snapshot field). Tests: `hover_tests` (8 tests, all context branches and the null-prior concatenation). Build: `cargo build --release --workspace` finished (warnings only, none in the new code). Tests: 70 trs_ui and 21 trs_client passed.

@@ -9,7 +9,7 @@
   are plan 63's "Host table".
 - **8a tools:** `tools/rewriter --mode audio-trace` and `--mode ui-record` (plan 70, "8a status"); the UI probe records
   per-layer draws, which each sub-step compares per call against vanilla.
-- **Snapshot:** v49. Every version bump and every new client-kept value or input bit needs the user's OK first.
+- **Snapshot:** v50 (v50 adds the blocked-slot pulse, plan 70 8d2f, decision 52). Every version bump and every new client-kept value or input bit needs the user's OK first.
 - **Paused:** the smart cursor's switch from the C# service to the Rust lookup (plan 70, "8c1 part 14"); it resumes
   only on the user's go.
 - **Code:** never hand-edit `server/` or `host/`; change them only through `tools/rewriter`. Commit locally with
