@@ -24,6 +24,10 @@ use trs_ui::slot::SlotDrawError;
 /// (`RecipeEnv`, now public), then the stack. Strict: a type the defaults refuse is an error, never a record without its defaults
 /// (a glowing item would then draw wrong).
 pub fn craft_record(t: i32, stack: i32) -> Result<ItemRecord, SlotDrawError> {
+    // Unset, the registry count reads as 0 and the defaults do nothing (a type-0 record): refuse instead.
+    if terraria_rs::item::registry::item_count().is_err() {
+        return Err(SlotDrawError::Defaults("the item registry count is not set".into()));
+    }
     let mut rec = ItemRecord::new_item();
     apply_defaults(&mut rec, t, &RecipeEnv).map_err(|e| SlotDrawError::Defaults(format!("{e:?}")))?;
     rec.stack = stack;
