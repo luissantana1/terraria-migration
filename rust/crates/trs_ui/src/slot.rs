@@ -418,7 +418,7 @@ pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
 /// a slot with no coin animation. A coin (`IsACoin`, types 71-74) and an air slot still fading (`fade_item > 0`) are drawn by the
 /// coin path (`CoinSlot.DrawItemCoin`, ItemSlot.cs 2500-2506); the coin stack text uses `stackTextScale` and the overload alpha.
 pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput) -> Result<(), SlotDrawError> {
-    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 15 | 32), "slot draw: context {} is not an inventory context (0, 1, 2, 3, 4, 6, 15 or 32)", d.context);
+    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 15 | 32 | 41 | 42 | 43), "slot draw: context {} is not an inventory context (0, 1, 2, 3, 4, 6, 15, 32, 41, 42 or 43)", d.context);
     let color = if d.light == TRANSPARENT { WHITE } else { d.light };
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
@@ -451,14 +451,20 @@ pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFon
             let at = [center[0], center[1] - coin.coin_y_offset * s];
             draw_item_coin(batch, assets, coin_type, coin.coin_anim_frame, at, s, 32.0, color, 0, f.g_fade, f.disco, coin.fade_scale)?;
         } else {
-            draw_item_icon(batch, assets, f, d, center, s, WHITE, 1.0)?;
+            // 2506: the environment colour is the light colour (`color`); White for every existing caller (no light given).
+            draw_item_icon(batch, assets, f, d, center, s, color, 1.0)?;
         }
         // 2689-2704: the stack text (num22 is -1 in these contexts). A coin also shows it while its overload is above 0.
         if it.stack > 1 || coin.stack_text_draw_fade_overload > 0.0 {
             let ls = fonts.font(FontId::ItemStack).line_spacing as f32;
-            let v4 = [10.0f32, 26.0 + ls];
+            let mut v4 = [10.0f32, 26.0 + ls];
+            let (mut num23, alpha) = coin_stack_text_scale_alpha(s, coin);
+            // 2694-2698: the material slot (43) moves the text by (-5, 7) and scales it by 1.2.
+            if d.context == 43 {
+                v4 = [v4[0] - 5.0, v4[1] + 7.0];
+                num23 *= 1.2;
+            }
             let pos = [d.position[0] + v4[0] * s, d.position[1] + v4[1] * s];
-            let (num23, alpha) = coin_stack_text_scale_alpha(s, coin);
             let stack = { it.stack };
             stack_text_faded(batch, fonts, &stack.to_string(), pos, color, [0.0, ls], [num23, num23], num23, alpha, input)?;
         }
@@ -550,7 +556,55 @@ fn inventory_background(f: &SlotFrame, d: &SlotDraw) -> Result<(&'static str, [u
     if d.context == 15 {
         return Ok(("Images/Inventory_Back6", back));
     }
+    // 2245-2255 and 2279-2284 (the switch): the recipe slots 41 (the grid), 42 (the result) and 43 (the materials) are background 18
+    // with the cyan theme of `Color(16, 36, 56, 180) * 0.9`; the light colour multiplies it (2324-2326, plan 70, 8d6a).
+    if matches!(d.context, 41 | 42 | 43) {
+        let c = shift_blue_to_cyan(mul([16, 36, 56, 180], 0.9));
+        return Ok(("Images/Inventory_Back18", multiply_rgba(c, d.light)));
+    }
     Ok(("Images/Inventory_Back", back))
+}
+
+/// `Main.rgbToHsl` (Main.cs 49049-49086), in the float path vanilla uses.
+fn rgb_to_hsl(c: [u8; 4]) -> [f32; 3] {
+    let (r, g, b) = (c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0);
+    let mx = r.max(g).max(b);
+    let mn = r.min(g).min(b);
+    let l = (mx + mn) / 2.0;
+    if mx == mn {
+        return [0.0, 0.0, l];
+    }
+    let d = mx - mn;
+    let s = if (l as f64) > 0.5 { d / (2.0 - mx - mn) } else { d / (mx + mn) };
+    let mut h = 0.0f32;
+    if mx == r {
+        h = (g - b) / d + if g < b { 6.0 } else { 0.0 };
+    }
+    if mx == g {
+        h = (b - r) / d + 2.0;
+    }
+    if mx == b {
+        h = (r - g) / d + 4.0;
+    }
+    [h / 6.0, s, l]
+}
+
+/// `Utils.ShiftHue(color, hueShift, luminanceShift, saturationBoost)` (Utils.cs 415-424), with `Main.hslToRgb` for the result
+/// (its alpha is the colour's alpha).
+fn shift_hue(c: [u8; 4], hue_shift: f32, lum_shift: f32, sat_boost: f32) -> [u8; 4] {
+    let v = rgb_to_hsl(c);
+    let mut num = (v[0] + hue_shift) % 1.0;
+    if num < 0.0 {
+        num += 1.0;
+    }
+    let lum = (v[2] + lum_shift).clamp(0.0, 1.0);
+    let rgb = trs_present::npc_draw::hsl_to_rgb(num, v[1] + sat_boost, lum);
+    [rgb[0], rgb[1], rgb[2], c[3]]
+}
+
+/// `Utils.ShiftBlueToCyanTheme` (Utils.cs 426-429): `ShiftHue(color, -0.04, 0.04, 0.2)`.
+pub fn shift_blue_to_cyan(c: [u8; 4]) -> [u8; 4] {
+    shift_hue(c, -0.04, 0.04, 0.2)
 }
 
 /// One inventory slot's input for the layer drivers below: the item record, its dye colour and the non-animated flag.
