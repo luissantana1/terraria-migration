@@ -4937,7 +4937,8 @@ Start: HEAD `77d96d1` (part D). `server/` and `host/` only rebuilt with `tools/b
 1. Over-decline: native treats a bank potion as a candidate under a potion delay (3 battery states, 6 CALL 552 lines with the two `disableVoidBag` states). The managed body decides these, so the battery shows equal results, but the native rule is not right in the live path. A Rust unit test with a potion row under `potion_delay: 60` ends natively, so the cause is in the live record or store row, not the rule. Not found in this step.
 2. Stale store window: a managed caller that runs `CheckMana` outside a walk segment (for example a projectile AI through entry 432) reads bank4 without a flush first. Unit 30 has the same window (B9). Not changed here.
 3. The item census count moves between runs (see above); a same-config pre-change baseline would be needed to call it equal.
-4. Remaining managed for B7: the bank4-candidate case (CALL 552) and the no-store-entry case. Making the first native needs a free item row for a bank item in the ABI 33 table, or a snapshot/ABI change: STOP, user decision.
+4. OPEN, not approved now (user decision 2026-12-14: B7 stays PARTLY): the free item-row change. Remaining managed for B7 is CALL 552 for (a) the void bag present with no inventory candidate and a bank4 candidate, and (b) a bank with no store entry. Making (a) native needs a free item row for a bank item in the ABI 33 table, or a snapshot/ABI change: STOP, user decision.
+5. OPEN: the unexplained 3 extra declined-552 states. The battery saw 6 declined-552 states where it expected 3 (item 1); the Rust test with the same inputs ends natively; cause not found. Not fixed; no user decision needed to leave it, but it must be explained before B7 counts as DONE.
 
 ### Handoff
 - B7 PARTLY. Parts D (remaining), E, E2, F: not touched (as asked). No snapshot bump, no ABI change, no new client value.
