@@ -5707,3 +5707,61 @@ Sub-steps 8d3a-8d3d: compile only (`cargo build --release --workspace`, `cargo t
 ### Handoff (to 8d3a; NOT started)
 
 Start 8d3a only after decision 53 is answered yes. 8d3b, 8d3c and 8d3d follow in order; each is compile-only except 8d3d's close gate. Each brief goes to one Haiku agent with its part's files and line ranges above. Commit locally, explicit paths, never push.
+
+## 8d3d status (2026-12-15): the coin-state effect message (decision 54) built; NOT yet carried to the client
+
+Code commit `7b9258c` (rust and csharp/common only). Start HEAD `5508e91` (8d3c), clean tree. No snapshot bump, no input bit, no client value added. Decision 55: the draw-record gate is not run.
+
+### What the sim does now (the message, ABI/wire record of decision 54)
+
+- **Kind:** `PLAYER_FX_COIN_STATE` = 24 (`rust/crates/terraria_rs/src/player.rs`, beside `SLOT_FX_COIN_STATE`). Kind 24 is past every command kind (`NPC_CMD_WALK_FALLBACK` is 23). It is NOT kind 20 (`NPC_CMD_CALL`): the host would run the CALL a second time.
+- **Effect row:** the existing `Effect` struct (107 bytes: `tick` u32, `source` u8, `entity` i32, `kind` u16, `ints` [i32; 8], `floats` [f32; 16]). Its size is unchanged. `trs_sim_layout` still reports 107.
+- **Fields:** `source` = `FX_PLAYER` (0); `entity` = the player slot (`state.record.who_am_i`); `ints[0]` slot, `ints[1]` context, `ints[2]` item type, `ints[3]` stack (the args of `CoinSlot.ForceSlotState`); `ints[4..7]` 0; `floats` all 0.
+- **Emitted:** by `queue_coin_state_fx` (`rust/crates/terraria_rs/src/player/u56_slot.rs`, a helper over `sim::defer_if`), called once before each host CALL `PLAYER_CALL_SLOT_FX` op `SLOT_FX_COIN_STATE` at the five sites: the single-item pickup (`pickup_count`, u56_slot.rs ~279), the left click (`LE_COIN`, ~517), the alternate click (`AE_COIN`, ~673), the deposit and quick-stack loop (`D_COIN`, ~1568), and the chest loot (`P_CHEST_LOOT`, context 3 or 4 by chest, ~1931). The CALL is unchanged: the host still runs the reset from it.
+- **Gate:** `defer_if` queues the effect only while the sim defers its effects (`SIM_EFFECTS=1`, `trs_sim_set_defer_effects`), and only from the pump path. With the flag off nothing is queued.
+- **Host:** `PlayerBridge.PlayEffect` (`csharp/common/PortDiag/SimEffectsBridges.cs`) returns true at once for kind 24, so the effect is played as nothing and the reset is not applied twice. csharp/common was rebuilt with the server and host.
+- **Client consumer:** `trs_ui::coin::decode_coin_state_effect(&Effect) -> Option<CoinStateReset>` and `trs_ui::coin::apply_coin_state_effect(&mut CoinSlotState, &Effect) -> bool`. The apply calls `force_slot_state` for contexts 0-2 and slots 0..59 only. Contexts 3-4 (8d5), slots outside the table and every other effect return false and leave the state unchanged.
+
+### What does NOT reach the client yet (stop point, not built)
+
+- **Premise corrected:** the snapshot has NO effect section, and `effect=107/107` in the layout line is the `Effect` struct size (4+1+4+2+32+64), not a snapshot section. Effects are drained only by the C# host (`trs_sim_drain_effects`, `SimEffects.Play`). The client (`trs_client`) reads only the snapshot dump (`TRSSNAP1`, `TRS_SNAPSHOT_DUMP`). So no client ever receives an effect today, and the new kind cannot reach the client without a new channel.
+- **To carry it, one of two things must be built, and both need the user's decision (hard limit a; not done here):**
+  1. A new effect section in the snapshot dump (a snapshot LAYOUT change, `SNAP_VERSION` 50 to 51, and a new `Snapshot` field). Needs the user's OK for the bump.
+  2. A separate sim-to-client wire message in netcode (no snapshot change). Needs the user's choice of the netcode path.
+- The queue exists only with `SIM_EFFECTS=1`. Even with a transport, the effect is only queued on that path.
+
+### Gates (compile only, decision 55; the full set does not run at 8d3 close)
+
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s)` (no errors).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`.
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`.
+- `cargo test --release -p trs_ui`: `test result: ok. 43 passed; 0 failed` (lib; the new coin tests are `decode_reads_the_force_slot_state_args_and_skips_other_effects`, `apply_matches_force_slot_state_for_contexts_0_to_2`, `apply_ignores_contexts_3_and_4_bad_slots_and_other_effects`); all other test binaries `ok`.
+- `cargo test --release -p terraria_rs`: `test result: ok. 1695 passed; 0 failed; 0 ignored`.
+
+### Draw probes (`invcoin`, `invcoingrid`): NOT written
+
+The brief said to write them only if they fit in about 100 lines. They need new states in `csharp/spike/headless/DrawRecordProbe.cs` plus a check script, which is more than that. Skipped. The draw-record gate waits for the later full check (decision 55).
+
+## 8d3 close-out (2026-12-15): parts 8d3a to 8d3d, compile-only; NOT a full close
+
+| part | commit | content |
+|---|---|---|
+| 8d3a | `946d82f` | CoinSlot animation state, client-kept (decision 53), `trs_ui/src/coin.rs` |
+| 8d3b | `8b1186b` | the coin draw in the inventory slot (`trs_ui/src/slot.rs`), `Coin` error removed for contexts 0-2 |
+| 8d3c | `5508e91` | the inventory coin row, the "Coins" and "Ammo" labels, hotbar coins (`trs_ui`) |
+| 8d3d | `7b9258c` | the coin-state effect message (decision 54); the client decode and apply; the record above |
+
+### NOT done (carried to the next part or the user)
+
+1. **The transport to the client** (see "What does NOT reach the client yet"): decision needed, snapshot bump or netcode channel.
+2. **The per-frame driver:** no layer-27 driver calls `update_slot_anims` (vanilla runs it once per frame from `Main.Draw`, Main.cs 45869), and no client UI state struct holds `CoinSlotState`. Nothing applies the effect to a live `CoinSlotState` outside `apply_coin_state_effect`.
+3. **The carried-item coin context 21** still returns the Coin hook.
+4. **The blocked-slot pulse input and the glow** are not wired in the grid or coin row (the glow is the `MouseGlow` hook, 8e1).
+5. **The stack text '0' on a fading emptied slot** is faithful to vanilla by reading, but unverified.
+6. **The draw-record gate** is NOT run (decision 55): the probes are not written and no 600-tick trace is run.
+7. **The coin Savings and `DrawMoney`** belong to 8d5 and 8d6 (the bank coins need a snapshot decision there).
+
+### Decisions the user must make
+
+- **Transport (hard limit a):** option 1 (a snapshot effect section, `SNAP_VERSION` 50 to 51, a layout change) or option 2 (a netcode wire message). Which one, and is the bump OK?
+- Confirm that kind 24 (not 20) is the right kind for the host-ignored effect (it avoids the double run of CALL 866).
