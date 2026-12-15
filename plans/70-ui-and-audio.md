@@ -5977,3 +5977,47 @@ Stop here. The first stop is D1 to D4 and the go for 8d4a. 8d4a's brief: draw on
 ### Decisions the user must make
 - DECIDED (decision 62): the Rust pending branch plays no sound 12 when a pending action is set (vanilla). Done in 979b152.
 - Whether the battery run is the full gate for 8d4 (decision 58 says yes: it is a wire and op change).
+
+## 8d5 status (2026-12-15): plan, parts 8d5a..8d5c; NO code, NO builds, NO probe runs; 8d5 NOT started
+
+### What is already native or in the snapshot (checked)
+- Chest actions: the moves (contexts 3 and 4 on the left and right click, `ChestItem` 43 and `BankItem` 45), the buttons (loot all, deposit all, quick stack, restock, sort: kind G, `CHEST_BUTTON`), the coin moves (`MoveCoins`), chest sync and rename (CALL 866 ops 8 and 9) are native since 8d2e (plan rows of part E and F).
+- Snapshot v49: the open container (list 13: 40 rows, the name, `disableVoidBag`, `voidVaultInfo` bit 0, the chest-stack bits). Bank rows (`bank2..bank4`, piggy, safe, forge, void vault) are NOT in it (decision 34, option E).
+- Correction to the brief: "the chest half is DONE" holds for the sim side (snapshot and actions). The CLIENT panel draw is NOT done: 8d2e part C named gap 1 ("chest panel draws per call, layer 27: NOT DONE"). `trs_ui` has no `ChestUI.Draw` port (grep of `rust/crates/trs_ui` for chest draws finds only the sort button's `chest == -1` gate and the trash slot's `ChestOrShopUIVisible`). The contexts 3 and 4 slot draws keep the named hook (`trs_ui/src/slot.rs` 767), so they are not drawn.
+- The NPC shop is NOT in any snapshot section: v49 excludes it ("Not in v49 (named): ... the shop", plan 4371), and `_customCurrencyForSavings` (8d5) is not written (plan 4811).
+- `npcShop` is client-kept for the draw gate until 8d5 decides (decision 60); the sort button's gate takes it as an argument (`trs_ui/src/inworld.rs` 3765-3768).
+
+### What the pristine code does (where to read)
+- Chest panel: `ChestUI.cs` 79-101 `Draw` (called from `Main.DrawInventory` 42724), 102-180 `DrawName` (the name, else the tile's default name from `Main.tile` type and frame), 182-305 `DrawButtons` (ids 0-4 world chest, the bank buttons), 306-323 `Scroll`, 324-356 `DrawSlots` (10 x 4 = 40 slots), 53-78 `UpdateHover` (client hover state). Slot draws: `ItemSlot.Draw` contexts 3 (`ChestItem`, ItemSlot.cs 43) and 4 (`BankItem`, 45).
+- Rename: `ChestUI.cs` 823-866 (`RenameChest`, `RenameChestSubmit`, `RenameChestCancel`); the text entry is client UI (decision 43: the client keeps the name text, the commit is a command).
+- Shop: `Main.cs` 41328 `OpenShop` (sets `npcShop`, calls `shop[npcShop].SetupShop`, 41334), 42662-42700 the shop grid (10 x 4 from `shop[npcShop].item`, contexts 15 for draw and `ItemSlot.Handle`), 42681-42690 the savings and the happiness price text (`priceAdjustment`, `shopHappinessTextOffset`), 42666 the "Shop" heading (`Lang.inter[28]`). `ItemSlot.cs` 2013-2060 `HandleShopSlot` (buy: `GetItemExpectedPrice`, `Player.BuyItem` 35748, which uses `CustomCurrencyManager` when a custom currency is set), 3677-3766 `DrawMoney` and `DrawSavings`. `Chest.SetupShop` (managed, Chest.cs 1354) builds the shop contents from world state.
+- The shop UI gates: `npcShop != 0` hides the inventory sort button and the reforge and guide panels (42714, 42751, 42451, 42562).
+
+### Parts table
+| part | scope (pristine ranges) | files | data needed | flags (need the user) | size (est.) |
+|---|---|---|---|---|---|
+| 8d5a | World chest panel draw (layer 27): `ChestUI.Draw` 79-101, `DrawName` 102-180, `DrawButtons` 182-305 (world chest ids only), `DrawSlots` 324-356 for contexts 3 and 4 with the world chest (`chest > -1`), `UpdateHover` 53-78 (client-kept hover, as decision 59), the rename text field (client-kept, decision 43) | `rust/crates/trs_ui/src/inworld.rs` (new chest panel fn beside the sort button), `slot.rs` 767 (replace the named hook for ctx 3 only), `coin.rs` not touched | open container: v49 list 13 (present); name: v49 (present); tile default name: world tiles (client has them; confirm the read path); the hover arrays: client | (a) client-kept hover state for the chest buttons (yes/no, like decision 59); (b) the rename text field stays client-side (confirm decision 43); (c) the tile name read on the client (confirm); no snapshot bump needed for ctx 3 | ~350 |
+| 8d5b | Bank modes (piggy, safe, forge, void vault): the same panel with `player.chest < -1` (`ChestUI.cs` 331-356 bank path, 339-354 bank rows, slot contexts 4 and 32) and the bank loot and deposit draws; savings text uses bank coins (`DrawSavings`, shared with 8d5c) | `inworld.rs`, `slot.rs` (ctx 4 and 32), the bank rows in `snapshot.rs` | bank rows `bank2..bank4` and the void vault: NOT in v49 (decision 34, option E). Needs a snapshot section | SNAPSHOT BUMP (bank rows): ask first. Void vault (context 32) is also an 8d3/8d6 overlap: confirm the owner. BLOCKED until the bump is OK | ~300 |
+| 8d5c | NPC shop: the grid (`Main.cs` 42662-42700, contexts 15), the savings and happiness price text (42681-42690, `DrawSavings`, `DrawMoney` 3677-3766), the "Shop" heading (42666), `OpenShop` 41328 (npcShop index), the buy click (`HandleShopSlot` 2013-2060 via `BuyItem` 35748 and `GetItemExpectedPrice`) as a command or host CALL. Contents from `Chest.SetupShop` (managed) until the route is decided | `inworld.rs` (shop grid), `slot.rs` (ctx 15 draw and handle), `player/u56_slot.rs` (context 15 left and right click: a command kind, or a CALL), `snapshot.rs` (only if the route is a snapshot) | shop contents: none in the snapshot (route open: see decision list); `npcShop`: client-kept (decision 60) or a snapshot field; priceAdjustment: NPC happiness (data source open); bank coins for the savings (8d5b); custom currency: 8g9b (not ported) | ROUTE DECISION FIRST (shop contents, npcShop, buy command, custom currency). Buy in the sim needs the same shop contents as the draw; a snapshot bump or a new command kind needs the OK | ~450 |
+
+Order: 8d5a first (no decision needed for the draw itself, apart from (a)-(c) above). 8d5b waits for the bank-rows bump. 8d5c waits for the shop route. Each part is compile-only (decision 63: everything in 8d stays compile-only until the end of 8d).
+
+### Decisions the user must make (none taken here)
+1. **Bank rows into the snapshot (8d5b): a snapshot bump.** Needed for the piggy, safe, forge and void vault modes and for the bank coins in the savings text. Ask first (snapshot bumps need the OK).
+2. **Shop contents route (8d5c), the main question.** (a) Derived on the client by running the shop rules (plan default, "derived, as vanilla computes them", plan 298). It equals vanilla only if every input of `Chest.SetupShop` (world conditions, NPC state, the player's items) is on the client. (b) Open-shop rows in the snapshot (a bump, 40 rows), with `SetupShop` run in the sim. Option (b) is the only one where the sim can validate a buy. The choice sets the buy path.
+3. **`npcShop` (decision 60): client-kept (recommended, the NPC chat sets it) or a snapshot field (a bump).** A buy command must carry the shop index, so this also decides the input shape.
+4. **The buy click (context 15, left and right): a new command kind (a wire and input change, the OK needed) or a host CALL (like the sort's op 11).**
+5. **Custom currency (`CustomCurrencyManager`, 8g9b not ported):** shops that sell for a custom currency. Defer those slots to 8g9b (they decline to managed), or port the currency now (a bigger part)? Default: defer.
+6. **Happiness price text (`priceAdjustment`):** which data source (the NPC module's happiness, step 15?). Default: defer the text with the shop's data.
+7. **Chest hover state (8d5a):** client-kept like decision 59? Default: yes.
+8. **Rename text field (8d5a):** stays client-kept (decision 43). Default: yes.
+9. **Correction of the brief (the chest panel draw):** confirm that 8d5a is the chest client draw (not done in 8d2e), so 8d5 is not "chests done".
+
+### Vanilla differences and engine differences
+- None proposed. Parts 8d5a and 8d5c draw as vanilla's per-frame code does; the only open items are the decisions above.
+
+### Gates (compile only, decision 63)
+- Each part: `cd rust && cargo build --release --workspace`, `cargo test --release --lib -p terraria_rs`, and `tools/build-server.sh` and `tools/build-host.sh` (0 errors) if the C# side changes. No battery, no census, no oracle run until the end of 8d.
+
+### Handoff
+- 8d5a can start on the user's go (answers to decisions 7 and 8 and the correction 9). 8d5b and 8d5c wait for their decisions.
