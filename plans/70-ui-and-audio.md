@@ -6511,3 +6511,52 @@ Start HEAD `7b5f16a` (decisions 71-72, docs). Code commit `2b3a081`. Compile-onl
 2. **No live driver (open item 2, unchanged):** nothing calls `GlowState::update()` or `InvAlphaState::update()` per frame, and `apply_client_effects` has no live caller.
 3. **The draw takes the keeper's value only through `glow_input`;** no slot draw reads it live yet (the same as 8d5e).
 4. The sweep and the full gate set wait for the end of 8d (decision 63).
+
+## 8d6 status (2026-12-15): plan, parts 8d6a..8d6d; NO code, NO builds, NO probe runs; 8d6 NOT started
+
+Scope of this step: the plan only (the brief of 2026-12-15, docs only). Decision 72 asks for 8d6 to be built compile-only; the code waits for the next go, part by part, after the decisions below. Row 8d6 (line 139) is the scope; the gate there (recipe lists equal for 5 fixture inventories; the craft command gives vanilla's result) is the gate of 8d6c and 8d6a, run at the end of 8d (decision 63).
+
+### What is already native (not 8d6 work)
+- **The recipe book:** `rust/crates/terraria_rs/src/item/recipe_table.rs` (generated from `Recipe.cs`), `item/recipe.rs` (reverse recipes, quick lookups, derived sets), `item/recipe_export.rs` (ABI 37, the C# `RecipeBridge` route; plan 59 step 5).
+- **Availability over explicit inputs:** `item/recipe_avail.rs`: `collect_items`, `add_fake_counts`, `how_many_times`, `collected_enough`, `available_item_count`, `player_meets_environment`, `update_recipe_list`, `recipe_chests`, `owned_for_player`. The caller supplies the owned counts, the nearby chests and the environment.
+- **Decraft and shimmer:** `item/recipe_shimmer.rs` (plan 59 step 5c part 3).
+- **Coins for a price:** `shop_coins::buy_item` (8d5f-1), the path a reforge price can reuse.
+
+### What is NOT ported (the 8d6 work)
+| vanilla | lines (pristine) | state |
+|---|---|---|
+| `NewCraftingUI` class: `Draw` 397-654, `Update` 655-865, `Open`/`Close` 866-906, `ToggleInInventory` 926, `UpdateUI`/`DrawUI` 972-987, the grid class 46-95 and the filters 96-262 | `GameContent/UI/NewCraftingUI.cs` (995) | managed |
+| `CraftingUI`: `DrawRecipesList` 161-266, `DrawGridToggle` 267-335, `DrawCraftFromNearbyChestsToggle` 336-429, `DrawRecipesGrid` 446-571, scrolling 572-603 | `UI/CraftingUI.cs` (603) | managed |
+| the craft click: `CraftingRequests.CraftItem(recipe, num2)` (Main.cs 43180, the click in the crafting grid), the quick craft (`UILinksInitializer.cs` 2228) | `Main.cs` 43180; `GameContent/CraftingRequests.cs` 97-141 (`CraftItem`, `CreateResult` 122, `CraftLocally` 133, `CraftViaRequest` 142 is the multiplayer request path, netMode 2 only) | managed |
+| the crafting toggles: `NewCraftingUI.DrawUI` (Main.cs 42586), `CraftingUI.DrawGridToggle` (42605, id 11001), `DrawCraftFromNearbyChestsToggle` (42608, id 11003), in `DrawInventory` | `Main.cs` 42584-42610 | managed |
+| the crafting glow (`CraftingEffects.GetGlow`, `_mouseItemGlow`, `_justCraftedItemType`; 8d1c gap 1) | `ItemSlot.cs` 2508-2530; `GameContent/CraftingEffects` | not ported |
+| reforge: the button and its price (`BuyItem`, cooldown 60), `ReforgeItemInReforgeSlot` (the prefix roll `Prefix(-2)`, popups, particles), the reforge slot (slot 5, `ItemSlot.Handle`/`Draw`) | `Main.cs` 42527-42560, 42555-42557, 42784-42830 | not ported |
+| guide craft menu: `Main.InGuideCraftMenu`, `Main.guideItem`, `_resetForGuideItem` | `NewCraftingUI.cs` 236, 257, 280, 411, 441 | not ported |
+
+### Parts (compile-only each; one Haiku brief each, at most about 400 lines of change)
+| part | scope | files (pristine ranges) | data | decisions needed | gate |
+|---|---|---|---|---|---|
+| **8d6a** | the crafting window, the recipe list and its draw (read-only, no command) | new `trs_ui` crafting module; `NewCraftingUI.cs` 397-654, `CraftingUI.cs` 161-266, 446-603; `recipe_avail::update_recipe_list` | inventory rows (snapshot v44, yes); nearby chests (chest store, yes; the nearby list is managed `NearbyChests`); environment (nearby crafting tiles: NOT in the snapshot); window scroll and hover client-kept (the decision 59 pattern) | F1 (hover and scroll values), F5 (the owned and environment inputs), F10 (snapshot bump, if F5 needs one) | recipe lists equal for 5 fixture inventories (end of 8d) |
+| **8d6b** | the grid and craft-from-chests toggles, and the crafting glow | `CraftingUI.cs` 267-429; `Main.cs` 42584-42610; `ItemSlot.cs` 2508-2530 (the glow in the grid) | toggle states client-kept (new values); the glow's two values client-kept (new values); the glow draw reuses `GlowInput` (8d5g) | F3 (the two toggle states), F4 (the glow values) | draw record equal to vanilla per call (end of 8d) |
+| **8d6c** | the craft command: the click, the native local craft (ingredients from the inventory and nearby chests, the result into the carried item or the slot) | `Main.cs` 43180; `UILinksInitializer.cs` 2228; `CraftingRequests.cs` 97-141; `CreateResult` 122 | a new LOCAL COMMAND KIND (input); the consumption touches inventory rows (native) and chest rows (chest store, native); the result item uses `item::defaults` (native) or a host CALL (F11) | F2 (the command kind number and its input shape), F5 (the nearby chests for the ingredients), F11 (result creation native or CALL), F12 (multiplayer request path: declined to managed) | craft result equal to vanilla for the fixtures (end of 8d) |
+| **8d6d** | reforge (button, price, the roll, the reforge slot) and the guide craft menu | `Main.cs` 42527-42560, 42555-42557, 42784-42830; `NewCraftingUI.cs` 236, 257, 280, 411, 441 | a new LOCAL COMMAND KIND for the reforge (input); the price via `shop_coins::buy_item` (native); the reforge slot is an item (state: F7); the guide item (state: F8) | F7 (the RNG stream of the prefix roll, the reforge slot's owner), F8 (the guide item state), F2 (a second command kind) | the reforge roll and price equal to vanilla for fixture seeds (end of 8d) |
+
+Order: 8d6a, then 8d6b and 8d6c (both need 8d6a's inputs; 8d6c needs F2 first), then 8d6d (last: the RNG decision).
+
+### Decisions needed (the user; nothing is decided here)
+- **F1 (new client-kept values, 8d6a and 8d6b):** the crafting window's hover and scroll values, and the crafting glow values (`CraftingEffects._mouseItemGlow`, `_justCraftedItemType`, the 8d1c gap 1). Each is a new client-kept value: the user's OK is needed (as for `invAlpha`, decision 71).
+- **F2 (new input command kinds, 8d6c and 8d6d):** the craft click and the reforge click each need a LOCAL COMMAND KIND (the next free kind number after the existing ones; the user's OK for the input). Two kinds or one kind with a sub-code: the user chooses.
+- **F3 (client-kept toggles, 8d6b):** the grid toggle (id 11001) and the craft-from-nearby-chests toggle (id 11003): client-kept (the default in this plan), or a snapshot field (then a bump, ask first).
+- **F4 (glow values, 8d6b):** the crafting glow values as client-kept (F1), or sent through the client-effect section as a new kind (a second glow kind needs the user's OK; kind 25's flag bit 1 is another option, to be decided).
+- **F5 (the recipe inputs, 8d6a and 8d6c): the owned counts, the nearby chests and the environment.** Vanilla reads `NearbyChests.GetBanksInRangeOf` and `UpdateNearbyCraftingTiles` (managed, the host runs them in `Main.cs` 17596). The nearby list and the environment are not in the snapshot. Options: (a) a snapshot field for the environment and the nearby chest indices (a bump, ask first; the default is this); (b) the sim derives them from the tile grid and the chest store (no bump, but the sim must own the rule). The user chooses.
+- **F6 (vanilla difference, none proposed):** no difference is known yet. If the native craft or the reforge roll differs from vanilla (for example in the order of the chest consumption or the RNG draws), STOP and report, as the rules say.
+- **F7 (reforge, 8d6d):** (a) the RNG stream of the prefix roll (`Item.Prefix(-2)` draws from the managed generator today; the native port needs the same draws in the same order, or a stated difference); (b) the reforge slot's owner (the player's `reforgeItem` is a managed `Item` in `Main`; a native slot needs a snapshot row or a client-kept item, which is a new value).
+- **F8 (guide, 8d6d):** `Main.guideItem` and `InGuideCraftMenu` are client-kept (new values) or a snapshot field (a bump).
+- **F9 (recipe list and craft in multiplayer, 8d6c):** `CraftingRequests.CraftLocally` runs for netMode 0 and when all ingredients are local; `CraftViaRequest` is the server path (netMode 2). Native: local only; the request path stays managed (declined). The user confirms this split.
+- **F10 (snapshot bump):** only if F5 (a) or the reforge slot needs a field. Each bump needs the user's OK.
+- **F11 (result creation, 8d6c):** the crafted item's defaults and stack are native (`item::defaults`), or a managed `SetDefaults` CALL (a new CALL op needs the user's OK).
+- **F12 (declined paths):** the guide, the reforge and the multiplayer request remain managed until their parts say otherwise; each decline is named in its part's report.
+
+### Handoff
+- The next go: decisions F1-F5 and F7 (the parts 8d6a and 8d6b need F1, F3, F5; 8d6c needs F2 and F5; 8d6d needs F7 and F8). No code, no bump, no input bit, no CALL op until then.
+- The full gate set for 8d (decision 63) runs at the end of 8d, after 8d6a-8d6d, on the user's go.
