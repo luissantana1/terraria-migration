@@ -3925,3 +3925,583 @@ mod inventory_sort_tests {
         assert!(out.mouse_interface && out.hover_text.is_none() && st.mouse_over);
     }
 }
+
+// ---- plan 70, 8d5a: the world chest panel (ChestUI.cs 53-78 UpdateHover, 79-101 Draw, 102-180 DrawName, 182-305 DrawButton(s),
+// 324-356 DrawSlots for contexts 3 and 4 with the world chest; decisions 43, 59, 64). Bank modes (chest < -1) are 8d5b. ----
+
+/// `ChestUI.ButtonID` (ChestUI.cs 9-24).
+pub mod chest_button {
+    pub const LOOT_ALL: usize = 0;
+    pub const DEPOSIT_ALL: usize = 1;
+    pub const QUICK_STACK: usize = 2;
+    pub const RESTOCK: usize = 3;
+    pub const SORT: usize = 4;
+    pub const RENAME: usize = 5;
+    pub const RENAME_CANCEL: usize = 6;
+    pub const COUNT: usize = 7;
+}
+
+/// `Main.inventoryScale` as `ChestUI.Draw` and `DrawSlots` set it (ChestUI.cs 83, 358).
+pub const CHEST_SCALE: f32 = 0.755;
+/// The slot grid (`DrawSlots`: 10 columns, 4 rows) and its left edge (73).
+pub const CHEST_COLS: i32 = 10;
+pub const CHEST_ROWS: i32 = 4;
+pub const CHEST_LEFT: i32 = 73;
+/// `Chest.maxItems` of a world chest (`Chest.cs`, 40 items).
+pub const CHEST_SLOTS: usize = 40;
+/// The buttons' column x (`DrawButtons`, 506) and the name's x (`DrawName`, 504). Buttons are 26 apart from `invBottom + 40`.
+const CHEST_BUTTON_X: i32 = 506;
+const CHEST_NAME_X: f32 = 504.0;
+/// `UpdateHover`'s step and limits (ChestUI.cs 53-78).
+const CHEST_HOVER_STEP: f32 = 0.05;
+const CHEST_SCALE_MIN: f32 = 0.75;
+const CHEST_SCALE_MAX: f32 = 1.0;
+
+/// The chest's tile (`Main.tile[player.chestX, player.chestY]`): its type and frame, for the default name (`DrawName`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TileRef {
+    pub tile_type: i32,
+    pub frame_x: i32,
+}
+
+/// The English legacy strings the chest panel reads, resolved by the caller from the legacy keys of `trs_lang` (decision 4):
+/// `Lang.inter` (the whole array, by vanilla index), `Lang.chestType`, `Lang.chestType2`, `Lang.dresserType`, and the item name
+/// of id 3988 (`Lang.GetItemNameValue(3988)`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ChestLang {
+    pub inter: Vec<String>,
+    pub chest_type: Vec<String>,
+    pub chest_type2: Vec<String>,
+    pub dresser_type: Vec<String>,
+    pub item_3988: String,
+}
+
+/// `DrawName`'s default name of a world chest with an empty name (ChestUI.cs 135-158): tile 21 is `chestType[frameX / 36]`,
+/// tile 467 with `frameX / 36 == 4` is item 3988, other 467 is `chestType2[frameX / 36]`, tile 88 is `dresserType[frameX / 54]`.
+/// Any other tile gives the empty text. A frame index outside the vanilla array gives the empty text (vanilla would throw).
+pub fn default_chest_name(tile: TileRef, lang: &ChestLang) -> String {
+    let at = |v: &[String], i: i32| -> String {
+        if i < 0 {
+            String::new()
+        } else {
+            v.get(i as usize).cloned().unwrap_or_default()
+        }
+    };
+    match tile.tile_type {
+        21 => at(&lang.chest_type, tile.frame_x / 36),
+        467 if tile.frame_x / 36 == 4 => lang.item_3988.clone(),
+        467 => at(&lang.chest_type2, tile.frame_x / 36),
+        88 => at(&lang.dresser_type, tile.frame_x / 54),
+        _ => String::new(),
+    }
+}
+
+/// The rename text field of the chest panel (decision 43: client-kept, not in the snapshot). `active` is `Main.editChest`,
+/// `text` is `Main.npcChatText`, and the caret is `Main.instance.textBlinkerCount` and `textBlinkerState` (ChestUI.cs 170-177).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ChestRenameField {
+    pub active: bool,
+    pub text: Vec<u16>,
+    pub blinker_count: i32,
+    pub blinker_state: u8,
+}
+
+impl ChestRenameField {
+    /// One caret step, as `DrawName` runs it on each draw while editing: the count goes up, and at 20 the state flips and the
+    /// count is reset.
+    pub fn step_caret(&mut self) {
+        self.blinker_count += 1;
+        if self.blinker_count >= 20 {
+            self.blinker_state = if self.blinker_state == 0 { 1 } else { 0 };
+            self.blinker_count = 0;
+        }
+    }
+}
+
+/// The chest panel's client-kept state (decisions 59 and 64): the button scales and hover flags (`ChestUI.ButtonScale`,
+/// `ButtonHovered`, zero scales at start as `new float[]`), the scroll row (`StartingRowForDrawing`, clamped at each draw),
+/// the last highest row (`LastHighestChestRow`), and the rename field (decision 43).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ChestUiState {
+    pub button_scale: [f32; chest_button::COUNT],
+    pub button_hovered: [bool; chest_button::COUNT],
+    pub starting_row: i32,
+    pub last_highest_row: i32,
+    pub rename: ChestRenameField,
+}
+
+/// The chest panel's inputs that are not the client's draw state. `name` is the open chest's name (the snapshot's name units,
+/// `name_len` of them; empty when it has none).
+#[derive(Clone)]
+pub struct ChestPanelInput<'a> {
+    /// `Main.mouseX`, `Main.mouseY` (screen pixels).
+    pub mouse: [i32; 2],
+    /// `PlayerInput.IgnoreMouseInterface`.
+    pub ignore_mouse_interface: bool,
+    /// `Main.mouseLeft`, `Main.mouseLeftRelease`.
+    pub mouse_left: bool,
+    pub mouse_left_release: bool,
+    /// `player[myPlayer].chest`: -1 when closed; the world chest is > -1 (the bank ids are 8d5b).
+    pub chest: i32,
+    /// `PipsUseGrid` or `NewCraftingUI.Visible`: vanilla's `Draw` gate also hides the panel (and resets the buttons).
+    pub hidden_by_ui: bool,
+    /// `Main.instance.invBottom`.
+    pub inv_bottom: i32,
+    /// `Main.mouseTextColor`.
+    pub mouse_text_color: u8,
+    /// `Main.OurFavoriteColor` (the colour of a hovered button).
+    pub our_favorite_color: [u8; 4],
+    /// The open chest's name (UTF-16 units), empty for an unnamed chest.
+    pub name: &'a [u16],
+    /// The chest's tile, for the default name.
+    pub tile: TileRef,
+    /// The English legacy strings.
+    pub lang: &'a ChestLang,
+}
+
+/// What the chest panel writes outside the draw (the hooks of vanilla's branches).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ChestPanelOut {
+    /// The panel drew (the gate passed and the chest is a world chest).
+    pub drawn: bool,
+    /// `player[myPlayer].mouseInterface = true` (the panel, a slot or a button took the mouse).
+    pub mouse_interface: bool,
+    /// The button whose click vanilla runs (`LootAll` ... `SortChest`, `RenameChest`, `RenameChestCancel`): the caller routes it.
+    /// The buttons 0-4 are native commands (8d2e); 5 and 6 are the client's rename.
+    pub clicked_button: Option<usize>,
+    /// `SoundEngine.PlaySound(12)` from `UpdateHover` when a button was entered: the count of such sounds.
+    pub tick_sounds: u32,
+    /// The slot index whose box holds the mouse (`ItemSlot.Handle` is the caller's, the clicks are native since 8d2e).
+    pub hovered_slot: Option<usize>,
+}
+
+/// `Utils.FloatIntersect` (Utils.cs 998-1005) on boxes `(x, y, w, h)`: the edges count as touching.
+fn float_intersect(r1: [f32; 4], r2: [f32; 4]) -> bool {
+    !(r1[0] > r2[0] + r2[2] || r1[1] > r2[1] + r2[3] || r1[0] + r1[2] < r2[0] || r1[1] + r1[3] < r2[1])
+}
+
+/// The mouse as a zero-size box (`Utils.FloatIntersect(Main.mouseX, Main.mouseY, 0f, 0f, ...)`).
+fn mouse_box(m: [i32; 2]) -> [f32; 4] {
+    [m[0] as f32, m[1] as f32, 0.0, 0.0]
+}
+
+/// The top-left corner of slot `(i, j)` of the chest grid (`DrawSlots` 375-376: `73 + i * 56 * s`, `invBottom + j * 56 * s`, truncated).
+pub fn chest_slot_origin(i: i32, j: i32, inv_bottom: i32) -> [i32; 2] {
+    let x = (CHEST_LEFT as f32 + (i * 56) as f32 * CHEST_SCALE) as i32;
+    let y = (inv_bottom as f32 + (j * 56) as f32 * CHEST_SCALE) as i32;
+    [x, y]
+}
+
+/// `ChestUI.UpdateHover(ID, hovering)` (ChestUI.cs 53-78): the scale grows by 0.05 (to 1) while hovered and shrinks (to 0.75)
+/// otherwise; a new hover plays sound 12 (`out.tick_sounds`).
+pub fn chest_update_hover(state: &mut ChestUiState, out: &mut ChestPanelOut, id: usize, hovering: bool) {
+    if hovering {
+        if !state.button_hovered[id] {
+            out.tick_sounds += 1;
+        }
+        state.button_hovered[id] = true;
+        state.button_scale[id] += CHEST_HOVER_STEP;
+        if state.button_scale[id] > CHEST_SCALE_MAX {
+            state.button_scale[id] = CHEST_SCALE_MAX;
+        }
+    } else {
+        state.button_hovered[id] = false;
+        state.button_scale[id] -= CHEST_HOVER_STEP;
+        if state.button_scale[id] < CHEST_SCALE_MIN {
+            state.button_scale[id] = CHEST_SCALE_MIN;
+        }
+    }
+}
+
+/// The English label of a chest button (`DrawButton`, ChestUI.cs 191-213): `Lang.inter` 29, 30, 31, 82, 122; rename is 47 while
+/// editing and 61 otherwise; the cancel is 63.
+fn chest_button_label(lang: &ChestLang, id: usize, editing: bool) -> String {
+    let idx = match id {
+        chest_button::LOOT_ALL => 29,
+        chest_button::DEPOSIT_ALL => 30,
+        chest_button::QUICK_STACK => 31,
+        chest_button::RESTOCK => 82,
+        chest_button::SORT => 122,
+        chest_button::RENAME => {
+            if editing {
+                47
+            } else {
+                61
+            }
+        }
+        _ => 63,
+    };
+    lang.inter.get(idx).cloned().unwrap_or_default()
+}
+
+/// The name line (`DrawName`, ChestUI.cs 102-180): the rename text while editing, else the chest's name, else the tile's default
+/// name. Its colour is `Color.White * (1 - (255 - mouseTextColor) / 255 * 0.5)` with alpha 255. While editing, the caret is drawn
+/// after the text (the IME composition is a named gap).
+fn draw_chest_name(batch: &mut UiBatch, fonts: &TextFonts, input_text: &TextInput, state: &mut ChestUiState, input: &ChestPanelInput) -> Result<(), UiError> {
+    let text: Vec<u16> = if state.rename.active {
+        state.rename.text.clone()
+    } else if !input.name.is_empty() {
+        input.name.to_vec()
+    } else {
+        default_chest_name(input.tile, input.lang).encode_utf16().collect()
+    };
+    let factor = 1.0 - (255.0 - input.mouse_text_color as f32) / 255.0 * 0.5;
+    let mut color = color_mul([255, 255, 255, 255], factor);
+    color[3] = 255;
+    let pos = [CHEST_NAME_X, input.inv_bottom as f32];
+    let _ = draw_with_shadow(batch, fonts, FontId::MouseText, &text, pos, color, 0.0, [0.0, 0.0], [1.0, 1.0], -1.0, 1.5, input_text)?;
+    if state.rename.active {
+        let w = measure(fonts, FontId::MouseText, &text)[0];
+        state.rename.step_caret();
+        if state.rename.blinker_state == 1 {
+            let caret = [CHEST_NAME_X + w, input.inv_bottom as f32];
+            let _ = draw_with_shadow(batch, fonts, FontId::MouseText, &[b'|' as u16], caret, color, 0.0, [0.0, 0.0], [1.0, 1.0], -1.0, 1.5, input_text)?;
+        }
+    }
+    Ok(())
+}
+
+/// One button (`DrawButton`, ChestUI.cs 182-305): drawn at `(506 + half width, invBottom + 40 + 26 * id)`, scaled by its
+/// `ButtonScale`, coloured with the favourite colour while hovered. The hit box is the text box (widened by 10 on the left and
+/// 16 wide when the button is already hovered). The click (`mouseLeft && mouseLeftRelease`) is reported, not run.
+fn draw_chest_button(batch: &mut UiBatch, fonts: &TextFonts, input_text: &TextInput, state: &mut ChestUiState, input: &ChestPanelInput, out: &mut ChestPanelOut, id: usize) -> Result<(), UiError> {
+    let editing = state.rename.active;
+    if id == chest_button::RENAME_CANCEL && !editing {
+        chest_update_hover(state, out, id, false);
+        return Ok(());
+    }
+    let label: Vec<u16> = chest_button_label(input.lang, id, editing).encode_utf16().collect();
+    let y = input.inv_bottom + 40 + (id as i32) * 26;
+    let v = measure(fonts, FontId::MouseText, &label);
+    let num = state.button_scale[id];
+    // `Color.White * 0.97 * factor` with alpha 255 (the first assignment of vanilla's colour is overwritten).
+    let factor = 1.0 - (255.0 - input.mouse_text_color as f32) / 255.0 * 0.5;
+    let mut base = color_mul(color_mul([255, 255, 255, 255], 0.97), factor);
+    base[3] = 255;
+    let num2 = (v[0] * num / 2.0) as i32;
+    let x = CHEST_BUTTON_X + num2;
+    let mut flag = float_intersect(mouse_box(input.mouse), [(x - num2) as f32, (y - 12) as f32, v[0] * num, 24.0]);
+    if state.button_hovered[id] {
+        flag = float_intersect(mouse_box(input.mouse), [(x - num2 - 10) as f32, (y - 12) as f32, v[0] * num + 16.0, 24.0]);
+    }
+    let color = if flag { input.our_favorite_color } else { base };
+    let _ = draw_with_shadow(batch, fonts, FontId::MouseText, &label, [x as f32, y as f32], color, 0.0, [v[0] / 2.0, v[1] / 2.0], [num, num], -1.0, 1.5, input_text)?;
+    if !flag {
+        chest_update_hover(state, out, id, false);
+        return Ok(());
+    }
+    chest_update_hover(state, out, id, true);
+    if input.ignore_mouse_interface {
+        return Ok(());
+    }
+    out.mouse_interface = true;
+    if input.mouse_left && input.mouse_left_release {
+        out.clicked_button = Some(id);
+    }
+    Ok(())
+}
+
+/// The slot grid of a world chest (`DrawSlots`, ChestUI.cs 324-356, contexts 3): `items` are the chest's 40 rows (the caller builds
+/// them from the snapshot's container section). The scroll row is clamped as vanilla does (`num3`, always 0 for 40 items), and
+/// the slots are drawn through `draw_inventory_slot` with the coin state of contexts 3-4 (`ChestEntries`). Each slot under the
+/// mouse (not ignored) is reported as `hovered_slot`. The grid's own box takes the mouse too.
+fn draw_chest_slots(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input_text: &TextInput, f: &crate::slot::SlotFrame, state: &mut ChestUiState, input: &ChestPanelInput, items: &[crate::slot::InvItem], coin: &mut crate::coin::CoinSlotState, out: &mut ChestPanelOut) -> Result<(), crate::slot::SlotDrawError> {
+    let max_items = items.len() as i32;
+    let num3 = ((max_items as f64 / CHEST_COLS as f64).ceil() - CHEST_ROWS as f64).max(0.0) as i32;
+    state.starting_row = state.starting_row.clamp(0, num3);
+    state.last_highest_row = num3;
+    let s = CHEST_SCALE;
+    let grid_w = (CHEST_COLS as f32 * 56.0 * s) as i32;
+    let grid_h = (CHEST_ROWS as f32 * 56.0 * s) as i32;
+    let [mx, my] = input.mouse;
+    if mx >= CHEST_LEFT && mx < CHEST_LEFT + grid_w && my >= input.inv_bottom && my < input.inv_bottom + grid_h && !input.ignore_mouse_interface {
+        out.mouse_interface = true;
+    }
+    let back = assets.get("Images/Inventory_Back");
+    let back_box = [back.size[0] as f32 * s, back.size[1] as f32 * s];
+    for i in 0..CHEST_COLS {
+        for j in 0..CHEST_ROWS {
+            let idx = i + j * CHEST_COLS + state.starting_row * CHEST_COLS;
+            if idx as usize >= items.len() {
+                continue;
+            }
+            let [x, y] = chest_slot_origin(i, j, input.inv_bottom);
+            if float_intersect(mouse_box(input.mouse), [x as f32, y as f32, back_box[0], back_box[1]]) && !input.ignore_mouse_interface {
+                out.mouse_interface = true;
+                out.hovered_slot = Some(idx as usize);
+            }
+            let it = &items[idx as usize];
+            let cd = coin.update_draw_state(idx as usize, 3, coin_item(it));
+            let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 3, slot: idx, position: [x as f32, y as f32], light: [0, 0, 0, 0], scale: s, count: -1, animated: it.animated, pulse: 0 };
+            crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &cd, input_text)?;
+        }
+    }
+    Ok(())
+}
+
+/// `ChestUI.Draw` (ChestUI.cs 79-101) for a world chest: the panel's gate is `chest != -1 && !hidden_by_ui`. Open, it takes the
+/// mouse on its box (73, invBottom, 560 x 224 at the chest scale), draws the name, the buttons and the 10 x 4 slots. Closed or
+/// hidden, the buttons reset to scale 0.75 and not hovered (vanilla's else branch) and nothing is drawn. A bank (`chest < -1`) is
+/// not drawn here (8d5b), and the state is not touched.
+pub fn chest_panel(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input_text: &TextInput, f: &crate::slot::SlotFrame, state: &mut ChestUiState, input: &ChestPanelInput, items: &[crate::slot::InvItem], coin: &mut crate::coin::CoinSlotState) -> Result<ChestPanelOut, crate::slot::SlotDrawError> {
+    let mut out = ChestPanelOut::default();
+    if input.chest == -1 || input.hidden_by_ui {
+        state.button_scale = [CHEST_SCALE_MIN; chest_button::COUNT];
+        state.button_hovered = [false; chest_button::COUNT];
+        return Ok(out);
+    }
+    if input.chest < -1 {
+        return Ok(out);
+    }
+    out.drawn = true;
+    if float_intersect(mouse_box(input.mouse), [CHEST_LEFT as f32, input.inv_bottom as f32, 560.0 * CHEST_SCALE, 224.0 * CHEST_SCALE]) {
+        out.mouse_interface = true;
+    }
+    draw_chest_name(batch, fonts, input_text, state, input)?;
+    for id in 0..chest_button::COUNT {
+        draw_chest_button(batch, fonts, input_text, state, input, &mut out, id)?;
+    }
+    draw_chest_slots(batch, assets, fonts, input_text, f, state, input, items, coin, &mut out)?;
+    Ok(out)
+}
+
+#[cfg(test)]
+mod chest_panel_tests {
+    use super::*;
+    use crate::slot::{InvItem, SlotFrame};
+    use std::rc::Rc;
+    use terraria_rs::item_record::ItemRecord;
+    use trs_render::ui::UiCall;
+    use trs_render::{Blend, TextureId};
+
+    fn assets() -> Assets {
+        let mut a = Assets::new();
+        a.add("Images/Inventory_Back", 52, 52);
+        a.add("Images/Inventory_Back5", 52, 52);
+        a.add("Images/Inventory_Back2", 52, 52);
+        a.add("Images/Coin_0", 64, 512);
+        a
+    }
+
+    /// Five empty fonts (no glyphs, no pages): the paths tested here draw no text (air slots, closed and bank gates).
+    fn empty_fonts(a: &mut Assets) -> Rc<TextFonts> {
+        let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+        let entries = (0..5)
+            .map(|_| crate::textdraw::FontEntry {
+                font: trs_assets::font::Font { pages: Vec::new(), glyphs: std::collections::HashMap::new(), spacing: 0.0, line_spacing: 0, default_char: ' ' },
+                pages: Vec::new(),
+            })
+            .collect();
+        TextFonts::new(entries, glyph, false)
+    }
+
+    fn batch() -> UiBatch {
+        let mut b = UiBatch::new();
+        b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+        b
+    }
+
+    fn frame() -> SlotFrame {
+        SlotFrame {
+            selected_item: 0,
+            hotbar: 0,
+            has_override: false,
+            inventory_back: [255, 255, 255, 255],
+            mouse_text_colour: 255,
+            ess_scale: 1.0,
+            g_fade: 255,
+            disco: [0, 0, 0],
+            new_and_shiny_override: false,
+            do_glowing_mouse_item_draw: false,
+            owned_notification_projectiles: false,
+            potion_delay: 0,
+            potion_delay_time: 0,
+            mana_potion_delay: 0,
+        }
+    }
+
+    fn lang() -> ChestLang {
+        let mut inter = vec![String::new(); 129];
+        inter[29] = "Loot All".into();
+        inter[47] = "Confirm".into();
+        inter[61] = "Rename".into();
+        inter[63] = "Cancel".into();
+        ChestLang {
+            inter,
+            chest_type: vec!["Wooden".into(), "Gold".into()],
+            chest_type2: vec!["Locked".into(), "Ice".into()],
+            dresser_type: vec!["Dresser A".into(), "Dresser B".into()],
+            item_3988: "Ice Chest".into(),
+        }
+    }
+
+    fn input<'a>(lang: &'a ChestLang, chest: i32) -> ChestPanelInput<'a> {
+        ChestPanelInput {
+            mouse: [0, 0],
+            ignore_mouse_interface: false,
+            mouse_left: false,
+            mouse_left_release: false,
+            chest,
+            hidden_by_ui: false,
+            inv_bottom: 100,
+            mouse_text_color: 255,
+            our_favorite_color: [255, 200, 0, 255],
+            name: &[],
+            tile: TileRef { tile_type: 21, frame_x: 0 },
+            lang,
+        }
+    }
+
+    fn air_items() -> Vec<InvItem> {
+        vec![InvItem { item: ItemRecord::default(), color: [0; 4], animated: false }; CHEST_SLOTS]
+    }
+
+    fn texture_dsts(b: &UiBatch, id: TextureId) -> Vec<Dst> {
+        b.calls()
+            .iter()
+            .filter_map(|c| match c {
+                UiCall::Texture { texture, dst, .. } if *texture == id => Some(*dst),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn grid_is_ten_by_four_at_vanilla_positions() {
+        assert_eq!((CHEST_COLS, CHEST_ROWS, CHEST_SLOTS), (10, 4, 40));
+        assert_eq!(chest_slot_origin(0, 0, 100), [73, 100]);
+        // 9 * 56 * 0.755 = 380.52 -> 453.52 -> 453; 3 * 56 * 0.755 = 126.84 -> 226.84 -> 226.
+        assert_eq!(chest_slot_origin(9, 3, 100), [453, 226]);
+    }
+
+    #[test]
+    fn forty_slots_draw_in_a_ten_by_four_grid_with_the_context_3_background() {
+        let mut a = assets();
+        let fonts = empty_fonts(&mut a);
+        let mut b = batch();
+        let mut st = ChestUiState::default();
+        let lang = lang();
+        let inp = input(&lang, 3);
+        let mut coin = crate::coin::CoinSlotState::default();
+        let mut out = ChestPanelOut::default();
+        draw_chest_slots(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &inp, &air_items(), &mut coin, &mut out).unwrap();
+        let back5 = a.get("Images/Inventory_Back5").id;
+        let dsts = texture_dsts(&b, back5);
+        assert_eq!(dsts.len(), 40);
+        assert_eq!(dsts[0], Dst::Pos([73.0, 100.0]));
+        assert_eq!(dsts[39], Dst::Pos([453.0, 226.0]));
+        assert_eq!((st.starting_row, st.last_highest_row), (0, 0));
+        assert_eq!(out.hovered_slot, None);
+    }
+
+    #[test]
+    fn a_coin_in_a_chest_slot_draws_the_coin_and_touches_only_the_chest_entries() {
+        let mut a = assets();
+        let fonts = empty_fonts(&mut a);
+        let mut b = batch();
+        let mut st = ChestUiState::default();
+        let lang = lang();
+        let inp = input(&lang, 3);
+        let mut coin = crate::coin::CoinSlotState::default();
+        let mut items = air_items();
+        items[2].item = ItemRecord { type_: 71, stack: 1, glow_mask: -1, ..ItemRecord::default() };
+        let mut out = ChestPanelOut::default();
+        draw_chest_slots(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &inp, &items, &mut coin, &mut out).unwrap();
+        let coin_tex = a.get("Images/Coin_0").id;
+        assert!(texture_dsts(&b, coin_tex).len() == 1, "one coin drawn through the context 3 path");
+        assert_eq!(coin.inventory, crate::coin::CoinSlotState::default().inventory, "the inventory coin state is untouched");
+    }
+
+    #[test]
+    fn hover_steps_the_scale_and_plays_one_sound_per_entry() {
+        let mut st = ChestUiState { button_scale: [0.75; chest_button::COUNT], ..Default::default() };
+        let mut out = ChestPanelOut::default();
+        chest_update_hover(&mut st, &mut out, chest_button::SORT, true);
+        assert!(st.button_hovered[chest_button::SORT]);
+        assert!((st.button_scale[chest_button::SORT] - 0.8).abs() < 1e-6);
+        assert_eq!(out.tick_sounds, 1);
+        chest_update_hover(&mut st, &mut out, chest_button::SORT, true);
+        assert_eq!(out.tick_sounds, 1, "a button still hovered plays no sound");
+        // Leaving shrinks by 0.05 and clamps at 0.75.
+        chest_update_hover(&mut st, &mut out, chest_button::SORT, false);
+        chest_update_hover(&mut st, &mut out, chest_button::SORT, false);
+        assert!(!st.button_hovered[chest_button::SORT]);
+        assert_eq!(st.button_scale[chest_button::SORT], 0.75);
+        // The scale tops out at 1.
+        st.button_scale[0] = 0.98;
+        chest_update_hover(&mut st, &mut out, 0, true);
+        assert_eq!(st.button_scale[0], 1.0);
+    }
+
+    #[test]
+    fn hit_box_counts_its_edges() {
+        let r = [10.0, 10.0, 5.0, 5.0];
+        assert!(float_intersect(mouse_box([10, 10]), r));
+        assert!(float_intersect(mouse_box([15, 15]), r));
+        assert!(!float_intersect(mouse_box([16, 10]), r));
+        assert!(!float_intersect(mouse_box([9, 12]), r));
+    }
+
+    #[test]
+    fn button_labels_are_the_english_legacy_strings() {
+        let l = lang();
+        assert_eq!(chest_button_label(&l, chest_button::LOOT_ALL, false), "Loot All");
+        assert_eq!(chest_button_label(&l, chest_button::RENAME, true), "Confirm");
+        assert_eq!(chest_button_label(&l, chest_button::RENAME, false), "Rename");
+        assert_eq!(chest_button_label(&l, chest_button::RENAME_CANCEL, true), "Cancel");
+    }
+
+    #[test]
+    fn default_name_follows_the_tile_type_and_frame() {
+        let l = lang();
+        let t = |tile_type, frame_x| default_chest_name(TileRef { tile_type, frame_x }, &l);
+        assert_eq!(t(21, 36), "Gold");
+        assert_eq!(t(21, 36 * 99), "", "a frame past the array gives the empty text");
+        assert_eq!(t(467, 36 * 4), "Ice Chest");
+        assert_eq!(t(467, 36), "Ice");
+        assert_eq!(t(88, 54), "Dresser B");
+        assert_eq!(t(1, 0), "");
+    }
+
+    #[test]
+    fn rename_caret_flips_every_twenty_steps() {
+        let mut r = ChestRenameField { active: true, text: vec![b'A' as u16], ..Default::default() };
+        for _ in 0..19 {
+            r.step_caret();
+        }
+        assert_eq!((r.blinker_count, r.blinker_state), (19, 0));
+        r.step_caret();
+        assert_eq!((r.blinker_count, r.blinker_state), (0, 1));
+        assert_eq!(r.text, vec![b'A' as u16], "the text is client-kept and unchanged by the caret");
+    }
+
+    #[test]
+    fn closed_and_hidden_chests_reset_the_buttons_and_draw_nothing() {
+        let mut a = assets();
+        let fonts = empty_fonts(&mut a);
+        let lang = lang();
+        for (chest, hidden) in [(-1, false), (3, true)] {
+            let mut b = batch();
+            let mut st = ChestUiState { button_scale: [1.0; chest_button::COUNT], button_hovered: [true; chest_button::COUNT], ..Default::default() };
+            let mut coin = crate::coin::CoinSlotState::default();
+            let inp = ChestPanelInput { hidden_by_ui: hidden, ..input(&lang, chest) };
+            let out = chest_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &inp, &air_items(), &mut coin).unwrap();
+            assert!(!out.drawn && b.calls().is_empty());
+            assert_eq!(st.button_scale, [0.75; chest_button::COUNT]);
+            assert_eq!(st.button_hovered, [false; chest_button::COUNT]);
+        }
+    }
+
+    #[test]
+    fn a_bank_is_not_drawn_here_and_keeps_the_state() {
+        let mut a = assets();
+        let fonts = empty_fonts(&mut a);
+        let lang = lang();
+        let mut b = batch();
+        let mut st = ChestUiState { button_scale: [0.9; chest_button::COUNT], ..Default::default() };
+        let mut coin = crate::coin::CoinSlotState::default();
+        let out = chest_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &input(&lang, -2), &air_items(), &mut coin).unwrap();
+        assert!(!out.drawn && b.calls().is_empty());
+        assert_eq!(st.button_scale, [0.9; chest_button::COUNT]);
+    }
+}

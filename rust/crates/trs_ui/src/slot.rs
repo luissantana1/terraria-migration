@@ -174,8 +174,9 @@ pub(crate) fn check_hooks(f: &SlotFrame, d: &SlotDraw) -> Result<(), SlotDrawErr
         return Ok(());
     }
     // The coin path (ItemSlot.cs 2500) runs in every context vanilla draws a slot in: the inventory contexts 0, 1, 2 and 6 (8d3b,
-    // 8d3c) and the hotbar 13 and 36 (8d3c, with the default coin state). Contexts 3-4 (chests) are 8d5; the rest keep the hook.
-    if is_a_coin(it.type_) && !matches!(d.context, 0 | 1 | 2 | 6 | 13 | 36) {
+    // 8d3c), the chest contexts 3 and 4 (8d5a, `ChestEntries`) and the hotbar 13 and 36 (8d3c, with the default coin state).
+    // The rest keep the hook.
+    if is_a_coin(it.type_) && !matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 13 | 36) {
         return Err(SlotDrawError::Coin);
     }
     if d.animated {
@@ -383,7 +384,9 @@ pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
 }
 
 /// The inventory contexts of `draw_inventory_slot` (plan 70, 8d1b1): 0 (the grid, `DrawInventory` Main.cs 41905-41926), 2 (the ammo
-/// row, 42652-42672) and 6 (the trash slot, `DrawTrashItemSlot` 43251-43268).
+/// row, 42652-42672) and 6 (the trash slot, `DrawTrashItemSlot` 43251-43268). Plus the chest contexts 3 and 4 (plan 70, 8d5a:
+/// `ChestUI.DrawSlots` for the world chest, backgrounds 5 and 2; the coin path uses `ChestEntries`, the glow of contexts 3-4 is
+/// a named gap as the contexts 0 and 2 glow is).
 ///
 /// Ported from `ItemSlot.Draw` (ItemSlot.cs 2083-2783) for these contexts, with the same draw order: the background (2127-2226,
 /// the favourite background 10 for contexts 0 and 2, background 9 for slot < 10 of context 0, background 7 for context 6, the
@@ -407,7 +410,7 @@ pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
 /// a slot with no coin animation. A coin (`IsACoin`, types 71-74) and an air slot still fading (`fade_item > 0`) are drawn by the
 /// coin path (`CoinSlot.DrawItemCoin`, ItemSlot.cs 2500-2506); the coin stack text uses `stackTextScale` and the overload alpha.
 pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput) -> Result<(), SlotDrawError> {
-    assert!(matches!(d.context, 0 | 1 | 2 | 6), "slot draw: context {} is not an inventory context (0, 1, 2 or 6)", d.context);
+    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6), "slot draw: context {} is not an inventory context (0, 1, 2, 3, 4 or 6)", d.context);
     let color = if d.light == TRANSPARENT { WHITE } else { d.light };
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
@@ -491,6 +494,13 @@ fn inventory_background(f: &SlotFrame, d: &SlotDraw) -> Result<(&'static str, [u
     }
     if d.context == 6 {
         return Ok(("Images/Inventory_Back7", back));
+    }
+    // 3 (the world chest, ChestUI.DrawSlots) is background 5, 4 (the bank) is background 2 (ItemSlot.cs 2195-2199, 8d5a).
+    if d.context == 3 {
+        return Ok(("Images/Inventory_Back5", back));
+    }
+    if d.context == 4 {
+        return Ok(("Images/Inventory_Back2", back));
     }
     Ok(("Images/Inventory_Back", back))
 }
@@ -761,11 +771,11 @@ mod coin_draw_tests {
     #[test]
     fn coin_hook_is_lifted_for_inventory_contexts_only() {
         let f = slot_frame();
-        for ctx in [0, 1, 2, 6, 13, 36] {
+        for ctx in [0, 1, 2, 3, 4, 6, 13, 36] {
             assert!(check_hooks(&f, &frame_of(71, 1, ctx)).is_ok(), "context {ctx} draws the coin");
         }
-        // Chests (3, 4 until 8d5) keep the named hook.
-        for ctx in [3, 4] {
+        // Other contexts keep the named hook (the shop, 15, is 8d5c).
+        for ctx in [15, 32] {
             assert_eq!(check_hooks(&f, &frame_of(72, 2, ctx)), Err(SlotDrawError::Coin), "context {ctx}");
         }
         // An air slot passes the hooks (the fade-out path), for any context.

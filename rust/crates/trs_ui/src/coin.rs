@@ -6,9 +6,8 @@
 //! operation order. The state is keyed on the tables only: no clock and no random draw.
 //!
 //! Scope of this module: the state, the animation step and the draw-state values. The drawing of the coin (texture,
-//! `DrawItemCoin`) is 8d3b. Contexts 3 and 4 (`ChestEntries[200]`) are 8d5 and are NOT ported here: `force_slot_state`
-//! ignores them and `update_draw_state` returns the default state for them, so a caller must not use them before 8d5.
-//! `Savings[4]` is held (state only); the bank-coin callers come with 8d5 and 8d6.
+//! `DrawItemCoin`) is 8d3b. Contexts 3 and 4 use `ChestEntries[200]` (plan 70, 8d5a; held here as `CoinSlotState::chest`):
+//! the world chest's slots 0-39 draw through it. `Savings[4]` is held (state only); the bank-coin callers come with 8d5b and 8d5c.
 
 use terraria_rs::item::id_sets::COMMON_COIN;
 use terraria_rs::player::PLAYER_FX_COIN_STATE;
@@ -68,6 +67,8 @@ pub const SPIN_ANIM_MODULO: i32 = 14;
 pub const SAVINGS_LEN: usize = 4;
 /// `InventoryEntries` length (`CoinSlot.InventoryEntries = new CoinEntry[59]`): slots 0-58, contexts 0-2.
 pub const INVENTORY_LEN: usize = 59;
+/// `ChestEntries` length (`CoinSlot.ChestEntries = new CoinEntry[200]`): slots 0-199, contexts 3-4 (8d5a).
+pub const CHEST_LEN: usize = 200;
 /// `ItemID` of the 'Coins' item type that vanilla tests literally in `UpdateState` (`Type == 3817`).
 const TYPE_3817: i32 = 3817;
 
@@ -237,16 +238,21 @@ impl CoinEntry {
     }
 }
 
-/// The coin state the client keeps (decision 53): `CoinSlot.InventoryEntries` and `CoinSlot.Savings`.
+/// The coin state the client keeps (decision 53): `CoinSlot.InventoryEntries`, `CoinSlot.ChestEntries` (8d5a) and `CoinSlot.Savings`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CoinSlotState {
     pub inventory: [CoinEntry; INVENTORY_LEN],
+    pub chest: [CoinEntry; CHEST_LEN],
     pub savings: [CoinEntry; SAVINGS_LEN],
 }
 
 impl Default for CoinSlotState {
     fn default() -> Self {
-        CoinSlotState { inventory: [CoinEntry::default(); INVENTORY_LEN], savings: [CoinEntry::default(); SAVINGS_LEN] }
+        CoinSlotState {
+            inventory: [CoinEntry::default(); INVENTORY_LEN],
+            chest: [CoinEntry::default(); CHEST_LEN],
+            savings: [CoinEntry::default(); SAVINGS_LEN],
+        }
     }
 }
 
@@ -257,9 +263,12 @@ impl CoinSlotState {
     }
 
     /// `CoinSlot.UpdateSlotAnims`: one step for every entry held here, once per frame (`Main.Draw`, Main.cs 45869).
-    /// The vanilla order is Savings, then the chest entries (8d5, not held here), then the inventory entries.
+    /// The vanilla order is Savings, then the chest entries, then the inventory entries.
     pub fn update_slot_anims(&mut self) {
         for e in self.savings.iter_mut() {
+            e.update_anim();
+        }
+        for e in self.chest.iter_mut() {
             e.update_anim();
         }
         for e in self.inventory.iter_mut() {
@@ -268,21 +277,24 @@ impl CoinSlotState {
     }
 
     /// `CoinSlot.ForceSlotState(slot, context, item)`: reset of a slot's coin animation, called by the slot clicks. Contexts
-    /// 0-2 reset `InventoryEntries[slot]`; contexts 3-4 are 8d5 and are ignored here. The reset reaches the client as an
+    /// 0-2 reset `InventoryEntries[slot]`, contexts 3-4 reset `ChestEntries[slot]` (8d5a). The reset reaches the client as an
     /// effect message from the sim (decision 54, part 8d3d), not from this call.
     pub fn force_slot_state(&mut self, slot: usize, context: i32, item: CoinItem) {
-        if (0..=2).contains(&context) {
-            self.inventory[slot].force_state(item.item_type, item.stack);
+        match context {
+            0..=2 => self.inventory[slot].force_state(item.item_type, item.stack),
+            3 | 4 => self.chest[slot].force_state(item.item_type, item.stack),
+            _ => {}
         }
     }
 
-    /// `CoinSlot.UpdateDrawState(slot, context, item)`: called on every `ItemSlot.Draw` (contexts 0-2, ItemSlot.cs 2333),
-    /// air slots included. Other contexts return the default state (contexts 3-4 are 8d5; see the module note).
+    /// `CoinSlot.UpdateDrawState(slot, context, item)`: called on every `ItemSlot.Draw` (contexts 0-4, ItemSlot.cs 2333),
+    /// air slots included. Other contexts return the default state.
     pub fn update_draw_state(&mut self, slot: usize, context: i32, item: CoinItem) -> CoinDrawState {
-        if (0..=2).contains(&context) {
-            return self.inventory[slot].update_state(item.item_type, item.stack, ITEM_SLOT_COIN_JUMP_SCALE);
+        match context {
+            0..=2 => self.inventory[slot].update_state(item.item_type, item.stack, ITEM_SLOT_COIN_JUMP_SCALE),
+            3 | 4 => self.chest[slot].update_state(item.item_type, item.stack, ITEM_SLOT_COIN_JUMP_SCALE),
+            _ => CoinDrawState::default(),
         }
-        CoinDrawState::default()
     }
 }
 
@@ -307,13 +319,18 @@ pub fn decode_coin_state_effect(e: &Effect) -> Option<CoinStateReset> {
 }
 
 /// Applies a coin-state reset to the client's coin state (`CoinSlotState::force_slot_state`). Returns whether it applied:
-/// contexts 0-2 with a slot inside `InventoryEntries` do; contexts 3-4 (8d5), a slot outside the table and any other
-/// effect do not, and leave the state as it is.
+/// contexts 0-2 with a slot inside `InventoryEntries`, and contexts 3-4 with a slot inside `ChestEntries` (8d5a), do; a slot
+/// outside its table and any other effect do not, and leave the state as it is.
 pub fn apply_coin_state_effect(state: &mut CoinSlotState, e: &Effect) -> bool {
     let Some(r) = decode_coin_state_effect(e) else {
         return false;
     };
-    if !(0..=2).contains(&r.context) || !(0..INVENTORY_LEN as i32).contains(&r.slot) {
+    let len = match r.context {
+        0..=2 => INVENTORY_LEN as i32,
+        3 | 4 => CHEST_LEN as i32,
+        _ => return false,
+    };
+    if !(0..len).contains(&r.slot) {
         return false;
     }
     state.force_slot_state(r.slot as usize, r.context, r.item);
@@ -507,10 +524,12 @@ mod tests {
         assert_eq!(s.inventory[50].item_type, 74);
         assert_eq!(s.inventory[50].stack, 3);
         assert_eq!(s.inventory[50].text_anim_frame, 0);
-        // Contexts 3 and 4 (chests, 8d5) do not touch the inventory state.
+        // Contexts 3 and 4 (chests) reset `ChestEntries`, not the inventory state.
         s.force_slot_state(5, 3, coin(71, 1));
-        s.force_slot_state(5, 4, coin(71, 1));
+        s.force_slot_state(6, 4, coin(72, 2));
         assert_eq!(s.inventory[5], CoinEntry::default());
+        assert_eq!((s.chest[5].item_type, s.chest[5].stack), (71, 1));
+        assert_eq!((s.chest[6].item_type, s.chest[6].stack), (72, 2));
         // Draw state of a non-coin context is the default.
         assert_eq!(s.update_draw_state(0, 5, coin(71, 1)), CoinDrawState::default());
         // Context 0 draw: a coin with draw state from the entry.
@@ -578,12 +597,13 @@ mod tests {
     }
 
     #[test]
-    fn apply_ignores_contexts_3_and_4_bad_slots_and_other_effects() {
+    fn apply_ignores_bad_slots_and_other_effects() {
         let mut s = CoinSlotState::default();
         let before = s.clone();
-        assert!(!apply_coin_state_effect(&mut s, &reset_effect(3, 3, 72, 2)));
-        assert!(!apply_coin_state_effect(&mut s, &reset_effect(3, 4, 72, 2)));
+        assert!(!apply_coin_state_effect(&mut s, &reset_effect(200, 3, 72, 2)));
+        assert!(!apply_coin_state_effect(&mut s, &reset_effect(200, 4, 72, 2)));
         assert!(!apply_coin_state_effect(&mut s, &reset_effect(59, 0, 72, 2)));
+        assert!(!apply_coin_state_effect(&mut s, &reset_effect(3, 5, 72, 2)));
         assert!(!apply_coin_state_effect(&mut s, &reset_effect(-1, 0, 72, 2)));
         assert!(!apply_coin_state_effect(&mut s, &effect(FX_PLAYER, 20, [866, 1, 3, 1, 72, 2, 0, 0])));
         assert_eq!(s, before);
@@ -593,9 +613,10 @@ mod tests {
     fn client_rows_apply_in_order_through_the_section() {
         use terraria_rs::sim::snapshot::pack_client_fx;
         let mut state = CoinSlotState::default();
-        let rows = [reset_effect(3, 1, 72, 2), reset_effect(3, 3, 72, 2), reset_effect(54, 2, 71, 1)];
+        let rows = [reset_effect(3, 1, 72, 2), reset_effect(3, 3, 72, 2), reset_effect(54, 2, 71, 1), reset_effect(7, 4, 73, 5)];
         let sec = pack_client_fx(&rows, 0);
-        assert_eq!(apply_client_effects(&mut state, &sec.rows), 2, "the context 3 row does not apply");
-        assert_eq!(sec.rows.len(), 3);
+        assert_eq!(apply_client_effects(&mut state, &sec.rows), 4, "all four rows apply: contexts 0-2 and 3-4 are held");
+        assert_eq!((state.chest[7].item_type, state.chest[7].stack), (73, 5));
+        assert_eq!(sec.rows.len(), 4);
     }
 }
