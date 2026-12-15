@@ -6475,3 +6475,39 @@ Layout (`snapshot.rs`, little-endian; the record of 8d5d):
 ### Handoff
 - Decisions needed: open items 4 (forced chest glow clear) and 5 (`invAlpha`); the go for the live senders and the layer driver (open items 1 and 2, the playable client, decision 63); the go for the full gate set at the end of 8d.
 - `CLAUDE.md` line 12 still says v51 (stale since v52); the user's update (as noted in 8d5d). `VALIDATION_RULES.md` has no rows for v52 and v53 (the parent's update).
+
+## 8d5g status (2026-12-15): the glow-clear flag (decision 71) and the `Main.invAlpha` keeper DONE (compile and unit tests only)
+
+Start HEAD `7b5f16a` (decisions 71-72, docs). Code commit `2b3a081`. Compile-only (decision 55): no sweep, no battery, no play test. No snapshot bump (v53 unchanged), no input bit, no CALL op. The two open items 4 and 5 of the 8d5 close-out are answered by decision 71 and built here.
+
+### Layout of kind 25 (`PLAYER_FX_SET_GLOW`, the glow row of the v51 client-effect section)
+- `source` = `FX_PLAYER`; `entity` = the owner's slot; `tick` as usual; `floats[1..15]` = 0.
+- **SetGlow row (8d5e, unchanged):** `ints[0]` slot, `ints[1]` chest flag (0 or 1), `ints[2]` = 0, `floats[0]` the hue.
+- **Glow-clear flag row (new, `PLAYER_FX_SET_GLOW_CLEAR_CHEST` = 1 in `player.rs`):** `ints[0]` = -1 (no slot), `ints[1]` = 1 (the chest arrays, as emitted), `ints[2]` = 1 (bit 0 = `ItemSlot.forceClearGlowsOnChest = true`), `floats[0]` = 0.
+- **Decode (`trs_ui::glow::decode_glow_effect` -> `GlowRow::Set` or `GlowRow::ClearChest`):** `ints[1]` must be 0 or 1; `ints[2]` must be 0 (a SetGlow row, any slot as before) or 1 (the flag, and `ints[0]` must be -1). Any other value of `ints[2]`, or a flag row with a slot, is malformed: `None`, no change. `decode_set_glow_effect` returns `None` for the flag row.
+- **Apply (`apply_set_glow_effect`):** the flag calls `GlowState::force_clear_chest_glows()` and returns true. The next `GlowState::update()` clears the chest hues (the time keeps counting), then resets the flag (vanilla 510 and 516).
+
+### Emitter (sim side)
+- **Where the sim first sees the change:** `u1_body_a.rs` step 49, the `ChestChangeEvents` step (`Player.Update` 25579). The managed call is CALL 127 (`PLAYER_CALL_CHEST_CHANGE_EVENTS`, V0), which runs `Player.ChestChangeEvents` and sets `lastChest = chest`. The host packs the record before each CALL and repacks it after (`PlayerBridge.cs` 908-953), so the sim's `state.record.last_chest` and `chest` at step 49 are the values before the call. No new CALL and no snapshot field: the check reads the pre-call record.
+- **Condition (vanilla 29005-29022, outside `Main.netMode == 1`):** `last_chest != chest && chest >= 0 && Main.chest[chest] != null`. The last term is `chest_store::with_store(|st| st.get(chest).is_ok())`. Pure function: `u56_slot::chest_change_clears_glows(last_chest, chest, exists)`.
+- **Row:** `u56_slot::queue_clear_chest_glows_fx(who)`, routed by `sim::defer_client_row` like the SetGlow rows (the section always; the host queue only with SIM_EFFECTS=1).
+- **Host:** `PlayerBridge.PlayEffect` ignores kind 25 (unchanged). `SimSnapshotSweep.CheckClientFx` compares every `ints` and `floats` entry of a row, so the flag row needs no change there (written earlier, NOT run).
+
+### Keeper (client-kept, `Main.invAlpha`, decision 71a)
+- `trs_ui::glow::InvAlphaState` (client-kept, new value, approved): `update()` is vanilla `DrawInterface_24_InterfaceLogic2` (`Main.cs` 46678-46691): `inv_alpha += inv_dir * 0.2` (f32, the same operation order), clamped to 240 with `inv_dir` -1, then to 180 with `inv_dir` 1. Starts at 1.0 with `inv_dir` 1.0 (so the first step gives 180). Needs no other input (no mouse, no window flag).
+- Accessors: `value()` (0 to 255 scale), `back_byte()` (`(byte)invAlpha`, the `inventoryBack` byte), `glow_input(&GlowState) -> GlowInput` (the keeper's value as the glow's `inv_alpha`).
+- Caller: vanilla runs it in layer 24 ("Vanilla: Interface Logic 2", `Main.cs` 45747) of the interface draw, once per interface draw. The layer loop (`Main.cs` 45851) stops at the first layer that returns false; layer 24 returns true, so the step runs on every frame that reaches it. The port has no per-frame driver yet (see the open items), so nothing calls `update()` live.
+
+### Tests (run, all green)
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.09s` (second run; the first run compiled the changes; its output was cut by the grep, no `error` lines).
+- `tools/build-server.sh` and `tools/build-host.sh`: NOT run, no C# file changed.
+- `timeout 100 cargo test --release --lib -p terraria_rs`: `test result: ok. 1764 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s`.
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 98 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s`.
+- New tests: `trs_ui::glow::flag_tests` (the flag decode, the flag clears the chest hues on the next step and leaves the inventory, a malformed row changes nothing, the keeper starts at 180, steps by 0.2, clamps at 240 and 180, feeds the glow input); `player::u56_slot::chest_change_flag_tests` (the condition: change to an existing chest, same chest, closed, no world chest).
+- Not tested: the emitter inside a sim tick (the row through the section at step 49). The condition is tested as a pure function only.
+
+### Gaps and open items (for the user)
+1. **netMode gate (new, a difference to decide later):** vanilla skips `ChestChangeEvents` on a `Main.netMode == 1` client (`Player.cs` 29010). The player record has no netMode, so the sim cannot apply that gate. Not verified in this run whether any netMode 1 path exists in the port yet; the local (netMode 0 or 2) path matches vanilla. A netMode 1 client would need the gate (a new input or a host-side check). Not built: decision needed at the netcode step.
+2. **No live driver (open item 2, unchanged):** nothing calls `GlowState::update()` or `InvAlphaState::update()` per frame, and `apply_client_effects` has no live caller.
+3. **The draw takes the keeper's value only through `glow_input`;** no slot draw reads it live yet (the same as 8d5e).
+4. The sweep and the full gate set wait for the end of 8d (decision 63).
