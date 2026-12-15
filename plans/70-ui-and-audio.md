@@ -6763,3 +6763,75 @@ Code: commit `be9b44c` (trs_ui `crafting_glow.rs` new, `lib.rs`; trs_client `cra
 ### Handoff
 - Next: 8d6b-2 (the pip list draw, DrawRecipesList and DrawRecipesGrid, with the scroll state in its own struct), then the toggles (after D-8d6b-2), then the cursor glow draw with 8e1. 8d6c (the craft command, kind 11, decision 85) calls `CraftingGlow::on_craft` and the craft's own rules.
 - The full gate for 8d (decision 63) runs at the end of 8d, on the user's go. No bump, no input bit, no CALL op was made in 8d6a2 or 8d6b.
+
+## 8d6c status (2026-12-15): the craft command, kind 11 and entry 905, the VALIDATION SUBSET DONE (compile and unit tests only); every verdict declines, so nothing is native yet; no snapshot bump, no input bit, no CALL op, no ABI change, no live sender
+
+Code: commit `2c04cfb` (`rust/crates/terraria_rs/src/player/craft_cmd.rs` new; `player.rs`, `player/u56_slot.rs`, `sim/mod.rs`). This section is the docs commit after it.
+
+### Command layout (exact)
+- Local command record: `kind` 11 (`PLAYER_LOCAL_CMD_CRAFT`), `reserved` 0, `ints[0]` the recipe index into the recipe book (`recipe_export::book()`, the `Main.recipe` order; 0 up to the book's length), `ints[1]` the button (0 left, 1 right), `ints[2]` the facts word `CraftWord`:
+
+| bits | field | vanilla source |
+|---|---|---|
+| 0..8 | `Main.stackSplit` | the click gate `stackSplit <= 1`, `RefreshStackSplitCooldown` |
+| 8..16 | `Main.superFastStack` | the count `superFastStack + 1` (`num2`, times 10 with Shift) |
+| 16 | `Player.Settings.CraftFromNearbyChests` | `CollectItemsFromChests` (the nearby chests) |
+| 17..25 | `Main.stackDelay` | `RefreshStackSplitCooldown` |
+| 25 | `LocalPlayerHasPendingInventoryActions()` | pending: declines |
+| 26 | `ItemSlot.ShiftInUse` | the count x10 |
+| 27..31 | reserved, must be 0 | a set bit (or a negative word) declines |
+
+- Entry: 905 (`PLAYER_ENTRY_CRAFT`, unit 56), args = the three ints as they are (`craft_entry_args`), rows `PLAYER_ITEM_ROWS_ABI33`. Admitted by `u56_slot::admits` and `player_admitted`; 906 is not wired.
+- The word bit layout differs from kind 10 by one bit: kind 10 has `cursorOverride == 2` at bit 16; here bit 16 is the craft-from-nearby setting (the one client fact the sim cannot see that a craft needs). Decision for the user to check (the same kind of note as in 8d5f).
+- Stations: the entry reads the stations section through a holder (`craft_cmd::set_stations`), set by `trs_sim_snapshot_push_stations` each tick (no FFI change).
+
+### What is native (the verdict, `craft_verdict`, pure over `CraftFacts`)
+Checks run in pristine order and each returns a named verdict:
+1. `Malformed`: the recipe index out of the book, a button other than 0 or 1, an inventory shorter than 58 rows, or a collect failure.
+2. `Multiplayer`: `netMode != 0` (decision 75: the request path stays managed).
+3. `Pending`: the pending bit (managed).
+4. `OpenBank`: `Player.chest < -1` (a bank or the void vault open; its rows are not native).
+5. `VoidBag`: the void bag (type 4131) in inventory rows 0..57 (bank4 is a source that is not native).
+6. `StationsOther`: the stations owner is not `whoAmI` (or none was pushed).
+7. `ZoneNotNative`: the recipe needs snow or the graveyard (the sim's player record does not carry `ZoneSnow` or `ZoneGraveyard`).
+8. `NoStation`: `Recipe.PlayerMeetsEnvironmentConditions` fails (station tile, water, honey, lava, torch gods favour, Mechdusa), over the stations section.
+9. `NotAvailable`: `CollectedEnoughItemsToCraft` fails over the owned counts (`recipe_avail::owned_for_player`: inventory rows 0..57, the current chest, the nearby chests in range when the setting is on, the group keys).
+10. `AlchemyRoll`: the recipe is alchemy and the alchemy table is set (`GetIngredientCraftingDiscount` draws `Main.rand.Next(3)`).
+11. `PrefixRoll`: the result stack is 1 or less and the type can take a prefix (`CreateResult` `Prefix(-1)`).
+12. `HostEffects`: every check passed; the craft still runs host effects (see the declines below).
+
+Helpers: `chest_in_craft_range` (the 600 px rule, a test at the exact boundary), `CraftWord::decode`/`encode`, `craft_environment` (the stations to `Environment`), `nearby_chests` and `chest_snapshot` (the chest store, air where the managed item is null).
+
+### What declines (the entry writes nothing; the managed `CraftItem` runs)
+- **Every verdict declines** in this subset: `start` computes the verdict and returns `PLAYER_ERR_DECLINED`. So there is no live behaviour change, as for kinds 9 and 10.
+- **Why a passing craft is not native (`HostEffects`):** `CraftItem_GrantItem` (Main.cs 43509) runs after every craft: `AchievementsHelper.NotifyItemCraft` and `NotifyItemPickup` (achievements), `CraftingEffects.OnCraftItemGranted` (the glow, client-kept since 8d6b), and `HandleWeirdCrafts` (projectile kills for types 6148 and 6149). These are host effects, and no CALL op for them is approved, so a native craft would skip them. This is the stop the brief names; it needs the user's decision (a CALL op for the granted effects, or the managed body keeps the craft).
+- **The alchemy RNG** (`AlchemyRoll`): the sim has no game RNG for `Main.rand`. **The prefix roll** (`PrefixRoll`): `Prefix(-1)` draws the RNG for a prefixable single item; `Item.Prefix` is not native. Both stop the native craft until a decision on the RNG stream (F7-like) is made.
+
+### Named gaps (not done, each the next part's work)
+1. **Consumption is not written**: inventory first (rows 0..57), then the chests in `recipe_chests` order, with the group alternatives (`Consume`, CraftingRequests.cs 223-285) and the `ConsumeItem` write-back (`NetMessage` sends in the managed path, not needed natively). The rows are written through `set_item` and `chest_store::container_set`.
+2. **Result into the carried item** (`CraftItem_GrantItem`: `result.stack += mouseItem.stack`, `mouseItem = result`, the quick-craft `GetItem` path declines) is not written. The `Invariant.Assert` for `CanStack` is the click gate's job; the sender must send only a click that the managed gate accepts.
+3. **Banks**: `NearbyChests.GetBanksInRangeOf` (projectiles and tiles), the void bag's bank4 and the open bank are not read natively; the owned counts leave them out. This only moves a verdict toward a decline, and it must be added before consumption.
+4. **In-use state** of nearby chests (`IsLockedOrInUse`) is not read; the caller passes `false`.
+5. **Zone conditions** need `ZoneSnow` and `ZoneGraveyard` in the sim's record (declined now).
+6. **`OnCreated`** (the item hook of `CreateResult`) is not run natively; it is one of the host effects.
+7. **Sound 7** and the stack-delay refresh are not yielded (nothing is done yet).
+8. **Tests not written** (they need a success path): the exact consumption across inventory and a nearby chest, the group ingredients, the result into the carried item (stack and replace rules). What is tested is the verdict: bad index and button, reserved bits, multiplayer, pending, missing ingredient (`NotAvailable`), a nearby chest with and without the setting and when locked, the range boundary, the station and its owner, the zone, the open bank, the void bag, the alchemy RNG, the prefix roll, and the entry wiring (905 admitted, 906 not, ABI33 rows, args).
+
+### Checks (commands and results; compile and unit tests only, decision 63)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 37.23s` (no errors).
+- `cd rust && timeout 100 cargo test --release --lib -p terraria_rs craft`: `test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 1765 filtered out; finished in 0.04s`.
+- `cd rust && timeout 100 cargo test --release --lib -p terraria_rs`: `test result: ok. 1782 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.64s`.
+- Two existing wiring assertions moved from 905 to 906 (`kind_10_and_entry_904_are_wired` and `the_record_becomes_the_three_entry_ints...`), since 905 is now admitted.
+- `tools/build-server.sh` and `tools/build-host.sh`: NOT run; no C# file changed (the stations push keeps its FFI signature).
+- Not run, by the rule: sweeps, censuses, batteries, oracle runs.
+- Not touched: `server/`, `host/`, `CLAUDE.md`, `VALIDATION_RULES.md`, the snapshot (still v54), the input bits, the CALL ops, the ABI.
+
+### Decisions the user must make (none taken here)
+1. **The host effects of a craft (`HostEffects`):** a CALL op for the achievements, the glow and the weird crafts (a new CALL op needs the OK), or the managed body keeps every craft (the current state).
+2. **The RNG for the alchemy table and the prefix roll (`AlchemyRoll`, `PrefixRoll`):** a native RNG stream that matches `Main.rand` (F7), or decline those cases for good.
+3. **Bit 16 of the word** (the craft-from-nearby setting in place of kind 10's `cursorOverride`): confirm the layout.
+4. **The sender** (no live sender for kind 11, as for kinds 9 and 10): needed before the native path runs in the game, and needs the user's go.
+
+### Handoff
+- The next part (8d6c, after the decisions above): the banks and the in-use state, then the consumption and the carried write, behind the host-effects decision. Snapshot v54 unchanged; no bump was needed.
+- The reforge (kind 12) remains 8d6d; F7 and F8 are still open.
