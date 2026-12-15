@@ -4,6 +4,7 @@
 
 pub mod chat;
 pub mod crafting;
+pub mod crafting_layout;
 pub mod coin;
 pub mod draw;
 pub mod equip;

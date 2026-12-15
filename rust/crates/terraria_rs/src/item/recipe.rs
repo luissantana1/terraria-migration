@@ -16,7 +16,7 @@ pub const MAX_RECIPES: usize = 3700;
 
 /// The environment the defaults interpreter reads for the fields this module uses (`createTile`, `createWall`). These do
 /// not depend on dyes or projectile hooks; `item_count` is pristine's `ItemID.Count`.
-struct RecipeEnv;
+pub struct RecipeEnv;
 
 impl DefaultsEnv for RecipeEnv {
     /// The registry's count (mod-readiness rule 1). Unset, 0: every type is then out of range, so the build refuses.

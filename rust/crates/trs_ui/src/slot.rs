@@ -112,6 +112,8 @@ pub struct SlotDraw {
 pub enum SlotDrawError {
     Ui(UiError),
     Chat(String),
+    /// `item::defaults` refused the record of a crafting item (plan 70, 8d6a2): the Debug text of the error.
+    Defaults(String),
     Coin,
     Animated,
     GlowMask,
@@ -184,7 +186,8 @@ pub(crate) fn check_hooks(f: &SlotFrame, d: &SlotDraw) -> Result<(), SlotDrawErr
     // 8d3c), the chest contexts 3 and 4 (8d5a, `ChestEntries`), the void bag 32 (8d5b-2, default coin state: vanilla's
     // `CoinSlot` has no entry for it) and the hotbar 13 and 36 (8d3c, with the default coin state). The rest keep the hook.
     // The shop (15, 8d5c-1) has the default coin state too: vanilla's `CoinSlot.UpdateDrawState` has no entry for it.
-    if is_a_coin(it.type_) && !matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 13 | 15 | 32 | 36) {
+    // The crafting contexts 41, 42 and 43 have no `CoinSlot` entry either: the default coin state (plan 70, 8d6a2).
+    if is_a_coin(it.type_) && !matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 13 | 15 | 32 | 36 | 41 | 42 | 43) {
         return Err(SlotDrawError::Coin);
     }
     if d.animated {
@@ -418,6 +421,14 @@ pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
 /// a slot with no coin animation. A coin (`IsACoin`, types 71-74) and an air slot still fading (`fade_item > 0`) are drawn by the
 /// coin path (`CoinSlot.DrawItemCoin`, ItemSlot.cs 2500-2506); the coin stack text uses `stackTextScale` and the overload alpha.
 pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput) -> Result<(), SlotDrawError> {
+    draw_inventory_slot_highlighted(batch, assets, fonts, f, d, coin, input, None)
+}
+
+/// `ItemSlot.Draw` with the selection highlight of the crafting grid (ItemSlot.cs 2355-2357): when `highlight` is `Some(colour)`
+/// (context 41 and `DrawSelectionHighlightForGridSlot`), `Images/Inventory_Back24` is drawn at the slot over the background, in
+/// `Main.inventoryBack` (the caller's colour), before the icon. `None` is `draw_inventory_slot`.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_inventory_slot_highlighted(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, highlight: Option<[u8; 4]>) -> Result<(), SlotDrawError> {
     assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 15 | 32 | 41 | 42 | 43), "slot draw: context {} is not an inventory context (0, 1, 2, 3, 4, 6, 15, 32, 41, 42 or 43)", d.context);
     let color = if d.light == TRANSPARENT { WHITE } else { d.light };
     let it = &d.item;
@@ -437,6 +448,11 @@ pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFon
     if d.pulse > 0 && (d.context == 0 || d.context == 1 || d.context == 2 || d.context == 32) {
         let pulse = assets.get("Images/Inventory_Back21");
         batch.draw(pulse.id, pulse.size, None, Dst::Pos(d.position), pulse_color(d.pulse), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+    }
+    // 2355-2357: the grid's selection highlight (context 41 only; the caller passes `Some` for the selected cell).
+    if let (Some(back), 41) = (highlight, d.context) {
+        let hl = assets.get("Images/Inventory_Back24");
+        batch.draw(hl.id, hl.size, None, Dst::Pos(d.position), back, 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
     }
 
     let vector = [value.size[0] as f32 * s, value.size[1] as f32 * s];

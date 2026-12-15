@@ -2,10 +2,10 @@
 //! `DrawChildren` 397-456 and `DrawRecipeSlot`/`HandleCraftSlot` 457-530). Read-only except the selection click (client-kept, no
 //! command): the craft click (`CraftingRequests.CraftItem`, Main.cs 43180) is 8d6c.
 //!
-//! NOT ported here (the window's element tree, decision 73 and the 8d6a status): the panel and search bar geometry, the filters,
-//! the scroll bar and wheel, the grid's cell layout (`UIDynamicItemCollection`), the grid highlight of the selected cell
-//! (`DrawSelectionHighlightForGridSlot`, ItemSlot.cs 2355), the gold background of the crafting material (`DrawGoldBGForCraftingMaterial`),
-//! the gamepad path, the guide menu (8d6d) and the toggles (8d6b). The caller gives the positions (`CraftingPanelInput`).
+//! The window's rectangles come from `crafting_layout` (8d6a2: the element tree, the grid cells, the scroll bar and wheel, the
+//! filters). The grid highlight of the selected cell (ItemSlot.cs 2355) is drawn here. NOT ported here: the gold background of the
+//! crafting material (`DrawGoldBGForCraftingMaterial`: set only by the pip list `CraftingUI.cs` 211, so it is 8d6b's), the gamepad path,
+//! the guide menu (8d6d) and the toggles (8d6b).
 
 use std::collections::HashMap;
 
@@ -15,8 +15,10 @@ use terraria_rs::item_record::ItemRecord;
 use trs_render::ui::{Dst, UiBatch};
 
 use crate::coin::CoinDrawState;
+use crate::crafting_layout::{build as build_layout, wheel_view, CraftingLayout, LayoutInput, GRID_SCALE};
 use crate::draw::Assets;
-use crate::slot::{draw_inventory_slot, SlotDraw, SlotDrawError, SlotFrame};
+use crate::list;
+use crate::slot::{draw_inventory_slot, draw_inventory_slot_highlighted, SlotDraw, SlotDrawError, SlotFrame};
 use crate::textdraw::{draw_colored_string_shadow, FontId, TextFonts, TextInput};
 
 /// The ItemSlot contexts of the window: 41 the grid cell (`ItemGrid.DrawSlot`), 42 the selected recipe's result, 43 its materials.
@@ -46,11 +48,13 @@ const OWNED_OFFSET: [f32; 2] = [3.0, 32.0];
 /// The client-kept state of the window (decision 73, client-kept): the selection (`_selectedRecipeIndex`, a recipe index), the
 /// grid's first-seen order (`_filteredRecipes`: a recipe joins it the first time it is available, and stays), the scroll row, and
 /// the hover flags of the last draw (recomputed on every draw; kept so the next frame can read them).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct CraftingUiState {
     pub selected: Option<usize>,
     pub seen: Vec<usize>,
-    pub scroll_row: i32,
+    /// `UIScrollbar.ViewPosition` of the grid's list (pixels, clamped by the layout). Kept across `reset` (vanilla's
+    /// `ResetRecipes` does not touch the bar).
+    pub view: f32,
     pub hovered_grid: Option<usize>,
     pub hovered_result: bool,
     pub hovered_material: Option<usize>,
@@ -58,11 +62,10 @@ pub struct CraftingUiState {
 
 impl CraftingUiState {
     /// `NewCraftingUI.ResetRecipes` (Visible-independent): the grid empties and the selection goes with it (the next `UpdateContents`
-    /// finds no entry for it); the scroll returns to the top. Vanilla calls it on a search or filter change and on a guide item change.
+    /// finds no entry for it); the scroll bar is kept (ResetRecipes does not touch it). Vanilla calls it on a search or filter change and on a guide item change.
     pub fn reset(&mut self) {
         self.seen.clear();
         self.selected = None;
-        self.scroll_row = 0;
         self.hovered_grid = None;
         self.hovered_result = false;
         self.hovered_material = None;
@@ -82,42 +85,6 @@ impl CraftingUiState {
             }
         }
     }
-}
-
-/// The grid of recipe cells, as the caller lays it out (the element layout is not ported): `columns` by `rows` cells of `step` pixels
-/// from `origin`, each drawn at `scale`. The scroll row is the first visible row.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GridLayout {
-    pub origin: [f32; 2],
-    pub columns: usize,
-    pub rows: usize,
-    pub step: [f32; 2],
-    pub scale: f32,
-}
-
-impl GridLayout {
-    /// The top-left corner of the cell at `cell` (0 is the first visible cell, row-major).
-    pub fn cell_position(&self, cell: usize) -> [f32; 2] {
-        let cols = self.columns.max(1);
-        let (c, r) = (cell % cols, cell / cols);
-        [self.origin[0] + c as f32 * self.step[0], self.origin[1] + r as f32 * self.step[1]]
-    }
-}
-
-/// The grid's indices (into `CraftingUiState::seen`) that are visible at `scroll_row`.
-pub fn visible_range(total: usize, scroll_row: i32, grid: &GridLayout) -> std::ops::Range<usize> {
-    let cols = grid.columns.max(1);
-    let start = (scroll_row.max(0) as usize).saturating_mul(cols).min(total);
-    let end = (start + cols * grid.rows).min(total);
-    start..end
-}
-
-/// The scroll row clamped to `0 ..= (total rows - visible rows)`, with no scroll when everything fits.
-pub fn clamp_scroll(scroll_row: i32, total: usize, grid: &GridLayout) -> i32 {
-    let cols = grid.columns.max(1);
-    let total_rows = total.div_ceil(cols);
-    let max = total_rows.saturating_sub(grid.rows) as i32;
-    scroll_row.clamp(0, max)
 }
 
 /// One material's positions: the slot's corner, its scale, and the owned count's corner and scale.
@@ -176,12 +143,17 @@ pub struct CraftingPanelInput<'a> {
     pub mouse_right_release: bool,
     /// `PlayerInput.IgnoreMouseInterface` (the window does not take the mouse then).
     pub ignore_mouse_interface: bool,
-    /// The window's rectangle `(x, y, w, h)`: the mouse interface is taken inside it (`IsMouseHovering`).
-    pub panel: [f32; 4],
-    /// `GetInnerDimensions().TopLeft` of the window (the caller's layout).
-    pub inner_origin: [f32; 2],
-    /// The description text's corner (the UIText inside the search bar, the caller's layout).
-    pub description_position: [f32; 2],
+    /// The screen size and `Main.UIScale` (the root of the layout is the screen over the scale).
+    pub screen: [f32; 2],
+    pub ui_scale: f32,
+    /// The description text's outer size (measured by the caller with the font; it sets the search bar's width).
+    pub description_size: [f32; 2],
+    /// `_filterer.AvailableFilters.Count` (11).
+    pub filter_count: usize,
+    /// `ScrollWheelValue` of this frame (`PlayerInput.ScrollWheelValue`; 0 for none).
+    pub scroll_wheel: i32,
+    /// `Main.inventoryBack` (the colour of the grid highlight, ItemSlot.cs 2357): the caller's value.
+    pub inventory_back: [u8; 4],
     pub inter: &'a [String],
     pub book: &'a RecipeBook,
     /// `Recipe.GetAvailableItemCount` values (`owned_for_player`, recipe_avail.rs).
@@ -190,8 +162,7 @@ pub struct CraftingPanelInput<'a> {
     pub available: &'a [usize],
     /// The environment of the local player (for the missing-conditions list of an unavailable recipe).
     pub env: &'a Environment,
-    pub grid: GridLayout,
-    pub record: &'a dyn Fn(i32, i32) -> ItemRecord,
+    pub record: &'a dyn Fn(i32, i32) -> Result<ItemRecord, SlotDrawError>,
 }
 
 /// What one draw reports back.
@@ -222,6 +193,18 @@ fn utf16(s: &str) -> Vec<u16> {
     s.encode_utf16().collect()
 }
 
+/// The window's layout at a view position and an entry count (`crafting_layout::build`).
+fn grid_layout(input: &CraftingPanelInput, view: f32, items: usize) -> CraftingLayout {
+    build_layout(&LayoutInput {
+        screen: input.screen,
+        ui_scale: input.ui_scale,
+        description_size: input.description_size,
+        filter_count: input.filter_count,
+        items,
+        view,
+    })
+}
+
 /// `NewCraftingUI.Draw` / `DrawChildren` (397-456) and the grid's `DrawSlot` (the cells), read-only except the selection click.
 /// Order as vanilla: the description, the grid cells (hover and the click select on each), then the detail of the hovered or
 /// the selected recipe (the result, the craft arrow, the materials with their counts).
@@ -243,39 +226,52 @@ pub fn crafting_panel(
         return Ok(out);
     }
     out.drawn = true;
-    let [mx, my] = input.mouse;
-    let p = input.panel;
-    if (mx as f32) >= p[0] && (mx as f32) < p[0] + p[2] && (my as f32) >= p[1] && (my as f32) < p[1] + p[3] {
-        // `IsMouseHovering` on the window takes the mouse (vanilla does not check `IgnoreMouseInterface` here).
+    state.note_available(input.available);
+    let n = state.seen.len();
+    let mut lay = grid_layout(input, state.view, n);
+    // `IsMouseHovering` on the window takes the mouse (vanilla does not check `IgnoreMouseInterface` here).
+    if lay.window_contains(input.mouse) {
         out.mouse_interface = true;
     }
-    state.note_available(input.available);
-    state.scroll_row = clamp_scroll(state.scroll_row, state.seen.len(), &input.grid);
+    // `UIList.ScrollWheel`: the wheel moves the view when the mouse is on the list, and the cells are laid out again at that view.
+    if input.scroll_wheel != 0 && lay.list_contains(input.mouse) {
+        let view = wheel_view(lay.view, lay.view_size, lay.content_height, input.scroll_wheel);
+        if view != lay.view {
+            lay = grid_layout(input, view, n);
+        }
+    }
+    state.view = lay.view;
 
     let desc = input.inter.get(25).map(String::as_str).unwrap_or("");
-    draw_colored_string_shadow(batch, fonts, FontId::MouseText, &utf16(desc), input.description_position, WHITE, 0.0, [0.0, 0.0], [1.0, 1.0], -1.0, 1.0)?;
+    draw_colored_string_shadow(batch, fonts, FontId::MouseText, &utf16(desc), lay.description.position(), WHITE, 0.0, [0.0, 0.0], [1.0, 1.0], -1.0, 1.0)?;
 
-    // The grid: each visible cell is `ItemSlot.Draw` in context 41, light White when available (else disabled); hover and the click
-    // select it (HandleCraftSlot: a click on an entry that is not the selected one selects it).
-    let back = assets.get("Images/Inventory_Back");
-    let gs = input.grid.scale;
-    let (bw, bh) = (back.size[0] as f32 * gs, back.size[1] as f32 * gs);
+    // The grid: each visible cell is `ItemSlot.Draw` in context 41 at `GRID_SCALE`, light White when available (else disabled), drawn
+    // inside the list's clip (the list is OverflowHidden, as `UIElement.Draw`). Hover and the click select it (HandleCraftSlot: a
+    // click on an entry that is not the selected one selects it).
+    let gs = GRID_SCALE;
     let click = (input.mouse_left && input.mouse_left_release) || (input.mouse_right && input.mouse_right_release);
-    let range = visible_range(state.seen.len(), state.scroll_row, &input.grid);
+    let hovered_cell = lay.hovered_cell(input.mouse, input.ignore_mouse_interface);
+    let saved = batch.device_scissor();
+    batch.end()?;
+    let clip = list::clipping_rectangle(&lay.tree, lay.list, saved);
+    list::begin_overflow(&lay.tree, batch, Some(clip))?;
     let mut hovered_grid = None;
-    for (cell, k) in range.enumerate() {
+    for k in lay.visible_cells() {
         let r = state.seen[k];
         let entry = &input.book.entries[r];
         let avail = input.available.contains(&r);
-        let pos = input.grid.cell_position(cell);
-        if hit(input.mouse, pos, [bw, bh]) {
+        let cell = lay.cell_rect(k);
+        let pos = [cell.x as f32, cell.y as f32];
+        // DrawSelectionHighlightForGridSlot is set from the selection before HandleCraftSlot runs (NewCraftingUI.cs 66-67).
+        let highlighted = state.selected == Some(r);
+        if hovered_cell == Some(k) {
             hovered_grid = Some(r);
             if click && state.selected != Some(r) {
                 state.selected = Some(r);
                 out.select_sound = true;
             }
         }
-        let rec = (input.record)(entry.result.0, entry.result.1);
+        let rec = (input.record)(entry.result.0, entry.result.1)?;
         let d = SlotDraw {
             item: rec,
             color: [0; 4],
@@ -289,8 +285,11 @@ pub fn crafting_panel(
             pulse: 0,
             glow: Default::default(),
         };
-        draw_inventory_slot(batch, assets, fonts, f, &d, &CoinDrawState::default(), input_text)?;
+        let hl = highlighted.then_some(input.inventory_back);
+        draw_inventory_slot_highlighted(batch, assets, fonts, f, &d, &CoinDrawState::default(), input_text, hl)?;
     }
+    batch.end()?;
+    list::begin_overflow(&lay.tree, batch, saved)?;
     out.hovered_grid = hovered_grid;
 
     // The detail: the hovered cell, else the selection (read after the grid, so a click this frame shows).
@@ -299,10 +298,11 @@ pub fn crafting_panel(
     if let Some(r) = shown {
         let entry = &input.book.entries[r];
         let avail = input.available.contains(&r);
-        let layout = detail_layout(input.inner_origin, entry.ingredients.len().min(MAX_REQUIREMENTS));
+        let back = assets.get("Images/Inventory_Back");
+        let layout = detail_layout(lay.inner_origin, entry.ingredients.len().min(MAX_REQUIREMENTS));
         let light = if avail { WHITE } else { DISABLED_SLOT_COLOR };
 
-        let rec = (input.record)(entry.result.0, entry.result.1);
+        let rec = (input.record)(entry.result.0, entry.result.1)?;
         let d = SlotDraw {
             item: rec,
             color: [0; 4],
@@ -327,7 +327,7 @@ pub fn crafting_panel(
             let key = input.book.lookups[r][j].key;
             let owned_n = available_item_count(key, input.owned);
             let enough = owned_n >= stack;
-            let mrec = (input.record)(t, stack);
+            let mrec = (input.record)(t, stack)?;
             let md = SlotDraw {
                 item: mrec,
                 color: [0; 4],
@@ -371,10 +371,6 @@ mod tests {
     use terraria_rs::item::recipe_table::RECIPE_GROUPS;
     use trs_render::{Blend, SpriteSampler};
 
-    fn grid() -> GridLayout {
-        GridLayout { origin: [100.0, 200.0], columns: 4, rows: 2, step: [56.0, 56.0], scale: 0.75 }
-    }
-
     #[test]
     fn detail_layout_follows_the_vanilla_offsets() {
         // Two materials: num = min(11 / 2, 1) = 1, so the materials step by 34 and sit 16 above the base row.
@@ -401,24 +397,6 @@ mod tests {
     }
 
     #[test]
-    fn scroll_clamps_to_the_rows_that_do_not_fit() {
-        let g = grid();
-        // 10 recipes, 4 columns: 3 rows, 2 visible, so the scroll goes to row 1 at most.
-        assert_eq!(clamp_scroll(5, 10, &g), 1);
-        assert_eq!(clamp_scroll(-3, 10, &g), 0);
-        assert_eq!(clamp_scroll(2, 4, &g), 0, "everything fits: no scroll");
-        assert_eq!(visible_range(10, 1, &g), 4..10);
-        assert_eq!(visible_range(10, 0, &g), 0..8);
-    }
-
-    #[test]
-    fn grid_cells_are_row_major_from_the_origin() {
-        let g = grid();
-        assert_eq!(g.cell_position(0), [100.0, 200.0]);
-        assert_eq!(g.cell_position(5), [156.0, 256.0]);
-    }
-
-    #[test]
     fn first_seen_order_is_kept_across_frames_and_reset_clears_it() {
         let mut s = CraftingUiState::default();
         s.note_available(&[7, 3, 9]);
@@ -426,9 +404,9 @@ mod tests {
         s.note_available(&[9]);
         assert_eq!(s.seen, vec![7, 3, 9, 12], "a recipe keeps its first place; a new one goes to the end");
         s.selected = Some(3);
-        s.scroll_row = 1;
+        s.view = 96.0;
         s.reset();
-        assert!(s.seen.is_empty() && s.selected.is_none() && s.scroll_row == 0);
+        assert!(s.seen.is_empty() && s.selected.is_none() && s.view == 96.0, "the bar is not reset (ResetRecipes)");
     }
 
     #[test]
@@ -499,7 +477,7 @@ mod tests {
             r.type_ = t;
             r.stack = s;
             r.glow_mask = -1;
-            r
+            Ok(r)
         };
         let input = CraftingPanelInput {
             visible: false,
@@ -509,15 +487,17 @@ mod tests {
             mouse_right: false,
             mouse_right_release: false,
             ignore_mouse_interface: false,
-            panel: [0.0, 0.0, 10.0, 10.0],
-            inner_origin: [0.0, 0.0],
-            description_position: [0.0, 0.0],
+            screen: [1920.0, 1080.0],
+            ui_scale: 1.0,
+            description_size: [0.0, 0.0],
+            filter_count: 11,
+            scroll_wheel: 0,
+            inventory_back: [255; 4],
             inter: &inter,
             book: &book,
             owned: &owned,
             available: &[0],
             env: &env,
-            grid: grid(),
             record: &rec,
         };
         let mut st = CraftingUiState { hovered_grid: Some(0), ..Default::default() };

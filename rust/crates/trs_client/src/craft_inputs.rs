@@ -15,6 +15,20 @@ use terraria_rs::item::recipe_table::RECIPE_GROUPS;
 use terraria_rs::sim::snapshot::{StationsSection, STATION_FLAG_LAVA, STATION_FLAG_HONEY, STATION_FLAG_MECHDUSA, STATION_FLAG_WATER, STATION_TILES};
 
 use crate::item_inputs::{station_adj_tile, station_flag, SlotInput};
+use terraria_rs::item::defaults::apply_defaults;
+use terraria_rs::item::recipe::RecipeEnv;
+use terraria_rs::item_record::ItemRecord;
+use trs_ui::slot::SlotDrawError;
+
+/// The item record of a crafting item (decision 83): `Item.SetDefaults(type)` through `item::defaults` with the recipe environment
+/// (`RecipeEnv`, now public), then the stack. Strict: a type the defaults refuse is an error, never a record without its defaults
+/// (a glowing item would then draw wrong).
+pub fn craft_record(t: i32, stack: i32) -> Result<ItemRecord, SlotDrawError> {
+    let mut rec = ItemRecord::new_item();
+    apply_defaults(&mut rec, t, &RecipeEnv).map_err(|e| SlotDrawError::Defaults(format!("{e:?}")))?;
+    rec.stack = stack;
+    Ok(rec)
+}
 
 /// `NearbyChests.GetChestsInRangeOf(position, range = 0)`: the range is 600 pixels (NearbyChests.cs 8-22).
 pub const CRAFT_NEARBY_RANGE: f32 = 600.0;
@@ -147,5 +161,21 @@ mod tests {
         // 59 inventory slots of one wood, but only the first 58 are read (Recipe.CollectItems), plus the chest's 5.
         assert_eq!(owned.get(&9), Some(&(58 + 5)));
         assert_eq!(owned.get(&23), Some(&3));
+    }
+}
+
+#[cfg(test)]
+mod record_tests {
+    use super::*;
+
+    #[test]
+    fn craft_record_has_the_defaults_and_the_stack() {
+        // The registry count is set by the caller (`item::registry`, mod-readiness rule 1); the tests set ItemID.Count (6196).
+        let _ = terraria_rs::item::registry::set_item_count(6196);
+        // ItemID.Wood (9) has its SetDefaults fields (the type and the stack from the caller).
+        let r = craft_record(9, 5).expect("wood has defaults");
+        // The record is packed: copy the fields before comparing.
+        let (t, s) = (r.type_, r.stack);
+        assert_eq!((t, s), (9, 5));
     }
 }
