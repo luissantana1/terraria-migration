@@ -139,7 +139,7 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
         return advance_hide(state, host, ctx);
     }
     if state.args.kind as i32 == PLAYER_ENTRY_CHEST_BUTTON {
-        return advance_chest_button(state, host);
+        return advance_chest_button(state, host, ctx);
     }
     match (state.phase, host) {
         (0, None) => start(state, ctx),
@@ -993,6 +993,7 @@ pub const CHEST_BUTTON_RESTOCK: i32 = 3;
 pub const CHEST_BUTTON_SORT: i32 = 4;
 
 const P_CHEST_SORT: u16 = 1;
+const P_CHEST_DEPOSIT: u16 = 2;
 
 /// The entry arguments (`PLAYER_ENTRY_CHEST_BUTTON`) of a kind G record: the three ints as they are.
 pub fn chest_button_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
@@ -1000,10 +1001,13 @@ pub fn chest_button_entry_args(cmd: &PlayerLocalCommand) -> PlayerCommand {
     OutWriter::done().int(ints[0]).int(ints[1]).int(ints[2]).build().unwrap_or_default()
 }
 
-fn advance_chest_button(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
+fn advance_chest_button(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     match (state.phase, host) {
-        (0, None) => start_chest_button(state),
+        (0, None) => start_chest_button(state, ctx),
         (P_CHEST_SORT, Some(_)) => done_chest_button(state),
+        // The deposit and quick-stack loops resume here after each sound or coin command; `scratch[0]` is the button.
+        (P_CHEST_DEPOSIT, Some(_)) if state.scratch[0] == CHEST_BUTTON_DEPOSIT_ALL => deposit_drive(state, ctx),
+        (P_CHEST_DEPOSIT, Some(_)) if state.scratch[0] == CHEST_BUTTON_QUICK_STACK => quick_drive(state, ctx),
         _ => Err(PLAYER_ERR_BAD_STATE),
     }
 }
@@ -1013,13 +1017,20 @@ fn done_chest_button(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
     finish(state, c)
 }
 
-fn start_chest_button(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
+fn start_chest_button(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     let mut a = ArgReader::args(state);
     let button = a.int()?;
     let r1 = a.int()?;
     let r2 = a.int()?;
-    // Declines before any write: an unknown id, buttons 0 to 3 (the managed body until E-b to E-d), reserved words set.
-    if button != CHEST_BUTTON_SORT || r1 != 0 || r2 != 0 {
+    // Declines before any write: an unknown id, buttons 0 and 3 (LootAll and Restock, E-c), reserved words set.
+    if r1 != 0 || r2 != 0 {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    if button == CHEST_BUTTON_DEPOSIT_ALL || button == CHEST_BUTTON_QUICK_STACK {
+        state.scratch[0] = button;
+        return if button == CHEST_BUTTON_DEPOSIT_ALL { start_deposit(state, ctx) } else { start_quick(state, ctx) };
+    }
+    if button != CHEST_BUTTON_SORT {
         return Err(PLAYER_ERR_DECLINED);
     }
     let chest = state.record.chest;
@@ -1033,6 +1044,414 @@ fn start_chest_button(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
     }
     let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_SORT_CHEST).int(chest).build()?;
     yield_at(state, P_CHEST_SORT, c)
+}
+
+// ---- Plan 70 8d2e E-b: DepositAll (button 1) and QuickStack (button 2), native ----
+//
+// Vanilla `ChestUI.DepositAll` (pristine ChestUI.cs 471-656) and `QuickStack` (657-822) on the owner's inventory rows 10..49
+// (and 10..53 for the banks) and the open container's store rows. Effects, in vanilla's order: `SoundEngine.PlaySound(7)` per
+// move (`PLAYER_CMD_SOUND`), and for DepositAll `CoinSlot.ForceSlotState(slot, 0, inv[slot])` per qualifying slot (CALL 866 op 1).
+// `ItemSlot.DisplayTransfer_OneWay` is a no-op here (`TryDisplayTransfer` returns false, pristine ItemSlot.cs 3471), so it is not
+// an effect. Declined before any write: netMode 1 (the sync messages stay host-side), chest -1 and below -5 (vanilla throws or
+// has no container), an absent row, and a target container that `ChestUI.MoveCoins` would change (a coin row, or a malformed row
+// that its normalisation rewrites). DepositAll always calls MoveCoins on its target; QuickStack only on the banks (-2..-5).
+//
+// Each command is yielded after the writes of its move, with the next state already stored; the sound does not read state, so
+// the order of the write and the sound is not observable. The loops keep their position in `locals` (`CD_*`) and, for QuickStack,
+// the dictionary of vanilla's `dictionary` (the inventory slots whose type is in a container row, not favourited) in `extra[0..2]`.
+
+const CD_NUM: usize = 0;
+const CD_ROW: usize = 1;
+const CD_STAGE: usize = 2;
+const CD_FLAG: usize = 3;
+const D_NUM_START: i32 = 0;
+const D_STACK: i32 = 1;
+const D_EMPTY: i32 = 2;
+const D_COIN: i32 = 3;
+/// A `SetDefaults(0)` (CALL 866 op 4, TurnToAir, on the row with stack 0), then a sound, then the stage in `scratch[1]`; the row in `scratch[2]`.
+const D_TURN_SOUND: i32 = 4;
+const Q_ROW1: i32 = 10;
+const Q_J1: i32 = 11;
+const Q_ROW2: i32 = 12;
+const Q_J2: i32 = 13;
+const CHEST_QUICK_FIRST_SLOT: i32 = 10;
+const CHEST_DEPOSIT_LAST_SLOT: i32 = 50;
+const CHEST_BANK_LAST_SLOT: i32 = 54;
+
+/// `Main.netMode == 1` is the client; the sync messages (32) stay host-side (plan 70 step 13).
+fn chest_button_gate(state: &PlayerState, ctx: &PlayerContext, moves_coins: bool) -> Result<i32, i32> {
+    let net_mode = { state.input.net_mode };
+    if net_mode == 1 {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    let chest = state.record.chest;
+    // GetCurrentContainer is null for -1 (vanilla throws for a stackable item); -6 and below are not containers.
+    if chest == -1 || chest < -5 {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    let key = chest_key(state)?;
+    for row in CHEST_QUICK_FIRST_SLOT..CHEST_BANK_LAST_SLOT {
+        if ctx.item_record(row).is_none() {
+            return Err(PLAYER_ERR_DECLINED);
+        }
+    }
+    let len = crate::chest_store::container_len(key) as i32;
+    let mut rows = Vec::with_capacity(len.max(0) as usize);
+    for i in 0..len {
+        rows.push(cont_row(key, i).map_err(|_| PLAYER_ERR_DECLINED)?);
+    }
+    if moves_coins && coin_move_possible(&rows) {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    Ok(key)
+}
+
+fn chest_key(state: &PlayerState) -> Result<i32, i32> {
+    crate::sim::snapshot::container_key(state.record.who_am_i as u8, state.record.chest).ok_or(PLAYER_ERR_DECLINED)
+}
+
+fn cont_row(key: i32, row: i32) -> Result<ItemRecord, i32> {
+    match crate::chest_store::container_row(key, row) {
+        Some((r, present)) if present != 0 => Ok(r),
+        _ => Err(PLAYER_ERR_TABLE),
+    }
+}
+
+fn cont_put(key: i32, row: i32, r: ItemRecord) -> Result<(), i32> {
+    crate::chest_store::container_set(key, row, r, 1).map_err(|_| PLAYER_ERR_TABLE)
+}
+
+fn inv_row(ctx: &PlayerContext, row: i32) -> Result<ItemRecord, i32> {
+    ctx.item_record(row).ok_or(PLAYER_ERR_TABLE)
+}
+
+fn is_coin_row(r: &ItemRecord) -> bool {
+    // `ItemRecord` is packed: the field is copied, not referenced.
+    let t = { r.type_ };
+    (71..=74).contains(&t)
+}
+
+/// `ChestUI.MoveCoins`: a coin with stack above 0 moves coins (decline); a row with stack below 1 or type below 1 that is not the
+/// default record is rewritten by its first loop (decline). Otherwise MoveCoins returns before any write.
+fn coin_move_possible(rows: &[ItemRecord]) -> bool {
+    rows.iter().any(|r| (r.stack > 0 && is_coin_row(r)) || ((r.stack < 1 || r.type_ < 1) && *r != ItemRecord::new_item()))
+}
+
+/// `Item.CanStack` (the same type and prefix) on two records.
+fn q_member(r: &ItemRecord) -> bool {
+    // QuickStack's `list2`: a container row with a type, a stack, not a coin.
+    r.type_ > 0 && r.stack > 0 && !is_coin_row(r)
+}
+
+/// The sound 7 command, as the left-click entry plays it (`SoundEngine.PlaySound(7)`).
+fn sound_seven() -> PlayerCommand {
+    let mut c = PlayerCommand::new(PLAYER_CMD_SOUND);
+    c.ints[0] = 7;
+    c.ints[1] = -1;
+    c.ints[2] = -1;
+    c.ints[3] = 1;
+    c.floats[0] = 1.0;
+    c.floats[1] = 0.0;
+    c
+}
+
+/// Vanilla `inv.SetDefaults(0)` after a move that emptied the slot: the managed call keeps the fields it does not reset (width,
+/// height), so the row is written with stack 0 and the host runs TurnToAir on it. The sound follows (vanilla plays it first).
+fn turn_then_sound(state: &mut PlayerState, slot: i32, next: i32) -> Result<PlayerCommand, i32> {
+    state.scratch[1] = next;
+    state.scratch[2] = slot;
+    state.locals[CD_FLAG] = 0;
+    state.locals[CD_STAGE] = D_TURN_SOUND;
+    turn_sound_step(state)
+}
+
+fn turn_sound_step(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
+    if state.locals[CD_FLAG] == 0 {
+        state.locals[CD_FLAG] = 1;
+        let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_TURN_TO_AIR).int(state.scratch[2]).build()?;
+        return yield_at(state, P_CHEST_DEPOSIT, c);
+    }
+    state.locals[CD_FLAG] = 0;
+    state.locals[CD_STAGE] = state.scratch[1];
+    yield_at(state, P_CHEST_DEPOSIT, sound_seven())
+}
+
+fn load_dict(state: &PlayerState) -> u64 {
+    (state.extra[0] as u32 as u64) | ((state.extra[1] as u32 as u64) << 32)
+}
+
+fn store_dict(state: &mut PlayerState, d: u64) {
+    state.extra[0] = (d & 0xffff_ffff) as u32 as i32;
+    state.extra[1] = (d >> 32) as u32 as i32;
+}
+
+fn dict_bit(j: i32) -> u64 {
+    1u64 << (j - CHEST_QUICK_FIRST_SLOT)
+}
+
+fn start_deposit(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    chest_button_gate(state, ctx, true)?;
+    state.locals[CD_NUM] = 49;
+    state.locals[CD_ROW] = 0;
+    state.locals[CD_STAGE] = D_NUM_START;
+    deposit_drive(state, ctx)
+}
+
+/// `ChestUI.DepositAll` after MoveCoins: the loop over inventory slots 49 down to 10, then the stackable merge, the empty slot,
+/// and the coin state of each qualifying slot.
+fn deposit_drive(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let key = chest_key(state)?;
+    loop {
+        let num = state.locals[CD_NUM];
+        match state.locals[CD_STAGE] {
+            D_NUM_START => {
+                if num < CHEST_QUICK_FIRST_SLOT {
+                    return done_chest_button(state);
+                }
+                let inv = inv_row(ctx, num)?;
+                if !(inv.stack > 0 && inv.type_ > 0 && inv.favorited == 0) {
+                    state.locals[CD_NUM] = num - 1;
+                    continue;
+                }
+                state.locals[CD_ROW] = 0;
+                state.locals[CD_STAGE] = if inv.max_stack > 1 { D_STACK } else { D_EMPTY };
+            }
+            D_STACK => {
+                // Stackable containers: rows whose stack is below the maximum and that take the item (`CanStack`), in row order.
+                let mut inv = inv_row(ctx, num)?;
+                let len = crate::chest_store::container_len(key) as i32;
+                let mut row = state.locals[CD_ROW];
+                while row < len {
+                    let mut cont = cont_row(key, row)?;
+                    if cont.stack < cont.max_stack && same_stack(&inv, &cont) {
+                        let mut n = inv.stack;
+                        if inv.stack + cont.stack > cont.max_stack {
+                            n = cont.max_stack - cont.stack;
+                        }
+                        inv.stack -= n;
+                        cont.stack += n;
+                        cont_put(key, row, cont)?;
+                        set_item(state, ctx, num, inv)?;
+                        // A full stack ends the stackable scan (vanilla `break`): SetDefaults(0), the sound, then the empty-slot step
+                        // (which sees stack 0).
+                        if inv.stack <= 0 {
+                            state.locals[CD_ROW] = 0;
+                            return turn_then_sound(state, num, D_EMPTY);
+                        }
+                        state.locals[CD_STAGE] = D_STACK;
+                        state.locals[CD_ROW] = row + 1;
+                        return yield_at(state, P_CHEST_DEPOSIT, sound_seven());
+                    }
+                    row += 1;
+                }
+                state.locals[CD_STAGE] = D_EMPTY;
+                state.locals[CD_ROW] = 0;
+            }
+            D_EMPTY => {
+                // The first empty row (stack 0) takes the rest of the stack, as a whole record (`Clone`), then the slot is air.
+                let inv = inv_row(ctx, num)?;
+                state.locals[CD_STAGE] = D_COIN;
+                if inv.stack > 0 {
+                    let len = crate::chest_store::container_len(key) as i32;
+                    let mut row = state.locals[CD_ROW];
+                    while row < len {
+                        if cont_row(key, row)?.stack == 0 {
+                            cont_put(key, row, inv)?;
+                            let mut emptied = inv;
+                            emptied.stack = 0;
+                            set_item(state, ctx, num, emptied)?;
+                            return turn_then_sound(state, num, D_COIN);
+                        }
+                        row += 1;
+                    }
+                }
+            }
+            D_TURN_SOUND => return turn_sound_step(state),
+            D_COIN => {
+                // CoinSlot.ForceSlotState(num, 0, inv[num]) after the slot's work, for every slot that qualified.
+                let inv = inv_row(ctx, num)?;
+                state.locals[CD_NUM] = num - 1;
+                state.locals[CD_STAGE] = D_NUM_START;
+                let c = OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_COIN_STATE).int(num).int(0).int(inv.type_).int(inv.stack).build()?;
+                return yield_at(state, P_CHEST_DEPOSIT, c);
+            }
+            _ => return Err(PLAYER_ERR_BAD_STATE),
+        }
+    }
+}
+
+/// Vanilla `QuickStack` (voidStack false): the dictionary D0 is the inventory slots 10 up to 50 (54 for the banks) whose type is
+/// a container row's type (container rows with a type, a stack and no coin) and not favourited. Phase 1 merges each such row into
+/// the container's non-empty rows; phase 2 drops the slots that are now empty, then fills empty rows (rows with type 0 or stack
+/// at most 0) from the first slot of the dictionary, the first one as a whole record.
+fn start_quick(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let chest = state.record.chest;
+    let key = chest_button_gate(state, ctx, chest <= -2)?;
+    let len = crate::chest_store::container_len(key) as i32;
+    let mut types = Vec::new();
+    for i in 0..len {
+        let r = cont_row(key, i)?;
+        if q_member(&r) {
+            types.push(r.type_);
+        }
+    }
+    let last = if chest <= -2 { CHEST_BANK_LAST_SLOT } else { CHEST_DEPOSIT_LAST_SLOT };
+    let mut d0: u64 = 0;
+    for j in CHEST_QUICK_FIRST_SLOT..last {
+        let inv = inv_row(ctx, j)?;
+        let t = { inv.type_ };
+        if types.contains(&t) && inv.favorited == 0 {
+            d0 |= dict_bit(j);
+        }
+    }
+    store_dict(state, d0);
+    state.locals[CD_NUM] = CHEST_QUICK_FIRST_SLOT;
+    state.locals[CD_ROW] = 0;
+    state.locals[CD_STAGE] = Q_ROW1;
+    quick_drive(state, ctx)
+}
+
+fn quick_last_slot(state: &PlayerState) -> i32 {
+    if state.record.chest <= -2 { CHEST_BANK_LAST_SLOT } else { CHEST_DEPOSIT_LAST_SLOT }
+}
+
+fn quick_drive(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let key = chest_key(state)?;
+    let last = quick_last_slot(state);
+    loop {
+        match state.locals[CD_STAGE] {
+            D_TURN_SOUND => return turn_sound_step(state),
+            Q_ROW1 => {
+                // Phase 1: the container's rows (`list2`) in order, each merged with the dictionary slots in order.
+                let i = state.locals[CD_ROW];
+                let len = crate::chest_store::container_len(key) as i32;
+                if i >= len {
+                    // Phase 2 setup: vanilla removes the dictionary's slots whose stack is 0 now (`list4`).
+                    let mut d1 = load_dict(state);
+                    for j in CHEST_QUICK_FIRST_SLOT..last {
+                        if d1 & dict_bit(j) != 0 && inv_row(ctx, j)?.stack == 0 {
+                            d1 &= !dict_bit(j);
+                        }
+                    }
+                    store_dict(state, d1);
+                    state.locals[CD_ROW] = 0;
+                    state.locals[CD_STAGE] = Q_ROW2;
+                    continue;
+                }
+                if q_member(&cont_row(key, i)?) {
+                    state.locals[CD_NUM] = CHEST_QUICK_FIRST_SLOT;
+                    state.locals[CD_STAGE] = Q_J1;
+                } else {
+                    state.locals[CD_ROW] = i + 1;
+                }
+            }
+            Q_J1 => {
+                let i = state.locals[CD_ROW];
+                let j = state.locals[CD_NUM];
+                if j >= last {
+                    state.locals[CD_ROW] = i + 1;
+                    state.locals[CD_STAGE] = Q_ROW1;
+                    continue;
+                }
+                if load_dict(state) & dict_bit(j) == 0 {
+                    state.locals[CD_NUM] = j + 1;
+                    continue;
+                }
+                let mut inv = inv_row(ctx, j)?;
+                let mut cont = cont_row(key, i)?;
+                if !same_stack(&inv, &cont) {
+                    state.locals[CD_NUM] = j + 1;
+                    continue;
+                }
+                let room = cont.max_stack - cont.stack;
+                if room == 0 {
+                    // vanilla `break`: this container row is full; the next row.
+                    state.locals[CD_ROW] = i + 1;
+                    state.locals[CD_STAGE] = Q_ROW1;
+                    continue;
+                }
+                let mut n = inv.stack;
+                if n > room {
+                    n = room;
+                }
+                cont.stack += n;
+                inv.stack -= n;
+                cont_put(key, i, cont)?;
+                set_item(state, ctx, j, inv)?;
+                state.locals[CD_NUM] = j + 1;
+                if inv.stack == 0 {
+                    // vanilla `SetDefaults(0)` on the emptied slot, then the sound.
+                    return turn_then_sound(state, j, Q_J1);
+                }
+                return yield_at(state, P_CHEST_DEPOSIT, sound_seven());
+            }
+            Q_ROW2 => {
+                // Phase 2: the container's empty rows (type 0 or stack at most 0) in order; a row not yet visited keeps its state.
+                let i = state.locals[CD_ROW];
+                let len = crate::chest_store::container_len(key) as i32;
+                if i >= len {
+                    return done_chest_button(state);
+                }
+                let cont = cont_row(key, i)?;
+                if cont.type_ == 0 || cont.stack <= 0 {
+                    state.locals[CD_FLAG] = 1;
+                    state.locals[CD_NUM] = CHEST_QUICK_FIRST_SLOT;
+                    state.locals[CD_STAGE] = Q_J2;
+                } else {
+                    state.locals[CD_ROW] = i + 1;
+                }
+            }
+            Q_J2 => {
+                let i = state.locals[CD_ROW];
+                let j = state.locals[CD_NUM];
+                let flag = state.locals[CD_FLAG] != 0;
+                if j >= last {
+                    state.locals[CD_ROW] = i + 1;
+                    state.locals[CD_STAGE] = Q_ROW2;
+                    continue;
+                }
+                if load_dict(state) & dict_bit(j) == 0 {
+                    state.locals[CD_NUM] = j + 1;
+                    continue;
+                }
+                let mut inv = inv_row(ctx, j)?;
+                let mut cont = cont_row(key, i)?;
+                if inv.stack == 0 || (!flag && !same_stack(&inv, &cont)) {
+                    state.locals[CD_NUM] = j + 1;
+                    continue;
+                }
+                if flag {
+                    // The first slot takes the empty row as a whole record; the slot is air.
+                    cont_put(key, i, inv)?;
+                    set_item(state, ctx, j, ItemRecord::new_item())?;
+                    state.locals[CD_FLAG] = 0;
+                    state.locals[CD_NUM] = j + 1;
+                    return yield_at(state, P_CHEST_DEPOSIT, sound_seven());
+                }
+                let room = cont.max_stack - cont.stack;
+                if room == 0 {
+                    // The sound is played before vanilla's `break`, so the command still comes out.
+                    state.locals[CD_ROW] = i + 1;
+                    state.locals[CD_STAGE] = Q_ROW2;
+                    return yield_at(state, P_CHEST_DEPOSIT, sound_seven());
+                }
+                let mut n = inv.stack;
+                if n > room {
+                    n = room;
+                }
+                cont.stack += n;
+                inv.stack -= n;
+                if inv.stack == 0 {
+                    inv = ItemRecord::new_item();
+                }
+                cont_put(key, i, cont)?;
+                set_item(state, ctx, j, inv)?;
+                state.locals[CD_NUM] = j + 1;
+                return yield_at(state, P_CHEST_DEPOSIT, sound_seven());
+            }
+            _ => return Err(PLAYER_ERR_BAD_STATE),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1059,13 +1478,13 @@ mod chest_button_tests {
     }
 
     #[test]
-    fn the_record_becomes_the_three_entry_ints_and_the_entry_has_no_item_rows() {
+    fn the_record_becomes_the_three_entry_ints_and_the_entry_has_the_inventory_rows() {
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_CHEST_BUTTON, reserved: 0, ints: [4, 0, 0] };
         let args = chest_button_entry_args(&cmd);
         let ints = args.ints;
         assert_eq!([ints[0], ints[1], ints[2]], [4, 0, 0]);
         assert!(admits(PLAYER_ENTRY_CHEST_BUTTON));
-        assert_eq!(player_item_rows(PLAYER_ENTRY_CHEST_BUTTON), 0);
+        assert_eq!(player_item_rows(PLAYER_ENTRY_CHEST_BUTTON), PLAYER_ITEM_ROWS_ABI33);
         assert!(player_admitted(PLAYER_ENTRY_CHEST_BUTTON));
         assert!(!player_admitted(PLAYER_ENTRY_CHEST_BUTTON + 1));
     }
@@ -1804,5 +2223,124 @@ mod hide_tests {
         assert_eq!({ a.ints }[..3], [1, 1, ALL]);
         assert_eq!(player_item_rows(PLAYER_ENTRY_SLOT_HIDE), PLAYER_ITEM_ROWS);
         assert!(player_admitted(PLAYER_ENTRY_SLOT_HIDE));
+    }
+}
+
+#[cfg(test)]
+mod chest_deposit_tests {
+    use super::*;
+    use crate::chest_store::{test_clear_bank, test_set_bank};
+    use crate::player::tests::{item_table, resume_items, run_item_entry};
+
+    // Each test owns one player (the store is global; the tests run in parallel).
+    const PIGGY: i32 = -2;
+
+    fn set_row(items: &mut [PlayerItemRow], row: usize, t: i32, stack: i32, max: i32, fav: u8) {
+        items[row].record.type_ = t;
+        items[row].record.stack = stack;
+        items[row].record.max_stack = max;
+        items[row].record.favorited = fav;
+        items[row].sets = 0;
+    }
+
+    fn bank(rows: &[(usize, i32, i32, i32)]) -> Vec<ItemRecord> {
+        let mut v = vec![ItemRecord::new_item(); 40];
+        for &(i, t, s, m) in rows {
+            v[i].type_ = t;
+            v[i].stack = s;
+            v[i].max_stack = m;
+        }
+        v
+    }
+
+    /// Drives entry 902 with `button` for `owner` (open container `chest`); returns (status, commands as
+    /// (kind, ints[0], ints[1], ints[2])).
+    fn drive(owner: i32, items: &mut [PlayerItemRow], button: i32, chest: i32, net_mode: i32) -> (i32, Vec<(u16, i32, i32, i32)>) {
+        let args = OutWriter::done().int(button).int(0).int(0).build().unwrap();
+        let mut record = PlayerRecord::default();
+        record.who_am_i = owner;
+        record.chest = chest;
+        let input = PlayerWorldInput { net_mode, ..PlayerWorldInput::default() };
+        let (mut status, mut state, mut c) = run_item_entry(PLAYER_ENTRY_CHEST_BUTTON, args, record, PlayerFacts::default(), input, items);
+        let mut seen = Vec::new();
+        while status == 0 && c.kind != PLAYER_CMD_DONE {
+            seen.push((c.kind, { c.ints }[0], { c.ints }[1], { c.ints }[2]));
+            let (s, n, next) = resume_items(&state, PlayerHostResult::default(), items);
+            status = s;
+            state = n;
+            c = next;
+        }
+        (status, seen)
+    }
+
+    fn call_kind() -> u16 {
+        OutWriter::call(PLAYER_CALL_SLOT_FX).build().unwrap().kind
+    }
+
+    #[test]
+    fn deposit_all_into_the_piggy_bank_merges_then_reports_the_coin_state() {
+        let owner = 21;
+        let mut items = item_table();
+        set_row(&mut items, 10, 9, 20, 999, 0);
+        test_set_bank(owner, 0, &bank(&[(0, 9, 5, 999)]));
+        let (status, seen) = drive(owner, &mut items, 1, PIGGY, 0);
+        assert_eq!(status, 0);
+        assert_eq!(
+            seen,
+            vec![(call_kind(), PLAYER_CALL_SLOT_FX, SLOT_FX_TURN_TO_AIR, 10), (PLAYER_CMD_SOUND, 7, -1, -1), (call_kind(), PLAYER_CALL_SLOT_FX, SLOT_FX_COIN_STATE, 10)],
+            "the emptied slot is turned to air (vanilla SetDefaults(0)), then the sound, then the coin state"
+        );
+        // The row is left to the host's TurnToAir (the test host runs no CALLs): the stack is 0 here.
+        assert_eq!({ items[10].record.stack }, 0);
+        assert_eq!(crate::chest_store::bank_row(owner, 0, 0).map(|(r, _)| { r.stack }), Some(25));
+        test_clear_bank(owner, 0);
+    }
+
+    #[test]
+    fn deposit_all_declines_a_bank_with_a_coin_and_net_mode_one() {
+        let owner = 22;
+        let mut items = item_table();
+        set_row(&mut items, 10, 9, 20, 999, 0);
+        test_set_bank(owner, 0, &bank(&[(0, 71, 3, 100)]));
+        let before = items[10].record;
+        assert_eq!(drive(owner, &mut items, 1, PIGGY, 0).0, PLAYER_ERR_DECLINED, "a coin in the target: MoveCoins");
+        assert!(items[10].record == before, "declined before any write");
+        test_clear_bank(owner, 0);
+        test_set_bank(owner, 0, &bank(&[(0, 9, 5, 999)]));
+        assert_eq!(drive(owner, &mut items, 1, PIGGY, 1).0, PLAYER_ERR_DECLINED, "netMode 1");
+        assert_eq!(drive(owner, &mut items, 2, PIGGY, 1).0, PLAYER_ERR_DECLINED, "netMode 1 quick stack");
+        assert_eq!(drive(owner, &mut items, 1, -1, 0).0, PLAYER_ERR_DECLINED, "nothing open");
+        test_clear_bank(owner, 0);
+    }
+
+    #[test]
+    fn quick_stack_merges_into_a_partial_row_and_skips_favourites() {
+        let owner = 23;
+        let mut items = item_table();
+        set_row(&mut items, 12, 9, 3, 999, 0);
+        set_row(&mut items, 13, 9, 4, 999, 1);
+        test_set_bank(owner, 0, &bank(&[(0, 9, 10, 999)]));
+        let (status, seen) = drive(owner, &mut items, 2, PIGGY, 0);
+        assert_eq!(status, 0);
+        assert_eq!(seen, vec![(call_kind(), PLAYER_CALL_SLOT_FX, SLOT_FX_TURN_TO_AIR, 12), (PLAYER_CMD_SOUND, 7, -1, -1)]);
+        assert_eq!(crate::chest_store::bank_row(owner, 0, 0).map(|(r, _)| { r.stack }), Some(13));
+        assert_eq!({ items[12].record.stack }, 0, "emptied; the host's TurnToAir makes it air");
+        assert_eq!({ items[13].record.stack }, 4, "favourite stays");
+        test_clear_bank(owner, 0);
+    }
+
+    #[test]
+    fn quick_stack_fills_an_empty_row_with_the_first_whole_stack() {
+        let owner = 24;
+        let mut items = item_table();
+        set_row(&mut items, 12, 9, 3, 999, 0);
+        test_set_bank(owner, 0, &bank(&[(0, 9, 999, 999)]));
+        let (status, seen) = drive(owner, &mut items, 2, PIGGY, 0);
+        assert_eq!(status, 0);
+        assert_eq!(seen, vec![(PLAYER_CMD_SOUND, 7, -1, -1)], "phase 1 has no room; phase 2 moves the slot as a whole");
+        let (row, _) = crate::chest_store::bank_row(owner, 0, 1).expect("row 1");
+        assert_eq!(({ row.type_ }, { row.stack }), (9, 3));
+        assert_eq!({ items[12].record.type_ }, 0);
+        test_clear_bank(owner, 0);
     }
 }

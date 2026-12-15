@@ -5019,3 +5019,67 @@ Start: HEAD `77d96d1` (part D). `server/` and `host/` only rebuilt with `tools/b
 
 ### Handoff
 - B7 PARTLY. Parts D (remaining), E, E2, F: not touched (as asked). No snapshot bump, no ABI change, no new client value.
+
+## 8d2e E-b status (2026-12-14): DepositAll (button 1) and QuickStack (button 2) native in kind G entry 902 (`PLAYER_ENTRY_CHEST_BUTTON`): PARTLY for both (native on every battery state that has no coins and an open container; coin targets stay managed for E-d); no snapshot bump, no new client value, no new vanilla difference beyond the item-row contract marked below
+
+### What was added (exact)
+- `rust/crates/terraria_rs/src/player/u56_slot.rs`: `advance_chest_button` dispatches button 1 to `deposit_drive` and button 2 to `quick_drive`; `chest_button_gate` declines net mode 1, chest -1 or below -5, absent inventory or container rows, and coin targets when the button moves coins (E-d). `turn_then_sound` emits CALL 866 op 4 (TurnToAir, inventory row) before the sound, so the host keeps the emptied row's width and height as vanilla `SetDefaults(0)` does. Coin states emit CALL 866 op 1. The tests are `chest_deposit_tests` (23 chest tests pass).
+- `rust/crates/terraria_rs/src/player.rs`: `player_item_rows(PLAYER_ENTRY_CHEST_BUTTON)` = `PLAYER_ITEM_ROWS_ABI33` (61); the route test asserts it.
+- `csharp/common/PortDiag/PlayerSlotCalls.cs`: `AfterChestButton` touches the open container for buttons 1 and 2 (`ChestBridge.Touch`), so native rows reach the managed `Chest` items.
+- `csharp/server/PortDiag/ChestButtonBattery.cs`: 94 states (31 sort, 56 for buttons 1 and 2, 7 declines for buttons 0, 3 and unknown ids). Arm A runs vanilla `ItemSorting.SortChest`, `ChestUI.DepositAll`, `ChestUI.QuickStack`; arm B runs the managed lambda, then `PlayerBridge.RunChestButton`. Coin effects are compared by reflection (`CoinSlot.InventoryEntries`).
+- `reports/tmp-8d2e-eb/gates-eb.sh`: the gate chain (style of `gates-ea.sh`).
+
+### Battery lines (verbatim; census 7000 ticks, `CHEST_CENSUS=1 PLAYER_CENSUS=1 PLAYER_LIVE=1 TILE_GRID_SHADOW=1 ORACLE_SLOT=8 ORACLE_WAIT_CAP=1500`, log `reports/run-server-371644.log`)
+```
+[CHEST-BUTTON-CODEC] ok: round trip 0-4, unknown ids 5/9/-1/100 rejected, reserved words rejected, other kind rejected, channel limit 4
+[CHEST-BUTTON-BATTERY] sort (button 4) states 31, native 31, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] buttons 1-2 (DepositAll, QuickStack, E-b) states 56, native 47, declined 9, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] buttons 0, 3 and unknown ids states 7, declined 7, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] states 94, native 78, declined 16, managed-only 0, failed 0, mismatches 0, effect mismatches 0, effects compared 140
+[CHEST-BATTERY] states 84, native 64, declined 17, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 69
+[QM-BATTERY] states 46, native 40, declined-552 6 (expected 3), declined-entry 0, failed 0, mismatches 0
+[SLOT-BATTERY] states 106, native 95, declined 8, managed-only 3, failed 0, mismatches 0, effect mismatches 0, effects compared 78
+[CHEST] census: ticks 7118, chests compared 1245650 (max per tick 175), rows compared 49826000, non-empty items compared 7687440, mismatches 0
+[BANK] census: players bound (max) 255, banks compared 7260360, rows compared 290414400, non-empty items compared 0, mismatches 0 (bank keys; all mismatches 0)
+[PLAYER] update: native=713950 managed=51 failures=0 (see the managed note below)
+```
+Negative (`CHEST_BUTTON_NEG=1`, log `reports/run-server-374905.log`), must fail:
+```
+[CHEST-BUTTON-BATTERY] sort (button 4) states 31, native 31, failed 0, mismatches 25
+[CHEST-BUTTON-BATTERY] buttons 1-2 (DepositAll, QuickStack, E-b) states 56, native 47, declined 9, failed 0, mismatches 42
+[CHEST-BUTTON-BATTERY] buttons 0, 3 and unknown ids states 7, declined 7, failed 0, mismatches 0
+[CHEST-BUTTON-BATTERY] states 94, native 78, declined 16, managed-only 0, failed 0, mismatches 67, effect mismatches 0, effects compared 140
+```
+Battery off (`CHEST_BUTTON_BATTERY=0`, log `reports/run-server-373271.log`): `[CHEST-BUTTON-BATTERY] off (CHEST_BUTTON_BATTERY=0)` and `[PLAYER] update: native=714166 managed=15 failures=0`.
+
+### managed=15 vs managed=51 (proven)
+The census gate counts `managed` per `TryEntry` decline. With the chest button battery off, managed=15 (the base). With it on, managed=51 = 15 + 20 (the container battery's 17 declined + 3 managed-only, from part D) + 16 (this battery's declined states). Nothing else changed between the two runs.
+
+### Gates (HEAD after this part; logs in `reports/tmp-8d2e-eb/`, chain `gates-eb.sh`, status `gates.status`)
+- `cargo test --release --workspace` (`cargo-test.log`): 2230 passed, 0 failed (exit 0). One assertion in the route test was updated for 902 (0 -> 61 item rows), in the same commit.
+- Sweep 600 ticks, `SIM_SNAPSHOT_SWEEP=1` and `CHEST_CENSUS=1` (`sweep.run.log`): exit 0; `[CHEST] census: ticks 718 ... mismatches 0`, `[BANK] ... mismatches 0`; `version=49`.
+- Sweep with `SNAP_CHEST_FIXTURE=1` (`sweep-fixture.run.log`): exit 0; `[CHEST] ... mismatches 0`, `[BANK] ... mismatches 0`.
+- NPC check (`npc-check.txt`): `types 697; PASS 693; counts {'PASS': 693, 'DRAW': 0, 'NO_PORT_PATH': 4, 'FRAME': 0, 'THROWS': 0, 'UNSTABLE': 0}`.
+- Projectile check (`proj-check.txt`): `types 1136; PASS 1114; counts {'PASS': 1114, 'DRAW': 3, 'NO_PORT_PATH': 19, 'THROWS': 2, 'UNSTABLE': 0}`.
+- UI: six runs (hud, chat, npcchat, inventory, chest, crafting), each `layers=43 drawn=43 threw=0`; `cmp` against r2 (hud, chat, npcchat) and r3 (inventory, chest, crafting): all exit 0. World snapshot `cmp` against `reports/tmp-7c/ws/base.png`: exit 0.
+
+### Status per button
+- **Button 1 (DepositAll): PARTLY.** Native: stackable merges into the container, empty-slot deposit with CALL op 4 (TurnToAir) and the coin state (op 1) when a coin lands, Ammo, Clean, NoStack, Favourites rows, the chest, piggy bank, safe and forge, void vault, world chest. Declined to managed: coin targets (MoveCoins path, E-d), chest -1 (nothing open; vanilla raises NRE for stackable items, so the battery does not run it), net mode 1.
+- **Button 2 (QuickStack): PARTLY.** Native: phase 1 merges into partial rows (CALL op 4 for emptied slots), phase 2 fills empty rows with the first whole stack (favourites skipped), the same containers. Declined: the same three cases as button 1.
+- The battery does not split the 56 states of buttons 1 and 2 by button; the split is in the state list, not in the output. A per-button count line is a named gap.
+
+### Named declines
+- Coins in the target (MoveCoins): E-d, not started.
+- Chest -1 (no container open): declined; vanilla NRE path not reproduced.
+- Net mode 1: declined; client sync stays host-side.
+- Buttons 0 (LootAll) and 3 (Restock): declined, E-c, not started. Button 4 (Sort) unchanged (host CALL op 9).
+
+### Named gaps
+- Sound 7 (`PLAYER_CMD_SOUND` [7,-1,-1,1]) is emitted natively and is NOT captured by the battery: the headless server has no sound hook. Its effect is covered only by the Rust unit tests (sound-only states).
+- No live client sender for buttons 1 and 2 (the battery and the census are server-side).
+
+### Item-row contract: needs the user's OK
+Entry 902 item-row contract widened 0 -> 61 rows (`PLAYER_ITEM_ROWS_ABI33`), the same contract as entries 896 (`PLAYER_ENTRY_SLOT_RIGHT`), 897 (`PLAYER_ENTRY_SLOT_LEFT`), 898 and 899 (ALT and TOGGLE). Entries 900 and 901 (equip and hide) use `PLAYER_ITEM_ROWS` (101). This is an ABI change beyond the entry itself; it is in the build but needs the user's OK before it is treated as settled.
+
+### Commit
+Local only, not pushed. See the commit hash in the report.

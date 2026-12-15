@@ -228,7 +228,7 @@ internal static unsafe partial class PlayerBridge
 		if (ChestBridge.On) ChestBridge.BeforeNative();
 		if (RunEntry(p, PlayerEntry.ChestButton, ref a))
 		{
-			AfterChestButton(p);
+			AfterChestButton(p, button);
 			return true;
 		}
 		managed();
@@ -237,8 +237,11 @@ internal static unsafe partial class PlayerBridge
 
 	/// After a native sort: the managed copy reaches the store on the next flush. The negative switch `CHEST_BUTTON_NEG=1` adds one
 	/// to the first occupied row of the open container (the battery must then fail).
-	private static void AfterChestButton(Player p)
+	private static void AfterChestButton(Player p, int button)
 	{
+		// E-b: DepositAll and QuickStack write the store's rows; ChestBridge.Touch applies them to the managed items of the open container.
+		if (ChestBridge.On && (button == ChestButtonCommand.DepositAll || button == ChestButtonCommand.QuickStack) && p.chest != -1 && p.chest >= -5)
+			ChestBridge.Touch(p.chest >= 0 ? Main.chest[p.chest] : p.GetCurrentContainer());
 		if (PortDiagEnv.Get("CHEST_BUTTON_NEG") != "1" || p.chest < -5 || p.chest == -1) return;
 		Item[] arr = p.chest >= 0 ? Main.chest[p.chest].item : p.GetCurrentContainer().item;
 		foreach (Item it in arr) { if (it != null && it.type > 0 && it.stack > 0) { it.stack += 1; return; } }
