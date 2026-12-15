@@ -5,11 +5,11 @@
   more; since 2026-12-15 a sub-step only has to compile (`cargo build`, server and host C# builds with 0 errors); the full gate set runs only for a major change (shared code, a snapshot bump, a wire-format or input change; ask if unsure). The automated gameplay and visual tests are the checks.
 - **Plans:** `PLATFORM_ARCHITECTURE.md` §11 gives the order of work; `plans/` has one document per step. Step 7 is
   closed: plan 69, "7g7 status (close-out of step 7)", "Handoff (after step 7)" and the leftovers L1-L4 (done to
-  snapshot v38; their open items are listed there). Plan 68 is lighting, 67 world layers. Step 8 (UI and audio) is plan 70, in progress: 8a, 8b1-8b5, 8c1, 8c2 done; 8d1 at "8d1c status" (final). 8d2 closed (8d2a-8d2g; plan 70 "8d2 close-out": full gate set clean at v50, cbb8322); 8d3 closed compile-only (8d3a-8d3d and v51; no full gate since v51, decision 55). Next: 8d4 (needs the user's go). The user's decisions are plan 70's "Decisions" lists (1-56); the C# calls still left
+  snapshot v38; their open items are listed there). Plan 68 is lighting, 67 world layers. Step 8 (UI and audio) is plan 70, in progress: 8a, 8b1-8b5, 8c1, 8c2 done; 8d1 at "8d1c status" (final). 8d2 closed (8d2a-8d2g; plan 70 "8d2 close-out": full gate set clean at v50, cbb8322); 8d3, 8d4 and 8d5 closed compile-only (v51-v53; the full gate set for 8d2-8d6 waits for the end of 8d and the user's go, decision 63). Next: 8d6 (crafting). The user's decisions are plan 70's "Decisions" lists (1-70+); the C# calls still left
   are plan 63's "Host table".
 - **8a tools:** `tools/rewriter --mode audio-trace` and `--mode ui-record` (plan 70, "8a status"); the UI probe records
   per-layer draws, which each sub-step compares per call against vanilla.
-- **Snapshot:** v51 (v50 adds the blocked-slot pulse, decision 52; v51 adds the per-tick client-effect section, up to 32 effect rows, first used by the coin-state reset, plan 70 8d3, decision 56). Every version bump and every new client-kept value or input bit needs the user's OK first.
+- **Snapshot:** v53 (v50 the blocked-slot pulse, decision 52; v51 the per-tick client-effect section, decision 56, with kinds 24 coin state and 25 glow; v52 the open bank and shop rows and `npcShop`, decision 65; v53 the four bank coin totals and the shop custom prices, decision 68). Every version bump and every new client-kept value or input bit needs the user's OK first.
 - **Paused:** the smart cursor's switch from the C# service to the Rust lookup (plan 70, "8c1 part 14"); it resumes
   only on the user's go.
 - **Code:** never hand-edit `server/` or `host/`; change them only through `tools/rewriter`. Commit locally with
