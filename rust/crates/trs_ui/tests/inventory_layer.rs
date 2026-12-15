@@ -173,7 +173,7 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
                 if grid.len() != 50 {
                     return Err(format!("{} [inv-slot] grid lines, want 50", grid.len()));
                 }
-                inventory_grid(&mut batch, &assets, &fonts, &text, &frame, &grid, &mut coin).map_err(|e| format!("{label}: {e:?}"))?;
+                inventory_grid(&mut batch, &assets, &fonts, &text, &frame, &grid, &mut coin, None).map_err(|e| format!("{label}: {e:?}"))?;
             }
             "DrawInventoryAmmo" => {
                 let a: [InvItem; 4] = ammo.clone().try_into().map_err(|_| "ammo count: want 4".to_string())?;

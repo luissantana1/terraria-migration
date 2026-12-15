@@ -140,6 +140,34 @@ impl GlowState {
     }
 }
 
+/// The glow inputs of one slot draw (plan 70, 8d5f-glow): `ItemSlot.Draw` reads `inventoryGlowTime[slot]` / `Hue[slot]` (contexts 0
+/// and 2) or the chest arrays (3, 4, 32), and `Main.invAlpha` (the inventory fade, 180 to 240, `Main.cs` 46692; the caller's value,
+/// not kept here). A draw with the default (time 0) is drawn as without a glow.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SlotGlow {
+    /// `inventoryGlowTime[slot]` (or the chest array's): the ticks left, 0 for no glow.
+    pub time: i32,
+    /// `inventoryGlowHue[slot]` (or the chest array's): the hue of `Main.hslToRgb`.
+    pub hue: f32,
+    /// `Main.invAlpha` as the draw sees it (0 to 255 scale, as the vanilla colour multiplies it by `invAlpha / 255`).
+    pub inv_alpha: f32,
+}
+
+/// The glow state with the caller's `Main.invAlpha`: the value a slot grid or the chest panel takes to draw its glows.
+#[derive(Clone, Copy, Debug)]
+pub struct GlowInput<'a> {
+    pub state: &'a GlowState,
+    pub inv_alpha: f32,
+}
+
+impl GlowInput<'_> {
+    /// The glow of slot `slot` (the inventory arrays for `chest` false, the chest arrays for true).
+    pub fn slot_glow(&self, slot: usize, chest: bool) -> SlotGlow {
+        let (time, hue) = self.state.glow_for(slot, chest);
+        SlotGlow { time, hue, inv_alpha: self.inv_alpha }
+    }
+}
+
 /// Applies a glow row to the glow state (`PLAYER_FX_SET_GLOW`). Returns whether it applied: a decodable row whose slot is inside its
 /// array. Any other effect leaves the state unchanged.
 pub fn apply_set_glow_effect(state: &mut GlowState, e: &Effect) -> bool {
@@ -257,5 +285,24 @@ mod tests {
         assert_eq!(apply_client_effects(&mut coin, &mut glow, &sec.rows), 2, "the slot 99 row does not apply");
         assert_eq!(glow.glow_for(3, false), (GLOW_TIME, 0.5));
         assert_eq!(glow.glow_for(3, true), (GLOW_TIME, 0.25));
+    }
+}
+
+#[cfg(test)]
+mod input_tests {
+    use super::*;
+
+    #[test]
+    fn glow_input_reads_the_array_the_flag_names_with_the_caller_alpha() {
+        let mut g = GlowState::new();
+        g.prepare_chest(40);
+        assert!(g.set_glow(5, 0.25, false));
+        assert!(g.set_glow(5, 0.75, true));
+        let input = GlowInput { state: &g, inv_alpha: 200.0 };
+        let inv = input.slot_glow(5, false);
+        assert_eq!((inv.time, inv.hue, inv.inv_alpha), (GLOW_TIME, 0.25, 200.0));
+        let chest = input.slot_glow(5, true);
+        assert_eq!((chest.time, chest.hue), (GLOW_TIME, 0.75));
+        assert_eq!(input.slot_glow(99, true), SlotGlow { time: 0, hue: 0.0, inv_alpha: 200.0 }, "out of range reads no glow");
     }
 }

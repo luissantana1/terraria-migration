@@ -354,7 +354,7 @@ pub fn draw_equip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, 
             num18 = f.loadout_index;
         }
     }
-    let sd = SlotDraw { item: item.item, color: item.color, context, slot: slot as i32, position, light: [0, 0, 0, 0], scale, count: -1, animated: item.animated, pulse: 0, };
+    let sd = SlotDraw { item: item.item, color: item.color, context, slot: slot as i32, position, light: [0, 0, 0, 0], scale, count: -1, animated: item.animated, pulse: 0, glow: Default::default() };
     let sf = &f.slot;
     // The background (ItemSlot.cs 2091-2226 for these contexts): the new-and-shiny override, else the switch.
     let back = sf.inventory_back;

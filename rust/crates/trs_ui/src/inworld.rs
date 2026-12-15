@@ -3537,7 +3537,7 @@ pub fn hotbar_layer(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, inp
                 light: [255, 255, 255, alpha as u8],
                 scale: sc,
                 count: slot.count,
-                animated: slot.animated, pulse: 0 },
+                animated: slot.animated, pulse: 0, glow: Default::default() },
             input,
         )?;
         // 44555: the next slot's x.
@@ -3565,7 +3565,7 @@ pub fn hotbar_layer(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, inp
                     light: [255, 255, 255, alpha as u8],
                     scale: 1.0,
                     count: sel.count,
-                    animated: sel.animated, pulse: 0 },
+                    animated: sel.animated, pulse: 0, glow: Default::default() },
                 input,
             )?;
         }
@@ -3633,8 +3633,8 @@ pub fn draw_hotbar_lock_icon(batch: &mut UiBatch, assets: &Assets, l: &LockIcon)
 
 /// `DrawInventory`'s grid (Main.cs 41905-41926, `inventoryScale` 0.85): ten columns (i) of five rows (j), slot `i + 10 j`, drawn
 /// column by column; the position is `(int)(20 + 56 i * 0.85)` by `(int)(20 + 56 j * 0.85)` (the `num + num2` of `DrawInventory` are 0).
-/// `items[k]` is inventory slot k (k < 50). The mouse branches of the vanilla loop are input (8e1 and 8d2), not draws.
-pub fn inventory_grid(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, f: &crate::slot::SlotFrame, items: &[crate::slot::InvItem], coin: &mut crate::coin::CoinSlotState) -> Result<(), crate::slot::SlotDrawError> {
+/// `items[k]` is inventory slot k (k < 50); `glow` is the glow state with `invAlpha` (`None` draws no glow). The mouse branches of the vanilla loop are input (8e1 and 8d2), not draws.
+pub fn inventory_grid(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &TextInput, f: &crate::slot::SlotFrame, items: &[crate::slot::InvItem], coin: &mut crate::coin::CoinSlotState, glow: Option<crate::glow::GlowInput>) -> Result<(), crate::slot::SlotDrawError> {
     assert!(items.len() >= 50, "inventory_grid: 50 slots");
     let scale = 0.85f32;
     for i in 0..10 {
@@ -3643,7 +3643,7 @@ pub fn inventory_grid(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, i
             let y = (20.0f32 + (j * 56) as f32 * scale) as i32 as f32;
             let slot = i + j * 10;
             let it = items[slot as usize];
-            let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 0, slot, position: [x, y], light: [0, 0, 0, 0], scale, count: -1, animated: it.animated, pulse: 0, };
+            let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 0, slot, position: [x, y], light: [0, 0, 0, 0], scale, count: -1, animated: it.animated, pulse: 0, glow: glow.map_or(Default::default(), |g| g.slot_glow(slot as usize, false)) };
             let cd = coin.update_draw_state(slot as usize, 0, coin_item(&it));
             crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &cd, input)?;
         }
@@ -3690,7 +3690,7 @@ pub fn inventory_coin_row(batch: &mut UiBatch, assets: &Assets, fonts: &TextFont
         let y = (85.0f32 + (n * 56) as f32 * scale + 20.0) as i32 as f32;
         let it = items[n as usize];
         let slot = 50 + n;
-        let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 1, slot, position: [497.0, y], light: [0, 0, 0, 0], scale, count: -1, animated: it.animated, pulse: 0, };
+        let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 1, slot, position: [497.0, y], light: [0, 0, 0, 0], scale, count: -1, animated: it.animated, pulse: 0, glow: Default::default() };
         let cd = coin.update_draw_state(slot as usize, 1, coin_item(&it));
         crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &cd, input)?;
     }
@@ -3705,7 +3705,7 @@ pub fn inventory_ammo(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, i
         let y = (85.0f32 + (n * 56) as f32 * scale + 20.0) as i32 as f32;
         let it = items[n as usize];
         let slot = 54 + n;
-        let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 2, slot, position: [534.0, y], light: [0, 0, 0, 0], scale, count: -1, animated: it.animated, pulse: 0, };
+        let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: 2, slot, position: [534.0, y], light: [0, 0, 0, 0], scale, count: -1, animated: it.animated, pulse: 0, glow: Default::default() };
         let cd = coin.update_draw_state(slot as usize, 2, coin_item(&it));
         crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &cd, input)?;
     }
@@ -3723,7 +3723,7 @@ pub fn inventory_trash(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, 
         scale = 0.755;
         x += 5;
     }
-    let d = crate::slot::SlotDraw { item: item.item, color: item.color, context: 6, slot: 0, position: [x as f32, y as f32], light: [0, 0, 0, 0], scale, count: -1, animated: item.animated, pulse: 0, };
+    let d = crate::slot::SlotDraw { item: item.item, color: item.color, context: 6, slot: 0, position: [x as f32, y as f32], light: [0, 0, 0, 0], scale, count: -1, animated: item.animated, pulse: 0, glow: Default::default() };
     // Context 6 has no coin animation (`UpdateDrawState` default branch): the call is made for the same shape as the others.
     let cd = coin.update_draw_state(0, 6, coin_item(&item));
     crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &cd, input)
@@ -4086,6 +4086,8 @@ pub struct ChestPanelInput<'a> {
     pub lang: &'a ChestLang,
     /// The void vault's pulse bytes (see the struct's doc).
     pub pulse: &'a [u8],
+    /// The pickup glows of the open container (plan 70, 8d5e glow draw): the chest arrays with `Main.invAlpha`. `None` draws no glow.
+    pub glow: Option<crate::glow::GlowInput<'a>>,
 }
 
 /// What the chest panel writes outside the draw (the hooks of vanilla's branches).
@@ -4273,7 +4275,7 @@ fn draw_chest_slots(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, inp
             let cd = coin.update_draw_state(idx as usize, ctx, coin_item(it));
             // The void vault's pulse (context 32 only, ItemSlot.cs 2346-2350).
             let pulse = if ctx == 32 { input.pulse.get(idx as usize).copied().unwrap_or(0) } else { 0 };
-            let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: ctx, slot: idx, position: [x as f32, y as f32], light: [0, 0, 0, 0], scale: s, count: -1, animated: it.animated, pulse };
+            let d = crate::slot::SlotDraw { item: it.item, color: it.color, context: ctx, slot: idx, position: [x as f32, y as f32], light: [0, 0, 0, 0], scale: s, count: -1, animated: it.animated, pulse, glow: input.glow.map_or(Default::default(), |g| g.slot_glow(idx as usize, true)) };
             crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &cd, input_text)?;
         }
     }
@@ -4511,7 +4513,7 @@ pub fn shop_panel(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input
             }
             // The shop has no CoinSlot entry: the default coin state (`update_draw_state`, context 15).
             let cd = coin.update_draw_state(slot, SHOP_CONTEXT, coin_item(&it));
-            let d = SlotDraw { item: it.item, color: it.color, context: SHOP_CONTEXT, slot: slot as i32, position: [x as f32, y as f32], light: [0, 0, 0, 0], scale: SHOP_SCALE, count: -1, animated: it.animated, pulse: 0 };
+            let d = SlotDraw { item: it.item, color: it.color, context: SHOP_CONTEXT, slot: slot as i32, position: [x as f32, y as f32], light: [0, 0, 0, 0], scale: SHOP_SCALE, count: -1, animated: it.animated, pulse: 0, glow: Default::default() };
             crate::slot::draw_inventory_slot(batch, assets, fonts, f, &d, &cd, input_text)?;
         }
     }
@@ -4875,6 +4877,7 @@ mod chest_panel_tests {
             tile: TileRef { tile_type: 21, frame_x: 0 },
             lang,
             pulse: &[],
+            glow: None,
         }
     }
 

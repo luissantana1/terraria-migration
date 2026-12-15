@@ -90,7 +90,7 @@ fn grid_with_a_coin_in_slot_zero_draws() {
     grid[0] = item(71, 5); // a copper coin in slot 0: before 8d3c the layer failed with SlotDrawError::Coin
     let mut coin = CoinSlotState::default();
     let mut b = batch();
-    inventory_grid(&mut b, &a, &fonts, &TextInput::default(), &frame(), &grid, &mut coin).expect("the grid draws a coin");
+    inventory_grid(&mut b, &a, &fonts, &TextInput::default(), &frame(), &grid, &mut coin, None).expect("the grid draws a coin");
     // The coin's frame 0 of Coin_0 (12 x 112: frames of 12 x 14) at the slot centre, scale 0.85 (the grid's scale).
     let coins = texture_draws(&b, a.get("Images/Coin_0"));
     assert_eq!(coins.len(), 1);
@@ -163,7 +163,7 @@ fn hotbar_with_a_coin_draws_the_coin() {
     let Some(fonts) = load_text_fonts(&mut a, "hotbar_coin") else { return };
     let mut b = batch();
     let it = item(72, 3);
-    let d = SlotDraw { item: it.item, color: it.color, context: 13, slot: 2, position: [0.0, 0.0], light: [0, 0, 0, 0], scale: 1.0, count: -1, animated: false, pulse: 0 };
+    let d = SlotDraw { item: it.item, color: it.color, context: 13, slot: 2, position: [0.0, 0.0], light: [0, 0, 0, 0], scale: 1.0, count: -1, animated: false, pulse: 0, glow: Default::default() };
     draw_hotbar_slot(&mut b, &a, &fonts, &frame(), &d, &TextInput::default()).expect("the hotbar draws a coin");
     // Coin_1 (12 x 128: frames 12 x 16), frame 0, centred in the 52 x 52 background (centre 26, 26), scale 1.
     let coins = texture_draws(&b, a.get("Images/Coin_1"));

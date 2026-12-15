@@ -36,6 +36,7 @@ use trs_render::ui::{Dst, UiBatch, UiError};
 use crate::chat::{multiply_rgba, ChatError};
 use crate::coin::CoinDrawState;
 use crate::draw::{color_mul, Assets};
+use crate::glow::SlotGlow;
 use crate::sliders::get_lerp_value;
 use crate::textdraw::{draw_with_shadow, FontId, TextFonts, TextInput};
 
@@ -101,6 +102,9 @@ pub struct SlotDraw {
     /// The blocked-slot pulse of this slot (version 50, plan 70 8d2f, decision 52): 0 for no pulse, else the vanilla entry's
     /// `time + 1` (`playerSlotPulseEffects[slot]`, read from the snapshot). Drawn in contexts 0 and 2 (ItemSlot.cs 2340-2349).
     pub pulse: u8,
+    /// The pickup glow of this slot (plan 70, 8d5e glow draw): the default (time 0) draws no glow. Contexts 0 and 2 read the
+    /// inventory arrays, 3, 4 and 32 the chest arrays (`glow_for`); the caller takes them from the glow state.
+    pub glow: SlotGlow,
 }
 
 /// Why a slot is not drawn: a named hook (nothing was drawn) or a text or UI error from the batch.
@@ -400,8 +404,8 @@ pub fn draw_hotbar_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
 /// `inventoryScale`, as the call passes it, not the `num29` that the selected slot multiplies).
 ///
 /// Named gaps (each a named hook or input; the probe fixtures are checked for them, see `tests/inventory_layer.rs`):
-/// - `Main.inventoryGlowTime` / `inventoryGlowHue` (contexts 0 and 2, 2287-2296: the pickup glow, a client animation with `Main.invAlpha`):
-///   not in the frame; the draw takes them as zero (the fixture prints `glowTimeSet=0`).
+/// - the pickup glow (contexts 0, 2, 3, 4 and 32, 2287-2310): `SlotDraw::glow` (the caller's `glow_for` and `invAlpha`, plan 70 8d5e
+///   glow draw); a default glow (time 0) draws as before, and the inventory fixture prints `glowTimeSet=0`.
 /// - `playerSlotPulseEffects[slot]` (contexts 0 and 2, 2340-2352: `IndicateBlockedSlot`, decision 52): the `SlotDraw::pulse` input
 ///   (from the snapshot's pulse section, `item_inputs::inventory_pulse`); a draw with no pulse passes 0 (`pulseActive=0`).
 /// - `Options.HighlightNewItems` (context 0 reads it, 2138): a new-and-shiny item outside the override is `SlotDrawError::NewAndShiny`.
@@ -419,7 +423,12 @@ pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFon
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
     check_hooks(f, d)?;
-    let (value_name, color2) = inventory_background(f, d)?;
+    // 2287-2310: a glow replaces the background and its colour (it runs after the switch, so it also wins over the new-and-shiny
+    // highlight of 2100, which is why the glow comes first here).
+    let (value_name, color2) = match glow_background(d) {
+        Some(g) => g,
+        None => inventory_background(f, d)?,
+    };
     let value = assets.get(value_name);
     let s = d.scale;
     batch.draw(value.id, value.size, None, Dst::Pos(d.position), mul(color2, 1.0), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
@@ -474,6 +483,33 @@ pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFon
         stack_text(batch, fonts, &text, pos, base, [0.0, 0.0], [s, s], s, input)?;
     }
     Ok(())
+}
+
+/// The pickup glow's background (ItemSlot.cs 2287-2296 for contexts 0 and 2, 2297-2310 for contexts 3, 4 and 32): background 13 with
+/// `Color.Lerp(base, hue, (time / 300)^2 / 2)`, where `base` is (63, 65, 151) (inventory) or (104, 52, 52) for context 3 and
+/// (130, 62, 102) for contexts 4 and 32 (each times `invAlpha / 255`), and `hue` is `Main.hslToRgb(hue, 1, 0.5)` times the same.
+/// The glow needs a non-zero time, a non-air item that is not favourited, and a context with a glow array. No extra draw call: the
+/// glow is the background itself. `None` when there is no glow, and the switch of `inventory_background` draws.
+fn glow_background(d: &SlotDraw) -> Option<(&'static str, [u8; 4])> {
+    let it = &d.item;
+    let air = it.type_ <= 0 || it.stack <= 0;
+    let g = d.glow;
+    if g.time <= 0 || air || it.favorited != 0 {
+        return None;
+    }
+    let base: [u8; 4] = match d.context {
+        0 | 2 => [63, 65, 151, 255],
+        3 => [104, 52, 52, 255],
+        4 | 32 => [130, 62, 102, 255],
+        _ => return None,
+    };
+    let a = g.inv_alpha / 255.0;
+    let value_base = mul(base, a);
+    let value_hue = mul(trs_present::npc_draw::hsl_to_rgb(g.hue, 1.0, 0.5), a);
+    // 2290-2294: `num7 = time / 300`, squared, then Lerp by `num7 / 2`.
+    let num = g.time as f32 / 300.0;
+    let num = num * num;
+    Some(("Images/Inventory_Back13", crate::chat::color_lerp(value_base, value_hue, num / 2.0)))
 }
 
 /// The background of an inventory slot (ItemSlot.cs 2127-2226 for contexts 0, 2 and 6; see `draw_inventory_slot`).
@@ -542,7 +578,7 @@ pub fn draw_carried_item(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts
     if it.type_ <= 0 || it.stack <= 0 {
         return Ok(false);
     }
-    let d = SlotDraw { item: *it, color: item.color, context: 21, slot: 0, position: cursor, light: [0, 0, 0, 0], scale: cursor_scale, count: -1, animated: item.animated, pulse: 0, };
+    let d = SlotDraw { item: *it, color: item.color, context: 21, slot: 0, position: cursor, light: [0, 0, 0, 0], scale: cursor_scale, count: -1, animated: item.animated, pulse: 0, glow: Default::default() };
     // The layer sets DoGlowingMouseItemDraw itself; its glow is the separate check below, so the frame's flag is off here.
     let mut f2 = *f;
     f2.do_glowing_mouse_item_draw = false;
@@ -703,7 +739,7 @@ mod coin_draw_tests {
     fn frame_of(t: i32, stack: i32, context: i32) -> SlotDraw {
         // glowMask -1 is "no glow mask" (the hook of `check_hooks`); the record default is 0.
         let item = ItemRecord { type_: t, stack, glow_mask: -1, ..ItemRecord::default() };
-        SlotDraw { item, color: [0, 0, 0, 0], context, slot: 3, position: [10.0, 20.0], light: [0, 0, 0, 0], scale: 1.0, count: -1, animated: false, pulse: 0 }
+        SlotDraw { item, color: [0, 0, 0, 0], context, slot: 3, position: [10.0, 20.0], light: [0, 0, 0, 0], scale: 1.0, count: -1, animated: false, pulse: 0, glow: Default::default() }
     }
 
     fn slot_frame() -> SlotFrame {
@@ -814,5 +850,85 @@ mod coin_draw_tests {
         let f = slot_frame();
         assert!(check_hooks(&f, &frame_of(75, 5, 0)).is_ok());
         assert!(check_hooks(&f, &frame_of(75, 5, 2)).is_ok());
+    }
+}
+
+/// The pickup glow's background (plan 70, 8d5e glow draw): vanilla's colours by hand, for `Main.invAlpha` 255 (so the alpha factor is 1).
+#[cfg(test)]
+mod glow_draw_tests {
+    use super::*;
+
+    const RED_HUE: f32 = 0.0;
+
+    fn slot_of(context: i32, stack: i32, favorited: u8, glow: SlotGlow) -> SlotDraw {
+        let item = ItemRecord { type_: 1, stack, favorited, ..ItemRecord::default() };
+        SlotDraw { item, color: [0; 4], context, slot: 0, position: [0.0, 0.0], light: [0, 0, 0, 0], scale: 1.0, count: -1, animated: false, pulse: 0, glow }
+    }
+
+    fn glow(time: i32, hue: f32) -> SlotGlow {
+        SlotGlow { time, hue, inv_alpha: 255.0 }
+    }
+
+    #[test]
+    fn inventory_glow_at_full_time_is_lerped_to_the_hue() {
+        // base (63, 65, 151) and hue red (255, 0, 0): Lerp by (300/300)^2 / 2 = 0.5.
+        let got = glow_background(&slot_of(0, 1, 0, glow(300, RED_HUE)));
+        assert_eq!(got, Some(("Images/Inventory_Back13", [159, 32, 75, 255])));
+        // Context 2 (the ammo row) reads the same inventory arrays and colours.
+        assert_eq!(glow_background(&slot_of(2, 1, 0, glow(300, RED_HUE))), got);
+    }
+
+    #[test]
+    fn inventory_glow_fades_with_the_squared_time() {
+        // time 150: (150/300)^2 = 0.25, Lerp by 0.125.
+        let got = glow_background(&slot_of(0, 1, 0, glow(150, RED_HUE)));
+        assert_eq!(got, Some(("Images/Inventory_Back13", [87, 56, 132, 255])));
+    }
+
+    #[test]
+    fn chest_glow_uses_the_context_base_colour() {
+        // context 3 base (104, 52, 52); context 4 and 32 base (130, 62, 102); both lerp to red at 0.5.
+        assert_eq!(glow_background(&slot_of(3, 1, 0, glow(300, RED_HUE))), Some(("Images/Inventory_Back13", [179, 26, 26, 255])));
+        assert_eq!(glow_background(&slot_of(4, 1, 0, glow(300, RED_HUE))), Some(("Images/Inventory_Back13", [192, 31, 51, 255])));
+        assert_eq!(glow_background(&slot_of(32, 1, 0, glow(300, RED_HUE))), Some(("Images/Inventory_Back13", [192, 31, 51, 255])));
+    }
+
+    #[test]
+    fn no_glow_when_the_time_is_zero_or_the_slot_is_excluded() {
+        assert_eq!(glow_background(&slot_of(0, 1, 0, glow(0, RED_HUE))), None, "time 0 draws as before");
+        assert_eq!(glow_background(&slot_of(0, 1, 0, SlotGlow::default())), None, "the default glow draws nothing");
+        assert_eq!(glow_background(&slot_of(0, 1, 1, glow(300, RED_HUE))), None, "a favourited item keeps its background");
+        assert_eq!(glow_background(&slot_of(0, 0, 0, glow(300, RED_HUE))), None, "an air slot keeps its background");
+        assert_eq!(glow_background(&slot_of(6, 1, 0, glow(300, RED_HUE))), None, "the trash slot has no glow in vanilla");
+        assert_eq!(glow_background(&slot_of(1, 1, 0, glow(300, RED_HUE))), None, "the hotbar has no glow in vanilla");
+    }
+
+    #[test]
+    fn a_glow_replaces_the_inventory_background_and_keeps_the_others() {
+        // With no glow the switch draws; the default glow is not drawn as a glow, so an ordinary slot keeps background 9 (slot < 10).
+        let plain = slot_of(0, 1, 0, SlotGlow::default());
+        assert!(glow_background(&plain).is_none());
+        let (name, _) = inventory_background(&slot_frame_for_glow(), &plain).unwrap();
+        assert_eq!(name, "Images/Inventory_Back9");
+    }
+
+    /// A frame with the fields the background reads (only `inventory_back`).
+    fn slot_frame_for_glow() -> SlotFrame {
+        SlotFrame {
+            selected_item: 0,
+            hotbar: 0,
+            has_override: false,
+            inventory_back: [255, 255, 255, 255],
+            mouse_text_colour: 255,
+            ess_scale: 1.0,
+            g_fade: 255,
+            disco: [0; 3],
+            new_and_shiny_override: false,
+            do_glowing_mouse_item_draw: false,
+            owned_notification_projectiles: false,
+            potion_delay: 0,
+            potion_delay_time: 0,
+            mana_potion_delay: 0,
+        }
     }
 }
