@@ -5608,3 +5608,10 @@ Start: the tree after part E-d (parent of this commit; decision 46 kept). Snapsh
 
 - Leftover run (2026-12-15): L1 NOT DONE (the gate stays on the managed array; the native path is never reached for a declined slot; decision needed, see G1). L2 PARTLY (switch `CHEST_FIND_NATIVE`, default OFF; census needed before default ON, see G2). Gates: build-server 0 errors, build-host 0 errors, `cargo build --release -p terraria_rs` finished. No Rust test was added or touched; no sweep, census, battery, oracle or play test was run. No snapshot bump, no ABI change.
 - The next step is the user's answer on G1 (where the sim-side click gate lives), G2 (whether the managed `FindChest` callers are re-pointed now or in the sim's click part), and whether the record layout change (G4) gets the full gate set before 8d2e closes. Part D's remaining items and E2 are open. Snapshot v49 unchanged.
+
+## 8d2 close-out (2026-12-15): CLOSED (full gate set clean, snapshot v50)
+
+- Full chain at 8dc2396 (`reports/tmp-8d2-closeout/`): cargo tests 2,316 pass; layout `pulse=80/80 pulseHeader=1/1 version=50`; sweeps, censuses, batteries, NPC 693, projectile 1,114 (3 DRAW, 2 THROWS), world and six UI compares clean. Its three pulse sweeps were void (empty owner; `Main.myPlayer` is 255 on the dedicated server).
+- Fixes: `de70786` (fixture uses `SimHost.ItemOwnerSlot()`, fills the slots, ticks pulses itself because vanilla's `UpdateInterface` is skipped on the dedicated server) and `72dff8a` (`ChestBridge.Gate` lock; the batteries-on census had died once with a HashSet race on the save thread).
+- Rerun (`reports/tmp-8d2-closeout3/`): pulse sweep `pulse ticks 420 (slots active 1015, bytes compared 33600), mismatches 0`; negative control `mismatches 420` (first: pulse flag 0 expected 1); chest+bank+pulse sweep `pulse ticks 420 ... mismatches 0`; batteries-on census `managed=41`, `[CHEST]`/`[BANK]` 0 mismatches, `CanHitLine` 156,486 calls 0 mismatches, no FATAL.
+- Open, not blocking: void-bag pulse bytes not drawn yet (context 32); multi-player owner for the pulse table; `[RUST] shadow` totals unexplained; census-on declined-552 6 vs 3 expected. 8d3 not started.
