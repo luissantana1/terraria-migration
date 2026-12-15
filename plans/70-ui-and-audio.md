@@ -6033,3 +6033,55 @@ Order: 8d5a first (no decision needed for the draw itself, apart from (a)-(c) ab
 - **Decision 65 (8d5b and 8d5c):** snapshot v52, ONE bump, approved: open bank rows (piggy, safe, forge, void vault), open shop item rows, and `npcShop` as a snapshot field (supersedes decision 60 from v52). Shares the v49 open-container section. Layout defined in 8d5b; the bump happens there.
 - **Decision 66 (8d5c):** the shop BUY click (context 15) is a new local command kind validated by the sim (kind 10, the next after 9). Custom currencies (8g9b) and the happiness price text stay deferred unless they need no extra decision.
 - **Status:** 8d5a is the next part (compile-only). 8d5b waits for the bump's field layout to be written, then runs under decision 65. 8d5c follows decision 66.
+
+## 8d5b status (2026-12-15): snapshot v52 data DONE (compile and unit tests only); no draw, no buy command, no bump beyond v52
+
+Result: **DONE** for the data part of 8d5b. Snapshot v51 -> v52, ONE bump (decision 65). The code is commit `2799efc`; this section is the docs commit after it. Nothing was run: the sweep (`SNAP_BANK_FIXTURE=1`, `SNAP_SHOP_FIXTURE=1`) is written, not run; no battery, no census, no oracle run (decision 63).
+
+### Premise corrections (checked in the code, for the user)
+- **The bank rows were already in the v49 section.** `snapshot::pack_container` packs the open bank's 40 rows from its store entry (`container_key`, bank keys 8000 + 4*slot + bank), and the host's `ContainerObjectOf` covers `p.bank`..`p.bank4` for the managed side. So 8d5b adds the bank's kind and index to the header, and the shop rows; the bank rows need no new packing.
+- **The bank keeps its scalars.** The brief said bank and shop have no scalars. Vanilla's bank path (ChestUI 331-566) does not read the name, `disableVoidBag` or `voidVaultInfo`, and the bank panel name is a fixed `Lang` string (`DrawName` 136-153). But `inventoryChestStack` (the chest-stack bits, `Main.cs` 41920) rides in the scalars, and removing them for a bank would drop it while a bank is open. So: chest and bank keep the 62 scalars (as before), the shop has none. Named deviation from the brief; no vanilla difference.
+- **The shop has no store entry**, so its rows are packed by the host each tick (`PackShopRows`, `Main.instance.shop[Main.npcShop].item`) and handed to the sim (decision 65 route). The sim owns the section; the buy path (8d5c, kind 10) will use the same rows.
+
+### The v52 layout record (exact)
+Container section, after the item table, before the pulse section (`snapshot.rs`, `ContainerHeader`, `Pack = 1`, 11 bytes, little-endian):
+
+| offset | size | field | value |
+|---|---|---|---|
+| 0 | u32 | rows | 0 to 40 (`CONTAINER_ROWS`) |
+| 4 | u8 | owner | the item owner's slot, 255 when none (`ITEM_OWNER_NONE`) |
+| 5 | u8 | kind | 0 `CONTAINER_NONE`, 1 `CONTAINER_CHEST` (`Player.chest` 0 to 7999), 2 `CONTAINER_BANK` (`Player.chest` -2 to -5), 3 `CONTAINER_SHOP` (`Main.npcShop` > 0 with `Player.chest` -1) |
+| 6 | u8 | bank | 0 to 3 for a bank (piggy 0, safe 1, defender's forge 2, void vault 3 = `-2 - chest`), else 0 |
+| 7 | i32 | npc_shop | `Main.npcShop`, always (also at rest, also with nothing open) |
+
+Then `rows` x 268 bytes (`ItemRow`: list 13 `ITEM_LIST_CHEST`, slot k, `ItemRecord`, RGBA), then the 62-byte `ContainerScalars` only when kind is 1 or 2 and rows > 0. A shop has no scalars. At rest the section is the 11-byte header alone (rows 0, kind 0, npc_shop as Main has it).
+
+Decoder rejects: rows > 40; kind > 3; bank > 3 for a bank, or a non-zero bank for another kind; rows with kind 0; a short section. The dump (`SimHost.WriteDump`) writes the same 11 bytes.
+
+Layout line (the `[SIM] layout` line in `SimHost.cs`, from the code; NOT run): `... containers=40/40 containerRow=268/268 scalars=62/62 containerHeader=11/11 pulse=80/80 pulseHeader=1/1 clientFx=... version=52`. The check `trs_sim_container_layout` now returns four sizes (row, scalars, rows, header).
+
+### FFI (the signatures changed)
+- `trs_sim_snapshot_push_container(chest, owner, npc_shop, scalars*, colors*, ncolors, shop*, nshop)`: rows from the store for a chest or a bank, the host's shop rows for kind 3 (only when `chest == -1` and `npc_shop > 0`; `pack_open`).
+- `trs_sim_snapshot_read_container(rows*, capacity, header*, scalars*, has_scalars*)`: the header struct, the rows (when `capacity` fits), the scalars when present.
+- `trs_sim_container_layout(row*, scalars*, rows*, header*)`.
+
+### Client (trs_client, `item_inputs.rs`)
+`open_container_kind`, `open_bank`, `bank_rows`, `shop_rows`, `npc_shop` over a decoded `ContainerSection`; test `container52_tests`. `trs_ui` has no snapshot struct; the accessors are in `trs_client`. No draw.
+
+### Tests and gates (compile and unit tests; nothing run beyond these)
+- `cd rust && cargo build --release --workspace`: `Finished` (no errors).
+- `cd rust && cargo test --release -p terraria_rs --lib`: `test result: ok. 1721 passed; 0 failed`.
+- `cd rust && cargo test --release -p trs_client --lib`: `test result: ok. 74 passed; 0 failed`.
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`.
+- New tests (`v52_tests` in `snapshot.rs`): header size 11 and kind values; `container_kind` for each `Player.chest`; round trip of a chest (with scalars), a bank (rows from the bank key), a shop (no scalars, 40 rows, 45 cut to 40); the header at rest with npc_shop; `pack_open` choosing the shop only with no chest open; malformed rejection (kind 4, bank 4, bank on a shop, rows with kind 0, short, 41 rows).
+
+### What remains (8d5b and after)
+- 8d5b draw: the bank panel (piggy, safe, forge, void vault) on the client, layer 27, with its slot draws (contexts 4 and 32), and the bank coins in the savings text. Not started.
+- 8d5c: the shop grid and the buy click (kind 10, decision 66); the custom currency and the happiness text stay deferred.
+- The sweep (`SimSnapshotSweep` container check with the bank and shop fixtures) is written, NOT run; it waits for the end-of-8d gate set (decision 63).
+- The sim's sort and `CALL` paths are unchanged; `npcShop` is no longer client-kept for the draw gate (decision 60 superseded from v52): the draw step should read the snapshot's `npc_shop` (8d5b draw).
+
+### Named gaps
+1. The shop rows come from the host's managed `shop[npcShop].item` each tick, not from a sim-side `SetupShop` (decision 65 chose the snapshot; the sim's buy validation in 8d5c needs its own rows source, to be decided there).
+2. The snapshot section is written from the managed state each tick, so the bank rows come from the store, which is bound to the managed bank by part B; a store/managed mismatch would show in the sweep only.
