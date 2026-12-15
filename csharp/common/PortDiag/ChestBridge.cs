@@ -303,6 +303,18 @@ internal static unsafe class ChestBridge
 	/// caller calls BeforeNative once before a run of queries; this does not flush (the smart cursor oracle does it per lookup).
 	internal static int CanDestroyNative(int x, int y) => trs_chest_can_destroy(x, y);
 
+	/// Plan 70 8d2e part F (gap G2): `Chest.FindChest` answers from the native coordinate map only when `CHEST_FIND_NATIVE=1`
+	/// (default OFF, so the default run is the managed body). The managed `_chestsByCoords` and the store's map are fed by the same
+	/// Assign, Remove and Clear hooks, but that equality is not censused yet; the switch stays off until it is.
+	internal static readonly bool FindNativeSwitch = PortDiagEnv.Get("CHEST_FIND_NATIVE") == "1";
+	internal static bool FindNativeOn => FindNativeSwitch && On;
+	/// The native answer (flush first, as every native chest read does): the index of the newest chest at (x, y), or -1.
+	internal static int FindNative(int x, int y)
+	{
+		BeforeNative();
+		return trs_chest_find(x, y);
+	}
+
 	/// A native write to one row (the rule of plan 70 8d2e (b): the managed changes are flushed first, then the native write
 	/// is made; the managed getter applies it later). Census fixture and tests only in part A.
 	internal static int NativeSet(int index, int slot, NativeItemRecord rec, byte present)
