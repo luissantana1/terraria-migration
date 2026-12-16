@@ -752,6 +752,15 @@ pub enum PortraitPreference {
     Detailed,
 }
 
+/// `DoorOpeningHelper.PreferenceSettings` (the smart doors row of the in-game options, 8g4a2).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DoorOpeningPreference {
+    #[default]
+    EnabledForEverything,
+    EnabledForGamepadOnly,
+    Disabled,
+}
+
 /// The settings values the settings screens read (caller input, decision 128; the host keeps `config.json`, decision 130).
 /// Labels come from these values; a click is an out event ([`MenuOption`]) and the next frame reads the new value.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -804,6 +813,20 @@ pub struct MenuSettings {
     pub reversed_up_down_armor_set_bonuses: bool,
     pub disable_quick_trash: bool,
     pub disable_left_shift_trash_can: bool,
+    /// The in-game options panel (`IngameOptions`, 8g4a1-a2): `Main.musicVolume`, `soundVolume`, `ambientVolume`,
+    /// `GameZoomTarget`, `GameViewMatrix.Zoom.X`, `UIScaleWanted`, `UIScale`, `MapScale`.
+    pub music_volume: f32,
+    pub sound_volume: f32,
+    pub ambient_volume: f32,
+    pub game_zoom_target: f32,
+    pub game_view_zoom: f32,
+    pub ui_scale_wanted: f32,
+    pub ui_scale: f32,
+    pub map_scale: f32,
+    /// `DoorOpeningHelper.PreferenceSettings`, `Player.Settings.HoverControl == Hold`, `SettingsEnabled_AutoReuseAllItems`.
+    pub door_opening_preference: DoorOpeningPreference,
+    pub hover_control_hold: bool,
+    pub auto_reuse_all_items: bool,
 }
 
 /// One world of the host's world list (`WorldList[i]`: the name and `GameMode`, 0 normal, 1 expert, 2 master).
@@ -852,6 +875,15 @@ pub enum MenuOption {
     SmartCursorToggleMode(bool),
     SmartAxeAfterPickaxe(bool),
     SmartBlocksEnabled(bool),
+    /// The in-game options panel (8g4a1-a2): the new value of a slider or a toggle.
+    MusicVolume(f32),
+    SoundVolume(f32),
+    AmbientVolume(f32),
+    GameZoomTarget(f32),
+    /// `Main.UIScale = v` (the slider's release).
+    UiScale(f32),
+    MapScale(f32),
+    AutoReuseAllItems(bool),
 }
 
 /// One menu item as the shared tail (8g1i) reads it. The field names give the vanilla array the field came from.
