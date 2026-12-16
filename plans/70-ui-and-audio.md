@@ -10688,3 +10688,61 @@ Plain-language options, one batch. Each part above names the decision it needs.
 1. The UI dust's alpha and the presentation stream: the caller wires them (the closure and a `DustRandom`). Confirm that the production stream is the presentation stream, and whether the port should move `get_alpha`'s random stream to a `DustRandom`-style trait in `trs_present` (a change to another crate, so not made here).
 2. Should the emote bubble anchor (`trs_present::emote::Anchor`) and `WorldUiAnchor` become one type? Not joined here.
 3. The popup manager is never called from a vanilla path in this tree (no `NewText` caller). Is the item-text popup meant to come from `PopupText` (the other class) instead? Not decided here.
+
+## 8g9d and 8g10a status (2026-12-16): the game tips (8g9d) and the boss bar framework (8g10a) DONE as pure Rust in `trs_ui` (compile and unit tests only); the per-boss bars (8g10b1, 8g10b2) are NOT built; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no live driver, no vanilla compare, no visual check
+
+### Commits (local, not pushed)
+- `4a470ef` 8g9d: `trs_ui/src/game_tips.rs` (new; `lib.rs`).
+- `899942e` 8g10a: `trs_ui/src/big_progress_bar.rs` (new; `lib.rs`).
+- This section: the docs commit after them.
+
+### Reuse check (before writing)
+- `grep` of `rust/crates` for `BigProgressBar`, `GameTips`, `boss bar`, `BossBar`: no port existed (the only hit was a comment in `terraria_rs/src/player/u42_onhit_contact.rs`, the CALL 828 phase map). `trs_present` has no boss bar and no tips. Built new.
+- Reused: `textdraw::{draw_colored_string_shadow, draw_border_string_four_way, measure}`, `draw::color_mul` (decision 98 truncation), `draw::Tex`, `sliders::get_lerp_value` (the f32 form, not used: the tips need the double form), `terraria_rs::content_sets::npc::BOSS_HEAD_TEXTURES` (the head set; `IdSet::get`).
+- Repeated, not shared (private elsewhere): `MathHelper.SmoothStep` (as `terraria_rs::npc::ai_078::smooth_step`, private there; the same algorithm in `game_tips::smooth_step`), and the double `Utils.GetLerpValue` (`game_tips::get_lerp_value_f64`).
+
+### Files
+- `game_tips.rs`: `LocalizedTip`, `GameTipsProvider` (`roll_available_tip`), `GameTip` (`is_expired`, `is_expiring`, `update`), `GameTipsDisplay` (`update`, `clear_tips`, `draw_records`, `tips`), `TipWorldMode` (`from_flags`), `TipDrawInput`, `TipDraw`, `draw_tips`, and the constants `DURATION`, `APPEAR_FROM`, `APPEAR_TO`, `DISAPPEAR_TO`, `UI_BACK_KEY`.
+- `big_progress_bar.rs`: `BossNpcInput`, `ScreenView`, `BigProgressBarInfo`, `BigProgressBarCache`, `life_fraction`, `shield_fraction`, `fill_width`, `fill_scale_x`, `boss_head_texture_index` (the `GetBossHeadTextureIndex` switch), `BarChoice` and `bar_choice_for_net_id` (the `_bossBarsByNpcNetId` table), `IBigProgressBar` (trait), `NeverValidProgressBar`, `CommonBossBar`, `BarTex`, `BarDraw`, `BarDrawInput`, `fancy_bar_records` (both overloads), `bare_bones_records`, `BarSlot`, `BigProgressBarSystem` (`update`, `try_tracking`, `draw_records`, `toggle_show_text`), `BarTextures`, `draw_bar_records`.
+
+### Caller inputs (per frame; none is read from the game)
+- Tips: the three lists (`Language.FindAll` of `LoadingTips_Default.`, `_GamePad.`, `_Keyboard.`, conditions not checked there) as `LocalizedTip`; the gamepad flag (`PlayerInput.UsingGamepad`); the roll (`next_below(n)` for `Main.rand.Next(n)`, the stream is the caller's: open question 1); the time (`TotalGameTime.TotalSeconds`, a double); `lookup` (`Language.Exists` and `GetText` of a key); the world mode (`Main.vampireSeed`, `WorldGen.getGoodWorldGen`, `WorldGen.drunkWorldGenText`, and the `Misc.Vampirism` text, through `TipWorldMode::from_flags`) and the drunk closure; the screen size; `hot_pink` (`WorldGen.tenthAnniversaryWorldGen && !Main.zenithWorld`); the wrap (`CreateWrappedText`) and the measure (`MeasureString`, `FontAssets.MouseText`) closures.
+- Bars: the NPC rows as `BossNpcInput` (`active`, `net_id`, `npc_type`, `life`, `life_max`, `ai[0]`, `localAI[2]`, `alpha`, `hitbox`, `center`), all of which the snapshot's NPC row carries (`EntitySnap`: `ai`, `local_ai`, `alpha`, `life`; the life max per row is snapshot version 7; the field names of the type, net id, hitbox and centre are to be checked by the driver); the `ScreenView` (`Main.screenPosition`, screen size, `Main.LocalPlayer.Center`); the `BarDrawInput` texture sizes (`UI_BossBar`, the head texture of `head_index`); the `ItemStack` measure; `ShowText` is the system's own field (the preference load and save are the caller's).
+- The textures for `draw_bar_records`: `BarTextures` (`UI_BossBar`, the head, `MagicPixel`), and the tips' `TextFonts` (through `draw_tips`).
+
+### Out events
+- None. Tips and bars are views. The bars' `ShowBossBarHealthText` preference is read and written by the caller (not in this part).
+
+### Client-kept structs (listed as asked; not in the snapshot; the sim never reads them)
+- `GameTipsProvider` (`last_tip`: the last rolled tip, `None` as the C# null) with its three lists (caller-filled).
+- `GameTipsDisplay` (`current`: the live `GameTip`s; `tip_offset_y`, -150) and `GameTip` (`text_key`, `text`, `screen_anchor_x`, `spawn_time`).
+- `BigProgressBarSystem` (`current`: `BarSlot`; `info`: `BigProgressBarInfo`; `common`: `CommonBossBar`; `show_text`, the static `ShowText`, default true).
+- `CommonBossBar` (`cache`: `BigProgressBarCache`; `head_index`), one per bar object, as vanilla keeps the cache on the bar instance.
+- `BigProgressBarCache` (`life_current`, `life_max`, `shield_current`, `shield_max`), `BigProgressBarInfo` (`npc_index_to_aim_at`, `validated_at_least_once`, `show_text`).
+
+### Tests (run)
+- `cd rust && cargo build --release -p trs_ui`: exit 0, no new warnings (the 8 existing warnings are in `trs_ui` from before, none in the new files).
+- `timeout 100 cargo test --release --lib -p trs_ui`: **626 passed, 0 failed** (605 before; 11 new in `game_tips::tests`, 10 new in `big_progress_bar::tests`).
+- `game_tips` fixtures: the anchor values at 0, 0.25, 0.5, 10.4 and 11.0 s (2.5, 1.5, 0.5, 0.5, -0.5); the expiring and expired boundaries (spawn + 10.5 and + 11.5); the roll order (default list, then the next tip in turn, the gamepad list, skipped failed conditions, the empty tip); the display's add rule (a new tip only when every live tip is expiring) over 0, 0.6, 10.6 and 11.5 s; the `UI.Back` fallback; the draw position at 1280 x 720 (633.4, 564.5 for "ab" in a 6 px font at scale 1.1); off-screen tips not drawn; hot pink; the reversed, vampirism and drunk text (one closure call per drawn tip); the world-mode precedence; the two-line rewrap at 1.5 x width - 50 and the shrink to 110 / height.
+- `big_progress_bar` fixtures (512 x 132 bar texture, 40 px icon, 1280 x 720 screen): the fill widths (228 at 50 %, 152 at a third, 272 at 0.6 by the even rounding) and the int-division scale (114); the head index cases (type 4 with `ai` 2, 266 with `localAI[2]`, 262 with the int `lifeMax / 2` at 101, 440 with alpha 255 and with alpha 0 (24), any other `ai` hides the head); the routing of the never-valid and per-boss net ids; the common bar's validate and cache; the fancy bar's record count (5, or 8 with text), positions ((380, 635) bar, (412, 659) fill, (638, 659) cap, (397, 669) icon), colour (51, 51, 51, 51), the text list ("/", "50", "100"); the shield overload (7 records, row 5 fill, icon at (404, 675), 10 with text, the shield text when up); the bare bones bar (3 rectangles, (438, 658, 404, 24) back, the fill at half width); the system: the nearest active boss wins (index 1 of 3, one inactive), a dead boss drops the bar on one frame and the next frame finds the next boss, bosses outside the screen inflated by 5000 px are not tracked, a per-boss net id is not tracked, the draw follows the system's `ShowText`.
+
+### Vanilla differences and gaps (named, not changed)
+1. Per-boss net ids (the table's 21 ids for the twins, eater of worlds, brain, golem, moon lord, pillars, pirate ship, martian saucer, deerclops) are `PerBossNotBuilt` and never tracked. Vanilla would pick the per-boss bar as the nearest boss, so until 8g10b1 and 8g10b2 land a boss of these types is not shown, and a further boss may be shown instead. This is the largest gap.
+2. `TryTracking` with an index past the NPC array is refused; vanilla's check is `> Main.maxNPCs` (so index 200 would throw there). No pristine path reaches it.
+3. A `life_max` of 0 gives a NaN fraction; the cast to int is 0 here. Not checked against .NET's cast of NaN. No real boss has `lifeMax` 0.
+4. `Language.GetText` of a missing key (the `UI.Back` fallback text): the key is used as the text here. From memory of `LocalizedText`, not checked in the pristine `Language` class.
+5. The tips' wrap (`CreateWrappedText`) is a caller closure: no ReLogic word wrap port exists in `trs_assets` or `trs_ui` (grep). Its port is a gap for the driver.
+6. The drunk text uses the caller's `Main.rand` draws, once per drawn tip, as vanilla does in `Draw`.
+7. The vanilla `ChatManager.DrawColorCodedStringWithShadow` string overload is drawn with `draw_colored_string_shadow` (rotation 0, origin 0, max width -1, spread 2). The tag parsing is the port's own `draw_colored_string` (the tip texts have no tags in the English file, not checked).
+8. The bar's `DrawFancyBar` takes the icon frame as the whole texture (`value.Frame()`), as `CommonBossBigProgressBar` does. The `UI_BossBar` and head sizes are caller inputs; not checked against the real textures.
+9. `BigProgressBarInfo.validatedAtLeastOnce` is carried and never set, as in vanilla (unused there).
+10. The preference load and save of `ShowBossBarHealthText` (`BindTo`, `Configuration_OnLoad`, `Configuration_Save`) are not ported (the caller owns the preference file).
+
+### Not run
+- No vanilla compare, no reference dump, no screenshot, no visual check, no play test, no live driver, no C# build (no C# change). No processes were started or left running. The sandbox and the real saves were not touched.
+
+### Open questions for the user (not decided here; stop and ask)
+1. The tips roll and the drunk text draw `Main.rand` (a gameplay stream in vanilla). The 2026-12-09 rule says the presentation stream; the caller picks it. Confirm that the tip roll uses the presentation stream (the port would then not match the vanilla sequence per seed, which the scope's check, "the tip order equal for the fixture seed", assumes).
+2. The ReLogic word wrap (`CreateWrappedText`) needs a port before the tips draw in a driver. Where should it live (`trs_assets` or `trs_ui`)?
+3. The per-boss bars (8g10b1, 8g10b2): go ahead? They need the boss state of the NPC types listed in gap 1, and their `ai` cases (the scope lists them).
+4. The bar's `ShowBossBarHealthText` preference: the caller reads it through the preferences port (step 9 or the settings part, 8g4)?
