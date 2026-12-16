@@ -10048,3 +10048,66 @@ One retry, as approved (decision 120). No third run. Real saves untouched (md5 c
 - No generator change was needed, so `tools/gen-map-tables.py` was not re-run and no `cargo build` or `cargo test` was needed for this step. No further host run.
 - Not checked: the visual minimap (no screenshot), the client's per-pixel result, and the fixture-world colour check (the scope's 200-tile check).
 - Open: who started the Steam client at 12:38:11 is unknown; the oracle and dump runs should start only with Steam already up (`run-dump2.sh` enforces this). The exit path that ended the first run is still unidentified (no evidence either way beyond the orderly shutdown).
+
+## 8f3a5 and 8f3a6 status (2026-12-16): the discovered map copy (8f3a5) and the map texture (8f3a6) DONE as pure Rust in `trs_world` (compile and unit tests only); codes `3518ad4` (8f3a5) and `cf8a689` (8f3a6); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no live driver, no vanilla compare
+
+### Placement and what is in
+- `rust/crates/trs_world/src/map_world.rs` (new): `WorldMap` (one `MapTile` per tile, `maxTilesX` by `maxTilesY`), `MapUpdateQueue` (tile queue and area queue), `light_byte`, `rect_*` helpers, `clamp_to_world`. Reads the native tile through `World::tile`, the colour rules through `MapEnv` (`map_colour.rs`), the light through a closure.
+- `rust/crates/trs_world/src/map_render.rs` (new): `MapTexture` (RGBA), `SectionWalk` (`WorldSections.GetNextMapDraw` and `ClearMapDraw`), `MapRenderer` (`DrawToMap_Section`, the section pump with the caller's budget, `QueueChange`, `DrawToMap` / `DrawAreaToMap` / `DrawChangesToMap` with the run merge and the update budget).
+- `map_colour.rs`: `MapTile` gets the copy's flag and equality methods (`is_changed`, `update_queued`, `with_light`, `equals`, `equals_without_light`, `clear`). The record and its rules are unchanged.
+- `lib.rs`: `pub mod map_world; pub mod map_render;`. Nothing else in `trs_world` or in the light module was edited (no visibility change was needed).
+
+### Texture: one world-sized texture (the draw code expects one)
+The built draws take ONE texture: `minimap.rs` 16 and `map_full.rs` 80 say "a texture whose pixel `(x, y)` is tile `(x, y)`, of the size of the world in tiles", and their piece sources are offsets into it (`minimap.rs` 89). So `MapTexture` is one `maxTilesX` by `maxTilesY` RGBA buffer. Vanilla's 2000 by 1800 pieces are NOT made; the piece grid is kept only for the per-piece change queues and for the merge edges (so the update budget counts as vanilla does). Upload is the caller's job.
+
+### The margin rule (8f3a1 gap 4, resolved)
+- Pristine `WorldMap` (`Map/WorldMap.cs` 1-176): the constructor is `new MapTile[maxWidth, maxHeight]` (`Main.cs` 6497, `new WorldMap(maxTilesX, maxTilesY)`), and the indexer is `_tiles[x, y]`. There is NO margin. `BlackEdgeWidth` (40) is used only by `ClearEdges` (8f3b4).
+- So a tile outside the world throws in C# (IndexOutOfRange). The port PANICS at the same place (`WorldMap::tile`, with a message), and `CopyView::map_type` answers through it.
+- Where vanilla would reach outside: the snow scan (`MapHelper.cs` 2046-2057) reads `i - 36` to `i + 30`, and only when the tile is outside `sceneArea`. Near the edges, and far from the player, that reads outside the copy. The port reproduces the throw. OPEN QUESTION (below).
+- Same kind of read in the texture merge: `DrawChangesToMap` reads `Main.Map[i, j + 1]` (and `[i + 1, j]`) before checking the piece edge, so a changed tile on the last row or column throws in vanilla too. Reproduced, not changed.
+
+### Vanilla rules ported (and checked by unit tests)
+- `IsRevealed` = `Light > 0`. `UpdateLighting` keeps the larger light; returns "changed" only when the record changes (Equals: light, type and colour, not the flags). `Update` rebuilds unconditionally. `UpdateType`: clears the queued flag first, skips light 0 and unloaded sections, keeps the type of a background tile (the override). `QueueUpdate`: not for light 0 or an already queued tile.
+- The default lighting pass (`LightingEngine.cs` 255-270): the area is the world inset by 40 (`Inflate(-40, -40)`), cut to `sceneArea`; each tile gets `light_byte(light)` = `min(255, (int)(max(r, g, b) * 255))`.
+- Debug unlock (`UnlockMapSection`, `UnlockMapTilePretty`, `Map/WorldMap.cs` 74-127): section clamped to 40 tiles from the edges; the lamp is 5 tiles with the 0.8 wall and 0.7 below-surface factors; liquid (not lava), the 12-tile margin, and solid tiles do nothing. The solid test is an INPUT (`WorldGen.SolidTile` is not in trs_world's public API).
+- `MapUpdateQueue`: `Add(Rectangle)` clamps to the world (`WorldUtils.ClampToWorld`), queues the area's tiles by flag; `Add(x, y)` queues one tile once (the flag is set even when the 262144 cap is full, as vanilla does, so such a tile waits for an area pass). `Update()`: the tile queue in insertion order, then the areas in order; the changed tiles are returned for the texture.
+- Texture: `DrawToMap_Section` writes all 200 by 150 colours of a section (it does NOT consume the changed flags, as vanilla); `DrawChangesToMap` consumes them and draws one rectangle per run (down, then right when the run is one tile high); `QueueChange` refuses at 2048 and sets `refresh_map`; `DrawToMap` clears the queues on a clear or refresh, and the texture on `clear_map`; the update budget (`Main.maxMapUpdates` = 250000) is counted with the post-increment (`updateCount++ >= max`) as vanilla.
+- Section pump (`Main.cs` 63236-63249): `budget()` is checked before each `GetNextMapDraw`, as `elapsed < 5 ms && GetNextMapDraw(...)`; `before_section` is the caller's debug unlock hook.
+- Walk: the spiral is ported line by line (`WorldSections.cs` 218-356), including the restart from the player's old centre (`num8 == 4`) and the panic on the "Infinite loop" case; the centre starts at `(-3200, -2400)`; the grid is `maxTilesX / 200` by `maxTilesY / 150` (`WorldGen.cs` 7111).
+
+### Client-kept values (beyond the map copy, listed as asked)
+- The discovered copy: one `MapTile` per tile (type, light, colour, changed and queued flags). This is the value decision 117 keeps; no snapshot field.
+- The update queue: the tile queue (up to 262144 `(x, y)`) and the area queue (`MapUpdateQueue`). Owned by the client, not in the snapshot.
+- Render cache (NOT on the brief's list, so named here): the texture (`MapTexture`, one world-sized RGBA buffer, the GPU copy's source), the per-piece change queues, `refresh_map` and `clear_map`. Vanilla keeps the same things in `MapRenderer` statics (GPU targets). Decision needed only if the user wants these elsewhere; not a snapshot or wire value.
+- Not added: no `Main` flags (`mapReady`, `loadMap`, `loadMapLastX`, `updateMap`), no sprite batch, no render-target failure path (`Main.mapEnabled = false` on a failed target): those stay the caller's, as in 8f2e.
+
+### Engine differences (to announce; VALIDATION_RULES: recorded here, not yet in the table)
+1. **Light source.** The reveal reads the NATIVE light (`LightView` colours, f32 RGB in 0-1) through the caller's closure, not the managed `_activeLightMap`. The byte rule is vanilla's, but the native light must give the same byte per tile as vanilla's (plan 68's byte check) for the reveal to match. NOT run here. The reveal of a tile can differ where the native and managed lights differ.
+2. **One-frame lag (possible).** The copy is updated by the caller from the native light in its frame; vanilla updates it from the managed lighting pass and then the queue pump. The order is the same in a frame, but a tile lit this frame may appear one frame later. Not seen (no live run).
+3. **Lighting modes other than the default.** The default `LightMode.Color` uses `LightingEngine` (`Lighting.cs` 19-41, 40-41). White, retro and trippy modes use `LegacyLighting`, which writes the copy with its own byte rule (`LegacyLighting.cs` 415-430: the `b = 22` and `> 18` rules). NOT ported. In those modes the port's copy would differ from vanilla's. Named as a gap; the user decides if the port follows those modes.
+4. **Fill pace.** The fill's cost is measured by the caller's budget (the 5 ms `budget()` closure); the Rust fill is CPU work, so its pace is not vanilla's GPU pace. The texture is uploaded as ONE world-sized buffer, not per piece; on a large world that upload is a caller cost to measure at the live check.
+5. **Deterministic fill.** Vanilla's lighting pass is `FastParallel` (threads) and reads the copy in `CreateMapTile`'s snow scan while other threads write it. The port runs the pass in one thread. The results are the same in any order when the scan does not reach a tile being written; to check at the live compare.
+6. **Partial alpha.** The generated colour table has alpha 255 (2,194 entries) and 0 (the transparent entry only), so the premultiplied blend rule (XNA `AlphaBlend`, FNA source not in the repo) only matters for a future table. Noted, not relied on.
+
+### Tests (run)
+- `cd rust && cargo build --release -p trs_world`: `Finished`, 0 warnings.
+- `timeout 100 cargo test --release --lib -p trs_world`: 145 passed, 0 failed (119 before; 15 in `map_world`, 11 in `map_render`).
+- `map_world` (15): light byte (127.5 truncates to 127, clamp to 255); reveal is light > 0, light only grows; the copy has no margin and reading outside panics (two tests: past the edge, negative); the light pass reaches only the inset world and the scene (400 and 25 tiles); the queue keeps insertion order and dedupes a tile; a disabled queue does nothing; an area flags its tiles and the area pass does not repeat a tile (4 changes); an unloaded section clears the flag and keeps the record; a rebuild with the same colour is not a change; the pretty unlock stays in the margin and under solid tiles; the snow scan reads the copy and panics outside; the cleared record.
+- `map_render` (11): transparent does not erase, opaque overwrites; the walk starts at the player's section and visits each of 9 once; a cleared walk is due again; the pump stops at the budget (2 of 4); the filled texture equals the colour rule for all 400 by 300 tiles; a changed tile draws once and consumes its flag; a run of three equal changed tiles is one update; the budget counts past the limit and leaves three tiles changed; a full queue asks for a refresh (2048); queued changes drain with an empty area; a disabled map draws nothing.
+- Fixtures are small and hand-built (air and dirt-type records, the generated vanilla tables). They check the rules, not vanilla values.
+
+### Not run and gaps
+- NO comparison with vanilla: no `REF_DUMP_MAP` run, no fixture world walk against the managed host (the scope's "section order equal to vanilla on a fixture walk" is NOT checked; the walk is checked for start and coverage only), no native-light byte check against vanilla's `_activeLightMap` (plan 68), no visual check.
+- Not built here: `WorldMap.Clear` and `ClearEdges`, the load and save (8f3b1-b4: `.map` format, path rule), the debug draw (`DrawCapture` black tiles, decision 16). The copy is therefore empty at start and never saved in the port.
+- The tile merge and the snow scan throw at the world edges in vanilla (above); the port throws there too.
+- The `RGB` light map and the `MapHelper.sceneArea` (`SceneCapture.area`) are inputs; their values come from the caller (8f3a1 inputs).
+
+### Open questions for the user (none decided here)
+1. **The edge throw.** Vanilla throws when the snow scan or the texture merge reads outside the world (edge tiles outside the scene area). The port keeps the throw (a panic) as the rule was asked to be exact. Options: (a) keep the crash-equivalent panic (recommended for now: it is vanilla's behaviour and is never silent); (b) answer "no snow" outside the world (a difference, to record in the table); (c) a check at the caller. Please choose.
+2. **Legacy lighting modes** (white, retro, trippy): port the `LegacyLighting` byte rule for the copy, or leave the copy to the default engine only? (Engine difference 3.)
+3. **Native light byte.** Is the plan 68 byte check (native light byte equal to vanilla's per tile) the gate for the reveal? (Engine difference 1.)
+4. **Render cache location.** The texture and the change queues are client-side render state (not on the list of values in 8f3a5). Confirm they are client-kept, as the copy is.
+
+### Next
+- 8f3b (save and load of the `.map`, `Clear` and `ClearEdges`), per decision 117 (vanilla's `.map` format, no legacy loaders; tests on copies or a temp dir only, never the real saves).
+- The draws of 8f1d and 8f2e can take `MapTexture` as their `Tex` (size of the world, pixel = tile) when the caller uploads it.
