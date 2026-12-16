@@ -9411,3 +9411,29 @@ Vanilla commits nothing on the way: the picker (`player.<cloth> = selColor` per 
 4. Multiplayer: `netMode != 0` declines all three selectors (as the hair). Vanilla's Save sends `SendData(4)` in multiplayer, so the managed window runs there. Confirm the decline, as for the hair (open question 1 of the hair step).
 5. Unit 57: the new unit raised `PLAYER_UNIT_COUNT` to 58 and `PLAYER_ENTRY_SLOTS` to 928. Confirm that a new unit (rather than unit 56's range, which ends at 911) is acceptable.
 6. The sample's pitch is not in the record (not validated natively; the managed pitch plays). Confirm, or ask for the pitch as a value (it would need a range rule: the pitch is a float in -1..1).
+
+## 8e3 close-out 2 (2026-12-16): decisions 107-111 built, compile-only
+Code: v56 `6a2efe2` (status `2ef4860`); portrait table and shared picker `e9cfeba` (`90e1924`); hair kinds 16/17 + op 17 `7ddaf2e` (`d77773c`); dresser kind 18 + op 18 `cbb4b6c` (`78e56c2`). Checked by the coordinator at 78e56c2: `cargo build --release --workspace` finished; `terraria_rs` lib 1883 passed; `trs_ui` lib 477 passed; both C# builds 0 errors (agent runs); no processes left. NOT run: sweep, battery, oracle, play test, hash, live compare. v56, kinds 16-18 and ops 17-18 have unit tests only; the full gate waits for the user's go and must now include the v56 UI sweep.
+
+### Built
+- v56 (decision 107): UI section 3189 to 5252 bytes: `talk_npc` i32, `npc_chat_text` (flags, u16 len, 1024 bytes), `edit_sign`, `sign_index`, `sign_text` (same shape). Cap 1024 UTF-8 bytes, cut at a char boundary, truncated flag.
+- Portrait table as data (40 NPC types), one shared `PickerState` (decision 109); `aBar` stays in the hair state.
+- Kind 16 HAIR_CHANGE (entry 910), kind 17 HAIR_BUY (entry 911), op 17. Kind 18 DRESSER_APPEARANCE (entry 912), op 18, selectors save / cancel / voice sample. Multiplayer declines all three. Voice pitch quirk kept (decision 110).
+- 8e3e (22 NPC choices) DEFERRED; sign submit stays managed (decision 108).
+
+### Findings
+- Vanilla has no `SetHair`, `SetHairColor` or `NetHairSync`: the picker writes the managed player live and sends nothing; only purchase (hair) and Save (dresser) send `SendData(4)`. The kinds follow that.
+- The dresser record carries no colours (six do not fit); Save and Cancel act on managed state.
+- Entry 912 forced `PLAYER_UNIT_COUNT` 57 to 58 and `PLAYER_ENTRY_SLOTS` 912 to 928.
+
+### Questions for the user (none decided)
+1. Unit 58 / entry slots 928 (a table size change from adding entry 912): confirm, or fold kind 18 into an existing entry.
+2. Multiplayer: hair and dresser kinds decline netMode != 0 (as reforge and craft); vanilla's purchase and Save sync in multiplayer. Confirm until step 13.
+3. Hair: the stylist check is a sender bit (talkNPC is in v56 but not in the player input); style availability is a sender bit; price is the sender's (decision 91). Confirm, or add a talk-slot input.
+4. Hair change op has no NetMessage (vanilla's picker sends none); no ResetEffects (vanilla's path has none). Confirm.
+5. Dresser: the sample's pitch is not in the record (a float); Cancel restores only the dummy's pitch as vanilla. Confirm.
+6. Hovered sign tooltip (`Main.signHover`) is not in v56 (open sign only): a second field (a bump) or client-kept.
+7. v56 text cap 1024 bytes and the cut rule: confirm.
+8. Portrait table texture names were transcribed from pristine, not checked against assets.
+9. The pending client-kept values of 8e3 are confirmed (decision 109); CLAUDE.md and VALIDATION_RULES.md still say v55: the parent updates them.
+Still open from the first close-out: items 23-28 (live compare), 29-31 (caller callbacks, gamepad links, unlock list and sign text as caller inputs), and no live senders exist for kinds 9-18.
