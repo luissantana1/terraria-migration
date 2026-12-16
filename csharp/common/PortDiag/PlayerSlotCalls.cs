@@ -68,6 +68,10 @@ internal static class SlotCall
 	// kind 19 (entry 913, plan 70 8f v58, decision 118): the teleport pylon's click after the native checks. i2 the index into the v58
 	// pylon list (Main.PylonSystem.Pylons), i3 reserved (0). Number 19; 8 stays reserved.
 	internal const int PylonTeleport = 19;
+	// kind 20 (entry 914, plan 70 8g, decision 129) has NO op: the emote pick reuses CALL 631 (BuffCallEmoteLocalPlayer, MakeLocalPlayerEmote).
+	// kind 21 (entry 915, plan 70 8g, decision 129): a Journey power's set after the native checks. i2 the power id (0..14, the registration order of
+	// CreativePowerManager.Initialize), i3 the value (toggle 0 or 1, button 1, slider the float bits of 0..1). Number 21.
+	internal const int SetPower = 21;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -296,6 +300,51 @@ internal static unsafe partial class PlayerBridge
 					Terraria.Audio.SoundEngine.PlaySound(11);
 					return true;
 				}
+			case SlotCall.SetPower:
+				// kind 21 (plan 70 8g, decision 129): the netMode 0 loopback of CreativePowers' own UI sends (SendToServerOrLoopback ->
+				// NetCreativePowersModule.Deserialize -> power.DeserializeNetMessage), done with the setter each kind's handler calls:
+				// shared toggle SetPowerInfo, per-player toggle SetEnabledState(myPlayer), shared button UsePower, shared slider: the
+				// target and cache set and UpdateInfoFromSliderValueCache, per-player slider PushChangeAndSetSlider. Declines (nothing runs)
+				// unless this is the local player, netMode 0, the id is a registered power, IsAvailableForPlayer holds and the value fits the
+				// power's kind. The powers' own network sync stays managed (nothing is sent in netMode 0).
+				{
+					int powerId = c.Ints[2], value = c.Ints[3];
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || Main.netMode != 0) return false;
+					if (powerId < 0 || powerId > ushort.MaxValue) return false;
+					Terraria.GameContent.Creative.ICreativePower power;
+					if (!Terraria.GameContent.Creative.CreativePowerManager.Instance.TryGetPower((ushort)powerId, out power)) return false;
+					if (!Terraria.GameContent.Creative.CreativePowersHelper.IsAvailableForPlayer(power, Main.myPlayer)) return false;
+					float slider = BitConverter.Int32BitsToSingle(value);
+					bool sliderOk = value >= 0 && slider >= 0f && slider <= 1f;
+					switch (power)
+					{
+						case Terraria.GameContent.Creative.CreativePowers.ASharedTogglePower shared:
+							if (value != 0 && value != 1) return false;
+							shared.SetPowerInfo(value != 0);
+							return true;
+						case Terraria.GameContent.Creative.CreativePowers.APerPlayerTogglePower perPlayer:
+							if (value != 0 && value != 1) return false;
+							perPlayer.SetEnabledState(Main.myPlayer, value != 0);
+							return true;
+						case Terraria.GameContent.Creative.CreativePowers.ASharedButtonPower button:
+							if (value != 1) return false;
+							button.UsePower();
+							return true;
+						case Terraria.GameContent.Creative.CreativePowers.ASharedSliderPower sharedSlider:
+							if (!sliderOk) return false;
+							_sharedSliderPending ??= typeof(Terraria.GameContent.Creative.CreativePowers.ASharedSliderPower).GetField("_needsToCommitChange", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+							_sharedSliderPending.SetValue(sharedSlider, false);
+							sharedSlider._currentTargetValue = slider;
+							sharedSlider._sliderCurrentValueCache = slider;
+							sharedSlider.UpdateInfoFromSliderValueCache();
+							return true;
+						case Terraria.GameContent.Creative.CreativePowers.APerPlayerSliderPower perPlayerSlider:
+							if (!sliderOk) return false;
+							perPlayerSlider.PushChangeAndSetSlider(slider);
+							return true;
+						default: return false;
+					}
+				}
 			case SlotCall.DresserApply:
 				// kind 18 (plan 70 8e3, decision 108). Save: vanilla's SaveClothesWindow (Main.cs 45118): FixItemsUsingPlayerColours, sound 7,
 				// clothesWindow off, NetMessage.SendData(4) (the appearance sync; the only commit). Cancel: CancelClothesWindow(quiet) (45093):
@@ -375,6 +424,7 @@ internal static unsafe partial class PlayerBridge
 
 	private static System.Reflection.MethodInfo _tryItemSwap;
 	private static System.Reflection.MethodInfo _reforgeApply, _tryFreeingElderSlime;
+	private static System.Reflection.FieldInfo _sharedSliderPending;
 	private static System.Reflection.FieldInfo _craftGlowField, _craftTypeField;
 
 	// kind 11 (plan 70 8d6c2): `Main.projectile` kills of `HandleWeirdCrafts` (the managed body of Main.cs 43532, private).

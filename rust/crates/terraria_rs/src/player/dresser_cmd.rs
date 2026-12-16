@@ -261,7 +261,7 @@ mod dresser_tests {
         assert_eq!(DRESSER_FX_QUIET, 1);
         assert!(admits(PLAYER_ENTRY_DRESSER_APPEARANCE));
         assert!(player_admitted(PLAYER_ENTRY_DRESSER_APPEARANCE), "912 is wired (kind 18, unit 57)");
-        assert!(!player_admitted(PLAYER_ENTRY_EMOTE_PICK + 1), "915 is not wired");
+        assert!(!player_admitted(PLAYER_ENTRY_SET_POWER + 1), "916 is not wired");
         assert!(player_admitted(PLAYER_ENTRY_HAIR_BUY), "911 stays the hair buy, unit 56 (wired)");
         assert_eq!(PLAYER_UNIT_DRESSER, 57);
         assert_eq!(PLAYER_UNIT_COUNT, 58, "unit 57 is the dresser: the unit count grows by one");

@@ -215,7 +215,7 @@ mod reforge_tests {
         assert!(super::super::u56_slot::admits(PLAYER_ENTRY_REFORGE));
         assert!(player_admitted(PLAYER_ENTRY_REFORGE));
         assert!(player_admitted(PLAYER_ENTRY_RESPAWN_SKIP), "907 is the respawn skip (kind 13)");
-        assert!(!player_admitted(PLAYER_ENTRY_EMOTE_PICK + 1), "915 is not wired (907 to 914 are kinds 13 to 20)");
+        assert!(!player_admitted(PLAYER_ENTRY_SET_POWER + 1), "916 is not wired (907 to 915 are kinds 13 to 21)");
         assert_eq!(player_item_rows(PLAYER_ENTRY_REFORGE), PLAYER_ITEM_ROWS_ABI33);
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_REFORGE, reserved: 0, ints: [40, 0, 0b11] };
         let a = reforge_entry_args(&cmd);
