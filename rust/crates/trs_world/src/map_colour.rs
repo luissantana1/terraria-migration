@@ -179,8 +179,10 @@ pub trait MapEnv {
     /// `WorldGen.GetBiomeInfluence(startX, endX, startY, endY, ...)`.
     fn biome_influence(&self, start_x: i32, end_x: i32, start_y: i32, end_y: i32) -> BiomeInfluence;
     /// `GetTileBaseOption(x, y, tileType, tileCache)`: the option of a tile, `None` when the tile type's case is not
-    /// built yet (8f3a4). Part 8f3a3 supplies the default body (`map_option::get_tile_base_option`).
-    fn tile_base_option(&self, x: i32, y: i32, tile_type: i32, tile: &Tile) -> Option<i32>;
+    /// built yet (part 8f3a4). The default is `map_option::get_tile_base_option` (cases 89-178).
+    fn tile_base_option(&self, x: i32, y: i32, tile_type: i32, tile: &Tile) -> Option<i32> {
+        crate::map_option::get_tile_base_option(self, x, y, tile_type, tile)
+    }
 }
 
 /// `MultiplyMapColor(color, multiplier)`: the colour times the multiplier, the alpha kept. The channel product is
@@ -497,7 +499,6 @@ mod tests {
         }
     }
 
-    /// Stub for the 8f3a3 hook: every tile type gets option 0 here (the real rule is map_option's, 8f3a3).
     impl MapEnv for Fx {
         fn tables(&self) -> &MapTables {
             &self.t
@@ -522,9 +523,6 @@ mod tests {
         }
         fn biome_influence(&self, _a: i32, _b: i32, _c: i32, _d: i32) -> BiomeInfluence {
             BiomeInfluence::default()
-        }
-        fn tile_base_option(&self, _x: i32, _y: i32, _tile_type: i32, _tile: &Tile) -> Option<i32> {
-            Some(0)
         }
     }
 
@@ -653,8 +651,8 @@ mod tests {
         fx.t.tile_option_counts[160] = 9;
         let tile = active_tile(160, 7);
         let mt = create_map_tile(&fx, 3, 4, &tile, 255, 0).unwrap();
-        // The option is 0 from the stub; the colour is dropped for 160.
-        assert_eq!(mt.tile_type, 161);
+        // Option (3 + 4) % 9 = 7 (case 160); the colour is dropped for 160.
+        assert_eq!(mt.tile_type, 161 + 7);
         assert_eq!(mt.color(), 0);
     }
 
