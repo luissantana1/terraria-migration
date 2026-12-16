@@ -61,6 +61,8 @@ pub(crate) fn run_flow_modes(ctx: &mut FrameCtx) -> bool {
         world_load_failed(ctx);
     } else if crate::menu_modes_c::run(ctx) {
     } else if crate::menu_modes_d::run(ctx) {
+    } else if crate::menu_modes_e::run(ctx) {
+    } else if crate::menu_modes_f::run(ctx) {
     } else {
         return false;
     }

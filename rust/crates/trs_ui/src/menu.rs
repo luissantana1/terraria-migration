@@ -57,8 +57,10 @@ pub mod mode {
     pub const WORLD_LOAD_FAILED: i32 = 201;
     /// `10`: the connect and play state (the host starts the client play).
     pub const CONNECT: i32 = 10;
-    /// `11`: the language list's back target (from 1213).
-    pub const LANGUAGE_BACK: i32 = 11;
+    /// `11`: the settings screen (`Main.cs` 50816). The language list's back target (from 1213) is this value too.
+    pub const SETTINGS: i32 = 11;
+    /// `11`: the language list's back target (from 1213): the same value as [`SETTINGS`].
+    pub const LANGUAGE_BACK: i32 = SETTINGS;
     /// `6`: the multiplayer or join screen (the target of several back buttons; its body is 8g1e).
     pub const MULTIPLAYER: i32 = 6;
     /// `100`: the connect wait without tips (the host's status line, `Main.cs` 50000-50006).
@@ -95,6 +97,26 @@ pub mod mode {
     pub const SHOE_COLOR: i32 = 24;
     /// `222`: the difficulty list (classic, expert, master).
     pub const DIFFICULTY: i32 = 222;
+    /// `40`: the discard warning of the character creation (8g1e).
+    pub const CHARACTER_DISCARD: i32 = 40;
+    /// `-7`: the world difficulty choice (Normal, Expert, Master; 8g1e).
+    pub const WORLD_DIFFICULTY: i32 = -7;
+    /// `-71`: the world evil choice (8g1e).
+    pub const WORLD_EVIL: i32 = -71;
+    /// `7`: the world name box (8g1e).
+    pub const WORLD_NAME: i32 = 7;
+    /// `5000`: the world seed box (8g1e).
+    pub const WORLD_SEED: i32 = 5000;
+    /// `8`: the world list, seven rows per page (8g1e).
+    pub const WORLD_LIST: i32 = 8;
+    /// `9`: the delete confirmation of a world (8g1e).
+    pub const WORLD_DELETE: i32 = 9;
+    /// `112`: the gameplay settings (8g1f).
+    pub const SETTINGS_GAMEPLAY: i32 = 112;
+    /// `1112`: the interface settings (8g1f).
+    pub const SETTINGS_INTERFACE: i32 = 1112;
+    /// `1111`: the video settings (8g1f).
+    pub const SETTINGS_VIDEO: i32 = 1111;
 }
 
 /// The registry: the mode value and its name. Used by the routing tests and by a mod that refers to a screen by name.
@@ -113,7 +135,7 @@ pub const MODE_NAMES: &[(i32, &str)] = &[
     (mode::WORLD_BACKUP_PROMPT, "world_backup_prompt"),
     (mode::WORLD_LOAD_FAILED, "world_load_failed"),
     (mode::CONNECT, "connect"),
-    (mode::LANGUAGE_BACK, "language_back"),
+    (mode::SETTINGS, "settings"),
     (mode::MULTIPLAYER, "multiplayer"),
     (mode::CONNECT_WAIT, "connect_wait"),
     (mode::MULTIPLAYER_HUB, "multiplayer_hub"),
@@ -132,6 +154,16 @@ pub const MODE_NAMES: &[(i32, &str)] = &[
     (mode::PANTS_COLOR, "pants_color"),
     (mode::SHOE_COLOR, "shoe_color"),
     (mode::DIFFICULTY, "difficulty"),
+    (mode::CHARACTER_DISCARD, "character_discard"),
+    (mode::WORLD_DIFFICULTY, "world_difficulty"),
+    (mode::WORLD_EVIL, "world_evil"),
+    (mode::WORLD_NAME, "world_name"),
+    (mode::WORLD_SEED, "world_seed"),
+    (mode::WORLD_LIST, "world_list"),
+    (mode::WORLD_DELETE, "world_delete"),
+    (mode::SETTINGS_GAMEPLAY, "settings_gameplay"),
+    (mode::SETTINGS_INTERFACE, "settings_interface"),
+    (mode::SETTINGS_VIDEO, "settings_video"),
 ];
 
 /// A colour as vanilla's `Color` (R, G, B, A bytes).
@@ -257,6 +289,10 @@ pub struct MenuState {
     pub pending: PendingAppearance,
     /// `selectedPlayer`: the index of the selected character in the host's list (the delete confirmation names it).
     pub selected_player: usize,
+    /// `menuSkip`: the first world of the world list's page (`Main.cs` 2353). Client-kept, paged by the list's rows.
+    pub menu_skip: i32,
+    /// `selectedWorld`: the world the list picked (the delete confirmation names it; `Main.cs` 2349).
+    pub selected_world: i32,
 }
 
 impl Default for MenuState {
@@ -278,6 +314,8 @@ impl Default for MenuState {
             sel_color: [0, 0, 0, 0],
             pending: PendingAppearance::default(),
             selected_player: 0,
+            menu_skip: 0,
+            selected_world: 0,
         }
     }
 }
@@ -349,6 +387,16 @@ pub struct MenuInput {
     pub selected_player_name: String,
     /// The texture sizes the logo draws use (`TextureAssets.Logo.Width()` and `.Height()`).
     pub logo_size: [u32; 2],
+    /// The settings values of the settings screens (8g1f), read from the host's `config.json` values (decision 130).
+    pub settings: MenuSettings,
+    /// The world list the host sends (`WorldList`, decision 128): the names and the game modes, in the host's order.
+    pub world_list: Vec<WorldListEntry>,
+    /// `PlayerList.Count` (the host's list of characters; read by the world list's paging, see the 8g1e status).
+    pub player_list_count: usize,
+    /// `SettingsUnlock_WorldEvil`: the evil choice is offered (mode -7 goes to -71).
+    pub settings_unlock_world_evil: bool,
+    /// `caveParallax` (the background parallax; the settings video page writes `bgScroll` from it).
+    pub cave_parallax: f32,
     /// The localized strings.
     pub text: MenuText,
 }
@@ -459,6 +507,114 @@ pub enum MenuEvent {
     ClearTextInput,
     /// `ErasePlayer(i)`: the host deletes the character files (decision 128).
     ErasePlayer(usize),
+    /// `Main.menuMode` writes of the world difficulty: `GameMode = n` (0 normal, 1 expert, 2 master).
+    SetGameMode(i32),
+    /// `WorldGen.WorldGenParam_Evil = n` (0 crimson, 1 corruption, -1 random; the host keeps the world generator).
+    SetWorldEvil(i32),
+    /// `EraseWorld(i)`: the host deletes the world files (decision 128).
+    EraseWorld(usize),
+    /// `UIVirtualKeyboard(title, "", ...)` replaced by a plain text box (decision 127): `purpose` is `"world_name"` or `"seed"`;
+    /// `cancel_mode` is the mode the cancel returns to; `allow_empty` is vanilla's flag (the seed box allows an empty text).
+    OpenTextEntry { purpose: &'static str, title: String, cancel_mode: i32, allow_empty: bool },
+    /// `UICharacterCreation.BackupConfirmationState = null`.
+    ClearBackupConfirmation,
+    /// A settings value written by a click (the new value).
+    SetOption(MenuOption),
+    /// `MinimapFrameManagerInstance.CycleSelection()` (no sound, as vanilla).
+    CycleMinimapFrame,
+    /// `ResourceSetsManager.CycleResourceSet()` (no sound, as vanilla).
+    CycleResourceSet,
+    /// `CycleNPCPortraitMode()` (the portrait row's click sound is played by the menu).
+    CycleNpcPortraitMode,
+    /// `BigProgressBarSystem.ToggleShowText()` (no sound, as vanilla).
+    ToggleBossLifeText,
+    /// `CycleFrameSkipMode()`.
+    CycleFrameSkipMode,
+    /// `Lighting.NextLightMode()`.
+    NextLightMode,
+    /// `bgScroll = n` (the video page's background scroll, `Main.cs` 50816 region, written each frame).
+    SetBgScroll(i32),
+}
+
+/// The dialogue portrait option (`DialoguePortraitPreference`, the interface settings row 8).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PortraitPreference {
+    CloseUp,
+    FullBodyRetro,
+    Disabled,
+    #[default]
+    Detailed,
+}
+
+/// The settings values the settings screens read (caller input, decision 128; the host keeps `config.json`, decision 130).
+/// Labels come from these values; a click is an out event ([`MenuOption`]) and the next frame reads the new value.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MenuSettings {
+    /// `autoSave` (gameplay row 0), `autoPause` (row 1), `mapEnabled` (row 2), `SettingPlayWhenUnfocused` (row 4).
+    pub auto_save: bool,
+    pub auto_pause: bool,
+    pub map_enabled: bool,
+    pub play_when_unfocused: bool,
+    /// `showItemText` (interface row 0), `invasionProgressMode` (row 1: 0 to 2), `placementPreview` (row 2),
+    /// `ItemSlot.Options.HighlightNewItems` (row 3), `MouseShowBuildingGrid` (row 4), `GamepadDisableInstructionsDisplay` (row 5).
+    pub show_item_text: bool,
+    pub invasion_progress_mode: i32,
+    pub placement_preview: bool,
+    pub highlight_new_items: bool,
+    pub mouse_show_building_grid: bool,
+    pub gamepad_disable_instructions_display: bool,
+    /// `MinimapFrameManagerInstance.ActiveSelectionKeyName` (the label key is `UI.MinimapFrame_` + this).
+    pub minimap_frame_key: String,
+    /// `ResourceSetsManager.ActiveSetKeyName` (the label key is `UI.HealthManaStyle_` + this).
+    pub resource_set_key: String,
+    /// `DialoguePortraitPreference` (row 8).
+    pub portrait_preference: PortraitPreference,
+    /// `BigProgressBarSystem.ShowText` (row 9).
+    pub boss_life_text: bool,
+    /// `FlashyEffectsInterface` (interface row 10).
+    pub flashy_effects_interface: bool,
+    /// `FrameSkipMode` (video row 2: the label is `Lang.menu[247 + FrameSkipMode]`).
+    pub frame_skip_mode: i32,
+    /// `Lighting.Mode` as the key suffix (the label key is `UI.LightMode_` + this; video row 3).
+    pub light_mode_key: String,
+    /// `qaStyle` (video row 4, 0 to 3).
+    pub qa_style: i32,
+    /// `BackgroundEnabled` (video row 5), `ChildSafety.Disabled` (row 6), `SettingsEnabled_MinersWobble` (row 7),
+    /// `SettingsEnabled_TilesSwayInWind` (row 8).
+    pub background_enabled: bool,
+    pub child_safety_disabled: bool,
+    pub miners_wobble: bool,
+    pub tiles_sway_in_wind: bool,
+}
+
+/// One world of the host's world list (`WorldList[i]`: the name and `GameMode`, 0 normal, 1 expert, 2 master).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorldListEntry {
+    pub name: String,
+    pub game_mode: i32,
+}
+
+/// A settings value written by a click: the new value (the port computed the toggle or the next step). The host writes it
+/// to `config.json` (decision 130) or to the game's field.
+#[derive(Clone, Debug, PartialEq)]
+pub enum MenuOption {
+    AutoSave(bool),
+    AutoPause(bool),
+    MapEnabled(bool),
+    HidePassword(bool),
+    PlayWhenUnfocused(bool),
+    ShowItemText(bool),
+    InvasionProgressMode(i32),
+    PlacementPreview(bool),
+    HighlightNewItems(bool),
+    MouseShowBuildingGrid(bool),
+    GamepadDisableInstructionsDisplay(bool),
+    FlashyEffectsInterface(bool),
+    BackgroundEnabled(bool),
+    ChildSafetyDisabled(bool),
+    MinersWobble(bool),
+    TilesSwayInWind(bool),
+    QaStyle(i32),
 }
 
 /// One menu item as the shared tail (8g1i) reads it. The field names give the vanilla array the field came from.
@@ -478,6 +634,8 @@ pub struct MenuItem {
     pub scale: f32,
     /// `array8[i]`: no hover (the text is not clickable).
     pub no_hover: bool,
+    /// `menuWide[i]`: the row is drawn wide (the paging arrows of the world list).
+    pub wide: bool,
     /// `array5[i]`: the x offset (`num3 + array5`).
     pub x_offset: i32,
     /// `array4[i]`: the y offset (`num2 + num4 * i + array4`).
@@ -494,6 +652,7 @@ impl Default for MenuItem {
             style: 0,
             scale: 1.0,
             no_hover: false,
+            wide: false,
             x_offset: 0,
             y_offset: 0,
         }
@@ -974,6 +1133,11 @@ pub(crate) mod tests {
             client_loop_running: false,
             selected_player_name: String::new(),
             logo_size: [600, 300],
+            settings: MenuSettings::default(),
+            world_list: Vec::new(),
+            player_list_count: 0,
+            settings_unlock_world_evil: false,
+            cave_parallax: 0.0,
             text: text(),
         }
     }

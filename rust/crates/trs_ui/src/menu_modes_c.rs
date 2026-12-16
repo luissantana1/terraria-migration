@@ -108,7 +108,7 @@ fn main_buttons(ctx: &mut FrameCtx) {
 }
 
 /// `Main.cs` 50091-50093: mode 1, `OpenCharacterSelectUI()`: the mode becomes 888 and the character select screen opens.
-fn character_select(ctx: &mut FrameCtx) {
+pub(crate) fn character_select(ctx: &mut FrameCtx) {
     ctx.set_mode(mode::MENU_UI_STATE);
     ctx.events.push(MenuEvent::OpenMenuUiScreen("character_select"));
 }
