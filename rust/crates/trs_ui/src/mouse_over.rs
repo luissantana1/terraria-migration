@@ -137,8 +137,26 @@ pub struct NpcStageOut {
     pub no_throw: Option<i32>,
     /// `player.cursorItemIconEnabled` written by the stage.
     pub cursor_item_icon_enabled: Option<bool>,
+    /// `player.cursorItemIconID` and `cursorItemIconText` (the elder slime's 327 icon), when written.
+    pub cursor_item_icon_id: Option<i32>,
+    pub cursor_item_icon_text: Option<String>,
     /// `MouseTextHackZoom(text)` (rare 0, diff 0) of the NPC name hover.
     pub hover_text: Option<HoverText>,
+    /// `npcChatRelease = false` (a click was read this frame).
+    pub npc_chat_release_clear: bool,
+    /// `player.releaseInventory = false` (a click with the gamepad).
+    pub release_inventory_clear: bool,
+    /// A click the stage read but does not run (a sim command: the caller runs the vanilla function or stops).
+    pub pending_click: Option<NpcClick>,
+}
+
+/// The NPC clicks of `HoverOverNPCs` (not run by the port: sim commands, plan 70 8e1i).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NpcClick {
+    /// `IngameUIWindows.CloseAll`, `dropItemCheck`, `SetTalkNPC(i)`, `npcChatText = GetChat()`, sound 24 (Main.cs 43987-43996).
+    Talk(i32),
+    /// `TryFreeingElderSlime(i)`: when it is true, `NPC.TransformElderSlime(i)` and sound 22 (Main.cs 43913-43919).
+    ElderSlimeFree(i32),
 }
 
 /// What `DrawMouseOver` writes.
@@ -159,7 +177,7 @@ pub struct HoverOut {
 }
 
 /// `Rectangle.Intersects` of the 1x1 mouse rectangle at `(mx, my)` with `(x, y, w, h)` (XNA: half-open on the far edges).
-fn hit_mouse(mouse: [i32; 2], r: [i32; 4]) -> bool {
+pub(crate) fn hit_mouse(mouse: [i32; 2], r: [i32; 4]) -> bool {
     let [mx, my] = mouse;
     let [x, y, w, h] = r;
     x < mx + 1 && mx < x + w && y < my + 1 && my < y + h
