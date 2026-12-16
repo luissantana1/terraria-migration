@@ -8788,3 +8788,97 @@ Docs only. No Rust change is made by this section; 8e3a is the next code commit 
 
 ### Handoff (to 8e3c)
 8e3c: the choice buttons (`DrawButtons` 88-162, `PrepareInteractions` 164-176 as caller labels). It takes `panel_rect` from 8e3b's `PanelOut::rect` and `button_lines(count)`.
+
+## 8e3c status (2026-12-16): the NPC chat choice buttons (`DrawButtons` 88-162, `PrepareInteractions` 164-176) DONE as a draw fn with the hover rule, the click out event and the sound 12 (compile and unit tests only); code `d049fee`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no new client value beyond `_lastHovered` (listed below), no live driver, no vanilla compare
+
+### What is in (exact)
+- `trs_ui/src/npc_chat_buttons.rs` (new, registered in `lib.rs`): `BROWN`, `QUICK_ICON` (`Images/UI/UI_quickicon1`), `PER_LINE` 4, `ROW_HEIGHT` 22, `BUTTON_GAP` 30, `COIN_BLOCK` 106, `LABEL_CAP` 260, `SCALE_IDLE` 0.9, `SCALE_HOVER` 1.2, `HOVER_SOUND` 12.
+- `Choice { kind, label, show_exclamation, coin_value, chat_color: Option<Rgba> }`: the caller's list (decision 2). `coin_value > 0` is the `TryAddCoins` flag; `chat_color` is the colour after the override, `None` is the default `(b, (int)(b / 1.1), b / 2, b)`.
+- `ButtonsIn { panel, choices, mouse, mouse_text_color, ignore_mouse_interface, mouse_left, mouse_left_release, using_gamepad, time_hourly, g_fade, disco }`.
+- `ButtonsState { last_hovered }` (client-kept `_lastHovered`, default -1; `close()` sets -1, the `Close()` of 269).
+- `ButtonsOut { mouse_interface, release_use_item, interact: Option<(usize, i32)>, hovered, sound, rects, blocked_label }`.
+- `draw_choice_buttons(batch, assets, fonts, &ButtonsIn, &mut ButtonsState) -> Result<ButtonsOut, SlotDrawError>`: rows of four from the panel's bottom left (`x + 30`, `y + h - 22 * lines + max(0, 2 * (lines - 1)) - 4`); the width cap at 260 px; the hover rectangle half-open; the hover offset `(int)((1.2 - 0.9) * w * 0.5)`; the shadow in Brown or Black and the colour pass at scale `hover * num4`; the exclamation after the post-hover width (vanilla); the coin row `draw_money_horizontal` (`DrawMoney` horizontal, label `""`) and `+106`; the click (`interact` once, the `mouseLeftRelease` clear) and the sound rule (`!gamepad || hovered != -1`).
+- `draw_money_horizontal(batch, assets, fonts, shopx, shopy, split, g_fade, disco)` and the private `notification_icon` (UI space, rotation 0).
+
+### Checks (commands and results, verbatim)
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 4.20s` (no error; no warning in `npc_chat_buttons.rs`).
+- `timeout 100 cargo test --release --lib -p trs_ui npc_chat`: `test result: ok. 22 passed; 0 failed` (the 8e3a and 8e3b tests too).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 400 passed; 0 failed`.
+- Tests (8e3c): rows of four and the wrap (`rects[4].y` one row lower, the fifth in the first column); hover claims the mouse, the index, one sound, the half-open edge; a click is one `interact` event with the caller's kind; `IgnoreMouseInterface` keeps the hover but no claim and no click; the gamepad sound rule; the exclamation is one sprite and the coins add their draws; the default colour; a blocked label (achievement tag `[a:0]`) has width 0 and is reported.
+
+### Gaps (not changed here, and why)
+1. **The blocked label.** Vanilla's `DrawColorCodedString` throws on a blocked tag; the port draws nothing for it and lays it out with width 0. Not reached by the NPC labels (plain text).
+2. **`UILinkPointNavigator`** (`NPCCHAT_ButtonsNew`, `NPCCHAT_ButtonsCount`, `SetPosition(2500 + num)`): not ported (the gamepad link points are the UI navigation layer). No out event.
+3. **The label size** uses `string_size_of_text` at 0.9 (the tag parser, as `ChatManager.GetStringSize`). The confirm at the live compare is open (scope gap 12).
+4. **The hover offset and the origin** follow vanilla's float order; the exact sub-pixel match is for the live compare only.
+
+### Decisions needed
+- **Decision 2** (the `NPCInteractions` `Condition` and `Interact`): still open. The labels, the coin values, the colours and the exclamation flags are caller inputs; the `kind` is the caller's id (echoed in `interact`). 8e3e stays BLOCKED.
+- No new decision from this part.
+
+### Handoff (to 8e3d)
+Done in 8e3d (below). Its inputs are the portrait's draw data and the corner item, the nurse text feeds `Choice::coin_value` and `chat_color` (the test `the_nurse_cost_feeds_the_choice_as_its_coin_value_and_colour`).
+
+## 8e3d status (2026-12-16): the NPC portrait, the corner item and the nurse price text DONE as draw fns and pure fns (compile and unit tests only); code `f7913b0`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value beyond `npcChatPortraitFrameCounter` (listed below), no live driver, no vanilla compare
+
+### What is in (exact)
+- `trs_ui/src/npc_chat_portrait.rs` (new, registered in `lib.rs`): `PORTRAIT_WINDOW` (`Images/TownNPCs/Portraits/Portrait_Window`), `EQUIP_PAGE_ICON` / `EQUIP_PAGE_HOVER` (`Images/UI/DisplaySlots_5` / `_7`), `OUR_FAVORITE` (255, 231, 69), `PORTRAIT_SIZE` 56, `NAME_OFFSET` 57, `BOUNCE_FRAMES` 80, `CYCLE_FRAMES` 120.
+- `PortraitOption { Detailed, CloseUp, FullBodyRetro, Disabled }` (`DialoguePortraitDrawOption`, a client setting input); `PortraitSource { texture, frame }` (the provider's draw data, decision 3); `PortraitNpc { name, frame_width, dummy_width, dummy_height, is_town_pet, close_up_offset, full_body_offset }` (managed values); `PortraitIn { preference, provider, npc, top_left, chat_back, ui_scale }`.
+- `PortraitState { frame_counter }` (client-kept `npcChatPortraitFrameCounter`; advances only for an eligible draw; reset to 0 by the caller when the NPC chat opens, Main.cs 41558).
+- `draw_npc_portrait(batch, assets, fonts, &mut PortraitState, &PortraitIn, body: &mut dyn FnMut(&mut UiBatch, &DummyDraw) -> Result<(), SlotDrawError>) -> Result<PortraitOut, SlotDrawError>`: the background at `topLeft + (-62, 62)` with the first-cycle bounce (`ease_out_bounce`, `BounceEaseOut(x, 4, 2.0)`), the Detailed face, the CloseUp and FullBodyRetro placement (`DummyDraw { preference, position, scale, scissor }`; the NPC body is the caller's `body` callback, drawn at its place between the background and the name), and the name with its shadow.
+- `CornerIn { corner_item, item, bottom_right, mouse, mouse_left, mouse_left_release, drawing_player_chat }`, `CornerItem { item_type, frame: ItemFrame { texture, src }, alpha, tint, name }`; `draw_corner(batch, assets, &CornerIn) -> Result<CornerOut, SlotDrawError>`: the item (`fit_32` scale, origin at the frame's size, `bottomRight - 8`, the tint as a second draw, the hit rectangle), and the equip-page button for `corner_item == -1` (`bottomRight - 12`, the hover glow with `OUR_FAVORITE`, the click out event). Out events in `CornerOut`: `cursor_override`, `open_player_chat`, `add_chat_item`, `mouse_text`, `equip` (`EquipOut`).
+- `NurseWords { inter15..inter18 }` (the four `Lang.inter` words, caller's), `NurseText { text, heal_cost, chat_color }`, `nurse_coin_text(heal_cost, &NurseWords, mouse_text_color)`: the split into millions, ten-thousands, hundreds and copper, the text, the clamp to `>= 0`, and the colour of the largest coin (`(byte)(k * mouseTextColor / 255)`).
+- Helper: `ease_out_bounce(t)` and the private `centered_rectangle` (the `(int)` casts of `Utils.CenteredRectangle`).
+
+### Checks (commands and results, verbatim)
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 3.91s` (no error; no warning in the new file after the import fix).
+- `timeout 100 cargo test --release --lib -p trs_ui npc_chat`: `test result: ok. 32 passed; 0 failed`.
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 410 passed; 0 failed`.
+- Tests (8e3d): disabled or no provider draws nothing and keeps the counter; the detailed portrait draws the background at `(200, 162)` and the face there; the bounce lifts by `56 * 0.25 * 0.765625` at frame 10 and rests at 0, 80 and 120; the close-up places the dummy at `(190, 226)` with scale 3 and the scissor `[152, 64, 96, 146]`; the full body at scale 2 `(190, 170)`; the town pet's own offsets `(188, 190)`; the body is called once per dummy mode; the corner item and its hover, click and the player-chat rule; the tint is a second draw; the zero and other values draw nothing; the equip button's glow, click and the nothing branch; the nurse text (`1 Platinum 23 Gold 45 Silver 67 Copper `, the colours, the clamp, the dim colour); the nurse cost feeds a `Choice`.
+
+### Gaps (not changed here, and why)
+1. **The NPC body** for CloseUp and FullBodyRetro (`portraitDummy` with `DrawNPCDirect`, and its `SetDefaults` and `FindFrame`) is the caller's `body` callback: not ported here. The dummy's sizes and offsets are caller inputs.
+2. **The scissor** (`Utils.CenteredRectangle(vector * UIScaleMatrix.M11, ...)`) is computed with the caller's `ui_scale`; the scissor is set by the caller (the batch's clip), not here. Confirm at the live compare.
+3. **The item's `AddChatText` return** decides the sound 12 (vanilla plays it only when the tag was added). The port reports `add_chat_item` and leaves the sound to the caller, which knows the result (the chat box, 8e2).
+4. **The item's `MouseText(item.Name, -11, 0)`** is an out event (`mouse_text`): the name is drawn by the mouse text path (8e1b) at the caller.
+5. **`GetCoinValueText_Nurse`'s `Lang` words** are caller inputs (the English file: platinum, gold, silver, copper; the caller reads `Lang.inter[15..18]`).
+6. The **`ItemTagHandler.GenerateTag` and `OpenPlayerChat`** are out events (the chat side is 8e2).
+
+### Decisions needed
+- **Decision 3** (the portrait provider, `npcChatPortrait`): still open. The draw data is a caller input (the texture name and frame). The provider table (`NPCID.Sets.NPCPortraitProvider`) stays managed until the user decides (port the table, or keep it managed).
+- **Decision 9 and 10** (the dresser's dummy and the appearance writes) are for 8e3k; not touched here.
+- No new decision from this part.
+
+### Handoff (to 8e3f)
+Done in 8e3f (below). The portrait and corner draws come before the choice buttons in the vanilla order (`Draw`: text, portrait, corner, mouse, buttons).
+
+## 8e3f status (2026-12-16): the sign panel DONE as the gate, the caret and IME draw, the sign text edit and SubmitSignText as pure fns and out events (compile and unit tests only); code `c56b688`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value beyond the three UI-only values listed below, no live driver, no vanilla compare
+
+### What is in (exact)
+- `trs_ui/src/npc_chat_sign.rs` (new, registered in `lib.rs`): `CARET_TICKS` 20, `IME_ANCHOR_OFFSET` 54.
+- `gui_chat_draw_gate(npc_chat_text_empty, sign_open, edit_chest) -> bool` = `(text != "" || sign != -1) && !editChest` (`GUIChatDraw`, Main.cs 47722-47727). The try and catch are not modelled (an error propagates to the caller).
+- `SignCaret { blinker_count, blinker_state }` (client-kept: `NPCChatPanel.textBlinkerCount` and `textBlinkerState`, the sign's own: 8e3b correction 1).
+- `SignCaretIn { edit_sign, text_origin, lines, amount, composition, ime_color, text_color }` and `draw_sign_caret(batch, fonts, &mut SignCaret, &SignCaretIn) -> Result<SignCaretOut, SlotDrawError>`: the sign branch of `DrawText` (238-264): nothing when not editing or with no last line (the blinker does not move); the caret after the last line (`+ measure(last).X`); the composition (`imeColor`), the 460 px rule (a new line at `amount * 30`), the IME anchor `(x, y + 54)` as an out value; the blink (`++count >= 20`, toggle) and the `|` at the caret position. The caller runs it after the lines of 8e3b and before the choice buttons (vanilla order).
+- `SignEditIn { edit_sign, sign_open, sign_text, npc_chat_text, typed, keyboard_blocks, input_enter, input_escape }` and `sign_edit_update(&SignEditIn) -> SignEditOut { close_edit, block_escape, npc_chat_text, writing_text, handle_ime }`: the `editSign` clear with no sign (update 17586-17591), `InputTextSign` (the text, `\n` on enter, the escape restores the sign's text and sets the `blockKey`), the virtual keyboard owning the input (no text write).
+- `submit_sign_text(sign, npc_chat_text, net_mode) -> SubmitOut { sound_12, sign_write, close_edit, net_sign_message }` (`SubmitSignText`, 41575-41585; the net message 47 only when `netMode == 1`).
+
+### Checks (commands and results, verbatim)
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.03s` (cached after the build that compiled the file; no error; no warning in the new file).
+- `timeout 100 cargo test --release --lib -p trs_ui npc_chat`: `test result: ok. 41 passed; 0 failed`.
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 419 passed; 0 failed`.
+- Tests (8e3f): the gate table (8 rows); the caret off for 19 ticks, on at the 20th at the end of "abc", off again at the 40th; not editing moves no blinker; a composition moves the caret and sets the IME anchor; a composition past 460 px starts a new line; no last line draws no caret and moves no blinker; the typed text, the enter newline and the unchanged text; the escape restores the sign text and sets the guard; no sign ends the edit; the virtual keyboard owns the text; the submit writes the sign, plays sound 12 and sends the net message only on a client.
+
+### Gaps (not changed here, and why)
+1. **The caret's order** is the caller's: `draw_sign_caret` must run after the lines and before the choice buttons. `draw_npc_chat_panel` (8e3b) does not call it (the composed driver is later).
+2. **The sign's wrap** uses the 8e3b `wrap_text` (the same 460 px and 10 lines); the sign text itself is not capped to 10 lines in the vanilla sign path (`DrawText` reads the cache lines only): confirm at the live compare.
+3. **`amountOfLines == 0`** (vanilla `textLines[-1]`, an exception): the port draws no caret and moves no blinker; the exception path is not modelled.
+4. **The input functions** (`GetInputText`, `HandleIME`, `CanShowVirtualKeyboard`, `KeyboardContext`) are the caller's: the text result and the flags come in as values, and the writes go out as events. The key-state reads (`inputTextEnter`, `inputTextEscape`) are caller inputs.
+5. **The `Sign.TextSign` write** and the net message are out events; the sign's text store (the world's sign data) is not in the snapshot (decision 6).
+
+### Decisions needed
+- **Decision 6** (the sign text, `Main.sign[]`, and `editSign`): still open. The sign text is a caller input (the escape and the open path read it); a snapshot section for the sign text would be a bump (the user's OK).
+- **Decision 5** (`talkNPC` for `allowRichText` and the gates): still open; the sign path uses `talkNPC == -1` (plain text).
+- **Decision 4** (client-kept values): the three UI-only values here (`editSign`, the caret blinker, `blockKey`) are listed for the user's confirmation; none is a snapshot field.
+
+### Handoff (to 8e3g)
+8e3g (the hair window, part A) is the next part of the 8e3 split. 8e3e stays BLOCKED on decision 2. This closes 8e3c, 8e3d and 8e3f; the scope's 8e3e is not built.
