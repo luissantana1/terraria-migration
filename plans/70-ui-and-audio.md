@@ -11979,3 +11979,35 @@ Codes `01dae2c` (items 1, 2), `ca0e735` + `.gitignore` commit (item 3), `d92e0ab
    - Emote unlock flags and the reference `lifeMax` of the six bosses: already caller inputs (`emote_menu::EmoteUnlocks` filled by the host; `BossWorld.reference_life_max: &dyn Fn(i32, SpawnKey) -> i32`). No change.
 
 Not done or open: the level-4 rule of U+30FC and Mono's expansion-letter quirk beyond the common case (above); the host must call `set_active_culture` on language change (a small caller-set value, not client state in the snapshot); the full gate, the sweep and any vanilla compare were not run (compile-only rule).
+
+## 8g decisions status (sim part) (2026-12-16): the user's decisions (a) kind 22 sacrifice, (b) custom currency rule into `terraria_rs`, (c) the emote count cross-check; compile and unit tests only (`terraria_rs` lib 1951 passed, `trs_ui` lib 1124 passed with the collation tables, 0 failed; `cargo build --release --workspace` clean; `tools/build-server.sh` `csc exit=0 errors=0 warnings=710`, `tools/build-host.sh` `csc exit=0 errors=0 warnings=715`)
+
+Codes: `509282f` (a), `48b52ca` (b), the emote test commit (c; see `git log`). No snapshot bump, no input bit, no client-kept value, no live sender, no new dependency; `server/` and `host/` rebuilt by the scripts only. Not run: sweep, battery, oracle, play test, hash.
+
+### (a) Kind 22 SACRIFICE (entry 916, CALL 866 op 22)
+| what | number | where |
+|---|---|---|
+| command kind SACRIFICE | 22 (`PLAYER_LOCAL_CMD_SACRIFICE`) | `player.rs` |
+| entry | 916 (`PLAYER_ENTRY_SACRIFICE`), unit 57 (inside 912..927), item rows 0 | `player.rs`, `sacrifice_cmd::admits` |
+| CALL 866 op | 22 (`SLOT_FX_SACRIFICE`) | `player.rs`, `PlayerSlotCalls.cs` `SlotCall.Sacrifice` |
+| `PLAYER_UNIT_COUNT` / `PLAYER_ENTRY_SLOTS` | 58 / 928, not raised | `player.rs` |
+
+- Files: `player/sacrifice_cmd.rs` (new), `player.rs` (constants, `pub mod`, `admits` and `dispatch`), the "916 is not wired" asserts in the other kind files and `u56_slot.rs` moved to 917, `PlayerSlotCalls.cs` (op 22).
+- What the click does (read from pristine): `UICreativeInfiniteItemsDisplay.SacrificeWhatYouCan` calls `CreativeUI.SacrificeItem(out n)` on the SACRIFICE SLOT's item (`CreativeUI._itemSlotsForUI[0]`, private, managed), not on the mouse item. `SacrificeItem`: `TryGetSacrificeNumbers`, remainder = clamp(needed - have, 0, needed), `n = min(remainder, stack)`, the request packet, `RegisterItemSacrifice` (research progress, unlock), the slot's stack lowered (air at 0), the rest returned with `GetItem`; result `SacrificedAndDone` when `n == remainder`. The sounds (63, 64) belong to the UI animation (`creative_sacrifice.rs`), not to the click, so the executor plays none. The sacrifice slot is in neither the snapshot nor the item rows, so the sim cannot check "the player's mouse item" (it is not what is sacrificed; the mouse item is usually air while the slot holds the item).
+- Record: `ints[0]` item type (1..6196), `ints[1]` count (1..=9999), `ints[2]` facts word `SacrificeWord`: bit 0 `window_open`, 1 `click`, 2 `journey`, 3 `research_page` (`IsShowingResearchMenu`), 4 `numbers_ok` (`TryGetSacrificeNumbers`), 5 `count_fits` (count == min(remainder, slot stack), remainder > 0); bits 6..=30 reserved, a negative word declines. From `SacrificeOut::Request { item_id, amount_have, amount_needed }`: item = `item_id`, count = `min(clamp(amount_needed - amount_have, 0, amount_needed), slot stack)`. The sender also needs the slot's stack (not in the request today).
+- Verdicts, in order (all but the last decline): `Malformed`, `Multiplayer`, `NotLocal`, `NoClick`, `MenuClosed`, `NotJourney`, `NotResearchPage`, `NotResearchable`, `BadCount`, `Sacrifice` (yields op 22: i2 item, i3 count, then DONE).
+- Executor (`PlayerSlotCalls.cs`): declines unless the local player, `netMode == 0`, `Main.IsJourneyMode`, `CreativeMenu.Enabled` and `IsShowingResearchMenu()`, the slot (reflection on `_itemSlotsForUI`) holds the item, `GetSacrificeNumbers` agrees, and `min(remainder, slot.stack) == count` with remainder > 0; then `Main.CreativeMenu.SacrificeItem(out n)` and `n == count`. No new managed code of its own beyond the checks.
+- Tests (+8 in `player::sacrifice_cmd::sacrifice_tests`): wiring, word round trip and reserved bits, a complete record, malformed item/count/word, every gate and the order, op 22 layout, the entry's yield and phase, declines through the entry.
+- Not verified in a run: the executor is compile only. The UI reply (`apply_sacrifice_result`: timer, remembered numbers) is the sender's, from `n` and whether `n == remainder`.
+
+### (b) Custom currency rule moved to `terraria_rs`
+- New `terraria_rs/src/player/custom_currency.rs`: `CurrencyItem`, `Point`, `CurrencyKind { Base, SingleCoin }`, `CustomCurrency` (include, count, combine, `try_purchasing`), `CustomCurrencyRegistry` (defender medals at 0), `can_afford(currency, price, arrays)` (the pre-check of `BuyItem`: total over the five arrays, inventory 54..=58 ignored, capped), `can_afford_id(registry, id, price, arrays)`, `buy_item` (pre-check then `TryPurchasing`; arrays change only when it pays). 12 tests (8 moved from `trs_ui`, 4 new for `can_afford`).
+- `trs_ui/src/custom_currency.rs` keeps the display (`price_text` is now a free fn taking the currency, `draw_savings`, the draw defaults) and re-exports the rules under the old names; `coin::CoinItem` is now `CurrencyItem`. `trs_ui` already depends on `terraria_rs`, so no dependency was added; `trs_ui` lib 1131 to 1124 (the 8 moved tests, +1 for (c)).
+- Seam: the caller passes the five item arrays `[inventory (59), bank, bank2, bank3, bank4 (40 each)]` as `Vec<Vec<CurrencyItem>>`, the price, and the currency (registry index from the item's `shopSpecialCurrency`). Not wired: `shop_buy.rs` still declines `ShopBuyVerdict::CustomCurrency` (the snapshot has only the open bank's rows, so wiring needs all four banks' rows in the sim's item rows or the managed side: its own step).
+
+### (c) `EMOTE_COUNT` cross-check
+- Chosen: a test in `trs_ui` (`emote_id::tests::the_count_equals_the_sims_emote_count`), since `trs_ui` already depends on `terraria_rs`: `COUNT == terraria_rs::player::emote_cmd::EMOTE_COUNT` (151), plus the last id is named and the sim accepts it, 151 is outside both. No new dependency, no shared file.
+
+### Open (not decided here)
+1. Sacrifice target: the brief said the held/mouse item; pristine sacrifices the sacrifice slot's item. Built to the pristine behaviour (item and count are sender facts, re-checked by the executor). The other research route (shift or research-cursor click on an inventory item, `ItemSlot.TryResearchingItem`, which also acts on the mouse item) is not part of kind 22: it stays in the slot command kinds (`SLOT_ALT_FLAG_JOURNEY`).
+2. The sender needs the slot's stack, which `SacrificeRequest` does not carry; add it to the request when the sender is written.
