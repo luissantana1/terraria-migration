@@ -25,6 +25,7 @@ pub mod dresser_window;
 pub mod dresser_window_b;
 pub mod equip;
 pub mod fonts;
+pub mod game_tips;
 pub mod glow;
 pub mod hair_window;
 pub mod hair_window_buy;
