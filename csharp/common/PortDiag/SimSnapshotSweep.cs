@@ -579,6 +579,18 @@ internal static unsafe class SimSnapshotSweep
 	private static long _uiTalkTicks, _uiChatTicks, _uiChatTruncTicks, _uiSignTicks, _uiEditTicks, _uiHoverTicks, _uiLongTicks;
 	// Version 58 (plan 70 "8f v58", decision 118): the ticks with a pylon or a revenge marker, and the pylons and markers seen.
 	private static long _uiPylonTicks, _uiPylonsSeen, _uiRevengeTicks, _uiRevengesSeen;
+	// Version 58 (length-prefixed, decision 123): the active player and NPC rows seen in the lists, summed over the ticks.
+	private static long _uiMapPlayerRowsSeen, _uiMapNpcRowsSeen;
+
+	// Version 58 (length-prefixed): reads the u32 count at `at` of a list whose entries are `entry` bytes, and moves `at` past the list.
+	// Past the end of the bytes the count is 0 and `at` stops at the end.
+	private static long ListCount(byte[] want, ref long at, int entry)
+	{
+		if (at + 4 > want.Length) { at = want.Length; return 0; }
+		long n = BitConverter.ToUInt32(want, (int)at);
+		at += 4 + n * entry;
+		return n;
+	}
 
 	private static string UiGroupName(int i)
 	{
@@ -587,11 +599,9 @@ internal static unsafe class SimSnapshotSweep
 		if (i < SimHost.UiEditSignAt) return "npc_chat_text";
 		if (i < SimHost.UiSignIndexAt) return "edit_sign";
 		if (i < SimHost.UiMapAt) return "sign_index";
-		if (i < SimHost.UiMapPlayersAt) return "map scalars";
-		if (i < SimHost.UiMapNpcsAt) return "player map rows";
-		if (i < SimHost.UiRecordAt) return "npc map rows";
+		if (i < SimHost.UiRecordAt) return "map scalars";
 		if (i < SimHost.UiRecordAt + 4) return "hover_sign_index";
-		return "record (sign, hover and edit texts, pylons, revenge markers)";
+		return "record (sign, hover and edit texts, active player and NPC map rows, pylons, revenge markers)";
 	}
 
 	private static void CheckUi()
@@ -617,20 +627,16 @@ internal static unsafe class SimSnapshotSweep
 			at += 4 + n;
 		}
 		if (longText) _uiLongTicks++;
-		// Version 58: the pylon count and the revenge marker count, read from the managed truth after the three texts.
-		if (at + 4 <= want.Length)
-		{
-			long pn = BitConverter.ToUInt32(want, (int)at);
-			if (pn > 0) _uiPylonTicks++;
-			_uiPylonsSeen += pn;
-			long rAt = at + 4 + SimHost.UiPylonEntry * pn;
-			if (rAt + 4 <= want.Length)
-			{
-				long rn = BitConverter.ToUInt32(want, (int)rAt);
-				if (rn > 0) _uiRevengeTicks++;
-				_uiRevengesSeen += rn;
-			}
-		}
+		// Version 58 (length-prefixed): after the three texts, the active player rows, the active NPC rows, the pylons and the revenge markers,
+		// each a u32 count and its entries, read from the managed truth.
+		_uiMapPlayerRowsSeen += ListCount(want, ref at, SimHost.UiMapPlayerEntry);
+		_uiMapNpcRowsSeen += ListCount(want, ref at, SimHost.UiMapNpcEntry);
+		long pn = ListCount(want, ref at, SimHost.UiPylonEntry);
+		if (pn > 0) _uiPylonTicks++;
+		_uiPylonsSeen += pn;
+		long rn = ListCount(want, ref at, SimHost.UiRevengeEntry);
+		if (rn > 0) _uiRevengeTicks++;
+		_uiRevengesSeen += rn;
 		// SNAP_UI_NEG=1 inverts the managed local slot byte, the talk NPC's first byte and the spawn tile x (the first map scalar): every tick
 		// must then mismatch.
 		if (UiNeg)
@@ -659,7 +665,7 @@ internal static unsafe class SimSnapshotSweep
 		if (!On) return;
 		SmartCursorOracle.Report();
 		Console.WriteLine("[SIM] snapshot sweep stations (v54): ticks " + _stTicks + ", ticks with a station set " + _stSet + ", station bits compared " + _stBits + (StationsNeg ? " (NEG)" : ""));
-		Console.WriteLine("[SIM] snapshot sweep ui (v58): ticks " + _uiTicks + ", bytes compared " + _uiBytesCompared + ", talk ticks " + _uiTalkTicks + ", npc chat ticks " + _uiChatTicks + " (truncated " + _uiChatTruncTicks + "), sign ticks " + _uiSignTicks + " (editing " + _uiEditTicks + ", hovered " + _uiHoverTicks + "), texts over 1024 bytes " + _uiLongTicks + " ticks, pylon ticks " + _uiPylonTicks + " (pylons " + _uiPylonsSeen + "), revenge ticks " + _uiRevengeTicks + " (markers " + _uiRevengesSeen + ")" + (UiNeg ? " (NEG)" : ""));
+		Console.WriteLine("[SIM] snapshot sweep ui (v58): ticks " + _uiTicks + ", bytes compared " + _uiBytesCompared + ", talk ticks " + _uiTalkTicks + ", npc chat ticks " + _uiChatTicks + " (truncated " + _uiChatTruncTicks + "), sign ticks " + _uiSignTicks + " (editing " + _uiEditTicks + ", hovered " + _uiHoverTicks + "), texts over 1024 bytes " + _uiLongTicks + " ticks, pylon ticks " + _uiPylonTicks + " (pylons " + _uiPylonsSeen + "), revenge ticks " + _uiRevengeTicks + " (markers " + _uiRevengesSeen + "), listed map rows player " + _uiMapPlayerRowsSeen + " npc " + _uiMapNpcRowsSeen + ")" + (UiNeg ? " (NEG)" : ""));
 		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + ", open shop " + _contOpenShop + ", npcShop ticks " + _contNpcShopTicks + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + ", shop " + _contShopNonEmpty + "), container scalars " + _contScalarsChecked + ", bank coin totals " + _contCoinsChecked + " (ticks with coins " + _contCoinTicks + "), shop custom prices " + _contCustomChecked + " (ticks with a custom price " + _contCustomTicks + ", rows " + _contCustomRows + "), pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), client-effect ticks " + _cfxTicks + " (rows " + _cfxRowsCompared + ", skipped without SIM_EFFECTS " + _cfxSkippedTicks + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }
