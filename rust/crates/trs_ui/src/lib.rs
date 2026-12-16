@@ -22,6 +22,7 @@ pub mod coin;
 pub mod cursor;
 pub mod draw;
 pub mod dresser_window;
+pub mod dresser_window_b;
 pub mod equip;
 pub mod fonts;
 pub mod glow;

@@ -191,6 +191,17 @@ pub enum DresserEvent {
     FixItemColours,
     /// `NetMessage.SendData(4, -1, -1, null, myPlayer)`: the appearance sync (managed net, not ported).
     NetAppearanceSync,
+    /// `blockMouse = value` (part B: the drag ends with the mouse up).
+    SetBlockMouse(bool),
+    /// `CycleClothingStyle(player)`: the managed skin variant cycle of the preview click (the caller does the cycle).
+    CycleClothingStyle,
+    /// `CycleVoiceStyle(player, step)`: the managed voice variant cycle of the voice box click.
+    CycleVoiceStyle { step: i32 },
+    /// `LocalPlayer.voicePitchOffset = value` (the voice pitch bar's drag).
+    SetVoicePitch(f32),
+    /// The preview's hurt sound with the PLAYER's voice variant and pitch as they are when this event applies (after the
+    /// earlier events of the frame). The preview record is restored by the port (client-kept).
+    PlayVoiceSample,
 }
 
 /// The out of one part: the events, and the flags vanilla writes to the player and the mouse.
