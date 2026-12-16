@@ -1,5 +1,5 @@
 //! Plan 70 8e1 follow-up C (decision 95): the elder slime's free, local command kind 15 (`PLAYER_LOCAL_CMD_ELDER_SLIME_FREE`), entry 909
-//! (`PLAYER_ENTRY_ELDER_SLIME_FREE`, unit 56). The pristine click is the elder branch of `Main.HoverOverNPCs` (Main.cs 43936-43951, type 685):
+//! (`PLAYER_ENTRY_ELDER_SLIME_FREE`, unit 56). The pristine click is the elder branch of `Main.HoverOverNPCs` (Main.cs 43922-43935, type 685):
 //! `if (!player.dead) { noThrow = 4; if (mouseRight && npcChatRelease) { npcChatRelease = false; (gamepad: releaseInventory)
 //! if (player.talkNPC != i && !player.tileInteractionHappened && TryFreeingElderSlime(i)) { NPC.TransformElderSlime(i); SoundEngine.PlaySound(22); } } }`.
 //!

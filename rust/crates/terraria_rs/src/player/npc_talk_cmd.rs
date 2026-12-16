@@ -92,7 +92,7 @@ impl TalkWord {
     }
 }
 
-/// The NPC types of the town gate besides `townNPC` (`HoverOverNPCs`, Main.cs 43936).
+/// The NPC types of the town gate besides `townNPC` (`HoverOverNPCs`, Main.cs 43941).
 pub const TALK_TOWN_TYPES: [i32; 8] = [105, 106, 123, 354, 376, 579, 453, 589];
 
 /// What the verdict reads: the slot, the facts word (`None` when malformed), the NPC row (`None` when the slot has no row), and the

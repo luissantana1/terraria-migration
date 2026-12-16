@@ -203,7 +203,7 @@ internal static unsafe partial class PlayerBridge
 					return true;
 				}
 			case SlotCall.NpcTalk:
-				// kind 14 (plan 70 8e1 follow-up D, decision 101): vanilla's town NPC click (Main.cs 43968-43987) after the native checks, in its
+				// kind 14 (plan 70 8e1 follow-up D, decision 101): vanilla's town NPC click (Main.cs 43966-43979) after the native checks, in its
 				// order: the click flag, the gamepad release, CloseAll(quiet), dropItemCheck, SetTalkNPC, the chat text, sound 24. Declines (nothing
 				// runs) unless this is the local player, the flags are 0, and the slot is a live NPC the hover loop reaches (not shimmer-transparent,
 				// not the elder slime), the player is alive, is not talking to it already and has no tile interaction.
@@ -222,7 +222,7 @@ internal static unsafe partial class PlayerBridge
 					return true;
 				}
 			case SlotCall.ElderSlimeFree:
-				// kind 15 (plan 70 8e1 follow-up D, decision 101): vanilla's elder slime click (Main.cs 43936-43951) after the native checks: the click
+				// kind 15 (plan 70 8e1 follow-up D, decision 101): vanilla's elder slime click (Main.cs 43922-43935) after the native checks: the click
 				// flag, the gamepad release, TryFreeingElderSlime (the managed item 327 take, inventory or void bag), NPC.TransformElderSlime, sound 22.
 				// Declines unless this is the local player, the slot is a live elder slime the hover loop reaches, the player is alive, is not talking
 				// to it already and has no tile interaction. A declined take (no item) returns before the transform, as vanilla.
