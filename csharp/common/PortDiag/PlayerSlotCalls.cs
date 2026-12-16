@@ -72,6 +72,10 @@ internal static class SlotCall
 	// kind 21 (entry 915, plan 70 8g, decision 129): a Journey power's set after the native checks. i2 the power id (0..14, the registration order of
 	// CreativePowerManager.Initialize), i3 the value (toggle 0 or 1, button 1, slider the float bits of 0..1). Number 21.
 	internal const int SetPower = 21;
+	// kind 22 (entry 916, plan 70 8g, user decision of 2026-12-16): the research confirm click after the native checks. i2 the item type, i3 the
+	// count to sacrifice (the sender's min(remainder, slot stack)). The executor re-checks the sacrifice slot and calls CreativeUI.SacrificeItem.
+	// Number 22.
+	internal const int Sacrifice = 22;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -345,6 +349,28 @@ internal static unsafe partial class PlayerBridge
 						default: return false;
 					}
 				}
+			case SlotCall.Sacrifice:
+				// kind 22 (plan 70 8g, 2026-12-16): UICreativeInfiniteItemsDisplay.SacrificeWhatYouCan's write, the SacrificeItem(out n) of the
+				// sacrifice SLOT (CreativeUI._itemSlotsForUI[0], private, managed: the sim cannot see it). Declines (nothing runs) unless this is the
+				// local player, netMode 0, Journey, the creative menu is shown on the research page, the slot holds the item the record names, the
+				// catalog knows it, and the count is exactly min(remainder, slot stack) with a remainder above 0. SacrificeItem does the rest
+				// (request packet, RegisterItemSacrifice, the stack, the excess back to the player). The sounds and the animation are the UI's.
+				{
+					int itemType = c.Ints[2], count = c.Ints[3];
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || Main.netMode != 0 || !Main.IsJourneyMode) return false;
+					Terraria.GameContent.Creative.CreativeUI menu = Main.CreativeMenu;
+					if (!menu.Enabled || !menu.IsShowingResearchMenu()) return false;
+					_sacrificeSlots ??= typeof(Terraria.GameContent.Creative.CreativeUI).GetField("_itemSlotsForUI", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+					Item[] slots = (Item[])_sacrificeSlots.GetValue(menu);
+					Item slot = slots[Terraria.GameContent.Creative.CreativeUI.ItemSlotIndexes_SacrificeItem];
+					if (slot == null || slot.IsAir || slot.type != itemType || count < 1) return false;
+					int have, needed, checkedType;
+					if (!menu.GetSacrificeNumbers(out checkedType, out have, out needed) || checkedType != itemType) return false;
+					int remainder = Utils.Clamp(needed - have, 0, needed);
+					if (remainder == 0 || System.Math.Min(remainder, slot.stack) != count) return false;
+					int sacrificed;
+					return menu.SacrificeItem(out sacrificed) != Terraria.GameContent.Creative.CreativeUI.ItemSacrificeResult.CannotSacrifice && sacrificed == count;
+				}
 			case SlotCall.DresserApply:
 				// kind 18 (plan 70 8e3, decision 108). Save: vanilla's SaveClothesWindow (Main.cs 45118): FixItemsUsingPlayerColours, sound 7,
 				// clothesWindow off, NetMessage.SendData(4) (the appearance sync; the only commit). Cancel: CancelClothesWindow(quiet) (45093):
@@ -424,7 +450,7 @@ internal static unsafe partial class PlayerBridge
 
 	private static System.Reflection.MethodInfo _tryItemSwap;
 	private static System.Reflection.MethodInfo _reforgeApply, _tryFreeingElderSlime;
-	private static System.Reflection.FieldInfo _sharedSliderPending;
+	private static System.Reflection.FieldInfo _sharedSliderPending, _sacrificeSlots;
 	private static System.Reflection.FieldInfo _craftGlowField, _craftTypeField;
 
 	// kind 11 (plan 70 8d6c2): `Main.projectile` kills of `HandleWeirdCrafts` (the managed body of Main.cs 43532, private).

@@ -859,6 +859,10 @@ pub const PLAYER_ENTRY_EMOTE_PICK: i32 = 914;
 /// Plan 70 8g (decision 129): a Journey power's set, local command kind 21 (`PLAYER_LOCAL_CMD_SET_POWER`), run as this entry (unit 57, after
 /// the emote's 914; [`PLAYER_ENTRY_SLOTS`] unchanged). Native checks; op 21 (`SLOT_FX_SET_POWER`); see `player/power_cmd.rs`.
 pub const PLAYER_ENTRY_SET_POWER: i32 = 915;
+/// Plan 70 8g (decision 129 follow-up, 2026-12-16): the creative research (sacrifice) confirm click, local command kind 22
+/// (`PLAYER_LOCAL_CMD_SACRIFICE`), run as this entry (unit 57, after the power's 915; inside the unit's 16 slots 912..927, so
+/// [`PLAYER_ENTRY_SLOTS`] is unchanged). Native checks; op 22 (`SLOT_FX_SACRIFICE`); see `player/sacrifice_cmd.rs`.
+pub const PLAYER_ENTRY_SACRIFICE: i32 = 916;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1602,6 +1606,9 @@ pub const SLOT_FX_PYLON_TELEPORT: i32 = 19;
 /// Op 21 (plan 70 8g, decision 129): a Journey power's set after the native checks. i2 the power id (0..15), i3 the value (a toggle 0 or 1, a
 /// button 1, a slider the `f32` bits of 0..=1; `player/power_cmd.rs`). The managed side calls the setter of the power's kind. Number 21.
 pub const SLOT_FX_SET_POWER: i32 = 21;
+/// Op 22 (plan 70 8g, 2026-12-16): the research confirm click after the native checks. i2 the item type, i3 the count to sacrifice
+/// (`player/sacrifice_cmd.rs`). The managed side re-checks the sacrifice slot and calls `Main.CreativeMenu.SacrificeItem`. Number 22.
+pub const SLOT_FX_SACRIFICE: i32 = 22;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -1870,6 +1877,9 @@ pub const PLAYER_LOCAL_CMD_EMOTE_PICK: u16 = 20;
 /// Kind 21 `SET_POWER` (plan 70 8g, decision 129), run as entry [`PLAYER_ENTRY_SET_POWER`]. `ints[0]` the power id (0..15), `ints[1]` the value
 /// (toggle 0/1, button 1, slider `f32` bits), `ints[2]` the facts word of `player/power_cmd.rs` (`PowerWord`). No input bit.
 pub const PLAYER_LOCAL_CMD_SET_POWER: u16 = 21;
+/// Kind 22 `SACRIFICE` (plan 70 8g, 2026-12-16), run as entry [`PLAYER_ENTRY_SACRIFICE`]. `ints[0]` the item type, `ints[1]` the count to
+/// sacrifice, `ints[2]` the facts word of `player/sacrifice_cmd.rs` (`SacrificeWord`). No input bit.
+pub const PLAYER_LOCAL_CMD_SACRIFICE: u16 = 22;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2928,6 +2938,7 @@ pub mod dresser_cmd;
 pub mod pylon_cmd;
 pub mod emote_cmd;
 pub mod power_cmd;
+pub mod sacrifice_cmd;
 pub mod pick_movement;
 pub(crate) mod minecart;
 pub(crate) mod minecart_table;
@@ -2989,7 +3000,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::admits(entry),
         PLAYER_UNIT_MOUNT => u55_mount::admits(entry),
         PLAYER_UNIT_SLOT => u56_slot::admits(entry),
-        PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry),
+        PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry),
         _ => false,
     }
 }
@@ -3062,6 +3073,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_PYLON_TELEPORT => pylon_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_EMOTE_PICK => emote_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_SET_POWER => power_cmd::advance(state, host, ctx),
+        PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_SACRIFICE => sacrifice_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER => dresser_cmd::advance(state, host, ctx),
         _ => Err(PLAYER_ERR_NOT_ADMITTED),
     }
