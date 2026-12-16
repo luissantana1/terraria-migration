@@ -7163,3 +7163,108 @@ User decision: add fixtures, rerun only those sweeps (reports/tmp-8d-final2, env
 - Limits: the stations fixture sets only 4 of the 35 station tiles (so the bit compare is non-zero but not all bits), liquid flags come from placed tiles.
 
 8d gate result: CLEAN. Still without gate coverage: kinds 11 and 12, ops 13 and 14 (no sender/driver; unit tests only). 8d is closed. Next: 8e (8e1 cursor and tooltips).
+
+## 8e1 scope (2026-12-15): the cursor, mouse text, tooltips and hover split into 8e1a to 8e1k (scope only, no code)
+
+Compile-only (VALIDATION_RULES item 1): no snapshot bump, no input bit, no CALL op, no ABI change, no client value added by this
+section. Read from the pristine sources (`pristine/Terraria/Main.cs` line numbers; `Player.cs` 39350 for `AllowsRespawnTimerSkip`).
+
+### Size check (the estimate in the 8e table is too small)
+The 8e table gives about 0.8k lines of C# for 8e1. Measured spans of the functions it names, in pristine `Main.cs` (line counts from the
+function starts to the next member):
+
+| span | C# lines | what |
+|---|---|---|
+| layer 36 `DrawInterface_36_Cursor` 46189-46256 | 68 | cursor layer (housing, override, smart, normal) |
+| `DrawCursor` 49089-49160 | 72 | cursor sprite (normal and gamepad branches) |
+| `DrawThickCursor` 49171-49243 | 73 | the 1-pixel border around the cursor (4 draws) |
+| `CursorColor` 53581-53602 | 22 | the cursor pulse (client values, per tick) |
+| layer 35 `DrawInterface_35_YouDied` 46257-46329 | 73 | death text, respawn timer, respawn skip |
+| `DrawGamepadInstructions` 21753-21781 | 29 | gamepad hints (layer 35) |
+| layer 33 `DrawInterface_33_MouseText` 46346-46376 | 31 | hover text, ruler text |
+| `DrawInterface_InstrumentMouseText` 46377-46464 | 88 | instrument names (guitar, drums) |
+| `DrawPendingMouseText` 45954-45969 | 16 | the deferred text pass (end of DrawInterface) |
+| `MouseTextHackZoom` x2, `MouseTextNoOverride`, `MouseText` x2, `DisplayAndGetFakeItem`, `ClearHoverItem` 20325-20383 | 59 | the entry points |
+| `MouseTextInner` 20384-20523 | 140 | the plain text box and its placement |
+| `MouseText_DrawItemTooltip` 20524-20650 | 127 | the item tooltip shell |
+| `MouseText_DrawItemTooltip_AddShopLines` 20651-20760 | 110 | the shop price lines |
+| `MouseText_DrawItemTooltip_GetItemNameColor` 20761-20834 | 74 | the name colour by rarity |
+| `MouseText_DrawItemTooltip_GetLinesInfo` 20835-21568 | 734 | every tooltip line of an item (stats, flags, prefix, notes) |
+| `MouseText_DrawBuffTooltip` 21569-21715 | 147 | the buff tooltip |
+| layer 39 `DrawInterface_39_MouseOver` 46080-46095 | 16 | the layer call |
+| `DrawMouseOver` 43773-43892 | 120 | world item, other player, sign and NPC hover, zoom |
+| `HoverOverNPCs` 43893-44023 | 131 | NPC hover text and the hover flags |
+| layer 40 `DrawInterface_40_InteractItemIcon` 45970-46050 | 81 | the interact icon (the item under the mouse) |
+| `TryGetAmmo` 46051-46079 | 29 | the ammo of the interact icon |
+| **total in the 8e1 scope** | **about 2,460** | (the 8e table says 0.8k; the item tooltip alone is about 1,300) |
+
+The 8e1 Rust estimate becomes about 3.0 to 3.5k lines in 11 parts. Each part is 300 to 500 lines of Rust, with its own headless check.
+
+### Split (each part: one stop, the draw record unit tests, a status section, a commit)
+
+| part | draws (vanilla layer or function) | C# (pristine lines) | Rust est. | inputs (client-only vs snapshot) | snapshot / input / ABI change? | headless check |
+|---|---|---|---|---|---|---|
+| **8e1a** | cursor layer 36, `DrawCursor`, `DrawThickCursor`, `CursorColor` (the pulse) | 46189-46256, 49089-49160, 49171-49243, 53581-53602 (about 213) | about 350 | client: `mouseX/Y`, `cursorOverride` (per frame), `cursorColor`/`cursorAlpha`/`cursorColorDirection`/`cursorScale` (state), `MouseBorderColor`, `mouseColor`, `GlobalTimeWrappedHourly`, the gamepad flags. Snapshot: `dead`, `ghost`, `mouseInterface`, `spectating`, `hasRainbowCursor` (see gaps) | **none** (see the decisions below) | draw record unit tests: positions, colours, texture ids, scales and the border for fixture states (normal, smart, override 0/2/3, housing, gamepad, rainbow) |
+| 8e1b | layer 33 (ruler text, the hover name path), `InstrumentMouseText`, `DrawPendingMouseText`, the entry points and `MouseTextInner` (plain text box) | 46346-46464, 45954-45969, 20325-20523 (about 380) | about 450 | client: `mouseText` flag, `mouseTextColor` (already a client value, 2026-12-08), `hoverItemName`, `hoverItem` (fake item), `mouseItem`, the `mouseNPCType`; snapshot: `selectedItem`, `musicDist` (in the record, not the snapshot: see gaps), `rulerLine` | none | draw record tests: box and text positions for 6 texts (short, long, at the screen edge, with mouse item, opaque box on/off), the instrument names for the 4 instruments |
+| 8e1c | item tooltip shell: `MouseText_DrawItemTooltip`, `AddShopLines`, `GetItemNameColor` | 20524-20834 (about 311) | about 420 | snapshot: the full `ItemRecord` (shop value, rarity, `expert`, `rare`); client: `Lang` strings (8b5), `Main.hoverItem` (the clone, in the snapshot's item table per decision 27) | none | line text and colour equal for 20 fixture items (the lines, not the draw); box geometry against vanilla's draw record (later run) |
+| 8e1d | `GetLinesInfo` part 1: header, the loadout share line, the social and damage lines, crit, speed, knockback | 20835-21013 (about 179) | about 350 | snapshot: the `ItemRecord` (`damage`, `crit`, `useTime`, `knockBack`, `social`, `vanity`) and the player's class damage (snapshot: the player's stats, to check) | none (to check: the player's damage and crit for the damage line) | tooltip lines equal for 20 fixture items (text per line) |
+| 8e1e | `GetLinesInfo` part 2: fishing, bait, armour and accessory lines, tile wand, quest, defence, pick and axe and hammer, tile boost, heal, mana, buff, material, wiring, trigger lines | 21014-21242 (about 229) | about 380 | snapshot: the `ItemRecord` and the `projHook`/`lightPet`/`vanityPet` tables (static tables in Rust: no client value) | none | the same as 8e1d, for the armour, accessory and tool fixtures |
+| 8e1f | `GetLinesInfo` part 3: prefix (affix), expert, `rare == -13`, tenth anniversary, Mechdusa, loadout share hint, `if (true)`, bestiary notes | 21243-21568 (about 326) | about 380 | snapshot: `ItemRecord` (`prefix`, `rare`, `expert`, `tooltipContext`), `Player.Settings.ShowLoadoutShareHint` (client setting), the world flags `tenthAnniversaryWorld`, `getGoodWorld` (world flags: snapshot, to check), `SpecialSeedFeatures.Mechdusa` (world seed: in snapshot per 8d6e), `AffixName` (8b5) | none | the same as 8e1d, for a prefixed, an expert and a loadout-shared fixture |
+| 8e1g | buff tooltip `MouseText_DrawBuffTooltip` | 21569-21715 (about 147) | about 260 | the buff string from the buff draw (8c2a/8c2b hook), the `buffTime`, the `Lang` buff names | none | draw record for 5 buff strings (1 and 2 lines, at the edge) |
+| 8e1h | layer 39 part A: `DrawMouseOver` (zoom, world item hover, other-player hover, sign hover, the sign text box) | 43773-43892 (about 120) | about 400 | snapshot: `SNAP_ITEM` entity rows (world drops: type, stack and prefix are needed for `AffixName`: a gap, see below), `PlayerSnap` (`stealth`, `hostile`, `difficulty`, `name`, `statLife`, `statLifeMax2`), `sign` (the sign index in the snapshot; the sign text is NOT in the snapshot: a gap) | **decision needed**: the world drop row needs the item's prefix and stack for the name (and the sign text) | draw record for 4 hover states (world item, other player, sign, none) |
+| 8e1i | layer 39 part B: `HoverOverNPCs` (131) and the hover hooks `TryToHoverOverResources`, `AchievementAdvisor.DrawMouseHover`, `IngameOptions.MouseOver`, `IngameFancyUI.MouseOver` (hooks: the 8c2a/8c2b/8d6 windows) | 43893-44023 (about 131), the hook calls | about 350 | snapshot: `PlayerSnap` (`npc` hover needs the NPC rows), the resource hooks, the window states | none, if the hooks stay hooks | draw record for NPC hover text (one NPC, a town NPC with the housing name), and the hover flags of 3 states |
+| 8e1j | layer 40 `DrawInterface_40_InteractItemIcon` and `TryGetAmmo` | 45970-46079 (about 110) | about 260 | snapshot: `inventory` rows (the ammo: `ItemRecord`), `cursorItemIconID`, the interact item (the world item under the cursor, the 8e1h input) | none | draw record for 3 states (with ammo, without, a tile interact icon) |
+| 8e1k | layer 35 `DrawInterface_35_YouDied`, `DrawGamepadInstructions`, the respawn skip | 46257-46329, 21753-21781 (about 102) | about 350 | snapshot: `dead`, `ghost`, `spectating`, `respawn_timer` (record only: a gap), `lostCoins` and its string (record only: a gap), `pvpDeath` (record only: a gap), the death alpha (`GetDeathAlpha`: derived from `deathTime`, a gap); client: `_framesWithRespawnSkipAvailable` and `_respawnSkipButtonClickable` (new client-kept values: a decision). The respawn skip ACTS on the player (`LocalPlayer.SkipRespawnTime()`): a command | **decision needed**: the skip is a command (a new input bit or command kind, and a snapshot field for the timer) | draw record for 4 states (dead with timer, dead with coins, spectating, the skip available) |
+
+Sum of the parts: about 3.2k Rust lines (est.). Parts 8e1b to 8e1k each stop after their own check, as the plan asks for big steps.
+
+### The cursor part (8e1a): what it reads, and which values are client-kept (for the stop)
+
+- **Layer 36 order** (vanilla `DrawInterface_36_Cursor`, 46189): (1) housing cursor (`PlayerInput.ControllerHousingCursorActive`:
+  draws at `HousingScreenPosition`); (2) `cursorOverride != -1` (the override cursors, texture `Cursors[cursorOverride]`, 2 draws
+  or 1, no border); (3) `SmartCursorIsUsed` (the sim-owned smart bit, `PlayerInput::smart_cursor_is_used`, already in the sim); (4)
+  the normal cursor. The layer sets the sampler LinearClamp (`SamplerStateForCursor`, Main.cs 966) and the UI matrix.
+- **Per-frame writes of `cursorOverride`:** set by the hover code of earlier layers in the same frame (ItemSlot.cs 585-597, Main.cs
+  40680) and reset to -1 at the end of the group (Main.cs 45874). The override is therefore a per-frame input of 8e1a, not state.
+- **The pulse `cursorColor`, `cursorAlpha`, `cursorColorDirection`, `cursorScale`:** `CursorColor()` runs once per tick from
+  `DoUpdate_AnimateCursorColors` (Main.cs 18414), the same function as the mouse-text pulse (2026-12-08). It is client-kept (the
+  decision 22 rule). `cursorScale` is already a client value (decision 22). **`cursorAlpha` and `cursorColorDirection` are NEW
+  client-kept values** (listed below, UI-only, no snapshot field).
+- **`mouseColor`** (the mouse colour setting, default `(255, 50, 95)`, Main.cs 68135): a client setting. Input.
+- **`MouseBorderColor`** (the border colour setting, default `(64, 64, 64, 64)`, Main.cs 276; `ThickMouse` is "not transparent"):
+  a client setting. Input.
+- **`GlobalTimeWrappedHourly`:** the client's shared timer (decision 14). Input.
+- **Gamepad:** `GamepadCursorAlpha` (Main.cs 2535), `SettingsForUI.ShowGamepadCursor`, `InvisibleGamepadInMenus`,
+  `UILinkPointNavigator.Available && !InBuildingMode`, `smartSelectPointer` (the pointer position after `UpdateCenter(ScreenSize/2)`).
+  All client input (step 9 for the gamepad itself). The pointer is passed in as a value; `UpdateCenter` is the caller's.
+- **`ParticleSystem_OverCursor`** (Main.cs 2213, 68149): created, updated (4010) and drawn (49157-49158), but NO code adds a particle
+  to it in the pristine sources (grep). It draws nothing. 8e1a does not port it; a test pins that nothing is added.
+- **Side effect of `DrawCursor` (49096-49100):** when the player is dead, has the mouse interface, or the camera tracks an object,
+  `ClearSmartInteract()` runs and the `TileInteraction*` bounds are set to -1. These are returned as an output (`clear_smart_interact`)
+  because the owner of the smart-interact values is not decided (see the decisions).
+- **`hasRainbowCursor`** (the Rainbow Cursor accessory, `Player.cs` 2001): in the record (`has_rainbow_cursor`, record.rs 1128) but
+  NOT in the snapshot (the snapshot has no such field, grep). See the decisions.
+
+### Gaps and decisions needed (for the user; NOTHING added in this section)
+
+1. **`hasRainbowCursor` is not in the snapshot.** The cursor colour rainbow needs it. Options: (a) a snapshot bool (a bump, approval needed);
+   (b) the client derives it from the accessory rows with the item's flag rule (the client does not run the equip logic: not recommended).
+2. **`Player.spectating`, `dead`, `ghost`, `mouseInterface`:** `spectating` and `dead` are in the snapshot; `mouseInterface` is a sim
+   field (`PlayerRecord::mouse_interface`) that the hover writes set. The layer reads the frame's value. The client needs the write path
+   (decision for 8e1h).
+3. **The smart-interact side effects of `DrawCursor`:** `ClearSmartInteract` and the `TileInteraction*` bounds are client or sim values
+   (not decided). Named output in 8e1a; the owner is the user's decision (the smart cursor's switch is paused, plan 70 "8c1 part 14").
+4. **New client-kept values for 8e1a (UI-only, listed for the user to confirm):** `cursorAlpha` (f32), `cursorColorDirection` (i32),
+   `cursorColor` (derived each tick from `mouseColor`, `cursorAlpha`), `cursorScale` (already decision 22). No snapshot field.
+5. **World drop rows (8e1h):** `SNAP_ITEM` entities carry what? The name of a dropped item needs the prefix and the stack (and the
+   `expert` and `rare` flags for the colour). To check in 8e1h against `EntitySnap`; if they are missing, a snapshot field is needed.
+6. **The respawn skip (8e1k):** pressing jump on the death screen runs `LocalPlayer.SkipRespawnTime()`. That is a player action (a
+   command or an input bit: decision). Also `respawnTimer`, `lostCoins`, `lostCoinString`, `pvpDeath` and the death alpha are not in
+   the snapshot: a snapshot bump (ask first) or derived values (ask).
+7. **Textures of layer 36:** `Images/UI/Cursor_0` to `Cursor_17` are loaded by the caller into `Assets`. Their sizes are read from the
+   content (`Content/Images/UI/Cursor_N.xnb`); the unit tests use those sizes (checked by a temporary read, not committed).
+8. **Draw order and sampler:** layer 36 begins with LinearClamp and the UI matrix; the layer's caller does the begin and the end as
+   the other layers do (the functions draw into an open batch).
+
+### Gates for this section
+Docs only. The code of 8e1a is the next commit; its checks are in the 8e1a status section.
