@@ -10018,3 +10018,33 @@ Numbers in brackets are the close-out's decision items.
 - Result: the game started (Vulkan up, Rust bridge up, SDL driver wayland) and exited with status 0 after a few seconds with NO `[ORACLE]` line at all (no entering, no failure message) and an empty dump directory. The writer is `RefDumpContent` (host Main.cs 63374, map block about 63479-63521), called first in `RefHookUpdate` (63599) from `DoUpdate` (17018). Cause not verified. Hypotheses: the oracle's world-entry path (`Oracle.MaybeEnterWorld`, `ORACLE_WARMUP` default 120 menu ticks) was not reached before the process ended; or the map block waits for a condition (tables built by `MapHelper.Initialize`, Main.cs 6732). One more run was NOT done: decision 120 allowed one.
 - Counts compared: 0. The XNA constants (Transparent, Black, Gray, LightGray) and the `MultiplyMapColor` truncation rule (tiles 749, 750, 753, walls 351-366) remain ASSUMPTIONS (the generator's notes). The generated tables are checked only against the C# source by the generator and its tests.
 - To unblock: a second run (the user's go) after reading `Oracle.cs` 95-160 and the map block's gate, or a longer `ORACLE_WARMUP`; the dump needs no world entry if the block only waits for the tables.
+
+## 8f3a2 REF_DUMP_MAP retry (2026-12-16): the dump written, compared, 0 mismatches
+
+One retry, as approved (decision 120). No third run. Real saves untouched (md5 checked after: world 36be1e8e..., player f46dbbab...). No game process left (checked).
+
+### Cause of the failed first run (partly verified)
+- **The game started with Steam down.** The first run's log has `REF Steam not running; social modules skipped.` (`host/Terraria/Social/SocialAPI.cs` 69, `CoreSocialModule.cs` 38: `SteamAPI.Init()` fails, the game continues). The good oracle logs (`reports/run-host.log`) load `steamclient.so` and reach `[ORACLE] entering`. Steam was NOT running at the first run's launch (game pid file 12:38:03). systemd started the Steam client at 12:38:11 (`Started Steam`, Steam's console log), about 8 s into the run. Who started it is not recorded.
+- **The game then shut down in an orderly way** about 21 s after launch (log last written 12:38:24): the `[RUST] shadow` summary prints at shutdown (in the good run it is at line 67033, at exit), and the run never printed `[ORACLE] entering`. The exit status was not written to a file.
+- **Why there was no dump:** the map tables are built by `Initialize_AlmostEverything` (Main.cs 6683, 6732), called at the end of the client splash (Main.cs about 53940). A run that ends before the splash finishes writes nothing. The exit path itself is NOT identified: `Environment.Exit(0)` at Main.cs 64483 is gated by `REF_CAPTURE` (not set in the environment). The "gpath.c:115 assertion" line is also in the good logs, so it is not the cause.
+- **Not the cause:** the first runner's `ORACLE_*` variables and `ORACLE_TICKS=5` (the dump needs no world entry); the save directory (the copy, same as `run-oracle.sh`); the working directory and the build copy.
+
+### The fixed command
+- `reports/tmp-8f-mapdump/run-dump2.sh` (new file; the first runner is not edited). It refuses to start if Steam is not running (`pgrep -x steam`; it never starts Steam) or if a game binary is running (matches only the binary path, not shells). Its only env is `REF_DUMP_MAP=<dir> ORACLE_NOPAUSE=1` with `-savedirectory` on the copy; no world, no `ORACLE_*` hash or ticks. It polls up to 150 s for `map_color_lookup.tsv`, then stops the wrapper and its direct children by PID.
+- Run: `timeout 200 reports/tmp-8f-mapdump/run-dump2.sh` (on the copy `reports/tmp-8f-mapdump/sandbox-copy`, world not loaded).
+- Config line printed: `[run-config] build=cb9678bd6eca save=.../reports/tmp-8f-mapdump/sandbox-copy dump=.../reports/tmp-8f-mapdump/dump2 world=none steam=running ticks=none`.
+- Result: `dump written: 1 after <=150s`; the wrapper exit 143 is the kill after the dump (expected). Dump files: `map_color_lookup.tsv` (2,195 entries), `map_tile_lookup.tsv`, `map_tile_options.tsv` (754), `map_wall_lookup.tsv`, `map_wall_options.tsv` (367), under `reports/tmp-8f-mapdump/dump2/`. Log: `reports/tmp-8f-mapdump/game2.log`.
+
+### Comparison (throwaway `reports/tmp-8f-mapdump/compare_map.py`, against the SAME dump)
+- Counts (dump / generated): tile options 754 / 754; wall options 367 / 367; tileLookup 754 / 754; wallLookup 367 / 367; colorLookup 2,195 / 2,195. `TILE_COUNT` 754, `WALL_COUNT` 367.
+- **Mismatches: 0.** `tileOptionCounts`, `wallOptionCounts`, `tileLookup`, `wallLookup` equal element by element; `colorLookup` equal for EVERY entry (0 to 2,194).
+- Layer positions (dump): the liquid block starts at 1422, sky at 1426, dirt at 1682, rock at 1938, hell at 2194; the colours at those indices equal the generated ones.
+
+### Assumptions' result
+- **XNA constants:** the dump confirms them as the game uses them. Entry 0 is `(0,0,0,0)` (Transparent). `Black` (0,0,0,255) occurs at index 24; `Gray` (128,128,128,255) and `LightGray` (211,211,211,255) occur where the generator puts them (tile 751 is Gray, tile 740 is LightGray).
+- **`MultiplyMapColor` rule:** the dump's values for tiles 749 and 750 (121,121,121), 753 (137,76,80) and walls 351-366 equal the generator's values, so the truncation rule as implemented matches the game at these entries. The check is on values, not on the formula text.
+
+### Not run / open
+- No generator change was needed, so `tools/gen-map-tables.py` was not re-run and no `cargo build` or `cargo test` was needed for this step. No further host run.
+- Not checked: the visual minimap (no screenshot), the client's per-pixel result, and the fixture-world colour check (the scope's 200-tile check).
+- Open: who started the Steam client at 12:38:11 is unknown; the oracle and dump runs should start only with Steam already up (`run-dump2.sh` enforces this). The exit path that ended the first run is still unidentified (no evidence either way beyond the orderly shutdown).
