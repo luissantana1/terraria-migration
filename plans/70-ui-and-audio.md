@@ -10114,7 +10114,7 @@ The built draws take ONE texture: `minimap.rs` 16 and `map_full.rs` 80 say "a te
 
 ## 8f v58 status (2026-12-16): snapshot v58 and the pylon teleport command (kind 19, op 19) written (compile and unit tests only); decision 118; the revenge and misc icon DRAWS are NOT built here
 
-Code: commit `fa1b809` (snapshot v58: Rust `sim/snapshot.rs`, `sim/mod.rs` unchanged apart from its doc comments; C# `csharp/common/PortDiag/SimHost.cs` `BuildUi`, `SimSnapshotSweep.cs` `CheckUi`; docs `CLAUDE.md` line 12 and a `VALIDATION_RULES.md` row); commit `ff2222e` (kind 19: Rust `player.rs`, `player/pylon_cmd.rs` (new), the not-wired asserts in `player/craft_cmd.rs`, `dresser_cmd.rs`, `elder_slime_free_cmd.rs`, `npc_talk_cmd.rs`, `reforge_cmd.rs`, `respawn_skip_cmd.rs`, `u56_slot.rs`; C# `csharp/common/PortDiag/PlayerSlotCalls.cs`). This section is the docs commit after them. `trs_ui` not touched. `server/` and `host/` rebuilt by the scripts only.
+Code: commit `fa1b809` (snapshot v58: Rust `sim/snapshot.rs`; `sim/mod.rs` not changed; C# `csharp/common/PortDiag/SimHost.cs` `BuildUi`, `SimSnapshotSweep.cs` `CheckUi`; docs `CLAUDE.md` line 12 and a `VALIDATION_RULES.md` row); commit `ff2222e` (kind 19: Rust `player.rs`, `player/pylon_cmd.rs` (new), the not-wired asserts in `player/craft_cmd.rs`, `dresser_cmd.rs`, `elder_slime_free_cmd.rs`, `npc_talk_cmd.rs`, `reforge_cmd.rs`, `respawn_skip_cmd.rs`, `u56_slot.rs`; C# `csharp/common/PortDiag/PlayerSlotCalls.cs`). This section is the docs commit after them. `trs_ui` not touched. `server/` and `host/` rebuilt by the scripts only.
 
 ### Part 1: snapshot v58 (one bump, decision 118)
 Bump: v57 -> v58. The UI section (`UI_FIXED_SIZE`, `UI_RECORD_AT`) changes; every section before it keeps its offset, and the pulse and client-effect sections after it are read from the bytes that remain (as in v57).
@@ -10154,8 +10154,8 @@ Per-tick cost: the fixed part grows by 8,351 bytes (the map rows are fixed-size,
 - NOT RUN: the snapshot sweep (`SimSnapshotSweep`, the v58 UI compare and `SNAP_UI_NEG`), any battery, oracle, play test, hash, or live compare, and no live driver for kind 19 or op 19. No processes were started or left running.
 - NOT BUILT: the drawing of the revenge markers (`NPC.RevengeManager.DrawMapIcons` and `UseMouseOver`, Main.cs 56798, 56879, 57106) and the misc icons (`DrawMiscMapIcons`, 8f2b), in layer 16 and the full-map passes. Decision 118 says the revenge markers are built now: the DATA is in v58 (this part); the Rust draw calls are the next part (8f2b and the revenge draw), not done here.
 - NOT BUILT: the pylon layer (8f2f) and its click draw; the off-screen pan (pristine `TeleportPylonsMapLayer.cs` 102-109) is not ported (the command declines it).
-- The UI section's `decode` and the sim's FFI (`trs_sim_snapshot_push_ui`, `trs_sim_ui_layout`) are unchanged in shape: the layout constants moved only.
-- The C# executor's chain loop for type 134 (`BossHeadCentre`, SimHost.cs) stops at a `ai[0]` index outside the NPC array; vanilla (`Main.cs` 57440-57455) would throw there. A deliberate difference of a crash case, to name when the sweep runs.
+- The sim's FFI (`trs_sim_snapshot_push_ui`, `trs_sim_ui_layout`) is unchanged in shape; `UiSection::decode` gained the map block and the two lists.
+- The C# executor's chain loop for type 134 (`BossHeadCentre`, SimHost.cs) stops at a `ai[0]` index outside the NPC array; vanilla (`Main.cs` 57461-57474) would throw there. A deliberate difference of a crash case, to name when the sweep runs.
 
 ### Open questions (not decided here; stop and ask)
 1. The pylon index is validated by the managed executor and by the sender's `listed` bit, not by the sim against the pushed list: the player module does not carry the UI section. Keep this (the hair pattern), or should the sim hold the pushed pylon list (a change to `PlayerContext` at 55 construction sites, or a new input)?
