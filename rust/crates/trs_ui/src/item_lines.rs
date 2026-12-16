@@ -18,7 +18,9 @@ use terraria_rs::item_record::ItemRecord;
 
 use crate::chat::Rgba;
 use crate::item_lines_part2::part2;
+use crate::item_lines_part3::{part3, SetBonusText, Sacrifice};
 use crate::item_tooltip::{LineKind, TooltipLine, TooltipLines};
+use crate::mouse_text::MouseTextError;
 
 /// `AmmoID.Arrow` (AmmoID.cs 116).
 const AMMO_ARROW: i32 = 40;
@@ -30,6 +32,8 @@ const AMMO_STAKE: i32 = 1836;
 pub trait LineText {
     /// `Language.GetTextValue(key, args)`: the formatted value (`args` are the integer arguments, in order).
     fn value(&self, key: &str, args: &[i64]) -> String;
+    /// `Language.GetTextValue(key, name)` with a string argument (the teammate's name).
+    fn value_named(&self, key: &str, name: &str) -> String;
     /// `Lang.tip[i].Value`.
     fn tip(&self, i: usize) -> String {
         self.value(&format!("LegacyTooltip.{i}"), &[])
@@ -106,7 +110,7 @@ pub struct WorldLineFlags {
 }
 
 /// Everything `GetLinesInfo` reads besides the record and the strings.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct LineEnv {
     /// `ItemSlot.EstimateDisplayStack(item)`: the stack the name shows.
     pub display_stack: i32,
@@ -117,25 +121,54 @@ pub struct LineEnv {
     pub chest_blocked: bool,
     pub player: PlayerLineStats,
     pub world: WorldLineFlags,
+    /// `oldKB`: the knockback the shell passes to `GetLinesInfo` (a caller value; read by the prefix knockback line, part 3).
+    pub old_kb: f32,
+    /// `tooltipPrefixComparisonItem` for the item's type: `SetDefaults(item.type)`, the caller's value. Required when the item has a
+    /// prefix (a port stop otherwise).
+    pub prefix_base: Option<ItemRecord>,
+    /// `Player.Settings.ShowLoadoutShareHint` (a client setting).
+    pub show_loadout_share_hint: bool,
+    /// The armour set tooltip, required when the item is a set piece (`in_armor_set`). The caller resolves the text.
+    pub armor_set_text: Option<SetBonusText>,
+    /// The journey sacrifice state of the item.
+    pub sacrifice: Sacrifice,
+    /// `item.BestiaryNotes` (a caller value; each line of it is a tooltip line).
+    pub bestiary_notes: Option<String>,
 }
 
 /// The line buffer: `toolTipLine` (`text`) and `numLines` (`n`). Line 0 is the name, so `n` starts at 1 (the shell's `numLines = 1`).
 pub(crate) struct Buf {
     text: Vec<String>,
+    /// `lineColors[i]` where a part sets it; `None` is white (the default of `TooltipLine::white`).
+    color: Vec<Option<Rgba>>,
     n: usize,
 }
 
 impl Buf {
     pub(crate) fn new(name: String) -> Buf {
-        Buf { text: vec![name], n: 1 }
+        Buf { text: vec![name], color: vec![None], n: 1 }
     }
-    /// `toolTipLine[numLines] = s`.
+    /// `toolTipLine[numLines] = s`, with the line's colour left white.
     pub(crate) fn put(&mut self, s: String) {
+        self.put_with(s, None);
+    }
+    /// `toolTipLine[numLines] = s; lineColors[numLines] = c`.
+    pub(crate) fn put_colored(&mut self, s: String, c: Rgba) {
+        self.put_with(s, Some(c));
+    }
+    fn put_with(&mut self, s: String, c: Option<Rgba>) {
         if self.n < self.text.len() {
             self.text[self.n] = s;
+            self.color[self.n] = c;
         } else {
             self.text.push(s);
+            self.color.push(c);
         }
+    }
+    /// `toolTipLine[numLines] = s; lineColors[numLines] = c; numLines++;`.
+    pub(crate) fn add_colored(&mut self, s: String, c: Rgba) {
+        self.put_colored(s, c);
+        self.next();
     }
     /// `numLines++`.
     pub(crate) fn next(&mut self) {
@@ -154,10 +187,11 @@ impl Buf {
     pub(crate) fn count(&self) -> usize {
         self.n
     }
-    /// The lines below `numLines`.
-    pub(crate) fn finish(mut self) -> Vec<String> {
+    /// The lines below `numLines`, with their colours (`None` is white).
+    pub(crate) fn finish(mut self) -> Vec<(String, Option<Rgba>)> {
         self.text.truncate(self.n);
-        self.text
+        self.color.truncate(self.n);
+        self.text.into_iter().zip(self.color).collect()
     }
 }
 
@@ -318,26 +352,30 @@ pub(crate) fn part1(b: &mut Buf, it: &ItemRecord, env: &LineEnv, text: &dyn Line
 
 /// `MouseText_DrawItemTooltip_GetLinesInfo` (Main.cs 20835-21242): the lines of the item, in vanilla's order. Line 0 is the name.
 /// The line kinds are `Name` for line 0 and `Plain` otherwise; part 2 sets `YoyoLogo` on the logo line.
-pub fn get_lines_info(item: &ItemRecord, env: &LineEnv, text: &dyn LineText) -> TooltipLines {
+///
+/// Parts 1 to 3 in vanilla's order. `Err` is a port stop (`MouseTextError::Blocked`): a caller input the item needs is missing
+/// (the prefix comparison item, the armour set text, the journey sacrifice state), so the lines would not be vanilla's.
+pub fn get_lines_info(item: &ItemRecord, env: &LineEnv, text: &dyn LineText) -> Result<TooltipLines, MouseTextError> {
     let it = *item;
     let mut b = Buf::new(text.hover_name(&it, env.display_stack));
     let in_loadout = part1(&mut b, &it, env, text);
     let yoyo_logo = part2(&mut b, &it, env, text, in_loadout);
-    let lines = b.finish();
-    let lines = lines
+    part3(&mut b, &it, env, text)?;
+    let lines = b
+        .finish()
         .into_iter()
         .enumerate()
-        .map(|(i, s)| {
+        .map(|(i, (s, c))| {
             if i == 0 {
                 TooltipLine { text: s, color: env.name_color, kind: LineKind::Name }
             } else if i as i32 == yoyo_logo {
                 TooltipLine::white(&s, LineKind::YoyoLogo)
             } else {
-                TooltipLine::white(&s, LineKind::Plain)
+                TooltipLine { text: s, color: c.unwrap_or([255, 255, 255, 255]), kind: LineKind::Plain }
             }
         })
         .collect();
-    TooltipLines { lines }
+    Ok(TooltipLines { lines })
 }
 
 #[cfg(test)]
@@ -354,6 +392,9 @@ pub(crate) mod test_text {
             } else {
                 format!("{key}{args:?}")
             }
+        }
+        fn value_named(&self, key: &str, name: &str) -> String {
+            format!("{key}[{name}]")
         }
         fn hover_name(&self, item: &ItemRecord, stack: i32) -> String {
             let ty = item.type_;
@@ -391,6 +432,12 @@ mod tests {
             chest_blocked: false,
             player: PlayerLineStats { weapon_damage_multiplier: 1.0, ..Default::default() },
             world: WorldLineFlags::default(),
+            old_kb: 0.0,
+            prefix_base: None,
+            show_loadout_share_hint: false,
+            armor_set_text: None,
+            sacrifice: Sacrifice::NotJourney,
+            bestiary_notes: None,
         }
     }
 
@@ -400,7 +447,7 @@ mod tests {
     }
 
     fn run(it: &ItemRecord, e: &LineEnv) -> Vec<String> {
-        texts(&get_lines_info(it, e, &Keys))
+        texts(&get_lines_info(it, e, &Keys).unwrap())
     }
 
     #[test]
@@ -559,7 +606,7 @@ mod tests {
         let it = item(10);
         let mut e = env();
         e.display_stack = 5;
-        let lines = get_lines_info(&it, &e, &Keys);
+        let lines = get_lines_info(&it, &e, &Keys).unwrap();
         assert_eq!(lines.lines[0], TooltipLine { text: "HOVER:10:5".to_string(), color: [1, 2, 3, 255], kind: LineKind::Name });
         assert_eq!(lines.lines.len(), 1);
     }

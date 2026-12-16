@@ -18,6 +18,7 @@ pub mod inworld;
 pub mod input;
 pub mod item_lines;
 pub mod item_lines_part2;
+pub mod item_lines_part3;
 pub mod item_tooltip;
 pub mod layers;
 pub mod list;

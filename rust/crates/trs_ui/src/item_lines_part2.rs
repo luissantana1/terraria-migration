@@ -184,6 +184,7 @@ mod tests {
     use super::*;
     use crate::item_lines::test_text::Keys;
     use crate::item_lines::{get_lines_info, Loadout, PlayerLineStats, WorldLineFlags};
+    use crate::item_lines_part3::Sacrifice;
     use crate::item_tooltip::{LineKind, TooltipLines};
 
     fn item(ty: i32) -> ItemRecord {
@@ -200,15 +201,21 @@ mod tests {
             chest_blocked: false,
             player: PlayerLineStats { weapon_damage_multiplier: 1.0, mana_cost: 1.0, ..Default::default() },
             world: WorldLineFlags::default(),
+            old_kb: 0.0,
+            prefix_base: None,
+            show_loadout_share_hint: false,
+            armor_set_text: None,
+            sacrifice: Sacrifice::NotJourney,
+            bestiary_notes: None,
         }
     }
 
     fn run(it: &ItemRecord, e: &LineEnv) -> Vec<String> {
-        get_lines_info(it, e, &Keys).lines.into_iter().map(|l| l.text).collect()
+        get_lines_info(it, e, &Keys).unwrap().lines.into_iter().map(|l| l.text).collect()
     }
 
     fn lines(it: &ItemRecord, e: &LineEnv) -> TooltipLines {
-        get_lines_info(it, e, &Keys)
+        get_lines_info(it, e, &Keys).unwrap()
     }
 
     fn named(ty: i32, rest: &[&str]) -> Vec<String> {

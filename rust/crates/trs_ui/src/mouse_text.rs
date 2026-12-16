@@ -28,6 +28,9 @@ use trs_render::ui::{UiBatch, UiError};
 use crate::chat::Rgba;
 use crate::cursor::{self, CursorColor, CursorEnv, CursorOut};
 use crate::draw::Assets;
+use crate::item_lines::{get_lines_info, LineEnv, LineText};
+use crate::item_tooltip::{draw_item_tooltip, item_name_color, tooltip_rare, ShopIn, ShopText, TooltipDraw, TooltipIn};
+use terraria_rs::item_record::ItemRecord;
 use crate::textdraw::{self, draw_border_string, draw_with_shadow, FontId, TextFonts, TextInput};
 
 /// `Color(0.24f, 0.8f, 0.9f, 1f)`, the ruler text (Main.cs 46366). The bytes are a truncation of `x * 255`; XNA's rounding for
@@ -235,12 +238,10 @@ pub fn rare_color(rare: i32, diff: u8, pulse: u8, env: &BoxEnv) -> Rgba {
 /// `MouseTextInner` up to the draw (Main.cs 20384-20523): the early returns, the position (the mouse, the hacks, `ThickMouse`, the
 /// carried item), the clamp to the screen (or the hacked screen), and the colour. `Ok(None)` when nothing draws; `Err` when a later
 /// part must draw instead (the item tooltip, the buff tooltip).
-pub fn plain_box(fonts: &TextFonts, cache: &MouseTextCache, env: &BoxEnv, pulse: u8) -> Result<Option<TextBox>, MouseTextError> {
-    let Some(text) = cache.cursor_text.as_deref() else {
-        return Ok(None);
-    };
+pub fn box_origin(cache: &MouseTextCache, env: &BoxEnv) -> Option<[i32; 2]> {
+    cache.cursor_text.as_ref()?;
     if env.mouse_npc_type > -1 {
-        return Ok(None);
+        return None;
     }
     let h = cache.hacked;
     let (mut x, mut y) = (env.mouse[0] + 14, env.mouse[1] + 14);
@@ -255,13 +256,29 @@ pub fn plain_box(fonts: &TextFonts, cache: &MouseTextCache, env: &BoxEnv, pulse:
     if !env.mouse_item_air {
         x += 34;
     }
+    Some([x, y])
+}
+
+/// The plain box with no tooltip inputs (the item and buff tooltips stop it with `Blocked`; `draw_mouse_text_inner` takes them).
+pub fn plain_box(fonts: &TextFonts, cache: &MouseTextCache, env: &BoxEnv, pulse: u8) -> Result<Option<TextBox>, MouseTextError> {
+    let Some(origin) = box_origin(cache, env) else {
+        return Ok(None);
+    };
     if env.hover_item_type > 0 {
-        return Err(MouseTextError::Blocked("the item tooltip (MouseText_DrawItemTooltip, 8e1c)"));
+        return Err(MouseTextError::Blocked("the item tooltip (MouseText_DrawItemTooltip, 8e1c): no hover inputs given"));
     }
-    let size = textdraw::measure(fonts, FontId::MouseText, &units(text));
     if cache.buff_tooltip.as_deref().is_some_and(|b| !b.is_empty()) {
-        return Err(MouseTextError::Blocked("the buff tooltip (MouseText_DrawBuffTooltip, 8e1g)"));
+        return Err(MouseTextError::Blocked("the buff tooltip (MouseText_DrawBuffTooltip, 8e1g): no buff inputs given"));
     }
+    Ok(Some(place_text(fonts, cache, env, pulse, origin)))
+}
+
+/// The clamp of the plain box to the screen (or the hacked screen) and its colour, for the text at `origin` (Main.cs 20471-20523).
+pub fn place_text(fonts: &TextFonts, cache: &MouseTextCache, env: &BoxEnv, pulse: u8, origin: [i32; 2]) -> TextBox {
+    let text = cache.cursor_text.as_deref().unwrap_or("");
+    let [mut x, mut y] = origin;
+    let h = cache.hacked;
+    let size = textdraw::measure(fonts, FontId::MouseText, &units(text));
     // The clamp uses the hacked screen when both hacks are set, else the screen (vanilla's two branches).
     let (limit_w, limit_h) = if h.screen_height != -1 && h.screen_width != -1 {
         (h.screen_width, h.screen_height)
@@ -275,7 +292,73 @@ pub fn plain_box(fonts: &TextFonts, cache: &MouseTextCache, env: &BoxEnv, pulse:
         y = (limit_h as f32 - size[1] - EDGE_MARGIN) as i32;
     }
     let color = rare_color(cache.rare, cache.diff, pulse, env);
-    Ok(Some(TextBox { text: text.to_string(), pos: [x, y], size, color }))
+    TextBox { text: text.to_string(), pos: [x, y], size, color }
+}
+
+/// The item tooltip's inputs when `HoverItem` is set: the record, the strings, the shop state and the frame's flags. The lines are
+/// `get_lines_info` on `line_env` (its `name_color` is replaced by the box's colour, see `draw_mouse_text_inner`).
+pub struct HoverItemIn<'a> {
+    pub item: &'a ItemRecord,
+    pub line_env: &'a LineEnv,
+    pub text: &'a dyn LineText,
+    pub shop: &'a ShopIn,
+    pub shop_text: &'a ShopText,
+    /// `SettingsEnabled_OpaqueBoxBehindTooltips`.
+    pub opaque_box: bool,
+    /// `NewCraftingUI.Visible` (its lines are 8d6: a port stop when set).
+    pub crafting_visible: bool,
+}
+
+/// The tooltip inputs of `MouseTextInner` that the caller gives (none for the plain box).
+#[derive(Default)]
+pub struct BoxExtras<'a> {
+    pub hover_item: Option<HoverItemIn<'a>>,
+}
+
+/// What `MouseTextInner` drew: nothing, the plain box, or the item tooltip.
+#[derive(Debug, Clone, PartialEq)]
+pub enum MouseTextDraw {
+    Nothing,
+    Text(TextBox),
+    Item(TooltipDraw),
+}
+
+/// `MouseTextInner` with every tooltip (Main.cs 20384-20523): the item tooltip when `HoverItem` is set (it returns before the plain
+/// box), else the plain box. The item's name colour is `item_name_color(tooltip_rare(item.rare, expert), info's diff)`, the
+/// shell's rule (Main.cs 20524-20533). Errors are port stops (missing inputs, a crafting tooltip, a custom currency price).
+pub fn draw_mouse_text_inner(
+    batch: &mut UiBatch,
+    assets: &Assets,
+    fonts: &TextFonts,
+    cache: &MouseTextCache,
+    env: &BoxEnv,
+    input: &TextInput,
+    extras: &BoxExtras,
+) -> Result<MouseTextDraw, MouseTextError> {
+    let Some(origin) = box_origin(cache, env) else {
+        return Ok(MouseTextDraw::Nothing);
+    };
+    if env.hover_item_type > 0 {
+        let Some(h) = extras.hover_item.as_ref() else {
+            return Err(MouseTextError::Blocked("the item tooltip (MouseText_DrawItemTooltip, 8e1c): no hover inputs given"));
+        };
+        let mut line_env = h.line_env.clone();
+        line_env.name_color = item_name_color(tooltip_rare(h.item.rare, h.item.expert != 0), cache.diff, env);
+        let mut lines = get_lines_info(h.item, &line_env, h.text)?;
+        let tin = TooltipIn {
+            x: origin[0],
+            y: origin[1],
+            opaque_box: h.opaque_box,
+            crafting_visible: h.crafting_visible,
+            shop: h.shop,
+            shop_text: h.shop_text,
+        };
+        return Ok(MouseTextDraw::Item(draw_item_tooltip(batch, assets, fonts, &mut lines, env, input, &tin)?));
+    }
+    match draw_plain_box(batch, fonts, cache, env, input)? {
+        Some(b) => Ok(MouseTextDraw::Text(b)),
+        None => Ok(MouseTextDraw::Nothing),
+    }
 }
 
 /// `MouseTextInner` with its draw: `ChatManager.DrawColorCodedStringWithShadow(font, text, pos, color, 0, Zero, One)` (spread 2).
@@ -464,6 +547,8 @@ pub fn draw_mouse_text_layer(
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PendingOut {
     pub text: Option<TextBox>,
+    /// The item tooltip, when a hover item took the box (`text` is then `None`).
+    pub item: Option<TooltipDraw>,
     pub cursor: Option<CursorOut>,
 }
 
@@ -482,11 +567,32 @@ pub fn draw_pending_mouse_text(
     map_fullscreen: bool,
     input: &TextInput,
 ) -> Result<PendingOut, MouseTextError> {
+    draw_pending_mouse_text_with(batch, assets, fonts, state, env, cursor_env, cc, map_fullscreen, input, &BoxExtras::default())
+}
+
+/// `DrawPendingMouseText` with the tooltip inputs (`extras`): the box is `draw_mouse_text_inner`'s (item, text or nothing).
+#[allow(clippy::too_many_arguments)]
+pub fn draw_pending_mouse_text_with(
+    batch: &mut UiBatch,
+    assets: &Assets,
+    fonts: &TextFonts,
+    state: &mut MouseTextState,
+    env: &BoxEnv,
+    cursor_env: &CursorEnv,
+    cc: &CursorColor,
+    map_fullscreen: bool,
+    input: &TextInput,
+    extras: &BoxExtras,
+) -> Result<PendingOut, MouseTextError> {
     let mut out = PendingOut::default();
     if !state.cache.is_valid {
         return Ok(out);
     }
-    out.text = draw_plain_box(batch, fonts, &state.cache, env, input)?;
+    match draw_mouse_text_inner(batch, assets, fonts, &state.cache, env, input, extras)? {
+        MouseTextDraw::Text(b) => out.text = Some(b),
+        MouseTextDraw::Item(d) => out.item = Some(d),
+        MouseTextDraw::Nothing => {}
+    }
     if !map_fullscreen {
         out.cursor = Some(cursor::cursor_layer(batch, assets, cursor_env, cc)?);
     }
@@ -745,6 +851,119 @@ mod tests {
         assert!(matches!(plain_box(&f, &c, &env(), 255), Err(MouseTextError::Blocked(m)) if m.contains("8e1g")));
         c.buff_tooltip = Some(String::new());
         assert!(plain_box(&f, &c, &env(), 255).unwrap().is_some(), "an empty buff tooltip is no tooltip");
+    }
+
+    /// The inputs of a hover item with an expert flag and a bestiary note, for the item tooltip path (8e1f).
+    fn hover_fixture() -> (ItemRecord, LineEnv, ShopIn, ShopText) {
+        use crate::item_lines::{Loadout, PlayerLineStats, WorldLineFlags};
+        use crate::item_lines_part3::Sacrifice;
+        let mut item = ItemRecord::new_item();
+        item.type_ = 1;
+        item.expert = 1;
+        let line_env = LineEnv {
+            display_stack: 1,
+            name_color: [0, 0, 0, 255],
+            loadout: Loadout::Outside,
+            chest_blocked: false,
+            player: PlayerLineStats { weapon_damage_multiplier: 1.0, ..Default::default() },
+            world: WorldLineFlags::default(),
+            old_kb: 0.0,
+            prefix_base: None,
+            show_loadout_share_hint: false,
+            armor_set_text: None,
+            sacrifice: Sacrifice::NotJourney,
+            bestiary_notes: Some("NOTE".to_string()),
+        };
+        let shop = ShopIn {
+            npc_shop: 0,
+            value: 0,
+            item_type: 1,
+            is_shop_item: false,
+            buy_once: false,
+            buy: false,
+            special_currency: -1,
+            stack: 1,
+            estimate_stack: 1,
+            sell_price: 0,
+            buy_price: 0,
+            sellback_amount: 0,
+        };
+        let shop_text = ShopText {
+            units: ["Platinum".into(), "Gold".into(), "Silver".into(), "Copper".into()],
+            tip_sell: "Sell:".into(),
+            tip_buy: "Buy:".into(),
+            tip_none: "No value".into(),
+        };
+        (item, line_env, shop, shop_text)
+    }
+
+    #[test]
+    fn a_hover_item_takes_the_box_through_its_lines_and_draws_the_record() {
+        use crate::item_lines::test_text::Keys;
+        let (item, line_env, shop, shop_text) = hover_fixture();
+        let mut a = assets();
+        a.add("Images/Inventory_Back13", 52, 52);
+        a.add("Images/OneDropLogo", 20, 20);
+        let f = fonts(&mut a);
+        let mut batch = UiBatch::new();
+        batch.begin(Blend::Alpha, SpriteSampler::Linear, None).unwrap();
+        let extras = BoxExtras {
+            hover_item: Some(HoverItemIn {
+                item: &item,
+                line_env: &line_env,
+                text: &Keys,
+                shop: &shop,
+                shop_text: &shop_text,
+                opaque_box: true,
+                crafting_visible: false,
+            }),
+        };
+        let cache = MouseTextCache { is_valid: true, cursor_text: Some("unused".into()), ..Default::default() };
+        let mut e = env();
+        e.hover_item_type = 1;
+        e.disco = [255, 255, 255];
+        let input = TextInput { pulse: 255, mouse: [300.0, 200.0], glyph_time: 0.0 };
+        let MouseTextDraw::Item(d) = draw_mouse_text_inner(&mut batch, &a, &f, &cache, &e, &input, &extras).unwrap() else {
+            panic!("a hover item draws the item tooltip");
+        };
+        // the lines: the name (hover name), the expert line (part 2), the bestiary note (part 3), in vanilla's order
+        let texts: Vec<&str> = d.lines.iter().map(|l| l.1.as_str()).collect();
+        assert_eq!(texts, vec!["HOVER:1:1", "GameUI.Expert", "NOTE"]);
+        // the name's colour: an expert item is rarity -12, the disco colour (255, 255, 255) at the pulse
+        assert_eq!(d.lines[0].2, [255, 255, 255, 255]);
+        // the box: mouse 300,200 + 14, then the tooltip distance 6 and the opaque offset 8, 2
+        assert_eq!(d.pos, [328, 222]);
+        assert!(d.background.is_some(), "the opaque box draws its nine-slice background");
+        assert!(batch.calls().len() > 9, "the background and the glyph runs are recorded");
+    }
+
+    #[test]
+    fn a_hover_item_without_its_inputs_or_with_a_crafting_panel_is_still_a_port_stop() {
+        let (item, line_env, shop, shop_text) = hover_fixture();
+        let mut a = assets();
+        a.add("Images/Inventory_Back13", 52, 52);
+        a.add("Images/OneDropLogo", 20, 20);
+        let f = fonts(&mut a);
+        let mut batch = UiBatch::new();
+        batch.begin(Blend::Alpha, SpriteSampler::Linear, None).unwrap();
+        let cache = MouseTextCache { is_valid: true, cursor_text: Some("unused".into()), ..Default::default() };
+        let mut e = env();
+        e.hover_item_type = 1;
+        let input = TextInput { pulse: 255, mouse: [300.0, 200.0], glyph_time: 0.0 };
+        let none = BoxExtras::default();
+        assert!(matches!(draw_mouse_text_inner(&mut batch, &a, &f, &cache, &e, &input, &none), Err(MouseTextError::Blocked(m)) if m.contains("8e1c")));
+        let crafting = BoxExtras {
+            hover_item: Some(HoverItemIn {
+                item: &item,
+                line_env: &line_env,
+                text: &crate::item_lines::test_text::Keys,
+                shop: &shop,
+                shop_text: &shop_text,
+                opaque_box: true,
+                crafting_visible: true,
+            }),
+        };
+        assert!(matches!(draw_mouse_text_inner(&mut batch, &a, &f, &cache, &e, &input, &crafting), Err(MouseTextError::Blocked(m)) if m.contains("8d6")));
     }
 
     // ----- instruments -----
