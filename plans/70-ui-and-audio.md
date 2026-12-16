@@ -11665,3 +11665,52 @@ Gaps and differences (named):
 6. Gamepad `SetupGamepadPoints` not ported (decision 127). `ClickAdvancedSeedMenu` makes no `UIWorldCreationAdvanced`: 8g3g builds it from the out event.
 
 Not run: no vanilla compare, no draw record from the C#, no play test, no visual check.
+
+## 8g3g-h status (2026-12-16): the advanced world options screen `UIWorldCreationAdvanced` (8g3g, lines 1-506) and the secret seeds list `UIWorldCreationAdvancedSecretSeedsList` (8g3h, 1-448) DONE as pattern A element-tree code (compile and unit tests only; `trs_ui` lib 1082 passed, 0 failed); code `0576771` (one commit for both parts: `lib.rs` and `widgets.rs` are shared); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no new dependency, no live driver, no vanilla compare, no visual check
+
+Files: `rust/crates/trs_ui/src/world_creation_advanced.rs` (new: `AdvancedScreen`, `AdvancedInput`, `SeedOptionIn`, `SeedIcon`, `AdvancedSeedHost`, `AdvancedCaller`, `AdvancedOut`, `AdvancedSeedState`), `secret_seeds_list.rs` (new: `SecretSeedsListScreen`, `SecretSeedsInput`, `SecretSeedIn`, `SecretSeedsOut`, the `GlowRing` widget, `culture_compare`, and `WorldCreationScreen::add_seed_from_seed_menu` / `remove_seed_from_seed_menu`, C# 1369-1377), `widgets.rs` (one `Widget` variant `SecretSeedGlow` and its draw arm), `lib.rs`.
+
+Tests: 20 new (advanced 12, list 8). Advanced: the layout at 800 by 600 (outer 150,202 500 by 400; panel 298; list 184,254 432 by 140; seed row 204 wide 436; description 402), scroll bar attach and height cap, child order and button positions (six per row, `i % 6 / 5`, `i / 6 * 67 + 3`), enabled options select their buttons, the secret seed button made, selected and removed, the option click (toggle through the creation screen, special seed cleared, update after the host's write), random and seed buttons, hover title and description and the `_Title` rule, the joined secret seeds text and the list open, Apply (faded hover, ring reset, go-back target), icon dimming (127 grey) and the zenith glitch, draw with the ring record. List: layout, the custom sort order (case-insensitive first), button contents, enable and disable (out events, creation list, particle geometry), hover and the held-button press, Apply, open and scroll bar attach, the glow ring draw.
+
+Caller inputs: 8g3g `AdvancedInput` (screen, scale, `CreationTexts`, the option list `Vec<SeedOptionIn>` = `WorldGenerationOptions.Options`: id, resolved title and description, `SeedIcon::Image(path)` or `Everything(path)` for the zenith option, `allow_scrolling`, texture table), `AdvancedSeedHost` (`option_enabled(id)`, `secret_seed_interface_count()`), `AdvancedCaller` (the `WorldCreationScreen`, the random stream, MouseText `measure` and `line_spacing`). 8g3h `SecretSeedsInput` (screen, scale, texts `UI.Apply` and `UI.WorldDescriptionDefault`, `SecretSeedIn` per tracked seed: id, `TextThatWasUsedToUnlock`, resolved description, enabled, texture table). The texts used by 8g3g by key: `UI.Apply`, `UI.WorldCreationRandomizeSeedDescription`, `UI.WorldCreationSeed`, `UI.WorldCreationSeedEmpty`, `UI.WorldDescriptionSeed`, `UI.PlayerNameSlot`, `UI.WorldDescriptionDefault` (and `_Title`), `UI.WorldDescriptionSecretSeeds_Title`.
+
+Out events (never performed): `AdvancedOut::{Creation(WorldCreationOut) (ToggleSeedOption, OpenSeedInput), OpenSecretSeedsList, GoBack}`; `SecretSeedsOut::{EnableSecretSeed{id,text}, DisableSecretSeed{id,text}, SecretSeedParticles{rainbow_position, reforge_positions}, ClearSeedEffects, GoBack}`. The host, after `ToggleSeedOption`, calls `AdvancedScreen::update_contents` (vanilla reads `Enabled` right after the write; the screen also does it at the start of its next `update`), after `SeedSubmitted` calls `on_seed_submitted`, and after the list's `GoBack` calls `refresh_secret_seed_button`. Sounds (10, 11, 12) go to `tree.sounds`.
+
+Client-kept (UI only; to confirm): `AdvancedSeedState { pending_update_contents, glitches }` (the zenith icon's counters), the list's per-seed `enabled` mirror (vanilla's `SecretSeed.Enabled`, only this screen's click changes it) and `scrollbar_attached`. The advanced screen sets the creation screen's `advanced_secret_seed_rect` (as 8g3e-f planned).
+
+Gaps and differences (named):
+1. Gamepad (`SetupGamepadPoints`, snap points) not ported (decision 127). `DrawSeedSystems`, the particle and dust code (`Spawn_RainbowRodHit`, `Spawn_BestReforge`, `SeedDust`, `SeedParticleSystem`) are the host's; the screens give geometry only, so those `Main.rand` draws are not made here.
+2. `CustomSort` uses `string.CompareTo` (culture sensitive); here a case-insensitive char compare with lower case first on a tie. Same for ASCII words; other cultures may differ.
+3. The ring strip is the creation screen's record (8g3f); the advanced screen runs the callback before drawing the tree (vanilla runs it at the secret seed button's `OnDraw`), so the record has no batch position.
+4. `UpdateContents` after a toggle is deferred to the host's call or the next update (one frame at most), because the write is an out event.
+5. The glow ring reads the button's selected state (equal to `SecretSeed.Enabled`, which only the click changes).
+6. Texture paths read from the pristine C#: `Images/UI/WorldCreation/Seed_Secret`, `IconEvilRandom`, `IconRandomSeed`; the option icons are the caller's paths. The probe's table has not been checked for them.
+7. Tests use fonts with no glyphs, so text positions are not checked.
+
+Not run: no vanilla compare, no draw record from the C#, no play test, no visual check.
+
+## 8g3 end-of-world-screens summary (2026-12-16)
+
+All world screens (8g3a-8g3h) are built compile-only as pattern A code in `rust/crates/trs_ui/src/`; the gamepad part 8g3i stays at step 9 (decision 127). Tests are the listed counts of each module's `--list` (`trs_ui` lib total 1082 passed, 0 failed).
+
+| File | Part | C# source | Tests |
+|---|---|---|---|
+| `world_select.rs` | 8g3a | `UIWorldSelect` 38-253 | 8 |
+| `world_load.rs` | 8g3a | `UIWorldLoad`, `UIGenProgressBar`, `UIHeader` | 8 |
+| `world_list_item.rs` | 8g3b, 8g3c (`get_icon`) | `UIWorldListItem`, `AWorldListItem` | 8 |
+| `world_creation_preview.rs` | 8g3c | `UIWorldCreationPreview` | 4 |
+| `group_option_widget.rs` | 8g3d | `GroupOptionButton<T>` as a tree widget | 3 |
+| `world_creation.rs` | 8g3d | `UIWorldCreation` 1-497 | 10 |
+| `world_creation_events.rs` | 8g3e | `UIWorldCreation` 498-1026 | 11 |
+| `world_creation_ring.rs` | 8g3f | `UIWorldCreation` 1027-1194 | 5 |
+| `world_creation_advanced.rs` | 8g3g | `UIWorldCreationAdvanced` 1-506 | 12 |
+| `secret_seeds_list.rs` | 8g3h | `UIWorldCreationAdvancedSecretSeedsList` 1-448 | 8 |
+
+Caller inputs the host must supply for the world screens (all host-to-UI, decision 128, no C# side yet):
+1. Common: screen size and `Main.UIScale`; the texture table (`Assets`); localized texts by vanilla key (`CreationTexts`, plus the world select, item and load text structs); the presentation random streams (`MenuRandom`, `CreationRandom`); per-frame `FrameInput` and `DrawInput` (including `glyph_time` = `GlobalTimeWrappedHourly`).
+2. World select and items: the world list `Vec<WorldIn>` (id, names, favourite, last played, game mode, seeds flags, hardmode, evil, moon lord, seed text, size, created text, load status, played-by-active-player), `WorldItemContext` (item texts, mode colours, `english`, active player creative, `menuMultiplayer`), `WorldSelectTexts`, the newly generated id; the answer to `LoadWorlds`.
+3. World load: `WorldLoadFrame` per frame (generation progress, message, `WorldGenFlags`, controller, queued abort, inventory press) and `WorldLoadTexts`; the tips are the caller's.
+4. Creation: `WorldCreationInput` (texts, `DifficultyColors`, active player creative, `Main.GameMode`, the initial random name), `RandomWorldNames` lists, the `WorldSeedHost` reads (`try_apply_copied_seed`, `has_option_for_seed_text`, `check_secret_seed`), the name and seed text boxes' results (`finish_setting_name`, `finish_naming_and_creating`, `finish_setting_seed`; plain text, decision 127).
+5. Advanced: the option list (`SeedOptionIn`), `AdvancedSeedHost` (`option_enabled`, `secret_seed_interface_count`), MouseText `measure` and `line_spacing`.
+6. Secret seeds list: `SecretSeedIn` per tracked seed.
+7. Out events the host must perform: world select (`LoadWorlds`, `Back`, `NewWorld`, play, reject, favourite, rename, copy seed, delete, abort), creation (`ResetActiveWorldFileData`, `ClearSeed`, `SetWorldSize`, `SetGameMode`, `SetEvil`, name and seed input requests, `OpenAdvancedSeedMenu`, `SelectSeedOption`, `EnableSecretSeed`, `ClearAllSecretSeeds`, `ToggleSeedOption`, `SecretSeedUnlockedEffect`, `CreateWorld`), advanced and list (above), and the ring strip record (`ring_draw`) for the renderer.
