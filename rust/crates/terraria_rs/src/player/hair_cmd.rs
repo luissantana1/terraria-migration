@@ -285,7 +285,7 @@ mod hair_tests {
         assert!(player_admitted(PLAYER_ENTRY_HAIR_CHANGE), "910 is wired (kind 16)");
         assert!(player_admitted(PLAYER_ENTRY_HAIR_BUY), "911 is wired (kind 17)");
         assert!(player_admitted(PLAYER_ENTRY_ELDER_SLIME_FREE), "909 stays wired");
-        assert!(!player_admitted(PLAYER_ENTRY_SLOTS), "912 is past unit 56 and not wired");
+        assert!(!player_admitted(PLAYER_ENTRY_SLOTS), "PLAYER_ENTRY_SLOTS (928) is past unit 57 and not wired");
         assert_eq!(player_item_rows(PLAYER_ENTRY_HAIR_CHANGE), 0, "the change reads no item rows");
         assert_eq!(player_item_rows(PLAYER_ENTRY_HAIR_BUY), PLAYER_ITEM_ROWS_ABI33, "the buy reads the coins in the inventory rows");
         assert_eq!(SLOT_FX_HAIR_CHANGE, 17, "op 17 is the next free op after 16");

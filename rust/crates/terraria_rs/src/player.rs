@@ -533,7 +533,9 @@ pub const PLAYER_UNIT_ONHIT_CONTACT: i32 = 42;
 pub const PLAYER_UNIT_MOUNT: i32 = 55;
 // Plan 70 8d2a-4a: `ItemSlot` clicks (the UI's inventory clicks as player-module entries, decision 33).
 pub const PLAYER_UNIT_SLOT: i32 = 56;
-pub const PLAYER_UNIT_COUNT: i32 = 57;
+// Plan 70 8e3 (decision 108): the dresser's Save, Cancel and voice sample (kind 18, entry 912), `player/dresser_cmd.rs`.
+pub const PLAYER_UNIT_DRESSER: i32 = 57;
+pub const PLAYER_UNIT_COUNT: i32 = 58;
 
 pub const PLAYER_ENTRY_SELFTEST: i32 = 1;
 pub const PLAYER_ENTRY_UPDATE: i32 = 16;
@@ -843,6 +845,9 @@ pub const PLAYER_ENTRY_HAIR_CHANGE: i32 = 910;
 /// Kind Q `HAIR_BUY` (plan 70 8e3, decision 108): the hair window's buy click, run as entry [`PLAYER_ENTRY_HAIR_BUY`]. Native coin
 /// removal, then op 17 with the purchase flag; see `player/hair_cmd.rs`.
 pub const PLAYER_ENTRY_HAIR_BUY: i32 = 911;
+/// Kind R `DRESSER_APPEARANCE` (plan 70 8e3, decision 108): the clothes window's Save, Cancel and voice sample, run as entry
+/// [`PLAYER_ENTRY_DRESSER_APPEARANCE`] (unit 57, `PLAYER_UNIT_DRESSER`). Native checks; op 18 (`SLOT_FX_DRESSER_APPLY`); see `player/dresser_cmd.rs`.
+pub const PLAYER_ENTRY_DRESSER_APPEARANCE: i32 = 912;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1576,6 +1581,9 @@ pub const SLOT_FX_ELDER_SLIME_FREE: i32 = 16;
 pub const SLOT_FX_HAIR_CHANGE: i32 = 17;
 /// `SLOT_FX_HAIR_CHANGE` flag 1: the purchase (`BuyHairWindow`'s effects), after the native coins are removed.
 pub const HAIR_FX_PURCHASE: i32 = 1;
+/// Op 18 (plan 70 8e3, decision 108): the dresser's Save (selector 1), Cancel (2) and voice sample (3). i2 the selector, i3 the flags
+/// (`player/dresser_cmd.rs` `DRESSER_FX_QUIET`), i4 the voice variant (the sample's, 0 otherwise). Number 18; 8 stays reserved.
+pub const SLOT_FX_DRESSER_APPLY: i32 = 18;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -1832,6 +1840,9 @@ pub const PLAYER_LOCAL_CMD_HAIR_CHANGE: u16 = 16;
 /// (bits 0..24) with the facts word in bits 24..31 (`player/hair_cmd.rs`), `ints[2]` the price in coins (> 0, trusted: decision 91).
 /// No input bit.
 pub const PLAYER_LOCAL_CMD_HAIR_BUY: u16 = 17;
+/// Kind R `DRESSER_APPEARANCE` (plan 70 8e3, decision 108), run as entry [`PLAYER_ENTRY_DRESSER_APPEARANCE`]. `ints[0]` the selector (1 save, 2 cancel,
+/// 3 voice sample), `ints[1]` the sample's voice variant (0..=3, else 0), `ints[2]` the facts word of `player/dresser_cmd.rs`. No input bit.
+pub const PLAYER_LOCAL_CMD_DRESSER_APPEARANCE: u16 = 18;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2886,6 +2897,7 @@ pub mod respawn_skip_cmd;
 pub mod npc_talk_cmd;
 pub mod elder_slime_free_cmd;
 pub mod hair_cmd;
+pub mod dresser_cmd;
 pub mod pick_movement;
 pub(crate) mod minecart;
 pub(crate) mod minecart_table;
@@ -2947,6 +2959,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::admits(entry),
         PLAYER_UNIT_MOUNT => u55_mount::admits(entry),
         PLAYER_UNIT_SLOT => u56_slot::admits(entry),
+        PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry),
         _ => false,
     }
 }
@@ -3016,6 +3029,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::advance(state, host, ctx, rng),
         PLAYER_UNIT_MOUNT => u55_mount::advance(state, host, ctx, rng),
         PLAYER_UNIT_SLOT => u56_slot::advance(state, host, ctx),
+        PLAYER_UNIT_DRESSER => dresser_cmd::advance(state, host, ctx),
         _ => Err(PLAYER_ERR_NOT_ADMITTED),
     }
 }
@@ -3597,7 +3611,7 @@ pub(crate) mod tests {
         }
         let shoot = [u17_shoot_a::ADMITTED, u18_shoot_b::ADMITTED, u19_shoot_c::ADMITTED];
         assert_eq!(player_admitted(PLAYER_ENTRY_SHOOT), shoot.iter().all(|&a| a), "ItemCheck_Shoot is admitted only when all three segments are");
-        assert_eq!(PLAYER_ENTRY_SLOTS, 912);
+        assert_eq!(PLAYER_ENTRY_SLOTS, 928, "units 0..=57 (unit 57 is the dresser, entry 912)");
         assert_eq!((player_item_rows(PLAYER_ENTRY_SLOT_RIGHT), player_item_rows(PLAYER_ENTRY_SLOT_LEFT), player_item_rows(PLAYER_ENTRY_SLOT_EQUIP), player_item_rows(PLAYER_ENTRY_SLOT_HIDE), trs_player_item_rows(PLAYER_ENTRY_SLOT_HIDE + 1)), (61, 61, 101, 101, 61));
         // The last element is entry 902 (CHEST_BUTTON, plan 70 8d2e E-b): the inventory rows, as 896 and 897 (ABI 33 contract).
         assert!(player_admitted(PLAYER_ENTRY_APPLY_REUSE_DELAY) && player_admitted(PLAYER_ENTRY_HAS_AMMO) && player_admitted(PLAYER_ENTRY_SET_MELEE_HIT_COOLDOWN), "N33-001 ports");

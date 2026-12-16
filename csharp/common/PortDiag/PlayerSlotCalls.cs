@@ -60,6 +60,11 @@ internal static class SlotCall
 	// style, i3 the colour (0xRRGGBB), i4 the flags (1 purchase). Number 17; 8 stays reserved. Op 18 is not used.
 	internal const int HairChange = 17;
 	internal const int HairPurchase = 1;
+	// kind 18 (entry 912, plan 70 8e3, decision 108): the clothes window's Save (1), Cancel (2) and voice sample (3), after the native
+	// checks. i2 the selector, i3 the flags (1 quiet cancel), i4 the voice variant (the sample's). Number 18; 8 stays reserved.
+	internal const int DresserApply = 18;
+	internal const int DresserSave = 1, DresserCancel = 2, DresserSample = 3;
+	internal const int DresserQuiet = 1;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -271,6 +276,68 @@ internal static unsafe partial class PlayerBridge
 					}
 					return true;
 				}
+			case SlotCall.DresserApply:
+				// kind 18 (plan 70 8e3, decision 108). Save: vanilla's SaveClothesWindow (Main.cs 45118): FixItemsUsingPlayerColours, sound 7,
+				// clothesWindow off, NetMessage.SendData(4) (the appearance sync; the only commit). Cancel: CancelClothesWindow(quiet) (45093):
+				// clothesWindow off, sound 11 unless quiet, the saved colours and variants back on the player, the dummy's saved pitch,
+				// FixItemsUsingPlayerColours. Vanilla restores the DUMMY's pitch only, not the player's: kept. Sample: the voice box click and the
+				// pitch drag's sample (Main.cs 45564-45580, 45618-45636): PlayHurtSound on the dummy with the player's variant and pitch, then the
+				// dummy's voicePitchOffset = its saved voice VARIANT (the quirk of decision 110: kept, not fixed).
+				// Declines (nothing runs) unless this is the local player, not netMode 0, the clothes window is open, and (sample) the record's
+				// voice is the player's current variant.
+				{
+					int selector = c.Ints[2], flags = c.Ints[3], voice = c.Ints[4];
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || Main.netMode != 0 || !Main.clothesWindow) return false;
+					switch (selector)
+					{
+						case SlotCall.DresserSave:
+							Terraria.ID.ContentSamples.FixItemsUsingPlayerColours();
+							Terraria.Audio.SoundEngine.PlaySound(7);
+							Main.clothesWindow = false;
+							NetMessage.SendData(4, -1, -1, null, Main.myPlayer);
+							return true;
+						case SlotCall.DresserCancel:
+						{
+							Player dummy = Main.dresserInterfaceDummy;
+							if (dummy == null) return false;
+							Microsoft.Xna.Framework.Color[] oldColor = (Microsoft.Xna.Framework.Color[])DresserSaved("oldClothesColor");
+							int oldStyle = (int)DresserSaved("oldClothesStyle");
+							int oldVoice = (int)DresserSaved("oldVoiceStyle");
+							Main.clothesWindow = false;
+							if ((flags & SlotCall.DresserQuiet) == 0) Terraria.Audio.SoundEngine.PlaySound(11);
+							p.shirtColor = oldColor[0];
+							p.underShirtColor = oldColor[1];
+							p.pantsColor = oldColor[2];
+							p.shoeColor = oldColor[3];
+							p.eyeColor = oldColor[4];
+							p.skinColor = oldColor[5];
+							dummy.skinVariant = oldStyle;
+							dummy.voiceVariant = oldVoice;
+							dummy.Male = p.Male;
+							dummy.voicePitchOffset = Main.oldVoicePitch;
+							p.skinVariant = dummy.skinVariant;
+							p.voiceVariant = dummy.voiceVariant;
+							Terraria.ID.ContentSamples.FixItemsUsingPlayerColours();
+							return true;
+						}
+						case SlotCall.DresserSample:
+						{
+							Player dummy = Main.dresserInterfaceDummy;
+							if (dummy == null || voice != p.voiceVariant) return false;
+							int savedVoice = dummy.voiceVariant;
+							Microsoft.Xna.Framework.Vector2 position = dummy.position;
+							dummy.voiceVariant = p.voiceVariant;
+							dummy.voicePitchOffset = p.voicePitchOffset;
+							dummy.position = new Microsoft.Xna.Framework.Vector2(-1f, -1f);
+							dummy.PlayHurtSound();
+							dummy.position = position;
+							dummy.voiceVariant = savedVoice;
+							dummy.voicePitchOffset = savedVoice;
+							return true;
+						}
+						default: return false;
+					}
+				}
 			case SlotCall.TurnToAir:
 				// ItemSlot.OverrideLeftClick's `item.TurnToAir()` on the inventory object (the managed call, so SetDefaults(0) keeps its fields).
 				if (c.Ints[2] < 0 || c.Ints[2] >= p.inventory.Length) return false;
@@ -278,6 +345,12 @@ internal static unsafe partial class PlayerBridge
 				return true;
 			default: return false;
 		}
+	}
+
+	// Plan 70 8e3 (kind 18): a private `Main` static the dresser's saved values live in (`oldClothesColor`, `oldClothesStyle`, `oldVoiceStyle`).
+	private static object DresserSaved(string name)
+	{
+		return typeof(Main).GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null);
 	}
 
 	private static System.Reflection.MethodInfo _tryItemSwap;
