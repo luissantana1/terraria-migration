@@ -7,8 +7,10 @@
 //! see `chat_line_width_limit`), the message text (already resolved, 8e2 scope decision 8), the colour, and the scroll
 //! offset (the Up and Down keys of `DoUpdate_HandleChat`, 8e2j).
 
-use crate::chat::{ChatError, Rgba};
+use crate::chat::{ChatError, Kind, Positioned, Rgba, Snippet, BLACK};
 use crate::chat_message::{ChatMessageContainer, WrapEnv};
+use crate::textdraw::{draw_snippets, draw_snippets_shadow, layout, FontId, TextFonts, TextInput};
+use trs_render::ui::{UiBatch, UiError};
 
 /// `MaxMessages` (RemadeChatMonitor.cs 13).
 pub const MAX_MESSAGES: usize = 500;
@@ -134,6 +136,128 @@ impl ChatMonitor {
     }
 }
 
+/// `RemadeChatMonitor.DrawChat` (55-110): the row's x and the step between rows (`(88, screenHeight - 30 - 28 - n * 22)`).
+pub const ROW_X: f32 = 88.0;
+pub const ROW_STEP: i32 = 22;
+
+/// The row position of row `row` (0 is the newest shown line, at the bottom): `(88, screenHeight - 58 - row * 22)`.
+pub fn row_position(screen_height: i32, row: i32) -> [f32; 2] {
+    [ROW_X, (screen_height - 30 - 28 - row * ROW_STEP) as f32]
+}
+
+/// The inputs of one `DrawChat` call (all caller-side: the client's flags and the mouse; see the module doc).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChatDrawIn {
+    /// `drawingPlayerChat`: the player chat box is open (then every line is shown, not only the timed ones).
+    pub drawing_player_chat: bool,
+    /// `Main.screenHeight`.
+    pub screen_height: i32,
+    /// `Main.mouseTextColor` (pulse), `Main.mouseX`/`mouseY` (`mouse`), `Main.GlobalTimeWrappedHourly` (`glyph_time`).
+    pub text: TextInput,
+    /// `PlayerInput.IgnoreMouseInterface`.
+    pub ignore_mouse_interface: bool,
+    /// `Main.mouseLeft`.
+    pub mouse_left: bool,
+    /// `Main.mouseLeftRelease`.
+    pub mouse_left_release: bool,
+}
+
+/// The out event of a hovered chat snippet (`snippetWithInversedIndex2[num7].OnHover()`, then `OnClick()` on a click). The
+/// snippet is copied out; the caller runs its hover (an item's `Main.HoverItem` and mouse text, `chat_item::item_hover`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChatHoverOut {
+    /// The message index (`_messages` order, 0 newest).
+    pub message: usize,
+    /// The inversed line index (`GetSnippetWithInversedIndex`'s argument).
+    pub line: usize,
+    /// The snippet index in that line.
+    pub snippet_index: usize,
+    /// The snippet itself (a copy).
+    pub snippet: Snippet,
+    /// `OnClick()` runs (`Main.mouseLeft && Main.mouseLeftRelease`). An item snippet has no `OnClick` in vanilla.
+    pub click: bool,
+}
+
+/// The result of one `DrawChat` call.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChatDrawOut {
+    /// The number of rows drawn (`num5`).
+    pub rows: i32,
+    /// The hover out event, only when the mouse interface is not ignored (vanilla skips `OnHover` otherwise).
+    pub hover: Option<ChatHoverOut>,
+    /// `Main.LocalPlayer.mouseInterface = true`: set when a hover event runs.
+    pub claim_mouse_interface: bool,
+}
+
+impl ChatMonitor {
+    /// `DrawChat(drawingPlayerChat)`: skips the first `start_chat_line` lines, then draws up to `show_count` rows, newest at the
+    /// bottom. The loop stops at the first container that is not prepared or cannot be shown (a closed chat shows only the
+    /// lines with `time_left > 0`). Each row: the shadow (the four offsets, black, spread 2), then the snippets, then the item
+    /// boxes through `item_box` (the caller's glue: `chat_item::draw_item_snippet` for each `Kind::Item`; it is not called for
+    /// the shadow pass, as vanilla passes `Color.Black` there). `item_box` gets the snippet and its absolute position.
+    pub fn draw<E>(&self, batch: &mut UiBatch, fonts: &TextFonts, input: &ChatDrawIn, item_box: &mut dyn FnMut(&mut UiBatch, &Positioned, [f32; 2]) -> Result<(), E>) -> Result<ChatDrawOut, E>
+    where
+        E: From<UiError>,
+    {
+        let len = self.messages.len();
+        let mut num = self.start_chat_line;
+        let mut num2: usize = 0;
+        let mut num3: usize = 0;
+        while num > 0 && num2 < len {
+            let lines = self.messages[num2].line_count() as i32;
+            let num4 = num.min(lines);
+            num -= num4;
+            num3 += num4 as usize;
+            if num3 as i32 == lines {
+                num3 = 0;
+                num2 += 1;
+            }
+        }
+        let mut out = ChatDrawOut { rows: 0, hover: None, claim_mouse_interface: false };
+        let mut hovered: Option<(usize, usize, i32)> = None;
+        let mut num5: i32 = 0;
+        while num5 < self.show_count && num2 < len {
+            let c = &self.messages[num2];
+            if !c.prepared || !(input.drawing_player_chat || c.can_be_shown_when_chat_is_closed()) {
+                break;
+            }
+            let line = c.snippet_with_inversed_index(num3);
+            let laid = layout(fonts, FontId::MouseText, line, [1.0, 1.0], -1.0);
+            let position = row_position(input.screen_height, num5);
+            draw_snippets_shadow(batch, fonts, FontId::MouseText, &laid, position, BLACK, 0.0, [0.0, 0.0], [1.0, 1.0], 2.0, &input.text)?;
+            let hit = draw_snippets(batch, fonts, FontId::MouseText, &laid, position, 0.0, [0.0, 0.0], [1.0, 1.0], None, &input.text)?;
+            for p in laid.iter().filter(|p| matches!(p.snippet.kind, Kind::Item { .. })) {
+                let at = [position[0] + p.position[0], position[1] + p.position[1]];
+                item_box(batch, p, at)?;
+            }
+            if hit >= 0 {
+                hovered = Some((num2, num3, hit));
+            }
+            num5 += 1;
+            num3 += 1;
+            if num3 >= c.line_count() {
+                num3 = 0;
+                num2 += 1;
+            }
+        }
+        out.rows = num5;
+        if let Some((message, line, snippet_index)) = hovered {
+            if !input.ignore_mouse_interface {
+                let snippet = self.messages[message].snippet_with_inversed_index(line)[snippet_index as usize].clone();
+                out.hover = Some(ChatHoverOut {
+                    message,
+                    line,
+                    snippet_index: snippet_index as usize,
+                    snippet,
+                    click: input.mouse_left && input.mouse_left_release,
+                });
+                out.claim_mouse_interface = true;
+            }
+        }
+        Ok(out)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -244,5 +368,88 @@ mod tests {
         // messages[0] is the fixed 500 px line (inserted last), messages[1] the chat-width line.
         assert_eq!(m.messages[1].line_count(), 3, "the chat-width line wraps at 25 px");
         assert_eq!(m.messages[0].line_count(), 1, "the fixed 500 px line does not change");
+    }
+}
+
+#[cfg(test)]
+mod draw_tests {
+    use super::*;
+    use crate::chat::WHITE;
+    use crate::mouse_text::test_support::{assets, fonts};
+    use trs_render::ui::UiError;
+    use trs_render::{Blend, SpriteSampler};
+
+    fn u(s: &str) -> Vec<u16> {
+        s.encode_utf16().collect()
+    }
+
+    /// A monitor with one plain line "abc" (6 px a character, 16 px lines in the mouse-text fixture) at the wide limit.
+    fn one_line(f: &TextFonts, time_left_ticks: i32, prepared: bool) -> ChatMonitor {
+        let env = WrapEnv { font: f.font(FontId::MouseText), break_most: false, chat_line_width_limit: 1000 };
+        let mut m = ChatMonitor::new();
+        m.messages.push(ChatMessageContainer::set_contents(&env, &u("abc"), WHITE, -1).unwrap());
+        m.messages[0].time_left = time_left_ticks;
+        m.messages[0].prepared = prepared;
+        m
+    }
+
+    fn input(open: bool, mouse: [f32; 2], ignore: bool) -> ChatDrawIn {
+        ChatDrawIn {
+            drawing_player_chat: open,
+            screen_height: 600,
+            text: TextInput { pulse: 255, mouse, glyph_time: 0.0 },
+            ignore_mouse_interface: ignore,
+            mouse_left: true,
+            mouse_left_release: true,
+        }
+    }
+
+    #[test]
+    fn the_rows_sit_at_88_and_screen_height_minus_58_less_22_per_row() {
+        assert_eq!(row_position(600, 0), [88.0, 542.0]);
+        assert_eq!(row_position(600, 1), [88.0, 520.0]);
+        assert_eq!(row_position(1080, 9), [88.0, 1022.0 - 198.0]);
+    }
+
+    /// The closed chat: a line is drawn only while its timer is above 0 (no fade). The open chat draws every prepared line.
+    #[test]
+    fn a_closed_chat_shows_only_lines_with_time_left_and_the_open_chat_shows_all() {
+        let mut a = assets();
+        let f = fonts(&mut a);
+        let mut batch = UiBatch::new();
+        batch.begin(Blend::Alpha, SpriteSampler::Linear, None).unwrap();
+        let mut none = |_: &mut UiBatch, _: &Positioned, _: [f32; 2]| -> Result<(), UiError> { panic!("no item expected") };
+        let shown = one_line(&f, 1, true).draw(&mut batch, &f, &input(false, [0.0, 0.0], false), &mut none).unwrap();
+        assert_eq!(shown.rows, 1, "time left 1 is shown");
+        let hidden = one_line(&f, 0, true).draw(&mut batch, &f, &input(false, [0.0, 0.0], false), &mut none).unwrap();
+        assert_eq!(hidden.rows, 0, "time left 0 is hidden while the chat is closed");
+        let open = one_line(&f, 0, true).draw(&mut batch, &f, &input(true, [0.0, 0.0], false), &mut none).unwrap();
+        assert_eq!(open.rows, 1, "the open chat shows the line whatever its timer");
+        let unprepared = one_line(&f, 600, false).draw(&mut batch, &f, &input(true, [0.0, 0.0], false), &mut none).unwrap();
+        assert_eq!(unprepared.rows, 0, "a container that is not prepared stops the loop");
+        batch.end().unwrap();
+    }
+
+    /// A snippet with `check_for_hover` under the mouse gives the hover out event (not claimed while the interface is ignored).
+    #[test]
+    fn a_hovered_snippet_gives_the_out_event_and_the_claim_unless_ignored() {
+        let mut a = assets();
+        let f = fonts(&mut a);
+        let mut m = one_line(&f, 600, true);
+        m.messages[0].parsed[0][0].check_for_hover = true;
+        let mut batch = UiBatch::new();
+        batch.begin(Blend::Alpha, SpriteSampler::Linear, None).unwrap();
+        let mut none = |_: &mut UiBatch, _: &Positioned, _: [f32; 2]| -> Result<(), UiError> { Ok(()) };
+        // Row 0 is at y 542; the text is 18 px wide and 16 px high from (88, 542).
+        let out = m.draw(&mut batch, &f, &input(true, [90.0, 545.0], false), &mut none).unwrap();
+        let h = out.hover.expect("hovered");
+        assert_eq!((h.message, h.line, h.snippet_index), (0, 0, 0));
+        assert!(h.click && out.claim_mouse_interface);
+        assert_eq!(h.snippet.text, u("abc"));
+        let ignored = m.draw(&mut batch, &f, &input(true, [90.0, 545.0], true), &mut none).unwrap();
+        assert!(ignored.hover.is_none() && !ignored.claim_mouse_interface, "no OnHover while the mouse interface is ignored");
+        let away = m.draw(&mut batch, &f, &input(true, [400.0, 100.0], false), &mut none).unwrap();
+        assert!(away.hover.is_none() && !away.claim_mouse_interface);
+        batch.end().unwrap();
     }
 }
