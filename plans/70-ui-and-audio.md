@@ -7776,7 +7776,7 @@ Checks at the close: `cargo build --release --workspace` finished with 0 errors;
 - The hover item's knockback change (`kbGlove`, `kbBuff`, the shroomite stealth) is the caller's (8e1c gap 2, 8e1f gap 8).
 - A buff line with a tag draws the tag as text, and a two-line buff string's origin is not checked (8e1g gaps 3 and 4).
 - The four hover hooks (`TryToHoverOverResources`, `AchievementAdvisor.DrawMouseHover`, `IngameOptions.MouseOver`, `IngameFancyUI.MouseOver`) are not ported as outs (8e1h gap 1, 8e1i gap 1).
-- The cursor's particle system draws nothing (no vanilla code adds to it: 8e1a gap-free note).
+- The cursor's particle system (`ParticleSystem_OverCursor`) draws nothing: no pristine code adds a particle to it (8e1a).
 
 **E. Rounding and colour confirmations**
 - The XNA float-to-byte rule: `RULER_COLOR` (229.5) and `HC_COLOR` (25.5) truncate to 229 and 25 (8e1b decision 1; the repo's convention is truncation, the answer is in the 8e1b section; the user to confirm).
