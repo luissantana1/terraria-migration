@@ -9922,3 +9922,39 @@ None new. Part 2 reads only the tile's `frame_x` and `frame_y` and the type. The
 
 ### Open questions for the user
 - None for 8f3a4. The signature change (`create_map_tile` no longer returns `Option`) is local to `trs_world` and follows from removing the stubs; say if the copy (8f3a5) should keep an `Option` for a later reason.
+
+## 8f3a2 status (2026-12-16): the colour and option tables GENERATED from pristine `MapHelper.Initialize`; `MapTables::vanilla()` wired; 9 new tests; compile and unit tests only
+
+No snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no new client-kept value, no C# change (`server/` and `host/` untouched), no live driver, no oracle, no game run, no hand edit of the generated file.
+
+### Generator and output
+- **Generator:** `tools/gen-map-tables.py` (new, plain file reads of `pristine/Terraria/Map/MapHelper.cs`, `ID/TileID.cs`, `ID/WallID.cs`). Run: `tools/gen-map-tables.py` (write) or `tools/gen-map-tables.py --check` (exit 1 if the file on disk differs). Re-run gives a byte-identical file (checked).
+- **Pattern:** the existing generated-table tools (`gen-minecart-data.py`, `gen-item-defaults.py`, `gen-loot.py`) read pristine C# and write Rust; a `tools/rewriter` mode edits trees and does not emit data, so a Python generator is the repo's pattern for tables. This is the one deviation from the scope's "rewriter mode" wording; say if the user wants it moved.
+- **How it works:** `Initialize` is a straight-line C# program. The generator tokenizes and parses the method body (the subset it uses: array stores, `new Color(r, g, b)`, row aliases, copy and gradient loops, `(float)`/`(byte)` casts, `float` locals, `||`/`&&` short-circuit, `(tilePosition = 1)`), and runs it in order with C# semantics: rows are references, `Color` is a value, every `float` operation is rounded to single precision, `(byte)` truncates, integer `/` truncates, `ushort` is range checked, an out-of-range read stops the run. It found and followed the reassignment `color9 = new Color(53, 70, 97)` (line 1682) that the rock gradient uses.
+- **Output:** `rust/crates/trs_world/src/map_tables_gen.rs` (generated, 57,770 bytes, 428 lines; header carries the source sha256 `603b3210...6ef27` and the line range 209-1790). It holds `COLOR_LOOKUP` (`&[[u8; 4]]`, 2,195 entries), `TILE_LOOKUP`, `TILE_OPTION_COUNTS` (754), `WALL_LOOKUP`, `WALL_OPTION_COUNTS` (367), `SNOW_TYPES` (6), the layer positions and `TILE_COUNT`/`WALL_COUNT` (754, 367), and `pub fn vanilla() -> MapTables`.
+- **Wiring:** `lib.rs` (`pub mod map_tables_gen`); `map_colour.rs`: `impl MapTables { pub fn vanilla() }` delegating to the generated `vanilla()`. `fixture_tables()` stays as the test fixture.
+
+### Counts (generator checks, all pass)
+- `colorLookup` 2,195 = 1 (transparent) + 1,064 (tile options) + 357 (wall options) + 773 (liquid 4, sky 256, dirt 256, rock 256, hell 1). The C# total `+ 774` is reproduced by the run, not typed.
+- Tile rows with options: 748 of 754 (max 13). Wall rows with options: 356 of 367 (max 2).
+- Layer positions: `tilePosition` 1, `wallPosition` 1065, `wallRangeStart` 1065, `wallRangeEnd` 1422, `liquidPosition` 1422, `skyPosition` 1426, `dirtPosition` 1682, `rockPosition` 1938, `hellPosition` 2194.
+- Every index of `colorLookup`, `tileLookup`, `wallLookup`, `tileOptionCounts` and `wallOptionCounts` is written exactly once by the run. No row has a set entry after a transparent one (the count is the leading run, as C# counts it).
+
+### Tests (run)
+- `cd rust && cargo build --release -p trs_world`: `Finished`, no warnings.
+- `timeout 100 cargo test --release --lib -p trs_world`: 119 passed, 0 failed (110 before; 9 new in `map_colour.rs` `vanilla_table_tests`).
+- The new tests: counts and totals; layer positions as consecutive ranges; option counts for tiles 0, 518, 519 and walls 27, 158; tile colours for tiles 0, 1, 656, 701 (copy of 656), 518, 519, 740 (`Color.LightGray`), 749 (0.95 of tile 138), 751 (`Color.Gray`); wall colours 158, 27 (two options); the four liquids; sky 0 and 128 (the halves: 97.5 gives 97, 112.5 gives 112), dirt 0 and 255, rock 0 and 255 (the reassigned `color9`), hell; the snow types equal `tileLookup[147, 161, 162, 163, 164, 200]`; every option resolves through `tile_to_lookup`. Expected values are read from the C# lines (cited in each assert), not from the generator's output.
+
+### Not run
+- No oracle, no battery, no game run, no `REF_DUMP_MAP` comparison. The dump is written only by a game run (`host/Terraria/Main.cs` 63479-63504, writes `map_tile_options.tsv` and the wall and colour dumps under `REF_DUMP_MAP=<dir>`). No dump file exists on disk, so nothing could be read now. What it would take: one sandbox run of the host with `REF_DUMP_MAP` set (the user's go, and the sandbox rules), then a comparison of the tile and wall option counts, `tileLookup`, `wallLookup` and every `colorLookup` entry with the generated arrays. That is the scope's "equal to the managed dump" check, still open.
+- No fixture-world comparison of the colours (the scope's 200-tile check) and no visual check.
+
+### Gaps and assumptions (named, not changed)
+1. **XNA colour statics** `Color.Transparent` (0,0,0,0), `Black` (0,0,0,255), `Gray` (128,128,128,255) and `LightGray` (211,211,211,255) are NOT in pristine (no XNA/FNA source in the repo). They are hard-coded in the generator as XNA's values. Confirm against FNA's `Color.cs` when it is available (the dump would also confirm them).
+2. **`MultiplyMapColor`** is a builtin in the generator. Its pristine body is checked to be `color *= multiplier; color.A = a;`. The channel rule assumed is XNA's `Color * float`: the product is rounded to f32 and truncated (XNA `(int)` cast); the FNA source is not in the repo. This matters for values like 127.5 (truncates to 127). It affects tiles 749, 750, 753 and walls 351-366.
+3. **`Lang.BuildMapAtlas()`** (the last statement of `Initialize`, Lang.cs 585) fills the map legend text cache, not these tables; the generator skips it and reports it.
+4. **`snowTypes`** and **`wallRangeStart`/`wallRangeEnd`** are read as the C# sets them (the wall range is the wall entries, after the tiles, as in the Rust struct comment).
+5. The generated `vanilla()` copies the arrays into the `MapTables` `Vec`s at each call (about 2,200 colours, 58 KB of static data); a caller that builds it per frame would pay for the copy. Not a concern for the copy (8f3a5) which builds it once.
+
+### Open questions for the user
+- None blocking. Confirm (a) the Python generator in place of a rewriter mode (the repo's table pattern; item 8f3a2 of the scope said "rewriter mode"), and (b) the XNA and `MultiplyMapColor` rules in gaps 1 and 2, or give a dump to check them against.
