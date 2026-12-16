@@ -7013,6 +7013,55 @@ Needed before `AffordableNeedsApply` can run natively. Two parts:
 - Next (needs the user's go): decision 1 (op 14) and decision 2 (the price trust). Until then the reforge is managed, as before.
 - The full gate set for 8d (decision 63) runs at the end of 8d, on the user's go.
 
+## 8d6d2 status (2026-12-15): the native reforge click DONE (compile and unit tests only); op 14 is the one new CALL op (decision 90); no snapshot bump, no input bit, no client value, no ABI change, no live sender
+
+Code: `rust/crates/terraria_rs/src/player/reforge_cmd.rs` (verdicts, `start`, `drive`), `player/shop_buy.rs` (`pay_price`), `player/u56_slot.rs` (the resume arm), `player.rs` (`SLOT_FX_REFORGE_APPLY` = 14, `REFORGE_FX_FREE` = 1), `csharp/common/PortDiag/PlayerSlotCalls.cs` (`SlotCall.ReforgeApply`).
+
+### The pending check (re-checked against pristine, as the brief asked)
+- The click (`Main.cs` 42548): `mouseLeftRelease && mouseLeft && reforgeCooldown <= 0 && player[myPlayer].BuyItem(num55)`, then `ReforgeItemInReforgeSlot()` (`Main.cs` 42796). **No pending-inventory-actions check.**
+- The only other gate is the menu block above it (`Main.cs` 42448-42470 area): it closes the menu when `chest != -1 || npcShop != 0 || talkNPC == -1 || InGuideCraftMenu`. The sender folds `talkNPC` and `InGuideCraftMenu` into the menu bit, as before.
+- Result: the `Pending` verdict is removed (it declined a click vanilla accepts). The facts word's bit 2 (the pending flag) is now **reserved, must be 0**: bits 0 (menu open) and 1 (cooldown ready) are the only facts.
+- `netMode != 0` still declines (`Multiplayer`): vanilla sends a packet there, and the native path does not model it.
+
+### Verdict order (`reforge_verdict`, pristine order)
+1. `Malformed`: a negative price high word, a negative or reserved facts word.
+2. `Multiplayer`: `netMode != 0` (declines).
+3. `MenuClosed`: the menu bit is clear, `Player.chest != -1` or `Main.npcShop != 0` (declines).
+4. `Cooldown`: `reforgeCooldown > 0` (declines).
+5. `Free`: price 0. `BuyItem(0)` succeeds and moves no coins (`TryPurchasing` loops while `num > 0`, so nothing is touched). **Ported**: op 14 with the free flag, no row writes.
+6. `CannotAfford`: the owner's coins (`shop_buy_coins`: the inventory rows 0..53 and the four banks, as `Player.BuyItem` sums them) are below the price (declines).
+7. `Pay`: the native coin removal, then op 14.
+
+### Op 14 layout (exact, `SLOT_FX_REFORGE_APPLY`)
+`OutWriter::call(PLAYER_CALL_SLOT_FX)`: `ints[0]` 866, `ints[1]` 14, `ints[2]` i2 the price's low 32 bits, `ints[3]` i3 the high 32 bits, `ints[4]` i4 the flags (`REFORGE_FX_FREE` 1: the price is 0). Five ints (limit 8).
+
+Executor (`PlayerSlotCalls.cs`, `case SlotCall.ReforgeApply`), local player only; declines (returns false, nothing runs) unless `Main.InReforgeMenu`, `Main.reforgeItem.type > 0`, the high word is not negative, and the free flag equals `price == 0`. Then it invokes the managed `ReforgeItemInReforgeSlot` (private static, reached by reflection, as `TryItemSwap` is): `ResetPrefix`, `Prefix(-2)` (with `Main.rand`, decision 86), the popup, the particles, the sounds and `reforgeCooldown = 60` on a top-tier roll. It does NOT call `BuyItem` and does NOT re-derive the price (decision 91).
+
+### What is native
+- **The coins (`shop_buy::pay_price`, over `shop_coins::buy_item`):** the owner's rows are loaded, `Player.BuyItem(price)` is run on copies (the removal from the highest denomination down, the change, the rollback of vanilla's `TryPurchasing`), and the changed rows are written (`set_item` for the inventory, `container_set` for the banks) only when the result is `Paid`. A rollback (`BuyItem` returns false, vanilla), a defaults fault or a short purchase writes nothing and declines.
+- **Order:** the rows are written in `start` (the first call), then op 14 is yielded, then the resume (`P_REFORGE_AFTER` = 1) returns DONE. The managed inventory follows the rows through the existing flush, so the managed `BuyItem` is not run.
+- **The click itself:** the verdict, the price words and the facts word (see the layout above).
+
+### What declines (nothing is written; the managed reforge runs)
+`Malformed`, `Multiplayer`, `MenuClosed`, `Cooldown`, `CannotAfford`, and a `Pay` whose `buy_item` is not `Paid` or whose defaults fault.
+
+### Risk named (for the user)
+- **A decline after the payment** (the executor's state check): the native side removes the coins, then op 14 runs; if the managed reforge slot is empty or the menu closed between the sender's read and the host's call, the executor declines and the coins are gone with no reforge. The sender must send only for a click the managed gate accepts (the same contract as kind 10). There is no live sender yet, so this cannot happen in the game now. The executor does not re-check `reforgeCooldown` (the sim checked the sender's bit).
+- The prefix roll stays managed (decision 86).
+
+### Checks (commands and results; compile and unit tests only, decision 63)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 33.69s` (no error; no warning from the changed reforge, shop or u56 code).
+- `cd rust && timeout 100 cargo test --release --lib -p terraria_rs reforge`: `test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 1795 filtered out; finished in 0.03s`.
+- `cd rust && timeout 100 cargo test --release --lib -p terraria_rs`: `test result: ok. 1809 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.57s`.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`.
+- Unit tests added: the price words, the facts word (bit 2 now reserved), each decline (malformed, multiplayer, menu closed, cooldown, cannot afford), the pending click (no pending check: `Pay`), the free price (`Free`, no coins), the 32-bit-plus price boundary, the op 14 operands (`[866, 14, low, high, flags]`), and the exact coin removal over an inventory coin and a bank coin (`spendable_coins` after equals before minus price; both rows changed), and a short purchase moving nothing.
+- Not run, by the rule: sweeps, censuses, batteries, oracle runs. The order of "rows then op 14" is by construction (in `start`), not a test.
+
+### Not done (the rest of 8d6d)
+- **No live sender for kind 12** (as for kinds 9-11): the native reforge runs only from tests until a sender exists (needs the user's go).
+- **The guide menu's 130-high grid container** (named in 8d6a2): still unbuilt (decision 87 keeps the guide item managed; the open question is in 8d6d "Guide menu").
+- The "Decisions the user must make" of 8d6d: decision 1 (op 14) is answered (decision 90); decision 2 (the price) is answered (decision 91); decision 3 (kind 12 confirmation) is answered (decision 92); decision 4 (the conservative declines): `Pending` is removed (vanilla has no such check), `ZeroPrice` is ported (`Free`), `Multiplayer` stays.
+
 ## 8d6 close-out (2026-12-15): CLOSED (compile-only, decisions 72-89)
 
 Every part of 8d6 is built and compiles, with unit tests green. Nothing of 8d6 was run (no sweep, no battery, no census, no oracle run, no probe; decision 63). The full gate set waits for the end of 8d and the user's go. The close-out adds no code, no snapshot bump, no input bit, no CALL op and no client value. Nothing is pushed; all commits are local.
