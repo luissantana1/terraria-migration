@@ -9286,3 +9286,62 @@ Code commit `e9cfeba`. No snapshot bump, no input bit, no CALL op, no command ki
 
 ### Handoff
 The 8e3 close-out's open list is now items 1, 2, 4-18, 20, 21, 23-28 (items 3 and 19 closed, item 22 kept by decision 110). Next: the user's decisions on the remaining items, and 8f is not started.
+
+## 8e3 hair kinds status (2026-12-16): kinds 16 (HAIR_CHANGE, entry 910) and 17 (HAIR_BUY, entry 911) DONE as compile and unit tests only (decision 108); op 17 (`SLOT_FX_HAIR_CHANGE`) DONE; no bump, no input bit, no client-kept value, no live sender, the battery and the play test NOT run
+
+Code: commit `7ddaf2e` (Rust `player/hair_cmd.rs` (new), `player.rs`, `player/u56_slot.rs`, and the "not wired" asserts in `npc_talk_cmd.rs`, `craft_cmd.rs`, `elder_slime_free_cmd.rs`, `respawn_skip_cmd.rs`, `reforge_cmd.rs`; C# `csharp/common/PortDiag/PlayerSlotCalls.cs`). This section is the docs commit after it. The dresser is NOT in this step (a later agent).
+
+### Numbers (exact)
+| what | number | where |
+|---|---|---|
+| command kind HAIR_CHANGE | 16 (`PLAYER_LOCAL_CMD_HAIR_CHANGE`) | `player.rs` |
+| command kind HAIR_BUY | 17 (`PLAYER_LOCAL_CMD_HAIR_BUY`) | `player.rs` |
+| entry HAIR_CHANGE | 910 (`PLAYER_ENTRY_HAIR_CHANGE`) | `player.rs`, unit 56 |
+| entry HAIR_BUY | 911 (`PLAYER_ENTRY_HAIR_BUY`) | `player.rs`, unit 56 |
+| CALL 866 op | 17 (`SLOT_FX_HAIR_CHANGE`), flag `HAIR_FX_PURCHASE` = 1 | `player.rs`, `PlayerSlotCalls.cs` `SlotCall.HairChange` |
+| `PLAYER_ENTRY_SLOTS` | 912, NOT raised | 910 and 911 are inside unit 56 (896..911), so no raise was needed |
+
+Op 18 is NOT used: one op with a flag does both (the brief's rule). Ops 8 stays reserved.
+
+### Record layouts (16 bytes each; `ints` as the native entry reads them)
+- HAIR_CHANGE (kind 16, entry 910): `ints[0]` the style (0..228, `TextureAssets.PlayerHair` has 228 entries), `ints[1]` the colour 0xRRGGBB (0..=0xFFFFFF; alpha is 255, as `hslToRgb`'s default), `ints[2]` the facts word.
+- HAIR_BUY (kind 17, entry 911): `ints[0]` the style, `ints[1]` the colour in bits 0..24 and the facts word in bits 24..31 (so `ints[1]` must not be negative), `ints[2]` the price in coins (above 0; trusted, decision 91).
+- Facts word (`HairWord`, bits 0..4; bits 5..7 reserved, a set reserved bit declines): 0 `window_open` (`hairWindow`), 1 `stylist` (the talk NPC is type 353), 2 `style_available` (the style is in `Hairstyles.AvailableHairstyles`), 3 `gate_clear` (no chat text, no inventory, no guide craft menu), 4 `buy_click` (`npcChatFocus1 && mouseLeft && mouseLeftRelease`; a change with this bit declines as malformed).
+
+### Verdicts (`hair_verdict`, pristine order)
+`Malformed` (a style outside 0..228, a colour outside 0..=0xFFFFFF, a bad or reserved facts word, a buy with a price of 0 or less or no price, a change with the buy bit), `Multiplayer` (netMode != 0), `WindowClosed` (no `window_open`, no `stylist`, no `gate_clear`, `chest != -1`, `npc_shop != 0`), `NoStyle` (not `style_available`), `NoClick` (a buy without `buy_click`), `CannotAfford` (coins below the price), `Change` (op 17, flags 0, no coins), `Pay` (`pay_price` removes the coins, then op 17 with `HAIR_FX_PURCHASE`). Every verdict except `Change` and `Pay` declines: nothing is written.
+
+### Vanilla facts (checked in pristine; the brief's names differ)
+There is no `SetHair`, `SetHairColor` or `NetHairSync` in pristine. The real code:
+- The picker writes `player.hair = style` on a style click (`Main.cs` 45041) and `player.hairColor = selColor` every frame (45015-45016). It sends NOTHING.
+- `OpenHairWindow` (44569) and `CancelHairWindow` (44582) save and restore the style and colour, with no sync.
+- The purchase is `npcChatFocus1 && mouseLeft && mouseLeftRelease` then `BuyItem(price)` (44898), then `BuyHairWindow` (44601): sound 18, `hairWindow = false`, `SetTalkNPC(-1)`, `npcChatCornerItem = 0`, `NetMessage.SendData(4)`, `ContentSamples.FixItemsUsingPlayerColours()` (`ID/ContentSamples.cs` 925). No achievement, no unlock (the unlock list is a managed caller input, decision 107).
+- The price (44703-44717) is 100000 for a changed style, 20000 for a changed colour, x0.8 with `discountAvailable`, x `PriceAdjustment`, rounded to 10000. `npcChatFocus1` is set only when the price is above 0, so a price of 0 cannot be bought (declined).
+
+### What the executor does (`PlayerSlotCalls.cs`, op 17)
+- Local player only (`ReferenceEquals(p, Main.player[Main.myPlayer])`).
+- Change: declines unless `Main.hairWindow`, the managed `talkNPC` is a live NPC of type 353, the style is 0..227 and the colour is 0..0xFFFFFF. Then `p.hair = style` and `p.hairColor = new Color(r, g, b)` (alpha 255).
+- Purchase: the same write, then the purchase effects in vanilla's order (sound 18, `hairWindow` off, `SetTalkNPC(-1)`, `npcChatCornerItem = 0`, `SendData(4, -1, -1, null, myPlayer)`, `FixItemsUsingPlayerColours`). The purchase never declines after the coins (the native side checked the same facts; only the non-local case declines, and the channel cannot deliver that).
+- Executor build: `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`; `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715` (both the v56 counts).
+
+### Checks that ran
+- `cd rust && cargo build --release --workspace`: finished, exit 0, no warnings from the new file.
+- `timeout 100 cargo test --release --lib -p terraria_rs`: `test result: ok. 1869 passed; 0 failed` (was 1855 at v56; +14 hair tests, all in `player::hair_cmd::hair_tests`).
+- The 14 hair tests: the wiring (kinds 16 and 17, entries 910 and 911, 912 not wired, the item rows: 0 for 910, `PLAYER_ITEM_ROWS_ABI33` for 911, the input's `has_command`), the facts word round trip and the reserved bits, the packed buy colour, the accept verdicts, the malformed declines (style, colour, word, price 0 and below, no price, the buy bit on a change), multiplayer, each window gate (window, Stylist, gate, chest, shop), the unlisted style, the buy without the click, affordability at the exact price, op 17's CALL args (`[866, 17, style, colour, flags]`, both flags), a change through the entry (`run_item_entry`: CALL args and phase), and the exact coin removal across the inventory and a bank (`buy_item`, the same level as the reforge test).
+- `tools/build-server.sh` and `tools/build-host.sh`: 0 errors each (above).
+
+### Not run, not done (named)
+- No battery, no oracle, no live compare, no play test, no hash, no snapshot sweep (compile-only, decisions 55 and 111; the kinds add no bump).
+- No entry-level coin test: the bank rows of `shop_buy::load_world` need a bank fixture that no test in the crate builds (the reforge test is at the `buy_item` level too). The full purchase path through `start` is covered by its verdict and the coin test, not run end to end.
+- `ResetEffects` is NOT called: vanilla's hair path does not call it (the brief asked for it; it is not vanilla).
+- The sim's `hair` field (`PlayerRecord.hair`) is NOT written natively; the managed write lands on the managed player and reaches the sim by the normal managed push (as the hide bit does). Not verified in a run.
+- `hairColor` is not a sim record field (the colour is in the snapshot's managed side only); the change op carries it, the sim does not keep it.
+- Dresser (decision 108's second part) and the 22 NPC choices: not in this step.
+
+### Open questions (for the user; none decided here)
+1. Multiplayer: the native gate declines `netMode != 0` for both kinds (the reforge and the craft do, decision 75), so the managed window runs in multiplayer. The brief said op 17 does the "NetMessage sync as vanilla does in netMode 1": the executor makes that call exactly as vanilla does (`SendData(4)` on the purchase), but no record reaches it in netMode 1 while the gate declines. Confirm: decline (as written), or run in netMode 1 too.
+2. Stylist check: `talkNPC` lives in the v56 UI section, which the player module's input does not carry. So the sender supplies the `stylist` bit, and only the change executor re-checks the managed `talkNPC`. A purchase cannot re-check (the coins are gone). Confirm the sender fact is acceptable, or ask for the talk slot as an input (that would be a new input: stop).
+3. Buy layout: the brief's `ints[2] = flags` for the buy is replaced by the price (the price needs the third int); the facts word moved into the top byte of the colour. Confirm.
+4. Price trust (decision 91): the price is the sender's, not re-derived (the old and new style and colour, `discountAvailable` and `PriceAdjustment` are not in the sim).
+5. Style list: availability is the sender's bit (`Hairstyles.AvailableHairstyles`, caller input, decision 107); the sim checks only 0..228.
+6. Vanilla difference to confirm: the change op has no NetMessage (vanilla's picker sends nothing); the brief's "NetMessage sync" is the purchase's `SendData(4)` only.
