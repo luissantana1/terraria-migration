@@ -10164,3 +10164,64 @@ Per-tick cost: the fixed part grows by 8,351 bytes (the map rows are fixed-size,
 4. Per-tick size: the fixed part is 12,576 bytes (was 4,225): 6,000 for the NPC rows and 2,304 for the player rows. Acceptable for the per-tick push, or should the rows be sent only for active slots (a variable block)?
 5. The sweep summary's `ui=` text changes to `ui=12576/12576`. Confirm tools that parse it may take the new number.
 6. `CLAUDE.md` line 12 and the `VALIDATION_RULES.md` v58 row were edited in the snapshot commit (they were blocked for v57). Confirm, or revert the two lines.
+
+## 8f2b, 8f2f and revenge status (2026-12-16): the misc icons (8f2b), the pylon layer (8f2f) and the NPC revenge markers DONE as draws, pure fns and out events (compile and unit tests only); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no C# change, no live driver, no vanilla compare, not run beyond trs_ui's lib tests
+
+### Commits (local, not pushed)
+- `babcea1`: 8f2b, the misc icons (`Main.DrawMiscMapIcons`, 57716-57721: the potion of return's home and exit portals, the last golf ball).
+- `810e121`: 8f2f, the pylon layer (`Map/TeleportPylonsMapLayer.cs`, 1-121).
+- `3921bec`: the revenge markers (`CoinLossRevengeSystem.cs` 265-297 and 506-520; decision 6 with the v58 list, decision 118).
+- This section: the docs commit after them.
+
+### Files
+- `trs_ui/src/map_icons.rs`: the misc icons (`MiscIcons`, `GolfBallIcon`, `IconPlace`, `draw_misc_map_icons`), `centred_hit` (now `pub(crate)`).
+- `trs_ui/src/map_pylons.rs` (new): `PylonIcon`, `PylonsIn`, `PylonClick` (`facts_word`), `PylonOut`, `draw_pylon_layer`, the lines (`draw_line`).
+- `trs_ui/src/map_revenge.rs` (new): `RevengeIcon`, `coin_texture`, `coins_split`, `MoneyHover`, `revenge_mouse_over`, `draw_revenge_markers`, `revenge_hover_out`.
+- `trs_ui/src/map_layers.rs`: `MapLayer::Pylons`, `MapIconOverlay::pylons` (reset at each draw).
+- `trs_ui/src/minimap.rs`: `MinimapLayerIn::{misc, revenge}`, `MinimapLayerOut::{pylon, revenge_money}`; the draw order of `draw_minimap`.
+- `trs_ui/src/map_full.rs`: `FullData::{misc, revenge}`, `MapFullOut::{pylon, revenge_money}`, `CloseBy::Pylon`; the overlay and fullscreen passes.
+- `trs_ui/src/lib.rs`: `pub mod map_pylons;`, `pub mod map_revenge;`.
+
+### Order (vanilla, as wired)
+- Minimap (style 1, Main.cs 56879-56955): layers (`MapIcons`, with the pylon layer) -> revenge markers (clip = minimap rect, drawScale `num48`) -> misc icons -> NPC heads (`DrawNPCMapIcons2`) -> players and death markers -> the death text, else the revenge hover (`UseMouseOver`, drawScale 1).
+- Overlay (style 2, 56796-56817): layers -> revenge markers -> misc icons -> `UseMouseOver` (drawScale `num39`, clears the misc hover text) -> NPC heads (`DrawNPCMapIcons3`, no hover).
+- Fullscreen (57106-57180): revenge markers -> misc icons -> NPC heads (hover) -> players -> death markers -> the death text, else the revenge hover (drawScale `num79`) -> layers (with the pylon layer) -> worm-hole test (also reads the pylon's `cancelWormHole` write of this frame) -> close button.
+- The caller builds the layer list in vanilla's order: Digtoise, BossBag, Spawn, TeamSpawn, Pylons, Ping (`Main.MapIcons`, Main.cs 366-376).
+
+### Inputs (caller, per frame; none is read from the game)
+- `MiscIcons`: `home`, `after_use` (`Vector2?` from the v58 map block: `PotionOfReturnHomePosition`, `PotionOfReturnOriginalUsePosition`, `None` when unset), `golf` (the v58 golf ball's centre, its projectile texture asset (`Images/Projectile_<type>`, the caller's `LoadProjectile`), its localized name (`GolfBallIcon::name`, `Lang.GetProjectileName` via the client)), `local_height` (`LocalPlayer.height`), `home_text` and `exit_text` (`GameUI.PotionOfReturnHomePortal` and `GameUI.PotionOfReturnExitPortal`).
+- `RevengeIcon` list: `location` (`_location`, the v58 revenge record's x and y) and `coins` (`_coinsValue`), in list order.
+- `PylonIcon` list: `tile` (`PositionInTiles`), `kind` (`TypeOfPylon`, 0 to 10), `revealed` (`IsRevealed`: the team seed and `Main.Map.IsRevealed`, a client fact), `name` (the pylon item's localized name, `Lang.GetItemNameValue(TETeleportationPylon.GetPylonItemTypeFromTileStyle(kind))`).
+- `PylonsIn`: `near` (`TeleportPylonsSystem.IsPlayerNearAPylon(LocalPlayer)`, colour only), `map_fullscreen`, `map_pylon_tile` (`Main.MapPylonTile`, `None` when `-1, -1`), `mouse_left`, `mouse_left_release`. The screen mouse is the draw context's.
+- The coin textures (`Images/Coin_0..3`, `coin::add_coin_textures`), `Images/Extra_173`, `_175`, `_176`, `_182`, `_299`, `Images/Black_Tile` are the assets the caller registers.
+
+### Out events (never performed by the sim; client-kept writes as the worm-hole does)
+- `PylonOut::click` (`PylonClick`: index, map open, revealed, on screen, click, listed; `facts_word()` is kind 19's `PylonWord`: bit 0 map open, 1 revealed, 2 on screen, 3 click, 4 listed). It is the request the caller sends as kind 19, sent on every click with a target (on screen and off screen; the kind 19 verdict declines the off-screen one, UI only).
+- `PylonOut::pan` (`PanTargetMapFullscreenEnd`, the off-screen click, tiles), `cancel_worm_hole` (hover), `mouse_left_release_clear`, `lock_mouse_left` (`LockGamepadButtons`, not performed), `close_map` (on-screen click: performed in the fullscreen state as `close_fullscreen`, `CloseBy::Pylon`), `sounds` (`PlaySound(11)` on the on-screen click).
+- `MoneyHover` (`UseMouseOver`): the coins row position and split (`Utils.CoinsSplit`, copper first), and the hover text cleared (`None`).
+
+### Tests (run)
+- `cd rust && cargo build --release -p trs_ui`: exit 0 after each part (the 8 existing trs_ui warnings only; none in the new code).
+- `timeout 100 cargo test --release --lib -p trs_ui`: 559 before the parts (derived: 564 after part a with 5 new), **564** after (a), **573** after (b, 9 new in `map_pylons::tests`), **579** after (c, 6 new in `map_revenge::tests`). 0 failed. 20 new tests in all.
+- Tests asserting the ABSENCE of the revenge or misc icons: none existed (the earlier parts only said "not drawn" in comments). Those comments are updated.
+
+### Vanilla differences and gaps (named, not changed)
+1. The coins row of `UseMouseOver` is an out value: the caller draws it with `npc_chat_buttons::draw_money_horizontal` (the fonts are the caller's). The row is not drawn in the tests.
+2. `LockGamepadButtons("MouseLeft")` is reported (`lock_mouse_left`), not performed (the input lock is the caller's).
+3. The pylon's `mapFullscreen = false` (on-screen click) is applied to the fullscreen state (`close_fullscreen`) by the fullscreen driver only; the minimap and overlay drivers report `close_map` and do nothing (vanilla's write is a no-op there, `mapFullscreen` is already false).
+4. The off-screen pan is an out value (`PylonOut::pan`), not applied to `PanTargetMapFullscreen`.
+5. The golf ball's hover name is the caller's (`GolfBallIcon::name`); the projectile texture is the caller's asset.
+6. Colours: `Color.Gray * 0.5f` is `color_mul` (per-channel truncation, decision 98): (64, 64, 64, 127). White is opaque.
+7. The revenge marker is drawn at its unfloored map point (`vector`), the misc icons at floored points (vanilla's `Floor()`), both as vanilla.
+8. The revenge marker's coin frame is the 1 by 8 sheet's cell 0 (no padding), as `value.Frame(1, 8)`.
+9. The overlay's `UseMouseOver` uses `num39` and the fullscreen uses `num79`; the minimap uses 1 (vanilla's default argument).
+
+### Not run
+- No vanilla compare, no REF dump, no snapshot sweep, no battery, no hash, no live driver, no play test, no visual check. No processes started or left running. No C# build (no C# change).
+- No driver-level test runs `draw_full_map` or `draw_map_layer` with revenge markers or pylons; the wiring is covered by the unit tests of the pure fns and draws only.
+
+### Open questions for the user (not decided here; stop and ask)
+1. The coins row: keep it as an out value drawn by the caller (current), or take fonts into `draw_revenge_markers`/`draw_full_map` so the driver draws it?
+2. `LockGamepadButtons`: is the mouse-left lock part of the input module (step 8's input) or a caller out event to model later?
+3. The pylon `revealed` and `near` are client facts with no sim check (as in the v58 plan, open question 2).
+4. The kind 19 executor re-checks the index against `Main.PylonSystem.Pylons` (as in the v58 plan); confirm `listed` is then only a sender fact.
