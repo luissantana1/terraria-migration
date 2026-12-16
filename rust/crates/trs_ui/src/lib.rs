@@ -56,6 +56,7 @@ pub mod npc_chat_layers;
 pub mod npc_chat_portrait;
 pub mod npc_chat_portrait_table;
 pub mod picker_state;
+pub mod popup_text;
 pub mod npc_chat_sign;
 pub mod npc_chat_panel;
 pub mod npc_hover;
