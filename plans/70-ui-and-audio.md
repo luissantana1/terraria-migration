@@ -8407,7 +8407,7 @@ None new. Decision 13 of 8e2e (no fade; a visibility cut at 600) is followed.
 - The client-kept values of `ChatInputState` (listed above) are UI-only. Their origin confirms decision 4 (open flag) and decision 9 (typed text) of the 8e2 scope; the mirror flags (`input_text_enter`, `input_text_escape`, `ime_composition_active`) share globals with the sign UI. Confirm they are the client's.
 
 ### Handoff (to 8e2k)
-8e2k: done in the next part (`af3918f`).
+8e2k is the next part (`af3918f`, below).
 
 ## 8e2k status (2026-12-15): ChatHelper intake and the delayed cache DONE as pure fns (compile and unit tests only); code `af3918f`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no new client value beyond the cache, no live driver, no vanilla compare
 
@@ -8478,7 +8478,7 @@ None new. Decision 13 of 8e2e (no fade; a visibility cut at 600) is followed.
 - `writing_text`: `PlayerInput.WritingText = true` while the box is open (Main.cs 41812-41813), as an out value.
 
 ### Checks (commands and results, verbatim)
-- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s] in 0.03s` (the last build; the change compiled with no error and no warning from `chat_layer`).
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.03s` (the last build; the change compiled with no error and no warning from `chat_layer`).
 - `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 377 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
 - 4 new tests in `chat_layer::tests`: the layer is in the vanilla table after "Vanilla: Mouse Text" and before "Vanilla: Death Text", at UI scale; the draw record of an open chat with three lines (the layer's record equals the box then the monitor drawn one after the other, as `UiCall` lists; the anchor at (106, 564); three rows; the blinker ticks once); a closed chat draws no box, does not tick, and shows the two lines with time left; a hover on the monitor claims the mouse, and the box does not.
 - The draw-record test uses the synthetic mouse-text fixture (6 px glyphs, 16 px lines, a 500 by 24 `Images/TextBack`): it checks the call order and the counts, not the pixels.
@@ -8497,3 +8497,70 @@ None new. Decision 13 of 8e2e (no fade; a visibility cut at 600) is followed.
 - Code commits: `77e1cf9` (8e2j, `chat_input.rs`), `af3918f` (8e2k, `chat_helper.rs`), `d326bf5` (8e2l, `chat_command.rs`), `0c28713` (8e2n, `chat_layer.rs`). All four are compile and unit tests only; `lib.rs` registers each module. Unit tests at HEAD: 377 passed (trs_ui).
 - No snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no C# change; `server/` and `host/` untouched.
 - Not in these parts: 8e2m (the server commands, decision 2), 8e2h (skip, decision 3), 8e2d (blocked by 15b), and the live drivers.
+
+## 8e2 close-out (2026-12-15)
+
+Compile-only (VALIDATION_RULES item 1): every part builds and its unit tests pass. No snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no C# change (`server/` and `host/` untouched), no client value beyond the UI-only values listed in the part sections. NO live driver is wired and NO vanilla compare was run for any 8e2 part (see the last section).
+
+### Parts table (commits as recorded in the 8e2 sections)
+
+| part | what | status | commits |
+|---|---|---|---|
+| 8e2a | chat tag grammar and item option grammar (`chat_tags.rs`) | DONE (13 fixture tests) | code `21983f9`; scope `2a0d820`; status `3e0abec` |
+| 8e2b | item snippet, slot draw at context 14 (`chat_item.rs`) | DONE; the refused-prefix roll and the box glue are open (D3, D7) | code `b39bba7`; status `1232d70` |
+| 8e2c | glyph snippets in full (`chat_glyph.rs`) | DONE; Steam auto row Blocked (D14) | code `55b36a3`; status `27106ae` |
+| 8e2d | achievement snippet | BLOCKED by 15b (achievement data not ported) | none |
+| 8e2e | chat line containers (`chat_message.rs`) | DONE; closed-chat cut at 600 ticks (D9) | code `cb92da1`; status `27106ae` |
+| 8e2f | `RemadeChatMonitor` state (`chat_monitor.rs`) | DONE | code `e84b783`; status `aaaaf61` |
+| 8e2g | `RemadeChatMonitor.DrawChat` (`chat_monitor.rs`) | DONE; the glue and the tag build are open (D7, D8); correction `08dbd44` | code `abe2d40`; status `aaaaf61`, `08dbd44` |
+| 8e2h | `LegacyChatMonitor` | SKIP proposed (not used by this build, Main.cs 68175); awaits D11 | none |
+| 8e2i | `Main.DrawPlayerChat`, the box (`chat_box.rs`) | DONE; the TextBack name check open (D17) | code `e90a09e`; status `aaaaf61` |
+| 8e2j | chat input state machine (`chat_input.rs`) | DONE; the send path is an out event (D1) | code `77e1cf9`; status `bd9da8c` |
+| 8e2k | `ChatHelper` intake and delayed cache (`chat_helper.rs`) | DONE; the overhead state is open (D10) | code `af3918f`; status `bd9da8c` |
+| 8e2l | command client part: parse, aliases, pending hooks (`chat_command.rs`) | DONE; the Emoji and RPS hooks are pending (D2) | code `d326bf5`; status `bd9da8c` |
+| 8e2m | the chat commands, server side (`Chat/Commands/`, 16 files) | BLOCKED: waits for decision 2 (D2) | none |
+| 8e2n | layer 34 driver (`chat_layer.rs`) | DONE (draw-record test of an open chat with three lines) | code `0c28713`; status `bd9da8c` |
+
+Part sizes: `chat_input.rs` 524 lines with its tests (about 330 without), the only part over the ~500 guideline, which is noted in its status; the others are 250 to 273 lines with tests.
+
+### Skipped and blocked parts
+- **8e2d (achievement snippet): blocked by 15b.** The `Blocked` path of `chat.rs` stands; an achievement tag stops a container (`ChatError::Blocked`) and the monitor does not add the message (8e2f gap 1).
+- **8e2h (`LegacyChatMonitor`): skip proposed.** This build creates `RemadeChatMonitor` (Main.cs 68175); the legacy path is dead. Decision D11.
+- **8e2m (chat commands, server side): blocked, waits for decision 2.** The client parse is done (8e2l); the bodies run on the server (`server/`, never hand-edited) and the roll and rock-paper-scissors commands use the RNG.
+
+### Open decisions, grouped and deduplicated
+The numbers of the 8e2 sections collide (13 is used for the closed-chat fade in 8e2e and for the tag build in 8e2g; 12 and 13 are used in 8e2b and 8e2g; 14 and 15 in 8e2i and 14 as a count correction in 8e2e). Each decision below has ONE id here, with its source in brackets. Nothing in this list is decided.
+
+*Chat send and command processing*
+- **D1. The chat send path** (scope 1; 8e2j). The client's text leaves as an out event (`SendChat`). A new command kind for the chat text, or the existing managed network path? A command kind needs the user's OK (snapshot or CALL op).
+- **D2. Command processing side** (scope 2; 8e2l, 8e2m; 8e2l gap 1). Which side owns the commands: the managed server (as now) or the sim? This covers the roll and rock-paper-scissors RNG, the Emoji and RPS client hooks (`pending_hook`: the emote bubble, the consume, and `Main.rand` on the client), and the netMode 0 local processing (`ProcessIncomingMessage`, Main.cs 18561-18567). 8e2m waits for this.
+- **D3. A refused prefix in a chat item tag** (8e2b decision 11). `[i/pN:id]` with a prefix that does not fit the item: vanilla rolls `Main.rand` (`Next(4)`, `RollAPrefix`). Options: (a) roll with the client's `Main.rand` as vanilla (recommended, the port's `held` list shows where), (b) drop the held prefixes, (c) show the prefix unapplied.
+
+*Chat state, draw and glue*
+- **D4. `drawingPlayerChat` (open flag)** (scope 4; 8e2i decision 15). Client-kept (the proposal, implemented in `ChatInputState`) or a snapshot field (`PLAYER_WORLD_DRAWING_CHAT`, unused in Rust). A snapshot field needs the user's OK.
+- **D5. Client-kept UI values to confirm** (scope 9 and the rule of decision 22; 8e2i decision 14; 8e2j). Kept by the client, not in the snapshot: `ChatInputState` (`drawing_player_chat`, `chat_text`, `chat_release`, `input_text_enter`, `input_text_escape`, `ime_composition_active`; the three flags mirror globals shared with the sign UI), `ChatBoxState` (`textBlinkerCount`, `textBlinkerState`), `ChatMonitor` (`messages`, `start_chat_line`, `show_count`, `last_chat_width_limit`), `ChatHelperState` (the delayed cache), and the glyph style `GLYPH_STYLE` (UI-only, 8e2c). Confirm each.
+- **D6. Item box glue: shape and order** (8e2b decision 12; 8e2g decision 12). The monitor and the box take a caller callback (`item_box`), run after each row's text; the alternative is a closure inside `draw_snippets` (a change to shared `textdraw.rs`). Also: the draw order inside a row (8e2g gap 1: vanilla draws the item box in place; the port draws the boxes after the row's text). A call-order difference only; confirm before the first draw compare.
+- **D7. Item tag build site and the roll source** (8e2g decision 13; the numbering clash with 8e2e 13 is resolved here as D7). Where the `ItemTag` is built (at parse time in the container, as vanilla's `ItemTagHandler.Generator`) and where the rolls of D3 come from. Needed before any real item draw in the chat.
+- **D8. Closed-chat fade** (8e2e decision 13). Vanilla has no alpha: a line shows while its timer is above 0 and then disappears at tick 600. The port follows that. A soft fade would be a vanilla difference (user decision).
+- **D9. The `RemadeChatMonitor` width and cut** is not a decision (no open question): the wrap uses `Main.ChatLineWidthLimit` (8e2f). Listed only so the close-out is complete. (Duplicate of D8 in the 8e2e numbering: the cut is D8.)
+- **D10. Overhead bubble state** (8e2k, new). `chatOverhead` (`timeLeft`, text, colour) is a player field, ticked by the host (service 201000), not in the snapshot. Client value, or snapshot field (needs the user's OK)?
+- **D11. `LegacyChatMonitor`** (scope 3; 8e2h). Skip (proposed) or port for the parity record.
+
+*Platform text and network text*
+- **D12. IME composition** (scope 7; 8e2i gap 2; 8e2n gap 1). The composition string is an input (empty until the platform text input is decided, step 9 or the platform layer). `HandleIME` and `SetIMEPanelAnchor` are not ported.
+- **D13. NetworkText resolution and keyboard text input** (scope 8; 8e2j; 8e2k). The message arrives as a NetworkText; the resolution (`trs_lang`, 8b5) happens on the client (the port: the caller passes resolved text) or on the managed side. The keyboard text input (`GetInputText`, with the backspace repeat and the clipboard) stays with the platform.
+
+*Data and steam*
+- **D14. Glyph auto row with Steam** (scope 5; 8e2c). `GetAutoRow` returns 0 with Steam off (the 2026-12-10 no-Steam decision), and Blocks when Steam is on. Confirm the Steam mapping is not needed.
+- **D15. Achievement snippet and data** (scope 6; 8e2d). The snippet waits for 15b. Confirm the order (8e2d after 15b).
+
+*Checks, not decisions*
+- **D16. Glyph parameters.** `GlyphsScale`/`GlyphsOffset` of the chat's glyph draw were not checked against pristine (8e2g gap 5). Check before any compare.
+- **D17. TextBack asset name.** `Images/TextBack` is the convention (8e2i gap 1); the probe's asset table does not list it yet. Check before the first live draw.
+- **D18. Corrections already applied (no decision):** `ChatColors` has 7 entries, not 20; the glyph key table has 26, not 27 (8e2e decision 14, a count correction); the stale `Blocked` item text is fixed (8e2b); the scope's "decision 5" (glyph auto row) and "decision 6" (achievement) are D14 and D15 here.
+- **D19. The brief's wheel and PageUp and PageDown chat scroll does not exist in the pristine chat.** The pristine scroll is the held Up and Down keys only (8e2j). Nothing was added. Decision needed only for a feature beyond vanilla.
+
+### No live driver and no vanilla compare
+- No 8e2 part is called per frame: no live driver is wired for the chat (the layer runner, the input loop, the message intake and the send are the caller's, step 8's remaining glue). The chat is not in the probe's per-call compare; `tests/text_chat.rs` checks the parse rows only (34 rows, 4 real item rows), and the draw checks are fixture draw records (synthetic 6 px font, synthetic textures), not pixels.
+- No `--mode ui-record` compare, no sweep, no battery, no vanilla run was made for any 8e2 part (VALIDATION_RULES item 1). The visual check waits for the playable client and the user's go.
+- The vanilla differences that exist on purpose are none in the 8e2 parts; the two differences to watch are D6 (the call order inside a row) and the trim's negative cut (8e2j gap 3: vanilla throws, the port stops; not reached at real widths).
