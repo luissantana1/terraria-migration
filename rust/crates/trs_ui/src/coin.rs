@@ -1,13 +1,15 @@
 //! CoinSlot animation state (plan 70, 8d3a; decision 53: client-kept, no snapshot field, no input bit).
 //!
 //! Port of pristine `Terraria/UI/CoinSlot.cs` (lines 9-38 constants and tables, 40-126 `CoinEntry`, 128-172 the
-//! animation update, 180-229 `CoinDrawState` and the draw of a coin, 231-242 `Custom` (not ported, 8g9b), 274-308
+//! animation update, 180-229 `CoinDrawState` and the draw of a coin, 231-242 `Custom` (8g10c: the custom currency entries, `CoinSlotState::custom`), 274-308
 //! `UpdateSlotAnims` and `ForceSlotState`, 310-330 `UpdateDrawState`). The arithmetic is f32 and follows vanilla's
 //! operation order. The state is keyed on the tables only: no clock and no random draw.
 //!
 //! Scope of this module: the state, the animation step and the draw-state values. The drawing of the coin (texture,
 //! `DrawItemCoin`) is 8d3b. Contexts 3 and 4 use `ChestEntries[200]` (plan 70, 8d5a; held here as `CoinSlotState::chest`):
 //! the world chest's slots 0-39 draw through it. `Savings[4]` is held (state only); the bank-coin callers come with 8d5b and 8d5c.
+
+use std::collections::BTreeMap;
 
 use terraria_rs::item::id_sets::COMMON_COIN;
 use terraria_rs::player::PLAYER_FX_COIN_STATE;
@@ -245,6 +247,9 @@ pub struct CoinSlotState {
     pub inventory: [CoinEntry; INVENTORY_LEN],
     pub chest: [CoinEntry; CHEST_LEN],
     pub savings: [CoinEntry; SAVINGS_LEN],
+    /// `CoinSlot.Custom` (8g10c): one entry per custom currency, keyed by its coin item id (`CoinSlot.UpdateCustom`). Created on
+    /// the first draw of the currency, as vanilla's `CoinEntryRef` dictionary.
+    pub custom: BTreeMap<i32, CoinEntry>,
 }
 
 impl Default for CoinSlotState {
@@ -253,6 +258,7 @@ impl Default for CoinSlotState {
             inventory: [CoinEntry::default(); INVENTORY_LEN],
             chest: [CoinEntry::default(); CHEST_LEN],
             savings: [CoinEntry::default(); SAVINGS_LEN],
+            custom: BTreeMap::new(),
         }
     }
 }
@@ -263,8 +269,13 @@ impl CoinSlotState {
         self.savings[slot].update_state(71 + slot as i32, count, SAVINGS_COIN_JUMP_SCALE)
     }
 
+    /// `CoinSlot.UpdateCustom(customCurrencyID, count)` (8g10c): the custom currency's coin state, savings jump scale.
+    pub fn update_custom(&mut self, coin_item: i32, count: i32) -> CoinDrawState {
+        self.custom.entry(coin_item).or_default().update_state(coin_item, count, SAVINGS_COIN_JUMP_SCALE)
+    }
+
     /// `CoinSlot.UpdateSlotAnims`: one step for every entry held here, once per frame (`Main.Draw`, Main.cs 45869).
-    /// The vanilla order is Savings, then the chest entries, then the inventory entries.
+    /// The vanilla order is Savings, then the chest entries, then the inventory entries, then the custom entries.
     pub fn update_slot_anims(&mut self) {
         for e in self.savings.iter_mut() {
             e.update_anim();
@@ -273,6 +284,9 @@ impl CoinSlotState {
             e.update_anim();
         }
         for e in self.inventory.iter_mut() {
+            e.update_anim();
+        }
+        for e in self.custom.values_mut() {
             e.update_anim();
         }
     }

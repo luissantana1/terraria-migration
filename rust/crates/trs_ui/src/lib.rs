@@ -19,6 +19,7 @@ pub mod crafting_glow;
 pub mod crafting_layout;
 pub mod crafting_pips;
 pub mod coin;
+pub mod custom_currency;
 pub mod creative_filters;
 pub mod creative_infinite;
 pub mod creative_sacrifice;
