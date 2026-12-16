@@ -55,6 +55,10 @@ pub enum Widget {
     CharListItem(crate::character_list_item::CharListItem),
     /// `UIDifficultyButton` (8g2b, `difficulty_button.rs`).
     DifficultyButton(crate::difficulty_button::DifficultyButton),
+    /// `UIHairStyleButton` (8g2c, `creation_buttons.rs`).
+    HairStyleButton(crate::creation_buttons::HairStyleButton),
+    /// `UIClothStyleButton` (8g2c, `creation_buttons.rs`).
+    ClothStyleButton(crate::creation_buttons::ClothStyleButton),
 }
 
 impl Widget {
@@ -98,6 +102,8 @@ impl Widget {
             Widget::CharacterPreview(c) => c.draw_self(dims, batch),
             Widget::CharListItem(i) => i.draw_self(id, tree, &input.text, batch),
             Widget::DifficultyButton(b) => b.draw_self(id, tree, batch),
+            Widget::HairStyleButton(b) => b.draw_self(id, tree, batch),
+            Widget::ClothStyleButton(b) => b.draw_self(id, tree, batch),
         }
     }
 }
@@ -123,6 +129,12 @@ pub fn event_post(tree: &mut ElementTree, id: NodeId, kind: MouseKind, target: N
     let is_target = target == id;
     if let Widget::Scrollbar(_) = tree.get(id).widget {
         scrollbar_post(tree, id, kind, is_target, mouse);
+        return;
+    }
+    if matches!(tree.get(id).widget, Widget::HairStyleButton(_) | Widget::ClothStyleButton(_)) {
+        if matches!(kind, MouseKind::MouseOver | MouseKind::MouseOut) {
+            crate::creation_buttons::event_post(tree, id, kind == MouseKind::MouseOver);
+        }
         return;
     }
     match &mut tree.get_mut(id).widget {
@@ -525,7 +537,7 @@ pub struct ImageButton {
 
 impl ImageButton {
     /// `DrawSelf` (UIImageButton.cs 428-436): the texture at the position with `Color` times the visibility, then the hover border.
-    fn draw_self(&self, dims: CalculatedStyle, hovering: bool, batch: &mut UiBatch) -> Result<(), UiError> {
+    pub(crate) fn draw_self(&self, dims: CalculatedStyle, hovering: bool, batch: &mut UiBatch) -> Result<(), UiError> {
         let alpha = if hovering { self.visibility_active } else { self.visibility_inactive };
         let pos = dims.position();
         batch.draw_at(self.texture.id, self.texture.size, self.frame, pos, color_mul(self.color, alpha), 0.0, [0.0; 2], [1.0; 2], 0, 0.0)?;
