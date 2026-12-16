@@ -9628,3 +9628,55 @@ Sums of the Rust estimates: 8f1 about 1,400 (4 parts), 8f2 about 2,050 (6 parts)
 ### Gates for this section
 Docs only. Each part is compile-only (`cargo build --release --workspace`, and the server and host C# builds with 0 errors). The generated table (8f3a2) is a `tools/rewriter` mode, and `host/` and `server/` are not edited by hand. A snapshot bump (decision 6b) or a save-format change (decision 3) is a major change: the full gate set runs for it, and the user approves it first. The visual check of the map waits for the playable client (the user's quiet machine).
 
+
+## 8f1a-c status (2026-12-16): the map overlay context (8f1a), the pings and the small layers (8f1b) and the minimap frame (8f1c) DONE as draws and pure fns (compile and unit tests only); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no live driver, no vanilla compare; layer 16 (8f1d) NOT built here
+
+### Commits
+- `85e76eb` 8f1a: `trs_ui/src/map_overlay.rs` (new; `lib.rs` line 43).
+- `fb76e0b` 8f1b: `trs_ui/src/map_layers.rs` (new; `lib.rs` line 43).
+- `c1beb7a` 8f1c: `trs_ui/src/minimap_frame.rs` (new; `lib.rs` line 56).
+- This docs commit: this section (plan 70 only).
+
+### What is in
+- **8f1a** (`map_overlay.rs`, pristine `Map/MapOverlayDrawContext.cs` 1-238, `DataStructures/SpriteFrame.cs`): `SpriteFrame` (source rectangle with the padding 2 off unless the sheet has one column or row), `MapOverlayDrawContext` (the map transform, the clip, `draw` (the 4-arg overload), `draw_colored` (the 7-arg, with the hover scale), `unclamped_draw_region`, `clamped_draw_region`, `draw_clamped` with the off-screen arrow at cell (2, 1) of a 3 by 3 sheet), `DrawResult { is_mouse_over }`, `ClampedOut { result, on_screen }`. The four clamp branches are one shared function (`clamp_steps`), used by both the region and `DrawClamped`, in vanilla's order. `cs_int` is the C# `(int)` of a float (`i32::MIN` for NaN and out of range, the x86 result). The mouse and the screen are per-frame fields of the context.
+- **8f1b** (`map_layers.rs`, pristine `Map/PingMapLayer.cs`, `MapIconOverlay.cs`, `IMapLayer.cs`, `SpawnMapLayer.cs`, `TeamBasedSpawnMapLayer.cs`, `BossBagMapLayer.cs`, `DigtoiseMapLayer.cs`, `Main.TriggerPing` 57800-57811): `PingState` (100 slots, lowest free slot first, `add` drops the 101st), `trigger_ping` (local add; the send is an out event `Some(position)` at `netMode == 1`), `draw_ping_layer` (frame `(int)(age * 10) % 5`, removal after the draw once age is over 15 s), `draw_spawn_layer`, `draw_team_spawn_layer`, `draw_boss_bag_layer` (tile centre `(int)X >> 4`, plus 0.5), `draw_digtoise_layer` (cell 1 when facing left), the `MapLayer` enum and `MapIconOverlay::draw` (layers in order, opacity `alpha / 255`). Hover texts are out values (`Option<String>`), drawn by the caller's mouse text.
+- **8f1c** (`minimap_frame.rs`, pristine `GameContent/UI/Minimap/MinimapFrame.cs`, `MinimapFrameManager.cs`, `MinimapFrameTemplate.cs`): `TEMPLATES` (the nine frames with their offsets and button positions, from the `num` and `num2` sums of the source), `select_template` (the first frame, "Default", for an unknown name: `SelectionHolder.SetActiveFrame`), `update` (the highlights read and cleared, the button under the mouse highlighted, the click), `draw_to` (update, then the background), `draw_background` (black at `(x - 6, y - 6)`, 244 by 244, at `Color.Black * alpha`), `draw_foreground` (the frame at `position + offset`, then the highlighted hover textures), `frame_asset` and `button_asset` (the `Images/UI/Minimap/<name>/...` names).
+
+### Tests (run)
+- `cargo build --release -p trs_ui`: `Finished` (no error; no warning in the three new files).
+- `timeout 100 cargo test --release --lib -p trs_ui map_overlay`: 7 passed. `... map_layers`: 10 passed. `... minimap_frame`: 8 passed.
+- `timeout 100 cargo test --release --lib -p trs_ui`: 502 passed, 0 failed (before 8f1: 477).
+- The tests are draw-record checks on fixtures: the sprite positions, sources, origins and colours (3 markers at 3 zooms; the off-screen clamp at `(-100, 300)` moves to `(30, 302)` with the arrow; the frame cells of a 20 by 50 and a 60 by 10 sheet; the ping ages and expiry at 2.35, 15.5 and 17.5 s; the spawn point and bed hover texts; the boss bag at tile `(6, 3)`; the Digtoise facing; the three zoom starts 1.05, 0.5, 2.0 for the zoom steps; the hit box of 22 px around a 10 px texture).
+
+### Caller inputs (per frame, not in the snapshot unless said)
+- **8f1a:** `MapOverlayDrawContext` fields: map position, offset, clip, `mapScale`, draw scale, opacity (`alpha / 255`), `Main.MouseScreen`, `Main.screenWidth` and `screenHeight`; the textures (`Tex` by name).
+- **8f1b:** `SpawnIn`: `Main.spawnTileX` and `spawnTileY`, the local player's `SpawnX` and `SpawnY` (both NOT checked against the snapshot yet), `Main.teamBasedSpawnsSeed`, the hover texts. `TeamSpawnIn`: the local team, `ExtraSpawnPointManager.TryGetExtraSpawnPointForTeam` (managed), the text. `BossBagItem` list: the active boss-bag world items in slot order, with `Center`, `Name` and the ready map icon (`ItemMapIconRenderer`). `DigtoiseIn`: the first own projectile of types 1098 and 1123 (`Bottom`, `spriteDirection`). The clock `now` in seconds (`DateTime.Now` in vanilla).
+- **8f1c:** `MinimapIn`: the active frame name (the client setting `MinimapFrame`), the position, `Main.mouseX` and `mouseY`, `mouseLeft` and `mouseLeftRelease`, `IgnoreMouseInterface`, `controlTorch`, `Main.mapMinimapScale`, `Main.mapMinimapAlpha`.
+
+### Client-kept structs (flagged for the user, as the pattern asks)
+1. **`PingState`** (8f1b, `map_layers.rs`): the ping list, `SlotVector<Ping>(100)` in vanilla; each ping keeps its position and the time it was added. UI-only, not in the snapshot, not sent (pings are local, see the gap).
+2. **`MinimapButtonState`** (8f1c, `minimap_frame.rs`): the three `IsHighlighted` flags (zoom in, zoom out, reset). They persist from one update to the next (the sound rule reads the last frame's).
+- No other new client-kept value. `MapViewState` (the scope's name) is NOT a struct: its six values are the fields of `MapOverlayDrawContext`, passed by the caller. The minimap's `mapMinimapScale` and `mapMinimapAlpha` are the existing client settings (caller inputs; the clicks write the scale as an out value).
+
+### Vanilla differences and gaps (named, not changed)
+1. **Pings are local only** (the named gap; the relay is step 13). `trigger_ping` reports the send as an out event at `netMode == 1`; nothing is sent. No command kind, input bit or snapshot field added.
+2. **Ping iteration order:** vanilla `SlotVector` enumeration order is not read yet. The port draws in slot order, with the lowest free slot reused first (as `sky_ambient.rs` does). Open point; it changes the draw order only when two pings overlap.
+3. **The clock:** the ping's `DateTime.Now` is the caller's `now` (seconds). The expiry and the frame use it as vanilla does.
+4. **`BossBagMapLayer` calls `Main.instance.LoadItem(type)`** before it requests the map icon. The port does not load items here: the caller must load the icon before it passes the item (not done here, a caller duty).
+5. **`SelectionHolder` fallback:** an unknown frame name falls back to the first option ("Default"), as `SetActiveFrame` does (MinimapFrameManager, `SelectionHolder.cs`). The saved choice is the caller's (the preferences key `MinimapFrame`).
+6. **Float to int:** the clamp uses `cs_int`, so a zero denominator gives vanilla's `i32::MIN`, not Rust's saturation. Finite values truncate as C# does.
+7. **Team spawn point** (`TryGetExtraSpawnPointForTeam`) is managed; it is a caller input, not in the snapshot.
+8. **Spawn tiles and the bed:** `Main.spawnTileX`, `spawnTileY` and `SpawnX`, `SpawnY` are caller inputs. Whether they are in the snapshot is NOT checked here (to check before the live compare).
+9. **Colour:** `Color.White * opacity`, `Color.Black * alpha` and `color * opacity` use `color_mul` (the FNA truncation of decision 98). Confirm at the live compare.
+10. **Minimap clicks** are out values (`mapMinimapScale` written by the caller). Vanilla writes `Main.mapMinimapScale` directly. The same value results once the caller stores it.
+
+### Not run
+- No vanilla compare (the UI probe's per-layer draw records, `tools/rewriter --mode ui-record`): the draws are checked by the fixture tests only.
+- No live driver, no client play test, no visual check (the user's quiet machine).
+- Layer 16 (`DrawInterface_16_MapOrMinimap`, the minimap branch of `DrawMap` and the `mH` write) is 8f1d and is NOT built here: `MinimapFrame::draw_to` has no caller yet.
+- The workspace build (`cargo build --release --workspace`) and the server and host C# builds were not run (the part gate is `trs_ui`, as the task says).
+
+### Open questions for the user
+- Confirm the two client-kept structs (`PingState`, `MinimapButtonState`) as listed above.
+- The ping draw order (gap 2): slot order is the port's choice until the vanilla enumeration is read. Accept, or read it now?
+- The spawn tiles and `SpawnX`/`SpawnY` in the snapshot (gap 8): if they are not in the snapshot, they need a field (a bump, the user's OK).
