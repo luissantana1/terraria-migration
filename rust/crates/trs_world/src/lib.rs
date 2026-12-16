@@ -6,6 +6,7 @@ pub mod draw;
 pub mod frame;
 pub mod idset;
 pub mod light;
+pub mod map_colour;
 pub mod rng;
 pub mod tables;
 pub mod tile;

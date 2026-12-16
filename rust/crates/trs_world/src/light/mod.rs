@@ -7,7 +7,7 @@ pub mod fast_random;
 pub mod map;
 pub mod scanner;
 pub mod sky;
-mod tile_light;
+pub(crate) mod tile_light;
 
 pub use engine::{Engine, LightView, Rect};
 pub use fast_random::FastRandom;

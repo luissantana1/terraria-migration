@@ -190,7 +190,7 @@ fn multiply_rgba(a: [u8; 4], b: [u8; 4]) -> [u8; 4] {
 }
 
 /// `WorldGen.paintColor(color)`.
-fn paint_color(color: i32) -> [u8; 4] {
+pub(crate) fn paint_color(color: i32) -> [u8; 4] {
     let mut white = [255u8, 255, 255, 255];
     let mut set = |r: u8, g: u8, b: u8| {
         white[0] = r;
