@@ -7604,3 +7604,41 @@ Code: `rust/crates/trs_ui/src/mouse_over.rs` (new), `lib.rs` one line. This sect
 
 ### Split (plan 70 "8e1 scope")
 8e1h DONE (`02a9cc9`). Next: 8e1i (`HoverOverNPCs` and the hook calls), then 8e1j, 8e1k.
+
+## 8e1i status (2026-12-15): layer 39 part B, `HoverOverNPCs` (Main.cs 43893-44023) DONE as a pure stage (compile and unit tests only); code `15c0cbf`; no snapshot bump, no input bit, no CALL op, no ABI change, no new snapshot field, no new client value, no live driver
+
+Code: `rust/crates/trs_ui/src/npc_hover.rs` (new), `mouse_over.rs` (`NpcStageOut` gains the icon id and text, the release flags and `pending_click`; `NpcClick` new; `hit_mouse` public to the crate), `lib.rs` one line. This section is the docs commit after `15c0cbf`. Nothing was run against vanilla (VALIDATION_RULES item 1).
+
+### What is in (exact)
+- `hover_over_npcs(&NpcHoverIn, mouse_text) -> NpcStageOut`: the loop over every slot in order (inactive and shimmer-transparent rows skipped; `CurrentlyShimmerTransparent` with the detect-creature rule), the hitbox (`(int)Bottom.X - frame.Width / 2`, the 64 x 64 box of 87-92, the 20 x 20 centred box of 677, the 60 x 40 box of 695 and 696), `flag2` with the smart cursor's NPC, the gate (85, 341, 629, `aiStyle` 87, `ai[0]`, 694 with `ai[3] == 3`, 690, 488).
+- The elder slime (685): the cursor icon 327 with the empty text (only when no text is up), `noThrow = 4` (when alive), and the free click as a pending command.
+- Other NPCs: the town gate (`townNPC`, or 105, 106, 123, 354, 376, 579, 453, 589 inside the world region), the owned-651, stinky and mouse-interface closes, `HoveringOverAnNPC`, `currentNPCShowingChatBubble`, `noThrow = 4` (alive only), the talk click as a pending command, and the name hover: `GivenOrTypeName` (the housing name when set, else the type name), `: life/lifeMax` when the head (`realLife`, else the NPC itself) has `lifeMax > 1` and `ShowLife`, then `break`.
+- `break` as vanilla: the first NPC with `flag2` ends the loop (after the text when it is written).
+- `NpcClick::Talk(slot)` (`SetTalkNPC`, `CloseAll`, `dropItemCheck`, the chat text, sound 24) and `NpcClick::ElderSlimeFree(slot)` (`TryFreeingElderSlime`, `TransformElderSlime`, sound 22) are NOT run: the stage reports them. `npc_chat_release_clear` and `release_inventory_clear` (gamepad) are the flag writes of the click.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `    Finished \`release\` profile [optimized] target(s) in 3.49s` (no errors, no warnings in the two files).
+- `timeout 100 cargo test --release --lib -p trs_ui npc_hover`: 7 tests, all `ok` (the full run below).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 268 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- Tests: one hostile NPC (name and life, not a chat target), a town NPC with the housing name `Alice` and its life (chat bubble, `noThrow`), the three flag states (nothing; a town NPC in the reach and the smart cursor's NPC, the chat flags with no text; the same NPC under the mouse while dead, the text with no chat and no `noThrow`), a worm segment showing its head's life, the shimmer rule (hidden, and under detect the hunter-friendly ones hidden), the elder slime's icon 327 and `noThrow`, the click pending (`Talk(7)`, the release flags, no click when already talking), and the item stage holding the hover (the NPC stage gets `mouseText` true and writes nothing).
+
+### Gaps (not done in 8e1i, and why)
+1. **The four hooks** (`ResourceSetsManager.TryToHoverOverResources`, `AchievementAdvisor.DrawMouseHover`, `IngameOptions.MouseOver`, `IngameFancyUI.MouseOver`) are NOT ported: no Rust out struct exists for any of them (grep: only the `IngameFancyUI` draw hook in `inworld.rs` and the layer 12 calls). Their `mouseText` and cache writes stay the caller's (8e1h `MouseOverIn::mouse_text`). `AchievementAdvisor.DrawMouseHover` also writes a fake item (`DisplayAndGetFakeItem`, 8e1c's `HoverItem`), so it is not a pure hook.
+2. **The clicks** are pending, not run (a sim command: `SetTalkNPC` and the chat text; `TryFreeingElderSlime`). Until the caller runs them a right click on a town NPC does nothing, which is a vanilla difference: a STOP for the user (decision 1).
+3. **The position**: `NpcRowIn::position` is taken without `netOffset` (the stage adds it, then takes it back). To verify with the host packer, as in 8e1h gap 4.
+4. **The realLife lookup** needs every NPC slot in `npcs` (inactive rows included, `index` equal to the position). The snapshot holds the active rows only; the caller builds the table.
+5. **The draw record is not compared with vanilla**: the NPC stage draws nothing (the text is a cache write). The name's glyphs come with the mouse text draw.
+
+### Decisions needed (the exact missing snapshot fields and the clicks; NOTHING added here)
+1. **The clicks** (`pending_click`): the chat (`SetTalkNPC`, `CloseAll`, the chat text, `GetChat`) and the elder slime's free are sim commands. Options: (a) a new command kind (a new input bit or command kind: the user's go); (b) leave the right click on a town NPC declined until then (a vanilla difference, not recommended). Recommended: (a), with the user's go.
+2. **`NpcRowIn::town_npc`** (`NPC.townNPC`, u8): NOT in the snapshot (`EntitySnap` has no town flag; `town_variant` is the shimmer variant only). Needed for the chat gate of every town NPC and for the housing name hover. Snapshot field (a bump: ask first), recommended.
+3. **`NpcRowIn::hunter_friendly`** (`AppearsFriendlyToHunterPotion`): `catchItem` is NOT in the snapshot and `NPCID.Sets.HunterPotionFriendlyOverride` is a content table. Needed only under the detect-creature potion. Options: a snapshot bool per NPC row (a bump), or the `catchItem` field (a bump).
+4. **`NpcHoverIn::detect_creature`** (`Main.SceneMetrics.PerspectivePlayer.detectCreature`): NOT in the snapshot (the scene metrics are sim state). Needed for the shimmer rule. Snapshot bool (a bump), or a caller input from the sim.
+5. **`NpcHoverIn::owns_651`** (`player.ownedProjectileCounts[651] > 0`): NOT in the snapshot (`PlayerSnap::owned_counts` holds 722 and 970 only). Needed for the town gate. A snapshot count (a bump).
+6. **`NpcHoverIn::stinky`** (`player.stinky`, the stink potion's flag): NOT in the snapshot. Needed for the town gate. Snapshot bool (a bump).
+7. **`NpcHoverIn::talk_npc`** (`player.talkNPC`) and **`tile_interaction_happened`**: NOT in the snapshot. Needed for the click gates only. Snapshot fields (a bump), or the sim's values through the click command of decision 1.
+8. **`NpcHoverIn::smart_showing_genuine`, `smart_npc`** (`SmartInteractShowingGenuine`, `SmartInteractNPC`): the smart cursor's sim-owned values (plan 70 8c1 part 13, paused). Caller inputs for now; the owner is decision 2 of 8e1a.
+9. **`NpcHoverIn::world_region`** (`TileReachCheckSettings.Simple.GetWorldRegion(player)`): computed from the player's position (the caller). No snapshot field.
+
+### Split (plan 70 "8e1 scope")
+8e1h DONE (`02a9cc9`), 8e1i DONE (`15c0cbf`). Next: 8e1j (layer 40, the interact icon and `TryGetAmmo`), then 8e1k (layer 35 and the respawn skip, which needs the decisions above on the command).
