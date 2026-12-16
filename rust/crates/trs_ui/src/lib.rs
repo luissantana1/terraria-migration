@@ -4,6 +4,7 @@
 
 pub mod buff_tooltip;
 pub mod chat;
+pub mod chat_tags;
 pub mod crafting;
 pub mod crafting_glow;
 pub mod crafting_layout;
