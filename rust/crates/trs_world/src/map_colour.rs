@@ -222,7 +222,8 @@ pub trait MapEnv {
     /// The captured scene state (`sceneArea`, `sceneSnowiness`): see [`capture_scene_state`].
     fn scene(&self) -> SceneCapture;
     /// `Main.Map[x, y].Type`: the discovered copy's type at a tile. Vanilla reads it inside the world only for the
-    /// snow scan; the caller answers the same value as the copy holds (8f3a5).
+    /// snow scan; the caller answers the same value as the copy holds (8f3a5). Outside the copy the answer is 0, the
+    /// empty record, so no snow is found there (plan 70 decision 124, a DECIDED DIFFERENCE: vanilla throws).
     fn map_type(&self, x: i32, y: i32) -> u16;
     /// `WorldGen.IsThisAMushroomTree(i, j)`.
     fn is_mushroom_tree(&self, x: i32, y: i32) -> bool;

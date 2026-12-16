@@ -52,7 +52,13 @@ impl<E: MapEnv + ?Sized> MapEnv for CopyView<'_, E> {
         self.env.scene()
     }
     fn map_type(&self, x: i32, y: i32) -> u16 {
-        self.map.tile(x, y).tile_type
+        // DECIDED DIFFERENCE (plan 70 decision 124): vanilla's snow scan reads `Main.Map[x, y]` without a bound and throws
+        // IndexOutOfRangeException near the edges; here a tile outside the copy is empty (type 0), so the scan finds no snow.
+        if self.map.in_bounds(x, y) {
+            self.map.tile(x, y).tile_type
+        } else {
+            0
+        }
     }
     fn is_mushroom_tree(&self, x: i32, y: i32) -> bool {
         self.env.is_mushroom_tree(x, y)
@@ -656,12 +662,29 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "outside the 100 by 60 copy")]
-    fn the_snow_scan_panics_outside_the_copy() {
-        let m = WorldMap::new(100, 60);
+    fn the_snow_scan_reads_outside_the_copy_as_empty() {
+        // Decision 124: outside the copy is empty, so no snow there (vanilla would throw). Inside, the copy's type.
+        let mut m = WorldMap::new(100, 60);
+        m.set_tile(0, 0, MapTile::create(7, 255, 0));
         let env = Env::new(100, 60);
         let view = CopyView { env: &env, map: &m };
-        let _ = view.map_type(-1, 0);
+        assert_eq!(view.map_type(-1, 0), 0);
+        assert_eq!(view.map_type(0, -36), 0);
+        assert_eq!(view.map_type(100, 0), 0);
+        assert_eq!(view.map_type(0, 60), 0);
+        assert_eq!(view.map_type(0, 0), 7);
+    }
+
+    #[test]
+    fn an_update_at_the_left_edge_does_not_panic_and_finds_no_snow() {
+        // The scene area excludes the tile, so the snow scan of 49 copy tiles runs from x = -36: the edge reads are empty.
+        let mut env = Env::new(100, 100);
+        env.scene = SceneCapture { area: MapRect { x: 40, y: 40, w: 20, h: 20 }, snowiness: 0.0 };
+        let w = world(100, 100);
+        let mut m = WorldMap::new(100, 100);
+        m.update(&env, &w, 0, 50, 200);
+        let rock = u16::try_from(crate::map_colour::MapEnv::tables(&env).rock_position).unwrap();
+        assert_eq!(m.tile(0, 50).tile_type, rock, "no snow: the rock entry (rock_position + 0)");
     }
 
     #[test]

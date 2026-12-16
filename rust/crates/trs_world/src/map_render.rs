@@ -417,6 +417,10 @@ impl MapRenderer {
         }
     }
 
+    /// `MapRenderer.DrawChangesToMap` reads `Main.Map[i, j + 1]` and `Main.Map[i + 1, j]` before it checks the piece edge,
+    /// so a changed tile on the last row or column reads one tile past the copy. Vanilla throws there
+    /// (IndexOutOfRangeException). DECIDED DIFFERENCE (plan 70 decision 124): such a read is the empty record, which is
+    /// not changed, so the run stops at the edge and the tile is drawn alone.
     /// `MapRenderer.DrawChangesToMap`: one changed tile and the run of equal changed tiles after it (down, then right when
     /// the run is one tile high). The run is one rectangle. `j` is advanced past the downward run, as the C# `ref j`.
     #[allow(clippy::too_many_arguments)]
@@ -428,7 +432,7 @@ impl MapRenderer {
         let mut num4: i32 = 1;
         let mut num5 = *j + 1;
         loop {
-            let other = *map.tile(i, num5);
+            let other = copy_or_empty(map, i, num5);
             if !other.is_changed() || !mt.equals(&other) || num5 / PIECE_H != ry {
                 break;
             }
@@ -440,7 +444,7 @@ impl MapRenderer {
         if num3 == 1 {
             let mut num5 = i + 1;
             loop {
-                let other = *map.tile(num5, *j);
+                let other = copy_or_empty(map, num5, *j);
                 if !other.is_changed() || !mt.equals(&other) || num5 / PIECE_W != rx {
                     break;
                 }
@@ -450,6 +454,15 @@ impl MapRenderer {
             }
         }
         self.texture.draw_rect(i, j0, num4, num3, colour);
+    }
+}
+
+/// The copy's tile at `(x, y)`, or the empty record outside the copy (decision 124; see `draw_changes`).
+fn copy_or_empty(map: &WorldMap, x: i32, y: i32) -> crate::map_colour::MapTile {
+    if map.in_bounds(x, y) {
+        *map.tile(x, y)
+    } else {
+        crate::map_colour::MapTile::default()
     }
 }
 
@@ -624,5 +637,33 @@ mod tests {
         let mut r = MapRenderer::new(100, 100);
         assert_eq!(r.draw_to_map(&mut map, &tb, MapRect { x: 0, y: 0, w: 100, h: 100 }, false, MAX_MAP_UPDATES), 0);
         assert!(map.tile(5, 5).is_changed(), "the flag stays for a later frame");
+    }
+
+    #[test]
+    fn a_changed_tile_on_the_last_row_or_column_draws_alone_past_the_edge() {
+        // Decision 124: the merge's read one tile past the copy is empty, so no run is taken beyond the edge.
+        let tb = tables();
+        let mut map = WorldMap::new(100, 100);
+        map.set_tile(99, 99, MapTile::create(2, 255, 0));
+        map.set_tile(98, 99, MapTile::create(2, 255, 0));
+        map.set_tile(99, 98, MapTile::create(3, 255, 0));
+        let mut r = MapRenderer::new(100, 100);
+        let n = r.draw_to_map(&mut map, &tb, MapRect { x: 0, y: 0, w: 100, h: 100 }, true, MAX_MAP_UPDATES);
+        // (98, 99) takes (99, 99) with it as a run to the right; (99, 98) is then alone at the edge: two updates.
+        assert_eq!(n, 2, "the run to the right stops at the copy's edge, and the last tile is its own update");
+        for (x, y) in [(99, 99), (98, 99), (99, 98)] {
+            assert!(!map.tile(x, y).is_changed(), "({x}, {y}) is consumed");
+            assert_eq!(r.texture.pixel(x as usize, y as usize), get_map_tile_xna_color(&tb, map.tile(x, y)));
+        }
+    }
+
+    #[test]
+    fn copy_reads_outside_the_copy_are_empty() {
+        let mut map = WorldMap::new(10, 10);
+        map.set_tile(9, 9, MapTile::create(2, 255, 0));
+        assert!(!copy_or_empty(&map, 10, 9).is_changed());
+        assert_eq!(copy_or_empty(&map, 10, 9), MapTile::default());
+        assert_eq!(copy_or_empty(&map, 9, 10), MapTile::default());
+        assert_eq!(copy_or_empty(&map, 9, 9).tile_type, 2);
     }
 }
