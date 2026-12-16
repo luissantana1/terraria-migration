@@ -617,7 +617,7 @@ fn inventory_background(f: &SlotFrame, d: &SlotDraw, gold: bool) -> Result<(&'st
 }
 
 /// `Main.rgbToHsl` (Main.cs 49049-49086), in the float path vanilla uses.
-fn rgb_to_hsl(c: [u8; 4]) -> [f32; 3] {
+pub fn rgb_to_hsl(c: [u8; 4]) -> [f32; 3] {
     let (r, g, b) = (c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0);
     let mx = r.max(g).max(b);
     let mn = r.min(g).min(b);

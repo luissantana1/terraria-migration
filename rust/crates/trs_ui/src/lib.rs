@@ -25,6 +25,8 @@ pub mod equip;
 pub mod fonts;
 pub mod glow;
 pub mod hair_window;
+pub mod hair_window_buy;
+pub mod hair_window_picker;
 pub mod ingame;
 pub mod inworld;
 pub mod input;
