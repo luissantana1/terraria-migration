@@ -31,6 +31,7 @@ use crate::creative_item_filters::{self as filters, ItemEntry, ItemFilter, ICONS
 use crate::creative_item_grid::{self as grid, GridDraw, GridItem, GridOut};
 use crate::creative_item_sorting::{sort_entries, WINDOW_PRIORITIZED, WINDOW_STEPS};
 use crate::creative_powers_menu::InfinitePage;
+use crate::creative_sacrifice::{self as sacrifice, SacrificeDraw, SacrificeNodes, SacrificeOut, SacrificeRequest, SacrificeResult, SacrificeState, SacrificeTexts, SacrificeView};
 use crate::draw::Assets;
 use crate::list;
 use crate::style::{Rect, StyleDimension as SD};
@@ -74,6 +75,8 @@ pub struct InfiniteState {
     pub last_edit_id: i32,
     /// The grid's contents: the filtered and sorted entries, as the grid shows them.
     pub contents: Vec<GridItem>,
+    /// The sacrifice page's state (8g8c).
+    pub sacrifice: SacrificeState,
 }
 
 /// The element ids of the window.
@@ -83,6 +86,8 @@ pub struct InfiniteNodes {
     /// The infinites container (`_containerInfinites`) and the sacrifice container (`_containerSacrifice`, filled by 8g8c).
     pub infinites: NodeId,
     pub sacrifice: NodeId,
+    /// The sacrifice panel and its children (8g8c).
+    pub sacrifice_nodes: SacrificeNodes,
     /// The infinites panel (`CreateBasicPanel`), the wrapped search bar and its text box, the list, the grid, the scroll bar.
     pub panel: NodeId,
     pub search: NodeId,
@@ -100,6 +105,8 @@ pub struct InfiniteNodes {
 pub struct InfiniteTexts {
     /// `UIWrappedSearchBar`'s empty text.
     pub search_placeholder: String,
+    /// `CreativePowers.ConfirmInfiniteItemSacrifice`.
+    pub confirm_label: String,
 }
 
 /// The caller inputs of the window (per frame).
@@ -111,6 +118,8 @@ pub struct InfiniteInput<'a> {
     pub last_edit_id: i32,
     /// The items with research progress, in `ForEachItemWithResearchProgress` order, as `ItemEntry` records.
     pub progress: &'a [ItemEntry],
+    /// The slot's sacrifice numbers and the mouse item (8g8c).
+    pub sacrifice: SacrificeView,
 }
 
 /// The out events of the window.
@@ -124,6 +133,8 @@ pub enum InfiniteOut {
     SearchOpen,
     /// The search cancel button was clicked: the text is cleared (`searchCancelButton_OnClick`).
     SearchCleared,
+    /// The sacrifice page's events (8g8c).
+    Sacrifice(SacrificeOut),
 }
 
 /// The draw record of the infinites page: the panel, the search box, the grid's cells and the filter tabs.
@@ -159,6 +170,8 @@ pub struct InfiniteDraw {
     pub search: Option<SearchDraw>,
     pub grid: Option<GridDraw>,
     pub tabs: Vec<TabDraw>,
+    /// The sacrifice page (8g8c), on the research page only.
+    pub sacrifice: Option<SacrificeDraw>,
 }
 
 fn container(tree: &mut ElementTree, name: &str) -> NodeId {
@@ -173,11 +186,12 @@ fn container(tree: &mut ElementTree, name: &str) -> NodeId {
 /// The constructor and `BuildPage`: the window's two containers, the infinites panel with the search bar, the list and its scroll
 /// bar, the item grid, the filter row (at `Left` 20), and the first contents. `window` is the menu's placeholder element, which must
 /// have no children yet.
-pub fn build(tree: &mut ElementTree, assets: &Assets, window: NodeId, input: &InfiniteInput) -> (InfiniteState, InfiniteNodes) {
+pub fn build(tree: &mut ElementTree, assets: &Assets, window: NodeId, input: &InfiniteInput, texts: &InfiniteTexts) -> (InfiniteState, InfiniteNodes) {
     let infinites = container(tree, "UICreativeInfinitesContainer");
     tree.append(window, infinites);
     let sacrifice = container(tree, "UICreativeSacrificeContainer");
     tree.append(window, sacrifice);
+    let sacrifice_nodes = sacrifice::build(tree, assets, sacrifice, &SacrificeTexts { confirm_label: texts.confirm_label.clone() });
 
     // CreateBasicPanel: the full width, 38 less than the parent, 38 from the top.
     let panel = widgets::new_panel(tree, assets, None);
@@ -227,6 +241,7 @@ pub fn build(tree: &mut ElementTree, assets: &Assets, window: NodeId, input: &In
         window,
         infinites,
         sacrifice,
+        sacrifice_nodes,
         panel,
         search,
         search_box,
@@ -236,7 +251,15 @@ pub fn build(tree: &mut ElementTree, assets: &Assets, window: NodeId, input: &In
         scrollbar,
         filters: filter_nodes,
     };
-    let mut state = InfiniteState { show_sacrifices: false, filters: set, search: String::new(), last_tracker: None, last_edit_id: -1, contents: Vec::new() };
+    let mut state = InfiniteState {
+        show_sacrifices: false,
+        filters: set,
+        search: String::new(),
+        last_tracker: None,
+        last_edit_id: -1,
+        contents: Vec::new(),
+        sacrifice: SacrificeState::default(),
+    };
     update_contents(tree, &nodes, &mut state, input.progress);
     (state, nodes)
 }
@@ -257,7 +280,7 @@ pub fn update_contents(tree: &mut ElementTree, nodes: &InfiniteNodes, state: &mu
 
 /// `UICreativeInfiniteItemsDisplay_OnUpdate`: the tracker and edit check (a change rebuilds the contents), the attached container
 /// (the page's), and the mouse interface while a panel is hovered. The sacrifice animation is 8g8c's.
-pub fn update(tree: &mut ElementTree, nodes: &InfiniteNodes, state: &mut InfiniteState, input: &InfiniteInput) -> Vec<InfiniteOut> {
+pub fn update(tree: &mut ElementTree, nodes: &InfiniteNodes, state: &mut InfiniteState, input: &InfiniteInput, rng: &mut dyn FnMut() -> [f32; 2]) -> Vec<InfiniteOut> {
     if state.last_tracker != Some(input.tracker_id) {
         state.last_tracker = Some(input.tracker_id);
         state.last_edit_id = -1;
@@ -268,7 +291,12 @@ pub fn update(tree: &mut ElementTree, nodes: &InfiniteNodes, state: &mut Infinit
     }
     tree.remove_all_children(nodes.window);
     tree.append(nodes.window, if state.show_sacrifices { nodes.sacrifice } else { nodes.infinites });
+    // UpdateSacrificeAnimation: every update, on either page.
+    sacrifice::tick(&mut state.sacrifice);
     let mut outs = Vec::new();
+    if state.show_sacrifices {
+        outs.extend(sacrifice::update(tree, &nodes.sacrifice_nodes, &mut state.sacrifice, &input.sacrifice, rng).into_iter().map(InfiniteOut::Sacrifice));
+    }
     if hovered(tree, nodes, state) {
         outs.push(InfiniteOut::MouseInterface);
     }
@@ -278,7 +306,7 @@ pub fn update(tree: &mut ElementTree, nodes: &InfiniteNodes, state: &mut Infinit
 /// `_hovered`: the panels and the filter row are hovered (the sacrifice panel is 8g8c's).
 fn hovered(tree: &ElementTree, nodes: &InfiniteNodes, state: &InfiniteState) -> bool {
     if state.show_sacrifices {
-        return false;
+        return tree.get(nodes.sacrifice_nodes.panel).is_mouse_hovering;
     }
     tree.get(nodes.panel).is_mouse_hovering || tree.get(nodes.filters.root).is_mouse_hovering
 }
@@ -305,7 +333,14 @@ pub fn set_search(tree: &mut ElementTree, nodes: &InfiniteNodes, state: &mut Inf
 
 /// A left click on a node of the window: the search box or its button (`SearchOpen`), the search cancel (`SearchCleared`, the text
 /// is cleared), or a filter tab (its click rule). Other nodes are not the window's.
-pub fn click(tree: &mut ElementTree, nodes: &InfiniteNodes, state: &mut InfiniteState, progress: &[ItemEntry], target: NodeId) -> Vec<InfiniteOut> {
+pub fn click(tree: &mut ElementTree, nodes: &InfiniteNodes, state: &mut InfiniteState, input: &InfiniteInput, target: NodeId) -> Vec<InfiniteOut> {
+    let progress = input.progress;
+    if state.show_sacrifices {
+        if target == nodes.sacrifice_nodes.confirm {
+            return vec![InfiniteOut::Sacrifice(sacrifice::request(&input.sacrifice))];
+        }
+        return Vec::new();
+    }
     if target == nodes.search || target == nodes.search_box || target == nodes.search_text {
         return vec![InfiniteOut::SearchOpen];
     }
@@ -317,6 +352,21 @@ pub fn click(tree: &mut ElementTree, nodes: &InfiniteNodes, state: &mut Infinite
         click_filter(tree, nodes, state, progress, index);
     }
     Vec::new()
+}
+
+/// `SacrificeWhatYouCan` (the menu's forward): the request for the caller's sacrifice.
+pub fn sacrifice_what_you_can(input: &InfiniteInput) -> Vec<InfiniteOut> {
+    vec![InfiniteOut::Sacrifice(sacrifice::request(&input.sacrifice))]
+}
+
+/// The caller's reply to a sacrifice request (`SacrificeItem`'s result and the amount it took).
+pub fn apply_sacrifice_result(state: &mut InfiniteState, req: SacrificeRequest, result: SacrificeResult, amount_sacrificed: i32) {
+    sacrifice::apply_result(&mut state.sacrifice, req, result, amount_sacrificed);
+}
+
+/// `StopPlayingAnimation` (the menu's forward).
+pub fn stop_playing_animation(state: &mut InfiniteState) {
+    sacrifice::stop(&mut state.sacrifice);
 }
 
 /// The grid's items with the caller's current research flags (the grid reads the tracker when it draws).
@@ -331,9 +381,9 @@ fn current_items(contents: &[GridItem], progress: &[ItemEntry]) -> Vec<GridItem>
         .collect()
 }
 
-/// `Draw` of the infinites page: the panel, the search box, the grid over the list's culling area, and the filter tabs (each tab's
-/// update runs here: its name while hovered, its frame and icon colour). `mouse` is the mouse position and `ignore_mouse_interface`
-/// `PlayerInput.IgnoreMouseInterface`. The sacrifice page draws nothing here (8g8c).
+/// `Draw`: the infinites page (the panel, the search box, the grid over the list's culling area, and the filter tabs; each tab's update
+/// runs here: its name while hovered, its frame and icon colour) or the sacrifice page (8g8c). `mouse` is the mouse position and
+/// `ignore_mouse_interface` `PlayerInput.IgnoreMouseInterface`.
 pub fn draw(
     tree: &ElementTree,
     assets: &Assets,
@@ -347,6 +397,8 @@ pub fn draw(
     let mut record = InfiniteDraw::default();
     let mut outs = Vec::new();
     if state.show_sacrifices {
+        let texts = SacrificeTexts { confirm_label: texts.confirm_label.clone() };
+        record.sacrifice = Some(sacrifice::draw(tree, assets, &nodes.sacrifice_nodes, &state.sacrifice, &texts));
         return (record, outs);
     }
     let (background, border) = panel_colours();
@@ -387,6 +439,7 @@ pub fn draw(
 mod tests {
     use super::*;
     use crate::creative_item_filters::window_filter_set;
+    use crate::creative_sacrifice::SacrificeView;
     use crate::style::CalculatedStyle;
 
     fn entry(item_type: i32, name: &str, group: i32, newly: bool, fully: bool) -> ItemEntry {
@@ -417,6 +470,9 @@ mod tests {
         let fonts = crate::bestiary_screen::tests::empty_fonts(&mut assets);
         assets.set_fonts(fonts);
         assets.add(ICONS, 1100, 40);
+        for (n, w, h) in [(crate::creative_sacrifice::COG_TEXTURES[0], 24, 24), (crate::creative_sacrifice::COG_TEXTURES[1], 20, 20), (crate::creative_sacrifice::COG_TEXTURES[2], 30, 30), (crate::creative_sacrifice::SLOTS, 50, 50), (crate::creative_sacrifice::PISTONS, 40, 90), (crate::creative_sacrifice::SPARK, 6, 6)] {
+            assets.add(n, w, h);
+        }
         assets.add(creative_filters::TABS_BLUE, 64, 160);
         for n in ["Images/UI/Bestiary/Button_Search", "Images/UI/SearchCancel"] {
             assets.add(n, 28, 28);
@@ -435,8 +491,9 @@ mod tests {
         }
         tree.append(root, window);
         let p = progress();
-        let input = InfiniteInput { tracker_id: 1, last_edit_id: 0, progress: &p };
-        let (state, nodes) = build(&mut tree, &assets, window, &input);
+        let input = InfiniteInput { tracker_id: 1, last_edit_id: 0, progress: &p, sacrifice: SacrificeView::default() };
+        let texts = InfiniteTexts { search_placeholder: "Search".into(), confirm_label: "Confirm".into() };
+        let (state, nodes) = build(&mut tree, &assets, window, &input, &texts);
         tree.recalculate(root);
         (tree, assets, root, nodes, state)
     }
@@ -479,19 +536,19 @@ mod tests {
     fn the_edit_id_rebuilds_the_contents_and_a_new_tracker_resets_it() {
         let (mut tree, _assets, _root, nodes, mut state) = setup();
         let full = progress();
-        let first = InfiniteInput { tracker_id: 1, last_edit_id: 0, progress: &full };
-        update(&mut tree, &nodes, &mut state, &first);
+        let first = InfiniteInput { tracker_id: 1, last_edit_id: 0, progress: &full, sacrifice: SacrificeView::default() };
+        update(&mut tree, &nodes, &mut state, &first, &mut || [0.0, 0.0]);
         assert_eq!(state.contents.len(), 4);
         let mut p = progress();
         p.retain(|e| e.item_type != 10);
-        let input = InfiniteInput { tracker_id: 1, last_edit_id: 0, progress: &p };
-        update(&mut tree, &nodes, &mut state, &input);
+        let input = InfiniteInput { tracker_id: 1, last_edit_id: 0, progress: &p, sacrifice: SacrificeView::default() };
+        update(&mut tree, &nodes, &mut state, &input, &mut || [0.0, 0.0]);
         assert_eq!(state.contents.len(), 4, "the same edit id keeps the contents");
-        let input2 = InfiniteInput { tracker_id: 1, last_edit_id: 1, progress: &p };
-        update(&mut tree, &nodes, &mut state, &input2);
+        let input2 = InfiniteInput { tracker_id: 1, last_edit_id: 1, progress: &p, sacrifice: SacrificeView::default() };
+        update(&mut tree, &nodes, &mut state, &input2, &mut || [0.0, 0.0]);
         assert_eq!(names(&state), vec![13, 11, 12]);
-        let input3 = InfiniteInput { tracker_id: 2, last_edit_id: 1, progress: &p };
-        update(&mut tree, &nodes, &mut state, &input3);
+        let input3 = InfiniteInput { tracker_id: 2, last_edit_id: 1, progress: &p, sacrifice: SacrificeView::default() };
+        update(&mut tree, &nodes, &mut state, &input3, &mut || [0.0, 0.0]);
         assert_eq!(state.last_tracker, Some(2));
         assert_eq!(state.last_edit_id, 1);
     }
@@ -500,14 +557,17 @@ mod tests {
     fn the_page_chooses_the_container_and_the_research_page_draws_nothing_here() {
         let (mut tree, assets, _root, nodes, mut state) = setup();
         let p = progress();
-        let input = InfiniteInput { tracker_id: 1, last_edit_id: 0, progress: &p };
-        update(&mut tree, &nodes, &mut state, &input);
+        let input = InfiniteInput { tracker_id: 1, last_edit_id: 0, progress: &p, sacrifice: SacrificeView::default() };
+        update(&mut tree, &nodes, &mut state, &input, &mut || [0.0, 0.0]);
         assert_eq!(tree.get(nodes.window).children(), &[nodes.infinites]);
         set_page(&mut state, InfinitePage::Research);
-        update(&mut tree, &nodes, &mut state, &input);
+        update(&mut tree, &nodes, &mut state, &input, &mut || [0.0, 0.0]);
         assert_eq!(tree.get(nodes.window).children(), &[nodes.sacrifice]);
-        let (record, outs) = draw(&tree, &assets, &nodes, &state, &p, &InfiniteTexts { search_placeholder: "Search".into() }, [0, 0], false);
-        assert_eq!(record, InfiniteDraw::default());
+        let (record, outs) = draw(&tree, &assets, &nodes, &state, &p, &InfiniteTexts { search_placeholder: "Search".into(), confirm_label: "Confirm".into() }, [0, 0], false);
+        assert!(record.panel.is_none() && record.grid.is_none() && record.tabs.is_empty());
+        let sacrifice = record.sacrifice.expect("the sacrifice page is drawn");
+        assert_eq!(sacrifice.count, "???", "an empty slot with nothing remembered, after the update ran");
+        assert_eq!(sacrifice.cogs.len(), 6);
         assert!(outs.is_empty());
     }
 
@@ -528,7 +588,7 @@ mod tests {
         let (mut tree, assets, _root, nodes, state) = setup();
         let p = progress();
         tree.get_mut(nodes.grid).is_mouse_hovering = false;
-        let (record, _outs) = draw(&tree, &assets, &nodes, &state, &p, &InfiniteTexts { search_placeholder: "Search".into() }, [-1, -1], false);
+        let (record, _outs) = draw(&tree, &assets, &nodes, &state, &p, &InfiniteTexts { search_placeholder: "Search".into(), confirm_label: "Confirm".into() }, [-1, -1], false);
         assert!(record.panel.is_some());
         let search = record.search.clone().expect("the search box");
         assert_eq!(search.text, "Search");
