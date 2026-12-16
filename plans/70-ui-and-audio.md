@@ -8963,3 +8963,33 @@ Done in 8e3f (below). The portrait and corner draws come before the choice butto
 
 ### Handoff (to 8e3i)
 8e3i (the 15-cell style grid) is in `hair_window_grid.rs` (code `e09f4e8`, status below). It reads the `HairState::sel_color` the picker writes and the `HairOut` of the buy.
+
+## 8e3i status (2026-12-16): the hair window part C (the 15-cell style grid and its unlock list input) DONE as a draw fn with the body callback and the out events (compile and unit tests only); code `e09f4e8`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no new client value, no live driver, no vanilla compare
+
+### What is in (exact)
+- `trs_ui/src/hair_window_grid.rs` (new, registered): `INVENTORY_BACK` (`Images/Inventory_Back`, the cell size), `INVENTORY_BACK8`, `INVENTORY_BACK14`, `PANEL_BORDER` (`Images/UI/PanelBorder`), `CELLS` 15, `COLUMNS` 5, `CELL` 56, `FIGURE_HEIGHT` 56; `hair_texture_name(style)` = `Images/Player_Hair_{style + 1}` (`AssetInitializer`).
+- `CellBody { style, pos, hair_width, skin, eye }`: the body layers' input for the caller's callback (`Players[0, 0..2]`, the skin, the shirt layer and the eyes; the body textures are not in this module).
+- `GridIn { mouse, hair, available, skin, eye, hair_offset: &dyn Fn(i32) -> [f32; 2] }` (the offset is `GetHairDrawOffset * Directions`, a caller value).
+- `draw_grid(&mut UiBatch, &Assets, &HairLayout, &mut HairState, &GridIn, body: &mut dyn FnMut(&mut UiBatch, &Assets, &CellBody) -> Result<(), HairError>, &mut HairOut) -> Result<(), HairError>`: per cell `m` in 0..15 the style is `available[hair_start + m]` (out of range: `HairError::Index`), the cell at `(grid_x + (m % 5) * 56, grid_y + (m / 5) * 56)`; the background `Inventory_Back14` when the cell is the player's hair (the local `hair` follows a click for the later cells), else `Inventory_Back8`, both at `(200, 200, 200, 200)`; the hover (strict) draws the `PanelBorder` spliced panel (`nine_slice`, margins `w / 2 - 1`, `h / 2 - 1`) in `OUR_FAVORITE`; a click (`left && left_release`) sets the hair, consumes the release and plays sound 12; then the figure at `(x + 52 / 2 - hair_w / 2, y + 4)` through the body callback and the hair `Player_Hair_{style + 1}` (source `(0, 0, hair_w, 56)`) in `sel_color` at `pos + hair_offset(style)`.
+
+### Checks (commands and results, verbatim)
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.04s` after the build that compiled the new file (exit 0, no error, no warning from `hair_window*.rs`).
+- `timeout 100 cargo test --release --lib -p trs_ui hair_window`: `test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 419 filtered out; finished in 0.00s` (9 part-A, 13 part-B, 6 part-C).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 447 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- Tests (8e3i): 15 cells in rows of five with the vanilla figure position (cell 0 at `gx + 6`, cell 5 on the second row, cell 14 on the third); the list starts at `hair_start` (5..20); a fixture list of 5 styles gives `Index { index: 5, len: 5 }` (vanilla throws); a click on cell 2 sets style 11, sound 12, and the release is consumed; a hover without the release does nothing; every cell draws a back and a hair (30 sprites, the fixture).
+
+### Gaps (not changed here, and why)
+1. **The body layers** (`Players[0, 0..2]` with the skin, the shirt layer and the eye colour, the source width `hair_w`, height 56) are the caller's `body` callback, not ported here (the body textures and their draw are the trs_present player body draw). Same pattern as the portrait body callback (8e3d gap 1).
+2. **`GetHairDrawOffset(style, hatHair: false) * Directions`** is a caller closure (a method of the player's data).
+3. **`LoadHair(style)`** (vanilla loads the hair texture on demand) is not done: `Assets::get` panics when the texture is not loaded. The caller loads the hair textures of the list before the draw.
+4. **The list shorter than 15 past `hair_start`** is `HairError::Index`, where vanilla throws. The list of the real game (`Hairstyles.AvailableHairstyles`) holds more than 15 styles once the window is open at the stylist (the character-creation list is 51 plus the unlocks); the in-game list length is a question for the managed side: confirm at the live compare that the in-game list never has fewer than 15 entries past `hair_start`.
+5. **`UILinkPointNavigator`** (`SetPosition(2605 + m, ...)`) not ported (as 8e3g gap 2).
+6. **The grid's hit boxes** use the `Inventory_Back` size (the fixture 52 x 52 in the tests; the real size is the asset's).
+
+### Decisions needed
+- **Decision 4**: the grid keeps no value of its own; `sel_color` and `hair_start` are the 8e3g and 8e3h state.
+- **Decision 7** (the grid's click is `SetHair`, the same write as the picker's colour): a command kind for the hair change (the user's OK).
+- **Decision 10** (the preview player): the grid's cell figures use the player's skin and eye colours (`GridIn`), not a preview object: the dresser's preview player is 8e3k, not here.
+
+### Handoff (to 8e3l)
+8e3l (the layer drivers 21, 22, 23 and the layer 19 order) composes the three parts in vanilla's order: `gate_open` (else `cancel_hair_window` non-quiet), the caller's `UpdateUnlocks` and the list, `hair_layout`, `draw_scroll`, `draw_buy_and_cancel` (true: stop), `draw_picker`, `draw_grid`. The caller applies the `HairOut` events in order. The layer driver's `hairWindow` gate (`DrawInterface_21_HairWindow`, Main.cs 46721-46727) is the caller's `if hairWindow`.
