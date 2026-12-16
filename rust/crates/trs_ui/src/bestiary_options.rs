@@ -370,6 +370,18 @@ impl SortState {
     }
 }
 
+/// `SortingSteps.Alphabetical.Compare` (Bestiary): `names` are `Language.GetTextValue(NpcsByNetId[netId].TypeName)` of each entry, `None`
+/// when the entry has no `NPCNetIdBestiaryInfoElement`. An entry without the element sorts last; two of them tie; otherwise
+/// `string.CompareTo` under the active culture (`culture_compare.rs`).
+pub fn alphabetical_compare(x: Option<&str>, y: Option<&str>) -> i32 {
+    match (x, y) {
+        (None, Some(_)) => 1,
+        (Some(_), None) => -1,
+        (None, None) => 0,
+        (Some(a), Some(b)) => crate::culture_compare::compare_active(a, b),
+    }
+}
+
 /// The nodes of the sort grid: the grid, the inner panel and one button per visible step (with the step index).
 pub struct SortGrid {
     pub grid: NodeId,
@@ -559,6 +571,16 @@ pub fn fill_portrait(tree: &mut ElementTree, nodes: &PortraitNodes, input: &Port
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn alphabetical_sorts_missing_entries_last_and_names_by_culture() {
+        assert_eq!(alphabetical_compare(None, Some("a")), 1);
+        assert_eq!(alphabetical_compare(Some("a"), None), -1);
+        assert_eq!(alphabetical_compare(None, None), 0);
+        // Mono: lower case first at the same letter, so "blue slime" < "Blue slime"; both before "Bunny".
+        assert_eq!(alphabetical_compare(Some("blue slime"), Some("Bunny")), -1);
+        assert_eq!(alphabetical_compare(Some("a"), Some("A")), -1);
+    }
+
     use super::*;
 
     fn filters() -> Vec<FilterIn> {

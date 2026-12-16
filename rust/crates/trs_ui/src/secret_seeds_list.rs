@@ -24,8 +24,9 @@
 //! changes), and whether the scroll bar is attached.
 //!
 //! Not ported: `SetupGamepadPoints` (decision 127), `DrawSeedSystems` (the host's), the particle spawn code.
-//! Difference: `CustomSort` compares the unlock texts with `string.CompareTo` (culture sensitive); here a case-insensitive
-//! character compare with lower case first on a tie (see the status).
+//! `CustomSort` compares the unlock texts with `string.CompareTo` (culture sensitive): `culture_compare.rs` (the Mono tables); the earlier
+//! case-insensitive approximation is only the fallback when the tables are not built in.
+
 
 use trs_render::ui::{UiBatch, UiError};
 
@@ -140,22 +141,9 @@ pub struct SecretSeedsListScreen {
     mouse_left: bool,
 }
 
-/// `string.CompareTo` of the unlock texts: the characters compared ignoring case, lower case first on a tie.
+/// `string.CompareTo` of the unlock texts: the culture compare of the active culture (`culture_compare.rs`).
 pub fn culture_compare(a: &str, b: &str) -> i32 {
-    let fold = |s: &str| s.chars().flat_map(|c| c.to_lowercase()).collect::<Vec<char>>();
-    match fold(a).cmp(&fold(b)) {
-        std::cmp::Ordering::Less => -1,
-        std::cmp::Ordering::Greater => 1,
-        std::cmp::Ordering::Equal => {
-            // Lower case sorts before upper case in the culture compare.
-            for (x, y) in a.chars().zip(b.chars()) {
-                if x != y {
-                    return if x.is_lowercase() { -1 } else { 1 };
-                }
-            }
-            0
-        }
-    }
+    crate::culture_compare::compare_active(a, b)
 }
 
 impl WorldCreationScreen {

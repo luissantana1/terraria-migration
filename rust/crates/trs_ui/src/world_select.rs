@@ -20,8 +20,8 @@
 //!
 //! Gaps: the gamepad (`SetupGamepadPoints` 254-349, `UILinkPointNavigator` in `OnActivate`) is NOT ported (decision 127); the
 //! Steam cloud buttons are not built (decision 15b); the nested `Main.MenuUI.Draw` in `Draw` (a second, empty draw of the same
-//! frame when the cache changes, which only clears `skipDraw`) is not repeated; the names are sorted by byte order (vanilla's
-//! `string.CompareTo` is culture-sensitive; `OrderBy(Name)` uses the same comparer by default).
+//! frame when the cache changes, which only clears `skipDraw`) is not repeated; the names and file names sort with
+//! `culture_compare.rs` (vanilla's culture-sensitive `string.CompareTo`; `OrderBy(Name)` uses the same comparer by default).
 
 use trs_render::ui::{UiBatch, UiError};
 
@@ -99,8 +99,9 @@ pub struct WorldSelectScreen {
     assets: Assets,
 }
 
+/// `string.CompareTo` under the active culture (`culture_compare.rs`): -1, 0 or 1.
 fn ordinal(a: &str, b: &str) -> i32 {
-    a.cmp(b) as i32
+    crate::culture_compare::compare_active(a, b)
 }
 
 /// `UpdateFavoritesCache`'s sort (`List.Sort`): favourites first, then the name, then the file name (indexes of `worlds`).
@@ -143,8 +144,8 @@ pub fn list_order(worlds: &[WorldIn], active_player_creative: bool, newly_genera
             .then(b.is_favorite.cmp(&a.is_favorite))
             .then(b.played_by_active_player.cmp(&a.played_by_active_player))
             .then(b.last_played.cmp(&a.last_played))
-            .then(a.name.cmp(&b.name))
-            .then(a.file_name.cmp(&b.file_name))
+            .then(ordinal(&a.name, &b.name).cmp(&0))
+            .then(ordinal(&a.file_name, &b.file_name).cmp(&0))
     });
     idx
 }
@@ -483,6 +484,18 @@ mod tests {
             mk("i", "Ivy", 1, |w| w.is_favorite = true),
             mk("j", "Jon", 5, |w| w.played_by_active_player = true),
         ]
+    }
+
+    /// The names sort by `string.CompareTo` of the active culture (lower case first, "zed" before "Zoe").
+    #[test]
+    fn world_names_sort_by_the_culture_compare_not_by_bytes() {
+        let w = vec![world("1", "Zoe"), world("2", "zed"), world("3", "Amy"), world("4", "amy")];
+        let order: Vec<&str> = cache_order(&w).iter().map(|&i| w[i].id.as_str()).collect();
+        if crate::culture_compare::tables_present() {
+            assert_eq!(order, vec!["4", "3", "2", "1"]);
+        } else {
+            assert_eq!(order[2..], ["2", "1"]);
+        }
     }
 
     #[test]

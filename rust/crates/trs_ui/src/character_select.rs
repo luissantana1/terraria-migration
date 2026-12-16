@@ -18,8 +18,8 @@
 //! [`crate::character_list_item::CharListItem`] (the favourite shown, the hover labels are UIText).
 //!
 //! Gaps: the gamepad (`SetupGamepadPoints`, `UILinkPointNavigator`, the snap points) is NOT ported (decision 127: step 9);
-//! the Steam cloud button is not built (see `character_list_item`); the names are sorted by byte order (vanilla's
-//! `string.CompareTo` is culture-sensitive; the culture rules are not ported); `UICharacterSelect.Draw`'s nested `MenuUI.Draw`
+//! the Steam cloud button is not built (see `character_list_item`); the names and file names sort with
+//! `culture_compare.rs` (vanilla's culture-sensitive `string.CompareTo`); `UICharacterSelect.Draw`'s nested `MenuUI.Draw`
 //! (a second draw of the same frame when the cache changes) is not repeated; the preview's animation frame and its
 //! `PrepareAction` are the caller's. Not built: the search, and no sort other than vanilla's (`orderby`) exists in this screen.
 
@@ -101,9 +101,9 @@ pub struct CharSelectScreen {
     assets: Assets,
 }
 
-/// `Comparer<string>`'s ordinal stand-in (see the module gaps): -1, 0 or 1.
+/// `string.CompareTo` under the active culture (`culture_compare.rs`): -1, 0 or 1.
 fn ordinal(a: &str, b: &str) -> i32 {
-    a.cmp(b) as i32
+    crate::culture_compare::compare_active(a, b)
 }
 
 /// `UpdateFavoritesCache`'s sort (`List.Sort`): favourites first, then the name, then the file name. Returns the indexes of
@@ -137,8 +137,8 @@ pub fn list_order(players: &[PlayerIn]) -> Vec<usize> {
         b.is_favorite
             .cmp(&a.is_favorite)
             .then(b.last_played.cmp(&a.last_played))
-            .then(a.name.cmp(&b.name))
-            .then(a.file_name.cmp(&b.file_name))
+            .then(ordinal(&a.name, &b.name).cmp(&0))
+            .then(ordinal(&a.file_name, &b.file_name).cmp(&0))
     });
     idx
 }
@@ -581,6 +581,23 @@ mod tests {
         // The cache: favourites first, then the name only (Aaron before Bob, not by the last played).
         let cache: Vec<&str> = cache_order(&p).iter().map(|&i| p[i].id.as_str()).collect();
         assert_eq!(cache, vec!["f", "e", "a", "b", "c", "z"]);
+    }
+
+    /// The names sort by `string.CompareTo` of the active culture: "zed" before "Zoe" (byte order puts "Zoe" first), "a" before
+    /// "A"; and the file name decides a tie.
+    #[test]
+    fn names_sort_by_the_culture_compare_not_by_bytes() {
+        let mut p = vec![player("1", "Zoe"), player("2", "zed"), player("3", "Amy"), player("4", "amy")];
+        p[3].file_name = "b.plr".into();
+        p[2].file_name = "c.plr".into();
+        let order: Vec<&str> = cache_order(&p).iter().map(|&i| p[i].id.as_str()).collect();
+        let order2: Vec<&str> = list_order(&p).iter().map(|&i| p[i].id.as_str()).collect();
+        if crate::culture_compare::tables_present() {
+            assert_eq!(order, vec!["4", "3", "2", "1"]);
+            assert_eq!(order2, vec!["4", "3", "2", "1"]);
+        } else {
+            assert_eq!(order[2..], ["2", "1"]);
+        }
     }
 
     #[test]

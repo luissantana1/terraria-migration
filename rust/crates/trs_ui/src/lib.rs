@@ -37,6 +37,7 @@ pub mod creative_infinite;
 pub mod creative_sacrifice;
 pub mod creative_item_filters;
 pub mod creative_item_sorting;
+pub mod culture_compare;
 pub mod creative_item_grid;
 pub mod creative_powers_helper;
 pub mod creative_powers_menu;

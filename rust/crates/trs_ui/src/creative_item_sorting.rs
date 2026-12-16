@@ -6,8 +6,7 @@
 //! stable, so [`sort_entries`] runs [`crate::list::dotnet_sort`] over the indices.
 //!
 //! Vanilla quirks kept: the fitting steps (`Blocks`, `Walls`, `PlaceableObjects`) return 1 when both entries fit or both do not (their
-//! `CompareWhenBothFit` is never called); `Alphabetical` is `string.CompareTo` (culture-aware in .NET), here an ordinal compare: a gap
-//! for names that differ only by case or accents.
+//! `CompareWhenBothFit` is never called); `Alphabetical` is `string.CompareTo` under the active culture (`culture_compare.rs`).
 
 use crate::creative_item_filters::ItemEntry;
 use crate::list::dotnet_sort;
@@ -56,7 +55,7 @@ impl SortStep {
                     num
                 }
             }
-            SortStep::Alphabetical => x.name.cmp(&y.name) as i32,
+            SortStep::Alphabetical => crate::culture_compare::compare_active(&x.name, &y.name),
         }
     }
 }
@@ -192,5 +191,17 @@ mod tests {
         let y = ItemEntry { creative_group: 2, ..named(2, "A") };
         assert_eq!(compare_entries(&WINDOW_STEPS, 0, &x, &y), -1, "the sorting id decides; the name is not reached");
         assert_eq!(compare_entries(&WINDOW_STEPS, 2, &x, &y), 1, "the name is prioritized: B after A");
+    }
+
+    #[test]
+    fn alphabetical_uses_the_culture_compare() {
+        let a = named(1, "apple");
+        let b = named(2, "Apple");
+        // Lower case first (Mono and the fallback agree), and the names are not compared by byte order any more.
+        assert_eq!(SortStep::Alphabetical.compare(&a, &b), -1);
+        assert_eq!(SortStep::Alphabetical.compare(&named(3, "b"), &named(4, "A")), 1);
+        if crate::culture_compare::tables_present() {
+            assert_eq!(SortStep::Alphabetical.compare(&named(5, "\u{e9}clair"), &named(6, "Fish")), -1, "accents rank with their letter");
+        }
     }
 }
