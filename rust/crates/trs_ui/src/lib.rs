@@ -61,6 +61,8 @@ pub mod map_pylons;
 pub mod map_revenge;
 pub mod map_view;
 pub mod map_full;
+pub mod menu;
+pub mod menu_flow;
 pub mod misc;
 pub mod mouse_over;
 pub mod npc_chat;

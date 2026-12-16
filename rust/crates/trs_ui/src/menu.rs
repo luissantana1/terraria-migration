@@ -1,0 +1,959 @@
+//! The main menu, part 1 (plan 70, 8g1a): the setup of `Main.DrawMenu` (`Main.cs` 49311-49558: the menu mode copy, the screen
+//! position and the logo animation, the logo draws), the registry of the `menuMode` values (plan 70 section 10: screens by
+//! name, not by index), the frame skeleton, and the hand-off to `Main.MenuUI` (52153-52168), plus `PreDrawMenu` and
+//! `PostDrawMenu` (53376-53407).
+//!
+//! The menu is one if-else chain on `menuMode` (`menu_flow.rs` is 8g1b: the flow modes). The buttons and the shared tail of the
+//! frame (52169-53375) are 8g1c-8g1j. Gamepad link points (decision 127) are not ported here.
+//!
+//! State: [`MenuState`] is client-kept UI state (as vanilla keeps the menu's fields on `Main`). Nothing in it is in the
+//! snapshot and the simulation never reads it. Every write to the host (a mode change that the host must see, a sound,
+//! a network action, a world file action, a settings save) is an out event, [`MenuEvent`]; nothing is performed here.
+//!
+//! Caller inputs ([`MenuInput`], the host-to-UI input of decision 128): the screen size, the world flags (`WorldGen.*`,
+//! `Main.dayTime`, `Main.tileColor`, `Main.worldSurface`), the network state (`netMode`, the local server, the social
+//! network, which is null in 1.0), the password text and the enter flag, and the localized strings ([`MenuText`]).
+//!
+//! Each frame's draw list is [`MenuDraw`] records in call order; the menu item arrays the shared tail draws are
+//! [`MenuItems`]. Not wired to a sprite batch here: the records are checked in the unit tests.
+
+use std::collections::HashMap;
+
+use crate::menu_flow::run_flow_modes;
+
+/// `Main.maxMenuItems` (`Main.cs` 68180): the item count of the menu arrays.
+pub const MAX_MENU_ITEMS: usize = 16;
+
+/// The `menuMode` values of the screens (plan 70 section 10: a registry by name). The value is the vanilla number, the name is
+/// the key a mod would use. Only the modes of 8g1a-8g1b and the mode names their targets need are listed here; the other
+/// modes are added by their parts (8g1c-8g1j, 8g2, 8g3).
+pub mod mode {
+    /// `-1`: the first frame; `DrawMenu` maps it to the main menu (0).
+    pub const START: i32 = -1;
+    /// `0`: the main menu.
+    pub const MAIN: i32 = 0;
+    /// `1212`: the first-run language list (`_needsLanguageSelect`).
+    pub const LANGUAGE_FIRST_RUN: i32 = 1212;
+    /// `1213`: the language list from the options.
+    pub const LANGUAGE_OPTIONS: i32 = 1213;
+    /// `31`: the server password request, asked before the join.
+    pub const PASSWORD_REQUEST: i32 = 31;
+    /// `14`: the connecting or joining screen (status text, disconnect).
+    pub const CONNECTING: i32 = 14;
+    /// `888`: a `UIState` screen of `Main.MenuUI` is open (the hand-off).
+    pub const MENU_UI_STATE: i32 = 888;
+    /// `882`: the join is being cancelled or waited on (status text, cancel).
+    pub const JOIN_WAIT: i32 = 882;
+    /// `30`: the server password for hosting (host and play).
+    pub const PASSWORD_HOST: i32 = 30;
+    /// `889`: the Steam lobby options. NOT ported: entered only when the social network is present, which 1.0 does not have
+    /// (decision 130; `ExitServerPasswordMenu` sends the menu to 6 when `SocialAPI.Network` is null).
+    pub const SOCIAL_LOBBY: i32 = 889;
+    /// `15`: the connection lost or ended screen.
+    pub const CONNECTION_LOST: i32 = 15;
+    /// `200`: the world backup prompt (restore the `.bak` world, or cancel).
+    pub const WORLD_BACKUP_PROMPT: i32 = 200;
+    /// `201`: the world load failed prompt.
+    pub const WORLD_LOAD_FAILED: i32 = 201;
+    /// `10`: the connect and play state (the host starts the client play).
+    pub const CONNECT: i32 = 10;
+    /// `11`: the language list's back target (from 1213).
+    pub const LANGUAGE_BACK: i32 = 11;
+    /// `6`: the multiplayer or join screen (the target of several back buttons; its body is 8g1e).
+    pub const MULTIPLAYER: i32 = 6;
+}
+
+/// The registry: the mode value and its name. Used by the routing tests and by a mod that refers to a screen by name.
+pub const MODE_NAMES: &[(i32, &str)] = &[
+    (mode::START, "start"),
+    (mode::MAIN, "main"),
+    (mode::LANGUAGE_FIRST_RUN, "language_first_run"),
+    (mode::LANGUAGE_OPTIONS, "language_options"),
+    (mode::PASSWORD_REQUEST, "password_request"),
+    (mode::CONNECTING, "connecting"),
+    (mode::MENU_UI_STATE, "menu_ui_state"),
+    (mode::JOIN_WAIT, "join_wait"),
+    (mode::PASSWORD_HOST, "password_host"),
+    (mode::SOCIAL_LOBBY, "social_lobby"),
+    (mode::CONNECTION_LOST, "connection_lost"),
+    (mode::WORLD_BACKUP_PROMPT, "world_backup_prompt"),
+    (mode::WORLD_LOAD_FAILED, "world_load_failed"),
+    (mode::CONNECT, "connect"),
+    (mode::LANGUAGE_BACK, "language_back"),
+    (mode::MULTIPLAYER, "multiplayer"),
+];
+
+/// The name of a `menuMode` value, or `None` when no part has registered it yet.
+pub fn mode_name(value: i32) -> Option<&'static str> {
+    MODE_NAMES.iter().find(|(v, _)| *v == value).map(|(_, n)| *n)
+}
+
+/// The logo animation state (`Main`'s `logoRotation`, `logoRotationDirection`, `logoRotationSpeed`, `logoScale`,
+/// `logoScaleDirection`, `logoScaleSpeed`, `LogoA`, `LogoB`, `LogoT`). The initial values are the field initialisers of
+/// `Main.cs` 2325-2335 and 1226-1230.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LogoState {
+    pub rotation: f32,
+    pub rotation_direction: f32,
+    pub rotation_speed: f32,
+    pub scale: f32,
+    pub scale_direction: f32,
+    pub scale_speed: f32,
+    /// `LogoA`: the alpha of the first logo layer (255 at start).
+    pub a: i32,
+    /// `LogoB`: the alpha of the second logo layer.
+    pub b: i32,
+    /// `LogoT`: set when `LogoA` falls below 0 at night (read elsewhere by the menu's tail).
+    pub t: bool,
+}
+
+impl Default for LogoState {
+    fn default() -> Self {
+        Self {
+            rotation: 0.0,
+            rotation_direction: -1.0,
+            rotation_speed: 1.0,
+            scale: 1.0,
+            scale_direction: 1.0,
+            scale_speed: 1.0,
+            a: 255,
+            b: 0,
+            t: false,
+        }
+    }
+}
+
+/// The menu's own state (client-kept, UI-only). See the module docs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MenuState {
+    /// `Main.menuMode`.
+    pub menu_mode: i32,
+    /// `selectedMenu`: the item clicked in the previous frame's click pass (`-1` for none). Read by the chain, then cleared
+    /// (`Main.cs` 52192).
+    pub selected_menu: i32,
+    /// `focusMenu`: carried for the shared tail (8g1i), which owns its use.
+    pub focus_menu: i32,
+    /// `Main.screenPosition` for the menu's background (x and y, in pixels).
+    pub screen_position: [f32; 2],
+    pub logo: LogoState,
+    /// `Main.boulderLogo`: sticky once the world has no traps (`Main.cs` 49407-style set in the draw).
+    pub boulder_logo: bool,
+    /// `Main.playOldTile`: set each frame from the sun-or-moon grab and the star game flag.
+    pub play_old_tile: bool,
+    /// `textBlinkerCount` and `textBlinkerState`: the caret blink of the password boxes (`Main.cs` 49661, 49781).
+    pub text_blinker_count: i32,
+    pub text_blinker_state: i32,
+    /// `changeTheTitle`: set after a language change so the title is re-made.
+    pub change_the_title: bool,
+    /// `Main.autoPass`: the host-and-play auto submit (set by HostAndPlay, cleared by the port submit).
+    pub auto_pass: bool,
+    /// `Main.statusText`: the status line of the connecting and wait screens. The host may replace it (see
+    /// [`MenuInput::status_text_from_host`]).
+    pub status_text: String,
+}
+
+impl Default for MenuState {
+    fn default() -> Self {
+        Self {
+            menu_mode: mode::START,
+            selected_menu: -1,
+            focus_menu: -1,
+            screen_position: [0.0, 0.0],
+            logo: LogoState::default(),
+            boulder_logo: false,
+            play_old_tile: false,
+            text_blinker_count: 0,
+            text_blinker_state: 0,
+            change_the_title: false,
+            auto_pass: false,
+            status_text: String::new(),
+        }
+    }
+}
+
+/// The localized strings the menu reads (caller input, English or the active language). `Lang.menu[n]` is `menu` keyed by
+/// the index; `Language.GetTextValue(key)` is `keys` keyed by the language key. A missing string is an empty string and is
+/// listed in [`MenuFrame::missing_text`] so the caller can see it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MenuText {
+    pub menu: HashMap<usize, String>,
+    pub keys: HashMap<String, String>,
+}
+
+/// The host-to-UI input of one frame (decision 128). Everything here is read from the game by the host, never written by
+/// the menu directly.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MenuInput {
+    /// `Main.screenWidth`, `Main.screenHeight` (window size in the UI's pixels).
+    pub screen_width: i32,
+    pub screen_height: i32,
+    /// `Main.worldSurface` (a double, the surface row).
+    pub world_surface: f64,
+    /// `Main.tileColor.R` (the tint of the menu's background and logo).
+    pub tile_color_r: u8,
+    /// `Main.dayTime`.
+    pub day_time: bool,
+    /// `WorldGen.remixWorldGen`, `WorldGen.drunkWorldGen`, `WorldGen.notTheBees`.
+    pub remix_world_gen: bool,
+    pub drunk_world_gen: bool,
+    pub not_the_bees: bool,
+    /// `Main.noTrapsWorld`.
+    pub no_traps_world: bool,
+    /// `Main.alreadyGrabbingSunOrMoon` and `Main.starGame`.
+    pub already_grabbing_sun_or_moon: bool,
+    pub star_game: bool,
+    /// `Main.menuChat` and `Main.slimeRain`.
+    pub menu_chat: bool,
+    pub slime_rain: bool,
+    /// `Main.netMode` (0 none, 1 client, 2 server).
+    pub net_mode: i32,
+    /// `Netplay.IsHostAndPlay`.
+    pub is_host_and_play: bool,
+    /// `tServer != null`, and `tServer.HasExited`.
+    pub local_server_running: bool,
+    pub local_server_exited: bool,
+    /// `SocialAPI.Network != null`. False in 1.0 (no Steam, decision 130).
+    pub social_network: bool,
+    /// `Program.LoadedEverything`. Read by the gamepad handler only (not ported here); kept for the parts that need it.
+    pub loaded_everything: bool,
+    /// `Main.BackButtonInUse` and `UILinkPointNavigator.Shortcuts.BackButtonLock` (the gamepad back button; false in 1.0 keyboard).
+    pub back_button_in_use: bool,
+    pub back_button_lock: bool,
+    /// `_blockFancyUIWhileLoading`.
+    pub block_fancy_ui_while_loading: bool,
+    /// `Main.statusText` written by the host since the last frame (networking sets it); `None` when unchanged.
+    pub status_text_from_host: Option<String>,
+    /// `Netplay.ServerPassword` as the host holds it, and the password box text after this frame's typing
+    /// (`GetInputText(Netplay.ServerPassword)` of the box, which starts from `server_password`), the enter flag
+    /// (`inputTextEnter`) and `Main.HidePassword`.
+    pub server_password: String,
+    pub password_text: String,
+    pub input_text_enter: bool,
+    pub hide_password: bool,
+    /// `WorldGen`'s backup file exists (`FileUtilities.Exists(worldPathName + ".bak")`).
+    pub world_backup_exists: bool,
+    /// The texture sizes the logo draws use (`TextureAssets.Logo.Width()` and `.Height()`).
+    pub logo_size: [u32; 2],
+    /// The localized strings.
+    pub text: MenuText,
+}
+
+/// A logo draw (`spriteBatch.Draw` of `TextureAssets.Logo`..`Logo6`, with the source rectangle of the whole texture, the
+/// origin at its centre and the screen centre x at `screenWidth / 2`, y 100).
+#[derive(Clone, Debug, PartialEq)]
+pub struct LogoDraw {
+    /// The asset path (`Images/Logo`, `Images/Logo2`, ...).
+    pub asset: &'static str,
+    pub position: [f32; 2],
+    pub source: [u32; 4],
+    pub origin: [f32; 2],
+    pub rotation: f32,
+    pub scale: f32,
+    /// RGBA (the tint is the truncated product, decision 98).
+    pub color: [u8; 4],
+}
+
+/// The hooks the frame calls in order and the caller runs (the layers and systems that are other parts).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuHook {
+    /// `DrawFPS()` (the debug line).
+    Fps,
+    /// `DrawInterface_13_AchievementCompletePopups()`.
+    AchievementCompletePopups,
+    /// `gameTips.Draw()` (the tip line of the connecting screen).
+    GameTipsDraw,
+    /// `MenuUI.Draw(spriteBatch, gameTime)` (the menu's UIState screen, mode 888).
+    MenuUiDraw,
+}
+
+/// One draw record of the frame, in call order.
+#[derive(Clone, Debug, PartialEq)]
+pub enum MenuDraw {
+    Logo(LogoDraw),
+    Hook(MenuHook),
+}
+
+/// An out event: a write the host performs (never performed here).
+#[derive(Clone, Debug, PartialEq)]
+pub enum MenuEvent {
+    /// `menuMode = n` (every mode change; the new value is also in the state).
+    SetMenuMode(i32),
+    /// `netMode = n`.
+    SetNetMode(i32),
+    /// `SoundEngine.PlaySound(id)`.
+    PlaySound(i32),
+    /// `LanguageManager.Instance.SetLanguage(n)`.
+    SetLanguage(i32),
+    /// `SaveSettings()`: the host writes the settings (`config.json`, decision 130; the writer is the settings part).
+    SaveSettings,
+    /// `Netplay.ServerPassword = text`.
+    SetServerPassword(String),
+    /// `PlayerInput.WritingText = true` and `HandleIME()`: the box takes plain text (decision 127).
+    EnableTextEntry,
+    /// `NetMessage.SendData(38)`: the password reply to the server.
+    SendPasswordToServer,
+    /// `HostAndPlay()`: the host starts the local server process (the args, the token and the `tServer` are the host's).
+    HostAndPlay,
+    /// `Netplay.Disconnect = true`.
+    DisconnectNetplay,
+    /// `Netplay.InvalidateAllOngoingIPSetAttempts()`, `Netplay.Disconnect = true`, `Netplay.Connection.Socket.Close()`.
+    AbortNetplayConnection,
+    /// `tServer.Kill(); tServer = null`.
+    StopLocalServer,
+    /// The world backup restore: `FileUtilities.Move` of `.wld` to `.bad` and `.bak` to `.wld` (host; the files are the host's
+    /// until step 15, decision 128).
+    RestoreWorldBackup,
+    /// `WorldGen.playWorld()`.
+    PlayWorld,
+    /// `StopSlimeRain()` (the menu's slime rain).
+    StopSlimeRain,
+    /// `render = false`, `_playerSceneMetrics.Reset()`, `_cameraSceneMetrics.Reset()`, `_usingSeparateCameraSceneMetrics = false`,
+    /// `SceneState.Reset()`: the world scene is not drawn behind the menu.
+    ResetWorldScene,
+    /// `chatMonitor.Clear()` and `drawingPlayerChat = false` (when the menu has no chat).
+    ClearChatMonitor,
+    /// `Star.UpdateStars()` and `Cloud.UpdateClouds()`.
+    UpdateStarsAndClouds,
+    /// `background = 0`.
+    SetBackground(i32),
+    /// `UILinkPointNavigator.Shortcuts.BackButtonLock = v` (the back button lock of 52153-52168).
+    SetBackButtonLock(bool),
+    /// `gameTips.Update()`.
+    GameTipsUpdate,
+    /// `SocialAPI.Network.CancelJoin()` (only when the social network exists; not in 1.0).
+    CancelSocialJoin,
+    /// `MenuUI.SetState(null)`: the menu's UIState screen closes (mode is not 888).
+    MenuUiSetStateNone,
+}
+
+/// One menu item as the shared tail (8g1i) reads it. The field names give the vanilla array the field came from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MenuItem {
+    /// `array9[i]`: the text (`None` is vanilla's `null`, which the tail skips).
+    pub text: Option<String>,
+    /// `array[i]`: a button (drawn with the hover and the click).
+    pub active: bool,
+    /// `array2[i]`: a secondary button (the hover of `array[i] || array2[i]`).
+    pub secondary: bool,
+    /// `array3[i]`: read by the tail; its meaning is decided there (8g1i).
+    pub tail_flag: bool,
+    /// `array6[i]`: a byte style read by the tail's `switch`.
+    pub style: u8,
+    /// `array7[i]`: the scale.
+    pub scale: f32,
+    /// `array8[i]`: no hover (the text is not clickable).
+    pub no_hover: bool,
+    /// `array5[i]`: the x offset (`num3 + array5`).
+    pub x_offset: i32,
+    /// `array4[i]`: the y offset (`num2 + num4 * i + array4`).
+    pub y_offset: i32,
+}
+
+impl Default for MenuItem {
+    fn default() -> Self {
+        Self {
+            text: None,
+            active: false,
+            secondary: false,
+            tail_flag: false,
+            style: 0,
+            scale: 1.0,
+            no_hover: false,
+            x_offset: 0,
+            y_offset: 0,
+        }
+    }
+}
+
+/// The per-frame item arrays of the chain (`num2`, `num3`, `num4`, `num5` and the `maxMenuItems` items).
+#[derive(Clone, Debug, PartialEq)]
+pub struct MenuItems {
+    /// `num2`: the first row's y.
+    pub y_start: i32,
+    /// `num3`: the centre x (`screenWidth / 2`, integer division).
+    pub center_x: i32,
+    /// `num4`: the row spacing.
+    pub spacing: i32,
+    /// `num5`: the number of rows.
+    pub count: i32,
+    pub items: Vec<MenuItem>,
+}
+
+impl MenuItems {
+    /// The arrays at the start of the frame (`Main.cs` 49483-49491 and the `num2`, `num4` initialisers 49450-49470).
+    pub fn new(center_x: i32) -> Self {
+        Self {
+            y_start: 250,
+            center_x,
+            spacing: 80,
+            count: 0,
+            items: vec![MenuItem::default(); MAX_MENU_ITEMS],
+        }
+    }
+}
+
+/// The result of one frame: draws, out events, the item arrays for the shared tail, and what the caller must know.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MenuFrame {
+    pub draws: Vec<MenuDraw>,
+    pub events: Vec<MenuEvent>,
+    pub items: MenuItems,
+    /// `num6`: the mode at the start of the frame. The tail (8g1i) compares it with the mode after the chain.
+    pub previous_mode: i32,
+    /// The mode at the end of the chain (the tail reads it).
+    pub mode_after_chain: i32,
+    /// True when a mode of the chain is not built in this part (8g1c-8g1h, 8g1e and the rest); the chain is not run for it.
+    pub unhandled_mode: Option<i32>,
+    /// The Lang keys the frame wanted and the input did not supply (empty when the input is complete).
+    pub missing_text: Vec<String>,
+}
+
+/// The frame's working state, shared by the setup here and the flow modes in `menu_flow.rs`.
+pub(crate) struct FrameCtx<'a> {
+    pub input: &'a MenuInput,
+    pub state: &'a mut MenuState,
+    pub draws: Vec<MenuDraw>,
+    pub events: Vec<MenuEvent>,
+    pub items: MenuItems,
+    /// `flag5`: the back button this frame (`BackButtonInUse && !BackButtonLock`), cleared when a branch consumes it.
+    pub back: bool,
+    /// `netMode` as the frame sees it (a branch writes it).
+    pub net_mode: i32,
+    /// `tServer != null` as the frame sees it.
+    pub local_server_running: bool,
+    pub missing_text: Vec<String>,
+}
+
+impl<'a> FrameCtx<'a> {
+    /// Looks up `Lang.menu[n]`, recording a miss.
+    pub(crate) fn menu(&mut self, n: usize) -> String {
+        match self.input.text.menu.get(&n) {
+            Some(s) => s.clone(),
+            None => {
+                self.missing_text.push(format!("Lang.menu[{n}]"));
+                String::new()
+            }
+        }
+    }
+
+    /// Looks up `Language.GetTextValue(key)`, recording a miss.
+    pub(crate) fn lang(&mut self, key: &str) -> String {
+        match self.input.text.keys.get(key) {
+            Some(s) => s.clone(),
+            None => {
+                self.missing_text.push(key.to_string());
+                String::new()
+            }
+        }
+    }
+
+    /// `menuMode = n`: the state changes and the host sees the write.
+    pub(crate) fn set_mode(&mut self, n: i32) {
+        self.state.menu_mode = n;
+        self.events.push(MenuEvent::SetMenuMode(n));
+    }
+
+    /// `netMode = n`.
+    pub(crate) fn set_net_mode(&mut self, n: i32) {
+        self.net_mode = n;
+        self.events.push(MenuEvent::SetNetMode(n));
+    }
+
+    /// `SoundEngine.PlaySound(id)`.
+    pub(crate) fn sound(&mut self, id: i32) {
+        self.events.push(MenuEvent::PlaySound(id));
+    }
+
+    /// `array9[i] = text`, `array[i] = true` and the other per-row writes go through `self.items`.
+    pub(crate) fn item(&mut self, i: usize) -> &mut MenuItem {
+        &mut self.items.items[i]
+    }
+}
+
+/// `Main.cs` 49330-49334 (`MenuXMovement`) and 49377-49379 (the wrap bound, `2.1474835E+09f`).
+const MENU_X_MOVEMENT: f32 = 4.0;
+const WRAP_BOUND: f32 = 2.1474835e9;
+
+/// The tint of one channel: `(byte)((float)(int)c * ((float)a / 255f))` (decision 98: the truncation).
+fn tint(channel: u8, alpha: i32) -> u8 {
+    let v = (channel as f32) * ((alpha as f32) / 255.0f32);
+    v as u8
+}
+
+/// The logo animation of `DrawMenu` (`Main.cs` 49364-49460): the three branches (remix world, drunk world, the default).
+/// It runs before the colours and the draws. The day or night fade ([`update_logo_fade`]) runs after the draws (49503-49522).
+fn update_logo_animation(logo: &mut LogoState, input: &MenuInput) {
+    let speed = &mut logo.rotation_speed;
+    if input.remix_world_gen {
+        logo.rotation += *speed * 4e-5f32;
+        if (logo.rotation as f64) < 3.04 {
+            logo.rotation += *speed * 0.0016f32;
+            if *speed < 0.0 {
+                *speed = 0.0;
+            }
+        }
+        if (logo.rotation as f64) > 3.22 {
+            logo.rotation_direction = -1.0;
+        } else if (logo.rotation as f64) < 3.06 {
+            logo.rotation_direction = 1.0;
+        }
+        if *speed < 20.0 && logo.rotation_direction == 1.0 {
+            *speed += 1.0;
+        } else if *speed > -20.0 && logo.rotation_direction == -1.0 {
+            *speed -= 1.0;
+        }
+        logo.scale += logo.scale_speed * 9e-5f32;
+        if logo.scale > 1.0 {
+            logo.scale_direction = -1.0;
+        } else if logo.scale < 0.9f32 {
+            logo.scale_direction = 1.0;
+        }
+        update_scale_speed(logo);
+    } else if input.drunk_world_gen && !input.not_the_bees {
+        logo.rotation += logo.rotation_speed * 4e-6f32;
+        if logo.rotation_speed > 0.0 {
+            logo.rotation_speed += 1500.0;
+        } else {
+            logo.rotation_speed -= 1500.0;
+        }
+        logo.scale -= 0.05f32;
+        if logo.scale < 0.0 {
+            logo.scale = 0.0;
+        }
+    } else {
+        if (logo.scale as f64) < 0.1 {
+            logo.rotation = 0.0;
+            logo.rotation_speed = 0.0;
+        }
+        if (logo.scale as f64) < 0.98 {
+            logo.scale *= 1.05f32;
+        }
+        if (logo.rotation as f64) > 0.09 {
+            logo.rotation += logo.rotation_speed * 0.0016f32;
+            if logo.rotation_speed > 0.0 {
+                logo.rotation_speed = 0.0;
+            }
+        }
+        logo.rotation += logo.rotation_speed * 4e-6f32;
+        if (logo.rotation as f64) > 0.08 {
+            logo.rotation_direction = -1.0;
+        } else if (logo.rotation as f64) < -0.08 {
+            logo.rotation_direction = 1.0;
+        }
+        let speed = &mut logo.rotation_speed;
+        if *speed < 20.0 && logo.rotation_direction == 1.0 {
+            *speed += 1.0;
+        } else if *speed > -20.0 && logo.rotation_direction == -1.0 {
+            *speed -= 1.0;
+        }
+        logo.scale += logo.scale_speed * 9e-6f32;
+        if (logo.scale as f64) > 1.35 {
+            logo.scale_direction = -1.0;
+        } else if logo.scale < 1.0 {
+            logo.scale_direction = 1.0;
+        }
+        update_scale_speed(logo);
+    }
+}
+
+/// The day or night alpha fade of the logo (`Main.cs` 49503-49522). LogoA and LogoB are ints in vanilla. It runs after the
+/// logo draws, so the draws of this frame use the values the last frame left.
+fn update_logo_fade(logo: &mut LogoState, input: &MenuInput) {
+    if input.day_time && !input.remix_world_gen {
+        logo.a += 2;
+        if logo.a > 255 {
+            logo.a = 255;
+        }
+        logo.b -= 1;
+        if logo.b < 0 {
+            logo.b = 0;
+        }
+    } else {
+        logo.b += 2;
+        if logo.b > 255 {
+            logo.b = 255;
+        }
+        logo.a -= 1;
+        if logo.a < 0 {
+            logo.a = 0;
+            logo.t = true;
+        }
+    }
+}
+
+/// The scale speed step shared by the remix and the default branches (`logoScaleSpeed` is stepped toward the direction).
+fn update_scale_speed(logo: &mut LogoState) {
+    if logo.scale_speed < 50.0 && logo.scale_direction == 1.0 {
+        logo.scale_speed += 1.0;
+    } else if logo.scale_speed > -50.0 && logo.scale_direction == -1.0 {
+        logo.scale_speed -= 1.0;
+    }
+}
+
+/// The setup of `DrawMenu` (`Main.cs` 49311-49558, the parts that are not gamepad): the state copy, the slime rain stop,
+/// the world scene reset, the screen position and the logo. Returns the mode at the start (`num6`).
+fn setup(ctx: &mut FrameCtx) {
+    let input = ctx.input;
+    ctx.draws.push(MenuDraw::Hook(MenuHook::Fps));
+    if ctx.state.menu_mode <= 1 && input.slime_rain {
+        ctx.events.push(MenuEvent::StopSlimeRain);
+    }
+    ctx.events.push(MenuEvent::ResetWorldScene);
+    if !input.menu_chat {
+        ctx.events.push(MenuEvent::ClearChatMonitor);
+    }
+
+    // screenPosition.Y is set from the surface (`worldSurface * 16.0 - screenHeight`, a double, cast to float).
+    let sp = &mut ctx.state.screen_position;
+    sp[1] = (input.world_surface * 16.0 - input.screen_height as f64) as f32;
+    // MenuXMovement = 4f and the sun-or-moon branch (Main.cs 49333-49343).
+    if input.already_grabbing_sun_or_moon {
+        ctx.state.play_old_tile = true;
+        if input.star_game {
+            ctx.state.play_old_tile = false;
+        }
+    }
+    let sp = &mut ctx.state.screen_position;
+    sp[0] += MENU_X_MOVEMENT;
+    if sp[0] > WRAP_BOUND {
+        sp[0] = 0.0;
+    }
+    if sp[0] < -WRAP_BOUND {
+        sp[0] = 0.0;
+    }
+    ctx.events.push(MenuEvent::UpdateStarsAndClouds);
+    ctx.events.push(MenuEvent::SetBackground(0));
+}
+
+/// The logo draws (`Main.cs` 49465-49531 region): the tint from `LogoA` and `LogoB`, the `noTrapsWorld` boulder flag, and the
+/// texture pair picked by `playOldTile`, `boulderLogo` or the default.
+fn logo_draws(ctx: &mut FrameCtx) {
+    let input = ctx.input;
+    // byte b = (255 + tileColor.R * 2) / 3 (int arithmetic), then the grey base colour.
+    let b = ((255 + input.tile_color_r as i32 * 2) / 3) as u8;
+    let base = [b, b, b, 255];
+    let a = ctx.state.logo.a;
+    let bb = ctx.state.logo.b;
+    let color2 = [tint(base[0], a), tint(base[1], a), tint(base[2], a), tint(base[3], a)];
+    let color3 = [tint(base[0], bb), tint(base[1], bb), tint(base[2], bb), tint(base[3], bb)];
+
+    if input.no_traps_world {
+        ctx.state.boulder_logo = true;
+    }
+    let [w, h] = input.logo_size;
+    let position = [(input.screen_width / 2) as f32, 100.0];
+    let origin = [(w / 2) as f32, (h / 2) as f32];
+    let rotation = ctx.state.logo.rotation;
+    let scale = ctx.state.logo.scale;
+    let (first, second) = if ctx.state.play_old_tile {
+        ("Images/Logo3", "Images/Logo4")
+    } else if ctx.state.boulder_logo {
+        ("Images/Logo5", "Images/Logo6")
+    } else {
+        ("Images/Logo", "Images/Logo2")
+    };
+    for (asset, color) in [(first, color2), (second, color3)] {
+        ctx.draws.push(MenuDraw::Logo(LogoDraw {
+            asset,
+            position,
+            source: [0, 0, w, h],
+            origin,
+            rotation,
+            scale,
+            color,
+        }));
+    }
+}
+
+/// The frame's start: the setup and the logo, then the logo state update (order as `Main.cs`: the logo update comes before
+/// its draw, 49364-49531). The rest of the frame is in [`menu_frame`].
+fn start_of_frame(ctx: &mut FrameCtx) {
+    setup(ctx);
+    update_logo_animation(&mut ctx.state.logo, ctx.input);
+    logo_draws(ctx);
+    update_logo_fade(&mut ctx.state.logo, ctx.input);
+}
+
+/// One frame of the main menu (part 1). Runs the setup, the logo, the flow chain (`menu_flow::run_flow_modes`) and the
+/// hand-off to `Main.MenuUI`. The state is mutated in place, as the vanilla fields are.
+pub fn menu_frame(state: &mut MenuState, input: &MenuInput) -> MenuFrame {
+    let previous_mode = state.menu_mode;
+    let mut ctx = FrameCtx {
+        input,
+        state,
+        draws: Vec::new(),
+        events: Vec::new(),
+        items: MenuItems::new(input.screen_width / 2),
+        back: input.back_button_in_use && !input.back_button_lock,
+        net_mode: input.net_mode,
+        local_server_running: input.local_server_running,
+        missing_text: Vec::new(),
+    };
+
+    start_of_frame(&mut ctx);
+
+    // `if (menuMode == -1) menuMode = 0;` (Main.cs 49559-49560).
+    if ctx.state.menu_mode == mode::START {
+        ctx.set_mode(mode::MAIN);
+    }
+    if let Some(status) = &input.status_text_from_host {
+        ctx.state.status_text = status.clone();
+    }
+    ctx.draws.push(MenuDraw::Hook(MenuHook::AchievementCompletePopups));
+
+    let handled = run_flow_modes(&mut ctx);
+    // 888 is the hand-off to Main.MenuUI (below): the chain has no branch for it, so it is not an unhandled mode.
+    let unhandled_mode = if handled || ctx.state.menu_mode == mode::MENU_UI_STATE { None } else { Some(ctx.state.menu_mode) };
+
+    // The hand-off to Main.MenuUI (Main.cs 52153-52168).
+    if ctx.state.menu_mode == mode::MENU_UI_STATE {
+        if !input.block_fancy_ui_while_loading {
+            ctx.draws.push(MenuDraw::Hook(MenuHook::MenuUiDraw));
+        }
+    } else {
+        ctx.events.push(MenuEvent::MenuUiSetStateNone);
+    }
+    if input.back_button_in_use && !ctx.back {
+        ctx.events.push(MenuEvent::SetBackButtonLock(true));
+    }
+    // selectedMenu = -1 (Main.cs 52192): the click pass of the next frame sets it again.
+    ctx.state.selected_menu = -1;
+
+    let mode_after_chain = ctx.state.menu_mode;
+    MenuFrame {
+        draws: ctx.draws,
+        events: ctx.events,
+        items: ctx.items,
+        previous_mode,
+        mode_after_chain,
+        unhandled_mode,
+        missing_text: ctx.missing_text,
+    }
+}
+
+/// `PreDrawMenu` (Main.cs 53384-53407): the menu's UI scale and the recalculation flag. Returns the scale the UI is set to
+/// (`UIScale`) and whether the menu's UI is recalculated this frame. `_uiScaleWanted` is kept by the caller (vanilla restores it).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PreDrawMenuResult {
+    pub ui_scale: f32,
+    pub recalculate_menu_ui: bool,
+}
+
+/// The menu's UI scale: the window height over 900, never below 1, or 1 when the scale setting is off.
+pub fn pre_draw_menu(screen_height: i32, dont_scale_main_menu_up: bool, needs_menu_ui_recalculation: bool) -> PreDrawMenuResult {
+    let mut num = screen_height as f32 / 900.0f32;
+    if num < 1.0 {
+        num = 1.0;
+    }
+    if dont_scale_main_menu_up {
+        num = 1.0;
+    }
+    PreDrawMenuResult { ui_scale: num, recalculate_menu_ui: needs_menu_ui_recalculation }
+}
+
+/// `PostDrawMenu` (Main.cs 53376-53383): when the screen size did not change during the scale, the background moves by the
+/// difference of the screen height. `screen_size_cache` is the size before the scale, `after_scaling` the size the scale
+/// left, `screen_size_now` the live size. Returns the new `screenPosition.Y`.
+pub fn post_draw_menu(
+    state: &mut MenuState,
+    screen_size_cache: [i32; 2],
+    after_scaling: [i32; 2],
+    screen_size_now: [i32; 2],
+    screen_height: i32,
+) {
+    if screen_size_now == after_scaling {
+        state.screen_position[1] -= (screen_size_cache[1] - screen_height) as f32;
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    pub(crate) fn text() -> MenuText {
+        let mut menu = HashMap::new();
+        for (i, s) in [(3, "Server Password:"), (4, "Confirm"), (5, "Back"), (6, "Cancel"), (7, "Host Password"), (8, "Starting server"), (9, "Warning"), (10, "Restore"), (11, "Load"), (102, "Language")] {
+            menu.insert(i, s.to_string());
+        }
+        let mut keys = HashMap::new();
+        for (k, v) in [
+            ("Language.English", "English"),
+            ("Language.German", "German"),
+            ("Language.Italian", "Italian"),
+            ("Language.French", "French"),
+            ("Language.Spanish", "Spanish"),
+            ("Language.Russian", "Russian"),
+            ("Language.Chinese", "Chinese"),
+            ("Language.Portuguese", "Portuguese"),
+            ("Language.Polish", "Polish"),
+            ("Language.Japanese", "Japanese"),
+            ("Language.Korean", "Korean"),
+            ("Language.ChineseTraditional", "Chinese (Traditional)"),
+            ("Error.ServerStartFailed", "The server failed to start."),
+        ] {
+            keys.insert(k.to_string(), v.to_string());
+        }
+        MenuText { menu, keys }
+    }
+
+    pub(crate) fn input() -> MenuInput {
+        MenuInput {
+            screen_width: 1920,
+            screen_height: 1080,
+            world_surface: 150.0,
+            tile_color_r: 100,
+            day_time: true,
+            remix_world_gen: false,
+            drunk_world_gen: false,
+            not_the_bees: false,
+            no_traps_world: false,
+            already_grabbing_sun_or_moon: false,
+            star_game: false,
+            menu_chat: false,
+            slime_rain: false,
+            net_mode: 0,
+            is_host_and_play: false,
+            local_server_running: false,
+            local_server_exited: false,
+            social_network: false,
+            loaded_everything: true,
+            back_button_in_use: false,
+            back_button_lock: false,
+            block_fancy_ui_while_loading: false,
+            status_text_from_host: None,
+            server_password: String::new(),
+            password_text: String::new(),
+            input_text_enter: false,
+            hide_password: false,
+            world_backup_exists: false,
+            logo_size: [600, 300],
+            text: text(),
+        }
+    }
+
+    #[test]
+    fn default_state_matches_vanilla_fields() {
+        let s = MenuState::default();
+        assert_eq!(s.menu_mode, -1);
+        assert_eq!(s.selected_menu, -1);
+        assert_eq!(s.logo.rotation_direction, -1.0);
+        assert_eq!(s.logo.rotation_speed, 1.0);
+        assert_eq!(s.logo.scale, 1.0);
+        assert_eq!(s.logo.a, 255);
+        assert_eq!(s.logo.b, 0);
+    }
+
+    #[test]
+    fn registry_names_are_unique_and_resolve() {
+        let mut values: Vec<i32> = MODE_NAMES.iter().map(|(v, _)| *v).collect();
+        values.sort();
+        values.dedup();
+        assert_eq!(values.len(), MODE_NAMES.len());
+        assert_eq!(mode_name(1212), Some("language_first_run"));
+        assert_eq!(mode_name(-5), None);
+    }
+
+    #[test]
+    fn tint_truncates_like_the_c_cast() {
+        // (byte)((float)(int)100 * (255f / 255f)) = 100; half alpha truncates 100 * 0.5 = 50.
+        assert_eq!(tint(100, 255), 100);
+        assert_eq!(tint(100, 128), 50);
+        assert_eq!(tint(255, 0), 0);
+    }
+
+    #[test]
+    fn base_grey_is_int_arithmetic() {
+        // tileColor.R = 100: (255 + 200) / 3 = 151 (integer division).
+        let mut s = MenuState::default();
+        let i = input();
+        let f = menu_frame(&mut s, &i);
+        let logo: Vec<&LogoDraw> = f.draws.iter().filter_map(|d| if let MenuDraw::Logo(l) = d { Some(l) } else { None }).collect();
+        assert_eq!(logo.len(), 2);
+        // LogoA was 255 then lowered by the day-time fade? Day: A += 2 (clamped to 255), so the tint is the full grey.
+        assert_eq!(logo[0].color, [151, 151, 151, 255]);
+        assert_eq!(logo[0].asset, "Images/Logo");
+        assert_eq!(logo[1].asset, "Images/Logo2");
+    }
+
+    #[test]
+    fn logo_position_and_origin_use_integer_halves() {
+        let mut s = MenuState::default();
+        let i = input();
+        let f = menu_frame(&mut s, &i);
+        let logo = f.draws.iter().find_map(|d| if let MenuDraw::Logo(l) = d { Some(l.clone()) } else { None }).unwrap();
+        assert_eq!(logo.position, [960.0, 100.0]);
+        assert_eq!(logo.origin, [300.0, 150.0]);
+        assert_eq!(logo.source, [0, 0, 600, 300]);
+    }
+
+    #[test]
+    fn old_tile_and_boulder_pick_the_other_pairs() {
+        let mut s = MenuState::default();
+        s.play_old_tile = true;
+        let f = menu_frame(&mut s, &input());
+        let assets: Vec<&str> = f.draws.iter().filter_map(|d| if let MenuDraw::Logo(l) = d { Some(l.asset) } else { None }).collect();
+        assert_eq!(assets, ["Images/Logo3", "Images/Logo4"]);
+
+        let mut s = MenuState::default();
+        let mut i = input();
+        i.no_traps_world = true;
+        let f = menu_frame(&mut s, &i);
+        let assets: Vec<&str> = f.draws.iter().filter_map(|d| if let MenuDraw::Logo(l) = d { Some(l.asset) } else { None }).collect();
+        assert_eq!(assets, ["Images/Logo5", "Images/Logo6"]);
+        assert!(s.boulder_logo, "noTrapsWorld makes the boulder logo sticky");
+    }
+
+    #[test]
+    fn start_mode_maps_to_main_and_emits_the_write() {
+        let mut s = MenuState::default();
+        let f = menu_frame(&mut s, &input());
+        assert_eq!(s.menu_mode, mode::MAIN);
+        assert!(f.events.contains(&MenuEvent::SetMenuMode(0)));
+        assert_eq!(f.previous_mode, -1);
+        assert_eq!(f.mode_after_chain, 0);
+    }
+
+    #[test]
+    fn night_fade_sets_t_when_a_reaches_zero() {
+        // LogoA-- then `if (LogoA < 0)`: LogoT is set only once LogoA was already 0.
+        let mut logo = LogoState { a: 1, b: 254, ..LogoState::default() };
+        let mut i = input();
+        i.day_time = false;
+        update_logo_fade(&mut logo, &i);
+        assert_eq!(logo.a, 0);
+        assert!(!logo.t);
+        assert_eq!(logo.b, 255);
+        update_logo_fade(&mut logo, &i);
+        assert_eq!(logo.a, 0);
+        assert!(logo.t, "a second night step takes LogoA below 0");
+    }
+
+    #[test]
+    fn pre_draw_scale_floor_and_dont_scale() {
+        assert_eq!(pre_draw_menu(900, false, false).ui_scale, 1.0);
+        assert_eq!(pre_draw_menu(1800, false, true).ui_scale, 2.0);
+        assert_eq!(pre_draw_menu(1800, true, false).ui_scale, 1.0);
+        assert!(pre_draw_menu(720, false, true).recalculate_menu_ui);
+    }
+
+    #[test]
+    fn post_draw_moves_background_only_when_size_is_stable() {
+        let mut s = MenuState { screen_position: [0.0, 500.0], ..MenuState::default() };
+        post_draw_menu(&mut s, [1920, 1100], [1920, 1080], [1920, 1080], 1080);
+        assert_eq!(s.screen_position[1], 500.0 - 20.0);
+        let mut s = MenuState { screen_position: [0.0, 500.0], ..MenuState::default() };
+        post_draw_menu(&mut s, [1920, 1100], [1920, 1080], [1920, 1000], 1080);
+        assert_eq!(s.screen_position[1], 500.0);
+    }
+
+    #[test]
+    fn menu_x_wraps_at_the_float_bound() {
+        // 4 is below the f32 spacing at this size, so the test starts past the bound.
+        let mut s = MenuState { screen_position: [2.2e9, 0.0], ..MenuState::default() };
+        let _ = menu_frame(&mut s, &input());
+        assert_eq!(s.screen_position[0], 0.0);
+        let mut s = MenuState { screen_position: [-2.2e9, 0.0], ..MenuState::default() };
+        let _ = menu_frame(&mut s, &input());
+        assert_eq!(s.screen_position[0], 0.0);
+    }
+}
