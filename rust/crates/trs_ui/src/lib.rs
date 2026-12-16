@@ -21,6 +21,7 @@ pub mod character_creation;
 pub mod creation_actions;
 pub mod creation_buttons;
 pub mod creation_cloth;
+pub mod creation_finish;
 pub mod creation_info;
 pub mod creation_voice;
 pub mod crafting;

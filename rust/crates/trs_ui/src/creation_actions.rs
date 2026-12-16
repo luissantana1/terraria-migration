@@ -549,7 +549,7 @@ impl CharCreationScreen {
                     crate::bestiary_screen::set_panel_colors(&mut self.ui.tree, ev.target, color_mul([63, 82, 151, 255], 0.8), [0, 0, 0, 255]);
                 }
                 MouseKind::LeftDown if l == bc.back => self.go_back(),
-                MouseKind::LeftDown => {}
+                MouseKind::LeftDown => self.click_naming_and_creating(),
                 _ => {}
             }
             return true;

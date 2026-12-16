@@ -251,6 +251,9 @@ pub struct CharCreationState {
     pub pitch_changed_cooldown: i32,
     /// `_player.direction` (written by the preview preparations).
     pub direction: i32,
+    /// The naming the caller's text box answers (vanilla's keyboard callback): `Some(true)` from the create button
+    /// (`OnFinishedNamingAndCreating`), `Some(false)` from the name row (`OnFinishedNaming`), `None` when no box is open.
+    pub naming_and_create: Option<bool>,
 }
 
 impl Default for CharCreationState {
@@ -269,6 +272,7 @@ impl Default for CharCreationState {
             pitch_changed: false,
             pitch_changed_cooldown: 0,
             direction: 1,
+            naming_and_create: None,
         }
     }
 }
@@ -561,7 +565,7 @@ impl CharCreationScreen {
 
     /// The handlers of one event (vanilla's `OnLeftMouseDown` and the hover handlers of the screen's elements).
     pub(crate) fn handle(&mut self, ev: &MouseEvent, caller: &mut CreationCaller) {
-        if self.handle_actions(ev, caller) || self.handle_hair(ev) || self.handle_armor(ev) || self.handle_pitch_press(ev) || self.handle_difficulty(ev) || self.handle_hsl_slider_press(ev) {}
+        if self.handle_actions(ev, caller) || self.handle_finish(ev, &mut *caller.rng) || self.handle_hair(ev) || self.handle_armor(ev) || self.handle_pitch_press(ev) || self.handle_difficulty(ev) || self.handle_hsl_slider_press(ev) {}
     }
 
     /// `UIHairStyleButton.LeftMouseDown` (`_player.hair = HairStyleId`, the tick, then the base: `RecordThatHairWasSelected`,
