@@ -8920,3 +8920,46 @@ Done in 8e3f (below). The portrait and corner draws come before the choice butto
 
 ### Handoff (to 8e3h)
 8e3h (the price, the buy and cancel, the HSL picker) is in `hair_window_buy.rs` and `hair_window_picker.rs` (code `f4dcb6c`, status below). It reads `HairState` and writes `HairOut` as this part does.
+
+## 8e3h status (2026-12-16): the hair window part B (the price and its coin split, the savings draw, the buy and cancel hover and click, the HSL picker and selColor) DONE as pure fns and out events (compile and unit tests only); code `f4dcb6c`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no new client value beyond the 8e3g state, no live driver, no vanilla compare
+
+### What is in (exact)
+- `trs_ui/src/hair_window_buy.rs` (new, registered): `SCALE_IDLE` 0.9, `SCALE_HOVER` 1.1, `CANCEL_OFFSET` 130, `OUTLINE` (the five passes: `(-2,0)`, `(2,0)`, `(0,-2)`, `(0,2)`, `(0,0)`).
+  - `hair_price(hair_changed, color_changed, discount_available, price_adjust) -> i32`: 100000 for a style, 20000 for a colour, the discount (`*0.8f`), the adjustment (both truncated as vanilla's `(int)` of a float), then `Math.Round(float / 10000)` ties to even times 10000, clamped at 0.
+  - `PriceCoins { plat, gold, silver, copper }` and `price_coins(price)`; `price_text(&PriceCoins, buy_with_value, buy, &NurseWords) -> String` (`{0}` replaced by `"<n> <word> "` in platinum, gold, silver, copper order; `buy` at 0); `price_color(mouse_text_color) -> Rgba` (`(n, n / 1.1, n / 2, n)`, `n = (c * 2 + 255) / 3`).
+  - `BuyIn { mouse, close: WindowCloseIn, hair, hair_color, discount_available, price_adjust, mouse_text_color, buy_with_value, buy, cancel, words, buy_affordable, g_fade, disco }`.
+  - `draw_buy_and_cancel(&mut UiBatch, &Assets, &TextFonts, &HairLayout, &mut HairState, &BuyIn, &mut HairOut) -> Result<bool, HairError>`: the price (the savings draw at `num2 + 18`, `num + 86`, through `draw_money_horizontal` of the choice buttons), the price hover (unscaled measure, strict tests), the cancel at `num2 + 148`, the five-pass outlines, the sounds 12 on a hover change, `releaseUseItem` cleared on a hover, and the click rule: a focused price with `buy_affordable` emits `Purchase(price)` and the buy sequence; a focused cancel runs `cancel_hair_window`. Returns `true` when the window closed (the picker and the grid are skipped).
+  - `buy_hair_window` (`BuyHairWindow`, Main.cs 44601-44612): sound 18, close, talk reset, corner item clear, net sync, item colours.
+- `trs_ui/src/hair_window_picker.rs` (new, registered): the texture names (`Images/Hue`, `Images/ColorSlider`, `Images/ColorBar`, `Images/ColorBlip`, `Images/UI/Slider_Highlight`), `BLIPS` 167, `ROW_STEP` 26, `LUM_FLOOR` 0.15.
+  - `PickerIn { mouse, hair_color, block_mouse }`; `slider_x`, `lum_slider_x`, `drag_value` (pure, the vanilla float order).
+  - `draw_picker(&mut UiBatch, &Assets, &HairLayout, &mut HairState, &PickerIn, &mut HairOut) -> Result<(), HairError>`: the `blockMouse` reset (`!mouseLeft`: grab 0, block false, event), `selColor = player.hairColor`, the bars from `rgbToHsl` when any is -1 (else the stored bars), `aBar` assigned from the colour's alpha, then the hue row (the texture, the highlight, the slider, the drag), the saturation row (the blips at the hue and the luminosity, the highlight, the slider, the drag), the luminosity row (the blips at the hue and the saturation, the highlight, the remapped slider, the drag `z * 0.85 + 0.15`), then `selColor = hslToRgb(hBar, sBar, lBar)` and `SetHairColor` every frame.
+- `slot::rgb_to_hsl` changed from private to `pub` (visibility only; the body is the one 8d and 8e used). Used by the picker.
+
+### hslToRgb finding (decision 98 class, for the user's record)
+- Pristine `Main.hslToRgb(float, float, float, byte a = 255)` (Main.cs 48995-49047) builds `new Color(r, g, b, a)` from `byte` values: `r = (byte)Math.Round(x * 255.0)` (the saturation-0 branch and the three `hue2rgb` channels). The constructor takes bytes, so the FNA float truncation of the 8e1 finding does NOT apply here: vanilla rounds to the nearest, ties to even (`Math.Round`'s default), then casts.
+- The existing port `trs_present::npc_draw::hsl_to_rgb` (npc_draw.rs 1607) does the same: `round_ties_even`, a value above 255 kept at 255, a negative one wrapped mod 256, alpha 255. It matches the pristine. NOT changed (as asked).
+- `Main.rgbToHsl` (Main.cs 49049-49086) matches `slot::rgb_to_hsl` (float path, `(double)l > 0.5`).
+- Consequence: `selColor` always has alpha 255 (the three-argument overload), so the `aBar` alpha bar never reaches the colour; vanilla assigns it and never reads it back into the colour. The port keeps `a_bar` as state only.
+- Round trip (test `hsl_round_trip_of_the_bars_is_exact_for_these_colours`): exact for `(255,0,0)`, `(200,100,50)`, `(10,200,90)`, `(128,128,128)`, `(0,0,0)`, `(255,255,255)`.
+
+### Checks (commands and results, verbatim)
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.04s` after the build that compiled the new files (no error, no warning from `hair_window*.rs`).
+- `timeout 100 cargo test --release --lib -p trs_ui hair_window`: `test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 419 filtered out; finished in 0.00s` (the 9 part-A tests and the 13 new: 7 in the buy file, 6 in the picker file; the names are in the file).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 441 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s` (419 before, plus 22).
+
+### Gaps (not changed here, and why)
+1. **The buy's `BuyItem` side effects.** `BuyItem(price)` is a caller input (`buy_affordable`). A successful buy is the `Purchase(price)` event (the caller takes the coins); the message or sound that vanilla's `BuyItem` plays when it refuses is not modelled (the caller's). Not reached in the tests.
+2. **`DrawSavings`** reuses the choice buttons' `draw_money_horizontal` (the coin draws with `g_fade` and the disco colour as inputs). The horizontal `ItemSlot.DrawSavings` is assumed to be the same draw; confirm at the live compare.
+3. **The plain text draw.** `DynamicSpriteFontExtensionMethods.DrawString` is `textdraw::draw_string` (`text_run`, one call per row). Glyph positions and the origin rule are the existing port's; the live compare is open.
+4. **The picker's link points** (`UILinkPointNavigator` 2600-2602) not ported (as 8e3g gap 2).
+5. **The `blockMouse` reset** runs at the start of the picker. Vanilla runs it after the buy and cancel block; the two are equal because a buy or cancel returns before the picker (the picker does not run in that frame).
+6. **`SetHairColor` every frame**: vanilla writes `player.hairColor = selColor` every frame; the port emits the same write each frame. The caller applies it.
+7. **The price uses the frame-start colour and hair** (`BuyIn::hair`, `hair_color`), as vanilla reads `player.hairColor` before the picker's write of the same frame.
+
+### Decisions needed
+- **Decision 4** (the picker's bars): `h_bar`, `s_bar`, `l_bar`, `a_bar`, `sel_color` are client-kept (plus 8e3g's list). The user confirms.
+- **Decision 7** (the hair and buy writes): `SetHair`, `SetHairColor` and `Purchase` are out events. A command kind for the hair change and one for the purchase is the user's OK (the plan's D7). The purchase event is the `BuyItem` path as the managed side already has it; the net sync (`NetHairSync`, net message 4) becomes a command only with that OK.
+- **Decision 2 side note**: `BuyItem`'s coin check is the caller's: a decision on whether the purchase is a sim command or a managed call is open (the same family as 8e3e).
+
+### Handoff (to 8e3i)
+8e3i (the 15-cell style grid) is in `hair_window_grid.rs` (code `e09f4e8`, status below). It reads the `HairState::sel_color` the picker writes and the `HairOut` of the buy.
