@@ -18,14 +18,16 @@
 //! the client settings (`mapEnabled`, `mapReady`, `mapStyle`, `mapFullscreen`, `mapMinimapScale`, `mapMinimapAlpha`, the frame
 //! name), the player and NPC icon lists, the head textures, and the overlay layers (`MapIcons`, built by the caller).
 //!
-//! Not here: `DebugMapOverlays` (43 lines, decision 7), the revenge markers (decision 6), `DrawMiscMapIcons` (8f2b), the fullscreen
+//! The misc icons (`DrawMiscMapIcons`, 8f2b) are drawn after the overlay layers, with the clip of the minimap (`map_icons.rs`).
+//!
+//! Not here: `DebugMapOverlays` (43 lines, decision 7), the revenge markers (decision 6: not built yet, part c), the fullscreen
 //! and style 2 paths (8f2d, 8f2e), the `Begin`/`End` sequence and the matrices of vanilla (the caller opens the batch in the
 //! space of `transformMatrix2`, scaled by `MapScale`), and `MapRenderer.CheckMapTargets` (8f3a6). See the status in plan 70.
 
 use trs_render::ui::{UiBatch, UiError};
 
 use crate::draw::{Assets, Tex};
-use crate::map_icons::{draw_minimap_players, draw_npc_icons2, HeadContext, MapHeads, MinimapPlayersIn, NpcIcon, NpcMinimapIn, PlayerIcon};
+use crate::map_icons::{draw_minimap_players, draw_misc_map_icons, draw_npc_icons2, HeadContext, IconPlace, MapHeads, MinimapPlayersIn, MiscIcons, NpcIcon, NpcMinimapIn, PlayerIcon};
 use crate::map_layers::MapIconOverlay;
 use crate::map_overlay::cs_int;
 use crate::minimap_frame::{self, MinimapButtonState, MinimapIn, MinimapOut};
@@ -185,6 +187,8 @@ pub struct MinimapLayerIn<'a> {
     pub ignore_mouse_interface: bool,
     /// The clock in seconds (the overlay's pings).
     pub now: f64,
+    /// The misc icons (`DrawMiscMapIcons`, 8f2b): the potion of return's portals and the last golf ball.
+    pub misc: MiscIcons<'a>,
 }
 
 /// What layer 16 produces: `mH` (the equipment layout's push), the minimap's clamped scale and alpha (the caller stores them), the
@@ -361,6 +365,9 @@ fn draw_minimap(
     if let Some(icons) = icons {
         icons.draw(batch, assets, [num12, num13], [num3 + num10, num4 + num11], Some(rect), num5, num48, b as i32, input.mouse_screen, input.screen, input.now, &mut out.text)?;
     }
+    // vanilla: DrawMiscMapIcons (56880) after the debug overlays and the revenge markers, before DrawNPCMapIcons2.
+    let misc_place = IconPlace { top_left: [num12, num13], offset: [num3 + num10, num4 + num11], map_scale: num5, draw_scale: num48, rect: Some(rect), mouse: input.mouse_screen };
+    draw_misc_map_icons(batch, assets, &input.misc, &misc_place, &mut out.text)?;
     let m = NpcMinimapIn { x2: num3, y2: num4, scale: num5, alpha: b, x_off: num10, y_off: num11, left: num12, top: num13, head_scale: num48, rect };
     draw_npc_icons2(batch, heads, npcs, mouse, &m, &mut out.text)?;
     let players_in = MinimapPlayersIn { top_left: [num12, num13], scale: num5, base: [num3, num4], pan: [num10, num11], rect, head_scale: num48, alpha: b };
@@ -427,6 +434,7 @@ mod tests {
             mouse_left_release: false,
             ignore_mouse_interface: false,
             now: 0.0,
+            misc: MiscIcons::default(),
         }
     }
 

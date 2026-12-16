@@ -18,12 +18,16 @@
 //! boss position of the type 134 chain (the centre of up to 15 linked NPCs), the names, and the team colours (`Main.teamColor`).
 //! No writes, no snapshot field, no input bit, no CALL op.
 //!
-//! Not here: the revenge markers (`NPC.RevengeManager.DrawMapIcons`, decision 6), the chat indicator (`Utils.DrawNotificationIcon`
-//! on a town NPC's `nextDialogue`, see the status), `DrawMiscMapIcons` (8f2b) and the full map's gate (8f2d, 8f2e).
+//! The misc icons (`Main.DrawMiscMapIcons`, 57716-57721: the potion of return's home and exit portals and the last golf ball,
+//! plan 70, 8f2b) are here too, with their placement [`IconPlace`], which the revenge markers share (`map_revenge.rs`).
+//!
+//! Not here: the revenge markers (`NPC.RevengeManager.DrawMapIcons`, decision 6: `map_revenge.rs`), the chat indicator
+//! (`Utils.DrawNotificationIcon` on a town NPC's `nextDialogue`, see the status) and the full map's gate (8f2d, 8f2e).
 
 use trs_render::ui::{UiBatch, UiError, FLIP_HORIZONTALLY};
 
 use crate::draw::{color_mul, Assets, Tex};
+use crate::map_overlay::{cs_int, rect_contains, to_point, WHITE};
 
 /// `TextureAssets.MapDeath` (`Images\MapDeath`, AssetInitializer.cs 637).
 pub const MAP_DEATH: &str = "Images/MapDeath";
@@ -199,6 +203,120 @@ pub fn draw_player_death_marker(batch: &mut UiBatch, assets: &Assets, mouse: [i3
     let num6 = num4 + 28.0 * head_scale;
     let (mx, my) = (mouse[0] as f32, mouse[1] as f32);
     Ok(mx >= num3 && mx <= num5 && my >= num4 && my <= num6)
+}
+
+/// `TextureAssets.Extra[175]` (`Images\Extra_175`): the potion of return's home portal.
+pub const POTION_HOME: &str = "Images/Extra_175";
+/// `TextureAssets.Extra[173]` (`Images\Extra_173`): the exit portal after the potion of return was used.
+pub const POTION_EXIT: &str = "Images/Extra_173";
+/// `TextureAssets.Extra[176]` (`Images\Extra_176`): the marker under the last golf ball hit.
+pub const GOLF_MARKER: &str = "Images/Extra_176";
+
+/// The last golf ball hit (`LocalGolfState.GetLastHitBall()`): its `Center`, the asset of its projectile texture
+/// (`TextureAssets.Projectile[type]`, loaded by the caller) and its localized name (`lastHitBall.Name`, the caller's).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GolfBallIcon<'a> {
+    pub centre: [f32; 2],
+    pub projectile: &'a str,
+    pub name: &'a str,
+}
+
+/// The misc icons' inputs (`Main.DrawMiscMapIcons`): the potion of return's home and original use positions (`Vector2?`, `None`
+/// when unset), the last golf ball, the local player's height (the portals are drawn `-height / 2` above their position), and the
+/// two hover texts (`GameUI.PotionOfReturnHomePortal`, `GameUI.PotionOfReturnExitPortal`, the caller's).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct MiscIcons<'a> {
+    pub home: Option<[f32; 2]>,
+    pub after_use: Option<[f32; 2]>,
+    pub golf: Option<GolfBallIcon<'a>>,
+    pub local_height: i32,
+    pub home_text: &'a str,
+    pub exit_text: &'a str,
+}
+
+/// The placement of a map icon, shared by the misc icons and the revenge markers: `mapTopLeft`, `mapX2Y2AndOff`, `mapScale`,
+/// `drawScale`, the clip rectangle (`mapRect`; `None` for the full map and the overlay) and `Main.MouseScreen`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct IconPlace {
+    pub top_left: [f32; 2],
+    pub offset: [f32; 2],
+    pub map_scale: f32,
+    pub draw_scale: f32,
+    pub rect: Option<[i32; 4]>,
+    pub mouse: [f32; 2],
+}
+
+impl IconPlace {
+    /// `vec = (pos / 16 - mapTopLeft) * mapScale + mapX2Y2AndOff` (the order of vanilla's float ops).
+    pub fn map_point(&self, pos: [f32; 2]) -> [f32; 2] {
+        [(pos[0] / 16.0 - self.top_left[0]) * self.map_scale + self.offset[0], (pos[1] / 16.0 - self.top_left[1]) * self.map_scale + self.offset[1]]
+    }
+
+    /// `mapRect.Value.Contains(vec.ToPoint())`: true when there is no clip rectangle.
+    pub fn inside(&self, p: [f32; 2]) -> bool {
+        match self.rect {
+            None => true,
+            Some(r) => rect_contains(r, to_point(p)),
+        }
+    }
+}
+
+/// `Utils.CenteredRectangle(center, size).Contains(mouse.ToPoint())` (Utils.cs 961-964): the rectangle at `(int)(center - size / 2)`,
+/// `(int)size`, with the mouse truncated.
+fn centred_hit(center: [f32; 2], size: [f32; 2], mouse: [f32; 2]) -> bool {
+    let r = [cs_int(center[0] - size[0] / 2.0), cs_int(center[1] - size[1] / 2.0), cs_int(size[0]), cs_int(size[1])];
+    rect_contains(r, to_point(mouse))
+}
+
+/// One misc icon's sprite: the whole texture, white, its origin at its centre, scaled by the draw scale.
+fn draw_centred(batch: &mut UiBatch, tex: Tex, vec: [f32; 2], draw_scale: f32) -> Result<(), UiError> {
+    let origin = [tex.size[0] as f32 / 2.0, tex.size[1] as f32 / 2.0];
+    batch.draw_at(tex.id, tex.size, None, vec, WHITE, 0.0, origin, [draw_scale, draw_scale], 0, 0.0)
+}
+
+/// A portal (`DrawMapIcons_PotionOfReturnHomePosition` and `..._AppearAfterUsePosition`, Main.cs 57723-57770): the position is
+/// `(pos + (0, -height / 2)) / 16`, placed and floored; the hover box is the texture's size times the draw scale.
+fn portal_icon(batch: &mut UiBatch, assets: &Assets, name: &str, misc: &MiscIcons, pos: Option<[f32; 2]>, hover: &str, place: &IconPlace, text: &mut Option<String>) -> Result<(), UiError> {
+    let Some(p) = pos else { return Ok(()) };
+    let raised = [p[0], p[1] + (-(misc.local_height / 2)) as f32];
+    let vec = place.map_point(raised).map(f32::floor);
+    if !place.inside(vec) {
+        return Ok(());
+    }
+    let tex = assets.get(name);
+    draw_centred(batch, tex, vec, place.draw_scale)?;
+    if centred_hit(vec, [tex.size[0] as f32 * place.draw_scale, tex.size[1] as f32 * place.draw_scale], place.mouse) {
+        *text = Some(hover.to_string());
+    }
+    Ok(())
+}
+
+/// `DrawMapIcons_LastGolfballHit` (Main.cs 57771-57799): the golf marker, then the ball's projectile on top, at the same floored
+/// point. The hover box is the marker's; the text is the ball's name. The ball's texture is drawn after the hover test.
+fn golf_icon(batch: &mut UiBatch, assets: &Assets, golf: &GolfBallIcon, place: &IconPlace, text: &mut Option<String>) -> Result<(), UiError> {
+    let vec = place.map_point(golf.centre).map(f32::floor);
+    if !place.inside(vec) {
+        return Ok(());
+    }
+    let marker = assets.get(GOLF_MARKER);
+    draw_centred(batch, marker, vec, place.draw_scale)?;
+    let hover = centred_hit(vec, [marker.size[0] as f32 * place.draw_scale, marker.size[1] as f32 * place.draw_scale], place.mouse);
+    draw_centred(batch, assets.get(golf.projectile), vec, place.draw_scale)?;
+    if hover {
+        *text = Some(golf.name.to_string());
+    }
+    Ok(())
+}
+
+/// `Main.DrawMiscMapIcons` (57716-57721): the home portal, the exit portal, then the golf ball, each drawn when inside the clip. A
+/// hover sets the text, and the last hover of the three wins (vanilla's order). Nothing is drawn for an unset value.
+pub fn draw_misc_map_icons(batch: &mut UiBatch, assets: &Assets, misc: &MiscIcons, place: &IconPlace, text: &mut Option<String>) -> Result<(), UiError> {
+    portal_icon(batch, assets, POTION_HOME, misc, misc.home, misc.home_text, place, text)?;
+    portal_icon(batch, assets, POTION_EXIT, misc, misc.after_use, misc.exit_text, place, text)?;
+    if let Some(golf) = &misc.golf {
+        golf_icon(batch, assets, golf, place, text)?;
+    }
+    Ok(())
 }
 
 /// `Main.DrawNPCMapIcons3` (57285-57340), the full map's pass with no hover: the town heads (head index above 0) and the boss heads,
@@ -593,5 +711,95 @@ mod tests {
         assert_eq!(b.sprites().len(), 1);
         assert_eq!(b.sprites()[0].dst[0], 0.0);
         assert!((b.sprites()[0].dst[1] + 1.6).abs() < 1e-4);
+    }
+
+    fn misc_assets() -> Assets {
+        let mut a = Assets::new();
+        a.add(POTION_HOME, 10, 10);
+        a.add(POTION_EXIT, 8, 8);
+        a.add(GOLF_MARKER, 8, 8);
+        a.add("Images/Projectile_12", 4, 4);
+        a
+    }
+
+    fn misc_place(rect: Option<[i32; 4]>, mouse: [f32; 2]) -> IconPlace {
+        IconPlace { top_left: [0.0, 0.0], offset: [0.0, 0.0], map_scale: 1.0, draw_scale: 1.0, rect, mouse }
+    }
+
+    #[test]
+    fn misc_home_portal_is_raised_by_half_the_height_and_floored() {
+        // (160, 320) with height 40: y = 320 - 20 = 300, / 16 = 18.75, floored to 18; x = 10.
+        let a = misc_assets();
+        let misc = MiscIcons { home: Some([160.0, 320.0]), local_height: 40, home_text: "Home", ..MiscIcons::default() };
+        let mut b = begun();
+        let mut text = None;
+        draw_misc_map_icons(&mut b, &a, &misc, &misc_place(None, [-500.0, -500.0]), &mut text).unwrap();
+        assert_eq!(b.sprites().len(), 1, "only the home portal is set");
+        assert_eq!(b.sprites()[0].dst, [10.0, 18.0, 10.0, 10.0]);
+        assert_eq!(b.sprites()[0].origin, [5.0, 5.0]);
+        assert!(text.is_none(), "the mouse is far away");
+    }
+
+    #[test]
+    fn misc_portal_hover_box_is_half_open_and_the_clip_culls() {
+        // The portal is at (10, 18); its box is x 5 to 14 and y 13 to 22 (Rectangle.Contains).
+        let a = misc_assets();
+        let misc = MiscIcons { home: Some([160.0, 320.0]), local_height: 40, home_text: "Home", exit_text: "Exit", ..MiscIcons::default() };
+        let mut b = begun();
+        let mut text = None;
+        draw_misc_map_icons(&mut b, &a, &misc, &misc_place(None, [10.0, 18.0]), &mut text).unwrap();
+        assert_eq!(text.as_deref(), Some("Home"));
+        let mut text2 = None;
+        draw_misc_map_icons(&mut b, &a, &misc, &misc_place(None, [15.5, 18.0]), &mut text2).unwrap();
+        assert!(text2.is_none(), "x 15 is past the box");
+        let mut b2 = begun();
+        let mut text3 = None;
+        draw_misc_map_icons(&mut b2, &a, &misc, &misc_place(Some([0, 0, 5, 5]), [10.0, 18.0]), &mut text3).unwrap();
+        assert_eq!(b2.sprites().len(), 0, "the clip rectangle does not hold (10, 18)");
+        assert!(text3.is_none());
+    }
+
+    #[test]
+    fn misc_exit_portal_uses_its_own_asset_and_text() {
+        let a = misc_assets();
+        let misc = MiscIcons { after_use: Some([160.0, 160.0]), local_height: 0, exit_text: "Exit", ..MiscIcons::default() };
+        let mut b = begun();
+        let mut text = None;
+        draw_misc_map_icons(&mut b, &a, &misc, &misc_place(None, [10.0, 10.0]), &mut text).unwrap();
+        assert_eq!(b.sprites().len(), 1);
+        assert_eq!(b.sprites()[0].dst, [10.0, 10.0, 8.0, 8.0]);
+        assert_eq!(text.as_deref(), Some("Exit"));
+    }
+
+    #[test]
+    fn misc_golf_ball_draws_the_marker_then_the_ball_and_the_last_hover_wins() {
+        // Centre (80, 80) is (5, 5): the marker (8 by 8) and the ball (4 by 4) at the same point; the home portal too (at (80, 80), no
+        // raise), so the golf name is the last hover text (vanilla's order: home, exit, golf).
+        let a = misc_assets();
+        let misc = MiscIcons {
+            home: Some([80.0, 80.0]),
+            golf: Some(GolfBallIcon { centre: [80.0, 80.0], projectile: "Images/Projectile_12", name: "Golf Ball" }),
+            home_text: "Home",
+            ..MiscIcons::default()
+        };
+        let mut b = begun();
+        let mut text = None;
+        draw_misc_map_icons(&mut b, &a, &misc, &misc_place(None, [5.0, 5.0]), &mut text).unwrap();
+        assert_eq!(b.sprites().len(), 3, "the home portal, then the golf marker and the ball");
+        assert_eq!(b.sprites()[0].dst[..2], [5.0, 5.0]);
+        assert_eq!(b.sprites()[1].dst[..2], [5.0, 5.0]);
+        assert_eq!(b.sprites()[1].dst[2..], [8.0, 8.0], "the marker");
+        assert_eq!(b.sprites()[2].dst[2..], [4.0, 4.0], "the ball");
+        assert_eq!(text.as_deref(), Some("Golf Ball"));
+    }
+
+    #[test]
+    fn misc_nothing_set_draws_nothing() {
+        let a = misc_assets();
+        let mut b = begun();
+        let mut text = None;
+        draw_misc_map_icons(&mut b, &a, &MiscIcons::default(), &misc_place(None, [5.0, 5.0]), &mut text).unwrap();
+        assert_eq!(b.sprites().len(), 0);
+        assert!(text.is_none());
     }
 }

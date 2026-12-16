@@ -4,8 +4,10 @@
 //! close button 57218 and its cursor), the end of `DrawMap` (57228-57261: the post-fullscreen hook and the mouse text), and the
 //! `Main.Draw` callers at Main.cs 63515-63550 (fullscreen) and 63599-63603 (style 2), plus the unity reset at 63551.
 //!
-//! Left out (named in the status): the NPC revenge markers (`NPC.RevengeManager.DrawMapIcons` and `UseMouseOver`, decision 6),
-//! `DrawMiscMapIcons` (8f2b), `DrawDebugMapOverlays` (decision 7), the debug tile description (`UIWorldGenDebug`, Right Shift), the
+//! The misc icons (`DrawMiscMapIcons`, 8f2b) are drawn in both branches, in vanilla's order (`FullData::misc`).
+//!
+//! Left out (named in the status): the NPC revenge markers (`NPC.RevengeManager.DrawMapIcons` and `UseMouseOver`, decision 6, part c),
+//! `DrawDebugMapOverlays` (decision 7), the debug tile description (`UIWorldGenDebug`, Right Shift), the
 //! pylon layer (8f2f), the chest names and the tile type names (the `tile_text` closure: the tile table is 8f3a2, the chest names
 //! 8f2b), and the batch and matrix sequence of vanilla (the caller's). The map texture is a caller input (`FullMapIn::map`).
 //!
@@ -22,7 +24,7 @@
 use trs_render::ui::{UiBatch, UiError};
 
 use crate::draw::{Assets, Tex};
-use crate::map_icons::{draw_npc_icons, draw_npc_icons3, draw_player_death_marker, head_borders_colour, player_can_be_seen, HeadContext, MapHeads, NpcIcon, PlayerIcon};
+use crate::map_icons::{draw_misc_map_icons, draw_npc_icons, draw_npc_icons3, draw_player_death_marker, head_borders_colour, player_can_be_seen, HeadContext, IconPlace, MapHeads, MiscIcons, NpcIcon, PlayerIcon};
 use crate::map_layers::MapIconOverlay;
 use crate::map_overlay::cs_int;
 use crate::map_view::{close_fullscreen, icon_asset, map_origin, MapViewState};
@@ -121,6 +123,8 @@ pub struct FullData<'a> {
     pub death_text: &'a dyn Fn(usize) -> String,
     /// `Game.TeleportTo` of a player (localised by the caller).
     pub teleport_text: &'a dyn Fn(&str) -> String,
+    /// The misc icons (8f2b): the potion of return's portals and the last golf ball.
+    pub misc: MiscIcons<'a>,
 }
 
 /// What the part produces: the overlay's clamped values (the caller stores them), the scale and the alpha byte the layers used,
@@ -226,7 +230,7 @@ fn draw_head(batch: &mut UiBatch, heads: &dyn MapHeads, index: usize, border: [u
 
 /// The style 2 (overlay) branch of `DrawMap` (Main.cs 56720-56751 setup, 56752-56786 tiles, 56787-56870 icons for `!mapFullscreen`).
 /// The batch is the caller's. Icons of the overlay: the overlay layers (8f1b), the NPC heads (no hover, `DrawNPCMapIcons3`), the
-/// players' heads and their death markers. The revenge markers and the misc icons are not drawn.
+/// players' heads and their death markers. The misc icons are drawn after the layers; the revenge markers are not drawn yet (part c).
 fn draw_overlay(batch: &mut UiBatch, assets: &Assets, input: &FullMapIn, data: &FullData, icons: Option<&mut MapIconOverlay<'_>>, out: &mut MapFullOut) -> Result<(), UiError> {
     let s = overlay_setup(input);
     out.overlay_scale = Some(s.overlay_scale);
@@ -249,6 +253,9 @@ fn draw_overlay(batch: &mut UiBatch, assets: &Assets, input: &FullMapIn, data: &
     if let Some(icons) = icons {
         icons.draw(batch, assets, [0.0, 0.0], off, None, num5, num39, b as i32, input.mouse_screen, input.screen, input.now, &mut out.text)?;
     }
+    // vanilla: DrawMiscMapIcons (56798-56799 style 2, after the layers and the revenge markers), then DrawNPCMapIcons3.
+    let place = IconPlace { top_left: [0.0, 0.0], offset: off, map_scale: num5, draw_scale: num39, rect: None, mouse: input.mouse_screen };
+    draw_misc_map_icons(batch, assets, &data.misc, &place, &mut out.text)?;
     draw_npc_icons3(batch, data.heads, data.npcs, num, num2, num5, b, num39)?;
 
     let ctx = data.ctx;
@@ -303,7 +310,11 @@ fn draw_fullscreen(batch: &mut UiBatch, assets: &Assets, input: &FullMapIn, data
         }
     }
 
-    // The NPC heads with their hover (the revenge markers and the misc icons are not drawn).
+    // vanilla: DrawMiscMapIcons (57106-57107: after the revenge markers, which are not built yet, part c), then DrawNPCMapIcons.
+    let misc_place = IconPlace { top_left: [0.0, 0.0], offset: [num - 10.0 * scale, num2 - 10.0 * scale], map_scale: scale, draw_scale: num79, rect: None, mouse: input.mouse_screen };
+    draw_misc_map_icons(batch, assets, &data.misc, &misc_place, &mut out.text)?;
+
+    // The NPC heads with their hover (the revenge markers are not drawn yet).
     draw_npc_icons(batch, data.heads, data.npcs, mouse, num, num2, scale, 255, num79, &mut out.text)?;
 
     // The player heads: the hover shows the name; a teammate under the mouse, with the unity potion in a network game, is a team
@@ -565,7 +576,7 @@ mod tests {
         let heads_tex = a.get(&icon_asset(0));
         let heads = Heads { tex: heads_tex };
         let ctx = HeadContext { local: 0, net_mode: 1, team_colors: &COLOURS };
-        let data = FullData { heads: &heads, ctx, players, raw_y, npcs: &[], light, tile_text: tile, death_text: &death, teleport_text: &teleport };
+        let data = FullData { heads: &heads, ctx, players, raw_y, npcs: &[], light, tile_text: tile, death_text: &death, teleport_text: &teleport, misc: MiscIcons::default() };
         let mut b = UiBatch::new();
         b.begin(Blend::Alpha, SpriteSampler::Linear, None).unwrap();
         let out = draw_full_map(&mut b, &a, inp, &data, st, fs, None).unwrap();
