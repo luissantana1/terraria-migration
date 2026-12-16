@@ -15,8 +15,9 @@ use crate::draw::Assets;
 use crate::textdraw::{draw_snippets, draw_snippets_shadow, layout, FontId, TextFonts, TextInput};
 use trs_render::ui::{UiBatch, UiError};
 
-/// The `TextBack` texture: the asset name follows the `TextureAssets` field (`Images/TextBack`; not yet checked against the probe's table).
-pub const TEXT_BACK: &str = "Images/TextBack";
+/// The `TextBack` texture. Pristine `AssetInitializer.cs` 861 loads `LoadAsset<Texture2D>("Images\\Text_Back")`, so the port's name
+/// is `Images/Text_Back` (checked 2026-12-16; the probe's draw record `DrawPlayerChat` uses the same name, 500x32).
+pub const TEXT_BACK: &str = "Images/Text_Back";
 /// `new Color(100, 100, 100, 100)`: the background's colour.
 pub const BACK_COLOR: [u8; 4] = [100, 100, 100, 100];
 /// The blinker: the state flips every 20 drawn frames (`textBlinkerCount >= 20`).
