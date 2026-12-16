@@ -18,9 +18,10 @@
 //! the client settings (`mapEnabled`, `mapReady`, `mapStyle`, `mapFullscreen`, `mapMinimapScale`, `mapMinimapAlpha`, the frame
 //! name), the player and NPC icon lists, the head textures, and the overlay layers (`MapIcons`, built by the caller).
 //!
-//! The misc icons (`DrawMiscMapIcons`, 8f2b) are drawn after the overlay layers, with the clip of the minimap (`map_icons.rs`).
+//! The misc icons (`DrawMiscMapIcons`, 8f2b) and the revenge markers (`map_revenge.rs`, decision 6) are drawn after the overlay
+//! layers, with the clip of the minimap, and the revenge hover clears the text when no death text is shown (vanilla's order).
 //!
-//! Not here: `DebugMapOverlays` (43 lines, decision 7), the revenge markers (decision 6: not built yet, part c), the fullscreen
+//! Not here: `DebugMapOverlays` (43 lines, decision 7), the fullscreen
 //! and style 2 paths (8f2d, 8f2e), the `Begin`/`End` sequence and the matrices of vanilla (the caller opens the batch in the
 //! space of `transformMatrix2`, scaled by `MapScale`), and `MapRenderer.CheckMapTargets` (8f3a6). See the status in plan 70.
 
@@ -28,6 +29,7 @@ use trs_render::ui::{UiBatch, UiError};
 
 use crate::draw::{Assets, Tex};
 use crate::map_icons::{draw_minimap_players, draw_misc_map_icons, draw_npc_icons2, HeadContext, IconPlace, MapHeads, MinimapPlayersIn, MiscIcons, NpcIcon, NpcMinimapIn, PlayerIcon};
+use crate::map_revenge::{draw_revenge_markers, revenge_hover_out, MoneyHover, RevengeIcon};
 use crate::map_layers::MapIconOverlay;
 use crate::map_pylons::PylonOut;
 use crate::map_overlay::cs_int;
@@ -190,6 +192,8 @@ pub struct MinimapLayerIn<'a> {
     pub now: f64,
     /// The misc icons (`DrawMiscMapIcons`, 8f2b): the potion of return's portals and the last golf ball.
     pub misc: MiscIcons<'a>,
+    /// The NPC revenge markers of the v58 list, in list order (`NPC.RevengeManager`, part c).
+    pub revenge: &'a [RevengeIcon],
 }
 
 /// What layer 16 produces: `mH` (the equipment layout's push), the minimap's clamped scale and alpha (the caller stores them), the
@@ -205,6 +209,8 @@ pub struct MinimapLayerOut {
     pub text: Option<String>,
     /// The pylon layer's out values (8f2f): the click for kind 19, the pan, the sound (the pylons' close is the caller's).
     pub pylon: PylonOut,
+    /// The revenge marker under the mouse: the coins row to draw (`UseMouseOver`, the caller's fonts); the text is cleared.
+    pub revenge_money: Option<MoneyHover>,
 }
 
 /// `DrawInterface_16_MapOrMinimap` (Main.cs 46767-46795) with the minimap branch of `DrawMap`. The caller opens and closes the batch
@@ -232,6 +238,7 @@ pub fn draw_map_layer(
         minimap: None,
         text: None,
         pylon: PylonOut::default(),
+        revenge_money: None,
     };
     if !input.map_enabled {
         // vanilla returns before the clamp, so mH stays 0.
@@ -370,14 +377,19 @@ fn draw_minimap(
         icons.draw(batch, assets, [num12, num13], [num3 + num10, num4 + num11], Some(rect), num5, num48, b as i32, input.mouse_screen, input.screen, input.now, &mut out.text)?;
         out.pylon = icons.pylons.clone();
     }
-    // vanilla: DrawMiscMapIcons (56880) after the debug overlays and the revenge markers, before DrawNPCMapIcons2.
+    // vanilla: the revenge markers (56798-style: `DrawMapIcons` at 56879), then DrawMiscMapIcons (56880), before DrawNPCMapIcons2.
     let misc_place = IconPlace { top_left: [num12, num13], offset: [num3 + num10, num4 + num11], map_scale: num5, draw_scale: num48, rect: Some(rect), mouse: input.mouse_screen };
+    let revenge_hit = draw_revenge_markers(batch, assets, input.revenge, &misc_place)?;
     draw_misc_map_icons(batch, assets, &input.misc, &misc_place, &mut out.text)?;
     let m = NpcMinimapIn { x2: num3, y2: num4, scale: num5, alpha: b, x_off: num10, y_off: num11, left: num12, top: num13, head_scale: num48, rect };
     draw_npc_icons2(batch, heads, npcs, mouse, &m, &mut out.text)?;
     let players_in = MinimapPlayersIn { top_left: [num12, num13], scale: num5, base: [num3, num4], pan: [num10, num11], rect, head_scale: num48, alpha: b };
     if let Some(j) = draw_minimap_players(batch, assets, heads, ctx, players, mouse, &players_in, &mut out.text)? {
         out.text = Some(death_text(j));
+    } else if let Some(money) = revenge_hover_out(input.revenge, revenge_hit, input.mouse_screen, 1.0) {
+        // vanilla: `revengeMarker?.UseMouseOver(spriteBatch, ref text)` (drawScale 1) clears the text and draws the coins row.
+        out.text = None;
+        out.revenge_money = Some(money);
     }
     minimap_frame::draw_foreground(batch, assets, input.frame, frame_pos, frame_state)?;
     Ok(())
@@ -440,6 +452,7 @@ mod tests {
             ignore_mouse_interface: false,
             now: 0.0,
             misc: MiscIcons::default(),
+            revenge: &[],
         }
     }
 

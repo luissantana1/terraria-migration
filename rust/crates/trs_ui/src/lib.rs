@@ -45,6 +45,7 @@ pub mod map_icons;
 pub mod map_layers;
 pub mod map_overlay;
 pub mod map_pylons;
+pub mod map_revenge;
 pub mod map_view;
 pub mod map_full;
 pub mod misc;

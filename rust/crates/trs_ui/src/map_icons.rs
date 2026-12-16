@@ -263,7 +263,7 @@ impl IconPlace {
 
 /// `Utils.CenteredRectangle(center, size).Contains(mouse.ToPoint())` (Utils.cs 961-964): the rectangle at `(int)(center - size / 2)`,
 /// `(int)size`, with the mouse truncated.
-fn centred_hit(center: [f32; 2], size: [f32; 2], mouse: [f32; 2]) -> bool {
+pub(crate) fn centred_hit(center: [f32; 2], size: [f32; 2], mouse: [f32; 2]) -> bool {
     let r = [cs_int(center[0] - size[0] / 2.0), cs_int(center[1] - size[1] / 2.0), cs_int(size[0]), cs_int(size[1])];
     rect_contains(r, to_point(mouse))
 }
