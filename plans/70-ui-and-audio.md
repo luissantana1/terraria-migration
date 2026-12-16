@@ -10412,3 +10412,6 @@ Checked by the coordinator at 8135c2b: `cargo build --release --workspace` finis
 4. v58 NPC rows list every active NPC (including those with no head); u32 counts (u16 would save 6 bytes per list): keep.
 5. Not asked yet: the world id check against the sandbox `.wld`; the caller duties of the map file (mapEnabled and cloud gate, player folder and name, `.map.bad` copy on error, clear at worldgen) wait for the client driver.
 6. Still waiting for the user's go: the plan 68 native-light byte check, the ui-record compare of every 8f draw, the fixture-world colour check, the full gate for v56-v58 and kinds 16-19, ops 17-19, and the live senders and drivers.
+
+## Decision 126 (2026-12-16, user, via the parent session): the 8f close-out 3 questions, "Approve all"
+- **126:** (1) the bit-15 zlib-chunk `.map` variant STAYS REFUSED (typed error, no loader); (2) the `.map` writer KEEPS vanilla's run-end bytes as vanilla (the latent run-end light desync is kept, not fixed); (3) `miniz_oxide` 0.9.1 is ACCEPTED (flate2 1.1.10's default; supersedes the 0.8.9 named in decision 122); (4) v58 KEEPS listing every active NPC, with u32 counts; (5) the `Cargo.lock` diff from the one online resolve is ACCEPTED (it only adds adler2, crc32fast, flate2, miniz_oxide, simd-adler32, zlib-rs). Step 8f is closed; 8g is not started.
