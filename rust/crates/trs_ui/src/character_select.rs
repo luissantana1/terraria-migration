@@ -417,7 +417,7 @@ impl CharSelectScreen {
         self.handle_item(item, l, t, k, out);
     }
 
-    /// The item's handlers: the double click (`PlayGame`), the hover colours (`MouseOver` and `MouseOut` on the item itself), and
+    /// The item's handlers: the double click (`PlayGame`), the hover colours (`MouseOver` and `MouseOut`, also for events bubbled from a child), and
     /// the buttons (play, favourite, rename, delete) with their labels.
     fn handle_item(&mut self, item: NodeId, l: NodeId, t: NodeId, k: MouseKind, out: &mut Vec<CharSelectOut>) {
         let data = item_data(&self.ui.tree, item).expect("an item").clone();
@@ -436,14 +436,15 @@ impl CharSelectScreen {
                     out.push(CharSelectOut::Play { id: data.id.clone() });
                 }
             }
-            // `UICharacterListItem.MouseOver` and `MouseOut` (C# 294-308): the hover colours and the preview's animation.
-            MouseKind::MouseOver if l == item && t == item => {
+            // `UICharacterListItem.MouseOver` and `MouseOut` (C# 294-308): the hover colours and the preview's animation. The overrides run for every event that
+            // bubbles through the item (`base.MouseOver` bubbles to the parent), a child button under the mouse included.
+            MouseKind::MouseOver if l == item => {
                 let tree = &mut self.ui.tree;
                 item_data_mut(tree, item).panel.background_color = item::ITEM_HOVER;
                 item_data_mut(tree, item).panel.border_color = item::ITEM_BORDER;
                 set_preview_animated(tree, preview, true);
             }
-            MouseKind::MouseOut if l == item && t == item => {
+            MouseKind::MouseOut if l == item => {
                 let tree = &mut self.ui.tree;
                 item_data_mut(tree, item).panel.background_color = color_mul(item::ITEM_BASE, 0.7);
                 item_data_mut(tree, item).panel.border_color = color_mul(item::ITEM_BORDER, 0.7);
@@ -708,6 +709,24 @@ mod tests {
         handle(&mut s, ev(MouseKind::MouseOut, play, play));
         assert!(matches!(&s.ui.tree.get(label).widget, Widget::Text(t) if t.text.is_empty()));
         handle(&mut s, ev(MouseKind::MouseOut, a, a));
+        assert_eq!(item_data(&s.ui.tree, a).unwrap().panel.background_color, color_mul(item::ITEM_BASE, 0.7));
+        assert!(matches!(&s.ui.tree.get(preview).widget, Widget::CharacterPreview(p) if !p.animated));
+    }
+
+    #[test]
+    fn the_item_hover_colours_also_follow_events_bubbled_from_a_child() {
+        let mut s = screen(fixture());
+        s.open(&frame());
+        let a = node_of(&s, "a");
+        let (play, preview) = {
+            let d = item_data(&s.ui.tree, a).unwrap();
+            (d.play, d.preview)
+        };
+        // The mouse is over the play button: the event reaches the item with the button as target.
+        handle(&mut s, ev(MouseKind::MouseOver, a, play));
+        assert_eq!(item_data(&s.ui.tree, a).unwrap().panel.background_color, item::ITEM_HOVER);
+        assert!(matches!(&s.ui.tree.get(preview).widget, Widget::CharacterPreview(p) if p.animated));
+        handle(&mut s, ev(MouseKind::MouseOut, a, play));
         assert_eq!(item_data(&s.ui.tree, a).unwrap().panel.background_color, color_mul(item::ITEM_BASE, 0.7));
         assert!(matches!(&s.ui.tree.get(preview).widget, Widget::CharacterPreview(p) if !p.animated));
     }
