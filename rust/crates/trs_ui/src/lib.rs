@@ -45,6 +45,7 @@ pub mod map_icons;
 pub mod map_layers;
 pub mod map_overlay;
 pub mod map_view;
+pub mod map_full;
 pub mod misc;
 pub mod mouse_over;
 pub mod npc_chat;
