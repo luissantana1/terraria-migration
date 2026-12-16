@@ -10329,3 +10329,58 @@ Stopped: the workspace has no deflate crate (`Cargo.lock` has no flate2, miniz_o
 2. The run-end light desync: keep vanilla's bytes (the current choice), or change the writer and say so as a difference?
 3. The sandbox world's own id, to check that the two files belong to it (needs a read of the sandbox `.wld` copy).
 4. The `flate2` lock entries: accept the 0.9.1 `miniz_oxide` (the decision named 0.8.9).
+
+## 8f v58 length-prefixed status (2026-12-16): decision 123 ("Only what exists"): the map rows, the pylon list and the revenge list are length-prefixed lists of active or existing entries (compile and unit tests only)
+
+This supersedes the row sizes in `## 8f v58 status` (the fixed 256 x 9 player rows and 200 x 30 NPC rows, `UI_FIXED_SIZE` 12576). SNAP_VERSION stays 58 (v58 has not run anywhere; no renumber). Code: commit `9b70ddc` (Rust `sim/snapshot.rs`; C# `csharp/common/PortDiag/SimHost.cs` `BuildUi`, `SimSnapshotSweep.cs` `CheckUi`). This section is the docs commit after it. No input bit, no command kind, no CALL op, no client-kept value, no new snapshot field, no live driver, no vanilla compare.
+
+### Layout (UI section; little-endian)
+- Fixed part, `UI_FIXED_SIZE` = **4272** (was 12576): the v57 part (0 to 4224), then the 47 map scalars at `UI_MAP_AT` 4225 (unchanged: spawn tiles, local spawn, potion-of-return positions, golf ball). The rows are no longer fixed. `4225 + 47 = 4272`, as computed.
+- Variable record at `UI_RECORD_AT` = 4272: i32 `hover_sign_index`, the three texts (open, hovered, edit; each u32 length and bytes, as v57). Then four u32-counted lists, in this order:
+  1. Player rows: u32 count, then per row a u8 slot (below 256) and 9 bytes (f32 `lastDeathPostion` x, y; u8 flags: bit 0 `showLastDeath`, bit 1 `ShouldNotDraw`; bits 2..7 must be 0). 10 bytes per row.
+  2. NPC rows: u32 count, then per row a u8 slot (below 200) and 30 bytes (the same fields as before: i32 town head, i32 boss head, f32 boss rotation, u8 town flip, u8 boss effects, f32 x, y town centre, f32 x, y boss centre). 31 bytes per row.
+  3. Pylons: u32 count, then 5 bytes each (unchanged).
+  4. Revenge markers: u32 count, then 12 bytes each (unchanged).
+
+### Sizes before and after
+- Fixed part: 12576 before, 4272 after (saves 8304 bytes from the fixed part).
+- Record at rest (no texts, no rows, no pylons, no markers): 24 bytes before (hover + three texts + two counts), 32 bytes after (hover + three texts + four counts). So the whole section at rest: 12600 before, 4304 after.
+- A listed row: 10 bytes (player), 31 bytes (NPC). With 4 active players and 10 active NPCs the section is 4272 + 32 + 40 + 310 = 4654 bytes (was 12600).
+- The worst case (all 256 players and all 200 NPCs active) is 13064 bytes, 464 more than the old fixed layout, which carried every row always: the extra 256 slot bytes, 200 slot bytes and 8 bytes of counts.
+
+### Active rules (what "listed" means)
+- A player row is listed when `Main.player[i].active` (`Player.active`): the rule the v55 flag rows (`UiPlayerSlot.flags`) already used for their fill.
+- An NPC row is listed when `Main.npc[i].active` and `i < Main.maxNPCs` (the same guard as the v55 NPC flag fill).
+- An unlisted slot decodes at its rest values: a player row of zeros (`lastDeathPostion` 0, 0; flags clear), an NPC row of heads -1 and -1 with zeros elsewhere. An active slot keeps exactly the values the old rows carried (the fill code is the same; only the placement moved).
+- The Rust side: `UiMapPlayer::active` and `UiMapNpc::active` mark a row to list. Decode sets `active` on each listed row and leaves the rest at rest with `active` clear; encode lists only the `active` rows. `UiSection::none()` has no active rows.
+
+### Decode rules (Rust `UiSection::decode_prefix`)
+- Each count is checked against its hard limit (players `UI_PLAYER_SLOTS` 256, NPCs `UI_NPC_SLOTS` 200, pylons `UI_PYLON_MAX` 1024, revenge `UI_REVENGE_MAX` 1024) and against the bytes left, before any allocation (`count_at`).
+- A slot must be below its slot count (`list_slot`) and strictly above the slot before it in the same list: a duplicate or a descending slot is an error.
+- Row fields keep their checks (player flags reserved bits; NPC heads below -1; town flip past 1; boss effects past 3).
+- `decode` refuses trailing bytes; `decode_prefix` returns the bytes used (the record's end).
+
+### Accessors, callers and dependencies (grep before the change)
+- Searched `rust`, `csharp`, `tools` and `plans` for `UI_FIXED_SIZE`, `UI_MAP_*`, `UI_RECORD_AT`, `UiSection`, `UiMapPlayer`, `UiMapNpc`, `map_players`, `map_npcs`, `uiPlayers`, `uiNpcs` and the old sizes (12576, 4225). Only `sim/snapshot.rs`, `sim/mod.rs` (`trs_sim_ui_layout` reports `UI_FIXED_SIZE` and the slot counts; its signature and shape are unchanged), `player/pylon_cmd.rs` (doc and `UI_PYLON_MAX`), `csharp/common/PortDiag/SimHost.cs` and `SimSnapshotSweep.cs` reference them. `trs_ui` and `trs_client` have their own structs and do not use the UI section types. No `tools/` or script depends on the old size.
+- `UiMapPlayer` and `UiMapNpc` gained the `active` field; every other accessor name and shape is unchanged (`map_players` and `map_npcs` stay 256 and 200 entries, by slot).
+- The C# constants: `UiMapPlayerFields` 9, `UiMapPlayerEntry` 10, `UiMapNpcFields` 30, `UiMapNpcEntry` 31, `UiListHead` 4; `UiMapPlayersAt` and `UiMapNpcsAt` are removed. `BuildUi` gathers the active rows (`MapPlayerRow`, `MapNpcRow`) before the array is sized and writes the lists in the record. `CheckUi` walks the four lists after the three texts (`ListCount`), counts the listed rows (`listed map rows player N npc M` in the summary) and compares the whole array byte for byte. `SNAP_UI_NEG=1` is unchanged in meaning (it inverts the spawn tile x, a fixed byte).
+
+### Layout line (expected, NOT RUN)
+`... ui=4272/4272 (fixed, plus the record) uiPlayers=256/256 uiNpcs=200/200 uiItems=400/400 version=58`. Sweep summary (NOT RUN): `[SIM] snapshot sweep ui (v58): ... pylon ticks P (pylons N), revenge ticks R (markers M), listed map rows player A npc B`.
+
+### Tests and gates (what ran)
+- Rust `sim::snapshot::ui_tests` (fixed part 4272, the record at rest, the edit text record length) and the rewritten `sim::snapshot::ui_v58_tests` (13 tests): the v58 offsets; the four empty counts at rest; a populated section lists only its active rows (2, 2, 2, 1) and round-trips; an active row at rest values is listed while an inactive row with data is not sent; the maximum counts (256 players, 200 NPCs, 1024 pylons, 1024 markers) round trip; counts past their limits are errors (limit + 1 and `u32::MAX`, before any allocation); a count past the bytes left is an error; duplicate and descending slots are errors (the same slot is fine); a slot past its limit is an error (NPC slot 200 and 255); truncated lists (eight cuts, through `decode` and `decode_prefix`); trailing bytes (an error for `decode`; `decode_prefix` stops at the record); malformed row fields (player reserved bit, town head -2, town flip 2, boss effects 4, golf flag, pylon kind 11, revenge coins -1); the pylon limit.
+- `cd rust && cargo build --release --workspace`: `Finished` (exit 0).
+- `timeout 100 cargo test --release --lib -p terraria_rs`: **1912 passed, 0 failed** (1905 before: 7 net new tests).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710` (the same count as before).
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715` (the same count as before).
+
+### Not run, not done
+- NOT RUN: the snapshot sweep (`SimSnapshotSweep`, the v58 UI compare and `SNAP_UI_NEG`), any battery, oracle, play test, hash, or live compare. No processes were started or left running.
+- `CLAUDE.md` and `VALIDATION_RULES.md` were not edited (not allowed in this task). They do not carry the row sizes; `VALIDATION_RULES.md` has no size number for v58.
+- The inactive player slot's `lastDeathPostion` and flags are no longer sent (before, the row carried whatever the inactive `Player` object held). The map layer draws only active players, so this is expected to change nothing; the sweep would show it if it did.
+
+### Open questions (not decided here; stop and ask)
+1. The list rule for NPC rows is `active` only, so an active NPC with no head still gets a row (rest values). Keep, or list only the NPCs with a head (smaller in the typical case)?
+2. Counts are u32 (as the pylon and revenge lists were in v58). u16 would save 6 bytes per list; keep u32 for consistency?
+3. Worst-case size grows by 464 bytes per tick (13064 vs 12600). Acceptable for the per-tick push, as open question 4 of `## 8f v58 status`?
