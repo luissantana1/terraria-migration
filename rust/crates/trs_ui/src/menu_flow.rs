@@ -63,6 +63,8 @@ pub(crate) fn run_flow_modes(ctx: &mut FrameCtx) -> bool {
     } else if crate::menu_modes_d::run(ctx) {
     } else if crate::menu_modes_e::run(ctx) {
     } else if crate::menu_modes_f::run(ctx) {
+    } else if crate::menu_modes_g::run(ctx) {
+    } else if crate::menu_modes_h::run(ctx) {
     } else {
         return false;
     }
@@ -611,8 +613,9 @@ mod tests {
         let f = run(&mut s, input(), mode::SOCIAL_LOBBY, -1, false);
         assert_eq!(f.unhandled_mode, Some(889));
         let mut s = MenuState::default();
-        let f = run(&mut s, input(), 2008, -1, false);
-        assert_eq!(f.unhandled_mode, Some(2008));
+        // 2008 is built since 8g1g1; a value no branch reads is still reported.
+        let f = run(&mut s, input(), 4242, -1, false);
+        assert_eq!(f.unhandled_mode, Some(4242));
     }
 
     #[test]

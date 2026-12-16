@@ -117,6 +117,51 @@ pub mod mode {
     pub const SETTINGS_INTERFACE: i32 = 1112;
     /// `1111`: the video settings (8g1f).
     pub const SETTINGS_VIDEO: i32 = 1111;
+
+    /// `2008`: the effects page (8g1g1; reached from the video page's row 9).
+    pub const SETTINGS_EFFECTS: i32 = 2008;
+
+    /// `111`: the display page (resolution, borderless, full screen, apply; 8g1g1).
+    pub const SETTINGS_DISPLAY: i32 = 111;
+
+    /// `1125`: the smart cursor page (8g1g1; reached from the settings page's row 4).
+    pub const SETTINGS_SMART_CURSOR: i32 = 1125;
+
+    /// `25`: the mouse colour picker page (8g1g2; from 1125).
+    pub const MOUSE_COLOUR: i32 = 25;
+
+    /// `252`: the mouse border colour picker page (8g1g2; from 1125).
+    pub const MOUSE_BORDER_COLOUR: i32 = 252;
+
+    /// `26`: the settings page of `Lang.menu[65]` (8g1g2; from the settings page's row 3).
+    pub const SETTINGS_PAGE_26: i32 = 26;
+
+    /// `28`: the background scroll page of `Lang.menu[52]` (8g1g2; from the video page's row 1, `Main.cs` 51116).
+    pub const SETTINGS_BACKGROUND_SCROLL: i32 = 28;
+
+    /// `272727`: the map keys page (8g1g2). Not reached in vanilla 1.0 (no write of this value in the pristine tree).
+    pub const MAP_KEYBINDS: i32 = 272727;
+
+    /// `27`: the keybinding page (8g1g2). Not reached in vanilla 1.0 (no write of this value in the pristine tree).
+    pub const KEYBINDS: i32 = 27;
+
+    /// `1127`: the controls page of the settings (8g1g2; from the settings page's row 5).
+    pub const SETTINGS_CONTROLS: i32 = 1127;
+
+    /// `13`: the join by IP page (8g1h; the keyboard branch, decision 127).
+    pub const JOIN_IP: i32 = 13;
+
+    /// `131`: the join by port page (8g1h).
+    pub const JOIN_PORT: i32 = 131;
+
+    /// `16`: the world size page (8g1h; from the world screen 6).
+    pub const WORLD_SIZE: i32 = 16;
+
+    /// `1000000`: the connecting status page with a back button (8g1h).
+    pub const CONNECT_STATUS: i32 = 1000000;
+
+    /// `1000001`: the rejection page of a connection (8g1h).
+    pub const CONNECT_REJECTED: i32 = 1000001;
 }
 
 /// The registry: the mode value and its name. Used by the routing tests and by a mod that refers to a screen by name.
@@ -164,6 +209,21 @@ pub const MODE_NAMES: &[(i32, &str)] = &[
     (mode::SETTINGS_GAMEPLAY, "settings_gameplay"),
     (mode::SETTINGS_INTERFACE, "settings_interface"),
     (mode::SETTINGS_VIDEO, "settings_video"),
+    (mode::SETTINGS_EFFECTS, "settings_effects"),
+    (mode::SETTINGS_DISPLAY, "settings_display"),
+    (mode::SETTINGS_SMART_CURSOR, "settings_smart_cursor"),
+    (mode::MOUSE_COLOUR, "mouse_colour"),
+    (mode::MOUSE_BORDER_COLOUR, "mouse_border_colour"),
+    (mode::SETTINGS_PAGE_26, "settings_page_26"),
+    (mode::SETTINGS_BACKGROUND_SCROLL, "settings_background_scroll"),
+    (mode::MAP_KEYBINDS, "map_keybinds"),
+    (mode::KEYBINDS, "keybinds"),
+    (mode::SETTINGS_CONTROLS, "settings_controls"),
+    (mode::JOIN_IP, "join_ip"),
+    (mode::JOIN_PORT, "join_port"),
+    (mode::WORLD_SIZE, "world_size"),
+    (mode::CONNECT_STATUS, "connect_status"),
+    (mode::CONNECT_REJECTED, "connect_rejected"),
 ];
 
 /// A colour as vanilla's `Color` (R, G, B, A bytes).
@@ -203,8 +263,12 @@ pub struct MenuLayout {
     pub aux_x: i32,
     /// `num8`: the y of the preview or picker.
     pub aux_y: i32,
-    /// `num9`: the picker's bar y (390 for the hair picker, 370 for the others).
+    /// `num9`: the picker's bar y (390 for the hair picker, 370 for the others, 320 for the mouse colour pages).
     pub aux_y2: i32,
+    /// `flag2` (set by the settings page 26, 8g1g2): the tail draws its slider (8g1i).
+    pub flag2: bool,
+    /// `flag3` (set by the background scroll page 28, 8g1g2): the tail draws its slider (8g1i).
+    pub flag3: bool,
 }
 
 /// The random draws the character screens make (`Main.rand`, the presentation stream per the 2026-12-09 rule; the caller
@@ -293,6 +357,29 @@ pub struct MenuState {
     pub menu_skip: i32,
     /// `selectedWorld`: the world the list picked (the delete confirmation names it; `Main.cs` 2349).
     pub selected_world: i32,
+    /// `PendingResolutionWidth`, `PendingResolutionHeight` and `PendingBorderlessState` (the display page's pending values;
+    /// client-kept UI state, 8g1g1). The host seeds them as vanilla does (800 x 600 at Init, then the screen size; the
+    /// borderless flag from the config).
+    pub pending_display: PendingDisplay,
+    /// `setKey` (the key being rebound, -1 for none; 8g1g2). Client-kept UI state.
+    pub set_key: i32,
+    /// `menuServer` and `menuMultiplayer` (the multiplayer hub's session flags; 8g1h). Client-kept, written by the hub.
+    pub menu_server: bool,
+    pub menu_multiplayer: bool,
+}
+
+/// The display page's pending values (`PendingResolutionWidth`, `PendingResolutionHeight`, `PendingBorderlessState`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PendingDisplay {
+    pub width: i32,
+    pub height: i32,
+    pub borderless: bool,
+}
+
+impl Default for PendingDisplay {
+    fn default() -> Self {
+        Self { width: 800, height: 600, borderless: false }
+    }
 }
 
 impl Default for MenuState {
@@ -316,6 +403,10 @@ impl Default for MenuState {
             selected_player: 0,
             menu_skip: 0,
             selected_world: 0,
+            pending_display: PendingDisplay::default(),
+            set_key: -1,
+            menu_server: false,
+            menu_multiplayer: false,
         }
     }
 }
@@ -397,6 +488,10 @@ pub struct MenuInput {
     pub settings_unlock_world_evil: bool,
     /// `caveParallax` (the background parallax; the settings video page writes `bgScroll` from it).
     pub cave_parallax: f32,
+    /// The display, colour, smart cursor and key values of the pages 111, 25, 252, 1125, 27 and 272727 (8g1g, decision 128).
+    pub g: crate::menu_modes_g::GInput,
+    /// The join boxes, the recent servers and the rejection of the pages 13, 131, 1000000 and 1000001 (8g1h, decision 128).
+    pub h: crate::menu_modes_h::HInput,
     /// The localized strings.
     pub text: MenuText,
 }
@@ -534,6 +629,37 @@ pub enum MenuEvent {
     NextLightMode,
     /// `bgScroll = n` (the video page's background scroll, `Main.cs` 50816 region, written each frame).
     SetBgScroll(i32),
+    /// `Main.caveParallax = v` (the background scroll page 28, when it changes).
+    SetCaveParallax(f32),
+    /// `ToggleFullScreen()` (the display page's full screen row; no sound, as vanilla).
+    ToggleFullScreen,
+    /// The display page's apply: `screenBorderless = borderless`, then `SetResolution(width, height)` (the host applies it).
+    ApplyDisplayMode { width: i32, height: i32, borderless: bool },
+    /// `ResetKeyBindings()` (the keybinding page's reset row, 27).
+    ResetKeyBindings,
+    /// The map keys' defaults (the map keys page's reset row, 272727: `Tab`, `M`, `Add`, `Subtract`, `PageUp`, `PageDown`).
+    ResetMapKeyBindings,
+    /// A key binding written by a key press: `name` is the vanilla field (`cUp` ... `cMount`, `cMapStyle` ... `cMapAlphaDown`).
+    SetKeyBinding { name: &'static str, key: String },
+    /// `Netplay.SetRemoteIPAsync(ip, StartClientGameplay)` with `Netplay.ListenPort = listen_port`, `autoPass` is false, and
+    /// the status text is set by the port (13 and 131).
+    StartRemoteConnection { ip: String, listen_port: i32 },
+    /// `getIP = text` (the IP box's text, when it changes or is cleared; 13).
+    SetJoinIp(String),
+    /// `getPort = text` (the port box's text, when it changes; 131).
+    SetJoinPort(String),
+    /// `LoadPlayers()` (the host reads the character list; decision 128).
+    LoadPlayers,
+    /// `menuServer = v` (a write that changes the flag).
+    SetMenuServer(bool),
+    /// `menuMultiplayer = v` (a write that changes the flag).
+    SetMenuMultiplayer(bool),
+    /// `maxTilesX = w; maxTilesY = h` (the world size of the world size page 16). The host then runs `WorldGen.setWorldSize()`.
+    SetWorldSize { width: i32, height: i32 },
+    /// The rejection page's exit action (`RejectionMenuInfo.ExitAction`, run by the host; 1000001).
+    RunRejectionExitAction,
+    /// `LockOnHelper.CycleUseModes()` (the smart cursor page's lock-on row, 1125; the host cycles it).
+    CycleLockOnMode,
 }
 
 /// The dialogue portrait option (`DialoguePortraitPreference`, the interface settings row 8).
@@ -585,6 +711,19 @@ pub struct MenuSettings {
     pub child_safety_disabled: bool,
     pub miners_wobble: bool,
     pub tiles_sway_in_wind: bool,
+    /// The effects page (2008, 8g1g1): `UseStormEffects`, `ForegroundSunlightEffects`, `UseHeatDistortion`, `WaveQuality`
+    /// (0 to 3: 1 low, 2 medium, 3 high, else off), `UseScreenShake`, `FlashyEffectsWorld`.
+    pub use_storm_effects: bool,
+    pub foreground_sunlight_effects: bool,
+    pub use_heat_distortion: bool,
+    pub wave_quality: i32,
+    pub use_screen_shake: bool,
+    pub flashy_effects_world: bool,
+    /// The controls page (1127, 8g1g2): `ItemSlot.Options.DisableQuickTrash`, `DisableLeftShiftTrashCan`, and
+    /// `ReversedUpDownArmorSetBonuses`.
+    pub reversed_up_down_armor_set_bonuses: bool,
+    pub disable_quick_trash: bool,
+    pub disable_left_shift_trash_can: bool,
 }
 
 /// One world of the host's world list (`WorldList[i]`: the name and `GameMode`, 0 normal, 1 expert, 2 master).
@@ -615,6 +754,24 @@ pub enum MenuOption {
     MinersWobble(bool),
     TilesSwayInWind(bool),
     QaStyle(i32),
+    /// The effects page (2008) and the controls page (1127) values, and the colour and smart cursor values (8g1g).
+    UseStormEffects(bool),
+    ForegroundSunlightEffects(bool),
+    UseHeatDistortion(bool),
+    /// `WaveQuality = (WaveQuality + 1) % 4` (the new value).
+    WaveQuality(i32),
+    UseScreenShake(bool),
+    FlashyEffectsWorld(bool),
+    ReversedUpDownArmorSetBonuses(bool),
+    /// The quick trash and left shift trash can pair after the click (vanilla's three-state cycle).
+    QuickTrash { disable_quick_trash: bool, disable_left_shift_trash_can: bool },
+    /// `Main.mouseColor` (set from the picker's colour each frame of page 25, when it changes).
+    MouseColour(Rgba),
+    /// `Main.MouseBorderColor` (page 252).
+    MouseBorderColour(Rgba),
+    SmartCursorToggleMode(bool),
+    SmartAxeAfterPickaxe(bool),
+    SmartBlocksEnabled(bool),
 }
 
 /// One menu item as the shared tail (8g1i) reads it. The field names give the vanilla array the field came from.
@@ -1138,6 +1295,8 @@ pub(crate) mod tests {
             player_list_count: 0,
             settings_unlock_world_evil: false,
             cave_parallax: 0.0,
+            g: Default::default(),
+            h: Default::default(),
             text: text(),
         }
     }

@@ -67,6 +67,8 @@ pub mod menu_modes_c;
 pub mod menu_modes_d;
 pub mod menu_modes_e;
 pub mod menu_modes_f;
+pub mod menu_modes_g;
+pub mod menu_modes_h;
 pub mod misc;
 pub mod mouse_over;
 pub mod npc_chat;
