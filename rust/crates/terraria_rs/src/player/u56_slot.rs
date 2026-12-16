@@ -2469,7 +2469,7 @@ mod chest_button_tests {
         assert!(player_admitted(PLAYER_ENTRY_CHEST_BUTTON));
         assert!(player_admitted(PLAYER_ENTRY_INV_SORT));
         assert!(player_admitted(PLAYER_ENTRY_RESPAWN_SKIP), "907 is the respawn skip (kind M)");
-        assert!(!player_admitted(PLAYER_ENTRY_DRESSER_APPEARANCE + 1), "905 is the craft (kind K), 906 the reforge (kind L), 907 the respawn skip (kind M), 908 the NPC talk (kind N), 909 the elder slime (kind O), 910 the hair change (kind P), 911 the hair buy (kind Q), 912 the dresser (kind R), 913 is not wired");
+        assert!(!player_admitted(PLAYER_ENTRY_PYLON_TELEPORT + 1), "905 is the craft (kind K), 906 the reforge (kind L), 907 the respawn skip (kind M), 908 the NPC talk (kind N), 909 the elder slime (kind O), 910 the hair change (kind P), 911 the hair buy (kind Q), 912 the dresser (kind R), 913 the pylon (kind 19), 914 is not wired");
     }
 
     #[test]
@@ -3991,7 +3991,7 @@ mod inv_sort_tests {
         assert_eq!(PLAYER_ENTRY_INV_SORT, 903);
         assert!(admits(PLAYER_ENTRY_INV_SORT));
         assert!(player_admitted(PLAYER_ENTRY_INV_SORT));
-        assert!(!player_admitted(PLAYER_ENTRY_DRESSER_APPEARANCE + 1), "904 is the shop buy (kind J), 905 the craft (kind K), 906 the reforge (kind L), 907 the respawn skip (kind M), 908 the NPC talk (kind N), 909 the elder slime (kind O), 910 and 911 the hair (kinds P and Q), 912 the dresser (kind R), 913 is not wired");
+        assert!(!player_admitted(PLAYER_ENTRY_PYLON_TELEPORT + 1), "904 is the shop buy (kind J), 905 the craft (kind K), 906 the reforge (kind L), 907 the respawn skip (kind M), 908 the NPC talk (kind N), 909 the elder slime (kind O), 910 and 911 the hair (kinds P and Q), 912 the dresser (kind R), 913 the pylon (kind 19), 914 is not wired");
         assert_eq!(player_item_rows(PLAYER_ENTRY_INV_SORT), PLAYER_ITEM_ROWS_ABI33);
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_INV_SORT, reserved: 0, ints: [SLOT_FLAG_PENDING_ACTIONS, 0, 0] };
         let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };
@@ -4051,7 +4051,7 @@ mod shop_buy_tests {
         assert_eq!(PLAYER_ENTRY_SHOP_BUY, 904);
         assert!(admits(PLAYER_ENTRY_SHOP_BUY));
         assert!(player_admitted(PLAYER_ENTRY_SHOP_BUY));
-        assert!(player_admitted(PLAYER_ENTRY_RESPAWN_SKIP) && player_admitted(PLAYER_ENTRY_NPC_TALK) && player_admitted(PLAYER_ENTRY_ELDER_SLIME_FREE) && !player_admitted(PLAYER_ENTRY_DRESSER_APPEARANCE + 1), "907 to 912 are wired, 913 is not");
+        assert!(player_admitted(PLAYER_ENTRY_RESPAWN_SKIP) && player_admitted(PLAYER_ENTRY_NPC_TALK) && player_admitted(PLAYER_ENTRY_ELDER_SLIME_FREE) && !player_admitted(PLAYER_ENTRY_PYLON_TELEPORT + 1), "907 to 913 are wired, 914 is not");
         assert_eq!(player_item_rows(PLAYER_ENTRY_SHOP_BUY), PLAYER_ITEM_ROWS_ABI33);
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_SHOP_BUY, reserved: 0, ints: [3, 1, 0x1_0005] };
         let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };

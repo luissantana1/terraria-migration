@@ -848,6 +848,10 @@ pub const PLAYER_ENTRY_HAIR_BUY: i32 = 911;
 /// Kind R `DRESSER_APPEARANCE` (plan 70 8e3, decision 108): the clothes window's Save, Cancel and voice sample, run as entry
 /// [`PLAYER_ENTRY_DRESSER_APPEARANCE`] (unit 57, `PLAYER_UNIT_DRESSER`). Native checks; op 18 (`SLOT_FX_DRESSER_APPLY`); see `player/dresser_cmd.rs`.
 pub const PLAYER_ENTRY_DRESSER_APPEARANCE: i32 = 912;
+/// Plan 70 8f v58 (decision 118): the teleport pylon's click on the full map, local command kind 19 (`PLAYER_LOCAL_CMD_PYLON_TELEPORT`),
+/// run as this entry (unit 57, after the dresser's 912; inside the unit's 16 slots, so [`PLAYER_ENTRY_SLOTS`] is unchanged). Native
+/// checks; op 19 (`SLOT_FX_PYLON_TELEPORT`); see `player/pylon_cmd.rs`.
+pub const PLAYER_ENTRY_PYLON_TELEPORT: i32 = 913;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1584,6 +1588,9 @@ pub const HAIR_FX_PURCHASE: i32 = 1;
 /// Op 18 (plan 70 8e3, decision 108): the dresser's Save (selector 1), Cancel (2) and voice sample (3). i2 the selector, i3 the flags
 /// (`player/dresser_cmd.rs` `DRESSER_FX_QUIET`), i4 the voice variant (the sample's, 0 otherwise). Number 18; 8 stays reserved.
 pub const SLOT_FX_DRESSER_APPLY: i32 = 18;
+/// Op 19 (plan 70 8f v58, decision 118): the pylon teleport after the native checks. i2 the index into the v58 pylon list, i3 reserved (0).
+/// The managed side calls `TeleportPylonsSystem.RequestTeleportation` for the pylon at that index (`player/pylon_cmd.rs`). Number 19.
+pub const SLOT_FX_PYLON_TELEPORT: i32 = 19;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -1843,6 +1850,9 @@ pub const PLAYER_LOCAL_CMD_HAIR_BUY: u16 = 17;
 /// Kind R `DRESSER_APPEARANCE` (plan 70 8e3, decision 108), run as entry [`PLAYER_ENTRY_DRESSER_APPEARANCE`]. `ints[0]` the selector (1 save, 2 cancel,
 /// 3 voice sample), `ints[1]` the sample's voice variant (0..=3, else 0), `ints[2]` the facts word of `player/dresser_cmd.rs`. No input bit.
 pub const PLAYER_LOCAL_CMD_DRESSER_APPEARANCE: u16 = 18;
+/// Kind 19 `PYLON_TELEPORT` (plan 70 8f v58, decision 118), run as entry [`PLAYER_ENTRY_PYLON_TELEPORT`]. `ints[0]` the index into the v58
+/// pylon list, `ints[1]` the facts word of `player/pylon_cmd.rs` (`PylonWord`), `ints[2]` reserved (0). No input bit.
+pub const PLAYER_LOCAL_CMD_PYLON_TELEPORT: u16 = 19;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2898,6 +2908,7 @@ pub mod npc_talk_cmd;
 pub mod elder_slime_free_cmd;
 pub mod hair_cmd;
 pub mod dresser_cmd;
+pub mod pylon_cmd;
 pub mod pick_movement;
 pub(crate) mod minecart;
 pub(crate) mod minecart_table;
@@ -2959,7 +2970,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::admits(entry),
         PLAYER_UNIT_MOUNT => u55_mount::admits(entry),
         PLAYER_UNIT_SLOT => u56_slot::admits(entry),
-        PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry),
+        PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry),
         _ => false,
     }
 }
@@ -3029,6 +3040,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::advance(state, host, ctx, rng),
         PLAYER_UNIT_MOUNT => u55_mount::advance(state, host, ctx, rng),
         PLAYER_UNIT_SLOT => u56_slot::advance(state, host, ctx),
+        PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_PYLON_TELEPORT => pylon_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER => dresser_cmd::advance(state, host, ctx),
         _ => Err(PLAYER_ERR_NOT_ADMITTED),
     }

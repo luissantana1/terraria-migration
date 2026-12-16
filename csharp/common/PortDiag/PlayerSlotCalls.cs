@@ -65,6 +65,9 @@ internal static class SlotCall
 	internal const int DresserApply = 18;
 	internal const int DresserSave = 1, DresserCancel = 2, DresserSample = 3;
 	internal const int DresserQuiet = 1;
+	// kind 19 (entry 913, plan 70 8f v58, decision 118): the teleport pylon's click after the native checks. i2 the index into the v58
+	// pylon list (Main.PylonSystem.Pylons), i3 reserved (0). Number 19; 8 stays reserved.
+	internal const int PylonTeleport = 19;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -274,6 +277,23 @@ internal static unsafe partial class PlayerBridge
 						NetMessage.SendData(4, -1, -1, null, Main.myPlayer);
 						Terraria.ID.ContentSamples.FixItemsUsingPlayerColours();
 					}
+					return true;
+				}
+			case SlotCall.PylonTeleport:
+				// kind 19 (plan 70 8f v58, decision 118): the managed click of TeleportPylonsMapLayer.Draw (96-101), after the native checks:
+				// mouseLeftRelease off, the full map closed, the gamepad buttons locked, PylonSystem.RequestTeleportation (the server checks
+				// the range, the NPCs and the biome), then sound 11. Declines (nothing runs) unless this is the local player, netMode 0, and
+				// the index is still in the managed list.
+				{
+					int index = c.Ints[2];
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || Main.netMode != 0 || Main.PylonSystem == null) return false;
+					if (index < 0 || index >= Main.PylonSystem.Pylons.Count) return false;
+					Terraria.GameContent.TeleportPylonInfo info = Main.PylonSystem.Pylons[index];
+					Main.mouseLeftRelease = false;
+					Main.mapFullscreen = false;
+					Terraria.GameInput.PlayerInput.LockGamepadButtons("MouseLeft");
+					Main.PylonSystem.RequestTeleportation(info, Main.LocalPlayer);
+					Terraria.Audio.SoundEngine.PlaySound(11);
 					return true;
 				}
 			case SlotCall.DresserApply:

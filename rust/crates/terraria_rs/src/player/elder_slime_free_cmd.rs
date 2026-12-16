@@ -210,7 +210,7 @@ mod elder_slime_free_tests {
         assert!(super::super::u56_slot::admits(PLAYER_ENTRY_ELDER_SLIME_FREE));
         assert!(player_admitted(PLAYER_ENTRY_ELDER_SLIME_FREE));
         assert!(player_admitted(PLAYER_ENTRY_NPC_TALK), "908 stays wired");
-        assert!(!player_admitted(PLAYER_ENTRY_DRESSER_APPEARANCE + 1), "913 is not wired");
+        assert!(!player_admitted(PLAYER_ENTRY_PYLON_TELEPORT + 1), "914 is not wired");
         assert_eq!(player_item_rows(PLAYER_ENTRY_ELDER_SLIME_FREE), 0, "the item scan is the facts bit, no rows");
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_ELDER_SLIME_FREE, reserved: 0, ints: [9, 0b1111, 0] };
         let a = elder_slime_free_entry_args(&cmd);
