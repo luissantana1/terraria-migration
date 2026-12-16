@@ -1534,6 +1534,14 @@ pub const SLOT_FX_SHOP_BUY_STATE: i32 = 12;
 pub const SLOT_FX_CRAFT_GRANTED: i32 = 13;
 /// `SLOT_FX_CRAFT_GRANTED` flag 1: the glow of `CraftingEffects.OnCraft` (set on every native grant; idempotent per click).
 pub const CRAFT_FX_GLOW: i32 = 1;
+/// Plan 70 8d6d2 (decision 90, "Yes, add it"): the host part of one native reforge (kind 12, entry 906, `reforge_cmd.rs`). Runs once,
+/// after the native side has removed the price's coins (the rows are written before the CALL). Operands: i2 the price's low 32 bits,
+/// i3 its high 32 bits, i4 the flags (`REFORGE_FX_FREE` 1: the price is 0, so no coins moved). The executor
+/// (`PlayerSlotCalls.cs`) runs vanilla's `ReforgeItemInReforgeSlot` (the prefix roll with `Main.rand`, the popups, particles, sounds,
+/// `reforgeCooldown = 60` on a top-tier roll) and never charges again. Number 14 (the next free after 13; 8 stays reserved).
+pub const SLOT_FX_REFORGE_APPLY: i32 = 14;
+/// `SLOT_FX_REFORGE_APPLY` flag 1: the price is 0 (vanilla's `BuyItem(0)` succeeds and moves no coins).
+pub const REFORGE_FX_FREE: i32 = 1;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.

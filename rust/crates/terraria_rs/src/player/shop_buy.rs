@@ -198,6 +198,21 @@ pub(super) fn owner_coins(ctx: &PlayerContext, owner: i32) -> Result<i64, i32> {
     Ok(shop_buy_coins(&world.rows[0], &world.rows[1..]))
 }
 
+/// `Player.BuyItem(price)` for the owner's coins (plan 70 8d6d2, the reforge; the shop uses the same [`buy_item`] inside its loop):
+/// loads the world, removes the coins with `shop_coins::buy_item` and writes the changed rows. Writes nothing and declines when the
+/// purchase is not paid (vanilla's `BuyItem` returns false: a rollback, or the coins are short), or when a defaults fault occurs.
+pub(super) fn pay_price(state: &mut PlayerState, ctx: &PlayerContext, owner: i32, price: i64) -> Result<(), i32> {
+    let before = load_world(ctx, owner)?;
+    let fault = Cell::new(0);
+    let env = NativeDefaults::new(ctx.input.has(PLAYER_WORLD_REMIX), &fault);
+    let (result, rows) = buy_item(&env, &before.rows, price)?;
+    if fault.get() != 0 || result != CoinPurchase::Paid {
+        return Err(PLAYER_ERR_DECLINED);
+    }
+    let w = World { rows, carried: before.carried };
+    write_world(state, ctx, owner, &before, &w)
+}
+
 /// Writes the rows that differ from `before`: inventory through `set_item`, banks through the store, the carried row through `set_item`.
 fn write_world(state: &mut PlayerState, ctx: &PlayerContext, owner: i32, before: &World, w: &World) -> Result<(), i32> {
     for r in 0..COIN_INV_ROWS {

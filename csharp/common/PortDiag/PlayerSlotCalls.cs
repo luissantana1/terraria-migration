@@ -47,6 +47,10 @@ internal static class SlotCall
 	// recipe index, i3 the created type, i4 the granted stack, i5 the prefix, i6 the flags (1 glow). Number 13; 8 stays reserved.
 	internal const int CraftGranted = 13;
 	internal const int CraftGlow = 1;
+	// kind 12 (entry 906, plan 70 8d6d2, decision 90): ReforgeItemInReforgeSlot after the native payment. i2 the price's low word, i3 its
+	// high word, i4 the flags (1 free: the price is 0). Number 14; 8 stays reserved. The coins are NOT charged here.
+	internal const int ReforgeApply = 14;
+	internal const int ReforgeFree = 1;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -180,6 +184,19 @@ internal static unsafe partial class PlayerBridge
 					if ((flags & SlotCall.CraftGlow) != 0) SetCraftGlow(recipe.createItem.type);
 					return true;
 				}
+			case SlotCall.ReforgeApply:
+				// kind 12 (plan 70 8d6d2, decision 90): vanilla's `ReforgeItemInReforgeSlot` (Main.cs 42796) after the native coin removal. The
+				// managed price is not re-derived (decision 91); the native side removed the coins, so this never charges. Declines (nothing
+				// runs) unless this is the local player, the reforge menu is open, a reforge item is in the slot and the flag matches the price.
+				{
+					int low = c.Ints[2], high = c.Ints[3], flags = c.Ints[4];
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || !Main.InReforgeMenu || Main.reforgeItem.type <= 0 || high < 0) return false;
+					long price = ((long)high << 32) | (uint)low;
+					if (((flags & SlotCall.ReforgeFree) != 0) != (price == 0)) return false;
+					_reforgeApply ??= typeof(Main).GetMethod("ReforgeItemInReforgeSlot", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+					_reforgeApply.Invoke(null, null);
+					return true;
+				}
 			case SlotCall.TurnToAir:
 				// ItemSlot.OverrideLeftClick's `item.TurnToAir()` on the inventory object (the managed call, so SetDefaults(0) keeps its fields).
 				if (c.Ints[2] < 0 || c.Ints[2] >= p.inventory.Length) return false;
@@ -190,6 +207,7 @@ internal static unsafe partial class PlayerBridge
 	}
 
 	private static System.Reflection.MethodInfo _tryItemSwap;
+	private static System.Reflection.MethodInfo _reforgeApply;
 	private static System.Reflection.FieldInfo _craftGlowField, _craftTypeField;
 
 	// kind 11 (plan 70 8d6c2): `Main.projectile` kills of `HandleWeirdCrafts` (the managed body of Main.cs 43532, private).

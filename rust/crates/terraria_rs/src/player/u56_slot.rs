@@ -157,6 +157,7 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
     if state.args.kind as i32 == PLAYER_ENTRY_REFORGE {
         return match (state.phase, host) {
             (0, None) => super::reforge_cmd::start(state, ctx),
+            (p, _) if p == super::reforge_cmd::P_REFORGE_AFTER => super::reforge_cmd::drive(state, ctx),
             _ => Err(PLAYER_ERR_BAD_STATE),
         };
     }
