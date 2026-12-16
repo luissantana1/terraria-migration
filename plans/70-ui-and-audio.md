@@ -8064,3 +8064,53 @@ Sum of the Rust estimates: about 3.5k lines in 14 parts (8e2a-8e2n), 8e2m exclud
 
 ### Gates for this section
 Docs only. No Rust change is made by this section; the code of 8e2a is the next commit, and its checks are in the 8e2a status.
+
+## 8e2a status (2026-12-15): the chat tag grammar and the item option grammar DONE as pure functions and fixture tests (compile and unit tests only); code `21983f9`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value, no live driver
+
+### What is in (exact)
+- **Found already in place (8b4 slice 3, `trs_ui/src/chat.rs`):** `parse_message(text, base)` (`ChatManager.ParseMessage`: CR removed, the
+  `Regexes.Format` grammar matched by hand, the unescape of `\]` before the handler), the handlers `Color`, `Name`, `Plain`
+  (unregistered in vanilla, so not reached), `Glyph` with the `gx`/`gp`/`gn` variants, the `Item` non-item cases, and the `Achievement`
+  block; `TextSnippet` as `Snippet`/`Kind`; `convert_normal_snippets`; `wave_color`; the layout and `string_size`. I checked each
+  handler against the pristine source (`UI/Chat/ChatManager.cs` 17-118; `GameContent/UI/Chat/ColorTagHandler.cs`,
+  `NameTagHandler.cs`, `PlainTagHandler.cs`, `GlyphTagHandler.cs`, `ItemTagHandler.cs`, `AchievementTagHandler.cs`;
+  `Initializers/ChatInitializer.cs` for the names): no difference found. The 8e2a spec asked for the parser; it was built before.
+- **New `trs_ui/src/chat_tags.rs`** (registered in `lib.rs` as `pub mod chat_tags;`):
+  - `PREFIX_COUNT: i32 = 98` (`PrefixID.Count`, PrefixID.cs 206).
+  - `ItemOptions { stack: Option<i32>, prefix: Option<i32> }` and `parse_item_options(&[u16]) -> ItemOptions`: `options.Split(',')`,
+    the first character read in lower case (`s`, `x` = stack, `p` = prefix), the rest by `cs_int` (`int.TryParse`, white space and sign
+    allowed), the last entry of each kind wins, unknown and empty entries are skipped (ItemTagHandler.cs 36-80).
+  - `clamp_stack(raw, max_stack)` = `Utils.Clamp(raw, 1, item.maxStack)`; `clamp_prefix(raw)` = `Utils.Clamp(raw, 0, PrefixID.Count)`.
+    `max_stack` is the caller's input (the item defaults, 8e2b).
+  - `item_snippet_text(affix_name, stack)` = `"[" + AffixName + " (" + stack + ")" (only when stack > 1) + "]"` (ItemSnippet, ItemTagHandler.cs 16-30).
+- **Tests (13, in `chat_tags::tests`):** plain text; colour tags (hex, lower case, the top byte dropped); a bad hex is WHITE (not base);
+  the tag text ends at the first unescaped `]` (`[c/FF0000:a[n:Bob]b]` gives `a[n:Bob` red and `b]` base: no nesting); unknown tags
+  are base text; escaped brackets (`\[` is not a tag, `\]` inside a name is unescaped, `[n:a\[b]` gives `<a[b>`); the grammar
+  misses (empty text, empty options, no colon, an 11-letter name, `achievement`, which is 11 letters so it is not a tag); item tags with
+  a non-number and with ids 0 and 6196 (white text, options ignored); the glyph tags (`g`, `gx`, `gp`, `gn`, index 26 is text, `[g:007]`
+  gives `[g:7]`, two in a row); CR removal; the item option grammar; the clamps; the item snippet text.
+  The expected segments were worked from the pristine code (the lines above), not from the port's output.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 3.38s` (the warnings listed are old, in other modules; none from `chat_tags`).
+- `timeout 100 cargo test --release --lib -p trs_ui chat_tags`: `test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 283 filtered out; finished in 0.00s`.
+- Not run: any probe, `--mode ui-record`, the integration test `tests/text_chat.rs` (it needs the game install and the probe reference; it was not touched), the C# builds (no C# touched).
+
+### Gaps (found in the study; not changed here)
+1. **The item tag with a real id is still `Blocked`** in `chat.rs` (`parse_tag`, Handler::Item), and the message text there is STALE: it names
+   "AffixName (8b5) and ItemSlot.Draw (8d1)", and both exist now (`trs_lang/src/names.rs` `affix_name`, `trs_ui/src/slot.rs`, the item
+   defaults `terraria_rs/src/item/defaults_env.rs` `set_defaults`). The options are parsed and clamped in `chat_tags` but NOT applied:
+   the prefix needs `Item.Prefix` (which rolls with `Main.rand` for some calls: a sim-side question), and `maxStack` needs the defaults.
+   Both go in 8e2b. Nothing in `chat.rs` changed in this stop.
+2. **Achievement tag:** blocked (8e2d; the data is 15b).
+3. **Glyph `GetAutoRow` (Steam input):** not ported (8e2c; decision 5 of the 8e2 scope).
+4. **`ItemSnippet` hover and draw:** 8e2b.
+5. **The chat parse integration test** (`tests/text_chat.rs`) covers the probe's 34 tag rows; the 13 unit tests here cover the grammar cases the probe rows do not name. Neither compares with a running vanilla.
+
+### Decisions needed (not decided here)
+1. **Confirm the stale `Blocked` text is a correction, not a decision:** 8e2b replaces the block with the item snippet (needs the item defaults and `affix_name` as inputs). No vanilla difference is intended.
+2. **Item prefix roll (8e2b):** `item.Prefix(n)` in `ItemTagHandler` is a call with a fixed prefix number. Confirm that it is deterministic for a valid prefix on a valid item (vanilla's `Prefix` may roll `Main.rand` when the number does not fit the item); if it rolls, a chat item tag can differ between a vanilla and a port run. Ask before 8e2b applies the prefix.
+3. **The 8e2 scope's decisions 1-10** stand (the chat send path, the command processing side, `LegacyChatMonitor`, `drawingPlayerChat`, the glyph auto row, the achievement data, the IME, the NetworkText resolution, the blinker values, the stale texts).
+
+### Handoff (to 8e2b)
+8e2b: the item snippet (`ItemSnippet`: colour `ItemRarity.GetColor(rare)`, text by `item_snippet_text`, `CheckForHover`, `DeleteWhole`, `UniqueDraw` at scale 0.75 through `slot.rs`, the hover as an out event). Inputs: the item defaults (`set_defaults`), `affix_name` (the caller's `Lang`), `Main.inventoryScale` (a draw value). Start from `chat_tags::parse_item_options` and `clamp_stack`; decision 2 above before the prefix.
