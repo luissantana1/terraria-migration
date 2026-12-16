@@ -10415,3 +10415,222 @@ Checked by the coordinator at 8135c2b: `cargo build --release --workspace` finis
 
 ## Decision 126 (2026-12-16, user, via the parent session): the 8f close-out 3 questions, "Approve all"
 - **126:** (1) the bit-15 zlib-chunk `.map` variant STAYS REFUSED (typed error, no loader); (2) the `.map` writer KEEPS vanilla's run-end bytes as vanilla (the latent run-end light desync is kept, not fixed); (3) `miniz_oxide` 0.9.1 is ACCEPTED (flate2 1.1.10's default; supersedes the 0.8.9 named in decision 122); (4) v58 KEEPS listing every active NPC, with u32 counts; (5) the `Cargo.lock` diff from the one online resolve is ACCEPTED (it only adds adler2, crc32fast, flate2, miniz_oxide, simd-adler32, zlib-rs). Step 8f is closed; 8g is not started.
+
+## 8g scope (2026-12-16): the menus and screens split into parts (scope only, no code)
+
+Compile-only (VALIDATION_RULES item 1). No snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no C# change, no client value added by this section. Line numbers are pristine (`pristine/Terraria/`). C# counts are from the method starts (`wc`-level precision, a few lines off where fields sit between methods). "Gamepad" means the `SetupGamepadPoints` link-point block of a screen, cut out of its part (see decision G3). "Rust est." is hand-written code only.
+
+### Corrections to the plan text (found in this study)
+1. **`UIBestiaryTest` is the shipped bestiary screen, not a developer screen.** `Main.cs` 6726: `BestiaryUI = new UIBestiaryTest(BestiaryDB)` (under `!dedServ`); the bestiary is opened at `Main.cs` 43361. The row 8g6 ("the test screen is not ported") and developer decision 1 are wrong for this file: it is ported in 8g6a-8g6d (860 lines). Only the name says "test".
+2. **Two vanilla `UserInterface` instances.** The menu uses `Main.MenuUI` (SetState in 16 places, e.g. `Main.cs` 50526, 53452, 53465; `drawn` only when `menuMode == 888`, `Main.cs` 52153-52168). The game uses `IngameFancyUI` (`OpenUIState`, `ingame.rs`). The port needs both: two `UserInterface` values (`user_interface.rs`), one per host. The parts below assume it.
+3. **The menu is one if-else chain on `menuMode`, and its draws are not in the chain.** The chain is `Main.cs` 49559-52152 (about 2,600 lines of click logic that writes `menuMode`). The draws of the title, logo, footer and social buttons are in a shared tail, 52169-53375, which is cut by its own conditions, not by mode value. So the "cut by `menuMode` group" of the plan's 8g1a/8g1b is a cut of the chain, and the tail is a separate cut (8g1i, 8g1j). The menu is 4,097 lines with `PreDrawMenu` and `PostDrawMenu`, not 3,718.
+4. **Gamepad link points are about a quarter of each screen.** Every screen has a `SetupGamepadPoints` block: character creation 2029-2370, character select 219-311, world creation 1195-1378, bestiary 525-860, emotes 330-658, controls 961-1098, world select 254-349. About 1,300 C# lines in all, plus `UIGamepadHelper.cs` (369, the strip and grid linking helpers that these blocks call). The plan puts gamepad with 8g4 (`UILinkPointNavigator` note in 8b2); this scope takes them out of every screen part.
+5. **Sizes above the plan's.** `IngameOptions.cs` is 1,607 lines in the root (not under `UI/`), and its `Draw` method alone is 1,355 (113-1467). Settings and controls (8g4) are about 3.2k C# with `UIManageControls` and the five keybinding items, not 2.0k. The creative menu also needs `GameContent/Creative/ItemFilters.cs` (473), which the plan did not count; it is 8g8e.
+6. **The creative powers' logic is not UI.** `GameContent/Creative/CreativePowers.cs` (1,762 lines) holds the powers with five `DeserializeNetMessage` methods: the powers are network state. The UI parts (8g8a-8g8d) only show and send them. The logic is a sim-side part outside 8g (decision G7).
+7. **Emote bubbles are spawned by the world, not only by the menu.** `EmoteBubble.NewBubble` is called from `NPC.cs` (68382, 69849, 69916, 69932, 70077, 70081), `Mount.cs` 6195 and the network reader `MessageBuffer.cs` 3938. The NPC reaction (`PickNPCEmote`, 295-356) reads world state in `ProbeCombat` to `ProbeExceptions` (357-1066). See G6.
+8. **The 8a recorder does not yet cover the menu, the bestiary or the map** (the plan's own open list, 8a). Every draw check in 8g1-8g9 needs those three scenes recorded first. This is an 8a addition, not a new part.
+
+### What already exists (native)
+- `trs_ui/src/tree.rs` (`ElementTree`, the 1:1 `UIElement` tree with `Recalculate`), `widgets.rs` (8b3a: `Panel`, `Image`, `ImageButton`, `ColoredImageButton`, `ToggleImage`, `ProgressBar`, `Scrollbar`, separators, cycling image, particle layer, 8b3b part), `list.rs` (`UIList`), `user_interface.rs` (`UserInterface`, `KIND_STATE`), `input.rs` (mouse events), `sliders.rs` (8b3b), `ingame.rs` (`OpenUIState`, `CloseAll`, the `IngameFancyUI` switching), `text.rs` and `fonts.rs`.
+- Not native yet: a text box (`UITextBox`, `UISearchBar` and `UIWrappedSearchBar` are BLOCKED on 8b4 and the IME of 8g4b, per the plan's table), a menu host, any player or world file list, `config.json` (vanilla `Main.cs` 68010 `new Preferences(... "config.json")`; no Rust code reads it), bestiary, emotes, powers, achievements, popups, tips, dust, boss bars, currency.
+
+### Design finding: which pattern the 8g screens use
+The port has two patterns, and only one fits 8g.
+- **Pattern A, the element tree.** Vanilla's `UIElement` tree is ported 1:1 (`tree.rs`, `list.rs`, `widgets.rs`, `user_interface.rs`). It is used by the 8b fixtures (layout dumps for menu, inventory, bestiary) and by one screen, `crafting_layout.rs` (8d6a2: the rectangles come from `Recalculate`). The tree has the `UIList`, `UIScrollbar` and `UIImageButton` the 8g screens are made of.
+- **Pattern B, hand-laid draws.** The 8c-8f parts (`hair_window.rs`, `npc_chat_panel.rs`, `map_view.rs`, `map_icons.rs`, `minimap.rs`, and the rest) are pure functions: the caller gives the rectangles, the state is a struct, the writes are out events. None of these parts uses the tree (`ElementTree` appears in 11 `trs_ui` files, all of them 8b or `crafting_layout.rs`).
+- **What 8g needs.** The list-heavy and button-heavy screens (character select and creation, world select and creation, controls, bestiary, emote menu, creative menu, achievements) are nested `UIPanel`s with `UIList` and `UIScrollbar`. Hand-laying them as pattern B would re-implement `Recalculate` and the list arithmetic for about 30 screens. **Recommendation (G14): pattern A for these screens** (a `UIState` root in `MenuUI` or `IngameFancyUI`, with the 8b3a widgets), and pattern B only for the draw-only parts that vanilla itself does not make UI elements: `EmoteBubble`, `UIDust`, `InGamePopups`, `UIPopupTextManager`, `GameTipsDisplay`, `BigProgressBarSystem`, `CustomCurrencySystem` and `IngameOptions` are not `UIElement` subclasses in pristine (checked: `public class` / `public static class` lines, no base class). `IngameOptions` is static and draws by hand, so pattern B is its vanilla shape too.
+
+### Parts (each stop: one part, a headless check, a status section, a commit)
+
+Order in the plan is the build order (see "Build order" below). Client-kept state names are proposals for the part's struct, listed as the 8f scope did.
+
+#### 8g1: main menu (`DrawMenu` 49311-53375, `PreDrawMenu` 53384-53407, `PostDrawMenu` 53376-53383)
+
+| part | covers (pristine lines) | C# | Rust est. | client-kept state and inputs | out events (never performed here) | check |
+|---|---|---|---|---|---|---|
+| **8g1a** | setup 49311-49558 (`menuMode` copy, `GamepadMainMenuHandler` reset, slime rain stop, `render = false`), `PreDrawMenu` 53384-53407, `PostDrawMenu` 53376-53383, the hand-off to `MenuUI` 52153-52168; the `menuMode` value table as a name registry (§10) | 296 | 350 | `MenuState` (`menuMode`, the previous mode `num6`, `focusMenu`, screen size cache) | the mode change itself (client) | draw record of the frame around the title; `menuMode` routing equal over a scripted sequence |
+| **8g1b** | flow modes 49559-49990: -1, 1212, 1213, 31, 14, 882, 30, 889, 15, 200, 201 | 432 | 450 | `MenuState` | start and create requests: G1, G2 | routing equal over the scripted flows (new world, new character, back) |
+| **8g1c** | 49991-50234: modes 10 (connect) and 100, 0 (main buttons' logic 50007-50090), 1, 2 | 244 | 330 | `MenuState` | start, join: G1 | draw record of the main buttons; click to mode equal |
+| **8g1d** | 50235-50549: 222, 20-24, 17-19, 3, 4, 5 | 315 | 350 | `MenuState` | none | routing equal |
+| **8g1e** | 50550-50815: 40, 6, -7, -71, 7, 5000, 8, 9, 3000 | 266 | 320 | `MenuState` | none | routing equal |
+| **8g1f** | 50816-51210: 11, 112, 1112, 1111 | 395 | 420 | `MenuState` | none | routing equal |
+| **8g1g1** | 51211-51432: 2008, 111, 1125 | 222 | 250 | `MenuState` | none | routing equal |
+| **8g1g2** | 51433-51791: 25, 252, 26, 28, 272727, 27, 1127 | 359 | 350 | `MenuState` | none | routing equal |
+| **8g1h** | 51792-52152: 12, 13, 131, 16, 1000000, 1000001 | 361 | 400 | `MenuState` | start (13 and 1000001 start a world or a character): G1, G2 | routing equal |
+| **8g1i1** | shared tail 52169-52700 (draws and state of the menu for every mode; cut point set in 8a from its conditions) | ~530 | 400 | `MenuState`, the title and logo draws' inputs (the textures) | none | draw record of the title scene (after the 8a menu scene exists) |
+| **8g1i2** | shared tail 52701-52973 (the rest of the shared draws; cut point set in 8a) | ~273 | 250 | as 8g1i1 | none | as 8g1i1 |
+| **8g1j** | tail 52974-53375: `DrawSocialMediaButtons` (52974, mode 0), footer, the `if (menuMode == num)` gamepad last-drawn record | 402 | 380 | as 8g1i1 | social links: G12 | draw record of the footer; the social block absent when G12 says hide |
+
+Sum: about 4,100 C#, about 4,000 Rust. Plan estimate 3.6k.
+
+#### 8g2: character select and creation
+
+| part | covers (pristine lines) | C# | Rust est. | client-kept state and inputs | out events | check |
+|---|---|---|---|---|---|---|
+| **8g2a** | `UICharacterSelect` 35-218 (init, recalculate, new, back, activate, list update, draw, favourite cache) + `UICharacter` 158 | 342 | 380 | `CharSelectState` (list order, selection, favourite cache, scroll); inputs: the player file list (G1) | new character: opens 8g2c (no write); select: G1 | list order and selection equal over 10 fixture files; draw record per screen |
+| **8g2b** | `UICharacterListItem` 384 (favourite, rename and delete buttons) + `UIDifficultyButton` 100 | 484 | 420 | `CharListItemState` (favourite flag shown, hover label) | favourite, rename, delete: G1 (the file is written by the host) | draw record of one item in each state (favourite on and off, deletable and not) |
+| **8g2c** | `UICharacterCreation` 166-310 (constructor, `Update`, `BuildPage`, preview, hair menu, hair pick) + `UIHairStyleButton` 97 + `UIClothStyleButton` 109 | 351 | 350 | `CharCreationState` (hair start, the picked hair, the cloth style); inputs: the player (a fixture until the sim owns it) | none | draw record per tab; the hair list equal |
+| **8g2d** | `UICharacterCreation` 311-615 (cloth-style menu 311-530, the armour equips 531-615) | 305 | 330 | `CharCreationState` | none (the armour is a preview) | draw record per cloth style; the equip table equal |
+| **8g2e** | `UICharacterCreation` 616-847 (preview prep, pitch and voice slider 650-731, categories bar 732-813, colour pickers 827-847) + `UICharacterNameButton` 149 | 381 | 400 | `CharCreationState` (pitch value, voice number, category); the sound 12 request as data (`ElementTree::sounds`) | voice preview is a sound request only | draw record; the slider value and voice number equal for a fixture click |
+| **8g2f** | `UICharacterCreation` 848-1180 (info menu and difficulty text 848-969, HSL menu and sliders 970-1180) | 333 | 400 | `CharCreationState` (HSL values, pending colour) | none | draw record; the HSL to RGB values equal for 10 fixture colours |
+| **8g2g** | `UICharacterCreation` 1181-1545 (back and create buttons, hex copy and paste 1337-1355, player template copy and paste 1356-1512, voice play and cycle 1513-1541, randomize 1546 not included) | 365 | 380 | `CharCreationState`; the clipboard is the caller's (a string input) | clipboard write is client-only | the template text round trip equal (copy, then paste into a fresh state) |
+| **8g2h** | `UICharacterCreation` 1546-1798 (randomize 1546-1566, naming and create 1655-1713 incl. `FinishCreatingCharacter` 1705-1712, difficulty stats 1714-1765, hex parse 1766-1783, random colour 1784-1798) | 253 | 320 | `CharCreationState`; the random name uses the client's stream (2026-12-09 rule) | create character: `PlayerFileData.CreateAndSave` + `Main.LoadPlayers()` + `menuMode = 1` in vanilla; here one out event: G1. Needs the text box (8b4) for the name | the stats per difficulty equal for the 4 difficulties |
+| **8g2i** | `UICharacterCreation` 1799-2028 (colour picker select, colour pickers 1868-1880, `Draw` 1881-2028) | 230 | 260 | `CharCreationState` | none | draw record per tab; the picker colours equal |
+| **8g2j** (gated, G3) | gamepad: `UICharacterCreation` 2029-2370, `UICharacterSelect` 219-311 | 435 | 380 | `GamepadLinkState` | none | link order equal for the fixture (after G3) |
+
+Sum: about 2,700 C# (core) and 435 gamepad, about 3,000 Rust core. Plan estimate 1.3k + 2.0k.
+
+#### 8g3: world select, load and creation
+
+| part | covers (pristine lines) | C# | Rust est. | client-kept state and inputs | out events | check |
+|---|---|---|---|---|---|---|
+| **8g3a** | `UIWorldSelect` 38-253 (init, recalculate, new, back, activate and deactivate, list update 153-167, the "newly generated" and "joinable" rules 168-189, draw 190-205, favourite cache 206-253) + `UIWorldLoad` 137 | 353 | 400 | `WorldSelectState` (list order, selection, favourite cache, the "can join" rule); inputs: the world file list (G1) | open world: G1; new world opens 8g3d (no write) | list order and filter equal for 10 fixture lists |
+| **8g3b** | `UIWorldListItem` 538 (favourite, rename, delete, the item's own draw) | 538 | 450 | `WorldListItemState` | favourite, rename, delete: G1 | draw record per item state |
+| **8g3c** | `AWorldListItem` 201 + `UIWorldCreationPreview` 133 | 334 | 330 | preview state (the seed and size shown) | none | draw record of the preview at 3 sizes |
+| **8g3d** | `UIWorldCreation` 1-497 (constructor 149-162, `BuildPage` 163-200, `MakeInfoMenu` 206-302, option builders 303-497: size, difficulty, evil) | 497 | 450 | `WorldCreationState` (the selected size, difficulty, evil option; the name; the seed text); defaults from `SetDefaultOptions` 314 | none | draw record of the page; the option indices equal |
+| **8g3e** | `UIWorldCreation` 498-1026 (random name 498, seed clicks 506-541, size, difficulty and evil clicks 542-577, option descriptions 602-635, back and create 636-711, naming 727-733, seed 818-900, `OnFinishedNamingAndCreating` 972-977, `FinishCreatingWorld` 978-1003, `AssignRandomWorldName` 1004-1026) | 529 | 480 | `WorldCreationState` | create world: `WorldFile.CreateMetadata`, the seed, `WorldGen.CreateNewWorld(null, controller)` at 1001: G2 | the options passed to the create event equal for a fixture set of 6 choices; the text box needed for name and seed (8b4) |
+| **8g3f** | `UIWorldCreation` 1027-1194 (`Draw` 1027, special seed ring 1038-1186, `DrawSeedSystems` 1187-1194) | 168 | 200 | the ring's phase (client timer) | none | draw record of the ring at 3 times; merge with 8g3e if the user wants fewer stops |
+| **8g3g** | `UIWorldCreationAdvanced` 1-506 (constructor 54-62, `Prepare`, `UpdateContents`, `BuildPage` 78-117, list area 136-164, seed buttons 214-293, descriptions 311-396, seed buttons 402-455, back and `Draw` 456-506) | 506 | 460 | `AdvancedSeedState` (the button states, the secret seeds on or off) | the seed choice goes back to 8g3e: none | draw record; the button list order equal |
+| **8g3h** | `UIWorldCreationAdvancedSecretSeedsList` 1-448 (constructor 41-47, `BuildPage` 48-132, descriptions 133-163, mouse over and glow ring 164-206, custom sort 207-220, click and particles 221-345, recalculate 346-365, back 366-411, description 416-433, draw 434-448) | 448 | 430 | `SecretSeedState` (glow, particles from the client timer) | seed toggle: the choice goes back to 8g3e (none here) | draw record; the sort order equal |
+| **8g3i** (gated, G3) | gamepad: `UIWorldSelect` 254-349, `UIWorldCreation` 1195-1378, `UIWorldCreationAdvanced` 507-535, `UIWorldCreationAdvancedSecretSeedsList` 449-462 | 323 | 280 | `GamepadLinkState` | none | link order equal for the fixture (after G3) |
+
+Sum: about 2,700 core C# (3,000 with gamepad), about 2,800 Rust core. Plan estimate 1.4k + 2.0k.
+
+#### 8g4: settings and controls (layout and state only; rebinding is step 9)
+
+| part | covers (pristine lines) | C# | Rust est. | client-kept state and inputs | out events | check |
+|---|---|---|---|---|---|---|
+| **8g4a1** | `IngameOptions` 1-112 (`Open` 66, `Close` 94-112; fields 1-65) + `Draw` 113-~475 (cut 1; cut points in 8a from the body's sections) | ~475 | 420 | `SettingsState` (open, tab, scroll); the settings values as caller input (see G11) | none in the draw | draw record of layer 14 at the menu and in game (first quarter) |
+| **8g4a2** | `IngameOptions.Draw` ~476-~830 (cut 2) | ~355 | 400 | as 8g4a1 | none | as 8g4a1, second quarter |
+| **8g4a3** | `IngameOptions.Draw` ~831-~1180 (cut 3) | ~350 | 400 | as 8g4a1 | setting changes: G11 | as 8g4a1, third quarter; the value rows equal |
+| **8g4a4** | `IngameOptions.Draw` ~1181-1467 (cut 4, to the end of `Draw`) | ~290 | 380 | as 8g4a1 | setting changes: G11 | as 8g4a1, last quarter |
+| **8g4a5** | `IngameOptions` helpers 1468-1607 (`MouseOver` 1468, `DrawLeftSide` 1484, `DrawRightSide` 1510, `GetExpectedRectangleForNotification` 1532, `DrawValue` 1537, `DrawValueBar` 1564) | 140 | 150 | none | none | the value bar fill equal for 5 values; merge with 8g4a4 if the user wants fewer stops |
+| **8g4c** | `UIManageControls` 1-440 (`OnInitialize` 130-273, `AssembleBindPanels` 274-321, `CreateBindingGroup` 322-393, `CreateElementGroup` 394-440) | 440 | 400 | `ControlsState` (the groups, the current input mode); the bindings as caller input from the input profile (step 9 owns the profile) | none | the group order equal; the binding text per action equal for a fixture profile |
+| **8g4d** | `UIManageControls` 441-750 (`CreatePanel` 441-704, `OnActivate` 705-722, profile name 723-732, `FillList` 733-750) | 310 | 330 | `ControlsState` | none | draw record of the panel per input mode |
+| **8g4e** | `UIManageControls` 751-960 (snap, radial, keyboard and gamepad button clicks 751-830, manage borders 839-902, glyph style 903-922, profile 923-935, faded 936-948, back 949-954, `Draw` 955-960) | 210 | 280 | `ControlsState` | binding writes and profile changes: step 9 (out events only); glyph style: G11 | the click to state map equal for the fixture clicks |
+| **8g4f** (gated, G3) | gamepad: `UIManageControls` 961-1098 | 138 | 130 | `GamepadLinkState` | none | link order equal (after G3) |
+| **8g4g** | keybinding items: `UIKeybindingListItem` 187, `UIKeybindingSliderItem` 111, `UIKeybindingToggleListItem` 57, `UIKeybindingCycleListItem` 49, `UIKeybindingSimpleListItem` 41 | 445 | 400 | per-item state (value, cycle index) | value changes: G11 for settings; bind: step 9 | draw record per item type |
+
+Sum: about 3,200 C# core (about 3,340 with gamepad), about 3,300 Rust. Plan estimate 1.8k.
+
+#### 8g4b: virtual keyboard and gamepad helper (only if G4 keeps them in 1.0)
+
+| part | covers (pristine lines) | C# | Rust est. | client-kept state and inputs | out events | check |
+|---|---|---|---|---|---|---|
+| **8g4b1** | `UIVirtualKeyboard` 1-~540 (cut by method, chosen in the part's study) | ~540 | 450 | `VirtualKeyboardState` (the text, the caret, the key layout) | the text result to the caller (`OnWorldNamed`, `OnSeedSelected`, bestiary search) | key layout equal to vanilla's for each layout |
+| **8g4b2** | `UIVirtualKeyboard` ~541-1082 (the rest) | ~542 | 450 | as 8g4b1 | as 8g4b1 | as 8g4b1, the second half |
+| **8g4b3** | `UIGamepadHelper.cs` 1-369 (link strips and grids, `RemovePointsOutOfView`, `MoveToVisuallyClosestPoint`) | 369 | 330 | `GamepadLinkState` | none | link strip layout equal on 3 fixtures (after G3) |
+
+Sum: about 1,450 C#, about 1,230 Rust. Plan estimate 1.3k. Gated by G4 (not in 1.0 by default in the recommendation).
+
+#### 8g5 and 8g6: bestiary (`UIBestiaryTest` is the shipped screen: correction 1)
+
+| part | covers (pristine lines) | C# | Rust est. | client-kept state and inputs | out events | check |
+|---|---|---|---|---|---|---|
+| **8g5a** | `UIBestiaryEntryGrid` 126 + `UIBestiaryEntryButton` 171 + `UIBestiaryEntryIcon` 73 | 370 | 350 | `BestiaryState` (page, selected entry, hover); inputs: the entry list (`BestiaryDatabase`, managed content, see G5) | selection: none | grid order equal for 3 filter sets |
+| **8g5b** | `UIBestiaryFilteringOptionsGrid` 237 + `UIBestiarySortingOptionsGrid` 123 + `UIBestiaryNPCEntryPortrait` 66 | 426 | 400 | `BestiaryState` (filter set, sort key, open or closed grids) | none | the filter and sort results equal for 5 sets |
+| **8g6a** | `UIBestiaryTest` 1-352 (constructor 54-63, `OnOpenPage` 64, `BuildPage` 69-158, progress bar 159-222, back and forward 223-259, sort and filter buttons 260-304, search 305-347, grid range 348-352) | 352 | 380 | `BestiaryState`; the search text: a text box (8b4), vanilla's virtual keyboard return at 305 (G4) | none | draw record of the screen; the progress text equal |
+| **8g6b** | `UIBestiaryTest` 353-518 (recalculate 353, entries to show 359-367, exit 368-384, grid open and close 385-463, contents 436-449, select 477-500, `GetUnlockProgress` 501-518) | 166 | 220 | `BestiaryState` | none | the unlock progress equal for a fixture tracker (G5 input) |
+| **8g6c** | `UIBestiaryTest.Draw` 519-524 + `UIBestiaryEntryInfoPage` 202 + `UIBestiaryInfoItemLine` 171 + `UIBestiaryInfoLine` 100 + `ExtraBestiaryInfoPageInformation` 8 | 487 | 420 | `BestiaryInfoState`; inputs: the kill count and the sight and chat flags (G5) | none | the unlocked info rows equal for 10 entries |
+| **8g6d** (gated, G3) | gamepad: `UIBestiaryTest` 525-860 (link points, `TryMovingPages` 856) | 336 | 300 | `GamepadLinkState` | none | link order equal (after G3) |
+
+Sum: about 2,140 C# core (2,480 with gamepad), about 1,770 Rust core. Plan estimate 0.8k + 2.0k.
+
+#### 8g7: emotes
+
+| part | covers (pristine lines) | C# | Rust est. | client-kept state and inputs | out events | check |
+|---|---|---|---|---|---|---|
+| **8g7a** | `EmoteBubble.cs` 1-356 (`UpdateAll` 46, `DrawAll` 67, net anchor 78-110, `NewBubble` 116, `NewBubbleNPC` 134, `CheckForNPCsToReactToEmoteBubble` 152, the bubble's `Update` 177 and `Draw` 199-262, `OnBubbleChange` 263, `MakeLocalPlayerEmote` 279, `PickNPCEmote` 295-356) | 356 | 400 | `EmoteBubbleState` (id, age, anchor, fade); inputs: the anchor (`WorldUIAnchor`: the NPC or player position from the snapshot) | `MakeLocalPlayerEmote`: the emote command (G6); `PickNPCEmote`: G6 | the frame and fade equal for 6 emote ids |
+| **8g7b1** | `EmoteBubble.cs` 357-619 (`ProbeCombat` 357, `ProbeWeather` 368, `ProbeEvents` 400, `ProbeDebuffs` 432, `ProbeItems` 452, `ProbeTownNPCs` 466, `ProbeBiomes` 489, `ProbeCritters` 537, `ProbeEmotions` 594) | 263 | 250 | caller inputs: the world state the probes read (G6 lists them, to check against the snapshot in the part's study) | none | the emote chosen for a fixture state equal (for each probe) |
+| **8g7b2** | `EmoteBubble.cs` 620-1066 (`ProbeBosses` 620, `ProbeExceptions` 760 and the rest) | 447 | 420 | as 8g7b1 | none | as 8g7b1 |
+| **8g7c** | `EmoteID.cs` 1-314 (the id table) | 314 | 300 | none | none | the ids and names equal to vanilla's table |
+| **8g7d** | `UIEmotesMenu.cs` 1-329 (`OnActivate` 30, `InitializePage` 45, group lists 100-284, recalculate 285-304, faded 305-323, draw 324-329) | 329 | 350 | `EmoteMenuState` (group, page, hover); inputs: the emote lists (data) | emote pick: G6 | the group order equal; draw record of the menu |
+| **8g7e** | `EmotesGroupListItem` 98 + `EmoteButton` 97 + `GroupOptionButton` 290 | 485 | 450 | `EmoteMenuState` | none | draw record per item |
+| **8g7f** (gated, G3) | gamepad: `UIEmotesMenu.cs` 330-658 | 329 | 300 | `GamepadLinkState` | none | link order equal (after G3) |
+
+Sum: about 2,190 C# core (2,520 with gamepad), about 2,170 Rust core. Plan estimate 1.4k + 1.2k.
+
+#### 8g8: creative powers and infinite items; achievements
+
+| part | covers (pristine lines) | C# | Rust est. | client-kept state and inputs | out events | check |
+|---|---|---|---|---|---|---|
+| **8g8a1** | `UICreativePowersMenu.cs` 1-300 (cut by method, set in 8a) | 300 | 330 | `CreativeMenuState` (the open power category, the page); inputs: the powers' state (caller, G7) | power change: G7 | draw record per category |
+| **8g8a2** | `UICreativePowersMenu.cs` 301-605 | 305 | 380 | as 8g8a1 | power change: G7 | draw record; the power buttons equal |
+| **8g8b** | `UICreativeInfiniteItemsDisplay.cs` 1-290 (constructor 75, `BuildPage` 106, hover 131-148, panels 149-164, `BuildInfinitesMenuContents` 165-206, `BuildSacrificeMenuContents` 207-290) | 290 | 330 | `InfiniteMenuState` (the page, the sacrifice view) | none | the item order for the infinite menu equal (5 filter sets) |
+| **8g8c** | `UICreativeInfiniteItemsDisplay.cs` 291-606 (research, cogs 310-331 and 403-431, visual frame 332-402, description 432-463, sacrifice click 464) | 316 | 330 | `InfiniteMenuState` (cog rotations, the frame, from the client timer) | sacrifice (world state, the research counter): G7 | draw record of the sacrifice window at 2 times |
+| **8g8d** | `UICreativeItemGrid` 35 + `UICreativeItemsInfiniteFilteringOptions` 136 + `PowerStripUIElement` 44 + `UICreativePowerButton` 7 | 222 | 250 | `InfiniteMenuState` (the filter set) | none | the filter buttons equal |
+| **8g8e** | `GameContent/Creative/ItemFilters.cs` 473 (the item filters, not counted by the plan) + `SortingSteps.cs` (length to count in the study) | 473+ | 450 | caller: the item list (native items) | none | filter results equal for 5 sets |
+| **8g8g** | `UIAchievementsMenu.cs` 1-196 (`InitializePage` 28, `Draw` 105-138, `GotoAchievement` 139, back and filter 144-176, activate 177-196) + `UI/AchievementAdvisor.cs` 239 | 435 | 420 | `AchievementsMenuState` (filter, selection); inputs: the local achievement data (G8) | none (data is local; 15b) | the list order equal for the fixture set |
+| **8g8h** | `UIAchievementListItem` 279 + `AchievementAdvisorCard` 40 (`UI/`) + the gamepad block of `UIAchievementsMenu` 197-223 (gated, G3) | 319 (+27) | 300 | `AchievementItemState` | none | draw record per item state |
+
+Sum: about 2,700 C# (about 3,000 with the creative item filters), about 2,800 Rust. Plan estimate 1.4k (8g8a) + 0.8k (8g8b), so creative is larger than planned: `ItemFilters.cs` is the reason. The creative powers' logic (`CreativePowers.cs`, 1,762 lines) is outside 8g: decision G7.
+
+#### 8g9: popups, notifications, tips, dust and anchors
+
+| part | covers (pristine lines) | C# | Rust est. | client-kept state and inputs | out events | check |
+|---|---|---|---|---|---|---|
+| **8g9a** | `UI/InGamePopups.cs` 305 + `UI/InGameNotificationsTracker.cs` 108 | 413 | 380 | `PopupState` (the active popups, lifetime, slot); inputs: the notification sources (G9) | none | popup positions and lifetimes equal over 600 ticks (fixture) |
+| **8g9b** | `GameContent/UI/UIPopupText.cs` 135 + `UIPopupTextManager.cs` 218 | 353 | 350 | `PopupTextState` (the list, the age, the slot) | none | positions and lifetimes equal over 600 ticks |
+| **8g9c** | `GameContent/UI/UIDust.cs` 296 + `GameContent/UI/WorldUIAnchor.cs` 74 | 370 | 350 | `UiDustState` (the list, the particles from the client RNG, 2026-12-09 rule); anchors: the entity position (snapshot) | none | particle count and fade equal over 300 ticks (fixture) |
+| **8g9d** | `GameContent/UI/GameTipsProvider.cs` 52 + `GameTipsDisplay.cs` 196 | 248 | 250 | `TipState` (current tip, timer); the tip text (English only, decision 4 of 2026-12-11) | none | the tip order equal for the fixture seed (client RNG) |
+
+Sum: about 1,380 C#, about 1,330 Rust. Plan estimate 1.2k.
+
+#### 8g10: boss bars and currency
+
+| part | covers (pristine lines) | C# | Rust est. | client-kept state and inputs | out events | check |
+|---|---|---|---|---|---|---|
+| **8g10a** | `BigProgressBar/`: `BigProgressBarSystem` 165, `BigProgressBarHelper` 135, `BigProgressBarCache` 24, `BigProgressBarInfo` 10, `IBigProgressBar` 10, `NeverValidProgressBar` 15, `CommonBossBigProgressBar` 39 | 398 | 380 | `BigProgressBarCache` (life, max, shield, head index: client values per bar, as vanilla's cache) | none | the bar's values per tick equal for 3 fixture bosses |
+| **8g10b1** | `BigProgressBar/`: `BrainOfCthuluBigProgressBar` 54, `DeerclopsBigProgressBar` 43, `EaterOfWorldsProgressBar` 69, `GolemHeadProgressBar` 71, `TwinsBigProgressBar` 47 | 284 | 280 | as 8g10a | none | per bar: the value and the head equal on a fixture |
+| **8g10b2** | `BigProgressBar/`: `LunarPillarBigProgessBar` 56, `MartianSaucerBigProgressBar` 82, `MoonLordProgressBar` 92, `PirateShipBigProgressBar` 77, `SolarFlarePillarBigProgressBar` 19, `StardustPillarBigProgressBar` 19, `VortexPillarBigProgressBar` 19, `NebulaPillarBigProgressBar` 19 | 383 | 380 | as 8g10a | none | per bar: the shield and life equal on a fixture |
+| **8g10c** | `GameContent/UI/CustomCurrencySystem.cs` 272 + `CustomCurrencyManager.cs` 148 + `CustomCurrencySingleCoin.cs` 108 | 528 | 450 | `CurrencyState` (the savings draw); inputs: the coin counts (the player's, snapshot or 8d shop rows) | purchase (`CustomCurrencyManager.BuyItem`, line 69): the shop command of 8d5, not a new one (G10) | the coin draw equal per currency; the price text equal |
+
+Sum: about 1,590 C#, about 1,490 Rust. Plan estimate 1.6k.
+
+### Totals and gated code
+- Core (not gated): about 23,400 Rust across the parts above. Gated (G3 and G4) about 2,700 more, so about 26,100 in all, against the plan's 23,600.
+- Gated by G3 (gamepad link points): 8g2j 380, 8g3i 280, 8g4f 130, 8g6d 300, 8g7f 300, 8g8h gamepad part 40, plus 8g4b3 330 = about 1,760 Rust.
+- Gated by G4 (virtual keyboard): 8g4b1, 8g4b2 = about 900 Rust.
+
+### Build order (dependencies in brackets)
+1. **Build straight away (no decision; out events are only emitted):** 8g5a, 8g5b (bestiary grid and filters), 8g7c (emote ids), 8g7d, 8g7e (emote menu), 8g9a-8g9d (popups, dust, tips), 8g10a, 8g10b1, 8g10b2 (boss bars), 8g8d, 8g8e (creative filters), 8g8b, 8g8c (creative layout), 8g8g, 8g8h (achievements display), 8g6a-8g6c (bestiary screen, search waits for 8b4) [8a menu, bestiary and map scenes for the checks].
+2. **Menu and character and world screens (events emitted; the host behaviour is G1 and G2):** 8g1a, 8g1c-8g1j, 8g1b (the routing), then 8g2a-8g2i, 8g3a-8g3h. [8g2h and 8g3e need the text box, 8b4.] [8g1i1 and 8g1i2 need the 8a menu scene to check.]
+3. **Settings (writes: G11; rebinding step 9):** 8g4a1-8g4a5, 8g4c-8g4e, 8g4g.
+4. **Emote bubbles' draw (the command is G6):** 8g7a, 8g7b1, 8g7b2 (the probes' inputs are G6).
+5. **Decision-dependent:** 8g7b1-b2 inputs (G6), 8g8a1-a2 writes (G7), 8g9a inputs (G9), 8g10c (G10), 8g6b-c kill counts (G5), 8g8g achievements data (G8).
+6. **Gated:** the gamepad blocks (G3) and the virtual keyboard (G4).
+
+### Findings (for the parent)
+- Vanilla's menu and bestiary both run in a `UserInterface` (`MenuUI`, `BestiaryUI` is a `UIState` in `IngameFancyUI`); the port's `UserInterface` (`user_interface.rs`) fits both. No new framework is needed; the decision is the pattern (G14).
+- The bestiary's kill counts are world data: `WorldFile.SaveBestiary` (`IO/WorldFile.cs` 3430) saves `Main.BestiaryTracker` (`Main.cs` 1883), which also sits in `StateSnapshot.Gameplay` (`Main.cs` 6484). The port's snapshot has no such field (G5).
+- The menu's file lists are managed: `Main.LoadPlayers()`, `PlayerFileData.CreateAndSave` (8g2h), `WorldFile.CreateMetadata` (8g3e), the `WorldFile` metadata reads (`IO/WorldFile.cs`). No Rust code reads a `.plr` or `.wld` list (G1).
+- `config.json` (vanilla `Main.cs` 68010) and the input profiles (`Main.cs` 1979, `InputProfiles`) are not read by Rust (G11).
+- The virtual keyboard is also used by the world naming and seed flow (`Main.cs` 50701, 50706) and by the bestiary search (`UIBestiaryTest` 305): dropping it needs a plain text field for those three uses (G4).
+- The fancy-UI layer 12 hook for the virtual keyboard (plan 8b2's 12 Fancy UI row) stays a hook; nothing else in 8g depends on it.
+- Emote reactions are NPC AI state, and the bubble's network anchor is in `MessageBuffer.cs` 3938 (G6).
+
+### Decisions for the user (not decided here; recommendation first in each line)
+Plain-language options, one batch. Each part above names the decision it needs.
+
+- **G1. Menu file lists and file actions (start, join, create, delete, rename, favourite).** Options: (a) the managed host reads, writes and deletes the player and world files until step 15, and the Rust menu shows the lists it is sent and emits out events; (b) Rust reads and writes the `.plr` and `.wld` files now. *Recommended: (a).* The file formats are large (the `.wld` and `.map` work is 8f3b and step 15). The list is a new host-to-UI input (not the in-game snapshot): confirm that it may be added as a menu input, with no snapshot bump.
+- **G2. World creation.** Create calls `WorldGen.CreateNewWorld` through the C# host (the plan's existing rule), until step 15. *Recommended: keep.* The Rust side only collects the options and emits one event.
+- **G3. Gamepad link points in the 8g screens (about 1,760 Rust, plus `UIGamepadHelper`).** Options: (a) port them with each screen now; (b) move them to step 9 with the input work, the screens are mouse and keyboard until then. *Recommended: (b).* The link points read `PlayerInput.UsingGamepad` and the gamepad state, which are step 9, and they cannot be checked on the quiet machine without it.
+- **G4. Virtual keyboard (`UIVirtualKeyboard` 1,082, about 900 Rust) and the gamepad helper (G3).** Options: (a) drop from 1.0 (the OS keyboard types into the three text fields: world name, seed, bestiary search); (b) keep it in 1.0. *Recommended: (a)*, with a plain text box for the three fields (8b4). Re-open in step 9 or 14 for controllers.
+- **G5. Bestiary: is `UIBestiaryTest` ported, and where do the kill counts come from?** (a) Port it as the bestiary screen (correction 1) — *recommended*; (b) keep it out, as the plan had it. Kill counts and unlock flags: (a) new snapshot fields (needs your OK, bump); (b) the host gives the tracker as a menu input when the screen opens and after kills (no snapshot bump) — *recommended: (b)*, same as G1.
+- **G6. Emotes.** (a) The emote menu's pick and `MakeLocalPlayerEmote` become one command kind (needs your OK, a new command kind); (b) NPC reactions (`PickNPCEmote` and the probes) are NPC AI state, so they come with the NPC port, not 8g. *Recommended: (a) for the command, and (b) deferred to the NPC port.* The probes' inputs (weather, events, debuffs, held item, biome, bosses, town NPCs) are listed per probe for the NPC port.
+- **G7. Journey and creative powers.** They change world state and are network state (`CreativePowers.cs`, 1,762 lines). (a) One command kind "set power" with a power id and a value (needs your OK) — *recommended*; (b) one kind per power (about 20 kinds). The powers' logic is a sim-side part outside 8g; 8g8a-8g8c only show and send.
+- **G8. Achievements.** The data stays local (15b). *Recommended:* show the local data in 8g8g-8g8h; achievement popups in 8g9a wait for an event feed from the sim (decided with 15b).
+- **G9. Popups and notifications (`InGameNotificationsTracker`, the metal detector and lifeform-style messages).** The tracker reads player and world state. *Recommended:* it reads the snapshot where a field exists; each missing field is listed in 8g9a's study and asked then (a new snapshot field needs your OK).
+- **G10. Boss bars and currency.** The bars read NPC rows (life, max life, `ai`, the boss flag, all in the snapshot); the shield values per bar are checked in 8g10a. Currency purchases use the shop command of 8d5. *Recommended: confirm that no new command is needed for currency.*
+- **G11. Settings persistence.** Vanilla writes `config.json` through `Preferences` (`Main.cs` 68010) and the input profiles (`Main.cs` 1979). Options: (a) Rust reads and writes the same files and keys, so the user's settings carry over; (b) a new Rust settings file (settings reset once); (c) the host keeps writing until step 15. *Recommended: (a)*, with writes as out events on change. Rebinding stays step 9.
+- **G12. Menu buttons that leave 1.0.** Social links (`DrawSocialMediaButtons`, `Main.cs` 52974), the Workshop hub (`Main.cs` 50056), resource packs (`Main.cs` 53477, `UIResourcePackSelectionMenu` 595), reports (`Main.cs` 53463, `UIReportsPage`). *Recommended: hide them in 1.0* (no Steam or social features, memory rule, and the plan's "not ported" list).
+- **G13. Developer screens (plan decision 1).** Remove `UIBestiaryTest` from the list (G5). `UIWorldGenDebug` (1,702) is reachable from the menu (`UIWorldGenDebug.cs` 851-855): *recommended: keep out of 1.0.* `UIDebugCommandsList` and `UIDebugLoadoutsList` open only from the debug commands (`Testing/ChatCommands/ToolkitDebugCommands.cs`): keep out.
+- **G14. UI pattern for the 8g screens.** (a) Element tree (`UserInterface` plus `UIState` roots, the 8b3a widgets) for list-heavy screens, and hand-laid draws for the draw-only parts that vanilla also does not make UI elements — *recommended*; (b) hand-laid draws everywhere, as in 8c-8f (about 30 screens to lay out by hand).
+
+### Not run and gaps
+- No code, no test, no build. The line counts are from `wc` and method starts; the cut points marked "~" (8g4a1-a4, 8g4b1, 8g8a1, 8g1i1-i2) are picked in each part's own study, from the body's sections.
+- `UIBestiaryTest`, `UIWorldCreation` and the other screens were read by method list and by a few bodies (the file-ops lines, the `FinishCreatingWorld` body, the `FinishCreatingCharacter` body, the `UIEmotesMenu` gamepad block). The bodies of the other methods were not read in this study.
+- `UIWorldListItem` (538) and `UICreativePowersMenu` (605) were not read for gamepad blocks; each part's study checks that.
+- `SortingSteps.cs` (creative sorting) was not counted.
+- The 8a menu, bestiary and map scenes do not exist yet (correction 8).
+- Plan 70's table row 8g4b ("virtual keyboard and gamepad helper (only if kept)") and the developer list (decision 1) are to be corrected by the parent after the user's answers; this section does not change them.
