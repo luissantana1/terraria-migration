@@ -483,6 +483,17 @@ pub fn id_of(name: &str) -> Option<i32> {
 mod tests {
     use super::*;
 
+    /// `terraria_rs` keeps its own copy of the count (`EMOTE_COUNT`, the emote command's id range); `trs_ui` depends on `terraria_rs`
+    /// already, so this crate cross-checks the two (user decision of 2026-12-16, no new dependency).
+    #[test]
+    fn the_count_equals_the_sims_emote_count() {
+        assert_eq!(COUNT, terraria_rs::player::emote_cmd::EMOTE_COUNT);
+        let last = COUNT - 1;
+        assert!(name_of(last).is_some() && name_of(COUNT).is_none());
+        assert!(matches!(terraria_rs::player::emote_cmd::required_unlock(last), Ok(_)));
+        assert!(terraria_rs::player::emote_cmd::required_unlock(COUNT).is_err());
+    }
+
     #[test]
     fn count_and_values_match_the_source() {
         assert_eq!(COUNT, 151);
