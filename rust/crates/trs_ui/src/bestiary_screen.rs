@@ -21,10 +21,12 @@
 //! part); `_progressPercentText` is never appended to the tree in vanilla, so it is kept as state only.
 
 use crate::bestiary_grid::{self, EntryIn, GridState};
+use crate::bestiary_info::{self, BestiaryInfoState, InfoElementIn, InfoNodes};
 use crate::bestiary_options::{self as opt, FilterButton, FilterGrid, FilterIn, FilterState, Rgba, SortGrid, SortState};
 use crate::draw::Assets;
 use crate::input::MouseKind;
 use crate::style::StyleDimension as SD;
+use crate::text;
 use crate::tree::{ElementTree, NodeId, KIND_ELEMENT};
 use crate::user_interface::UserInterface;
 use crate::widgets::{self, Widget};
@@ -51,6 +53,8 @@ pub struct BestiaryTexts {
     pub percent_collected_format: String,
     /// The range text before the first fill (vanilla's `"9000-9999 (9001)"` placeholder).
     pub range_placeholder: String,
+    /// `UIWrappedSearchBar`'s empty text: `Language.GetText("UI.PlayerNameSlot")` (the caller's localized value).
+    pub search_placeholder: String,
 }
 
 /// One sort step as the caller gives it (`EntrySorter.Steps`): its display text, and `HiddenFromSortOptions`.
@@ -106,6 +110,8 @@ pub struct BestiaryState {
     pub progress_known: f32,
     /// `_progressPercentText`'s text (kept as state: vanilla never appends the text).
     pub progress_text: String,
+    /// `UISearchBar.ShowInputTicker` (`IsWritingText`): the text box takes the typed text and shows its caret.
+    pub writing: bool,
 }
 
 /// The nodes of the screen that the later parts read (named as the vanilla fields).
@@ -131,6 +137,8 @@ pub(crate) struct Nodes {
     pub range_text: NodeId,
     pub slider: NodeId,
     pub grid: NodeId,
+    /// `UISearchBar`: the text box of the search (its text, caret and ticker).
+    pub search_text: NodeId,
 }
 
 /// `UIBestiaryTest`: the screen, its interface and its client state.
@@ -152,6 +160,14 @@ pub struct BestiaryScreen {
     /// `_workingSetEntries`: the original indexes that fit the filters, sorted.
     pub(crate) working: Vec<usize>,
     pub state: BestiaryState,
+    /// The assets of the page (the info rows and the separators are built from them).
+    pub(crate) assets: Assets,
+    /// The info page's own parts (the list, the bar and the border), built in `new`.
+    pub(crate) info_nodes: InfoNodes,
+    /// The info page's client state (the shown entry and the item lines).
+    pub(crate) info: BestiaryInfoState,
+    /// The caller's info elements of each entry (see `set_entry_info`).
+    pub(crate) entry_info: Vec<Vec<InfoElementIn>>,
 }
 
 /// Registers a mouse handler on an element (vanilla's `OnLeftClick += ...`: the element's `listens` bit).
@@ -205,6 +221,9 @@ impl BestiaryScreen {
             ..BestiaryState::default()
         };
         let nodes = build_page(&mut tree, root, &assets, &texts, &visible);
+        let info_nodes = bestiary_info::build_info_page(&mut tree, &assets, nodes.info);
+        // `UIWrappedSearchBar`'s `SetContents(null, forced: true)` in its constructor: the placeholder, no bar size yet.
+        show_search(&mut tree, &nodes, "", &texts.search_placeholder);
         // The sort and filter grids are detached until they are opened (`_bestiarySpace.Append` on click).
         let filter_grid = opt::new_filter_grid(&mut tree, nodes.space);
         tree.remove(filter_grid.grid);
@@ -233,6 +252,10 @@ impl BestiaryScreen {
             shown: Vec::new(),
             working: Vec::new(),
             state,
+            assets,
+            info_nodes,
+            info: BestiaryInfoState::default(),
+            entry_info: Vec::new(),
         }
     }
 
@@ -316,7 +339,7 @@ fn build_page(tree: &mut ElementTree, root: NodeId, assets: &Assets, texts: &Bes
     listen(tree, sort_button, MouseKind::LeftClick);
 
     // The wrapped search bar (`UIWrappedSearchBar`): 24 pixels high, as wide as the info column, right aligned.
-    let (search, search_box) = search_bar(tree, assets, top);
+    let (search, search_box, search_text) = search_bar(tree, assets, top);
     {
         let e = tree.get_mut(search);
         e.width = SD::from_pixels(INFO_PAGE_WIDTH);
@@ -419,6 +442,7 @@ fn build_page(tree: &mut ElementTree, root: NodeId, assets: &Assets, texts: &Bes
         info,
         search,
         search_box,
+        search_text,
         filter_button,
         filter_text,
         sort_button,
@@ -459,7 +483,7 @@ fn sort_or_filter_button(tree: &mut ElementTree, assets: &Assets, top: NodeId, t
 
 /// `UIWrappedSearchBar` (`UIWrappedSearchBar.cs`): the search button, the search box with the text (`UISearchBar`) and the
 /// cancel button. Returns the bar and the box.
-fn search_bar(tree: &mut ElementTree, assets: &Assets, top: NodeId) -> (NodeId, NodeId) {
+fn search_bar(tree: &mut ElementTree, assets: &Assets, top: NodeId) -> (NodeId, NodeId, NodeId) {
     let bar = tree.new_element("UIWrappedSearchBar", KIND_ELEMENT);
     {
         let e = tree.get_mut(bar);
@@ -489,8 +513,9 @@ fn search_bar(tree: &mut ElementTree, assets: &Assets, top: NodeId) -> (NodeId, 
     listen(tree, box_panel, MouseKind::RightClick);
     tree.append(bar, box_panel);
 
-    // The search text (`UISearchBar`): fills the box, ignores the mouse (the box takes the click).
-    let text = tree.new_element("UISearchBar", KIND_ELEMENT);
+    // `UISearchBar`: the text box fills the box and ignores the mouse (the box takes the click). Its panel is transparent, the
+    // text is aligned left, the maximum length is 50, and the ticker is off until the bar takes the text (`ToggleTakingText`).
+    let text = text::new_text_box(tree, assets, "", 0.8, false);
     {
         let e = tree.get_mut(text);
         e.width = SD::new(0.0, 1.0);
@@ -498,8 +523,15 @@ fn search_bar(tree: &mut ElementTree, assets: &Assets, top: NodeId) -> (NodeId, 
         e.h_align = 0.0;
         e.v_align = 0.5;
         e.left = SD::from_pixels(0.0);
+        e.ignores_mouse = true;
     }
-    tree.get_mut(text).ignores_mouse = true;
+    if let Widget::TextBox(b) = &mut tree.get_mut(text).widget {
+        b.panel.panel.background_color = [0, 0, 0, 0];
+        b.panel.panel.border_color = [0, 0, 0, 0];
+        b.panel.text_h_align = 0.0;
+        b.show_input_ticker = false;
+        b.max_length = 50;
+    }
     tree.append(box_panel, text);
 
     let cancel = image_button(tree, assets, "Images/UI/SearchCancel", None);
@@ -511,7 +543,36 @@ fn search_bar(tree: &mut ElementTree, assets: &Assets, top: NodeId) -> (NodeId, 
     }
     listen(tree, cancel, MouseKind::LeftClick);
     tree.append(box_panel, cancel);
-    (bar, box_panel)
+    (bar, box_panel, text)
+}
+
+/// `UISearchBar.SetContents`'s display: the placeholder in gray when the contents are empty, else the contents in white. The
+/// text is then cut from its end while it runs past the bar (`TrimDisplayIfOverElementDimensions`, padding 0; the bar is not
+/// laid out yet before the first recalculation, and then nothing is cut). The contents themselves are not cut.
+pub(crate) fn show_search(tree: &mut ElementTree, nodes: &Nodes, contents: &str, placeholder: &str) {
+    let node = nodes.search_text;
+    let (shown, color) = if contents.is_empty() { (placeholder, [128, 128, 128, 255]) } else { (contents, [255; 4]) };
+    let mut text = shown.to_string();
+    text::text_box_set_text(tree, node, &text);
+    if let Widget::TextBox(b) = &mut tree.get_mut(node).widget {
+        b.panel.color = color;
+    }
+    let bar = nodes.search;
+    let bd = tree.dimensions(bar);
+    if bd.width == 0.0 && bd.height == 0.0 {
+        return;
+    }
+    let right = bd.x + bd.width;
+    loop {
+        text::text_box_set_text(tree, node, &text);
+        tree.recalculate(bar);
+        let t = tree.dimensions(node);
+        let min_width = tree.get(node).min_width.pixels;
+        if t.x + min_width <= right || text.is_empty() {
+            break;
+        }
+        text.pop();
+    }
 }
 
 #[cfg(test)]
@@ -558,6 +619,10 @@ mod tests {
         a.add("Images/UI/PanelBorder", 16, 16);
         a.add("Images/ColorBar", 8, 8);
         a.add("Images/MagicPixel", 1, 1);
+        a.add("Images/UI/Scrollbar", 20, 20);
+        a.add("Images/UI/ScrollbarInner", 6, 6);
+        a.add("Images/UI/CharCreation/Separator1", 8, 2);
+        a.add("Images/UI/Bestiary/Icon_Locked", 16, 16);
         let fonts = empty_fonts(&mut a);
         a.set_fonts(fonts);
         a
@@ -580,6 +645,7 @@ mod tests {
                 filters_format: "Filters ({Count})".into(),
                 percent_collected_format: "{Percent} Collected".into(),
                 range_placeholder: "9000-9999 (9001)".into(),
+                search_placeholder: "Player Name".into(),
             },
             callbacks: noop_callbacks(),
             assets,

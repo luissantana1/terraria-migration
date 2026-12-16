@@ -31,6 +31,9 @@ pub struct List {
     pub inner_height: f32,
     /// `ListPadding`: 5 by default.
     pub list_padding: f32,
+    /// `ManualSortMethod` is set (vanilla's caller order, for a method that does not reorder, as the info page's no-op): the
+    /// items keep their order and `UpdateOrder` only updates the bar.
+    pub manual_sort: bool,
 }
 
 /// `new UIList()`: the inner list (`UIInnerList`, 100 percent wide and high, not clipped) is appended to the list, which clips.
@@ -44,7 +47,7 @@ pub fn new_list(tree: &mut ElementTree, name: &str) -> NodeId {
         e.height = StyleDimension::new(0.0, 1.0);
     }
     tree.get_mut(list).overflow_hidden = true;
-    tree.get_mut(list).list = Some(List { items: Vec::new(), inner, scrollbar: None, inner_height: 0.0, list_padding: 5.0 });
+    tree.get_mut(list).list = Some(List { items: Vec::new(), inner, scrollbar: None, inner_height: 0.0, list_padding: 5.0, manual_sort: false });
     tree.append(list, inner);
     list
 }
@@ -124,11 +127,20 @@ pub fn set_scrollbar(tree: &mut ElementTree, list: NodeId, scrollbar: NodeId) {
 
 /// `UpdateOrder()`: `ManualSortMethod` (not ported), else `_items.Sort(SortMethod)`, then `UpdateScrollbar()`.
 pub fn update_order(tree: &mut ElementTree, list: NodeId) {
-    let mut items = data(tree, list).items.clone();
-    // `SortMethod(a, b)` is `a.CompareTo(b)`: 0 for every element that does not override it (`UIElement.CompareTo`).
-    dotnet_sort(&mut items, &|_a: NodeId, _b: NodeId| 0);
-    data_mut(tree, list).items = items;
+    if !data(tree, list).manual_sort {
+        let mut items = data(tree, list).items.clone();
+        // `SortMethod(a, b)` is `a.CompareTo(b)`: 0 for every element that does not override it (`UIElement.CompareTo`).
+        dotnet_sort(&mut items, &|_a: NodeId, _b: NodeId| 0);
+        data_mut(tree, list).items = items;
+    }
     update_scrollbar(tree, list);
+}
+
+/// The list's settings of the constructor: `ListPadding` and whether a `ManualSortMethod` is set (see [`List::manual_sort`]).
+pub fn configure(tree: &mut ElementTree, list: NodeId, list_padding: f32, manual_sort: bool) {
+    let d = data_mut(tree, list);
+    d.list_padding = list_padding;
+    d.manual_sort = manual_sort;
 }
 
 /// `UpdateScrollbar()`: the bar's view is the inner height of the list against the total height of the items.

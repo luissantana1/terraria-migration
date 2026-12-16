@@ -11,7 +11,8 @@
 
 use crate::bestiary_grid::{entries_to_show, fill_grid, EntryIn, UnlockState};
 use crate::bestiary_options::{self as opt, FilterState};
-use crate::bestiary_screen::{listen, BestiaryScreen};
+use crate::bestiary_info::{self as info, FANCY_MOUSE_OVER, INFO_BG};
+use crate::bestiary_screen::{listen, set_panel_colors, BestiaryScreen};
 use crate::input::{MouseEvent, MouseKind};
 use crate::tree::NodeId;
 use crate::user_interface::FrameInput;
@@ -45,16 +46,15 @@ pub enum BestiaryOut {
     SearchToggled,
     /// The completion text while the progress bar is hovered (`ShowStats_Completion`'s `MouseText`).
     MouseText(String),
+    /// A hovered item line of the info page (`UIBestiaryInfoItemLine.DrawMouseOver`): the host shows the item's tooltip (the
+    /// item's `BestiaryNotes` are the joined condition descriptions).
+    HoverItem { item_id: i32, notes: String },
 }
 
 /// `Utils.PrettifyPercentDisplay(percent, "P2")`: the invariant `P2` text, then the trailing zeros, the percent sign, the dot and
 /// the leading zeros removed, and a `%` added. A zero percent therefore reads as `%` (vanilla's result).
 pub fn pretty_percent(percent: f32) -> String {
-    let p2 = format!("{:.2} %", percent as f64 * 100.0);
-    let t = p2.trim_end_matches(['0', '%', ' ']);
-    let t = t.trim_end_matches(['.', ' ']);
-    let t = t.trim_start_matches(['0', ' ']);
-    format!("{t}%")
+    info::pretty_percent(percent, 2)
 }
 
 /// `GetProgressPercent`: `CompletionAmountTotal / EntriesTotal`, or 1 when there are no entries.
@@ -79,6 +79,9 @@ impl BestiaryScreen {
     fn wire(&mut self) {
         let exit = self.nodes.exit;
         listen(&mut self.ui.tree, exit, MouseKind::MouseOver);
+        listen(&mut self.ui.tree, exit, MouseKind::MouseOut);
+        // `UIBestiaryTest.ScrollWheel`: the screen takes the wheel of its whole page (the info page's bar).
+        listen(&mut self.ui.tree, self.root, MouseKind::ScrollWheel);
         let cancel = self.search_cancel();
         listen(&mut self.ui.tree, cancel, MouseKind::MouseOver);
         for i in 0..self.sort_grid.buttons.len() {
@@ -156,6 +159,7 @@ impl BestiaryScreen {
         self.state.progress_total = total;
         self.state.progress_known = known;
         self.fill_grid_only();
+        self.fill_info(None);
     }
 
     /// `UIBestiaryEntryGrid.FillBestiarySpaceWithEntries`: the buttons of the shown window, with their listeners, and the range
@@ -188,7 +192,7 @@ impl BestiaryScreen {
     }
 
     /// `GetUnlockProgress` (C# 501-518): the entries and how many are known at all (`UnlockState` above `NotKnownAtAll`).
-    fn unlock_progress(&self) -> (usize, f32) {
+    pub(crate) fn unlock_progress(&self) -> (usize, f32) {
         let known = self.entries.iter().filter(|e| e.unlock > UnlockState::NotKnownAtAll).count() as f32;
         (self.entries.len(), known)
     }
@@ -202,6 +206,7 @@ impl BestiaryScreen {
         for ev in &events {
             self.handle(ev, &mut out);
         }
+        self.hovered_items(&mut out);
         if self.ui.tree.get(self.nodes.slider).is_mouse_hovering {
             out.push(BestiaryOut::MouseText(self.state.progress_text.clone()));
         }
@@ -220,8 +225,18 @@ impl BestiaryScreen {
             return;
         }
         self.state.search = text.to_string();
+        self.refresh_search();
         self.update_contents();
         out.push(BestiaryOut::SearchChanged { text: text.to_string() });
+    }
+
+    /// `UISearchBar.ToggleTakingText`: the text box takes the typed text (its caret shows) or lets go of it.
+    fn toggle_search(&mut self) {
+        self.state.writing = !self.state.writing;
+        let writing = self.state.writing;
+        if let Widget::TextBox(b) = &mut self.ui.tree.get_mut(self.nodes.search_text).widget {
+            b.show_input_ticker = writing;
+        }
     }
 
     /// `OpenOrCloseFilteringGrid` and `OpenOrCloseSortingOptions`: a grid that is shown is closed, else it replaces the other.
@@ -271,7 +286,32 @@ impl BestiaryScreen {
                 self.ui.tree.sounds.push(11);
                 out.push(BestiaryOut::Back);
             }
-            MouseKind::MouseOver if l == n.exit => self.ui.tree.sounds.push(12),
+            // `FadedMouseOver` (the exit button): the sound, the lighter background and the bright border.
+            MouseKind::MouseOver if l == n.exit => {
+                self.ui.tree.sounds.push(12);
+                set_panel_colors(&mut self.ui.tree, n.exit, INFO_BG, FANCY_MOUSE_OVER);
+            }
+            // `FadedMouseOut`: the dimmed background (`new Color(63, 82, 151) * 0.8f`) and the black border.
+            MouseKind::MouseOut if l == n.exit => {
+                set_panel_colors(&mut self.ui.tree, n.exit, opt::scale_color([63, 82, 151, 255], 0.8), [0, 0, 0, 255]);
+            }
+            MouseKind::ScrollWheel if l == self.root => {
+                if let Some(w) = ev.scroll {
+                    self.scroll_info(w);
+                }
+            }
+            // `UIBestiaryInfoItemLine.MouseOver` and `MouseOut`: the sound and the border.
+            MouseKind::MouseOver if self.is_item_line(l) => {
+                self.ui.tree.sounds.push(12);
+                if let Widget::Panel(p) = &mut self.ui.tree.get_mut(l).widget {
+                    p.border_color = FANCY_MOUSE_OVER;
+                }
+            }
+            MouseKind::MouseOut if self.is_item_line(l) => {
+                if let Widget::Panel(p) = &mut self.ui.tree.get_mut(l).widget {
+                    p.border_color = info::INFO_BORDER;
+                }
+            }
             MouseKind::LeftClick if l == n.filter_button => self.toggle_grid(GridKind::Filter, out),
             MouseKind::LeftClick if l == n.sort_button => self.toggle_grid(GridKind::Sort, out),
             MouseKind::LeftClick if l == filter_bg && ev.target == filter_bg => {
@@ -287,13 +327,17 @@ impl BestiaryScreen {
             // `Click_SearchArea`: a click on the box's children (the cancel button) does not toggle the search.
             MouseKind::LeftClick if l == n.search || l == n.search_box => {
                 if self.ui.tree.get(ev.target).parent != Some(n.search_box) {
+                    self.toggle_search();
                     out.push(BestiaryOut::SearchToggled);
                 }
             }
-            // `SearchBox_OnRightClick`: the text is cleared, and the host takes the text.
+            // `SearchBox_OnRightClick`: the text is cleared, and the bar takes the text unless it already does.
             MouseKind::RightClick if l == n.search_box => {
                 self.change_search("", out);
-                out.push(BestiaryOut::SearchToggled);
+                if !self.state.writing {
+                    self.toggle_search();
+                    out.push(BestiaryOut::SearchToggled);
+                }
             }
             MouseKind::LeftClick if l == cancel => {
                 let had = !self.state.search.is_empty();
@@ -319,6 +363,7 @@ impl BestiaryScreen {
                 let entry = self.shown[self.shown_index(l).unwrap_or(0)].1;
                 // `SelectEntryButton`: the previous selection is cleared, then the entry is shown.
                 self.state.selected = Some(entry);
+                self.select_info(entry);
                 out.push(BestiaryOut::OpenEntry { entry });
             }
             MouseKind::MouseOver if self.shown_index(l).is_some() => {
@@ -332,6 +377,11 @@ impl BestiaryScreen {
             }
             _ => {}
         }
+    }
+
+    /// Whether `node` is an item line of the info page.
+    fn is_item_line(&self, node: NodeId) -> bool {
+        self.info.item_lines.iter().any(|r| r.node == node)
     }
 
     /// The filter option of a filter button (`-2` when unavailable), if `node` is one of the filter buttons.
@@ -395,6 +445,11 @@ mod tests {
         a.add("Images/UI/PanelBorder", 16, 16);
         a.add("Images/ColorBar", 8, 8);
         a.add("Images/MagicPixel", 1, 1);
+        a.add("Images/UI/Scrollbar", 20, 20);
+        a.add("Images/UI/ScrollbarInner", 6, 6);
+        a.add("Images/UI/CharCreation/Separator1", 8, 2);
+        a.add("Images/UI/Bestiary/Icon_Locked", 16, 16);
+        a.add("Images/Item_5", 16, 16);
         let fonts = empty_fonts(&mut a);
         a.set_fonts(fonts);
         a
@@ -425,6 +480,7 @@ mod tests {
                 filters_format: "Filters ({Count})".into(),
                 percent_collected_format: "{Percent} Collected".into(),
                 range_placeholder: "9000-9999 (9001)".into(),
+                search_placeholder: "Player Name".into(),
             },
             callbacks,
             assets: assets(),
@@ -610,5 +666,108 @@ mod tests {
         fn shown_entries_for_test(&self) -> Vec<usize> {
             shown_entries(self)
         }
+    }
+
+    fn info_elements(unlock_item: i32) -> Vec<crate::bestiary_info::InfoElementIn> {
+        use crate::bestiary_info::{InfoCategory, InfoElementIn, InfoRowIn};
+        vec![
+            InfoElementIn { category: InfoCategory::Portrait, priority: 0.0, row: Some(InfoRowIn::Caller { min_height: 40.0 }) },
+            InfoElementIn {
+                category: InfoCategory::ItemsFromDrops,
+                priority: 0.0,
+                row: Some(InfoRowIn::ItemLine {
+                    item_id: unlock_item,
+                    item_texture: "Images/Item_5".into(),
+                    stack_min: 1,
+                    stack_max: 1,
+                    drop_rate: 0.5,
+                    conditions: None,
+                    text_scale: 1.0,
+                }),
+            },
+            InfoElementIn { category: InfoCategory::Nameplate, priority: 0.0, row: Some(InfoRowIn::Line { text: "Zombie".into(), text_scale: 1.0 }) },
+        ]
+    }
+
+    fn panel_colors(s: &BestiaryScreen, id: NodeId) -> (crate::bestiary_options::Rgba, crate::bestiary_options::Rgba) {
+        match &s.tree().get(id).widget {
+            Widget::TextPanel(t) => (t.panel.background_color, t.panel.border_color),
+            _ => panic!("a text panel"),
+        }
+    }
+
+    fn text_box(s: &BestiaryScreen, id: NodeId) -> (String, crate::bestiary_options::Rgba, bool) {
+        match &s.tree().get(id).widget {
+            Widget::TextBox(b) => (b.panel.text.clone(), b.panel.color, b.show_input_ticker),
+            _ => panic!("a text box"),
+        }
+    }
+
+    #[test]
+    fn the_info_rows_are_added_in_vanilla_order_with_separators_between_the_groups() {
+        let mut s = screen_with(vec![entry(UnlockState::CanShowDropsWithDropRates)], vec![vec![true]]);
+        s.set_entry_info(vec![info_elements(5)]);
+        s.open(&input());
+        assert!(s.ui.tree.get(s.nodes.info).children().contains(&s.info_nodes.scrollbar));
+        let first = s.shown[0].0;
+        click(&mut s, MouseKind::LeftClick, first, first);
+        // Name plate, portrait, drops: three rows and a separator after each group but the last.
+        assert_eq!(crate::list::count(&s.ui.tree, s.info_nodes.list), 5);
+        assert_eq!(s.info.item_lines.len(), 1);
+        assert!(!s.info.item_lines[0].hide_hover);
+        assert_eq!(s.info.shown, Some(0));
+        // A refresh clears the page.
+        s.set_search_text("x");
+        assert_eq!(crate::list::count(&s.ui.tree, s.info_nodes.list), 0);
+        assert_eq!(s.info.shown, None);
+    }
+
+    #[test]
+    fn a_locked_item_line_shows_the_lock_and_no_tooltip() {
+        let mut s = four();
+        let mut info = vec![Vec::new(); 4];
+        info[0] = info_elements(5);
+        s.set_entry_info(info);
+        s.open(&input());
+        let node = s.shown.iter().find(|&&(_, e)| e == 0).map(|&(n, _)| n).expect("entry 0 is shown");
+        click(&mut s, MouseKind::LeftClick, node, node);
+        assert_eq!(s.info.item_lines.len(), 1);
+        assert_eq!(s.info.item_lines[0].item_id, 5);
+        assert!(s.info.item_lines[0].hide_hover);
+        // The hover border still follows the mouse (`MouseOver` is always wired).
+        let line = s.info.item_lines[0].node;
+        click(&mut s, MouseKind::MouseOver, line, line);
+        assert!(matches!(&s.tree().get(line).widget, Widget::Panel(p) if p.border_color == crate::bestiary_info::FANCY_MOUSE_OVER));
+        click(&mut s, MouseKind::MouseOut, line, line);
+        assert!(matches!(&s.tree().get(line).widget, Widget::Panel(p) if p.border_color == crate::bestiary_info::INFO_BORDER));
+    }
+
+    #[test]
+    fn the_exit_button_brightens_on_hover_and_dims_on_leave() {
+        let mut s = four();
+        s.open(&input());
+        let exit = s.nodes.exit;
+        click(&mut s, MouseKind::MouseOver, exit, exit);
+        assert_eq!(panel_colors(&s, exit), (crate::bestiary_info::INFO_BG, crate::bestiary_info::FANCY_MOUSE_OVER));
+        click(&mut s, MouseKind::MouseOut, exit, exit);
+        assert_eq!(panel_colors(&s, exit), (opt::scale_color([63, 82, 151, 255], 0.8), [0, 0, 0, 255]));
+    }
+
+    #[test]
+    fn the_search_box_shows_the_placeholder_in_gray_and_takes_the_text_with_its_ticker() {
+        let mut s = four();
+        s.open(&input());
+        let text = s.nodes.search_text;
+        assert_eq!(text_box(&s, text), ("Player Name".to_string(), [128, 128, 128, 255], false));
+        let bx = s.nodes.search_box;
+        click(&mut s, MouseKind::LeftClick, bx, bx);
+        assert!(s.state.writing);
+        assert_eq!(text_box(&s, text).2, true);
+        s.set_search_text("ab");
+        assert_eq!(text_box(&s, text), ("ab".to_string(), [255; 4], true));
+        // A right click clears the text; the bar is already taking text, so it stays on.
+        click(&mut s, MouseKind::RightClick, bx, bx);
+        assert!(s.state.writing);
+        assert_eq!(text_box(&s, text), ("Player Name".to_string(), [128, 128, 128, 255], true));
     }
 }

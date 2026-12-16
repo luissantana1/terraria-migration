@@ -512,6 +512,30 @@ pub fn new_ui_text(tree: &mut ElementTree, assets: &Assets, text: &str, text_sca
     id
 }
 
+/// `UIBestiaryInfoLine.SetText`'s size: `new Vector2(FontAssets.MouseText.MeasureString(text).X, 16) * textScale`.
+pub(crate) fn measure_small(fonts: &TextFonts, text: &str, scale: f32) -> [f32; 2] {
+    measure(fonts, text, false, scale)
+}
+
+/// `Utils.DrawBorderString` in the MouseText font, at `position` (`UIBestiaryInfoLine.DrawSelf`'s draw).
+pub(crate) fn draw_border_small(fonts: &TextFonts, text: &str, position: [f32; 2], color: Rgba, scale: f32, input: &TextInput, batch: &mut UiBatch) -> Result<(), UiError> {
+    unblocked(textdraw::draw_border_string(batch, fonts, text, position, color, scale, 0.0, 0.0, -1, input)?);
+    Ok(())
+}
+
+/// `UITextBox.SetText(text)` at the box's own scale and size: trims to its maximum length and sets the min size.
+pub fn text_box_set_text(tree: &mut ElementTree, id: NodeId, text: &str) {
+    let (sc, l) = match &tree.get(id).widget {
+        Widget::TextBox(b) => (b.panel.text_scale, b.panel.large),
+        _ => panic!("SetText on a non-UITextBox"),
+    };
+    let size = match &mut tree.get_mut(id).widget {
+        Widget::TextBox(b) => b.set_text(text, sc, l),
+        _ => unreachable!(),
+    };
+    apply_min(tree, id, size);
+}
+
 /// A `UIText` member the caller sets through a property (`SetText(string)` calls `InternalSetText`).
 pub fn ui_text_set_text(tree: &mut ElementTree, id: NodeId, text: &str) {
     let inner_width = tree.inner_dimensions(id).width;

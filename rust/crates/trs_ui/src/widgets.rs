@@ -47,6 +47,8 @@ pub enum Widget {
     Text(crate::text::UiText),
     Header(crate::text::Header),
     IconButton(crate::text::IconTextButton),
+    /// `UIBestiaryInfoLine<T>` (8g6c): a centred MouseText line.
+    InfoLine(crate::bestiary_info::InfoLine),
 }
 
 impl Widget {
@@ -62,6 +64,7 @@ impl Widget {
             Widget::SelectablePanel(p) => crate::text::draw_selectable(p, dims, tree.inner_dimensions(id), tree.get(id).is_mouse_hovering, &input.text, batch),
             Widget::Text(t) => crate::text::draw_ui_text(t, tree.inner_dimensions(id), &input.text, batch),
             Widget::Header(h) => crate::text::draw_header(h, dims, batch),
+            Widget::InfoLine(l) => crate::bestiary_info::draw_info_line(l, tree.inner_dimensions(id), &input.text, batch),
             Widget::IconButton(b) => b.draw_self(dims, &mut tree.sounds, batch),
             Widget::Image(i) => i.draw_self(dims, batch),
             Widget::ImageFramed(i) => i.draw_self(dims, batch),
