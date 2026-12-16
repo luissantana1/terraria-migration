@@ -11643,3 +11643,25 @@ Gaps and differences (none unannounced):
 7. The tests use fonts with no glyphs (all widths 0) except the trim test (10-pixel glyphs), so the title and description text positions are not checked.
 
 Not run: no vanilla compare, no `REF` draw record, no scripted sequence against the C#, no play test, no visual check.
+
+## 8g3e-f status (2026-12-16): `UIWorldCreation` 498-1026 (8g3e: the clicks, the option descriptions, the naming, the seed handling, the create, the random name) and 1027-1194 (8g3f: `Draw`, the special seed ring) DONE as pattern A code (compile and unit tests only); code in one commit (see the git log: "8g3e-f"; `world_creation.rs` and `lib.rs` are shared); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no new dependency, no live driver, no vanilla compare, no visual check
+
+Files: `rust/crates/trs_ui/src/world_creation_events.rs` (new, 8g3e), `world_creation_ring.rs` (new, 8g3f), `world_creation.rs` (out enum extended, `WorldCreationCaller`, `WorldSeedHost`, `RandomWorldNames`, `CreateWorldRecord`, `GoBackTarget`; `update` takes the caller; `handle` and `draw` moved to the new files), `lib.rs`.
+
+Tests: 16 new (events 10, ring 5, plus the 8g3d hover test adapted); `trs_ui` lib 1062 passed, 0 failed; the build has no warning in the new files. They check: the three option clicks (write, group follows, preview), hover and clear of the description for group, name and side buttons, back/name/seed/advanced events, the create record (default, empty name asks first, typed seed, secret list), six option choices reaching the record, the random name (list draws, the retry over 27, the 1 in 10000 constant), typed special seed and secret seed (events and order, mirrored effect from the advanced screen), a copied seed, enabling and disabling the secret seeds, the joined string wrap, `RandomizeSeed`, and the ring (61 steps on the 38 by 38 rectangle, perimeter arithmetic, step one in four, the advanced target opacity 0.5 and tangent 5, the element override, colour following the time).
+
+Caller inputs: `WorldCreationCaller { rng: CreationRandom, names: RandomWorldNames (the filtered `RandomWorldName_*` lists and `SpecialWorldName.TheConstant`), seeds: WorldSeedHost }`. `WorldSeedHost` is the three reads of the world generation state: `try_apply_copied_seed`, `has_option_for_seed_text`, `check_secret_seed` (id and enabled). The name and seed come back from the caller's text boxes: `finish_setting_name(name)`, `finish_naming_and_creating(name)`, `finish_setting_seed(text, host)`. `Main.GlobalTimeWrappedHourly` is `DrawInput.text.glyph_time`. `advanced_secret_seed_rect` is set by the advanced screen (8g3g).
+
+Out events (never performed): `OpenWorldSelect`, `OpenNameInput{creating}`, `OpenSeedInput`, `OpenAdvancedSeedMenu`, `GoBackHere{advanced}`, `SelectSeedOption`, `EnableSecretSeed`, `ClearAllSecretSeeds`, `ToggleSeedOption`, `SecretSeedUnlockedEffect{center, button_width, mirrored}`, `RefreshAdvancedSecretSeedButton`, `SeedSubmitted`, `CreateWorld(CreateWorldRecord{name, seed_text, seed_random, is_special_seed_text, secret_seed_texts, size, difficulty, evil})`, with the 8g3d writes `SetWorldSize`, `SetGameMode`, `SetEvil` (the option clicks emit the same). Sounds (10, 11, 24) go to `tree.sounds`.
+
+Client-kept (small, UI only; to confirm): `go_back_target`, `advanced_secret_seed_rect`, `SeedRing { ring_point, old_pos[61], old_tangent[61], special_seed_index }` and the last `SeedRingDraw`.
+
+Gaps and differences (named):
+1. The ring shader strip is a record (`SeedRingDraw`: vertex pairs with uv and colour, opacity, saturation), not drawn: the `RainbowRod` shader is the renderer's. vanilla runs the callback at the advanced button's `OnDraw` (before the button's own draw); the record has no batch position.
+2. `DrawSeedSystems` and the particle and dust spawns (`Spawn_RainbowRodHit`, `Spawn_BestReforge`, `SeedDust`, `SeedParticleSystem`) are not ported: the unlock is the out event `SecretSeedUnlockedEffect`. The particle `Main.rand` draws are not made.
+3. `FinishCreatingWorld`: the `Paused` flag (debug key) and the cloud flag are dropped; `WorldFile.CreateMetadata`, `SetSeed*` and `CreateNewWorld` are the host's, from the record. The record's `seed_random` is vanilla's `Length == 0 || _isSpecialSeedText`.
+4. `AssignRandomWorldName` stops after 10000 tries and leaves the name if a list is empty (vanilla loops, or throws). `RandomizeSeed` uses `next_max(i32::MAX)` for `Main.rand.Next()`.
+5. `EnableSecretSeedOptions` reads `enabled` from the host before this call's own `EnableSecretSeed`; the one just entered is tracked locally.
+6. Gamepad `SetupGamepadPoints` not ported (decision 127). `ClickAdvancedSeedMenu` makes no `UIWorldCreationAdvanced`: 8g3g builds it from the out event.
+
+Not run: no vanilla compare, no draw record from the C#, no play test, no visual check.
