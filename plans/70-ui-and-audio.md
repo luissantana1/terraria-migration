@@ -7005,3 +7005,69 @@ Needed before `AffordableNeedsApply` can run natively. Two parts:
 ### Handoff
 - Next (needs the user's go): decision 1 (op 14) and decision 2 (the price trust). Until then the reforge is managed, as before.
 - The full gate set for 8d (decision 63) runs at the end of 8d, on the user's go.
+
+## 8d6 close-out (2026-12-15): CLOSED (compile-only, decisions 72-89)
+
+Every part of 8d6 is built and compiles, with unit tests green. Nothing of 8d6 was run (no sweep, no battery, no census, no oracle run, no probe; decision 63). The full gate set waits for the end of 8d and the user's go. The close-out adds no code, no snapshot bump, no input bit, no CALL op and no client value. Nothing is pushed; all commits are local.
+
+Two things are NOT built and are the user's to decide: no live sender exists for any of the local command kinds 9-12, and the native craft (kind 11) and reforge (kind 12) decline every verdict that matters (see the open items).
+
+### Parts table (local commits, not pushed)
+| part | commits | what | state |
+|---|---|---|---|
+| decisions 73-76 | a985e1c | 8d6 client-kept values, command kinds, the v54 stations bump | DONE (docs) |
+| 8d6e (v54) | 6ff4597, c3c6ecf | snapshot v54: the crafting stations section (adjTile, adjacency flags, Mechdusa seed); the status | DONE (compile; sweep NOT run) |
+| 8d6a | 71c99cc, ba44381 | crafting window draw (trs_ui crafting), craft inputs (trs_client), contexts 41-43 in the slot draw; decisions 77-80 | DONE (draw, read-only) |
+| 8d6a2 | 97d3325, b4bcb0a | the window's element layout (`crafting_layout`), grid highlight, coin path for 41-43, `RecipeEnv` public; decisions 81-85 | DONE (layout) |
+| 8d6b | be9b44c, cf94509 | crafting glow state (`CraftingGlow`, client-kept); the status | PARTLY (state only; the glow draw is the cursor layer, 8e1) |
+| 8d6b-2 | ac5313e, c709b50 | pip list, grid, toggles (`CraftingToggles`, `PipsState`), the pip gate, context 22 | DONE (draw functions untested; their parts are tested) |
+| 8d6c | 2c04cfb, dd7208f | craft command, kind 11, entry 905, validation subset (every verdict declined) | DONE (validation) |
+| 8d6c2 | c10aa64, c2c2ae2, d105d4d | native craft for ordinary crafts, CALL op 13; decisions 86-89 | DONE (no live sender) |
+| 8d6d | e04160c, 74e11f4, 0011317 | reforge click, kind 12, entry 906, validation subset (every verdict declines); the status; the citation fix | DONE (validation only; op 14 proposed, not approved) |
+| this close-out | the commit after 0011317 | this section | docs only |
+
+### The current snapshot: v54
+Layout (`sim/snapshot.rs`, little-endian; v53 plus the stations record of v54):
+- **Container section:** header 43 bytes, `rows` (0-40), `owner`, `kind` (0 none, 1 chest, 2 bank, 3 shop), `bank`, `npc_shop` (always), `bank_coins` 4 x i64. Then `rows` x 268 bytes; then the 62-byte scalars, or the 168-byte shop custom prices.
+- **Layout record (v54, always present, after the container section, before the pulse section):** 10 bytes: `owner` u8 (255 when no player), `flags` u8 (bit 0 water, 1 honey, 2 lava, 3 Mechdusa), `tiles` u64 (bit k = `adjTile[STATION_TILES[k]]`, 35 tiles).
+- **Pulse section:** 80 bytes plus a 1-byte header (v50).
+- **Client-effect section:** up to 32 rows of 107 bytes (v51); kind 24 coin state, kind 25 glow.
+- Layout line (from the code, NOT RUN): `[SIM] layout ok: ... containers=40/40 containerRow=268/268 scalars=62/62 containerHeader=43/43 containerCustom=168/168 pulse=80/80 pulseHeader=1/1 clientFx=... stations=10/10 stationTiles=35/35 version=54`.
+
+### What rides where
+- **Snapshot (sim to client, every tick):** the container section (open chest, bank or shop, with the bank totals and the shop's custom prices), the layout record (the stations for the crafting), the pulse section, the client-effect section (kinds 24 and 25).
+- **Local commands (client to sim), entries in unit 56:**
+  - kind 9 `INV_SORT` (8d4b, entry 903);
+  - kind 10 `SHOP_BUY` (8d5c-2, entry 904, right click native, left click managed);
+  - kind 11 `CRAFT` (8d6c, entry 905, native for ordinary crafts, declines the alchemy and prefix rolls and the banks);
+  - kind 12 `REFORGE` (8d6d, entry 906, every verdict declines);
+  - kind G `CHEST_BUTTON` (8d2e, entry 902).
+  None of kinds 9-12 has a live sender yet.
+- **Host CALL 866:** op 8 (chest sync, reserved by the 8d5 close-out), op 9 (chest rename), op 10 `SLOT_FX_SET_GLOW`, op 11 `SLOT_FX_SORT_INVENTORY`, op 12 `SLOT_FX_SHOP_BUY_STATE`, op 13 `SLOT_FX_CRAFT_GRANTED` (decision 88: the craft text, `HandleWeirdCrafts`, the achievements, the glow). Op 14 (`SLOT_FX_REFORGE_APPLY`) is PROPOSED in the 8d6d status and NOT approved.
+- **Client effects:** kind 24 (coin state, decision 56) and kind 25 (glow, decision 69), in the v51 section.
+
+### Open items (the user's decision is needed where marked)
+1. **No live sender for kinds 9-12.** The native paths run only from tests. The managed host still does the sort, the buy, the craft and the reforge.
+2. **No layer-27 or crafting driver.** Nothing calls the crafting window, the pip list, the toggles, or the chest and shop panels per tick. They exist as functions with fixtures.
+3. **Decision 78 (the nearby chest rows for the client draw): OPEN.** The sim derives the nearby chests from the chest store for the craft; the client draw takes them as a caller input. The user's choice is needed before the end of 8d.
+4. **Decisions 81-85 are PENDING the user's confirmation (decision 89).** 81 first-seen grid order, 82 selection as UI state, 83 `RecipeEnv` public, 84 the window's layout ported, 85 the command kinds (craft 11, reforge 12).
+5. **Pip-list answers D-8d6b-5, D-8d6b-6, D-8d6b-7 are PENDING:** the grid control (managed input, the host keeps the setting save path), and the pip grid drawing over the new window as vanilla (keep, or gate on `!new_visible`, which would be a vanilla difference).
+6. **Bit 16 of the craft facts word differs from kind 10's word (check).** For kind 11 bit 16 is the craft-from-nearby setting; for kind 10 it is `cursorOverride == 2`. Confirm the layout (8d6c).
+7. **Craft host effects and the rolls (decision 88 kept open parts):** the alchemy table's `Main.rand.Next(3)` and the prefix roll `Prefix(-1)` decline. They need the shared RNG stream (decision 86's "until a shared generator exists"). Banks and the void bag decline (`OpenBank`, `VoidBag`); the in-use state of a nearby chest is passed as false.
+8. **Reforge (kind 12): CALL op 14 is NOT approved** (proposed in the 8d6d status). The price is trusted from the sender, because the reforge slot stays managed (decision 87). Decision 86 keeps the prefix roll managed. The user chooses (8d6d status, decisions 1-5).
+9. **Guide craft menu.** The 8d6a2 gap text says the guide grid container (130 high) was assigned to 8d6d. Decision 87 keeps the guide managed, and 8d6d builds nothing for it. The user confirms it stays managed.
+10. **Hover over clipped grid cells:** vanilla hovers through the element under the mouse; the window uses the collection's rectangle and the cell box. An open difference to check against the draw record.
+11. **Registry count at client start (D-8d6b-4):** `craft_record` refuses until `item::registry::set_item_count` is called at client start. No caller exists; the user decides where it is set.
+12. **Full gate set at the end of 8d (decision 63), on the user's go:** the v50-v54 sweeps, including the `SNAP_*` sweeps and `SNAP_STATIONS_NEG` (the stations negative), kinds 9-12 (validation and the native paths), CALL ops 11-13, the client-effect section (kinds 24 and 25), the `INV_SORT` battery. Not run.
+
+### Client-kept values added in 8d6 (for the parent's `VALIDATION_RULES.md`)
+- **Crafting window state (8d6a, `trs_ui` crafting):** the window's scroll and hover values (decision 59 pattern), the first-seen grid order (`CraftingUiState.seen`, decision 81) and the selection (`CraftingUiState.selected`, decision 82).
+- **Crafting layout view (8d6a2, `crafting_layout.rs`):** the window's element layout, computed from the UI scale and the screen size (decision 84). Its scroll position is the caller's state, clamped.
+- **Crafting toggles (8d6b-2, `CraftingToggles`):** `pips_use_grid` (default false) and `craft_from_chests` (default true). The grid control is a managed input (D-8d6b-5, pending).
+- **Pip state (8d6b-2, `PipsState`):** focus, the recipe start, the fast-scroll flag and the per-recipe offsets (`availableRecipeY`).
+- **Crafting glow (8d6b, `CraftingEffects` / `CraftingGlow`):** `_mouseItemGlow` and `_justCraftedItemType`, set by the craft's `OnCraft` (decision 88), falling by 0.035 per update step.
+- **Not kept (vanilla values from the snapshot or the managed side):** the stations, the nearby chests, the guide item and `InGuideCraftMenu`, the reforge slot and `reforgeCooldown`.
+
+### Handoff
+- Decisions needed: items 3, 4, 5, 6, 8, 9 and 11 above; the go for the live senders and the layer driver (items 1-2, on the playable client, decision 63); the approval of CALL op 14 (or keep the reforge managed); the go for the full gate set at the end of 8d (item 12).
+- `CLAUDE.md` still says v53 in line 12 and "v51-v53" in line 8 (both need v54). `VALIDATION_RULES.md` has no v54 row (the stations section, decision 74, the sweep written and not run), and the 8d6 client-kept values need rows. Not edited here (the parent's update).
