@@ -24,6 +24,7 @@ pub mod draw;
 pub mod dresser_window;
 pub mod dresser_window_b;
 pub mod emote_id;
+pub mod emote_react;
 pub mod equip;
 pub mod fonts;
 pub mod game_tips;
