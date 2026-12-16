@@ -8373,3 +8373,127 @@ None new. Decision 13 of 8e2e (no fade; a visibility cut at 600) is followed.
 - Unit tests at HEAD: `340 passed` (trs_ui, `timeout 100 cargo test --release --lib -p trs_ui`). Compile: `cargo build --release --workspace` clean.
 - No snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no client value beyond `ChatMonitor` and `ChatBoxState` (UI-only). No C# change; `server/` and `host/` untouched.
 - Next: 8e2h (skip, decision 3), 8e2j (the chat input: needs decision 1), 8e2k, 8e2l, 8e2n (the layer 34 driver that calls `draw_player_chat` and then `ChatMonitor::draw`).
+
+## 8e2j status (2026-12-15): the chat input as a pure state machine DONE (compile and unit tests only); code `77e1cf9`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no live driver, no vanilla compare
+
+### What is in (exact)
+- **`trs_ui/src/chat_input.rs`** (new, registered in `lib.rs` as `pub mod chat_input;`, 524 lines with its tests, about 330 without: slightly over the ~500 guideline, the whole part is one stop):
+  - `step(state: &mut ChatInputState, input: &InputEvents) -> ChatInputOut`, the vanilla order: `DoUpdate_HandleChat` (Main.cs 17353), then `DoUpdate_Enter_ToggleChat` (17354).
+  - `ChatInputState` (client-kept, UI only): `drawing_player_chat: bool` (`drawingPlayerChat`), `chat_text: Vec<u16>` (`chatText`), `chat_release: bool` (`chatRelease`), `input_text_enter: bool` and `input_text_escape: bool` (`inputTextEnter`, `inputTextEscape`: the flags the last `GetInputText` left; these are globals shared with the sign and other text UI, so the port mirrors them here), `ime_composition_active: bool` (`imeCompositionActive`, mirror of the platform's composition).
+  - `InputEvents<'a>` (caller inputs per frame): `gates: ChatGates` (`text_taker_override`, `edit_sign`, `edit_chest`, `capture_active`, `ingame_options_window`, `game_menu`, `in_fancy_ui`, `menu_chat`, `using_gamepad`, `force_gamepad`), `keys: ChatKeys` (`enter`, `left_alt`, `right_alt`, `escape`, `up`, `down`, held this frame), `chat_line_width_limit: i32` (`chat_monitor::chat_line_width_limit`), `text_width: &dyn Fn(&[u16]) -> f32` (`ChatManager.GetStringSize(MouseText, s, One).X`), `get_input_text: &dyn Fn(&[u16]) -> Option<TextEdit>` (`GetInputText`, the platform's: `None` where vanilla returns before it touches the flags, i.e. `FocusHelper.AllowInputProcessing` false).
+  - `TextEdit { text, enter, escape, composing }`: the result of one `GetInputText` call.
+  - `ChatInputOut { events: Vec<ChatInputEvent> }`, `ChatInputEvent`: `PlaySound(u16)` (10 open, 12 edit, 11 send), `ScrollMonitor(i32)` (`chatMonitor.Offset`, applied with `ChatMonitor::offset`), `ResetMonitorScroll` (`ChatMonitor::reset_offset`), `SendChat(Vec<u16>)` (the submitted text: the OUT EVENT of decision 1; no command kind), `ClearPlayerReleases` (`releaseHook`, `releaseThrow` = false, from `ClosePlayerChat`), `SetWritingText(bool)` (`PlayerInput.WritingText`, false from `ClosePlayerChat`).
+  - Helpers: `trim_user_string` (`Utils.TrimUserString` on UTF-16 units: a cut on a high surrogate drops it too), `trim_to_width` (the trim loop, Main.cs 18538-18546).
+- Behaviour, as the pristine code (not as the brief's list): the scroll is the HELD Up and Down keys only (`linesOffset` +1 or -1, Up first), with no wheel and no PageUp or PageDown: the pristine `DoUpdate_HandleChat` has no other chat scroll (`grep` of `chatMonitor.Offset` and `ResetOffset` finds only Main.cs 18515 and 18529; PageUp and PageDown are the map's keys). A closed chat resets the monitor scroll every frame (18515).
+- Order inside `handle_chat`, as vanilla: text-taker override, the sign and gamepad closes, the closed early return, the scroll (not while IME composes), the escape close (not while composing), `GetInputText` (called only while the chat is open, after the escape rule), the trim, the edit sound, then the Enter submit. The submit does NOT stop after the escape close: vanilla does not return there, so an Enter in the same frame still submits (a test pins it).
+- Enter toggle (`enter_toggle`): Enter with no Alt opens the chat when `chat_release` is set and no gate blocks it (`OpenPlayerChat` respects the text-taker override; `clrInput` clears the escape flag; the `keyCount` reset is the platform's), and clears `chat_text`; Enter held with no release does not open; Alt+Enter counts as a release.
+- The submit: non-empty text goes out as `SendChat`; then the text is cleared, the chat closes (`ClosePlayerChat`: `SetWritingText(false)`, `ClearPlayerReleases`), `chat_release` is cleared and sound 11 plays. An empty line closes without a send.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 3.49s` (the warnings are old ones in other modules; none from `chat_input`).
+- `timeout 100 cargo test --release --lib -p trs_ui`: first run `test result: FAILED. 351 passed; 4 failed` (four wrong expectations in my own tests: the closed chat emits the reset first, an open frame emits `ScrollMonitor(0)`, and the submit clears the text; the machine was right, the tests were fixed); final run `test result: ok. 355 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- 15 new tests in `chat_input::tests`: open on Enter after a release (and the text cleared), held Enter and Alt+Enter, the six open gates and menuChat, the text-taker override, the gamepad and its force, the closed chat (no `GetInputText`), Up, Down and IME, the edit sound and the send on Enter, the empty send, the Enter of the open frame, the trim (20 characters at limit 100 give 9), the lone high surrogate, escape with and without Enter in the same frame, and a `None` from the platform.
+- Not run: any probe, `ui-record`, the sweeps, the vanilla compare (no keyboard in the test: the events are inputs).
+
+### Gaps (not changed here)
+1. **The send path is not run.** `SendChat` is an out event. `DebugCommands.Process` (vanilla runs it before the send, and it can consume the text) is NOT in the machine: the caller must run it first and drop the `SendChat` when it consumed the text. Then `CreateOutgoingMessage` (8e2l), `SendChatMessageFromClient` (netMode 1) and `ProcessIncomingMessage` (netMode 0, the server-side command: 8e2m) are the caller's.
+2. **`GetInputText` is the platform's** (decision 8 and 9 of the 8e2 scope): the keys, the clipboard, the backspace repeat (`backSpaceRate`, `backSpaceCount`: platform timers, not in the state) and `keyCount` are not ported.
+3. **The trim's negative cut.** Vanilla's `Substring` throws on a negative length (an empty string at a width limit below 10). The loop stops on an empty string instead: a case that does not occur at real widths, so no difference in play; noted, not fixed.
+4. **Monitor scroll per frame:** `ScrollMonitor(0)` is emitted on every open frame with no arrow key held (vanilla calls `Offset(0)` there, which clamps). The caller applies it.
+5. **No wheel scroll.** The brief named a wheel and PageUp and PageDown scroll; the pristine chat has none (see above). Nothing was added. Decision needed only if the user wants a feature beyond vanilla.
+
+### Decisions needed
+- The 8e2 scope's decision 1 (the send path) is the open question behind `SendChat`: a command kind, or the existing managed path. Not decided here.
+- The client-kept values of `ChatInputState` (listed above) are UI-only. Their origin confirms decision 4 (open flag) and decision 9 (typed text) of the 8e2 scope; the mirror flags (`input_text_enter`, `input_text_escape`, `ime_composition_active`) share globals with the sign UI. Confirm they are the client's.
+
+### Handoff (to 8e2k)
+8e2k: done in the next part (`af3918f`).
+
+## 8e2k status (2026-12-15): ChatHelper intake and the delayed cache DONE as pure fns (compile and unit tests only); code `af3918f`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no new client value beyond the cache, no live driver, no vanilla compare
+
+### What is in (exact)
+- **`trs_ui/src/chat_helper.rs`** (new, 273 lines with tests, registered in `lib.rs`):
+  - `AUTHOR_NONE: u8 = 255` (`byte.MaxValue`), `OVERHEAD_TIME: i32 = 400` (`Main.PlayerOverheadChatMessageDisplayTime`, Main.cs 1744), `SOUND_TEXT: u16 = 12`.
+  - `ChatHelperState { cached: Vec<CachedMessage> }` (client-kept: `_cachedMessages`, in `Add` order); `CachedMessage { text: Vec<u16>, color: Rgba }`.
+  - `IntakeCtx { net_mode: i32, game_menu: bool }` (caller inputs `Main.netMode`, `Main.gameMenu`).
+  - `name_tag(name)` = `NameTagHandler.GenerateTag` (`[n:` + the name with `[` and `]` escaped by a backslash + `]`).
+  - `should_cache_message(ctx)` = `ShouldCacheMessage` (netMode 1 and the game menu).
+  - `display_message(state, ctx, text, color, author, author_name) -> ChatHelperOut`: `DisplayMessage` (81-98). With an author (not 255): the overhead event first (the raw text, the colour, time 400), then the shown text is `name_tag + " " + text`. Then: cached when `should_cache_message`, else `MonitorNewTextMultiline` and `PlaySound(12)` (what `Main.NewTextMultiline` does: `chatMonitor.NewTextMultiline`, then the sound).
+  - `show_cached_messages(state)` (105-114): one monitor line and one sound per cached message, oldest first; the cache is kept. `clear_delayed_messages_cache(state)` (116-119).
+  - Client branches of `display_message_on_client` (15-26), `send_chat_message_to_client_as` (33-44: shown only when `player_id == my_player`) and `broadcast_chat_message_as` (51-65: nothing with netMode 1; with netMode 0 shown unless excluded).
+  - `ChatHelperEvent`: `ChatOverhead { player, text, color, time }`, `MonitorNewTextMultiline { text, color }`, `PlaySound(u16)`.
+- The caller's glue: `MonitorNewTextMultiline` is `chat_monitor::ChatMonitor::new_text_multiline` with the caller's `WrapEnv`; `ShowCachedMessages` runs when the world is ready (`Main.UpdateWorldPreparationState`, Main.cs 4037-4038), which is the caller's trigger.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 3.58s`.
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 363 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- 8 new tests in `chat_helper::tests`: the name tag and its escapes; a message with no author (the monitor line and the sound 12); an author (the overhead, then the tag in the text); the delayed cache for three messages in the game menu, the replay oldest first with a sound each, the clear, and the direct intake after the world is ready; a cached author message keeps its tag; the send to a client shown only for `my_player`; the broadcast (nothing on a client, the excluded player skipped); the display on the client without an author.
+
+### Gaps (not changed here)
+1. **The overhead bubble is an out event.** `chatOverhead` (`timeLeft`, text, colour) is a player field: the host ticks `timeLeft` (`terraria_rs` player u1_body_a, service 201000) and the snapshot does not carry it (`trs_ui/src/inworld.rs` 1431-1452: a named gap). Where its state lives is a decision (see below). No Rust state is written here.
+2. **NetworkText resolution** is the caller's (8e2 scope decision 8): `trs_lang` `to_display` produces the resolved text, which is the `text` argument. The `ToString()` of vanilla is therefore not ported here.
+3. **Server branches not ported:** `Main.dedServ` in `DisplayMessageOnClient` and `SendChatMessageToClientAs`, `BroadcastChatMessageAs` with the packets (`NetTextModule.SerializeServerMessage`, `NetManager`), `OnlySendToPlayersWhoAreLoggedIn`, and `SendChatMessageFromClient` (the send path, decision 1 of the 8e2 scope).
+4. **`force` of `NewTextMultiline`** is dropped (no effect in vanilla, 8e2f gap 4).
+5. **No live driver**: nothing calls `display_message` per message yet; the netcode (step 13) is not built.
+
+### Decisions needed
+- **The overhead bubble's state (new, 8e2k):** the bubble is a visual of the player's chat (400 ticks). Is `chatOverhead` a client value (kept by the client, set by the intake) or a snapshot field (the host sets it and the snapshot carries it)? A snapshot field needs the user's OK (snapshot bump). Not decided here.
+
+## 8e2l status (2026-12-15): the client part of the chat commands DONE as pure fns (compile and unit tests only); code `d326bf5`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value, no live driver
+
+### What is in (exact)
+- **`trs_ui/src/chat_command.rs`** (new, 271 lines with tests, registered in `lib.rs`):
+  - `ChatCommandId(pub &'static str)` (the attribute name; `FromType`) and the constants `PARTY`, `ROLL`, `EMOTE`, `LIST_PLAYERS` ("Playing"), `ROCK_PAPER_SCISSORS` ("RPS"), `EMOJI`, `HELP`, `DEATH`, `PVP_DEATH`, `ALL_DEATH`, `ALL_PVP_DEATH`, `BOSS_DAMAGE`, `SAY` (the default command). `REGISTRATION_ORDER` (the 12 non-default commands in `ChatInitializer.Load` order, ChatInitializer.cs 19-29).
+  - `has_outgoing_hook(id)`: true for Emoji and RPS only. Checked in the pristine source: the outgoing hooks of all other commands have empty bodies.
+  - `LocalizedCommand { value, english, id }` (a key of `_localizedCommands`), `LocalizedAlias { value, english, result }` (an entry of `_aliases`, the `Func<string>` evaluated by the caller), `CommandTable { commands, aliases }` (insertion order, the dictionary order).
+  - `parse_prefix(text, prefix)` = `Utils.ParseCommandPrefix` (Utils.cs 2991-3008: case-insensitive, the whole text or the prefix followed by one space; the remainder after that space). `parse_localized_prefix` = `LocalizedText.ParseCommandPrefix` (the localized value, then the English one). The case fold is ASCII plus the single-character lower case of the other code points (an approximation of `InvariantCulture` ignore-case; a test-only concern at present).
+  - `create_outgoing_message(table, text) -> OutgoingMessage` = `CreateOutgoingMessage` (158-173): the command prefix (the remainder becomes the text, the command id is set); else an alias (its result is parsed again, depth bound `MAX_ALIAS_DEPTH = 8`); else the text as a say message. `OutgoingMessage { command, text, consumed: false, pending_hook: Option<ChatCommandId> }`: `pending_hook` names a command whose outgoing hook must run before the send.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 3.69s`.
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 373 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s` (one of my tests had the wrong order of the two hooks in the registration array, RPS before Emoji: the code was right, the test was fixed).
+- 10 new tests in `chat_command::tests`: plain text is say; the prefix strips the prefix and one space; the case and the "/pa" non-match; a bare command has an empty remainder; the first key wins and "/emoji 3" is not "/e" plus text; the hooks (Emoji and RPS pending, others not); the alias result is parsed again ("/zz anything" gives Help); the self-referential alias stops at the depth bound; the localized value is tried before the English one; the registration order.
+- The English values used are from `terraria-reference/decompiled/Terraria.Localization.Content.en-US.Game.json` (`ChatCommand`: "/p", "/me", "/emoji", "/e", "/help", "/rps", "/death", "/pvpdeath", "/alldeath", "/allpvpdeath", "/bossdamage"). The `Roll` and `Playing` values are `{$LegacyMultiplayer.8}`, `{$LegacyMultiplayer.6}` and `{$LegacyMultiplayer.21}`, resolved by `trs_lang`: not in the fixtures.
+
+### Gaps (not changed here)
+1. **The outgoing hooks are not run.** Emoji (`EmojiCommand.ProcessOutgoingMessage`) plays `EmoteBubble` and consumes the message in netMode 0, or sends emote 120 in netMode 1; RPS draws `Main.rand.NextFromList` (the client's random stream: decision 2 of the 8e2 scope) and does the same. The message is returned unconsumed with `pending_hook` set. The caller must not send it until the hook is ported (8e2m).
+2. **`ProcessIncomingMessage` and the commands' bodies** are not ported (the server side, 8e2m, decision 2).
+3. **The wire format** (`ChatMessage.Serialize`, `Deserialize`, `GetMaxSerializedSize`, `ChatCommandId.Serialize`) is not ported: the netcode (step 13) owns it. `SetCommand` and `Consume` are the caller's through `OutgoingMessage`.
+4. **The alias list** (`EmojiCommand.PrepareAliases`: one alias per emote name, "EmojiCommand.<name>" to "/e <EmojiName.<name>>") needs `EmoteID`'s name table, which the table does not carry yet: the caller builds `LocalizedAlias` entries from it.
+5. **Localized values** are the caller's (`trs_lang`, 8b5). The `Playing` key family (`ChatCommand.Playing_0`, `_1`) is found by the prefix "ChatCommand.Playing_" when `ChatCommand.Playing` does not exist (`AddCommand`, ChatCommandProcessor.cs 103-114): the caller lists both keys.
+
+### Decisions needed
+- The command processing side (decision 2 of the 8e2 scope) decides whether the Emoji and RPS hooks run on the client (a port of the client's random stream into the client, an emote bubble) or go through the managed side. Not decided here.
+
+## 8e2n status (2026-12-15): the layer 34 driver DONE as a draw fn (compile and unit tests only); code `0c28713`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value, no live driver, no vanilla compare
+
+### What is in (exact)
+- **`trs_ui/src/chat_layer.rs`** (new, 250 lines with tests, registered in `lib.rs`):
+  - `LAYER_NAME = "Vanilla: Player Chat"`, `LAYER_SCALE = ScaleType::Ui` (`SetupDrawInterfaceLayers`, Main.cs 45812-45816; `layers::LayerTable::vanilla`).
+  - `PlayerChatLayerIn` (the caller's inputs per frame: `drawing_player_chat`, the screen size, `chat_text`, the IME composition, the `TextInput`, the mouse flags), `PlayerChatLayerOut { writing_text, ime_anchor, box_hover, monitor_hover, claim_mouse_interface, rows }`.
+  - `draw_player_chat_layer(batch, fonts, assets, box_state, monitor, input, item_box) -> Result<PlayerChatLayerOut, ChatBoxError>`: `DrawInterface_34_PlayerChat` (Main.cs 46330-46344). It runs `chat_box::draw_player_chat` (the box, `DrawPlayerChat` 41809-41883) and then `ChatMonitor::draw` (the last call of `DrawPlayerChat`, Main.cs 41884, `chatMonitor.DrawChat(drawingPlayerChat)`), and returns the layer's writes and hover events. The layer returns true (Main.cs 45815).
+- Order, as vanilla: the box first (its background, text, shadow, hover), then the monitor (every row, the shadow, the snippets, the item boxes through `item_box`). The monitor draws with the box closed too (its own visibility rule).
+- The batch: the caller's layer runner owns the layer's Begin and End, as the 8e1 drivers do: vanilla `GameInterfaceLayer.Draw` (GameInterfaceLayer.cs 39 and 48) begins `SpriteSortMode.Deferred` with the UI scale matrix, runs the body and ends.
+- `claim_mouse_interface` is the monitor's (`Main.LocalPlayer.mouseInterface = true`, RemadeChatMonitor.cs 99-101). The box does not set it in vanilla, so the driver does not either.
+- `writing_text`: `PlayerInput.WritingText = true` while the box is open (Main.cs 41812-41813), as an out value.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s] in 0.03s` (the last build; the change compiled with no error and no warning from `chat_layer`).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 377 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- 4 new tests in `chat_layer::tests`: the layer is in the vanilla table after "Vanilla: Mouse Text" and before "Vanilla: Death Text", at UI scale; the draw record of an open chat with three lines (the layer's record equals the box then the monitor drawn one after the other, as `UiCall` lists; the anchor at (106, 564); three rows; the blinker ticks once); a closed chat draws no box, does not tick, and shows the two lines with time left; a hover on the monitor claims the mouse, and the box does not.
+- The draw-record test uses the synthetic mouse-text fixture (6 px glyphs, 16 px lines, a 500 by 24 `Images/TextBack`): it checks the call order and the counts, not the pixels.
+
+### Gaps (not changed here)
+1. **`HandleIME`** (platform, Main.cs 41816) is not called by the driver: the IME composition is an input (8e2 scope decision 7).
+2. **The item boxes** come through the caller's `item_box` callback. The item tag is not built anywhere yet (8e2b decision 11 and 8e2g gap 2): a real item in the chat draws its box only when the caller supplies it.
+3. **The try and catch** (Main.cs 46332-46343, `ignoreErrors`): the driver returns the error; the caller decides whether to rethrow or log.
+4. **The hover events** are returned, not run: the caller runs `OnHover` and, on a click, `OnClick` for the box and for the monitor (an item's through `chat_item::item_hover`). The order (the box, then the monitor) is the layer's.
+5. **No live driver:** the layer runner does not call this per frame yet (the layer table is data, `layers.rs`, and the drawing side is the 8c/8e drivers' job). No vanilla compare of the record.
+
+### Decisions needed
+- None new. The item-box glue (8e2b decision 12) and the item tag build (8e2g decision 13) are the open ones this driver depends on (see the close-out list).
+
+### 8e2j-8e2n summary (2026-12-15)
+- Code commits: `77e1cf9` (8e2j, `chat_input.rs`), `af3918f` (8e2k, `chat_helper.rs`), `d326bf5` (8e2l, `chat_command.rs`), `0c28713` (8e2n, `chat_layer.rs`). All four are compile and unit tests only; `lib.rs` registers each module. Unit tests at HEAD: 377 passed (trs_ui).
+- No snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no C# change; `server/` and `host/` untouched.
+- Not in these parts: 8e2m (the server commands, decision 2), 8e2h (skip, decision 3), 8e2d (blocked by 15b), and the live drivers.
