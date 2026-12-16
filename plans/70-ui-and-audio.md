@@ -9031,3 +9031,38 @@ Done in 8e3f (below). The portrait and corner draws come before the choice butto
 
 ### Handoff (to 8e3k)
 8e3k (the picker, the six cells, the preview body and the voice box and bar) is `dresser_window_b.rs` (code `93d2093`, status below). It reads `DresserFrame` and writes `DresserOut` and `DresserState` as this part does.
+
+## 8e3k status (2026-12-16): the dresser window part B (the drag end, the HSL picker, the six cloth cells, the preview record and its click, the voice box, the voice pitch bar) DONE as pure fns and out events (compile and unit tests only); code `93d2093`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value beyond the 8e3j state and the `DresserDummy` record, no live driver, no vanilla compare
+
+### What is in (exact)
+- `trs_ui/src/dresser_window_b.rs` (new, registered in `lib.rs`): `CLOTH` (`Images/Clothes_0..5`), `EYE_BACK` (`Images/UI/CharCreation/ColorEyeBack`), `VOICE_ICON` (`Images/UI/CharCreation/Voice`), `CELL_STEP` 56, `PITCH_STEPS` 20, `VOICE_BAR_OFFSET` 82 (`2 * ROW_STEP + 30`), `VOICE_BOX_GAP` 4, `VOICE_BOX_H` 46.
+- `draw_clothes_body(batch, assets, state, input, frame, voice_color, body, out) -> Result<(), HairError>`: the tail (`!mouseLeft`: the drag ends, `blockMouse = false`), the HSL picker (rows at `picker` with the 26 px step, the bars from `rgbToHsl` when one is -1, the hue, saturation and luminosity drags, `selColor = hslToRgb(hBar, sBar, lBar)`, one `SetClothesColor` for the selected cloth), the six cells (the Inventory_Back14 background for the frame-start selection, Inventory_Back8 otherwise; the click on a strict hit with the mouse release: the release is cleared, `selClothes` set, sound 12, the three bars to -1; the cloth `Clothes_m` centred, `ColorEyeBack` over the eye cell; the cell walk of the vanilla loop: +56 in x, then the m == 1, 3, 4 corrections), the preview record copied from the player (after the picker's write and the cells), the preview box (`BOX_IDLE`, or `BOX_HOVER` on a hover; the click cycles the clothing style: `CycleClothingStyle`, sound 12), the body through the caller's callback `body(batch, assets, &dummy, anchor)`, the voice box (`[x, y + h + 4, w, 46]`; `contains`; the click cycles the voice (`CycleVoiceStyle { step: 1 }`, no sound of its own) and plays the sample), the voice icon centred and tinted with `voice_color`, and the voice pitch bar (the blips with `Utils.Remap` of the saw wave, `hover` and the drag in 20 steps: `SetVoicePitch` on every drag frame, `PlayVoiceSample` when the value changes or the grab starts).
+- `dresser_window.rs` (part A's file, same commit): the `DresserEvent` variants `SetBlockMouse(bool)`, `CycleClothingStyle`, `CycleVoiceStyle { step }`, `SetVoicePitch(f32)`, `PlayVoiceSample`.
+- The preview sample (`voice_sample`): the event, then the record is restored as vanilla does, including the QUIRK below.
+
+### Vanilla quirk kept (not fixed)
+- After the voice sample, vanilla sets `dresserInterfaceDummy.voicePitchOffset = voiceVariant` (the saved VOICE VARIANT, Main.cs 45568 and 45610 area): the preview's PITCH becomes the old variant number. The port keeps it (`voice_sample`, test `the_voice_box_cycles_the_voice_and_plays_the_sample_with_the_pitch_quirk`). Decision for the user: keep (the rule "no vanilla difference") or fix (a difference the user must decide).
+
+### Client-kept UI state (listed)
+- `DresserState` and `DresserDummy` as in 8e3j (no new value). The picker and the voice bar use `h_bar`, `s_bar`, `l_bar`, `grab_color_slider` (4 = voice pitch) and `sel_color`.
+
+### Caller inputs and out events (for the layer driver, 8e3l)
+- Inputs: `voice_color` (`PlayerVoiceID.Sets.Colors[voiceVariant]`, managed table), `body` (the preview body callback; vanilla's `dresserInterfaceDummy.PlayerFrame()` and `PlayerRenderer.DrawPlayer` are the caller's), `input.block_mouse`.
+- Events for the caller: `SetClothesColor` (the player's colour, in the picker's frame), `SetBlockMouse`, `CycleClothingStyle` and `CycleVoiceStyle` (managed cycles), `SetVoicePitch` (`LocalPlayer.voicePitchOffset`), `PlayVoiceSample` (the caller plays the sample of the PLAYER's variant and pitch as they stand when the event applies), and `Sound(12)`.
+
+### Checks (commands and results, verbatim)
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s)` (exit 0; no warning from `dresser_window*.rs` after one dead assignment was removed).
+- `timeout 100 cargo test --release --lib -p trs_ui dresser`: `test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 447 filtered out; finished in 0.00s` (10 part A, 7 part B).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 464 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s`.
+- Tests (8e3k): the six cells sit on the vanilla grid and each click sets the selector (sound 12, release cleared); the picker writes the selected cloth once per frame; a mouse-up frame ends the drag and emits `SetBlockMouse(false)`; the preview record copies the player and the body is called once at the anchor; a click on the preview cycles the clothing style; the voice box cycles the voice, plays the sample, and restores the record with the pitch quirk; the voice pitch drag steps in twentieths (right end +1, left end -1, with a sample).
+
+### Gaps (not changed here, and why)
+1. The preview body (`PlayerFrame`, `DrawPlayer`) and the voice sample sound are the caller's: an out event or a callback, not a port of the player body.
+2. `voice_color` is a caller value (the managed `PlayerVoiceID` table).
+3. The picker rows repeat `hair_window_picker::draw_picker`'s rows (the helpers `slider_x`, `lum_slider_x`, `drag_value`, the texture names and the constants are shared; the row draw is a copy, since the hair draw is private and its writes are hair events). Merge later if the user wants one routine.
+4. `Color.Lerp` of the voice blips and the `Color(46, 106, 98) * 0.6f` boxes truncate each channel (the FNA rule, decision 98, to confirm at the live compare).
+5. `UILinkPointNavigator.SetPosition(2800..2802, 2805..2812)` not ported (as 8e3g gap 2).
+6. The brief's "5+5 swatch buttons" do not exist (8e3j finding 1); the six cells are the swatches.
+
+### Handoff (to 8e3l)
+8e3l (the layer drivers) is `npc_chat_layers.rs` (code `589d6ab`, status below). It calls `draw_clothes_head` then `draw_clothes_body`, as the layer does.
