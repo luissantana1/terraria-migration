@@ -8198,3 +8198,87 @@ Docs only. No Rust change is made by this section; the code of 8e2a is the next 
 ### Handoff (to 8e2c)
 8e2c: glyph snippets in full (the `GlyphTagHandler` variants and `GlyphSnippet` draw, the key table, `GetAutoRow` returns 0 without Steam).
 Start from `chat::Kind::Glyph` (already parsed) and the existing `draw_glyph` in `textdraw.rs`; check the frame flip (index 25) and the key table size (27).
+
+## 8e2c status (2026-12-15): the glyph snippets in full DONE as pure fns (compile and unit tests only); code `55b36a3`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value beyond `GlyphStyle` (UI-only, listed), no live driver
+
+### What is in (exact)
+- **`trs_ui/src/chat_glyph.rs`** (new, registered in `lib.rs`):
+  - `MAX_GLYPHS: i32 = 26`, `GLYPH_STYLE: i32 = -1` (the client static `GlyphTagHandler.GlyphStyle`, default `DefaultGlyphStyle`; its option is not ported),
+    `FLIP_INDEX: i32 = 25`.
+  - `GLYPH_KEYS: [(&str, i32); 26]`: the `GlyphIndexes` dictionary in pristine's order (the 24 `Buttons` names, `RightStickAxis` 12, `LR` 25).
+  - `glyph_index(key) -> i32`: the index, 0 for an unknown key (the failed `TryGetValue` writes the default).
+  - `get_glyph(key) -> Snippet` (`GetGlyph`): `Kind::Glyph { index, forced_style: -1 }`, white, no tag text, no delete-whole.
+  - `glyph_tag(index) -> String` (`[g:N]`) and `glyph_tag_for_key(key) -> String` (`GenerateTag`: the tag of a known key, else the key).
+  - `auto_row(steam_mode: bool) -> Result<i32, ChatError>`: `Ok(0)` with Steam off; with Steam on, `Err(Blocked(..))`.
+  - `glyph_row(forced_style, glyph_style, auto) -> i32`: forced, then `GlyphStyle`, then the auto row (a -1 means none).
+  - `glyph_frame_x(index, glyph_time: f32) -> i32`: index 25 gives 17 when `glyph_time % 0.6 < 0.3`, else 18; any other index is its own frame.
+- **`textdraw.rs`**: `draw_glyph` takes its row from `glyph_row(forced, GLYPH_STYLE, auto_row(false).unwrap_or(0))` and its frame from
+  `glyph_frame_x`. The values are the same as before (the old code used row 0 and the same flip).
+- The parse of `[g:n]`, `[gx:n]`, `[gp:n]`, `[gn:n]` (index < 26, else text) is the 8b4 code in `chat.rs`, unchanged.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.03s`.
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 316 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- `timeout 100 cargo test --release -p trs_ui --test text_draw --test text_chat`: text_chat `test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.35s`; text_draw `test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.36s`.
+- Tests in `chat_glyph::tests` (9): 26 entries with indices 0 to 25 each once and unique names; key frames (A 0, Start 5, DPadUp 16, RightStickAxis 12, LR 25, unknown 0); `get_glyph`; the tag text; the row order; the auto row and its Blocked branch; the LR flip at both timer phases (0.1 and 0.4, and 0.7 and 1.0 in the second period) with other indices fixed; five keys through the draw rule (0, 5, 16, 12, 17); parsed `[gx:3]` (forced 0), `[gn:26]` (text) and `[g:2]`.
+
+### Gaps and findings
+1. **The key table has 26 entries, not 27** (the 8e2 scope's count is a miscount; the pristine dictionary is 24 `Buttons` names plus `RightStickAxis` and `LR`).
+2. **`GetAutoRow` with Steam** is Blocked, as decided: no Steam (memory of 2026-12-10). The Steam input-type mapping is NOT ported. The scope names this decision 5; the brief calls it "decision 6", which is the achievement data. The user has not confirmed decision 5 in the record; the port follows the 2026-12-10 no-Steam decision.
+3. **`GlyphStyle`** is a client static (default -1, the option is not ported): `GLYPH_STYLE` here. It is a UI-only client value (no snapshot): list it with the options work.
+4. **Glyph draws vs vanilla:** none. The draw record is the existing `draw_glyph` (checked by the text_draw integration test), not a new comparison.
+
+### Decisions needed
+No new decision. Decision 5 (the auto row) needs the user's word: the port keeps 0 and Blocks Steam.
+
+## 8e2e status (2026-12-15): the chat line containers DONE as state structs and pure fns (compile and unit tests only); code `cb92da1`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value beyond the listed UI-only container values, no live driver
+
+### Findings (pristine, read in full)
+- **There is NO alpha fade.** `RemadeChatMonitor.DrawChat` (GameContent/UI/Chat/RemadeChatMonitor.cs 55-110) draws the snippets in their
+  own colours; no file under `UI/Chat` or `Chat` mentions alpha or fade. The 600-tick timer is a visibility rule:
+  `CanBeShownWhenChatIsClosed` is `_timeLeft > 0`, so a line is drawn while the chat is closed until the timer reaches 0 (the tick count
+  reaches 600). The brief's "fade alpha" is therefore a visibility test here: ticks 0, 300 and 599 shown, 600 hidden.
+- **`ChatColors` has 7 entries**, not 20 (the scope's count was wrong): `BossOrEvent`, `World`, `NPCTravel`, `ServerMessage`, `Death`, `Command`, `Error`.
+- **The wrap** is `Utils.WordwrapStringSmart(text, colour, font, width, 10)` (Utils.cs 854-873): `ChatManager.ParseMessage`, then
+  `ChatManager.LayoutSnippets(font, snippets, Vector2.One, width)`, grouped by `PositionedSnippet.Line`, at most 10 lines.
+- **`ChatLine`** is the legacy line type (the legacy monitor, 8e2h, is not used by this build). It is ported as data because the 8e2e scope lists it.
+
+### What is in (exact)
+- **`trs_ui/src/chat_message.rs`** (new, registered in `lib.rs`, about 280 lines):
+  - `TIME_LEFT_TICKS: i32 = 600`, `MAX_LINES: usize = 10`.
+  - `struct WrapEnv<'a> { font: &'a Font, break_most: bool, chat_line_width_limit: i32 }`: the inputs of a wrap (`Main.ChatLineWidthLimit`, the culture's break rule, the font).
+  - `wordwrap_smart(env, text, colour, max_width: f32, max_lines) -> Result<Vec<Vec<Snippet>>, ChatError>`: `Utils.WordwrapStringSmart`.
+  - `struct ChatMessageContainer { original_text: Vec<u16>, prepared: bool, parsed: Vec<Vec<Snippet>>, color: Rgba, width_limit_px: i32, time_left: i32 }`:
+    `set_contents(env, text, color, width_limit_px) -> Result<Self, ChatError>`, `update(env)`, `on_width_limit_changed()`,
+    `line_count()`, `can_be_shown_when_chat_is_closed()` (`time_left > 0`), `snippet_with_inversed_index(i) -> &[Snippet]`, and the private `refresh`.
+  - `struct ChatLine { color, show_time, original_text, parsed_text, parsing_pixel_limit: Option<i32>, needs_parsing }` with `update_time_left()`,
+    `copy_from(&other)`, `flag_as_needs_reprocessing()`; `Default` is white, 0, empty, None, false.
+  - `ChatColors`: seven `Rgba` constants with alpha 255 (`BOSS_OR_EVENT`, `WORLD`, `NPC_TRAVEL`, `SERVER_MESSAGE`, `DEATH`, `COMMAND`, `ERROR`).
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.03s` (the build of the change compiled with no error; no warning from the new modules).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 325 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- Tests of the part (9 in `chat_message::tests`): a short message is one line and a narrow one breaks at the space; the monitor index counts
+  from the newest line; the 10-line cap (40 one-letter lines give 10); the timer at ticks 0 (600, shown), 300 (300, shown), 599 (1, shown),
+  600 (0, hidden), and no change below 0; a -1 container re-wraps only after `on_width_limit_changed`; a fixed-width container is not
+  marked; an achievement tag stops the container (Blocked); `ChatLine` timer and copy; the seven colours.
+- The tests use a SYNTHETIC font (every character 10 px, line height 20): they check the container logic, not the real glyph widths.
+  The real wrap points are the 8b4 layout (checked against the probe by `tests/text_chat.rs`, layout rows, 2040 of them).
+
+### Gaps (not changed here)
+1. **The draw** of the lines (`RemadeChatMonitor.DrawChat`, the positions `(88, screenHeight - 30 - 28 - n * 22)`, the hover and click) is 8e2g.
+2. **The monitor** (`_messages`, the cap of 500, `_startChatLine`, the scroll) is 8e2f: the containers here are the items it will hold.
+3. **The wrap width** `Main.ChatLineWidthLimit` is a caller input (`WrapEnv::chat_line_width_limit`); its computation (from `screenWidth`
+   and `UIScale`) is the chat monitor's (8e2f).
+4. **The message text** is the caller's resolved string (decision 8 of the 8e2 scope); a message with an achievement tag is Blocked.
+5. **No vanilla compare**: no wrap is compared with a running vanilla; no draw record.
+
+### Decisions needed
+13. **The closed-chat fade:** vanilla has NO alpha; a line is shown while `_timeLeft > 0` and then disappears at once. This port follows
+    that (a visibility cut at tick 600). Confirm that is the intent. A soft fade would be a vanilla difference: it needs the user's decision.
+14. **The scope's counts:** `ChatColors` has 7 entries (not 20) and the glyph key table has 26 (not 27). Corrections, no decision.
+
+### Handoff (to 8e2f)
+8e2f: `RemadeChatMonitor` state (the list with a cap of 500, newest first; `AddNewMessage`, `NewText`, `NewTextMultiline`, `Update` (the width re-wrap through
+`on_width_limit_changed` and `update`), `Clear`, the scroll `Offset`, `ClampMessageIndex`, `ResetOffset`). Start from `chat_message::ChatMessageContainer`
+and `WrapEnv`; the chat width (`Main.ChatLineWidthLimit`) is the input the monitor computes.
