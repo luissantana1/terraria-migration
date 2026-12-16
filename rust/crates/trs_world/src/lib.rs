@@ -7,6 +7,7 @@ pub mod frame;
 pub mod idset;
 pub mod light;
 pub mod map_colour;
+pub mod map_file;
 pub mod map_tables_gen;
 pub mod map_option;
 pub mod map_render;

@@ -160,6 +160,28 @@ impl WorldMap {
         self.tile(x, y).light > 0
     }
 
+    /// `WorldMap.Clear()` (Map/WorldMap.cs 256-265): every tile empty.
+    pub fn clear(&mut self) {
+        for t in self.tiles.iter_mut() {
+            t.clear();
+        }
+    }
+
+    /// `WorldMap.ClearEdges()` (Map/WorldMap.cs 267-298): the black border of `BlackEdgeWidth` (40) tiles. The four C# loops
+    /// cover exactly the tiles with `x < 40`, `x >= width - 40`, `y < 40` or `y >= height - 40`. On a copy narrower or
+    /// shorter than 80 tiles vanilla's last loops start below zero and throw; here every tile is cleared.
+    pub fn clear_edges(&mut self) {
+        const BLACK_EDGE_WIDTH: usize = 40;
+        let (w, h) = (self.width, self.height);
+        for x in 0..w {
+            for y in 0..h {
+                if x < BLACK_EDGE_WIDTH || x + BLACK_EDGE_WIDTH >= w || y < BLACK_EDGE_WIDTH || y + BLACK_EDGE_WIDTH >= h {
+                    self.tiles[x * h + y].clear();
+                }
+            }
+        }
+    }
+
     /// `WorldMap.ConsumeUpdate(x, y)`: the texture has taken the tile's change.
     pub fn consume_update(&mut self, x: i32, y: i32) {
         let i = self.index(x, y);

@@ -7,3 +7,6 @@ publish.workspace = true
 # The world as data (PLATFORM_ARCHITECTURE.md §6.2; plans/67-world-layers.md): vanilla's `Tile` layout, the world
 # grid, the `.wld` reader and the framing port. A plain library: no Vulkan, no SDL, no FFI.
 [dependencies]
+# The `.map` file's tile stream is a raw deflate (.NET `DeflateStream`, no zlib header): flate2's `DeflateEncoder` and
+# `DeflateDecoder` (plan 70 decision 122; default features, `miniz_oxide` backend).
+flate2 = "1.1.10"
