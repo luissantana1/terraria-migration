@@ -24,6 +24,7 @@ use trs_render::ui::{UiBatch, UiError};
 
 use crate::chat::Rgba;
 use crate::draw::Assets;
+use crate::picker_state::PickerState;
 use crate::dresser_window::{draw_clothes_head, DresserDummy, DresserIn, DresserOut, DresserState};
 use crate::dresser_window_b::draw_clothes_body;
 use crate::hair_window::{
@@ -82,6 +83,7 @@ pub fn draw_hair_layer(
     fonts: &TextFonts,
     input: &HairLayerIn,
     state: &mut HairState,
+    picker: &mut PickerState,
     body: &mut dyn FnMut(&mut UiBatch, &Assets, &CellBody) -> Result<(), HairError>,
     out: &mut HairOut,
 ) -> Result<bool, HairError> {
@@ -95,11 +97,11 @@ pub fn draw_hair_layer(
     let back = assets.get(HAIR_BACK);
     let layout = hair_layout(input.screen_w, input.screen_h, back.size[0] as i32, back.size[1] as i32);
     draw_scroll(batch, assets, &layout, state, &input.scroll, out)?;
-    if draw_buy_and_cancel(batch, assets, fonts, &layout, state, &input.buy, out)? {
+    if draw_buy_and_cancel(batch, assets, fonts, &layout, state, picker, &input.buy, out)? {
         return Ok(true);
     }
-    draw_picker(batch, assets, &layout, state, &input.picker, out)?;
-    draw_grid(batch, assets, &layout, state, &input.grid, body, out)?;
+    draw_picker(batch, assets, &layout, state, picker, &input.picker, out)?;
+    draw_grid(batch, assets, &layout, state, picker, &input.grid, body, out)?;
     Ok(true)
 }
 
@@ -113,6 +115,7 @@ pub fn draw_dresser_layer(
     fonts: &TextFonts,
     input: &DresserIn,
     state: &mut DresserState,
+    picker: &mut PickerState,
     voice_color: Rgba,
     body: &mut dyn FnMut(&mut UiBatch, &Assets, &DresserDummy, [f32; 2]) -> Result<(), HairError>,
     out: &mut DresserOut,
@@ -120,10 +123,10 @@ pub fn draw_dresser_layer(
     if !input.window_open {
         return Ok(false);
     }
-    match draw_clothes_head(batch, assets, fonts, state, input, out)? {
+    match draw_clothes_head(batch, assets, fonts, state, picker, input, out)? {
         None => Ok(true),
         Some(frame) => {
-            draw_clothes_body(batch, assets, state, input, &frame, voice_color, body, out)?;
+            draw_clothes_body(batch, assets, state, picker, input, &frame, voice_color, body, out)?;
             Ok(true)
         }
     }
@@ -131,11 +134,13 @@ pub fn draw_dresser_layer(
 
 // ---------- layer 23 ----------
 
-/// The NPC chat panel's client-kept state: the buttons' hover state and the portrait's frame counter.
+/// The NPC chat layers' client-kept state: the buttons' hover state, the portrait's frame counter, and the HSL picker that the
+/// hair window (layer 21) and the dresser window (layer 22) share (`PickerState`, decision 109: one set, as vanilla).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct NpcChatState {
     pub buttons: ButtonsState,
     pub portrait: PortraitState,
+    pub picker: PickerState,
 }
 
 /// The caller's inputs of layer 23. `portrait.top_left` and `corner.bottom_right` and the corner's and buttons' mouse fields are
@@ -246,11 +251,11 @@ mod tests {
     use crate::mouse_text::test_support::{assets as base_assets, fonts};
     use crate::npc_chat_buttons::QUICK_ICON;
     use crate::npc_chat_panel::CHAT_BACK;
-    use crate::npc_chat_portrait::{PortraitNpc, PortraitOption, PortraitSource, EQUIP_PAGE_HOVER, EQUIP_PAGE_ICON, PORTRAIT_WINDOW};
+    use crate::npc_chat_portrait::{PortraitNpc, PortraitOption, EQUIP_PAGE_HOVER, EQUIP_PAGE_ICON, PORTRAIT_WINDOW};
     use crate::textdraw::TextInput;
     use trs_render::{Blend, SpriteSampler};
 
-    const PORTRAIT_TEX: &str = "Images/TownNPCs/Test_Portrait";
+    const PORTRAIT_TEX: &str = "Images/TownNPCs/Portraits/Portrait_Guide";
 
     fn scene_assets() -> Assets {
         let mut a = base_assets();
@@ -292,7 +297,8 @@ mod tests {
             },
             portrait: PortraitIn {
                 preference: PortraitOption::Detailed,
-                provider: Some(PortraitSource { texture: PORTRAIT_TEX, frame: [0, 0, 40, 40] }),
+                npc_type: 22,
+                portrait_ctx: Default::default(),
                 npc: PortraitNpc {
                     name: NAME,
                     frame_width: 40,
@@ -431,14 +437,15 @@ mod tests {
         let f = fonts(&mut a);
         let list: Vec<i32> = (1..=15).collect();
         let mut st = HairState::default();
+        let mut pk = PickerState::default();
         let mut body = |_b: &mut UiBatch, _a: &Assets, _c: &CellBody| -> Result<(), HairError> { Ok(()) };
         let mut out = HairOut::default();
         let closed = hair_input(&list, false, HairGate::default());
-        assert!(!draw_hair_layer(&mut begun(), &a, &f, &closed, &mut st, &mut body, &mut out).unwrap());
+        assert!(!draw_hair_layer(&mut begun(), &a, &f, &closed, &mut st, &mut pk, &mut body, &mut out).unwrap());
         assert!(out.events.is_empty(), "closed: nothing drawn, no event");
         let gated = hair_input(&list, true, HairGate { chest_open: true, npc_chat_text_empty: true, ..HairGate::default() });
         let mut out2 = HairOut::default();
-        assert!(draw_hair_layer(&mut begun(), &a, &f, &gated, &mut st, &mut body, &mut out2).unwrap());
+        assert!(draw_hair_layer(&mut begun(), &a, &f, &gated, &mut st, &mut pk, &mut body, &mut out2).unwrap());
         assert!(out2.events.iter().any(|e| matches!(e, crate::hair_window::HairEvent::CloseWindow)), "an open chest cancels");
     }
 
@@ -448,6 +455,7 @@ mod tests {
         let f = fonts(&mut a);
         let list: Vec<i32> = (1..=15).collect();
         let mut st = HairState::default();
+        let mut pk = PickerState::default();
         let mut cells = 0usize;
         let mut body = |_b: &mut UiBatch, _a: &Assets, _c: &CellBody| -> Result<(), HairError> {
             cells += 1;
@@ -458,7 +466,7 @@ mod tests {
         let before = b.sprites().len();
         let open_gate = HairGate { npc_chat_text_empty: true, ..HairGate::default() };
         let input = hair_input(&list, true, open_gate);
-        assert!(draw_hair_layer(&mut b, &a, &f, &input, &mut st, &mut body, &mut out).unwrap());
+        assert!(draw_hair_layer(&mut b, &a, &f, &input, &mut st, &mut pk, &mut body, &mut out).unwrap());
         assert_eq!(cells, 15, "one figure per visible style");
         assert!(b.sprites().len() - before >= 30, "a back and a hair per cell at least: {}", b.sprites().len() - before);
         assert!(!out.events.iter().any(|e| matches!(e, crate::hair_window::HairEvent::CloseWindow)), "an open window stays open");

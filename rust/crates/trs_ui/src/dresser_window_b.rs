@@ -18,6 +18,7 @@
 use trs_present::npc_draw::hsl_to_rgb;
 use trs_render::ui::UiBatch;
 
+use crate::picker_state::PickerState;
 use crate::chat::{Rgba, WHITE};
 use crate::draw::{Assets, Tex};
 use crate::dresser_window::{DresserDummy, DresserEvent, DresserFrame, DresserIn, DresserOut, DresserState, BOX_HOVER, BOX_IDLE, SOUND_SELECT};
@@ -88,6 +89,7 @@ pub fn draw_clothes_body(
     batch: &mut UiBatch,
     assets: &Assets,
     state: &mut DresserState,
+    picker: &mut PickerState,
     input: &DresserIn,
     frame: &DresserFrame,
     voice_color: Rgba,
@@ -98,7 +100,7 @@ pub fn draw_clothes_body(
     let mut block = input.block_mouse;
     // Main.cs 45326 area: `if (!mouseLeft) { grabColorSlider = 0; blockMouse = false; }`.
     if !input.mouse.left {
-        state.grab_color_slider = 0;
+        picker.grab_color_slider = 0;
         block = false;
         out.events.push(DresserEvent::SetBlockMouse(false));
     }
@@ -107,15 +109,15 @@ pub fn draw_clothes_body(
 
     // The HSL picker (Main.cs 45326-45430): the rows at num7 (`picker[0]`) and num6, 26 px apart.
     let [num7, row0] = frame.layout.picker;
-    let hsl = rgb_to_hsl(state.sel_color);
-    if state.h_bar == -1.0 || state.s_bar == -1.0 || state.l_bar == -1.0 {
-        state.h_bar = hsl[0];
-        state.s_bar = hsl[1];
-        state.l_bar = hsl[2];
+    let hsl = rgb_to_hsl(picker.sel_color);
+    if picker.h_bar == -1.0 || picker.s_bar == -1.0 || picker.l_bar == -1.0 {
+        picker.h_bar = hsl[0];
+        picker.s_bar = hsl[1];
+        picker.l_bar = hsl[2];
     }
-    let mut hh = state.h_bar;
-    let mut ss = state.s_bar;
-    let ll_now = state.l_bar;
+    let mut hh = picker.h_bar;
+    let mut ss = picker.s_bar;
+    let ll_now = picker.l_bar;
 
     let hue = assets.get(HUE);
     let slider = assets.get(SLIDER);
@@ -130,14 +132,14 @@ pub fn draw_clothes_body(
     let mut row = row0;
     let hover = near(mouse, num7, row, hw, hue_h);
     put(batch, hue, num7 as f32, row as f32, WHITE)?;
-    if hover || state.grab_color_slider == 1 {
+    if hover || picker.grab_color_slider == 1 {
         put(batch, highlight, num7 as f32, row as f32, OUR_FAVORITE)?;
     }
-    put(batch, slider, slider_x(num7, hw, state.h_bar, sw), slider_y(row), WHITE)?;
-    if (hover || state.grab_color_slider == 1) && mouse.left && !block {
-        state.grab_color_slider = 1;
+    put(batch, slider, slider_x(num7, hw, picker.h_bar, sw), slider_y(row), WHITE)?;
+    if (hover || picker.grab_color_slider == 1) && mouse.left && !block {
+        picker.grab_color_slider = 1;
         hh = drag_value(mouse.x, num7, hw);
-        state.h_bar = hh;
+        picker.h_bar = hh;
     }
 
     // Row 1: saturation, blips at the hue and the luminosity.
@@ -148,14 +150,14 @@ pub fn draw_clothes_body(
         put(batch, blip, (num7 + k + 5) as f32, (row + 4) as f32, c)?;
     }
     let hover = near(mouse, num7, row, hw, hue_h);
-    if hover || state.grab_color_slider == 2 {
+    if hover || picker.grab_color_slider == 2 {
         put(batch, highlight, num7 as f32, row as f32, OUR_FAVORITE)?;
     }
-    put(batch, slider, slider_x(num7, hw, state.s_bar, sw), slider_y(row), WHITE)?;
-    if (hover || state.grab_color_slider == 2) && mouse.left && !block {
-        state.grab_color_slider = 2;
+    put(batch, slider, slider_x(num7, hw, picker.s_bar, sw), slider_y(row), WHITE)?;
+    if (hover || picker.grab_color_slider == 2) && mouse.left && !block {
+        picker.grab_color_slider = 2;
         ss = drag_value(mouse.x, num7, hw);
-        state.s_bar = ss;
+        picker.s_bar = ss;
     }
 
     // Row 2: luminosity, blips at the hue and the saturation (after its drag).
@@ -166,19 +168,19 @@ pub fn draw_clothes_body(
         put(batch, blip, (num7 + l + 5) as f32, (row + 4) as f32, c)?;
     }
     let hover = near(mouse, num7, row, hw, hue_h);
-    if hover || state.grab_color_slider == 3 {
+    if hover || picker.grab_color_slider == 3 {
         put(batch, highlight, num7 as f32, row as f32, OUR_FAVORITE)?;
     }
-    put(batch, slider, lum_slider_x(num7, hw, state.l_bar, sw), slider_y(row), WHITE)?;
-    if (hover || state.grab_color_slider == 3) && mouse.left && !block {
-        state.grab_color_slider = 3;
+    put(batch, slider, lum_slider_x(num7, hw, picker.l_bar, sw), slider_y(row), WHITE)?;
+    if (hover || picker.grab_color_slider == 3) && mouse.left && !block {
+        picker.grab_color_slider = 3;
         let z = drag_value(mouse.x, num7, hw);
-        state.l_bar = z * (1.0 - LUM_FLOOR) + LUM_FLOOR;
+        picker.l_bar = z * (1.0 - LUM_FLOOR) + LUM_FLOOR;
     }
 
     // selColor = hslToRgb(hBar, sBar, lBar); the selected cloth takes it (the if-chain of 45430-45452).
-    let sel = hsl_to_rgb(state.h_bar, state.s_bar, state.l_bar);
-    state.sel_color = sel;
+    let sel = hsl_to_rgb(picker.h_bar, picker.s_bar, picker.l_bar);
+    picker.sel_color = sel;
     let mut cols = input.player.colors();
     if (0..6).contains(&sel_at_start) {
         cols[sel_at_start as usize] = sel;
@@ -199,9 +201,9 @@ pub fn draw_clothes_body(
             out.mouse_left_release_cleared = true;
             state.sel_clothes = m as i32;
             out.events.push(DresserEvent::Sound(SOUND_SELECT));
-            state.h_bar = -1.0;
-            state.l_bar = -1.0;
-            state.s_bar = -1.0;
+            picker.h_bar = -1.0;
+            picker.l_bar = -1.0;
+            picker.s_bar = -1.0;
         }
         let cloth = assets.get(CLOTH[m]);
         let (tw, th) = (cloth.size[0] as i32, cloth.size[1] as i32);
@@ -278,14 +280,14 @@ pub fn draw_clothes_body(
         put(batch, blip, (num25 + n + 5) as f32, (num26 + 4) as f32, c)?;
     }
     let hover = near(mouse, num25, num26, hw, hue_h);
-    if hover || state.grab_color_slider == 4 {
+    if hover || picker.grab_color_slider == 4 {
         put(batch, highlight, num25 as f32, num26 as f32, OUR_FAVORITE)?;
     }
     let norm = remap(input.player.voice_pitch, -1.0, 1.0, 0.0, 1.0);
     put(batch, slider, slider_x(num25, hw, norm, sw), slider_y(num26), WHITE)?;
-    if (hover || state.grab_color_slider == 4) && mouse.left && !block {
-        let prev_grab = state.grab_color_slider;
-        state.grab_color_slider = 4;
+    if (hover || picker.grab_color_slider == 4) && mouse.left && !block {
+        let prev_grab = picker.grab_color_slider;
+        picker.grab_color_slider = 4;
         let z = drag_value(mouse.x, num25, hw);
         let steps = (z * PITCH_STEPS).round_ties_even() / PITCH_STEPS;
         let pitch = remap(steps, 0.0, 1.0, -1.0, 1.0);
@@ -300,6 +302,7 @@ pub fn draw_clothes_body(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::picker_state::PickerState;
     use crate::dresser_window::{dresser_layout, draw_clothes_head, DresserAppearance, DresserGate, DresserState};
     use crate::mouse_text::test_support::{assets as base_assets, fonts};
     use crate::textdraw::TextFonts;
@@ -372,16 +375,17 @@ mod tests {
     }
 
     /// Runs the head of part A for `mouse` and returns the frame and the state (the body's input).
-    fn head(mouse: HairMouse, p: DresserAppearance) -> (DresserState, DresserFrame) {
+    fn head(mouse: HairMouse, p: DresserAppearance) -> (DresserState, PickerState, DresserFrame) {
         let (a, f) = env();
+        let mut pk = PickerState::default();
         let mut st = DresserState::default();
         st.old_clothes_color = appearance().colors();
         let mut out = DresserOut::default();
-        let frame = draw_clothes_head(&mut begun(), &a, &f, &mut st, &input(mouse, p), &mut out).unwrap().unwrap();
-        (st, frame)
+        let frame = draw_clothes_head(&mut begun(), &a, &f, &mut st, &mut pk, &input(mouse, p), &mut out).unwrap().unwrap();
+        (st, pk, frame)
     }
 
-    fn body_once(st: &mut DresserState, input_: &DresserIn, frame: &DresserFrame, out: &mut DresserOut) -> usize {
+    fn body_once(st: &mut DresserState, pk: &mut PickerState, input_: &DresserIn, frame: &DresserFrame, out: &mut DresserOut) -> usize {
         let (a, _f) = env();
         let mut calls = 0usize;
         let mut body = |_b: &mut UiBatch, _a: &Assets, _d: &DresserDummy, anchor: [f32; 2]| -> Result<(), HairError> {
@@ -389,7 +393,7 @@ mod tests {
             calls += 1;
             Ok(())
         };
-        draw_clothes_body(&mut begun(), &a, st, input_, frame, [9, 9, 9, 255], &mut body, out).unwrap();
+        draw_clothes_body(&mut begun(), &a, st, pk, input_, frame, [9, 9, 9, 255], &mut body, out).unwrap();
         calls
     }
 
@@ -402,11 +406,11 @@ mod tests {
         assert_eq!((l.swatch[0], l.swatch[1] - 8), (sx, sy));
         // Click each cell's centre in turn: the cell index becomes the selector.
         for (m, (x, y)) in expect.iter().enumerate() {
-            let (mut st, frame) = head(HairMouse::default(), appearance());
+            let (mut st, mut pk, frame) = head(HairMouse::default(), appearance());
             let m_pos = HairMouse { x: x + 10, y: y + 10, left: true, left_release: true };
             let i = input(m_pos, appearance());
             let mut out = DresserOut::default();
-            body_once(&mut st, &i, &frame, &mut out);
+            body_once(&mut st, &mut pk, &i, &frame, &mut out);
             assert_eq!(st.sel_clothes, m as i32, "cell {m} at ({x}, {y})");
             assert!(out.events.contains(&DresserEvent::Sound(SOUND_SELECT)));
             assert!(out.mouse_left_release_cleared);
@@ -415,34 +419,34 @@ mod tests {
 
     #[test]
     fn the_picker_writes_the_selected_cloth_colour() {
-        let (mut st, frame) = head(HairMouse::default(), appearance());
+        let (mut st, mut pk, frame) = head(HairMouse::default(), appearance());
         st.sel_clothes = 2;
         let i = input(HairMouse::default(), appearance());
         let mut out = DresserOut::default();
-        body_once(&mut st, &i, &frame, &mut out);
+        body_once(&mut st, &mut pk, &i, &frame, &mut out);
         let writes: Vec<&DresserEvent> = out.events.iter().filter(|e| matches!(e, DresserEvent::SetClothesColor { .. })).collect();
         assert_eq!(writes.len(), 1, "one write of the selected cloth per frame");
         assert!(matches!(writes[0], DresserEvent::SetClothesColor { index: 2, .. }));
-        assert_eq!(st.sel_color, hsl_to_rgb(st.h_bar, st.s_bar, st.l_bar));
+        assert_eq!(pk.sel_color, hsl_to_rgb(pk.h_bar, pk.s_bar, pk.l_bar));
     }
 
     #[test]
     fn a_press_on_the_mouse_up_frame_ends_the_drag_and_blocks_nothing_else() {
-        let (mut st, frame) = head(HairMouse::default(), appearance());
-        st.grab_color_slider = 3;
+        let (mut st, mut pk, frame) = head(HairMouse::default(), appearance());
+        pk.grab_color_slider = 3;
         let i = input(HairMouse::default(), appearance());
         let mut out = DresserOut::default();
-        body_once(&mut st, &i, &frame, &mut out);
-        assert_eq!(st.grab_color_slider, 0, "mouse up: the drag ends");
+        body_once(&mut st, &mut pk, &i, &frame, &mut out);
+        assert_eq!(pk.grab_color_slider, 0, "mouse up: the drag ends");
         assert!(out.events.contains(&DresserEvent::SetBlockMouse(false)));
     }
 
     #[test]
     fn the_preview_record_copies_the_player_and_the_body_is_drawn_once() {
-        let (mut st, frame) = head(HairMouse::default(), appearance());
+        let (mut st, mut pk, frame) = head(HairMouse::default(), appearance());
         let i = input(HairMouse::default(), appearance());
         let mut out = DresserOut::default();
-        let calls = body_once(&mut st, &i, &frame, &mut out);
+        let calls = body_once(&mut st, &mut pk, &i, &frame, &mut out);
         assert_eq!(calls, 1);
         assert_eq!(st.dummy.skin_variant, 2);
         assert_eq!(st.dummy.shirt_color, appearance().shirt);
@@ -451,23 +455,23 @@ mod tests {
 
     #[test]
     fn a_click_on_the_preview_cycles_the_clothing_style() {
-        let (mut st, frame) = head(HairMouse::default(), appearance());
+        let (mut st, mut pk, frame) = head(HairMouse::default(), appearance());
         // The preview rectangle is [501, 454, 50, 58]: a hit at its centre.
         let m = HairMouse { x: 520, y: 480, left: true, left_release: true };
         let mut out = DresserOut::default();
-        body_once(&mut st, &input(m, appearance()), &DresserFrame { preview_hover: true, ..frame }, &mut out);
+        body_once(&mut st, &mut pk, &input(m, appearance()), &DresserFrame { preview_hover: true, ..frame }, &mut out);
         assert!(out.events.contains(&DresserEvent::CycleClothingStyle));
         assert!(out.events.contains(&DresserEvent::Sound(SOUND_SELECT)));
     }
 
     #[test]
     fn the_voice_box_cycles_the_voice_and_plays_the_sample_with_the_pitch_quirk() {
-        let (mut st, frame) = head(HairMouse::default(), appearance());
+        let (mut st, mut pk, frame) = head(HairMouse::default(), appearance());
         // The voice box: x 501, y 454 + 58 + 4 = 516, w 50, h 46 -> centre (526, 539).
         let m = HairMouse { x: 526, y: 539, left: true, left_release: true };
         st.dummy.voice_variant = 7;
         let mut out = DresserOut::default();
-        body_once(&mut st, &input(m, appearance()), &frame, &mut out);
+        body_once(&mut st, &mut pk, &input(m, appearance()), &frame, &mut out);
         assert!(out.events.contains(&DresserEvent::CycleVoiceStyle { step: 1 }));
         assert!(out.events.contains(&DresserEvent::PlayVoiceSample));
         assert_eq!(st.dummy.voice_variant, 7, "the preview's variant is restored");
@@ -477,19 +481,21 @@ mod tests {
     #[test]
     fn the_voice_pitch_drag_steps_in_twentieths() {
         // The bar starts at num7 = 303 with width 166; the value at the bar's right end is +1.0.
-        let (mut st, frame) = head(HairMouse::default(), appearance());
+        let (mut st, mut pk, frame) = head(HairMouse::default(), appearance());
         let row = frame.layout.picker[1] + VOICE_BAR_OFFSET;
         let m = HairMouse { x: 303 + 166, y: row + 6, left: true, left_release: false };
         let mut out = DresserOut::default();
-        body_once(&mut st, &input(m, appearance()), &frame, &mut out);
+        body_once(&mut st, &mut pk, &input(m, appearance()), &frame, &mut out);
         assert!(out.events.contains(&DresserEvent::SetVoicePitch(1.0)), "right end: +1");
-        assert_eq!(st.grab_color_slider, 4);
+        assert_eq!(pk.grab_color_slider, 4);
         // The left end gives -1 and a sample (the value changed).
-        let (mut st2, frame2) = head(HairMouse::default(), appearance());
+        let (mut st2, mut pk, frame2) = head(HairMouse::default(), appearance());
         let m2 = HairMouse { x: 303, y: row + 6, left: true, left_release: false };
         let mut out2 = DresserOut::default();
-        body_once(&mut st2, &input(m2, appearance()), &frame2, &mut out2);
+        body_once(&mut st2, &mut pk, &input(m2, appearance()), &frame2, &mut out2);
         assert!(out2.events.contains(&DresserEvent::SetVoicePitch(-1.0)));
         assert!(out2.events.contains(&DresserEvent::PlayVoiceSample));
     }
 }
+
+// NEEDS MANUAL: pk

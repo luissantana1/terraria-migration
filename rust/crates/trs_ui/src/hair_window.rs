@@ -6,10 +6,10 @@
 //! 15-cell style grid is `hair_window_grid.rs` (8e3i). The parts are composed by the layer driver (8e3l), in vanilla's order:
 //! gate, unlocks, layout, back and scroll, buy and cancel, picker, grid.
 //!
-//! Client-kept UI state (`HairState`): `hair_start` (`hairStart`), the picker's bars `h_bar`, `s_bar`, `l_bar`, `a_bar` (`hBar`,
-//! `sBar`, `lBar`, `aBar`), `sel_color` (`selColor`), `grab_color_slider`, `npc_chat_focus1` and `npc_chat_focus2` (the
-//! hover-sound state of the price and cancel), and the values saved when the window opens, `old_hair` and `old_color`
-//! (`oldHairStyle`, `oldHairColor`). None of these is a snapshot field (decision 4, plan 70 "8e3g status").
+//! Client-kept UI state (`HairState`): `hair_start` (`hairStart`), the picker's `a_bar` (`aBar`), and the values saved when the
+//! window opens, `old_hair` and `old_color` (`oldHairStyle`, `oldHairColor`). The bars `hBar`, `sBar`, `lBar`, `selColor`,
+//! `grabColorSlider`, `npcChatFocus1` and `npcChatFocus2` are SHARED with the dresser window and live in `PickerState`
+//! (`picker_state.rs`, decision 109). None of these is a snapshot field (decision 4, plan 70 "8e3g status").
 //!
 //! Caller inputs (managed or snapshot values, read per frame): the gate flags (`npcChatText`, `playerInventory`, `chest`,
 //! `npcShop`, `talkNPC`, `InGuideCraftMenu`), the tailor check (`talkNPC` is an NPC of type 353), the open flag `hairWindow`,
@@ -24,6 +24,7 @@
 use trs_render::ui::{UiBatch, UiError};
 
 use crate::chat::Rgba;
+use crate::picker_state::PickerState;
 use crate::draw::{Assets, Tex};
 use crate::slot::SlotDrawError;
 
@@ -99,19 +100,8 @@ pub fn closed_hit(m: HairMouse, x: i32, y: i32, w: i32, h: i32) -> bool {
 pub struct HairState {
     /// `hairStart`: the index of the first visible style.
     pub hair_start: i32,
-    /// The picker's bars (`hBar`, `sBar`, `lBar`, `aBar`); -1 until the first draw after the open (`OpenHairWindow` sets the
-    /// first three to -1).
-    pub h_bar: f32,
-    pub s_bar: f32,
-    pub l_bar: f32,
+    /// `aBar`: the alpha bar of the picker; -1 until the first draw after the open (hair only, not shared).
     pub a_bar: f32,
-    /// `selColor`: the colour the picker shows and the grid draws the hair with.
-    pub sel_color: Rgba,
-    /// `grabColorSlider`: 0 none, 1 hue, 2 saturation, 3 luminosity (the slider being dragged).
-    pub grab_color_slider: i32,
-    /// `npcChatFocus1` (the price) and `npcChatFocus2` (the cancel): the hover state of the last frame.
-    pub npc_chat_focus1: bool,
-    pub npc_chat_focus2: bool,
     /// `oldHairStyle` and `oldHairColor`: the player's hair when the window opened (restored by the cancel).
     pub old_hair: i32,
     pub old_color: Rgba,
@@ -121,14 +111,7 @@ impl Default for HairState {
     fn default() -> Self {
         HairState {
             hair_start: 0,
-            h_bar: -1.0,
-            s_bar: -1.0,
-            l_bar: -1.0,
             a_bar: -1.0,
-            sel_color: [0, 0, 0, 255],
-            grab_color_slider: 0,
-            npc_chat_focus1: false,
-            npc_chat_focus2: false,
             old_hair: 0,
             old_color: [0, 0, 0, 255],
         }
@@ -215,10 +198,8 @@ pub struct WindowCloseIn {
 /// `OpenHairWindow` (Main.cs 44567-44580): the bars are reset to -1, the saved hair is the player's, the inventory and the
 /// NPC chat text are cleared, the window opens and sound 10 plays. Returns the events only (the caller's state of the open
 /// call is `hair` and `color`).
-pub fn open_hair_window(state: &mut HairState, hair: i32, color: Rgba, out: &mut HairOut) {
-    state.h_bar = -1.0;
-    state.l_bar = -1.0;
-    state.s_bar = -1.0;
+pub fn open_hair_window(state: &mut HairState, picker: &mut PickerState, hair: i32, color: Rgba, out: &mut HairOut) {
+    picker.reset_bars();
     out.events.push(HairEvent::ClosePlayerInventory);
     out.events.push(HairEvent::ClearNpcChatText);
     state.old_hair = hair;
@@ -411,10 +392,11 @@ mod tests {
 
     #[test]
     fn open_resets_bars_and_saves_the_hair() {
-        let mut st = HairState { h_bar: 0.3, s_bar: 0.4, l_bar: 0.5, ..HairState::default() };
+        let mut st = HairState::default();
+        let mut picker = PickerState { h_bar: 0.3, s_bar: 0.4, l_bar: 0.5, ..PickerState::default() };
         let mut out = HairOut::default();
-        open_hair_window(&mut st, 12, [9, 8, 7, 255], &mut out);
-        assert_eq!((st.h_bar, st.s_bar, st.l_bar), (-1.0, -1.0, -1.0));
+        open_hair_window(&mut st, &mut picker, 12, [9, 8, 7, 255], &mut out);
+        assert_eq!((picker.h_bar, picker.s_bar, picker.l_bar), (-1.0, -1.0, -1.0));
         assert_eq!((st.old_hair, st.old_color), (12, [9, 8, 7, 255]));
         assert_eq!(out.events.last(), Some(&HairEvent::Sound(10)));
         assert_eq!(out.events.len(), 4);

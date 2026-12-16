@@ -1,8 +1,10 @@
 //! The NPC chat portrait, the corner item and the nurse's price text (plan 70, 8e3d): `Main.DrawNPCPortrait` (Main.cs 41190-41328),
 //! `Main.DrawNPCChatBottomRightItem` (40658-40721), and `Main.GetCoinValueText_Nurse` (40723-40793).
 //!
-//! Caller inputs (decision 3: the portrait provider is managed): `npcChatPortrait`'s draw data (the texture name and frame, or
-//! none), the NPC's name and its dummy sizes and close-up offsets (`SetDefaults` on the NPC type, managed), the corner item's
+//! The portrait's texture comes from the table in `npc_chat_portrait_table.rs` (decision 107, item 3): the caller gives the NPC
+//! type and the condition values (`PortraitCtx`, managed); `NPCPortraits.TryGetValue` and the selector run here, and the frame
+//! is the whole texture (`BasicNPCPortrait`). A type with no entry, or a texture not loaded, draws nothing.
+//! Caller inputs: the NPC's name and its dummy sizes and close-up offsets (`SetDefaults` on the NPC type, managed), the corner item's
 //! frame, alpha, tint and name (`SetDefaults` and `GetItemDrawFrame`, managed), the chat colour and the `Lang.inter` words of the
 //! nurse text, and the client setting `DialoguePortraitPreference`. The NPC body draw of the two dummy modes (CloseUp and
 //! FullBodyRetro) is a caller callback, drawn at its place in the order (between the background and the name).
@@ -18,6 +20,7 @@
 use trs_render::ui::UiBatch;
 
 use crate::chat::{Rgba, WHITE};
+use crate::npc_chat_portrait_table::{portrait_texture, PortraitCtx};
 use crate::draw::Assets;
 use crate::slot::SlotDrawError;
 use crate::textdraw::{draw_with_shadow, measure, FontId, TextFonts, TextInput};
@@ -75,8 +78,10 @@ pub struct PortraitNpc<'a> {
 pub struct PortraitIn<'a> {
     /// `DialoguePortraitPreference` (client setting).
     pub preference: PortraitOption,
-    /// `npcChatPortrait`'s draw data (`None` draws nothing).
-    pub provider: Option<PortraitSource<'a>>,
+    /// `Player.talkNPC`'s type (`nPC.type` of `npcChatPortrait`'s key; `Main.npcChatPortrait` is null when it has no entry).
+    pub npc_type: i32,
+    /// The table's condition values (shimmer, variant, lycantrope), read by the caller.
+    pub portrait_ctx: PortraitCtx,
     pub npc: PortraitNpc<'a>,
     /// `rectangle.TopLeft()` of the chat panel.
     pub top_left: [f32; 2],
@@ -127,6 +132,14 @@ fn centered_rectangle(center: [f32; 2], size: [f32; 2]) -> [i32; 4] {
     [(center[0] - size[0] / 2.0) as i32, (center[1] - size[1] / 2.0) as i32, size[0] as i32, size[1] as i32]
 }
 
+/// `npcChatPortrait.GetDrawData` for the NPC type: the table's texture (`portrait_texture`), its whole frame, and `None` when the
+/// type has no portrait or the texture is not loaded.
+pub fn resolve_portrait<'a>(assets: &Assets, npc_type: i32, ctx: &PortraitCtx) -> Option<PortraitSource<'a>> {
+    let name = portrait_texture(npc_type, ctx)?;
+    let tex = assets.find(name)?;
+    Some(PortraitSource { texture: name, frame: [0, 0, tex.size[0] as i32, tex.size[1] as i32] })
+}
+
 /// `Main.DrawNPCPortrait` (Main.cs 41190-41328). The NPC body of the two dummy modes goes through `body` (the caller's NPC draw).
 pub fn draw_npc_portrait(
     batch: &mut UiBatch,
@@ -139,7 +152,8 @@ pub fn draw_npc_portrait(
     if input.preference == PortraitOption::Disabled {
         return Ok(PortraitOut::default());
     }
-    let Some(src) = input.provider else {
+    // `npcChatPortrait` (the table) and its `GetDrawData` texture (null when not loaded: nothing, no counter step).
+    let Some(src) = resolve_portrait(assets, input.npc_type, &input.portrait_ctx) else {
         return Ok(PortraitOut::default());
     };
     let num = state.frame_counter;
@@ -413,7 +427,7 @@ mod tests {
     fn assets() -> Assets {
         let mut a = base_assets();
         a.add(PORTRAIT_WINDOW, 200, 120);
-        a.add("Images/TownNPCs/Test_Portrait", 40, 40);
+        a.add("Images/TownNPCs/Portraits/Portrait_Guide", 40, 40);
         a.add("Images/Item_Test", 40, 40);
         a.add(EQUIP_PAGE_ICON, 30, 30);
         a.add(EQUIP_PAGE_HOVER, 32, 32);
@@ -433,7 +447,8 @@ mod tests {
     fn pin<'a>(name: &'a [u16], pref: PortraitOption) -> PortraitIn<'a> {
         PortraitIn {
             preference: pref,
-            provider: Some(PortraitSource { texture: "Images/TownNPCs/Test_Portrait", frame: [0, 0, 40, 40] }),
+            npc_type: 22,
+            portrait_ctx: PortraitCtx::default(),
             npc: npc(name),
             top_left: [262.0, 100.0],
             chat_back: [200, 200, 200, 200],
@@ -446,7 +461,7 @@ mod tests {
     }
 
     #[test]
-    fn disabled_or_no_provider_draws_nothing_and_keeps_the_counter() {
+    fn disabled_or_no_portrait_draws_nothing_and_keeps_the_counter() {
         let a = assets();
         let f = fonts(&mut a.clone());
         let name = u("Guide");
@@ -454,12 +469,31 @@ mod tests {
         let mut b = begun();
         let off = draw_npc_portrait(&mut b, &a, &f, &mut st, &pin(&name, PortraitOption::Disabled), &mut no_body).unwrap();
         assert!(!off.drawn);
+        // A blue slime (type 1) has no table entry: no provider, nothing drawn.
         let mut none = pin(&name, PortraitOption::Detailed);
-        none.provider = None;
+        none.npc_type = 1;
         let out = draw_npc_portrait(&mut b, &a, &f, &mut st, &none, &mut no_body).unwrap();
         assert!(!out.drawn);
-        assert_eq!(st.frame_counter, 5, "neither draw advances the counter");
+        // A table entry whose texture is not loaded is null in vanilla: nothing drawn either.
+        let mut unloaded = pin(&name, PortraitOption::Detailed);
+        unloaded.npc_type = 638;
+        unloaded.portrait_ctx.variant = Some(2);
+        let mut bare = base_assets();
+        bare.add(PORTRAIT_WINDOW, 200, 120);
+        let out2 = draw_npc_portrait(&mut b, &bare, &f, &mut st, &unloaded, &mut no_body).unwrap();
+        assert!(!out2.drawn);
+        assert_eq!(st.frame_counter, 5, "no draw advances the counter");
         assert!(b.sprites().is_empty() && b.calls().is_empty());
+    }
+
+    #[test]
+    fn the_portrait_texture_comes_from_the_table_and_is_the_whole_image() {
+        let a = assets();
+        let mut a2 = a.clone();
+        a2.add("Images/TownNPCs/Portraits/Portrait_Dog_Beagle", 32, 48);
+        let src = resolve_portrait(&a2, 638, &PortraitCtx { shimmer: false, variant: Some(2), lycantrope: false }).unwrap();
+        assert_eq!(src, PortraitSource { texture: "Images/TownNPCs/Portraits/Portrait_Dog_Beagle", frame: [0, 0, 32, 48] });
+        assert!(resolve_portrait(&a2, 1, &PortraitCtx::default()).is_none(), "no entry");
     }
 
     #[test]

@@ -18,6 +18,7 @@
 
 use trs_render::ui::{Margins, UiBatch};
 
+use crate::picker_state::PickerState;
 use crate::chat::Rgba;
 use crate::draw::Assets;
 use crate::hair_window::{strict_hit, HairError, HairEvent, HairLayout, HairMouse, HairOut, HairState, BACK_COLOR, SOUND_SELECT};
@@ -73,6 +74,7 @@ pub fn draw_grid(
     assets: &Assets,
     layout: &HairLayout,
     state: &mut HairState,
+    picker: &PickerState,
     input: &GridIn,
     body: &mut dyn FnMut(&mut UiBatch, &Assets, &CellBody) -> Result<(), HairError>,
     out: &mut HairOut,
@@ -122,7 +124,7 @@ pub fn draw_grid(
             hair_tex.size,
             Some([0, 0, hw, FIGURE_HEIGHT]),
             [fx as f32 + off[0], fy as f32 + off[1]],
-            state.sel_color,
+            picker.sel_color,
             0.0,
             [0.0, 0.0],
             [1.0, 1.0],
@@ -136,6 +138,7 @@ pub fn draw_grid(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::picker_state::PickerState;
     use crate::hair_window::{hair_layout, HAIR_BACK};
     use crate::mouse_text::test_support::assets as base_assets;
     use trs_render::{Blend, SpriteSampler};
@@ -170,6 +173,7 @@ mod tests {
     fn fifteen_cells_are_drawn_in_rows_of_five_with_the_vanilla_figure_position() {
         let a = assets(&LIST);
         let l = hair_layout(1024, 768, 300, 100);
+        let mut pk = PickerState::default();
         let mut st = HairState::default();
         let off = |_s: i32| [0.0f32, 0.0];
         let mut seen: Vec<CellBody> = Vec::new();
@@ -178,7 +182,7 @@ mod tests {
             Ok(())
         };
         let mut out = HairOut::default();
-        draw_grid(&mut begun(), &a, &l, &mut st, &input(HairMouse::default(), 0, &LIST, &off), &mut body, &mut out).unwrap();
+        draw_grid(&mut begun(), &a, &l, &mut st, &mut pk, &input(HairMouse::default(), 0, &LIST, &off), &mut body, &mut out).unwrap();
         assert_eq!(seen.len(), 15, "one body per cell");
         let (gx, gy) = (l.grid[0], l.grid[1]);
         // Cell 0: x = gx + 26 - 20 (the 52 px cell, the 40 px hair), y = gy + 4.
@@ -198,6 +202,7 @@ mod tests {
     fn the_list_starts_at_hair_start() {
         let a = assets(&LIST);
         let l = hair_layout(1024, 768, 300, 100);
+        let mut pk = PickerState::default();
         let mut st = HairState { hair_start: 5, ..HairState::default() };
         let off = |_s: i32| [0.0f32, 0.0];
         let mut seen: Vec<i32> = Vec::new();
@@ -205,7 +210,7 @@ mod tests {
             seen.push(c.style);
             Ok(())
         };
-        draw_grid(&mut begun(), &a, &l, &mut st, &input(HairMouse::default(), 0, &LIST, &off), &mut body, &mut HairOut::default()).unwrap();
+        draw_grid(&mut begun(), &a, &l, &mut st, &mut pk, &input(HairMouse::default(), 0, &LIST, &off), &mut body, &mut HairOut::default()).unwrap();
         assert_eq!(seen, LIST[5..20].to_vec());
     }
 
@@ -214,10 +219,11 @@ mod tests {
         let short = [3, 7, 11, 19, 25];
         let a = assets(&short);
         let l = hair_layout(1024, 768, 300, 100);
+        let mut pk = PickerState::default();
         let mut st = HairState::default();
         let off = |_s: i32| [0.0f32, 0.0];
         let mut body = |_b: &mut UiBatch, _a: &Assets, _c: &CellBody| Ok(());
-        let r = draw_grid(&mut begun(), &a, &l, &mut st, &input(HairMouse::default(), 0, &short, &off), &mut body, &mut HairOut::default());
+        let r = draw_grid(&mut begun(), &a, &l, &mut st, &mut pk, &input(HairMouse::default(), 0, &short, &off), &mut body, &mut HairOut::default());
         assert_eq!(r, Err(HairError::Index { index: 5, len: 5 }), "vanilla throws here; the port reports the index");
     }
 
@@ -225,6 +231,7 @@ mod tests {
     fn a_click_on_a_cell_sets_the_hair_once_and_consumes_the_release() {
         let a = assets(&LIST);
         let l = hair_layout(1024, 768, 300, 100);
+        let mut pk = PickerState::default();
         let mut st = HairState::default();
         let off = |_s: i32| [0.0f32, 0.0];
         let (gx, gy) = (l.grid[0], l.grid[1]);
@@ -232,7 +239,7 @@ mod tests {
         let mouse = HairMouse { x: gx + 2 * 56 + 10, y: gy + 10, left: true, left_release: true };
         let mut body = |_b: &mut UiBatch, _a: &Assets, _c: &CellBody| Ok(());
         let mut out = HairOut::default();
-        draw_grid(&mut begun(), &a, &l, &mut st, &input(mouse, 0, &LIST, &off), &mut body, &mut out).unwrap();
+        draw_grid(&mut begun(), &a, &l, &mut st, &mut pk, &input(mouse, 0, &LIST, &off), &mut body, &mut out).unwrap();
         assert_eq!(out.events, vec![HairEvent::SetHair(11), HairEvent::Sound(12)]);
         assert!(out.mouse_left_release_cleared);
     }
@@ -241,13 +248,14 @@ mod tests {
     fn a_hover_without_the_release_does_nothing() {
         let a = assets(&LIST);
         let l = hair_layout(1024, 768, 300, 100);
+        let mut pk = PickerState::default();
         let mut st = HairState::default();
         let off = |_s: i32| [0.0f32, 0.0];
         let (gx, gy) = (l.grid[0], l.grid[1]);
         let mouse = HairMouse { x: gx + 10, y: gy + 10, left: true, left_release: false };
         let mut body = |_b: &mut UiBatch, _a: &Assets, _c: &CellBody| Ok(());
         let mut out = HairOut::default();
-        draw_grid(&mut begun(), &a, &l, &mut st, &input(mouse, 0, &LIST, &off), &mut body, &mut out).unwrap();
+        draw_grid(&mut begun(), &a, &l, &mut st, &mut pk, &input(mouse, 0, &LIST, &off), &mut body, &mut out).unwrap();
         assert!(out.events.is_empty());
         assert!(!out.mouse_left_release_cleared);
     }
@@ -257,12 +265,13 @@ mod tests {
         // The offset and the colour are the caller's values; this checks the sprite count only (one back and one hair per cell).
         let a = assets(&LIST);
         let l = hair_layout(1024, 768, 300, 100);
-        let mut st = HairState { sel_color: [10, 20, 30, 255], ..HairState::default() };
+        let mut pk = PickerState { sel_color: [10, 20, 30, 255], ..PickerState::default() };
+        let mut st = HairState::default();
         let off = |s: i32| [s as f32, 1.0];
         let mut body = |_b: &mut UiBatch, _a: &Assets, _c: &CellBody| Ok(());
         let mut out = HairOut::default();
         let mut batch = begun();
-        draw_grid(&mut batch, &a, &l, &mut st, &input(HairMouse::default(), 0, &LIST, &off), &mut body, &mut out).unwrap();
+        draw_grid(&mut batch, &a, &l, &mut st, &mut pk, &input(HairMouse::default(), 0, &LIST, &off), &mut body, &mut out).unwrap();
         assert_eq!(batch.sprites().len(), 30, "a back and a hair per cell");
     }
 }

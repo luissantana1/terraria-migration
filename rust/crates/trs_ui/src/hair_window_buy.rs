@@ -12,6 +12,7 @@
 
 use trs_render::ui::UiBatch;
 
+use crate::picker_state::PickerState;
 use crate::chat::{Rgba, BLACK};
 use crate::draw::Assets;
 use crate::hair_window::{
@@ -148,6 +149,7 @@ pub fn draw_buy_and_cancel(
     fonts: &TextFonts,
     layout: &HairLayout,
     state: &mut HairState,
+    picker: &mut PickerState,
     input: &BuyIn,
     out: &mut HairOut,
 ) -> Result<bool, HairError> {
@@ -177,16 +179,16 @@ pub fn draw_buy_and_cancel(
     let hover1 = price > 0 && text_hit(input.mouse, num19, num20, mx, my);
     if hover1 {
         scale = SCALE_HOVER;
-        if !state.npc_chat_focus1 {
+        if !picker.npc_chat_focus1 {
             out.events.push(HairEvent::Sound(SOUND_SELECT));
         }
-        state.npc_chat_focus1 = true;
+        picker.npc_chat_focus1 = true;
         out.release_use_item_cleared = true;
     } else {
-        if state.npc_chat_focus1 {
+        if picker.npc_chat_focus1 {
             out.events.push(HairEvent::Sound(SOUND_SELECT));
         }
-        state.npc_chat_focus1 = false;
+        picker.npc_chat_focus1 = false;
     }
     let origin1 = [mx * 0.5, my * 0.5];
     for (i, (dx, dy)) in OUTLINE.iter().enumerate() {
@@ -212,16 +214,16 @@ pub fn draw_buy_and_cancel(
     let hover2 = text_hit(input.mouse, num19c, num20, cx, cy);
     if hover2 {
         scale = SCALE_HOVER;
-        if !state.npc_chat_focus2 {
+        if !picker.npc_chat_focus2 {
             out.events.push(HairEvent::Sound(SOUND_SELECT));
         }
-        state.npc_chat_focus2 = true;
+        picker.npc_chat_focus2 = true;
         out.release_use_item_cleared = true;
     } else {
-        if state.npc_chat_focus2 {
+        if picker.npc_chat_focus2 {
             out.events.push(HairEvent::Sound(SOUND_SELECT));
         }
-        state.npc_chat_focus2 = false;
+        picker.npc_chat_focus2 = false;
     }
     let origin2 = [cx * 0.5, cy * 0.5];
     for (j, (dx, dy)) in OUTLINE.iter().enumerate() {
@@ -237,13 +239,13 @@ pub fn draw_buy_and_cancel(
 
     // The click rule (`mouseLeft && mouseLeftRelease`): the buy when focused and affordable, else the cancel when focused.
     if input.mouse.left && input.mouse.left_release {
-        if state.npc_chat_focus1 {
+        if picker.npc_chat_focus1 {
             if input.buy_affordable {
                 out.events.push(HairEvent::Purchase(price));
                 buy_hair_window(out);
                 return Ok(true);
             }
-        } else if state.npc_chat_focus2 {
+        } else if picker.npc_chat_focus2 {
             cancel_hair_window(state, input.close, false, out);
             return Ok(true);
         }
@@ -254,6 +256,7 @@ pub fn draw_buy_and_cancel(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::picker_state::PickerState;
     use crate::coin::add_coin_textures;
     use crate::hair_window::{hair_layout, HAIR_BACK};
     use crate::mouse_text::test_support::{assets as base_assets, fonts};
@@ -331,18 +334,19 @@ mod tests {
         let a = assets();
         let f = fonts(&mut a.clone());
         let layout = hair_layout(1024, 768, 300, 100);
+        let mut pk = PickerState::default();
         let mut st = HairState { old_hair: 5, ..HairState::default() };
         let (num19, num20) = (layout.back[0] + 18, layout.back[1] + 156);
         let mouse = HairMouse { x: num19 + 1, y: num20 + 1, left: false, left_release: false };
         let mut out = HairOut::default();
-        let closed = draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &input(mouse, 6, [0, 0, 0, 255], true), &mut out).unwrap();
+        let closed = draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &mut pk, &input(mouse, 6, [0, 0, 0, 255], true), &mut out).unwrap();
         assert!(!closed);
-        assert!(st.npc_chat_focus1);
+        assert!(pk.npc_chat_focus1);
         assert!(out.release_use_item_cleared);
         assert_eq!(out.events.iter().filter(|e| **e == HairEvent::Sound(12)).count(), 1);
         // The second frame on the same hover: no second sound.
         let mut out2 = HairOut::default();
-        draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &input(mouse, 6, [0, 0, 0, 255], true), &mut out2).unwrap();
+        draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &mut pk, &input(mouse, 6, [0, 0, 0, 255], true), &mut out2).unwrap();
         assert!(out2.events.is_empty());
     }
 
@@ -351,13 +355,14 @@ mod tests {
         let a = assets();
         let f = fonts(&mut a.clone());
         let layout = hair_layout(1024, 768, 300, 100);
+        let mut pk = PickerState::default();
         let mut st = HairState { old_hair: 5, ..HairState::default() };
         let (num19, num20) = (layout.back[0] + 18, layout.back[1] + 156);
         let hover = HairMouse { x: num19 + 1, y: num20 + 1, left: false, left_release: false };
-        draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &input(hover, 6, [0, 0, 0, 255], true), &mut HairOut::default()).unwrap();
+        draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &mut pk, &input(hover, 6, [0, 0, 0, 255], true), &mut HairOut::default()).unwrap();
         let click = HairMouse { left: true, left_release: true, ..hover };
         let mut out = HairOut::default();
-        let closed = draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &input(click, 6, [0, 0, 0, 255], true), &mut out).unwrap();
+        let closed = draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &mut pk, &input(click, 6, [0, 0, 0, 255], true), &mut out).unwrap();
         assert!(closed);
         assert_eq!(
             out.events,
@@ -378,13 +383,14 @@ mod tests {
         let a = assets();
         let f = fonts(&mut a.clone());
         let layout = hair_layout(1024, 768, 300, 100);
+        let mut pk = PickerState::default();
         let mut st = HairState { old_hair: 5, ..HairState::default() };
         let (num19, num20) = (layout.back[0] + 18, layout.back[1] + 156);
         let hover = HairMouse { x: num19 + 1, y: num20 + 1, left: false, left_release: false };
-        draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &input(hover, 6, [0, 0, 0, 255], false), &mut HairOut::default()).unwrap();
+        draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &mut pk, &input(hover, 6, [0, 0, 0, 255], false), &mut HairOut::default()).unwrap();
         let click = HairMouse { left: true, left_release: true, ..hover };
         let mut out = HairOut::default();
-        let closed = draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &input(click, 6, [0, 0, 0, 255], false), &mut out).unwrap();
+        let closed = draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &mut pk, &input(click, 6, [0, 0, 0, 255], false), &mut out).unwrap();
         assert!(!closed);
         assert!(!out.events.iter().any(|e| matches!(e, HairEvent::Purchase(_) | HairEvent::CloseWindow)));
     }
@@ -394,15 +400,16 @@ mod tests {
         let a = assets();
         let f = fonts(&mut a.clone());
         let layout = hair_layout(1024, 768, 300, 100);
+        let mut pk = PickerState::default();
         let mut st = HairState { old_hair: 0, old_color: [7, 7, 7, 255], ..HairState::default() };
         let (num19, num20) = (layout.back[0] + 18 + CANCEL_OFFSET, layout.back[1] + 156);
         let hover = HairMouse { x: num19 + 1, y: num20 + 1, left: false, left_release: false };
         // The price is 0 here (the hair and colour are the saved ones), so only the cancel can hover.
-        draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &input(hover, 0, [7, 7, 7, 255], true), &mut HairOut::default()).unwrap();
-        assert!(st.npc_chat_focus2);
+        draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &mut pk, &input(hover, 0, [7, 7, 7, 255], true), &mut HairOut::default()).unwrap();
+        assert!(pk.npc_chat_focus2);
         let click = HairMouse { left: true, left_release: true, ..hover };
         let mut out = HairOut::default();
-        let closed = draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &input(click, 0, [7, 7, 7, 255], true), &mut out).unwrap();
+        let closed = draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &mut pk, &input(click, 0, [7, 7, 7, 255], true), &mut out).unwrap();
         assert!(closed);
         assert_eq!(
             out.events,

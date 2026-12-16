@@ -24,6 +24,7 @@
 use trs_render::ui::UiError;
 use trs_render::ui::UiBatch;
 
+use crate::picker_state::PickerState;
 use crate::chat::{Rgba, BLACK};
 use crate::draw::Assets;
 use crate::hair_window::{contains, strict_hit, HairError, HairMouse};
@@ -319,14 +320,18 @@ pub fn clothes_changed(state: &DresserState, p: &DresserAppearance) -> bool {
 
 /// `OpenClothesWindow` (Main.cs 45064-45092): when the window is open it cancels (non-quiet). Otherwise: the bars reset,
 /// the other windows close quietly, the window opens with sound 10, the selector is the shirt, and the old values are saved.
-pub fn open_clothes_window(state: &mut DresserState, window_open: bool, p: &DresserAppearance, out: &mut DresserOut) {
+pub fn open_clothes_window(
+    state: &mut DresserState,
+    picker: &mut PickerState,
+    window_open: bool,
+    p: &DresserAppearance,
+    out: &mut DresserOut,
+) {
     if window_open {
         cancel_clothes_window(state, true, p.male, false, out);
         return;
     }
-    state.h_bar = -1.0;
-    state.l_bar = -1.0;
-    state.s_bar = -1.0;
+    picker.reset_bars();
     out.events.push(DresserEvent::CloseOtherWindowsQuiet);
     out.events.push(DresserEvent::OpenWindow);
     out.events.push(DresserEvent::Sound(SOUND_OPEN));
@@ -403,6 +408,7 @@ pub fn draw_clothes_head(
     assets: &Assets,
     fonts: &TextFonts,
     state: &mut DresserState,
+    picker: &mut PickerState,
     input: &DresserIn,
     out: &mut DresserOut,
 ) -> Result<Option<DresserFrame>, HairError> {
@@ -412,7 +418,7 @@ pub fn draw_clothes_head(
     }
     let layout = dresser_layout(input.screen_w, input.screen_h);
     if let Some(c) = selected_color(&input.player, state.sel_clothes) {
-        state.sel_color = c;
+        picker.sel_color = c;
     }
     draw_inv_bg(batch, assets, [layout.x, layout.y, layout.w, layout.h], INV_BG_DEFAULT)?;
     if !input.ignore_mouse_interface && strict_hit(input.mouse, layout.x, layout.y, layout.w, layout.h) {
@@ -439,16 +445,16 @@ pub fn draw_clothes_head(
     let mut scale = SCALE_IDLE;
     if hover1 {
         scale = SCALE_HOVER;
-        if !state.npc_chat_focus1 {
+        if !picker.npc_chat_focus1 {
             out.events.push(DresserEvent::Sound(SOUND_SELECT));
         }
-        state.npc_chat_focus1 = true;
+        picker.npc_chat_focus1 = true;
         out.release_use_item_cleared = true;
     } else {
-        if state.npc_chat_focus1 {
+        if picker.npc_chat_focus1 {
             out.events.push(DresserEvent::Sound(SOUND_SELECT));
         }
-        state.npc_chat_focus1 = false;
+        picker.npc_chat_focus1 = false;
     }
     draw_label(batch, fonts, &change_text, num13, num14, scale, &|i| {
         if i == 4 {
@@ -472,16 +478,16 @@ pub fn draw_clothes_head(
     scale = SCALE_IDLE;
     if hover2 {
         scale = SCALE_HOVER;
-        if !state.npc_chat_focus2 {
+        if !picker.npc_chat_focus2 {
             out.events.push(DresserEvent::Sound(SOUND_SELECT));
         }
-        state.npc_chat_focus2 = true;
+        picker.npc_chat_focus2 = true;
         out.release_use_item_cleared = true;
     } else {
-        if state.npc_chat_focus2 {
+        if picker.npc_chat_focus2 {
             out.events.push(DresserEvent::Sound(SOUND_SELECT));
         }
-        state.npc_chat_focus2 = false;
+        picker.npc_chat_focus2 = false;
     }
     draw_label(batch, fonts, &cancel_text, cx, num14, scale, &|i| {
         if i == 4 {
@@ -495,11 +501,11 @@ pub fn draw_clothes_head(
 
     // The click rule (`mouseLeft && mouseLeftRelease`): Save when the Change is focused, else Cancel when the Cancel is.
     if input.mouse.left && input.mouse.left_release {
-        if state.npc_chat_focus1 {
+        if picker.npc_chat_focus1 {
             save_clothes_window(out);
             return Ok(None);
         }
-        if state.npc_chat_focus2 {
+        if picker.npc_chat_focus2 {
             cancel_clothes_window(state, input.window_open, input.player.male, false, out);
             return Ok(None);
         }
@@ -510,6 +516,7 @@ pub fn draw_clothes_head(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::picker_state::PickerState;
     use crate::mouse_text::test_support::{assets as base_assets, fonts};
     use crate::textdraw::TextFonts;
     use trs_render::{Blend, SpriteSampler};
@@ -583,10 +590,11 @@ mod tests {
     #[test]
     fn preview_rectangle_for_a_20_by_42_body() {
         let (a, f) = env();
+        let mut pk = PickerState::default();
         let mut st = DresserState::default();
         st.old_clothes_color = appearance().colors();
         let mut out = DresserOut::default();
-        let frame = draw_clothes_head(&mut begun(), &a, &f, &mut st, &input(HairMouse::default(), appearance()), &mut out)
+        let frame = draw_clothes_head(&mut begun(), &a, &f, &mut st, &mut pk, &input(HairMouse::default(), appearance()), &mut out)
             .unwrap()
             .unwrap();
         assert_eq!(frame.preview_rect, [501, 454, 50, 58]);
@@ -597,12 +605,13 @@ mod tests {
     #[test]
     fn gate_or_range_cancels_an_open_window() {
         let (a, f) = env();
+        let mut pk = PickerState::default();
         let mut st = DresserState::default();
         st.old_clothes_color = appearance().colors();
         let mut i = input(HairMouse::default(), appearance());
         i.in_range = false;
         let mut out = DresserOut::default();
-        assert!(draw_clothes_head(&mut begun(), &a, &f, &mut st, &i, &mut out).unwrap().is_none());
+        assert!(draw_clothes_head(&mut begun(), &a, &f, &mut st, &mut pk, &i, &mut out).unwrap().is_none());
         assert!(out.events.contains(&DresserEvent::CloseWindow), "out of range cancels");
         assert!(out.events.contains(&DresserEvent::Sound(SOUND_CANCEL)));
         assert!(out.events.contains(&DresserEvent::SetColors(appearance().colors())));
@@ -610,19 +619,20 @@ mod tests {
         let mut i2 = input(HairMouse::default(), appearance());
         i2.gate.chest_open = true;
         let mut out2 = DresserOut::default();
-        assert!(draw_clothes_head(&mut begun(), &a, &f, &mut st, &i2, &mut out2).unwrap().is_none());
+        assert!(draw_clothes_head(&mut begun(), &a, &f, &mut st, &mut pk, &i2, &mut out2).unwrap().is_none());
         assert!(out2.events.contains(&DresserEvent::CloseWindow), "an open chest cancels");
     }
 
     #[test]
     fn a_closed_window_with_the_gate_failing_writes_nothing() {
         let (a, f) = env();
+        let mut pk = PickerState::default();
         let mut st = DresserState::default();
         let mut i = input(HairMouse::default(), appearance());
         i.window_open = false;
         i.dresser_active = false;
         let mut out = DresserOut::default();
-        assert!(draw_clothes_head(&mut begun(), &a, &f, &mut st, &i, &mut out).unwrap().is_none());
+        assert!(draw_clothes_head(&mut begun(), &a, &f, &mut st, &mut pk, &i, &mut out).unwrap().is_none());
         assert!(out.events.is_empty());
     }
 
@@ -639,6 +649,7 @@ mod tests {
     #[test]
     fn change_is_only_focusable_when_something_changed() {
         let (a, f) = env();
+        let mut pk = PickerState::default();
         let mut st = DresserState::default();
         st.old_clothes_color = appearance().colors();
         st.old_clothes_style = 2;
@@ -646,13 +657,13 @@ mod tests {
         st.old_voice_pitch = 0.5;
         let hover = HairMouse { x: CHANGE[0] + 1, y: CHANGE[1] + 1, left: false, left_release: false };
         let mut out = DresserOut::default();
-        draw_clothes_head(&mut begun(), &a, &f, &mut st, &input(hover, appearance()), &mut out).unwrap();
-        assert!(!st.npc_chat_focus1, "nothing changed: no hover on the Change");
+        draw_clothes_head(&mut begun(), &a, &f, &mut st, &mut pk, &input(hover, appearance()), &mut out).unwrap();
+        assert!(!pk.npc_chat_focus1, "nothing changed: no hover on the Change");
         let mut p = appearance();
         p.shirt = [1, 1, 1, 255];
         let mut out2 = DresserOut::default();
-        draw_clothes_head(&mut begun(), &a, &f, &mut st, &input(hover, p), &mut out2).unwrap();
-        assert!(st.npc_chat_focus1, "a changed shirt: the Change is focused");
+        draw_clothes_head(&mut begun(), &a, &f, &mut st, &mut pk, &input(hover, p), &mut out2).unwrap();
+        assert!(pk.npc_chat_focus1, "a changed shirt: the Change is focused");
         assert!(out2.release_use_item_cleared);
         assert!(out2.events.contains(&DresserEvent::Sound(SOUND_SELECT)));
     }
@@ -662,16 +673,17 @@ mod tests {
         let (a, f) = env();
         let mut p = appearance();
         p.shirt = [1, 1, 1, 255];
+        let mut pk = PickerState::default();
         let mut st = DresserState::default();
         st.old_clothes_color = appearance().colors();
         st.old_clothes_style = 2;
         st.old_voice_style = 3;
         st.old_voice_pitch = 0.5;
         let hover = HairMouse { x: CHANGE[0] + 1, y: CHANGE[1] + 1, left: false, left_release: false };
-        draw_clothes_head(&mut begun(), &a, &f, &mut st, &input(hover, p), &mut DresserOut::default()).unwrap();
+        draw_clothes_head(&mut begun(), &a, &f, &mut st, &mut pk, &input(hover, p), &mut DresserOut::default()).unwrap();
         let click = HairMouse { left: true, left_release: true, ..hover };
         let mut out = DresserOut::default();
-        assert!(draw_clothes_head(&mut begun(), &a, &f, &mut st, &input(click, p), &mut out).unwrap().is_none());
+        assert!(draw_clothes_head(&mut begun(), &a, &f, &mut st, &mut pk, &input(click, p), &mut out).unwrap().is_none());
         assert_eq!(
             out.events,
             vec![DresserEvent::FixItemColours, DresserEvent::Sound(SOUND_SAVE), DresserEvent::CloseWindow, DresserEvent::NetAppearanceSync]
@@ -680,11 +692,11 @@ mod tests {
         // Cancel: the focus2 is set by a hover on the Cancel, then the click.
         let mut st2 = st.clone();
         let hover2 = HairMouse { x: CANCEL[0] + 1, y: CANCEL[1] + 1, left: false, left_release: false };
-        draw_clothes_head(&mut begun(), &a, &f, &mut st2, &input(hover2, p), &mut DresserOut::default()).unwrap();
-        assert!(st2.npc_chat_focus2);
+        draw_clothes_head(&mut begun(), &a, &f, &mut st2, &mut pk, &input(hover2, p), &mut DresserOut::default()).unwrap();
+        assert!(pk.npc_chat_focus2);
         let click2 = HairMouse { left: true, left_release: true, ..hover2 };
         let mut out2 = DresserOut::default();
-        assert!(draw_clothes_head(&mut begun(), &a, &f, &mut st2, &input(click2, p), &mut out2).unwrap().is_none());
+        assert!(draw_clothes_head(&mut begun(), &a, &f, &mut st2, &mut pk, &input(click2, p), &mut out2).unwrap().is_none());
         assert!(out2.events.contains(&DresserEvent::SetColors(appearance().colors())));
         assert!(out2.events.contains(&DresserEvent::SetSkinVariant(2)));
         assert!(out2.events.contains(&DresserEvent::SetVoiceVariant(3)));
@@ -696,12 +708,13 @@ mod tests {
     fn open_saves_the_old_values_and_quiet_cancel_has_no_sound() {
         let (a, f) = env();
         let p = appearance();
+        let mut pk = PickerState::default();
         let mut st = DresserState::default();
         let mut out = DresserOut::default();
-        open_clothes_window(&mut st, false, &p, &mut out);
+        open_clothes_window(&mut st, &mut pk, false, &p, &mut out);
         assert_eq!(out.events, vec![DresserEvent::CloseOtherWindowsQuiet, DresserEvent::OpenWindow, DresserEvent::Sound(SOUND_OPEN)]);
         assert_eq!(st.old_clothes_color, p.colors());
-        assert_eq!((st.h_bar, st.s_bar, st.l_bar), (-1.0, -1.0, -1.0));
+        assert_eq!((pk.h_bar, pk.s_bar, pk.l_bar), (-1.0, -1.0, -1.0));
         assert_eq!((st.old_clothes_style, st.old_voice_style), (2, 3));
 
         let mut out2 = DresserOut::default();
@@ -728,15 +741,16 @@ mod tests {
     #[test]
     fn mouse_over_the_frame_sets_the_mouse_interface_flag() {
         let (a, f) = env();
+        let mut pk = PickerState::default();
         let mut st = DresserState::default();
         let mut out = DresserOut::default();
         let m = HairMouse { x: 300, y: 500, left: false, left_release: false };
-        draw_clothes_head(&mut begun(), &a, &f, &mut st, &input(m, appearance()), &mut out).unwrap();
+        draw_clothes_head(&mut begun(), &a, &f, &mut st, &mut pk, &input(m, appearance()), &mut out).unwrap();
         assert!(out.mouse_interface);
         let mut i = input(m, appearance());
         i.ignore_mouse_interface = true;
         let mut out2 = DresserOut::default();
-        draw_clothes_head(&mut begun(), &a, &f, &mut st, &i, &mut out2).unwrap();
+        draw_clothes_head(&mut begun(), &a, &f, &mut st, &mut pk, &i, &mut out2).unwrap();
         assert!(!out2.mouse_interface);
     }
 }

@@ -58,6 +58,11 @@ impl Assets {
         }
     }
 
+    /// The texture of an asset path, `None` when it was not added (vanilla: a texture not loaded is null).
+    pub fn find(&self, name: &str) -> Option<Tex> {
+        self.by_name.get(name).map(|&i| self.textures[i])
+    }
+
     /// Sets the fonts the text widgets measure and draw with (`FontAssets`).
     pub fn set_fonts(&mut self, fonts: Rc<TextFonts>) {
         self.fonts = Some(fonts);

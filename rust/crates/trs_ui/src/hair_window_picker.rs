@@ -13,6 +13,7 @@
 use trs_present::npc_draw::hsl_to_rgb;
 use trs_render::ui::UiBatch;
 
+use crate::picker_state::PickerState;
 use crate::chat::Rgba;
 use crate::draw::{Assets, Tex};
 use crate::hair_window::{HairError, HairEvent, HairLayout, HairMouse, HairOut, HairState};
@@ -68,28 +69,36 @@ fn put(batch: &mut UiBatch, t: Tex, x: f32, y: f32, color: Rgba) -> Result<(), H
 
 /// `Main.DrawHairWindow` 44913-45015: the picker. Updates the bars, `selColor` and the out values (`SetHairColor` every frame,
 /// `SetBlockMouse(false)` when the mouse is up).
-pub fn draw_picker(batch: &mut UiBatch, assets: &Assets, layout: &HairLayout, state: &mut HairState, input: &PickerIn, out: &mut HairOut) -> Result<(), HairError> {
+pub fn draw_picker(
+    batch: &mut UiBatch,
+    assets: &Assets,
+    layout: &HairLayout,
+    state: &mut HairState,
+    picker: &mut PickerState,
+    input: &PickerIn,
+    out: &mut HairOut,
+) -> Result<(), HairError> {
     // Main.cs 44903-44909: with the mouse up, the drag ends and blockMouse clears (before the picker in vanilla).
     let mut block = input.block_mouse;
     if !input.mouse.left {
-        state.grab_color_slider = 0;
+        picker.grab_color_slider = 0;
         block = false;
         out.events.push(HairEvent::SetBlockMouse(false));
     }
 
     let [num4, mut row] = layout.picker;
-    state.sel_color = input.hair_color;
-    let hsl = rgb_to_hsl(state.sel_color);
-    let a_now = state.sel_color[3] as f32 / 255.0;
-    if state.h_bar == -1.0 || state.s_bar == -1.0 || state.l_bar == -1.0 || state.a_bar == -1.0 {
-        state.h_bar = hsl[0];
-        state.s_bar = hsl[1];
-        state.l_bar = hsl[2];
+    picker.sel_color = input.hair_color;
+    let hsl = rgb_to_hsl(picker.sel_color);
+    let a_now = picker.sel_color[3] as f32 / 255.0;
+    if picker.h_bar == -1.0 || picker.s_bar == -1.0 || picker.l_bar == -1.0 || state.a_bar == -1.0 {
+        picker.h_bar = hsl[0];
+        picker.s_bar = hsl[1];
+        picker.l_bar = hsl[2];
     }
     state.a_bar = a_now;
-    let mut hh = state.h_bar;
-    let mut ss = state.s_bar;
-    let ll = state.l_bar;
+    let mut hh = picker.h_bar;
+    let mut ss = picker.s_bar;
+    let ll = picker.l_bar;
 
     let hue = assets.get(HUE);
     let slider = assets.get(SLIDER);
@@ -103,14 +112,14 @@ pub fn draw_picker(batch: &mut UiBatch, assets: &Assets, layout: &HairLayout, st
     // Row 0: the hue on the hue texture.
     let hover = near(input.mouse, num4, row, hw, hue_h);
     put(batch, hue, num4 as f32, row as f32, WHITE)?;
-    if hover || state.grab_color_slider == 1 {
+    if hover || picker.grab_color_slider == 1 {
         put(batch, highlight, num4 as f32, row as f32, OUR_FAVORITE)?;
     }
-    put(batch, slider, slider_x(num4, hw, state.h_bar, sw), slider_y(row), WHITE)?;
-    if (hover || state.grab_color_slider == 1) && input.mouse.left && !block {
-        state.grab_color_slider = 1;
+    put(batch, slider, slider_x(num4, hw, picker.h_bar, sw), slider_y(row), WHITE)?;
+    if (hover || picker.grab_color_slider == 1) && input.mouse.left && !block {
+        picker.grab_color_slider = 1;
         hh = drag_value(input.mouse.x, num4, hw);
-        state.h_bar = hh;
+        picker.h_bar = hh;
     }
 
     // Row 1: the saturation bar, blips at the hue and the luminosity.
@@ -122,14 +131,14 @@ pub fn draw_picker(batch: &mut UiBatch, assets: &Assets, layout: &HairLayout, st
         put(batch, blip, (num4 + k + 5) as f32, (row + 4) as f32, c)?;
     }
     let hover = near(input.mouse, num4, row, hw, hue_h);
-    if hover || state.grab_color_slider == 2 {
+    if hover || picker.grab_color_slider == 2 {
         put(batch, highlight, num4 as f32, row as f32, OUR_FAVORITE)?;
     }
-    put(batch, slider, slider_x(num4, hw, state.s_bar, sw), slider_y(row), WHITE)?;
-    if (hover || state.grab_color_slider == 2) && input.mouse.left && !block {
-        state.grab_color_slider = 2;
+    put(batch, slider, slider_x(num4, hw, picker.s_bar, sw), slider_y(row), WHITE)?;
+    if (hover || picker.grab_color_slider == 2) && input.mouse.left && !block {
+        picker.grab_color_slider = 2;
         ss = drag_value(input.mouse.x, num4, hw);
-        state.s_bar = ss;
+        picker.s_bar = ss;
     }
 
     // Row 2: the luminosity bar, blips at the hue and the saturation (after its drag).
@@ -141,19 +150,19 @@ pub fn draw_picker(batch: &mut UiBatch, assets: &Assets, layout: &HairLayout, st
         put(batch, blip, (num4 + l + 5) as f32, (row + 4) as f32, c)?;
     }
     let hover = near(input.mouse, num4, row, hw, hue_h);
-    if hover || state.grab_color_slider == 3 {
+    if hover || picker.grab_color_slider == 3 {
         put(batch, highlight, num4 as f32, row as f32, OUR_FAVORITE)?;
     }
-    put(batch, slider, lum_slider_x(num4, hw, state.l_bar, sw), slider_y(row), WHITE)?;
-    if (hover || state.grab_color_slider == 3) && input.mouse.left && !block {
-        state.grab_color_slider = 3;
+    put(batch, slider, lum_slider_x(num4, hw, picker.l_bar, sw), slider_y(row), WHITE)?;
+    if (hover || picker.grab_color_slider == 3) && input.mouse.left && !block {
+        picker.grab_color_slider = 3;
         let z = drag_value(input.mouse.x, num4, hw);
-        state.l_bar = z * (1.0 - LUM_FLOOR) + LUM_FLOOR;
+        picker.l_bar = z * (1.0 - LUM_FLOOR) + LUM_FLOOR;
     }
 
     // selColor = hslToRgb(hBar, sBar, lBar); player.hairColor = selColor.
-    let sel = hsl_to_rgb(state.h_bar, state.s_bar, state.l_bar);
-    state.sel_color = sel;
+    let sel = hsl_to_rgb(picker.h_bar, picker.s_bar, picker.l_bar);
+    picker.sel_color = sel;
     out.events.push(HairEvent::SetHairColor(sel));
     Ok(())
 }
@@ -161,6 +170,7 @@ pub fn draw_picker(batch: &mut UiBatch, assets: &Assets, layout: &HairLayout, st
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::picker_state::PickerState;
     use crate::hair_window::{hair_layout, HAIR_BACK};
     use crate::mouse_text::test_support::assets as base_assets;
     use trs_render::{Blend, SpriteSampler};
@@ -213,22 +223,23 @@ mod tests {
     fn a_hue_click_sets_the_hue_bar_and_writes_the_colour() {
         let a = assets();
         let l = layout();
+        let mut pk = PickerState::default();
         let mut st = HairState::default();
         let [num4, row0] = l.picker;
         // The first draw after the open: the bars are -1, so they come from the colour.
         let mut out = HairOut::default();
-        draw_picker(&mut begun(), &a, &l, &mut st, &input(HairMouse::default(), [200, 100, 50, 255]), &mut out).unwrap();
+        draw_picker(&mut begun(), &a, &l, &mut st, &mut pk, &input(HairMouse::default(), [200, 100, 50, 255]), &mut out).unwrap();
         assert_eq!(out.events, vec![HairEvent::SetBlockMouse(false), HairEvent::SetHairColor([200, 100, 50, 255])]);
-        assert_eq!(st.h_bar, rgb_to_hsl([200, 100, 50, 255])[0]);
+        assert_eq!(pk.h_bar, rgb_to_hsl([200, 100, 50, 255])[0]);
         // A click at the middle of the hue bar (x = num4 + 83, the row's hover box): hBar = 83 / 166 = 0.5, the colour follows.
         let click = HairMouse { x: num4 + 83, y: row0 + 3, left: true, left_release: false };
         let mut out = HairOut::default();
-        draw_picker(&mut begun(), &a, &l, &mut st, &input(click, [200, 100, 50, 255]), &mut out).unwrap();
-        assert_eq!(st.grab_color_slider, 1);
-        assert_eq!(st.h_bar, 0.5);
-        let expected = hsl_to_rgb(0.5, st.s_bar, st.l_bar);
+        draw_picker(&mut begun(), &a, &l, &mut st, &mut pk, &input(click, [200, 100, 50, 255]), &mut out).unwrap();
+        assert_eq!(pk.grab_color_slider, 1);
+        assert_eq!(pk.h_bar, 0.5);
+        let expected = hsl_to_rgb(0.5, pk.s_bar, pk.l_bar);
         assert_eq!(out.events, vec![HairEvent::SetHairColor(expected)]);
-        assert_eq!(st.sel_color, expected);
+        assert_eq!(pk.sel_color, expected);
     }
 
     #[test]
@@ -237,16 +248,17 @@ mod tests {
         let l = layout();
         let [num4, row0] = l.picker;
         let row2 = row0 + 2 * ROW_STEP;
+        let mut pk = PickerState::default();
         let mut st = HairState::default();
         // The left end of the luminosity bar: lBar = 0.15 (the floor).
         let left = HairMouse { x: num4, y: row2 + 3, left: true, left_release: false };
-        draw_picker(&mut begun(), &a, &l, &mut st, &input(left, [200, 100, 50, 255]), &mut HairOut::default()).unwrap();
-        assert_eq!(st.grab_color_slider, 3);
-        assert!((st.l_bar - LUM_FLOOR).abs() < 1e-6, "lBar {}", st.l_bar);
+        draw_picker(&mut begun(), &a, &l, &mut st, &mut pk, &input(left, [200, 100, 50, 255]), &mut HairOut::default()).unwrap();
+        assert_eq!(pk.grab_color_slider, 3);
+        assert!((pk.l_bar - LUM_FLOOR).abs() < 1e-6, "lBar {}", pk.l_bar);
         // The right end: lBar = 1.
         let right = HairMouse { x: num4 + 166, ..left };
-        draw_picker(&mut begun(), &a, &l, &mut st, &input(right, [200, 100, 50, 255]), &mut HairOut::default()).unwrap();
-        assert!((st.l_bar - 1.0).abs() < 1e-6, "lBar {}", st.l_bar);
+        draw_picker(&mut begun(), &a, &l, &mut st, &mut pk, &input(right, [200, 100, 50, 255]), &mut HairOut::default()).unwrap();
+        assert!((pk.l_bar - 1.0).abs() < 1e-6, "lBar {}", pk.l_bar);
     }
 
     #[test]
@@ -254,30 +266,32 @@ mod tests {
         let a = assets();
         let l = layout();
         let [num4, row0] = l.picker;
-        let mut st = HairState { h_bar: 0.2, s_bar: 0.3, l_bar: 0.4, a_bar: 1.0, ..HairState::default() };
+        let mut pk = PickerState { h_bar: 0.2, s_bar: 0.3, l_bar: 0.4, ..PickerState::default() };
+        let mut st = HairState { a_bar: 1.0, ..HairState::default() };
         // A pressed mouse over the hue with blockMouse set: no drag.
         let blocked = PickerIn { mouse: HairMouse { x: num4 + 100, y: row0 + 3, left: true, left_release: false }, hair_color: [1, 2, 3, 255], block_mouse: true };
         let mut out = HairOut::default();
-        draw_picker(&mut begun(), &a, &l, &mut st, &blocked, &mut out).unwrap();
-        assert_eq!(st.h_bar, 0.2);
-        assert_eq!(st.grab_color_slider, 0);
+        draw_picker(&mut begun(), &a, &l, &mut st, &mut pk, &blocked, &mut out).unwrap();
+        assert_eq!(pk.h_bar, 0.2);
+        assert_eq!(pk.grab_color_slider, 0);
         // A released mouse: the grab ends, blockMouse clears, and the event says so.
         let up = PickerIn { mouse: HairMouse { x: num4 + 100, y: row0 + 3, left: false, left_release: false }, hair_color: [1, 2, 3, 255], block_mouse: true };
-        st.grab_color_slider = 1;
+        pk.grab_color_slider = 1;
         let mut out = HairOut::default();
-        draw_picker(&mut begun(), &a, &l, &mut st, &up, &mut out).unwrap();
-        assert_eq!(st.grab_color_slider, 0);
+        draw_picker(&mut begun(), &a, &l, &mut st, &mut pk, &up, &mut out).unwrap();
+        assert_eq!(pk.grab_color_slider, 0);
         assert_eq!(out.events[0], HairEvent::SetBlockMouse(false));
-        assert_eq!(st.h_bar, 0.2);
+        assert_eq!(pk.h_bar, 0.2);
     }
 
     #[test]
     fn the_bars_keep_their_values_between_frames() {
         let a = assets();
         let l = layout();
-        let mut st = HairState { h_bar: 0.25, s_bar: 0.5, l_bar: 0.6, a_bar: 1.0, ..HairState::default() };
-        draw_picker(&mut begun(), &a, &l, &mut st, &input(HairMouse::default(), [9, 9, 9, 255]), &mut HairOut::default()).unwrap();
-        assert_eq!((st.h_bar, st.s_bar, st.l_bar), (0.25, 0.5, 0.6), "no -1 in the bars: the colour does not reset them");
+        let mut pk = PickerState { h_bar: 0.25, s_bar: 0.5, l_bar: 0.6, ..PickerState::default() };
+        let mut st = HairState { a_bar: 1.0, ..HairState::default() };
+        draw_picker(&mut begun(), &a, &l, &mut st, &mut pk, &input(HairMouse::default(), [9, 9, 9, 255]), &mut HairOut::default()).unwrap();
+        assert_eq!((pk.h_bar, pk.s_bar, pk.l_bar), (0.25, 0.5, 0.6), "no -1 in the bars: the colour does not reset them");
         assert_eq!(st.a_bar, 1.0);
     }
 }
