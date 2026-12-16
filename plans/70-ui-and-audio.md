@@ -9732,3 +9732,64 @@ None new. The minimap's values are the existing `MinimapButtonState` (8f1c) and 
 - The chat indicator (gap 4): build it now as a small part (8f2a follow-up), or leave it until the NPC chat icon work?
 - The NPC and player values of gap 10: are they read from the snapshot (a field list to check), or passed by the caller from the native world?
 - The map texture: one texture of the world's size (as built here) or the 2000 by 1800 pieces (8f3a6's call)?
+
+## 8f2c and 8f2d status (2026-12-16): the fullscreen background (8f2c) and the fullscreen view with the map buttons (8f2d) DONE as draws and pure fns (compile and unit tests only); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no C# change, no live driver, no vanilla compare; the map texture and tile storage are caller inputs (none built here)
+
+### Commits (local, not pushed)
+- `ea44f4b` 8f2c: `trs_ui/src/map_background.rs` (new; `lib.rs` line 43).
+- `034ecf3` 8f2d: `trs_ui/src/map_view.rs` (new; `lib.rs` line 47).
+- This docs commit: this section (plan 70 only).
+
+### What is in
+- **8f2c** (`map_background.rs`, pristine `Main.cs` 57543-57694): `bg_asset` (`Images/MapBG{n + 1}`, AssetInitializer.cs 642), `background` (the pure choice: the texture index, `-1` when no case matches, and the tint, or `None` when the player's tile is outside the world or null; the depth test `Y > (maxTilesY - 232) * 16`, the dungeon, the wall 87, the surface cases, the sky cases with the edge band under 380 tiles, and the blood moon doubling by `color_mul`), and `draw_map_fullscreen_background` (one rectangle `(0, 0, screenWidth, screenHeight)`).
+- **8f2d** (`map_view.rs`, pristine `Main.cs` 56433-56486 setup, 56501-56672 fullscreen block, 41893-41995 buttons): `MapViewState` (the client-kept state), `view_scale` (`num5` of the setup), `clamp_fullscreen_scale` (the minimum `screenWidth / maxTilesX * 0.599`, and above 31.2 becomes 31.18), `clamp_fullscreen_pos` (10 to `maxTilesX - 10` and 10 to `maxTilesY - 19`), `drag` (the press sets the grab; a hold moves by `0.06255 * 16 / scale`, opposite to the mouse), `pan` (ease 0.15, or `1 / distance` under one tile; snap under one tile; cancelled by a press), `map_origin` (`num`, `num2`), `map_dst` (the 8400, 6400, 6300 and 4200 corrections, the integer `maxTilesX / 840`, `cs_int` on the rectangle), `ping_press` (the double press within 0.5 s and 2 px), `open_fullscreen` (the button 0 open), `close_fullscreen` (the one write of the close paths), `draw_fullscreen` (the block: drag, pan, clamp, reset, background, map texture, ping, `batch_default`), `draw_map_view` (the gate `mapEnabled && mapReady`, the setup, the fullscreen block), `button_pos` (wide: `screenWidth - 440 + 32k, 40`; below 940: `screenWidth - 40, -200 + 32k`), `draw_buttons` (the four buttons, alpha 120, 200 for the current style, 255 and icon `k + 4` under the mouse, the click writes the style, the hover sound through `DoStatefulTickSound`).
+
+### Caller inputs (per frame, not in the snapshot)
+- **8f2c, `BgIn`:** the wall at the player's tile (`None` when `InWorld(x, y, 10)` fails or the tile is null: nothing drawn); the player's zones (`BgZones`: dungeon, glowshroom, corrupt, crimson, hallow, desert, snow, jungle, rock layer height, sky height, graveyard); `maxTilesX`, `maxTilesY`; `worldSurface` (double); `bloodMoon`; `ColorOfTheSkies`. The screen position and size are the fullscreen view's.
+- **8f2d, `MapViewIn`:** `mapEnabled`, `mapReady`, `mapStyle`, `mapOverlayScale`, `mapMinimapScale`, `screenPosition`, the screen size, `maxTilesX` and `maxTilesY`, the map texture (`TextureAssets.Map`, a `Tex` or `None`), `mouseX` and `mouseY` (raw), `MouseScreen`, `mouseLeft`, `mouseLeftRelease` (vanilla's press frame), `IgnoreMouseInterface`, `CaptureManager.Instance.UsingMap`, the time in seconds (`TotalGameTime`), and `BgIn`. **`ButtonsIn`:** `mapEnabled`, the screen width, the mouse, the mouse buttons, `IgnoreMouseInterface`, `mapStyle`.
+- The map texture's size is the caller's `Tex` size (`Width()` and `Height()` in vanilla).
+
+### Client-kept structs
+1. **`MapViewState`** (8f2d, `map_view.rs`): `fullscreen` (`mapFullscreen`, default false), `fullscreen_scale` (`mapFullscreenScale`, 4.0), `fullscreen_pos` (`mapFullscreenPos`, -1, -1), `reset` (`resetMapFull`), `pan_target` (`PanTargetMapFullscreen` and its end: `None` when the flag is off), `grab` (`grabMapX`, `grabMapY`), `pylon_tile` (`MapPylonTile`, a Point16, default 0, 0; the open sets -1, -1), `style_mouse_over` (`mapStyleMouseOver`, -1), `last_ping_time` (`_lastPingMouseDownTime`, 0.0) and `last_ping_pos` (`_lastPingMousePosition`, zero). Nothing is in the snapshot; the defaults are vanilla's initialisers (`Main.cs` 922, 924, 916, 1402, 926-928, 381-383, 894-896).
+2. No other new client-kept value. The fullscreen background (8f2c) keeps nothing.
+
+### Out events (`MapViewOut`, never performed here)
+- `mouse_interface` (`LocalPlayer.mouseInterface = true`, set by the block and by a hovered button).
+- `sounds` in vanilla's order: 10 on the fullscreen open, 12 on a style click, 12 on a hover change to a button (`DoStatefulTickSound`; the leave to -1 is silent).
+- `map_style` (the new `Main.mapStyle` after a style click; the caller stores it).
+- `ping` (`TriggerPing(position)` in map units; the caller calls `map_layers::trigger_ping` of 8f1b).
+- `set_talk_npc_none` (`SetTalkNPC(-1)` on the fullscreen open: **gap 9**, below), `close_inventory` (`playerInventory = false`), `clear_npc_chat_corner_item` (`npcChatCornerItem = 0`), `opened_fullscreen`.
+- `scale` (the scale the rest of the map draws with: `num5`), `batch_default` (vanilla ends the fullscreen batch with the default `Begin()` when the scale is below 1).
+
+### Gap 9 (named, undecided): opening the fullscreen map sets `SetTalkNPC(-1)`
+- The open (`Main.cs` 41986-41991) closes the NPC chat. The port does NOT perform it: it emits `set_talk_npc_none`. The chat is native from 8e3 (`talkNPC` in the snapshot since v56), so the decision is still open. Recommended option (a), undecided: the client closes its own chat only, and the managed talk state stays as it is. Option (b) is a command (an input change, needs the user's OK).
+
+### Vanilla differences and gaps (named, not changed)
+1. **Gap 9** (above).
+2. **The batch and the matrices are the caller's.** The fullscreen draws land in the caller's open batch (PointClamp in vanilla, set by the caller). `spriteBatch.End`/`Begin` and the transform matrix of the setup (`UIScaleMatrix`, `matrix = CreateScale(mapScale)`) are not modelled; the setup's `flag` (`num5 > 1`) is not returned: 8f2e reads it when it is built.
+3. **`CheckMapTargets()` (Main.cs 56450-ish, the first line of the setup) is not called here**: the render targets are the texture pipeline's (8f3a6), a caller duty.
+4. **The zoom and pan inputs outside this span are NOT built.** They write the same client-kept state and belong to the input side (and to 8f2f for the pylon pan): the zoom keys (`Player.cs` 25090-25100, `mapFullscreenScale *= 1.05` and `* 0.95`), the scroll-zoom (`Player.cs` 25390), the gamepad pan (`Player.cs` 24965-24985 and `PlayerInput.cs` 1296-1308), the pan target set in `TeleportPylonsMapLayer.cs` 106 (8f2f), and the pylon teleport writes (`Player.cs` 32499-32523, 8f2f). The caller applies them before this part, as with the other per-frame inputs.
+5. **The close paths** are 8f2e's: `Main.cs` 57187 (the worm-hole teleport) and 57218 (the close button in the fullscreen layers). `close_fullscreen` is the one write; the game menu write (`Main.cs` 17095) is the caller's.
+6. **Shared edge columns.** The hit boxes are inclusive (`<=` on both ends), so the column x = 616 (and the others at 32 steps) lies in two buttons. Vanilla does the same: a press there opens the map and also sets style 0. The port reproduces it; not changed.
+7. **The narrow stack (width under 940) sits above the screen.** Vanilla sets `num6 = 0` and the narrow `num13 = num6 - 200`, so the buttons are at y -200 to -104 (below width 940). Reproduced as read; to check at the visual compare (it may be hidden by the screen, as in vanilla, or a vanilla bug the user decides on).
+8. **Pings are local** (8f1b's named gap; the relay is step 13). The double press is recorded even when no ping is made, as vanilla does.
+9. **The map texture is one caller texture** drawn at the computed rectangle (vanilla draws the `TextureAssets.Map` texture with the same maths). The width and height are the caller texture's size. Whether the caller's texture holds the same pixels is 8f3a6's call (as in 8f1d, gap 7).
+10. **Icon colours are integers, not floats**: vanilla builds `Color(n, n, n, n)` from the alpha byte. The port passes the bytes to `draw_at` (no `color_mul`, so no truncation question here). The blood moon's `color *= 2f` (in 8f2c) is `color_mul` (decision 98).
+11. **`MapPylonTile` default** is `(0, 0)` (a Point16 with no initialiser, `Main.cs` 916); the open sets `(-1, -1)`, as vanilla.
+
+### Tests (run)
+- `cargo build --release -p trs_ui`: `Finished` (no error; no warning from `map_background.rs` or `map_view.rs`).
+- `timeout 100 cargo test --release --lib -p trs_ui map_background`: 5 passed (sky tint at 3 screen sizes, the null tile and the outside-the-world case, the wall and depth choices, the blood moon doubling with truncation, the edge band and the default index).
+- `timeout 100 cargo test --release --lib -p trs_ui map_view`: 18 passed (the zoom clamp at three starts and the world-width minimum at 1024, 1920 and 2560 wide; the position clamp; the open click with its out events and the hover sound; the hover box edge and the shared edge column; the style highlight at 200 and the style click; the hover sound on entering only; the narrow stack; the drag and the press; the captured map; the pan ease and snap and the cancel; the reset centre; the map rectangle at 8400 tiles and scale 1 (dst -4083, -855, 19899, 17983); the background before the map draw; the gate; the double-click ping at (300.5, 150); the batch default below scale 1; the close write).
+- `timeout 100 cargo test --release --lib -p trs_ui`: 543 passed, 0 failed (520 before 8f2c and 8f2d, plus 5 and 18).
+- The tests are draw-record checks on fixtures (sprite positions, sources, colours as premultiplied floats, the texture ids).
+
+### Not run
+- No vanilla compare (`tools/rewriter --mode ui-record`): the draws are checked by fixture tests only.
+- No live driver, no client play test, no visual check (the user's quiet machine).
+- The workspace build (`cargo build --release --workspace`) and the server and host C# builds were not run (the part gate is `trs_ui`, as the brief asks).
+
+### Open questions for the user
+- Gap 9: option (a) (the client closes its own chat only) or (b) (a command). Recommended: (a).
+- The narrow stack above the screen (gap 7): keep vanilla's position, or check it at the visual compare first.
+- The zoom and pan inputs (gap 4): built with the input side or with 8f2e? They are not in this span.
