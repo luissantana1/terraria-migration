@@ -38,6 +38,15 @@ pub const SELECTED_OPACITY: f32 = 1.0;
 pub const UNAVAILABLE_FADE: f32 = 0.5;
 /// `Color.White * 0.2f` for the unavailable filter's shadow icon.
 pub const SHADOW_ALPHA: f32 = 0.2;
+
+/// `SetColorsBasedOnSelectionState` of the filter and sort buttons (8g7e, `group_option`): picked `SELECTED` at 1.0, unpicked
+/// `INVENTORY_DEFAULT` at 0.7 (the same values as the constants above).
+pub const OPTION_COLORS: crate::group_option::SelectionColors = crate::group_option::SelectionColors {
+    picked: SELECTED,
+    unpicked: INVENTORY_DEFAULT,
+    opacity_picked: SELECTED_OPACITY,
+    opacity_unpicked: UNSELECTED_OPACITY,
+};
 /// The filter grid: 12 buttons per row, 32 pixels each, 2 pixels of spacing, 6 pixels of offset (the constants of
 /// `GetDisplaySettings`; the values of the first `offsetLeft` and `offsetTop` are overwritten there).
 pub const FILTER_PER_ROW: i32 = 12;
@@ -266,7 +275,7 @@ pub fn filter_button_draws(tree: &ElementTree, buttons: &[FilterButton], filters
                 let d = tree.dimensions(b.node);
                 [d.x + d.width / 2.0, d.y + d.height / 2.0]
             };
-            let (color, opacity) = if selected { (SELECTED, SELECTED_OPACITY) } else { (INVENTORY_DEFAULT, UNSELECTED_OPACITY) };
+            let (color, opacity) = crate::group_option::selection_style(selected, &OPTION_COLORS);
             let filter = if b.available { filters.get(b.option as usize) } else { None };
             let hover_name = match (filter, hovered == Some(idx)) {
                 (Some(f), true) => Some(f.name.clone()),
@@ -420,7 +429,7 @@ pub fn sort_button_draws(tree: &ElementTree, grid: &SortGrid, state: &SortState)
         .iter()
         .map(|&(node, step)| {
             let selected = state.is_selected(step as i32);
-            let (color, opacity) = if selected { (SELECTED, SELECTED_OPACITY) } else { (INVENTORY_DEFAULT, UNSELECTED_OPACITY) };
+            let (color, opacity) = crate::group_option::selection_style(selected, &OPTION_COLORS);
             OptionDraw {
                 rect: tree.dimensions(node).to_rectangle(),
                 option: step as i32,
