@@ -11732,3 +11732,26 @@ Client-kept (`IngameOptionsState`, UI-only): the statics of `IngameOptions` (sca
 Vanilla differences and gaps:
 1. Gamepad link-point lines dropped (decision 127). 2. Writes to `Main` fields are events; a slider write is visible to the label of the NEXT frame (vanilla's same-frame re-read of the written field does not occur in these cuts, except `temporaryGUIScaleSlider`, which is kept in the state, so equal). 3. The social invite tab is input-gated (`can_invite_social`), false in 1.0. 4. `Open`/`Close` write sequences are events in vanilla's order. 5. `Math.Round` is banker's rounding of the f32 product widened to f64, printed as an integer (a negative zero would print "0", vanilla "-0"; unreachable for these values). 6. The default `DrawInvBG` colour is `(63,65,151,255) * 0.785f` truncated per channel (decision 98); the first panel colour is `(33,15,91,255) * 0.685f` (alpha 174, as XNA).
 Not run: no vanilla compare, no draw record of layer 14, no play test, no visual check. The dispatcher that calls `draw_a1`, `draw_a2` and the next cuts in order (and `Draw`'s end) is a4's.
+
+## 8g4a3-a5 status (2026-12-16): `IngameOptions.Draw` 838-1467, the helpers 1468-1607 and the layer dispatcher DONE (compile and unit tests only; `trs_ui` lib 1100 passed, 0 failed); one code commit for the three parts; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no new dependency, no live driver, no vanilla compare, no visual check
+
+Files (`rust/crates/trs_ui/src/`): `ingame_options_c.rs` (`draw_a3`: rest of category 1 (838-897), category 2 (899-1091), category 3 up to `Main.mouseColor` (1092-1220); ends with `Pass::row` 4 and `anchor_r.x` reduced by `num23`), `ingame_options_d.rs` (`draw_a4`: category 3 from 1221 (border colour bars, lock-on, smart cursor rows) and the end of `Draw`), `ingame_options_e.rs` (`MouseOver`, `GetExpectedRectangleForNotification`, `DrawValue`, the dispatcher `draw`, the layer `layer`; 9 tests), additive edits to `ingame_options.rs` (`ColorSliders`, `OptionsHook`, `draw_value_bar_with`, `Frame::bar_row`, inputs and events) and `menu.rs` (`MenuOption` and `MenuSettings` additions). The cut between a3 and a4 is at 1220/1221 (a3 is 383 C# lines, a4 247 plus the tail).
+
+Layer wiring: the layer is `Vanilla: Ingame Options` (`DrawInterface_11_IngameOptionsMenu`, Main.cs 47162; the plan's "layer 14" is its position in the numbering). Following `chat_layer.rs`, `layers::LayerTable::vanilla` already names it (UI scale); `ingame_options_e` carries `LAYER_NAME`, `LAYER_SCALE` and `layer(c, window_open) -> bool` (true when closed, false when open, as vanilla; hooks `MapOrMinimap`, `SetZoomUi`, `RestartBatchUiMatrix`, then `draw`, then `InteractItemIcon`). `draw(c)` is the `Draw` body entry. The layer table is not changed.
+
+New caller inputs (`IngameOptionsInput`): `is_full_screen`, `pending_resolution`, `display_modes`, `bg_scroll`, `mouse_color_slider` and `mouse_border_color_slider` (`ColorSliders` h, s, l, alpha), `smart_cursor` (the existing `SmartCursorInput`, incl. lock-on mode); `MenuSettings.opaque_box_behind_tooltips`. Existing settings fields cover the rest.
+
+New out events: `SetMenuMode(25 or 252)` (the colour bars write it while hovered), `ToggleFullScreen`, `CycleFrameSkipMode`, `NextLightMode`, `CycleLockOnMode`, `SetResolution { width, height }` (pending values then `SetResolution`), `SetColorSlider { border, hsl, alpha }`, `SetLegacyBars` (`ApplyToMainLegacyBars`), `SetMouseTextFlag`, `MouseText`; `SetOption` with new `MenuOption::BossLifeText`, `OpaqueBoxBehindTooltips`, `BgScroll`, `CaveParallax` (written with the scroll), plus the existing `QuickTrash`, `MouseColour`, `MouseBorderColour`, smart cursor options. Draw records: `OptionsDraw::Hook(OptionsHook)` for the calls into other parts (`SettingsButton`, `ClearMouseText`, `GuiBarsDraw`, `DrawMouseOver`, `RestartBatchForCursor`, `DrawCursor`).
+
+Client-kept structs: none new (`IngameOptionsState` as in 8g4a1-a2).
+
+Tests: full draws per category 0-3 (text, sprite, hook and panel counts; bars are 169 sprites each: 5 / 1 / 1 / 7 bars), clicks on three rows (quick trash cycle, full screen, lock-on), the resolution cycle, a bgScroll drag (both writes), a cursor hue drag (slider, colour, no-sound), the layer return values, the helpers.
+
+Gaps and vanilla differences:
+1. Gamepad lines out (decision 127): the `SetPosition` loops, `INGAMEOPTIONS_BUTTONS_RIGHT`, `OPTIONS_BUTTON_SPECIALFEATURE`, `PlayerInput.UsingGamepad` bar sync (1237), `DrawGamepadInstructions`.
+2. The colour page writes (`SetHSL`, `mouseColor`) happen every frame in vanilla; here the events are emitted only when the value changes (an equal write is a no-op, so the state is equal).
+3. An empty `display_modes` list writes no resolution (vanilla reads `displayWidth[0]`; the array is never empty).
+4. `hsl_to_rgb` is `trs_present::npc_draw::hsl_to_rgb` (the existing `Main.hslToRgb`); the opacity bar's `Color.Lerp` is truncating as the other lerps (decision 98).
+5. `DrawValue` is ported but nothing in `Draw` calls it (as in vanilla).
+6. The `Draw` tail's calls (`DrawInterface_29_SettingsButton`, `GUIBarsDraw`, `DrawMouseOver`, `DrawCursor`) are hooks the host runs, not drawn here.
+Not run: no vanilla compare, no draw record of the layer, no play test, no visual check.
