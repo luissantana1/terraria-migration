@@ -7319,3 +7319,51 @@ run against vanilla: no probe, no battery, no census, no oracle (VALIDATION_RULE
 ### Handoff (to 8e1b; NOT started)
 - Next run: 8e1b (layer 33 and the mouse text core). It needs the decision about the smart-interact owner only for the cursor, not for the text. The text core takes `mouseTextColor` as the existing `TextInput.pulse` input.
 - Nothing pushed; the local commits are `9aa749d` (code) and the docs commit after it.
+
+## 8e1b status (2026-12-15): the mouse text (layer 33, instrument text, plain box, pending pass) DONE as draws and state (compile and unit tests only); no bump, no input bit, no CALL op, no ABI change, no new snapshot field, no live driver
+
+Code: commit `0457479` (`rust/crates/trs_ui/src/mouse_text.rs` new, `lib.rs` one line). This section is the docs commit after it. Nothing was
+run against vanilla: no probe, no battery, no oracle (VALIDATION_RULES item 1). The unit tests pin the formulas of the pristine code.
+
+### What is in (exact)
+- `MouseTextCache` (`_mouseTextCache`): `set` = `MouseText` (Main.cs 20354-20366: replaced unless the held cache has `noOverride`),
+  `text` = the plain overload, `clear` = the two flags of `MouseOversClear` (47511). `Hacked` holds the four hack values (-1 none).
+- `MouseTextState { cache, instrument_fix_hack, master }` (client-kept, UI-only). `MasterColor` = `Main.masterColor` and its direction
+  (new client value, ticked by `tick`, the `masterColor` part of `DoUpdate_AnimateCursorColors` 18424-18434).
+- `rare_color` = `baseColor` of `MouseTextInner` (20437-20507): rarities -13, -12 (disco), -11, -10, -1, 1 to 10, 11 and up, then the
+  difficulty colours 1 and 2. The alpha is the pulse. `plain_box` = the early returns, the position (mouse +14, hacks, `ThickMouse` +6,
+  carried item +34), the clamp (40 px margin; hacked screen when both hacks are set), and the colour. `draw_plain_box` draws it with
+  `draw_with_shadow` (spread 2, as `DrawColorCodedStringWithShadow`); the pulse is `TextInput::pulse` (`mouseTextColor`, decided 2026-12-08).
+- `instrument_key` (the guitar and drum bands, Main.cs 46404-46456) and `instrument_text` (the gate 46380-46383 and the fix counter 46384-46390).
+- `draw_mouse_text_layer` = `DrawInterface_33_MouseText` (46346-46376): the hover name (with the opaque-box hack at mouse +6), the ruler text
+  (`RULER_COLOR`, digits only), then the instrument (blocked by a valid cache, as vanilla).
+- `draw_pending_mouse_text` = `DrawPendingMouseText` (45954-45969) without `DrawGamepadInstructions`: when valid, the box, the cursor again
+  (unless the map is full screen), `noOverride` cleared. `display_fake_item_text` = the `MouseText("", 0, 0)` part of `DisplayAndGetFakeItem`.
+- Test support: `mouse_text::test_support` (cfg test): a synthetic font set (one glyph per printable ASCII character, 6 px advance, 16 px
+  lines, a real glyph page) and the cursor sizes; shared with `item_tooltip`.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: exits 0, no errors (the log is `Finished \`release\` profile [optimized] target(s) in 0.04s` on the re-run).
+- `timeout 100 cargo test --release --lib -p trs_ui mouse_text`: `test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 154 filtered out; finished in 0.02s`.
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 180 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- Not run: any probe, `--mode ui-record`, the C# builds (no C# touched).
+
+### Gaps (not done in 8e1b, and why)
+1. **The hover item path is blocked:** `plain_box` returns `Blocked` when `HoverItem.type > 0` (the item tooltip, 8e1c; the shell is written
+   in 8e1c, the caller dispatch waits for 8e1d-f). A buff tooltip is `Blocked` too (8e1g).
+2. **`DrawGamepadInstructions`** (layer 35's, 8e1k) is not called by the pending pass.
+3. **`DisplayAndGetFakeItem` and `ClearHoverItem`** write `HoverItem` (an item record): the caller makes those writes.
+4. **`musicDist`** (the instrument distance, the player record) is a caller input: it is not in the snapshot (a gap, not decided here).
+5. **`pushWidthX`** of `MouseText` is never read by vanilla: not stored.
+6. **The live driver:** no code calls these functions per frame yet (the layer driver is 8e); `MouseOversClear` is `MouseTextCache::clear`.
+7. **The draw record was not compared with vanilla** (the expected positions were worked out from Main.cs with a synthetic font; the real
+   glyph widths are the user's later compare).
+
+### Decisions needed (not decided here; nothing invented)
+1. **The XNA float-to-byte rounding of the constant colours:** `RULER_COLOR` (0.9 * 255 = 229.5, truncated to 229), `HC_COLOR` (0.1 * 255 = 25.5,
+   truncated to 25). If XNA rounds, these are off by one (the ruler's blue, the hardcore colour's blue). To confirm; the constants are in one place.
+2. **`masterColor` is a new client-kept UI-only value** (`MasterColor`, 1.0 start, ticked per tick, the Rarity -13 colour): it follows the
+   decision 22 rule (not in the snapshot, the simulation does not read it). Confirm.
+3. **The instrument strings** come from `trs_lang` through the caller's `resolve` (vanilla resolves the key twice; the second is the identity).
+
+### Handoff (to 8e1c, DONE in the next section)
