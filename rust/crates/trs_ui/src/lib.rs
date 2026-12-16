@@ -6,6 +6,7 @@ pub mod buff_tooltip;
 pub mod chat;
 pub mod chat_glyph;
 pub mod chat_item;
+pub mod chat_box;
 pub mod chat_message;
 pub mod chat_monitor;
 pub mod chat_tags;
