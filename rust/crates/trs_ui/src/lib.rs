@@ -18,6 +18,7 @@ pub mod character_list_item;
 pub mod character_preview;
 pub mod character_select;
 pub mod character_creation;
+pub mod creation_actions;
 pub mod creation_buttons;
 pub mod creation_cloth;
 pub mod creation_info;

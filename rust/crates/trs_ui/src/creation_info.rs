@@ -355,7 +355,7 @@ mod tests {
             crate::widgets::Widget::Text(t) => assert_eq!(t.text, "LegacyMenu.29"),
             _ => panic!(),
         }
-        assert_eq!(s.ui.tree.sounds, vec![12]);
+        assert_eq!(s.ui.tree.sounds, vec![12, 12], "the build's Click_CharInfo tick, then the press");
         s.prepare_difficulty_buttons();
         match &s.tree().get(hard).widget {
             crate::widgets::Widget::DifficultyButton(b) => assert!(b.selected),

@@ -330,6 +330,7 @@ pub struct CharCreationScreen {
     pub(crate) categories: crate::creation_voice::CategoryNodes,
     pub(crate) info: crate::creation_info::InfoNodes,
     pub(crate) hsl: crate::creation_info::HslNodes,
+    pub(crate) back_create: crate::creation_actions::BackCreateNodes,
     /// The new player (`Main.PendingPlayer`).
     pub player: PendingCharacter,
     pub state: CharCreationState,
@@ -476,6 +477,7 @@ impl CharCreationScreen {
         }
         tree.set_padding(panel, 0.0);
         tree.append(outer, panel);
+        let back_create = crate::creation_actions::make_back_and_create_buttons(&mut tree, &assets, &texts.get("UI.Back"), &texts.get("UI.Create"), outer);
         let preview = make_char_preview(&mut tree, &assets, panel);
         // `uIElement2` (the categories bar): full width, 50 high, padding top 4.
         let top = element(&mut tree, SD::new(0.0, 1.0), SD::new(50.0, 0.0));
@@ -509,6 +511,7 @@ impl CharCreationScreen {
             categories,
             info,
             hsl,
+            back_create,
             player,
             state: CharCreationState::default(),
             texts,
@@ -520,9 +523,10 @@ impl CharCreationScreen {
         };
         screen.update_color_pickers();
         screen.update_difficulty_description();
-        if let Widget::ColoredImageButton(c) = &mut screen.ui.tree.get_mut(screen.categories.char_info).widget {
-            c.selected = true;
-        }
+        // `Click_CharInfo(null, null)` (the tick at the build, as vanilla), then `initialState` and `dirty`.
+        screen.click_category(category::CHAR_INFO);
+        screen.state.initial_state = screen.player_template_values();
+        screen.state.dirty = false;
         screen
     }
 
@@ -556,8 +560,8 @@ impl CharCreationScreen {
     }
 
     /// The handlers of one event (vanilla's `OnLeftMouseDown` and the hover handlers of the screen's elements).
-    pub(crate) fn handle(&mut self, ev: &MouseEvent, _caller: &mut CreationCaller) {
-        if self.handle_hair(ev) || self.handle_armor(ev) || self.handle_pitch_press(ev) || self.handle_difficulty(ev) || self.handle_hsl_slider_press(ev) {}
+    pub(crate) fn handle(&mut self, ev: &MouseEvent, caller: &mut CreationCaller) {
+        if self.handle_actions(ev, caller) || self.handle_hair(ev) || self.handle_armor(ev) || self.handle_pitch_press(ev) || self.handle_difficulty(ev) || self.handle_hsl_slider_press(ev) {}
     }
 
     /// `UIHairStyleButton.LeftMouseDown` (`_player.hair = HairStyleId`, the tick, then the base: `RecordThatHairWasSelected`,
@@ -789,7 +793,7 @@ mod tests {
         assert!(out.is_empty());
         assert_eq!(s.player.hair, 9);
         assert_eq!(s.state.last_selected_hairstyle, Some(9));
-        assert_eq!(s.ui.tree.sounds, vec![12]);
+        assert_eq!(s.ui.tree.sounds, vec![12, 12], "the build's Click_CharInfo tick, then the press");
     }
 
     #[test]
