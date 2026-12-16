@@ -9172,3 +9172,9 @@ Caller callbacks and gaps (no decision, recorded):
 
 ### Handoff
 8e3 closes compile-only. The next step is the user's decisions above (2 first, since 8e3e is blocked), then the live compare of 8e3a-8e3l (no run until the user says so, plan 70 "Waiting on the user").
+
+## Decision 106 (2026-12-16, user, via the parent session): chat send stays in C# for now
+- **106 (amends decision 102 and the "new command, game handles it" answer): chat send "Keep it in C# for now".** Chat lines and chat commands keep going through the existing managed path. No text ABI, no snapshot bump, no kind 16 code. The SendChat out event (8e2) is handed to the managed side as it is. Revisit at the netcode step (13).
+- **8e2m is DEFERRED, not blocked.** The sim does not process chat commands; `/roll` and `/rps` therefore need no RNG decision now (they run in the managed game as in vanilla).
+- **Kind 16 (entry 910) is NOT built.** A validation-only record has no use: it would carry no text and no sim effect, and adds a command kind for nothing. Not added.
+- Stale text above that says 8e2m "waits for decision 2" or "is built in a later step" is superseded by this entry.
