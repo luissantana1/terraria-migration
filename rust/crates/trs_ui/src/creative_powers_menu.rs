@@ -5,8 +5,8 @@
 //!
 //! Pattern A for the layout: the container, the four strips and the sub-category sliders are elements of the port's tree
 //! (`tree.rs`), and each strip is a `PowerStripUIElement` (`creative_powers_helper.rs`). The buttons are `GroupOptionButton`s
-//! (`group_option.rs`) with their icon child. The infinite items window is a placeholder element with its layout only (its content is
-//! 8g8b and 8g8c).
+//! (`group_option.rs`) with their icon child. The infinite items window is an element with its layout here; its content is built by
+//! `creative_infinite::build` (8g8b) and its sacrifice page by 8g8c.
 //!
 //! Caller inputs ([`MenuInput`], none is read from the game): the power buttons, sliders and option buttons that the powers add
 //! (`CreativePowers.cs`, not ported here: their icon, kind, unlock and permission state, current value, the value a click sends and the
@@ -213,7 +213,7 @@ pub struct CreativeMenuNodes {
     pub time_strip: StripNodes,
     pub weather_strip: StripNodes,
     pub personal_strip: StripNodes,
-    /// The infinite items window's placeholder (8g8b, 8g8c fill it).
+    /// The infinite items window's element, empty until `creative_infinite::build` fills it (8g8b; the host calls it after `open`).
     pub window: NodeId,
     /// The infinite items button (category 1), whose notification icon is drawn over it.
     pub infinite_button: NodeId,

@@ -483,7 +483,7 @@ fn sort_or_filter_button(tree: &mut ElementTree, assets: &Assets, top: NodeId, t
 
 /// `UIWrappedSearchBar` (`UIWrappedSearchBar.cs`): the search button, the search box with the text (`UISearchBar`) and the
 /// cancel button. Returns the bar and the box.
-fn search_bar(tree: &mut ElementTree, assets: &Assets, top: NodeId) -> (NodeId, NodeId, NodeId) {
+pub(crate) fn search_bar(tree: &mut ElementTree, assets: &Assets, top: NodeId) -> (NodeId, NodeId, NodeId) {
     let bar = tree.new_element("UIWrappedSearchBar", KIND_ELEMENT);
     {
         let e = tree.get_mut(bar);
@@ -576,7 +576,7 @@ pub(crate) fn show_search(tree: &mut ElementTree, nodes: &Nodes, contents: &str,
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::style::CalculatedStyle;
     use crate::textdraw::{FontEntry, TextFonts};
@@ -584,7 +584,7 @@ mod tests {
     use std::rc::Rc;
 
     /// Five empty fonts (no glyphs): the layout tests measure no text.
-    fn empty_fonts(a: &mut Assets) -> Rc<TextFonts> {
+    pub(crate) fn empty_fonts(a: &mut Assets) -> Rc<TextFonts> {
         let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
         let entries = (0..5)
             .map(|_| {
