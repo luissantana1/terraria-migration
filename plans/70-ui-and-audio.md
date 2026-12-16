@@ -12011,3 +12011,13 @@ Codes: `509282f` (a), `48b52ca` (b), the emote test commit (c; see `git log`). N
 ### Open (not decided here)
 1. Sacrifice target: the brief said the held/mouse item; pristine sacrifices the sacrifice slot's item. Built to the pristine behaviour (item and count are sender facts, re-checked by the executor). The other research route (shift or research-cursor click on an inventory item, `ItemSlot.TryResearchingItem`, which also acts on the mouse item) is not part of kind 22: it stays in the slot command kinds (`SLOT_ALT_FLAG_JOURNEY`).
 2. The sender needs the slot's stack, which `SacrificeRequest` does not carry; add it to the request when the sender is written.
+
+## 8g final decisions record (2026-12-16)
+
+User decision: the Mono collation table `trs_ui/src/culture_collation.bin` (396 KB, dumped from the game install) stays gitignored and is rebuilt locally from the game install with `tools/gen-culture-collation.sh`; it is never committed and the host does not load it at run time. A clean checkout builds (`build.rs` writes an empty file) and falls back to the case-insensitive, lower-case-first approximation, with the table tests skipped.
+
+Open items carried out of 8g (none started; 8h not started):
+1. Kind 22 SACRIFICE sender: the sender needs the sacrifice slot's stack (`count == min(remainder, slot stack)`), and `SacrificeRequest` does not carry it yet.
+2. Wiring the custom currency purchase rule (`terraria_rs/src/player/custom_currency.rs`) into `shop_buy.rs`: needs all four banks' rows in the item rows or on the managed side.
+3. Glyph style field: `GlyphParams` gets a style field so the controls screen's glyph style button changes the glyph rows (touches the shared text draw).
+4. Decided differences recorded: IME candidate panel dropped for 1.0; the stricter template JSON reader (rejects comments, single quotes, unquoted names); sorts follow Mono's culture-aware compare (28 of 360000 random pairs differ, mostly expansion letters at string end; the prolonged-sound-mark tie-break is not reproduced).
