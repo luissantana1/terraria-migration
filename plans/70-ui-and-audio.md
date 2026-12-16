@@ -8507,12 +8507,12 @@ Compile-only (VALIDATION_RULES item 1): every part builds and its unit tests pas
 | part | what | status | commits |
 |---|---|---|---|
 | 8e2a | chat tag grammar and item option grammar (`chat_tags.rs`) | DONE (13 fixture tests) | code `21983f9`; scope `2a0d820`; status `3e0abec` |
-| 8e2b | item snippet, slot draw at context 14 (`chat_item.rs`) | DONE; the refused-prefix roll and the box glue are open (D3, D7) | code `b39bba7`; status `1232d70` |
+| 8e2b | item snippet, slot draw at context 14 (`chat_item.rs`) | DONE; the refused-prefix roll and the box glue are open (D3, D6) | code `b39bba7`; status `1232d70` |
 | 8e2c | glyph snippets in full (`chat_glyph.rs`) | DONE; Steam auto row Blocked (D14) | code `55b36a3`; status `27106ae` |
 | 8e2d | achievement snippet | BLOCKED by 15b (achievement data not ported) | none |
-| 8e2e | chat line containers (`chat_message.rs`) | DONE; closed-chat cut at 600 ticks (D9) | code `cb92da1`; status `27106ae` |
+| 8e2e | chat line containers (`chat_message.rs`) | DONE; closed-chat cut at 600 ticks (D8) | code `cb92da1`; status `27106ae` |
 | 8e2f | `RemadeChatMonitor` state (`chat_monitor.rs`) | DONE | code `e84b783`; status `aaaaf61` |
-| 8e2g | `RemadeChatMonitor.DrawChat` (`chat_monitor.rs`) | DONE; the glue and the tag build are open (D7, D8); correction `08dbd44` | code `abe2d40`; status `aaaaf61`, `08dbd44` |
+| 8e2g | `RemadeChatMonitor.DrawChat` (`chat_monitor.rs`) | DONE; the glue and the tag build are open (D6, D7); correction `08dbd44` | code `abe2d40`; status `aaaaf61`, `08dbd44` |
 | 8e2h | `LegacyChatMonitor` | SKIP proposed (not used by this build, Main.cs 68175); awaits D11 | none |
 | 8e2i | `Main.DrawPlayerChat`, the box (`chat_box.rs`) | DONE; the TextBack name check open (D17) | code `e90a09e`; status `aaaaf61` |
 | 8e2j | chat input state machine (`chat_input.rs`) | DONE; the send path is an out event (D1) | code `77e1cf9`; status `bd9da8c` |
@@ -8542,7 +8542,7 @@ The numbers of the 8e2 sections collide (13 is used for the closed-chat fade in 
 - **D6. Item box glue: shape and order** (8e2b decision 12; 8e2g decision 12). The monitor and the box take a caller callback (`item_box`), run after each row's text; the alternative is a closure inside `draw_snippets` (a change to shared `textdraw.rs`). Also: the draw order inside a row (8e2g gap 1: vanilla draws the item box in place; the port draws the boxes after the row's text). A call-order difference only; confirm before the first draw compare.
 - **D7. Item tag build site and the roll source** (8e2g decision 13; the numbering clash with 8e2e 13 is resolved here as D7). Where the `ItemTag` is built (at parse time in the container, as vanilla's `ItemTagHandler.Generator`) and where the rolls of D3 come from. Needed before any real item draw in the chat.
 - **D8. Closed-chat fade** (8e2e decision 13). Vanilla has no alpha: a line shows while its timer is above 0 and then disappears at tick 600. The port follows that. A soft fade would be a vanilla difference (user decision).
-- **D9. The `RemadeChatMonitor` width and cut** is not a decision (no open question): the wrap uses `Main.ChatLineWidthLimit` (8e2f). Listed only so the close-out is complete. (Duplicate of D8 in the 8e2e numbering: the cut is D8.)
+- **D9. (withdrawn: not an open question.)** The monitor's wrap width is `Main.ChatLineWidthLimit` (8e2f), a caller input. The closed-chat cut is D8.
 - **D10. Overhead bubble state** (8e2k, new). `chatOverhead` (`timeLeft`, text, colour) is a player field, ticked by the host (service 201000), not in the snapshot. Client value, or snapshot field (needs the user's OK)?
 - **D11. `LegacyChatMonitor`** (scope 3; 8e2h). Skip (proposed) or port for the parity record.
 
