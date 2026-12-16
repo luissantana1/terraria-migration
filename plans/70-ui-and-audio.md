@@ -7941,3 +7941,61 @@ The section carries `lost_coins` only. The dropped line's text (`Game.DroppedCoi
 5. **The FFI push and read have no unit test**: the sweep is the check of the round trip. The decoder and the layout are unit-tested (`ui_tests`).
 6. **The rule files are not edited** (the parent does): `CLAUDE.md` line 12 says "Snapshot: v54" and needs v55 (the UI section, decision 94); `VALIDATION_RULES.md` needs a v55 row.
 7. **Vanilla differences**: none introduced by this step (no draw, no command, no input). The respawn skip still does nothing on the death screen until decision 95's command exists.
+
+## 8e1 follow-up C status (2026-12-15): kinds 13, 14, 15 (decision 95) DONE as commands (compile and unit tests only); the respawn skip is NATIVE, the talk and the elder slime's free DECLINE to the managed body; two CALL ops PROPOSED, none added; no snapshot bump, no input bit, no ABI change beyond entries 907-909, no client value, no live sender
+
+Code (one commit per kind, each with its tests): kind 13 `8c763b7` (`player/respawn_skip_cmd.rs`), kind 14 `48c2782` (`player/npc_talk_cmd.rs`), kind 15 `c93e20d` (`player/elder_slime_free_cmd.rs`). Shared wiring in each commit: `player.rs` (`PLAYER_ENTRY_RESPAWN_SKIP` = 907, `PLAYER_ENTRY_NPC_TALK` = 908, `PLAYER_ENTRY_ELDER_SLIME_FREE` = 909; `PLAYER_LOCAL_CMD_RESPAWN_SKIP` = 13, `PLAYER_LOCAL_CMD_NPC_TALK` = 14, `PLAYER_LOCAL_CMD_ELDER_SLIME_FREE` = 15; `PLAYER_ENTRY_SLOTS` stays 912), `player/u56_slot.rs` (`admits`, the three arms in `advance`). The "not wired" assertions were moved up one entry in each commit (craft, reforge, u56 x3, inv sort, shop buy, and the new modules). This section is the docs commit after `c93e20d`.
+
+### Entries and layouts (all three: `ints[0..3]` of the command record; `ints[2]` reserved 0 in each)
+| kind | entry | `ints[0]` | `ints[1]` | `ints[2]` | Output |
+|---|---|---|---|---|---|
+| 13 RESPAWN_SKIP | 907 | facts word `SkipWord`: bit 0 `AllowsRespawnTimerSkip()` (managed-side: the NPC and boss blockers, moon and event, `pvpDeath`, the `deadTime` lockout), bit 1 the jump edge (`Utils.JustBecameTrue`); bits 2..31 reserved | reserved 0 | reserved 0 | DONE (no operands) |
+| 14 NPC_TALK | 908 | the NPC slot (0..200) | facts word `TalkWord`: bit 0 hovered (`flag2`), 1 click (`mouseRight && npcChatRelease`), 2 in reach (`worldRegion.Intersects`), 3 smart cursor's NPC, 4 `ownedProjectileCounts[651] > 0`, 5 `talkNPC == i`; bits 6..31 reserved | reserved 0 | declines always |
+| 15 ELDER_SLIME_FREE | 909 | the NPC slot (0..200) | facts word `FreeWord`: bit 0 hovered, 1 click, 2 `talkNPC == i`, 3 has item 327 (`FindItemInInventoryOrOpenVoidBag != -1`); bits 4..31 reserved | reserved 0 | declines always |
+
+Item rows: none for the three (907-909 fall through `player_item_rows` to 0; asserted in each module's test). Kind 13 reads only the record; kinds 14 and 15 read the NPC rows (`ctx.npc(slot)`: `active`, `npc_type`, `town_npc`, `ai_style`, `ai[0]`, `ai[3]`).
+
+### Verdicts (pristine order; each module's `*_verdict` enum)
+- **Kind 13 (`skip_verdict`):** `Malformed` (a negative or reserved word, a nonzero reserved int); `Multiplayer` (`netMode != 0`: declines, as the craft and the reforge do); `NotDead` (`record.dead`; the death screen draws only when dead); `Ghost` (`record.ghost`, the sim's own check of `AllowsRespawnTimerSkip`); `NotAllowed` (bit 0); `NoEdge` (bit 1); `NoTimer` (`respawnTimer <= 0`); `Skip`.
+- **Kind 14 (`talk_verdict`):** `Malformed`; `NoNpc` (no row, or inactive); `ElderSlime` (type 685: kind 15's branch); `NotHoverable` (the hover gate's exclusions: 85, 341, 629 and AI style 87 unless `ai[0] != 0`; 694 with `ai[3] == 3`; 690; 488); `NoHover`; `NotTarget` (flag3: the smart cursor's NPC, or a town NPC or a listed type in reach; then cleared by 651, `record.stinky` and `record.mouse_interface`); `Dead` (`record.dead`); `NoClick`; `AlreadyTalking`; `TileInteraction` (`record.tile_interaction_happened`); `Talk` (valid, declines).
+- **Kind 15 (`free_verdict`):** `Malformed`; `NoNpc`; `NotElderSlime` (type != 685); `NoHover`; `Dead`; `NoClick`; `AlreadyTalking`; `TileInteraction`; `NoSlime`; `Free` (valid, declines).
+
+### What is native
+- **Kind 13 only.** `Skip` writes two sim fields in the player record: `release_jump = 0` (`LocalPlayer.releaseJump = false`) and `respawn_timer = 1` (`SkipRespawnTime()`, Player.cs 39411). `SkipRespawnTime` has no host effect (no sound, no text: the skip TEXT is a draw, in layer 35, and is already in 8e1k/8e1 follow-up A), so no CALL op is needed. Returns DONE.
+- The sim's own gates for kind 13 are native: dead, ghost, the timer, the multiplayer decline.
+
+### What declines (nothing is written; the managed click runs)
+- **Kind 14 (talk), every verdict.** `SetTalkNPC(i)` runs `IngameUIWindows.CloseAll(quiet: true)`, `player.dropItemCheck()`, the `talkNPC` setter, `npcChatText = nPC.GetChat()` (a localized chat string) and `SoundEngine.PlaySound(24)`. These are managed state and host effects. `talkNPC` is not a sim field (it is read and written through CALL 615 and 618, which exist; a native write of `talkNPC` alone would leave the close, the drop, the chat and the sound undone). So the verdict validates and declines.
+- **Kind 15 (elder slime), every verdict.** `TryFreeingElderSlime` takes the item (the inventory is the sim's, but the void bag is the container store), then `NPC.TransformElderSlime(i)` sets the static `unlockedSlimeOldSpawn`, sends a net message, `nPC.Transform(679)` and a particle spawn, then `SoundEngine.PlaySound(22)`. The transform is managed, so the item take cannot be done alone: declines.
+
+### Proposed CALL ops (PROPOSED for the user, NOT added; no constant in `player.rs`)
+1. **`SLOT_FX_NPC_TALK` = 15** (`PLAYER_CALL_SLOT_FX` op 15, for kind 14). Args: the NPC slot (`i2`). Executor (C#, `PlayerSlotCalls.cs`, local player only): re-checks `Main.npc[slot]` (active, the gate of `HoverOverNPCs`), then `IngameUIWindows.CloseAll(quiet: true)`, `player.dropItemCheck()`, `player.SetTalkNPC(slot)`, `npcChatText = nPC.GetChat()`, `SoundEngine.PlaySound(24)`, and the managed click flags (`npcChatRelease = false`, `releaseInventory` on the gamepad). Then the native side can run `Talk` as DONE. This needs the user's go.
+2. **`SLOT_FX_ELDER_SLIME_FREE` = 16** (for kind 15). Args: the NPC slot. Executor: `TryFreeingElderSlime(slot)` (the item take, inventory or void bag, managed), `NPC.TransformElderSlime(slot)`, `SoundEngine.PlaySound(22)`. After that the item take could move native (a sim row write) only with the transform still managed; that split is not proposed here.
+
+Both ops are needed before kinds 14 and 15 can run natively. Until the user approves them the two clicks stay in the managed body, which is today's behaviour (no vanilla difference).
+
+### Gaps (not done in 8e1 follow-up C, and why)
+1. **No live sender.** The C# side does not send kinds 13-15 and does not compute their facts words (the managed-side bits: `AllowsRespawnTimerSkip()`, the jump edge, the hover and the click edges, the reach and the 651 count, the item scan). Nothing is sent, so nothing changes in the game.
+2. **Kind 14 misses one vanilla gate:** `CurrentlyShimmerTransparent` (the NPC's shimmer rule with `detectCreature`) is not in the facts word or the row (the rows carry no shimmer bit for this). A talk click on a shimmer-transparent NPC would validate as `Talk`; no effect now (the click declines). It must be added before op 15 runs natively.
+3. **Kind 13 timer gate:** `respawnTimer > 0` (`NoTimer`) is not a vanilla check: the draw calls `SkipRespawnTime` whenever the skip is allowed and the edge fires. The gate declines a dead player whose timer has run out (he respawns this tick), so the managed draw keeps its vanilla effect there. If the user prefers the vanilla rule, drop the check (a one-line change) and check the timing against the respawn in the update.
+4. **Kind 13 timing:** the managed draw runs in the frame's draw pass; the native skip runs in the player update (the command is applied in that update). The order difference (the skip set before or after this tick's respawn countdown) is not measured. The respawn timer decrement is in `u38_dodge_dead_ghost.rs` (line ~296).
+5. **Kind 13 `releaseJump`:** written as the record's `release_jump`. The record is the local player's (the same as `LocalPlayer.releaseJump`), assumed, not checked against the host packer.
+6. **Multiplayer:** kinds 13 and 14 and 15 decline when `netMode != 0` (kind 13 only; kinds 14 and 15 decline by their verdicts' managed effects). The multiplayer rule for the respawn skip is the user's to confirm.
+
+### Decisions needed (nothing invented here)
+1. **CALL op 15 `SLOT_FX_NPC_TALK`** (for kind 14): approve or refuse (the talk click is then native, the managed body stays for the effects).
+2. **CALL op 16 `SLOT_FX_ELDER_SLIME_FREE`** (for kind 15): approve or refuse.
+3. **The kind 13 timer gate** (gap 3): keep the `respawnTimer > 0` decline, or follow vanilla exactly and drop it.
+4. **The multiplayer decline** of kind 13 (gap 6): keep it (the craft and reforge rule) or allow the local skip in multiplayer.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace` (kind 13, after the wiring): `    Finished \`release\` profile [optimized] target(s) in 35.31s` (no error).
+- `timeout 100 cargo test --release --lib -p terraria_rs` (kind 13): `test result: ok. 1826 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s` (the earlier run had two stale "907 is not wired" assertions in `u56_slot.rs` (inv sort and shop buy) and one packed-field copy in the new tests: fixed before this run).
+- `cargo build --release --workspace` (kind 14): `Finished` (no error, no warning from the new file).
+- `timeout 100 cargo test --release --lib -p terraria_rs` (kind 14): `test result: ok. 1837 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.66s`.
+- `cargo build --release --workspace` (kind 15): `    Finished \`release\` profile [optimized] target(s) in 35.73s` (no error).
+- `timeout 100 cargo test --release --lib -p terraria_rs` (kind 15): `test result: ok. 1845 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s`.
+- Not run, by the rule: sweeps, censuses, batteries, oracle runs, `--mode ui-record`. No C# touched, so `tools/build-server.sh` and `tools/build-host.sh` were not run for this step.
+
+### Split (plan 70 "8e1 scope")
+8e1 follow-up C: kinds 13-15 DONE as commands (above). Left: the two CALL ops (the user's go), the sender (C#, not started), the shimmer bit for kind 14 (gap 2), and the snapshot-free facts (the managed side computes them every tick).
