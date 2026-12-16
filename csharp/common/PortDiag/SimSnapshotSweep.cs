@@ -757,3 +757,141 @@ internal static class SnapContainerFixture
 		}
 	}
 }
+
+// Plan 70 8d6e (decision 74; the end-of-8d sweep's non-vacuity fixture, user decision 2026-12-15): SNAP_STATIONS_FIXTURE=1 (off by
+// default, oracle copies only) makes the crafting stations non-vacuous. The oracle world has no station near the owner, and vanilla
+// computes Player.adjTile only while the inventory is open or a station is used, so the sweep saw zero set bits. Each tick the owner
+// gets station tiles 17 (furnace), 18 (workbench), 77 (hellforge) and 114 (tinkerer's workshop) in its reach box, and one liquid tile
+// each of water, honey and lava (liquid 255). Vanilla's Player.AdjTiles() then computes adjTile and the three liquid flags from them,
+// as the managed player does; the snapshot carries that. Managed writes only (through TileGridBridge, as the other fixtures do).
+internal static class SnapStationsFixture
+{
+	internal static readonly bool On = PortDiagEnv.Get("SNAP_STATIONS_FIXTURE") == "1";
+	private static readonly int[] Stations = { 17, 18, 77, 114 };
+	internal static long Ticks;
+
+	internal static void Run()
+	{
+		if (!On) return;
+		int slot = SimHost.ItemOwnerSlot();
+		if (slot < 0) return;
+		Player p = Main.player[slot];
+		int x = (int)(p.Center.X / 16f), y = (int)(p.Center.Y / 16f);
+		for (int k = 0; k < Stations.Length; k++) SetTile(x + 2 + (k % 2), y - 1 - (k / 2), Stations[k], 0, 0);
+		SetTile(x - 2, y - 1, -1, 255, 0);
+		SetTile(x - 3, y - 1, -1, 255, 2);
+		SetTile(x + 3, y - 3, -1, 255, 1);
+		p.AdjTiles();
+		Ticks++;
+	}
+
+	// type -1 keeps the tile's block; liquid 0 keeps its liquid. Copies the current tile, so nothing else changes.
+	private static void SetTile(int x, int y, int type, int liquid, int liquidType)
+	{
+		if (x < 1 || y < 1 || x >= Main.maxTilesX - 1 || y >= Main.maxTilesY - 1) return;
+		Tile t = new Tile();
+		if (Main.tile[x, y] != null) t.CopyFrom(Main.tile[x, y]);
+		if (type >= 0) { t.active(true); t.type = (ushort)type; t.frameX = 0; t.frameY = 0; }
+		if (liquid > 0) { t.liquid = 255; t.liquidType(liquidType); }
+		TileGridBridge.Assign(Main.tile, x, y, t);
+		TileGridBridge.Resync(Main.tile, x, y);
+	}
+}
+
+// Version 53 (plan 70 8d5d, decision 68; the coin non-vacuity fixture): SNAP_COINS_FIXTURE=1 (off by default, oracle copies only) opens the
+// owner's piggy bank each tick (as SNAP_BANK_FIXTURE does) and puts coins in its first rows: 50 copper, 20 silver, 3 gold. The four bank
+// totals are then non-zero, so the sweep's "ticks with coins" counts. Managed writes only; the store takes them at the flush.
+internal static class SnapCoinsFixture
+{
+	internal static readonly bool On = PortDiagEnv.Get("SNAP_COINS_FIXTURE") == "1";
+	internal static long Ticks;
+
+	internal static void Run()
+	{
+		if (!On) return;
+		int slot = SimHost.ItemOwnerSlot();
+		if (slot < 0) return;
+		Player p = Main.player[slot];
+		p.chest = -2;
+		Main.SetNPCShopIndex(0);
+		Item[] arr = p.bank.item;
+		Put(arr, 0, ItemID.CopperCoin, 50);
+		Put(arr, 1, ItemID.SilverCoin, 20);
+		Put(arr, 2, ItemID.GoldCoin, 3);
+		Ticks++;
+	}
+
+	private static void Put(Item[] arr, int k, int type, int stack)
+	{
+		Item it = arr[k];
+		if (it == null) { it = new Item(); arr[k] = it; }
+		if (it.type != type) it.SetDefaults(type);
+		it.stack = stack;
+	}
+}
+
+// Version 51 (plan 70 8d3d, decision 56; kinds 24 and 25 since 8d5e, decision 69; the client-effect non-vacuity fixture): SNAP_CFX_FIXTURE=1
+// (off by default, oracle copies only, and PLAYER_LIVE=1: the coin and glow producers are native player entries) makes the section carry
+// rows. A 60-tick cycle: tick 0 opens the first world chest with 3+ rows (the owner's chest changes from -1 to a chest, so the native
+// ChestChangeEvents step queues the glow-clear flag row, kind 25) and puts 5 copper into the owner's coin slot (inventory 58) and 10
+// copper into chest row 0; tick 1 runs vanilla's ChestUI.QuickStack and ChestUI.DepositAll, whose native entries queue the coin-state
+// rows (kind 24) and the glows; tick 30 closes the chest (-1). The calls go through the vanilla UI, so each one takes the native path
+// exactly as a click does. Errors are counted and the first three printed; nothing is swallowed.
+internal static class SnapCfxFixture
+{
+	internal static readonly bool On = PortDiagEnv.Get("SNAP_CFX_FIXTURE") == "1";
+	internal static long Cycles, Errors;
+
+	internal static void Run()
+	{
+		if (!On || !SimHost.On) return;
+		int slot = SimHost.ItemOwnerSlot();
+		if (slot < 0) return;
+		Player p = Main.player[slot];
+		long phase = SimHost.Tick % 60;
+		if (phase == 0)
+		{
+			Cycles++;
+			Chest c = null;
+			int idx = -1;
+			for (int i = 0; i < ChestBridge.WorldChests && c == null; i++)
+			{
+				Chest cand = Main.chest[i];
+				if (cand != null && !cand.bankChest && cand.item.Length >= 3) { c = cand; idx = i; }
+			}
+			if (c == null) return;
+			p.chest = idx;
+			p.chestX = c.x;
+			p.chestY = c.y;
+			Put(p.inventory, 58, ItemID.CopperCoin, 5);
+			Put(c.item, 0, ItemID.CopperCoin, 10);
+		}
+		else if (phase == 1 && p.chest >= 0)
+		{
+			Guard(() => Terraria.UI.ChestUI.QuickStack());
+			Guard(() => Terraria.UI.ChestUI.DepositAll());
+		}
+		else if (phase == 30)
+		{
+			p.chest = -1;
+		}
+	}
+
+	private static void Put(Item[] arr, int k, int type, int stack)
+	{
+		Item it = arr[k];
+		if (it == null) { it = new Item(); arr[k] = it; }
+		if (it.type != type) it.SetDefaults(type);
+		it.stack = stack;
+	}
+
+	private static void Guard(Action call)
+	{
+		try { call(); }
+		catch (Exception e)
+		{
+			Errors++;
+			if (Errors <= 3) Console.WriteLine("[SNAP-CFX-FIXTURE] error: " + e.GetType().Name + ": " + e.Message);
+		}
+	}
+}

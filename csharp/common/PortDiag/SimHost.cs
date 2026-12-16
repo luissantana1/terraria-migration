@@ -592,6 +592,11 @@ internal static unsafe class SimHost
 		SnapContainerFixture.Run();
 		// Version 50 (plan 70 8d2f): the blocked-slot pulse fixture (SNAP_PULSE_FIXTURE=1, off by default) before the flush.
 		SnapPulseFixture.Run();
+		// The non-vacuity fixtures of the end-of-8d sweep (SNAP_STATIONS_FIXTURE, SNAP_COINS_FIXTURE, SNAP_CFX_FIXTURE; off by default,
+		// oracle copies only), before the flush: they change the world and state both sides read, and never the snapshot layout.
+		SnapStationsFixture.Run();
+		SnapCoinsFixture.Run();
+		SnapCfxFixture.Run();
 		ChestBridge.EndTick();
 		ChestCensus.EndTick((long)Main.GameUpdateCount);
 		ChestSaveDump.EndTick((long)Main.GameUpdateCount);
