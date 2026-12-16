@@ -9437,3 +9437,14 @@ Code: v56 `6a2efe2` (status `2ef4860`); portrait table and shared picker `e9cfeb
 8. Portrait table texture names were transcribed from pristine, not checked against assets.
 9. The pending client-kept values of 8e3 are confirmed (decision 109); CLAUDE.md and VALIDATION_RULES.md still say v55: the parent updates them.
 Still open from the first close-out: items 23-28 (live compare), 29-31 (caller callbacks, gamepad links, unlock list and sign text as caller inputs), and no live senders exist for kinds 9-18.
+
+## Decisions 112-115 (2026-12-16, user, via the parent session): the 8e3 close-out 2 questions answered ("Confirm all")
+- **112:** entry 912 with `PLAYER_UNIT_COUNT` 58 and `PLAYER_ENTRY_SLOTS` 928 CONFIRMED.
+- **113:** the hair and dresser kinds (16, 17, 18) DECLINE in multiplayer until step 13 (as reforge and craft).
+- **114:** the stylist check, style availability and price are SENDER-SUPPLIED bits, as vanilla's client computes them (no talk-slot input).
+- **115:** the 1024-byte text cap with the cut-at-character rule is approved ON CONDITION that no vanilla text is cut; raise the cap if any can exceed it. The hovered sign tooltip: **"Add with the next bump"**: the hovered sign's text (`Main.signHover`) is folded into the next approved snapshot bump. PENDING until then (v56 carries the open sign only).
+
+### Cap check (2026-12-16, English only; no code changed)
+- **NPC chat text:** every English localization string (`Terraria.Localization.Content.en-US*.json`, 20279 strings, all files) was measured in UTF-8 bytes: the longest is 429 (`Town.AnglerQuestText.Quest_ScorpioFish`), then 411, 385, 380; 0 strings exceed 1024. Composed texts (shop price lines, quest text plus a fish name, nurse price) append short pieces; none can come near 1024. The 1024 cap holds for the NPC chat text.
+- **Sign text: vanilla has NO limit.** `Main.InputTextSign` (Main.cs 19984) edits `npcChatText` through `GetInputText(.., allowMultiLine: true)` (20212) with no length check; `SubmitSignText` (41575) and `Sign.TextSign` (Sign.cs 63) store the text as typed; the net message 47 and the world file write it as a length-prefixed string. A sign can therefore exceed 1024 bytes (typed or loaded), so a fixed 1024 cap CAN cut vanilla text. The edit text (`npc_chat_text` while `edit_sign`) has the same property.
+- **Result:** the condition is not met for sign text, and no finite cap removes the cut. The cap value (or a different layout) is the user's call; no code was changed.
