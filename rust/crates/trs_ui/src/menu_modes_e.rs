@@ -259,7 +259,8 @@ fn world_list(ctx: &mut FrameCtx) {
     } else if hit(ctx, 7) {
         ctx.sound(11);
         ctx.set_mode(mode::MULTIPLAYER);
-    } else if sel >= 0 {
+    } else if sel >= 0 && (sel + skip) >= 0 && ((sel + skip) as usize) < input.world_list.len() {
+        // A click on an empty row (the index is past the list) does nothing: vanilla would have thrown at the draw.
         ctx.state.selected_world = sel + skip;
         ctx.sound(10);
         ctx.set_mode(mode::WORLD_DELETE);
@@ -282,7 +283,10 @@ fn world_delete(ctx: &mut FrameCtx) {
 
     if ctx.state.selected_menu == 1 {
         let index = ctx.state.selected_world.max(0) as usize;
-        ctx.events.push(MenuEvent::EraseWorld(index));
+        // An index past the list erases nothing (the host would have no file to name).
+        if index < ctx.input.world_list.len() {
+            ctx.events.push(MenuEvent::EraseWorld(index));
+        }
         ctx.sound(10);
         ctx.set_mode(mode::MULTIPLAYER);
     } else if hit_keep(ctx, 2) {
@@ -484,6 +488,27 @@ mod tests {
         let f = run_at(&mut s, &i, mode::WORLD_LIST, 7, false);
         assert!(f.events.contains(&MenuEvent::SetMenuMode(6)));
         assert!(f.events.contains(&MenuEvent::PlaySound(11)));
+    }
+
+    /// Vanilla throws when `WorldList[row + menuSkip]` is past the list: the port shows an empty row and a click on it does nothing.
+    #[test]
+    fn mode_8_rows_past_the_list_are_empty_and_a_click_on_one_does_nothing() {
+        let mut i = keyed();
+        i.world_list = worlds(3);
+        let mut s = MenuState::default();
+        let f = run_at(&mut s, &i, mode::WORLD_LIST, -1, false);
+        assert_eq!(f.items.items[2].text.as_deref(), Some("World 2"));
+        for row in 3..7 {
+            assert!(f.items.items[row].text.is_none(), "row {row} is empty");
+        }
+        let mut s = MenuState::default();
+        let f = run_at(&mut s, &i, mode::WORLD_LIST, 5, false);
+        assert!(!f.events.iter().any(|e| matches!(e, MenuEvent::SetMenuMode(_))));
+        assert_eq!(s.selected_world, 0);
+        // A stale delete page with a picked index past the list erases nothing.
+        let mut s = MenuState { selected_world: 9, ..MenuState::default() };
+        let f = run_at(&mut s, &i, mode::WORLD_DELETE, 1, false);
+        assert!(!f.events.iter().any(|e| matches!(e, MenuEvent::EraseWorld(_))));
     }
 
     #[test]

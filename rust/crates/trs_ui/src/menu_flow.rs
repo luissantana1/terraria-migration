@@ -8,10 +8,10 @@
 //! Vanilla differences (listed in the plan 70 status):
 //! - The gamepad virtual keyboard (`ShowGamepadHints` in modes 31 and 30, `UIVirtualKeyboard`) is DROPPED (decision 127):
 //!   the text box takes the OS keyboard, so the keyboard's branch (and its `menuMode = 888`) is not run.
-//! - Mode 889 (the Steam lobby options, `SocialAPI.Network` only) is NOT built: 1.0 has no social network, so the menu never
-//!   enters it (`ExitServerPasswordMenu` sends 6 when the network is null). It is reported as `unhandled_mode` if it occurs.
-//! - The `SocialAPI.Network` checks: `CancelJoin` (882) and the mode 889 choice (30) are out events / the 889 mode, and
-//!   the input is false in 1.0.
+//! - Mode 889 (the Steam lobby options, `SocialAPI.Network` only) is OUT (user decision 2026-12-16): 1.0 has no social network,
+//!   so the menu never enters it (`ExitServerPasswordMenu` always sends 6) and there is no 889 draw or handler (a stray 889 is
+//!   `unhandled_mode`, like any value no branch reads). The `SocialAPI.Network` checks (`CancelJoin` in 882, the 889 choice in
+//!   30) are dropped with it.
 //!
 //! Not in this part: the modes of 8g1c-8g1h (10, 100, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 16, 17, 19 ... the rest of the
 //! chain), which return `false` from [`run_flow_modes`] so the frame reports them as unhandled.
@@ -51,8 +51,6 @@ pub(crate) fn run_flow_modes(ctx: &mut FrameCtx) -> bool {
         join_wait(ctx);
     } else if m == mode::PASSWORD_HOST {
         password_host(ctx);
-    } else if m == mode::SOCIAL_LOBBY {
-        return false;
     } else if m == mode::CONNECTION_LOST {
         connection_lost(ctx);
     } else if m == mode::WORLD_BACKUP_PROMPT {
@@ -231,14 +229,10 @@ fn canceled_giving_server_password(ctx: &mut FrameCtx) {
     ctx.events.push(MenuEvent::SetServerPassword(String::new()));
 }
 
-/// `ExitServerPasswordMenu()` (`Main.cs` 53123): the social lobby when the network exists (889, not built), else the
-/// multiplayer screen (6). The password is cleared.
+/// `ExitServerPasswordMenu()` (`Main.cs` 53123): the multiplayer screen (6); the social lobby branch (889) is OUT (1.0 has no
+/// `SocialAPI.Network`, user decision 2026-12-16). The password is cleared.
 fn exit_server_password_menu(ctx: &mut FrameCtx) {
-    if ctx.input.social_network {
-        ctx.set_mode(mode::SOCIAL_LOBBY);
-    } else {
-        ctx.set_mode(mode::MULTIPLAYER);
-    }
+    ctx.set_mode(mode::MULTIPLAYER);
     ctx.events.push(MenuEvent::SetServerPassword(String::new()));
 }
 
@@ -299,9 +293,6 @@ fn join_wait(ctx: &mut FrameCtx) {
         ctx.sound(11);
         ctx.set_mode(mode::MAIN);
         ctx.set_net_mode(0);
-        if ctx.input.social_network {
-            ctx.events.push(MenuEvent::CancelSocialJoin);
-        }
     }
 }
 
@@ -608,10 +599,16 @@ mod tests {
     }
 
     #[test]
-    fn social_lobby_and_later_modes_are_reported_unhandled() {
+    fn modes_889_27_and_272727_are_out_and_later_modes_are_reported_unhandled() {
         let mut s = MenuState::default();
-        let f = run(&mut s, input(), mode::SOCIAL_LOBBY, -1, false);
+        let f = run(&mut s, input(), 889, -1, false);
         assert_eq!(f.unhandled_mode, Some(889));
+        for m in [27, 272727] {
+            let mut s = MenuState::default();
+            let f = run(&mut s, input(), m, -1, false);
+            assert_eq!(f.unhandled_mode, Some(m), "modes 27 and 272727 are out: no draw, no handler");
+            assert_eq!(f.items.count, 0);
+        }
         let mut s = MenuState::default();
         // 2008 is built since 8g1g1; a value no branch reads is still reported.
         let f = run(&mut s, input(), 4242, -1, false);

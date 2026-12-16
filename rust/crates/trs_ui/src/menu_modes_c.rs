@@ -7,7 +7,9 @@
 //!
 //! Vanilla differences (listed in the plan 70 status):
 //! - The Workshop button (`SocialAPI.Workshop != null`) and the resource packs button (its `else` branch) are HIDDEN (decision
-//!   130). Both rows are omitted, so the rows after them move up one, and the row count is 6, not 7.
+//!   130). The row keeps its vanilla number (3: its text is `None`, which the tail skips like vanilla's null, so it is neither
+//!   drawn nor hit), the row count stays 7 and `selectedMenu` of Settings, Credits and Exit stays 4, 5 and 6; the three rows
+//!   below it are drawn one spacing (52) up with `y_offset` -52, so the visible menu has no hole (user decision 2026-12-16).
 //! - The Workshop hub (`UIWorkshopHub`) is not built (decision 130).
 
 use crate::menu::{mode, FrameCtx, MenuDraw, MenuEvent, MenuHook, MenuRandom, PendingAppearance, Rgba};
@@ -59,13 +61,13 @@ fn main_row(ctx: &mut FrameCtx, row: usize, text: String) -> bool {
 }
 
 /// `Main.cs` 50007-50090: mode 0, the main buttons. The session resets (50027-50035) come first. The Workshop and resource
-/// pack row is hidden (decision 130), so the rows after it are one lower than in vanilla.
+/// pack row (3) is hidden (decision 130) but keeps its number: the rows after it keep vanilla's 4, 5 and 6.
 fn main_buttons(ctx: &mut FrameCtx) {
     ctx.events.push(MenuEvent::ResetMainMenuSession);
     ctx.set_net_mode(0);
     ctx.items.y_start = 220;
     ctx.items.spacing = 52;
-    ctx.items.count = 6;
+    ctx.items.count = 7;
 
     // Single Player.
     let text = ctx.menu(12);
@@ -87,22 +89,26 @@ fn main_buttons(ctx: &mut FrameCtx) {
         ctx.set_mode(mode::MENU_UI_STATE);
         ctx.events.push(MenuEvent::OpenMenuUiScreen("achievements"));
     }
+    // Row 3 is the hidden Workshop or resource packs row: no text, no draw, no hit; the rows below move up one spacing.
+    for row in 4..7 {
+        ctx.item(row).y_offset = -52;
+    }
     // Settings (the language list's back target is 11, the options screen is 8g1f).
     let text = ctx.menu(14);
-    if main_row(ctx, 3, text) {
+    if main_row(ctx, 4, text) {
         ctx.sound(10);
         ctx.set_mode(mode::LANGUAGE_BACK);
     }
     // Credits.
     let text = ctx.lang("UI.Credits");
-    if main_row(ctx, 4, text) {
+    if main_row(ctx, 5, text) {
         ctx.sound(10);
         ctx.set_mode(mode::CREDITS);
         ctx.events.push(MenuEvent::ActivateCreditsRoll);
     }
     // Exit.
     let text = ctx.menu(15);
-    if main_row(ctx, 5, text) {
+    if main_row(ctx, 6, text) {
         ctx.events.push(MenuEvent::QuitGame);
     }
 }
@@ -325,12 +331,18 @@ mod tests {
     }
 
     #[test]
-    fn main_buttons_omit_the_workshop_and_resource_packs_row() {
+    fn main_buttons_hide_the_workshop_and_resource_packs_row_but_keep_vanillas_numbers() {
         let mut s = MenuState::default();
         let f = run_at(&mut s, &input(), mode::MAIN, -1, false);
-        assert_eq!(f.items.count, 6);
-        let texts: Vec<&str> = f.items.items[..6].iter().map(|r| r.text.as_deref().unwrap()).collect();
-        assert_eq!(texts, ["Single Player", "Multiplayer", "Achievements", "Settings", "Credits", "Exit"]);
+        assert_eq!(f.items.count, 7, "vanilla's num5");
+        let texts: Vec<Option<&str>> = f.items.items[..7].iter().map(|r| r.text.as_deref()).collect();
+        assert_eq!(texts, [Some("Single Player"), Some("Multiplayer"), Some("Achievements"), None, Some("Settings"), Some("Credits"), Some("Exit")]);
+        let offsets: Vec<i32> = f.items.items[..7].iter().map(|r| r.y_offset).collect();
+        assert_eq!(offsets, [0, 0, 0, 0, -52, -52, -52], "the rows below the hidden one close the gap");
+        // Clicking the hidden row's number does nothing.
+        let mut s2 = MenuState::default();
+        let f2 = run_at(&mut s2, &input(), mode::MAIN, 3, false);
+        assert!(!f2.events.iter().any(|e| matches!(e, MenuEvent::SetMenuMode(_) | MenuEvent::QuitGame)));
         assert!(f.events.contains(&MenuEvent::ResetMainMenuSession));
         assert!(f.events.contains(&MenuEvent::SetNetMode(0)));
         assert_eq!(f.items.y_start, 220);
@@ -357,20 +369,20 @@ mod tests {
         assert!(f.events.contains(&MenuEvent::SetMenuMode(888)));
         assert!(f.events.contains(&MenuEvent::OpenMenuUiScreen("achievements")));
 
-        // Row 3 (Settings, shifted up by the hidden row): mode 11.
-        let mut s = MenuState::default();
-        let f = run_at(&mut s, &input(), mode::MAIN, 3, false);
-        assert!(f.events.contains(&MenuEvent::SetMenuMode(11)));
-
-        // Row 4 (Credits): mode 3000 and the roll.
+        // Row 4 (Settings; row 3 is the hidden one): mode 11.
         let mut s = MenuState::default();
         let f = run_at(&mut s, &input(), mode::MAIN, 4, false);
+        assert!(f.events.contains(&MenuEvent::SetMenuMode(11)));
+
+        // Row 5 (Credits): mode 3000 and the roll.
+        let mut s = MenuState::default();
+        let f = run_at(&mut s, &input(), mode::MAIN, 5, false);
         assert!(f.events.contains(&MenuEvent::SetMenuMode(3000)));
         assert!(f.events.contains(&MenuEvent::ActivateCreditsRoll));
 
-        // Row 5 (Exit): the quit request, no mode change.
+        // Row 6 (Exit): the quit request, no mode change.
         let mut s = MenuState::default();
-        let f = run_at(&mut s, &input(), mode::MAIN, 5, false);
+        let f = run_at(&mut s, &input(), mode::MAIN, 6, false);
         assert!(f.events.contains(&MenuEvent::QuitGame));
         assert!(!f.events.iter().any(|e| matches!(e, MenuEvent::SetMenuMode(_))));
     }

@@ -316,7 +316,7 @@ mod tests {
 
     /// The point inside row `row` of the frame's item arrays (the row's box starts at `y_start + spacing * row`).
     fn row_point(items: &MenuItems, row: usize) -> (i32, i32) {
-        (items.center_x, items.y_start + items.spacing * row as i32 + 10)
+        (items.center_x, items.y_start + items.spacing * row as i32 + items.items[row].y_offset + 10)
     }
 
     fn hover(state: &mut MenuState, base: &MenuInput, items: &MenuItems, row: usize) -> MenuFrame {
@@ -330,7 +330,7 @@ mod tests {
     }
 
     /// Each row's hover sets the focus (and the focus sound), and its click sets the selection; the next frame's chain
-    /// routes it. Mode 0 (the main menu): rows 0 to 5.
+    /// routes it. Mode 0 (the main menu): rows 0 to 6; row 3 is the hidden Workshop or resource packs row (no text, never hit).
     #[test]
     fn main_menu_hover_and_click_on_each_row() {
         let base = input();
@@ -339,13 +339,14 @@ mod tests {
             Some(mode::MULTIPLAYER_HUB),
             Some(mode::MENU_UI_STATE),
             Some(mode::SETTINGS),
+            Some(mode::SETTINGS),
             Some(mode::CREDITS),
             None,
         ];
-        for row in 0..6usize {
+        for row in [0usize, 1, 2, 4, 5, 6] {
             let mut state = MenuState { menu_mode: mode::MAIN, ..MenuState::default() };
             let learn = frame(&mut state, &base, TailMouse::default());
-            assert_eq!(learn.items.count, 6);
+            assert_eq!(learn.items.count, 7);
 
             let h = hover(&mut state, &base, &learn.items, row);
             assert_eq!(state.focus_menu, row as i32, "row {row} hover");
@@ -434,9 +435,9 @@ mod tests {
         assert!(r.events.contains(&MenuEvent::SetMenuMode(mode::MAIN)));
         assert_eq!(r.mode_after_chain, mode::MAIN);
 
-        // 4. Main menu row 4 (Credits) to 3000.
+        // 4. Main menu row 5 (Credits; row 3 is hidden) to 3000.
         let items = stable(&mut state).items;
-        click(&mut state, &base, &items, 4);
+        click(&mut state, &base, &items, 5);
         let r = stable(&mut state);
         assert!(r.events.contains(&MenuEvent::SetMenuMode(mode::CREDITS)));
         assert!(r.events.contains(&MenuEvent::ActivateCreditsRoll));

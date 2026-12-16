@@ -524,6 +524,19 @@ mod tests {
         assert!(has(&f, &MenuEvent::SetMenuMode(mode::CONNECTING)));
     }
 
+    /// `ushort.Parse` throws in vanilla for a port outside 0 to 65535 or not a number: the port page does nothing (no connect, no mode).
+    #[test]
+    fn join_port_row_with_an_invalid_port_is_a_no_op() {
+        for bad in ["", "abc", "65536", "-1", "7 7"] {
+            let mut s = MenuState::default();
+            let mut i = keyed();
+            i.h = HInput { ip: "1.2.3.4".into(), port: bad.into(), port_typed: bad.into(), ..HInput::default() };
+            let f = run_at(&mut s, &i, mode::JOIN_PORT, 2, false);
+            assert!(!f.events.iter().any(|e| matches!(e, MenuEvent::StartRemoteConnection { .. })), "port {bad:?}");
+            assert!(!has(&f, &MenuEvent::SetMenuMode(mode::CONNECTING)), "port {bad:?}");
+        }
+    }
+
     #[test]
     fn join_port_back_returns_to_character_select() {
         let mut s = MenuState::default();

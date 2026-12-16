@@ -1,13 +1,12 @@
 //! The main menu's modes, parts 7 and 8 (plan 70, 8g1g1 and 8g1g2): the effects page (2008), the display page (111), the smart
-//! cursor page (1125), the two colour pages (25, 252), the settings pages 26 and 28, the map keys page (272727), the keybinding
-//! page (27) and the controls page (1127). `Main.cs` 51211-51791, in vanilla's else-if order, after `menu_modes_f`.
+//! cursor page (1125), the two colour pages (25, 252), the settings pages 26 and 28 and the controls page (1127). `Main.cs` 51211-51791, in vanilla's else-if order, after `menu_modes_f`.
 //!
 //! The values are caller inputs ([`GInput`], and the settings in [`crate::menu::MenuSettings`]; decision 128). Every click is an
 //! out event that carries the new value; the next frame reads it back from the caller. The pending display values and the key
 //! being rebound (`setKey`) are client-kept UI state ([`crate::menu::MenuState`]).
 //!
-//! Vanilla does not reach modes 27 and 272727 (no write of either value in the pristine tree); they are ported as the code
-//! stands, and the key capture is the caller's `pressed_key`. Rebinding is step 9 (decision 130): the event is the seam.
+//! Modes 27 (keybinding page) and 272727 (map keys page) are OUT (user decision 2026-12-16): vanilla never writes either value
+//! in the pristine tree, so they are unreachable; no draw, no handler, no event. Rebinding is step 9 (the controls screen).
 
 use crate::menu::{mode, FrameCtx, MenuEvent, MenuOption, PendingDisplay, Rgba};
 use crate::menu_flow::hit;
@@ -22,10 +21,6 @@ pub struct GInput {
     pub mouse_border_colour: Rgba,
     /// The smart cursor page's values (`Player.SmartCursorSettings` and the lock-on mode, `cSmartCursorModeIsToggleAndNotHold`).
     pub smart_cursor: SmartCursorInput,
-    /// The key bindings: the 14 player keys (`cUp` ... `cMount`) and the 6 map keys (`cMapStyle` ... `cMapAlphaDown`).
-    pub keys: KeyInput,
-    /// `PlayerInput.GetPressedKeys()[0]` as text, when a key is down this frame (`None` for none; the text `"None"` is ignored).
-    pub pressed_key: Option<String>,
 }
 
 /// The display page's values (`displayWidth`, `displayHeight`, `numDisplayModes` and the graphics state).
@@ -65,27 +60,6 @@ pub enum LockOnMode {
     ThreeDS,
 }
 
-/// The key bindings the key pages show. Index order: [`BINDING_NAMES`] and [`MAP_NAMES`].
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct KeyInput {
-    pub bindings: [String; 14],
-    pub map: [String; 6],
-}
-
-impl Default for KeyInput {
-    fn default() -> Self {
-        Self { bindings: Default::default(), map: Default::default() }
-    }
-}
-
-/// The vanilla field names of the 14 player keys (the order of `ResetKeyBindings` and the keybinding page's rows).
-pub const BINDING_NAMES: [&str; 14] = [
-    "cUp", "cDown", "cLeft", "cRight", "cJump", "cThrowItem", "cInv", "cHeal", "cMana", "cBuff", "cHook", "cTorch", "cSmart", "cMount",
-];
-
-/// The vanilla field names of the 6 map keys (the order of the map keys page's rows).
-pub const MAP_NAMES: [&str; 6] = ["cMapStyle", "cMapFull", "cMapZoomIn", "cMapZoomOut", "cMapAlphaUp", "cMapAlphaDown"];
-
 /// The chain's modes of this part. Returns `false` when the mode is not one of them.
 pub(crate) fn run(ctx: &mut FrameCtx) -> bool {
     let m = ctx.state.menu_mode;
@@ -103,10 +77,6 @@ pub(crate) fn run(ctx: &mut FrameCtx) -> bool {
         settings_page_26(ctx);
     } else if m == mode::SETTINGS_BACKGROUND_SCROLL {
         background_scroll(ctx);
-    } else if m == mode::MAP_KEYBINDS {
-        map_keybinds(ctx);
-    } else if m == mode::KEYBINDS {
-        keybinds(ctx);
     } else if m == mode::SETTINGS_CONTROLS {
         controls(ctx);
     } else {
@@ -416,110 +386,6 @@ fn background_scroll(ctx: &mut FrameCtx) {
     }
 }
 
-/// Labels a key row: `Lang.menu[index]` followed by the key, or `_` while the row is the key being set (`setKey`).
-fn key_row(ctx: &mut FrameCtx, row: usize, menu_index: usize, key: &str) {
-    let mut label = ctx.menu(menu_index);
-    if ctx.state.set_key == row as i32 {
-        label.push('_');
-    } else {
-        label.push_str(key);
-    }
-    ctx.item(row).text = Some(label);
-    ctx.item(row).no_hover = true;
-    ctx.item(row).scale = 0.55;
-    ctx.item(row).x_offset = -140;
-}
-
-/// The key capture: while a row is set (`setKey >= 0`), the first pressed key (not `None`) is written to the row's name and the
-/// capture ends. A row index past `names` ends the capture without a write (vanilla writes nothing for it either).
-fn capture_key(ctx: &mut FrameCtx, names: &[&'static str]) {
-    if ctx.state.set_key < 0 {
-        return;
-    }
-    let Some(text) = ctx.input.g.pressed_key.clone() else {
-        return;
-    };
-    if text == "None" {
-        return;
-    }
-    if let Some(name) = names.get(ctx.state.set_key as usize) {
-        ctx.events.push(MenuEvent::SetKeyBinding { name, key: text });
-    }
-    ctx.state.set_key = -1;
-}
-
-/// `Main.cs` 51499-51543: mode 272727, the map keys page. Rows 0 to 5 are the map keys (labels from `Lang.menu[106]` to
-/// `[111]`), row 6 resets them to vanilla's keys, row 7 is back to 11 (sound 11). Not reached in vanilla 1.0.
-fn map_keybinds(ctx: &mut FrameCtx) {
-    let input = ctx.input;
-    ctx.items.y_start = 200;
-    ctx.items.spacing = 30;
-    ctx.items.count = 14;
-    let sel = ctx.state.selected_menu;
-
-    for i in 0..6 {
-        let key = input.g.keys.map[i].clone();
-        key_row(ctx, i, 106 + i, &key);
-    }
-    ctx.item(6).scale = 0.8;
-    ctx.item(6).y_offset = 6;
-    let t = ctx.menu(86);
-    ctx.item(6).text = Some(t);
-    ctx.item(7).scale = 1.0;
-    ctx.item(7).y_offset = 16;
-    let t = ctx.menu(5);
-    ctx.item(7).text = Some(t);
-
-    if hit(ctx, 7) {
-        ctx.set_mode(mode::SETTINGS);
-        ctx.sound(11);
-    } else if sel == 6 {
-        ctx.events.push(MenuEvent::ResetMapKeyBindings);
-        ctx.state.set_key = -1;
-        ctx.sound(11);
-    } else if sel >= 0 {
-        ctx.state.set_key = sel;
-    }
-    capture_key(ctx, &MAP_NAMES);
-}
-
-/// `Main.cs` 51544-51611: mode 27, the keybinding page (14 player keys, reset, back). Not reached in vanilla 1.0.
-fn keybinds(ctx: &mut FrameCtx) {
-    let input = ctx.input;
-    ctx.items.y_start = 176;
-    ctx.items.spacing = 22;
-    ctx.items.count = 16;
-    let sel = ctx.state.selected_menu;
-
-    const MENU_INDEX: [usize; 14] = [74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 120, 130];
-    for i in 0..14 {
-        let key = input.g.keys.bindings[i].clone();
-        key_row(ctx, i, MENU_INDEX[i], &key);
-        ctx.item(i).scale = 0.45;
-        ctx.item(i).x_offset = -80;
-    }
-    ctx.item(14).scale = 0.8;
-    ctx.item(14).y_offset = 6;
-    let t = ctx.menu(86);
-    ctx.item(14).text = Some(t);
-    ctx.item(15).scale = 0.8;
-    ctx.item(15).y_offset = 16;
-    let t = ctx.menu(5);
-    ctx.item(15).text = Some(t);
-
-    if hit(ctx, 15) {
-        ctx.set_mode(mode::SETTINGS);
-        ctx.sound(11);
-    } else if sel == 14 {
-        ctx.events.push(MenuEvent::ResetKeyBindings);
-        ctx.state.set_key = -1;
-        ctx.sound(11);
-    } else if sel >= 0 {
-        ctx.state.set_key = sel;
-    }
-    capture_key(ctx, &BINDING_NAMES);
-}
-
 /// `Main.cs` 51612-51629 (the controls page): mode 1127. Row 0 toggles the armour set bonus direction (sound 12), row 1 cycles
 /// the trash options (quick trash, left shift trash can, none; sound 12), row 2 opens the controls screen (sound 10; the screen is
 /// `OpenMenuUiScreen("manage_controls")`, not built in this part), row 3 is back (sound 11).
@@ -577,7 +443,7 @@ fn controls(ctx: &mut FrameCtx) {
 mod tests {
     use crate::menu::tests::input;
     use crate::menu::{mode, menu_frame, MenuEvent, MenuFrame, MenuInput, MenuOption, MenuSettings, MenuState};
-    use crate::menu_modes_g::{DisplayInput, GInput, KeyInput, LockOnMode, SmartCursorInput};
+    use crate::menu_modes_g::{DisplayInput, GInput, LockOnMode, SmartCursorInput};
 
     struct Rng;
     impl crate::menu::MenuRandom for Rng {
@@ -801,53 +667,6 @@ mod tests {
         assert!(!f.events.iter().any(|e| matches!(e, MenuEvent::SetCaveParallax(_))));
         let f = run_at(&mut s, &i, mode::SETTINGS_BACKGROUND_SCROLL, 2, false);
         assert!(has(&f, &MenuEvent::SetMenuMode(mode::SETTINGS_VIDEO)));
-    }
-
-    #[test]
-    fn map_keys_set_a_row_and_capture_the_pressed_key() {
-        let mut s = MenuState::default();
-        let g = GInput {
-            keys: KeyInput { bindings: Default::default(), map: ["Tab".into(), "M".into(), "Add".into(), "Subtract".into(), "PageUp".into(), "PageDown".into()] },
-            ..GInput::default()
-        };
-        let i = with_g(keyed(), g);
-        // The click sets the row; the labels of this frame were drawn before the click (no caret yet).
-        let f = run_at(&mut s, &i, mode::MAP_KEYBINDS, 1, false);
-        assert_eq!(s.set_key, 1);
-        assert_eq!(f.items.items[1].text.as_deref(), Some("FullM"));
-        // The next frame shows the caret for the row being set.
-        let f = run_at(&mut s, &i, mode::MAP_KEYBINDS, -1, false);
-        assert_eq!(f.items.items[1].text.as_deref(), Some("Full_"));
-        // A frame with a pressed key writes the name and ends the capture.
-        let mut i2 = i.clone();
-        i2.g.pressed_key = Some("N".into());
-        let f = run_at(&mut s, &i2, mode::MAP_KEYBINDS, -1, false);
-        assert!(has(&f, &MenuEvent::SetKeyBinding { name: "cMapFull", key: "N".into() }));
-        assert_eq!(s.set_key, -1);
-    }
-
-    #[test]
-    fn map_keys_reset_and_back() {
-        let mut s = MenuState::default();
-        let i = keyed();
-        let f = run_at(&mut s, &i, mode::MAP_KEYBINDS, 6, false);
-        assert!(has(&f, &MenuEvent::ResetMapKeyBindings));
-        let f = run_at(&mut s, &i, mode::MAP_KEYBINDS, 7, false);
-        assert!(has(&f, &MenuEvent::SetMenuMode(mode::SETTINGS)));
-    }
-
-    #[test]
-    fn keybinds_capture_none_is_ignored_and_reset_row_works() {
-        let mut s = MenuState::default();
-        s.set_key = 0;
-        let mut i = keyed();
-        i.g.pressed_key = Some("None".into());
-        let f = run_at(&mut s, &i, mode::KEYBINDS, -1, false);
-        assert!(!f.events.iter().any(|e| matches!(e, MenuEvent::SetKeyBinding { .. })));
-        assert_eq!(s.set_key, 0);
-        let f = run_at(&mut s, &keyed(), mode::KEYBINDS, 14, false);
-        assert!(has(&f, &MenuEvent::ResetKeyBindings));
-        assert_eq!(s.set_key, -1);
     }
 
     #[test]

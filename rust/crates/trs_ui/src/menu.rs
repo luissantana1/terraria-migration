@@ -46,9 +46,6 @@ pub mod mode {
     pub const JOIN_WAIT: i32 = 882;
     /// `30`: the server password for hosting (host and play).
     pub const PASSWORD_HOST: i32 = 30;
-    /// `889`: the Steam lobby options. NOT ported: entered only when the social network is present, which 1.0 does not have
-    /// (decision 130; `ExitServerPasswordMenu` sends the menu to 6 when `SocialAPI.Network` is null).
-    pub const SOCIAL_LOBBY: i32 = 889;
     /// `15`: the connection lost or ended screen.
     pub const CONNECTION_LOST: i32 = 15;
     /// `200`: the world backup prompt (restore the `.bak` world, or cancel).
@@ -139,12 +136,6 @@ pub mod mode {
     /// `28`: the background scroll page of `Lang.menu[52]` (8g1g2; from the video page's row 1, `Main.cs` 51116).
     pub const SETTINGS_BACKGROUND_SCROLL: i32 = 28;
 
-    /// `272727`: the map keys page (8g1g2). Not reached in vanilla 1.0 (no write of this value in the pristine tree).
-    pub const MAP_KEYBINDS: i32 = 272727;
-
-    /// `27`: the keybinding page (8g1g2). Not reached in vanilla 1.0 (no write of this value in the pristine tree).
-    pub const KEYBINDS: i32 = 27;
-
     /// `1127`: the controls page of the settings (8g1g2; from the settings page's row 5).
     pub const SETTINGS_CONTROLS: i32 = 1127;
 
@@ -175,7 +166,6 @@ pub const MODE_NAMES: &[(i32, &str)] = &[
     (mode::MENU_UI_STATE, "menu_ui_state"),
     (mode::JOIN_WAIT, "join_wait"),
     (mode::PASSWORD_HOST, "password_host"),
-    (mode::SOCIAL_LOBBY, "social_lobby"),
     (mode::CONNECTION_LOST, "connection_lost"),
     (mode::WORLD_BACKUP_PROMPT, "world_backup_prompt"),
     (mode::WORLD_LOAD_FAILED, "world_load_failed"),
@@ -216,8 +206,6 @@ pub const MODE_NAMES: &[(i32, &str)] = &[
     (mode::MOUSE_BORDER_COLOUR, "mouse_border_colour"),
     (mode::SETTINGS_PAGE_26, "settings_page_26"),
     (mode::SETTINGS_BACKGROUND_SCROLL, "settings_background_scroll"),
-    (mode::MAP_KEYBINDS, "map_keybinds"),
-    (mode::KEYBINDS, "keybinds"),
     (mode::SETTINGS_CONTROLS, "settings_controls"),
     (mode::JOIN_IP, "join_ip"),
     (mode::JOIN_PORT, "join_port"),
@@ -361,8 +349,6 @@ pub struct MenuState {
     /// client-kept UI state, 8g1g1). The host seeds them as vanilla does (800 x 600 at Init, then the screen size; the
     /// borderless flag from the config).
     pub pending_display: PendingDisplay,
-    /// `setKey` (the key being rebound, -1 for none; 8g1g2). Client-kept UI state.
-    pub set_key: i32,
     /// `menuServer` and `menuMultiplayer` (the multiplayer hub's session flags; 8g1h). Client-kept, written by the hub.
     pub menu_server: bool,
     pub menu_multiplayer: bool,
@@ -412,7 +398,6 @@ impl Default for MenuState {
             menu_skip: 0,
             selected_world: 0,
             pending_display: PendingDisplay::default(),
-            set_key: -1,
             menu_server: false,
             menu_multiplayer: false,
             tail: crate::menu_tail_a::TailState::default(),
@@ -463,8 +448,6 @@ pub struct MenuInput {
     /// `tServer != null`, and `tServer.HasExited`.
     pub local_server_running: bool,
     pub local_server_exited: bool,
-    /// `SocialAPI.Network != null`. False in 1.0 (no Steam, decision 130).
-    pub social_network: bool,
     /// `Program.LoadedEverything`. Read by the gamepad handler only (not ported here); kept for the parts that need it.
     pub loaded_everything: bool,
     /// `Main.BackButtonInUse` and `UILinkPointNavigator.Shortcuts.BackButtonLock` (the gamepad back button; false in 1.0 keyboard).
@@ -499,7 +482,7 @@ pub struct MenuInput {
     pub settings_unlock_world_evil: bool,
     /// `caveParallax` (the background parallax; the settings video page writes `bgScroll` from it).
     pub cave_parallax: f32,
-    /// The display, colour, smart cursor and key values of the pages 111, 25, 252, 1125, 27 and 272727 (8g1g, decision 128).
+    /// The display, colour, smart cursor and key values of the pages 111, 25, 252 and 1125 (8g1g, decision 128).
     pub g: crate::menu_modes_g::GInput,
     /// The join boxes, the recent servers and the rejection of the pages 13, 131, 1000000 and 1000001 (8g1h, decision 128).
     pub h: crate::menu_modes_h::HInput,
@@ -652,8 +635,6 @@ pub enum MenuEvent {
     SetBackButtonLock(bool),
     /// `gameTips.Update()`.
     GameTipsUpdate,
-    /// `SocialAPI.Network.CancelJoin()` (only when the social network exists; not in 1.0).
-    CancelSocialJoin,
     /// `MenuUI.SetState(null)`: the menu's UIState screen closes (mode is not 888).
     MenuUiSetStateNone,
     /// `MenuUI.SetState(screen)` for a screen of the menu's UIState set, by registry name (`"character_select"`,
@@ -709,12 +690,6 @@ pub enum MenuEvent {
     ToggleFullScreen,
     /// The display page's apply: `screenBorderless = borderless`, then `SetResolution(width, height)` (the host applies it).
     ApplyDisplayMode { width: i32, height: i32, borderless: bool },
-    /// `ResetKeyBindings()` (the keybinding page's reset row, 27).
-    ResetKeyBindings,
-    /// The map keys' defaults (the map keys page's reset row, 272727: `Tab`, `M`, `Add`, `Subtract`, `PageUp`, `PageDown`).
-    ResetMapKeyBindings,
-    /// A key binding written by a key press: `name` is the vanilla field (`cUp` ... `cMount`, `cMapStyle` ... `cMapAlphaDown`).
-    SetKeyBinding { name: &'static str, key: String },
     /// `Netplay.SetRemoteIPAsync(ip, StartClientGameplay)` with `Netplay.ListenPort = listen_port`, `autoPass` is false, and
     /// the status text is set by the port (13 and 131).
     StartRemoteConnection { ip: String, listen_port: i32 },
@@ -1423,7 +1398,6 @@ pub(crate) mod tests {
             is_host_and_play: false,
             local_server_running: false,
             local_server_exited: false,
-            social_network: false,
             loaded_everything: true,
             back_button_in_use: false,
             back_button_lock: false,

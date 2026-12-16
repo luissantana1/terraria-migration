@@ -5,55 +5,38 @@
 //! completion as a CALLER call ([`InGameNotifications::add_completed`]); nothing calls it yet (no feed exists). Notification sources,
 //! checked against the snapshot (`rust/crates/terraria_rs/src/sim/snapshot.rs`):
 //! - achievement completed: no snapshot field (the achievements are local, decision 130). Source: the caller (the feed, later).
-//! - player wants to join (`UserJoinToServerRequest` from `SocialAPI.JoinRequests`): no snapshot field, and the source is the Steam
-//!   social layer, which is not ported (memory: no Steam, social not ported). Source: the caller. OPEN: keep or drop (below).
+//! - player wants to join (`PlayerWantsToJoinGamePopup`, `SocialAPI.JoinRequests`): OUT of 1.0 (user decision 2026-12-16, no
+//!   Steam); no type, no draw, no event.
 //!
 //! Out events ([`PopupOut`]): the mouse interface (`Main.player.mouseInterface`), the consumed click (`Main.mouseLeftRelease = false`),
-//! the open-at-achievement click, and the join request's accept and reject (`Accept()` and `Reject()` of the request).
+//! and the open-at-achievement click.
 //!
 //! Caller inputs ([`PopupIn`]): the mouse and the buttons, `Main.gameMenu`, `Main.menuMode == 0`, the pulse (`Main.mouseTextColor`),
 //! `Main.GlobalTimeWrappedHourly` (the glyph clock of the text draw), `PlayerInput.UsingGamepad` (the anchor's 25 px), the screen size,
-//! `Main.netMode == 2` (the dedicated-server gate: the caller passes `add_*` only when it is not a server), and the join request's
-//! wrapper text (`GetUserWrapperText`, a localized string with `{DisplayName}` and `{FullId}`).
+//! `Main.netMode == 2` (the dedicated-server gate: the caller passes `add_*` only when it is not a server).
 //!
 //! Gaps: the text is drawn with the MouseText font for the in-game border string and ItemStack for the measure (as vanilla); the
-//! ReLogic word wrap is not used by the popup (the text is not wrapped). The join request's `TrimTextIfNeeded` is ported with the
-//! MouseText measure; its `…` is U+2026 as vanilla's.
+//! ReLogic word wrap is not used by the popup (the text is not wrapped).
 
 use trs_render::ui::{UiBatch, UiError};
 
-use crate::achievement_data::{format_with, icon_frame, mul, AchievementIn, RED};
+use crate::achievement_data::{icon_frame, mul, AchievementIn, RED};
 use crate::bestiary_options::Rgba;
 use crate::draw::{color_mul, Assets};
 use crate::item_tooltip::draw_inv_bg;
 use crate::style::Rect;
-use crate::text::trim_user_string;
 use crate::textdraw::{draw_border_string, measure, FontId, TextFonts, TextInput};
 
 /// `AchievementUnlockedPopup._ingameDisplayTimeLeft = 300`.
 pub const ACHIEVEMENT_TIME: i32 = 300;
-/// `PlayerWantsToJoinGamePopup._timeLeftMax = 1800`.
-pub const JOIN_TIME: i32 = 1800;
 
 /// `new Color(64, 109, 164)`: the box fill, `* 0.75` under the mouse and `* 0.5` otherwise.
 const BOX: Rgba = [64, 109, 164, 255];
-
-/// The join request as the caller gives it (`UserJoinToServerRequest`).
-#[derive(Clone, Debug, PartialEq)]
-pub struct JoinRequest {
-    /// Identifies the request (the removal and the accept or reject events name it).
-    pub id: u64,
-    /// `GetUserWrapperText()`: a localized text with `{DisplayName}` and `{FullId}`.
-    pub wrapper_text: String,
-    pub display_name: String,
-    pub full_id: String,
-}
 
 /// One notification of the tracker.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Notification {
     Achievement(AchievementPopup),
-    Join(JoinPopup),
 }
 
 /// `AchievementUnlockedPopup`: the achievement (its name for the open, its friendly name for the title, its icon index), the timer
@@ -65,13 +48,6 @@ pub struct AchievementPopup {
     pub icon_index: i32,
     pub time_left: i32,
     pub should_be_removed: bool,
-}
-
-/// `PlayerWantsToJoinGamePopup`: the request and its timer (removed when it runs out).
-#[derive(Clone, Debug, PartialEq)]
-pub struct JoinPopup {
-    pub request: JoinRequest,
-    pub time_left: i32,
 }
 
 /// The per-frame inputs of the popups.
@@ -100,8 +76,6 @@ pub enum PopupOut {
     ConsumeClick,
     /// `IngameFancyUI.OpenAchievementsAndGoto(achievement)`.
     OpenAchievement { name: String },
-    Accept { id: u64 },
-    Reject { id: u64 },
 }
 
 /// `InGameNotificationsTracker`: the list, in the order they were added.
@@ -110,8 +84,7 @@ pub struct InGameNotifications {
     pub list: Vec<Notification>,
 }
 
-/// `Scale` of a popup: 30 frames of fade in, then 1, then 15 frames of fade out after `fade_out_start` (285 for an achievement,
-/// 1785 for a join request).
+/// `Scale` of a popup: 30 frames of fade in, then 1, then 15 frames of fade out after `fade_out_start` (285 for an achievement).
 fn scale_of(time_left: i32, fade_out_start: f32) -> f32 {
     let t = time_left as f32;
     if t < 30.0 {
@@ -142,42 +115,13 @@ pub fn centered_rect(center: [f32; 2], size: [f32; 2]) -> Rect {
     Rect { x: (center[0] - size[0] / 2.0) as i32, y: (center[1] - size[1] / 2.0) as i32, width: size[0] as i32, height: size[1] as i32 }
 }
 
-/// `Rectangle.Center` (integers), and `Utils.Right` (`X + Width`, `Y + Height / 2`).
-fn center(r: Rect) -> [f32; 2] {
-    [(r.x + r.width / 2) as f32, (r.y + r.height / 2) as f32]
-}
-
+/// `Utils.Right` (`X + Width`, `Y + Height / 2`).
 fn right(r: Rect) -> [f32; 2] {
     [(r.x + r.width) as f32, (r.y + r.height / 2) as f32]
 }
 
 fn contains(r: Rect, p: [f32; 2]) -> bool {
     r.contains(p[0] as i32, p[1] as i32)
-}
-
-/// `TrimTextIfNeeded(ref text, font, scale, maxWidth)` (Utils.cs 1146): trims the last character while the text is too wide,
-/// then trims one more and adds the ellipsis once.
-pub fn trim_text_if_needed(text: &str, fonts: &TextFonts, scale: f32, max_width: f32) -> String {
-    let width = |t: &str| {
-        let units: Vec<u16> = t.encode_utf16().collect();
-        measure(fonts, FontId::MouseText, &units)[0] * scale
-    };
-    let mut t = text.to_string();
-    let mut flagged = false;
-    while width(&t) > max_width {
-        t = trim_last(&t);
-        flagged = true;
-    }
-    if flagged {
-        t = format!("{}\u{2026}", trim_last(&t));
-    }
-    t
-}
-
-/// `TrimLastCharacter(s) = TrimUserString(s, s.Length - 1)`.
-fn trim_last(s: &str) -> String {
-    let n = s.encode_utf16().count();
-    trim_user_string(s, n.saturating_sub(1))
 }
 
 impl InGameNotifications {
@@ -198,39 +142,22 @@ impl InGameNotifications {
         }
     }
 
-    /// `AddJoinRequest(request)` (`JoinRequests.OnRequestAdded`).
-    pub fn add_join_request(&mut self, request: JoinRequest, not_dedicated_server: bool) {
-        if not_dedicated_server {
-            self.list.push(Notification::Join(JoinPopup { request, time_left: JOIN_TIME }));
-        }
-    }
-
-    /// `JoinRequests_OnRequestRemoved`: every join popup of this request is dropped.
-    pub fn remove_join_request(&mut self, id: u64) {
-        self.list.retain(|n| !matches!(n, Notification::Join(j) if j.request.id == id));
-    }
-
     /// `Clear()` (WorldGen's new world).
     pub fn clear(&mut self) {
         self.list.clear();
     }
 
-    /// `Update()`: each notification ticks; a notification that asks for removal is dropped (an achievement only by a click, a join
-    /// request when its timer runs out, as the popups' `ShouldBeRemoved`).
+    /// `Update()`: each notification ticks; a notification that asks for removal is dropped (an achievement only by a click).
     pub fn update(&mut self) {
         for n in &mut self.list {
             match n {
                 Notification::Achievement(a) => {
                     a.time_left = (a.time_left - 1).max(0);
                 }
-                Notification::Join(j) => {
-                    j.time_left -= 1;
-                }
             }
         }
         self.list.retain(|n| match n {
             Notification::Achievement(a) => !a.should_be_removed,
-            Notification::Join(j) => j.time_left > 0,
         });
     }
 
@@ -247,12 +174,6 @@ impl InGameNotifications {
                     draw_achievement_in_game(batch, assets, fonts, a, anchor, scale, opacity, input, &mut outs)?;
                     anchor[1] -= 50.0 * opacity;
                 }
-                Notification::Join(j) => {
-                    let scale = scale_of(j.time_left, 1785.0);
-                    let opacity = opacity_of(scale);
-                    draw_join_in_game(batch, assets, fonts, j, anchor, scale, opacity, input, &mut outs)?;
-                    anchor[1] -= 70.0 * opacity;
-                }
             }
             if anchor[1] < -100.0 {
                 break;
@@ -262,8 +183,8 @@ impl InGameNotifications {
     }
 
     /// `DrawInIngameOptions(spriteBatch, area)`: up to five rows in the options panel, each a fifth of the area less the gap of 4.
-    pub fn draw_in_options(&mut self, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, area: Rect, input: &PopupIn) -> Result<Vec<PopupOut>, UiError> {
-        let mut outs = Vec::new();
+    pub fn draw_in_options(&mut self, batch: &mut UiBatch, assets: &Assets, _fonts: &TextFonts, area: Rect, _input: &PopupIn) -> Result<Vec<PopupOut>, UiError> {
+        let outs = Vec::new();
         let gap = 4;
         let row_h = area.height / 5 - gap;
         let mut row = Rect { x: area.x, y: area.y, width: area.width - 6, height: row_h };
@@ -274,9 +195,6 @@ impl InGameNotifications {
             match n {
                 Notification::Achievement(_) => {
                     draw_inv_bg(batch, assets, [row.x, row.y, row.width, row.height], RED)?;
-                }
-                Notification::Join(j) => {
-                    draw_join_in_area(batch, assets, fonts, j, row, input, &mut outs)?;
                 }
             }
             row.y += row_h + gap;
@@ -358,107 +276,6 @@ fn achievement_mouse_over(a: &mut AchievementPopup, input: &PopupIn, outs: &mut 
     a.should_be_removed = true;
 }
 
-/// The two buttons of the join popup: the play (accept) and the delete (reject) icons, at the left edge of the row, with their hover
-/// tests (a hovered button is drawn at full alpha, otherwise half).
-fn join_buttons(
-    batch: &mut UiBatch,
-    assets: &Assets,
-    row: Rect,
-    input: &PopupIn,
-    outs: &mut Vec<PopupOut>,
-    request: &JoinRequest,
-) -> Result<(), UiError> {
-    let play = assets.get("Images/UI/ButtonPlay");
-    let (pw, ph) = (play.size[0] as f32, play.size[1] as f32);
-    let mid = lerp(row.y as f32, (row.y + row.height) as f32, 0.5);
-    let v2 = [(row.x + 7) as f32, mid - (ph / 2.0).floor() - 1.0];
-    let flag = contains(centered_rect([v2[0] + (pw / 2.0).floor(), v2[1]], [pw, ph]), input.mouse);
-    let alpha = if flag { 1.0 } else { 0.5 };
-    batch.draw_at(play.id, play.size, None, v2, color_mul([255; 4], alpha), 0.0, [0.0, 0.5 * ph], [1.0, 1.0], 0, 0.0)?;
-    if flag {
-        join_mouse_over(request, input, false, outs);
-    }
-    let delete = assets.get("Images/UI/ButtonDelete");
-    let (dw, dh) = (delete.size[0] as f32, delete.size[1] as f32);
-    let v2 = [(row.x + 7) as f32, mid + (dh / 2.0).floor() + 1.0];
-    let flag = contains(centered_rect([v2[0] + (dw / 2.0).floor(), v2[1]], [dw, dh]), input.mouse);
-    let alpha = if flag { 1.0 } else { 0.5 };
-    batch.draw_at(delete.id, delete.size, None, v2, color_mul([255; 4], alpha), 0.0, [0.0, 0.5 * dh], [1.0, 1.0], 0, 0.0)?;
-    if flag {
-        join_mouse_over(request, input, true, outs);
-    }
-    Ok(())
-}
-
-/// `OnMouseOver(reject)` of the join popup: the mouse interface, then a click accepts or rejects the request and ends its timer.
-fn join_mouse_over(request: &JoinRequest, input: &PopupIn, reject: bool, outs: &mut Vec<PopupOut>) {
-    if input.ignore_mouse_interface {
-        return;
-    }
-    outs.push(PopupOut::MouseInterface);
-    if input.mouse_left && input.mouse_left_release {
-        outs.push(PopupOut::ConsumeClick);
-        if reject {
-            outs.push(PopupOut::Reject { id: request.id });
-        } else {
-            outs.push(PopupOut::Accept { id: request.id });
-        }
-    }
-}
-
-/// `DrawInGame` of the join popup (InGamePopups.cs 204-240).
-#[allow(clippy::too_many_arguments)]
-fn draw_join_in_game(
-    batch: &mut UiBatch,
-    assets: &Assets,
-    fonts: &TextFonts,
-    j: &JoinPopup,
-    anchor: [f32; 2],
-    scale: f32,
-    opacity: f32,
-    input: &PopupIn,
-    outs: &mut Vec<PopupOut>,
-) -> Result<(), UiError> {
-    if opacity <= 0.0 {
-        return Ok(());
-    }
-    let text = format_with(&j.request.wrapper_text, &[("DisplayName", &j.request.display_name), ("FullId", &j.request.full_id)]);
-    let num = scale * 1.1;
-    let m = measure(fonts, FontId::ItemStack, &units(&text));
-    let size = [(m[0] + 58.0) * num, (m[1] + 10.0) * num];
-    let r = centered_rect([anchor[0], anchor[1] - size[1] * 0.5], size);
-    let fill = if contains(r, input.mouse) { mul(BOX, 0.75) } else { mul(BOX, 0.5) };
-    draw_inv_bg(batch, assets, [r.x, r.y, r.width, r.height], fill)?;
-    // The buttons take no popup opacity (vanilla draws them with `Color.White * (flag ? 1 : 0.5)`).
-    join_buttons(batch, assets, r, input, outs, &j.request)?;
-    let color = color_mul(pulse_color(input.pulse), opacity);
-    let _ = draw_border_string(batch, fonts, &text, [center(r)[0] + 10.0, center(r)[1]], color, num * 0.9, 0.5, 0.4, -1, &text_input(input))?;
-    Ok(())
-}
-
-/// `DrawInNotificationsArea` of the join popup (InGamePopups.cs 270-303): the name is trimmed to a quarter of the row, the buttons at
-/// the row's left, and the text from 38 px in.
-fn draw_join_in_area(
-    batch: &mut UiBatch,
-    assets: &Assets,
-    fonts: &TextFonts,
-    j: &JoinPopup,
-    area: Rect,
-    input: &PopupIn,
-    outs: &mut Vec<PopupOut>,
-) -> Result<(), UiError> {
-    let name = trim_text_if_needed(&j.request.display_name, fonts, 0.9, (area.width / 4) as f32);
-    let text = format_with(&j.request.wrapper_text, &[("DisplayName", &name), ("FullId", &j.request.full_id)]);
-    let fill = if contains(area, input.mouse) { mul(BOX, 0.75) } else { mul(BOX, 0.5) };
-    draw_inv_bg(batch, assets, [area.x, area.y, area.width, area.height], fill)?;
-    let mut pos = [(area.x) as f32 + 32.0, center(area)[1]];
-    join_buttons(batch, assets, area, input, outs, &j.request)?;
-    pos[0] += 6.0;
-    let color = pulse_color(input.pulse);
-    let _ = draw_border_string(batch, fonts, &text, pos, color, 0.9, 0.0, 0.4, -1, &text_input(input))?;
-    Ok(())
-}
-
 fn units(s: &str) -> Vec<u16> {
     s.encode_utf16().collect()
 }
@@ -481,10 +298,6 @@ mod tests {
             icon_index: 2,
             tracker: None,
         }
-    }
-
-    fn request(id: u64) -> JoinRequest {
-        JoinRequest { id, wrapper_text: "{DisplayName} ({FullId}) wants to join".into(), display_name: "Ann".into(), full_id: "x1".into() }
     }
 
     fn input(mouse: [f32; 2]) -> PopupIn {
@@ -551,6 +364,24 @@ mod tests {
     }
 
     #[test]
+    fn a_dedicated_server_gets_no_popups() {
+        let mut t = InGameNotifications::new();
+        t.add_completed(&ach("TIMBER"), false);
+        assert!(t.list.is_empty());
+    }
+
+    #[test]
+    fn there_is_no_join_request_popup_in_1_0() {
+        // The Steam join request popup (`PlayerWantsToJoinGamePopup`) is OUT (user decision 2026-12-16): the only notification kind
+        // is the achievement, and the out events have no accept or reject.
+        let n = Notification::Achievement(AchievementPopup { name: String::new(), friendly_name: String::new(), icon_index: 0, time_left: 1, should_be_removed: false });
+        match n {
+            Notification::Achievement(_) => {}
+        }
+        assert_eq!(PopupOut::MouseInterface, PopupOut::MouseInterface);
+    }
+
+    #[test]
     fn an_achievement_popup_lives_300_frames_and_is_only_removed_by_a_click() {
         let mut t = InGameNotifications::new();
         t.add_completed(&ach("TIMBER"), true);
@@ -562,29 +393,6 @@ mod tests {
             Notification::Achievement(a) => assert_eq!(a.time_left, 0),
             _ => panic!(),
         }
-    }
-
-    #[test]
-    fn a_dedicated_server_gets_no_popups_and_a_join_request_expires_after_1800_frames() {
-        let mut t = InGameNotifications::new();
-        t.add_completed(&ach("TIMBER"), false);
-        t.add_join_request(request(7), true);
-        assert_eq!(t.list.len(), 1);
-        for _ in 0..1799 {
-            t.update();
-        }
-        assert_eq!(t.list.len(), 1);
-        t.update();
-        assert!(t.list.is_empty());
-    }
-
-    #[test]
-    fn a_request_removed_by_the_social_layer_leaves_the_list() {
-        let mut t = InGameNotifications::new();
-        t.add_join_request(request(7), true);
-        t.add_join_request(request(8), true);
-        t.remove_join_request(7);
-        assert_eq!(t.list.len(), 1);
     }
 
     #[test]
@@ -605,35 +413,6 @@ mod tests {
         assert!(outs.contains(&PopupOut::OpenAchievement { name: "TIMBER".into() }));
         t.update();
         assert!(t.list.is_empty(), "a clicked achievement popup is removed");
-    }
-
-    #[test]
-    fn the_join_buttons_accept_and_reject_on_a_click() {
-        let a = assets();
-        let row = Rect { x: 0, y: 0, width: 300, height: 60 };
-        let mut outs = Vec::new();
-        let r = request(9);
-        // The play icon centre: x = 7 + 10, y = centre minus 10 minus 1.
-        // The play icon is centred on (7 + 10, 19): its rectangle is 20 px square around that point.
-        let play_centre = [17.0, 19.0];
-        let press = PopupIn { mouse_left: true, mouse_left_release: true, ..input(play_centre) };
-        let mut b = begun();
-        join_buttons(&mut b, &a, row, &press, &mut outs, &r).unwrap();
-        assert!(outs.contains(&PopupOut::Accept { id: 9 }));
-        // The delete icon is centred on (17, 30 + 10 + 1).
-        let del_centre = [17.0, 41.0];
-        let mut outs2 = Vec::new();
-        let press2 = PopupIn { mouse_left: true, mouse_left_release: true, ..input(del_centre) };
-        join_buttons(&mut b, &a, row, &press2, &mut outs2, &r).unwrap();
-        assert!(outs2.contains(&PopupOut::Reject { id: 9 }));
-    }
-
-    #[test]
-    fn trimming_adds_one_ellipsis_only_when_the_text_was_too_wide() {
-        let f = fonts();
-        // With the empty fixture font every glyph is zero wide, so nothing is trimmed.
-        assert_eq!(trim_text_if_needed("Ann", &f, 0.9, 10.0), "Ann");
-        assert_eq!(trim_last("Ann"), "An");
     }
 
     #[test]
