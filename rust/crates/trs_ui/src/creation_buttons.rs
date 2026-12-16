@@ -7,6 +7,8 @@
 //! each draw (`_player.hair == HairStyleId`, `_realSkinVariant == ClothStyleId`), handles the press, and turns the head and
 //! body draws into records for the caller (the player draw crate draws the player).
 //!
+//! `UICharacterNameButton` (UICharacterNameButton.cs, 149 lines) is here too (8g2e): the name row of the info menu.
+//!
 //! Gaps: the snap points (`SetSnapPoint`) are not ported (decision 127: step 9).
 
 use trs_render::ui::{Margins, UiBatch, UiError};
@@ -219,12 +221,116 @@ pub(crate) fn event_post(tree: &mut ElementTree, id: NodeId, over: bool) {
             b.hovered = over;
             animate = Some((b.preview, over));
         }
+        Widget::NameButton(b) => b.hovered = over,
         _ => {}
     }
     if let Some((p, a)) = animate {
         if let Widget::CharacterPreview(c) = &mut tree.get_mut(p).widget {
             c.animated = a;
         }
+    }
+}
+
+// ---- UICharacterNameButton (8g2e) ----
+
+/// `UICharacterNameButton` (GameContent/UI/Elements/UICharacterNameButton.cs, 149 lines): the name row of the info menu, a
+/// spliced panel with the title and the name (or the grey empty text). The name is the caller's text (decision 127: no
+/// on-screen keyboard); `TrimDisplayIfOverElementDimensions` and `GetTextDimensions` have no caller in this screen and are not
+/// ported.
+#[derive(Clone, Debug)]
+pub struct NameButton {
+    pub base: Tex,
+    pub hovered_border: Tex,
+    /// `_hovered`, `_soundedHover`.
+    pub hovered: bool,
+    pub sounded_hover: bool,
+    /// `_textToShowWhenEmpty` (resolved).
+    pub empty_text: String,
+    /// `actualContents`.
+    pub contents: Option<String>,
+    /// `_title` and `_text` (UIText children).
+    pub title: NodeId,
+    pub text: NodeId,
+    /// `DistanceFromTitleToOption`.
+    pub distance_from_title: f32,
+}
+
+/// `new UICharacterNameButton(titleText, emptyContentText)`: 400 by 40, the title at 10 and the slot text (`UI.PlayerNameSlot`,
+/// `slot_text`) at 150, both scale 1 and vertically centred, then `SetContents(null)`.
+pub fn new_name_button(tree: &mut ElementTree, assets: &Assets, title_text: &str, empty_text: &str, slot_text: &str) -> NodeId {
+    let title = crate::text::new_ui_text(tree, assets, title_text, 1.0, false);
+    {
+        let e = tree.get_mut(title);
+        e.h_align = 0.0;
+        e.v_align = 0.5;
+        e.left = crate::style::StyleDimension::new(10.0, 0.0);
+    }
+    let text = crate::text::new_ui_text(tree, assets, slot_text, 1.0, false);
+    {
+        let e = tree.get_mut(text);
+        e.h_align = 0.0;
+        e.v_align = 0.5;
+        e.left = crate::style::StyleDimension::new(150.0, 0.0);
+    }
+    let b = NameButton {
+        base: assets.get(CATEGORY_PANEL),
+        hovered_border: assets.get(CATEGORY_BORDER),
+        hovered: false,
+        sounded_hover: false,
+        empty_text: empty_text.to_string(),
+        contents: None,
+        title,
+        text,
+        distance_from_title: 20.0,
+    };
+    let id = widgets::new_widget(tree, "UICharacterNameButton", Widget::NameButton(b));
+    widgets::set_size(tree, id, 400.0, 40.0);
+    tree.append(id, title);
+    tree.append(id, text);
+    name_button_set_contents(tree, id, None);
+    id
+}
+
+/// `SetContents(name)`: the grey empty text or the white name, then the text 20 right of the title's inner width.
+pub fn name_button_set_contents(tree: &mut ElementTree, id: NodeId, name: Option<&str>) {
+    let (title, text, empty, distance) = match &mut tree.get_mut(id).widget {
+        Widget::NameButton(b) => {
+            b.contents = name.map(|s| s.to_string());
+            (b.title, b.text, b.empty_text.clone(), b.distance_from_title)
+        }
+        _ => panic!("SetContents on a non-UICharacterNameButton"),
+    };
+    let (color, value) = match name {
+        Some(n) if !n.is_empty() => (WHITE, n.to_string()),
+        _ => ([128, 128, 128, 255], empty),
+    };
+    if let Widget::Text(t) = &mut tree.get_mut(text).widget {
+        t.color = color;
+    }
+    crate::text::ui_text_set_text(tree, text, &value);
+    let w = tree.inner_dimensions(title).width;
+    tree.get_mut(text).left = crate::style::StyleDimension::new(w + distance, 0.0);
+}
+
+impl NameButton {
+    /// `DrawSelf`: the hover sound on the first hovered frame, the panel (`White * 0.5`) and the hovered border (depths 10).
+    pub(crate) fn draw_self(&mut self, id: NodeId, tree: &mut ElementTree, batch: &mut UiBatch) -> Result<(), UiError> {
+        if self.hovered {
+            if !self.sounded_hover {
+                tree.sounds.push(SOUND_TICK);
+            }
+            self.sounded_hover = true;
+        } else {
+            self.sounded_hover = false;
+        }
+        let d = tree.dimensions(id);
+        let r = [d.x as i32, d.y as i32, d.width as i32, d.height as i32];
+        let m = Margins { left: 10, right: 10, top: 10, bottom: 10 };
+        batch.nine_slice(self.base.id, self.base.size, r, m, color_mul(WHITE, 0.5))?;
+        if self.hovered {
+            batch.nine_slice(self.hovered_border.id, self.hovered_border.size, r, m, WHITE)?;
+        }
+        Ok(())
     }
 }
 
@@ -360,5 +466,24 @@ mod tests {
         assert!(count(&mut tree) > sel);
         event_post(&mut tree, cloth, false);
         assert!(matches!(&tree.get(p).widget, Widget::CharacterPreview(c) if !c.animated));
+    }
+    #[test]
+    fn the_name_button_shows_the_grey_empty_text_until_a_name_is_set() {
+        let assets = creation_assets();
+        let mut tree = ElementTree::new([800.0, 600.0], 1.0);
+        let root = tree.new_state("root");
+        let id = new_name_button(&mut tree, &assets, "Name", "Empty", "Slot");
+        tree.append(root, id);
+        tree.recalculate(root);
+        let text = match &tree.get(id).widget { Widget::NameButton(b) => b.text, _ => panic!() };
+        let look = |tree: &ElementTree| match &tree.get(text).widget { Widget::Text(t) => (t.text.clone(), t.color), _ => panic!() };
+        assert_eq!(look(&tree), ("Empty".to_string(), [128, 128, 128, 255]));
+        assert_eq!(tree.dimensions(id).width, 400.0);
+        name_button_set_contents(&mut tree, id, Some("Ann"));
+        assert_eq!(look(&tree), ("Ann".to_string(), [255; 4]));
+        // The test fonts measure 0: the text sits 20 right of the title's (empty) width.
+        assert_eq!(tree.get(text).left.pixels, 20.0);
+        name_button_set_contents(&mut tree, id, Some(""));
+        assert_eq!(look(&tree).0, "Empty");
     }
 }

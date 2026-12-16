@@ -59,6 +59,8 @@ pub enum Widget {
     HairStyleButton(crate::creation_buttons::HairStyleButton),
     /// `UIClothStyleButton` (8g2c, `creation_buttons.rs`).
     ClothStyleButton(crate::creation_buttons::ClothStyleButton),
+    /// `UICharacterNameButton` (8g2e, `creation_buttons.rs`).
+    NameButton(crate::creation_buttons::NameButton),
 }
 
 impl Widget {
@@ -104,6 +106,7 @@ impl Widget {
             Widget::DifficultyButton(b) => b.draw_self(id, tree, batch),
             Widget::HairStyleButton(b) => b.draw_self(id, tree, batch),
             Widget::ClothStyleButton(b) => b.draw_self(id, tree, batch),
+            Widget::NameButton(b) => b.draw_self(id, tree, batch),
         }
     }
 }
@@ -131,7 +134,7 @@ pub fn event_post(tree: &mut ElementTree, id: NodeId, kind: MouseKind, target: N
         scrollbar_post(tree, id, kind, is_target, mouse);
         return;
     }
-    if matches!(tree.get(id).widget, Widget::HairStyleButton(_) | Widget::ClothStyleButton(_)) {
+    if matches!(tree.get(id).widget, Widget::HairStyleButton(_) | Widget::ClothStyleButton(_) | Widget::NameButton(_)) {
         if matches!(kind, MouseKind::MouseOver | MouseKind::MouseOut) {
             crate::creation_buttons::event_post(tree, id, kind == MouseKind::MouseOver);
         }

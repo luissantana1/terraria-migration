@@ -327,6 +327,7 @@ pub struct CharCreationScreen {
     pub(crate) preview: NodeId,
     pub(crate) hair: HairNodes,
     pub(crate) cloth: crate::creation_cloth::ClothNodes,
+    pub(crate) categories: crate::creation_voice::CategoryNodes,
     /// The new player (`Main.PendingPlayer`).
     pub player: PendingCharacter,
     pub state: CharCreationState,
@@ -487,10 +488,11 @@ impl CharCreationScreen {
         tree.append(panel, middle);
         let hair = make_hairstyles_menu(&mut tree, &assets, &hairstyles, middle);
         let cloth = crate::creation_cloth::make_cloth_styles_menu(&mut tree, &assets, &player, middle);
+        let categories = crate::creation_voice::make_categories_bar(&mut tree, &assets, top);
         tree.recalculate(root);
         let mut ui = UserInterface::new(tree);
         ui.is_visible = false;
-        let screen = CharCreationScreen {
+        let mut screen = CharCreationScreen {
             ui,
             root,
             outer,
@@ -500,6 +502,7 @@ impl CharCreationScreen {
             preview,
             hair,
             cloth,
+            categories,
             player,
             state: CharCreationState::default(),
             texts,
@@ -509,6 +512,7 @@ impl CharCreationScreen {
             assets,
             out: Vec::new(),
         };
+        screen.update_color_pickers();
         screen
     }
 
@@ -537,11 +541,13 @@ impl CharCreationScreen {
     }
 
     /// The elements' `OnUpdate` hooks, in tree order (filled by the parts that add them).
-    pub(crate) fn on_update(&mut self) {}
+    pub(crate) fn on_update(&mut self) {
+        self.on_update_voice_and_categories();
+    }
 
     /// The handlers of one event (vanilla's `OnLeftMouseDown` and the hover handlers of the screen's elements).
     pub(crate) fn handle(&mut self, ev: &MouseEvent, _caller: &mut CreationCaller) {
-        if self.handle_hair(ev) || self.handle_armor(ev) {}
+        if self.handle_hair(ev) || self.handle_armor(ev) || self.handle_pitch_press(ev) {}
     }
 
     /// `UIHairStyleButton.LeftMouseDown` (`_player.hair = HairStyleId`, the tick, then the base: `RecordThatHairWasSelected`,
@@ -610,11 +616,22 @@ impl CharCreationScreen {
         self.prepare_preview_main();
         self.prepare_hair_buttons();
         self.prepare_cloth_buttons();
+        self.prepare_pitch_slider();
         let main = self.preview_body();
         draw::draw_tree(&mut self.ui.tree, self.root, *input, batch)?;
+        self.apply_slider_sets();
         let mut out = CreationDrawOut { bodies: vec![main], heads: self.hair_heads(), tips_offset_y: None };
         out.bodies.extend(self.extra_bodies());
         Ok(out)
+    }
+
+    /// The sliders' setter calls of the draw (vanilla runs them inside the draw), in order.
+    pub(crate) fn apply_slider_sets(&mut self) {
+        for (id, v) in crate::sliders::take_sets(&mut self.ui.tree) {
+            if id == self.cloth.pitch_slider {
+                self.set_pitch_slider_keyboard(v);
+            }
+        }
     }
 
     /// The bodies of the other previews (the cloth style buttons, 8g2d).
