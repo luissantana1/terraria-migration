@@ -11755,3 +11755,32 @@ Gaps and vanilla differences:
 5. `DrawValue` is ported but nothing in `Draw` calls it (as in vanilla).
 6. The `Draw` tail's calls (`DrawInterface_29_SettingsButton`, `GUIBarsDraw`, `DrawMouseOver`, `DrawCursor`) are hooks the host runs, not drawn here.
 Not run: no vanilla compare, no draw record of the layer, no play test, no visual check.
+
+## 8g4c-e status (2026-12-16): the controls screen `UIManageControls` lines 1-960 (8g4c setup and groups, 8g4d `CreatePanel`, `OnActivate`, `FillList`, 8g4e clicks, borders, glyph, profile, back, `Draw`) DONE as pattern A element-tree code (compile and unit tests only; `trs_ui` lib 1111 passed, 0 failed); code `d1e59cb` (one commit for the three parts: `lib.rs` and the shared struct); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no new dependency, no live driver, no vanilla compare, no visual check
+
+### Files
+`rust/crates/trs_ui/src/controls_screen.rs` (8g4c: input structs, bind lists, `ControlsScreen::new`, `AssembleBindPanels`, `CreateBindingGroup`, `CreateElementGroup`, `draw`), `controls_screen_b.rs` (8g4d: `create_panel`, `open`/`on_activate`, `copyable_profile_name`, `fill_list`), `controls_screen_c.rs` (8g4e: `ControlsOut`, `ControlsOption`, the click and border handlers, `update`, the 12 tests), `lib.rs` (three modules).
+
+### Caller inputs (no game read)
+`ControlsInput`: screen, UI scale, `ControlsTexts` (`UI.Keybindings`, `UI.Back`, `Lang.menu[164, 243, 165, 166, 167, 198]`, the four `UI.ControllerGlyph*`), `Main.OurFavoriteColor`, the texture table (`Settings_Inputs`, `_Border`, `Settings_Inputs_2`, `_Border`), `ControlsValues`, and the item factory. `ControlsValues` (refreshed by `set_values`): `allow_editing`, profile name and show name, `Profiles.Keys`, `OriginalProfiles.Keys`, glyph style, dash control, both pan control modes, the four thumbstick inverts, `ListeningTrigger`, and `ControlsBindings` (per input mode, per bind name, the key list; `dpad_snap_on` and `dpad_radial_on` work out the `sp1` and `sp2` values from it as vanilla does).
+
+### HOOK for 8g4g (the keybinding items)
+`trait ControlItemFactory { create(tree, &ItemSpec) -> NodeId; refresh(tree, node, spec, values, texts) }`. `ItemSpec { class (Keybinding, Toggle, Slider, Simple, Cycle), bind (name or "sp1".."sp22"), input_mode, color, slot (Binding, HeaderProfile, HeaderGlyphStyle) }`. The screen sets size, alignment, snap point and the click listener after `create`; `refresh` runs each frame before the draw on every item (the vanilla getter delegates). `PlaceholderItems` is the default (plain elements). `controls_screen_c::glyph_style_text` is the glyph button's label. The `class_of(bind)` table is `CreatePanel`'s switch.
+
+### Out events (never performed here; `ControlsOut`)
+`Back { menu_mode: 1127 }` (the host also closes the UI), `SwitchProfile { name }` (next of `Profiles.Keys`, wrapping), `BeginRebind { bind_name: Option, input_mode }` (None when not editable; nothing when already listening), `ResetToDefaults { group, source_profile, input_mode }` (source = current profile if an original one, else "Redigit's Pick"), `ToggleOption(DpadLayout, ThumbstickInvert, DashControl, PanControl, GlyphStyle)` with the new value worked out. `AllowEditing` gates the D-pad and invert toggles as vanilla. Sounds (12 on the D-pad clicks and the back hover) go to `tree.sounds`.
+
+### Client-kept structs
+`ControlsState { on_keyboard, on_gameplay }` (vanilla `OnKeyboard`, `OnGameplay`), plus screen-internal: the sortable order map and `snap_point_index`. Nothing in the snapshot.
+
+### Gaps and vanilla differences
+1. Gamepad link points not ported (decision 127). `SetSnapPoint` is kept as data ("Wide" and "Thin"; the index is per screen, vanilla's is a static).
+2. The brief names `BeginRebind { bind_name, slot }`; vanilla has no slot (one item per bind), so the field is `input_mode`.
+3. The gamepad binding lists (`_bindsGamepad`, `_bindsGamepadUI`) ARE built (same code; only the link points are out).
+4. Slider items' gamepad `Func` (`HandleSliderHorizontalInput`, ids 1000-1008) is not ported; the slider writes are the item's (8g4g).
+5. Texture sizes of `Settings_Inputs*` are test fixtures; the frame arithmetic follows `Texture2D.Frame`. The "Keyboard" frame sizes follow the real table when the host fills it.
+6. `Lang`-keyed texts are inputs; `MenuSettings`/`MenuOption` were not extended: the toggles here are profile and player-setting values (`ControlsValues`), not menu settings.
+7. `UIKeybindingListItem.OnClickMethod` is mapped in the screen (spec-based); 8g4g may move it into the item.
+
+### Not run
+No vanilla compare, no draw record against the C#, no visual check; the placeholder items draw nothing, so the draw test checks the panels only. Fixture fonts have no glyphs (text widths 0).
