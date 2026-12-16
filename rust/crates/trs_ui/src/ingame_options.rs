@@ -14,6 +14,7 @@ use crate::chat::color_lerp;
 use crate::draw::color_mul;
 use crate::map_overlay::cs_int;
 use crate::menu::{MenuOption, MenuSettings, Rgba, SpritePut};
+use crate::menu_modes_g::SmartCursorInput;
 
 pub const WIDTH: i32 = 670;
 pub const HEIGHT: i32 = 480;
@@ -80,6 +81,45 @@ pub struct IngameOptionsInput {
     pub color_slider_size: [i32; 2],
     /// `Main.OurFavoriteColor`.
     pub our_favorite: Rgba,
+    /// The video page (category 2): `graphics.IsFullScreen`, `PendingResolutionWidth` and `PendingResolutionHeight`, the host's
+    /// display modes (`displayWidth[m]`, `displayHeight[m]` for `m < numDisplayModes`), `Main.bgScroll`.
+    pub is_full_screen: bool,
+    pub pending_resolution: [i32; 2],
+    pub display_modes: Vec<[i32; 2]>,
+    pub bg_scroll: i32,
+    /// The cursor page (category 3): `Main.mouseColorSlider`, `Main.mouseBorderColorSlider` and the smart cursor values.
+    pub mouse_color_slider: ColorSliders,
+    pub mouse_border_color_slider: ColorSliders,
+    pub smart_cursor: SmartCursorInput,
+}
+
+/// `ColorSlidersSet` (the hue, saturation, luminance and alpha of a cursor colour option).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ColorSliders {
+    pub hue: f32,
+    pub saturation: f32,
+    pub luminance: f32,
+    pub alpha: f32,
+}
+
+impl Default for ColorSliders {
+    /// Vanilla's `new ColorSlidersSet()`: the HSL is 0 and `Alpha = 1f`.
+    fn default() -> Self {
+        ColorSliders { hue: 0.0, saturation: 0.0, luminance: 0.0, alpha: 1.0 }
+    }
+}
+
+impl ColorSliders {
+    /// `GetHSLVector`.
+    pub fn hsl(&self) -> [f32; 3] {
+        [self.hue, self.saturation, self.luminance]
+    }
+    /// `GetColor`: `Main.hslToRgb(h, s, l)` with `A = (byte)(Alpha * 255f)`.
+    pub fn color(hsl: [f32; 3], alpha: f32) -> Rgba {
+        let mut c = trs_present::npc_draw::hsl_to_rgb(hsl[0], hsl[1], hsl[2]);
+        c[3] = (alpha * 255.0) as u8;
+        c
+    }
 }
 
 /// Localized text and font measures (caller input, keyed by the vanilla language key).
@@ -110,6 +150,31 @@ pub enum OptionsDraw {
     /// `Utils.DrawBorderStringBig` (DeathText).
     BorderStringBig { text: String, pos: [f32; 2], color: Rgba, scale: f32, anchor: [f32; 2] },
     Sprite(SpritePut),
+    /// A call the panel makes into another part of the frame, in call order (the host runs it).
+    Hook(OptionsHook),
+}
+
+/// The calls `DrawInterface_11_IngameOptionsMenu` and the tail of `Draw` make into the rest of the interface (their own parts).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OptionsHook {
+    /// `DrawInterface_16_MapOrMinimap()` (the layer, before the panel), `PlayerInput.SetZoom_UI()` and the batch restart under
+    /// `UIScaleMatrix` (`Begin(Deferred, null, null, null, null, null, UIScaleMatrix)`).
+    MapOrMinimap,
+    SetZoomUi,
+    RestartBatchUiMatrix,
+    /// `DrawInterface_40_InteractItemIcon()` (the layer, after the panel).
+    InteractItemIcon,
+    /// `Main.DrawInterface_29_SettingsButton()` (the tail of `Draw`).
+    SettingsButton,
+    /// `Main.mouseText = false`.
+    ClearMouseText,
+    /// `Main.instance.GUIBarsDraw()`, `Main.instance.DrawMouseOver()`.
+    GuiBarsDraw,
+    DrawMouseOver,
+    /// `spriteBatch.End(); Begin(Deferred, AlphaBlend, SamplerStateForCursor, None, CullCounterClockwise, null, UIScaleMatrix)`.
+    RestartBatchForCursor,
+    /// `Main.DrawCursor(Main.DrawThickCursor())` (the host evaluates `DrawThickCursor()`).
+    DrawCursor,
 }
 
 /// An out event (never performed here).
@@ -143,6 +208,22 @@ pub enum IngameOptionsEvent {
     CycleNpcPortraitMode,
     CycleDoorOpening,
     CycleHoverControl,
+    /// `Main.menuMode = v` (the cursor page's colour bars write 25 and 252 while hovered).
+    SetMenuMode(i32),
+    /// `Main.ToggleFullScreen()`; `Main.CycleFrameSkipMode()`; `Lighting.NextLightMode()`; `LockOnHelper.CycleUseModes()`.
+    ToggleFullScreen,
+    CycleFrameSkipMode,
+    NextLightMode,
+    CycleLockOnMode,
+    /// `Main.PendingResolutionWidth = w; Main.PendingResolutionHeight = h; Main.SetResolution(w, h)`.
+    SetResolution { width: i32, height: i32 },
+    /// `Main.mouseColorSlider` (`border` false) or `Main.mouseBorderColorSlider` (true): `SetHSL(hsl)`, and `Alpha = a` when given.
+    SetColorSlider { border: bool, hsl: [f32; 3], alpha: Option<f32> },
+    /// `ColorSlidersSet.ApplyToMainLegacyBars()`: `Main.hBar`, `sBar`, `lBar`, `aBar`.
+    SetLegacyBars { h: f32, s: f32, l: f32, a: f32 },
+    /// `Main.mouseText = true` and `Main.instance.MouseText(text, 0, 0)` (`IngameOptions.MouseOver`).
+    SetMouseTextFlag(bool),
+    MouseText(String),
 }
 
 /// What a cut writes: the draws, the events and `Main.player[Main.myPlayer].mouseInterface`.
@@ -356,6 +437,11 @@ pub fn draw_right_side(c: &mut Ctx, txt: &str, i: i32, anchor: [f32; 2], offset:
 
 /// `DrawValueBar` (1564-1606) with the default `Utils.ColorLerp_BlackToWhite`.
 pub fn draw_value_bar(c: &mut Ctx, scale: f32, perc: f32, lock_state: i32) -> f32 {
+    draw_value_bar_with(c, scale, perc, lock_state, &|p| color_lerp(BLACK, WHITE, p))
+}
+
+/// `DrawValueBar` with a `colorMethod` (the cursor page's `DelegateMethods.ColorLerp_HSL_*`).
+pub fn draw_value_bar_with(c: &mut Ctx, scale: f32, perc: f32, lock_state: i32, lerp: &dyn Fn(f32) -> Rgba) -> f32 {
     let bar = c.inp.color_bar_size;
     let v = [bar[0] as f32 * scale, bar[1] as f32 * scale];
     c.st.value_position[0] -= cs_int(v[0]) as f32;
@@ -369,7 +455,7 @@ pub fn draw_value_bar(c: &mut Ctx, scale: f32, perc: f32, lock_state: i32) -> f3
     for k in 0..num {
         let k = k as f32;
         let percent = k / num as f32;
-        let color = color_lerp(BLACK, WHITE, percent);
+        let color = lerp(percent);
         c.out.draws.push(OptionsDraw::Sprite(SpritePut { asset: BLIP, pos: [num2 + k * scale, num3], dest_size: None, source: None, color, rotation: 0.0, origin: [0.0; 2], scale }));
     }
     // `rectangle.Inflate((int)(-5f * scale), 0)`
@@ -465,6 +551,27 @@ impl Frame {
         c.st.value_position[0] = self.origin[0] + self.size[0] - (self.num4 / 2) as f32 - 20.0;
         c.st.value_position[1] -= 3.0;
         let v = draw_value_bar(c, self.scale, perc, 0);
+        let mut dragging = false;
+        if (c.st.in_bar || c.st.right_lock == row) && !c.st.not_bar {
+            c.st.right_hover = row;
+            dragging = c.inp.mouse_left && c.st.right_lock == row;
+        }
+        (v, dragging)
+    }
+
+    /// A colour bar row of the cursor page (3): an empty text row, then the bar drawn `num2` further left with `lerp`
+    /// (`valuePosition.X -= num2`). Returns the bar's value and whether it is being dragged. No sound flag on the text hover.
+    pub fn bar_row(&self, c: &mut Ctx, row: i32, num2: f32, perc: f32, lerp: &dyn Fn(f32) -> Rgba) -> (f32, bool) {
+        if self.text_row(c, "", row, None) {
+            if c.st.right_lock == -1 {
+                c.st.not_bar = true;
+            }
+            c.st.right_hover = row;
+        }
+        c.st.value_position[0] = self.origin[0] + self.size[0] - (self.num4 / 2) as f32 - 20.0;
+        c.st.value_position[1] -= 3.0;
+        c.st.value_position[0] -= num2;
+        let v = draw_value_bar_with(c, self.scale, perc, 0, lerp);
         let mut dragging = false;
         if (c.st.in_bar || c.st.right_lock == row) && !c.st.not_bar {
             c.st.right_hover = row;

@@ -827,6 +827,8 @@ pub struct MenuSettings {
     pub door_opening_preference: DoorOpeningPreference,
     pub hover_control_hold: bool,
     pub auto_reuse_all_items: bool,
+    /// `Main.SettingsEnabled_OpaqueBoxBehindTooltips` (in-game options, interface category).
+    pub opaque_box_behind_tooltips: bool,
 }
 
 /// One world of the host's world list (`WorldList[i]`: the name and `GameMode`, 0 normal, 1 expert, 2 master).
@@ -884,6 +886,12 @@ pub enum MenuOption {
     UiScale(f32),
     MapScale(f32),
     AutoReuseAllItems(bool),
+    /// The in-game options panel (8g4a3-a5): `BigProgressBarSystem.ShowText`, `Main.SettingsEnabled_OpaqueBoxBehindTooltips`,
+    /// `Main.bgScroll` and `Main.caveParallax` (`1 - bgScroll / 500`, written with it).
+    BossLifeText(bool),
+    OpaqueBoxBehindTooltips(bool),
+    BgScroll(i32),
+    CaveParallax(f32),
 }
 
 /// One menu item as the shared tail (8g1i) reads it. The field names give the vanilla array the field came from.
