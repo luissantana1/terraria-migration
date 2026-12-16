@@ -11179,3 +11179,61 @@ Commit order: 8g8d was built first because the menu's strips and power buttons (
 ### Not run
 - The vanilla draw compare of the infinites and the sacrifice page (the 8a recorder has no creative-menu scene), the item order compare against vanilla for the five filter sets (the fixtures use the window's filter kinds, not the real item records), the live driver, the play test, the visual check, the sacrifice write (the command kind is not built).
 - The gamepad block, the virtual keyboard and the item grid's cell draw against the real slot port.
+
+## 8g8g-h and 8g9a status (2026-12-16): the achievements menu, advisor, list item and card, and the in-game popups and tracker DONE (compile and unit tests only)
+
+Code `2aa07c7` (one code commit for the three parts: they share `achievement_data.rs` and the module list of `lib.rs`, so no one of them compiles alone). `trs_ui` lib tests 822 passed, 0 failed (31 of them new). No snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no new dependency, no live driver, no vanilla compare, no visual check.
+
+### Files
+- `rust/crates/trs_ui/src/achievement_data.rs`: the caller's achievement struct (`AchievementIn`), the category enum, the tracker (`Tracker`), the icon cells, the `CompareTo` order, the colour helpers, the localized text struct (`AchievementTexts`), `format_with`.
+- `rust/crates/trs_ui/src/achievement_item.rs` (8g8h): `UIAchievementListItem` (`build_item`, `draw_item`, `draw_progress_bar`, `set_hover`) and `AchievementAdvisorCard` (`AdvisorCard`, `is_achievable_in_world`).
+- `rust/crates/trs_ui/src/achievements_menu.rs` (8g8g, part 1): `UIAchievementsMenu` on the element tree (`AchievementsMenu`: `open`, `update`, `draw`, `goto_achievement`, the filter).
+- `rust/crates/trs_ui/src/achievement_advisor.rs` (8g8g, part 2): `AchievementAdvisor` (`draw_one`, `draw_options_panel`, `draw_mouse_hover`, `has_available_card`, `can_draw_above_coins`).
+- `rust/crates/trs_ui/src/in_game_popups.rs` (8g9a): `InGameNotifications` (the tracker), the achievement popup and the join popup.
+
+### Caller inputs (no game read)
+- The achievement list in `CreateAchievementsList` order (`AchievementIn`: id, name, friendly name, description and its key, category, completed, icon index, optional tracker). Local data, decision 130.
+- `MenuInput`: screen size, UI scale, the list, `AchievementTexts` (title, back, the four category texts, the fallback), `Main.OurFavoriteColor`, the `Assets` table.
+- `AdvisorIn`: mouse, buttons, release, ignore-mouse, `WorldGen.crimson`, `Main.specialSeedWorld`, the favourite colour.
+- `PopupIn`: mouse, buttons, release, ignore-mouse, `Main.gameMenu`, `Main.menuMode == 0`, `Main.mouseTextColor`, the glyph clock, the screen size, `PlayerInput.UsingGamepad`.
+- The text measure and the wrap (`ChatManager.GetStringSize`, `CreateWrappedText`): the `size` and `wrap` closures of `draw_item` and `AchievementsMenu::draw`.
+- The join request (`JoinRequest`: id, wrapper text with `{DisplayName}` and `{FullId}`, display name, full id), added by the caller.
+- The completion of an achievement (`InGameNotifications::add_completed`) and the dedicated-server gate: called by the caller; nothing calls them yet.
+
+### Out events
+- `AchievementsOut`: `Back` (`Main.menuMode = 0`, `IngameFancyUI.Close()`), `Sound(12)` (the filter click, the back button's hover).
+- `AdvisorOut`: `MouseInterface`, `OpenAchievement { name }`, `CloseIngameOptions` (`Main.ingameOptionsWindow = false`), `Sound(12)`, `Tooltip { friendly_name, description_key }` (the fake item of `DrawMouseHover`).
+- `PopupOut`: `MouseInterface`, `ConsumeClick` (`Main.mouseLeftRelease = false`), `OpenAchievement { name }`, `Accept { id }`, `Reject { id }`.
+- The item's hover colours and the back button's colours are set in the tree (no out event: vanilla sets the element's own colours).
+
+### Client-kept state
+- `AchievementItemState { locked }` (`_locked`, set on each draw).
+- `AchievementAdvisor`: `hovered` (`_hoveredCard`, cleared by `update`) and `mouse_over_sound` (`Main.achievementAdvisorMouseOver`).
+- `InGameNotifications`: the list of notifications (`Notification::Achievement`, `Notification::Join`) with their timers.
+- Not added: a menu state struct. The category filter is the four toggles in the tree (`ToggleImage.is_on`, as vanilla keeps it on the toggles), and vanilla has no selection (`GotoAchievement` scrolls only).
+
+### Snapshot check for the notification sources (plan 8g9a, decision 130: no new snapshot field added)
+- Achievement completed: no snapshot field. The achievements are local (decision 130), and the popup waits for a sim event feed. Missing: the event feed itself (a sim event, not a field). Source for now: the caller.
+- Player wants to join: no snapshot field. The source is the Steam social layer (`SocialAPI.JoinRequests`), which is not ported. Missing: the source. Source for now: the caller.
+
+### Gaps
+- The gamepad link points (`SetupGamepadPoints` of the menu and the gamepad branch of `UIAchievementListItem`): decision 127, step 9.
+- The ReLogic word wrap (`CreateWrappedText`) and `ChatManager.GetStringSize` with a width: caller closures (`wrap`, `size`), as in 8g9b and 8g9c.
+- The chat colour tags of the achievement strings are drawn as plain text (`draw_colored_string_shadow`). Vanilla's English strings have none, so this matches for 1.0 text.
+- The tracker's `(decimal)float` conversion is an `f64` cast here; a rounding difference of the progress bar is possible, not checked.
+- The advisor's `Initialize` skips a card whose name the caller does not list (vanilla would throw).
+- The menu's `Draw` clips the item overlays to the list's rectangle; vanilla clips the item's children through the list's overflow. The same rectangle, so no visible difference expected.
+
+### Vanilla differences (kept on purpose, listed so the user can decide)
+1. An achievement popup is removed only by a click (vanilla `ShouldBeRemoved` is set only in `OnMouseOver`), so an unclicked popup stays in the tracker after its timer ends and shows in the options panel. Kept as vanilla. **Question for the user:** keep, or remove after the timer?
+2. The advisor's right column offset counts from index 5 (`42 * j`, not `42 * (j - 5)`). Kept as vanilla.
+3. The category tooltip's clamp uses the literal 460 (`screenWidth - 460`). Kept as vanilla.
+4. The item's blip colour alpha is `alpha * 0.5` truncated (the `MultiplyRGBA` path is approximate).
+5. The item's text is drawn after the tree's children (the icon and the border), not before as vanilla's `DrawSelf` order; the two never overlap, so the picture is the same.
+
+### Questions for the user
+- **Join requests (8g9a):** keep the join popup in 1.0 (it needs a social source the port does not have) or drop it with the social features? Recommended: drop it from 1.0 (memory: no Steam, social not ported).
+- **Achievement popup removal (difference 1):** keep the vanilla behaviour (an unclicked popup stays listed) or remove it after its timer? Recommended: keep (vanilla).
+
+### Not run
+- Not run: a vanilla compare, the draw check against vanilla, a live driver, a sweep, the visual check (waits for the playable client, memory rule), the full gate set. Only `cargo build --release -p trs_ui` and `cargo test --release --lib -p trs_ui` (822 passed).
