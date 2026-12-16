@@ -9893,3 +9893,32 @@ None new. The minimap's values are the existing `MinimapButtonState` (8f1c) and 
 ### Open questions for the user
 - **Snow scan outside the world (gap 4):** when the scan reaches a copy tile outside `[0, maxTilesX) x [0, maxTilesY)`, what should the port answer? Options: (a) the copy's own bounds (treat outside as no snow, a difference from a vanilla crash that would not normally happen); (b) reproduce the vanilla array margin, if the C# map has one (to check in 8f3a5 against `WorldMap`'s `_tiles` size). **Recommendation: (b), to check first.** Not decided here.
 - No other decision is needed for 8f3a1 or 8f3a3.
+
+## 8f3a4 status (2026-12-16): `GetTileBaseOption` part 2 (cases 184 and on, 22 labels) DONE as pure fns (compile and unit tests only); code `5a9d359`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no new client-kept value, no C# change, no live driver, no vanilla compare, no tables (8f3a2 not started)
+
+### Commits (local, not pushed)
+- `5a9d359` 8f3a4: `trs_world/src/map_option.rs` (same file as part 1; now about 750 lines with tests) and `map_colour.rs` (the trait and the copy's record builder). Part 2 is `part2(tile_type, tc)`, dispatched from `get_tile_base_option` for the labels in `PART2_TYPES`.
+- This docs commit: this section (plan 70 only).
+
+### What is in
+- The 22 labels of lines 2533-3030: 184, 650, 649, 185, 186, 647, 187, 648, 227, 129, 240, 242, 440, 457, 453, 419, 428, 420, 423, 493, 548, 597. Each is the C# arithmetic as written: the integer divisions (truncating), the `if`/`else if` chains in the same order, the `Math.Min`-style clamps as `.min(n)` (the negative values stay as C# gives them), and `(uint)num <= 10u` as `(0..=10).contains`.
+- Case 240 has early exits in the C# (`break`, `return`). They are written as one `case240(num)` function: 0 for 0-11, 47-53, 72, 73, 75; 1 for the excluded ranges 12-15, 18-35, 63-71, and for 74 and 76-100 (the inner `break`); 2 for 16 and 17; 3 for 41-45; 4 for 46; 0 for every other number (the `return` with the value still 0).
+- Cases 185 (frame Y below 18 runs the 650 chain, else the 649 chain) and 187/648, 186/647 share their chains.
+- `get_tile_base_option` returns `i32`. `MapEnv::tile_base_option` returns `i32`; `get_tile_type` returns `()`; `create_map_tile` returns `MapTile`. The `None` stubs and the `?` are removed. Nothing outside the crate calls these functions (the grep is clean), so the change is local to `trs_world`.
+
+### Inputs
+None new. Part 2 reads only the tile's `frame_x` and `frame_y` and the type. The `MapEnv` trait is unchanged.
+
+### Tests (run)
+- `cd rust && cargo build --release -p trs_world`: `Finished`, no warnings.
+- `timeout 100 cargo test --release --lib -p trs_world`: 110 passed, 0 failed (103 before this part). The `map_option` tests: 26 passed (19 before). The `map_colour` tests: the `None` test (part 2 type 227 on a stub env) is replaced by `part_two_types_take_their_option_from_the_frame` (227 at frame X 340 gives 238 = 228 + 10; 184 at frame X 66 gives 188 = 185 + 3).
+- The values in the new tests are hand-computed from the C# arithmetic (one or two per case, the edges of each band, case 240's inner switch and its default group). They are checks of the rule, not vanilla values.
+
+### Vanilla differences and gaps (named, not changed)
+1. **Tables (8f3a2) still not built:** the `MapTables` shape only; no value exists, so the colours of these tiles are the fixture's.
+2. **The scope's check is not run:** no fixture world is compared with vanilla's map colours for cases 184 to the end.
+3. **`baseOption` initial value:** the `return`s in case 240 keep the value that `CreateMapTile` gave it (0). This relies on the caller setting 0 first, as `get_tile_type` does.
+4. **Snow scan gap (8f3a1 gap 4) is unchanged:** `map_type` outside the world is still the caller's answer.
+
+### Open questions for the user
+- None for 8f3a4. The signature change (`create_map_tile` no longer returns `Option`) is local to `trs_world` and follows from removing the stubs; say if the copy (8f3a5) should keep an `Option` for a later reason.
