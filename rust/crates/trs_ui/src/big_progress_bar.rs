@@ -4,8 +4,8 @@
 //! and the health text), `BigProgressBarCache` (24), `BigProgressBarInfo` (10), `NeverValidProgressBar` (15),
 //! `CommonBossBigProgressBar` (39), and the routing table [`bar_slot_for_net_id`] (`_bossBarsByNpcNetId`).
 //!
-//! A per-boss bar that is not built yet (8g10b2: the pillars, the pirate ship, the martian saucer and the moon lord) is `None`
-//! from [`bar_slot_for_net_id`] and is not tracked (a named gap in plan 70).
+//! The per-boss bars (8g10b1 and 8g10b2) are in `big_progress_bar_bosses.rs`; [`bar_slot_for_net_id`] routes every net id of
+//! vanilla's `_bossBarsByNpcNetId` table.
 //!
 //! The client-kept state is small and listed in the status: [`BigProgressBarSystem`] (the current bar, its info, the
 //! `ShowBossBarHealthText` flag), [`CommonBossBar`] (its cache and head index, which vanilla keeps on the bar object) and
@@ -22,7 +22,10 @@
 
 use trs_render::ui::{UiBatch, UiError};
 
-use crate::big_progress_bar_bosses::{BrainOfCthuluBar, DeerclopsBar, EaterOfWorldsBar, GolemHeadBar, TwinsBar};
+use crate::big_progress_bar_bosses::{
+    BrainOfCthuluBar, DeerclopsBar, EaterOfWorldsBar, GolemHeadBar, LunarPillarBar, MartianSaucerBar, MoonLordBar, PirateShipBar,
+    PillarKind, TwinsBar,
+};
 use crate::draw::{color_mul, Tex};
 use crate::textdraw::{draw_border_string_four_way, FontId, TextFonts};
 
@@ -211,21 +214,25 @@ pub fn boss_head_texture_index(n: &BossNpcInput) -> i32 {
 }
 
 /// The bar that a net id is tracked with (`_bossBarsByNpcNetId`, BigProgressBarSystem.cs 44-72). A net id not in the table gets
-/// the common bar. `None` is a per-boss bar that is not built yet (8g10b2; a named gap in plan 70).
-pub fn bar_slot_for_net_id(net_id: i32) -> Option<BarSlot> {
-    Some(match net_id {
+/// the common bar.
+pub fn bar_slot_for_net_id(net_id: i32) -> BarSlot {
+    match net_id {
         // `_neverValid`
         249 | 548 | 549 | 440 | 68 => BarSlot::NeverValid,
-        // 8g10b1: twins, eater of worlds, brain of cthulhu, golem, deerclops.
         125 | 126 => BarSlot::Twins,
         13 | 14 | 15 => BarSlot::EaterOfWorlds,
         266 => BarSlot::BrainOfCthulu,
         245 | 246 => BarSlot::GolemHead,
         668 => BarSlot::Deerclops,
-        // 8g10b2 (not built yet): the pillars, pirate ship, martian saucer and moon lord.
-        517 | 422 | 507 | 493 | 491 | 492 | 393 | 394 | 395 | 396 | 397 | 398 => return None,
+        517 => BarSlot::LunarPillar(PillarKind::Solar),
+        422 => BarSlot::LunarPillar(PillarKind::Vortex),
+        507 => BarSlot::LunarPillar(PillarKind::Nebula),
+        493 => BarSlot::LunarPillar(PillarKind::Stardust),
+        491 | 492 => BarSlot::PirateShip,
+        393 | 394 | 395 => BarSlot::MartianSaucer,
+        396 | 397 | 398 => BarSlot::MoonLord,
         _ => BarSlot::Common,
-    })
+    }
 }
 
 /// `IBigProgressBar`: validate the bar's NPC each frame (and collect its values), and draw it.
@@ -441,6 +448,10 @@ pub enum BarSlot {
     BrainOfCthulu,
     GolemHead,
     Deerclops,
+    LunarPillar(PillarKind),
+    PirateShip,
+    MartianSaucer,
+    MoonLord,
 }
 
 /// `BigProgressBarSystem` (its state: `_currentBar` as [`BarSlot`], `_info`, the bar objects, and the static `ShowText`).
@@ -455,6 +466,13 @@ pub struct BigProgressBarSystem {
     pub brain_of_cthulu: BrainOfCthuluBar,
     pub golem_head: GolemHeadBar,
     pub deerclops: DeerclopsBar,
+    pub solar_pillar: LunarPillarBar,
+    pub vortex_pillar: LunarPillarBar,
+    pub nebula_pillar: LunarPillarBar,
+    pub stardust_pillar: LunarPillarBar,
+    pub pirate_ship: PirateShipBar,
+    pub martian_saucer: MartianSaucerBar,
+    pub moon_lord: MoonLordBar,
     /// `BigProgressBarSystem.ShowText` (static in vanilla; default true). The preference load and save are the caller's.
     pub show_text: bool,
 }
@@ -471,6 +489,13 @@ impl Default for BigProgressBarSystem {
             brain_of_cthulu: BrainOfCthuluBar::default(),
             golem_head: GolemHeadBar::default(),
             deerclops: DeerclopsBar::default(),
+            solar_pillar: LunarPillarBar::new(PillarKind::Solar),
+            vortex_pillar: LunarPillarBar::new(PillarKind::Vortex),
+            nebula_pillar: LunarPillarBar::new(PillarKind::Nebula),
+            stardust_pillar: LunarPillarBar::new(PillarKind::Stardust),
+            pirate_ship: PirateShipBar::default(),
+            martian_saucer: MartianSaucerBar::default(),
+            moon_lord: MoonLordBar::default(),
             show_text: true,
         }
     }
@@ -503,6 +528,13 @@ impl BigProgressBarSystem {
             BarSlot::BrainOfCthulu => &mut self.brain_of_cthulu,
             BarSlot::GolemHead => &mut self.golem_head,
             BarSlot::Deerclops => &mut self.deerclops,
+            BarSlot::LunarPillar(PillarKind::Solar) => &mut self.solar_pillar,
+            BarSlot::LunarPillar(PillarKind::Vortex) => &mut self.vortex_pillar,
+            BarSlot::LunarPillar(PillarKind::Nebula) => &mut self.nebula_pillar,
+            BarSlot::LunarPillar(PillarKind::Stardust) => &mut self.stardust_pillar,
+            BarSlot::PirateShip => &mut self.pirate_ship,
+            BarSlot::MartianSaucer => &mut self.martian_saucer,
+            BarSlot::MoonLord => &mut self.moon_lord,
         }
     }
 
@@ -515,6 +547,13 @@ impl BigProgressBarSystem {
             BarSlot::BrainOfCthulu => &self.brain_of_cthulu,
             BarSlot::GolemHead => &self.golem_head,
             BarSlot::Deerclops => &self.deerclops,
+            BarSlot::LunarPillar(PillarKind::Solar) => &self.solar_pillar,
+            BarSlot::LunarPillar(PillarKind::Vortex) => &self.vortex_pillar,
+            BarSlot::LunarPillar(PillarKind::Nebula) => &self.nebula_pillar,
+            BarSlot::LunarPillar(PillarKind::Stardust) => &self.stardust_pillar,
+            BarSlot::PirateShip => &self.pirate_ship,
+            BarSlot::MartianSaucer => &self.martian_saucer,
+            BarSlot::MoonLord => &self.moon_lord,
         }
     }
 
@@ -568,9 +607,7 @@ impl BigProgressBarSystem {
         if !npc.active {
             return false;
         }
-        let Some(slot) = bar_slot_for_net_id(npc.net_id) else {
-            return false;
-        };
+        let slot = bar_slot_for_net_id(npc.net_id);
         let mut info = BigProgressBarInfo { npc_index_to_aim_at: npc_index as i32, ..BigProgressBarInfo::default() };
         if !self.bar_mut(slot).validate_and_collect_necessary_info(&mut info, npcs, world) {
             return false;
@@ -718,12 +755,24 @@ mod tests {
 
     #[test]
     fn never_valid_and_b1_ids_are_routed_and_b2_ids_are_not_built_yet() {
-        assert_eq!(bar_slot_for_net_id(249), Some(BarSlot::NeverValid));
-        assert_eq!(bar_slot_for_net_id(125), Some(BarSlot::Twins));
-        assert_eq!(bar_slot_for_net_id(126), Some(BarSlot::Twins));
-        assert_eq!(bar_slot_for_net_id(668), Some(BarSlot::Deerclops));
-        assert_eq!(bar_slot_for_net_id(4), Some(BarSlot::Common));
-        assert_eq!(bar_slot_for_net_id(517), None, "a solar pillar: 8g10b2, not built");
+        assert_eq!(bar_slot_for_net_id(249), BarSlot::NeverValid);
+        assert_eq!(bar_slot_for_net_id(125), BarSlot::Twins);
+        assert_eq!(bar_slot_for_net_id(126), BarSlot::Twins);
+        assert_eq!(bar_slot_for_net_id(668), BarSlot::Deerclops);
+        assert_eq!(bar_slot_for_net_id(517), BarSlot::LunarPillar(PillarKind::Solar));
+        assert_eq!(bar_slot_for_net_id(422), BarSlot::LunarPillar(PillarKind::Vortex));
+        assert_eq!(bar_slot_for_net_id(507), BarSlot::LunarPillar(PillarKind::Nebula));
+        assert_eq!(bar_slot_for_net_id(493), BarSlot::LunarPillar(PillarKind::Stardust));
+        assert_eq!(bar_slot_for_net_id(491), BarSlot::PirateShip);
+        assert_eq!(bar_slot_for_net_id(492), BarSlot::PirateShip);
+        assert_eq!(bar_slot_for_net_id(393), BarSlot::MartianSaucer);
+        assert_eq!(bar_slot_for_net_id(395), BarSlot::MartianSaucer);
+        assert_eq!(bar_slot_for_net_id(396), BarSlot::MoonLord);
+        assert_eq!(bar_slot_for_net_id(398), BarSlot::MoonLord);
+        assert_eq!(bar_slot_for_net_id(4), BarSlot::Common);
+        // The table has 21 per-boss ids (C# `_bossBarsByNpcNetId` entries that are not the never-valid ones or 249).
+        let per_boss = [125, 126, 13, 14, 15, 266, 245, 246, 517, 422, 507, 493, 398, 396, 397, 491, 492, 395, 393, 394, 668];
+        assert_eq!(per_boss.iter().filter(|&&id| bar_slot_for_net_id(id) != BarSlot::Common).count(), 21);
     }
 
     /// The reference lifeMax of the tests: none (the common bar reads none).
@@ -878,14 +927,14 @@ mod tests {
     }
 
     #[test]
-    fn npcs_outside_the_inflated_screen_and_per_boss_ids_are_not_tracked() {
+    fn npcs_outside_the_inflated_screen_and_pillars_outside_their_zone_are_not_tracked() {
         let mut sys = BigProgressBarSystem::default();
         let far = vec![npc(4, 4, 100, 100, [-6000, 0, 50, 50], [-5975.0, 25.0])];
         sys.update(&view(), &far, &base_world(&no_reference));
         assert_eq!(sys.current, None);
         let per_boss = vec![npc(517, 517, 100, 100, [100, 100, 50, 50], [125.0, 125.0])];
         sys.update(&view(), &per_boss, &base_world(&no_reference));
-        assert_eq!(sys.current, None, "a per-boss bar that is not built is not tracked");
+        assert_eq!(sys.current, None, "a solar pillar outside its combat zone is not tracked");
         assert!(sys.draw_records(&input(true), &|_h: i32| [40u32, 40u32], &measure6).is_empty());
     }
 
@@ -902,6 +951,24 @@ mod tests {
         assert_eq!(recs.len(), 5 + 3, "the system's show text is on by default");
         match &recs[4] {
             BarDraw::Sprite { tex, .. } => assert_eq!(*tex, BarTex::Head(5), "NpcHeadBoss[BossHeadTextures[246]]"),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn system_tracks_a_pillar_in_its_zone_and_draws_the_shield_head() {
+        let mut w = base_world(&no_reference);
+        w.zone_solar = true;
+        w.shield_solar = 25;
+        w.shield_tower_max = 50;
+        let mut sys = BigProgressBarSystem::default();
+        let npcs = vec![npc(517, 517, 50, 100, [100, 100, 50, 50], [125.0, 125.0])];
+        sys.update(&view(), &npcs, &w);
+        assert_eq!(sys.current, Some(BarSlot::LunarPillar(PillarKind::Solar)));
+        let recs = sys.draw_records(&input(false), &|_h: i32| [40u32, 40u32], &measure6);
+        assert_eq!(recs.len(), 7 + 3, "the shield overload with the system's show text on (shield text: 10)");
+        match &recs[6] {
+            BarDraw::Sprite { tex, .. } => assert_eq!(*tex, BarTex::Head(27)),
             other => panic!("{other:?}"),
         }
     }
