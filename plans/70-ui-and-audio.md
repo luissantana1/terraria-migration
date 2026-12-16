@@ -9345,3 +9345,69 @@ There is no `SetHair`, `SetHairColor` or `NetHairSync` in pristine. The real cod
 4. Price trust (decision 91): the price is the sender's, not re-derived (the old and new style and colour, `discountAvailable` and `PriceAdjustment` are not in the sim).
 5. Style list: availability is the sender's bit (`Hairstyles.AvailableHairstyles`, caller input, decision 107); the sim checks only 0..228.
 6. Vanilla difference to confirm: the change op has no NetMessage (vanilla's picker sends nothing); the brief's "NetMessage sync" is the purchase's `SendData(4)` only.
+
+## 8e3 dresser kind status (2026-12-16): kind 18 (DRESSER_APPEARANCE, entry 912) DONE as compile and unit tests only (decision 108); op 18 (`SLOT_FX_DRESSER_APPLY`) DONE; no bump, no input bit, no client-kept value, no live sender, the battery and the play test NOT run
+
+Code: commit `cbb4b6c` (Rust `player/dresser_cmd.rs` (new), `player.rs`, the "912 is not wired" asserts in `npc_talk_cmd.rs`, `craft_cmd.rs`, `elder_slime_free_cmd.rs`, `respawn_skip_cmd.rs`, `reforge_cmd.rs`, `u56_slot.rs`, `hair_cmd.rs`; C# `csharp/common/PortDiag/PlayerSlotCalls.cs`). This section is the docs commit after it. The dresser window's live writes are not in this step (see "Live writes are not commands").
+
+### Numbers (exact)
+| what | number | where |
+|---|---|---|
+| command kind DRESSER_APPEARANCE | 18 (`PLAYER_LOCAL_CMD_DRESSER_APPEARANCE`) | `player.rs` |
+| entry DRESSER_APPEARANCE | 912 (`PLAYER_ENTRY_DRESSER_APPEARANCE`), unit 57 (`PLAYER_UNIT_DRESSER`) | `player.rs`, `dresser_cmd::admits` |
+| `PLAYER_UNIT_COUNT` | 57 -> 58 (required: entry 912 is in unit 57) | `player.rs` |
+| `PLAYER_ENTRY_SLOTS` | 912 -> 928 (= 58 * 16; the raise the pattern requires) | `player.rs`, unit 3600 assert |
+| CALL 866 op | 18 (`SLOT_FX_DRESSER_APPLY`) | `player.rs`, `PlayerSlotCalls.cs` `SlotCall.DresserApply` |
+| op flags | `DRESSER_FX_QUIET` = 1 (a quiet Cancel) | `player.rs`/`dresser_cmd.rs`, `SlotCall.DresserQuiet` |
+
+### Record layout (16 bytes; `ints` as the native entry reads them)
+- `ints[0]` the selector: 1 `DRESSER_SAVE`, 2 `DRESSER_CANCEL`, 3 `DRESSER_VOICE_SAMPLE`. Any other value declines.
+- `ints[1]` the value: the sample's voice variant (0..=3, the four entries of `PlayerVoiceID.Sets.Colors`; `VariantOrder` cycles 1..3); 0 for Save and Cancel.
+- `ints[2]` the facts word `DresserWord`: bit 0 `window_open` (`clothesWindow`), bit 1 `click_save` (`npcChatFocus1 && mouseLeft && mouseLeftRelease`), bit 2 `click_cancel` (`npcChatFocus2 && ...`), bit 3 `quiet` (the `CancelClothesWindow(quiet)` argument), bit 4 `gate_clear` (`dresser_gate_open`, in range, the dresser tile active), bit 5 `sample_click` (the voice box click or a pitch drag frame that plays the sample). Bits 6 and 7 are reserved (a set reserved bit declines), a negative word declines.
+
+### Verdicts (`dresser_verdict`, in this order)
+1. `Malformed`: the word does not decode; the selector is not 1..3; Save with a voice, `click_cancel`, `quiet` or `sample_click`; Cancel with a voice, `click_save`, `sample_click`, or `quiet` together with `click_cancel`; the sample with a voice outside 0..=3, `click_save`, `click_cancel` or `quiet`.
+2. `Multiplayer`: `netMode != 0` (as the hair; decision 75 class).
+3. `WindowClosed`: no `window_open` (all three); Save and the sample also need `gate_clear`. Cancel does not need the gate (the gate's own cancel runs when the gate is shut, vanilla 45130-45135).
+4. `NoClick`: Save without `click_save`; the sample without `sample_click`.
+5. `Save`, `Cancel`, `Sample`: each yields ONE op 18 and nothing else is written natively. Every verdict except these three declines (nothing runs).
+
+### Vanilla facts (checked in pristine `Main.cs`)
+- Open (`OpenClothesWindow`, 45064): saves `oldClothesColor[0..5]` (shirt, under shirt, pants, shoe, eye, skin), `oldClothesStyle` (skin variant), `oldVoiceStyle` (voice variant), `oldVoicePitch`; sets `clothesWindow`; no sync.
+- Save (`SaveClothesWindow`, 45118; the Change click, 45317): `FixItemsUsingPlayerColours`, sound 7, `clothesWindow = false`, `NetMessage.SendData(4)`. The only commit.
+- Cancel (`CancelClothesWindow(quiet)`, 45093; the Cancel click, 45322; the gate, 45130-45135; `CloseAll(quiet)`): `clothesWindow = false`, sound 11 unless quiet, the six colours back on the player, the dummy takes the saved skin, voice and pitch, the player takes the dummy's skin and voice, `FixItemsUsingPlayerColours`. No sync.
+- Sample (the voice box click 45564-45580, the pitch drag 45618-45636): `CycleVoiceStyle` first on the box click (a managed write), then the dummy plays `PlayHurtSound` with the player's variant and pitch, then `dresserInterfaceDummy.voicePitchOffset = voiceVariant` (the saved dummy VARIANT). The executor keeps that line.
+
+### What the executor does (`PlayerSlotCalls.cs`, op 18)
+- Local player only; declines unless `netMode == 0` and `Main.clothesWindow`.
+- Save: the vanilla body above (`FixItemsUsingPlayerColours`, sound 7, close, `SendData(4, -1, -1, null, myPlayer)`).
+- Cancel: the vanilla body above. The saved values come from the managed statics (reflection for the private `oldClothesColor`, `oldClothesStyle`, `oldVoiceStyle`; `oldVoicePitch` is public). Declines if the dummy is null (it cannot be null while the window is open; the open creates it).
+- Sample: declines unless the record's voice equals the player's current `voiceVariant`; then the vanilla sample with the quirk kept (the dummy's pitch becomes its saved VARIANT).
+
+### Live writes are not commands (decision 108 read against vanilla)
+Vanilla commits nothing on the way: the picker (`player.<cloth> = selColor` per frame, 45440-45460), the clothing cycle (`CycleClothingStyle`, the preview click), the voice cycle, and the pitch drag all write the MANAGED player live, and send nothing. So they need no selector: the managed side applies them, and only Save (the sync) and Cancel (the restore) and the sample (the sound and the dummy) reach the sim. The preview stays in the client-kept `DresserDummy`.
+
+### Deviation from the brief (named, for the user)
+- The record carries NO colours. Six colours at 24 bits do not fit two ints, and the sim keeps no appearance: Save syncs what the managed player holds, and Cancel restores from the managed saved values, as vanilla does. Only the voice variant of the sample is a record value.
+- Save, Cancel and the sample do not carry `window_open`-and-value checks beyond the bits above; the sample's pitch is NOT in the record (the pitch is a float from the save, not a step index, so the sim cannot range-check it; the executor plays the managed pitch as vanilla does).
+
+### Checks that ran
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s)`, exit 0, no warning from `dresser_cmd.rs` or the touched files.
+- `timeout 100 cargo test --release --lib -p terraria_rs`: `test result: ok. 1883 passed; 0 failed` (1869 at the hair step; +14 dresser tests in `player::dresser_cmd::dresser_tests`).
+- The 14 dresser tests: the wiring (`kind_18_and_entry_912_are_wired`: kind 18, entry 912 admitted, 913 and `PLAYER_ENTRY_SLOTS` 928 not, unit 57, no item rows, `has_command`), the facts word round trip and the reserved bits 6 and 7, the three accepted verdicts, a Cancel without the click (gate and quiet paths), the malformed selectors and values, the click bits a selector never has, multiplayer for all three, a closed window for all three, the gate (Save and sample decline, Cancel does not), the missing click (Save and sample), the op 18 CALL args for save, quiet cancel and sample, and the three CALL args through `run_item_entry` (save, quiet cancel, sample).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710` (the v56 count). `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715` (the v56 count).
+- The stale asserts: "912 is not wired" in the kind 13-17 files now test 913 (`npc_talk_cmd`, `respawn_skip_cmd`, `craft_cmd`, `reforge_cmd`, `elder_slime_free_cmd`, `u56_slot` x3, `hair_cmd`), and the entry count test is 928.
+
+### Not run, not done (named)
+- No battery, no oracle, no live compare, no play test, no hash, no snapshot sweep (compile-only; the kind adds no bump).
+- No live sender: the dresser window does not emit kind 18 yet; the `DresserEvent` out events of `trs_ui` (8e3j, 8e3k) are not yet translated into records (no trs_ui edit in this step).
+- The sample's voice variant is not checked against the managed `VariantOrder` (1..3): the record accepts 0..=3 (all four `Colors` entries); the executor requires equality with the player's variant.
+- No entry-level decline test through `run_item_entry` (the helper returns the command, not the decline code); the declines are covered at the verdict level.
+
+### Open questions (for the user; none decided here)
+1. Cancel's pitch: vanilla restores the DUMMY's pitch only, so the player keeps the pitch the drag left (`CancelClothesWindow` 45108-45111, 45622). Kept as vanilla in the executor. Keep, or is this a difference to decide?
+2. The sample's quirk (`dresserInterfaceDummy.voicePitchOffset = voiceVariant`, 45579 and 45634): kept as decision 110. Confirm it stays for the live compare.
+3. Colours are not in the record (see "Deviation"). Confirm: Save syncs the managed player, Cancel restores from the managed saved values, and no colour reaches the sim.
+4. Multiplayer: `netMode != 0` declines all three selectors (as the hair). Vanilla's Save sends `SendData(4)` in multiplayer, so the managed window runs there. Confirm the decline, as for the hair (open question 1 of the hair step).
+5. Unit 57: the new unit raised `PLAYER_UNIT_COUNT` to 58 and `PLAYER_ENTRY_SLOTS` to 928. Confirm that a new unit (rather than unit 56's range, which ends at 911) is acceptable.
+6. The sample's pitch is not in the record (not validated natively; the managed pitch plays). Confirm, or ask for the pitch as a value (it would need a range rule: the pitch is a float in -1..1).
