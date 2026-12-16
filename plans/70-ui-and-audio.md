@@ -9186,3 +9186,58 @@ Numbers in brackets are the open-decision items of the 8e3 close-out.
 - **109 (C, items 11-19): client-kept and shared state.** Items 11-18 (every UI state struct of 8e3 and the preview dummy) are CLIENT-KEPT, confirmed. Item 19: ONE shared set of `hBar`, `sBar`, `lBar`, `grabColorSlider`, `selColor`, `npcChatFocus1`, `npcChatFocus2` for the hair and the dresser windows, as vanilla (the port's two copies are merged).
 - **110 (D, item 22): voice pitch quirk KEPT as vanilla.** Items 20 and 21 stay as vanilla (gate senses; tailor check and `editChest` as caller inputs). Items 23-28 stay for the live compare.
 - **111 (scope of this build):** compile-only, no stop until 8e3 closes; then stop and report; 8f is not started. No new client-kept value, input bit, snapshot bump past v56, or vanilla difference beyond these decisions without asking.
+
+## 8e3 v56 status (2026-12-16): snapshot v56 written (compile and unit tests only); sweep written, NOT run; decision 107 item 1, 3-part chat tail (talkNPC, npc chat text, open sign)
+
+Code: commit `6a2efe2` (Rust `sim/snapshot.rs`, `sim/mod.rs`; C# `csharp/common/PortDiag/SimHost.cs`, `SimSnapshotSweep.cs`). This section is the docs commit after it. Bump: v55 -> v56, ONE bump (decision 107). No input bit, no command kind, no CALL op, no client-kept value, no ABI change beyond the UI section.
+
+### Byte layout (the UI section's chat tail, after the v55 item entries at 3189; little-endian)
+| offset | size | field | source (pristine C#) |
+|---|---|---|---|
+| 3189 | i32 | `talk_npc` | `Player.talkNPC` (-1 none; -1 with no local player) |
+| 3193 | u8 | `npc_chat_text` flags | bit 0 `UI_CHAT_TRUNCATED` (the text was cut) |
+| 3194 | u16 | `npc_chat_text` byte length (0-1024) | `Main.npcChatText` (UTF-8) |
+| 3196 | 1024 | `npc_chat_text` buffer (zero past the length) | |
+| 4220 | u8 | `edit_sign` (0 or 1) | `Main.editSign` |
+| 4221 | i32 | `sign_index` (-1 none, below 32000) | `Player.sign` (the open sign, `GUIChatDraw` 47722) |
+| 4225 | u8 | `sign_text` flags (bit 0 truncated) | |
+| 4226 | u16 | `sign_text` byte length | `Main.sign[sign_index].text` (empty with no sign) |
+| 4228 | 1024 | `sign_text` buffer (zero past the length) | |
+
+Total `UI_SIZE` = 5252 (`UI_BASE_SIZE` 3189 + the 2063-byte tail). The layout constants are `UI_TALK_AT`, `UI_NPC_CHAT_AT`, `UI_EDIT_SIGN_AT`, `UI_SIGN_INDEX_AT`, `UI_SIGN_TEXT_AT`, `UI_CHAT_BUF` (1024), `UI_CHAT_HEAD` (3); the C# mirrors are `UiTalkAt` etc. in `SimHost.cs`.
+
+### Cap and truncation rule (decided here, to be confirmed by the user)
+- The cap is **1024 UTF-8 bytes** per text (the fixed buffer named in decision 107). The chat and the sign share the cap.
+- A text longer than 1024 bytes is cut back to the last char boundary at or below 1024 bytes (a continuation byte at the cut moves the cut back to its lead byte, so the cut can be 1021-1024 bytes), and the flag bit 0 is set. A text of exactly 1024 bytes is not cut and not flagged.
+- Both sides apply the same rule: `UiChatText::from_text` (Rust) and `PutChatText` (C#, the UTF-8 bytes of the string, lone surrogates as U+FFFD).
+- A text with the flag set is a cut text: the consumer sees the flag and can show the cut.
+
+### Decode rules (Rust `UiSection::decode`)
+- A text group: a reserved flag bit, a length past 1024, a non-zero byte past the length, or bytes that are not UTF-8 are errors.
+- `edit_sign` past 1 is an error; `talk_npc` below -1 is an error; `sign_index` below -1 or at or past 32000 is an error.
+- With no local player, `talk_npc` and `sign_index` must be -1. Sign text with no open sign (length or flag set) is an error.
+
+### Accessors and tests
+- `UiChatGroups` (`UiSection::chat()`): `talk_npc() -> Option<usize>`, `npc_chat_text()`, `edit_sign()`, `sign_index() -> Option<usize>`, `sign_text()`. `UiChatText::as_str()`.
+- `none()` now carries `talk_npc = -1` and `sign_index = -1`; the v55 part stays zero.
+- Unit tests (`sim::snapshot::ui_tests`, 11 tests, 6 new): `talk_npc_minus_one_is_none_and_round_trips`, `a_talk_below_minus_one_or_with_no_local_player_is_an_error`, `npc_chat_text_round_trips_with_its_length_and_no_flag`, `a_long_text_is_cut_at_a_char_boundary_and_flagged` (truncation flag, 1023/1024-byte cuts, a 3-byte character straddling the cut, an exact 1024 that is not flagged), `the_sign_text_is_empty_with_no_sign_and_round_trips_with_one`, `malformed_chat_groups_are_errors`. The size test is `the_ui_section_is_5252_bytes_as_documented`.
+- `cargo test --release --lib -p terraria_rs`: `test result: ok. 1855 passed; 0 failed`.
+
+### Sweep and layout line (written, NOT run)
+- `SimSnapshotSweep.CheckUi` (unchanged byte compare over `SimHost.UiSize`) now names the group on a mismatch (`ui byte N (talk_npc|npc_chat_text|edit_sign|sign_index|sign_text) got X want Y`) and counts the ticks with a talk NPC, a non-empty npc chat, a truncated npc chat, an open sign and an edited sign.
+- Summary (expected from the code, NOT RUN): `[SIM] snapshot sweep ui (v56): ticks N, bytes compared K, talk ticks T, npc chat ticks C (truncated R), sign ticks S (editing E)`.
+- `SNAP_UI_NEG=1` now inverts the managed local slot byte and the talk NPC's first byte: every tick must mismatch.
+- Layout line (expected, NOT RUN): `... ui=5252/5252 uiPlayers=256/256 uiNpcs=200/200 uiItems=400/400 version=56`.
+
+### Gates (what ran)
+- `cd rust && cargo build --release --workspace`: finished, exit 0 (warnings only; the trs_ui warnings are from the uncommitted trs_ui work, see below).
+- `timeout 100 cargo test --release --lib -p terraria_rs`: 1855 passed, 0 failed.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710` (the same count as v55).
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715` (the same count as v55).
+
+### Not run, not done
+- The sweep, any battery, oracle, play test or hash: not run (compile-only, per decision 111 and the 2026-12-15 rule; the snapshot bump counts as major, so the full gate set is for the user to decide).
+- Not changed: `trs_ui` (including the uncommitted trs_ui work in the tree, which this step did not create and did not commit), command kinds, ops, input bits, `server/`, `host/` (rebuilt by the scripts only).
+- `CLAUDE.md` line 12 ("Snapshot: v55") and the `VALIDATION_RULES.md` snapshot row still say v55: the parent edits them, as before.
+- Not covered: the mouse-hover sign tooltip (`Main.signHover`, Main.cs 43843-43845, the tooltip text of a hovered sign). Decision 107 said "open or hovered sign"; the sign panel in `GUIChatDraw` reads `player.sign` only, so this section carries the open sign. The hover tooltip still needs a decision (a second sign index and text, or the client's own hover).
+- Unchanged vanilla-to-port differences: none. No new client-kept value.
