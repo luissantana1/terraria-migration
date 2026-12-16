@@ -8564,3 +8564,22 @@ The numbers of the 8e2 sections collide (13 is used for the closed-chat fade in 
 - No 8e2 part is called per frame: no live driver is wired for the chat (the layer runner, the input loop, the message intake and the send are the caller's, step 8's remaining glue). The chat is not in the probe's per-call compare; `tests/text_chat.rs` checks the parse rows only (34 rows, 4 real item rows), and the draw checks are fixture draw records (synthetic 6 px font, synthetic textures), not pixels.
 - No `--mode ui-record` compare, no sweep, no battery, no vanilla run was made for any 8e2 part (VALIDATION_RULES item 1). The visual check waits for the playable client and the user's go.
 - The vanilla differences that exist on purpose are none in the 8e2 parts; the two differences to watch are D6 (the call order inside a row) and the trim's negative cut (8e2j gap 3: vanilla throws, the port stops; not reached at real widths).
+
+## Decisions of 2026-12-16 (user answers to the 8e2 close-out and the 8e1 follow-up C open items; decisions 101-105, recorded 2026-12-16, before the 8e2 follow-up code)
+
+- **101 (answers the 8e1 follow-up C decisions 1 and 2): CALL ops 15 and 16 APPROVED.** `SLOT_FX_NPC_TALK` = 15 (kind 14's executor: the managed talk effects, as proposed in the 8e1 follow-up C section) and `SLOT_FX_ELDER_SLIME_FREE` = 16 (kind 15's executor). Approved for the ops and their args. They are built in a LATER step (no op constant is added by this decision).
+- **102 (answers 8e2 close-out D1 and D2; unblocks 8e2m): chat send is a NEW local command kind 16.** The client's chat text leaves as the out event `SendChat` and goes in as command kind 16 (a snapshot-free command record, a new entry in the command table, a new CALL op or input bit only where needed and then with its own approval). The SIM processes chat commands like a vanilla server (`/roll`, `/rps` and the other commands use the game's random numbers). If the sim has no shared RNG for a command, that command declines to the managed side, and the report must say which command did so. Built in a LATER step (8e2m); no kind 16 code is added by this decision.
+- **103 (answers 8e2 close-out D3, D4, D5, D10, D11 and the 8e1 follow-up C decision 3):**
+  - **Client-kept (UI-only, not in the snapshot):** the chat-open flag (`drawingPlayerChat`), the overhead bubble state (`chatOverhead`: time left, text, colour), `ChatInputState`, `ChatBoxState`, `ChatMonitor`, `ChatHelperState` (the delayed cache) and the glyph style. No snapshot field for any of them.
+  - **Refused prefix in a chat item tag rolls the CLIENT's `Main.rand` as vanilla does** (`Next(4)`, `RollAPrefix`, the reduced-chance check for -1). This closes 8e2b decision 11 (the port's `held` list is replaced by the roll).
+  - **8e2h (`LegacyChatMonitor`): SKIP** (not used by this build, Main.cs 68175). Closes D11.
+  - **Kind 13 (respawn skip): the extra `respawnTimer <= 0` decline is DROPPED** to match vanilla (no such gate in the vanilla caller). The Multiplayer decline is KEPT. Closes the 8e1 follow-up C decision 3 (the timer gate) and decision 4 (multiplayer keeps its decline).
+- **104 (answers 8e2 close-out D6 to D9, D12 to D15; the checks D16 and D17 stay as checks):**
+  - D6 (item box glue): the callback `item_box` runs after each row's text (a CALL-ORDER difference only; listed as a vanilla difference in the follow-up status).
+  - D7 (item tag build): the `ItemTag` is built at PARSE time, as vanilla's `ItemTagHandler.Generator`.
+  - D8 (closed-chat cut): stays (a line shows while its timer is above 0, then disappears at tick 600; no fade, as vanilla).
+  - D12 (IME composition) and D13 keyboard text input: stay PLATFORM inputs (the composition string is an input). D13 NetworkText: resolved on the MANAGED side; the arrival to the sim/UI is a STRING.
+  - D14 (glyph auto row): with no Steam, `GetAutoRow` returns 0.
+  - D15 (achievement snippet): after 15b.
+  - D16 (glyph scale and offset) and D17 (`Images/TextBack` name): CHECKED against pristine in the 8e2 follow-up (results in that section).
+- **105 (answers 8e2 close-out / liquid finding, the FNA colour conversion section): liquid rounding is FIXED.** `trs_world/src/draw/liquid.rs` `color_from_vec4` TRUNCATES as the game's FNA does (`(byte)Clamp(v*255f, 0, 255)` in float arithmetic); the wrong comment is corrected and the affected unit tests get the vanilla values. This is a visual change in the world drawing path and is its own commit.
