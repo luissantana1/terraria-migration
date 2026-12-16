@@ -994,6 +994,11 @@ fn decode_stations(rest: &[u8]) -> Result<(StationsSection, &[u8]), String> {
 ///   `difficulty`.
 /// - [`UI_NPC_SLOTS`] u8 NPC flags, by NPC slot (`UI_NPC_*`, 2-7 zero).
 /// - [`UI_ITEM_SLOTS`] item entries of [`UI_ITEM_ENTRY`] bytes, by item slot: u8 `prefix`, u8 `expert` (0 or 1), i32 `rare`.
+///
+/// Version 56 (plan 70 "8e3 v56", decision 107) appends the chat tail at [`UI_BASE_SIZE`]: i32 `talk_npc` (`talkNPC`, -1 none);
+/// the `npc_chat_text` group (u8 flags, u16 length, [`UI_CHAT_BUF`] bytes); u8 `edit_sign`; i32 `sign_index` (`sign`, -1 none);
+/// the `sign_text` group (the same shape, empty with no sign). A text group's flags bit 0 is [`UI_CHAT_TRUNCATED`]. With no
+/// local player `talk_npc` and `sign_index` are -1. The chat tail is [`UI_SIZE`] - [`UI_BASE_SIZE`] = 2063 bytes.
 pub const UI_HEADER_SIZE: usize = 77;
 /// Version 55: the player entries (the `Main.player` slots).
 pub const UI_PLAYER_SLOTS: usize = 256;
@@ -1005,8 +1010,28 @@ pub const UI_ITEM_SLOTS: usize = 400;
 pub const UI_PLAYER_ENTRY: usize = 2;
 /// Version 55: the bytes of one item entry.
 pub const UI_ITEM_ENTRY: usize = 6;
-/// Version 55: the byte count of the UI section.
-pub const UI_SIZE: usize = UI_HEADER_SIZE + UI_PLAYER_SLOTS * UI_PLAYER_ENTRY + UI_NPC_SLOTS + UI_ITEM_SLOTS * UI_ITEM_ENTRY;
+/// Version 55: the bytes of the UI section up to the item entries (the v55 section; v56 appends the chat tail below).
+pub const UI_BASE_SIZE: usize = UI_HEADER_SIZE + UI_PLAYER_SLOTS * UI_PLAYER_ENTRY + UI_NPC_SLOTS + UI_ITEM_SLOTS * UI_ITEM_ENTRY;
+/// Version 56: the byte capacity of a chat text buffer ([`UiChatText`]): `Main.npcChatText` and the open sign's text.
+pub const UI_CHAT_BUF: usize = 1024;
+/// Version 56: the header of a chat text group: u8 flags ([`UI_CHAT_TRUNCATED`]) and u16 byte length.
+pub const UI_CHAT_HEAD: usize = 3;
+/// Version 56: [`UiChatText::truncated`]: the source text was longer than [`UI_CHAT_BUF`] bytes and was cut.
+pub const UI_CHAT_TRUNCATED: u8 = 1 << 0;
+/// Version 56: the talk NPC, i32 at [`UI_BASE_SIZE`] (`LocalPlayer.talkNPC`, -1 none).
+pub const UI_TALK_AT: usize = UI_BASE_SIZE;
+/// Version 56: `Main.npcChatText`, a chat text group ([`UI_CHAT_HEAD`] + [`UI_CHAT_BUF`] bytes).
+pub const UI_NPC_CHAT_AT: usize = UI_TALK_AT + 4;
+/// Version 56: `Main.editSign`, u8 (0 or 1).
+pub const UI_EDIT_SIGN_AT: usize = UI_NPC_CHAT_AT + UI_CHAT_HEAD + UI_CHAT_BUF;
+/// Version 56: the open sign index, i32 (`LocalPlayer.sign`, -1 none).
+pub const UI_SIGN_INDEX_AT: usize = UI_EDIT_SIGN_AT + 1;
+/// Version 56: the open sign's text, a chat text group (empty with no sign).
+pub const UI_SIGN_TEXT_AT: usize = UI_SIGN_INDEX_AT + 4;
+/// Version 56: the sign index bound (`Sign.maxSigns`): a sign index is -1 or below this.
+pub const UI_SIGN_SLOTS: i32 = 32000;
+/// Version 56: the byte count of the UI section (the v55 bytes, then the chat tail).
+pub const UI_SIZE: usize = UI_SIGN_TEXT_AT + UI_CHAT_HEAD + UI_CHAT_BUF;
 /// [`UiSection::local_flags`]: `LocalPlayer.pvpDeath`.
 pub const UI_LOCAL_PVP_DEATH: u8 = 1 << 0;
 /// [`UiSection::local_flags`]: `LocalPlayer.AllowsRespawnTimerSkip()` (computed by the managed side from the blockers).
@@ -1056,7 +1081,101 @@ pub struct UiItemSlot {
     pub rare: i32,
 }
 
-/// The version 55 UI section (see the layout above). Plain data; the managed side packs it, the sim validates and carries it.
+/// A version 56 chat text: the UTF-8 bytes of `Main.npcChatText` or of the open sign's text, in a [`UI_CHAT_BUF`]-byte buffer.
+/// Cut rule: a text longer than [`UI_CHAT_BUF`] bytes is cut back to the last char boundary at or below that size and
+/// [`UiChatText::truncated`] is set (the sign and the chat then show the cut text, and the consumer can tell).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UiChatText {
+    /// The UTF-8 bytes (at most [`UI_CHAT_BUF`], whole characters only).
+    pub bytes: Vec<u8>,
+    /// The source text was longer than [`UI_CHAT_BUF`] bytes ([`UI_CHAT_TRUNCATED`] on the wire).
+    pub truncated: bool,
+}
+
+impl UiChatText {
+    /// The text as sent: cut at a char boundary, flagged when cut.
+    pub fn from_text(text: &str) -> Self {
+        let src = text.as_bytes();
+        if src.len() <= UI_CHAT_BUF {
+            return Self { bytes: src.to_vec(), truncated: false };
+        }
+        let mut n = UI_CHAT_BUF;
+        // A continuation byte (10xxxxxx) at the cut means the character starts before it: back up to its lead byte.
+        while n > 0 && (src[n] & 0xc0) == 0x80 {
+            n -= 1;
+        }
+        Self { bytes: src[..n].to_vec(), truncated: true }
+    }
+
+    /// The text (the bytes are valid UTF-8 by construction and by decode).
+    pub fn as_str(&self) -> &str {
+        std::str::from_utf8(&self.bytes).unwrap_or("")
+    }
+
+    fn encode_into(&self, b: &mut Vec<u8>) {
+        debug_assert!(self.bytes.len() <= UI_CHAT_BUF);
+        b.push(if self.truncated { UI_CHAT_TRUNCATED } else { 0 });
+        b.extend_from_slice(&(self.bytes.len() as u16).to_le_bytes());
+        b.extend_from_slice(&self.bytes);
+        b.resize(b.len() + UI_CHAT_BUF - self.bytes.len(), 0);
+    }
+
+    /// Decodes the group at `at`. Fails on a reserved flag bit, a length past the buffer, a non-zero byte past the length,
+    /// or bytes that are not UTF-8.
+    fn decode_at(bytes: &[u8], at: usize) -> Result<Self, String> {
+        let flags = bytes[at];
+        if flags & !UI_CHAT_TRUNCATED != 0 {
+            return Err(format!("ui chat text flags {flags:#x} reserved bits set"));
+        }
+        let len = u16::from_le_bytes([bytes[at + 1], bytes[at + 2]]) as usize;
+        if len > UI_CHAT_BUF {
+            return Err(format!("ui chat text length {len} past the {UI_CHAT_BUF}-byte buffer"));
+        }
+        let body = &bytes[at + UI_CHAT_HEAD..at + UI_CHAT_HEAD + UI_CHAT_BUF];
+        if body[len..].iter().any(|&x| x != 0) {
+            return Err("ui chat text has bytes past its length".into());
+        }
+        let text = &body[..len];
+        std::str::from_utf8(text).map_err(|e| format!("ui chat text is not UTF-8: {e}"))?;
+        Ok(Self { bytes: text.to_vec(), truncated: flags & UI_CHAT_TRUNCATED != 0 })
+    }
+}
+
+/// The version 56 chat and sign groups of the UI section, read-only: the talk NPC, `Main.npcChatText`, and the open sign.
+#[derive(Clone, Copy, Debug)]
+pub struct UiChatGroups<'a> {
+    section: &'a UiSection,
+}
+
+impl<'a> UiChatGroups<'a> {
+    /// `LocalPlayer.talkNPC` as a slot, or `None` when no NPC is talked to (-1).
+    pub fn talk_npc(&self) -> Option<usize> {
+        usize::try_from(self.section.talk_npc).ok()
+    }
+
+    /// `Main.npcChatText`.
+    pub fn npc_chat_text(&self) -> &'a UiChatText {
+        &self.section.npc_chat_text
+    }
+
+    /// `Main.editSign`.
+    pub fn edit_sign(&self) -> bool {
+        self.section.edit_sign
+    }
+
+    /// `LocalPlayer.sign` as a sign slot, or `None` when no sign is open (-1).
+    pub fn sign_index(&self) -> Option<usize> {
+        usize::try_from(self.section.sign_index).ok()
+    }
+
+    /// The open sign's text (`Main.sign[sign].text`), empty with no sign.
+    pub fn sign_text(&self) -> &'a UiChatText {
+        &self.section.sign_text
+    }
+}
+
+/// The version 55 UI section, plus the version 56 chat tail (see the layout above). Plain data; the managed side packs it, the
+/// sim validates and carries it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UiSection {
     /// The local player's slot ([`ITEM_OWNER_NONE`] when none); the header fields are meaningful only with a local player.
@@ -1107,6 +1226,16 @@ pub struct UiSection {
     pub npcs: Vec<u8>,
     /// The item entries, [`UI_ITEM_SLOTS`] of them.
     pub items: Vec<UiItemSlot>,
+    /// Version 56: `LocalPlayer.talkNPC` (-1 none; -1 with no local player).
+    pub talk_npc: i32,
+    /// Version 56: `Main.npcChatText`.
+    pub npc_chat_text: UiChatText,
+    /// Version 56: `Main.editSign`.
+    pub edit_sign: bool,
+    /// Version 56: `LocalPlayer.sign`, the open sign (-1 none; -1 with no local player).
+    pub sign_index: i32,
+    /// Version 56: `Main.sign[sign_index].text` (empty with no sign).
+    pub sign_text: UiChatText,
 }
 
 impl Default for UiSection {
@@ -1143,7 +1272,17 @@ impl UiSection {
             players: vec![UiPlayerSlot::default(); UI_PLAYER_SLOTS],
             npcs: vec![0; UI_NPC_SLOTS],
             items: vec![UiItemSlot::default(); UI_ITEM_SLOTS],
+            talk_npc: -1,
+            npc_chat_text: UiChatText::default(),
+            edit_sign: false,
+            sign_index: -1,
+            sign_text: UiChatText::default(),
         }
+    }
+
+    /// The version 56 chat and sign groups, read-only.
+    pub fn chat(&self) -> UiChatGroups<'_> {
+        UiChatGroups { section: self }
     }
 
     /// The wire bytes of the section (see [`UI_SIZE`]).
@@ -1183,6 +1322,11 @@ impl UiSection {
             b.push(it.expert as u8);
             b.extend_from_slice(&it.rare.to_le_bytes());
         }
+        b.extend_from_slice(&self.talk_npc.to_le_bytes());
+        self.npc_chat_text.encode_into(&mut b);
+        b.push(self.edit_sign as u8);
+        b.extend_from_slice(&self.sign_index.to_le_bytes());
+        self.sign_text.encode_into(&mut b);
         debug_assert_eq!(b.len(), UI_SIZE);
         b
     }
@@ -1219,6 +1363,11 @@ impl UiSection {
             players: Vec::with_capacity(UI_PLAYER_SLOTS),
             npcs: bytes[UI_HEADER_SIZE + UI_PLAYER_SLOTS * UI_PLAYER_ENTRY..][..UI_NPC_SLOTS].to_vec(),
             items: Vec::with_capacity(UI_ITEM_SLOTS),
+            talk_npc: i32_at(UI_TALK_AT),
+            npc_chat_text: UiChatText::default(),
+            edit_sign: false,
+            sign_index: i32_at(UI_SIGN_INDEX_AT),
+            sign_text: UiChatText::default(),
         };
         if s.local_flags & !UI_LOCAL_FLAGS_ALL != 0 {
             return Err(format!("ui local flags {:#x} reserved bits set", s.local_flags));
@@ -1247,6 +1396,24 @@ impl UiSection {
                 return Err(format!("ui item {k} expert byte {} past 1", bytes[at + 1]));
             }
             s.items.push(UiItemSlot { prefix: bytes[at], expert: bytes[at + 1] == 1, rare: i32_at(at + 2) });
+        }
+        if bytes[UI_EDIT_SIGN_AT] > 1 {
+            return Err(format!("ui edit_sign byte {} past 1", bytes[UI_EDIT_SIGN_AT]));
+        }
+        s.edit_sign = bytes[UI_EDIT_SIGN_AT] == 1;
+        s.npc_chat_text = UiChatText::decode_at(bytes, UI_NPC_CHAT_AT)?;
+        s.sign_text = UiChatText::decode_at(bytes, UI_SIGN_TEXT_AT)?;
+        if s.talk_npc < -1 {
+            return Err(format!("ui talk_npc {} below -1", s.talk_npc));
+        }
+        if s.sign_index < -1 || s.sign_index >= UI_SIGN_SLOTS {
+            return Err(format!("ui sign_index {} out of range", s.sign_index));
+        }
+        if s.local_slot == ITEM_OWNER_NONE && (s.talk_npc != -1 || s.sign_index != -1) {
+            return Err("ui talk or sign set with no local player".into());
+        }
+        if s.sign_index == -1 && (!s.sign_text.bytes.is_empty() || s.sign_text.truncated) {
+            return Err("ui sign text with no open sign".into());
         }
         Ok(s)
     }
@@ -1433,8 +1600,9 @@ pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 /// decision 68): the header is 43 bytes (the four bank coin totals), and the open shop has its `shopCustomPrice` section
 /// ([`ShopCustomPrices`], 168 bytes) after its rows. Version 4 dumps still read (see [`decode_dump`]).
 /// Version 54 (plan 70 8d6e, decision 74): the crafting stations section ([`StationsSection`]) follows the container section.
-/// Version 55 (plan 70 "8e1 follow-up B", decision 94): the UI section ([`UiSection`]) follows the stations section.
-pub const SNAP_VERSION: u32 = 55;
+/// Version 56 (plan 70 "8e3 v56", decision 107): the UI section ([`UiSection`], now with the chat tail) follows the stations section.
+/// Version 55 (plan 70 "8e1 follow-up B", decision 94) added the UI section.
+pub const SNAP_VERSION: u32 = 56;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -1996,7 +2164,7 @@ mod v43_tests {
 
     #[test]
     fn version_43_groups_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 55);
+        assert_eq!(SNAP_VERSION, 56);
         assert_eq!(SNAP_EVENT_MASTER_MODE, 1 << 37);
         // One non-zero value in each new group: the weather and storm, the ore scan, the NPC rarity, damage and flags, and the
         // player's kill count, fishing, wire and builder bools and extraAccessory.
@@ -2065,7 +2233,7 @@ mod v44_tests {
 
     #[test]
     fn version_44_item_table_and_player_scalars_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 55);
+        assert_eq!(SNAP_VERSION, 56);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(PLAYER_SNAP_OWNED_TYPES, [722, 970, 1098, 1123]);
         assert_eq!(ITEM_TABLE_ROWS, 191);
@@ -2260,7 +2428,7 @@ mod v49_tests {
 
     #[test]
     fn version_49_layout_sizes_and_keys() {
-        assert_eq!(SNAP_VERSION, 55);
+        assert_eq!(SNAP_VERSION, 56);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(std::mem::size_of::<ContainerScalars>(), 62);
         assert_eq!(CONTAINER_ROWS, 40);
@@ -2379,7 +2547,7 @@ mod v50_tests {
         bytes.push(ITEM_OWNER_NONE);
         bytes.extend(raw(&ContainerHeader { rows: 0, owner: ITEM_OWNER_NONE, kind: 0, bank: 0, npc_shop: 0, bank_coins: [0; 4] })); // container: no rows
         bytes.extend_from_slice(stations);
-        bytes.extend(UiSection::none().encode()); // version 55: the UI section, none at rest
+        bytes.extend(UiSection::none().encode()); // version 56: the UI section, none at rest
         bytes.extend_from_slice(tail);
         bytes
     }
@@ -2394,7 +2562,7 @@ mod v50_tests {
 
     #[test]
     fn version_50_layout_sizes() {
-        assert_eq!(SNAP_VERSION, 55);
+        assert_eq!(SNAP_VERSION, 56);
         assert_eq!(PULSE_SLOTS, 80);
         assert_eq!(PULSE_INV_SLOTS, 40);
         assert_eq!(PULSE_HEADER_SIZE, 1);
@@ -2459,7 +2627,7 @@ mod v51_tests {
         bytes.push(ITEM_OWNER_NONE);
         bytes.extend(raw(&ContainerHeader { rows: 0, owner: ITEM_OWNER_NONE, kind: 0, bank: 0, npc_shop: 0, bank_coins: [0; 4] })); // container: no rows
         bytes.extend_from_slice(&StationsSection::none().encode()); // version 54: stations, none at rest
-        bytes.extend(UiSection::none().encode()); // version 55: the UI section, none at rest
+        bytes.extend(UiSection::none().encode()); // version 56: the UI section, none at rest
         bytes.push(0); // pulse: flag 0
         bytes.extend_from_slice(fx);
         bytes
@@ -2471,7 +2639,7 @@ mod v51_tests {
 
     #[test]
     fn version_51_layout_and_the_kind_table() {
-        assert_eq!(SNAP_VERSION, 55);
+        assert_eq!(SNAP_VERSION, 56);
         assert_eq!(CLIENT_FX_MAX, 32);
         assert_eq!(CLIENT_FX_HEADER_SIZE, 4);
         assert_eq!(EFFECT_ROW_BYTES, 107);
@@ -2776,7 +2944,7 @@ mod v53_tests {
 
     #[test]
     fn the_sizes_are_the_v53_layout() {
-        assert_eq!(SNAP_VERSION, 55);
+        assert_eq!(SNAP_VERSION, 56);
         assert_eq!(CONTAINER_HEADER_SIZE, 43);
         assert_eq!(std::mem::size_of::<ShopCustomPrices>(), SHOP_CUSTOM_SIZE);
         assert_eq!(SHOP_CUSTOM_SIZE, 168);
@@ -2893,7 +3061,7 @@ mod stations_tests {
         bytes.push(ITEM_OWNER_NONE);
         bytes.extend(raw(&ContainerHeader { rows: 0, owner: ITEM_OWNER_NONE, kind: 0, bank: 0, npc_shop: 0, bank_coins: [0; 4] }));
         bytes.extend_from_slice(stations);
-        bytes.extend(UiSection::none().encode()); // version 55: the UI section, none at rest
+        bytes.extend(UiSection::none().encode()); // version 56: the UI section, none at rest
         bytes.extend_from_slice(tail);
         bytes
     }
@@ -2960,8 +3128,10 @@ mod ui_tests {
     use super::*;
 
     #[test]
-    fn the_ui_section_is_3189_bytes_as_documented() {
-        assert_eq!(UI_SIZE, 3189);
+    fn the_ui_section_is_5252_bytes_as_documented() {
+        assert_eq!(UI_BASE_SIZE, 3189, "the v55 part");
+        assert_eq!(UI_SIZE, 5252);
+        assert_eq!(UI_SIZE - UI_BASE_SIZE, 2063, "the v56 chat tail");
         assert_eq!(UiSection::none().encode().len(), UI_SIZE);
         assert_eq!(UiSection::none().players.len(), UI_PLAYER_SLOTS);
         assert_eq!(UiSection::none().npcs.len(), UI_NPC_SLOTS);
@@ -2972,8 +3142,136 @@ mod ui_tests {
     fn none_is_zero_with_no_owner() {
         let b = UiSection::none().encode();
         assert_eq!(b[0], ITEM_OWNER_NONE);
-        assert!(b[1..].iter().all(|&x| x == 0));
+        assert!(b[1..UI_TALK_AT].iter().all(|&x| x == 0), "the v55 part is zero");
         assert_eq!(UiSection::decode(&b).unwrap(), UiSection::none());
+    }
+
+    #[test]
+    fn talk_npc_minus_one_is_none_and_round_trips() {
+        let b = UiSection::none().encode();
+        assert_eq!(&b[UI_TALK_AT..UI_TALK_AT + 4], &(-1i32).to_le_bytes(), "no talk NPC at rest");
+        assert_eq!(&b[UI_SIGN_INDEX_AT..UI_SIGN_INDEX_AT + 4], &(-1i32).to_le_bytes(), "no sign at rest");
+        let mut s = UiSection::none();
+        s.local_slot = 1;
+        assert_eq!(s.talk_npc, -1, "a local player with no talk is -1");
+        let b = s.encode();
+        assert_eq!(UiSection::decode(&b).unwrap(), s);
+        assert_eq!(s.chat().talk_npc(), None);
+        s.talk_npc = 3;
+        let b = s.encode();
+        assert_eq!(&b[UI_TALK_AT..UI_TALK_AT + 4], &3i32.to_le_bytes());
+        assert_eq!(UiSection::decode(&b).unwrap(), s);
+        assert_eq!(s.chat().talk_npc(), Some(3));
+    }
+
+    #[test]
+    fn a_talk_below_minus_one_or_with_no_local_player_is_an_error() {
+        let mut s = UiSection::none();
+        s.local_slot = 1;
+        s.talk_npc = -2;
+        assert!(UiSection::decode(&s.encode()).is_err(), "talk_npc -2");
+        let mut s = UiSection::none();
+        s.talk_npc = 3;
+        assert!(UiSection::decode(&s.encode()).is_err(), "a talk with no local player");
+    }
+
+    #[test]
+    fn npc_chat_text_round_trips_with_its_length_and_no_flag() {
+        let mut s = UiSection::none();
+        s.local_slot = 0;
+        s.npc_chat_text = UiChatText::from_text("Hi there");
+        let b = s.encode();
+        assert_eq!(b[UI_NPC_CHAT_AT], 0, "not truncated");
+        assert_eq!(&b[UI_NPC_CHAT_AT + 1..UI_NPC_CHAT_AT + 3], &[8, 0], "the u16 length");
+        assert_eq!(&b[UI_NPC_CHAT_AT + 3..UI_NPC_CHAT_AT + 11], b"Hi there");
+        assert!(b[UI_NPC_CHAT_AT + 11..UI_NPC_CHAT_AT + UI_CHAT_HEAD + UI_CHAT_BUF].iter().all(|&x| x == 0));
+        let d = UiSection::decode(&b).unwrap();
+        assert_eq!(d, s);
+        assert_eq!(d.chat().npc_chat_text().as_str(), "Hi there");
+    }
+
+    #[test]
+    fn a_long_text_is_cut_at_a_char_boundary_and_flagged() {
+        // 1023 ASCII bytes then a two-byte character: 1025 bytes, so the cut falls inside the character and backs up.
+        let long = format!("{}{}", "a".repeat(1023), "é");
+        let t = UiChatText::from_text(&long);
+        assert_eq!(t.bytes.len(), 1023);
+        assert!(t.truncated);
+        assert_eq!(t.as_str(), "a".repeat(1023));
+        // A three-byte character straddling the cut (1023 ASCII bytes then a euro sign): also backs up.
+        let t = UiChatText::from_text(&format!("{}{}", "a".repeat(1023), "€"));
+        assert_eq!((t.bytes.len(), t.truncated), (1023, true));
+        // Exactly 1024 bytes is whole, not truncated.
+        let exact = UiChatText::from_text(&"b".repeat(1024));
+        assert_eq!((exact.bytes.len(), exact.truncated), (1024, false));
+        // The cut text round-trips through the section with its flag, and the sign text can carry it too.
+        let mut s = UiSection::none();
+        s.local_slot = 0;
+        s.npc_chat_text = UiChatText::from_text(&long);
+        s.sign_index = 7;
+        s.sign_text = UiChatText::from_text(&"c".repeat(2000));
+        let b = s.encode();
+        assert_eq!(b[UI_NPC_CHAT_AT], UI_CHAT_TRUNCATED, "the npc chat truncated flag");
+        assert_eq!(&b[UI_NPC_CHAT_AT + 1..UI_NPC_CHAT_AT + 3], &1023u16.to_le_bytes());
+        assert_eq!(b[UI_SIGN_TEXT_AT], UI_CHAT_TRUNCATED, "the sign truncated flag");
+        assert_eq!(&b[UI_SIGN_TEXT_AT + 1..UI_SIGN_TEXT_AT + 3], &1024u16.to_le_bytes());
+        let d = UiSection::decode(&b).unwrap();
+        assert_eq!(d, s);
+        assert!(d.chat().npc_chat_text().truncated && d.chat().sign_text().truncated);
+    }
+
+    #[test]
+    fn the_sign_text_is_empty_with_no_sign_and_round_trips_with_one() {
+        let b = UiSection::none().encode();
+        assert_eq!(b[UI_SIGN_TEXT_AT], 0, "no flag");
+        assert_eq!(&b[UI_SIGN_TEXT_AT + 1..UI_SIGN_TEXT_AT + 3], &[0, 0], "length 0");
+        assert_eq!(b[UI_EDIT_SIGN_AT], 0, "not editing");
+        let mut s = UiSection::none();
+        s.local_slot = 1;
+        s.sign_index = 7;
+        s.sign_text = UiChatText::from_text("Welcome");
+        s.edit_sign = true;
+        let b = s.encode();
+        assert_eq!(b[UI_EDIT_SIGN_AT], 1);
+        assert_eq!(&b[UI_SIGN_INDEX_AT..UI_SIGN_INDEX_AT + 4], &7i32.to_le_bytes());
+        let d = UiSection::decode(&b).unwrap();
+        assert_eq!(d, s);
+        assert_eq!(d.chat().sign_index(), Some(7));
+        assert_eq!(d.chat().sign_text().as_str(), "Welcome");
+        assert!(d.chat().edit_sign());
+    }
+
+    #[test]
+    fn malformed_chat_groups_are_errors() {
+        let mut s = UiSection::none();
+        s.local_slot = 1;
+        s.sign_index = 7;
+        s.sign_text = UiChatText::from_text("ab");
+        let good = s.encode();
+        assert!(UiSection::decode(&good).is_ok());
+        let mut b = good.clone();
+        b[UI_SIGN_TEXT_AT] = 0x02;
+        assert!(UiSection::decode(&b).is_err(), "a text flag past bit 0");
+        let mut b = good.clone();
+        b[UI_SIGN_TEXT_AT + 1..UI_SIGN_TEXT_AT + 3].copy_from_slice(&1025u16.to_le_bytes());
+        assert!(UiSection::decode(&b).is_err(), "a length past the buffer");
+        let mut b = good.clone();
+        b[UI_SIGN_TEXT_AT + 3 + 5] = 1;
+        assert!(UiSection::decode(&b).is_err(), "a byte past the length");
+        let mut b = good.clone();
+        b[UI_SIGN_TEXT_AT + 1..UI_SIGN_TEXT_AT + 3].copy_from_slice(&1u16.to_le_bytes());
+        b[UI_SIGN_TEXT_AT + 3] = 0xff;
+        assert!(UiSection::decode(&b).is_err(), "text that is not UTF-8");
+        let mut b = good.clone();
+        b[UI_EDIT_SIGN_AT] = 2;
+        assert!(UiSection::decode(&b).is_err(), "an edit_sign byte past 1");
+        let mut b = good.clone();
+        b[UI_SIGN_INDEX_AT..UI_SIGN_INDEX_AT + 4].copy_from_slice(&UI_SIGN_SLOTS.to_le_bytes());
+        assert!(UiSection::decode(&b).is_err(), "a sign index at the bound");
+        let mut none = UiSection::none().encode();
+        none[UI_SIGN_TEXT_AT + 1] = 1;
+        none[UI_SIGN_TEXT_AT + 3] = b'a';
+        assert!(UiSection::decode(&none).is_err(), "sign text with no open sign");
     }
 
     #[test]

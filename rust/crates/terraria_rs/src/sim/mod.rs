@@ -729,7 +729,7 @@ pub extern "C" fn trs_sim_station_tiles(out: *mut i32, cap: i32) -> i32 {
     n as i32
 }
 
-/// Set the UI section of the snapshot being built (version 55, plan 70 "8e1 follow-up B", decision 94): `bytes` is the packed
+/// Set the UI section of the snapshot being built (version 56: plan 70 "8e3 v56", decision 107; the v55 part is plan 70 "8e1 follow-up B", decision 94): `bytes` is the packed
 /// section ([`snapshot::UI_SIZE`] bytes, the layout of `UiSection`). The bytes are validated (a reserved bit, a bad expert byte or
 /// a local field with no local player is [`SIM_BAD_ARGUMENT`]) and replace the section every tick.
 #[no_mangle]
@@ -749,7 +749,7 @@ pub extern "C" fn trs_sim_snapshot_push_ui(bytes: *const u8, len: i32) -> i32 {
     })
 }
 
-/// Read the UI section of the latest published snapshot (version 55) as its packed bytes: writes [`snapshot::UI_SIZE`] bytes to
+/// Read the UI section of the latest published snapshot (version 56) as its packed bytes: writes [`snapshot::UI_SIZE`] bytes to
 /// `out` (`cap` must be at least that, else [`SIM_WRONG_SIZE`]) and returns the byte count.
 #[no_mangle]
 pub extern "C" fn trs_sim_snapshot_read_ui(out: *mut u8, cap: i32) -> i32 {
@@ -768,7 +768,7 @@ pub extern "C" fn trs_sim_snapshot_read_ui(out: *mut u8, cap: i32) -> i32 {
     })
 }
 
-/// The sizes of the UI section (version 55): its byte count, and the player, NPC and item slot counts.
+/// The sizes of the UI section (version 56): its byte count, and the player, NPC and item slot counts.
 #[no_mangle]
 pub extern "C" fn trs_sim_ui_layout(size: *mut i32, players: *mut i32, npcs: *mut i32, items: *mut i32) -> i32 {
     if size.is_null() || players.is_null() || npcs.is_null() || items.is_null() {

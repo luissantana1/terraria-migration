@@ -442,7 +442,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 55;
+	internal const uint SnapVersion = 56;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -901,7 +901,15 @@ internal static unsafe class SimHost
 	// UiNpcSlots NPC flag bytes, UiItemSlots item entries (u8 prefix, u8 expert, i32 rare). The slots are the Main.player, Main.npc
 	// and Main.item slots; an inactive slot is zero.
 	internal const int UiHeaderSize = 77, UiPlayerSlots = 256, UiNpcSlots = 200, UiItemSlots = 400;
-	internal const int UiSize = UiHeaderSize + UiPlayerSlots * 2 + UiNpcSlots + UiItemSlots * 6;
+	internal const int UiBaseSize = UiHeaderSize + UiPlayerSlots * 2 + UiNpcSlots + UiItemSlots * 6;
+	// Version 56 (plan 70 "8e3 v56", decision 107): the chat tail at UiBaseSize. i32 talkNPC (-1 none); the npc chat text group
+	// (u8 flags, u16 byte length, UiChatBuf bytes of UTF-8); u8 editSign; i32 the open sign index (player.sign, -1 none); the sign
+	// text group (the same shape, empty with no sign). The flags byte bit 0 (UiChatTruncated) is set when the text was cut.
+	internal const int UiChatBuf = 1024, UiChatHead = 3;
+	internal const byte UiChatTruncated = 1;
+	internal const int UiTalkAt = UiBaseSize, UiNpcChatAt = UiTalkAt + 4, UiEditSignAt = UiNpcChatAt + UiChatHead + UiChatBuf;
+	internal const int UiSignIndexAt = UiEditSignAt + 1, UiSignTextAt = UiSignIndexAt + 4;
+	internal const int UiSize = UiSignTextAt + UiChatHead + UiChatBuf;
 	internal const byte UiLocalPvpDeath = 1, UiLocalSkipAllowed = 2, UiLocalDetectCreature = 4, UiLocalStinky = 8, UiLocalMagicQuiver = 16, UiLocalSpaceGun = 32;
 	internal const byte UiWorldDownedPlantBoss = 1, UiWorldTenthAnniversary = 2;
 	internal const byte UiPlayerHostile = 1, UiPlayerMouseInterface = 2, UiNpcTown = 1, UiNpcHunterFriendly = 2;
@@ -910,6 +918,25 @@ internal static unsafe class SimHost
 
 	private static void PutI32(byte[] b, int at, int v) { WriteU32(b, at, (uint)v); }
 	private static void PutF32(byte[] b, int at, float v) { WriteU32(b, at, BitConverter.ToUInt32(BitConverter.GetBytes(v), 0)); }
+
+	// A version 56 chat text group at `at`: u8 flags (UiChatTruncated when cut), u16 byte length, UiChatBuf bytes of UTF-8. A text
+	// longer than UiChatBuf bytes is cut back to the last char boundary at or below that size (a continuation byte at the cut means
+	// the character starts before it); the flag says so. Null or empty writes length 0.
+	private static void PutChatText(byte[] b, int at, string text)
+	{
+		byte[] utf8 = System.Text.Encoding.UTF8.GetBytes(text ?? "");
+		int len = utf8.Length;
+		bool truncated = len > UiChatBuf;
+		if (truncated)
+		{
+			len = UiChatBuf;
+			while (len > 0 && (utf8[len] & 0xC0) == 0x80) len--;
+		}
+		b[at] = truncated ? UiChatTruncated : (byte)0;
+		b[at + 1] = (byte)len;
+		b[at + 2] = (byte)(len >> 8);
+		Buffer.BlockCopy(utf8, 0, b, at + UiChatHead, len);
+	}
 
 	// The managed truth of the UI section, written into b (UiSize bytes). The sweep calls it again to compare.
 	internal static void BuildUi(byte[] b)
@@ -985,6 +1012,16 @@ internal static unsafe class SimHost
 			b[at + 1] = (byte)(it.inner.expert ? 1 : 0);
 			PutI32(b, at + 2, it.inner.rare);
 		}
+		// Version 56: the talk NPC and the open sign are the local player's (-1 with none); the chat text and editSign are global.
+		Player lp = slot >= 0 ? Main.player[slot] : null;
+		int sign = lp != null ? lp.sign : -1;
+		if (sign < 0 || sign >= global::Terraria.Sign.maxSigns) sign = -1;
+		PutI32(b, UiTalkAt, lp != null ? lp.talkNPC : -1);
+		PutI32(b, UiSignIndexAt, sign);
+		PutChatText(b, UiNpcChatAt, Main.npcChatText);
+		b[UiEditSignAt] = Main.editSign ? (byte)1 : (byte)0;
+		global::Terraria.Sign open = sign >= 0 ? Main.sign[sign] : null;
+		PutChatText(b, UiSignTextAt, open != null ? open.text : null);
 	}
 
 	private static unsafe void PushUi()
