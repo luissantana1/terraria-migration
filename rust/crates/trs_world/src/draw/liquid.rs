@@ -153,9 +153,10 @@ fn liquid_alpha(style: i32, water_style: i32) -> f32 {
     }
 }
 
-/// XNA's `new Color(Vector4)`: each channel × 255, clamped and rounded half to even.
+/// FNA's `new Color(Vector4)` (the game's own FNA.dll, IL read 2026-12-15): each channel is
+/// `(byte)Clamp(c * 255f, 0f, 255f)`, float arithmetic, truncated toward zero (not rounded).
 fn color_from_vec4(v: [f32; 4]) -> [u8; 4] {
-    v.map(|c| (c * 255.0).clamp(0.0, 255.0).round_ties_even() as u8)
+    v.map(|c| (c * 255.0).clamp(0.0, 255.0) as u8)
 }
 
 /// `Color.ToVector4()`.
@@ -1053,6 +1054,15 @@ mod tests {
             .filter(|c| c.pos[0] >= px && c.pos[0] < px + 16.0 && c.pos[1] >= py && c.pos[1] < py + 16.0)
             .copied()
             .collect()
+    }
+
+    #[test]
+    fn vec4_colours_truncate_like_fna() {
+        // Values from the game's FNA.dll (Color(Vector4), probe 2026-12-15): truncation, not rounding.
+        assert_eq!(color_from_vec4([0.9, 0.9, 0.9, 1.0]), [229, 229, 229, 255]);
+        assert_eq!(color_from_vec4([0.1, 0.1, 0.1, 1.0]), [25, 25, 25, 255]);
+        assert_eq!(color_from_vec4([0.5, 0.7, 0.9, 1.0]), [127, 178, 229, 255]);
+        assert_eq!(color_from_vec4([1.5, -0.1, 0.0, 1.0]), [255, 0, 0, 255]);
     }
 
     #[test]
