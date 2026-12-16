@@ -9,8 +9,8 @@
 //! vanilla language keys) and the difficulty colours ([`DifficultyColors`]).
 //!
 //! The cloud button is NOT built: vanilla adds it only when `SocialAPI.Cloud` is set (Steam cloud, not ported in 1.0, decision
-//! 15b), so the rename button and the delete button sit where vanilla puts them without it (the cloud's 24 pixels are not
-//! there). Out events are the screen's (`character_select.rs`); the item only shows the state.
+//! 15b), but the cloud's 24 pixels stay as a gap (user decision 2026-12-16): the rename button sits at 76 and the label at 104,
+//! exactly where vanilla puts them with the button present. Out events are the screen's (`character_select.rs`); the item only shows the state.
 
 use std::rc::Rc;
 
@@ -248,9 +248,9 @@ pub fn build_item(tree: &mut ElementTree, assets: &Assets, p: &PlayerIn, order: 
         b.visibility_active = 1.0;
         b.visibility_inactive = if is_fav { 0.8 } else { 0.4 };
     }
-    // No cloud button (see the module note): the rename button is at 52 (vanilla's 76 with the cloud).
+    // No cloud button (`SocialAPI.Cloud` is null in 1.0), but its 24 px gap stays: the rename button is at 76 as in vanilla.
     let rename = image_button(tree, assets, "Images/UI/ButtonRename");
-    place_bottom(tree, rename, 52.0);
+    place_bottom(tree, rename, 76.0);
     let delete = image_button(tree, assets, "Images/UI/ButtonDelete");
     {
         let e = tree.get_mut(delete);
@@ -261,7 +261,7 @@ pub fn build_item(tree: &mut ElementTree, assets: &Assets, p: &PlayerIn, order: 
     {
         let e = tree.get_mut(label);
         e.v_align = 1.0;
-        e.left = SD::new(80.0, 0.0);
+        e.left = SD::new(104.0, 0.0);
         e.top = SD::new(-3.0, 0.0);
     }
     let delete_label = text::new_ui_text(tree, assets, "", 1.0, false);
@@ -583,5 +583,16 @@ mod tests {
         assert_eq!(d.panel.background_color, color_mul([63, 82, 151, 255], 0.7));
         assert_eq!(d.panel.border_color, color_mul([89, 116, 213, 255], 0.7));
         assert_eq!(tree.dimensions(item).height, ITEM_HEIGHT);
+    }
+
+    #[test]
+    fn the_buttons_keep_the_cloud_gap_at_vanilla_x() {
+        let p = player("a.plr", "Terry");
+        let (tree, _, item) = item_tree(&p);
+        let d = data(&tree, item);
+        assert_eq!(tree.get(d.play).left.pixels, 4.0);
+        assert_eq!(tree.get(d.favorite).left.pixels, 28.0);
+        assert_eq!(tree.get(d.rename).left.pixels, 76.0);
+        assert_eq!(tree.get(d.label).left.pixels, 104.0);
     }
 }

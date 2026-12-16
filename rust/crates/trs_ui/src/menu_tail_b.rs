@@ -229,8 +229,9 @@ pub fn logo_put(d: &LogoDraw) -> SpritePut {
 pub(crate) fn run_footer(ctx: &mut FrameCtx) {
     let b = menu_grey(ctx.input.tile_color_r);
     let screen_height = ctx.input.screen_height as f32;
-    // With the social links hidden (decision 130) nothing sits above the version line: `upBump` is 0.
-    let up_bump = 0.0f32;
+    // `num113` (Main.cs 52973-52978): the social row (not drawn, decision 130) still adds its 32 px bump in mode 0 when not
+    // drunk, so the version line sits 32 px up as in vanilla (user decision 2026-12-16).
+    let up_bump = if !ctx.input.drunk_world_gen && ctx.state.menu_mode == 0 { 32.0f32 } else { 0.0f32 };
 
     if !ctx.input.drunk_world_gen {
         let text = ctx.input.version_text.clone();
@@ -526,14 +527,25 @@ mod tests {
         assert!(version[..4].iter().all(|t| t.color == [0, 0, 0, 76]));
         // The passes: left (-2), right (+2), up (-2), down (+2), then the lit text at the origin (vanilla 52990 of the C#).
         let pos: Vec<[f32; 2]> = version.iter().map(|t| t.pos).collect();
-        assert_eq!(pos, vec![[44.0, 1071.0], [48.0, 1071.0], [46.0, 1069.0], [46.0, 1073.0], [46.0, 1071.0]]);
+        assert_eq!(pos, vec![[44.0, 1039.0], [48.0, 1039.0], [46.0, 1037.0], [46.0, 1041.0], [46.0, 1039.0]]);
         // The last three draws are the five version passes' end, then the two hooks.
         let n = f.draws.len();
         assert_eq!(f.draws[n - 2], MenuDraw::Hook(MenuHook::Cursor));
         assert_eq!(f.draws[n - 1], MenuDraw::Hook(MenuHook::PendingMouseText));
         assert!(matches!(f.draws[n - 3], MenuDraw::Text(_)));
-        // The social and Workshop draws are not in the frame (decision 130): no record names them.
+        // (The 32 px bump of the undrawn social row is applied in mode 0.) The social and Workshop draws are not in the frame (decision 130): no record names them.
         assert!(!f.draws.iter().any(|d| matches!(d, MenuDraw::Text(t) if t.text.contains("Workshop") || t.text.contains("Social"))));
+    }
+
+    /// Outside mode 0 the social row does not exist in vanilla (`menuMode == 0`), so the bump is 0 and the line sits at the bottom.
+    #[test]
+    fn version_line_bump_is_only_in_mode_0() {
+        let base = input();
+        let mut state = MenuState { menu_mode: 1, ..MenuState::default() };
+        let f = frame(&mut state, &base, TailMouse::default());
+        let v: Vec<[f32; 2]> = mouse_text_records(&f).iter().filter(|t| t.text == "v1.4.5.8").map(|t| t.pos).collect();
+        assert_eq!(v.len(), 5);
+        assert_eq!(v[4], [46.0, 1071.0]);
     }
 
     /// A drunk world skips the version line (`!WorldGen.drunkWorldGen`); the hooks stay.

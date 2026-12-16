@@ -14,7 +14,7 @@
 //! Sounds go to `ElementTree::sounds`. The handlers are [`handle_item`]; the screen is `world_select.rs`.
 //!
 //! The Steam cloud button is NOT built (decision 15b: `SocialAPI.Cloud` is null in 1.0): the seed, rename and delete buttons
-//! sit where vanilla puts them without it (the cloud's 24 pixels are not there). The gamepad snap points are not ported
+//! sit at vanilla's x positions with the cloud button present (its 24 px gap stays, user decision 2026-12-16). The gamepad snap points are not ported
 //! (decision 127). `AWorldListItem.GetIcon` (single icon, used by the creation preview) is 8g3c's, not built here.
 
 use std::rc::Rc;
@@ -469,7 +469,8 @@ pub fn build_item(tree: &mut ElementTree, assets: &Assets, w: &WorldIn, order: i
         b.visibility_inactive = if is_fav { 0.8 } else { 0.4 };
     }
     num += 24.0;
-    // No cloud button (see the module note).
+    // No cloud button (`SocialAPI.Cloud` is null in 1.0), but its 24 px gap stays (user decision 2026-12-16).
+    num += 24.0;
     let seed = if w.has_seed {
         let b = image_button(tree, assets, "Images/UI/ButtonSeed");
         place_bottom(tree, b, num);
@@ -930,21 +931,21 @@ mod tests {
         let d = data(&tree, item).unwrap();
         assert_eq!(tree.get(d.play).left.pixels, 4.0);
         assert_eq!(tree.get(d.favorite).left.pixels, 28.0);
-        assert_eq!(tree.get(d.seed.unwrap()).left.pixels, 52.0);
-        assert_eq!(tree.get(d.rename).left.pixels, 76.0);
-        assert_eq!(tree.get(d.label).left.pixels, 104.0);
+        assert_eq!(tree.get(d.seed.unwrap()).left.pixels, 76.0);
+        assert_eq!(tree.get(d.rename).left.pixels, 100.0);
+        assert_eq!(tree.get(d.label).left.pixels, 128.0);
         // The icons at the right: played at 0, newly generated at -24 - 2.
         assert_eq!(tree.get(d.played_icon.unwrap()).left.pixels, 0.0);
         assert_eq!(tree.get(d.new_icon.unwrap()).left.pixels, -26.0);
         assert_eq!(d.order, 3);
-        // A world with no seed version has no seed button: rename at 52, label at 80.
+        // A world with no seed version has no seed button: rename at 76, label at 104 (the cloud gap stays).
         let mut w2 = world("b", "B");
         w2.has_seed = false;
         let (tree, _, item, _) = one(&w2, true, false, false, &ctx());
         let d = data(&tree, item).unwrap();
         assert!(d.seed.is_none() && d.played_icon.is_none() && d.new_icon.is_none());
-        assert_eq!(tree.get(d.rename).left.pixels, 52.0);
-        assert_eq!(tree.get(d.label).left.pixels, 80.0);
+        assert_eq!(tree.get(d.rename).left.pixels, 76.0);
+        assert_eq!(tree.get(d.label).left.pixels, 104.0);
         // Only a newly generated world: the icon is at -2.
         let (tree, _, item, _) = one(&w2, true, false, true, &ctx());
         assert_eq!(tree.get(data(&tree, item).unwrap().new_icon.unwrap()).left.pixels, -2.0);
