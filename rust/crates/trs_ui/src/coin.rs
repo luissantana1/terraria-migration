@@ -100,12 +100,9 @@ impl Default for CoinDrawState {
     }
 }
 
-/// The item a slot holds, as far as the coin animation reads it (`item.type`, `item.stack`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CoinItem {
-    pub item_type: i32,
-    pub stack: i32,
-}
+/// The item a slot holds, as far as the coin animation reads it (`item.type`, `item.stack`): the same row type as the custom
+/// currency rules in `terraria_rs::player::custom_currency`.
+pub use terraria_rs::player::custom_currency::CurrencyItem as CoinItem;
 
 /// `CoinSlot.CoinEntry` (a private struct in vanilla; one per slot).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -2939,6 +2939,7 @@ pub mod pylon_cmd;
 pub mod emote_cmd;
 pub mod power_cmd;
 pub mod sacrifice_cmd;
+pub mod custom_currency;
 pub mod pick_movement;
 pub(crate) mod minecart;
 pub(crate) mod minecart_table;
