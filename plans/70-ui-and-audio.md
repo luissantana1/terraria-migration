@@ -10634,3 +10634,57 @@ Plain-language options, one batch. Each part above names the decision it needs.
 - `SortingSteps.cs` (creative sorting) was not counted.
 - The 8a menu, bestiary and map scenes do not exist yet (correction 8).
 - Plan 70's table row 8g4b ("virtual keyboard and gamepad helper (only if kept)") and the developer list (decision 1) are to be corrected by the parent after the user's answers; this section does not change them.
+
+## 8g9b and 8g9c status (2026-12-16): the item popup texts (8g9b) and the UI dust and world anchors (8g9c) DONE as pure Rust in `trs_ui` (compile and unit tests only); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no live driver, no vanilla compare, no visual check
+
+### Commits (local, not pushed)
+- `8b8a3e5` 8g9b: `trs_ui/src/popup_text.rs` (new; `lib.rs`).
+- `a00bca3` 8g9c: `trs_ui/src/ui_dust.rs` and `trs_ui/src/world_ui_anchor.rs` (new; `lib.rs`).
+- This section: the docs commit after them.
+
+### Files
+- `popup_text.rs`: `UiPopupText` (the slot), `PopupTextManager` (20 slots, `num_active`), `AdvancedPopupRequest`, `PopupTextContext`, `PopupTextAlignment`, `new_text`, `update_item_text` (with the overlap push, the fade and the scale-out), `clear_all`, `draw_records` (`DrawItemTextPopups` as `PopupDraw` records), `measure_mouse_text`, `draw_popup_texts`.
+- `ui_dust.rs`: `UiDustPool` (201 slots), `new_dust`, `new_dust_perfect`, `new_dust_direct`, `clone_dust`, `clone_dust_of`, `quick_dust`, `quick_dust_small`, `quick_dust_line`, `quick_box`, `quick_circle`, `update`, `draw_records` (`DrawDust` as `UiDustDraw` records), `draw_ui_dust`.
+- `world_ui_anchor.rs`: `WorldUiAnchor` (`none`, `entity`, `point`, `tile`), `EntityBox`, `AnchorType`, `in_range`.
+- Reused, not copied: `trs_present::dust::{Dust, Color, Rect, Vec2, DustRandom, CustomData}`, `trs_present::dust_draw::{visual_scale, visual_rotation, get_color}`, `trs_present::npc_draw::hsl_to_rgb` (faithful `Main.hslToRgb`), `trs_ui::draw::color_mul` (truncating `Color * float`, decision 98), `trs_ui::textdraw::{draw_string, measure, FontId}`.
+
+### Caller inputs (per frame; none is read from the game)
+- Popups: `show_item_text` (`Main.showItemText`), `dedicated_server` (`Main.netMode == 2`), `bottom_world` (`Main.bottomWorld`, a double), `global_time_wrapped_hourly` (`Main.GlobalTimeWrappedHourly`), the request (`AdvancedPopupRequest`: text, colour, alignment, position, velocity, duration), the font measure (`Measure`, `FontAssets.MouseText.MeasureString`; the driver passes `measure_mouse_text`).
+- Dust: the presentation random stream (any `DustRandom`), the light at a tile (`Lighting.GetColor`), the alpha (`Dust.GetAlpha`, a closure over `trs_present::dust_draw::get_alpha` with the caller's `trs_world` stream), the texture `Images/Dust` (`Assets`).
+- Anchors: the entity's box (`EntityBox`: centre, width, height), refreshed by the caller each frame from the snapshot; the tile box and the point.
+
+### Out events
+- None. Popups, dust and anchors are views. No click, write or command exists in these parts.
+
+### Client-kept structs (listed as asked; not in the snapshot; the sim never reads them)
+- `PopupTextManager` (20 `UiPopupText` slots: position, velocity, alpha and its direction, scale, colour, life, frames since spawn, active; and `num_active`), as vanilla keeps it on `Main`.
+- `UiDustPool` (201 `Dust` records; slot 200 is the spare that vanilla's full-pool fallback returns and that never activates).
+- `WorldUiAnchor` is a value; it holds no state across frames (the entity box is re-read by the caller).
+
+### Tests (run)
+- `cd rust && cargo build --release -p trs_ui`: exit 0 after each part; no warnings in the new files.
+- `timeout 100 cargo test --release --lib -p trs_ui`: **605 passed, 0 failed** (579 before the parts; 11 new in `popup_text::tests`, 15 new in `ui_dust::tests` and `world_ui_anchor::tests`; 26 new in all).
+- Fixtures: a fixed font (6 px per character, 10 px high) for the popups; a test LCG for the dust (it implements `DustRandom`; the real stream is the caller's).
+- Draw checks: the popup's `DrawString` records (count, positions, colours, the seed's alpha pulse, the half-scale fade, the 0.8 text dim) and the dust's draw records (one or two per dust, the type 6 white light, the black deactivation).
+
+### Vanilla differences and gaps (named, not changed)
+1. The popup draw has one look: `UIPopupTextContext` has one value, `SpecialSeed`, and its C# default (0) is that value, so every popup is drawn as a seed popup. The non-seed branch of `DrawItemTextPopups` cannot be reached and is not ported or tested. Pristine has no caller of `NewText` (only the definition), so the manager is not reached from any vanilla path in this tree; its draw is ported for when a caller exists.
+2. The popup draw's `texture2D` branch (always `null` in vanilla) and `Utils.EaseOutCirc` (its result is dropped) are dead code, not ported.
+3. `DrawString` is drawn without rotation (always 0; `ResetText` sets it). `draw_popup_texts` takes no rotation.
+4. `UIPopupText.Update` reads `manager.numActive` as it was at the end of the last `UpdateItemText`; the port does the same.
+5. The manager starts with 20 default slots; vanilla's constructor leaves them `null` until `ClearAll`. No path reads a null slot in vanilla.
+6. `UIDust.UpdateDust` calls `Sandstorm.ShowSandstormVisuals()` and drops the result. It is a pure query with no effect, so the port does not call it.
+7. `Dust.GetAlpha` takes the `trs_world` random stream (type 327 at night only). `trs_ui` has no edge to `trs_world` and the rules forbid a new dependency, so the alpha is a caller closure in `draw_records`. The caller wraps `trs_present::dust_draw::get_alpha`.
+8. The dust pool's random draws use the `DustRandom` trait (from `trs_present`). The production stream must be the presentation stream (2026-12-09 rule); the caller picks it.
+9. `CloneDust` with a source slot that is itself free: vanilla copies the object it was given (the same object as the new slot if the new slot is the source). The port copies the value first. No pristine caller; named only.
+10. `Vector2.RotatedBy` (QuickCircle) uses f64 cos and sin, as I recall XNA/FNA. Not checked against `FNA.dll`; the difference would be at 1e-7 px.
+11. `WorldUiAnchor::Entity` holds a box captured by the caller, not a live entity. The emote anchor `trs_present::emote::Anchor` is a second copy of the same idea; not joined.
+12. The dust draw has no screen culling (vanilla's UI dust loop has none, unlike the world dust's `DrawDust` in `dust_draw::draw_dust`).
+
+### Not run
+- No vanilla compare, no reference dump, no screenshot, no visual check, no play test, no live driver, no C# build (no C# change). No processes were started or left running.
+
+### Open questions for the user (not decided here; stop and ask)
+1. The UI dust's alpha and the presentation stream: the caller wires them (the closure and a `DustRandom`). Confirm that the production stream is the presentation stream, and whether the port should move `get_alpha`'s random stream to a `DustRandom`-style trait in `trs_present` (a change to another crate, so not made here).
+2. Should the emote bubble anchor (`trs_present::emote::Anchor`) and `WorldUiAnchor` become one type? Not joined here.
+3. The popup manager is never called from a vanilla path in this tree (no `NewText` caller). Is the item-text popup meant to come from `PopupText` (the other class) instead? Not decided here.
