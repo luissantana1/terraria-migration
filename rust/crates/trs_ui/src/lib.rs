@@ -22,6 +22,7 @@ pub mod coin;
 pub mod creative_filters;
 pub mod creative_item_grid;
 pub mod creative_powers_helper;
+pub mod creative_powers_menu;
 pub mod cursor;
 pub mod draw;
 pub mod dresser_window;
