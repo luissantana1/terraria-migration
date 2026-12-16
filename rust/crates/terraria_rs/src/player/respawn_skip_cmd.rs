@@ -15,8 +15,9 @@
 //!
 //! Verdict order (the pristine order of the draw, then the sim's own checks): `Malformed`, `Multiplayer` (`netMode != 0`, the
 //! multiplayer path stays managed, as the craft and the reforge do), `NotDead` (the death screen draws only when dead), `Ghost`,
-//! `NotAllowed`, `NoEdge`, `NoTimer` (`respawnTimer <= 0`: the player respawns this tick; vanilla has no such gate, so declining
-//! keeps the managed body's behaviour), then `Skip`.
+//! `NotAllowed`, `NoEdge`, then `Skip`. There is no timer gate: vanilla's draw calls `SkipRespawnTime()` (`respawnTimer = 1`)
+//! whatever the timer holds. With a timer at 0 the player is due to respawn in this tick's update; the skip sets the timer to 1 and
+//! the update's decrement (`Player.cs` 17172) brings it back to 0 and respawns him in the same tick, as vanilla does.
 //!
 //! Effect of `Skip` (native, no CALL): `releaseJump = false` (`record.release_jump`), `SkipRespawnTime()` (`record.respawn_timer = 1`).
 //! Output: DONE (no operands). Every decline writes nothing; the managed draw runs.
@@ -69,7 +70,7 @@ pub struct SkipFacts {
     pub dead: bool,
     /// `Player.ghost` (the sim's record).
     pub ghost: bool,
-    /// `Player.respawnTimer` (the sim's record).
+    /// `Player.respawnTimer` (the sim's record). Not read by the verdict (no timer gate); the skip sets it to 1.
     pub respawn_timer: i32,
 }
 
@@ -82,7 +83,6 @@ pub enum SkipVerdict {
     Ghost,
     NotAllowed,
     NoEdge,
-    NoTimer,
     /// The click is valid: `releaseJump = false`, `respawnTimer = 1`, natively.
     Skip,
 }
@@ -105,9 +105,6 @@ pub fn skip_verdict(f: &SkipFacts) -> SkipVerdict {
     }
     if !word.edge {
         return SkipVerdict::NoEdge;
-    }
-    if f.respawn_timer <= 0 {
-        return SkipVerdict::NoTimer;
     }
     SkipVerdict::Skip
 }
@@ -220,15 +217,16 @@ mod respawn_skip_tests {
     }
 
     #[test]
-    fn a_timer_at_or_below_zero_declines() {
-        assert_eq!(skip_verdict(&SkipFacts { respawn_timer: 0, ..facts() }), SkipVerdict::NoTimer);
-        assert_eq!(skip_verdict(&SkipFacts { respawn_timer: -3, ..facts() }), SkipVerdict::NoTimer);
+    fn a_timer_at_or_below_zero_still_skips_as_vanilla() {
+        // Vanilla has no timer gate: SkipRespawnTime sets respawnTimer = 1 whatever it was.
+        assert_eq!(skip_verdict(&SkipFacts { respawn_timer: 0, ..facts() }), SkipVerdict::Skip);
+        assert_eq!(skip_verdict(&SkipFacts { respawn_timer: -3, ..facts() }), SkipVerdict::Skip);
     }
 
     #[test]
     fn a_valid_click_skips() {
         assert_eq!(skip_verdict(&facts()), SkipVerdict::Skip);
-        assert_eq!(skip_verdict(&SkipFacts { respawn_timer: 1, ..facts() }), SkipVerdict::Skip, "a timer of 1 is still above zero");
+        assert_eq!(skip_verdict(&SkipFacts { respawn_timer: 1, ..facts() }), SkipVerdict::Skip);
     }
 
     #[test]
