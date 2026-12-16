@@ -11816,7 +11816,7 @@ No vanilla compare, no draw record against the C#, no visual check; `trs_ui` lib
 
 ## 8g end-of-step summary (2026-12-16)
 
-State at `400df92` (8g4g): `trs_ui` lib 1119 passed, 0 failed (release); all 8g parts compile-only, no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no C# change. Not built in 8g (still open): 8g4b (on-screen keyboard, dropped), 8g4f/8g4h (see the 8g scope), 8g7b, 8g9e/8g10 leftovers if the scope lists them; the command kinds for the creative power write, the emote pick and the sacrifice are later parts (decision 129). Test counts are the `#[test]` count of the file now (a file extended by a later part counts all its tests). Commit order is `git log --reverse --grep=8g -- rust/crates/trs_ui/src`.
+State at `400df92` (8g4g): `trs_ui` lib 1119 passed, 0 failed (release); all 8g parts compile-only, no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no C# change. Not built in 8g (checked against the 8g scope by the coordinator): the gamepad parts 8g2j, 8g3i, 8g4f, 8g6d, 8g7f, 8g8h gamepad (step 9, decision 127) and 8g4b (virtual keyboard, dropped, decision 127). The emote pick and set-power command kinds ARE built (kinds 20 and 21, see `## 8g command kinds status`); the sacrifice write has no kind in 8g (it is a sender-side input of the creative window, listed under open questions). The earlier guess of 8g4h, 8g7b, 8g9e and 8g10 leftovers was wrong: the scope has no such parts. Test counts are the `#[test]` count of the file now (a file extended by a later part counts all its tests). Commit order is `git log --reverse --grep=8g -- rust/crates/trs_ui/src`.
 
 ### Files by part (new files, tests)
 | Part | Commit | New `trs_ui/src` files (tests) |
@@ -11937,3 +11937,28 @@ Declines unless the local player, `netMode == 0`, the id is in `CreativePowerMan
 3. `permitted` and `journey` are sender facts; the executor re-checks `IsAvailableForPlayer` and netMode but not `IsJourneyMode` (the powers exist only in Journey; add the check if wanted).
 4. A button with value 0 and a toggle with a non-0/1 value are malformed. If the menu's simple button emits `Flag(false)` for some power, the caller must send 1.
 5. Op 20 stays unused (numbers 8 and 20 are free).
+
+## 8g close-out (2026-12-16): the end of step 8g, compile-only
+
+End state (checked by the coordinator at `3e10d2a`): `cargo build --release --workspace` clean, `terraria_rs` lib 1931 passed, `trs_ui` lib 1119 passed, `trs_world` 179 (last checked at 8f), no leftover processes, working tree clean. Snapshot v58 unchanged in 8g. Command kinds now 0..21 (kinds 20 EMOTE_PICK entry 914, 21 SET_POWER entry 915 with CALL op 21; emote reuses CALL 631). No new dependency, no input bit, no ABI change in 8g. The only C# change in 8g is op 21 in `PlayerSlotCalls.cs` (both C# builds 0 errors).
+
+NOT validated anywhere in 8g: no sweep (v56-v58 `CheckUi`), no battery, no oracle, no play test, no hash, no vanilla compare of any draw (the 8a recorder has no menu, bestiary, map, creative, character, world or settings scenes), no visual check, no live driver or sender for kinds 9-21 or for any 8e/8f/8g screen. The full gate set waits for the user's go.
+
+Per-part status is in the `## 8g...` sections above; the files, commits and test counts are in `## 8g end-of-step summary`.
+
+### Decision batch for the user (collected from the 8g reports; recommended answer first)
+1. IME candidate panel (8g1j): drop with the keyboard (as built). Version line without the social row stays at the bottom (as built) instead of vanilla's 32 px gap.
+2. Cloud button absent in character select and world select (decision 15b): rename and delete sit 24 px left of vanilla's. Accept (recommended).
+3. Name sorting uses byte order (character select) and a case-insensitive compare with lower case first on ties (secret seeds list); vanilla is culture-sensitive. Accept for ASCII; culture compare needs a caller comparer.
+4. Character creation: no random name button exists in vanilla's creation (it is in world creation); template JSON line breaks follow Linux (`\n`); paste uses a small JSON reader that rejects comments, single quotes and unquoted names that Newtonsoft accepts. Accept (recommended).
+5. Glyph style button changes its label but not the glyph rows (`GlyphParams` has no style field; changing it touches the shared text draw). Add the field in a later touch-up (recommended) or leave.
+6. Client-kept UI-only structs to confirm (all small, none enter the snapshot): `PendingCharacter`, `CharCreationState`, the three creation buttons' flags, `WorldSelectState`, item `Glitch` counters, `WorldCreationState`, `go_back_target`, `advanced_secret_seed_rect`, `SeedRing`, last `SeedRingDraw`, `AdvancedSeedState`, secret list `enabled` mirror and `scrollbar_attached`, `IngameOptionsState` including the `temporaryGUIScaleSlider` pair, `ControlsState`, `SliderState`, `MenuState.fade_counter` and `quick_splash`, plus the earlier parts' structs listed in their status sections (bestiary, menu, emote menu, creative).
+7. Open items carried over from the earlier 8g sections (random stream for presentation, reference `lifeMax` for six bosses, `ShowBossBarHealthText` source, emote unlock flags not all in the snapshot, join-request popup, unclicked achievement popups, item slot 52 px, purchase rule placement for custom currency, per-bank medal counts, mode 889, hidden-row numbering, mode 8 out-of-range world index, modes 27 and 272727, empty recent row, `pending_display` seeding, Hue texture size, DeathText puts, `Netplay.ServerPassword`).
+8. New command kinds 20 and 21 need facts supplied by the sender (emote unlock flags, `permitted`, `journey`); the executor re-checks only `IsAvailableForPlayer` and `netMode`. No sub-option power values exist (option buttons are menu tree state). The sacrifice write still has no kind: decide whether it becomes kind 22 (needs your go).
+9. `EMOTE_COUNT` (151) is duplicated in `terraria_rs` (no `trs_ui` dependency) and not cross-checked by a test.
+
+### Needs for CLAUDE.md and VALIDATION_RULES.md (the parent edits them; not edited here)
+- Client-kept structs list (item 6). Scope corrections: the bestiary screen is `UIBestiaryTest`; the menu is a second `UserInterface` (`Main.MenuUI`); `IngameOptions` is a static hand-drawn class (layer `DrawInterface_11`, plan numbering 14).
+- Announced engine differences: map reveal lag and caller-paced fill, default lighting mode only, outside-world map reads empty, `.map` deflate bytes differ from .NET, vanilla run-end light-byte bug kept; cloud button absent; culture sorts approximated; template JSON reader; glyph style gap.
+- Kinds 16-21 and ops 17-19 and 21; flate2 dependency (8f); the 8f v58 agent edited the two rule files (fa1b809) without being asked, flagged earlier.
+- Rebinding, key capture, gamepad link points and the virtual keyboard are step 9 or dropped (decision 127); the managed host owns saves, `.plr`/`.wld`/`.map` listing, config persistence and worldgen runs (decision 128).
