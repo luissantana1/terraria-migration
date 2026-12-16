@@ -11481,3 +11481,50 @@ Open questions for the user:
 1. The `Hue` texture size: read from the asset by the production caller (recommended), or record it in `tests/data/widgets_textures.txt` first?
 2. The brief's "mode 12 settings row": mode 12 is the multiplayer hub. Is the check meant for the hub (as tested, row 2), or for a settings page (mode 11 or 26, the sound slider is tested)?
 3. The text puts of the item rows and the labels (DeathText): map them in the frame's host call (`textdraw::draw_string`), or make a text put part with the font in the batch (recommended in 8g1j, with the footer's text)?
+
+## 8g1j status (2026-12-16): the main menu's footer (8g1j, `Main.cs` 52974-53025, the kept parts) DONE as pure Rust and records (compile and unit tests only); code `2e9d708` (`menu_tail_b.rs`: `run_footer`, `put_text`, `put_border_text`; `menu.rs`: the two hooks, the fields, the call after the tail); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no new dependency, no live driver, no vanilla compare, no visual check
+
+Files: `rust/crates/trs_ui/src/menu_tail_b.rs` (`run_footer`, `put_text`, `put_border_text`, `FADE_ASSET`, three new tests), `rust/crates/trs_ui/src/menu.rs` (`MenuHook::Cursor`, `MenuHook::PendingMouseText`, `MenuState.fade_counter` and `quick_splash`, `MenuInput.version_text` and `version_size`, the call `run_footer` after `run_tail_b`, the fixture input). No new file.
+
+What is built (the kept parts of 52974-53025):
+- `DrawVersionNumber` (53178-53215): five `Text` records in `FontId::MouseText`, origin = the half measure, scale 1. Passes 0 to 3 are black with alpha 76 at offsets (-2, 0), (2, 0), (0, -2), (0, 2); pass 4 is the lit grey at the origin. The lit colour is `R' = (255 + grey) / 2`, `G' = B' = (255 + R') / 2` (the C# reads the new R for G and B). Skipped when `drunkWorldGen`.
+- `DrawCursor(DrawThickCursor())` and `DrawPendingMouseText()` (52988-52989): `MenuDraw::Hook(MenuHook::Cursor)` and `Hook(MenuHook::PendingMouseText)`, run by the caller (the cursor layer, 8e1, and the mouse text layer, 8e1).
+- The boot fade (52990-53003): the counter goes down by one, then `Sprite` of `FADE_ASSET` (`Images/fade-out`, `AssetInitializer.cs` 616) at `(-5, -5)` with the destination `screen + 10`, colour `(byte)(count / 120 * 255)` (`/ 75` with `quick_splash`) on all four channels. Nothing when the counter is 0.
+- The text puts: `put_text` maps a `TextPut` through `textdraw::draw_string` (the DeathText rows and the MouseText version line), `put_border_text` maps a `BorderTextPut` through `textdraw::draw_border_string_four_way` (the volume labels). The text is encoded as UTF-16 first. The `TextFonts` is the production font set; no unit test of these two mappers (gap 2).
+
+Omitted or not ported (the line ranges of `Main.cs`; the blocks write nothing):
+1. 52974-52978 and 53167-53177: `DrawSocialMediaButtons` and its `num113 += 32` bump. Hidden by decision 130 (social links). The bump is dropped with the block, so the version line sits at the bottom of the screen (`upBump` 0). Vanilla puts it 32 px higher.
+2. 52986-52987: `WorkshopPublishingIndicator.Draw` and `IssueReporterIndicator.Draw`. Hidden by decision 130 (Workshop hub, reports). Their classes are not ported.
+3. 53005: `DrawIMEPanel()`. Not built: the on-screen keyboard is dropped (decision 127), and plain text boxes take the OS keyboard. Open question 1.
+4. 53006-53021: the `mouseLeftRelease` and `mouseRightRelease` updates at the end of the frame. Not a draw: the release flags are the host's input (`TailMouse.left_release`, `right_release`), which the game also clears in other code (Player.cs, Mount.cs). The host keeps them.
+5. 53022-53024: `GamepadMainMenuHandler.LastDrew = num`. Gamepad, not ported (decision 127).
+6. 53025: `action?.Invoke()`. The chain's delegates are the events the chain emits when it selects them (`ToggleFullScreen` in `menu_modes_g.rs`, `ApplyDisplayMode`). The events are applied by the host after the frame, so they run before the footer's draws in this port and after them in vanilla. No draw depends on the order.
+7. 53034-53166 and 53216-53375 are not draw code of `DrawMenu` (`CycleFrameSkipMode`, the server-password and `HostAndPlay` methods, `IsGoodPortAddress`, `OnSubmitServerPort`, `OnSubmitServerIP`, `ClearVisualPostProcessEffects`, `ClearWorldSeedFlags`). Their effects are the chain's events (`HostAndPlay`, `SetMenuMode`, `SetFrameSkip`-style writes) or belong to other parts (flows 8g1b-c, the post-process clear in the world part). Nothing in this part.
+
+Caller inputs (host to UI, new fields, no C# side): `MenuInput.version_text` (`Main.versionNumber`, pristine "v1.4.5.8", `Main.cs` 320) and `MenuInput.version_size` (the MouseText `MeasureString` of that text; the frame halves it, as vanilla's `vector` does). `fixture` values in the test input: "v1.4.5.8" and `[72, 14]`.
+
+Client-kept state (UI-only, for confirmation): `MenuState.fade_counter` (`Main.fadeCounter`, Main.cs 1362, set by the boot splash when it ends, 53686; the splash is not ported, so the caller sets it) and `MenuState.quick_splash` (`Main.quickSplash`, 2545, the short splash). Both are default 0 and false. No other new client value.
+
+Out events: none in the footer (the cursor and the mouse text are hooks, the fade and the version are draws).
+
+Tests: `trs_ui` lib 951 passed, 0 failed (`timeout 100 cargo test --release --lib -p trs_ui`; 948 before, 3 new in `menu_tail_b.rs`). `cargo build --release -p trs_ui` clean; no warnings in the touched files. The existing `main_menu_rows_draw_five_passes_each` counted every `Text` record and now counts the DeathText rows only (the five footer records would have made it 35); its expected value 30 is unchanged.
+- `main_menu_frame_ends_with_the_version_line_and_the_hooks`: the whole mode 0 frame: the five MouseText records (the text, origin `[36, 7]`, scale 1), the colours (pass 4 `[203, 229, 229, 76]`, shadows `[0, 0, 0, 76]` with `tile_color_r` 100), the positions `(44, 1071)`, `(48, 1071)`, `(46, 1069)`, `(46, 1073)`, `(46, 1071)`, then the cursor and mouse text hooks as the last two draws; no record names a Workshop or social item.
+- `drunk_world_has_no_version_line`: no MouseText record; the hooks stay.
+- `boot_fade_counts_down_and_covers_the_screen`: count 120 gives 119 and colour 252 (dest `[1930, 1090]` at `[-5, -5]`); quick splash 75 gives 74 and colour 251; count 0 draws nothing.
+
+Gaps:
+1. The footer's `version_size` is a fixture value (72 x 14), not the MouseText measure of "v1.4.5.8". The production caller must measure it with the MouseText font (the same rule as the `measure` argument of `menu_frame_with`).
+2. `put_text` and `put_border_text` are one-call wrappers over the existing `textdraw` helpers and have no unit test (no font fixture in this part). They are checked only by the build.
+3. The `fade_counter` and `quick_splash` writers (the boot splash, 53616-53686) are not ported. Until the splash is, the fade is only what the caller sets.
+4. The Workshop, issue reporter, social and IME draws are not built (above), so the menu has no footer buttons outside the version line.
+
+Vanilla differences (none unannounced):
+1. The social links, the Workshop hub and the issue reporter are hidden (decision 130). The version line therefore sits at the bottom edge (no 32 px bump above the social row), which differs from vanilla's position of the line in a normal game. A player can see it: decision 130 asks for hidden buttons, not for a moved version line. Open question 2.
+2. The `action` delegates run in a different place in the frame (the events, see the list above). Invisible.
+3. The XNA colour arithmetic is integer as in the C# (`(255 + R) / 2` and the byte casts); the 0.3f alpha is read as `(byte)76.5f = 76` (decision 98). Not checked against FNA.
+
+Not run: no vanilla compare, no `REF` draw record, no scripted sequence against the C#, no play test, no visual check, no fixture font measure check. The tests use hand-written inputs.
+
+Open questions for the user:
+1. The IME candidate panel (`DrawIMEPanel`, 53005): dropped with the on-screen keyboard (decision 127), or kept for the composition window of a plain text box? Not built here.
+2. The version line without the social row: keep it at the bottom (as built, decision 130 consequence), or keep vanilla's 32 px bump as an empty gap?
