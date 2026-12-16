@@ -70,6 +70,7 @@ pub mod text;
 pub mod textdraw;
 pub mod style;
 pub mod tree;
+pub mod big_progress_bar;
 pub mod ui_dust;
 pub mod user_interface;
 pub mod world_ui_anchor;

@@ -1,0 +1,753 @@
+//! The boss bar framework (plan 70, 8g10a): `GameContent/UI/BigProgressBar/` without the per-boss bars. It holds
+//! `BigProgressBarSystem` (165: the search for the nearest boss, the validation each frame, the draw), `IBigProgressBar` (10),
+//! `BigProgressBarHelper` (135: the bare bones bar and the fancy bar with and without a shield, and the health text),
+//! `BigProgressBarCache` (24), `BigProgressBarInfo` (10), `NeverValidProgressBar` (15) and `CommonBossBigProgressBar` (39).
+//!
+//! The per-boss bars (`TwinsBigProgressBar` and the rest, 8g10b1 and 8g10b2) are not here. A boss whose net id has one of them
+//! is named [`BarChoice::PerBossNotBuilt`] and is not tracked (see the status in plan 70; the gap is named there).
+//!
+//! The client-kept state is small and listed in the status: [`BigProgressBarSystem`] (the current bar, its info, the
+//! `ShowBossBarHealthText` flag), [`CommonBossBar`] (its cache and head index, which vanilla keeps on the bar object) and
+//! [`BigProgressBarCache`]. The sim never reads them.
+//!
+//! Caller inputs (none is read from the game):
+//! - the NPC rows ([`BossNpcInput`]): active, net id, type, life, life max, `ai[0]`, `localAI[2]`, alpha and the hitbox, and the
+//!   centre (`Main.npc[i]`); the snapshot carries these, the caller builds the struct from it.
+//! - the view ([`ScreenView`]): `Main.screenPosition`, the screen size and `Main.LocalPlayer.Center`.
+//! - the texture sizes (`UI_BossBar`, `NpcHeadBoss[index]`) and the font measure (`MeasureString` of `FontAssets.ItemStack`).
+//! - the head texture of the bar's `head_index` (the caller picks `NpcHeadBoss[index]`).
+//!
+//! The draw is a list of [`BarDraw`] records in the C# call order; [`draw_bar_records`] puts them on the batch.
+
+use trs_render::ui::{UiBatch, UiError};
+
+use crate::draw::{color_mul, Tex};
+use crate::textdraw::{draw_border_string_four_way, FontId, TextFonts};
+
+/// `BigProgressBarHelper.DrawFancyBar`: the bar's width (`p.X`).
+pub const BAR_WIDTH: i32 = 456;
+/// `p.Y`: the bar's height.
+pub const BAR_HEIGHT: i32 = 22;
+/// `p2`: the offset of the bar's fill inside the texture.
+pub const FILL_OFFSET: [i32; 2] = [32, 24];
+/// `verticalFrames` of `Images/UI/UI_BossBar`.
+pub const VERTICAL_FRAMES: i32 = 6;
+/// `new Vector2(4f, 20f)`: the icon's base offset.
+pub const ICON_BASE: [f32; 2] = [4.0, 20.0];
+/// The bar's border colour and text colours (`Color.White`, `Color.Black`).
+pub const WHITE: [u8; 4] = [255, 255, 255, 255];
+pub const BLACK: [u8; 4] = [0, 0, 0, 255];
+/// `Color.LimeGreen`.
+pub const LIME_GREEN: [u8; 4] = [50, 205, 50, 255];
+
+/// One NPC row as the caller reads it from the snapshot (`Main.npc[i]`). `ai0` and `local_ai2` are `ai[0]` and `localAI[2]`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BossNpcInput {
+    pub active: bool,
+    /// `netID` (the key of the per-boss bar table).
+    pub net_id: i32,
+    /// `type` (the key of `NPCID.Sets.BossHeadTextures` and of the head switch).
+    pub npc_type: i32,
+    pub life: i32,
+    pub life_max: i32,
+    pub ai0: f32,
+    pub local_ai2: f32,
+    pub alpha: i32,
+    /// `Hitbox` as `[x, y, width, height]`.
+    pub hitbox: [i32; 4],
+    /// `Center`.
+    pub center: [f32; 2],
+}
+
+/// The view of one frame: `Main.screenPosition`, the screen size and the local player's centre.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScreenView {
+    pub screen_position: [f32; 2],
+    pub screen_width: i32,
+    pub screen_height: i32,
+    pub player_center: [f32; 2],
+}
+
+/// `BigProgressBarInfo` (the struct; all three fields are as vanilla's).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BigProgressBarInfo {
+    pub npc_index_to_aim_at: i32,
+    pub validated_at_least_once: bool,
+    pub show_text: bool,
+}
+
+/// `BigProgressBarCache` (a struct: four floats, set by `SetLife` and `SetShield`). Client-kept, one per bar object.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BigProgressBarCache {
+    pub life_current: f32,
+    pub life_max: f32,
+    pub shield_current: f32,
+    pub shield_max: f32,
+}
+
+impl BigProgressBarCache {
+    /// `SetLife(current, max)`.
+    pub fn set_life(&mut self, current: f32, max: f32) {
+        self.life_current = current;
+        self.life_max = max;
+    }
+
+    /// `SetShield(current, max)`.
+    pub fn set_shield(&mut self, current: f32, max: f32) {
+        self.shield_current = current;
+        self.shield_max = max;
+    }
+}
+
+/// `BigProgressBarHelper.DrawFancyBar`: the life fraction, `lifeAmount / lifeMax` (float division, as C#).
+pub fn life_fraction(current: f32, max: f32) -> f32 {
+    current / max
+}
+
+/// The shield fraction (`shieldCurrent / shieldMax`, the same division). Same function as [`life_fraction`].
+pub fn shield_fraction(current: f32, max: f32) -> f32 {
+    current / max
+}
+
+/// The fill width in pixels: `(int)(456 * fraction)`, then rounded down to an even number (`num2 -= num2 % 2`).
+pub fn fill_width(fraction: f32) -> i32 {
+    let n = (BAR_WIDTH as f32 * fraction) as i32;
+    n - n % 2
+}
+
+/// The x scale of a fill piece: `num2 / value3.Width`. C# divides two ints here, so the result is `width / 2` (the fill piece
+/// is 2 px wide), truncated, and then converted to float.
+pub fn fill_scale_x(width: i32) -> f32 {
+    (width / 2) as f32
+}
+
+/// `NPC.GetBossHeadTextureIndex()` (NPC.cs 7591-7631): the content set, then the cases of types 4, 266, 262, 125, 126, 439
+/// and 440. `-1` means no head (the bar does not track the NPC).
+pub fn boss_head_texture_index(n: &BossNpcInput) -> i32 {
+    use terraria_rs::content_sets::npc::BOSS_HEAD_TEXTURES;
+    let mut result = BOSS_HEAD_TEXTURES.get(n.npc_type);
+    match n.npc_type {
+        4 => {
+            if n.ai0 >= 2.0 {
+                result = 1;
+            }
+        }
+        266 => {
+            if n.ai0 < 0.0 || n.local_ai2 > 0.0 {
+                result = -1;
+            }
+        }
+        262 => {
+            // `life <= lifeMax / 2`: an int division in C#.
+            if n.life <= n.life_max / 2 {
+                result = 12;
+            }
+        }
+        125 => {
+            if n.ai0 >= 3.0 {
+                result = 16;
+            }
+        }
+        126 => {
+            if n.ai0 >= 3.0 {
+                result = 21;
+            }
+        }
+        439 => {
+            if n.ai0 == 5.0 && n.alpha == 255 {
+                result = -1;
+            }
+        }
+        440 => {
+            if n.ai0 != 5.0 || n.alpha == 255 {
+                result = -1;
+            }
+        }
+        _ => {}
+    }
+    result
+}
+
+/// Which bar a net id is tracked with: the default common boss bar, the never-valid bar, or a per-boss bar that is not built.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BarChoice {
+    Common,
+    NeverValid,
+    PerBossNotBuilt,
+}
+
+/// The `_bossBarsByNpcNetId` table (BigProgressBarSystem.cs 44-72). A net id not in the table gets the common bar.
+pub fn bar_choice_for_net_id(net_id: i32) -> BarChoice {
+    match net_id {
+        // `_neverValid`
+        249 | 548 | 549 | 440 | 68 => BarChoice::NeverValid,
+        // The per-boss bars (8g10b1, 8g10b2): twins, eater of worlds, brain, golem, moon lord, pillars, pirate, martian, deerclops.
+        125 | 126 | 13 | 14 | 15 | 266 | 245 | 246 | 517 | 422 | 507 | 493 | 398 | 396 | 397 | 491 | 492 | 395 | 393 | 394 | 668 => {
+            BarChoice::PerBossNotBuilt
+        }
+        _ => BarChoice::Common,
+    }
+}
+
+/// `IBigProgressBar`: validate the bar's NPC each frame (and collect its values), and draw it.
+pub trait IBigProgressBar {
+    /// `ValidateAndCollectNecessaryInfo(ref info)`.
+    fn validate_and_collect_necessary_info(&mut self, info: &mut BigProgressBarInfo, npcs: &[BossNpcInput]) -> bool;
+    /// `Draw(ref info, spriteBatch)` as records. `measure` is the `ItemStack` font measure.
+    fn draw_records(&self, info: &BigProgressBarInfo, input: &BarDrawInput, measure: &dyn Fn(&str) -> [f32; 2]) -> Vec<BarDraw>;
+}
+
+/// `NeverValidProgressBar`: never valid, never draws.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NeverValidProgressBar;
+
+impl IBigProgressBar for NeverValidProgressBar {
+    fn validate_and_collect_necessary_info(&mut self, _info: &mut BigProgressBarInfo, _npcs: &[BossNpcInput]) -> bool {
+        false
+    }
+
+    fn draw_records(&self, _info: &BigProgressBarInfo, _input: &BarDrawInput, _measure: &dyn Fn(&str) -> [f32; 2]) -> Vec<BarDraw> {
+        Vec::new()
+    }
+}
+
+/// `CommonBossBigProgressBar` (the instance state: the cache and the head index, both vanilla's per-bar fields).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CommonBossBar {
+    pub cache: BigProgressBarCache,
+    /// `_headIndex`: the `NpcHeadBoss` index the caller draws (0 before the first valid frame, as vanilla's default).
+    pub head_index: i32,
+}
+
+impl IBigProgressBar for CommonBossBar {
+    fn validate_and_collect_necessary_info(&mut self, info: &mut BigProgressBarInfo, npcs: &[BossNpcInput]) -> bool {
+        let idx = info.npc_index_to_aim_at;
+        // `npcIndexToAimAt < 0 || > Main.maxNPCs`: an index past the array is refused here (vanilla would throw; named gap).
+        if idx < 0 || idx as usize >= npcs.len() {
+            return false;
+        }
+        let npc = &npcs[idx as usize];
+        if !npc.active {
+            return false;
+        }
+        let head = boss_head_texture_index(npc);
+        if head == -1 {
+            return false;
+        }
+        self.cache.set_life(npc.life as f32, npc.life_max as f32);
+        self.head_index = head;
+        true
+    }
+
+    fn draw_records(&self, _info: &BigProgressBarInfo, input: &BarDrawInput, measure: &dyn Fn(&str) -> [f32; 2]) -> Vec<BarDraw> {
+        // `value.Frame()` of the head texture: the whole texture is the icon frame.
+        fancy_bar_records(input, self.cache.life_current, self.cache.life_max, None, measure)
+    }
+}
+
+/// Where a sprite's texture comes from, as the draw's own list of textures.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BarTex {
+    /// `Images/UI/UI_BossBar`.
+    BossBar,
+    /// The boss head icon (`NpcHeadBoss[index]`, or the icon texture the caller passed).
+    Icon,
+    /// `TextureAssets.MagicPixel` (the bare bones bar).
+    MagicPixel,
+}
+
+/// One draw of the bar, in the C# call order.
+#[derive(Clone, Debug, PartialEq)]
+pub enum BarDraw {
+    /// `SpriteBatch.Draw(texture, position, source, color, rotation 0, origin, scale)`.
+    Sprite { tex: BarTex, src: [i32; 4], position: [f32; 2], color: [u8; 4], origin: [f32; 2], scale: [f32; 2] },
+    /// `SpriteBatch.Draw(texture, destination, source, color)`.
+    Rect { tex: BarTex, src: [i32; 4], dst: [i32; 4], color: [u8; 4] },
+    /// `Utils.DrawBorderStringFourWay(font ItemStack, text, x, y, textColor, borderColor, origin)`, scale 1.
+    Text { text: String, position: [f32; 2], color: [u8; 4], border: [u8; 4], origin: [f32; 2], scale: f32 },
+}
+
+/// The inputs of one draw of a bar (per frame).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BarDrawInput {
+    pub screen_width: i32,
+    pub screen_height: i32,
+    /// `BigProgressBarSystem.ShowText` (the health text on or off).
+    pub show_text: bool,
+    /// The `UI_BossBar` texture size.
+    pub boss_bar_size: [u32; 2],
+    /// The icon texture size (`value.Frame()` of the head: the whole texture).
+    pub icon_size: [u32; 2],
+}
+
+/// `Main.ScreenSize.ToVector2() * new Vector2(0.5f, 1f) + new Vector2(0f, -50f)`, then `Utils.CenteredRectangle(center, size)`.
+fn bar_rect(screen_width: i32, screen_height: i32, size: (f32, f32)) -> [i32; 4] {
+    let cx = screen_width as f32 * 0.5 + 0.0;
+    let cy = screen_height as f32 * 1.0 + (-50.0);
+    [(cx - size.0 / 2.0) as i32, (cy - size.1 / 2.0) as i32, size.0 as i32, size.1 as i32]
+}
+
+/// `Rectangle.Inflate(h, v)`: each side moves by the amount (X -= h, width += 2h).
+fn inflate(r: [i32; 4], h: i32, v: i32) -> [i32; 4] {
+    [r[0] - h, r[1] - v, r[2] + 2 * h, r[3] + 2 * v]
+}
+
+/// `BigProgressBarHelper.DrawHealthText`: the current and the max as `(int)` text around a "/" at the centre of `area`.
+fn health_text(out: &mut Vec<BarDraw>, area: [i32; 4], current: f32, max: f32, measure: &dyn Fn(&str) -> [f32; 2]) {
+    let vx = (area[0] + area[2] / 2) as f32;
+    let vy = (area[1] + area[3] / 2) as f32 + 1.0;
+    let slash = "/";
+    let m = measure(slash);
+    out.push(BarDraw::Text { text: slash.to_string(), position: [vx, vy], color: WHITE, border: BLACK, origin: [m[0] * 0.5, m[1] * 0.5], scale: 1.0 });
+    let text = (current as i32).to_string();
+    let m = measure(&text);
+    out.push(BarDraw::Text { text, position: [vx - 5.0, vy], color: WHITE, border: BLACK, origin: [m[0] * 1.0, m[1] * 0.5], scale: 1.0 });
+    let text = (max as i32).to_string();
+    let m = measure(&text);
+    out.push(BarDraw::Text { text, position: [vx + 5.0, vy], color: WHITE, border: BLACK, origin: [m[0] * 0.0, m[1] * 0.5], scale: 1.0 });
+}
+
+/// `BigProgressBarHelper.DrawFancyBar(spriteBatch, lifeAmount, lifeMax, barIconTexture, barIconFrame)` (no shield, when
+/// `shield` is `None`) and the shield overload (`Some((shieldCurrent, shieldMax))`). The icon frame is the whole icon texture.
+pub fn fancy_bar_records(input: &BarDrawInput, life: f32, life_max: f32, shield: Option<(f32, f32)>, measure: &dyn Fn(&str) -> [f32; 2]) -> Vec<BarDraw> {
+    let bw = input.boss_bar_size[0] as i32;
+    let bh = input.boss_bar_size[1] as i32;
+    let row_h = bh / VERTICAL_FRAMES;
+    // `value.Frame(1, 6, 0, fy)`: the whole row.
+    let row = |fy: i32| -> [i32; 4] { [0, row_h * fy, bw, row_h] };
+    // `value.Frame(1, 6, 0, fy)` with `X += 32`, `Y += 24`, `Width = 2`, `Height = 22`: one fill piece.
+    let piece = |fy: i32| -> [i32; 4] { [FILL_OFFSET[0], row_h * fy + FILL_OFFSET[1], 2, BAR_HEIGHT] };
+    let icon_w = input.icon_size[0] as f32;
+    let icon_h = input.icon_size[1] as f32;
+    let icon_frame = [0, 0, input.icon_size[0] as i32, input.icon_size[1] as i32];
+
+    let fraction = life_fraction(life, life_max);
+    let num2 = fill_width(fraction);
+    let rect = bar_rect(input.screen_width, input.screen_height, (BAR_WIDTH as f32, BAR_HEIGHT as f32));
+    let top_left = [rect[0] as f32, rect[1] as f32];
+    let vector = [top_left[0] - FILL_OFFSET[0] as f32, top_left[1] - FILL_OFFSET[1] as f32];
+    let mut out = Vec::new();
+    let white = WHITE;
+    let bg = color_mul(WHITE, 0.2);
+
+    out.push(BarDraw::Sprite { tex: BarTex::BossBar, src: row(3), position: vector, color: bg, origin: [0.0; 2], scale: [1.0; 2] });
+    out.push(BarDraw::Sprite { tex: BarTex::BossBar, src: piece(2), position: top_left, color: white, origin: [0.0; 2], scale: [fill_scale_x(num2), 1.0] });
+    out.push(BarDraw::Sprite { tex: BarTex::BossBar, src: piece(1), position: [top_left[0] + (num2 - 2) as f32, top_left[1]], color: white, origin: [0.0; 2], scale: [1.0; 2] });
+
+    match shield {
+        None => {
+            out.push(BarDraw::Sprite { tex: BarTex::BossBar, src: row(0), position: vector, color: white, origin: [0.0; 2], scale: [1.0; 2] });
+            // `new Vector2(4f, 20f) + new Vector2(26f, 28f) / 2f`.
+            let icon_pos = [vector[0] + ICON_BASE[0] + 13.0, vector[1] + ICON_BASE[1] + 14.0];
+            out.push(BarDraw::Sprite { tex: BarTex::Icon, src: icon_frame, position: icon_pos, color: white, origin: [icon_w / 2.0, icon_h / 2.0], scale: [1.0; 2] });
+            if input.show_text {
+                health_text(&mut out, rect, life, life_max, measure);
+            }
+        }
+        Some((shield_current, shield_max)) => {
+            let num4 = fill_width(shield_fraction(shield_current, shield_max));
+            out.push(BarDraw::Sprite { tex: BarTex::BossBar, src: piece(5), position: top_left, color: white, origin: [0.0; 2], scale: [fill_scale_x(num4), 1.0] });
+            out.push(BarDraw::Sprite { tex: BarTex::BossBar, src: piece(4), position: [top_left[0] + (num4 - 2) as f32, top_left[1]], color: white, origin: [0.0; 2], scale: [1.0; 2] });
+            out.push(BarDraw::Sprite { tex: BarTex::BossBar, src: row(0), position: vector, color: white, origin: [0.0; 2], scale: [1.0; 2] });
+            // `new Vector2(4f, 20f) + barIconFrame.Size() / 2f`.
+            let icon_pos = [vector[0] + ICON_BASE[0] + icon_w / 2.0, vector[1] + ICON_BASE[1] + icon_h / 2.0];
+            out.push(BarDraw::Sprite { tex: BarTex::Icon, src: icon_frame, position: icon_pos, color: white, origin: [icon_w / 2.0, icon_h / 2.0], scale: [1.0; 2] });
+            if input.show_text {
+                if shield_current > 0.0 {
+                    health_text(&mut out, rect, shield_current, shield_max, measure);
+                } else {
+                    health_text(&mut out, rect, life, life_max, measure);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `BigProgressBarHelper.DrawBareBonesBar(spriteBatch, lifePercent)`: a 400 x 20 bar, the dark back at 0.6, the black frame
+/// at 0.6 and the lime fill at 0.5 (the fill is the rectangle of the bar, scaled by `lifePercent` in width).
+pub fn bare_bones_records(input: &BarDrawInput, life_percent: f32) -> Vec<BarDraw> {
+    let rect = bar_rect(input.screen_width, input.screen_height, (400.0, 20.0));
+    let dest = inflate(rect, 2, 2);
+    let mut fill = rect;
+    fill[2] = (rect[2] as f32 * life_percent) as i32;
+    let one = [0, 0, 1, 1];
+    vec![
+        BarDraw::Rect { tex: BarTex::MagicPixel, src: one, dst: dest, color: color_mul(WHITE, 0.6) },
+        BarDraw::Rect { tex: BarTex::MagicPixel, src: one, dst: rect, color: color_mul(BLACK, 0.6) },
+        BarDraw::Rect { tex: BarTex::MagicPixel, src: one, dst: fill, color: color_mul(LIME_GREEN, 0.5) },
+    ]
+}
+
+/// `BigProgressBarSystem`: the nearest tracked boss (client-kept).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BarSlot {
+    Common,
+    NeverValid,
+}
+
+/// `BigProgressBarSystem` (its state: `_currentBar` as [`BarSlot`], `_info`, the common bar object, and the static `ShowText`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct BigProgressBarSystem {
+    pub current: Option<BarSlot>,
+    pub info: BigProgressBarInfo,
+    pub common: CommonBossBar,
+    /// `BigProgressBarSystem.ShowText` (static in vanilla; default true). The preference load and save are the caller's.
+    pub show_text: bool,
+}
+
+impl Default for BigProgressBarSystem {
+    fn default() -> Self {
+        BigProgressBarSystem { current: None, info: BigProgressBarInfo::default(), common: CommonBossBar::default(), show_text: true }
+    }
+}
+
+/// `Vector2.Distance` as float: `(float)Math.Sqrt(dx*dx + dy*dy)`.
+fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
+    let dx = a[0] - b[0];
+    let dy = a[1] - b[1];
+    ((dx * dx + dy * dy) as f64).sqrt() as f32
+}
+
+/// `Rectangle.Intersects` (XNA): the two rectangles overlap (touching edges do not count).
+fn intersects(a: [i32; 4], b: [i32; 4]) -> bool {
+    b[0] < a[0] + a[2] && a[0] < b[0] + b[2] && b[1] < a[1] + a[3] && a[1] < b[1] + b[3]
+}
+
+impl BigProgressBarSystem {
+    /// `ToggleShowText()`.
+    pub fn toggle_show_text(&mut self) {
+        self.show_text = !self.show_text;
+    }
+
+    /// `Update()`: when no bar is tracked, look for one; then validate the tracked bar, and drop it if it is not valid.
+    pub fn update(&mut self, view: &ScreenView, npcs: &[BossNpcInput]) {
+        if self.current.is_none() {
+            self.try_finding_npc_to_track(view, npcs);
+        }
+        if let Some(slot) = self.current {
+            if !self.validate(slot, npcs) {
+                self.current = None;
+            }
+        }
+    }
+
+    fn validate(&mut self, slot: BarSlot, npcs: &[BossNpcInput]) -> bool {
+        match slot {
+            BarSlot::Common => self.common.validate_and_collect_necessary_info(&mut self.info, npcs),
+            BarSlot::NeverValid => NeverValidProgressBar.validate_and_collect_necessary_info(&mut self.info, npcs),
+        }
+    }
+
+    /// `TryFindingNPCToTrack()`: the active NPCs whose hitbox meets the screen inflated by 5000 px a side are tried in index
+    /// order, and the nearest one that tracks wins (`num > num2 && TryTracking(i)`).
+    fn try_finding_npc_to_track(&mut self, view: &ScreenView, npcs: &[BossNpcInput]) {
+        let area = [
+            view.screen_position[0] as i32 - 5000,
+            view.screen_position[1] as i32 - 5000,
+            view.screen_width + 10000,
+            view.screen_height + 10000,
+        ];
+        let mut num = f32::INFINITY;
+        for (i, npc) in npcs.iter().enumerate() {
+            if npc.active && intersects(npc.hitbox, area) {
+                let num2 = distance(npc.center, view.player_center);
+                if num > num2 && self.try_tracking(i, npcs) {
+                    num = num2;
+                }
+            }
+        }
+    }
+
+    /// `TryTracking(npcIndex)`: the bar of the NPC's net id is validated with the NPC's info; on success it becomes the current
+    /// bar with `showText` set. A per-boss bar that is not built is never valid here (a named gap, see the module note).
+    pub fn try_tracking(&mut self, npc_index: usize, npcs: &[BossNpcInput]) -> bool {
+        if npc_index >= npcs.len() {
+            return false;
+        }
+        let npc = &npcs[npc_index];
+        if !npc.active {
+            return false;
+        }
+        let mut info = BigProgressBarInfo { npc_index_to_aim_at: npc_index as i32, ..BigProgressBarInfo::default() };
+        let slot = match bar_choice_for_net_id(npc.net_id) {
+            BarChoice::Common => BarSlot::Common,
+            BarChoice::NeverValid => BarSlot::NeverValid,
+            BarChoice::PerBossNotBuilt => return false,
+        };
+        if !self.validate_with(slot, &mut info, npcs) {
+            return false;
+        }
+        self.current = Some(slot);
+        info.show_text = true;
+        self.info = info;
+        true
+    }
+
+    fn validate_with(&mut self, slot: BarSlot, info: &mut BigProgressBarInfo, npcs: &[BossNpcInput]) -> bool {
+        match slot {
+            BarSlot::Common => self.common.validate_and_collect_necessary_info(info, npcs),
+            BarSlot::NeverValid => NeverValidProgressBar.validate_and_collect_necessary_info(info, npcs),
+        }
+    }
+
+    /// `Draw(spriteBatch)` as records: nothing when no bar is tracked. `input.show_text` is replaced by the system's flag.
+    pub fn draw_records(&self, input: &BarDrawInput, measure: &dyn Fn(&str) -> [f32; 2]) -> Vec<BarDraw> {
+        let input = BarDrawInput { show_text: self.show_text, ..*input };
+        match self.current {
+            Some(BarSlot::Common) => self.common.draw_records(&self.info, &input, measure),
+            Some(BarSlot::NeverValid) => NeverValidProgressBar.draw_records(&self.info, &input, measure),
+            None => Vec::new(),
+        }
+    }
+}
+
+/// The bare bones bar's records only use the magic pixel; the fancy bar's use the boss bar and the icon. The caller passes
+/// the textures here, once per frame, to put the records on the batch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BarTextures {
+    pub boss_bar: Tex,
+    pub icon: Tex,
+    pub magic_pixel: Tex,
+}
+
+/// Puts the bar records on the batch, in order: sprites with their origin and scale, rectangles, and the health text in the
+/// `ItemStack` font (`Utils.DrawBorderStringFourWay`).
+pub fn draw_bar_records(batch: &mut UiBatch, fonts: &TextFonts, textures: &BarTextures, records: &[BarDraw]) -> Result<(), UiError> {
+    let pick = |t: BarTex| match t {
+        BarTex::BossBar => textures.boss_bar,
+        BarTex::Icon => textures.icon,
+        BarTex::MagicPixel => textures.magic_pixel,
+    };
+    for r in records {
+        match r {
+            BarDraw::Sprite { tex, src, position, color, origin, scale } => {
+                let t = pick(*tex);
+                batch.draw_at(t.id, t.size, Some(*src), *position, *color, 0.0, *origin, *scale, 0, 0.0)?;
+            }
+            BarDraw::Rect { tex, src, dst, color } => {
+                let t = pick(*tex);
+                batch.draw_rect(t.id, t.size, Some(*src), *dst, *color)?;
+            }
+            BarDraw::Text { text, position, color, border, origin, scale } => {
+                let units: Vec<u16> = text.encode_utf16().collect();
+                draw_border_string_four_way(batch, fonts, FontId::ItemStack, &units, position[0], position[1], *color, *border, *origin, *scale)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The fixed font of the tests: 6 px a character.
+    fn measure6(text: &str) -> [f32; 2] {
+        [6.0 * text.chars().count() as f32, 10.0]
+    }
+
+    fn input(show_text: bool) -> BarDrawInput {
+        BarDrawInput { screen_width: 1280, screen_height: 720, show_text, boss_bar_size: [512, 132], icon_size: [40, 40] }
+    }
+
+    fn npc(net_id: i32, npc_type: i32, life: i32, life_max: i32, hitbox: [i32; 4], center: [f32; 2]) -> BossNpcInput {
+        BossNpcInput { active: true, net_id, npc_type, life, life_max, ai0: 0.0, local_ai2: 0.0, alpha: 0, hitbox, center }
+    }
+
+    fn view() -> ScreenView {
+        ScreenView { screen_position: [0.0, 0.0], screen_width: 1280, screen_height: 720, player_center: [640.0, 360.0] }
+    }
+
+    #[test]
+    fn fractions_and_fill_widths_follow_the_integer_rules() {
+        assert_eq!(life_fraction(50.0, 100.0), 0.5);
+        assert_eq!(fill_width(0.5), 228);
+        assert_eq!(fill_width(1.0 / 3.0), 152);
+        assert_eq!(fill_width(0.6), 272, "273 rounds down to even");
+        assert_eq!(fill_width(0.0013), 0);
+        assert_eq!(fill_width(1.0), 456);
+        assert_eq!(fill_scale_x(228), 114.0, "int division by the 2 px piece");
+        assert_eq!(fill_scale_x(272), 136.0);
+    }
+
+    #[test]
+    fn head_index_cases_follow_get_boss_head_texture_index() {
+        let mut n = npc(4, 4, 100, 100, [0, 0, 1, 1], [0.0, 0.0]);
+        assert_eq!(boss_head_texture_index(&n), 0, "type 4 default from the set");
+        n.ai0 = 2.0;
+        assert_eq!(boss_head_texture_index(&n), 1);
+        let mut b = npc(266, 266, 100, 100, [0, 0, 1, 1], [0.0, 0.0]);
+        b.local_ai2 = 1.0;
+        assert_eq!(boss_head_texture_index(&b), -1);
+        // 262: `life <= lifeMax / 2` with int division (101 / 2 = 50).
+        let mut w = npc(262, 262, 50, 101, [0, 0, 1, 1], [0.0, 0.0]);
+        assert_eq!(boss_head_texture_index(&w), 12);
+        w.life = 51;
+        assert_eq!(boss_head_texture_index(&w), 11);
+        let mut p = npc(440, 440, 100, 100, [0, 0, 1, 1], [0.0, 0.0]);
+        p.ai0 = 5.0;
+        p.alpha = 255;
+        assert_eq!(boss_head_texture_index(&p), -1, "alpha 255 hides the head");
+        p.alpha = 0;
+        assert_eq!(boss_head_texture_index(&p), 24, "ai 5 and not hidden: the content set value (440 -> 24)");
+        p.ai0 = 0.0;
+        assert_eq!(boss_head_texture_index(&p), -1, "any other ai hides the head");
+    }
+
+    #[test]
+    fn never_valid_and_per_boss_ids_are_routed() {
+        assert_eq!(bar_choice_for_net_id(249), BarChoice::NeverValid);
+        assert_eq!(bar_choice_for_net_id(125), BarChoice::PerBossNotBuilt);
+        assert_eq!(bar_choice_for_net_id(4), BarChoice::Common);
+    }
+
+    #[test]
+    fn common_bar_validates_and_caches_life_for_the_index() {
+        let npcs = vec![npc(4, 4, 40, 100, [0, 0, 1, 1], [0.0, 0.0])];
+        let mut bar = CommonBossBar::default();
+        let mut info = BigProgressBarInfo { npc_index_to_aim_at: 0, ..Default::default() };
+        assert!(bar.validate_and_collect_necessary_info(&mut info, &npcs));
+        assert_eq!(bar.cache.life_current, 40.0);
+        assert_eq!(bar.cache.life_max, 100.0);
+        assert_eq!(bar.head_index, 0);
+        info.npc_index_to_aim_at = 3;
+        assert!(!bar.validate_and_collect_necessary_info(&mut info, &npcs));
+        assert_eq!(bar.cache.life_current, 40.0, "a refused frame keeps the cache");
+    }
+
+    #[test]
+    fn fancy_bar_draws_five_records_and_the_health_text_when_shown() {
+        let recs = fancy_bar_records(&input(true), 50.0, 100.0, None, &measure6);
+        assert_eq!(recs.len(), 5 + 3);
+        // The rectangle: centre (640, 670) minus the 228 x 11 half size: (412, 659); the bar draws from (380, 635).
+        match &recs[0] {
+            BarDraw::Sprite { tex, src, position, color, scale, .. } => {
+                assert_eq!(*tex, BarTex::BossBar);
+                assert_eq!(*src, [0, 66, 512, 22], "row 3 of six");
+                assert_eq!(*position, [380.0, 635.0]);
+                assert_eq!(*color, [51, 51, 51, 51], "White * 0.2");
+                assert_eq!(*scale, [1.0, 1.0]);
+            }
+            other => panic!("{other:?}"),
+        }
+        match &recs[1] {
+            BarDraw::Sprite { src, position, scale, .. } => {
+                assert_eq!(*src, [32, 68, 2, 22], "row 2, offset 32/24");
+                assert_eq!(*position, [412.0, 659.0]);
+                assert_eq!(*scale, [114.0, 1.0]);
+            }
+            other => panic!("{other:?}"),
+        }
+        match &recs[2] {
+            BarDraw::Sprite { src, position, .. } => {
+                assert_eq!(*src, [32, 46, 2, 22], "row 1");
+                assert_eq!(*position, [638.0, 659.0], "x + 228 - 2");
+            }
+            other => panic!("{other:?}"),
+        }
+        match &recs[4] {
+            BarDraw::Sprite { tex, position, origin, .. } => {
+                assert_eq!(*tex, BarTex::Icon);
+                assert_eq!(*position, [397.0, 669.0], "vector + (17, 34)");
+                assert_eq!(*origin, [20.0, 20.0]);
+            }
+            other => panic!("{other:?}"),
+        }
+        let texts: Vec<String> = recs[5..]
+            .iter()
+            .map(|r| match r {
+                BarDraw::Text { text, .. } => text.clone(),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(texts, ["/", "50", "100"]);
+    }
+
+    #[test]
+    fn fancy_bar_without_text_draws_five_and_the_shield_version_seven() {
+        assert_eq!(fancy_bar_records(&input(false), 50.0, 100.0, None, &measure6).len(), 5);
+        let recs = fancy_bar_records(&input(false), 50.0, 100.0, Some((25.0, 50.0)), &measure6);
+        assert_eq!(recs.len(), 7);
+        match &recs[3] {
+            BarDraw::Sprite { src, scale, .. } => {
+                assert_eq!(*src, [32, 134, 2, 22], "shield fill is row 5");
+                assert_eq!(*scale, [114.0, 1.0]);
+            }
+            other => panic!("{other:?}"),
+        }
+        match &recs[6] {
+            BarDraw::Sprite { position, .. } => assert_eq!(*position, [404.0, 675.0], "shield icon: (4, 20) + half of 40 px"),
+            other => panic!("{other:?}"),
+        }
+        let with_text = fancy_bar_records(&input(true), 50.0, 100.0, Some((25.0, 50.0)), &measure6);
+        assert_eq!(with_text.len(), 10);
+        match &with_text[8] {
+            BarDraw::Text { text, .. } => assert_eq!(text, "25", "shield text when the shield is up"),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn bare_bones_bar_draws_three_rectangles() {
+        let recs = bare_bones_records(&input(false), 0.5);
+        assert_eq!(recs.len(), 3);
+        // Rectangle (440, 660, 400, 20); the back is inflated by 2 a side.
+        match &recs[0] {
+            BarDraw::Rect { dst, .. } => assert_eq!(*dst, [438, 658, 404, 24]),
+            other => panic!("{other:?}"),
+        }
+        match &recs[2] {
+            BarDraw::Rect { dst, color, .. } => {
+                assert_eq!(*dst, [440, 660, 200, 20]);
+                assert_eq!(*color, [25, 102, 25, 127], "LimeGreen * 0.5");
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn system_finds_the_nearest_tracked_boss_and_drops_it_when_it_dies() {
+        let mut sys = BigProgressBarSystem::default();
+        let mut npcs = vec![
+            npc(4, 4, 100, 100, [100, 100, 50, 50], [125.0, 125.0]),
+            npc(4, 4, 100, 100, [200, 200, 50, 50], [225.0, 225.0]),
+            npc(4, 4, 100, 100, [300, 300, 50, 50], [325.0, 325.0]),
+        ];
+        npcs[2].active = false;
+        sys.update(&view(), &npcs);
+        assert_eq!(sys.current, Some(BarSlot::Common));
+        assert_eq!(sys.info.npc_index_to_aim_at, 1, "the nearest active boss");
+        assert!(sys.info.show_text);
+        npcs[1].active = false;
+        sys.update(&view(), &npcs);
+        assert_eq!(sys.current, None, "the tracked boss is not valid any more: the bar is dropped");
+        sys.update(&view(), &npcs);
+        assert_eq!(sys.info.npc_index_to_aim_at, 0, "the next frame finds the next boss");
+        npcs[0].life = 40;
+        sys.update(&view(), &npcs);
+        assert_eq!(sys.common.cache.life_current, 40.0, "the bar's cache follows the NPC");
+    }
+
+    #[test]
+    fn npcs_outside_the_inflated_screen_and_per_boss_ids_are_not_tracked() {
+        let mut sys = BigProgressBarSystem::default();
+        let far = vec![npc(4, 4, 100, 100, [-6000, 0, 50, 50], [-5975.0, 25.0])];
+        sys.update(&view(), &far);
+        assert_eq!(sys.current, None);
+        let per_boss = vec![npc(125, 125, 100, 100, [100, 100, 50, 50], [125.0, 125.0])];
+        sys.update(&view(), &per_boss);
+        assert_eq!(sys.current, None, "a per-boss bar is not built");
+        assert!(sys.draw_records(&input(true), &measure6).is_empty());
+    }
+
+    #[test]
+    fn system_draw_uses_its_own_show_text_flag() {
+        let mut sys = BigProgressBarSystem::default();
+        let npcs = vec![npc(4, 4, 100, 100, [100, 100, 50, 50], [125.0, 125.0])];
+        sys.update(&view(), &npcs);
+        assert_eq!(sys.draw_records(&input(false), &measure6).len(), 5 + 3, "the system's flag is on by default");
+        sys.toggle_show_text();
+        assert_eq!(sys.draw_records(&input(true), &measure6).len(), 5);
+    }
+}
