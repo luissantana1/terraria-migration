@@ -16,6 +16,7 @@ pub mod glow;
 pub mod ingame;
 pub mod inworld;
 pub mod input;
+pub mod item_tooltip;
 pub mod layers;
 pub mod list;
 pub mod misc;

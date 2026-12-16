@@ -501,50 +501,59 @@ pub fn display_fake_item_text(state: &mut MouseTextState) -> bool {
     true
 }
 
+/// Test fixtures shared with `item_tooltip`: a synthetic font set (one glyph per printable ASCII character) and the cursor textures.
+#[cfg(test)]
+pub(crate) mod test_support {
+    use std::rc::Rc;
+
+    use trs_assets::font::{Font, Glyph};
+
+    use crate::draw::Assets;
+    use crate::textdraw::{FontEntry, TextFonts};
+
+    /// The content sizes of `Images/UI/Cursor_0` to `Cursor_17` (the cursor tests' table, 8e1a).
+const CURSOR_SIZES: [(u32, u32); 18] = [
+    (14, 14), (14, 14), (22, 24), (20, 20), (18, 18), (18, 18), (20, 20), (20, 20), (22, 22), (22, 22), (22, 22), (18, 18),
+    (18, 18), (46, 22), (46, 22), (22, 22), (22, 22), (22, 22),
+];
+
+/// Five fonts with one glyph per printable ASCII character: 6 px advance, no spacing, 16 px lines. The glyph page is a texture
+/// of the assets, so the text draws record glyph runs.
+pub fn fonts(a: &mut Assets) -> Rc<TextFonts> {
+    let page = a.add("Font/Synthetic/0", 64, 64);
+    let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+    let entries = (0..5)
+        .map(|_| {
+            let mut glyphs = std::collections::HashMap::new();
+            for c in 0x20u8..=0x7E {
+                glyphs.insert(c as char, Glyph { page: 0, src: [0, 0, 6, 8], padding: [0, 0, 0, 8], kerning: [0.0, 6.0, 0.0] });
+            }
+            FontEntry {
+                font: Font { pages: Vec::new(), glyphs, spacing: 0.0, line_spacing: 16, default_char: ' ' },
+                pages: vec![(page.id, page.size)],
+            }
+        })
+        .collect();
+    TextFonts::new(entries, glyph, false)
+}
+
+pub fn assets() -> Assets {
+    let mut a = Assets::new();
+    for (i, (w, h)) in CURSOR_SIZES.iter().enumerate() {
+        a.add(&format!("Images/UI/Cursor_{i}"), *w, *h);
+    }
+    a
+}
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::rc::Rc;
-    use trs_assets::font::{Font, Glyph};
     use trs_render::ui::UiCall;
     use trs_render::{Blend, SpriteSampler};
 
     use crate::cursor::GamepadCursor;
-    use crate::textdraw::FontEntry;
-
-    /// The content sizes of `Images/UI/Cursor_0` to `Cursor_17` (the cursor tests' table, 8e1a).
-    const CURSOR_SIZES: [(u32, u32); 18] = [
-        (14, 14), (14, 14), (22, 24), (20, 20), (18, 18), (18, 18), (20, 20), (20, 20), (22, 22), (22, 22), (22, 22), (18, 18),
-        (18, 18), (46, 22), (46, 22), (22, 22), (22, 22), (22, 22),
-    ];
-
-    /// Five fonts with one glyph per printable ASCII character: 6 px advance, no spacing, 16 px lines. The glyph page is a texture
-    /// of the assets, so the text draws record glyph runs.
-    fn fonts(a: &mut Assets) -> Rc<TextFonts> {
-        let page = a.add("Font/Synthetic/0", 64, 64);
-        let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
-        let entries = (0..5)
-            .map(|_| {
-                let mut glyphs = std::collections::HashMap::new();
-                for c in 0x20u8..=0x7E {
-                    glyphs.insert(c as char, Glyph { page: 0, src: [0, 0, 6, 8], padding: [0, 0, 0, 8], kerning: [0.0, 6.0, 0.0] });
-                }
-                FontEntry {
-                    font: Font { pages: Vec::new(), glyphs, spacing: 0.0, line_spacing: 16, default_char: ' ' },
-                    pages: vec![(page.id, page.size)],
-                }
-            })
-            .collect();
-        TextFonts::new(entries, glyph, false)
-    }
-
-    fn assets() -> Assets {
-        let mut a = Assets::new();
-        for (i, (w, h)) in CURSOR_SIZES.iter().enumerate() {
-            a.add(&format!("Images/UI/Cursor_{i}"), *w, *h);
-        }
-        a
-    }
+    use super::test_support::{assets, fonts};
 
     fn env() -> BoxEnv {
         BoxEnv {
