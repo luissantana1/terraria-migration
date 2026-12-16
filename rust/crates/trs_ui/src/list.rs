@@ -127,10 +127,15 @@ pub fn set_scrollbar(tree: &mut ElementTree, list: NodeId, scrollbar: NodeId) {
 
 /// `UpdateOrder()`: `ManualSortMethod` (not ported), else `_items.Sort(SortMethod)`, then `UpdateScrollbar()`.
 pub fn update_order(tree: &mut ElementTree, list: NodeId) {
+    update_order_with(tree, list, &|_a: NodeId, _b: NodeId| 0);
+}
+
+/// `UpdateOrder()` with a `CompareTo` override: `cmp(a, b)` is the items' `CompareTo` (the character list items compare their
+/// order in the list, `UICharacterListItem.CompareTo`). The same `ManualSortMethod` and bar update as [`update_order`].
+pub fn update_order_with(tree: &mut ElementTree, list: NodeId, cmp: &dyn Fn(NodeId, NodeId) -> i32) {
     if !data(tree, list).manual_sort {
         let mut items = data(tree, list).items.clone();
-        // `SortMethod(a, b)` is `a.CompareTo(b)`: 0 for every element that does not override it (`UIElement.CompareTo`).
-        dotnet_sort(&mut items, &|_a: NodeId, _b: NodeId| 0);
+        dotnet_sort(&mut items, cmp);
         data_mut(tree, list).items = items;
     }
     update_scrollbar(tree, list);
