@@ -17,6 +17,7 @@ pub mod glow;
 pub mod ingame;
 pub mod inworld;
 pub mod input;
+pub mod interact_icon;
 pub mod item_lines;
 pub mod item_lines_part2;
 pub mod item_lines_part3;
