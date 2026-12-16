@@ -26,13 +26,17 @@
 //! caller must list in the same order.
 
 use crate::creative_powers_helper::{
-    apply_unlock, button_node, category_button, icon_node, new_power_strip, simple_button, slider_node, toggle_button, PowerButtonKind,
-    PowerValue, StripNodes, UnlockState, COMMON_SELECTED,
+    apply_unlock, button_node, category_button, icon_node, new_power_strip, simple_button, slider_node, strip_colours, toggle_button,
+    PowerButtonKind, PowerValue, StripNodes, UnlockState, COMMON_SELECTED,
 };
+use crate::bestiary_options::Rgba;
 use crate::draw::Assets;
-use crate::group_option::GroupOptionButton;
-use crate::style::{StyleDimension as SD};
+use crate::group_option::{GroupOptionButton, GroupOptionDraw};
+use crate::style::{Rect, StyleDimension as SD};
 use crate::tree::{ElementTree, NodeId, KIND_ELEMENT};
+
+/// `SoundEngine.PlaySound(12)`: the group button's hover sound.
+pub const SOUND_UI_HOVER: u32 = 12;
 
 /// The category options (`CreativePowersHelper.CreativePowerIconLocations` and the menu's `CreateCategoryButton` values).
 pub const OPT_ITEMS: i32 = 1;
@@ -234,6 +238,8 @@ pub enum CreativeMenuOut {
     StopPlayingAnimation,
     /// `Main.instance.MouseTextNoOverride(text)`: the localized texts' keys, joined by a newline by the caller.
     MouseText { keys: Vec<String> },
+    /// `SoundEngine.PlaySound(id)`: a group button's hover sound.
+    Sound(u32),
 }
 
 /// The page of the infinite items window (`InfiniteItemsDisplayPage`).
@@ -526,6 +532,185 @@ pub fn category_tooltip(button: &MenuButton, elaborated: bool) -> Option<Creativ
     Some(CreativeMenuOut::MouseText { keys })
 }
 
+/// `IsShowingResearchMenu` (`_mainCategory.CurrentOption == 2`).
+pub fn is_showing_research(state: &MenuState) -> bool {
+    state.main == OPT_RESEARCH
+}
+
+/// Whether `node` is under the container now (vanilla's `IsMouseHovering` and `Update` only run for attached elements).
+pub fn is_attached(tree: &ElementTree, node: NodeId, container: NodeId) -> bool {
+    let mut cur = Some(node);
+    while let Some(c) = cur {
+        if c == container {
+            return true;
+        }
+        cur = tree.get(c).parent;
+    }
+    false
+}
+
+/// The slider of a tree at its current option (`Sliders.TryGetValue(CurrentOption)`).
+fn current_slider(nodes: &CreativeMenuNodes, state: &MenuState, tree: Tree) -> Option<NodeId> {
+    let option = state.current(tree);
+    nodes.sliders.iter().find(|s| s.owner == tree && s.option == option).map(|s| s.node)
+}
+
+/// `RefreshElementsOrder`: the container's children are set to the strip of the open category, then its slider, then (for the items
+/// and research categories) the infinite items window. The items category also dismisses the teammates' unlock icon and sets the
+/// window's page.
+pub fn refresh_order(tree: &mut ElementTree, nodes: &CreativeMenuNodes, state: &MenuState) -> Vec<CreativeMenuOut> {
+    let mut outs = Vec::new();
+    tree.remove_all_children(nodes.container);
+    tree.append(nodes.container, nodes.main_strip.strip);
+    if let Some(slider) = current_slider(nodes, state, Tree::Main) {
+        tree.append(nodes.container, slider);
+    }
+    if state.main == OPT_ITEMS {
+        outs.push(CreativeMenuOut::DismissTeammateUnlocks);
+        outs.push(CreativeMenuOut::InfinitePage(InfinitePage::Pickup));
+        tree.append(nodes.container, nodes.window);
+    }
+    if state.main == OPT_RESEARCH {
+        outs.push(CreativeMenuOut::InfinitePage(InfinitePage::Research));
+        tree.append(nodes.container, nodes.window);
+    }
+    if state.main == OPT_TIME {
+        tree.append(nodes.container, nodes.time_strip.strip);
+        if let Some(slider) = current_slider(nodes, state, Tree::Time) {
+            tree.append(nodes.container, slider);
+        }
+    }
+    if state.main == OPT_WEATHER {
+        tree.append(nodes.container, nodes.weather_strip.strip);
+        if let Some(slider) = current_slider(nodes, state, Tree::Weather) {
+            tree.append(nodes.container, slider);
+        }
+    }
+    if state.main == OPT_PERSONAL {
+        tree.append(nodes.container, nodes.personal_strip.strip);
+        if let Some(slider) = current_slider(nodes, state, Tree::Personal) {
+            tree.append(nodes.container, slider);
+        }
+    }
+    outs
+}
+
+/// `InitializePage` with its `RefreshElementsOrder` (the menu's activation): the build and the first order. The state keeps the
+/// current options from the last opening (vanilla's trees are kept).
+pub fn open(tree: &mut ElementTree, assets: &Assets, parent: NodeId, input: &MenuInput, state: &MenuState) -> (CreativeMenuNodes, Vec<CreativeMenuOut>) {
+    let nodes = build(tree, assets, parent, input);
+    let outs = refresh_order(tree, &nodes, state);
+    (nodes, outs)
+}
+
+/// `SacrificeWhatsInResearchMenu`: forwarded to the window (8g8c).
+pub fn sacrifice_what_you_can() -> Vec<CreativeMenuOut> {
+    vec![CreativeMenuOut::SacrificeWhatYouCan]
+}
+
+/// `StopPlayingResearchAnimations`: forwarded to the window (8g8c).
+pub fn stop_playing_research_animations() -> Vec<CreativeMenuOut> {
+    vec![CreativeMenuOut::StopPlayingAnimation]
+}
+
+/// The per-frame update (`OnUpdate` of the buttons and the menu). For each attached button with a power: the unlock colours
+/// (`UpdateUnlockStateByPower`). For each attached category: its tooltip while hovered. The menu: `mouseInterface` while the strips are
+/// hovered.
+pub fn update(tree: &ElementTree, nodes: &mut CreativeMenuNodes, state: &MenuState, elaborated: bool) -> Vec<CreativeMenuOut> {
+    let mut outs = Vec::new();
+    let container = nodes.container;
+    for b in nodes.buttons.iter_mut() {
+        if !is_attached(tree, b.node, container) {
+            continue;
+        }
+        if let Some(u) = b.unlock {
+            apply_unlock(&mut b.button, u, COMMON_SELECTED);
+        }
+        if tree.get(b.node).is_mouse_hovering {
+            if let Some(out) = category_tooltip(b, elaborated) {
+                outs.push(out);
+            }
+        }
+    }
+    if state.hovered {
+        outs.push(CreativeMenuOut::MouseInterface);
+    }
+    outs
+}
+
+/// The record of one attached group button: the group button's draw (`GroupOptionButton.DrawSelf`) and its node.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ButtonDraw {
+    pub node: NodeId,
+    pub draw: GroupOptionDraw,
+}
+
+/// The record of one attached strip: its panel rectangle and the two panel colours.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StripDraw {
+    pub rect: Rect,
+    pub border: Rgba,
+    pub background: Rgba,
+}
+
+/// The record of one attached slider: its rectangle and its value (the slider's own draw is the slider port's).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SliderDraw {
+    pub rect: Rect,
+    pub value: f32,
+}
+
+/// The draw record of the menu: the attached strips, buttons, icons, sliders and window, and the notification icon.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CreativeMenuDraw {
+    pub strips: Vec<StripDraw>,
+    pub buttons: Vec<ButtonDraw>,
+    pub icons: Vec<Rect>,
+    pub sliders: Vec<SliderDraw>,
+    pub window: Option<Rect>,
+    /// `Utils.DrawNotificationIcon` over the infinite items button, while a teammate's unlock is new.
+    pub notification: Option<Rect>,
+}
+
+/// `Draw`: the base draw of the children (the record above) and the notification icon. The hover of each group button is the tree's
+/// `IsMouseHovering`; its hover sound is an out event (`Sound(12)`, the first hovered draw). The gamepad block is not run (decision 127).
+pub fn draw(tree: &ElementTree, nodes: &mut CreativeMenuNodes, input: &MenuInput) -> (CreativeMenuDraw, Vec<CreativeMenuOut>) {
+    let container = nodes.container;
+    let mut outs = Vec::new();
+    let strip_list = [nodes.main_strip, nodes.time_strip, nodes.weather_strip, nodes.personal_strip];
+    let (border, background) = strip_colours();
+    let strips = strip_list
+        .iter()
+        .filter(|s| is_attached(tree, s.strip, container))
+        .map(|s| StripDraw { rect: tree.dimensions(s.panel).to_rectangle(), border, background })
+        .collect();
+    let mut buttons = Vec::new();
+    let mut icons = Vec::new();
+    for b in nodes.buttons.iter_mut() {
+        if !is_attached(tree, b.node, container) {
+            continue;
+        }
+        b.button.hovered = tree.get(b.node).is_mouse_hovering;
+        let d = b.button.draw(tree.dimensions(b.node));
+        if d.hover_sound {
+            outs.push(CreativeMenuOut::Sound(SOUND_UI_HOVER));
+        }
+        if let Some(icon) = b.icon {
+            icons.push(tree.dimensions(icon).to_rectangle());
+        }
+        buttons.push(ButtonDraw { node: b.node, draw: d });
+    }
+    let sliders = nodes
+        .sliders
+        .iter()
+        .filter(|s| is_attached(tree, s.node, container))
+        .map(|s| SliderDraw { rect: tree.dimensions(s.node).to_rectangle(), value: s.value })
+        .collect();
+    let window = if is_attached(tree, nodes.window, container) { Some(tree.dimensions(nodes.window).to_rectangle()) } else { None };
+    let notification = if input.teammate_unlocks { Some(tree.dimensions(nodes.infinite_button).to_rectangle()) } else { None };
+    (CreativeMenuDraw { strips, buttons, icons, sliders, window, notification }, outs)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -710,5 +895,193 @@ mod tests {
         assert!(!state.hovered);
         assert_eq!(category_icon(OPT_RESEARCH), [1, 0]);
         assert_eq!(category_icon(OPT_PERSONAL), [20, 0]);
+    }
+}
+
+#[cfg(test)]
+mod refresh_tests {
+    use super::*;
+    use crate::creative_powers_helper::{DIM_GRAY, ICON_SHEET};
+
+    fn unlock(unlocked: bool, permission_ok: bool) -> UnlockState {
+        UnlockState { unlocked, permission_ok }
+    }
+
+    fn input() -> MenuInput {
+        let sub = |power_id: u16, value: f32| SubcategoryInput { power_id, icon: Some([4, 0]), slider_value: value, unlock: unlock(true, true) };
+        let pb = |power_id: u16| PowerButtonInput {
+            power_id,
+            kind: PowerButtonKind::Toggle,
+            icon: Some([6, 0]),
+            selected: true,
+            on_click: PowerValue::Flag(false),
+            unlock: unlock(true, true),
+        };
+        MenuInput {
+            powers: PowersInput {
+                stop_biome_spread: vec![pb(10)],
+                difficulty: sub(11, 0.5),
+                freeze_time: vec![pb(20)],
+                start_day: vec![],
+                start_noon: vec![],
+                start_night: vec![],
+                start_midnight: vec![],
+                modify_time_rate: sub(22, 0.25),
+                modify_wind: sub(30, 0.1),
+                freeze_wind: vec![],
+                modify_rain: sub(32, 0.2),
+                freeze_rain: vec![],
+                godmode: vec![pb(40)],
+                far_placement: vec![],
+                spawn_rate_per_player: sub(42, 0.7),
+            },
+            elaborated: false,
+            teammate_unlocks: true,
+        }
+    }
+
+    fn open_menu(state: &MenuState) -> (ElementTree, CreativeMenuNodes, Vec<CreativeMenuOut>) {
+        let mut tree = ElementTree::new([1920.0, 1080.0], 1.0);
+        let root = tree.new_element("root", KIND_ELEMENT);
+        tree.get_mut(root).width = SD::from_pixels(1920.0);
+        tree.get_mut(root).height = SD::from_pixels(1080.0);
+        let mut assets = Assets::new();
+        assets.add(ICON_SHEET, 210, 30);
+        let (nodes, outs) = open(&mut tree, &assets, root, &input(), state);
+        tree.recalculate(root);
+        (tree, nodes, outs)
+    }
+
+    fn children(tree: &ElementTree, id: NodeId) -> Vec<NodeId> {
+        tree.get(id).children().to_vec()
+    }
+
+    #[test]
+    fn with_no_category_open_only_the_main_strip_is_shown() {
+        let (tree, nodes, outs) = open_menu(&MenuState::default());
+        assert_eq!(children(&tree, nodes.container), vec![nodes.main_strip.strip]);
+        assert!(outs.is_empty());
+    }
+
+    #[test]
+    fn the_items_category_shows_its_window_and_dismisses_the_teammates_icon() {
+        let state = MenuState { main: OPT_ITEMS, ..Default::default() };
+        let (tree, nodes, outs) = open_menu(&state);
+        assert_eq!(children(&tree, nodes.container), vec![nodes.main_strip.strip, nodes.window]);
+        assert_eq!(outs, vec![CreativeMenuOut::DismissTeammateUnlocks, CreativeMenuOut::InfinitePage(InfinitePage::Pickup)]);
+    }
+
+    #[test]
+    fn the_research_category_sets_the_research_page_and_no_dismiss() {
+        let state = MenuState { main: OPT_RESEARCH, ..Default::default() };
+        let (tree, nodes, outs) = open_menu(&state);
+        assert_eq!(children(&tree, nodes.container), vec![nodes.main_strip.strip, nodes.window]);
+        assert_eq!(outs, vec![CreativeMenuOut::InfinitePage(InfinitePage::Research)]);
+        assert!(is_showing_research(&state));
+    }
+
+    #[test]
+    fn the_time_category_shows_its_strip_and_its_open_slider() {
+        let state = MenuState { main: OPT_TIME, time: 1, ..Default::default() };
+        let (tree, nodes, outs) = open_menu(&state);
+        let slider = nodes.sliders.iter().find(|s| s.owner == Tree::Time).unwrap().node;
+        assert_eq!(children(&tree, nodes.container), vec![nodes.main_strip.strip, nodes.time_strip.strip, slider]);
+        assert!(outs.is_empty());
+        // The time option closed: no slider.
+        let closed = MenuState { main: OPT_TIME, ..Default::default() };
+        let (tree2, nodes2, _) = open_menu(&closed);
+        assert_eq!(children(&tree2, nodes2.container), vec![nodes2.main_strip.strip, nodes2.time_strip.strip]);
+    }
+
+    #[test]
+    fn the_difficulty_option_shows_its_slider_under_the_main_strip() {
+        let state = MenuState { main: OPT_DIFFICULTY, ..Default::default() };
+        let (tree, nodes, _) = open_menu(&state);
+        let slider = nodes.sliders.iter().find(|s| s.owner == Tree::Main).unwrap().node;
+        assert_eq!(children(&tree, nodes.container), vec![nodes.main_strip.strip, slider]);
+    }
+
+    #[test]
+    fn the_personal_and_weather_strips_show_their_own_strip_only_when_open() {
+        let (tree, nodes, _) = open_menu(&MenuState { main: OPT_PERSONAL, ..Default::default() });
+        assert_eq!(children(&tree, nodes.container), vec![nodes.main_strip.strip, nodes.personal_strip.strip]);
+        let (tree, nodes, _) = open_menu(&MenuState { main: OPT_WEATHER, weather: 2, ..Default::default() });
+        let rain = nodes.sliders.iter().find(|s| s.owner == Tree::Weather && s.option == 2).unwrap().node;
+        assert_eq!(children(&tree, nodes.container), vec![nodes.main_strip.strip, nodes.weather_strip.strip, rain]);
+    }
+
+    #[test]
+    fn a_locked_power_draws_dim_grey_and_a_hovered_category_shows_its_tooltip() {
+        // The godmode power is on the personal strip, which is attached only when the personal category is open.
+        let state = MenuState { main: OPT_PERSONAL, ..Default::default() };
+        let (tree, mut nodes, _) = open_menu(&state);
+        // Lock the godmode power: permission gone.
+        let godmode = nodes.buttons.iter_mut().find(|b| matches!(b.click, Click::Power { power_id: 40, .. })).unwrap();
+        godmode.unlock = Some(unlock(true, false));
+        let _ = update(&tree, &mut nodes, &state, false);
+        let godmode = nodes.buttons.iter().find(|b| matches!(b.click, Click::Power { power_id: 40, .. })).unwrap();
+        assert_eq!(godmode.button.border_color, DIM_GRAY);
+        // Hover the items category: its tooltip (closed text, no description).
+        let items = nodes.buttons.iter().find(|b| b.option == OPT_ITEMS && b.in_dict).unwrap().node;
+        let mut tree = tree;
+        tree.get_mut(items).is_mouse_hovering = true;
+        let outs = update(&tree, &mut nodes, &state, false);
+        assert!(outs.contains(&CreativeMenuOut::MouseText { keys: vec!["CreativePowers.InfiniteItemsCategoryClosed".into()] }));
+        assert!(!outs.contains(&CreativeMenuOut::MouseInterface));
+    }
+
+    #[test]
+    fn a_hovered_strip_sends_the_mouse_interface_flag() {
+        let mut state = MenuState::default();
+        strip_mouse_over(&mut state);
+        let (tree, mut nodes, _) = open_menu(&state);
+        let outs = update(&tree, &mut nodes, &state, false);
+        assert!(outs.contains(&CreativeMenuOut::MouseInterface));
+    }
+
+    #[test]
+    fn the_draw_records_the_attached_strips_and_buttons_and_the_notification() {
+        let state = MenuState { main: OPT_ITEMS, ..Default::default() };
+        let (tree, mut nodes, _) = open_menu(&state);
+        let (rec, outs) = draw(&tree, &mut nodes, &input());
+        // The main strip and the window are attached; the time, weather and personal strips are not.
+        assert_eq!(rec.strips.len(), 1);
+        assert_eq!(rec.strips[0].border, [80, 104, 191, 229]);
+        assert!(rec.window.is_some());
+        // The main strip's five categories and the godmode of the personal strip are not attached; the main buttons are.
+        let main_buttons = nodes.buttons.iter().filter(|b| b.owner == Tree::Main && is_attached(&tree, b.node, nodes.container)).count();
+        assert_eq!(main_buttons, 7);
+        assert_eq!(rec.buttons.len(), main_buttons);
+        assert!(rec.notification.is_some());
+        assert!(outs.is_empty(), "no button is hovered, so no sound");
+        assert!(rec.sliders.is_empty());
+    }
+
+    #[test]
+    fn a_hovered_button_plays_its_hover_sound_once() {
+        let state = MenuState::default();
+        let (mut tree, mut nodes, _) = open_menu(&state);
+        let items = nodes.buttons.iter().find(|b| b.option == OPT_ITEMS && b.in_dict).unwrap().node;
+        tree.get_mut(items).is_mouse_hovering = true;
+        let (_, first) = draw(&tree, &mut nodes, &input());
+        let (_, second) = draw(&tree, &mut nodes, &input());
+        assert_eq!(first, vec![CreativeMenuOut::Sound(12)]);
+        assert!(second.is_empty());
+    }
+
+    #[test]
+    fn the_sacrifice_and_stop_are_forwarded_and_the_research_page_is_set_by_refresh() {
+        assert_eq!(sacrifice_what_you_can(), vec![CreativeMenuOut::SacrificeWhatYouCan]);
+        assert_eq!(stop_playing_research_animations(), vec![CreativeMenuOut::StopPlayingAnimation]);
+    }
+
+    #[test]
+    fn a_power_click_after_refresh_is_still_a_set_power_out_event() {
+        let state = MenuState::default();
+        let (_tree, mut nodes, _) = open_menu(&state);
+        let mut st = state;
+        let idx = nodes.buttons.iter().position(|b| matches!(b.click, Click::Power { power_id: 10, .. })).unwrap();
+        let r = click_button(&mut nodes, &mut st, idx);
+        assert_eq!(r.outs, vec![CreativeMenuOut::SetPower { power_id: 10, value: PowerValue::Flag(false) }]);
     }
 }
