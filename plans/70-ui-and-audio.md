@@ -8736,3 +8736,55 @@ Sum of the Rust estimates: about 3.1k lines in 11 parts (8e3a-8e3d, 8e3f-8e3l), 
 
 ### Gates for this section
 Docs only. No Rust change is made by this section; 8e3a is the next code commit (compile and unit tests only).
+
+## 8e3a status (2026-12-16): the NPC chat bubble (`DrawNPCChatBubble`) and the bubble half of layer 1.1 DONE as a pure position fn and draws (compile and unit tests only); code `faf6737`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value, no live driver, no vanilla compare
+
+### What is in (exact)
+- `trs_ui/src/npc_chat.rs` (new, registered in `lib.rs`): `CHAT_BUBBLE` = `Images/Chat`; `LIFTED_NPC_TYPE` = 637; `BubbleNpc { type_, position, width, sprite_direction, ai0 }` (the `EntitySnap` fields, no new snapshot field); `bubble_position(npc, screen, tex_size) -> ([f32; 2], u8)` (the C# float order, with `FLIP_HORIZONTALLY` and `FLIP_VERTICALLY` bits); `draw_npc_chat_bubble(batch, assets, screen, npc, mouse_text_color)` (one `draw_at`, tint `mouseTextColor` on all four channels); `draw_chat_bubble_layer(batch, assets, screen, npcs, &mut slot, mouse_text_color) -> Result<bool, ChatBubbleError>`: draws `npcs[slot]` when `slot != -1` and ALWAYS sets the slot back to -1 (vanilla Main.cs 47467-47471); `ChatBubbleError::SlotOutOfRange` where vanilla would throw.
+- The `slot` is the NPC hover's output (`NpcStageOut::chat_bubble`, 8e1i); the caller keeps it as `currentNPCShowingChatBubble`.
+
+### Checks (commands and results, verbatim)
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 3.94s` (existing warnings only; no warning in `npc_chat.rs`).
+- `timeout 100 cargo test --release --lib -p trs_ui npc_chat`: `test result: ok. 8 passed; 0 failed` (the right side at x 111, the left side at x 75 with the horizontal flip, the 637 lift at ai0 5 only, the gravity mirror at y 764 with the vertical flip, one sprite with the tint at alpha 128/255, the layer's draw-and-clear, the no-slot case, the out-of-range error with the clear).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 386 passed; 0 failed`.
+
+### Gaps (not changed here, and why)
+1. **The bubble's zoom matrix.** Vanilla's `DrawNPCChatBubble` ends its batch and begins one with `GameViewMatrix.ZoomMatrix`, then `_uiScaleMatrix`. The port draws in the layer's matrix (layer 1.1 is `ScaleType::Game`, `layers.rs` 58, as `sign_bubble`). They match only if the layer matrix at that point is the zoom matrix. Check at the live compare.
+2. **`Images/Chat` size** is a fixture (34 x 22). The real size is the asset's; the probe's draw record gives it.
+3. **The layer's emote draw** (`EmoteBubble.DrawAll`, trs_present) is not in this part: the caller runs it first, then `draw_chat_bubble_layer`.
+
+### Decisions needed
+- None new. The NPC hover (8e1i) is the trigger; its clicks are still the managed side (8e1i decision 1).
+
+### Handoff (to 8e3b)
+8e3b is done (see below). The next part after it is 8e3c (the choice buttons).
+
+## 8e3b status (2026-12-16): the NPC chat panel frame and text DONE as a pure draw fn (compile and unit tests only); code `3b7cc36`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value, no live driver, no vanilla compare
+
+### What is in (exact)
+- `trs_ui/src/npc_chat_panel.rs` (new, registered in `lib.rs`): `CHAT_BACK` = `Images/Chat_Back`; `PANEL_WIDTH` 500, `PANEL_TOP` 100, `LINE_HEIGHT` 30, `BACK_STRIP` 30, `WRAP_WIDTH` 460, `WRAP_LINES` 10, `TEXT_INSET` 20; `can_hold_conversation(talk_npc, sign_open)` (`CanHoldConversation`); `panel_rect(screen_width, text_lines, button_lines) -> [i32; 4]` (`(sw/2 - 250, 100, 500, 30 + 30 * lines + 30 * buttons + max(0, 2 * (buttons - 1)))`); `button_lines(count)` (`ceil(count / 4)`); `wrap_text(fonts, text)` (`wordwrap_string`, `MouseText`, 460, 10, no break-most); `PanelIn` (the caller inputs: `screen_width`, `text`, `talk_npc`, `sign_open`, `button_count`, `mouse_text_color`, `mouse`, `ignore_mouse_interface`, `text_input`); `PanelOut` (`close`, `rect`, `text_lines`, `mouse_interface`, `blocked_line`); `draw_npc_chat_panel(batch, fonts, assets, input) -> Result<PanelOut, UiError>`: the two back pieces (the top from the texture's top, the 30 px strip from its bottom), the text rich (`draw_with_shadow`, spread 2, `talkNPC != -1`) or plain (`draw_border_string_four_way`), the half-open mouse rule for `mouseInterface`.
+- Not in this part: the buttons (8e3c), the portrait and corner item (8e3d), the caret (only the sign path: 8e3f).
+
+### Checks (commands and results, verbatim)
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 3.84s`; no warning in `npc_chat_panel.rs`.
+- `timeout 100 cargo test --release --lib -p trs_ui npc_chat`: `test result: ok. 14 passed; 0 failed` (8e3a and 8e3b together: the rectangle at 1024 with 2 text and 2 button lines is `[262, 100, 500, 152]`; closed with no NPC and no sign; the back pieces at y 100 and 130; the wrap of 200 words caps at 10; the newline is a break; the mouse edge at x 762 is outside; plain and rich paths both draw 2 lines).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 392 passed; 0 failed`.
+
+### Corrections to the 8e3 scope (found in the study of this part)
+1. **The panel's caret is NOT used by the NPC path.** `DrawText` returns before `textBlinkerCount`/`textBlinkerState` unless `Main.editSign` is set (NPCChatPanel.cs 238-241). The panel's own blinker is a sign-editing value (8e3f), not an NPC chat value. The scope's decision 4 is corrected: keep the blinker for 8e3f only.
+2. **The sum of the Rust estimates** in the 8e3 scope is about 3.5k lines (8e3a-d 1.35k, 8e3f-l 2.15k), not 3.1k. The part list is unchanged.
+
+### Gaps (not changed here, and why)
+1. **Snippet hover in NPC text.** `draw_with_shadow` returns no hover index, so a hovered tag in NPC text (an item or a glyph) produces no out event. Vanilla's `ChatManager.DrawColorCodedString` can set a hover there. The NPC text rarely has item tags; confirm at the live compare (a decision if it matters).
+2. **Blocked tags** (an achievement tag, 8e2d, blocked by 15b): the line draws nothing and the panel reports `blocked_line`. Vanilla throws there. Not reached by the fixtures.
+3. **The Dryad and Stardew override** (`OverrideChatTextWithShenanigans`, NPCChatPanel.cs 197-215) is managed: the caller passes the text after it (decision 1 of the scope).
+4. **The wrap is recomputed each call** (no cache). Output is the same as vanilla's cache (`TextDisplayCache` only skips work); no state.
+5. **`break_most`** is passed as `false` (as the sign hover in `mouse_over.rs` 190). Vanilla's `Utils.WordwrapString` takes the font's value; confirm with the probe.
+6. **The back's source rectangle** can run past the texture (`rectangle.Height - 30` rows of a texture that may be shorter): the draw passes the raw rectangle; the sampler clamp is the caller's (as vanilla's PointClamp). Check at the live compare.
+7. **No live driver**: nothing calls the panel per frame yet (the layer 23 driver is 8e3f; the buttons are 8e3c).
+
+### Decisions needed
+- None new. Scope decisions 1 (the text), 5 (`talkNPC`) and 6 (the sign) are still open and are caller inputs until answered.
+
+### Handoff (to 8e3c)
+8e3c: the choice buttons (`DrawButtons` 88-162, `PrepareInteractions` 164-176 as caller labels). It takes `panel_rect` from 8e3b's `PanelOut::rect` and `button_lines(count)`.
