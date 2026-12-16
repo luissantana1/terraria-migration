@@ -10900,3 +10900,40 @@ Summary: the file has 27 methods. 24 were covered before this part (MakeLocalPla
 2. **Net anchor helpers.** Build `SerializeNetAnchor`/`DeserializeNetAnchor` now (pure, dead until the netcode step), or with step 13's netcode protocol? *Recommended: with step 13.*
 3. **Per-probe input structs.** Keep the shared `EmoteContext` (as built), or split it into one struct per probe (a rewrite of the reviewed `emote_pick.rs`)? *Recommended: keep.*
 4. **Draw order after removals.** Mirror .NET's freed-slot reuse in `EmotePool` (a presentation change in `trs_present`, a separate decision), or keep insertion order? *Recommended: keep, unless a vanilla compare shows overlap differences that matter.*
+
+## 8g progress and decision batch (2026-12-16): the draw-only parts are built, compile-only; the rest waits for the batch
+Checked by the coordinator at e9f14fb: `cargo build --release --workspace` finished; `trs_ui` 652 and `trs_present` 334 lib tests passed; no processes left. NOT run: any vanilla compare, live driver, sweep, battery, play test. No snapshot, input, CALL, command-kind or ABI change, no C# change, no new dependency in 8g so far. The 8a recorder has no menu, bestiary or map scenes yet, so no 8g draw check against vanilla is possible until they exist.
+
+### Built (design Pattern B, draw-only)
+| part | what | code | status |
+|---|---|---|---|
+| 8g9b, 8g9c | popup text and manager; UIDust; WorldUIAnchor | 8b8a3e5, a00bca3 | 1182cbe |
+| 8g9d, 8g10a | game tips; BigProgressBar framework | 4a470ef, 899942e | 2150334 |
+| 8g10b1, 8g10b2 | the 13 per-boss bars, all 21 net ids routed | 0d818a4, 84fcb6a, cd27f06 | 131c531 |
+| 8g7a, 8g7c | emote ids; NPC reaction events (the bubble draw, update and the probes were already in `trs_present`) | 190f115, f5821e4 | e9f14fb |
+
+### Not built (waiting): everything in the scope that uses the element tree (G14), the menu, character and world screens, settings, the bestiary, creative powers, achievements, notifications, the currency rules, the keyboard and gamepad parts; 8g7b (UIEmotesMenu) and the emote-pick command.
+
+### Client-kept structs added so far (confirm): `PopupTextManager`, `UiDustPool`, `GameTipsProvider`/`GameTipsDisplay`/`GameTip`, `BigProgressBarSystem` and its bar objects and caches (one per bar, `LunarPillarBar` also keeps its kind).
+
+### Findings
+- The emote bubble, its update and draw and all 11 reaction probes plus `PickNPCEmote` were already ported in `trs_present` (`emote.rs`, `emote_pick.rs`); only `EmoteID` constants and the NPC-reaction check were new. The NPC writes are out events; until the NPC port the C# executor (CALL 631) applies them.
+- Vanilla never calls `UIPopupTextManager.NewText`; the manager has no vanilla caller.
+- The boss bars' reference `lifeMax` (six bosses) comes from a caller closure until an NPC `SetDefaults` port exists; the snapshot lacks the spawn params it needs.
+- The ReLogic word wrap has no Rust port (a closure for now).
+- Dust alpha is a caller closure (trs_ui cannot name the trs_world RNG without a new dependency).
+
+### Open items from the built parts (for the user)
+1. Presentation random stream (2026-12-09 rule) for the tip roll, the dust, and the drunk text: confirm.
+2. Reference `lifeMax` for the boss bars: a caller closure through the C# host until the NPC port (recommended), or add the spawn params to the snapshot (a bump).
+3. Where the ReLogic word wrap lives (trs_assets or trs_ui).
+4. `ShowBossBarHealthText` preference: read by the settings port (8g4) or the preference port.
+5. `trs_present::emote::Anchor` and `WorldUiAnchor` are two copies of one idea: join them?
+6. Emote bubble draw order uses insertion order (vanilla's .NET Dictionary can reorder after removals): keep unless a compare shows a problem.
+7. The net anchor helpers (message 91) wait for step 13.
+
+### DECISIONS for the 8g batch (from `## 8g scope`; recommendation first; the user decides)
+G1 menu file lists and file actions: managed host reads and writes the player and world files until step 15, Rust shows the lists the host sends and emits events (recommended; the list is a new host-to-UI input, confirm it may be added) or Rust reads and writes `.plr`/`.wld` now. G2 world creation keeps calling `WorldGen.CreateNewWorld` through the C# host until step 15 (recommended). G3 gamepad link points (about 1,760 Rust lines): move to step 9 (recommended) or port with each screen. G4 virtual keyboard and gamepad helper (8g4b, 1,451 C# lines): DROP from 1.0 and let the OS keyboard type into a plain text box, reopen at step 9 or 14 (recommended) or keep. G5 bestiary: port `UIBestiaryTest` (the shipped bestiary screen) as the screen (recommended); kill counts and unlock state from the host as a menu input (recommended) or new snapshot fields (a bump). G6 emotes: the emote pick becomes one command kind (a new kind, recommended) with the NPC reactions staying with the NPC port. G7 Journey powers: one "set power" command kind with a power id and value (recommended) or one per power. G8 achievements: show local data; popups wait for a sim event feed. G9 notification tracker: read the snapshot where a field exists, ask per missing field. G10 boss bars and currency: confirm the boss bars use the snapshot NPC rows, the shield per bar checked in 8g10a, and the currency purchase reuses the 8d5 shop command. G11 settings persistence: Rust reads and writes the same `config.json` keys so settings carry over (recommended), a new Rust file, or the host until step 15; rebinding stays step 9. G12 hide the menu buttons outside 1.0 (social links, Workshop hub, resource packs, reports) (recommended). G13 developer screens stay out (`UIWorldGenDebug`, `UIDebugCommandsList`, `UIDebugLoadoutsList`). G14 UI pattern: the element tree for the list-heavy screens, hand-laid draws for the draw-only parts (recommended; the parts above already follow it) or hand-laid everywhere.
+
+### Needs from CLAUDE.md and VALIDATION_RULES.md (the parent edits; nothing edited here)
+8g progress rows: the client-kept structs above, the 8g scope corrections (the bestiary screen is `UIBestiaryTest`; the menu is a second `UserInterface`; `IngameOptions` is about 3.2k lines), and no new snapshot, kind, op or dependency in 8g so far.
