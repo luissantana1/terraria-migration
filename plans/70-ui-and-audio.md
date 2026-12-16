@@ -8882,3 +8882,41 @@ Done in 8e3f (below). The portrait and corner draws come before the choice butto
 
 ### Handoff (to 8e3g)
 8e3g (the hair window, part A) is the next part of the 8e3 split. 8e3e stays BLOCKED on decision 2. This closes 8e3c, 8e3d and 8e3f; the scope's 8e3e is not built.
+
+## 8e3g status (2026-12-16): the hair window part A (open, cancel, gate, layout, wheel, arrows, clamp) DONE as pure fns and out events (compile and unit tests only); code `f3dcf0d`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value beyond the listed UI-only state, no live driver, no vanilla compare
+
+### What is in (exact)
+- `trs_ui/src/hair_window.rs` (new, registered in `lib.rs`): `HAIR_BACK` (`Images/HairStyleBack`), `ARROW_HIT` (`Images/RecUp`, the hit size only), `SCROLL_LEFT` / `SCROLL_RIGHT` (`Images/RecLeft`, `Images/RecRight`), `BACK_COLOR` (200, 200, 200, 200), `VISIBLE` 15, `WHEEL_STEP` 5, `PAGE_STEP` 15, `ARROW_RIGHT_OFFSET` 296; sounds 10, 11, 12, 18.
+- `HairMouse { x, y, left, left_release }`; `contains` (Rectangle, half-open), `strict_hit` (`>`/`<`), `closed_hit` (`>=`/`<=`).
+- `HairState { hair_start, h_bar, s_bar, l_bar, a_bar, sel_color, grab_color_slider, npc_chat_focus1, npc_chat_focus2, old_hair, old_color }` (client-kept; `Default` has the bars at -1, as `OpenHairWindow` sets them).
+- `HairEvent` (the writes and sounds, in vanilla's order): `Sound(u16)`, `OpenWindow`, `CloseWindow`, `ClosePlayerInventory`, `ClearNpcChatText`, `RestoreHair { hair, color }`, `SetHair(i32)`, `SetHairColor(Rgba)`, `TalkNpcReset`, `ClearCornerItem`, `Purchase(i32)`, `NetHairSync`, `FixItemColours`, `SetBlockMouse(bool)`.
+- `HairOut { events, mouse_interface, release_use_item_cleared, mouse_left_release_cleared }`.
+- `HairGate` (six flags: `npc_chat_text_empty`, `player_inventory`, `chest_open`, `npc_shop_open`, `talk_npc_none`, `in_guide_craft_menu`) and `gate_open(&HairGate) -> bool` (the negation of the cancel condition, Main.cs 44625-44630).
+- `WindowCloseIn { hair_window_open, talk_npc_is_tailor }` (the caller computes the 353 check).
+- `open_hair_window(&mut HairState, hair, color, &mut HairOut)` (`OpenHairWindow`, Main.cs 44567-44580: bars to -1, old values saved, events, sound 10).
+- `cancel_hair_window(&HairState, WindowCloseIn, quiet, &mut HairOut)` (`CancelHairWindow`, Main.cs 44582-44599: restore, close, tailor reset, sound 11 unless quiet, item colours).
+- `HairLayout { back: [num2, num, w, h], picker: [num4, num3], grid: [num5, num6], arrow_left: [num9, num10] }` and `hair_layout(screen_w, screen_h, back_w, back_h)` (Main.cs 44631-44641).
+- `clamp_hair_start(start, count)` (Main.cs 44696-44702).
+- `ScrollIn { mouse, screen_point, wheel_delta, count }` and `draw_scroll(&mut UiBatch, &Assets, &HairLayout, &mut HairState, &ScrollIn, &mut HairOut) -> Result<(), HairError>`: the back draw, the wheel (`-(delta / 120)` notches, 5 per step, one sound per step, over the back only), the back's `mouseInterface`, the left and right arrows (their hit boxes and the sound 12 on a click; the left shown at `hairStart >= 1`, the right at `hairStart + 15 < count`), then the clamp.
+- `HairError { Ui, Slot, Index { index, len } }` (the `Index` case is vanilla's `AvailableHairstyles[...]` throw, reported by part C; declared here for the window's errors).
+
+### Checks (commands and results, verbatim)
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.03s` (no error; no warning in `hair_window.rs`; the build that compiled the file was the run before it, with no error).
+- `timeout 100 cargo test --release --lib -p trs_ui hair_window`: `test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 419 filtered out; finished in 0.00s`.
+- The other 419 tests of the crate were not run separately at this step; the full run at 8e3h (below) counts them.
+- Tests (8e3g): the gate table (7 rows); the cancel is a no-op when the window is closed, and when open gives the restore, the close, the tailor reset, sound 11 and the item colours (and the quiet form without sound); the open resets the bars and saves the hair; the layout at 1024x768 and 1920x1080 (hand-computed `num` values in the test comments; fixture back 300x100, the real size is the asset's); the clamp at both ends for 20 styles and the fewer-than-15 case; the right arrow pages and clamps (20 styles: 15 then 5; the inclusive edge); two clicks on 40 styles clamp to 25 and hide the arrow; the wheel moves 5 per notch over the back only (two notches back clamp to 0); five styles have no arrows and start at 0.
+
+### Gaps (not changed here, and why)
+1. **`Hairstyles.UpdateUnlocks()`** runs in vanilla after the gate and before the count. The port takes the list as a caller input: the caller refreshes it when the gate is open, before `draw_scroll`. Not ported.
+2. **`UILinkPointNavigator`** (`SetPosition(2603 ...)`, the arrows and the grid link points): not ported (the gamepad navigation layer, as in 8e3c gap 2).
+3. **`MouseScreen.ToPoint()`** is a caller input (`ScrollIn::screen_point`): the conversion of the float screen point is the caller's.
+4. **Textures**: `draw_scroll` asserts the textures are loaded (`Assets::get` panics when not, as the other parts). The real back and arrow sizes are read from the assets; the tests use fixture sizes.
+5. **`CancelHairWindow` and `BuyHairWindow`** are split: the cancel is here, the buy's sequence is in `hair_window_buy.rs` (8e3h).
+
+### Decisions needed
+- **Decision 4** (client-kept UI values): the window's state is `HairState`: `hair_start` (hairStart), `h_bar`, `s_bar`, `l_bar`, `a_bar` (the picker's bars), `sel_color` (selColor), `grab_color_slider`, `npc_chat_focus1`, `npc_chat_focus2` (the price and the cancel hover sounds), `old_hair`, `old_color` (saved when the window opens). None is a snapshot field. The user confirms that these stay client-side.
+- **Decision 8** (window open flags): `hairWindow` is a caller input for the cancel and the open path's events (`OpenWindow`, `CloseWindow`); it stays a caller value unless the user decides a snapshot field (a bump, the user's OK).
+- **Decision 5** (`talkNPC`): the tailor check (type 353) and the gate's `talk_npc_none` are caller inputs until decision 5 is answered.
+
+### Handoff (to 8e3h)
+8e3h (the price, the buy and cancel, the HSL picker) is in `hair_window_buy.rs` and `hair_window_picker.rs` (code `f4dcb6c`, status below). It reads `HairState` and writes `HairOut` as this part does.
