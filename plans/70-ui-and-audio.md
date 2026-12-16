@@ -11784,3 +11784,88 @@ Not run: no vanilla compare, no draw record of the layer, no play test, no visua
 
 ### Not run
 No vanilla compare, no draw record against the C#, no visual check; the placeholder items draw nothing, so the draw test checks the panels only. Fixture fonts have no glyphs (text widths 0).
+
+## 8g4g status (2026-12-16): the keybinding list items (`UIKeybindingListItem`, `...SimpleListItem`, `...ToggleListItem`, `...SliderItem`, `...CycleListItem`, 445 C# lines) DONE as pattern A element-tree code and plugged into the controls screen as its default factory (compile and unit tests only; `trs_ui` lib 1119 passed, 0 failed); code `400df92`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no new dependency, no live driver, no vanilla compare, no visual check
+
+### Files
+`rust/crates/trs_ui/src/controls_items.rs` (new: one widget `ControlItem` with a draw per class, `RealItems`, `SliderState`, `SliderValues`, `SliderChange`/`SliderSetting`, 8 tests), `controls_screen.rs` (`ControlsInput.factory` is now `Option<Box<dyn ControlItemFactory>>`: `None` builds `RealItems`; the trait gets `take_events`; `ControlsScreen::take_draw_events`; `ControlsTexts.lang_menu`/`lang_ui` with `menu(n)`/`ui(key)`; `ControlsValues.sliders`), `controls_screen_c.rs` (`ControlsOut::Slider(SliderChange)`; tests pass `Some(PlaceholderItems)`), `widgets.rs` (`Widget::ControlItem`), `lib.rs`.
+
+### What each class draws (C# line for line)
+Panel by `Utils.DrawPanel(Settings_Panel, 2, 0)` (3 draws: left edge, stretched middle, right edge) in the item colour when hovered, else `MultiplyRGBA(180,180,180)`; text colour `Lerp(hovered ? White : Silver, White, hovered ? 0.5 : 0)` (Keybinding: Gold while listening; an empty key list shows `Lang.menu[195]` in (80,80,80) unless listening); label at (x+8, y+8) scale 0.8, max width w+1, shadow spread 2 (`ChatManager.DrawColorCodedStringWithShadow`); value right aligned at w-10 (gamepad modes 3 higher, `GlyphsScale` 0.85); Simple centred; Toggle draws the `Settings_Toggle` half frame ((w-2)/2, on = second); Cycle title and value; Slider draws the value bar (bar, 167 blips, highlight when held or hovered, thumb) with the `rightHover`/`rightLock`/`inBar` rules. Keys: `GenInput` (joined by "/", gamepad modes as `[g:n]` glyph tags), names: `GetFriendlyName` table (all 55 binds; `UI.*` ones via `lang_ui`).
+
+### Caller inputs added (no game read)
+`ControlsTexts.lang_menu: HashMap<i32, String>` (`Lang.menu[n]`: 86, 148-163, 168-197, 199-208, 227, 228, 231, 244, 252) and `lang_ui: HashMap<String, String>` (`UI.ZoomIn`, `ZoomOut`, `ToggleCreativeMenu`, `Loadout1-3`, `Dash`, `NextLoadout`, `PreviousLoadout`, `ArmorSetAbility`, `ToggleCameraMode`, `DoubleTapDash`, `PanControlMode`, `PanControlMode_OnAlways/OffAlways/Hold/Click`); `ControlsValues.sliders: SliderValues` (`TriggersDeadzone`, `InterfaceDeadzoneX`, the four thumbstick deadzones, `HotbarRadialHoldTimeRequired`, `InventoryMoveCD`; defaults are the profile's); the textures `Settings_Panel`, `Settings_Toggle`, `ColorBar`, `ColorBlip`, `ColorSlider`, `Slider_Highlight` in the asset table; the draw input's `left`, `trigger_left`, `using_gamepad`, `mouse` (`DrawInput`).
+
+### Out events
+`ControlsOut::BeginRebind`, `ToggleOption(..)`, `ResetToDefaults`, `SwitchProfile`, `Back` as before (the screen's click mapping, unchanged), and new `ControlsOut::Slider(SliderChange { bind, fraction, setting })` with `SliderSetting::Deadzone(f32)` (sp3-sp8), `HotbarRadialHoldTime(i32)` (sp18: `(int)(f*301)`, -1 at 301) and `InventoryMoveCd(i32)` (sp19: `Math.Round(Lerp(4,12,f))`, half to even). Slider events are collected during the draw and taken with `ControlsScreen::take_draw_events()`; they are written only while the mouse is held on the locked slider, the profile is editable and no gamepad is in use, as vanilla.
+
+### Client-kept structs
+`SliderState { right_hover, right_lock, in_bar, events }` (vanilla's `IngameOptions.rightHover`, `rightLock`, `inBar` statics, here owned by the factory, UI-only, nothing in the snapshot).
+
+### What moved
+Nothing: `UIKeybindingListItem.OnClickMethod` stays in the screen's click mapping (`item_click`, same behaviour: no event when already listening, `None` bind when not editable); the items listen for the click through the screen as before.
+
+### Gaps and vanilla differences
+1. The slider's gamepad `Func` (`HandleSliderHorizontalInput`, ids 1000-1008) is not ported (decision 127); the ids only tell the sliders apart.
+2. The controller glyph row follows the text draw's constant style (-1 auto), not `ControlsValues.glyph_style` (`GlyphParams` has no style field; changing it touches the shared text draw); the glyph style button therefore changes its label but not the glyph row yet.
+3. `ToString("P1")` and `"F2"` are `{:.1}%` and `{:.2}` (invariant culture).
+4. Fixture fonts have no glyphs, so the tests count the panel, toggle and slider sprites, not text rows.
+
+### Not run
+No vanilla compare, no draw record against the C#, no visual check; `trs_ui` lib tests and the release build only.
+
+## 8g end-of-step summary (2026-12-16)
+
+State at `400df92` (8g4g): `trs_ui` lib 1119 passed, 0 failed (release); all 8g parts compile-only, no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no C# change. Not built in 8g (still open): 8g4b (on-screen keyboard, dropped), 8g4f/8g4h (see the 8g scope), 8g7b, 8g9e/8g10 leftovers if the scope lists them; the command kinds for the creative power write, the emote pick and the sacrifice are later parts (decision 129). Test counts are the `#[test]` count of the file now (a file extended by a later part counts all its tests). Commit order is `git log --reverse --grep=8g -- rust/crates/trs_ui/src`.
+
+### Files by part (new files, tests)
+| Part | Commit | New `trs_ui/src` files (tests) |
+|---|---|---|
+| 8g9b popups | `8b8a3e5` | `popup_text.rs` (11) |
+| 8g9c UI dust, anchors | `a00bca3` | `ui_dust.rs` (11), `world_ui_anchor.rs` (4) |
+| 8g9d game tips | `4a470ef` | `game_tips.rs` (11) |
+| 8g10a boss bar framework | `899942e` | `big_progress_bar.rs` (12) |
+| 8g10b1, 8g10b2 per-boss bars | `0d818a4`, `84fcb6a`, `cd27f06` | `big_progress_bar_bosses.rs` (12) |
+| 8g7c, 8g7a emote ids, NPC reaction | `190f115`, `f5821e4` | `emote_id.rs` (4), `emote_react.rs` (8) |
+| 8g5a, 8g5b bestiary grid, options | `8f4f123`, `c80b310` | `bestiary_grid.rs` (8), `bestiary_options.rs` (10) |
+| 8g6a, 8g6b, 8g6c bestiary screen | `9f318fa`, `83860d9`, `67b39a5` | `bestiary_screen.rs` (10), `bestiary_screen_flow.rs` (15), `bestiary_info.rs` (9) |
+| 8g7d-e emote menu, group option | `a421cb6` | `emote_menu.rs` (9), `group_option.rs` (6) |
+| 8g8a, 8g8d creative powers, grid | `bd53da6`, `45ade8b`, `69c52cd` | `creative_filters.rs` (6), `creative_item_grid.rs` (4), `creative_powers_helper.rs` (6), `creative_powers_menu.rs` (20) |
+| 8g8e filters and sorts | `22a68f4` | `creative_item_filters.rs` (13), `creative_item_sorting.rs` (5) |
+| 8g8b, 8g8c infinite items | `e7afea2`, `0e59e43` | `creative_infinite.rs` (8), `creative_sacrifice.rs` (10) |
+| 8g8g, 8g8h, 8g9a achievements, popups | `2aa07c7` | `achievement_advisor.rs` (6), `achievement_data.rs` (6), `achievement_item.rs` (6), `achievements_menu.rs` (5), `in_game_popups.rs` (8) |
+| 8g10c currency | `d085d1a` | `custom_currency.rs` (12) |
+| 8g1a-b menu setup, flow | `0c5e1de` | `menu.rs` (11), `menu_flow.rs` (23) |
+| 8g1c-d menu modes | `0a96810` | `menu_modes_c.rs` (14), `menu_modes_d.rs` (13) |
+| 8g1e-f menu modes, settings pages | `e49b624` | `menu_modes_e.rs` (12), `menu_modes_f.rs` (8) |
+| 8g1g-h menu modes | `a6e02c8` | `menu_modes_g.rs` (15), `menu_modes_h.rs` (11) |
+| 8g1i menu tail | `b67df47` | `menu_tail_a.rs` (0), `menu_tail_b.rs` (10) |
+| 8g1j menu footer | `2e9d708` | (extends `menu_tail_b.rs`, `menu.rs`) |
+| 8g2b, 8g2a character select | `3b42c72`, `fa990ea`, fix `d4a8be6` | `character_list_item.rs` (6), `character_preview.rs` (0), `difficulty_button.rs` (3), `character_select.rs` (11) |
+| 8g2c-i character creation | `fe52e2a`, `1d7aefa`, `37315f2`, `2aaa9e6`, `d4d319b`, `7522910`, `4ae863c` | `character_creation.rs` (4), `creation_buttons.rs` (4), `creation_cloth.rs` (4), `creation_voice.rs` (3), `creation_info.rs` (4), `creation_actions.rs` (7), `creation_finish.rs` (5), `creation_draw.rs` (4) |
+| 8g3a-b world select, load, item | `3660dcc` | `world_list_item.rs` (8), `world_load.rs` (7), `world_select.rs` (8) |
+| 8g3c-d world creation setup | `990e9ca` | `group_option_widget.rs` (3), `world_creation.rs` (10), `world_creation_preview.rs` (4) |
+| 8g3e-f world creation clicks, draw | `bc9d3fb` | `world_creation_events.rs` (11), `world_creation_ring.rs` (5) |
+| 8g3g-h advanced options, secret seeds | `0576771` | `secret_seeds_list.rs` (8), `world_creation_advanced.rs` (12) |
+| 8g4a1-a2, 8g4a3-a5 in-game options | `af87596`, `3397831` | `ingame_options.rs` (3), `ingame_options_a.rs` (0), `_b.rs` (5), `_c.rs` (0), `_d.rs` (0), `_e.rs` (10) |
+| 8g4c-e controls screen | `d1e59cb` | `controls_screen.rs` (0), `controls_screen_b.rs` (0), `controls_screen_c.rs` (11) |
+| 8g4g keybinding items | `400df92` | `controls_items.rs` (8) |
+Shared files extended by several parts: `lib.rs`, `widgets.rs` (the `Widget` enum: one variant per element-tree item), `list.rs` (`update_order_with`), `menu.rs`, `menu_flow.rs`.
+
+### Host-supplied caller inputs and out events per screen (each struct is named in that part's status section)
+| Screen / part | Caller inputs (host to UI) | Out events (never performed in `trs_ui`) |
+|---|---|---|
+| Main menu (8g1) | `MenuInput` (+ `g: GInput`, `tail: TailInput`, `version_text`, `version_size`, `settings: MenuSettings`, display modes, volumes, mouse state, world and net flags), `MenuRandom` | `MenuEvent`: `SetMenuMode`, `SetNetMode`, `PlaySound`, `SetLanguage`, `SaveSettings`, `OpenMenuUiScreen`, `SetGameMode`, `SetWorldEvil`, `EraseWorld`, `OpenTextEntry`, `HostAndPlay`, `ApplyDisplayMode`, `SetKeyBinding`, `ResetKeyBindings`, `SetMusicVolume`, `SetSoundVolume`, `SetAmbientVolume`, game-tips hooks, others listed in the 8g1a-8g1i status sections |
+| Character select (8g2a-b) | `CharSelectInput` (texts, `Vec<PlayerIn>`), `ItemTexts`, `DifficultyColors` | `CharSelectOut`: `LoadPlayers`, `Back`, `NewCharacter`, `Play`, `ToggleFavorite`, `Rename`, `Delete` |
+| Character creation (8g2c-i) | `CreationInput` (`CreationTexts`, textures), random source, caller values of the player appearance | `CreationOut`: `Back`, `BackConfirm`, `EditName`, `Appearance`, create with the starting kit, voice events |
+| World select / load (8g3a-b) | `WorldSelectInput` (`WorldSelectTexts`, `WorldItemContext`, `Vec<WorldIn>`, new id), generation progress | `WorldSelectOut`: `LoadWorlds`, `Back`, `NewWorld`, `Item(WorldItemOut: Play, Reject, ToggleFavorite, Rename, CopySeed, Delete)` |
+| World creation (8g3c-f) | `WorldCreationInput`, `WorldCreationCaller { rng, names, seeds: WorldSeedHost }` | `WorldCreationOut`: `ResetActiveWorldFileData`, `ClearSeed`, `SetWorldSize`, `SetGameMode`, `OpenWorldSelect`, `OpenNameInput`, `OpenSeedInput`, `ToggleSeedOption`, `SecretSeedUnlockedEffect`, create |
+| Advanced options, secret seeds (8g3g-h) | `AdvancedInput` (`Vec<SeedOptionIn>`), `AdvancedSeedHost` | `AdvancedOut`, `SecretSeedsOut` (`EnableSecretSeed`, `DisableSecretSeed`, particles, `GoBack`) |
+| In-game options (8g4a) | `IngameOptionsInput` (mouse, screen, culture, `MenuSettings`, volumes, zoom, UI scale) | `IngameOptionsEvent`: `SetOption(MenuOption)` and the others in the 8g4a status |
+| Controls (8g4c-e, 8g4g) | `ControlsInput` (screen, scale, `ControlsTexts` incl. `lang_menu`, `lang_ui`, favourite colour, `ControlsValues` incl. `ControlsBindings` and `SliderValues`, assets, optional factory), `DrawInput` (mouse, left, trigger left, gamepad flag) | `ControlsOut`: `Back`, `SwitchProfile`, `BeginRebind`, `ResetToDefaults`, `ToggleOption(..)`, `Slider(SliderChange)` (drained with `take_draw_events`) |
+| Bestiary (8g5, 8g6) | `BestiaryInput`, `Vec<EntryIn>`, `Vec<FilterIn>` and the fit matrix, sort state, entry info texts | `BestiaryOut`: `Back`, `OpenEntry`, `GridToggled`, `FilterToggled`, `SortClicked`, `Page`, `SearchChanged`, `SearchToggled`, `HoverItem` |
+| Emotes (8g7) | emote groups and unlock inputs, `EmoteMenuInput`; NPC reaction takes the world values it reads | `EmoteMenuOut`: `PickEmote`, `CloseFancyUi`, `SetMenuMode(0)`; `emote_react` out events (NPC writes) |
+| Creative (8g8) | powers state, item grid, filter and sort inputs, sacrifice research values | power write and sacrifice write events (command kinds are later parts, decision 129) |
+| Achievements (8g8g-h, 8g9a) | `achievement_data` rows (completion, conditions), popups input | achievement menu close and tracker events |
+| Draw-only parts (8g9b-d, 8g10) | per-frame values (`PopupText` list inputs, dust and anchor world positions, tip text, boss-bar NPC values, currency totals) | none (draws and records) |
+For the exact field lists and event payloads read the status section of the part (listed in the table above by commit).
