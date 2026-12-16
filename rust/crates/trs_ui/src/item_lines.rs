@@ -17,6 +17,7 @@ use terraria_rs::item::id_sets::RAPID_ATTACK_BONUS_DAMAGE;
 use terraria_rs::item_record::ItemRecord;
 
 use crate::chat::Rgba;
+use crate::item_lines_part2::part2;
 use crate::item_tooltip::{LineKind, TooltipLine, TooltipLines};
 
 /// `AmmoID.Arrow` (AmmoID.cs 116).
@@ -148,6 +149,10 @@ impl Buf {
     pub(crate) fn add(&mut self, s: String) {
         self.put(s);
         self.next();
+    }
+    /// `numLines` (the index the next line gets).
+    pub(crate) fn count(&self) -> usize {
+        self.n
     }
     /// The lines below `numLines`.
     pub(crate) fn finish(mut self) -> Vec<String> {
@@ -316,7 +321,8 @@ pub(crate) fn part1(b: &mut Buf, it: &ItemRecord, env: &LineEnv, text: &dyn Line
 pub fn get_lines_info(item: &ItemRecord, env: &LineEnv, text: &dyn LineText) -> TooltipLines {
     let it = *item;
     let mut b = Buf::new(text.hover_name(&it, env.display_stack));
-    let _in_loadout = part1(&mut b, &it, env, text);
+    let in_loadout = part1(&mut b, &it, env, text);
+    let yoyo_logo = part2(&mut b, &it, env, text, in_loadout);
     let lines = b.finish();
     let lines = lines
         .into_iter()
@@ -324,6 +330,8 @@ pub fn get_lines_info(item: &ItemRecord, env: &LineEnv, text: &dyn LineText) -> 
         .map(|(i, s)| {
             if i == 0 {
                 TooltipLine { text: s, color: env.name_color, kind: LineKind::Name }
+            } else if i as i32 == yoyo_logo {
+                TooltipLine::white(&s, LineKind::YoyoLogo)
             } else {
                 TooltipLine::white(&s, LineKind::Plain)
             }
@@ -541,8 +549,9 @@ mod tests {
         let mut it = item(9);
         it.social = 1;
         assert_eq!(run(&it, &env()), vec!["HOVER:9:1", "LegacyTooltip.61"]);
+        // a vanity item: no social line; part 2 adds its own vanity line (tip 24)
         it.vanity = 1;
-        assert_eq!(run(&it, &env()), vec!["HOVER:9:1"]);
+        assert_eq!(run(&it, &env()), vec!["HOVER:9:1", "LegacyTooltip.24"]);
     }
 
     #[test]
