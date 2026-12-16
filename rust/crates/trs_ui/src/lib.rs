@@ -138,6 +138,9 @@ pub mod world_creation_ring;
 pub mod world_creation_preview;
 pub mod world_creation_advanced;
 pub mod secret_seeds_list;
+pub mod controls_screen;
+pub mod controls_screen_b;
+pub mod controls_screen_c;
 
 pub use input::{MouseEvent, MouseKind};
 pub use layers::{Layer, LayerTable, ScaleType};
