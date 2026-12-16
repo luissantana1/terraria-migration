@@ -28,6 +28,7 @@ use trs_render::ui::{UiBatch, UiError};
 use crate::chat::Rgba;
 use crate::cursor::{self, CursorColor, CursorEnv, CursorOut};
 use crate::draw::Assets;
+use crate::buff_tooltip::{self, BuffIn};
 use crate::item_lines::{get_lines_info, LineEnv, LineText};
 use crate::item_tooltip::{draw_item_tooltip, item_name_color, tooltip_rare, ShopIn, ShopText, TooltipDraw, TooltipIn};
 use terraria_rs::item_record::ItemRecord;
@@ -313,6 +314,8 @@ pub struct HoverItemIn<'a> {
 #[derive(Default)]
 pub struct BoxExtras<'a> {
     pub hover_item: Option<HoverItemIn<'a>>,
+    /// The buff tooltip's banner inputs (8e1g), needed when the cache has a buff tooltip.
+    pub buff: Option<BuffIn<'a>>,
 }
 
 /// What `MouseTextInner` drew: nothing, the plain box, or the item tooltip.
@@ -355,9 +358,28 @@ pub fn draw_mouse_text_inner(
         };
         return Ok(MouseTextDraw::Item(draw_item_tooltip(batch, assets, fonts, &mut lines, env, input, &tin)?));
     }
-    match draw_plain_box(batch, fonts, cache, env, input)? {
-        Some(b) => Ok(MouseTextDraw::Text(b)),
-        None => Ok(MouseTextDraw::Nothing),
+    // The buff tooltip (8e1g) draws first and moves the origin (its `ref X, ref Y`), then the plain box is clamped and drawn.
+    let mut origin = origin;
+    if let Some(buff) = cache.buff_tooltip.as_deref().filter(|b| !b.is_empty()) {
+        let Some(banners) = extras.buff.as_ref() else {
+            return Err(MouseTextError::Blocked("the buff tooltip (MouseText_DrawBuffTooltip, 8e1g): no buff inputs given"));
+        };
+        let size = textdraw::measure(fonts, FontId::MouseText, &units(cache.cursor_text.as_deref().unwrap_or("")));
+        let (mut x, mut y) = (origin[0], origin[1]);
+        buff_tooltip::draw_buff_tooltip(batch, fonts, buff, &mut x, &mut y, size, env, input.pulse, banners)?;
+        origin = [x, y];
+    }
+    let b = place_text(fonts, cache, env, input.pulse, origin);
+    Ok(MouseTextDraw::Text(draw_text_box(batch, fonts, b, input)?))
+}
+
+/// The plain box's draw (`DrawColorCodedStringWithShadow`, spread 2): the text at its position in its colour, with the shadow.
+fn draw_text_box(batch: &mut UiBatch, fonts: &TextFonts, b: TextBox, input: &TextInput) -> Result<TextBox, MouseTextError> {
+    let text = units(&b.text);
+    let pos = [b.pos[0] as f32, b.pos[1] as f32];
+    match draw_with_shadow(batch, fonts, FontId::MouseText, &text, pos, b.color, 0.0, [0.0, 0.0], [1.0, 1.0], -1.0, 2.0, input)? {
+        Ok(()) => Ok(b),
+        Err(_) => Err(MouseTextError::Blocked("a text tag the chat parse cannot draw yet")),
     }
 }
 
@@ -367,12 +389,7 @@ pub fn draw_plain_box(batch: &mut UiBatch, fonts: &TextFonts, cache: &MouseTextC
     let Some(b) = plain_box(fonts, cache, env, input.pulse)? else {
         return Ok(None);
     };
-    let text = units(&b.text);
-    let pos = [b.pos[0] as f32, b.pos[1] as f32];
-    match draw_with_shadow(batch, fonts, FontId::MouseText, &text, pos, b.color, 0.0, [0.0, 0.0], [1.0, 1.0], -1.0, 2.0, input)? {
-        Ok(()) => Ok(Some(b)),
-        Err(_) => Err(MouseTextError::Blocked("a text tag the chat parse cannot draw yet")),
-    }
+    Ok(Some(draw_text_box(batch, fonts, b, input)?))
 }
 
 /// The instrument's language key for the item `type_` at `music_dist` (Main.cs 46377-46464), or `None` for a non-instrument.
@@ -917,6 +934,7 @@ mod tests {
                 opaque_box: true,
                 crafting_visible: false,
             }),
+            ..Default::default()
         };
         let cache = MouseTextCache { is_valid: true, cursor_text: Some("unused".into()), ..Default::default() };
         let mut e = env();
@@ -962,8 +980,34 @@ mod tests {
                 opaque_box: true,
                 crafting_visible: true,
             }),
+            ..Default::default()
         };
         assert!(matches!(draw_mouse_text_inner(&mut batch, &a, &f, &cache, &e, &input, &crafting), Err(MouseTextError::Blocked(m)) if m.contains("8d6")));
+    }
+
+    #[test]
+    fn a_buff_tooltip_moves_the_box_then_the_plain_text_is_clamped_from_there() {
+        use crate::buff_tooltip::BuffIn;
+        let mut a = assets();
+        a.add("Images/Inventory_Back13", 52, 52);
+        a.add("Images/OneDropLogo", 20, 20);
+        let f = fonts(&mut a);
+        let mut batch = UiBatch::new();
+        batch.begin(Blend::Alpha, SpriteSampler::Linear, None).unwrap();
+        // the cache holds the cursor text "Item" and the buff "Ironskin"; no hover item
+        let cache = MouseTextCache { is_valid: true, cursor_text: Some("Item".into()), buff_tooltip: Some("Ironskin".into()), ..Default::default() };
+        let e = env();
+        let input = TextInput { pulse: 255, mouse: [300.0, 200.0], glyph_time: 0.0 };
+        // without the buff's inputs it stops, as before
+        assert!(matches!(draw_mouse_text_inner(&mut batch, &a, &f, &cache, &e, &input, &BoxExtras::default()), Err(MouseTextError::Blocked(m)) if m.contains("8e1g")));
+        let names: [String; 0] = [];
+        let extras = BoxExtras { buff: Some(BuffIn { banner_mouse_over: false, names: &names, ellipsis: "UI.Ellipsis" }), ..Default::default() };
+        let MouseTextDraw::Text(b) = draw_mouse_text_inner(&mut batch, &a, &f, &cache, &e, &input, &extras).unwrap() else {
+            panic!("the plain box draws after the buff tooltip");
+        };
+        // the buff draws five passes at the origin (314, 214): the plain box then sits at the same origin
+        assert_eq!(b.pos, [314, 214]);
+        assert!(batch.calls().len() > 5, "the five buff passes and the plain text are recorded");
     }
 
     // ----- instruments -----

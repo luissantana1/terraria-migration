@@ -2,6 +2,7 @@
 //! interface's state (`input`, `user_interface`), the layer list (`layers`) and the ingame window switching (`ingame`). The
 //! sprite layer that draws it is `trs_render::ui`.
 
+pub mod buff_tooltip;
 pub mod chat;
 pub mod crafting;
 pub mod crafting_glow;
