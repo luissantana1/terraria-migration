@@ -27,6 +27,7 @@ use crate::draw::{Assets, Tex};
 use crate::map_icons::{draw_misc_map_icons, draw_npc_icons, draw_npc_icons3, draw_player_death_marker, head_borders_colour, player_can_be_seen, HeadContext, IconPlace, MapHeads, MiscIcons, NpcIcon, PlayerIcon};
 use crate::map_layers::MapIconOverlay;
 use crate::map_overlay::cs_int;
+use crate::map_pylons::PylonOut;
 use crate::map_view::{close_fullscreen, icon_asset, map_origin, MapViewState};
 use crate::minimap::{alpha_byte, map_pieces};
 
@@ -59,6 +60,8 @@ pub enum CloseBy {
     WormHole,
     /// The close button, 57218.
     Button,
+    /// The on-screen click on a pylon (8f2f): `mapFullscreen = false` in `TeleportPylonsMapLayer.Draw`; the teleport is the kind 19 request.
+    Pylon,
 }
 
 /// The caller's per-frame inputs of the full map (the client settings, the screen, the mouse and the map texture).
@@ -148,6 +151,8 @@ pub struct MapFullOut {
     pub mouse_left_release_clear: bool,
     /// `cancelWormHole = false` (the fullscreen draw always resets it).
     pub cancel_worm_hole_clear: bool,
+    /// The pylon layer's out values (8f2f): the click (for kind 19), the off-screen pan, the sound. Its close is in `closed`.
+    pub pylon: PylonOut,
     /// The fullscreen map closed this frame (the state is already `fullscreen == false`).
     pub closed: Option<CloseBy>,
     /// `DrawCursor(DrawThickCursor())` is due (not on the game menu or the in-game UI).
@@ -252,6 +257,7 @@ fn draw_overlay(batch: &mut UiBatch, assets: &Assets, input: &FullMapIn, data: &
     let off = [num - 10.0 * num5, num2 - 10.0 * num5];
     if let Some(icons) = icons {
         icons.draw(batch, assets, [0.0, 0.0], off, None, num5, num39, b as i32, input.mouse_screen, input.screen, input.now, &mut out.text)?;
+        out.pylon = icons.pylons.clone();
     }
     // vanilla: DrawMiscMapIcons (56798-56799 style 2, after the layers and the revenge markers), then DrawNPCMapIcons3.
     let place = IconPlace { top_left: [0.0, 0.0], offset: off, map_scale: num5, draw_scale: num39, rect: None, mouse: input.mouse_screen };
@@ -372,13 +378,22 @@ fn draw_fullscreen(batch: &mut UiBatch, assets: &Assets, input: &FullMapIn, data
         out.text = Some((data.death_text)(l));
     }
 
-    // The overlay's icons (the layers of 8f1b) come last and may replace the text.
+    // The overlay's icons (the layers of 8f1b, and the pylons of 8f2f) come last and may replace the text.
     if let Some(icons) = icons {
         icons.draw(batch, assets, [0.0, 0.0], [num - 10.0 * scale, num2 - 10.0 * scale], None, scale, num79, 255, input.mouse_screen, input.screen, input.now, &mut out.text)?;
+        out.pylon = icons.pylons.clone();
     }
+    // The pylon click (8f2f): its on-screen branch closes the map (`mapFullscreen = false`), its sounds and release are out values.
+    if out.pylon.close_map {
+        close_fullscreen(st);
+        out.closed = Some(CloseBy::Pylon);
+    }
+    out.mouse_left_release_clear |= out.pylon.mouse_left_release_clear;
+    out.sounds.extend(out.pylon.sounds.iter().copied());
 
-    // The worm-hole click (57184-57190): the map leaves fullscreen, the release is cleared; the teleport is the caller's.
-    if !input.cancel_worm_hole {
+    // The worm-hole click (57184-57190): the map leaves fullscreen, the release is cleared; the teleport is the caller's. A pylon's
+    // hover this frame sets `cancelWormHole` before this test (vanilla's layers run before it).
+    if !(input.cancel_worm_hole || out.pylon.cancel_worm_hole) {
         if let Some(k) = teleport_to {
             out.mouse_left_release_clear = true;
             out.unity_teleport = Some(k);

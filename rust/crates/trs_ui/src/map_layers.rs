@@ -25,6 +25,7 @@ use trs_render::ui::{UiBatch, UiError};
 
 use crate::draw::Assets;
 use crate::map_overlay::{MapOverlayDrawContext, SpriteFrame};
+use crate::map_pylons::{draw_pylon_layer, PylonOut, PylonsIn};
 use crate::style::Alignment;
 
 /// `TextureAssets.MapPing` (`Images\UI\MapPing`, Initializers/AssetInitializer.cs 945): a 1 by 5 sheet of ping frames.
@@ -241,17 +242,21 @@ pub enum MapLayer<'a> {
     TeamSpawn(TeamSpawnIn<'a>),
     BossBag(&'a [BossBagItem<'a>]),
     Digtoise(DigtoiseIn<'a>),
+    /// The teleport pylons (`TeleportPylonsMapLayer`, 8f2f, `map_pylons.rs`); its out values are in `MapIconOverlay::pylons`.
+    Pylons(PylonsIn<'a>),
 }
 
 /// `MapIconOverlay` (MapIconOverlay.cs 68-85): the layers in order, over one context. The clip, the scales, the alpha
 /// (`alpha / 255`), the mouse and the screen are the caller's view values. The hover text is `text`.
+/// `pylons` holds the out values of the pylon layer of the last `draw` (reset at each draw).
 pub struct MapIconOverlay<'a> {
     pub layers: Vec<MapLayer<'a>>,
+    pub pylons: PylonOut,
 }
 
 impl<'a> MapIconOverlay<'a> {
     pub fn new() -> Self {
-        MapIconOverlay { layers: Vec::new() }
+        MapIconOverlay { layers: Vec::new(), pylons: PylonOut::default() }
     }
 
     /// `AddLayer(layer)`: appended in order.
@@ -287,6 +292,7 @@ impl<'a> MapIconOverlay<'a> {
             mouse_screen,
             screen,
         };
+        self.pylons = PylonOut::default();
         for layer in self.layers.iter_mut() {
             match layer {
                 MapLayer::Ping(state) => draw_ping_layer(batch, assets, &ctx, state, now)?,
@@ -294,6 +300,7 @@ impl<'a> MapIconOverlay<'a> {
                 MapLayer::TeamSpawn(input) => draw_team_spawn_layer(batch, assets, &ctx, input, text)?,
                 MapLayer::BossBag(items) => draw_boss_bag_layer(batch, assets, &ctx, items, text)?,
                 MapLayer::Digtoise(input) => draw_digtoise_layer(batch, assets, &ctx, input, text)?,
+                MapLayer::Pylons(input) => draw_pylon_layer(batch, assets, &ctx, input, text, &mut self.pylons)?,
             }
         }
         Ok(())
@@ -302,7 +309,7 @@ impl<'a> MapIconOverlay<'a> {
 
 impl Default for MapIconOverlay<'_> {
     fn default() -> Self {
-        MapIconOverlay { layers: Vec::new() }
+        MapIconOverlay { layers: Vec::new(), pylons: PylonOut::default() }
     }
 }
 

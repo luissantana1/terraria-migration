@@ -29,6 +29,7 @@ use trs_render::ui::{UiBatch, UiError};
 use crate::draw::{Assets, Tex};
 use crate::map_icons::{draw_minimap_players, draw_misc_map_icons, draw_npc_icons2, HeadContext, IconPlace, MapHeads, MinimapPlayersIn, MiscIcons, NpcIcon, NpcMinimapIn, PlayerIcon};
 use crate::map_layers::MapIconOverlay;
+use crate::map_pylons::PylonOut;
 use crate::map_overlay::cs_int;
 use crate::minimap_frame::{self, MinimapButtonState, MinimapIn, MinimapOut};
 
@@ -202,6 +203,8 @@ pub struct MinimapLayerOut {
     pub anchors: Option<Anchors>,
     pub minimap: Option<MinimapOut>,
     pub text: Option<String>,
+    /// The pylon layer's out values (8f2f): the click for kind 19, the pan, the sound (the pylons' close is the caller's).
+    pub pylon: PylonOut,
 }
 
 /// `DrawInterface_16_MapOrMinimap` (Main.cs 46767-46795) with the minimap branch of `DrawMap`. The caller opens and closes the batch
@@ -228,6 +231,7 @@ pub fn draw_map_layer(
         anchors: None,
         minimap: None,
         text: None,
+        pylon: PylonOut::default(),
     };
     if !input.map_enabled {
         // vanilla returns before the clamp, so mH stays 0.
@@ -364,6 +368,7 @@ fn draw_minimap(
     let rect = [mini_x, mini_y, MINIMAP_SIZE, MINIMAP_SIZE];
     if let Some(icons) = icons {
         icons.draw(batch, assets, [num12, num13], [num3 + num10, num4 + num11], Some(rect), num5, num48, b as i32, input.mouse_screen, input.screen, input.now, &mut out.text)?;
+        out.pylon = icons.pylons.clone();
     }
     // vanilla: DrawMiscMapIcons (56880) after the debug overlays and the revenge markers, before DrawNPCMapIcons2.
     let misc_place = IconPlace { top_left: [num12, num13], offset: [num3 + num10, num4 + num11], map_scale: num5, draw_scale: num48, rect: Some(rect), mouse: input.mouse_screen };
