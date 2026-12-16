@@ -11237,3 +11237,55 @@ Code `2aa07c7` (one code commit for the three parts: they share `achievement_dat
 
 ### Not run
 - Not run: a vanilla compare, the draw check against vanilla, a live driver, a sweep, the visual check (waits for the playable client, memory rule), the full gate set. Only `cargo build --release -p trs_ui` and `cargo test --release --lib -p trs_ui` (822 passed).
+
+## 8g10c status (2026-12-16): the custom currency rules, registry, price text and savings draw DONE as pure Rust in `trs_ui` (compile and unit tests only); the purchase is the 8d5 shop command's rule, not wired to it (see gaps); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no live driver, no vanilla compare, no visual check
+
+### Commits (local, not pushed)
+- d085d1a: the code (`custom_currency.rs` new, `coin.rs`, `lib.rs`).
+- this section: the second commit (plan 70 only).
+
+### Reuse check (before writing)
+- `terraria_rs/src/player/shop_buy.rs` has the standard coin price (`pay_price`, `owner_coins`) only. The custom currency verdict (`ShopBuyVerdict::CustomCurrency`) declines; there was no purchase rule for a custom currency anywhere in Rust.
+- `trs_ui/src/coin.rs` has the standard coins (`Savings` 71-74 and the bank totals). It had no `CoinSlot.Custom` (the entries of the custom currencies); `inworld.rs` `savings_panel` is the standard savings only. Its item icon and text draw pattern is reused.
+- `item_tooltip.rs` blocks on `special_currency != -1` (the price text, not ported). `inworld.rs` shop panel returns `SlotDrawError::CustomCurrency`. Both are left as they are (see gaps).
+- Pristine registers one currency only: `CustomCurrencyManager.Initialize` registers `CustomCurrencySingleCoin(3817, 999)` as `CustomCurrencyID.DefenderMedals` (index 0). The DD2 event pays in the same defender medals (item 3817); there is no second currency in pristine (`Chest.cs` 2981-3023 only sets `shopSpecialCurrency` to DefenderMedals).
+
+### Files
+- `rust/crates/trs_ui/src/custom_currency.rs` (new, about 650 lines with tests): `CustomCurrency` (`CurrencyKind::Base` or `SingleCoin`, `value_per_unit`, `cap`), `CustomCurrencyRegistry` (`initialize`, `register`, `get`, `is_custom_currency`, `prices`), `count_currency`, `combine_stacks`, `try_purchasing` (base and single coin), `buy_item`, `price_text`, `draw_savings`, the constants `DEFENDER_MEDAL_*`, `BUY_IGNORE_INVENTORY`.
+- `rust/crates/trs_ui/src/coin.rs`: `CoinSlotState::custom` (`BTreeMap<i32, CoinEntry>`, vanilla `CoinSlot.Custom`), `update_custom` (UpdateCustom, savings jump scale), and the custom entries in `update_slot_anims` (after the inventory entries, as the vanilla order).
+- `rust/crates/trs_ui/src/lib.rs`: `pub mod custom_currency;`.
+
+### Caller inputs (per frame; none is read from the game or the snapshot)
+- The bank counts for the savings draw: the four `CountCurrency` results `[bank, bank2, bank3, bank4]` of the single coin (medals) over each bank's rows. The snapshot has the four bank coin totals of the standard coins (v53) and only the open bank's rows (v52), so the medal counts of all four banks are not in the snapshot.
+- The purchase's five item arrays (`buy_item`): the inventory (59 slots, 54-58 ignored) and the four bank arrays (40 each), with the coin rows of the player. These are sim state; the snapshot has no bank rows for all four banks.
+- Localized strings, keyed by the vanilla language keys: `Lang.inter[66]` ("Savings"), `Lang.tip[50]` (the price prefix), `Currency.DefenderMedals_PriceText` (the medal price suffix).
+- The mouse text colour (`Main.mouseTextColor`, a byte) and the `Assets` item textures `Images/Item_4076`, `Images/Item_3813`, `Images/Item_346`, `Images/Item_87`, `Images/Item_3817` (the caller loads them).
+
+### Out events
+- None emitted by this part. The purchase is the 8d5 shop command's rule (decision 130 / G10): the sim applies `buy_item` when it handles the buy, and no new command kind was added.
+
+### Client-kept structs (listed as asked; not in the snapshot; the sim never reads them)
+- `CoinSlotState::custom`: the coin animation per custom currency (`CoinEntry` per coin item id, created on the first draw). The same kind of client state as `savings` and `chest` (decision 53).
+
+### Tests (run)
+- `cargo build --release -p trs_ui`: clean.
+- `timeout 100 cargo test --release --lib -p trs_ui`: 834 passed, 0 failed (the 8g10c tests: 14, module `custom_currency::tests`).
+- The 14 tests: the registry (defender medals at index 0, `prices`, unknown index), `include` as an upsert, `count_currency` with the ignored slots and the cap, `combine_stacks` with the cap, the single-coin purchase (order and empty slot, a 0-stack coin keeps its type as vanilla), the failed purchase restores every array, `buy_item` (a bank medal is taken, the ammo slot 54 is ignored, failure changes nothing), the base purchase with the platinum break (the change slot 9 gets 50 gold), the base purchase without the money, the price text (the colour truncation at 128 and 255), the vertical savings draw (two bank icons, then the medal at `(shopx + 11, shopy + 75 - offset)`), no draw for an empty savings, the base savings draw (no coin).
+
+### Vanilla differences and gaps (named, not changed)
+1. **Where the purchase rule lives (open question, needs a decision):** `buy_item` and `try_purchasing` are in `trs_ui` because the brief asks for the currency rules there. The sim's shop command (8d5, `terraria_rs/src/player/shop_buy.rs`) cannot call `trs_ui` (`terraria_rs` is the lower crate), so the rule must move to `terraria_rs` (the sim owns the purchase) or be duplicated. Recommended: move `buy_item`, `try_purchasing` and `count_currency` into `terraria_rs` (a sim module, pure fns) and keep the draw and price text in `trs_ui`. Not done here; the shop verdict still declines `CustomCurrency`.
+2. **Not wired:** the item tooltip price line (`item_tooltip.rs` line 155, `special_currency`; `CustomCurrency::price_text` is ready, the caller needs the currency lookup), the NPC shop panel (`inworld.rs`, the `SlotDrawError::CustomCurrency` hook: the grid and the savings for a custom currency shop stay deferred to 8d5c's route), and the left-click and the buy verdict (`shop_buy.rs` `CustomCurrency`, still a decline).
+3. **Sorting:** the empty-slot lists are sorted by Y descending with a stable sort. .NET's `List.Sort` is an insertion sort for up to 16 items (stable), so the order matches for typical lists. For longer lists, ties (the same slot index in two arrays) may order differently. Not reachable with one currency in pristine (the base purchase is unused: only the single coin is registered).
+4. **Base purchase with no coin to break:** vanilla loops forever there. The port returns `false` and restores (the pre-check of `BuyItem` makes it unreachable).
+5. **The `dictionary` of the base purchase** keeps vanilla's overwrite: a slot changed twice restores to its state before the second change. Copied as vanilla, so a failed multi-denomination purchase can leave a changed slot (not reachable with the single coin).
+6. **Text width:** `ChatManager.GetStringSize(MouseText, text, Vector2.One).X` is read as `popup_text::measure_mouse_text` (the same font measure at scale 1; not compared against vanilla).
+7. **Icons:** the bank icons are drawn at the texture size times 0.65, as `savings_panel` does, not at `Main.GetItemDrawFrame`'s frame size (the four icons are single-frame textures).
+8. **Colour:** `CurrencyTextColor * (mouseTextColor / 255f)` uses the truncating `color_mul` (decision 98, the FNA rule).
+9. **`DD2`:** the brief names a DD2 currency; pristine has none beyond the defender medals (the same item 3817 for the DD2 event).
+
+### Not run
+- Not run: a vanilla compare, the draw check against vanilla (the 8a recorder has no shop savings scene), a live driver, the visual check (waits for the playable client), the full gate set, any sweep. Only the build and the unit tests above.
+
+### Open questions for the user (not decided here; stop and ask)
+- **Purchase crate (gap 1):** move the custom currency purchase rule into `terraria_rs` with the 8d5 command (recommended), or keep a copy in `trs_ui`?
+- **Medal counts of all four banks (caller input):** the host sends the per-bank medal counts (a menu-style input, no snapshot change), or the banks' item rows go into the snapshot (a bump: needs the OK)?
