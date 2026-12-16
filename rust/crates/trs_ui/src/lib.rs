@@ -36,6 +36,7 @@ pub mod style;
 pub mod tree;
 pub mod user_interface;
 pub mod widgets;
+pub mod you_died;
 
 pub use input::{MouseEvent, MouseKind};
 pub use layers::{Layer, LayerTable, ScaleType};
