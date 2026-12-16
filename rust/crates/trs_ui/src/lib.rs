@@ -127,6 +127,8 @@ pub mod world_load;
 pub mod world_select;
 pub mod group_option_widget;
 pub mod world_creation;
+pub mod world_creation_events;
+pub mod world_creation_ring;
 pub mod world_creation_preview;
 
 pub use input::{MouseEvent, MouseKind};

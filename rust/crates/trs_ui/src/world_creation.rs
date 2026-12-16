@@ -21,21 +21,17 @@
 //! secret seed texts, and the three chosen options (vanilla keeps them in `WorldGen` and `Main.GameMode`; the screen also
 //! reports each write as an out event).
 //!
-//! Not in this part (8g3e-8g3f): the clicks (randomize name, advanced seed, name, seed, size, difficulty, evil, back, create),
-//! `ShowOptionDescription` and `ClearOptionDescription`, the naming and the create, the seed handling, `Draw`, the special seed
-//! ring (`DrawSpecialSeedRingCallback`, the `OnDraw` hook of the advanced seed button is not attached) and the particles. The
-//! faded hover of the back and create buttons is wired here (it needs no other part); their clicks are 8g3e's. Gamepad: no
-//! snap points (decision 127: step 9).
-
-use trs_render::ui::{UiBatch, UiError};
+//! 8g3e (C# 498-1026, here and in `world_creation_events.rs`): the clicks, the option descriptions, the naming, the seed
+//! handling and the create (an out event). 8g3f (1027-1194, `world_creation_ring.rs`): `Draw` and the special seed ring.
+//! Gamepad: no snap points (decision 127: step 9).
 
 use crate::bestiary_options::lerp_color;
-use crate::character_creation::{element, listen, CreationTexts};
+use crate::character_creation::{element, listen, CreationRandom, CreationTexts};
 use crate::character_list_item::DifficultyColors;
 use crate::creation_buttons;
-use crate::draw::{self, color_mul, Assets, DrawInput};
+use crate::draw::{color_mul, Assets};
 use crate::group_option_widget::{self, new_group_option};
-use crate::input::{MouseEvent, MouseKind};
+use crate::input::MouseKind;
 use crate::style::StyleDimension as SD;
 use crate::tree::{ElementTree, NodeId};
 use crate::user_interface::{FrameInput, UserInterface};
@@ -92,7 +88,7 @@ pub struct WorldCreationInput {
 }
 
 /// The writes of `SetDefaultOptions` (the host performs them).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum WorldCreationOut {
     /// `Main.ActiveWorldFileData = new WorldFileData()`.
     ResetActiveWorldFileData,
@@ -105,6 +101,102 @@ pub enum WorldCreationOut {
     SetGameMode(i32),
     /// `WorldGen.WorldGenParam_Evil = value` (-1 random, 0 corruption, 1 crimson).
     SetEvil(i32),
+    /// `GoBack` (sound 11 is in the tree's sounds): `Main.OpenWorldSelectUI()`.
+    OpenWorldSelect,
+    /// `Click_SetName` (`creating == false`) or the empty-name branch of `Click_NamingAndCreating` (`creating == true`, the
+    /// name may not be empty): the caller's text box opens; its result comes back as
+    /// [`WorldCreationScreen::finish_setting_name`] or [`WorldCreationScreen::finish_naming_and_creating`].
+    OpenNameInput { creating: bool },
+    /// `OpenSeedInputMenu`: the caller's text box; the result comes back as [`WorldCreationScreen::finish_setting_seed`].
+    OpenSeedInput,
+    /// `ClickAdvancedSeedMenu`: `new UIWorldCreationAdvanced(this)` becomes the go-back target and the menu state.
+    OpenAdvancedSeedMenu,
+    /// `GoBackHere`: `Main.MenuUI.SetState(_goBackTarget)`.
+    GoBackHere { advanced: bool },
+    /// `WorldGenerationOptions.SelectOption(GetOptionFromSeedText(text))`.
+    SelectSeedOption(String),
+    /// `WorldGen.SecretSeed.Enable(seed, playSound)` for the secret seed `CheckInputForSecretSeed` found in the text.
+    EnableSecretSeed { text: String, play_sound: bool },
+    /// `WorldGen.SecretSeed.ClearAllSeeds()` (`EnableSecretSeedOptions(false)`).
+    ClearAllSecretSeeds,
+    /// `seedOption.Enabled = !seedOption.Enabled` (`ToggleSeedOption`), the option by the caller's id.
+    ToggleSeedOption(String),
+    /// The effect of a newly entered secret seed (`Spawn_RainbowRodHit` x2-4 and `Spawn_BestReforge` x3 at `center`, the dust
+    /// and particle systems of the screen); `mirrored` is `_goBackTarget != this`. The particle draws are the host's.
+    SecretSeedUnlockedEffect { center: [f32; 2], button_width: f32, mirrored: bool },
+    /// `uIWorldCreationAdvanced.RefreshSecretSeedButton()` and `GetSecretSeedButton().SetCurrentOption(HasEnteredSpecialSeed)`.
+    RefreshAdvancedSecretSeedButton { current: bool },
+    /// `SubmitSeed()` (the screen's `SubmitSeedEvent`).
+    SeedSubmitted,
+    /// `FinishCreatingWorld`: the host performs `WorldGen.CreateNewWorld` (decision 128).
+    CreateWorld(CreateWorldRecord),
+}
+
+/// The options `FinishCreatingWorld` passes on (the vanilla fields it reads), in the order it uses them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CreateWorldRecord {
+    /// `Main.worldName` = `_optionwWorldName.Trim()`.
+    pub name: String,
+    /// `_optionSeed`; the seed is random (`SetSeedToRandomWithCurrentEvents`) when `seed_random`, else `SetSeed(seed_text)`.
+    pub seed_text: String,
+    pub seed_random: bool,
+    pub is_special_seed_text: bool,
+    /// `_secretSeedTextsEntered`: when not empty the seed becomes `join("|", texts) + "|" + SeedText`.
+    pub secret_seed_texts: Vec<String>,
+    /// `_optionSize`, `_optionDifficulty` (restored after `CreateMetadata`), `_optionEvil` (the id values; `WorldGenParam_Evil` is
+    /// `evil - 1`).
+    pub size: i32,
+    pub difficulty: i32,
+    pub evil: i32,
+}
+
+/// `Language.SelectRandom` sources of `AssignRandomWorldName` (already filtered by `Lang.CreateDialogFilter`): the host's lists.
+#[derive(Clone, Debug, Default)]
+pub struct RandomWorldNames {
+    /// `RandomWorldName_Composition.*`: the templates with `{Adjective}`, `{Location}` and `{Noun}`.
+    pub compositions: Vec<String>,
+    pub adjectives: Vec<String>,
+    pub locations: Vec<String>,
+    pub nouns: Vec<String>,
+    /// `SpecialWorldName.TheConstant`.
+    pub the_constant: String,
+}
+
+/// What the seed handlers ask the host (reads of `WorldFileData`, `WorldGenerationOptions` and `WorldGen.SecretSeed`; the writes
+/// are out events).
+pub trait WorldSeedHost {
+    /// `WorldFileData.TryApplyingCopiedSeed(text, true, ...)`: the processed seed and the secret seed texts, or `None`.
+    fn try_apply_copied_seed(&mut self, text: &str) -> Option<CopiedSeed>;
+    /// `WorldGenerationOptions.GetOptionFromSeedText(text) != null`.
+    fn has_option_for_seed_text(&mut self, text: &str) -> bool;
+    /// `WorldGen.SecretSeed.CheckInputForSecretSeed(text, out seed)`: the seed's id and whether it is enabled.
+    fn check_secret_seed(&mut self, text: &str) -> Option<SecretSeedInfo>;
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct CopiedSeed {
+    pub processed_seed: String,
+    pub secret_seed_texts: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SecretSeedInfo {
+    pub id: i32,
+    pub enabled: bool,
+}
+
+/// The caller's values of one update (the presentation random stream, the name lists and the seed host).
+pub struct WorldCreationCaller<'a> {
+    pub rng: &'a mut dyn CreationRandom,
+    pub names: &'a RandomWorldNames,
+    pub seeds: &'a mut dyn WorldSeedHost,
+}
+
+/// `_goBackTarget`: this screen, or the advanced seed screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GoBackTarget {
+    This,
+    Advanced,
 }
 
 /// The client-kept state of the screen (UI only; none enters the snapshot).
@@ -154,16 +246,23 @@ pub struct WorldCreationNodes {
 /// `UIWorldCreation`: the screen, its interface and its client state.
 pub struct WorldCreationScreen {
     pub ui: UserInterface,
-    root: NodeId,
+    pub(crate) root: NodeId,
     pub nodes: WorldCreationNodes,
     pub state: WorldCreationState,
-    /// The texts and textures stay for the handlers of 8g3e (the description texts, the naming).
-    #[allow(dead_code)]
     pub(crate) texts: CreationTexts,
     #[allow(dead_code)]
     pub(crate) assets: Assets,
     /// The writes of the constructor's `SetDefaultOptions`, handed out by [`WorldCreationScreen::open`].
-    pending: Vec<WorldCreationOut>,
+    pub(crate) pending: Vec<WorldCreationOut>,
+    /// `_goBackTarget` (client-kept UI state).
+    pub go_back_target: GoBackTarget,
+    /// The advanced screen's secret seed button rectangle (`GetSecretSeedButton().GetDimensions()`), set by the advanced screen
+    /// while it is the go-back target (8g3g).
+    pub advanced_secret_seed_rect: Option<[f32; 4]>,
+    /// The special seed ring's client timer state (8g3f).
+    pub ring: crate::world_creation_ring::SeedRing,
+    /// The ring `Draw` produced last (the shader strip; the host draws it).
+    pub ring_draw: Option<crate::world_creation_ring::SeedRingDraw>,
 }
 
 /// `Color.Cyan`, `Color.LimeGreen`, `Color.MediumPurple`, `Color.IndianRed`, `Color.LightGray`.
@@ -335,7 +434,7 @@ impl WorldCreationScreen {
             difficulty: game_mode,
             evil: evil_id::RANDOM,
         };
-        let mut screen = WorldCreationScreen { ui, root, nodes, state, texts, assets, pending: Vec::new() };
+        let mut screen = WorldCreationScreen { ui, root, nodes, state, texts, assets, pending: Vec::new(), go_back_target: GoBackTarget::This, advanced_secret_seed_rect: None, ring: Default::default(), ring_draw: None };
         screen.set_default_options(active_player_creative, initial_name);
         screen
     }
@@ -528,45 +627,27 @@ impl WorldCreationScreen {
     }
 
     /// `Update`: the interface's mouse, then the screen's mapping of the events.
-    pub fn update(&mut self, input: &FrameInput) -> Vec<WorldCreationOut> {
+    pub fn update(&mut self, input: &FrameInput, caller: &mut WorldCreationCaller) -> Vec<WorldCreationOut> {
         self.ui.events.clear();
         self.ui.update(input);
         let events = std::mem::take(&mut self.ui.events);
         let mut out = Vec::new();
         for ev in &events {
-            self.handle(ev, &mut out);
+            self.handle(ev, caller, &mut out);
         }
         out
-    }
-
-    /// The handlers of one event: the faded hover of the back and create buttons (`FadedMouseOver` and `FadedMouseOut`, C# 666-678).
-    /// The clicks and the option handlers are 8g3e's.
-    pub(crate) fn handle(&mut self, ev: &MouseEvent, _out: &mut Vec<WorldCreationOut>) {
-        let (k, l) = (ev.kind, ev.listening);
-        if l == self.nodes.back || l == self.nodes.create {
-            match k {
-                MouseKind::MouseOver => {
-                    self.ui.tree.sounds.push(widgets::SOUND_UI_HOVER);
-                    crate::bestiary_screen::set_panel_colors(&mut self.ui.tree, ev.target, [73, 94, 171, 255], crate::bestiary_info::FANCY_MOUSE_OVER);
-                }
-                MouseKind::MouseOut => crate::bestiary_screen::set_panel_colors(&mut self.ui.tree, ev.target, color_mul([63, 82, 151, 255], 0.8), [0, 0, 0, 255]),
-                _ => {}
-            }
-        }
-    }
-
-    /// `Draw` of the tree (the base draw; the special seed ring is 8g3f).
-    pub fn draw(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<(), UiError> {
-        draw::draw_tree(&mut self.ui.tree, self.root, *input, batch)
     }
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+    use crate::draw::DrawInput;
     use crate::group_option_widget::get;
+    use crate::input::MouseEvent;
+    use trs_render::ui::UiBatch;
 
-    fn assets() -> Assets {
+    pub(crate) fn assets() -> Assets {
         let mut a = crate::world_creation_preview::test_support::preview_assets(crate::creation_buttons::test_support::creation_assets());
         for n in [
             "IconRandomName", "IconRandomSeed", "IconSizeSmall", "IconSizeMedium", "IconSizeLarge", "IconDifficultyCreative", "IconDifficultyNormal",
@@ -581,7 +662,7 @@ mod tests {
         DifficultyColors { medium: [1, 2, 3, 255], hard: [4, 5, 6, 255], creative: [7, 8, 9, 255] }
     }
 
-    fn input(creative: bool, game_mode: i32) -> WorldCreationInput {
+    pub(crate) fn input(creative: bool, game_mode: i32) -> WorldCreationInput {
         WorldCreationInput {
             screen: [800.0, 600.0],
             ui_scale: 1.0,
@@ -594,11 +675,44 @@ mod tests {
         }
     }
 
-    fn frame() -> FrameInput {
+    pub(crate) struct Seq(pub Vec<i32>);
+    impl CreationRandom for Seq {
+        fn next_max(&mut self, max: i32) -> i32 {
+            if self.0.is_empty() { 0 } else { self.0.remove(0) % max.max(1) }
+        }
+        fn next_range(&mut self, min: i32, _max: i32) -> i32 {
+            min
+        }
+        fn next_float(&mut self) -> f32 {
+            0.0
+        }
+    }
+    #[derive(Default)]
+    pub(crate) struct Host {
+        pub copied: Option<CopiedSeed>,
+        pub option_texts: Vec<String>,
+        pub secrets: Vec<(String, SecretSeedInfo)>,
+    }
+    impl WorldSeedHost for Host {
+        fn try_apply_copied_seed(&mut self, _t: &str) -> Option<CopiedSeed> {
+            self.copied.clone()
+        }
+        fn has_option_for_seed_text(&mut self, t: &str) -> bool {
+            self.option_texts.iter().any(|o| o == t)
+        }
+        fn check_secret_seed(&mut self, t: &str) -> Option<SecretSeedInfo> {
+            self.secrets.iter().find(|(x, _)| x == t).map(|(_, i)| *i)
+        }
+    }
+    pub(crate) fn caller_of<'a>(rng: &'a mut Seq, names: &'a RandomWorldNames, host: &'a mut Host) -> WorldCreationCaller<'a> {
+        WorldCreationCaller { rng, names, seeds: host }
+    }
+
+    pub(crate) fn frame() -> FrameInput {
         FrameInput { mouse: [0.0, 0.0], left: false, right: false, scroll: 0, total_ms: 0.0, elapsed_ms: 0.0, game_menu: true, ignore_mouse_interface: false }
     }
 
-    fn rect(s: &WorldCreationScreen, n: NodeId) -> [f32; 4] {
+    pub(crate) fn rect(s: &WorldCreationScreen, n: NodeId) -> [f32; 4] {
         let d = s.ui.tree.dimensions(n);
         [d.x, d.y, d.width, d.height]
     }
@@ -609,7 +723,7 @@ mod tests {
         }
     }
 
-    fn contents(s: &WorldCreationScreen, plate: NodeId) -> (String, Rgba) {
+    pub(crate) fn contents(s: &WorldCreationScreen, plate: NodeId) -> (String, Rgba) {
         let t = match &s.ui.tree.get(plate).widget {
             Widget::NameButton(b) => b.text,
             _ => panic!(),
@@ -785,11 +899,12 @@ mod tests {
         let mut s = WorldCreationScreen::new(input(false, 0));
         let b = s.nodes.back;
         let ev = |kind| MouseEvent { kind, listening: b, target: b, mouse: [0.0, 0.0], scroll: None };
+        let (mut rng, names, mut host) = (Seq(vec![]), RandomWorldNames::default(), Host::default());
         let mut out = Vec::new();
-        s.handle(&ev(MouseKind::MouseOver), &mut out);
+        s.handle(&ev(MouseKind::MouseOver), &mut caller_of(&mut rng, &names, &mut host), &mut out);
         assert_eq!(s.ui.tree.sounds, vec![12]);
         assert!(matches!(&s.ui.tree.get(b).widget, Widget::TextPanel(t) if t.panel.background_color == [73, 94, 171, 255] && t.panel.border_color == crate::bestiary_info::FANCY_MOUSE_OVER));
-        s.handle(&ev(MouseKind::MouseOut), &mut out);
+        s.handle(&ev(MouseKind::MouseOut), &mut caller_of(&mut rng, &names, &mut host), &mut out);
         assert!(matches!(&s.ui.tree.get(b).widget, Widget::TextPanel(t) if t.panel.background_color == [50, 65, 120, 204] && t.panel.border_color == [0, 0, 0, 255]));
         assert!(out.is_empty());
     }
