@@ -7642,3 +7642,36 @@ Code: `rust/crates/trs_ui/src/npc_hover.rs` (new), `mouse_over.rs` (`NpcStageOut
 
 ### Split (plan 70 "8e1 scope")
 8e1h DONE (`02a9cc9`), 8e1i DONE (`15c0cbf`). Next: 8e1j (layer 40, the interact icon and `TryGetAmmo`), then 8e1k (layer 35 and the respawn skip, which needs the decisions above on the command).
+
+## 8e1j status (2026-12-15): layer 40 `DrawInterface_40_InteractItemIcon` (Main.cs 45970-46050) and `TryGetAmmo` (46051-46079) DONE as draws and a pure ammo fn (compile and unit tests only); code `d246d25`; no snapshot bump, no input bit, no CALL op, no ABI change, no new snapshot field, no new client value, no live driver
+
+Code: `rust/crates/trs_ui/src/interact_icon.rs` (new), `lib.rs` one line. This section is the docs commit after `d246d25`. Nothing was run against vanilla (VALIDATION_RULES item 1).
+
+### What is in (exact)
+- `draw_interact_icon(batch, assets, &ItemLightEnv, &InteractIn) -> InteractOut`: vanilla's order. The early return for `HoveringOverAnNPC` or `mouseInterface`. `num` is the held display type, replaced by `cursorItemIconID` when set. `flag` (enabled, `num != 0`, `MouseDisplayItem.IsAir`) or `flag2` (cache time above 0 and `mouseItem.type < 1`) decide the draw. The swap of `t` with `cursorItemIconID` (when not `flag`) is modelled as `cursor_id = cache_item_id`, which is what the body's checks read. White and transparent for a cursor icon. The icon at `mouse + (10 + push) + hitbox * scale * 0.5`. The ammo at `mouse + 10 + offset`, scale `scale * 0.8`, flipped when reversed. The cursor text returned in `InteractOut::cursor_text` (vanilla's `MouseText(text, 0, 0)`). The dye tint at `mouse + 10` when `cursor_id == 0` and the selected row's colour is set.
+- `find_paint_or_coating(inventory)`: rows 54..57 first, then 0..57, a stack above 0 and `paint > 0 || paint_coating > 0` (`Item.PaintOrCoating`, Item.cs 353).
+- `try_get_ammo(held, inventory, wand)`: paint roller and scraper types 1071, 1543, 1072, 1544 (offset 22, or 28 for 1072 and 1544), the paint row or none (no wand check then, as vanilla returns false). Other held items take the wand option at offset 28. Scale 0.8, colour White.
+- The item icon uses `item_get_light` and `item_get_alpha` of `trs_present::player_held` (the helpers of the slot path, 8d1). `sizeLimit 9999`: no fit to 32.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `    Finished \`release\` profile [optimized] target(s) in 3.81s` (0 errors; no warnings from `interact_icon.rs`).
+- `timeout 100 cargo test --release --lib -p trs_ui interact_icon`: `test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 268 filtered out` (the five tests: with ammo, without ammo, a tile interact icon, the NPC and mouse-interface early return, the paint-scraper ammo and the paint-or-coating search).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 273 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out`.
+- Test note: the White colour path is checked against the helper composition (`item_get_alpha` of `item_get_light(White)`), not against a literal alpha, because the helper gives alpha 0 for the content item (alpha 0). This is the helper's result, not checked against vanilla.
+
+### Gaps (not done in 8e1j, and why)
+1. **`ItemIconCacheVerification()`** (a client static function, Main.cs ~45980) runs before the layer: `_itemIconCacheTime` and `_itemIconCacheSelectedItemID` are inputs (`cache_time`, `cache_item_id`). Its own writes are not ported.
+2. **`BiomeTorchHoldStyle` and `BiomeCampfireHoldStyle`** (Player methods, read the sim's torch state): the held display type is an input (`held_display`). Not ported.
+3. **The flexible tile wand** (`GetFlexibleTileWand`, Item.cs 49517, the type table, `ShowsHoverAmmoIcon`, `TryGetPlacementOption` with the wand seed and cycle offset): NO Rust port. The resolved option is the input `wand_ammo` (None when there is no option).
+4. **`Item.GetDrawHitbox(type, null)`**: no Rust table. A caller closure (`draw_hitbox`).
+5. **The icon's glow mask and animated frames** (`ItemSlot.DrawItemIcon`'s glow and `Main.itemAnimations` path): NOT drawn; the icon is the full texture frame. A vanilla difference for glowing and animated items (a gap to close with the 8d1 glow path, see the decisions).
+6. **The cursor text**: vanilla's `MouseText(text, 0, 0)` writes the hover cache; here it is returned as `cursor_text` for the caller (the caller calls the cache with rare 0, diff 0, as the other layers do).
+7. **The draw record is not compared with vanilla**: the sizes are the synthetic textures (16 x 16), the positions and the colour formula are checked by the unit tests only.
+
+### Decisions needed (the exact missing values; NOTHING added here)
+1. **The selected row's dye (`Item.color`)**: not a field of `ItemRecord` (the record has `paint` and `paint_coating`, not the colour). Input `selected_color`. A snapshot field for the held row's colour (a bump: ask first), or the caller reads it from the dye rows. Recommended: an input until the snapshot is revised.
+2. **Biome torch hold style** (the torch's hold type): a caller value (`held_display`). Needs the torch state in the snapshot or the sim (ask).
+3. **The flexible tile wand's table and placement option**: a port of `GetFlexibleTileWand` (the table of about 40 types, Item.cs 49517) and `TryGetPlacementOption` (the seed and cycle offset: `Player.FlexibleWandRandomSeed`, `FlexibleWandCycleOffset`, snapshot or sim values). Ask whether this is in 8e1 or in the item module.
+4. **The draw hitbox table** (`GetDrawHitbox` per type, the content): one Rust table is needed for every item draw in 8e1 (the same gap as 8e1h gap 2).
+5. **Glow and animated frames of the cursor icon**: a vanilla difference until the 8d1 glow path is called here (the glow mask is in the record: `glow_mask`; the animation table is content). Not a stop for 8e1j; listed for the user.
+6. **Cursor icon text**: the caller must call the cache for `cursor_text` (rare 0, diff 0) in the layer's order (the same as 8e1b's pending pass).
