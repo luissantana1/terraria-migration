@@ -8583,3 +8583,45 @@ The numbers of the 8e2 sections collide (13 is used for the closed-chat fade in 
   - D15 (achievement snippet): after 15b.
   - D16 (glyph scale and offset) and D17 (`Images/TextBack` name): CHECKED against pristine in the 8e2 follow-up (results in that section).
 - **105 (answers 8e2 close-out / liquid finding, the FNA colour conversion section): liquid rounding is FIXED.** `trs_world/src/draw/liquid.rs` `color_from_vec4` TRUNCATES as the game's FNA does (`(byte)Clamp(v*255f, 0, 255)` in float arithmetic); the wrong comment is corrected and the affected unit tests get the vanilla values. This is a visual change in the world drawing path and is its own commit.
+
+## 8e2 follow-up status (2026-12-16): decisions 101-105 applied; compile and unit tests only; NO snapshot bump, NO input bit, NO CALL op, NO command kind, NO ABI change, no client value beyond the listed, no live driver, no vanilla compare
+
+Commits (in order): docs `5cd3405` (decisions 101-105 recorded); liquid `2990ab8` (decision 105); kind 13 `bbdc47e` (decision 103); chat item roll `1813cd2` (decision 103, closes 8e2b decision 11 / D3); TextBack name `b759241` (D17). Glyph check (D16): no code change needed.
+
+### What each decision did
+- **101 (CALL ops 15 and 16):** approved in the plan only. No op constant added; both are built in a later step.
+- **102 (chat send, kind 16):** recorded only. No kind 16 code added; built with 8e2m in a later step. The RNG question (`/roll`, `/rps`) is open until that step checks the sim's RNG.
+- **103 (client-kept values, roll, skip, kind 13):**
+  - Kind 13 (`bbdc47e`): the `NoTimer` decline is removed (`player/respawn_skip_cmd.rs`). Vanilla's draw calls `SkipRespawnTime()` (`respawnTimer = 1`, Player.cs 39411) whatever the timer holds, under `AllowsRespawnTimerSkip()` and the jump edge (Main.cs 46291-46319). With a timer at 0 the update's countdown (Player.cs 17161-17173) then respawns the player in the same tick, as vanilla does, so the native skip matches. The Multiplayer decline is kept. The verdict order is now `Malformed`, `Multiplayer`, `NotDead`, `Ghost`, `NotAllowed`, `NoEdge`, `Skip`.
+  - Refused prefix (`1813cd2`): `chat_item.rs` no longer holds prefixes. `prefix_step` calls the shared pristine loop `terraria_rs::item::prefix::prefix_item` with the client's `Main.rand` (Item.cs 505-619, `unifiedRandom = Main.rand` outside world generation). A fitting `n > 0` still draws nothing. A refused one draws `Next(4)`, `RollAPrefix`, and the reduced-chance check as vanilla does. `PrefixStep` is now `Unchanged` or `Applied { top_tier, rolled }`; `ItemTag::held` and `NeedsRoll` are removed. The rolled result is compared with a direct `prefix_item` call on a cloned RNG, and the seed determinism is tested.
+  - Skip 8e2h and the client-kept list (D4, D5, D10, D11): recorded as decided; the code already keeps those values client-side.
+- **104 (smaller items):** recorded. D6 (glue after each row's text), D7 (tag built at parse time: NOT done in this step, the parse-time build is later), D8 (closed-chat cut stays), D12/D13 (platform input and string NetworkText), D14 (auto row 0), D15 (achievement after 15b).
+- **105 (liquid):** `trs_world/src/draw/liquid.rs` `color_from_vec4` now truncates: `(c * 255.0).clamp(0.0, 255.0) as u8`, float arithmetic, the FNA rule. The comment names the FNA.dll finding. New test `vec4_colours_truncate_like_fna` (0.9 gives 229, 0.1 gives 25, 0.5/0.7/0.9 give 127/178/229, 1.5 and -0.1 clamp).
+
+### Checks (D16, D17)
+- **Glyph scale and offset (D16): matches, no change.** Pristine `GlyphTagHandler.GlyphsScale` defaults to 1f and `GlyphsOffset` to `Vector2.Zero` (GlyphTagHandler.cs 152-154). The only writers are the death screen (Main.cs 46308-46315: scale 1.75, offset `(0, 6 * num6)`, both restored after the draw), the gamepad hint (Main.cs 21784-21786, a swap of the scale only, restored), and the keybinding list items (UIKeybindingListItem.cs 85-87, UIKeybindingCycleListItem.cs 45-47, 0.85, restored). None of them wraps `ChatManager` or `DrawPlayerChat`. So the chat's glyph draw is scale 1, offset 0: `chat_monitor.rs` `GlyphParams::default()` (scale 1.0, offset [0, 0]) is correct.
+- **TextBack asset name (D17): WAS WRONG, fixed in `b759241`.** Pristine `Initializers/AssetInitializer.cs` 861 loads `LoadAsset<Texture2D>("Images\\Text_Back", mode)` (the backslash is the .NET path separator; the port's `/` form is `Images/Text_Back`). The port had `Images/TextBack`. The probe's own draw record `reports/tmp-8/ui-chat-8d2d/rec.jsonl` (seq 34, caller `DrawPlayerChat`) shows `"tex":"Images/Text_Back"`, 500x32, colour 100,100,100,100, at (78, -36). `trs_ui/src/chat_box.rs` `TEXT_BACK` is now `Images/Text_Back`; the `chat_layer.rs` tests use the constant. The Rust asset table (`trs_assets` and the other crates) does not list the name (grep found no `Text_Back` or `TextBack` in `rust/`), so the name is taken from the probe and the loader convention; no table entry was added.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 8.30s` (liquid, `2990ab8`); `Finished \`release\` profile [optimized] target(s) in 31.77s` (kind 13); `Finished \`release\` profile [optimized] target(s) in 3.54s` (chat item, `1813cd2`); `Finished \`release\` profile [optimized] target(s) in 3.58s` (TextBack, `b759241`). No `error`.
+- `timeout 100 cargo test --release --lib -p trs_world` (liquid, before the new test): `test result: ok. 56 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s`. The 56 passed with the truncation, so no existing expectation pinned the old rounding. After the new test: `test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s`.
+- `timeout 100 cargo test --release --lib -p terraria_rs respawn` (kind 13): `test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 1831 filtered out; finished in 0.00s`.
+- `timeout 100 cargo test --release --lib -p terraria_rs` (kind 13): `test result: ok. 1845 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.51s`.
+- `timeout 100 cargo test --release --lib -p trs_ui` (chat item and TextBack): `test result: ok. 378 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- Not run, by the rule: sweeps, batteries, oracle runs, `--mode ui-record`, C# builds (no C# touched; `server/` and `host/` untouched).
+
+### Where the liquid rounding was used (grep, for the report)
+- `color_from_vec4` in `trs_world/src/draw/liquid.rs` is used only inside that file (`shimmer_vertex_colors`, lines 295-300, called at 728 and 973). No golden or other test depends on it; the only shimmer and liquid colour tests pass unchanged. `trs_present` has its own `color_from_vec4` (`sky_events.rs`), which is separate and was already matching the game.
+- Not changed, not checked: `liquid.rs` `hsl_to_rgb` (lines 214, 228-230) still uses `round_ties_even()`. It is `Main.hslToRgb`, not the Color constructor, so it needs its own FNA/pristine check before anyone changes it.
+
+### Items that differ from vanilla (the list)
+1. **Item box call order in a chat row** (D6, 8e2g gap 1): the port draws each row's text first and the item boxes after it, vanilla draws each snippet and its box in place. Call order only; no overlap expected. This is the only difference on purpose.
+No other difference was added. The roll now follows the pristine loop, and the kind 13 gate follows the pristine draw.
+
+### What is left
+- 8e2m (chat commands, kind 16, the RNG check for `/roll` and `/rps`): later step (decision 102).
+- CALL ops 15 and 16: later step (decision 101).
+- D7 (the item tag built at parse time as `ItemTagHandler.Generator`): not built yet; the tag is still built by the caller (`build_item_tag`).
+- Achievement snippet (D15): after 15b.
+- `hsl_to_rgb` rounding check (see above).
+- Visual and vanilla compare of the chat: waits for the playable client and the user's go.
