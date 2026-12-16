@@ -40,6 +40,7 @@ pub mod item_lines_part3;
 pub mod item_tooltip;
 pub mod layers;
 pub mod list;
+pub mod map_background;
 pub mod map_icons;
 pub mod map_layers;
 pub mod map_overlay;
