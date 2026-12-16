@@ -20,6 +20,8 @@ pub mod crafting_layout;
 pub mod crafting_pips;
 pub mod coin;
 pub mod creative_filters;
+pub mod creative_item_filters;
+pub mod creative_item_sorting;
 pub mod creative_item_grid;
 pub mod creative_powers_helper;
 pub mod creative_powers_menu;
