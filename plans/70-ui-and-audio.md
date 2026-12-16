@@ -10264,3 +10264,68 @@ Stopped: the workspace has no deflate crate (`Cargo.lock` has no flate2, miniz_o
 - **123 (v58 "Only what exists"): v58's layout changes.** The player rows, NPC rows, pylon list and revenge list are sent LENGTH-PREFIXED with only the active or existing entries (each entry carries its slot index where the slot matters). v58 has not run anywhere, so it is reworked IN PLACE as v58 (no renumber), unless the builder finds it is relied on elsewhere, in which case it reports.
 - **124 (map edges): "Treat outside as empty".** Map copy reads outside the world (the snow scan, the texture merge) answer empty / no snow instead of panicking. A DECIDED DIFFERENCE from vanilla (vanilla would throw).
 - **125 ("Accept all"):** the one-frame reveal lag and the caller-paced fill are announced engine differences (recorded here; the parent adds them to VALIDATION_RULES.md); only the default lighting mode for the map until the lighting modes are ported; the render cache (texture, change queues, refresh and clear flags) is client-kept; kind 19 keeps the sender's `listed` bit plus the executor's re-check.
+
+## 8f3b and map edge status (2026-12-16): the `.map` save, the release-326 load, the path rules and `Clear`/`ClearEdges` (8f3b1, 8f3b2, 8f3b4) and the map edge rule (decision 124) DONE as pure Rust (compile and unit tests only); codes `2c38947` (8f3b) and `997141f` (edge); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no live driver, no vanilla compare; the sandbox `.map` files were read as copies only
+
+### The header (read from the C#, then checked on the two sandbox copies)
+- `i32` release: the literal 326 (`InternalSaveMap` writes `326`; `Main.curRelease` = 326). Bit 15 (0x8000) is the compressed flag of `WorldMap.Load` (Map/WorldMap.cs 195); no writer in the pristine tree sets it.
+- `FileMetadata` (IO/FileMetadata.cs, 20 bytes): `relogic` (7 bytes, no length prefix), the file type (`FileType.Map` = 1), `u32` revision (incremented before every write), `u64` favourite (bit 0).
+- .NET string: the world name (7-bit length prefix, UTF-8). Then `i32` world id, `i32` maxTilesY, `i32` maxTilesX.
+- six `i16`: tile types 754 (`TileID.Count`), wall types 367 (`WallID.Count`), liquid types 4, sky entries 256, dirt entries 256, rock entries 256.
+- bit arrays (tiles, then walls, LSB first): a bit is set when the type has more than one option. Then one count byte per set bit (tiles, then walls).
+- the tile records: ONE raw deflate stream (`DeflateStream`, no zlib header) for the whole world, row by row. There are no 16 KB chunks in the current format (the writer's 16 KB buffer only stages the output).
+
+### Correction to the brief (for the user to check)
+- The brief said the sandbox files start with int32 368 and that the scope's 326 was wrong. They start with 326 (bytes `46 01 00 00`), checked on copies in the scratchpad. The scope was right.
+- The 263-line loader in the brief is `LoadMapVersionCompressed` (3382-3622, bit 15 set, zlib chunks). Neither sandbox file has bit 15, so `WorldMap.Load` sends them to `LoadMapVersion2` (3786-4067: `release > 91`, and its tile stream is the raw `DeflateStream` for `release >= 93`). The port reads release 326 with that reader's logic (`load_map`, the tile decode and the option table of 3830-4067, which is the reader of the current writer's output). It refuses bit 15 (`CompressedChunkVariant`), every other release (`UnsupportedRelease`, older or newer), and does not port the zlib-chunk loader. Decision needed: confirm this.
+
+### Files
+- `rust/crates/trs_world/src/map_file.rs` (new, 1,398 lines with tests): `encode_map` (`InternalSaveMap`), `load_map` (the release-326 reader), `read_header`, `MapFileMetadata`, `MapLoadContext`, `MapFileHeader`, `MapFileError` (typed, messages name the release), the path rules `player_folder`, `map_file_path`, `guid_map_file_path`, `try_get_map_path` (pure; the existence check is the caller's closure), `MapFileIo` (`std::fs` with an explicit path; creates the folder on write), `load_map_file` (nothing loaded when the file is missing; `clear_edges` after a read, as vanilla), `save_map_file`.
+- `rust/crates/trs_world/src/map_world.rs`: `WorldMap::clear` and `WorldMap::clear_edges` (Map/WorldMap.cs 256-298; the four C# loops are the tiles with `x < 40`, `x >= width - 40`, `y < 40` or `y >= height - 40`).
+- `rust/crates/trs_world/src/lib.rs`: `pub mod map_file;`. `Cargo.toml`: `flate2`. `rust/Cargo.lock`: additions only.
+- Edge rule: `map_world.rs` (`CopyView::map_type` answers 0 outside the copy), `map_render.rs` (`copy_or_empty` for the merge's reads past the piece edge), `map_colour.rs` (the `MapEnv::map_type` doc).
+
+### Dependency (decision 122)
+- `flate2` 1.1.10, default features (`rust_backend`, backend `miniz_oxide` 0.9.1; the lock also lists `zlib-rs` 0.6.10, an optional dependency that is not compiled; `cargo tree` shows the build graph). The decision text named `miniz_oxide` 0.8.9 from the offline cache; the cache has 0.9.1 as well and the build uses it.
+- The lock was resolved online (cargo fetched the index): an offline resolution with the new dependency lowered unrelated crates (`cc`, `find-msvc-tools`, the `sdl3-mixer` chain) and was not committed. The committed lock adds only `adler2` 2.0.1, `crc32fast` 1.5.6, `flate2` 1.1.10, `miniz_oxide` 0.9.1, `simd-adler32` 0.3.10 and `zlib-rs` 0.6.10.
+
+### What the sandbox copies show (read-only copies in a scratchpad folder; the test copies them again into a temp folder)
+- `8351db41-ee2c-4372-8a2c-a398d05c2cf5.map` (21,780 bytes): release 326, type 1, revision 412, favourite 0, name "Kingdom of Hoodlums", id 0x443c0376, 4200 by 1200, counts 754, 367, 4, 256, 256, 256; the header is 68 bytes before the bit arrays.
+- `d39206a0-e235-4cfe-b696-0b607271214a.map` (3,078 bytes): release 326, revision 6, name "The Dope Base", id 0x122a9d23, 4200 by 1200, the same counts.
+- The port's writer reproduces both headers byte for byte except the revision (+1), so the bit arrays and option counts of `MapTables::vanilla()` equal vanilla's for these files. Both record streams are used to the last byte (`tile_stream_left` = 0).
+- Not checked: that the files belong to the sandbox world (the loader takes each file's own id and size; the sandbox `.wld` was not read). The parse used `worldSurface` 300 and `rockLayer` 600 (test constants; the file does not store them). These change which sky or hell entry a row gets, not how many bytes a record takes.
+
+### Tests (`cargo test --release --lib -p trs_world`, bounded at 100 s)
+- `cargo build --release -p trs_world`: finished, no warnings in `trs_world`. `cargo build --release --workspace`: finished (warnings only in other crates, as before).
+- Lib tests: 179 passed, 0 failed (the start of this step had 145). `map_file`: 31.
+- Header: the 53-byte header of a 3 by 2 world named "Test" by hand (release, `relogic` type 1, revision 0 then 1, favourite, name, id, sizes, the six shorts); the long-name prefix (`0xC8 0x01`); the header read back.
+- Records, computed from the C# by hand: three equal light-255 tiles of entry 1 give `42 00 02` per row; light 200 gives `62 00 C8 02` (no run light bytes at the row end, see below); a light run before a different tile gives `62 00 C8 01 C8` then `02 01`; dark tiles give `40 02`; a type entry above 255 gives `12 lo hi`; liquid 3 gives `07 40`.
+- Round trip: a 40 by 30 map with sky, dirt, rock, hell, walls, liquids, tiles and dark tiles, saved and loaded: every tile equals what vanilla keeps (dark tiles load empty), and the parse uses the whole stream.
+- Rejections: release 300 and 327 (the number is in the error), bit 15, not `relogic`, file type 2, a different world id, a different size, a copy of another size, a header cut short, a stream cut short, a stream that ends inside a record (`Truncated`).
+- Temp folder (unique, removed by a guard): save into a new subfolder, load back (100 by 100, the border cleared after the load); a missing file loads nothing; a corrupt file is an error and is left alone.
+- Path rules: the folder drops `.plr`; the named file; the GUID fallback when the named file is missing (both with and without the rule).
+- Real files: both sandbox copies, read to the end of their streams, with the header equal to the writer's (see above). The test skips when the sandbox folder is absent; `TRS_MAP_SANDBOX_DIR` points it at another copy.
+- Edge rule: the snow scan reads outside the copy as no snow (`map_type` 0 outside, the in-copy value inside); an update at the left edge (`x = 0`, underground, the scene area excluding the tile) does not panic and gives the rock entry; a changed tile in the last row and column is drawn alone past the edge (two updates for three tiles, the run to the right takes one), and `copy_or_empty` answers the empty record outside.
+
+### Reproduced vanilla behaviours (kept on purpose; not decision 124)
+1. **Run-end light desync (latent vanilla bug).** The writer writes the light bytes of a run only when the run ends before the row does (its `num6` stays 0 when the run reaches the row end), but the reader reads one light byte per run tile. A vanilla file with such a run desynchronises the rest of the stream. The port writes the same bytes and reads as vanilla does, so the parse of such a file would go wrong; the round-trip tests keep the last column dark to avoid it. Open question 2.
+2. A sky entry is written without its light, so it loads with light 255 (the reader's default for a tile without a light byte).
+3. A tile with light 18 or less is written as a typeless dark run and loads as the empty record (type 0, light 0).
+4. The loader does not clear the tiles that a dark run skips (vanilla does the same). The caller clears the copy first.
+5. The compressed bytes come from flate2, so they differ from .NET's `DeflateStream` output; the decompressed records equal the hand-computed ones. The byte-for-byte claim is for the header and the records, not for the deflate bytes.
+
+### Decided difference (plan 70 decision 124, recorded in the code)
+- The snow scan (`CopyView::map_type`) and the texture merge (`copy_or_empty` in `map_render.rs`) answer the empty record for a tile outside the copy. Vanilla throws `IndexOutOfRangeException` there; the port does not. The comments name the rule.
+- The loader returns `Malformed` where vanilla throws (a record outside the world, an entry index outside the table): the same refusal, as an error value.
+- `clear_edges` on a copy narrower or shorter than 80 tiles clears every tile; vanilla's last loops start below zero and throw.
+
+### Not run and not wired
+- Nothing calls the save or the load yet. The caller duties are: the save gate (`Main.mapEnabled`, the cloud-save check), the player folder and file name (`try_get_map_path` with `Main`'s data), the world id, name and size, the loaded `worldSurface` and `rockLayer`, the `.map.bad` copy and the clear on a load error, `WorldMap.Clear` at world generation, and the save's `Main.MapFileMetadata` (the port's caller holds it).
+- The write uses `std::fs::write`. Vanilla's `FileUtilities.WriteAllBytes` is not copied (no temp-file-and-move).
+- No vanilla compare of a written file (no run of the C# save on the same world), no sweep, no battery, no play test, no hash. The full gate set did not run (compile and unit tests only, decision 63).
+
+### Open questions (not decided here)
+1. Release 326 read by the reader of `LoadMapVersion2` (the file vanilla writes), and the zlib-chunk variant (bit 15) refused: confirm. Porting the chunk variant is a separate, dead-for-this-writer step (it would need zlib, not raw deflate).
+2. The run-end light desync: keep vanilla's bytes (the current choice), or change the writer and say so as a difference?
+3. The sandbox world's own id, to check that the two files belong to it (needs a read of the sandbox `.wld` copy).
+4. The `flate2` lock entries: accept the 0.9.1 `miniz_oxide` (the decision named 0.8.9).
