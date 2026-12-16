@@ -9680,3 +9680,55 @@ Docs only. Each part is compile-only (`cargo build --release --workspace`, and t
 - Confirm the two client-kept structs (`PingState`, `MinimapButtonState`) as listed above.
 - The ping draw order (gap 2): slot order is the port's choice until the vanilla enumeration is read. Accept, or read it now?
 - The spawn tiles and `SpawnX`/`SpawnY` in the snapshot (gap 8): if they are not in the snapshot, they need a field (a bump, the user's OK).
+
+## 8f1d and 8f2a status (2026-12-16): layer 16 (the minimap and `DrawInterface_16_MapOrMinimap`) and the player, NPC and head icons DONE as draws and pure fns (compile and unit tests only); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no C# change, no live driver, no vanilla compare
+
+### Commits (local, not pushed)
+- `742b788` 8f2a: `trs_ui/src/map_icons.rs` (new; `lib.rs` line 43). Built before 8f1d because layer 16 calls its icons.
+- `0c57764` 8f2a fix: the minimap player pass reads the local team without indexing an empty list.
+- `b6e6525` 8f1d: `trs_ui/src/minimap.rs` (new; `lib.rs` line 57).
+- This docs commit: this section (plan 70 only).
+
+### What is in
+- **8f2a** (`map_icons.rs`, pristine `Main.cs` 57262-57284, 57285-57340, 57341-57421, 57422-57494, 57495-57499, 57695-57715, 57812-57825, 57869-57889, and the inline minimap player loop 56877-56951): `player_can_be_seen`, `head_borders_colour` (transparent for a ghost or dead player and for a hostile player of another team; team colour 0 in single player), `draw_npc_icons3` (full map, no hover), `draw_npc_icons` (full map, with hover), `draw_npc_icons2` (minimap, with the rectangle rule), `draw_player_death_marker` (full map marker, returns the hover flag), `draw_minimap_players` (minimap heads and death markers, returns the death index). The head draw is one sprite per head at the outlined texture's centre; the hover box uses the raw head size times the head scale (vanilla reads `NpcHead[i].Width()`). The trait `MapHeads` gives the head textures.
+- **8f1d** (`minimap.rs`, pristine `Main.cs` 46767-46795, 56421-56432, 56487-56500, 56673-56719, 56752-56786, 56787-56958 for `!mapFullscreen`; `MapRenderer.cs` 393-462): `anchors` (`52 + (int)(240 * MapScale)`, 90), `clamp_minimap` (scale 0.2 to 3, alpha 0.01 to 1, written back), `alpha_byte`, `map_pieces` (the tile pieces of `MapRenderer.DrawMap`, with the running x quirk kept), and `draw_map_layer` (the layer's `mH` order: 0 and no clamp when the map is disabled; 256 when minimap and not fullscreen; then `mH` clamped to `screenHeight - RecommendedEquipmentAreaPushUp`). Inside the minimap, in vanilla's order: the frame's `DrawTo` (background), the tile pieces, the overlay (`MapIconOverlay`, 8f1b, the caller's list), the NPC heads, the players, the frame's foreground. `DrawMap` returns when the map is not ready, but `mH` is still 256 (vanilla).
+
+### Caller inputs (per frame)
+- **8f2a:** `PlayerIcon` per slot (active, should-not-draw, hostile, team, dead, ghost, show-last-death, name, `map_centre` = `(position.X + width / 2, position.Y + gfxOffY + height / 2)`, `lastDeathPostion`); `NpcIcon` per slot (active; a town head with `GetHeadIndexSafe` > 0, its flip and its position `Center + (0, gfxOffY) + netOffset`; a boss head with its index, rotation, flip and the position, the type 134 chain's centre included; `FullName`, `GivenOrTypeName`); `HeadContext` (`myPlayer`, `netMode`, `Main.teamColor`); `MapHeads` (the town and boss outlined head textures and the raw sizes, the player head target with its border colour baked in, `None` when not ready).
+- **8f1d:** `MinimapLayerIn`: `mapEnabled`, `mapReady`, `mapStyle`, `fullscreen`, `MapScale`, the screen and real screen sizes, `screenPosition`, `maxTilesX/Y`, `Main.mouseX/Y` (raw), `MouseScreen`, `mapMinimapScale`, `mapMinimapAlpha`, `RecommendedEquipmentAreaPushUp`, the map texture (`Option<Tex>`, a texture whose pixel `(x, y)` is tile `(x, y)`), the frame name, `controlTorch`, the mouse buttons, `IgnoreMouseInterface`, and the clock; the overlay list (`MapIconOverlay`, 8f1b); the death-time text as a function of the player index (`Game.PlayerDeathTime`, localised by the caller).
+
+### Client-kept structs
+None new. The minimap's values are the existing `MinimapButtonState` (8f1c) and the client settings `mapMinimapScale` and `mapMinimapAlpha` (caller inputs, written back by the layer after the clamp). The out values are `MinimapLayerOut` (`mH`, the clamped scale and alpha, the scaled mouse, the anchors, the frame's `MinimapOut`, the hover text).
+
+### Tests (run)
+- `cargo build --release -p trs_ui`: `Finished`; no warning from `map_icons.rs` or `minimap.rs`.
+- `timeout 100 cargo test --release --lib -p trs_ui map_icons`: 8 passed (the hostile and team rule, the border colour order, the three NPC heads at their centre with the 24 by 24 target, the town hover box, the boss head with rotation and flip, the minimap NPC rectangle, the minimap player head and death marker, the full map death marker box).
+- `timeout 100 cargo test --release --lib -p trs_ui minimap`: 20 passed (10 for `minimap` and 8 existing `minimap_frame` tests, plus the 2 minimap map_icons tests counted above in the filter).
+- `timeout 100 cargo test --release --lib -p trs_ui`: 520 passed, 0 failed (502 before 8f2a and 8f1d, plus 18 new).
+- The tests are draw-record checks on fixtures (sprite positions, sources, origins, the rectangle of the frame background at `(986, 88, 244, 244)`, the tile pieces at the texture edge, `mH` 120, 256 and 0).
+
+### Gaps and vanilla differences (named, not changed)
+1. **Revenge markers not drawn** (decision 6): `NPC.RevengeManager.DrawMapIcons` and its `UseMouseOver` are left out of layer 16 and of the NPC passes. The minimap and full map lack the markers until the user decides.
+2. **`DrawMiscMapIcons` (8f2b) not called**: the potion-of-return and the last golfball icons are not drawn. The layer has no call for them yet.
+3. **`DebugMapOverlays` skipped** (decision 7).
+4. **Chat indicator not drawn**: `DrawNPCHeadFriendly` also draws `Utils.DrawNotificationIcon` when the town NPC's `nextDialogue.ShowIndicator` is set. That icon animates with `GlobalTimeWrappedHourly` and is not ported here (a small follow-up part, not a decision).
+5. **Heads are the caller's outlined textures**: vanilla draws the `OutlinedTextureRenderer` render target (outline baked in), so the port draws the same one sprite per head. The dye `ColorOnly` shader and the pixel shader state of `Main.DrawWithOutlines` (57826) are not applied: that helper has no caller in vanilla (the head renderers do not use it), so it is not ported.
+6. **Player head alpha**: `MapHeadRenderer.DrawPlayerHead` takes an alpha, but its draw data is `Color.White` (MapHeadRenderer.cs 39-50 does not use it). The port draws White and does not use the alpha either.
+7. **One map texture, not per-piece targets**: vanilla draws the 2000 by 1800 pieces `mapTarget[i, j]`. The port draws the same source rectangles of one caller texture (the world's size in tiles). The pixels match when the caller's texture holds the same content; the texture build is 8f3a6's decision.
+8. **Batch state is the caller's**: vanilla changes its `Begin` and `End` sequence, the sampler (PointClamp for the frame and the tiles, LinearClamp for the icons) and the matrices several times inside `DrawMap`. The port draws in the caller's open batch.
+9. **Mouse write**: vanilla writes the scaled `Main.mouseX/Y` into the global mouse for the rest of the frame. The layer returns it as `mouse`; the caller must store it for later code, as vanilla does (the frame draws with the scaled one).
+10. **Icon sources** (the caller's values, not in the snapshot): `GetHeadIndexSafe`, the boss head index, rotation and flip, the type 134 chain's centre, `FullName`, `GivenOrTypeName`, the team colours, and `ShouldNotDraw`. I did not check which of these the snapshot already carries (`EntitySnap` has `type`, `x`, `y`, `direction`, `gfx_offset_y`, `ai`, `life`; `PlayerSnap` has no name or team): this is the check before the live compare. A snapshot field would need the user's OK.
+11. **`UpdateMinimapAnchors`** writes two static fields in vanilla (read by other UI code, for example the info accessories). The port returns them as `anchors` in the out value; the readers are not checked here.
+12. **Layer registry**: `layers.rs` has the entry "Vanilla: Map / Minimap" (`ScaleType::Ui`), but `npc_chat_layers.rs` has no dispatcher: its drivers are plain functions the caller calls. As with 19-23, `minimap::draw_map_layer` is the driver fn; it is NOT wired into `npc_chat_layers.rs`.
+13. **Vanilla's `mouseX` in the death text**: the death text (`Game.PlayerDeathTime`) is the caller's function, and the revenge text (`UseMouseOver`) is not set, so that hover is missing (gap 1).
+
+### Not run
+- No vanilla compare (`tools/rewriter --mode ui-record`): the draws are checked by fixture tests only.
+- No live driver, no client play test, no visual check.
+- The workspace build (`cargo build --release --workspace`) and the server and host C# builds were not run (the part gate is `trs_ui`, as asked).
+
+### Open questions for the user
+- Decision 6 (revenge markers) and decision 7 (debug overlays): the layer and the icons are built without them.
+- The chat indicator (gap 4): build it now as a small part (8f2a follow-up), or leave it until the NPC chat icon work?
+- The NPC and player values of gap 10: are they read from the snapshot (a field list to check), or passed by the caller from the native world?
+- The map texture: one texture of the world's size (as built here) or the 2000 by 1800 pieces (8f3a6's call)?
