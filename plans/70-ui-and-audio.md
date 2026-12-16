@@ -9793,3 +9793,60 @@ None new. The minimap's values are the existing `MinimapButtonState` (8f1c) and 
 - Gap 9: option (a) (the client closes its own chat only) or (b) (a command). Recommended: (a).
 - The narrow stack above the screen (gap 7): keep vanilla's position, or check it at the visual compare first.
 - The zoom and pan inputs (gap 4): built with the input side or with 8f2e? They are not in this span.
+
+## 8f2e status (2026-12-16): the full-map layers DONE as draws, pure fns and out events (compile and unit tests only); code `83faabe`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no C# change, no live driver, no vanilla compare; the revenge markers and the misc icons are NOT built (decision 6 and 8f2b), the pylon layer is NOT built (8f2f)
+
+### Commits (local, not pushed)
+- `83faabe` 8f2e: `trs_ui/src/map_full.rs` (new; `lib.rs` line 48).
+- This docs commit: this section (plan 70 only).
+
+### What is in
+- **Style 2 (overlay) branch** (pristine `Main.cs` 56720-56751 setup, 56752-56786 tiles, 56787-56870 icons for `!mapFullscreen`): `overlay_setup` (the scale clamped to at least `screenWidth / maxTilesX` and at most `16 * RenderZoom.X`, the alpha to 0.01 to 1, the alpha byte, the origin as `map_origin` of the screen centre in tiles), `overlay_head_scale` (`(num5 * 0.2 * 2 + 1) / 3`, at most 1, times `UIScale`), `draw_overlay` (the tile pieces through `minimap::map_pieces` with the far edges `maxTilesX - 11` and `maxTilesY - 20`, the overlay layers, `draw_npc_icons3`, the players' heads at the raw Y, the death markers through `draw_player_death_marker`).
+- **Fullscreen layers** (pristine `Main.cs` 56959-57227, end 57228-57261): `tile_under_mouse` and the hover (light above 40, the text from the caller's closure), `draw_npc_icons` (the hover), the player heads with the name hover and the unity hover (`OurFavoriteColor` head at scale `UIScale + 0.5`, sound 12 on entering, the `Game.TeleportTo` text), the death markers (the last hovered one gives the death text), the overlay icons (they may replace the text), the worm-hole close (57184-57190), `cancelWormHole = false` and the `unityMouseOver` clear (57192-57195), the close button (57204-57225: hover 255 and the icon 4, else 130 and icon 0; click sound 10 and close), the cursor flag (`!gameMenu && !InGameUI.IsVisible`), and the post-fullscreen hook origin (`num - 10 * num5`, only while still fullscreen).
+- **Callers** (pristine `Main.cs` 63515-63550 and 63599-63603): `main_draw_fullscreen` (the `ToggleInv` gate, `mouseLeftRelease = !mouseLeft`), `style2_draw_gate` (`!mapFullscreen && mapStyle == 2`), `main_draw_after_fullscreen` (`unityMouseOver = false`, 63551).
+- **Close paths**: 57187 (the worm-hole teleport) and 57218 (the close button) both use `map_view::close_fullscreen` (the one write of 8f2d), with the out value `MapFullOut::closed`.
+- **Entry point**: `draw_full_map(batch, assets, input, data, st, fs, icons)`. Order per frame, by the caller: `map_view::draw_map_view` (the 8f2d fullscreen block), then `draw_full_map`, then the mouse text (`MapFullOut::text`). The style 1 minimap stays in `minimap::draw_map_layer` (8f1d).
+
+### Tests (run)
+- `cargo build --release -p trs_ui`: `Finished` with no warning from `map_full.rs`.
+- `timeout 100 cargo test --release --lib -p trs_ui map_full`: 16 passed.
+- `timeout 100 cargo test --release --lib -p trs_ui`: 559 passed, 0 failed (543 before 8f2e, plus 16).
+- The tests are draw-record checks on fixtures: the overlay clamps and the origin (610, 347.5 at scale 1, the 1280 by 720 screen); the style 2 death marker at (610, 355.9); the tile hover at tile (15, 12) above light 40 and not at 40; the far edges 4189 and 1180; the close button box (hover at 255, idle at 130, the click closes with sound 10 and no hook afterwards); the post hook at (240, 160); the unity hover on a teammate (the head at (674, 377.6), sound 12, the teleport out event, the close as a worm hole); the no-potion and the cancel cases; the `unityMouseOver` clear; the caller gates. The sprite colours are premultiplied, so the alpha channel is checked.
+
+### Caller inputs (per frame, not in the snapshot)
+- `FullMapIn`: `enabled`, `ready` (`mapEnabled`, `mapReady`), `map_style`, `overlay_scale`, `overlay_alpha` (the client settings, written back clamped), `render_zoom_x` (`GameViewMatrix.RenderZoom.X`), `screen_position`, `screen`, `max_tiles`, `map` (`TextureAssets.Map`), `mouse`, `mouse_screen`, `mouse_left`, `mouse_left_release`, `ui_scale` (`UIScale`), `now` (seconds, the pings), `unity_potion` (`HasUnityPotion()`), `cancel_worm_hole` (`cancelWormHole`, read and reset by the part), `show_frame_rate`, `world_gen_debug` (`UIWorldGenDebug.IsActive`), `game_menu`, `in_game_ui_visible`.
+- `FullData`: the `MapHeads` (the head textures, as 8f2a), the `HeadContext` (the local slot, `netMode`, the team colours), the `PlayerIcon` slice (the 8f2a values), the raw `Player.position.Y` per slot (`raw_y`; the overlay's head and death use it, not the map centre), the NPC icons (8f2a), and four closures: `light(x, y)` (`Map[x, y].Light`, called only inside the bounds), `tile_text(x, y)` (the vanilla tile name rules and the chest names: the tile table is 8f3a2 and the chest names 8f2b, so the caller gives the text; `None` keeps the text), `death_text(slot)` (`Game.PlayerDeathTime`), and `teleport_text(name)` (`Game.TeleportTo`).
+- The callers: `main_draw_fullscreen` takes `talkNPC`, `sign`, `playerInventory`, `CaptureManager.Active` and `mouseLeft`.
+
+### Client-kept structs
+1. **`FullMapState`** (8f2e, `map_full.rs`): `unity_mouse_over` (`unityMouseOver`, default false). Set by a unity hover, cleared at the end of a fullscreen frame with no unity hover and by the non-fullscreen frame (63551). UI-only, not in the snapshot, not sent.
+- No other new client-kept value. The close paths write `MapViewState.fullscreen` (8f2d's state, through `close_fullscreen`). `cancelWormHole` is a caller input (it is set elsewhere in vanilla, not here).
+
+### Out events (`MapFullOut`, never performed here)
+- `unity_teleport` (the caller calls `UnityTeleport` to the slot and `TakeUnityPotion`: the worm-hole click), `mouse_left_release_clear` (`mouseLeftRelease = false`), `cancel_worm_hole_clear` (`cancelWormHole = false`), `closed` (`WormHole` or `Button`), `sounds` (10 on the close button, 12 on a unity hover), `mouse_interface` (a hovered unity head or close button), `cursor` (the cursor is due), `post_fullscreen` (the hook origin), `overlay_scale` and `overlay_alpha` (the style 2 clamp, the caller stores them), `text` (the mouse text).
+- `main_draw_fullscreen` gives `toggle_inventory` (the caller calls `ToggleInv`) and `mouse_left_release` (the caller stores it).
+
+### Vanilla differences and gaps (named, not changed)
+1. **Revenge markers not drawn** (decision 6): `NPC.RevengeManager.DrawMapIcons` and `UseMouseOver` (Main.cs 56798, 56879, 57106, the call sites named in the 8f scope, and their `UseMouseOver` calls) are left out, in the style 2 pass, the fullscreen pass and the style 1 pass. The waiting decision is decision 6 of 8f's scope; the user has not decided it yet.
+2. **`DrawMiscMapIcons` not called** (8f2b): the potion-of-return and the last golfball icons, in the style 2 and fullscreen passes (the calls at Main.cs 56798 and 57106 and the style 1 call at 56888-56890).
+3. **`DrawDebugMapOverlays` and the debug tile description** are skipped (decision 7; the `UIWorldGenDebug` Right Shift text).
+4. **Pylon layer** (8f2f): `TeleportPylonsMapLayer` and its click are not called. The fullscreen pylon-tile pan is also not built.
+5. **Chest and tile names**: the `tile_text` closure gives them (8f3a2 and 8f2b). The port's own rules are not built here.
+6. **The batch and matrices** are the caller's (`spriteBatch.End`/`Begin`, `transformMatrix`, `flag` of `num5 > 1`, `SetZoom_*`, `CheckMapTargets`), as in 8f2d and 8f1d (gaps 8 and 3 there).
+7. **Mouse text**: vanilla draws `MouseText(text, 0, 0)` at the end of `DrawMap` for every style, with the `inventoryScale` swap; the port returns `text` and the caller draws it with the swap.
+8. **Style 2 death hover**: vanilla sets `num19` in the style 2 pass but only the style 1 and fullscreen passes read it, so the style 2 death hover box is not used (the marker draws the same).
+9. **Head alpha** (8f2a gap 6): the heads are drawn White; the alpha is not applied, as in 8f2a.
+10. **Close order**: if a worm-hole click and a close-button click happen in one frame, `closed` holds the later write (the button). Vanilla closes once either way; only the sound differs, and the two cannot come from one mouse press.
+11. **The overlay's icons and the fullscreen icons** use `MapIconOverlay::draw` with `map_position` zero and the offset `num - 10 * num5` (as `MapIcons.Draw`); the overlay's layers (8f1b) are the caller's list.
+12. **Tile text in the fullscreen map** is found only inside the bounds `[10, maxTilesX - 11)` by `[10, maxTilesY - 20)` (the far edges after `DrawMap`'s min), as vanilla; the light gate is `> 40`.
+
+### Not run
+- No vanilla compare (`tools/rewriter --mode ui-record`): the draws are checked by fixture tests only.
+- No live driver, no client play test, no visual check (the user's quiet machine).
+- The workspace build (`cargo build --release --workspace`) and the server and host C# builds were not run (the part gate is `trs_ui`, as the brief asks).
+
+### Open questions for the user
+- Decision 6 (the revenge markers, and the misc icons 8f2b): still open; the layers are built without them.
+- Decision 7 (the debug overlays): built without them.
+- The `FullMapState` struct (`unityMouseOver`): confirm it as a client-kept value, as in 8f1b and 8f2d.
+- The pylon layer (8f2f) and its pan: built later, with decision 5.
