@@ -22,6 +22,7 @@ use trs_render::ui::{Glyph, UiBatch, UiError};
 use trs_render::TextureId;
 
 use crate::chat::{self, multiply_rgba, parse_message, Kind, Positioned, Rgba, Snippet, BLACK, WHITE};
+use crate::chat_glyph;
 use crate::draw::Tex;
 use crate::fonts::split_newlines;
 
@@ -164,14 +165,10 @@ fn draw_glyph(batch: &mut UiBatch, fonts: &TextFonts, index: i32, forced_style: 
     if color == BLACK {
         return Ok(());
     }
-    let mut style = forced_style;
-    if style == -1 {
-        style = 0; // GlyphStyle is -1 by default, then GetAutoRow() (0 without Steam)
-    }
-    let mut frame_x = index;
-    if index == 25 {
-        frame_x = if input.glyph_time % 0.6 < 0.3 { 17 } else { 18 };
-    }
+    // The row: ForcedStyle, else GlyphStyle (-1 by default), else GetAutoRow() (0 with Steam off); the frame flips for 25 (chat_glyph).
+    let auto = chat_glyph::auto_row(false).unwrap_or(0);
+    let style = chat_glyph::glyph_row(forced_style, chat_glyph::GLYPH_STYLE, auto);
+    let frame_x = chat_glyph::glyph_frame_x(index, input.glyph_time);
     let tex = fonts.glyph_tex;
     let w = tex.size[0] as i32 / 25;
     let h = tex.size[1] as i32 / 3;
