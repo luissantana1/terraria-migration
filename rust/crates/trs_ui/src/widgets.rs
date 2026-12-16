@@ -53,6 +53,10 @@ pub enum Widget {
     CharacterPreview(crate::character_preview::CharacterPreview),
     /// `UICharacterListItem` (8g2b): one saved character (`character_list_item.rs`).
     CharListItem(crate::character_list_item::CharListItem),
+    /// `UIWorldListItem` (8g3b): one saved world (`world_list_item.rs`).
+    WorldListItem(crate::world_list_item::WorldListItem),
+    /// `UIGenProgressBar` (8g3a, `world_load.rs`).
+    GenProgressBar(crate::world_load::GenProgressBar),
     /// `UIDifficultyButton` (8g2b, `difficulty_button.rs`).
     DifficultyButton(crate::difficulty_button::DifficultyButton),
     /// `UIHairStyleButton` (8g2c, `creation_buttons.rs`).
@@ -103,6 +107,8 @@ impl Widget {
             Widget::ParticleLayer(p) => misc::particle_draw(p, batch),
             Widget::CharacterPreview(c) => c.draw_self(dims, batch),
             Widget::CharListItem(i) => i.draw_self(id, tree, &input.text, batch),
+            Widget::WorldListItem(i) => i.draw_self(id, tree, &input.text, batch),
+            Widget::GenProgressBar(b) => b.draw_self(dims, batch),
             Widget::DifficultyButton(b) => b.draw_self(id, tree, batch),
             Widget::HairStyleButton(b) => b.draw_self(id, tree, batch),
             Widget::ClothStyleButton(b) => b.draw_self(id, tree, batch),

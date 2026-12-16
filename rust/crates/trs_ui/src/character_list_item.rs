@@ -159,7 +159,7 @@ pub struct CharListItem {
 }
 
 /// The inner panel's three pieces (`DrawPanel`): the 8-pixel caps and the stretched middle.
-fn draw_inner_panel(tex: Tex, batch: &mut UiBatch, x: f32, y: f32, width: f32) -> Result<(), UiError> {
+pub(crate) fn draw_inner_panel(tex: Tex, batch: &mut UiBatch, x: f32, y: f32, width: f32) -> Result<(), UiError> {
     let h = tex.size[1] as i32;
     let (px, py) = (x as i32, y as i32);
     batch.draw_rect(tex.id, tex.size, Some([0, 0, 8, h]), [px, py, 8, h], WHITE)?;
