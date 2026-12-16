@@ -7538,4 +7538,34 @@ Code: `rust/crates/trs_ui/src/item_lines_part3.rs` (new), `item_lines.rs` (`get_
 4. **8e1d decision 1** (the player's damage and crit inputs for the damage and crit lines) is still open; part 3 does not change it.
 
 ### Split (plan 70 "8e1 scope")
-8e1a DONE (`9aa749d`), 8e1b DONE (`0457479`), 8e1c DONE (`9740a9d`), 8e1d DONE (`b105f55`), 8e1e DONE (`02a793b`), 8e1f DONE (`c73fb51`). Next: 8e1g (the buff tooltip, `f1df663`, below), then 8e1h (layer 39 part A; the world drop row's prefix and stack are the open decision there).
+8e1a DONE (`9aa749d`), 8e1b DONE (`0457479`), 8e1c DONE (`9740a9d`), 8e1d DONE (`b105f55`), 8e1e DONE (`02a793b`), 8e1f DONE (`c73fb51`). 8e1g DONE (`f1df663`). Next: 8e1h (layer 39 part A; the world drop row's prefix and stack are the open decision there).
+
+## 8e1g status (2026-12-15): the buff tooltip (MouseText_DrawBuffTooltip, Main.cs 21569-21715) DONE as a plan and draws, and hooked into the mouse text dispatch (compile and unit tests only); code `f1df663`; no snapshot bump, no input bit, no CALL op, no ABI change, no new snapshot field, no new client value, no live driver
+
+Code: `rust/crates/trs_ui/src/buff_tooltip.rs` (new: `BuffIn`, `BuffPlan`, `plan_buff_tooltip`, `draw_buff_tooltip`), `mouse_text.rs` (`BoxExtras::buff`, the buff step in `draw_mouse_text_inner` before the plain box, `draw_text_box` shared with `draw_plain_box`), `lib.rs` one line. This section is the docs commit after `f1df663`.
+
+### What is in (exact)
+- `plan_buff_tooltip(buff, origin, mouse_text_size, screen, pulse, banners, measure)` is the pure layout (the measure is a closure, so the tests need no font): the column width 220 and the bottom margin 72; the banner rows are `num5 = (screenHeight - Y - 24 - 72) / 20` (at least 1); each banner name is placed at `y + measure.y + n * 20 + 10`, shifted one column per `n / num5`; a banner past the screen width stops the list and becomes the ellipsis (`UI.Ellipsis`); the clamp (`X` to `screenWidth - zero.X - 24`, `Y` to `screenHeight - zero.Y - 4`) uses the widest and lowest box of the buff, the cursor text and the names, and the origin before the clamp for the names.
+- The five passes of the buff string: four black copies at (-2, 0), (2, 0), (0, -2), (0, 2) and the text at (0, 0) in the pulse grey (alpha = pulse), all at `Y + (int)mouseTextSize.Y`. Banner names: the same five-pass shape, in (80, 255, 120) times the pulse, alpha = pulse.
+- `draw_buff_tooltip` draws the plan with `textdraw::draw_string` (the MouseText font, scale 1, no shadow, as `DrawString`) and gives the clamped `X, Y` back.
+- `draw_mouse_text_inner`: a hover item returns first (as vanilla); else, when the cache has a buff tooltip, the buff draws, the origin moves to the clamped `X, Y`, and then the plain box is placed and drawn from it.
+- `plain_box` (the no-input form) still stops with `Blocked` for a buff tooltip (8e1g) and for a hover item (8e1c).
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `    Finished \`release\` profile [optimized] target(s) in 0.06s` (no errors).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 252 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s` (243 before; 8 buff layout tests in `buff_tooltip`, and `a_buff_tooltip_moves_the_box_then_the_plain_text_is_clamped_from_there` in `mouse_text`).
+- Tests: one line in the middle (the five passes, their positions and colours); two lines in the middle (the box is the widest line and the summed height); one line at the right edge (the clamp, 1184); two lines at the bottom edge (the clamp, 204); the five buff strings at the right edge (1202 to 1208, by their widths); banners (the names under the buff in the banner green, at 260 and 280); the ellipsis (a banner past the width is the ellipsis, the list stops); no names without the banner mouse over.
+- Not run: any probe, `--mode ui-record`, the C# builds (no C# touched).
+
+### Gaps (not done in 8e1g, and why)
+1. **`buffTime` is not read here.** The brief's "buffTime" belongs to the buff draw hook (8c2), which is not wired to a live driver. This function takes the buff string only.
+2. **Banner inputs are the caller's.** `BuffIn::names` are the NPC names of the banners the player has, in `BannerSystem` order (`Lang.GetNPCNameValue`), and `ellipsis` is `UI.Ellipsis`. The caller gathers them (the banner list is not in the snapshot).
+3. **Two-line buff strings.** The plan draws the string as one `DrawString` at one origin, as vanilla does. Whether `textdraw::draw_string` lays out a `\n` the way `DrawString` does was NOT checked; the tests measure two lines with the synthetic font and check the origin only.
+4. **Plain `DrawString`.** Vanilla's buff draw does not use the chat tags (no colour codes); this draw does not parse them either. A buff string with a tag would draw the tag as text.
+5. **The draw record is not compared with vanilla**: the box geometry uses the synthetic font (6 px a character, 16 px a line); the real glyph widths are the user's later compare.
+
+### Decisions needed
+None new. The banner list (gap 2) needs its source named when the buff draw hook is wired (8c2 / 8e1 driver).
+
+### Split (plan 70 "8e1 scope")
+8e1a DONE (`9aa749d`), 8e1b DONE (`0457479`), 8e1c DONE (`9740a9d`), 8e1d DONE (`b105f55`), 8e1e DONE (`02a793b`), 8e1f DONE (`c73fb51`), 8e1g DONE (`f1df663`). Next: 8e1h (layer 39 part A; the world drop row's prefix and stack are the open decision there).
