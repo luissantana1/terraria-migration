@@ -7675,3 +7675,119 @@ Code: `rust/crates/trs_ui/src/interact_icon.rs` (new), `lib.rs` one line. This s
 4. **The draw hitbox table** (`GetDrawHitbox` per type, the content): one Rust table is needed for every item draw in 8e1 (the same gap as 8e1h gap 2).
 5. **Glow and animated frames of the cursor icon**: a vanilla difference until the 8d1 glow path is called here (the glow mask is in the record: `glow_mask`; the animation table is content). Not a stop for 8e1j; listed for the user.
 6. **Cursor icon text**: the caller must call the cache for `cursor_text` (rare 0, diff 0) in the layer's order (the same as 8e1b's pending pass).
+
+## 8e1k status (2026-12-15): layer 35 `DrawInterface_35_YouDied` (Main.cs 46257-46329) and `DrawGamepadInstructions` (21753-21781) DONE as draws and a state struct, the respawn skip as an OUT EVENT (compile and unit tests only); the skip text NOT drawn (STOP, below); code `292e1d3`; no snapshot bump, no input bit, no CALL op, no ABI change, no new snapshot field, no new client value beyond the two death-screen values below, no live driver
+
+Code: `rust/crates/trs_ui/src/you_died.rs` (new), `lib.rs` one line. This section is the docs commit after `292e1d3`. Nothing was run against vanilla (VALIDATION_RULES item 1).
+
+### What is in (exact)
+- `draw_you_died(batch, fonts, &mut YouDiedState, &YouDiedIn, &TextInput) -> YouDiedOut`: vanilla's order. Not dead: return. Spectating below 0: the death text (`DeathText`, scale 1, at `(w/2 - measure.x/2, h/2 - 60)`, the death colour); with lost coins: the dropped line (`MouseText`, scale 1, at -10 relative, then `num -= 26`). Spectating 0 or more: `num += 24`. The jump edge is `Utils.JustBecameTrue` on every dead frame. With the skip allowed: the frame counter, `num4 = Remap(frames, 0, 60, 0, 1)`, `num3 = Remap(num4, 0, 1, 70, 20)`, `num += num3 * num4`, the skip edge as an output. Else the counter resets to 0. The respawn text (`DeathText`, scale 0.7) when the timer is above 1 (`num += 70` first, at `w/2 - measure.x * 0.7 / 2`). Then the gamepad hints when shown.
+- `draw_gamepad` = `DrawGamepadInstructions`: the chat gate and the show gate return first; `AllowExecutionOfGamepadInstructions` is cleared (output) before the display gate; the text at `(12, h - 35)` (55 in a game menu, +32 in the menu mode 0), `DrawColorCodedStringWithShadow` (`draw_with_shadow`, spread 2, White, scale 1).
+- `death_alpha(immune_alpha)` = `GetDeathAlpha(Transparent)` (Player.cs 54982): `(int)(a*0.9)`, `(int)(a*0.5)`, `(int)(a*0.5)` and the alpha `(int)(a*0.4)` clamped. Checked: 255 gives `[229, 127, 127, 102]`.
+- `allows_respawn_timer_skip(&SkipBlockers)` = `Player.AllowsRespawnTimerSkip` (Player.cs 39350) over the caller's values, in its order (ghost, pvp death, the dead-time lockout, the NPC block, the boss block, the moon or event, else true).
+- `just_became_true(state, &mut holder)` = `Utils.JustBecameTrue` (Utils.cs 1253): the edge needs a release first (a press with no earlier release is not an edge).
+- `respawn_seconds(timer)` = `(int)(1 + timer / 60)` (the text's number).
+- `YouDiedOut`: `drawn`, `texts` (the draw record: font, text, position, colour, scale, in vanilla's order), `skip_respawn_requested` (OUT EVENT), `skip_text_not_drawn`, `gamepad_execution_cleared`, `blocked_text`.
+
+### STOP: the respawn skip text is NOT drawn (a vanilla difference)
+`Game.RespawnSkip` is "{InputTrigger_Jump} to skip" (`pristine/Terraria.Localization.Content.*.json`; the English string has the same tag). The tag is a glyph: vanilla sets `GlyphTagHandler.GlyphsScale = 1.75` and `GlyphsOffset = (0, 6 * scale)` for the text (Main.cs 46299-46304). The port's glyph path fixes the scale at 1 (`textdraw.rs` `draw_glyph`, the line `let scale = scale * 1.0; // GlyphsScale`), and has no offset. Drawing the text would show the key glyph at the wrong size, so the text is NOT drawn. Its layout is computed (the timer moves by it, as vanilla). The output reports `skip_text_not_drawn`. Unblock: a glyph scale and offset parameter in the glyph path (a shared `textdraw` change: ask first), or the user accepts the missing text for now.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `    Finished \`release\` profile [optimized] target(s) in 2.28s` (0 errors; no warnings from `you_died.rs`).
+- `timeout 100 cargo test --release --lib -p trs_ui you_died`: `test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 273 filtered out; finished in 0.00s`.
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 282 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- Tests (the three death states the brief asks for, plus the rest): normal timer (the death line at y 240, the respawn line at y 310, scale 0.7); lost coins (the dropped line at y 290, the timer at y 334); pvp death (the jump edge does not request a skip); the skip available (the edge after a release requests the skip, `skip_text_not_drawn`, the frame counter is 2, the record has no skip text); spectating (no death line, the timer at y 334, the gamepad hint at (12, 565) and the execution flag cleared); not dead (no draw, the state kept); `death_alpha`, `respawn_seconds`, and the edge.
+- Not run: any probe, `--mode ui-record`, the C# builds (no C# touched).
+
+### Gaps (not done in 8e1k, and why)
+1. **The respawn skip command is not performed** (`LocalPlayer.SkipRespawnTime()`: `respawnTimer = 1`, and `releaseJump = false`). It is the OUT EVENT `skip_respawn_requested` (a player command: decision 1 below).
+2. **Values not in the snapshot (caller inputs):** `respawnTimer` (record only), `lostCoins` (record only) and `lostCoinString` (the caller's localized text), `pvpDeath` (record only), `deadTime` (only `can_death_spectate` is packed: the lockout flag is a caller input), `NearAnyNPCsThatBlockRespawn` (the NPC rows), `AnyBossHindersRespawnTime` (the boss rows), `Main.snowMoon || pumpkinMoon || DD2Event.Ongoing` (world state). `immuneAlpha` IS in the snapshot (`PlayerSnap` `immune_alpha`): `GetDeathAlpha` is computed from it (correction: the 8e1 scope said `deathTime`, the pristine code reads `immuneAlpha`).
+3. **The localized strings are the caller's** (`Lang.inter[38]`, `Game.DroppedCoins`, `Game.RespawnInSuffix` with the seconds, `Game.RespawnSkip`, and `PlayerInput.ComposeInstructionsForGamepad()`).
+4. **The skip text** (the STOP above): layout only; no draw.
+5. **The draw record was not compared with vanilla**: the synthetic font (6 px per character) gives the measures; the real glyph widths are the user's later compare.
+6. **The screen values** are `Main.screenWidth` and `screenHeight` as the caller's (the UI scale of the layer).
+
+### Decisions needed (nothing invented here)
+1. **The respawn skip is a player command** (jump on the death screen runs `SkipRespawnTime`, and clears `releaseJump`): a new input bit or command kind (the user's go), plus the snapshot's respawn timer for the skip. Until then the skip is not possible on the death screen (a vanilla difference: the user decides).
+2. **Snapshot fields for the death screen** (a bump: ask first): `respawnTimer` (i32), `lostCoins` (i32), `pvpDeath` (bool), the dead-time lockout (`deadTime` or a bool), and the skip blockers (the NPC and boss rows, the moon and event bits). Or the sim derives the blockers as one bool (recommended: one `skip_allowed` bool from the sim, the blocker rule stays in the sim).
+3. **The skip text's glyph scale** (STOP above): add the glyph scale and offset to the shared glyph path (a `textdraw` change), or accept the missing text until the user's go.
+4. **Two new client-kept UI values:** `_framesWithRespawnSkipAvailable` (i32) and `_respawnSkipButtonClickable` (bool), the same rule as `mouseTextColor` (client-kept, UI-only, not in the snapshot). Confirm.
+5. **The lost coins string:** the caller formats `Game.DroppedCoins` (the coin string is the sim's, `lostCoinString`). Confirm the split.
+
+### Split (plan 70 "8e1 scope")
+8e1k DONE (`292e1d3`). 8e1 is closed: see "8e1 close-out (2026-12-15)" below.
+
+## 8e1 close-out (2026-12-15): CLOSED (compile-only): parts a to k as draws and pure stages; no bump, no input bit, no CALL op, no ABI change, no new snapshot field in 8e1; NO live driver and NO vanilla compare yet
+
+### Parts (scope commit, code commit, status commit)
+| part | what | scope / code | status |
+|---|---|---|---|
+| a | cursor, layer 36 (`cursor.rs`) | 5d291ff (scope), 9aa749d (code) | 75a646a |
+| b | mouse text, layer 33 (`mouse_text.rs`) | 0457479 | 8e97933 |
+| c | item tooltip shell (`item_tooltip.rs`) | 9740a9d | 43ccfae |
+| d | `GetLinesInfo` part 1 (`item_lines.rs`) | b105f55 | d0ef45c |
+| e | `GetLinesInfo` part 2 (`item_lines_part2.rs`) | 02a793b | d0ef45c |
+| f | `GetLinesInfo` part 3 (`item_lines_part3.rs`) | c73fb51 | 4956948 |
+| g | buff tooltip (`buff_tooltip.rs`) | f1df663 | ca9f450 |
+| h | layer 39 part A, `DrawMouseOver` (`mouse_over.rs`) | 02a9cc9 | 9067ce7 |
+| i | layer 39 part B, `HoverOverNPCs` (`npc_hover.rs`) | 15c0cbf | 2dcf816 |
+| j | layer 40, interact icon and `TryGetAmmo` (`interact_icon.rs`) | d246d25 | 649de69 |
+| k | layer 35, death screen and gamepad hints (`you_died.rs`) | 292e1d3 | the docs commit with this section |
+
+Checks at the close: `cargo build --release --workspace` finished with 0 errors; `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 282 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out`. No probe, no battery, no oracle, no C# change, no push.
+
+### Open decisions (grouped, deduplicated, from the 8e1a to 8e1k status sections)
+
+**A. Snapshot fields needed (each a bump: ask first)**
+- `hasRainbowCursor` (8e1a decision 1; the cursor's rainbow colour; in the record, not the snapshot).
+- World drop rows (`EntitySnap`, `SNAP_ITEM`): `prefix` (u8), `rare` (i32), `expert` (u8) for the name and the colour (8e1h decision 1).
+- Other player (`PlayerSnap`): `hostile`, `difficulty`, and `mouseInterface` (a sim field; the sign gate and the cursor read it: 8e1a gap 3, 8e1h decision 3).
+- Sign hover (`Main.signHover` and the sign text): caller inputs for now (8e1h decision 4).
+- NPC rows (8e1i decisions 2 to 7): `townNPC`, `catchItem` (the detect-creature potion), the detect-creature scene flag, the 651 owned count, `player.stinky`, `talkNPC`, `tileInteractionHappened`.
+- Death screen (8e1k decision 2): `respawnTimer`, `lostCoins`, `pvpDeath`, the dead-time lockout, the skip blockers (or one `skip_allowed` bool from the sim).
+- The held row's dye colour, `Item.color` (8e1j decision 1): not in `ItemRecord`.
+- The player's damage and crit for the damage and crit lines (8e1d decision 1; the held crit and the class damage).
+- `musicDist` for the instrument text (8e1b gap 4).
+- Journey sacrifice counts (`ItemSacrifices`, 8e1f decision 2): a snapshot question or the client's copy.
+
+**B. Commands and input bits (the user's go first)**
+- The respawn skip command (8e1k decision 1): `SkipRespawnTime` and the `releaseJump` clear are an out event only.
+- The NPC clicks (8e1i decision 1): the talk (`SetTalkNPC`, the chat text) and the elder slime's free are pending; a new command kind or a declined click (a vanilla difference).
+- Item-icon and mouse-text cache writes: the caller writes the cache for `cursor_text` (8e1j gap 6) and for the hover text (8e1h gap 1).
+
+**C. Client-kept UI values to confirm (UI-only, not in the snapshot)**
+- `cursorAlpha` and `cursorColorDirection` (8e1a decision 3; `cursorColor` and `cursorScale` derive from them).
+- `masterColor` and its direction (8e1b decision 2).
+- `_framesWithRespawnSkipAvailable` and `_respawnSkipButtonClickable` (8e1k decision 4).
+- The item icon cache (`ItemIconCacheVerification`, a client static: its values are inputs, 8e1j gap 1).
+- The smart-interact owner (8e1a decision 2): `SmartInteractShowingGenuine`, `SmartInteractNPC`, the `TileInteraction*` bounds; the cursor's `clear_smart_interact` output is ready either way.
+
+**D. Vanilla-difference risks (STOP or known)**
+- The respawn skip text is NOT drawn (8e1k STOP: the glyph scale 1.75 and offset are not in the port's glyph path).
+- The respawn skip command is not performed (8e1k decision 1): no skip on the death screen until the command exists.
+- The NPC talk click is pending (8e1i): a right click on a town NPC does nothing until the command exists.
+- The cursor icon draws no glow mask and no animation (8e1j gap 5).
+- The flexible tile wand has no Rust port (its ammo icon is a caller input, 8e1j gap 3).
+- The bestiary note colour is white here; vanilla keeps a stale colour (8e1f gap 2), on purpose not reproduced.
+- A zero base in a percentage line gives `Infinity` or `NaN` (8e1f gap 1), not checked against C#.
+- Item 5334 with no line below the name would index -1 in vanilla; the port saturates (8e1e gap 1).
+- Armour set tooltip text is not in the Rust tree: the hover stops with `Blocked` (8e1f decision 1). Journey sacrifice hovers stop with `Blocked` (8e1f decision 2).
+- Custom currency prices, the crafting tooltip lines, more than 30 lines and an undrawable tag stop with `Blocked` (8e1c gap 3).
+- The hover item's knockback change (`kbGlove`, `kbBuff`, the shroomite stealth) is the caller's (8e1c gap 2, 8e1f gap 8).
+- A buff line with a tag draws the tag as text, and a two-line buff string's origin is not checked (8e1g gaps 3 and 4).
+- The four hover hooks (`TryToHoverOverResources`, `AchievementAdvisor.DrawMouseHover`, `IngameOptions.MouseOver`, `IngameFancyUI.MouseOver`) are not ported as outs (8e1h gap 1, 8e1i gap 1).
+- The cursor's particle system draws nothing (no vanilla code adds to it: 8e1a gap-free note).
+
+**E. Rounding and colour confirmations**
+- The XNA float-to-byte rule: `RULER_COLOR` (229.5) and `HC_COLOR` (25.5) truncate to 229 and 25 (8e1b decision 1; the repo's convention is truncation, the answer is in the 8e1b section; the user to confirm).
+- The journey colour `(255, 120, 187)` written by hand (8e1f decision 3).
+- `GetDeathAlpha` truncates each fraction (8e1k, checked against the formula, not a capture).
+- The cursor icon's content item alpha is 0 (8e1j, the helper's result, not a capture).
+
+**F. No live driver and no vanilla compare (all parts)**
+- No code calls any 8e1 draw per frame: the layer driver is the 8e step after the close (the layers 33, 35, 36, 39 and 40 are still the client's). No `--mode ui-record` compare was run for any part; the synthetic font and the synthetic textures give the test geometry only.
+- The per-call compare against vanilla (the draw record) waits for the user's go and the quiet machine (VALIDATION_RULES).
+- The glyph path has a fixed scale 1 (the 8e1k STOP); the other text paths are compared only through the test keys.
+
+### Next
+8e1 is closed compile-only. The next step (8e2 or the layer driver) needs the user's decisions above, in particular A.2 (the snapshot bump, ask first), B.1 (the respawn skip command), and the glyph scale of D.1.
