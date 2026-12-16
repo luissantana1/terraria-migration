@@ -7800,3 +7800,58 @@ Checks at the close: `cargo build --release --workspace` finished with 0 errors;
 - **97 (close-out C, confirmed): client-kept UI-only values:** `cursorAlpha`, `cursorColorDirection`, `masterColor` (with its direction), `_framesWithRespawnSkipAvailable`, `_respawnSkipButtonClickable`, and the item icon cache (`ItemIconCacheVerification`'s values). None of them goes in the snapshot.
 - **98 (close-out E, decided by the user as "determine it from the game's own FNA.dll, do not ask"): the XNA float-to-byte rule.** The answer is the finding in "## FNA colour conversion finding" below (plan 70): the game's FNA truncates. This also answers 8e1b decision 1 and the journey colour question of 8e1f decision 3.
 - **99 (close-out F and the smaller open items, kept OPEN, not decided here):** the armour set tooltip text (8e1f decision 1), the journey sacrifice counts (8e1f decision 2), the banner list for the buff tooltip (8e1g decision 2), item 5334 (8e1e gap 1), the NPC net offset (8e1i decision 3, `NpcRowIn::position`), and decision 78 (the nearby chest rows for the client draw).
+
+## FNA colour conversion finding (2026-12-15, decision 98): the game's FNA truncates; the Rust helpers match, one site rounds
+
+**Source.** The game's own `FNA.dll`: `/home/luis/.local/share/Steam/steamapps/common/Terraria/FNA.dll` (md5 `abb3ef451285706b4cf2636515022cbd`, the same file as `terraria-reference/runtime/FNA.dll` and `terraria-migration/runtime/FNA.dll`; read only). Assembly `FNA, Version=26.3.0.0`. Method: a probe console program (scratchpad `/tmp/claude-1000/s/098085521772/scratchpad/fna/Probe.cs`, not in the repo) that loads the DLL by reflection, calls the constructors and `Color.Lerp`, and dumps their IL bytes. No decompiler was installed (no ilspycmd, monodis or ildasm); the IL was read by hand from the dump.
+
+**IL of `Color(float r, float g, float b)` (decoded).** Each channel: `Clamp(value * 255f, 0f, 255f)`, then `conv.u1` (truncation toward zero), then a store into the packed field. Alpha is `ldc.i4 255` in the 3-float ctor. `Color(float,float,float,float)` is the same with a `ldarg` alpha. `Color(Vector3)` and `Color(Vector4)` read the fields `X, Y, Z (, W)` and do the same. There is no `PackHelper` in this FNA (the packing is inline in the constructors).
+
+**IL of `Color.Lerp(a, b, amount)` (decoded).** `amount = Clamp(amount, 0f, 1f)`; each channel: `MathHelper.Lerp(a_c (as float), b_c (as float), amount)` (that is `a + (b - a) * amount` in float), then `conv.i4` (truncation), then `new Color(int, int, int, int)`.
+
+**Printed values (verbatim, from the probe run):**
+```
+f=0.9 f*255=229.49999392032623 ctor3=(229,229,229,255) ctor4=(229,229,229,255) trunc=229 round=230 roundEven=230
+f=0.1 f*255=25.50000037997961 ctor3=(25,25,25,255) ctor4=(25,25,25,255) trunc=25 round=26 roundEven=26
+f=0.5 f*255=127.5 ctor3=(127,127,127,255) ctor4=(127,127,127,255) trunc=127 round=128 roundEven=128
+f=0.7 f*255=178.49999696016312 ctor3=(178,178,178,255) ctor4=(178,178,178,255) trunc=178 round=179 roundEven=178
+f=1.5 f*255=382.5 ctor3=(255,255,255,255) ctor4=(255,255,255,255) trunc=255 round=255 roundEven=255
+f=-0.1 f*255=-25.50000037997961 ctor3=(0,0,0,255) ctor4=(0,0,0,255) trunc=0 round=0 roundEven=0
+Color(Vector3 0.9)=(229,229,229,255)
+Color(Vector4 0.9)=(229,229,229,255)
+ctor3 random n=200000: mismatch trunc=0 roundHalfUp=133025 roundEven=99688; ctor4 alpha vs trunc=0; Vector3 ctor vs ctor3=0
+Lerp(HotPink,White,0.1)=(255,120,187,255)
+Lerp(White,HotPink,0.1)=(255,240,247,255)
+Lerp(HotPink,White,0.5)=(255,180,217,255)
+Lerp(0,255,0.5)=(127,127,127,255)
+Lerp(0,255,1.0/3)=(85,85,85,255)
+Lerp(HotPink,White,1.5 clamp)=(255,255,255,255)
+Lerp(HotPink,White,-0.5 clamp)=(255,105,180,255)
+Lerp random n=100000: mismatch trunc(a+(b-a)*t)=0 roundHalfUp=48967 roundEvenDouble=48324 trunc(a*(1-t)+b*t)=95
+```
+
+**Conclusion (the answer to decision 98).**
+- The float-to-byte rule is: `(byte)(Clamp(v * 255f, 0, 255))`, float arithmetic, truncation. Zero mismatches in 200,000 random samples (including the exact half-steps k + 0.5 over 255).
+- `Color.Lerp` is `(int)(a + (b - a) * t)` in float, `t` clamped to [0, 1]. Zero mismatches in 100,000 random byte pairs.
+- The journey colour is `Color.Lerp(HotPink, White, 0.1f)` = **(255, 120, 187, 255)**, as hand-written in `item_lines_part3.rs` `JOURNEY_MODE`. Confirmed (8e1f decision 3 answered).
+- `RULER_COLOR` 0.9 gives 229 (not 230), and `HC_COLOR` 0.1 gives 25 (not 26). The current values `[61, 204, 229, 255]` and `[255, 38, 25]` are correct (8e1b decision 1 answered).
+
+**Rust sites checked against the rule.**
+| site | rule | verdict |
+|---|---|---|
+| `trs_ui/src/inworld.rs` `color_f` | `((v*255.0) as i32).clamp(0,255)` (f32) | matches (no change) |
+| `trs_ui/src/equip.rs` `color_f` | the same as `inworld.rs` | matches (no change) |
+| `trs_ui/src/slot.rs` `color_f` (line 145-147) | the same as `inworld.rs` | matches (no change) |
+| `trs_present/src/proj_draw_cases_a.rs` `color_f` | `(v*255f32).clamp(0,255) as u8` | matches (no change) |
+| `trs_present/src/npc_draw_boss.rs` `color_f` | the same as `proj_draw_cases_a.rs` | matches (no change) |
+| `trs_present/src/gore.rs` | byte constants (`Color::new(255,255,255,…)`); the float path is `gore_draw.rs` `/255` (a read, not a constructor) | no conversion to check here |
+| `trs_ui/src/mouse_text.rs` `RULER_COLOR`, `HC_COLOR`, `MC_COLOR` | truncation of 229.5, 25.5, 153 | match the game (229, 25, 153) |
+| `trs_ui/src/item_lines_part3.rs` `JOURNEY_MODE` | (255, 120, 187) | matches the Lerp (see above) |
+| `trs_present/src/sky_events.rs` `color_from_vec4` | `(c*255).clamp(0,255) as u8` | matches (no change) |
+| `trs_present/src/player_mount.rs` `color_from_vector4` | `(x.clamp(0,1)*255) as u8` | matches (no change) |
+| `trs_present/src/player_colour.rs` `color_from_vector3` | `(v*255) as u8` (no clamp) | matches for in-range input (no change) |
+| **`trs_world/src/draw/liquid.rs` `color_from_vec4` (line 157-159)** | `(c*255).clamp(0,255).round_ties_even() as u8`, with the comment "XNA's `new Color(Vector4)`: … rounded half to even" | **DIFFERS: the game truncates. NOT changed (see below).** |
+
+**The one difference (listed, not changed).** `trs_world/src/draw/liquid.rs` `color_from_vec4` rounds half to even, and its comment says XNA does that. The FNA DLL truncates, so the comment is wrong and a liquid colour can be one level off the game (for example 0.9 gives 230 here, 229 in the game). It is outside the sites the brief named, it is in the world drawing path (a shared path, visible on every liquid tile), and its test is in `trs_world`, which this brief does not run. So it is not changed here. Fix it as a separate small step: change `round_ties_even()` to a truncation (`as u8` after the clamp), then update the liquid unit tests with the vanilla values. That changes visuals, so it needs its own commit and the test run the user approves.
+
+**Not done.** No Rust code changed for this finding. The `trs_world` item above is the only mismatch found.
