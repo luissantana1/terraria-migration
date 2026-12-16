@@ -9041,7 +9041,7 @@ Done in 8e3f (below). The portrait and corner draws come before the choice butto
 - The preview sample (`voice_sample`): the event, then the record is restored as vanilla does, including the QUIRK below.
 
 ### Vanilla quirk kept (not fixed)
-- After the voice sample, vanilla sets `dresserInterfaceDummy.voicePitchOffset = voiceVariant` (the saved VOICE VARIANT, Main.cs 45568 and 45610 area): the preview's PITCH becomes the old variant number. The port keeps it (`voice_sample`, test `the_voice_box_cycles_the_voice_and_plays_the_sample_with_the_pitch_quirk`). Decision for the user: keep (the rule "no vanilla difference") or fix (a difference the user must decide).
+- After the voice sample, vanilla sets `dresserInterfaceDummy.voicePitchOffset = voiceVariant` (the saved VOICE VARIANT, Main.cs 45579 in the voice box click and 45634 in the pitch drag; the line numbers corrected here): the preview's PITCH becomes the old variant number. The port keeps it (`voice_sample`, test `the_voice_box_cycles_the_voice_and_plays_the_sample_with_the_pitch_quirk`). Decision for the user: keep (the rule "no vanilla difference") or fix (a difference the user must decide).
 
 ### Client-kept UI state (listed)
 - `DresserState` and `DresserDummy` as in 8e3j (no new value). The picker and the voice bar use `h_bar`, `s_bar`, `l_bar`, `grab_color_slider` (4 = voice pitch) and `sel_color`.
@@ -9066,3 +9066,35 @@ Done in 8e3f (below). The portrait and corner draws come before the choice butto
 
 ### Handoff (to 8e3l)
 8e3l (the layer drivers) is `npc_chat_layers.rs` (code `589d6ab`, status below). It calls `draw_clothes_head` then `draw_clothes_body`, as the layer does.
+
+## 8e3l status (2026-12-16): the layer drivers 19, 21, 22, 23 DONE as gate-first drivers and the NPC chat composition (compile and unit tests only); code `589d6ab`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value beyond the listed state, no live driver, no vanilla compare
+
+### What is in (exact)
+- `trs_ui/src/npc_chat_layers.rs` (new, registered in `lib.rs`): the vanilla layer names `LAYER_SIGN_BUBBLE` (19), `LAYER_HAIR` (21), `LAYER_DRESSER` (22), `LAYER_NPC_SIGNS` (23) and `LAYER_ORDER` (the table order 19, 21, 22, 23, Main.cs 45737-45754, `layers.rs` 76-79).
+- Layer 19: `draw_sign_bubble_layer(batch, assets, screen, player, sign, text_color)` = `inworld::sign_bubble` (the sign index and the text colour are caller inputs; the sign text is decision 6).
+- Layer 21: `HairLayerIn<'a> { hair_window_open, gate: HairGate, close, screen_w, screen_h, scroll: ScrollIn, buy: BuyIn, picker: PickerIn, grid: GridIn }` and `draw_hair_layer(batch, assets, fonts, input, state, body, out) -> Result<bool, HairError>`: `hairWindow` (false: nothing, no event), the gate (`gate_open` false: `cancel_hair_window` non-quiet, `true`), the layout from the back texture, `draw_scroll`, `draw_buy_and_cancel` (true: stop), `draw_picker`, `draw_grid` with the caller's `body`. The caller refreshes `grid.available` (the unlock list, `UpdateUnlocks`) before the call.
+- Layer 22: `draw_dresser_layer(batch, assets, fonts, input: &DresserIn, state, voice_color, body, out) -> Result<bool, HairError>`: `clothesWindow` (false: nothing), `draw_clothes_head` (`None`: stop), `draw_clothes_body` with the caller's preview callback.
+- Layer 23: `NpcChatState { buttons: ButtonsState, portrait: PortraitState }`, `NpcChatIn<'a>` (the gate flags `npc_chat_text_empty`, `sign_open`, `edit_chest`; the panel input; the portrait and corner inputs, whose `top_left` and `bottom_right` the driver sets; the choice list; the mouse and the click flags; the gamepad and the time; `g_fade`, `disco`), `NpcChatOut { drawn, close, rect, mouse_interface, portrait, corner, buttons }`, and `draw_npc_chat_layer(batch, assets, fonts, input: NpcChatIn, state, portrait_body) -> Result<NpcChatOut, SlotDrawError>`: `gui_chat_draw_gate` (false: nothing), `can_hold_conversation` (false: `close`), `draw_npc_chat_panel` (the frame and the text; `close` stops), the portrait, the corner item, the buttons, and `mouse_interface` as the OR of the panel's flag and the buttons' (vanilla sets it in `Draw` before the buttons).
+- The layer's Begin and End are the caller's (as `chat_layer.rs`); every driver draws into the open batch and returns its outs in order.
+
+### Checks (commands and results, verbatim)
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s)` (exit 0; no warning from `npc_chat_layers.rs`).
+- `timeout 100 cargo test --release --lib -p trs_ui npc_chat_layers`: `test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 464 filtered out; finished in 0.00s` (the four tests below and the layer-order constant test; the constant test was removed afterwards as a self-comparison).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 468 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s`.
+- Tests (8e3l), the two draw records requested by the brief:
+  - NPC chat scene (`npc_chat_scene_draws_panel_buttons_and_portrait`): the gate passes with chat text and talk NPC 4; the panel draws (`rect` is set); two choices give two button rectangles; the portrait draws (`Detailed`, a provider texture); the batch gains sprites.
+  - NPC gate and close (`the_npc_gate_and_the_close_rule`): empty text and no sign draws nothing; no talk NPC and no sign closes and draws no portrait.
+  - Hair window draw record (`the_hair_window_draw_record_has_the_grid_of_fifteen`): an open window with the gate passing calls the body for 15 cells, adds at least 30 sprites (a back and a hair per cell), and emits no close.
+  - Hair gate (`the_hair_layer_is_closed_or_cancelled_by_its_gate`): closed draws nothing; an open chest cancels with `CloseWindow`.
+
+### Gaps (not changed here, and why)
+1. Begin and End of the layers are the caller's; the driver does not open or close a batch.
+2. `UpdateUnlocks` (the hair unlock list) and the sign text are caller inputs (decisions 6 and 7).
+3. The preview body (dresser), the hair body and the portrait body are caller callbacks; the player body draws are `trs_present`'s.
+4. The draw record checks counts and the presence of each part, not vanilla's per-call positions: the live compare with the UI probe (`--mode ui-record`, plan 70 8a) is not run (no live driver, no vanilla compare).
+5. Vanilla's try and catch in `GUIChatDraw` is not modelled: an error from the draw propagates to the caller (as the note of `npc_chat_sign.rs`).
+6. `LAYER_ORDER` documents the table order; nothing checks it against `layers.rs` (the table is the caller's registry).
+7. The gate senses differ: the hair gate cancels when `talkNPC == -1` (`HairGate::talk_npc_none` is a cancel flag), the dresser gate when `talkNPC != -1` (`DresserGate::talk_npc_set`). Each is as vanilla; the two names are easy to misread.
+
+### Handoff (to the close-out)
+8e3 is complete at compile-only level: parts a to d and f to l are in; e is BLOCKED by decision 2. The close-out (below) lists the open decisions.
