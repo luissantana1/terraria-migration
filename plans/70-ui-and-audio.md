@@ -7999,3 +7999,68 @@ Both ops are needed before kinds 14 and 15 can run natively. Until the user appr
 
 ### Split (plan 70 "8e1 scope")
 8e1 follow-up C: kinds 13-15 DONE as commands (above). Left: the two CALL ops (the user's go), the sender (C#, not started), the shimmer bit for kind 14 (gap 2), and the snapshot-free facts (the managed side computes them every tick).
+
+## 8e2 scope (2026-12-15): the chat split into 8e2a to 8e2n (scope only, no code)
+
+Compile-only (VALIDATION_RULES item 1): no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no client value
+added by this section. Read from the pristine sources (`pristine/Terraria/...`, line numbers of the pristine files). The C# totals:
+`Chat/` 867 lines (19 files), `GameContent/UI/Chat/` 936 (9 files), `UI/Chat/` 594 (the core: `ChatManager.cs` 374, `ChatLine`,
+`ChatMessageContainer`, `TextSnippet`, `PositionedSnippet`, `ITagHandler`), `GUIChatDraw` 19 (Main.cs 47718-47732; see 8e2n), layer 34
+(Main.cs 46330-46344) and `DrawPlayerChat` (41809-41886).
+
+### What already exists (the 8e2 estimate of 1.5k Rust is too small for what is left; the parse part is done)
+- `trs_ui/src/chat.rs` (8b4 slice 3): `parse_message` (`ChatManager.ParseMessage`, Main-side regex by hand), the handlers `Color`,
+  `Name`, `Plain`, `Glyph` (`g`, `gx`, `gp`, `gn`), `Item` (only the non-item and the blocked cases), `Achievement` (blocked),
+  `TextSnippet`/`Kind`/`convert_normal_snippets`, `wave_color`, `layout_snippets(_glyphs)`, `string_size`. Its integration test
+  `trs_ui/tests/text_chat.rs` checks 34 parse rows, 40 snippets, 160 wave lines, 2040 layouts and 2728 positions against the probe.
+- `trs_ui/src/textdraw.rs`: `draw_snippets(_glyphs)`, `draw_snippets_shadow`, `draw_text_snippets(_with_shadow)`, `draw_colored_string`,
+  `draw_with_shadow` (`DrawColorCodedString(WithShadow)`), `GlyphParams` (`GlyphsScale`, `GlyphsOffset`).
+- Item data and names exist for the item tag's later work: `terraria_rs/src/item/defaults_env.rs` `set_defaults` (`Item.SetDefaults`),
+  `trs_lang/src/names.rs` `affix_name` (`AffixName`, 8b5), `trs_ui/src/slot.rs` (the slot draw, 8d1). The `Blocked` texts in
+  `chat.rs` that name "AffixName (8b5) and ItemSlot.Draw (8d1)" are STALE: both exist now. The item snippet is 8e2b.
+
+### Split (each part: one stop, its own headless check, a status section, code and docs as two commits)
+
+| part | what (pristine lines) | C# lines | Rust est. | inputs: client-only UI vs snapshot vs network text | snapshot / input / ABI change? | headless check |
+|---|---|---|---|---|---|---|
+| **8e2a** | tag parser: the option grammar of `ItemTagHandler` (`options.Split(',')`, `s`/`x` stack, `p` prefix; Main-free), `ItemSnippet` text (`"[" + AffixName + " (n)" + "]"`), and the parse fixtures of the spec (plain, colour, item with stack and prefix, nested, unknown, escaped, CR). The parser itself is in `chat.rs` (done) | ChatManager.cs 86-118; ItemTagHandler.cs 16-30, 36-80, 101-116 | ~300 (new `chat_tags.rs`) | none: the message string is a caller input (network text, already resolved) | none | unit tests in `chat_tags.rs` for the fixture strings, expected segments worked from the pristine code |
+| 8e2b | the item snippet: `ItemSnippet` (colour `ItemRarity.GetColor(rare)`, text with the stack, `CheckForHover`, `DeleteWhole`), `UniqueDraw` (scale 0.75, `ItemSlot.Draw` at `position - 10 * inventoryScale`, size 32 * scale), the hover (`Main.HoverItem = Clone`, `MouseText`) as an OUT EVENT | ItemTagHandler.cs 16-30 (class), 36-62 (UniqueDraw) | ~400 | the item defaults (static data: `set_defaults`), `affix_name` (8b5 `Lang`), the slot draw (8d1), `Main.inventoryScale` (client: a value of the draw, not state) | none | segment text and colour for 20 item fixtures (rare, stack 1 and >1, prefix); the draw record of one slot at 0.75 |
+| 8e2c | glyph snippets in full: the three variant handlers' `ForcedStyle` (0, 1, 2) and the draw rule (frame index 25 flips between 17 and 18 by `GlobalTimeWrappedHourly % 0.6 < 0.3`), `GetAutoRow` (`SocialMode` not Steam returns 0), the key-name table `GlyphIndexes` (Buttons names as strings, plus `RightStickAxis` 12 and `LR` 25), `GetGlyph(keyName)` | GlyphTagHandler.cs 1-294 (variants 1-60, GlyphSnippet 65-125, `GlyphIndexes` 127-215) | ~250 | client: `GlyphStyle` (setting, default -1), `GlobalTimeWrappedHourly` (the shared timer, decision 14), the gamepad buttons as static strings; no snapshot | none (see decision 5: the Steam auto row) | the frame of 5 glyph keys and the flip for `LR` at both timer phases; the key table size (27) |
+| 8e2d | the achievement snippet `AchievementSnippet` (colour `Color.LightBlue`, the friendly name as text, `CheckForHover`, `OnHover`/`OnClick`) | AchievementTagHandler.cs 1-42 | ~150 | the achievement's friendly name (`Lang`, 8b5) and the achievement data (15b): BLOCKED until the data is ported (decision 6) | none | blocked: the port returns `Blocked` (as now) until 15b |
+| 8e2e | the chat line containers: `ChatMessageContainer` (`SetContents`, `Refresh` = wrap at the width limit into `TextSnippet[]` lines, `Update` = the 600-tick fade timer, `CanBeShownWhenChatIsClosed` = timer > 0, `GetSnippetWithInversedIndex`, `OnWidthLimitChanged`), `ChatLine` (`UpdateTimeLeft`, `showTime`, `Copy`: the legacy line type, used by 8e2h only), `ChatColors` (20) | ChatMessageContainer.cs 1-78, ChatLine.cs 1-45, ChatColors.cs 1-20, PositionedSnippet 1-22 | ~300 | client-only UI state (the message text and colour are the caller's inputs; the wrap width is `Main.ChatLineWidthLimit`, an input from `screenWidth`/`UIScale`); network text: the string only | none | fade: the timer 600 to 0 over 600 ticks (`CanBeShownWhenChatIsClosed` flips at tick 600); wrap lines for 4 fixture messages at 2 widths (the 8b4 layout engine) |
+| 8e2f | `RemadeChatMonitor` state: the list (cap 500, insert at the front), `AddNewMessage`, `NewText`, `NewTextMultiline`, `Update` (the width-limit change re-wraps all), `Clear`, `Offset`/`ClampMessageIndex`/`ResetOffset` (the scroll: `_startChatLine`, `_showCount`) | RemadeChatMonitor.cs 11-54, 111-181 | ~350 | client-only (`_messages`, `_startChatLine`, `_showCount`, `_lastChatWidthLimit`); inputs: the Up and Down keys (the `linesOffset` of `DoUpdate_HandleChat`), the width limit | none | 500 cap and the order (newest first) for 3 messages; the scroll clamp at both ends for 20 lines |
+| 8e2g | `RemadeChatMonitor.DrawChat` (55-110): the lines at `(88, screenHeight - 30 - 28 - n * 22)`, the visibility rule (`drawingPlayerChat` or `CanBeShownWhenChatIsClosed`), the shadow draw, the hovered snippet and the click (`OnHover`, `OnClick`), `Main.mouseX/Y` as input | RemadeChatMonitor.cs 55-110 | ~300 | inputs: `drawingPlayerChat` (see decision 4), the mouse, `IgnoreMouseInterface`, the screen height; client-only: the message containers | none | draw record of a chat scene: 3 lines, one open, one faded (closed), one hovered: positions and colours (the wave pulse as input) |
+| 8e2h | `LegacyChatMonitor` (217 lines): NOT used in this build (Main.cs 68175 creates `RemadeChatMonitor`); its `NewText`/`TrimIntoMultipleLines` path is dead | LegacyChatMonitor.cs 1-217 | 0 (proposed: skip) | none | none | decision 3: skip, or port for the parity record |
+| 8e2i | the player chat box `DrawPlayerChat` (41809-41886, the drawing part only): the background (`TextBack`, the 100-alpha tiled strip, width `screenWidth - 300`, the 400 and 300 pieces), the blinker (`textBlinkerCount` to 20, `textBlinkerState`), the composition string (IME, colour `imeCompositionStringColor`), the `|` caret, `DrawColorCodedStringWithShadow` at `(88, screenHeight - 30)`, the hover and click of the snippets, `SetIMEPanelAnchor` | Main.cs 41809-41886 | ~400 | client-only: `chatText` (the text being typed: a client value), `textBlinkerCount`/`textBlinkerState` (new client values, decision 9); input: the IME composition string (decision 7), the mouse | none (the blinker is UI only) | draw record of the open box at 3 widths (800 and under, 1024, 1920): background pieces, caret on and off, the text position |
+| 8e2j | the chat input: `OpenPlayerChat`/`ClosePlayerChat` (18481-18495), `DoUpdate_HandleChat` (18498-18570: the open rules, the Up and Down scroll, Escape, the text trim to `ChatLineWidthLimit - 10`, the sound 12 on edit and 11 on send, the Enter submit), `GetInputText` (20212-20317: the keyboard text input, not ported: see decision 8) | Main.cs 18481-18570, 20212-20317 | ~450 | client-only: `chatText`, `chatRelease`, `inputTextEnter`, `inputTextEscape` (inputs per frame); the send is a NETWORK/COMMAND path: decision 1 | the send: DECISION (a command kind for the chat text: not added here) | the open/close rules and the trim for 6 fixture key sequences (no keyboard in the test: the events are inputs); the send path is NOT run |
+| 8e2k | the chat intake `ChatHelper` (129): `DisplayMessage(NetworkText, color, author)` (the text is resolved to a string, then `NewText`), the delayed cache (`CacheMessage`, `ShowCachedMessages`, `ClearDelayedMessagesCache`, `ShouldCacheMessage`), the author | Chat/ChatHelper.cs 1-129 | ~300 | network text: `NetworkText` arrives as a key with arguments; the RESOLVED string is the caller input (decision 8); client-only: the cache and the world-loaded flag (input) | none on the client (the send and the broadcast are server-side: decision 2) | cache order and flush for a 3-message sequence before and after the world loads |
+| 8e2l | the command layer, client part: `ChatMessage` (76: the text, `CommandId`, `Consume`), `ChatCommandProcessor` (112: the prefix parse `ParseCommandPrefix`, the aliases, `CreateOutgoingMessage`, `ProcessIncomingMessage`), `ChatCommandId` (41), `IChatProcessor` (8) | Chat/ChatMessage.cs 1-76, ChatCommandProcessor.cs 1-112, ChatCommandId.cs 1-41, IChatProcessor.cs 1-8 | ~300 | the command table (static) and the localized command names (8b5); the text is the caller's input | none | the prefix parse for 6 fixture lines (`/`, `/p`, alias, plain say); decision 2 for the processing side |
+| 8e2m | the chat commands (`Chat/Commands/`, 16 files, 383 lines): say, party, roll (RNG), emote, emoji, rock-paper-scissors (RNG), list players, help, death, PvP death, all deaths, boss damage | Chat/Commands/*.cs | ~400 | SERVER-side outputs (broadcast text): decision 2; the RNG draws are sim state (decision 2) | yes if they change the sim (decision 2) | NOT in this scope's client parts; the step waits for decision 2 |
+| 8e2n | the layer 34 driver: `DrawInterface_34_PlayerChat` (46330-46344, try/catch and `DrawPlayerChat`), the `chatMonitor.DrawChat` call inside it (41884); `GUIChatDraw` (47718-47732) is the NPC chat and sign panel, NOT the player chat: it moves to 8e3 | Main.cs 46330-46344, 41884, 47718-47732 | ~200 | the layer's inputs: `drawingPlayerChat`, the monitor, the screen size | none | draw record of a chat scene (chat closed with 2 fading lines, chat open with text and caret): the layer order (34 after 33/35) |
+
+Sum of the Rust estimates: about 3.5k lines in 14 parts (8e2a-8e2n), 8e2m excluded until decision 2. The table is the split of the
+8e2 row; the rows 8e2b and 8e2d are the item and achievement snippets, which the existing parse marks as blocked.
+
+### Decisions needed (nothing is decided here; NO code depends on them yet)
+1. **The chat send (8e2j):** the client sends the typed text. Which path is it: a new command kind for the chat text (a bump or a
+   CALL op is the user's call), or the existing managed network path? The port does not add a command kind.
+2. **Command processing and the chat commands (8e2l, 8e2m):** `ChatManager.Commands.ProcessIncomingMessage` runs on the server
+   (`server/`, C#, never hand-edited) and the roll and rock-paper-scissors commands use the RNG. Which side owns them: the managed
+   server (as now) or the sim (a port into the sim would be a gameplay change to review)?
+3. **`LegacyChatMonitor` (8e2h):** not used by this build (`RemadeChatMonitor` at Main.cs 68175). Skip (proposed) or port?
+4. **`drawingPlayerChat`:** the snapshot already has the world-flag bit `PLAYER_WORLD_DRAWING_CHAT` (1 << 21, terraria_rs/src/player.rs
+   1731), but nothing in Rust reads or writes it. Is the chat-open state client-kept (the proposal: the client owns it, as
+   `chatText` is) or a snapshot field? A snapshot change needs the user's OK.
+5. **Glyph auto row (8e2c):** `GetAutoRow` reads the Steam input type. With no Steam (decision of 2026-12-10), it returns 0. Confirm.
+6. **Achievement snippet (8e2d):** blocked until the achievement data (15b) is ported. Confirm the order (8e2d after 15b).
+7. **IME composition (8e2i):** FNA's IME string has no Rust port. Proposal: the composition string is an input, empty until the
+   platform text input is decided (step 9 or the platform layer).
+8. **NetworkText resolution and the keyboard text input (8e2j, 8e2k):** the message arrives as a NetworkText (a key plus arguments);
+   the resolution (`trs_lang`, 8b5) happens on the client or in the managed side? And the keyboard text input (`GetInputText`) is the
+   platform's; the port takes the typed text as an input per frame.
+9. **Blinker and typed text (8e2i):** `textBlinkerCount`, `textBlinkerState` and `chatText` become client-kept UI values (no snapshot
+   field). Confirm (the rule of decision 22).
+10. **The stale `Blocked` texts** in `chat.rs` (the item tag) are fixed by 8e2b (no decision, a correction).
+
+### Gates for this section
+Docs only. No Rust change is made by this section; the code of 8e2a is the next commit, and its checks are in the 8e2a status.
