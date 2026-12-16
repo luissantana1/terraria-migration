@@ -8,9 +8,8 @@
 //! the discovered copy's type at a tile (`Main.Map[x, y].Type`), and the tile helpers that read the world (mushroom
 //! tree, cactus type, biome influence). The tile record is the native [`Tile`] (`World::tile`).
 //!
-//! The tile option (`GetTileBaseOption`) is part 8f3a3 (cases 89-178, `map_option.rs`) and 8f3a4 (cases 184 and on).
-//! [`MapEnv::tile_base_option`] returns `None` for a tile type whose option is not built yet; [`create_map_tile`] then
-//! returns `None` too, so no tile is made with a wrong option.
+//! The tile option (`GetTileBaseOption`) is in `map_option.rs`: part 8f3a3 (cases 89-178) and part 8f3a4 (cases 184 and
+//! on). Every type has an option (0 when it has no label), so [`create_map_tile`] returns a tile.
 //!
 //! Float rules: the colours are built in `f32` as in C#, and each `(byte)` cast of a float truncates (FNA, decision 98).
 //! The `(byte)` casts here are always in range, so the Rust `as u8` (which saturates) gives the same value.
@@ -178,9 +177,9 @@ pub trait MapEnv {
     fn cactus_type(&self, x: i32, y: i32, frame_x: i32, frame_y: i32) -> Cactus;
     /// `WorldGen.GetBiomeInfluence(startX, endX, startY, endY, ...)`.
     fn biome_influence(&self, start_x: i32, end_x: i32, start_y: i32, end_y: i32) -> BiomeInfluence;
-    /// `GetTileBaseOption(x, y, tileType, tileCache)`: the option of a tile, `None` when the tile type's case is not
-    /// built yet (part 8f3a4). The default is `map_option::get_tile_base_option` (cases 89-178).
-    fn tile_base_option(&self, x: i32, y: i32, tile_type: i32, tile: &Tile) -> Option<i32> {
+    /// `GetTileBaseOption(x, y, tileType, tileCache)`: the option of a tile. The default is `map_option::get_tile_base_option`
+    /// (parts 8f3a3 and 8f3a4).
+    fn tile_base_option(&self, x: i32, y: i32, tile_type: i32, tile: &Tile) -> i32 {
         crate::map_option::get_tile_base_option(self, x, y, tile_type, tile)
     }
 }
@@ -358,12 +357,12 @@ fn get_wall_type<E: MapEnv + ?Sized>(env: &E, i: i32, tc: &Tile, acc: &mut Acc) 
     }
 }
 
-/// `GetTileType(i, j, tileCache, ...)` (1926-1987). `None` when the tile's option needs a case not built yet.
-fn get_tile_type<E: MapEnv + ?Sized>(env: &E, i: i32, j: i32, tc: &Tile, acc: &mut Acc) -> Option<()> {
+/// `GetTileType(i, j, tileCache, ...)` (1926-1987).
+fn get_tile_type<E: MapEnv + ?Sized>(env: &E, i: i32, j: i32, tc: &Tile, acc: &mut Acc) {
     let lay = env.layers();
     let t = env.tables();
     if (lay.show_unbreakable_wall && tc.wall == 350) || !tc.active() {
-        return Some(());
+        return;
     }
     let mut num = tc.tile_type as i32;
     acc.base_type = t.tile_lookup[num as usize] as i32;
@@ -373,7 +372,7 @@ fn get_tile_type<E: MapEnv + ?Sized>(env: &E, i: i32, j: i32, tc: &Tile, acc: &m
     }
     if flag {
         acc.base_type = 0;
-        return Some(());
+        return;
     }
     match num {
         5 => {
@@ -381,7 +380,7 @@ fn get_tile_type<E: MapEnv + ?Sized>(env: &E, i: i32, j: i32, tc: &Tile, acc: &m
                 acc.base_option = 1;
             }
             acc.new_color = tc.color() as i32;
-            return Some(());
+            return;
         }
         51 | 697 => {
             if (i + j) % 2 == 0 {
@@ -402,15 +401,13 @@ fn get_tile_type<E: MapEnv + ?Sized>(env: &E, i: i32, j: i32, tc: &Tile, acc: &m
         _ => {}
     }
     if acc.base_type != 0 {
-        acc.base_option = env.tile_base_option(i, j, num, tc)?;
+        acc.base_option = env.tile_base_option(i, j, num, tc);
         acc.new_color = if num == 160 { 0 } else { tc.color() as i32 };
     }
-    Some(())
 }
 
 /// `CreateMapTile(i, j, Light, backgroundOverride)` (1901-1925): the copy's record of the tile at `(i, j)`, from the
-/// native tile `tile` and the light byte `light`. `background_override` 0 means none (vanilla's default). `None` when a
-/// tile's option is not built yet (8f3a4).
+/// native tile `tile` and the light byte `light`. `background_override` 0 means none (vanilla's default).
 pub fn create_map_tile<E: MapEnv + ?Sized>(
     env: &E,
     i: i32,
@@ -418,9 +415,9 @@ pub fn create_map_tile<E: MapEnv + ?Sized>(
     tile: &Tile,
     light: u8,
     background_override: i32,
-) -> Option<MapTile> {
+) -> MapTile {
     let mut acc = Acc { new_color: 0, new_light: light as i32, base_type: 0, base_option: 0 };
-    get_tile_type(env, i, j, tile, &mut acc)?;
+    get_tile_type(env, i, j, tile, &mut acc);
     if acc.base_type == 0 {
         get_wall_type(env, i, tile, &mut acc);
     }
@@ -433,7 +430,7 @@ pub fn create_map_tile<E: MapEnv + ?Sized>(
             background_override
         };
     }
-    Some(MapTile::create((acc.base_type + acc.base_option) as u16, acc.new_light as u8, acc.new_color as u8))
+    MapTile::create((acc.base_type + acc.base_option) as u16, acc.new_light as u8, acc.new_color as u8)
 }
 
 #[cfg(test)]
@@ -638,7 +635,7 @@ mod tests {
         fx.zones = SceneZones::default();
         // Tile type 4: lookup 5, option 0 (case 4 is 0), colour 3.
         let tile = active_tile(4, 3);
-        let mt = create_map_tile(&fx, 10, 10, &tile, 200, 0).expect("part 1 or default");
+        let mt = create_map_tile(&fx, 10, 10, &tile, 200, 0);
         assert_eq!(mt.tile_type, 5);
         assert_eq!(mt.light, 200);
         assert_eq!(mt.color(), 3);
@@ -650,7 +647,7 @@ mod tests {
         let mut fx = Fx::new();
         fx.t.tile_option_counts[160] = 9;
         let tile = active_tile(160, 7);
-        let mt = create_map_tile(&fx, 3, 4, &tile, 255, 0).unwrap();
+        let mt = create_map_tile(&fx, 3, 4, &tile, 255, 0);
         // Option (3 + 4) % 9 = 7 (case 160); the colour is dropped for 160.
         assert_eq!(mt.tile_type, 161 + 7);
         assert_eq!(mt.color(), 0);
@@ -661,7 +658,7 @@ mod tests {
         let mut fx = Fx::new();
         fx.mushroom = true;
         let tile = active_tile(5, 2);
-        let mt = create_map_tile(&fx, 0, 0, &tile, 255, 0).unwrap();
+        let mt = create_map_tile(&fx, 0, 0, &tile, 255, 0);
         assert_eq!(mt.tile_type, 6 + 1);
         assert_eq!(mt.color(), 2);
     }
@@ -672,7 +669,7 @@ mod tests {
         // Invisible block (b_header3 0x20) on an active tile: no base type, then no wall, then the sky (j < surface).
         let mut tile = active_tile(4, 0);
         tile.b_header3 = 0x20 | 0x80;
-        let mt = create_map_tile(&fx, 5, 10, &tile, 40, 0).unwrap();
+        let mt = create_map_tile(&fx, 5, 10, &tile, 40, 0);
         // Depth 10 of surface 1000: 255 * 0.01 = 2.55 -> 2.
         assert_eq!(mt.tile_type, 3200 + 2);
         // Fullbright block is not applied to an invisible block: the light is the sky's 255 anyway, check the sky
@@ -685,7 +682,7 @@ mod tests {
         let fx = Fx::new();
         let mut tile = active_tile(4, 0);
         tile.b_header3 = 0x80;
-        let mt = create_map_tile(&fx, 0, 0, &tile, 10, 0).unwrap();
+        let mt = create_map_tile(&fx, 0, 0, &tile, 10, 0);
         assert_eq!(mt.light, 255);
         assert_eq!(mt.tile_type, 5);
     }
@@ -696,7 +693,7 @@ mod tests {
         let mut tile = Tile::default();
         tile.liquid = 200;
         tile.b_header = 2 << 5; // liquid type 2 (honey)
-        let mt = create_map_tile(&fx, 0, 0, &tile, 90, 0).unwrap();
+        let mt = create_map_tile(&fx, 0, 0, &tile, 90, 0);
         assert_eq!(mt.tile_type, 2400 + 2);
         assert_eq!(mt.light, 90);
     }
@@ -706,10 +703,10 @@ mod tests {
         let fx = Fx::new();
         let mut tile = Tile { wall: 27, ..Tile::default() };
         tile.b_header = 6; // wall colour 6
-        let odd = create_map_tile(&fx, 3, 0, &tile, 255, 0).unwrap();
+        let odd = create_map_tile(&fx, 3, 0, &tile, 255, 0);
         assert_eq!(odd.tile_type, 1200 + 27 + 1);
         assert_eq!(odd.color(), 6);
-        let even = create_map_tile(&fx, 4, 0, &tile, 255, 0).unwrap();
+        let even = create_map_tile(&fx, 4, 0, &tile, 255, 0);
         assert_eq!(even.tile_type, 1200 + 27);
     }
 
@@ -718,7 +715,7 @@ mod tests {
         let fx = Fx::new();
         let mut tile = Tile { wall: 21, ..Tile::default() };
         tile.b_header = 9;
-        let mt = create_map_tile(&fx, 0, 0, &tile, 255, 0).unwrap();
+        let mt = create_map_tile(&fx, 0, 0, &tile, 255, 0);
         assert_eq!(mt.tile_type, 1200 + 21);
         assert_eq!(mt.color(), 0);
     }
@@ -728,11 +725,11 @@ mod tests {
         let mut fx = Fx::new();
         let tile = Tile::default();
         // Empty tile at depth 500 (surface 1000): sky entry 3200 + 255 * 0.5 = 127.5 -> 127, light 255.
-        let mt = create_map_tile(&fx, 0, 500, &tile, 30, 0).unwrap();
+        let mt = create_map_tile(&fx, 0, 500, &tile, 30, 0);
         assert_eq!(mt.tile_type, 3200 + 127);
         assert_eq!(mt.light, 255);
         fx.layers.remix_world = true;
-        let remix = create_map_tile(&fx, 0, 500, &tile, 30, 0).unwrap();
+        let remix = create_map_tile(&fx, 0, 500, &tile, 30, 0);
         assert_eq!(remix.tile_type, 100);
         assert_eq!(remix.light, 5);
     }
@@ -740,7 +737,7 @@ mod tests {
     #[test]
     fn background_override_is_used_as_is() {
         let fx = Fx::new();
-        let mt = create_map_tile(&fx, 0, 500, &Tile::default(), 30, 1234).unwrap();
+        let mt = create_map_tile(&fx, 0, 500, &Tile::default(), 30, 1234);
         assert_eq!(mt.tile_type, 1234);
         assert_eq!(mt.light, 30);
     }
@@ -748,7 +745,7 @@ mod tests {
     #[test]
     fn underworld_is_hell_with_the_light_kept() {
         let fx = Fx::new();
-        let mt = create_map_tile(&fx, 0, 2100, &Tile::default(), 33, 0).unwrap();
+        let mt = create_map_tile(&fx, 0, 2100, &Tile::default(), 33, 0);
         assert_eq!(mt.tile_type, 4100);
         assert_eq!(mt.light, 33);
     }
@@ -758,14 +755,14 @@ mod tests {
         let mut fx = Fx::new();
         // Surface 1000, rock 1500: depth 1200 is the dirt layer. The copy holds snow (147) one tile away.
         fx.map_type = |x, _| if x == 10 + 24 { 147 } else { 0 };
-        let mt = create_map_tile(&fx, 10, 1200, &Tile::default(), 20, 0).unwrap();
+        let mt = create_map_tile(&fx, 10, 1200, &Tile::default(), 20, 0);
         assert_eq!(mt.tile_type, 3500 + 255);
         // No snow in the copy: dirt + 0.
         fx.map_type = |_, _| 0;
-        let none = create_map_tile(&fx, 10, 1200, &Tile::default(), 20, 0).unwrap();
+        let none = create_map_tile(&fx, 10, 1200, &Tile::default(), 20, 0);
         assert_eq!(none.tile_type, 3500);
         // Rock layer (depth 1600) with no snow: the rock entry.
-        let rock = create_map_tile(&fx, 10, 1600, &Tile::default(), 20, 0).unwrap();
+        let rock = create_map_tile(&fx, 10, 1600, &Tile::default(), 20, 0);
         assert_eq!(rock.tile_type, 3800);
     }
 
@@ -774,10 +771,10 @@ mod tests {
         let mut fx = Fx::new();
         fx.scene = capture_scene_state((10, 1200), 3000);
         // Inside the area: snowiness 0.5 -> 127 (truncated from 127.5).
-        let inside = create_map_tile(&fx, 10, 1200, &Tile::default(), 20, 0).unwrap();
+        let inside = create_map_tile(&fx, 10, 1200, &Tile::default(), 20, 0);
         assert_eq!(inside.tile_type, 3500 + 127);
         // Outside the area the copy is scanned: with no snow there, dirt + 0.
-        let outside = create_map_tile(&fx, 500, 1200, &Tile::default(), 20, 0).unwrap();
+        let outside = create_map_tile(&fx, 500, 1200, &Tile::default(), 20, 0);
         assert_eq!(outside.tile_type, 3500);
     }
 
@@ -786,47 +783,21 @@ mod tests {
         let mut fx = Fx::new();
         fx.map_type = |_, _| 147;
         fx.layers.generating_world = true;
-        let mt = create_map_tile(&fx, 10, 1200, &Tile::default(), 20, 0).unwrap();
+        let mt = create_map_tile(&fx, 10, 1200, &Tile::default(), 20, 0);
         assert_eq!(mt.tile_type, 3500);
     }
 
     #[test]
-    fn part_two_type_is_none() {
-        // Type 227 is a part 8f3a4 case: the fixture's stub answers Some(0), so the None path is checked on an env
-        // whose hook says None for it.
-        struct Gap(Fx);
-        impl MapEnv for Gap {
-            fn tables(&self) -> &MapTables {
-                self.0.tables()
-            }
-            fn layers(&self) -> WorldLayers {
-                self.0.layers()
-            }
-            fn zones(&self) -> SceneZones {
-                self.0.zones()
-            }
-            fn scene(&self) -> SceneCapture {
-                self.0.scene()
-            }
-            fn map_type(&self, x: i32, y: i32) -> u16 {
-                self.0.map_type(x, y)
-            }
-            fn is_mushroom_tree(&self, x: i32, y: i32) -> bool {
-                self.0.is_mushroom_tree(x, y)
-            }
-            fn cactus_type(&self, x: i32, y: i32, fx: i32, fy: i32) -> Cactus {
-                self.0.cactus_type(x, y, fx, fy)
-            }
-            fn biome_influence(&self, a: i32, b: i32, c: i32, d: i32) -> BiomeInfluence {
-                self.0.biome_influence(a, b, c, d)
-            }
-            fn tile_base_option(&self, _x: i32, _y: i32, tile_type: i32, _tile: &Tile) -> Option<i32> {
-                if tile_type == 227 { None } else { Some(0) }
-            }
-        }
-        let gap = Gap(Fx::new());
-        assert_eq!(create_map_tile(&gap, 0, 0, &active_tile(227, 1), 255, 0), None);
-        assert!(create_map_tile(&gap, 0, 0, &active_tile(4, 1), 255, 0).is_some());
+    fn part_two_types_take_their_option_from_the_frame() {
+        // Type 227 is a part 8f3a4 case (`frameX / 34`): the fixture lookup is t + 1, so 227 + 10 = 238.
+        let fx = Fx::new();
+        let mut tile = active_tile(227, 1);
+        tile.frame_x = 340;
+        assert_eq!(create_map_tile(&fx, 0, 0, &tile, 255, 0).tile_type, 238);
+        // Type 184 (`frameX / 22`, frame X 66 is not the 627 case): 185 + 3 = 188.
+        let mut tile = active_tile(184, 1);
+        tile.frame_x = 66;
+        assert_eq!(create_map_tile(&fx, 0, 0, &tile, 255, 0).tile_type, 188);
     }
 
     #[test]
@@ -834,18 +805,18 @@ mod tests {
         let fx = Fx::new();
         let mut tile = active_tile(184, 4);
         tile.frame_x = 22 * 10;
-        let mt = create_map_tile(&fx, 0, 0, &tile, 255, 0).unwrap();
+        let mt = create_map_tile(&fx, 0, 0, &tile, 255, 0);
         assert_eq!(mt.tile_type, 628);
     }
 
     #[test]
     fn tile_51_on_even_parity_falls_to_background() {
         let fx = Fx::new();
-        let mt = create_map_tile(&fx, 2, 2, &active_tile(51, 0), 60, 0).unwrap();
+        let mt = create_map_tile(&fx, 2, 2, &active_tile(51, 0), 60, 0);
         assert_eq!(mt.tile_type, 3200 + 0);
         assert_eq!(mt.light, 255);
         // Odd parity keeps the tile.
-        let odd = create_map_tile(&fx, 3, 2, &active_tile(51, 0), 60, 0).unwrap();
+        let odd = create_map_tile(&fx, 3, 2, &active_tile(51, 0), 60, 0);
         assert_eq!(odd.tile_type, 52);
     }
 }

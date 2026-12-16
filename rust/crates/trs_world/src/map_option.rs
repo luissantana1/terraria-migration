@@ -3,27 +3,29 @@
 //! 529, 530, 19, 15, 518, 519, 4, 572, 21, 441, 467, 468, 560, 28, 653, 27, 31, 696, 26, 695, 137, 82, 83, 84, 591,
 //! 105, 133, 134, 149, 165, 693, 694, 178).
 //!
-//! The rest of the method (case labels 184 and on, lines 2533-3030) is part 8f3a4. Those labels are listed in
-//! [`PART2_TYPES`]: for them [`get_tile_base_option`] returns `None`, so no option is made from a wrong default. A tile
-//! type with no label in either part keeps the C# default of 0 (`baseOption` starts at 0 in `CreateMapTile`).
+//! The rest of the method (case labels 184 and on, lines 2533-3030) is part 8f3a4, the `part2` functions below. Its
+//! labels are listed in [`PART2_TYPES`]. A tile type with no label in either part keeps the C# default of 0
+//! (`baseOption` starts at 0 in `CreateMapTile`).
 //!
 //! The inputs come through [`MapEnv`]: the scene zones, the world layers (`maxTilesX`, `beachDistance`), the cactus
-//! type and the biome influence (WorldGen helpers, caller inputs). The tile is the native [`Tile`].
+//! type and the biome influence (WorldGen helpers, caller inputs). Part 2 reads only the tile's frame. The tile is the
+//! native [`Tile`].
 
 use crate::map_colour::MapEnv;
 use crate::tile::Tile;
 
-/// The case labels of `GetTileBaseOption` that part 8f3a4 covers (lines 2533-3030): `None` until it is built.
+/// The case labels of `GetTileBaseOption` that part 8f3a4 covers (lines 2533-3030), dispatched to [`part2`].
 pub const PART2_TYPES: &[i32] = &[
     184, 650, 649, 185, 186, 647, 187, 648, 227, 129, 240, 242, 440, 457, 453, 419, 428, 420, 423, 493, 548, 597,
 ];
 
-/// `GetTileBaseOption(x, y, tileType, tileCache, ref baseOption)`, part 1. `None` when `tile_type` is a part 2 label.
-pub fn get_tile_base_option<E: MapEnv + ?Sized>(env: &E, x: i32, y: i32, tile_type: i32, tc: &Tile) -> Option<i32> {
+/// `GetTileBaseOption(x, y, tileType, tileCache, ref baseOption)`: the option of a tile type (parts 1 and 2).
+pub fn get_tile_base_option<E: MapEnv + ?Sized>(env: &E, x: i32, y: i32, tile_type: i32, tc: &Tile) -> i32 {
     if PART2_TYPES.contains(&tile_type) {
-        return None;
+        part2(tile_type, tc)
+    } else {
+        part1(env, x, y, tile_type, tc)
     }
-    Some(part1(env, x, y, tile_type, tc))
 }
 
 /// Cases 82, 83, 84 and 178: the `if`/`else` band chain over the frame X in steps of 18.
@@ -276,6 +278,202 @@ fn part1<E: MapEnv + ?Sized>(env: &E, x: i32, y: i32, tile_type: i32, tc: &Tile)
     }
 }
 
+/// Case 650, and case 185 when frame Y is below 18: the frame X / 18 groups.
+fn case650(num: i32) -> i32 {
+    if num < 6 || (28..=32).contains(&num) {
+        0
+    } else if num < 12 || (33..=35).contains(&num) {
+        1
+    } else if num < 28 {
+        2
+    } else if num < 48 {
+        3
+    } else if num < 54 {
+        4
+    } else if num < 72 {
+        0
+    } else if num == 72 {
+        1
+    } else if num < 78 {
+        11
+    } else {
+        0
+    }
+}
+
+/// Case 649, and case 185 when frame Y is 18 or more: the group number from frame X / 36 and frame Y / 18 - 1.
+fn case649(num: i32) -> i32 {
+    if num < 6 || matches!(num, 19..=24 | 33 | 38 | 39 | 40) {
+        0
+    } else if num < 16 {
+        2
+    } else if num < 19 || num == 31 || num == 32 {
+        1
+    } else if num < 31 {
+        3
+    } else if num < 38 {
+        4
+    } else if num < 59 {
+        0
+    } else if num < 62 {
+        1
+    } else if num < 65 {
+        11
+    } else {
+        0
+    }
+}
+
+/// Case 186 and 647: the group from frame X / 54.
+fn case186(num: i32) -> i32 {
+    if num < 7 {
+        2
+    } else if num < 22 || (33..=35).contains(&num) {
+        0
+    } else if num < 25 {
+        1
+    } else if num == 25 {
+        5
+    } else if num < 32 {
+        3
+    } else {
+        0
+    }
+}
+
+/// Case 187 and 648: the group from frame X / 54 plus frame Y / 36 times 36.
+fn case187(num: i32) -> i32 {
+    if num < 3 || (14..=16).contains(&num) {
+        0
+    } else if num < 6 {
+        6
+    } else if num < 9 {
+        7
+    } else if num < 14 {
+        4
+    } else if num < 18 {
+        4
+    } else if num < 23 {
+        8
+    } else if num < 25 {
+        0
+    } else if num < 29 {
+        1
+    } else if num < 47 {
+        0
+    } else if num < 50 {
+        1
+    } else if num < 52 {
+        10
+    } else if num < 55 {
+        2
+    } else {
+        0
+    }
+}
+
+/// Case 240: the group from frame X / 54 plus frame Y / 54 times 36. The `return`s of the C# switch are early exits
+/// with the value set so far, which is 0 for a number with no label (the C# default of `baseOption`).
+fn case240(num: i32) -> i32 {
+    if (0..=11).contains(&num) || (47..=53).contains(&num) || matches!(num, 72 | 73 | 75) {
+        0
+    } else if !(12..=15).contains(&num) && !(18..=35).contains(&num) && !(63..=71).contains(&num) {
+        match num {
+            // The C# `break` of the inner switch: the value falls to the `baseOption = 1` after the block.
+            74 | 76..=100 => 1,
+            16 | 17 => 2,
+            41..=45 => 3,
+            46 => 4,
+            _ => 0,
+        }
+    } else {
+        1
+    }
+}
+
+/// `GetTileBaseOption` cases 184 and on (lines 2533-3030): the option from the frame and the type, no inputs from the
+/// world. `tile_type` is one of [`PART2_TYPES`].
+fn part2(tile_type: i32, tc: &Tile) -> i32 {
+    let fx = tc.frame_x as i32;
+    let fy = tc.frame_y as i32;
+    match tile_type {
+        // `frameX < 22` gives 0 (and every negative frame X); the steps of 22 end at 242 (10); from 242 on, no branch.
+        184 => {
+            if fx < 242 {
+                (fx / 22).max(0)
+            } else {
+                0
+            }
+        }
+        650 => case650(fx / 18),
+        649 => case649(fx / 36 + (fy / 18 - 1) * 18),
+        185 => {
+            if fy < 18 {
+                case650(fx / 18)
+            } else {
+                case649(fx / 36 + (fy / 18 - 1) * 18)
+            }
+        }
+        186 | 647 => case186(fx / 54),
+        187 | 648 => case187(fx / 54 + (fy / 36) * 36),
+        227 => fx / 34,
+        129 => {
+            if fx >= 324 {
+                1
+            } else {
+                0
+            }
+        }
+        240 => case240(fx / 54 + (fy / 54) * 36),
+        242 => {
+            if fx / 106 == 0 && (22..=24).contains(&(fy / 72)) {
+                1
+            } else {
+                0
+            }
+        }
+        440 => (fx / 54).min(6),
+        457 => (fx / 36).min(4),
+        453 => (fx / 36).min(2),
+        419 => (fx / 18).min(2),
+        428 => (fy / 18).min(3),
+        420 => (fy / 18).min(5),
+        423 => (fy / 18).min(6),
+        493 => {
+            if fx < 18 {
+                0
+            } else if fx < 36 {
+                1
+            } else if fx < 54 {
+                2
+            } else if fx < 72 {
+                3
+            } else if fx < 90 {
+                4
+            } else {
+                5
+            }
+        }
+        548 => {
+            if fx / 54 < 7 {
+                0
+            } else {
+                1
+            }
+        }
+        597 => {
+            let num = fx / 54;
+            // C# `(uint)num <= 10u`: a negative number is out of range.
+            if (0..=10).contains(&num) {
+                num
+            } else {
+                0
+            }
+        }
+        _ => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -344,7 +542,7 @@ mod tests {
     }
 
     fn opt(env: &Env, x: i32, y: i32, t: i32, fx: i32, fy: i32) -> i32 {
-        get_tile_base_option(env, x, y, t, &tile(fx, fy)).expect("part 1 type")
+        get_tile_base_option(env, x, y, t, &tile(fx, fy))
     }
 
     #[test]
@@ -584,13 +782,104 @@ mod tests {
     }
 
     #[test]
-    fn part_two_types_are_none_and_unlabelled_types_are_zero() {
+    fn part_two_types_are_built_and_unlabelled_types_are_zero() {
         let e = Env::new();
-        for t in [184, 227, 597] {
-            assert_eq!(get_tile_base_option(&e, 0, 0, t, &tile(0, 0)), None, "type {t}");
-        }
+        assert_eq!(PART2_TYPES.len(), 22);
         // A type with no label in part 1 or part 2 keeps the default 0.
-        assert_eq!(get_tile_base_option(&e, 0, 0, 3, &tile(0, 0)), Some(0));
-        assert_eq!(get_tile_base_option(&e, 0, 0, 300, &tile(0, 0)), Some(0));
+        assert_eq!(opt(&e, 0, 0, 3, 216, 36), 0);
+        assert_eq!(opt(&e, 0, 0, 300, 216, 36), 0);
+    }
+
+    #[test]
+    fn case_184_steps_of_22_up_to_242() {
+        let e = Env::new();
+        assert_eq!(opt(&e, 0, 0, 184, 0, 0), 0);
+        assert_eq!(opt(&e, 0, 0, 184, 21, 0), 0);
+        assert_eq!(opt(&e, 0, 0, 184, 22, 0), 1);
+        assert_eq!(opt(&e, 0, 0, 184, 241, 0), 10);
+        assert_eq!(opt(&e, 0, 0, 184, 242, 0), 0);
+        assert_eq!(opt(&e, 0, 0, 184, -5, 0), 0);
+    }
+
+    #[test]
+    fn case_650_and_185_frame_x_groups_of_18() {
+        let e = Env::new();
+        assert_eq!(opt(&e, 0, 0, 650, 0, 0), 0);
+        assert_eq!(opt(&e, 0, 0, 650, 216, 0), 2); // num 12
+        assert_eq!(opt(&e, 0, 0, 650, 504, 0), 0); // num 28
+        assert_eq!(opt(&e, 0, 0, 650, 594, 0), 1); // num 33
+        assert_eq!(opt(&e, 0, 0, 650, 1080, 0), 0); // num 60
+        assert_eq!(opt(&e, 0, 0, 650, 1296, 0), 1); // num 72
+        assert_eq!(opt(&e, 0, 0, 650, 1350, 0), 11); // num 75
+        assert_eq!(opt(&e, 0, 0, 650, 1440, 0), 0); // num 80
+        // 185 with frame Y below 18 is the 650 chain; from 18 on it is the 649 chain.
+        assert_eq!(opt(&e, 0, 0, 185, 216, 0), 2);
+        assert_eq!(opt(&e, 0, 0, 185, 0, 36), 1); // 649 num 18
+    }
+
+    #[test]
+    fn case_649_uses_frame_y_rows() {
+        let e = Env::new();
+        assert_eq!(opt(&e, 0, 0, 649, 0, 18), 0); // num 0
+        assert_eq!(opt(&e, 0, 0, 649, 0, 36), 1); // num 18
+        assert_eq!(opt(&e, 0, 0, 649, 0, 54), 4); // num 36
+    }
+
+    #[test]
+    fn case_186_and_647_and_187_and_648() {
+        let e = Env::new();
+        assert_eq!(opt(&e, 0, 0, 186, 0, 0), 2);
+        assert_eq!(opt(&e, 0, 0, 186, 54 * 25, 0), 5);
+        assert_eq!(opt(&e, 0, 0, 186, 54 * 26, 0), 3);
+        assert_eq!(opt(&e, 0, 0, 186, 54 * 32, 0), 0);
+        assert_eq!(opt(&e, 0, 0, 647, 54 * 25, 0), 5);
+        assert_eq!(opt(&e, 0, 0, 187, 0, 0), 0);
+        assert_eq!(opt(&e, 0, 0, 187, 54 * 6, 0), 7);
+        assert_eq!(opt(&e, 0, 0, 187, 54 * 11, 36), 1); // num 47
+        assert_eq!(opt(&e, 0, 0, 187, 54 * 5, 36), 0); // num 41: 29 to 46 give 0
+        assert_eq!(opt(&e, 0, 0, 648, 54 * 11, 36), 1);
+    }
+
+    #[test]
+    fn case_240_by_group_and_default_zero() {
+        let e = Env::new();
+        assert_eq!(opt(&e, 0, 0, 240, 0, 0), 0); // num 0
+        assert_eq!(opt(&e, 0, 0, 240, 13 * 54, 0), 1); // num 13: 12 to 15 are 1
+        assert_eq!(opt(&e, 0, 0, 240, 16 * 54, 0), 2); // num 16
+        assert_eq!(opt(&e, 0, 0, 240, 270, 54), 3); // num 41
+        assert_eq!(opt(&e, 0, 0, 240, 540, 54), 4); // num 46
+        assert_eq!(opt(&e, 0, 0, 240, 2052, 54), 1); // num 74
+        assert_eq!(opt(&e, 0, 0, 240, 1404, 54), 0); // num 62: no label
+        assert_eq!(opt(&e, 0, 0, 240, 65 * 54, 54), 0); // num 101: no label
+    }
+
+    #[test]
+    fn case_242_frame_y_rows_22_to_24_in_the_first_column() {
+        let e = Env::new();
+        assert_eq!(opt(&e, 0, 0, 242, 0, 22 * 72), 1);
+        assert_eq!(opt(&e, 0, 0, 242, 106, 22 * 72), 0);
+        assert_eq!(opt(&e, 0, 0, 242, 0, 25 * 72), 0);
+    }
+
+    #[test]
+    fn case_227_129_493_548_597_and_the_min_cases() {
+        let e = Env::new();
+        assert_eq!(opt(&e, 0, 0, 227, 340, 0), 10);
+        assert_eq!(opt(&e, 0, 0, 129, 323, 0), 0);
+        assert_eq!(opt(&e, 0, 0, 129, 324, 0), 1);
+        assert_eq!(opt(&e, 0, 0, 493, 0, 0), 0);
+        assert_eq!(opt(&e, 0, 0, 493, 36, 0), 2);
+        assert_eq!(opt(&e, 0, 0, 493, 100, 0), 5);
+        assert_eq!(opt(&e, 0, 0, 548, 54 * 6, 0), 0);
+        assert_eq!(opt(&e, 0, 0, 548, 54 * 7, 0), 1);
+        assert_eq!(opt(&e, 0, 0, 597, 54 * 10, 0), 10);
+        assert_eq!(opt(&e, 0, 0, 597, 54 * 11, 0), 0);
+        assert_eq!(opt(&e, 0, 0, 440, 54 * 9, 0), 6);
+        assert_eq!(opt(&e, 0, 0, 457, 36 * 10, 0), 4);
+        assert_eq!(opt(&e, 0, 0, 453, 36 * 5, 0), 2);
+        assert_eq!(opt(&e, 0, 0, 419, 18 * 2, 0), 2);
+        assert_eq!(opt(&e, 0, 0, 428, 0, 18 * 5), 3);
+        assert_eq!(opt(&e, 0, 0, 420, 0, 18 * 9), 5);
+        assert_eq!(opt(&e, 0, 0, 423, 0, 18 * 6), 6);
     }
 }
