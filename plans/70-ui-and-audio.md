@@ -7362,6 +7362,14 @@ run against vanilla: no probe, no battery, no oracle (VALIDATION_RULES item 1). 
 ### Decisions needed (not decided here; nothing invented)
 1. **The XNA float-to-byte rounding of the constant colours:** `RULER_COLOR` (0.9 * 255 = 229.5, truncated to 229), `HC_COLOR` (0.1 * 255 = 25.5,
    truncated to 25). If XNA rounds, these are off by one (the ruler's blue, the hardcore colour's blue). To confirm; the constants are in one place.
+   **Answer (2026-12-15, 8e1d task; no code changed):** the repo cannot settle it. No FNA or XNA source is in the repo or on this
+   machine (a search for `Color.cs` under an Xna or FNA path, and for FNA sources, found nothing), and nothing named `PackHelper` is
+   in the Rust tree. What the repo does: every helper that builds a `Color` from floats truncates: `trs_ui/src/inworld.rs` `color_f`
+   ("the value times 255, truncated"), `trs_ui/src/slot.rs`, `trs_present/src/proj_draw_cases_a.rs` `color_f` (FNA, "truncated"),
+   `trs_present/src/gore.rs` (the XNA comment `(int)(v * 255)`), `trs_present/src/npc_draw_boss.rs`. The exact f32 products are
+   `0.9f * 255f = 229.5f` (truncation gives 229; round-half-even or half-away gives 230) and `0.1f * 255f = 25.5f` (25 truncated; 26
+   round-half-even). The repo's convention is truncation, which is what `RULER_COLOR` and `HC_COLOR` use. Not changed. **Decision
+   needed:** confirm truncation as the FNA rule (the repo's convention), or give a vanilla capture pixel that shows the rounding.
 2. **`masterColor` is a new client-kept UI-only value** (`MasterColor`, 1.0 start, ticked per tick, the Rarity -13 colour): it follows the
    decision 22 rule (not in the snapshot, the simulation does not read it). Confirm.
 3. **The instrument strings** come from `trs_lang` through the caller's `resolve` (vanilla resolves the key twice; the second is the identity).
@@ -7419,3 +7427,74 @@ to `mouse_text::test_support`, shared with the tooltip tests). This section is t
 8e1a DONE (`9aa749d`), 8e1b DONE (`0457479`), 8e1c DONE (`9740a9d`). Next: 8e1d (`GetLinesInfo` part 1: the header, the loadout share line,
 the social and damage lines, crit, speed, knockback: pristine 20835-21013). 8e1d needs the player's class damage and crit (a snapshot question,
 named in the 8e1 scope) before its code.
+
+## 8e1d status (2026-12-15): GetLinesInfo part 1 (Main.cs 20835-21013) DONE as pure functions (compile and unit tests only); code `b105f55`; no snapshot bump, no input bit, no CALL op, no ABI change, no new snapshot field, no client value, no live driver
+
+Code: `rust/crates/trs_ui/src/item_lines.rs` (new; `lib.rs` one line). Part 1 is the name, the loadout and favourite lines, social, the damage line, the crit line, the use-speed line and the knockback band. The `LineText` trait is the caller's strings (`Language.GetTextValue` keys, `Lang.tip/inter/misc[i]` as `LegacyTooltip.N`, `LegacyInterface.N`, `LegacyMisc.N`; `Item.GetHoverName` (the affix name is `trs_lang` `affix_name`); `Lang.GetItemNameValue`; the item's `ToolTip` lines).
+
+### What is in (exact)
+- `LineEnv { display_stack, name_color, loadout, chest_blocked, player: PlayerLineStats, world: WorldLineFlags }`; `Loadout::Outside` or `Inside { shared_from }` (the caller sets `Inside` when `tooltipContext >= 0 && canLoadoutShareAt[tooltipContext]`).
+- `get_lines_info(item, env, text) -> TooltipLines`: line 0 is the name (kind `Name`, colour `name_color`); every other line is white.
+- `Buf` mirrors `toolTipLine` and `numLines`: `numLines` starts at 1 (the shell's value), a write below the count overwrites, `numLines--` moves the count back.
+- Damage: `ToolTipDamageMultiplier` (a new static table `tooltip_damage_multiplier`, ItemID.cs 252; the ten items that differ), then `RapidAttackBonusDamage` (`apply_rapid_attack_bonus`, read only), then `(int)(weapon multiplier * damage + 5e-6)`, suffix `tip 2/3/4/53/55` (melee, ranged, magic, summon, other); the `type 71-74` gate needs `HasItem(905)`.
+- Crit: melee, ranged or magic: `crit(player) - held crit + visual crit`, with the revolver's bonus clamped to 0-100 (`tip 5`).
+- Use speed: `tip 6-13` by `useAnimation` (the whip rule: a summon needs `shoot` in `IS_A_WHIP`).
+- Knockback: `minionKB` for summons, the quiver and stake 1.1 truncation, the stealth term for type 3106 when the held item is 3106; the band is `tip 14-22`.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: exits 0, no errors (`Finished \`release\` profile [optimized] target(s) in 3.42s`).
+- `timeout 100 cargo test --release --lib -p trs_ui item_lines`: `test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 195 filtered out; finished in 0.00s` (at this commit).
+- Not run: any probe, `--mode ui-record`, the C# builds (no C# touched).
+- Fixtures (15 tests): sword, bow, magic staff, summon staff, whip, ammo arrow, the ammo-less 71-74 gate, favourite and chest-block, loadout (shared, shared-none, not in loadout), social and vanity, the name line, the non-weapon gate, the rapid bonus cap, the multiplier 162, the knockback bands. The expected values are worked from the pristine code; the strings are the keys (`LegacyTooltip.2` for `Lang.tip[2]`), since the English tables are the user's install and not in the repo.
+
+### Gaps (not done in 8e1d, and why)
+1. The damage and crit values are caller inputs (`PlayerLineStats`, decision 1 below); the snapshot does not carry them.
+2. `GetWeaponDamageMultiplier(item)` is evaluated by the caller for the item (it depends on the ammo and the class).
+3. The hover item's knockback change (`kbGlove`, `kbBuff`, the shroomite stealth scaling; Main.cs 20537-20553, 8e1c gap 2) is the caller's: `item.knock_back` is read as the caller passes it.
+4. `flag2` (a loadout item that is not shared and not a favourite) is set at 20856 and read nowhere in 20835-21568: not ported as state.
+5. `oldKB` (the shell's knockback argument) is not read in part 1 or part 2; part 3 (8e1f) to check.
+6. `ApplyRapidAttackBonus(damage, type)` is the read-only form (`increaseBonus` false); the bonus is raised on use, not in the tooltip.
+7. The draw record is not compared with vanilla; the strings are the caller's English.
+
+### Decisions needed (not decided here; nothing invented)
+1. **Which player values the damage and crit lines need, and where they come from.** The snapshot's `PlayerSnap` has `stealth`, `selected_item` (with the inventory rows: the held crit, the held type and `HasItem(905)` can come from them) and the world event bits (`SNAP_EVENT_EXPERT`, `SNAP_EVENT_GET_GOOD_WORLD`, `SNAP_EVENT_DD2_DOWNED_ANY`, `SNAP_EVENT_MASTER_MODE`); `npc_shop` is in the v52 container section; the Mechdusa flag is in the stations section. It does NOT have: `meleeCrit`, `rangedCrit`, `magicCrit` (the player record `melee_crit`, `ranged_crit`, `magic_crit` in `terraria_rs` player/record.rs has them, the snapshot does not), the damage multipliers used by `GetWeaponDamageMultiplier` (`meleeDamage`, `bowEffectiveDamage`, `gunEffectiveDamage`, `specialistEffectiveDamage` and the class damages), `rapidAttackBonus`, `minionKB`, `magicQuiver`, `manaCost`, `spaceGun` (part 2), `revolverCritChanceBonus`. Also not in the snapshot: `downedPlantBoss` and `tenthAnniversaryWorld` (part 2, the world flags). Options: (a) a snapshot section with those player numbers (a bump: ask first); (b) the caller computes the per-item multiplier and passes the values as now (no bump). Which one?
+2. **The loadout data** (`canLoadoutShareAt`, `GetSharedLoadoutItem`, the loadout that an item came from): not in the snapshot; the caller supplies `Loadout`. Who owns it (the client's loadout state)?
+3. **`name_color`** is the shell's `name_line` colour, computed by the caller; `GetLinesInfo` does not set the colour (vanilla sets it in the shell too). Confirm this split.
+
+## 8e1e status (2026-12-15): GetLinesInfo part 2 (Main.cs 21014-21242) DONE as pure functions (compile and unit tests only); code `02a793b`; no snapshot bump, no input bit, no CALL op, no ABI change, no new snapshot field, no client value, no live driver
+
+Code: `rust/crates/trs_ui/src/item_lines_part2.rs` (new), `item_lines.rs` (`get_lines_info` calls part 2; `Buf::count`), `lib.rs` one line. The part ends at the `if (item.prefix > 0)` line (21243), where 8e1f starts.
+
+### What is in (exact)
+- Fishing (`GameUI.PrecentFishingPower`, `GameUI.BaitRequired`), bait (`GameUI.BaitPower`).
+- Equip line: `tip 23`, or `tip 60` for type 854 and 3035 with a shop open; skipped for a loadout item (`flag`). The condition is the vanilla list (head, body, leg, accessory, `projHook`, mount, light or vanity pet) through `native_lookups::proj_hook`, `light_pet` and `vanity_pet` (the tables the item sorting already uses).
+- Tile wand (`tip 52` + the item name), quest (`inter 65`), vanity (`tip 24`), defence (`tip 25`), pick (`tip 26`), axe (`axe * 5`, `tip 27`), hammer (`tip 28`), tile boost (`+N` or `N`, `tip 54`).
+- Heal: type 3001 (`RestoresLifeRange`, with 120), else `RestoresLife`; `RestoresMana`; then the `Buffs`, `Healing`, `ManaHealing` or `Mount` chain (the mount line needs `MountID.Sets.Cart` to be false).
+- Mana: `UsesMana` with `(int)(mana * manaCost)`, excepted for types 127, 4347, 4348, 514 with the space gun.
+- Placement (`tip 33`, `34`, `35`), material (`tip 36`), wiring (`Wireable`: trigger or mechanism tiles, tile 105 only for a wireable statue), `Container` (21, 467), `WireTrigger` (441, 468).
+- The item's `ToolTip` lines, with `tip 59` for the first line of the Plantera-cursed items (`UsesCursedByPlanteraTooltip`) while Plantera is not down.
+- Tenth anniversary (238), Get Good (1127), Mechdusa (556, 557, 544; the 5334 branch: `numLines--`, the blank, `numLines--`, the text, `numLines++`, as vanilla).
+- DD2 (`misc 104`, for the DD2 types of 21198 while `downedDD2EventAnyDifficulty` is false), well fed (`misc 40` in expert mode).
+- Buff duration: `SecondDuration` or `MinuteDuration`, with `Math.Round` to even (`round_ties_even`).
+- Yoyo logo: the line " " gets kind `YoyoLogo` (the index is `yoyoLogo`). Expert (`GameUI.Expert`), master (`GameUI.Master`, rare -13).
+- The static tables: `projHook`, `lightPet`, `vanityPet` through `terraria_rs::item::native_lookups`; the rest from `content_sets` and `id_sets` (IS_A_WHIP, CART, WIRING_*, IS_WELL_FED, USES_CURSED_BY_PLANTERA_TOOLTIP, PLACE_TILE_ON_ALT_USE, IS_WIREABLE_STATUE, RAPID_ATTACK_BONUS_DAMAGE).
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: exits 0, no errors; `Finished \`release\` profile [optimized] target(s) in 3.36s`.
+- `timeout 100 cargo test --release --lib -p trs_ui item_lines_part2`: `test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.00s`.
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 230 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- Not run: any probe, `--mode ui-record`, the C# builds (no C# touched).
+- The commit message of `02a793b` says 19 tests; the count is 20 (this section is right).
+
+### Gaps (not done in 8e1e, and why)
+1. **The 5334 branch with no line below the name:** vanilla writes at index -1 (an exception); the port saturates at 0 and overwrites the name. No fixture reaches it; whether item 5334 can have no lines is not checked (it needs the item's data).
+2. **The split moved:** the plan's 8e1e row listed "buff, material, wiring, trigger" and the 8e1f row lists "prefix, expert, rare == -13, tenth anniversary, Mechdusa". In the pristine order, tenth anniversary, Mechdusa, the buff duration, the yoyo logo, expert and master come BEFORE the prefix (21184-21242), so they are in part 2 (the range the task gives). 8e1f starts at the prefix (21243).
+3. The duration and count arguments are whole numbers; the caller formats them as integers (`Math.Round` returns a whole double).
+4. The ToolTipDamageMultiplier table is in `item_lines.rs` (not in the generated `content_sets`, which is a generator output); move it there if the user prefers.
+5. The English strings and the draw are not compared with vanilla (the tests check the keys, the arguments, the order and the colours).
+
+### Decisions needed
+None new. The 8e1d decisions (1-3) still hold: the damage and crit inputs, the loadout data, the name colour.
+
+### Split (plan 70 "8e1 scope")
+8e1a DONE (`9aa749d`), 8e1b DONE (`0457479`), 8e1c DONE (`9740a9d`), 8e1d DONE (`b105f55`), 8e1e DONE (`02a793b`). Next: 8e1f (`GetLinesInfo` part 3: the prefix, expert, rare, tenth anniversary, Mechdusa and the loadout share hint, `if (true)`, the bestiary notes; pristine 21243-21568; it needs `oldKB` (gap 5 of 8e1d) and the prefix name (`trs_lang` `affix_name`); the decision on the damage inputs (8e1d decision 1) comes first).
