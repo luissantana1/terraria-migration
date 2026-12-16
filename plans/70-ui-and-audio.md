@@ -10384,3 +10384,31 @@ This supersedes the row sizes in `## 8f v58 status` (the fixed 256 x 9 player ro
 1. The list rule for NPC rows is `active` only, so an active NPC with no head still gets a row (rest values). Keep, or list only the NPCs with a head (smaller in the typical case)?
 2. Counts are u32 (as the pylon and revenge lists were in v58). u16 would save 6 bytes per list; keep u32 for consistency?
 3. Worst-case size grows by 464 bytes per tick (13064 vs 12600). Acceptable for the per-tick push, as open question 4 of `## 8f v58 status`?
+
+## 8f close-out 3 (2026-12-16): 8f is CLOSED, compile-only (decisions 122-125 built)
+Checked by the coordinator at 8135c2b: `cargo build --release --workspace` finished; `trs_ui` 579, `trs_world` 179, `terraria_rs` 1912 lib tests passed; no processes left; C# builds 0 errors (agent runs). NOT run: sweep (v56-v58 `CheckUi`), battery, play test, hash, vanilla compare of any draw or of a written `.map`, the plan 68 native-light byte check, live senders or drivers.
+
+### Built in this round
+| item | code | status |
+|---|---|---|
+| 8f3b `.map` read and write (flate2 1.1.10, miniz_oxide) + map edge rule (decision 124) | 2c38947, 997141f | 904b54d |
+| v58 reworked in place: length-prefixed active player and NPC icon rows, pylon and revenge lists (fixed part 4272, at rest 4304, worst case 13064) | 9b70ddc | 8135c2b |
+
+### Recorded engine differences and decided differences (the parent adds them to VALIDATION_RULES.md)
+1. The map reveal reads the NATIVE client light, with a possible ONE-FRAME lag (decision 125); the fill is paced by the caller's budget, not vanilla's 5 ms GPU-paced fill (125).
+2. Only the DEFAULT lighting mode feeds the map copy; white, retro and trippy (`LegacyLighting`) are not ported (125).
+3. The render cache (texture, change queues, refresh and clear flags) is client-kept like the copy (125).
+4. DECIDED DIFFERENCE: map copy reads outside the world answer empty / no snow where vanilla would throw (124).
+5. The loader reads release 326 raw-deflate files only; the bit-15 zlib-chunk variant is refused with a typed error; no legacy loaders (117).
+6. Written `.map` deflate bytes differ from .NET's `DeflateStream` (decompressed records equal); writes use `fs::write`, not temp-file-and-move.
+7. The `.map` writer reproduces vanilla's bytes including a LATENT VANILLA BUG: a flagged run reaching the row end writes no light bytes while the reader reads one per run tile (a vanilla file with such a run desyncs). Kept as vanilla.
+8. v58 inactive player rows no longer carry `lastDeathPostion` and flags; the map draws only active players.
+9. The type-134 boss-head chain loop stops at an out-of-range `ai[0]` where vanilla would throw (a crash case).
+
+### Open questions for the user
+1. The zlib-chunk (bit 15) `.map` variant: stay refused (recommended; neither sandbox file uses it) or port it.
+2. The latent run-end light desync: keep vanilla's bytes (as built) or write the missing light byte (a stated difference).
+3. `miniz_oxide` resolved to 0.9.1 (flate2 1.1.10's default), not the 0.8.9 decision 122 named; the lock diff only adds crates (adler2, crc32fast, flate2, miniz_oxide, simd-adler32, zlib-rs optional): accept.
+4. v58 NPC rows list every active NPC (including those with no head); u32 counts (u16 would save 6 bytes per list): keep.
+5. Not asked yet: the world id check against the sandbox `.wld`; the caller duties of the map file (mapEnabled and cloud gate, player folder and name, `.map.bad` copy on error, clear at worldgen) wait for the client driver.
+6. Still waiting for the user's go: the plan 68 native-light byte check, the ui-record compare of every 8f draw, the fixture-world colour check, the full gate for v56-v58 and kinds 16-19, ops 17-19, and the live senders and drivers.
