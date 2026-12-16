@@ -8331,7 +8331,7 @@ None new. Decision 13 of 8e2e (no fade; a visibility cut at 600) is followed.
 2. **The item tag is not built.** `ChatMessageContainer` keeps the parsed `ItemOptions` but not the built `ItemTag` (the defaulted record, the stack, the rolled prefix: `chat_item::build_item_tag`, which needs the RNG). The `item_box` callback is where the caller supplies the tag; nothing in the monitor does it yet. Decision 11 of 8e2b stays open for the rolls.
 3. The item's name (`AffixName`) and the `Item.Name` of the hover are the caller's (`trs_lang`, 8b5).
 4. `animated` (`Main.itemAnimations[type] != null`) is the callback's.
-5. The `Kind::Glyph` snippets in the monitor use the default glyph parameters (`GlyphParams::default()`); `GlyphsScale`/`GlyphsOffset` are 1/0 in the chat (8e2c), so this matches vanilla's chat draw, but no compare has been run.
+5. The `Kind::Glyph` snippets in the monitor use the default glyph parameters (`GlyphParams::default()`). The chat's `GlyphsScale`/`GlyphsOffset` values were NOT checked against the pristine source in this section: check them before a compare.
 6. No vanilla compare: no draw record of a chat scene.
 7. `ChatDrawIn::mouse_left` and `mouse_left_release` are the caller's (`Main.mouseLeft`, `mouseLeftRelease`); the port does not read them.
 
