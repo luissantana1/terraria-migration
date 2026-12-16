@@ -826,8 +826,11 @@ pub const PLAYER_ENTRY_SHOP_BUY: i32 = 904;
 /// Validation subset: every verdict declines (see `player/craft_cmd.rs`).
 pub const PLAYER_ENTRY_CRAFT: i32 = 905;
 /// Kind L `REFORGE` (plan 70 8d6d, decisions 86-87 and 89): the reforge button's click (`Main.DrawInventory` 42527-42560), run as
-/// entry [`PLAYER_ENTRY_REFORGE`]. Validation subset: every verdict declines (see `player/reforge_cmd.rs`); 907 is not wired.
+/// entry [`PLAYER_ENTRY_REFORGE`]. Validation subset: every verdict declines (see `player/reforge_cmd.rs`).
 pub const PLAYER_ENTRY_REFORGE: i32 = 906;
+/// Kind M `RESPAWN_SKIP` (plan 70 8e1 follow-up C, decision 95): the jump on the death screen, `Player.SkipRespawnTime`, run as entry
+/// [`PLAYER_ENTRY_RESPAWN_SKIP`]. Native (sim fields only: `respawnTimer`, `releaseJump`); see `player/respawn_skip_cmd.rs`.
+pub const PLAYER_ENTRY_RESPAWN_SKIP: i32 = 907;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1781,6 +1784,10 @@ pub const PLAYER_LOCAL_CMD_CRAFT: u16 = 11;
 /// negative), `ints[2]` the facts word of `player/reforge_cmd.rs` (`ReforgeWord`: bit 0 the reforge menu is open, bit 1
 /// `reforgeCooldown <= 0`, bit 2 pending inventory actions). No input bit.
 pub const PLAYER_LOCAL_CMD_REFORGE: u16 = 12;
+/// Kind M `RESPAWN_SKIP` (plan 70 8e1 follow-up C, decision 95): the death screen's jump click (`Main.DrawInterface_35_YouDied`), run as
+/// entry [`PLAYER_ENTRY_RESPAWN_SKIP`]. `ints[0]` the facts word of `player/respawn_skip_cmd.rs` (`SkipWord`: bit 0 `AllowsRespawnTimerSkip()`,
+/// bit 1 the jump edge), `ints[1]` and `ints[2]` reserved (0). No input bit.
+pub const PLAYER_LOCAL_CMD_RESPAWN_SKIP: u16 = 13;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2831,6 +2838,7 @@ pub mod shop_buy;
 pub mod craft_cmd;
 pub mod craft_native;
 pub mod reforge_cmd;
+pub mod respawn_skip_cmd;
 pub mod pick_movement;
 pub(crate) mod minecart;
 pub(crate) mod minecart_table;

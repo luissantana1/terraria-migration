@@ -214,7 +214,8 @@ mod reforge_tests {
         assert_eq!(PLAYER_ENTRY_REFORGE, 906);
         assert!(super::super::u56_slot::admits(PLAYER_ENTRY_REFORGE));
         assert!(player_admitted(PLAYER_ENTRY_REFORGE));
-        assert!(!player_admitted(PLAYER_ENTRY_REFORGE + 1), "907 is not wired");
+        assert!(player_admitted(PLAYER_ENTRY_RESPAWN_SKIP), "907 is the respawn skip (kind 13)");
+        assert!(!player_admitted(PLAYER_ENTRY_REFORGE + 2), "908 is not wired");
         assert_eq!(player_item_rows(PLAYER_ENTRY_REFORGE), PLAYER_ITEM_ROWS_ABI33);
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_REFORGE, reserved: 0, ints: [40, 0, 0b11] };
         let a = reforge_entry_args(&cmd);
