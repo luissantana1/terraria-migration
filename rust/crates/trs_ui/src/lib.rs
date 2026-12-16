@@ -36,6 +36,7 @@ pub mod layers;
 pub mod list;
 pub mod misc;
 pub mod mouse_over;
+pub mod npc_chat;
 pub mod npc_hover;
 pub mod mouse_text;
 pub mod slot;
