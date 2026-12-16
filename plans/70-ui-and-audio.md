@@ -7127,3 +7127,29 @@ Layout (`sim/snapshot.rs`, little-endian; v53 plus the stations record of v54):
 ### Handoff
 - Decisions needed: items 3, 4, 5, 6, 8, 9 and 11 above; the go for the live senders and the layer driver (items 1-2, on the playable client, decision 63); the approval of CALL op 14 (or keep the reforge managed); the go for the full gate set at the end of 8d (item 12).
 - `CLAUDE.md` still says v53 in line 12 and "v51-v53" in line 8 (both need v54). `VALIDATION_RULES.md` has no v54 row (the stations section, decision 74, the sweep written and not run), and the 8d6 client-kept values need rows. Not edited here (the parent's update).
+
+## 8d end-of-step full gate (2026-12-15, HEAD 51f8902, snapshot v54): CLEAN, with named vacuous checks
+
+Decision 93. Script `reports/tmp-8d-final/gates-8d.sh`, status `reports/tmp-8d-final/gates.status` (every step `exit=0`, `CHAIN_8D_DONE`). Build: workspace 0 errors; `build-server` and `build-host` 0 errors; the five rewriter modes (chest-handle, bank-handle, chest-load-flush, chest-close-extract, chest-find-native) already applied: 0 edits on both trees.
+
+| Check | Result |
+|---|---|
+| `cargo test --release --workspace` | 2560 passed, 0 failed (smart cursor test also exit 0) |
+| Layout line (every run) | `containers=40/40 containerRow=268/268 scalars=62/62 containerHeader=43/43 containerCustom=168/168 pulse=80/80 pulseHeader=1/1 clientFx=107/107 clientFxMax=32/32 stations=10/10 stationTiles=35/35 version=54` |
+| Sweeps 600 ticks (718 compared): default, chest, pulse, bank, shop, shop custom, bank+chest, shop+pulse | mismatches 0 (pulse 420 ticks / 33600 bytes; custom prices 599; container scalars 400 chest, 599 bank) |
+| Negatives: pulse, shop coins, stations | mismatch as required (420, 2872, 718) |
+| Census 7000 ticks, batteries on + INV_SORT_BATTERY | chest census 1245650 chests, bank census 290414400 rows, CanHitLine 156486 calls: mismatches 0; INV-SORT 200 states (native 180), 0 mismatches, effects 11780 compared; SLOT 106, CHEST 84, CHEST-BUTTON 228 (sort 31), all 0 mismatches |
+| Census, batteries off | all census mismatches 0 |
+| Negatives: INV_SORT_NEG, CHEST_BUTTON_NEG | mismatch as required (160 of 180 native states; 179 and 25 button states) |
+| NPC check | 697 types, 693 PASS, 4 NO_PORT_PATH (identical to 8d2 baseline) |
+| Projectile check | 1136 types, 1114 PASS, 3 DRAW, 19 NO_PORT_PATH, 2 THROWS (identical to 8d2 baseline) |
+| World snapshot compare, 6 UI recordings vs r2/r3 | cmp exit 0, empty output: byte-identical |
+
+### Vacuous or weak checks (found by reading the sweep lines, not failures)
+1. **Client-effect section (`SNAP_CFX_NEG`)**: client-effect ticks 0, rows 0 in every run, so the negative did not mismatch (mismatches 0). Kinds 24 and 25 never fire in the sweep oracle world, so the v51 client-effect section content is NOT validated by this gate; only its layout and the empty-section path are.
+2. **Stations section (v54)**: in the positive runs "ticks with a station set 0" (25130 bits compared, all zero), so non-empty station sets were not exercised; only the `SNAP_STATIONS_NEG` run (forced set, 718 mismatches) proves the compare works.
+3. **Bank coin totals**: "ticks with coins 0" in every run (2872 totals compared, all zero): the coin-total fields are compared only against empty banks.
+4. **Craft kinds 11 and 12, ops 13 and 14, kinds 9 and 10 native paths**: no live sender or in-game driver exists, so no gate run executes them; coverage is the unit tests only (craft 30, reforge 14, sort and shop battery arms in the census for kinds 9 and 10).
+5. Known open item B7 unchanged: `[QM-BATTERY] declined-552 6 (expected 3)`, 0 mismatches.
+
+Not run: play tests, the sender-driven paths above, any new battery for stations, client effects, craft or reforge.
