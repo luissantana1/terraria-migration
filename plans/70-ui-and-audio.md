@@ -11319,3 +11319,40 @@ Open questions for the user:
 1. Mode 889 (Steam lobby options): leave it out of 1.0 (recommended, unreachable without the social network), or port the four non-social rows now?
 2. The `SetServerPassword` event: the host keeps `Netplay.ServerPassword` and the Rust menu only shows it (recommended), or the menu keeps the password (a new client-kept value)?
 3. The logo sprite put: add it in 8g1i with the tail (recommended), or as a separate small part now?
+
+## 8g1c-d status (2026-12-16): the main menu's modes 10, 100, 0, 1, 2 (8g1c) and 222, 20-24, 17-19, 3, 4, 5 (8g1d) DONE as pure Rust and out events (compile and unit tests only); code `0a96810` (`menu_modes_c.rs`, `menu_modes_d.rs` new; `menu.rs`, `menu_flow.rs`, `lib.rs` extended); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no new dependency, no live driver, no vanilla compare, no visual check
+
+Files: `rust/crates/trs_ui/src/menu_modes_c.rs` (8g1c: `run`, `connect_wait` (10, 100), `main_buttons` (0), `character_select` (1), `character_options` (2), `randomize_appearance`, `rand_color`, `cycle_clothing_style`; 14 tests). `rust/crates/trs_ui/src/menu_modes_d.rs` (8g1d: `run`, `difficulty` (222), `clothing` (20), `hair_style` (17), `colour_picker` (18, 19, 21-24), `name_box` (3), mode 4 (no branch), `delete_character` (5); 15 tests). `menu.rs`: the mode registry (16 new names), `PendingAppearance`, `MenuLayout`, `MenuRandom`, the new state and input fields, the new out events, and `menu_frame` now takes the random source. `menu_flow.rs`: `hit` is `pub(crate)`; the dispatch falls through to `menu_modes_c::run` then `menu_modes_d::run` (vanilla's else-if order). Tests: `trs_ui` lib 895 passed, 0 failed (`timeout 100 cargo test --release --lib -p trs_ui`); `cargo build --release -p trs_ui` clean. No existing test asserted that one of these modes was unhandled, so none was changed.
+
+Covered (C# lines): 49991-50006 (10 and 100), 50007-50090 (0, with the session resets 50027-50035, rows 50032-50085), 50091-50093 (1), 50094-50234 (2, including the random button 50184-50205 and the clothing rows), 50235-50291 (222), 50296-50345 (20), 50346-50379 (17), 50380-50507 (18, 19, 21-24), 50535-50539 (3), 50540-50549 (5), mode 4 (the `menuMode != 4` guard, no branch).
+
+Caller inputs (host-to-UI, decision 128; new fields of `MenuInput`, no C# side): `client_loop_running` (`Netplay.ClientLoopThreadRunning`), `selected_player_name` (`PlayerList[selectedPlayer].Player.name`). The random source is `MenuRandom` (a trait with `next_max` and `next_range`, mirroring `UnifiedRandom.Next(max)` and `Next(min, max)`), passed to `menu_frame` as its third argument; the production caller picks the presentation stream (2026-12-09 rule, open item from 8g9). The menu strings are the same `MenuText` keys as 8g1a-b (new `Lang.menu` indices 12, 13, 14, 15, 18-28, 29-32, 33-36, 37-46, 104, 105, 127, 131; language key `UI.Credits`).
+
+Client-kept state (UI-only, to confirm; listed as in 8g1a-b): `MenuState.selected_menu2` (the second click pass, set by the tail's click pass in 8g1i; cleared after the chain as `selectedMenu`), `MenuState.sel_color` (`selColor`), `MenuState.pending` (`PendingAppearance`: `PendingPlayer`'s male, difficulty, hair, skin variant, name, and the seven colours), `MenuState.selected_player` (the index in the host's list; the host gives the name). The host seeds `pending` when a character is created (8g2a and 8g2h own that); the defaults here are the fixtures' zeros.
+
+Per-frame layout values for the tail (8g1i), `MenuFrame.layout` (`MenuLayout`): `show_character_preview` (vanilla `flag4`), `show_colour_picker` (`flag`), `aux_x` (`num7`), `aux_y` (`num8`), `aux_y2` (`num9`). `MenuItems` carries the rest (`y_start`, `spacing`, `count`, and the item arrays `text`, `active`, `style`, `scale`, `y_offset`).
+
+Out events (`MenuEvent`, never performed): the existing `SetMenuMode`, `SetNetMode`, `PlaySound`, `GameTipsUpdate` and the `GameTipsDraw` hook; new: `OpenMenuUiScreen(&'static str)` ("character_select", "achievements"; mode 888 is set with it, as vanilla's `OpenCharacterSelectUI` and `MenuUI.SetState` do), `ResetMainMenuSession` (the mode 0 writes of 50027-50035, sent every frame in mode 0 as vanilla does), `ClearPendingPlayerSelectCallbacks`, `ActivateCreditsRoll`, `QuitGame` (`GameAskedToQuit`), `OpenNameEntry { title, cancel_mode }` (the name box, a plain text box per decision 127; the result is 8g2h), `ClearTextInput` (`clrInput()`), `ErasePlayer(index)` (the host deletes the files, decision 128).
+
+Mode registry additions (plan 70 section 10): `connect_wait` (100), `multiplayer_hub` (12), `credits` (3000), `character_select` (1), `character_options` (2), `character_name` (3), `no_branch` (4), `delete_character` (5), `hair_style` (17), `eye_color` (18), `skin_color` (19), `clothing` (20), `shirt_color` (21), `undershirt_color` (22), `pants_color` (23), `shoe_color` (24), `difficulty` (222).
+
+Vanilla differences and omissions (decision 130 and 127):
+1. HIDDEN, the Workshop button and the resource packs button of mode 0 (`Main.cs` 50037-50058, the `SocialAPI.Workshop != null` branch and its `else`): both rows are omitted, so the rows after them move up one (Settings is row 3, Credits row 4, Exit row 5) and the count is 6, not 7. The Workshop hub (`UIWorkshopHub`) and the resource packs screen are not built. The tail's click pass (8g1i) must use the same row numbers.
+2. The virtual keyboard of mode 3 (`UIVirtualKeyboard`, 50535-50537) is replaced by the plain text box `OpenNameEntry` (decision 127). The keyboard's own `OnCharacterNamed` and `CreateGoToMenuEvent(2)` return path is 8g2h.
+3. Mode 2's random button (row 7) draws through `MenuRandom` in vanilla's order (hair, eye with the sum loop, hair colour, pants, shirt, shoe, skin, the skin tone, the three skin channels, under shirt, sex from the hair, skin variant with `PlayerVariantID.Count` 12). The draws are made in the frame, not later; the stream is the caller's (open question 1).
+4. Mode 4 is reported as handled with nothing drawn: vanilla has no branch for it, and its `menuMode != 4` guard skips the rest of the chain. Mode 40 (8g1e) must keep that guard when it is added.
+5. The mode 0 connect wait (`ClientLoopThreadRunning`) and mode 10 both show the tips (`gameTips.Update()`, `Draw()`), as vanilla. Mode 100 does not.
+6. Mode 0 writes `netMode = 0` every frame, as vanilla; the event is sent every frame.
+
+Gaps:
+1. The shared tail (8g1i) does not draw the rows: the item arrays and `layout` are built, the sprite draws and the colour picker's HSL draw are not. The mode 2 preview (`flag4`), the picker (`flag`) and the hair arrows (`selectedMenu2`) have no draw or click in this part.
+2. The clothing style and the appearance values are client-kept UI state; the creation and its host write are 8g2h.
+3. `ErasePlayer`, `OpenNameEntry`, `OpenMenuUiScreen` and `ActivateCreditsRoll` are events only; the screens they open are other parts (8g2a, 8g2h, 8g8g, 8g1e).
+4. The gamepad lines (`focusMenu == 0` link points in mode 17, `UILinkPointNavigator` in 2 and 17) are out (decision 127, step 9).
+5. Mode 0's Achievements row opens the achievements menu (8g8g-h); the screen is not wired to the host yet.
+
+Open questions for the user:
+1. The random source for the random button (mode 2, row 7): the frame takes a `MenuRandom` argument (recommended, as built), so the host passes the presentation stream (2026-12-09 rule). Confirm that the stream is the presentation stream and not `Main.rand` (the gameplay stream in vanilla), as in 8g9.
+2. The hidden Workshop and resource packs rows: confirm that the row is omitted (as built) and not kept as a disabled row, which would keep the vanilla row numbers.
+
+Not run: no vanilla compare, no `REF` draw record, no scripted sequence against the C# (the routing is checked by unit tests on hand-written inputs only), no play test, no visual check. The random source has only the counting fixture (`TestRng`), no `UnifiedRandom` check.
