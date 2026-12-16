@@ -24,6 +24,7 @@ pub mod item_tooltip;
 pub mod layers;
 pub mod list;
 pub mod misc;
+pub mod mouse_over;
 pub mod mouse_text;
 pub mod slot;
 pub mod sliders;
