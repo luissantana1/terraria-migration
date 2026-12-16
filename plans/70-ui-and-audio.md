@@ -8282,3 +8282,94 @@ No new decision. Decision 5 (the auto row) needs the user's word: the port keeps
 8e2f: `RemadeChatMonitor` state (the list with a cap of 500, newest first; `AddNewMessage`, `NewText`, `NewTextMultiline`, `Update` (the width re-wrap through
 `on_width_limit_changed` and `update`), `Clear`, the scroll `Offset`, `ClampMessageIndex`, `ResetOffset`). Start from `chat_message::ChatMessageContainer`
 and `WrapEnv`; the chat width (`Main.ChatLineWidthLimit`) is the input the monitor computes.
+
+## 8e2f status (2026-12-15): `RemadeChatMonitor` state DONE as a struct and pure fns (compile and unit tests only); code `e84b783`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value beyond the UI-only monitor state listed here, no live driver
+
+### What is in (exact)
+- **`trs_ui/src/chat_monitor.rs`** (new, registered in `lib.rs`):
+  - `MAX_MESSAGES: usize = 500`, `SHOW_COUNT: i32 = 10` (the constructor's `_showCount`).
+  - `chat_line_width_limit(screen_width: i32, ui_scale: f32) -> i32`: `Main.ChatLineWidthLimit` (Main.cs 2921), `(int)((float)screenWidth * (1f / UIScale)) - 320`.
+  - `struct ChatMonitor { show_count: i32, start_chat_line: i32, messages: Vec<ChatMessageContainer>, last_chat_width_limit: i32 }` (`new()` = the constructor; `Default`).
+  - `new_text(&mut self, env: &WrapEnv, text: &[u16], color: Rgba)`, `new_text_multiline(env, text, color, width_limit)`, `add_new_message(env, text, color, width_limit_px)`: `messages.insert(0, ..)`, cut to 500 from the end.
+  - `clear()`, `update(&mut self, env: &WrapEnv)` (the re-wrap when `env.chat_line_width_limit` changed, then each container's `update`), `offset(lines_offset: i32)`, `reset_offset()`, the private `clamp_message_index` (RemadeChatMonitor.cs 138-175, ported line by line).
+- Tests (`chat_monitor::tests`, 6): the width limit (1920/1.0 = 1600, 1920/2.0 = 640, 1280/1.0 = 960); newest first and the 500 cap; `clear`; the scroll clamp at both ends for 20 one-line messages (offset 100 gives 10, 5 more stays 10, -3 gives 7, -100 gives 0); the scroll counts lines, not messages; a width change re-wraps only the `-1` container.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.03s` (after the edit: `Finished \`release\` profile [optimized] target(s) in 3.46s`, no error).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 331 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+
+### Gaps (not changed here, and why)
+1. A message the port cannot wrap yet (an achievement tag: `ChatError::Blocked`) is NOT added to the list; the error is returned. Vanilla would add it. This stays until 8e2d (blocked until 15b).
+2. The `!Main.dedServ` guard and `Trace.WriteLine("[chat] ...")` of `AddNewMessage` are client/host concerns, not ported (no output effect).
+3. `NewText`'s default colour (white, `R = G = B = 255`) is the caller's: the port takes the colour as an argument.
+4. `NewTextMultiline`'s `force` argument has no effect in vanilla; the port drops it.
+5. The monitor does not hold the font: the caller builds the `WrapEnv` each frame (font, culture, `chat_line_width_limit`); a stale env would re-wrap at the wrong width.
+6. No vanilla compare of the list or the scroll (only the unit tests).
+
+### Decisions needed
+None new. Decision 13 of 8e2e (no fade; a visibility cut at 600) is followed.
+
+## 8e2g status (2026-12-15): `RemadeChatMonitor.DrawChat` DONE as a draw fn with the hover out event and the item-box callback (compile and unit tests only); code `abe2d40`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value, no live driver
+
+### What is in (exact)
+- **`trs_ui/src/chat_monitor.rs`** (the same module as 8e2f):
+  - `ROW_X: f32 = 88.0`, `ROW_STEP: i32 = 22`, `row_position(screen_height: i32, row: i32) -> [f32; 2]` = `(88, screen_height - 30 - 28 - row * 22)`.
+  - `struct ChatDrawIn { drawing_player_chat: bool, screen_height: i32, text: TextInput, ignore_mouse_interface: bool, mouse_left: bool, mouse_left_release: bool }` (all caller inputs; `text` carries the pulse, the mouse, and the glyph time).
+  - `struct ChatHoverOut { message: usize, line: usize, snippet_index: usize, snippet: Snippet, click: bool }` (the out event: the caller runs the snippet's hover; an item's hover is `chat_item::item_hover`).
+  - `struct ChatDrawOut { rows: i32, hover: Option<ChatHoverOut>, claim_mouse_interface: bool }`.
+  - `ChatMonitor::draw<E: From<UiError>>(&self, batch: &mut UiBatch, fonts: &TextFonts, input: &ChatDrawIn, item_box: &mut dyn FnMut(&mut UiBatch, &Positioned, [f32; 2]) -> Result<(), E>) -> Result<ChatDrawOut, E>`: skips `start_chat_line` lines; draws up to `show_count` rows; each row: `layout` (MouseText, scale 1, no wrap), `draw_snippets_shadow` (black, spread 2), `draw_snippets` (the snippets, the hover index), then `item_box` for each `Kind::Item` snippet at `row position + snippet position` (the main pass only; the shadow pass has no item box, as vanilla's `Color.Black` skips `UniqueDraw`). The loop stops at the first container that is not prepared or cannot be shown (`drawing_player_chat || time_left > 0`), as vanilla.
+  - The hover: the LAST row with a hovered snippet wins (vanilla overwrites `num6`/`num7`); the event is only made when `!ignore_mouse_interface`; `claim_mouse_interface` is set with it; `click = mouse_left && mouse_left_release`.
+- Tests (`chat_monitor::draw_tests`, 3): the row positions (600 gives y 542 then 520; 1080/9 gives 1022 - 198); the closed chat shows time 1, hides time 0, the open chat shows time 0, an unprepared container stops the loop; a hovered snippet gives the event with `click` and the claim, no event and no claim with the interface ignored, none away from the snippet.
+- The fixture: `mouse_text::test_support::{assets, fonts}` (6 px characters, 16 px lines).
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 3.42s` (no error; no warning from `chat_monitor.rs`).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 334 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+
+### Gaps (found here; not changed)
+1. **Draw order inside a row:** vanilla draws each snippet in order and an item box in its place in the same loop; the port draws the row's text first and the item boxes after it. No overlap is expected (an item box is 24 px at its own position), but a per-call compare of the draw record will show a different call order. A VANILLA DIFFERENCE in call order only, to be checked against the probe; say if it must match exactly.
+2. **The item tag is not built.** `ChatMessageContainer` keeps the parsed `ItemOptions` but not the built `ItemTag` (the defaulted record, the stack, the rolled prefix: `chat_item::build_item_tag`, which needs the RNG). The `item_box` callback is where the caller supplies the tag; nothing in the monitor does it yet. Decision 11 of 8e2b stays open for the rolls.
+3. The item's name (`AffixName`) and the `Item.Name` of the hover are the caller's (`trs_lang`, 8b5).
+4. `animated` (`Main.itemAnimations[type] != null`) is the callback's.
+5. The `Kind::Glyph` snippets in the monitor use the default glyph parameters (`GlyphParams::default()`); `GlyphsScale`/`GlyphsOffset` are 1/0 in the chat (8e2c), so this matches vanilla's chat draw, but no compare has been run.
+6. No vanilla compare: no draw record of a chat scene.
+7. `ChatDrawIn::mouse_left` and `mouse_left_release` are the caller's (`Main.mouseLeft`, `mouseLeftRelease`); the port does not read them.
+
+### Decisions needed
+12. **The item box glue (8e2g, decision 12 of 8e2b):** the port takes a callback for the item boxes (`item_box`), run after each row's text. Confirm this shape, or ask for an ordering that interleaves text and boxes (a `draw_snippets` change in `textdraw.rs`, which the user may treat as shared code).
+13. **Gap 2 above (the tag build):** where the `ItemTag` is built (at parse time in the container, as vanilla's `ItemTagHandler.Generator`) and how the rolls of decision 11 come from the client RNG. Needed before any real item draw in the chat.
+
+## 8e2i status (2026-12-15): `Main.DrawPlayerChat` (the drawing part) DONE as a draw fn with the blinker state and the out events (compile and unit tests only); code `e90a09e`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value beyond the blinker state listed here, no live driver
+
+### What is in (exact)
+- **`trs_ui/src/chat_box.rs`** (new, registered in `lib.rs`):
+  - `TEXT_BACK: &str = "Images/TextBack"` (the asset name, FOLLOWS the `TextureAssets` field: not yet checked against the probe's table), `BACK_COLOR: [u8; 4] = [100, 100, 100, 100]`, `BLINK_TICKS: i32 = 20`.
+  - `struct ChatBoxState { count: i32, state: i32 }` (client-kept UI state: `textBlinkerCount`, `textBlinkerState`), `tick(&mut self)` (`count += 1`; at 20 the state flips and the count resets).
+  - `struct BackPiece { src: [i32; 4], x: i32 }`, `back_pieces(screen_width, tex_w, tex_h) -> Vec<BackPiece>` (Main.cs 41826-41849: above 800, the first piece at x 78 of width `tex_w - 100`, then 300 px pieces from x 478, the last one with source `[tex_w - num, 0, num, tex_h]`; at 800 and under one whole piece).
+  - `box_line(fonts, chat_text, composition, caret_on) -> Result<(Vec<Snippet>, f32), ChatError>`: `ParseMessage(text, White)`, the width (`GetStringSize`, for the IME anchor), the composition (`SERVER_MESSAGE` colour, as `imeCompositionStringColor = ChatColors.ServerMessage`), the `|` caret when the blinker state is 1.
+  - `struct ChatBoxIn<'a> { drawing_player_chat, screen_width, screen_height, chat_text: &'a [u16], composition: &'a [u16], text: TextInput, ignore_mouse_interface, mouse_left, mouse_left_release }`.
+  - `struct BoxHoverOut { snippet_index, snippet, click }`; `struct ChatBoxOut { writing_text: bool, ime_anchor: Option<[f32; 2]>, hover: Option<BoxHoverOut> }`; `enum ChatBoxError { Chat(ChatError), Ui(UiError) }`.
+  - `draw_player_chat(batch, fonts, assets: &Assets, state: &mut ChatBoxState, input: &ChatBoxIn) -> Result<ChatBoxOut, ChatBoxError>`: when closed, nothing is drawn, ticked or read (`writing_text` false). When open: `writing_text = true`, the blinker tick, the background pieces (`draw_at`, colour 100 alpha), the text line at `(88, screenHeight - 30)` with the shadow, the hover event (`OnHover`, `OnClick` on click). The box does NOT claim the mouse interface (vanilla sets it only in the chat monitor).
+- Tests (`chat_box::tests`, 6): the blinker (19 ticks at state 0, the 20th flips to 1, 20 more back to 0); the 1024 background (400, 300, the last 24 px at x 778, the strip ends at 802); 800 and 640 (one piece); the 1920 strip (the middle pieces 300 px, the end at 78 + 1620); the line (typed text, then the composition, then the caret; the anchor width counts the typed part only); a closed box draws nothing and does not tick.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 3.48s` (no error; no warning from `chat_box.rs`).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 340 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+
+### Gaps (not changed here, and why)
+1. **`TextBack` asset name:** `Images/TextBack` is the convention, not verified. The probe's asset table does not list it yet; check before the first live draw.
+2. **`HandleIME` and `SetIMEPanelAnchor`:** the platform's IME is not ported. The composition is an input (empty now). `ime_anchor` is an out value only.
+3. **`chatMonitor.DrawChat(drawingPlayerChat)`** is the last call of vanilla's `DrawPlayerChat`; it is NOT in this function (it belongs to the layer driver, 8e2n). `PlayerInput.WritingText = true` is an out value (`writing_text`).
+4. **Item snippets typed in the box:** `parse_message` of a typed `[i:...]` gives a `Kind::Item`; `draw_player_chat` draws no item box for it (the glue of 8e2g is not run on the box line). The same tag gap as 8e2g gap 2.
+5. **`PlayerInput.IgnoreMouseInterface`, the mouse, and the click** are inputs; the port does not read them.
+6. **No vanilla compare** of the box (no draw record at 800, 1024 or 1920).
+
+### Decisions needed
+14. **The blinker and `chatText` as client-kept UI values (decision 9 of the 8e2 scope):** implemented as `ChatBoxState` (the client keeps it) and the typed text as an input. Confirm.
+15. **The open flag (decision 4 of the 8e2 scope):** implemented as an input (`drawing_player_chat`). The snapshot bit `PLAYER_WORLD_DRAWING_CHAT` is not read or written. Confirm the client keeps the value.
+
+## 8e2f-8e2i summary (2026-12-15)
+- Code commits: `e84b783` (8e2f, `chat_monitor.rs`), `abe2d40` (8e2g, `chat_monitor.rs`), `e90a09e` (8e2i, `chat_box.rs`). The status sections are one docs commit (see the commit after `e90a09e`).
+- Unit tests at HEAD: `340 passed` (trs_ui, `timeout 100 cargo test --release --lib -p trs_ui`). Compile: `cargo build --release --workspace` clean.
+- No snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no client value beyond `ChatMonitor` and `ChatBoxState` (UI-only). No C# change; `server/` and `host/` untouched.
+- Next: 8e2h (skip, decision 3), 8e2j (the chat input: needs decision 1), 8e2k, 8e2l, 8e2n (the layer 34 driver that calls `draw_player_chat` and then `ChatMonitor::draw`).
