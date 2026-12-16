@@ -7,10 +7,11 @@
 //! and the item name (`Item.Name`), `Main.mouseTextColor` (the colour of an unlisted rarity), the slot frame (`SlotFrame`), the
 //! call's scale (`Main.inventoryScale` before the 0.75), and `Main.itemAnimations[type] != null` (`animated`).
 //!
-//! The prefix: `Item.Prefix(n)` for n > 0 consumes no random number when the prefix fits the item (the rolled prefix is n, so
-//! `RollAPrefix` is never reached). When it does not fit, the loop sets `rolledPrefix = -1` and draws `Main.rand` (Item.cs
-//! 505-619). So a fitting prefix is applied here, and a prefix that does not fit is held as a caller decision (the caller
-//! chooses whether to roll it). Compile and unit tests only (VALIDATION_RULES item 1).
+//! The prefix: every `p` entry is `Item.Prefix(n)` over the defaulted record, with `Main.rand` as the random source (Item.cs
+//! 505-619, `WorldGen.genRand` only while generating or loading a world). A fitting n > 0 draws no random number. A refused n
+//! (`TryGetPrefixStatMultipliersForItem` says no) draws `Next(4)` and `RollAPrefix` as vanilla does (decision 103 of 2026-12-16:
+//! the client rolls). The roll is the shared `terraria_rs::item::prefix::prefix_item` loop, so this module adds no roll of its own.
+//! Compile and unit tests only (VALIDATION_RULES item 1).
 
 use terraria_rs::item::prefix::{can_have_prefixes, prefix_item, try_get_prefix_stat_multipliers};
 use terraria_rs::item_record::ItemRecord;
@@ -34,62 +35,46 @@ const ITEM_BOX: f32 = 32.0;
 /// What one `p` entry did, as `Item.Prefix` does it for the tag.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PrefixStep {
-    /// `Prefix(0)`, or a type that takes no prefixes: pristine returns false and changes nothing (no random number).
+    /// `Prefix(0)`, a type that takes no prefixes, or a call that changed nothing: pristine returns false.
     Unchanged,
-    /// The prefix fits: applied natively. `top_tier` is `rolledPrefixIsTopTier` (the value factor is the top one).
-    Applied { top_tier: bool },
-    /// The prefix does not fit the item: pristine would draw `Main.rand` here. Not applied; the caller decides.
-    NeedsRoll(i32),
+    /// A prefix was applied. `top_tier` is `rolledPrefixIsTopTier`. `rolled` is true when the wanted prefix did not fit and the
+    /// client's `Main.rand` chose the prefix that was applied (the vanilla roll of `Item.Prefix`).
+    Applied { top_tier: bool, rolled: bool },
 }
 
-/// A built item tag: the record after the tag's stack and prefixes, the stack, what each prefix did, and the prefixes held.
-/// `held` lists the first prefix that needed a roll and every prefix after it (their result depends on that roll).
+/// A built item tag: the record after the tag's stack and prefixes, the stack, and what each prefix did.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ItemTag {
     pub item: ItemRecord,
     pub stack: i32,
     pub steps: Vec<PrefixStep>,
-    pub held: Vec<i32>,
 }
 
-/// One `item.Prefix(want)` call of the tag (`want` already clamped by `clamp_prefix`). Draws nothing from `rng` unless it were to
-/// roll, and a roll is never made here: a prefix that does not fit is returned as `NeedsRoll`.
+/// One `item.Prefix(want)` call of the tag (`want` already clamped by `clamp_prefix`), with the client's `Main.rand`.
 pub fn prefix_step(item: &mut ItemRecord, want: i32, accessory: bool, vanity: bool, rng: &mut UnifiedRandom) -> PrefixStep {
     if want == 0 || !can_have_prefixes(item.type_, accessory, vanity) {
         return PrefixStep::Unchanged;
     }
     let fits = try_get_prefix_stat_multipliers(want, item.damage, item.use_animation, item.mana, item.knock_back).is_some();
-    if !fits {
-        return PrefixStep::NeedsRoll(want);
-    }
     match prefix_item(item, want, rng, accessory, vanity) {
-        Ok(Some(top_tier)) => PrefixStep::Applied { top_tier },
-        _ => PrefixStep::NeedsRoll(want),
+        Ok(Some(top_tier)) => PrefixStep::Applied { top_tier, rolled: !fits },
+        _ => PrefixStep::Unchanged,
     }
 }
 
 /// `ItemTagHandler.Parse` after `SetDefaults` and the option loop (ItemTagHandler.cs 36-80): `stack = 1`, the last `s`/`x`
-/// clamped to `1..maxStack`, then each `p` in order through [`prefix_step`]. Once a prefix needs a roll, the later prefixes are
-/// held (they would apply to the rolled result, which is not known here).
+/// clamped to `1..maxStack`, then each `p` in order through [`prefix_step`] (each call compounds, and a refused one rolls
+/// `rng`, the client's `Main.rand`).
 pub fn build_item_tag(defaulted: ItemRecord, accessory: bool, vanity: bool, options: &ItemOptions, rng: &mut UnifiedRandom) -> ItemTag {
     let mut item = defaulted;
     let stack = options.stack.map(|raw| clamp_stack(raw, item.max_stack)).unwrap_or(1);
     let mut steps = Vec::new();
-    let mut held = Vec::new();
     for &raw in &options.prefixes {
         let want = clamp_prefix(raw);
-        if !held.is_empty() {
-            held.push(want);
-            continue;
-        }
-        let step = prefix_step(&mut item, want, accessory, vanity, rng);
-        if let PrefixStep::NeedsRoll(_) = step {
-            held.push(want);
-        }
-        steps.push(step);
+        steps.push(prefix_step(&mut item, want, accessory, vanity, rng));
     }
     item.stack = stack;
-    ItemTag { item, stack, steps, held }
+    ItemTag { item, stack, steps }
 }
 
 /// `ItemRarity.GetColor(rare)` (GameContent/UI/ItemRarity.cs 27-35; the colours of `Colors.Rarity*`, alpha 255). A rarity that is
@@ -182,6 +167,7 @@ mod tests {
     use super::*;
     use crate::chat_tags::{item_snippet_text, parse_item_options};
     use trs_render::ui::UiCall;
+    use terraria_rs::item::prefix::rollable_prefixes;
     use trs_render::{Blend, SpriteSampler};
 
     fn u(s: &str) -> Vec<u16> {
@@ -217,35 +203,51 @@ mod tests {
         let mut rng = UnifiedRandom::new(7);
         let before = rng.clone();
         let tag = build(sword(20), "p1", &mut rng);
-        assert!(matches!(tag.steps.as_slice(), [PrefixStep::Applied { .. }]), "steps {:?}", tag.steps);
+        assert!(matches!(tag.steps.as_slice(), [PrefixStep::Applied { rolled: false, .. }]), "steps {:?}", tag.steps);
         assert_eq!(tag.item.prefix, 1);
         let scale = tag.item.scale;
         assert!((scale - 1.12).abs() < 1e-6, "scale {scale}");
-        assert!(tag.held.is_empty());
         assert_eq!(rng, before, "a fitting prefix (n > 0) draws no Main.rand number");
     }
 
     #[test]
-    fn a_prefix_that_does_not_fit_is_held_and_draws_nothing() {
-        // Prefix 3 (damage 1.05): `round(1 * 1.05) == 1` is the refusal of TryGetPrefixStatMultipliersForItem, so pristine rolls.
+    fn a_refused_prefix_rolls_main_rand_as_vanilla() {
+        // Prefix 3 (damage 1.05): `round(1 * 1.05) == 1` is the refusal of TryGetPrefixStatMultipliersForItem, so pristine rolls
+        // `Next(4)` and `RollAPrefix` with the client's Main.rand. The result must be the same as the pristine loop run directly.
         let mut rng = UnifiedRandom::new(7);
         let before = rng.clone();
         let tag = build(sword(1), "p3", &mut rng);
-        assert_eq!(tag.steps, vec![PrefixStep::NeedsRoll(3)]);
-        assert_eq!(tag.held, vec![3]);
-        assert_eq!(tag.item.prefix, 0, "not applied: the caller decides");
-        assert!(tag.item.scale == 1.0);
-        assert_eq!(rng, before, "the held prefix is not rolled here");
+        assert!(matches!(tag.steps.as_slice(), [PrefixStep::Applied { rolled: true, .. }]), "steps {:?}", tag.steps);
+        assert_ne!(rng, before, "the refused prefix consumed Main.rand (Next(4) at least)");
+        let mut expect_rng = before.clone();
+        let mut expect = sword(1);
+        let _ = prefix_item(&mut expect, 3, &mut expect_rng, false, false);
+        assert_eq!({ tag.item.prefix }, { expect.prefix }, "the rolled prefix is the one pristine's loop picks");
+        assert_eq!({ tag.item.scale }, { expect.scale });
+        assert_eq!(rng, expect_rng);
+        let legal = rollable_prefixes(1, false, false).unwrap();
+        assert!(tag.item.prefix == 0 || legal.contains(&(tag.item.prefix as i32)), "prefix {}", tag.item.prefix);
     }
 
     #[test]
-    fn prefixes_after_a_held_one_are_held_too() {
-        // "p3,p1": the roll of p3 would change what p1 applies to, so p1 is held, not applied.
+    fn a_refused_prefix_roll_is_deterministic_for_a_seed() {
+        let mut a = UnifiedRandom::new(12345);
+        let mut b = UnifiedRandom::new(12345);
+        let ta = build(sword(1), "p3,p1", &mut a);
+        let tb = build(sword(1), "p3,p1", &mut b);
+        assert_eq!(ta, tb);
+        assert_eq!(a, b);
+        assert_eq!(ta.steps.len(), 2);
+        assert!(matches!(ta.steps[0], PrefixStep::Applied { rolled: true, .. }));
+    }
+
+    #[test]
+    fn a_prefix_after_a_refused_one_applies_to_the_rolled_result() {
+        // "p3,p1": p1 is an ordinary call after the roll, so it applies on top of whatever p3 rolled (vanilla's order).
         let mut rng = UnifiedRandom::new(7);
         let tag = build(sword(1), "p3,p1", &mut rng);
-        assert_eq!(tag.steps, vec![PrefixStep::NeedsRoll(3)]);
-        assert_eq!(tag.held, vec![3, 1]);
-        assert!(tag.item.scale == 1.0);
+        assert_eq!(tag.steps.len(), 2);
+        assert!(matches!(tag.steps[0], PrefixStep::Applied { rolled: true, .. }));
     }
 
     #[test]
@@ -257,7 +259,6 @@ mod tests {
         assert!(tag.steps.iter().all(|s| matches!(s, PrefixStep::Applied { .. })));
         let scale = tag.item.scale;
         assert!((scale - 1.12 * 1.12).abs() < 1e-5, "scale {scale}");
-        assert!(tag.held.is_empty());
     }
 
     #[test]
@@ -271,7 +272,6 @@ mod tests {
         let no = build(plain, "p1", &mut rng);
         assert_eq!(no.steps, vec![PrefixStep::Unchanged]);
         assert_eq!((no.item.prefix, no.item.scale), (0, 1.0));
-        assert!(no.held.is_empty());
     }
 
     #[test]
