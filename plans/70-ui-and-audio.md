@@ -10944,3 +10944,32 @@ G1 menu file lists and file actions: managed host reads and writes the player an
 - **129 (G5, G6, G7): "Approve all".** Port `UIBestiaryTest` as the bestiary screen with HOST-SUPPLIED kill counts and unlock state (a menu input, no snapshot field); ONE new command kind for the emote pick (G6); ONE new "set power" command kind for Journey powers with a power id and a value (G7). Each is a new local command kind (approved), built as in the hair/dresser pattern.
 - **130 (G11, G14, G8-G10, G12, G13): "Approve all".** Settings: Rust reads and writes the same `config.json` keys; rebinding stays step 9. Pattern: the element tree for list-heavy screens, hand-laid draws for draw-only parts. Achievements show local data (popups wait for a sim event feed). Notification sources come from snapshot fields where they exist (ask per missing field). Boss bars use the snapshot NPC rows. Menu buttons outside 1.0 (social links, Workshop hub, resource packs, reports) are HIDDEN. Developer screens stay out (`UIWorldGenDebug`, `UIDebugCommandsList`, `UIDebugLoadoutsList`).
 - **131:** the client-kept structs built so far are CONFIRMED: `PopupTextManager`, `UiDustPool`, `GameTipsProvider`/`GameTipsDisplay`/`GameTip`, `BigProgressBarSystem` with its bar objects and caches. The rest of 8g is built compile-only back to back; stop at the end of 8g or at a new decision (any bump, other client value or input change, new dependency or vanilla difference).
+
+## 8g5 status (2026-12-16): the bestiary grid, buttons and icons (8g5a, code `8f4f123`) and the filter and sort grids and the NPC entry portrait (8g5b, code `c80b310`) DONE as compile and unit tests only (`trs_ui` lib 670 passed); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no new dependency, no live driver, no vanilla compare, no visual check
+
+Files: `rust/crates/trs_ui/src/bestiary_grid.rs` (8g5a, new), `rust/crates/trs_ui/src/bestiary_options.rs` (8g5b, new), `rust/crates/trs_ui/src/lib.rs` (two `pub mod` lines). Tests: 9 in `bestiary_grid` (cell counts, range text and clamp, empty list, fill order and centres from the tree, full window and page clamp, hover sound, layer order, button record) and 10 in `bestiary_options` (availability, toggle and unavailable drop, filter sets for the grid order, filter grid layout and selection records, filter click, sort click back to default, sort results for 4 sets, sort grid rows and panel position, colour truncation, portrait size and layers). Not run: the vanilla draw compare (the 8a recorder has no bestiary scene), the live driver, the battery.
+
+Pattern: A for the layout. The grid, its buttons, the filter and sort containers and buttons, and the portrait are elements of `tree.rs`, and their rectangles are the tree's `Recalculate` (the tests check centres and offsets). The draws are records (`ButtonDraw`, `OptionDraw`, `PortraitLayer`, `IconDraw`), not sprite calls. The grids are rebuilt by a fill call (`fill_grid`, `rebuild_filter_grid`, `build_sort_grid`, `fill_portrait`) and the host runs `tree.recalculate` after it (the C# `Recalculate` overrides are not hooks in `tree.rs`).
+
+Caller inputs (host-supplied, decision 129, no snapshot field):
+- the entry list: `EntryIn` (unlock state, whether the icon is unlocked (`Icon.GetUnlockState`), the display index, the hover text, whether the entry has a background);
+- the filter list: `FilterIn` (display name, `ForcedDisplay`, has image), the fit matrix `fits[filter][entry]` (`FitsFilter`), the search mask (8g6a);
+- the sort steps: the visible flags (`HiddenFromSortOptions`) and the step comparison `Compare(x, y)` as a closure;
+- the portrait: background flag and colour, overlays (has image, colour), the front image size, the icon's unlock flag.
+The bestiary filter and sort classes (`GameContent/Bestiary/`, the `IBestiaryEntryFilter` and `IBestiarySortStep` implementations) are NOT ported here: their answers are the caller's.
+
+Out events (never performed here): the hover sound 12 (`GridState::set_hover` returns it on entering a button). The entry click, the filter click and the sort click are host-side wiring (`OnLeftClick`, `OnClickingOption`); the port's `click_filter` and `SortState::click` change the client state only, and the host rebuilds the grid afterwards. No other out event.
+
+Client-kept structs (small, UI-only; the parent to confirm): `GridState` (`at_entry`, `last_entry`, `hover`), `FilterState` (`count`, `active`, `always_active`), `SortState` (`prioritized`, `current_selected`, `default_step`), and the portrait has none.
+
+Gaps:
+1. `GroupOptionButton` is not ported (its panel textures, the highlight rim, the title `UIText`). The option buttons are plain elements; their colours, opacity, fade, image flag and hover name are recorded (`OptionDraw`), and the draw is the texture port's.
+2. The number text (`UIText` at 10 px, scale 0.9) and the hover text (`Main.instance.MouseText`) are recorded as text and position; the font layout is the text port's.
+3. The icon draw (`Icon.Draw`, the locked texture at alpha 0.15 and the portrait rules) is recorded as `IconDraw`; the bestiary icon classes are not in this part.
+4. The portrait's front image is laid out at the caller's size (vanilla takes it from the texture); the background and overlays are laid out at 100 percent of the container (`ScaleToFit` stretches them, as vanilla does).
+5. The filter's `_container` panel and the sort panel use the `UIPanel` colours recorded as constants (`GRID_BG`, `PANEL_BG`, `PANEL_BORDER`); the panel textures are not drawn.
+6. Wiring the grid into the bestiary screen (8g6a-6c) is not done here.
+
+Vanilla differences: none known. Two dead assignments in vanilla `GetDisplaySettings` (`offsetLeft` and `offsetTop` are set twice; the second pair, 6, is the value used) are followed as the used value. `GetDisplaySettings` sets `perRow` to 12 after computing the square root (the first value is dead); the port uses 12. Colours follow the truncating `Color * float` rule (decision 98): `new Color(73, 94, 171) * 0.9f` is `(65, 84, 153, 229)`.
+
+Not run: the vanilla draw compare (no bestiary scene in the 8a recorder yet), the live driver, the battery, the play test. Checked: `cargo build --release -p trs_ui` (no errors), `timeout 100 cargo test --release --lib -p trs_ui` (670 passed, 0 failed).
