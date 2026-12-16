@@ -369,6 +369,11 @@ pub struct MenuState {
     /// The shared tail's client-kept state (8g1i): `menuItemScale`, `blockMouse`, the picker's bars and grab, and the
     /// `IngameOptions` slider hover and lock. See [`crate::menu_tail_a::TailState`].
     pub tail: crate::menu_tail_a::TailState,
+    /// `Main.fadeCounter` (Main.cs 1362): the boot splash's fade-out counter, set by the splash when it ends (the splash is not
+    /// ported; the caller sets it). The footer decrements it once per frame (Main.cs 52990-52994). Client-kept, UI-only.
+    pub fade_counter: i32,
+    /// `Main.quickSplash` (Main.cs 2545): the short splash, which halves the fade (`/ 75` instead of `/ 120`). Client-kept, UI-only.
+    pub quick_splash: bool,
 }
 
 /// The display page's pending values (`PendingResolutionWidth`, `PendingResolutionHeight`, `PendingBorderlessState`).
@@ -411,6 +416,8 @@ impl Default for MenuState {
             menu_server: false,
             menu_multiplayer: false,
             tail: crate::menu_tail_a::TailState::default(),
+            fade_counter: 0,
+            quick_splash: false,
         }
     }
 }
@@ -500,6 +507,11 @@ pub struct MenuInput {
     pub text: MenuText,
     /// The shared tail's caller inputs (8g1i): the mouse, `mouseTextColor`, the bar textures, the volumes and `bgScroll`.
     pub tail: crate::menu_tail_a::TailInput,
+    /// `Main.versionNumber` (Main.cs 320, "v1.4.5.8" in pristine): the version line of the footer.
+    pub version_text: String,
+    /// `FontAssets.MouseText.Value.MeasureString(versionNumber)`: the host measures the version line in the MouseText font
+    /// (the frame draws it at half this size, as vanilla's `vector` does).
+    pub version_size: [f32; 2],
 }
 
 /// A logo draw (`spriteBatch.Draw` of `TextureAssets.Logo`..`Logo6`, with the source rectangle of the whole texture, the
@@ -528,6 +540,10 @@ pub enum MenuHook {
     GameTipsDraw,
     /// `MenuUI.Draw(spriteBatch, gameTime)` (the menu's UIState screen, mode 888).
     MenuUiDraw,
+    /// `DrawCursor(DrawThickCursor())` (Main.cs 52988): the menu cursor, drawn by the cursor layer (8e1).
+    Cursor,
+    /// `DrawPendingMouseText()` (Main.cs 52989): the hover text box, drawn by the mouse text layer (8e1).
+    PendingMouseText,
 }
 
 /// A sprite put (`SpriteBatch.Draw`): the texture asset, the position, the destination size when the texture is stretched to
@@ -1265,6 +1281,9 @@ pub fn menu_frame_with(state: &mut MenuState, input: &MenuInput, rng: &mut dyn M
     crate::menu_tail_a::run_tail_a(&mut ctx, previous_mode);
     crate::menu_tail_b::run_tail_b(&mut ctx, focus_at_start);
 
+    // The footer (Main.cs 52974-53011 kept parts): the version line, the cursor and mouse text hooks, the boot fade.
+    crate::menu_tail_b::run_footer(&mut ctx);
+
     let mode_after_chain = ctx.state.menu_mode;
     MenuFrame {
         draws: ctx.draws,
@@ -1386,6 +1405,8 @@ pub(crate) mod tests {
             g: Default::default(),
             h: Default::default(),
             text: text(),
+            version_text: "v1.4.5.8".to_string(),
+            version_size: [72.0, 14.0],
             tail: crate::menu_tail_a::TailInput {
                 // The recorded sizes: ColorBar 178 x 16 and ColorSlider 11 x 25 (widgets_textures.txt); Hue taken as ColorBar's.
                 textures: crate::menu_tail_a::TailTextures { hue: [178, 16], color_bar: [178, 16], color_slider: [11, 25] },

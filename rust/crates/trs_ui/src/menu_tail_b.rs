@@ -8,14 +8,23 @@
 //! chain's), never performed here.
 //!
 //! The sprite put for a frame's sprites ([`put_sprite`]) and the logo put ([`logo_put`]) map the records onto the UI batch.
-//! The text puts are not mapped yet (the DeathText draw records are kept for the host; see the 8g1i status).
+//! The text puts ([`put_text`], [`put_border_text`]) go through the `textdraw` helpers (`draw_string`, `draw_border_string_four_way`).
+//!
+//! The footer ([`run_footer`], Main.cs 52974-53025, the kept parts) is the end of `DrawMenu`: the version line, the cursor and
+//! mouse text hooks and the boot fade. The social links, the Workshop and issue reporter indicators, the IME panel and the
+//! gamepad record are hidden or not ported (decisions 127 and 130); see the 8g1j status.
 
 use trs_render::ui::{UiBatch, UiError};
 
 use crate::draw::Assets;
-use crate::menu::{mode, FrameCtx, LogoDraw, MenuDraw, MenuEvent, Rgba, SpritePut, TextPut, MAX_MENU_ITEMS};
+use crate::menu::{mode, BorderTextPut, FrameCtx, LogoDraw, MenuDraw, MenuEvent, MenuHook, Rgba, SpritePut, TextPut, MAX_MENU_ITEMS};
 use crate::menu_tail_a::{menu_grey, BLACK};
-use crate::textdraw::FontId;
+use crate::textdraw::{self, FontId, TextFonts};
+
+/// The black alpha of the version line: `(byte)((float)(int)A * 0.3f)` with A = 255 (Main.cs 53197).
+const VERSION_ALPHA: u8 = (255.0f32 * 0.3f32) as u8;
+/// The boot fade's texture (`TextureAssets.Fade` = `Images\fade-out`, `AssetInitializer.cs` 616).
+pub const FADE_ASSET: &str = "Images/fade-out";
 
 /// `Main.mcColor` (`new Color(1f, 0.6f, 0f)`), `hcColor` (1f, 0.15f, 0.1f), `highVersionColor` (255, 255, 0) and
 /// `errorColor` (255, 0, 0). The float constructor truncates each channel (`x * 255`; decision 98).
@@ -212,6 +221,75 @@ pub fn logo_put(d: &LogoDraw) -> SpritePut {
     }
 }
 
+/// The footer of `DrawMenu` (Main.cs 52974-53025, the kept parts): `DrawVersionNumber` (Main.cs 53178-53215), the cursor and
+/// mouse text hooks (52988-52989) and the boot fade (52990-53003). Hidden or not ported here: the social links (52974-52978,
+/// 53167-53177), the Workshop and issue reporter draws (52986-52987), the IME panel (53005), the release flags (53006-53021,
+/// the host's input), the gamepad record (53022-53024) and the `action` delegate (53025). `version_text` and `version_size`
+/// are the host's `versionNumber` and its MouseText measure.
+pub(crate) fn run_footer(ctx: &mut FrameCtx) {
+    let b = menu_grey(ctx.input.tile_color_r);
+    let screen_height = ctx.input.screen_height as f32;
+    // With the social links hidden (decision 130) nothing sits above the version line: `upBump` is 0.
+    let up_bump = 0.0f32;
+
+    if !ctx.input.drunk_world_gen {
+        let text = ctx.input.version_text.clone();
+        // `vector` is the half measure (`vector.X *= 0.5f; vector.Y *= 0.5f`).
+        let vector = [ctx.input.version_size[0] * 0.5, ctx.input.version_size[1] * 0.5];
+        // The lit colour of pass 4: R = (255 + R) / 2, then G and B = (255 + the new R) / 2 (the C# reads the new R).
+        let r = ((255 + b as i32) / 2) as u8;
+        let gb = ((255 + r as i32) / 2) as u8;
+        for i in 0..5usize {
+            let colour: Rgba = if i == 4 { [r, gb, gb, VERSION_ALPHA] } else { [0, 0, 0, VERSION_ALPHA] };
+            let (num, num2) = match i {
+                0 => (-2.0f32, 0.0f32),
+                1 => (2.0, 0.0),
+                2 => (0.0, -2.0),
+                3 => (0.0, 2.0),
+                _ => (0.0, 0.0),
+            };
+            let pos = [vector[0] + num + 10.0, screen_height - vector[1] + num2 - 2.0 - up_bump];
+            ctx.draws.push(MenuDraw::Text(TextPut { font: FontId::MouseText, text: text.clone(), pos, color: colour, origin: vector, scale: 1.0 }));
+        }
+    }
+
+    // `DrawCursor(DrawThickCursor())` and `DrawPendingMouseText()` (Main.cs 52988-52989): caller hooks.
+    ctx.draws.push(MenuDraw::Hook(MenuHook::Cursor));
+    ctx.draws.push(MenuDraw::Hook(MenuHook::PendingMouseText));
+
+    // The boot fade (Main.cs 52990-53003): the counter goes down by one, then the sprite covers the screen at `(-5, -5)`
+    // with the size plus 10, in the grey `(byte)num114` on all four channels.
+    if ctx.state.fade_counter > 0 {
+        ctx.state.fade_counter -= 1;
+        let div = if ctx.state.quick_splash { 75.0f32 } else { 120.0f32 };
+        let num114 = ctx.state.fade_counter as f32 / div * 255.0f32;
+        let b2 = num114 as u8;
+        ctx.draws.push(MenuDraw::Sprite(SpritePut {
+            asset: FADE_ASSET,
+            pos: [-5.0, -5.0],
+            dest_size: Some([ctx.input.screen_width + 10, ctx.input.screen_height + 10]),
+            source: None,
+            color: [b2, b2, b2, b2],
+            rotation: 0.0,
+            origin: [0.0, 0.0],
+            scale: 1.0,
+        }));
+    }
+}
+
+/// Puts one text record (`DrawString`: the DeathText rows, the MouseText version line) on the UI batch through
+/// `textdraw::draw_string`. The record's single scale is the vector `(scale, scale)`, as vanilla's float overload.
+pub fn put_text(batch: &mut UiBatch, fonts: &TextFonts, t: &TextPut) -> Result<(), UiError> {
+    let text: Vec<u16> = t.text.encode_utf16().collect();
+    textdraw::draw_string(batch, fonts, t.font, &text, t.pos, t.color, t.origin, [t.scale, t.scale])
+}
+
+/// Puts one border text record (`Utils.DrawBorderStringFourWay`) through `textdraw::draw_border_string_four_way`.
+pub fn put_border_text(batch: &mut UiBatch, fonts: &TextFonts, t: &BorderTextPut) -> Result<(), UiError> {
+    let text: Vec<u16> = t.text.encode_utf16().collect();
+    textdraw::draw_border_string_four_way(batch, fonts, t.font, &text, t.pos[0], t.pos[1], t.text_color, t.border_color, t.origin, t.scale)
+}
+
 /// Puts one sprite record on the UI batch. A destination size stretches the texture to a rectangle at `pos`.
 pub fn put_sprite(batch: &mut UiBatch, assets: &Assets, s: &SpritePut) -> Result<(), UiError> {
     let t = assets.get(s.asset);
@@ -224,8 +302,9 @@ pub fn put_sprite(batch: &mut UiBatch, assets: &Assets, s: &SpritePut) -> Result
 #[cfg(test)]
 mod tests {
     use crate::menu::tests::{input, TestRng};
-    use crate::menu::{menu_frame, mode, MenuDraw, MenuEvent, MenuFrame, MenuInput, MenuItems, MenuState};
+    use crate::menu::{menu_frame, mode, MenuDraw, MenuEvent, MenuFrame, MenuHook, MenuInput, MenuItems, MenuState, SpritePut};
     use crate::menu_tail_a::TailMouse;
+    use super::FADE_ASSET;
 
     /// One frame with the given mouse (no other input changes).
     fn frame(state: &mut MenuState, base: &MenuInput, mouse: TailMouse) -> MenuFrame {
@@ -383,7 +462,8 @@ mod tests {
         let base = input();
         let mut state = MenuState { menu_mode: mode::MAIN, ..MenuState::default() };
         let f = frame(&mut state, &base, TailMouse::default());
-        let texts = f.draws.iter().filter(|d| matches!(d, MenuDraw::Text(_))).count();
+        // The DeathText rows only: the footer's five MouseText version passes come after them (see the footer test).
+        let texts = f.draws.iter().filter(|d| matches!(d, MenuDraw::Text(t) if t.font == crate::textdraw::FontId::DeathText)).count();
         assert_eq!(texts, 30);
         // The shadows are black (the alpha follows the row's scale, not checked here).
         assert!(f.draws.iter().any(|d| matches!(d, MenuDraw::Text(t) if t.color[0] == 0 && t.color[1] == 0 && t.color[2] == 0)));
@@ -419,5 +499,74 @@ mod tests {
         assert!((state.tail.picker.h - 0.5).abs() < 1e-6);
         assert_eq!(state.sel_color, trs_present::npc_draw::hsl_to_rgb(0.5, state.tail.picker.s, state.tail.picker.l));
         assert!(f.events.iter().all(|e| !matches!(e, MenuEvent::SetMusicVolume(_))));
+    }
+
+    fn mouse_text_records(f: &MenuFrame) -> Vec<&crate::menu::TextPut> {
+        f.draws
+            .iter()
+            .filter_map(|d| match d {
+                MenuDraw::Text(t) if t.font == crate::textdraw::FontId::MouseText => Some(t),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The whole frame of mode 0 ends with the footer: the version line in five passes (four black shadows and the lit
+    /// grey), then the cursor and mouse text hooks. With `tile_color_r` 100 the grey is 151, so the lit colour is
+    /// (203, 229, 229) and every shadow has alpha 76 (the 0.3 of 255).
+    #[test]
+    fn main_menu_frame_ends_with_the_version_line_and_the_hooks() {
+        let base = input();
+        let mut state = MenuState { menu_mode: mode::MAIN, ..MenuState::default() };
+        let f = frame(&mut state, &base, TailMouse::default());
+        let version = mouse_text_records(&f);
+        assert_eq!(version.len(), 5);
+        assert!(version.iter().all(|t| t.text == "v1.4.5.8" && t.scale == 1.0 && t.origin == [36.0, 7.0]));
+        assert_eq!(version[4].color, [203, 229, 229, 76]);
+        assert!(version[..4].iter().all(|t| t.color == [0, 0, 0, 76]));
+        // The passes: left (-2), right (+2), up (-2), down (+2), then the lit text at the origin (vanilla 52990 of the C#).
+        let pos: Vec<[f32; 2]> = version.iter().map(|t| t.pos).collect();
+        assert_eq!(pos, vec![[44.0, 1071.0], [48.0, 1071.0], [46.0, 1069.0], [46.0, 1073.0], [46.0, 1071.0]]);
+        // The last three draws are the five version passes' end, then the two hooks.
+        let n = f.draws.len();
+        assert_eq!(f.draws[n - 2], MenuDraw::Hook(MenuHook::Cursor));
+        assert_eq!(f.draws[n - 1], MenuDraw::Hook(MenuHook::PendingMouseText));
+        assert!(matches!(f.draws[n - 3], MenuDraw::Text(_)));
+        // The social and Workshop draws are not in the frame (decision 130): no record names them.
+        assert!(!f.draws.iter().any(|d| matches!(d, MenuDraw::Text(t) if t.text.contains("Workshop") || t.text.contains("Social"))));
+    }
+
+    /// A drunk world skips the version line (`!WorldGen.drunkWorldGen`); the hooks stay.
+    #[test]
+    fn drunk_world_has_no_version_line() {
+        let base = MenuInput { drunk_world_gen: true, ..input() };
+        let mut state = MenuState { menu_mode: mode::MAIN, ..MenuState::default() };
+        let f = frame(&mut state, &base, TailMouse::default());
+        assert!(mouse_text_records(&f).is_empty());
+        assert!(f.draws.iter().any(|d| *d == MenuDraw::Hook(MenuHook::Cursor)));
+    }
+
+    /// The boot fade: the counter goes down before the sprite is made, the grey is `(byte)(count / 120 * 255)` on all four
+    /// channels, the sprite covers `(-5, -5)` with the screen plus 10. The quick splash divides by 75. At 0 nothing is drawn.
+    #[test]
+    fn boot_fade_counts_down_and_covers_the_screen() {
+        let base = input();
+        let mut state = MenuState { menu_mode: mode::MAIN, fade_counter: 120, ..MenuState::default() };
+        let f = frame(&mut state, &base, TailMouse::default());
+        assert_eq!(state.fade_counter, 119);
+        let fade: Vec<&SpritePut> = f.draws.iter().filter_map(|d| match d { MenuDraw::Sprite(s) if s.asset == FADE_ASSET => Some(s), _ => None }).collect();
+        assert_eq!(fade.len(), 1);
+        assert_eq!(fade[0].pos, [-5.0, -5.0]);
+        assert_eq!(fade[0].dest_size, Some([1930, 1090]));
+        assert_eq!(fade[0].color, [252, 252, 252, 252]);
+
+        let mut state = MenuState { menu_mode: mode::MAIN, fade_counter: 75, quick_splash: true, ..MenuState::default() };
+        let f = frame(&mut state, &base, TailMouse::default());
+        let fade = f.draws.iter().find_map(|d| match d { MenuDraw::Sprite(s) if s.asset == FADE_ASSET => Some(s.color), _ => None });
+        assert_eq!(fade, Some([251, 251, 251, 251]));
+
+        let mut state = MenuState { menu_mode: mode::MAIN, fade_counter: 0, ..MenuState::default() };
+        let f = frame(&mut state, &base, TailMouse::default());
+        assert!(!f.draws.iter().any(|d| matches!(d, MenuDraw::Sprite(s) if s.asset == FADE_ASSET)));
     }
 }
