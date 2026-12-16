@@ -59,3 +59,6 @@ __pycache__/
 
 # Parallel oracle slots (tools/run-oracle-server.sh ORACLE_SLOT): full copies of runtime/, private like it.
 /runtime-slots/
+
+# The Mono collation tables dumped from the staged runtime (tools/gen-culture-collation.sh): derived from the game, never committed.
+/rust/crates/trs_ui/src/culture_collation.bin
