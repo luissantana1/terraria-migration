@@ -9451,3 +9451,59 @@ Still open from the first close-out: items 23-28 (live compare), 29-31 (caller c
 
 ## Decision 116 (2026-12-16, user, via the parent session): sign text "Any length, v57"
 - **116 (answers the cap check above; amends decisions 107 and 115):** ONE more bump, **v57**. The sign text is sent length-prefixed with its REAL length, only while a sign is open or hovered (nothing is ever cut), and the hovered sign's tooltip text (decision 115's pending item, `Main.signHover`) is added in the same bump. The NPC chat text keeps the 1024-byte cap (longest English text 429 bytes). Built compile-only; then stop; 8f not started. The coordinator's reading, to be confirmed: while a sign is being edited, the edit text lives in `npcChatText` and is unbounded too, so it is carried uncapped in the same variable record.
+
+## 8e3 v57 status (2026-12-16): snapshot v57 written (compile and unit tests only); sweep extended, NOT run; decision 116 (the sign texts, the hovered sign, the edit text)
+
+Code: commit `f9974f7` (Rust `sim/snapshot.rs`, `sim/mod.rs`; C# `csharp/common/PortDiag/SimHost.cs`, `SimSnapshotSweep.cs`). This section is the docs commit after it. Bump: v56 -> v57, ONE bump (decision 116). No input bit, no command kind, no CALL op, no client-kept value, no new client value; `trs_ui`, `server/`, `host/` not touched by hand (rebuilt by the scripts only).
+
+### Layout (UI section; little-endian)
+- Fixed part, `UI_FIXED_SIZE` = 4225 bytes (was 5252): the v55 part (0-3188) and the chat tail up to `sign_index`: `talk_npc` i32 at 3189; `npc_chat_text` (u8 flags, u16 length, 1024 bytes, capped, flag bit 0 when cut) at 3193; `edit_sign` u8 at 4220; `sign_index` i32 at 4221 (the open sign, -1 none). The fixed 1024-byte sign text is removed.
+- Variable record, `UI_RECORD_AT` = 4225, the LAST part of the UI section:
+  - i32 `hover_sign_index` (`Main.signHover`, -1 none) at 4225;
+  - the open sign's text: u32 byte length, then the UTF-8 bytes (`Main.sign[sign_index].text`; length 0 with no open sign), at 4229;
+  - the hovered sign's text: u32 length + bytes (`Main.sign[signHover].text`; 0 with no hover), the tooltip text of vanilla `Main.cs` 43843-43845 (word-wrapped there; the client wraps it);
+  - the edit text: u32 length + bytes (`Main.npcChatText` uncapped, ONLY while `edit_sign` is 1; 0 otherwise).
+- The section is therefore 4225 + 16 + the three texts bytes. The texts are whole: never cut. Each length is checked against `UI_TEXT_MAX` (16 MiB) and against the bytes left BEFORE any allocation.
+- Where the record sits: at the end of the UI section. Pulse (variable, flag byte first) and client-effect sections follow the UI section in a dump, and both were already read from the remaining bytes, so no fixed offset after the UI section moved in a way that matters: every section before the UI section keeps its offset; the UI section's own fixed offsets are unchanged up to `sign_index`. A dump reader gets the record's end from the record itself (`UiSection::decode_prefix`), not from a size constant.
+
+### Decode rules (Rust `UiSection::decode` / `decode_prefix`)
+- `decode` takes exactly one section (trailing bytes are an error); `decode_prefix` returns the bytes used (the dump path, `decode_ui`).
+- `hover_sign_index` below -1 or at or past 32000 is an error. With no open sign, open text must be empty; with no hover, hover text must be empty; with `edit_sign` 0, edit text must be empty. Each violation is an error.
+- A length past 16 MiB, a length past the bytes left (a truncated record), or text that is not UTF-8 is an error.
+
+### Sizes and FFI
+- `trs_sim_snapshot_push_ui(bytes, len)`: `len` must be at least `UI_FIXED_SIZE`; the section is decoded from the `len` bytes and must end exactly at `len`.
+- `trs_sim_snapshot_read_ui(out, cap)`: writes the whole section and returns its byte count; with `cap` short it returns `SIM_WRONG_SIZE` (2) and writes nothing (the old code copied without a check; now it checks).
+- `trs_sim_ui_layout` reports `UI_FIXED_SIZE` (4225) as its `size`; the record is variable and not in it.
+- C#: `SimHost.BuildUi()` returns a new array of the exact size (the texts are measured first). `ReadUiBytes()` doubles its buffer from 8 KiB until the read fits (no size constant). The dump composition (`SimHost` snapshot dump) takes the read length.
+
+### Accessors and tests
+- `UiChatGroups`: `talk_npc()`, `npc_chat_text()`, `edit_sign()`, `sign_index()`, `sign_text()` (now `UiText`, whole), `hover_sign_index()`, `hover_sign_text()`, `edit_text()`. `UiText` has `from_text` (never cut) and `as_str`.
+- Unit tests (`sim::snapshot::ui_tests`, 19 tests, rewritten for v57): fixed part 4225 and the 16-byte empty record; none and talk tests; npc chat cut and flag; open sign of 5000 bytes (`é` x 2500) and of 100000 bytes, round trip, the real length in the bytes; the record empty at rest and with no sign; hovered sign alone with no open sign; the edit text over 1024 bytes uncapped while the fixed copy is capped and flagged; a text or index without its sign is an error; malformed lengths (one past 16 MiB, u32::MAX, past the bytes left, not UTF-8); truncated record at several cuts; trailing bytes (decode errors, decode_prefix stops at the record); malformed chat groups; populated section at its offsets; reserved bits; `decode_ui` stops at the record's end (a 3000-byte sign with a pulse-like tail).
+- `cargo test --release --lib -p terraria_rs` (timeout 100): `test result: ok. 1891 passed; 0 failed`. One intermediate failure (hover index checked before it was read) was found by these tests and fixed before the commit.
+
+### Sweep and layout line (written, NOT run)
+- `SimSnapshotSweep.CheckUi`: reads the section into an exact-size array (`ReadUiBytes`), builds the managed truth (`BuildUi`), compares the whole array byte for byte, and names the group on a mismatch (`talk_npc`, `npc_chat_text`, `edit_sign`, `sign_index`, `hover_sign_index`, or `sign, hover and edit text record`). A length mismatch is its own miss.
+- Summary (expected from the code, NOT RUN): `[SIM] snapshot sweep ui (v57): ticks N, bytes compared K, talk ticks T, npc chat ticks C (truncated R), sign ticks S (editing E, hovered H), texts over 1024 bytes L ticks`.
+- `SNAP_UI_NEG=1` unchanged in meaning: the managed local slot byte and the talk NPC's first byte are inverted; every tick must mismatch.
+- Layout line (expected, NOT RUN): `... ui=4225/4225 (fixed, plus the record) uiPlayers=256/256 uiNpcs=200/200 uiItems=400/400 version=57`.
+
+### Gates (what ran)
+- `cd rust && cargo build --release --workspace`: `Finished release profile` (exit 0; warnings only, the existing ones).
+- `timeout 100 cargo test --release --lib -p terraria_rs`: 1891 passed, 0 failed.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710` (the same count as v56).
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715` (the same count as v56).
+- The first server build failed with one error (CS0136, a name clash in `BuildUi`'s tail, `at`); renamed to `recAt`, then 0 errors.
+
+### Not run, not done
+- The sweep, any battery, oracle, play test, hash or live compare: not run (the bump is major; the full gate set waits for the user's go and must include the v57 UI sweep).
+- `CLAUDE.md` line 12 (Snapshot: v56) and the `VALIDATION_RULES.md` snapshot table (a v57 row) are NOT updated: the auto-mode classifier denied the edit in this session. The parent or the user must make those two edits (the text to use is in decision 116 and the v56 row).
+- Not changed: `trs_ui` (its own `sign_text` fields are a different struct), command kinds, ops, input bits, `server/`, `host/` (rebuilt by the scripts only).
+- Not covered: `Main.signHover` is set by the mouse each frame; the snapshot carries its value at the tick, as the other UI values do. The vanilla tooltip condition (`!mouseText`, `!mouseInterface`, a non-whitespace text) is the client's, not carried.
+- A hovered index with a null `Main.sign` entry is sent as the index with an empty text (vanilla draws nothing for a null sign; the client's check is the same).
+
+### Open questions (for the user; none decided here)
+1. Sign text cap: the record has a 16 MiB parse limit per text, not a cap on what is sent. A sign text above 16 MiB would make the push fail on the Rust side (the sweep would show `ui length` or read misses). Acceptable, or a different limit?
+2. The hovered sign's text is carried whole even when the vanilla tooltip would not draw it (mouseText set, mouse interface, whitespace-only text). Confirm, or should the managed side send an empty hover text when vanilla would not draw?
+3. The layout line now reads `ui=4225/4225 (fixed, plus the record)`. Confirm that tools parsing `ui=` may take the new text.
+4. `CLAUDE.md` and `VALIDATION_RULES.md` still say v56 (see above).
