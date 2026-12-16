@@ -981,6 +981,11 @@ fn decode_stations(rest: &[u8]) -> Result<(StationsSection, &[u8]), String> {
 
 /// Version 55 (plan 70 "8e1 follow-up B", decision 94): the UI section, after the stations section and before the pulse section.
 /// It carries what the death screen, the item tooltip and the hover layers read and that no earlier section had. Always present.
+/// Version 58 (plan 70 "8f v58", decision 118): after `sign_index` the fixed part holds the map block: the scalars at [`UI_MAP_AT`]
+/// (see [`UiMapScalars`]), one [`UI_MAP_PLAYER_ENTRY`] per player slot and one [`UI_MAP_NPC_ENTRY`] per NPC slot. The variable record
+/// (at [`UI_RECORD_AT`], now past the map block) ends with a u32 pylon count and its [`UI_PYLON_ENTRY`]-byte entries, then a u32
+/// revenge marker count and its [`UI_REVENGE_ENTRY`]-byte entries. Counts are limited ([`UI_PYLON_MAX`], [`UI_REVENGE_MAX`]).
+///
 /// Wire layout, little-endian: the fixed part of [`UI_FIXED_SIZE`] bytes, then the variable record (version 57):
 /// - the header, [`UI_HEADER_SIZE`] bytes: offset 0 u8 `local_slot` (the local player, [`ITEM_OWNER_NONE`] when none); 1 i32
 ///   `respawn_timer`; 5 i64 `lost_coins`; 13 u8 `local_flags` (the `UI_LOCAL_*` bits, 6-7 zero); 14 u16 `owned_651` (the local
@@ -1037,9 +1042,42 @@ pub const UI_SIGN_INDEX_AT: usize = UI_EDIT_SIGN_AT + 1;
 pub const UI_SIGN_SLOTS: i32 = 32000;
 /// Version 57: the fixed part of the UI section ends here, and the variable record starts (see [`UiSection`]). The fixed part is
 /// the v55 bytes and the chat tail up to `sign_index`; the sign texts are no longer fixed (vanilla has no sign length limit).
-pub const UI_RECORD_AT: usize = UI_SIGN_INDEX_AT + 4;
+/// Version 58 (plan 70 "8f v58", decision 118): the map block starts after `sign_index`: the scalars ([`UI_MAP_SCALARS`]), then one
+/// [`UI_MAP_PLAYER_ENTRY`] per player slot, then one [`UI_MAP_NPC_ENTRY`] per NPC slot. See [`UiSection`].
+pub const UI_MAP_AT: usize = UI_SIGN_INDEX_AT + 4;
+/// Version 58: the map scalars at [`UI_MAP_AT`]: spawn tiles, the local spawn, the potion-of-return positions, the golf ball.
+pub const UI_MAP_SCALARS: usize = 47;
+/// Version 58: one player's map row: f32 `lastDeathPostion` x and y, u8 flags ([`UI_MAP_PLAYER_SHOW_DEATH`], [`UI_MAP_PLAYER_NOT_DRAWN`]).
+pub const UI_MAP_PLAYER_ENTRY: usize = 9;
+/// Version 58: one NPC's map row: i32 town head, i32 boss head, f32 boss rotation, u8 town flip, u8 boss effects, then the two
+/// draw positions (town, boss): f32 x and y each.
+pub const UI_MAP_NPC_ENTRY: usize = 30;
+/// Version 58: the first player's map row.
+pub const UI_MAP_PLAYERS_AT: usize = UI_MAP_AT + UI_MAP_SCALARS;
+/// Version 58: the first NPC's map row.
+pub const UI_MAP_NPCS_AT: usize = UI_MAP_PLAYERS_AT + UI_PLAYER_SLOTS * UI_MAP_PLAYER_ENTRY;
+/// Version 57 (version 58 moves it past the map block): the variable record starts here (see [`UiSection`]). The fixed part is
+/// the v55 bytes and the chat tail up to `sign_index`, then the map block; the sign texts are no longer fixed (vanilla has no sign length limit).
+pub const UI_RECORD_AT: usize = UI_MAP_NPCS_AT + UI_NPC_SLOTS * UI_MAP_NPC_ENTRY;
 /// Version 57: the byte count of the fixed part of the UI section ([`UI_RECORD_AT`]). The section is this plus the record.
 pub const UI_FIXED_SIZE: usize = UI_RECORD_AT;
+/// Version 58: one pylon of the record's pylon list: i16 `PositionInTiles.X`, i16 `Y`, u8 `TypeOfPylon`.
+pub const UI_PYLON_ENTRY: usize = 5;
+/// Version 58: the largest pylon count the record may claim (a hard parse limit; checked before any allocation).
+pub const UI_PYLON_MAX: usize = 1024;
+/// Version 58: the number of pylon kinds (`TeleportPylonType.Count`, 11): a kind byte is below this.
+pub const UI_PYLON_KINDS: u8 = 11;
+/// Version 58: one revenge marker of the record's list: f32 `_location` x and y, i32 `_coinsValue` (zero or more).
+pub const UI_REVENGE_ENTRY: usize = 12;
+/// Version 58: the largest revenge marker count the record may claim (a hard parse limit; checked before any allocation).
+pub const UI_REVENGE_MAX: usize = 1024;
+/// Version 58: [`UiMapPlayer::flags`]: `Player.showLastDeath`.
+pub const UI_MAP_PLAYER_SHOW_DEATH: u8 = 1 << 0;
+/// Version 58: [`UiMapPlayer::flags`]: `Player.ShouldNotDraw`.
+pub const UI_MAP_PLAYER_NOT_DRAWN: u8 = 1 << 1;
+const UI_MAP_PLAYER_FLAGS_ALL: u8 = 0x03;
+/// Version 58: the most of a SpriteEffects value a boss head may carry (None 0, FlipHorizontally 1, FlipVertically 2).
+pub const UI_MAP_BOSS_EFFECTS_MAX: u8 = 3;
 /// Version 57: the largest length a variable UI text may claim (16 MiB). A longer length is a decode error, checked before any
 /// allocation, so a corrupt length cannot allocate wildly. Sign text is never cut below this.
 pub const UI_TEXT_MAX: usize = 16 << 20;
@@ -1315,6 +1353,93 @@ pub struct UiSection {
     pub hover_sign_text: UiText,
     /// Version 57 (record): `Main.npcChatText` while `edit_sign` is set, whole and uncapped (empty otherwise).
     pub edit_text: UiText,
+    /// Version 58: the map scalars (the spawn tiles, the local spawn, the potion-of-return positions, the golf ball).
+    pub map: UiMapScalars,
+    /// Version 58: one map row per player slot ([`UI_PLAYER_SLOTS`] of them), by slot.
+    pub map_players: Vec<UiMapPlayer>,
+    /// Version 58: one map row per NPC slot ([`UI_NPC_SLOTS`] of them), by slot.
+    pub map_npcs: Vec<UiMapNpc>,
+    /// Version 58 (record): the teleport pylons, `Main.PylonSystem.Pylons` in list order (at most [`UI_PYLON_MAX`]).
+    pub pylons: Vec<UiPylon>,
+    /// Version 58 (record): the revenge markers, `NPC.RevengeManager`'s list in list order (at most [`UI_REVENGE_MAX`]).
+    pub revenge_markers: Vec<UiRevengeMarker>,
+}
+
+/// Version 58: the map scalars at [`UI_MAP_AT`] (see [`UiSection`]). Each optional value is absent (its flag byte 0) at rest.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UiMapScalars {
+    /// `Main.spawnTileX`, `Main.spawnTileY`.
+    pub spawn_tile: [i32; 2],
+    /// `LocalPlayer.SpawnX`, `LocalPlayer.SpawnY` (-1 none; -1 with no local player).
+    pub local_spawn: [i32; 2],
+    /// `LocalPlayer.PotionOfReturnHomePosition` (a Vector2 in world pixels, before the icon's own height offset).
+    pub potion_home: Option<[f32; 2]>,
+    /// `LocalPlayer.PotionOfReturnOriginalUsePosition`, the same form.
+    pub potion_use: Option<[f32; 2]>,
+    /// `LocalGolfState.GetLastHitBall()` (null: absent): the ball's projectile type and its `Center`.
+    pub golf_ball: Option<UiGolfBall>,
+}
+
+/// Version 58: the last golf ball hit of the local player (see [`UiMapScalars::golf_ball`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct UiGolfBall {
+    /// `Projectile.type` (the name is the client's language lookup of this type).
+    pub projectile_type: i32,
+    /// `Projectile.Center` in world pixels.
+    pub center: [f32; 2],
+}
+
+/// Version 58: one player's map row (see [`UI_MAP_PLAYER_ENTRY`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct UiMapPlayer {
+    /// `Player.lastDeathPostion` (world pixels).
+    pub last_death: [f32; 2],
+    /// `Player.showLastDeath` ([`UI_MAP_PLAYER_SHOW_DEATH`]).
+    pub show_last_death: bool,
+    /// `Player.ShouldNotDraw` ([`UI_MAP_PLAYER_NOT_DRAWN`]).
+    pub should_not_draw: bool,
+}
+
+/// Version 58: one NPC's map row (see [`UI_MAP_NPC_ENTRY`]). The heads are the managed values the map icon draws: -1 when the
+/// icon is not drawn. The town icon is `TownNPCProfiles.GetHeadIndexSafe` when it is above 0 (and the NPC is a town NPC); the boss
+/// icon is `GetBossHeadTextureIndex` (absent at -1). The two positions are the draw centres of their icon (a boss on type 134 is
+/// the chain's average centre, as vanilla computes it).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct UiMapNpc {
+    /// The town head index (-1 none).
+    pub town_head: i32,
+    /// The town head is flipped (`npc.direction > 0`).
+    pub town_flip: bool,
+    /// The town icon's centre (world pixels: `Center + (0, gfxOffY) + netOffset`).
+    pub town_position: [f32; 2],
+    /// The boss head index (-1 none).
+    pub boss_head: i32,
+    /// `GetBossHeadRotation()`.
+    pub boss_rotation: f32,
+    /// `GetBossHeadSpriteEffects()` as the raw SpriteEffects value (0 to [`UI_MAP_BOSS_EFFECTS_MAX`]).
+    pub boss_effects: u8,
+    /// The boss icon's centre (world pixels).
+    pub boss_position: [f32; 2],
+}
+
+/// Version 58: one teleport pylon (`TeleportPylonInfo`, see [`UI_PYLON_ENTRY`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct UiPylon {
+    /// `PositionInTiles.X` (a Point16).
+    pub x: i16,
+    /// `PositionInTiles.Y`.
+    pub y: i16,
+    /// `TypeOfPylon` (a `TeleportPylonType` byte, below [`UI_PYLON_KINDS`]).
+    pub kind: u8,
+}
+
+/// Version 58: one revenge marker (see [`UI_REVENGE_ENTRY`]): the marker's `_location` (world pixels) and `_coinsValue`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct UiRevengeMarker {
+    /// `_location` (world pixels).
+    pub position: [f32; 2],
+    /// `_coinsValue` (copper, never negative).
+    pub coins: i32,
 }
 
 impl Default for UiSection {
@@ -1359,6 +1484,11 @@ impl UiSection {
             sign_text: UiText::default(),
             hover_sign_text: UiText::default(),
             edit_text: UiText::default(),
+            map: UiMapScalars { local_spawn: [-1, -1], ..UiMapScalars::default() },
+            map_players: vec![UiMapPlayer::default(); UI_PLAYER_SLOTS],
+            map_npcs: vec![UiMapNpc { town_head: -1, boss_head: -1, ..UiMapNpc::default() }; UI_NPC_SLOTS],
+            pylons: Vec::new(),
+            revenge_markers: Vec::new(),
         }
     }
 
@@ -1408,11 +1538,59 @@ impl UiSection {
         self.npc_chat_text.encode_into(&mut b);
         b.push(self.edit_sign as u8);
         b.extend_from_slice(&self.sign_index.to_le_bytes());
+        debug_assert_eq!(b.len(), UI_MAP_AT);
+        for v in self.map.spawn_tile.iter().chain(self.map.local_spawn.iter()) {
+            b.extend_from_slice(&v.to_le_bytes());
+        }
+        put_opt_vec2(&mut b, self.map.potion_home);
+        put_opt_vec2(&mut b, self.map.potion_use);
+        match self.map.golf_ball {
+            Some(g) => {
+                b.push(1);
+                b.extend_from_slice(&g.projectile_type.to_le_bytes());
+                put_vec2(&mut b, g.center);
+            }
+            None => b.extend_from_slice(&[0u8; 13]),
+        }
+        debug_assert_eq!(b.len(), UI_MAP_PLAYERS_AT);
+        for p in &self.map_players {
+            put_vec2(&mut b, p.last_death);
+            let mut f = 0u8;
+            if p.show_last_death {
+                f |= UI_MAP_PLAYER_SHOW_DEATH;
+            }
+            if p.should_not_draw {
+                f |= UI_MAP_PLAYER_NOT_DRAWN;
+            }
+            b.push(f);
+        }
+        debug_assert_eq!(b.len(), UI_MAP_NPCS_AT);
+        for n in &self.map_npcs {
+            b.extend_from_slice(&n.town_head.to_le_bytes());
+            b.extend_from_slice(&n.boss_head.to_le_bytes());
+            b.extend_from_slice(&n.boss_rotation.to_le_bytes());
+            b.push(n.town_flip as u8);
+            b.push(n.boss_effects);
+            put_vec2(&mut b, n.town_position);
+            put_vec2(&mut b, n.boss_position);
+        }
         debug_assert_eq!(b.len(), UI_RECORD_AT);
         b.extend_from_slice(&self.hover_sign_index.to_le_bytes());
         self.sign_text.encode_into(&mut b);
         self.hover_sign_text.encode_into(&mut b);
         self.edit_text.encode_into(&mut b);
+        // Version 58: the pylon list, then the revenge markers (each a u32 count, then its entries).
+        b.extend_from_slice(&(self.pylons.len() as u32).to_le_bytes());
+        for p in &self.pylons {
+            b.extend_from_slice(&p.x.to_le_bytes());
+            b.extend_from_slice(&p.y.to_le_bytes());
+            b.push(p.kind);
+        }
+        b.extend_from_slice(&(self.revenge_markers.len() as u32).to_le_bytes());
+        for m in &self.revenge_markers {
+            put_vec2(&mut b, m.position);
+            b.extend_from_slice(&m.coins.to_le_bytes());
+        }
         b
     }
 
@@ -1467,6 +1645,11 @@ impl UiSection {
             sign_text: UiText::default(),
             hover_sign_text: UiText::default(),
             edit_text: UiText::default(),
+            map: UiMapScalars::default(),
+            map_players: Vec::with_capacity(UI_PLAYER_SLOTS),
+            map_npcs: Vec::with_capacity(UI_NPC_SLOTS),
+            pylons: Vec::new(),
+            revenge_markers: Vec::new(),
         };
         if s.local_flags & !UI_LOCAL_FLAGS_ALL != 0 {
             return Err(format!("ui local flags {:#x} reserved bits set", s.local_flags));
@@ -1510,6 +1693,60 @@ impl UiSection {
         if s.local_slot == ITEM_OWNER_NONE && (s.talk_npc != -1 || s.sign_index != -1) {
             return Err("ui talk or sign set with no local player".into());
         }
+        // Version 58: the map block (scalars, then one row per player slot, then one per NPC slot).
+        let m = UI_MAP_AT;
+        s.map = UiMapScalars {
+            spawn_tile: [i32_at(m), i32_at(m + 4)],
+            local_spawn: [i32_at(m + 8), i32_at(m + 12)],
+            potion_home: get_opt_vec2(bytes, m + 16, "potion home")?,
+            potion_use: get_opt_vec2(bytes, m + 25, "potion use")?,
+            golf_ball: match bytes[m + 34] {
+                0 => None,
+                1 => {
+                    let projectile_type = i32_at(m + 35);
+                    if projectile_type < 0 {
+                        return Err(format!("ui golf ball type {projectile_type} below 0"));
+                    }
+                    Some(UiGolfBall { projectile_type, center: [f32_at(m + 39), f32_at(m + 43)] })
+                }
+                bad => return Err(format!("ui golf ball flag {bad} past 1")),
+            },
+        };
+        for k in 0..UI_PLAYER_SLOTS {
+            let at = UI_MAP_PLAYERS_AT + k * UI_MAP_PLAYER_ENTRY;
+            let flags = bytes[at + 8];
+            if flags & !UI_MAP_PLAYER_FLAGS_ALL != 0 {
+                return Err(format!("ui map player {k} flags {flags:#x} reserved bits set"));
+            }
+            s.map_players.push(UiMapPlayer {
+                last_death: [f32_at(at), f32_at(at + 4)],
+                show_last_death: flags & UI_MAP_PLAYER_SHOW_DEATH != 0,
+                should_not_draw: flags & UI_MAP_PLAYER_NOT_DRAWN != 0,
+            });
+        }
+        for k in 0..UI_NPC_SLOTS {
+            let at = UI_MAP_NPCS_AT + k * UI_MAP_NPC_ENTRY;
+            let (town_head, boss_head) = (i32_at(at), i32_at(at + 4));
+            if town_head < -1 || boss_head < -1 {
+                return Err(format!("ui map npc {k} head index below -1"));
+            }
+            let (town_flip, boss_effects) = (bytes[at + 12], bytes[at + 13]);
+            if town_flip > 1 {
+                return Err(format!("ui map npc {k} town flip {town_flip} past 1"));
+            }
+            if boss_effects > UI_MAP_BOSS_EFFECTS_MAX {
+                return Err(format!("ui map npc {k} boss effects {boss_effects} past {UI_MAP_BOSS_EFFECTS_MAX}"));
+            }
+            s.map_npcs.push(UiMapNpc {
+                town_head,
+                town_flip: town_flip == 1,
+                town_position: [f32_at(at + 14), f32_at(at + 18)],
+                boss_head,
+                boss_rotation: f32_at(at + 8),
+                boss_effects,
+                boss_position: [f32_at(at + 22), f32_at(at + 26)],
+            });
+        }
         // The variable record (version 57): the hovered sign's index, then the open sign's text, the hovered sign's text and the edit text.
         if bytes.len() < UI_RECORD_AT + 4 {
             return Err(format!("ui record of {} bytes is truncated", bytes.len() - UI_RECORD_AT));
@@ -1522,6 +1759,34 @@ impl UiSection {
         (s.sign_text, at) = UiText::decode_at(bytes, at)?;
         (s.hover_sign_text, at) = UiText::decode_at(bytes, at)?;
         (s.edit_text, at) = UiText::decode_at(bytes, at)?;
+        // Version 58: the pylon list, then the revenge markers. Each count is checked against its limit and the bytes left, before
+        // any allocation.
+        let pylon_n = count_at(bytes, at, UI_PYLON_ENTRY, UI_PYLON_MAX, "pylon")?;
+        at += 4;
+        s.pylons.reserve(pylon_n);
+        for _ in 0..pylon_n {
+            let kind = bytes[at + 4];
+            if kind >= UI_PYLON_KINDS {
+                return Err(format!("ui pylon kind {kind} at or past {UI_PYLON_KINDS}"));
+            }
+            s.pylons.push(UiPylon {
+                x: i16::from_le_bytes(bytes[at..at + 2].try_into().unwrap()),
+                y: i16::from_le_bytes(bytes[at + 2..at + 4].try_into().unwrap()),
+                kind,
+            });
+            at += UI_PYLON_ENTRY;
+        }
+        let revenge_n = count_at(bytes, at, UI_REVENGE_ENTRY, UI_REVENGE_MAX, "revenge marker")?;
+        at += 4;
+        s.revenge_markers.reserve(revenge_n);
+        for _ in 0..revenge_n {
+            let coins = i32_at(at + 8);
+            if coins < 0 {
+                return Err(format!("ui revenge marker coins {coins} below 0"));
+            }
+            s.revenge_markers.push(UiRevengeMarker { position: [f32_at(at), f32_at(at + 4)], coins });
+            at += UI_REVENGE_ENTRY;
+        }
         if s.sign_index == -1 && !s.sign_text.bytes.is_empty() {
             return Err("ui sign text with no open sign".into());
         }
@@ -1533,6 +1798,52 @@ impl UiSection {
         }
         Ok((s, at))
     }
+}
+
+/// Version 58: two little-endian f32 (x, y).
+fn put_vec2(b: &mut Vec<u8>, v: [f32; 2]) {
+    b.extend_from_slice(&v[0].to_le_bytes());
+    b.extend_from_slice(&v[1].to_le_bytes());
+}
+
+/// Version 58: a flag byte (1 present, 0 absent, the vector zero when absent), then the vector.
+fn put_opt_vec2(b: &mut Vec<u8>, v: Option<[f32; 2]>) {
+    match v {
+        Some(v) => {
+            b.push(1);
+            put_vec2(b, v);
+        }
+        None => b.extend_from_slice(&[0u8; 9]),
+    }
+}
+
+/// Version 58: reads [`put_opt_vec2`]'s form at `at` (the flag byte first); a flag past 1 is an error.
+fn get_opt_vec2(bytes: &[u8], at: usize, what: &str) -> Result<Option<[f32; 2]>, String> {
+    match bytes[at] {
+        0 => Ok(None),
+        1 => {
+            let x = f32::from_le_bytes(bytes[at + 1..at + 5].try_into().unwrap());
+            let y = f32::from_le_bytes(bytes[at + 5..at + 9].try_into().unwrap());
+            Ok(Some([x, y]))
+        }
+        bad => Err(format!("ui {what} flag {bad} past 1")),
+    }
+}
+
+/// Version 58: the u32 count at `at` of a list whose entries are `entry` bytes. Checked before any allocation: the count must
+/// be at most `max` and its entries must fit in the bytes left.
+fn count_at(bytes: &[u8], at: usize, entry: usize, max: usize, what: &str) -> Result<usize, String> {
+    if bytes.len() < at + 4 {
+        return Err(format!("ui {what} count is truncated"));
+    }
+    let n = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+    if n > max {
+        return Err(format!("ui {what} count {n} past the limit {max}"));
+    }
+    if bytes.len() - (at + 4) < n * entry {
+        return Err(format!("ui {what} count {n} past the bytes left"));
+    }
+    Ok(n)
 }
 
 /// The UI section at the head of `rest` (the bytes after the stations section). Empty is none (a dump that ends before it).
@@ -1717,7 +2028,7 @@ pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 /// Version 57 (plan 70 "8e3 v57", decision 116): the UI section ([`UiSection`]) has a variable record at its end (the sign, hover and edit texts, uncapped).
 /// Version 56 (plan 70 "8e3 v56", decision 107): the UI section ([`UiSection`], now with the chat tail) follows the stations section.
 /// Version 55 (plan 70 "8e1 follow-up B", decision 94) added the UI section.
-pub const SNAP_VERSION: u32 = 57;
+pub const SNAP_VERSION: u32 = 58;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -2279,7 +2590,7 @@ mod v43_tests {
 
     #[test]
     fn version_43_groups_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 57);
+        assert_eq!(SNAP_VERSION, 58);
         assert_eq!(SNAP_EVENT_MASTER_MODE, 1 << 37);
         // One non-zero value in each new group: the weather and storm, the ore scan, the NPC rarity, damage and flags, and the
         // player's kill count, fishing, wire and builder bools and extraAccessory.
@@ -2348,7 +2659,7 @@ mod v44_tests {
 
     #[test]
     fn version_44_item_table_and_player_scalars_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 57);
+        assert_eq!(SNAP_VERSION, 58);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(PLAYER_SNAP_OWNED_TYPES, [722, 970, 1098, 1123]);
         assert_eq!(ITEM_TABLE_ROWS, 191);
@@ -2543,7 +2854,7 @@ mod v49_tests {
 
     #[test]
     fn version_49_layout_sizes_and_keys() {
-        assert_eq!(SNAP_VERSION, 57);
+        assert_eq!(SNAP_VERSION, 58);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(std::mem::size_of::<ContainerScalars>(), 62);
         assert_eq!(CONTAINER_ROWS, 40);
@@ -2677,7 +2988,7 @@ mod v50_tests {
 
     #[test]
     fn version_50_layout_sizes() {
-        assert_eq!(SNAP_VERSION, 57);
+        assert_eq!(SNAP_VERSION, 58);
         assert_eq!(PULSE_SLOTS, 80);
         assert_eq!(PULSE_INV_SLOTS, 40);
         assert_eq!(PULSE_HEADER_SIZE, 1);
@@ -2754,7 +3065,7 @@ mod v51_tests {
 
     #[test]
     fn version_51_layout_and_the_kind_table() {
-        assert_eq!(SNAP_VERSION, 57);
+        assert_eq!(SNAP_VERSION, 58);
         assert_eq!(CLIENT_FX_MAX, 32);
         assert_eq!(CLIENT_FX_HEADER_SIZE, 4);
         assert_eq!(EFFECT_ROW_BYTES, 107);
@@ -3059,7 +3370,7 @@ mod v53_tests {
 
     #[test]
     fn the_sizes_are_the_v53_layout() {
-        assert_eq!(SNAP_VERSION, 57);
+        assert_eq!(SNAP_VERSION, 58);
         assert_eq!(CONTAINER_HEADER_SIZE, 43);
         assert_eq!(std::mem::size_of::<ShopCustomPrices>(), SHOP_CUSTOM_SIZE);
         assert_eq!(SHOP_CUSTOM_SIZE, 168);
@@ -3255,11 +3566,11 @@ mod ui_tests {
     #[test]
     fn the_ui_fixed_part_is_4225_bytes_and_the_record_follows() {
         assert_eq!(UI_BASE_SIZE, 3189, "the v55 part");
-        assert_eq!(UI_FIXED_SIZE, 4225, "the v57 fixed part: 3189 + talk 4 + npc chat 1027 + edit 1 + sign index 4");
+        assert_eq!(UI_FIXED_SIZE, 12576, "the v58 fixed part: the v57 part 4225 + scalars 47 + 256 player rows of 9 + 200 NPC rows of 30");
         assert_eq!(UI_RECORD_AT, UI_FIXED_SIZE);
-        assert_eq!(UI_FIXED_SIZE - UI_BASE_SIZE, 1036, "the v57 chat part");
+        assert_eq!(UI_FIXED_SIZE - UI_BASE_SIZE, 1036 + 47 + 256 * 9 + 200 * 30, "the v57 chat part and the v58 map block");
         // At rest the record is the hover index (-1) and three empty texts: 4 + 3 * 4 bytes.
-        assert_eq!(UiSection::none().encode().len(), UI_FIXED_SIZE + 4 + 3 * UI_TEXT_HEAD);
+        assert_eq!(UiSection::none().encode().len(), UI_FIXED_SIZE + 4 + 3 * UI_TEXT_HEAD + 8, "the v58 pylon and revenge counts");
         assert_eq!(UiSection::none().players.len(), UI_PLAYER_SLOTS);
         assert_eq!(UiSection::none().npcs.len(), UI_NPC_SLOTS);
         assert_eq!(UiSection::none().items.len(), UI_ITEM_SLOTS);
@@ -3348,7 +3659,7 @@ mod ui_tests {
         let text = "é".repeat(2500); // 5000 bytes, two per character
         let s = with_open_sign(&text);
         let b = s.encode();
-        assert_eq!(b.len(), UI_FIXED_SIZE + 4 + (4 + 5000) + 4 + 4);
+        assert_eq!(b.len(), UI_FIXED_SIZE + 4 + (4 + 5000) + 4 + 4 + 8);
         assert_eq!(&b[UI_RECORD_AT + 4..UI_RECORD_AT + 8], &5000u32.to_le_bytes(), "the real length, not cut");
         assert_eq!(&b[UI_RECORD_AT + 8..UI_RECORD_AT + 8 + 5000], text.as_bytes());
         let d = UiSection::decode(&b).unwrap();
@@ -3363,7 +3674,7 @@ mod ui_tests {
         let text = "ab".repeat(50_000);
         let s = with_open_sign(&text);
         let b = s.encode();
-        assert_eq!(b.len(), UI_FIXED_SIZE + 4 + (4 + 100_000) + 4 + 4);
+        assert_eq!(b.len(), UI_FIXED_SIZE + 4 + (4 + 100_000) + 4 + 4 + 8);
         let d = UiSection::decode(&b).unwrap();
         assert_eq!(d, s);
         assert_eq!(d.chat().sign_text().bytes.len(), 100_000);
@@ -3411,7 +3722,7 @@ mod ui_tests {
         assert_eq!(b[UI_NPC_CHAT_AT], UI_CHAT_TRUNCATED, "the fixed chat copy is cut and flagged");
         assert_eq!(&b[UI_NPC_CHAT_AT + 1..UI_NPC_CHAT_AT + 3], &1024u16.to_le_bytes());
         // Record: index 4, open text 4 + 4, hovered text 4, edit text 4 + 2000.
-        assert_eq!(b.len(), UI_FIXED_SIZE + 4 + (4 + 4) + 4 + (4 + 2000));
+        assert_eq!(b.len(), UI_FIXED_SIZE + 4 + (4 + 4) + 4 + (4 + 2000) + 8);
         assert_eq!(&b[UI_RECORD_AT + 16..UI_RECORD_AT + 20], &2000u32.to_le_bytes(), "the edit text's real length");
         let d = UiSection::decode(&b).unwrap();
         assert_eq!(d, s);
@@ -3585,5 +3896,122 @@ mod ui_tests {
         let (s, rest) = decode_ui(&dump_tail).unwrap();
         assert_eq!(s, long);
         assert_eq!(rest, &[0, 9][..]);
+    }
+}
+
+#[cfg(test)]
+mod ui_v58_tests {
+    use super::*;
+
+    /// A populated map block and record: one golf ball, two player rows, two NPC rows, two pylons, one revenge marker.
+    fn populated() -> UiSection {
+        let mut s = UiSection::none();
+        s.local_slot = 0;
+        s.map.spawn_tile = [120, 230];
+        s.map.local_spawn = [118, 228];
+        s.map.potion_home = Some([1024.5, 512.0]);
+        s.map.potion_use = Some([-16.0, 32.0]);
+        s.map.golf_ball = Some(UiGolfBall { projectile_type: 1098, center: [640.0, 320.25] });
+        s.map_players[3] = UiMapPlayer { last_death: [800.0, 900.0], show_last_death: true, should_not_draw: false };
+        s.map_players[7] = UiMapPlayer { last_death: [0.0, 0.0], show_last_death: false, should_not_draw: true };
+        s.map_npcs[5] = UiMapNpc { town_head: 17, town_flip: true, town_position: [100.0, 200.0], ..UiMapNpc::default() };
+        s.map_npcs[5].boss_head = -1;
+        s.map_npcs[9] = UiMapNpc {
+            town_head: -1,
+            town_flip: false,
+            town_position: [0.0, 0.0],
+            boss_head: 4,
+            boss_rotation: 0.5,
+            boss_effects: 2,
+            boss_position: [300.0, 400.0],
+        };
+        s.pylons = vec![UiPylon { x: 10, y: 20, kind: 0 }, UiPylon { x: -1, y: 5, kind: 10 }];
+        s.revenge_markers = vec![UiRevengeMarker { position: [1.0, 2.0], coins: 500 }];
+        s
+    }
+
+    #[test]
+    fn the_v58_layout_offsets() {
+        assert_eq!(UI_MAP_AT, UI_SIGN_INDEX_AT + 4);
+        assert_eq!(UI_MAP_PLAYERS_AT, UI_MAP_AT + 47);
+        assert_eq!(UI_MAP_NPCS_AT, UI_MAP_PLAYERS_AT + 256 * 9);
+        assert_eq!(UI_RECORD_AT, UI_MAP_NPCS_AT + 200 * 30);
+        assert_eq!(UI_FIXED_SIZE, 12576);
+    }
+
+    #[test]
+    fn a_populated_map_block_and_record_round_trip_at_their_offsets() {
+        let s = populated();
+        let b = s.encode();
+        // The record: hover index 4, three empty texts 12, the pylon count 4 and 2 pylons of 5, the revenge count 4 and 1 of 12.
+        assert_eq!(b.len(), UI_FIXED_SIZE + 4 + 12 + 4 + 2 * UI_PYLON_ENTRY + 4 + UI_REVENGE_ENTRY);
+        assert_eq!(i32::from_le_bytes(b[UI_MAP_AT..UI_MAP_AT + 4].try_into().unwrap()), 120, "spawn tile x");
+        assert_eq!(b[UI_MAP_AT + 16], 1, "potion home present");
+        assert_eq!(b[UI_MAP_AT + 34], 1, "golf ball present");
+        let row = UI_MAP_PLAYERS_AT + 3 * UI_MAP_PLAYER_ENTRY;
+        assert_eq!(b[row + 8], UI_MAP_PLAYER_SHOW_DEATH, "the death flag of slot 3");
+        let npc = UI_MAP_NPCS_AT + 9 * UI_MAP_NPC_ENTRY;
+        assert_eq!(b[npc + 13], 2, "boss effects of NPC 9");
+        assert_eq!(UiSection::decode(&b).unwrap(), s);
+    }
+
+    #[test]
+    fn the_map_block_and_the_lists_at_rest_are_absent() {
+        let s = UiSection::none();
+        let b = s.encode();
+        assert_eq!(&b[UI_MAP_AT + 8..UI_MAP_AT + 12], &(-1i32).to_le_bytes(), "local spawn x is -1 at rest");
+        assert_eq!(b[UI_MAP_AT + 16], 0, "no potion home");
+        assert_eq!(b[UI_MAP_AT + 34], 0, "no golf ball");
+        assert_eq!(&b[UI_MAP_NPCS_AT..UI_MAP_NPCS_AT + 4], &(-1i32).to_le_bytes(), "town head -1");
+        assert_eq!(&b[UI_MAP_NPCS_AT + 4..UI_MAP_NPCS_AT + 8], &(-1i32).to_le_bytes(), "boss head -1");
+        assert_eq!(&b[UI_RECORD_AT + 16..UI_RECORD_AT + 20], &0u32.to_le_bytes(), "no pylons");
+        assert_eq!(&b[UI_RECORD_AT + 20..UI_RECORD_AT + 24], &0u32.to_le_bytes(), "no revenge markers");
+        assert_eq!(b.len(), UI_FIXED_SIZE + 24);
+        assert_eq!(UiSection::decode(&b).unwrap(), s);
+    }
+
+    #[test]
+    fn malformed_map_fields_are_errors() {
+        let good = populated().encode();
+        let bad = |f: &dyn Fn(&mut Vec<u8>)| {
+            let mut b = good.clone();
+            f(&mut b);
+            UiSection::decode(&b).is_err()
+        };
+        assert!(bad(&|b| b[UI_MAP_AT + 16] = 3), "potion home flag past 1");
+        assert!(bad(&|b| b[UI_MAP_AT + 34] = 2), "golf ball flag past 1");
+        assert!(bad(&|b| b[UI_MAP_AT + 35..UI_MAP_AT + 39].copy_from_slice(&(-1i32).to_le_bytes())), "golf ball type below 0");
+        assert!(bad(&|b| b[UI_MAP_PLAYERS_AT + 3 * UI_MAP_PLAYER_ENTRY + 8] |= 0x04), "a player map row with a reserved bit");
+        assert!(bad(&|b| b[UI_MAP_NPCS_AT..UI_MAP_NPCS_AT + 4].copy_from_slice(&(-2i32).to_le_bytes())), "town head below -1");
+        assert!(bad(&|b| b[UI_MAP_NPCS_AT + 12] = 2), "town flip past 1");
+        assert!(bad(&|b| b[UI_MAP_NPCS_AT + 9 * UI_MAP_NPC_ENTRY + 13] = 4), "boss effects past 3");
+    }
+
+    #[test]
+    fn malformed_pylon_and_revenge_lists_are_errors() {
+        let good = populated().encode();
+        let p = UI_RECORD_AT + 16; // the pylon count: hover 4, three empty texts 12
+        let bad = |f: &dyn Fn(&mut Vec<u8>)| {
+            let mut b = good.clone();
+            f(&mut b);
+            UiSection::decode(&b).is_err()
+        };
+        assert!(bad(&|b| b[p..p + 4].copy_from_slice(&((UI_PYLON_MAX + 1) as u32).to_le_bytes())), "pylon count past the limit");
+        assert!(bad(&|b| b[p..p + 4].copy_from_slice(&1000u32.to_le_bytes())), "pylon count past the bytes left");
+        assert!(bad(&|b| b[p + 4 + 4] = UI_PYLON_KINDS), "pylon kind at the count");
+        let r = p + 4 + 2 * UI_PYLON_ENTRY; // the revenge count
+        assert!(bad(&|b| b[r..r + 4].copy_from_slice(&((UI_REVENGE_MAX + 1) as u32).to_le_bytes())), "revenge count past the limit");
+        assert!(bad(&|b| b[r + 4 + 8..r + 4 + 12].copy_from_slice(&(-1i32).to_le_bytes())), "revenge coins below 0");
+        assert!(UiSection::decode(&good[..p + 2]).is_err(), "cut inside the pylon count");
+        assert!(UiSection::decode(&good[..good.len() - 1]).is_err(), "cut inside the last revenge marker");
+    }
+
+    #[test]
+    fn the_pylon_limit_is_the_last_count_that_decodes() {
+        let mut s = UiSection::none();
+        s.pylons = vec![UiPylon { x: 1, y: 2, kind: 3 }; UI_PYLON_MAX];
+        assert_eq!(UiSection::decode(&s.encode()).unwrap(), s);
+        s.pylons.push(UiPylon { x: 1, y: 2, kind: 3 });
+        assert!(UiSection::decode(&s.encode()).is_err(), "one past the limit");
     }
 }

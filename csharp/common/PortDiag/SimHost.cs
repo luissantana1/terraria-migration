@@ -442,7 +442,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 57;
+	internal const uint SnapVersion = 58;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -913,12 +913,33 @@ internal static unsafe class SimHost
 	// sign index (Main.signHover, -1 none), then three texts, each a u32 byte length and that many UTF-8 bytes, never cut: the open
 	// sign's text, the hovered sign's text, and the edit text (Main.npcChatText while Main.editSign, else empty). UiTextMax is the
 	// parse limit on each length (the Rust side refuses a longer one).
-	internal const int UiRecordAt = UiSignIndexAt + 4, UiFixedSize = UiRecordAt, UiTextHead = 4, UiTextMax = 16 << 20;
+	// Version 58 (plan 70 "8f v58", decision 118): the map block at UiMapAt, after sign_index. The 47 scalars: i32 Main.spawnTileX and
+	// spawnTileY; i32 LocalPlayer.SpawnX and SpawnY (-1 none); the potion-of-return home position (u8 flag, then f32 x and y) at +16,
+	// its original use position at +25; the last golf ball (u8 flag, i32 projectile type, f32 Center x and y) at +34. Then UiPlayerSlots
+	// rows of UiMapPlayerEntry bytes (f32 lastDeathPostion x and y, u8 flags UiMapPlayerShowDeath and UiMapPlayerNotDrawn). Then
+	// UiNpcSlots rows of UiMapNpcEntry bytes: i32 town head (-1 none), i32 boss head (-1 none), f32 boss rotation, u8 town flip, u8 boss
+	// SpriteEffects, f32 town icon x and y, f32 boss icon x and y. The record then holds, after the three texts, a u32 pylon count and
+	// UiPylonEntry bytes per pylon (i16 x, i16 y, u8 kind), then a u32 revenge marker count and UiRevengeEntry bytes per marker (f32 x,
+	// f32 y, i32 coins).
+	internal const int UiMapAt = UiSignIndexAt + 4, UiMapScalars = 47, UiMapPlayerEntry = 9, UiMapNpcEntry = 30;
+	internal const int UiMapPlayersAt = UiMapAt + UiMapScalars, UiMapNpcsAt = UiMapPlayersAt + UiPlayerSlots * UiMapPlayerEntry;
+	internal const int UiRecordAt = UiMapNpcsAt + UiNpcSlots * UiMapNpcEntry, UiFixedSize = UiRecordAt, UiTextHead = 4, UiTextMax = 16 << 20;
+	internal const int UiPylonEntry = 5, UiRevengeEntry = 12;
+	internal const byte UiMapPlayerShowDeath = 1, UiMapPlayerNotDrawn = 2;
 	internal const byte UiLocalPvpDeath = 1, UiLocalSkipAllowed = 2, UiLocalDetectCreature = 4, UiLocalStinky = 8, UiLocalMagicQuiver = 16, UiLocalSpaceGun = 32;
 	internal const byte UiWorldDownedPlantBoss = 1, UiWorldTenthAnniversary = 2;
 	internal const byte UiPlayerHostile = 1, UiPlayerMouseInterface = 2, UiNpcTown = 1, UiNpcHunterFriendly = 2;
 
 	private static void PutI32(byte[] b, int at, int v) { WriteU32(b, at, (uint)v); }
+	private static void PutVec2(byte[] b, int at, Vector2 v) { PutF32(b, at, v.X); PutF32(b, at + 4, v.Y); }
+	// Version 58: a set Vector2? is a u8 flag 1 and two f32 at at + 1; an unset one leaves the zeros.
+	private static void PutOptVec2(byte[] b, int at, Vector2? v)
+	{
+		if (!v.HasValue) return;
+		b[at] = 1;
+		PutF32(b, at + 1, v.Value.X);
+		PutF32(b, at + 5, v.Value.Y);
+	}
 	private static void PutF32(byte[] b, int at, float v) { WriteU32(b, at, BitConverter.ToUInt32(BitConverter.GetBytes(v), 0)); }
 
 	// A version 56 chat text group at `at`: u8 flags (UiChatTruncated when cut), u16 byte length, UiChatBuf bytes of UTF-8. A text
@@ -969,7 +990,10 @@ internal static unsafe class SimHost
 		byte[] openUtf8 = Utf8(open != null ? open.text : null);
 		byte[] hoverUtf8 = Utf8(hovered != null ? hovered.text : null);
 		byte[] editUtf8 = Utf8(Main.editSign ? Main.npcChatText : null);
-		byte[] b = new byte[UiFixedSize + 4 + 3 * UiTextHead + openUtf8.Length + hoverUtf8.Length + editUtf8.Length];
+		// Version 58: the pylon and revenge lists are the record's tail; they are read before the array is sized.
+		List<(short x, short y, byte kind)> pylons = PylonRows();
+		List<(float x, float y, int coins)> revenge = RevengeRows();
+		byte[] b = new byte[UiFixedSize + 4 + 3 * UiTextHead + openUtf8.Length + hoverUtf8.Length + editUtf8.Length + 4 + UiPylonEntry * pylons.Count + 4 + UiRevengeEntry * revenge.Count];
 		Array.Clear(b, 0, b.Length);
 		b[0] = slot < 0 ? ItemOwnerNone : (byte)slot;
 		byte world = 0;
@@ -1040,6 +1064,63 @@ internal static unsafe class SimHost
 			b[at + 1] = (byte)(it.inner.expert ? 1 : 0);
 			PutI32(b, at + 2, it.inner.rare);
 		}
+		// Version 58 (decision 118): the map block. The scalars first; then a row per player slot; then a row per NPC slot.
+		PutI32(b, UiMapAt, Main.spawnTileX);
+		PutI32(b, UiMapAt + 4, Main.spawnTileY);
+		PutI32(b, UiMapAt + 8, lp != null ? lp.SpawnX : -1);
+		PutI32(b, UiMapAt + 12, lp != null ? lp.SpawnY : -1);
+		if (lp != null)
+		{
+			PutOptVec2(b, UiMapAt + 16, lp.PotionOfReturnHomePosition);
+			PutOptVec2(b, UiMapAt + 25, lp.PotionOfReturnOriginalUsePosition);
+		}
+		Projectile ball = Main.LocalGolfState != null ? Main.LocalGolfState.GetLastHitBall() : null;
+		if (ball != null)
+		{
+			b[UiMapAt + 34] = 1;
+			PutI32(b, UiMapAt + 35, ball.type);
+			PutVec2(b, UiMapAt + 39, ball.Center);
+		}
+		for (int i = 0; i < UiPlayerSlots; i++)
+		{
+			Player q = Main.player[i];
+			int at = UiMapPlayersAt + UiMapPlayerEntry * i;
+			PutVec2(b, at, q.lastDeathPostion);
+			byte mf = 0;
+			if (q.showLastDeath) mf |= UiMapPlayerShowDeath;
+			if (q.ShouldNotDraw) mf |= UiMapPlayerNotDrawn;
+			b[at + 8] = mf;
+		}
+		for (int i = 0; i < UiNpcSlots; i++)
+		{
+			PutI32(b, UiMapNpcsAt + UiMapNpcEntry * i, -1);
+			PutI32(b, UiMapNpcsAt + UiMapNpcEntry * i + 4, -1);
+		}
+		for (int i = 0; i < UiNpcSlots && i < Main.maxNPCs; i++)
+		{
+			NPC n = Main.npc[i];
+			if (!n.active) continue;
+			int at = UiMapNpcsAt + UiMapNpcEntry * i;
+			// DrawNPCMapIcons3 and DrawNPCMapIcons: a town icon when its head index is above 0 (CanBeSeen_Townie is always true).
+			if (n.townNPC)
+			{
+				int head = TownNPCProfiles.GetHeadIndexSafe(n);
+				if (head > 0)
+				{
+					PutI32(b, at, head);
+					b[at + 12] = n.direction > 0 ? (byte)1 : (byte)0;
+					PutVec2(b, at + 14, n.Center + new Vector2(0f, n.gfxOffY) + n.netOffset);
+				}
+			}
+			int bossHead = n.GetBossHeadTextureIndex();
+			if (bossHead != -1)
+			{
+				PutI32(b, at + 4, bossHead);
+				PutF32(b, at + 8, n.GetBossHeadRotation());
+				b[at + 13] = (byte)n.GetBossHeadSpriteEffects();
+				PutVec2(b, at + 22, BossHeadCentre(n));
+			}
+		}
 		// Version 56: the talk NPC and the open sign are the local player's (-1 with none); the chat text and editSign are global.
 		PutI32(b, UiTalkAt, lp != null ? lp.talkNPC : -1);
 		PutI32(b, UiSignIndexAt, sign);
@@ -1049,8 +1130,80 @@ internal static unsafe class SimHost
 		PutI32(b, UiRecordAt, hover);
 		int recAt = PutText(b, UiRecordAt + 4, openUtf8);
 		recAt = PutText(b, recAt, hoverUtf8);
-		PutText(b, recAt, editUtf8);
+		recAt = PutText(b, recAt, editUtf8);
+		// Version 58: the pylon list, then the revenge markers (a u32 count, then the entries).
+		WriteU32(b, recAt, (uint)pylons.Count);
+		recAt += 4;
+		foreach (var pl in pylons)
+		{
+			b[recAt] = (byte)pl.x; b[recAt + 1] = (byte)(pl.x >> 8);
+			b[recAt + 2] = (byte)pl.y; b[recAt + 3] = (byte)(pl.y >> 8);
+			b[recAt + 4] = pl.kind;
+			recAt += UiPylonEntry;
+		}
+		WriteU32(b, recAt, (uint)revenge.Count);
+		recAt += 4;
+		foreach (var rm in revenge)
+		{
+			PutF32(b, recAt, rm.x);
+			PutF32(b, recAt + 4, rm.y);
+			PutI32(b, recAt + 8, rm.coins);
+			recAt += UiRevengeEntry;
+		}
 		return b;
+	}
+
+	// Version 58 (decision 118): Main.PylonSystem.Pylons in list order (TeleportPylonInfo: PositionInTiles, TypeOfPylon).
+	private static List<(short x, short y, byte kind)> PylonRows()
+	{
+		var rows = new List<(short x, short y, byte kind)>();
+		if (Main.PylonSystem == null) return rows;
+		foreach (TeleportPylonInfo info in Main.PylonSystem.Pylons)
+			rows.Add((info.PositionInTiles.X, info.PositionInTiles.Y, (byte)info.TypeOfPylon));
+		return rows;
+	}
+
+	// Version 58 (decision 118): NPC.RevengeManager's marker list, in list order. Its fields are private: read by reflection
+	// (_markers and _markersLock on the system, _location and _coinsValue on each marker), under the system's own lock.
+	private static readonly FieldInfo RevengeMarkersField = typeof(CoinLossRevengeSystem).GetField("_markers", BindingFlags.NonPublic | BindingFlags.Instance);
+	private static readonly FieldInfo RevengeLockField = typeof(CoinLossRevengeSystem).GetField("_markersLock", BindingFlags.NonPublic | BindingFlags.Instance);
+	private static readonly FieldInfo RevengeLocationField = typeof(CoinLossRevengeSystem.RevengeMarker).GetField("_location", BindingFlags.NonPublic | BindingFlags.Instance);
+	private static readonly FieldInfo RevengeCoinsField = typeof(CoinLossRevengeSystem.RevengeMarker).GetField("_coinsValue", BindingFlags.NonPublic | BindingFlags.Instance);
+
+	private static List<(float x, float y, int coins)> RevengeRows()
+	{
+		var rows = new List<(float x, float y, int coins)>();
+		CoinLossRevengeSystem mgr = NPC.RevengeManager;
+		if (mgr == null) return rows;
+		var list = (System.Collections.IList)RevengeMarkersField.GetValue(mgr);
+		object gate = RevengeLockField.GetValue(mgr);
+		lock (gate)
+		{
+			foreach (object m in list)
+			{
+				Vector2 at = (Vector2)RevengeLocationField.GetValue(m);
+				rows.Add((at.X, at.Y, (int)RevengeCoinsField.GetValue(m)));
+			}
+		}
+		return rows;
+	}
+
+	// Version 58: the boss head's draw centre (DrawNPCMapIcons): Center + (0, gfxOffY) + netOffset; for type 134 the average Center of
+	// the chain (the NPC, then the NPCs its ai[0] links to while they are types 134 to 136, at most 15). The chain's index guard is
+	// ours: vanilla would index past the array; here the chain stops there.
+	private static Vector2 BossHeadCentre(NPC n)
+	{
+		if (n.type != 134) return n.Center + new Vector2(0f, n.gfxOffY) + n.netOffset;
+		Vector2 center = n.Center;
+		int count = 1;
+		int next = (int)n.ai[0];
+		while (count < 15 && next >= 0 && next < Main.maxNPCs && Main.npc[next].active && Main.npc[next].type >= 134 && Main.npc[next].type <= 136)
+		{
+			count++;
+			center += Main.npc[next].Center;
+			next = (int)Main.npc[next].ai[0];
+		}
+		return center / (float)count;
 	}
 
 	private static unsafe void PushUi()
