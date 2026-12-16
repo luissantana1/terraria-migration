@@ -121,6 +121,10 @@ pub trait ControlItemFactory {
     /// Called once per live item before the screen's draw (vanilla's `Func<>` getters run in `DrawSelf`): the label, the value,
     /// the key list. The default does nothing.
     fn refresh(&mut self, _tree: &mut ElementTree, _node: NodeId, _spec: &ItemSpec, _values: &ControlsValues, _texts: &ControlsTexts) {}
+    /// Out events the items produced while they drew (the slider writes); taken by [`ControlsScreen::take_draw_events`].
+    fn take_events(&mut self) -> Vec<ControlsOut> {
+        Vec::new()
+    }
 }
 
 /// The default factory: a plain element named after the vanilla class (draws nothing).
@@ -153,6 +157,22 @@ pub struct ControlsTexts {
     pub glyph_playstation: String,
     pub glyph_switch: String,
     pub glyph_xbox: String,
+    /// 8g4g: `Lang.menu[n]` texts the items show (148-163, 168-196, 205-208, 227, 228, 231, 244, 252, 86, 195, 197, 199-204).
+    pub lang_menu: HashMap<i32, String>,
+    /// 8g4g: `Language.GetTextValue(key)` texts of the items (`UI.ZoomIn`, `UI.Dash`, `UI.DoubleTapDash`, `UI.PanControlMode*`...).
+    pub lang_ui: HashMap<String, String>,
+}
+
+impl ControlsTexts {
+    /// `Lang.menu[n].Value` (empty when the caller did not give it).
+    pub fn menu(&self, n: i32) -> String {
+        self.lang_menu.get(&n).cloned().unwrap_or_default()
+    }
+
+    /// `Language.GetTextValue(key)`: the key itself when missing, as the language module does.
+    pub fn ui(&self, key: &str) -> String {
+        self.lang_ui.get(key).cloned().unwrap_or_else(|| key.to_string())
+    }
 }
 
 /// The current key list of each bind name, per input mode (`PlayerInput.CurrentProfile.InputModes[mode].KeyStatus`).
@@ -215,6 +235,8 @@ pub struct ControlsValues {
     /// `PlayerInput.ListeningTrigger`.
     pub listening_trigger: Option<String>,
     pub bindings: ControlsBindings,
+    /// 8g4g: the slider values of the profile (`sp3`-`sp8`, `sp18`, `sp19`).
+    pub sliders: crate::controls_items::SliderValues,
 }
 
 impl Default for ControlsValues {
@@ -232,6 +254,7 @@ impl Default for ControlsValues {
             thumbstick_invert: [false; 4],
             listening_trigger: None,
             bindings: ControlsBindings::default(),
+            sliders: Default::default(),
         }
     }
 }
@@ -246,7 +269,8 @@ pub struct ControlsInput {
     pub our_favorite: Rgba,
     pub values: ControlsValues,
     pub assets: Assets,
-    pub factory: Box<dyn ControlItemFactory>,
+    /// `None`: the real items ([`crate::controls_items::RealItems`]); tests pass [`PlaceholderItems`].
+    pub factory: Option<Box<dyn ControlItemFactory>>,
 }
 
 /// The client-kept state of the screen: `OnKeyboard` and `OnGameplay` (both true when the screen is built).
@@ -357,6 +381,10 @@ impl ControlsScreen {
     /// The constructor: `OnInitialize` (C# 130-272) with `AssembleBindPanels` and the first `FillList`.
     pub fn new(input: ControlsInput) -> Self {
         let ControlsInput { screen, ui_scale, texts, our_favorite, values, assets, factory } = input;
+        let factory: Box<dyn ControlItemFactory> = match factory {
+            Some(f) => f,
+            None => Box::new(crate::controls_items::RealItems::new(&assets, our_favorite)),
+        };
         let mut tree = ElementTree::new(screen, ui_scale);
         let root = tree.new_state("UIManageControls");
         let kb_tex = assets.get("Images/UI/Settings_Inputs");
@@ -695,6 +723,11 @@ impl ControlsScreen {
     /// The caller's profile and settings values (refreshed each frame).
     pub fn set_values(&mut self, values: ControlsValues) {
         self.values = values;
+    }
+
+    /// The out events the items wrote while they drew (the slider drags, `ControlsOut::Slider`).
+    pub fn take_draw_events(&mut self) -> Vec<ControlsOut> {
+        self.factory.take_events()
     }
 
     pub fn tree(&self) -> &ElementTree {

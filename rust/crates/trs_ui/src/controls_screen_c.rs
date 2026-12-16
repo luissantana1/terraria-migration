@@ -72,6 +72,8 @@ pub enum ControlsOut {
     /// `sp9` to `sp13`: `CurrentProfile.Copy*SettingsFrom(OriginalProfiles[source_profile], input_mode)`.
     ResetToDefaults { group: ResetGroup, source_profile: String, input_mode: InputMode },
     ToggleOption(ControlsOption),
+    /// 8g4g: a slider item was dragged (`UIKeybindingSliderItem`'s `_SlideKeyboardAction`): the setting with its new value.
+    Slider(crate::controls_items::SliderChange),
 }
 
 /// `ButtonControlMode` after `CycleControlControl_OffOnClickHold`: Hold, Click, OnAlways, OffAlways, then Hold again (the default
@@ -319,7 +321,7 @@ mod tests {
             our_favorite: [255, 231, 69, 255],
             values,
             assets: assets(),
-            factory: Box::new(PlaceholderItems),
+            factory: Some(Box::new(PlaceholderItems)),
         })
     }
 

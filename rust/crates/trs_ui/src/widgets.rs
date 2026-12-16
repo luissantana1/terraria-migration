@@ -71,6 +71,8 @@ pub enum Widget {
     WorldCreationPreview(crate::world_creation_preview::WorldCreationPreview),
     /// The glow ring element of the secret seeds list (8g3h, `secret_seeds_list.rs`).
     SecretSeedGlow(crate::secret_seeds_list::GlowRing),
+    /// The five `UIKeybinding*ListItem` classes (8g4g, `controls_items.rs`).
+    ControlItem(Box<crate::controls_items::ControlItem>),
 }
 
 impl Widget {
@@ -122,6 +124,7 @@ impl Widget {
             Widget::GroupOption(b) => b.draw_self(id, tree, batch),
             Widget::WorldCreationPreview(p) => p.draw_self(dims, batch),
             Widget::SecretSeedGlow(g) => g.draw_self(id, tree, batch),
+            Widget::ControlItem(i) => i.draw_self(id, tree, &input, batch),
         }
     }
 }
