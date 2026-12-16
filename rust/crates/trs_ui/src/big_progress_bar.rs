@@ -754,7 +754,7 @@ mod tests {
     }
 
     #[test]
-    fn never_valid_and_b1_ids_are_routed_and_b2_ids_are_not_built_yet() {
+    fn never_valid_and_all_per_boss_ids_are_routed() {
         assert_eq!(bar_slot_for_net_id(249), BarSlot::NeverValid);
         assert_eq!(bar_slot_for_net_id(125), BarSlot::Twins);
         assert_eq!(bar_slot_for_net_id(126), BarSlot::Twins);
