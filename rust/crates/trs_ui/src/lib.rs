@@ -74,6 +74,7 @@ pub mod style;
 pub mod tree;
 pub mod big_progress_bar;
 pub mod big_progress_bar_bosses;
+pub mod bestiary_grid;
 pub mod ui_dust;
 pub mod user_interface;
 pub mod world_ui_anchor;
