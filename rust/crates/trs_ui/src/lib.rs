@@ -19,6 +19,7 @@ pub mod character_preview;
 pub mod character_select;
 pub mod character_creation;
 pub mod creation_buttons;
+pub mod creation_cloth;
 pub mod crafting;
 pub mod crafting_glow;
 pub mod difficulty_button;

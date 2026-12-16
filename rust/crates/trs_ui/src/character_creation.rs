@@ -326,6 +326,7 @@ pub struct CharCreationScreen {
     pub(crate) middle: NodeId,
     pub(crate) preview: NodeId,
     pub(crate) hair: HairNodes,
+    pub(crate) cloth: crate::creation_cloth::ClothNodes,
     /// The new player (`Main.PendingPlayer`).
     pub player: PendingCharacter,
     pub state: CharCreationState,
@@ -485,6 +486,7 @@ impl CharCreationScreen {
         tree.get_mut(middle).padding[1] = 3.0;
         tree.append(panel, middle);
         let hair = make_hairstyles_menu(&mut tree, &assets, &hairstyles, middle);
+        let cloth = crate::creation_cloth::make_cloth_styles_menu(&mut tree, &assets, &player, middle);
         tree.recalculate(root);
         let mut ui = UserInterface::new(tree);
         ui.is_visible = false;
@@ -497,6 +499,7 @@ impl CharCreationScreen {
             middle,
             preview,
             hair,
+            cloth,
             player,
             state: CharCreationState::default(),
             texts,
@@ -538,7 +541,7 @@ impl CharCreationScreen {
 
     /// The handlers of one event (vanilla's `OnLeftMouseDown` and the hover handlers of the screen's elements).
     pub(crate) fn handle(&mut self, ev: &MouseEvent, _caller: &mut CreationCaller) {
-        if self.handle_hair(ev) {}
+        if self.handle_hair(ev) || self.handle_armor(ev) {}
     }
 
     /// `UIHairStyleButton.LeftMouseDown` (`_player.hair = HairStyleId`, the tick, then the base: `RecordThatHairWasSelected`,
@@ -598,13 +601,15 @@ impl CharCreationScreen {
             direction: self.state.direction,
             hair: self.player.hair,
             skin_variant: self.player.skin_variant,
-            armor: [0; 3],
+            armor: self.preview_armor(self.player.male()),
         }
     }
 
     /// The tree's draw with the records of the caller's draws (the hooks before and after the tree are the parts').
     pub(crate) fn draw_tree_and_records(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<CreationDrawOut, UiError> {
+        self.prepare_preview_main();
         self.prepare_hair_buttons();
+        self.prepare_cloth_buttons();
         let main = self.preview_body();
         draw::draw_tree(&mut self.ui.tree, self.root, *input, batch)?;
         let mut out = CreationDrawOut { bodies: vec![main], heads: self.hair_heads(), tips_offset_y: None };
@@ -614,7 +619,7 @@ impl CharCreationScreen {
 
     /// The bodies of the other previews (the cloth style buttons, 8g2d).
     pub(crate) fn extra_bodies(&self) -> Vec<CreationBody> {
-        Vec::new()
+        self.cloth_bodies()
     }
 
     /// `Draw`: the tree and the caller's records.
