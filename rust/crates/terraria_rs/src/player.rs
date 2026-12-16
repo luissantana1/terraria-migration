@@ -832,10 +832,10 @@ pub const PLAYER_ENTRY_REFORGE: i32 = 906;
 /// [`PLAYER_ENTRY_RESPAWN_SKIP`]. Native (sim fields only: `respawnTimer`, `releaseJump`); see `player/respawn_skip_cmd.rs`.
 pub const PLAYER_ENTRY_RESPAWN_SKIP: i32 = 907;
 /// Kind N `NPC_TALK` (plan 70 8e1 follow-up C, decision 95): the town NPC chat click (`HoverOverNPCs`), run as entry
-/// [`PLAYER_ENTRY_NPC_TALK`]. Validation only: every verdict declines (`SetTalkNPC` and its host effects are managed; see `player/npc_talk_cmd.rs`).
+/// [`PLAYER_ENTRY_NPC_TALK`]. Native checks; the `Talk` verdict yields op 15 (`SLOT_FX_NPC_TALK`, the managed click effects); see `player/npc_talk_cmd.rs`.
 pub const PLAYER_ENTRY_NPC_TALK: i32 = 908;
 /// Kind O `ELDER_SLIME_FREE` (plan 70 8e1 follow-up C, decision 95): the elder slime's click (`HoverOverNPCs`, type 685), run as entry
-/// [`PLAYER_ENTRY_ELDER_SLIME_FREE`]. Validation only: every verdict declines (the transform and the sound are managed; see `player/elder_slime_free_cmd.rs`).
+/// [`PLAYER_ENTRY_ELDER_SLIME_FREE`]. Native checks; the `Free` verdict yields op 16 (`SLOT_FX_ELDER_SLIME_FREE`, the managed free); see `player/elder_slime_free_cmd.rs`.
 pub const PLAYER_ENTRY_ELDER_SLIME_FREE: i32 = 909;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
@@ -1551,6 +1551,16 @@ pub const CRAFT_FX_GLOW: i32 = 1;
 pub const SLOT_FX_REFORGE_APPLY: i32 = 14;
 /// `SLOT_FX_REFORGE_APPLY` flag 1: the price is 0 (vanilla's `BuyItem(0)` succeeds and moves no coins).
 pub const REFORGE_FX_FREE: i32 = 1;
+/// Plan 70 8e1 follow-up D (decision 101, approved): the town NPC chat click, kind 14 (`npc_talk_cmd.rs`), run after the native
+/// checks. Operands: i2 the NPC slot, i3 the flags (reserved, must be 0: the gamepad state is read on the managed side). The
+/// executor (`PlayerSlotCalls.cs`, local player only) re-checks the NPC and the state, then runs vanilla's click effects in the
+/// pristine order: `npcChatRelease = false` (and `releaseInventory` on the gamepad), `CloseAll(quiet)`, `dropItemCheck`,
+/// `SetTalkNPC(slot)`, `npcChatText = GetChat()`, sound 24. Number 15 (the next free after 14; 8 stays reserved).
+pub const SLOT_FX_NPC_TALK: i32 = 15;
+/// Plan 70 8e1 follow-up D (decision 101, approved): the elder slime's free, kind 15 (`elder_slime_free_cmd.rs`). Operand: i2 the NPC
+/// slot. The executor (`PlayerSlotCalls.cs`, local player only) runs `TryFreeingElderSlime` (the managed item 327 take, inventory or
+/// void bag), then `NPC.TransformElderSlime(slot)` (the net message, `Transform(679)`, the particles), then sound 22. Number 16.
+pub const SLOT_FX_ELDER_SLIME_FREE: i32 = 16;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.

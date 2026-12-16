@@ -170,12 +170,14 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
     if state.args.kind as i32 == PLAYER_ENTRY_NPC_TALK {
         return match (state.phase, host) {
             (0, None) => super::npc_talk_cmd::start(state, ctx),
+            (p, _) if p == super::npc_talk_cmd::P_NPC_TALK_AFTER => super::npc_talk_cmd::drive(state, ctx),
             _ => Err(PLAYER_ERR_BAD_STATE),
         };
     }
     if state.args.kind as i32 == PLAYER_ENTRY_ELDER_SLIME_FREE {
         return match (state.phase, host) {
             (0, None) => super::elder_slime_free_cmd::start(state, ctx),
+            (p, _) if p == super::elder_slime_free_cmd::P_ELDER_SLIME_FREE_AFTER => super::elder_slime_free_cmd::drive(state, ctx),
             _ => Err(PLAYER_ERR_BAD_STATE),
         };
     }

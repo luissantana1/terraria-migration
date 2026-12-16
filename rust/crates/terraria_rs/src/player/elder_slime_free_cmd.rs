@@ -3,21 +3,24 @@
 //! `if (!player.dead) { noThrow = 4; if (mouseRight && npcChatRelease) { npcChatRelease = false; (gamepad: releaseInventory)
 //! if (player.talkNPC != i && !player.tileInteractionHappened && TryFreeingElderSlime(i)) { NPC.TransformElderSlime(i); SoundEngine.PlaySound(22); } } }`.
 //!
-//! `TryFreeingElderSlime` (Main.cs 44024) takes one elder slime (item 327) from the inventory or the open void bag. `NPC.TransformElderSlime`
-//! (NPC.cs 19179) sets the static `unlockedSlimeOldSpawn`, sends a net message, `nPC.Transform(679)` and a particle spawn. The
-//! transform and the sound are managed effects, so the free cannot be split: the item take is the sim's inventory, but taking it
-//! without the transform would leave the item gone and the NPC unchanged. So the entry VALIDATES the click against the NPC row
-//! and the record and declines in every case: the managed click runs. The CALL op that would run the whole effect is PROPOSED,
-//! not added (`SLOT_FX_ELDER_SLIME_FREE` = 16, see plan 70 "8e1 follow-up C status").
+//! `TryFreeingElderSlime` (Main.cs 44012) takes one elder slime (item 327) from the inventory or the open void bag. `NPC.TransformElderSlime`
+//! (NPC.cs 19179) sets the static `unlockedSlimeOldSpawn`, sends a net message, `nPC.Transform(679)` and a particle spawn, then sound 22.
+//!
+//! Decision 101 (CALL op 16, `SLOT_FX_ELDER_SLIME_FREE`, approved, added in follow-up D): the native checks run here, and a `Free` verdict
+//! yields op 16 with the NPC slot. The managed executor runs `TryFreeingElderSlime`, the transform and the sound. The transform is a
+//! managed effect, so the item take is not split out as a native row write: the whole free is the op. The entry writes no sim field
+//! before the op. Every other verdict declines and the managed click runs as before.
 //!
 //! Command layout: `ints[0]` the NPC slot (0..`NPC_SLOTS`), `ints[1]` the facts word [`FreeWord`], `ints[2]` reserved (must be 0).
 //! Facts word bits: 0 `hovered` (`flag2`: the mouse is over the slime's box, or the smart cursor's NPC), 1 `click` (`mouseRight &&
 //! npcChatRelease`), 2 `talking_to_this` (`player.talkNPC == i`), 3 `has_slime` (`FindItemInInventoryOrOpenVoidBag(327) != -1`: the
-//! item scan is the managed side, the item table is not packed for this entry); bits 4..31 reserved (must be 0).
+//! item scan is the managed side, the item table is not packed for this entry), 4 `shimmer_transparent` (`NPC.CurrentlyShimmerTransparent()`,
+//! the hover loop's skip: a sender fact, `NpcPeer` has no shimmer field); bits 5..31 reserved (must be 0).
 //! `dead` and `tileInteractionHappened` are the sim's record.
 //!
-//! Verdict order (the pristine order): `Malformed`, `NoNpc` (the slot has no row, or the row is inactive), `NotElderSlime` (type != 685),
-//! `NoHover`, `Dead`, `NoClick`, `AlreadyTalking`, `TileInteraction`, `NoSlime`, `Free` (valid; the effect is managed, so it declines).
+//! Verdict order (the pristine order): `Malformed`, `NoNpc` (the slot has no row, or the row is inactive), `ShimmerTransparent` (the
+//! loop's skip), `NotElderSlime` (type != 685), `NoHover`, `Dead`, `NoClick`, `AlreadyTalking`, `TileInteraction`, `NoSlime`, `Free`
+//! (valid: yields op 16). Only `Free` yields; every other verdict declines.
 
 use super::*;
 
@@ -35,7 +38,9 @@ pub const FREE_BIT_CLICK: i32 = 1 << 1;
 pub const FREE_BIT_TALKING_THIS: i32 = 1 << 2;
 /// Bit 3 `has_slime` (`TryFreeingElderSlime`'s item scan finds item 327).
 pub const FREE_BIT_HAS_SLIME: i32 = 1 << 3;
-const FREE_WORD_RESERVED: i32 = !((1 << 4) - 1);
+/// Bit 4 `shimmer_transparent` (`NPC.CurrentlyShimmerTransparent()`: the hover loop skips the NPC).
+pub const FREE_BIT_SHIMMER_TRANSPARENT: i32 = 1 << 4;
+const FREE_WORD_RESERVED: i32 = !((1 << 5) - 1);
 
 /// The NPC type of the elder slime (`NPCID` 685).
 pub const FREE_ELDER_SLIME_TYPE: i32 = 685;
@@ -47,6 +52,7 @@ pub struct FreeWord {
     pub click: bool,
     pub talking_this: bool,
     pub has_slime: bool,
+    pub shimmer_transparent: bool,
 }
 
 impl FreeWord {
@@ -60,6 +66,7 @@ impl FreeWord {
             click: word & FREE_BIT_CLICK != 0,
             talking_this: word & FREE_BIT_TALKING_THIS != 0,
             has_slime: word & FREE_BIT_HAS_SLIME != 0,
+            shimmer_transparent: word & FREE_BIT_SHIMMER_TRANSPARENT != 0,
         })
     }
 
@@ -69,6 +76,7 @@ impl FreeWord {
             | (self.click as i32) * FREE_BIT_CLICK
             | (self.talking_this as i32) * FREE_BIT_TALKING_THIS
             | (self.has_slime as i32) * FREE_BIT_HAS_SLIME
+            | (self.shimmer_transparent as i32) * FREE_BIT_SHIMMER_TRANSPARENT
     }
 }
 
@@ -95,7 +103,9 @@ pub enum FreeVerdict {
     AlreadyTalking,
     TileInteraction,
     NoSlime,
-    /// The click is valid; `TryFreeingElderSlime`, `TransformElderSlime` and the sound are managed: declines.
+    /// The hover loop skips a shimmer-transparent NPC (`CurrentlyShimmerTransparent`, Main.cs 43888).
+    ShimmerTransparent,
+    /// The click is valid: op 16 (`SLOT_FX_ELDER_SLIME_FREE`) runs the managed free.
     Free,
 }
 
@@ -108,6 +118,9 @@ pub fn free_verdict(f: &FreeFacts) -> FreeVerdict {
     };
     if { npc.active } == 0 {
         return FreeVerdict::NoNpc;
+    }
+    if word.shimmer_transparent {
+        return FreeVerdict::ShimmerTransparent;
     }
     if { npc.npc_type } != FREE_ELDER_SLIME_TYPE {
         return FreeVerdict::NotElderSlime;
@@ -133,7 +146,15 @@ pub fn free_verdict(f: &FreeFacts) -> FreeVerdict {
     FreeVerdict::Free
 }
 
-/// The entry (`PLAYER_ENTRY_ELDER_SLIME_FREE`). Every verdict declines: nothing is written, the managed click runs (see the module comment).
+/// The phase after the op 16 yield: DONE.
+pub const P_ELDER_SLIME_FREE_AFTER: u16 = 1;
+
+/// CALL 866 op 16 (`SLOT_FX_ELDER_SLIME_FREE`): i2 the NPC slot.
+pub fn elder_slime_free_call(slot: i32) -> Result<PlayerCommand, i32> {
+    OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_ELDER_SLIME_FREE).int(slot).build()
+}
+
+/// The entry (`PLAYER_ENTRY_ELDER_SLIME_FREE`). Only `Free` yields (op 16); every other verdict declines (nothing is written).
 pub fn start(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     let mut a = ArgReader::args(state);
     let slot = a.int()?;
@@ -146,8 +167,18 @@ pub fn start(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerComma
         dead: state.record.dead != 0,
         tile_interaction: state.record.tile_interaction_happened != 0,
     };
-    let _ = free_verdict(&facts);
-    Err(PLAYER_ERR_DECLINED)
+    match free_verdict(&facts) {
+        FreeVerdict::Free => {
+            let c = elder_slime_free_call(slot)?;
+            yield_at(state, P_ELDER_SLIME_FREE_AFTER, c)
+        }
+        _ => Err(PLAYER_ERR_DECLINED),
+    }
+}
+
+/// The resume after op 16: DONE.
+pub fn drive(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    finish(state, done())
 }
 
 /// The entry arguments (`PLAYER_ENTRY_ELDER_SLIME_FREE`) of a kind 15 record: the three ints as they are.
@@ -165,7 +196,7 @@ mod elder_slime_free_tests {
         let npc = NpcPeer { active: 1, npc_type: FREE_ELDER_SLIME_TYPE, ..NpcPeer::default() };
         FreeFacts {
             slot: 9,
-            word: Some(FreeWord { hovered: true, click: true, talking_this: false, has_slime: true }),
+            word: Some(FreeWord { hovered: true, click: true, talking_this: false, has_slime: true, shimmer_transparent: false }),
             npc: Some(npc),
             dead: false,
             tile_interaction: false,
@@ -188,9 +219,10 @@ mod elder_slime_free_tests {
 
     #[test]
     fn the_facts_word_round_trips_and_reserved_bits_decline() {
-        let w = FreeWord { hovered: true, click: true, talking_this: false, has_slime: true };
+        let w = FreeWord { hovered: true, click: true, talking_this: false, has_slime: true, shimmer_transparent: false };
         assert_eq!(FreeWord::decode(w.encode()), Some(w));
-        assert_eq!(FreeWord::decode(1 << 4), None, "bit 4 is reserved");
+        assert_eq!(FreeWord::decode(1 << 5), None, "bit 5 is reserved");
+        assert_eq!(FreeWord::decode(1 << 4), Some(FreeWord { shimmer_transparent: true, ..FreeWord::default() }), "bit 4 is the shimmer fact");
         assert_eq!(FreeWord::decode(-1), None, "a negative word is malformed");
     }
 
@@ -234,8 +266,16 @@ mod elder_slime_free_tests {
     }
 
     #[test]
-    fn a_valid_click_is_free_and_still_declines_in_the_entry() {
+    fn a_shimmer_transparent_slime_is_skipped_before_the_checks() {
+        let shimmer = FreeFacts { word: Some(FreeWord { shimmer_transparent: true, ..ok().word.unwrap() }), ..ok() };
+        assert_eq!(free_verdict(&shimmer), FreeVerdict::ShimmerTransparent);
+        assert_eq!(free_verdict(&ok()), FreeVerdict::Free, "the bit clear is not the skip");
+    }
+
+    #[test]
+    fn a_valid_click_is_free_and_yields_op_16_then_done() {
         assert_eq!(free_verdict(&ok()), FreeVerdict::Free);
+        assert_eq!(SLOT_FX_ELDER_SLIME_FREE, 16);
         let mut state = PlayerState::default();
         state.args = OutWriter::done().int(9).int(ok().word.unwrap().encode()).int(0).build().unwrap();
         state.args.kind = PLAYER_ENTRY_ELDER_SLIME_FREE as u16;
@@ -243,7 +283,33 @@ mod elder_slime_free_tests {
         let inp = PlayerWorldInput::default();
         let ctx = PlayerContext { input: &inp, players: &[], npcs: &npcs, projectiles: &[], items: &[] };
         let before = state.record;
-        assert_eq!(start(&mut state, &ctx), Err(PLAYER_ERR_DECLINED));
-        assert_eq!(state.record, before, "no sim field is written: the managed free runs");
+        let c = start(&mut state, &ctx).expect("the free yields op 16");
+        assert_eq!({ c.ints }[..3], [PLAYER_CALL_SLOT_FX, SLOT_FX_ELDER_SLIME_FREE, 9], "op 16: the slot");
+        assert_eq!({ state.phase }, P_ELDER_SLIME_FREE_AFTER);
+        assert_eq!(state.record, before, "no sim field is written before the op");
+        let d = drive(&mut state, &ctx).expect("the resume is DONE");
+        assert_eq!({ d.kind }, PLAYER_CMD_DONE);
+        assert_eq!({ state.waiting }, PLAYER_CMD_DONE);
+    }
+
+    #[test]
+    fn every_other_verdict_declines_in_the_entry() {
+        let declined = |f: FreeFacts| {
+            let mut state = PlayerState::default();
+            state.record.dead = f.dead as _;
+            state.record.tile_interaction_happened = f.tile_interaction as _;
+            let word = f.word.map(|w| w.encode()).unwrap_or(-1);
+            state.args = OutWriter::done().int(f.slot).int(word).int(0).build().unwrap();
+            state.args.kind = PLAYER_ENTRY_ELDER_SLIME_FREE as u16;
+            let npcs: Vec<NpcPeer> = (0..NPC_SLOTS).map(|i| if i == 9 { f.npc.unwrap_or_default() } else { NpcPeer::default() }).collect();
+            let inp = PlayerWorldInput::default();
+            let ctx = PlayerContext { input: &inp, players: &[], npcs: &npcs, projectiles: &[], items: &[] };
+            start(&mut state, &ctx)
+        };
+        assert_eq!(declined(FreeFacts { word: Some(FreeWord { has_slime: false, ..ok().word.unwrap() }), ..ok() }), Err(PLAYER_ERR_DECLINED));
+        assert_eq!(declined(FreeFacts { dead: true, ..ok() }), Err(PLAYER_ERR_DECLINED));
+        assert_eq!(declined(FreeFacts { tile_interaction: true, ..ok() }), Err(PLAYER_ERR_DECLINED));
+        assert_eq!(declined(FreeFacts { word: Some(FreeWord { shimmer_transparent: true, ..ok().word.unwrap() }), ..ok() }), Err(PLAYER_ERR_DECLINED));
+        assert_eq!(declined(FreeFacts { word: None, ..ok() }), Err(PLAYER_ERR_DECLINED));
     }
 }

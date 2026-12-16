@@ -51,6 +51,11 @@ internal static class SlotCall
 	// high word, i4 the flags (1 free: the price is 0). Number 14; 8 stays reserved. The coins are NOT charged here.
 	internal const int ReforgeApply = 14;
 	internal const int ReforgeFree = 1;
+	// kind 14 (entry 908, plan 70 8e1 follow-up D, decision 101): the town NPC chat click after the native checks. i2 the NPC slot, i3 the
+	// flags (reserved, 0). Number 15; 8 stays reserved.
+	internal const int NpcTalk = 15;
+	// kind 15 (entry 909, plan 70 8e1 follow-up D, decision 101): the elder slime's free after the native checks. i2 the NPC slot. Number 16.
+	internal const int ElderSlimeFree = 16;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -197,6 +202,43 @@ internal static unsafe partial class PlayerBridge
 					_reforgeApply.Invoke(null, null);
 					return true;
 				}
+			case SlotCall.NpcTalk:
+				// kind 14 (plan 70 8e1 follow-up D, decision 101): vanilla's town NPC click (Main.cs 43968-43987) after the native checks, in its
+				// order: the click flag, the gamepad release, CloseAll(quiet), dropItemCheck, SetTalkNPC, the chat text, sound 24. Declines (nothing
+				// runs) unless this is the local player, the flags are 0, and the slot is a live NPC the hover loop reaches (not shimmer-transparent,
+				// not the elder slime), the player is alive, is not talking to it already and has no tile interaction.
+				{
+					int slot = c.Ints[2], flags = c.Ints[3];
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || flags != 0 || slot < 0 || slot >= Main.npc.Length) return false;
+					NPC nPC = Main.npc[slot];
+					if (!nPC.active || nPC.CurrentlyShimmerTransparent() || nPC.type == 685 || p.dead || p.talkNPC == slot || p.tileInteractionHappened) return false;
+					Main.npcChatRelease = false;
+					if (Terraria.GameInput.PlayerInput.UsingGamepad) p.releaseInventory = false;
+					IngameUIWindows.CloseAll(quiet: true);
+					p.dropItemCheck();
+					p.SetTalkNPC(slot);
+					Main.npcChatText = nPC.GetChat();
+					Terraria.Audio.SoundEngine.PlaySound(24);
+					return true;
+				}
+			case SlotCall.ElderSlimeFree:
+				// kind 15 (plan 70 8e1 follow-up D, decision 101): vanilla's elder slime click (Main.cs 43936-43951) after the native checks: the click
+				// flag, the gamepad release, TryFreeingElderSlime (the managed item 327 take, inventory or void bag), NPC.TransformElderSlime, sound 22.
+				// Declines unless this is the local player, the slot is a live elder slime the hover loop reaches, the player is alive, is not talking
+				// to it already and has no tile interaction. A declined take (no item) returns before the transform, as vanilla.
+				{
+					int slot = c.Ints[2];
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || slot < 0 || slot >= Main.npc.Length) return false;
+					NPC nPC = Main.npc[slot];
+					if (!nPC.active || nPC.CurrentlyShimmerTransparent() || nPC.type != 685 || p.dead || p.talkNPC == slot || p.tileInteractionHappened) return false;
+					Main.npcChatRelease = false;
+					if (Terraria.GameInput.PlayerInput.UsingGamepad) p.releaseInventory = false;
+					_tryFreeingElderSlime ??= typeof(Main).GetMethod("TryFreeingElderSlime", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+					if (!(bool)_tryFreeingElderSlime.Invoke(null, new object[] { slot })) return false;
+					NPC.TransformElderSlime(slot);
+					Terraria.Audio.SoundEngine.PlaySound(22);
+					return true;
+				}
 			case SlotCall.TurnToAir:
 				// ItemSlot.OverrideLeftClick's `item.TurnToAir()` on the inventory object (the managed call, so SetDefaults(0) keeps its fields).
 				if (c.Ints[2] < 0 || c.Ints[2] >= p.inventory.Length) return false;
@@ -207,7 +249,7 @@ internal static unsafe partial class PlayerBridge
 	}
 
 	private static System.Reflection.MethodInfo _tryItemSwap;
-	private static System.Reflection.MethodInfo _reforgeApply;
+	private static System.Reflection.MethodInfo _reforgeApply, _tryFreeingElderSlime;
 	private static System.Reflection.FieldInfo _craftGlowField, _craftTypeField;
 
 	// kind 11 (plan 70 8d6c2): `Main.projectile` kills of `HandleWeirdCrafts` (the managed body of Main.cs 43532, private).

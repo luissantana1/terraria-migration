@@ -1,26 +1,28 @@
 //! Plan 70 8e1 follow-up C (decision 95): the town NPC chat click, local command kind 14 (`PLAYER_LOCAL_CMD_NPC_TALK`), entry 908
 //! (`PLAYER_ENTRY_NPC_TALK`, unit 56). The pristine click is `Main.HoverOverNPCs` (Main.cs 43893-44023), the branch of a non-elder NPC
 //! with `flag3` (the town gate, or the smart cursor's NPC), `!player.dead`, then `mouseRight && npcChatRelease`, then
-//! `talkNPC != i && !tileInteractionHappened`: `IngameUIWindows.CloseAll`, `dropItemCheck`, `SetTalkNPC(i)`, `npcChatText = GetChat()`,
-//! `SoundEngine.PlaySound(24)`.
+//! `talkNPC != i && !tileInteractionHappened`: `IngameUIWindows.CloseAll(quiet)`, `dropItemCheck`, `SetTalkNPC(i)`, `npcChatText =
+//! GetChat()`, `SoundEngine.PlaySound(24)`. The loop skips an NPC that is inactive or `CurrentlyShimmerTransparent()` before anything.
 //!
-//! The effect is NOT native: `SetTalkNPC` (and `CloseAll`, `dropItemCheck`, the chat text and the sound) are managed state and host
-//! effects. `talkNPC` is not a sim field (it is read and written through CALL 615 and 618), and the chat text is a localized string.
-//! So this entry VALIDATES the click against the sim's rows and declines in every case: the managed body runs the click, as before.
-//! The CALL op that would run the effect is PROPOSED, not added (`SLOT_FX_NPC_TALK` = 15, see plan 70 "8e1 follow-up C status").
+//! Decision 101 (CALL op 15, `SLOT_FX_NPC_TALK`, approved, added in follow-up D): the native checks run here (the verdict below), and a
+//! `Talk` verdict yields op 15 with the NPC slot; the managed executor runs the click effects, which are managed state and host
+//! effects (`talkNPC` is not a sim field, the chat text is a localized string). `Talk` is the only verdict that yields; every other
+//! verdict declines and the managed body runs the click as before. The entry writes no sim field (no native effect before the op),
+//! so a decline of the executor after the op loses no coins or items: the click simply does not happen (plan 70 "8e1 follow-up D").
 //!
 //! Command layout: `ints[0]` the NPC slot (0..`NPC_SLOTS`), `ints[1]` the facts word [`TalkWord`], `ints[2]` reserved (must be 0).
 //! Facts word bits: 0 `hovered` (`flag2`: the mouse is over the NPC's box, or the smart cursor's NPC), 1 `click` (`mouseRight &&
 //! npcChatRelease`), 2 `in_reach` (`worldRegion.Intersects` of the NPC's rect: the town gate's reach test, from the player's position),
 //! 3 `smart_this` (`SmartInteractShowingGenuine && SmartInteractNPC == i`), 4 `owned_651` (`ownedProjectileCounts[651] > 0`), 5
-//! `talking_to_this` (`player.talkNPC == i`); bits 6..31 reserved (must be 0). The reach and the owned count are not sim rows
-//! (the world region is the player's view; 651 is the UI section), so the sender computes them. `stinky`, `mouseInterface`,
-//! `dead` and `tileInteractionHappened` are the sim's record.
+//! `talking_to_this` (`player.talkNPC == i`), 6 `shimmer_transparent` (`NPC.CurrentlyShimmerTransparent()`, the loop's skip; a sender
+//! fact because `NpcPeer` carries no shimmer field, plan 70 "8e1 follow-up D status"); bits 7..31 reserved (must be 0). The reach,
+//! the owned count and the shimmer state are not sim rows, so the sender computes them. `stinky`, `mouseInterface`, `dead` and
+//! `tileInteractionHappened` are the sim's record.
 //!
-//! Verdict order (the pristine order): `Malformed`, `NoNpc` (the slot is out of range, or the row is inactive), `ElderSlime` (type 685:
-//! kind 15's branch), `NotHoverable` (the type and AI exclusions of the hover gate), `NoHover`, `NotTarget` (the town gate or the smart
-//! cursor, closed by 651, `stinky` and `mouseInterface`), `Dead`, `NoClick`, `AlreadyTalking`, `TileInteraction`, `Talk` (valid;
-//! the effect is managed, so it declines). Every verdict declines: the entry writes nothing and returns `PLAYER_ERR_DECLINED`.
+//! Verdict order (the pristine order): `Malformed`, `NoNpc` (the slot is out of range, or the row is inactive), `ShimmerTransparent`
+//! (the loop's skip), `ElderSlime` (type 685: kind 15's branch), `NotHoverable` (the type and AI exclusions of the hover gate), `NoHover`,
+//! `NotTarget` (the town gate or the smart cursor, closed by 651, `stinky` and `mouseInterface`), `Dead`, `NoClick`, `AlreadyTalking`,
+//! `TileInteraction`, `Talk` (valid: yields op 15). Every other verdict declines: the entry writes nothing and returns `PLAYER_ERR_DECLINED`.
 
 use super::*;
 
@@ -42,7 +44,9 @@ pub const TALK_BIT_SMART_THIS: i32 = 1 << 3;
 pub const TALK_BIT_OWNED_651: i32 = 1 << 4;
 /// Bit 5 `talking_to_this` (`player.talkNPC == i`).
 pub const TALK_BIT_TALKING_THIS: i32 = 1 << 5;
-const TALK_WORD_RESERVED: i32 = !((1 << 6) - 1);
+/// Bit 6 `shimmer_transparent` (`NPC.CurrentlyShimmerTransparent()`: the hover loop skips the NPC).
+pub const TALK_BIT_SHIMMER_TRANSPARENT: i32 = 1 << 6;
+const TALK_WORD_RESERVED: i32 = !((1 << 7) - 1);
 
 /// The NPC slot range of the click (`Main.maxNPCs`).
 pub const TALK_SLOTS: i32 = NPC_SLOTS as i32;
@@ -56,6 +60,7 @@ pub struct TalkWord {
     pub smart_this: bool,
     pub owned_651: bool,
     pub talking_this: bool,
+    pub shimmer_transparent: bool,
 }
 
 impl TalkWord {
@@ -71,6 +76,7 @@ impl TalkWord {
             smart_this: word & TALK_BIT_SMART_THIS != 0,
             owned_651: word & TALK_BIT_OWNED_651 != 0,
             talking_this: word & TALK_BIT_TALKING_THIS != 0,
+            shimmer_transparent: word & TALK_BIT_SHIMMER_TRANSPARENT != 0,
         })
     }
 
@@ -82,6 +88,7 @@ impl TalkWord {
             | (self.smart_this as i32) * TALK_BIT_SMART_THIS
             | (self.owned_651 as i32) * TALK_BIT_OWNED_651
             | (self.talking_this as i32) * TALK_BIT_TALKING_THIS
+            | (self.shimmer_transparent as i32) * TALK_BIT_SHIMMER_TRANSPARENT
     }
 }
 
@@ -101,7 +108,7 @@ pub struct TalkFacts {
     pub tile_interaction: bool,
 }
 
-/// The verdict for one town NPC chat click, in the pristine order of the module comment. Every verdict declines.
+/// The verdict for one town NPC chat click, in the pristine order of the module comment. Only `Talk` yields (op 15).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TalkVerdict {
     Malformed,
@@ -114,7 +121,9 @@ pub enum TalkVerdict {
     NoClick,
     AlreadyTalking,
     TileInteraction,
-    /// The click is valid; `SetTalkNPC` and its host effects are managed (CALL op 15 proposed): declines.
+    /// The hover loop skips a shimmer-transparent NPC (`CurrentlyShimmerTransparent`, Main.cs 43888).
+    ShimmerTransparent,
+    /// The click is valid: op 15 (`SLOT_FX_NPC_TALK`) runs the managed effects.
     Talk,
 }
 
@@ -131,6 +140,9 @@ pub fn talk_verdict(f: &TalkFacts) -> TalkVerdict {
     let active = { npc.active } != 0;
     if !active {
         return TalkVerdict::NoNpc;
+    }
+    if word.shimmer_transparent {
+        return TalkVerdict::ShimmerTransparent;
     }
     let npc_type = { npc.npc_type };
     if npc_type == TALK_ELDER_SLIME_TYPE {
@@ -171,7 +183,16 @@ pub fn talk_verdict(f: &TalkFacts) -> TalkVerdict {
     TalkVerdict::Talk
 }
 
-/// The entry (`PLAYER_ENTRY_NPC_TALK`). Every verdict declines: nothing is written, the managed click runs (see the module comment).
+/// The phase after the op 15 yield: DONE.
+pub const P_NPC_TALK_AFTER: u16 = 1;
+
+/// CALL 866 op 15 (`SLOT_FX_NPC_TALK`): i2 the NPC slot, i3 the flags (reserved, 0).
+pub fn npc_talk_call(slot: i32) -> Result<PlayerCommand, i32> {
+    OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_NPC_TALK).int(slot).int(0).build()
+}
+
+/// The entry (`PLAYER_ENTRY_NPC_TALK`). Only `Talk` yields (op 15, the managed click effects); every other verdict declines
+/// (nothing is written, the managed click runs). The entry writes no sim field before the op.
 pub fn start(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     let mut a = ArgReader::args(state);
     let slot = a.int()?;
@@ -186,8 +207,18 @@ pub fn start(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerComma
         mouse_interface: state.record.mouse_interface != 0,
         tile_interaction: state.record.tile_interaction_happened != 0,
     };
-    let _ = talk_verdict(&facts);
-    Err(PLAYER_ERR_DECLINED)
+    match talk_verdict(&facts) {
+        TalkVerdict::Talk => {
+            let c = npc_talk_call(slot)?;
+            yield_at(state, P_NPC_TALK_AFTER, c)
+        }
+        _ => Err(PLAYER_ERR_DECLINED),
+    }
+}
+
+/// The resume after op 15: DONE.
+pub fn drive(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    finish(state, done())
 }
 
 /// The entry arguments (`PLAYER_ENTRY_NPC_TALK`) of a kind 14 record: the three ints as they are.
@@ -237,9 +268,10 @@ mod npc_talk_tests {
 
     #[test]
     fn the_facts_word_round_trips_and_reserved_bits_decline() {
-        let w = TalkWord { hovered: true, click: false, in_reach: true, smart_this: false, owned_651: true, talking_this: false };
+        let w = TalkWord { hovered: true, click: false, in_reach: true, smart_this: false, owned_651: true, talking_this: false, shimmer_transparent: true };
         assert_eq!(TalkWord::decode(w.encode()), Some(w));
-        assert_eq!(TalkWord::decode(1 << 6), None, "bit 6 is reserved");
+        assert_eq!(TalkWord::decode(1 << 7), None, "bit 7 is reserved");
+        assert_eq!(TalkWord::decode(1 << 6), Some(TalkWord { shimmer_transparent: true, ..TalkWord::default() }), "bit 6 is the shimmer fact");
         assert_eq!(TalkWord::decode(-1), None, "a negative word is malformed");
     }
 
@@ -306,22 +338,65 @@ mod npc_talk_tests {
     }
 
     #[test]
-    fn a_valid_click_is_talk_and_still_declines_in_the_entry() {
+    fn a_shimmer_transparent_npc_is_skipped_before_the_type_checks() {
+        let shimmer = TalkFacts { word: Some(TalkWord { shimmer_transparent: true, ..ok().word.unwrap() }), ..ok() };
+        assert_eq!(talk_verdict(&shimmer), TalkVerdict::ShimmerTransparent);
+        // The loop's skip comes first: an elder slime that is shimmer-transparent is still the skip, not kind 15's branch.
+        let elder = TalkFacts { word: Some(TalkWord { shimmer_transparent: true, ..ok().word.unwrap() }), ..ok() };
+        assert_eq!(talk_verdict(&with_npc(elder, |n| n.npc_type = 685)), TalkVerdict::ShimmerTransparent);
+        assert_ne!(talk_verdict(&ok()), TalkVerdict::ShimmerTransparent, "the bit clear is not the skip");
+    }
+
+    #[test]
+    fn a_valid_click_is_talk() {
         assert_eq!(talk_verdict(&ok()), TalkVerdict::Talk);
     }
 
     #[test]
-    fn the_entry_always_declines_and_writes_nothing() {
+    fn talk_yields_op_15_then_done_on_resume() {
+        assert_eq!(SLOT_FX_NPC_TALK, 15);
+        assert_eq!(P_NPC_TALK_AFTER, 1);
         let mut state = PlayerState::default();
         state.args = OutWriter::done().int(7).int(ok().word.unwrap().encode()).int(0).build().unwrap();
         state.args.kind = PLAYER_ENTRY_NPC_TALK as u16;
-        state.record.dead = 0;
-        state.record.stinky = 0;
         let npcs: Vec<NpcPeer> = (0..NPC_SLOTS).map(|i| if i == 7 { ok().npc.unwrap() } else { NpcPeer::default() }).collect();
         let inp = PlayerWorldInput::default();
         let ctx = PlayerContext { input: &inp, players: &[], npcs: &npcs, projectiles: &[], items: &[] };
         let before = state.record;
-        assert_eq!(start(&mut state, &ctx), Err(PLAYER_ERR_DECLINED));
-        assert_eq!(state.record, before, "no sim field is written: the managed click runs");
+        let c = start(&mut state, &ctx).expect("the talk yields op 15");
+        assert_eq!({ c.ints }[..4], [PLAYER_CALL_SLOT_FX, SLOT_FX_NPC_TALK, 7, 0], "op 15: the slot, the reserved flags 0");
+        assert_eq!({ state.phase }, P_NPC_TALK_AFTER);
+        assert_eq!(state.record, before, "no sim field is written before the op");
+        let d = drive(&mut state, &ctx).expect("the resume is DONE");
+        assert_eq!({ d.kind }, PLAYER_CMD_DONE);
+        assert_eq!({ state.waiting }, PLAYER_CMD_DONE);
+    }
+
+    #[test]
+    fn every_other_verdict_declines_in_the_entry() {
+        let declined = |f: TalkFacts| {
+            let mut state = PlayerState::default();
+            state.record.dead = f.dead as _;
+            state.record.tile_interaction_happened = f.tile_interaction as _;
+            state.record.stinky = f.stinky as _;
+            state.record.mouse_interface = f.mouse_interface as _;
+            let word = f.word.map(|w| w.encode()).unwrap_or(-1);
+            state.args = OutWriter::done().int(f.slot).int(word).int(0).build().unwrap();
+            state.args.kind = PLAYER_ENTRY_NPC_TALK as u16;
+            let npcs: Vec<NpcPeer> = (0..NPC_SLOTS).map(|i| if i == 7 { f.npc.unwrap_or_default() } else { NpcPeer::default() }).collect();
+            let inp = PlayerWorldInput::default();
+            let ctx = PlayerContext { input: &inp, players: &[], npcs: &npcs, projectiles: &[], items: &[] };
+            let before = state.record;
+            let r = start(&mut state, &ctx);
+            assert_eq!(state.record, before);
+            r
+        };
+        assert_eq!(declined(TalkFacts { word: Some(TalkWord { click: false, ..ok().word.unwrap() }), ..ok() }), Err(PLAYER_ERR_DECLINED));
+        assert_eq!(declined(TalkFacts { dead: true, ..ok() }), Err(PLAYER_ERR_DECLINED));
+        assert_eq!(declined(TalkFacts { tile_interaction: true, ..ok() }), Err(PLAYER_ERR_DECLINED));
+        assert_eq!(declined(TalkFacts { word: Some(TalkWord { shimmer_transparent: true, ..ok().word.unwrap() }), ..ok() }), Err(PLAYER_ERR_DECLINED));
+        assert_eq!(declined(with_npc(ok(), |n| n.npc_type = 685)), Err(PLAYER_ERR_DECLINED));
+        assert_eq!(declined(TalkFacts { slot: 200, ..ok() }), Err(PLAYER_ERR_DECLINED));
+        assert_eq!(declined(TalkFacts { word: None, ..ok() }), Err(PLAYER_ERR_DECLINED));
     }
 }
