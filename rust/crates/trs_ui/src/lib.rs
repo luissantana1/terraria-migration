@@ -130,6 +130,8 @@ pub mod world_creation;
 pub mod world_creation_events;
 pub mod world_creation_ring;
 pub mod world_creation_preview;
+pub mod world_creation_advanced;
+pub mod secret_seeds_list;
 
 pub use input::{MouseEvent, MouseKind};
 pub use layers::{Layer, LayerTable, ScaleType};

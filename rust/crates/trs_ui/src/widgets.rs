@@ -69,6 +69,8 @@ pub enum Widget {
     GroupOption(crate::group_option_widget::GroupOptionWidget),
     /// `UIWorldCreationPreview` (8g3c, `world_creation_preview.rs`).
     WorldCreationPreview(crate::world_creation_preview::WorldCreationPreview),
+    /// The glow ring element of the secret seeds list (8g3h, `secret_seeds_list.rs`).
+    SecretSeedGlow(crate::secret_seeds_list::GlowRing),
 }
 
 impl Widget {
@@ -119,6 +121,7 @@ impl Widget {
             Widget::NameButton(b) => b.draw_self(id, tree, batch),
             Widget::GroupOption(b) => b.draw_self(id, tree, batch),
             Widget::WorldCreationPreview(p) => p.draw_self(dims, batch),
+            Widget::SecretSeedGlow(g) => g.draw_self(id, tree, batch),
         }
     }
 }
