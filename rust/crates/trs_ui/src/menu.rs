@@ -61,6 +61,40 @@ pub mod mode {
     pub const LANGUAGE_BACK: i32 = 11;
     /// `6`: the multiplayer or join screen (the target of several back buttons; its body is 8g1e).
     pub const MULTIPLAYER: i32 = 6;
+    /// `100`: the connect wait without tips (the host's status line, `Main.cs` 50000-50006).
+    pub const CONNECT_WAIT: i32 = 100;
+    /// `12`: the Multiplayer hub, the target of the second main button (`Lang.menu[13]`; its body is 8g1h).
+    pub const MULTIPLAYER_HUB: i32 = 12;
+    /// `3000`: the credits roll (the target of the Credits button; its body is 8g1e).
+    pub const CREDITS: i32 = 3000;
+    /// `1`: the character select (`OpenCharacterSelectUI` opens the `MenuUI` screen, mode 888).
+    pub const CHARACTER_SELECT: i32 = 1;
+    /// `2`: the character creation options (hair, eyes, skin, clothes, sex, difficulty, name, random).
+    pub const CHARACTER_OPTIONS: i32 = 2;
+    /// `3`: the character name box (a text box, decision 127; the naming result is 8g2h).
+    pub const CHARACTER_NAME: i32 = 3;
+    /// `4`: no branch in the chain (vanilla's `menuMode != 4` guard skips the rest of the chain for it).
+    pub const NO_BRANCH: i32 = 4;
+    /// `5`: the delete character confirmation (`ErasePlayer` is the host's, decision 128).
+    pub const DELETE_CHARACTER: i32 = 5;
+    /// `17`: the hair style picker (arrows and the colour of the hair).
+    pub const HAIR_STYLE: i32 = 17;
+    /// `18`: the eye colour picker.
+    pub const EYE_COLOR: i32 = 18;
+    /// `19`: the skin colour picker.
+    pub const SKIN_COLOR: i32 = 19;
+    /// `20`: the clothing colours and the clothing style.
+    pub const CLOTHING: i32 = 20;
+    /// `21`: the shirt colour picker.
+    pub const SHIRT_COLOR: i32 = 21;
+    /// `22`: the undershirt colour picker.
+    pub const UNDERSHIRT_COLOR: i32 = 22;
+    /// `23`: the pants colour picker.
+    pub const PANTS_COLOR: i32 = 23;
+    /// `24`: the shoe colour picker.
+    pub const SHOE_COLOR: i32 = 24;
+    /// `222`: the difficulty list (classic, expert, master).
+    pub const DIFFICULTY: i32 = 222;
 }
 
 /// The registry: the mode value and its name. Used by the routing tests and by a mod that refers to a screen by name.
@@ -81,7 +115,72 @@ pub const MODE_NAMES: &[(i32, &str)] = &[
     (mode::CONNECT, "connect"),
     (mode::LANGUAGE_BACK, "language_back"),
     (mode::MULTIPLAYER, "multiplayer"),
+    (mode::CONNECT_WAIT, "connect_wait"),
+    (mode::MULTIPLAYER_HUB, "multiplayer_hub"),
+    (mode::CREDITS, "credits"),
+    (mode::CHARACTER_SELECT, "character_select"),
+    (mode::CHARACTER_OPTIONS, "character_options"),
+    (mode::CHARACTER_NAME, "character_name"),
+    (mode::NO_BRANCH, "no_branch"),
+    (mode::DELETE_CHARACTER, "delete_character"),
+    (mode::HAIR_STYLE, "hair_style"),
+    (mode::EYE_COLOR, "eye_color"),
+    (mode::SKIN_COLOR, "skin_color"),
+    (mode::CLOTHING, "clothing"),
+    (mode::SHIRT_COLOR, "shirt_color"),
+    (mode::UNDERSHIRT_COLOR, "undershirt_color"),
+    (mode::PANTS_COLOR, "pants_color"),
+    (mode::SHOE_COLOR, "shoe_color"),
+    (mode::DIFFICULTY, "difficulty"),
 ];
+
+/// A colour as vanilla's `Color` (R, G, B, A bytes).
+pub type Rgba = [u8; 4];
+
+/// The character being created (`Main.PendingPlayer`, the appearance fields the menu edits). Client-kept UI state (8g1c-8g1d):
+/// the host seeds it when a character is created and reads it on create (8g2h). Fields are the vanilla `Player` fields.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PendingAppearance {
+    /// `PendingPlayer.Male`.
+    pub male: bool,
+    /// `PendingPlayer.difficulty`: 0 classic, 1 expert, 2 master.
+    pub difficulty: i32,
+    /// `PendingPlayer.hair` (0..50).
+    pub hair: i32,
+    /// `PendingPlayer.skinVariant` (0..11).
+    pub skin_variant: i32,
+    /// `PendingPlayer.name`.
+    pub name: String,
+    pub hair_color: Rgba,
+    pub eye_color: Rgba,
+    pub skin_color: Rgba,
+    pub shirt_color: Rgba,
+    pub under_shirt_color: Rgba,
+    pub pants_color: Rgba,
+    pub shoe_color: Rgba,
+}
+
+/// The per-frame layout values the shared tail (8g1i) reads from the chain: vanilla's `flag4`, `flag`, `num7`, `num8` and
+/// `num9` (`Main.cs` 49534-49548 declarations). `show_character_preview` (`flag4`) is set by the character screens,
+/// `show_colour_picker` (`flag`) by the colour pickers; the `aux_*` values place the picker and the preview.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MenuLayout {
+    pub show_character_preview: bool,
+    pub show_colour_picker: bool,
+    /// `num7`: the x of the preview or picker (`screenWidth / 2 - 16`).
+    pub aux_x: i32,
+    /// `num8`: the y of the preview or picker.
+    pub aux_y: i32,
+    /// `num9`: the picker's bar y (390 for the hair picker, 370 for the others).
+    pub aux_y2: i32,
+}
+
+/// The random draws the character screens make (`Main.rand`, the presentation stream per the 2026-12-09 rule; the caller
+/// picks the stream). Mirrors `UnifiedRandom.Next(max)` and `Next(min, max)` (max exclusive).
+pub trait MenuRandom {
+    fn next_max(&mut self, max: i32) -> i32;
+    fn next_range(&mut self, min: i32, max: i32) -> i32;
+}
 
 /// The name of a `menuMode` value, or `None` when no part has registered it yet.
 pub fn mode_name(value: i32) -> Option<&'static str> {
@@ -150,6 +249,14 @@ pub struct MenuState {
     /// `Main.statusText`: the status line of the connecting and wait screens. The host may replace it (see
     /// [`MenuInput::status_text_from_host`]).
     pub status_text: String,
+    /// `selectedMenu2`: the second click pass (the hair arrows, set by the tail's click pass, 8g1i). Cleared with `selectedMenu`.
+    pub selected_menu2: i32,
+    /// `selColor`: the colour the pickers edit (copied from the pending appearance when a picker opens).
+    pub sel_color: Rgba,
+    /// `PendingPlayer`: the character being created (8g1c-8g1d edit it; see [`PendingAppearance`]).
+    pub pending: PendingAppearance,
+    /// `selectedPlayer`: the index of the selected character in the host's list (the delete confirmation names it).
+    pub selected_player: usize,
 }
 
 impl Default for MenuState {
@@ -167,6 +274,10 @@ impl Default for MenuState {
             change_the_title: false,
             auto_pass: false,
             status_text: String::new(),
+            selected_menu2: -1,
+            sel_color: [0, 0, 0, 0],
+            pending: PendingAppearance::default(),
+            selected_player: 0,
         }
     }
 }
@@ -232,6 +343,10 @@ pub struct MenuInput {
     pub hide_password: bool,
     /// `WorldGen`'s backup file exists (`FileUtilities.Exists(worldPathName + ".bak")`).
     pub world_backup_exists: bool,
+    /// `Netplay.ClientLoopThreadRunning` (mode 0 shows the connect wait while the client loop runs).
+    pub client_loop_running: bool,
+    /// `PlayerList[selectedPlayer].Player.name`: the name of the character the delete confirmation names (host list, decision 128).
+    pub selected_player_name: String,
     /// The texture sizes the logo draws use (`TextureAssets.Logo.Width()` and `.Height()`).
     pub logo_size: [u32; 2],
     /// The localized strings.
@@ -324,6 +439,26 @@ pub enum MenuEvent {
     CancelSocialJoin,
     /// `MenuUI.SetState(null)`: the menu's UIState screen closes (mode is not 888).
     MenuUiSetStateNone,
+    /// `MenuUI.SetState(screen)` for a screen of the menu's UIState set, by registry name (`"character_select"`,
+    /// `"achievements"`). The screen's own body is another part.
+    OpenMenuUiScreen(&'static str),
+    /// The main menu's session resets of mode 0 (`Main.cs` 50027-50035): `_pendingCharacterSelect = null`, `DD2Event.Ongoing`,
+    /// `eclipse`, `pumpkinMoon`, `snowMoon`, `ServerSideCharacter`, `menuMultiplayer`, `menuServer`, `_blockFancyUIWhileLoading`
+    /// and `ClearVisualPostProcessEffects()`. Sent every frame in mode 0, as vanilla does.
+    ResetMainMenuSession,
+    /// `ClearPendingPlayerSelectCallbacks()` (Single Player).
+    ClearPendingPlayerSelectCallbacks,
+    /// `SkyManager.Instance.Activate("CreditsRoll")` (the Credits button).
+    ActivateCreditsRoll,
+    /// `GameAskedToQuit = true` (Exit).
+    QuitGame,
+    /// `UIVirtualKeyboard(title, "", OnCharacterNamed, GoTo(cancel_mode))` replaced by a plain text box (decision 127): the
+    /// caller types the name; the result is handled by the naming part (8g2h).
+    OpenNameEntry { title: String, cancel_mode: i32 },
+    /// `clrInput()`: the text input buffer is cleared.
+    ClearTextInput,
+    /// `ErasePlayer(i)`: the host deletes the character files (decision 128).
+    ErasePlayer(usize),
 }
 
 /// One menu item as the shared tail (8g1i) reads it. The field names give the vanilla array the field came from.
@@ -406,6 +541,8 @@ pub struct MenuFrame {
     pub unhandled_mode: Option<i32>,
     /// The Lang keys the frame wanted and the input did not supply (empty when the input is complete).
     pub missing_text: Vec<String>,
+    /// The layout values of the chain for the tail (8g1i).
+    pub layout: MenuLayout,
 }
 
 /// The frame's working state, shared by the setup here and the flow modes in `menu_flow.rs`.
@@ -422,6 +559,9 @@ pub(crate) struct FrameCtx<'a> {
     /// `tServer != null` as the frame sees it.
     pub local_server_running: bool,
     pub missing_text: Vec<String>,
+    pub layout: MenuLayout,
+    /// The random source of the character screens (see [`MenuRandom`]).
+    pub rng: &'a mut dyn MenuRandom,
 }
 
 impl<'a> FrameCtx<'a> {
@@ -676,7 +816,7 @@ fn start_of_frame(ctx: &mut FrameCtx) {
 
 /// One frame of the main menu (part 1). Runs the setup, the logo, the flow chain (`menu_flow::run_flow_modes`) and the
 /// hand-off to `Main.MenuUI`. The state is mutated in place, as the vanilla fields are.
-pub fn menu_frame(state: &mut MenuState, input: &MenuInput) -> MenuFrame {
+pub fn menu_frame(state: &mut MenuState, input: &MenuInput, rng: &mut dyn MenuRandom) -> MenuFrame {
     let previous_mode = state.menu_mode;
     let mut ctx = FrameCtx {
         input,
@@ -688,6 +828,8 @@ pub fn menu_frame(state: &mut MenuState, input: &MenuInput) -> MenuFrame {
         net_mode: input.net_mode,
         local_server_running: input.local_server_running,
         missing_text: Vec::new(),
+        layout: MenuLayout::default(),
+        rng,
     };
 
     start_of_frame(&mut ctx);
@@ -718,6 +860,7 @@ pub fn menu_frame(state: &mut MenuState, input: &MenuInput) -> MenuFrame {
     }
     // selectedMenu = -1 (Main.cs 52192): the click pass of the next frame sets it again.
     ctx.state.selected_menu = -1;
+    ctx.state.selected_menu2 = -1;
 
     let mode_after_chain = ctx.state.menu_mode;
     MenuFrame {
@@ -728,6 +871,7 @@ pub fn menu_frame(state: &mut MenuState, input: &MenuInput) -> MenuFrame {
         mode_after_chain,
         unhandled_mode,
         missing_text: ctx.missing_text,
+        layout: ctx.layout,
     }
 }
 
@@ -772,7 +916,7 @@ pub(crate) mod tests {
 
     pub(crate) fn text() -> MenuText {
         let mut menu = HashMap::new();
-        for (i, s) in [(3, "Server Password:"), (4, "Confirm"), (5, "Back"), (6, "Cancel"), (7, "Host Password"), (8, "Starting server"), (9, "Warning"), (10, "Restore"), (11, "Load"), (102, "Language")] {
+        for (i, s) in [(3, "Server Password:"), (4, "Confirm"), (5, "Back"), (6, "Cancel"), (7, "Host Password"), (8, "Starting server"), (9, "Warning"), (10, "Restore"), (11, "Load"), (102, "Language"), (12, "Single Player"), (13, "Multiplayer"), (14, "Settings"), (15, "Exit"), (18, "Shirt"), (19, "Undershirt"), (20, "Pants"), (21, "Shoes"), (22, "Male"), (23, "Female"), (24, "Master"), (25, "Expert"), (26, "Classic"), (27, "Random"), (28, "Name"), (29, "Difficulty"), (30, "Expert info"), (31, "Classic info"), (32, "Master info"), (33, "Shirt colour"), (34, "Undershirt colour"), (35, "Pants colour"), (36, "Shoe colour"), (37, "Hair"), (38, "Hair colour"), (39, "Eye colour"), (40, "Skin colour"), (41, "Shirt colour"), (42, "Undershirt colour"), (43, "Pants colour"), (44, "Shoe colour"), (45, "Name your character"), (46, "Delete"), (104, "Yes"), (105, "No"), (127, "Clothing"), (131, "Achievements")] {
             menu.insert(i, s.to_string());
         }
         let mut keys = HashMap::new();
@@ -790,6 +934,7 @@ pub(crate) mod tests {
             ("Language.Korean", "Korean"),
             ("Language.ChineseTraditional", "Chinese (Traditional)"),
             ("Error.ServerStartFailed", "The server failed to start."),
+            ("UI.Credits", "Credits"),
         ] {
             keys.insert(k.to_string(), v.to_string());
         }
@@ -826,8 +971,28 @@ pub(crate) mod tests {
             input_text_enter: false,
             hide_password: false,
             world_backup_exists: false,
+            client_loop_running: false,
+            selected_player_name: String::new(),
             logo_size: [600, 300],
             text: text(),
+        }
+    }
+
+    /// A counting stand-in for the presentation stream: `next_max(m)` is `k % m` for the k-th call, `next_range` is
+    /// `min + k % (max - min)`. Deterministic, enough for the routing and layout tests.
+    #[derive(Default)]
+    pub(crate) struct TestRng {
+        k: i32,
+    }
+
+    impl MenuRandom for TestRng {
+        fn next_max(&mut self, max: i32) -> i32 {
+            self.k += 1;
+            self.k % max
+        }
+        fn next_range(&mut self, min: i32, max: i32) -> i32 {
+            self.k += 1;
+            min + self.k % (max - min)
         }
     }
 
@@ -866,7 +1031,7 @@ pub(crate) mod tests {
         // tileColor.R = 100: (255 + 200) / 3 = 151 (integer division).
         let mut s = MenuState::default();
         let i = input();
-        let f = menu_frame(&mut s, &i);
+        let f = menu_frame(&mut s, &i, &mut TestRng::default());
         let logo: Vec<&LogoDraw> = f.draws.iter().filter_map(|d| if let MenuDraw::Logo(l) = d { Some(l) } else { None }).collect();
         assert_eq!(logo.len(), 2);
         // LogoA was 255 then lowered by the day-time fade? Day: A += 2 (clamped to 255), so the tint is the full grey.
@@ -879,7 +1044,7 @@ pub(crate) mod tests {
     fn logo_position_and_origin_use_integer_halves() {
         let mut s = MenuState::default();
         let i = input();
-        let f = menu_frame(&mut s, &i);
+        let f = menu_frame(&mut s, &i, &mut TestRng::default());
         let logo = f.draws.iter().find_map(|d| if let MenuDraw::Logo(l) = d { Some(l.clone()) } else { None }).unwrap();
         assert_eq!(logo.position, [960.0, 100.0]);
         assert_eq!(logo.origin, [300.0, 150.0]);
@@ -890,14 +1055,14 @@ pub(crate) mod tests {
     fn old_tile_and_boulder_pick_the_other_pairs() {
         let mut s = MenuState::default();
         s.play_old_tile = true;
-        let f = menu_frame(&mut s, &input());
+        let f = menu_frame(&mut s, &input(), &mut TestRng::default());
         let assets: Vec<&str> = f.draws.iter().filter_map(|d| if let MenuDraw::Logo(l) = d { Some(l.asset) } else { None }).collect();
         assert_eq!(assets, ["Images/Logo3", "Images/Logo4"]);
 
         let mut s = MenuState::default();
         let mut i = input();
         i.no_traps_world = true;
-        let f = menu_frame(&mut s, &i);
+        let f = menu_frame(&mut s, &i, &mut TestRng::default());
         let assets: Vec<&str> = f.draws.iter().filter_map(|d| if let MenuDraw::Logo(l) = d { Some(l.asset) } else { None }).collect();
         assert_eq!(assets, ["Images/Logo5", "Images/Logo6"]);
         assert!(s.boulder_logo, "noTrapsWorld makes the boulder logo sticky");
@@ -906,7 +1071,7 @@ pub(crate) mod tests {
     #[test]
     fn start_mode_maps_to_main_and_emits_the_write() {
         let mut s = MenuState::default();
-        let f = menu_frame(&mut s, &input());
+        let f = menu_frame(&mut s, &input(), &mut TestRng::default());
         assert_eq!(s.menu_mode, mode::MAIN);
         assert!(f.events.contains(&MenuEvent::SetMenuMode(0)));
         assert_eq!(f.previous_mode, -1);
@@ -950,10 +1115,10 @@ pub(crate) mod tests {
     fn menu_x_wraps_at_the_float_bound() {
         // 4 is below the f32 spacing at this size, so the test starts past the bound.
         let mut s = MenuState { screen_position: [2.2e9, 0.0], ..MenuState::default() };
-        let _ = menu_frame(&mut s, &input());
+        let _ = menu_frame(&mut s, &input(), &mut TestRng::default());
         assert_eq!(s.screen_position[0], 0.0);
         let mut s = MenuState { screen_position: [-2.2e9, 0.0], ..MenuState::default() };
-        let _ = menu_frame(&mut s, &input());
+        let _ = menu_frame(&mut s, &input(), &mut TestRng::default());
         assert_eq!(s.screen_position[0], 0.0);
     }
 }

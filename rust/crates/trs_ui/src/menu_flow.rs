@@ -59,6 +59,8 @@ pub(crate) fn run_flow_modes(ctx: &mut FrameCtx) -> bool {
         world_backup_prompt(ctx);
     } else if m == mode::WORLD_LOAD_FAILED {
         world_load_failed(ctx);
+    } else if crate::menu_modes_c::run(ctx) {
+    } else if crate::menu_modes_d::run(ctx) {
     } else {
         return false;
     }
@@ -133,7 +135,7 @@ fn language_options(ctx: &mut FrameCtx) {
 
 /// The row test of a branch: `(selectedMenu == row) | flag5`. The branch consumes the back button (`flag5 = false`) whenever it
 /// is taken, by the row or by the back button, so the hand-off after the chain sees it cleared.
-fn hit(ctx: &mut FrameCtx, row: i32) -> bool {
+pub(crate) fn hit(ctx: &mut FrameCtx, row: i32) -> bool {
     let by_row = ctx.state.selected_menu == row;
     if by_row || ctx.back {
         ctx.back = false;
@@ -384,7 +386,7 @@ mod tests {
         state.menu_mode = mode_value;
         state.selected_menu = selected;
         i.back_button_in_use = back;
-        menu_frame(state, &i)
+        menu_frame(state, &i, &mut crate::menu::tests::TestRng::default())
     }
 
     fn has(f: &MenuFrame, e: &MenuEvent) -> bool {

@@ -63,6 +63,8 @@ pub mod map_view;
 pub mod map_full;
 pub mod menu;
 pub mod menu_flow;
+pub mod menu_modes_c;
+pub mod menu_modes_d;
 pub mod misc;
 pub mod mouse_over;
 pub mod npc_chat;
