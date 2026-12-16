@@ -8114,3 +8114,87 @@ Docs only. No Rust change is made by this section; the code of 8e2a is the next 
 
 ### Handoff (to 8e2b)
 8e2b: the item snippet (`ItemSnippet`: colour `ItemRarity.GetColor(rare)`, text by `item_snippet_text`, `CheckForHover`, `DeleteWhole`, `UniqueDraw` at scale 0.75 through `slot.rs`, the hover as an out event). Inputs: the item defaults (`set_defaults`), `affix_name` (the caller's `Lang`), `Main.inventoryScale` (a draw value). Start from `chat_tags::parse_item_options` and `clamp_stack`; decision 2 above before the prefix.
+
+## 8e2b status (2026-12-15): the chat item snippet DONE as pure fns, a slot draw and the out event (compile and unit tests only); code `b39bba7`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value, no live driver
+
+### The Item.Prefix finding (pristine, read in full)
+- `Item.Prefix(n)` (Item.cs 505-619) for n > 0 draws NO random number when the prefix fits the item. The loop starts with
+  `rolledPrefix = n`; the draws are only `if (rolledPrefix == -1 && Next(4) == 0)`, the `RollAPrefix` call for -1..-3, and the
+  `ReducedNaturalChance` check for n == -1: none is reached for n > 0. The only other effect is `if (Main.rand == null) Main.rand = new`
+  (a creation, not a draw).
+- The fit test is `TryGetPrefixStatMultipliersForItem(n)` (Item.cs 710-1081, the end at 1055-1080): it refuses when a multiplier
+  would not change damage, use time, mana or knockback (`round(damage * dmg) == damage`, the same for spd and mcst, `kb != 1 && knockBack == 0`).
+  It reads the record's damage, use time, mana and knockback, so the fit is deterministic for a given defaulted record.
+- If the prefix does NOT fit, `TryGet` returns false, the loop sets `rolledPrefix = -1` and draws `Next(4)` and then `RollAPrefix`:
+  so a refused n DOES consume `Main.rand`.
+- Result: a fitting n > 0 is applied natively (no randomness); a refused n is a caller decision (decision 11 below). The Rust
+  `terraria_rs::item::prefix::prefix_item` already has the pristine loop; `prefix_step` only calls it when the fit holds, and the test
+  `a_fitting_prefix_is_applied_natively_and_draws_no_random_number` checks the rng is unchanged (`UnifiedRandom: PartialEq`).
+
+### What is in (exact)
+- **`trs_ui/src/chat_item.rs`** (new, 376 lines, registered in `lib.rs`):
+  - `ITEM_SNIPPET_SCALE: f32 = 0.75`, `ITEM_SLOT_CONTEXT: i32 = 14`.
+  - `enum PrefixStep { Unchanged, Applied { top_tier: bool }, NeedsRoll(i32) }`.
+  - `struct ItemTag { item: ItemRecord, stack: i32, steps: Vec<PrefixStep>, held: Vec<i32> }`.
+  - `prefix_step(item: &mut ItemRecord, want: i32, accessory: bool, vanity: bool, rng: &mut UnifiedRandom) -> PrefixStep`.
+  - `build_item_tag(defaulted: ItemRecord, accessory: bool, vanity: bool, options: &ItemOptions, rng: &mut UnifiedRandom) -> ItemTag`:
+    `stack = clamp_stack(last s/x, max_stack)` or 1; each `p` in order through `prefix_step`; from the first `NeedsRoll` on, every
+    later prefix is held (it would apply to the rolled result).
+  - `item_rarity_colour(rare: i32, mouse_text_colour: u8) -> [u8; 4]`: the `ItemRarity` table (-11, -1, 1..9, alpha 255); any other
+    rarity is `Main.mouseTextColor` in all four channels.
+  - `item_snippet_size(scale: f32) -> [f32; 2]` = `32 * (0.75 * scale)`.
+  - `struct ItemHover { item, name: String, rare, difficulty: u8 }` and `item_hover(&ItemTag, name: &str) -> ItemHover`: the OUT EVENT of
+    `OnHover` (`Main.HoverItem = _item.Clone()`, `MouseText(_item.Name, _item.rare, 0)`); the difficulty is 0.
+  - `draw_item_snippet(batch, assets, fonts, frame: &SlotFrame, tag: &ItemTag, position: [f32; 2], scale: f32, color: Rgba, animated: bool, input: &TextInput) -> Result<[f32; 2], SlotDrawError>`:
+    `scale_eff = scale * 0.75`; unless `color == BLACK`, `ItemSlot.Draw` with context 14, slot 0, the position `position - 10 * scale_eff`,
+    light White, `scale = scale_eff`, count -1; returns the size. `LoadItem` (client texture load) is the caller's.
+- **`chat.rs`**: a real item id (0 < id < 6196) is `Kind::Item { id }` with `Snippet::item = Some(ItemOptions)`, `check_for_hover` and
+  `delete_whole` on; the Blocked for it is GONE (the stale text is corrected). `unique_size` gives the item box 32 * 0.75 * scale.
+  `class_name` is `ItemSnippet`. A negative id is still Blocked (Item.netDefaults, not ported); an id that is not real is text.
+- **`chat_tags.rs`** (8e2a correction): `ItemOptions { stack: Option<i32>, prefixes: Vec<i32> }` (was `prefix: Option<i32>`, last
+  one wins). Pristine calls `item.Prefix` for EACH `p` entry, and each call compounds the stats, so `p1,p1` is two applications.
+  Tests updated (`p1,P2,p3,p1` gives `[1, 3, 1]`: the upper-case `P` is ignored, as the C# switch).
+- **`slot.rs`**: context 14 accepted (assert list and the coin list: `CoinSlot` has no entry for 14, so the default coin state, as for
+  the other contexts). In `draw_slot_inner`, context 14 keeps `Images/Inventory_Back` for the size only (`value`, the icon centre) and
+  draws no background, no pulse and no grid highlight (ItemSlot.cs 2225-2229, the `!flag3` block at 2337).
+- **`textdraw.rs`**: `Kind::Item` draws nothing in `draw_snippets` (the box needs the record; see gap 1).
+- **`tests/text_chat.rs`**: `blocked_item_tags_stop_the_port` became `real_item_tags_are_item_snippets` (the four real-id rows parse
+  to `Kind::Item` with options). The reference comparison still skips those rows (they are not in the reference).
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.03s` (the last of the
+  builds; the earlier one compiled the trs_ui changes, the warnings are old ones in `terraria_rs` and `trs_ui/slot.rs`).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 307 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- `timeout 100 cargo test --release -p trs_ui --test text_chat`: `test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.31s`.
+- Tests of the part (13 in `chat_item::tests` and the updated `chat_tags` grammar test): stacks 5, 20 (clamped), 1 (`s0`, `s-3`, none; the
+  defaulted 9 is overwritten); a fitting `p1` (scale 1.12, rng unchanged); a refused `p3` at damage 1 (held, rng unchanged, not applied);
+  `p3,p1` (both held); `p1,p1` (scale 1.12 squared); `p0` and a type with no prefixes (unchanged); the rarity table and the grey fallback;
+  the snippet text and size (24 at scale 1, 48 at 2); the hover clone; the draw (only the icon: one texture call, the background is not drawn);
+  `Color.Black` (no draw, size kept).
+- Not run: any probe, `ui-record`, the vanilla compare, the C# builds (no C# changed).
+
+### Gaps (not changed here)
+1. **The item box is not drawn by `draw_snippets`:** `Kind::Item` draws nothing there, so a chat line with an item shows no box until the
+   caller runs `draw_item_snippet` at the snippet's position (the glue is 8e2g/8e2n). The hover test (`check_for_hover`) works from the
+   layout size.
+2. **The defaulted record** (`Item.SetDefaults(id)`) is the caller's input: this part does not call `set_defaults`, because it needs the
+   proj-hook, material, condition and dye tables. `accessory`, `vanity` and `max_stack` come from it.
+3. **Names:** `Item.AffixName()` (the snippet text: `chat_tags::item_snippet_text`) and `Item.Name` (the hover) are the caller's input (`trs_lang`).
+4. **`animated`** (`Main.itemAnimations[type] != null`) is the caller's input; an animated item is a `SlotDrawError::Animated` hook (nothing drawn).
+5. **Mouse hover of the item slot** (`ShouldHighlightSlotForMouseItem` for context 14) is not in the draw; the grey-out/highlight of the
+   carried item is not checked for context 14.
+6. **`Item.color`** (the dye tint) is not in `ItemRecord` here; the slot's `color` is `[0, 0, 0, 0]` (a new `Item` has none).
+7. **Vanilla compare:** none. The draw record of one slot at 0.75 is checked only for its call count and size.
+
+### Decisions needed
+11. **A refused prefix in a chat item tag (`[i/pN:id]` with a prefix that does not fit the item):** vanilla rolls `Main.rand` here
+    (`Next(4)` and `RollAPrefix`). The port does NOT roll: it holds the prefix (and the prefixes after it) in `ItemTag::held`. Choose:
+    (a) the port rolls with the client's `Main.rand` as vanilla does (the rolls then differ from a run where the tag was not parsed),
+    (b) the port drops the held prefixes (the item shows without them), or (c) the port shows the prefix as typed without applying it.
+    Recommendation: (a), because it is what vanilla does, and the held list shows where the draw happens.
+12. **The item box in `draw_snippets` (gap 1):** may the glue be a caller-side loop over `Kind::Item` snippets (the proposal), or should
+    `draw_snippets` take a closure for the item record? Proposal: the caller loop, in 8e2g.
+
+### Handoff (to 8e2c)
+8e2c: glyph snippets in full (the `GlyphTagHandler` variants and `GlyphSnippet` draw, the key table, `GetAutoRow` returns 0 without Steam).
+Start from `chat::Kind::Glyph` (already parsed) and the existing `draw_glyph` in `textdraw.rs`; check the frame flip (index 25) and the key table size (27).
