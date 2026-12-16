@@ -21,7 +21,7 @@ use trs_assets::Font;
 use trs_render::ui::{Glyph, UiBatch, UiError};
 use trs_render::TextureId;
 
-use crate::chat::{self, layout_snippets, multiply_rgba, parse_message, Kind, Positioned, Rgba, Snippet, BLACK, WHITE};
+use crate::chat::{self, multiply_rgba, parse_message, Kind, Positioned, Rgba, Snippet, BLACK, WHITE};
 use crate::draw::Tex;
 use crate::fonts::split_newlines;
 
@@ -143,9 +143,24 @@ pub fn measure(fonts: &TextFonts, id: FontId, text: &[u16]) -> [f32; 2] {
 /// (25 columns, 3 rows), drawn at `position` with the colour, unless the colour is black. The style row is the forced style, or
 /// the default (-1), which is the automatic row: 0 without Steam (`SocialAPI.Mode` is not Steam; the port has no Steam).
 /// Glyph 25 shows frame 17 or 18 by `Main.GlobalTimeWrappedHourly % 0.6` (the clock is an input).
+/// `GlyphTagHandler.GlyphsScale` and `GlyphsOffset` (statics in vanilla, swapped in around one draw): the glyph's scale
+/// multiplier and its offset from the snippet position (the offset is not scaled). The default (1 and zero) is the ordinary draw.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GlyphParams {
+    pub scale: f32,
+    pub offset: [f32; 2],
+}
+
+impl Default for GlyphParams {
+    fn default() -> Self {
+        GlyphParams { scale: 1.0, offset: [0.0, 0.0] }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
-fn draw_glyph(batch: &mut UiBatch, fonts: &TextFonts, index: i32, forced_style: i32, position: [f32; 2], color: Rgba, scale: f32, input: &TextInput) -> Result<(), UiError> {
-    let scale = scale * 1.0; // GlyphsScale
+fn draw_glyph(batch: &mut UiBatch, fonts: &TextFonts, index: i32, forced_style: i32, position: [f32; 2], color: Rgba, scale: f32, input: &TextInput, glyph: GlyphParams) -> Result<(), UiError> {
+    let scale = scale * glyph.scale; // GlyphsScale
+    let position = v2_add(position, glyph.offset); // GlyphsOffset (drawn at position + GlyphsOffset)
     if color == BLACK {
         return Ok(());
     }
@@ -168,6 +183,12 @@ fn draw_glyph(batch: &mut UiBatch, fonts: &TextFonts, index: i32, forced_style: 
 /// out hoveredSnippet, colorOverride)`. Returns the hovered snippet (-1 for none). `rotation` must be 0.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_snippets(batch: &mut UiBatch, fonts: &TextFonts, id: FontId, snippets: &[Positioned], position: [f32; 2], rotation: f32, origin: [f32; 2], scale: [f32; 2], color_override: Option<Rgba>, input: &TextInput) -> Result<i32, UiError> {
+    draw_snippets_glyphs(batch, fonts, id, snippets, position, rotation, origin, scale, color_override, input, GlyphParams::default())
+}
+
+/// `draw_snippets` with the glyph scale and offset of `GlyphParams` (vanilla's `GlyphsScale` and `GlyphsOffset`).
+#[allow(clippy::too_many_arguments)]
+pub fn draw_snippets_glyphs(batch: &mut UiBatch, fonts: &TextFonts, id: FontId, snippets: &[Positioned], position: [f32; 2], rotation: f32, origin: [f32; 2], scale: [f32; 2], color_override: Option<Rgba>, input: &TextInput, glyph: GlyphParams) -> Result<i32, UiError> {
     assert!(rotation == 0.0, "text rows with a rotation are not used by the UI (slow InternalDraw path not ported)");
     let mut hovered = -1;
     let vec = input.mouse;
@@ -181,7 +202,7 @@ pub fn draw_snippets(batch: &mut UiBatch, fonts: &TextFonts, id: FontId, snippet
         };
         match sn.kind {
             // UniqueDraw returns true for a glyph (it drew itself); the text is not drawn.
-            Kind::Glyph { index, forced_style } => draw_glyph(batch, fonts, index, forced_style, vector, color, scale2, input)?,
+            Kind::Glyph { index, forced_style } => draw_glyph(batch, fonts, index, forced_style, vector, color, scale2, input, glyph)?,
             Kind::Text | Kind::Plain => draw_string(batch, fonts, id, &sn.text, vector, color, origin, scale)?,
         }
         let max = v2_add(vector, p.size);
@@ -204,7 +225,12 @@ pub fn draw_snippets_shadow(batch: &mut UiBatch, fonts: &TextFonts, id: FontId, 
 
 /// The layout every snippet draw starts with (`LayoutSnippets(font, snippets, scale, maxWidth)`).
 pub fn layout(fonts: &TextFonts, id: FontId, snippets: &[Snippet], scale: [f32; 2], max_width: f32) -> Vec<Positioned> {
-    layout_snippets(fonts.font(id), snippets, scale, max_width, fonts.break_most)
+    layout_glyphs(fonts, id, snippets, scale, max_width, GlyphParams::default())
+}
+
+/// `layout` with the glyph scale of `GlyphParams` (the measure of a draw that swaps `GlyphsScale`, as vanilla's `GetStringSize`).
+pub fn layout_glyphs(fonts: &TextFonts, id: FontId, snippets: &[Snippet], scale: [f32; 2], max_width: f32, glyph: GlyphParams) -> Vec<Positioned> {
+    chat::layout_snippets_glyphs(fonts.font(id), snippets, scale, max_width, fonts.break_most, glyph.scale)
 }
 
 /// `ChatManager.DrawColorCodedString(spriteBatch, font, IEnumerable<TextSnippet>, position, baseColor, rotation, origin, scale,

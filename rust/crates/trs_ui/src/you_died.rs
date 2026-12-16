@@ -8,14 +8,16 @@
 //! The respawn skip (jump on the death screen, `LocalPlayer.SkipRespawnTime()`, `respawnTimer = 1`, and `releaseJump = false`)
 //! is an OUT EVENT (`YouDiedOut::skip_respawn_requested`): a player command, a decision for the user, NOT performed here.
 //!
-//! STOP (VALIDATION_RULES): the skip text `Game.RespawnSkip` ("{InputTrigger_Jump} to skip") has a glyph tag. Vanilla sets
-//! `GlyphTagHandler.GlyphsScale` to 1.75 and `GlyphsOffset` to (0, 6 * scale) for it. The port's glyph path fixes the scale at
-//! 1 (`textdraw::draw_glyph`), so the skip text is NOT drawn; its layout is computed (the timer moves by it) and the output
-//! reports it (`skip_text_not_drawn`). See the 8e1k status.
+//! The skip text `Game.RespawnSkip` ("{InputTrigger_Jump} to skip") is drawn (plan 70, 8e1 follow-up A): vanilla's
+//! `GlyphTagHandler.GlyphsScale` is 1.75 and `GlyphsOffset` is (0, 6 * scale) for it (Main.cs 46299-46307), so the glyph draw
+//! takes `textdraw::GlyphParams`. The caller gives the localized string with the input tag already substituted (the
+//! `{InputTrigger_Jump}` substitution is `PlayerInput.GenerateInputTag`, not ported here).
 
 use trs_render::ui::{UiBatch, UiError};
 
-use crate::textdraw::{draw_string, draw_with_shadow, measure, FontId, TextFonts, TextInput};
+use crate::chat;
+use crate::draw::color_mul;
+use crate::textdraw::{draw_snippets_glyphs, draw_string, draw_with_shadow, layout_glyphs, measure, FontId, GlyphParams, TextFonts, TextInput};
 
 const WHITE: [u8; 4] = [255, 255, 255, 255];
 
@@ -133,6 +135,8 @@ pub struct YouDiedIn<'a> {
     pub respawn_timer: i32,
     /// `Language.GetTextValue("Game.RespawnInSuffix", respawn_seconds(respawnTimer))` (the caller's localized text).
     pub respawn_in_text: &'a str,
+    /// `Language.GetTextValue("Game.RespawnSkip")` with the input tag substituted (the caller's localized text).
+    pub respawn_skip_text: &'a str,
     /// The skip blockers of `Player.AllowsRespawnTimerSkip`.
     pub skip: SkipBlockers,
     /// `PlayerInput.Triggers.Current.Jump` (the jump trigger this frame).
@@ -160,8 +164,6 @@ pub struct YouDiedOut {
     pub texts: Vec<TextDraw>,
     /// OUT EVENT: the skip was requested (`LocalPlayer.SkipRespawnTime()` and `releaseJump = false`). NOT performed here.
     pub skip_respawn_requested: bool,
-    /// The skip text was NOT drawn (the STOP: glyph scale 1.75 is not in the port's glyph path). Its layout was computed.
-    pub skip_text_not_drawn: bool,
     /// `PlayerInput.AllowExecutionOfGamepadInstructions = false` (set when the hints are not gated off).
     pub gamepad_execution_cleared: bool,
     /// A text had a blocked tag (`ChatError`): nothing was drawn for that text.
@@ -180,6 +182,46 @@ fn text(
 ) -> Result<(), UiError> {
     draw_string(batch, fonts, font, &u16s(value), pos, color, [0.0, 0.0], [scale, scale])?;
     out.texts.push(TextDraw { font, text: value.to_string(), pos, color, scale });
+    Ok(())
+}
+
+/// The respawn skip text (Main.cs 46296-46307): the snippets with the raw colour, measured and drawn with the glyph scale 1.75
+/// (the measure uses it as well, `GetStringSize`), the glyphs at `position + (0, 6 * scale)`. The position is `(screenWidth/2
+/// - size.x * 0.5 * scale, screenHeight/2 + num + size.y * 0.5 * num2)`, with the integer halves of vanilla.
+#[allow(clippy::too_many_arguments)]
+fn skip_text(
+    batch: &mut UiBatch,
+    fonts: &TextFonts,
+    out: &mut YouDiedOut,
+    value: &str,
+    base: [u8; 4],
+    scale: f32,
+    screen: [i32; 2],
+    num: f32,
+    num2: f32,
+    input: &TextInput,
+) -> Result<(), UiError> {
+    let mut snippets = match chat::parse_message(&u16s(value), base) {
+        Ok(s) => s,
+        // A blocked tag (`ChatError`): nothing is drawn for the text, and the output says so.
+        Err(_) => {
+            out.blocked_text = true;
+            return Ok(());
+        }
+    };
+    for s in snippets.iter_mut() {
+        s.use_raw_color = true; // `UseRawColor = true` for every snippet (Main.cs 46293-46296)
+    }
+    let glyph = GlyphParams { scale: 1.75, offset: [0.0, 6.0 * scale] }; // GlyphsScale and GlyphsOffset
+    let measured = layout_glyphs(fonts, FontId::DeathText, &snippets, [1.0, 1.0], -1.0, GlyphParams { scale: 1.75, offset: [0.0, 0.0] });
+    let size = chat::string_size(&measured);
+    let pos = [
+        (screen[0] / 2) as f32 - size[0] * 0.5 * scale,
+        (screen[1] / 2) as f32 + num + size[1] * 0.5 * num2,
+    ];
+    let laid = layout_glyphs(fonts, FontId::DeathText, &snippets, [scale, scale], -1.0, glyph);
+    draw_snippets_glyphs(batch, fonts, FontId::DeathText, &laid, pos, 0.0, [0.0, 0.0], [scale, scale], None, input, glyph)?;
+    out.texts.push(TextDraw { font: FontId::DeathText, text: value.to_string(), pos, color: base, scale });
     Ok(())
 }
 
@@ -242,10 +284,17 @@ pub fn draw_you_died(batch: &mut UiBatch, fonts: &TextFonts, state: &mut YouDied
     if allows_respawn_timer_skip(&i.skip) {
         state.frames_with_skip += 1;
         let num4 = remap(state.frames_with_skip as f32, 0.0, 60.0, 0.0, 1.0);
+        // `num5 = Remap(frames, 0, 30, 0.5, 0)`, squared (Main.cs 46269-46270).
+        let num5 = {
+            let n = remap(state.frames_with_skip as f32, 0.0, 30.0, 0.5, 0.0);
+            n * n
+        };
         let num3 = remap(num4, 0.0, 1.0, 70.0, 20.0);
         num += num3 * num4;
-        // The skip text's layout is in the timer's position above; its draw is NOT done (the STOP, see the module note).
-        out.skip_text_not_drawn = true;
+        // `num6 = (1 + num5) * num2`: the skip text's scale (Main.cs 46296-46307). Its colour: the death alpha times num4.
+        let num6 = (1.0 + num5) * num2;
+        let base = color_mul(death, num4);
+        skip_text(batch, fonts, &mut out, i.respawn_skip_text, base, num6, i.screen, num, num2, input)?;
         if flag {
             // `releaseJump = false` and `SkipRespawnTime()` (respawnTimer = 1): a player command, an OUT EVENT only.
             out.skip_respawn_requested = true;
@@ -268,7 +317,7 @@ pub fn draw_you_died(batch: &mut UiBatch, fonts: &TextFonts, state: &mut YouDied
 mod tests {
     use super::*;
     use crate::mouse_text::test_support::{assets, fonts};
-    use trs_render::ui::UiCall;
+    use trs_render::ui::{Dst, UiCall};
     use trs_render::{Blend, SpriteSampler};
 
     const SCREEN: [i32; 2] = [800, 600];
@@ -288,6 +337,7 @@ mod tests {
             death_text: "You died",
             respawn_timer: 600,
             respawn_in_text: "Respawn in 11",
+            respawn_skip_text: "[g:5] to skip",
             skip: SkipBlockers::default(),
             jump: false,
             gamepad: GamepadHints { show: false, drawing_player_chat: false, disable_display: false, text: "", game_menu: false, menu_mode_zero: false },
@@ -345,7 +395,7 @@ mod tests {
         let r = &out.texts[1];
         assert_eq!((r.font, r.text.as_str(), r.scale), (FontId::DeathText, "Respawn in 11", 0.7));
         assert_eq!(r.pos[1], 310.0);
-        assert!(!out.skip_respawn_requested && !out.skip_text_not_drawn);
+        assert!(!out.skip_respawn_requested);
         assert_eq!(st.frames_with_skip, 0);
     }
 
@@ -375,27 +425,60 @@ mod tests {
         i.jump = true;
         let (out, _) = run(&i, &mut st);
         assert!(!out.skip_respawn_requested);
-        assert!(!out.skip_text_not_drawn);
-        assert_eq!(out.texts.len(), 2);
+        assert_eq!(out.texts.len(), 2, "no skip text without the skip");
         assert_eq!(st.frames_with_skip, 0);
     }
 
     #[test]
-    fn skip_available_requests_the_skip_on_a_jump_edge_and_does_not_draw_its_text() {
-        // Frame 1: released. Frame 2: the jump edge: the skip is requested (an OUT EVENT), the skip text is not drawn.
+    fn skip_available_requests_the_skip_on_a_jump_edge_and_draws_its_text() {
+        // Frame 1: released. Frame 2: the jump edge: the skip is requested (an OUT EVENT), the skip text is drawn.
         let mut i = base();
         i.skip = SkipBlockers { dead_time_lockout_passed: true, ..SkipBlockers::default() };
         let mut st = YouDiedState::default();
         let (first, _) = run(&i, &mut st);
         assert!(!first.skip_respawn_requested);
-        assert!(first.skip_text_not_drawn);
+        assert!(first.texts.iter().any(|t| t.text == "[g:5] to skip"), "the skip text is drawn while the skip is allowed");
         i.jump = true;
         let (out, _) = run(&i, &mut st);
         assert!(out.skip_respawn_requested);
         assert_eq!(st.frames_with_skip, 2, "the state counts the allowed frames: frame 1 and frame 2");
-        // Only the death and the timer texts: the skip text is never in the record.
-        assert!(out.texts.iter().all(|t| t.text != "{InputTrigger_Jump} to skip"));
-        assert_eq!(out.texts.len(), 2);
+        // The death, the skip and the timer texts.
+        assert_eq!(out.texts.len(), 3, "the death, the skip and the timer texts: {:?}", out.texts);
+        assert!(out.texts.iter().any(|t| t.text == "[g:5] to skip"));
+    }
+
+    #[test]
+    fn skip_glyph_is_drawn_at_the_vanilla_scale_and_offset() {
+        // Frame 1 (the skip allowed): num5 = (Remap(1, 0, 30, 0.5, 0))^2, num6 = (1 + num5) * 0.7 (the text scale). The glyph
+        // (index 5, style 0: its frame at (5 * w, 0, w, h)) draws at scale 1.75 * num6 and at the text origin + (0, 6 * num6).
+        let mut i = base();
+        i.skip = SkipBlockers { dead_time_lockout_passed: true, ..SkipBlockers::default() };
+        let mut st = YouDiedState::default();
+        let mut a = assets();
+        let f = fonts(&mut a);
+        let mut batch = UiBatch::new();
+        batch.begin(Blend::Alpha, SpriteSampler::Linear, None).unwrap();
+        let out = draw_you_died(&mut batch, &f, &mut st, &i, &input()).unwrap();
+        batch.end().unwrap();
+        let num5 = 0.5f32 - 0.5 / 30.0;
+        let num5 = num5 * num5;
+        let num6 = (1.0 + num5) * 0.7;
+        let rec = out.texts.iter().find(|t| t.text == "[g:5] to skip").expect("the skip text is drawn");
+        assert_eq!(rec.font, FontId::DeathText);
+        assert!((rec.scale - num6).abs() < 1e-6, "text scale {} vs {}", rec.scale, num6);
+        let w = f.glyph_tex.size[0] as i32 / 25;
+        let h = f.glyph_tex.size[1] as i32 / 3;
+        let (gpos, gscale) = batch
+            .calls()
+            .iter()
+            .find_map(|c| match c {
+                UiCall::Texture { src: Some(s), dst: Dst::Pos(p), scale, .. } if *s == [5 * w, 0, w, h] => Some((*p, *scale)),
+                _ => None,
+            })
+            .expect("the glyph is drawn from its frame");
+        assert!((gscale[0] - num6 * 1.75).abs() < 1e-5 && (gscale[1] - num6 * 1.75).abs() < 1e-5, "glyph scale {:?}", gscale);
+        assert!((gpos[0] - rec.pos[0]).abs() < 1e-4, "the glyph is the first snippet: x at the origin");
+        assert!((gpos[1] - (rec.pos[1] + 6.0 * num6)).abs() < 1e-3, "glyph y {} vs origin {} + {}", gpos[1], rec.pos[1], 6.0 * num6);
     }
 
     #[test]

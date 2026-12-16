@@ -400,11 +400,11 @@ pub struct Positioned {
 
 /// `UniqueDraw(justCheckingSize: true)`: the size of a snippet drawn by its own code (a glyph is 26 by 26 at the scale),
 /// or `None` for text. Item snippets are not produced here (see `parse_tag`).
-fn unique_size(s: &Snippet, scale: f32) -> Option<[f32; 2]> {
+fn unique_size(s: &Snippet, scale: f32, glyph_scale: f32) -> Option<[f32; 2]> {
     match s.kind {
         Kind::Glyph { .. } => {
-            // GlyphSnippet.UniqueDraw: `scale *= GlyphsScale` (1 in vanilla), then `Vector2(26) * scale`.
-            let sc = scale * 1.0;
+            // GlyphSnippet.UniqueDraw: `scale *= GlyphsScale` (1 in ordinary draws), then `Vector2(26) * scale`.
+            let sc = scale * glyph_scale;
             Some([26.0 * sc, 26.0 * sc])
         }
         Kind::Text | Kind::Plain => None,
@@ -414,13 +414,19 @@ fn unique_size(s: &Snippet, scale: f32) -> Option<[f32; 2]> {
 /// `ChatManager.LayoutSnippets`: each snippet placed on lines, wrapped to `max_width` (negative: no wrap). The culture is
 /// an input (`break_most` is `BreaksBetweenMostGlyphs` of the culture, see `fonts`).
 pub fn layout_snippets(font: &Font, snippets: &[Snippet], scale: [f32; 2], max_width: f32, break_most: bool) -> Vec<Positioned> {
+    layout_snippets_glyphs(font, snippets, scale, max_width, break_most, 1.0)
+}
+
+/// `layout_snippets` with the glyph scale of `GlyphTagHandler.GlyphsScale` (vanilla's static, 1 in an ordinary draw): a glyph
+/// is 26 times its scale times `glyph_scale`, so the measure and the draw agree.
+pub fn layout_snippets_glyphs(font: &Font, snippets: &[Snippet], scale: [f32; 2], max_width: f32, break_most: bool, glyph_scale: f32) -> Vec<Positioned> {
     let mut out = Vec::new();
     let mut line = 0usize;
     let mut pos = [0.0f32, 0.0f32];
     let unique_scale = scale[0].min(scale[1]);
     let line_height = |sy: f32| font.line_spacing as f32 * sy;
     for (i, sn) in snippets.iter().enumerate() {
-        if let Some(size) = unique_size(sn, unique_scale) {
+        if let Some(size) = unique_size(sn, unique_scale, glyph_scale) {
             if max_width >= 0.0 && pos[0] + size[0] > max_width {
                 pos[0] = 0.0;
                 pos[1] += line_height(scale[1]);
