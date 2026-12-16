@@ -8993,3 +8993,41 @@ Done in 8e3f (below). The portrait and corner draws come before the choice butto
 
 ### Handoff (to 8e3l)
 8e3l (the layer drivers 21, 22, 23 and the layer 19 order) composes the three parts in vanilla's order: `gate_open` (else `cancel_hair_window` non-quiet), the caller's `UpdateUnlocks` and the list, `hair_layout`, `draw_scroll`, `draw_buy_and_cancel` (true: stop), `draw_picker`, `draw_grid`. The caller applies the `HairOut` events in order. The layer driver's `hairWindow` gate (`DrawInterface_21_HairWindow`, Main.cs 46721-46727) is the caller's `if hairWindow`.
+
+## 8e3j status (2026-12-16): the dresser window part A (open, save, cancel, gate and range, frame, preview rectangle, Change and Cancel, the click rule) DONE as pure fns and out events (compile and unit tests only); code `7695029`; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no client value beyond the listed UI-only state, no live driver, no vanilla compare
+
+### What is in (exact)
+- `trs_ui/src/dresser_window.rs` (new, registered in `lib.rs`): `INV_BG_DEFAULT` (`Utils.DrawInvBG` default colour, `Color(63, 65, 151, 255) * 0.785f` truncated: 49, 51, 118, 200), `BOX_IDLE` (27, 63, 58, 153) and `BOX_HOVER` (55, 127, 117, 153) (`Color(46, 106, 98) * 0.6f`, and `* 2f * 0.6f`), `WINDOW_W` 462, `WINDOW_H` 163, `CANCEL_OFFSET` 130, `BUTTON_Y_OFFSET` 124, sounds 10, 11, 12, 7.
+- `DresserGate` (six flags, the vanilla condition as it reads: `talk_npc_set` is `talkNPC != -1`) and `dresser_gate_open`. The hair gate's `talk_npc_none` is the opposite sense (vanilla cancels the hair window when `talkNPC == -1`), so the dresser cannot reuse `HairGate`; the first draft did, and the test caught it.
+- `DresserAppearance` (the player's six colours, `skinVariant`, `voiceVariant`, `voicePitchOffset`, `Male`, `hair`, `hairColor`; caller input), `colors()` (`oldClothesColor`'s order: shirt, under shirt, pants, shoe, eye, skin).
+- `DresserState` (client-kept, below), `DresserDummy` (client-kept preview record, below).
+- `DresserEvent`: `Sound(u16)`, `OpenWindow`, `CloseWindow`, `CloseOtherWindowsQuiet` (`IngameUIWindows.CloseAll(quiet: true)`), `SetColors([Rgba; 6])`, `SetClothesColor { index, color }`, `SetSkinVariant(i32)`, `SetVoiceVariant(i32)`, `FixItemColours`, `NetAppearanceSync` (net message 4). Part B adds `SetBlockMouse`, `CycleClothingStyle`, `CycleVoiceStyle { step }`, `SetVoicePitch(f32)`, `PlayVoiceSample` (8e3k).
+- `DresserOut { events, mouse_interface, release_use_item_cleared, mouse_left_release_cleared }`.
+- `DresserIn<'a>` (caller inputs: the gate, `in_range`, `dresser_active`, `window_open`, the mouse as `HairMouse`, `ignore_mouse_interface`, the screen size, the appearance, `mouse_text_color`, the labels `change` and `cancel`, `block_mouse`).
+- `dresser_layout(screen_w, screen_h) -> DresserLayout { x, y, w, h, picker: [num7, num6], swatch: [num8, num9] }` (`num5 = sw/2 - 231`, `num4 = sh/2 + 60`).
+- `selected_color(&DresserAppearance, sel) -> Option<Rgba>` (the selector's colour, Main.cs 45151-45175), `clothes_changed(&DresserState, &DresserAppearance)` (`flag2`).
+- `open_clothes_window(state, window_open, &appearance, out)` (`OpenClothesWindow`, 45064-45092: the bars to -1, the quiet close of the other windows, sound 10, the selector to the shirt, the old values saved; when open, a non-quiet cancel), `cancel_clothes_window(state, window_open, male, quiet, out)` (`CancelClothesWindow`, 45093-45117), `save_clothes_window(out)` (`SaveClothesWindow`, 45118-45124: fix colours, sound 7, close, net message 4).
+- `draw_clothes_head(batch, assets, fonts, state, &DresserIn, out) -> Result<Option<DresserFrame>, HairError>`: the gate and the range (a cancel and `None`), `selColor` from the selector, the inventory frame (`draw_inv_bg` with `INV_BG_DEFAULT`), the mouse interface (`strict_hit`), the preview rectangle (`[x, y, w, h] = [vx - w/2 - 15, vy - h - 33, w + 30, h + 66 - 50]` with `vx = num5 + 231 - 44 + 58`, `vy = num4 + 66 + h/2 - 20 + 18`) and its hover (`contains`), the anchor `[vx, vy - 22]`, the Change button (hover only when changed, sound 12 on a change of the hover, `releaseUseItem` cleared, five-pass label, `Color` of the change colour or grey), the Cancel button (`+130`, the Cancel colour always the change colour in the fifth pass), and the click rule (Save when the Change is focused, else Cancel when the Cancel is; `None` after either). `DresserFrame { layout, preview_rect, preview_anchor, preview_hover }` is what part B reads.
+
+### Client-kept UI state (listed; none is a snapshot field)
+- `DresserState`: `sel_clothes` (`selClothes`), `old_clothes_color: [Rgba; 6]` (`oldClothesColor`), `old_clothes_style` (`oldClothesStyle`, the skin variant), `old_voice_style` (`oldVoiceStyle`), `old_voice_pitch` (`oldVoicePitch`), `sel_color` (`selColor`), `h_bar`, `s_bar`, `l_bar` (`hBar`, `sBar`, `lBar`, -1 until the first draw), `grab_color_slider`, `npc_chat_focus1` (the Change's hover sound), `npc_chat_focus2` (the Cancel's), `dummy: DresserDummy`.
+- `DresserDummy` (the preview record, `dresserInterfaceDummy`): `width` 20 and `height` 42 (the player hitbox), `skin_variant`, `voice_variant`, `voice_pitch`, `male`, `hair`, `hair_color`, `eye_color`, `skin_color`, `shirt_color`, `under_shirt_color`, `shoe_color`, `pants_color`. The preview body is drawn by the caller (8e3k).
+
+### Findings (for the user's record, nothing decided)
+1. The brief's part split is off: the Change and Cancel buttons and their click run to 45327 (the Change is at 45176-45200 and the Cancel at 45251-45290 in the pristine), so part A here is 45064-45327 and part B starts at the `if (!mouseLeft)` reset. The brief's "5+5 swatch buttons (45201-45325)" do not exist: the two loops at 45222 and 45280 are the five-pass label outlines of the Change and the Cancel. The swatches are the six-cell loop at 45458 (in part B, 8e3k).
+2. `hBar`, `sBar`, `lBar`, `grabColorSlider`, `selColor`, `npcChatFocus1` and `npcChatFocus2` are the SAME globals as the hair window's (8e3g-h). Vanilla shares them; the port keeps separate copies (`HairState` and `DresserState`). Both windows reset the bars on open, so the split does not change a frame, but it is a difference in the data model (decision 4 family, to confirm).
+3. The default `Utils.DrawInvBG` colour is `Color(63, 65, 151, 255) * 0.785f`: the port truncates each channel (49, 51, 118, 200), the FNA rule of decision 98. To confirm at the live compare (the frame's colour).
+
+### Checks (commands and results, verbatim)
+- `cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s)` (exit 0; no warning from `dresser_window.rs` at this step).
+- `timeout 100 cargo test --release --lib -p trs_ui dresser`: `test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 447 filtered out; finished in 0.00s` (the part-A tests: layout at 1024 x 768, the preview rectangle for 20 x 42, the gate and the range cancel, the closed window writes nothing, the selector, the Change hover only when changed, the Change saves and the Cancel restores, the open and the quiet cancel, the mouse interface flag, the gate table).
+
+### Gaps (not changed here, and why)
+1. `UILinkPointNavigator.SetPosition(2803 ...)`, `2804`, `2805`, `2813`: not ported (the gamepad navigation layer, as in 8e3g gap 2).
+2. `dresserInterfaceDummy == null` at the open: the port's `DresserState` always owns a dummy (the state default), so the `new Player()` is implicit.
+3. `MouseScreen.ToPoint()` is the port's `HairMouse` (`mouseX`, `mouseY`): the float conversion is the caller's (as 8e3g gap 3).
+4. The head's `Save` and `Cancel` return `None` before part B: the body does not run on a Change or a Cancel click frame (vanilla `return`).
+5. Part A does not draw the body (part B, with a caller callback).
+
+### Handoff (to 8e3k)
+8e3k (the picker, the six cells, the preview body and the voice box and bar) is `dresser_window_b.rs` (code `93d2093`, status below). It reads `DresserFrame` and writes `DresserOut` and `DresserState` as this part does.
