@@ -10111,3 +10111,56 @@ The built draws take ONE texture: `minimap.rs` 16 and `map_full.rs` 80 say "a te
 ### Next
 - 8f3b (save and load of the `.map`, `Clear` and `ClearEdges`), per decision 117 (vanilla's `.map` format, no legacy loaders; tests on copies or a temp dir only, never the real saves).
 - The draws of 8f1d and 8f2e can take `MapTexture` as their `Tex` (size of the world, pixel = tile) when the caller uploads it.
+
+## 8f v58 status (2026-12-16): snapshot v58 and the pylon teleport command (kind 19, op 19) written (compile and unit tests only); decision 118; the revenge and misc icon DRAWS are NOT built here
+
+Code: commit `fa1b809` (snapshot v58: Rust `sim/snapshot.rs`, `sim/mod.rs` unchanged apart from its doc comments; C# `csharp/common/PortDiag/SimHost.cs` `BuildUi`, `SimSnapshotSweep.cs` `CheckUi`; docs `CLAUDE.md` line 12 and a `VALIDATION_RULES.md` row); commit `ff2222e` (kind 19: Rust `player.rs`, `player/pylon_cmd.rs` (new), the not-wired asserts in `player/craft_cmd.rs`, `dresser_cmd.rs`, `elder_slime_free_cmd.rs`, `npc_talk_cmd.rs`, `reforge_cmd.rs`, `respawn_skip_cmd.rs`, `u56_slot.rs`; C# `csharp/common/PortDiag/PlayerSlotCalls.cs`). This section is the docs commit after them. `trs_ui` not touched. `server/` and `host/` rebuilt by the scripts only.
+
+### Part 1: snapshot v58 (one bump, decision 118)
+Bump: v57 -> v58. The UI section (`UI_FIXED_SIZE`, `UI_RECORD_AT`) changes; every section before it keeps its offset, and the pulse and client-effect sections after it are read from the bytes that remain (as in v57).
+
+Layout (little-endian; `UI_MAP_AT` = 4225 = `UI_SIGN_INDEX_AT + 4`; C# `UiMapAt`):
+- Map scalars, 47 bytes at 4225: i32 `Main.spawnTileX` (+0), i32 `Main.spawnTileY` (+4); i32 `LocalPlayer.SpawnX` (+8, -1 none), i32 `SpawnY` (+12, -1 none); potion-of-return home position at +16 (u8 flag 1/0, f32 x, f32 y: 9 bytes; `LocalPlayer.PotionOfReturnHomePosition`, a Vector2?); original use position at +25 (`LocalPlayer.PotionOfReturnOriginalUsePosition`, the same form); last golf ball at +34 (u8 flag, i32 projectile type (`Projectile.type`), f32 `Projectile.Center` x and y; flag 0 with `LocalGolfState.GetLastHitBall()` null).
+- Player rows, 256 x 9 bytes from 4272: f32 `Player.lastDeathPostion` x, y; u8 flags: bit 0 `Player.showLastDeath`, bit 1 `Player.ShouldNotDraw` (reserved bits 2..7 decode as an error).
+- NPC rows, 200 x 30 bytes from 6576: i32 town head (`TownNPCProfiles.GetHeadIndexSafe(npc)` when the NPC is active, a town NPC and the index is above 0; -1 otherwise); i32 boss head (`NPC.GetBossHeadTextureIndex()` when active and not -1; -1 otherwise); f32 `GetBossHeadRotation()`; u8 town flip (`npc.direction > 0`, only with a town head); u8 boss `GetBossHeadSpriteEffects()` as SpriteEffects (0 to 3); f32 x, y the town icon centre (`Center + (0, gfxOffY) + netOffset`); f32 x, y the boss icon centre (the same, or for type 134 the average `Center` of the chain: the NPC then the NPCs its `ai[0]` links to while they are types 134 to 136, at most 15).
+- `UI_RECORD_AT` = 6576 + 6000 = **12576** (the fixed part, `UI_FIXED_SIZE`).
+- The variable record (unchanged up to the edit text, then the tail): i32 hover index, the three texts (u32 length + bytes, as v57), then u32 pylon count and per pylon 5 bytes (i16 `PositionInTiles.X`, i16 `Y`, u8 `TypeOfPylon`) from `Main.PylonSystem.Pylons` in list order, then u32 revenge marker count and per marker 12 bytes (f32 `_location` x, y; i32 `_coinsValue`) from `NPC.RevengeManager`'s list in list order (both read by reflection, the list under its own lock).
+
+Limits (hard parse limits, checked before any allocation): `UI_PYLON_MAX` = 1024 pylons, `UI_REVENGE_MAX` = 1024 markers; a kind byte at or past `UI_PYLON_KINDS` (11, `TeleportPylonType.Count`) is an error; a revenge coin count below 0 is an error; a count past the bytes left is an error.
+
+Values added (none was in the snapshot; checked against `PlayerSnap`, `EntitySnap` and the UI section before adding): spawn tiles and local spawn (`Main.spawnTileX/Y`, `Player.SpawnX/Y`, Player.cs 2459-2461, Main.cs 1816-1818); potion-of-return positions (`Player.PotionOfReturnHomePosition` Player.cs 2465, `PotionOfReturnOriginalUsePosition` 2463); last golf ball (`GolfState.GetLastHitBall()`, GolfState.cs 102-109: the ball's type and `Center`; its name is the client's language lookup `Lang.GetProjectileName(type)`, Projectile.cs 529, so the type is sent, not the name); player `lastDeathPostion` (Player.cs 829) and `showLastDeath` (833) and `ShouldNotDraw` (Player.cs 3986); NPC head and boss values (the functions above, Main.cs 57422-57494 and 57812-57825, TownNPCProfiles.cs 200); pylons (`TeleportPylonsSystem.Pylons`, TeleportPylonInfo.cs 6-10; the layer's draw filter is `IsRevealed`, which is a client fact and is not in the list); revenge markers (`CoinLossRevengeSystem.cs` `_markers` 329, `RevengeMarker._location` and `_coinsValue`, Main.cs 56798/56879/57106 call sites).
+
+Already in the snapshot, not added: names (`Player.name` v40, `NPC.given_name` v40), `team` (v40), `hostile` and `mouseInterface` (UI player flags), `dead` and `ghost` (v41 and the status bit), the player's `x, y, width, height, gfx_off_y` (map centre), the NPC `rotation`, `direction`, `realLife`. Not added, decided here: the team colours are the static `Main.teamColor` table (a client constant, not per tick); the player's head is the caller's outlined texture (8f2a), no index.
+
+Expected layout line (NOT RUN): `... ui=12576/12576 (fixed, plus the record) uiPlayers=256/256 uiNpcs=200/200 uiItems=400/400 version=58`. The sweep summary (NOT RUN): `[SIM] snapshot sweep ui (v58): ... pylon ticks P (pylons N), revenge ticks R (markers M)`. `SNAP_UI_NEG=1` inverts the spawn tile x as well as the local slot byte and the talk NPC's first byte: every tick must mismatch.
+
+Per-tick cost: the fixed part grows by 8,351 bytes (the map rows are fixed-size, like the other UI rows). Check the push time when the sweep runs.
+
+### Part 2: pylon teleport, kind 19 (entry 913), op 19
+- Kind `PLAYER_LOCAL_CMD_PYLON_TELEPORT` = 19; entry `PLAYER_ENTRY_PYLON_TELEPORT` = 913 (unit 57, beside the dresser's 912; 913 is inside unit 57's 16 slots, so `PLAYER_ENTRY_SLOTS` stays 928: not raised). CALL 866 op 19 `SLOT_FX_PYLON_TELEPORT` (i2 the index, i3 reserved 0).
+- Record (16 bytes): `kind` u16 19, `reserved` u16 0, `ints` [i32; 3]: `ints[0]` the index into the v58 pylon list (0 to 1023), `ints[1]` the facts word `PylonWord` (bit 0 `map_open` = `Main.mapFullscreen`, bit 1 `revealed` = `TeleportPylonsMapLayer.IsRevealed`, bit 2 `on_screen` = the draw context's flag, bit 3 `click` = `mouseLeft && mouseLeftRelease` over the pylon, bit 4 `listed` = the index is in the v58 list; bits 5..31 reserved, a negative word is malformed), `ints[2]` reserved (must be 0).
+- Verdicts (`pylon_verdict`, in order): Malformed (no word, index outside 0..1024, reserved int set); Multiplayer (`netMode != 0`); NoClick; MapClosed; NotRevealed; OffScreen (the click pans instead: UI only, declined); NotListed; Teleport (yields ONE op 19, nothing else written natively; no coins: vanilla's teleport is free).
+- C# executor (`PlayerSlotCalls.cs`, `SlotCall.PylonTeleport` = 19): declines unless the local player, `netMode == 0`, and the index is still in `Main.PylonSystem.Pylons`; then `mouseLeftRelease = false`, `mapFullscreen = false`, `PlayerInput.LockGamepadButtons("MouseLeft")`, `PylonSystem.RequestTeleportation(info, Main.LocalPlayer)`, `SoundEngine.PlaySound(11)`: vanilla's on-screen click (`TeleportPylonsMapLayer.cs` 96-101) in the same order. The server checks the range, NPCs and biome (`HandleTeleportRequest`), as vanilla.
+- Not checked natively, on purpose: `IsPlayerNearAPylon` (a colour only in vanilla; the server checks the range).
+- Why the index is a sender fact (`listed`) and not a sim lookup: the player module's `PlayerContext` and `PlayerWorldInput` carry no UI section (55 and 91 construction sites); the managed executor re-checks the index, and a decline costs nothing (the teleport costs no coins). Open question 1.
+
+### Counts and gates (what ran)
+- `cd rust && cargo build --release --workspace`: exit 0 after part 1 and after part 2.
+- `timeout 100 cargo test --release --lib -p terraria_rs`: 1891 passed (before) -> 1897 (part 1: 6 new UI v58 tests in `sim::snapshot::ui_v58_tests`, and the v57 size asserts moved to v58) -> **1905 passed, 0 failed** (part 2: 8 new tests in `player::pylon_cmd::pylon_tests`; 9 not-wired asserts moved from 913 to 914).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710` (after part 1 and after part 2; the same as v57).
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715` (after part 1 and after part 2; the same as v57).
+
+### Not run, not done
+- NOT RUN: the snapshot sweep (`SimSnapshotSweep`, the v58 UI compare and `SNAP_UI_NEG`), any battery, oracle, play test, hash, or live compare, and no live driver for kind 19 or op 19. No processes were started or left running.
+- NOT BUILT: the drawing of the revenge markers (`NPC.RevengeManager.DrawMapIcons` and `UseMouseOver`, Main.cs 56798, 56879, 57106) and the misc icons (`DrawMiscMapIcons`, 8f2b), in layer 16 and the full-map passes. Decision 118 says the revenge markers are built now: the DATA is in v58 (this part); the Rust draw calls are the next part (8f2b and the revenge draw), not done here.
+- NOT BUILT: the pylon layer (8f2f) and its click draw; the off-screen pan (pristine `TeleportPylonsMapLayer.cs` 102-109) is not ported (the command declines it).
+- The UI section's `decode` and the sim's FFI (`trs_sim_snapshot_push_ui`, `trs_sim_ui_layout`) are unchanged in shape: the layout constants moved only.
+- The C# executor's chain loop for type 134 (`BossHeadCentre`, SimHost.cs) stops at a `ai[0]` index outside the NPC array; vanilla (`Main.cs` 57440-57455) would throw there. A deliberate difference of a crash case, to name when the sweep runs.
+
+### Open questions (not decided here; stop and ask)
+1. The pylon index is validated by the managed executor and by the sender's `listed` bit, not by the sim against the pushed list: the player module does not carry the UI section. Keep this (the hair pattern), or should the sim hold the pushed pylon list (a change to `PlayerContext` at 55 construction sites, or a new input)?
+2. `revealed` and `on_screen` are client facts (the map copy, the draw context). They are not checked by the sim against any native state.
+3. Caps: 1024 pylons and 1024 revenge markers are hard parse limits. A managed list above a cap makes the push fail (the sweep would show it). Accept the caps, or set other limits?
+4. Per-tick size: the fixed part is 12,576 bytes (was 4,225): 6,000 for the NPC rows and 2,304 for the player rows. Acceptable for the per-tick push, or should the rows be sent only for active slots (a variable block)?
+5. The sweep summary's `ui=` text changes to `ui=12576/12576`. Confirm tools that parse it may take the new number.
+6. `CLAUDE.md` line 12 and the `VALIDATION_RULES.md` v58 row were edited in the snapshot commit (they were blocked for v57). Confirm, or revert the two lines.
