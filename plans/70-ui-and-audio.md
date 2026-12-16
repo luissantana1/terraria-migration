@@ -7366,4 +7366,56 @@ run against vanilla: no probe, no battery, no oracle (VALIDATION_RULES item 1). 
    decision 22 rule (not in the snapshot, the simulation does not read it). Confirm.
 3. **The instrument strings** come from `trs_lang` through the caller's `resolve` (vanilla resolves the key twice; the second is the identity).
 
-### Handoff (to 8e1c, DONE in the next section)
+
+## 8e1c status (2026-12-15): the item tooltip shell (`MouseText_DrawItemTooltip`, `AddShopLines`, `GetItemNameColor`) DONE as draws (compile and unit tests only); the lines come from 8e1d-f (NOT built here); no bump, no input bit, no CALL op, no ABI change, no new snapshot field, no live driver
+
+Code: commit `9740a9d` (`rust/crates/trs_ui/src/item_tooltip.rs` new, `lib.rs` one line; `mouse_text.rs` loses nothing: its test fixtures move
+to `mouse_text::test_support`, shared with the tooltip tests). This section is the docs commit after it. Nothing was run against vanilla.
+
+### What is in (exact)
+- `TooltipLine { text, color, kind }` and `TooltipLines { lines }`: the input struct 8e1d-f fill (`LineKind`: `Plain`, `Name`, `Shop`,
+  `YoyoLogo`). `TooltipLine::white` is vanilla's default colour. `name_line` gives line 0 its colour (`item_name_color` of `tooltip_rare`).
+- `tooltip_rare` (`expert` gives -12, 20529-20532) and `item_name_color` = `GetItemNameColor` (20761-20834; the alpha is 255; -13 and -12
+  read the client's pulse and disco; the difficulty colours replace it).
+- `ShopIn` (the shop state, the item's flags, `EstimateDisplayStack`, the two expected prices from `GetItemExpectedPrice`, the sell-back
+  amount) and `ShopText` (`Lang.inter[15..18]`, `Lang.tip[49..51]`). `add_shop_lines` = `AddShopLines` (20651-20760): the price is the buy
+  price for a shop item or a buy-once item, else the sell price; the bulk and sell-back arithmetic is vanilla's; the line's colour is the
+  largest coin shown (220,220,198 / 224,201,92 / 181,192,193 / 246,138,96); no price gives `tip[51]` in grey (120), except the coin 3817.
+- `draw_item_tooltip` = `MouseText_DrawItemTooltip` after `GetLinesInfo` (20524-20650): the shop lines appended, the measure (widest
+  line, sum of heights via `string_size_of_text`), the placement (`x`, `y` + `toolTipDistance` 6; the opaque box adds 8 and 2 and a margin of
+  18 instead of 4), the clamp to the screen, the opaque background, the lines with the pulse (`colour * pulse/255`, alpha the pulse), each
+  line `num7 += (int)height`, and the One Drop logo for a `YoyoLogo` line (the four black copies at -1 and +1, then the logo in the pulse grey).
+- `draw_inv_bg` = `Utils.DrawInvBG` (Utils.cs 2718-2741): nine draws of `Images/Inventory_Back13` (corners 10 px, minimum 20 x 20).
+  It was not in the Rust tree; the opaque box is ON by default (Main.cs 270), so this draw is on the normal path.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: exits 0, no errors.
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 196 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s`
+  (the tooltip tests: 16; the 8e1b mouse text tests: 26; the rest of trs_ui unchanged).
+- Not run: any probe, `--mode ui-record`, the C# builds (no C# touched).
+
+### Gaps (not done in 8e1c, and why)
+1. **`GetLinesInfo` (8e1d-f) is not built:** the lines are an input. The item tooltip is reached from `MouseTextInner` only after 8e1d-f;
+   `plain_box` still returns `Blocked` for a hover item (8e1b gap 1).
+2. **The knockback change of the hover item** (Main.cs 20537-20553: `kbGlove`, `kbBuff`, the shroomite stealth scale on `hoverItem.knockBack`)
+   is not done here: the caller gives the knockback `GetLinesInfo` reads (8e1d). The change is on the HoverItem clone (its effect on the
+   record is the caller's: not written back).
+3. **Blocked (port stops, not vanilla outcomes):** the custom currency price (`CustomCurrencyManager.GetPriceText`), the crafting tooltip
+   lines (`NewCraftingUI.AddTooltipLines`, 8d6), more than 30 lines (the vanilla buffer), and a text tag the chat parse cannot draw.
+4. **The inputs are caller values:** the two expected prices (`GetItemExpectedPrice`), the sell-back amount (`shopSellbackHelper`), `npcShop`
+   (snapshot v52), the language strings (`trs_lang`). Their sources are the caller's (the bank and shop panel, 8d5).
+5. **The line-name colour of line 0** is set by `name_line` before `GetLinesInfo`; vanilla sets it before the call and `GetLinesInfo` writes
+   the text (not the colour). A later part that writes the colour of line 0 would change this.
+6. **The draw record was not compared with vanilla**: the box geometry is worked out from Main.cs with the synthetic font; the real glyph
+   widths and the real logo texture size are the user's later compare.
+
+### Decisions needed (not decided here; nothing invented)
+1. **The same XNA float-to-byte question as 8e1b decision 1** (the colour constants in `mouse_text.rs`). Not used by the 8e1c colours
+   except through `MC_COLOR`/`HC_COLOR` (difficulty names).
+2. **The opaque box default is on** (Main.cs 270): the `DrawInvBG` draw is on the normal path. Confirm the nine-slice texture (`Images/Inventory_Back13`,
+   the vanilla `TextureAssets.InventoryBack13`) is the one `DrawInvBG` uses: it is (Utils.cs 2724), listed for the record.
+
+### Split (plan 70 "8e1 scope", unchanged)
+8e1a DONE (`9aa749d`), 8e1b DONE (`0457479`), 8e1c DONE (`9740a9d`). Next: 8e1d (`GetLinesInfo` part 1: the header, the loadout share line,
+the social and damage lines, crit, speed, knockback: pristine 20835-21013). 8e1d needs the player's class damage and crit (a snapshot question,
+named in the 8e1 scope) before its code.
