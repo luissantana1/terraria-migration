@@ -7569,3 +7569,38 @@ None new. The banner list (gap 2) needs its source named when the buff draw hook
 
 ### Split (plan 70 "8e1 scope")
 8e1a DONE (`9aa749d`), 8e1b DONE (`0457479`), 8e1c DONE (`9740a9d`), 8e1d DONE (`b105f55`), 8e1e DONE (`02a793b`), 8e1f DONE (`c73fb51`), 8e1g DONE (`f1df663`). Next: 8e1h (layer 39 part A; the world drop row's prefix and stack are the open decision there).
+
+## 8e1h status (2026-12-15): layer 39 part A, `DrawMouseOver` (Main.cs 43773-43892) DONE as pure plans and a draw (compile and unit tests only); code `02a9cc9`; no snapshot bump, no input bit, no CALL op, no ABI change, no new snapshot field, no new client value, no live driver
+
+Code: `rust/crates/trs_ui/src/mouse_over.rs` (new), `lib.rs` one line. This section is the docs commit after `02a9cc9`. Nothing was run against vanilla (VALIDATION_RULES item 1).
+
+### What is in (exact)
+- `plan_mouse_over(fonts, &MouseOverIn, npc_stage) -> HoverOut` is the pure decision of `DrawMouseOver`, in vanilla's order: the world items (`Item.Bottom` from the row's position and size, `GetDrawHitbox` as the caller's size, `Rectangle.Intersects` of the 1 x 1 mouse rectangle, `rare` and `-12` for an expert item, the name through `LineText::hover_name` with the stack), then the other players (the 32 x 48 box at `(int)(X + width * 0.5 - 16)`, `(int)(Y + height - 48)`, the name, `statLife` clamped at 0, `/statLifeMax2`, the PvP flag, `difficulty` as the diff), then the NPC stage (8e1i, a closure called with `Main.mouseText`), then the sign box. Each stage is guarded by `mouseText` as vanilla is.
+- `draw_mouse_over(batch, assets, fonts, state, &MouseOverIn, npc_stage) -> Result<HoverOut, UiError>` applies the hover through `MouseTextCache::set` (the hacks at -1, no override) and draws the sign box: `Utils.DrawInvBG` (the opaque box, `Color(23,25,81,255) * 0.925 * 0.85`, rectangle `(X - 10, Y - 5, width + 20, 30 * lines + 7)`) and the four-way border strings (`DrawBorderStringFourWay`, 30 px a line, black border).
+- The sign: `WordwrapString` at 460 px and 10 lines (`fonts::wordwrap_string`), the width (at most 460), the origin (mouse + 16, plus 8 and 2 with the opaque box), the clamps to the screen, white text with the opaque box, else `mouseTextColor` in four channels.
+- The zoom: `SetZoom_World` and `SetZoom_UI` are the caller's; the world mouse position (`ReverseGravitySupport(MouseScreen) + screenPosition`) is an input. `MouseTextHackZoom` has no zoom of its own (the hacks stay -1).
+- `HoverOut`: `hover_text`, `mouse_text`, `cursor_item_icon_enabled`, `main_rare` (the world item writes `Main.rare`), `sign`, `npc` (the NPC stage's writes).
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `    Finished \`release\` profile [optimized] target(s) in 3.48s` (no errors; no warnings in `mouse_over.rs` after the fix).
+- `timeout 100 cargo test --release --lib -p trs_ui mouse_over`: `test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 251 filtered out; finished in 0.00s`.
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 261 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- Tests: a world item (name with the stack, rarity, the icon flag, `main_rare`), an expert world item (-12), the first hit wins and a miss writes nothing, another player (name, life, PvP flag, the difficulty), the own/hidden/dead players skipped, the sign (wrap, origin, opaque box rectangle, colours, the clamp at the screen edge, the item and the mouse interface both close it), the NPC stage gets the players' `mouseText`, and `draw_mouse_over` sets the cache for a hover and draws the sign box (no cache write for a sign).
+- Not run: any probe, `--mode ui-record`, the C# builds (no C# touched).
+
+### Gaps (not done in 8e1h, and why)
+1. **The four hook calls** before the item stage (`ResourceSetsManager.TryToHoverOverResources`, `AchievementAdvisor.DrawMouseHover`, `IngameOptions.MouseOver`, `IngameFancyUI.MouseOver`) are not ported as out structs (no Rust out exists; plan 70 2377 says `TryToHover` stays with 8e1). The caller runs them and passes `MouseOverIn::mouse_text` as it stands after them.
+2. **The NPC stage** is a closure in 8e1h (8e1i fills it, see its section).
+3. **The sign path's `Begin`/`End`**: vanilla re-begins the batch with the UI matrix for the sign. The caller owns the batch; the draws keep vanilla's order.
+4. **`Entity.Bottom` and the snapshot position**: `EntitySnap::x, y` is taken as the position without `netOffset` (the NPC stage adds it). To verify against the host packer before the live driver.
+5. **The draw record is not compared with vanilla**: the sign's glyph widths use the synthetic font (6 px a character); the real widths are the later compare.
+
+### Decisions needed (the exact missing snapshot fields; NOTHING added here)
+1. **World drop rows** (`EntitySnap`, kind `SNAP_ITEM`): `prefix` (u8, the `AffixName`), `rare` (i32), `expert` (u8). The row carries the type (`type_`) and the stack (`life`) only. Options: (a) add the three fields (a snapshot bump: ask first); (b) the caller derives them (not possible: the prefix is sim state). Recommended: (a).
+2. **World drop draw hitbox**: `Item.GetDrawHitbox(type, null)`: a per-type table, read on the client from the item's content (no snapshot field needed; the caller gives it).
+3. **Other player** (`PlayerSnap`): `hostile` (bool), `difficulty` (u8), `mouseInterface` (for the sign gate, see 5). `ShouldNotDraw` is in the snapshot's draw flags (`PLAYER_SNAP_DRAW_SHOULD_NOT_DRAW`); the caller reads it.
+4. **The sign hover**: `Main.signHover` (the index) and `sign[signHover].text` are world and client state, not in the snapshot. Caller inputs (`MouseOverIn::sign_hover`, `sign_text`). A snapshot field would be a bump.
+5. **`player.mouseInterface`** is a sim field (`PlayerRecord::mouse_interface`), not in the snapshot. Caller input (also 8e1a gap 3).
+
+### Split (plan 70 "8e1 scope")
+8e1h DONE (`02a9cc9`). Next: 8e1i (`HoverOverNPCs` and the hook calls), then 8e1j, 8e1k.
