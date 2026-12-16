@@ -259,7 +259,8 @@ mod npc_talk_tests {
         assert!(player_admitted(PLAYER_ENTRY_NPC_TALK));
         assert!(player_admitted(PLAYER_ENTRY_RESPAWN_SKIP), "907 stays wired");
         assert!(player_admitted(PLAYER_ENTRY_ELDER_SLIME_FREE), "909 is the elder slime (kind 15)");
-        assert!(!player_admitted(PLAYER_ENTRY_NPC_TALK + 2), "910 is not wired");
+        assert!(player_admitted(PLAYER_ENTRY_HAIR_BUY), "911 is the hair buy (kind 17), wired by plan 70 8e3");
+        assert!(!player_admitted(PLAYER_ENTRY_HAIR_BUY + 1), "912 is past unit 56 and not wired");
         assert_eq!(player_item_rows(PLAYER_ENTRY_NPC_TALK), 0, "the talk reads no item rows");
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_NPC_TALK, reserved: 0, ints: [7, 0b11, 0] };
         let a = npc_talk_entry_args(&cmd);

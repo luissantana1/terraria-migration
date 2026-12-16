@@ -56,6 +56,10 @@ internal static class SlotCall
 	internal const int NpcTalk = 15;
 	// kind 15 (entry 909, plan 70 8e1 follow-up D, decision 101): the elder slime's free after the native checks. i2 the NPC slot. Number 16.
 	internal const int ElderSlimeFree = 16;
+	// kinds 16 and 17 (entries 910 and 911, plan 70 8e3, decision 108): the hair write, and the purchase's effects with the flag. i2 the
+	// style, i3 the colour (0xRRGGBB), i4 the flags (1 purchase). Number 17; 8 stays reserved. Op 18 is not used.
+	internal const int HairChange = 17;
+	internal const int HairPurchase = 1;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -237,6 +241,34 @@ internal static unsafe partial class PlayerBridge
 					if (!(bool)_tryFreeingElderSlime.Invoke(null, new object[] { slot })) return false;
 					NPC.TransformElderSlime(slot);
 					Terraria.Audio.SoundEngine.PlaySound(22);
+					return true;
+				}
+			case SlotCall.HairChange:
+				// kinds 16 and 17 (plan 70 8e3, decision 108). The write is vanilla's picker write (Main.cs 45016 and 45041: player.hair and
+				// player.hairColor, no sync). With the purchase flag it is then BuyHairWindow's effects (44601): sound 18, hairWindow off,
+				// SetTalkNPC(-1), npcChatCornerItem = 0, SendData(4), FixItemsUsingPlayerColours. Declines (nothing runs) only for the
+				// change, when the local player does not have the Stylist as talkNPC with the window open; a purchase never declines here,
+				// because the native side has already removed the coins.
+				{
+					int style = c.Ints[2], colour = c.Ints[3], flags = c.Ints[4];
+					bool purchase = (flags & SlotCall.HairPurchase) != 0;
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer])) return false;
+					if (!purchase)
+					{
+						if (!Main.hairWindow || p.talkNPC < 0 || p.talkNPC >= Main.npc.Length || Main.npc[p.talkNPC].type != 353) return false;
+						if (style < 0 || style >= Terraria.GameContent.TextureAssets.PlayerHair.Length || colour < 0 || colour > 0xFFFFFF) return false;
+					}
+					p.hair = style;
+					p.hairColor = new Microsoft.Xna.Framework.Color((colour >> 16) & 0xFF, (colour >> 8) & 0xFF, colour & 0xFF);
+					if (purchase)
+					{
+						Terraria.Audio.SoundEngine.PlaySound(18);
+						Main.hairWindow = false;
+						p.SetTalkNPC(-1);
+						Main.npcChatCornerItem = 0;
+						NetMessage.SendData(4, -1, -1, null, Main.myPlayer);
+						Terraria.ID.ContentSamples.FixItemsUsingPlayerColours();
+					}
 					return true;
 				}
 			case SlotCall.TurnToAir:

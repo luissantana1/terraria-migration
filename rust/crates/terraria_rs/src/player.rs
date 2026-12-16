@@ -837,6 +837,12 @@ pub const PLAYER_ENTRY_NPC_TALK: i32 = 908;
 /// Kind O `ELDER_SLIME_FREE` (plan 70 8e1 follow-up C, decision 95): the elder slime's click (`HoverOverNPCs`, type 685), run as entry
 /// [`PLAYER_ENTRY_ELDER_SLIME_FREE`]. Native checks; the `Free` verdict yields op 16 (`SLOT_FX_ELDER_SLIME_FREE`, the managed free); see `player/elder_slime_free_cmd.rs`.
 pub const PLAYER_ENTRY_ELDER_SLIME_FREE: i32 = 909;
+/// Kind P `HAIR_CHANGE` (plan 70 8e3, decision 108): the hair picker's style and colour write, run as entry
+/// [`PLAYER_ENTRY_HAIR_CHANGE`]. Native checks; a `Change` verdict yields op 17 (`SLOT_FX_HAIR_CHANGE`, no purchase flag); see `player/hair_cmd.rs`.
+pub const PLAYER_ENTRY_HAIR_CHANGE: i32 = 910;
+/// Kind Q `HAIR_BUY` (plan 70 8e3, decision 108): the hair window's buy click, run as entry [`PLAYER_ENTRY_HAIR_BUY`]. Native coin
+/// removal, then op 17 with the purchase flag; see `player/hair_cmd.rs`.
+pub const PLAYER_ENTRY_HAIR_BUY: i32 = 911;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1561,6 +1567,15 @@ pub const SLOT_FX_NPC_TALK: i32 = 15;
 /// slot. The executor (`PlayerSlotCalls.cs`, local player only) runs `TryFreeingElderSlime` (the managed item 327 take, inventory or
 /// void bag), then `NPC.TransformElderSlime(slot)` (the net message, `Transform(679)`, the particles), then sound 22. Number 16.
 pub const SLOT_FX_ELDER_SLIME_FREE: i32 = 16;
+/// Plan 70 8e3 (decision 108, "approved", kinds 16 and 17): the hair write and the purchase's effects, one op for both kinds. Operands:
+/// i2 the hair style, i3 the colour (0xRRGGBB; the executor makes it an alpha-255 `Color`), i4 the flags (`HAIR_FX_PURCHASE` 1: the
+/// purchase's effects after the native coin removal). The executor (`PlayerSlotCalls.cs`, local player only) sets `player.hair` and
+/// `player.hairColor`, and for the purchase runs vanilla's `BuyHairWindow` effects (sound 18, `hairWindow` off, `SetTalkNPC(-1)`,
+/// `npcChatCornerItem = 0`, `NetMessage.SendData(4)`, `FixItemsUsingPlayerColours`). No achievement and no unlock: vanilla has none.
+/// Number 17 (the next free after 16; 8 stays reserved). Op 18 is not used: the purchase is a flag of this op.
+pub const SLOT_FX_HAIR_CHANGE: i32 = 17;
+/// `SLOT_FX_HAIR_CHANGE` flag 1: the purchase (`BuyHairWindow`'s effects), after the native coins are removed.
+pub const HAIR_FX_PURCHASE: i32 = 1;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -1810,6 +1825,13 @@ pub const PLAYER_LOCAL_CMD_NPC_TALK: u16 = 14;
 /// Kind O `ELDER_SLIME_FREE` (plan 70 8e1 follow-up C, decision 95): the elder slime's click, run as entry [`PLAYER_ENTRY_ELDER_SLIME_FREE`].
 /// `ints[0]` the NPC slot, `ints[1]` the facts word of `player/elder_slime_free_cmd.rs` (`FreeWord`), `ints[2]` reserved (0). No input bit.
 pub const PLAYER_LOCAL_CMD_ELDER_SLIME_FREE: u16 = 15;
+/// Kind P `HAIR_CHANGE` (plan 70 8e3, decision 108), run as entry [`PLAYER_ENTRY_HAIR_CHANGE`]. `ints[0]` the hair style (0..228),
+/// `ints[1]` the colour as 0xRRGGBB (alpha 255, as `hslToRgb`), `ints[2]` the facts word of `player/hair_cmd.rs` (`HairWord`). No input bit.
+pub const PLAYER_LOCAL_CMD_HAIR_CHANGE: u16 = 16;
+/// Kind Q `HAIR_BUY` (plan 70 8e3, decision 108), run as entry [`PLAYER_ENTRY_HAIR_BUY`]. `ints[0]` the hair style, `ints[1]` the colour
+/// (bits 0..24) with the facts word in bits 24..31 (`player/hair_cmd.rs`), `ints[2]` the price in coins (> 0, trusted: decision 91).
+/// No input bit.
+pub const PLAYER_LOCAL_CMD_HAIR_BUY: u16 = 17;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2190,7 +2212,7 @@ pub const fn player_item_rows(entry: i32) -> usize {
     } else if entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE {
         // Unit 56: the inventory rows, the loose row 59 (`Main.mouseItem`) and, for 898, the loose row 60 (`trashItem`).
         PLAYER_ITEM_ROWS_ABI33
-    } else if entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT || entry == PLAYER_ENTRY_SHOP_BUY || entry == PLAYER_ENTRY_CRAFT || entry == PLAYER_ENTRY_REFORGE {
+    } else if entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT || entry == PLAYER_ENTRY_SHOP_BUY || entry == PLAYER_ENTRY_CRAFT || entry == PLAYER_ENTRY_REFORGE || entry == PLAYER_ENTRY_HAIR_BUY {
         // Unit 56 kind J (plan 70 8d5c-2): the buy reads the carried row 59 and the coins (inventory 54..58); the shop rows are native.
         // Unit 56 kind G (plan 70 8d2e E-b): DepositAll and QuickStack write the inventory rows (0..=57, 58 unused).
         PLAYER_ITEM_ROWS_ABI33
@@ -2863,6 +2885,7 @@ pub mod reforge_cmd;
 pub mod respawn_skip_cmd;
 pub mod npc_talk_cmd;
 pub mod elder_slime_free_cmd;
+pub mod hair_cmd;
 pub mod pick_movement;
 pub(crate) mod minecart;
 pub(crate) mod minecart_table;
