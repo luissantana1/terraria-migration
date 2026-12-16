@@ -9241,3 +9241,48 @@ Total `UI_SIZE` = 5252 (`UI_BASE_SIZE` 3189 + the 2063-byte tail). The layout co
 - `CLAUDE.md` line 12 ("Snapshot: v55") and the `VALIDATION_RULES.md` snapshot row still say v55: the parent edits them, as before.
 - Not covered: the mouse-hover sign tooltip (`Main.signHover`, Main.cs 43843-43845, the tooltip text of a hovered sign). Decision 107 said "open or hovered sign"; the sign panel in `GUIChatDraw` reads `player.sign` only, so this section carries the open sign. The hover tooltip still needs a decision (a second sign index and text, or the client's own hover).
 - Unchanged vanilla-to-port differences: none. No new client-kept value.
+
+## 8e3 portrait-table and shared-picker status (2026-12-16): close-out items 3 and 19 DONE as compile and unit tests only (decisions 107 and 109)
+
+Code commit `e9cfeba`. No snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no live driver, no vanilla compare. Only `rust/crates/trs_ui/src/` was touched; `terraria_rs`, `csharp/`, `server/` and `host/` were not changed by this work.
+
+### Item 3 (decision 107): the portrait table as data
+- New `npc_chat_portrait_table.rs`: `NPCID.Sets.NPCPortraits` (pristine `Terraria/ID/NPCID.cs` 216-...) as a static table of 40 NPC types. Each type has an ordered list of `(condition, texture)` entries and a default. The conditions are vanilla's, as values: `Shimmer` (`ShimmeredPortraitCondition`), `Variant(n)` (`VariantPortraitCondition`, the dog, cat and bunny), and `Flags { shimmer, lycantrope }` (the Zoologist's four `With` entries). The caller fills a `PortraitCtx` (`shimmer`, `variant` as `None` when talkNPC is not a valid NPC, `lycantrope`).
+- `portrait_texture(npc_type, ctx)` is `TryGetValue` plus the selector: first entry whose condition holds, else the default; `None` for a type with no entry (vanilla: no provider).
+- Check: the ids match the pristine `NPCPortraits` keys (40, checked by a grep of both files). The texture names were transcribed from pristine; the macros build each name from the literal, and the pair list was read back against the pristine output.
+- `npc_chat_portrait.rs`: the caller's `provider` field is gone. `PortraitIn` takes `npc_type` and `portrait_ctx`, and `resolve_portrait` gets the texture from the table. The frame is the whole texture, as `BasicNPCPortrait` (`Frame(1, 1, 0, 0, 0, 0)`). A texture not loaded draws nothing and does not step the counter (vanilla: `_image.IsLoaded` false gives a null texture). `Assets::find` (in `draw.rs`) is the non-panicking lookup this needs. The body draw stays the caller's callback.
+- The layer driver `npc_chat_layers.rs` (layer 23) is unchanged apart from the portrait input.
+
+### Item 19 (decision 109): one shared picker state
+- New `picker_state.rs`: `PickerState { h_bar, s_bar, l_bar, sel_color, grab_color_slider, npc_chat_focus1, npc_chat_focus2 }`, with the vanilla starting values (bars -1, `selColor` black, no grab, no hover) and `reset_bars()` (what `OpenHairWindow` and `OpenClothesWindow` do).
+- Vanilla check (pristine `Main.cs`): `hBar` is read and written by the hair picker (44919-45015) and by the clothes window (45336 onward); `grabColorSlider` is one private field (2527). `aBar` (2525) is used only by the hair picker, so it stays in `HairState`, as the decision lists only the seven shared values.
+- `NpcChatState` (the NPC chat layers' state, `npc_chat_layers.rs`) owns `picker: PickerState`. The layer drivers `draw_hair_layer` and `draw_dresser_layer` take `&mut PickerState`, and it is passed on to `draw_buy_and_cancel`, `draw_picker`, `draw_grid` (read only), `draw_clothes_head` and `draw_clothes_body`. `open_hair_window` and `open_clothes_window` take it too.
+- `HairState` keeps `hair_start`, `a_bar`, `old_hair`, `old_color`. `DresserState` keeps its other fields (`sel_clothes`, the old values, `dummy`).
+- Gate senses (item 20) are unchanged: the hair window still cancels on `talkNPC == -1` and the dresser window on `!= -1`. Neither gate reads the picker.
+- The voice pitch quirk (item 22, decision 110) is kept as it was: `voice_sample` still writes the old voice variant into the pitch.
+
+### Tests (fixed for the merge; say which assumed separate copies)
+- `hair_window.rs` `open_resets_bars_and_saves_the_hair`: the bars are set and checked on a `PickerState`.
+- `hair_window_picker.rs` (the picker tests): the bars and `grab_color_slider` are on a `PickerState`; `a_bar` stays on `HairState`.
+- `hair_window_grid.rs`: the `sel_color` fixture is a `PickerState`.
+- `hair_window_buy.rs`: the focus flags are on a `PickerState`.
+- `dresser_window.rs` and `dresser_window_b.rs`: each test that calls a window function has a `PickerState`. `head()` returns it with the state and the frame, and `body_once` takes it. A test that checks the dresser's grab, bars or focus reads it from there.
+- `npc_chat_layers.rs`: the hair-layer tests pass a `PickerState`; the portrait test uses a table name (`Portrait_Guide`).
+- `npc_chat_portrait.rs`: `pin()` uses `npc_type` 22; the "no provider" test is "no portrait" (slime type 1, and an unloaded texture for type 638).
+- New tests: the table (`npc_chat_portrait_table.rs`, 6: shimmer, Zoologist four cases, variant and fallback, slime, no entry, 40 unique types), `PickerState` (2), the portrait resolve (1).
+
+### Checks (commands and results)
+- `cd rust && cargo build --release -p trs_ui`: finished, no errors (8 warnings in `trs_ui`; the unused `a`/`f` bindings in the dresser layout and open tests predate this change, they are in HEAD).
+- `timeout 100 cargo test --release --lib -p trs_ui`: 477 passed, 0 failed, 0 ignored (after this change; no baseline count was taken before it).
+
+### Not done
+- No live compare and no oracle run (plan 70 "Waiting on the user").
+- The table's texture names are only names: the Rust side does not check that the files exist (the asset loader is on the C# side, and the probe fixture adds only the names a test needs).
+- `UILinkPointNavigator` and the other items of the close-out (8e3e blocked, items 1-2, 4-18, 20-28, 29-31) are untouched.
+
+### Commits (local, not pushed)
+- Code: `e9cfeba` (the table, the shared picker state, the test fixes).
+- Status: the commit that adds this section.
+
+### Handoff
+The 8e3 close-out's open list is now items 1, 2, 4-18, 20, 21, 23-28 (items 3 and 19 closed, item 22 kept by decision 110). Next: the user's decisions on the remaining items, and 8f is not started.
