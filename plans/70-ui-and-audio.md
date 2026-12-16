@@ -10746,3 +10746,65 @@ Plain-language options, one batch. Each part above names the decision it needs.
 2. The ReLogic word wrap (`CreateWrappedText`) needs a port before the tips draw in a driver. Where should it live (`trs_assets` or `trs_ui`)?
 3. The per-boss bars (8g10b1, 8g10b2): go ahead? They need the boss state of the NPC types listed in gap 1, and their `ai` cases (the scope lists them).
 4. The bar's `ShowBossBarHealthText` preference: the caller reads it through the preferences port (step 9 or the settings part, 8g4)?
+
+## 8g10b status (2026-12-16): the per-boss bars (8g10b1, 8g10b2) DONE as pure Rust in `trs_ui` (compile and unit tests only); the `PerBossNotBuilt` gap of 8g10a is CLOSED; no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no live driver, no vanilla compare, no visual check
+
+### Commits (local, not pushed)
+- `0d818a4` 8g10b1: `big_progress_bar_bosses.rs` (new), `big_progress_bar.rs`, `lib.rs` (brain, deerclops, eater of worlds, golem, twins).
+- `84fcb6a` 8g10b2: the same two files (lunar pillars, martian saucer, moon lord, pirate ship); the gap removed.
+- `cd27f06` the test name of the routing test (a fixup, no behaviour change).
+- This section: the docs commit after them.
+
+### Files
+- `big_progress_bar_bosses.rs` (new): `BrainOfCthuluBar`, `DeerclopsBar`, `EaterOfWorldsBar`, `GolemHeadBar`, `TwinsBar` (8g10b1); `PillarKind`, `LunarPillarBar` (the abstract `LunarPillarBigProgessBar` and its four subclasses as one struct by kind), `MartianSaucerBar`, `MoonLordBar`, `PirateShipBar` (8g10b2). Helpers `valid_index`, `first_active`, `is_in_bad_ai`; the constant `CREEPER` (267).
+- `big_progress_bar.rs`: `SpawnKey`, `BossWorld` (new); `BossNpcInput` (`ai` and `local_ai` arrays and `spawn` replace `ai0` and `local_ai2`); `bar_slot_for_net_id` (returns a `BarSlot` for all 21 per-boss net ids; `BarChoice` and `PerBossNotBuilt` removed); `BarSlot` (11 variants); `IBigProgressBar` (takes the world; reports `head_index`); `BigProgressBarSystem` (holds the bar objects; `update`, `try_tracking` take the world; `draw_records` takes the head size); `BarTex::Head(i32)` (replaces `Icon`); `BarDrawInput.head_index`; `BarDrawError` (`draw_bar_records` takes the head table and returns it).
+- `lib.rs`: `pub mod big_progress_bar_bosses;`.
+
+### Bars covered (C# file, its lines, the net ids, its rules)
+- `BrainOfCthuluBigProgressBar` (54): 266. Life = the brain's life + the life of active creepers (267); max = the brain's max + creeper reference max x creepers count. The head is the content set's value for 266.
+- `DeerclopsBigProgressBar` (43): 668. Needs head index not -1 and `IsDeerclopsHostile`; life and max of the aimed NPC.
+- `EaterOfWorldsProgressBar` (69): 13, 14, 15. Moves to the first active worm piece when the aimed NPC is inactive (its spawn params stay those of the stale NPC, as C#). Life = the active pieces' sum; max = segment (14) reference max x (segments + 2).
+- `GolemHeadProgressBar` (71): 245, 246. Same move rule; life = the active pieces' sum; max = reference max of 245 + of 246.
+- `TwinsBigProgressBar` (47): 125, 126. Life and max = the aimed twin + the first active other twin; head = the aimed twin's head (stored).
+- `LunarPillarBigProgessBar` (56, abstract) with `SolarFlarePillarBigProgressBar`, `VortexPillarBigProgressBar`, `NebulaPillarBigProgressBar`, `StardustPillarBigProgressBar` (19 each): 517 (solar), 422 (vortex), 507 (nebula), 493 (stardust). Needs head not -1, the local player's tower zone, and `ai[2]` not 1; life and max of the aimed NPC; shield = the tower's shield over `ShieldStrengthTowerMax`; the shield overload of `DrawFancyBar`.
+- `MartianSaucerBigProgressBar` (82): 393, 394, 395. The first piece (395) counts in life and max only in expert mode; max = 395 (expert only) + 2 x 394 + 2 x 393 reference max. Moves to the first active 395 and uses its spawn params.
+- `MoonLordProgressBar` (92): 396, 397, 398. Refuses a bad-AI aimed NPC (`IsInBadAI`: core `ai[0]` 2 or -1, core `localAI[3]` 0, `ai[0]` -2 or -3); moves to the first good piece; max = 398 + 396 + 397 + 397 reference max (the C# dummy's last type is 397, added twice); life = the good pieces' sum. Keeps the aimed NPC's spawn params (C# does not refresh `nPC`).
+- `PirateShipBigProgressBar` (77): 491, 492. Moves to the first active 491 and uses its spawn params; max = 4 x the 492 reference max; life = the active 492 pieces that the ship lists in `ai[0..4]` (`IndexInRange` check).
+- The fixed heads: the content set's value for each type (for example 13 -> 2, 246 -> 5, 266 -> 23, 395 -> 9, 396 -> 8, 491 -> 26, 517 -> 27, 668 -> 39). The fancy bar's icon frame is the whole head texture, as before.
+
+### Caller inputs (per frame; none is read from the game)
+- Per NPC row (`BossNpcInput`): as 8g10a, plus `ai` and `local_ai` (both `[f32; 4]`, in the snapshot) and `spawn` (`SpawnKey`: the scale, the player count and the difficulty of `GetMatchingSpawnParams`, NOT in the snapshot). `net_id` and `npc_type` are the snapshot's `type` (the snapshot names it the netID of an NPC).
+- `BossWorld` (new; none in the snapshot as far as the port knows): `expert_mode` (`Main.expertMode`); `brain_creepers` (`NPC.GetBrainOfCthuluCreepersCount()`); `eow_segments` (`NPC.GetEaterOfWorldsSegmentsCount()`); `deerclops_hostile` (`NPC.IsDeerclopsHostile()`); `shield_solar`, `shield_nebula`, `shield_vortex`, `shield_stardust` (`NPC.ShieldStrengthTower*`, C# ints) and `shield_tower_max` (`NPC.ShieldStrengthTowerMax`); `zone_solar`, `zone_nebula`, `zone_vortex`, `zone_stardust` (`Main.LocalPlayer.ZoneTower*`); `reference_life_max` (a closure: `NPC.SetDefaults(type, spawnParams).lifeMax` of a reference dummy; the port has no `NPC.SetDefaults`).
+- The draw: the screen size and the view (8g10a), the head table `&[Tex]` (`NpcHeadBoss[i]` as a texture with its size, passed to `draw_bar_records`) and the head size closure (`head_size` of `BigProgressBarSystem::draw_records`).
+
+### Structs (client-kept; not in the snapshot; the sim never reads them)
+- One object per bar, kept by `BigProgressBarSystem` as vanilla keeps the static bar objects: `common`, `never_valid`, `twins`, `eater_of_worlds`, `brain_of_cthulu`, `golem_head`, `deerclops`, `solar_pillar`, `vortex_pillar`, `nebula_pillar`, `stardust_pillar`, `pirate_ship`, `martian_saucer`, `moon_lord`.
+- Each holds a `BigProgressBarCache` (life and shield, set by the validation); `TwinsBar`, `DeerclopsBar`, `LunarPillarBar` also hold `head_index`; `LunarPillarBar` holds `kind` (`PillarKind`).
+
+### Tests (run)
+- `cd rust && cargo build --release -p trs_ui`: exit 0 after each part. No warning in the new or changed files (the warnings in `inworld.rs` and `slot.rs` were there before).
+- `timeout 100 cargo test --release --lib -p trs_ui`: **640 passed, 0 failed** (626 before; 14 new: 7 in `big_progress_bar_bosses::tests` and `tests_8g10b2`, and 7 in `big_progress_bar::tests` for the routing and the system).
+- Tests that asserted the gap (changed): `never_valid_and_per_boss_ids_are_routed` (now `never_valid_and_all_per_boss_ids_are_routed`: all 21 ids routed, and a count of 21); `npcs_outside_the_inflated_screen_and_per_boss_ids_are_not_tracked` (now `..._pillars_outside_their_zone_are_not_tracked`: id 517 in a world without the zone is not tracked). Tests with the new call signatures: the common-bar, the head-index and the system tests (the world and the head size). `BarTex::Icon` became `BarTex::Head(0)` in the fancy-bar tests.
+- Fixtures (test values, not game values): the lifeMax values of the reference closure (267 50, 14 100, 245 100, 246 200, 393 30, 394 40, 395 100, 396 50, 397 20, 398 100, 492 25); the sums: twins 80 / 300; eater 15 / 500; golem 110 / 300; brain 320 / 500; martian 15 / 140 (85 / 240 in expert mode); moon lord 50 / 190; pirate 30 / 100; deerclops 100 / 200. Draw records: 5 (no text), 8 (text), 7 (shield overload), 10 (shield overload with text); the shield overload's icon at (404, 675) for a 40 px head; the head index in the icon record.
+
+### Vanilla differences and gaps (named, not changed)
+1. **Reference lifeMax (the largest gap).** Brain, eater of worlds, golem, moon lord, pirate ship and martian saucer take `NPC.SetDefaults(type, spawnParams).lifeMax` from a caller closure: the port has no `NPC.SetDefaults` yet (it also needs `ScaleStats`). Until the caller wires it, these bars show a wrong max. Named in the `BossWorld` docs.
+2. The spawn params (scale, player count, difficulty) are not in the snapshot (see the open questions). The caller reads them from the NPC.
+3. An index past the array is refused (`idx >= len`); vanilla refuses only `> Main.maxNPCs` and throws at `== maxNPCs` (8g10a gap 2, the same here).
+4. Dead lines of the lunar pillar (`Utils.Clamp` and `MathHelper.Clamp`, discarded with `_ =`) are not ported (no effect).
+5. The pirate ship's `(int)nPC.ai[i]`: C# truncates a float; Rust `as` saturates and maps NaN to 0. C# NaN to int is platform-defined. Not reached with real cannon indices.
+6. Twins' `_headIndex` can be -1 in C# (no check; the draw would throw). Not reached: the content set has no -1 for 125 or 126. In the port a -1 head is `BarDrawError::NoHeadTexture(-1)` at draw time.
+7. The routing uses the snapshot's `type` as `netID`; the snapshot names it the netID of an NPC. Equal for the bosses here; not checked for other NPCs.
+8. C# loops `i < Main.maxNPCs` over `Main.npc` (inactive slots included); the port loops the slice the caller passes, which must be the full `maxNPCs` array.
+9. The stale-`nPC` rules are kept as C#: eater of worlds and golem keep the spawn params of the NPC the index named before the move; martian and pirate ship refresh them; moon lord does not.
+10. The heads are the caller's table (`&[Tex]` by `NpcHeadBoss` index) and the caller's sizes; not checked against the real textures.
+11. The `ShowBossBarHealthText` preference load and save remain the caller's (8g10a gap 10).
+
+### Not run
+- No vanilla compare, no reference dump, no screenshot, no visual check, no play test, no live driver, no C# build (no C# change). No snapshot or ABI check. No processes were started or left running. The sandbox and the real saves were not touched.
+
+### Open questions for the user (not decided here; stop and ask)
+1. **Reference lifeMax.** Who computes `NPC.SetDefaults(type, spawnParams).lifeMax` for the six types above? (a) a native NPC defaults table with `ScaleStats` for difficulty, player count and scale (in the NPC port, not here), or (b) a caller closure via the C# host until the NPC port exists. Recommendation: (b) now, (a) with the NPC port.
+2. **Spawn params in the snapshot.** The reference max needs the scale, the player count and the difficulty of each NPC row, which the snapshot does not carry. Adding them is a snapshot bump, which needs the user's OK. Recommendation: decide together with question 1.
+3. **Shield, zone and world counts** (`NPC.ShieldStrengthTower*`, `ZoneTower*`, `Main.expertMode`, the creeper and segment counts, `IsDeerclopsHostile`): confirm they come from the snapshot or from the host; they are caller inputs now.
+4. The `ShowBossBarHealthText` preference route (8g10a question 4) is still open.
