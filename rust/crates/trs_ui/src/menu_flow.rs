@@ -401,7 +401,7 @@ mod tests {
     fn language_first_run_lists_thirteen_rows_and_sets_the_language() {
         let mut s = MenuState::default();
         let f = run(&mut s, input(), mode::LANGUAGE_FIRST_RUN, 3, false);
-        assert_eq!(f.items.count, 13);
+        assert_eq!(f.chain_count, 13);
         assert_eq!(f.items.y_start, 200);
         assert_eq!(f.items.spacing, 30);
         assert_eq!(f.items.items[0].text.as_deref(), Some("Language"));
@@ -425,7 +425,7 @@ mod tests {
         let f = run(&mut s, input(), mode::LANGUAGE_OPTIONS, 13, false);
         assert_eq!(s.menu_mode, mode::LANGUAGE_BACK);
         assert!(has(&f, &MenuEvent::PlaySound(11)));
-        assert_eq!(f.items.count, 14);
+        assert_eq!(f.chain_count, 14);
         assert_eq!(f.items.items[13].text.as_deref(), Some("Back"));
 
         let mut s = MenuState::default();

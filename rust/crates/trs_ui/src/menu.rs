@@ -366,6 +366,9 @@ pub struct MenuState {
     /// `menuServer` and `menuMultiplayer` (the multiplayer hub's session flags; 8g1h). Client-kept, written by the hub.
     pub menu_server: bool,
     pub menu_multiplayer: bool,
+    /// The shared tail's client-kept state (8g1i): `menuItemScale`, `blockMouse`, the picker's bars and grab, and the
+    /// `IngameOptions` slider hover and lock. See [`crate::menu_tail_a::TailState`].
+    pub tail: crate::menu_tail_a::TailState,
 }
 
 /// The display page's pending values (`PendingResolutionWidth`, `PendingResolutionHeight`, `PendingBorderlessState`).
@@ -407,6 +410,7 @@ impl Default for MenuState {
             set_key: -1,
             menu_server: false,
             menu_multiplayer: false,
+            tail: crate::menu_tail_a::TailState::default(),
         }
     }
 }
@@ -494,6 +498,8 @@ pub struct MenuInput {
     pub h: crate::menu_modes_h::HInput,
     /// The localized strings.
     pub text: MenuText,
+    /// The shared tail's caller inputs (8g1i): the mouse, `mouseTextColor`, the bar textures, the volumes and `bgScroll`.
+    pub tail: crate::menu_tail_a::TailInput,
 }
 
 /// A logo draw (`spriteBatch.Draw` of `TextureAssets.Logo`..`Logo6`, with the source rectangle of the whole texture, the
@@ -524,11 +530,63 @@ pub enum MenuHook {
     MenuUiDraw,
 }
 
+/// A sprite put (`SpriteBatch.Draw`): the texture asset, the position, the destination size when the texture is stretched to
+/// a rectangle (`Draw(texture, rectangle, color)`), the source, the colour, the rotation, the origin and the scale.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SpritePut {
+    pub asset: &'static str,
+    pub pos: [f32; 2],
+    pub dest_size: Option<[i32; 2]>,
+    pub source: Option<[i32; 4]>,
+    pub color: Rgba,
+    pub rotation: f32,
+    pub origin: [f32; 2],
+    pub scale: f32,
+}
+
+impl SpritePut {
+    /// A sprite at its own size, unrotated, scale 1, no origin.
+    pub fn at(asset: &'static str, pos: [f32; 2], color: Rgba) -> Self {
+        Self { asset, pos, dest_size: None, source: None, color, rotation: 0.0, origin: [0.0; 2], scale: 1.0 }
+    }
+}
+
+/// A text draw (`DynamicSpriteFontExtensionMethods.DrawString`), one call of vanilla's.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextPut {
+    pub font: crate::textdraw::FontId,
+    pub text: String,
+    pub pos: [f32; 2],
+    pub color: Rgba,
+    pub origin: [f32; 2],
+    pub scale: f32,
+}
+
+/// A bordered text draw (`Utils.DrawBorderStringFourWay`, one call of vanilla's): the text colour, the border colour.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BorderTextPut {
+    pub font: crate::textdraw::FontId,
+    pub text: String,
+    pub pos: [f32; 2],
+    pub text_color: Rgba,
+    pub border_color: Rgba,
+    pub origin: [f32; 2],
+    pub scale: f32,
+}
+
 /// One draw record of the frame, in call order.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MenuDraw {
     Logo(LogoDraw),
     Hook(MenuHook),
+    /// A sprite of the shared tail (the sliders, the picker, the item rows' art).
+    Sprite(SpritePut),
+    /// A text of the shared tail (the item rows' text, the slider labels).
+    Text(TextPut),
+    BorderText(BorderTextPut),
+    /// `Main.DrawPlayer` of the character preview (`flag4`, 52961-52972): the pending player at `pos`. The player draw is the
+    /// character screens' part (8g2); the record marks the call.
+    PendingPlayerPreview { pos: [f32; 2] },
 }
 
 /// An out event: a write the host performs (never performed here).
@@ -660,6 +718,12 @@ pub enum MenuEvent {
     RunRejectionExitAction,
     /// `LockOnHelper.CycleUseModes()` (the smart cursor page's lock-on row, 1125; the host cycles it).
     CycleLockOnMode,
+    /// `Main.GameTipsClear` (`gameTips.ClearTips()`, the mode change to 10, 14 or a net mode of 1).
+    GameTipsClear,
+    /// `musicVolume = v`, `soundVolume = v`, `ambientVolume = v` (the volume sliders' drags, 8g1i1).
+    SetMusicVolume(f32),
+    SetSoundVolume(f32),
+    SetAmbientVolume(f32),
 }
 
 /// The dialogue portrait option (`DialoguePortraitPreference`, the interface settings row 8).
@@ -789,7 +853,8 @@ pub struct MenuItem {
     pub style: u8,
     /// `array7[i]`: the scale.
     pub scale: f32,
-    /// `array8[i]`: no hover (the text is not clickable).
+    /// `array8[i]`: the text is left-aligned from its x (origin `(0, half height)`) and its hover box starts at x (not centred
+    /// on the screen). Set by the key rows (8g1g2). Not a no-hover flag: the centred rows are the `false` case.
     pub no_hover: bool,
     /// `menuWide[i]`: the row is drawn wide (the paging arrows of the world list).
     pub wide: bool,
@@ -859,6 +924,9 @@ pub struct MenuFrame {
     pub missing_text: Vec<String>,
     /// The layout values of the chain for the tail (8g1i).
     pub layout: MenuLayout,
+    /// `num5` as the chain left it, before the tail. The tail zeroes `items.count` on a mode change (Main.cs 52177), so the
+    /// rows of a transition frame are not drawn; this keeps the chain's own row count for checks.
+    pub chain_count: i32,
 }
 
 /// The frame's working state, shared by the setup here and the flow modes in `menu_flow.rs`.
@@ -878,6 +946,8 @@ pub(crate) struct FrameCtx<'a> {
     pub layout: MenuLayout,
     /// The random source of the character screens (see [`MenuRandom`]).
     pub rng: &'a mut dyn MenuRandom,
+    /// `FontAssets.DeathText.Value.MeasureString(text)` (the item rows and the slider labels; a caller input).
+    pub measure: &'a dyn Fn(&str) -> [f32; 2],
 }
 
 impl<'a> FrameCtx<'a> {
@@ -1133,7 +1203,19 @@ fn start_of_frame(ctx: &mut FrameCtx) {
 /// One frame of the main menu (part 1). Runs the setup, the logo, the flow chain (`menu_flow::run_flow_modes`) and the
 /// hand-off to `Main.MenuUI`. The state is mutated in place, as the vanilla fields are.
 pub fn menu_frame(state: &mut MenuState, input: &MenuInput, rng: &mut dyn MenuRandom) -> MenuFrame {
+    menu_frame_with(state, input, rng, &fixture_measure)
+}
+
+/// The fixture font measure used by [`menu_frame`]: 8 px per character and 20 px high. It is NOT the DeathText font; the
+/// production caller passes the real measure to [`menu_frame_with`].
+pub fn fixture_measure(text: &str) -> [f32; 2] {
+    [text.chars().count() as f32 * 8.0, 20.0]
+}
+
+/// One frame of the main menu with the font measure of the item rows (the production entry).
+pub fn menu_frame_with(state: &mut MenuState, input: &MenuInput, rng: &mut dyn MenuRandom, measure: &dyn Fn(&str) -> [f32; 2]) -> MenuFrame {
     let previous_mode = state.menu_mode;
+
     let mut ctx = FrameCtx {
         input,
         state,
@@ -1146,6 +1228,7 @@ pub fn menu_frame(state: &mut MenuState, input: &MenuInput, rng: &mut dyn MenuRa
         missing_text: Vec::new(),
         layout: MenuLayout::default(),
         rng,
+        measure,
     };
 
     start_of_frame(&mut ctx);
@@ -1174,9 +1257,13 @@ pub fn menu_frame(state: &mut MenuState, input: &MenuInput, rng: &mut dyn MenuRa
     if input.back_button_in_use && !ctx.back {
         ctx.events.push(MenuEvent::SetBackButtonLock(true));
     }
-    // selectedMenu = -1 (Main.cs 52192): the click pass of the next frame sets it again.
-    ctx.state.selected_menu = -1;
-    ctx.state.selected_menu2 = -1;
+    // The shared tail (Main.cs 52169-52973): the mode-change reset, the selection clear (52192), the pickers and sliders
+    // (part 1), then the item rows, the click pass and the preview (part 2).
+    // `int num49 = focusMenu;` (Main.cs 52168), read before the tail's reset.
+    let focus_at_start = ctx.state.focus_menu;
+    let chain_count = ctx.items.count;
+    crate::menu_tail_a::run_tail_a(&mut ctx, previous_mode);
+    crate::menu_tail_b::run_tail_b(&mut ctx, focus_at_start);
 
     let mode_after_chain = ctx.state.menu_mode;
     MenuFrame {
@@ -1188,6 +1275,7 @@ pub fn menu_frame(state: &mut MenuState, input: &MenuInput, rng: &mut dyn MenuRa
         unhandled_mode,
         missing_text: ctx.missing_text,
         layout: ctx.layout,
+        chain_count,
     }
 }
 
@@ -1298,6 +1386,14 @@ pub(crate) mod tests {
             g: Default::default(),
             h: Default::default(),
             text: text(),
+            tail: crate::menu_tail_a::TailInput {
+                // The recorded sizes: ColorBar 178 x 16 and ColorSlider 11 x 25 (widgets_textures.txt); Hue taken as ColorBar's.
+                textures: crate::menu_tail_a::TailTextures { hue: [178, 16], color_bar: [178, 16], color_slider: [11, 25] },
+                music_volume: 0.5,
+                sound_volume: 0.5,
+                ambient_volume: 0.5,
+                ..Default::default()
+            },
         }
     }
 

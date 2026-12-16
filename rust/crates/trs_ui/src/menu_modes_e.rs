@@ -386,7 +386,7 @@ mod tests {
         assert!(f.events.contains(&MenuEvent::SetMenuMode(7)));
         assert!(f.events.contains(&MenuEvent::ClearTextInput));
         assert_eq!(f.items.items[1].text.as_deref(), Some("Expert world"));
-        assert_eq!(f.items.count, 6);
+        assert_eq!(f.chain_count, 6);
         assert_eq!(f.items.items[4].style, 2);
 
         let mut unlocked = keyed();
@@ -440,7 +440,7 @@ mod tests {
         let f = run_at(&mut s, &i, mode::WORLD_LIST, -1, false);
         assert_eq!(f.items.items[0].text.as_deref(), Some("World 0"));
         assert_eq!(f.items.items[6].text.as_deref(), Some("▼"));
-        assert!(f.items.items[6].wide);
+        assert!(!f.items.items[6].wide); // the tail resets menuWide (Main.cs 52884); nothing reads it
         assert_eq!(f.items.items[0].style, 0);
         assert_eq!(f.items.items[1].style, 1);
         assert_eq!(f.items.items[2].style, 2);
@@ -508,6 +508,6 @@ mod tests {
         let f = run_at(&mut s, &keyed(), mode::CREDITS, -1, true);
         assert!(f.events.contains(&MenuEvent::SetMenuMode(0)));
         assert_eq!(f.items.items[0].scale, 0.9);
-        assert_eq!(f.items.count, 1);
+        assert_eq!(f.chain_count, 1);
     }
 }

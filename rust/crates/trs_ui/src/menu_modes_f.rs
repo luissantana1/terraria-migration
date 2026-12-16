@@ -393,7 +393,7 @@ mod tests {
         let f = run_at(&mut s, &keyed(), mode::SETTINGS, 0, false);
         assert!(f.events.contains(&MenuEvent::SetMenuMode(112)));
         assert!(f.events.contains(&MenuEvent::PlaySound(10)));
-        assert_eq!(f.items.count, 8);
+        assert_eq!(f.chain_count, 8);
         assert_eq!(f.items.spacing, 37);
 
         let mut s = MenuState::default();

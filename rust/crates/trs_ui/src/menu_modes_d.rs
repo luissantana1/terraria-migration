@@ -278,7 +278,7 @@ mod tests {
         assert_eq!(s.pending.difficulty, 0);
         assert!(f.events.contains(&MenuEvent::SetMenuMode(2)));
         assert_eq!(f.items.spacing, 50);
-        assert_eq!(f.items.count, 4);
+        assert_eq!(f.chain_count, 4);
 
         let mut s = MenuState::default();
         let _ = run_at(&mut s, &input(), mode::DIFFICULTY, 2, false);

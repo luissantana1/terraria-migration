@@ -458,7 +458,7 @@ mod tests {
         let f = run_at(&mut s, &keyed(), mode::MULTIPLAYER_HUB, 1, false);
         assert!(has(&f, &MenuEvent::SetMenuServer(true)));
         assert!(s.menu_server);
-        assert_eq!(f.items.count, 3);
+        assert_eq!(f.chain_count, 3);
         let f = run_at(&mut s, &keyed(), mode::MULTIPLAYER_HUB, 2, false);
         assert!(has(&f, &MenuEvent::SetMenuMode(mode::MAIN)));
         // The hub clears the server flag each frame (a write only when it changes).
