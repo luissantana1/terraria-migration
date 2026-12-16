@@ -9850,3 +9850,46 @@ None new. The minimap's values are the existing `MinimapButtonState` (8f1c) and 
 - Decision 7 (the debug overlays): built without them.
 - The `FullMapState` struct (`unityMouseOver`): confirm it as a client-kept value, as in 8f1b and 8f2d.
 - The pylon layer (8f2f) and its pan: built later, with decision 5.
+
+## 8f3a1 and 8f3a3 status (2026-12-16): the tile colour rules (8f3a1) and `GetTileBaseOption` part 1 (8f3a3) DONE as pure fns (compile and unit tests only); codes `8d3d613` (8f3a1) and `f793bb2` (8f3a3); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no new client-kept value, no C# change, no live driver, no vanilla compare
+
+### Commits (local, not pushed)
+- `8d3d613` 8f3a1: `trs_world/src/map_colour.rs` (new, 851 lines with tests); `lib.rs` (`pub mod map_colour`); `light/mod.rs` and `light/tile_light.rs`: `tile_light` and `paint_color` made `pub(crate)` (the existing port of `WorldGen.paintColor`, reused; no behaviour change).
+- `f793bb2` 8f3a3: `trs_world/src/map_option.rs` (new, 596 lines with tests); `lib.rs` (`pub mod map_option`); `map_colour.rs`: `MapEnv::tile_base_option` gets its default body (`map_option::get_tile_base_option`).
+- This docs commit: this section (plan 70 only).
+
+### Placement
+- The scope names the files (`map_colour.rs`, `map_option.rs`) but not the crate. Placed in `trs_world`, the crate that reads tiles (`Tile`, `World::tile`, `light::tile_light`). Not `trs_ui`: the colours are the copy's data (8f3a5), not a draw.
+- **Correction to the scope's input list:** the paint colour is not `trs_world/src/draw/paint.rs` (that file is the TileShader pass choice, `tile_paint`). `WorldGen.paintColor` is `light/tile_light.rs` `paint_color`, now `pub(crate)`.
+
+### What is in
+- **8f3a1 (`map_colour.rs`):** `MapTile` (the copy's record: `Create`, `Color`, the packed `extra` byte with the 0x80 changed flag; 8f3a5 reuses it), `MapTables` (the generated tables' shape: `color_lookup`, `tile_lookup`, `tile_option_counts`, `wall_lookup`, `wall_option_counts`, `tile_count`, `wall_count`, the five positions, `snow_types`, the wall range), `MapRect` (half-open `contains`), `ZONE_SCAN_SIZE` (169 by 124, from 1920, 1200 and the padding 25), `SNOW_TILE_MAX` (6000), `capture_scene_state` (`CaptureSceneState`, 1818-1823), `multiply_map_color`, `has_option`, `tile_to_lookup` (the C# asserts as `assert!`), `lookup_count`, `is_background`, `map_color` (paints 29, 30 and the default; the two-step swap of the brightest channel, so `num3` can hold the G channel, as in C#), `get_map_tile_xna_color` (the light scale), `calc_sky_gradient`, `get_background_type` (the snow scan of 49 copy tiles, or the scene snowiness), `get_wall_type`, `get_tile_type`, `create_map_tile`.
+- **8f3a3 (`map_option.rs`):** `get_tile_base_option` part 1: the cases 89-178 as in C# (the band chains, the biome rules for 529 and 530, the zone order for 461, the cactus order for 80). Case 4 is 0 (vanilla sets 1 and then 0). `PART2_TYPES` (22 labels, 184 and on, from lines 2533-3030) return `None`.
+
+### Caller inputs (the `MapEnv` trait; nothing is read from the game)
+- `tables()`: the generated tables (8f3a2).
+- `layers()`: `WorldLayers` (`maxTilesX`, `worldSurface`, `rockLayer`, `UnderworldLayer`, `remixWorld`, `generatingWorld`, `beachDistance` 380, `DebugOptions.ShowUnbreakableWall`).
+- `zones()`: `SceneZones` (`Main.SceneMetrics` corrupt, crimson, hallow).
+- `scene()`: `SceneCapture` (the output of `capture_scene_state(TileCenter, SnowTileCount)`).
+- `map_type(x, y)`: `Main.Map[x, y].Type` (the copy, 8f3a5), read by the snow scan only.
+- `is_mushroom_tree`, `cactus_type`, `biome_influence`: the `WorldGen` helpers (their bodies are not ported here).
+- The tile is the native `trs_world::Tile` (`World::tile`), so `create_map_tile(env, i, j, &tile, light, background_override)` takes the grid's record and the light byte.
+
+### Tests (run)
+- `cargo build --release -p trs_world`: `Finished`, no warnings.
+- `timeout 100 cargo test --release --lib -p trs_world map_colour`: 27 passed (after 8f3a1, with the option hook stubbed as "option 0"); after 8f3a3 the whole crate: `timeout 100 cargo test --release --lib -p trs_world`: 103 passed, 0 failed; the `map_option` tests: 19 passed.
+- The fixtures are draw-record checks of the rules, not vanilla values: `fixture_tables()` in `map_colour.rs` is a TEST FIXTURE (tile lookup `t + 1`, walls at 1200 + w, sky 3200, dirt 3500, rock 3800, hell 4100, liquid 2400); the real values come with 8f3a2. The expected values are hand-computed from the C# arithmetic (truncation, the swap), and checked by the Rust code's own run.
+
+### Vanilla differences and gaps (named, not changed)
+1. **Part 2 not built (8f3a4):** labels 184 and on (`PART2_TYPES`). `create_map_tile` returns `None` for a tile of those types, so the copy (8f3a5) must not store a tile of them until 8f3a4 is in.
+2. **Tables not built (8f3a2):** `MapTables` is the shape only; no table values exist in the port yet. The check "every entry equal to the managed dump" (`REF_DUMP_MAP`) and the "200 fixture tiles equal to the dump" of the scope are NOT run.
+3. **The scope's check is not run:** no fixture world is compared with vanilla's map colours; the tests are on the rules.
+4. **The snow scan reads the copy outside the world:** vanilla reads `Main.Map[k, l]` for `k` from `i - 36` to `i + 24` and `l` likewise, which can leave the world near its edges (`i < 36`). The C# would throw there unless the array has a margin. `map_type` is the caller's answer; what it must return outside the world is an open question (see below). The Rust code does not clamp.
+5. **Float rules:** the `(byte)` casts of floats truncate (FNA, decision 98). `multiply_map_color` (not used by the span's callers) truncates and clamps the channel product, which assumes XNA's `Color * float`; the FNA source is not in the repo, so this is the assumed rule.
+6. **`GetMapTileXnaColor(tile, i, j)`:** the `i` and `j` are not read by the C# body, so they are not passed.
+7. **`Invariant.Assert`** in `TileToLookup`: kept as `assert!` (panics in release too). The C# behaviour in the FNA build is the caller's question.
+8. **The copy's `MapTile`** is defined here (8f3a1) because `CreateMapTile` returns it; 8f3a5 adds the copy's methods (`WithLight`, `Equals`, the queued flag, `Clear`) on the same type.
+
+### Open questions for the user
+- **Snow scan outside the world (gap 4):** when the scan reaches a copy tile outside `[0, maxTilesX) x [0, maxTilesY)`, what should the port answer? Options: (a) the copy's own bounds (treat outside as no snow, a difference from a vanilla crash that would not normally happen); (b) reproduce the vanilla array margin, if the C# map has one (to check in 8f3a5 against `WorldMap`'s `_tiles` size). **Recommendation: (b), to check first.** Not decided here.
+- No other decision is needed for 8f3a1 or 8f3a3.
