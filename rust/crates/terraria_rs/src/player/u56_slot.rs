@@ -27,7 +27,7 @@ use super::*;
 pub const ADMITTED: bool = true;
 
 pub fn admits(entry: i32) -> bool {
-    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE || entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE || entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT || entry == PLAYER_ENTRY_SHOP_BUY || entry == PLAYER_ENTRY_CRAFT)
+    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE || entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE || entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT || entry == PLAYER_ENTRY_SHOP_BUY || entry == PLAYER_ENTRY_CRAFT || entry == PLAYER_ENTRY_REFORGE)
 }
 
 pub const SLOT_FLAG_MOUSE_RIGHT: i32 = 1 << 0;
@@ -151,6 +151,12 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
         return match (state.phase, host) {
             (0, None) => super::craft_cmd::start(state, ctx),
             (p, _) if p == super::craft_native::P_CRAFT_AFTER => super::craft_native::drive(state, ctx),
+            _ => Err(PLAYER_ERR_BAD_STATE),
+        };
+    }
+    if state.args.kind as i32 == PLAYER_ENTRY_REFORGE {
+        return match (state.phase, host) {
+            (0, None) => super::reforge_cmd::start(state, ctx),
             _ => Err(PLAYER_ERR_BAD_STATE),
         };
     }
@@ -2434,7 +2440,7 @@ mod chest_button_tests {
         assert_eq!(player_item_rows(PLAYER_ENTRY_CHEST_BUTTON), PLAYER_ITEM_ROWS_ABI33);
         assert!(player_admitted(PLAYER_ENTRY_CHEST_BUTTON));
         assert!(player_admitted(PLAYER_ENTRY_INV_SORT));
-        assert!(!player_admitted(PLAYER_ENTRY_CRAFT + 1), "905 is the craft (kind K), 906 is not wired");
+        assert!(!player_admitted(PLAYER_ENTRY_REFORGE + 1), "905 is the craft (kind K), 906 the reforge (kind L), 907 is not wired");
     }
 
     #[test]
@@ -3956,7 +3962,7 @@ mod inv_sort_tests {
         assert_eq!(PLAYER_ENTRY_INV_SORT, 903);
         assert!(admits(PLAYER_ENTRY_INV_SORT));
         assert!(player_admitted(PLAYER_ENTRY_INV_SORT));
-        assert!(!player_admitted(PLAYER_ENTRY_INV_SORT + 3), "904 is the shop buy (kind J), 905 the craft (kind K)");
+        assert!(!player_admitted(PLAYER_ENTRY_INV_SORT + 4), "904 is the shop buy (kind J), 905 the craft (kind K), 906 the reforge (kind L), 907 is not wired");
         assert_eq!(player_item_rows(PLAYER_ENTRY_INV_SORT), PLAYER_ITEM_ROWS_ABI33);
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_INV_SORT, reserved: 0, ints: [SLOT_FLAG_PENDING_ACTIONS, 0, 0] };
         let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };
@@ -4016,7 +4022,7 @@ mod shop_buy_tests {
         assert_eq!(PLAYER_ENTRY_SHOP_BUY, 904);
         assert!(admits(PLAYER_ENTRY_SHOP_BUY));
         assert!(player_admitted(PLAYER_ENTRY_SHOP_BUY));
-        assert!(!player_admitted(PLAYER_ENTRY_CRAFT + 1));
+        assert!(!player_admitted(PLAYER_ENTRY_REFORGE + 1));
         assert_eq!(player_item_rows(PLAYER_ENTRY_SHOP_BUY), PLAYER_ITEM_ROWS_ABI33);
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_SHOP_BUY, reserved: 0, ints: [3, 1, 0x1_0005] };
         let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };

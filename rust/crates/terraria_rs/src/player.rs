@@ -825,6 +825,9 @@ pub const PLAYER_ENTRY_SHOP_BUY: i32 = 904;
 /// Kind K `CRAFT` (plan 70 8d6c, decision 85): the craft click (`CraftingRequests.CraftItem`), run as entry [`PLAYER_ENTRY_CRAFT`].
 /// Validation subset: every verdict declines (see `player/craft_cmd.rs`).
 pub const PLAYER_ENTRY_CRAFT: i32 = 905;
+/// Kind L `REFORGE` (plan 70 8d6d, decisions 86-87 and 89): the reforge button's click (`Main.DrawInventory` 42527-42560), run as
+/// entry [`PLAYER_ENTRY_REFORGE`]. Validation subset: every verdict declines (see `player/reforge_cmd.rs`); 907 is not wired.
+pub const PLAYER_ENTRY_REFORGE: i32 = 906;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1765,6 +1768,11 @@ pub const PLAYER_LOCAL_CMD_SHOP_BUY: u16 = 10;
 /// Kind K `CRAFT` (plan 70 8d6c, decision 85): the craft click, run as entry [`PLAYER_ENTRY_CRAFT`]. `ints[0]` the recipe index,
 /// `ints[1]` the button (0 left, 1 right), `ints[2]` the facts word of `player/craft_cmd.rs` (`CraftWord`). No input bit.
 pub const PLAYER_LOCAL_CMD_CRAFT: u16 = 11;
+/// Kind L `REFORGE` (plan 70 8d6d, decisions 85-87 and 89; PENDING the user's confirmation of decision 89): the reforge click, run as
+/// entry [`PLAYER_ENTRY_REFORGE`]. `ints[0]` the price's low 32 bits, `ints[1]` its high 32 bits (the price is `i64`, never
+/// negative), `ints[2]` the facts word of `player/reforge_cmd.rs` (`ReforgeWord`: bit 0 the reforge menu is open, bit 1
+/// `reforgeCooldown <= 0`, bit 2 pending inventory actions). No input bit.
+pub const PLAYER_LOCAL_CMD_REFORGE: u16 = 12;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2145,7 +2153,7 @@ pub const fn player_item_rows(entry: i32) -> usize {
     } else if entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE {
         // Unit 56: the inventory rows, the loose row 59 (`Main.mouseItem`) and, for 898, the loose row 60 (`trashItem`).
         PLAYER_ITEM_ROWS_ABI33
-    } else if entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT || entry == PLAYER_ENTRY_SHOP_BUY || entry == PLAYER_ENTRY_CRAFT {
+    } else if entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT || entry == PLAYER_ENTRY_SHOP_BUY || entry == PLAYER_ENTRY_CRAFT || entry == PLAYER_ENTRY_REFORGE {
         // Unit 56 kind J (plan 70 8d5c-2): the buy reads the carried row 59 and the coins (inventory 54..58); the shop rows are native.
         // Unit 56 kind G (plan 70 8d2e E-b): DepositAll and QuickStack write the inventory rows (0..=57, 58 unused).
         PLAYER_ITEM_ROWS_ABI33
@@ -2814,6 +2822,7 @@ pub mod shop_coins;
 pub mod shop_buy;
 pub mod craft_cmd;
 pub mod craft_native;
+pub mod reforge_cmd;
 pub mod pick_movement;
 pub(crate) mod minecart;
 pub(crate) mod minecart_table;

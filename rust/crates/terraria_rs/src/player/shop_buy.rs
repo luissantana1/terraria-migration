@@ -191,6 +191,13 @@ fn load_world(ctx: &PlayerContext, owner: i32) -> Result<World, i32> {
     Ok(World { rows, carried })
 }
 
+/// The coins `Player.BuyItem` can spend for `owner` (the inventory and the four banks, [`shop_buy_coins`]). Used by the reforge
+/// verdict (plan 70 8d6d), which reads the same rows; a bank without its 40 rows declines.
+pub(super) fn owner_coins(ctx: &PlayerContext, owner: i32) -> Result<i64, i32> {
+    let world = load_world(ctx, owner)?;
+    Ok(shop_buy_coins(&world.rows[0], &world.rows[1..]))
+}
+
 /// Writes the rows that differ from `before`: inventory through `set_item`, banks through the store, the carried row through `set_item`.
 fn write_world(state: &mut PlayerState, ctx: &PlayerContext, owner: i32, before: &World, w: &World) -> Result<(), i32> {
     for r in 0..COIN_INV_ROWS {
