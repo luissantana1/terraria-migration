@@ -10225,3 +10225,36 @@ Per-tick cost: the fixed part grows by 8,351 bytes (the map rows are fixed-size,
 2. `LockGamepadButtons`: is the mouse-left lock part of the input module (step 8's input) or a caller out event to model later?
 3. The pylon `revealed` and `near` are client facts with no sim check (as in the v58 plan, open question 2).
 4. The kind 19 executor re-checks the index against `Main.PylonSystem.Pylons` (as in the v58 plan); confirm `listed` is then only a sender fact.
+
+## 8f close-out 2 (2026-12-16): decisions 117-121 built, except 8f3b (waits for a dependency OK)
+Checked by the coordinator at bcc5d72: `cargo build --release --workspace` finished; `trs_ui` 579, `trs_world` 145, `terraria_rs` 1905 lib tests passed; no processes left. C# builds 0 errors (agent runs at v58). NOT run: sweep, battery, play test, hash, vanilla compare of any draw, native-light byte check (plan 68), live drivers.
+
+### Built since the first 8f close-out
+| item | code | status |
+|---|---|---|
+| REF_DUMP_MAP compare: the generated tables equal the vanilla dump (2195 colour entries, 754 tile and 367 wall options, lookups, layer positions; 0 mismatches; XNA constants and multiply values confirmed). First run failed because Steam was down; retry on a sandbox copy with `run-dump2.sh` (refuses to start without Steam) | | d28258c |
+| 8f3a5 map copy, update queue, reveal; 8f3a6 texture fill | 3518ad4, cf8a689 | 250b139 |
+| snapshot v58 (map scalars, player and NPC icon rows, pylon list, revenge list) | fa1b809 | d5ace47, 932b878 |
+| kind 19 PYLON_TELEPORT (entry 913, op 19) | ff2222e | d5ace47 |
+| 8f2b misc icons, 8f2f pylon layer, revenge markers | babcea1, 810e121, 3921bec | bcc5d72 |
+
+### Not built: 8f3b (the `.map` save and load)
+Stopped: the workspace has no deflate crate (`Cargo.lock` has no flate2, miniz_oxide or zlib-rs; `trs_world` has no dependencies). A new dependency needs the user's OK. Options: (A) `flate2` 1.1.10 (its default backend `miniz_oxide` 0.8.9), both already in the local cargo cache; (B) a hand-written inflate and deflate in `trs_world` (more code and risk; the compressed bytes would differ from .NET's, the decompressed content equal). Also found: the two real vanilla `.map` files in the sandbox (`~/.cache/ref-sandbox-1/Players/a2/`) start with int32 368 then the ASCII `relogic` then a byte 1 then an int (412 and 6), not the scope's "326"; the header and version check must be read from `InternalSaveMap` (MapHelper.cs 3031 on) before the loader is written.
+
+### Engine differences and notes (for VALIDATION_RULES; the parent edits it)
+1. The reveal reads the NATIVE light, not the managed `_activeLightMap`; matches vanilla only if the native byte equals vanilla's per tile (plan 68 check, not run).
+2. A possible one-frame reveal lag; the fill pace is the caller's budget, not vanilla's 5 ms GPU-paced fill.
+3. Only the default (Color) lighting mode is ported for the copy; white, retro and trippy modes (`LegacyLighting`) are not.
+4. v58 per-tick UI bytes grew by about 8.3 KB (fixed player and NPC icon rows); limits of 1024 pylons and 1024 revenge markers.
+5. The C# chain loop for the type-134 boss head icon stops at an out-of-range `ai[0]` where vanilla would throw (a crash case).
+
+### Open questions for the user
+1. Deflate: A or B (above); plus read the `.map` header rules first.
+2. Edge reads: the snow scan and the texture merge can read outside the world near the edges. Vanilla's map copy has no margin and would throw. The port panics at the same place. Keep (recommended), answer "no snow" outside (a recorded difference), or add a caller check?
+3. Legacy lighting modes for the copy: port the `LegacyLighting` byte rule, or default engine only?
+4. The map render cache (texture, change queues, refresh and clear flags) is client-kept like the copy: confirm. Other client-kept values built since decision 119: the map copy and its two queues (117), `MapTexture`/`MapRenderer` state, the pylon click out event state.
+5. The sim does not hold the pushed pylon list: the kind 19 index is checked from the sender's `listed` bit and re-checked in the executor (the hair pattern). Keep, or hold the list in the sim?
+6. The revenge coins row is an out value the caller draws; the mouse-left lock is an out event. Keep?
+7. v58 sends fixed rows for all 256 players and 200 NPCs: keep, or send active slots only?
+8. The v58 commit (fa1b809) also edited `CLAUDE.md` line 12 and added a `VALIDATION_RULES.md` row; the coordinator did not ask for this. The parent decides to keep or replace them.
+9. Still waiting for the user's go: the plan 68 native-light byte check, the ui-record compare of every 8f draw, the fixture-world colour check, the full gate for v56-v58 and kinds 16-19, ops 17-19, and live senders and drivers.
