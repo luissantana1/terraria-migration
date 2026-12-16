@@ -49,6 +49,12 @@ pub enum Widget {
     IconButton(crate::text::IconTextButton),
     /// `UIBestiaryInfoLine<T>` (8g6c): a centred MouseText line.
     InfoLine(crate::bestiary_info::InfoLine),
+    /// `UICharacter` (8g2a): the preview box; its body is drawn by the caller (`character_preview.rs`).
+    CharacterPreview(crate::character_preview::CharacterPreview),
+    /// `UICharacterListItem` (8g2b): one saved character (`character_list_item.rs`).
+    CharListItem(crate::character_list_item::CharListItem),
+    /// `UIDifficultyButton` (8g2b, `difficulty_button.rs`).
+    DifficultyButton(crate::difficulty_button::DifficultyButton),
 }
 
 impl Widget {
@@ -89,6 +95,9 @@ impl Widget {
             Widget::VSeparator(s) => s.draw_vertical(dims, batch),
             Widget::CyclingImage(c) => c.image.draw_self(dims, batch),
             Widget::ParticleLayer(p) => misc::particle_draw(p, batch),
+            Widget::CharacterPreview(c) => c.draw_self(dims, batch),
+            Widget::CharListItem(i) => i.draw_self(id, tree, &input.text, batch),
+            Widget::DifficultyButton(b) => b.draw_self(id, tree, batch),
         }
     }
 }
