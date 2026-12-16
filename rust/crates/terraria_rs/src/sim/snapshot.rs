@@ -979,6 +979,290 @@ fn decode_stations(rest: &[u8]) -> Result<(StationsSection, &[u8]), String> {
     Ok((s, &rest[STATIONS_SIZE..]))
 }
 
+/// Version 55 (plan 70 "8e1 follow-up B", decision 94): the UI section, after the stations section and before the pulse section.
+/// It carries what the death screen, the item tooltip and the hover layers read and that no earlier section had. Always present.
+/// Wire layout, little-endian, [`UI_SIZE`] bytes:
+/// - the header, [`UI_HEADER_SIZE`] bytes: offset 0 u8 `local_slot` (the local player, [`ITEM_OWNER_NONE`] when none); 1 i32
+///   `respawn_timer`; 5 i64 `lost_coins`; 13 u8 `local_flags` (the `UI_LOCAL_*` bits, 6-7 zero); 14 u16 `owned_651` (the local
+///   player's `ownedProjectileCounts[651]`, saturated at 65535); 16 u8 `world_flags` (the `UI_WORLD_*` bits, 2-7 zero); 17 f32
+///   `melee_damage`, 21 `ranged_damage`, 25 `magic_damage`, 29 `summon_damage` (`minionDamage`), 33 `bow_damage`
+///   (`bowEffectiveDamage`), 37 `gun_damage` (`gunEffectiveDamage`), 41 `specialist_damage` (`specialistEffectiveDamage`),
+///   45 `rapid_attack_bonus`; 49 i32 `melee_crit`, 53 `ranged_crit`, 57 `magic_crit`, 61 `revolver_crit_bonus`; 65 f32
+///   `minion_kb`, 69 `mana_cost`; 73 u8 x4 `held_dye` (the held item's `Item.color`, R G B A). With no local player every
+///   byte of the header from 1 to 16 and from 17 on is zero.
+/// - [`UI_PLAYER_SLOTS`] player entries of [`UI_PLAYER_ENTRY`] bytes, by player slot: u8 flags (`UI_PLAYER_*`, 2-7 zero), u8
+///   `difficulty`.
+/// - [`UI_NPC_SLOTS`] u8 NPC flags, by NPC slot (`UI_NPC_*`, 2-7 zero).
+/// - [`UI_ITEM_SLOTS`] item entries of [`UI_ITEM_ENTRY`] bytes, by item slot: u8 `prefix`, u8 `expert` (0 or 1), i32 `rare`.
+pub const UI_HEADER_SIZE: usize = 77;
+/// Version 55: the player entries (the `Main.player` slots).
+pub const UI_PLAYER_SLOTS: usize = 256;
+/// Version 55: the NPC flags (the `Main.npc` slots, `InitData.MaxNPCs`).
+pub const UI_NPC_SLOTS: usize = 200;
+/// Version 55: the item entries (the `Main.item` slots, `Item.maxItems`).
+pub const UI_ITEM_SLOTS: usize = 400;
+/// Version 55: the bytes of one player entry.
+pub const UI_PLAYER_ENTRY: usize = 2;
+/// Version 55: the bytes of one item entry.
+pub const UI_ITEM_ENTRY: usize = 6;
+/// Version 55: the byte count of the UI section.
+pub const UI_SIZE: usize = UI_HEADER_SIZE + UI_PLAYER_SLOTS * UI_PLAYER_ENTRY + UI_NPC_SLOTS + UI_ITEM_SLOTS * UI_ITEM_ENTRY;
+/// [`UiSection::local_flags`]: `LocalPlayer.pvpDeath`.
+pub const UI_LOCAL_PVP_DEATH: u8 = 1 << 0;
+/// [`UiSection::local_flags`]: `LocalPlayer.AllowsRespawnTimerSkip()` (computed by the managed side from the blockers).
+pub const UI_LOCAL_SKIP_ALLOWED: u8 = 1 << 1;
+/// [`UiSection::local_flags`]: `LocalPlayer.detectCreature`.
+pub const UI_LOCAL_DETECT_CREATURE: u8 = 1 << 2;
+/// [`UiSection::local_flags`]: `LocalPlayer.stinky`.
+pub const UI_LOCAL_STINKY: u8 = 1 << 3;
+/// [`UiSection::local_flags`]: `LocalPlayer.magicQuiver`.
+pub const UI_LOCAL_MAGIC_QUIVER: u8 = 1 << 4;
+/// [`UiSection::local_flags`]: `LocalPlayer.spaceGun`.
+pub const UI_LOCAL_SPACE_GUN: u8 = 1 << 5;
+const UI_LOCAL_FLAGS_ALL: u8 = 0x3f;
+/// [`UiSection::world_flags`]: `NPC.downedPlantBoss`.
+pub const UI_WORLD_DOWNED_PLANT_BOSS: u8 = 1 << 0;
+/// [`UiSection::world_flags`]: `Main.tenthAnniversaryWorld`.
+pub const UI_WORLD_TENTH_ANNIVERSARY: u8 = 1 << 1;
+const UI_WORLD_FLAGS_ALL: u8 = 0x03;
+/// [`UiPlayerSlot::flags`]: `Player.hostile`.
+pub const UI_PLAYER_HOSTILE: u8 = 1 << 0;
+/// [`UiPlayerSlot::flags`]: `Player.mouseInterface`.
+pub const UI_PLAYER_MOUSE_INTERFACE: u8 = 1 << 1;
+const UI_PLAYER_FLAGS_ALL: u8 = 0x03;
+/// The NPC flags: `NPC.townNPC`.
+pub const UI_NPC_TOWN: u8 = 1 << 0;
+/// The NPC flags: `NPC.AppearsFriendlyToHunterPotion()` (with `NPCID.Sets.HunterPotionFriendlyOverride`, computed managed side).
+pub const UI_NPC_HUNTER_FRIENDLY: u8 = 1 << 1;
+const UI_NPC_FLAGS_ALL: u8 = 0x03;
+
+/// One player entry of the UI section (see [`UI_PLAYER_SLOTS`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct UiPlayerSlot {
+    /// The `UI_PLAYER_*` bits.
+    pub flags: u8,
+    /// `Player.difficulty` (0 normal, 1 expert, 2 master, 3 journey).
+    pub difficulty: u8,
+}
+
+/// One item entry of the UI section (see [`UI_ITEM_SLOTS`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct UiItemSlot {
+    /// `Item.prefix`.
+    pub prefix: u8,
+    /// `Item.expert`.
+    pub expert: bool,
+    /// `Item.rare`.
+    pub rare: i32,
+}
+
+/// The version 55 UI section (see the layout above). Plain data; the managed side packs it, the sim validates and carries it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UiSection {
+    /// The local player's slot ([`ITEM_OWNER_NONE`] when none); the header fields are meaningful only with a local player.
+    pub local_slot: u8,
+    /// `LocalPlayer.respawnTimer`.
+    pub respawn_timer: i32,
+    /// `LocalPlayer.lostCoins` (the dropped coins; the death line's string is formatted client-side from this value).
+    pub lost_coins: i64,
+    /// The `UI_LOCAL_*` bits.
+    pub local_flags: u8,
+    /// `LocalPlayer.ownedProjectileCounts[651]`, saturated at 65535.
+    pub owned_651: u16,
+    /// The `UI_WORLD_*` bits.
+    pub world_flags: u8,
+    /// `LocalPlayer.meleeDamage`.
+    pub melee_damage: f32,
+    /// `LocalPlayer.rangedDamage`.
+    pub ranged_damage: f32,
+    /// `LocalPlayer.magicDamage`.
+    pub magic_damage: f32,
+    /// `LocalPlayer.minionDamage`.
+    pub summon_damage: f32,
+    /// `LocalPlayer.bowEffectiveDamage` (a property: the managed side evaluates it).
+    pub bow_damage: f32,
+    /// `LocalPlayer.gunEffectiveDamage`.
+    pub gun_damage: f32,
+    /// `LocalPlayer.specialistEffectiveDamage`.
+    pub specialist_damage: f32,
+    /// `LocalPlayer.rapidAttackBonus` (the read-only value the tooltip uses).
+    pub rapid_attack_bonus: f32,
+    /// `LocalPlayer.meleeCrit`.
+    pub melee_crit: i32,
+    /// `LocalPlayer.rangedCrit`.
+    pub ranged_crit: i32,
+    /// `LocalPlayer.magicCrit`.
+    pub magic_crit: i32,
+    /// `LocalPlayer.revolverCritChanceBonus`.
+    pub revolver_crit_bonus: i32,
+    /// `LocalPlayer.minionKB`.
+    pub minion_kb: f32,
+    /// `LocalPlayer.manaCost` (the multiplier).
+    pub mana_cost: f32,
+    /// The held item's `Item.color` (R, G, B, A).
+    pub held_dye: [u8; 4],
+    /// The player entries, [`UI_PLAYER_SLOTS`] of them.
+    pub players: Vec<UiPlayerSlot>,
+    /// The NPC flags, [`UI_NPC_SLOTS`] of them.
+    pub npcs: Vec<u8>,
+    /// The item entries, [`UI_ITEM_SLOTS`] of them.
+    pub items: Vec<UiItemSlot>,
+}
+
+impl Default for UiSection {
+    fn default() -> Self {
+        Self::none()
+    }
+}
+
+impl UiSection {
+    /// Nothing set: no local player and every slot empty.
+    pub fn none() -> Self {
+        Self {
+            local_slot: ITEM_OWNER_NONE,
+            respawn_timer: 0,
+            lost_coins: 0,
+            local_flags: 0,
+            owned_651: 0,
+            world_flags: 0,
+            melee_damage: 0.0,
+            ranged_damage: 0.0,
+            magic_damage: 0.0,
+            summon_damage: 0.0,
+            bow_damage: 0.0,
+            gun_damage: 0.0,
+            specialist_damage: 0.0,
+            rapid_attack_bonus: 0.0,
+            melee_crit: 0,
+            ranged_crit: 0,
+            magic_crit: 0,
+            revolver_crit_bonus: 0,
+            minion_kb: 0.0,
+            mana_cost: 0.0,
+            held_dye: [0; 4],
+            players: vec![UiPlayerSlot::default(); UI_PLAYER_SLOTS],
+            npcs: vec![0; UI_NPC_SLOTS],
+            items: vec![UiItemSlot::default(); UI_ITEM_SLOTS],
+        }
+    }
+
+    /// The wire bytes of the section (see [`UI_SIZE`]).
+    pub fn encode(&self) -> Vec<u8> {
+        let mut b = Vec::with_capacity(UI_SIZE);
+        b.push(self.local_slot);
+        b.extend_from_slice(&self.respawn_timer.to_le_bytes());
+        b.extend_from_slice(&self.lost_coins.to_le_bytes());
+        b.push(self.local_flags);
+        b.extend_from_slice(&self.owned_651.to_le_bytes());
+        b.push(self.world_flags);
+        for f in [
+            self.melee_damage,
+            self.ranged_damage,
+            self.magic_damage,
+            self.summon_damage,
+            self.bow_damage,
+            self.gun_damage,
+            self.specialist_damage,
+            self.rapid_attack_bonus,
+        ] {
+            b.extend_from_slice(&f.to_le_bytes());
+        }
+        for i in [self.melee_crit, self.ranged_crit, self.magic_crit, self.revolver_crit_bonus] {
+            b.extend_from_slice(&i.to_le_bytes());
+        }
+        b.extend_from_slice(&self.minion_kb.to_le_bytes());
+        b.extend_from_slice(&self.mana_cost.to_le_bytes());
+        b.extend_from_slice(&self.held_dye);
+        for p in &self.players {
+            b.push(p.flags);
+            b.push(p.difficulty);
+        }
+        b.extend_from_slice(&self.npcs);
+        for it in &self.items {
+            b.push(it.prefix);
+            b.push(it.expert as u8);
+            b.extend_from_slice(&it.rare.to_le_bytes());
+        }
+        debug_assert_eq!(b.len(), UI_SIZE);
+        b
+    }
+
+    /// Decodes exactly [`UI_SIZE`] bytes. Fails on a reserved bit, an expert byte past 1, or a local field set with no local player.
+    pub fn decode(bytes: &[u8]) -> Result<Self, String> {
+        if bytes.len() != UI_SIZE {
+            return Err(format!("ui section of {} bytes, expected {UI_SIZE}", bytes.len()));
+        }
+        let f32_at = |at: usize| f32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+        let i32_at = |at: usize| i32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+        let mut s = Self {
+            local_slot: bytes[0],
+            respawn_timer: i32_at(1),
+            lost_coins: i64::from_le_bytes(bytes[5..13].try_into().unwrap()),
+            local_flags: bytes[13],
+            owned_651: u16::from_le_bytes(bytes[14..16].try_into().unwrap()),
+            world_flags: bytes[16],
+            melee_damage: f32_at(17),
+            ranged_damage: f32_at(21),
+            magic_damage: f32_at(25),
+            summon_damage: f32_at(29),
+            bow_damage: f32_at(33),
+            gun_damage: f32_at(37),
+            specialist_damage: f32_at(41),
+            rapid_attack_bonus: f32_at(45),
+            melee_crit: i32_at(49),
+            ranged_crit: i32_at(53),
+            magic_crit: i32_at(57),
+            revolver_crit_bonus: i32_at(61),
+            minion_kb: f32_at(65),
+            mana_cost: f32_at(69),
+            held_dye: bytes[73..77].try_into().unwrap(),
+            players: Vec::with_capacity(UI_PLAYER_SLOTS),
+            npcs: bytes[UI_HEADER_SIZE + UI_PLAYER_SLOTS * UI_PLAYER_ENTRY..][..UI_NPC_SLOTS].to_vec(),
+            items: Vec::with_capacity(UI_ITEM_SLOTS),
+        };
+        if s.local_flags & !UI_LOCAL_FLAGS_ALL != 0 {
+            return Err(format!("ui local flags {:#x} reserved bits set", s.local_flags));
+        }
+        if s.world_flags & !UI_WORLD_FLAGS_ALL != 0 {
+            return Err(format!("ui world flags {:#x} reserved bits set", s.world_flags));
+        }
+        if s.local_slot == ITEM_OWNER_NONE && (bytes[1..16].iter().any(|&x| x != 0) || bytes[17..UI_HEADER_SIZE].iter().any(|&x| x != 0)) {
+            return Err("ui local fields set with no local player".into());
+        }
+        for k in 0..UI_PLAYER_SLOTS {
+            let at = UI_HEADER_SIZE + k * UI_PLAYER_ENTRY;
+            let (flags, difficulty) = (bytes[at], bytes[at + 1]);
+            if flags & !UI_PLAYER_FLAGS_ALL != 0 {
+                return Err(format!("ui player {k} flags {flags:#x} reserved bits set"));
+            }
+            s.players.push(UiPlayerSlot { flags, difficulty });
+        }
+        if let Some(bad) = s.npcs.iter().find(|&&f| f & !UI_NPC_FLAGS_ALL != 0) {
+            return Err(format!("ui npc flags {bad:#x} reserved bits set"));
+        }
+        let items_at = UI_HEADER_SIZE + UI_PLAYER_SLOTS * UI_PLAYER_ENTRY + UI_NPC_SLOTS;
+        for k in 0..UI_ITEM_SLOTS {
+            let at = items_at + k * UI_ITEM_ENTRY;
+            if bytes[at + 1] > 1 {
+                return Err(format!("ui item {k} expert byte {} past 1", bytes[at + 1]));
+            }
+            s.items.push(UiItemSlot { prefix: bytes[at], expert: bytes[at + 1] == 1, rare: i32_at(at + 2) });
+        }
+        Ok(s)
+    }
+}
+
+/// The UI section at the head of `rest` (the bytes after the stations section). Empty is none (a dump that ends before it).
+fn decode_ui(rest: &[u8]) -> Result<(UiSection, &[u8]), String> {
+    if rest.is_empty() {
+        return Ok((UiSection::none(), rest));
+    }
+    if rest.len() < UI_SIZE {
+        return Err(format!("ui section of {} bytes, expected {UI_SIZE}", rest.len()));
+    }
+    Ok((UiSection::decode(&rest[..UI_SIZE])?, &rest[UI_SIZE..]))
+}
+
 /// Version 50 (plan 70 8d2f, decision 52): the refusable slots that can carry a blocked-slot pulse: the owner's inventory slots
 /// `Inventory0 + 10 ..= + 49` (bytes 0-39, quick stack's refusable range), then the void-bag slots `Bank4_0 + 0 ..= + 39`
 /// (bytes 40-79).
@@ -1149,7 +1433,8 @@ pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 /// decision 68): the header is 43 bytes (the four bank coin totals), and the open shop has its `shopCustomPrice` section
 /// ([`ShopCustomPrices`], 168 bytes) after its rows. Version 4 dumps still read (see [`decode_dump`]).
 /// Version 54 (plan 70 8d6e, decision 74): the crafting stations section ([`StationsSection`]) follows the container section.
-pub const SNAP_VERSION: u32 = 54;
+/// Version 55 (plan 70 "8e1 follow-up B", decision 94): the UI section ([`UiSection`]) follows the stations section.
+pub const SNAP_VERSION: u32 = 55;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -1309,6 +1594,8 @@ pub struct Snapshot {
     pub container: ContainerSection,
     /// Version 54 (plan 70 8d6e, decision 74): the crafting stations of the item owner (none at rest).
     pub stations: StationsSection,
+    /// Version 55 (plan 70 "8e1 follow-up B", decision 94): the UI section (none at rest).
+    pub ui: UiSection,
     /// Version 50 (plan 70 8d2f, decision 52): the blocked-slot pulse of the refusable slots (none while no pulse is active).
     pub pulse: PulseSection,
     /// Version 51 (plan 70 8d3d, decision 56): the per-tick client-effect section (empty at rest).
@@ -1351,12 +1638,12 @@ pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
         let at = 16 + world_bytes + k * row_size;
         entities.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const EntitySnap) });
     }
-    let (trail_rows, trail_points, (players, lights, items, item_owner, container, stations, pulse, client_fx)) = if bytes.len() == rows_end {
-        (Vec::new(), Vec::new(), (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default(), StationsSection::none(), PulseSection::default(), ClientFxSection::default()))
+    let (trail_rows, trail_points, (players, lights, items, item_owner, container, stations, ui, pulse, client_fx)) = if bytes.len() == rows_end {
+        (Vec::new(), Vec::new(), (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default(), StationsSection::none(), UiSection::none(), PulseSection::default(), ClientFxSection::default()))
     } else {
         decode_trails(&bytes[rows_end..])?
     };
-    Ok(Snapshot { world, entities, trail_rows, trail_points, players, lights, has_clocks, items, item_owner, container, stations, pulse, client_fx })
+    Ok(Snapshot { world, entities, trail_rows, trail_points, players, lights, has_clocks, items, item_owner, container, stations, ui, pulse, client_fx })
 }
 
 /// The trail side table at the end of a dump (see [`decode_dump`]): the counts, then the packed rows and points; then
@@ -1373,7 +1660,7 @@ fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Tail),
         return Err(format!("trail table length {} does not match {nrows} rows and {npoints} points", bytes.len() - 8));
     }
     let tail = if bytes.len() == trail_end {
-        (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default(), StationsSection::none(), PulseSection::default(), ClientFxSection::default())
+        (Vec::new(), Vec::new(), Vec::new(), ITEM_OWNER_NONE, ContainerSection::default(), StationsSection::none(), UiSection::none(), PulseSection::default(), ClientFxSection::default())
     } else {
         decode_players(&bytes[trail_end..])?
     };
@@ -1394,7 +1681,7 @@ fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Tail),
 }
 
 /// The tail of a dump after the rows and trails: the players, the lights, the item table's rows and its owner.
-type Tail = (Vec<PlayerSnap>, Vec<LightRow>, Vec<ItemRow>, u8, ContainerSection, StationsSection, PulseSection, ClientFxSection);
+type Tail = (Vec<PlayerSnap>, Vec<LightRow>, Vec<ItemRow>, u8, ContainerSection, StationsSection, UiSection, PulseSection, ClientFxSection);
 
 /// The player side table at the end of a dump: a u32 count, then the packed rows; then (version 36) the light list: a
 /// u32 count and the packed [`LightRow`]s; then (version 44) the item table: a u32 row count, the u8 owner and the packed
@@ -1416,12 +1703,13 @@ fn decode_players(bytes: &[u8]) -> Result<Tail, String> {
     let (items, owner, after) = decode_items(rest)?;
     let (container, after_container) = decode_container(after)?;
     let (stations, after_stations) = decode_stations(after_container)?;
-    let (pulse, after_pulse) = decode_pulse(after_stations)?;
+    let (ui, after_ui) = decode_ui(after_stations)?;
+    let (pulse, after_pulse) = decode_pulse(after_ui)?;
     let (client_fx, after_fx) = decode_client_fx(after_pulse)?;
     if !after_fx.is_empty() {
         return Err(format!("dump has {} bytes after the client-effect section", after_fx.len()));
     }
-    Ok((players, lights, items, owner, container, stations, pulse, client_fx))
+    Ok((players, lights, items, owner, container, stations, ui, pulse, client_fx))
 }
 
 /// The light table (version 36) at the head of `rest`: empty when `rest` is empty; else a u32 count and the rows. Returns
@@ -1708,7 +1996,7 @@ mod v43_tests {
 
     #[test]
     fn version_43_groups_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 54);
+        assert_eq!(SNAP_VERSION, 55);
         assert_eq!(SNAP_EVENT_MASTER_MODE, 1 << 37);
         // One non-zero value in each new group: the weather and storm, the ore scan, the NPC rarity, damage and flags, and the
         // player's kill count, fishing, wire and builder bools and extraAccessory.
@@ -1777,7 +2065,7 @@ mod v44_tests {
 
     #[test]
     fn version_44_item_table_and_player_scalars_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 54);
+        assert_eq!(SNAP_VERSION, 55);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(PLAYER_SNAP_OWNED_TYPES, [722, 970, 1098, 1123]);
         assert_eq!(ITEM_TABLE_ROWS, 191);
@@ -1972,7 +2260,7 @@ mod v49_tests {
 
     #[test]
     fn version_49_layout_sizes_and_keys() {
-        assert_eq!(SNAP_VERSION, 54);
+        assert_eq!(SNAP_VERSION, 55);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(std::mem::size_of::<ContainerScalars>(), 62);
         assert_eq!(CONTAINER_ROWS, 40);
@@ -2091,6 +2379,7 @@ mod v50_tests {
         bytes.push(ITEM_OWNER_NONE);
         bytes.extend(raw(&ContainerHeader { rows: 0, owner: ITEM_OWNER_NONE, kind: 0, bank: 0, npc_shop: 0, bank_coins: [0; 4] })); // container: no rows
         bytes.extend_from_slice(stations);
+        bytes.extend(UiSection::none().encode()); // version 55: the UI section, none at rest
         bytes.extend_from_slice(tail);
         bytes
     }
@@ -2105,7 +2394,7 @@ mod v50_tests {
 
     #[test]
     fn version_50_layout_sizes() {
-        assert_eq!(SNAP_VERSION, 54);
+        assert_eq!(SNAP_VERSION, 55);
         assert_eq!(PULSE_SLOTS, 80);
         assert_eq!(PULSE_INV_SLOTS, 40);
         assert_eq!(PULSE_HEADER_SIZE, 1);
@@ -2170,6 +2459,7 @@ mod v51_tests {
         bytes.push(ITEM_OWNER_NONE);
         bytes.extend(raw(&ContainerHeader { rows: 0, owner: ITEM_OWNER_NONE, kind: 0, bank: 0, npc_shop: 0, bank_coins: [0; 4] })); // container: no rows
         bytes.extend_from_slice(&StationsSection::none().encode()); // version 54: stations, none at rest
+        bytes.extend(UiSection::none().encode()); // version 55: the UI section, none at rest
         bytes.push(0); // pulse: flag 0
         bytes.extend_from_slice(fx);
         bytes
@@ -2181,7 +2471,7 @@ mod v51_tests {
 
     #[test]
     fn version_51_layout_and_the_kind_table() {
-        assert_eq!(SNAP_VERSION, 54);
+        assert_eq!(SNAP_VERSION, 55);
         assert_eq!(CLIENT_FX_MAX, 32);
         assert_eq!(CLIENT_FX_HEADER_SIZE, 4);
         assert_eq!(EFFECT_ROW_BYTES, 107);
@@ -2486,7 +2776,7 @@ mod v53_tests {
 
     #[test]
     fn the_sizes_are_the_v53_layout() {
-        assert_eq!(SNAP_VERSION, 54);
+        assert_eq!(SNAP_VERSION, 55);
         assert_eq!(CONTAINER_HEADER_SIZE, 43);
         assert_eq!(std::mem::size_of::<ShopCustomPrices>(), SHOP_CUSTOM_SIZE);
         assert_eq!(SHOP_CUSTOM_SIZE, 168);
@@ -2603,6 +2893,7 @@ mod stations_tests {
         bytes.push(ITEM_OWNER_NONE);
         bytes.extend(raw(&ContainerHeader { rows: 0, owner: ITEM_OWNER_NONE, kind: 0, bank: 0, npc_shop: 0, bank_coins: [0; 4] }));
         bytes.extend_from_slice(stations);
+        bytes.extend(UiSection::none().encode()); // version 55: the UI section, none at rest
         bytes.extend_from_slice(tail);
         bytes
     }
@@ -2645,8 +2936,8 @@ mod stations_tests {
         let snap = decode_dump(&dump_of(&s.encode(), &[])).unwrap();
         assert_eq!(snap.stations, s);
         assert!(snap.pulse.times.is_none());
-        // At rest (the none section) and an empty tail both read as none.
-        assert_eq!(decode_dump(&dump_of(&[], &[])).unwrap().stations, StationsSection::none());
+        // At rest (the none section, as the host writes it) reads as none.
+        assert_eq!(decode_dump(&dump_of(&StationsSection::none().encode(), &[])).unwrap().stations, StationsSection::none());
     }
 
     #[test]
@@ -2661,5 +2952,94 @@ mod stations_tests {
         let mut none = StationsSection::none().encode();
         none[1] = 1;
         assert!(decode_stations(&none).is_err(), "a flag with no owner");
+    }
+}
+
+#[cfg(test)]
+mod ui_tests {
+    use super::*;
+
+    #[test]
+    fn the_ui_section_is_3189_bytes_as_documented() {
+        assert_eq!(UI_SIZE, 3189);
+        assert_eq!(UiSection::none().encode().len(), UI_SIZE);
+        assert_eq!(UiSection::none().players.len(), UI_PLAYER_SLOTS);
+        assert_eq!(UiSection::none().npcs.len(), UI_NPC_SLOTS);
+        assert_eq!(UiSection::none().items.len(), UI_ITEM_SLOTS);
+    }
+
+    #[test]
+    fn none_is_zero_with_no_owner() {
+        let b = UiSection::none().encode();
+        assert_eq!(b[0], ITEM_OWNER_NONE);
+        assert!(b[1..].iter().all(|&x| x == 0));
+        assert_eq!(UiSection::decode(&b).unwrap(), UiSection::none());
+    }
+
+    #[test]
+    fn a_populated_section_round_trips_at_its_offsets() {
+        let mut s = UiSection::none();
+        s.local_slot = 2;
+        s.respawn_timer = -7;
+        s.lost_coins = 1_234_567_890_123;
+        s.local_flags = UI_LOCAL_PVP_DEATH | UI_LOCAL_SKIP_ALLOWED | UI_LOCAL_SPACE_GUN;
+        s.owned_651 = 65535;
+        s.world_flags = UI_WORLD_TENTH_ANNIVERSARY;
+        s.melee_damage = 1.25;
+        s.specialist_damage = 0.5;
+        s.rapid_attack_bonus = 0.75;
+        s.melee_crit = 4;
+        s.revolver_crit_bonus = -3;
+        s.minion_kb = 2.0;
+        s.mana_cost = 0.9;
+        s.held_dye = [1, 2, 3, 255];
+        s.players[2] = UiPlayerSlot { flags: UI_PLAYER_HOSTILE | UI_PLAYER_MOUSE_INTERFACE, difficulty: 2 };
+        s.npcs[5] = UI_NPC_TOWN | UI_NPC_HUNTER_FRIENDLY;
+        s.items[399] = UiItemSlot { prefix: 83, expert: true, rare: -12 };
+        let b = s.encode();
+        assert_eq!(b[0], 2);
+        assert_eq!(&b[1..5], &(-7i32).to_le_bytes());
+        assert_eq!(b[13], s.local_flags);
+        assert_eq!(&b[14..16], &[0xff, 0xff]);
+        assert_eq!(&b[73..77], &[1, 2, 3, 255]);
+        let player_at = UI_HEADER_SIZE + 2 * UI_PLAYER_ENTRY;
+        assert_eq!(&b[player_at..player_at + 2], &[3, 2]);
+        assert_eq!(b[UI_HEADER_SIZE + UI_PLAYER_SLOTS * UI_PLAYER_ENTRY + 5], 3);
+        assert_eq!(UiSection::decode(&b).unwrap(), s);
+    }
+
+    #[test]
+    fn reserved_bits_and_bad_bytes_are_errors() {
+        let mut b = UiSection::none().encode();
+        b[13] = 0x40;
+        assert!(UiSection::decode(&b).is_err(), "a local flag past bit 5");
+        let mut b = UiSection::none().encode();
+        b[16] = 0x04;
+        assert!(UiSection::decode(&b).is_err(), "a world flag past bit 1");
+        let mut b = UiSection::none().encode();
+        b[UI_HEADER_SIZE] = 0x04;
+        assert!(UiSection::decode(&b).is_err(), "a player flag past bit 1");
+        let mut b = UiSection::none().encode();
+        b[UI_HEADER_SIZE + UI_PLAYER_SLOTS * UI_PLAYER_ENTRY] = 0x04;
+        assert!(UiSection::decode(&b).is_err(), "an NPC flag past bit 1");
+        let mut b = UiSection::none().encode();
+        b[UI_HEADER_SIZE + UI_PLAYER_SLOTS * UI_PLAYER_ENTRY + UI_NPC_SLOTS + 1] = 2;
+        assert!(UiSection::decode(&b).is_err(), "an expert byte past 1");
+        let mut b = UiSection::none().encode();
+        b[1] = 9;
+        assert!(UiSection::decode(&b).is_err(), "a local field with no local player");
+        assert!(UiSection::decode(&b[..UI_SIZE - 1]).is_err(), "a short section");
+    }
+
+    #[test]
+    fn decode_ui_reads_none_at_the_end_of_a_dump_and_stops_at_the_section_end() {
+        assert_eq!(decode_ui(&[]).unwrap().0, UiSection::none());
+        let bytes = UiSection::none().encode();
+        let mut with_tail = bytes.clone();
+        with_tail.push(7);
+        let (s, rest) = decode_ui(&with_tail).unwrap();
+        assert_eq!(s, UiSection::none());
+        assert_eq!(rest, &[7][..]);
+        assert!(decode_ui(&bytes[..10]).is_err());
     }
 }

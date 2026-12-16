@@ -442,7 +442,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 54;
+	internal const uint SnapVersion = 55;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -467,6 +467,9 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_stations(byte owner, byte flags, byte* adj, int nadj);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_stations(out byte owner, out byte flags, out ulong tiles);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_stations_layout(out int size, out int tiles);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_ui(byte* bytes, int len);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_ui(byte* outBytes, int cap);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_ui_layout(out int size, out int players, out int npcs, out int items);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_station_tiles(int* tiles, int cap);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_client_fx();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_read_client_fx(NativeEffect* output, int capacity, out int count, out ushort dropped);
@@ -537,7 +540,10 @@ internal static unsafe class SimHost
 		// Version 54 (decision 74): the crafting stations section's byte count and its station tile count.
 		int stSize, stTiles;
 		ok &= trs_sim_stations_layout(out stSize, out stTiles) == 0 && stSize == StationsSize && stTiles == StationTileCount;
-		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " containers=" + contRows + "/" + ContainerRows + " containerRow=" + contRow + "/" + sizeof(NativeItemRow) + " scalars=" + contScalars + "/" + sizeof(NativeContainerScalars) + " containerHeader=" + contHeader + "/" + sizeof(NativeContainerHeader) + " containerCustom=" + contCustom + "/" + sizeof(NativeShopCustom) + " pulse=" + pulseSlots + "/" + PulseSlots + " pulseHeader=" + pulseHeader + "/1" + " clientFx=" + fxRow + "/" + sizeof(NativeEffect) + " clientFxMax=" + fxMax + "/" + ClientFxMax + " stations=" + stSize + "/" + StationsSize + " stationTiles=" + stTiles + "/" + StationTileCount + " version=" + snapVersion);
+		// Version 55 (decision 94): the UI section's byte count and its slot counts; the managed NPC slots must fit the section.
+		int uiSize, uiPlayers, uiNpcs, uiItems;
+		ok &= trs_sim_ui_layout(out uiSize, out uiPlayers, out uiNpcs, out uiItems) == 0 && uiSize == UiSize && uiPlayers == UiPlayerSlots && uiNpcs == UiNpcSlots && uiItems == UiItemSlots && Main.maxNPCs <= UiNpcSlots;
+		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " containers=" + contRows + "/" + ContainerRows + " containerRow=" + contRow + "/" + sizeof(NativeItemRow) + " scalars=" + contScalars + "/" + sizeof(NativeContainerScalars) + " containerHeader=" + contHeader + "/" + sizeof(NativeContainerHeader) + " containerCustom=" + contCustom + "/" + sizeof(NativeShopCustom) + " pulse=" + pulseSlots + "/" + PulseSlots + " pulseHeader=" + pulseHeader + "/1" + " clientFx=" + fxRow + "/" + sizeof(NativeEffect) + " clientFxMax=" + fxMax + "/" + ClientFxMax + " stations=" + stSize + "/" + StationsSize + " stationTiles=" + stTiles + "/" + StationTileCount + " ui=" + uiSize + "/" + UiSize + " uiPlayers=" + uiPlayers + "/" + UiPlayerSlots + " uiNpcs=" + uiNpcs + "/" + UiNpcSlots + " uiItems=" + uiItems + "/" + UiItemSlots + " version=" + snapVersion);
 		return ok;
 	}
 
@@ -686,6 +692,8 @@ internal static unsafe class SimHost
 		PushContainer();
 		// Version 54 (decision 74): the crafting stations, after the container.
 		PushStations();
+		// Version 55 (decision 94): the UI section (death screen, tooltip inputs, hover flags and the item and NPC rows), after the stations.
+		PushUi();
 		// Version 50 (decision 52): the blocked-slot pulse, after the container.
 		PushPulse();
 		// Version 51 (decision 56): the client-effect section, after the pulse.
@@ -882,6 +890,113 @@ internal static unsafe class SimHost
 		if (p.adjLava) flags |= StationFlagLava;
 		if (global::Terraria.GameContent.SpecialSeedFeatures.Mechdusa) flags |= StationFlagMechdusa;
 		fixed (byte* pa = _stationAdj) trs_sim_snapshot_push_stations(_itemOwner, flags, pa, _stationAdj.Length);
+	}
+
+	// Version 55 (plan 70 "8e1 follow-up B", decision 94): the UI section, packed here and validated by the sim (UiSection in
+	// sim/snapshot.rs has the same layout). Little-endian. The header, UiHeaderSize bytes: 0 the local slot (ItemOwnerNone when none);
+	// 1 i32 respawnTimer; 5 i64 lostCoins; 13 the local flags; 14 u16 ownedProjectileCounts[651] (saturated); 16 the world flags;
+	// 17 f32 meleeDamage, 21 rangedDamage, 25 magicDamage, 29 minionDamage, 33 bowEffectiveDamage, 37 gunEffectiveDamage,
+	// 41 specialistEffectiveDamage, 45 rapidAttackBonus; 49 i32 meleeCrit, 53 rangedCrit, 57 magicCrit, 61 revolverCritChanceBonus;
+	// 65 f32 minionKB, 69 manaCost; 73 the held item's Item.color (R G B A). Then UiPlayerSlots player entries (u8 flags, u8 difficulty),
+	// UiNpcSlots NPC flag bytes, UiItemSlots item entries (u8 prefix, u8 expert, i32 rare). The slots are the Main.player, Main.npc
+	// and Main.item slots; an inactive slot is zero.
+	internal const int UiHeaderSize = 77, UiPlayerSlots = 256, UiNpcSlots = 200, UiItemSlots = 400;
+	internal const int UiSize = UiHeaderSize + UiPlayerSlots * 2 + UiNpcSlots + UiItemSlots * 6;
+	internal const byte UiLocalPvpDeath = 1, UiLocalSkipAllowed = 2, UiLocalDetectCreature = 4, UiLocalStinky = 8, UiLocalMagicQuiver = 16, UiLocalSpaceGun = 32;
+	internal const byte UiWorldDownedPlantBoss = 1, UiWorldTenthAnniversary = 2;
+	internal const byte UiPlayerHostile = 1, UiPlayerMouseInterface = 2, UiNpcTown = 1, UiNpcHunterFriendly = 2;
+	private static readonly byte[] _uiBytes = new byte[UiSize];
+	private static readonly byte[] _uiRead = new byte[UiSize];
+
+	private static void PutI32(byte[] b, int at, int v) { WriteU32(b, at, (uint)v); }
+	private static void PutF32(byte[] b, int at, float v) { WriteU32(b, at, BitConverter.ToUInt32(BitConverter.GetBytes(v), 0)); }
+
+	// The managed truth of the UI section, written into b (UiSize bytes). The sweep calls it again to compare.
+	internal static void BuildUi(byte[] b)
+	{
+		Array.Clear(b, 0, b.Length);
+		int slot = ItemOwnerSlot();
+		b[0] = slot < 0 ? ItemOwnerNone : (byte)slot;
+		byte world = 0;
+		if (NPC.downedPlantBoss) world |= UiWorldDownedPlantBoss;
+		if (Main.tenthAnniversaryWorld) world |= UiWorldTenthAnniversary;
+		b[16] = world;
+		if (slot >= 0)
+		{
+			Player p = Main.player[slot];
+			PutI32(b, 1, p.respawnTimer);
+			long lost = p.lostCoins;
+			for (int i = 0; i < 8; i++) b[5 + i] = (byte)(lost >> (8 * i));
+			byte lf = 0;
+			if (p.pvpDeath) lf |= UiLocalPvpDeath;
+			if (p.AllowsRespawnTimerSkip()) lf |= UiLocalSkipAllowed;
+			if (p.detectCreature) lf |= UiLocalDetectCreature;
+			if (p.stinky) lf |= UiLocalStinky;
+			if (p.magicQuiver) lf |= UiLocalMagicQuiver;
+			if (p.spaceGun) lf |= UiLocalSpaceGun;
+			b[13] = lf;
+			int owned = Math.Min(Math.Max(p.ownedProjectileCounts[651], 0), 65535);
+			b[14] = (byte)owned;
+			b[15] = (byte)(owned >> 8);
+			PutF32(b, 17, p.meleeDamage);
+			PutF32(b, 21, p.rangedDamage);
+			PutF32(b, 25, p.magicDamage);
+			PutF32(b, 29, p.minionDamage);
+			PutF32(b, 33, p.bowEffectiveDamage);
+			PutF32(b, 37, p.gunEffectiveDamage);
+			PutF32(b, 41, p.specialistEffectiveDamage);
+			PutF32(b, 45, p.rapidAttackBonus);
+			PutI32(b, 49, p.meleeCrit);
+			PutI32(b, 53, p.rangedCrit);
+			PutI32(b, 57, p.magicCrit);
+			PutI32(b, 61, p.revolverCritChanceBonus);
+			PutF32(b, 65, p.minionKB);
+			PutF32(b, 69, p.manaCost);
+			Item held = p.inventory[p.selectedItem];
+			b[73] = held.color.R; b[74] = held.color.G; b[75] = held.color.B; b[76] = held.color.A;
+		}
+		for (int i = 0; i < UiPlayerSlots; i++)
+		{
+			Player q = Main.player[i];
+			if (!q.active) continue;
+			byte f = 0;
+			if (q.hostile) f |= UiPlayerHostile;
+			if (q.mouseInterface) f |= UiPlayerMouseInterface;
+			b[UiHeaderSize + 2 * i] = f;
+			b[UiHeaderSize + 2 * i + 1] = q.difficulty;
+		}
+		int npcAt = UiHeaderSize + 2 * UiPlayerSlots;
+		for (int i = 0; i < UiNpcSlots && i < Main.maxNPCs; i++)
+		{
+			NPC n = Main.npc[i];
+			if (!n.active) continue;
+			byte f = 0;
+			if (n.townNPC) f |= UiNpcTown;
+			if (n.AppearsFriendlyToHunterPotion()) f |= UiNpcHunterFriendly;
+			b[npcAt + i] = f;
+		}
+		int itemAt = npcAt + UiNpcSlots;
+		for (int i = 0; i < UiItemSlots; i++)
+		{
+			WorldItem it = Main.item[i];
+			if (!it.active) continue;
+			int at = itemAt + 6 * i;
+			b[at] = it.prefix;
+			b[at + 1] = (byte)(it.inner.expert ? 1 : 0);
+			PutI32(b, at + 2, it.inner.rare);
+		}
+	}
+
+	private static unsafe void PushUi()
+	{
+		BuildUi(_uiBytes);
+		fixed (byte* pu = _uiBytes) trs_sim_snapshot_push_ui(pu, UiSize);
+	}
+
+	// Reads the published UI section (UiSize bytes) into dst; returns the byte count or a negative status.
+	internal static unsafe int ReadUi(byte[] dst)
+	{
+		fixed (byte* pr = dst) return trs_sim_snapshot_read_ui(pr, dst.Length);
 	}
 
 	// Reads the published container back: the header (rows, owner, kind, bank, npcShop), the scalars and whether they follow. Returns the status.
@@ -1397,7 +1512,7 @@ internal static unsafe class SimHost
 		NativeEffect[] fxDump = new NativeEffect[ClientFxMax];
 		ReadClientFx(fxDump, out int nfx, out ushort dfx);
 		int fxBytes = ClientFxHeader + nfx * sizeof(NativeEffect);
-		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls + 5 + ItemTableRows * irs + containerBytes + StationsSize + pulseBytes + fxBytes];
+		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls + 5 + ItemTableRows * irs + containerBytes + StationsSize + UiSize + pulseBytes + fxBytes];
 		byte[] magic = { (byte)'T', (byte)'R', (byte)'S', (byte)'S', (byte)'N', (byte)'A', (byte)'P', (byte)'1' };
 		for (int i = 0; i < 8; i++) bytes[i] = magic[i];
 		WriteU32(bytes, 8, SnapVersion);
@@ -1487,6 +1602,10 @@ internal static unsafe class SimHost
 		bytes[tat + 1] = stFlags;
 		for (int i = 0; i < 8; i++) bytes[tat + 2 + i] = (byte)(stTiles >> (8 * i));
 		tat += StationsSize;
+		// Version 55: the UI section as the published snapshot holds it (read back).
+		fixed (byte* pur = _uiRead) trs_sim_snapshot_read_ui(pur, UiSize);
+		for (int i = 0; i < UiSize; i++) bytes[tat + i] = _uiRead[i];
+		tat += UiSize;
 		bytes[tat] = pulseOn;
 		tat += 1;
 		if (pulseOn != 0)

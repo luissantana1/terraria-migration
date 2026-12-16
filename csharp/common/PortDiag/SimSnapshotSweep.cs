@@ -95,6 +95,7 @@ internal static unsafe class SimSnapshotSweep
 		CheckItems();
 		CheckContainer();
 		CheckStations();
+		CheckUi();
 		CheckPulse();
 		CheckClientFx();
 	}
@@ -567,6 +568,29 @@ internal static unsafe class SimSnapshotSweep
 			Miss("stations owner " + owner + "/" + wantOwner + " flags " + flags + "/" + wantFlags + " tiles " + tiles + "/" + wantTiles + " at tick " + SimHost.Tick);
 	}
 
+	// Version 55 (plan 70 "8e1 follow-up B", decision 94): the UI section, read back and compared byte for byte with the managed truth
+	// (SimHost.BuildUi, run again after the tick). SNAP_UI_NEG=1 inverts the managed local slot byte: every tick must then mismatch.
+	internal static readonly bool UiNeg = PortDiagEnv.Get("SNAP_UI_NEG") == "1";
+	private static long _uiTicks, _uiBytesCompared;
+	private static readonly byte[] _uiGot = new byte[SimHost.UiSize];
+	private static readonly byte[] _uiWant = new byte[SimHost.UiSize];
+
+	private static void CheckUi()
+	{
+		int status = SimHost.ReadUi(_uiGot);
+		if (status != SimHost.UiSize) { Miss("ui read status " + status); return; }
+		SimHost.BuildUi(_uiWant);
+		if (UiNeg) _uiWant[0] = (byte)(_uiWant[0] ^ 0xff);
+		_uiTicks++;
+		_uiBytesCompared += SimHost.UiSize;
+		for (int i = 0; i < _uiWant.Length; i++)
+		{
+			if (_uiGot[i] == _uiWant[i]) continue;
+			Miss("ui byte " + i + " got " + _uiGot[i] + " want " + _uiWant[i] + " at tick " + SimHost.Tick);
+			return;
+		}
+	}
+
 	private static void Miss(string what)
 	{
 		_mismatches++;
@@ -578,6 +602,7 @@ internal static unsafe class SimSnapshotSweep
 		if (!On) return;
 		SmartCursorOracle.Report();
 		Console.WriteLine("[SIM] snapshot sweep stations (v54): ticks " + _stTicks + ", ticks with a station set " + _stSet + ", station bits compared " + _stBits + (StationsNeg ? " (NEG)" : ""));
+		Console.WriteLine("[SIM] snapshot sweep ui (v55): ticks " + _uiTicks + ", bytes compared " + _uiBytesCompared + (UiNeg ? " (NEG)" : ""));
 		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + ", open shop " + _contOpenShop + ", npcShop ticks " + _contNpcShopTicks + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + ", shop " + _contShopNonEmpty + "), container scalars " + _contScalarsChecked + ", bank coin totals " + _contCoinsChecked + " (ticks with coins " + _contCoinTicks + "), shop custom prices " + _contCustomChecked + " (ticks with a custom price " + _contCustomTicks + ", rows " + _contCustomRows + "), pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), client-effect ticks " + _cfxTicks + " (rows " + _cfxRowsCompared + ", skipped without SIM_EFFECTS " + _cfxSkippedTicks + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }
