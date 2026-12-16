@@ -7268,3 +7268,54 @@ Sum of the parts: about 3.2k Rust lines (est.). Parts 8e1b to 8e1k each stop aft
 
 ### Gates for this section
 Docs only. The code of 8e1a is the next commit; its checks are in the 8e1a status section.
+
+## 8e1a status (2026-12-15): the cursor (layer 36) DONE as draws and the pulse as a state struct (compile and unit tests only); no bump, no input bit, no CALL op, no ABI change, no new snapshot field, no live driver
+
+Code: commit `9aa749d` (`rust/crates/trs_ui/src/cursor.rs` new, `lib.rs` one line). This section is the docs commit after it. Nothing was
+run against vanilla: no probe, no battery, no census, no oracle (VALIDATION_RULES item 1). The unit tests pin the formulas of the pristine code.
+
+### What is in (exact)
+- `CursorColor { alpha: f32, direction: i32, color: [u8;4], scale: f32 }` (client-kept, `Default` = vanilla's zero statics), `update(mouse_color)` = `Main.CursorColor()` (Main.cs 53581-53602; `(double)` compare at the 0.6 end; the 255*num alpha; scale = alpha*0.3+0.7+0.1).
+- `GamepadCursor { show, invisible_in_menus, alpha, link_points, pointer }` (client input), `CursorEnv { mouse, cursor_override, smart, housing, border, time_hourly, rainbow, game_menu, grabbing_sun_moon, camera_tracking, dead, ghost, spectating, mouse_interface, gamepad }` (per-frame inputs), `CursorOut { clear_smart_interact, drawn }` (what vanilla writes besides the draws).
+- `draw_thick_cursor(batch, assets, env, cc, smart) -> [f32;2]` (`DrawThickCursor`, 49171): the 4-draw border, the gamepad smart frame of texture 13, and the early returns. Returns (2,2) when a border was drawn.
+- `draw_cursor(batch, assets, env, cc, bonus, smart) -> CursorOut` (`DrawCursor`, 49089): the normal shadow (1,1) at scale*1.1 with the dark colour, then the cursor; the gamepad branch (textures 17, 13, 15, the pointer swap, `GamepadCursorAlpha`); the rainbow hue; the side-effect output.
+- `cursor_layer(batch, assets, env, cc) -> CursorOut` (layer 36, 46189): housing (truncated position), override (textures 0 to 17; 2 at 0.7 with origin 0.1, 3 and 6 to 10 white without shadow), smart, normal. Asserts the index is 0..17 (vanilla would throw).
+- Textures: `Images/UI/Cursor_0` to `Cursor_17` (the caller adds them to `Assets`). The sizes used by the tests were read from `Content/Images/UI/Cursor_N.xnb` by a temporary test in `trs_assets` (reverted, not committed): 0-1 14x14, 2 22x24, 3 20x20, 4-5 18x18, 6-7 20x20, 8-10 22x22, 11-12 18x18, 13-14 46x22, 15-17 22x22. The reader matches the fixture's `SmartCursorArrow` 144x18.
+- The caller begins the batch (LinearClamp, Alpha, the UI matrix), as vanilla's layer does (46191-46192). The functions draw into the open batch.
+
+### Vanilla details kept on purpose (named, each has a test)
+- **The gamepad border compounds:** `mouseBorderColor *= GamepadCursorAlpha` sits inside the 4-iteration loop (Main.cs 49228), so the border is multiplied four times: at alpha 0.5, 32, 16, 8, 4. Test `gamepad_border_multiplies_by_the_alpha_on_every_iteration`.
+- **The particle system over the cursor draws nothing:** `ParticleSystem_OverCursor` is created, updated and drawn (Main.cs 4010, 49157-49158), but no pristine code adds a particle to it. Not ported; no draw.
+- **`cursorOverride` is per frame:** written by the hover code of the frame, reset to -1 after the group (Main.cs 45874). It is an input here, not state.
+- **`DrawCursor` writes:** `ClearSmartInteract()` and the `TileInteraction*` reset run when dead, with the mouse interface, or while the camera tracks an object: returned as `clear_smart_interact`. Nothing is cleared here.
+- **Rainbow cursor:** `hslToRgb(GlobalTimeWrappedHourly*0.25 % 1, 1, 0.5)` (reuses `trs_present::npc_draw::hsl_to_rgb`, the same function the slot glow uses).
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.03s` (no errors; the build before it compiled the new file with no warnings in `cursor.rs`).
+- `timeout 100 cargo test --release --lib -p trs_ui cursor`: `test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 137 filtered out; finished in 0.00s`.
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 154 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- Not run: `trs_client` tests (no change there), any probe, `--mode ui-record`, `tools/build-server.sh` and `tools/build-host.sh` (no C# touched).
+
+### Client values: what was added (for the user to confirm; none goes in the snapshot)
+- **New, client-kept, UI-only:** `cursorAlpha` (`CursorColor.alpha`, f32) and `cursorColorDirection` (`CursorColor.direction`, i32). `cursorColor` (`color`) and `cursorScale` (`scale`) are derived from them each tick. `cursorScale` is already decision 22's value. Same rule as `mouseTextColor` (2026-12-08): the client keeps them, the simulation does not read them. **Not yet wired** into the client's tick (no live driver until the layer driver of 8e); `trs_client` is unchanged.
+- **Inputs (client settings and input, not stored here):** `mouseColor` (default (255, 50, 95), Main.cs 68135) and `MouseBorderColor` (default (64, 64, 64, 64), Main.cs 276); the gamepad values; `cursorOverride` (per frame).
+
+### Gaps (not done in 8e1a, and why)
+1. **`hasRainbowCursor` is not in the snapshot** (`player/record.rs` 1128 has it; `sim/snapshot.rs` does not). The rainbow cursor takes the caller's flag (`CursorEnv::rainbow`). Decision 1 below.
+2. **The smart-interact side effects** (`ClearSmartInteract`, `TileInteraction*`): returned, not applied. Decision 2.
+3. **`mouseInterface`** is read as the frame's value; its write path is the hover code of 8e1h and the hook writes of 8c2/8d.
+4. **The cursor's gamepad pointer** (`smartSelectPointer.UpdateCenter`) is the caller's call; `GamepadCursor::pointer` is the position after it.
+5. **Not in this part:** the mouse-text pulse (`mouseTextColor`, the other half of `DoUpdate_AnimateCursorColors`) stays in the client as before (`trs_client` `effects.rs`); the carried item at the cursor (layer 38) was done in 8d1c (`slot::draw_carried_item`).
+6. **The draw record was not compared with vanilla.** Only the formulas of the pristine code are tested (the expected values were worked out by hand from Main.cs). The per-call compare (`UI_RECORD=1` probe, cursor states) is for the later run that the user allows.
+
+### Decisions needed (not decided here; nothing invented)
+1. **`hasRainbowCursor` in the snapshot:** a snapshot bool (a bump: ask first, snapshot rule), or the client derives it from the accessory rows (not recommended: the item flag rule runs in the sim).
+2. **Owner of the smart-interact values** that `DrawCursor` clears (`SmartInteractShowingGenuine/Fake`, `SmartInteractNPC`, the `TileInteraction*` bounds): the client (as the cursor draw does) or the sim (the smart cursor is sim-owned, plan 70 "8c1 part 13"). The output `clear_smart_interact` is ready either way.
+3. **New client-kept values `cursorAlpha` and `cursorColorDirection`:** confirm they follow the decision 22 rule (client-kept, UI-only).
+
+### Split (8e1 scope, unchanged except the measured state)
+8e1a DONE (this part). Next: 8e1b (mouse text core and layer 33, about 380 C# lines), then 8e1c (item tooltip shell), 8e1d-8e1f (`GetLinesInfo`, 734 C# lines in three parts), 8e1g (buff tooltip), 8e1h (layer 39 part A: world item, player, sign hover; needs the drop row's prefix and stack: decision), 8e1i (layer 39 part B: NPC hover and hook calls), 8e1j (layer 40, interact icon), 8e1k (layer 35 YouDied: the respawn skip is a command and needs a snapshot decision). Full table: "## 8e1 scope" above.
+
+### Handoff (to 8e1b; NOT started)
+- Next run: 8e1b (layer 33 and the mouse text core). It needs the decision about the smart-interact owner only for the cursor, not for the text. The text core takes `mouseTextColor` as the existing `TextInput.pulse` input.
+- Nothing pushed; the local commits are `9aa749d` (code) and the docs commit after it.
