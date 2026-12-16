@@ -7877,3 +7877,67 @@ Lerp random n=100000: mismatch trunc(a+(b-a)*t)=0 roundHalfUp=48967 roundEvenDou
 4. **The draw record is not compared with vanilla**: the synthetic font (6 px a character) gives the measures; the real glyph widths are the user's later compare.
 5. **Liquid rounding** (`trs_world/src/draw/liquid.rs`, see the FNA finding): a separate small fix, needs its test run and a user go, since it changes liquid colours.
 6. **The smaller open items stay open** (decision 99): armour set text, journey sacrifice counts, banner list, item 5334, NPC net offset, decision 78.
+
+## Decision 100 (2026-12-15, recorded with the v55 code): v55 written per decisions 94-99
+
+The one snapshot bump of decision 94 (v54 -> v55, the UI section) is written, compile and unit tests only. The fields, their meaning and their producer are in "8e1 follow-up B status" below. The commands of decision 95 (the respawn skip, the town NPC chat click, the elder slime's free) are NOT done here: the section carries the inputs only, and no input bit, command kind or CALL op was added. The glyph scale of decision 96 and the client-kept values of decision 97 are unchanged. Decisions 98 and 99 are unchanged.
+
+## 8e1 follow-up B status (2026-12-15): snapshot v55 written (compile and unit tests only); sweep written, NOT run; no CALL op, no input bit, no command kind, no ABI change beyond the snapshot section, no client value, no vanilla difference
+
+Code: commit `c44be5e` (Rust `sim/snapshot.rs`, `sim/mod.rs`; C# `csharp/common/PortDiag/SimHost.cs`, `SimSnapshotSweep.cs`). This section is the docs commit after it. Bump: v54 -> v55, ONE bump, the stations section (decision 74) is unchanged.
+
+### Byte layout (the section, after the stations section and before the pulse section; little-endian; 3189 bytes)
+| offset | size | field | side that fills it | source (pristine C#) |
+|---|---|---|---|---|
+| 0 | u8 | `local_slot` | managed | `ItemOwnerSlot()` (`Main.myPlayer` when active); 255 when no player |
+| 1 | i32 | `respawn_timer` | managed | `Player.respawnTimer` |
+| 5 | i64 | `lost_coins` | managed | `Player.lostCoins` (the coin string is formatted client-side from this value) |
+| 13 | u8 | `local_flags` | managed | bit 0 `pvpDeath`; bit 1 `AllowsRespawnTimerSkip()` (computed managed-side from the blockers, the same method as vanilla's skip); bit 2 `detectCreature`; bit 3 `stinky`; bit 4 `magicQuiver`; bit 5 `spaceGun`; bits 6-7 zero |
+| 14 | u16 | `owned_651` | managed | `ownedProjectileCounts[651]`, saturated at 65535 |
+| 16 | u8 | `world_flags` | managed | bit 0 `NPC.downedPlantBoss`; bit 1 `Main.tenthAnniversaryWorld`; bits 2-7 zero (written even with no local player) |
+| 17 | f32 | `melee_damage` | managed | `Player.meleeDamage` |
+| 21 | f32 | `ranged_damage` | managed | `Player.rangedDamage` |
+| 25 | f32 | `magic_damage` | managed | `Player.magicDamage` |
+| 29 | f32 | `summon_damage` | managed | `Player.minionDamage` (the summon class of `GetWeaponDamageMultiplier`) |
+| 33 | f32 | `bow_damage` | managed | `Player.bowEffectiveDamage` (property, evaluated managed-side) |
+| 37 | f32 | `gun_damage` | managed | `Player.gunEffectiveDamage` (property) |
+| 41 | f32 | `specialist_damage` | managed | `Player.specialistEffectiveDamage` (property) |
+| 45 | f32 | `rapid_attack_bonus` | managed | `Player.rapidAttackBonus` (private in pristine; the host's copy is `internal`) |
+| 49 | i32 | `melee_crit` | managed | `Player.meleeCrit` |
+| 53 | i32 | `ranged_crit` | managed | `Player.rangedCrit` |
+| 57 | i32 | `magic_crit` | managed | `Player.magicCrit` |
+| 61 | i32 | `revolver_crit_bonus` | managed | `Player.revolverCritChanceBonus` |
+| 65 | f32 | `minion_kb` | managed | `Player.minionKB` |
+| 69 | f32 | `mana_cost` | managed | `Player.manaCost` (the multiplier) |
+| 73 | u8 x4 | `held_dye` | managed | the held item's `Item.color` (R G B A), `inventory[selectedItem]` |
+| 77 | 2 x 256 | player entries, by player slot | managed | u8 flags (bit 0 `hostile`, bit 1 `mouseInterface`, bits 2-7 zero), u8 `difficulty`; zero for an inactive slot |
+| 589 | 200 | NPC flags, by NPC slot | managed | bit 0 `townNPC`; bit 1 `AppearsFriendlyToHunterPotion()` (includes `NPCID.Sets.HunterPotionFriendlyOverride`); bits 2-7 zero |
+| 789 | 6 x 400 | item entries, by item slot | managed | u8 `prefix`, u8 `expert` (0 or 1, from `WorldItem.inner`), i32 `rare` (from `WorldItem.inner`) |
+
+Total `UI_SIZE` = 3189 (`UI_HEADER_SIZE` 77, `UI_PLAYER_SLOTS` 256, `UI_NPC_SLOTS` 200, `UI_ITEM_SLOTS` 400). A dump that ends before the section reads as none (`UiSection::none()`: slot 255, zeros). The decoder rejects: a reserved bit (local bits 6-7, world bits 2-7, player and NPC bits 2-7), an expert byte past 1, and a local field set with no local player.
+
+Why the per-slot arrays and not per-row: the entity rows are one packed list built in order (players, NPCs, projectiles, items), so a per-row array would depend on that order. The slot is the row's `index` for NPC and item rows, so the arrays are keyed by the slot (`Main.npc` 200, `Main.item` 400, `Main.player` 256) instead; the brief's "parallel array" is this, keyed by slot. The entity row struct (`EntitySnap`) did not change.
+
+### Which fields the sim only carries (no sim logic reads them yet)
+The sim validates and stores the section; no native code reads it in this step. The client's draws still take these as caller inputs (8e1d `PlayerLineStats`, 8e1h, 8e1i, 8e1k). The wiring into those callers is the next step, not done here.
+
+### Lost coin string
+The section carries `lost_coins` only. The dropped line's text (`Game.DroppedCoins` with the coin string) is formatted client-side from that value, as decided in 8e1k decision 5.
+
+### Gates (what ran, verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 0.08s` (exit 0; the earlier full build of the same tree finished with exit 0 and no error).
+- `timeout 100 cargo test --release --lib -p terraria_rs`: `test result: ok. 1814 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.70s` (new: `sim::snapshot::ui_tests`, 5 tests; the version asserts are 55; the dump helpers write the section). One stations test that built a dump with an empty stations part now writes the encoded none section (the same meaning, the at-rest case).
+- `trs_ui` and `trs_client`: not run (not in this step's brief; `trs_client` compiles through the workspace build).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710` (the same warning count as v54).
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715` (the same warning count as v54).
+- The sweep (`SimSnapshotSweep.CheckUi`, `ui byte N got X want Y`): WRITTEN, NOT RUN. Its summary line (expected from the code, NOT RUN): `[SIM] snapshot sweep ui (v55): ticks N, bytes compared K` (plus ` (NEG)` with `SNAP_UI_NEG=1`).
+- The layout line (expected from the code, NOT RUN): `[SIM] layout ok: ... stations=10/10 stationTiles=35/35 ui=3189/3189 uiPlayers=256/256 uiNpcs=200/200 uiItems=400/400 version=55`.
+
+### Gaps (not done here, and why)
+1. **The respawn skip command, the NPC talk click and the elder slime's free (decision 95)**: not done. The section carries the inputs; no command kind, no input bit, no CALL op was added (the brief's rule).
+2. **The client does not read the section yet**: the 8e1 draws (the tooltip lines, the death screen, the hover rows, the NPC and item hovers) still take their values from the callers. Wiring them is the next step.
+3. **Not carried (named, with the reason)**: the held item's `crit` and `HasItem(905)` (the item table and `ItemRow` do not carry the crit; the 905 check needs the inventory scan), `stealth` (the caller's, 8e1d gap 3), the `Main.signHover` and sign text (8e1h decision 4, caller inputs), the talk and smart-cursor NPC values (8e1i decision 8, the sim-owned smart cursor is paused). The DD2 and Get Good World flags are already in the event bits (`SNAP_EVENT_DD2_DOWNED_ANY`, `SNAP_EVENT_GET_GOOD_WORLD`); the Mechdusa flag is in the stations section.
+4. **The sweep is not run and the layout line is not seen at startup**: the gates above are the build and the unit tests only (VALIDATION_RULES item 1). The full set waits for the user's go.
+5. **The FFI push and read have no unit test**: the sweep is the check of the round trip. The decoder and the layout are unit-tested (`ui_tests`).
+6. **The rule files are not edited** (the parent does): `CLAUDE.md` line 12 says "Snapshot: v54" and needs v55 (the UI section, decision 94); `VALIDATION_RULES.md` needs a v55 row.
+7. **Vanilla differences**: none introduced by this step (no draw, no command, no input). The respawn skip still does nothing on the death screen until decision 95's command exists.
