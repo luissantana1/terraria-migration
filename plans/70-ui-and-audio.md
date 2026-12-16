@@ -7498,3 +7498,44 @@ None new. The 8e1d decisions (1-3) still hold: the damage and crit inputs, the l
 
 ### Split (plan 70 "8e1 scope")
 8e1a DONE (`9aa749d`), 8e1b DONE (`0457479`), 8e1c DONE (`9740a9d`), 8e1d DONE (`b105f55`), 8e1e DONE (`02a793b`). Next: 8e1f (`GetLinesInfo` part 3: the prefix, expert, rare, tenth anniversary, Mechdusa and the loadout share hint, `if (true)`, the bestiary notes; pristine 21243-21568; it needs `oldKB` (gap 5 of 8e1d) and the prefix name (`trs_lang` `affix_name`); the decision on the damage inputs (8e1d decision 1) comes first).
+
+## 8e1f status (2026-12-15): GetLinesInfo part 3 (Main.cs 21243-21568) DONE as pure functions, and the hover item takes the box (compile and unit tests only); code `c73fb51`; no snapshot bump, no input bit, no CALL op, no ABI change, no new snapshot field, no new client value, no live driver
+
+Code: `rust/crates/trs_ui/src/item_lines_part3.rs` (new), `item_lines.rs` (`get_lines_info` returns `Result`, `Buf` keeps a colour per line, `LineEnv` gets caller inputs, `LineText::value_named`), `item_lines_part2.rs` (tests only), `mouse_text.rs` (the dispatch), `lib.rs` one line. This section is the docs commit after `c73fb51`.
+
+### What is in (exact)
+- **Prefix lines** (`prefix_lines`, Main.cs 21243-21490): the comparison with `SetDefaults(item.type)` in vanilla's order: damage (%), use time (%, negated after the rounding), crit (flat), mana (%, the inverted colour kept), scale (%), shoot speed (%), knockback (% against `oldKB`), armour penetration and bonus tag damage (flat, `CommonItemTooltip.PrefixArmorPenetration`/`PrefixTagDamage`), then the prefix's own line for 62-80 (green). Percentages use the float difference, the double quotient, and `Math.Round` to even.
+- **Armour set** (`armor_set_line`, the `if (true)` block, 21491-21535): `in_armor_set` reads the generated set table (`player::set_table::SET_ENTRIES`, head, body or legs). A set piece takes the caller's tooltip text: grey (130,130,130,190) when not worn; when worn, LimeGreen if complete, else grey. A set piece without the text is a port stop.
+- **Loadout share hint** (`loadout_share_hint`, 21536-21540): `flag2` (in a loadout, not shared, not favourited) and the client setting, in `OurFavoriteColor` at alpha 190.
+- **Journey sacrifice** (`sacrifice_lines`, 21541-21557): the 17 contexts of vanilla; `Numbers` gives the needed count (`CreativeSacrificeNeeded`) or, in context 29, the teammate unlock; `NotPorted` in a sacrifice context is a port stop.
+- **Bestiary notes** (`bestiary_note_lines`, 21558-21568): each line of the note is one line; a blank note adds nothing.
+- `get_lines_info(item, env, text)` now returns `Result<TooltipLines, MouseTextError>`: parts 1-3 in order; `Err` is a missing caller input, never a missing line.
+- **Dispatch** (`mouse_text::draw_mouse_text_inner`): when `HoverItem.type > 0` it builds the lines (`get_lines_info`, with the name colour of `tooltip_rare(item.rare, expert)` and the cache's diff, the vanilla rule at 20524-20533), then `draw_item_tooltip`, and returns before the plain box. `draw_pending_mouse_text_with` takes the tooltip inputs (`BoxExtras`); `draw_pending_mouse_text` keeps its signature (no inputs).
+- **Blocked** now only for: a hover item without its inputs, a crafting panel (8d6), more than 30 lines, a custom currency price, the armour set text (set piece), the prefix comparison item (prefixed item), the journey sacrifice data (journey, sacrifice context, not ported).
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: exit 0, no errors (the workspace build after the dispatcher; warnings only in files outside this change).
+- `timeout 100 cargo test --release --lib -p trs_ui item_lines`: `test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s`.
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 243 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- Tests added: prefixed item in order (tail of 4, all gains); a loss red and the mana increase inverted (as vanilla); prefix 66 (trailing space); oldKB against the base (with and without the line); a prefixed item without its base is a port stop; expert before prefix; loadout share hint (on, off, shared, favourited); bestiary note (lines, blank); armour set (needs text, worn colours); journey sacrifice (not journey, port stop, outside the list, needed count, teammate unlock); the full part 3 order; and the end-to-end draw test (`a_hover_item_takes_the_box_through_its_lines_and_draws_the_record`: the lines `HOVER:1:1`, `GameUI.Expert`, `NOTE`, the name colour, the box at (328, 222), the opaque background) and the port-stop test for the hover item (no inputs, crafting panel).
+- Not run: any probe, `--mode ui-record`, the C# builds (no C# touched).
+
+### Gaps (not done in 8e1f, and why)
+1. **Zero base in a percentage.** Vanilla divides by the comparison item's field; a zero base gives `Infinity` (or NaN) in its double arithmetic. Written here as `Infinity`/`NaN` (.NET style), NOT checked against C#. No fixture reaches it; a prefix on a zero-knockback or zero-scale item would.
+2. **Bestiary note colour.** Vanilla does not set `lineColors` for note lines (a stale colour from an earlier tooltip). Here they are white. Not reproducible on purpose.
+3. **Journey colour.** `Colors.JourneyMode = Color.Lerp(HotPink, White, 0.1f)` is written as (255, 120, 187, 255) by hand (the XNA truncation assumed). Check against the XNA source when it is available.
+4. **The comparison item is the caller's.** Vanilla keeps `tooltipPrefixComparisonItem` (a cached `SetDefaults(type)`). Here `LineEnv::prefix_base` is the caller's `SetDefaults` result. The native `item::defaults` run needs the item registry (`item_sorting_tables::sort_set_defaults` reads its state), so the caller computes it. The same value when the type matches.
+5. **Armour set text is the caller's.** The tooltip text (`GetTooltipForSinglePiece`, `GetTooltipForWornArmor`) and the complete flag come from the set bonus strings (not in the Rust tree). Set membership is read from the set table; the port stops when the text is missing.
+6. **`AffixName` in part 3.** Part 3 does not call `AffixName`: the prefix name is in part 0's hover name (`LineText::hover_name`, the caller's `trs_lang` `affix_name`). 8e1f needed no new affix code.
+7. **`flag2`** (8e1d gap 4) is now read: the share hint. **`oldKB`** (8e1d gap 5) is now read: the prefix knockback line.
+8. **The hover item's knockback change** (8e1c gap 2: `kbGlove`, `kbBuff`, the shroomite stealth) is still the caller's: `LineEnv` takes the knockback as the caller gives it.
+9. **The draw record is not compared with vanilla.** The strings are the test keys (`LegacyTooltip.N`, `CommonItemTooltip.X[args]`), not English; the box geometry uses the synthetic font.
+
+### Decisions needed
+1. **Who resolves the armour set tooltip text and the complete flag** (gap 5): the caller at the hover path, from the set bonus strings in `trs_lang` (a language-layer step), or a later part? Until then a set piece hover stops with `Blocked`.
+2. **Journey sacrifice counts** (`ItemSacrifices`, a world/creative state): port it (a snapshot question), or the caller supplies `Sacrifice::Numbers` from the client's copy? Until then a journey hover in a sacrifice context stops with `Blocked`.
+3. **The journey colour** (gap 3): confirm (255, 120, 187) or give the XNA lerp.
+4. **8e1d decision 1** (the player's damage and crit inputs for the damage and crit lines) is still open; part 3 does not change it.
+
+### Split (plan 70 "8e1 scope")
+8e1a DONE (`9aa749d`), 8e1b DONE (`0457479`), 8e1c DONE (`9740a9d`), 8e1d DONE (`b105f55`), 8e1e DONE (`02a793b`), 8e1f DONE (`c73fb51`). Next: 8e1g (the buff tooltip, `f1df663`, below), then 8e1h (layer 39 part A; the world drop row's prefix and stack are the open decision there).
