@@ -9098,3 +9098,77 @@ Done in 8e3f (below). The portrait and corner draws come before the choice butto
 
 ### Handoff (to the close-out)
 8e3 is complete at compile-only level: parts a to d and f to l are in; e is BLOCKED by decision 2. The close-out (below) lists the open decisions.
+
+## 8e3 close-out (2026-12-16): compile-only, parts a to l (8e3e BLOCKED by decision 2); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no new snapshot field, no live driver, no vanilla compare
+
+### Parts (code commit; status commit)
+| part | what | code | status |
+|---|---|---|---|
+| a | NPC chat bubble (`DrawNPCChatBubble`), bubble half of layer 1.1 | `faf6737` | `c293803` (a and b) |
+| b | NPC chat panel frame and text (`Draw` without buttons and portrait, `DrawText`, `TextDisplayCache`) | `3b7cc36` | `c293803` (a and b) |
+| c | NPC choice buttons (`DrawButtons`, `PrepareInteractions` as the caller's list) | `d049fee` | `ee46273` (c, d, f) |
+| d | NPC portrait, corner item, nurse price text | `f7913b0` | `ee46273` (c, d, f) |
+| e | NPC interactions (`NPCInteractions`, 22 actions) | BLOCKED (decision 2) | none |
+| f | sign panel (`GUIChatDraw` gate, sign caret and IME, sign text edit, `SubmitSignText`) | `c56b688` | `ee46273` (c, d, f) |
+| g | hair window part A (open, cancel, gate, layout, scroll, arrows, clamp) | `f3dcf0d` | `7a3fcd8` |
+| h | hair window part B (price, buy and cancel, HSL picker, `hslToRgb` finding) | `f4dcb6c` | `d917e34` |
+| i | hair window part C (15-cell grid, body callback) | `e09f4e8` | `72c30d3` |
+| j | dresser window part A (open, save, cancel, gate and range, frame, Change and Cancel) | `7695029` | `57beb6d` |
+| k | dresser window part B (picker, six cells, preview record and body callback, voice box, voice pitch bar) | `93d2093` | `5419b60` |
+| l | layer drivers 19, 21, 22, 23 and the NPC chat composition | `589d6ab` | `9dd68e8` |
+
+Scope: `615d8cd` (the split and the twelve scope decisions). This close-out: the commit that adds this section.
+
+### What was not done
+- 8e3e (NPC interactions, `NPCInteractions.cs` 1-543 and `NPCInteraction.cs` 1-36) is BLOCKED by decision 2: the conditions and actions run managed or sim code; no port until the user decides which become commands. The labels come from the caller (8e3c, 8e3l `NpcChatIn::choices`).
+- The brief's "5+5 swatch buttons" (dresser, 8e3j finding 1) do not exist: the six cells are the swatches (8e3k).
+- No live driver and no vanilla compare: the draw records of 8e3a-8e3l check counts and presence on fixtures; the UI probe (`--mode ui-record`) is not run; no oracle run, no hash.
+
+### Open decisions (one list, deduplicated; none decided here)
+Sources of values (snapshot field or managed):
+1. **NPC chat text (`npcChatText`)**: a managed copy (proposal) or a snapshot field (a bump). Used by 8e3b, 8e3f, 8e3l gate. (scope decision 1)
+2. **NPC choices (`NPCInteractions`)**: which of the 22 actions become sim commands (a kind each, the user's OK) and which stay managed; 8e3e is blocked until then. The labels stay the caller's. (scope decision 2)
+3. **Portrait provider (`npcChatPortrait`, the `NPCPortraitProvider` table)**: port the table as data, or keep it managed. The body draw stays the caller's (8e3d). (scope decision 3)
+4. **Talk NPC (`talkNPC`)**: a snapshot field (a bump) or the managed caller value through op 15. Needed by the panel's `allowRichText`, `CanHoldConversation`, the hair and dresser gates and the tailor check. (scope decision 5)
+5. **Sign text (`Main.sign[]` text and `editSign`)**: a snapshot section (a bump) or a managed value. Needed by 8e3f and layer 19. (scope decision 6)
+6. **Window flags** `hairWindow`, `clothesWindow`, and the dresser position `interactedDresserTopLeftX/Y` (a sim or managed value; the range gate needs it): client-kept (proposal) or snapshot (a bump). (scope decision 8)
+7. **Unlock list** `Hairstyles.AvailableHairstyles` (achievement and save data, managed): a caller input until decided; its length past `hairStart` must be at least 15 in game (8e3i gap 4). (scope decision 7, the list part)
+
+Writes as command kinds (each the user's OK; none added):
+8. **Hair writes** (`SetHair`, `SetHairColor`, `Purchase`, the net sync `NetHairSync`): command kinds for the hair change and the purchase. (scope decision 7)
+9. **Dresser writes** (`SetClothesColor`, `SetSkinVariant`, `SetVoiceVariant`, `SetVoicePitch`, `CycleClothingStyle`, `CycleVoiceStyle`, `PlayVoiceSample`, `NetAppearanceSync`): command kinds for the appearance writes, and the cycles as managed or sim. (scope decision 9)
+10. **Sign submit** (`SubmitSignText`, net mode): a command or the managed send (8e3f). (scope decision 6)
+
+Client-kept UI values to confirm (decision 4 family; none is a snapshot field). Every state struct:
+11. `ButtonsState { last_hovered }` (NPC choices, 8e3c).
+12. `PortraitState { frame_counter }` (`npcChatPortraitFrameCounter`, 8e3d).
+13. `NpcChatState { buttons, portrait }` (8e3l, the layer's state, composed of 11 and 12).
+14. The NPC panel's blinker (`textBlinkerCount`, `textBlinkerState`, 8e3b) and the text cache (`TextDisplayCache`, 8e3b).
+15. `SignCaret` (sign caret, the blinker, 8e3f) and the sign's `editSign` text field (8e3f).
+16. `HairState { hair_start, h_bar, s_bar, l_bar, a_bar, sel_color, grab_color_slider, npc_chat_focus1, npc_chat_focus2, old_hair, old_color }` (8e3g-h).
+17. `DresserState { sel_clothes, old_clothes_color, old_clothes_style, old_voice_style, old_voice_pitch, sel_color, h_bar, s_bar, l_bar, grab_color_slider, npc_chat_focus1, npc_chat_focus2, dummy }` (8e3j-k).
+18. `DresserDummy` (the preview record: `width`, `height`, `skin_variant`, `voice_variant`, `voice_pitch`, `male`, `hair`, `hair_color`, `eye_color`, `skin_color`, `shirt_color`, `under_shirt_color`, `shoe_color`, `pants_color`): client-kept (proposal, decision 10 of the scope). A client-kept appearance record, drawn through the body draw.
+19. Shared globals (finding, 8e3j-2): vanilla shares `hBar`, `sBar`, `lBar`, `grabColorSlider`, `selColor`, `npcChatFocus1`, `npcChatFocus2` between the hair and the dresser windows; the port keeps two copies. Confirm the split.
+
+Window and gate rules:
+20. **Gate senses** (finding, 8e3l-7): the hair window cancels on `talkNPC == -1` and the dresser window on `talkNPC != -1`. Both are as vanilla. Confirm no change.
+21. **Tailor check** (type 353, the hair's `talkNPC` read) and `editChest` (client, 8d5): caller inputs.
+
+Vanilla quirk (finding, 8e3k):
+22. **Voice pitch quirk**: after the voice sample, vanilla writes the old VOICE VARIANT into the preview's PITCH (Main.cs 45579 and 45634). The port keeps it. Keep or fix (a difference the user must decide).
+
+Live-compare checks (vanilla compare not run):
+23. **Bubble zoom matrix** (scope decision 11): vanilla's bubble sets its own zoom matrix; the port's layer 1.1 is `ScaleType::Game`. Compare at the live check.
+24. **Button label size** (scope decision 12): `GetStringSize` parses colour tags; the port measures plain labels. Compare at the live check.
+25. **`Images/Chat` size** (8e3a): the bubble's texture size and origin. Compare at the live check.
+26. **FNA colour truncation** (decision 98 rule, used by 8e3j-k): `Utils.DrawInvBG` default colour, `Color * float`, `Color.Lerp` of the voice blips. The port truncates each channel. Confirm at the live compare.
+27. **Savings draw** (8e3h gap 2): `ItemSlot.DrawSavings` assumed equal to the choice buttons' horizontal coin draw. Confirm.
+28. **Hair text draw** (8e3h gap 3): the glyph origin rule of `DynamicSpriteFontExtensionMethods.DrawString` is the existing port's. Confirm.
+
+Caller callbacks and gaps (no decision, recorded):
+29. The bodies (portrait, hair, dresser preview) are caller callbacks; the animation steps (`PlayerFrame`) and the sound samples are the caller's.
+30. `UILinkPointNavigator` (gamepad link points, 2800-2812, 2600-2605, 2804-2813, 2803): not ported in 8e3c, g, i, j, k.
+31. `UpdateUnlocks` (8e3g gap 1) and the sign text: caller inputs.
+
+### Handoff
+8e3 closes compile-only. The next step is the user's decisions above (2 first, since 8e3e is blocked), then the live compare of 8e3a-8e3l (no run until the user says so, plan 70 "Waiting on the user").
