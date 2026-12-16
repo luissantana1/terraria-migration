@@ -6936,3 +6936,72 @@ The brief names the glow under `OnCraftItemGranted`. In pristine, `OnCraftItemGr
 - The gaps 1-2 above (the managed owned counts and `_currentRecipeBeingCrafted`), and the in-use state (gap 4).
 - The alchemy RNG and the prefix roll (decision 88 kept them declined).
 - The reforge (kind 12) is 8d6d, decision 86: the managed game rolls the prefix; the sim validates the click and the price.
+
+## 8d6d status (2026-12-15): the reforge click, kind 12 and entry 906, the VALIDATION SUBSET DONE (compile and unit tests only); every verdict declines, so nothing is native yet; no snapshot bump, no input bit, no CALL op, no ABI change, no live sender
+
+Code: commit `e04160c` (`rust/crates/terraria_rs/src/player/reforge_cmd.rs` new; `player.rs` (`PLAYER_ENTRY_REFORGE` 906, `PLAYER_LOCAL_CMD_REFORGE` 12, the item rows), `player/u56_slot.rs` (admission and dispatch; two assertions moved to 907), `player/shop_buy.rs` (`owner_coins`), `player/craft_cmd.rs` (one assertion moved to 907)). This section is the docs commit after it.
+
+### Pristine (what the click is)
+- The price (`Main.cs` 42527-42535): `reforgeItem.value * reforgeItem.stack`, x 0.8 with `discountAvailable`, x `PriceAdjustment`, / 3. The text draws it; the click uses the same value.
+- The click (`Main.cs` 42547-42550): `mouseLeftRelease && mouseLeft && reforgeCooldown <= 0 && player.BuyItem(price)`, then `ReforgeItemInReforgeSlot()` (`Main.cs` 42796): `ResetPrefix`, `Prefix(-2)`, popups, particles, sounds, and `reforgeCooldown = 60` on a top-tier roll.
+- `reforgeCooldown` is reset to 0 each frame the mouse is not over the button (`Main.cs` 42468-42476, the else branch).
+- `BuyItem(price)` (`Player.cs` 35748): the affordability is `CoinsCombineStacks(inventory 0..53 coins, banks) < price`, the same count as `shop_buy_coins`. A price of 0 succeeds (free reforge).
+
+### Command layout (exact)
+- Local command record: `kind` 12 (`PLAYER_LOCAL_CMD_REFORGE`), `reserved` 0.
+- `ints[0]` the price's low 32 bits (`price as u32 as i32`), `ints[1]` the high 32 bits (`price >> 32`; a negative high word declines), `ints[2]` the facts word `ReforgeWord`:
+
+| bits | field | source |
+|---|---|---|
+| 0 | the reforge menu is open | `InReforgeMenu` (sender; `talkNPC`, `InGuideCraftMenu` folded in; the sim has no `talkNPC`) |
+| 1 | `reforgeCooldown <= 0` | the managed cooldown (sender) |
+| 2 | `LocalPlayerHasPendingInventoryActions()` | sender |
+| 3..31 | reserved, must be 0 | a set bit (or a negative word) declines |
+
+- Entry: 906 (`PLAYER_ENTRY_REFORGE`, unit 56), args = the three ints as they are (`reforge_entry_args`), rows `PLAYER_ITEM_ROWS_ABI33` (the inventory, the carried row 59).
+- The sender sends a record only for a click the managed gate accepts (the mouse state is not in the word) and only with a reforge item in the slot (price > 0). The sim cannot check the item, so that part is the sender's contract.
+
+### Verdicts (`reforge_verdict`, pure over `ReforgeFacts`; in pristine order)
+1. `Malformed`: the price or the word does not decode (a negative high word, a negative word, a reserved bit).
+2. `Multiplayer`: `netMode != 0`. Conservative, as the craft does (decision 75): the multiplayer path stays managed. Pristine's block has no netMode test, so this is a decline, not a claim of a difference.
+3. `Pending`: pending inventory actions. Conservative: the pristine reforge button does NOT read `LocalPlayerHasPendingInventoryActions`. Re-check against pristine when the path is native (it must go, or be kept with a stated reason).
+4. `MenuClosed`: the sender's menu bit is clear, or `Player.chest != -1`, or `Main.npcShop != 0` (the managed draw closes the menu on these).
+5. `Cooldown`: `reforgeCooldown > 0` (the click is ignored).
+6. `ZeroPrice`: price 0. Pristine `BuyItem(0)` succeeds and reforges for free; the free path is not ported, so it declines.
+7. `CannotAfford`: `coins < price`, with `coins` = `shop_buy_coins` over the owner's rows (`shop_buy::owner_coins`; a bank without its 40 rows declines the entry).
+8. `AffordableNeedsApply`: the click is valid and the coins cover it. This is the one verdict that needs CALL op 14 (below), so it declines now.
+
+`start` decodes the arguments, reads the coins, runs the verdict and returns `PLAYER_ERR_DECLINED` for every verdict. Nothing is written; the managed reforge runs.
+
+### Proposed CALL op 14 (`SLOT_FX_REFORGE_APPLY`): PROPOSED ONLY, NOT approved, NOT in the code
+Needed before `AffordableNeedsApply` can run natively. Two parts:
+- **Native:** the coin removal (`shop_coins::buy_item` over the owner's rows, the same as the shop buy; the rows are written as in 8d5f), before the call.
+- **Host (CALL 866 op 14):** `ReforgeItemInReforgeSlot()` on the managed side (the prefix roll `Prefix(-2)` with the managed `Main.rand`, the popups, the particles, the sounds, `reforgeCooldown = 60` on a top-tier roll). Operands: `i2` the price's low word, `i3` the high word (for the record and a check against the managed price). Number 14 (the next free after 13; 8 stays reserved).
+- Ordering: vanilla runs `BuyItem` (the coins removed) then `ReforgeItemInReforgeSlot`; the native part keeps that order.
+
+### Decisions the user must make (none taken here)
+1. **Approve CALL op 14** (`SLOT_FX_REFORGE_APPLY`, above), or keep the reforge managed for good.
+2. **The price is trusted from the sender.** The sim cannot see the reforge slot (decision 87), so it cannot re-derive `value * stack` with the discount and the price adjustment. Options: (a) keep the sender as the authority (the current design; the price arg is checked only for sign and affordability), (b) a snapshot field for the reforge slot's value and stack (a bump, ask first), (c) decline until the slot is native. The user chooses.
+3. **Confirm decision 89 for kind 12** (pending, as the other kinds 81-85).
+4. **Conservative declines to confirm:** `Multiplayer`, `Pending` (not read by pristine), `ZeroPrice`.
+5. **The prefix roll** is the managed `Main.rand` (decision 86): a native roll would need the shared generator (decision 86, 'until a shared generator exists').
+
+### Guide menu: nothing to build (checked)
+- The sim has no guide state: `Main.guideItem` and `InGuideCraftMenu` are managed (decision 87). No `guide` or `reforge` name exists in the sim crates except a comment in `u56_slot.rs` and the client's pip layout.
+- The client's pip layout (`trs_ui::crafting_pips`) already takes `in_guide_craft_menu` and `in_reforge_menu` as caller inputs (8d6b-2). Nothing to build there.
+- **Open conflict:** the 8d6a2 gap list (above) says "the guide menu (`Main.InGuideCraftMenu`: the grid container is 130 high there, not built, 8d6d)". Decision 87 keeps the guide item managed, and this part is the reforge only. The 130-high grid container is therefore left unbuilt: it is a draw of the guide menu, which decision 87 does not port now. The user should confirm that it stays managed (or name it for a later part).
+
+### Checks (commands and results; compile and unit tests only, decision 63)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 33.63s` (first run, with the wiring; warnings are the existing ones, none from the new file).
+- `cd rust && timeout 100 cargo test --release --lib -p terraria_rs reforge`: `test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 1795 filtered out; finished in 0.00s` (the 11 new tests: the kind and entry wiring, the price words, the word codec, malformed, multiplayer, pending, menu closed, cooldown, zero price, affordability at the boundary, and a price above 32 bits).
+- `cd rust && timeout 100 cargo test --release --lib -p terraria_rs craft`: `test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 1776 filtered out; finished in 0.04s`.
+- The first full crate run had one failure, the old assertion `kind_9_and_entry_903_are_wired` (`903 + 3` is now admitted, 906). Moved to `903 + 4` (907) and the message updated. The two other stale assertions (`craft_cmd` and `kind_10`) were moved in the same change.
+- `cd rust && timeout 100 cargo test --release --lib -p terraria_rs`: `test result: ok. 1806 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.65s`.
+- `cd rust && cargo build --release --workspace` (after the fix): `Finished \`release\` profile [optimized] target(s) in 37.77s` (no errors).
+- `tools/build-server.sh` and `tools/build-host.sh`: NOT run; no C# file changed.
+- Not run, by the rule: sweeps, censuses, batteries, oracle runs, probes.
+- Not touched: `server/`, `host/`, `CLAUDE.md`, `VALIDATION_RULES.md`, the snapshot (still v54), the input bits, the CALL ops (still 8-13), the ABI, the client values.
+
+### Handoff
+- Next (needs the user's go): decision 1 (op 14) and decision 2 (the price trust). Until then the reforge is managed, as before.
+- The full gate set for 8d (decision 63) runs at the end of 8d, on the user's go.
