@@ -8625,3 +8625,49 @@ No other difference was added. The roll now follows the pristine loop, and the k
 - Achievement snippet (D15): after 15b.
 - `hsl_to_rgb` rounding check (see above).
 - Visual and vanilla compare of the chat: waits for the playable client and the user's go.
+
+## 8e1 follow-up D status (2026-12-16): CALL ops 15 and 16 DONE (compile and unit tests only), kinds 14 and 15 yield their op after the native checks; code `2f22c43`; no snapshot bump, no input bit, no new command kind, no ABI change beyond the two CALL ops, no client value, no live sender
+
+Decision 101 (approved): `SLOT_FX_NPC_TALK` = 15 and `SLOT_FX_ELDER_SLIME_FREE` = 16. Code: `player.rs` (the two constants, after `REFORGE_FX_FREE`), `player/npc_talk_cmd.rs` (kind 14: `TalkVerdict::ShimmerTransparent`, `P_NPC_TALK_AFTER` = 1, `npc_talk_call`, `drive`), `player/elder_slime_free_cmd.rs` (kind 15: `FreeVerdict::ShimmerTransparent`, `P_ELDER_SLIME_FREE_AFTER` = 1, `elder_slime_free_call`, `drive`), `player/u56_slot.rs` (the resume arms, as kind 12's), `csharp/common/PortDiag/PlayerSlotCalls.cs` (`SlotCall.NpcTalk`, `SlotCall.ElderSlimeFree`, the two executors, the reflection handle `_tryFreeingElderSlime`).
+
+### Op layouts (exact)
+- **Op 15 `SLOT_FX_NPC_TALK`:** `OutWriter::call(PLAYER_CALL_SLOT_FX)`: `ints[0]` 866, `ints[1]` 15, `ints[2]` i2 the NPC slot, `ints[3]` i3 the flags, reserved and must be 0 (the gamepad state is read on the managed side, so it is not sent). Four ints.
+- **Op 16 `SLOT_FX_ELDER_SLIME_FREE`:** `ints[0]` 866, `ints[1]` 16, `ints[2]` i2 the NPC slot. Three ints.
+
+### What is native
+- **Kind 14 (talk):** the whole verdict (`Malformed`, `NoNpc`, `ShimmerTransparent`, `ElderSlime`, `NotHoverable`, `NoHover`, `NotTarget`, `Dead`, `NoClick`, `AlreadyTalking`, `TileInteraction`), then op 15 on `Talk`. The sim writes no field before the op (`talkNPC` is not a sim field), so there is no native effect to undo.
+- **Kind 15 (elder slime):** the verdict (`Malformed`, `NoNpc`, `ShimmerTransparent`, `NotElderSlime`, `NoHover`, `Dead`, `NoClick`, `AlreadyTalking`, `TileInteraction`, `NoSlime`), then op 16 on `Free`. The item 327 take is NOT split out as a native row write: it is part of the managed `TryFreeingElderSlime`, so the whole free is the op.
+- Both resume arms return DONE after the op (`drive`, `finish(done())`), as kind 12 does.
+
+### What the executors do (`PlayerSlotCalls.cs`, local player only)
+- **Op 15 (pristine order, Main.cs 43966-43979):** declines (nothing runs) unless `flags == 0`, the slot is in range, the NPC is active, not `CurrentlyShimmerTransparent()`, not type 685, the player is alive, `talkNPC != slot`, and `tileInteractionHappened` is false. Then `Main.npcChatRelease = false`; on the gamepad `releaseInventory = false`; `IngameUIWindows.CloseAll(quiet: true)`; `dropItemCheck()`; `SetTalkNPC(slot)`; `Main.npcChatText = GetChat()`; `SoundEngine.PlaySound(24)`.
+- **Op 16 (pristine order, Main.cs 43922-43935):** declines unless the slot is in range, the NPC is active, not shimmer-transparent, type 685, alive, `talkNPC != slot`, no tile interaction. Then `npcChatRelease = false` (gamepad: `releaseInventory = false`); `TryFreeingElderSlime(slot)` (private static, reflection; the item take); if it returns false the executor declines, as vanilla does nothing after a failed take; otherwise `NPC.TransformElderSlime(slot)`, then `PlaySound(22)`.
+- The brief named a `releaseUseTile` flag: the pristine branch does not set it. The flags the vanilla branch sets are `npcChatRelease` and, on the gamepad, `releaseInventory`, and that is what the executors set.
+
+### Shimmer-transparent check (the kind 14 gap from 8e1 follow-up C, gap 2)
+- Pristine `HoverOverNPCs` (Main.cs 43888): `if (!nPC.active || nPC.CurrentlyShimmerTransparent()) continue;`. The skip applies before any type or click branch, so it covers kind 15 too.
+- The sim cannot read this: `NpcPeer` (the player-side row, `npc.rs` 913) has no shimmer field, and the full NPC record's `shimmer_transparency` is not in the player context. Adding an `NpcPeer` field is an ABI change, so it was NOT done.
+- **Chosen path (a DECISION for the user):** a sender-computed facts bit, the same mechanism as the reach and the 651 count. Kind 14 facts bit 6 `shimmer_transparent` (was reserved; bits 7..31 now reserved). Kind 15 facts bit 4 `shimmer_transparent` (was reserved; bits 5..31 now reserved). A set bit declines with `ShimmerTransparent`, before the type checks. This is a layout change to two reserved command bits; no live sender exists, so nothing in the game changes. If the user refuses it, the fallback is to decline every `Talk`/`Free` (op 15/16 never yields), which is a loss of the feature, not a vanilla difference.
+
+### Risks named
+- **Executor declines after the op:** no native effect comes before the op, so a decline loses no coins and no items. The click simply does not happen. For op 16 this can happen if `TryFreeingElderSlime` finds no item (the sender's `has_slime` fact was stale): the click is consumed (`npcChatRelease = false` is set before the take, as vanilla does) and nothing else runs. The sender must send only for a click the managed gate accepts.
+- **Loop breaks (sender contract, not in the verdict):** pristine `HoverOverNPCs` breaks out of the NPC loop after the first hovered NPC that sets `mouseText` (Main.cs 43999, 44004). A talk or free command for an NPC the managed loop would never reach (an earlier NPC already broke the loop) would act on it natively. The sender must send only for the NPC the loop reaches.
+- **Multiplayer:** kind 14 and 15 do not decline on `netMode` (kind 13 and kind 12 do). Op 16's `TransformElderSlime` sends a net message in multiplayer, managed, so it is vanilla there too. The multiplayer rule for kinds 14 and 15 is still the user's to confirm.
+
+### Checks (commands and results, verbatim)
+- `cd rust && cargo build --release --workspace`: the first run compiled the changed code with no `error` (only the existing warnings); the check run after the last edit: `    Finished \`release\` profile [optimized] target(s) in 0.03s`.
+- `timeout 100 cargo test --release --lib -p terraria_rs`: first run failed to compile (packed-field references in the new tests, fixed); then two decline tests failed (the closure did not set the record's `dead` and `tileInteractionHappened`, fixed); final: `test result: ok. 1849 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s`.
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710` (the same count as before this step: no new C# warning).
+- `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715` (the same count).
+- The build scripts compile `csharp/common` directly, so `server/` and `host/` were not hand-edited and need no change.
+- Not run, by the rule: sweeps, batteries, oracle runs, C# play tests.
+
+### Tests added or changed
+- `npc_talk_cmd.rs`: the shimmer skip before the type checks (kind 14); `talk_yields_op_15_then_done_on_resume` (operands `[866, 15, 7, 0]`, phase 1, the record unchanged, DONE); `every_other_verdict_declines_in_the_entry` (click off, dead, tile interaction, shimmer, elder slime, slot out of range, malformed word); the reserved bit 7 and the shimmer bit 6 in the facts word.
+- `elder_slime_free_cmd.rs`: the shimmer skip (kind 15); `a_valid_click_is_free_and_yields_op_16_then_done` (operands `[866, 16, 9]`); `every_other_verdict_declines_in_the_entry`; the reserved bit 5 and the shimmer bit 4.
+- The "not wired" assertions (907-910) are unchanged: no entry was added.
+
+### What is left
+- **No live sender** for kinds 14 and 15 (the C# side does not send them yet). The sender computes the facts words, including the new shimmer bits, and must send only for a click the managed gate accepts.
+- **The user's decisions:** (1) the shimmer fact as a sender facts bit (kind 14 bit 6, kind 15 bit 4) instead of an `NpcPeer` field; (2) the multiplayer rule for kinds 14 and 15; (3) the flags of op 15 are reserved (0), with the gamepad read on the managed side (no bit for it in the sim).
+- The `hsl_to_rgb` rounding check and the 8e2m chat commands (kind 16) are unchanged by this step.
