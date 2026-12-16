@@ -831,6 +831,9 @@ pub const PLAYER_ENTRY_REFORGE: i32 = 906;
 /// Kind M `RESPAWN_SKIP` (plan 70 8e1 follow-up C, decision 95): the jump on the death screen, `Player.SkipRespawnTime`, run as entry
 /// [`PLAYER_ENTRY_RESPAWN_SKIP`]. Native (sim fields only: `respawnTimer`, `releaseJump`); see `player/respawn_skip_cmd.rs`.
 pub const PLAYER_ENTRY_RESPAWN_SKIP: i32 = 907;
+/// Kind N `NPC_TALK` (plan 70 8e1 follow-up C, decision 95): the town NPC chat click (`HoverOverNPCs`), run as entry
+/// [`PLAYER_ENTRY_NPC_TALK`]. Validation only: every verdict declines (`SetTalkNPC` and its host effects are managed; see `player/npc_talk_cmd.rs`).
+pub const PLAYER_ENTRY_NPC_TALK: i32 = 908;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1788,6 +1791,9 @@ pub const PLAYER_LOCAL_CMD_REFORGE: u16 = 12;
 /// entry [`PLAYER_ENTRY_RESPAWN_SKIP`]. `ints[0]` the facts word of `player/respawn_skip_cmd.rs` (`SkipWord`: bit 0 `AllowsRespawnTimerSkip()`,
 /// bit 1 the jump edge), `ints[1]` and `ints[2]` reserved (0). No input bit.
 pub const PLAYER_LOCAL_CMD_RESPAWN_SKIP: u16 = 13;
+/// Kind N `NPC_TALK` (plan 70 8e1 follow-up C, decision 95): the town NPC chat click, run as entry [`PLAYER_ENTRY_NPC_TALK`].
+/// `ints[0]` the NPC slot, `ints[1]` the facts word of `player/npc_talk_cmd.rs` (`TalkWord`), `ints[2]` reserved (0). No input bit.
+pub const PLAYER_LOCAL_CMD_NPC_TALK: u16 = 14;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2839,6 +2845,7 @@ pub mod craft_cmd;
 pub mod craft_native;
 pub mod reforge_cmd;
 pub mod respawn_skip_cmd;
+pub mod npc_talk_cmd;
 pub mod pick_movement;
 pub(crate) mod minecart;
 pub(crate) mod minecart_table;
