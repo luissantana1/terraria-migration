@@ -572,12 +572,11 @@ internal static unsafe class SimSnapshotSweep
 	// (SimHost.BuildUi, run again after the tick). SNAP_UI_NEG=1 inverts the managed local slot byte: every tick must then mismatch.
 	internal static readonly bool UiNeg = PortDiagEnv.Get("SNAP_UI_NEG") == "1";
 	private static long _uiTicks, _uiBytesCompared;
-	private static readonly byte[] _uiGot = new byte[SimHost.UiSize];
-	private static readonly byte[] _uiWant = new byte[SimHost.UiSize];
 
-	// Version 56 (plan 70 "8e3 v56", decision 107): the chat tail (talkNPC, npcChatText, editSign, the open sign and its text) is in
-	// the same byte compare. The counters below show how often each group is set; a mismatch names its group.
-	private static long _uiTalkTicks, _uiChatTicks, _uiChatTruncTicks, _uiSignTicks, _uiEditTicks;
+	// Version 56 (plan 70 "8e3 v56", decision 107): the chat tail (talkNPC, npcChatText, editSign, the open sign index) is in the same
+	// byte compare. Version 57 (plan 70 "8e3 v57", decision 116): the record (the hovered sign index, the open sign's text, the hovered
+	// sign's text, the edit text, each uncapped) too. The counters show how often each group is set; a mismatch names its group.
+	private static long _uiTalkTicks, _uiChatTicks, _uiChatTruncTicks, _uiSignTicks, _uiEditTicks, _uiHoverTicks, _uiLongTicks;
 
 	private static string UiGroupName(int i)
 	{
@@ -585,32 +584,45 @@ internal static unsafe class SimSnapshotSweep
 		if (i < SimHost.UiNpcChatAt) return "talk_npc";
 		if (i < SimHost.UiEditSignAt) return "npc_chat_text";
 		if (i < SimHost.UiSignIndexAt) return "edit_sign";
-		if (i < SimHost.UiSignTextAt) return "sign_index";
-		return "sign_text";
+		if (i < SimHost.UiRecordAt) return "sign_index";
+		if (i < SimHost.UiRecordAt + 4) return "hover_sign_index";
+		return "sign, hover and edit text record";
 	}
 
 	private static void CheckUi()
 	{
-		int status = SimHost.ReadUi(_uiGot);
-		if (status != SimHost.UiSize) { Miss("ui read status " + status); return; }
-		SimHost.BuildUi(_uiWant);
+		byte[] got = SimHost.ReadUiBytes();
+		if (got == null) { Miss("ui read failed at tick " + SimHost.Tick); return; }
+		byte[] want = SimHost.BuildUi();
 		_uiTicks++;
-		_uiBytesCompared += SimHost.UiSize;
-		if (BitConverter.ToInt32(_uiWant, SimHost.UiTalkAt) >= 0) _uiTalkTicks++;
-		if (_uiWant[SimHost.UiNpcChatAt + 1] != 0 || _uiWant[SimHost.UiNpcChatAt + 2] != 0) _uiChatTicks++;
-		if (_uiWant[SimHost.UiNpcChatAt] != 0) _uiChatTruncTicks++;
-		if (BitConverter.ToInt32(_uiWant, SimHost.UiSignIndexAt) >= 0) _uiSignTicks++;
-		if (_uiWant[SimHost.UiEditSignAt] == 1) _uiEditTicks++;
+		_uiBytesCompared += want.Length;
+		if (BitConverter.ToInt32(want, SimHost.UiTalkAt) >= 0) _uiTalkTicks++;
+		if (want[SimHost.UiNpcChatAt + 1] != 0 || want[SimHost.UiNpcChatAt + 2] != 0) _uiChatTicks++;
+		if (want[SimHost.UiNpcChatAt] != 0) _uiChatTruncTicks++;
+		if (BitConverter.ToInt32(want, SimHost.UiSignIndexAt) >= 0) _uiSignTicks++;
+		if (want[SimHost.UiEditSignAt] == 1) _uiEditTicks++;
+		if (BitConverter.ToInt32(want, SimHost.UiRecordAt) >= 0) _uiHoverTicks++;
+		// The record's three texts: any of them longer than 1024 bytes counts as a long-text tick.
+		long at = SimHost.UiRecordAt + 4;
+		bool longText = false;
+		for (int t = 0; t < 3 && at + 4 <= want.Length; t++)
+		{
+			long n = BitConverter.ToUInt32(want, (int)at);
+			if (n > 1024) longText = true;
+			at += 4 + n;
+		}
+		if (longText) _uiLongTicks++;
 		// SNAP_UI_NEG=1 inverts the managed local slot byte and the talk NPC's first byte: every tick must then mismatch.
 		if (UiNeg)
 		{
-			_uiWant[0] = (byte)(_uiWant[0] ^ 0xff);
-			_uiWant[SimHost.UiTalkAt] = (byte)(_uiWant[SimHost.UiTalkAt] ^ 0xff);
+			want[0] = (byte)(want[0] ^ 0xff);
+			want[SimHost.UiTalkAt] = (byte)(want[SimHost.UiTalkAt] ^ 0xff);
 		}
-		for (int i = 0; i < _uiWant.Length; i++)
+		if (got.Length != want.Length) { Miss("ui length got " + got.Length + " want " + want.Length + " at tick " + SimHost.Tick); return; }
+		for (int i = 0; i < want.Length; i++)
 		{
-			if (_uiGot[i] == _uiWant[i]) continue;
-			Miss("ui byte " + i + " (" + UiGroupName(i) + ") got " + _uiGot[i] + " want " + _uiWant[i] + " at tick " + SimHost.Tick);
+			if (got[i] == want[i]) continue;
+			Miss("ui byte " + i + " (" + UiGroupName(i) + ") got " + got[i] + " want " + want[i] + " at tick " + SimHost.Tick);
 			return;
 		}
 	}
@@ -626,7 +638,7 @@ internal static unsafe class SimSnapshotSweep
 		if (!On) return;
 		SmartCursorOracle.Report();
 		Console.WriteLine("[SIM] snapshot sweep stations (v54): ticks " + _stTicks + ", ticks with a station set " + _stSet + ", station bits compared " + _stBits + (StationsNeg ? " (NEG)" : ""));
-		Console.WriteLine("[SIM] snapshot sweep ui (v56): ticks " + _uiTicks + ", bytes compared " + _uiBytesCompared + ", talk ticks " + _uiTalkTicks + ", npc chat ticks " + _uiChatTicks + " (truncated " + _uiChatTruncTicks + "), sign ticks " + _uiSignTicks + " (editing " + _uiEditTicks + ")" + (UiNeg ? " (NEG)" : ""));
+		Console.WriteLine("[SIM] snapshot sweep ui (v57): ticks " + _uiTicks + ", bytes compared " + _uiBytesCompared + ", talk ticks " + _uiTalkTicks + ", npc chat ticks " + _uiChatTicks + " (truncated " + _uiChatTruncTicks + "), sign ticks " + _uiSignTicks + " (editing " + _uiEditTicks + ", hovered " + _uiHoverTicks + "), texts over 1024 bytes " + _uiLongTicks + " ticks" + (UiNeg ? " (NEG)" : ""));
 		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + ", open shop " + _contOpenShop + ", npcShop ticks " + _contNpcShopTicks + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + ", shop " + _contShopNonEmpty + "), container scalars " + _contScalarsChecked + ", bank coin totals " + _contCoinsChecked + " (ticks with coins " + _contCoinTicks + "), shop custom prices " + _contCustomChecked + " (ticks with a custom price " + _contCustomTicks + ", rows " + _contCustomRows + "), pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), client-effect ticks " + _cfxTicks + " (rows " + _cfxRowsCompared + ", skipped without SIM_EFFECTS " + _cfxSkippedTicks + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }

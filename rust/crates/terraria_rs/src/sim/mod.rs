@@ -729,16 +729,18 @@ pub extern "C" fn trs_sim_station_tiles(out: *mut i32, cap: i32) -> i32 {
     n as i32
 }
 
-/// Set the UI section of the snapshot being built (version 56: plan 70 "8e3 v56", decision 107; the v55 part is plan 70 "8e1 follow-up B", decision 94): `bytes` is the packed
-/// section ([`snapshot::UI_SIZE`] bytes, the layout of `UiSection`). The bytes are validated (a reserved bit, a bad expert byte or
-/// a local field with no local player is [`SIM_BAD_ARGUMENT`]) and replace the section every tick.
+/// Set the UI section of the snapshot being built (version 57: plan 70 "8e3 v57", decision 116; v56 plan 70 "8e3 v56", decision 107; the
+/// v55 part is plan 70 "8e1 follow-up B", decision 94): `bytes` is the packed section (the layout of `UiSection`): its
+/// [`snapshot::UI_FIXED_SIZE`] fixed bytes and then the variable record, `len` bytes in all. The bytes are validated (a reserved
+/// bit, a bad expert byte, a local field with no local player, a malformed or truncated record is [`SIM_BAD_ARGUMENT`]) and
+/// replace the section every tick.
 #[no_mangle]
 pub extern "C" fn trs_sim_snapshot_push_ui(bytes: *const u8, len: i32) -> i32 {
-    if bytes.is_null() || len != snapshot::UI_SIZE as i32 {
+    if bytes.is_null() || len < snapshot::UI_FIXED_SIZE as i32 {
         return SIM_BAD_ARGUMENT;
     }
     guard(|| {
-        let slice = unsafe { crate::ffi_slice::slice(bytes, snapshot::UI_SIZE) };
+        let slice = unsafe { crate::ffi_slice::slice(bytes, len as usize) };
         match snapshot::UiSection::decode(slice) {
             Ok(section) => {
                 with_sim(|s| s.snapshots.back_mut().ui = section);
@@ -749,33 +751,35 @@ pub extern "C" fn trs_sim_snapshot_push_ui(bytes: *const u8, len: i32) -> i32 {
     })
 }
 
-/// Read the UI section of the latest published snapshot (version 56) as its packed bytes: writes [`snapshot::UI_SIZE`] bytes to
-/// `out` (`cap` must be at least that, else [`SIM_WRONG_SIZE`]) and returns the byte count.
+/// Read the UI section of the latest published snapshot (version 57) as its packed bytes: writes the whole section (its fixed part
+/// and its record) to `out` and returns the byte count. `cap` must be at least that count, else [`SIM_WRONG_SIZE`] is returned and
+/// nothing is written: the caller grows its buffer and asks again.
 #[no_mangle]
 pub extern "C" fn trs_sim_snapshot_read_ui(out: *mut u8, cap: i32) -> i32 {
     if out.is_null() && cap > 0 {
         return SIM_BAD_ARGUMENT;
     }
-    if cap < snapshot::UI_SIZE as i32 {
-        return SIM_WRONG_SIZE;
-    }
     guard(|| {
         with_sim(|s| {
             let bytes = s.snapshots.read().ui.encode();
+            if cap < 0 || (cap as usize) < bytes.len() {
+                return SIM_WRONG_SIZE;
+            }
             unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, bytes.len()) };
-            snapshot::UI_SIZE as i32
+            bytes.len() as i32
         })
     })
 }
 
-/// The sizes of the UI section (version 56): its byte count, and the player, NPC and item slot counts.
+/// The sizes of the UI section (version 57): the byte count of its fixed part (the record adds the rest), and the player, NPC and
+/// item slot counts.
 #[no_mangle]
 pub extern "C" fn trs_sim_ui_layout(size: *mut i32, players: *mut i32, npcs: *mut i32, items: *mut i32) -> i32 {
     if size.is_null() || players.is_null() || npcs.is_null() || items.is_null() {
         return SIM_BAD_ARGUMENT;
     }
     unsafe {
-        *size = snapshot::UI_SIZE as i32;
+        *size = snapshot::UI_FIXED_SIZE as i32;
         *players = snapshot::UI_PLAYER_SLOTS as i32;
         *npcs = snapshot::UI_NPC_SLOTS as i32;
         *items = snapshot::UI_ITEM_SLOTS as i32;

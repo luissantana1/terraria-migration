@@ -442,7 +442,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 56;
+	internal const uint SnapVersion = 57;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -542,8 +542,8 @@ internal static unsafe class SimHost
 		ok &= trs_sim_stations_layout(out stSize, out stTiles) == 0 && stSize == StationsSize && stTiles == StationTileCount;
 		// Version 55 (decision 94): the UI section's byte count and its slot counts; the managed NPC slots must fit the section.
 		int uiSize, uiPlayers, uiNpcs, uiItems;
-		ok &= trs_sim_ui_layout(out uiSize, out uiPlayers, out uiNpcs, out uiItems) == 0 && uiSize == UiSize && uiPlayers == UiPlayerSlots && uiNpcs == UiNpcSlots && uiItems == UiItemSlots && Main.maxNPCs <= UiNpcSlots;
-		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " containers=" + contRows + "/" + ContainerRows + " containerRow=" + contRow + "/" + sizeof(NativeItemRow) + " scalars=" + contScalars + "/" + sizeof(NativeContainerScalars) + " containerHeader=" + contHeader + "/" + sizeof(NativeContainerHeader) + " containerCustom=" + contCustom + "/" + sizeof(NativeShopCustom) + " pulse=" + pulseSlots + "/" + PulseSlots + " pulseHeader=" + pulseHeader + "/1" + " clientFx=" + fxRow + "/" + sizeof(NativeEffect) + " clientFxMax=" + fxMax + "/" + ClientFxMax + " stations=" + stSize + "/" + StationsSize + " stationTiles=" + stTiles + "/" + StationTileCount + " ui=" + uiSize + "/" + UiSize + " uiPlayers=" + uiPlayers + "/" + UiPlayerSlots + " uiNpcs=" + uiNpcs + "/" + UiNpcSlots + " uiItems=" + uiItems + "/" + UiItemSlots + " version=" + snapVersion);
+		ok &= trs_sim_ui_layout(out uiSize, out uiPlayers, out uiNpcs, out uiItems) == 0 && uiSize == UiFixedSize && uiPlayers == UiPlayerSlots && uiNpcs == UiNpcSlots && uiItems == UiItemSlots && Main.maxNPCs <= UiNpcSlots;
+		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " containers=" + contRows + "/" + ContainerRows + " containerRow=" + contRow + "/" + sizeof(NativeItemRow) + " scalars=" + contScalars + "/" + sizeof(NativeContainerScalars) + " containerHeader=" + contHeader + "/" + sizeof(NativeContainerHeader) + " containerCustom=" + contCustom + "/" + sizeof(NativeShopCustom) + " pulse=" + pulseSlots + "/" + PulseSlots + " pulseHeader=" + pulseHeader + "/1" + " clientFx=" + fxRow + "/" + sizeof(NativeEffect) + " clientFxMax=" + fxMax + "/" + ClientFxMax + " stations=" + stSize + "/" + StationsSize + " stationTiles=" + stTiles + "/" + StationTileCount + " ui=" + uiSize + "/" + UiFixedSize + " (fixed, plus the record) uiPlayers=" + uiPlayers + "/" + UiPlayerSlots + " uiNpcs=" + uiNpcs + "/" + UiNpcSlots + " uiItems=" + uiItems + "/" + UiItemSlots + " version=" + snapVersion);
 		return ok;
 	}
 
@@ -908,13 +908,15 @@ internal static unsafe class SimHost
 	internal const int UiChatBuf = 1024, UiChatHead = 3;
 	internal const byte UiChatTruncated = 1;
 	internal const int UiTalkAt = UiBaseSize, UiNpcChatAt = UiTalkAt + 4, UiEditSignAt = UiNpcChatAt + UiChatHead + UiChatBuf;
-	internal const int UiSignIndexAt = UiEditSignAt + 1, UiSignTextAt = UiSignIndexAt + 4;
-	internal const int UiSize = UiSignTextAt + UiChatHead + UiChatBuf;
+	internal const int UiSignIndexAt = UiEditSignAt + 1;
+	// Version 57 (plan 70 "8e3 v57", decision 116): the fixed part ends at UiRecordAt. The variable record follows: i32 the hovered
+	// sign index (Main.signHover, -1 none), then three texts, each a u32 byte length and that many UTF-8 bytes, never cut: the open
+	// sign's text, the hovered sign's text, and the edit text (Main.npcChatText while Main.editSign, else empty). UiTextMax is the
+	// parse limit on each length (the Rust side refuses a longer one).
+	internal const int UiRecordAt = UiSignIndexAt + 4, UiFixedSize = UiRecordAt, UiTextHead = 4, UiTextMax = 16 << 20;
 	internal const byte UiLocalPvpDeath = 1, UiLocalSkipAllowed = 2, UiLocalDetectCreature = 4, UiLocalStinky = 8, UiLocalMagicQuiver = 16, UiLocalSpaceGun = 32;
 	internal const byte UiWorldDownedPlantBoss = 1, UiWorldTenthAnniversary = 2;
 	internal const byte UiPlayerHostile = 1, UiPlayerMouseInterface = 2, UiNpcTown = 1, UiNpcHunterFriendly = 2;
-	private static readonly byte[] _uiBytes = new byte[UiSize];
-	private static readonly byte[] _uiRead = new byte[UiSize];
 
 	private static void PutI32(byte[] b, int at, int v) { WriteU32(b, at, (uint)v); }
 	private static void PutF32(byte[] b, int at, float v) { WriteU32(b, at, BitConverter.ToUInt32(BitConverter.GetBytes(v), 0)); }
@@ -938,11 +940,37 @@ internal static unsafe class SimHost
 		Buffer.BlockCopy(utf8, 0, b, at + UiChatHead, len);
 	}
 
-	// The managed truth of the UI section, written into b (UiSize bytes). The sweep calls it again to compare.
-	internal static void BuildUi(byte[] b)
+	// Version 57: a variable text at `at`: u32 byte length, then the UTF-8 bytes, never cut. Returns the offset after it.
+	private static int PutText(byte[] b, int at, byte[] utf8)
 	{
-		Array.Clear(b, 0, b.Length);
+		WriteU32(b, at, (uint)utf8.Length);
+		Buffer.BlockCopy(utf8, 0, b, at + UiTextHead, utf8.Length);
+		return at + UiTextHead + utf8.Length;
+	}
+
+	private static byte[] Utf8(string text)
+	{
+		return System.Text.Encoding.UTF8.GetBytes(text ?? "");
+	}
+
+	// The managed truth of the UI section: the fixed part and its record (version 57), a new array of its exact size. The sweep
+	// calls it again to compare.
+	internal static byte[] BuildUi()
+	{
+		// Version 57: the texts come first, their lengths size the array (no cut anywhere).
 		int slot = ItemOwnerSlot();
+		Player lp = slot >= 0 ? Main.player[slot] : null;
+		int sign = lp != null ? lp.sign : -1;
+		if (sign < 0 || sign >= global::Terraria.Sign.maxSigns) sign = -1;
+		int hover = Main.signHover;
+		if (hover < -1 || hover >= global::Terraria.Sign.maxSigns) hover = -1;
+		global::Terraria.Sign open = sign >= 0 ? Main.sign[sign] : null;
+		global::Terraria.Sign hovered = hover >= 0 ? Main.sign[hover] : null;
+		byte[] openUtf8 = Utf8(open != null ? open.text : null);
+		byte[] hoverUtf8 = Utf8(hovered != null ? hovered.text : null);
+		byte[] editUtf8 = Utf8(Main.editSign ? Main.npcChatText : null);
+		byte[] b = new byte[UiFixedSize + 4 + 3 * UiTextHead + openUtf8.Length + hoverUtf8.Length + editUtf8.Length];
+		Array.Clear(b, 0, b.Length);
 		b[0] = slot < 0 ? ItemOwnerNone : (byte)slot;
 		byte world = 0;
 		if (NPC.downedPlantBoss) world |= UiWorldDownedPlantBoss;
@@ -1013,27 +1041,40 @@ internal static unsafe class SimHost
 			PutI32(b, at + 2, it.inner.rare);
 		}
 		// Version 56: the talk NPC and the open sign are the local player's (-1 with none); the chat text and editSign are global.
-		Player lp = slot >= 0 ? Main.player[slot] : null;
-		int sign = lp != null ? lp.sign : -1;
-		if (sign < 0 || sign >= global::Terraria.Sign.maxSigns) sign = -1;
 		PutI32(b, UiTalkAt, lp != null ? lp.talkNPC : -1);
 		PutI32(b, UiSignIndexAt, sign);
 		PutChatText(b, UiNpcChatAt, Main.npcChatText);
 		b[UiEditSignAt] = Main.editSign ? (byte)1 : (byte)0;
-		global::Terraria.Sign open = sign >= 0 ? Main.sign[sign] : null;
-		PutChatText(b, UiSignTextAt, open != null ? open.text : null);
+		// Version 57: the variable record at UiRecordAt (the hovered sign index, then the three texts).
+		PutI32(b, UiRecordAt, hover);
+		int recAt = PutText(b, UiRecordAt + 4, openUtf8);
+		recAt = PutText(b, recAt, hoverUtf8);
+		PutText(b, recAt, editUtf8);
+		return b;
 	}
 
 	private static unsafe void PushUi()
 	{
-		BuildUi(_uiBytes);
-		fixed (byte* pu = _uiBytes) trs_sim_snapshot_push_ui(pu, UiSize);
+		byte[] b = BuildUi();
+		fixed (byte* pu = b) trs_sim_snapshot_push_ui(pu, b.Length);
 	}
 
-	// Reads the published UI section (UiSize bytes) into dst; returns the byte count or a negative status.
-	internal static unsafe int ReadUi(byte[] dst)
+	// Reads the published UI section (the fixed part and its record) into a new array of its exact size, or null on a failed read.
+	// The Rust read returns SIM_WRONG_SIZE (2) and writes nothing when the buffer is short, so the buffer doubles until it fits.
+	internal static unsafe byte[] ReadUiBytes()
 	{
-		fixed (byte* pr = dst) return trs_sim_snapshot_read_ui(pr, dst.Length);
+		for (int cap = 8192; cap <= (1 << 26); cap *= 2)
+		{
+			byte[] dst = new byte[cap];
+			int status;
+			fixed (byte* pr = dst) status = trs_sim_snapshot_read_ui(pr, cap);
+			if (status == 2) continue;
+			if (status < 0) return null;
+			byte[] exact = new byte[status];
+			Buffer.BlockCopy(dst, 0, exact, 0, status);
+			return exact;
+		}
+		return null;
 	}
 
 	// Reads the published container back: the header (rows, owner, kind, bank, npcShop), the scalars and whether they follow. Returns the status.
@@ -1549,7 +1590,9 @@ internal static unsafe class SimHost
 		NativeEffect[] fxDump = new NativeEffect[ClientFxMax];
 		ReadClientFx(fxDump, out int nfx, out ushort dfx);
 		int fxBytes = ClientFxHeader + nfx * sizeof(NativeEffect);
-		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls + 5 + ItemTableRows * irs + containerBytes + StationsSize + UiSize + pulseBytes + fxBytes];
+		// Version 57: the UI section as the published snapshot holds it (read back): its fixed part and its record, so its length is read.
+		byte[] uiRead = ReadUiBytes() ?? new byte[0];
+		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls + 4 + nl * ls + 5 + ItemTableRows * irs + containerBytes + StationsSize + uiRead.Length + pulseBytes + fxBytes];
 		byte[] magic = { (byte)'T', (byte)'R', (byte)'S', (byte)'S', (byte)'N', (byte)'A', (byte)'P', (byte)'1' };
 		for (int i = 0; i < 8; i++) bytes[i] = magic[i];
 		WriteU32(bytes, 8, SnapVersion);
@@ -1639,10 +1682,8 @@ internal static unsafe class SimHost
 		bytes[tat + 1] = stFlags;
 		for (int i = 0; i < 8; i++) bytes[tat + 2 + i] = (byte)(stTiles >> (8 * i));
 		tat += StationsSize;
-		// Version 55: the UI section as the published snapshot holds it (read back).
-		fixed (byte* pur = _uiRead) trs_sim_snapshot_read_ui(pur, UiSize);
-		for (int i = 0; i < UiSize; i++) bytes[tat + i] = _uiRead[i];
-		tat += UiSize;
+		for (int i = 0; i < uiRead.Length; i++) bytes[tat + i] = uiRead[i];
+		tat += uiRead.Length;
 		bytes[tat] = pulseOn;
 		tat += 1;
 		if (pulseOn != 0)
