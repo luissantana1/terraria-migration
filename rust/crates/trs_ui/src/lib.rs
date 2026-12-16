@@ -21,6 +21,7 @@ pub mod crafting_pips;
 pub mod coin;
 pub mod cursor;
 pub mod draw;
+pub mod dresser_window;
 pub mod equip;
 pub mod fonts;
 pub mod glow;
