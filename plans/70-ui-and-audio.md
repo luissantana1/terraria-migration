@@ -7855,3 +7855,25 @@ Lerp random n=100000: mismatch trunc(a+(b-a)*t)=0 roundHalfUp=48967 roundEvenDou
 **The one difference (listed, not changed).** `trs_world/src/draw/liquid.rs` `color_from_vec4` rounds half to even, and its comment says XNA does that. The FNA DLL truncates, so the comment is wrong and a liquid colour can be one level off the game (for example 0.9 gives 230 here, 229 in the game). It is outside the sites the brief named, it is in the world drawing path (a shared path, visible on every liquid tile), and its test is in `trs_world`, which this brief does not run. So it is not changed here. Fix it as a separate small step: change `round_ties_even()` to a truncation (`as u8` after the clamp), then update the liquid unit tests with the vanilla values. That changes visuals, so it needs its own commit and the test run the user approves.
 
 **Not done.** No Rust code changed for this finding. The `trs_world` item above is the only mismatch found.
+
+## 8e1 follow-up A status (2026-12-15): decisions 94-99 recorded (`0e58d83`); FNA colour finding DONE (`4239f24`, no Rust change needed for the named sites); glyph scale and offset DONE and the respawn skip text drawn (`1636db2`); compile and unit tests only; NO snapshot bump, no input bit, no CALL op, no ABI change, no new snapshot field, no new client value, no live driver
+
+### What is in
+- **Decisions (94-99):** `0e58d83`, docs only, the user's answers of 2026-12-15 (see that section).
+- **FNA colour finding (decision 98):** `4239f24`. The game's FNA truncates (`Clamp(v*255f, 0, 255)` then `conv.u1`); `Color.Lerp` is `(int)(a + (b-a)*t)`. Journey colour (255, 120, 187) confirmed. `RULER_COLOR` and `HC_COLOR` confirmed (229, 25). The one mismatch is `trs_world/src/draw/liquid.rs` `color_from_vec4` (rounds half to even): listed in the finding, NOT changed (outside the named sites, a world draw path, its test is in `trs_world`, not run here).
+- **Glyph scale and offset (`1636db2`):** `textdraw::GlyphParams { scale, offset }` (default 1 and zero). `draw_snippets_glyphs`, `layout_glyphs` and `chat::layout_snippets_glyphs` take it; `draw_snippets`, `layout` and `layout_snippets` are unchanged wrappers (the existing callers and tests are untouched). The glyph draw is `scale * GlyphsScale` at `position + GlyphsOffset`, and its layout size is `26 * scale * GlyphsScale` (the measure and the draw agree).
+- **Respawn skip text (`you_died.rs`):** drawn as vanilla (Main.cs 46296-46307): `num5 = (Remap(frames, 0, 30, 0.5, 0))^2`, `num6 = (1 + num5) * 0.7`, colour `color_mul(GetDeathAlpha, num4)`, raw colour for every snippet, measured with the glyph scale 1.75 (`GetStringSize` with `Vector2.One`), position `(W/2 - size.x*0.5*num6, H/2 + num + size.y*0.5*num2)` (integer halves), glyphs at scale 1.75 times `num6` and offset `(0, 6*num6)`. The `skip_text_not_drawn` stop is removed from `YouDiedOut`. `YouDiedIn` gains `respawn_skip_text` (the caller's string). A blocked tag sets `blocked_text`.
+- **Tests:** trs_ui 283 passed (was 282; the new test `skip_glyph_is_drawn_at_the_vanilla_scale_and_offset` checks the glyph's source frame (index 5), its scale (1.75 times `num6`) and its position (the text origin plus `(0, 6*num6)`); the skip tests now expect the skip text in the record).
+
+### Checks (verbatim)
+- `cd rust && cargo build --release --workspace`: `Finished \`release\` profile [optimized] target(s) in 4.05s`, 0 errors (the `textdraw.rs` unused `layout_snippets` import was removed).
+- `timeout 100 cargo test --release --lib -p trs_ui`: `test result: ok. 283 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s`.
+- Not run: any probe, `--mode ui-record`, sweep or oracle run (VALIDATION_RULES item 1); the C# builds (no C# touched); `trs_world` tests (not in this brief).
+
+### Gaps (not done here, and why)
+1. **`{InputTrigger_Jump}` is not expanded here.** Vanilla substitutes it with `PlayerInput.GenerateInputTag_ForCurrentGamemode` (Lang.cs 150-155). The port has no generator: the caller passes the substituted string in `respawn_skip_text`. Until the caller does that, the glyph tag and the device text are the caller's.
+2. **The respawn skip command is still an OUT EVENT** (`skip_respawn_requested`, 8e1k decision 1, now decision 95): the skip is not performed on the player until the command kind exists.
+3. **`Color * float` for the skip colour** uses the port's `draw::color_mul` (its comment cites vanilla's `Color * float`, truncated and clamped). Not re-checked against FNA's `op_Multiply` in this run.
+4. **The draw record is not compared with vanilla**: the synthetic font (6 px a character) gives the measures; the real glyph widths are the user's later compare.
+5. **Liquid rounding** (`trs_world/src/draw/liquid.rs`, see the FNA finding): a separate small fix, needs its test run and a user go, since it changes liquid colours.
+6. **The smaller open items stay open** (decision 99): armour set text, journey sacrifice counts, banner list, item 5334, NPC net offset, decision 78.
