@@ -204,6 +204,9 @@ pub fn draw_snippets_glyphs(batch: &mut UiBatch, fonts: &TextFonts, id: FontId, 
             // UniqueDraw returns true for a glyph (it drew itself); the text is not drawn.
             Kind::Glyph { index, forced_style } => draw_glyph(batch, fonts, index, forced_style, vector, color, scale2, input, glyph)?,
             Kind::Text | Kind::Plain => draw_string(batch, fonts, id, &sn.text, vector, color, origin, scale)?,
+            // ItemSnippet.UniqueDraw needs the item record (not in this draw): the box is `chat_item::draw_item_snippet`, which the
+            // caller runs at this position. Nothing is drawn here (8e2b gap: the caller glue is 8e2g/8e2n).
+            Kind::Item { .. } => {}
         }
         let max = v2_add(vector, p.size);
         if sn.check_for_hover && vec[0] >= vector[0] && vec[0] <= max[0] && vec[1] >= vector[1] && vec[1] <= max[1] {

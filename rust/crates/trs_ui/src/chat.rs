@@ -2,9 +2,10 @@
 //! `NameTagHandler`, `PlainTagHandler`, `GlyphTagHandler` with its three variants), `ChatManager.LayoutSnippets`,
 //! `GetStringSize`, `WaveColor`, `Color.Lerp` and `Color.MultiplyRGBA`.
 //!
-//! The item tag `[i:..]` needs the item table and the item name (8b5, 8d1), and the achievement tag `[a:..]` needs the
-//! language and the achievement data (8b5, 15b). Both stop with [`ChatError::Blocked`] rather than guessing; the item tag
-//! with an id that is not a real item (0, or at least 6196, or not a number) is plain text, as in vanilla, and is ported.
+//! The item tag `[i:..]` with a real id is a `Kind::Item` snippet with its options (8e2b; the box and the name are `chat_item`'s,
+//! from the caller's defaulted record and affix name). The achievement tag `[a:..]` needs the language and the achievement
+//! data (8b5, 15b) and stops with [`ChatError::Blocked`]. A negative item id goes through Item.netDefaults (not ported): Blocked.
+//! An item id that is not a real item (0, or at least 6196, or not a number) is plain text, as in vanilla, and is ported.
 //!
 //! Text is UTF-16 code units, as C# handles strings. The tag grammar is `Regexes.Format` in `UI/Chat/ChatManager.cs`:
 //! `(?<!\\)\[(?<tag>[a-zA-Z]{1,10})(\/(?<options>[^:]+))?:(?<text>.+?)(?<!\\)\]`, single-line. It is matched by hand here,
@@ -14,6 +15,8 @@
 
 use trs_assets::Font;
 
+use crate::chat_item;
+use crate::chat_tags::{parse_item_options, ItemOptions};
 use crate::fonts::create_wrapped_text_scaled;
 
 /// RGBA, one byte per channel, as `UiBatch` takes colours.
@@ -37,6 +40,9 @@ pub enum Kind {
     Text,
     Plain,
     Glyph { index: i32, forced_style: i32 },
+    /// `ItemSnippet` (ItemTagHandler.cs 16-62): the item id of a real item (1 to `ITEM_COUNT` - 1). Its options are in
+    /// `Snippet::item`; its box is drawn by `chat_item` (8e2b) and its text (`[name (stack)]`) needs the item's name.
+    Item { id: i32 },
 }
 
 /// `TextSnippet` and its subclasses, as data. `text_original` is `TextOriginal`.
@@ -49,12 +55,14 @@ pub struct Snippet {
     pub check_for_hover: bool,
     pub delete_whole: bool,
     pub use_raw_color: bool,
+    /// The parsed options of an item tag (`Kind::Item` only): the stack and the prefixes, in order (`chat_tags::parse_item_options`).
+    pub item: Option<ItemOptions>,
 }
 
 impl Snippet {
     /// `new TextSnippet(text, color)`: the original text is the text.
     pub fn text(text: &[u16], color: Rgba) -> Self {
-        Snippet { kind: Kind::Text, text: text.to_vec(), text_original: text.to_vec(), color, check_for_hover: false, delete_whole: false, use_raw_color: false }
+        Snippet { kind: Kind::Text, text: text.to_vec(), text_original: text.to_vec(), color, check_for_hover: false, delete_whole: false, use_raw_color: false, item: None }
     }
 
     /// The C# class name, as the probe prints it.
@@ -63,6 +71,7 @@ impl Snippet {
             Kind::Text => "TextSnippet",
             Kind::Plain => "PlainSnippet",
             Kind::Glyph { .. } => "GlyphSnippet",
+            Kind::Item { .. } => "ItemSnippet",
         }
     }
 
@@ -349,11 +358,19 @@ fn parse_tag(h: Handler, text: &[u16], base: Rgba, options: &[u16]) -> Result<Sn
                 _ => Ok(Snippet::text(text, WHITE)),
             }
         }
-        // ItemTagHandler: an id that is not a real item is white text; a real item needs its name (8b5) and its slot
-        // draw (8d1); a negative id goes through Item.netDefaults, which is not ported.
+        // ItemTagHandler: an id that is not a real item is white text. A real item is an item snippet (`Kind::Item`) with its
+        // options; its name and its box are resolved by `chat_item` (the defaulted record and the affix name are the caller's
+        // inputs). A negative id goes through Item.netDefaults, which is not ported.
         Handler::Item => match cs_int(text) {
             Some(v) if v < 0 => Err(ChatError::Blocked("[i:n] with a negative id (Item.netDefaults, not ported)")),
-            Some(v) if v > 0 && v < ITEM_COUNT => Err(ChatError::Blocked("[i:n] item snippet: AffixName (8b5) and ItemSlot.Draw (8d1)")),
+            Some(v) if v > 0 && v < ITEM_COUNT => {
+                let mut s = Snippet::text(&[], WHITE);
+                s.kind = Kind::Item { id: v };
+                s.item = Some(parse_item_options(options));
+                s.check_for_hover = true;
+                s.delete_whole = true;
+                Ok(s)
+            }
             _ => Ok(Snippet::text(text, WHITE)),
         },
         Handler::Achievement => Err(ChatError::Blocked("[a:..] achievement snippet (8b5 language, 15b data)")),
@@ -398,14 +415,19 @@ pub struct Positioned {
     pub size: [f32; 2],
 }
 
-/// `UniqueDraw(justCheckingSize: true)`: the size of a snippet drawn by its own code (a glyph is 26 by 26 at the scale),
-/// or `None` for text. Item snippets are not produced here (see `parse_tag`).
+/// `UniqueDraw(justCheckingSize: true)`: the size of a snippet drawn by its own code (a glyph is 26 by 26 at the scale, an item
+/// is 32 by 32 at the scale times 0.75: ItemTagHandler.cs 36-62), or `None` for text.
 fn unique_size(s: &Snippet, scale: f32, glyph_scale: f32) -> Option<[f32; 2]> {
     match s.kind {
         Kind::Glyph { .. } => {
             // GlyphSnippet.UniqueDraw: `scale *= GlyphsScale` (1 in ordinary draws), then `Vector2(26) * scale`.
             let sc = scale * glyph_scale;
             Some([26.0 * sc, 26.0 * sc])
+        }
+        Kind::Item { .. } => {
+            // ItemSnippet.UniqueDraw: `scale *= 0.75f`, then `Vector2(32) * scale`.
+            let sc = scale * chat_item::ITEM_SNIPPET_SCALE;
+            Some([32.0 * sc, 32.0 * sc])
         }
         Kind::Text | Kind::Plain => None,
     }

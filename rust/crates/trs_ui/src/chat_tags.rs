@@ -12,12 +12,13 @@ pub const PREFIX_COUNT: i32 = 98;
 
 const COMMA: u16 = b',' as u16;
 
-/// The options of an item tag after `ItemTagHandler.Parse`'s loop: the last `s` or `x` entry that parsed as an integer, and the
-/// last `p` entry that did. The raw values: the clamps are [`clamp_stack`] and [`clamp_prefix`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// The options of an item tag after `ItemTagHandler.Parse`'s loop: the last `s` or `x` entry that parsed as an integer (a stack
+/// is an assignment), and EVERY `p` entry that parsed, in order (each one is an `item.Prefix(...)` call, and each call changes the
+/// item's stats again, so `p1,p1` is two prefix applications). The raw values: the clamps are [`clamp_stack`] and [`clamp_prefix`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ItemOptions {
     pub stack: Option<i32>,
-    pub prefix: Option<i32>,
+    pub prefixes: Vec<i32>,
 }
 
 /// `options.Split(',')`, each non-empty entry read by its first character (lower case only, as the C# switch):
@@ -36,7 +37,7 @@ pub fn parse_item_options(options: &[u16]) -> ItemOptions {
             }
             0x70 => {
                 if let Some(v) = cs_int(rest) {
-                    out.prefix = Some(v);
+                    out.prefixes.push(v);
                 }
             }
             _ => {}
@@ -217,15 +218,17 @@ mod tests {
     fn item_options_grammar() {
         let o = |s: &str| parse_item_options(&u(s));
         assert_eq!(o(""), ItemOptions::default());
-        assert_eq!(o("s5"), ItemOptions { stack: Some(5), prefix: None });
-        assert_eq!(o("x5"), ItemOptions { stack: Some(5), prefix: None });
-        assert_eq!(o("p3"), ItemOptions { stack: None, prefix: Some(3) });
-        assert_eq!(o("s5,p3"), ItemOptions { stack: Some(5), prefix: Some(3) });
-        // the last of each kind wins; an unknown entry and an upper-case letter are ignored.
-        assert_eq!(o("s5,s9,S7,q1"), ItemOptions { stack: Some(9), prefix: None });
+        assert_eq!(o("s5"), ItemOptions { stack: Some(5), prefixes: vec![] });
+        assert_eq!(o("x5"), ItemOptions { stack: Some(5), prefixes: vec![] });
+        assert_eq!(o("p3"), ItemOptions { stack: None, prefixes: vec![3] });
+        assert_eq!(o("s5,p3"), ItemOptions { stack: Some(5), prefixes: vec![3] });
+        // the last stack wins; every prefix entry is kept, in order (each one is an Item.Prefix call); an unknown entry and an
+        // upper-case letter are ignored.
+        assert_eq!(o("s5,s9,S7,q1"), ItemOptions { stack: Some(9), prefixes: vec![] });
+        assert_eq!(o("p1,P2,p3,p1"), ItemOptions { stack: None, prefixes: vec![1, 3, 1] });
         // empty entries are skipped; a bare letter has no number; int.TryParse allows white space and a sign.
         assert_eq!(o(",,p"), ItemOptions::default());
-        assert_eq!(o("s 6 ,p+4"), ItemOptions { stack: Some(6), prefix: Some(4) });
+        assert_eq!(o("s 6 ,p+4"), ItemOptions { stack: Some(6), prefixes: vec![4] });
         // a number out of the int range is a failure.
         assert_eq!(o("s99999999999"), ItemOptions::default());
     }

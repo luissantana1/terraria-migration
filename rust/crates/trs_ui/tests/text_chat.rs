@@ -3,12 +3,12 @@
 //! `csharp/spike/headless/ui_text_fixtures.tsv`. The reference `tests/data/text_vanilla_chat.txt` is those lines without the
 //! prefix: `parse`, `wave`, `snip` (the parse and the snippets, at pulse 0), then `layout` and `lpos` (the positioned snippets,
 //! as f32 bits) for each font, scale and line width. The item rows that are a real item id (`i_ok`, `i_last`, `i_opts`, `i_x2`)
-//! are not in the reference: the port stops there (`ChatError::Blocked`, see `blocked_item_tags_stop_the_port`).
+//! are not in the reference: they parse to an item snippet (`Kind::Item`, 8e2b, see `real_item_tags_are_item_snippets`); the box is `chat_item`'s.
 //!
 //! Needs the game's install (`AssetRoot::find`). Without it the test is skipped, unless `TRS_REQUIRE_GPU=1` is set.
 
 use trs_assets::{AssetRoot, Font};
-use trs_ui::chat::{layout_snippets, parse_message, string_size, wave_color, ChatError, Positioned, Snippet, WHITE};
+use trs_ui::chat::{layout_snippets, parse_message, string_size, wave_color, ChatError, Kind, Positioned, Snippet, WHITE};
 use trs_ui::fonts::esc;
 
 const SPEC: &str = include_str!("../../../../csharp/spike/headless/ui_text_fixtures.tsv");
@@ -188,14 +188,16 @@ fn reference_has_all_rows() {
     assert_eq!(count("lpos "), 2728);
 }
 
-/// The item tags with a real item id stop the port (the name and the slot draw are 8b5 and 8d1); the other item ids are text.
+/// The item tags with a real item id are item snippets with their options (8e2b; the box and the name are `chat_item`'s); the
+/// other item ids are text.
 #[test]
-fn blocked_item_tags_stop_the_port() {
+fn real_item_tags_are_item_snippets() {
     let fx = parse_fixture(SPEC);
     for id in BLOCKED_ITEM_TAGS {
         let text = fx.tags.iter().find(|(i, _)| i == id).map(|(_, t)| t.clone()).expect(id);
         let units: Vec<u16> = text.encode_utf16().collect();
-        assert!(matches!(parse_message(&units, WHITE), Err(ChatError::Blocked(_))), "{id} should stop");
+        let snippets = parse_message(&units, WHITE).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+        assert!(snippets.iter().any(|s| matches!(s.kind, Kind::Item { .. }) && s.item.is_some()), "{id} is an item snippet");
     }
     let plain = |t: &str| parse_message(&t.encode_utf16().collect::<Vec<u16>>(), WHITE).unwrap();
     assert_eq!(plain("[i:0]")[0].class_name(), "TextSnippet");

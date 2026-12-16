@@ -187,7 +187,7 @@ pub(crate) fn check_hooks(f: &SlotFrame, d: &SlotDraw) -> Result<(), SlotDrawErr
     // `CoinSlot` has no entry for it) and the hotbar 13 and 36 (8d3c, with the default coin state). The rest keep the hook.
     // The shop (15, 8d5c-1) has the default coin state too: vanilla's `CoinSlot.UpdateDrawState` has no entry for it.
     // The crafting contexts 41, 42 and 43 have no `CoinSlot` entry either: the default coin state (plan 70, 8d6a2).
-    if is_a_coin(it.type_) && !matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 13 | 15 | 32 | 36 | 41 | 42 | 43) {
+    if is_a_coin(it.type_) && !matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 13 | 14 | 15 | 32 | 36 | 41 | 42 | 43) {
         return Err(SlotDrawError::Coin);
     }
     if d.animated {
@@ -445,30 +445,39 @@ pub fn draw_pip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f:
 /// The body of `draw_inventory_slot_highlighted` and `draw_pip_slot` (`gold` only reaches context 22's background).
 #[allow(clippy::too_many_arguments)]
 fn draw_slot_inner(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, highlight: Option<[u8; 4]>, gold: bool) -> Result<(), SlotDrawError> {
-    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 15 | 22 | 32 | 41 | 42 | 43), "slot draw: context {} is not an inventory context (0, 1, 2, 3, 4, 6, 15, 22, 32, 41, 42 or 43)", d.context);
+    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 14 | 15 | 22 | 32 | 41 | 42 | 43), "slot draw: context {} is not an inventory context (0, 1, 2, 3, 4, 6, 14, 15, 22, 32, 41, 42 or 43)", d.context);
     let color = if d.light == TRANSPARENT { WHITE } else { d.light };
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
     check_hooks(f, d)?;
     // 2287-2310: a glow replaces the background and its colour (it runs after the switch, so it also wins over the new-and-shiny
     // highlight of 2100, which is why the glow comes first here).
-    let (value_name, color2) = match glow_background(d) {
-        Some(g) => g,
-        None => inventory_background(f, d, gold)?,
+    let s = d.scale;
+    // `value` is the background texture (2128 default `TextureAssets.InventoryBack`); its size centres the icon below. 2337
+    // (`if (!flag3)`): context 14 (the chat item snippet, ItemTagHandler) keeps the default for its size only and draws no
+    // background, no pulse and no grid highlight.
+    let (value_name, color2) = if d.context == 14 {
+        ("Images/Inventory_Back", f.inventory_back)
+    } else {
+        match glow_background(d) {
+            Some(g) => g,
+            None => inventory_background(f, d, gold)?,
+        }
     };
     let value = assets.get(value_name);
-    let s = d.scale;
-    batch.draw(value.id, value.size, None, Dst::Pos(d.position), mul(color2, 1.0), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
-    // 2343-2350: the blocked-slot pulse, drawn over the background for contexts 0, 1, 2 and 32 (`IndicateBlockedSlot`, decision 52;
-    // context 32 reads the void-bag pulse bytes, `item_inputs::bag_pulse`, 8d5b-2).
-    if d.pulse > 0 && (d.context == 0 || d.context == 1 || d.context == 2 || d.context == 32) {
-        let pulse = assets.get("Images/Inventory_Back21");
-        batch.draw(pulse.id, pulse.size, None, Dst::Pos(d.position), pulse_color(d.pulse), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
-    }
-    // 2355-2357: the grid's selection highlight (context 41 only; the caller passes `Some` for the selected cell).
-    if let (Some(back), 41) = (highlight, d.context) {
-        let hl = assets.get("Images/Inventory_Back24");
-        batch.draw(hl.id, hl.size, None, Dst::Pos(d.position), back, 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+    if d.context != 14 {
+        batch.draw(value.id, value.size, None, Dst::Pos(d.position), mul(color2, 1.0), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+        // 2343-2350: the blocked-slot pulse, drawn over the background for contexts 0, 1, 2 and 32 (`IndicateBlockedSlot`, decision 52;
+        // context 32 reads the void-bag pulse bytes, `item_inputs::bag_pulse`, 8d5b-2).
+        if d.pulse > 0 && (d.context == 0 || d.context == 1 || d.context == 2 || d.context == 32) {
+            let pulse = assets.get("Images/Inventory_Back21");
+            batch.draw(pulse.id, pulse.size, None, Dst::Pos(d.position), pulse_color(d.pulse), 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+        }
+        // 2355-2357: the grid's selection highlight (context 41 only; the caller passes `Some` for the selected cell).
+        if let (Some(back), 41) = (highlight, d.context) {
+            let hl = assets.get("Images/Inventory_Back24");
+            batch.draw(hl.id, hl.size, None, Dst::Pos(d.position), back, 0.0, [0.0, 0.0], [s, s], 0, 0.0)?;
+        }
     }
 
     let vector = [value.size[0] as f32 * s, value.size[1] as f32 * s];
