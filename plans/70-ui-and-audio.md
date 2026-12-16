@@ -6942,9 +6942,9 @@ The brief names the glow under `OnCraftItemGranted`. In pristine, `OnCraftItemGr
 Code: commit `e04160c` (`rust/crates/terraria_rs/src/player/reforge_cmd.rs` new; `player.rs` (`PLAYER_ENTRY_REFORGE` 906, `PLAYER_LOCAL_CMD_REFORGE` 12, the item rows), `player/u56_slot.rs` (admission and dispatch; two assertions moved to 907), `player/shop_buy.rs` (`owner_coins`), `player/craft_cmd.rs` (one assertion moved to 907)). This section is the docs commit after it.
 
 ### Pristine (what the click is)
-- The price (`Main.cs` 42527-42535): `reforgeItem.value * reforgeItem.stack`, x 0.8 with `discountAvailable`, x `PriceAdjustment`, / 3. The text draws it; the click uses the same value.
-- The click (`Main.cs` 42547-42550): `mouseLeftRelease && mouseLeft && reforgeCooldown <= 0 && player.BuyItem(price)`, then `ReforgeItemInReforgeSlot()` (`Main.cs` 42796): `ResetPrefix`, `Prefix(-2)`, popups, particles, sounds, and `reforgeCooldown = 60` on a top-tier roll.
-- `reforgeCooldown` is reset to 0 each frame the mouse is not over the button (`Main.cs` 42468-42476, the else branch).
+- The price (`Main.cs` 42475-42486): `reforgeItem.value * reforgeItem.stack`, x 0.8 with `discountAvailable`, x `PriceAdjustment`, / 3. The text draws it; the click uses the same value.
+- The click (`Main.cs` 42548): `mouseLeftRelease && mouseLeft && reforgeCooldown <= 0 && player.BuyItem(price)`, then `ReforgeItemInReforgeSlot()` (`Main.cs` 42796): `ResetPrefix`, `Prefix(-2)`, popups, particles, sounds, and `reforgeCooldown = 60` on a top-tier roll.
+- `reforgeCooldown` is reset to 0 each frame the mouse is not over the button (`Main.cs` 42457, the else branch of `if (mouseReforge)` at 42448).
 - `BuyItem(price)` (`Player.cs` 35748): the affordability is `CoinsCombineStacks(inventory 0..53 coins, banks) < price`, the same count as `shop_buy_coins`. A price of 0 succeeds (free reforge).
 
 ### Command layout (exact)
