@@ -214,7 +214,7 @@ pub(crate) fn make_cloth_styles_menu(tree: &mut ElementTree, assets: &Assets, pl
     tree.append(container, sep);
     let pack = assets.get("Images/UI/TexturePackButtons");
     let outline = assets.get("Images/UI/TexturePackButtonsOutline");
-    let mut voice_arrow = |tree: &mut ElementTree, fx: i32, h_align: f32| {
+    let voice_arrow = |tree: &mut ElementTree, fx: i32, h_align: f32| {
         let b = widgets::new_image_button(tree, assets, "Images/UI/TexturePackButtons", Some(tex_frame(pack.size, 2, 2, fx, 1)));
         {
             let e = tree.get_mut(b);

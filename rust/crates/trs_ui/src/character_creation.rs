@@ -12,7 +12,8 @@
 //!   template copy and paste, the voice play and cycle (1181-1545).
 //! - 8g2h (`creation_finish.rs`): the randomize, the naming and the create (`FinishCreatingCharacter`), the stats per
 //!   difficulty, the hex parse and the random colour (1546-1798).
-//! - 8g2i (`creation_draw.rs`): the picker selection, the colour pickers' update and `Draw` (1799-2028).
+//! - 8g2i (`creation_draw.rs`): `Draw` and `HandleBackButtonUsage` (1881-2028, 2372-2385; the picker selection and the
+//!   colour pickers' update of this range are in the 8g2g and 8g2e files, which call them first).
 //! - The gamepad (`SetupGamepadPoints` 2029-2370, the snap points) is NOT ported (decision 127: step 9).
 //!
 //! The new player is client-kept as a [`PendingCharacter`] (UI-only until the create); vanilla's `Main.PendingPlayer` is a full
@@ -324,7 +325,10 @@ pub struct HairNodes {
 pub struct CharCreationScreen {
     pub ui: UserInterface,
     pub(crate) root: NodeId,
+    /// The page frame (`uIElement`) and its panel (`uIPanel`); read by the layout tests.
+    #[allow(dead_code)]
     pub(crate) outer: NodeId,
+    #[allow(dead_code)]
     pub(crate) panel: NodeId,
     pub(crate) top: NodeId,
     pub(crate) middle: NodeId,
@@ -339,7 +343,6 @@ pub struct CharCreationScreen {
     pub player: PendingCharacter,
     pub state: CharCreationState,
     pub(crate) texts: CreationTexts,
-    pub(crate) colors: DifficultyColors,
     pub(crate) hairstyles: Vec<i32>,
     pub(crate) collectors_edition: bool,
     pub(crate) assets: Assets,
@@ -519,7 +522,6 @@ impl CharCreationScreen {
             player,
             state: CharCreationState::default(),
             texts,
-            colors,
             hairstyles,
             collectors_edition,
             assets,
@@ -661,12 +663,8 @@ impl CharCreationScreen {
         self.cloth_bodies()
     }
 
-    /// `Draw`: the tree and the caller's records.
-    pub fn draw(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<CreationDrawOut, UiError> {
-        self.draw_tree_and_records(input, batch)
-    }
-
-    /// The hair styles container is attached (tests and the category click).
+    /// The hair styles container is attached (the tests' shortcut of the category click).
+    #[cfg(test)]
     pub(crate) fn attach_hair_menu(&mut self) {
         self.ui.tree.append(self.middle, self.hair.container);
     }
