@@ -54,6 +54,7 @@ pub mod picker_state;
 pub mod npc_chat_sign;
 pub mod npc_chat_panel;
 pub mod npc_hover;
+pub mod minimap;
 pub mod minimap_frame;
 pub mod mouse_text;
 pub mod slot;
