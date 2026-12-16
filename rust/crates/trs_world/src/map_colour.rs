@@ -42,6 +42,52 @@ impl MapTile {
     pub fn extra(&self) -> u8 {
         self.extra
     }
+
+    /// `MapTile.IsChanged` (0x80): the tile is waiting for the texture.
+    pub fn is_changed(&self) -> bool {
+        self.extra & 0x80 != 0
+    }
+
+    pub fn set_changed(&mut self, on: bool) {
+        if on {
+            self.extra |= 0x80;
+        } else {
+            self.extra &= 0x7F;
+        }
+    }
+
+    /// `MapTile.UpdateQueued` (0x40): the tile is in the update queue.
+    pub fn update_queued(&self) -> bool {
+        self.extra & 0x40 != 0
+    }
+
+    pub fn set_update_queued(&mut self, on: bool) {
+        if on {
+            self.extra |= 0x40;
+        } else {
+            self.extra &= 0xBF;
+        }
+    }
+
+    /// `MapTile.WithLight(light)`: the same type and colour with `light`, and the changed flag set (`_extraData | 0x80`).
+    pub fn with_light(&self, light: u8) -> Self {
+        Self { tile_type: self.tile_type, light, extra: self.extra | 0x80 }
+    }
+
+    /// `MapTile.Equals`: light, type and colour. The flags are not compared.
+    pub fn equals(&self, other: &MapTile) -> bool {
+        self.light == other.light && self.tile_type == other.tile_type && self.color() == other.color()
+    }
+
+    /// `MapTile.EqualsWithoutLight`: type and colour.
+    pub fn equals_without_light(&self, other: &MapTile) -> bool {
+        self.tile_type == other.tile_type && self.color() == other.color()
+    }
+
+    /// `MapTile.Clear()`: the empty record (type 0, light 0, no flags).
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
 }
 
 /// The colour and option tables of `MapHelper` (`Initialize`, 209-1791, and the static constructor 4068-4073). Generated

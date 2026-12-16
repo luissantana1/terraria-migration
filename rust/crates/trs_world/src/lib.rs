@@ -9,6 +9,7 @@ pub mod light;
 pub mod map_colour;
 pub mod map_tables_gen;
 pub mod map_option;
+pub mod map_world;
 pub mod rng;
 pub mod tables;
 pub mod tile;
