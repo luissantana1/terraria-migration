@@ -8,6 +8,7 @@ pub mod chat_glyph;
 pub mod chat_helper;
 pub mod chat_input;
 pub mod chat_item;
+pub mod chat_layer;
 pub mod chat_box;
 pub mod chat_command;
 pub mod chat_message;
