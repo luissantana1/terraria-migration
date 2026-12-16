@@ -11869,3 +11869,71 @@ Shared files extended by several parts: `lib.rs`, `widgets.rs` (the `Widget` enu
 | Achievements (8g8g-h, 8g9a) | `achievement_data` rows (completion, conditions), popups input | achievement menu close and tracker events |
 | Draw-only parts (8g9b-d, 8g10) | per-frame values (`PopupText` list inputs, dust and anchor world positions, tip text, boss-bar NPC values, currency totals) | none (draws and records) |
 For the exact field lists and event payloads read the status section of the part (listed in the table above by commit).
+
+## 8g command kinds status (2026-12-16): kind 20 (EMOTE_PICK, entry 914) and kind 21 (SET_POWER, entry 915, op 21) DONE as compile and unit tests only (decision 129); no bump, no input bit, no client-kept value, no live sender, no trs_ui edit, the battery and the play test NOT run
+
+Code: `0d2f4a8` (kind 20: Rust `player/emote_cmd.rs` (new), `player.rs`, the "not wired" asserts in the kind files and `u56_slot.rs`) and `9d1a398` (kind 21: Rust `player/power_cmd.rs` (new), `player.rs`, the same asserts, C# `csharp/common/PortDiag/PlayerSlotCalls.cs`). This section is the docs commit after them. `server/` and `host/` rebuilt by the scripts only.
+
+### Numbers (exact)
+| what | number | where |
+|---|---|---|
+| command kind EMOTE_PICK | 20 (`PLAYER_LOCAL_CMD_EMOTE_PICK`) | `player.rs` |
+| command kind SET_POWER | 21 (`PLAYER_LOCAL_CMD_SET_POWER`) | `player.rs` |
+| entry EMOTE_PICK / SET_POWER | 914 / 915 (`PLAYER_ENTRY_EMOTE_PICK`, `PLAYER_ENTRY_SET_POWER`), unit 57 | `player.rs`, `emote_cmd::admits`, `power_cmd::admits` |
+| CALL 866 op | 21 (`SLOT_FX_SET_POWER`); op 20 is NOT used (stays free) | `player.rs`, `PlayerSlotCalls.cs` `SlotCall.SetPower` |
+| emote managed call | the existing CALL 631 (`PLAYER_CALL_EMOTE_LOCAL_PLAYER`) | reused |
+| `PLAYER_UNIT_COUNT` / `PLAYER_ENTRY_SLOTS` | 58 / 928, NOT raised (914 and 915 are inside unit 57's 16 slots, 912..927) | `player.rs` |
+| item rows | 0 for both entries | `player_item_rows` |
+
+### Emote: why CALL 631 and no op 20
+`EmoteButton.LeftClick` is `EmoteBubble.MakeLocalPlayerEmote(id)` then `IngameFancyUI.Close()` (UI only). `PlayerBuffCalls.cs` 215-216 (`BuffCallEmoteLocalPlayer`) runs exactly `EmoteBubble.MakeLocalPlayerEmote(a1)`, and `u28_buff_ops.rs` already yields it with `OutWriter::call(PLAYER_CALL_EMOTE_LOCAL_PLAYER).int(id)`. The executor is generic (any entry's CALL 631), so reuse is clean and the new kind yields that call. One difference: the CALL does not check that the entry's player is the local one (the buff callers check it natively), so `emote_cmd` checks `record.who_am_i == input.my_player` itself. Not done by the CALL: `InvalidateContext()` (as for the three buff callers); `CheckForNPCsToReactToEmoteBubble` may write NPC fields that the sim reads on its next push.
+
+### Record layouts (16 bytes: kind u16, reserved u16 0, `ints` [i32; 3])
+- EMOTE_PICK (kind 20, entry 914): `ints[0]` the emote id (0..151 = `EmoteID.Count`; `trs_ui::emote_id::COUNT`, copied as `EMOTE_COUNT` because `terraria_rs` has no `trs_ui` dependency); `ints[1]` the facts word `EmoteWord`: bit 0 `window_open` (the emote menu is the open fancy UI), bit 1 `click` (`EmoteButton.LeftClick`), bits 2..=28 the 27 unlock flags in the field order of `trs_ui::emote_menu::EmoteUnlocks` (`UNLOCK_NAMES`: downedGoblins, downedFrost, downedPirates, downedMartians, downedBoss1, downedBoss2, downedSlimeKing, downedDeerclops, downedQueenBee, downedBoss3, hardMode, downedQueenSlime, downedMechBoss1, downedMechBoss3, downedMechBoss2, downedPlantBoss, downedGolemBoss, downedFishron, downedEmpressOfLight, downedAncientCultist, downedMoonlord, downedHalloweenTree, downedHalloweenKing, downedChristmasTree, downedChristmasIceQueen, downedChristmasSantank, dd2InvasionAnyDifficulty); bits 29..=30 reserved (a set bit or a negative word declines); `ints[2]` reserved, must be 0.
+- Pickable rule (`UIEmotesMenu.GetEmotes*`): all 151 ids are in some list. 121 are always listed (general, RPS, items, biomes and events, town NPCs, ten critters). 30 need a flag: critters 64 goblins, 66 frost, 65 pirates, 71 martians; bosses 39 boss1, 40 and 41 boss2, 51 slime king, 150 deerclops, 42 queen bee, 43 boss3, 44 hardMode, 144 queen slime, 45 mech1, 46 mech3, 47 mech2, 48 plant, 49 golem, 50 fishron, 143 empress, 52 cultist, 53 moonlord, 54 and 55 Halloween tree and king, 56 to 58 Christmas tree, ice queen, santank, 59 pirates, 60 martians, 133 DD2 (`required_unlock`).
+- SET_POWER (kind 21, entry 915): `ints[0]` the power id (0..15); `ints[1]` the value; `ints[2]` the facts word `PowerWord`: bit 0 `window_open` (`Main.CreativeMenu.Enabled`, not blocked), bit 1 `click` (the button click, or the slider commit), bit 2 `permitted` (`CreativePowersHelper.IsAvailableForPlayer`), bit 3 `journey` (`Main.IsJourneyMode`); bits 4..=30 reserved, a negative word declines. No unlock bit: `GetIsUnlocked()` is `true` for all 15 powers.
+
+### Power ids and value encodings (ids are the registration order of `CreativePowerManager.Initialize`)
+| id | power | class | encoding of `ints[1]` | managed setter (netMode 0) |
+|---|---|---|---|---|
+| 0 | FreezeTime | shared toggle | 0 or 1 (the target state) | `SetPowerInfo(bool)` |
+| 1 | StartDayImmediately | shared button | 1 | `UsePower()` |
+| 2 | StartNoonImmediately | shared button | 1 | `UsePower()` |
+| 3 | StartNightImmediately | shared button | 1 | `UsePower()` |
+| 4 | StartMidnightImmediately | shared button | 1 | `UsePower()` |
+| 5 | GodmodePower | per-player toggle | 0 or 1 | `SetEnabledState(myPlayer, bool)` |
+| 6 | ModifyWindDirectionAndStrength | shared slider | `f32` bits, 0.0..=1.0 | target and cache set, `UpdateInfoFromSliderValueCache()` |
+| 7 | ModifyRainPower | shared slider | `f32` bits, 0.0..=1.0 | same |
+| 8 | ModifyTimeRate | shared slider | `f32` bits, 0.0..=1.0 | same |
+| 9 | FreezeRainPower | shared toggle | 0 or 1 | `SetPowerInfo(bool)` |
+| 10 | FreezeWindDirectionAndStrength | shared toggle | 0 or 1 | `SetPowerInfo(bool)` |
+| 11 | FarPlacementRangePower | per-player toggle | 0 or 1 | `SetEnabledState(myPlayer, bool)` |
+| 12 | DifficultySliderPower | shared slider | `f32` bits, 0.0..=1.0 | target and cache set, `UpdateInfoFromSliderValueCache()` |
+| 13 | StopBiomeSpreadPower | shared toggle | 0 or 1 | `SetPowerInfo(bool)` |
+| 14 | SpawnRateSliderPerPlayerPower | per-player slider | `f32` bits, 0.0..=1.0 | `PushChangeAndSetSlider(float)` |
+Toggle ids: 0, 5, 9, 10, 11, 13. Button ids: 1 to 4. Slider ids: 6, 7, 8, 12, 14. The slider range is `0..=0x3F80_0000` as an i32 (NaN, infinity, negatives and -0.0 are malformed). There is no sub-option power: the menu's option buttons are tree state (`click_button` toggles the tree), so `PowerValue::Int` has no producer and no id accepts it. The vanilla UI sends through `SendToServerOrLoopback`; in netMode 0 that is `DeserializeNetMessage` at once, so the executor calls the setter that handler calls (no packet is built; nothing is sent in netMode 0).
+
+### Verdicts (pristine order; every verdict except the last declines: nothing is written, nothing runs)
+- EMOTE (`emote_verdict`): `Malformed` (id outside 0..151, bad word or reserved bit, reserved int set), `Multiplayer` (netMode != 0), `NotLocal` (`who_am_i != my_player`), `NoClick`, `MenuClosed`, `Locked` (the id's flag is not set), `Dead` (the local player is dead: vanilla makes no bubble), `Pick` (yields CALL 631 with the id, then DONE at the resume).
+- SET_POWER (`power_verdict`): `Malformed` (id outside 0..15, bad word, value invalid for the id's kind), `Multiplayer`, `NotLocal`, `NoClick`, `MenuClosed`, `NotJourney`, `NoPermission`, `Set` (yields op 21: i2 the id, i3 the value, then DONE).
+
+### What the executor does (`PlayerSlotCalls.cs`, op 21)
+Declines unless the local player, `netMode == 0`, the id is in `CreativePowerManager.Instance`, `IsAvailableForPlayer(power, myPlayer)` holds and the value fits the managed class (shared toggle, per-player toggle, shared button, shared slider, per-player slider, by `is`). The shared slider clears the private `_needsToCommitChange` by reflection, then sets `_currentTargetValue` and `_sliderCurrentValueCache` and calls `UpdateInfoFromSliderValueCache()` (the state after vanilla's `AttemptPushingChange` and its loopback). The per-player slider calls the public `PushChangeAndSetSlider`. Executor build: `tools/build-server.sh` `csc exit=0 errors=0 warnings=710`; `tools/build-host.sh` `csc exit=0 errors=0 warnings=715` (both as before).
+
+### Checks that ran
+- `cd rust && cargo build --release --workspace`: finished, exit 0, no warning from the new files.
+- `timeout 100 cargo test --release --lib -p terraria_rs`: `1931 passed; 0 failed` (1912 before; +19: 9 in `player::emote_cmd::emote_tests`, 10 in `player::power_cmd::power_tests`). After the emote commit alone: 1921 passed.
+- The tests: wiring (kinds, entries, the unit, 916 not wired, item rows 0, `PLAYER_ENTRY_SLOTS` 928, `has_command`), word round trips and reserved bits, every id 0..151 with all flags, with none and with only its flag (30 gated), the unlock table against the menu lists, each verdict and the order, the value encodings (toggle, button, slider edge cases), the power ids and class lists, CALL 631 and op 21 args, the entry through `run_item_entry` (yield and phase; declines for multiplayer, another player, dead, bad id, reserved int, no permission).
+- The stale asserts: "914 is not wired" in the kind 13-19 files, `pylon_cmd`, `dresser_cmd` and `u56_slot` (x3) moved to `PLAYER_ENTRY_SET_POWER + 1` (916). The entry-count test stays 928.
+
+### Not run, not done
+- No battery, no oracle, no live compare, no play test, no hash, no snapshot sweep. No live sender: the emote menu's `PickEmote` and the powers menu's `SetPower` out events are not yet turned into records (no `trs_ui` edit).
+- The executor of op 21 is unrun against the managed game (compile only). Not verified in a run: that `UsePower`, `SetPowerInfo` and the slider setters reach the same world state as the UI path.
+- No slider drag producer exists in `trs_ui` yet (the sliders are element records); the slider encoding is defined here for it.
+
+### Open questions (not decided here)
+1. Multiplayer: both kinds decline `netMode != 0` (decision 113), so the managed pick and power run there as vanilla.
+2. The unlock flags are sender facts (27 bits). Several are not sim values (`NPC.downed*` are partly in the snapshot): the sender reads them from the managed side. The managed `MakeLocalPlayerEmote` does not re-check them.
+3. `permitted` and `journey` are sender facts; the executor re-checks `IsAvailableForPlayer` and netMode but not `IsJourneyMode` (the powers exist only in Journey; add the check if wanted).
+4. A button with value 0 and a toggle with a non-0/1 value are malformed. If the menu's simple button emits `Flag(false)` for some power, the caller must send 1.
+5. Op 20 stays unused (numbers 8 and 20 are free).
