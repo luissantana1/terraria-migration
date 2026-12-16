@@ -20,6 +20,7 @@ pub mod character_select;
 pub mod character_creation;
 pub mod creation_buttons;
 pub mod creation_cloth;
+pub mod creation_info;
 pub mod creation_voice;
 pub mod crafting;
 pub mod crafting_glow;

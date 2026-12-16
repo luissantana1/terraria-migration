@@ -328,6 +328,8 @@ pub struct CharCreationScreen {
     pub(crate) hair: HairNodes,
     pub(crate) cloth: crate::creation_cloth::ClothNodes,
     pub(crate) categories: crate::creation_voice::CategoryNodes,
+    pub(crate) info: crate::creation_info::InfoNodes,
+    pub(crate) hsl: crate::creation_info::HslNodes,
     /// The new player (`Main.PendingPlayer`).
     pub player: PendingCharacter,
     pub state: CharCreationState,
@@ -486,6 +488,8 @@ impl CharCreationScreen {
         tree.set_padding(middle, 0.0);
         tree.get_mut(middle).padding[1] = 3.0;
         tree.append(panel, middle);
+        let info = crate::creation_info::make_info_menu(&mut tree, &assets, &texts, &colors, middle);
+        let hsl = crate::creation_info::make_hsl_menu(&mut tree, &assets, middle);
         let hair = make_hairstyles_menu(&mut tree, &assets, &hairstyles, middle);
         let cloth = crate::creation_cloth::make_cloth_styles_menu(&mut tree, &assets, &player, middle);
         let categories = crate::creation_voice::make_categories_bar(&mut tree, &assets, top);
@@ -503,6 +507,8 @@ impl CharCreationScreen {
             hair,
             cloth,
             categories,
+            info,
+            hsl,
             player,
             state: CharCreationState::default(),
             texts,
@@ -513,6 +519,10 @@ impl CharCreationScreen {
             out: Vec::new(),
         };
         screen.update_color_pickers();
+        screen.update_difficulty_description();
+        if let Widget::ColoredImageButton(c) = &mut screen.ui.tree.get_mut(screen.categories.char_info).widget {
+            c.selected = true;
+        }
         screen
     }
 
@@ -547,7 +557,7 @@ impl CharCreationScreen {
 
     /// The handlers of one event (vanilla's `OnLeftMouseDown` and the hover handlers of the screen's elements).
     pub(crate) fn handle(&mut self, ev: &MouseEvent, _caller: &mut CreationCaller) {
-        if self.handle_hair(ev) || self.handle_armor(ev) || self.handle_pitch_press(ev) {}
+        if self.handle_hair(ev) || self.handle_armor(ev) || self.handle_pitch_press(ev) || self.handle_difficulty(ev) || self.handle_hsl_slider_press(ev) {}
     }
 
     /// `UIHairStyleButton.LeftMouseDown` (`_player.hair = HairStyleId`, the tick, then the base: `RecordThatHairWasSelected`,
@@ -617,6 +627,8 @@ impl CharCreationScreen {
         self.prepare_hair_buttons();
         self.prepare_cloth_buttons();
         self.prepare_pitch_slider();
+        self.prepare_hsl_sliders();
+        self.prepare_difficulty_buttons();
         let main = self.preview_body();
         draw::draw_tree(&mut self.ui.tree, self.root, *input, batch)?;
         self.apply_slider_sets();
@@ -630,6 +642,8 @@ impl CharCreationScreen {
         for (id, v) in crate::sliders::take_sets(&mut self.ui.tree) {
             if id == self.cloth.pitch_slider {
                 self.set_pitch_slider_keyboard(v);
+            } else if let Some(i) = self.hsl.sliders.iter().position(|&s| s == id) {
+                self.update_hsl_value(i, v);
             }
         }
     }
