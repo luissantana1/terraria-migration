@@ -10808,3 +10808,95 @@ Plain-language options, one batch. Each part above names the decision it needs.
 2. **Spawn params in the snapshot.** The reference max needs the scale, the player count and the difficulty of each NPC row, which the snapshot does not carry. Adding them is a snapshot bump, which needs the user's OK. Recommendation: decide together with question 1.
 3. **Shield, zone and world counts** (`NPC.ShieldStrengthTower*`, `ZoneTower*`, `Main.expertMode`, the creeper and segment counts, `IsDeerclopsHostile`): confirm they come from the snapshot or from the host; they are caller inputs now.
 4. The `ShowBossBarHealthText` preference route (8g10a question 4) is still open.
+
+## 8g7a-c status (2026-12-16): the emote bubbles' gap analysis, the EmoteID table (8g7c) and the NPC reaction as out events (8g7a) DONE (compile and unit tests only); codes `190f115` (8g7c) and `f5821e4` (8g7a CheckForNPCsToReactToEmoteBubble); no snapshot bump, no input bit, no CALL op, no command kind, no ABI change, no snapshot field, no C# change, no new dependency, no live driver, no vanilla compare, not run
+
+### Gap analysis: `EmoteBubble.cs` (1,066 lines, every method) and `EmoteID.cs` (314 lines)
+Port = the existing Rust (reference, not rewritten). "Covered" means the Rust fn does what the C# method does on the client or single player.
+
+| C# (pristine lines) | Rust before this part | Status |
+|---|---|---|
+| static fields `CountNPCs`, `byID`, `toClean`, `NextID`, `_temporaryBubble` (12-44) | `emote.rs` `EmotePool` (`bubbles`, `next_id`), `probe_town_npcs` (local count), `draw_temporary_bubble` | covered (fields folded into the pool and locals) |
+| `UpdateAll` (46-65) | `emote.rs` `EmotePool::update_all` | covered |
+| `DrawAll` (67-76) | `emote.rs` `EmotePool::draw_all` (into the draw list, layer 1.1 from `trs_ui/npc_chat.rs`) | covered |
+| `SerializeNetAnchor` (78-98) | none | NOT built (see gap 4) |
+| `DeserializeNetAnchor` (100-109) | none | NOT built (see gap 4) |
+| `AssignNewID` (111-114) | `EmotePool::new_bubble` (`next_id`) | covered (inline) |
+| `NewBubble` (116-132) | `emote.rs` `EmotePool::new_bubble` (netMode 0 path) | covered; netMode 1 (return -1) and netMode 2 (send 91) are the caller's, not built (gap 4) |
+| `NewBubbleNPC` (134-150) | `emote.rs` `new_bubble_npc` | covered (client; the net send is not built) |
+| `CheckForNPCsToReactToEmoteBubble` (152-167) | none before; `trs_ui/src/emote_react.rs` `check_for_npcs_to_react` | BUILT as out events (8g7a) |
+| constructor (169-175) | `emote.rs` `Bubble` and `new_bubble` | covered |
+| `Update` (177-187) | `emote.rs` `EmotePool::update` | covered |
+| `DrawTemporaryBubble` (189-197) | `emote.rs` `draw_temporary_bubble` | covered |
+| `Draw` (199-242) | `emote.rs` `draw_bubble` | covered |
+| `GetPosition` (244-261) | `emote.rs` `get_position` | covered (the entity pose is a caller input) |
+| `OnBubbleChange` (263-277) | `emote.rs` `EmotePool::on_bubble_change` | covered |
+| `MakeLocalPlayerEmote` (279-293) | no Rust fn; the call is `CALL 631` (`terraria_rs/src/player.rs` 1227, executor `csharp/common/PortDiag/PlayerBuffCalls.cs` 215-216) | covered by the CALL path (C# executes it); a Rust fn would duplicate the CALL, so none was built (gap 2) |
+| `PickNPCEmote` (295-355) | `trs_present/src/emote_pick.rs` `candidates`, `pick_npc_emote`; `trs_client/src/emote_ctx.rs` `context` (the inputs) | covered; `Player.FindClosest` is the caller's (`emote_ctx::nearest_player`) |
+| `ProbeCombat` (357-366) | `emote_pick.rs` `probe_combat` | covered |
+| `ProbeWeather` (368-398) | `emote_pick.rs` `probe_weather` | covered |
+| `ProbeEvents` (400-430) | `emote_pick.rs` `probe_events` | covered |
+| `ProbeDebuffs` (432-450) | `emote_pick.rs` `probe_debuffs` | covered |
+| `ProbeItems` (452-464) | `emote_pick.rs` `probe_items` | covered |
+| `ProbeTownNPCs` (466-487) | `emote_pick.rs` `probe_town_npcs` and `face_emote` (28-entry FaceEmote table) | covered |
+| `ProbeBiomes` (489-535) | `emote_pick.rs` `probe_biomes` | covered |
+| `ProbeCritters` (537-592) | `emote_pick.rs` `probe_critters` | covered |
+| `ProbeEmotions` (594-618) | `emote_pick.rs` `probe_emotions` | covered |
+| `ProbeBosses` (620-758) | `emote_pick.rs` `probe_bosses` | covered |
+| `ProbeExceptions` (760-1065, every NPC type branch and the 124 block) | `emote_pick.rs` `probe_exceptions` | covered (the dead duplicate type-19 branch is kept, as vanilla) |
+| `EmoteID.cs` (152 `const int`, `Count` 151, `Search`) | none before; `trs_ui/src/emote_id.rs` (`COUNT`, the constants, `ALL`, `name_of`, `id_of`) | BUILT (8g7c) |
+
+Summary: the file has 27 methods. 24 were covered before this part (MakeLocalPlayerEmote included, through the CALL); `CheckForNPCsToReactToEmoteBubble` is built here (out events); `MakeLocalPlayerEmote` is covered by `CALL 631`. Not built: the two net anchor helpers (gap 4). The id table is built (8g7c).
+
+### Files
+- `rust/crates/trs_ui/src/emote_id.rs` (new, 8g7c): the 152 `const int` fields of `EmoteID` as named constants (`ITEM_DISPLAY` = -1, `COUNT` = 151), `ALL` (the field names and values in the source's order, which `EmoteID.Search` holds), `name_of`, `id_of`. Generated once from pristine `EmoteID.cs` by a throwaway script (not in the repo); the lookups are hand-written.
+- `rust/crates/trs_ui/src/emote_react.rs` (new, 8g7a): `ReactNpc`, `ReactPlayer`, `NpcReact` (the out event), `check_for_npcs_to_react(player, npcs, can_hit_line) -> Vec<NpcReact>`.
+- `rust/crates/trs_ui/src/lib.rs`: two `pub mod` lines (`emote_id`, `emote_react`). Nothing else changed; `trs_present` and the other crates are untouched.
+
+### Caller inputs (per frame; nothing is read from the game)
+- `ReactPlayer` (the player who emoted): `who_am_i` (`whoAmI`), `can_be_talked_to` (`CanBeTalkedTo`), `center`, `top`, `position_x`.
+- `ReactNpc` (one per `Main.npc` slot, in slot order): `active`, `ai_style`, `town_npc`, `ai0` (`ai[0]`), `position_x`, `top`, `center`.
+- `can_hit_line(top1, top2)`: `Collision.CanHitLine(top1, 0, 0, top2, 0, 0)`; the caller wraps the tile grid (the world's tile grid check; `terraria_rs`'s `tile_grid::can_hit_line` is private to that crate).
+- The probes (8g7b) keep their existing single input struct (`trs_present::emote_pick::EmoteContext`, filled by `trs_client::emote_ctx::context`). Per probe, the fields each one reads:
+  - `ProbeCombat`: none (the `boss_active` gate chooses it).
+  - `ProbeWeather`: player `position`, `zone_snow`, `zone_hallow`; world `cloud_bg_active`, `cloud_alpha`, `day_time`, `max_tiles_x`, `world_surface`.
+  - `ProbeEvents`: world `party_is_up`, `blood_moon`, `day_time`, `eclipse`, `hard_mode`, `spawn_meteor`, `downed_boss2`, `pumpkin_moon`, `downed_halloween_king`, `downed_halloween_tree`, `snow_moon`, `downed_christmas_ice_queen`, `downed_christmas_santank`, `downed_christmas_tree`, `dd2_ongoing`, `dd2_downed_any`.
+  - `ProbeDebuffs`: player `center`, `on_fire`, `on_fire2`, `poisoned`, `zone_jungle`, `selected_item_type`; NPC `on_fire`, `poisoned`; world `max_tiles_y`.
+  - `ProbeItems`: player `stat_life`, `stat_life_max2`.
+  - `ProbeTownNPCs`: `active_npc_types` (every active slot's type), NPC `npc_type`.
+  - `ProbeBiomes`: player `position`, `zone_hallow`, `zone_corrupt`, `zone_crimson`, `zone_jungle`, `zone_snow`, `zone_desert`; world `world_surface`, `rock_layer`, `max_tiles_x`, `max_tiles_y`.
+  - `ProbeCritters`: NPC `center`; world `rock_layer`, `day_time`, `time`, `downed_goblins`, `downed_frost`, `downed_pirates`, `downed_martians`, `crimson`.
+  - `ProbeEmotions`: world `blood_moon`, `day_time`.
+  - `ProbeBosses`: the `downed_*` and mech, plant, golem, cultist and moon lord flags, `hard_mode`, `day_time`, `expert_mode`, `crimson`, the Christmas, Halloween, empress, queen slime and deerclops flags.
+  - `ProbeExceptions`: NPC `npc_type`, `position_y`; `other_type` (the other anchor's NPC type); world `blood_moon`, `day_time`, `hard_mode`.
+
+### Structs and out events
+- `ReactNpc`, `ReactPlayer` are inputs (values; no state kept).
+- `NpcReact` is the only out event: `npc` (slot), `ai` = `[19, 220, whoAmI]`, `direction`, `net_update` (true). The NPC owner applies it; nothing in trs_ui writes an NPC.
+- Client-kept state: none (the emote pool is the existing `EmotePool`, in trs_client).
+
+### Tests (run)
+- `cd rust && cargo build --release -p trs_ui -p trs_present`: exit 0 (the warnings are pre-existing, in `slot.rs` and `terraria_rs`; none in the new files).
+- `timeout 100 cargo test --release --lib -p trs_ui`: **652 passed, 0 failed** (640 before the two parts' 12 new tests: 4 in `emote_id::tests`, 8 in `emote_react::tests`).
+- `timeout 100 cargo test --release --lib -p trs_present`: **334 passed, 0 failed** (unchanged; the probes and the bubble draw are covered there: `emote_pick` and `emote` tests).
+- `emote_id` tests: 152 consts and the 151 values 0 to 150 each once; the named constants equal the table values; `name_of`/`id_of` round trip; the ids the probes write as literals (16, 1, 84, 91, 93, 111, 121, 104, 108) have the names in the source.
+- `emote_react` tests: the 200 px boundary (strictly under); the direction (+1 when the NPC is left of the player); the blocked line turns a far NPC and a non-talkable player's near NPC only through the line; `can_hit_line` is asked only when the distance test fails (vanilla's `||`); excluded NPCs (inactive, other aiStyle, not town, `ai[0]` >= 2) are skipped before any check; `ai[0]` 1.9 still reacts; events keep slot order.
+
+### Vanilla differences and gaps (named, not changed)
+1. **Draw order after removals (vanilla difference, not mirrored).** `byID` is a .NET `Dictionary`. After a bubble is removed, the next add reuses the freed entry, so the enumeration order of `DrawAll` can differ from insertion order. The port keeps insertion order (its header says so). The effect is only the draw order of overlapping bubbles on the same layer.
+2. **`MakeLocalPlayerEmote` is not a Rust fn.** It runs through `CALL 631` (C# executor). The local emote's `NewBubble` (time 360) and its NPC reaction both happen in C# there. Consequence for G6: the local emote needs no new command kind on this path; the emote menu's pick (8g7d) still does (G6a).
+3. **`CheckForNPCsToReactToEmoteBubble` has no caller yet.** Its writes are NPC AI state; the NPC port (G6b) or the C# executor owns them. The out event is built and unit-tested, not wired. The `emoteID` parameter is unused in vanilla and is not taken.
+4. **Net anchor helpers not built.** `SerializeNetAnchor` and `DeserializeNetAnchor` feed message 91 (the server's `NewBubble`/`NewBubbleNPC` sends, netMode 2) and the client's receive (`MessageBuffer.cs` 3938, managed in the C# host). No Rust caller and no Rust wire for 91 exists; the port would be dead code. Open question 2 below.
+5. **`PickNPCEmote`'s `FindClosest`** is the caller's (`emote_ctx::nearest_player`), as in the existing port; `other` is passed as `other_type` (an NPC type; vanilla would throw for a non-NPC other, the port cannot be given one).
+6. **The probes share one input struct** (`EmoteContext`), not one struct per probe. The per-probe field list is above. Splitting it would rewrite the reviewed port, so it is not done (open question 3).
+7. **Stale comment**: the header of `trs_present/src/emote.rs` (lines 10-11) still lists `CheckForNPCsToReactToEmoteBubble` as not ported; it is now in `trs_ui/src/emote_react.rs`. Not edited (no `trs_present` change in this part).
+8. **Probe tests check the gates with fixed streams** (`Fixed` gate in `emote_pick`), not the presentation stream's real draws. The exact emote for a real fixture is a vanilla compare (not run).
+
+### Not run
+- No vanilla compare, no reference dump, no emote draw check, no play test, no live driver, no C# build (no C# change). No processes were started or left running.
+
+### Open questions for the user (not decided here; stop and ask)
+1. **Reaction owner.** `check_for_npcs_to_react` returns out events. Which side applies them until the NPC port: the C# executor inside `CALL 631` (as now, the events are then unused), or a new CALL for the NPC reaction? *Recommended: keep the C# executor until the NPC port (G6b); the Rust fn is ready for it.*
+2. **Net anchor helpers.** Build `SerializeNetAnchor`/`DeserializeNetAnchor` now (pure, dead until the netcode step), or with step 13's netcode protocol? *Recommended: with step 13.*
+3. **Per-probe input structs.** Keep the shared `EmoteContext` (as built), or split it into one struct per probe (a rewrite of the reviewed `emote_pick.rs`)? *Recommended: keep.*
+4. **Draw order after removals.** Mirror .NET's freed-slot reuse in `EmotePool` (a presentation change in `trs_present`, a separate decision), or keep insertion order? *Recommended: keep, unless a vanilla compare shows overlap differences that matter.*
