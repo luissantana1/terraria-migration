@@ -11062,3 +11062,62 @@ Gaps:
 6. The pick is not yet a command: the emote-pick command kind (decision 129) and the local bubble and NPC reaction path (`MakeLocalPlayerEmote`, `CALL 631`, 8g7a) are the next part's work.
 
 Not run: the vanilla draw compare (the 8a recorder has no emote-menu scene), the live driver, the play test, the visual check. Checked: `cargo build --release -p trs_ui` (no errors), `timeout 100 cargo test --release --lib -p trs_ui` (719 passed, 0 failed).
+
+## 8g8a and 8g8d status (2026-12-16): the creative powers menu (8g8a1, 8g8a2, `UICreativePowersMenu.cs` 1-605), the power strip, the power button helpers (`CreativePowersHelper` parts, `PowerStripUIElement`, `UICreativePowerButton`), the creative item grid (8g8d, `UICreativeItemGrid`, `UIDynamicItemCollection`) and the infinite filter tabs (8g8d, `UICreativeItemsInfiniteFilteringOptions`) DONE as compile and unit tests only (`trs_ui` lib 755 passed, 0 failed); codes `bd53da6` (8g8d), `45ade8b` (8g8a1), `69c52cd` (8g8a2); no snapshot bump, no input bit, no CALL op, no command kind (the power click is an out event; the command kind is a later part, decision 129), no ABI change, no snapshot field, no C# change, no new dependency, no live driver, no vanilla compare, no visual check
+
+Commit order: 8g8d was built first because the menu's strips and power buttons (8g8d) are used by the menu (8g8a); the three code commits are one per part.
+
+### Files
+- `rust/crates/trs_ui/src/creative_powers_helper.rs` (new, 8g8d): `PowerValue`, `PowerButtonKind`, `UnlockState`, `unlock_style` / `apply_unlock` (`UpdateUnlockStateByPowerInternal`), `category_button`, `simple_button`, `toggle_button` (`CreateCategoryButton`, `CreateSimpleButton`, `CreateToggleButton`), `button_node`, `icon_node` and `icon_frame` (`GetIconImage`, `Frame(21, 1, x, y)`), `slider_node` (`CreateSlider` layout with `Left = 20 + depth * 60`), `strip_colours`, `new_power_strip` (`PowerStripUIElement`: 48 wide, `40 * count + 4 * (1 + count)` high, buttons at `Top = 4 + 44 * i`, `HAlign` 0.5).
+- `rust/crates/trs_ui/src/creative_item_grid.rs` (new, 8g8d): `UICreativeItemGrid` over the `UIDynamicItemCollection` arithmetic: `items_per_line` (width over 44), `rows`, `update_size` (min height), `visible_range` (`GetGridParameters`), `cell_rect` (`GetItemSlotHitbox`), `draw` (records per visible cell, context 29 or 34, the hover and its out events).
+- `rust/crates/trs_ui/src/creative_filters.rs` (new, 8g8d): `UICreativeItemsInfiniteFilteringOptions`: `FilterSet` (the client-kept `EntryFilterer` state: available filters and active filters in order; `click` is `singleFilterButtonClick` with its clear-then-toggle rule), `tab_frame`, `tab_visual` (frame and icon colour), `build` (row 40 per filter, tabs `Frame(2, 4).OffsetSize(-2, -2)` at `Left = 40 * i`, icon child at `Left` 6), `mouse_over` (sound 12), `update_tab` (name while hovered, visuals).
+- `rust/crates/trs_ui/src/creative_powers_menu.rs` (new, 8g8a1 and 8g8a2): `build` (`InitializePage` part 1: container, four strips, the infinite window placeholder, every button and slider), `toggle_category` (`ToggleCategory`), `click_button` (category clicks with the unlock gate for the time, weather and personal sub-categories; power click as `SetPower`), `strip_mouse_over` / `strip_mouse_out`, `category_tooltip` (`CategoryButton_OnUpdate_DisplayTooltips`), `refresh_order` (`RefreshElementsOrder`), `open` (`OnActivate`: build and first order), `sacrifice_what_you_can` and `stop_playing_research_animations` (the two forwards), `update` (unlock colours, category tooltips, `mouseInterface`), `draw` (the record and the hover sound), `is_showing_research`, `is_attached`.
+- `rust/crates/trs_ui/src/lib.rs`: `pub mod creative_filters;`, `creative_item_grid`, `creative_powers_helper`, `creative_powers_menu`.
+
+### Caller inputs (per frame or per open; none is read from the game)
+- `MenuInput`: `powers` (`PowersInput`), `elaborated` (`CreativePowerSettings.ShouldPowersBeElaborated`), `teammate_unlocks` (`ItemSacrifices.AnyNewUnlocksFromTeammates`).
+- `PowersInput`: the power buttons (`PowerButtonInput` lists) and sub-category inputs (`SubcategoryInput`) of each power, in the order of the vanilla `Create*PowerStrip` calls: `StopBiomeSpreadPower`; `DifficultySliderPower`; `FreezeTime`, `StartDayImmediately`, `StartNoonImmediately`, `StartNightImmediately`, `StartMidnightImmediately`, `ModifyTimeRate`; `ModifyWindDirectionAndStrength`, `FreezeWindDirectionAndStrength`, `ModifyRainPower`, `FreezeRainPower`; `GodmodePower`, `FarPlacementRangePower`, `SpawnRateSliderPerPlayerPower`.
+- `PowerButtonInput`: `power_id`, `kind` (toggle or simple), `icon` (the `CreativePowerIconLocations` cell), `selected`, `on_click` (the value a click sends), `unlock` (`GetIsUnlocked`, `IsAvailableForPlayer`).
+- `SubcategoryInput`: `power_id`, `icon`, `slider_value` (0 to 1), `unlock`.
+- `UICreativeItemGrid`: the entries (`GridItem`: item type, fully researched, newly researched; from `ItemsSacrificedUnlocksTracker`), the grid's culling rectangle, the mouse, the mouse-interface flag.
+- `UICreativeItemsInfiniteFilteringOptions`: the `FilterSet` (available filters: display key, icon texture, icon size), the theme (blue or cyan), the atlas sizes (through `Assets`).
+- The texture sizes of `Images/UI/Creative/Infinite_Powers` and `Infinite_Tabs_B` (or `_2`) come from `Assets`.
+
+### Out events (never performed here)
+- `CreativeMenuOut::SetPower { power_id, value }`: a power button's click (`PowerValue::Flag`, `Int` or `Float`). The input of the set-power command kind (decision 129), built in a later part, not here.
+- `CreativeMenuOut::MouseText { keys }`: the category tooltip keys (`CreativePowers.*CategoryOpened` or `Closed`, then the category key when `elaborated`); the caller localizes and joins them with a newline.
+- `CreativeMenuOut::MouseInterface` (`Main.LocalPlayer.mouseInterface = true`, while a strip is hovered).
+- `CreativeMenuOut::DismissTeammateUnlocks` (`DismissNewlyUnlockedFromTeamMatesIcon`, when the items category opens).
+- `CreativeMenuOut::InfinitePage(Pickup | Research)` (`SetPageTypeToShow`).
+- `CreativeMenuOut::SacrificeWhatYouCan` and `StopPlayingAnimation` (the two forwards to the window; 8g8c).
+- `CreativeMenuOut::Sound(12)` (a group button's first hovered draw).
+- Grid: `GridOut::ItemSlotHandle { context, item_type }` (`ItemSlot.Handle` on the hovered cell), `GridOut::ClearNewlyResearched { item_type }`, `GridOut::MouseInterface`.
+- Filter tabs: `FilterOut::Sound(12)` (the tab's mouse over), `FilterOut::MouseText { key }` (the filter's display key while hovered), `FilterOut::OptionClicked` (`OnClickingOption`).
+
+### Client-kept structs (small, UI only; the parent to confirm)
+- `MenuState`: `main`, `time`, `weather`, `personal` (the four `MenuTree.CurrentOption`, kept across openings, as vanilla keeps the trees) and `hovered` (`_hovered`).
+- `FilterSet` (the active filters, in order: `EntryFilterer.ActiveFilters`).
+- The group buttons' `hovered` and `sounded_hover` (from `GroupOptionButton`, 8g7e).
+
+### Tests (run)
+- `creative_powers_helper` 6: the strip panel colours (80, 104, 191, 229 and 65, 84, 153, 229), the unlock colours (unlocked, locked, no permission), the toggle's picked colour and selection, the icon cell (`Frame(21, 1, 3, 0)`), a three-button strip (48 by 136, buttons at 4, 48, 92, centred).
+- `creative_item_grid` 4: items per line, rows, the centred cells, the visible range (20 to 70), the hovered cell's handle and clear (and the ignored mouse interface).
+- `creative_filters` 6: the click rules (replace, remove, clear-then-toggle), the tab frame (30 by 38 cells), the visuals (frames and the half-white icon), the row (200 wide for 5 filters, tabs at 0, 40, 80, 120, 160), the hover name and sound.
+- `creative_powers_menu` 8 (part 1) and 11 (part 2): the main strip order, the sub-strip order, the locked and unlocked time option, the power click as `SetPower`, the tooltip texts (closed, opened, the elaborated description, none on difficulty), the layout positions (the container at 270, height screen minus 290, the main strip at 20, the sub-strips at 80, the window 480 wide and 88 less high), the built-at-zero buttons with the tree keeping its option, the strip hover, the order of the open elements per category, the difficulty slider, the personal and weather strips, the locked power's dim border and the category tooltip, the hover flag, the draw record (the strip, the buttons, the window, the notification), the hover sound once, the forwards, the power click after refresh.
+- Total: `timeout 100 cargo test --release --lib -p trs_ui`: 755 passed, 0 failed (719 before this part). `cargo build --release -p trs_ui`: no errors, no warnings in the new files.
+
+### Vanilla differences and gaps (named, not changed)
+1. The power classes are not ported here (`CreativePowers.cs`, 1,762 lines: decision G7's logic is a sim-side part). Which buttons and sliders each power adds (`ProvidePowerButtons`, `GetOptionButton`, `ProvideSlider`), their icons, kinds, their values and what a click sends are the caller's input (`PowersInput`). The menu assumes every power button calls `UpdateUnlockStateByPower` as `CreateSubcategoryButton` does: to confirm in `CreativePowers.cs`.
+2. Gamepad link points and the snap points (`SetSnapPoint` on the strips, the sub-category sliders and the filter tabs), `SetupGamepadPoints`, `GamepadMoveToSearchButtonHack`, `UILinkPointNavigator.Shortcuts`: dropped (decision 127: step 9). The menu's `Draw` skips the gamepad block.
+3. The infinite items window is a placeholder element with its layout (`UICreativeInfiniteItemsDisplay`, 8g8b and 8g8c not built): its items, pages, sacrifice and animations are the two forwards (`SacrificeWhatYouCan`, `StopPlayingAnimation`) and the `InfinitePage` event. `GetItemsPerLine` (the gamepad grid) is not needed here.
+4. The grid's `DrawSelf` skips the texture-load countdown (`TextureAssets.Item[type].State == 0`): every item texture is taken as loaded. The `Main.inventoryScale` (`3465 / 4095`) is recorded as the cells' scale.
+5. `ClearNewlyResearchedStatus` is assumed to clear the flag of the type, so the hovered cell's highlight reads false after the clear. The tracker (`ItemsSacrificedUnlocksTracker`) is not in this part: to confirm in its part.
+6. Vanilla quirk kept: `OnActivate` rebuilds the buttons with current option 0 while the four trees keep their current option from the last opening, so a reopened menu shows its sub-trees open (through the strips and sliders) with the option buttons not highlighted until a click. Kept on purpose.
+7. The sliders are element records (layout as `CreateSlider`: 12 wide, height minus 10, `Left` `20 + depth * 60`, `VAlign` 0.5), with the value. The slider's own draw and its drag (`UIVerticalSlider`, the colours `OrangeRed` and `CornflowerBlue`) are the slider port's and not recorded here.
+8. Each group button's title text and description (none here) and the category tooltips are keys; the layout of the text is the text port's.
+9. The menu's `Remove`/`Append` on re-activation: vanilla appends the new elements to the `UIState` (its old children are not removed here); the port builds a fresh set of nodes per `open`.
+10. Division by zero in `UpdateSize` (a grid with no column) is kept empty (`rows` returns 0), where vanilla divides by zero.
+
+### Not run
+- The vanilla draw compare (the 8a recorder has no creative-menu scene), the live driver, the play test, the visual check, the power command kind.
+- The item grid and the filter row are not checked against the filter sets of `ItemFilters.cs` (8g8e) or the tracker's research flags.
