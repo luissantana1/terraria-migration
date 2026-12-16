@@ -340,7 +340,7 @@ pub fn draw_minimap_players(
 ) -> Result<Option<usize>, UiError> {
     let [rx, ry, rw, rh] = m.rect.map(|v| v as f32);
     let (mx, my) = (mouse[0] as f32, mouse[1] as f32);
-    let local_team = players[ctx.local].team;
+    let local_team = players.get(ctx.local).map_or(0, |p| p.team);
     let shift = 2.0 - m.scale / 5.0 * 2.0;
     let tex_death = assets.get(MAP_DEATH);
     let death_origin = [tex_death.size[0] as f32 * 0.5, tex_death.size[1] as f32 * 0.5];
