@@ -476,7 +476,7 @@ mod craft_tests {
         assert!(super::super::u56_slot::admits(PLAYER_ENTRY_CRAFT));
         assert!(player_admitted(PLAYER_ENTRY_CRAFT));
         assert!(player_admitted(PLAYER_ENTRY_REFORGE), "906 is the reforge (kind 12, plan 70 8d6d)");
-        assert!(!player_admitted(PLAYER_ENTRY_CRAFT + 4), "909 is not wired (907 the respawn skip, kind 13; 908 the NPC talk, kind 14)");
+        assert!(!player_admitted(PLAYER_ENTRY_CRAFT + 5), "910 is not wired (907 to 909: kinds 13 to 15)");
         assert_eq!(player_item_rows(PLAYER_ENTRY_CRAFT), PLAYER_ITEM_ROWS_ABI33);
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_CRAFT, reserved: 0, ints: [7, 1, 0x1234] };
         let a = craft_entry_args(&cmd);

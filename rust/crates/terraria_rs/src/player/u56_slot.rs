@@ -27,7 +27,7 @@ use super::*;
 pub const ADMITTED: bool = true;
 
 pub fn admits(entry: i32) -> bool {
-    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE || entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE || entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT || entry == PLAYER_ENTRY_SHOP_BUY || entry == PLAYER_ENTRY_CRAFT || entry == PLAYER_ENTRY_REFORGE || entry == PLAYER_ENTRY_RESPAWN_SKIP || entry == PLAYER_ENTRY_NPC_TALK)
+    ADMITTED && (entry == PLAYER_ENTRY_SLOT_RIGHT || entry == PLAYER_ENTRY_SLOT_LEFT || entry == PLAYER_ENTRY_SLOT_ALT || entry == PLAYER_ENTRY_SLOT_TOGGLE || entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE || entry == PLAYER_ENTRY_CHEST_BUTTON || entry == PLAYER_ENTRY_INV_SORT || entry == PLAYER_ENTRY_SHOP_BUY || entry == PLAYER_ENTRY_CRAFT || entry == PLAYER_ENTRY_REFORGE || entry == PLAYER_ENTRY_RESPAWN_SKIP || entry == PLAYER_ENTRY_NPC_TALK || entry == PLAYER_ENTRY_ELDER_SLIME_FREE)
 }
 
 pub const SLOT_FLAG_MOUSE_RIGHT: i32 = 1 << 0;
@@ -170,6 +170,12 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
     if state.args.kind as i32 == PLAYER_ENTRY_NPC_TALK {
         return match (state.phase, host) {
             (0, None) => super::npc_talk_cmd::start(state, ctx),
+            _ => Err(PLAYER_ERR_BAD_STATE),
+        };
+    }
+    if state.args.kind as i32 == PLAYER_ENTRY_ELDER_SLIME_FREE {
+        return match (state.phase, host) {
+            (0, None) => super::elder_slime_free_cmd::start(state, ctx),
             _ => Err(PLAYER_ERR_BAD_STATE),
         };
     }
@@ -2454,7 +2460,7 @@ mod chest_button_tests {
         assert!(player_admitted(PLAYER_ENTRY_CHEST_BUTTON));
         assert!(player_admitted(PLAYER_ENTRY_INV_SORT));
         assert!(player_admitted(PLAYER_ENTRY_RESPAWN_SKIP), "907 is the respawn skip (kind M)");
-        assert!(!player_admitted(PLAYER_ENTRY_RESPAWN_SKIP + 2), "905 is the craft (kind K), 906 the reforge (kind L), 907 the respawn skip (kind M), 908 the NPC talk (kind N), 909 is not wired");
+        assert!(!player_admitted(PLAYER_ENTRY_RESPAWN_SKIP + 3), "905 is the craft (kind K), 906 the reforge (kind L), 907 the respawn skip (kind M), 908 the NPC talk (kind N), 909 the elder slime (kind O), 910 is not wired");
     }
 
     #[test]
@@ -3976,7 +3982,7 @@ mod inv_sort_tests {
         assert_eq!(PLAYER_ENTRY_INV_SORT, 903);
         assert!(admits(PLAYER_ENTRY_INV_SORT));
         assert!(player_admitted(PLAYER_ENTRY_INV_SORT));
-        assert!(!player_admitted(PLAYER_ENTRY_INV_SORT + 6), "904 is the shop buy (kind J), 905 the craft (kind K), 906 the reforge (kind L), 907 the respawn skip (kind M), 908 the NPC talk (kind N), 909 is not wired");
+        assert!(!player_admitted(PLAYER_ENTRY_INV_SORT + 7), "904 is the shop buy (kind J), 905 the craft (kind K), 906 the reforge (kind L), 907 the respawn skip (kind M), 908 the NPC talk (kind N), 909 the elder slime (kind O), 910 is not wired");
         assert_eq!(player_item_rows(PLAYER_ENTRY_INV_SORT), PLAYER_ITEM_ROWS_ABI33);
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_INV_SORT, reserved: 0, ints: [SLOT_FLAG_PENDING_ACTIONS, 0, 0] };
         let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };
@@ -4036,7 +4042,7 @@ mod shop_buy_tests {
         assert_eq!(PLAYER_ENTRY_SHOP_BUY, 904);
         assert!(admits(PLAYER_ENTRY_SHOP_BUY));
         assert!(player_admitted(PLAYER_ENTRY_SHOP_BUY));
-        assert!(player_admitted(PLAYER_ENTRY_RESPAWN_SKIP) && player_admitted(PLAYER_ENTRY_NPC_TALK) && !player_admitted(PLAYER_ENTRY_REFORGE + 3), "907 and 908 are wired, 909 is not");
+        assert!(player_admitted(PLAYER_ENTRY_RESPAWN_SKIP) && player_admitted(PLAYER_ENTRY_NPC_TALK) && player_admitted(PLAYER_ENTRY_ELDER_SLIME_FREE) && !player_admitted(PLAYER_ENTRY_REFORGE + 4), "907 to 909 are wired, 910 is not");
         assert_eq!(player_item_rows(PLAYER_ENTRY_SHOP_BUY), PLAYER_ITEM_ROWS_ABI33);
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_SHOP_BUY, reserved: 0, ints: [3, 1, 0x1_0005] };
         let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };

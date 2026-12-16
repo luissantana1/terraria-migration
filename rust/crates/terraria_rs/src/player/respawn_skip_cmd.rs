@@ -171,7 +171,8 @@ mod respawn_skip_tests {
         assert!(super::super::u56_slot::admits(PLAYER_ENTRY_RESPAWN_SKIP));
         assert!(player_admitted(PLAYER_ENTRY_RESPAWN_SKIP));
         assert!(player_admitted(PLAYER_ENTRY_NPC_TALK), "908 is the NPC talk (kind 14)");
-        assert!(!player_admitted(PLAYER_ENTRY_RESPAWN_SKIP + 2), "909 is not wired");
+        assert!(player_admitted(PLAYER_ENTRY_ELDER_SLIME_FREE), "909 is the elder slime (kind 15)");
+        assert!(!player_admitted(PLAYER_ENTRY_RESPAWN_SKIP + 3), "910 is not wired");
         assert_eq!(player_item_rows(PLAYER_ENTRY_RESPAWN_SKIP), 0, "the skip reads no item rows");
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_RESPAWN_SKIP, reserved: 0, ints: [3, 0, 0] };
         let a = respawn_skip_entry_args(&cmd);
