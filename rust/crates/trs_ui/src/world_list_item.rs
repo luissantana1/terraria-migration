@@ -190,6 +190,41 @@ fn seed_icon(w: &WorldIn, seed: &str, hardmode: bool, evil: bool) -> String {
     t
 }
 
+/// `AWorldListItem.GetIcon` (8g3c): the single icon, the first match of vanilla's chain (zenith, drunk, for the worthy, not the
+/// bees, anniversary, don't starve, remix, no traps, skyblock), or the plain icon. Unlike [`get_icons`] it starts with the
+/// zenith world's `Everything` (hardmode variants, no evil variants).
+pub fn get_icon(w: &WorldIn) -> String {
+    let s = &w.seeds;
+    if s.zenith {
+        return seed_icon(w, "Everything", true, false);
+    }
+    if s.drunk {
+        return seed_icon(w, "CorruptionCrimson", true, false);
+    }
+    if s.for_the_worthy {
+        return seed_icon(w, "FTW", true, true);
+    }
+    if s.not_the_bees {
+        return seed_icon(w, "NotTheBees", true, true);
+    }
+    if s.anniversary {
+        return seed_icon(w, "Anniversary", true, true);
+    }
+    if s.dont_starve {
+        return seed_icon(w, "DontStarve", true, true);
+    }
+    if s.remix {
+        return seed_icon(w, "Remix", true, true);
+    }
+    if s.no_traps {
+        return seed_icon(w, "Traps", true, true);
+    }
+    if s.skyblock {
+        return seed_icon(w, "Skyblock", false, false);
+    }
+    seed_icon(w, "", true, true)
+}
+
 /// `AWorldListItem.GetIcons`: one icon per seed flag in vanilla's order, or the plain icon when there is none.
 pub fn get_icons(w: &WorldIn) -> Vec<String> {
     let mut list = Vec::new();
@@ -865,6 +900,27 @@ mod tests {
         w.seeds.remix = true;
         w.seeds.skyblock = true;
         assert_eq!(get_icons(&w), vec!["Images/UI/IconHallowCorruptionCrimson", "Images/UI/IconHallowCrimsonRemix", "Images/UI/IconSkyblock"]);
+    }
+
+    #[test]
+    fn get_icon_is_the_first_match_of_the_seed_chain() {
+        let mut w = world("a", "A");
+        assert_eq!(get_icon(&w), "Images/UI/IconCorruption");
+        w.is_hard_mode = true;
+        w.has_corruption = false;
+        assert_eq!(get_icon(&w), "Images/UI/IconHallowCrimson");
+        w.seeds.skyblock = true;
+        assert_eq!(get_icon(&w), "Images/UI/IconSkyblock");
+        w.seeds.remix = true;
+        assert_eq!(get_icon(&w), "Images/UI/IconHallowCrimsonRemix");
+        w.seeds.for_the_worthy = true;
+        assert_eq!(get_icon(&w), "Images/UI/IconHallowCrimsonFTW");
+        w.seeds.drunk = true;
+        assert_eq!(get_icon(&w), "Images/UI/IconHallowCorruptionCrimson");
+        w.seeds.zenith = true;
+        assert_eq!(get_icon(&w), "Images/UI/IconHallowEverything");
+        w.is_hard_mode = false;
+        assert_eq!(get_icon(&w), "Images/UI/IconEverything");
     }
 
     #[test]

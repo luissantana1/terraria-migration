@@ -7,7 +7,8 @@
 //! each draw (`_player.hair == HairStyleId`, `_realSkinVariant == ClothStyleId`), handles the press, and turns the head and
 //! body draws into records for the caller (the player draw crate draws the player).
 //!
-//! `UICharacterNameButton` (UICharacterNameButton.cs, 149 lines) is here too (8g2e): the name row of the info menu.
+//! `UICharacterNameButton` (UICharacterNameButton.cs, 149 lines) is here too (8g2e): the name row of the info menu; its
+//! `Description`, `DistanceFromTitleToOption` and `TrimDisplayIfOverElementDimensions` are built for the world creation screen (8g3d).
 //!
 //! Gaps: the snap points (`SetSnapPoint`) are not ported (decision 127: step 9).
 
@@ -235,8 +236,8 @@ pub(crate) fn event_post(tree: &mut ElementTree, id: NodeId, over: bool) {
 
 /// `UICharacterNameButton` (GameContent/UI/Elements/UICharacterNameButton.cs, 149 lines): the name row of the info menu, a
 /// spliced panel with the title and the name (or the grey empty text). The name is the caller's text (decision 127: no
-/// on-screen keyboard); `TrimDisplayIfOverElementDimensions` and `GetTextDimensions` have no caller in this screen and are not
-/// ported.
+/// on-screen keyboard); `GetTextDimensions` has no caller and is not ported. The world creation screen (8g3d) adds its
+/// `Description`, `DistanceFromTitleToOption` setter and `TrimDisplayIfOverElementDimensions`.
 #[derive(Clone, Debug)]
 pub struct NameButton {
     pub base: Tex,
@@ -253,6 +254,8 @@ pub struct NameButton {
     pub text: NodeId,
     /// `DistanceFromTitleToOption`.
     pub distance_from_title: f32,
+    /// `Description` (the screen's hover text; set by [`name_button_set_description`], the caller's resolved text).
+    pub description: Option<String>,
 }
 
 /// `new UICharacterNameButton(titleText, emptyContentText)`: 400 by 40, the title at 10 and the slot text (`UI.PlayerNameSlot`,
@@ -282,6 +285,7 @@ pub fn new_name_button(tree: &mut ElementTree, assets: &Assets, title_text: &str
         title,
         text,
         distance_from_title: 20.0,
+        description: None,
     };
     let id = widgets::new_widget(tree, "UICharacterNameButton", Widget::NameButton(b));
     widgets::set_size(tree, id, 400.0, 40.0);
@@ -310,6 +314,57 @@ pub fn name_button_set_contents(tree: &mut ElementTree, id: NodeId, name: Option
     crate::text::ui_text_set_text(tree, text, &value);
     let w = tree.inner_dimensions(title).width;
     tree.get_mut(text).left = crate::style::StyleDimension::new(w + distance, 0.0);
+}
+
+/// The constructor's `description` parameter (`Description`), resolved by the caller.
+pub fn name_button_set_description(tree: &mut ElementTree, id: NodeId, description: Option<&str>) {
+    if let Widget::NameButton(b) = &mut tree.get_mut(id).widget {
+        b.description = description.map(|d| d.to_string());
+    }
+}
+
+/// `DistanceFromTitleToOption = value` (read by the next `SetContents`).
+pub fn name_button_set_distance(tree: &mut ElementTree, id: NodeId, value: f32) {
+    if let Widget::NameButton(b) = &mut tree.get_mut(id).widget {
+        b.distance_from_title = value;
+    }
+}
+
+/// `TrimDisplayIfOverElementDimensions(padding)`: while the text's right edge (the `(int)` casts of the rectangle) is past the
+/// button's right edge less `padding`, the last character is dropped and the children are laid out again; if any was dropped,
+/// the text ends with an ellipsis in place of one more character. One difference: vanilla loops forever on an empty text that
+/// is still too wide (a button narrower than its padding); the loop stops there.
+pub fn name_button_trim(tree: &mut ElementTree, id: NodeId, padding: i32) {
+    let text = match &tree.get(id).widget {
+        Widget::NameButton(b) => b.text,
+        _ => panic!("TrimDisplayIfOverElementDimensions on a non-UICharacterNameButton"),
+    };
+    let right = |tree: &ElementTree, n: NodeId| {
+        let d = tree.dimensions(n);
+        (d.x as i32) + (d.width as i32)
+    };
+    let current = |tree: &ElementTree| match &tree.get(text).widget {
+        Widget::Text(t) => t.text.clone(),
+        _ => String::new(),
+    };
+    let trim_last = |s: &str| {
+        let n = s.encode_utf16().count();
+        crate::text::trim_user_string(s, n.saturating_sub(1))
+    };
+    let mut trimmed = false;
+    while right(tree, text) > right(tree, id) - padding {
+        let now = current(tree);
+        if now.is_empty() {
+            break;
+        }
+        crate::text::ui_text_set_text(tree, text, &trim_last(&now));
+        trimmed = true;
+        tree.recalculate_children(id);
+    }
+    if trimmed {
+        let now = current(tree);
+        crate::text::ui_text_set_text(tree, text, &format!("{}\u{2026}", trim_last(&now)));
+    }
 }
 
 impl NameButton {

@@ -65,6 +65,10 @@ pub enum Widget {
     ClothStyleButton(crate::creation_buttons::ClothStyleButton),
     /// `UICharacterNameButton` (8g2e, `creation_buttons.rs`).
     NameButton(crate::creation_buttons::NameButton),
+    /// `GroupOptionButton<T>` (8g3d, `group_option_widget.rs`).
+    GroupOption(crate::group_option_widget::GroupOptionWidget),
+    /// `UIWorldCreationPreview` (8g3c, `world_creation_preview.rs`).
+    WorldCreationPreview(crate::world_creation_preview::WorldCreationPreview),
 }
 
 impl Widget {
@@ -113,6 +117,8 @@ impl Widget {
             Widget::HairStyleButton(b) => b.draw_self(id, tree, batch),
             Widget::ClothStyleButton(b) => b.draw_self(id, tree, batch),
             Widget::NameButton(b) => b.draw_self(id, tree, batch),
+            Widget::GroupOption(b) => b.draw_self(id, tree, batch),
+            Widget::WorldCreationPreview(p) => p.draw_self(dims, batch),
         }
     }
 }
@@ -126,8 +132,8 @@ pub fn event_pre(tree: &mut ElementTree, id: NodeId, kind: MouseKind, _target: N
             t.toggle();
         }
     }
-    // `UIIconTextButton.LeftMouseDown`: the click sound, then the base.
-    if matches!(tree.get(id).widget, Widget::IconButton(_)) && kind == MouseKind::LeftDown {
+    // `UIIconTextButton.LeftMouseDown` and `GroupOptionButton.LeftMouseDown`: the click sound, then the base.
+    if matches!(tree.get(id).widget, Widget::IconButton(_) | Widget::GroupOption(_)) && kind == MouseKind::LeftDown {
         tree.sounds.push(SOUND_UI_HOVER);
     }
 }
@@ -138,6 +144,12 @@ pub fn event_post(tree: &mut ElementTree, id: NodeId, kind: MouseKind, target: N
     let is_target = target == id;
     if let Widget::Scrollbar(_) = tree.get(id).widget {
         scrollbar_post(tree, id, kind, is_target, mouse);
+        return;
+    }
+    if matches!(tree.get(id).widget, Widget::GroupOption(_)) {
+        if matches!(kind, MouseKind::MouseOver | MouseKind::MouseOut) {
+            crate::group_option_widget::event_post(tree, id, kind == MouseKind::MouseOver);
+        }
         return;
     }
     if matches!(tree.get(id).widget, Widget::HairStyleButton(_) | Widget::ClothStyleButton(_) | Widget::NameButton(_)) {
