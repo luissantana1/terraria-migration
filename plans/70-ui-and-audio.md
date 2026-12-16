@@ -7153,3 +7153,13 @@ Decision 93. Script `reports/tmp-8d-final/gates-8d.sh`, status `reports/tmp-8d-f
 5. Known open item B7 unchanged: `[QM-BATTERY] declined-552 6 (expected 3)`, 0 mismatches.
 
 Not run: play tests, the sender-driven paths above, any new battery for stations, client effects, craft or reforge.
+
+## 8d close-out (2026-12-15): CLOSED, vacuous checks now covered (fixtures 7d85880)
+
+User decision: add fixtures, rerun only those sweeps (reports/tmp-8d-final2, env-gated, off by default, managed-side writes only):
+- `SNAP_STATIONS_FIXTURE=1`: tiles 17, 18, 77, 114 plus water, honey, lava placed in the owner's reach box each tick, then `Player.AdjTiles()` (vanilla sets adjTile only with the inventory open or a station in use). Positive: ticks with a station set 599, mismatches 0. Negative (`SNAP_STATIONS_NEG=1`): 718 mismatches (first: stations flags 0/15, tiles 0/34359738367).
+- `SNAP_COINS_FIXTURE=1`: piggy bank held open (chest -2) with 50 copper, 20 silver, 3 gold. Positive: ticks with coins 599, bank rows non-empty 1797, mismatches 0. Negative (`SNAP_COINS_NEG=1`): 2872 mismatches (first: container bank coins).
+- `SNAP_CFX_FIXTURE=1` (needs `PLAYER_LIVE=1`, 60-tick cycle: open chest, coins, vanilla QuickStack and DepositAll, close): client-effect ticks 10, rows 10, mismatches 0. Negative (`SNAP_CFX_NEG=1`): 10 mismatches (first: client-effect count 0, expected 1). Rows per kind (24 coin state vs 25 glow) are not broken out in the sweep line: only 10 rows over 10 cycles, so at most one row per cycle; kind 24 coverage via DepositAll/QuickStack is NOT shown (to check when a driver exists).
+- Limits: the stations fixture sets only 4 of the 35 station tiles (so the bit compare is non-zero but not all bits), liquid flags come from placed tiles.
+
+8d gate result: CLEAN. Still without gate coverage: kinds 11 and 12, ops 13 and 14 (no sender/driver; unit tests only). 8d is closed. Next: 8e (8e1 cursor and tooltips).
