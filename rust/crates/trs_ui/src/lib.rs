@@ -39,6 +39,7 @@ pub mod mouse_over;
 pub mod npc_chat;
 pub mod npc_chat_buttons;
 pub mod npc_chat_portrait;
+pub mod npc_chat_sign;
 pub mod npc_chat_panel;
 pub mod npc_hover;
 pub mod mouse_text;
