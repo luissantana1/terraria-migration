@@ -4610,3 +4610,119 @@ for these records yet). No C# build (no C# changed). No oracle, sweep, play test
 **Handoff**
 - G and H are done (compile and tests green). Parts B, C, D, E and F are the other agent's work (equip_page_buffs.rs is in the tree, not committed by me).
 - For 10a: the call order above; the producer dump at three scales is owed in the final probe pass.
+
+## 9c7b status (2026-12-17)
+
+Code commit b7f868a (explicit paths). This status: a second commit. Scope as the split row 9c7b: `UICharacterSelect` 219-311,
+`UIWorldSelect` 254-349, `UIWorldCreation` 1195-1378, `UIWorldCreationAdvanced` 507-535, `UIWorldCreationAdvancedSecretSeedsList`
+449-462, the `UIWorldLoad` squiggle and `OnActivate` (point 3000). Plus the two 9c6 deferred rows that need 9c7a's helper:
+`UICreativePowersMenu` (7 sites) and the `UICreativeInfiniteItemsDisplay` snap names (4 sites). No vanilla change, no snapshot,
+no input bit, no CALL op, no command kind, no dependency (std and workspace crates only). `pristine/` not edited. `trs_ui` not
+touched. No C# built or run (no C# changed); no FNA read (not needed).
+
+**Files**
+- `rust/crates/trs_input/src/pages_world_screens.rs` (new, about 520 lines with tests): `FIRST_POINT` (3000), `ListScreen`
+  (`Characters`, `Worlds`: back command 1 or 2, the columns), `ListScreenInput`, `ListScreenOut`, `setup_list_screen`;
+  `WorldCreateInput`, `WorldCreateOutput`, `setup_world_creation`; `AdvancedInput`, `SeedScreenOut`, `setup_advanced`,
+  `setup_secret_seeds`; `world_load_activate`, `squiggle_offset`, `update_gamepad_squiggle`.
+- `rust/crates/trs_input/src/pages_creative.rs` (new, about 330 lines with tests): the names (`STRIP_MAIN/DEPTH_1/DEPTH_2`,
+  `SNAP_SACRIFICE_SLOT`, `SNAP_SACRIFICE_CONFIRM`, `SNAP_INFINITES_FILTER`, `SNAP_INFINITES_SEARCH`,
+  `SNAP_INFINITES_SEARCH_CANCEL`, `SNAP_DYNAMIC_ITEM_SLOT`), `RESEARCH_POINT` (15000), `FIRST_ID` (10000), `PowersMenuInput`,
+  `PowersMenuOut`, `setup_powers_menu`.
+- `rust/crates/trs_input/src/gamepad_helper.rs`: `link_vertical_strips` takes the offset as `i32` (C# `int`; a negative offset
+  is no panic when the loop is empty, and a negative index panics as C# throws). The only change to 9c7a code; its two
+  test calls are unchanged in meaning.
+- `rust/crates/trs_input/src/lib.rs`: the two module lines.
+
+**Interface (what the caller supplies and applies)**
+- All functions take `&mut dyn PointStore` (the navigator's `Points`, page 1004 for 3000+, page 1005 for 10000+ and 15000) and
+  a `PointCtx`. Snap points are `ElementPoint` lists (the caller maps `trs_ui`'s `get_snap_points` one to one), in tree order.
+- `setup_list_screen(store, ctx, ListScreen::{Characters|Worlds}, &ListScreenInput { snap_points, back_center, new_center,
+  container_clip, count })`: `back_center`/`new_center` are the panels' inner rectangle centres (integer `Rectangle` centre,
+  as the C# `ToRectangle().Center`); `count` is `_playerList.Count` or `_worldList.Count`. Out: `back_button_command` (1 or 2:
+  the caller writes `Shortcuts.BackButtonCommand`), `fancyui_highest_index` (`Some` only when a grid point was made: the caller
+  writes `Shortcuts.FANCYUI_HIGHEST_INDEX`), `ids`, `change_point` (apply `ChangePoint` after the call).
+- `setup_world_creation(store, ctx, &WorldCreateInput { snap_points })`: out `back_button_command` (7), `ids`. No `ChangePoint`.
+- `setup_advanced(store, ctx, &AdvancedInput { back, seed_plate, random, options })` and `setup_secret_seeds(store, ctx, back,
+  worlds)`: out `back_button_command` (7), `ids`, `change_point` (the closest point of 3000..current, when outside the range).
+  The grid is 6 per line for the advanced options and 1 for the secret seeds.
+- `world_load_activate(store, ctx)` (returns the `ChangePoint(3000)` target, unlinks 3000) and `update_gamepad_squiggle(store,
+  ctx, time, (screen_w, screen_h))`: `time` is `Main.GlobalTimeWrappedHourly` (the caller calls it at the end of the draw, as
+  `UIWorldLoad.DrawSelf` does).
+- `setup_powers_menu(store, ctx, &PowersMenuInput { snap_points, items_per_line, is_showing_research_menu, search_move_hack })`:
+  out `change_point` (the search move wins when the hack is set, as the later C# call), `clear_search_move_hack` (the caller
+  clears `Main.CreativeMenu.GamepadMoveToSearchButtonHack` when true).
+- Client-kept structs: none new. The lists are the caller's values; the functions write only the link points.
+
+**Accessors the trs_ui screens must expose for the caller (10a; none added here)**
+- `CharSelectScreen` (`character_select.rs`): `back` and `new` (panel nodes, private), `container` (the clip, private), the
+  player count (`players`, pub). The snap points are not registered (decision 127): the caller must register `Play`,
+  `Favorite`, `Cloud`, `Rename`, `Delete` per player id. `tree` and `item_count` are pub.
+- `WorldSelectScreen` (`world_select.rs`): `back`, `new`, `container` (private), `worlds` (pub; `item_count()` pub). Snap names
+  `Play`, `Favorite`, `Cloud`, `Seed`, `Rename`, `Delete` per world are not registered.
+- `WorldCreationScreen` (`world_creation.rs`): `nodes` is pub with `back`, `create`, `random_name`, `name_plate`, `seed_plate`,
+  `advanced_seed`. The snap names `Back`, `Create`, `RandomizeName`, `Name`, `RandomizeSeed`, `Seed` and the groups `size`,
+  `difficulty`, `evil` are not registered, and the option buttons of `add_options` are not kept in `WorldCreationNodes`: a
+  `pub` list of their node ids is needed.
+- `AdvancedScreen` (`world_creation_advanced.rs`): `nodes` is pub with `back` (the Apply button, `_backButton`), `seed_plate`,
+  `random_button`, `list` and `seed_buttons` (the option grid, 6 per line). `secret_seed_button()` is pub. Snaps not registered.
+- `SecretSeedsListScreen` (`secret_seeds_list.rs`): `nodes` is pub with `back` and `buttons` (one per seed, in list order).
+  `list_order()` is pub. Snaps not registered.
+- `WorldLoadScreen` (`world_load.rs`): no point, no squiggle (the `GlobalTimeWrappedHourly` and screen size come from the caller).
+- Creative: the powers menu's strips and the search, cancel and confirm points are not in `trs_ui` (decision 127): the names are
+  in `pages_creative.rs`. The four infinite-display registrations (`SetSearchSnapPoint` 176, `SetSearchCancelSnapPoint` 177,
+  `SetSnapPoint` 254 and 282) are the trs_ui tree's and are not built.
+
+**Tests** (`timeout 100 cargo test --release --lib -p trs_input`: 691 passed, 0 failed, 4 ignored; 668 before, +23 new)
+- pages_world_screens (15): character list for two players, every point's four links, hand-derived from the C# column loop
+  (Down to the next row, the last row's Down is the back button, Left to the previous column, the back's Up is the last
+  column-0 point, 3002..3011); the empty character list (`ChangePoint(3001)` only past 3001); the world list with the Seed
+  column (one row, 3002..3007, back command 2); snaps outside the clip are dropped (the ids shift); an id outside the list throws;
+  world creation for groups 3, 2, 2 (every point's links hand-derived: a two or three line has interior links only, and
+  `EstablishUpDown` uses the shorter side's last entry); world creation with an empty evil group panics; advanced creation with
+  seven options in two rows (the random and seed pairs, the back's Up 3009); the advanced closest-point move (3003 of 3000..3005);
+  a missing back button still uses 3000; the secret seeds list (one column; the back's Up is the last seed); the empty secret
+  seeds list panics; the world load activation only with the gamepad; the squiggle offsets at t = 0, 0.125, 0.25; the squiggle
+  point at the centre plus the offset and at UI scale 2.
+- pages_creative (8): the three strips with the offsets and the research-free single (every link hand-derived); the search,
+  cancel, confirm and the filter strip (ids 10007-10011 in snap order); the dynamic grid of five in two per line (10012-10016);
+  the grid scroll keeps a cell in place and moves nothing before the grid; the search move (`ChangePoint(10008)` and the flag
+  cleared); the research button takes strip 0's Right only while shown; the research point must exist; the names.
+- gamepad_helper: unchanged tests (the offset is an `i32` literal in the two calls).
+
+**Build:** `cargo build --release --workspace` (from `rust/`): finished, no error. `trs_input` builds with no warning. (A
+transient failure in `trs_ui` during this sub-step came from another agent's uncommitted 9c4d work and is gone by the rebuild;
+`trs_ui` is not touched here.)
+
+**Not run**
+- No T3 probe for these screens: the C# `UiLinkProbe` builds fixture screens through `Main` and does not construct these
+  screens (the same reason as 9c7a). The probe runs are owed at the final probe pass (as 9c4c-9c7a). The Rust fixtures are the
+  check for now.
+- No C# build (no C# changed), no oracle, no sweep, no play test.
+
+**Gaps and open questions**
+1. Vanilla crash paths are kept as panics, as in 9c7a's open items: an empty secret seeds list (`array[0, -1]`), an empty
+   world-creation group (`array3[^1]`, `array[0]`), a list id outside the list (`array[item.Id, column]`), the creative grid's
+   `array[0]` with no strip 0, a missing point (`KeyNotFoundException`, including 15000), and a grid-scroll `Up` of -1
+   (`Points[-1]`). The question for the close-out is the same: panic (vanilla) or no-op (a vanilla difference). The secret seeds
+   case is the most likely to be reached in play (an empty list): decide with the 10a caller.
+2. The snap registrations of all these screens are not in `trs_ui` (decision 127). The points here are correct only once the
+   registrations exist (10a).
+3. `PointStore::write_position` must be immediate (9c7a gap 1): the setup functions read the point they just wrote
+   (`closest_point_of_ids`). Still open for 10a.
+4. `ChangePoint` inside the creative setup: only the last one is returned (the search move wins over the keep-in-range move).
+   Nothing in between reads `CurrentPoint`, so this matches; recorded here in case a later caller reads it.
+5. The `if (true)` else branch of `UIWorldCreation` is dead code in C# and not ported.
+6. The C# `List.Sort` of the groups (unstable) vs the port's stable sort: the IDs of one group are distinct, no difference expected.
+7. Squiggle float order: `Main.GlobalTimeWrappedHourly * (MathF.PI * 2f)` then `* 2f` for the sine, each trig call in double and
+   cast to float, as C#. Checked by the hand values in the tests, not against a dump.
+
+**Vanilla differences:** none intended.
+
+**Handoff to 10a (screens and the navigator's immediate write)**
+- Map each screen's snap points to `ElementPoint` in tree order and call the functions above; apply `back_button_command`,
+  `fancyui_highest_index` and `change_point` after each call; clear the search hack flag.
+- First items for 10a: the immediate `write_position` on `UiLinkNavigator` (gap 3); the `pub` accessors above (the option button
+  node ids of world creation and the private panel and container nodes of the character and world lists); the snap
+  registrations (decision 127) for these screens and the creative menu.
+- The probe pass (T3 dumps for these screens) is owed with the final probe pass.
