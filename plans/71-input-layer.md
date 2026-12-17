@@ -4076,3 +4076,99 @@ one handler) and the settle-after-step rule of 9c1b (a `ChangePoint` from a hand
 - The options producers and Shortcuts writes (gap 6) and the menu's 2000 are the first items for 10a's inventory and window
   callers, with the draws; list them with the other DEFERRED rows above.
 - The text dump and the T3 page run are owed with the final probe pass (the rows are in the script).
+
+## 9c6b status (2026-12-17)
+
+Code commit 4542038 (explicit paths). This status: a second commit. Scope: decision 127's gamepad lines of the options screen
+(`IngameOptions.cs`: the 2900 tabs, the 2930 rows and the `Shortcuts` writes) and menu mode 17's focus write, as out values of
+the ported draws in `trs_ui`; plus the `LinkFacts::talk_npc` default fix (9c6 gap 1). No snapshot, no input bit, no CALL op,
+no command kind, no dependency (`trs_ui` defines the out types; trs_input is not a dependency of trs_ui). `pristine/` not edited.
+No C# touched (no `tools/build-*.sh`), no FNA read. No probe, oracle, sweep or play test run.
+
+**Files**
+- `trs_ui/src/link_points.rs`: `ShortcutsOut` (`IngameOptionsButtonsLeft(i32)`, `IngameOptionsButtonsRight(i32)`,
+  `OptionsButtonSpecialFeature(i32)`), a write to `UILinkPointNavigator.Shortcuts` in the order the draw makes it.
+- `trs_ui/src/ingame_options.rs`: `IngameOptionsOut` gains `link_points: Vec<LinkPointOut>` and `shortcuts: Vec<ShortcutsOut>`;
+  `Pass` gains `right_count` (`num13`); `special_feature(c, row, value)` = `if (rightHover == num14) SPECIALFEATURE = value`.
+- `ingame_options_a.rs` (cut 1): `BUTTONS_LEFT = num9 + 1` (cs 197), the tab points 2900 + n at `vector4 + vector5 * (n + 1)`
+  (cs 1437-1443), `BUTTONS_RIGHT = num13` (cs 370); SPECIALFEATURE 2 (music row 1) and 3 (sound row 2).
+- `ingame_options_b.rs` (cut 2): SPECIALFEATURE 4 (row 3), 10 (row 6), 11 (row 7), 12 (category 1, row 7).
+- `ingame_options_c.rs` (cut 3): SPECIALFEATURE 1 (category 2, row 2), 5, 6, 7 (category 3, rows 1-3).
+- `ingame_options_d.rs` (cut 4): SPECIALFEATURE 5, 6, 7, 8 (category 3, rows 6-9, the border bars).
+- `ingame_options_e.rs` (cut 5): `link_points_right`: the 2930 + num12 points at `vector6 + zero + vector7 * (num25 + 1)` for the
+  rows below `num13` that are not `skipRightSlot` (cs 1446-1455), then `BUTTONS_RIGHT = num12` (cs 1457). The 2900 points are
+  emitted in cut 1 (their position does not change after the column; only the list order differs from vanilla).
+- `menu_modes_d.rs`: mode 17 (`hair_style`) writes SPECIALFEATURE 9 when `focusMenu == 0` (Main.cs 50350-50352).
+- `menu.rs`: `FrameCtx::shortcuts` and `MenuFrame::shortcuts` (empty unless a branch writes one).
+- `trs_input/src/links_initializer.rs`: `LinkFacts` loses `derive(Default)`; a manual `Default` sets `talk_npc: -1` and the
+  other fields to their type defaults (59 fields, listed in the impl). No test depended on 0 (trs_input: 642 passed, unchanged).
+
+**Producer sites (every `UILinkPointNavigator` line of IngameOptions.cs and the mode 17 line; DONE or DEFERRED)**
+
+| file:line (pristine) | write | enclosing | Rust | status |
+|---|---|---|---|---|
+| IngameOptions.cs 197 | BUTTONS_LEFT = num9 + 1 | `Draw` (tabs) | `ingame_options_a.rs` draw_a1 | DONE |
+| IngameOptions.cs 370 | BUTTONS_RIGHT = num13 | `Draw` (right column setup) | `ingame_options_a.rs` draw_a1 | DONE |
+| IngameOptions.cs 448 | SPECIALFEATURE 2 (music, row 1) | category 0 | `ingame_options_a.rs` | DONE |
+| IngameOptions.cs 481 | SPECIALFEATURE 3 (sound, row 2) | category 0 | `ingame_options_a.rs` | DONE |
+| IngameOptions.cs 514 | SPECIALFEATURE 4 (ambient, row 3) | category 0 | `ingame_options_b.rs` | DONE |
+| IngameOptions.cs 559 | SPECIALFEATURE 10 (zoom, row 6) | category 0 | `ingame_options_b.rs` | DONE |
+| IngameOptions.cs 609 | SPECIALFEATURE 11 (row 7) | category 0 | `ingame_options_b.rs` | DONE |
+| IngameOptions.cs 808 | SPECIALFEATURE 12 (row 7) | category 1 | `ingame_options_b.rs` | DONE |
+| IngameOptions.cs 968 | SPECIALFEATURE 1 (background scroll, row 2) | category 2 | `ingame_options_c.rs` | DONE |
+| IngameOptions.cs 1138, 1174, 1211 | SPECIALFEATURE 5, 6, 7 (H, S, L bars, rows 1-3) | category 3 | `ingame_options_c.rs` | DONE |
+| IngameOptions.cs 1266, 1302, 1338, 1375 | SPECIALFEATURE 5, 6, 7, 8 (border H, S, L, opacity, rows 6-9) | category 3 | `ingame_options_d.rs` | DONE |
+| IngameOptions.cs 1442 | SetPosition(2900 + n, vector4 + vector5 * (n + 1)), n in 0..=num9 | `Draw` (tabs) | `ingame_options_a.rs` | DONE |
+| IngameOptions.cs 1453 | SetPosition(2930 + num12, vector6 + zero + vector7 * (num25 + 1)) | `Draw` (rows) | `ingame_options_e.rs` `link_points_right` | DONE |
+| IngameOptions.cs 1457 | BUTTONS_RIGHT = num12 | `Draw` (end) | `ingame_options_e.rs` | DONE |
+| Main.cs 50351 | SPECIALFEATURE 9 (focusMenu 0) | `DrawMenu` mode 17 | `menu_modes_d.rs` hair_style | DONE |
+| Main.cs 52244, 52278, 52317, 52356 | SPECIALFEATURE 5, 6, 7, 8 (colour picker H, S, L, A) | `DrawMenu` tail (colour picker, `flag` block) | `menu_tail_a.rs` colour_picker (not wired) | DEFERRED 10a: the tail's MenuItemPositions adds (Main.cs 52261, 52295, 52334, 52373) and the 2000 rule need the frame output (gap 2) |
+| Main.cs 52639, 52651, 52663, 52739 | SPECIALFEATURE 2, 3, 4, 1 (the volume and background sliders) | `DrawMenu` tail | `menu_tail_a.rs` volume_sliders / background_slider (not wired) | DEFERRED 10a: as above (MenuItemPositions 52635, 52647, 52659, 52735) |
+| Main.cs 52941 | SetPosition(2000, centre + vector6) when MenuItemPositions is empty | `DrawMenu` end | none | DEFERRED 10a (gap 2) |
+| Main.cs 50095-50234 (menu mode 2) | none | | | no UILinkPointNavigator line in mode 2 (checked: the only one in that range is 50351, mode 17) |
+
+**Hand values (cited in the tests)** at 1920 x 1080, English, category 0 (`ingame_options_e.rs` `link_tests`): origin (625, 300),
+size (670, 480). Tabs: vector4 (792.5, 350), vector5 (0, 47.5): 2900 at (792.5, 397.5), 2907 at (792.5, 730). Right column:
+vector6 (1127.5, 350) (no wide override, category 0 nets its -70/+70 pairs to zero), vector7 (0, 420/18), num13 17; the labels
+0, 4, 5, 8, 9 are skipped, so 12 rows are recorded (2930-2941); the first (row 1) is at (1127.5, 350 + 2 * 23.333). Stored
+values at UI scales 1.0, 1.5 and 2.0 are the positions times the scale (`LinkPointOut::stored`). Final `BUTTONS_RIGHT` = 12.
+Not hand-checked: the wide-text override (`vector6.X = origin + 2/3 width`, `zero.X = -40`), categories 1-3 positions.
+
+**Tests** (`timeout 100 cargo test --release --lib -p <crate>`)
+- `trs_ui`: 1199 passed, 0 failed (1196 before, +3: `ingame_options_e::link_tests` (2) and `menu_modes_d::shortcut_tests` (1)).
+- `trs_input`: 642 passed, 0 failed, 4 ignored (unchanged).
+- `trs_client`: 158 passed, 0 failed (unchanged).
+- `cargo build --release --workspace` (from `rust/`): finished, exit 0.
+
+**Caller inputs and outputs**
+- Inputs: none new (the options and mode 17 read the state they already read).
+- Outputs: `IngameOptionsOut::link_points` (apply with `UiLinkNavigator::set_position(out, id, position, ui_scale)`, 9c4c),
+  `IngameOptionsOut::shortcuts` and `MenuFrame::shortcuts` (apply the writes to the navigator's `Shortcuts` in order). Nothing in
+  `trs_client` consumes them yet (no UI driver, as before).
+- Client-kept structs: none new.
+
+**Not run**
+- No T3 dump of the options points against vanilla's `SetPosition` lines (owed in the final probe pass, as 9c4c/9c5b/9c6).
+- No C# build (no C# changed), no probe, oracle, sweep or play test.
+
+**Gaps and open questions**
+1. The `Shortcuts` writes are out values: until the caller applies them, the options pages read the start values (5 buttons,
+   feature 0), as in 9c6 gap 6. The options pages' gamepad link points are now produced; the caller applies them in 10a.
+2. The menu tail's gamepad lines (Main.cs 52244-52739: eight SPECIALFEATURE writes and four `MenuItemPositions` groups in the
+   colour picker, volume and background slider blocks) and `DrawMenu`'s 2000 point (52941) are DEFERRED, not ported here: the
+   frame has no `MenuItemPositions` output and the tail's hover is the draw's own. Decision wanted: port them in a small 9c6c
+   (add `menu_item_positions` to `MenuFrame` and the eight writes to `menu_tail_a.rs`, with hand values at three UI scales), or
+   let them ride with 10a's menu caller. Recommend the first: they are the only menu gamepad lines left in the 9c6 scope.
+3. Wide-text layouts (German, Polish, Italian/Spanish: `vector6.X` override and `zero.X = -40`) are ported as the draw computes
+   them but not hand-checked in a test (the link positions use the same `anchor_r`/`off_r` as the draw).
+4. The 2900 points are emitted in cut 1, before the category rows, so their list order differs from vanilla's (no effect on
+   the navigator: each id is written once).
+5. Vanilla quirk kept: the right loop covers `num13` rows only (17 for category 0), so row 17 (the empty label at cs 698) gets no
+   point; 2930 + k is therefore 12 for category 0.
+
+**Vanilla differences:** none intended.
+
+**Handoff**
+- Next: the open decision in gap 2 (9c6c for the menu tail, or 10a). After that the 9c7a `UIGamepadHelper` strips (page 1005's
+  neighbours and the creative snap points) as in 9c6's handoff.
+- 10a's caller applies `IngameOptionsOut::link_points`, `IngameOptionsOut::shortcuts` and `MenuFrame::shortcuts` in order.
