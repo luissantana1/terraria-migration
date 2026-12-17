@@ -2410,3 +2410,157 @@ new: the constants and the rule are the same; the source of the events is SDL3 (
 - 10a or the client loop (`trs_client`): call `Platform::gamepads(main.block_entirely, focus.allow_input_processing_for_gamepad())`
   each tick, map to `GamepadState`, and fill `RawInput.gamepads`. The stick and trigger bits are already in `buttons_mask`.
 - 9f1: run `FnaProbe` (T2) and the virtual-pad script against FNA on the same inputs; record the agreement in this section.
+
+## 9d1 status (2026-12-17)
+
+Code commit 357c72e (explicit paths; the commit first went in as ac7b8ec and was amended with the citation fixes, both
+local and unpushed). This status: a second commit. Scope as the split table's row 9d1: `PlayerInput.cs` 1546-1693 (`DebugKeys`,
+`FixDerpedRebinds`, `FixKeysConflict`, `ResetKeyBinding`, `CheckRebindingProcessGamepad`, `CheckRebindingProcessKeyboard`), the
+glue from the controls screen's out events to profile writes, and `ControlsValues` read back each frame. Read for the
+hand derivations: `UIManageControls.cs` 445-933 (`CreatePanel` setters and click handlers: sp1/sp2 750-822, sp3-sp8 457-503,
+sp9-sp13 505-551, sp14-sp17 555-600, sp18 603-623, sp19 626-649, sp20 653-665, sp21/sp22 670-697, glyph 903-920, profile
+switch 923-933, `GetCopyableProfileName` 723-731), `UIKeybindingListItem.cs` 28-40 (`OnClickMethod`), `PlayerInputProfile.cs`
+287-330 (the copy functions), `PlayerInput.cs` 716-721 (`SetSelectedProfile`), 768-776 (`Save`), Redigit keyboard `Reset`
+2077-2084, `Main.cs` 4308 (the only caller of `PlayerInput.Save`). No vanilla change, no snapshot, no input bit, no CALL op,
+no command kind, no new dependency, no C# build (no C# touched). The FNA source was not read (not needed here).
+
+**Files**
+- `rust/crates/trs_input/src/rebinding.rs` (new): `RebindRefs` (`OriginalProfiles` and `_selectedProfile`, the values
+  `ResetKeyBinding` reads), `fix_keys_conflict`, `reset_key_binding`, `fix_derped_rebinds`, the capture write, and
+  `InputState::check_rebinding_process_keyboard` / `check_rebinding_process_gamepad` (the two capture branches; the
+  `unimplemented!` stubs in `input_update.rs` are removed). 8 tests. `RebindRefs::none()` is a test-only helper.
+- `rust/crates/trs_input/src/controls_glue.rs` (new): the mirror types of `trs_ui`'s out events and values (`ControlsOut`,
+  `ControlsOption`, `SliderChange`, `SliderSetting`, `ResetGroup`, `DpadKind`, `Stick`, `DashPreference`, `ControlsValues`,
+  `ControlsBindings`, `SliderValues`), `ControlsSettings` (the two values that are not `PlayerInput` state), `apply_controls_out`,
+  `apply_controls_outs`, `flush_profile_changes`, `controls_values`. 13 tests, and a map reset test (14 in the file).
+- `rust/crates/trs_input/src/input_update.rs` (edited): `run_input_tick`, `update_input`, `game_pad_input`, `keyboard_input` take
+  `profile: &mut PlayerInputProfile` and `rb: RebindRefs`; the held `key_config` borrow is now `profile.mode(..)` at each use (the
+  capture writes in the middle of a tick, and the callers return at once, as C# does); the rebinding calls pass the profile, the
+  refs, the env and the new key name; the two stubs are removed (their bodies are in `rebinding.rs`). The existing tests use the
+  new signature (`RebindRefs::none()`); their expectations are unchanged.
+- `rust/crates/trs_input/src/player_input_profiles.rs` (edited): `InputProfiles::tick_parts()` returns the disjoint borrows of one
+  tick (current profile mutable, the originals and the selected name, the triggers, `_buttonsLocked`).
+- `rust/crates/trs_input/src/input_state.rs` (edited): `blocked_key: String` (`PlayerInput.BlockedKey`, PlayerInput.cs 245: vanilla
+  declares it as "" and never assigns or reads it; kept as the same value), `profile_changed: bool` (a profile write is pending for
+  `input profiles.json`), the module doc updated.
+- `rust/crates/trs_input/src/replay.rs` (edited): `run_script_with` goes through `tick_parts` (no change to the dump format or to
+  the three scripts' expected lines).
+- `rust/crates/trs_input/src/lib.rs` (edited): `pub mod controls_glue;` and `pub mod rebinding;`.
+
+**The mapping for the host (`trs_client`, step 9f2 or 10a; not written here)**
+- `trs_ui::ControlsOut` to `trs_input::controls_glue::ControlsOut`: the six variants have the same names and fields. `Back`
+  is the host's (`Main.menuMode`, the fancy UI close); `BeginRebind`, `SwitchProfile`, `ResetToDefaults`, `ToggleOption`,
+  `Slider` go to `apply_controls_outs`.
+- `ControlsOption`, `SliderSetting`, `SliderChange`, `ResetGroup`, `DpadKind`, `Stick` and `DashPreference`: one to one.
+- `trs_ui::ButtonControlMode` (Hold, Click, OnAlways, OffAlways) to `trs_input::profile::ButtonControlMode` (`HOLD` 0, `CLICK` 1,
+  `ON_ALWAYS` 2, `OFF_ALWAYS` 3). Both are the C# values.
+- `trs_input::controls_glue::ControlsValues` is built by `controls_values(profiles, settings, state)` each frame and copied field
+  by field into `trs_ui::ControlsValues`; `bindings.by_mode` is indexed by `InputMode as usize` (Keyboard 0, KeyboardUI 1, Mouse 2,
+  XBoxGamepad 3, XBoxGamepadUI 4), the same order as `trs_ui`'s `Index` (`controls_screen.rs` 51-53).
+- `trs_ui::ControlsScreen::take_draw_events` (the slider drags) and `update` (the clicks) are the source of the events.
+
+**Behaviour (what the code does, in vanilla's order)**
+- Listen: `BeginRebind { bind_name, mode }` calls `listen_for` unless the same bind is already listened for; a non-editable bind
+  (`bind_name` None) calls `listen_for(None, mode)` (UIKeybindingListItem.cs 28-40).
+- Capture (keyboard listen in Keyboard or KeyboardUI, gamepad listen in XBoxGamepad or XBoxGamepadUI): the lock becomes 3,
+  the navigator point is remembered, sound 12 plays, the key is written (a key already in the bind is removed from it, any other
+  key replaces the list), `listen_for(None)`. The keyboard capture also sets `env.block_key` to the key (`Main.blockKey`).
+  Then `FixDerpedRebinds` runs and `OnBindingChange` is queued. The return is the lock (3, so `KeyboardInput` and
+  `GamePadInput` return without processing that tick, as C#).
+- A keyboard key during a gamepad listen (or a pad button during a keyboard listen) matches no branch: `FixDerpedRebinds`,
+  `OnBindingChange`, and the return is the lock (0 here, so the key is processed as usual). This is the C# behaviour, kept.
+- `FixKeysConflict`: each pair of the three binds (MouseLeft, MouseRight, Inventory) loses the keys they share, once per pair,
+  in the first list's order. `FixDerpedRebinds`: each mode but Mouse; a bind with no key is reset to the source profile
+  (the selected profile when it is an original, else "Redigit's Pick").
+- `ResetToDefaults`: the source is the original named by the screen (the current profile when it is an original, else
+  "Redigit's Pick"), then the copy function of the group, with the input mode (the gamepad copies ignore the mode, as vanilla).
+- `SwitchProfile`: `SetSelectedProfile`.
+- `ToggleOption(DpadLayout)`: enable clears the other layout's four binds in both gamepad modes and sets the own four to Up,
+  Right, Down, Left; disable clears the own four in both modes. The screen decides `enable` (the layout is on: disable).
+- `ToggleOption(ThumbstickInvert, PanControl)` write the profile fields; `DashControl` and `GlyphStyle` write `ControlsSettings`
+  (not the profile, not saved by this file).
+- `Slider`: `sp3` to `sp8` set the dead zone field of the bind (sp3 TriggersDeadzone, sp4 InterfaceDeadzoneX, sp5 LeftX, sp6
+  LeftY, sp7 RightX, sp8 RightY); `sp18` sets `HotbarRadialHoldTimeRequired`; `sp19` sets `InventoryMoveCD`. The screen computes
+  the value (`trs_ui` `slide`); a bind and a setting that do not match are not written.
+- Save: every profile write sets `profile_changed`; `apply_controls_outs` and `flush_profile_changes` write `input profiles.json`
+  through `InputProfiles::save` (the same text as `PlayerInput.Save`) and clear the flag only when the write succeeds.
+
+**Tests and checks run**
+- `cargo build --release --workspace` (from `rust/`): exit 0; no warning from `trs_input` (the warnings shown are in
+  `terraria_rs`, `trs_client`, `trs_ui`, `trs_present`, not touched).
+- `timeout 100 cargo test --release --lib -p trs_input`: 430 passed, 0 failed, 1 ignored (`write_rust_dumps`). The 22 new tests
+  are in `rebinding` (8) and `controls_glue` (14, the 13 named below and the map reset). Note that the count at 9a5 (193) was
+  not the count at HEAD before this sub-step, so the 430 is the whole crate, not a delta from a measured baseline.
+- The new tests, with the C# they rest on:
+  - rebinding: `fix_keys_conflict` (shared key removed from both, once); a keyboard capture writes the key, sets the lock to 3,
+    ends the listen, sets `blockKey`, queues sound 12 and `OnBindingChange` (1610-1616, 1655-1691); a key already bound is
+    removed (Jump is Space, 2083; the second press empties it); Escape is captured like any key; the conflict after a capture
+    (MouseRight Escape, Inventory Escape) empties both and resets them: MouseRight Mouse2 (2078), Inventory Escape (2084); a
+    gamepad capture writes the button and a second press removes it; a keyboard press during a gamepad listen runs only the fix
+    and the binding change; a key read on tick 1 is captured on tick 2 (the keyboard lag, Main.cs 18583-18584).
+  - controls_glue: the initial values (the Custom profile on the Redigit preset; TriggersDeadzone 0.3f at 37, HotbarRadialHoldTime
+    16 at 35, InventoryMoveCD 6 at 57; the Redigit keyboard binds 2077-2084); the listen rules (UIKeybindingListItem.cs 28-40);
+    the conflict through the glue; a second press through the glue; `ResetToDefaults` Gameplay copies Jump back to Space (2083)
+    and Hotbar leaves Jump alone (`CopyHotbarSettingsFrom` copies only the hotbar keys, PlayerInputProfile.cs 298-306); the
+    profile switch, and the saved file names the new profile (`"Selected Profile"`, written first, PlayerInput.cs 768-776);
+    the saved file after a deadzone change equals the file before with the Custom profile's `"Gamepad - TriggersDeadzone"` (the
+    last profile in the file) changed from 0.3 to 0.5 (a float prints as its shortest form); the D-pad layouts (SnapButtonClick
+    768-783 and RadialButtonClick 804-819 for the set and clear; the first branches 758-766 and 792-802); the stick inverts; the
+    pan modes (sp21 is keyboard, sp22 gamepad); the dash and glyph values reach the settings and no profile flag; each slider
+    field; `Back` writes nothing; a gamepad capture (`BindingChange` and sound 12 queued).
+  - `ControlsValues` after each step: checked in the tests above (`controls_values` after each out event that the test names).
+- Tests were not run on the C# side: no probe, no oracle, no hash, no game.
+
+**Not run**
+- The scripted T1 comparison of a rebinding session against vanilla (listen, press, conflict, reset, profile switch, a deadzone
+  slider; the same profile dump and the same saved copy as vanilla): owed at the 9f1 checkpoint, as the row says. No probe rows
+  for the rebinding session exist yet; they need the controls screen's events in the `input_script.tsv` format (9f1).
+- `InputProfileProbe` (T4) and the vanilla save of the copy: not run (9a3b's own gap).
+- No C# build: `csharp/` is not touched.
+
+**Gaps and open questions**
+1. **Escape (please confirm).** Vanilla has no cancel for a listen: the capture reads the key as any other key, and nothing in
+   `UIManageControls` or `UIKeybindingListItem` handles Escape while listening (the only `ListenFor` callers are
+   `UIKeybindingListItem.OnClickMethod`). So Escape binds the listened key, as the code does. The brief said "Escape ... as
+   vanilla", which I read as this. If you expected a cancel, that would be a vanilla difference to decide.
+2. **When `input profiles.json` is written.** Vanilla writes it in `PlayerInput.Save`, called from `Main.SaveSettings` (Main.cs
+   4308). The port writes after each controls-screen change or capture (plan 71 row 9d1: "a save of input profiles.json"). The
+   text is the same; the timing differs (a crash between the two loses the change in vanilla, not here). Approve or ask for the
+   vanilla timing (then `flush_profile_changes` moves to the settings save at 9f2).
+3. `Main.blockInput` (set to false by the capture, PlayerInput.cs 1665, 1683) is not modelled: vanilla declares it false (Main.cs
+   1826) and sets it only to false, so the write changes nothing; the readers are the item-use gates in `Player.cs` and
+   `Main.cs` 17532.
+4. `DashControl` and `GlyphStyle` are caller values (`ControlsSettings`): the caller must save them with its config (vanilla's
+   `Player.Settings.DashControl` and `GlyphTagHandler.GlyphStyle`, saved in `config.json`, Main.cs 4296-4308 region).
+5. The `AllowEditing` gate of the D-pad layouts and the invert toggles is `trs_ui`'s (its `item_click`), not repeated in the glue:
+   the events exist only when editing is allowed. The pan and dash toggles have no gate in vanilla either.
+6. The gamepad slider path (`UILinksInitializer.HandleSliderHorizontalInput`, the `IsMouseHovering && AllowEditing` gamepad
+   action in `UIManageControls.cs` 463-503) is not ported here: it belongs to the gamepad page of the controls screen (9c8a),
+   as `trs_ui` says (decision 127).
+7. A capture on a listened bind that is missing from `KeyStatus` panics (C# throws `KeyNotFoundException` on the same read).
+   No such bind exists in the presets.
+8. `ResetToDefaults` with an `input_mode` the copy does not use (the gamepad copies) changes the same keys in both gamepad modes,
+   as vanilla does; the mode argument is ignored there.
+
+**Vanilla differences:** none in the file's contents. The save timing (gap 2) and the `Escape` reading (gap 1) are the two points
+to check; neither changes the gameplay or the visuals.
+
+**Caller inputs and outputs**
+- In: `InputProfiles` (after `initialize`), `ControlsSettings`, `InputState`, the `ControlsOut` batch of the frame.
+- Out: `apply_controls_outs` returns whether the save succeeded; `controls_values` returns the `ControlsValues` of the frame;
+  `run_input_tick` (through `tick_parts`) writes the profile on a capture and queues `InputEffect`s in `env.effects` (the
+  `BindingChange` and `PlaySound(12)` of a capture are there; the host plays the sound and calls the screen's refresh).
+
+**Client-kept structs:** `InputProfiles` (9a3b), `InputState` and `InputEnv` (9a4a, 9a4b), `ControlsSettings` (new; the caller
+owns it with the config). None is in the snapshot.
+
+**Handoff to 9e1 and 9f1**
+- Per tick (10a or the 9f1 harness): `let (p, rb, t, l) = profiles.tick_parts(); state.run_input_tick(p, rb, t, l, &raw, &mut env);`
+  then apply `env.effects` in order, then `flush_profile_changes(&mut profiles, &mut state)` once the frame's events are applied.
+- Per frame while the controls screen is open: `controls_values(&profiles, &settings, &state)` into the screen (after the mapping
+  above), then the screen's events through `apply_controls_outs`.
+- 9f1: the T1 rebinding script needs the controls screen's events written as input rows (the same format as the other scripts)
+  and the vanilla side of the same session; the expected rebinding lines are the ones in the tests above (the conflict and the
+  reset are the most informative, because they change the most binds in one tick).
+- 9f2 close-out: call `PlayerInput.Save`'s equivalent (`InputProfiles::save`) from the settings save (gap 2, if vanilla timing is
+  wanted) and load `ControlsSettings` from the config (gap 4).
