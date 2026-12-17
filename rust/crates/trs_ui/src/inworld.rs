@@ -13,6 +13,7 @@ use crate::textdraw::{draw_border_string_four_way, draw_string, draw_with_shadow
 use crate::slot::draw_item_coin;
 
 use crate::draw::{color_mul, Assets, Tex};
+use crate::link_points::LinkPointOut;
 
 /// The screen and camera values a layer reads, as `Main` has them when the layer runs: `screenWidth`, `screenHeight`,
 /// `screenPosition` (the camera), `mouseX`/`mouseY` after the zoom setter, and `player[myPlayer].gravDir`.
@@ -2542,6 +2543,8 @@ pub struct SettingsOut {
     pub sound12: bool,
     /// The gamepad branch ran (`PlayerInput.UsingGamepad`): its glyph (`MapFull`) is not drawn and the click can come from the trigger.
     pub gamepad_glyph: bool,
+    /// `DrawSettingButton`'s `UILinkPointNavigator.SetPosition(308, (posX, posY))` (cs 46553), recorded when the button is drawn.
+    pub link_point: Option<LinkPointOut>,
 }
 
 /// `Main.RefreshSettingsButtonStatus`: the button's position (and whether it is pushed to the side).
@@ -2585,6 +2588,7 @@ pub fn settings_button(batch: &mut UiBatch, fonts: &TextFonts, i: &SettingsInput
     out.pushed_to_side = pushed;
     out.drawn = true;
     out.position = pos;
+    out.link_point = Some(LinkPointOut { id: 308, position: [pos[0] as f32, pos[1] as f32] });
     let (pos_x, pos_y) = (pos[0], pos[1]);
     let text = u16s(i.text);
     let matcher = measure(fonts, FontId::MouseText, &u16s(i.size_matcher));
@@ -2791,7 +2795,7 @@ pub struct InfoOut {
     /// `DoStatefulTickSound(ref infoAccMouseOver, state)`: the hovered icon's number (1-based) or -1 (8h).
     pub state: i32,
     /// `UILinkPointNavigator.SetPosition(1558 + n, pos)` per drawn icon, and `Shortcuts.INFOACCCOUNT`.
-    pub link_points: Vec<(i32, [f32; 2])>,
+    pub link_points: Vec<LinkPointOut>,
     pub icon_count: i32,
 }
 
@@ -3091,7 +3095,7 @@ pub fn info_accessories(
                 hover = text3.clone();
                 out.mouse_text_set = true;
             }
-            out.link_points.push((1558 + num3 - 1, [vector2[0] + iw * 0.75, vector2[1] + ih * 0.75]));
+            out.link_points.push(LinkPointOut { id: 1558 + num3 - 1, position: [vector2[0] + iw * 0.75, vector2[1] + ih * 0.75] });
             batch.draw(icon.id, icon.size, Some([0, 0, icon.size[0] as i32, icon.size[1] as i32]), Dst::Pos(vector2), color2, 0.0, [0.0, 0.0], [1.0, 1.0], 0, 0.0)?;
             if flag14 {
                 let hl = assets.get("Images/UI/InfoIcon_13");
@@ -3159,7 +3163,7 @@ pub struct BuilderOut {
     /// `DoStatefulTickSound(ref toggleAccMouseOver, state)`: the hovered icon's number or -1 (8h).
     pub state: i32,
     /// `UILinkPointNavigator.SetPosition(6000 + n, pos)` and `Shortcuts.BUILDERACCCOUNT`.
-    pub link_points: Vec<(i32, [f32; 2])>,
+    pub link_points: Vec<LinkPointOut>,
     pub icon_count: i32,
 }
 
@@ -3307,7 +3311,7 @@ pub fn builder_toggles(
         if flag2 {
             batch.draw(hl.id, hl.size, None, Dst::Pos(vector), OUR_FAVORITE_COLOR, 0.0, [hl.size[0] as f32 / 2.0, hl.size[1] as f32 / 2.0], [1.0, 1.0], 0, 0.0)?;
         }
-        out.link_points.push((6000 + num + block_replace_icons + torch_god_icons, [vector[0] + rect[2] as f32 * 0.15, vector[1] + rect[3] as f32 * 0.15]));
+        out.link_points.push(LinkPointOut { id: 6000 + num + block_replace_icons + torch_god_icons, position: [vector[0] + rect[2] as f32 * 0.15, vector[1] + rect[3] as f32 * 0.15] });
         if flag2 {
             out.state = num;
         }
@@ -3378,7 +3382,7 @@ fn side_icon(
     if hovered {
         batch.draw(value.id, value.size, Some([hl_frame * fw, 0, fw, fh]), Dst::Pos(pos), OUR_FAVORITE_COLOR, 0.0, [0.0, 0.0], [scale, scale], 0, 0.0)?;
     }
-    out.link_points.push((6000 + gamepad_offset, [pos[0] + fw as f32 * 0.65, pos[1] + fh as f32 * 0.65]));
+    out.link_points.push(LinkPointOut { id: 6000 + gamepad_offset, position: [pos[0] + fw as f32 * 0.65, pos[1] + fh as f32 * 0.65] });
     Ok(hovered)
 }
 
@@ -3770,7 +3774,7 @@ pub struct InventorySortInput {
 }
 
 /// What the sort button writes outside the draw (the hooks of vanilla's branch).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct InventorySortOut {
     /// The button was drawn (the gate passed).
     pub drawn: bool,
@@ -3780,6 +3784,8 @@ pub struct InventorySortOut {
     pub play_tick_sound: bool,
     /// `MouseTextNoOverride(Language.GetTextValue("GameUI.SortInventory"))`: the English text, when shown.
     pub hover_text: Option<String>,
+    /// `UILinkPointNavigator.SetPosition(302, (534 + 30 * 0.75, 244 + 30 * 0.75))` (Main.cs 42770, in the same gate as the draw).
+    pub link_point: Option<LinkPointOut>,
 }
 
 /// `Main.DrawInventory`'s sort button (Main.cs 42771-42796, layer 27): drawn only when `chest == -1 && npcShop == 0`, at (534, 244),
@@ -3796,6 +3802,8 @@ pub fn inventory_sort_button(batch: &mut UiBatch, assets: &Assets, state: &mut I
     out.drawn = true;
     let [x, y] = INVENTORY_SORT_POS;
     let s = INVENTORY_SORT_SIZE;
+    // Main.cs 42767-42770: num86 = 534, num87 = 244, num88 = num89 = 30; the point is the corner plus 0.75 of the size.
+    out.link_point = Some(LinkPointOut { id: 302, position: [x as f32 + s as f32 * 0.75, y as f32 + s as f32 * 0.75] });
     let [mx, my] = input.mouse;
     let hover = mx >= x && mx <= x + s && my >= y && my <= y + s && !input.ignore_mouse_interface && !input.pending_actions;
     if hover {
@@ -3846,6 +3854,19 @@ mod inventory_sort_tests {
         assert_eq!(INVENTORY_SORT_TEXTURES, [("Images/UI/Sort_0", 30, 30), ("Images/UI/Sort_1", 30, 30)]);
     }
 
+    /// The sort producer at three UI scales (9c4c): the draw does not depend on `UIScale`; the navigator stores
+    /// `position * UIScale` (cs 479): 556.5 * 1.0 = 556.5, * 1.5 = 834.75, * 2.0 = 1113.0 (266.5 * the same factors: 266.5, 399.75, 533.0).
+    #[test]
+    fn sort_producer_stores_the_hand_values_at_three_ui_scales() {
+        let (mut batch, assets) = setup();
+        let mut st = InventorySortState::default();
+        let out = inventory_sort_button(&mut batch, &assets, &mut st, &open([0, 0])).unwrap();
+        let p = out.link_point.unwrap();
+        assert_eq!(p.stored(1.0), [556.5, 266.5]);
+        assert_eq!(p.stored(1.5), [834.75, 399.75]);
+        assert_eq!(p.stored(2.0), [1113.0, 533.0]);
+    }
+
     #[test]
     fn idle_button_draws_sort_0_at_the_corner_without_hover() {
         let (mut batch, assets) = setup();
@@ -3853,6 +3874,8 @@ mod inventory_sort_tests {
         let out = inventory_sort_button(&mut batch, &assets, &mut st, &open([0, 0])).unwrap();
         assert!(out.drawn && !out.mouse_interface && !out.play_tick_sound && out.hover_text.is_none());
         assert!(!st.mouse_over);
+        // 9c4c: SetPosition(302, (556.5, 266.5)) (Main.cs 42770: 534 + 30 * 0.75, 244 + 30 * 0.75), recorded in the draw's gate.
+        assert_eq!(out.link_point, Some(LinkPointOut { id: 302, position: [556.5, 266.5] }));
         let (tex, dst, color, origin, scale) = texture_call(&batch, 0);
         assert_eq!(tex, assets.get("Images/UI/Sort_0").id);
         assert_eq!(dst, Dst::Pos([534.0, 244.0]));
@@ -3903,6 +3926,7 @@ mod inventory_sort_tests {
         let chest = InventorySortInput { chest: 3, ..open([540, 250]) };
         let out = inventory_sort_button(&mut batch, &assets, &mut st, &chest).unwrap();
         assert!(!out.drawn && out.hover_text.is_none() && !out.mouse_interface);
+        assert!(out.link_point.is_none(), "no SetPosition when the gate fails (9c4c)");
         assert!(st.mouse_over);
         assert!(batch.calls().is_empty());
     }
