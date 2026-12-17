@@ -2779,3 +2779,86 @@ to check in the live run (the click bits and the per-frame slider value).
 - 9e2 (kinds 11-12) builds on `CommandQueue` and `ClickClocks` as 9e1 did. Kinds 11 and 12 are still `NotBuilt` in the sender table.
 - 9f1 wires these builders into the per-tick collector: push the out events' records into the `CommandQueue` in the order of the
   UI draw, then `queue.fill(&mut input)` once per tick. The kind 21 slider `SliderDrag` is created at the drag start.
+
+## 9e2 status (2026-12-17)
+
+Code commit 35747ab (explicit paths). This status: a second commit. Scope as the split row: part A, kind 11 CRAFT (the craft click
+as an out event, the sender, and the approved quick-craft bit), part B, kind 12 REFORGE (the reforge panel, its out event and the
+sender). No snapshot change, no new command kind, no new CALL op, no input bit, no dependency. `pristine/` not edited. FNA not read.
+
+**Files**
+- `rust/crates/terraria_rs/src/player/craft_cmd.rs`: `CraftWord.quick_craft` (bit 27), `CRAFT_WORD_RESERVED` now bits 28..31,
+  `CraftVerdict::QuickCraft` (checked right after `Pending`). Tests: the word round trip with bit 27, bit 28 reserved, a quick craft
+  declines.
+- `rust/crates/trs_ui/src/crafting.rs`: `CraftingPanelOut.craft: Option<CraftClick>`, `CraftClick { recipe, button }`,
+  `CraftGate` (the Main values the click reads: focus, guide air, using or reusing, locked, prevent, current recipe and its
+  max-one flag, `stackSplit`, hover override, `allowed_to_craft`), `craft_click(recipe, held, left, &gate)` (Main.cs 43147-43193).
+  The panel sets `craft` only when the mouse is on the result slot (`hovered_result`); the click is HELD (`mouseLeft ||
+  mouseRight`), not the release, as in vanilla. `CraftingPanelInput.craft` is new (a field of the input struct). Tests: 4 in
+  `craft_click_tests`.
+- `rust/crates/trs_ui/src/reforge_panel.rs` (new, registered in `lib.rs`): `reforge_price` (Main.cs 42484-42491), `reforge_coins`
+  (42493-42521; display at least 1 copper, the buy uses the unclamped price), `ReforgeState` (`scale`, `mouse_reforge`,
+  `cooldown`; `step_scale` = 42446-42462), `ReforgeInput`, `ReforgeOut` (`close_menu`, `has_item`, `price`, `savings`, `hovered`,
+  `hover_text`, `hover_sound`, `click`, `button_frame`, `button_centre`), `reforge_panel` (draws the 30 by 30 `Images/UI/Reforge_0`
+  or `_1` at (120, 310), scale `reforgeScale`, origin at its middle). Click gate: `mouseLeftRelease && mouseLeft && cooldown <= 0 &&
+  buy_affordable` (`BuyItem` is the caller's fact). Tests: 4.
+- `rust/crates/trs_client/src/senders.rs`: kind 11 `craft_record(recipe, button, CraftWord)`, `craft_from_out`,
+  `craft_quick_record` (the gamepad route: bit 27 set, button 0); kind 12 `reforge_record(price, ReforgeWord)` (`price_words`),
+  `reforge_from_out` (only `click`, word menu open and cooldown ready). Tests in `tests_9e2`: 6 (craft record for recipes 0-19 and
+  both buttons, hand-derived; the 8d6 fixtures are the recipe-list tests of 8d6a, not record fixtures, so no fixture was reused).
+- `rust/crates/trs_ui/src/ui_commands.rs`: kinds 11 (CRAFT) and 12 (REFORGE) marked `RecordBuilt` with their UI events
+  (`CraftingPanelOut`, `ReforgeOut`); the registry test now expects no unbuilt kind in 9..=22.
+
+**Rust layout diff (for VALIDATION_RULES: a user-approved layout change, no new kind):** kind 11 facts word `ints[2]`:
+bit 27 = `quickCraft` (new, approved 2026-12-17); bits 28..31 reserved (were 27..31). Nothing else in kind 11 or kind 12 changed.
+Kind 12 is unchanged (the layout of decisions 85-91 as `reforge_cmd.rs` already has it).
+
+**C# diff: NONE.** No file under `csharp/`, `server/`, `host/` or `tools/` changed, so no build script was run. Reasons:
+1. The native craft declines a quick craft (`QuickCraft` verdict). Vanilla's quick path places the result with `LocalPlayer.GetItem`
+   (Main.cs 43514-43523, which runs for every quick craft with a non-air result), and that is not ported natively. So the bit is
+   read by the verdict only, and a quick record never reaches CALL op 13. The managed side runs the vanilla quick code: the gamepad
+   route `UILinksInitializer.cs` 2228 already calls `CraftItem(recipe, 1, quickCraft: true)` in managed code.
+2. No C# executor reads kind 11's facts word (grep of `csharp/` and `server/` for `CraftWord`, `ints[2]` and the kind 11 readers:
+   none). The `CraftingRequests` mirror (`server/Terraria/GameContent/CraftingRequests.cs`) has `quickCraft` only as the
+   parameter of `CraftItem`; it needs no change because nothing passes it from the record.
+3. Op 13 (`PlayerSlotCalls.cs` `CraftGranted`) keeps its glow flag. A future native quick craft would clear `CraftGlow` (vanilla's
+   `OnCraft` sets the glow only when not quick, CraftingEffects.cs 16-25) when the GetItem placement is ported; not done here.
+   Not verified by a probe.
+
+**Vanilla differences:** none intended. The quick craft is managed (as before). The reforge panel's text and coin pictures are
+not drawn yet (below), so the reforge panel is not vanilla-identical on screen until they are.
+
+**Tests:** `cargo build --release --workspace` (from `rust/`): finished, 0 errors. `timeout 100 cargo test --release --lib -p trs_client`:
+143 passed, 0 failed. `-p trs_ui`: 1180 passed, 0 failed (the registry test `sender_status_equals_what_trs_client_contains` was the
+one edit it needed). `-p terraria_rs -- craft`: 31 passed, 0 failed. Counts of the new tests: craft_cmd 1 (edited), crafting 4,
+reforge_panel 4, senders 6.
+
+**Not run:** no live driver, no probe, no oracle, no draw compare, no play test (as the brief says). No C# build (no C# changed).
+
+**Gaps and open questions**
+1. **Reforge draw is partial.** Not drawn: the savings line's coin pictures (`ItemSlot.DrawSavings`), the colour-coded price text
+   (`[c/hex:n word]` tags, `ChatManager.DrawColorCodedStringWithShadow`), the reforge item slot (slot 5 at (50, 270): `ItemSlot.Handle`
+   and `Draw`), the no-item text (`Lang.inter[20]`) and the hover name. These are data in `ReforgeOut` (`savings`, `has_item`,
+   `hover_text`) for the caller; the 8d1 slot draw and the chat-tag draw are the callers' to add. Named gap, not a vanilla
+   difference in logic.
+2. **Reforge: no screen or layer registration.** `reforge_panel` is not in the screen or layer registries (no clear place found in
+   `screen_registry`/`layers` for the inventory's reforge block; the caller of `DrawInventory` owns it). Open.
+3. **Reforge: `UILinkPointNavigator.SetPosition(304, ...)`** is not called (the 9c-page owner does it from `button_centre` plus
+   `size / 4`).
+4. **Craft click: which recipe.** The click is taken for the shown recipe while the mouse is on the result slot. The vanilla
+   `recipeIndex` of `HoverOverCraftingItemButton` is the caller's index; the mapping from the shown recipe to it is assumed, not
+   checked against a live click. The `CraftGate` fields are filled by the caller (none of this runs live yet).
+5. **`TryAllowingToCraftRecipe` (flag6)** is the caller's `allowed_to_craft`: its inventory moves are not ported here.
+6. **Quick craft from the gamepad (9c2)** has its record builder (`craft_quick_record`); the 9c2 `LinkCommandOut.quick_craft` is not
+   yet wired to it (the 9c-page caller does that). The record always declines natively, so the managed quick code runs.
+7. **Hand-derived fixtures.** The craft record fixtures (20 recipes, both buttons) are derived by hand from the word layout and the
+   vanilla click; the 8d6 tests are recipe-list tests, not record fixtures.
+
+**Handoff to 9f1 and the gamepad pages**
+- Kinds 11 and 12 have senders (`senders.rs`) and out events (`CraftingPanelOut.craft`, `ReforgeOut`). Only `CommandQueue` (kinds 2-10
+  in 9e1, now 11-12 too) and the per-tick fill remain for the live wiring (9f1).
+- For the live wiring: build `CraftWord` from the clocks (`stack_split`, `super_fast_stack`, `stack_delay`, `shift_held`,
+  `craft_from_nearby`, `pending`), build `CraftGate` from the client state, and call `craft_from_out` / `reforge_from_out` after the
+  panels run. `ReforgeState` lives in the inventory's client state.
+- Open for the user: none new. Item 1 of the 9c2 status (the quick bit) is answered by the approved bit; the native quick placement
+  (GetItem) is not ported and declines.
