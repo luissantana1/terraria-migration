@@ -2269,8 +2269,8 @@ count 0, the first call sets 7 and 15) and `HotkeyRelease` (`toggleFullscreen`, 
 **Tests and checks run**
 - `cargo build --release --workspace` (from `rust/`): Finished, exit 0; no warning from `trs_input`.
 - `timeout 100 cargo test --release --lib -p trs_input`: 408 passed, 0 failed, 1 ignored (`write_rust_dumps`); 12 are new in this
-  sub-step. The count is higher than the 222 of 9a6 because other sub-steps' tests are in the crate now; this sub-step's 12 are named
-  `text_input::tests::*` and `window_hotkeys::tests::*`.
+  sub-step. The count is higher than the 222 recorded at 9a6; I did not check which sub-steps added the difference (this sub-step's 12
+  are named `text_input::tests::*` and `window_hotkeys::tests::*`).
 - `script_typing_paste_undo_clear_and_multibyte`: 28 calls and about 40 key and char events. Each expected string is derived by hand from
   the C# (the edge rule: `inputText` holds the keys read at the end of the previous call, so a key edge is processed one call later, except
   Back, which is read and processed in one call, Main.cs 20291 after 20313). Covers: typing, a multi-byte char (U+4E2D, U+00E9), Back, Shift+Delete
@@ -2302,7 +2302,8 @@ count 0, the first call sets 7 and 15) and `HotkeyRelease` (`toggleFullscreen`, 
 **Gaps and open questions**
 1. Chat ownership (decision for the user). The chat toggle and chat keys are in trs_ui `chat_input.rs` (8e2j); this sub-step did not copy
    them. If the user wants them in `trs_input` instead, trs_ui must depend on trs_input and 8e2j is rewired (a change to built code).
-   The 8e2j rules were read against 18463-18571 here: the Enter condition, the `chatRelease` handling and the escape order match.
+   Not verified line by line here: the 8e2j rules (`chat_input.rs` 234-262 and `step`) should be compared with 18463-18571 by the
+   9f1 check before the chat is wired.
 2. Two copies of the `GetInputText` values. `InputEnv` (9a4a, the reset of `ResetInputsOnActiveStateChange`) writes `input_text`,
    `old_input_text` and `key_count`; `TextInputState` owns the same `Main` values. The caller must copy them after the reset (or use one of
    the two). Until the wiring (9f1 or 10a), this is a risk: a reset that is not copied leaves the text keys stale for one call.
