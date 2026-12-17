@@ -5370,11 +5370,11 @@ This status: a second commit. Result: **not matched; STOP** (per the probe-run b
 
 | Page group (ids) | Rows matched | Fixed (commit) | Not matched: first cause (C# read) | Not reachable |
 |---|---|---|---|---|
-| 0 inventory | 52/57 | probe 1-6 | shop rows: vanilla `page=0` valid 0 and left 24, Rust valid 1 and left 9 (vanilla `playerInventory` is 0 after the shop row; source not found: candidates Player.cs 5007/5027, Main.cs 41984 not read) | none |
+| 0 inventory | 52/57 | probe 1-6 (a3277bf) | shop rows: vanilla `page=0` valid 0 and left 24, Rust valid 1 and left 9 (vanilla `playerInventory` is 0 after the shop row; source not found: candidates Player.cs 5007/5027, Main.cs 41984 not read) | none |
 | 1 coins | 54/57 | probe | shop row: `playerInventory` side effect as page 0 | none |
 | 2 ammo | 57/57 | probe | none | none |
 | 3 armour | 40/57 | probe | menu and side rows: points 107-129 `down` and `left` (120-129 left 1550-1566 vs Rust -3/1550 shift) (cs 585-600 loop, extra and side rules) | none |
-| 4 chest | 57/57 | 3a279 (validity) | none | none |
+| 4 chest | 57/57 | a3277bf (validity) | none | none |
 | 5 reforge | 57/57 | probe | none | none |
 | 6 housing | 57/57 | probe | none | none |
 | 7 equipment | 57/57 | probe | none | none |
@@ -5390,7 +5390,7 @@ This status: a second commit. Result: **not matched; STOP** (per the probe-run b
 | 18 builder accessories | 57/57 | probe | none | none |
 | 19 buffs | 57/57 | probe | none | none |
 | 20 display doll | 57/57 | probe (tile key, fix 5) | none | none |
-| 21 hat rack | 57/57 | 3a279 (validity) + probe (tile key) | none | none |
+| 21 hat rack | 57/57 | a3277bf (validity) + probe (tile key) | none | none |
 | 22 banners small | 54/57 | probe | banner rows (not read) | none |
 | 23 banners big | 45/57 | probe | `left` 0 vs 8 in 12 rows (not read) | none |
 | 24 new crafting | 3/57 | probe | `current` 20030 (vanilla) vs 20000 (Rust) in 54 rows: vanilla sets the current point in a page handler (not read) | none |
