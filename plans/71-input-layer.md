@@ -2030,3 +2030,102 @@ is older than this sub-step and is not from `item_slot_gamepad.rs`.
   (the C# array overload calls it from its craft branch; check the call sites in cs 3983-4506 when 9c3b starts).
 - Before 9c3b: decide where `SlotHost` is implemented (the caller's item code). 9c3b takes the same `SlotHost` for any swap.
 - Owed at 9f1: the vanilla dump of `GetGamepadPointForSlot` (T3 extension) and the 30 instruction fixtures of 9c3b.
+
+## 9c3b status (2026-12-17)
+
+Code commit dfa2483 (explicit paths). This status: a second commit. Scope as the split row 9c3b: `ItemSlot.cs` 3983-4505
+(`GetGamepadInstructions(Item[], context, slot)`, every context), with the two short overloads 3965-3977 that call it.
+No vanilla change, no snapshot, no input bit, no CALL op, no command kind, no dependency (std and workspace crates only).
+`pristine/` not edited. No C# touched, so `tools/build-*.sh` not run. FNA not read (not needed).
+
+**Files**
+- `rust/crates/trs_input/src/item_slot_instructions.rs` (new, about 1,270 lines with tests; over the brief's 1,500-line
+  threshold only with the tests, so split out from `item_slot_gamepad.rs`, which is now about 1,020 lines): the trait
+  `ItemInstructionHost`, `can_loadout_share_at`, `can_quick_drop_at`, `get_gamepad_instructions` (the array overload),
+  `gamepad_instructions_context` and `gamepad_instructions_ref` (the short overloads), 30 fixtures and 2 extra tests.
+- `rust/crates/trs_input/src/item_slot_gamepad.rs`: `SlotItem` gains `dye`, `material`, `openable_bag`, `has_item_swap`;
+  `SlotEnv` gains `crafting_grid_classic`; `binding` is `pub(crate)`. The 9c3a closure-based short overloads and their
+  test are removed (replaced by the host versions above).
+- `rust/crates/trs_input/src/lib.rs`: the module line and a doc paragraph.
+
+**The closure stand-in is replaced.** 9c3a's `gamepad_instructions_context` and `gamepad_instructions_ref` took the array
+overload as a closure. They now call `get_gamepad_instructions` directly, so no closure remains in the path.
+
+**Caller inputs and outputs**
+- `get_gamepad_instructions(host, env: &mut SlotEnv, state: &mut InputState, input_env: &mut InputEnv, array: SlotArray,
+  context, slot, triggers, kc, lookup, out: &mut Vec<SlotEffect>) -> String`. Returns the text. The locks and reverts are
+  pushed to `out` in vanilla's order (`LockGamepadButtons(name)` then `TryRevertingToMouseMode`). `state` and `input_env`
+  are used only by the fast-use and building entries (cs 4500-4503).
+- `ItemInstructionHost: SlotHost` (the caller implements it on the real items and player): reads `slot_item(array, slot)`,
+  `single_item`, `hide_visible_accessory(slot)`, `hide_misc(slot)`, `enabled_super_cart`, `chest`, `current_nav_page`,
+  `any_available_banners`, `mouse_can_take_to_personal`, `is_client`, `alternate_click_action(array, context, slot)`;
+  actions `change_dpad_radial_binding`, `try_open_container`, `try_item_swap`, `swap_equip_slot(array, context, slot)`,
+  `toggle_favorited`, `toggle_loadout_share`, `toggle_hide_visible_accessory`, `toggle_hide_misc`, `toggle_pet`,
+  `toggle_light`, `toggle_super_cart`, `clear_mouse_left_release`, `play_sound_12`, `send_player_info`,
+  `drop_selected_item`, `return_mouse_item_to_inventory`, `new_crafting_close_to_inventory`,
+  `new_crafting_toggle_in_inventory`, `change_nav_page`, `try_change_pips_page`, `set_shift_forced_on`,
+  `simulated_left_click(array, context, slot, cursor_override)`; the static array `set_single_item`.
+- The static single-item array (`singleSlotArray`) is `SlotArray::Null`, slot 0. The host keeps that item in
+  `set_single_item`/`single_item` and `slot_item(Null, 0)` returns it. `Null` is never `player.dye` or `miscDyes`, so the
+  dye identity tests (cs 4260, 4264) are false for the short overloads, as in vanilla.
+- Item predicates are `SlotItem` fields the caller fills: `item_type`, `stack`, `max_stack`, `damage`, `ammo`,
+  `use_style`, `use_time`, `create_tile`, `create_wall`, `can_be_quick_used`, `can_be_equipped`, `can_have_prefixes`,
+  `dye`, `material`, `openable_bag` (`ItemID.Sets.OpenableBag`), `has_item_swap` (`ItemID.Sets.HasItemSwap`).
+- Texts through `InstructionLookup::text`: `Lang.misc[n]` is `"LegacyMisc.n"`, `Lang.inter[121]` is `"LegacyInterface.121"`,
+  `Language.GetTextValue` keys are the keys themselves (`UI.ActionOpen`, `UI.LoadoutShare`, `GameUI.CraftingWindow`, ...).
+
+**Client-kept structs:** none new. `SlotEnv` and `SlotItem` are per-call snapshots (see 9c3a).
+
+**Tests (`timeout 100 cargo test --release --lib -p trs_input`: 396 passed, 0 failed, 1 ignored)**
+- 364 from before (the 9c3a short-overload test is replaced by `extra_ref_overload_copies_in_and_back` below), plus 32 new:
+  30 fixtures (`fixture_01` .. `fixture_30`) and 2 extras (`extra_ctx41_classic_grid_pressed_closes_and_changes_page`,
+  `extra_ref_overload_copies_in_and_back`).
+- The fixtures cover: contexts 0, 1, 2, 3, 4, 5, 6, 7 (through the flag paths), 8, 10, 12, 15, 17, 18, 19, 22, 32, 33, and
+  the default arm (fixture 01 and the shift flags); item classes: empty slot, weapon, armour, consumable (stack 5),
+  same-type consumable in the mouse, openable bag, item-swap item, dye (in the dye arrays), accessory, pet and light (misc
+  slots), shop items (buy, buy more, sell), trash, prefix item, crafting window with banners, super cart. Presses: Grapple,
+  SmartSelect, SmartCursor where a fixture needs one.
+- Expected strings are hand-derived. Each fixture's comment cites the C# lines. The English texts are from
+  `terraria-reference/decompiled/Terraria.Localization.Content.en-US.Legacy.json` (LegacyMisc 54, 55, 65, 67, 74, 76,
+  77, 78, 83, 90, 91, 92; LegacyInterface 121) and `Terraria.Localization.Content.en-US.json` (UI.ActionOpen, ActionChangeType,
+  LoadoutShare, Enable/DisableSuperCart, CyclePipsToBanners, CyclePipsToCrafting; GameUI.BannersWindow, CraftingWindow,
+  CraftingWindowClassic). Both files have trailing commas, so they were read with a comma-tolerant parse. The glyph of a
+  binding is `[name]` in the fixtures (the key name), not a real glyph: the fixture's `En` lookup panics on any other key.
+- The host in the tests (`Fake`) logs each action in order, so the fixtures also check the action order and the reads
+  after an action (fixture 03: the swap makes the mouse non-air, so Drop Item shows).
+
+**Build:** `cargo build --release --workspace` (from `rust/`): Finished, no error. `trs_input` lib test warning is the old
+`lock_on.rs` snake-case name (not this sub-step).
+
+**Not run**
+- No vanilla dump of the 30 fixtures, no probe, no oracle, no play test (compile-only rule). The probe that calls
+  `GetGamepadInstructions` for each fixture state (vanilla side, `UiLinkProbe` style, with the item and player fixture) is
+  owed at 9f1 with the T3 point-table dump of 9c3a. Nothing was written for it here.
+- The fixtures were not compared with the C# by a parser: the expected strings are hand-derived (the brief allows it).
+
+**Gaps and open questions**
+1. The host operations `TryOpenContainer`, `TryItemSwap`, `SwapEquip(inv, context, slot)`, `ToggleFavorited`,
+   `ToggleLoadoutShare`, `DropSelectedItem`, `GetItem(..., ReturnItemShowAsNew)`, `GetAlternateClickAction` (its table is
+   outside cs 3983-4505) and `LeftClick` are the caller's (vanilla code). The Rust side names them and calls them in
+   vanilla's order. Their bodies are not ported here; the caller's versions must match vanilla.
+2. `ItemSlot.cs` 4455-4456 and 4470 (the banners and pips cases) and the crafting case do not revert to mouse mode, so the
+   effects list has no revert there (kept as vanilla; cs 4423-4473).
+3. `Main.mouseLeftRelease = false` is in the empty-slot branch of contexts 16-20 only (cs 4226); kept.
+4. The fast-use and building entries (9c3a) read `input_env.local_player.inventory` and `input_env.mouse_item` through
+   the `ItemFacts` in `InputEnv`, and `SlotItem` here. The caller must keep the two in step (9c3a gap 2). The fixtures
+   do not press QuickMount, so `input_env` is `InputEnv::default()` there.
+5. The C# null checks (`inv == null`, `inv[slot] == null`, `Main.mouseItem == null`, cs 3987) are not ported: the Rust
+   items are never null.
+6. `SlotEffect` order: the locks and reverts are applied by the caller after the call. Nothing later in the same call
+   reads the lock state or the revert, so the order is safe (9c3a gap 5, the same argument).
+
+**Vanilla differences:** none intended. The short overloads run the array overload on the static array with no dye
+identity (as vanilla does).
+
+**Handoff to the next sub-step**
+- The next in build order after 9c3b is 9b1 (`trs_platform`, the SDL3 glue). Nothing in 9b1 depends on this sub-step.
+- 8e1k (`DrawGamepadInstructions`) and the item UI call `get_gamepad_instructions` or the short overloads. The caller
+  implements `ItemInstructionHost` (on `Main.mouseItem`, `player.inventory`, `player.dye`, `player.miscDyes`, the player
+  flags, `NewCraftingUI`, `Main.bannerUI`, `UILinkPointNavigator`) and the `InstructionLookup` of 9a6.
+- Owed at 9f1: the 30 vanilla fixture strings (the `UiLinkProbe`-style dump of `GetGamepadInstructions` for each fixture
+  state) and the T3 point-table dump of 9c3a.
