@@ -231,6 +231,11 @@ impl LockOn {
         }
     }
 
+    /// `(_lifeTimeCounter, _lifeTimeArrowDisplay)`, read by the probe E2 dump (probe_e2.rs).
+    pub(crate) fn lifetimes(&self) -> (i32, i32) {
+        (self.lifetime_counter, self.lifetime_arrow_display)
+    }
+
     /// `LockOnHelper.Enabled`.
     pub fn enabled(&self) -> bool {
         self.enabled

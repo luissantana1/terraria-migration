@@ -120,3 +120,6 @@ pub mod ui_link;
 pub mod window_hotkeys;
 pub mod xna;
 pub mod xna_gen;
+
+#[cfg(test)]
+mod probe_e2;
