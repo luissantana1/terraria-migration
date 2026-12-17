@@ -195,7 +195,20 @@ pub fn format_tick(t: &RawTick) -> String {
     let mut keys = t.keys.clone();
     keys.sort();
     keys.dedup();
+    // The probe reads `GamePadState.IsButtonDown`, which sees the bits the state's constructor derives from the device
+    // values (FNA GamePadState.cs: triggers above `GamePad.TriggerThreshold`, sticks above their dead zone per direction).
+    // The probe's values are the raw script values, so the same rule runs on them (`stick_and_trigger_bits`).
     let mut pad_buttons = t.pad_buttons.clone();
+    if t.pad {
+        let derived = stick_and_trigger_bits((sticks[0], sticks[1]), (sticks[2], sticks[3]), (triggers[0], triggers[1]));
+        for bit in 0..32 {
+            if derived & (1u32 << bit) != 0 {
+                if let Some(name) = button_name(1u32 << bit) {
+                    pad_buttons.push(name.to_string());
+                }
+            }
+        }
+    }
     pad_buttons.sort();
     pad_buttons.dedup();
     let buttons: String = t.buttons.iter().map(|b| if *b { '1' } else { '0' }).collect();
@@ -237,8 +250,10 @@ fn names_field(names: &[String]) -> String {
     if names.is_empty() { "-".to_string() } else { names.join(",") }
 }
 
+/// `F3` as the vanilla runtime (Mono) prints it: negative zero prints as `0.000` (the game's `0 * -1` values, PlayerInput.cs
+/// 1054-1055, are -0 in IEEE and print without the sign there).
 fn floats_field(values: &[f32]) -> String {
-    values.iter().map(|v| format!("{v:.3}")).collect::<Vec<_>>().join(",")
+    values.iter().map(|v| format!("{:.3}", if *v == 0.0 { 0.0f32 } else { *v })).collect::<Vec<_>>().join(",")
 }
 
 #[cfg(test)]
@@ -341,7 +356,7 @@ mod tests {
         );
         assert_eq!(
             lines[1],
-            "tick=1 focus=0 keys=- mouse=401,300 wheel=-120 buttons=00000 pad=1 padbuttons=A,Y sticks=0.500,-0.250,0.000,1.000 triggers=0.500,0.000"
+            "tick=1 focus=0 keys=- mouse=401,300 wheel=-120 buttons=00000 pad=1 padbuttons=A,LeftThumbstickDown,LeftThumbstickRight,LeftTrigger,RightThumbstickUp,Y sticks=0.500,-0.250,0.000,1.000 triggers=0.500,0.000"
         );
     }
 
@@ -382,11 +397,11 @@ use std::path::Path;
 
 use crate::input_state::{InputEnv, InputState, MouseState};
 use crate::player_input_profiles::InputProfiles;
-use crate::gamepad::gamepad_state;
+use crate::gamepad::{gamepad_state, stick_and_trigger_bits};
 use crate::raw_input::{GamepadState, RawInput, PAD_COUNT};
 use crate::triggers::TriggersSet;
 use crate::triggers_gen::KNOWN_TRIGGERS;
-use crate::xna::button_from_name;
+use crate::xna::{button_from_name, button_name};
 use crate::xna_gen::Keys;
 
 /// The vanilla tail of a dump line (`InputProbe.cs` 160-168): mode, cursor, writing, the processed mouse, the wheel delta,
@@ -673,7 +688,7 @@ mod run_tests {
 
     /// Processed sticks with the pad connected and every stick at zero: the Y components are `0 * -1 = -0` (PlayerInput.cs
     /// 1054-1055 multiplies the Y axis by (1, -1) and the invert factor), and .NET and Rust both print the sign.
-    const PAD_PSTICKS_ZERO: &str = "psticks=0.000,-0.000,0.000,-0.000";
+    const PAD_PSTICKS_ZERO: &str = "psticks=0.000,0.000,0.000,0.000";
 
     // Script 4 (stick sweep, focus 1, mouse 400,300 every tick). Redigit XBoxGamepad: Left = LeftThumbstickLeft (4),
     // Up = LeftThumbstickUp (2). Profile: left dead zones X 0.25 and Y 0.4 (`PlayerInputProfile` defaults), right 0 and 0,
@@ -691,21 +706,21 @@ mod run_tests {
         assert_eq!(
             got[1],
             format!(
-                "tick=1 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=- sticks=0.250,0.000,0.000,0.000 triggers=0.000,0.000 mode=3 cursor=0 writing=0 pmouse=400,300 pscroll=0 psticks=0.250,-0.000,0.000,-0.000 cur={} old={} jp={} jr={}",
+                "tick=1 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=LeftThumbstickRight sticks=0.250,0.000,0.000,0.000 triggers=0.000,0.000 mode=3 cursor=0 writing=0 pmouse=400,300 pscroll=0 psticks=0.250,0.000,0.000,0.000 cur={} old={} jp={} jr={}",
                 bits(NONE), bits(NONE), bits(NONE), bits(NONE)
             )
         );
         assert_eq!(
             got[2],
             format!(
-                "tick=2 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=- sticks=-0.500,0.500,0.000,0.000 triggers=0.000,0.000 mode=3 cursor=0 writing=0 pmouse=400,300 pscroll=0 psticks=-0.500,-0.500,0.000,-0.000 cur={} old={} jp={} jr={}",
+                "tick=2 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=LeftThumbstickLeft,LeftThumbstickUp sticks=-0.500,0.500,0.000,0.000 triggers=0.000,0.000 mode=3 cursor=0 writing=0 pmouse=400,300 pscroll=0 psticks=-0.500,-0.500,0.000,0.000 cur={} old={} jp={} jr={}",
                 bits(&[2, 4]), bits(NONE), bits(&[2, 4]), bits(NONE)
             )
         );
         assert_eq!(
             got[3],
             format!(
-                "tick=3 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=- sticks=0.000,0.000,0.500,0.000 triggers=0.000,0.000 mode=3 cursor=1 writing=0 pmouse=404,300 pscroll=0 psticks=0.000,-0.000,0.500,-0.000 cur={} old={} jp={} jr={}",
+                "tick=3 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=RightThumbstickRight sticks=0.000,0.000,0.500,0.000 triggers=0.000,0.000 mode=3 cursor=1 writing=0 pmouse=404,300 pscroll=0 psticks=0.000,0.000,0.500,0.000 cur={} old={} jp={} jr={}",
                 bits(NONE), bits(&[2, 4]), bits(NONE), bits(&[2, 4])
             )
         );
@@ -812,6 +827,11 @@ mod run_tests {
             let text = lines(script).join("\n") + "\n";
             std::fs::write(format!("{dir}/{name}.rust.dump"), text).unwrap();
         }
+        // Script 5 twice (plan 71, 9a5, T1): the gameplay run and the UI run (UILinkPointNavigator.Available), both with A locked.
+        let gameplay = lines_locked(SCRIPT5, &["A"], |_| {}).join("\n") + "\n";
+        std::fs::write(format!("{dir}/script5_gameplay.rust.dump"), gameplay).unwrap();
+        let ui = lines_locked(SCRIPT5, &["A"], |env| env.ui_link_available = true).join("\n") + "\n";
+        std::fs::write(format!("{dir}/script5_ui.rust.dump"), ui).unwrap();
     }
 
     #[test]

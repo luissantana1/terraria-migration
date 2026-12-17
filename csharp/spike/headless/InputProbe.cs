@@ -6,6 +6,8 @@
 //
 // Environment:
 //   INPUT_SCRIPT=<input_script.tsv>   required.
+//   INPUT_LOCKS=<name,...>            the initial locked buttons (script 5: A). Optional.
+//   INPUT_UI_LINK=1                    the UI run (UILinkPointNavigator.Available true). Optional.
 // Run it in a scratch folder: the save path is <current directory>/save, so PlayerInput.Initialize reads no real profile.
 // The user's input profiles.json is never read here (a copy in a temp dir only, decision D13).
 //
@@ -87,6 +89,25 @@ public static class InputProbeProgram
 		using (var game = new DrawProbeGame())
 		{
 			PlayerInput.Initialize();
+			// The fixed state of the Rust replay (trs_input::replay::replay_env): the local player's centre at 400,300 with a
+			// fresh Player (the held item is air), the locked buttons of the run (INPUT_LOCKS, comma-separated; script 5 locks A),
+			// and for the UI run (INPUT_UI_LINK=1) the state that makes UILinkPointNavigator.Available true: the inventory is open
+			// (UILinkPointNavigator.cs 115-125 returns true while Main.playerInventory is set).
+			// Main.gameMenu starts true (Main.cs 1945): the keyboard then reads the KeyboardUI bindings (PlayerInput.cs 1497; Space is
+			// MouseLeft there). The replay is in the world, so the menu is off.
+			global::Terraria.Main.gameMenu = false;
+			global::Terraria.Main.myPlayer = 0;
+			global::Terraria.Main.player[0] = new Player();
+			global::Terraria.Main.LocalPlayer.Center = new Vector2(400f, 300f);
+			// Main.Initialize creates the chroma painter (Main.cs 10810; its ctor starts the RGB SDK, which this run does not load).
+			// PressKey is empty (ChromaHotkeyPainter.cs 248-250), so an instance without fields is the vanilla no-op here.
+			global::Terraria.Main.ChromaPainter = (global::Terraria.GameContent.ChromaHotkeyPainter)RuntimeHelpers.GetUninitializedObject(typeof(global::Terraria.GameContent.ChromaHotkeyPainter));
+			// Main.GameViewMatrix is built in DrawProbeGame.Initialize, which this run does not call; the pad path reads its zoom
+			// (PlayerInput.cs 1242). An 800x600 viewport override with no device gives the identity zoom (replay_env's default view).
+			global::Terraria.Main.GameViewMatrix = new global::Terraria.Graphics.SpriteViewMatrix(null);
+			global::Terraria.Main.GameViewMatrix.SetViewportOverride(new global::Microsoft.Xna.Framework.Graphics.Viewport(0, 0, 800, 600));
+			SetLockedButtons(Environment.GetEnvironmentVariable("INPUT_LOCKS"));
+			if (Environment.GetEnvironmentVariable("INPUT_UI_LINK") == "1") global::Terraria.Main.playerInventory = true;
 			foreach (ScriptTick t in script)
 			{
 				Apply(t);
@@ -98,11 +119,18 @@ public static class InputProbeProgram
 				// of tick N are processed at tick N+1. The read goes through the same routed source (the rewriter does not route
 				// Main.cs 18584, plan 71, 9a0a gap).
 				PlayerInput.UpdateInput();
-				Main.oldKeyState = Main.keyState;
-				Main.keyState = FocusHelper.AllowInputProcessing ? InputRaw.KeyboardGetState() : default(KeyboardState);
+				global::Terraria.Main.oldKeyState = global::Terraria.Main.keyState;
+				global::Terraria.Main.keyState = FocusHelper.AllowInputProcessing ? InputRaw.KeyboardGetState() : default(KeyboardState);
 				Console.WriteLine("[input] " + Dump(t));
 			}
 		}
+	}
+
+	private static void SetLockedButtons(string names)
+	{
+		var locked = new List<string>();
+		if (!string.IsNullOrEmpty(names)) locked.AddRange(names.Split(','));
+		typeof(PlayerInput).GetField("_buttonsLocked", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, locked);
 	}
 
 	private static void Apply(ScriptTick t)
@@ -118,7 +146,7 @@ public static class InputProbeProgram
 		InputRaw.GamePadSource = (PlayerIndex index) =>
 		{
 			if (!t.Pad || index != PlayerIndex.One) return default(GamePadState);
-			Buttons flags = Buttons.None;
+			Buttons flags = (Buttons)0;
 			foreach (Buttons b in t.PadButtons) flags |= b;
 			return new GamePadState(
 				new GamePadThumbSticks(new Vector2(t.Sticks[0], t.Sticks[1]), new Vector2(t.Sticks[2], t.Sticks[3])),
@@ -179,10 +207,18 @@ public static class InputProbeProgram
 	private static string TriggerBits(TriggersSet set)
 	{
 		var sb = new StringBuilder(PlayerInput.KnownTriggers.Count);
+		// The trigger is read from KeyStatus, the table every TriggersSet property reads. A property lookup by name is not
+		// enough: DpadMouseSnap1 reads KeyStatus["DpadSnap1"] and has no property called DpadSnap1 (TriggersSet.cs 583-591).
+		// A name missing from the table prints 'x', so a gap shows as a mismatch.
 		foreach (string name in PlayerInput.KnownTriggers)
 		{
-			PropertyInfo p = typeof(TriggersSet).GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
-			sb.Append(p != null && (bool)p.GetValue(set) ? '1' : '0');
+			bool value;
+			if (!set.KeyStatus.TryGetValue(name, out value))
+			{
+				sb.Append('x');
+				continue;
+			}
+			sb.Append(value ? '1' : '0');
 		}
 		return sb.ToString();
 	}
