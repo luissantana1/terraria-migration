@@ -3847,3 +3847,7 @@ values.
 - The producer list above is what 9c5b takes (crafting, house icons, hair): each is a record from a ported draw, with its
   hand values cited from the C# (the `SetPosition` argument) and a three-scale test like the reforge one.
 - The text dump (the owed `[ui-pages-text]` line) and the T3 run are owed with 9c5b or the final probe pass.
+
+## Coordinator decisions after 9c5 (2026-12-17)
+- Vanilla quirk kept: the craft-big point text calls `TryQuickCrafting(22000, id)` with the absolute id (UILinksInitializer.cs 1318), so the quick-craft hint never appears; the port matches vanilla (VALIDATION_RULES: same input, same output).
+- Producers for draws that ARE ported in `trs_ui` but not wired (crafting slots/toggle 273/338, house icons 600+, hair 2600-2605) are done in 9c5b; producers for draws not ported stay with 10a.
