@@ -15,9 +15,13 @@ pub mod backend;
 pub mod engine;
 pub mod env;
 pub mod mixer;
+pub mod music_cue;
+pub mod music_state;
+pub mod music_system;
 pub mod slots;
 pub mod styles;
 pub mod tracked;
+pub mod update_audio;
 #[rustfmt::skip]
 mod ids_gen;
 
