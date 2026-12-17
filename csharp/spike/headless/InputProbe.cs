@@ -108,6 +108,9 @@ public static class InputProbeProgram
 			global::Terraria.Main.GameViewMatrix.SetViewportOverride(new global::Microsoft.Xna.Framework.Graphics.Viewport(0, 0, 800, 600));
 			SetLockedButtons(Environment.GetEnvironmentVariable("INPUT_LOCKS"));
 			if (Environment.GetEnvironmentVariable("INPUT_UI_LINK") == "1") global::Terraria.Main.playerInventory = true;
+			// Player.ResetControls (Player.cs 30272), private: called through reflection as Update_ReadInput does. Looked up here,
+			// after the assembly resolver is set (Player's metadata loads ReLogic).
+			MethodInfo resetControlsMethod = typeof(Player).GetMethod("ResetControls", BindingFlags.NonPublic | BindingFlags.Instance);
 			foreach (ScriptTick t in script)
 			{
 				Apply(t);
@@ -121,10 +124,19 @@ public static class InputProbeProgram
 				PlayerInput.UpdateInput();
 				global::Terraria.Main.oldKeyState = global::Terraria.Main.keyState;
 				global::Terraria.Main.keyState = FocusHelper.AllowInputProcessing ? InputRaw.KeyboardGetState() : default(KeyboardState);
+				// Player.Update_ReadInput (Player.cs 28825-28828): ResetControls, then CopyInto for the local player (no chat, sign,
+				// chest or block input: the defaults here). Then the words of Capture, with the Script source: the light readings are
+				// Local-only and are not in the words yet (plan 71, 9f1 gap 3); the request bits and the idle bit are the same for every source.
+				Player lp = global::Terraria.Main.LocalPlayer;
+				resetControlsMethod.Invoke(lp, null);
+				PlayerInput.Triggers.Current.CopyInto(lp);
+				_words = SimInput.Capture(lp, SimInput.Script);
 				Console.WriteLine("[input] " + Dump(t));
 			}
 		}
 	}
+
+	private static SimHost.NativePlayerInput _words;
 
 	private static void SetLockedButtons(string names)
 	{
@@ -197,6 +209,7 @@ public static class InputProbeProgram
 		sb.Append(" pscroll=").Append(PlayerInput.ScrollWheelDelta);
 		sb.Append(" psticks=").Append(F3(PlayerInput.GamepadThumbstickLeft.X)).Append(',').Append(F3(PlayerInput.GamepadThumbstickLeft.Y))
 			.Append(',').Append(F3(PlayerInput.GamepadThumbstickRight.X)).Append(',').Append(F3(PlayerInput.GamepadThumbstickRight.Y));
+		sb.Append(" words=0x").Append(_words.Controls.ToString("x8", CultureInfo.InvariantCulture)).Append(",0x").Append(_words.Requests.ToString("x8", CultureInfo.InvariantCulture));
 		sb.Append(" cur=").Append(TriggerBits(PlayerInput.Triggers.Current));
 		sb.Append(" old=").Append(TriggerBits(PlayerInput.Triggers.Old));
 		sb.Append(" jp=").Append(TriggerBits(PlayerInput.Triggers.JustPressed));

@@ -492,6 +492,58 @@ pub fn run_script(ticks: &[RawTick]) -> Result<Vec<String>, String> {
     run_script_with(ticks, &[], |_| {})
 }
 
+/// The control words of each tick (plan 71, 9f1: the words-equal-`SimInput.Capture` check). The same replay as
+/// `run_script_with`, then `controls_from_triggers` (TriggersSet.CopyInto) per tick. One line per tick:
+/// `tick=<n> words=0x<controls>,0x<requests>` (eight hex digits each). The replay has no Player, so the `ControlsCtx` is the
+/// default with the profile's hotbar hold time and the start-up tool mode (`WiresUI.Settings.ToolMode` is `Red`, WiresUI.cs 23);
+/// the probe's `SimInput.Capture` reads the same value from the game.
+/// `WiresUI.Settings.ToolMode` at start-up: `MultiToolMode.Red` (WiresUI.cs 15 and 23).
+pub const WIRES_TOOL_MODE_RED: i32 = 1;
+
+/// `player_inventory` is `Main.playerInventory` of the run (the UI run opens the inventory, which is what makes
+/// `UILinkPointNavigator.Available` true in the probe); it feeds the navigator context of `GetNavigatorDirections`.
+pub fn run_words_with(
+    ticks: &[RawTick],
+    locks: &[&str],
+    player_inventory: bool,
+    configure: impl FnOnce(&mut InputEnv),
+) -> Result<Vec<String>, String> {
+    use crate::controls::{controls_from_triggers, reset_controls, ControlsCtx, PlayerControls};
+    use crate::triggers::NavigatorContext;
+    let mut profiles = InputProfiles::new();
+    profiles.initialize(Path::new("."));
+    if profiles.current_profile().is_none() {
+        return Err("no current profile".to_string());
+    }
+    profiles.set_buttons_locked(locks.iter().map(|l| l.to_string()).collect());
+    let mut state = InputState::new();
+    let mut env = replay_env();
+    configure(&mut env);
+    let mut pc = PlayerControls::default();
+    let mut lines = Vec::with_capacity(ticks.len());
+    for t in ticks {
+        let raw = raw_input_for_tick(t)?;
+        env.allow_input_processing = t.focus;
+        let hold = profiles.current_profile().unwrap().hotbar_radial_hold_time_required;
+        let dpad_movekeys = profiles.current_profile().unwrap().using_dpad_movekeys();
+        let (profile, rb, pack, locked) = profiles.tick_parts();
+        state.run_input_tick(profile, rb, &mut *pack, locked, &raw, &mut env);
+        env.effects.clear();
+        let navigator = NavigatorContext {
+            player_inventory,
+            using_dpad_movekeys: dpad_movekeys,
+            ..NavigatorContext::default()
+        };
+        let ctx = ControlsCtx { hotbar_radial_hold_time_required: hold, tool_mode: WIRES_TOOL_MODE_RED, navigator, ..ControlsCtx::default() };
+        reset_controls(&mut pc);
+        let w = controls_from_triggers(&mut state, &mut env, &mut pack.current, &mut pc, &ctx);
+        // The words are a packed struct: copy the fields before formatting.
+        let (controls, requests) = ({ w.controls }, { w.requests });
+        lines.push(format!("tick={} words=0x{:08x},0x{:08x}", t.tick, controls, requests));
+    }
+    Ok(lines)
+}
+
 /// `run_script` with the initial `_buttonsLocked` list `locks` and the game state changed by `configure` before the first
 /// tick (the UI-mode run of script 5 sets `ui_link_available`). The default state is `replay_env()`.
 pub fn run_script_with(
@@ -832,6 +884,15 @@ mod run_tests {
         std::fs::write(format!("{dir}/script5_gameplay.rust.dump"), gameplay).unwrap();
         let ui = lines_locked(SCRIPT5, &["A"], |env| env.ui_link_available = true).join("\n") + "\n";
         std::fs::write(format!("{dir}/script5_ui.rust.dump"), ui).unwrap();
+        // The control words of the same runs (plan 71, 9f1): one file per run, `tick=<n> words=0x<controls>,0x<requests>`.
+        for (name, script) in [("script1", SCRIPT1), ("script2", SCRIPT2), ("script3", SCRIPT3), ("script4", SCRIPT4)] {
+            let text = run_words_with(&parse_script(script).unwrap(), &[], false, |_| {}).unwrap().join("\n") + "\n";
+            std::fs::write(format!("{dir}/{name}.words.rust.dump"), text).unwrap();
+        }
+        let g = run_words_with(&parse_script(SCRIPT5).unwrap(), &["A"], false, |_| {}).unwrap().join("\n") + "\n";
+        std::fs::write(format!("{dir}/script5_gameplay.words.rust.dump"), g).unwrap();
+        let u = run_words_with(&parse_script(SCRIPT5).unwrap(), &["A"], true, |env| env.ui_link_available = true).unwrap().join("\n") + "\n";
+        std::fs::write(format!("{dir}/script5_ui.words.rust.dump"), u).unwrap();
     }
 
     #[test]
