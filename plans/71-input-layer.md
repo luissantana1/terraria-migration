@@ -2329,3 +2329,84 @@ count 0, the first call sets 7 and 15) and `HotkeyRelease` (`toggleFullscreen`, 
 - The platform side (9b1): `Event::Text` goes to `on_key_char` per char; the clipboard trait is `trs_platform::Platform::clipboard_text` /
   `set_clipboard_text`; the device keys are the keycodes mapped with `xna::keys_from_sdl_keycode` (the caller drops `Keys::None`).
 - Next: 9b3 (gamepad glue). The T1 extension for 9b2 (the 40-event script, the hotkeys over the frames) is owed at 9f1.
+
+## 9b3 status (2026-12-17)
+
+Code commit (explicit paths). This status: a second commit. Scope as the split table's row 9b3 (not split): the SDL3
+gamepad glue in `trs_platform`. No vanilla change, no snapshot, no new input bit, no CALL op, no command kind, no new
+dependency, no rumble. `trs_platform` does not depend on `trs_input`: the constants and the pure functions are copies,
+pinned by literal tests.
+
+**Files**
+- `rust/crates/trs_platform/src/gamepad.rs` (new, with tests): `PAD_COUNT` (4), `PlatformGamepad`
+  (`connected`, `buttons_mask`, `left_stick`, `right_stick`, `triggers`), `buttons` (the XNA bit constants, copied from
+  `trs_input::xna`), `SDL_BUTTON_BITS` (21 rows copied from `trs_input::xna_gen::SDL_GAMEPAD_BUTTON_BITS`), `LEFT_DEAD_ZONE`,
+  `RIGHT_DEAD_ZONE`, `TRIGGER_THRESHOLD` (copies), `stick_axis_value`, `trigger_axis_value`, `independent_axis`,
+  `process_stick`, `process_trigger`, `stick_and_trigger_bits`, `buttons_mask`, `has_big_button`, `pad_state` (the whole
+  value computation, from plain inputs), `button_of`, `GamepadSlots` (the four slots: `new`, `on_event`, `add`, `remove`,
+  `snapshot`), `read_pad`.
+- `rust/crates/trs_platform/src/lib.rs` (edited): `pub mod gamepad`, `pub use gamepad::PlatformGamepad`; `Platform` gets
+  `pads: Option<GamepadSlots>` (None when the gamepad subsystem fails to start); `create` sets the background hint
+  (`SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS`, only when unset, as FNA's `ProgramInit`); `poll_events` passes every event to
+  `GamepadSlots::on_event`; `Platform::gamepads(block_entirely, pads_usable) -> [PlatformGamepad; 4]`.
+- `rust/crates/trs_input/src/fna_facts.md` (appended): the FNA slot, scaling, big-button and focus facts (read this session).
+
+**Caller inputs and outputs**
+- Input: `Platform::gamepads(block_entirely, pads_usable)`. `block_entirely` is `Main.SettingBlockGamepadsEntirely`;
+  `pads_usable` is `FocusHelper.AllowInputProcessingForGamepad` (focus, or `AllowUnfocusedInputOnGamepad`). While either
+  blocks, all four slots report disconnected; the devices stay open.
+- Output: four `PlatformGamepad`. The caller maps each to `trs_input::raw_input::GamepadState` (same fields, `buttons` =
+  `buttons_mask`) and takes the first connected one (`raw_input::first_connected`) for the `GamePadInput` of 9a5.
+- `buttons_mask` includes the stick and trigger bits (FNA's `GamePadState` constructor), so it equals
+  `GamepadState.buttons` as 9a5 reads it. The caller does not call `gamepad_state` again.
+
+**Tests and checks run**
+- `cargo build --release --workspace` (from `rust/`): exit 0, no error, no warning from `trs_platform`. The remaining
+  warnings are dead constants in other crates, untouched.
+- `timeout 100 cargo test --release --lib -p trs_platform`: 37 passed, 0 failed (before 9b3: 17; +20 new: 19 pure tests in
+  `gamepad` and the one SDL test, `virtual_gamepads_through_sdl`, which ran its steps (no skip, checked with
+  `--nocapture`)).
+- Pure tests (no SDL): the XNA bit literal table and the stick and trigger mask (`0x7FE00000`, `2145386496`); the dead zone
+  constants; axis scaling and Y inversion (including -32768 unclamped); `independent_axis` at, inside and just outside
+  each dead zone and at 1; `process_stick` per axis; the trigger threshold; the double dead zone (bit edges at about
+  0.4217 left, 0.4600 right, and the trigger's processed-value test); the stick direction bits and their signs; every SDL
+  button class to its bit, Guide and Misc2 to Misc6 to nothing; Misc1 with and without the capability; the one
+  vendor/product pair; several buttons at once; the disconnected pad; the connected pad combining everything; raw edge
+  counts (7849 left, 7800 inside, 3800 and 5000 trigger).
+- SDL test on a VIRTUAL gamepad (`SDL_AttachVirtualJoystick` through the `sdl3` crate, no window, no audio device, no
+  physical device): 1) one pad, a nine-step script of axes and buttons (sticks at the edge counts, the trigger, two
+  buttons, Misc1); each step's `PlatformGamepad` equals `pad_state` of the raw counts read back from a handle the test
+  opens itself; 2) four pads fill the slots, a fifth is ignored; unplugging slot 1 clears only slot 1; the next pad
+  takes slot 1; all unplugged gives all disconnected; 3) the block and focus flags give disconnected, and the devices stay
+  connected after the flags clear. Skips with a message if SDL3 cannot init or the virtual joystick cannot attach; it did
+  not skip here.
+
+**Not run**
+- The T2 comparison: FNA fed the same virtual joystick, `FnaProbe` (plan 71 "Tooling": owed at the 9f1 checkpoint, not
+  run here). The FNA slot and scaling rules above are from the source summary, not measured.
+- Nothing else: no probe, no oracle run, no game run.
+
+**Decisions and gaps**
+1. Virtual trigger axes: SDL reads a virtual trigger's raw 0 as a half press (0.5 after the trigger scaling). The test
+   reads the raw counts back, so it does not assume the scale. Real pads are not affected.
+2. The big-button capability is FNA's one vendor and product pair (0x045e, 0x02a0), read from the summary of
+   `INTERNAL_AddInstance`, not from the file itself. The raw source was not fetched in full. T2 should confirm this pair
+   on the test machine (a pad with Misc1 is needed; the user's pad may differ).
+3. The FNA raw-axis divisor and the no-clamp rule are from the same summary; they are the values the table in
+   `fna_facts.md` already had (7849/32768 etc.). T2 measures them.
+4. Focus: the vanilla rule (block and focus flags) is applied by the caller's flags, as the brief asked. FNA does not
+   disconnect on focus loss, so the difference is only in the flags, which vanilla sets. Nothing new.
+5. The `SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS` hint is process-wide (SDL's hint is global). It is FNA's setting, so no
+   vanilla difference; announced here for completeness.
+6. The SDL test shares SDL's process state with the existing `events_round_trip_through_sdl_on_the_dummy_driver` test; the
+   two run in parallel threads. Each has its own lock or none, and both passed in the run. Not a problem seen; noted.
+7. `GamepadSlots::new` opens the attached pads when the `Platform` is created (FNA's `ProgramInit`); a pad that is attached
+   later arrives as an event through `poll_events`.
+
+**Vanilla differences:** none intended. The announced difference in plan 71 ("Gamepad dead zones and hot-plug") is not
+new: the constants and the rule are the same; the source of the events is SDL3 (T2 to confirm the values).
+
+**Handoff to 9b1/9b2 callers and 9f1**
+- 10a or the client loop (`trs_client`): call `Platform::gamepads(main.block_entirely, focus.allow_input_processing_for_gamepad())`
+  each tick, map to `GamepadState`, and fill `RawInput.gamepads`. The stick and trigger bits are already in `buttons_mask`.
+- 9f1: run `FnaProbe` (T2) and the virtual-pad script against FNA on the same inputs; record the agreement in this section.
