@@ -603,6 +603,8 @@ internal static unsafe class SimHost
 		SnapStationsFixture.Run();
 		SnapCoinsFixture.Run();
 		SnapCfxFixture.Run();
+		// Plan 70 "8 gate run B": the UI and invasion fixture (SNAP_UI_FIXTURE=1, off by default, oracle slot copies only), before the publish.
+		SnapUiFixture.Run();
 		ChestBridge.EndTick();
 		ChestCensus.EndTick((long)Main.GameUpdateCount);
 		ChestSaveDump.EndTick((long)Main.GameUpdateCount);

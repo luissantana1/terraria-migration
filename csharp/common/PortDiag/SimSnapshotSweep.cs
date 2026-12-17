@@ -663,6 +663,34 @@ internal static unsafe class SimSnapshotSweep
 		}
 	}
 
+	// SNAP_UI_FIXTURE=1: one line with each section's non-empty ticks, and a mismatch for every section that stayed empty (a vacuous run fails).
+	private static void UiFixtureVerdict()
+	{
+		if (!SnapUiFixture.On) return;
+		long delta = unchecked((long)(uint)(SnapUiFixture.CounterLast - SnapUiFixture.CounterFirst));
+		var empty = new List<string>();
+		if (SnapUiFixture.Ticks == 0) empty.Add("fixture never ran");
+		if (_uiTalkTicks == 0) empty.Add("talk");
+		if (_uiChatTicks == 0) empty.Add("npc chat");
+		if (_uiLongTicks == 0) empty.Add("long text");
+		if (_uiSignTicks == 0) empty.Add("sign open");
+		if (_uiEditTicks == 0) empty.Add("sign edit");
+		if (_uiHoverTicks == 0) empty.Add("sign hover");
+		if (_uiPylonTicks == 0) empty.Add("pylon");
+		if (_uiRevengeTicks == 0) empty.Add("revenge");
+		if (_uiInvasionTicks == 0) empty.Add("invasion");
+		if (_uiInvasionNearTicks == 0) empty.Add("invasion near");
+		if (delta < 2) empty.Add("report counter delta " + delta);
+		if (SnapUiFixture.PlayerIconTicks == 0) empty.Add("player icon row");
+		if (SnapUiFixture.NpcIconTicks == 0) empty.Add("npc icon row");
+		if (SnapUiFixture.ScalarTicks == 0) empty.Add("map scalars");
+		if (_uiMapPlayerRowsSeen == 0) empty.Add("listed player rows");
+		if (_uiMapNpcRowsSeen == 0) empty.Add("listed npc rows");
+		string verdict = empty.Count == 0 ? "NON-EMPTY: all sections" : "VACUOUS: " + string.Join(", ", empty);
+		Console.WriteLine("[SIM] snapshot sweep ui fixture (SNAP_UI_FIXTURE): fixture ticks " + SnapUiFixture.Ticks + ", non-empty ticks: talk " + _uiTalkTicks + ", npc chat " + _uiChatTicks + ", long text " + _uiLongTicks + ", sign open " + _uiSignTicks + ", sign edit " + _uiEditTicks + ", sign hover " + _uiHoverTicks + ", pylon " + _uiPylonTicks + ", revenge " + _uiRevengeTicks + ", invasion " + _uiInvasionTicks + ", invasion near " + _uiInvasionNearTicks + ", player icon " + SnapUiFixture.PlayerIconTicks + ", npc icon " + SnapUiFixture.NpcIconTicks + ", map scalars " + SnapUiFixture.ScalarTicks + "; reports " + SnapUiFixture.Reports + ", report counter " + SnapUiFixture.CounterFirst + " -> " + SnapUiFixture.CounterLast + " (delta " + delta + "); " + verdict);
+		if (empty.Count > 0) Miss("ui fixture " + verdict);
+	}
+
 	private static void Miss(string what)
 	{
 		_mismatches++;
@@ -674,6 +702,7 @@ internal static unsafe class SimSnapshotSweep
 		if (!On) return;
 		SmartCursorOracle.Report();
 		Console.WriteLine("[SIM] snapshot sweep stations (v54): ticks " + _stTicks + ", ticks with a station set " + _stSet + ", station bits compared " + _stBits + (StationsNeg ? " (NEG)" : ""));
+		UiFixtureVerdict();
 		Console.WriteLine("[SIM] snapshot sweep ui (v59): ticks " + _uiTicks + ", bytes compared " + _uiBytesCompared + ", talk ticks " + _uiTalkTicks + ", npc chat ticks " + _uiChatTicks + " (truncated " + _uiChatTruncTicks + "), sign ticks " + _uiSignTicks + " (editing " + _uiEditTicks + ", hovered " + _uiHoverTicks + "), texts over 1024 bytes " + _uiLongTicks + " ticks, pylon ticks " + _uiPylonTicks + " (pylons " + _uiPylonsSeen + "), revenge ticks " + _uiRevengeTicks + " (markers " + _uiRevengesSeen + "), listed map rows player " + _uiMapPlayerRowsSeen + " npc " + _uiMapNpcRowsSeen + "), invasion ticks " + _uiInvasionTicks + " (near " + _uiInvasionNearTicks + ", last report count " + _uiInvasionLastCount + ")" + (UiNeg ? " (NEG)" : ""));
 		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + ", open shop " + _contOpenShop + ", npcShop ticks " + _contNpcShopTicks + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + ", shop " + _contShopNonEmpty + "), container scalars " + _contScalarsChecked + ", bank coin totals " + _contCoinsChecked + " (ticks with coins " + _contCoinTicks + "), shop custom prices " + _contCustomChecked + " (ticks with a custom price " + _contCustomTicks + ", rows " + _contCustomRows + "), pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), client-effect ticks " + _cfxTicks + " (rows " + _cfxRowsCompared + ", skipped without SIM_EFFECTS " + _cfxSkippedTicks + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
@@ -990,5 +1019,123 @@ internal static class SnapCfxFixture
 			Errors++;
 			if (Errors <= 3) Console.WriteLine("[SNAP-CFX-FIXTURE] error: " + e.GetType().Name + ": " + e.Message);
 		}
+	}
+}
+
+// Plan 70 "8 gate run B" (2026-12-17; the UI and invasion non-vacuity fixture, user decision E3): SNAP_UI_FIXTURE=1 (off by default, oracle
+// slot copies only) fills the sections of the v55-v59 UI snapshot that the oracle world leaves empty, through the game's own managed
+// members only: the talk NPC and its chat text (short and over 1024 bytes), an open, a hovered and an edited sign, a pylon, a revenge
+// marker, a started invasion (invasionType, invasionSize, invasionSizeStart, the bar mode, Main.ReportInvasionProgress called twice per
+// phase, one identical repeat, so the v59 report counter moves) with the near flag toggled, the player and NPC map icon rows (a last
+// death point, a town NPC head) and the map scalars (spawn point, the two potion of return positions). It runs in EndTick before the
+// publish like the other fixtures, so the pushed bytes and the managed truth both see it. Nothing is written to a save: the oracle
+// copy is a slot copy and the fixture never calls a save. invasionX stays 0 (no spawn, no warning). The sweep's report line
+// "snapshot sweep ui fixture" shows each section's non-empty ticks and fails (a mismatch) when one stayed empty.
+internal static class SnapUiFixture
+{
+	internal static readonly bool On = PortDiagEnv.Get("SNAP_UI_FIXTURE") == "1";
+	internal static long Ticks, Reports, PlayerIconTicks, NpcIconTicks, ScalarTicks;
+	internal static uint CounterFirst, CounterLast;
+	private static bool _started, _spawnTried, _signMade;
+	private static int _signIndex = -1;
+	private static string _longText;
+	private static readonly System.Reflection.FieldInfo TalkField = typeof(Player).GetField("<talkNPC>k__BackingField", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+	private static readonly System.Reflection.FieldInfo MarkersField = typeof(CoinLossRevengeSystem).GetField("_markers", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
+	internal static void Run()
+	{
+		if (!On) return;
+		int slot = SimHost.ItemOwnerSlot();
+		if (slot < 0) return;
+		Player p = Main.player[slot];
+		int phase = (int)((SimHost.Tick / 50) % 4);
+		if (!_started)
+		{
+			_started = true;
+			CounterFirst = SimHost.InvasionReportCount;
+			BuildLongText();
+			// A started invasion (type 1, goblins) that never reaches the spawn: invasionX 0, a far warning count.
+			Main.invasionType = 1;
+			Main.invasionSize = 100;
+			Main.invasionSizeStart = 100;
+			Main.invasionX = 0.0;
+			Main.invasionWarn = 1 << 30;
+			Main.invasionProgressMode = 2;
+		}
+		// A town NPC (the merchant, type 17) for the head icon and the talk: the first active one, else one spawned once.
+		int npcIndex = FindTownNpc();
+		if (npcIndex < 0 && !_spawnTried)
+		{
+			_spawnTried = true;
+			int x = (int)(p.Center.X / 16f) + 6, y = (int)(p.Center.Y / 16f);
+			NPC.NewNPC(p.GetNPCSource_TileInteraction(x, y), x * 16, y * 16, 17);
+			npcIndex = FindTownNpc();
+		}
+		// The sign: a free slot from the end of the table, made once.
+		if (!_signMade)
+		{
+			_signMade = true;
+			for (int i = Terraria.Sign.maxSigns - 1; i >= 0; i--)
+				if (Main.sign[i] == null) { _signIndex = i; break; }
+			if (_signIndex >= 0) Main.sign[_signIndex] = new Terraria.Sign { x = 3, y = 3, text = "Fixture sign text, hello." };
+		}
+		// Talk and chat: phases 0 to 2 talk (the text is long in phase 1), phase 3 is closed.
+		if (TalkField != null) TalkField.SetValue(p, phase < 3 && npcIndex >= 0 ? npcIndex : -1);
+		Main.npcChatText = phase == 0 ? "Hello there, traveler." : phase == 1 ? _longText : phase == 2 ? "Edited sign line." : "";
+		// Signs: open in phases 1 and 2 (edited in phase 2), hovered in phases 0 and 2.
+		p.sign = (phase == 1 || phase == 2) ? _signIndex : -1;
+		Main.editSign = phase == 2 && _signIndex >= 0;
+		Main.signHover = (phase == 0 || phase == 2) ? _signIndex : -1;
+		// Pylons and one revenge marker (far from every player, an uninvaded type: the respawn check never fires).
+		if (Main.PylonSystem != null)
+		{
+			Main.PylonSystem.AddForClient(new TeleportPylonInfo { PositionInTiles = new Terraria.DataStructures.Point16(500, 300), TypeOfPylon = TeleportPylonType.SurfacePurity });
+			Main.PylonSystem.AddForClient(new TeleportPylonInfo { PositionInTiles = new Terraria.DataStructures.Point16(600, 310), TypeOfPylon = TeleportPylonType.Jungle });
+		}
+		if (NPC.RevengeManager != null && MarkersField != null && ((System.Collections.IList)MarkersField.GetValue(NPC.RevengeManager)).Count == 0)
+		{
+			var ms = new System.IO.MemoryStream();
+			var w = new System.IO.BinaryWriter(ms);
+			w.Write(777); w.Write(1000f); w.Write(1000f); w.Write(1); w.Write(0.5f); w.Write(1); w.Write(1); w.Write(1000000); w.Write(100f); w.Write(false);
+			w.Flush();
+			ms.Position = 0;
+			NPC.RevengeManager.AddMarkerFromReader(new System.IO.BinaryReader(ms));
+		}
+		// Map scalars and the player icon row.
+		p.SpawnX = 123; p.SpawnY = 456;
+		p.PotionOfReturnHomePosition = new Microsoft.Xna.Framework.Vector2(1000f, 2000f);
+		p.PotionOfReturnOriginalUsePosition = new Microsoft.Xna.Framework.Vector2(1500f, 2500f);
+		p.showLastDeath = true;
+		p.lastDeathPostion = new Microsoft.Xna.Framework.Vector2(3000f, 4000f);
+		ScalarTicks++;
+		PlayerIconTicks++;
+		if (npcIndex >= 0 && TownNPCProfiles.GetHeadIndexSafe(Main.npc[npcIndex]) > 0) NpcIconTicks++;
+		// The invasion: a report every 50 ticks and its identical repeat the next tick, and at the first tick; the near flag follows the phase
+		// (the game's own poll clears it each tick before this runs, so it is set here, after the poll).
+		long into = SimHost.Tick % 50;
+		if (Ticks == 0 || into == 0 || into == 1)
+		{
+			int progress = (int)(((SimHost.Tick / 50) * 7) % 90);
+			if (into == 1) progress = (int)((((SimHost.Tick - 1) / 50) * 7) % 90);
+			Main.ReportInvasionProgress(progress, 100, 4, phase);
+			Reports++;
+		}
+		Main.invasionProgressNearInvasion = (phase % 2) == 1;
+		CounterLast = SimHost.InvasionReportCount;
+		Ticks++;
+	}
+
+	private static void BuildLongText()
+	{
+		var sb = new System.Text.StringBuilder();
+		for (int i = 0; sb.Length < 1500; i++) sb.Append("A long chat line number ").Append(i).Append(" for the over-1024-byte text check. ");
+		_longText = sb.ToString();
+	}
+
+	private static int FindTownNpc()
+	{
+		for (int i = 0; i < Main.maxNPCs; i++)
+			if (Main.npc[i].active && Main.npc[i].townNPC && TownNPCProfiles.GetHeadIndexSafe(Main.npc[i]) > 0) return i;
+		return -1;
 	}
 }
