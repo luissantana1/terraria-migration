@@ -19,13 +19,17 @@ use terraria_rs::player::npc_talk_cmd::TalkWord;
 use terraria_rs::player::power_cmd::PowerWord;
 use terraria_rs::player::respawn_skip_cmd::SkipWord;
 use terraria_rs::player::sacrifice_cmd::SacrificeWord;
+use terraria_rs::player::craft_cmd::CraftWord;
+use terraria_rs::player::reforge_cmd::{price_words, ReforgeWord};
 use terraria_rs::player::{
-    PlayerLocalCommand, PlayerLocalInput, PLAYER_LOCAL_CMD_DRESSER_APPEARANCE, PLAYER_LOCAL_CMD_ELDER_SLIME_FREE, PLAYER_LOCAL_CMD_EMOTE_PICK,
+    PlayerLocalCommand, PlayerLocalInput, PLAYER_LOCAL_CMD_CRAFT, PLAYER_LOCAL_CMD_DRESSER_APPEARANCE, PLAYER_LOCAL_CMD_ELDER_SLIME_FREE, PLAYER_LOCAL_CMD_EMOTE_PICK,
     PLAYER_LOCAL_CMD_HAIR_BUY, PLAYER_LOCAL_CMD_HAIR_CHANGE, PLAYER_LOCAL_CMD_INV_SORT, PLAYER_LOCAL_CMD_NPC_TALK,
     PLAYER_LOCAL_CMD_PYLON_TELEPORT, PLAYER_LOCAL_CMD_RESPAWN_SKIP, PLAYER_LOCAL_CMD_SACRIFICE, PLAYER_LOCAL_CMD_SET_POWER,
-    PLAYER_LOCAL_CMD_SHOP_BUY, PLAYER_LOCAL_COMMAND_SLOTS,
+    PLAYER_LOCAL_CMD_REFORGE, PLAYER_LOCAL_CMD_SHOP_BUY, PLAYER_LOCAL_COMMAND_SLOTS,
 };
 use trs_ui::chat::Rgba;
+use trs_ui::crafting::CraftingPanelOut;
+use trs_ui::reforge_panel::ReforgeOut;
 use trs_ui::creative_powers_helper::PowerValue;
 use trs_ui::creative_powers_menu::CreativeMenuOut;
 use trs_ui::creative_sacrifice::SacrificeOut;
@@ -120,6 +124,41 @@ pub fn chest_button_from_out(out: &ChestPanelOut) -> Option<PlayerLocalCommand> 
         Some(b) if b < CHEST_NATIVE_BUTTONS => Some(chest_button_record(b as i32)),
         _ => None,
     }
+}
+
+// ---- Kinds 11 and 12 (plan 71 9e2) --------------------------------------------------------------------------------------
+
+/// The kind 11 record (`CRAFT`) for a craft click: `ints` are the recipe index (the book order), the button (0 left, 1 right) and
+/// the facts word [`CraftWord`] (stack split, superFastStack, the nearby setting, stackDelay, pending, ShiftInUse, quickCraft).
+pub fn craft_record(recipe: i32, button: i32, word: CraftWord) -> PlayerLocalCommand {
+    record(PLAYER_LOCAL_CMD_CRAFT, [recipe, button, word.encode()])
+}
+
+/// The kind 11 record for the crafting panel's out event (`CraftingPanelOut.craft`), with the sender's facts `word`.
+pub fn craft_from_out(out: &CraftingPanelOut, word: CraftWord) -> Option<PlayerLocalCommand> {
+    out.craft.map(|c| craft_record(c.recipe as i32, c.button, word))
+}
+
+/// The kind 11 record of the gamepad's quick craft (`UILinksInitializer.TryQuickCrafting`, `CraftItem(recipe, 1, quickCraft: true)`,
+/// UILinksInitializer.cs 2228): the quick bit is set and the button stays 0 (`CraftItem` takes no button).
+pub fn craft_quick_record(recipe: i32, word: CraftWord) -> PlayerLocalCommand {
+    craft_record(recipe, 0, CraftWord { quick_craft: true, ..word })
+}
+
+/// The kind 12 record (`REFORGE`) for the reforge click: `ints[0]` and `ints[1]` are the price's low and high words, `ints[2]` the
+/// facts word [`ReforgeWord`] (menu open, cooldown ready). A reforge price is never negative, so the high word is never negative.
+pub fn reforge_record(price: i64, word: ReforgeWord) -> PlayerLocalCommand {
+    let (low, high) = price_words(price);
+    record(PLAYER_LOCAL_CMD_REFORGE, [low, high, word.encode()])
+}
+
+/// The kind 12 record for the reforge panel's out event: only for a click the managed gate accepted (`ReforgeOut.click`).
+/// The menu is open and the cooldown is ready in the word, as the click requires.
+pub fn reforge_from_out(out: &ReforgeOut) -> Option<PlayerLocalCommand> {
+    if !out.click || out.price < 0 {
+        return None;
+    }
+    Some(reforge_record(out.price, ReforgeWord { menu_open: true, cooldown_ready: true }))
 }
 
 // ---- Kinds 13-22 (plan 71 9e3) -------------------------------------------------------------------------------------------
@@ -656,5 +695,66 @@ mod tests_9e3 {
         assert_eq!(sacrifice_from_out(&req(7, 7, 10), w), None, "nothing left to sacrifice");
         assert_eq!(sacrifice_from_out(&req(2, 7, 0), w), None, "an empty slot");
         assert_eq!(sacrifice_from_out(&req(2, 0, 4), w), None, "no needed count");
+    }
+}
+
+#[cfg(test)]
+mod tests_9e2 {
+    use super::*;
+    use terraria_rs::player::craft_cmd::CraftWord;
+    use terraria_rs::player::reforge_cmd::{price_of, ReforgeWord};
+    use trs_ui::crafting::CraftClick;
+
+    fn word() -> CraftWord {
+        CraftWord::default()
+    }
+
+    /// The kind 11 layout (`craft_cmd.rs` module doc): ints 0 recipe, 1 button, 2 the facts word. The fixture is hand-derived from
+    /// the same bits (`Main.stackSplit` 0..8, `superFastStack` 8..16, nearby 16, `stackDelay` 17..25, pending 25, shift 26, quick 27).
+    #[test]
+    fn the_craft_record_packs_recipe_button_and_word_for_twenty_recipes_and_both_buttons() {
+        for recipe in 0..20 {
+            for button in 0..2 {
+                let rec = craft_record(recipe, button, CraftWord { stack_split: 0, super_fast_stack: 0, ..word() });
+                assert_eq!({ rec.kind }, PLAYER_LOCAL_CMD_CRAFT);
+                assert_eq!({ rec.ints }, [recipe, button, 0], "a plain click packs a zero word");
+            }
+        }
+        // superFastStack 2 and ShiftInUse: the word is 2 << 8 | 1 << 26.
+        let w = CraftWord { super_fast_stack: 2, shift_held: true, stack_split: 0, ..word() };
+        assert_eq!({ craft_record(5, 1, w).ints }, [5, 1, (2 << 8) | (1 << 26)]);
+    }
+
+    #[test]
+    fn the_craft_click_becomes_a_record_and_nothing_else_does() {
+        let out = CraftingPanelOut { craft: Some(CraftClick { recipe: 7, button: 1 }), ..Default::default() };
+        assert_eq!(craft_from_out(&out, word()).map(|r| { r.ints }), Some([7, 1, 0]));
+        assert_eq!(craft_from_out(&CraftingPanelOut::default(), word()), None);
+    }
+
+    #[test]
+    fn the_quick_craft_sets_bit_27_and_keeps_button_zero() {
+        let rec = craft_quick_record(3, CraftWord { stack_split: 4, ..word() });
+        assert_eq!({ rec.ints }, [3, 0, (1 << 27) | 4]);
+        let back = CraftWord::decode(rec.ints[2]).expect("the quick word decodes");
+        assert!(back.quick_craft);
+        assert_eq!(back.stack_split, 4);
+    }
+
+    #[test]
+    fn the_reforge_price_words_round_trip() {
+        let rec = reforge_record(0x1_0000_0005, ReforgeWord { menu_open: true, cooldown_ready: true });
+        assert_eq!({ rec.kind }, PLAYER_LOCAL_CMD_REFORGE);
+        assert_eq!({ rec.ints }, [5, 1, 0b11]);
+        assert_eq!(price_of(rec.ints[0], rec.ints[1]), Some(0x1_0000_0005));
+        let zero = reforge_record(0, ReforgeWord::default());
+        assert_eq!({ zero.ints }, [0, 0, 0], "a free reforge sends a zero price");
+    }
+
+    #[test]
+    fn only_an_accepted_reforge_click_sends_kind_12() {
+        assert_eq!(reforge_from_out(&ReforgeOut::default()), None);
+        let out = ReforgeOut { click: true, price: 33, ..Default::default() };
+        assert_eq!(reforge_from_out(&out).map(|r| { r.ints }), Some([33, 0, 0b11]));
     }
 }

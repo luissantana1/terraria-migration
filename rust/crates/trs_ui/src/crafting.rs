@@ -6,6 +6,9 @@
 //! filters). The grid highlight of the selected cell (ItemSlot.cs 2355) is drawn here. NOT ported here: the gold background of the
 //! crafting material (`DrawGoldBGForCraftingMaterial`: set only by the pip list `CraftingUI.cs` 211, so it is 8d6b's), the gamepad path,
 //! the guide menu (8d6d) and the toggles (8d6b).
+//!
+//! Plan 71, 9e2: the craft click is an out event (`CraftingPanelOut.craft`, [`craft_click`]: `HoverOverCraftingItemButton`,
+//! Main.cs 43147-43193). The sender of kind 11 is `trs_client::senders::craft_record`.
 
 use std::collections::HashMap;
 
@@ -163,6 +166,8 @@ pub struct CraftingPanelInput<'a> {
     /// The environment of the local player (for the missing-conditions list of an unavailable recipe).
     pub env: &'a Environment,
     pub record: &'a dyn Fn(i32, i32) -> Result<ItemRecord, SlotDrawError>,
+    /// The craft click's Main values (plan 71 9e2).
+    pub craft: CraftGate,
 }
 
 /// What one draw reports back.
@@ -182,6 +187,59 @@ pub struct CraftingPanelOut {
     pub select_sound: bool,
     /// `PlayerMeetsEnvironmentConditions`' missing list of the shown recipe when it is not available (the caller's text, `Lang`).
     pub missing: Vec<Missing>,
+    /// The craft click of the shown recipe (plan 71 9e2): `CraftingRequests.CraftItem(recipe, num2)` is called for it. Set only
+    /// when the mouse is on the result slot and [`craft_click`] accepts the click.
+    pub craft: Option<CraftClick>,
+}
+
+/// The craft click of one recipe: the book index and the button (0 left, 1 right; `CraftItem` takes no button, the kind 11
+/// record carries it anyway). The bulk count `num2` is not here: the sender's word carries `superFastStack` and `ShiftInUse`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CraftClick {
+    pub recipe: usize,
+    pub button: i32,
+}
+
+/// The Main values the craft click reads (`HoverOverCraftingItemButton`, Main.cs 43147-43193). The caller fills them from the
+/// client's state (`focusRecipe` is the window's selection, as a book index; `_currentRecipeBeingCrafted` is `current`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CraftGate {
+    /// `focusRecipe` (the selection, a book index).
+    pub focus_recipe: Option<usize>,
+    /// `guideItem.IsAir`.
+    pub guide_air: bool,
+    /// `LocalPlayer.UsingOrReusingItem`.
+    pub using_or_reusing: bool,
+    /// `player.IsLockedFromCrafting()`.
+    pub locked_from_crafting: bool,
+    /// `_preventCraftingBecauseClickWasUsedToChangeFocusedRecipe`.
+    pub prevent: bool,
+    /// `_currentRecipeBeingCrafted` (a book index, `None` for -1).
+    pub current: Option<usize>,
+    /// `Main.recipe[_currentRecipeBeingCrafted].createItem.maxStack == 1`.
+    pub current_max_one: bool,
+    /// `Main.stackSplit`.
+    pub stack_split: i32,
+    /// `ItemSlot.HoverOverrideClick(recipe.createItem, 22)` returned true (the click went to the slot's own override).
+    pub hover_override_click: bool,
+    /// `TryAllowingToCraftRecipe(...)` returned true without moving an item (the managed gate; the caller evaluates it).
+    pub allowed_to_craft: bool,
+}
+
+/// The craft click (Main.cs 43147-43193). `held` is `mouseLeft || mouseRight` (a held button, not the release). The result is the
+/// click `CraftItem` runs for; the `else if` that changes the focus is the selection, not a craft.
+pub fn craft_click(recipe: usize, held: bool, left: bool, g: &CraftGate) -> Option<CraftClick> {
+    if g.hover_override_click || g.focus_recipe != Some(recipe) || !g.guide_air {
+        return None;
+    }
+    let flag3 = !g.using_or_reusing && !g.locked_from_crafting && !g.prevent;
+    let other_current = g.current.is_some() && g.current != Some(recipe);
+    let flag4 = g.current.is_some() && g.current_max_one;
+    let flag5 = other_current || flag4;
+    if !(held && !flag5 && flag3 && g.stack_split <= 1 && g.allowed_to_craft) {
+        return None;
+    }
+    Some(CraftClick { recipe, button: if left { 0 } else { 1 } })
 }
 
 fn hit(m: [i32; 2], pos: [f32; 2], size: [f32; 2]) -> bool {
@@ -319,6 +377,8 @@ pub fn crafting_panel(
         draw_inventory_slot(batch, assets, fonts, f, &d, &CoinDrawState::default(), input_text)?;
         if hit(input.mouse, layout.result, [back.size[0] as f32, back.size[1] as f32]) {
             out.hovered_result = true;
+            let held = input.mouse_left || input.mouse_right;
+            out.craft = craft_click(r, held, input.mouse_left, &input.craft);
         }
         let arrow = assets.get("Images/UI/Craft");
         batch.draw(arrow.id, arrow.size, None, Dst::Pos(layout.craft_arrow), WHITE, 0.0, [0.0, 0.0], [CRAFT_ARROW_SCALE, CRAFT_ARROW_SCALE], 0, 0.0)?;
@@ -498,6 +558,7 @@ mod tests {
             owned: &owned,
             available: &[0],
             env: &env,
+            craft: CraftGate::default(),
             record: &rec,
         };
         let mut st = CraftingUiState { hovered_grid: Some(0), ..Default::default() };
@@ -521,5 +582,54 @@ mod tests {
         assert!(!out.drawn && !out.mouse_interface);
         assert_eq!(st.hovered_grid, None);
         assert!(st.seen.is_empty(), "a hidden window keeps no grid order");
+    }
+}
+
+#[cfg(test)]
+mod craft_click_tests {
+    use super::*;
+
+    /// A gate for recipe 3, focused, with the guide slot empty and nothing blocking: the craft runs on a held left click.
+    fn open() -> CraftGate {
+        CraftGate { focus_recipe: Some(3), guide_air: true, allowed_to_craft: true, ..Default::default() }
+    }
+
+    #[test]
+    fn a_held_click_on_the_focused_recipe_crafts_with_its_button() {
+        assert_eq!(craft_click(3, true, true, &open()), Some(CraftClick { recipe: 3, button: 0 }));
+        assert_eq!(craft_click(3, true, false, &open()), Some(CraftClick { recipe: 3, button: 1 }));
+        assert_eq!(craft_click(3, false, false, &open()), None, "no button held, no craft");
+    }
+
+    #[test]
+    fn an_unfocused_recipe_or_a_guide_item_does_not_craft() {
+        assert_eq!(craft_click(4, true, true, &open()), None);
+        let g = CraftGate { guide_air: false, ..open() };
+        assert_eq!(craft_click(3, true, true, &g), None);
+        let g = CraftGate { hover_override_click: true, ..open() };
+        assert_eq!(craft_click(3, true, true, &g), None);
+    }
+
+    #[test]
+    fn the_blocking_flags_and_the_split_stop_the_craft() {
+        for g in [
+            CraftGate { using_or_reusing: true, ..open() },
+            CraftGate { locked_from_crafting: true, ..open() },
+            CraftGate { prevent: true, ..open() },
+            CraftGate { stack_split: 2, ..open() },
+            CraftGate { allowed_to_craft: false, ..open() },
+        ] {
+            assert_eq!(craft_click(3, true, true, &g), None);
+        }
+    }
+
+    #[test]
+    fn another_recipe_being_crafted_or_a_stack_one_recipe_blocks_it() {
+        let other = CraftGate { current: Some(7), ..open() };
+        assert_eq!(craft_click(3, true, true, &other), None);
+        let same = CraftGate { current: Some(3), ..open() };
+        assert_eq!(craft_click(3, true, true, &same), Some(CraftClick { recipe: 3, button: 0 }));
+        let one = CraftGate { current: Some(3), current_max_one: true, ..open() };
+        assert_eq!(craft_click(3, true, true, &one), None, "flag4: the current recipe's result stacks to one");
     }
 }

@@ -86,8 +86,8 @@ fn vanilla_rows() -> Vec<(&'static str, u16, Vec<UiEvent>, SenderStatus)> {
         ("CHEST_BUTTON", PLAYER_LOCAL_CMD_CHEST_BUTTON, vec![ev(INW, "clicked_button"), ev(ITEM_INPUTS, "chest_button_record")], RecordBuilt),
         ("INV_SORT", PLAYER_LOCAL_CMD_INV_SORT, vec![ev(INW, "InventorySortOut")], RecordBuilt),
         ("SHOP_BUY", PLAYER_LOCAL_CMD_SHOP_BUY, vec![ev(INW, "ShopClick")], RecordBuilt),
-        ("CRAFT", PLAYER_LOCAL_CMD_CRAFT, vec![ev("trs_ui/src/crafting.rs", "CraftingPanelOut")], NotBuilt),
-        ("REFORGE", PLAYER_LOCAL_CMD_REFORGE, vec![], NotBuilt),
+        ("CRAFT", PLAYER_LOCAL_CMD_CRAFT, vec![ev("trs_ui/src/crafting.rs", "CraftingPanelOut")], RecordBuilt),
+        ("REFORGE", PLAYER_LOCAL_CMD_REFORGE, vec![ev("trs_ui/src/reforge_panel.rs", "ReforgeOut")], RecordBuilt),
         ("RESPAWN_SKIP", PLAYER_LOCAL_CMD_RESPAWN_SKIP, vec![ev("trs_ui/src/you_died.rs", "skip_respawn_requested")], RecordBuilt),
         ("NPC_TALK", PLAYER_LOCAL_CMD_NPC_TALK, vec![ev("trs_ui/src/mouse_over.rs", "Talk(i32)")], RecordBuilt),
         ("ELDER_SLIME_FREE", PLAYER_LOCAL_CMD_ELDER_SLIME_FREE, vec![ev("trs_ui/src/mouse_over.rs", "ElderSlimeFree(i32)")], RecordBuilt),
@@ -273,9 +273,9 @@ mod tests {
         // Kind 1's click is the input bit.
         assert!(client.contains("REQ_HOTBAR_LOCK_TOGGLE"));
         let built: Vec<u16> = r.entries().iter().filter(|e| e.sender == SenderStatus::RecordBuilt).map(|e| e.kind).collect();
-        assert_eq!(built, vec![2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]);
-        // Everything above 8 has no sender (step 9), 9..=22 is 14 kinds.
-        assert_eq!(r.entries().iter().filter(|e| e.kind >= 9 && e.sender == SenderStatus::NotBuilt).count(), 2);
+        assert_eq!(built, vec![2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]);
+        // Plan 71 9e2: kinds 11 and 12 have senders now; no kind of 9..=22 is unbuilt.
+        assert_eq!(r.entries().iter().filter(|e| e.kind >= 9 && e.sender == SenderStatus::NotBuilt).count(), 0);
     }
 
     #[test]

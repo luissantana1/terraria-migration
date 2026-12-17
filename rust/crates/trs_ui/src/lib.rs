@@ -71,6 +71,7 @@ pub mod invasion_bar;
 pub mod house_banners;
 pub mod layer_draws;
 pub mod radial_hotbars;
+pub mod reforge_panel;
 pub mod item_lines;
 pub mod item_lines_part2;
 pub mod item_lines_part3;

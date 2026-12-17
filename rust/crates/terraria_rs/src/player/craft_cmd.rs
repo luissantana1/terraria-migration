@@ -25,7 +25,9 @@
 //! `ints[0]` the recipe index into the recipe book (`recipe_export::book()`, the order of `Main.recipe`), `ints[1]` the button
 //! (0 left, 1 right), `ints[2]` the client facts word [`CraftWord`]: bits 0..8 `Main.stackSplit`, 8..16 `Main.superFastStack`,
 //! 16 `Player.Settings.CraftFromNearbyChests`, 17..25 `Main.stackDelay`, 25 `LocalPlayerHasPendingInventoryActions()`, 26
-//! `ItemSlot.ShiftInUse`; bits 27..31 reserved (must be 0; a negative word declines). No input bit, no snapshot field.
+//! `ItemSlot.ShiftInUse`, 27 `quickCraft` (user-approved 2026-12-17: vanilla's `CraftItem(recipe, 1, quickCraft: true)`,
+//! UILinksInitializer.cs 2228; the gamepad route `TryQuickCrafting` sets it); bits 28..31 reserved (must be 0; a negative word
+//! declines). No input bit, no snapshot field.
 //!
 //! Output: `DONE` with the new `Main.stackSplit` (`ints[0]`) for a native craft; [`PLAYER_ERR_DECLINED`] for every decline.
 
@@ -46,8 +48,8 @@ pub const CRAFT_INV_SLOTS: usize = 58;
 pub const CRAFT_NEARBY_RANGE: f32 = 600.0;
 /// The void bag item type (`Player.useVoidBag`).
 const VOID_BAG_TYPE: i32 = 4131;
-/// The reserved bits of the facts word: 27..31 (a negative word has bit 31 set and is caught here too).
-const CRAFT_WORD_RESERVED: i32 = !((1 << 27) - 1);
+/// The reserved bits of the facts word: 28..31 (a negative word has bit 31 set and is caught here too).
+const CRAFT_WORD_RESERVED: i32 = !((1 << 28) - 1);
 
 /// The stations section as the last tick pushed it (`trs_sim_snapshot_push_stations`). `None` until the first push.
 static STATIONS: Mutex<Option<StationsSection>> = Mutex::new(None);
@@ -79,6 +81,8 @@ pub struct CraftWord {
     pub stack_delay: i32,
     pub pending: bool,
     pub shift_held: bool,
+    /// `quickCraft` (bit 27): the result goes through `LocalPlayer.GetItem` and the glow is not set (`CraftingEffects.OnCraft`).
+    pub quick_craft: bool,
 }
 
 impl CraftWord {
@@ -94,6 +98,7 @@ impl CraftWord {
             stack_delay: (word >> 17) & 0xFF,
             pending: (word >> 25) & 1 != 0,
             shift_held: (word >> 26) & 1 != 0,
+            quick_craft: (word >> 27) & 1 != 0,
         })
     }
 
@@ -105,6 +110,7 @@ impl CraftWord {
             | ((self.stack_delay & 0xFF) << 17)
             | ((self.pending as i32) << 25)
             | ((self.shift_held as i32) << 26)
+            | ((self.quick_craft as i32) << 27)
     }
 }
 
@@ -173,6 +179,9 @@ pub enum CraftVerdict {
     Multiplayer,
     /// Pending inventory actions: `RightClick`-style early return, left to the managed body.
     Pending,
+    /// `quickCraft` (bit 27): `CraftItem_GrantItem` then moves the result out of the carried item with `LocalPlayer.GetItem`
+    /// (Main.cs 43514-43523), which is not native, so the managed `CraftItem(recipe, 1, quickCraft: true)` runs.
+    QuickCraft,
     /// A bank or the void vault is open (`Player.chest < -1`): its rows are not native.
     OpenBank,
     /// The void bag is in the inventory: bank4 is a source that is not native.
@@ -250,6 +259,9 @@ pub fn craft_verdict(f: &CraftFacts, book: &RecipeBook) -> CraftVerdict {
     }
     if f.word.pending {
         return CraftVerdict::Pending;
+    }
+    if f.word.quick_craft {
+        return CraftVerdict::QuickCraft;
     }
     if f.open_bank {
         return CraftVerdict::OpenBank;
@@ -485,9 +497,13 @@ mod craft_tests {
 
     #[test]
     fn the_facts_word_round_trips_and_reserved_bits_decline() {
-        let w = CraftWord { stack_split: 3, super_fast_stack: 2, craft_from_nearby: true, stack_delay: 30, pending: false, shift_held: true };
+        let w = CraftWord { stack_split: 3, super_fast_stack: 2, craft_from_nearby: true, stack_delay: 30, pending: false, shift_held: true, quick_craft: false };
         assert_eq!(CraftWord::decode(w.encode()), Some(w));
-        assert_eq!(CraftWord::decode(1 << 27), None, "bit 27 is reserved");
+        let q = CraftWord { quick_craft: true, ..w };
+        assert_eq!(q.encode() & (1 << 27), 1 << 27, "the quick-craft bit is bit 27");
+        assert_eq!(CraftWord::decode(q.encode()), Some(q));
+        assert_eq!(CraftWord::decode(1 << 27), Some(CraftWord { quick_craft: true, ..CraftWord::default() }));
+        assert_eq!(CraftWord::decode(1 << 28), None, "bit 28 is reserved");
         assert_eq!(CraftWord::decode(-1), None, "a negative word is malformed");
         assert_eq!(CraftWord::decode(0), Some(CraftWord::default()));
     }
@@ -516,6 +532,15 @@ mod craft_tests {
         let mut g = facts(r, e);
         g.word.pending = true;
         assert_eq!(craft_verdict(&g, book()), CraftVerdict::Pending);
+    }
+
+    #[test]
+    fn a_quick_craft_declines_to_the_managed_path() {
+        let r = find(plain);
+        let e = &book().entries[r];
+        let mut f = facts(r, e);
+        f.word.quick_craft = true;
+        assert_eq!(craft_verdict(&f, book()), CraftVerdict::QuickCraft);
     }
 
     #[test]
