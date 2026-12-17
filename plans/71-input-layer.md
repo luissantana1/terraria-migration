@@ -3508,3 +3508,141 @@ not built or run.
   position); the page points start at (0, 0) at `Load`, so the producer values are the only positions the pages get.
 - The text dump (gap 1) is owed for pages 0-3 and 7-21 together; it needs the English lookup and the default gamepad bindings
   as shared test data (not the test module's `En`).
+
+## 9c4c status (2026-12-17)
+
+Code commit 6171b3c (explicit paths). This status: a second commit. Scope as the split row 9c4c: the `SetPosition` producers
+of the ported 8c/8d draws whose ids belong to pages 0-3, 7, 8 and 16-21, plus the `Shortcuts` values those draws write. No vanilla
+change, no snapshot, no input bit, no CALL op, no command kind, no dependency. `pristine/` not edited. FNA not read (not needed).
+Probes and C# builds not run (none changed; the T3 dump is owed in the final probe pass).
+
+**Result in one paragraph.** Most of the in-scope producers are NOT ported in trs_ui yet (the `DrawInventory` pieces named in
+`equip.rs` 18-19 as "not part of this part": loadout buttons, defense counter, page icons, the buffs of EquipPage 2, the
+advisor; the PVP icons; the emote and bestiary buttons; the stack-to-chests button). Four producers are ported and now return
+their records: info accessories (1558+), builder toggles and the two side icons (6000+), the settings button (308) and the
+inventory sort button (302). The ItemSlot producer (`ItemSlot.Draw` 2780) has its position function (`slot_link_point`) but is
+not wired into the slot draw (see gap 2). So the page 0-3, 7, 8, 16-21 producers are only partly covered; the table says which.
+
+**Vanilla gate check (the brief's premise).** The brief expected vanilla to guard these producers with `PlayerInput.UsingGamepad`
+or `UILinkPointNavigator.Available`, so that the output is empty without a gamepad. Checked by reading each site: none of the
+`SetPosition` calls in `DrawInfoAccs` (Main.cs 48301), `DrawBuilderAccToggles` (48663), the two side icons (43456, 43496), the
+settings button (`DrawSettingButton` 46553), the loadout buttons (42882), the sort button (42770) or `ItemSlot.Draw` (2780) has
+a gamepad guard. They sit inside the draw's own gate (`playerInventory`, `chest == -1 && npcShop == 0`, `!SteamDeck`...) and
+`ItemSlot.Draw` checks only `gamepadPointForSlot != -1`. The navigator's `Update` is the one that is gated (`Available`). So
+no `gamepad_links` flag was added: the records are produced whenever vanilla's draw runs, as `SetPosition` writes `Points` with or
+without a gamepad. The caller decides whether to apply them. If you want the records empty without a gamepad, that is a
+deliberate difference from vanilla (it changes nothing visible, since `GetPosition` is read only by the gamepad paths); tell me.
+
+**The table (every `SetPosition` call of `Main.cs` and `ItemSlot.cs`, 42 sites; `Shortcuts` writes below it)**
+
+| file:line | id (expression) | enclosing C# | Rust holder (trs_ui) | status |
+|---|---|---|---|---|
+| Main.cs 41399, 41433, 41473, 41512, 41552 | 2500, 2501, 2502, 2503 (x2) | `DrawNPCChatButtons` | `npc_chat_buttons.rs` (ported, no record) | DEFERRED 9c6: page 1003 (NPC chat) |
+| Main.cs 42225 | 9000 + num28 (buff icons of EquipPage 2) | `DrawInventory` | none (equip.rs 19: "the buff icons of EquipPage 2" not part) | DEFERRED: draw not ported |
+| Main.cs 42308 | 1570 (advisor, `num41 - 10 - 47 - 47 - 14 - 14`) | `DrawInventory` | `achievement_advisor.rs` draws it; the position block (num41, num42) is the inventory caller's | DEFERRED: needs the DrawInventory position values in the caller; page 16 |
+| Main.cs 42538 | 304 (reforge) | `DrawInventory` | `reforge_panel.rs` (9e2) | DEFERRED 9c5: page 5 (reforge) |
+| Main.cs 42733 | 301 (stack to chests, 498, 244) | `DrawInventory` | none (no ChestStack draw in trs_ui) | DEFERRED: draw not ported; page 0 |
+| Main.cs 42770 | 302 (sort, 534, 244) | `DrawInventory` | `inworld.rs` `inventory_sort_button` | **DONE**: `InventorySortOut::link_point` (302, 556.5, 266.5) |
+| Main.cs 42882 | 312 + i (loadout buttons) | `DrawLoadoutButtons` | none (equip.rs 18: not part) | DEFERRED: draw not ported; page 3 |
+| Main.cs 42967 | 600 + num (NPC house icons) | `DrawNPCHousesInUI` | `house_banners.rs` (ported, no record) | DEFERRED 9c5: points 600+i are page 6 (cp8, UILinksInitializer 965) |
+| Main.cs 43076 | 1557 (defense counter) | `DrawDefenseCounter` | none | DEFERRED: draw not ported; page 16 |
+| Main.cs 43318 | 309 (emote bubbles button) | `DrawEmoteBubblesButton` | none | DEFERRED: draw not ported; page 0 |
+| Main.cs 43374 | 310 (bestiary icon) | `DrawBestiaryIcon` | none | DEFERRED: draw not ported; page 0 |
+| Main.cs 43456 | 6000 + gamepadPointOffset (block replacer, offset 0 from 48670) | `DrawBlockReplacementIcon` | `inworld.rs` `side_icon` | **DONE**: `BuilderOut::link_points` (6000) |
+| Main.cs 43496 | 6000 + gamepadPointOffset (torch swapper, offset 1 from 48677) | `DrawTorchBiomeSwapIcon` | `inworld.rs` `side_icon` | **DONE**: `BuilderOut::link_points` (6001) |
+| Main.cs 43609 | 1550 (PVP team icon) | `DrawPVPIcons` | none | DEFERRED: draw not ported; page 16 |
+| Main.cs 43685 | 1550 + i + 1 (PVP icons) | `DrawPVPIcons` | none | DEFERRED: draw not ported; page 16 |
+| Main.cs 43704, 43716, 43728 | 305, 306, 307 (page icons) | `DrawPageIcons` | none (equip.rs 19: not part) | DEFERRED: draw not ported; page 8 |
+| Main.cs 44803, 44860 | 2603, 2604 (hair) | `DrawHairWindow` | `hair_window.rs` (no record) | DEFERRED 9c5: pages 11, 12 |
+| Main.cs 44933, 44956, 44985 | 2600, 2601, 2602 (hair) | `DrawHairWindow` | `hair_window.rs` | DEFERRED 9c5 |
+| Main.cs 45025 | 2605 + m (hair styles) | `DrawHairWindow` | `hair_window.rs` | DEFERRED 9c5 |
+| Main.cs 45202, 45260 | 2803, 2804 (clothes) | `DrawClothesWindow` | none | DEFERRED 9c5: pages 14, 15 |
+| Main.cs 45369, 45398, 45429 | 2800, 2801, 2802 (clothes) | `DrawClothesWindow` | none | DEFERRED 9c5 |
+| Main.cs 45510, 45552, 45560 | 2806 + m, 2805, 2813 (clothes) | `DrawClothesWindow` | none | DEFERRED 9c5 |
+| Main.cs 45638 | 2812 (clothes) | `DrawClothesWindow` | none | DEFERRED 9c5 |
+| Main.cs 46553 | 308 (settings button) | `DrawSettingButton` (in-game caller) | `inworld.rs` `settings_button` | **DONE**: `SettingsOut::link_point` (308, drawn position) |
+| Main.cs 48301 | 1558 + num3 - 1 (info icons) | `DrawInfoAccs` | `inworld.rs` `info_accessories` | **DONE**: `InfoOut::link_points` (replaces the tuple) |
+| Main.cs 48663 | 6000 + num + blockReplaceIcons + torchGodIcons | `DrawBuilderAccToggles` | `inworld.rs` `builder_toggles` | **DONE**: `BuilderOut::link_points` (replaces the tuple) |
+| Main.cs 52941 | 2000 + menu rows | `DrawMenu` | menu (`menu*.rs`) | DEFERRED 9c6: page 1000 |
+| ItemSlot.cs 2780 | gamepadPointForSlot (contexts 0-57, 100-129, 180-189, 300-314 at most of the slot draws, 5000-5118) | `ItemSlot.Draw` | `slot.rs` `draw_inventory_slot` (no point input) | PARTIAL: function `slot_link_point` DONE and tested; the call site is DEFERRED (gap 2) |
+
+The Main.cs count above is 41 sites (5 NPC chat, 17 inventory, 6 hair, 9 clothes, 4 others); with ItemSlot.cs 2780 it is 42.
+The DONE rows are 302, 308, the info icons, the builder toggles and the two side icons; 4 of the 42 are done in full, plus the
+ItemSlot function.
+
+**Shortcuts writes in the in-scope draws**
+- `INFOACCCOUNT` (Main.cs 48309): DONE, `InfoOut::icon_count` (existing field; the caller writes `Shortcuts.INFOACCCOUNT` from it).
+- `BUILDERACCCOUNT` (48684): DONE, `BuilderOut::icon_count` (existing).
+- `BUFFS_DRAWN`, `BUFFS_PER_COLUMN` (42233-42234): DEFERRED with 9000 (the EquipPage 2 buff draw is not ported).
+- `NPCS_IconsPerColumn`, `NPCS_IconsTotal`, `NPCS_SelectedNPC` (42917-42994, 48408): DEFERRED 9c5 (house icons, page 6). Page 8 reads
+  them; until 9c5 the caller must set them (as the 9c4b fixtures do).
+- `NPCS_HoveredBanner` (41604, 41701): DEFERRED 9c5 (house banners).
+- `NPCCHAT_*` (41400-41513), `OPTIONS_BUTTON_SPECIALFEATURE` (50351-52739), `BackButtonInUse/Lock` (49549, 52164-52166),
+  `FANCYUI_SPECIAL_INSTRUCTIONS` (49280): DEFERRED 9c6 (menus, NPC chat, options).
+
+**Files**
+- `rust/crates/trs_ui/src/link_points.rs` (new, about 100 lines with 3 tests): `LinkPointOut { id, position }` (position = the C#
+  argument, before `* Main.UIScale`), `LinkPointOut::stored(ui_scale)` (cs 479), `slot_link_point(point, position, background_size,
+  inventory_scale)` (ItemSlot.cs 2778-2781, `vector = size * inventoryScale`, `* 0.75`; -1 gives None).
+- `rust/crates/trs_ui/src/inworld.rs` (edited): `InfoOut::link_points` and `BuilderOut::link_points` are `Vec<LinkPointOut>` (were
+  `Vec<(i32, [f32; 2])>`); `SettingsOut::link_point: Option<LinkPointOut>` (308, set where `drawn` is set); `InventorySortOut::
+  link_point: Option<LinkPointOut>` (302, set after the gate; `InventorySortOut` no longer derives `Eq`, the f32 field forbids it);
+  one new test `sort_producer_stores_the_hand_values_at_three_ui_scales`, and assertions added to the existing sort tests.
+- `rust/crates/trs_ui/src/lib.rs`: `pub mod link_points;`.
+
+**Caller inputs and outputs**
+- Inputs: none new. The draws take the same inputs as before; the point ids are the draws' own (the slot draw will need the
+  point id as an input, gap 2).
+- Outputs: the records above, in call order. Conversion for the caller (trs_client, when the layer driver exists in 10a): for each
+  `LinkPointOut p` call `UiLinkNavigator::set_position(&mut nav_out, p.id, p.position, ui_scale)` (trs_input `link_navigator.rs`,
+  cs 477-480: it records `position * UIScale`); then `apply_positions` writes them when vanilla writes them. trs_ui does not depend on
+  trs_input, so the conversion is the caller's (no caller code written in 9c4c: trs_client has no UI driver yet).
+- Client-kept structs: none.
+
+**Tests (`timeout 100 cargo test --release --lib -p <crate>`)**
+- `trs_ui`: 1184 passed, 0 failed (the full crate; 4 new: `link_points::tests::slot_point_is_the_hand_value_at_three_ui_scales`,
+  `slot_point_uses_the_given_background_and_position`, `no_point_records_nothing`, `inworld::inventory_sort_tests::sort_producer_
+  stores_the_hand_values_at_three_ui_scales`). The existing sort tests now assert the 302 record when drawn and `None` when the gate
+  fails. No test asserts an empty field for the other producers: vanilla records them unconditionally (see the gate check).
+- Hand values (cites in the tests): slot (ItemSlot.cs 2483, 2780): background 56 x 56 at 0.85, slot (20, 20): (55.7, 55.7), at UIScale
+  1.0, 1.5, 2.0 stored as 55.7, 83.55, 111.4. Sort (Main.cs 42767-42770): (534, 244) + 30 * 0.75 = (556.5, 266.5), stored as
+  (556.5, 266.5), (834.75, 399.75), (1113.0, 533.0) at 1.0, 1.5, 2.0.
+- `trs_input`: 535 passed, 0 failed, 4 ignored (unchanged; not touched). `trs_client`: 156 passed, 0 failed (unchanged; uses
+  `InventorySortOut { drawn, ..Default::default() }`, which still compiles).
+- `cargo build --release --workspace` (from `rust/`): finished, exit 0.
+
+**Not run**
+- The T3 dump (the producers' positions against vanilla's `SetPosition` lines at three UI scales): owed in the final probe pass; the
+  probe has no hook for these records yet (`UiLinkProbe.cs` covers the navigator's pages only).
+- No C# build (no C# changed), no oracle, no sweep, no play test.
+- No unit tests for the info icon, builder toggle and side icon records: their fixtures (`InfoUi`, `BuilderUi`, `BuilderGates`) need
+  the texture and text inputs; the arithmetic is the same as the code (`vector2 + iw*0.75`, `vector + rect*0.15`, `pos + fw*0.65`) and
+  the cites are in the code comments. This is owed (add them with the 9c5 fixtures or in a small fixture pass).
+
+**Gaps and open questions**
+1. **Most in-scope producers are not drawn yet.** Pages 0 (301, 309, 310, 1570 via the advisor), 3 (312-314), 8 (305-307), 16 (1550,
+   1557, 1570), 19 (9000+) need their `DrawInventory` / `DrawPageIcons` / `DrawLoadoutButtons` / `DrawPVPIcons` /
+   `DrawDefenseCounter` / `DrawEmoteBubblesButton` / `DrawBestiaryIcon` / buff-icon parts ported before the producer dump can
+   pass for those pages. `equip.rs` 18-19 already names the loadout, defense counter, page icons, EquipPage 2 buffs and advisor as
+   unported. Decision needed: port them now (a small 9c4c2 with the DrawInventory position values), or let them ride with the
+   inventory caller in 10a. Recommend the first: they are the page 0-3 producers the split row asked for.
+2. **`ItemSlot.Draw` producer is not wired.** `slot_link_point` exists; `draw_inventory_slot` takes no point id. Wiring needs
+   `GetGamepadPointForSlot` (trs_input `item_slot_gamepad.rs`, 9c3b) as an input of the slot draw (a new `SlotDraw` field, or an
+   argument), and the 42 `SlotDraw {` literals in the crates would need the field. Not done in 9c4c to avoid touching every caller
+   without the user's go; say the word and it is a mechanical change. Note the hotbar contexts (13, 36) are not in the slot ids of
+   pages 0-3 anyway.
+3. **The gate premise (see "Vanilla gate check").** No `gamepad_links` flag; records are unconditional. Decision wanted only if you
+   want a deliberate difference.
+4. **The producers reset nothing.** Vanilla's `Points[ID].Position` persists between frames; the records are per call. The caller
+   must apply the records each frame (as the draws run each frame). Fine for the draws; the 9c1b gap 5 applies.
+5. **`stored` multiplies by `UIScale`, `LinkPointOut` holds the pre-scale position.** The three-scale tests check `stored`, which is
+   the navigator's rule (cs 479), not a draw arithmetic (the draws do not depend on `UIScale` except through `inventoryScale`).
+
+**Vanilla differences:** none intended. The change of the tuple to `LinkPointOut` is a Rust API change only; the drawn output is
+unchanged (the existing tests pass).
+
+**Handoff to the next sub-step (9c5: chests, crafting, shops, dialogs; and the decision in gap 1)**
+- The 9c5 producers list (the rows above marked DEFERRED 9c5) is what 9c5 takes: chest (`ChestUI.cs` 7 sites, page 4), crafting
+  (`CraftingUI.cs` 17, pages 9-10), banner claiming (13), new crafting (3), the reforge sites (304), the NPC house icons (600+,
+  NPCS_*, page 6), the hair (2600-2605, pages 11-12) and clothes (2800-2813, pages 14-15) windows.
+- Before 9c5, decide gap 1 (port the DrawInventory producers now or with 10a) and gap 2 (wire `slot_link_point` with the point id input).
