@@ -5922,3 +5922,74 @@ uncommitted work; the ignored probe writers pass with `TRS_INPUT_DUMP_DIR` set).
 
 **Handoff:** lock-on (except Draw and the wall case), `Vector2.Normalize` and the rebinding session are equal to vanilla on this
 fixture set; 9a7 gap 3 is closed. The radial and hotbar check (9a8) is the one still owed in this pass.
+
+## Probe pass E3b status (2026-12-17)
+
+Scope: group 1 of the owed producer dumps at UI scales 1.0, 1.5 and 2.0 (vanilla draw against the Rust `stored(ui_scale)`).
+Code commit f51bcfa (explicit paths: `csharp/spike/headless/LinkPointScaleProbe2.cs`, `tools/build-linkpoint-probe2.sh`,
+`rust/crates/trs_ui/src/inventory_icons.rs`); this status is the second commit. Scratch only: the probe built from the real
+`host/`, `csharp/` and `tools/` sources into `reports/linkpoint-probe2/` (gitignored) and ran from a scratch copy of the Mono run
+folder (`scratchpad/e3run2`, launcher and exe renamed to `LinkPointScaleProbe2`). No real saves, sandbox or `input profiles.json`.
+The run exited rc 0 (`[draw-probe] done` path, no exception); no processes left by this pass.
+
+**What was done.** The probe (`LinkPointScaleProbe2.cs`, entry `LinkPointScaleProbe2Program.Main`, the same recorder as E3: points
+cleared to a NaN sentinel before the draws and read after, `Position * UIScale` as SetPosition stores it) runs the vanilla private
+statics in this order: `DrawDefenseCounter(1000, 100)`, `DrawEmoteBubblesButton(0, 0)`, `DrawBestiaryIcon(0, 0)`,
+`DrawPageIcons(100)`, and `DrawPVPIcons()` with `netMode = 1` (ShouldPVPDraw, so the team row draws too). Inputs are those of the
+Rust tests (screen 1152, inventory scale 0.85, defence 20 classic, mouse (0, 0), nothing carried, page 0, not hostile, team 0,
+no chest, no edit). The texture table is loaded with `AssetInitializer.LoadTextures` (mode 1) as DrawRecordProbe does; it stops
+with a NullReferenceException at its minimap step after every texture assignment (the same expected stop; printed as
+`[lp2] LoadTextures stopped`). The UI scale is set through the private `_uiScaleUsed` (the public setter clamps to UIScaleMax,
+which is 1 in this offscreen run). The Rust side is the ignored test `write_group1_linkpoint_dump` (`TRS_LINKPOINT_DUMP2=<file>`),
+which writes the same 39 lines in the same canonical id order (1557, 309, 310, 305, 306, 307, 1550-1556; `unset` if not set).
+
+**Results**
+
+| Producer | Scales compared | Matched | Fixed | Residual |
+|---|---|---|---|---|
+| Defense counter 1557 (DrawDefenseCounter) | 1.0, 1.5, 2.0 | 3 of 3 | fixture Extra_58 48x32 -> real 156x96 (frame 52x48, was 16x16) | none for the link; draw src/origin follow the real frames (tests updated) |
+| Emote bubbles 309 (DrawEmoteBubblesButton) | 1.0, 1.5, 2.0 | 3 of 3 | fixture UI/Emotes 60x30 -> 64x32 (frame src 30x30 with origin 15, was 28x28) | none |
+| Bestiary 310 (DrawBestiaryIcon) | 1.0, 1.5, 2.0 | 3 of 3 | fixture UI/Bestiary 60x30 -> 64x30 (src 30x28, not tested directly; computed by frame()) | none |
+| Page icons 305-307 (DrawPageIcons) | 1.0, 1.5, 2.0 | 9 of 9 | fixtures DisplaySlots_0-10 30x30 -> the real sizes (26-32 px); link = pos + Size * 0.75 | page 2/1/3 with EquipPage 1-3 use other sheets of the same size pairs ([3]=[2], [5]=[4], [10]=[8] in size), so the links are the same; not dumped separately |
+| PvP icon 1550 (DrawPVPIcons) | 1.0, 1.5, 2.0 | 3 of 3 | fixture PVP_0 28x70 -> 76x266 (frame 38x38, was 14x10) | none |
+| Team icons 1551-1556 (DrawPVPIcons, team row) | 1.0, 1.5, 2.0 | 18 of 18 | fixture PVP_1 84x14 -> 108x18 (frame 18x18, narrowed to 16x18 after each test) | none; hover quirk test re-derived (the narrowed box ends at x 961) |
+
+Vanilla dump: `scratchpad/e3-group1-vanilla.txt` (39 lines: scale 1 -> 1557 at (893.05, 136.2), 309 (549, 293), 310 (513, 293), 305 (1093, 119.5),
+306 (1040.5, 118), 307 (1000, 124), 1550 (953.5, 207.5), 1551-1556 (937/957, 252.5/272.5/292.5)). Rust dump:
+`scratchpad/e3-group1-rust.txt`. Compared as float32 values (Mono's `R` float format prints 9 digits, e.g. 204.299988 for the same
+float that Rust prints as 204.29999): 39 of 39 lines equal, 0 differences. Before the fixture fix the Rust dump differed on the
+defense, emote, page and PvP lines (the link positions depended on the fixture sizes).
+
+Real texture sizes used: `scratchpad/e3sizes/sizes.txt` (470 entries, the E3 size tool; `Extra_58` 156x96, `UI/Emotes` 64x32,
+`UI/Bestiary` 64x30, `UI/PVP_0` 76x266, `UI/PVP_1` 108x18, `UI/PVP_2` 20x20, `UI/DisplaySlots_0..10` 26x26, 26x26, 28x26, 28x26,
+22x24, 22x24, 32x30, 26x28, 32x32, 32x32, 32x32, `Inventory_Back` 52x52).
+
+**Tests.** `cargo test --release --lib -p trs_ui -- inventory_icons`: 24 passed, 1 ignored (the dump). The whole trs_ui lib suite:
+1262 passed, 3 ignored. Test expectations were re-derived from the real sizes (the page icon links, the defense frame and ring
+sources, the emote and PvP sources and links, the team links, the team hit box quirk: x 961 is outside, 960 is inside).
+
+**Not run (group 1, still open).** These producers are not standalone private statics and need the inventory's full draw state,
+or a second probe case with their own inputs. Nothing was run for them in this pass:
+- Buffs 9000+ (EquipPage 2, `DrawInventory`, Main.cs 42225) and advisor 1570 (42308): inside `DrawInventory` (41888).
+- Stack-to-chests 301 (42733) and sort 302 (42770): inside `DrawInventory`.
+- Info icons 1558+ (`DrawInfoAccs`, 48301): an instance method of 47791 with a large state. The fixture is already the real
+  size: `crates/trs_ui/tests/inworld2.rs` registers `InfoIcon_0..12` 14x14 and `InfoIcon_13` 18x18 (the Rust producer takes
+  `icon.size`, inworld.rs 3069), so the 18x18 check is in place, but the link values are not dumped yet.
+- Builder toggles 6000+ (`DrawBlockReplacementIcon` 43420, `DrawTorchBiomeSwapIcon` 43460, instance methods that can be invoked
+  like the defense one, plus Main.cs 48663 in `DrawBuilderAccToggles`): feasible next, the Rust fixtures BlockReplace_0 72x22 and
+  BuilderIcons 160x32 already match the real sizes (E3 list).
+- Side icons and slot points (ItemSlot.cs 2780, slot ids): not in this pass.
+
+**Limits.** The probe bypasses `UIScaleMax` as E3 did. The dump covers the link points only (the draw source rectangles and
+hover results are checked by the Rust tests, now with the real sizes, not against vanilla). The team row uses netMode 1 in the
+probe (the session state the icons need); the `netMode` value is restored after each run.
+
+**Commands** (scratch `scratchpad/e3run2`): `tools/build-linkpoint-probe2.sh` (csc exit 0, 0 errors, 715 warnings, all
+pre-existing); run: `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy MONO_IOMAP=all timeout 180 ./LinkPointScaleProbe2` (rc 0).
+Rust: `TRS_LINKPOINT_DUMP2=<file> cargo test --release --lib -p trs_ui -- --ignored write_group1_linkpoint_dump`. The
+`cargo build --release --workspace` was not run in this pass (trs_ui tests and one probe file changed).
+
+**Handoff:** group 1 is equal at three scales for defense 1557, emote 309, bestiary 310, page icons 305-307 and PvP 1550-1556
+(39 of 39 lines), with the fixtures at the real sizes. Still owed from group 1: the builder toggles 6000+ (next probe case, the
+two instance draws), buffs 9000+, advisor 1570, stack 301, sort 302 (inside `DrawInventory`; they need the inventory state),
+info icons 1558+ (`DrawInfoAccs`), side icons and slot points.
