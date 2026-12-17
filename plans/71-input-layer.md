@@ -2675,3 +2675,108 @@ the point most likely to differ (a second press in one frame); gap 6 is a cost, 
 - 9e2 (kinds 11-12) reuses `CommandQueue` and `ClickClocks`; the craft click and the reforge click are new out events (`CraftingPanelOut`
   has none today).
 - 9f1 must settle gap 5 before the `TRS_INPUT=1` harness is trusted for clicks, and wire `Triggers.Current` into `mouseLeft`/`mouseRight`.
+
+## 9e3 status (2026-12-17)
+
+Code commit 14c3d5e (explicit paths). This status: a second commit. Scope as the split table's row 9e3 (not split): kinds 13-22
+as pure builders. No vanilla change, no snapshot change, no new input bit, no CALL op, no command kind, no wire change (the
+`*_cmd` word formats and the `ints` layouts of `player.rs` 1807-1884 are used as they are). No new dependency and no new crate
+edge (`trs_client` already depends on `trs_ui` and `terraria_rs`). No FNA source was read for this stop. `senders.rs` is 657
+lines (below the 1,500 limit), so no `senders_ui.rs`.
+
+**Files**
+- `rust/crates/trs_client/src/senders.rs`: the builders for kinds 13-22 (after the 9e1 builders, before the 9e1 tests); the
+  9e1 `CommandQueue` is used as it is (4 records per tick, carry-over). New test module `tests_9e3` (10 tests).
+- `rust/crates/trs_ui/src/creative_sacrifice.rs`: `SacrificeView` and `SacrificeRequest` gain `slot_stack: i32` (the slot's stack;
+  no snapshot field). `request()` copies it. Existing test literals gain `slot_stack`; one test asserts the stack passes through.
+- `rust/crates/trs_ui/src/ui_commands.rs` (test-table only, no runtime change): kinds 9, 10 and 13-22 are marked `RecordBuilt`
+  (the `SenderStatus` table), and the test counts become kinds 9, 10 and 13-22 built, kinds 11 and 12 not built. This test was
+  failing since 9e1 (its `INV_SORT` and `SHOP_BUY` builders were not in the table); it passes now.
+
+**Builders (UI out event in, record out)**
+- Kind 13 `RESPAWN_SKIP`: `respawn_skip_from_out(&YouDiedOut, allowed)`. Record only when `skip_respawn_requested` (the edge). The
+  edge bit is set by the event; `allowed` is the sender fact `AllowsRespawnTimerSkip()`. `ints = [SkipWord, 0, 0]`.
+- Kind 14 `NPC_TALK`: `npc_talk_from_click(NpcClick::Talk(slot), TalkWord)`. `ints = [slot, TalkWord, 0]`.
+- Kind 15 `ELDER_SLIME_FREE`: `elder_slime_free_from_click(NpcClick::ElderSlimeFree(slot), FreeWord)`. `ints = [slot, FreeWord, 0]`.
+- Kind 16 `HAIR_CHANGE` and kind 17 `HAIR_BUY`: `HairSender` (client-kept style and colour, 0xRRGGBB) with `on_event(&HairEvent,
+  HairWord)`. `SetHair` and `RestoreHair` give a kind 16 record; `SetHairColor` gives one only when the colour changed; `Purchase(price)`
+  gives kind 17 with `pack_buy_colour(colour, word with buy bit)` and the price. Kind 16 masks the buy bit to 0. Other events: nothing.
+  `rgb_int` drops the alpha.
+- Kind 18 `DRESSER_APPEARANCE`: `dresser_from_out(&DresserOut, voice_variant, DresserWord)`. The selector comes from the frame's
+  events: `NetAppearanceSync` gives Save (1, voice 0); `PlayVoiceSample` gives Sample (3, the voice variant when 0..=3, else 0);
+  `CloseWindow` with `SetColors` gives Cancel (2, voice 0). The word is the caller's as given.
+- Kind 19 `PYLON_TELEPORT`: `pylon_from_out(&PylonOut)`: `PylonOut.click` gives `ints = [index, PylonClick::facts_word(), 0]`.
+- Kind 20 `EMOTE_PICK`: `emote_pick_from_out(&EmoteMenuOut, window_open, &EmoteUnlocks)` (and `emote_pick_record`). The 27 unlock
+  bits are `emote_unlock_bits` (the `EmoteUnlocks` field order, which equals `emote_cmd::UNLOCK_NAMES`); the click bit is set by the
+  pick. `ints = [id, EmoteWord, 0]`.
+- Kind 21 `SET_POWER`: `set_power_from_out(&CreativeMenuOut, PowerWord)` (the click bit is set: the event is a click or a slider
+  commit) and `set_power_record`. `power_value_bits`: a flag as 0/1, an int as itself, a float as its `f32` bits (-0.0 sent as +0.0).
+  The slider producer `SliderDrag::new(power_id, current)` with `update(fraction, PowerWord)`: one record per change of the fraction
+  (the same fraction, NaN and values outside 0..=1 give nothing; the click bit is set). Tested: six changes in one tick give four
+  records in the queue and two carried to the next tick.
+- Kind 22 `SACRIFICE`: `sacrifice_from_out(&SacrificeOut, SacrificeWord)`. The count is `min(clamp(needed - have, 0, needed), slot
+  stack)` (the sacrifice's own rule); `count_fits` is set by the count. No record for a count of 0 (vanilla's `CannotSacrifice`), for
+  an empty needed count, or for a non-request event. `ints = [item, count, SacrificeWord]`.
+
+**Tests (all run, all pass)**
+- `cargo build --release --workspace`: finished, no errors.
+- `timeout 100 cargo test --release --lib -p trs_client`: 138 passed, 0 failed (the 10 new ones: kind 13; 14 and 15; 16; 17; 18;
+  19; 20; 21 (the power words); 21 (the slider drag and the queue); 22).
+- `timeout 100 cargo test --release --lib -p trs_ui`: 1172 passed, 0 failed (includes the 13 sacrifice tests and the sender
+  status table).
+- No C# or rewriter change, so no C# build was run.
+- Each test packs the record and decodes the word back with the matching `*Word::decode`, and checks the `ints` against the layout
+  in the `*_cmd.rs` module comment (not against a battery: the 8d battery fixtures were not found in 9e1 either).
+
+**Client-kept structs (UI only, none in the snapshot)**
+- `HairSender` (new, 9e3): the player's hair style and colour as the sender last saw them (0xRRGGBB); updated by its events.
+  Initialised by the caller from the player's hair style and colour.
+- `SliderDrag` (new, 9e3): the last fraction sent for one power's slider (`f32` bits). Initialised from the slider's value when
+  the drag starts.
+- `CommandQueue` (9e1): used as it is for all records of the tick.
+
+**Caller inputs and outputs**
+- In: the UI out events (`YouDiedOut`, `NpcClick`, `HairEvent`, `DresserOut`, `PylonOut`, `EmoteMenuOut`, `CreativeMenuOut`,
+  `SacrificeOut`); the sender facts each builder takes (`SkipWord.allowed`, `TalkWord`, `FreeWord`, `HairWord`, the dresser's voice
+  variant and `DresserWord`, the emote's window and `EmoteUnlocks`, `PowerWord`, `SacrificeWord`); the sacrifice view's `slot_stack`.
+- Out: `PlayerLocalCommand` records (kinds 13-22), to be pushed into a `CommandQueue` and filled into `PlayerLocalInput` once per tick.
+
+**Vanilla lines these follow:** `YouDiedOut` jump edge (`Main.DrawInterface_35_YouDied` 46283-46313, the skip word of
+`respawn_skip_cmd.rs`); `HoverOverNPCs` (Main.cs 43893-44023 talk, 43913-43935 elder slime) for kinds 14/15; the hair window
+(`Main.DrawHairWindow`, 44569-44898, `hair_cmd.rs` head comment) for kinds 16/17; the clothes window (`OpenClothesWindow` 45064,
+`CancelClothesWindow` 45093, `SaveClothesWindow` 45118, the click rule 45317-45322) for kind 18; `TeleportPylonsMapLayer.Draw`
+30-111 (`pylon_cmd.rs`) for kind 19; `EmoteButton.LeftClick` 95-100 for kind 20; `CreativePowersHelper` and the powers' setters for
+kind 21; `UICreativeInfiniteItemsDisplay` 464-486 and `CreativeUI` 266-329 for kind 22.
+
+**What was NOT run:** no live driver (no UI scene feeds these builders in a running client yet), no probes, no batteries, no game,
+no hash checks (compile-only, per the brief). No C# build.
+
+**Gaps and differences (to close in 9f1 or with the caller)**
+1. **Dresser commit has no event of its own.** Save and Cancel are read from the markers (`NetAppearanceSync`, and `CloseWindow`
+   with `SetColors`). The click bits of the word (`click_save`, `click_cancel`, `quiet`) are the caller's; the builder does not
+   check that they agree with the selector. If the caller's bits disagree, the sim's verdict decides (it declines).
+2. **Kind 18 sends one record per frame.** The first decisive event of the frame gives it; a frame with two dresser actions sends
+   one. Vanilla does not do two of these per frame in practice (one click per frame), so none is lost in a click.
+3. **Hair colour dedupe is a design choice.** A record per colour change, not per frame (vanilla writes `selColor` every frame, the
+   sim only needs the final colour). The style click always sends.
+4. **Kind 21 slider drag: no UI slider feeds `SliderDrag` yet.** The creative menu's slider produces only `SetPower` on commit;
+   the per-frame fraction comes from the caller in 9f1 (the producer is the drag's own frame value).
+5. **Kind 22 needs the slot stack from the caller.** `creative_sacrifice.rs` has no caller in `trs_client` yet; the view's
+   `slot_stack` is 0 in every existing test literal except the one that asserts it.
+6. **Kinds 16-22 decline in multiplayer in the sim** (decisions 113, 129); the sender still sends, as the brief says.
+7. **Kind 13 `allowed` is a caller fact.** `AllowsRespawnTimerSkip` reads blockers that are managed-side (the v55 section fold). The
+   event is raised only on the jump edge, so the record exists only on the edge.
+8. **Kind 14 is one click per tick (`NpcClick` is one `Option`).** Vanilla's loop can only click one NPC per frame too (`break`
+   after the first hovered), so no click is lost.
+
+**Vanilla differences:** none intended. The senders give the sim the same facts vanilla's branches test; gaps 1 and 4 are the points
+to check in the live run (the click bits and the per-frame slider value).
+
+**Open questions:** (a) gap 1: is the Save/Cancel marker rule enough, or should `DresserOut` carry an explicit commit event (a
+`trs_ui` change, not made here); (b) gap 4: the drag frame's fraction for the creative slider, to be read from the slider port in
+9f1.
+
+**Handoff to 9e2 and 9f1**
+- 9e2 (kinds 11-12) builds on `CommandQueue` and `ClickClocks` as 9e1 did. Kinds 11 and 12 are still `NotBuilt` in the sender table.
+- 9f1 wires these builders into the per-tick collector: push the out events' records into the `CommandQueue` in the order of the
+  UI draw, then `queue.fill(&mut input)` once per tick. The kind 21 slider `SliderDrag` is created at the drag start.
