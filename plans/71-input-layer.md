@@ -1914,3 +1914,119 @@ kind 11).
 
 ## Answer: kind 11 quick-craft bit (user, 2026-12-17)
 "Add the bit": kind 11 (CRAFT) gets a quick-craft bit in its facts word, matching vanilla's `CraftItem(recipe, 1, quickCraft: true)` (UILinksInitializer.cs 2228; CraftingRequests.cs 119, 133-139). A user-approved layout change of kind 11 (no new kind, no snapshot change). Built in 9e2 (the kind 11 sender): the Rust command (`player/craft_cmd.rs`), the executor on the C# side ONLY through `tools/rewriter` (never hand-edit `server/` or `host/`), and the `CraftingRequests` mirror; the 9c2 helper's `LinkCommandOut.quick_craft` feeds it. The button stays 0 (left) as `CraftItem` has no button argument. For the parent: record this as a user-approved layout change in VALIDATION_RULES.md (I do not edit that file).
+
+## 9c3a status (2026-12-17)
+
+Code commit a9c1f97 (explicit paths). This status: a second commit. Scope as the split row 9c3a: `ItemSlot.cs` 2989-3119
+(`GetGamepadPointForSlot`, every context), 3965-3982 (the two short `GetGamepadInstructions` overloads and `CanExecuteCommand`),
+4507-4646 (`CanDoSimulatedClickAction`, `TryEnteringFastUseMode`, `TryEnteringBuildingMode`, `GetQuickCraftGamepadInstructions`,
+`GetCraftSlotGamepadInstructions`), with `IsABuildingItem` (4648-4655) and `RefreshStackSplitCooldown` (1752-1762) that they call.
+No vanilla change, no snapshot, no input bit, no CALL op, no command kind, no dependency (std and workspace crates only).
+`pristine/` not edited. FNA not read (not needed). No C# touched, so `tools/build-*.sh` not run.
+
+**Files**
+- `rust/crates/trs_input/src/item_slot_gamepad.rs` (new, about 900 lines with tests): `SlotItem` (the `Item` fields the helpers
+  read; default is vanilla's air item), `is_a_building_item`, `SlotPointFacts`, `gamepad_point_for_slot`, `slot_points_for`,
+  `gamepad_instructions_context`, `gamepad_instructions_ref`, `SlotEnv`, `SlotHost` (trait), `SlotEffect`,
+  `can_do_simulated_click_action`, `try_entering_fast_use_mode`, `try_entering_building_mode`,
+  `get_quick_craft_gamepad_instructions`, `get_craft_slot_gamepad_instructions`.
+- `rust/crates/trs_input/src/lib.rs`: one module line and a doc paragraph.
+- Generated ids: none new. All points come from `gamepad_ids_gen::point` (ARMOR0, DYE_ARMOR0, EQUIPS0-4, DYE_EQUIPS0,
+  CHEST0, NPC_SHOP0, TRASH_ITEM, REFORGE_SLOT, CRAFTS_SMALL, CRAFTS_BIG, BANNER_CLAIMING_BIG/SMALL, DISPLAY_DOLL0, HAT_RACK0,
+  FANCY_UI0, CREATIVE_RESEARCH_ITEM0, NEW_CRAFTING_UI_*). The few C# literals that are a base plus an offset (5109, 5118,
+  5002, 1500+n+1) are written as `base + offset` with the C# line cited.
+
+**Design (what the callers and 9c2 use)**
+- `gamepad_point_for_slot(facts: &SlotPointFacts, array: SlotArray, context, slot) -> i32`. Deviation from the brief's
+  `(context, slot)`: contexts 12 and 33 test the identity of `inv` (`inv == localPlayer.dye`, `inv == localPlayer.miscDyes`,
+  cs 3005 and 3064), so the caller gives the array as the existing `SlotArray` (9c2's enum). `SlotPointFacts` holds
+  `demon_heart_shown` (`CanDemonHeartAccessoryBeShown`), `starting_row_for_drawing` (`ChestUI.StartingRowForDrawing`),
+  `new_crafting_ui_visible`, `current_point` (`UILinkPointNavigator.CurrentPoint`) and `&Shortcuts` (the navigator's
+  `Shortcuts`, the same struct 9c1b and 9c2 use). Returns -1 for a context with no point, as the C# does.
+- `slot_points_for(facts, &[(SlotArray, context, slot)]) -> HashMap<..>` builds exactly the table `LinkFacts.slot_points`
+  of 9c2 reads. **9c2 is not rewired** (the brief allows a note): the caller fills `slot_points` with this function. Nothing in
+  `links_initializer.rs` changed.
+- The short overloads: `gamepad_instructions_context(single, context, array_overload)` runs the array overload on the static
+  single-item array without copy in or out (cs 3965-3968); `gamepad_instructions_ref(item, context, single, array_overload)`
+  copies in, runs, copies back (cs 3970-3977). `array_overload` is the 9c3b function `GetGamepadInstructions(Item[], context)`,
+  passed as a closure until 9c3b exists. `CanExecuteCommand` is `SlotEnv::can_execute_command()` (the flag
+  `PlayerInput.AllowExecutionOfGamepadInstructions`, default true, PlayerInput.cs 339).
+- `SlotHost` (trait, implemented by the caller on the real items) holds the three operations that change or read the mouse
+  item through item code: `mouse_item()`, `swap_equip_mouse_item()` (`ItemSlot.SwapEquip(ref Main.mouseItem)`),
+  `quick_transfer_mouse_item_if_room()` (the `ItemSpace(...).CanTakeItemToPersonalInventory` check and `GetItem`, cs 4636-4638),
+  and `item_can_stack(a, b)` (`Item.CanStack`). `mouse_item()` is read again after the swap, as vanilla's second grapple
+  test (cs 4639) reads the swapped item.
+- `SlotEffect` (out values, in vanilla's order): `CraftQuick { recipe }` (`CraftingRequests.CraftItem(recipe, 1, quickCraft:
+  true)`, the 9e2 kind 11 quick-craft bit approved 2026-12-17), `LockGamepadButtons("Grapple")` (cs 4641, applied by the
+  caller with `player_input_profiles::lock_gamepad_buttons`), `TryRevertingToMouseMode` (cs 4642).
+- Fast use and building mode reuse 9a4a: `try_entering_fast_use_mode` calls `fast_use_memory.try_start_for_mouse` or
+  `try_start_for_item_slot` (the bodies of `PlayerInput.TryEnteringFastUseModeFor*`, PlayerInput.cs 638-646);
+  `try_entering_building_mode` calls `InputState::enter_building_mode` (PlayerInput.cs 653-668). The text is `build_command`
+  of 9a6 with the gamepad UI's `QuickMount` binding.
+- `SlotEnv` scalars: `steam_deck_is_used` (false, D3), `navigator_in_use`, `in_guide_craft_menu`, `focus_recipe` (the recipe
+  index of `Main.recipe[Main.availableRecipe[Main.focusRecipe]]`), `recipe_create_item`, `recipe_can_take_to_personal`,
+  `has_locked_inventory`, `stack_split` and `stack_delay` (in/out), `quick_craft_stack_split` (out), `sequenced_craft_current`
+  (in/out, the 9c2 field's value).
+
+**Tests (`timeout 100 cargo test --release --lib -p trs_input`: 365 passed, 0 failed, 1 ignored; 337 before, 28 new)**
+- `point_table_for_every_context_and_60_slots`: 36 contexts (7, 22, 35 excepted, below) x 5 arrays x 60 slots x demon heart
+  shown or hidden x starting row 0 or 2; the expected value is a per-context function with the C# line cited in the test.
+  `unknown_contexts_give_minus_one`; `demon_heart_column_moves_to_eight_only_when_hidden`; `array_identity_gates_dye_contexts`.
+- `craft_contexts_follow_the_shortcuts_with_their_overrides` (context 22 small over big, context 35 big over small, both -1);
+  `context_7_and_the_new_crafting_ui_and_the_highlight` (1500 or 20020, material index, the highlighted fancy UI slot gives
+  `CurrentPoint` for every slot of contexts 29, 34, 41); `chest_rows_subtract_the_starting_row`;
+  `slot_points_table_matches_the_function`; `point_constants_are_the_vanilla_values`.
+- `short_overloads_delegate_with_the_static_slot_array`; `can_execute_command_is_the_allow_flag`;
+  `simulated_click_action_depends_on_the_steam_deck_only` (the four cases of cs 4509-4513).
+- Quick craft: `quick_craft_pressed_with_empty_split_starts_a_craft_and_the_split`;
+  `quick_craft_held_with_a_split_running_does_nothing_but_the_text`;
+  `quick_craft_held_at_one_refreshes_to_stack_delay_and_needs_the_sequence`;
+  `quick_craft_compares_with_the_focus_recipe_not_the_parameter`; `quick_craft_is_none_when_the_mouse_holds_an_item_or_no_room`.
+- Craft slot strings: `craft_slot_is_empty_in_the_guide_menu`; `craft_slot_with_an_empty_mouse_shows_the_two_mouse_buttons`
+  (`<A>/<B>: T(LegacyMisc.72)` then the grapple text); `craft_slot_equip_swap_on_grapple_press_with_one_item` (the swap, the
+  lock and the revert, then the mouse line on the swapped item); `craft_slot_stacking_line_needs_prefixes_stack_and_room`.
+- Fast use and building: `fast_use_from_the_mouse_item_arms_the_memory_on_press`;
+  `fast_use_from_an_inventory_slot_only_in_context_zero_with_an_empty_mouse`; `fast_use_without_a_press_shows_the_text_only`;
+  `building_item_text_follows_the_three_rules_and_press_enters_the_mode` (LegacyMisc 60, 61, 63; PlaySound 10);
+  `building_mode_is_not_entered_without_a_press_or_for_a_non_building_item`; `building_item_predicate_needs_stack_style_and_use_time`;
+  `mouse_item_wins_over_the_slot_for_the_building_text`.
+- Strings in the tests use a fake lookup (`T(key)` for text, `<key>` for a glyph), so the expected strings are the `build_command`
+  shape (`<glyph>: text   `), not vanilla's localized text.
+
+**Build:** `cargo build --release --workspace` (from `rust/`): finished, no error. `python3 tools/gen-gamepad-ids.py --check`: up
+to date (no generated file changed). `trs_input` lib test warning `handle_pressing_threedS_selects_then_cycles_off` (snake case)
+is older than this sub-step and is not from `item_slot_gamepad.rs`.
+
+**Not run**
+- No vanilla dump of `GetGamepadPointForSlot` (the brief's check "equals a vanilla dump" is owed at 9f1, as the T3 extension:
+  the `UiLinkProbe` gets a point-table mode that calls the function for the 60 slots and every context). Not written here
+  either: no C# probe was added, so there is nothing to build.
+- No pristine-parse test of the switch: the expected values are per-context functions with the cited C# lines (the brief allowed
+  hand-derived rows). A parser of `case N:` blocks would need the conditions read too; not built.
+- No probe, oracle, sweep or play test (compile-only rule, memory "port now, validate later").
+
+**Gaps and open questions**
+1. 9c2 is not rewired: `LinkFacts.slot_points` is still filled by the caller. The wiring is `slot_points_for(...)` at the caller.
+   The helpers in `links_initializer.rs` were not changed (the note allowed it).
+2. The `SlotEnv` and `InputEnv` both describe the mouse item and the inventory slot. The caller must keep `InputEnv.mouse_item`
+   and `local_player.inventory[slot]` equal to the `SlotItem`s passed in, or the fast use and building functions see two
+   different items. Checked by test only in the fixture case.
+3. `CanBeQuickUsed` (Item.cs 410-~430, reads `ItemID.Sets.CanBeQuickusedOnGamepad` and the item's heal and use fields),
+   `CanBeEquipped` (Item.cs 1160), `CanHavePrefixes` (Item.cs 494) and `Item.CanStack` are the caller's values here, not ported.
+   They belong with the item port (9e/9f), not this sub-step.
+4. `SwapEquip` and `GetItem(..., QuickTransferFromSlot)` are behind `SlotHost`; the caller implements them with vanilla's item code.
+5. The lock (`LockGamepadButtons("Grapple")`) is returned as an effect: the caller applies it after the call. Nothing later in
+   the same call reads it, so the order is safe.
+
+**Vanilla differences:** none intended. The Steam Deck condition of `CanDoSimulatedClickAction` is kept but its flag is false
+(D3), so the result is always true in 1.0.
+
+**Handoff to the next sub-step (9c3b: `GetGamepadInstructions(Item[], context, slot)`, cs 3983-4506)**
+- The array overload's `Item` fields: use `SlotItem` (this file) for the item facts, add the fields the array overload reads
+  in 9c3b's own struct if they are not here (the instruction rules read `ItemID.Sets` and the `Main` mode values).
+- The short overloads already call the array overload through the closure of `gamepad_instructions_context` /
+  `gamepad_instructions_ref`: 9c3b's function plugs in there.
+- The craft-slot helper (`get_craft_slot_gamepad_instructions`) is what the craft context of 9c3b calls for context 22/35/7
+  (the C# array overload calls it from its craft branch; check the call sites in cs 3983-4506 when 9c3b starts).
+- Before 9c3b: decide where `SlotHost` is implemented (the caller's item code). 9c3b takes the same `SlotHost` for any swap.
+- Owed at 9f1: the vanilla dump of `GetGamepadPointForSlot` (T3 extension) and the 30 instruction fixtures of 9c3b.
