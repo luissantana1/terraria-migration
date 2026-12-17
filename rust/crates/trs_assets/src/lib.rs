@@ -7,6 +7,7 @@
 //! - [`xnb`]: the container (versions 4 and 5, LZX).
 //! - [`Texture`], [`Font`] (ReLogic's `DynamicSpriteFont`), [`Sound`]: the object readers.
 //! - [`stream`]: the asset thread that reads and decodes off the render thread.
+//! - [`xact`]: the XACT wave bank reader (music; plan 70, step 8h1).
 //! - [`atlas`]: edge extrusion for the texture atlas (the packer is `trs_render::atlas`).
 
 pub mod atlas;
@@ -16,6 +17,7 @@ pub mod root;
 pub mod sound;
 pub mod stream;
 pub mod texture;
+pub mod xact;
 pub mod xnb;
 
 pub use font::{Font, Glyph, Placed};
