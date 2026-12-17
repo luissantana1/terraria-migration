@@ -71,6 +71,8 @@
 pub mod controls;
 pub mod enums;
 pub mod gamepad_ids_gen;
+pub mod gamepad_helper;
+pub mod pages_char_create;
 pub mod gamepad;
 pub mod controls_glue;
 pub mod hotbar_controls;
