@@ -696,3 +696,92 @@ no snapshot, no input bit, no CALL op, no new dependency.
 `KeyConfiguration::read_preferences` and `write_preferences` with `OrderedMap` for the JSON reader and writer, and
 `PlayerInputProfile` builds on `TriggersSet` and `KNOWN_TRIGGERS`. Regenerate `triggers_gen.rs` and `trigger_names.rs` with
 `python3 tools/gen-input-triggers.py` only if the C# changes; the test in `triggers.rs` fails first if they drift.
+
+## 9a2 status (2026-12-17)
+
+Code commit 9f0d591 (explicit paths). This status: a second commit. Scope as the split table's row 9a2 (not split), with
+D2 as answered on 2026-12-17 (keycode only, no scancode table, no scancode fallback). No vanilla change, no snapshot, no
+input bit, no CALL op, no new dependency.
+
+**Route taken: the FNA source, not the DLL reflection.** The brief's reflection route is not runnable here: `mono` is not on
+PATH, and the game's `FNA.dll` is hosted by the Mono runtime, so the reflection probe cannot run in this session. This is the
+brief's fallback, and nothing was worked around. The names and values come from FNA's `src/Input/Keys.cs`, `Buttons.cs`,
+`ButtonState.cs` at revision `ee5f78df57d5f76fe48991ad99bff92b9eac2c91` (MS-PL, reference only; raw files read, no copy kept
+in the repo). The DLL cross-check is written, not run: `tools/gen-input-tables.sh` and
+`csharp/spike/headless/InputTablesProbe.cs`.
+
+**Files**
+- `tools/gen-input-tables.py` (new): reads the four FNA files (fetched into `reports/fna-src/<revision>/` when missing, or
+  `--fna-dir`) and the SDL3 headers (`--sdl-include`, default `/usr/include/SDL3`: `SDL_keycode.h`, `SDL_gamepad.h`), and writes
+  `xna_gen.rs`. It stops on any count or parse mismatch (160 enum lines in Keys; 130 `INTERNAL_keyMap` entries; 21 gamepad
+  blocks; a duplicate keycode or value). `--check` re-derives and compares; `--dll-dump FILE` compares a reflection dump.
+- `rust/crates/trs_input/src/xna_gen.rs` (generated, 948 lines): `Keys` (160 variants, `#[repr(i32)]`, `ALL`, `name`,
+  `from_name`, `value`, `from_value`), `ButtonState` (the same shape), `BUTTON_NAMES` (31 `(name, bit)`), `SDL_KEYCODE_KEYS`
+  (130 `(u32 keycode, Keys)`, sorted), `SDL_GAMEPAD_BUTTON_NAMES` (SDL3 names and values, INVALID and COUNT left out),
+  `SDL_GAMEPAD_BUTTON_BITS` (21 `(sdl button, Buttons bit, needs big-button capability)`).
+- `rust/crates/trs_input/src/xna.rs` (new, hand-written): `keys_from_sdl_keycode`, `gamepad_buttons_for(sdl_button,
+  has_big_button)`, `button_name`, `button_from_name`, `GAMEPAD_LOOP_SKIP_MASK = 0x7FE0_0000` (2145386496), and 11 tests.
+- `rust/crates/trs_input/src/lib.rs`: the two modules and the doc lines.
+- `tools/gen-input-tables.sh` (new, not run): builds `InputTablesProbe` with the SDK's csc (as `build-fna-probe.sh` does),
+  runs it under `$MONO` (default `mono`) on a scratch copy of `runtime/FNA.dll`, then runs `--dll-dump`.
+- `csharp/spike/headless/InputTablesProbe.cs` (new, not compiled): prints `KEY|BUTTON|STATE <name> <value>` by reflection on
+  the FNA assembly.
+
+**Tests and checks run**
+- `python3 tools/gen-input-tables.py --check`: `up to date: 160 keys, 31 buttons, 130 keycode entries, 21 gamepad blocks`.
+- `cargo build --release --workspace` (from `rust/`): exit 0; no warning from `trs_input`.
+- `timeout 100 cargo test --release --lib -p trs_input`: 49 passed, 0 failed (38 before 9a2; 11 new): every `Keys` value and
+  name round trips (160), every `Buttons` name and bit round trips (31, each one bit), `ButtonState` 0/1, the mask literal
+  (`2145386496` = `0x7FE00000`, with the stick, trigger and paddle bits on the right side of it), 42 keycode spot checks
+  (letters, digits, space, Enter, Escape, Back, Tab, the arrows, keypad 0 and Enter, F1, F12, F24, the modifiers, the
+  locks, the navigation keys, the OEM keys), the six character entries (`²`, `|`, `+`, `ø`, `æ`, `é`), unmapped keycodes
+  (`SDLK_UNKNOWN`, `0x7FFFFFFF`, a scancode value with no entry) give `Keys::None`, the keycode table is sorted and unique,
+  the gamepad map for every mapped SDL3 button, `MISC1` with and without the big-button capability, and every unmapped
+  SDL3 button (GUIDE, MISC2 to MISC6) gives 0.
+- Self-test of `--dll-dump` (scratch files, not in the repo): a dump made from the generated tables agrees (exit 0); the same
+  dump with one value changed fails with `KEY differs` (exit 1). This tests the comparison code, not the DLL.
+
+**Not run**
+- `tools/gen-input-tables.sh` and `InputTablesProbe.cs`: not compiled, not run (no mono host). Before the user's go, the
+  probe's Mono BCL calls (`Enum.GetNames`, `Enum.Parse`, `Convert.ToInt64`, `Assembly.LoadFrom`) are standard, and the csc
+  references are the ones `build-fna-probe.sh` uses.
+- The T2 comparison (the expected `Keys` for each synthetic SDL key against FNA's measured output): T2 is not run, so the
+  keycode table is checked against FNA's source text only, not against a measured FNA run.
+- The fetch path of the generator (no network fetch was made; the run used the four files saved in the scratch folder).
+- The scancode table (`INTERNAL_scanMap`): not generated, on purpose (D2, 2026-12-17).
+
+**Spot check note.** `fna_facts.md` lists only the odd keycode entries (`²`, `|`, `+`, `ø`, `æ`, `é`, `SDLK_LESS`), not the
+whole table. The 42 spot checks are therefore against FNA's `INTERNAL_keyMap` lines (the SDL3 backend, same file as the
+generator) and the SDL3 header values, not against `fna_facts.md` alone.
+
+**Caller inputs and outputs**
+- Inputs: an SDL3 keycode (`u32`, the `SDLK_*` value) and an SDL3 gamepad button (`u32`, `SDL_GamepadButton` value) plus the
+  controller's big-button capability (`bool`). No SDL type.
+- Outputs: `Keys` (`Keys::None` when unmapped); `u32` `Buttons` bits (0 when FNA does not map the button); names and values
+  for the profile files (`Keys::from_name`, `button_from_name`).
+- For 9b1: `keys_from_sdl_keycode` takes the keycode. For 9b3: `gamepad_buttons_for` with the capability flag. For 9a5: the
+  `GAMEPAD_LOOP_SKIP_MASK`.
+
+**Client-kept structs:** none. (The tables are constants.)
+
+**Vanilla differences:** none. The tables are unused by the sim until 9a4/9a5 and the 9b glue.
+
+**Gaps and open questions**
+1. The plan row and the split table cite `PlayerInput.cs` 1047 for the mask; in this pristine tree the literal is at line 1028
+   (`int num = 2145386496;`), and the loop reads the buttons from there on. Plan text not changed here; the code uses the literal.
+2. The reflection cross-check is still owed (see Not run). The generated names come from the source at the pinned revision;
+   they equal the DLL only if the installed `FNA.dll` was built from that revision. The T2 probe prints the SDL version and
+   would show a mismatch in the key rows.
+3. `SDL_GAMEPAD_BUTTON_NAMES` includes SDL3's MISC2 to MISC6 (values 21 to 25). FNA maps none of them, so they give 0.
+4. The keycode `SDLK_LESS` (`<`, 0x3C) maps to `OemBackslash` in FNA, which is kept as written.
+
+**Handoff to 9a3 and later**
+- 9a3a and 9a3b: the profile file stores `Keys` and `Buttons` names; use `Keys::from_name` and `button_from_name` for loading,
+  `name()` for saving. A name that is not in the table is a load error in the port only if vanilla fails on it (check
+  `PlayerInputProfile` when it is built; not decided here).
+- 9a4: `keys_from_sdl_keycode` is not used there; the `Keys` values feed `KeyConfiguration`, which compares names as strings
+  today (9a1).
+- 9a5: `GAMEPAD_LOOP_SKIP_MASK` and `Buttons` bits for the button loop; the double dead-zone test (fna_facts.md) is 9a5's.
+- 9b1/9b3: call `keys_from_sdl_keycode` and `gamepad_buttons_for` from `trs_platform`; no scancode path.
+- To regenerate: `python3 tools/gen-input-tables.py` (fetches the FNA files if `reports/fna-src/<revision>/` is missing); check
+  with `--check`; the cross-check with `tools/gen-input-tables.sh` on the user's go.
