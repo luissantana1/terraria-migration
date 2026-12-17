@@ -5,5 +5,5 @@ edition.workspace = true
 publish.workspace = true
 
 # The GameInput port (plan 71, step 9): pure Rust, no SDL, no I/O, no dependency. Parts so far: the scripted raw-input
-# replay harness that shares its script and dump format with the vanilla probe (9a0a).
+# replay harness that shares its script and dump format with the vanilla probe (9a0a), and the trigger data model (9a1).
 [dependencies]

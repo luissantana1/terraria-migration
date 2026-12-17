@@ -10,7 +10,16 @@
 //! Modules so far:
 //! - `replay`: the scripted raw-input format (`tools/input-check/*.tsv`, read by the vanilla `InputProbe`) and the
 //!   per-tick dump line that the probe and this harness both print, compared by `tools/input-check.py` (plan 71, T1).
+//! - `enums` (`InputMode`, `CursorMode`, `PresetProfiles`), `trigger_names` (generated `TriggerNames`), `triggers_gen`
+//!   (generated `KNOWN_TRIGGERS` and the 60 `TriggersSet` accessors), `triggers` (`TriggersSet`, `TriggersPack`,
+//!   `OrderedMap`) and `key_config` (`KeyConfiguration`): the data model (plan 71, 9a1). Generator:
+//!   `tools/gen-input-triggers.py` (`--check` to verify).
 //!
 //! Mod-ready rule 1: no key or button count is assumed outside the generated name tables (9a2).
 
+pub mod enums;
+pub mod key_config;
 pub mod replay;
+pub mod trigger_names;
+pub mod triggers;
+pub mod triggers_gen;
