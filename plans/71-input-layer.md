@@ -5551,3 +5551,61 @@ staged `pages_inventory.rs` was not built alone.
 
 **Handoff:** pages 0, 1, 3, 8, 13, 16, 17, 1001, 1003 and 1005 match, read-backs match. The residual is pages 9 and 23 (13 rows
 each), the other probe agent's pages; start from `banners_small` (page 9 `current`) and `banners_big` (page 23 `left`/`valid`).
+
+## Probe run C4 status (2026-12-17)
+
+Scope: the two residuals of run C2/C3 (page 9 `banners_small` `current`, page 23 `banners_big` `left` and `valid`). Scratch
+only: the probe built from the real `host/`, `csharp/` and `tools/` sources into `probeC4/` (copy of the build script with `OUT`
+changed, copy of the run folder, the TSV copied to `probeC4/script.tsv`); a traced copy of the probe (navigator statics printed
+per page update, banner rows only) was used to read the cause and is not committed. No real saves, sandbox or `input profiles.json`.
+`pgrep` clean after the runs.
+
+**Causes (read from the C# and the trace; the brief's guess was wrong for page 23)**
+1. Page 9 `banners_small` `current` (1500 vanilla, 1501 Rust): a probe-state effect, not a page rule. `ResetBase` closes the open
+   crafting UI (`NewCraftingUI.OnDeactivate`, cs 919-923: `ChangePoint(1500)`), which leaves the navigator's `OverridePoint` at 1500
+   and `OldPage` at 9. The probe never runs the navigator tick that clears `OverridePoint` (UILinkPointNavigator.cs 312), so page 9's
+   step rule (cs 1186, `OverridePoint == -1`) was skipped in vanilla. The Rust side has no close, so it took the step.
+2. Page 23 `banners_big` `valid` and `left` (vanilla invalid, `left` 0): the writer is not `uILinkPage9.EnterEvent` (that is page 22;
+   its enter, cs 2024-2027, is not reached in this row). The trace shows page 9's own update calling `ChangePoint(1501)` (cs 1206-1208)
+   while the navigator is on page 1000: `ProcessChanges` (cs 535-556) switches to page 9 and runs `cp11.EnterEvent` (cs 1294-1296),
+   which sets `Main.PipsUseGrid = false`. Page 23 then fails `IsValid` (cs 2063). The Rust harness called each page directly, so
+   a `ChangePoint` only queued a point request and never switched the page.
+
+**Fixes (commit 32f08c2; explicit paths: `UiLinkProbe.cs`, `link_navigator.rs`, `pages_inventory.rs`)**
+- Rust `link_navigator.rs`: `probe_valid_and_update(cx, id)`: `IsValid()` then `Update()` through the navigator's view (the same
+  `call_page` that the navigator's own calls use), so a page handler's `ChangePoint` runs `ProcessChanges`.
+- Rust `pages_inventory.rs` `run_page_script`: each row sets the navigator's `current_page`, `old_page` and `override_point` from the
+  row base (page 0, OldPage 1000, no override) and the keys, runs the page loop through `probe_valid_and_update`, and reads the three
+  statics back into the facts after each page (the page rules read them there).
+- Probe `UiLinkProbe.cs` `ResetBase`: the crafting close is undone after it (page 9's point kept, `OverridePoint` -1, `OldPage` 1000,
+  `PipsUseGrid` false), so the row starts from the base. This is a probe-state decision: the rows carry only their own keys and the
+  Rust side has no close model. Decision for the user if the close itself is to be modelled instead (a row after an open crafting UI).
+- Tests (derived from the C#, not the dump): `banners_big_page_9_change_point_enters_page_9_and_clears_the_grid` (cs 1206-1212,
+  1294-1296, 2063) and `banners_small_row_keeps_page_9_and_page_23_stays_invalid_without_the_grid` (cs 1206-1208, 2063).
+
+**Results** (`tools/ui-pages-check.py`, all 31 pages, 57 rows each; the read-back keys: 1,176)
+
+| Page | Rows matched before (C3) | Rows matched now | Fix | Residual |
+|---|---|---|---|---|
+| 9 craft small | 44/57 | 57/57 | 1, 2 | none |
+| 23 banners big | 44/57 | 57/57 | 2 | none |
+| every other page (0-8, 10-22, 24, 1000-1005) | 57/57 | 57/57 | none (the navigator change is covered by the same rows) | none |
+
+Totals: 57 of 57 state rows equal in full (716,604 Rust lines against vanilla); read-back: 1,176 keys, 0 differ. Vanilla dump:
+`probeC4/vanilla-pages.raw`; Rust dump: `probeC4/rust-pages.dump`; TSV copy: `probeC4/script.tsv`.
+
+**Tests:** `timeout 500 cargo test --release --lib -p trs_input`: 747 passed, 0 failed, 4 ignored (was 745; +2 new). `cargo build
+--release --workspace`: finished. The probe built with `csc` 0 errors (warnings 715, the same as before).
+
+**Not run:** no oracle, sweep, play or hash run. The traced copy (`[trace]` lines) was run once to read the cause; the committed
+probe file has no trace lines. The scratch probe's `ResetBase` comment wording differs from the committed one (code identical).
+
+**Open questions**
+1. Modelling the crafting close (`OnDeactivate` `ChangePoint(1500)`) in the Rust page harness instead of undoing it in the probe base:
+   decide whether the probe base or the Rust model should carry the close (the close also enters page 9 in vanilla).
+2. The probe runs every valid page's `Update()` each row, which the real navigator does not (it updates `CurrentPage` only). The page
+   switches that follow (page 9 entering from page 1000) are a consequence of that probe loop, so they are compared as the probe
+   defines them, not as a live game tick.
+
+**Handoff:** the page dumps match for all 31 pages (57/57 rows, read-back 0). Next: the open questions above, then the visual and
+play checks, which stay with the user.
