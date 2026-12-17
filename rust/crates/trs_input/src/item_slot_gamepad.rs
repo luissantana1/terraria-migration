@@ -1015,4 +1015,43 @@ mod tests {
         assert_eq!(s, "<Y>: T(LegacyMisc.60)   ");
     }
 
+
+    /// Ignored; plan 71 probe pass E3d. The slot point ids of `ItemSlot.GetGamepadPointForSlot` (cs 2989-3119) for the cases of
+    /// `csharp/spike/headless/LinkPointScaleProbe4.cs` (`RunSlots`), in the same order and with the same facts (a default
+    /// player: no demon heart, no crafting UI, the start shortcuts). Each line is `[lp4] case=slot_<name> slot=<n> id=<id>`
+    /// (`id=-1` when the point is -1, which vanilla does not record). Run with `TRS_LINKPOINT_SLOTS=<file> cargo test --release
+    /// -p trs_input --lib -- --ignored write_group2_slot_point_ids`. The positions are checked in trs_ui (`slot_link_point`).
+    #[test]
+    #[ignore]
+    fn write_group2_slot_point_ids() {
+        let Ok(path) = std::env::var("TRS_LINKPOINT_SLOTS") else { return };
+        let sc = Shortcuts::default();
+        let f = facts(&sc, false, 0);
+        let cases: [(&str, i32, SlotArray, &[i32]); 15] = [
+            ("inventory", 0, SlotArray::Inventory, &[0, 9, 10, 49]),
+            ("coins", 1, SlotArray::Inventory, &[50, 53]),
+            ("ammo", 2, SlotArray::Inventory, &[54, 57]),
+            ("armor", 8, SlotArray::Armor, &[0, 9, 10]),
+            ("armor_social", 10, SlotArray::Armor, &[10, 19]),
+            ("dye", 12, SlotArray::Dye, &[0, 9]),
+            ("miscdyes", 33, SlotArray::MiscDyes, &[0, 2]),
+            ("chest", 4, SlotArray::Null, &[0, 5]),
+            ("bank", 3, SlotArray::Null, &[0, 5]),
+            ("bank32", 32, SlotArray::Null, &[0, 5]),
+            ("shop", 15, SlotArray::Null, &[0, 5]),
+            ("hotbar", 13, SlotArray::Inventory, &[3]),
+            ("trash", 6, SlotArray::Null, &[0]),
+            ("reforge", 5, SlotArray::Null, &[0]),
+            ("guide", 7, SlotArray::Null, &[0]),
+        ];
+        let mut text = String::new();
+        for (name, context, array, slots) in cases {
+            for &slot in slots {
+                let id = gamepad_point_for_slot(&f, array, context, slot);
+                text.push_str(&format!("[lp4] case=slot_{name} slot={slot} id={id}\n"));
+            }
+        }
+        std::fs::write(path, text).unwrap();
+    }
+
 }

@@ -57,15 +57,16 @@ pub fn slot_link_point(point: i32, position: [f32; 2], background_size: [f32; 2]
 mod tests {
     use super::*;
 
-    /// Hand derivation for the slot producer (ItemSlot.cs 2483, 2780): background 56 x 56, `inventoryScale` 0.85, slot at
-    /// (20, 20): vector = 56 * 0.85 = 47.6, times 0.75 = 35.7, so the point is (55.7, 55.7). `stored` multiplies by the UI
-    /// scale: 1.0 gives 55.7; 1.5 gives 83.55; 2.0 gives 111.4 (all to 1e-3, the f32 values of 0.85 and 0.75).
+    /// Hand derivation for the slot producer (ItemSlot.cs 2483, 2780): background 52 x 52 (`Images/Inventory_Back`, the real
+    /// size), `inventoryScale` 0.85, slot at (20, 20): vector = 52 * 0.85 = 44.2, times 0.75 = 33.15, so the point is (53.15,
+    /// 53.15). `stored` multiplies by the UI scale: 1.0 gives 53.15; 1.5 gives 79.725; 2.0 gives 106.3. These are the vanilla
+    /// values of plan 71 probe pass E3d (`[lp4] case=slot_inventory slot=0`, all contexts of that pass gave the same).
     #[test]
     fn slot_point_is_the_hand_value_at_three_ui_scales() {
-        let p = slot_link_point(0, [20.0, 20.0], [56.0, 56.0], 0.85).unwrap();
+        let p = slot_link_point(0, [20.0, 20.0], [52.0, 52.0], 0.85).unwrap();
         assert_eq!(p.id, 0);
-        assert!((p.position[0] - 55.7).abs() < 1e-3 && (p.position[1] - 55.7).abs() < 1e-3, "{:?}", p.position);
-        for (scale, want) in [(1.0f32, 55.7f32), (1.5, 83.55), (2.0, 111.4)] {
+        assert!((p.position[0] - 53.15).abs() < 1e-3 && (p.position[1] - 53.15).abs() < 1e-3, "{:?}", p.position);
+        for (scale, want) in [(1.0f32, 53.15f32), (1.5, 79.725), (2.0, 106.3)] {
             let s = p.stored(scale);
             assert!((s[0] - want).abs() < 1e-2 && (s[1] - want).abs() < 1e-2, "scale {scale}: {s:?}");
         }

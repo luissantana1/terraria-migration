@@ -14,7 +14,7 @@
 //! whether or not the button is hovered.
 //!
 //! Gaps: the English tooltip text has the `{InputTrigger_InteractWithTile}` placeholder; the caller fills it (out value is the key).
-//! The real `ChestStack_N` sizes are not in this checkout; the tests use a 40 x 40 fixture.
+//! The tests use the real `ChestStack_N` size (32 x 30, read from the game's content; plan 71 probe pass E3d).
 
 use trs_render::ui::{Dst, UiBatch, UiError};
 
@@ -165,12 +165,14 @@ mod tests {
     use trs_render::{Blend, SpriteSampler, TextureId};
 
     /// Fixture size of every `ChestStack_N` (the real size is not in this checkout).
-    const FIXTURE: u32 = 40;
+    /// The real chest stack texture size (`Images/UI/ChestStack_0..3`, 32 x 30; Main.cs 42848-42849 read it for the link point).
+    const FIXTURE_W: u32 = 32;
+    const FIXTURE_H: u32 = 30;
 
     fn setup() -> (UiBatch, Assets) {
         let mut assets = Assets::new();
         for name in CHEST_STACK_TEXTURES {
-            assets.add(name, FIXTURE, FIXTURE);
+            assets.add(name, FIXTURE_W, FIXTURE_H);
         }
         let mut batch = UiBatch::new();
         batch.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
@@ -201,14 +203,14 @@ mod tests {
 
     #[test]
     fn the_link_point_is_the_hand_value_at_three_ui_scales() {
-        // 498 + 40 * 0.75 = 528; 244 + 30 = 274.
+        // 498 + 32 * 0.75 = 522; 244 + 30 * 0.75 = 266.5 (the real 32 x 30 texture; E3d probe: the vanilla values).
         let (mut batch, assets) = setup();
         let mut st = StackToChestsState::default();
         let out = stack_to_chests(&mut batch, &assets, &mut st, &open([0, 0])).unwrap();
         let p = out.link_point.expect("301 is recorded in the gate");
         assert_eq!(p.id, 301);
-        assert_eq!(p.position, [528.0, 274.0]);
-        for (ui, want) in [(1.0_f32, [528.0, 274.0]), (1.5, [792.0, 411.0]), (2.0, [1056.0, 548.0])] {
+        assert_eq!(p.position, [522.0, 266.5]);
+        for (ui, want) in [(1.0_f32, [522.0, 266.5]), (1.5, [783.0, 399.75]), (2.0, [1044.0, 533.0])] {
             assert_eq!(p.stored(ui), want, "ui {ui}");
         }
     }
@@ -217,11 +219,11 @@ mod tests {
     fn the_hit_test_is_inclusive_on_both_edges() {
         let (mut batch, assets) = setup();
         let mut st = StackToChestsState::default();
-        // The box is 498..=538 by 244..=284 (the 40 x 40 fixture).
-        let out = stack_to_chests(&mut batch, &assets, &mut st, &open([538, 284])).unwrap();
+        // The box is 498..=530 by 244..=274 (the real 32 x 30 texture; vanilla tests `<= num81 + num83`).
+        let out = stack_to_chests(&mut batch, &assets, &mut st, &open([530, 274])).unwrap();
         assert!(out.mouse_interface);
         let mut st = StackToChestsState::default();
-        let out = stack_to_chests(&mut batch, &assets, &mut st, &open([539, 284])).unwrap();
+        let out = stack_to_chests(&mut batch, &assets, &mut st, &open([531, 274])).unwrap();
         assert!(!out.mouse_interface);
         let mut st = StackToChestsState::default();
         let out = stack_to_chests(&mut batch, &assets, &mut st, &open([498, 244])).unwrap();

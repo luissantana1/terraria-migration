@@ -437,3 +437,189 @@ fn builder_records_ruler_only_at_three_ui_scales() {
     assert_points(&out.link_points, &[(6001, [12.1, 79.1]), (6000, [15.6, 58.3])]);
     assert_eq!(out.icon_count, 2);
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Plan 71, probe pass E3d (group 2): the link points of the builder toggles (6000+), the info icons (1558+), the inventory's
+// stack button (301), sort button (302), the advisor card (1570) and the buff icons (9000+) at UI scales 1.0, 1.5 and 2.0. The
+// cases are those of csharp/spike/headless/LinkPointScaleProbe4.cs (the same inputs; the buff cases on page 2). Ignored; run with
+// `TRS_LINKPOINT_DUMP4=<file> cargo test --release --lib -p trs_ui --test inworld2 -- --ignored write_group2_linkpoint_dump`.
+// The advisor card's inputs (num41 708 = 800 - 92, num42 463 = 174 + 6 * 56 * 0.85 truncated, + 4 for slots above 2) are the
+// vanilla intermediates of the 800-wide case, not recomputed here.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+fn e3d_push(text: &mut String, scale: f32, case: &str, ids: &[i32], links: &[trs_ui::link_points::LinkPointOut]) {
+    for &id in ids {
+        match links.iter().find(|p| p.id == id) {
+            Some(p) => {
+                let q = p.stored(scale);
+                text.push_str(&format!("[lp4] scale={scale} case={case} id={id} pos={},{}\n", q[0], q[1]));
+            }
+            None => text.push_str(&format!("[lp4] scale={scale} case={case} id={id} pos=unset\n")),
+        }
+    }
+}
+
+fn e3d_no_text(_: i32) -> Option<String> {
+    None
+}
+
+fn e3d_not_melee(_: i32) -> bool {
+    false
+}
+
+fn e3d_no_flags(_: i32) -> u8 {
+    0
+}
+
+#[test]
+#[ignore]
+fn write_group2_linkpoint_dump() {
+    use trs_ui::achievement_advisor::{inventory_link_point, AdvisorSlotIn};
+    use trs_ui::equip_page_buffs::{draw_equip_page_buffs, EquipBuffsLayout, MAX_BUFFS};
+    use trs_ui::inworld::{BarLabels, BarPlayer, BarsUi, InventorySortInput, InventorySortState};
+    use trs_ui::link_points::LinkPointOut;
+    use trs_ui::stack_to_chests::{stack_to_chests, StackToChestsInput, StackToChestsState, CHEST_STACK_TEXTURES};
+    let Ok(path) = std::env::var("TRS_LINKPOINT_DUMP4") else { return };
+    let mut a = assets();
+    for t in 1..=8 {
+        a.add(&format!("Images/Buff_{t}"), 32, 32);
+    }
+    // The chest stack buttons are the real 32 x 30 (Main.cs 42848-42849 read TextureAssets.ChestStack).
+    for name in CHEST_STACK_TEXTURES {
+        a.add(name, 32, 30);
+    }
+    trs_ui::inworld::add_inventory_sort_textures(&mut a);
+    let fonts = synthetic_fonts();
+    let builder_ids: Vec<i32> = (6000..6012).collect();
+    let info_ids: Vec<i32> = (1558..1570).collect();
+    let inv_ids: Vec<i32> = [301, 302, 1570].into_iter().chain(9000..9016).collect();
+    let all_gates = BuilderGates { info_acc_mech_show_wires: true, auto_paint: true, auto_actuator: true, unlocked_biome_torches: true };
+    let status_all: [u8; 12] = [0, 1, 0, 1, 1, 2, 3, 0, 1, 1, 1, 0];
+    let bi = BuilderUi { player_inventory: true, mouse: [300, 200], ..BuilderUi::default() };
+    let mut text = String::new();
+    for scale in [1.0f32, 1.5, 2.0] {
+        // builder_all and builder_ruler (cs 48663-48940 with the two side icons).
+        let mut b = UiBatch::new();
+        b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+        let out = builder_toggles(&mut b, &a, [10.0, 77.0], &status_all, true, true, &all_gates, -1, &bi, &builder_labels()).unwrap();
+        b.end().unwrap();
+        e3d_push(&mut text, scale, "builder_all", &builder_ids, &out.link_points);
+        text.push_str(&format!("[lp4] scale={scale} case=builder_all BUILDERACCCOUNT={} INFOACCCOUNT=0\n", out.icon_count));
+
+        let mut b = UiBatch::new();
+        b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+        let out = builder_toggles(&mut b, &a, [10.0, 77.0], &[0; 12], true, false, &BuilderGates::default(), -1, &bi, &builder_labels()).unwrap();
+        b.end().unwrap();
+        e3d_push(&mut text, scale, "builder_ruler", &builder_ids, &out.link_points);
+        text.push_str(&format!("[lp4] scale={scale} case=builder_ruler BUILDERACCCOUNT={} INFOACCCOUNT=0\n", out.icon_count));
+
+        // info_closed and info_open (cs 48048-48570).
+        for (case, ui) in [("info_closed", info_ui(false, false)), ("info_open", info_ui(true, true))] {
+            let mut b = UiBatch::new();
+            b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+            let out = info_accessories(&mut b, &a, &fonts, &info_with(3, 1, false), &InfoWorld::default(), &ui, &labels(), &other).unwrap();
+            b.end().unwrap();
+            e3d_push(&mut text, scale, case, &info_ids, &out.link_points);
+            text.push_str(&format!("[lp4] scale={scale} case={case} BUILDERACCCOUNT=0 INFOACCCOUNT={}\n", out.icon_count));
+        }
+
+        // inventory, buffs and advisor_narrow: the stack (301) and sort (302) buttons of DrawInventory, the buff block (9000+,
+        // page 2 only) and the advisor card (1570, only when CanDrawAboveCoins is false).
+        let sin = StackToChestsInput {
+            mouse: [300, 200],
+            mouse_left: false,
+            mouse_left_release: false,
+            mouse_right: false,
+            mouse_right_release: false,
+            ignore_mouse_interface: false,
+            pending_actions: false,
+            mouse_text: false,
+            chest: -1,
+            npc_shop: 0,
+        };
+        let sort_in = InventorySortInput { mouse: [300, 200], mouse_left: false, mouse_left_release: false, ignore_mouse_interface: false, pending_actions: false, mouse_text: false, chest: -1, npc_shop: 0 };
+        let mut inv_links: Vec<LinkPointOut> = Vec::new();
+        let mut sb = UiBatch::new();
+        sb.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+        if let Some(p) = stack_to_chests(&mut sb, &a, &mut StackToChestsState::default(), &sin).unwrap().link_point {
+            inv_links.push(p);
+        }
+        if let Some(p) = inventory_sort_button(&mut sb, &a, &mut InventorySortState::default(), &sort_in).unwrap().link_point {
+            inv_links.push(p);
+        }
+        sb.end().unwrap();
+        e3d_push(&mut text, scale, "inventory", &inv_ids, &inv_links);
+        text.push_str(&format!("[lp4] scale={scale} case=inventory BUILDERACCCOUNT=0 INFOACCCOUNT=0\n"));
+
+        // buffs: the vanilla player (eight buffs in slots 0-7, types 1-8), page 2, 1152 x 864, map style 0, inventory_y 174.
+        let mut buff_type = [0i32; MAX_BUFFS];
+        for k in 0..8 {
+            buff_type[k] = k as i32 + 1;
+        }
+        let player = BarPlayer {
+            life: 100,
+            life_max: 100,
+            life_max2: 100,
+            mana: 20,
+            mana_max2: 20,
+            ghost: false,
+            dead: false,
+            breath: 200,
+            breath_max: 200,
+            lava_time: 0,
+            lava_max: 0,
+            lava_wet: false,
+            honey_wet: false,
+            wet: false,
+            top: [0.0, 0.0],
+            gfx_off_y: 0.0,
+            height: 42,
+            buff_type,
+            buff_time: [0; MAX_BUFFS],
+        };
+        let flags: &dyn Fn(i32) -> u8 = &e3d_no_flags;
+        let ui_b = BarsUi {
+            screen_width: 1152,
+            screen_height: 864,
+            screen_position: [0.0, 0.0],
+            zoom: 1.0,
+            ui_scale: 1.0,
+            mouse_text_color: 255,
+            cursor_scale: 1.0,
+            mouse: [300, 200],
+            player_inventory: true,
+            ingame_options: false,
+            in_fancy_ui: false,
+            capture_active: false,
+            in_game_ui_visible: true,
+            using_gamepad: false,
+            ignore_mouse_interface: false,
+            mouse_left: false,
+            mouse_left_release: false,
+            mouse_right: false,
+            mouse_right_release: false,
+            expert_mode: false,
+            vampire_seed: false,
+            buff_flags: flags,
+        };
+        let layout = EquipBuffsLayout { screen_width: 1152, screen_height: 864, map_style: 0, inventory_y: 174 };
+        let labels_b = BarLabels { life: "Life:", mana: "Mana", days: "d", hours: "h", minutes: "m", seconds: "s" };
+        let mut alpha = [0.4f32; MAX_BUFFS];
+        let mut bb = UiBatch::new();
+        bb.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+        let bout = draw_equip_page_buffs(&mut bb, &a, &fonts, &layout, &player, &ui_b, &mut alpha, &e3d_no_text, &labels_b, &e3d_not_melee).unwrap();
+        bb.end().unwrap();
+        let mut buff_links: Vec<LinkPointOut> = bout.link_points.clone();
+        buff_links.extend(inv_links.iter().copied());
+        e3d_push(&mut text, scale, "buffs", &inv_ids, &buff_links);
+        text.push_str(&format!("[lp4] scale={scale} case=buffs BUILDERACCCOUNT=0 INFOACCCOUNT=0\n"));
+
+        // advisor_narrow: the 800 x 600 screen, the card at the advisor's row (cs 42455), buffs off (page 0).
+        let card = inventory_link_point(&AdvisorSlotIn { num41: 708, num42: 463, inventory_scale: 0.85, is_advisor_row: true, can_draw_above_coins: false });
+        let mut adv_links: Vec<LinkPointOut> = inv_links.clone();
+        adv_links.extend(card);
+        e3d_push(&mut text, scale, "advisor_narrow", &inv_ids, &adv_links);
+        text.push_str(&format!("[lp4] scale={scale} case=advisor_narrow BUILDERACCCOUNT=0 INFOACCCOUNT=0\n"));
+    }
+    std::fs::write(path, text).unwrap();
+}
