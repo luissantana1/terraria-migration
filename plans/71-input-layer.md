@@ -3183,3 +3183,6 @@ is accepted until the bag grant result can come back.
   `router.clocks.end_draw(mouse_left, mouse_right)` at the end of the draw and `pause()` on pause, as the 9e1 handoff says.
 - Take the DONE `stackSplit` of kind C back into `StackSplitClocks` (gap 4).
 - Decide gap 1 before the live `TRS_INPUT=1` click run is trusted for the sparkle.
+
+## Open decision for the close-out (coordinator, 2026-12-17): new-item sparkle
+Gating click records to "only when it acts" (user answer 2, 9f1 checkpoint) means vanilla's per-hovered-tick `inv[slot].newAndShiny = false` (ItemSlot.cs 893, 1621; written by `LeftClick`/`RightClick`) no longer happens on hover: a new item keeps its sparkle while hovered until a click. Options: (a) accept the difference, (b) a hover-clear record (a new command kind: needs approval), (c) a snapshot mirror (a bump: needs approval). NOT decided; built as (a) for now. Ask the user at the step 9 close-out. Does not block the page sub-steps.
