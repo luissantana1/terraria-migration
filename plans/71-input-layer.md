@@ -2756,7 +2756,7 @@ no hash checks (compile-only, per the brief). No C# build.
    with `SetColors`). The click bits of the word (`click_save`, `click_cancel`, `quiet`) are the caller's; the builder does not
    check that they agree with the selector. If the caller's bits disagree, the sim's verdict decides (it declines).
 2. **Kind 18 sends one record per frame.** The first decisive event of the frame gives it; a frame with two dresser actions sends
-   one. Vanilla does not do two of these per frame in practice (one click per frame), so none is lost in a click.
+   one. Whether vanilla can run two of these actions in one frame was not checked here; a second action in the frame is not sent.
 3. **Hair colour dedupe is a design choice.** A record per colour change, not per frame (vanilla writes `selColor` every frame, the
    sim only needs the final colour). The style click always sends.
 4. **Kind 21 slider drag: no UI slider feeds `SliderDrag` yet.** The creative menu's slider produces only `SetPower` on commit;
@@ -2766,8 +2766,7 @@ no hash checks (compile-only, per the brief). No C# build.
 6. **Kinds 16-22 decline in multiplayer in the sim** (decisions 113, 129); the sender still sends, as the brief says.
 7. **Kind 13 `allowed` is a caller fact.** `AllowsRespawnTimerSkip` reads blockers that are managed-side (the v55 section fold). The
    event is raised only on the jump edge, so the record exists only on the edge.
-8. **Kind 14 is one click per tick (`NpcClick` is one `Option`).** Vanilla's loop can only click one NPC per frame too (`break`
-   after the first hovered), so no click is lost.
+8. **Kind 14 is one click per tick (`NpcClick` is one `Option`).** The caller passes the one click it found; whether vanilla can click two NPCs in one frame was not checked here.
 
 **Vanilla differences:** none intended. The senders give the sim the same facts vanilla's branches test; gaps 1 and 4 are the points
 to check in the live run (the click bits and the per-frame slider value).
