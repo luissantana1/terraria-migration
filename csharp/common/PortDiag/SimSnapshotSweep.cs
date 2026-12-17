@@ -1077,7 +1077,7 @@ internal static class SnapUiFixture
 			_signMade = true;
 			for (int i = Terraria.Sign.maxSigns - 1; i >= 0; i--)
 				if (Main.sign[i] == null) { _signIndex = i; break; }
-			if (_signIndex >= 0) Main.sign[_signIndex] = new Terraria.Sign { x = 3, y = 3, text = "Fixture sign text, hello." };
+			if (_signIndex >= 0) Main.sign[_signIndex] = new Terraria.Sign { x = 3, y = 3, text = _longText };
 		}
 		// Talk and chat: phases 0 to 2 talk (the text is long in phase 1), phase 3 is closed.
 		if (TalkField != null) TalkField.SetValue(p, phase < 3 && npcIndex >= 0 ? npcIndex : -1);
