@@ -9,6 +9,8 @@
 //! Mod-ready rule 1: no compile-time count is assumed outside `ids_gen.rs`; the registries are sized from content.
 
 pub mod ids;
+pub mod legacy_player;
+pub mod legacy_player_b;
 pub mod backend;
 pub mod engine;
 pub mod env;

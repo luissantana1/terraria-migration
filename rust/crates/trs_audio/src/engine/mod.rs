@@ -217,7 +217,17 @@ impl SoundEngineState {
         if self.off(io) {
             return None;
         }
-        legacy.play_sound(&call)
+        let id = legacy.play_sound(&call);
+        self.track(id)
+    }
+
+    /// `LegacySoundPlayer.PlaySound` ends with `SoundInstanceGarbageCollector.Track(instance)` for a started sound;
+    /// the sink cannot reach the collector (the engine owns it), so the engine does it for the sink's result.
+    fn track(&mut self, id: Option<InstanceId>) -> Option<InstanceId> {
+        if let Some(id) = id {
+            self.gc.track(id);
+        }
+        id
     }
 
     /// `PlaySound(int type, ...)`: straight to the legacy player.
@@ -230,7 +240,8 @@ impl SoundEngineState {
         if self.off(io) {
             return None;
         }
-        legacy.play_sound(call)
+        let id = legacy.play_sound(call);
+        self.track(id)
     }
 
     pub fn get_active_sound(&self, id: SlotId, io: &AudioIo) -> Option<&ActiveSound> {
