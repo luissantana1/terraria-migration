@@ -467,7 +467,7 @@ mod tests {
     fn the_sign_takes_the_hover_when_nothing_else_does_and_wraps_to_its_box() {
         let text = Text;
         let mut a = assets();
-        a.add("Images/Inventory_Back13", 32, 32);
+        a.add("Images/Inventory_Back13", 52, 52);
         let f = fonts(&mut a);
         let sign = "Welcome home";
         let mut i = base(&text, &[], &[]);
@@ -491,7 +491,7 @@ mod tests {
     fn the_sign_is_clamped_to_the_screen_and_is_not_drawn_under_an_item_or_the_mouse_interface() {
         let text = Text;
         let mut a = assets();
-        a.add("Images/Inventory_Back13", 32, 32);
+        a.add("Images/Inventory_Back13", 52, 52);
         let f = fonts(&mut a);
         let mut i = base(&text, &[], &[]);
         i.sign_hover = 1;
@@ -541,7 +541,7 @@ mod tests {
     fn draw_mouse_over_sets_the_cache_for_a_hover_and_draws_the_sign_box() {
         let text = Text;
         let mut a = assets();
-        a.add("Images/Inventory_Back13", 32, 32);
+        a.add("Images/Inventory_Back13", 52, 52);
         let f = fonts(&mut a);
         let items = [drop_at(300.0, 190.0, 75, 1, 0, 2)];
         let i = base(&text, &items, &[]);

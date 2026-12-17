@@ -322,7 +322,7 @@ mod tests {
             ("Images/UI/Achievement_Borders", 40, 40),
             ("Images/UI/ButtonPlay", 20, 20),
             ("Images/UI/ButtonDelete", 20, 20),
-            ("Images/Inventory_Back13", 30, 30),
+            ("Images/Inventory_Back13", 52, 52),
             ("Images/UI/Glyphs_0", 1, 1),
         ] {
             a.add(n, w, h);

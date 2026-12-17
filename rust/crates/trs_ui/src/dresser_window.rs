@@ -538,7 +538,7 @@ mod tests {
 
     fn assets() -> Assets {
         let mut a = base_assets();
-        a.add("Images/Inventory_Back13", 40, 40);
+        a.add("Images/Inventory_Back13", 52, 52);
         a
     }
 

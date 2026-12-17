@@ -271,7 +271,7 @@ mod tests {
 
     fn assets() -> Assets {
         let mut a = base_assets();
-        a.add(HAIR_BACK, 300, 100);
+        a.add(HAIR_BACK, 534, 198);
         add_coin_textures(&mut a);
         a
     }
@@ -338,7 +338,7 @@ mod tests {
     fn hover_on_the_price_plays_once_and_clears_release_use_item() {
         let a = assets();
         let f = fonts(&mut a.clone());
-        let layout = hair_layout(1024, 768, 300, 100);
+        let layout = hair_layout(1024, 768, 534, 198);
         let mut pk = PickerState::default();
         let mut st = HairState { old_hair: 5, ..HairState::default() };
         let (num19, num20) = (layout.back[0] + 18, layout.back[1] + 156);
@@ -359,7 +359,7 @@ mod tests {
     fn clicking_the_price_buys_when_affordable_and_closes() {
         let a = assets();
         let f = fonts(&mut a.clone());
-        let layout = hair_layout(1024, 768, 300, 100);
+        let layout = hair_layout(1024, 768, 534, 198);
         let mut pk = PickerState::default();
         let mut st = HairState { old_hair: 5, ..HairState::default() };
         let (num19, num20) = (layout.back[0] + 18, layout.back[1] + 156);
@@ -387,7 +387,7 @@ mod tests {
     fn an_unaffordable_buy_does_nothing_and_the_window_stays() {
         let a = assets();
         let f = fonts(&mut a.clone());
-        let layout = hair_layout(1024, 768, 300, 100);
+        let layout = hair_layout(1024, 768, 534, 198);
         let mut pk = PickerState::default();
         let mut st = HairState { old_hair: 5, ..HairState::default() };
         let (num19, num20) = (layout.back[0] + 18, layout.back[1] + 156);
@@ -404,7 +404,7 @@ mod tests {
     fn clicking_the_cancel_restores_the_saved_hair() {
         let a = assets();
         let f = fonts(&mut a.clone());
-        let layout = hair_layout(1024, 768, 300, 100);
+        let layout = hair_layout(1024, 768, 534, 198);
         let mut pk = PickerState::default();
         let mut st = HairState { old_hair: 0, old_color: [7, 7, 7, 255], ..HairState::default() };
         let (num19, num20) = (layout.back[0] + 18 + CANCEL_OFFSET, layout.back[1] + 156);
@@ -434,7 +434,7 @@ mod tests {
     fn the_price_and_the_cancel_record_their_text_centres_at_three_ui_scales() {
         let a = assets();
         let f = fonts(&mut a.clone());
-        let layout = hair_layout(1024, 768, 300, 100);
+        let layout = hair_layout(1024, 768, 534, 198);
         let mut pk = PickerState::default();
         let mut st = HairState { old_hair: 5, ..HairState::default() };
         let mut out = HairOut::default();

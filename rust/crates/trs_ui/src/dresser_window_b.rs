@@ -311,7 +311,7 @@ mod tests {
 
     fn assets() -> Assets {
         let mut a = base_assets();
-        a.add("Images/Inventory_Back13", 40, 40);
+        a.add("Images/Inventory_Back13", 52, 52);
         a.add(INVENTORY_BACK, 52, 52);
         a.add(INVENTORY_BACK8, 52, 52);
         a.add(INVENTORY_BACK14, 52, 52);
@@ -320,11 +320,11 @@ mod tests {
         }
         a.add(EYE_BACK, 40, 40);
         a.add(VOICE_ICON, 20, 20);
-        a.add(HUE, 166, 14);
-        a.add(SLIDER, 8, 12);
-        a.add(BAR, 166, 14);
-        a.add(BLIP, 1, 1);
-        a.add(HIGHLIGHT, 170, 18);
+        a.add(HUE, 178, 16);
+        a.add(SLIDER, 11, 25);
+        a.add(BAR, 178, 16);
+        a.add(BLIP, 2, 8);
+        a.add(HIGHLIGHT, 178, 16);
         a
     }
 
@@ -481,10 +481,10 @@ mod tests {
 
     #[test]
     fn the_voice_pitch_drag_steps_in_twentieths() {
-        // The bar starts at num7 = 303 with width 166; the value at the bar's right end is +1.0.
+        // The bar starts at num7 = 303 with width 178 (Hue.Width(), the real size, probe pass E3e); the right end is +1.0.
         let (mut st, mut pk, frame) = head(HairMouse::default(), appearance());
         let row = frame.layout.picker[1] + VOICE_BAR_OFFSET;
-        let m = HairMouse { x: 303 + 166, y: row + 6, left: true, left_release: false };
+        let m = HairMouse { x: 303 + 178, y: row + 6, left: true, left_release: false };
         let mut out = DresserOut::default();
         body_once(&mut st, &mut pk, &input(m, appearance()), &frame, &mut out);
         assert!(out.events.contains(&DresserEvent::SetVoicePitch(1.0)), "right end: +1");

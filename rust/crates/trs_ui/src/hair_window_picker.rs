@@ -184,12 +184,12 @@ mod tests {
 
     fn assets() -> Assets {
         let mut a = base_assets();
-        a.add(HAIR_BACK, 300, 100);
-        a.add(HUE, 166, 14);
-        a.add(SLIDER, 8, 12);
-        a.add(BAR, 166, 14);
-        a.add(BLIP, 1, 1);
-        a.add(HIGHLIGHT, 170, 18);
+        a.add(HAIR_BACK, 534, 198);
+        a.add(HUE, 178, 16);
+        a.add(SLIDER, 11, 25);
+        a.add(BAR, 178, 16);
+        a.add(BLIP, 2, 8);
+        a.add(HIGHLIGHT, 178, 16);
         a
     }
 
@@ -201,7 +201,7 @@ mod tests {
 
     /// The picker's rows at 1024x768: `picker` = (384, 486); the rows are 486, 512 and 538.
     fn layout() -> HairLayout {
-        hair_layout(1024, 768, 300, 100)
+        hair_layout(1024, 768, 534, 198)
     }
 
     fn input(mouse: HairMouse, color: Rgba) -> PickerIn {
@@ -238,8 +238,8 @@ mod tests {
         draw_picker(&mut begun(), &a, &l, &mut st, &mut pk, &input(HairMouse::default(), [200, 100, 50, 255]), &mut out).unwrap();
         assert_eq!(out.events, vec![HairEvent::SetBlockMouse(false), HairEvent::SetHairColor([200, 100, 50, 255])]);
         assert_eq!(pk.h_bar, rgb_to_hsl([200, 100, 50, 255])[0]);
-        // A click at the middle of the hue bar (x = num4 + 83, the row's hover box): hBar = 83 / 166 = 0.5, the colour follows.
-        let click = HairMouse { x: num4 + 83, y: row0 + 3, left: true, left_release: false };
+        // A click at the middle of the hue bar (x = num4 + 89, the row's hover box): hBar = 89 / 178 = 0.5, the colour follows.
+        let click = HairMouse { x: num4 + 89, y: row0 + 3, left: true, left_release: false };
         let mut out = HairOut::default();
         draw_picker(&mut begun(), &a, &l, &mut st, &mut pk, &input(click, [200, 100, 50, 255]), &mut out).unwrap();
         assert_eq!(pk.grab_color_slider, 1);
@@ -263,7 +263,7 @@ mod tests {
         assert_eq!(pk.grab_color_slider, 3);
         assert!((pk.l_bar - LUM_FLOOR).abs() < 1e-6, "lBar {}", pk.l_bar);
         // The right end: lBar = 1.
-        let right = HairMouse { x: num4 + 166, ..left };
+        let right = HairMouse { x: num4 + 178, ..left };
         draw_picker(&mut begun(), &a, &l, &mut st, &mut pk, &input(right, [200, 100, 50, 255]), &mut HairOut::default()).unwrap();
         assert!((pk.l_bar - 1.0).abs() < 1e-6, "lBar {}", pk.l_bar);
     }
@@ -302,9 +302,9 @@ mod tests {
         assert_eq!(st.a_bar, 1.0);
     }
 
-    /// `SetPosition(2600, 2601, 2602)` (Main.cs 44933, 44956, 44985) at the picker's rows: `num4` 384 and rows 486, 512, 538 (the
-    /// layout test above). Hue and ColorBar are 166 x 14 here, so their halves are (83, 7): 2600 (384 + 83, 486 + 7) = (467, 493),
-    /// 2601 (467, 519), 2602 (467, 545). The stored value is the position times the UI scale (cs 479).
+    /// `SetPosition(2600, 2601, 2602)` (Main.cs 44933, 44956, 44985) at the picker's `num4` 267 and rows 486, 512, 538 (the
+    /// layout test above). Hue is 178 x 16 (real size, probe pass E3e), so its half is (89, 8) (Main.cs 44935: `Hue.Value.Size() / 2`):
+    /// 2600 (267 + 89, 486 + 8) = (356, 494), 2601 (356, 520), 2602 (356, 546). The stored value is the position times the UI scale (cs 479).
     #[test]
     fn the_bars_record_their_centres_at_three_ui_scales() {
         let a = assets();
@@ -313,7 +313,7 @@ mod tests {
         let mut pk = PickerState::default();
         let mut out = HairOut::default();
         draw_picker(&mut begun(), &a, &l, &mut st, &mut pk, &input(HairMouse::default(), [200, 100, 50, 255]), &mut out).unwrap();
-        let want = [(2600, [467.0f32, 493.0]), (2601, [467.0, 519.0]), (2602, [467.0, 545.0])];
+        let want = [(2600, [356.0f32, 494.0]), (2601, [356.0, 520.0]), (2602, [356.0, 546.0])];
         assert_eq!(out.link_points.len(), 3);
         for (got, (id, p)) in out.link_points.iter().zip(want) {
             assert_eq!(got.id, id);

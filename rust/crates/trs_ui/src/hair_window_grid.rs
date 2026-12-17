@@ -151,7 +151,7 @@ mod tests {
 
     fn assets(styles: &[i32]) -> Assets {
         let mut a = base_assets();
-        a.add(HAIR_BACK, 300, 100);
+        a.add(HAIR_BACK, 534, 198);
         a.add(INVENTORY_BACK, 52, 52);
         a.add(INVENTORY_BACK8, 52, 52);
         a.add(INVENTORY_BACK14, 52, 52);
@@ -175,7 +175,7 @@ mod tests {
     #[test]
     fn fifteen_cells_are_drawn_in_rows_of_five_with_the_vanilla_figure_position() {
         let a = assets(&LIST);
-        let l = hair_layout(1024, 768, 300, 100);
+        let l = hair_layout(1024, 768, 534, 198);
         let mut pk = PickerState::default();
         let mut st = HairState::default();
         let off = |_s: i32| [0.0f32, 0.0];
@@ -204,7 +204,7 @@ mod tests {
     #[test]
     fn the_list_starts_at_hair_start() {
         let a = assets(&LIST);
-        let l = hair_layout(1024, 768, 300, 100);
+        let l = hair_layout(1024, 768, 534, 198);
         let mut pk = PickerState::default();
         let mut st = HairState { hair_start: 5, ..HairState::default() };
         let off = |_s: i32| [0.0f32, 0.0];
@@ -221,7 +221,7 @@ mod tests {
     fn five_styles_cannot_fill_the_fifteen_cells() {
         let short = [3, 7, 11, 19, 25];
         let a = assets(&short);
-        let l = hair_layout(1024, 768, 300, 100);
+        let l = hair_layout(1024, 768, 534, 198);
         let mut pk = PickerState::default();
         let mut st = HairState::default();
         let off = |_s: i32| [0.0f32, 0.0];
@@ -233,7 +233,7 @@ mod tests {
     #[test]
     fn a_click_on_a_cell_sets_the_hair_once_and_consumes_the_release() {
         let a = assets(&LIST);
-        let l = hair_layout(1024, 768, 300, 100);
+        let l = hair_layout(1024, 768, 534, 198);
         let mut pk = PickerState::default();
         let mut st = HairState::default();
         let off = |_s: i32| [0.0f32, 0.0];
@@ -250,7 +250,7 @@ mod tests {
     #[test]
     fn a_hover_without_the_release_does_nothing() {
         let a = assets(&LIST);
-        let l = hair_layout(1024, 768, 300, 100);
+        let l = hair_layout(1024, 768, 534, 198);
         let mut pk = PickerState::default();
         let mut st = HairState::default();
         let off = |_s: i32| [0.0f32, 0.0];
@@ -267,7 +267,7 @@ mod tests {
     fn every_cell_draws_a_back_and_a_hair() {
         // The offset and the colour are the caller's values; this checks the sprite count only (one back and one hair per cell).
         let a = assets(&LIST);
-        let l = hair_layout(1024, 768, 300, 100);
+        let l = hair_layout(1024, 768, 534, 198);
         let mut pk = PickerState { sel_color: [10, 20, 30, 255], ..PickerState::default() };
         let mut st = HairState::default();
         let off = |s: i32| [s as f32, 1.0];
@@ -284,7 +284,7 @@ mod tests {
     #[test]
     fn each_style_cell_records_its_point_at_the_hand_position() {
         let a = assets(&LIST);
-        let l = hair_layout(1024, 768, 300, 100);
+        let l = hair_layout(1024, 768, 534, 198);
         let mut pk = PickerState::default();
         let mut st = HairState::default();
         let off = |_s: i32| [0.0f32, 0.0];

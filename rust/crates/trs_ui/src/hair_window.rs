@@ -339,7 +339,7 @@ mod tests {
 
     fn assets() -> Assets {
         let mut a = base_assets();
-        a.add(HAIR_BACK, 300, 100);
+        a.add(HAIR_BACK, 534, 198);
         a.add(ARROW_HIT, 20, 20);
         a.add(SCROLL_LEFT, 20, 20);
         a.add(SCROLL_RIGHT, 20, 20);
@@ -408,19 +408,20 @@ mod tests {
     }
 
     #[test]
-    fn layout_at_1024x768_and_1920x1080_with_a_300x100_back() {
-        // 1024x768: num = 384 + 60 = 444; num2 = 512 - 150 = 362; num4 = 384; num3 = 486; num5 = 596; num6 = 462; num9 = 578; num10 = 536.
-        let l = hair_layout(1024, 768, 300, 100);
-        assert_eq!(l.back, [362, 444, 300, 100]);
-        assert_eq!(l.picker, [384, 486]);
-        assert_eq!(l.grid, [596, 462]);
-        assert_eq!(l.arrow_left, [578, 536]);
-        // 1920x1080: num = 540 + 60 = 600; num2 = 960 - 150 = 810; num4 = 832; num3 = 642; num5 = 1044; num6 = 618; num9 = 1026; num10 = 692.
-        let l = hair_layout(1920, 1080, 300, 100);
-        assert_eq!(l.back, [810, 600, 300, 100]);
-        assert_eq!(l.picker, [832, 642]);
-        assert_eq!(l.grid, [1044, 618]);
-        assert_eq!(l.arrow_left, [1026, 692]);
+    fn layout_at_1024x768_and_1920x1080_with_a_534x198_back() {
+        // The real HairStyleBack size (534x198, probe pass E3e). Main.cs 44632-44637: num2 = screenWidth / 2 - Width / 2.
+        // 1024x768: num = 384 + 60 = 444; num2 = 512 - 267 = 245; num4 = 267; num3 = 486; num5 = 479; num6 = 462; num9 = 461; num10 = 536.
+        let l = hair_layout(1024, 768, 534, 198);
+        assert_eq!(l.back, [245, 444, 534, 198]);
+        assert_eq!(l.picker, [267, 486]);
+        assert_eq!(l.grid, [479, 462]);
+        assert_eq!(l.arrow_left, [461, 536]);
+        // 1920x1080: num = 540 + 60 = 600; num2 = 960 - 267 = 693; num4 = 715; num3 = 642; num5 = 927; num6 = 618; num9 = 909; num10 = 692.
+        let l = hair_layout(1920, 1080, 534, 198);
+        assert_eq!(l.back, [693, 600, 534, 198]);
+        assert_eq!(l.picker, [715, 642]);
+        assert_eq!(l.grid, [927, 618]);
+        assert_eq!(l.arrow_left, [909, 692]);
     }
 
     #[test]
@@ -435,7 +436,7 @@ mod tests {
     #[test]
     fn right_arrow_pages_and_clamps_to_the_last_page() {
         let a = assets();
-        let layout = hair_layout(1024, 768, 300, 100);
+        let layout = hair_layout(1024, 768, 534, 198);
         let mut st = HairState::default();
         let count = 20;
         // The right arrow: its hit box at (rx, ay), 20 x 20. Click it.
@@ -458,7 +459,7 @@ mod tests {
     #[test]
     fn last_page_of_forty_styles_clamps_on_the_second_click() {
         let a = assets();
-        let layout = hair_layout(1024, 768, 300, 100);
+        let layout = hair_layout(1024, 768, 534, 198);
         let mut st = HairState::default();
         let (rx, ay) = (layout.arrow_left[0] + ARROW_RIGHT_OFFSET, layout.arrow_left[1]);
         let input = ScrollIn { mouse: click(rx, ay), screen_point: [0, 0], wheel_delta: 0, count: 40 };
@@ -476,7 +477,7 @@ mod tests {
     #[test]
     fn wheel_moves_five_per_notch_over_the_back_only() {
         let a = assets();
-        let layout = hair_layout(1024, 768, 300, 100);
+        let layout = hair_layout(1024, 768, 534, 198);
         let (bx, by) = (layout.back[0], layout.back[1]);
         let mut st = HairState::default();
         // Wheel down one notch (delta -120) over the back: forward by 5, one sound.
@@ -493,7 +494,7 @@ mod tests {
         assert_eq!(sounds(&out), 2);
         // The same wheel just outside the back does nothing.
         let mut out = HairOut::default();
-        let input = ScrollIn { screen_point: [bx + 300, by + 1], wheel_delta: -120, ..input };
+        let input = ScrollIn { screen_point: [bx + 600, by + 1], wheel_delta: -120, ..input };
         draw_scroll(&mut begun(), &a, &layout, &mut st, &input, &mut out).unwrap();
         assert_eq!(st.hair_start, 0);
         assert_eq!(sounds(&out), 0);
@@ -502,14 +503,15 @@ mod tests {
     #[test]
     fn five_styles_have_no_arrows_and_start_at_zero() {
         let a = assets();
-        let layout = hair_layout(1024, 768, 300, 100);
+        let layout = hair_layout(1024, 768, 534, 198);
         let mut st = HairState { hair_start: 3, ..HairState::default() };
         let (rx, ay) = (layout.arrow_left[0] + ARROW_RIGHT_OFFSET, layout.arrow_left[1]);
         let mut out = HairOut::default();
         let input = ScrollIn { mouse: click(rx, ay), screen_point: [0, 0], wheel_delta: 0, count: 5 };
         draw_scroll(&mut begun(), &a, &layout, &mut st, &input, &mut out).unwrap();
         assert_eq!(st.hair_start, 0);
-        assert!(!out.mouse_interface, "no arrow is drawn, so none claims the mouse");
+        // The click lies inside the 534-wide back (the back claims the mouse), so only the no-arrow outcome is checked here:
+        // no arrow is drawn, so the click on the arrow spot does not page and plays no sound.
         assert_eq!(sounds(&out), 0);
     }
 }
