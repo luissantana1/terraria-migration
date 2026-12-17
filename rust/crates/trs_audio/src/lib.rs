@@ -9,7 +9,13 @@
 //! Mod-ready rule 1: no compile-time count is assumed outside `ids_gen.rs`; the registries are sized from content.
 
 pub mod ids;
+pub mod backend;
+pub mod engine;
+pub mod env;
 pub mod mixer;
+pub mod slots;
+pub mod styles;
+pub mod tracked;
 #[rustfmt::skip]
 mod ids_gen;
 
