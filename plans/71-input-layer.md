@@ -1416,3 +1416,105 @@ Code commit c361364 (explicit paths). This status: a second commit. Scope as the
   from 9c1b) and fills `InstructionEnv` from `Main`, `Main.LocalPlayer` and `WiresUI` each tick, evaluating the lazy reads as
   the C# does.
 - Next, the T1 extension for the 15 states is owed at 9f1 (see Not run).
+
+## 9a7 status (2026-12-17)
+
+Code commit e7559f3 (explicit paths). This status: a second commit. Scope as the split table's row 9a7 (not split):
+`LockOnHelper.cs` 1-538 (modes, target search, `Update`, `HandlePressing`, `CycleUseModes`, `PredictedPosition`, the lock
+position written to the mouse, `Draw` 413-494) and `SmartSelectGamepadPointer.cs` 1-68. No vanilla change, no snapshot,
+no new input bit, no CALL op, no command kind, no new dependency (`trs_input` depends on no crate; the caller implements
+`LockOnEnv`). The FNA source was not read in this sub-step (the 9a0b facts were enough; see the open question on
+`Vector2.Normalize`).
+
+**Files**
+- `rust/crates/trs_input/src/lock_on.rs` (new, about 1,270 lines with the tests): `LockOnMode`, `LockOnNpc` (the NPC
+  fields the lock-on reads, with `center`, `top`, `hitbox`, `distance`, `direction_from` as `Entity` does), `LockOnPlayer`
+  (`center`, `dead`, `grav_dir`, `held_item_type`, `direction_to`), `Rect` (`Intersects`), `centered_rectangle`
+  (`Utils.CenteredRectangle`), `LockOnDraw` (one draw call), the trait `LockOnEnv`, and `LockOn` (the statics of
+  `LockOnHelper`, with `new(max_npcs)`). `valid_target` and the vector and colour helpers are module functions.
+- `rust/crates/trs_input/src/smart_select.rs` (new): `SmartSelectEnv` (the main mouse, screen values, `gravDir`,
+  `controlTorch`, `Main.SmartCursorIsUsed`, `RenderZoom.X`), `SmartSelectGamepadPointer` (`from_state`, `should_be_used`,
+  `get_pointer_position`, `lookup_target_tile`), `DIST_UNIFORM` (80, 64).
+- `rust/crates/trs_input/src/lib.rs`: the two module lines and a doc paragraph.
+
+**Caller inputs and outputs**
+- `LockOnEnv` (every method read at call time): `npcs()` (`Main.npc`), `player()` (`Main.player[myPlayer]`),
+  `mouse_world()`, `max_world_view_size()`, `screen_position()`, `screen_height()`, `game_menu()`, `in_world(x, y, fluff)`,
+  `solid_tile(x, y)`, `can_hit(a, b)` and `can_hit_line(a, b)` (zero-size bodies, as the C# calls pass 0, 0),
+  `sub_light(pos)` (`Lighting.GetSubLight`, as an (x, y, z) triple), `npc_location(npc)` (`NPC.GetNPCLocation` with
+  `seekHead: true`, `averageDirection: false`), the four `ItemID.Sets` reads (`lock_on_aim_above`,
+  `lock_on_aim_compensation` as `Option<f32>`, `never_locks_on`, `lock_on_ignores_collision`), `our_favorite_color()`,
+  `global_time_wrapped_hourly()`, `lock_on_cursor_width()` (the texture width).
+- Inputs from `InputState`: `using_gamepad()` (`CanUseLockonSystem`), `writing_text`, `mouse_x`/`mouse_y` and the
+  lock-on cache methods (9a4b), `smart_select_size`/`smart_select_center` (9a5), `smart_cursor_is_used` comes from the
+  caller (it is an `InputEnv` value, so it is in `SmartSelectEnv`).
+- `LockOn::update(triggers, state, env)`: the tick (`Update`). `set_up(&mut state, env)` and `set_down(&state)` return
+  `Option<(i32, i32)>`: the `Main.mouseX`/`Main.mouseY` values the caller must copy to `Main` (`None` when there is no
+  change). `toggle(force_off, env)` is `Toggle`. `draw(env)` returns `Vec<LockOnDraw>` in vanilla's call order; the texture
+  is `LOCK_ON_CURSOR_ASSET` (`Images\UI\LockOn_Cursor`, AssetInitializer.cs 649). Each `LockOnDraw` holds the position,
+  source rectangle, colour (RGBA bytes), rotation, origin and scale; effects are none and the layer depth is 0 (vanilla).
+- `SmartSelectGamepadPointer::lookup_target_tile(state, env)` returns the tile `(tX, tY)`.
+
+**Tests (21 new; `timeout 100 cargo test --release --lib -p trs_input`: 243 passed, 0 failed, 1 ignored; 222 before)**
+- Target choice, three layouts times three player positions, both modes (`target_choice_three_ds_and_closest_over_three_layouts_and_three_positions`).
+  Each expectation is a hand derivation from `GetClosestTarget` (353-384) with the angles written in the test comments.
+  Layout A (row), B (scattered) and C (town NPC, dead NPC, out-of-range NPC and a valid NPC as the excluded cases) are
+  in `layout_row`, `layout_scattered` and `layout_mixed`. Mouse fixed at (600,300).
+- `mixed_layout_targets_list_keeps_only_valid_npcs_in_range` (targets `[1, 4]`; unlit NPCs excluded), `valid_target_rules`.
+- `handle_pressing_threedS_selects_then_cycles_off`, `handle_pressing_focus_cycles_to_the_next_npc_index`,
+  `handle_pressing_target_closest_toggles`, `cycle_use_modes_order`.
+- `update_hold_time_in_focus_mode`: the press tick also takes one from the 40-tick lifetime (Update 147-151 runs after
+  `HandlePressing`), so the lock stays on for 39 held ticks and switches off on the next (test-derived; the code is the C#
+  order).
+- `update_requires_the_gamepad_and_sets_can_lock_on`: keyboard gives nothing; the hit test, `LockOnIgnoresCollision` and
+  `NeverLocksOn` decide `_canLockOn`.
+- `predicted_position_*`: plain centre; aim above two tiles (y 300 to 268, a solid tile stops it); the compensation by hand
+  (478.76, 235.07); the seek-head velocity term (500, 331.82).
+- `set_up_and_set_down_move_and_restore_the_mouse` (the screen offset (100, 50): mouse (620, 250); the cache restores
+  123, 77), `set_up_flips_y_when_gravity_is_reversed`.
+- `draw_one_target_values`: one target, six draws (no plate, three rings of two); the first ring draw has position
+  (500, 320), rotation pi, origin (20, 6), scale (0.18229, 0.31429), colour (9, 14, 18, 20). Colours are worked through the
+  `Color` truncations (in the test comment). `draw_nothing_in_a_menu`.
+- `smart_select`: `should_be_used` (four cases), `pointer_position_by_hand` (three cases incl. the zoom), the tile lookups
+  without and with the pointer and with the reversed gravity.
+- Build: `cargo build --release --workspace` (from `rust/`) finished with no error and no warning in `trs_input` (the
+  warnings in `terraria_rs` and `trs_client` are older).
+
+**Not run**
+- The T1 extension for lock-on (`LockOnHelper.AimedTarget`, `_canLockOn`, the mouse override, in `csharp/spike/headless/InputProbe.cs`)
+  is NOT written: the probe needs game fixtures (`Main.npc`, `Main.player`, the item sets, `Collision`), which the
+  probe does not yet have. Owed at the 9f1 checkpoint, with the lock-on fixture set.
+- The draw equality with the 8a recorder (layer 5 plate and cursor) is not checked: it needs the vanilla dump and the
+  recorder run. Owed with the same fixtures.
+- No vanilla dump, no probe, no oracle, no C# build (no C# changed).
+
+**Gaps and open questions**
+1. Vanilla throws a NullReferenceException in `Update` at `aimedTarget.Center` (LockOnHelper.cs 168) when the aimed target
+   is null after the TargetClosest re-enable (`SetActive(CanEnable())` can enable a lock on a new target while the aimed
+   variable read at 153 is null) and the first three tests fail. The port counts that fourth test as false instead of
+   crashing. Please decide: keep the non-crash (my default) or match the throw.
+2. `CycleTargetFocus` and `CycleTargetThreeDS` read `_targets[_pickedTarget]`, which throws in vanilla when the index is
+   out of range; the port reads -1 there. Not reachable through `SetActive` (an enabled lock always has a picked target),
+   so it is a guard only.
+3. `Vector2.Normalize` is written as XNA's form: the length is taken as a reciprocal and multiplied in (`1f / sqrt`).
+   This is from the XNA convention, not checked against the FNA source here. It can differ in the last bit from a division
+   by the length; the tests use tolerances for the derived values. To settle it, read FNA's `Vector2` (reference only) or
+   let T2 measure it at 9f1.
+4. `SetLockPosition` casts the floats to `int` with `as` (saturating in Rust); C# `(int)` of an out-of-range float is
+   unspecified. Mouse positions are on screen, so this is not expected to matter.
+5. `Draw` keeps two vanilla quirks: `num5` (the size factor of the cursor ring) is declared outside the NPC loop, so a
+   small NPC shrinks the rings of every later NPC too; and `flag` (line 439) is never set, so its branch is not ported.
+6. The `Color` constructor from floats (0.75, 0.8, 1.0 are the only values used here) is taken as `(byte)(value * 255)`;
+   every value used here gives the same result under truncation or rounding.
+7. Nothing is wired yet: the caller implements `LockOnEnv` from `Main`, `Main.npc` and `Collision` (a later sub-step with
+   the NPC data, or the client wiring); the caller also copies `set_up`/`set_down` results to `Main.mouseX`/`mouseY` and
+   sends `draw` to the layer 5 drawing. `LockOn` is not yet owned by any caller.
+
+**Vanilla differences:** none intended. Gap 1 is a crash path that the port does not reproduce (open question 1).
+
+**Handoff to the next sub-step (9a8, then 9c1a)**
+- `LockOn` and `SmartSelectGamepadPointer` are complete as pure Rust. The next consumer is the wiring: the caller implements
+  `LockOnEnv` (NPC rows as `LockOnNpc`, the local player as `LockOnPlayer`, `Collision` as `can_hit` and `can_hit_line`,
+  `WorldGen` as `in_world` and `solid_tile`, the `ItemID.Sets` reads); it calls `update` once per tick after the input
+  update, `set_up` before the mouse is read, `set_down` after it, and `draw` in the layer 5 pass.
+- The T1 lock-on extension and the 8a draw equality are owed at 9f1 (see Not run).
