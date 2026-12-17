@@ -5615,3 +5615,68 @@ play checks, which stay with the user.
 2. **New-item sparkle: "Hover-clear command".** A new small command kind clears `newAndShiny` (the clear vanilla does at ItemSlot.cs 893/1621). The client sends it only on a hover tick where the hovered slot's item has `newAndShiny`. Needs the next free kind number, a C# executor through `tools/rewriter` only and a registry row. NO snapshot bump; if it needs one, or a new CALL op beyond a plain executor: STOP and ask.
 3. **Profile save: "Match vanilla".** `input profiles.json` is written at every `SaveSettings` (not only when pending), as vanilla does. Tests use copies only.
 4. **Approve all:** unknown binding names kept in the profile file (accepted difference); mod conventions as proposed (`<namespace>:<name>` triggers, mod pages from 10,000, mod points above 22,000); the bag-click `mouseRightRelease` clear at push time accepted until 10a; the wheel item is removed from the accepted-differences list (it matches the installed FNA.dll); the owed headless probe pass runs now on scratch copies (T1 extensions for 9a6/9a7/9a8 and rebinding, the text dumps, the T3 page dumps (done: run C4), the producer dumps at three UI scales). The user's own checks (B9, C3, B6, A3 onward) wait for them.
+
+## Close-out fixes status (2026-12-17)
+
+Code commit 7c26917 (explicit paths: `pages_world_screens.rs`, `controls_glue.rs`, `input_state.rs`). This status: a second
+commit. Compile-only: `cargo build --release --workspace` finished (no new warning from `trs_input`); `timeout 100 cargo test
+--release --lib -p trs_input`: 749 passed, 0 failed, 4 ignored (741 before: +8 from the new and split tests). No C# changed, no
+rewriter, no snapshot, no input bit, no CALL op, no command kind, no dependency. No probe, oracle or game run. `pristine/`
+not touched. The working tree has another agent's uncommitted `rust/crates/trs_input/src/pages_menus.rs`: not committed here.
+
+**Fix 1: empty secret seeds list is a no-op (close-out answer 1, VANILLA DIFFERENCE)**
+- `pages_world_screens.rs::setup_secret_seeds`: with an empty `worlds` slice it returns at once: `back_button_command` 7 (the
+  value cs 451 sets first, not a point), `ids` empty, `change_point` None. No point is made, not even the back button's
+  (vanilla makes it at cs 455 before the crash), no link changes, the current point is not moved.
+- Vanilla: `UIWorldCreationAdvancedSecretSeedsList.cs` 458 `array[0, array.GetLength(1) - 1]` on a grid of zero rows throws
+  IndexOutOfRangeException (the grid from `CreateUILinkPointGrid` at cs 457 has no rows).
+- The doc comment carries the `VANILLA DIFFERENCE (user decision 2026-12-17)` note with the C# lines.
+- Test: `secret_seeds_list_with_no_world_throws_as_c_sharp_does` is replaced by `secret_seeds_list_with_no_world_is_a_no_op`:
+  the output is the back command with no ids and no change, and every point's links are the same before and after (the store
+  is the 100-point fixture, so the test compares all of them).
+- The other panics are unchanged: the advanced creation grid (`last_row_first_column` with no options), the empty world
+  creation group, the list id outside the list, the creative grid, the missing point, and the grid-scroll `Up` of -1.
+
+**Fix 2: profile file written at every settings save (close-out answer 3, "match vanilla")**
+- `controls_glue.rs::save_settings(profiles, state, config_saved)`: returns false with no write when `config_saved` is false;
+  otherwise calls `profiles.save()` on every call, whether or not a change is pending (Main.cs 4300-4308: `if
+  (Configuration.Save()) return PlayerInput.Save();`). `profile_changed` is cleared when the write succeeds; nothing decides
+  the write by it any more.
+- `mark_profile_dirty`: REMOVED (no caller outside its own test; the flag is set by the controls outs and the rebinding
+  capture, both kept). Its only caller was the test, which is rewritten.
+- The module doc (`controls_glue.rs` 13-15) and the `save_settings` doc are updated (they described the old timing).
+  `input_state.rs` `profile_changed` doc now names `save_settings` (it named a function that does not exist).
+- Vanilla's `PlayerInput.Save` clears its own table and writes the whole file (`Main.InputProfiles.Clear()`, then Put); the
+  port's `InputProfiles::save` does the same (`file.clear()`), so a hand edit is overwritten by both, as the close-out decided.
+
+**Tests (controls_glue)**
+- `save_point_writes_the_file_on_every_call_even_with_nothing_pending` (new): with nothing pending, the file is replaced with
+  `{}` and two save points each rewrite the file with the same bytes as the saved one.
+- `save_point_round_trip_is_byte_equal_to_the_loaded_file` (new): save, `load()`, save again: the bytes equal the first file.
+- `save_point_writes_nothing_when_config_did_not_save_and_keeps_the_change_pending` (new, replaces
+  `save_point_writes_only_when_config_saved_and_a_write_is_pending`): with `config_saved` false the file stays `{}` and the
+  change stays pending; the next save with config saved writes the change and clears the flag.
+- All temp folders are under `std::env::temp_dir()` (the test fixture's `trs_input_9d1_glue_<pid>_<name>`), removed on drop.
+  The real `input profiles.json` is never touched.
+
+**Not run**
+- No probe, no oracle, no sweep, no game, no play test. The T4 profile probe (run B) that checked the save bytes before this
+  change still stands for the bytes; the every-save write is not re-probed (owed with the final probe pass, as 9f2's check).
+- The C# `SaveSettings` call sites are not wired in Rust yet (10a): the nine sites listed in 9f2 gap 1.
+
+**Gaps and open questions**
+1. `save_settings` is still a pure function over `InputProfiles` and `InputState`: the caller must pass `config_saved` from the
+   `config.json` write (10a). A caller that forgets the call leaves the file unwritten, as before.
+2. Vanilla's `SaveSettings` also runs `PlayerInput.Save()` on every call, which rewrites the file even when unchanged: the port
+   now does the same, so a file hand-edited while the game runs is replaced at the next save (vanilla behaviour, announced in
+   the close-out answer; the user's PLAYTEST_9 check E1 should now expect the file to be rewritten at each save).
+3. Mod-trigger and mod-page rules (9f2) are unchanged.
+
+**Vanilla differences from this sub-step:** (a) the empty secret seeds list is a no-op (new, user decision 2026-12-17);
+(b) the save timing of `input profiles.json` now matches vanilla (the 9f2 difference "written only when pending" is removed,
+not added).
+
+**Handoff**
+- 10a: call `save_settings(profiles, state, config_saved)` at each of the nine `SaveSettings` sites, after the `config.json`
+  write result is known. Nothing else writes the profile file.
+- The secret seeds list with no seeds: the caller gets no points on that page; the navigator keeps its current point.
