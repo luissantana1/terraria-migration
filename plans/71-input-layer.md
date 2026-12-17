@@ -1686,7 +1686,7 @@ FNA not read (not needed).
   `update_enter_leave_run_in_order_and_flags_default` (multicast order; IsValid and CanEnter default true);
   `update_rewrites_link_map_through_page_argument`; `func_events_return_the_last_handler`.
 - Derivations: the C# bodies were read line by line (UILinkPage.cs 1-169 and UILinkPoint.cs 1-57); the travel rule above is
-  the private `Travel(int next)` method (UILinkPage.cs 129-151).
+  the private `Travel(int next)` method (UILinkPage.cs 129-150).
 
 **Build:** `cargo build --release --workspace` (from `rust/`): finished, no error. `python3 tools/gen-gamepad-ids.py --check`:
 up to date.
