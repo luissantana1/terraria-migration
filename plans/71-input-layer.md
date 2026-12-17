@@ -6207,3 +6207,24 @@ producers (both blocked on the full inventory and menu state, as E3d reports).
 - **Hotbar and radial check (9a8 part d): "Defer to step 10".** OWED in the parity checklist: it runs when `SelectedItemState` is ported with the player code in 10a/10b (a real `Player.Update` composition, not the E2d transcription). Step 9 closes without it.
 - Also OWED (recorded): lock-on draw values (plate/cursor, need a device), the lock-on wall-collision case, `ControlsValues` dump, quick-action effects (9a8 gap 6), the vanilla comparisons for hair window 2600-2605, NPC chat 2500+, crafting slots 20000+/20030/20031, reforge 304, menu tail and point 2000 (E3e/E3d status lists), text dumps if E1 leaves any residual.
 - Kind 23 open questions (to put to the user at the final report): clear also contexts 3/4/32 (chests, bank)? run in multiplayer instead of declining?
+
+## Probe pass E1 status (2026-12-17)
+
+Vanilla text dump: `csharp/spike/headless/TextProbe.cs` (build `tools/build-text-probe.sh`), run on a scratch copy; the English
+texts come from `tools/text-dump-tables.py` (en-US JSON). Rust dumps: ignored tests `write_compose_text_dump`,
+`write_slot_text_dump`, `write_page_text_dump` (trs_input; `text_dump.rs` is the test-only lookup). Comparer:
+`tools/text-dump-check.py`. Commit 4301007 (harness, base inventory and super cart state in the dumps, 9c6 placeholders).
+
+| Group | Compared | Matched | Fixed | Residual |
+|---|---|---|---|---|
+| Compose (gamepad hints, 9a6) | 13 of 15 | 13 | none needed | states 08 and 09 (navigator text; the Rust link text is a stub) not compared |
+| Slot text (9c3b fixtures) | 30 | 27 | none in code; dump state fixed (base inventory, fixture 27 super cart) | fixtures 03, 19, 29 (below); caller-owned segments removed from the vanilla side: alternate-click Trash/Transfer/Sell (154), QuickMount build/attack (11) |
+| Slot locks | 30 | 30 | none | none |
+| Slot state (mouse/slot after presses) | 30 | 28 | none | fixtures 03 and 08: vanilla leaves the item where it was after the presses, the Rust view applies the swap or drop |
+| Pages (9c4a2, 9c4b, 9c5, 9c6 rows) | 1702 lines | 1694 | none in code; 9c6 placeholders replaced with the vanilla English (LegacyMisc 82 "Back", UI.SwitchPage "Switch Page", LegacyMenu 235-238) | 8 lines: page 9 late text in base, banners_big, banners_small, craft_40_classic, craft_40_guide (vanilla context 35/22 branch, "Claim Banners" from UI.CyclePipsToBanners not produced); page 24 point 20030 empty in Rust (chest_new_crafting, new_crafting_no_chest, new_crafting_panel: vanilla "Select" and "Crafting Window") |
+
+Open items from this pass:
+- Fixture 03: the Rust view shows "SmartSelect: Drop Item" after the Grapple swap; vanilla does not. Fixtures 19 and 29: Rust shows "SmartSelect: Transfer" (take_personal set in the fixture); the probe's player has no space for the transfer.
+- The 3 shop-row lines of page 13 (point 2700) throw in vanilla (Main.instance.shop is not set in the probe); they are not compared.
+- The alternate-click table (GetAlternateClickAction) and the QuickMount build and fast-use entries are the caller's; the Rust fixtures do not model them, so the comparer removes them from the vanilla side and counts them. Modelling them is a gap, not a match.
+- Verdict per row (decided from C#): the page 24 and page 9 late-text residuals are Rust gaps (vanilla text is the reference); no Rust code was changed for them in this pass.
