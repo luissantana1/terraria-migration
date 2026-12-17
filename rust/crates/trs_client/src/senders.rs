@@ -19,13 +19,14 @@ use terraria_rs::player::npc_talk_cmd::TalkWord;
 use terraria_rs::player::power_cmd::PowerWord;
 use terraria_rs::player::respawn_skip_cmd::SkipWord;
 use terraria_rs::player::sacrifice_cmd::SacrificeWord;
+use terraria_rs::player::clear_new_cmd::ClearWord;
 use terraria_rs::player::craft_cmd::CraftWord;
 use terraria_rs::player::reforge_cmd::{price_words, ReforgeWord};
 use terraria_rs::player::{
     PlayerLocalCommand, PlayerLocalInput, PLAYER_LOCAL_CMD_CRAFT, PLAYER_LOCAL_CMD_DRESSER_APPEARANCE, PLAYER_LOCAL_CMD_ELDER_SLIME_FREE, PLAYER_LOCAL_CMD_EMOTE_PICK,
     PLAYER_LOCAL_CMD_HAIR_BUY, PLAYER_LOCAL_CMD_HAIR_CHANGE, PLAYER_LOCAL_CMD_INV_SORT, PLAYER_LOCAL_CMD_NPC_TALK,
     PLAYER_LOCAL_CMD_PYLON_TELEPORT, PLAYER_LOCAL_CMD_RESPAWN_SKIP, PLAYER_LOCAL_CMD_SACRIFICE, PLAYER_LOCAL_CMD_SET_POWER,
-    PLAYER_LOCAL_CMD_REFORGE, PLAYER_LOCAL_CMD_SHOP_BUY, PLAYER_LOCAL_COMMAND_SLOTS,
+    PLAYER_LOCAL_CMD_REFORGE, PLAYER_LOCAL_CMD_SHOP_BUY, PLAYER_LOCAL_COMMAND_SLOTS, PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY,
 };
 use trs_ui::chat::Rgba;
 use trs_ui::crafting::CraftingPanelOut;
@@ -116,6 +117,13 @@ pub fn shop_buy_from_out(out: &ShopPanelOut, clocks: &StackSplitClocks, cursor_o
 pub fn inv_sort_record(pending_actions: bool) -> PlayerLocalCommand {
     let flags = if pending_actions { SLOT_FLAG_PENDING_ACTIONS } else { 0 };
     PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_INV_SORT, reserved: 0, ints: [flags, 0, 0] }
+}
+
+/// The kind 23 record (`CLEAR_NEW_AND_SHINY`, plan 71 9e follow-up, user answer 2): the hover clear of `newAndShiny` on the owner's
+/// inventory slot `slot` in `context` (0 or 2). `ints` are the context, the slot and the facts word (`ClearWord`: bit 0 pending).
+/// The router sends it only on a hovered tick whose item has the flag, and never while pending actions hold.
+pub fn clear_new_record(context: i32, slot: i32, pending: bool) -> PlayerLocalCommand {
+    record(PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY, [context, slot, ClearWord { pending }.encode()])
 }
 
 /// The kind 8 record (`CHEST_BUTTON`) for the chest panel's clicked button, if it is one of the five native buttons.
@@ -515,6 +523,23 @@ mod tests {
 }
 
 #[cfg(test)]
+mod tests_clear_new {
+    use super::*;
+
+    #[test]
+    fn kind_23_record_is_context_slot_and_the_facts_word() {
+        let r = clear_new_record(2, 57, false);
+        assert_eq!(({ r.kind }, { r.ints }), (PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY, [2, 57, 0]));
+        assert_eq!(ClearWord::decode(r.ints[2]), Some(ClearWord { pending: false }), "round trip");
+        let p = clear_new_record(0, 0, true);
+        assert_eq!({ p.ints }, [0, 0, 1]);
+        assert_eq!(ClearWord::decode(p.ints[2]), Some(ClearWord { pending: true }));
+        // The record is wired: the sim's input carries it and the registry row is kind 23.
+        let input = PlayerLocalInput { command_count: 1, commands: [r, Default::default(), Default::default(), Default::default()], ..Default::default() };
+        assert!(input.has_command(PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY));
+    }
+}
+
 mod tests_9e3 {
     use super::*;
     use terraria_rs::player::emote_cmd::EmoteWord as EW;

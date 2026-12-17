@@ -76,6 +76,9 @@ internal static class SlotCall
 	// count to sacrifice (the sender's min(remainder, slot stack)). The executor re-checks the sacrifice slot and calls CreativeUI.SacrificeItem.
 	// Number 22.
 	internal const int Sacrifice = 22;
+	// kind 23 (entry 917, plan 71 9e follow-up, user answer 2 of 2026-12-17): the hover clear of newAndShiny after the native checks. i2 the context
+	// (0 inventory grid or 2 ammo), i3 the slot (0..57). Number 23; the sim cannot write item rows of entry 917 (none), so the managed write is here.
+	internal const int ClearNewAndShiny = 23;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -370,6 +373,20 @@ internal static unsafe partial class PlayerBridge
 					if (remainder == 0 || System.Math.Min(remainder, slot.stack) != count) return false;
 					int sacrificed;
 					return menu.SacrificeItem(out sacrificed) != Terraria.GameContent.Creative.CreativeUI.ItemSacrificeResult.CannotSacrifice && sacrificed == count;
+				}
+			case SlotCall.ClearNewAndShiny:
+				// kind 23 (plan 71 9e follow-up): ItemSlot.LeftClick/RightClick's first write, inv[slot].newAndShiny = false, after the pending return.
+				// Declines (nothing written) unless this is the local player in netMode 0, the context is the owner's inventory (0 or 2), the slot is
+				// 0..57 and no pending inventory action holds (vanilla returns before the write then). The flag is the managed Item's; the sim re-derives
+				// nothing from it.
+				{
+					int context = c.Ints[2], slot = c.Ints[3];
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || Main.netMode != 0) return false;
+					if (context != 0 && context != 2) return false;
+					if (slot < 0 || slot > 57) return false;
+					if (Main.LocalPlayerHasPendingInventoryActions()) return false;
+					p.inventory[slot].newAndShiny = false;
+					return true;
 				}
 			case SlotCall.DresserApply:
 				// kind 18 (plan 70 8e3, decision 108). Save: vanilla's SaveClothesWindow (Main.cs 45118): FixItemsUsingPlayerColours, sound 7,

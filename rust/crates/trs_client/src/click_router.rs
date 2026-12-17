@@ -16,7 +16,7 @@ use trs_input::xna_gen::Keys;
 use trs_ui::inworld::{InventorySortOut, INVENTORY_SORT_POS, INVENTORY_SORT_SIZE};
 
 use crate::item_inputs::{slot_alt_record, slot_equip_record, slot_left_record, slot_right_record, slot_toggle_record, StackSplitClocks};
-use crate::senders::{inv_sort_record, CommandQueue};
+use crate::senders::{clear_new_record, inv_sort_record, CommandQueue};
 
 /// `Main.mouseLeftRelease` (Main.cs 1764) and `Main.mouseRightRelease` (Main.cs 1766): the buttons were NOT held at the end of the
 /// last draw. A press is `mouseLeft && mouseLeftRelease`, so it is an edge: held now, free at the last draw. The static bools start
@@ -90,6 +90,8 @@ pub struct SlotFacts {
     pub can_favorite: bool,
     /// `canItemSwapAt[context]`.
     pub can_item_swap_at: bool,
+    /// `inv[slot].newAndShiny` (the new-item sparkle): the hover clear (kind 23) is sent while it is set.
+    pub new_and_shiny: bool,
 }
 
 /// The per-tick inputs of one slot's click routing.
@@ -131,6 +133,11 @@ pub struct RouteInput {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ClickRouter {
     pub clocks: ClickClocks,
+    /// The slot whose hover clear (kind 23) was sent during the current hover (`(context, slot)`), so a hovered slot whose flag
+    /// is still set in the snapshot is sent once. A tick with the flag clear forgets it (the snapshot shows the clear), so a
+    /// later hover of the flagged item sends again. The router is not called off the slots, so a hover that ends elsewhere
+    /// keeps the key until the next hovered tick (`route_slot` for a different slot or a clear flag resets it).
+    pub clear_sent: Option<(i32, i32)>,
 }
 
 /// `Main.cursorOverride` values that make `ItemSlot.OverrideLeftClick` act (vanilla: 2, 3, 6, 7, 8, 9, 10). The host declines
@@ -177,6 +184,20 @@ impl ClickRouter {
         }
         let f = r.facts;
         let mut pushed = 0;
+
+        // The hover clear (vanilla's `inv[slot].newAndShiny = false`, the first write after the pending return of `LeftClick` and
+        // `RightClick`, so every hovered tick clears it). Sent once per hover while the flag is set; it comes before the branch
+        // records of this tick, as the write comes before the branches.
+        let key = Some((r.context, r.slot));
+        if f.new_and_shiny {
+            if self.clear_sent != key {
+                q.push(clear_new_record(r.context, r.slot, r.pending_actions));
+                self.clear_sent = key;
+                pushed += 1;
+            }
+        } else if self.clear_sent == key {
+            self.clear_sent = None;
+        }
 
         // Left: a press edge only.
         if self.clocks.left_press(r.mouse_left) {
@@ -278,7 +299,7 @@ impl ClickRouter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use terraria_rs::player::{PlayerLocalCommand, PLAYER_LOCAL_CMD_INV_SORT};
+    use terraria_rs::player::{PlayerLocalCommand, PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY, PLAYER_LOCAL_CMD_INV_SORT, PLAYER_LOCAL_CMD_SLOT_LEFT};
 
     fn held_clocks() -> ClickRouter {
         // A draw ended with the left and right buttons free: the next press is an edge.
@@ -515,6 +536,98 @@ mod tests {
         empty.facts.stack = 0;
         assert_eq!(router.route_slot(&empty, &open, &mut q), 0);
         assert_eq!(q.len(), 2);
+    }
+
+    fn flagged_base(context: i32, slot: i32) -> RouteInput {
+        let mut r = base(context, slot);
+        r.facts.new_and_shiny = true;
+        r
+    }
+
+    fn clear_kinds(q: &mut CommandQueue) -> Vec<PlayerLocalCommand> {
+        let mut pl = terraria_rs::player::PlayerLocalInput::default();
+        let n = q.fill(&mut pl);
+        pl.commands[..n].to_vec()
+    }
+
+    #[test]
+    fn a_hovered_flagged_slot_sends_one_clear_per_hover() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let r = flagged_base(0, 3);
+        // Hovered for 30 ticks with no button and the flag still set in the snapshot: one record, not one per tick.
+        for _ in 0..30 {
+            router.clocks.end_draw(false, false);
+            router.route_slot(&r, &StackSplitClocks::default(), &mut q);
+        }
+        let recs = clear_kinds(&mut q);
+        assert_eq!(recs.len(), 1, "once per hover while the flag is set");
+        assert_eq!({ recs[0].kind }, PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY);
+        assert_eq!({ recs[0].ints }, [0, 3, 0], "context, slot, facts word (pending 0)");
+        assert_eq!(router.clear_sent, Some((0, 3)));
+    }
+
+    #[test]
+    fn a_hovered_slot_without_the_flag_sends_nothing() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        for _ in 0..5 {
+            router.clocks.end_draw(false, false);
+            assert_eq!(router.route_slot(&base(0, 3), &StackSplitClocks::default(), &mut q), 0);
+        }
+        assert!(q.is_empty());
+        assert_eq!(router.clear_sent, None);
+    }
+
+    #[test]
+    fn a_flag_seen_clear_resets_the_hover_so_a_new_flag_sends_again() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        assert_eq!(router.route_slot(&flagged_base(0, 3), &StackSplitClocks::default(), &mut q), 1);
+        // The next snapshot shows the flag cleared: the key is forgotten, nothing is sent.
+        assert_eq!(router.route_slot(&base(0, 3), &StackSplitClocks::default(), &mut q), 0);
+        assert_eq!(router.clear_sent, None);
+        // A new item in the same slot gets its sparkle, and the hover sends again.
+        assert_eq!(router.route_slot(&flagged_base(0, 3), &StackSplitClocks::default(), &mut q), 1);
+        assert_eq!(clear_kinds(&mut q).len(), 2);
+    }
+
+    #[test]
+    fn a_different_hovered_slot_gets_its_own_clear() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        assert_eq!(router.route_slot(&flagged_base(0, 3), &StackSplitClocks::default(), &mut q), 1);
+        assert_eq!(router.route_slot(&flagged_base(0, 4), &StackSplitClocks::default(), &mut q), 1);
+        // Back on slot 3 while its flag is still set in a stale snapshot: the key is slot 4, so slot 3 sends again.
+        assert_eq!(router.route_slot(&flagged_base(0, 3), &StackSplitClocks::default(), &mut q), 1);
+        let recs = clear_kinds(&mut q);
+        assert_eq!(recs.iter().map(|r| { r.ints }[1]).collect::<Vec<_>>(), vec![3, 4, 3]);
+        // The ammo context (2) is routed the same way.
+        assert_eq!(router.route_slot(&flagged_base(2, 54), &StackSplitClocks::default(), &mut q), 1);
+        assert_eq!({ clear_kinds(&mut q)[0].ints }, [2, 54, 0]);
+    }
+
+    #[test]
+    fn pending_actions_send_no_clear_and_other_contexts_send_none() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let pending = RouteInput { pending_actions: true, ..flagged_base(0, 3) };
+        assert_eq!(router.route_slot(&pending, &StackSplitClocks::default(), &mut q), 0, "vanilla returns before the clear");
+        assert_eq!(router.clear_sent, None);
+        assert_eq!(router.route_slot(&flagged_base(1, 3), &StackSplitClocks::default(), &mut q), 0, "not the owner's inventory");
+        assert!(q.is_empty());
+    }
+
+    #[test]
+    fn the_clear_comes_before_the_click_records_of_its_tick() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let mut r = flagged_base(0, 12);
+        r.mouse_left = true;
+        assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q), 2, "the clear and the press edge");
+        let recs = clear_kinds(&mut q);
+        assert_eq!({ recs[0].kind }, PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY, "the write comes first in vanilla");
+        assert_eq!({ recs[1].kind }, PLAYER_LOCAL_CMD_SLOT_LEFT);
     }
 
     #[test]

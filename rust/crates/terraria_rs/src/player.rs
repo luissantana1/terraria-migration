@@ -863,6 +863,10 @@ pub const PLAYER_ENTRY_SET_POWER: i32 = 915;
 /// (`PLAYER_LOCAL_CMD_SACRIFICE`), run as this entry (unit 57, after the power's 915; inside the unit's 16 slots 912..927, so
 /// [`PLAYER_ENTRY_SLOTS`] is unchanged). Native checks; op 22 (`SLOT_FX_SACRIFICE`); see `player/sacrifice_cmd.rs`.
 pub const PLAYER_ENTRY_SACRIFICE: i32 = 916;
+/// Plan 71 9e follow-up (user answer 2, 2026-12-17): the hover clear of `newAndShiny`, local command kind 23
+/// (`PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY`), run as this entry (unit 57, after the sacrifice's 916; inside the unit's 16 slots, so
+/// [`PLAYER_ENTRY_SLOTS`] is unchanged). Native checks; op 23 (`SLOT_FX_CLEAR_NEW_AND_SHINY`); see `player/clear_new_cmd.rs`.
+pub const PLAYER_ENTRY_CLEAR_NEW_AND_SHINY: i32 = 917;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1609,6 +1613,10 @@ pub const SLOT_FX_SET_POWER: i32 = 21;
 /// Op 22 (plan 70 8g, 2026-12-16): the research confirm click after the native checks. i2 the item type, i3 the count to sacrifice
 /// (`player/sacrifice_cmd.rs`). The managed side re-checks the sacrifice slot and calls `Main.CreativeMenu.SacrificeItem`. Number 22.
 pub const SLOT_FX_SACRIFICE: i32 = 22;
+/// Op 23 (plan 71 9e follow-up, 2026-12-17): the hover clear of `newAndShiny` (`inv[slot].newAndShiny = false`) after the native checks.
+/// i2 the context (0 or 2), i3 the slot (0..=57). The managed side re-checks pending actions and writes the managed `Item`
+/// (`player/clear_new_cmd.rs`). Number 23.
+pub const SLOT_FX_CLEAR_NEW_AND_SHINY: i32 = 23;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -1880,6 +1888,9 @@ pub const PLAYER_LOCAL_CMD_SET_POWER: u16 = 21;
 /// Kind 22 `SACRIFICE` (plan 70 8g, 2026-12-16), run as entry [`PLAYER_ENTRY_SACRIFICE`]. `ints[0]` the item type, `ints[1]` the count to
 /// sacrifice, `ints[2]` the facts word of `player/sacrifice_cmd.rs` (`SacrificeWord`). No input bit.
 pub const PLAYER_LOCAL_CMD_SACRIFICE: u16 = 22;
+/// Kind 23 `CLEAR_NEW_AND_SHINY` (plan 71 9e follow-up, 2026-12-17), run as entry [`PLAYER_ENTRY_CLEAR_NEW_AND_SHINY`]. `ints[0]` the context (0 or 2),
+/// `ints[1]` the slot (0..=57), `ints[2]` the facts word of `player/clear_new_cmd.rs` (`ClearWord`: bit 0 pending). No input bit.
+pub const PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY: u16 = 23;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2939,6 +2950,7 @@ pub mod pylon_cmd;
 pub mod emote_cmd;
 pub mod power_cmd;
 pub mod sacrifice_cmd;
+pub mod clear_new_cmd;
 pub mod custom_currency;
 pub mod pick_movement;
 pub(crate) mod minecart;
@@ -3001,7 +3013,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::admits(entry),
         PLAYER_UNIT_MOUNT => u55_mount::admits(entry),
         PLAYER_UNIT_SLOT => u56_slot::admits(entry),
-        PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry),
+        PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry) || clear_new_cmd::admits(entry),
         _ => false,
     }
 }
@@ -3075,6 +3087,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_EMOTE_PICK => emote_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_SET_POWER => power_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_SACRIFICE => sacrifice_cmd::advance(state, host, ctx),
+        PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_CLEAR_NEW_AND_SHINY => clear_new_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER => dresser_cmd::advance(state, host, ctx),
         _ => Err(PLAYER_ERR_NOT_ADMITTED),
     }

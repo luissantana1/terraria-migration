@@ -254,7 +254,7 @@ mod power_tests {
         assert!(admits(PLAYER_ENTRY_SET_POWER));
         assert!(player_admitted(PLAYER_ENTRY_SET_POWER), "915 is wired (kind 21, unit 57)");
         assert!(player_admitted(PLAYER_ENTRY_EMOTE_PICK), "914 stays the emote");
-        assert!(player_admitted(PLAYER_ENTRY_SET_POWER + 1) && !player_admitted(PLAYER_ENTRY_SACRIFICE + 1), "916 is the sacrifice (kind 22), 917 is not wired");
+        assert!(player_admitted(PLAYER_ENTRY_SET_POWER + 1) && !player_admitted(PLAYER_ENTRY_CLEAR_NEW_AND_SHINY + 1), "916 is the sacrifice (kind 22), 917 the clear (kind 23), 918 is not wired");
         assert_eq!(PLAYER_ENTRY_SET_POWER >> 4, PLAYER_UNIT_DRESSER, "915 is inside unit 57");
         assert_eq!(player_item_rows(PLAYER_ENTRY_SET_POWER), 0);
         assert_eq!(PLAYER_ENTRY_SLOTS, 928, "not raised");
