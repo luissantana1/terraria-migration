@@ -213,6 +213,191 @@ pub fn invasion_progress(
     out
 }
 
+/// `NPC.MoonEventRequiredPointsPerWaveLookup` (NPC.cs 6635-6640).
+pub const MOON_EVENT_REQUIRED_POINTS: [i32; 21] = [0, 25, 40, 50, 80, 100, 160, 180, 200, 250, 300, 375, 450, 525, 675, 850, 1025, 1325, 1550, 2000, 0];
+
+/// `NPC.GetNPCInvasionGroup` (NPC.cs 79261-79377): 0 none, 1 goblins, 2 frost legion, 3 pirates, 4 martians, -1 frost moon,
+/// -2 pumpkin moon, -3 old ones army.
+pub fn npc_invasion_group(npc_id: i32) -> i32 {
+    match npc_id {
+        26 | 27 | 28 | 29 | 111 | 471 | 472 => 1,
+        143..=145 => 2,
+        212..=216 | 252 | 491 | 492 | 662 => 3,
+        381..=383 | 385..=391 | 394 | 395 | 520 => 4,
+        338..=352 => -1,
+        305..=315 | 325..=327 | 329 | 330 => -2,
+        547..=549 | 551..=578 => -3,
+        _ => 0,
+    }
+}
+
+/// The five statics `ReportInvasionProgress` writes plus `invasionProgressNearInvasion`. The start values are vanilla's after a
+/// world load or quit: `invasionProgress = -1`, `invasionProgressIcon = 0` (`WorldGen.JustQuit`, Main.cs 11147-11150).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InvasionProgress {
+    pub progress: i32,
+    pub progress_max: i32,
+    pub icon: i32,
+    pub wave: i32,
+    pub near_invasion: bool,
+}
+
+impl Default for InvasionProgress {
+    fn default() -> Self {
+        InvasionProgress { progress: -1, progress_max: 0, icon: 0, wave: 0, near_invasion: false }
+    }
+}
+
+impl InvasionProgress {
+    /// The `InvasionInput` the draw reads (the rest are the caller's settings).
+    pub fn to_input(self, mode: i32, game_paused: bool, screen_width: i32, screen_height: i32) -> InvasionInput {
+        InvasionInput { progress: self.progress, progress_max: self.progress_max, icon: self.icon, wave: self.wave, mode, near_invasion: self.near_invasion, game_paused, screen_width, screen_height }
+    }
+}
+
+/// World counters `CheckInvasionProgressDisplay` reads that the v58 snapshot does NOT carry (`Main.invasionType`,
+/// `invasionSize`, `invasionSizeStart`, `NPC.waveNumber`, `NPC.waveKills`). `None` in the input means the caller has no source.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InvasionCounters {
+    pub invasion_type: i32,
+    pub invasion_size: i32,
+    pub invasion_size_start: i32,
+    pub wave_number: i32,
+    pub wave_kills: f32,
+}
+
+/// One active NPC row: `type`, `position`, `width`, `height`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DeriveNpc {
+    pub npc_type: i32,
+    pub x: f32,
+    pub y: f32,
+    pub width: i32,
+    pub height: i32,
+}
+
+/// Gap bits of [`DeriveOut::gaps`]: a decision the function could not take exactly for want of a field.
+/// `invasionType` missing: an NPC of group 1 to 4 was seen and the `invasionType == group` test was skipped.
+pub const GAP_INVASION_TYPE: u8 = 1;
+/// `waveNumber`/`waveKills` (moon waves) or the invasion size counters missing: a report that would be made was skipped.
+pub const GAP_COUNTERS: u8 = 2;
+/// `DD2Event.Ongoing` with the status (`GetInvasionStatus`: `waveNumber`, `waveKills`, `OngoingDifficulty`, the downed latches) missing.
+pub const GAP_DD2_STATUS: u8 = 4;
+
+/// Inputs of [`derive_invasion_progress`] (all from the v58 snapshot or the client, except `counters`).
+pub struct DeriveInput<'a> {
+    /// `Main.invasionProgressMode` (the setting).
+    pub mode: i32,
+    /// `Main.screenPosition` and the screen size.
+    pub screen_position: [f32; 2],
+    pub screen_width: i32,
+    pub screen_height: i32,
+    /// `Main.player[myPlayer].position.Y`.
+    pub player_position_y: f32,
+    /// `WorldSnap::world_surface`, `day_time` and `event_flags`.
+    pub world_surface: f64,
+    pub day_time: bool,
+    pub event_flags: u64,
+    /// The active NPC rows in slot order.
+    pub npcs: &'a [DeriveNpc],
+    /// The statics as they stand (client-kept: `InvasionProgress::default()` at start).
+    pub prev: InvasionProgress,
+    pub counters: Option<InvasionCounters>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DeriveOut {
+    pub values: InvasionProgress,
+    /// `ReportInvasionProgress` ran: the caller sets `InvasionBarState::display_left = 160` (Main.cs 48797).
+    pub reported: bool,
+    /// `GAP_*` bits.
+    pub gaps: u8,
+}
+
+/// `Main.CheckInvasionProgressDisplay` (Main.cs 48690-48752) as a pure function over the previous statics. Only this polled
+/// path is ported: the event-driven reports (`NPC.cs` 79224, 79543, 79677, `DD2Event.cs`, `MessageBuffer.cs` 3201, the start of an
+/// invasion at Main.cs 65948) are not derivable, see the plan 70 status.
+pub fn derive_invasion_progress(i: &DeriveInput) -> DeriveOut {
+    let mut out = DeriveOut { values: i.prev, reported: false, gaps: 0 };
+    if i.mode != 2 {
+        out.values.near_invasion = false;
+        return out;
+    }
+    let snow = i.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_SNOW_MOON != 0;
+    let pumpkin = i.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_PUMPKIN_MOON != 0;
+    let dd2 = i.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_DD2_ONGOING != 0;
+    let above_surface = !((i.player_position_y as f64) > i.world_surface * 16.0);
+    let (rx, ry) = (i.screen_position[0] as i32, i.screen_position[1] as i32);
+    let (rw, rh) = (i.screen_width, i.screen_height);
+    let reach = 5000;
+    let mut near = false;
+    let mut group = 0;
+    for n in i.npcs {
+        group = npc_invasion_group(n.npc_type);
+        if group == 0 {
+            continue;
+        }
+        let ok = match group {
+            -1 => above_surface && !i.day_time && snow,
+            -2 => above_surface && !i.day_time && pumpkin,
+            -3 => dd2,
+            g => match i.counters {
+                Some(c) => above_surface && c.invasion_type == g,
+                None => {
+                    out.gaps |= GAP_INVASION_TYPE;
+                    false
+                }
+            },
+        };
+        if !ok {
+            continue;
+        }
+        let (vx, vy) = ((n.x + (n.width / 2) as f32) as i32 - reach, (n.y + (n.height / 2) as f32) as i32 - reach);
+        let (vw, vh) = (reach * 2, reach * 2);
+        // `Rectangle.Intersects`.
+        if vx < rx + rw && rx < vx + vw && vy < ry + rh && ry < vy + vh {
+            near = true;
+            break;
+        }
+    }
+    out.values.near_invasion = near;
+    if !near || i.prev.icon != 0 {
+        return out;
+    }
+    let mut report = |p: i32, m: i32, icon: i32, wave: i32| {
+        out.values = InvasionProgress { progress: p, progress_max: m, icon, wave, near_invasion: near };
+        out.reported = true;
+    };
+    if snow || pumpkin {
+        match i.counters.and_then(|c| MOON_EVENT_REQUIRED_POINTS.get(c.wave_number as usize).map(|m| (c, *m))) {
+            Some((c, m)) => report(c.wave_kills as i32, m, if snow { 1 } else { 2 }, c.wave_number),
+            None => out.gaps |= GAP_COUNTERS,
+        }
+        return out;
+    }
+    if dd2 {
+        out.gaps |= GAP_DD2_STATUS;
+        return out;
+    }
+    match i.counters {
+        Some(c) => {
+            let max = if c.invasion_type != 0 && c.invasion_size_start != 0 { c.invasion_size_start } else { 1 };
+            report(c.invasion_size_start - c.invasion_size, max, if group < 0 { -group } else { group + 3 }, 0);
+        }
+        None => out.gaps |= GAP_COUNTERS,
+    }
+    out
+}
+
+impl DeriveOut {
+    /// The side effect of `ReportInvasionProgress` on the draw's state.
+    pub fn apply_report(&self, st: &mut InvasionBarState) {
+        if self.reported {
+            st.display_left = 160;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -316,5 +501,120 @@ mod tests {
     fn an_unknown_icon_uses_extra_9_with_a_white_panel_and_no_title() {
         let (t, title, c) = icon_data(0, &strings());
         assert_eq!((t, title.as_str(), c), ("Images/Extra_9", "", [255, 255, 255, 255]));
+    }
+
+    // `derive_invasion_progress` fixtures (Main.cs 48690-48752).
+    use terraria_rs::sim::snapshot::{SNAP_EVENT_DD2_ONGOING, SNAP_EVENT_PUMPKIN_MOON, SNAP_EVENT_SNOW_MOON};
+
+    fn npc(t: i32) -> DeriveNpc {
+        DeriveNpc { npc_type: t, x: 1000.0, y: 1000.0, width: 20, height: 40 }
+    }
+    fn counters(ty: i32) -> InvasionCounters {
+        InvasionCounters { invasion_type: ty, invasion_size: 30, invasion_size_start: 100, wave_number: 3, wave_kills: 12.7 }
+    }
+    fn dinp<'a>(npcs: &'a [DeriveNpc], flags: u64, c: Option<InvasionCounters>) -> DeriveInput<'a> {
+        DeriveInput {
+            mode: 2, screen_position: [500.0, 500.0], screen_width: 1920, screen_height: 1080, player_position_y: 1000.0,
+            world_surface: 300.0, day_time: false, event_flags: flags, npcs, prev: InvasionProgress::default(), counters: c,
+        }
+    }
+
+    #[test]
+    fn groups_follow_the_c_switch() {
+        for (t, g) in [(26, 1), (472, 1), (143, 2), (212, 3), (662, 3), (381, 4), (520, 4), (338, -1), (352, -1), (305, -2), (330, -2), (547, -3), (578, -3), (384, 0), (550, 0), (1, 0)] {
+            assert_eq!(npc_invasion_group(t), g, "type {t}");
+        }
+    }
+
+    #[test]
+    fn goblins_pirates_frost_legion_martians_report_size_icon_group_plus_3() {
+        for (ty, t, icon) in [(1, 26, 4), (2, 143, 5), (3, 212, 6), (4, 381, 7)] {
+            let n = [npc(t)];
+            let o = derive_invasion_progress(&dinp(&n, 0, Some(counters(ty))));
+            assert_eq!(o.values, InvasionProgress { progress: 70, progress_max: 100, icon, wave: 0, near_invasion: true }, "type {ty}");
+            assert!(o.reported);
+            assert_eq!(o.gaps, 0);
+        }
+    }
+
+    #[test]
+    fn an_npc_of_another_invasion_or_underground_player_is_not_near() {
+        let n = [npc(26)];
+        let o = derive_invasion_progress(&dinp(&n, 0, Some(counters(2))));
+        assert!(!o.values.near_invasion && !o.reported);
+        let mut i = dinp(&n, 0, Some(counters(1)));
+        i.player_position_y = 300.0 * 16.0 + 1.0;
+        assert!(!derive_invasion_progress(&i).values.near_invasion);
+    }
+
+    #[test]
+    fn invasion_size_start_zero_gives_max_one() {
+        let n = [npc(26)];
+        let c = InvasionCounters { invasion_size_start: 0, invasion_size: 0, ..counters(1) };
+        let o = derive_invasion_progress(&dinp(&n, 0, Some(c)));
+        assert_eq!((o.values.progress, o.values.progress_max), (0, 1));
+    }
+
+    #[test]
+    fn frost_and_pumpkin_moon_use_the_wave_table() {
+        let n = [npc(338)];
+        let o = derive_invasion_progress(&dinp(&n, SNAP_EVENT_SNOW_MOON, Some(counters(0))));
+        assert_eq!(o.values, InvasionProgress { progress: 12, progress_max: 50, icon: 1, wave: 3, near_invasion: true });
+        let n = [npc(305)];
+        let c = InvasionCounters { wave_number: 5, ..counters(0) };
+        let o = derive_invasion_progress(&dinp(&n, SNAP_EVENT_PUMPKIN_MOON, Some(c)));
+        assert_eq!(o.values, InvasionProgress { progress: 12, progress_max: 100, icon: 2, wave: 5, near_invasion: true });
+        // Daytime: the moon NPC does not count.
+        let mut i = dinp(&n, SNAP_EVENT_PUMPKIN_MOON, Some(c));
+        i.day_time = true;
+        assert!(!derive_invasion_progress(&i).values.near_invasion);
+    }
+
+    #[test]
+    fn old_ones_army_is_near_but_its_values_are_a_gap() {
+        let n = [npc(548)];
+        let o = derive_invasion_progress(&dinp(&n, SNAP_EVENT_DD2_ONGOING, None));
+        assert!(o.values.near_invasion && !o.reported);
+        assert_eq!(o.values.icon, 0);
+        assert_eq!(o.gaps, GAP_DD2_STATUS);
+    }
+
+    #[test]
+    fn eclipse_and_blood_moon_npcs_have_no_group() {
+        // Mothron 477, a zombie 3, Eyezor 162: group 0 (the bar is not used by those events).
+        let n = [npc(477), npc(3), npc(162)];
+        let o = derive_invasion_progress(&dinp(&n, 0b110, Some(counters(1))));
+        assert!(!o.values.near_invasion && !o.reported && o.gaps == 0);
+    }
+
+    #[test]
+    fn a_prior_report_is_kept_and_other_modes_clear_near() {
+        let n = [npc(26)];
+        let mut i = dinp(&n, 0, Some(counters(1)));
+        i.prev = InvasionProgress { progress: 5, progress_max: 9, icon: 4, wave: 0, near_invasion: false };
+        let o = derive_invasion_progress(&i);
+        assert_eq!((o.values.progress, o.values.icon, o.values.near_invasion, o.reported), (5, 4, true, false));
+        i.mode = 1;
+        i.prev.near_invasion = true;
+        assert!(!derive_invasion_progress(&i).values.near_invasion);
+    }
+
+    #[test]
+    fn off_screen_beyond_5000_is_not_near_and_missing_counters_flag_gaps() {
+        let far = [DeriveNpc { x: 20000.0, ..npc(26) }];
+        assert!(!derive_invasion_progress(&dinp(&far, 0, Some(counters(1)))).values.near_invasion);
+        let n = [npc(26)];
+        let o = derive_invasion_progress(&dinp(&n, 0, None));
+        assert!(!o.values.near_invasion);
+        assert_eq!(o.gaps, GAP_INVASION_TYPE);
+    }
+
+    #[test]
+    fn a_report_refills_the_display_timer() {
+        let n = [npc(26)];
+        let o = derive_invasion_progress(&dinp(&n, 0, Some(counters(1))));
+        let mut st = InvasionBarState::default();
+        o.apply_report(&mut st);
+        assert_eq!(st.display_left, 160);
     }
 }
