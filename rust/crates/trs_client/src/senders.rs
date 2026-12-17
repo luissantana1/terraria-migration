@@ -33,7 +33,7 @@ use trs_ui::reforge_panel::ReforgeOut;
 use trs_ui::creative_powers_helper::PowerValue;
 use trs_ui::creative_powers_menu::CreativeMenuOut;
 use trs_ui::creative_sacrifice::SacrificeOut;
-use trs_ui::dresser_window::{DresserEvent, DresserOut};
+use trs_ui::dresser_window::{DresserCommit, DresserEvent, DresserOut};
 use trs_ui::emote_menu::{EmoteMenuOut, EmoteUnlocks};
 use trs_ui::hair_window::HairEvent;
 use trs_ui::inworld::{ChestPanelOut, ShopButton, ShopPanelOut};
@@ -268,36 +268,19 @@ impl HairSender {
     }
 }
 
-/// Kind 18 `DRESSER_APPEARANCE` for the dresser's frame out. The selector is read from the events: `NetAppearanceSync` is the
-/// Save (sound 7 and the sync), `PlayVoiceSample` is the voice sample, and `CloseWindow` with `SetColors` is a Cancel (the
-/// restore). `voice_variant` is the player's voice variant (used by the sample only, 0..=3, else 0). `word` is the caller's
-/// facts (its click bits and `quiet` are the caller's). The first decisive event of the frame gives the record.
+/// Kind 18 `DRESSER_APPEARANCE` for the dresser's frame out. The selector is the frame's explicit commit event
+/// ([`DresserCommit`]: Save, Cancel or Sample); the markers (`NetAppearanceSync`, `CloseWindow`, `SetColors`) are not read.
+/// `voice_variant` is the player's voice variant (used by the sample only, 0..=3, else 0). `word` is the caller's facts (its
+/// click bits and `quiet` are the caller's). The first commit event of the frame gives the record; a frame with none gives None.
 pub fn dresser_from_out(out: &DresserOut, voice_variant: i32, word: DresserWord) -> Option<PlayerLocalCommand> {
-    let mut selector = None;
-    for ev in &out.events {
-        match ev {
-            DresserEvent::NetAppearanceSync => {
-                selector = Some(DRESSER_SAVE);
-                break;
-            }
-            DresserEvent::PlayVoiceSample => {
-                selector = Some(DRESSER_VOICE_SAMPLE);
-                break;
-            }
-            _ => {}
-        }
-    }
-    let selector = match selector {
-        Some(s) => s,
-        None => {
-            let closes = out.events.contains(&DresserEvent::CloseWindow);
-            let restores = out.events.iter().any(|e| matches!(e, DresserEvent::SetColors(_)));
-            if closes && restores {
-                DRESSER_CANCEL
-            } else {
-                return None;
-            }
-        }
+    let commit = out.events.iter().find_map(|e| match e {
+        DresserEvent::Commit(c) => Some(*c),
+        _ => None,
+    })?;
+    let selector = match commit {
+        DresserCommit::Save => DRESSER_SAVE,
+        DresserCommit::Cancel => DRESSER_CANCEL,
+        DresserCommit::Sample => DRESSER_VOICE_SAMPLE,
     };
     let voice = if selector == DRESSER_VOICE_SAMPLE && (0..=DRESSER_VOICE_MAX).contains(&voice_variant) { voice_variant } else { 0 };
     Some(record(PLAYER_LOCAL_CMD_DRESSER_APPEARANCE, [selector, voice, word.encode()]))
@@ -606,20 +589,42 @@ mod tests_9e3 {
     #[test]
     fn kind_18_the_dresser_selector_comes_from_the_event_and_the_voice_is_checked() {
         let w = DresserWord { window_open: true, click_save: true, ..Default::default() };
-        let save = DresserOut { events: vec![DresserEvent::FixItemColours, DresserEvent::Sound(7), DresserEvent::CloseWindow, DresserEvent::NetAppearanceSync], ..Default::default() };
+        let save = DresserOut { events: vec![DresserEvent::FixItemColours, DresserEvent::Sound(7), DresserEvent::Commit(DresserCommit::Save), DresserEvent::CloseWindow, DresserEvent::NetAppearanceSync], ..Default::default() };
         assert_eq!(parts(dresser_from_out(&save, 2, w).unwrap()), (PLAYER_LOCAL_CMD_DRESSER_APPEARANCE, [DRESSER_SAVE, 0, w.encode()]), "save sends no voice");
 
         let cancel = DresserOut {
-            events: vec![DresserEvent::CloseWindow, DresserEvent::Sound(11), DresserEvent::SetColors([[0; 4]; 6].into()), DresserEvent::SetSkinVariant(1), DresserEvent::FixItemColours],
+            events: vec![DresserEvent::Commit(DresserCommit::Cancel), DresserEvent::CloseWindow, DresserEvent::Sound(11), DresserEvent::SetColors([[0; 4]; 6].into()), DresserEvent::SetSkinVariant(1), DresserEvent::FixItemColours],
             ..Default::default()
         };
         assert_eq!(parts(dresser_from_out(&cancel, 2, w).unwrap()).1[0], DRESSER_CANCEL);
 
-        let sample = DresserOut { events: vec![DresserEvent::PlayVoiceSample], ..Default::default() };
+        let sample = DresserOut { events: vec![DresserEvent::Commit(DresserCommit::Sample), DresserEvent::PlayVoiceSample], ..Default::default() };
         assert_eq!(parts(dresser_from_out(&sample, 2, w).unwrap()), (PLAYER_LOCAL_CMD_DRESSER_APPEARANCE, [DRESSER_VOICE_SAMPLE, 2, w.encode()]));
         assert_eq!(parts(dresser_from_out(&sample, 9, w).unwrap()).1[1], 0, "an unknown voice is 0");
 
         assert_eq!(dresser_from_out(&DresserOut { events: vec![DresserEvent::Sound(3)], ..Default::default() }, 0, w), None);
+    }
+
+    #[test]
+    fn kind_18_reads_only_the_explicit_commit_not_the_markers() {
+        let w = DresserWord { window_open: true, ..Default::default() };
+        // The markers of a save or a cancel without their commit event: no record (the selector is explicit now).
+        let markers = DresserOut {
+            events: vec![DresserEvent::NetAppearanceSync, DresserEvent::CloseWindow, DresserEvent::SetColors([[0; 4]; 6].into())],
+            ..Default::default()
+        };
+        assert_eq!(dresser_from_out(&markers, 0, w), None);
+        // A PlayVoiceSample without the Sample commit: no record.
+        let sound_only = DresserOut { events: vec![DresserEvent::PlayVoiceSample], ..Default::default() };
+        assert_eq!(dresser_from_out(&sound_only, 1, w), None);
+        // The commit alone gives the record with its selector; the first commit of the frame wins.
+        let cancel_only = DresserOut { events: vec![DresserEvent::Commit(DresserCommit::Cancel)], ..Default::default() };
+        assert_eq!(parts(dresser_from_out(&cancel_only, 0, w).unwrap()).1[0], DRESSER_CANCEL);
+        let two = DresserOut {
+            events: vec![DresserEvent::Commit(DresserCommit::Sample), DresserEvent::Commit(DresserCommit::Save)],
+            ..Default::default()
+        };
+        assert_eq!(parts(dresser_from_out(&two, 2, w).unwrap()), (PLAYER_LOCAL_CMD_DRESSER_APPEARANCE, [DRESSER_VOICE_SAMPLE, 2, w.encode()]));
     }
 
     #[test]

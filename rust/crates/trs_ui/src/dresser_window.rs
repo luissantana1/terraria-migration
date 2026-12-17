@@ -171,9 +171,22 @@ impl Default for DresserState {
     }
 }
 
+/// The explicit commit of a frame (the selector of kind 18 `DRESSER_APPEARANCE`): `Save` is `SaveClothesWindow` (Main.cs 45118),
+/// `Cancel` is `CancelClothesWindow` on an open window (Main.cs 45093), `Sample` is the preview's hurt sound of the voice box
+/// click and the pitch drag (the sound itself is [`DresserEvent::PlayVoiceSample`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DresserCommit {
+    Save,
+    Cancel,
+    Sample,
+}
+
 /// One event of the window: every write and sound, in vanilla's order. Nothing is performed here.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DresserEvent {
+    /// The explicit commit of this frame (the first one gives the kind 18 selector). Pushed by the save, the cancel and the
+    /// voice sample; the markers (`NetAppearanceSync`, `CloseWindow`, `SetColors`) are not read as a commit any more.
+    Commit(DresserCommit),
     /// `SoundEngine.PlaySound(n)`.
     Sound(u16),
     /// `clothesWindow = true` / `false`.
@@ -349,6 +362,7 @@ pub fn cancel_clothes_window(state: &mut DresserState, window_open: bool, male: 
     if !window_open {
         return;
     }
+    out.events.push(DresserEvent::Commit(DresserCommit::Cancel));
     out.events.push(DresserEvent::CloseWindow);
     if !quiet {
         out.events.push(DresserEvent::Sound(SOUND_CANCEL));
@@ -367,6 +381,7 @@ pub fn cancel_clothes_window(state: &mut DresserState, window_open: bool, male: 
 pub fn save_clothes_window(out: &mut DresserOut) {
     out.events.push(DresserEvent::FixItemColours);
     out.events.push(DresserEvent::Sound(SOUND_SAVE));
+    out.events.push(DresserEvent::Commit(DresserCommit::Save));
     out.events.push(DresserEvent::CloseWindow);
     out.events.push(DresserEvent::NetAppearanceSync);
 }
@@ -613,6 +628,7 @@ mod tests {
         let mut out = DresserOut::default();
         assert!(draw_clothes_head(&mut begun(), &a, &f, &mut st, &mut pk, &i, &mut out).unwrap().is_none());
         assert!(out.events.contains(&DresserEvent::CloseWindow), "out of range cancels");
+        assert!(out.events.contains(&DresserEvent::Commit(DresserCommit::Cancel)), "out of range is a cancel commit");
         assert!(out.events.contains(&DresserEvent::Sound(SOUND_CANCEL)));
         assert!(out.events.contains(&DresserEvent::SetColors(appearance().colors())));
 
@@ -686,7 +702,13 @@ mod tests {
         assert!(draw_clothes_head(&mut begun(), &a, &f, &mut st, &mut pk, &input(click, p), &mut out).unwrap().is_none());
         assert_eq!(
             out.events,
-            vec![DresserEvent::FixItemColours, DresserEvent::Sound(SOUND_SAVE), DresserEvent::CloseWindow, DresserEvent::NetAppearanceSync]
+            vec![
+                DresserEvent::FixItemColours,
+                DresserEvent::Sound(SOUND_SAVE),
+                DresserEvent::Commit(DresserCommit::Save),
+                DresserEvent::CloseWindow,
+                DresserEvent::NetAppearanceSync
+            ]
         );
 
         // Cancel: the focus2 is set by a hover on the Cancel, then the click.
@@ -701,6 +723,8 @@ mod tests {
         assert!(out2.events.contains(&DresserEvent::SetSkinVariant(2)));
         assert!(out2.events.contains(&DresserEvent::SetVoiceVariant(3)));
         assert!(out2.events.contains(&DresserEvent::Sound(SOUND_CANCEL)));
+        assert!(out2.events.contains(&DresserEvent::Commit(DresserCommit::Cancel)), "the cancel is the explicit commit");
+        assert!(!out2.events.iter().any(|e| matches!(e, DresserEvent::Commit(DresserCommit::Save))));
         assert_eq!(st2.dummy.voice_pitch, 0.5, "the preview's pitch comes back");
     }
 

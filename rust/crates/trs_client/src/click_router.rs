@@ -139,90 +139,114 @@ fn cursor_override_acts(cursor: i32) -> bool {
     matches!(cursor, 2 | 3 | 6 | 7 | 8 | 9 | 10)
 }
 
+/// The kind C flag word (`SLOT_FLAG_*`) of the right click. `release` is `mouseRightRelease` at this tick.
+fn right_flags(r: &RouteInput, f: SlotFacts, release: bool) -> i32 {
+    (if r.mouse_right { SLOT_FLAG_MOUSE_RIGHT } else { 0 })
+        | (if release { SLOT_FLAG_MOUSE_RIGHT_RELEASE } else { 0 })
+        | (if r.gamepad_ui { SLOT_FLAG_GAMEPAD_UI } else { 0 })
+        | (if f.can_item_swap_at { SLOT_FLAG_CAN_ITEM_SWAP_AT } else { 0 })
+        | (if f.openable_bag { SLOT_FLAG_OPENABLE_BAG } else { 0 })
+        | (if f.has_item_swap { SLOT_FLAG_HAS_ITEM_SWAP } else { 0 })
+        | (if f.can_be_equipped { SLOT_FLAG_CAN_BE_EQUIPPED } else { 0 })
+}
+
 impl ClickRouter {
-    /// Routes the hovered slot's clicks for this tick and pushes the records into `q`. Returns the number pushed.
+    /// Routes the hovered slot's clicks for this tick and pushes only the records whose vanilla branch would act. Returns the
+    /// number pushed. A hovered slot with no button pushes nothing.
     ///
-    /// Left (`LeftClick`, every tick while the slot is hovered, because vanilla's `Handle` calls it every frame): on a press
-    /// edge with `cursorOverride == 3` and a favouritable item, kind A (`SLOT_TOGGLE`); with `cursorOverride == 6`, kind D
-    /// (`SLOT_ALT`, trash); with `cursorOverride == 2` the click is the chat's (`ChatManager.AddChatText`), which is not routed
-    /// (no record); otherwise kind B (`SLOT_LEFT`).
+    /// Pending actions: `LeftClick` and `RightClick` return at once (before `newAndShiny` and every branch), so nothing is pushed.
     ///
-    /// Right (`RightClick`, every tick while hovered: its `newAndShiny` clear runs before the button test): kind E when the
-    /// equipment branch applies to context 0 (`stack == 1`, equippable or dyed, mouse item cannot stack, no bag, no item swap,
-    /// not the gamepad UI), else kind C (`SLOT_RIGHT`) with the stack-split clocks.
+    /// Left (`LeftClick`): acts only on a press edge (`mouseLeft && mouseLeftRelease`; for contexts 0 and 2 the held case is
+    /// `PickItemMovementAction` -1 or 0 with `!flag`, which returns). On the edge: with `cursorOverride == 3` and a favouritable
+    /// item, kind A (`SLOT_TOGGLE`); with `cursorOverride == 6`, kind D (`SLOT_ALT`, trash); with `cursorOverride == 2` the click is
+    /// the chat's (`ChatManager.AddChatText`), not routed; otherwise kind B (`SLOT_LEFT`). Vanilla's LeftClick never clears
+    /// `mouseLeftRelease` itself, so a left record leaves the clock as it is.
+    ///
+    /// Right (`RightClick`): acts only while the button is held and no item animates. The release-gated branches (openable bag,
+    /// item swap, equipment) act only on the release edge (`mouseRightRelease`): kind E (`SLOT_EQUIP`) for the equipment branch
+    /// (context 0, `stack == 1`, equippable or dyed, mouse item cannot stack, no bag, no swap), kind C (`SLOT_RIGHT`) for the bag and
+    /// the swap, which then clear `mouseRightRelease` (`TryOpenContainer` 1780 and `AfterItemSwap` 1986). The plain pickup (kind C)
+    /// acts on a held button when the split gate is open (`stackSplit <= 1`) and the slot holds an item; it uses the stack-split
+    /// clocks, and the sim returns the new `stackSplit` in DONE.
     pub fn route_slot(&mut self, r: &RouteInput, clocks: &StackSplitClocks, q: &mut CommandQueue) -> usize {
         if r.context != 0 && r.context != 2 {
             return 0;
         }
+        if r.pending_actions {
+            return 0;
+        }
         let f = r.facts;
-        let left_edge = self.clocks.left_press(r.mouse_left);
         let mut pushed = 0;
 
-        // Left.
-        let left_flags_common = (if r.mouse_left { SLOT_L_FLAG_MOUSE_LEFT } else { 0 })
-            | (if self.clocks.mouse_left_release { SLOT_L_FLAG_MOUSE_LEFT_RELEASE } else { 0 })
-            | (if r.pending_actions { SLOT_L_FLAG_PENDING } else { 0 });
-        if left_edge && r.cursor_override == 3 && f.can_favorite {
-            let flags = (if r.mouse_left { SLOT_T_FLAG_MOUSE_LEFT } else { 0 })
-                | (if self.clocks.mouse_left_release { SLOT_T_FLAG_MOUSE_LEFT_RELEASE } else { 0 })
-                | (if r.pending_actions { SLOT_T_FLAG_PENDING } else { 0 })
-                | SLOT_T_FLAG_CAN_FAVORITE;
-            q.push(slot_toggle_record(r.context, r.slot, flags));
-            pushed += 1;
-        } else if left_edge && r.cursor_override == 6 {
-            let flags = (if r.mouse_left { SLOT_ALT_FLAG_MOUSE_LEFT } else { 0 })
-                | (if self.clocks.mouse_left_release { SLOT_ALT_FLAG_MOUSE_LEFT_RELEASE } else { 0 })
-                | (if r.pending_actions { SLOT_ALT_FLAG_PENDING } else { 0 })
-                | (if r.menu_open { SLOT_ALT_FLAG_MENU } else { 0 })
-                | (if r.shift_tile_entity { SLOT_ALT_FLAG_SHIFT_TILE_ENTITY } else { 0 })
-                | (if r.journey { SLOT_ALT_FLAG_JOURNEY } else { 0 });
-            q.push(slot_alt_record(r.context, r.slot, SLOT_ALT_ACTION_TRASH, flags));
-            pushed += 1;
-        } else if left_edge && r.cursor_override == 2 {
-            // Shift-click chat link: a client effect (no record). Step 8e2m owns the chat text.
-        } else {
-            let flags = left_flags_common
-                | (if r.mouse_fits_ammo && r.context == 2 { SLOT_L_FLAG_MOUSE_FITS_AMMO } else { 0 })
-                | (if cursor_override_acts(r.cursor_override) { SLOT_L_FLAG_OVERRIDE_CURSOR } else { 0 })
-                | (if r.shift_tile_entity { SLOT_L_FLAG_SHIFT_TILE_ENTITY } else { 0 })
-                | (if r.shift_held { SLOT_L_FLAG_SHIFT_HELD } else { 0 })
-                | (if r.control_held { SLOT_L_FLAG_CONTROL_HELD } else { 0 });
-            q.push(slot_left_record(r.context, r.slot, flags));
-            pushed += 1;
+        // Left: a press edge only.
+        if self.clocks.left_press(r.mouse_left) {
+            if r.cursor_override == 3 && f.can_favorite {
+                let flags = (if r.mouse_left { SLOT_T_FLAG_MOUSE_LEFT } else { 0 })
+                    | (if self.clocks.mouse_left_release { SLOT_T_FLAG_MOUSE_LEFT_RELEASE } else { 0 })
+                    | SLOT_T_FLAG_CAN_FAVORITE;
+                q.push(slot_toggle_record(r.context, r.slot, flags));
+                pushed += 1;
+            } else if r.cursor_override == 6 {
+                let flags = (if r.mouse_left { SLOT_ALT_FLAG_MOUSE_LEFT } else { 0 })
+                    | (if self.clocks.mouse_left_release { SLOT_ALT_FLAG_MOUSE_LEFT_RELEASE } else { 0 })
+                    | (if r.menu_open { SLOT_ALT_FLAG_MENU } else { 0 })
+                    | (if r.shift_tile_entity { SLOT_ALT_FLAG_SHIFT_TILE_ENTITY } else { 0 })
+                    | (if r.journey { SLOT_ALT_FLAG_JOURNEY } else { 0 });
+                q.push(slot_alt_record(r.context, r.slot, SLOT_ALT_ACTION_TRASH, flags));
+                pushed += 1;
+            } else if r.cursor_override == 2 {
+                // Shift-click chat link: a client effect (no record). Step 8e2m owns the chat text.
+            } else {
+                let flags = (if r.mouse_left { SLOT_L_FLAG_MOUSE_LEFT } else { 0 })
+                    | (if self.clocks.mouse_left_release { SLOT_L_FLAG_MOUSE_LEFT_RELEASE } else { 0 })
+                    | (if r.mouse_fits_ammo && r.context == 2 { SLOT_L_FLAG_MOUSE_FITS_AMMO } else { 0 })
+                    | (if cursor_override_acts(r.cursor_override) { SLOT_L_FLAG_OVERRIDE_CURSOR } else { 0 })
+                    | (if r.shift_tile_entity { SLOT_L_FLAG_SHIFT_TILE_ENTITY } else { 0 })
+                    | (if r.shift_held { SLOT_L_FLAG_SHIFT_HELD } else { 0 })
+                    | (if r.control_held { SLOT_L_FLAG_CONTROL_HELD } else { 0 });
+                q.push(slot_left_record(r.context, r.slot, flags));
+                pushed += 1;
+            }
         }
 
-        // Right.
-        let openable_here = r.context == 0 && f.openable_bag && !r.gamepad_ui;
-        let swap_here = !r.gamepad_ui && f.can_item_swap_at && f.stack == 1 && f.has_item_swap;
-        let equip_here = r.context == 0
-            && !r.gamepad_ui
-            && r.mouse_item_cannot_stack
-            && !openable_here
-            && !swap_here
-            && f.stack == 1
-            && (f.can_be_equipped || f.dye);
-        if equip_here {
-            let flags = (if r.mouse_right { SLOT_E_FLAG_MOUSE_RIGHT } else { 0 })
-                | (if self.clocks.mouse_right_release { SLOT_E_FLAG_MOUSE_RIGHT_RELEASE } else { 0 })
-                | (if r.pending_actions { SLOT_E_FLAG_PENDING } else { 0 })
-                | (if r.mouse_item_cannot_stack { SLOT_E_FLAG_MOUSE_CANNOT_STACK } else { 0 })
-                | (if openable_here { SLOT_E_FLAG_OPENABLE_BAG } else { 0 })
-                | (if swap_here { SLOT_E_FLAG_ITEM_SWAP } else { 0 })
-                | SLOT_E_FLAG_EQUIP
-                | (if r.item_animation { SLOT_E_FLAG_ITEM_ANIMATION } else { 0 });
-            q.push(slot_equip_record(0, r.slot, flags));
-        } else {
-            let flags = (if r.mouse_right { SLOT_FLAG_MOUSE_RIGHT } else { 0 })
-                | (if self.clocks.mouse_right_release { SLOT_FLAG_MOUSE_RIGHT_RELEASE } else { 0 })
-                | (if r.gamepad_ui { SLOT_FLAG_GAMEPAD_UI } else { 0 })
-                | (if r.pending_actions { SLOT_FLAG_PENDING_ACTIONS } else { 0 })
-                | (if f.can_item_swap_at { SLOT_FLAG_CAN_ITEM_SWAP_AT } else { 0 })
-                | (if f.openable_bag { SLOT_FLAG_OPENABLE_BAG } else { 0 })
-                | (if f.has_item_swap { SLOT_FLAG_HAS_ITEM_SWAP } else { 0 })
-                | (if f.can_be_equipped { SLOT_FLAG_CAN_BE_EQUIPPED } else { 0 });
-            q.push(slot_right_record(r.context, r.slot, flags, clocks));
+        // Right: a held button, no animation.
+        if r.mouse_right && !r.item_animation {
+            let openable_here = r.context == 0 && f.openable_bag && !r.gamepad_ui && r.mouse_item_cannot_stack;
+            let swap_here = !r.gamepad_ui && f.can_item_swap_at && f.stack == 1 && f.has_item_swap && r.mouse_item_cannot_stack;
+            let equip_here = r.context == 0
+                && !r.gamepad_ui
+                && r.mouse_item_cannot_stack
+                && !openable_here
+                && !swap_here
+                && f.stack == 1
+                && (f.can_be_equipped || f.dye);
+            let release_branch = openable_here || swap_here || equip_here;
+            if release_branch {
+                // The bag, the swap and the equipment act on the release edge only; a held button returns (no pickup).
+                if self.clocks.right_press(r.mouse_right) {
+                    if equip_here {
+                        let flags = SLOT_E_FLAG_MOUSE_RIGHT
+                            | SLOT_E_FLAG_MOUSE_RIGHT_RELEASE
+                            | SLOT_E_FLAG_MOUSE_CANNOT_STACK
+                            | SLOT_E_FLAG_EQUIP
+                            | (if r.item_animation { SLOT_E_FLAG_ITEM_ANIMATION } else { 0 });
+                        q.push(slot_equip_record(0, r.slot, flags));
+                    } else {
+                        let flags = right_flags(r, f, self.clocks.mouse_right_release);
+                        q.push(slot_right_record(r.context, r.slot, flags, clocks));
+                        if openable_here || swap_here {
+                            self.clocks.mouse_right_release = false;
+                        }
+                    }
+                    pushed += 1;
+                }
+            } else if clocks.split_gate_open() && f.stack > 0 {
+                let flags = right_flags(r, f, self.clocks.mouse_right_release);
+                q.push(slot_right_record(r.context, r.slot, flags, clocks));
+                pushed += 1;
+            }
         }
-        pushed + 1
+        pushed
     }
 
     /// The sort button (`Main.DrawInventory` 42771-42796): on a press inside the 30 x 30 box at (534, 244) (inclusive, vanilla's
@@ -314,7 +338,7 @@ mod tests {
         r.mouse_left = true;
         r.shift_held = true;
         let n = router.route_slot(&r, &StackSplitClocks::default(), &mut q);
-        assert_eq!(n, 2, "the left record and the right record (kind C, no button)");
+        assert_eq!(n, 1, "the press edge gives the left record; no right button, so no right record");
         let got = first(&mut q);
         let flags = SLOT_L_FLAG_MOUSE_LEFT | SLOT_L_FLAG_MOUSE_LEFT_RELEASE | SLOT_L_FLAG_SHIFT_HELD;
         assert_eq!(got, slot_left_record(0, 12, flags), "the item_inputs builder with the same fixture");
@@ -333,13 +357,11 @@ mod tests {
         let flags = SLOT_T_FLAG_MOUSE_LEFT | SLOT_T_FLAG_MOUSE_LEFT_RELEASE | SLOT_T_FLAG_CAN_FAVORITE;
         assert_eq!(got, slot_toggle_record(0, 3, flags));
 
-        // Held (no edge): the favourite toggle does not run; kind B with the override flag, the host declines the release.
+        // Held (no edge): vanilla's LeftClick does not act, so no record at all.
         router.clocks.consume_left();
         let mut q2 = CommandQueue::new();
-        router.route_slot(&r, &StackSplitClocks::default(), &mut q2);
-        let held = first(&mut q2);
-        assert_eq!({ held.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_LEFT);
-        assert_eq!({ held.ints }[2] & SLOT_L_FLAG_OVERRIDE_CURSOR, SLOT_L_FLAG_OVERRIDE_CURSOR);
+        assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q2), 0);
+        assert!(q2.is_empty());
     }
 
     #[test]
@@ -363,10 +385,9 @@ mod tests {
         let mut r = base(0, 1);
         r.mouse_left = true;
         r.cursor_override = 2;
-        // The left press pushes nothing; the right button is not held, so the right record is the plain kind C.
-        assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q), 1);
-        let got = first(&mut q);
-        assert_eq!({ got.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_RIGHT);
+        // The chat click pushes nothing, and no right button is held: nothing at all.
+        assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q), 0);
+        assert!(q.is_empty());
     }
 
     #[test]
@@ -375,11 +396,11 @@ mod tests {
         let mut q = CommandQueue::new();
         let mut r = base(0, 12);
         r.mouse_right = true;
-        let clocks = StackSplitClocks { stack_split: 7, stack_delay: 5, super_fast_stack: 2, ..StackSplitClocks::default() };
-        router.route_slot(&r, &clocks, &mut q);
+        let clocks = StackSplitClocks { stack_split: 1, stack_delay: 5, super_fast_stack: 2, ..StackSplitClocks::default() };
+        assert_eq!(router.route_slot(&r, &clocks, &mut q), 1, "the held button with the split gate open: one right record");
         let mut pl = terraria_rs::player::PlayerLocalInput::default();
-        assert_eq!(q.fill(&mut pl), 2, "the left record (no button) and the right record");
-        let right = pl.commands[1];
+        assert_eq!(q.fill(&mut pl), 1);
+        let right = pl.commands[0];
         assert_eq!({ right.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_RIGHT);
         let expect = slot_right_record(0, 12, SLOT_FLAG_MOUSE_RIGHT | SLOT_FLAG_MOUSE_RIGHT_RELEASE, &clocks);
         assert_eq!({ right.ints }, { expect.ints });
@@ -393,10 +414,10 @@ mod tests {
         r.mouse_right = true;
         r.mouse_item_cannot_stack = true;
         r.facts = SlotFacts { stack: 1, can_be_equipped: true, ..Default::default() };
-        router.route_slot(&r, &StackSplitClocks::default(), &mut q);
+        assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q), 1);
         let mut pl = terraria_rs::player::PlayerLocalInput::default();
         q.fill(&mut pl);
-        let right = pl.commands[1];
+        let right = pl.commands[0];
         assert_eq!({ right.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_EQUIP);
         let flags = SLOT_E_FLAG_MOUSE_RIGHT | SLOT_E_FLAG_MOUSE_RIGHT_RELEASE | SLOT_E_FLAG_MOUSE_CANNOT_STACK | SLOT_E_FLAG_EQUIP;
         assert_eq!({ right.ints }, { slot_equip_record(0, 12, flags).ints });
@@ -411,6 +432,86 @@ mod tests {
         r.mouse_right = true;
         assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q), 0);
         assert!(q.is_empty());
+    }
+
+
+    fn right_held_base(context: i32, slot: i32) -> RouteInput {
+        RouteInput { mouse_right: true, ..base(context, slot) }
+    }
+
+    #[test]
+    fn a_hovered_slot_without_a_click_pushes_nothing() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        // Hovered for many ticks with no button: no record, the clocks stay free.
+        for _ in 0..30 {
+            router.clocks.end_draw(false, false);
+            assert_eq!(router.route_slot(&base(0, 12), &StackSplitClocks::default(), &mut q), 0);
+        }
+        assert!(q.is_empty());
+        // A pending action: nothing even with a button (vanilla returns before every branch).
+        let mut pending = RouteInput { mouse_left: true, pending_actions: true, ..right_held_base(0, 12) };
+        pending.facts.stack = 5;
+        assert_eq!(router.route_slot(&pending, &StackSplitClocks::default(), &mut q), 0);
+    }
+
+    #[test]
+    fn one_left_click_is_one_record_and_a_held_button_is_not_repeated() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let mut r = base(0, 12);
+        r.mouse_left = true;
+        assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q), 1, "the press edge");
+        // The button stays down: at the end of the draw the release clock is false, so the next tick is no edge.
+        router.clocks.end_draw(true, false);
+        assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q), 0, "held, not a new press");
+        // Vanilla's LeftClick never clears mouseLeftRelease itself (the sim does not write it back either).
+        assert!(!router.clocks.mouse_left_release);
+        assert_eq!(q.len(), 1);
+    }
+
+    #[test]
+    fn a_bag_or_swap_click_clears_the_release_clock_and_a_held_button_does_not_act() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let mut r = right_held_base(0, 20);
+        r.mouse_item_cannot_stack = true;
+        r.facts = SlotFacts { stack: 1, can_item_swap_at: true, has_item_swap: true, ..Default::default() };
+        assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q), 1, "the release edge: the swap record");
+        assert!(!router.clocks.mouse_right_release, "AfterItemSwap clears mouseRightRelease (ItemSlot.cs 1986)");
+        // Held after the swap (no edge): the release-gated branch returns; no pickup either.
+        assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q), 0);
+
+        // An openable bag: the same release-gated shape.
+        let mut router2 = held_clocks();
+        let mut q2 = CommandQueue::new();
+        let mut b = right_held_base(0, 21);
+        b.mouse_item_cannot_stack = true;
+        b.facts = SlotFacts { stack: 1, openable_bag: true, ..Default::default() };
+        assert_eq!(router2.route_slot(&b, &StackSplitClocks::default(), &mut q2), 1);
+        assert!(!router2.clocks.mouse_right_release, "TryOpenContainer clears it when the bag opens (ItemSlot.cs 1780)");
+    }
+
+    #[test]
+    fn a_held_right_button_follows_the_stack_split_timing() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let r = right_held_base(0, 12);
+        // The cooldown runs (30): the pickup does not act on this tick.
+        let cooling = StackSplitClocks { stack_split: 30, ..StackSplitClocks::default() };
+        assert_eq!(router.route_slot(&r, &cooling, &mut q), 0);
+        // The cooldown is at 2: still closed (the gate is stackSplit <= 1).
+        let almost = StackSplitClocks { stack_split: 2, ..StackSplitClocks::default() };
+        assert_eq!(router.route_slot(&r, &almost, &mut q), 0);
+        // At 1 the gate opens: one record each tick the button stays held and the gate is open.
+        let open = StackSplitClocks { stack_split: 1, ..StackSplitClocks::default() };
+        assert_eq!(router.route_slot(&r, &open, &mut q), 1);
+        assert_eq!(router.route_slot(&r, &open, &mut q), 1, "still held, gate open: the sim picks again");
+        // An empty slot never picks (vanilla returns at IsAir).
+        let mut empty = right_held_base(0, 12);
+        empty.facts.stack = 0;
+        assert_eq!(router.route_slot(&empty, &open, &mut q), 0);
+        assert_eq!(q.len(), 2);
     }
 
     #[test]

@@ -21,7 +21,7 @@ use trs_render::ui::UiBatch;
 use crate::picker_state::PickerState;
 use crate::chat::{Rgba, WHITE};
 use crate::draw::{Assets, Tex};
-use crate::dresser_window::{DresserDummy, DresserEvent, DresserFrame, DresserIn, DresserOut, DresserState, BOX_HOVER, BOX_IDLE, SOUND_SELECT};
+use crate::dresser_window::{DresserCommit, DresserDummy, DresserEvent, DresserFrame, DresserIn, DresserOut, DresserState, BOX_HOVER, BOX_IDLE, SOUND_SELECT};
 use crate::hair_window::{contains, strict_hit, HairError, HairMouse};
 use crate::hair_window_grid::{INVENTORY_BACK, INVENTORY_BACK14, INVENTORY_BACK8};
 use crate::hair_window_picker::{drag_value, lum_slider_x, slider_x, BAR, BLIP, BLIPS, HIGHLIGHT, HUE, LUM_FLOOR, ROW_STEP, SLIDER};
@@ -77,6 +77,7 @@ fn put(batch: &mut UiBatch, t: Tex, x: f32, y: f32, color: Rgba) -> Result<(), H
 /// restored as vanilla does, including the pitch quirk (the old VOICE VARIANT becomes the preview's pitch).
 fn voice_sample(state: &mut DresserState, out: &mut DresserOut) {
     let saved_variant = state.dummy.voice_variant;
+    out.events.push(DresserEvent::Commit(DresserCommit::Sample));
     out.events.push(DresserEvent::PlayVoiceSample);
     state.dummy.voice_variant = saved_variant;
     state.dummy.voice_pitch = saved_variant as f32;
@@ -495,6 +496,8 @@ mod tests {
         body_once(&mut st2, &mut pk, &input(m2, appearance()), &frame2, &mut out2);
         assert!(out2.events.contains(&DresserEvent::SetVoicePitch(-1.0)));
         assert!(out2.events.contains(&DresserEvent::PlayVoiceSample));
+        assert!(out2.events.contains(&DresserEvent::Commit(DresserCommit::Sample)), "the pitch drag's sample is a sample commit");
+        assert!(!out2.events.iter().any(|e| matches!(e, DresserEvent::Commit(DresserCommit::Save | DresserCommit::Cancel))));
     }
 }
 
