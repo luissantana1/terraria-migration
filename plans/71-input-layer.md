@@ -5432,3 +5432,49 @@ and `reset_base`). Exit 1 on any difference.
 
 **Handoff:** the page dumps are not matched. The next probe run starts from the first differing line above (page 9, base row) and the
 table. No vanilla difference was accepted; the rows marked not matched are open, not approved.
+
+## Probe run C2 status (2026-12-17)
+
+Scope: the T3 pages 9 craft small, 24 new crafting, 11 hair, 22 banners small, 23 banners big and 13 shop (run C3 had the
+shared probe file and the other pages). Scratch only: the probe built from the real `host/`, `csharp/` and `tools/` sources
+into `probeC2/` (copy of the build script with `OUT` changed, copy of the run folder, `cycle.sh`); the run is the vanilla pages
+run and `write_pages_dump` in `rust/`, compared with `tools/ui-pages-check.py` (`diffsum.py` lists the first differing line of
+each signature). No real saves, sandbox or `input profiles.json`. `pgrep` clean after the runs. The last vanilla run was built
+from a scratch copy of `UiLinkProbe.cs` in which one line of run C3's advisor edit (line 131, not compiling at that moment) was
+replaced by an empty card list; the advisor cards affect page 17 and the advisor rows only, not the pages below.
+
+**Commit 60e58c8** (explicit hunks, Rust and the fixture row): `pages_inventory.rs` (base `InPipCrafting` true, `Main.cs`
+1796 and 2929-2938; page 24 entered on the open, `NewCraftingUI.OnActivate` `ChangePage(24)`, cs 911-921),
+`pages_crafting.rs` (page 24 EnterEvent: 20030 with no recipes, 20020 in the guide menu, else 20000; cs 273-282),
+`pages_containers.rs` (the classic craft test sets its not-in-pip state; new test for the page 24 enter), and the fixture row
+`craft_40_pip` (no chest open, no banner page: vanilla read-back `chest_ui` 0 and `in_pip` 0). Tests: `timeout 500 cargo test
+--release --lib -p trs_input`: 745 passed, 0 failed, 4 ignored; `cargo build --release --workspace`: finished.
+
+**Probe-side setters (uncommitted, in `csharp/spike/headless/UiLinkProbe.cs`, in the working tree with run C3's work):**
+`ResetBase` sets `SetBannersAvailable(false)`, `SetHairstyleCount(-1)` and the crafting grid Modern
+(`Player.Settings.CraftingGridControl`, Player.cs 363); `ApplyState` handles `banners` (`BannerSystem.claimableBanners`, then
+vanilla's own private `UpdateAndGetClaimableItemsCount`, BannerClaimingUI.cs 200-226), `hair_styles` (the public
+`Main.Hairstyles.AvailableHairstyles` list, styles 0..N-1, the start list restored), `craft_classic` (the grid setting).
+Not committed here because the file holds run C3's uncommitted hunks; the run C3 commit should include these hunks.
+
+**Results** (57 rows per page; rows matched before and after, the second column is the probe state above):
+
+| Page | Before | After | Fix | Residual (first cause) |
+|---|---|---|---|---|
+| 9 craft small | 1/57 | 44/57 | 60e58c8 (base in-pip; grid setter) | `banners_small`, 13 rows: `current` vanilla 1500, Rust 1501. cs 1206-1208 moves 1500 to 1501 only with `OverridePoint == -1` and the page valid; vanilla's page is valid in that row (`player_inventory` 1) and the point stays. Not traced (`OverridePoint` is written by `ChangePoint`, UILinkPointNavigator.cs 142 and 530) |
+| 24 new crafting | 3/57 | 57/57 | 60e58c8 | none |
+| 11 hair | 56/57 | 57/57 | `hair_styles` setter | none |
+| 22 banners small | 54/57 | 57/57 | `banners` setter | none |
+| 23 banners big | 45/57 | 45/57 | none | 13 rows: `left` vanilla 0, Rust 8 (cs 2063 `IsValid` needs `PipsUseGrid`; vanilla finds it false although the row sets `pips_grid=1`). Writers of `PipsUseGrid` in the page path: uILinkPage9.EnterEvent (cs 2026), cp22.LeaveEvent (cs 2060), `TryChangePipsPage`; not traced which one runs |
+| 13 shop | 56/57 | 57/57 | run C3's base change (`playerInventory` set after the crafting close, `ResetBase`) | none |
+
+**Read-back:** `player_inventory` is 1 in the shop and banner rows now (vanilla read 0 there from the crafting close, the
+C3 base change removes it). The page 9 and page 13 `valid` differences that run C2 first saw are gone with it.
+
+**Open (not approved):** the two banner-row residuals (page 9 `banners_small` `current`, page 23 `banners_big` `valid` and
+`left`) are page-change effects in vanilla that the probe does not reproduce; the cause is the navigator's enter and leave
+order in those rows, not the page rules. No vanilla difference was accepted.
+
+**Handoff:** trace the navigator's enter and leave calls in the `banners_small` and `banners_big` rows (first differing lines:
+the `page=9 current` line of `banners_small`, the `page=23 valid` line of `banners_big`), then commit the probe setters
+with the run C3 probe commit.
