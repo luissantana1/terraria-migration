@@ -5002,3 +5002,335 @@ snapshot, no input bit, no CALL op, no command kind, no dependency (std and `ter
 - For 10a: the immediate `write_position`, the screen accessors (9c7a, 9c8a), the bestiary's seven missing snap names (9c8a), the
   emote and achievement centres above, and the slider `slider_gamepad_action` hook (9c8a).
 - The `UIKeybindingSliderItem` gamepad hook (9c8a) is still not wired; it belongs to 10a (the controls screen caller).
+
+## 9f2 status (2026-12-17)
+
+Code commit 232b3f9 (`Plan 71 9f2: mod registry ... profile save at the settings save point`, explicit paths). This status:
+a second commit (with `tools/PLAYTEST_9.md`). Compile-only: `cargo build --release --workspace` finished; no probe, oracle,
+sweep or game run in this sub-step; no C# or rewriter change (no C# build needed). No snapshot change, no input bit, no CALL
+op, no command kind, no dependency.
+
+**Files**
+- `rust/crates/trs_input/src/mod_registry.rs` (new): the mod hooks (below), with 7 tests.
+- `rust/crates/trs_input/src/key_config.rs`: `KeyConfiguration.unknown` (kept binding entries), `add_known_trigger`, and
+  `read_preferences` keeps unknown names instead of dropping them (the old test is renamed and asserts the kept entry);
+  `write_preferences` writes the kept entries last. 1 new test.
+- `rust/crates/trs_input/src/controls_glue.rs`: `flush_profile_changes` is replaced by `mark_profile_dirty` (no write) and
+  `save_settings(profiles, state, config_saved)` (the settings save point). `apply_controls_outs` no longer writes.
+  Tests updated (the fixture's `apply` no longer returns a bool; `save()` is the save point) and 1 new test.
+- `rust/crates/trs_input/src/lib.rs`: one `pub mod mod_registry;` line.
+- `tools/PLAYTEST_9.md` (new): the user's play, visual and listening checklist for step 9, NOT RUN.
+
+**Mod hooks (plan 71, Mod-readiness rules 1 and 4)**
+- Triggers: `ModRegistry::add_trigger(name, defaults)`. A mod trigger name must be `<namespace>:<name>` (both parts
+  non-empty, one colon), so it can never equal a vanilla name; a duplicate or a vanilla name is an error; defaults name only
+  the four stored modes (`Mouse` has no key configuration; an error). A rejected trigger changes nothing.
+  `extend_set` adds the mod names (false) after the 60 vanilla names of a `TriggersSet`; `extend_profile` and
+  `extend_profiles` add them to the four key configurations of each profile and of each preset (`OriginalProfiles`).
+  `compare_diffs` and `TriggersSet::reset` iterate `key_status`, so a mod trigger gets its JustPressed and JustReleased too.
+- Bindings by name: a binding is `name -> list of key names` in the mode's key configuration. A binding the file holds for
+  a trigger that is not known yet is kept in `KeyConfiguration.unknown` and moved into `key_status` when the trigger is added
+  (`add_known_trigger`); with no file entry the default is used. Written back after the vanilla entries, so a file saved
+  with the mod loads without it and saves the same bytes (round trip, below).
+- Pages: `register_mod_page(nav, page, id, automated_default)` over `UiLinkNavigator::register_page`. Rules: page id at least
+  `MOD_PAGE_ID_MIN` = 10,000 and above the vanilla maximum (`vanilla_page_max()` = 1005, `page::ALL`); page not registered
+  yet; every point id above the vanilla maximum (`vanilla_point_max()`, from `point::ALL`) and not registered yet. A rejected
+  page changes nothing. The point rule is the one addition to the plan's wording: mod point ids must be above the vanilla
+  point maximum (22,000), because vanilla point ids run up to there and share the navigator's point table.
+
+**Save timing (9d1 gap 2, the user's answer at the 9f1 checkpoint: "profiles are saved on vanilla's timing")**
+- Nothing writes `input profiles.json` except `save_settings`. Controls writes set `state.profile_changed` (through
+  `mark_profile_dirty`, or the apply functions); the rebinding capture sets the same flag (rebinding.rs 122).
+- `save_settings(profiles, state, config_saved)` mirrors vanilla's `Main.SaveSettings` (Main.cs 4194-4308): when `config.json`
+  did not save (`config_saved` false), it returns false and writes nothing, as vanilla does not reach `PlayerInput.Save()`.
+  Otherwise it writes the file when a write is pending, and clears the flag only when that write succeeds.
+- Difference (new, not yet approved, see the close-out question 3): vanilla writes the profile file at every
+  `SaveSettings`; the port writes it only when a profile write is pending. The bytes are the same when the file was not
+  edited by hand in between; a hand edit is kept by the port and overwritten by vanilla.
+
+**Tests** (run with the bounded timeout; all pass)
+- `timeout 100 cargo test --release --lib -p trs_input`: 741 passed, 0 failed, 4 ignored (732 before 9f2; 9 new).
+  - `mod_registry` (7): the name and mode checks; the mod trigger is added after the 60 vanilla names and the vanilla list
+    is unchanged (`KNOWN_TRIGGERS` 60); the per-mode binding and the untouched vanilla binding; the profile file round trip
+    byte-for-byte with and without the mod (file A is the vanilla file; B is written with the mod; B loads and saves equal
+    with the mod, and equal without it because the entry is kept); a mod page registers and the vanilla page and point are
+    unchanged; the page id and point id rules; the vanilla maxima.
+  - `key_config` (1 new: `add_known_trigger`; the read test renamed and changed to the kept entry).
+  - `controls_glue` (1 new: `save_point_writes_only_when_config_saved_and_a_write_is_pending`; the slider and saved-file
+    tests now assert that nothing is written before the save point).
+- Note: the first run of the round-trip test failed because `InputProfiles::initialize` does not read the file (vanilla's
+  `Load` does); the test now calls `load()` after `initialize` in every case. The fixed run is the one counted above.
+- `timeout 100 cargo test --release --lib -p trs_client`: 158 passed, 0 failed.
+- `timeout 100 cargo test --release --lib -p trs_platform`: 37 passed, 0 failed.
+- `timeout 100 cargo test --release --lib -p trs_ui`: 1262 passed, 0 failed (no change in these three crates; run as checks).
+
+**Not run:** every probe and oracle (none was written in 9f2); the live `TRS_INPUT=1` run and `tools/PLAYTEST_9.md` (the user's).
+
+**Gaps**
+1. No caller yet: nothing in `trs_client` calls `ModRegistry` (10a wires `extend_profiles` after each profile initialisation,
+   `extend_set` on each `TriggersSet` of the pack, and `save_settings` at the nine `SaveSettings` call sites: Main.cs 4363,
+   4732, 19980, 42749, 48955, 49600, 49633, 50882, 51200).
+2. The loader that hands out mod ids (10,000 and up) is step 14's; until then the ids are a rule, not an allocation.
+3. A mod default applies to a profile whose file has no entry for the trigger. A user who clears a mod binding while the mod
+   is loaded gets the default back at the next load (vanilla's own rule: an empty list is not written).
+4. A mod trigger is a named bool in `key_status` only: it has no sim input word. A mod that needs a sim effect needs a
+   command kind (mods use kinds from 256, the 8i registry) and its own sim side.
+5. `extend_profiles` must run again after any profile re-initialisation (vanilla's `PlayerInput.Initialize`); it is
+   idempotent (`add_known_trigger` does nothing for a known name), so calling it twice is safe.
+
+**Vanilla differences from this sub-step:** (a) profile names not in the table are kept in the file (plan 71 Mod-readiness,
+already announced); (b) the profile file is written at the save point only when a write is pending (new: question 3 of the
+close-out). No difference from the mod registry itself: with no mod registered, the vanilla file and the trigger list are
+unchanged (tests above).
+
+**Open questions:** the close-out's questions 3, 4 and 5 (save-when-pending, the kept names, the id and name conventions).
+
+**Handoff (to 10a):** call `extend_profiles` and `extend_set` after `InputProfiles::initialize` and `TriggersPack::initialize`;
+call `save_settings` after the `config.json` write at each `SaveSettings` site; call `mark_profile_dirty` nowhere outside the
+glue (the controls outs already do it); mod pages only through `register_mod_page`.
+
+## Step 9 close-out (2026-12-17)
+
+Status of plan 71 at the end of step 9: every sub-step of the split list is built compile-only (9a0a to 9f2, the gamepad pages
+9c4a to 9c8b, the follow-ups and the two probe runs). Nothing is played, looked at or heard yet. The live `TRS_INPUT=1` run
+and `tools/PLAYTEST_9.md` are the user's (it runs at 10a, when the client has a layer driver). The parity checks run so far
+are the two probe runs (A and B) on scratch copies, plus the unit tests. The step 9 gate of VALIDATION_RULES (compile only,
+since 2026-12-15) is met: `cargo build --release --workspace` finished at 232b3f9.
+
+### 1. Sub-step status
+
+Counts are `trs_input` lib tests unless the row says otherwise. "Probes run" are the probe runs A and B (scratch copies only,
+the user's go on 2026-12-17); the rest are the sub-step's own unit tests.
+
+| Sub-step | Code commit | Tests (passed, 0 failed) | Probes run | Probes not run |
+|---|---|---|---|---|
+| 9a0a T1 tooling (probe, script format, replay harness) | f7ca364 | 10 (at 9a0a) | T1 in run A | none |
+| 9a0b T2 FNA probe, FNA source read (reference only) | babe115 | none (tooling) | T2 in run B | none |
+| 9a1 data model (`TriggersSet`, `KeyConfiguration`, generated triggers) | 754b5bf | 38 | none | none |
+| 9a2 XNA tables and SDL maps (generated) | 9f0d591 | 49 | reflection cross-check in run B (`gen-input-tables.sh`): match, keymap fixed | none |
+| 9a3a JSON store, `PlayerInputProfile` | f9fe589 | 78 | T4 in run B | none |
+| 9a3b profiles, presets (generated), `InputProfiles` | 2cfde1a | 104 | T4 in run B: init dump identical (3,372 lines), load and save byte-equal | none |
+| 9a4a input state, cursor rules, fast use, building mode | 8ffd6f7 | 145 | T1 in run A | none |
+| 9a4b per-tick input update, mouse and keyboard reads | e9a1edd | 168 (+1 ignored) | T1 scripts 1-3 in run A | none |
+| 9a5 gamepad input path, dead zones, d-pad snap | c24d7f6 | 193 (+1 ignored) | T1 scripts 4-5 in run A | none |
+| 9a6 instruction text, glyph tags | c361364 | 222 (+1 ignored) | none | T1 extension (15 states) |
+| 9a7 lock-on, smart select pointer | e7559f3 | 243 (+1 ignored) | none | T1 lock-on extension, 8a draw equality |
+| 9a8 selection radials, hotbar controls | 9fcf841 | 279 (+1 ignored) | none | T1 radial and hotbar extension |
+| 9b1 SDL3 keyboard, text, clipboard, raw input (`trs_platform`) | 29b993c | trs_platform 17 (at 9b1) | T2 keycode and wheel in run B | the text, clipboard and focus rows of the 9b1 check against FNA (not compared) |
+| 9b2 `GetInputText`, window hotkeys | 128af6c | 408 (+1 ignored) | rewriter idempotency in run A (PASS) | `GetInputText` 40-event T1 script |
+| 9b3 SDL3 gamepad glue (`trs_platform`) | ddfbea3 | trs_platform 37 | T2 pad rows in run B (trigger probe source fixed) | none beyond run B |
+| 9c1a gamepad ids (generated), `UILinkPoint`, `UILinkPage` | cb4601d | 293 (+1 ignored) | none | none (`--check` is the test) |
+| 9c1b navigator, `GamepadMainMenuHandler` | 7db65b3 | 307 (+1 ignored) | T3 in run B: 17 ticks identical | T3 for the pages (see 9c4a-9c8b) |
+| 9c2 initializer helpers | 413a771 | 337 (+1 ignored) | none (fixture tests) | none |
+| 9c3a `ItemSlot` gamepad points and craft helpers | a9c1f97 | 365 (+1 ignored) | none | point dump for 60 slots and every context |
+| 9c3b `ItemSlot` gamepad instruction strings | dfa2483 | 396 (+1 ignored) | none | instruction text dump (30 fixtures) |
+| 9c4a pages 0-3 (inventory, coins, ammo, armour) | fce3f9b | 474 (+4 ignored) | none | T3 page dump, text dump |
+| 9c4a2 instruction texts of pages 0-3 | 2aefa04 | 491 (+4 ignored) | none | text dump |
+| 9c4b pages 7, 8, 16-21 | 6d5e896 | 535 (+4 ignored) | none | T3 page dump, text dump |
+| 9c4c `LinkPointOut` producers (`trs_ui`) | 6171b3c | trs_ui 1184 | none | producer dump at three UI scales |
+| 9c4c2 slot producer, record tests, client conversion | fca0617 | trs_ui 1186 (+6 `inworld2`), trs_client 158 | none | producer dump |
+| 9c5 pages chest, shop, reforge, housing, crafting, hair, clothes, banners | 1741a14 | 594 (+4 ignored); trs_ui 1187 | none | T3 page dump, text dump |
+| 9c5b crafting, toggles, hair producers (`trs_ui`) | 9e58999 | trs_ui 1195 | none | producer dump |
+| 9c6 menu pages 1000-1005, NPC chat producers | d1dc08c | 642 (+4 ignored); trs_ui 1196 | none | T3 page dump, text dump |
+| 9c6b options link points, `Shortcuts` writes | 4542038 | trs_ui 1199 | none | T3 dump |
+| 9c6c menu tail gamepad lines (point 2000) | 5532c7a | trs_ui 1205 | none | T3 dump |
+| 9c7a gamepad helper, character creation | 45d1c47 | 668 (+4 ignored) | none | T3 link order per category |
+| 9c7b world and character screens, creative menu | b7f868a | 691 (+4 ignored) | none | T3 link order per screen |
+| 9c4d page icons, loadout buttons (`trs_ui`) | c87ef76 | trs_ui 1215 | none | producer dump |
+| 9c4d parts B-E (page icons, buttons, defense counter, PvP icons) | 925cc80 | trs_ui 1258 | none | producer dump |
+| 9c4d part F (EquipPage 2 buffs) | 5817385 | trs_ui 1234 | none | producer dump |
+| 9c4d part G-H (advisor 1570, stack to chests 301) | e06337a | trs_ui 1234 | none | producer dump |
+| Sort button click outputs (follow-up) | b9b0af4 | trs_ui 1262, trs_client 158 | none | none |
+| 9c8a controls and bestiary points | 7b63b7b | 720 (+4 ignored) | none | T3 dump |
+| 9c8b emote menu and achievements points | 664edc6 | 732 (+4 ignored) | none | T3 dump |
+| 9d1 rebinding capture and controls writes | 357c72e | 430 (+1 ignored) | T4 (profile file) in run B | scripted rebinding T1 session |
+| 9e1 senders kinds 2-10, click router | f41dce8 | trs_client 128 | none | live driver, batteries |
+| 9e3 senders kinds 13-22 | 14c3d5e | trs_client 138; trs_ui 1172 | none | live driver |
+| 9e2 kinds 11-12 (craft click, quick-craft bit, reforge panel) | 35747ab | trs_client 143; trs_ui 1180; terraria_rs craft 31 | none | live driver, draw compare |
+| 9e follow-ups (act-only records, explicit dresser commit) | 9b80b09 | trs_client 156; trs_ui 1180 | none | live driver |
+| 9f1 triggers to words, feeds, `TRS_INPUT=1` harness | 66296a3 | 449 (+1 ignored); trs_client 151; terraria_rs `sim::input` 6 | words equal to `SimInput.Capture` in run A (6 runs) | live window run (user's) |
+| 9f2 mod registry, save point, PLAYTEST_9 | 232b3f9 | 741 (+4 ignored); trs_client 158; trs_platform 37; trs_ui 1262 | none | none (the checklist is the user's) |
+
+Probe runs: A (`31553aa`, `d4d4384`, status `072450d`): the `input-raw` idempotency on scratch copies of `host/` and `server/`
+(PASS), T1 scripts 1-5 (gameplay and UI runs; all match), the control words equal to `SimInput.Capture` on all six runs.
+B (`d6d6d81`, status `a260ca9`): T2 (FNA behaviour: 50 rows agree, 5 differ and were resolved, see `fna_facts.md`), T3
+(17 ticks identical to vanilla for the 9c1b script), T4 (init dump identical, load and save byte-equal), reflection of the
+`Keys`, `Buttons` and keycode map (four DLL entries differ from the source and were applied). Fixes made in B are in the code
+(keycode table, per-event wheel truncation, the trigger axis mapping in the probe).
+
+### 2. Parity checklist (what is verified against vanilla, and how; what is owed)
+
+| Area | Verified against vanilla | How | Owed |
+|---|---|---|---|
+| Trigger sets, words, `JustPressed` edges (keyboard, mouse, mixed, sticks, pad) | yes | T1 runs 1-5 in run A: 10, 10, 10, 12, 8, 8 ticks equal, all fields | the T1 extensions for 9a6 (text), 9a7 (lock-on), 9a8 (radials and hotbar), and a rebinding T1 session |
+| Control words equal the managed host's capture | yes (6 runs) | `SimInput.Capture` against the port's words per tick | the live run |
+| Key names and maps (`Keys`, `Buttons`, keycode map) | yes | reflection of the installed `FNA.dll` (run B), four DLL entries applied | the scancode table is not built (D2: keycode only) |
+| Focus loss and key repeat | source read only (FNA) | `fna_facts.md`; T2 focus and repeat rows agree | whether SDL3 sends key-ups on focus loss (real window; PLAYTEST_9 B9); the repeat rate (PLAYTEST_9 B6) |
+| Wheel | yes (T2) | the installed DLL truncates each event (1 to 120, 0.5 to 0) | none |
+| Dead zones and the double dead zone | yes (T2 measured) | stick and trigger probe rows | none |
+| Profile file and presets | yes | T4 init dump 3,372 lines identical; load and save byte-equal on a copy | none |
+| Gamepad link points, pages 0-21 and the screen blocks | partly | T3 for page script 9c1b (17 ticks identical); fixture tests for every page | the T3 page dumps and the text dump for pages 0-3 and 7-21 (run with the final probe pass) |
+| Producers (`SetPosition` positions) at three UI scales | no | fixture tests and the scale tests in `trs_ui` | the producer dump (owed from 9c4c on) |
+| Senders: records for the same click | fixture tests | 8d battery fixtures, record tests (9e1 to 9e3) | the live driver and the batteries (10a) |
+| Lock-on target choice, lock-on draw | no | Rust tests (9a7) | T1 lock-on extension; 8a recorder for the plate |
+| Mod hooks | unit tests | `mod_registry` tests; vanilla file and trigger list unchanged | none |
+| Save timing | unit tests | `save_settings` tests; round trip byte-equal | the user's check that the file moves only at the save point (PLAYTEST_9 E1) |
+| The live `TRS_INPUT=1` run | no | the harness prints a dump line per frame | the user's play test (PLAYTEST_9) |
+
+### 3. Vanilla crash paths: panic or no-op (open decision, question 1)
+
+Kept as panics (the port crashes where vanilla crashes):
+- `secret seeds`: an empty list (`array[0, -1]`), the most likely to be reached in play (9c7b gap 1, `UIWorldCreationAdvancedSecretSeedsList`).
+- world creation: an empty group (`array3[^1]`, `array[0]`), a list id outside the list (`array[item.Id, column]`), the creative
+  grid's `array[0]` with no strip 0, a grid scroll `Up` of -1 (`Points[-1]`) (9c7a and 9c7b).
+- a missing point: `Points[id]` (KeyNotFoundException, including 15000); `set_position` and `pt_mut` on an absent key (9c4c, 9c8b gap 5).
+- bestiary: an open one-row filter grid reads `gridPoints[w, -1]` (IndexOutOfRange; 9c8a gap 2).
+- a missing named snap point (NullReferenceException in C#; 9c8a gap 3).
+- emotes: `groups[num11]` (9c8b gap 5).
+- nested pages: a request for a running page further up the stack (9c1b gap 2, KeyNotFoundException).
+- link map: a duplicate `add`, and `travel` from a point not in the map (9c1a).
+- controls: a capture on a listened bind that is missing from `KeyStatus` (9d1 gap 7).
+- copy into a profile that lacks the key (9a3a gap).
+- host downcast mismatch of a page handler (9c1b gap 3; a programming error, not a player path).
+
+Changed to a no-op or an error (port differs from vanilla):
+- `LockOnHelper.cs` 168 (`aimedTarget.Center` null reference): the port does not crash (accepted at the 9f1 checkpoint).
+- `ConditionalAddProfile` returns `Err` where C# throws (9a3a gap 8); the caller decides.
+- `LockGamepadButtons` with no profile does nothing (C# throws; not reachable after `Initialize`).
+- `CycleTargetFocus` and `CycleTargetThreeDS` read -1 where C# throws on `_targets[_pickedTarget]` (a guard only; not reachable through `SetActive`).
+
+The user's "don't crash" answer covers only the lock-on case. The question for the user is whether the other kept panics
+become no-ops (each is a vanilla difference) or stay vanilla crashes. Recommendation: keep the panics (vanilla's behaviour) except the secret seeds list, where an empty list is reachable in play: make that one a no-op and record it as a difference. Decide with the 10a caller.
+
+### 4. Open decisions for the user
+
+1. **Crash paths** (section 3): keep the panics, or make them no-ops (a vanilla difference). Start with the secret seeds list.
+2. **New-item sparkle** (`newAndShiny`, ItemSlot.cs 893 and 1621; plan 71 `## 9e follow-ups status`, gap 1): vanilla clears the
+   sparkle on every click call, including the hover ticks; the act-only records (9e follow-ups, approved) no longer clear it
+   on hover, so a new item keeps its sparkle while hovered until a click. Options: (a) accept it (the current build);
+   (b) a hover-clear record, a new command kind (needs your approval); (c) a client-kept mirror of `newAndShiny` written into
+   the snapshot (a snapshot bump, needs your approval).
+3. **Profile file save timing** (new in 9f2): vanilla writes `input profiles.json` at every `SaveSettings`; the port writes it
+   only when a profile write is pending. Approve this, or ask for the every-save behaviour (one line in `save_settings`).
+4. **Unknown binding names kept** in `input profiles.json` (vanilla drops them): already a difference in plan 71's list.
+   Approve it as an accepted difference (a row in VALIDATION_RULES, below).
+5. **Mod conventions**: a mod trigger is `<namespace>:<name>`; mod pages from id 10,000; mod point ids above 22,000 (the
+   vanilla point maximum). Approve, or name the convention you want (the loader is step 14).
+6. **Bag grant clear at push time** (9e follow-ups gap 2): the router clears `mouseRightRelease` when it pushes the bag kind,
+   and the sim's result does not come back. Accept until the grant result can return (the 10a click driver), or ask.
+7. **Quick craft** stays managed until step 10b (decided at the 9f1 checkpoint; the native craft declines a quick craft). No action unless you want it earlier.
+8. **Owed probe pass**: the T1 extensions (9a6, 9a7, 9a8, rebinding), the text dumps, the T3 page dumps, the producer dumps at
+   three UI scales. Say when to run them (a final probe pass on scratch copies, as in run A and B).
+9. **Your checks**: real-window focus loss with keys held (PLAYTEST_9 B9), the big-button Misc1 on your pad (PLAYTEST_9 C3),
+   key repeat (B6), and the live run (A3 onwards). These are yours; nothing here runs them.
+10. **Recorded differences** (section 5): approve the items listed there as new or changed since the 9f1 approval (the wheel row is removed; the save timing and the kept names are new).
+
+### 5. Accepted vanilla differences (the list, with what changed)
+
+Accepted at the 9f1 checkpoint (user, "approve all"; VALIDATION_RULES 2026-12-17): the lock-on null reference does not crash;
+Steam Deck branches folded to their 1.0 values (D3); `Vector2.Normalize` may differ in the last bit; a character outside the
+BMP counts once in the 100-entry text buffer; `RawMouseScale` fixed at 1.0 and the first mouse position (0, 0); request bits
+with no sim consumer yet (quick buff, loadouts, `releaseDash`, the stress ball).
+
+Changed since that approval (to amend VALIDATION_RULES):
+- **Smooth wheel**: the accepted row says fractions "may round differently from FNA". The probe (run B) measured the installed
+  DLL: it truncates each event, so the port matches it and the row no longer describes a difference from this DLL. Remove the
+  wheel item from the accepted list (the port equals the installed FNA).
+- **Senders send a record only when the handler acts** (9e follow-ups): not a gameplay difference (the sim ignores the
+  records that would not act); the VALIDATION_RULES row of 2026-12-17 already names it.
+- **Dresser explicit commit** (`DresserEvent::Commit`, 9e follow-ups): a `trs_ui` change; the sim's result is the same.
+- **Quick craft** managed until 10b (decided): a difference until 10b (the native quick craft is declined).
+
+New in 9f2 (pending your answer, section 4): the profile file kept names (question 4) and the save timing (question 3).
+
+Vanilla quirks kept on purpose (not differences): the craft-big point text calls `TryQuickCrafting(22000, id)` with the absolute
+id (UILinksInitializer.cs 1318), so its quick-craft hint never appears (9c5); the emote `Points[3001].Up` writes `up` starting
+at 0 (9c8b); the legacy `SetupGamepadPoints` in `UIEmotesMenu.cs` 508-643 is dead in vanilla (only the port exists, tested on one
+group); the `if (true)` else branch of `UIWorldCreation` is dead code (not ported).
+The no-gamepad guard: the producers have none, as in vanilla (9c4c decision): records are produced whenever the draw runs.
+
+### 6. New crates, tools, dependency edges, CALL ops, bits and layouts (for CLAUDE.md and VALIDATION_RULES.md)
+
+Rows to add (the parent edits the files; these are the exact rows). Rows already in VALIDATION_RULES for 2026-12-17 (bits 17
+and 18, kind 11 bit 27, the input decisions, the accepted differences) are not repeated.
+
+CLAUDE.md (a line in the step list, after the step 8 paragraph):
+> Step 9 (input layer, plan 71): built compile-only through 9f2 (close-out in plan 71, "Step 9 close-out"): new crate
+> `trs_input` (pure Rust, depends on `terraria_rs` only), the SDL3 glue in `trs_platform`, the senders and the `TRS_INPUT=1`
+> harness in `trs_client`, the gamepad link pages in `trs_input` and `trs_ui`. The live play test (`tools/PLAYTEST_9.md`) and
+> every page and visual check are the user's; the probe runs A and B ran on scratch copies only.
+
+VALIDATION_RULES.md (new rows, one per line, in the table format):
+| 2026-12-17 | Step 9 crates and edges (plan 71 close-out): new crate `trs_input` (pure Rust; depends only on `terraria_rs`); `trs_client` depends on `trs_input` (new edge, 9e1) and `trs_input` on `terraria_rs` (9f1); `trs_platform` depends on no `trs_input`, `trs_ui` on neither. SDL types stay in `trs_platform`. |
+| 2026-12-17 | Step 9 tools (plan 71): `tools/gen-input-triggers.py`, `gen-input-presets.py`, `gen-gamepad-ids.py`, `gen-input-tables.py` and `.sh` (generated Rust tables, each with `--check`); probe builds `tools/build-input-probe.sh` (T1), `build-fna-probe.sh` (T2), `build-input-profile-probe.sh` (T4), `build-ui-link-probe.sh` (T3) and their C# under `csharp/spike/headless/`; `tools/input-check.py` (diff of a T1 dump); the rewriter mode `input-raw` (not applied to `server/` or `host/`; the probe runs used scratch copies). |
+| 2026-12-17 | Step 9 command kinds and CALL ops (plan 71, approved in their batches): kinds 2-22 have live senders in `trs_client` (kinds 2-10 in 9e1, 11 and 12 in 9e2, 13-22 in 9e3); no new kind. CALL op 14 (`SLOT_FX_REFORGE_APPLY`) is the reforge path of kind 12 (plan 70 decision 90). No new CALL op in step 9. |
+| 2026-12-17 | Step 9 layouts (plan 71): no snapshot change; `trs_ui` gains `DresserEvent::Commit` and `LinkPointOut`, and the modules `loadout_buttons`, `equip_page_buffs`, `inventory_icons`, `stack_to_chests`, `achievement_advisor` (the 9c4d parts); `trs_input` gains the mod registry (ids from 10,000 for pages, `<namespace>:<name>` triggers; `mod_registry.rs`). The file `input profiles.json` keeps binding names it does not know (a mod's) and writes them back; it is written at the settings save point only when a write is pending. |
+| 2026-12-17 | Step 9 mod hooks (plan 71, Mod-readiness): a mod adds a trigger with a default binding per stored mode, adds a page with `register_mod_page` (page id at least 10,000 and above the vanilla maximum 1005; point ids above 22,000), and reads its trigger from `key_status`. A mod trigger has no sim input word; a mod that needs a sim effect uses a command kind from 256. |
+| 2026-12-17 | Step 9 accepted differences, added with the close-out (to be approved): profile binding names not in the table are kept in the file (plan 71, Mod-readiness); the profile file is written at the settings save point only when a write is pending (not at every `SaveSettings`). The smooth wheel row of the 9f1 approval is removed: the port matches the installed FNA.dll (per-event truncation, probe run B). |
+
+### 7. Handoff to step 10
+
+What 10a needs, in the order the client's frame runs it (the functions named are the step 9 ones):
+
+1. **Platform events:** `poll_events` into a `Vec<Event>`; `RawInputCollector::push` per event; `snapshot()` once per tick
+   (the `RawInput`). Text input is on only while a text box has focus (`start_text_input`/`stop_text_input`, decision 127).
+   Gamepads: the SDL3 glue (9b3) gives `GamepadState` per tick, first connected of four (D8); no rumble (D5).
+2. **Input tick:** `InputState::run_input_tick` (`input_update.rs`, UpdateInput) with `InputEnv` (the caller facts) and the
+   profile state; `reset_controls` before each non-chat `controls_from_triggers` (9f1 fixed this; the words runner shows it).
+   `controls_from_triggers` / `controls_from_triggers_during_chat` (`controls.rs`) produce the `IN_*`, `REQ_*` words; the bits
+   17 and 18 come from `mouseInterface` and `blockMouse`. `selected_item` (9a8) and the light readings come from the caller.
+   One tick per frame today (9f1 gap 7); a frame with several ticks needs the loop to call the tick each time.
+3. **Navigator:** `UiLinkNavigator::update(cx, triggers)` with a `NavCx`, then `reset_flags_end`, then `process_changes`.
+   `set_position` records out values (`NavigatorOut.positions`); `apply_positions` writes them. **10a needs an immediate write
+   on the navigator** (`set_position` must write now, the closest-point read follows; 9c7a gap 1, repeated in 9c8a and 9c8b).
+4. **Draw pass:** each page's draw returns its `LinkPointOut` values (`{ id, position }`), empty without a gamepad (no guard, as
+   vanilla). Apply them in the draw's order with `apply_positions`.
+5. **Click router (`click_router.rs`), per tick:** `route_inventory_sort` before the slots, then `route_slot` for the hovered slot,
+   then the queue `fill`; `clocks.end_draw(mouse_left, mouse_right)` at the end of the draw; `pause()` on pause. Take the DONE
+   `stackSplit` of kind C back into `StackSplitClocks` (9e follow-ups, gap 4). The bag and swap clear at push time (question 6).
+6. **Senders (`senders.rs`):** the collector takes the UI out events of the frame and writes up to four `PlayerLocalCommand`
+   records into `PlayerLocalInput` (kinds 2-22). Kinds 16-22 decline in multiplayer until step 13 (the sender still sends).
+7. **Profiles and the save point:** `InputProfiles::initialize` then `load()` (the file), then `ModRegistry::extend_profiles`;
+   `TriggersPack::initialize` then `extend_set` for each set; `save_settings(profiles, state, config_saved)` after the
+   `config.json` write at each `SaveSettings` site (Main.cs 4363, 4732, 19980, 42749, 48955, 49600, 49633, 50882, 51200).
+   `apply_controls_outs` for the controls screen's outs (it marks the file dirty; it does not write).
+8. **Link pages:** every page through `link_navigator::register_page` (the 9c4-9c8 pages, the page registrations of their
+   modules) or `mod_registry::register_mod_page` for a mod page. `link_points.rs` (trs_client) already registers page 1000 for its
+   tests only.
+9. **Accessors the screens must expose (10a; none added in step 9):**
+   - `CharSelectScreen`: `back`, `new`, `container` (private today), the player count `players` (pub); the snap points
+     `Play`, `Favorite`, `Cloud`, `Rename`, `Delete` per player id are registered by the caller (9c7a).
+   - `WorldSelectScreen`: `back`, `new`, `container`, `worlds`, `item_count()`; the snap names `Play`, `Favorite`, `Cloud`,
+     `Seed`, `Rename`, `Delete` per world (9c7b).
+   - `WorldCreationScreen`: `nodes` (pub) with `back`, `create`, `random_name`, `name_plate`, `seed_plate`, `advanced_seed`; the
+     snap names `Back`, `Create`, `RandomizeName`, `Name`, `RandomizeSeed`, `Seed`, and the groups `size` and the rest (9c7b).
+   - Controls: `uilist`'s `get_snap_points` and `list::clipping_rectangle`; the centres of the seven buttons (`button_back`,
+     `button_keyboard`, `button_gamepad`, `button_profile`, `button_vs1`, `button_vs2`, `button_style`); the slider rows'
+     gamepad action: call `slider_gamepad_action` for the hovered `slider_id` (`UIKeybindingSliderItem` 105-108; not wired, 9c8a).
+   - Bestiary: the snap points "Entries", "Filters", "SortSteps" are set; the seven others are not (9c8a); `TryMovingPages` is in
+     `pages_bestiary.rs`.
+   - Emotes: `GetSnapPoints()` in tree order with `Group g` snaps mapped to `ElementPoint`; the back panel's inner centre; the
+     `_container` clipping rectangle (9c8b).
+   - Achievements: the back panel's inner centre, `_outerContainer`'s inner centre, the four `_categoryButtons` inner centres; on
+     activate, `on_activate_change_point(PlayerInput.UsingGamepadUI)` and `ChangePoint(3002)` if `Some`; the caller writes
+     `Shortcuts.BackButtonCommand` and `FANCYUI_HIGHEST_INDEX` (9c8b).
+10. **Unported draws (DEFERRED to 10a, with their producers):** `ChestUI` draw (500-505), `BannerClaimingUI` (11002), the
+    clothes window (2800-2813), the Main-side NPC chat buttons (2500-2503), the main menu's `MenuItemPositions` and point 2000
+    (the menu draws do not fill them yet), `IngameOptions` tabs and rows (2900, 2930), the creative toggle (311), the house icons
+    (600+, `DrawNPCHousesInUI`), the new-crafting guide slot (NewCraftingUI 443), the colour picker and volume and background
+    sliders of the menu tail (52244-52739). The port's new-crafting material scale (NewCraftingUI 567-568 uses
+    `Main.inventoryScale`) is a step 8 check to make before 10a.
+11. **Caller of the sort button and slots:** the inventory caller (10a) computes `link_point_id` through
+    `gamepad_point_for_slot` (9c4c2); the slot draw takes it.
+12. **`TRS_INPUT` switch-over:** keep `TRS_INPUT=1` as the harness until 10a has the layer driver (steps 1-7 above). Then the
+    keyboard handler of the old client is replaced by the layer, behind the same switch, and the switch becomes the default
+    only after the user passes `tools/PLAYTEST_9.md` (sections B and C at least). Nothing is switched on by a run.
+13. **Dead zones (measured, T2; plan 71 "Answers after the FNA read"):** a raw left stick must exceed about 0.4217, right about
+    0.4600, a trigger about 0.2215 before its bit sets; the processed value is tested again against the same dead zone (vanilla's
+    double dead zone). Keyboard: keycode mode, no layout hint (D2). Focus loss: keys are not released by the port (FNA's rule);
+    confirm with PLAYTEST_9 B9.
+14. **Sim consumers still missing (9f1 gaps 1-3):** quick buff, loadouts, `releaseDash`, the stress ball (request bits set, no
+    sim effect); `SelectedItemState` (caller values); light readings (not in the words).
+15. **Known open items for 10a:** `write_position` immediate (item 3); the navigator's `NavigatorOut` deferred path; the caller's
+    `Shortcuts` writes (9c6b); the menu's point 2000 (9c6c: the handler and the tail write the same id, the caller applies the one
+    the frame wants; vanilla writes both, the second wins).
