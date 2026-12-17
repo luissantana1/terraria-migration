@@ -375,3 +375,299 @@ mod mode_field_tests {
         assert_eq!(format_mode_fields(0, 0, false), " mode=0 cursor=0 writing=0");
     }
 }
+
+// ---- 9a4b: the replay runner (the same input path as the game, `InputState::run_input_tick`) ----
+
+use std::path::Path;
+
+use crate::input_state::{InputEnv, InputState, MouseState};
+use crate::player_input_profiles::InputProfiles;
+use crate::raw_input::{RawGamePad, RawInput};
+use crate::triggers::TriggersSet;
+use crate::triggers_gen::KNOWN_TRIGGERS;
+use crate::xna::button_from_name;
+use crate::xna_gen::Keys;
+
+/// The vanilla tail of a dump line (`InputProbe.cs` 160-168): mode, cursor, writing, the processed mouse, the wheel delta,
+/// the thumbsticks and the four trigger sets.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VanillaTail {
+    pub mode: i32,
+    pub cursor: i32,
+    pub writing: bool,
+    pub mouse: (i32, i32),
+    pub scroll_delta: i32,
+    /// lx, ly, rx, ry (the processed thumbsticks).
+    pub sticks: [f32; 4],
+    pub cur: String,
+    pub old: String,
+    pub just_pressed: String,
+    pub just_released: String,
+}
+
+/// One character per `KNOWN_TRIGGERS` name, in that order: `1` when the trigger is set on `set`.
+pub fn trigger_bits(set: &TriggersSet) -> String {
+    KNOWN_TRIGGERS.iter().map(|name| if set.key_bool(name) { '1' } else { '0' }).collect()
+}
+
+/// The vanilla tail as the probe prints it: ` mode=<n> cursor=<n> writing=<0|1> pmouse=<x>,<y> pscroll=<n> psticks=<4>
+/// cur=<bits> old=<bits> jp=<bits> jr=<bits>`.
+pub fn format_vanilla_tail(t: &VanillaTail) -> String {
+    format!(
+        "{} pmouse={},{} pscroll={} psticks={} cur={} old={} jp={} jr={}",
+        format_mode_fields(t.mode, t.cursor, t.writing),
+        t.mouse.0,
+        t.mouse.1,
+        t.scroll_delta,
+        floats_field(&t.sticks),
+        t.cur,
+        t.old,
+        t.just_pressed,
+        t.just_released
+    )
+}
+
+/// The raw device state of one script row (the three XNA reads), as `RawInput`. Key and button names are resolved here;
+/// an unknown name is an error. The focus rule is not applied here (see `InputState::run_input_tick`).
+pub fn raw_input_for_tick(t: &RawTick) -> Result<RawInput, String> {
+    let mut keys = Vec::with_capacity(t.keys.len());
+    for name in &t.keys {
+        keys.push(Keys::from_name(name).ok_or_else(|| format!("tick {}: unknown key {name:?}", t.tick))?);
+    }
+    let mut buttons = 0u32;
+    for name in &t.pad_buttons {
+        buttons |= button_from_name(name).ok_or_else(|| format!("tick {}: unknown button {name:?}", t.tick))?;
+    }
+    Ok(RawInput {
+        keys,
+        mouse: MouseState { x: t.mouse_x, y: t.mouse_y, scroll_wheel_value: t.wheel, buttons: t.buttons },
+        gamepad: RawGamePad {
+            connected: t.pad,
+            buttons,
+            left_stick: (t.sticks[0], t.sticks[1]),
+            right_stick: (t.sticks[2], t.sticks[3]),
+            triggers: (t.triggers[0], t.triggers[1]),
+        },
+    })
+}
+
+/// Runs a script through the input path the game uses and returns one dump line per tick (no trailing newline). The
+/// raw part is what the caller read this tick (keys only while focused, as vanilla reads them); the tail is the vanilla
+/// state after the tick. Side effects (sound, item and navigator calls) are not applied: a replay has no game objects.
+///
+/// The profile is vanilla's `PlayerInput.Initialize` state: the selected profile is `Custom` (the Redigit preset). The
+/// profile file is not read.
+pub fn run_script(ticks: &[RawTick]) -> Result<Vec<String>, String> {
+    let mut profiles = InputProfiles::new();
+    profiles.initialize(Path::new("."));
+    let profile = profiles.current_profile().ok_or("no current profile")?.clone();
+    let mut triggers = std::mem::take(&mut profiles.triggers);
+    let mut state = InputState::new();
+    let mut env = InputEnv::default();
+    let mut lines = Vec::with_capacity(ticks.len());
+    for t in ticks {
+        let raw = raw_input_for_tick(t)?;
+        env.allow_input_processing = t.focus;
+        state.run_input_tick(&profile, &mut triggers, &raw, &mut env);
+        env.effects.clear();
+        let mut read = t.clone();
+        if !t.focus {
+            read.keys.clear();
+        }
+        let mut line = format_tick(&read);
+        line.push_str(&format_vanilla_tail(&VanillaTail {
+            mode: state.current_input_mode() as i32,
+            cursor: state.settings.current_cursor_mode as i32,
+            writing: state.writing_text,
+            mouse: (state.mouse_x, state.mouse_y),
+            scroll_delta: state.scroll_wheel_delta,
+            sticks: [
+                state.gamepad_thumbstick_left.0,
+                state.gamepad_thumbstick_left.1,
+                state.gamepad_thumbstick_right.0,
+                state.gamepad_thumbstick_right.1,
+            ],
+            cur: trigger_bits(&triggers.current),
+            old: trigger_bits(&triggers.old),
+            just_pressed: trigger_bits(&triggers.just_pressed),
+            just_released: trigger_bits(&triggers.just_released),
+        }));
+        lines.push(line);
+    }
+    Ok(lines)
+}
+
+#[cfg(test)]
+mod run_tests {
+    use super::*;
+
+    const SCRIPT1: &str = include_str!("../../../../tools/input-check/script1_keyboard.tsv");
+    const SCRIPT2: &str = include_str!("../../../../tools/input-check/script2_mouse.tsv");
+    const SCRIPT3: &str = include_str!("../../../../tools/input-check/script3_mixed.tsv");
+
+    /// A 60-character trigger string with `1` at the given `KnownTriggers` indices (the C# list, PlayerInput.cs 206-212).
+    fn bits(indices: &[usize]) -> String {
+        (0..60).map(|i| if indices.contains(&i) { '1' } else { '0' }).collect()
+    }
+
+    const NONE: &[usize] = &[];
+    const ZERO_STICKS: &str = "psticks=0.000,0.000,0.000,0.000";
+    const ZERO_RAW_PAD: &str = "pad=0 padbuttons=- sticks=0.000,0.000,0.000,0.000 triggers=0.000,0.000";
+
+    fn lines(script: &str) -> Vec<String> {
+        run_script(&parse_script(script).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn known_triggers_order_matches_the_csharp_list() {
+        // PlayerInput.cs 206-212 (`KnownTriggers`), the indices the replay expectations use.
+        let csharp = [
+            "MouseLeft", "MouseRight", "Up", "Down", "Left", "Right", "Jump", "Throw", "Inventory", "Grapple",
+            "SmartSelect", "SmartCursor", "QuickMount", "QuickHeal", "QuickMana", "QuickBuff", "MapZoomIn", "MapZoomOut",
+            "MapAlphaUp", "MapAlphaDown", "MapFull", "MapStyle", "Hotbar1", "Hotbar2", "Hotbar3", "Hotbar4", "Hotbar5",
+            "Hotbar6", "Hotbar7", "Hotbar8", "Hotbar9", "Hotbar10", "HotbarMinus", "HotbarPlus", "DpadRadial1",
+            "DpadRadial2", "DpadRadial3", "DpadRadial4", "RadialHotbar", "RadialQuickbar", "DpadSnap1", "DpadSnap2",
+            "DpadSnap3", "DpadSnap4", "MenuUp", "MenuDown", "MenuLeft", "MenuRight", "LockOn", "ViewZoomIn",
+            "ViewZoomOut", "Loadout1", "Loadout2", "Loadout3", "PreviousLoadout", "NextLoadout", "ToggleCameraMode",
+            "ToggleCreativeMenu", "ArmorSetAbility", "Dash",
+        ];
+        assert_eq!(KNOWN_TRIGGERS.len(), 60);
+        assert_eq!(KNOWN_TRIGGERS.to_vec(), csharp.to_vec());
+        assert_eq!(KNOWN_TRIGGERS[0], "MouseLeft");
+        assert_eq!(KNOWN_TRIGGERS[4], "Left");
+        assert_eq!(KNOWN_TRIGGERS[10], "SmartSelect");
+    }
+
+    // Script 1 (keyboard, focus loss). The keys row of tick N is read at tick N and processed at tick N+1 (Main.cs
+    // 18572-18584). Redigit preset, Keyboard mode: A = Left (4), D = Right (5), Space = Jump (6), D1 = Hotbar1 (22).
+    // Tick 2: UpdateInput processes A (read at tick 1), A is new, so Processkey sets Left; flag4 sets Keyboard (mode 0).
+    // Tick 3: focus lost; the read of tick 2 (A,D) is processed. A was held (old), so CopyKeyState keeps Left; D is new,
+    //         so Right is set. The raw keys are not read (focus 0), so the raw part shows keys=-.
+    // Tick 4: focus lost; nothing is processed (the read of tick 3 is empty), so Left and Right are released (JustReleased).
+    #[test]
+    fn script1_keyboard_focus_loss_ticks_2_to_4() {
+        let got = lines(SCRIPT1);
+        assert_eq!(
+            got[2],
+            format!(
+                "tick=2 focus=1 keys=A,D mouse=400,300 wheel=0 buttons=00000 {ZERO_RAW_PAD} mode=0 cursor=0 writing=0 pmouse=400,300 pscroll=0 {ZERO_STICKS} cur={} old={} jp={} jr={}",
+                bits(&[4]), bits(NONE), bits(&[4]), bits(NONE)
+            )
+        );
+        assert_eq!(
+            got[3],
+            format!(
+                "tick=3 focus=0 keys=- mouse=400,300 wheel=0 buttons=00000 {ZERO_RAW_PAD} mode=0 cursor=0 writing=0 pmouse=400,300 pscroll=0 {ZERO_STICKS} cur={} old={} jp={} jr={}",
+                bits(&[4, 5]), bits(&[4]), bits(&[5]), bits(NONE)
+            )
+        );
+        assert_eq!(
+            got[4],
+            format!(
+                "tick=4 focus=0 keys=- mouse=400,300 wheel=0 buttons=00000 {ZERO_RAW_PAD} mode=0 cursor=0 writing=0 pmouse=400,300 pscroll=0 {ZERO_STICKS} cur={} old={} jp={} jr={}",
+                bits(NONE), bits(&[4, 5]), bits(NONE), bits(&[4, 5])
+            )
+        );
+    }
+
+    // Script 2 (mouse, focus always 1). Mouse buttons are processed on the tick they are read (MouseInput and
+    // KeyboardInput run in UpdateInput). Redigit: Mouse1 = MouseLeft (0), Mouse2 = MouseRight (1); Mouse3 is unbound.
+    // Tick 3: wheel 0 -> 120 (absolute), so pscroll = 120 and the cursor moves to the mouse mode (2); JustReleased is
+    //         MouseLeft from tick 2 (released now).
+    // Tick 4: Right button down (Mouse2, MouseRight); the wheel is unchanged, so pscroll = 0; flag4 sets Keyboard (0).
+    // Tick 5: Middle button (Mouse3, unbound: no trigger), the wheel drops to 0, so pscroll = -120; MouseRight is released.
+    #[test]
+    fn script2_mouse_wheel_and_buttons_ticks_3_to_5() {
+        let got = lines(SCRIPT2);
+        assert_eq!(
+            got[3],
+            format!(
+                "tick=3 focus=1 keys=- mouse=120,100 wheel=120 buttons=00000 {ZERO_RAW_PAD} mode=2 cursor=0 writing=0 pmouse=120,100 pscroll=120 {ZERO_STICKS} cur={} old={} jp={} jr={}",
+                bits(NONE), bits(&[0]), bits(NONE), bits(&[0])
+            )
+        );
+        assert_eq!(
+            got[4],
+            format!(
+                "tick=4 focus=1 keys=- mouse=120,100 wheel=120 buttons=01000 {ZERO_RAW_PAD} mode=0 cursor=0 writing=0 pmouse=120,100 pscroll=0 {ZERO_STICKS} cur={} old={} jp={} jr={}",
+                bits(&[1]), bits(NONE), bits(&[1]), bits(NONE)
+            )
+        );
+        assert_eq!(
+            got[5],
+            format!(
+                "tick=5 focus=1 keys=- mouse=120,100 wheel=0 buttons=00100 {ZERO_RAW_PAD} mode=0 cursor=0 writing=0 pmouse=120,100 pscroll=-120 {ZERO_STICKS} cur={} old={} jp={} jr={}",
+                bits(NONE), bits(&[1]), bits(NONE), bits(&[1])
+            )
+        );
+    }
+
+    // Script 3 (mixed keyboard and mouse, pad rows are after tick 4 and not asserted here). Keys read at tick N are
+    // processed at tick N+1. Redigit: LeftShift = SmartSelect (10), A = Left (4), Mouse1 = MouseLeft (0).
+    // Tick 1: LeftShift is read; nothing is processed yet (mode stays 2, the mouse mode from tick 0).
+    // Tick 2: LeftShift is processed (new), so SmartSelect is set; the mouse moved, the mode is set back to 0 by flag4.
+    // Tick 3: the read of tick 2 (A, LeftShift) is processed: LeftShift is held (old) so SmartSelect is copied; A is new
+    //         (Left); the left button is Mouse1 (MouseLeft). Tick 3's own row has no keys, so the raw part shows keys=-.
+    #[test]
+    fn script3_mixed_ticks_1_to_3() {
+        let got = lines(SCRIPT3);
+        assert_eq!(
+            got[1],
+            format!(
+                "tick=1 focus=1 keys=LeftShift mouse=400,300 wheel=0 buttons=00000 {ZERO_RAW_PAD} mode=2 cursor=0 writing=0 pmouse=400,300 pscroll=0 {ZERO_STICKS} cur={} old={} jp={} jr={}",
+                bits(NONE), bits(NONE), bits(NONE), bits(NONE)
+            )
+        );
+        assert_eq!(
+            got[2],
+            format!(
+                "tick=2 focus=1 keys=A,LeftShift mouse=402,300 wheel=0 buttons=00000 {ZERO_RAW_PAD} mode=0 cursor=0 writing=0 pmouse=402,300 pscroll=0 {ZERO_STICKS} cur={} old={} jp={} jr={}",
+                bits(&[10]), bits(NONE), bits(&[10]), bits(NONE)
+            )
+        );
+        assert_eq!(
+            got[3],
+            format!(
+                "tick=3 focus=1 keys=- mouse=410,310 wheel=0 buttons=10000 {ZERO_RAW_PAD} mode=0 cursor=0 writing=0 pmouse=410,310 pscroll=0 {ZERO_STICKS} cur={} old={} jp={} jr={}",
+                bits(&[0, 4, 10]), bits(&[10]), bits(&[0, 4]), bits(NONE)
+            )
+        );
+    }
+
+    #[test]
+    fn all_scripts_run_every_tick() {
+        for script in [SCRIPT1, SCRIPT2, SCRIPT3] {
+            let got = lines(script);
+            assert_eq!(got.len(), 10);
+            assert!(got.iter().all(|l| l.starts_with("tick=")));
+        }
+    }
+
+    #[test]
+    fn trigger_bits_is_sixty_characters_in_known_order() {
+        let mut pack = crate::triggers::TriggersPack::new();
+        pack.initialize();
+        pack.current.set_key_bool("Hotbar10", true);
+        let b = trigger_bits(&pack.current);
+        assert_eq!(b.len(), 60);
+        assert_eq!(b, bits(&[31]));
+    }
+
+    /// Writes the Rust dump of the three example scripts to `$TRS_INPUT_DUMP_DIR` (ignored by default; run with
+    /// `-- --ignored write_rust_dumps`). The files feed `tools/input-check.py` with the vanilla probe's dump later.
+    #[test]
+    #[ignore]
+    fn write_rust_dumps() {
+        let dir = std::env::var("TRS_INPUT_DUMP_DIR").expect("set TRS_INPUT_DUMP_DIR");
+        for (name, script) in [("script1", SCRIPT1), ("script2", SCRIPT2), ("script3", SCRIPT3)] {
+            let text = lines(script).join("\n") + "\n";
+            std::fs::write(format!("{dir}/{name}.rust.dump"), text).unwrap();
+        }
+    }
+
+    #[test]
+    fn unknown_key_name_is_an_error() {
+        let t = parse_script(&format!("{SCRIPT_HEADER}\n0\t1\tNotAKey\t0\t0\t0\t00000\t0\t-\t0\t0\t0\t0\t0\t0\n")).unwrap();
+        assert!(run_script(&t).is_err());
+    }
+}

@@ -28,15 +28,21 @@
 //! `ShouldLockTileUsage`) and `settings_for_ui` (`SettingsForUI`): the mode rules and the cursor modes, with no globals
 //! (plan 71, 9a4a).
 //!
+//! `raw_input` (`RawInput`, the raw device state of the three XNA reads) and `input_update` (`InputState::run_input_tick`,
+//! `UpdateInput`, the mouse and keyboard reads, `PostInput`, the caches, the zoom and the housing cursor): plan 71, 9a4b.
+//! `replay::run_script` drives the same path from a script.
+//!
 //! Mod-ready rule 1: no key or button count is assumed outside the generated name tables (9a2).
 
 pub mod enums;
 pub mod input_state;
+pub mod input_update;
 pub mod key_config;
 pub mod player_input_profiles;
 pub mod preferences;
 pub mod presets_gen;
 pub mod profile;
+pub mod raw_input;
 pub mod replay;
 pub mod settings_for_ui;
 pub mod trigger_names;

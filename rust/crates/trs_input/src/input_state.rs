@@ -12,11 +12,11 @@
 //! Field and method order follow the C# (PlayerInput.cs and TriggersSet.cs). The `TriggersPack` is not owned here: it is
 //! `InputProfiles::triggers` (9a3b), and the methods that touch it take it as an argument.
 //!
-//! Not in this file (later sub-steps, plan 71): the mouse and keyboard per-tick updates (`UpdateInput`, `MouseX/Y`,
-//! `ScrollWheel*`, the rebinding lock fields `NavigatorRebindingLock`, `_canReleaseRebindingLock`, `_memoOfLastPoint`,
-//! `BlockedKey`: 9a4b and 9a5), the screen caches (`_originalMouseX` and the others: 9a4b), the navigator cache
-//! (`NavigatorUnCachePosition`, 9a4b), the `StateSnapshot` registrations (not ported here), `OnActionableInput` (9a4b),
-//! and `HousingScreenPosition`, which needs the game view matrix (a later stop).
+//! The per-tick update (`UpdateInput`, the mouse and keyboard reads, `PostInput`, the screen and navigator caches, the
+//! zoom and the housing cursor) is in `input_update` (plan 71, 9a4b). Not ported yet: the gamepad part of `UpdateInput`
+//! (`GamePadInput`, 9a5), `BlockedKey` (read by the rebinding code, 9d1), the rebinding capture
+//! (`CheckRebindingProcessKeyboard`'s rebinding branch, 9d1), the `StateSnapshot` registrations (not ported here), and
+//! `HousingScreenPosition` (a later stop).
 
 use crate::enums::InputMode;
 use crate::settings_for_ui::SettingsForUI;
@@ -106,8 +106,48 @@ pub enum InputEffect {
     SetLocalMouseInterface(bool),
     /// `UILinkPointNavigator.ChangePoint(point)` (the navigator is a later stop).
     NavigatorChangePoint(i32),
-    /// `NavigatorUnCachePosition()` (9a4b).
-    NavigatorUnCachePosition,
+    /// `UIManageControls.ForceMoveTo = point` (UIManageControls is a later stop; 9a4b, PlayerInput.cs 889-892).
+    ForceMoveTo(i32),
+    /// `OnActionableInput()` (PlayerInput.cs 908-910). The caller ignores it when no subscriber is set, as `!= null` does.
+    ActionableInput,
+}
+
+/// The view values the zoom and housing code reads (`Main.screenPosition`, `Main.GameViewMatrix`, `Main.BackgroundViewMatrix`).
+/// The caller computes them from its render state; the inverse is `Matrix.Invert` of the transformation (XNA's inverse,
+/// computed by the caller, as the matrices are not ported here).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ViewValues {
+    /// `Main.screenPosition` (world pixels, top-left of the screen).
+    pub screen_position: (f32, f32),
+    /// `Main.GameViewMatrix.TransformationMatrix` (XNA row-vector convention: `M11` is `[0][0]`).
+    pub game_view_transform: Mat4,
+    /// `Matrix.Invert(Main.GameViewMatrix.TransformationMatrix)`, computed by the caller.
+    pub game_view_transform_inverse: Mat4,
+    /// `Main.GameViewMatrix.ZoomMatrix.M11`.
+    pub game_view_zoom_m11: f32,
+    /// `Main.GameViewMatrix.RenderZoom.X`.
+    pub game_view_render_zoom_x: f32,
+    /// `Main.BackgroundViewMatrix.RenderZoom.X`.
+    pub background_render_zoom_x: f32,
+}
+
+/// A 4x4 matrix in XNA's layout: `m[row][col]`, so XNA's `M11` is `m[0][0]` and `M41` is `m[3][0]`.
+pub type Mat4 = [[f32; 4]; 4];
+
+/// The identity matrix.
+pub const MAT4_IDENTITY: Mat4 = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
+
+impl Default for ViewValues {
+    fn default() -> Self {
+        ViewValues {
+            screen_position: (0.0, 0.0),
+            game_view_transform: MAT4_IDENTITY,
+            game_view_transform_inverse: MAT4_IDENTITY,
+            game_view_zoom_m11: 1.0,
+            game_view_render_zoom_x: 1.0,
+            background_render_zoom_x: 1.0,
+        }
+    }
 }
 
 /// The caller's values that the input rules read, and the out-queue of effects.
@@ -156,12 +196,33 @@ pub struct InputEnv {
     pub keyboard_device: Vec<Keys>,
     /// `Main.keyState.GetPressedKeys()` (the caller's current `Main.keyState`, in order).
     pub key_state: Vec<Keys>,
+    /// `Main.oldKeyState` (the keyboard read before `key_state`; see `read_keyboard_after_update`).
+    pub old_key_state: Vec<Keys>,
     /// `Main.inputText` (written by the reset).
     pub input_text: Vec<Keys>,
     /// `Main.oldInputText` (written by the reset).
     pub old_input_text: Vec<Keys>,
     /// `Main.keyCount` (written by the reset).
     pub key_count: i32,
+    /// `Main.blockKey` (a key name; `"None"` when nothing is blocked).
+    pub block_key: String,
+    /// `Main.mouseX`, `Main.mouseY`, `Main.lastMouseX`, `Main.lastMouseY` (written by `UpdateMainMouse` and the zoom).
+    pub main_mouse_x: i32,
+    pub main_mouse_y: i32,
+    pub main_last_mouse_x: i32,
+    pub main_last_mouse_y: i32,
+    /// `Main.mouseLeft` and `Main.mouseRight` (written by `UpdateInput`).
+    pub main_mouse_left: bool,
+    pub main_mouse_right: bool,
+    /// `Main.screenWidth` and `Main.screenHeight` (written by the zoom).
+    pub main_screen_width: i32,
+    pub main_screen_height: i32,
+    /// `Main.GamepadCursorAlpha` (written by `PostInput`).
+    pub gamepad_cursor_alpha: f32,
+    /// `Main.SmartCursorIsUsed` (read by `PostInput`).
+    pub smart_cursor_is_used: bool,
+    /// The view values (`ViewValues`).
+    pub view: ViewValues,
     /// The effects of the calls made with this env, in order. The caller drains it.
     pub effects: Vec<InputEffect>,
 }
@@ -192,6 +253,19 @@ impl Default for InputEnv {
             old_input_text: Vec::new(),
             key_count: 0,
             effects: Vec::new(),
+            old_key_state: Vec::new(),
+            block_key: "None".to_string(),
+            main_mouse_x: 0,
+            main_mouse_y: 0,
+            main_last_mouse_x: 0,
+            main_last_mouse_y: 0,
+            main_mouse_left: false,
+            main_mouse_right: false,
+            main_screen_width: 0,
+            main_screen_height: 0,
+            gamepad_cursor_alpha: 0.0,
+            smart_cursor_is_used: false,
+            view: ViewValues::default(),
         }
     }
 }
@@ -301,6 +375,44 @@ pub struct InputState {
     pub original_screen_width: i32,
     /// `_originalScreenHeight`.
     pub original_screen_height: i32,
+    /// `MouseX` and `MouseY` (the processed mouse position, in UI pixels; read by the cursor and the navigator).
+    pub mouse_x: i32,
+    pub mouse_y: i32,
+    /// `PreUIX`, `PreUIY` (the position cached before the UI zoom; `NavigatorCachePosition`).
+    pub pre_ui_x: i32,
+    pub pre_ui_y: i32,
+    /// `PreLockOnX`, `PreLockOnY` (`LockOnCachePosition`).
+    pub pre_lock_on_x: i32,
+    pub pre_lock_on_y: i32,
+    /// `_originalMouseX`, `_originalMouseY`, `_originalLastMouseX`, `_originalLastMouseY` (the zoom caches).
+    pub original_mouse_x: i32,
+    pub original_mouse_y: i32,
+    pub original_last_mouse_x: i32,
+    pub original_last_mouse_y: i32,
+    /// `ScrollWheelValue`, `ScrollWheelValueOld`, `ScrollWheelDelta`, `ScrollWheelDeltaForUI`.
+    pub scroll_wheel_value: i32,
+    pub scroll_wheel_value_old: i32,
+    pub scroll_wheel_delta: i32,
+    pub scroll_wheel_delta_for_ui: i32,
+    /// `GamepadScrollValue` (added to the wheel in `GamePadInput`, which is 9a5).
+    pub gamepad_scroll_value: i32,
+    /// `GamepadThumbstickLeft` and `GamepadThumbstickRight` (zeroed by `UpdateInput`; set by the gamepad part, 9a5).
+    pub gamepad_thumbstick_left: (f32, f32),
+    pub gamepad_thumbstick_right: (f32, f32),
+    /// `MouseKeys`: the mouse button names pressed this tick (`Mouse1`..`Mouse5`).
+    pub mouse_keys: Vec<String>,
+    /// `RawMouseScale` (default one).
+    pub raw_mouse_scale: (f32, f32),
+    /// `PreventFirstMousePositionGrab`.
+    pub prevent_first_mouse_position_grab: bool,
+    /// `GrappleAndInteractAreShared` (set by `UpdateInput`).
+    pub grapple_and_interact_are_shared: bool,
+    /// `NavigatorRebindingLock`.
+    pub navigator_rebinding_lock: i32,
+    /// `_canReleaseRebindingLock` (default true).
+    pub can_release_rebinding_lock: bool,
+    /// `_memoOfLastPoint` (default -1).
+    pub memo_of_last_point: i32,
 }
 
 impl Default for InputState {
@@ -323,6 +435,30 @@ impl Default for InputState {
             housing_mouse_offset: (0.0, 0.0),
             original_screen_width: 0,
             original_screen_height: 0,
+            mouse_x: 0,
+            mouse_y: 0,
+            pre_ui_x: 0,
+            pre_ui_y: 0,
+            pre_lock_on_x: 0,
+            pre_lock_on_y: 0,
+            original_mouse_x: 0,
+            original_mouse_y: 0,
+            original_last_mouse_x: 0,
+            original_last_mouse_y: 0,
+            scroll_wheel_value: 0,
+            scroll_wheel_value_old: 0,
+            scroll_wheel_delta: 0,
+            scroll_wheel_delta_for_ui: 0,
+            gamepad_scroll_value: 0,
+            gamepad_thumbstick_left: (0.0, 0.0),
+            gamepad_thumbstick_right: (0.0, 0.0),
+            mouse_keys: Vec::new(),
+            raw_mouse_scale: (1.0, 1.0),
+            prevent_first_mouse_position_grab: false,
+            grapple_and_interact_are_shared: false,
+            navigator_rebinding_lock: 0,
+            can_release_rebinding_lock: true,
+            memo_of_last_point: -1,
         }
     }
 }
@@ -598,7 +734,7 @@ impl InputState {
             self.settings.set_cursor_mode(crate::enums::CursorMode::Mouse, env.force_gamepad);
             self.set_current_input_mode(InputMode::Mouse, env);
             triggers.current.used_movement_key = false;
-            env.effects.push(InputEffect::NavigatorUnCachePosition);
+            self.navigator_uncache_position();
         }
     }
 
@@ -1026,7 +1162,8 @@ mod tests {
         assert_eq!(s.settings.current_cursor_mode, CursorMode::Mouse);
         assert_eq!(s.current_input_mode(), InputMode::Mouse);
         assert!(!triggers.current.used_movement_key);
-        assert_eq!(env.effects, vec![InputEffect::BindingChange, InputEffect::NavigatorUnCachePosition]);
+        assert_eq!(env.effects, vec![InputEffect::BindingChange]);
+        assert_eq!((s.mouse_x, s.mouse_y), (0, 0), "NavigatorUnCachePosition copies PreUIX/PreUIY (0 by default)");
     }
 
     #[test]

@@ -90,11 +90,16 @@ public static class InputProbeProgram
 			foreach (ScriptTick t in script)
 			{
 				Apply(t);
-				// Vanilla's Main.DoUpdate_HandleInput reads the keyboard here (Main.cs 18584). The probe runs it the same way,
-				// through the same routed read, because the rewriter does not route that site (plan 71, 9a0a gap).
 				FocusHelper.IsSelectedApplication = t.Focus;
-				Main.keyState = FocusHelper.AllowInputProcessing ? InputRaw.KeyboardGetState() : default(KeyboardState);
+				// The raw part shows only the keyboard read of this tick; a tick without focus does not read it (Main.cs 18584).
+				InputRaw.LastKeyboard = default(KeyboardState);
+				// Vanilla's order (Main.DoUpdate_HandleInput, Main.cs 18572-18584): UpdateInput runs first and uses the keyboard
+				// state read on the previous tick (Main.keyState); then oldKeyState = keyState and keyState is read. So the keys
+				// of tick N are processed at tick N+1. The read goes through the same routed source (the rewriter does not route
+				// Main.cs 18584, plan 71, 9a0a gap).
 				PlayerInput.UpdateInput();
+				Main.oldKeyState = Main.keyState;
+				Main.keyState = FocusHelper.AllowInputProcessing ? InputRaw.KeyboardGetState() : default(KeyboardState);
 				Console.WriteLine("[input] " + Dump(t));
 			}
 		}
