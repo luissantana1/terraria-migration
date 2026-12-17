@@ -17,6 +17,7 @@
 use trs_render::ui::{UiBatch, UiError};
 
 use crate::draw::Assets;
+use crate::link_points::LinkPointOut;
 use crate::menu::{mode, BorderTextPut, FrameCtx, LogoDraw, MenuDraw, MenuEvent, MenuHook, Rgba, SpritePut, TextPut, MAX_MENU_ITEMS};
 use crate::menu_tail_a::{menu_grey, BLACK};
 use crate::textdraw::{self, FontId, TextFonts};
@@ -136,6 +137,12 @@ pub(crate) fn run_tail_b(ctx: &mut FrameCtx, num49: i32) {
             ctx.draws.push(MenuDraw::Text(TextPut { font: FontId::DeathText, text: text.clone(), pos, color: colour, origin, scale }));
         }
 
+        // `if (!array[num101] && !array2[num101]) MenuItemPositions.Add(...)` (Main.cs 52877-52880): the rows that are not
+        // buttons add their position (plan 71, 9c6c; the list decides point 2000 below).
+        if !it.active && !it.secondary {
+            ctx.menu_item_positions.push([(num3 + it.x_offset) as f32, row as f32 + half[1] * it.scale + it.y_offset as f32]);
+        }
+
         if !it.no_hover {
             // The centred rows (array8 false, Main.cs 52930-52969).
             ctx.items.items[i].wide = false;
@@ -162,6 +169,17 @@ pub(crate) fn run_tail_b(ctx: &mut FrameCtx, num49: i32) {
 
     if flag10 && num49 != ctx.state.focus_menu {
         ctx.events.push(MenuEvent::PlaySound(FOCUS_SOUND));
+    }
+
+    // `if (GamepadMainMenuHandler.MenuItemPositions.Count == 0)` (Main.cs 52938-52941): point 2000 orbits the screen centre
+    // while the menu has no gamepad rows. `GlobalTimeWrappedHourly * (PI * 2)`, then `* 2` for the sine (C# float order).
+    if ctx.menu_item_positions.is_empty() {
+        let a = ctx.input.tail.global_time_hourly * (std::f32::consts::PI * 2.0);
+        let cos = (a as f64).cos() as f32;
+        let sin = ((a * 2.0) as f64).sin() as f32;
+        let (sw, sh) = (ctx.input.screen_width as f32, ctx.input.screen_height as f32);
+        let position = [sw / 2.0 + cos * 30.0, sh / 2.0 + (sin * 15.0 + 20.0)];
+        ctx.link_points.push(LinkPointOut { id: 2000, position });
     }
 
     // The scale of each row moves towards 1 when focused and back to 0.8 otherwise (`maxMenuItems` rows, Main.cs 52999-53011).
@@ -581,5 +599,120 @@ mod tests {
         let mut state = MenuState { menu_mode: mode::MAIN, fade_counter: 0, ..MenuState::default() };
         let f = frame(&mut state, &base, TailMouse::default());
         assert!(!f.draws.iter().any(|d| matches!(d, MenuDraw::Sprite(s) if s.asset == FADE_ASSET)));
+    }
+}
+
+/// Plan 71, 9c6c: the gamepad lines of the menu tail (`MenuItemPositions`, point 2000, the `Shortcuts` writes). Hand values at
+/// 1920 x 1080 with the recorded textures (ColorBar 178 x 16): the picker's bar centres are `(num53 + 89, row + 8)` with
+/// `num53 = 960 - 89 = 871` and `row = 320` (aux_y2 of the colour page, Main.cs 52213), so 328, 354, 380 and 406 (alpha).
+/// The value bars sit at `valuePosition - (89, 0)`: x 957 - 89 = 868, y 332, 362, 392 (`num82 - 18 + 30/60/90`, num82 320);
+/// the background bar at (920 - 89, 412) (`num91 + 12`, num91 400). UI scales 1.0, 1.5 and 2.0 multiply every stored value.
+#[cfg(test)]
+mod point_tests {
+    use crate::link_points::{LinkPointOut, ShortcutsOut};
+    use crate::menu::tests::{input, TestRng};
+    use crate::menu::{menu_frame, mode, MenuFrame, MenuInput, MenuState};
+    use crate::menu_tail_a::TailMouse;
+
+    fn frame(state: &mut MenuState, base: &MenuInput, mouse: TailMouse) -> MenuFrame {
+        let mut i = base.clone();
+        i.tail.mouse = mouse;
+        menu_frame(state, &i, &mut TestRng::default())
+    }
+
+    fn stored(p: &[f32; 2], scale: f32) -> [f32; 2] {
+        [p[0] * scale, p[1] * scale]
+    }
+
+    /// Main.cs 52244-52373: the colour page (mode 25) adds three bar centres (hue, saturation, luminosity) before its rows;
+    /// the mode 252 page adds the alpha centre (406). Each is checked at UI scales 1.0, 1.5 and 2.0.
+    #[test]
+    fn colour_page_bar_centres_at_three_ui_scales() {
+        let base = input();
+        let mut state = MenuState { menu_mode: mode::MOUSE_COLOUR, ..MenuState::default() };
+        let f = frame(&mut state, &base, TailMouse::default());
+        let want = [[960.0f32, 328.0], [960.0, 354.0], [960.0, 380.0]];
+        assert_eq!(&f.menu_item_positions[..3], &want);
+        for scale in [1.0f32, 1.5, 2.0] {
+            for (got, w) in f.menu_item_positions[..3].iter().zip(want.iter()) {
+                let s = stored(got, scale);
+                assert!((s[0] - w[0] * scale).abs() < 1e-3 && (s[1] - w[1] * scale).abs() < 1e-3, "scale {scale}: {s:?}");
+            }
+        }
+        assert!(f.link_points.is_empty(), "the picker's bars are in the list, so point 2000 is not set");
+
+        let mut state = MenuState { menu_mode: mode::MOUSE_BORDER_COLOUR, ..MenuState::default() };
+        let f = frame(&mut state, &base, TailMouse::default());
+        assert_eq!(f.menu_item_positions[3], [960.0, 406.0]);
+    }
+
+    /// Hover on the hue bar (no press) writes `OPTIONS_BUTTON_SPECIALFEATURE = 5` (Main.cs 52244); the luminosity hover is 7.
+    #[test]
+    fn colour_page_hover_writes_the_special_feature() {
+        let base = input();
+        let mut state = MenuState { menu_mode: mode::MOUSE_COLOUR, ..MenuState::default() };
+        let f = frame(&mut state, &base, TailMouse { x: 900, y: 328, ..TailMouse::default() });
+        assert!(f.shortcuts.contains(&ShortcutsOut::OptionsButtonSpecialFeature(5)));
+        assert!(!f.shortcuts.contains(&ShortcutsOut::OptionsButtonSpecialFeature(7)));
+        let mut state = MenuState { menu_mode: mode::MOUSE_COLOUR, ..MenuState::default() };
+        let f = frame(&mut state, &base, TailMouse { x: 900, y: 380, ..TailMouse::default() });
+        assert!(f.shortcuts.contains(&ShortcutsOut::OptionsButtonSpecialFeature(7)));
+    }
+
+    /// Main.cs 52635-52663: the three volume bars (music 868, 332; sound 868, 362; ambient 868, 392) are the first entries of
+    /// the list (the slider rows come before the item rows). Hovering the music bar writes feature 2 (Main.cs 52639).
+    #[test]
+    fn volume_bars_add_their_centres_and_write_the_feature() {
+        let base = input();
+        let mut state = MenuState { menu_mode: mode::SETTINGS_EFFECTS - 2008 + 26, ..MenuState::default() };
+        let f = frame(&mut state, &base, TailMouse { x: 868, y: 332, ..TailMouse::default() });
+        assert!(f.layout.flag2);
+        assert_eq!(&f.menu_item_positions[..3], &[[868.0f32, 332.0], [868.0, 362.0], [868.0, 392.0]]);
+        for scale in [1.0f32, 1.5, 2.0] {
+            assert_eq!(stored(&f.menu_item_positions[1], scale), [868.0 * scale, 362.0 * scale]);
+        }
+        assert!(f.shortcuts.contains(&ShortcutsOut::OptionsButtonSpecialFeature(2)));
+    }
+
+    /// Main.cs 52735 and 52739: the background bar centre (831, 412) and feature 1 on its hover (mode 28).
+    #[test]
+    fn background_bar_adds_its_centre_and_writes_feature_1() {
+        let base = input();
+        let mut state = MenuState { menu_mode: mode::SETTINGS_BACKGROUND_SCROLL, ..MenuState::default() };
+        let f = frame(&mut state, &base, TailMouse { x: 840, y: 412, ..TailMouse::default() });
+        assert!(f.layout.flag3);
+        assert!(f.menu_item_positions.contains(&[831.0, 412.0]));
+        assert!(f.shortcuts.contains(&ShortcutsOut::OptionsButtonSpecialFeature(1)));
+    }
+
+    /// Main.cs 52938-52941: with no gamepad positions, point 2000 is at `(sw / 2 + cos * 30, sh / 2 + sin * 15 + 20)`, with
+    /// `GlobalTimeWrappedHourly` 0.125: cos(pi / 4) = 0.70710678, sin(pi / 2) = 1, so (981.213, 575) at 1920 x 1080. The
+    /// hand-off mode 888 has no rows and no picker. Stored values: 1.0 as the position, 1.5 and 2.0 times it.
+    #[test]
+    fn point_2000_orbits_when_the_list_is_empty() {
+        let mut base = input();
+        base.tail.global_time_hourly = 0.125;
+        let mut state = MenuState { menu_mode: mode::MENU_UI_STATE, ..MenuState::default() };
+        let f = frame(&mut state, &base, TailMouse::default());
+        assert!(f.menu_item_positions.is_empty());
+        assert_eq!(f.link_points.len(), 1);
+        let p = f.link_points[0];
+        assert_eq!(p.id, 2000);
+        let want = [960.0f32 + 30.0 * 0.707_106_8, 540.0 + 15.0 + 20.0];
+        assert!((p.position[0] - want[0]).abs() < 1e-2 && (p.position[1] - want[1]).abs() < 1e-3, "{:?}", p.position);
+        for scale in [1.0f32, 1.5, 2.0] {
+            let s = p.stored(scale);
+            assert!((s[0] - want[0] * scale).abs() < 1e-2 && (s[1] - want[1] * scale).abs() < 1e-2, "scale {scale}: {s:?}");
+        }
+    }
+
+    /// At time 0 the orbit is at its rightmost point: (960 + 30, 540 + 20) = (990, 560), stored as 990 and 1485, 840 at 1.5.
+    #[test]
+    fn point_2000_at_time_zero_is_the_hand_value() {
+        let base = input();
+        let mut state = MenuState { menu_mode: mode::MENU_UI_STATE, ..MenuState::default() };
+        let f = frame(&mut state, &base, TailMouse::default());
+        assert_eq!(f.link_points, vec![LinkPointOut { id: 2000, position: [990.0, 560.0] }]);
+        assert_eq!(f.link_points[0].stored(1.5), [1485.0, 840.0]);
     }
 }

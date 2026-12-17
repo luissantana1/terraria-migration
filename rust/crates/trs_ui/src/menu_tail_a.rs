@@ -21,6 +21,7 @@
 use trs_present::npc_draw::hsl_to_rgb;
 
 use crate::hair_window_picker::{BAR, BLIP, HIGHLIGHT, HUE, SLIDER};
+use crate::link_points::ShortcutsOut;
 use crate::menu::{mode, BorderTextPut, FrameCtx, MenuDraw, MenuEvent, Rgba, SpritePut, TextPut, MAX_MENU_ITEMS};
 use crate::npc_chat_portrait::OUR_FAVORITE;
 use crate::slot::rgb_to_hsl;
@@ -66,6 +67,8 @@ pub struct TailInput {
     pub ambient_volume: f32,
     /// `bgScroll` (0 to 100).
     pub bg_scroll: i32,
+    /// `Main.GlobalTimeWrappedHourly` (the menu's orbit of point 2000, Main.cs 52938-52941; plan 71, 9c6c).
+    pub global_time_hourly: f32,
 }
 
 /// The picker's bars and grab (`hBar`, `sBar`, `lBar`, `aBar`, `grabColorSlider`, `focusColor`, `colorDelay`). The bars are
@@ -127,6 +130,17 @@ fn boxed(m: &TailMouse, x: i32, y: i32, w: i32, h: i32) -> bool {
 }
 
 /// The XNA `Color * float` (each channel truncated, the alpha too; decision 98).
+/// `new Vector2(num53, num52) + TextureAssets.ColorBar.Value.Size() / 2f` (the picker's bar centre, Main.cs 52261-52373).
+fn bar_centre(x: i32, y: i32, bar: [i32; 2]) -> [f32; 2] {
+    [x as f32 + bar[0] as f32 / 2.0, y as f32 + bar[1] as f32 / 2.0]
+}
+
+/// `IngameOptions.valuePosition - TextureAssets.ColorBar.Value.Size() * new Vector2(0.5f, 0f)` (Main.cs 52635, 52647, 52659,
+/// 52735): the value bar's left x at `pos`, the same y.
+fn value_bar_centre(pos: [f32; 2], bar: [i32; 2]) -> [f32; 2] {
+    [pos[0] - bar[0] as f32 * 0.5, pos[1]]
+}
+
 fn scale_color(c: Rgba, f: f32) -> Rgba {
     [(c[0] as f32 * f) as u8, (c[1] as f32 * f) as u8, (c[2] as f32 * f) as u8, (c[3] as f32 * f) as u8]
 }
@@ -210,12 +224,14 @@ fn colour_picker(ctx: &mut FrameCtx, out: &mut Vec<MenuDraw>) {
     out.push(MenuDraw::Sprite(SpritePut::at(SLIDER, [x, (row - sh / 2 + hh / 2) as f32], WHITE)));
     if (hover && p.grab == 0) || p.grab == 1 {
         ctx.state.tail.picker.focus = 1;
+        ctx.shortcuts.push(ShortcutsOut::OptionsButtonSpecialFeature(5));
         if flag7 && !block {
             ctx.state.tail.picker.grab = 1;
             n55 = ((m.x - num53) as f32 / hw as f32).clamp(0.0, 1.0);
             ctx.state.tail.picker.h = n55;
         }
     }
+    ctx.menu_item_positions.push(bar_centre(num53, row, t.textures.color_bar));
 
     // Saturation row.
     row += 26;
@@ -234,12 +250,14 @@ fn colour_picker(ctx: &mut FrameCtx, out: &mut Vec<MenuDraw>) {
     out.push(MenuDraw::Sprite(SpritePut::at(SLIDER, [x, (row - sh / 2 + hh / 2) as f32], WHITE)));
     if (hover && p.grab == 0) || p.grab == 2 {
         ctx.state.tail.picker.focus = 2;
+        ctx.shortcuts.push(ShortcutsOut::OptionsButtonSpecialFeature(6));
         if flag7 && !block {
             ctx.state.tail.picker.grab = 2;
             n56 = ((m.x - num53) as f32 / hw as f32).clamp(0.0, 1.0);
             ctx.state.tail.picker.s = n56;
         }
     }
+    ctx.menu_item_positions.push(bar_centre(num53, row, t.textures.color_bar));
 
     // Luminosity row (its floor is 0.15, or 0 in mode 252).
     row += 26;
@@ -259,6 +277,7 @@ fn colour_picker(ctx: &mut FrameCtx, out: &mut Vec<MenuDraw>) {
     out.push(MenuDraw::Sprite(SpritePut::at(SLIDER, [x, (row - sh / 2 + hh / 2) as f32], WHITE)));
     if (hover && p.grab == 0) || p.grab == 3 {
         ctx.state.tail.picker.focus = 3;
+        ctx.shortcuts.push(ShortcutsOut::OptionsButtonSpecialFeature(7));
         if flag7 && !block {
             ctx.state.tail.picker.grab = 3;
             let v = ((m.x - num53) as f32 / hw as f32).clamp(0.0, 1.0);
@@ -266,6 +285,7 @@ fn colour_picker(ctx: &mut FrameCtx, out: &mut Vec<MenuDraw>) {
             ctx.state.tail.picker.l = lum;
         }
     }
+    ctx.menu_item_positions.push(bar_centre(num53, row, t.textures.color_bar));
 
     // Alpha row (mode 252 only).
     let mut flag8 = false;
@@ -288,11 +308,13 @@ fn colour_picker(ctx: &mut FrameCtx, out: &mut Vec<MenuDraw>) {
         out.push(MenuDraw::Sprite(SpritePut::at(SLIDER, [x, (row - sh / 2 + hh / 2) as f32], WHITE)));
         if (hover && p.grab == 0) || p.grab == 4 {
             ctx.state.tail.picker.focus = 4;
+            ctx.shortcuts.push(ShortcutsOut::OptionsButtonSpecialFeature(8));
             if m.left && !block {
                 ctx.state.tail.picker.grab = 4;
                 ctx.state.tail.picker.a = ((m.x - num53) as f32 / hw as f32).clamp(0.0, 1.0);
             }
         }
+        ctx.menu_item_positions.push(bar_centre(num53, row, t.textures.color_bar));
     }
     if num51 != ctx.state.tail.picker.focus {
         ctx.events.push(MenuEvent::PlaySound(FOCUS_SOUND));
@@ -395,24 +417,30 @@ fn volume_sliders(ctx: &mut FrameCtx, out: &mut Vec<MenuDraw>) {
         ctx.state.tail.right_lock = -1;
     }
     // Music: lock 3.
+    ctx.menu_item_positions.push(value_bar_centre([x, (num82 - 18 + 30) as f32], t.textures.color_bar));
     let (v, in_bar) = value_bar(&t, out, [x, (num82 - 18 + 30) as f32], 1.0, t.music_volume, 0);
     if in_bar || ctx.state.tail.right_lock == 3 {
+        ctx.shortcuts.push(ShortcutsOut::OptionsButtonSpecialFeature(2));
         ctx.state.tail.right_hover = 3;
         if flag7 && ctx.state.tail.right_lock == 3 {
             ctx.events.push(MenuEvent::SetMusicVolume(v));
         }
     }
     // Sound: lock 2.
+    ctx.menu_item_positions.push(value_bar_centre([x, (num82 - 18 + 60) as f32], t.textures.color_bar));
     let (v, in_bar) = value_bar(&t, out, [x, (num82 - 18 + 60) as f32], 1.0, t.sound_volume, 0);
     if in_bar || ctx.state.tail.right_lock == 2 {
+        ctx.shortcuts.push(ShortcutsOut::OptionsButtonSpecialFeature(3));
         ctx.state.tail.right_hover = 2;
         if flag7 && ctx.state.tail.right_lock == 2 {
             ctx.events.push(MenuEvent::SetSoundVolume(v));
         }
     }
     // Ambient: lock 4.
+    ctx.menu_item_positions.push(value_bar_centre([x, (num82 - 18 + 90) as f32], t.textures.color_bar));
     let (v, in_bar) = value_bar(&t, out, [x, (num82 - 18 + 90) as f32], 1.0, t.ambient_volume, 0);
     if in_bar || ctx.state.tail.right_lock == 4 {
+        ctx.shortcuts.push(ShortcutsOut::OptionsButtonSpecialFeature(4));
         ctx.state.tail.right_hover = 4;
         if flag7 && ctx.state.tail.right_lock == 4 {
             ctx.events.push(MenuEvent::SetAmbientVolume(v));
@@ -463,8 +491,11 @@ fn background_slider(ctx: &mut FrameCtx, out: &mut Vec<MenuDraw>) {
     if !m.left {
         ctx.state.tail.right_lock = -1;
     }
-    let (num100, in_bar) = value_bar(&t, out, [(sw / 2 - 40) as f32, (num91 + 12) as f32], 1.0, t.bg_scroll as f32 / 100.0, 0);
+    let bg_pos = [(sw / 2 - 40) as f32, (num91 + 12) as f32];
+    ctx.menu_item_positions.push(value_bar_centre(bg_pos, t.textures.color_bar));
+    let (num100, in_bar) = value_bar(&t, out, bg_pos, 1.0, t.bg_scroll as f32 / 100.0, 0);
     if in_bar || ctx.state.tail.right_lock == 2 {
+        ctx.shortcuts.push(ShortcutsOut::OptionsButtonSpecialFeature(1));
         ctx.state.tail.right_hover = 2;
         if flag7 && ctx.state.tail.right_lock == 2 {
             let bg = (num100 * 100.0) as i32;

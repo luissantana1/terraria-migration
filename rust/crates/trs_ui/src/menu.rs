@@ -945,8 +945,15 @@ pub struct MenuFrame {
     pub draws: Vec<MenuDraw>,
     pub events: Vec<MenuEvent>,
     pub items: MenuItems,
-    /// `UILinkPointNavigator.Shortcuts` writes of the chain (plan 71, 9c6b; mode 17's row 0 focus).
+    /// `UILinkPointNavigator.Shortcuts` writes of the chain (plan 71, 9c6b; mode 17's row 0 focus) and of the tail (9c6c:
+    /// the colour picker, volume and background slider `OPTIONS_BUTTON_SPECIALFEATURE` writes), in the order vanilla makes them.
     pub shortcuts: Vec<crate::link_points::ShortcutsOut>,
+    /// `GamepadMainMenuHandler.MenuItemPositions` (plan 71, 9c6c): the adds of the tail, in the order vanilla adds them (the
+    /// colour picker bars 52261-52373, the slider rows 52635-52735, then the item rows 52879). Empty when nothing is added.
+    pub menu_item_positions: Vec<[f32; 2]>,
+    /// The `UILinkPointNavigator.SetPosition` calls of the tail (plan 71, 9c6c): point 2000 when `MenuItemPositions` is empty
+    /// (Main.cs 52938-52941). Empty otherwise.
+    pub link_points: Vec<crate::link_points::LinkPointOut>,
     /// `num6`: the mode at the start of the frame. The tail (8g1i) compares it with the mode after the chain.
     pub previous_mode: i32,
     /// The mode at the end of the chain (the tail reads it).
@@ -969,8 +976,12 @@ pub(crate) struct FrameCtx<'a> {
     pub draws: Vec<MenuDraw>,
     pub events: Vec<MenuEvent>,
     pub items: MenuItems,
-    /// `UILinkPointNavigator.Shortcuts` writes of the frame (plan 71, 9c6b: mode 17's row 0 focus).
+    /// `UILinkPointNavigator.Shortcuts` writes of the frame (plan 71, 9c6b: mode 17's row 0 focus; 9c6c: the tail's).
     pub shortcuts: Vec<crate::link_points::ShortcutsOut>,
+    /// `MenuItemPositions` adds of the frame (plan 71, 9c6c; see [`MenuFrame::menu_item_positions`]).
+    pub menu_item_positions: Vec<[f32; 2]>,
+    /// `UILinkPointNavigator.SetPosition` calls of the frame (plan 71, 9c6c; see [`MenuFrame::link_points`]).
+    pub link_points: Vec<crate::link_points::LinkPointOut>,
     /// `flag5`: the back button this frame (`BackButtonInUse && !BackButtonLock`), cleared when a branch consumes it.
     pub back: bool,
     /// `netMode` as the frame sees it (a branch writes it).
@@ -1258,6 +1269,8 @@ pub fn menu_frame_with(state: &mut MenuState, input: &MenuInput, rng: &mut dyn M
         events: Vec::new(),
         items: MenuItems::new(input.screen_width / 2),
         shortcuts: Vec::new(),
+        menu_item_positions: Vec::new(),
+        link_points: Vec::new(),
         back: input.back_button_in_use && !input.back_button_lock,
         net_mode: input.net_mode,
         local_server_running: input.local_server_running,
@@ -1310,6 +1323,8 @@ pub fn menu_frame_with(state: &mut MenuState, input: &MenuInput, rng: &mut dyn M
         events: ctx.events,
         items: ctx.items,
         shortcuts: ctx.shortcuts,
+        menu_item_positions: ctx.menu_item_positions,
+        link_points: ctx.link_points,
         previous_mode,
         mode_after_chain,
         unhandled_mode,
