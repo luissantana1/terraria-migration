@@ -2564,3 +2564,7 @@ owns it with the config). None is in the snapshot.
   reset are the most informative, because they change the most binds in one tick).
 - 9f2 close-out: call `PlayerInput.Save`'s equivalent (`InputProfiles::save`) from the settings save (gap 2, if vanilla timing is
   wanted) and load `ControlsSettings` from the config (gap 4).
+
+## Coordinator notes after 9d1 (2026-12-17)
+- Escape during a rebind listen is bound as a normal key (vanilla has no cancel): matches vanilla, no decision.
+- Save timing of `input profiles.json`: the port writes after each controls change; vanilla only in `Main.SaveSettings` (Main.cs 4308). Same text, different timing. DEFAULT = vanilla timing: 9f2 moves the save to the settings-save point (no decision needed; the user may override at the 9f1 checkpoint).
