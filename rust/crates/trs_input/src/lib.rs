@@ -62,6 +62,7 @@
 pub mod enums;
 pub mod gamepad_ids_gen;
 pub mod gamepad;
+pub mod controls_glue;
 pub mod hotbar_controls;
 pub mod input_state;
 pub mod input_update;
@@ -79,6 +80,7 @@ pub mod preferences;
 pub mod presets_gen;
 pub mod profile;
 pub mod raw_input;
+pub mod rebinding;
 pub mod replay;
 pub mod selection_radial;
 pub mod settings_for_ui;

@@ -13,6 +13,7 @@ use crate::key_config::KeyConfiguration;
 use crate::preferences::{Preferences, Value};
 use crate::presets_gen;
 use crate::profile::PlayerInputProfile;
+use crate::rebinding::RebindRefs;
 use crate::triggers::{OrderedMap, TriggersPack};
 
 /// The file name of vanilla's `Main.InputProfiles` (Main.cs 68013): `savePath + "input profiles.json"`.
@@ -139,6 +140,17 @@ impl InputProfiles {
     /// Replaces `_buttonsLocked` (the snapshot restore).
     pub fn set_buttons_locked(&mut self, names: Vec<String>) {
         self.buttons_locked = names;
+    }
+
+    /// What one input tick reads and writes, split into disjoint borrows: `CurrentProfile` (mutable: the rebinding capture
+    /// writes it), the originals and the selected name (`ResetKeyBinding`), `PlayerInput.Triggers` and `_buttonsLocked`.
+    /// Panics before `initialize`, as vanilla's `CurrentProfile` is null then.
+    pub fn tick_parts(&mut self) -> (&mut PlayerInputProfile, RebindRefs<'_>, &mut TriggersPack, &mut Vec<String>) {
+        let InputProfiles { profiles, original_profiles, selected, current, buttons_locked, triggers, .. } = self;
+        let name = current.as_deref().expect("CurrentProfile is set by initialize");
+        let profile = profiles.get_mut(name).expect("the current profile is in Profiles");
+        let refs = RebindRefs { originals: original_profiles, selected: selected.as_deref() };
+        (profile, refs, triggers, buttons_locked)
     }
 
     /// `SetSelectedProfile(name)`: selects it when a profile has that name; otherwise nothing changes.

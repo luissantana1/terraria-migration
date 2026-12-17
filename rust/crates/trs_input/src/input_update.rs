@@ -15,7 +15,7 @@
 
 use crate::enums::{CursorMode, InputMode};
 use crate::input_state::{get_pressed_keys, InputEffect, InputEnv, InputState, ItemFacts, Mat4, MouseState};
-use crate::key_config::KeyConfiguration;
+use crate::rebinding::RebindRefs;
 use crate::profile::{ButtonControlMode, PlayerInputProfile};
 use crate::raw_input::{first_connected, RawInput};
 use crate::triggers::TriggersPack;
@@ -86,13 +86,14 @@ impl InputState {
     /// `buttons_locked` is `PlayerInput._buttonsLocked` (owned by `InputProfiles`, 9a3b).
     pub fn run_input_tick(
         &mut self,
-        profile: &PlayerInputProfile,
+        profile: &mut PlayerInputProfile,
+        rb: RebindRefs<'_>,
         triggers: &mut TriggersPack,
         buttons_locked: &mut Vec<String>,
         raw: &RawInput,
         env: &mut InputEnv,
     ) {
-        self.update_input(profile, triggers, buttons_locked, raw, env);
+        self.update_input(profile, rb, triggers, buttons_locked, raw, env);
         let read = if env.allow_input_processing { raw.keys.clone() } else { Vec::new() };
         env.old_key_state = std::mem::replace(&mut env.key_state, read);
     }
@@ -101,7 +102,8 @@ impl InputState {
     /// tick (see `run_input_tick`). `raw.mouse` is the mouse read of this tick; the pads are read by `GamePadInput`.
     pub fn update_input(
         &mut self,
-        profile: &PlayerInputProfile,
+        profile: &mut PlayerInputProfile,
+        rb: RebindRefs<'_>,
         triggers: &mut TriggersPack,
         buttons_locked: &mut Vec<String>,
         raw: &RawInput,
@@ -130,8 +132,8 @@ impl InputState {
         self.can_release_rebinding_lock = true;
         self.verify_building_mode(env);
         self.mouse_input(raw, triggers, env);
-        let keyboard = self.keyboard_input(profile, triggers, env);
-        let gamepad = self.game_pad_input(profile, triggers, buttons_locked, raw, env);
+        let keyboard = self.keyboard_input(profile, rb, triggers, env);
+        let gamepad = self.game_pad_input(profile, rb, triggers, buttons_locked, raw, env);
         let num = u32::from(keyboard) | u32::from(gamepad);
         triggers.update();
         self.post_input(profile, triggers, env);
@@ -151,7 +153,8 @@ impl InputState {
     /// `buttons_locked` is `_buttonsLocked`; `raw.gamepads` gives the four pads and the first connected one is read.
     fn game_pad_input(
         &mut self,
-        profile: &PlayerInputProfile,
+        profile: &mut PlayerInputProfile,
+        rb: RebindRefs<'_>,
         triggers: &mut TriggersPack,
         buttons_locked: &mut Vec<String>,
         raw: &RawInput,
@@ -191,7 +194,6 @@ impl InputState {
         if flag {
             self.set_current_input_mode(input_mode, env);
         }
-        let key_config: &KeyConfiguration = profile.mode(input_mode);
         let menu_or_options = env.game_menu || env.ingame_options_window;
 
         // 1028-1053: the button loop. Bits in GAMEPAD_LOOP_SKIP_MASK are skipped (sticks and triggers); a held button
@@ -203,10 +205,10 @@ impl InputState {
             let locked = buttons_locked.iter().any(|n| n == name);
             if pad.buttons & bit != 0 {
                 if !locked {
-                    if self.check_rebinding_process_gamepad() {
+                    if self.check_rebinding_process_gamepad(profile, rb, env, name) {
                         return false;
                     }
-                    key_config.process_key(&mut triggers.current, name, input_mode, menu_or_options);
+                    profile.mode(input_mode).process_key(&mut triggers.current, name, input_mode, menu_or_options);
                     flag = true;
                 }
             } else if let Some(position) = buttons_locked.iter().position(|n| n == name) {
@@ -257,27 +259,27 @@ impl InputState {
         ];
         for (active, name) in directions {
             if active {
-                if self.check_rebinding_process_gamepad() {
+                if self.check_rebinding_process_gamepad(profile, rb, env, name) {
                     return false;
                 }
-                key_config.process_key(&mut triggers.current, name, input_mode, menu_or_options);
+                profile.mode(input_mode).process_key(&mut triggers.current, name, input_mode, menu_or_options);
                 flag = true;
             }
         }
 
         // 1102-1126: the triggers, against the profile's trigger dead zone (the Steam Deck branch is out, D3).
         if pad.triggers.0 > triggers_deadzone {
-            if self.check_rebinding_process_gamepad() {
+            if self.check_rebinding_process_gamepad(profile, rb, env, "LeftTrigger") {
                 return false;
             }
-            key_config.process_key(&mut triggers.current, "LeftTrigger", input_mode, menu_or_options);
+            profile.mode(input_mode).process_key(&mut triggers.current, "LeftTrigger", input_mode, menu_or_options);
             flag = true;
         }
         if pad.triggers.1 > triggers_deadzone {
-            if self.check_rebinding_process_gamepad() {
+            if self.check_rebinding_process_gamepad(profile, rb, env, "RightTrigger") {
                 return false;
             }
-            key_config.process_key(&mut triggers.current, "RightTrigger", input_mode, menu_or_options);
+            profile.mode(input_mode).process_key(&mut triggers.current, "RightTrigger", input_mode, menu_or_options);
             flag = true;
         }
 
@@ -522,16 +524,6 @@ impl InputState {
         }
     }
 
-    /// `CheckRebindingProcessGamepad` (PlayerInput.cs 1598-1641), the part that runs without a rebinding in progress.
-    /// The capture branch is the controls screen's, plan 71 step 9d1, and is not ported yet.
-    fn check_rebinding_process_gamepad(&mut self) -> bool {
-        self.can_release_rebinding_lock = false;
-        if !self.currently_rebinding() {
-            return self.navigator_rebinding_lock > 0;
-        }
-        unimplemented!("CheckRebindingProcessGamepad's capture branch (PlayerInput.cs 1605-1641) is plan 71, step 9d1");
-    }
-
     /// `UpdateMainMouse` (PlayerInput.cs 914-920): the previous Main mouse is kept, the new one is `MouseX/Y`.
     pub fn update_main_mouse(&mut self, env: &mut InputEnv) {
         env.main_last_mouse_x = env.main_mouse_x;
@@ -588,7 +580,7 @@ impl InputState {
 
     /// `KeyboardInput` (PlayerInput.cs 1456-1543, the body of the Alt+Tab and blockKey rules included). Returns true when
     /// a keyboard or mouse-button key was processed. `Main.oldKeyState` is `env.old_key_state`.
-    fn keyboard_input(&mut self, profile: &PlayerInputProfile, triggers: &mut TriggersPack, env: &mut InputEnv) -> bool {
+    fn keyboard_input(&mut self, profile: &mut PlayerInputProfile, rb: RebindRefs<'_>, triggers: &mut TriggersPack, env: &mut InputEnv) -> bool {
         let mut flag = false; // a shift key is down
         let mut flag2 = false; // an alt key is down
         let mut pressed = get_pressed_keys(&env.key_state);
@@ -618,7 +610,6 @@ impl InputState {
             }
         }
         let mode = if env.game_menu && !self.writing_text { InputMode::KeyboardUI } else { InputMode::Keyboard };
-        let key_config: &KeyConfiguration = profile.mode(mode);
         let mut list: Vec<String> = pressed.iter().map(|k| k.name().to_string()).collect();
         if self.writing_text {
             list.clear();
@@ -635,15 +626,15 @@ impl InputState {
             // so the Steam term is false and Tab is skipped while Alt is down.
             let skip_tab = list[l] == Keys::Tab.name() && flag2;
             if !skip_tab {
-                if self.check_rebinding_process_keyboard() {
+                if self.check_rebinding_process_keyboard(profile, rb, env, &new_key) {
                     return false;
                 }
                 let old_down = l < count && env.old_key_state.contains(&pressed[l]);
                 if l >= count || !old_down {
                     let menu_or_options = env.game_menu || env.ingame_options_window;
-                    key_config.process_key(&mut triggers.current, &new_key, InputMode::Keyboard, menu_or_options);
+                    profile.mode(mode).process_key(&mut triggers.current, &new_key, InputMode::Keyboard, menu_or_options);
                 } else {
-                    key_config.copy_key_state(&triggers.old, &mut triggers.current, &new_key);
+                    profile.mode(mode).copy_key_state(&triggers.old, &mut triggers.current, &new_key);
                 }
                 if l >= count || pressed[l] != Keys::None {
                     flag4 = true;
@@ -655,17 +646,6 @@ impl InputState {
             self.set_current_input_mode(InputMode::Keyboard, env);
         }
         flag4
-    }
-
-    /// `CheckRebindingProcessKeyboard` (PlayerInput.cs 1643-1691), the part that runs without a rebinding in progress: it
-    /// clears `_canReleaseRebindingLock` and returns whether the navigator lock is still on. The capture branch (a
-    /// rebinding in progress) is the controls screen's, plan 71 step 9d1, and is not ported yet.
-    fn check_rebinding_process_keyboard(&mut self) -> bool {
-        self.can_release_rebinding_lock = false;
-        if !self.currently_rebinding() {
-            return self.navigator_rebinding_lock > 0;
-        }
-        unimplemented!("CheckRebindingProcessKeyboard's capture branch (PlayerInput.cs 1652-1691) is plan 71, step 9d1");
     }
 
     /// `PostInput` (PlayerInput.cs 1694-1717).
@@ -833,6 +813,7 @@ impl InputState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rebinding::RebindRefs;
     use crate::enums::InputMode;
     use crate::input_state::{InputEffect, InputEnv, InputState, MouseState, ViewValues};
     use crate::player_input_profiles::InputProfiles;
@@ -858,12 +839,12 @@ mod tests {
 
     #[test]
     fn mouse_input_without_focus_releases_buttons_and_keeps_the_raw_wheel() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         env.allow_input_processing = true;
-        s.run_input_tick(&profile, &mut triggers, &mut Vec::new(), &raw(mouse(10, 20, 0, [true, false, false, false, false])), &mut env);
+        s.run_input_tick(&mut profile, RebindRefs::none(), &mut triggers, &mut Vec::new(), &raw(mouse(10, 20, 0, [true, false, false, false, false])), &mut env);
         assert_eq!(s.mouse_keys, vec!["Mouse1".to_string()]);
         env.allow_input_processing = false;
-        s.run_input_tick(&profile, &mut triggers, &mut Vec::new(), &raw(mouse(10, 20, 240, [true, false, false, false, false])), &mut env);
+        s.run_input_tick(&mut profile, RebindRefs::none(), &mut triggers, &mut Vec::new(), &raw(mouse(10, 20, 240, [true, false, false, false, false])), &mut env);
         assert!(s.mouse_keys.is_empty(), "MouseKeys cleared");
         assert_eq!(s.mouse_info.buttons, [false; 5]);
         assert_eq!(s.scroll_wheel_value, 240);
@@ -873,28 +854,28 @@ mod tests {
 
     #[test]
     fn mouse_buttons_map_to_mouse1_to_mouse5_in_order() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         env.allow_input_processing = true;
-        s.run_input_tick(&profile, &mut triggers, &mut Vec::new(), &raw(mouse(0, 0, 0, [false; 5])), &mut env);
-        s.run_input_tick(&profile, &mut triggers, &mut Vec::new(), &raw(mouse(0, 0, 0, [true, true, true, true, true])), &mut env);
+        s.run_input_tick(&mut profile, RebindRefs::none(), &mut triggers, &mut Vec::new(), &raw(mouse(0, 0, 0, [false; 5])), &mut env);
+        s.run_input_tick(&mut profile, RebindRefs::none(), &mut triggers, &mut Vec::new(), &raw(mouse(0, 0, 0, [true, true, true, true, true])), &mut env);
         assert_eq!(s.mouse_keys, ["Mouse1", "Mouse2", "Mouse3", "Mouse4", "Mouse5"].map(String::from).to_vec());
     }
 
     #[test]
     fn raw_mouse_scale_truncates_the_scaled_position() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         s.raw_mouse_scale = (2.0, 0.5);
         env.allow_input_processing = true;
-        s.run_input_tick(&profile, &mut triggers, &mut Vec::new(), &raw(mouse(7, 9, 0, [false; 5])), &mut env);
+        s.run_input_tick(&mut profile, RebindRefs::none(), &mut triggers, &mut Vec::new(), &raw(mouse(7, 9, 0, [false; 5])), &mut env);
         assert_eq!((s.mouse_x, s.mouse_y), (14, 4), "(int)(9 * 0.5) truncates to 4");
     }
 
     #[test]
     fn first_mouse_position_grab_can_be_prevented() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         s.prevent_first_mouse_position_grab = true;
         env.allow_input_processing = true;
-        s.run_input_tick(&profile, &mut triggers, &mut Vec::new(), &raw(mouse(50, 50, 0, [false; 5])), &mut env);
+        s.run_input_tick(&mut profile, RebindRefs::none(), &mut triggers, &mut Vec::new(), &raw(mouse(50, 50, 0, [false; 5])), &mut env);
         assert_eq!((s.mouse_x, s.mouse_y), (50, 50), "MouseX is set before the grab check (PlayerInput.cs 1412-1422)");
         assert!(!s.prevent_first_mouse_position_grab, "the flag clears after one change");
         assert_eq!(s.current_input_mode(), InputMode::Keyboard);
@@ -902,59 +883,59 @@ mod tests {
 
     #[test]
     fn force_gamepad_returns_before_the_mouse_position() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         env.force_gamepad = true;
         env.allow_input_processing = true;
-        s.run_input_tick(&profile, &mut triggers, &mut Vec::new(), &raw(mouse(50, 50, 0, [true, false, false, false, false])), &mut env);
+        s.run_input_tick(&mut profile, RebindRefs::none(), &mut triggers, &mut Vec::new(), &raw(mouse(50, 50, 0, [true, false, false, false, false])), &mut env);
         assert_eq!((s.mouse_x, s.mouse_y), (0, 0));
         assert!(s.mouse_keys.is_empty(), "the button is not read under ForceGamepad");
     }
 
     #[test]
     fn block_key_removes_the_matching_key_and_clears_when_unmatched() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         env.allow_input_processing = true;
         env.block_key = "A".to_string();
         env.key_state = vec![Keys::A];
-        assert!(s.keyboard_input(&profile, &mut triggers, &mut env) == false, "A is blocked: nothing processed");
+        assert!(s.keyboard_input(&mut profile, RebindRefs::none(), &mut triggers, &mut env) == false, "A is blocked: nothing processed");
         assert_eq!(env.block_key, "A", "the block stays while the key is still held");
         env.key_state = vec![Keys::D];
-        s.keyboard_input(&profile, &mut triggers, &mut env);
+        s.keyboard_input(&mut profile, RebindRefs::none(), &mut triggers, &mut env);
         assert_eq!(env.block_key, "None", "an unmatched block is cleared");
     }
 
     #[test]
     fn alt_tab_skips_the_tab_key_only_while_alt_is_down() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         env.key_state = vec![Keys::Tab, Keys::LeftAlt];
-        let processed = s.keyboard_input(&profile, &mut triggers, &mut env);
+        let processed = s.keyboard_input(&mut profile, RebindRefs::none(), &mut triggers, &mut env);
         assert!(processed, "Alt is processed");
         assert!(!triggers.current.map_style(), "Tab (MapStyle) is skipped with Alt down");
-        let (profile2, mut triggers2, mut s2, mut env2) = setup();
+        let (mut profile2, mut triggers2, mut s2, mut env2) = setup();
         env2.key_state = vec![Keys::Tab];
-        s2.keyboard_input(&profile2, &mut triggers2, &mut env2);
+        s2.keyboard_input(&mut profile2, RebindRefs::none(), &mut triggers2, &mut env2);
         assert!(triggers2.current.map_style(), "Tab alone is processed");
     }
 
     #[test]
     fn writing_text_ignores_the_keyboard_but_not_the_mouse_buttons() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         s.writing_text = true;
         env.key_state = vec![Keys::A];
         s.mouse_keys = vec!["Mouse1".to_string()];
-        s.keyboard_input(&profile, &mut triggers, &mut env);
+        s.keyboard_input(&mut profile, RebindRefs::none(), &mut triggers, &mut env);
         assert!(!triggers.current.left(), "keys are cleared while writing");
         assert!(triggers.current.mouse_left(), "the mouse button still processes");
     }
 
     #[test]
     fn grapple_and_interact_share_flag_and_the_rebinding_lock_effect() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         s.navigator_rebinding_lock = 1;
         s.memo_of_last_point = 42;
         s.set_current_input_mode(InputMode::XBoxGamepad, &mut env);
         env.effects.clear();
-        s.update_input(&profile, &mut triggers, &mut Vec::new(), &raw(MouseState::default()), &mut env);
+        s.update_input(&mut profile, RebindRefs::none(), &mut triggers, &mut Vec::new(), &raw(MouseState::default()), &mut env);
         assert_eq!(s.navigator_rebinding_lock, 0);
         assert!(env.effects.contains(&InputEffect::ForceMoveTo(42)));
         assert_eq!(s.memo_of_last_point, -1);
@@ -963,11 +944,11 @@ mod tests {
 
     #[test]
     fn actionable_input_is_queued_when_a_key_is_processed() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         env.allow_input_processing = true;
         // env.key_state is the read of the previous tick, so it is processed by this tick's UpdateInput.
         env.key_state = vec![Keys::A];
-        s.run_input_tick(&profile, &mut triggers, &mut Vec::new(), &raw(MouseState::default()), &mut env);
+        s.run_input_tick(&mut profile, RebindRefs::none(), &mut triggers, &mut Vec::new(), &raw(MouseState::default()), &mut env);
         assert!(env.effects.contains(&InputEffect::ActionableInput));
         // This tick's keyboard read (empty here) is what the next tick processes.
         assert!(env.key_state.is_empty());
@@ -976,14 +957,14 @@ mod tests {
 
     #[test]
     fn post_input_gamepad_cursor_alpha_steps_and_clamps() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         env.smart_cursor_is_used = true;
         env.gamepad_cursor_alpha = 0.02;
-        s.post_input(&profile, &mut triggers, &mut env);
+        s.post_input(&mut profile, &mut triggers, &mut env);
         assert!((env.gamepad_cursor_alpha - 0.0).abs() < 1e-6 || env.gamepad_cursor_alpha == 0.0, "0.02 - 0.05 clamps to 0");
         env.smart_cursor_is_used = false;
         env.gamepad_cursor_alpha = 0.98;
-        s.post_input(&profile, &mut triggers, &mut env);
+        s.post_input(&mut profile, &mut triggers, &mut env);
         assert_eq!(env.gamepad_cursor_alpha, 1.0, "0.98 + 0.05 clamps to 1");
     }
 
@@ -1099,78 +1080,78 @@ mod gamepad_tests {
     const NO_STICK: (f32, f32) = (0.0, 0.0);
     const NO_TRIGGER: (f32, f32) = (0.0, 0.0);
 
-    fn tick(s: &mut InputState, profile: &PlayerInputProfile, triggers: &mut TriggersPack, locks: &mut Vec<String>, raw: &RawInput, env: &mut InputEnv) {
+    fn tick(s: &mut InputState, profile: &mut PlayerInputProfile, triggers: &mut TriggersPack, locks: &mut Vec<String>, raw: &RawInput, env: &mut InputEnv) {
         env.allow_input_processing = true;
-        s.run_input_tick(profile, triggers, locks, raw, env);
+        s.run_input_tick(profile, RebindRefs::none(), triggers, locks, raw, env);
     }
 
     #[test]
     fn first_connected_pad_of_four_is_the_one_read() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         let mut raw = raw_with(0, pad(A, NO_STICK, NO_STICK, NO_TRIGGER));
         raw.gamepads[1] = pad(B, NO_STICK, NO_STICK, NO_TRIGGER);
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
         assert!(triggers.current.key_bool("QuickMount"), "pad 0 (A) is read");
         assert!(!triggers.current.key_bool("MouseRight"), "pad 1 (B) is not read while pad 0 is connected");
     }
 
     #[test]
     fn a_disconnected_first_slot_is_skipped_for_the_next_connected_pad() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         let mut raw = RawInput { keys: Vec::new(), mouse: MouseState::default(), gamepads: Default::default() };
         // Slot 0 holds A but is disconnected; slot 2 is connected with B.
         raw.gamepads[0] = GamepadState { connected: false, buttons: A, ..GamepadState::default() };
         raw.gamepads[2] = pad(B, NO_STICK, NO_STICK, NO_TRIGGER);
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
         assert!(!triggers.current.key_bool("QuickMount"));
         assert!(triggers.current.key_bool("MouseRight"), "the first connected pad (slot 2) is read");
     }
 
     #[test]
     fn block_gamepads_entirely_reads_nothing() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         env.block_gamepads_entirely = true;
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &raw_with(0, pad(A, (0.9, 0.0), NO_STICK, NO_TRIGGER)), &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &raw_with(0, pad(A, (0.9, 0.0), NO_STICK, NO_TRIGGER)), &mut env);
         assert!(!triggers.current.key_bool("QuickMount"));
         assert_eq!(s.gamepad_thumbstick_left, (0.0, 0.0));
     }
 
     #[test]
     fn unfocused_pads_are_read_only_when_the_setting_allows_it() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         let raw = raw_with(0, pad(A, NO_STICK, NO_STICK, NO_TRIGGER));
         env.allow_input_processing = false;
-        s.run_input_tick(&profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
+        s.run_input_tick(&mut profile, RebindRefs::none(), &mut triggers, &mut Vec::new(), &raw, &mut env);
         assert!(!triggers.current.key_bool("QuickMount"), "unfocused and not allowed: nothing");
         env.allow_unfocused_input_on_gamepad = true;
-        s.run_input_tick(&profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
+        s.run_input_tick(&mut profile, RebindRefs::none(), &mut triggers, &mut Vec::new(), &raw, &mut env);
         assert!(triggers.current.key_bool("QuickMount"), "AllowUnfocusedInputOnGamepad lets it through");
     }
 
     #[test]
     fn the_button_loop_skips_the_stick_and_trigger_bits() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         // LeftThumbstickLeft (0x00200000) is in the skip mask: holding it as a button does not press Left.
         let raw = raw_with(0, pad(0x0020_0000, NO_STICK, NO_STICK, NO_TRIGGER));
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
         assert!(!triggers.current.key_bool("Left"));
         assert!(!triggers.current.key_bool("Jump"));
     }
 
     #[test]
     fn a_held_locked_button_is_not_processed_and_a_release_drops_one_lock() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         let mut locks = vec!["A".to_string(), "A".to_string()];
         let held = raw_with(0, pad(A, NO_STICK, NO_STICK, NO_TRIGGER));
-        tick(&mut s, &profile, &mut triggers, &mut locks, &held, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut locks, &held, &mut env);
         assert!(!triggers.current.key_bool("QuickMount"), "locked: not processed");
         assert_eq!(locks.len(), 2, "held: the lock stays");
         let released = raw_with(0, pad(0, NO_STICK, NO_STICK, NO_TRIGGER));
-        tick(&mut s, &profile, &mut triggers, &mut locks, &released, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut locks, &released, &mut env);
         assert_eq!(locks, vec!["A".to_string()], "released: List.Remove drops the first occurrence only");
-        tick(&mut s, &profile, &mut triggers, &mut locks, &released, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut locks, &released, &mut env);
         assert!(locks.is_empty());
-        tick(&mut s, &profile, &mut triggers, &mut locks, &held, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut locks, &held, &mut env);
         assert!(triggers.current.key_bool("QuickMount"), "unlocked: the next press is processed");
     }
 
@@ -1179,7 +1160,7 @@ mod gamepad_tests {
         let (mut profile, mut triggers, mut s, mut env) = setup();
         profile.left_thumbstick_invert_x = true;
         let raw = raw_with(0, pad(0, (0.5, 0.0), NO_STICK, NO_TRIGGER));
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
         assert_eq!(s.gamepad_thumbstick_left.0, -0.5, "X is multiplied by -1 when inverted");
         assert!(triggers.current.key_bool("Left"), "the inverted stick reads as Left");
         assert!(!triggers.current.key_bool("Right"));
@@ -1187,29 +1168,29 @@ mod gamepad_tests {
 
     #[test]
     fn right_stick_scrolls_the_ui_once_per_allowance() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         env.ui_link_available = true;
         s.gamepad_allow_scrolling = true;
         // Raw stick up (+0.5) is processed to -0.5 (the Y flip, PlayerInput.cs 1055), so GamepadScrollValue -= (int)(-0.5 * 16)
         // gives +8 (PlayerInput.cs 1063-1070).
         let raw = raw_with(0, pad(0, NO_STICK, (0.0, 0.5), NO_TRIGGER));
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
         assert_eq!(s.gamepad_scroll_value, 8);
         assert!(!s.gamepad_allow_scrolling, "the allowance is consumed");
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
         assert_eq!(s.gamepad_scroll_value, 8, "no second scroll without the allowance");
     }
 
     #[test]
     fn the_cursor_moves_by_the_right_stick_and_is_clamped_to_the_reach_box() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         env.main_screen_width = 800;
         env.main_screen_height = 600;
         env.local_player.center = (400.0, 300.0);
         s.mouse_x = 478;
         s.mouse_y = 300;
         let raw = raw_with(0, pad(0, NO_STICK, (1.0, 0.0), NO_TRIGGER));
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
         // 8 pixels per tick at full stick (vector3 = 8 with no item range), then clamped to 400 + 5 * 16 = 480.
         assert_eq!((s.mouse_x, s.mouse_y), (480, 300));
         assert_eq!(s.settings.current_cursor_mode, CursorMode::Gamepad);
@@ -1217,7 +1198,7 @@ mod gamepad_tests {
 
     #[test]
     fn the_smart_cursor_reach_moves_the_cursor_by_the_whole_reach_per_tick() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         env.main_screen_width = 800;
         env.main_screen_height = 600;
         env.local_player.center = (400.0, 300.0);
@@ -1225,7 +1206,7 @@ mod gamepad_tests {
         s.mouse_x = 400;
         s.mouse_y = 300;
         let raw = raw_with(0, pad(0, NO_STICK, (1.0, 0.0), NO_TRIGGER));
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &raw, &mut env);
         // vector3 = ((tileRangeX + 0) * 16, (tileRangeY + 0) * 16) = (80, 48) (PlayerInput.cs 1296-1302), no clamp past 80.
         assert_eq!((s.mouse_x, s.mouse_y), (480, 300));
         assert_eq!(s.smart_select_size, (80.0, 48.0));
@@ -1234,7 +1215,7 @@ mod gamepad_tests {
 
     #[test]
     fn the_d_pad_snap_moves_one_tile_up_in_gamepad_mode_and_waits_out_its_cooldown() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         env.main_screen_width = 800;
         env.main_screen_height = 600;
         env.local_player.center = (400.0, 300.0);
@@ -1246,21 +1227,21 @@ mod gamepad_tests {
         s.set_current_input_mode(InputMode::XBoxGamepad, &mut env);
         let press = raw_with(0, pad(DPAD_UP, NO_STICK, NO_STICK, NO_TRIGGER));
         let none = raw_with(0, pad(0, NO_STICK, NO_STICK, NO_TRIGGER));
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &press, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &press, &mut env);
         assert_eq!((s.mouse_x, s.mouse_y), (408, 280), "tile (25, 17) centre (408, 280)");
         assert_eq!(s.dpad_snap_cooldown[0], 6);
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &press, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &press, &mut env);
         assert_eq!((s.mouse_x, s.mouse_y), (408, 280), "held: the cooldown (5) blocks the step");
         assert_eq!(s.dpad_snap_cooldown[0], 5);
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &none, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &none, &mut env);
         assert_eq!(s.dpad_snap_cooldown[0], 0, "a release clears the cooldown");
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &press, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &press, &mut env);
         assert_eq!((s.mouse_x, s.mouse_y), (408, 264), "the next press steps again from (408, 280)");
     }
 
     #[test]
     fn the_d_pad_snap_does_nothing_with_the_navigator_or_outside_gamepad_mode() {
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         env.main_screen_width = 800;
         env.main_screen_height = 600;
         env.local_player.center = (400.0, 300.0);
@@ -1268,15 +1249,15 @@ mod gamepad_tests {
         s.mouse_y = 300;
         // Keyboard mode: the snap is not reached (HandleDpadSnap runs only in XBoxGamepad or with a right-stick move).
         let press = raw_with(0, pad(DPAD_UP, NO_STICK, NO_STICK, NO_TRIGGER));
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &press, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &press, &mut env);
         assert_eq!((s.mouse_x, s.mouse_y), (400, 300));
         // The UI (navigator available): HandleDpadSnap returns at once; the d-pad is MenuUp there.
-        let (profile, mut triggers, mut s, mut env) = setup();
+        let (mut profile, mut triggers, mut s, mut env) = setup();
         env.ui_link_available = true;
         s.mouse_x = 400;
         s.mouse_y = 300;
         s.set_current_input_mode(InputMode::XBoxGamepadUI, &mut env);
-        tick(&mut s, &profile, &mut triggers, &mut Vec::new(), &press, &mut env);
+        tick(&mut s, &mut profile, &mut triggers, &mut Vec::new(), &press, &mut env);
         assert_eq!((s.mouse_x, s.mouse_y), (400, 300));
         assert!(triggers.current.key_bool("MenuUp"));
     }

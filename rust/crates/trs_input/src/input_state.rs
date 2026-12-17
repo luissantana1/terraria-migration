@@ -13,9 +13,8 @@
 //! `InputProfiles::triggers` (9a3b), and the methods that touch it take it as an argument.
 //!
 //! The per-tick update (`UpdateInput`, the mouse and keyboard reads, `PostInput`, the screen and navigator caches, the
-//! zoom and the housing cursor) is in `input_update` (plan 71, 9a4b). Not ported yet: the gamepad part of `UpdateInput`
-//! (`GamePadInput`, 9a5), `BlockedKey` (read by the rebinding code, 9d1), the rebinding capture
-//! (`CheckRebindingProcessKeyboard`'s rebinding branch, 9d1), the `StateSnapshot` registrations (not ported here), and
+//! zoom and the housing cursor) is in `input_update` (plan 71, 9a4b); the gamepad part is 9a5. The rebinding capture is in
+//! `rebinding` and the controls screen's writes in `controls_glue` (9d1). Not ported yet: the `StateSnapshot` registrations (not ported here), and
 //! `HousingScreenPosition` (a later stop).
 
 use crate::enums::InputMode;
@@ -540,6 +539,12 @@ pub struct InputState {
     pub can_release_rebinding_lock: bool,
     /// `_memoOfLastPoint` (default -1).
     pub memo_of_last_point: i32,
+    /// `PlayerInput.BlockedKey` (PlayerInput.cs 245): a public static that vanilla declares as "" and never assigns or reads.
+    /// Kept as a field so the port has the same value; nothing in the input path uses it.
+    pub blocked_key: String,
+    /// Set when a profile write happened (a rebinding capture, a controls screen change) and not yet saved to
+    /// `input profiles.json`. `controls_glue::flush_profile_changes` saves and clears it.
+    pub profile_changed: bool,
 }
 
 impl Default for InputState {
@@ -591,6 +596,8 @@ impl Default for InputState {
             navigator_rebinding_lock: 0,
             can_release_rebinding_lock: true,
             memo_of_last_point: -1,
+            blocked_key: String::new(),
+            profile_changed: false,
         }
     }
 }

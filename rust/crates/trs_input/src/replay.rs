@@ -486,9 +486,10 @@ pub fn run_script_with(
 ) -> Result<Vec<String>, String> {
     let mut profiles = InputProfiles::new();
     profiles.initialize(Path::new("."));
-    let profile = profiles.current_profile().ok_or("no current profile")?.clone();
-    let mut triggers = std::mem::take(&mut profiles.triggers);
-    let mut buttons_locked: Vec<String> = locks.iter().map(|l| l.to_string()).collect();
+    if profiles.current_profile().is_none() {
+        return Err("no current profile".to_string());
+    }
+    profiles.set_buttons_locked(locks.iter().map(|l| l.to_string()).collect());
     let mut state = InputState::new();
     let mut env = replay_env();
     configure(&mut env);
@@ -496,7 +497,8 @@ pub fn run_script_with(
     for t in ticks {
         let raw = raw_input_for_tick(t)?;
         env.allow_input_processing = t.focus;
-        state.run_input_tick(&profile, &mut triggers, &mut buttons_locked, &raw, &mut env);
+        let (profile, rb, triggers, buttons_locked) = profiles.tick_parts();
+        state.run_input_tick(profile, rb, triggers, buttons_locked, &raw, &mut env);
         env.effects.clear();
         let mut read = t.clone();
         if !t.focus {
