@@ -2129,3 +2129,95 @@ identity (as vanilla does).
   flags, `NewCraftingUI`, `Main.bannerUI`, `UILinkPointNavigator`) and the `InstructionLookup` of 9a6.
 - Owed at 9f1: the 30 vanilla fixture strings (the `UiLinkProbe`-style dump of `GetGamepadInstructions` for each fixture
   state) and the T3 point-table dump of 9c3a.
+
+## 9b1 status (2026-12-17)
+
+Code commit 29b993c (explicit paths). This status: a second commit. Scope as the split table's row 9b1 (not split), with the
+"Answers after the FNA read" applied: SDL3; keys by keycode, no scancode fallback, unmapped = 0 (the caller gives `Keys::None`);
+no keyboard layout hint; focus loss does NOT release keys. No vanilla change, no snapshot, no new input bit, no CALL op, no
+command kind, no new dependency (`sdl3` 0.20 is already the crate's binding; no new edge in the dependency graph).
+
+**Dependency edge (decided by the brief's rule, no new edge needed).** `trs_platform` does not depend on `trs_input` and does not
+get the edge: `keys_from_sdl_keycode` (9a2) stays in `trs_input`. The collector reports SDL keycodes as numbers and the caller
+(`trs_client`, from 9b2 on) maps them with `trs_input::xna::keys_from_sdl_keycode` and drops the 0 entries. No `RawInput` is built
+inside `trs_platform`: it produces `PlatformInput`, a plain struct of the same data.
+
+**Files**
+- `rust/crates/trs_platform/src/lib.rs` (edited):
+  - `Event::Key { scancode, keycode, pressed, repeat }`: `keycode` is the SDL keycode (`SDLK_*`), `scancode` the SDL scancode;
+    either is 0 when SDL gives none. A key event is now always sent (before, a key without a scancode was dropped).
+  - `Event::Text { utf8: String }` (committed text). `Event` is no longer `Copy` (the `String`); the client compiles unchanged.
+  - `translate_input(&sdl3::event::Event) -> Option<Event>`: one function for keys, text, mouse buttons, motion and wheel; `poll_events`
+    calls it first. The tests call it without a window.
+  - `Platform::start_text_input`, `stop_text_input`, `text_input_active`; `clipboard_text() -> String` (empty when none or
+    unreadable, like XNA's `GetText`); `set_clipboard_text(&str) -> Result<()>`.
+  - `new` hides the OS cursor (`sdl.mouse().show_cursor(false)`): vanilla draws its own.
+  - `create(.., vulkan: bool)`: `new` is `create(.., true)`; the test uses `false` because the SDL dummy driver has no Vulkan.
+  - `_video` renamed `video` (the text input and clipboard need it).
+- `rust/crates/trs_platform/src/input.rs` (new): `WHEEL_DELTA` (120.0), `PlatformMouse { x, y, scroll_wheel_value, buttons: [bool; 5] }`
+  (buttons in XNA order: Left, Right, Middle, XButton1, XButton2), `PlatformInput { keycodes, mouse, text, focused }`,
+  `RawInputCollector` with `new`, `default`, `push(&Event)`, `snapshot() -> PlatformInput`. 9 tests.
+
+**Rules the collector keeps (FNA's, from `fna_facts.md`):**
+- Keys: a key down adds the keycode (press order); a repeat changes nothing; a key up removes it. Focus loss does not release keys;
+  a key released while the window is unfocused stays in the list until its up event arrives (see Gaps 2).
+- Keys with keycode 0 are told apart by scancode (so two unmapped keys held together do not collide).
+- Wheel: each `dy` adds `dy * 120.0` to a float; `scroll_wheel_value` is that float truncated (`as i32`, toward zero). Fractions
+  stay until they add up (test: 0.0625 steps give 7, 15, 22, 30).
+- Mouse position: window points as SDL reports them (the coordinates XNA's `Mouse.GetState` uses). The caller sets `RawMouseScale`
+  as vanilla does (`Main.cs` 67827: drawable size over client size); the position is truncated to i32 like the C# cast.
+- Text: committed UTF-8 since the last snapshot; `snapshot` takes it (reported once).
+- `focused`: true at start, false after `FocusLost`, true after `FocusGained`.
+
+**Tests and checks run**
+- `cargo build --release --workspace` (from `rust/`): Finished, exit 0; no warning from `trs_platform` (the other warnings are the
+  existing ones in `terraria_rs`, `trs_ui` and `trs_client`).
+- `timeout 100 cargo test --release --lib -p trs_platform`: 17 passed, 0 failed, 0 ignored, no skip message:
+  - `input::tests` (9, pure): press and release order; repeat; focus loss keeps a key down and the later up releases it; unmapped
+    keys by scancode; wheel integer notches (120, 240 steps and back); wheel fraction (7, 15, 22, 30); mouse position and button order;
+    text reported once with `é` and `中`; a new collector is focused and empty.
+  - `tests` (4, pure translation of constructed `sdl3` events): key classes with the SDL3 header values (letters `0x61`/4, digit
+    `0x31`/30, arrows `0x40000050`/80, `LShift` `0x400000E1`/225, `F1` `0x4000003A`/58, keypad 1 `0x40000059`/89, Enter `0x0D`/40),
+    down and up; the repeat flag; an unknown keycode gives 0 with the scancode kept; text with a multi-byte string, the wheel
+    (`dy` -0.5), a mouse button (X1) and `Quit` (not translated).
+  - `tests::events_round_trip_through_sdl_on_the_dummy_driver` (1, serial, `SDL_VIDEODRIVER=dummy` set inside the test): SDL init and
+    video on the dummy driver; a `KeyDown` pushed with `push_event` comes back through the event pump and translates to the right
+    keycode and scancode; then a `Platform` window (non-Vulkan, no real window beyond the dummy driver): clipboard round trip with
+    `héllo 中`; `start_text_input` makes `text_input_active()` true and `stop_text_input` false; an F1 pushed through SDL comes out of
+    `Platform::poll_events`. Skips with a message only when SDL cannot init or make the window (it did not skip here).
+- No audio or gamepad device is opened by the tests.
+
+**Not run**
+- T2 (the FNA behaviour probe) is not run here and is owed at 9f1 (the user's checkpoint): the focus-loss, wheel and key-table
+  behaviour of this collector is checked against FNA's source read only (`fna_facts.md`), not against a measured FNA run.
+- Nothing else: no probe, oracle run or hash check was written for this sub-step (the input probe is 9f1's).
+
+**Gaps and open questions**
+1. `TextInput` cannot be sent through `SDL_PushEvent` (SDL answers "Cannot push unsupported event type"). Text is covered by the
+   translator test (`text_and_wheel_and_mouse_translate`) and the collector test, not by an SDL round trip. A real text round trip
+   needs a window with text input started and an injected IME/keyboard event; not available on the dummy driver.
+2. Stuck keys (decision needed at 9f1 with T2): SDL does not deliver keyboard events to an unfocused window. A key released while the
+   window is unfocused stays in the collector's held list until a key event for it arrives, which for vanilla means it stays "held"
+   after the focus returns (until the key is pressed and released again). FNA has the same rule (source read: focus loss sets
+   `IsActive` only), so "match vanilla" keeps it; T2 must measure what SDL3 sends on focus regain before this is called a match.
+   If the user wants keys cleared on regain, that is a difference to announce.
+3. Initial mouse position is (0, 0) until the first motion or button event. The SDL mouse state is not read at start (no
+   `SDL_GetMouseState` call), so a mouse resting over the window at start is not reported until it moves.
+4. The wheel uses SDL3's float `y` (as FNA does), not `integer_y`. Smooth wheels send fractions, so the scroll amount on such a
+   wheel differs from FNA's rounding on the same hardware: the announced difference in plan 71 "Expected engine-design differences"
+   (scroll wheel units). This is now the only input difference from this sub-step; not yet announced to the user beyond this status.
+5. `Key` events with no scancode used to be dropped; they are now sent with scancode 0. The client's own key handler (`trs_client`
+   `main.rs` 225-230) matches specific scancodes and is unaffected.
+
+**Client-kept structs:** `RawInputCollector` (one per client, per tick state; not in the snapshot). `PlatformInput` is a per-tick value.
+
+**Vanilla differences:** none in code. The smooth-wheel fraction (gap 4) and the stuck-key rule (gap 2, pending T2) are the two
+candidates; both are recorded for the user, not decided here.
+
+**Handoff to 9b2 (text editing and window hotkeys) and 9f1 (checkpoint):**
+- The caller (`trs_client`, from 9b2) owns the loop: `poll_events` into a `Vec<Event>`, `RawInputCollector::push` each event,
+  `snapshot()` once per tick, the keycodes mapped with `trs_input::xna::keys_from_sdl_keycode` (drop `Keys::None`), `RawMouseScale`
+  set from the drawable size over the window size, and `mouse.buttons` / `scroll_wheel_value` copied into `trs_input::MouseState`.
+- Text boxes: call `start_text_input()` when a box gets focus (`WritingText`) and `stop_text_input()` when it loses it. `Event::Text`
+  feeds `GetInputText`; the clipboard for Ctrl+V/C/X uses `clipboard_text()` / `set_clipboard_text()`.
+- The T2 comparison (SDL keycodes, wheel units, the focus-regain behaviour in gap 2) is the 9f1 check.
