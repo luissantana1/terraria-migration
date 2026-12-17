@@ -785,3 +785,101 @@ generator) and the SDL3 header values, not against `fna_facts.md` alone.
 - 9b1/9b3: call `keys_from_sdl_keycode` and `gamepad_buttons_for` from `trs_platform`; no scancode path.
 - To regenerate: `python3 tools/gen-input-tables.py` (fetches the FNA files if `reports/fna-src/<revision>/` is missing); check
   with `--check`; the cross-check with `tools/gen-input-tables.sh` on the user's go.
+
+## 9a3a status (2026-12-17)
+
+Code commit f9fe589 (explicit paths). This status: a second commit. Scope as the split table's row 9a3a:
+`IO/Preferences.cs` 1-235 and `GameInput/PlayerInputProfile.cs` 1-367. No vanilla change, no snapshot, no input bit, no
+CALL op, no new dependency (D12: hand-written JSON). C# not touched: no build script run.
+
+**Files**
+- `rust/crates/trs_input/src/preferences.rs` (new, 802 lines): `Value` (Null, Bool, Int (C# long), Float (C# double),
+  Single (C# float), Str, Array, Object(OrderedMap)); `read_json` (strict JSON: no comments, no trailing commas; a repeated
+  name keeps its first position and takes the last value); `write_json` and `write_object` (Newtonsoft `Indented` layout:
+  2 spaces, `": "`, LF, no trailing newline, `[]` and `{}` for empty, default escaping, "R" floats with `.0`); `Preferences`
+  (`new`, `path`, `data`, `load`, `save(can_create_file)`, `clear`, `put` with `auto_save`, `contains`, `value`,
+  `get_i32`, `get_f32`, `get_bool`, `get_string`, `get_all_keys`).
+- `rust/crates/trs_input/src/profile.rs` (new, 837 lines): `ButtonControlMode(i64)` with the four values (kept as the
+  number read); `PlayerInputProfile` with the four key tables (`mode`, `mode_mut`, Keyboard, KeyboardUI, XBoxGamepad,
+  XBoxGamepadUI in C# order), `new` (vanilla's field initialisers), `initialize(style, reset)`, `load(dict, originals)`,
+  `save()`, `conditional_add_profile`, `conditional_add`, the five copy functions, `using_dpad_hotbar`,
+  `using_dpad_movekeys`, `show_name`, `hotbar_allows_radial`; `bindings_from_value` and `bindings_to_value`.
+- `rust/crates/trs_input/src/triggers.rs`: `OrderedMap::remove` (5 lines; `Dictionary.Remove`, the order of the others kept).
+- `rust/crates/trs_input/src/lib.rs`: the two modules and the doc lines.
+- `rust/crates/trs_input/fixtures/input_profiles_synthetic.json` (26,414 bytes): five profiles keyed `Preset Alpha` to
+  `Preset Echo`, `Selected Profile` = `Preset Charlie`; the key names are the real file's trigger names (in the trigger
+  table's order), the binding values are made up from the Keys and Buttons tables, the settings are made up. No personal data.
+- `rust/crates/trs_input/fixtures/input_profile_synthetic.json` (4,662 bytes): the `Preset Charlie` profile alone, at the
+  top level of its own file.
+  Both were written by a small Python script in the session scratchpad (`json.dumps(indent=2, ensure_ascii=False)`), not
+  checked in as a generator; they are fixtures, not generated code.
+
+**Tests and checks run**
+- `cargo build --release --workspace` (from `rust/`): Finished; no warning from `trs_input` (one pre-existing warning in
+  `trs_present`, not touched).
+- `timeout 100 cargo test --release --lib -p trs_input`: 78 passed, 0 failed (49 before 9a3a; 29 new: 12 in
+  `preferences`, 17 in `profile`).
+- Preferences: the fixture round-trips byte for byte (`read_json` then `write_json`); the fixture keeps every key and
+  the order (top level, the profile keys, the first three binding names of Mouse And Keyboard); number kinds and their text
+  (`0.0`, `123.0`, `-0.0`, `0.3` as single, `0.0001`, `1E-05`, `1.5E-07`, `1E+15`, `1.25E+20`); string escaping; empty
+  containers and layout; malformed text rejected; a repeated name; `Load`/`Save` round trip of the fixture in a temp folder;
+  `Load` failures (missing file, bad JSON, a top-level array, `null`) return false and keep the data; `Put` with AutoSave
+  writes the exact text; typed `Get` conversions and defaults; `Convert.ToInt32` rounding and range.
+- **The real file (copy only).** `copy_of_the_real_input_profiles_round_trips`: copies `~/.local/share/Terraria/input profiles.json`
+  to a temp folder, loads and saves the copy, and compares the bytes: EQUAL (it ran; it skips when the file is absent).
+  `real_profiles_load_then_save_to_the_same_text`: every profile of the copy loads into `PlayerInputProfile` and saves to
+  the same text (EQUAL). The original file was only read (mtime unchanged).
+- Profile: the fixture profile loads, then saves to the input file's exact bytes; every bound key is kept in order;
+  `initialize` visits the four modes in order with 60 triggers each; the defaults; the hotbar off value -1; a settings
+  error names its entry and keeps the entries before it; the migrations for an old file (copies from the original, the
+  KeyboardUI `Mouse1` addition) and their absence at version 326; the missing original is an error; `ConditionalAddProfile`
+  removes the lists the original also has, keeps a list whose length differs, drops a same-length list whatever its names
+  (vanilla's comparison, kept), fails when a longer list matches the original's prefix (C# throws), and does not add an
+  empty dict; `ConditionalAdd` in its three cases; the three gameplay/hotbar/map copies and the gamepad copies (both gamepad
+  modes); the advanced copy; the copy into a profile without the key panics (C# throws); `UsingDpadHotbar` and
+  `UsingDpadMovekeys` (every button, the fourth UI button, one wrong gamepad button); the four D-pad names are XNA names.
+
+**Not run**
+- No probe, no oracle, no vanilla dump, no hash, no game. The Newtonsoft formatting rules above are checked against the
+  user's real file (byte-equal), not against a live Newtonsoft run (no Mono or .NET run here, and none allowed in this
+  sub-step). The real file has no exponent floats, no escapes and no empty containers, so those rules are checked only by
+  the unit tests written from Newtonsoft's documented defaults.
+- `PlayerInput.Save` and `PlayerInput.Load` (the file's `Selected Profile` and the profile dictionary): 9a3b.
+
+**Caller inputs and outputs**
+- `Preferences::new(path)`, `load() -> bool`, `save(can_create_file) -> bool`; `put`, `get_*`, `data()`.
+- `PlayerInputProfile::new(name)`; `initialize(style, &mut reset)` where `reset` is `PlayerInput.Reset` (9a3b);
+  `load(&OrderedMap<Value>, &originals) -> Result<(), ProfileError>`; `save() -> OrderedMap<Value>`;
+  `originals` is `OrderedMap<PlayerInputProfile>` standing for `PlayerInput.OriginalProfiles` (9a3b fills it).
+- `conditional_add_profile(dicttouse, k, mode, &mut dict, &originals) -> Result<(), ProfileError>` (the dict is mutated, as in C#).
+- Outputs for the file writer: `write_object(&OrderedMap<Value>) -> String`.
+
+**Client-kept structs:** none (the profile is settings state read from and written to `input profiles.json`; no snapshot).
+
+**Gaps and open questions**
+1. Not ported from `Preferences`: the `OnLoad`, `OnSave` and `OnProcessText` events (no caller in the input layer uses
+   them; `Main` may use `OnProcessText` for `config.json`, to check at 9f2 or in the config port), BSON (`useBson`) and
+   `parseAllTypes`.
+2. `Get<T>` for a `JObject` (a nested object read as a class) returns the default; no vanilla caller in this sub-step
+   needs it. `Get<string>` converts only from a string (vanilla also prints numbers and `True`/`False`).
+3. The reader is strict JSON. Newtonsoft also accepts comments and trailing commas; vanilla's writer never writes them.
+   A lone surrogate escape reads as U+FFFD. A repeated name in Newtonsoft's object reader may not keep the first position;
+   not checked (no run).
+4. `NaN` and `Infinity` are written as bare tokens (Newtonsoft's behaviour), which is not JSON; no value produces them.
+5. C# `CopyKeysFrom(profile, ...)` with the same object as source would empty the list (Clear, then AddRange of itself).
+   Rust borrows make that call impossible here; no caller copies a profile into itself.
+6. `CopyGamepadSettingsFrom` and the two advanced/gamepad copies ignore their `mode` argument, as vanilla does.
+7. `Load` applies entries one at a time and returns the first error (as C#'s exception leaves the earlier entries applied).
+8. `ConditionalAddProfile` returns `Err` where C# throws (`ArgumentOutOfRangeException`); the caller decides what to do.
+9. Rust `Preferences` is not thread-safe by design (vanilla's `lock` is not needed: one owner).
+
+**Vanilla differences:** none intended in the data. The reader is stricter than Newtonsoft (gap 3); nothing vanilla
+writes is rejected.
+
+**Handoff to 9a3b (`PlayerInput.cs` 716-871, 2039-2068, `Reset` 2069-2524 via `tools/gen-input-presets.py`, the T4 probe):**
+- Build `PlayerInput`'s `OriginalProfiles` as `OrderedMap<PlayerInputProfile>` (keyed by name, insertion order as the C#
+  Dictionary), and pass `&reset` into `PlayerInputProfile::initialize`. The migrations need `"Redigit's Pick"` (`MIGRATION_SOURCE`) in it.
+- `PlayerInput.Load` and `Save` use `Preferences` (`InputProfiles`, the file `input profiles.json`, D13) and this profile
+  type; the `Selected Profile` string is the caller's own key.
+- The presets (`Reset`) must call `KeyConfiguration::process`-equivalent setters (the `key_status` accessors); `Reset`
+  is generated by `tools/gen-input-presets.py` with a `--check` mode (9a3b).
