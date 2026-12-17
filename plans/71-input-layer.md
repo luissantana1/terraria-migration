@@ -1043,8 +1043,7 @@ bit, no CALL op, no command kind, no new dependency. The FNA source was not read
   `input_text`, `old_input_text` (`Main.inputText`, `Main.oldInputText`, written at 514-515); `key_count` (`Main.keyCount`, written at 516).
 - Side effects are queued in `InputEnv::effects` in the C# order and applied by the caller to its real objects:
   `BindingChange` (`OnBindingChange`, 383-385; the event subscriber is `ItemTooltip.InvalidateTooltips`, Main.cs 10765, and
-  a caller with no subscriber ignores it, as `!= null` does); `PlaySound(10)`/`PlaySound(11)` (659, 676, 1609, 1624 are the
-  other ids in the file; 10 and 11 are 659 and 676); `PickupItemIntoMouse{slot}` (`ItemSlot.PickupItemIntoMouse`, ItemSlot.cs
+  a caller with no subscriber ignores it, as `!= null` does); `PlaySound(10)` (EnterBuildingMode, 659) and `PlaySound(11)` (ExitBuildingMode, 676); `PickupItemIntoMouse{slot}` (`ItemSlot.PickupItemIntoMouse`, ItemSlot.cs
   1695, the caller runs vanilla's function); `SwapMouseItemWithSlot{slot}` (`Utils.Swap` of `Main.mouseItem` and an inventory
   slot, 684, 689, 701, 667, 662); `SetLocalMouseInterface(true)` (681); `NavigatorChangePoint(point)` (`UILinkPointNavigator.ChangePoint`,
   676 region); `NavigatorUnCachePosition` (`NavigatorUnCachePosition()`, called from `TryRevertingToMouseMode`, 9a4b).
