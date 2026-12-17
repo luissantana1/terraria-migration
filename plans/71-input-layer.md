@@ -6070,3 +6070,76 @@ menu state. Each needs its own vanilla case and its own Rust dump test, as the t
 first: fix `HAIR_BACK` and the hair colour-bar fixtures to the real sizes (print them from the probe), write the vanilla case with
 the hair state, and add the three-part Rust dump; then NPC chat, then reforge (DrawInventory), the crafting slots (NewCraftingUI),
 and the menu tail (DrawMenu). The probe's headless hover-pass skip (above) applies to any producer that ends in a hover pass.
+
+## Probe pass E2d status (2026-12-17)
+
+Scope: the owed radials and hotbar dump of 9a8 (check (d) of probe pass E2). Code commit cea9fb9 (explicit paths; this status
+is the second commit). Scratch only: the vanilla probe built from the host and csharp sources into `reports/probe-e2d/`
+(gitignored) and run from a scratch folder (`scratchpad/e2d-run`, the runtime linked, `ProbeE2d` launcher and exe renamed,
+its own empty `client-crashlog.txt`, so nothing was appended to the runtime). No real saves, sandbox or `input profiles.json`
+(the probe uses the scratch `save/` folder). No snapshot, input bit, CALL op, command kind or dependency change.
+
+**Files (new)**
+- `csharp/spike/headless/ProbeE2d.cs`: entry `Terraria.PortDiag.ProbeE2dProgram`. Per tick: triggers from the script (Current;
+  JustPressed and JustReleased from the previous tick), `PlayerInput.Triggers.Current.CopyInto(player)` (the real vanilla
+  hold-time and cooldown counters), the transcribed key block, gate and `selectedItemState.Update()` (see the gap below), the
+  real `ItemSlot.DrawRadialCircular` and `DrawRadialQuicks` called with a null batch (the opacity is read after the call).
+- `csharp/spike/headless/probe_e2d_script.txt`: the 94-tick script, read by both sides (the tokens are documented in its header).
+- `tools/build-probe-e2d.sh`: the build pattern of `build-probe-e2.sh` with the entry, the source and the output changed.
+- `rust/crates/trs_input/src/probe_e2d.rs` (`#[cfg(test)]`, ignored test `write_probe_e2d_dump`, writes `e2d.rust.dump` into
+  `$TRS_INPUT_DUMP_DIR`). Contains `SelState`, a test-side holder of `Player.SelectedItemState` (not a production port, 9a8 gap 1).
+- `rust/crates/trs_input/src/controls.rs`: `hotbar_counters` is `pub(crate)` (visibility only). `lib.rs`: the `mod probe_e2d` line.
+
+**Recipe**
+- Build: `PROBE_E2D_OUT=<dir> tools/build-probe-e2d.sh` (csc exit 0, errors 0, warnings 716, all pre-existing).
+- Run: `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy MONO_IOMAP=all PROBE_E2D_SCRIPT=<script> timeout 100 ./ProbeE2d.bin.x86_64`
+  (rc 0). The `tick=` lines are the dump; `e2d [...]` lines go to stderr.
+- Rust: `TRS_INPUT_DUMP_DIR=<dir> cargo test --release --lib -p trs_input -- --ignored write_probe_e2d_dump` (1 passed).
+- Compare: `grep '^tick=' run.out` against `e2d.rust.dump` with `diff` (the vanilla run prints other lines too; `input-check.py`
+  is not used because the format is the radial-state line, not its field table).
+
+**Results**
+
+| Check | Compared | Matched | Fixed | Residual |
+|---|---|---|---|---|
+| (d) radials and hotbar: `sel`, `hot`, `buf`, `ovr`, `lnos`, `cd`, `hold`, `rs`, `dpad`, `circ`, `quick`, `cop`, `qa`, `qop`, `exc` | 94 ticks, 15 fields each | 94 of 94 lines equal (`diff` empty) | none needed | see the gaps |
+
+Coverage of the 94 ticks: keys 1-10 with two keys pressed (the last wins), the item slot 10 and over path (`sel=12`, a filled
+inventory slot and an air slot that `Select` rejects), plus and minus taps and a hold past the 16-tick hold time (`hold` to 11,
+radial flag), the cooldown counting down from 8, the wheel (120, -120, 240, -360, with and without plus), dpad 1-4, circular
+radial from the right and left sticks (the fallback to the last non-overridden selection), the circular opacity (17 ticks non-zero),
+quick radial selection with `rs=0` (`qa=0` and `qa=2` are the choices the key block makes), the chat and inventory gates, the fancy
+UI wheel gate, the hair-window-free scroll gate, and the required hold time of -1.
+
+**Vanilla differences found:** none. No fix was needed; no production C# or Rust behaviour changed.
+
+**Gaps and limits (why this is not the full check of 9a8)**
+1. `Player.Update(0)` was NOT run. Its first `CaptureManager.Instance` read (Player.cs 24409 and 25371) runs the static
+   constructor, which builds a `SpriteBatch` on a null `GraphicsDevice` (the first attempt, the `Player.UpdateCSharp` path via
+   `PlayerBridge.RunVoidInt`, failed at `Utils.NextFloat` with a null `Main.rand`; with `Main.rand` set it failed at the
+   `CaptureManager` constructor). So the probe transcribes Player.cs 25280-25411 line for line over the vanilla members
+   (`DpadRadial`, `CircularRadial`, `QuicksRadial` `ChangeSelection`/`Update`, `selectedItemState.Select`/`Update`, and
+   `HandleHotbarControls` by reflection). The transcription itself is not vanilla code: a line-level error in it would match
+   the Rust side on both sides. The check of the key block's composition is therefore weaker than the check of the members it
+   calls. The owed full check: `Player.Update(0)` with a device (or the 8a recorder), or a headless `CaptureManager` stand-in.
+2. The quick actions (`QuickMount`, `QuickHeal`, `QuickBuff`, `QuickMana`) are not run, on either side: the probe prints the
+   choice (`qa`). Their effects are the caller's (9a8 gap 6) and are not checked.
+3. The hair window hover (Main.hairWindow) is not transcribed: the script has no hair token and the probe throws if the flag is
+   set. `Main.DoScrollingInInventory()` is skipped on both sides (the inventory branch); the inventory's own scroll is not checked.
+4. `SelectedItemState` on the Rust side is the test-side `SelState` (its rules are checked here against the vanilla struct, which
+   is the one real output of this pass). The production port of `SelectedItemState` (9a8 gap 1) is still open.
+5. The script's header comment numbers the blocks roughly; the tick numbers in the dump are the authority.
+6. The `CopyInto` call runs the whole vanilla `CopyInto`; the Rust side runs only the hotbar counters (`controls::hotbar_counters`),
+   which are the only part of `CopyInto` the hotbar reads.
+7. Not run: `cargo build --release --workspace` (only `trs_input` changed, with a visibility change and a cfg(test) module).
+   Unit tests: `timeout 100 cargo test --release --lib -p trs_input`: 749 passed, 0 failed, 9 ignored.
+
+**Open points**
+1. Decide whether the production `SelectedItemState` (9a8 gap 1) is ported from `SelState`'s rules (checked above) or kept in
+   the 9f1 session. The rules match vanilla on this script.
+2. Run the full `Player.Update(0)` for the key block once a device or a recorder stand-in exists (gap 1 above).
+
+**Processes:** none left by this pass (checked with `pgrep` after the runs). No file in `runtime/` changed.
+
+**Handoff:** check (d) is done for the hotbar and radial state against vanilla members (94 of 94 ticks equal). The key block's
+composition and the quick action effects remain owed with the full `Player.Update` run.
