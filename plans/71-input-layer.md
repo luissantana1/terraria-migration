@@ -4821,3 +4821,27 @@ C# builds (no C# changed), oracle, sweep, play test.
 **Handoff**
 - Parts B-E of 9c4d are done and tested. The caller steps for 10a are in "Call order for the 10a caller" above.
 - Next: the 9c4d table's remaining rows (F, G, H) are already committed by other agents (42ade3f, e06337a, see their status sections).
+
+## Sort button fix status (2026-12-17)
+
+**Scope.** Vanilla `Main.DrawInventory` sort button (`pristine/Terraria/Main.cs` 42770-42796): the click (`mouseLeft && mouseLeftRelease` on the hovered button) does `mouseLeftRelease = false`, `ItemSorting.SortInventory()`, `PlaySound(12)`. The trs_ui draw (`inventory_sort_button`, link point 302 from 9c4c) had no click output, so the release clear was missing from the UI side.
+
+**Code (commit b9b0af4).**
+- `rust/crates/trs_ui/src/inworld.rs`: `InventorySortInput` gains `mouse_left`, `mouse_left_release`. `InventorySortOut` gains `sort_request`, `consume_mouse_left_release`, `play_sort_sound`. They are set inside the hover branch, before the hover tick and the hover text (the same place as vanilla's click). Nothing else changed.
+- `rust/crates/trs_client/src/click_router.rs`: `route_inventory_sort` no longer decides the release itself; it consumes the clock when `out.consume_mouse_left_release` is set. The record push is unchanged (kind 9, pending flag set when the lock holds, and that push still happens with pending actions, as before).
+
+**Tests.** trs_ui: `a_click_with_the_release_requests_the_sort_clears_the_release_and_plays_sound_12`, `a_click_without_the_release_edge_requests_nothing`, `a_click_with_pending_actions_or_outside_the_box_requests_nothing`, `hover_only_does_not_clear_the_release`. trs_client: the existing sort-button tests now build the out with the draw's click flags.
+- `cargo build --release --workspace`: exit 0, 0 errors.
+- `cargo test --release --lib -p trs_ui`: 1262 passed, 0 failed.
+- `cargo test --release --lib -p trs_client`: 158 passed, 0 failed.
+
+**Not run.** No probes, no oracle, no hash checks. No cross-crate test that feeds the same inputs to both the draw and the router (the router is not yet called from a live path, see below).
+
+**Caller order to keep when wiring.** Vanilla order at the click: `mouseLeftRelease = false`, then `SortInventory()`, then `PlaySound(12)`, then `DoStatefulTickSound` (the hover tick), then the draw, then the hover text. The caller must pass the release clock (`ClickClocks::mouse_left_release`) as `mouse_left_release` and apply the consume to that same clock.
+
+**Open points.**
+- `route_inventory_sort` is not called from any live path yet (only its own tests); the caller wiring is part of the 9c8/10a call order, not this fix.
+- `sort_request` is not used by the router: the router pushes kind 9 on its own edge test, so the two must agree on the same inputs when wired. A check should compare them then.
+- No vanilla differences added.
+
+**Handoff.** When the sort button's caller is wired, pass the release clock into `InventorySortInput` and apply `consume_mouse_left_release` to it. The router then becomes a thin consumer of the same value.
