@@ -65,6 +65,7 @@
 //   rewriter --rsp <refs.rsp> --mode dark-safe [--apply]      (host and server trees: IsPlayerSafe takes the client input first; plan 69 7g6 s6)
 //   rewriter --rsp <refs.rsp> --mode chest-handle [--apply]   (host and server trees: Chest.item and Chest.name become the native chest store handle; plan 70 8d2e part A)
 //   rewriter --rsp <refs.rsp> --mode light-record [--apply]   (host and server trees: Lighting.AddLight recorder, entity contexts; plan 69 7g6 s2)
+//   rewriter --rsp <refs.rsp> --mode input-raw [--apply]   (host and server trees: PlayerInput's XNA reads and Main.GetInputText route to Terraria.PortDiag.InputRaw; plan 71 9a0a, T1)
 //
 // The input is the same response file tools/build-server.sh writes: the same sources, references and defines, so the
 // semantic model here is the one the build compiles against. Field identity is resolved by symbol, not by name, so
@@ -137,7 +138,7 @@ internal static class Program
 		if (projectileLifecycleMode) mode = "projectile-lifecycle-foundation";
 		if (projectileUpdateMode) mode = "report";
 		if (rsp == null || !File.Exists(rsp)) { Console.Error.WriteLine("--rsp <refs.rsp> is required"); return 2; }
-		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "item-slot-boundaries" && mode != "achievements-server-guard" && mode != "inventory-hide-extract" && mode != "entity-struct-calls" && mode != "draw-record" && mode != "audio-trace" && mode != "ui-record" && mode != "light-record" && mode != "dark-safe" && mode != "invasion-report" && mode != "chest-handle" && mode != "bank-handle" && mode != "chest-load-flush" && mode != "chest-close-extract" && mode != "chest-find-native") { Console.Error.WriteLine("unsupported --mode"); return 2; }
+		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "item-slot-boundaries" && mode != "achievements-server-guard" && mode != "inventory-hide-extract" && mode != "entity-struct-calls" && mode != "draw-record" && mode != "audio-trace" && mode != "ui-record" && mode != "light-record" && mode != "dark-safe" && mode != "invasion-report" && mode != "chest-handle" && mode != "bank-handle" && mode != "chest-load-flush" && mode != "chest-close-extract" && mode != "chest-find-native" && mode != "input-raw") { Console.Error.WriteLine("unsupported --mode"); return 2; }
 		// Entity and Item have a staged path. Any other type is report-only until a decision says otherwise.
 		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "item-slot-boundaries" && mode != "achievements-server-guard" && mode != "inventory-hide-extract" && mode != "chest-handle" && mode != "bank-handle" && mode != "chest-load-flush" && mode != "chest-close-extract" && mode != "chest-find-native") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
 		if (projectileLifecycleMode) mode = "projectile-lifecycle";
@@ -259,6 +260,7 @@ internal static class Program
 		if (mode == "light-record") return RewriteLightRecord(trees, apply);
 		if (mode == "dark-safe") return RewriteDarkSafe(trees, apply);
 		if (mode == "invasion-report") return RewriteInvasionReport(trees, apply);
+		if (mode == "input-raw") return RewriteInputRaw(trees, apply);
 		if (mode == "ui-record") return RewriteUiRecord(compilation, trees, apply);
 
 		var entity = compilation.GetTypeByMetadataName(targetType);
@@ -4786,6 +4788,67 @@ internal static class Program
 		}
 		Console.WriteLine("invasion-report " + (apply ? "applied" : "would apply") + ": " + hooks + " hook(s)" + (hooks == 0 ? " (already present)" : ""));
 		return 0;
+	}
+
+	// plan 71 (9a0a, T1): `--mode input-raw [--apply]` (server and host trees). Vanilla's XNA input reads are routed to
+	// Terraria.PortDiag.InputRaw (csharp/common/PortDiag/InputRaw.cs), which returns the real XNA state when no source is
+	// set, so the game is unchanged. Sites: every Keyboard.GetState, Mouse.GetState and GamePad.GetState in PlayerInput.cs
+	// (6 in vanilla: 513-515, 984, 1403, 1406), and the Keyboard.GetState inside Main.GetInputText (1 in each tree). The mode refuses to apply when a count differs from the one above. A second apply
+	// finds no XNA read left and changes nothing. Not applied to server/ or host/ in 9a0a: the user's go comes first.
+	private static int RewriteInputRaw(List<SyntaxTree> trees, bool apply)
+	{
+		var targets = new (string Suffix, string Method, int Expected)[]
+		{
+			("/Terraria/GameInput/PlayerInput.cs", null, 6),
+			("/Terraria/Main.cs", "GetInputText", 1),
+		};
+		int hooks = 0, files = 0;
+		foreach (var (suffix, methodName, expected) in targets)
+		{
+			var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith(suffix));
+			if (tree == null) { Console.Error.WriteLine("input-raw: expected exactly one " + suffix + "; nothing written"); return 4; }
+			var root = tree.GetRoot();
+			SyntaxNode scope = root;
+			if (methodName != null)
+			{
+				var found = root.DescendantNodes().OfType<MethodDeclarationSyntax>().Where(m => m.Identifier.ValueText == methodName).ToList();
+				if (found.Count == 0) { Console.WriteLine("  " + Rel(tree.FilePath) + " " + methodName + " not present in this tree (no hook)"); continue; }
+				if (found.Count != 1) { Console.Error.WriteLine("input-raw: " + methodName + " is not unique in " + suffix + "; nothing written"); return 4; }
+				scope = found[0];
+			}
+			var sites = scope.DescendantNodes().OfType<MemberAccessExpressionSyntax>().Where(IsXnaInputRead).ToList();
+			if (sites.Count != expected)
+			{
+				Console.Error.WriteLine("input-raw: expected " + expected + " XNA read(s) in " + suffix + (methodName == null ? "" : " " + methodName) + ", found " + sites.Count + "; nothing written");
+				return 4;
+			}
+			var newRoot = root.ReplaceNodes(sites, (orig, _) =>
+				SyntaxFactory.ParseExpression(InputRawName(orig)).WithTriviaFrom(orig));
+			Console.WriteLine("  " + Rel(tree.FilePath) + (methodName == null ? "" : " " + methodName) + " hooks: " + sites.Count);
+			if (apply) File.WriteAllText(tree.FilePath, newRoot.ToFullString());
+			hooks += sites.Count;
+			files++;
+		}
+		Console.WriteLine("input-raw " + (apply ? "applied" : "would apply") + ": " + hooks + " hook(s) in " + files + " file(s)" + (hooks == 0 ? " (already present)" : ""));
+		return 0;
+	}
+
+	private static bool IsXnaInputRead(MemberAccessExpressionSyntax m)
+	{
+		if (!(m.Expression is IdentifierNameSyntax owner) || !(m.Name is IdentifierNameSyntax call)) return false;
+		if (call.Identifier.ValueText != "GetState") return false;
+		var type = owner.Identifier.ValueText;
+		return type == "Keyboard" || type == "Mouse" || type == "GamePad";
+	}
+
+	private static string InputRawName(MemberAccessExpressionSyntax m)
+	{
+		switch (((IdentifierNameSyntax)m.Expression).Identifier.ValueText)
+		{
+			case "Keyboard": return "global::Terraria.PortDiag.InputRaw.KeyboardGetState";
+			case "Mouse": return "global::Terraria.PortDiag.InputRaw.MouseGetState";
+			default: return "global::Terraria.PortDiag.InputRaw.GamePadGetState";
+		}
 	}
 
 	private static int RewriteLightRecord(List<SyntaxTree> trees, bool apply)

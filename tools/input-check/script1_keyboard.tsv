@@ -1,0 +1,13 @@
+# Script 1 (plan 71, 9a0a): keyboard only, a focus loss with A held, a refocus with A held.
+# Columns: see rust/crates/trs_input/src/replay.rs. Mouse stays at 400,300; no pad.
+tick	focus	keys	mouse_x	mouse_y	wheel	buttons	pad	pad_buttons	lx	ly	rx	ry	lt	rt
+0	1	-	400	300	0	00000	0	-	0	0	0	0	0	0
+1	1	A	400	300	0	00000	0	-	0	0	0	0	0	0
+2	1	A,D	400	300	0	00000	0	-	0	0	0	0	0	0
+3	0	A	400	300	0	00000	0	-	0	0	0	0	0	0
+4	0	-	400	300	0	00000	0	-	0	0	0	0	0	0
+5	1	A	400	300	0	00000	0	-	0	0	0	0	0	0
+6	1	D1	400	300	0	00000	0	-	0	0	0	0	0	0
+7	1	Space,D1	400	300	0	00000	0	-	0	0	0	0	0	0
+8	1	-	400	300	0	00000	0	-	0	0	0	0	0	0
+9	1	W	400	300	0	00000	0	-	0	0	0	0	0	0

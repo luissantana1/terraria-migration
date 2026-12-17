@@ -517,6 +517,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "trs_input"
+version = "0.1.0"
+
+[[package]]
 name = "trs_lang"
 version = "0.1.0"
 dependencies = [

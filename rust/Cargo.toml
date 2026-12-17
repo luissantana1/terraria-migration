@@ -16,6 +16,8 @@ members = [
     "crates/trs_ui",
     # Audio decisions and the mixer, pure Rust, no SDL (plan 70, step 8h).
     "crates/trs_audio",
+    # The GameInput port (plan 71, step 9): pure Rust, no SDL; the raw-input replay harness (9a0a).
+    "crates/trs_input",
 ]
 # A plain `cargo build` / `cargo test` (the tools/*.sh scripts) still builds only the game library; the client needs
 # `-p trs_client` or `--workspace`.

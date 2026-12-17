@@ -1,0 +1,13 @@
+# Script 2 (plan 71, 9a0a): mouse buttons 1-5 and the wheel; the wheel value is cumulative as XNA reports it.
+# Buttons column order: Left Right Middle XButton1 XButton2. No keys, no pad.
+tick	focus	keys	mouse_x	mouse_y	wheel	buttons	pad	pad_buttons	lx	ly	rx	ry	lt	rt
+0	1	-	100	100	0	00000	0	-	0	0	0	0	0	0
+1	1	-	100	100	0	10000	0	-	0	0	0	0	0	0
+2	1	-	120	100	0	10000	0	-	0	0	0	0	0	0
+3	1	-	120	100	120	00000	0	-	0	0	0	0	0	0
+4	1	-	120	100	120	01000	0	-	0	0	0	0	0	0
+5	1	-	120	100	0	00100	0	-	0	0	0	0	0	0
+6	1	-	130	90	0	00010	0	-	0	0	0	0	0	0
+7	1	-	130	90	0	00001	0	-	0	0	0	0	0	0
+8	1	-	130	90	-240	00000	0	-	0	0	0	0	0	0
+9	1	-	130	90	-240	00000	0	-	0	0	0	0	0	0

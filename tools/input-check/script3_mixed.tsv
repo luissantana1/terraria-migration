@@ -1,0 +1,13 @@
+# Script 3 (plan 71, 9a0a): keys, mouse moves (a cursor mode switch), a pad connected and removed.
+# Pad columns are zero while pad is 0.
+tick	focus	keys	mouse_x	mouse_y	wheel	buttons	pad	pad_buttons	lx	ly	rx	ry	lt	rt
+0	1	-	400	300	0	00000	0	-	0	0	0	0	0	0
+1	1	LeftShift	400	300	0	00000	0	-	0	0	0	0	0	0
+2	1	LeftShift,A	402	300	0	00000	0	-	0	0	0	0	0	0
+3	1	-	410	310	0	10000	0	-	0	0	0	0	0	0
+4	1	-	410	310	0	00000	0	-	0	0	0	0	0	0
+5	1	-	410	310	0	00000	1	LeftShoulder	0.5	0	0	-0.25	0	0.5
+6	1	-	410	310	0	00000	1	-	0.5	0	0	-0.25	0	0.5
+7	1	Escape	410	310	0	00000	0	-	0	0	0	0	0	0
+8	1	-	500	400	0	00000	0	-	0	0	0	0	0	0
+9	1	D1	500	400	120	00000	0	-	0	0	0	0	0	0
