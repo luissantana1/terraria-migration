@@ -4370,3 +4370,7 @@ only). `pristine/` not edited. No C# built or run; no FNA read (not needed). `tr
 - The world screens' points are 3000+ too (`UIWorldLoad` 3000 is on page 1004), so the same `PointStore` applies.
 - Take the element positions as `ElementPoint` lists (the caller maps `tree.get_snap_points`), as here.
 - Gap 1 (the immediate `write_position`) and gap 2 (the screen accessors) are the first items for 10a's caller.
+
+## Open items at 9c7a (coordinator, 2026-12-17)
+- Vanilla crash paths are kept as panics (empty hair cull, empty strip[^1], null pitch point, negative Up in grid scroll; also `set_position` on an unregistered id and nested page changes). The user chose "don't crash" for the lock-on case (9f1 answer 3): ask at the close-out whether panics here should become no-ops (a vanilla difference) or stay.
+- `PointStore::write_position` must write immediately (C# `SetPosition` does and the closest-point read follows); the navigator's deferred NavigatorOut path does not: 10a needs an immediate write on `UiLinkNavigator`.
