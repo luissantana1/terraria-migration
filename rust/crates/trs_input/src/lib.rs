@@ -85,6 +85,8 @@ pub mod hotbar_controls;
 pub mod input_state;
 pub mod input_update;
 pub mod instructions;
+#[cfg(test)]
+pub mod text_dump;
 pub mod item_slot_gamepad;
 pub mod item_slot_instructions;
 pub mod key_config;

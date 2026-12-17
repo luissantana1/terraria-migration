@@ -736,4 +736,74 @@ mod tests {
         let ps = compose(&st, &profile_for(PresetProfiles::ConsolePS), &env);
         assert!(ps.contains("[g:1]/[g:3]: Close   "), "{ps}");
     }
+
+    /// The setup of compose state `n` (the same as state_01..state_15 above), for the dump.
+    fn dump_case(n: i32) -> (InputState, PlayerInputProfile, InstructionEnv) {
+        let mut st = gamepad_state();
+        let mut env = weapon_env();
+        let mut profile = redigit();
+        match n {
+            1 => {}
+            2 => {
+                st.grapple_and_interact_are_shared = false;
+                env.quick_grapple_item = true;
+            }
+            3 => env.quick_grapple_item = true,
+            4 => {
+                env.can_toggle_pan_control_with_interact = true;
+                env.quick_grapple_item = true;
+            }
+            5 => {
+                st.grapple_and_interact_are_shared = false;
+                env.can_toggle_pan_control_with_interact = true;
+                env.quick_grapple_item = true;
+            }
+            6 => env.map_fullscreen = true,
+            7 => {
+                env.map_fullscreen = true;
+                env.net_mode_client = true;
+                env.player_has_item_2997 = true;
+            }
+            10 => {
+                env.dead = true;
+                env.spectating = -1;
+            }
+            11 => {
+                env.dead = true;
+                env.can_death_spectate = true;
+                env.anyone_to_spectate = true;
+                env.spectating = -1;
+            }
+            12 => env.spectating = 2,
+            13 => {
+                env.spectating = 2;
+                env.can_wormhole_to_spectating = true;
+                profile.mode_mut(InputMode::XBoxGamepad).key_status.set("QuickBuff", vec!["A".to_string()]);
+            }
+            14 => st.in_building_mode = true,
+            15 => env.wires_ui_open = true,
+            _ => panic!("no compose state {n}"),
+        }
+        (st, profile, env)
+    }
+
+    /// Probe pass E1: the compose lines of the fifteen gamepad states, in vanilla's dump format (`[ins-compose] state_NN`),
+    /// written to `compose.rust.dump` in `TRS_TEXT_DUMP_DIR`. The English texts and the glyph tags are the real ones
+    /// (text_dump.rs). States 08 and 09 are the navigator's text and are not written here (see the status).
+    #[test]
+    #[ignore]
+    fn write_compose_text_dump() {
+        let dir = std::env::var("TRS_TEXT_DUMP_DIR").expect("TRS_TEXT_DUMP_DIR");
+        let lookup = crate::text_dump::TsvEnglish::load(&crate::text_dump::GLYPHS);
+        let mut out = String::new();
+        for n in 1..=15 {
+            if n == 8 || n == 9 {
+                continue;
+            }
+            let (st, profile, env) = dump_case(n);
+            let text = compose_instructions_for_gamepad(&st, &profile, &env, &lookup);
+            out.push_str(&format!("[ins-compose] state_{n:02} {text}\n"));
+        }
+        std::fs::write(format!("{dir}/compose.rust.dump"), out).expect("write compose.rust.dump");
+    }
 }

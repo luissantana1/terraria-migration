@@ -610,6 +610,7 @@ pub fn gamepad_instructions_ref(
 mod tests {
     use super::*;
     use crate::item_slot_gamepad::SlotHost;
+    use crate::enums::InputMode;
     use crate::triggers::TriggersPack;
     use std::collections::HashMap;
 
@@ -1264,5 +1265,180 @@ mod tests {
         );
         assert_eq!(item, SlotItem::default(), "the swap moved the item into the mouse, so the copied-back item is air");
         assert_eq!(f.mouse, equip(2));
+    }
+
+    /// Probe pass E1: the setup of fixture `n` (the same as fixture_01..fixture_30 above), for the dump: the fake host, the
+    /// array, the context, the slot and the presses.
+    fn dump_fixture(n: i32) -> (Fake, SlotArray, i32, i32, Vec<&'static str>) {
+        let mut f = fake();
+        let mut pressed: Vec<&'static str> = Vec::new();
+        let mut array = SlotArray::Null;
+        let (mut ctx, mut slot) = (0, 0);
+        match n {
+            1 => {}
+            2 => f.single = equip(2),
+            3 => {
+                f.single = equip(2);
+                pressed.push("Grapple");
+            }
+            4 => f.single = it(6, 5, 999),
+            5 => {
+                f.single = it(6, 5, 999);
+                f.mouse = it(6, 3, 999);
+            }
+            6 => {
+                f.single = SlotItem { openable_bag: true, ..it(4, 1, 1) };
+                pressed.push("Grapple");
+            }
+            7 => f.single = SlotItem { has_item_swap: true, ..it(5, 1, 1) },
+            8 => {
+                f.mouse = it(9, 1, 1);
+                pressed.push("SmartSelect");
+            }
+            9 => {
+                f.single = equip(2);
+                f.mouse = equip(3);
+            }
+            10 => {
+                f.single = equip(2);
+                ctx = 1;
+            }
+            11 => {
+                f.mouse = equip(3);
+                ctx = 2;
+            }
+            12 => {
+                f.single = equip(7);
+                ctx = 4;
+            }
+            13 => {
+                f.single = it(6, 5, 999);
+                f.mouse = it(6, 3, 999);
+                ctx = 3;
+            }
+            14 => {
+                f.single = it(6, 5, 999);
+                ctx = 32;
+            }
+            15 => {
+                f.single = it(8, 1, 1);
+                ctx = 15;
+            }
+            16 => {
+                f.mouse = it(9, 1, 1);
+                ctx = 15;
+            }
+            17 => {
+                f.single = it(7, 3, 9);
+                f.mouse = it(7, 2, 9);
+                ctx = 15;
+            }
+            18 => {
+                f.single = equip(7);
+                ctx = 8;
+            }
+            19 => {
+                f.mouse = equip(7);
+                f.take_personal = true;
+                ctx = 8;
+            }
+            20 => {
+                f.single = equip(11);
+                ctx = 10;
+            }
+            21 => {
+                f.single = equip(11);
+                f.hide_visible[0] = true;
+                ctx = 10;
+                pressed.push("Grapple");
+            }
+            22 => {
+                ctx = 17;
+                pressed.push("Grapple");
+            }
+            23 => {
+                f.single = it(12, 1, 1);
+                f.hide_misc[1] = true;
+                ctx = 19;
+                slot = 1;
+            }
+            24 => {
+                f.inv.insert((SlotArray::Dye, 2), SlotItem { dye: 4, ..it(13, 1, 1) });
+                array = SlotArray::Dye;
+                ctx = 12;
+                slot = 2;
+            }
+            25 => {
+                f.inv.insert((SlotArray::MiscDyes, 1), SlotItem { dye: 4, ..it(13, 1, 1) });
+                f.mouse = SlotItem { dye: 5, ..it(13, 1, 1) };
+                f.hide_misc[1] = true;
+                array = SlotArray::MiscDyes;
+                ctx = 12;
+                slot = 1;
+            }
+            26 => {
+                f.single = SlotItem { dye: 4, ..it(13, 1, 1) };
+                ctx = 33;
+            }
+            // The probe's player has the super cart enabled (vanilla reads "Disable Minecart Boost", TextProbe fixture 27).
+            27 => {
+                f.super_cart = true;
+                ctx = 18;
+            }
+            28 => {
+                f.single = it(4, 1, 1);
+                f.mouse = it(9, 1, 1);
+                ctx = 6;
+            }
+            29 => {
+                f.single = it(4, 1, 1);
+                f.mouse = SlotItem { can_have_prefixes: true, ..it(9, 1, 1) };
+                f.take_personal = true;
+                ctx = 5;
+            }
+            30 => {
+                f.banners = true;
+                ctx = 22;
+            }
+            _ => panic!("no fixture {n}"),
+        }
+        (f, array, ctx, slot, pressed)
+    }
+
+    /// Probe pass E1: the slot dump of the thirty fixtures in vanilla's format (`[ins-slot]`, `[ins-slot-locks]`,
+    /// `[ins-slot-state]`), written to `slots.rust.dump` in `TRS_TEXT_DUMP_DIR`. The English and the glyphs are the real ones
+    /// (text_dump.rs). The locks are the gamepad bindings of the Redigit XBoxGamepad mode (what vanilla's LockGamepadButtons
+    /// adds), joined with commas in lock order. The cursor mode is "Mouse" in both dumps (the probe starts in mouse mode).
+    #[test]
+    #[ignore]
+    fn write_slot_text_dump() {
+        let dir = std::env::var("TRS_TEXT_DUMP_DIR").expect("TRS_TEXT_DUMP_DIR");
+        let lookup = crate::text_dump::TsvEnglish::load(&[]);
+        let mut profile = crate::profile::PlayerInputProfile::new("test");
+        profile.initialize(crate::enums::PresetProfiles::Redigit, &mut |kc, s, m| crate::presets_gen::reset(kc, s, m));
+        let gamepad = profile.mode(InputMode::XBoxGamepad).key_status.clone();
+        let mut out = String::new();
+        for n in 1..=30 {
+            let (mut f, array, context, slot, pressed) = dump_fixture(n);
+            let t = triggers(&pressed);
+            let k = kc();
+            let mut env = SlotEnv::default();
+            let mut state = InputState::default();
+            let mut input_env = InputEnv::default();
+            let mut effects = Vec::new();
+            let text = get_gamepad_instructions(&mut f, &mut env, &mut state, &mut input_env, array, context, slot, &t, &k, &lookup, &mut effects);
+            let mut locks: Vec<String> = Vec::new();
+            for e in &effects {
+                if let SlotEffect::LockGamepadButtons(name) = e {
+                    locks.extend(gamepad[*name].iter().cloned());
+                }
+            }
+            let slot_item = if array == SlotArray::Null { f.single.clone() } else { f.inv.get(&(array, slot)).cloned().unwrap_or_default() };
+            let shown = |i: &SlotItem| format!("{}:{}", if i.item_type == 0 { "air" } else { "item" }, i.stack);
+            out.push_str(&format!("[ins-slot] fixture_{n:02} {text}\n"));
+            out.push_str(&format!("[ins-slot-locks] fixture_{n:02} {}\n", locks.join(",")));
+            out.push_str(&format!("[ins-slot-state] fixture_{n:02} slot={} mouse={} mode=Mouse\n", shown(&slot_item), shown(&f.mouse)));
+        }
+        std::fs::write(format!("{dir}/slots.rust.dump"), out).expect("write slots.rust.dump");
     }
 }

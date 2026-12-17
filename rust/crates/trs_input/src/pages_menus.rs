@@ -440,9 +440,9 @@ mod tests {
     use crate::links_initializer::{ActiveUiState, MenuUiState, UiCall};
     use crate::pages_inventory::{new_page_host, PageEnv};
 
-    /// The English texts of the lines this file reads. The `LegacyMisc` values are those of pages_containers' tests (53
-    /// "Select", 56 "Close", 64 "Switch menu"); the rest are placeholders of this test only (the vanilla strings are checked
-    /// by the text dump, which is owed). Any other key panics.
+    /// The English texts of the lines this file reads: the real en-US values (`terraria-reference/decompiled`, the
+    /// `Terraria.Localization.Content.en-US.Legacy.json` `LegacyMisc` 53, 56, 64, 82 and `LegacyMenu` 235-238, and
+    /// `en-US.json` `UI.SwitchPage`). Any other key panics. The vanilla dump of these strings is probe pass E1.
     struct En;
     impl InstructionLookup for En {
         fn text(&self, key: &str) -> String {
@@ -451,8 +451,8 @@ mod tests {
                 "LegacyMisc.56" => "Close",
                 "LegacyMisc.64" => "Switch menu",
                 "LegacyMisc.82" => "Back",
-                "UI.SwitchPage" => "Switch page",
-                "LegacyMenu.235" => "Cycle symbols",
+                "UI.SwitchPage" => "Switch Page",
+                "LegacyMenu.235" => "abc / ABC / !@#",
                 "LegacyMenu.236" => "Backspace",
                 "LegacyMenu.237" => "Submit",
                 "LegacyMenu.238" => "Space",
@@ -972,7 +972,7 @@ mod tests {
     fn fancy_ui_text_on_the_bestiary_and_off_it() {
         let (mut nav, mut env) = state(&[("in_game_ui", "1"), ("bestiary", "1")]);
         let page = nav.page_mut(1004).unwrap();
-        assert_eq!(page.special_interactions(&mut env), "[Inventory]: Back   [HotbarMinus]/[HotbarPlus]: Switch page   [MouseLeft]: Select   ");
+        assert_eq!(page.special_interactions(&mut env), "[Inventory]: Back   [HotbarMinus]/[HotbarPlus]: Switch Page   [MouseLeft]: Select   ");
         let (mut nav, mut env) = state(&[("in_game_ui", "1")]);
         let page = nav.page_mut(1004).unwrap();
         assert_eq!(page.special_interactions(&mut env), "[MouseLeft]: Select   [Inventory]: Back   ");
@@ -988,7 +988,7 @@ mod tests {
         }
         env.host.facts.virtual_keyboard_can_submit = false;
         let text = nav.page_mut(1004).unwrap().special_interactions(&mut env);
-        assert_eq!(text, "[MouseLeft]: Select   [Inventory]: Back   [HotbarMinus]: Cycle symbols   [MouseRight]: Backspace   [SmartCursor]: Space   ");
+        assert_eq!(text, "[MouseLeft]: Select   [Inventory]: Back   [HotbarMinus]: abc / ABC / !@#   [MouseRight]: Backspace   [SmartCursor]: Space   ");
         env.host.facts.virtual_keyboard_can_submit = true;
         let text = nav.page_mut(1004).unwrap().special_interactions(&mut env);
         assert!(text.ends_with("[HotbarPlus]: Submit   "), "{text}");

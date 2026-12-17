@@ -18,8 +18,12 @@
 use std::any::Any;
 
 use crate::gamepad_ids_gen::page;
+use crate::instructions::InstructionLookup;
+use crate::item_slot_gamepad::SlotItem;
+
+use crate::key_config::KeyConfiguration;
 use crate::link_navigator::{new_shared_shortcuts, NavCx, NavigatorEnv, NavigatorOut, TileEntityKind, UiLinkNavigator};
-use crate::links_initializer::{ActiveUiState, LinkFacts, LinkHost};
+use crate::links_initializer::{ActiveUiState, LinkFacts, LinkHost, SlotArray};
 use crate::pages_inventory_text::{attach_armor_texts, attach_ammo_texts, attach_coins_texts, attach_inventory_texts};
 use crate::ui_link::{LinkEnv, UILinkPage, UILinkPoint};
 
@@ -838,8 +842,40 @@ pub fn dump_page(page: &mut UILinkPage, env: &mut dyn LinkEnv) -> Vec<String> {
 /// current page, which is valid, so an invalid page is not updated: 9c4b), and the dump of the twelve pages. Output
 /// lines are headed by `init` or `state <name>`.
 pub fn run_page_script(text: &str) -> Result<Vec<String>, String> {
+    run_rows(text, |_host| {}, false)
+}
+
+/// Probe pass E1: the same rows as [`run_page_script`], with the English texts of the caller (`lookup`) and the bindings
+/// `kc` (the Redigit gamepad UI mode of vanilla's ProfileGamepadUI, as the probe runs it). Output, per row, as vanilla's
+/// text dump (csharp/spike/headless/TextProbe.cs): `[ins-page] init`, or per valid page
+/// `[ins-page] state=<name> page=<id> early=<page text> point=<current point>:<point text> late=<page late text>`, and
+/// `[ins-page] state=<name> page=<id> invalid` for an invalid page. The texts are read after the row's updates.
+pub fn run_page_text_script(text: &str, lookup: Box<dyn InstructionLookup>, kc: KeyConfiguration) -> Result<Vec<String>, String> {
+    run_rows(
+        text,
+        move |host| {
+            host.text.lookup = Some(lookup);
+            host.text.kc = kc;
+            // The probe's base row (TextProbe.cs 203): 58 copper shortswords in the inventory, the mouse empty. The Rust view
+            // takes the same items (a weapon: not quick-usable, one stack), so the inventory points read the same texts.
+            for slot in 0..58 {
+                let sword = SlotItem { item_type: 1, stack: 1, max_stack: 1, damage: 7, use_style: 1, use_time: 20, ..SlotItem::default() };
+                host.text.items.items.insert((SlotArray::Inventory, slot), sword);
+            }
+            // Every known trigger exists in the four sets (vanilla's TriggersSet keys, Triggers.Initialize); the presses are off.
+            for set in [&mut host.text.triggers.current, &mut host.text.triggers.old, &mut host.text.triggers.just_pressed, &mut host.text.triggers.just_released] {
+                set.setup_keys();
+            }
+        },
+        true,
+    )
+}
+
+/// The row loop of both dumps. `setup` sets the host once (after `new_page_host`); `texts` selects the text lines.
+fn run_rows(text: &str, setup: impl FnOnce(&mut LinkHost), texts: bool) -> Result<Vec<String>, String> {
     let rows = parse_page_script(text)?;
-    let host = new_page_host();
+    let mut host = new_page_host();
+    setup(&mut host);
     let mut nav = UiLinkNavigator::new();
     let mut env = PageEnv { host };
     register_inventory_pages(&mut nav, &env.host);
@@ -851,10 +887,12 @@ pub fn run_page_script(text: &str) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
     for row in &rows {
         if row.init {
-            out.push("init".to_string());
+            out.push(if texts { "[ins-page] init".to_string() } else { "init".to_string() });
         } else {
             apply_state(&mut env.host, &row.values)?;
-            out.push(format!("state {}", row.name));
+            if !texts {
+                out.push(format!("state {}", row.name));
+            }
             // Probe run C2: `NewCraftingUI.OnActivate` calls `UILinkPointNavigator.ChangePage(24)` when the window opens
             // (NewCraftingUI.cs 911-921), so page 24 is entered (its EnterEvent sets the point, NewCraftingUI.cs 273-282).
             if row.values.iter().any(|(k, v)| k == "new_crafting" && v == "1") {
@@ -878,9 +916,31 @@ pub fn run_page_script(text: &str) -> Result<Vec<String>, String> {
                 env.host.facts.override_point = nav.override_point;
             }
         }
-        for id in ids {
-            let page = nav.page_mut(id).expect("registered page");
-            out.extend(dump_page(page, &mut env));
+        if texts {
+            let name = if row.init { "init" } else { row.name.as_str() };
+            if row.init {
+                continue;
+            }
+            for id in ids {
+                let page = nav.page_mut(id).expect("registered page");
+                if !page.is_valid(&mut env) {
+                    out.push(format!("[ins-page] state={name} page={id} invalid"));
+                    continue;
+                }
+                let point = page.current_point;
+                let early = page.special_interactions(&mut env);
+                let point_text = match page.link_map.get_mut(point) {
+                    Some(p) => p.special_interactions(&mut env),
+                    None => "<no point>".to_string(),
+                };
+                let late = page.special_interactions_late(&mut env);
+                out.push(format!("[ins-page] state={name} page={id} early={early} point={point}:{point_text} late={late}"));
+            }
+        } else {
+            for id in ids {
+                let page = nav.page_mut(id).expect("registered page");
+                out.extend(dump_page(page, &mut env));
+            }
         }
     }
     Ok(out)
@@ -1341,5 +1401,20 @@ mod tests {
         assert!(parse_page_script("init\nstate a tile=sofa\n").is_ok());
         assert!(run_page_script("init\nstate a tile=sofa\n").is_err());
         assert!(run_page_script("init\nstate a chest=x\n").is_err());
+    }
+
+    /// Probe pass E1: the page texts of the script rows (`run_page_text_script`) with the real English and glyphs and the
+    /// Redigit gamepad UI bindings, written to `pages.rust.dump` in `TRS_TEXT_DUMP_DIR` (compared by tools/text-dump-check.py).
+    #[test]
+    #[ignore]
+    fn write_page_text_dump() {
+        let dir = std::env::var("TRS_TEXT_DUMP_DIR").expect("TRS_TEXT_DUMP_DIR");
+        let lookup = crate::text_dump::TsvEnglish::load(&crate::text_dump::GLYPHS);
+        let mut profile = crate::profile::PlayerInputProfile::new("test");
+        profile.initialize(crate::enums::PresetProfiles::Redigit, &mut |kc, s, m| crate::presets_gen::reset(kc, s, m));
+        let kc: KeyConfiguration = profile.mode(crate::enums::InputMode::XBoxGamepadUI).clone();
+        let lines = run_page_text_script(SCRIPT, Box::new(lookup), kc).expect("the script runs");
+        let text: String = lines.iter().map(|l| format!("{l}\n")).collect();
+        std::fs::write(format!("{dir}/pages.rust.dump"), text).expect("write pages.rust.dump");
     }
 }
