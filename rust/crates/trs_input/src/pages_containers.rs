@@ -1097,6 +1097,8 @@ mod tests {
         e.host.facts.craft_grid_classic = true;
         e.host.facts.any_available_banners = true;
         e.host.facts.chest_or_shop_ui_visible = false;
+        // Not in the pip (`Main.InPipCrafting` false, the guide menu off): the base of the fixture is in pip (probe run C2).
+        e.host.facts.in_pip_crafting = false;
         let mut page = craft_small_page(&e.host);
         page.current_point = 1500;
         page.update(&mut e);
@@ -1299,6 +1301,22 @@ mod tests {
         e.host.facts.new_crafting_ui_visible = true;
         assert!(page.is_valid(&mut e), "cs 1960");
         assert_eq!((page.page_on_left, page.page_on_right), (8, 0), "cs 1962-1963");
+    }
+
+    #[test]
+    fn new_crafting_enter_sets_the_point_by_the_recipe_count() {
+        // NewCraftingUI.cs 273-282 (the constructor's EnterEvent): 20030 with no recipes, else 20020 in the guide menu, else 20000.
+        let mut e = env();
+        let mut page = new_crafting_page(&e.host);
+        e.host.main.num_available_recipes = 0;
+        page.enter(&mut e);
+        assert_eq!(page.current_point, 20030, "no recipes");
+        e.host.main.num_available_recipes = 3;
+        page.enter(&mut e);
+        assert_eq!(page.current_point, 20000, "recipes, not in the guide menu");
+        e.host.facts.in_guide_craft_menu = true;
+        page.enter(&mut e);
+        assert_eq!(page.current_point, 20020, "recipes in the guide menu");
     }
 
     // ----- pages 11 and 12 hair (UILinksInitializer.cs 1387-1469) -----

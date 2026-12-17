@@ -541,6 +541,9 @@ pub fn reset_base(host: &mut LinkHost) {
         player_inventory: true,
         old_page: 1000,
         override_point: -1,
+        // Probe run C2 (9c5 page 9): `Main.InPipCrafting` is true at start (`PipsCurrentPage` defaults to `Recipes`,
+        // Main.cs 1796 and 2929-2938, not in guide menu). Without it the base row of page 9 has the wrong 11001 sides.
+        in_pip_crafting: true,
         ..LinkFacts::default()
     };
     // Added by 9c6: the menu state's start values (`Main.inputTextEscape`, `npcChatRelease`, `mouseLeftRelease` false;
@@ -852,6 +855,11 @@ pub fn run_page_script(text: &str) -> Result<Vec<String>, String> {
             }
         }
         for id in ids {
+            // Probe run C2: `NewCraftingUI.OnActivate` calls `UILinkPointNavigator.ChangePage(24)` when the window opens
+            // (NewCraftingUI.cs 911-921), so page 24 is entered (its EnterEvent sets the point, NewCraftingUI.cs 273-282).
+            if row.values.iter().any(|(k, v)| k == "new_crafting" && v == "1") {
+                nav.page_mut(24).expect("registered page").enter(&mut env);
+            }
             let page = nav.page_mut(id).expect("registered page");
             out.extend(dump_page(page, &mut env));
         }

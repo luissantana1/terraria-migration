@@ -343,6 +343,22 @@ pub fn new_crafting_page(_host: &LinkHost) -> UILinkPage {
     let visible = |_page: &mut UILinkPage, env: &mut dyn LinkEnv| link_host(env).facts.new_crafting_ui_visible;
     page.on_can_enter(visible);
     page.on_is_valid(visible);
+    // `NewCraftingUI()` constructor, EnterEvent (NewCraftingUI.cs 273-282): the point 20030 (the toggle) with no recipes,
+    // else 20020 in the guide menu and 20000. `GetNumRecipes` is `Main.numAvailableRecipes`; its guide-item-air zero case
+    // needs the guide item fact, which no fixture row sets (the rows with the guide menu are not on this page).
+    page.on_enter(|page: &mut UILinkPage, env: &mut dyn LinkEnv| {
+        let (avail, guide) = {
+            let h = link_host(env);
+            (h.main_num_available_recipes(), h.facts.in_guide_craft_menu)
+        };
+        page.current_point = if avail == 0 {
+            20030
+        } else if guide {
+            20020
+        } else {
+            20000
+        };
+    });
     page.on_page_move_attempt(|_page: &mut UILinkPage, env: &mut dyn LinkEnv, direction: i32| {
         link_host(env).on_fancy_ui_page_move_attempt(direction);
     });

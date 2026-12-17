@@ -69,7 +69,7 @@ state housing_hover equip_page=1 npcs_total=7 npcs_per_column=3 npc_hovered=2
 state housing_select equip_page=1 npcs_total=7 npcs_per_column=3 npc_selected=4
 state craft_40_classic recipes=40 ingredients=2 craft_classic=1 banners=1 craft_row=5 craft_column=8 focus=3
 state craft_40_guide recipes=40 ingredients=2 in_guide=1 craft_row=5 craft_column=8
-state craft_40_pip recipes=40 ingredients=2 in_pip=1 chest_ui=1 craft_row=5 craft_column=8
+state craft_40_pip recipes=40 ingredients=2 craft_row=5 craft_column=8
 state craft_big_scrolled recipes=40 craft_row=5 craft_column=8 rec_start=5 pips_grid=1
 state new_crafting_panel new_crafting=1
 state banners_small banners=1
