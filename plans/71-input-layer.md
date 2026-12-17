@@ -473,3 +473,55 @@ listed per sub-step above; each sub-step ends with a status section in this file
 run, its commit, and "Not run". After 9f2 the Handoff to step 10 states: the functions the layer driver and the sim loop call
 (`controls_from_triggers`, the feeds, the sender collector, the navigator update), the caller values they need from the snapshot,
 and the play-test script.
+
+## 9a0a status (2026-12-17)
+
+Code commit f7ca364 (explicit paths). This status: a second commit. Scope as the split table says: T1 only, no vanilla change.
+
+**Files**
+- `rust/crates/trs_input/` (new workspace crate, no dependency; `Cargo.toml`, `src/lib.rs`, `src/replay.rs`); `rust/Cargo.toml` (member added), `rust/Cargo.lock` (the crate's entry only).
+- `csharp/common/PortDiag/InputRaw.cs`: the seam. `KeyboardGetState()`, `MouseGetState()`, `GamePadGetState(PlayerIndex)`; each returns the real XNA state when its source (`KeyboardSource`, `MouseSource`, `GamePadSource`) is null, so the game is unchanged. `LastKeyboard`, `LastMouse`, `LastGamePadOne` record what was returned.
+- `tools/rewriter/Rewriter.cs`: mode `input-raw` (usage line, mode check, dispatch, `RewriteInputRaw`, `IsXnaInputRead`, `InputRawName`). It refuses to apply when a site count differs from the expected one (PlayerInput.cs 6; Main.cs GetInputText 1). `tools/rewriter/build.sh` builds it (0 errors).
+- `csharp/spike/headless/InputProbe.cs`: the vanilla probe (`InputProbeProgram`). Reads `INPUT_SCRIPT`, sets the sources per tick, sets `FocusHelper.IsSelectedApplication`, runs `PlayerInput.Initialize` once and `PlayerInput.UpdateInput` per tick, prints one line per tick. Its save path is `<cwd>/save`, so it reads no real profile.
+- `tools/build-input-probe.sh`: copy of the draw probe's script with the entry point `InputProbeProgram` and output `reports/input-probe/`. Written, not run.
+- `tools/input-check.py`: compares a Rust dump with a vanilla dump; the Rust side defines the fields that must match, vanilla-only fields are counted as skipped; exits 0 equal, 1 first difference, 2 usage or parse error.
+- `tools/input-check/script1_keyboard.tsv`, `script2_mouse.tsv`, `script3_mixed.tsv`: 10 ticks each.
+
+**Script format (`input_script.tsv`, the parser is `trs_input::replay::parse_script`)**
+Header line (tabs): `tick focus keys mouse_x mouse_y wheel buttons pad pad_buttons lx ly rx ry lt rt`. Rows: tick from 0 without gaps; focus `0`/`1`; keys and pad buttons as comma-separated XNA `Keys` / `Buttons` names or `-`; mouse x, y; wheel as the cumulative `ScrollWheelValue`; buttons five characters `0`/`1` in the order Left, Right, Middle, XButton1, XButton2; pad `0`/`1` (when 0 the pad columns must be `-` and zero); sticks in -1..1, triggers in 0..1. `#` lines and blank lines are skipped.
+
+**Dump line (one per tick; the Rust side prints the raw part, the probe prints raw plus vanilla)**
+`tick= focus= keys= mouse=x,y wheel= buttons= pad= padbuttons= sticks=lx,ly,rx,ry triggers=lt,rt`, then from the probe only: `mode= cursor= writing= pmouse= pscroll= psticks= cur= old= jp= jr=` (the four trigger strings are one character per `PlayerInput.KnownTriggers` name, in that list's order). Names sorted by byte order; floats `F3` (C#) and `{:.3}` (Rust). The raw part is what `PlayerInput` received from the routed reads (the `Last*` records), so a mismatch shows a routing fault.
+
+**Tests and checks run**
+- `timeout 100 cargo test --release --lib -p trs_input`: 10 passed, 0 failed (header and column count, sorted names, mouse button order, gamepad row, gap in ticks, bad header, bad buttons, flags and ranges, the format's fixed tokens, a disconnected pad prints zeros, the three checked-in scripts parse as 10 ticks each).
+- `cargo build --release --workspace` (from `rust/`): Finished, no error. The warnings are in other crates; `trs_input` has none.
+- `tools/build-server.sh`: csc exit 0, errors=0 (warnings=710, as before). `tools/build-host.sh`: csc exit 0, errors=0 (warnings=715). Both compile the new shim (`csharp/common`).
+- `python3 tools/input-check.py` on two hand-written dumps (scratch folder, not in the repo): an equal pair exits 0 (18 fields compared, 20 vanilla-only skipped); a pair that differs at tick 1 in `keys` exits 1 and prints `tick 1 field keys: rust '-', vanilla 'A'`; one argument exits 2.
+- Rewriter dry runs (no `--apply`): `--rsp build-server/refs.rsp --mode input-raw` gives PlayerInput.cs 6 hooks and Main.cs GetInputText 1 hook, 7 in 2 files; `--rsp build-host/refs.rsp` gives the same 7. Server and host trees are unchanged (the dry run writes nothing).
+
+**Not run (written, checked by reading only)**
+- The probe: `tools/build-input-probe.sh` not run, `InputProbe.cs` not compiled, no probe run, no vanilla dump. The probe calls vanilla API names I checked by grep (`PlayerInput.Initialize`, `UpdateInput`, `SettingsForUI.CurrentCursorMode`, `KnownTriggers`, `FocusHelper.IsSelectedApplication`, the `DrawProbeGame` class); a compile error is possible until the user's go runs the build script.
+- `input-raw --apply`: never run on `server/`, `host/` or any real tree. The probe's routing takes effect only after the user's go.
+- Idempotency is NOT verified by a run. I tried the test on scratch copies of `server/Terraria/GameInput/PlayerInput.cs` and `server/Terraria/Main.cs` (apply, apply, dry run, compare): the command was denied by the auto-mode permission classifier, and I did not retry or work around it. By construction a second apply finds nothing: the replaced nodes are `global::...InputRaw.*GetState` member accesses, which `IsXnaInputRead` (a plain `Keyboard`, `Mouse` or `GamePad` identifier with `GetState`) does not match. Needs the user's OK to run the copy test.
+- The FNA source read (9a0b) and T2: not in this sub-step.
+
+**Gaps (found while writing; for the user)**
+1. `Main.cs` 18584 (`DoUpdate_HandleInput`, `keyState = ... Keyboard.GetState()`) in pristine, 18754 in the host tree, is not routed: the brief names only `Main.GetInputText`, and the mode routes only what it names. The probe mimics that read itself (the same line, through `InputRaw.KeyboardGetState`). Decision needed: route it too (one more site in Main.cs, a new count of 2) or keep it out.
+2. The probe's focus is set directly on `FocusHelper.IsSelectedApplication`; the script has no game-state columns yet (the caller struct of 9a4: `Main.gameMenu`, `playerInventory`, talk NPC, sign, chest, `ingameOptionsWindow`). They come with 9a4 as the plan says.
+3. The Rust side prints only the raw part; the vanilla trigger, mode and processed-mouse fields are compared from 9a4 on.
+4. Only pad index one is scripted (the probe returns a disconnected state for the other three; `Last*` records index one only).
+5. Gap in the first script's count check: the rewriter's `Expected` counts (6 and 1) are fixed. A future FNA or vanilla change to those lines makes the mode refuse, by design.
+
+**Vanilla differences:** none. Nothing is applied, and the shim returns the real XNA state when no source is set.
+
+**Caller inputs and outputs:** the probe takes `INPUT_SCRIPT`; the Rust side takes script text and returns `Vec<RawTick>`, the dump is `format_dump`. The shim's public surface is the three sources and three `Last*` fields above.
+
+**Client-kept structs:** none.
+
+**Open questions for the user**
+- Route `Main.cs` 18584 (client) and 18754 (host) in `input-raw` as well (gap 1)?
+- OK to run the idempotency copy test (scratch copies only, no change to `server/` or `host/`)? The permission classifier blocked it in this run.
+- OK to build and run the probe (`tools/build-input-probe.sh`, then a dump of `tools/input-check/script1_keyboard.tsv`)?
+
+**Handoff to 9a0b (T2, FNA behaviour probe):** no dependency on this sub-step's code. The next sub-step can start on the user's go. 9a1 can reuse `trs_input` (the crate and its `replay` module are in place; add the data model next to `replay`) and the probe's trigger output format.
