@@ -163,6 +163,11 @@ impl PlayerInputProfile {
         }
     }
 
+    /// `InputModes.TryGetValue(mode)`: `None` for a mode with no table (`Mouse`).
+    pub fn try_mode(&self, mode: InputMode) -> Option<&KeyConfiguration> {
+        self.input_modes.iter().find(|(m, _)| *m == mode).map(|(_, kc)| kc)
+    }
+
     /// `InputModes[mode]`. Panics when the mode is not one of the four (as the C# indexer throws).
     pub fn mode(&self, mode: InputMode) -> &KeyConfiguration {
         &self.input_modes.iter().find(|(m, _)| *m == mode).unwrap_or_else(|| panic!("no input mode {mode:?}")).1

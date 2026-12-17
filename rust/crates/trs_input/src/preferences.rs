@@ -460,12 +460,15 @@ pub struct Preferences {
     data: OrderedMap<Value>,
     /// `AutoSave`: `put` saves the file after every change.
     pub auto_save: bool,
+    /// `OnProcessText`: applied to the text before it is written (vanilla's `PrettyPrintProfiles` on the profile file).
+    /// An error stops the save and `save` returns false, as the C# `catch` does.
+    pub on_process_text: Option<fn(&mut String) -> Result<(), String>>,
 }
 
 impl Preferences {
     /// `new Preferences(path)`: an empty store; `load` reads the file.
     pub fn new(path: impl Into<PathBuf>) -> Self {
-        Preferences { path: path.into(), data: OrderedMap::new(), auto_save: false }
+        Preferences { path: path.into(), data: OrderedMap::new(), auto_save: false, on_process_text: None }
     }
 
     /// The file this store reads and writes.
@@ -516,7 +519,13 @@ impl Preferences {
                 return false;
             }
         }
-        let text = write_object(&self.data);
+        let mut text = write_object(&self.data);
+        if let Some(process) = self.on_process_text {
+            if let Err(e) = process(&mut text) {
+                eprintln!("Unable to write preferences to {}: {e}", self.path.display());
+                return false;
+            }
+        }
         if let Err(e) = fs::write(&self.path, text) {
             eprintln!("Unable to write preferences to {}: {e}", self.path.display());
             return false;
