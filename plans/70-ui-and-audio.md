@@ -12480,3 +12480,248 @@ Tests: every listed event token exists in its file; the sender column equals wha
 Mismatches found: none between table and code. Stale text found: the `terraria_rs/src/player.rs` doc comment of `PLAYER_LOCAL_CMD_NONE` still says "Only the toggle is implemented" (not edited, `terraria_rs` untouched).
 
 **Open for the user or part 2:** (a) the CRAFT and REFORGE rows have no clear UI out event (the craft click is not a field of `CraftingPanelOut`; no reforge button in `trs_ui`): the sender step needs them; (b) the `reports_page` (issue reporter) and `debug_screens` are marked out on my reading (Steam/Workshop reports, vanilla debug states), not a user decision; (c) mod screens and mod menu modes only exist in the registry, nothing draws them until the flows look up through it; (d) the mod command kind range (256+) and the mod menu mode range (2,000,000+) are my choice, to be confirmed with the loader (step 14).
+
+## 8i parity checklist (2026-12-17)
+
+Part 2 of 8i, from the plan's own sections (no run, no code change). Rows follow `## Parity checklist (the §11 gate, skeleton)` and the 8a-8h status sections. Three states, nothing else:
+- **BUILT**: compiles and has unit tests (and fixture draw tests with synthetic fonts and textures). Never compared with vanilla.
+- **VALIDATED**: the port's output was compared with a vanilla run of the same fixture, per call (8a recorder, `tools/ui-inworld-check.py`, `tests/*.rs` with `tests/data/*_vanilla.txt`) or against a vanilla dump. Fixture scenes only, never the live client, never pixels. It is not near-empty: 8b, 8c and 8d1 were built against per-call compares. Everything from 8d2 on is compile-only (decision 55 and the later rule).
+- **NOT BUILT**: with the reason.
+No row is ticked for a visual check, a live driver or a listening check: none ran. No layer, screen or sound has a driver in `trs_client` (`main.rs` has no `trs_ui` call; the audio harness plays the title screen only).
+
+### DrawInterface layers (43; skeleton order, matched by name)
+| # | Layer | State | Part and status section | Check owed |
+|---|---|---|---|---|
+| 1 | Interface Logic 1 | BUILT | 8c1 final (`interface_logic1`, unit test, no draw) | live driver |
+| 2 | MP Player Names | VALIDATED (netMode 1 fixture, 15 text lines per call; single player draws nothing, run n) | 8c1 part 4 | hooks: player head and scrying orb, fields not in the snapshot (`ghost`, `spectating`, `netOffset`, `chatOverhead.timeLeft`, `emoteTime`) |
+| 3 | Emote Bubbles | BUILT (bubble draw and probes in `trs_present`, plan 69; ids and NPC reaction in `emote_id.rs`, `emote_react.rs`) | `## 8g7a-c status` | UI recorder compare of the bubbles |
+| 4 | Entity Markers | VALIDATED (1 draw per call, `UI_STATE=smartcursor`) | 8c1 final | the minion target comes from v39 once wired |
+| 5 | Smart Cursor Targets | VALIDATED (14 lines per call; lighting colour is a no-lights stub) | 8c1 final, part 14 | real light colour; the lookup switch stays paused |
+| 6 | Laser Ruler | VALIDATED (4680 draws) | 8c1 part 1 | none |
+| 7 | Ruler | VALIDATED (16 draws) | 8c1 part 1 | none |
+| 8 | Gamepad Lock On | NOT BUILT: `LockOnHelper`, gamepad, step 9 | 8c1 final | step 9 |
+| 9 | Tile Grid Option | VALIDATED (1 draw) | 8c1 part 1 | none |
+| 10 | Town NPC House Banners | NOT BUILT: town manager occupants and home state are not in the snapshot; no later part ported it | 8c1 final | a field list and the user's OK (a bump) |
+| 11 | Hide UI Toggle | BUILT (unit test, no draw; F11 is step 9) | 8c1 final | step 9 |
+| 12 | Wire Selection | VALIDATED (6 runs, 76 lines) | 8c1 part 2 | golf hook belongs to layer 26 |
+| 13 | Capture Manager Check | NOT BUILT: left out of 1.0 (decision 16) | 8c1 final | none |
+| 14 | Ingame Options | BUILT | `## 8g4a1-a2 status`, `## 8g4a3-a5 status` | recorder scene for settings |
+| 15 | Fancy UI | VALIDATED for the window frame (per call); its hooks (bars, mouse over, cursor) are BUILT in 8e1/8g | 8c1 part 2 | live driver |
+| 16 | Achievement Complete Popups | BUILT (`in_game_popups.rs`) | `## 8g8g-h and 8g9a status` | event feed from the sim (decision 130) |
+| 17 | Entity Health Bars | VALIDATED (19 lines per call at `UI_HB_SETTINGS` 1 and 2); PARTLY | 8c1 part 4 | hooks: gamepad plate (step 9), DD2 countdown, player bar loop (fields missing); `destroyerHB` client-kept (decision 17) |
+| 18 | Invasion Progress Bars | NOT BUILT: invasion state is not in the snapshot. The boss-bar half (`BigBossProgressBar`) is BUILT in 8g10 | 8c1 final; `## 8g9d and 8g10a status` | a field list and the user's OK |
+| 19 | Map / Minimap | BUILT (vanilla's layer 16; 8f1d) | `## 8f close-out`, `## 8f close-out 3` | recorder scene for the map, 3 zooms, 2 styles |
+| 20 | Diagnose Net | NOT BUILT: developer screen (decision 1) | 8c1 final | none |
+| 21 | Sign Tile Bubble | VALIDATED (1 draw per call); sign state now from v56/v57 | 8c1 final; `## 8e3 v56 status` | live feed |
+| 22 | Hair Window | BUILT | 8e3g-i, 8e3l | recorder scene; gamepad links (step 9) |
+| 23 | Dresser Window | BUILT | 8e3j-k, 8e3l | recorder scene; gamepad links (step 9) |
+| 24 | NPC / Sign Dialog | BUILT (8e3e, the 22 NPC choices, NOT BUILT: decision 2 blocked it; labels are a caller input) | `## 8e3 close-out` | recorder compare (npcchat scene exists: 2 sprites, 5 text) |
+| 25 | Interface Logic 2 | BUILT (`InvAlphaState`, decision 71) | `## 8d5g status` | live driver |
+| 26 | Resource Bars | VALIDATED (9 states x 3 sections, per call) | `## 8c2a part 2` | golf bar hook |
+| 27 | Interface Logic 3 | not covered by any status section | none found | read pristine and decide |
+| 28 | Inventory | VALIDATED for slots, equipment pages (20 states, 924 calls), inventory layer (4 states, 177 calls); BUILT for coins, chest and bank panels, shop, crafting window and pips, glow, sort button (no draw record: decision 55, 8d3 close-out item 6) | 8d1c final, 8d3-8d6 close-outs | draw record per 8d part; the gate set to v54 ran clean at 51f8902 |
+| 29 | Info Accessories Bar | VALIDATED on 5 states (PARTLY); stopwatch and DPS meter lines NOT BUILT (inputs blocked) | `## 8c2b part 2`, `## 8c2c status` | the user's list for stopwatch movement flags and the DPS feed |
+| 30 | Settings Button | VALIDATED | 8c2b part 2 | none |
+| 31 | Control Hints | VALIDATED | 8c2b part 2 | none |
+| 32 | Hotbar | VALIDATED (28 states, 5403 calls, three UI scales) | 8d1a | none |
+| 33 | Builder Accessories Bar | VALIDATED on 3 states (PARTLY: four gates are inputs) | 8c2b part 2, 8c2c | live producer |
+| 34 | Radial Hotbars | not covered by any status section | none found | read pristine and decide |
+| 35 | Mouse Text | BUILT | `## 8e1b status` | recorder compare |
+| 36 | Player Chat | BUILT (parse rows of 34 fixture strings compared with vanilla; the draw is a fixture draw record) | `## 8e2 close-out`, `## 8e2n status` | recorder compare of the draw; chat send has no kind |
+| 37 | Death Text | BUILT (respawn skip text drawn after 8e1 follow-up A) | `## 8e1k status`, follow-up A | recorder compare |
+| 38 | Cursor | BUILT | `## 8e1a status` | recorder compare; cursor glow and animation not drawn (8e1j gap 5) |
+| 39 | Debug Stuff | NOT BUILT: debug overlays not ported (8f close-out decision 7 for the map; no part for the layer) | none | the user's call |
+| 40 | Mouse Item / NPC Head | VALIDATED for the carried item (six carried states) | 8d1c B2.1 | NPC head half: none found |
+| 41 | Mouse Over | BUILT | 8e1h-i | recorder compare |
+| 42 | Interact Item Icon | BUILT | 8e1j | recorder compare |
+| 43 | Interface Logic 4 | not covered by any status section | none found | read pristine and decide |
+
+Layer table: VALIDATED against pristine source (43 names, order, scale type; `vanilla_table_equals_pristine_main`, `## 8i1 status`).
+
+### Screens and menus (8g)
+| Item | State | Part and section | Check owed |
+|---|---|---|---|
+| Main menu, 55 of 58 `menuMode` values (registry) | BUILT | 8g1a-j (`## 8g1a-b` to `## 8g1j status`) | menu recorder scene (none exists); visual check |
+| Menu modes 27, 272727 (key pages), 889 (Steam lobby) | NOT BUILT: out (decision 130, 8g decisions status item 4) | `## 8g decisions status (UI part)` | none |
+| Character select, creation | BUILT (cloud button absent: rename and delete 24 px left) | 8g2a-i | recorder scene; visual check |
+| World select, load, creation, advanced, secret seeds | BUILT (Create runs through the C# host until step 15, decision 128) | 8g3a-h, `## 8g3 end-of-world-screens summary` | recorder scene; host list sender |
+| In-game options (settings) | BUILT | 8g4a | recorder scene; `config.json` read and write by the host |
+| Controls screen and keybinding items | BUILT (layout and state; rebinding is step 9) | 8g4c-e, 8g4g | step 9 |
+| Bestiary (`UIBestiaryTest`) | BUILT (kill counts and unlocks from the host, decision 129) | 8g5, 8g6a-c | recorder scene (none exists) |
+| Emote menu | BUILT; kind 20 BUILT (executor, unit tests) | 8g7d-e, `## 8g command kinds status` | live sender; scene |
+| Creative powers and sacrifice | BUILT; kinds 21, 22 BUILT (executors) | 8g8a-e, `## 8g decisions status (sim part)` | live senders; scene; the sacrifice slot stack is not in the request |
+| Achievements menu, advisor | BUILT | 8g8g-h | scene; popup event feed |
+| Popups, UI dust, anchors, game tips | BUILT | 8g9b-d | draw record over 600 ticks |
+| Boss bars (framework and per boss) | BUILT | 8g10a-b | per-boss fixture compare; `reference_life_max` for six bosses is a caller closure |
+| Currency (custom) | BUILT: display in `trs_ui`, rule in `terraria_rs`, NOT wired to `shop_buy.rs` | 8g10c, `## 8g decisions status (sim part)` (b) | needs all four banks' rows |
+| Virtual keyboard, gamepad helper, IME candidate panel | NOT BUILT: dropped from 1.0 (decision 127; reopen at step 9 or 14) | 8g4b | step 9 or 14 |
+| Gamepad link points (8g2j, 8g3i, 8g4f, 8g6d, 8g7f, 8g8h gamepad part) | NOT BUILT: moved to step 9 (decision 127) | 8g end-of-step summary | step 9 |
+| Workshop, publish, resource packs, reports, social links | NOT BUILT: hidden or out (decision 130; `workshop_hub`, `workshop_publish`, `resource_packs`, `resource_pack_info`, `reports_page` out in the registry) | `## 8i1 status` (2) | none (the user did not rule on `reports_page` and `debug_screens`: my reading, 8i1 open b) |
+| Developer screens | NOT BUILT (decision 130) | | none |
+
+### Map (8f)
+| Item | State | Section | Check owed |
+|---|---|---|---|
+| Minimap frame, overlay context, pings, small layers | BUILT | 8f1a-d | recorder scene, 3 zooms |
+| Full map (3 zooms, 2 styles), background, fullscreen view | BUILT | 8f2a, 8f2c-e | recorder scene; narrow-screen buttons read only |
+| Map icons, pylon layer, revenge markers | BUILT | `## 8f2b, 8f2f and revenge status` | same |
+| Map colour tables (2195 colours, 754 tile and 367 wall options) | VALIDATED against the vanilla `REF_DUMP_MAP` dump, 0 mismatches (run on a sandbox copy) | `## 8f3a2 REF_DUMP_MAP retry`, close-out 2 | fixture-world colour check |
+| Discovered-map rule, copy, queue, texture fill | BUILT (reads native light) | 8f3a5, 8f3a6 | plan 68 native-light byte check; walk compare |
+| `.map` read and write (release 326) | BUILT (vanilla's bytes incl. the run-end quirk) | 8f3b | read a sandbox `.map`; write compare with a vanilla `.map` |
+
+### Chat and NPC windows (8e)
+| Item | State | Section | Check owed |
+|---|---|---|---|
+| Chat tags, segments, glyphs, item tags | BUILT; tag parse VALIDATED on 34 fixture rows | 8e2a-c | none for parse |
+| Chat monitor, box, input, helper, commands (client side) | BUILT | 8e2e-n | recorder compare; send path: NO kind exists (`UNMAPPED_ACTIONS`) |
+| Chat commands server side (8e2m), achievement snippet (8e2d), `LegacyChatMonitor` | NOT BUILT (8e2m deferred, 8e2d waits for 15b, legacy monitor skipped, decision 103) | `## 8e2 close-out` | decision on 8e2m |
+| NPC chat panel, buttons, portrait, signs | BUILT; NPC choices (8e3e) NOT BUILT | 8e3a-d, f, l | choices need kinds (decision 2) |
+| Hair and clothes windows, dresser | BUILT; kinds 16, 17, 18 BUILT | 8e3g-k, kind sections | recorder scene; live senders |
+
+### Inventory and HUD (8c, 8d)
+| Item | State | Section | Check owed |
+|---|---|---|---|
+| Slots (59), armour (20), equipment pages, loadouts | VALIDATED (fixture, per call) | 8d1 | none |
+| Slot rules (clicks, quick stack, split), chest actions | BUILT; native paths gated by batteries (8d end gate, clean to v54) | 8d2 close-out, 8d close-out | live sender |
+| Coins, ammo, coin animation | BUILT (kind 24 effect sweep: 10 rows via fixture) | 8d3 | per-frame driver; draw record gate not run |
+| Sorting | BUILT; kind 9 gated by the INV_SORT battery (200 states, 0 mismatches) | 8d4 | live sender |
+| Chests, bank, shop | BUILT (v52, v53); kind 10 | 8d5 | senders; left-click shop buy and custom currency decline to managed |
+| Crafting window, pips, glow | BUILT; kinds 11, 12 BUILT (reforge declines every verdict, op 14 not approved) | 8d6 | senders; reforge decision |
+| Tooltips (20 fixture items), buff tooltip | BUILT | 8e1c-g | tooltip lines compare for 20 items; armour set text, Journey and custom currency lines stop with `Blocked` |
+| Mouse text, cursor, interact icon, death screen | BUILT | 8e1 | compare |
+| Resource bars, buffs, breath, golf | VALIDATED except golf | 8c2a | golf hook |
+| Info accessories, hotbar at 3 scales | see layers 29, 32 | | |
+
+### Audio (8h)
+| Item | State | Section | Check owed |
+|---|---|---|---|
+| Sound and music id tables | BUILT (derived from and tested against the pristine source) | 8h0a, `## 8i1 status` (3) | none |
+| XWB, XSB, XGS readers, cue bank | BUILT | 8h1a, 8h1b-g2 | every cue decodes with sample count, rate, loop points equal to FNA's: probe scenes 8h0b NOT BUILT |
+| MS-ADPCM decoder | BUILT (equal to `ffmpeg` on 26,368 samples; ffmpeg is not vanilla) | 8h1c | none beyond the cue-level check |
+| Mixer (64 voices, FNA pan, pitch, FAudio resampler, filter) | BUILT | 8h2a, g2 | soak (not run); listening check |
+| Music streaming and decoder thread | BUILT | 8h2b | decoder-thread run on a real device |
+| Sound engine, styles, collector, trackers | BUILT | 8h3 | vanilla decision log compare (the 8a trace has no style or pitch) |
+| Legacy sound player (arms 0-69) | BUILT | 8h4a-b | same |
+| Sound call sites (746 in the generated table) | BUILT; `needs_state` sites play nothing yet (NPC hit and death tables, item `UseSound`, looping tracked sounds, style 94; four lost ids) | 8h9b, `## 8h close-out` open 2 | state for those sites |
+| Music: `UpdateAudio`, track manager | BUILT | 8h5a-b | per-tick compare with the 8a music trace |
+| Music decisions (new music, TOW, windy day), music box table | BUILT | 8h6a-c | biome and time scenes (needs a generated world) |
+| `SceneMetrics` scan | BUILT | 8h6c | inputs not in the snapshot |
+| Ambience, waterfall and lava scan, focus rules | BUILT | 8h8a-b | per-tick compare; listening |
+| Client driver, SDL3 stream (`--features audio`, `TRS_AUDIO=1`) | BUILT, title screen only | 8h9, 8h9b | device run, soak |
+| Custom music tracks (8h7) | NOT BUILT: dropped from 1.0 | `## 8h decisions` | none |
+| Music-box recording rule, `TrySparkling` | NOT BUILT (sim side; not ported) | `## 8h close-out` open 3, 7 | decide |
+
+Gate: not met. Rows with a reason are above; the play test is `tools/PLAYTEST_8.md` (not run, most rows impossible until a driver exists).
+
+## 8i what the full gate owes
+
+Concrete list. None of it ran in 8a-8i except where marked. All of it needs the user's go (quiet machine).
+
+**1. Snapshot sweeps (`SimSnapshotSweep.CheckUi` and the `SNAP_*` switches)**
+- v55 (3,189-byte UI section), v56 (5,252 bytes, `talkNPC`, chat text, sign), v57 (length-prefixed sign text, hovered sign), v58 (map block, active player and NPC icon rows, pylon and revenge lists, fixed part 4,272, at rest 4,304, worst case 13,064). The sweeps are written, not run (`## 8e1 follow-up B status`, `## 8e3 v56 status`, `## 8f close-out 3`). The brief named v56-v58; v55 is also unrun. The last gate ran at v54 (51f8902).
+- Layout line check for each version; negatives (a forced mismatch must fail) for each new section.
+- Vacuous-check lesson of the 8d gate: use fixtures so each section has non-empty content (stations, coins, client effects were empty before 997bd16/7d85880).
+- Kinds 24 and 25 rows per kind are not broken out in the sweep line.
+
+**2. 8a recorder scenes missing**
+- No scene exists for: main menu, character select and creation, world select and creation, settings (in-game options and controls), bestiary, emote menu, creative powers, achievements, map (minimap, full map), popups, tips, boss bars, hair and dresser windows, tooltips, cursor, death screen. The 8a recorder logged HUD, chat, NPC chat; inventory, chest, crafting worked later (r2 logs); 8c and 8d1 added in-world, bars, equipment states.
+- 8d2e-8d6 draws (chest, bank, shop, savings, crafting window) and 8e1-8e3 draws have fixture tests only. The 8d3 draw-record gate and the 600-tick trace were never run (decision 55).
+- Recorder extension owed for clipped or scaled UI: sampler, scissor and matrix are logged since 8b2 slice 1; each new scene needs its probe state in `DrawRecordProbe.cs` and a `tools/*-check.py` section.
+
+**3. Vanilla compare of draws and audio decisions**
+- Draws: the compare per call for every BUILT row above that is not VALIDATED.
+- Audio: the vanilla decision log (style, instance limit, volume, pitch, pan) for the legacy sound player; the music choice per tick over biome, event, boss and time scenes (needs a generated world); ambience per tick. Probe scenes 8h0b are NOT BUILT; the 8a trace has no style or random pitch and its worlds are air (day id 42, night id 15 only).
+- FNA cue-level dump (sample count, rate, loop points) for every cue of the bank.
+- Random draws are compared as ranges and distributions (decision f), never exact.
+- A vanilla compare of a written `.map` and a read of a sandbox `.map`; the fixture-world colour check; the world id check against the sandbox `.wld`.
+
+**4. Live drivers and senders**
+- Kinds 9 to 22 have no live sender (14 kinds): 9 INV_SORT, 10 SHOP_BUY, 11 CRAFT, 12 REFORGE, 13 RESPAWN_SKIP, 14 NPC_TALK, 15 ELDER_SLIME_FREE, 16 HAIR_CHANGE, 17 HAIR_BUY, 18 DRESSER_APPEARANCE, 19 PYLON_TELEPORT, 20 EMOTE_PICK, 21 SET_POWER, 22 SACRIFICE. Kinds 2-8 have record builders and no live driver; kind 1 goes by input bit 14.
+- No kind exists for chat send, NPC choices (`ButtonsOut.interact`), buff removal (`UNMAPPED_ACTIONS`).
+- Executors compiled and never run in the managed game: CALL 866 ops 15, 16, 17, 18, 19, 21, 22 (ops 8-14 ran in the 8d gate only through batteries where noted); op 14 not approved; kinds 11, 12 never gated.
+- Per-frame drivers missing: `update_slot_anims` (coins), `apply_client_effects` and glow, `InvAlphaState`, the layer table runner, chest and shop panels.
+- Sender facts to supply: unlock flags (27 bits), `permitted`, `journey`, sacrifice slot stack, hair stylist and price bits, pylon `listed` bit.
+
+**5. Feeds**
+- The UI to `trs_client` (layer driver, input, out events) and the host-to-UI lists (players, worlds, bindings, kill counts, unlocks, achievement data; decision 128 and 129).
+- The effect queue to `effect_sounds` (needs `FxWorld::entity` from snapshot rows, `PlayerVoice` facts); scene, UI, presentation feeds.
+- `SceneMetrics` inputs not in the snapshot: `townNPC`, `dungeonY`, seed flags, `Sandstorm.Happening`, `GameUpdateCount`, `happyFunTorchTime`, `detectCreature`; also `slimeRain`, `remixWorld`, `windSpeedTarget` and the rest of `## 8h6a-b status`.
+- `draw_waterfalls` once per frame; `step_liquid_alpha` with `CalculateWaterStyle()` (8h close-out open 5).
+- `set_item_count` at client start (8d6 open 11); `set_active_culture` on language change; `FocusHelper` inputs.
+
+**6. Plan 68 native-light byte check** (the map reveal reads native light): not run (8f close-outs).
+
+**7. Sandbox and oracle runs**: all on copies of `~/.cache/ref-sandbox-1` (the sandbox world is dry: no liquid, no water ambience); `INV_SORT` and chest batteries re-run after later changes; batteries for kinds 11-22 do not exist.
+
+**8. Visual check (user)**: waits for a playable client; no UI preview mode exists.
+
+**9. Listening check (user)**: sounds, music per biome, ambience, the pan and pitch laws, the 64-voice steal; the one-frame filter delay is not ported.
+
+**10. 10-minute audio soak**: dummy driver and real device; 0 underruns, no growth; the `contended_blocks` counter is not reported by the harness.
+
+**11. Plan 69 stand-ins `SceneMetrics` can replace (none rewired)**: `trs_client/src/background.rs` scene inputs, the `bg_weather` inputs, `trs_present/src/mushroom.rs`, the filters' zone and centre stand-ins, `trs_ui` `npc_hover` `detect_creature` (`## 8h close-out` open 4).
+
+## Handoff to step 9 (after 8i)
+
+Step 9 (platform step 9: input layer on SDL) inherits the following.
+
+**Rebinding and key capture.** `trs_ui` controls screen out event `ControlsOut::BeginRebind` (`controls_screen*.rs`, `## 8g4c-e status`); the screen only shows `ControlsBindings`. The key capture pages (modes 27, 272727) were removed with `key_row`, `capture_key`, `KeyInput`, `GInput.keys`, `MenuState.set_key` (`## 8g decisions status (UI part)` item 4). Reset events `ResetKeyBindings` and `SetKeyBinding` were removed with them; step 9 owns the capture, the profiles, and `config.json`/`input profiles.json` writes (decision 130). `controlTorch`, `blockMouse`, `IgnoreMouseInterface` are caller values (8d1a). F11 hide-UI is step 9 (decision 19).
+
+**Gamepad link points (decision 127).** Parts 8g2j (`UICharacterCreation` 2029-2370, `UICharacterSelect` 219-311, `SetPitchSlider_GamePad`, `UpdateHSL_*`), 8g3i (`UIWorldSelect` 254-349, `UIWorldCreation` 1195-1378, advanced 507-535, secret seeds 449-462, `UIWorldLoad` squiggle 3000), 8g4f (`UIManageControls` 961-1098), 8g6d (`UIBestiaryTest` 525-860, `TryMovingPages`), 8g7f (`UIEmotesMenu` 330-658), 8g8h gamepad part (`UIAchievementsMenu` 197-223). Scope estimate about 1,760 Rust lines (`## 8g scope`, G3). Also: 8c layer 5 `LockOnHelper` (538 lines) and the lock-on plate in layer 14; the gamepad lines in menu modes 17, 2 (`GamepadMainMenuHandler`, `UILinkPointNavigator`; 8g1 statuses); 8d link points (`flag2`, `ItemSlot.cs` 2107, 8d5 open 7); 8e3 link points 2800-2813, 2600-2605, 3000 (8e3 close-out item 30); `DrawGamepadInstructions` hints in 8e1k; snap points in the bestiary, creative, emote and achievements parts (`## 8g6a-b`, `## 8g7d-e`, `## 8g8a and 8g8d`, `## 8g8g-h and 8g9a`). The menu-mode 31/30 `ShowGamepadHints` branch (virtual keyboard, mode 888) does not run.
+
+**Text input and IME (decisions 127, 104).** Plain text boxes take OS text; the composition string is a caller input (empty); `HandleIME`, `SetIMEPanelAnchor` and the candidate panel are not ported; keyboard `GetInputText` (backspace repeat, clipboard) stays with the platform (`## 8e2 close-out` D12, D13). On-screen keyboard reopens at step 9 or 14.
+
+**Command senders for kinds 8-22** (`trs_ui/src/ui_commands.rs`, `CommandRegistry::vanilla()`, from `## 8i1 status` (4)):
+| kind | name | UI out event | state |
+|---|---|---|---|
+| 8 | CHEST_BUTTON | `ChestPanelOut.clicked_button` | record builder, no driver |
+| 9 | INV_SORT | `InventorySortOut` | no sender |
+| 10 | SHOP_BUY | `ShopPanelOut.buy` | no sender |
+| 11 | CRAFT | `CraftingPanelOut` (no explicit craft-click field) | no sender |
+| 12 | REFORGE | none in `trs_ui` | no sender |
+| 13 | RESPAWN_SKIP | `YouDiedOut.skip_respawn_requested` | no sender |
+| 14, 15 | NPC_TALK, ELDER_SLIME_FREE | `NpcClick::Talk`, `ElderSlimeFree` | no sender |
+| 16, 17 | HAIR_CHANGE, HAIR_BUY | `HairEvent` | no sender (stylist, availability, price are sender bits, decision 114) |
+| 18 | DRESSER_APPEARANCE | `DresserEvent` | no sender |
+| 19 | PYLON_TELEPORT | `PylonOut.click` | no sender |
+| 20 | EMOTE_PICK | `EmoteMenuOut::PickEmote` | no sender (27 unlock bits are sender facts) |
+| 21 | SET_POWER | `CreativeMenuOut::SetPower` | no sender; no slider-drag producer |
+| 22 | SACRIFICE | `SacrificeOut::Request` | no sender; request lacks the slot stack |
+Kinds 16-22 decline in multiplayer until step 13 (decisions 113, 129). Kinds 2-7 slot clicks: record builders in `trs_client/item_inputs.rs`. Not mapped (`UNMAPPED_ACTIONS`): chat send, NPC choices, buff removal.
+
+**CRAFT and REFORGE UI events missing** (`## 8i1 status` open (a)): the craft click is not a field of `CraftingPanelOut`; there is no reforge button in `trs_ui`; the reforge slot stays managed (decision 87), op 14 not approved.
+
+**Registry follow-ups** (`## 8i1 status` (2)): `menu_flow.rs` and `menu_modes_*` should look handlers up through `ScreenRegistry` (today an `if` chain); `OpenMenuUiScreen` could carry the entry; in-game screens (bestiary, emotes, creative powers) open by their own code. Mod screens and menu modes (numbers from 2,000,000) and mod command kinds (from 256) exist only in the registries; confirm with the loader (step 14).
+
+**Host inputs the UI needs** (caller input structs): per screen in `## 8g end-of-step summary` (table "Host-supplied caller inputs and out events per screen"); the audio side in `## 8h4 status` (`LegacyEnv`, `SoundRequest`), `## 8h5 status` (`MusicEnv`), `## 8h6a-b status` (`MusicScene`), `## 8h8a status` (`AmbienceEnv`, `FocusEnv`); the producers already in `trs_client`: `info_inputs`, `item_inputs`, `craft_inputs`, `emote_ctx`, `audio_adapt`.
+
+**Open items from 8d-8h, deduplicated**
+- 8d: no live senders or layer driver (8d3-8d6 close-outs); decision 78 (nearby chest rows for the draw) and 81-85 confirmation; kind 11 bit 16 versus kind 10 word check; alchemy and prefix rolls decline (need a shared RNG); banks and void bag decline in craft; `forceClearGlowsOnChest` carrier; left-click shop buy, prefixed rows, custom currency decline to managed; happiness price and hover price tooltip deferred (decision 66); `set_item_count` caller; void-bag pulse bytes not drawn (8d2 close-out); carried-item coin context 21 returns the Coin hook; stack text `0` on a fading slot unverified.
+- 8e1: Item `Color` dye, player damage and crit lines, `musicDist` instrument text, Journey sacrifice counts, armour set text (hover stops `Blocked`); four hover hooks not ported; cursor glow mask and animation; flexible tile wand has no Rust port; zero-base percent line gives Infinity or NaN unchecked.
+- 8e2: chat send and server commands (8e2m), `/roll` and `/rps` RNG, Emoji and RPS client hooks pending; achievement snippet (after 15b); item box call order (D6); closed-chat cut at 600 ticks; `TextBack` name checked.
+- 8e3: NPC choices (8e3e, 22 actions); bubble zoom matrix, button label size, `Images/Chat` size, savings draw, hair text draw to confirm at the live compare; voice-pitch quirk kept; sign text uncapped (v57).
+- 8f: `forceClear` n/a; world id check, `.map.bad` copy, cloud gate and clear-at-worldgen are caller duties; ping relay at step 13; pylon list held by the sender; revenge coins row and mouse lock are out values; one world-sized map texture upload cost unmeasured.
+- 8g: glyph style field in `GlyphParams`; `Netplay.ServerPassword`; reference `lifeMax` for six bosses; `ShowBossBarHealthText` source; `pending_display` seeding; Hue texture size; DeathText puts; per-bank medal counts; item slot 52 px; sacrifice slot stack; wire custom currency into `shop_buy.rs`; the level-4 U+30FC collation tie-break and expansion letters (28 of 360,000 pairs differ); the collation table is gitignored, rebuilt by `tools/gen-culture-collation.sh`.
+- 8h: items 1-7 of `## 8h close-out`: live feeds, `needs_state` sites, filter delay and `TrySparkling`, plan 69 stand-ins, `draw_waterfalls` per frame, samples load on first use, music-box recording.
+
+**egui debug overlay (NOT built).** Pending the user's decision (decision 8 of the plan lists "Yes, in 8i" only as a default in brackets). Step 9 needs nothing from it: its work is input, rebinding and gamepad, all drawn by the ported vanilla UI. The overlay would help only to inspect input state while developing. Size, from the local cargo registry (egui 0.37.0, not used by the workspace): `ecolor` 16,234 + `egui` 508,733 + `emath` 34,285 + `epaint` 155,411 + `epaint_default_fonts` 793,050 = 1,507,713 bytes of `.crate`, about 4.48 MB unpacked. A Vulkan or SDL3 backend crate is not in the cache and its transitive dependencies were not checked: not measured.
+
+**Rows the parent must add** (check what exists first; `VALIDATION_RULES.md` already has audio, map and `.map` rows of 2026-12-16 and client-kept rows through 8g):
+- Kinds 13-22 and ops 15-22: no rows found by grep for RESPAWN_SKIP, EMOTE_PICK, SET_POWER, SACRIFICE; add (decisions 95, 101-103, 108, 112-114, 118, 129).
+- 8g differences: cloud button absent (rename and delete 24 px left); version line without the social row (32 px bump only in mode 0); name sorts follow Mono's culture compare with the stated 0.008% gap; IME candidate panel dropped; template JSON reader rejects comments, single quotes, unquoted names; join-request popup dropped; hidden menu row numbering (count 7, row 3 empty, rows 4-6 shifted -52); virtual keyboard and gamepad link points out of 1.0.
+- 8e and earlier "announce" lines: 8e3 voice-pitch quirk kept; chat closed-cut at 600 ticks; item box call order; 8d: `Main.invAlpha` keeper, `destroyerHB` smoothing, `hasRainbowCursor` etc. as client-kept (decisions 17, 71); liquid colour truncation (decision 105).
+- 8f: v58 inactive player rows no longer carry `lastDeathPostion`; map copy reads outside the world answer empty (decision 124); the boss-head loop stops (rows 143-144 exist, confirm the list).
+- 8h: rows 136 and 142 exist; add or confirm the 8h close-out list (paused tracked sounds never resumed, lava alone no ambience, `PlaySound(28)` default plays nothing, `Music_N` is not wave N-1, out-of-range pan and pitch clamped, fixed 48 kHz, master soft clip, lava ambience only in retro lighting).
+- Sound timing, voice limit, resampler, UI text sampling and presentation-random rows are in the `## Expected engine-design differences` list (line 233).
+
+## 8i close-out (2026-12-17)
+
+End state (run by me at `3a26ca9` plus this commit): `cd rust && cargo build --release --workspace` finished clean (already up to date). `timeout 100 cargo test --release --lib -p trs_ui`: 1138 passed, 0 failed. `-p trs_audio`: 167 passed, 0 failed. Also run: `trs_world` 224, `trs_client` 111, `trs_assets` 39, `terraria_rs` 1951, all 0 failed. `tools/gen-sound-tables.py --check`: up to date. Not run: C# builds (no code changed), sweeps, batteries, oracle, game, audio device.
+
+8i part 1 (`3089995`, `3a26ca9`): layer table hooks and pristine check, screen registry (81 entries), UI command list (kinds 0-22), sound and music registries. Part 2 (this): the checklist, the gate list, `tools/PLAYTEST_8.md`, the step 9 handoff. Not done in 8i: the egui overlay (waits for the user), wiring of flows through the registries.
+
+NOT validated: every BUILT row above; the snapshot sweeps v55-v58; the 8d2e-8d6, 8e, 8f, 8g draws against vanilla; every audio decision; kinds 9-22 and ops 15-22 in the running game; the map reveal against vanilla light; no visual, listening or soak check; no live driver of any screen.
+
+CLAUDE.md and VALIDATION_RULES.md need (the parent edits):
+- CLAUDE.md: step 8 status line "8i part 1 and 2 done (registries; checklist, gate list, handoff; egui overlay not built)"; the tools `tools/PLAYTEST_8.md`, `tools/gen-sound-tables.py`, `tools/gen-sound-effects.py`, `tools/gen-map-tables.py`, `tools/gen-culture-collation.sh`; crates and modules: `trs_audio` (the `audio` feature, `TRS_AUDIO=1`, `TRS_CONFIG`, `TRS_AUDIO_SEED`), `trs_assets` `xact/`, `trs_lang`, `trs_ui` registries (`layers.rs` hooks, `screen_registry.rs`, `ui_commands.rs`); registries and mod ranges (menu modes from 2,000,000, command kinds from 256, sound ids from 506, music from 105); dependency edges `trs_assets`->`trs_audio`, `trs_world`->`trs_audio`, `trs_client`->`trs_audio`, `trs_client`->`trs_ui`, `trs_world`->`flate2` (with `miniz_oxide` 0.9.1); command kinds 0-22 with entries 902-916 and CALL 866 ops 8-22 (op 14 not approved, op 20 unused; emote uses CALL 631), unit count 58, 928 entry slots; snapshot v58; the FNA (MS-PL) and FAudio (zlib) permission: public source read as reference only, nothing copied.
+- VALIDATION_RULES.md: the rows listed above under "Rows the parent must add".
