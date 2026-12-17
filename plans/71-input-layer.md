@@ -5680,3 +5680,84 @@ not added).
 - 10a: call `save_settings(profiles, state, config_saved)` at each of the nine `SaveSettings` sites, after the `config.json`
   write result is known. Nothing else writes the profile file.
 - The secret seeds list with no seeds: the caller gets no points on that page; the navigator keeps its current point.
+
+## Probe pass E3 status (2026-12-17)
+
+Scope: the owed producer dumps at UI scales 1.0, 1.5 and 2.0 (vanilla draw against the Rust `stored(ui_scale)` values). Code
+commit 5c64325 (explicit paths: `csharp/spike/headless/LinkPointScaleProbe.cs`, `tools/build-linkpoint-probe.sh`,
+`rust/crates/trs_ui/src/loadout_buttons.rs`). This status is the second commit. Scratch only: the probe built from the real
+`host/`, `csharp/` and `tools/` sources into `reports/linkpoint-probe/` (gitignored), run from a scratch copy of the Mono run
+folder (`scratchpad/e3run`, exe and launcher renamed to `LinkPointScaleProbe`). No real saves, sandbox or `input profiles.json`.
+`pgrep` clean after the run.
+
+**What was done.** The probe (`LinkPointScaleProbe.cs`, entry `LinkPointScaleProbeProgram.Main`) runs the vanilla producer
+`Main.DrawLoadoutButtons(100, true, true)` (Main.cs 42829-42886) with the inputs of the Rust test `input()` (screen 1152, inventory
+top 100, inventory scale 0.85, loadout 0, mouse at 0,0). The recorder: the points 312-314 are cleared before the draw and read
+after it (`Points[id].Position`, which `SetPosition` writes as `Position * Main.UIScale`, UILinkPointNavigator.cs 477-479). The
+UI scale is set through the private `_uiScaleUsed`, not the public setter (the setter clamps to `UIScaleMax`, which is 1 in this
+offscreen run, so the public setter cannot give 1.5 or 2.0 here). The effective scale is printed on each block. The Rust side is
+the ignored test `write_linkpoint_dump` (`TRS_LINKPOINT_DUMP=<file>`), which prints the same `[lp]` lines from `stored(s)`.
+
+**Results**
+
+| Producer | Scales compared | Matched | Fixed | Residual |
+|---|---|---|---|---|
+| Loadout buttons 312-314 (9c4d part A) | 1.0, 1.5, 2.0 | 9 of 9 lines (3 points x 3 scales) | fixture size (below) | none for the points; the draw frames were wrong with the fixture |
+| Page icons 305-307, emote 309, bestiary 310, defense 1557, PvP 1550+, EquipPage buffs 9000+, advisor 1570, stack 301, sort 302, info icons 1558+, builder toggles 6000+, side icons, slot points (9c4c, 9c4c2, 9c4d B-H) | not run | 0 | 0 | not run (see Not done) |
+| Reforge 304, crafting slots 20000+/toggles, hair 2600-2605 (9c5, 9c5b) | not run | 0 | 0 | not run |
+| NPC chat 2500+, options 2900+/2930+ and the Shortcuts writes, menu tail positions, point 2000 (9c6, 9c6b, 9c6c) | not run | 0 | 0 | not run |
+
+Vanilla dump, the three blocks (the same values for each point, ui = scale, as stored):
+- scale 1: 312 (1128,116), 313 (1128,152), 314 (1128,188)
+- scale 1.5: 312 (1692,174), 313 (1692,228), 314 (1692,282)
+- scale 2: 312 (2256,232), 313 (2256,304), 314 (2256,376)
+
+Rust dump (`loadout.rust.dump`, the same nine lines) equal to the vanilla lines: `diff` exit 0.
+
+**Real texture sizes (read from `Content/Images/*.xnb` of the Steam install, Texture2D header through `trs_assets`; scratch tool
+`scratchpad/e3sizes`).** The loadout fixture (96 x 96) was wrong: the real `Images/Extra_259` is **114 x 102** (frame 38 x 34,
+not 32 x 32). Fixed in `loadout_buttons.rs` (`LOADOUT_TEXTURES`), and the frame rectangles, origins and hover frames of the tests
+follow (`Frame(3,3)` of the real sheet, origin 19,17). The link positions do not depend on the sheet (they are the 32 x 32 button
+centres), so they were right before too; the draw source rectangles were not.
+
+Other real sizes that matter to the producers in scope (the file names in the Rust fixtures differ from the real ones where marked):
+Extra_211 104x24 (fixture matches), Extra_304 14x14, Extra_305 116x36, Extra_306 24x24, Extra_307 60x60, Extra_309 24x24,
+Extra_310 52x52, Extra_311 52x52, Extra_312 52x52, Extra_301 130x988, Extra_302 130x988, Extra_303 60x108, Extra_299 96x96,
+Extra_58 156x96, Extra_182 330x38, UI/InfoIcon_0..12 14x14, **UI/InfoIcon_13 18x18**, UI/BlockReplace_0 72x22 (matches),
+UI/BuilderIcons 160x32 (matches), UI/Reforge_0/1 30x30, UI/ChestStack_0-3 32x30, UI/Sort_0/1 30x30, UI/Emotes 64x32,
+UI/PVP_0 76x266, UI/PVP_1 108x18, UI/PVP_2 20x20, UI/Bestiary/Icon_Locked 24x34, UI/Bestiary/Button_Back and _Forward 28x28,
+UI/Bestiary/Button_Search 22x22, UI/Bestiary/Button_Sorting and _Filtering 114x28, UI/Settings_Inputs 136x68, Buff_1..15 32x32
+(matches), Inventory_Back* 52x52, Coin_0 **12x112**, Coin_1 12x128, Coin_2 12x144, Coin_3 14x144, UI/Glyphs_0 700x84,
+UI/UI_quickicon1 6x16, HairStyleBack 534x198, Hue and ColorBar 178x16, ColorSlider 11x25, UI/Radial 112x112, Lock_0/1 50x22.
+Missing in the content (no file): RecUp/RecDown/RecLeft/RecRight exist only as `Images/RecUp` (16x16), Map/Marker, Map/Arrow,
+Map/Pings (the `Images/Map/` names are not in this install's Images folder under that path), Extra_316 and above, InfoIcon_14,
+Buff_0.
+
+**Fixture gaps found (not fixed here; each needs its producer's draw and its test checked against the real size):** the trs_ui
+literal `add(...)` sizes that differ from the real files: `Coin_0` 64x512 (inworld.rs; real 12x112), `ColorBar` 200x8 and 8x8
+(real 178x16), `Inventory_Back13` 32x32 and 40x40 (mouse_over.rs, dresser_window*.rs; real 52x52), `UI/Achievement_Borders` 40x40
+(real 72x72), `UI/Achievement_Categories` 128x64 (real 136x68), `UI/Achievements` 528x528 (real 1054x1186), `UI/Bestiary/Icon_Locked`
+16x16 (real 24x34), `UI/CharCreation/Separator1` 8x2 (real 6x4), `UI/DisplaySlots_10` 30x30 (real 32x32), `UI/Glyphs_0` 1x1 (real
+700x84), `UI/PanelBackground` and `PanelBorder` 16x16 (real 28x28), `UI/Scrollbar` 20x20 and 20x100 (real 20x16), `UI/ScrollbarInner`
+6x6 and 20x20 (real 20x16), `UI/WorldCreation/IconSizeSmall` 30x30 (real 32x32). The InfoIcon fixture (14x14) matches all of them
+except `InfoIcon_13` (18x18): the 9c4d info-icon producer (1558+) must use the real size for icon 13. Several of these are used by
+the producers in scope only through hit boxes (the scale-dependent link positions), so each one needs its own check.
+
+**Not done (the rest of the owed pass).** Only the loadout producer was run. Each other producer needs its own vanilla draw case
+(its private draw method, the inputs of its Rust test, the same recorder), and the Rust side must be checked against the real
+sizes above. The cases in the list above (page icons, emote, bestiary, defense, PvP, buffs, advisor, stack/sort, info icons, builder
+toggles, side icons, slot points, reforge, crafting, hair, NPC chat, options, Shortcuts writes, menu tail, point 2000) are open.
+The in-game draw with the inventory open would cover several at once, but it needs the full inventory state and was not set up.
+
+**Limits.** The probe bypasses `UIScaleMax` (the clamp is a window-size rule of the public setter, not of the producer), so the
+1.5 and 2.0 values come from the stored formula with the scale the draw sees, not from a real window of that size. The window
+run (`UIScaleMax` above 2) is the user's visual check.
+
+**Commands** (scratch `scratchpad/e3run`): `tools/build-linkpoint-probe.sh` (csc exit 0, 0 errors, 715 warnings, all pre-existing);
+run: `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy MONO_IOMAP=all timeout 180 ./LinkPointScaleProbe` (rc 0, `[draw-probe] done`).
+Rust: `cargo test --release --lib -p trs_ui -- loadout` (13 passed, 1 ignored); `TRS_LINKPOINT_DUMP=<file> cargo test --release --lib
+-p trs_ui -- --ignored write_linkpoint_dump`. `cargo build --release --workspace` was not run in this pass (the change is trs_ui
+tests and one probe file).
+
+**Handoff:** the loadout producer is equal at three scales and its fixture is the real size. Next: one probe case per remaining
+producer, starting with the info icons (InfoIcon_13 18x18) and the Coin_0 and ColorBar fixtures, which the 9c4d producers use.
