@@ -65,7 +65,7 @@
 //   rewriter --rsp <refs.rsp> --mode dark-safe [--apply]      (host and server trees: IsPlayerSafe takes the client input first; plan 69 7g6 s6)
 //   rewriter --rsp <refs.rsp> --mode chest-handle [--apply]   (host and server trees: Chest.item and Chest.name become the native chest store handle; plan 70 8d2e part A)
 //   rewriter --rsp <refs.rsp> --mode light-record [--apply]   (host and server trees: Lighting.AddLight recorder, entity contexts; plan 69 7g6 s2)
-//   rewriter --rsp <refs.rsp> --mode input-raw [--apply]   (host and server trees: PlayerInput's XNA reads and Main.GetInputText route to Terraria.PortDiag.InputRaw; plan 71 9a0a, T1)
+//   rewriter --rsp <refs.rsp> --mode input-raw [--apply]   (host and server trees: PlayerInput's XNA reads, Main.GetInputText and Main.DoUpdate_HandleInput route to Terraria.PortDiag.InputRaw; plan 71 9a0a, T1, 9b2)
 //
 // The input is the same response file tools/build-server.sh writes: the same sources, references and defines, so the
 // semantic model here is the one the build compiles against. Field identity is resolved by symbol, not by name, so
@@ -4797,36 +4797,53 @@ internal static class Program
 	// finds no XNA read left and changes nothing. Not applied to server/ or host/ in 9a0a: the user's go comes first.
 	private static int RewriteInputRaw(List<SyntaxTree> trees, bool apply)
 	{
+		// Each file lists its methods (null: the whole file) with the expected number of XNA reads. Several methods of one
+		// file are collected first and replaced in one pass (plan 71, 9b2: Main.cs GetInputText and DoUpdate_HandleInput).
 		var targets = new (string Suffix, string Method, int Expected)[]
 		{
 			("/Terraria/GameInput/PlayerInput.cs", null, 6),
 			("/Terraria/Main.cs", "GetInputText", 1),
+			("/Terraria/Main.cs", "DoUpdate_HandleInput", 1),
 		};
 		int hooks = 0, files = 0;
-		foreach (var (suffix, methodName, expected) in targets)
+		foreach (var suffix in targets.Select(t => t.Suffix).Distinct())
 		{
 			var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith(suffix));
 			if (tree == null) { Console.Error.WriteLine("input-raw: expected exactly one " + suffix + "; nothing written"); return 4; }
 			var root = tree.GetRoot();
-			SyntaxNode scope = root;
-			if (methodName != null)
+			var allSites = new List<MemberAccessExpressionSyntax>();
+			var labels = new List<string>();
+			foreach (var (_, methodName, expected) in targets.Where(t => t.Suffix == suffix))
 			{
-				var found = root.DescendantNodes().OfType<MethodDeclarationSyntax>().Where(m => m.Identifier.ValueText == methodName).ToList();
-				if (found.Count == 0) { Console.WriteLine("  " + Rel(tree.FilePath) + " " + methodName + " not present in this tree (no hook)"); continue; }
-				if (found.Count != 1) { Console.Error.WriteLine("input-raw: " + methodName + " is not unique in " + suffix + "; nothing written"); return 4; }
-				scope = found[0];
+				SyntaxNode scope = root;
+				if (methodName != null)
+				{
+					var found = root.DescendantNodes().OfType<MethodDeclarationSyntax>().Where(m => m.Identifier.ValueText == methodName).ToList();
+					if (found.Count == 0) { Console.WriteLine("  " + Rel(tree.FilePath) + " " + methodName + " not present in this tree (no hook)"); continue; }
+					if (found.Count != 1) { Console.Error.WriteLine("input-raw: " + methodName + " is not unique in " + suffix + "; nothing written"); return 4; }
+					scope = found[0];
+				}
+				var sites = scope.DescendantNodes().OfType<MemberAccessExpressionSyntax>().Where(IsXnaInputRead).ToList();
+				if (sites.Count == 0 && scope.ToString().Split(new[] { "global::Terraria.PortDiag.InputRaw." }, StringSplitOptions.None).Length - 1 == expected)
+				{
+					// Already applied (a second run): the hooks are present and no plain read is left. Nothing to do.
+					Console.WriteLine("  " + Rel(tree.FilePath) + (methodName == null ? "" : " " + methodName) + " hooks already present: " + expected);
+					continue;
+				}
+				if (sites.Count != expected)
+				{
+					Console.Error.WriteLine("input-raw: expected " + expected + " XNA read(s) in " + suffix + (methodName == null ? "" : " " + methodName) + ", found " + sites.Count + "; nothing written");
+					return 4;
+				}
+				allSites.AddRange(sites);
+				labels.Add(methodName ?? "(file)");
 			}
-			var sites = scope.DescendantNodes().OfType<MemberAccessExpressionSyntax>().Where(IsXnaInputRead).ToList();
-			if (sites.Count != expected)
-			{
-				Console.Error.WriteLine("input-raw: expected " + expected + " XNA read(s) in " + suffix + (methodName == null ? "" : " " + methodName) + ", found " + sites.Count + "; nothing written");
-				return 4;
-			}
-			var newRoot = root.ReplaceNodes(sites, (orig, _) =>
+			if (allSites.Count == 0) continue;
+			var newRoot = root.ReplaceNodes(allSites, (orig, _) =>
 				SyntaxFactory.ParseExpression(InputRawName(orig)).WithTriviaFrom(orig));
-			Console.WriteLine("  " + Rel(tree.FilePath) + (methodName == null ? "" : " " + methodName) + " hooks: " + sites.Count);
+			Console.WriteLine("  " + Rel(tree.FilePath) + " " + string.Join(", ", labels) + " hooks: " + allSites.Count);
 			if (apply) File.WriteAllText(tree.FilePath, newRoot.ToFullString());
-			hooks += sites.Count;
+			hooks += allSites.Count;
 			files++;
 		}
 		Console.WriteLine("input-raw " + (apply ? "applied" : "would apply") + ": " + hooks + " hook(s) in " + files + " file(s)" + (hooks == 0 ? " (already present)" : ""));

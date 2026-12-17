@@ -53,6 +53,10 @@
 //! (`ItemSlot.GetGamepadInstructions(Item[], context, slot)` and its short overloads, plan 71, 9c3b): the slot
 //! instruction text, with the item and player operations behind a host trait.
 //!
+//! `text_input` (`GetInputText`, `PasteTextIn`, `clrInput`, the char listener: the `TextInputState` of Main's statics,
+//! the clipboard and the chat snippet parser as traits) and `window_hotkeys` (F11, Alt+Enter, F10 and the view zoom
+//! keys as functions returning `HotkeyEvent`s; the chat toggle and the chat keys are trs_ui's `chat_input`): plan 71, 9b2.
+//!
 //! Mod-ready rule 1: no key or button count is assumed outside the generated name tables (9a2).
 
 pub mod enums;
@@ -82,6 +86,8 @@ pub mod smart_select;
 pub mod trigger_names;
 pub mod triggers;
 pub mod triggers_gen;
+pub mod text_input;
 pub mod ui_link;
+pub mod window_hotkeys;
 pub mod xna;
 pub mod xna_gen;
