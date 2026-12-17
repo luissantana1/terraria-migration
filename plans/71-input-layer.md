@@ -3304,3 +3304,85 @@ edited. FNA not read (not needed). No C# built (the probe is written, not built 
 - The instruction texts (gap 1) are still open: decide with 9c4c or the caller wiring, and say so in the 9c4b status.
 - Page 20 (display doll, cs 1734-1780) and 21 (hat rack, cs 1965-2003) read `TileEntityKind` through the facts; the
   probe's `tile` key (gap 2) must be settable before their rows count.
+
+## 9c4a2 status (2026-12-17)
+
+Code commit 2aefa04 (explicit paths). This status: a second commit. Scope as the brief: the instruction texts of pages 0-3
+(`UILinksInitializer.cs` 199-659: the page `OnSpecialInteracts` at cs 200, 399, 440, 480; the point texts: 0-49 context 0
+(cs 201-203), 50-53 context 1 (cs 400-403), 54-57 context 2 (cs 441-444), 100-119 armour (`value6`, cs 481-490), 120-129 dye
+(`value7`, cs 492-500), 300 trash (`value3`, the `ref` overload, context 6), 301, 302, 309, 310, 312-314 `MouseLeft` (cs 107
+`value`); 311 has none). No vanilla change, no snapshot, no input bit, no CALL op, no command kind, no dependency. `pristine/`
+not edited. No C# built or run.
+
+**Files**
+- `rust/crates/trs_input/src/pages_inventory_text.rs` (new, about 830 lines with tests): `TextEnv`, `SlotView` (the
+  slot-items view, `ItemInstructionHost` and `SlotHost`), `ItemAction` (the recorded actions), the text functions
+  (`inventory_line`, `mouse_left_text`, `command`, `slot_text`, `trash_text`, `inventory_point_text`, `armor_point_text`,
+  `dye_point_text`), the four `attach_*_texts` and 17 tests.
+- `rust/crates/trs_input/src/links_initializer.rs`: `SlotArray::Inventory` (new variant, the `player.inventory` array);
+  `LinkFacts.demon_heart_accessory_shown` (`Main.LocalPlayer.CanDemonHeartAccessoryBeShown()`); `LinkHostOut.slot_effects`
+  (the `SlotEffect`s of the texts, in order); `LinkHost.text: TextEnv`.
+- `rust/crates/trs_input/src/pages_inventory.rs`: the four builders call their `attach_*_texts` before returning;
+  `link_host` is `pub(crate)`.
+- `rust/crates/trs_input/src/lib.rs`: the module line.
+
+**The pattern (for 9c4b-9c8b)**
+1. A builder ends with `attach_<page>_texts(&mut page)`: the page line `page.on_special_interacts(|_p, env| <line>(link_host(env)))`.
+2. Each point with a C# `OnSpecialInteracts`: `page.link_map[id].on_special_interacts(...)`; the handler reads `p.id` (the key equals the ID on these pages).
+3. The text bodies are functions of `&mut LinkHost`; they read `h.text` (the `lookup`, `kc` = ProfileGamepadUI, `triggers`, `slot_env`,
+   `input_state`, `input_env`, `items`) and write `h.out.slot_effects`. Actions go to `h.text.items.actions`.
+4. The lookup is `Option<Box<dyn InstructionLookup>>` set by the caller once on `LinkHost::text` (not a per-call `&dyn`:
+   a borrow cannot live in the host struct shared by every handler type). A missing lookup panics with a message (tested).
+
+**Caller inputs and outputs**
+- Inputs: `text.lookup`, `text.kc` (the gamepad UI bindings), `text.triggers` (per tick), `text.items` (the view: `items`
+  for `(array, slot)`, `single`, `trash`, `mouse`, `hide_visible`, `hide_misc`, `super_cart`, `chest`, `nav_page`, `banners`,
+  `mouse_take_personal`, `client`, `alternate`), `text.slot_env`, `text.input_state`, `text.input_env` (the 9c3a/9c3b snapshots),
+  `facts.demon_heart_accessory_shown`.
+- Outputs: the text per handler; `out.slot_effects` (locks, reverts; the `CraftQuick` effect of the craft contexts is not
+  reached on these pages); `text.items.actions` in vanilla's order (the caller performs them after the navigator call).
+
+**Tests (`timeout 100 cargo test --release --lib -p trs_input`: 491 passed, 0 failed, 4 ignored; 474 before, 17 new in
+`pages_inventory_text::tests`)**
+- Page lines, state 1: pages 0-3 equal `[Inventory]: Close   [HotbarMinus]/[HotbarPlus]: Switch menu   ` (LegacyMisc 56 "Close",
+  64 "Switch menu", checked against the JSON, `terraria-reference/decompiled/Terraria.Localization.Content.en-US.Legacy.json`).
+- States 2-16 (`point_*`, `the_mouse_left_points_show_select`, `point_311_has_no_text`, `a_host_without_a_lookup_panics`):
+  empty slot and empty mouse (cs 4389, 4414-4497 default: shift on and off); weapon with the radial binding and Equip
+  (cs 3995-4045); the Grapple swap, lock and revert (cs 4038-4043); a consumable (Take, Take One); a full slot with the same
+  type in the mouse (Place, Take One, Drop Item); the drop (cs 4053-4055, 4396); a coin on page 1 (context 1, no radial
+  binding); an ammo slot on page 2 (context 2); trash (`ref` overload, Trash, cs 4348); the MouseLeft Select text of
+  301, 302, 309, 310, 312-314; point 311 (none); armour 100 (Loadout Share); accessory 103 (Hide visuals, Loadout Share);
+  dye 120 (Take, Hide visuals); the demon heart rule (108 moves to slot 9, context 10).
+- The expected strings are hand-derived from the C# lines cited in each test; the context-rules reuse the 9c3b fixtures'
+  item classes (`fixture_02`, `04`, `05`, `08`, `10`, `11`, `18`, `20`, `24`, `28`) on the page's arrays and slots.
+  The English texts are from the JSON files named in the test module doc.
+
+**Build:** `cargo build --release --workspace` (from `rust/`): finished, no error; no new warning in `trs_input`.
+
+**Not run**
+- No vanilla dump of these texts: the T3 page dump (`write_pages_dump`, 9c4a) carries the state rows and the point rows
+  (`dump_page`), not the `OnSpecialInteracts` strings, so the dump format is NOT extended here (it carries no texts). A text
+  dump needs a `[ui-pages-text]` line from `UiLinkProbe.cs` (`OnSpecialInteracts` per point and page, after each state row)
+  and a Rust writer; both are owed at 9f1 with the 9c3b fixtures. Nothing was written for them.
+- No probe, oracle, sweep or play test (compile-only rule).
+
+**Gaps and open questions**
+1. The view is a snapshot. The actions are recorded and applied by the caller after the call. The view applies only the swap
+   (`SwapEquipSlot`), the hide flips and the super cart flip, the values the same call reads. A read after the swap in the same
+   call sees the view's exchange, which matches vanilla for the slot and the mouse item; `SwapEquip(ref Main.mouseItem)` and
+   `QuickTransfer` (`SlotHost`) are recorded but not modelled, so a read after them is stale (none on pages 0-3 reads it).
+2. `SlotHost::item_can_stack` compares the item types only (vanilla `Item.CanStack` is the item port's, 9e/9f). It matters
+   only for the quick-transfer path, which the page texts reach only for the mouse's own items.
+3. `alternate_click_action` (`GetAlternateClickAction`, outside cs 3983-4505) is the caller's value in the view, not ported.
+4. The per-call `&dyn InstructionLookup` of the brief is a `Box` on the host (design note above).
+5. Point keys equal the IDs on pages 0-3, so `p.id` stands in for `UILinkPointNavigator.CurrentPoint`. A later page whose key
+   differs from its ID must read the navigator's current point through the host.
+6. The caller must keep `text.items.mouse` and `text.input_env.mouse_item` equal (9c3a gap 2, 9c3b gap 4).
+
+**Vanilla differences:** none intended.
+
+**Handoff to 9c4b (pages 7, 8, 16-21)**
+- Use the pattern above: a `attach_<page>_texts` for each page builder, the page line through `inventory_line`-style
+  `command(h, key, names)`, and point functions of `&mut LinkHost`.
+- Any slot-item text needs `text.items` filled by the caller each tick (the view), and the lookup set once.
+- The text dump (gap in "Not run") is the one check still owed for these texts.
