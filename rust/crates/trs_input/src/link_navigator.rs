@@ -27,7 +27,9 @@
 //! Panics: `KeyNotFoundException` and `NullReferenceException` cases of vanilla panic here, with the vanilla name.
 
 use std::any::Any;
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::rc::Rc;
 
 use crate::enums::InputMode;
 use crate::gamepad_ids_gen::page;
@@ -44,8 +46,9 @@ pub const fn rgb(r: u8, g: u8, b: u8) -> [u8; 4] {
 }
 
 /// `GameTime`-free result of `TileEntity` checks in `GoToDefaultPage` (`tileEntity is TEDisplayDoll` and `TEHatRack`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TileEntityKind {
+    #[default]
     None,
     DisplayDoll,
     HatRack,
@@ -278,6 +281,15 @@ impl Default for Shortcuts {
     }
 }
 
+/// The `Shortcuts` cell shared by the navigator and the caller's host (plan 71, 9c2): the navigator and the handlers of
+/// `links_initializer` read and write the same values, one owner each tick (single-threaded, so `Rc<RefCell<_>>`).
+pub type SharedShortcuts = Rc<RefCell<Shortcuts>>;
+
+/// A fresh `SharedShortcuts` with C#'s defaults.
+pub fn new_shared_shortcuts() -> SharedShortcuts {
+    Rc::new(RefCell::new(Shortcuts::default()))
+}
+
 /// A `SetPosition` record: `Points[id].Position = position * UIScale`, not performed here (see `apply_positions`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct LinkPointOut {
@@ -367,7 +379,7 @@ pub struct UiLinkNavigator {
     pages: HashMap<i32, UILinkPage>,
     /// `Points`: point key to the ID of its page. The point itself lives in its page's `LinkMap`.
     points: HashMap<i32, i32>,
-    pub shortcuts: Shortcuts,
+    pub shortcuts: SharedShortcuts,
     /// `CurrentPage` (1000 at start) and `OldPage` (1000 at start).
     pub current_page: i32,
     pub old_page: i32,
@@ -397,7 +409,7 @@ impl UiLinkNavigator {
         UiLinkNavigator {
             pages: HashMap::new(),
             points: HashMap::new(),
-            shortcuts: Shortcuts::default(),
+            shortcuts: new_shared_shortcuts(),
             current_page: page::MAIN_MENU,
             old_page: page::MAIN_MENU,
             override_point: -1,
@@ -726,9 +738,10 @@ impl UiLinkNavigator {
 
     /// `ResetFlagsEnd()`.
     pub fn reset_flags_end(&mut self) {
-        self.shortcuts.options_button_specialfeature = 0;
-        self.shortcuts.back_button_lock = false;
-        self.shortcuts.back_button_command = 0;
+        let mut sc = self.shortcuts.borrow_mut();
+        sc.options_button_specialfeature = 0;
+        sc.back_button_lock = false;
+        sc.back_button_command = 0;
     }
 
     /// `GetInstructions()` (cs 432-452): the text of the current page, of the point (when the cursor moves, or a
@@ -1117,12 +1130,16 @@ mod tests {
     #[test]
     fn shortcut_flags_reset_at_the_end() {
         let mut nav = UiLinkNavigator::new();
-        nav.shortcuts.back_button_lock = true;
-        nav.shortcuts.back_button_command = 5;
-        nav.shortcuts.options_button_specialfeature = 3;
+        {
+            let mut sc = nav.shortcuts.borrow_mut();
+            sc.back_button_lock = true;
+            sc.back_button_command = 5;
+            sc.options_button_specialfeature = 3;
+        }
         nav.reset_flags_end();
-        assert!(!nav.shortcuts.back_button_lock);
-        assert_eq!(nav.shortcuts.back_button_command, 0);
-        assert_eq!(nav.shortcuts.options_button_specialfeature, 0);
+        let sc = nav.shortcuts.borrow();
+        assert!(!sc.back_button_lock);
+        assert_eq!(sc.back_button_command, 0);
+        assert_eq!(sc.options_button_specialfeature, 0);
     }
 }

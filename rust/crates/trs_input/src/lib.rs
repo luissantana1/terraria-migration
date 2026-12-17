@@ -45,6 +45,10 @@
 //! `main_menu_handler` (`GamepadMainMenuHandler`) and `link_replay` (the scripted T3 replay, the same line format as
 //! the vanilla `UiLinkProbe`): plan 71, 9c1b.
 //!
+//! `links_initializer` (`UILinksInitializer` 1-107 and 2072-2578: the slider helpers, the highlight moves, the quick craft's
+//! kind 11 record, the creative menu rule, the corner wraps, `FancyExit`, the fancy UI keys and `HandleOptionsSpecials`):
+//! plan 71, 9c2.
+//!
 //! Mod-ready rule 1: no key or button count is assumed outside the generated name tables (9a2).
 
 pub mod enums;
@@ -57,6 +61,7 @@ pub mod instructions;
 pub mod key_config;
 pub mod link_navigator;
 pub mod link_replay;
+pub mod links_initializer;
 pub mod lock_on;
 pub mod main_menu_handler;
 pub mod player_input_profiles;
