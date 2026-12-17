@@ -32,8 +32,8 @@ Decided by the user (binding):
   as new input bits (vanilla's `mouseInterface` and `blockMouse`); the sim's three `mouse_interface` gates read bit 17.
 - **D16:** "Approve op 14": CALL op 14 `SLOT_FX_REFORGE_APPLY` was already approved (plan 70 decision 90, 2026-12-15) and
   kind 12 confirmed (decision 92); the user confirmed it again. 9e2 needs no further answer.
-- **D2-D9, D11-D15:** "Approve all": the recommended answers as written in "Decisions for the user" (key symbol mapping with
-  a scancode fallback for non-Latin layouts; no Steam Input or Deck mode; committed text only, no inline composition; no
+- **D2-D9, D11-D15:** "Approve all": the recommended answers as written in "Decisions for the user" (key symbol mapping as FNA does
+  (NO scancode fallback: superseded 2026-12-17, see `## Answers after the FNA read`); no Steam Input or Deck mode; committed text only, no inline composition; no
   rumble; SDL's default touch-to-mouse; vanilla's presets on every OS; vanilla's hot-plug rule; D9 hybrid link tables;
   the dependency order; a new `trs_input` crate with a hand-written JSON reader and writer; the shared `input profiles.json`
   path with copies in development; the `Keys` and `Buttons` name tables committed; F10, F11 and Alt+Enter ported, F7, F8
@@ -246,7 +246,7 @@ the parent's estimate in proportion to the C# lines (the generated part stays wi
 | Parent | Sub-step | Scope (C# ranges; file as in the parent row) | C# | Rust (est.) | Check (from the parent) |
 |---|---|---|---|---|---|
 | 9a0 (tooling, ~1,000 + 200) | **9a0a** | T1 only: the rewriter mode `input-raw` (the three XNA reads in `PlayerInput` and the one in `Main.GetInputText` routed to a scripted source), `csharp/spike/headless/InputProbe.cs` and its build script, the `input_script.tsv` format, `tools/input-check.py`, the Rust replay harness in `trs_input` | 0 | 200 Rust + ~650 C#/Python/shell | the probe runs vanilla over a 10-tick script and writes the dump; the Rust harness reads the same script; the rewriter mode is idempotent (a second apply changes nothing) |
-| | **9a0b** | T2 only: the FNA behaviour probe (synthetic SDL2 events, layout hint, wheel steps, a virtual joystick) and its table output; plus the FNA source read (reference only) recorded next to the measured values | 0 | 0 Rust + ~350 C#/shell | T2 prints the `SDL key to Keys` table, the dead zones, the wheel units and the key repeat; each value states whether the source read agrees |
+| | **9a0b** | T2 only: the FNA behaviour probe (synthetic SDL3 events (the game's FNA backend is SDL3), layout hint, wheel steps, a virtual joystick) and its table output; plus the FNA source read (reference only) recorded next to the measured values | 0 | 0 Rust + ~350 C#/shell | T2 prints the `SDL key to Keys` table, the dead zones, the wheel units and the key repeat; each value states whether the source read agrees |
 | 9a3 (1,244 C#, 1,100 Rust) | **9a3a** | `IO/Preferences.cs` 1-235 (JSON reader and writer, hand-written, D12) and `PlayerInputProfile.cs` 1-367 (load, save, `ConditionalAdd`, the copy functions, `UsingDpadHotbar`, `UsingDpadMovekeys`) | 602 | 520 | the reader and writer round-trip a COPY of the user's `input profiles.json` with every key kept; `PlayerInputProfile` load then save of one profile equals the input |
 | | **9a3b** | `PlayerInput.cs` 716-871 (`SetSelectedProfile`, `Initialize`, `Hook_OnEnterWorld`, `Save`, `Load`, `ManageVersion_1_3`, `LockGamepadButtons`, `IsGamepadButtonLockedFromUse`), 2039-2068 (the pretty print, a documented no-op on LF), `Reset` 2069-2524 through `tools/gen-input-presets.py`; the T4 probe (`InputProfileProbe`) | 642 | 580 (450 gen) | (a) the generated presets equal T4's dump of `Profiles` and `OriginalProfiles` after `Initialize`; (b) on a COPY: load then save equals vanilla's own load then save byte for byte |
 | 9a4 (957 C#, 900 Rust) | **9a4a** | `PlayerInput.cs` 20-214 (`SettingsForUI` and the cursor mode rules, `FastUseItemMemory`), 215-228 and 238-552 (the statics, `CurrentInputMode` and `OnBindingChange`, `UsingGamepad`, `IgnoreMouseInterface`, `ListenFor`, `InvalidateKeyboardSwap`, `ResetInputsOnActiveStateChange`, `GetPressedKeys`), 638-715 (fast use and building mode) | 602 | 560 | unit tests of the mode rules and the cursor modes; T1 script 3 (mixed, cursor mode switch) for the mode fields |
@@ -324,7 +324,7 @@ NEW tooling (none exists; each is built in the sub-step named):
   extensions (instructions text, lock-on state, `GetInputText` result, `selectedItem`). The Rust harness in `trs_input` reads the
   same script and writes the same lines; `tools/input-check.py` diffs them (same line style as `trace_compare.py`). Vanilla
   is not edited by hand (only through the rewriter).
-- **T2, FNA behaviour probe (9a0).** FNA sits on SDL2. A probe pushes synthetic SDL2 events (key down for each scancode under a
+- **T2, FNA behaviour probe (9a0).** FNA sits on SDL3 (default backend; SDL2 only with `FNA_PLATFORM_BACKEND=SDL2`). A probe pushes synthetic SDL3 events (key down for each scancode under a
   chosen layout hint, wheel steps, a virtual joystick with scripted axes) and prints the XNA state FNA produces. It gives the
   table `SDL key to Keys`, the thumbstick and trigger dead zones, the wheel units, and the key-repeat behaviour, so 9a2 and 9b
   are built against measured values, not memory. The FNA source is not on this machine (searched under `/`); the probe
@@ -603,3 +603,12 @@ change (only `rust/crates/trs_input/src/fna_facts.md`, a markdown file in the cr
 
 **Handoff to 9a1 and 9a2:** the probe's measured table decides the `SDL key to Keys` table (9a2). Until the user's go, 9a2
 uses the source-read values from `KeyRows` and marks them as unverified. 9a1 (data model) does not depend on T2.
+
+## Answers after the FNA read (user, 2026-12-17; supersede the text above where they differ)
+Source: `rust/crates/trs_input/src/fna_facts.md` (FNA revision `ee5f78d`, MS-PL, reference only) and `## 9a0b status`.
+- **SDL3, not SDL2.** The game's FNA runs on SDL3 by default; T2, 9b and D2 target SDL3 (the 9b tests too).
+- **D2 changed: "Match vanilla exactly".** Keys map by key symbol (keycode) as FNA does; an unmapped keycode gives `Keys.None`. There is NO scancode fallback (it was not FNA behaviour). FNA sets no keyboard-layout hint, so the port sets none either and leaves SDL3's own default `SDL_KEYCODE_OPTIONS` (`french_numbers,latin_letters`) in force: that is the same behaviour vanilla has, not an addition. 9a2 builds the keycode map only (the scancode table is not built); 9b1 passes the keycode.
+- **Focus loss: "Match vanilla".** Keys are NOT force-released on focus loss (FNA only sets `IsActive=false`). 9b1 does not release keys on focus loss; the existing `delayUseItem`/focus rules of vanilla stay as ported.
+- **Stick and trigger double dead zone: port as vanilla** in 9a5 and 9b3: the thumbstick direction bits and trigger bits test the already-processed value against the dead zone again (a raw left stick must exceed about 0.4217, right about 0.4600, trigger about 0.2215 before the bit sets).
+- **Probes:** `InputProbe` (T1) and `FnaProbe` (T2) are compiled and run at the 9f1 checkpoint, not before. The idempotency test of `input-raw` on scratch copies (never `server/` or `host/`) is allowed; if the classifier blocks it, the user approves it in the session.
+- **`Main.DoUpdate_HandleInput` keyboard read** (Main.cs 18584 client, 18754 host) goes to 9b2 (the window hotkeys), routed through `input-raw` there.
