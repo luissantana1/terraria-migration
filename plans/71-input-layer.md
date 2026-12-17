@@ -4172,3 +4172,100 @@ Not hand-checked: the wide-text override (`vector6.X = origin + 2/3 width`, `zer
 - Next: the open decision in gap 2 (9c6c for the menu tail, or 10a). After that the 9c7a `UIGamepadHelper` strips (page 1005's
   neighbours and the creative snap points) as in 9c6's handoff.
 - 10a's caller applies `IngameOptionsOut::link_points`, `IngameOptionsOut::shortcuts` and `MenuFrame::shortcuts` in order.
+
+## 9c6c status (2026-12-17)
+
+Code commit 5532c7a (explicit paths). This status: a second commit. Scope as the split row and the 9c6b gap 2: the menu tail's
+gamepad lines (`Main.cs` 52244-52739: the eight `OPTIONS_BUTTON_SPECIALFEATURE` writes and the `MenuItemPositions` adds of the
+colour picker, the volume sliders and the background slider) and `DrawMenu`'s point 2000 (52938-52941). Outputs only, in
+`trs_ui`; no snapshot, no input bit, no CALL op, no command kind, no dependency (trs_ui does not depend on trs_input). `pristine/`
+not edited. No C# touched (no build script run), no FNA read (not needed). No probe, oracle, sweep or play test run.
+
+**Files**
+- `rust/crates/trs_ui/src/menu.rs`: `MenuFrame::menu_item_positions: Vec<[f32; 2]>` and `MenuFrame::link_points:
+  Vec<LinkPointOut>` (new); the same two fields on `FrameCtx`; `menu_frame_with` fills them (empty where nothing is added).
+- `rust/crates/trs_ui/src/menu_tail_a.rs`: `TailInput::global_time_hourly` (new, `Main.GlobalTimeWrappedHourly`, default 0);
+  helpers `bar_centre` (`position + ColorBar.Size() / 2f`) and `value_bar_centre` (`valuePosition - ColorBar.Size() * (0.5, 0)`);
+  `colour_picker` (hue, saturation, luminosity, and the alpha of mode 252), `volume_sliders` (music, sound, ambient) and
+  `background_slider` add their centres and write `ShortcutsOut::OptionsButtonSpecialFeature` in the branch the C# writes it.
+- `rust/crates/trs_ui/src/menu_tail_b.rs`: the item row add (52879, `if (!array && !array2)`), then point 2000 after the row loop,
+  before the row scale loop (52938-52941), as `LinkPointOut { id: 2000 }`. Module doc comment: `point_tests` (6 tests).
+
+**Sites (every `SetPosition` and `MenuItemPositions.Add` and `OPTIONS_BUTTON_SPECIALFEATURE` write of `Main.cs` 52000-52941)**
+
+| file:line (pristine) | what | enclosing | Rust | status |
+|---|---|---|---|---|
+| Main.cs 52244 | SPECIALFEATURE 5 (hue) | colour picker, hover or grab 1 | `menu_tail_a.rs` `colour_picker` | DONE |
+| Main.cs 52261 | add (hue bar centre) | colour picker | `bar_centre` | DONE |
+| Main.cs 52278 | SPECIALFEATURE 6 (saturation) | colour picker | `colour_picker` | DONE |
+| Main.cs 52295 | add (saturation) | colour picker | `bar_centre` | DONE |
+| Main.cs 52317 | SPECIALFEATURE 7 (luminosity) | colour picker | `colour_picker` | DONE |
+| Main.cs 52334 | add (luminosity) | colour picker | `bar_centre` | DONE |
+| Main.cs 52356 | SPECIALFEATURE 8 (alpha, mode 252) | colour picker, `menuMode == 252` | `colour_picker` | DONE |
+| Main.cs 52373 | add (alpha, mode 252) | colour picker | `bar_centre` (inside the mode 252 block) | DONE |
+| Main.cs 52635 | add (music, `valuePosition` y 332) | volume sliders (`flag2`) | `value_bar_centre` | DONE |
+| Main.cs 52639 | SPECIALFEATURE 2 (music) | `inBar \|\| rightLock == 3` | `volume_sliders` | DONE |
+| Main.cs 52647 | add (sound, y 362) | volume sliders | `value_bar_centre` | DONE |
+| Main.cs 52651 | SPECIALFEATURE 3 (sound) | `inBar \|\| rightLock == 2` | `volume_sliders` | DONE |
+| Main.cs 52659 | add (ambient, y 392) | volume sliders | `value_bar_centre` | DONE |
+| Main.cs 52663 | SPECIALFEATURE 4 (ambient) | `inBar \|\| rightLock == 4` | `volume_sliders` | DONE |
+| Main.cs 52735 | add (background, `(sw/2 - 40, 412)`) | background slider (`flag3`) | `background_slider` | DONE |
+| Main.cs 52739 | SPECIALFEATURE 1 (background) | `inBar \|\| rightLock == 2` | `background_slider` | DONE |
+| Main.cs 52879 | add (item row, `!array && !array2`) | item rows (tail part 2) | `menu_tail_b.rs` row loop | DONE (not in the 9c6c list; needed for 52938, see gap 1) |
+| Main.cs 52941 | SetPosition(2000, centre + orbit) when the list is empty | `DrawMenu` end of the tail | `menu_tail_b.rs` `run_tail_b` | DONE (as `LinkPointOut`; the caller applies it) |
+| GamepadMainMenuHandler.cs 27 | SetPosition(2000, the same orbit) when `!CanRun` | handler `Update` (before the draw) | `trs_input` `main_menu_handler.rs` | DEFERRED 10a: the handler is in trs_input and has its own `menu_item_positions` (`Vec<(f32, f32)>`); not changed here |
+
+Every site of the tail is DONE; nothing in the tail is gated by mode. The tail runs for every frame of the menu, as in vanilla,
+so the picker, slider and row adds appear in whatever mode their branch is set (`show_colour_picker`, `flag2`, `flag3`, the item
+rows). Modes whose chain is not ported (`unhandled_mode`) have no rows and so only add what their own layout asks for.
+
+**Hand values** (1920 x 1080, English, the recorded textures ColorBar 178 x 16 and ColorSlider 11 x 25, `widgets_textures.txt`;
+Hue is taken as ColorBar's size in the fixture, as the 8g1i tests do; the Hue size itself is not re-measured here):
+- Colour page (mode 25, `aux_y2` 320; `num53 = 960 - 89 = 871`): bar centres `(num53 + 89, row + 8)` at rows 320, 346, 372:
+  (960, 328), (960, 354), (960, 380). Mode 252 adds (960, 406) at row 398. Stored values at UI scales 1.0, 1.5 and 2.0 are these
+  times the scale (`stored`, the handler's `Position * UIScale`, cs 71).
+- Volume (mode 26, `x = 960 - 40 + 37 = 957`, `num82 = 320`): value positions `(957, 332)`, `(957, 362)`, `(957, 392)`; the
+  list entries are `pos - (89, 0)`: (868, 332), (868, 362), (868, 392). The existing mode 26 drag test already hits (868, 332).
+- Background (mode 28, `num91 = 400`, `valuePosition` (920, 412)): entry (831, 412).
+- Point 2000 (mode 888: no rows, no picker): `GlobalTimeWrappedHourly` 0 gives `(960 + 30, 540 + 20) = (990, 560)`; stored
+  (990, 560), (1485, 840) at 1.5, (1980, 1120) at 2.0. At 0.125 hours: cos(pi/4) = 0.70710678 and sin(pi/2) = 1, so
+  (981.213, 575) (stored 1.5: 1471.82, 862.5).
+
+**Tests** (`timeout 100 cargo test --release --lib -p <crate>`)
+- `trs_ui`: 1205 passed, 0 failed (1199 before; +6 in `menu_tail_b::point_tests`: the colour page centres at three scales and
+  the mode 252 alpha centre, the hue and luminosity hovers (5, 7), the volume centres and feature 2, the background centre and
+  feature 1, point 2000 at 0.125 h, point 2000 at 0 h). The existing tests pass unchanged (the new outputs are empty or unused there).
+- `trs_input`: 642 passed, 0 failed, 4 ignored (unchanged). `trs_client`: 158 passed, 0 failed (unchanged).
+- `cargo build --release --workspace` (from `rust/`): exit 0.
+
+**Caller inputs and outputs**
+- Inputs: `TailInput::global_time_hourly` (new; the caller sets `Main.GlobalTimeWrappedHourly`; left at 0 it puts point 2000 at
+  the same place as vanilla's time 0 only). No caller in trs_client builds `TailInput` yet (no UI driver before 10a).
+- Outputs: `MenuFrame::menu_item_positions` (pre-`UIScale`, the C# argument; the handler multiplies by `UIScale`),
+  `MenuFrame::shortcuts` (the picker, slider and background writes come in the order of the C# writes, after the 9c6b mode 17
+  write), `MenuFrame::link_points` (point 2000, convert with `UiLinkNavigator::set_position(out, id, position, ui_scale)`, 9c4c).
+- Client-kept structs: none new.
+
+**Not run**
+- No T3 dump of these positions against vanilla's `SetPosition` and `Add` lines at three UI scales (the probe has no hook for the
+  menu tail's lists yet; owed in the final probe pass, as 9c4c, 9c5b, 9c6 and 9c6b).
+- No C# build (no C# changed), no probe, oracle, sweep or play test.
+
+**Gaps and open questions**
+1. The item row add (52879) is outside the 9c6c list, and I added it: vanilla's point 2000 is set only when the list is empty,
+   and the rows are the list's last entries, so without them point 2000 would be set in every row menu. Say if you want it
+   left to 10a instead.
+2. The hue size is the fixture's ColorBar size (178 x 16), not a measured `TextureAssets.Hue` size; the picker's centres depend
+   on it (`num53` and the `+ 8` in y). Measure it with the texture dump before the T3 run.
+3. `GamepadMainMenuHandler.Update` also sets point 2000 when `CanRun` is false (cs 27); the handler (trs_input) owns that line and
+   its own list. Its `!CanRun` branch and this tail point 2000 write the same id; the caller must apply the one the frame wants
+   (vanilla writes both, the second wins). Not decided here.
+4. `TailInput::global_time_hourly` is a new caller input; its default 0 is a fixture value, not the game's clock.
+
+**Vanilla differences:** none intended. The item-row add and point 2000 are the same arithmetic as the C# (float order kept:
+`(y + half * scale) + offset`, and `sin(t * 2pi * 2)`).
+
+**Handoff**
+- The menu tail's gamepad lines are done. The 10a caller applies `MenuFrame::shortcuts` in order, `MenuFrame::link_points` with
+  `set_position`, and feeds `menu_item_positions` to `main_menu_handler.rs` (its `Vec<(f32, f32)>` takes the `[f32; 2]` list).
+- Open for the caller: gap 3 (which point 2000 the frame keeps), and the texture sizes (gap 2) for the T3 run.
