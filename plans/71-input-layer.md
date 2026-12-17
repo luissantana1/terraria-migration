@@ -2568,3 +2568,110 @@ owns it with the config). None is in the snapshot.
 ## Coordinator notes after 9d1 (2026-12-17)
 - Escape during a rebind listen is bound as a normal key (vanilla has no cancel): matches vanilla, no decision.
 - Save timing of `input profiles.json`: the port writes after each controls change; vanilla only in `Main.SaveSettings` (Main.cs 4308). Same text, different timing. DEFAULT = vanilla timing: 9f2 moves the save to the settings-save point (no decision needed; the user may override at the 9f1 checkpoint).
+
+## 9e1 status (2026-12-17)
+
+Code commit f41dce8 (explicit paths). This status: a second commit. Scope as the split table's row 9e1 (not split): kinds 2-10
+live drivers and the click router. No vanilla change, no snapshot, no new input bit, no CALL op, no command kind, no wire
+change (kinds 2-10 are the `player.rs` 1807-1884 formats, reused as they are). No new external dependency. One workspace-internal
+edge: `trs_client` -> `trs_input` (for `RawInput`/`Keys`; `trs_input` has no dependencies, so no cycle). The FNA source was not read.
+
+**Files**
+- `rust/crates/trs_client/src/senders.rs` (new): `CommandQueue` (push, `len`, `is_empty`, `fill(&mut PlayerLocalInput)`: copies
+  waiting records into the free slots after `command_count`, at most 4 in total, FIFO, the rest stays queued); `shop_facts_word`,
+  `shop_buy_record`, `shop_buy_from_out` (kind 10); `inv_sort_record` (kind 9); `chest_button_from_out` (kind 8, buttons 0-4 only).
+- `rust/crates/trs_client/src/click_router.rs` (new): `ClickClocks` (`end_draw`, `pause`, `left_press`, `right_press`,
+  `consume_left`), `mouse_buttons(&RawInput)`, `shift_held`, `control_held`, `SlotFacts`, `RouteInput`, `ClickRouter`
+  (`route_slot`: kinds 2, 3, 4, 5, 6; `route_inventory_sort`: kind 9).
+- `rust/crates/trs_client/src/lib.rs`: `pub mod click_router; pub mod senders;`. `Cargo.toml` and `rust/Cargo.lock`: the `trs_input` edge.
+- `item_inputs.rs`: not changed. Its record builders (`slot_left_record`, `slot_right_record`, `slot_alt_record`,
+  `slot_toggle_record`, `slot_equip_record`, `chest_button_record`) are reused as they are.
+
+**Tests (all run, all pass)**
+- `cargo build --release --workspace`: finished, no errors.
+- `timeout 100 cargo test --release --lib -p trs_client`: 128 passed, 0 failed (the 17 new ones: 6 in `senders`, 11 in `click_router`).
+- `senders`: the queue copies at most 4 and carries 2 records to the next tick with the new one behind them (push order kept, none
+  dropped); the queue fills only the free slots after `command_count`; the shop word (cursor override 2 sets bit 16; the 0x1_0005
+  fixture of `u56_slot.rs` kind 10 test); a shop candidate gives the same ints as that fixture; the sort record carries only the
+  pending bit; the chest out maps buttons 0-4 and no others (5 and 6 are the client's rename).
+- `click_router`: the clocks give an edge only after a free draw (not at start, not while held, not after a pause); a plain left
+  press equals `slot_left_record` with the boolean flags; kind A (favourite) needs the edge, `cursorOverride == 3` and
+  `canFavoriteAt`; kind D (trash, action 6) with the menu flag; the chat click (cursor 2) pushes no left record; kind C carries the
+  stack-split clocks (equal to `slot_right_record`); kind E for the equipment branch; contexts other than 0 and 2 push nothing;
+  the sort button: outside the box nothing, inside on an edge kind 9 and the release consumed, held next tick nothing, pending
+  keeps the release and sets the flag, the gate and `IgnoreMouseInterface` close it.
+
+**Client-kept structs (UI only, none in the snapshot)**
+- `ClickClocks` (new, 9e1): `Main.mouseLeftRelease` (Main.cs 1764) and `Main.mouseRightRelease` (Main.cs 1766). Set by
+  `end_draw` = `!mouseLeft`, `!mouseRight` at the end of the draw (Main.cs 63830-63838; the same values at 63508 and 63546).
+  Cleared by the pause (17323-17324), by the sort click (42778-42780) and by the consumed clicks listed in the gaps. Start `false`
+  (static bool).
+- `StackSplitClocks` (8d2a, reused): `stackSplit`, `stackDelay` (Main.cs 1778), `stackCounter`, `timesTriedToFastStack` (63172),
+  `superFastStack`, `quickCraftStackSplit` (update 63840-63848). The shop and kind C records read it; no change here.
+- `cursorOverride`: a caller value (the hover code's `ItemSlot.OverrideHover` sets it; `trs_ui/src/cursor.rs` 87 holds it for the
+  cursor). The router takes it as an input; nothing in `trs_client` produces it yet.
+- `mouseLeft` / `mouseRight`: the caller passes `Triggers.Current.MouseLeft` / `MouseRight` (PlayerInput.cs 905 gives
+  `Main.mouseLeft`). `mouse_buttons(&RawInput)` reads the raw XNA buttons 0 and 1 instead; use it only in a harness with no binds.
+
+**Caller inputs and outputs**
+- In (per tick, from the UI and the snapshot): the hovered slot (`context`, `slot`) and its `SlotFacts` (stack, `CanBeEquipped`,
+  dye, `OpenableBag`, `HasItemSwap`, `canFavoriteAt`, `canItemSwapAt`) from `item_inputs::SlotInput`; the mouse buttons; `cursorOverride`;
+  shift and control (`RawInput.keys` through `shift_held`/`control_held`); `UsingGamepadUI`; `LocalPlayerHasPendingInventoryActions`;
+  `mouseItem` cannot stack and fits-ammo; `itemAnimation`, `itemTime`; `ShiftInUse` with a valid tile entity; the menu-open and
+  Journey flags; the mouse position and `IgnoreMouseInterface` for the sort button; the `ChestPanelOut`, `ShopPanelOut`,
+  `InventorySortOut` of the frame.
+- Out: records pushed into a `CommandQueue`, then `fill(&mut PlayerLocalInput)` once per tick (at most 4); `route_slot` returns the
+  count pushed; `route_inventory_sort` returns true when it pushed kind 9.
+
+**Vanilla lines these follow:** `ItemSlot.Handle` 560-570 (LeftClick and RightClick every frame, MouseHover after); `LeftClick`
+886-925 (pending return, `newAndShiny = false`, `flag = mouseLeftRelease && mouseLeft`, `OverrideLeftClick` only on that flag,
+`PickItemMovementAction` and the `num != 3 && !flag` return); `OverrideLeftClick` 702-740 (cursor 2 chat, 3 favourite or loadout
+share, 6 trash); `RightClick` 1614-1680 (pending, `itemAnimation`, shop context 15, `!mouseRight` return after the clear, openable
+bag, item swap, equip branch, `stackSplit > 1` return); sort button Main.cs 42771-42796 (hover box 534..=564, 244..=274, click
+`mouseLeft && mouseLeftRelease`, `mouseLeftRelease = false`, sound 12).
+
+**What was NOT run:** no live driver against the sim or the oracle, no probes, no batteries, no game, no hash checks (compile-only,
+per the brief). No C# build (no C# or rewriter change).
+
+**Gaps and differences (to decide or to close in 9f1)**
+1. **Kind 7 (`HIDE_TOGGLE`) is not routed.** `trs_ui` has no hide-icon out event (none found by grep); the builder `slot_hide_record`
+   exists. Needs the out event first.
+2. **The cursor-6 choice is the caller's.** The router sends kind D when `cursorOverride == 6`; the producer (vanilla's
+   `OverrideHover` and `GetAlternateClickAction`) is not ported in `trs_client`.
+3. **Chat click (cursor 2) pushes nothing.** `ChatManager.AddChatText` is a client effect owned by step 8e2m; the click is consumed
+   in vanilla and not in the router (no release change).
+4. **Only contexts 0 and 2 are routed.** Equipment contexts 3, 4, 32, the shop's left click (context 15) and the chest's slot clicks
+   push nothing. Kind C for context 15 is the shop out's kind 10 instead.
+5. **In-frame consumption by the sim is not modelled.** Vanilla's branches clear `mouseRightRelease` and `mouseLeftRelease` in the
+   same frame (ItemSlot.cs 1780, 1986, 4226; Main.cs 42135, 42161) so later UI in the frame sees no press. The sim cannot write the
+   client clocks. 9f1 must decide how the executor's DONE result returns the consumed flags (or the router must read the outcome).
+6. **Records every hovered tick (design choice).** Vanilla calls `LeftClick` and `RightClick` every frame for the hovered slot
+   (`Handle`), and `RightClick` clears `newAndShiny` before its button test, so the router sends kinds B and C each tick while a
+   slot is hovered; the sim's branches test the flags. Cost: two records per hovered tick. With a chest button, a shop buy or the
+   sort in the same tick the count can exceed 4, which the carry-over absorbs (tested) but a sustained backlog would lag. Reconsider
+   if the 9f1 check shows an effect on a press-free tick.
+7. **Sort click with pending actions.** Vanilla's hover needs `!pending`, so no click runs then. The router still sends kind 9 with
+   the pending flag on a press in the box (the wire says the flag is the pending bit), and does not consume the release. The sim must
+   decline on the flag. Decision needed only if the sim does not.
+8. **Double-click: none.** Vanilla's `ItemSlot.cs` has no double-click handler (grep: no match); a click is a press edge
+   (`mouseLeft && mouseLeftRelease`). The router has no double-click window either. Shift-click is the flag `SLOT_L_FLAG_SHIFT_HELD`
+   (decision 36), not a timing.
+9. **The 8d battery fixtures were not found.** A grep for `battery` in `trs_client` and `trs_ui` finds no fixture file. The tests
+   check each kind against the `item_inputs` builders with the same facts and literal ints, which is the closest available.
+10. **`mouse_buttons` takes raw buttons, vanilla takes `Triggers.Current`.** See the client-kept list.
+
+**Vanilla differences:** none intended. Gameplay is the sim's; the client sends the same facts vanilla's branches test. Gap 5 is
+the point most likely to differ (a second press in one frame); gap 6 is a cost, not an effect.
+
+**Open questions:** (a) gap 5: how the consumed release flags return from the sim (a DONE field or a router-side rule);
+(b) gap 6: keep the every-hovered-tick records, or send only with a button held (the `newAndShiny` clear would then need another path);
+(c) gap 1: whether kind 7 is wanted before the hide-icon out event exists.
+
+**Handoff to 9e2 and 9f1**
+- Per tick, in this order: the UI runs and writes its out events (`ChestPanelOut`, `InventorySortOut`, `ShopPanelOut`); then
+  `ClickRouter::route_inventory_sort` (before the slot routing, as Main.cs 42778 is in the inventory draw); then
+  `route_slot` for the hovered slot; then `chest_button_from_out`, `shop_buy_from_out` into the queue; then `queue.fill(&mut input)`.
+  At the end of the draw: `router.clocks.end_draw(mouse_left, mouse_right)`. On a pause: `router.clocks.pause()`.
+- 9e2 (kinds 11-12) reuses `CommandQueue` and `ClickClocks`; the craft click and the reforge click are new out events (`CraftingPanelOut`
+  has none today).
+- 9f1 must settle gap 5 before the `TRS_INPUT=1` harness is trusted for clicks, and wire `Triggers.Current` into `mouseLeft`/`mouseRight`.
