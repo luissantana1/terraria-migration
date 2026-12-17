@@ -10,3 +10,6 @@ publish.workspace = true
 # The `.map` file's tile stream is a raw deflate (.NET `DeflateStream`, no zlib header): flate2's `DeflateEncoder` and
 # `DeflateDecoder` (plan 70 decision 122; default features, `miniz_oxide` backend).
 flate2 = "1.1.10"
+# Workspace-internal (plan 70, 8h6c): `scene_metrics_music` converts the scan's result into `trs_audio::music_scene`'s caller
+# structs. trs_audio has no dependencies, so there is no cycle and no external crate is added.
+trs_audio = { path = "../trs_audio" }

@@ -13,9 +13,15 @@ pub mod map_option;
 pub mod map_render;
 pub mod map_world;
 pub mod rng;
+pub mod scene_metrics;
+pub mod scene_metrics_music;
+pub mod scene_metrics_scan;
 pub mod tables;
 pub mod tile;
 pub mod wld;
+
+#[cfg(test)]
+mod scene_metrics_tests;
 
 pub use tile::Tile;
 

@@ -572,6 +572,7 @@ name = "trs_world"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "trs_audio",
 ]
 
 [[package]]
