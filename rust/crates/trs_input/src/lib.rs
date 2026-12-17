@@ -38,6 +38,7 @@ pub mod enums;
 pub mod gamepad;
 pub mod input_state;
 pub mod input_update;
+pub mod instructions;
 pub mod key_config;
 pub mod player_input_profiles;
 pub mod preferences;
