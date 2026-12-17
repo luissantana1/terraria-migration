@@ -3567,8 +3567,8 @@ deliberate difference from vanilla (it changes nothing visible, since `GetPositi
 | ItemSlot.cs 2780 | gamepadPointForSlot (contexts 0-57, 100-129, 180-189, 300-314 at most of the slot draws, 5000-5118) | `ItemSlot.Draw` | `slot.rs` `draw_inventory_slot` (no point input) | PARTIAL: function `slot_link_point` DONE and tested; the call site is DEFERRED (gap 2) |
 
 The Main.cs count above is 41 sites (5 NPC chat, 17 inventory, 6 hair, 9 clothes, 4 others); with ItemSlot.cs 2780 it is 42.
-The DONE rows are 302, 308, the info icons, the builder toggles and the two side icons; 4 of the 42 are done in full, plus the
-ItemSlot function.
+Six of the 42 sites are DONE (302, 308, the info icons, the builder toggles and the two side icons: Main.cs 42770, 46553,
+48301, 48663, 43456, 43496); the ItemSlot function is written, its call site is not.
 
 **Shortcuts writes in the in-scope draws**
 - `INFOACCCOUNT` (Main.cs 48309): DONE, `InfoOut::icon_count` (existing field; the caller writes `Shortcuts.INFOACCCOUNT` from it).
