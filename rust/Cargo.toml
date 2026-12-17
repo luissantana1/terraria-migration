@@ -14,6 +14,8 @@ members = [
     "crates/trs_present",
     # The UI core: element tree and layout, events, layers (plan 70, step 8b2).
     "crates/trs_ui",
+    # Audio decisions and the mixer, pure Rust, no SDL (plan 70, step 8h).
+    "crates/trs_audio",
 ]
 # A plain `cargo build` / `cargo test` (the tools/*.sh scripts) still builds only the game library; the client needs
 # `-p trs_client` or `--workspace`.

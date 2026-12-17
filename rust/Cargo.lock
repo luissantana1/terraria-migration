@@ -497,6 +497,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "trs_audio"
+version = "0.1.0"
+
+[[package]]
 name = "trs_client"
 version = "0.1.0"
 dependencies = [

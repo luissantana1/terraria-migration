@@ -1,0 +1,9 @@
+[package]
+name = "trs_audio"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+# Audio decisions and the mixer (plan 70, step 8h; PLATFORM_ARCHITECTURE.md section 8). Pure Rust over buffers and
+# caller structs: no SDL, no device, no dependency. The SDL3 output lives in `trs_platform` behind a feature.
+[dependencies]
