@@ -855,6 +855,11 @@ pub fn run_page_script(text: &str) -> Result<Vec<String>, String> {
         } else {
             apply_state(&mut env.host, &row.values)?;
             out.push(format!("state {}", row.name));
+            // Probe run C2: `NewCraftingUI.OnActivate` calls `UILinkPointNavigator.ChangePage(24)` when the window opens
+            // (NewCraftingUI.cs 911-921), so page 24 is entered (its EnterEvent sets the point, NewCraftingUI.cs 273-282).
+            if row.values.iter().any(|(k, v)| k == "new_crafting" && v == "1") {
+                nav.page_mut(24).expect("registered page").enter(&mut env);
+            }
             for id in ids {
                 let page = nav.page_mut(id).expect("registered page");
                 if page.is_valid(&mut env) {
@@ -863,11 +868,6 @@ pub fn run_page_script(text: &str) -> Result<Vec<String>, String> {
             }
         }
         for id in ids {
-            // Probe run C2: `NewCraftingUI.OnActivate` calls `UILinkPointNavigator.ChangePage(24)` when the window opens
-            // (NewCraftingUI.cs 911-921), so page 24 is entered (its EnterEvent sets the point, NewCraftingUI.cs 273-282).
-            if row.values.iter().any(|(k, v)| k == "new_crafting" && v == "1") {
-                nav.page_mut(24).expect("registered page").enter(&mut env);
-            }
             let page = nav.page_mut(id).expect("registered page");
             out.extend(dump_page(page, &mut env));
         }

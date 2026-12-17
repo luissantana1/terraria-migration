@@ -187,6 +187,10 @@ public static class UiLinkProbeProgram
 		SetStatic(typeof(Terraria.Main), "npcShop", 0);
 		Terraria.Main.InReforgeMenu = false;
 		SetCreativeEnabled(false);
+		SetBannersAvailable(false);
+		SetHairstyleCount(-1);
+		// Probe run C2: the crafting grid setting (Player.Settings.CraftingGridControl, Player.cs 363) starts Modern.
+		Terraria.Player.Settings.CraftingGridControl = Terraria.Player.Settings.CraftingGridMode.Modern;
 		Terraria.Main.GameMode = 0; // a no-op with no world file (GameMode setter); the read-back shows it
 		Terraria.Main.netMode = 0;
 		Terraria.Main.teamBasedSpawnsSeed = false;
@@ -266,7 +270,10 @@ public static class UiLinkProbeProgram
 				// 9c5: set through the game's fields; chest_ui (Main.ChestOrShopUIVisible), in_pip_crafting (Main.InPipCrafting),
 				// banners (BannerClaimingUI.AnyAvailableBanners), hair_styles (the unlocked hairstyles) and rec_start
 				// (CraftingUI.recStart) are computed by vanilla: the read-back shows the value (no setter here).
-				case "chest_ui": case "in_pip_crafting": case "banners": case "hair_styles": case "rec_start": case "craft_classic": break;
+				case "banners": SetBannersAvailable(n != 0); break;
+				case "hair_styles": SetHairstyleCount(n); break;
+				case "craft_classic": Terraria.Player.Settings.CraftingGridControl = n != 0 ? Terraria.Player.Settings.CraftingGridMode.Classic : Terraria.Player.Settings.CraftingGridMode.Modern; break;
+				case "chest_ui": case "in_pip_crafting": case "rec_start": break;
 				case "hair": Terraria.Main.hairWindow = n != 0; break;
 				case "clothes": Terraria.Main.clothesWindow = n != 0; break;
 				case "in_guide": Terraria.Main.InGuideCraftMenu = n != 0; break;
@@ -409,6 +416,20 @@ public static class UiLinkProbeProgram
 		}
 	}
 
+	// Probe run C2: `hair_styles=N` is the unlocked list of Main.Hairstyles (the public AvailableHairstyles, read by the hair
+	// pages, UILinksInitializer.cs 1397 and 1439 use its Count): styles 0..N-1. N < 0 restores the start list, which is copied
+	// the first time (the game's own RebuildList state before any row).
+	private static List<int> hairstyleStart;
+
+	private static void SetHairstyleCount(int n)
+	{
+		List<int> list = Terraria.Main.Hairstyles.AvailableHairstyles;
+		if (hairstyleStart == null) hairstyleStart = new List<int>(list);
+		list.Clear();
+		if (n < 0) list.AddRange(hairstyleStart);
+		else for (int i = 0; i < n; i++) list.Add(i);
+	}
+
 	// Probe run C3: the advisor key. HasSpaceForControllerAchievementAdvisor needs a card that is achievable and not completed
 	// (AchievementAdvisor.HasAvailableCardToDisplay, AchievementAdvisor.cs 185-196): the cards of Initialize are the start list;
 	// 1 puts them back, 0 empties the list (no card, the same result as every card completed).
@@ -424,6 +445,19 @@ public static class UiLinkProbeProgram
 		System.Collections.IList list = (System.Collections.IList)AdvisorCardsField().GetValue(Terraria.Main.AchievementAdvisor);
 		list.Clear();
 		if (on) foreach (object card in advisorCardsStart) list.Add(card);
+	}
+
+	// Probe run C2: `banners` is the claimable banner counts of BannerSystem (private static claimableBanners, the state that
+	// BannerClaimingUI.UpdateAndGetClaimableItemsCount reads, BannerSystem.cs 128 and BannerClaimingUI.cs 200-226). One
+	// claimable banner (index 1) when on; then vanilla's own private update sets AnyAvailableBanners, as one tick does.
+	private static void SetBannersAvailable(bool on)
+	{
+		FieldInfo counts = typeof(Terraria.GameContent.BannerSystem).GetField("claimableBanners", BindingFlags.NonPublic | BindingFlags.Static);
+		ushort[] values = (ushort[])counts.GetValue(null);
+		System.Array.Clear(values, 0, values.Length);
+		if (on) values[1] = 1;
+		MethodInfo update = typeof(Terraria.UI.BannerClaimingUI).GetMethod("UpdateAndGetClaimableItemsCount", BindingFlags.NonPublic | BindingFlags.Instance);
+		update.Invoke(Terraria.Main.bannerUI, null);
 	}
 
 	private static void SetStatic(Type type, string name, object value)
