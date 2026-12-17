@@ -618,6 +618,8 @@ pub struct LiveAudio {
     pub audio: ClientAudio,
     mixer: Arc<Mutex<Mixer>>,
     streams: MusicStreams,
+    /// Blocks the audio thread rendered as silence because the control thread held the mixer (see [`render_try`]).
+    contended: Arc<std::sync::atomic::AtomicU64>,
     decoder: Option<DecoderThread>,
     /// Why the music is off, when it is (missing files).
     pub music_error: Option<String>,
@@ -660,7 +662,7 @@ impl LiveAudio {
             }
         };
         let audio = ClientAudio::new(Box::new(sound), music, volumes, seed);
-        LiveAudio { audio, mixer, streams, decoder, music_error }
+        LiveAudio { audio, mixer, streams, contended: Arc::new(std::sync::atomic::AtomicU64::new(0)), decoder, music_error }
     }
 
     /// The block source for the platform's stream: the mixer's voices plus the streamed music, then the master volume
@@ -668,15 +670,36 @@ impl LiveAudio {
     pub fn render_source(&self) -> impl FnMut(&mut [f32; trs_audio::mixer::BLOCK_SAMPLES]) + Send + 'static {
         let mixer = self.mixer.clone();
         let streams = self.streams.clone();
-        move |out| {
-            let mut m = mixer.lock().unwrap_or_else(|e| e.into_inner());
-            m.render_block_with(out, |b| streams.mix_into(b));
-        }
+        let contended = self.contended.clone();
+        move |out| render_try(&mixer, &streams, &contended, out)
+    }
+
+    /// Blocks the audio thread skipped (silence) because the mixer was locked by a control call.
+    pub fn contended_blocks(&self) -> u64 {
+        self.contended.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     pub fn decoder_running(&self) -> bool {
         self.decoder.is_some()
     }
+}
+
+/// One audio-thread block. Real-time rule (plan 70, 8h): the callback never blocks. The mixer is taken with `try_lock`;
+/// when the control thread holds it (a start, stop or parameter call, a few microseconds) the block is silence and
+/// `contended` counts it, as [`MusicStreams::mix_into`] does for its rings. No command is lost: the control thread's
+/// calls wait for the lock (they are not on the real-time path) and apply to the next block. A poisoned lock is taken over.
+fn render_try(mixer: &Mutex<Mixer>, streams: &MusicStreams, contended: &std::sync::atomic::AtomicU64, out: &mut [f32; trs_audio::mixer::BLOCK_SAMPLES]) {
+    use std::sync::TryLockError;
+    let mut m = match mixer.try_lock() {
+        Ok(g) => g,
+        Err(TryLockError::Poisoned(e)) => e.into_inner(),
+        Err(TryLockError::WouldBlock) => {
+            out.fill(0.0);
+            contended.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            return;
+        }
+    };
+    m.render_block_with(out, |b| streams.mix_into(b));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1265,5 +1288,26 @@ mod tests {
             live.audio.tick(&inputs(&scene, &tracker, true));
         }
         assert_eq!(live.audio.music_state().cur_music, 51);
+    }
+
+    /// The contended path with no device: while the control side holds the mixer the block is silence and counted,
+    /// the voice is not consumed, and the command made before the contention is heard in the next block.
+    #[test]
+    fn render_never_blocks_on_a_held_mixer() {
+        let (mut be, mixer) = mixer_backend(Arc::new(Mutex::new(Vec::new())));
+        let a = be.create(SoundHandle(0)).unwrap();
+        be.play(a);
+        let streams = MusicStreams::new(StreamConfig::default());
+        let contended = std::sync::atomic::AtomicU64::new(0);
+        let mut out = Box::new([1.0f32; trs_audio::mixer::BLOCK_SAMPLES]);
+        {
+            let _held = mixer.lock().unwrap();
+            render_try(&mixer, &streams, &contended, &mut out);
+        }
+        assert!(out.iter().all(|x| *x == 0.0));
+        assert_eq!(contended.load(std::sync::atomic::Ordering::Relaxed), 1);
+        render_try(&mixer, &streams, &contended, &mut out);
+        assert_eq!(contended.load(std::sync::atomic::Ordering::Relaxed), 1);
+        assert!(out.iter().any(|x| *x != 0.0), "the start made before the contention plays");
     }
 }
