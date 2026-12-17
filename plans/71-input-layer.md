@@ -6228,3 +6228,98 @@ Open items from this pass:
 - The 3 shop-row lines of page 13 (point 2700) throw in vanilla (Main.instance.shop is not set in the probe); they are not compared.
 - The alternate-click table (GetAlternateClickAction) and the QuickMount build and fast-use entries are the caller's; the Rust fixtures do not model them, so the comparer removes them from the vanilla side and counts them. Modelling them is a gap, not a match.
 - Verdict per row (decided from C#): the page 24 and page 9 late-text residuals are Rust gaps (vanilla text is the reference); no Rust code was changed for them in this pass.
+
+## Probe pass E3d status (2026-12-17)
+
+Scope: group 2 of the owed producer dumps at UI scales 1.0, 1.5 and 2.0 (vanilla draw against the Rust `stored(ui_scale)`):
+builder toggles 6000+ (the two instance draws), info icons 1558+ (DrawInfoAccs), the inventory-level producers (stack 301, sort 302,
+buffs 9000+, advisor 1570, inside Main.DrawInventory), side icons (the block replacer 6000 and torch swapper 6001, inside the builder
+draw) and the slot points (ItemSlot.Draw: coins, ammo, armor, dye, misc dyes, chest, bank, shop, trash, reforge, guide). Code commit
+bf7884e (explicit paths: `csharp/spike/headless/LinkPointScaleProbe4.cs`, `tools/build-linkpoint-probe4.sh`,
+`rust/crates/trs_input/src/item_slot_gamepad.rs`, `rust/crates/trs_ui/src/link_points.rs`, `rust/crates/trs_ui/src/stack_to_chests.rs`,
+`rust/crates/trs_ui/tests/inworld2.rs`); this status is the second commit. Scratch only: the probe built from the real `host/`,
+`csharp/` and `tools/` sources into `reports/linkpoint-probe4/` (gitignored) and ran from a scratch copy of the Mono run folder
+(`scratchpad/e3run4`, exe and launcher renamed to `LinkPointScaleProbe4`). No real saves, sandbox or `input profiles.json`. The run
+exited rc 0 (`[draw-probe] done`); no processes left by this pass.
+
+**What was done.** `LinkPointScaleProbe4.cs` (entry `LinkPointScaleProbe4Program.Main`, the E3b recorder: the points are set to a
+NaN sentinel before each draw and read after it; `Points[id].Position = Position * UIScale`). The UI scale is set through the
+private `_uiScaleUsed`, as in E3/E3b. The cases (all instance draws called on `Main.instance` by reflection, the Rust inputs of
+inworld2.rs: screen 1152 x 864, mouse (300, 200), no hover, nothing carried, map style 1 unless the case says otherwise):
+- `builder_all`: `DrawBuilderAccToggles(10, 77)` (Main.cs 48691) with `playerInventory`, every accessory and the torch swapper on,
+  `builderAccStatus` = [0,1,0,1,1,2,3,0,1,1,1,0]; it calls `DrawBlockReplacementIcon` (43627) and `DrawTorchBiomeSwapIcon` (43667).
+- `builder_ruler`: the same with only the ruler on (no torch swapper).
+- `info_closed` / `info_open`: `DrawInfoAccs` (48048) with the watch 3 and compass 1, the inventory closed and open (horizontal icons).
+- `inventory`: `Main.DrawInventory` (42072) with `playerInventory`, the default player (page 0, no buffs).
+- `buffs`: the same on page 2 (`EquipPageSelected = 2`, `EquipPage = -1`, the tab code sets the page from it, Main.cs 43975), eight
+  buffs in slots 0-7 (types 1-8).
+- `advisor_narrow`: the same on an 800 x 600 screen (the advisor card is drawn in the grid only when `CanDrawAboveCoins` is false).
+- `slot_*`: `ItemSlot.Draw(spriteBatch, inv, context, slot, (20, 20))` on empty items, at each context of DrawInventory and the
+  shop/chest/bank/trash/reforge/guide draws; the dump prints every registered point the draw set (id and position).
+
+**Results**
+
+| Producer | Scales compared | Matched | Fixed | Residual |
+|---|---|---|---|---|
+| Builder toggles 6000-6011 incl. the side icons 6000/6001 (`builder_all`, `builder_ruler`) | 1.0, 1.5, 2.0 | 2 cases x 12 ids x 3 scales, and the counts (BUILDERACCCOUNT 12 and 2) | none (the Rust fixture is the real size for BlockReplace_0 72 x 22, Extra_211 104 x 24, BuilderIcons 160 x 32) | none |
+| Info icons 1558-1569 (`info_closed`, `info_open`) | 1.0, 1.5, 2.0 | 2 cases x 12 ids x 3 scales, INFOACCCOUNT 2 | none (InfoIcon_13 18 x 18 as the fixture) | none |
+| Stack to chests 301 (`inventory`, `buffs`, `advisor_narrow`) | 1.0, 1.5, 2.0 | 3 cases x 3 scales | **fixture**: `stack_to_chests.rs` tests used 40 x 40 for the chest stack textures; the real `ChestStack_0-3` is 32 x 30 (vanilla 42848-42849 reads it: 498 + 32 x 0.75 = 522, 244 + 30 x 0.75 = 266.5). The hit box is now 498..530 by 244..274 (`<= num81 + num83`, inclusive) | none (the dump used the real size) |
+| Sort 302 (`inventory`, `buffs`, `advisor_narrow`) | 1.0, 1.5, 2.0 | 3 cases x 3 scales | none | none |
+| Buffs 9000-9007 (`buffs`) | 1.0, 1.5, 2.0 | 8 x 3 values | none in the producer; see the note on `num20` below | none |
+| Advisor card 1570 (`advisor_narrow`) | 1.0, 1.5, 2.0 | 3 of 3 | none | the card position input (num41 708, num42 463) is the vanilla intermediate of the 800-wide case (see the limits) |
+| Slot points (`slot_*`, 27 draws incl. the hotbar -1) | 1.0, 1.5, 2.0 | ids: 27 of 27 (one representation: vanilla records nothing for the hotbar point -1, the Rust dump writes `id=-1`); positions 53.15 / 79.725 / 106.3 for every context | **fixture**: `link_points.rs` hand-value test used a 56 x 56 background; the real `Images/Inventory_Back*` is 52 x 52 (52 x 0.85 x 0.75 = 33.15, so the point is 20 + 33.15 = 53.15). The test now uses 52 and the vanilla values | none |
+
+Vanilla (`scratchpad/e3run4/run.out`, the `[lp4] scale=... case=...` lines; extracted to `scratchpad/e3d-group2-vanilla.txt`, 336
+lines) against the Rust dump (`TRS_LINKPOINT_DUMP4=scratchpad/e3d-group2-rust.txt`, the same 336 lines): `scratchpad/e3d-compare.py`
+compares them as float32 values (Mono's `R` prints 9 digits): **0 differences** (216 unset, 120 set). The slot ids: the vanilla
+lines (`scratchpad/e3d-slot-ids-vanilla.txt`) and the Rust ids (`scratchpad/e3d-slot-ids-rust.txt`, `write_group2_slot_point_ids`)
+differ only in the hotbar line (vanilla records nothing, Rust `id=-1`).
+
+Sample vanilla values at scale 1: 6000 (15.6, 37.3), 6001 (16.9, 62.6), 6002 (12.1, 79.1) in `builder_all`; 1558 (882.5, 365.5) and
+1559 (882.5, 387.5) closed, 1558 (872.5, 365.5) and 1559 (892.5, 365.5) open; 301 (522, 266.5), 302 (556.5, 266.5); 9000 (1098, 451);
+1570 (593, 488) at 800 wide; slot 0 (53.15, 53.15).
+
+**Probe setup needed for DrawInventory (state the probe adds that the game has from its world and init; none of them changes a
+link value, the dump checks the link points only).** The probe calls `Recipe.SetupRecipeGroups`, `Recipe.SetupRecipes`,
+`ContentSamples.Initialize`, `MapHelper.Initialize` and the private `Initialize_Items` (Main.Initialize, Main.cs 6620, 6732, 6778-6783,
+6878), creates the empty world arrays (projectiles, npcs, items; no chest objects), sets `maxTilesX/Y` to 0 for the inventory cases
+(no world: the nearby-chest tile scan runs over no tiles; the Rust fixture has no chests), sets `CreativeMenu._initialized` (its
+Initialize needs the creative power textures, which the probe's texture table does not load; with difficulty not 3 vanilla's
+`CreativeUI.Draw` only sets `Enabled = false` after Initialize), and `AchievementAdvisor.LoadContent()` (the advisor's textures).
+`Lang.InitializeLegacyLocalization` and `LanguageManager.SetLanguage(DefaultCulture)` as LinkPointScaleProbe3 does.
+
+**Fixes (Rust, tests only; no producer code changed).** (1) `stack_to_chests.rs` fixture 40 x 40 -> 32 x 30 with the hit-test and
+link expectations (522/266.5, 783/399.75, 1044/533). (2) `link_points.rs` slot hand value 56 -> 52 (53.15, 79.725, 106.3). Both
+were fixture sizes, not a producer difference: the producers read the texture size, and the real sizes are the ones in the E3
+list. The probe's own draws use the real sizes.
+
+**Tests.** `cargo test --release --lib -p trs_ui -- stack_to_chests inventory_icons equip_page_buffs achievement_advisor inworld`:
+94 passed, 1 ignored. `cargo test --release -p trs_ui --test inworld2`: 6 passed, 1 ignored (the dump). `cargo test --release --lib
+-p trs_ui -- link_points`: 7 passed. `cargo test --release --lib -p trs_ui -- slot`: 54 passed. `cargo test --release --lib -p trs_input
+-- item_slot`: 59 passed, 2 ignored (the dump, which passes with `TRS_LINKPOINT_SLOTS` set). The dumps: `TRS_LINKPOINT_DUMP4=<file>
+cargo test --release -p trs_ui --test inworld2 -- --ignored write_group2_linkpoint_dump`; `TRS_LINKPOINT_SLOTS=<file> cargo test
+--release -p trs_input --lib -- --ignored write_group2_slot_point_ids`. `cargo build --release --workspace` was not run in this pass
+(the changes are tests and the probe; no non-test code changed).
+
+**Commands** (scratch `scratchpad/e3run4`): `tools/build-linkpoint-probe4.sh` (csc exit 0, 0 errors, 715 warnings, all pre-existing);
+run: `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy MONO_IOMAP=all timeout 180 ./LinkPointScaleProbe4` (rc 0, `[draw-probe] done`).
+
+**Not done (group 2 is closed for the producers in scope; these are not in this pass).**
+- Hover and click paths of the builder toggles, the info icons and the slot points: the dumps are at the rest mouse (300, 200), which
+  hovers nothing. The hover text and the click effects are the 8e1 checks, not link points.
+- The page icons' EquipPage 1-3 sheets (E3b note) and the other page-2/3 buff variants: not dumped.
+- Buffs at a map style 1 with the map drawn (`mH` 256, the minimap layer): the probe keeps `mH` at 0 (no map drawn), so `num20` is 174.
+- The coin slots (context 1) and ammo slots (context 2) are checked with the player's inventory array and empty items only (no item in the slot, so no item-dependent draw).
+
+**Limits.** (1) `num20` is `174 + mH` (Main.cs 42217); the probe has `mH = 0`. The Rust unit tests of `equip_page_buffs.rs` use
+`TOP = 100` (the module's convention, `inventory_y` is `num20`), which is not vanilla's value for `mH = 0` (174): their expected
+positions are for 100 and are NOT changed in this pass (a fixture choice, the producer is generic). The dump uses 174 and matches. A
+caller that wires this block must pass `174 + mH`. (2) The advisor card's inputs (num41 708 = 800 - 92; num42 463 = 174 + 6 x 56 x
+0.85 truncated, + 4 for the slots above 2) are the vanilla intermediates of the 800-wide case, taken from the vanilla values
+(`(593, 488)` at scale 1), not recomputed from the Rust grid. (3) The probe bypasses `UIScaleMax` as E3/E3b did (the window size clamp is
+the user's window check).
+
+**Handoff:** the builder toggles, info icons, stack 301, sort 302, buffs 9000+, advisor 1570 and the slot points are equal to vanilla at
+three UI scales (0 differences in 336 lines plus 27 slot ids). The two fixture sizes (stack chest 32 x 30, slot background 52 x 52)
+are fixed. Open for the producer callers (not this pass): pass `num20 = 174 + mH` to the buff block and the real `num42` to the advisor
+card. Remaining from plan 71's E3 list: the group 3 producers (E3c, LinkPointScaleProbe3) and the probe for the hover paths if wanted.
