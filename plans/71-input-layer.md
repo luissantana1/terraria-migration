@@ -4269,3 +4269,104 @@ Hue is taken as ColorBar's size in the fixture, as the 8g1i tests do; the Hue si
 - The menu tail's gamepad lines are done. The 10a caller applies `MenuFrame::shortcuts` in order, `MenuFrame::link_points` with
   `set_position`, and feeds `menu_item_positions` to `main_menu_handler.rs` (its `Vec<(f32, f32)>` takes the `[f32; 2]` list).
 - Open for the caller: gap 3 (which point 2000 the frame keeps), and the texture sizes (gap 2) for the T3 run.
+
+## 9c7a status (2026-12-17)
+
+Code commit 45d1c47 (explicit paths). This status: a second commit. Scope as the split row 9c7a: `UIGamepadHelper.cs` 1-369
+(strips, grids, pairing, `RemovePointsOutOfView`, `MoveToVisuallyClosestPoint`, `KeepCurrentPointInRangeAfterGridScroll`) and
+`UICharacterCreation.cs` 2029-2370 (`SetupGamepadPoints`, `MoveToVisuallyClosestPoint`, `TryMovingCategory`, `GetAndSet`,
+`SortPoints`, the HSL colour helpers) with `SetPitchSlider_GamePad` (665-683), `RemapPitchSliderKnob` (672-676) and `UpdateHSL_H/S/L`
+(1079-1095). No vanilla change, no snapshot, no input bit, no CALL op, no command kind, no dependency (std and `terraria_rs`
+only). `pristine/` not edited. No C# built or run; no FNA read (not needed). `trs_ui` not touched.
+
+**Files**
+- `rust/crates/trs_input/src/gamepad_helper.rs` (new, about 620 lines with tests): `ElementPoint` (`name`, `id`, `position`: the
+  fields of vanilla's `SnapPoint` that the code reads), `ClipRect`, `PointCtx` (`ui_scale`, `mouse`, `using_gamepad_ui`,
+  `current_point`), the trait `PointStore` (`point`, `point_mut`, `write_position`), and the helpers. `Grid` (cols, rows, cell ids).
+  Functions: `make_link_point`, `get_link_point`, `try_make_link_point`, `ordered_points_by_category`, `create_strip_vertical`,
+  `create_strip_horizontal`, `vertical_strip_from_category`, `create_point_grid`, `pair_left_right`, `pair_up_down`,
+  `link_vertical_strips`, `link_vertical_strip_right_side_to_single`, `link_horizontal_strip_bottom_side_to_single`,
+  `link_horizontal_strip_up_side_to_single`, `link_vertical_strip_bottom_side_to_single`, `remove_points_out_of_view`,
+  `cull_points_out_of_element_area`, `closest_point_of_ids`, `closest_point_in_range`, `try_moving_back_into_creative_grid`,
+  `keep_current_point_in_range_after_grid_scroll`, `distance`, `between`, `invariant`.
+- `rust/crates/trs_input/src/pages_char_create.rs` (new, about 690 lines with tests): `CategoryId` (0-9, `COUNT` 10),
+  `BACK_BUTTON_COMMAND` (7), `CharCreateInput`, `CharCreateOut`, `get_and_set`, `setup_gamepad_points`, `try_moving_category`,
+  `remap` (clamped), `remap_pitch_slider_knob`, `PitchSliderState`, `set_pitch_slider_gamepad`, `HslSliderId`,
+  `update_hsl_slider`, `scaled_hsl_to_rgb`, `rgb_to_hsl` (port of `Main.rgbToHsl`), `rgb_to_scaled_hsl`.
+- `rust/crates/trs_input/src/lib.rs`: the two module lines.
+
+**Interface (what the caller supplies)**
+- `PointStore`: the navigator's `Points`. `point_mut` finds the point in its page's `LinkMap` (page 1004 holds 3000-4999, registered
+  by `UILinksInitializer.cs` 1903-1906). `write_position` writes the position at once. The navigator's deferred `set_position`
+  (`NavigatorOut`, `link_navigator.rs` 803) does NOT satisfy this (C# writes at once and the closest-point read follows in the same
+  call): 10a needs an immediate write on `UiLinkNavigator` (not added here; the test store is `MapStore`).
+- Screen snap points: `trs_ui`'s `ElementTree::get_snap_points(root)` (`tree.rs` 323) returns `SnapPoint { name, id, position }` in
+  tree order: the caller maps each to `ElementPoint` one to one. `_pitchSlider.GetSnapPoint` is `tree.get_snap_point(pitch_slider)`
+  (`CharCreationScreen::pitch_slider` in `creation_cloth.rs`, pub(crate)); the hair container clip is `list::clipping_rectangle(tree,
+  hair.container, device)` (`list.rs` 211, returns `[x, y, w, h]`). Picker: `CharCreationState::selected_picker` (`usize`, the
+  `category` module values match `CategoryId`). Pitch: `state.pitch_amount`, `player.voice_pitch_offset`. HSL: `state.current_hsl`.
+  `Main.Hairstyles.AvailableHairstyles.Count`: `CreationInput::hairstyles` (the caller's list).
+  **trs_ui exposes all of this already; no trs_ui change was needed or made.** The screen's `tree()` accessor and the pub(crate)
+  node fields are read by the caller in the same crate only (`pitch_slider` and `hair.container` are `pub(crate)`): 10a's caller
+  inside `trs_ui` (or a `trs_ui` accessor) reads them. This is the one gap to close at 10a (a `pub` accessor, not added here).
+- `CharCreateInput { snap_points, pitch_slider, hairstyles_clip, hair_count, picker }`; `PointCtx` for the globals.
+- Outputs: `CharCreateOut { back_button_command (7), found (_foundPoints in order), change_point }`. The caller writes
+  `Shortcuts.BackButtonCommand` and calls `ChangePoint(change_point)`. `try_moving_category` returns the new picker; the caller
+  runs `SelectColorPicker` (the existing `UiCall::CharacterCreationTryMovingCategory(direction)` from 9c2 is the call site).
+- `set_pitch_slider_gamepad(state, using_gamepad, dead_zone_x, stick_x)`: `stick_x` is `PlayerInput.GamepadThumbstickLeft.X`,
+  `dead_zone_x` `CurrentProfile.InterfaceDeadzoneX`. `update_hsl_slider(id, hsl, dead_zone_x, stick_x)` returns the new HSL; the
+  caller applies `scaled_hsl_to_rgb` and the picker/hex update (the rest of `UpdateHSLValue`, trs_ui).
+- Client-kept structs: none new. `PitchSliderState` and the HSL triple are the caller's values, copied in and out.
+
+**Tests** (`timeout 100 cargo test --release --lib -p trs_input`: 668 passed, 0 failed, 4 ignored; 642 before; +26 new)
+- gamepad_helper (13): vertical and horizontal strips (ids, unlink ends, pairs); strips from an empty list and the category
+  strip (None when absent); category order by Id (stable); a 5-point grid in 2 columns with a missing last cell, neighbours, the
+  outer ends (left, top, right, bottom); strips with an offset (the C# overwrite order: 20.left ends at 11, 12.right at 21);
+  strip-to-single links (the descending loops leave the single's Up/Down at the first point); `RemovePointsOutOfView` at scale 1 and
+  2, inclusive edges; the cull is the same code; the closest point with a tie (first wins), an empty list and a missing ID (no
+  change); closest in range (inside: nothing; missing ID: nothing); back into the grid (gamepad on/off, at/after current_id); grid
+  scroll (a cell, the extra row through `Up`, outside); distance and between.
+- pages_char_create (13): the link layouts of four pickers, hand-derived from the C# branches with the line cites in the test
+  comments: CharInfo (8 points, cs 2081-2102), default (the Shoes tab: Low 3040-3042 and Middle 3020-3022, cs 2155-2198), Clothing
+  (pitch 3060, Low 3040-3042, Preview 3043-3047, Middle, cs 2199-2296; 17 points), HairStyle (cs 2103-2154, three buttons); culling
+  of the hair buttons by the clip (ids 0 and 2 kept); every tab gives the 2 ends first and, with the current point missing, the
+  closest middle point (3022 at the mouse position); no change without the gamepad UI; `TryMovingCategory` both ways and the
+  `(int)(x + d) % 10` remainder; the knob rounds ties to even (0.525 gives 0.5, 0.53 gives 0.55); `SetPitchSlider_GamePad` over 20
+  stick values (-0.95..0.95, exact in f32): no change inside the dead zone, `pitch = 2 * (0.35/60) * t * sign` outside, the knob
+  stays at 0.5 so the voice offset stays 0, the cooldown is 3; the hand value at x = 0.95 is 0.0108889; the non-gamepad case;
+  HSL: black gives (38, 38, 38), (h 0, s 1, l 0.5) gives (255, 38, 38), green gives (38, 255, 38); `rgb_to_scaled_hsl` of red
+  gives (0, 1, 0.35/0.85), black and white clamp; the round trip of red; the HSL slider moves the chosen component by
+  `0.35/60` and clamps.
+
+**Build:** `cargo build --release --workspace` (from `rust/`): finished, no error; no warning from the two new files.
+
+**Not run**
+- No T3 probe. The brief's probe extension was not done: the C# `UiLinkProbe` builds fixture screens through `Main` and does not
+  construct `UICharacterCreation` (its `Recalculate` needs the laid-out elements and the hair list). Not extended; the Rust
+  fixtures are the check for now. The probe run owed at the final probe pass (as 9c4c-9c6c).
+- No C# build (no C# changed), no oracle, no sweep, no play test.
+
+**Gaps and open questions**
+1. `PointStore::write_position` must be immediate; the navigator's deferred path does not satisfy it (see Interface). 10a adds it.
+2. The `CharCreationScreen` fields for the pitch slider node and the hair container are `pub(crate)`; a `pub` accessor is needed for
+   a caller outside `trs_ui` (10a). Not added (not a trivial accessor for a crate boundary; decide at 10a).
+3. `Invariant.Assert` prints `Invariant Failed: ...` to stderr and goes on, as the release build does (`invariant`). Vanilla's
+   `Trace.Assert` path (assertions enabled) is not reproduced.
+4. Vanilla panics kept as panics: `list2[list2.Count - 1]` when the hair culling leaves nothing (`HairStyle`); `strip[^1]` on an empty
+   strip; the pitch point `uILinkPoint4` being null in the clothing tab (C# NullReferenceException); `Points[up]` for a negative `Up`
+   in the grid scroll. None is reached by the tests; 10a's caller sees the same crash as vanilla if it happens.
+5. The C# `List.Sort` is unstable; the port's sort is stable. Equal IDs within one name would order differently; the screen's
+   snap IDs are distinct within each name (SetSnapPoint ids 0..n per name), so no difference is expected.
+6. `rgb_to_hsl` is a copy of `trs_ui`'s `slot.rs` `rgb_to_hsl` (trs_input cannot depend on trs_ui). Two copies; a later stop can
+   move the shared one to `terraria_rs` (noted, not done).
+7. `GetHSLSliderPosition` (cs 1098-1106) and the colour application in `UpdateHSLValue` are not here (trs_ui side, already ported
+   there); the 1000-1008 slider `Func`s are 9c8a.
+
+**Vanilla differences:** none intended. The HSL and pitch arithmetic keep C#'s float order (`luminosity * 0.85 + 0.15`,
+`value1 + (value2 - value1) * amount`, `(float)Math.Round` ties to even).
+
+**Handoff to 9c7b (UICharacterSelect, UIWorldSelect, UIWorldCreation, UIWorldCreationAdvanced, the secret seeds list, the world load squiggle)**
+- Reuse `gamepad_helper` (strips, grids, `closest_point_of_ids`, `PointStore`) and the `get_and_set` pattern from `pages_char_create`.
+- The world screens' points are 3000+ too (`UIWorldLoad` 3000 is on page 1004), so the same `PointStore` applies.
+- Take the element positions as `ElementPoint` lists (the caller maps `tree.get_snap_points`), as here.
+- Gap 1 (the immediate `write_position`) and gap 2 (the screen accessors) are the first items for 10a's caller.
