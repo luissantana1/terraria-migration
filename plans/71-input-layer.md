@@ -6323,3 +6323,111 @@ the user's window check).
 three UI scales (0 differences in 336 lines plus 27 slot ids). The two fixture sizes (stack chest 32 x 30, slot background 52 x 52)
 are fixed. Open for the producer callers (not this pass): pass `num20 = 174 + mH` to the buff block and the real `num42` to the advisor
 card. Remaining from plan 71's E3 list: the group 3 producers (E3c, LinkPointScaleProbe3) and the probe for the hover paths if wanted.
+
+
+## Probe pass E1b status (2026-12-17)
+
+Scope: close the E1 residuals (E1 status above) by deciding each one from the C#. Dumps: the same ignored tests (`write_compose_text_dump`,
+`write_slot_text_dump`, `write_page_text_dump`, trs_input) with `TRS_TEXT_TABLES` = the E1 `english.tsv`, written to
+`/tmp/claude-1000/s/098085521772/scratchpad/e1/rust2` (scratch). The vanilla dump is the E1 one (`vanilla-text.raw`, the probe
+and TextProbe.cs unchanged in this pass, not re-run). Comparer: `tools/text-dump-check.py` (its output saved as
+`/tmp/claude-1000/s/098085521772/scratchpad/e1/check2.out`). Code commit e05f7e9 (explicit paths, trs_input and the comparer).
+
+| Group | Compared | Matched | E1 residual | E1b result |
+|---|---|---|---|---|
+| Compose (gamepad hints, states 1-15) | 15 | 15 | states 08 and 09 not compared | 08 and 09 now compared: the navigator text (page 0) equals vanilla |
+| Slot text (fixtures 1-30) | 30 | 28 | 03, 19, 29 | 03 fixed; 19 and 29 OPEN (below) |
+| Slot locks | 30 | 30 | none | none |
+| Slot state | 30 | 30 | 03, 08 | 03 and 08 fixed |
+| Pages (1702 lines) | 1702 | 1702 | page 9 late text (5 lines), page 24 point 20030 (3 lines) | all equal |
+
+Vanilla lines that throw in the probe (not compared, 3 lines): state shop, shop_chest and shop_open, page 13 point 2700 (the shop row),
+`NullReferenceException` in `UILinksInitializer+<>c.<Load>b__18_42` (`Main.instance.shop` is not set by the probe). Recorded as
+vanilla-throws; the Rust side writes the same 3 lines without a compare.
+
+### Decisions and fixes (from the C#)
+
+1. Slot state 03 and 08 and slot text 03: `ItemSlot.cs` 4038-4043 (Grapple, `SwapEquip(inv, context, slot)`, ItemSlot.cs 3295-3420)
+   moves the item into the equipment (`ArmorSwap`, `EquipSwap`), leaves the slot air and does not touch `Main.mouseItem`. So
+   vanilla's "MouseLeft: Take / Grapple: Equip / SmartCursor: Favorite" with slot air and mouse air is the right state. The
+   Rust views (the test `Fake` in item_slot_instructions.rs and `SlotView` in pages_inventory_text.rs) exchanged the item with the
+   mouse: wrong, fixed (the view models no equipment: the slot takes air). Fixture 08: `DropSelectedItem` (Player.cs 5150-5160)
+   removes the mouse item (vanilla mouse air after the drop); the Fake view now clears a non-air mouse. Tests updated:
+   fixture_03 (text, slot, mouse, and the shift log lines of the default arm), fixture_08, the ref overload test, page point 0 with
+   Grapple. The comparer was not changed for these; the dump is the same code path.
+2. Page 9 late text (base, banners_big, banners_small, craft_40_classic, craft_40_guide, craft_40_pip point text):
+   - the late text is `GetGamepadInstructions(Main.InPipBanner ? 35 : 22)` (UILinksInitializer.cs 1160). The slot helpers read the
+     page facts at the call (banners, grid mode, guide menu), but the text host kept its own copies, never synced: fixed by
+     `sync_text_facts` (pages_containers.rs), used by `context_text` and `craft_slot_text`.
+   - base: `GetGamepadInstructions(int)` returns "" when `singleSlotArray[0]` is null (ItemSlot.cs 3983-3990). The probe's base row
+     is the first single-item call, so vanilla's late text is empty; the Rust text host now models `single_set` (false until a
+     single-item call). This is a probe-state fact; in the game the slot is set by the first frame.
+   - craft_40_guide / craft_40_pip point 1501: `GetCraftSlotGamepadInstructions` returns "" in the guide menu (ItemSlot.cs 4615);
+     fixed by the same sync.
+3. Page 24 point 20030 (chest_new_crafting, new_crafting_no_chest, new_crafting_panel): vanilla's `OnSpecialInteracts` is
+   `NewCraftingUI.GetGamepadInstructions` (NewCraftingUI.cs 267, 778-858). Ported in `new_crafting_page_text` (pages_crafting.rs):
+   point 20000 gives 42, 20020 gives 7 (the guide item), 20001-20015 give 43, any other point gives the Select line plus 43. The
+   hovered entry (`_hoveredEntry`) and `SelectedEntry` are not modelled (see gaps). Unit test in pages_containers.rs:
+   `new_crafting_point_20030_text_is_the_window_text`.
+4. Compose states 08 and 09: the UI branch is `UILinkPointNavigator.GetInstructions()` (PlayerInput.cs 1818-1820): the page 0 early
+   text ("Close", "Switch menu"). The Rust dump calls `navigator_instructions_text` (pages_inventory.rs, test helper) with page 0.
+   The comparer's skip rule for states 08 and 09 is removed.
+
+### OPEN: slot fixtures 19 and 29 (not decided, STOP)
+
+- Fixture 19 (ctx 8, empty slot, equippable broadsword in the mouse, `EmptyInventory()`): vanilla "MouseLeft: Place" only; Rust
+  "MouseLeft: Place / SmartSelect: Transfer".
+- Fixture 29 (ctx 5, prefix item in the mouse, `EmptyInventory()`): vanilla "MouseLeft: Place" only; Rust adds "SmartSelect: Transfer".
+- The C# path: the context 8 group (ItemSlot.cs 4125-4237) closes at 4237 and falls through to the switch at 4238; `return s` at 4309
+  belongs to the case 12/25/27/33 arm, not to group 8 (checked with the brace depth). Contexts 5 and 7 `break` (4385). Both
+  reach the bottom part (4388-4404): `canQuickDropAt[context]` is false for 8 and 5 (ItemSlot.cs 409-416), so the Transfer line
+  depends on `player.ItemSpace(Main.mouseItem).CanTakeItemToPersonalInventory` (Player.cs 39549-39570; with 58 empty slots it
+  should be true). So the probe's output (no Transfer) contradicts the reading, and the cause is not visible in the source.
+- I tried a `return s` at the end of group 8 and reverted it (it contradicts the brace structure above). Nothing of that is committed.
+- Next step (needs the user's go, scratch only): a copy of TextProbe.cs that prints, for fixtures 19 and 29,
+  `me().ItemSpace(Terraria.Main.mouseItem).CanTakeItemToPersonalInventory`, `canQuickDropAt[context]` (reflection) and the mouse
+  item; build with `tools/build-text-probe.sh` into a scratch `OUT`, run the two rows only. Until then the Rust test
+  `fixture_19_ctx8_empty_slot_equippable_mouse_transfer` encodes the C# reading and is marked OPEN in its doc comment; fixture 29
+  stays as the view gives it.
+
+### Caller-owned vanilla segments (removed from the vanilla side by the comparer, counted, not modelled)
+
+The comparer removes a vanilla segment only when it matches `CALLER_TRASH` (`[g:4]`/`SmartSelect`: Trash, Transfer or Sell at the
+end of the line; 154 segments) or `CALLER_QUICKMOUNT` (`QuickMount`: Attack, Build or Quick Use at the end; 11 segments). A Rust
+segment is never removed. The producers and where the 10a caller supplies the inputs:
+
+| Segment | C# producer (`pristine/Terraria/UI/ItemSlot.cs`) | Condition | Caller (10a) must supply |
+|---|---|---|---|
+| `[SmartSelect]: Trash` / `Transfer` / `Sell` (alternate click) | 4476-4495 (default arm of the mouse-air switch, `GetAlternateClickAction` at 4478, hint at 4481); the table 601-~680 | mouse air, contexts not 22/41/42/43/35 | `SlotHost::alternate_click_action` (Rust `item_slot_instructions.rs` 555; `SlotView.alternate`): the table GetAlternateClickAction 601-680 with `Options.DisableLeftShiftTrashCan`, `ControlInUse` and the shift actions. The fixtures keep it None. |
+| `[QuickMount]: Quick Use` | 4516-4546 `TryEnteringFastUseMode`; `UI.QuickUseItem` 4524-4529 | the mouse's or slot's `CanBeQuickUsed` (4517-4523) | item facts `can_be_quick_used` on the mouse and the slot (`SlotItem`), from the item data (SetDefaults); the Rust entry is `item_slot_gamepad.rs` 339, called at `item_slot_instructions.rs` 570. |
+| `[QuickMount]: Attack` / `Build` | 4547-4590 `TryEnteringBuildingMode`; `misc[60]` 4571, `misc[61]` 4575, `misc[63]` 4579; called from 4500-4502 | `IsABuildingItem` of the mouse or the slot (4549-4551) | item facts (damage, ammo, createTile, createWall) from the item data; the Rust entry is `item_slot_gamepad.rs` 382, called at `item_slot_instructions.rs` 571. |
+
+The Rust entries exist; the fixtures leave the item facts unset, so they produce no such segment. The comparer's count is the gap
+size, not a match: the 10a wiring must set those facts and the alternate-click table from the real items.
+
+### Gaps and vanilla differences
+
+- `_hoveredEntry` and `SelectedEntry` (NewCraftingUI.cs 242-248, 778-858) are not modelled in the Rust page 24 text; the probe rows
+  do not set them. The hover branch (quick craft line) is open for the 10a/gamepad hover probe.
+- Fixtures 19 and 29: open as above.
+- The singleSlotArray null state is a probe fact; the game sets it on the first frame.
+- No vanilla difference was added. The SlotView and Fake swap now follow vanilla (the equipment is not modelled).
+
+### Counts and checks
+
+- `cargo build --release --workspace` (rust/): finished.
+- `timeout 600 cargo test --release --lib -p trs_input`: 751 passed, 0 failed, 11 ignored (the ignored tests are the dump writers and
+  the earlier probes; run only with their env vars).
+- Ignored dump tests run (named probe, scratch dir, `TRS_TEXT_TABLES` set): `write_compose_text_dump`, `write_slot_text_dump`,
+  `write_page_text_dump`: all three wrote their dumps.
+- Comparer: `differences: 2` (fixtures 19 and 29, both OPEN). Exit status 1 for those two only.
+- Not run: the vanilla TextProbe (unchanged in this pass), any hash check, any live client or play check, the other write_* dump
+  tests (an earlier broad `--ignored write_` run failed for missing env vars, nothing was written there).
+- No processes started by this pass (cargo only, bounded). Nothing in `~/.local/share/Terraria`, `~/.cache/ref-sandbox-1` or the
+  user's input profiles was read or written.
+
+### Handoff
+
+- Ask the user for the go on the TextProbe copy (fixture 19 and 29 trace above). Without it, E1 stays open for 19 and 29 only.
+- The 10a wiring must fill the alternate-click table and the quick-mount item facts (the table above).
+- Hover and selected entries of page 24 (NewCraftingUI 242-248 and the hover branch) are the next gap for the gamepad probe.
