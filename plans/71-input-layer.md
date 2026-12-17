@@ -1891,8 +1891,8 @@ the corner wraps 2252-2281, `OnFancyUIPageMoveAttempt` 2283, `FancyExit` 2295, `
    drops them or the step that brings it back decides). The colour sliders' setters are `SliderSet` values, applied by the
    caller (their setters are not ported here).
 5. **Locks and text order:** `FancyUISpecialInstructions` builds each line from the `KeyStatus` the caller gave, not from a
-   status re-read after the lock. Vanilla's `LockGamepadButtons` does not change `KeyStatus` (checked for the four keys in
-   PlayerInput; not re-verified in the lock body beyond that).
+   status re-read after the lock. NOT checked: whether vanilla's `LockGamepadButtons` changes `KeyStatus` (the lock body
+   in `PlayerInput.cs` was not read in this sub-step). If it does, the text order must be re-checked in 9c4+.
 6. **The 1000-1008 slider `Func`s** are in `Load()` (cs 105 on), outside this sub-step's 1-107. The helpers they call
    (`HandleSliderHorizontal/Vertical`, `NothingMoreImportantThanNPCChat`) are here. The `Func`s come with 9c8a.
 7. **`hsl_to_rgb`:** `Math.Round` ties to even (`round_ties_even`), as C#. `(byte)` casts saturate in Rust and wrap in C#;
