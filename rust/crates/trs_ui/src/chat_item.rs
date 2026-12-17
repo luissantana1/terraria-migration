@@ -146,6 +146,7 @@ pub fn draw_item_snippet(
     }
     let s = scale * ITEM_SNIPPET_SCALE;
     let d = SlotDraw {
+        link_point_id: -1,
         item: tag.item,
         color: [0, 0, 0, 0],
         context: ITEM_SLOT_CONTEXT,

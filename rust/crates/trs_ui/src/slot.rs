@@ -37,6 +37,7 @@ use crate::chat::{multiply_rgba, ChatError};
 use crate::coin::CoinDrawState;
 use crate::draw::{color_mul, Assets};
 use crate::glow::SlotGlow;
+use crate::link_points::{slot_link_point, LinkPointOut};
 use crate::sliders::get_lerp_value;
 use crate::textdraw::{draw_with_shadow, FontId, TextFonts, TextInput};
 
@@ -105,6 +106,9 @@ pub struct SlotDraw {
     /// The pickup glow of this slot (plan 70, 8d5e glow draw): the default (time 0) draws no glow. Contexts 0 and 2 read the
     /// inventory arrays, 3, 4 and 32 the chest arrays (`glow_for`); the caller takes them from the glow state.
     pub glow: SlotGlow,
+    /// The gamepad link point of this slot (plan 71, 9c4c2): `ItemSlot.GetGamepadPointForSlot(inv, context, slot)`, computed by the caller
+    /// (trs_input `item_slot_gamepad`; trs_ui does not depend on trs_input). -1 for none: then the draw records no point (cs 2778).
+    pub link_point_id: i32,
 }
 
 /// Why a slot is not drawn: a named hook (nothing was drawn) or a text or UI error from the batch.
@@ -428,8 +432,16 @@ pub fn draw_inventory_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFon
 /// (context 41 and `DrawSelectionHighlightForGridSlot`), `Images/Inventory_Back24` is drawn at the slot over the background, in
 /// `Main.inventoryBack` (the caller's colour), before the icon. `None` is `draw_inventory_slot`.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_inventory_slot_highlighted(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, highlight: Option<[u8; 4]>) -> Result<(), SlotDrawError> {
+/// `ItemSlot.Draw` as `draw_inventory_slot_highlighted`, returning the gamepad point it records (ItemSlot.cs 2778-2781): `Some` when
+/// `d.link_point_id != -1`, else `None`. The drawn output is the same; the caller (trs_client) converts the record with
+/// `UiLinkNavigator::set_position`. Only the inventory path (draw_slot_inner) has the producer; the hotbar draw has none yet (9c4c2 gap).
+#[allow(clippy::too_many_arguments)]
+pub fn draw_inventory_slot_linked(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, highlight: Option<[u8; 4]>) -> Result<Option<LinkPointOut>, SlotDrawError> {
     draw_slot_inner(batch, assets, fonts, f, d, coin, input, highlight, false)
+}
+
+pub fn draw_inventory_slot_highlighted(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, highlight: Option<[u8; 4]>) -> Result<(), SlotDrawError> {
+    draw_slot_inner(batch, assets, fonts, f, d, coin, input, highlight, false).map(|_| ())
 }
 
 /// `ItemSlot.Draw` for a slot of the pip list (context 22: the recipe icons and their ingredients, `CraftingUI.DrawRecipesList`
@@ -439,12 +451,12 @@ pub fn draw_inventory_slot_highlighted(batch: &mut UiBatch, assets: &Assets, fon
 #[allow(clippy::too_many_arguments)]
 pub fn draw_pip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, gold: bool) -> Result<(), SlotDrawError> {
     assert!(d.context == 22, "slot draw: context {} is not the pip list's (22)", d.context);
-    draw_slot_inner(batch, assets, fonts, f, d, coin, input, None, gold)
+    draw_slot_inner(batch, assets, fonts, f, d, coin, input, None, gold).map(|_| ())
 }
 
 /// The body of `draw_inventory_slot_highlighted` and `draw_pip_slot` (`gold` only reaches context 22's background).
 #[allow(clippy::too_many_arguments)]
-fn draw_slot_inner(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, highlight: Option<[u8; 4]>, gold: bool) -> Result<(), SlotDrawError> {
+fn draw_slot_inner(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, highlight: Option<[u8; 4]>, gold: bool) -> Result<Option<LinkPointOut>, SlotDrawError> {
     assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 14 | 15 | 22 | 32 | 41 | 42 | 43), "slot draw: context {} is not an inventory context (0, 1, 2, 3, 4, 6, 14, 15, 22, 32, 41, 42 or 43)", d.context);
     let color = if d.light == TRANSPARENT { WHITE } else { d.light };
     let it = &d.item;
@@ -529,7 +541,8 @@ fn draw_slot_inner(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &
         let pos = [d.position[0] + 6.0 * s, d.position[1] + (4.0 + num30) * s];
         stack_text(batch, fonts, &text, pos, base, [0.0, 0.0], [s, s], s, input)?;
     }
-    Ok(())
+    // 2778-2781: the gamepad point at the slot (`position + vector * 0.75`, `vector` = the background size times the scale).
+    Ok(slot_link_point(d.link_point_id, d.position, [value.size[0] as f32, value.size[1] as f32], s))
 }
 
 /// The pickup glow's background (ItemSlot.cs 2287-2296 for contexts 0 and 2, 2297-2310 for contexts 3, 4 and 32): background 13 with
@@ -683,7 +696,7 @@ pub fn draw_carried_item(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts
     if it.type_ <= 0 || it.stack <= 0 {
         return Ok(false);
     }
-    let d = SlotDraw { item: *it, color: item.color, context: 21, slot: 0, position: cursor, light: [0, 0, 0, 0], scale: cursor_scale, count: -1, animated: item.animated, pulse: 0, glow: Default::default() };
+    let d = SlotDraw { link_point_id: -1, item: *it, color: item.color, context: 21, slot: 0, position: cursor, light: [0, 0, 0, 0], scale: cursor_scale, count: -1, animated: item.animated, pulse: 0, glow: Default::default() };
     // The layer sets DoGlowingMouseItemDraw itself; its glow is the separate check below, so the frame's flag is off here.
     let mut f2 = *f;
     f2.do_glowing_mouse_item_draw = false;
@@ -844,7 +857,7 @@ mod coin_draw_tests {
     fn frame_of(t: i32, stack: i32, context: i32) -> SlotDraw {
         // glowMask -1 is "no glow mask" (the hook of `check_hooks`); the record default is 0.
         let item = ItemRecord { type_: t, stack, glow_mask: -1, ..ItemRecord::default() };
-        SlotDraw { item, color: [0, 0, 0, 0], context, slot: 3, position: [10.0, 20.0], light: [0, 0, 0, 0], scale: 1.0, count: -1, animated: false, pulse: 0, glow: Default::default() }
+        SlotDraw { link_point_id: -1, item, color: [0, 0, 0, 0], context, slot: 3, position: [10.0, 20.0], light: [0, 0, 0, 0], scale: 1.0, count: -1, animated: false, pulse: 0, glow: Default::default() }
     }
 
     fn slot_frame() -> SlotFrame {
@@ -967,7 +980,7 @@ mod glow_draw_tests {
 
     fn slot_of(context: i32, stack: i32, favorited: u8, glow: SlotGlow) -> SlotDraw {
         let item = ItemRecord { type_: 1, stack, favorited, ..ItemRecord::default() };
-        SlotDraw { item, color: [0; 4], context, slot: 0, position: [0.0, 0.0], light: [0, 0, 0, 0], scale: 1.0, count: -1, animated: false, pulse: 0, glow }
+        SlotDraw { link_point_id: -1, item, color: [0; 4], context, slot: 0, position: [0.0, 0.0], light: [0, 0, 0, 0], scale: 1.0, count: -1, animated: false, pulse: 0, glow }
     }
 
     fn glow(time: i32, hue: f32) -> SlotGlow {
@@ -1035,5 +1048,93 @@ mod glow_draw_tests {
             potion_delay_time: 0,
             mana_potion_delay: 0,
         }
+    }
+}
+
+/// Plan 71, 9c4c2: the `ItemSlot.Draw` gamepad producer (ItemSlot.cs 2778-2781) is wired into the inventory slot draw.
+#[cfg(test)]
+mod link_point_draw_tests {
+    use super::*;
+    use std::collections::HashMap;
+    use trs_render::{Blend, SpriteSampler};
+
+    /// An empty slot (air, no stack) of context 2 at (20, 20), scale 0.85: no icon, no text, so the fonts are never read.
+    fn air_slot(link_point_id: i32) -> SlotDraw {
+        let item = ItemRecord { type_: 0, stack: 0, glow_mask: -1, ..ItemRecord::default() };
+        SlotDraw { link_point_id, item, color: [0; 4], context: 2, slot: 3, position: [20.0, 20.0], light: [0; 4], scale: 0.85, count: -1, animated: false, pulse: 0, glow: Default::default() }
+    }
+
+    fn frame() -> SlotFrame {
+        SlotFrame {
+            selected_item: 0,
+            hotbar: 0,
+            has_override: false,
+            inventory_back: [200, 200, 200, 200],
+            mouse_text_colour: 255,
+            ess_scale: 1.0,
+            g_fade: 255,
+            disco: [0; 3],
+            new_and_shiny_override: false,
+            do_glowing_mouse_item_draw: false,
+            owned_notification_projectiles: false,
+            potion_delay: 0,
+            potion_delay_time: 1,
+            mana_potion_delay: 0,
+        }
+    }
+
+    fn fonts() -> std::rc::Rc<TextFonts> {
+        let mut a = Assets::new();
+        let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+        let entries = (0..5)
+            .map(|_| {
+                let mut glyphs = HashMap::new();
+                glyphs.insert(' ', trs_assets::font::Glyph { page: 0, src: [0; 4], padding: [0; 4], kerning: [0.0; 3] });
+                crate::textdraw::FontEntry {
+                    font: trs_assets::font::Font { pages: Vec::new(), glyphs, spacing: 0.0, line_spacing: 0, default_char: ' ' },
+                    pages: Vec::new(),
+                }
+            })
+            .collect();
+        TextFonts::new(entries, glyph, false)
+    }
+
+    /// Runs the draw on a fresh batch whose background is 56 x 56 (the size of vanilla's `InventoryBack` textures), and returns
+    /// the returned point and the batch's calls as text.
+    fn run(d: &SlotDraw) -> (Option<LinkPointOut>, String) {
+        let f = frame();
+        let (name, _) = inventory_background(&f, d, false).unwrap();
+        let mut assets = Assets::new();
+        assets.add(name, 56, 56);
+        let fonts = fonts();
+        let mut batch = UiBatch::new();
+        batch.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+        let out = draw_inventory_slot_linked(&mut batch, &assets, &fonts, &f, d, &CoinDrawState::default(), &TextInput::default(), None).unwrap();
+        batch.end().unwrap();
+        (out, format!("{:?}", batch.calls()))
+    }
+
+    /// `if (gamepadPointForSlot != -1)` (cs 2778): a slot with point 100 records `position + vector * 0.75` (cs 2483, 2780) with
+    /// vector = 56 * 0.85 = 47.6, so (20 + 35.7) = 55.7 at UI scale 1.0, stored as 83.55 at 1.5 and 111.4 at 2.0 (`stored`, cs 479).
+    #[test]
+    fn slot_with_a_point_records_the_hand_value() {
+        let (out, _) = run(&air_slot(100));
+        let out = out.expect("a point is recorded");
+        assert_eq!(out.id, 100);
+        assert!((out.position[0] - 55.7).abs() < 1e-3 && (out.position[1] - 55.7).abs() < 1e-3, "{:?}", out.position);
+        for (scale, want) in [(1.0f32, 55.7f32), (1.5, 83.55), (2.0, 111.4)] {
+            let s = out.stored(scale);
+            assert!((s[0] - want).abs() < 1e-2 && (s[1] - want).abs() < 1e-2, "scale {scale}: {s:?}");
+        }
+    }
+
+    /// Point -1 (no gamepad point for the slot) records nothing, and the drawn calls are the same as with a point.
+    #[test]
+    fn the_point_changes_no_drawn_output() {
+        let (none, calls_none) = run(&air_slot(-1));
+        let (some, calls_some) = run(&air_slot(100));
+        assert_eq!(none, None);
+        assert!(some.is_some());
+        assert_eq!(calls_none, calls_some);
     }
 }

@@ -388,6 +388,7 @@ pub fn draw_recipes_list(
         let rec = (inp.record)(entry.result.0, entry.result.1)?;
         lf.inventory_back = [e.alpha; 4];
         let d = SlotDraw {
+            link_point_id: -1,
             item: rec,
             color: [0; 4],
             context: CONTEXT,
@@ -423,6 +424,7 @@ pub fn draw_recipes_list(
         let rec = (inp.record)(t, stack)?;
         lf.inventory_back = [a; 4];
         let d = SlotDraw {
+            link_point_id: -1,
             item: rec,
             color: [0; 4],
             context: CONTEXT,
@@ -526,6 +528,7 @@ pub fn draw_recipes_grid(
         let rec = (inp.record)(entry.result.0, entry.result.1)?;
         lf.inventory_back = [back_a; 4];
         let d = SlotDraw {
+            link_point_id: -1,
             item: rec,
             color: [0; 4],
             context: CONTEXT,

@@ -93,6 +93,7 @@ fn opacity_step(op: f32, held: bool) -> f32 {
 fn slot_draw(it: &RadialItem, slot: i32, position: [f32; 2], scale: f32) -> LayerDraw {
     LayerDraw::Slot {
         draw: SlotDraw {
+            link_point_id: -1,
             item: it.item,
             color: it.color,
             context: 14,

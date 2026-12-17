@@ -163,6 +163,7 @@ fn check_state(fixture_text: &str, canon: &str, assets_text: &str, state: &str) 
         let (rec, color, count, animated) = items[slot];
         let light_alpha = (75.0f32 + 150.0f32 * scale) as i32;
         let draw = SlotDraw {
+            link_point_id: -1,
             item: rec,
             color,
             context,

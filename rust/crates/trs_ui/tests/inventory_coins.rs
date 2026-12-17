@@ -163,7 +163,7 @@ fn hotbar_with_a_coin_draws_the_coin() {
     let Some(fonts) = load_text_fonts(&mut a, "hotbar_coin") else { return };
     let mut b = batch();
     let it = item(72, 3);
-    let d = SlotDraw { item: it.item, color: it.color, context: 13, slot: 2, position: [0.0, 0.0], light: [0, 0, 0, 0], scale: 1.0, count: -1, animated: false, pulse: 0, glow: Default::default() };
+    let d = SlotDraw { link_point_id: -1, item: it.item, color: it.color, context: 13, slot: 2, position: [0.0, 0.0], light: [0, 0, 0, 0], scale: 1.0, count: -1, animated: false, pulse: 0, glow: Default::default() };
     draw_hotbar_slot(&mut b, &a, &fonts, &frame(), &d, &TextInput::default()).expect("the hotbar draws a coin");
     // Coin_1 (12 x 128: frames 12 x 16), frame 0, centred in the 52 x 52 background (centre 26, 26), scale 1.
     let coins = texture_draws(&b, a.get("Images/Coin_1"));

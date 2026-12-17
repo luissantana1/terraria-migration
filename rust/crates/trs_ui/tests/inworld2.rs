@@ -293,3 +293,147 @@ fn settings_hints_info_and_builder_equal_vanilla_per_call() {
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Plan 71, 9c4c2: the link-point records of the info icons, the builder toggles and the side icons, with hand values. The
+// records are the C# `UILinkPointNavigator.SetPosition` arguments (before `* Main.UIScale`); `stored` is cs 479. The fonts are
+// synthetic (no glyphs): the positions do not depend on the text, only on which icons are drawn.
+
+fn synthetic_fonts() -> std::rc::Rc<TextFonts> {
+    use std::collections::HashMap;
+    let mut a = Assets::new();
+    let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+    let entries = (0..5)
+        .map(|_| {
+            let mut glyphs = HashMap::new();
+            glyphs.insert(' ', trs_assets::font::Glyph { page: 0, src: [0; 4], padding: [0; 4], kerning: [0.0; 3] });
+            trs_ui::textdraw::FontEntry {
+                font: trs_assets::font::Font { pages: Vec::new(), glyphs, spacing: 0.0, line_spacing: 0, default_char: ' ' },
+                pages: Vec::new(),
+            }
+        })
+        .collect();
+    TextFonts::new(entries, glyph, false)
+}
+
+/// Checks the records: the ids and the positions, and `stored` at UI scales 1.0, 1.5 and 2.0 (`position * scale`).
+fn assert_points(got: &[trs_ui::link_points::LinkPointOut], want: &[(i32, [f32; 2])]) {
+    assert_eq!(got.len(), want.len(), "records: {got:?}");
+    for (g, (id, pos)) in got.iter().zip(want) {
+        assert_eq!(g.id, *id, "records: {got:?}");
+        for k in 0..2 {
+            assert!((g.position[k] - pos[k]).abs() < 1e-3, "id {id}: {:?} want {pos:?}", g.position);
+        }
+        for scale in [1.0f32, 1.5, 2.0] {
+            let s = g.stored(scale);
+            for k in 0..2 {
+                assert!((s[k] - pos[k] * scale).abs() < 1e-2, "id {id} at scale {scale}: {s:?}");
+            }
+        }
+    }
+}
+
+fn info_ui(player_inventory: bool, horizontal_icons: bool) -> InfoUi {
+    InfoUi {
+        screen_width: 1152,
+        screen_height: 864,
+        player_inventory,
+        mouse_text_color: 230,
+        map_style: 1,
+        map_enabled: true,
+        horizontal_icons,
+        mh: 256,
+        npcs_icons_per_column: 100,
+        ..InfoUi::default()
+    }
+}
+
+fn info_with(watch: i32, compass: i32, hide_watch: bool) -> InfoPlayer {
+    let mut p = InfoPlayer { position: [6000.0, 4500.0], width: 20, height: 42, chest: -1, sign: -1, acc_watch: watch, acc_compass: compass, ..InfoPlayer::default() };
+    p.hide_info[0] = hide_watch;
+    p
+}
+
+/// `GetInfoAccIconPosition` (Main.cs 48383): with the inventory closed, X = screenWidth - 280 = 872 and Y = -32 + 261 (the
+/// map's offset, mapStyle 1 and enabled) = 229. The icon row is `vector2 = (X, Y + 74 + 22 * i + 52)` (cs 48264, screenHeight
+/// >= 650), with `i` the loop index (48250 and the chain of 47828-48215), so the watch (i 0) is at y 355 and the compass (i 1) at
+/// 377. The icons are 14 x 14 (`InfoIcon_0`, `InfoIcon_3`); the record is `vector2 + size * 0.75` (cs 48301): (872 + 10.5,
+/// 355 + 10.5) = (882.5, 365.5). The ids are `1558 + num3 - 1` after `num3++` (cs 48253, 48301): 1558, 1559.
+#[test]
+fn info_icon_records_closed_inventory_at_three_ui_scales() {
+    let a = assets();
+    let fonts = synthetic_fonts();
+    let mut b = UiBatch::new();
+    b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+    let out = info_accessories(&mut b, &a, &fonts, &info_with(3, 1, false), &InfoWorld::default(), &info_ui(false, false), &labels(), &other).unwrap();
+    b.end().unwrap();
+    assert_points(&out.link_points, &[(1558, [882.5, 365.5]), (1559, [882.5, 387.5])]);
+    assert_eq!(out.icon_count, 2, "INFOACCCOUNT = num3 (cs 48309)");
+}
+
+/// The inventory open with the horizontal icons (`ShouldDrawInfoIconsHorizontally`): X = 872 - 10 + 20 * drawn = 862 + 20 * drawn
+/// (cs 48396), Y = 94 + 261 = 355 (cs 48397-48400), and `vector2 = (X, Y)` for the inventory (cs 48268). The watch (drawn 0) is at
+/// (862, 355), the compass (drawn 1) at (882, 355); each record adds 10.5: (872.5, 365.5) and (892.5, 365.5).
+#[test]
+fn info_icon_records_open_inventory_horizontal_at_three_ui_scales() {
+    let a = assets();
+    let fonts = synthetic_fonts();
+    let mut b = UiBatch::new();
+    b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+    let out = info_accessories(&mut b, &a, &fonts, &info_with(3, 1, false), &InfoWorld::default(), &info_ui(true, true), &labels(), &other).unwrap();
+    b.end().unwrap();
+    assert_points(&out.link_points, &[(1558, [872.5, 365.5]), (1559, [892.5, 365.5])]);
+}
+
+/// A hidden accessory is not drawn (`!hideInfo[0] || playerInventory` is false, cs 47828), so the compass takes loop index 0:
+/// y 229 + 74 + 0 + 52 = 355, and it is the first drawn icon (num3 0), id 1558, at (882.5, 365.5).
+#[test]
+fn info_icon_hidden_watch_moves_the_compass_up_one_row() {
+    let a = assets();
+    let fonts = synthetic_fonts();
+    let mut b = UiBatch::new();
+    b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+    let out = info_accessories(&mut b, &a, &fonts, &info_with(3, 1, true), &InfoWorld::default(), &info_ui(false, false), &labels(), &other).unwrap();
+    b.end().unwrap();
+    assert_points(&out.link_points, &[(1558, [882.5, 365.5])]);
+    assert_eq!(out.icon_count, 1);
+}
+
+/// All builder toggles on (wires, ruler, grid, actuator, paint sprayer) and the torch swapper unlocked: total = 6 + 1 + 1 + 1 + 1 +
+/// block replacer 1 + torch 1 = 12 (GetBuilderAccsCountToShow, cs 48687), so `flag` (pushSideToolsUp) is true. start.Y = 77 + 24 = 101
+/// (cs 48449-48450). Ten toggles are drawn (cs 48452-48660, `num` 0-9): vector = (10, 101 + 24 * num - 24) = (10, 77 + 24 * num),
+/// and the record is `vector + 14 * 0.15` = (12.1, 79.1 + 24 * num) with id `6000 + num + 1 + 1` (cs 48663 area). After the loop
+/// the block replacer (cs 43420, pivot 0, pushed up: y 23; frame 24 x 22 of the 72 x 22 texture, so `size * 0.65` = (15.6, 14.3))
+/// is record 6000 at (15.6, 37.3), and the torch swapper (cs 43460, y 47, frame 26 x 24 of the 104 x 24 texture) is 6001 at
+/// (16.9, 62.6). BUILDERACCCOUNT = 12 (cs 48685).
+#[test]
+fn builder_records_all_on_at_three_ui_scales() {
+    let a = assets();
+    let gates = BuilderGates { info_acc_mech_show_wires: true, auto_paint: true, auto_actuator: true, unlocked_biome_torches: true };
+    let bi = BuilderUi { player_inventory: true, ..BuilderUi::default() };
+    let mut b = UiBatch::new();
+    b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+    let out = builder_toggles(&mut b, &a, [10.0, 77.0], &[0; 12], true, true, &gates, -1, &bi, &builder_labels()).unwrap();
+    b.end().unwrap();
+    let mut want: Vec<(i32, [f32; 2])> = (0..10).map(|k| (6002 + k, [12.1, 79.1 + 24.0 * k as f32])).collect();
+    want.push((6000, [15.6, 37.3]));
+    want.push((6001, [16.9, 62.6]));
+    assert_points(&out.link_points, &want);
+    assert_eq!(out.icon_count, 12, "BUILDERACCCOUNT = num after the torch swapper (cs 48685)");
+}
+
+/// Only the ruler is on (total = 1 + the block replacer 1 = 2 < 10, `flag` false, no torch): the ruler is the first drawn toggle,
+/// num 0, at (10, 77) and id 6000 + 0 + 1 + 0 = 6001, record (12.1, 79.1). The block replacer is pushed down (y 44): record 6000
+/// at (15.6, 44 + 14.3) = (15.6, 58.3). The torch swapper is not unlocked, so nothing follows (BUILDERACCCOUNT = 2).
+#[test]
+fn builder_records_ruler_only_at_three_ui_scales() {
+    let a = assets();
+    let gates = BuilderGates::default();
+    let bi = BuilderUi { player_inventory: true, ..BuilderUi::default() };
+    let mut b = UiBatch::new();
+    b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+    let out = builder_toggles(&mut b, &a, [10.0, 77.0], &[0; 12], true, false, &gates, -1, &bi, &builder_labels()).unwrap();
+    b.end().unwrap();
+    assert_points(&out.link_points, &[(6001, [12.1, 79.1]), (6000, [15.6, 58.3])]);
+    assert_eq!(out.icon_count, 2);
+}

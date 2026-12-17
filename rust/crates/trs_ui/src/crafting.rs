@@ -331,6 +331,7 @@ pub fn crafting_panel(
         }
         let rec = (input.record)(entry.result.0, entry.result.1)?;
         let d = SlotDraw {
+            link_point_id: -1,
             item: rec,
             color: [0; 4],
             context: GRID_CONTEXT,
@@ -362,6 +363,7 @@ pub fn crafting_panel(
 
         let rec = (input.record)(entry.result.0, entry.result.1)?;
         let d = SlotDraw {
+            link_point_id: -1,
             item: rec,
             color: [0; 4],
             context: RESULT_CONTEXT,
@@ -389,6 +391,7 @@ pub fn crafting_panel(
             let enough = owned_n >= stack;
             let mrec = (input.record)(t, stack)?;
             let md = SlotDraw {
+                link_point_id: -1,
                 item: mrec,
                 color: [0; 4],
                 context: MATERIAL_CONTEXT,
