@@ -3726,3 +3726,124 @@ command kind, no dependency. `pristine/` not edited. No C# touched, so `tools/bu
 **Handoff**
 - The slot producer is wired; the first caller that computes ids is the inventory layer (10a) or the gamepad UI pages (9c5-9c8).
 - Next sub-step: the 9c4c split row's successors as planned in the split table (9c5: chests, crafting, shops, dialogs, page 4-6, 9-15, 22-24).
+
+## 9c5 status (2026-12-17)
+
+Code commit 1741a14 (explicit paths: the pages, the shared facts, the reforge producer, the T3 script and probe). This status:
+a second commit. Scope: the pages of the split row 9c5 (`UILinksInitializer.cs` 660-744, 836-873, 875-905, 906-989, 1158-1307,
+1308-1386, 1387-1469, 1781-1897, 1954-1964, 2004-2066), and the producer sites as far as the draw is ported in `trs_ui` (the
+table below). No snapshot, no input bit, no CALL op, no command kind, no dependency. `pristine/` not edited. FNA not read (not
+needed). The C# probe `UiLinkProbe.cs` compiles (`tools/build-ui-link-probe.sh`, 0 errors); no probe run.
+
+**Files**
+- `rust/crates/trs_input/src/pages_containers.rs` (new, ~1,000 lines with tests): pages 4 `chest_page` (cp6), 13 `npc_shop_page`
+  (uILinkPage4), 5 `reforge_page` (cp7), 6 `housing_page` (cp8), 22 `banner_small_page` (uILinkPage9), 23 `banner_big_page` (cp22),
+  `register_container_pages` (all 13 pages in vanilla order: 4 with `automatedDefault: false`, the others default), and the shared
+  helpers: `point_text`, `plain_text`, `command`, `command_arg` (`GetTextValue(key, arg)`), `right_stick_command` (the literal
+  `RightStickAxis` binding, cs 27), `context_text` (the short `GetGamepadInstructions(context)` overload), `ref_item_text`
+  (the `ref` overload for `RefItem::Reforge` and `RefItem::Guide`, the item copied in and back), `craft_slot_text`,
+  `pip_or_craft_late_text`, `banner_late_text`, `stick_step`.
+- `rust/crates/trs_input/src/pages_crafting.rs` (new, ~400 lines with tests in `pages_containers`): pages 9 `craft_small_page`
+  (cp11), 10 `craft_big_page` (cp12), 24 `new_crafting_page` (uILinkPage8).
+- `rust/crates/trs_input/src/pages_world.rs` (new, ~300 lines): pages 11 `hair_style_page` (cp13), 12 `hair_colour_page`
+  (uILinkPage5), 14 `clothes_style_page` (uILinkPage6), 15 `clothes_colour_page` (uILinkPage7).
+- `rust/crates/trs_input/src/links_initializer.rs`: `SlotArray` gains `Chest`, `Bank`, `Bank2`, `Bank3`, `Bank4`, `Shop` (the
+  chest, bank and shop arrays, the caller fills them). `LinkFacts` gains 16 fields with C# cites (chest_or_shop_ui_visible,
+  in_pip_crafting, in_guide_craft_menu, craft_grid_classic, clothes_window, hair_styles_available, reforge_item_type,
+  mouse_item_stack, mouse_item_max_stack, banner_focused_item_type, any_available_banners, housing_cursor_active, housing_tile,
+  npc_full_names). `MainState` gains pips_use_grid, rec_start, hair_start, sel_clothes, was_dragging_player_audio,
+  voice_pitch_offset. `LinkHostOut` gains lock_tile_interactions and hurt_sounds. `UiCall` gains BannerNavigatePipsList,
+  BannerNavigatePipsGrid, BannerResetGridSelection, WorldKickOut, PerformHousingCheck, TryMovingNpc.
+- `rust/crates/trs_input/src/pages_inventory_text.rs`: `SlotView` gains `reforge` and `guide` (the ref items).
+- `rust/crates/trs_input/src/instructions.rs`: `InstructionLookup::text_with_arg(key, arg)` (default: `{0}` replaced in `text`).
+- `rust/crates/trs_input/src/pages_inventory.rs`: `SCRIPT_PAGE_IDS` is 25 pages (id order); `STATE_KEYS` gains 22 keys; `apply_state`
+  and `reset_base` set them; `run_page_script` registers the container pages.
+- `rust/crates/trs_input/src/pages_equipment.rs`: the script test now checks 25 pages.
+- `rust/crates/trs_input/src/lib.rs`: three module lines.
+- `rust/crates/trs_ui/src/reforge_panel.rs`: `ReforgeOut.link_point: Option<LinkPointOut>` (id 304, `reforge_button_point`), the
+  `Eq` derive dropped (f32 field), one test.
+- `csharp/spike/headless/UiLinkProbe.cs` and `ui_link_pages_script.tsv`: 25 pages, the 22 new keys (settable ones set; the
+  computed ones are read-back only, listed in the TSV header), 21 new rows (chest, shop, reforge, housing, crafting, banners,
+  hair, clothes). The `ReadBack` line is not extended.
+
+**Caller inputs and outputs**
+- Inputs (per call): `LinkFacts` (the new fields), `MainState` (`num_available_recipes`, `focus_recipe`, `rec_start`, `hair_start`,
+  `sel_clothes`, `was_dragging_player_audio`, `voice_pitch_offset`, the colour fields), `Shortcuts` (CRAFT_*, NPCS_*), the
+  `SlotView` items (chest, bank, shop arrays by `(SlotArray, slot)`, `reforge`, `guide`, `mouse`, `trash`), the triggers.
+- Caller must keep equal: `LinkFacts::rec_start` and `MainState::rec_start` (`TryQuickCrafting` reads the facts copy; the page 10
+  handler writes both); `LinkFacts::override_point` (the navigator's OverridePoint).
+- Outputs: `LinkHostOut` (sounds 12, `UiCall`s in order, lock "MouseLeft" or "Grapple", revert to mouse mode, `release_inventory_cleared`,
+  `lock_tile_interactions`, `hurt_sounds`, slot effects of the texts, commands of `TryQuickCrafting` (kind 11, quick craft)),
+  the navigator's point changes (`change_point` through `LinkEnv`), the `MainState` writes (the colours, the bars, the scroll,
+  the pip grid).
+- Client-kept structs: none new.
+
+**Tests** (`timeout 100 cargo test --release --lib -p trs_input`: 594 passed, 0 failed, 4 ignored; 535 before, +59)
+- Initial `LinkMap` per page, with C# cites (a table test each): chest (the 40-slot grid rules, the extra points 500-505 and their
+  Add order), shop, reforge, housing, craft small (the 40-recipe grid is the fixture), craft big (the 8000 points), hair style,
+  hair colour, clothes style, clothes colour, new crafting (the 1000 points), banner small and big.
+- Update and enter fixtures (at least 5 per page with events): chest (4 chest states); reforge (item, empty with and without an
+  override, enter); housing (3 columns and 7 icons, 0 means 100, the valid tab); craft small (40 recipes classic, no recipes, guide
+  menu, the reach end focus, enter with and without recipes); craft big (40 recipes 5 x 8, a 7-recipe cap, scroll with the caps,
+  the quick craft quirk); banner small (the claim states, reach end, enter); banner big (grid moves, enter and leave, the corner
+  wrap); hair style (the list end, the list scroll); hair colour (the stick step, no stick, the luminance floor); clothes style
+  (enter, leave); clothes colour (the four `selClothes` targets, the voice pitch with the hurt sound on release, enter).
+- Text tests: the page lines, the housing text (none, check, evict, assign, the grapple press and its blocked case), the claim
+  text (6 states), the reforge "Select", the craft editor's classic toggle, the craft big "Select" (quick craft never shown).
+- Registration: the thirteen pages on their ids with their defaults (4 -> 400, 5 -> 303, 13 -> 2700).
+- The T3 script test (`pages_equipment::tests::the_script_dumps_all_pages_in_id_order`) runs the 21 new rows and the 25-page
+  dump without a panic.
+- `trs_ui` (`cargo test --release --lib -p trs_ui`): 1187 passed, 0 failed (1186 before, +1 reforge button test).
+- `cargo build --release --workspace` (from `rust/`): exit 0. `tools/build-ui-link-probe.sh`: 0 errors. `bash -n` on the tools
+  scripts: no change to them.
+
+**Not run**
+- The T3 page dump against vanilla (`UiLinkProbe` with `UI_LINK_PAGES_SCRIPT`): the 25-page script is written, not run. The
+  `ReadBack` line does not print the new keys, so the read-back is not checked for them.
+- The producer dump (the `SetPosition` records against vanilla's at three UI scales): owed with the producers below.
+- The text dump (`OnSpecialInteracts` strings per point and state): owed (9c4a2 gap, same as before).
+- No oracle, sweep, or play test.
+
+**Producer sites (every `SetPosition` of the 9c5 scope; DONE or DEFERRED)**
+
+| file:line | id | enclosing | Rust holder | status |
+|---|---|---|---|---|
+| Main.cs 42538 | 304 (reforge button, centre + size/4) | `DrawInventory` | `reforge_panel.rs` | **DONE**: `ReforgeOut.link_point` (`reforge_button_point`), set when the button is drawn |
+| UI/ChestUI.cs 245, 248, 251, 254, 257, 260, 263 | 500, 501, 502, 504 (x2), 503, 505 | `ChestUI` (chest draw) | none (no chest draw in `trs_ui`) | DEFERRED 10a: draw not ported |
+| UI/CraftingUI.cs 273, 338 | `gamepadPointId` (craft slot, nearby toggle) | `CraftingUI` | `crafting.rs` draws the slots with `link_point_id: -1` (334, 366, 394) and the toggle | DEFERRED (not done in this pass): the draw is ported, the ids and the toggle record are the next pass (gap 1) |
+| UI/BannerClaimingUI.cs 261 | 11002 | `BannerClaimingUI` | none | DEFERRED 10a: draw not ported |
+| Main.cs 42967 | 600 + num (house icons, page 6) | `DrawNPCHousesInUI` | `house_banners.rs` (no record) | DEFERRED (not done in this pass): ported draw, next pass (gap 1) |
+| Main.cs 44803, 44860 | 2603, 2604 (hair buttons) | `DrawHairWindow` | `hair_window.rs` (no record) | DEFERRED (not done in this pass): ported draw, next pass (gap 1) |
+| Main.cs 44933, 44956, 44985 | 2600, 2601, 2602 (hair bars) | `DrawHairWindow` | `hair_window.rs` | DEFERRED (not done in this pass), as above |
+| Main.cs 45025 | 2605 + m (hair styles) | `DrawHairWindow` | `hair_window.rs` | DEFERRED (not done in this pass), as above |
+| Main.cs 45202-45638 (9 calls) | 2800-2813 (clothes) | `DrawClothesWindow` | none | DEFERRED 10a: draw not ported |
+| ItemSlot.cs 2780 (shop, chest, craft slots) | `gamepadPointForSlot` (contexts 3, 4, 15, 22, 32, 35) | `ItemSlot.Draw` | `slot.rs` `draw_inventory_slot_linked` (9c4c2) | DEFERRED 10a: the caller computes the id (`gamepad_point_for_slot`) |
+| UI/NewCraftingUI.cs | none | (no `SetPosition` in the file) | | the brief's count (3) does not hold: no producer in this file |
+
+The table says what was done. Not done in this pass: the craft slots and the toggle, the house icons, the hair producers and the
+chest, shop and clothes slot ids (the slot path needs the caller's ids). These are the next pass (9c5b) if the user wants them
+before 10a. Reason: the pages and texts were the bulk of the sub-step; the producers need the draw geometry of each ported draw
+read against its C# (the reforge one was the one with a single call).
+
+**Gaps and open questions**
+1. Producers listed as DEFERRED above (the ported draws in `crafting.rs`, `house_banners.rs` and `hair_window.rs` have no records yet).
+   Decision wanted: do them as 9c5b before 10a, or leave them to 10a's inventory and window callers.
+2. Vanilla quirk kept: `CraftBigPage`'s point text calls `TryQuickCrafting(22000, id)` with the absolute id (cs 1318), so
+   `recStart + id >= numAvailableRecipes` and the quick craft is never offered (the "Quick craft" hint and the kind 11 request
+   never appear). The port does the same. Tell me if you want it fixed; it is a vanilla bug, not a port difference.
+3. The `Vector3.Clamp` and `Main.rgbToHsl` in pages 12 and 15 are unused in vanilla; not ported (no effect).
+4. `hsl_to_rgb` is the `links_initializer` function (alpha 255 for the sliders, cs 2400-2475).
+5. The text of the page-level late texts of pages 9 and 10 is `GetGamepadInstructions(InPipBanner ? 35 : 22)`: checked by the
+   code, not by a text dump (the owed dump).
+6. Keys computed by vanilla (`chest_ui`, `in_pip_crafting`, `banners`, `hair_styles`, `rec_start`, `craft_classic`) are set on the
+   Rust side only: the C# probe does not set them (the read-back covers them once the `ReadBack` line is extended).
+7. The housing text reads the NPC names from `LinkFacts::npc_full_names` (empty when the caller does not fill it).
+
+**Vanilla differences:** none intended. The Rust `SlotArray` and `UiCall` additions are API only; the C# probe keeps the vanilla
+values.
+
+**Handoff to the next sub-step (9c5b, or 9c6 if the producers are left to 10a)**
+- The pages 4, 5, 6, 9-15, 22-24 are registered by `register_container_pages`; the 25-page script covers them.
+- The producer list above is what 9c5b takes (crafting, house icons, hair): each is a record from a ported draw, with its
+  hand values cited from the C# (the `SetPosition` argument) and a three-scale test like the reforge one.
+- The text dump (the owed `[ui-pages-text]` line) and the T3 run are owed with 9c5b or the final probe pass.
