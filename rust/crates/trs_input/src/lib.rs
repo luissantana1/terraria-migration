@@ -31,6 +31,9 @@
 //! `lock_on` (`LockOn`, `LockOnHelper.cs`: the modes, the target search, `Update`, the mouse override, `Draw` as draw
 //! records) and `smart_select` (`SmartSelectGamepadPointer`): plan 71, 9a7.
 //!
+//! `selection_radial` (`SelectionRadial`, `PlayerRadials`, the radial opacity rule and the layer 34 values) and
+//! `hotbar_controls` (the hotbar keys, plus/minus and wheel steps, the interrupt of item use): plan 71, 9a8.
+//!
 //! `raw_input` (`RawInput`, the raw device state of the three XNA reads) and `input_update` (`InputState::run_input_tick`,
 //! `UpdateInput`, the mouse and keyboard reads, `PostInput`, the caches, the zoom and the housing cursor): plan 71, 9a4b.
 //! `replay::run_script` drives the same path from a script.
@@ -39,6 +42,7 @@
 
 pub mod enums;
 pub mod gamepad;
+pub mod hotbar_controls;
 pub mod input_state;
 pub mod input_update;
 pub mod instructions;
@@ -50,6 +54,7 @@ pub mod presets_gen;
 pub mod profile;
 pub mod raw_input;
 pub mod replay;
+pub mod selection_radial;
 pub mod settings_for_ui;
 pub mod smart_select;
 pub mod trigger_names;
