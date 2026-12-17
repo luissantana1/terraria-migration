@@ -3646,3 +3646,8 @@ unchanged (the existing tests pass).
   (`CraftingUI.cs` 17, pages 9-10), banner claiming (13), new crafting (3), the reforge sites (304), the NPC house icons (600+,
   NPCS_*, page 6), the hair (2600-2605, pages 11-12) and clothes (2800-2813, pages 14-15) windows.
 - Before 9c5, decide gap 1 (port the DrawInventory producers now or with 10a) and gap 2 (wire `slot_link_point` with the point id input).
+
+## Coordinator decisions after 9c4c (2026-12-17)
+- No gamepad guard on the producers: vanilla has none at these sites, so records are produced whenever the draw runs (matches vanilla; the caller drops them with no gamepad).
+- Draws not ported in `trs_ui` (loadout buttons 312+, page icons 305-307, PVP icons 1550, defense counter 1557, advisor 1570, EquipPage 2 buffs 9000+, stack-to-chests 301, emote/bestiary buttons 309/310) are NOT ported in step 9: they are draw ports (step 8 scope gaps) and their link-point producers come with them in step 10a (the inventory caller). Recorded as a handoff item.
+- `ItemSlot.Draw` producer wiring (`GetGamepadPointForSlot` into the slot draw) and the missing unit tests for info/builder/side-icon records: done in the follow-up 9c4c2.
