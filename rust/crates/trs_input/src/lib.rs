@@ -93,6 +93,7 @@ pub mod link_replay;
 pub mod links_initializer;
 pub mod lock_on;
 pub mod main_menu_handler;
+pub mod mod_registry;
 pub mod pages_inventory;
 pub mod pages_inventory_text;
 pub mod pages_equipment;

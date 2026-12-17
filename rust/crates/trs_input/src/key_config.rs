@@ -13,6 +13,10 @@ use crate::triggers_gen::KNOWN_TRIGGERS;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct KeyConfiguration {
     pub key_status: OrderedMap<Vec<String>>,
+    /// Binding entries of the file whose trigger is not known (yet): kept unchanged and written back after the known ones,
+    /// so a mod's binding survives a run without the mod (plan 71, Mod-readiness rule 1). Vanilla drops them on read; the
+    /// difference has no gameplay effect (announced in the plan). Moved into `key_status` by [`Self::add_known_trigger`].
+    pub unknown: OrderedMap<Vec<String>>,
 }
 
 impl KeyConfiguration {
@@ -72,11 +76,22 @@ impl KeyConfiguration {
         }
     }
 
+    /// Adds a trigger that is not in the vanilla table (a mod's trigger, `mod_registry`): its binding is the one the file
+    /// kept in `unknown` when there is one, else `defaults`. Does nothing when the trigger is already in the table.
+    pub fn add_known_trigger(&mut self, name: &str, defaults: Vec<String>) {
+        if self.key_status.contains_key(name) {
+            return;
+        }
+        let keys = self.unknown.remove(name).unwrap_or(defaults);
+        self.key_status.add(name, keys);
+    }
+
     /// `ReadPreferences`: for each entry of `dict` whose trigger is known, replaces that trigger's keys with the entry's
-    /// keys (in order). Unknown trigger names are ignored.
+    /// keys (in order). Unknown trigger names are kept in `unknown` (see the field; vanilla ignores them).
     pub fn read_preferences(&mut self, dict: &OrderedMap<Vec<String>>) {
         for (name, keys) in dict.iter() {
             if !self.key_status.contains_key(name) {
+                self.unknown.set(name, keys.clone());
                 continue;
             }
             let target = self.key_status.get_mut(name).expect("checked above");
@@ -99,6 +114,12 @@ impl KeyConfiguration {
         }
         if !dict.contains_key("Inventory") || dict["Inventory"].is_empty() {
             dict.set("Inventory", vec!["Escape".to_string()]);
+        }
+        // Unknown (mod) entries last; none when every trigger of the file is in the table, so vanilla files are unchanged.
+        for (name, keys) in self.unknown.iter() {
+            if !self.key_status.contains_key(name) && !keys.is_empty() {
+                dict.set(name, keys.clone());
+            }
         }
         dict
     }
@@ -213,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn read_preferences_replaces_known_entries_and_ignores_unknown() {
+    fn read_preferences_replaces_known_entries_and_keeps_unknown_apart() {
         let (mut kc, _) = fresh();
         bind(&mut kc, "Jump", &["Space"]);
         let mut dict: OrderedMap<Vec<String>> = OrderedMap::new();
@@ -221,7 +242,23 @@ mod tests {
         dict.add("Nope", vec!["X".into()]);
         kc.read_preferences(&dict);
         assert_eq!(kc.key_status["Jump"], vec!["Q".to_string(), "E".to_string()]);
-        assert!(!kc.key_status.contains_key("Nope"));
+        assert!(!kc.key_status.contains_key("Nope"), "an unknown name is not a trigger");
+        assert_eq!(kc.unknown["Nope"], vec!["X".to_string()], "it is kept for a mod that adds it later");
+    }
+
+    #[test]
+    fn add_known_trigger_takes_the_kept_binding_or_the_default() {
+        let (mut kc, _) = fresh();
+        let mut dict: OrderedMap<Vec<String>> = OrderedMap::new();
+        dict.add("Mod:Dash", vec!["G".into()]);
+        kc.read_preferences(&dict);
+        kc.add_known_trigger("Mod:Dash", vec!["H".into()]);
+        assert_eq!(kc.key_status["Mod:Dash"], vec!["G".to_string()]);
+        assert!(kc.unknown.is_empty(), "moved, not copied");
+        kc.add_known_trigger("Mod:Other", vec!["H".into()]);
+        assert_eq!(kc.key_status["Mod:Other"], vec!["H".to_string()]);
+        kc.add_known_trigger("Mod:Other", vec!["Z".into()]);
+        assert_eq!(kc.key_status["Mod:Other"], vec!["H".to_string()], "a known trigger is not added twice");
     }
 
     #[test]

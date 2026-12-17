@@ -185,7 +185,7 @@ pub struct ControlsValues {
 
 /// `PlayerInput.SetSelectedProfile` is `InputProfiles::set_selected_profile`. The `Save` is the caller's (see [`flush`]).
 /// Applies one out event to the profile state, the listen state and the caller's settings. `Back` is the host's and is
-/// ignored. Profile writes set `state.profile_changed`; call [`flush_profile_changes`] (or [`apply_controls_outs`]) to save.
+/// ignored. Profile writes set `state.profile_changed`; [`save_settings`] writes the file at the settings save point.
 pub fn apply_controls_out(profiles: &mut InputProfiles, state: &mut InputState, settings: &mut ControlsSettings, out: &ControlsOut) {
     match out {
         ControlsOut::Back { .. } => {}
@@ -301,18 +301,33 @@ fn apply_slider(profile: &mut PlayerInputProfile, change: &SliderChange) {
     }
 }
 
-/// Applies a batch of out events in order, then saves the profiles when a write happened. Returns whether the save succeeded
-/// (true when nothing needed saving).
-pub fn apply_controls_outs(profiles: &mut InputProfiles, state: &mut InputState, settings: &mut ControlsSettings, outs: &[ControlsOut]) -> bool {
+/// Applies a batch of out events in order. Nothing is written here: profile writes only set `state.profile_changed`, and
+/// the file is written by [`save_settings`] at vanilla's own save point (plan 71, 9d1 gap 2; the user's answer at the
+/// 9f1 checkpoint: "profiles are saved on vanilla's timing").
+pub fn apply_controls_outs(profiles: &mut InputProfiles, state: &mut InputState, settings: &mut ControlsSettings, outs: &[ControlsOut]) {
     for out in outs {
         apply_controls_out(profiles, state, settings, out);
     }
-    flush_profile_changes(profiles, state)
 }
 
-/// Saves `input profiles.json` when a profile write is pending (`InputState::profile_changed`). The flag is cleared only when
-/// the save succeeds, so a failed write is retried at the next flush.
-pub fn flush_profile_changes(profiles: &mut InputProfiles, state: &mut InputState) -> bool {
+/// Marks `input profiles.json` as needing a write (`InputState::profile_changed`). It does not write: the next
+/// [`save_settings`] does. The name is kept from 9d1 for the call sites; it no longer flushes.
+pub fn mark_profile_dirty(state: &mut InputState) {
+    state.profile_changed = true;
+}
+
+/// The settings save point, vanilla's `Main.SaveSettings` (Main.cs 4194-4308). The caller writes `config.json` first and
+/// passes whether that succeeded: as in vanilla, `PlayerInput.Save()` (here: the profile file) runs only then, and
+/// returns false otherwise. The file is written when a profile write is pending (`profile_changed`); the flag is cleared
+/// only when that write succeeds, so a failed write is retried at the next save point.
+///
+/// Difference from vanilla, announced: vanilla writes `input profiles.json` at every `SaveSettings`; this writes it only
+/// when a profile write happened since the last successful save (the same bytes, except when the file was edited by hand
+/// in between, which vanilla overwrites and this keeps).
+pub fn save_settings(profiles: &mut InputProfiles, state: &mut InputState, config_saved: bool) -> bool {
+    if !config_saved {
+        return false;
+    }
     if !state.profile_changed {
         return true;
     }
@@ -382,8 +397,13 @@ mod tests {
             Fixture { profiles, settings: ControlsSettings::default(), state: InputState::new(), dir }
         }
 
-        fn apply(&mut self, outs: &[ControlsOut]) -> bool {
-            apply_controls_outs(&mut self.profiles, &mut self.state, &mut self.settings, outs)
+        fn apply(&mut self, outs: &[ControlsOut]) {
+            apply_controls_outs(&mut self.profiles, &mut self.state, &mut self.settings, outs);
+        }
+
+        /// The settings save point (`Main.SaveSettings` after its `config.json` write succeeded).
+        fn save(&mut self) -> bool {
+            save_settings(&mut self.profiles, &mut self.state, true)
         }
 
         fn values(&self) -> ControlsValues {
@@ -501,7 +521,8 @@ mod tests {
         let mut f = Fixture::new("switch");
         assert!(f.profiles.save());
         let before = f.file_text();
-        assert!(f.apply(&[ControlsOut::SwitchProfile { name: "Yoraiz0r's Pick".into() }]));
+        f.apply(&[ControlsOut::SwitchProfile { name: "Yoraiz0r's Pick".into() }]);
+        assert!(f.save());
         let v = f.values();
         assert_eq!(v.profile_name, "Yoraiz0r's Pick");
         // The first line of the file is the selected name (PlayerInput.Save writes it first, PlayerInput.cs 770-776).
@@ -516,13 +537,42 @@ mod tests {
         let mut f = Fixture::new("saved_file");
         assert!(f.profiles.save());
         let before = f.file_text();
-        assert!(f.apply(&[ControlsOut::Slider(SliderChange { bind: "sp3".into(), fraction: 0.5, setting: SliderSetting::Deadzone(0.5) })]));
+        f.apply(&[ControlsOut::Slider(SliderChange { bind: "sp3".into(), fraction: 0.5, setting: SliderSetting::Deadzone(0.5) })]);
         let key = "\"Gamepad - TriggersDeadzone\": 0.3";
         let at = before.rfind(key).expect("the Custom profile's trigger dead zone");
         let mut expected = before.clone();
         expected.replace_range(at..at + key.len(), "\"Gamepad - TriggersDeadzone\": 0.5");
+        assert_eq!(f.file_text(), before, "the slider does not write the file: the save point does");
+        assert!(f.state.profile_changed);
+        assert!(f.save());
         assert_eq!(f.file_text(), expected);
         assert_eq!(f.values().sliders.triggers_deadzone, 0.5);
+        assert!(!f.state.profile_changed);
+    }
+
+    #[test]
+    fn save_point_writes_only_when_config_saved_and_a_write_is_pending() {
+        let mut f = Fixture::new("save_point");
+        assert!(f.profiles.save());
+        let before = f.file_text();
+        f.apply(&[ControlsOut::Slider(SliderChange { bind: "sp4".into(), fraction: 0.1, setting: SliderSetting::Deadzone(0.1) })]);
+        // config.json failed: vanilla does not reach PlayerInput.Save, so nothing is written and the write stays pending.
+        assert!(!save_settings(&mut f.profiles, &mut f.state, false));
+        assert_eq!(f.file_text(), before);
+        assert!(f.state.profile_changed);
+        // The save point with the config saved writes the pending change, then clears the flag.
+        assert!(save_settings(&mut f.profiles, &mut f.state, true));
+        let after = f.file_text();
+        assert_ne!(after, before, "the pending slider write reached the file at the save point");
+        assert!(!f.state.profile_changed);
+        // Nothing pending: the save point leaves a hand-edited file alone.
+        std::fs::write(f.dir.join(PROFILE_FILE_NAME), "{}").unwrap();
+        assert!(save_settings(&mut f.profiles, &mut f.state, true));
+        assert_eq!(f.file_text(), "{}", "nothing pending: no write");
+        // A pending write rewrites the whole file.
+        mark_profile_dirty(&mut f.state);
+        assert!(save_settings(&mut f.profiles, &mut f.state, true));
+        assert_eq!(f.file_text(), after, "the pending write rewrites the whole file");
     }
 
     #[test]
@@ -571,10 +621,10 @@ mod tests {
     #[test]
     fn dash_and_glyph_change_the_caller_settings_and_no_profile() {
         let mut f = Fixture::new("settings");
-        assert!(f.apply(&[
+        f.apply(&[
             ControlsOut::ToggleOption(ControlsOption::DashControl { value: DashPreference::OnlyThroughHotkeys }),
             ControlsOut::ToggleOption(ControlsOption::GlyphStyle { value: 2 }),
-        ]));
+        ]);
         let v = f.values();
         assert_eq!(v.dash_control, DashPreference::OnlyThroughHotkeys);
         assert_eq!(v.glyph_style, 2);
@@ -595,7 +645,9 @@ mod tests {
         assert_eq!(f.values().sliders.hotbar_radial_hold_time, -1, "sp18 full is -1 (never)");
         f.apply(&[ControlsOut::Slider(SliderChange { bind: "sp19".into(), fraction: 0.5, setting: SliderSetting::InventoryMoveCd(8) })]);
         assert_eq!(f.values().sliders.inventory_move_cd, 8);
-        assert!(!f.state.profile_changed, "the apply saved the file and cleared the flag");
+        assert!(f.state.profile_changed, "a slider is a profile write: the file waits for the save point");
+        assert!(f.save());
+        assert!(!f.state.profile_changed, "the save point wrote the file and cleared the flag");
     }
 
     #[test]
