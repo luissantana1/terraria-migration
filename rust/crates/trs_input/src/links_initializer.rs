@@ -22,7 +22,9 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::instructions::{build_command, InstructionLookup};
+use crate::item_slot_gamepad::SlotEffect;
 use crate::link_navigator::{SharedShortcuts, TileEntityKind};
+use crate::pages_inventory_text::TextEnv;
 use crate::triggers::TriggersPack;
 
 /// `Shortcuts.BackButtonCommand` values (`FancyExit`, cs 2297-2328).
@@ -59,6 +61,9 @@ pub enum SlotArray {
     Dye,
     MiscEquips,
     MiscDyes,
+    /// `Main.LocalPlayer.inventory` (the array overload with `Main.player[Main.myPlayer].inventory`, cs 201, 400, 441).
+    /// Added by 9c4a2; no identity test uses it (only `Dye` and `MiscDyes` do).
+    Inventory,
 }
 
 /// The per-recipe facts `TryQuickCrafting` reads (cs 2216-2217): `Main.recipe[i].createItem.maxStack` and
@@ -175,6 +180,8 @@ pub struct LinkFacts {
     pub has_space_for_controller_achievement_advisor: bool,
     /// `Main.player[Main.myPlayer].GetAmountOfExtraAccessorySlotsToShow()` (Player.cs 4279, 0-2; page 3 update, cs 591).
     pub extra_accessory_slots: i32,
+    /// `Main.LocalPlayer.CanDemonHeartAccessoryBeShown()` (Player.cs; the armour and dye pages' point rules, cs 484, 495).
+    pub demon_heart_accessory_shown: bool,
     /// The kind 11 facts word inputs that are not `Main` state (see [`CraftWordFacts`]).
     pub craft_word: CraftWordFacts,
 }
@@ -302,6 +309,9 @@ pub struct LinkHostOut {
     pub commands: Vec<LinkCommandOut>,
     /// UI calls, in order.
     pub ui_calls: Vec<UiCall>,
+    /// The slot instruction effects (`SlotEffect`: the grapple and SmartCursor locks, the reverts, the quick craft), in
+    /// vanilla's order (added by 9c4a2; the instruction texts of pages 0-3 push them).
+    pub slot_effects: Vec<SlotEffect>,
     /// Colour slider setters, in order.
     pub slider_sets: Vec<SliderSet>,
     /// `Main.LocalPlayer.releaseInventory = false` (`FancyExit` case 6).
@@ -324,6 +334,8 @@ pub struct LinkHost {
     pub sequenced_craft_current: Option<i32>,
     /// `SomeVarsForUILinkers.HairMoveCD` (cs 24).
     pub hair_move_cd: i32,
+    /// The instruction texts of the pages (`OnSpecialInteracts`, 9c4a2): the lookup, the key bindings, the slot items.
+    pub text: TextEnv,
 }
 
 impl LinkHost {
@@ -335,6 +347,7 @@ impl LinkHost {
             out: LinkHostOut::default(),
             sequenced_craft_current: None,
             hair_move_cd: 0,
+            text: TextEnv::new(),
         }
     }
 

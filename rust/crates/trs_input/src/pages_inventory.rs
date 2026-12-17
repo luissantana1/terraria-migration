@@ -20,6 +20,7 @@ use std::any::Any;
 use crate::gamepad_ids_gen::page;
 use crate::link_navigator::{new_shared_shortcuts, TileEntityKind, UiLinkNavigator};
 use crate::links_initializer::{LinkFacts, LinkHost};
+use crate::pages_inventory_text::{attach_armor_texts, attach_ammo_texts, attach_coins_texts, attach_inventory_texts};
 use crate::ui_link::{LinkEnv, UILinkPage, UILinkPoint};
 
 /// The environment the pages run in: the host the handlers downcast to. The navigator's `change_point` and
@@ -37,7 +38,7 @@ impl LinkEnv for PageEnv {
     }
 }
 
-fn link_host(env: &mut dyn LinkEnv) -> &mut LinkHost {
+pub(crate) fn link_host(env: &mut dyn LinkEnv) -> &mut LinkHost {
     env.host()
         .downcast_mut::<LinkHost>()
         .expect("pages_inventory: the link environment host is not a LinkHost")
@@ -96,6 +97,7 @@ pub fn inventory_page(_host: &LinkHost) -> UILinkPage {
     page.on_is_valid(|_page: &mut UILinkPage, env: &mut dyn LinkEnv| link_host(env).facts.player_inventory);
     page.page_on_left = 9;
     page.page_on_right = 2;
+    attach_inventory_texts(&mut page);
     page
 }
 
@@ -252,6 +254,7 @@ pub fn coins_page(_host: &LinkHost) -> UILinkPage {
     page.on_is_valid(|_page: &mut UILinkPage, env: &mut dyn LinkEnv| link_host(env).facts.player_inventory);
     page.page_on_left = 0;
     page.page_on_right = 2;
+    attach_coins_texts(&mut page);
     page
 }
 
@@ -297,6 +300,7 @@ pub fn ammo_page(_host: &LinkHost) -> UILinkPage {
     page.on_update(ammo_update);
     page.page_on_left = 0;
     page.page_on_right = 8;
+    attach_ammo_texts(&mut page);
     page
 }
 
@@ -388,6 +392,7 @@ pub fn armor_page(host: &LinkHost) -> UILinkPage {
     });
     page.page_on_left = 8;
     page.page_on_right = 8;
+    attach_armor_texts(&mut page);
     page
 }
 

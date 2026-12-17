@@ -83,6 +83,7 @@ pub mod links_initializer;
 pub mod lock_on;
 pub mod main_menu_handler;
 pub mod pages_inventory;
+pub mod pages_inventory_text;
 pub mod player_input_profiles;
 pub mod preferences;
 pub mod presets_gen;
