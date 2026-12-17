@@ -3651,3 +3651,78 @@ unchanged (the existing tests pass).
 - No gamepad guard on the producers: vanilla has none at these sites, so records are produced whenever the draw runs (matches vanilla; the caller drops them with no gamepad).
 - Draws not ported in `trs_ui` (loadout buttons 312+, page icons 305-307, PVP icons 1550, defense counter 1557, advisor 1570, EquipPage 2 buffs 9000+, stack-to-chests 301, emote/bestiary buttons 309/310) are NOT ported in step 9: they are draw ports (step 8 scope gaps) and their link-point producers come with them in step 10a (the inventory caller). Recorded as a handoff item.
 - `ItemSlot.Draw` producer wiring (`GetGamepadPointForSlot` into the slot draw) and the missing unit tests for info/builder/side-icon records: done in the follow-up 9c4c2.
+
+## 9c4c2 status (2026-12-17)
+
+Code commit fca0617 (explicit paths). This status: a second commit. Scope: the follow-up to 9c4c named in "Coordinator decisions
+after 9c4c": (1) the `ItemSlot.Draw` producer wired into the slot draw, (2) the missing unit tests for the info, builder and
+side-icon records, (3) the caller's conversion to the navigator. No vanilla change, no snapshot, no input bit, no CALL op, no
+command kind, no dependency. `pristine/` not edited. No C# touched, so `tools/build-*.sh` not run. No probe, oracle or sweep run.
+
+**Files**
+- `rust/crates/trs_ui/src/slot.rs`: `SlotDraw` gains `pub link_point_id: i32` (-1 = none, cs 2778 `!= -1`). `draw_slot_inner` now
+  returns `Result<Option<LinkPointOut>, SlotDrawError>`; its last line is `slot_link_point(d.link_point_id, d.position,
+  [value.size], s)` (cs 2780: `position + vector * 0.75`, `vector = value.Size() * inventoryScale`, cs 2483; no early return in
+  the C# between 2083 and 2783, so the record is made on every path that draws). New public `draw_inventory_slot_linked`; the
+  existing `draw_inventory_slot_highlighted` and `draw_pip_slot` keep `Result<(), _>` (they map the record away). Tests:
+  `link_point_draw_tests` (2).
+- `SlotDraw` literals: every one of the 25 existing literals in `trs_ui` (`src/` and `tests/`: `chat_item.rs`, `crafting.rs`,
+  `crafting_pips.rs`, `equip.rs`, `inworld.rs`, `radial_hotbars.rs`, `slot.rs`, `tests/inventory_coins.rs`, `tests/slots_hotbar1.rs`)
+  gained `link_point_id: -1`. No other crate builds a `SlotDraw`.
+- `rust/crates/trs_ui/tests/inworld2.rs` (edited): 5 new tests with synthetic fonts (no glyphs; the positions do not depend on
+  the text): `info_icon_records_closed_inventory_at_three_ui_scales`, `info_icon_records_open_inventory_horizontal_at_three_ui_scales`,
+  `info_icon_hidden_watch_moves_the_compass_up_one_row`, `builder_records_all_on_at_three_ui_scales`,
+  `builder_records_ruler_only_at_three_ui_scales`. The helper `assert_points` checks ids, positions and `stored` at 1.0, 1.5, 2.0.
+- `rust/crates/trs_client/src/link_points.rs` (new): `link_points_to_navigator(out: &[trs_ui LinkPointOut], nav: &mut
+  UiLinkNavigator, ui_scale)`: `set_position` for each record into a local `NavigatorOut`, then `apply_positions`. 2 tests.
+  `rust/crates/trs_client/src/lib.rs`: `pub mod link_points;`.
+
+**The caller's id (how the producer is fed).** trs_ui cannot call trs_input, so the caller computes
+`trs_input::item_slot_gamepad::gamepad_point_for_slot(...)` and writes `SlotDraw.link_point_id`. Every existing caller passes -1
+(no caller computes the id yet: trs_client has no UI driver, the same as 9c4c). With -1 the draw output is unchanged: the test
+`the_point_changes_no_drawn_output` compares the batch calls of -1 and of point 100.
+
+**Hand values (cited in the tests)**
+- Slot (ItemSlot.cs 2483, 2780): background 56 x 56, scale 0.85, slot at (20, 20): vector 47.6, times 0.75 = 35.7, point (55.7, 55.7);
+  stored 55.7, 83.55, 111.4 at 1.0, 1.5, 2.0.
+- Info icons (Main.cs 48383 GetInfoAccIconPosition, 48250, 48264, 48301, 48253): closed inventory, screen 1152 x 864, map style 1
+  enabled: X 872, Y 229; watch (loop i 0, id 1558) at (882.5, 365.5); compass (i 1, id 1559) at (882.5, 387.5). Open inventory,
+  horizontal: X = 862 + 20 * drawn, Y 355: (872.5, 365.5) and (892.5, 365.5). Hidden watch: the compass takes i 0: (882.5, 365.5),
+  id 1558, INFOACCCOUNT 1.
+- Builder toggles (Main.cs 48446-48452, 48687 GetBuilderAccsCountToShow, 48663 record): all on: total 12, flag true, start.Y 101,
+  ten toggles at (12.1, 79.1 + 24 num), ids 6002 + num; block replacer (43420, y 23, frame 24 x 22) id 6000 at (15.6, 37.3); torch
+  swapper (43460, y 47, frame 26 x 24) id 6001 at (16.9, 62.6); BUILDERACCCOUNT 12. Ruler only: total 2, flag false, ruler id 6001
+  at (12.1, 79.1); block replacer y 44, id 6000 at (15.6, 58.3); BUILDERACCCOUNT 2.
+- The fixture sizes are the test's own (the `assets()` of inworld2.rs: InfoIcon 14 x 14, BlockReplace_0 72 x 22, Extra_211 104 x
+  24, BuilderIcons 160 x 32); the real texture sizes are not in this checkout, so the hand values use these sizes.
+
+**Client-kept structs:** none new.
+
+**Tests (`timeout 100 cargo test --release --lib -p <crate>`; integration test by name)**
+- `trs_ui` lib: 1186 passed, 0 failed (1184 before, +2 slot tests).
+- `trs_ui` `--test inworld2`: 6 passed, 0 failed (the 5 new ones pass on the first run; the existing
+  `settings_hints_info_and_builder_equal_vanilla_per_call` passes too, without its font data).
+- `trs_client` lib: 158 passed, 0 failed (156 before, +2 link-point tests).
+- `cargo build --release --workspace` (from `rust/`): finished, exit 0.
+
+**Not run**
+- No probe, no T3 dump of the producers against vanilla's `SetPosition` lines (owed in the final probe pass, as 9c4c).
+- No C# build, no oracle, no sweep, no play test.
+
+**Gaps and open questions**
+1. **The hotbar slot draw has no producer.** `draw_hotbar_slot` (contexts 13 and 36) still returns `()` and records nothing. Only
+   the inventory path (`draw_slot_inner`, used by `draw_inventory_slot_linked`) records. Whether the hotbar contexts have
+   gamepad points at all (`GetGamepadPointForSlot` for 13 and 36) is for the caller and 9c3a's table; add the same record there
+   if they do.
+2. **Callers still pass -1.** Nothing computes `link_point_id` yet. The caller that does (the inventory layer, step 10a) must call
+   `gamepad_point_for_slot` for each slot and convert the records with `link_points_to_navigator`.
+3. **Unknown ids panic.** `UiLinkNavigator::set_position` asserts the point exists (vanilla's `KeyNotFoundException`). The caller
+   must register the pages before it converts the records; the conversion does not guard against a missing page.
+4. **Records are unconditional** (9c4c coordinator decision): the conversion applies them whether or not a gamepad is in use.
+   Harmless: the navigator reads points only on the gamepad paths. Say so if you want them gated.
+
+**Vanilla differences:** none intended. The record is an out value; the drawn output is the same (the -1 comparison above).
+
+**Handoff**
+- The slot producer is wired; the first caller that computes ids is the inventory layer (10a) or the gamepad UI pages (9c5-9c8).
+- Next sub-step: the 9c4c split row's successors as planned in the split table (9c5: chests, crafting, shops, dialogs, page 4-6, 9-15, 22-24).
