@@ -10,7 +10,9 @@
 //! keeps the PLAYING flag and adds PAUSED): vanilla's `UpdateAmbientCueState` only reaches its `IsPaused` branch inside
 //! the "is playing" branch, and `PauseAll` tests `!IsPaused && IsPlaying`. A new cue is neither playing nor stopped
 //! (`UpdateCommonTrackTowardStopping` tests `IsPlaying || !IsStopped`, so a cue that was never played counts as
-//! ongoing). The fake backend follows this law.
+//! ongoing). `Cue.Play` only starts a prepared cue (a playing, paused, stopping or stopped cue ignores it). The fake
+//! backend follows this law. Rechecked against FAudio `FACT.c` in 8h1b-g2: `FACTCue_Pause` only sets the PAUSED flag and
+//! `FACTSoundBank_Prepare` starts a cue as PREPARED, so all of the above holds.
 //!
 //! **Open trait.** [`IAudioTrack`] is the extension point the step-14 mod loader adds tracks through; a track brings its
 //! own state and needs no backend argument. [`CueAudioTrack`] is the vanilla implementation over a shared backend.
@@ -431,7 +433,10 @@ pub(crate) mod fake {
         }
         fn play(&mut self, cue: CueHandle) -> AudioResult {
             self.fail()?;
-            self.cues[cue.0 as usize].state = CueState::Playing;
+            // `FACTCue_Play`: only a prepared cue starts; the call is logged either way (FNA ignores its error code).
+            if self.cues[cue.0 as usize].state == CueState::Created {
+                self.cues[cue.0 as usize].state = CueState::Playing;
+            }
             self.log.push(Ev::Play(cue));
             Ok(())
         }

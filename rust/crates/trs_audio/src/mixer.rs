@@ -7,13 +7,17 @@
 //! When a voice ends, render only marks it finished: the `Arc` is released by the next `start` that reuses the slot or
 //! by [`Mixer::reap`], both outside the render call, so the audio thread never frees a buffer.
 //!
-//! **Announced limits and stand-ins** (decision g2 pending, plan 70 8h scope):
-//! - 64 voices ([`MAX_VOICES`]). A 65th start steals the quietest voice (see [`Mixer::start`]).
-//! - The pan law is equal-power ([`pan_gains`]), the resampler is linear interpolation ([`lerp`]) and the pitch law is
-//!   `2^octaves` ([`pitch_ratio`]). Vanilla's are FNA's and FAudio's own; they stay stand-ins until decision g2.
+//! **Laws** (decision g2, read from FNA `SoundEffectInstance.cs` and FAudio `FAudio_internal.c`,
+//! `FAudio_internal_simd.c`, `FAudio.c`; see the plan 70 section `8h1b-g2 status`):
+//! - 64 voices ([`MAX_VOICES`], ours). A 65th start steals the quietest voice (see [`Mixer::start`]).
+//! - Pan is FNA's output matrix ([`pan_matrix`]: a 2x2 blend for a stereo source, per-channel gains for a mono one),
+//!   pitch is `2^octaves` as a frequency ratio clamped like FAudio ([`freq_ratio`]), and the resampler is FAudio's
+//!   linear one over a 32.32 fixed-point position with a leading silent frame ([`resample_step`], [`start_offset`],
+//!   [`lerp`], [`fixed_frac`]).
 //!
 //! A change of volume, pan or pitch ramps linearly over the next block (no zipper noise); a new voice starts at its
-//! target gain.
+//! target gain. FAudio has no ramp (it applies the new matrix at the next 10 ms update): this is our one deliberate
+//! difference in the voice path.
 
 use std::sync::Arc;
 
@@ -122,12 +126,12 @@ struct Voice {
     /// Start order, for the stealing tie-break.
     seq: u64,
     sample: Option<Sample>,
-    /// Read position in source frames.
-    pos: f64,
+    /// Read position in source frames, 32.32 fixed point (FAudio's `resampleOffset`). `-1.0` at the start of a
+    /// resampled voice: the leading silent frame.
+    off: i64,
     params: VoiceParams,
-    /// The gains applied at the end of the previous block (the ramp's start).
-    gain_l: f32,
-    gain_r: f32,
+    /// The matrix gains applied at the end of the previous block (the ramp's start).
+    gain: [f32; 4],
     fresh: bool,
 }
 
@@ -138,10 +142,9 @@ impl Voice {
             generation: 0,
             seq: 0,
             sample: None,
-            pos: 0.0,
+            off: 0,
             params: VoiceParams::default(),
-            gain_l: 0.0,
-            gain_r: 0.0,
+            gain: [0.0; 4],
             fresh: true,
         }
     }
@@ -150,48 +153,110 @@ impl Voice {
         self.sample.as_ref().map_or(1, |s| s.channels)
     }
 
-    /// The gains the voice is heading to.
-    fn target_gains(&self) -> (f32, f32) {
-        let g = self.params.volume.max(0.0);
-        let (pl, pr) = pan_gains(self.params.pan, self.channels());
-        (g * pl, g * pr)
+    /// The matrix gains the voice is heading to: volume times the pan matrix (FAudio's `FAudio_RecalcMixMatrix`).
+    fn target_gains(&self) -> [f32; 4] {
+        let g = clamp_volume(self.params.volume);
+        let m = pan_matrix(self.params.pan, self.channels());
+        [g * m[0], g * m[1], g * m[2], g * m[3]]
     }
 
-    /// How loud the voice is, for stealing.
+    /// How loud the voice is, for stealing: the largest absolute matrix gain.
     fn loudness(&self) -> f32 {
-        let (l, r) = self.target_gains();
-        l.max(r)
+        self.target_gains().iter().fold(0.0f32, |a, g| a.max(g.abs()))
     }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The laws that wait on decision g2. Each is one small function with the plan's stand-in.
+// The laws (decision g2): FNA's `SoundEffectInstance` and FAudio's voice mixing.
 // ---------------------------------------------------------------------------------------------------------------
 
-/// DECISION g2 pending: vanilla's pan law is FNA's (FAudio's output matrix); this is the plan's stand-in, equal-power.
-///
-/// Returns the gain for the left and for the right output channel. A mono source is split between the channels
-/// (centre is -3 dB each, `cos` and `sin` of a quarter circle). A stereo source keeps its two channels, each scaled by
-/// the equal-power gain times sqrt(2) and capped at 1, so the centre is unity and a hard pan silences the far side.
-pub fn pan_gains(pan: f32, source_channels: u8) -> (f32, f32) {
-    let pan = if pan.is_nan() { 0.0 } else { pan.clamp(-1.0, 1.0) };
-    let angle = (pan + 1.0) * std::f32::consts::FRAC_PI_4;
-    let (s, c) = angle.sin_cos();
-    if source_channels >= 2 {
-        ((c * std::f32::consts::SQRT_2).min(1.0), (s * std::f32::consts::SQRT_2).min(1.0))
+/// FAudio's `FAUDIO_MAX_VOLUME_LEVEL`: `FAudioVoice_SetVolume` clamps to plus or minus this (FNA's `Volume` setter
+/// accepts the same range, where XNA allowed 0 to 1). A negative volume inverts the phase.
+pub const MAX_VOLUME_LEVEL: f32 = 16_777_216.0;
+
+/// FAudio's `FAUDIO_MIN_FREQ_RATIO` (1/1024).
+pub const MIN_FREQ_RATIO: f32 = 1.0 / 1024.0;
+
+/// The frequency ratio ceiling of an FNA `SoundEffectInstance` voice: FNA creates its voices with
+/// `FAUDIO_DEFAULT_FREQ_RATIO` (2.0) as the maximum unless `FNA_SOUNDEFFECT_UNCAPPED_PITCH=1` (1024). Vanilla Terraria
+/// runs without that variable, and pitch is within one octave (ratio 2.0), so the cap never bites.
+pub const MAX_FREQ_RATIO: f32 = 2.0;
+
+/// FAudio's fixed point: 32 fractional bits (`FIXED_PRECISION`).
+pub const FIXED_PRECISION: u32 = 32;
+/// `FIXED_ONE`: 1.0 in the 32.32 position.
+pub const FIXED_ONE: i64 = 1 << FIXED_PRECISION;
+const FIXED_FRACTION_MASK: i64 = FIXED_ONE - 1;
+
+/// `FAudioVoice_SetVolume` (`FAudio.c`): clamp to plus or minus [`MAX_VOLUME_LEVEL`]. NaN counts as silence.
+pub fn clamp_volume(v: f32) -> f32 {
+    if v.is_nan() {
+        0.0
     } else {
-        (c, s)
+        v.clamp(-MAX_VOLUME_LEVEL, MAX_VOLUME_LEVEL)
     }
 }
 
-/// DECISION g2 pending: vanilla's pitch law is FNA's (a frequency ratio from `XNAToFrequencyRatio`); this is the
-/// plan's stand-in, `2^octaves` with the XNA range of one octave each way.
-pub fn pitch_ratio(pitch_octaves: f32) -> f64 {
-    let p = if pitch_octaves.is_nan() { 0.0 } else { pitch_octaves.clamp(-1.0, 1.0) };
-    (p as f64).exp2()
+/// FNA's output matrix for `SoundEffectInstance.Pan` (`SoundEffectInstance.SetPanMatrixCoefficients`), 2 output
+/// channels. Returns `[LL, LR, RL, RR]`: the left output is `src_left * LL + src_right * LR` and the right output is
+/// `src_left * RL + src_right * RR` (FAudio's `Mix_2in_2out` reads the matrix row by row, destination first).
+///
+/// - Stereo source: `pan <= 0`: `[1 + 0.5 pan, -0.5 pan, 0, 1 + pan]`; `pan > 0`: `[1 - pan, 0, 0.5 pan, 1 - 0.5 pan]`.
+///   A hard pan does not silence a side: the far channel is blended into the near one. Centre is the identity (the
+///   FAudio default for 2 to 2).
+/// - Mono source: the left gain is `1 - pan` for `pan > 0` and 1 otherwise, the right gain is `1 + pan` for `pan < 0`
+///   and 1 otherwise (so centre is unity on both sides, as the FAudio default for 1 to 2 is `{1, 1}`). The mono
+///   source is returned as `[L, 0, R, 0]`, to be applied to a frame whose two channels are the same.
+///
+/// `pan` outside -1..1 is an `ArgumentOutOfRangeException` in FNA; here it is clamped (NaN is centre).
+pub fn pan_matrix(pan: f32, source_channels: u8) -> [f32; 4] {
+    let pan = if pan.is_nan() { 0.0 } else { pan.clamp(-1.0, 1.0) };
+    if source_channels >= 2 {
+        if pan <= 0.0 {
+            [0.5 * pan + 1.0, 0.5 * -pan, 0.0, pan + 1.0]
+        } else {
+            [-pan + 1.0, 0.0, 0.5 * pan, 0.5 * -pan + 1.0]
+        }
+    } else {
+        let l = if pan > 0.0 { 1.0 - pan } else { 1.0 };
+        let r = if pan < 0.0 { 1.0 + pan } else { 1.0 };
+        [l, 0.0, r, 0.0]
+    }
 }
 
-/// DECISION g2 pending: the resampler's interpolation (linear, the plan's stand-in).
+/// FNA's `SoundEffectInstance.UpdatePitch` and FAudio's `FAudioSourceVoice_SetFrequencyRatio`: the ratio is
+/// `(float) Math.Pow(2.0, Pitch)` (no Doppler here), clamped to [`MIN_FREQ_RATIO`], [`MAX_FREQ_RATIO`]. `Pitch` is in
+/// octaves; FNA throws outside -1..1, here it is clamped to that range first (NaN is 0).
+pub fn freq_ratio(pitch_octaves: f32) -> f32 {
+    let p = if pitch_octaves.is_nan() { 0.0 } else { pitch_octaves.clamp(-1.0, 1.0) };
+    let r = 2.0f64.powf(p as f64) as f32;
+    r.clamp(MIN_FREQ_RATIO, MAX_FREQ_RATIO)
+}
+
+/// FAudio's resample step (`FAudio_INTERNAL_MixSource`): `freqRatio * sourceRate / outputRate` in double precision,
+/// then `double_to_fixed` (`x * 2^32 + 0.5`, truncated). A step of exactly [`FIXED_ONE`] means no resampling.
+pub fn resample_step(freq_ratio: f32, source_rate: u32, output_rate: u32) -> u64 {
+    let stepd = freq_ratio as f64 * source_rate as f64 / output_rate as f64;
+    (stepd * FIXED_ONE as f64 + 0.5) as u64
+}
+
+/// The position a new stream starts at. FAudio puts one silent frame in front of a resampled stream (its comment: the
+/// native engine does), so the offset starts at -1.0; with step 1.0 there is no resampling and no delay.
+pub fn start_offset(step: u64) -> i64 {
+    if step == FIXED_ONE as u64 {
+        0
+    } else {
+        -FIXED_ONE
+    }
+}
+
+/// FAudio's `fixed_to_float` for the fraction of a position (the integer part is dropped by the caller).
+#[inline]
+pub fn fixed_frac(off: i64) -> f32 {
+    ((off & FIXED_FRACTION_MASK) as u64) as f32 * (1.0 / FIXED_ONE as f32)
+}
+
+/// FAudio's `lerp` (`FAudio_internal.h`): `first + (second - first) * coef`, evaluated in `f32`.
 #[inline]
 pub fn lerp(a: f32, b: f32, frac: f32) -> f32 {
     a + (b - a) * frac
@@ -313,7 +378,7 @@ impl Mixer {
         v.seq = seq;
         v.state = VoiceState::Playing;
         v.sample = Some(sample.clone());
-        v.pos = 0.0;
+        v.off = 0;
         v.params = params;
         v.fresh = true;
         let id = VoiceId { slot: slot as u8, generation: v.generation };
@@ -453,62 +518,65 @@ fn mix_voice(v: &mut Voice, out: &mut [f32; BLOCK_SAMPLES]) {
     };
     let data: &[i16] = &sample.data;
     let channels = sample.channels;
-    let frames = sample.frames();
+    let frames = sample.frames() as i64;
     let (loop_start, loop_end) = sample.loop_region();
+    let (loop_start, loop_end) = (loop_start as i64, loop_end as i64);
     let looped = v.params.looped;
-    let step = pitch_ratio(v.params.pitch) * sample.sample_rate as f64 / OUTPUT_RATE as f64;
+    let step = resample_step(freq_ratio(v.params.pitch), sample.sample_rate, OUTPUT_RATE) as i64;
 
-    let (tl, tr) = {
-        let g = v.params.volume.max(0.0);
-        let (pl, pr) = pan_gains(v.params.pan, channels);
-        (g * pl, g * pr)
-    };
+    let target = v.target_gains();
     if v.fresh {
-        v.gain_l = tl;
-        v.gain_r = tr;
+        v.gain = target;
+        v.off = start_offset(step as u64);
         v.fresh = false;
     }
-    let dl = (tl - v.gain_l) / BLOCK_FRAMES as f32;
-    let dr = (tr - v.gain_r) / BLOCK_FRAMES as f32;
-    let mut gl = v.gain_l;
-    let mut gr = v.gain_r;
-    let mut pos = v.pos;
+    let mut d = [0.0f32; 4];
+    let mut g = v.gain;
+    for k in 0..4 {
+        d[k] = (target[k] - v.gain[k]) / BLOCK_FRAMES as f32;
+    }
+    let mut off = v.off;
     let mut ended = false;
 
     for f in 0..BLOCK_FRAMES {
+        let mut i = off >> FIXED_PRECISION;
         if looped {
-            if pos >= loop_end as f64 {
-                let len = (loop_end - loop_start) as f64;
-                pos = loop_start as f64 + (pos - loop_end as f64) % len;
+            // FAudio decodes across the loop end into the loop start, so the stream is continuous: the frame after
+            // the last loop frame is the first one, and the position keeps its fraction.
+            if i >= loop_end {
+                let len = loop_end - loop_start;
+                let k = (i - loop_start) / len;
+                off -= (k * len) << FIXED_PRECISION;
+                i -= k * len;
             }
-        } else if pos >= frames as f64 {
+        } else if i >= frames {
             ended = true;
             break;
         }
-        let i = pos as usize;
-        let frac = (pos - i as f64) as f32;
-        let (a_l, a_r) = frame_at(data, channels, i);
+        // Frame -1 is the silent lead-in of a resampled stream.
+        let (a_l, a_r) = if i < 0 { (0.0, 0.0) } else { frame_at(data, channels, i as usize) };
         let next = i + 1;
         let (b_l, b_r) = if looped && next >= loop_end {
-            frame_at(data, channels, loop_start)
+            frame_at(data, channels, loop_start as usize)
         } else if next >= frames {
             (0.0, 0.0)
         } else {
-            frame_at(data, channels, next)
+            frame_at(data, channels, next as usize)
         };
+        let frac = fixed_frac(off);
         let sl = lerp(a_l, b_l, frac);
         let sr = lerp(a_r, b_r, frac);
-        gl += dl;
-        gr += dr;
-        // Mono sources are the same on both sides, so the pan gains split them.
-        out[f * 2] += sl * gl;
-        out[f * 2 + 1] += sr * gr;
-        pos += step;
+        for k in 0..4 {
+            g[k] += d[k];
+        }
+        // `Mix_2in_2out`: destination row by row. A mono source is the same on both sides ([L, 0, R, 0]).
+        out[f * 2] += sl * g[0] + sr * g[1];
+        out[f * 2 + 1] += sl * g[2] + sr * g[3];
+        off += step;
     }
-    v.gain_l = tl;
-    v.gain_r = tr;
-    v.pos = pos;
-    if !looped && !ended && pos >= frames as f64 {
+    v.gain = target;
+    v.off = off;
+    if !looped && !ended && (off >> FIXED_PRECISION) >= frames {
         ended = true;
     }
     if ended {
@@ -580,28 +648,36 @@ pub(crate) mod tests {
         b
     }
 
-    /// An independent reference: closed-form positions in f64, same laws through the public fns.
+    /// An independent reference: closed-form fixed-point positions (i128, no accumulation, loop wrap by modulo),
+    /// the same laws through the public fns, the matrix applied by hand.
     fn reference(s: &Sample, p: VoiceParams, blocks: usize) -> Vec<f32> {
-        let step = pitch_ratio(p.pitch) * s.sample_rate as f64 / OUTPUT_RATE as f64;
-        let (pl, pr) = pan_gains(p.pan, s.channels);
-        let frames = s.frames();
+        let step = resample_step(freq_ratio(p.pitch), s.sample_rate, OUTPUT_RATE) as i128;
+        let m = pan_matrix(p.pan, s.channels);
+        let frames = s.frames() as i128;
         let (ls, le) = s.loop_region();
-        let get = |i: usize| -> (f64, f64) {
-            let (a, b) = frame_at(&s.data, s.channels, i);
-            (a as f64, b as f64)
+        let (ls, le) = (ls as i128, le as i128);
+        let start: i128 = if step == FIXED_ONE as i128 { 0 } else { -(FIXED_ONE as i128) };
+        let get = |i: i128| -> (f32, f32) {
+            if i < 0 {
+                (0.0, 0.0)
+            } else {
+                frame_at(&s.data, s.channels, i as usize)
+            }
         };
         let mut out = vec![0.0f32; blocks * BLOCK_SAMPLES];
-        for f in 0..blocks * BLOCK_FRAMES {
-            let mut pos = f as f64 * step;
+        for f in 0..(blocks * BLOCK_FRAMES) as i128 {
+            let mut off = start + f * step;
+            let mut i = off >> 32;
             if p.looped {
-                if pos >= le as f64 {
-                    pos = ls as f64 + (pos - le as f64) % (le - ls) as f64;
+                if i >= le {
+                    let k = (i - ls) / (le - ls);
+                    off -= (k * (le - ls)) << 32;
+                    i -= k * (le - ls);
                 }
-            } else if pos >= frames as f64 {
+            } else if i >= frames {
                 break;
             }
-            let i = pos as usize;
-            let fr = pos - i as f64;
+            let frac = ((off & (FIXED_ONE as i128 - 1)) as f64 / FIXED_ONE as f64) as f32;
             let next = i + 1;
             let b = if p.looped && next >= le {
                 get(ls)
@@ -611,10 +687,11 @@ pub(crate) mod tests {
                 get(next)
             };
             let a = get(i);
-            let l = a.0 + (b.0 - a.0) * fr;
-            let r = a.1 + (b.1 - a.1) * fr;
-            out[f * 2] = (l * (p.volume * pl) as f64) as f32;
-            out[f * 2 + 1] = (r * (p.volume * pr) as f64) as f32;
+            let l = lerp(a.0, b.0, frac);
+            let r = lerp(a.1, b.1, frac);
+            let v = p.volume;
+            out[f as usize * 2] = l * (v * m[0]) + r * (v * m[1]);
+            out[f as usize * 2 + 1] = l * (v * m[2]) + r * (v * m[3]);
         }
         out
     }
@@ -759,28 +836,106 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn pan_law_is_equal_power() {
-        let (l, r) = pan_gains(0.0, 1);
-        assert!((l - r).abs() < 1e-6);
-        assert!((l * l + r * r - 1.0).abs() < 1e-6);
-        for i in -10..=10 {
-            let (l, r) = pan_gains(i as f32 / 10.0, 1);
-            assert!((l * l + r * r - 1.0).abs() < 1e-5);
-        }
-        assert_eq!(pan_gains(-1.0, 1).1, 0.0f32.max(pan_gains(-1.0, 1).1));
-        assert!(pan_gains(-1.0, 1).1.abs() < 1e-6);
-        assert!(pan_gains(2.0, 1).0.abs() < 1e-6, "pan clamps");
-        let (l, r) = pan_gains(0.0, 2);
-        assert!((l - 1.0).abs() < 1e-6 && (r - 1.0).abs() < 1e-6, "stereo centre is unity");
-        assert!(pan_gains(1.0, 2).0.abs() < 1e-6);
+    fn pan_matrix_is_fnas() {
+        // Centre: identity for stereo, unity on both sides for mono (the FAudio defaults).
+        assert_eq!(pan_matrix(0.0, 2), [1.0, 0.0, 0.0, 1.0]);
+        assert_eq!(pan_matrix(0.0, 1), [1.0, 0.0, 1.0, 0.0]);
+        // Hard left: the left output takes half of the right channel; the right output keeps only its own side at 0.
+        assert_eq!(pan_matrix(-1.0, 2), [0.5, 0.5, 0.0, 0.0]);
+        // Hard right: the right output takes half of the left channel on top of half of its own.
+        assert_eq!(pan_matrix(1.0, 2), [0.0, 0.0, 0.5, 0.5]);
+        assert_eq!(pan_matrix(-0.5, 2), [0.75, 0.25, 0.0, 0.5]);
+        assert_eq!(pan_matrix(0.5, 2), [0.5, 0.0, 0.25, 0.75]);
+        // Mono is per-channel gains, linear: only the far side falls.
+        assert_eq!(pan_matrix(-1.0, 1), [1.0, 0.0, 0.0, 0.0]);
+        assert_eq!(pan_matrix(0.25, 1), [0.75, 0.0, 1.0, 0.0]);
+        assert_eq!(pan_matrix(-0.25, 1), [1.0, 0.0, 0.75, 0.0]);
+        // Out of range clamps (FNA throws), NaN is centre.
+        assert_eq!(pan_matrix(2.0, 1), pan_matrix(1.0, 1));
+        assert_eq!(pan_matrix(f32::NAN, 2), pan_matrix(0.0, 2));
     }
 
     #[test]
-    fn pitch_law_octaves() {
-        assert_eq!(pitch_ratio(0.0), 1.0);
-        assert!((pitch_ratio(1.0) - 2.0).abs() < 1e-12);
-        assert!((pitch_ratio(-1.0) - 0.5).abs() < 1e-12);
-        assert!((pitch_ratio(5.0) - 2.0).abs() < 1e-12, "clamped to one octave");
+    fn volume_clamp_is_faudios() {
+        assert_eq!(clamp_volume(0.3), 0.3);
+        assert_eq!(clamp_volume(-2.0), -2.0, "negative volume is allowed");
+        assert_eq!(clamp_volume(1e12), MAX_VOLUME_LEVEL);
+        assert_eq!(clamp_volume(-1e12), -MAX_VOLUME_LEVEL);
+        assert_eq!(clamp_volume(f32::NAN), 0.0);
+    }
+
+    #[test]
+    fn freq_ratio_and_step() {
+        assert_eq!(freq_ratio(0.0), 1.0);
+        assert_eq!(freq_ratio(1.0), 2.0);
+        assert_eq!(freq_ratio(-1.0), 0.5);
+        assert_eq!(freq_ratio(5.0), 2.0, "pitch clamps to one octave (FNA throws)");
+        assert_eq!(freq_ratio(f32::NAN), 1.0);
+        // Same rate and ratio 1: exactly FIXED_ONE, so no resampling and no lead-in.
+        assert_eq!(resample_step(1.0, 48_000, 48_000), FIXED_ONE as u64);
+        assert_eq!(start_offset(FIXED_ONE as u64), 0);
+        // 44.1 kHz to 48 kHz: round(0.91875 * 2^32), the lead-in is on.
+        assert_eq!(resample_step(1.0, 44_100, 48_000), (0.91875f64 * 4294967296.0 + 0.5) as u64);
+        assert_eq!(start_offset(resample_step(1.0, 44_100, 48_000)), -FIXED_ONE);
+        // An octave up at 24 kHz is step 1.0 again (the equality is on the fixed value, as in FAudio).
+        assert_eq!(resample_step(2.0, 24_000, 48_000), FIXED_ONE as u64);
+        assert_eq!(fixed_frac(-FIXED_ONE), 0.0);
+        assert_eq!(fixed_frac(FIXED_ONE / 2 + 3 * FIXED_ONE), 0.5);
+    }
+
+    #[test]
+    fn resampled_voice_has_a_silent_lead_in_and_equal_rate_has_none() {
+        // 48 kHz, pitch 0: frame k is source frame k.
+        let s = mono(48_000, (1..=100).map(|x| x * 100).collect());
+        let mut m = Mixer::new();
+        m.start(1, 0, &s, VoiceParams::default());
+        let b = render(&mut m);
+        assert!((b[0] - 100.0 / 32768.0).abs() < 1e-7 && (b[2] - 200.0 / 32768.0).abs() < 1e-7);
+        // 24 kHz, pitch +1: step is exactly 1.0 as well.
+        let s2 = mono(24_000, (1..=100).map(|x| x * 100).collect());
+        let mut m = Mixer::new();
+        m.start(1, 0, &s2, VoiceParams { pitch: 1.0, ..VoiceParams::default() });
+        let b = render(&mut m);
+        assert!((b[0] - 100.0 / 32768.0).abs() < 1e-7);
+        // 24 kHz, pitch 0: step 0.5, one silent frame first: out k = lerp(src[k/2 - 1 ..]).
+        let mut m = Mixer::new();
+        m.start(1, 0, &s2, VoiceParams::default());
+        let b = render(&mut m);
+        assert_eq!(b[0], 0.0, "offset -1.0: silence");
+        assert!((b[2] - 50.0 / 32768.0).abs() < 1e-6, "offset -0.5: halfway from silence to frame 0");
+        assert!((b[4] - 100.0 / 32768.0).abs() < 1e-6, "offset 0: frame 0");
+        assert!((b[6] - 150.0 / 32768.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn looped_voice_is_continuous_across_the_loop_end_with_its_fraction() {
+        // A 10-frame ramp, whole-sample loop, 24 kHz: after frame 9 comes frame 0 (lerp across the seam).
+        let s = Sample { data: (0..10).map(|x| (x * 1000) as i16).collect::<Vec<_>>().into(), channels: 1, sample_rate: 24_000, loop_start: 0, loop_length: 0 };
+        let mut m = Mixer::new();
+        m.start(1, 0, &s, VoiceParams { looped: true, ..VoiceParams::default() });
+        let b = render(&mut m);
+        // out[k] is at offset -1 + k/2: out[20] = offset 9.0 -> 9000, out[21] = 9.5 -> (9000 + 0)/2, out[22] = frame 0.
+        assert!((b[20 * 2] - 9000.0 / 32768.0).abs() < 1e-6);
+        assert!((b[21 * 2] - 4500.0 / 32768.0).abs() < 1e-6);
+        assert!(b[22 * 2].abs() < 1e-6);
+        assert!((b[23 * 2] - 500.0 / 32768.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn stereo_pan_blends_channels_through_the_matrix() {
+        // Left channel 8192, right channel 0, 48 kHz: hard right puts half of the left channel on the right output.
+        let s = Sample { data: vec![8192i16, 0].repeat(600).into(), channels: 2, sample_rate: 48_000, loop_start: 0, loop_length: 0 };
+        let mut m = Mixer::new();
+        m.start(1, 0, &s, VoiceParams { pan: 1.0, ..VoiceParams::default() });
+        let b = render(&mut m);
+        assert_eq!(b[0], 0.0);
+        assert!((b[1] - 0.125).abs() < 1e-6, "0.25 * 0.5 (m[2])");
+        // Mono at pan 0.5: left 0.5, right 1.0.
+        let s = mono(48_000, vec![16384; 600]);
+        let mut m = Mixer::new();
+        m.start(1, 0, &s, VoiceParams { pan: 0.5, ..VoiceParams::default() });
+        let b = render(&mut m);
+        assert!((b[0] - 0.25).abs() < 1e-6 && (b[1] - 0.5).abs() < 1e-6);
     }
 
     #[test]

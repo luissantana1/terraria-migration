@@ -29,6 +29,7 @@ pub mod styles;
 pub mod tracked;
 pub mod update_audio;
 pub mod windy_day;
+pub mod xact_math;
 #[cfg(test)]
 mod decide_tests;
 #[rustfmt::skip]

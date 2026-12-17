@@ -7,11 +7,16 @@
 //! - [`adpcm`]: the MS-ADPCM block decoder (8h1c).
 //! - [`music_source`]: a wave bank entry as a streaming `TrackSource` for `trs_audio` (8h2b).
 //!
-//! Later parts add the sound bank and engine file readers (8h1b).
+//! - [`xsb`] and [`xgs`]: the sound bank (cues, sounds, wave references, volume bytes) and the engine settings
+//!   (categories, variables, the `Volume` RPC curve), with the volume math in `trs_audio::xact_math` (8h1b, g2).
 
 pub mod adpcm;
 pub mod music_source;
+pub mod xgs;
+pub mod xsb;
 pub mod xwb;
+
+mod cursor;
 
 use crate::AssetError;
 

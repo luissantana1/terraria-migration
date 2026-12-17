@@ -26,15 +26,16 @@
 //! of the block, counts one underrun and carries on when data arrives (no panic, no error). A track that has not yet
 //! reached its prebuffer (just started) is silent without counting.
 //!
-//! **Resampling.** Source rate to 48 kHz by [`crate::mixer::lerp`] (the g2 stand-in; it follows the mixer when g2
-//! replaces it). Music has no pan or pitch; a stereo source passes with unity gain at volume 1. The `Volume`
-//! variable is taken as a linear gain 0..1 (assumption: the XACT RPC curve of `TerrariaMusic.xgs` is not read yet,
-//! 8h1b), ramped linearly across each block.
+//! **Resampling.** The same resampler as the sound voices (decision g2, FAudio's): a 32.32 fixed-point position,
+//! step `rate / 48000` rounded as `double_to_fixed`, linear interpolation by [`crate::mixer::lerp`], and a leading
+//! silent frame when the step is not exactly 1.0 ([`crate::mixer::start_offset`]). Music has no pan or pitch; a
+//! stereo source passes with unity gain at volume 1. The `Volume` variable is the cue's linear gain (the RPC curve
+//! of `TerrariaMusic.xgs` is applied by the XACT volume math, not here), ramped linearly across each block.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 
-use crate::mixer::{lerp, BLOCK_FRAMES, BLOCK_SAMPLES, OUTPUT_RATE};
+use crate::mixer::{fixed_frac, lerp, resample_step, start_offset, BLOCK_FRAMES, BLOCK_SAMPLES, FIXED_PRECISION, OUTPUT_RATE};
 use crate::music_cue::{AudioError, AudioResult, AudioStopOptions, CueHandle, MusicBackend};
 
 /// What a source says about itself.
@@ -155,8 +156,9 @@ struct Ring {
     cap: usize,
     head: usize,
     len: usize,
-    /// Read position inside the first buffered frame (source frames).
-    frac: f64,
+    /// Read position relative to the first buffered frame (source frames, 32.32 fixed point; -1.0 is the silent
+    /// lead-in frame of a resampled stream).
+    off: i64,
     /// The gain applied at the end of the previous block.
     gain: f32,
     started: bool,
@@ -168,13 +170,13 @@ struct Ring {
 
 impl Ring {
     fn empty() -> Ring {
-        Ring { buf: Vec::new(), cap: 0, head: 0, len: 0, frac: 0.0, gain: 0.0, started: false, eof: false, epoch: 0 }
+        Ring { buf: Vec::new(), cap: 0, head: 0, len: 0, off: 0, gain: 0.0, started: false, eof: false, epoch: 0 }
     }
 
     fn flush(&mut self) {
         self.head = 0;
         self.len = 0;
-        self.frac = 0.0;
+        self.off = 0;
         self.started = false;
         self.eof = false;
         self.epoch = self.epoch.wrapping_add(1);
@@ -381,7 +383,8 @@ impl MusicStreams {
     }
 
     /// Stops the track and drops its buffered audio; a later `play` starts from the beginning. `AsAuthored` is the
-    /// same as `Immediate` (the game's cues author no release).
+    /// same as `Immediate` for the game's bank: `FACTCue_Stop` stops at once unless the cue has a fade-out or a
+    /// release-time RPC, and the bank's cues have neither (checked in `trs_assets` `xsb.rs` tests; FAudio `FACT.c`).
     pub fn stop(&self, id: TrackId) -> bool {
         let Some(t) = self.track(id) else { return false };
         t.state.store(S_STOPPED, Ordering::Release);
@@ -515,23 +518,26 @@ impl MusicStreams {
 
 /// Mixes one block of one track. Returns true when the stream ended inside the block.
 fn mix_track(r: &mut Ring, rate: u32, target: f32, prebuffer: usize, underruns: &AtomicU64, out: &mut [f32; BLOCK_SAMPLES]) -> bool {
+    let step = resample_step(1.0, rate, OUTPUT_RATE);
     if !r.started {
         if r.len >= prebuffer.min(r.cap) || r.eof {
             r.started = true;
+            r.off = start_offset(step);
         } else {
             return false;
         }
     }
-    let step = rate as f64 / OUTPUT_RATE as f64;
+    let step = step as i64;
     let dg = (target - r.gain) / BLOCK_FRAMES as f32;
     let mut g = r.gain;
     let mut ended = false;
     let mut starved = false;
-    let mut frac = r.frac;
+    let mut off = r.off;
+    let len = r.len as i64;
     for f in 0..BLOCK_FRAMES {
-        let i = frac as usize;
-        if i + 1 >= r.len {
-            if r.eof && i < r.len {
+        let i = off >> FIXED_PRECISION;
+        if i + 1 >= len {
+            if r.eof && i < len {
                 // The last frame at the end of the stream: interpolate towards silence, as the mixer does.
             } else if r.eof {
                 ended = true;
@@ -541,20 +547,21 @@ fn mix_track(r: &mut Ring, rate: u32, target: f32, prebuffer: usize, underruns: 
                 break;
             }
         }
-        let (al, ar) = r.frame(i);
-        let (bl, br) = if i + 1 < r.len { r.frame(i + 1) } else { (0.0, 0.0) };
-        let fr = (frac - i as f64) as f32;
+        // Frame -1 is the silent lead-in.
+        let (al, ar) = if i < 0 { (0.0, 0.0) } else { r.frame(i as usize) };
+        let (bl, br) = if i + 1 < len { r.frame((i + 1) as usize) } else { (0.0, 0.0) };
+        let fr = fixed_frac(off);
         g += dg;
         out[f * 2] += lerp(al, bl, fr) * g;
         out[f * 2 + 1] += lerp(ar, br, fr) * g;
-        frac += step;
+        off += step;
     }
     r.gain = target;
     // Drop what the read position has passed.
-    let used = (frac as usize).min(r.len);
+    let used = ((off >> FIXED_PRECISION).max(0) as usize).min(r.len);
     r.head = (r.head + used) % r.cap;
     r.len -= used;
-    r.frac = frac - used as f64;
+    r.off = off - ((used as i64) << FIXED_PRECISION);
     if starved {
         underruns.fetch_add(1, Ordering::Relaxed);
     }
@@ -608,11 +615,21 @@ pub struct StreamMusicBackend {
     /// When no decoder thread runs, `update_engine` pumps synchronously.
     threaded: bool,
     prepared: bool,
+    /// The cue volume law of the sound bank and engine settings (`trs_assets::xact::cue_volume_law`). `None`: no
+    /// settings loaded; `Volume` is then a plain linear gain (tests, and a missing `TerrariaMusic.xgs`).
+    law: Option<crate::xact_math::CueVolumeLaw>,
 }
 
 impl StreamMusicBackend {
     pub fn new(streams: MusicStreams, factory: CueSourceFactory) -> StreamMusicBackend {
-        StreamMusicBackend { streams, factory, cues: Vec::new(), free: Vec::new(), threaded: false, prepared: true }
+        StreamMusicBackend { streams, factory, cues: Vec::new(), free: Vec::new(), threaded: false, prepared: true, law: None }
+    }
+
+    /// Installs the XACT volume law: a new cue then starts at the gain of the variable's initial value, and
+    /// `Cue.SetVariable` clamps, maps `Volume` through the RPC curve and treats unknown or read-only names as FNA and
+    /// FACT do (see [`crate::xact_math`]).
+    pub fn set_volume_law(&mut self, law: Option<crate::xact_math::CueVolumeLaw>) {
+        self.law = law;
     }
 
     /// Call when a [`DecoderThread`] is running: `update_engine` then no longer pumps.
@@ -647,6 +664,9 @@ impl MusicBackend for StreamMusicBackend {
     fn get_cue(&mut self, name: &str) -> AudioResult<CueHandle> {
         let source = (self.factory)(name)?;
         let id = self.streams.load(source).ok_or_else(|| AudioError::new("music: no free track slot"))?;
+        if let Some(law) = &self.law {
+            self.streams.set_volume(id, law.initial_gain());
+        }
         let h = match self.free.pop() {
             Some(h) => {
                 self.cues[h as usize] = Some(id);
@@ -687,7 +707,12 @@ impl MusicBackend for StreamMusicBackend {
 
     fn play(&mut self, cue: CueHandle) -> AudioResult {
         let id = self.id(cue)?;
-        self.streams.play(id);
+        // `FACTCue_Play` only starts a cue that is merely prepared: on a playing (or paused: the PLAYING flag stays),
+        // stopping or stopped cue it returns FACTENGINE_E_INVALIDUSAGE, which FNA's `Cue.Play` ignores. A stopped cue
+        // therefore stays stopped until the track fetches a new one (`Reuse`).
+        if self.streams.state(id) == Some(TrackState::Created) {
+            self.streams.play(id);
+        }
         Ok(())
     }
 
@@ -710,10 +735,24 @@ impl MusicBackend for StreamMusicBackend {
     }
 
     fn set_variable(&mut self, cue: CueHandle, name: &str, value: f32) -> AudioResult {
+        use crate::xact_math::SetVariable;
         let id = self.id(cue)?;
+        if let Some(law) = &self.law {
+            // FNA `Cue.SetVariable`: an unknown name throws IndexOutOfRangeException; a variable the host may not set is
+            // an error code from FACT that FNA ignores.
+            return match law.set_variable(name, value) {
+                SetVariable::Unknown => Err(AudioError::new("System.IndexOutOfRangeException: The specified variable index is invalid.")),
+                SetVariable::Ignored => Ok(()),
+                SetVariable::Set { gain, .. } => {
+                    if !gain.is_nan() {
+                        self.streams.set_volume(id, gain);
+                    }
+                    Ok(())
+                }
+            };
+        }
         if name != "Volume" {
-            // XACT throws for a variable the sound bank does not define.
-            return Err(AudioError::new(&format!("System.ArgumentException: unknown cue variable {name}")));
+            return Err(AudioError::new("System.IndexOutOfRangeException: The specified variable index is invalid."));
         }
         self.streams.set_volume(id, value);
         Ok(())
@@ -802,8 +841,9 @@ mod tests {
         }
         assert_eq!(m.underruns(id), Some(0));
         let step = 44_100.0 / 48_000.0;
-        for (k, f) in got.chunks(2).enumerate() {
-            let t = k as f64 * step;
+        for (k, f) in got.chunks(2).enumerate().skip(2) {
+            // FAudio's silent lead-in frame delays a resampled stream by one source frame.
+            let t = k as f64 * step - 1.0;
             let ideal = (2.0 * std::f64::consts::PI * t / 200.0).sin() * 20000.0 / 32768.0;
             assert!((f[0] as f64 - ideal).abs() < 6e-4, "frame {k}: {} vs {ideal}", f[0]);
         }
@@ -1028,6 +1068,9 @@ mod tests {
         assert!(b.is_playing(c) && !b.is_paused(c));
         b.stop(c, AudioStopOptions::AsAuthored).unwrap();
         assert!(!b.is_playing(c) && b.is_stopped(c));
+        // FACT ignores Play on a stopped cue (and on a playing or paused one).
+        b.play(c).unwrap();
+        assert!(!b.is_playing(c) && b.is_stopped(c));
         b.release_cue(c);
         assert!(b.play(c).is_err());
         assert!(b.get_cue("missing").is_err());
@@ -1051,6 +1094,43 @@ mod tests {
         b.release_cue(c);
         let c2 = b.get_cue("Music_3").unwrap();
         assert_eq!(c, c2);
+    }
+
+    #[test]
+    fn backend_with_the_xact_volume_law() {
+        use crate::xact_math::{CueVolumeLaw, RpcCurve, RpcPoint, RpcPointType, XactVariable};
+        let mut b = backend();
+        b.set_volume_law(Some(CueVolumeLaw {
+            variables: vec![
+                XactVariable { name: "Distance".into(), accessibility: 0x6, initial: 0.0, min: 0.0, max: 9.0 },
+                XactVariable { name: "Volume".into(), accessibility: 0x5, initial: 0.0, min: 0.0, max: 1.0 },
+            ],
+            volume_variable: 1,
+            base_centibels: 0.0,
+            curve: Some(RpcCurve {
+                points: vec![
+                    RpcPoint { x: 0.0, y: -2000.0, kind: RpcPointType::Linear },
+                    RpcPoint { x: 1.0, y: 0.0, kind: RpcPointType::Linear },
+                ],
+            }),
+        }));
+        let c = b.get_cue("Music_2").unwrap();
+        let id = b.id(c).unwrap();
+        // A new cue starts at the gain of Volume's initial value (0 -> -20 dB), not at 1.0.
+        assert!((b.streams().volume(id).unwrap() - 0.1).abs() < 1e-6);
+        b.set_variable(c, "Volume", 1.0).unwrap();
+        assert!((b.streams().volume(id).unwrap() - 1.0).abs() < 1e-6);
+        // Linear in dB: halfway is -10 dB.
+        b.set_variable(c, "Volume", 0.5).unwrap();
+        assert!((b.streams().volume(id).unwrap() - 10f32.powf(-0.5)).abs() < 1e-5);
+        // Clamped to the variable's range.
+        b.set_variable(c, "Volume", 4.0).unwrap();
+        assert!((b.streams().volume(id).unwrap() - 1.0).abs() < 1e-6);
+        // A read-only variable is ignored (FNA ignores FACT's error code); an unknown one throws.
+        b.set_variable(c, "Distance", 5.0).unwrap();
+        assert!((b.streams().volume(id).unwrap() - 1.0).abs() < 1e-6);
+        let e = b.set_variable(c, "Pitch", 1.0).unwrap_err();
+        assert!(e.0.contains("IndexOutOfRangeException"), "{e}");
     }
 
     #[test]
