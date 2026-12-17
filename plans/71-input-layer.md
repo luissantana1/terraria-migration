@@ -3186,3 +3186,121 @@ is accepted until the bag grant result can come back.
 
 ## Open decision for the close-out (coordinator, 2026-12-17): new-item sparkle
 Gating click records to "only when it acts" (user answer 2, 9f1 checkpoint) means vanilla's per-hovered-tick `inv[slot].newAndShiny = false` (ItemSlot.cs 893, 1621; written by `LeftClick`/`RightClick`) no longer happens on hover: a new item keeps its sparkle while hovered until a click. Options: (a) accept the difference, (b) a hover-clear record (a new command kind: needs approval), (c) a snapshot mirror (a bump: needs approval). NOT decided; built as (a) for now. Ask the user at the step 9 close-out. Does not block the page sub-steps.
+
+## 9c4a status (2026-12-17)
+
+Code commit (explicit paths; the hash is in the report). This status: a second commit. Scope as the split row 9c4a: the link
+pages 0 inventory, 1 coins, 2 ammo and 3 armor of `pristine/Terraria/Initializers/UILinksInitializer.cs` 199-659 (the
+`Load` blocks: points, neighbours, `PageOnLeft/Right`, `IsValidEvent`, `UpdateEvent`, the registration). No vanilla change,
+no snapshot, no input bit, no CALL op, no command kind, no dependency (std and workspace crates only). `pristine/` not
+edited. FNA not read (not needed). No C# built (the probe is written, not built or run); `trs_client`/`trs_ui` not touched
+(the other agent's dresser and click router).
+
+**Files**
+- `rust/crates/trs_input/src/pages_inventory.rs` (new, about 1,100 lines with tests): `inventory_page`, `coins_page`,
+  `ammo_page`, `armor_page` (builders taking `&LinkHost`), `inventory_update`, `coins_update`, `ammo_update`, `armor_update`
+  (the `UpdateEvent` rewrites), `register_inventory_pages(nav, host)` (vanilla's order, `register_page(page, id, true)`),
+  `PageEnv` (the test and replay environment: a `LinkHost` behind `LinkEnv::host`), the state script (`STATE_KEYS`,
+  `apply_state`, `parse_page_script`, `run_page_script`), `dump_page` (the line format below), `write_pages_dump` (ignored).
+- `rust/crates/trs_input/src/links_initializer.rs` (9c2 file, edited): `LinkFacts` gains nine fields, each with its C# read
+  in the doc comment: `in_reforge_menu` (`Main.InReforgeMenu`), `journey_mode` (`Main.IsJourneyMode`),
+  `creative_menu_blocked` (`CreativeUI.Blocked`), `equip_page` (`Main.EquipPage`), `settings_button_pushed_to_side`
+  (`Main.IsSettingsButtonPushedToSide()`), `should_pvp_draw` (`Main.ShouldPVPDraw`), `should_team_select_draw`
+  (`Main.ShouldTeamSelectDraw`), `has_space_for_controller_achievement_advisor` (`Main.HasSpaceForControllerAchievementAdvisor`),
+  `extra_accessory_slots` (`Player.GetAmountOfExtraAccessorySlotsToShow()`). Nothing else changed.
+- `rust/crates/trs_input/src/lib.rs`: the module line and a doc paragraph.
+- `csharp/spike/headless/ui_link_pages_script.tsv` (new): the T3 page script (`header`, `init`, 23 `state` rows; the key list
+  is in its header comment).
+- `csharp/spike/headless/UiLinkProbe.cs` (edited, 9c1b file): `UI_LINK_PAGES_SCRIPT=<tsv>` selects `RunPages`: vanilla's
+  `UILinksInitializer.Load()`, then per row the state keys, `UILinkPage.Update()` of pages 0-3, and the dump lines
+  `[ui-pages] ...` (the same format as `dump_page`) and a read-back line `[ui-pages-readback] state=<name> ...` with what
+  vanilla holds for every key. The existing `UI_LINK_SCRIPT` path is unchanged. The build script
+  `tools/build-ui-link-probe.sh` already compiles this file (no change to the script).
+
+**The design (what 9c4b-9c8 build on)**
+- Builders read the caller's facts only at build time (page 3's settings side, cs 536, as `Load` does); the update
+  handlers read `LinkFacts` and `Shortcuts` through `LinkEnv::host` on every call. The handlers copy the scalars they need
+  into locals before they write the page, so no borrow of the host is held over a page write.
+- Page layout: points keep their insertion order (`LinkMap::add`), so the dumps compare line by line with vanilla's
+  Dictionary order (no removal exists in pristine, 9c1a). Positions are (0, 0) at `Load` (vanilla sets none).
+- Rewrites are written in C# order and each matched arm writes only what C# writes (a non-matching `else if` leaves the
+  previous value; the `InReforgeMenu` loop does not touch 40-49 outside it). Two cited quirks are kept: the page 3 trailing
+  `Left = -3` on `base - 2` (cs 654) overrides a 1566 from `INFOACCCOUNT == 9` in the not-settings branch; and the
+  page 0 `flag2` is false when the new crafting UI is visible (cs 259-261), so the chest rows are not written then.
+- `register_inventory_pages` is the same `register_page` call a mod page uses; the page ids are `gamepad_ids_gen::page`
+  constants; the point ids in the tables are C#'s literals with the cs cites (the generated `point` table names them too,
+  but the builders are loops over ranges).
+
+**Caller inputs and outputs**
+- Inputs: `LinkFacts` (the nine new fields and the existing `chest`, `npc_shop`, `player_inventory`,
+  `creative_menu_enabled`, `new_crafting_ui_visible`, `in_pip_banner`, `tile_entity`), `Shortcuts.builderacccount` and
+  `infoacccount` (shared cell). Set `LinkHost::facts` before each navigator call; build the pages after `Load`'s facts
+  are known (the settings side).
+- Outputs: the `LinkMap`s and the four neighbours, `PageOnLeft/Right`, `DefaultPoint` (0, 50, 54, 100), `IsValid` (pages 1
+  and 3: `playerInventory`, page 3 also `EquipPage == 0`; page 0: `playerInventory`; page 2: always valid, no event).
+- Client-kept structs: none (the pages hold no state besides the `LinkMap`s and the navigator's registry).
+
+**Tests (`timeout 100 cargo test --release --lib -p trs_input`: 474 passed, 0 failed, 4 ignored; 23 new in
+`pages_inventory::tests`)**
+- Initial structure: `point_counts_and_default_points` (56, 4, 4, 33 points; defaults 0, 50, 54, 100; `point_page`),
+  `page_links_and_validity_at_load` (PageOnLeft/Right 9/2, 0/2, 0/8, 8/8), `initial_neighbours_equal_the_hand_derivation`
+  (40 rows, each cited in the test by its C# block), `grid_row_zero_and_the_edges_follow_the_order_of_the_insertion`.
+- Rewrites, page 0 (9 states): `page0_base_state_rewrites`, `page0_chest_open_rewrites`,
+  `page0_chest_with_new_crafting_rewrites`, `page0_shop_open_rewrites`, `page0_reforge_rewrites_and_page_on_left`,
+  `page0_journey_exit_is_311_on_row_forty` (with the blocked creative menu), `page0_display_doll_and_hat_rack_rows` (the
+  doll's rounding by `Math.Round` ties-to-even, 5100-5108 with 5104 skipped by the rule), `page0_creative_menu_and_builder_accessories`.
+- Rewrites, page 1 (6 states, `page1_coins_rewrites_and_valid`), page 2 (6 states, `page2_ammo_rewrites`).
+- Rewrites, page 3 (8 states): `page3_base_rewrites`, `page3_settings_side_rewrites`,
+  `page3_two_extra_slots_side_pvp_team_and_advisor` (num40 = 1 shift), `page3_one_extra_slot_info_six_and_advisor`,
+  `page3_two_extra_slots_info_ten`, `page3_pvp_team_and_info_nine_ends_with_the_trailing_minus_one`,
+  `page3_visibility_needs_the_inventory_and_no_equip_page`.
+- Script: `page_script_parses_and_runs` (the checked-in TSV parses and runs; first line `init`),
+  `page_script_rejects_bad_rows`.
+- The expected values are derived by hand from the C# text; they are not checked against a vanilla dump yet (see Not run).
+
+**Build:** `cargo build --release --workspace` (from `rust/`): finished, exit 0, no new warning in `trs_input`.
+
+**Not run**
+- The probe: `UiLinkProbe.cs` (the `RunPages` path) is not compiled and not run. `tools/build-ui-link-probe.sh` not run
+  (the brief says no probes). The vanilla lines are not captured.
+- The Rust dump: `write_pages_dump` (ignored) is written, not run. The comparison is: `UI_LINK_PAGES_SCRIPT=csharp/spike/headless/ui_link_pages_script.tsv`
+  and the vanilla run's `[ui-pages] ` lines with the prefix removed, against `UI_LINK_PAGES_SCRIPT=... UI_LINK_PAGES_DUMP=<file>
+  cargo test --release --lib -p trs_input -- --ignored write_pages_dump`, after the `[ui-pages-readback]` lines are removed.
+- No C# build (no `tools/build-*.sh`), no oracle, no sweep.
+
+**Gaps and open questions**
+1. **The instruction texts of these pages are not built (a real gap for the gamepad bar, not for the links).** Vanilla sets
+   `OnSpecialInteracts` on the page (the `Inventory` and `HotbarMinus/Plus` line for pages 0-3, cs 200, 399, 440, 480) and
+   on the points: 0-49 the slot instructions for context 0 (cs 201-203), 50-53 context 1 (`value4`, cs 400), 54-57 context 2 (`value5`,
+   cs 441), 100-119 and 120-129 the armor contexts (`value6` cs 481, `value7` cs 492), 300 the trash slot (context 6), 301, 302, 309, 310, 312-314 the
+   `MouseLeft` text (cs 107 and the `MouseLeft` texts of 301 and 302). Their bodies need the `InstructionLookup` (`instructions.rs`), the slot items and `InputState`/`InputEnv`
+   at the call (`item_slot_instructions::get_gamepad_instructions`, 9c3b). The page builders here do not register them; the
+   caller's wiring (or a sub-step after 9c4c) adds them through `UILinkPoint::on_special_interacts` and `UILinkPage::on_special_interacts`.
+   Until then the instruction bar is empty on these pages.
+2. **Probe setters for the computed state.** Vanilla holds several values the probe cannot set through a public member:
+   `creative_blocked` (`CreativeUI.Blocked`, a computed getter), `in_pip` (`PipsCurrentPage`), `tile` (the tile entity
+   anchor), `extra` (demon heart and master mode accessory rules), `advisor` (`AchievementAdvisor`), and `journey` (the
+   `GameMode` setter writes only with a world file loaded). The probe leaves them and the read-back line shows the vanilla
+   value; the probe run must reach them (a world file for journey, the anchor and accessory state for the others) before the
+   comparison counts those rows.
+3. `NewCraftingUI.Visible` is set by `NewCraftingUI.Open(true)` / `Close(true)` in the probe (the game's own calls, not
+   checked at run time).
+4. The Rust facts are a snapshot per call. Vanilla reads the live `Main` inside one `Update`; for these pages no handler
+   writes a value another handler of the same pass reads (checked by reading the four blocks), so the snapshot is the same.
+5. Re-entrancy (9c1a gap 2) and the settle timing (9c1b gap 1): no handler of pages 0-3 calls `ChangePoint` or `ChangePage`
+   (the travel and swap paths are the defaults), so nothing is queued.
+6. `UILinkPage.Update()` in the probe runs pages 0-3 in order each state row; the navigator runs only the current page. That
+   is the point of the fixture (each page's rewrites on its own), not a vanilla navigator path.
+
+**Vanilla differences:** none intended. The doll row's `Math.Round` (ties to even, cs 286-291 in the page 0 update) is kept.
+
+**Handoff to the next sub-step (9c4b: pages 7 equipment, 8 tabs, 16 PVP, 17 info accessories, 18 builder accessories, 19 buffs, 20 display doll, 21 hat rack)**
+- Copy the pattern of `pages_inventory.rs`: a builder `fn page(host: &LinkHost) -> UILinkPage` per page, an update
+  function that copies the facts it reads into locals first, `register_*` in vanilla's order, and rows in the TSV
+  (`csharp/spike/headless/ui_link_pages_script.tsv` format; add the keys the new page reads to `STATE_KEYS` and to
+  `apply_state`, and the matching `ApplyState` case in `UiLinkProbe.cs`).
+- Add the new facts to `LinkFacts` with the C# read in each doc comment (pages 17 and 18 read `INFOACCCOUNT` and
+  `BUILDERACCCOUNT` through `Shortcuts`, which the host already shares).
+- The instruction texts (gap 1) are still open: decide with 9c4c or the caller wiring, and say so in the 9c4b status.
+- Page 20 (display doll, cs 1734-1780) and 21 (hat rack, cs 1965-2003) read `TileEntityKind` through the facts; the
+  probe's `tile` key (gap 2) must be settable before their rows count.
