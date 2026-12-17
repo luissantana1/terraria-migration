@@ -71,6 +71,11 @@ impl<V> OrderedMap<V> {
         }
     }
 
+    /// `Dictionary.Remove`: removes the entry and keeps the order of the others. Returns the removed value.
+    pub fn remove(&mut self, key: &str) -> Option<V> {
+        self.position(key).map(|i| self.entries.remove(i).1)
+    }
+
     /// `Dictionary.Clear`.
     pub fn clear(&mut self) {
         self.entries.clear();

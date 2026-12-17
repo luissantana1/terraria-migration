@@ -1,0 +1,1563 @@
+{
+  "Selected Profile": "Preset Charlie",
+  "Preset Alpha": {
+    "Last Launched Version": 326,
+    "Settings": {
+      "Edittable": true,
+      "Gamepad - HotbarRadialHoldTime": 16,
+      "Gamepad - LeftThumbstickDeadzoneX": 0.25,
+      "Gamepad - LeftThumbstickDeadzoneY": 0.4,
+      "Gamepad - RightThumbstickDeadzoneX": 0.0,
+      "Gamepad - RightThumbstickDeadzoneY": 0.0,
+      "Gamepad - LeftThumbstickInvertX": false,
+      "Gamepad - LeftThumbstickInvertY": false,
+      "Gamepad - RightThumbstickInvertX": false,
+      "Gamepad - RightThumbstickInvertY": false,
+      "Gamepad - TriggersDeadzone": 0.3,
+      "Gamepad - InterfaceDeadzoneX": 0.2,
+      "Gamepad - PanControl": 2,
+      "Mouse And Keyboard - PanControl": 0,
+      "Gamepad - InventoryMoveCD": 6
+    },
+    "Mouse And Keyboard": {
+      "MouseLeft": [
+        "Mouse1"
+      ],
+      "MouseRight": [
+        "Mouse2"
+      ],
+      "Up": [
+        "C"
+      ],
+      "Down": [
+        "J"
+      ],
+      "Left": [
+        "Y"
+      ],
+      "Right": [
+        "Escape"
+      ],
+      "Jump": [
+        "D2"
+      ],
+      "Throw": [
+        "D9"
+      ],
+      "Inventory": [
+        "Delete"
+      ],
+      "Grapple": [
+        "F4"
+      ],
+      "SmartSelect": [
+        "F11"
+      ],
+      "SmartCursor": [
+        "N"
+      ],
+      "QuickMount": [
+        "Q"
+      ],
+      "QuickHeal": [
+        "O"
+      ],
+      "QuickMana": [
+        "RightShift"
+      ],
+      "QuickBuff": [
+        "D5"
+      ],
+      "MapZoomIn": [
+        "End"
+      ],
+      "MapZoomOut": [
+        "OemPlus"
+      ],
+      "MapAlphaUp": [
+        "F7"
+      ],
+      "MapAlphaDown": [
+        "X"
+      ],
+      "MapFull": [
+        "H"
+      ],
+      "MapStyle": [
+        "T"
+      ],
+      "Hotbar1": [
+        "Enter"
+      ],
+      "Hotbar2": [
+        "D1"
+      ],
+      "Hotbar3": [
+        "D8"
+      ],
+      "Hotbar4": [
+        "Insert"
+      ],
+      "Hotbar5": [
+        "F3"
+      ],
+      "Hotbar6": [
+        "F10"
+      ],
+      "Hotbar7": [
+        "B"
+      ],
+      "Hotbar8": [
+        "L"
+      ],
+      "Hotbar9": [
+        "I"
+      ],
+      "Hotbar10": [
+        "LeftShift"
+      ],
+      "ViewZoomIn": [
+        "D3"
+      ],
+      "ViewZoomOut": [
+        "D0"
+      ],
+      "Loadout1": [
+        "OemTilde"
+      ],
+      "Loadout2": [
+        "F5"
+      ],
+      "Loadout3": [
+        "F12"
+      ],
+      "ToggleCameraMode": [
+        "P"
+      ],
+      "ToggleCreativeMenu": [
+        "LeftControl"
+      ]
+    },
+    "Gamepad": {
+      "MouseLeft": [
+        "A"
+      ],
+      "MouseRight": [
+        "RightTrigger"
+      ],
+      "Up": [
+        "LeftStick"
+      ],
+      "Down": [
+        "RightThumbstickDown"
+      ],
+      "Left": [
+        "LeftShoulder"
+      ],
+      "Right": [
+        "DPadRight"
+      ],
+      "Jump": [
+        "LeftThumbstickLeft"
+      ],
+      "Inventory": [
+        "DPadUp"
+      ],
+      "Grapple": [
+        "RightStick"
+      ],
+      "SmartSelect": [
+        "RightThumbstickLeft"
+      ],
+      "SmartCursor": [
+        "RightShoulder"
+      ],
+      "QuickMount": [
+        "Start"
+      ],
+      "MapFull": [
+        "RightThumbstickUp"
+      ],
+      "MapStyle": [
+        "Y"
+      ],
+      "HotbarMinus": [
+        "DPadUp"
+      ],
+      "HotbarPlus": [
+        "RightStick"
+      ],
+      "DpadSnap1": [
+        "LeftThumbstickUp"
+      ],
+      "DpadSnap2": [
+        "RightThumbstickRight"
+      ],
+      "DpadSnap3": [
+        "LeftTrigger"
+      ],
+      "DpadSnap4": [
+        "Back"
+      ],
+      "LockOn": [
+        "A"
+      ]
+    },
+    "Mouse And Keyboard UI": {
+      "MouseLeft": [
+        "Mouse1"
+      ],
+      "MouseRight": [
+        "Mouse2"
+      ],
+      "Up": [
+        "C",
+        "V"
+      ],
+      "Down": [
+        "J",
+        "K"
+      ],
+      "Left": [
+        "Y",
+        "U"
+      ],
+      "Right": [
+        "Escape",
+        "Back"
+      ],
+      "Inventory": [
+        "Delete"
+      ],
+      "MenuUp": [
+        "F9"
+      ],
+      "MenuDown": [
+        "V"
+      ],
+      "MenuLeft": [
+        "K"
+      ],
+      "MenuRight": [
+        "U"
+      ]
+    },
+    "Gamepad UI": {
+      "MouseLeft": [
+        "A"
+      ],
+      "MouseRight": [
+        "RightTrigger"
+      ],
+      "Up": [
+        "LeftStick"
+      ],
+      "Down": [
+        "RightThumbstickDown"
+      ],
+      "Left": [
+        "LeftShoulder"
+      ],
+      "Right": [
+        "DPadRight"
+      ],
+      "Inventory": [
+        "DPadUp",
+        "DPadDown"
+      ],
+      "Grapple": [
+        "RightStick"
+      ],
+      "SmartSelect": [
+        "RightThumbstickLeft"
+      ],
+      "SmartCursor": [
+        "RightShoulder"
+      ],
+      "QuickMount": [
+        "Start"
+      ],
+      "MapFull": [
+        "RightThumbstickUp"
+      ],
+      "HotbarMinus": [
+        "DPadUp"
+      ],
+      "HotbarPlus": [
+        "RightStick"
+      ],
+      "DpadSnap1": [
+        "LeftThumbstickUp"
+      ],
+      "DpadSnap2": [
+        "RightThumbstickRight"
+      ],
+      "DpadSnap3": [
+        "LeftTrigger"
+      ],
+      "DpadSnap4": [
+        "Back"
+      ],
+      "MenuUp": [
+        "RightThumbstickUp"
+      ],
+      "MenuDown": [
+        "Y"
+      ],
+      "MenuLeft": [
+        "DPadLeft"
+      ],
+      "MenuRight": [
+        "LeftThumbstickDown"
+      ]
+    }
+  },
+  "Preset Bravo": {
+    "Last Launched Version": 326,
+    "Settings": {
+      "Edittable": false,
+      "Gamepad - HotbarRadialHoldTime": 12,
+      "Gamepad - LeftThumbstickDeadzoneX": 0.3,
+      "Gamepad - LeftThumbstickDeadzoneY": 0.35,
+      "Gamepad - RightThumbstickDeadzoneX": 0.1,
+      "Gamepad - RightThumbstickDeadzoneY": 0.0,
+      "Gamepad - LeftThumbstickInvertX": true,
+      "Gamepad - LeftThumbstickInvertY": false,
+      "Gamepad - RightThumbstickInvertX": false,
+      "Gamepad - RightThumbstickInvertY": false,
+      "Gamepad - TriggersDeadzone": 0.25,
+      "Gamepad - InterfaceDeadzoneX": 0.15,
+      "Gamepad - PanControl": 0,
+      "Mouse And Keyboard - PanControl": 1,
+      "Gamepad - InventoryMoveCD": 4
+    },
+    "Mouse And Keyboard": {
+      "MouseLeft": [
+        "Mouse1"
+      ],
+      "MouseRight": [
+        "Mouse2"
+      ],
+      "Up": [
+        "T"
+      ],
+      "Down": [
+        "Enter"
+      ],
+      "Left": [
+        "D1"
+      ],
+      "Right": [
+        "D8"
+      ],
+      "Jump": [
+        "Insert"
+      ],
+      "Throw": [
+        "F3"
+      ],
+      "Inventory": [
+        "F10"
+      ],
+      "Grapple": [
+        "B"
+      ],
+      "SmartSelect": [
+        "L"
+      ],
+      "SmartCursor": [
+        "I"
+      ],
+      "QuickMount": [
+        "LeftShift"
+      ],
+      "QuickHeal": [
+        "D4"
+      ],
+      "QuickMana": [
+        "Home"
+      ],
+      "QuickBuff": [
+        "OemMinus"
+      ],
+      "MapZoomIn": [
+        "F6"
+      ],
+      "MapZoomOut": [
+        "Z"
+      ],
+      "MapAlphaUp": [
+        "G"
+      ],
+      "MapAlphaDown": [
+        "R"
+      ],
+      "MapFull": [
+        "Tab"
+      ],
+      "MapStyle": [
+        "RightControl"
+      ],
+      "Hotbar1": [
+        "D7"
+      ],
+      "Hotbar2": [
+        "PageDown"
+      ],
+      "Hotbar3": [
+        "F2"
+      ],
+      "Hotbar4": [
+        "F9"
+      ],
+      "Hotbar5": [
+        "V"
+      ],
+      "Hotbar6": [
+        "K"
+      ],
+      "Hotbar7": [
+        "U"
+      ],
+      "Hotbar8": [
+        "Back"
+      ],
+      "Hotbar9": [
+        "D3"
+      ],
+      "Hotbar10": [
+        "D0"
+      ],
+      "ViewZoomIn": [
+        "Delete"
+      ],
+      "ViewZoomOut": [
+        "F4"
+      ],
+      "Loadout1": [
+        "F11"
+      ],
+      "Loadout2": [
+        "N"
+      ],
+      "Loadout3": [
+        "Q"
+      ],
+      "ToggleCameraMode": [
+        "D5"
+      ],
+      "ToggleCreativeMenu": [
+        "End"
+      ]
+    },
+    "Gamepad": {
+      "MouseLeft": [
+        "Back"
+      ],
+      "MouseRight": [
+        "RightThumbstickUp"
+      ],
+      "Up": [
+        "Y"
+      ],
+      "Down": [
+        "DPadLeft"
+      ],
+      "Left": [
+        "LeftThumbstickDown"
+      ],
+      "Right": [
+        "A"
+      ],
+      "Jump": [
+        "RightTrigger"
+      ],
+      "Inventory": [
+        "RightThumbstickDown"
+      ],
+      "Grapple": [
+        "LeftShoulder"
+      ],
+      "SmartSelect": [
+        "DPadRight"
+      ],
+      "SmartCursor": [
+        "LeftThumbstickLeft"
+      ],
+      "QuickMount": [
+        "B"
+      ],
+      "MapFull": [
+        "DPadDown"
+      ],
+      "MapStyle": [
+        "LeftThumbstickUp"
+      ],
+      "HotbarMinus": [
+        "RightThumbstickDown"
+      ],
+      "HotbarPlus": [
+        "LeftShoulder"
+      ],
+      "DpadSnap1": [
+        "RightShoulder"
+      ],
+      "DpadSnap2": [
+        "Start"
+      ],
+      "DpadSnap3": [
+        "LeftThumbstickRight"
+      ],
+      "DpadSnap4": [
+        "X"
+      ],
+      "LockOn": [
+        "Back"
+      ]
+    },
+    "Mouse And Keyboard UI": {
+      "MouseLeft": [
+        "Mouse1"
+      ],
+      "MouseRight": [
+        "Mouse2"
+      ],
+      "Up": [
+        "T",
+        "Y"
+      ],
+      "Down": [
+        "Enter",
+        "Escape"
+      ],
+      "Left": [
+        "D1",
+        "D2"
+      ],
+      "Right": [
+        "D8",
+        "D9"
+      ],
+      "Inventory": [
+        "F10"
+      ],
+      "MenuUp": [
+        "J"
+      ],
+      "MenuDown": [
+        "Y"
+      ],
+      "MenuLeft": [
+        "Escape"
+      ],
+      "MenuRight": [
+        "D2"
+      ]
+    },
+    "Gamepad UI": {
+      "MouseLeft": [
+        "Back"
+      ],
+      "MouseRight": [
+        "RightThumbstickUp"
+      ],
+      "Up": [
+        "Y"
+      ],
+      "Down": [
+        "DPadLeft"
+      ],
+      "Left": [
+        "LeftThumbstickDown"
+      ],
+      "Right": [
+        "A"
+      ],
+      "Inventory": [
+        "RightThumbstickDown",
+        "RightThumbstickLeft"
+      ],
+      "Grapple": [
+        "LeftShoulder"
+      ],
+      "SmartSelect": [
+        "DPadRight"
+      ],
+      "SmartCursor": [
+        "LeftThumbstickLeft"
+      ],
+      "QuickMount": [
+        "B"
+      ],
+      "MapFull": [
+        "DPadDown"
+      ],
+      "HotbarMinus": [
+        "RightThumbstickDown"
+      ],
+      "HotbarPlus": [
+        "LeftShoulder"
+      ],
+      "DpadSnap1": [
+        "RightShoulder"
+      ],
+      "DpadSnap2": [
+        "Start"
+      ],
+      "DpadSnap3": [
+        "LeftThumbstickRight"
+      ],
+      "DpadSnap4": [
+        "X"
+      ],
+      "MenuUp": [
+        "DPadDown"
+      ],
+      "MenuDown": [
+        "LeftThumbstickUp"
+      ],
+      "MenuLeft": [
+        "RightThumbstickRight"
+      ],
+      "MenuRight": [
+        "LeftTrigger"
+      ]
+    }
+  },
+  "Preset Charlie": {
+    "Last Launched Version": 326,
+    "Settings": {
+      "Edittable": true,
+      "Gamepad - HotbarRadialHoldTime": 20,
+      "Gamepad - LeftThumbstickDeadzoneX": 0.2,
+      "Gamepad - LeftThumbstickDeadzoneY": 0.4,
+      "Gamepad - RightThumbstickDeadzoneX": 0.0,
+      "Gamepad - RightThumbstickDeadzoneY": 0.15,
+      "Gamepad - LeftThumbstickInvertX": false,
+      "Gamepad - LeftThumbstickInvertY": false,
+      "Gamepad - RightThumbstickInvertX": false,
+      "Gamepad - RightThumbstickInvertY": false,
+      "Gamepad - TriggersDeadzone": 0.4,
+      "Gamepad - InterfaceDeadzoneX": 0.2,
+      "Gamepad - PanControl": 1,
+      "Mouse And Keyboard - PanControl": 0,
+      "Gamepad - InventoryMoveCD": 8
+    },
+    "Mouse And Keyboard": {
+      "MouseLeft": [
+        "Mouse1"
+      ],
+      "MouseRight": [
+        "Mouse2"
+      ],
+      "Up": [
+        "RightControl"
+      ],
+      "Down": [
+        "D7"
+      ],
+      "Left": [
+        "PageDown"
+      ],
+      "Right": [
+        "F2"
+      ],
+      "Jump": [
+        "F9"
+      ],
+      "Throw": [
+        "V"
+      ],
+      "Inventory": [
+        "K"
+      ],
+      "Grapple": [
+        "U"
+      ],
+      "SmartSelect": [
+        "Back"
+      ],
+      "SmartCursor": [
+        "D3"
+      ],
+      "QuickMount": [
+        "D0"
+      ],
+      "QuickHeal": [
+        "OemTilde"
+      ],
+      "QuickMana": [
+        "F5"
+      ],
+      "QuickBuff": [
+        "F12"
+      ],
+      "MapZoomIn": [
+        "M"
+      ],
+      "MapZoomOut": [
+        "E"
+      ],
+      "MapAlphaUp": [
+        "P"
+      ],
+      "MapAlphaDown": [
+        "LeftControl"
+      ],
+      "MapFull": [
+        "D6"
+      ],
+      "MapStyle": [
+        "PageUp"
+      ],
+      "Hotbar1": [
+        "F1"
+      ],
+      "Hotbar2": [
+        "F8"
+      ],
+      "Hotbar3": [
+        "C"
+      ],
+      "Hotbar4": [
+        "J"
+      ],
+      "Hotbar5": [
+        "Y"
+      ],
+      "Hotbar6": [
+        "Escape"
+      ],
+      "Hotbar7": [
+        "D2"
+      ],
+      "Hotbar8": [
+        "D9"
+      ],
+      "Hotbar9": [
+        "Delete"
+      ],
+      "Hotbar10": [
+        "F4"
+      ],
+      "ViewZoomIn": [
+        "F10"
+      ],
+      "ViewZoomOut": [
+        "B"
+      ],
+      "Loadout1": [
+        "L"
+      ],
+      "Loadout2": [
+        "I"
+      ],
+      "Loadout3": [
+        "LeftShift"
+      ],
+      "ToggleCameraMode": [
+        "OemMinus"
+      ],
+      "ToggleCreativeMenu": [
+        "F6"
+      ]
+    },
+    "Gamepad": {
+      "MouseLeft": [
+        "X"
+      ],
+      "MouseRight": [
+        "DPadDown"
+      ],
+      "Up": [
+        "LeftThumbstickUp"
+      ],
+      "Down": [
+        "RightThumbstickRight"
+      ],
+      "Left": [
+        "LeftTrigger"
+      ],
+      "Right": [
+        "Back"
+      ],
+      "Jump": [
+        "RightThumbstickUp"
+      ],
+      "Inventory": [
+        "DPadLeft"
+      ],
+      "Grapple": [
+        "LeftThumbstickDown"
+      ],
+      "SmartSelect": [
+        "A"
+      ],
+      "SmartCursor": [
+        "RightTrigger"
+      ],
+      "QuickMount": [
+        "LeftStick"
+      ],
+      "MapFull": [
+        "RightThumbstickLeft"
+      ],
+      "MapStyle": [
+        "RightShoulder"
+      ],
+      "HotbarMinus": [
+        "DPadLeft"
+      ],
+      "HotbarPlus": [
+        "LeftThumbstickDown"
+      ],
+      "DpadSnap1": [
+        "LeftThumbstickLeft"
+      ],
+      "DpadSnap2": [
+        "B"
+      ],
+      "DpadSnap3": [
+        "DPadUp"
+      ],
+      "DpadSnap4": [
+        "RightStick"
+      ],
+      "LockOn": [
+        "X"
+      ]
+    },
+    "Mouse And Keyboard UI": {
+      "MouseLeft": [
+        "Mouse1"
+      ],
+      "MouseRight": [
+        "Mouse2"
+      ],
+      "Up": [
+        "RightControl",
+        "D1"
+      ],
+      "Down": [
+        "D7",
+        "D8"
+      ],
+      "Left": [
+        "PageDown",
+        "Insert"
+      ],
+      "Right": [
+        "F2",
+        "F3"
+      ],
+      "Inventory": [
+        "K"
+      ],
+      "MenuUp": [
+        "Enter"
+      ],
+      "MenuDown": [
+        "D1"
+      ],
+      "MenuLeft": [
+        "D8"
+      ],
+      "MenuRight": [
+        "Insert"
+      ]
+    },
+    "Gamepad UI": {
+      "MouseLeft": [
+        "X"
+      ],
+      "MouseRight": [
+        "DPadDown"
+      ],
+      "Up": [
+        "LeftThumbstickUp"
+      ],
+      "Down": [
+        "RightThumbstickRight"
+      ],
+      "Left": [
+        "LeftTrigger"
+      ],
+      "Right": [
+        "Back"
+      ],
+      "Inventory": [
+        "DPadLeft",
+        "DPadRight"
+      ],
+      "Grapple": [
+        "LeftThumbstickDown"
+      ],
+      "SmartSelect": [
+        "A"
+      ],
+      "SmartCursor": [
+        "RightTrigger"
+      ],
+      "QuickMount": [
+        "LeftStick"
+      ],
+      "MapFull": [
+        "RightThumbstickLeft"
+      ],
+      "HotbarMinus": [
+        "DPadLeft"
+      ],
+      "HotbarPlus": [
+        "LeftThumbstickDown"
+      ],
+      "DpadSnap1": [
+        "LeftThumbstickLeft"
+      ],
+      "DpadSnap2": [
+        "B"
+      ],
+      "DpadSnap3": [
+        "DPadUp"
+      ],
+      "DpadSnap4": [
+        "RightStick"
+      ],
+      "MenuUp": [
+        "RightThumbstickLeft"
+      ],
+      "MenuDown": [
+        "RightShoulder"
+      ],
+      "MenuLeft": [
+        "Start"
+      ],
+      "MenuRight": [
+        "LeftThumbstickRight"
+      ]
+    }
+  },
+  "Preset Delta": {
+    "Last Launched Version": 326,
+    "Settings": {
+      "Edittable": false,
+      "Gamepad - HotbarRadialHoldTime": 16,
+      "Gamepad - LeftThumbstickDeadzoneX": 0.25,
+      "Gamepad - LeftThumbstickDeadzoneY": 0.3,
+      "Gamepad - RightThumbstickDeadzoneX": 0.2,
+      "Gamepad - RightThumbstickDeadzoneY": 0.0,
+      "Gamepad - LeftThumbstickInvertX": false,
+      "Gamepad - LeftThumbstickInvertY": true,
+      "Gamepad - RightThumbstickInvertX": false,
+      "Gamepad - RightThumbstickInvertY": false,
+      "Gamepad - TriggersDeadzone": 0.3,
+      "Gamepad - InterfaceDeadzoneX": 0.25,
+      "Gamepad - PanControl": 2,
+      "Mouse And Keyboard - PanControl": 2,
+      "Gamepad - InventoryMoveCD": 6
+    },
+    "Mouse And Keyboard": {
+      "MouseLeft": [
+        "Mouse1"
+      ],
+      "MouseRight": [
+        "Mouse2"
+      ],
+      "Up": [
+        "PageUp"
+      ],
+      "Down": [
+        "F1"
+      ],
+      "Left": [
+        "F8"
+      ],
+      "Right": [
+        "C"
+      ],
+      "Jump": [
+        "J"
+      ],
+      "Throw": [
+        "Y"
+      ],
+      "Inventory": [
+        "Escape"
+      ],
+      "Grapple": [
+        "D2"
+      ],
+      "SmartSelect": [
+        "D9"
+      ],
+      "SmartCursor": [
+        "Delete"
+      ],
+      "QuickMount": [
+        "F4"
+      ],
+      "QuickHeal": [
+        "F11"
+      ],
+      "QuickMana": [
+        "N"
+      ],
+      "QuickBuff": [
+        "Q"
+      ],
+      "MapZoomIn": [
+        "O"
+      ],
+      "MapZoomOut": [
+        "RightShift"
+      ],
+      "MapAlphaUp": [
+        "D5"
+      ],
+      "MapAlphaDown": [
+        "End"
+      ],
+      "MapFull": [
+        "OemPlus"
+      ],
+      "MapStyle": [
+        "F7"
+      ],
+      "Hotbar1": [
+        "X"
+      ],
+      "Hotbar2": [
+        "H"
+      ],
+      "Hotbar3": [
+        "T"
+      ],
+      "Hotbar4": [
+        "Enter"
+      ],
+      "Hotbar5": [
+        "D1"
+      ],
+      "Hotbar6": [
+        "D8"
+      ],
+      "Hotbar7": [
+        "Insert"
+      ],
+      "Hotbar8": [
+        "F3"
+      ],
+      "Hotbar9": [
+        "F10"
+      ],
+      "Hotbar10": [
+        "B"
+      ],
+      "ViewZoomIn": [
+        "K"
+      ],
+      "ViewZoomOut": [
+        "U"
+      ],
+      "Loadout1": [
+        "Back"
+      ],
+      "Loadout2": [
+        "D3"
+      ],
+      "Loadout3": [
+        "D0"
+      ],
+      "ToggleCameraMode": [
+        "F12"
+      ],
+      "ToggleCreativeMenu": [
+        "M"
+      ]
+    },
+    "Gamepad": {
+      "MouseLeft": [
+        "RightStick"
+      ],
+      "MouseRight": [
+        "RightThumbstickLeft"
+      ],
+      "Up": [
+        "RightShoulder"
+      ],
+      "Down": [
+        "Start"
+      ],
+      "Left": [
+        "LeftThumbstickRight"
+      ],
+      "Right": [
+        "X"
+      ],
+      "Jump": [
+        "DPadDown"
+      ],
+      "Inventory": [
+        "RightThumbstickRight"
+      ],
+      "Grapple": [
+        "LeftTrigger"
+      ],
+      "SmartSelect": [
+        "Back"
+      ],
+      "SmartCursor": [
+        "RightThumbstickUp"
+      ],
+      "QuickMount": [
+        "Y"
+      ],
+      "MapFull": [
+        "DPadRight"
+      ],
+      "MapStyle": [
+        "LeftThumbstickLeft"
+      ],
+      "HotbarMinus": [
+        "RightThumbstickRight"
+      ],
+      "HotbarPlus": [
+        "LeftTrigger"
+      ],
+      "DpadSnap1": [
+        "RightTrigger"
+      ],
+      "DpadSnap2": [
+        "LeftStick"
+      ],
+      "DpadSnap3": [
+        "RightThumbstickDown"
+      ],
+      "DpadSnap4": [
+        "LeftShoulder"
+      ],
+      "LockOn": [
+        "RightStick"
+      ]
+    },
+    "Mouse And Keyboard UI": {
+      "MouseLeft": [
+        "Mouse1"
+      ],
+      "MouseRight": [
+        "Mouse2"
+      ],
+      "Up": [
+        "PageUp",
+        "PageDown"
+      ],
+      "Down": [
+        "F1",
+        "F2"
+      ],
+      "Left": [
+        "F8",
+        "F9"
+      ],
+      "Right": [
+        "C",
+        "V"
+      ],
+      "Inventory": [
+        "Escape"
+      ],
+      "MenuUp": [
+        "D7"
+      ],
+      "MenuDown": [
+        "PageDown"
+      ],
+      "MenuLeft": [
+        "F2"
+      ],
+      "MenuRight": [
+        "F9"
+      ]
+    },
+    "Gamepad UI": {
+      "MouseLeft": [
+        "RightStick"
+      ],
+      "MouseRight": [
+        "RightThumbstickLeft"
+      ],
+      "Up": [
+        "RightShoulder"
+      ],
+      "Down": [
+        "Start"
+      ],
+      "Left": [
+        "LeftThumbstickRight"
+      ],
+      "Right": [
+        "X"
+      ],
+      "Inventory": [
+        "RightThumbstickRight",
+        "A"
+      ],
+      "Grapple": [
+        "LeftTrigger"
+      ],
+      "SmartSelect": [
+        "Back"
+      ],
+      "SmartCursor": [
+        "RightThumbstickUp"
+      ],
+      "QuickMount": [
+        "Y"
+      ],
+      "MapFull": [
+        "DPadRight"
+      ],
+      "HotbarMinus": [
+        "RightThumbstickRight"
+      ],
+      "HotbarPlus": [
+        "LeftTrigger"
+      ],
+      "DpadSnap1": [
+        "RightTrigger"
+      ],
+      "DpadSnap2": [
+        "LeftStick"
+      ],
+      "DpadSnap3": [
+        "RightThumbstickDown"
+      ],
+      "DpadSnap4": [
+        "LeftShoulder"
+      ],
+      "MenuUp": [
+        "DPadRight"
+      ],
+      "MenuDown": [
+        "LeftThumbstickLeft"
+      ],
+      "MenuLeft": [
+        "B"
+      ],
+      "MenuRight": [
+        "DPadUp"
+      ]
+    }
+  },
+  "Preset Echo": {
+    "Last Launched Version": 326,
+    "Settings": {
+      "Edittable": true,
+      "Gamepad - HotbarRadialHoldTime": 30,
+      "Gamepad - LeftThumbstickDeadzoneX": 0.35,
+      "Gamepad - LeftThumbstickDeadzoneY": 0.4,
+      "Gamepad - RightThumbstickDeadzoneX": 0.0,
+      "Gamepad - RightThumbstickDeadzoneY": 0.05,
+      "Gamepad - LeftThumbstickInvertX": false,
+      "Gamepad - LeftThumbstickInvertY": false,
+      "Gamepad - RightThumbstickInvertX": true,
+      "Gamepad - RightThumbstickInvertY": false,
+      "Gamepad - TriggersDeadzone": 0.2,
+      "Gamepad - InterfaceDeadzoneX": 0.2,
+      "Gamepad - PanControl": 3,
+      "Mouse And Keyboard - PanControl": 3,
+      "Gamepad - InventoryMoveCD": 5
+    },
+    "Mouse And Keyboard": {
+      "MouseLeft": [
+        "Mouse1"
+      ],
+      "MouseRight": [
+        "Mouse2"
+      ],
+      "Up": [
+        "F7"
+      ],
+      "Down": [
+        "X"
+      ],
+      "Left": [
+        "H"
+      ],
+      "Right": [
+        "T"
+      ],
+      "Jump": [
+        "Enter"
+      ],
+      "Throw": [
+        "D1"
+      ],
+      "Inventory": [
+        "D8"
+      ],
+      "Grapple": [
+        "Insert"
+      ],
+      "SmartSelect": [
+        "F3"
+      ],
+      "SmartCursor": [
+        "F10"
+      ],
+      "QuickMount": [
+        "B"
+      ],
+      "QuickHeal": [
+        "L"
+      ],
+      "QuickMana": [
+        "I"
+      ],
+      "QuickBuff": [
+        "LeftShift"
+      ],
+      "MapZoomIn": [
+        "D4"
+      ],
+      "MapZoomOut": [
+        "Home"
+      ],
+      "MapAlphaUp": [
+        "OemMinus"
+      ],
+      "MapAlphaDown": [
+        "F6"
+      ],
+      "MapFull": [
+        "Z"
+      ],
+      "MapStyle": [
+        "G"
+      ],
+      "Hotbar1": [
+        "R"
+      ],
+      "Hotbar2": [
+        "Tab"
+      ],
+      "Hotbar3": [
+        "RightControl"
+      ],
+      "Hotbar4": [
+        "D7"
+      ],
+      "Hotbar5": [
+        "PageDown"
+      ],
+      "Hotbar6": [
+        "F2"
+      ],
+      "Hotbar7": [
+        "F9"
+      ],
+      "Hotbar8": [
+        "V"
+      ],
+      "Hotbar9": [
+        "K"
+      ],
+      "Hotbar10": [
+        "U"
+      ],
+      "ViewZoomIn": [
+        "Escape"
+      ],
+      "ViewZoomOut": [
+        "D2"
+      ],
+      "Loadout1": [
+        "D9"
+      ],
+      "Loadout2": [
+        "Delete"
+      ],
+      "Loadout3": [
+        "F4"
+      ],
+      "ToggleCameraMode": [
+        "Q"
+      ],
+      "ToggleCreativeMenu": [
+        "O"
+      ]
+    },
+    "Gamepad": {
+      "MouseLeft": [
+        "LeftShoulder"
+      ],
+      "MouseRight": [
+        "DPadRight"
+      ],
+      "Up": [
+        "LeftThumbstickLeft"
+      ],
+      "Down": [
+        "B"
+      ],
+      "Left": [
+        "DPadUp"
+      ],
+      "Right": [
+        "RightStick"
+      ],
+      "Jump": [
+        "RightThumbstickLeft"
+      ],
+      "Inventory": [
+        "Start"
+      ],
+      "Grapple": [
+        "LeftThumbstickRight"
+      ],
+      "SmartSelect": [
+        "X"
+      ],
+      "SmartCursor": [
+        "DPadDown"
+      ],
+      "QuickMount": [
+        "LeftThumbstickUp"
+      ],
+      "MapFull": [
+        "A"
+      ],
+      "MapStyle": [
+        "RightTrigger"
+      ],
+      "HotbarMinus": [
+        "Start"
+      ],
+      "HotbarPlus": [
+        "LeftThumbstickRight"
+      ],
+      "DpadSnap1": [
+        "RightThumbstickUp"
+      ],
+      "DpadSnap2": [
+        "Y"
+      ],
+      "DpadSnap3": [
+        "DPadLeft"
+      ],
+      "DpadSnap4": [
+        "LeftThumbstickDown"
+      ],
+      "LockOn": [
+        "LeftShoulder"
+      ]
+    },
+    "Mouse And Keyboard UI": {
+      "MouseLeft": [
+        "Mouse1"
+      ],
+      "MouseRight": [
+        "Mouse2"
+      ],
+      "Up": [
+        "F7",
+        "F8"
+      ],
+      "Down": [
+        "X",
+        "C"
+      ],
+      "Left": [
+        "H",
+        "J"
+      ],
+      "Right": [
+        "T",
+        "Y"
+      ],
+      "Inventory": [
+        "D8"
+      ],
+      "MenuUp": [
+        "F1"
+      ],
+      "MenuDown": [
+        "F8"
+      ],
+      "MenuLeft": [
+        "C"
+      ],
+      "MenuRight": [
+        "J"
+      ]
+    },
+    "Gamepad UI": {
+      "MouseLeft": [
+        "LeftShoulder"
+      ],
+      "MouseRight": [
+        "DPadRight"
+      ],
+      "Up": [
+        "LeftThumbstickLeft"
+      ],
+      "Down": [
+        "B"
+      ],
+      "Left": [
+        "DPadUp"
+      ],
+      "Right": [
+        "RightStick"
+      ],
+      "Inventory": [
+        "Start",
+        "Back"
+      ],
+      "Grapple": [
+        "LeftThumbstickRight"
+      ],
+      "SmartSelect": [
+        "X"
+      ],
+      "SmartCursor": [
+        "DPadDown"
+      ],
+      "QuickMount": [
+        "LeftThumbstickUp"
+      ],
+      "MapFull": [
+        "A"
+      ],
+      "HotbarMinus": [
+        "Start"
+      ],
+      "HotbarPlus": [
+        "LeftThumbstickRight"
+      ],
+      "DpadSnap1": [
+        "RightThumbstickUp"
+      ],
+      "DpadSnap2": [
+        "Y"
+      ],
+      "DpadSnap3": [
+        "DPadLeft"
+      ],
+      "DpadSnap4": [
+        "LeftThumbstickDown"
+      ],
+      "MenuUp": [
+        "A"
+      ],
+      "MenuDown": [
+        "RightTrigger"
+      ],
+      "MenuLeft": [
+        "LeftStick"
+      ],
+      "MenuRight": [
+        "RightThumbstickDown"
+      ]
+    }
+  }
+}
