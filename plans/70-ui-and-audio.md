@@ -12501,7 +12501,7 @@ No row is ticked for a visual check, a live driver or a listening check: none ra
 | 7 | Ruler | VALIDATED (16 draws) | 8c1 part 1 | none |
 | 8 | Gamepad Lock On | NOT BUILT: `LockOnHelper`, gamepad, step 9 | 8c1 final | step 9 |
 | 9 | Tile Grid Option | VALIDATED (1 draw) | 8c1 part 1 | none |
-| 10 | Town NPC House Banners | NOT BUILT: town manager occupants and home state are not in the snapshot; no later part ported it | 8c1 final | a field list and the user's OK (a bump) |
+| 10 | Town NPC House Banners | BUILT as draw records plus out events with caller inputs (`house_banners.rs`); the snapshot fields are a PROPOSAL, not wired | `## 8i follow-up status` | the field proposal and the user's OK (a bump); live feed |
 | 11 | Hide UI Toggle | BUILT (unit test, no draw; F11 is step 9) | 8c1 final | step 9 |
 | 12 | Wire Selection | VALIDATED (6 runs, 76 lines) | 8c1 part 2 | golf hook belongs to layer 26 |
 | 13 | Capture Manager Check | NOT BUILT: left out of 1.0 (decision 16) | 8c1 final | none |
@@ -12509,7 +12509,7 @@ No row is ticked for a visual check, a live driver or a listening check: none ra
 | 15 | Fancy UI | VALIDATED for the window frame (per call); its hooks (bars, mouse over, cursor) are BUILT in 8e1/8g | 8c1 part 2 | live driver |
 | 16 | Achievement Complete Popups | BUILT (`in_game_popups.rs`) | `## 8g8g-h and 8g9a status` | event feed from the sim (decision 130) |
 | 17 | Entity Health Bars | VALIDATED (19 lines per call at `UI_HB_SETTINGS` 1 and 2); PARTLY | 8c1 part 4 | hooks: gamepad plate (step 9), DD2 countdown, player bar loop (fields missing); `destroyerHB` client-kept (decision 17) |
-| 18 | Invasion Progress Bars | NOT BUILT: invasion state is not in the snapshot. The boss-bar half (`BigBossProgressBar`) is BUILT in 8g10 | 8c1 final; `## 8g9d and 8g10a status` | a field list and the user's OK |
+| 18 | Invasion Progress Bars | BUILT as draw records with caller inputs (`invasion_bar.rs`); the snapshot fields are a PROPOSAL, not wired. The boss-bar half (`BigBossProgressBar`) is BUILT in 8g10 | `## 8i follow-up status`; `## 8g9d and 8g10a status` | the field proposal and the user's OK (a bump) |
 | 19 | Map / Minimap | BUILT (vanilla's layer 16; 8f1d) | `## 8f close-out`, `## 8f close-out 3` | recorder scene for the map, 3 zooms, 2 styles |
 | 20 | Diagnose Net | NOT BUILT: developer screen (decision 1) | 8c1 final | none |
 | 21 | Sign Tile Bubble | VALIDATED (1 draw per call); sign state now from v56/v57 | 8c1 final; `## 8e3 v56 status` | live feed |
@@ -12518,14 +12518,14 @@ No row is ticked for a visual check, a live driver or a listening check: none ra
 | 24 | NPC / Sign Dialog | BUILT (8e3e, the 22 NPC choices, NOT BUILT: decision 2 blocked it; labels are a caller input) | `## 8e3 close-out` | recorder compare (npcchat scene exists: 2 sprites, 5 text) |
 | 25 | Interface Logic 2 | BUILT (`InvAlphaState`, decision 71) | `## 8d5g status` | live driver |
 | 26 | Resource Bars | VALIDATED (9 states x 3 sections, per call) | `## 8c2a part 2` | golf bar hook |
-| 27 | Interface Logic 3 | not covered by any status section | none found | read pristine and decide |
+| 27 | Interface Logic 3 | BUILT (`interface_logic.rs`, logic only, writes are out fields) | `## 8i follow-up status` | live driver |
 | 28 | Inventory | VALIDATED for slots, equipment pages (20 states, 924 calls), inventory layer (4 states, 177 calls); BUILT for coins, chest and bank panels, shop, crafting window and pips, glow, sort button (no draw record: decision 55, 8d3 close-out item 6) | 8d1c final, 8d3-8d6 close-outs | draw record per 8d part; the gate set to v54 ran clean at 51f8902 |
 | 29 | Info Accessories Bar | VALIDATED on 5 states (PARTLY); stopwatch and DPS meter lines NOT BUILT (inputs blocked) | `## 8c2b part 2`, `## 8c2c status` | the user's list for stopwatch movement flags and the DPS feed |
 | 30 | Settings Button | VALIDATED | 8c2b part 2 | none |
 | 31 | Control Hints | VALIDATED | 8c2b part 2 | none |
 | 32 | Hotbar | VALIDATED (28 states, 5403 calls, three UI scales) | 8d1a | none |
 | 33 | Builder Accessories Bar | VALIDATED on 3 states (PARTLY: four gates are inputs) | 8c2b part 2, 8c2c | live producer |
-| 34 | Radial Hotbars | not covered by any status section | none found | read pristine and decide |
+| 34 | Radial Hotbars | BUILT as draw records (`radial_hotbars.rs`; gamepad trigger flags are caller inputs, so nothing opens without a gamepad: step 9) | `## 8i follow-up status` | live driver; gamepad (step 9) |
 | 35 | Mouse Text | BUILT | `## 8e1b status` | recorder compare |
 | 36 | Player Chat | BUILT (parse rows of 34 fixture strings compared with vanilla; the draw is a fixture draw record) | `## 8e2 close-out`, `## 8e2n status` | recorder compare of the draw; chat send has no kind |
 | 37 | Death Text | BUILT (respawn skip text drawn after 8e1 follow-up A) | `## 8e1k status`, follow-up A | recorder compare |
@@ -12534,9 +12534,11 @@ No row is ticked for a visual check, a live driver or a listening check: none ra
 | 40 | Mouse Item / NPC Head | VALIDATED for the carried item (six carried states) | 8d1c B2.1 | NPC head half: none found |
 | 41 | Mouse Over | BUILT | 8e1h-i | recorder compare |
 | 42 | Interact Item Icon | BUILT | 8e1j | recorder compare |
-| 43 | Interface Logic 4 | not covered by any status section | none found | read pristine and decide |
+| 43 | Interface Logic 4 | BUILT (`interface_logic.rs`, `npcChatRelease = !mouseRight`) | `## 8i follow-up status` | live driver |
 
 Layer table: VALIDATED against pristine source (43 names, order, scale type; `vanilla_table_equals_pristine_main`, `## 8i1 status`).
+
+Note (2026-12-17, user decisions): the egui overlay is DEFERRED (no dependency). Mod command kinds from 256 and mod menu modes from 2,000,000 are CONFIRMED. The bug-report page (`reports_page`) and the developer debug screens (`debug_screens`) are out of 1.0. Chat send has NO command kind (kind 16 is HAIR_CHANGE; decision 106 keeps chat managed until step 13). Layers 10, 18, 27, 34 and 43 were built compile-only after this checklist (rows above, `## 8i follow-up status`).
 
 ### Screens and menus (8g)
 | Item | State | Part and section | Check owed |
@@ -12725,3 +12727,25 @@ NOT validated: every BUILT row above; the snapshot sweeps v55-v58; the 8d2e-8d6,
 CLAUDE.md and VALIDATION_RULES.md need (the parent edits):
 - CLAUDE.md: step 8 status line "8i part 1 and 2 done (registries; checklist, gate list, handoff; egui overlay not built)"; the tools `tools/PLAYTEST_8.md`, `tools/gen-sound-tables.py`, `tools/gen-sound-effects.py`, `tools/gen-map-tables.py`, `tools/gen-culture-collation.sh`; crates and modules: `trs_audio` (the `audio` feature, `TRS_AUDIO=1`, `TRS_CONFIG`, `TRS_AUDIO_SEED`), `trs_assets` `xact/`, `trs_lang`, `trs_ui` registries (`layers.rs` hooks, `screen_registry.rs`, `ui_commands.rs`); registries and mod ranges (menu modes from 2,000,000, command kinds from 256, sound ids from 506, music from 105); dependency edges `trs_assets`->`trs_audio`, `trs_world`->`trs_audio`, `trs_client`->`trs_audio`, `trs_client`->`trs_ui`, `trs_world`->`flate2` (with `miniz_oxide` 0.9.1); command kinds 0-22 with entries 902-916 and CALL 866 ops 8-22 (op 14 not approved, op 20 unused; emote uses CALL 631), unit count 58, 928 entry slots; snapshot v58; the FNA (MS-PL) and FAudio (zlib) permission: public source read as reference only, nothing copied.
 - VALIDATION_RULES.md: the rows listed above under "Rows the parent must add".
+
+## 8i follow-up status (2026-12-17): Interface Logic 3 and 4, Radial Hotbars, Town NPC House Banners, Invasion Progress Bars (compile and unit tests only)
+
+Code `36dd7a0`. `trs_ui` lib 1166 passed, 0 failed (1138 before, +28); `cargo build --release -p trs_ui` clean (the new modules add no warning). No snapshot, input, CALL, command-kind or ABI change, no C# change, no new dependency, no live driver, no vanilla compare, no visual check. The layer table already names all five layers in vanilla's order: `layers.rs` is unchanged (it holds names and scale types, not draw bindings).
+
+**Files** (`rust/crates/trs_ui/src/`): `layer_draws.rs` (`LayerDraw` records: Sprite, InvBg, BorderString, Slot, and `draw_layer_records` that puts them on the batch), `interface_logic.rs` (layers 27 and 43), `radial_hotbars.rs` (34), `house_banners.rs` (10, with `dotnet_sort`), `invasion_bar.rs` (18), `lib.rs` (five `pub mod`).
+
+**Tests** (28): logic 3 open, closed, dead; logic 4; radial: no gamepad draws nothing, first held frame at 0.25 (positions, scales, 7 records), decay and clamp, quicks (12 records, items 2428, 28, 292, 110, icon origin is the ring's), rotation; banners: gate, one NPC (positions, frame, head scale), occupant column and category row, stacking by 26, reversed gravity, hover and right click events, housing cursor, filters, sort order and the introsort and heap sort paths; invasion bar: no report, state step, mode 0, mode 2 refill, wave bar (9 records, text, fill), no max, cleared message with and without max, unknown icon.
+
+**Caller inputs**: Radial: `RadialInput` (screen, `UsingGamepad`, the two trigger flags, `mouseTextColor`, both `SelectionRadial`, the inventory `RadialItem`s with `Item.color`, quick heal and mana items, `None` = vanilla's null and the fallback items 28 and 110; items 292 and 2428 are always the fallback). The fallback is `ItemRecord::new_item` with type, stack 1, glow mask -1: the full `SetDefaults` is not run, the context 14 draw reads only type, stack, alpha, colour. Banners: `BannerInput` (equip page, gamepad icon flags, camera, mouse, `mouseRight(Release)`, optional housing cursor, banner texture size, NPC rows `BannerNpc`, closures for `TownManager.AddOccupantsToList`, the tile probe (`exists`, `active && tileSolid`, `type == 19`) and `Lighting.GetColor`). Invasion: `InvasionInput` (progress, max, icon, wave, mode, near flag, paused, screen), `InvasionStrings` (`Lang.inter[83..88]`, `DungeonDefenders2.InvasionProgressTitle`, `Game.WaveMessage`, `Game.InvasionPoints`, `Game.WaveCleared`, `{0}` `{1}` templates), texture-size and `MouseText` measure closures.
+
+**Out events**: Logic 3: `InterfaceLogic3Out` (playerInventory, chest = -1, InGuideCraftMenu, InReforgeMenu, `NewCraftingUI.Close(quiet)`, `ResetInventoryStateCounters`, `hoverItemName = ""`). Logic 4: the new `npcChatRelease`. Banners: `BannerEvent::MouseText { npc_index, npc_type, reserved }` (`Lang.GetNPCHouseBannerText`: "Game.ReservedForNPC" with the full name when `reserved`), `KickOut { npc_index }` (`WorldGen.kickOut`), `PlaySound(12)`, the new `mouseRightRelease`, and `hovered_banner` (`NPCS_HoveredBanner`). Radial and invasion: none.
+
+**Client-kept structs**: `RadialState` (`CircularRadialOpacity`, `QuicksRadialOpacity`, 8 bytes), `InvasionBarState` (`invasionProgressDisplayLeft`, `invasionProgressAlpha`, 8 bytes). Nothing else.
+
+**Snapshot field PROPOSAL (not implemented, no bump; each needs the user's OK).**
+(1) Invasion bar, per world, 5 values (the `Main.ReportInvasionProgress` arguments, vanilla statics): `invasion_progress` i32 (-1 = none), `invasion_progress_max` i32, `invasion_progress_icon` i32, `invasion_progress_wave` i32, `invasion_progress_near_invasion` u8. 17 bytes at rest and in the worst case (fixed). Sim source: the client computes them each frame in `Main.UpdateInvasionProgress` (Main.cs 48690-48752) from `terraria_rs` `npc.rs` world state (`invasion_type`, `invasion_size`, `invasion_size_start` exist at npc.rs 727-730, `wave_number` at 765; `waveKills`, the snow and pumpkin moon flags and the DD2 event state would be read there too; the NPC invasion group lookup `NPC.GetNPCInvasionGroup` and the player position come from the same state). Cheapest route: compute the five values in the port's client from existing v58 NPC, player and world fields (no snapshot field) and keep `progress` etc. as client values; the proposal is the snapshot route only if that computation is not wanted on the client. `invasionProgressMode` is the client setting (`config.json`), not a snapshot field.
+(2) House banners, per NPC row (the rows already exist in `terraria_rs::npc` with `home_tile_x`, `home_tile_y`, `homeless`, `town_npc`, offsets 213-214 and 239-240 of the record): if the snapshot NPC row does not carry them, add `home_tile_x` i32, `home_tile_y` i32, `homeless` u8, `town_npc` u8 = 10 bytes per NPC (the bound is 200 NPCs: 2000 bytes worst case; only active rows matter, a town of 25 is 250 bytes at rest). `housingCategory` needs no field: it is set from the type in `SetDefaults` (value 1 for four types, NPC.cs 17263, 17347, 17533, 17646, else 0) and the client reads it from the type. Per world, the `TownRoomManager` room pairs (`_roomLocationPairs`): `town_room_count` u16, then per pair `npc_type` i16, `tile_x` i16, `tile_y` i16 (6 bytes; at most one pair per NPC type, so a bound of `NPCID.Count` pairs; at rest about 25 pairs = 152 bytes, worst case below 4.2 KB). Sim source: `terraria_rs` has NO town room manager yet (`SetRoom`, `KickOut`, `_hasRoom` have no Rust port: grep finds no match), so this proposal also needs that sim module (the housing check `WorldGen.moveRoom` and the save and load of the pairs, `TownRoomManager.Save` and `Load`); the NPC rows' `homeless` is set by the same module. This is a sim part, not a UI part.
+
+**Gaps and vanilla differences**: none known in the ports; the draw records are not compared with vanilla. The banner scan's `tile == null` is the `exists` flag of the probe. `List.Sort` is reproduced as .NET's introsort (only differs from a stable sort above 16 banners). `ControllerHousingCursorActive` and `NPCS_IconsDisplay` are gamepad inputs (step 9). The radial layer draws only with a gamepad trigger held, so with no gamepad (decision 127) it never shows until step 9. The invasion layer's second half (`BigBossProgressBar.Draw` when `HealthBarDrawSettings != 0`) is the caller's separate call (8g10). The mouse text of a hovered banner is a request, not drawn here. Nothing is wired into a flow.
+
+**Not run**: any live driver, recorder compare, visual check, C# build, sweep, battery or game run; the five layers have never been drawn on a real batch except through fixture tests (the executor `draw_layer_records` has no test of its own beyond the records it takes).
