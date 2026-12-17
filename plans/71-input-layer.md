@@ -5761,3 +5761,95 @@ tests and one probe file).
 
 **Handoff:** the loadout producer is equal at three scales and its fixture is the real size. Next: one probe case per remaining
 producer, starting with the info icons (InfoIcon_13 18x18) and the Coin_0 and ColorBar fixtures, which the 9c4d producers use.
+
+## Kind 23 status (2026-12-17)
+
+Code commit e272fae (explicit paths; 16 files). This status: a second commit. Scope: the hover clear of `newAndShiny` (user answer 2
+of "Answers on the step 9 close-out questions"; plan 71 `## 9e follow-ups status`, gap 1). Compile and unit tests only: no probe, no
+battery, no live driver, no game run, no hash check, no snapshot change, no input bit, no new dependency.
+
+**Where the flag lives.** `newAndShiny` is an item field (`item_record.rs`, `ItemRecord::new_and_shiny`). The sim clears it natively in
+`u56_slot.rs` and `shop_buy.rs` (the item-row writes). Entry 917 gets NO item rows (`player_item_rows`: entries from
+`PLAYER_ENTRY_FIRST_ABI35` get none unless they are kill-me entries), so a native write would need an item-table ABI change for this
+entry. That is a stop condition, so the write is the plain C# executor of CALL 866 op 23, the same shape as ops 20-22 (decision: the
+user's answer named a C# executor). No snapshot field, no input bit.
+
+**Layout and ABI rows (for VALIDATION_RULES; not edited here)**
+
+| item | value | where |
+|---|---|---|
+| command kind CLEAR_NEW_AND_SHINY | 23 (`PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY`) | `player.rs` |
+| entry | 917 (`PLAYER_ENTRY_CLEAR_NEW_AND_SHINY`), unit 57 (inside 912..927), item rows 0 | `player.rs`, `clear_new_cmd::admits` |
+| CALL 866 op | 23 (`SLOT_FX_CLEAR_NEW_AND_SHINY`); i2 context, i3 slot | `player.rs`, `PlayerSlotCalls.cs` `SlotCall.ClearNewAndShiny` |
+| `PLAYER_UNIT_COUNT` / `PLAYER_ENTRY_SLOTS` | 58 / 928, not raised | `player.rs` |
+| record `ints` | `[0]` context (0 or 2), `[1]` slot (0..=57), `[2]` facts word: bit 0 `pending` (`LocalPlayerHasPendingInventoryActions`), bits 1..=30 reserved (a negative word or a reserved bit is malformed) | `player/clear_new_cmd.rs` (`ClearWord`) |
+| verdicts, in order | `Malformed`, `Multiplayer` (netMode != 0), `NotLocal`, `Pending`, `Clear` (yields op 23) | `clear_new_cmd::clear_verdict` |
+| UI registry row | `("CLEAR_NEW_AND_SHINY", 23, [trs_client/src/click_router.rs "pub fn route_slot"], RecordBuilt)` | `trs_ui/src/ui_commands.rs` |
+| sender | `senders::clear_new_record(context, slot, pending)` | `trs_client/src/senders.rs` |
+| router | `RouteInput`'s slot facts `SlotFacts.new_and_shiny`; `ClickRouter.clear_sent: Option<(context, slot)>` | `trs_client/src/click_router.rs` |
+
+Snapshot: unchanged (v59). Input bits: unchanged. `PlayerSlotCalls.cs` gained op 23 only (the executor checks: the local player,
+netMode 0, context 0 or 2, slot 0..57, no pending action, then `p.inventory[slot].newAndShiny = false`; returns true).
+
+**Router rule (`ClickRouter::route_slot`).** After the pending return and before every branch (vanilla's order: pending return, then the
+`newAndShiny` write, then the branches): with the flag set and the key `(context, slot)` not equal to `clear_sent`, push one kind 23 record
+and set `clear_sent`. With the flag clear and the key equal to `clear_sent`, forget the key (the next snapshot shows the clear, so a later
+hover of a new item in that slot sends again). A pending tick pushes nothing and changes no key (vanilla returns first). Contexts other
+than 0 and 2 push nothing (the router routes only the owner's inventory). The client never reads the flag from the sim alone: it reads
+`new_and_shiny` from the owner's inventory row (the snapshot item record), which is the flag the caller fills into `SlotFacts`. No caller
+exists yet (see gaps).
+
+**Files**
+- `rust/crates/terraria_rs/src/player/clear_new_cmd.rs` (new): `ClearWord`, `ClearFacts`, `ClearVerdict`, `clear_verdict`,
+  `clear_record`, `clear_call`, `start`, `drive`, `advance`, `admits`; `LAST_SLOT` 57, `P_CLEAR_NEW_AFTER` 1; 8 unit tests.
+- `rust/crates/terraria_rs/src/player.rs`: the entry 917, op 23 and kind 23 constants, `pub mod clear_new_cmd`, `admits` and the advance
+  dispatch (unit 57).
+- Not-wired asserts moved from 917 to 918 in the other kind files and `u56_slot.rs` (the 912..916 kinds' tests).
+- `rust/crates/trs_ui/src/ui_commands.rs`: row 23 and the registry count tests (24 kinds; 0..=23).
+- `rust/crates/trs_client/src/senders.rs`: `clear_new_record` and one test (`kind_23_record_is_context_slot_and_the_facts_word`).
+- `rust/crates/trs_client/src/click_router.rs`: `SlotFacts.new_and_shiny`, `ClickRouter.clear_sent`, the hover rule, 6 router tests.
+- `csharp/common/PortDiag/PlayerSlotCalls.cs`: `SlotCall.ClearNewAndShiny` (23) and its case. Hand-written, so no rewriter. `server/` and
+  `host/` are not hand-edited; `tools/build-server.sh` and `tools/build-host.sh` compile `csharp/common` directly.
+
+**Tests (all run, all pass)**
+- `cargo build --release --workspace`: finished, 0 errors.
+- `timeout 100 cargo test --release --lib -p terraria_rs`: 1966 passed, 0 failed (the 8 `clear_new` tests included).
+- `timeout 100 cargo test --release --lib -p trs_client`: 165 passed, 0 failed.
+- `timeout 100 cargo test --release --lib -p trs_ui`: 1262 passed, 0 failed, 1 ignored (pre-existing).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715` (same warning counts as before).
+- Covered: the word round trip and reserved bits; kind 23 is entry 917 and op 23, unit 57, no item rows, `has_command`; the verdict order;
+  the layout of op 23; the entry through `run_item_entry` (yields op 23 then DONE; declines for multiplayer, pending, another player and a
+  context outside 0 and 2). Router: one record per hover while the flag is set; no record without the flag; reset when the flag is seen
+  clear, so a new flag in the same slot sends again; another hovered slot gets its own record; pending and other contexts send nothing;
+  the clear comes before the click records of its tick. Sender: the record's ints and the word round trip.
+
+**What was NOT run:** no probes, no batteries, no live driver, no game, no hash checks, no oracle run (compile and unit tests only, per the
+brief). The managed clear is not exercised against a live managed `Item`.
+
+**Gaps and differences**
+1. **Kind-to-entry routing is not built.** No source maps a command record to an entry (kinds 13-22 have the same gap): the live driver
+   that runs records is a later sub-step. Kind 23 runs as entry 917 only when that driver exists.
+2. **The router has no caller yet.** The sparkle stays visible in the game until the live click driver calls `route_slot` with the slot
+   facts. So this is a planned fix, not a live one.
+3. **Contexts 3, 4, 32 and others are not cleared.** Chests, the bank, armour, dyes and the other arrays also run vanilla's
+   `newAndShiny = false`. The router routes only contexts 0 and 2 and the sim record declines other contexts (malformed). The
+   sparkle on those slots stays. A difference (visible: "new" sparkle in those slots); to decide with the user.
+4. **Multiplayer declines.** Kinds 16-22 decline in netMode != 0 (decision 113); kind 23 does the same. In multiplayer the sparkle stays.
+   The clear is local item state in vanilla too, so this is a second difference to decide (or the rule could be relaxed for kind 23).
+5. **Item-row copy.** The managed `Item` is written, and the sim's inventory rows are expected to be repacked from managed state by the host
+   on the next command with rows (the host repacks after each command, as for the other managed-write ops). Not verified in a live run.
+6. **Hover end.** `clear_sent` is not reset when the mouse leaves every slot (the router is not called off the slots). The key stays until
+   the next routed tick, so a return to the same slot with the flag still set in a stale snapshot does not send twice. Only the sent-once
+   rule depends on it; it does not change what the sim clears.
+
+**Vanilla differences:** gaps 2-4 above (the sparkle stays where the record is not sent or the sim declines); nothing else changes. The
+clear itself, where it runs, is vanilla's write.
+
+**Open questions:** (a) gap 3: clear the sparkle in chests, the bank and the other arrays too (a larger record: contexts 3, 4, 32 would
+need the chest store and the other arrays in the executor)? (b) gap 4: should kind 23 decline in multiplayer like 16-22, or run (the write
+is local)? (c) the ABI row for entry 917 and op 23 needs the user's note in VALIDATION_RULES (no snapshot change; a new CALL op 23 in the
+plain-executor shape of ops 20-22).
+
+**Handoff:** kind 23 is built compile-and-unit-tested (e272fae + this section). Next for the input sub-steps: the live click driver maps the
+records to entries (kind to entry 917) and calls `route_slot` with the owner's slot facts (`new_and_shiny` from the inventory row), and the
+user decides gaps 3-4 before the live check.
