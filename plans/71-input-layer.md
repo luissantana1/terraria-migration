@@ -4935,3 +4935,70 @@ UIManageControls.cs has no `ListenFor` or `NavigatorRebindingLock` read. The scr
   points), as here.
 - Items for 10a's caller: the immediate `write_position`, the controls and bestiary accessors above, and the bestiary's seven
   missing snap names.
+
+## 9c8b status (2026-12-17)
+
+Code commit 664edc6 (explicit paths: `pages_emotes.rs` new, `pages_achievements.rs` new, `lib.rs` two module lines). This status:
+a second commit. Scope as the split row 9c8b: `UIEmotesMenu.cs` 330-658 (`SetupGamepadPoints2` 330-506, the live one called from
+`Draw` at cs 327; `SetupGamepadPoints` 508-643, which nothing calls; `GetEmoteGroup` 646-651) and `UIAchievementsMenu.cs` 197-223
+(`SetupGamepadPoints`, called from `Draw` at cs 136; `OnActivate` cs 177-196 for the `ChangePoint(3002)`). No vanilla change, no
+snapshot, no input bit, no CALL op, no command kind, no dependency (std and `terraria_rs` only; `trs_input` helpers only).
+`pristine/` not edited. No C# built or run (none changed). `trs_ui` not touched. No FNA read (not needed).
+
+**Files**
+- `rust/crates/trs_input/src/pages_emotes.rs` (new): `get_emote_group`, `setup_gamepad_points` (live), `setup_gamepad_points_legacy`
+  (dead in vanilla, ported as written), `EmotesLayoutIn { snap_points, back_center, container_clip }`, `EmotesLayoutOut { back_button_command, ids }`,
+  constants `BACK_BUTTON_COMMAND` (1), `BACK_POINT` (3001), `GROUP_COUNT` (7), `PER_ROW` (14). The private `EmoteGrid::get` is `TryGetPointOnGrid`.
+- `rust/crates/trs_input/src/pages_achievements.rs` (new): `setup_gamepad_points`, `on_activate_change_point(using_gamepad_ui)`,
+  `AchievementsLayoutIn { back_center, outer_center, category_centers }`, `AchievementsLayoutOut { back_button_command, fancyui_highest_index }`,
+  constants `BACK_BUTTON_COMMAND` (3), `BACK_POINT` (3000), `OUTER_POINT` (3001), `ON_ACTIVATE_POINT` (3002).
+- `rust/crates/trs_input/src/lib.rs`: the two module lines.
+
+**Tests** (`timeout 100 cargo test --release --lib -p trs_input`: 732 passed, 0 failed, 4 ignored; 720 before, +12 new).
+- Emotes (8): `get_emote_group` sort and name filter; three groups (3, empty, 15, 1) with the partial rows and the wrap: IDs 3002-3020
+  row-major, the back point's Up 3020, and the links of 10 points, hand-derived from cs 398-505 (grid row 0 = group 0, rows 1-2 = group 2,
+  row 3 = group 3); a full row of 14 (both ends wrap); 15 in one group (second row, Up to 3002, Down of 3002 is 3016); an empty menu
+  (only 3001 changed); a snap outside the clip is dropped before grouping (IDs stop at 3003); the `UIScale` on the positions;
+  the legacy function on one group of three (Up -1, Down 3001, the wraps, back Up 3002).
+- Achievements (4): four categories at `UIScale` 2 (every link of 3000-3005 checked, positions doubled, highest index 3005); no
+  categories (no `FANCYUI_HIGHEST_INDEX` write, back Up 3002); one category (both ends -3 and -4); `OnActivate` with and without the gamepad UI.
+- All checks are against hand-derived values in the test bodies (cite comments per point); none uses an oracle.
+
+**Build:** `cargo build --release --workspace` (from `rust/`): finished, no error.
+
+**Not run**
+- No probe, no T3 link capture, no oracle, no sweep, no play test (as the brief). The page probe for these two screens is owed with the
+  final probe pass (as 9c4c-9c8a).
+- No C# build (no C# changed).
+
+**Gaps and open questions**
+1. `PointStore::write_position` must be immediate (as 9c7a gap 1 and 9c8a gap 1); 10a's navigator needs it.
+2. Emote quirk kept: the live function ends with `Points[3001].Up = up`, where `up` starts at 0. An empty menu (no `Group` snap
+   left after the clip cut) therefore leaves `Points[3001].Up == 0` (not the 3002 written at the start). Vanilla behaviour; if the
+   navigator treats point 0 as a real point, the back point can jump there. Confirm at the probe pass.
+3. The legacy `SetupGamepadPoints` (UIEmotesMenu.cs 508-643) is dead in vanilla: only its port exists, tested on a single group.
+   Multi-group behaviour of the legacy function is not tested (its `Up` loop reads earlier groups' lengths).
+4. The achievements list items have no gamepad points in cs 197-223 and the screen has no snap points; the list's scroll is not part of
+   this layout (the brief's "achievements list with scroll" has no counterpart in these lines). If the list points live in another
+   C# range, they are not in this sub-step.
+5. Panic paths kept as vanilla crashes: `set_position` and `pt_mut` on an absent key (`Points[id]`, KeyNotFoundException); `groups[num11]`
+   is guarded as in C# (`num11 > 0`), so no new panic there; `snaps` with the `Group g` name and an absent point 3001 is a crash in C#.
+6. The C# `List.Sort` (`GetEmoteGroup`) is unstable; the port's stable sort gives the same order because the IDs in a group are distinct
+   (the item index, `EmotesGroupListItem.cs` 86).
+7. The `Back` snap of the emote panel (`UIEmotesMenu.cs` 87) is not used by the layout (the layout takes `_backPanel`'s centre, cs 338).
+
+**What trs_ui must expose (10a caller; not added here)**
+- Emotes (`UIEmotesMenu` screen): `GetSnapPoints()` in tree order, with the `Group g` snaps (name `"Group " + group index`, id = the emote
+  index in its item, `EmotesGroupListItem.cs` 86) mapped to `ElementPoint`; the back panel's inner-rectangle centre (integer `Rectangle` centre);
+  `_container`'s clipping rectangle (`list::clipping_rectangle`-style, device pixels). The scroll bar is not part of the layout.
+- Achievements: the back panel's inner centre, `_outerContainer`'s inner centre, and the four `_categoryButtons` inner centres (as f32).
+  `OnActivate` calls `on_activate_change_point(PlayerInput.UsingGamepadUI)` and `ChangePoint(3002)` if it returns `Some`. The caller
+  writes `Shortcuts.BackButtonCommand` and `FANCYUI_HIGHEST_INDEX` (the `Option`).
+
+**Vanilla differences:** none intended.
+
+**Handoff**
+- 9c8b closes the gamepad pages (9c4a-9c8b). The remaining sub-step of plan 71 is 9f2 (close-out), then 10a (caller wiring).
+- For 10a: the immediate `write_position`, the screen accessors (9c7a, 9c8a), the bestiary's seven missing snap names (9c8a), the
+  emote and achievement centres above, and the slider `slider_gamepad_action` hook (9c8a).
+- The `UIKeybindingSliderItem` gamepad hook (9c8a) is still not wired; it belongs to 10a (the controls screen caller).
