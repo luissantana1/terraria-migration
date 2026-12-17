@@ -13012,3 +13012,56 @@ None in the gate runs. The only failure was the fixture's own first run (VACUOUS
 - Not covered even with the fixture: the boss-head NPC icon rows (no boss is spawned: boss head fields stay -1), the golf ball block, the moon-event and DD2 report paths and the near flag computed by the game's own poll (the fixture sets the near flag after the poll; the poll is run every tick but finds no invasion NPC), more than one local player.
 - The earlier sections keep the 8d open weaknesses (kinds 24 versus 25 not broken out; `sweep-cfx-neg` weak). The invasion counter is a fixture-driven proof: the counter moves exactly once per `ReportInvasionProgress` call (25 calls, 25 counts), including the identical repeat; a report between a push and the compare on another thread (open question 1 of `## 8i v59 status`) did not occur.
 - Steps 7-10 of the ordered list (census runs, smart cursor, G3 probes, formal `saves-after.txt`) were NOT run here.
+
+
+## 8 gate run C (2026-12-17)
+
+Ordered run list steps 7, 8, 9 and 10. No play test, visual or listening check, hash gate, Phase E, snapshot or code change; no fix was needed. Slot copies only (slots 1 and 2, `nice -n 10`, two at once); chain `reports/tmp-8-gate/gates-8c.sh` (new file, 3 batches), status `gates-c.status` (every line `exit=0`, `CHAIN_8C_DONE`). Every oracle run printed `[check] world 36be1e8e59558b175afd4db6303424b8` (match), `build=aed8f02f818a` (the same build as run B), and `ticks=` as asked. After the run: `saves-after.txt` (15 files: `~/.cache/ref-sandbox-1` and the real worlds) is IDENTICAL to `saves-before.txt` (`diff` empty); `ps` shows no `TerrariaServer`, `Terraria.bin`, `cargo`, `trs_client` or chain process; the tree is clean.
+
+| Step | Command (extra env) | Result | Counts | Time |
+|---|---|---|---|---|
+| 7 | `census-on` (`INV_SORT_BATTERY=1`), slot 1, 7,000 ticks | pass | `[run-config]` `PLAYER_LIVE=1 TILE_GRID_SHADOW=1 ticks=7000 cap=2400s slot=1`; chest census 1,245,650 chests, 49,826,000 rows, mismatches 0; bank census 290,414,400 rows, mismatches 0; CanHitLine 156,486 calls, 0; `INV-SORT` 200 states (native 180), 0 mismatches, effects 11,780; SLOT 106 (native 95), CHEST 84 (native 64), CHEST-BUTTON 228 (sort 31, native 222), QM 46, all 0 mismatches; `declined-552 6 (expected 3)` (open item B7, unchanged); no `MISMATCH` line | 667 s |
+| 7 | `census-sort-neg` (`INV_SORT_BATTERY=1 INV_SORT_NEG=1`), slot 2 | pass (negative fires) | `INV-SORT` 200 states, native 180, mismatches 160 (8d: 160), 160 `MISMATCH` lines (managed N vs native N+1); the other batteries and censuses 0 mismatches | 644 s |
+| 7 | `census-off` (`SLOT_CHEST_BATTERY=0 CHEST_BUTTON_BATTERY=0`), slot 1 | pass | CHEST and CHEST-BUTTON batteries not run (off, as asked); SLOT-BATTERY still 106 states, 0; chest census 1,245,650 chests 0; bank census 0; CanHitLine 0 | 686 s |
+| 7 | `census-button-neg` (`CHEST_BUTTON_NEG=1`), slot 2 | pass (negative fires) | CHEST-BUTTON 228 states, mismatches 179 (8d: 179; sort 25 of 31 as 8d); CHEST 84, SLOT 106, QM 46 all 0; censuses 0 | 682 s |
+| 8 | `tools/smart-cursor-battery.sh gate1` (slot 1, 10 ticks) | pass | `v-gate1.txt` 3,762 lines; then `SMART_CURSOR_VANILLA=.../v-gate1.txt cargo test --release -p terraria_rs smart_cursor` (plan env): 6 passed, 0 failed, including `smart_cursor_battery_equals_vanilla` and `..._through_the_driver_...` (40 queries, 40 peer picks, 0 chest) | 9 s + seconds |
+| 8 | live drive (`SMART_CURSOR_DRIVE=1 TILE_GRID_SHADOW=1 SIM_SNAPSHOT_SWEEP=1 SIM_LIVE=1 SIM_EFFECTS=1`), slot 2, 600 ticks | pass | `[SIM] smart cursor compare: calls 599, showing 142, mismatches 0, unavailable 0, managed throws 0`; layout ok `version=59`; ui sweep line as in run B's `ui-sweep` (sections VACUOUS there); CanHitLine 15,097, 0 | 34 s |
+| 9 | `tools/build-draw-probe.sh` | pass | `csc exit=0 errors=0 warnings=715`, resources 100 | seconds |
+| 9 | `tools/ui-inworld-run.sh gate8 <state>` for hud, chat, npcchat, inventory, chest, crafting, then `cmp` with the stored r2 (hud chat npcchat) and r3 (inventory chest crafting) `rec.jsonl` | pass | all 6 exit 0 and all 6 `cmp` empty (byte identical; sizes 10,278 / 12,643 / 11,907 / 52,684 / 74,004 / 52,684) | 8-10 s each |
+| 9 | `V1=g6n1 V2=g6n2 reports/tmp-7c/bin/check.sh 8-gate` | pass | 697 types, 693 PASS, 4 NO_PORT_PATH (as 8d) | under 1 min |
+| 9 | `V1=h15 V2=h16 reports/tmp-7c/bin/proj-check.sh 8-gate` | pass | 1,136 types: 1,114 PASS, 3 DRAW, 19 NO_PORT_PATH, 2 THROWS (as 8d). The plan expected `sweep-h15.log` missing; the check ran and printed the full counts, so no `INPUT MISSING` | under 1 min |
+| 9 | `world_snapshot ... ws.png 2145,274 960x540 1 12:00`, `cmp` with `reports/tmp-7c/ws/base.png` | pass | byte identical (exit 0) | about 1 min |
+| 10 | saves md5 after, `diff` with before; `ps` check | pass | identical, 15 files; no gate process | 1 min |
+
+### Failures and what was done
+None. Nothing fixed, nothing recorded as a vanilla difference. Not run, by the instruction: Phase E, play tests, visual and listening checks, hash gates.
+
+### What stayed vacuous in run C
+- Only the existing weaknesses: the census pairs prove the pre-v55 chest, slot and button paths; the sandbox world is dry (no water or liquid ambience exercised); the bank census compares 0 non-empty items (the sandbox players have empty banks); `declined-552 6 (expected 3)` is the known open item B7. The drive's UI sweep ran without `SNAP_UI_FIXTURE`, so its UI sections are zeros (the fixture runs in run B cover them).
+
+
+## 8 gate result (2026-12-17)
+
+Gate for step 8 (runs A, B, C; start HEAD 89c2014; one fix commit dcc643d in run A; fixture commits 1e87dfa and 8825834 in run B). Snapshot v59. One build (`aed8f02f818a`) for every oracle run. Real saves and the sandbox original: md5 identical before and after (15 files). No process left. No play test, visual or listening check, hash gate or Phase E was run.
+
+| Check group | Result | Counts |
+|---|---|---|
+| Rust builds (workspace, `--features audio`) | pass | 0 errors |
+| `--check` generators | pass (1 fixed, 1 not runnable) | 28 generators up to date; `gen-sound-effects.py` was stale in its header hash only, regenerated (dcc643d); `gen-mount-data.py` NOT RUNNABLE (needs a probe dump log with `[mount-tex]` lines; none on disk), skipped for that reason |
+| Rewriter dry runs (server and host, 9 modes) | pass | all `0 edit(s)` or already present; `audio-trace` on the server tree "would apply 8 hooks" is a host-tree mode, not a failure |
+| C# builds (server, host, draw probe) | pass | errors 0; warnings 710, 715, 715 |
+| Culture collation vs Mono; map tables vs vanilla dump | pass | 396,337 bytes equal after regeneration; 0 mismatches |
+| `cargo test` workspace, `matches_ffmpeg`, audio dummy driver | pass | 4,128 passed, 0 failed, 53 result lines; ffmpeg and the 720-pair culture test not skipped; dummy driver 1 passed |
+| `CheckUi` sweeps at v59 and negatives | pass | `ui-sweep` 0 mismatches; `ui-sweep-neg` 718; with `SNAP_UI_FIXTURE` all sections NON-EMPTY, 0 mismatches, negative 718; report counter 0 to 25 |
+| 18 earlier fixture and negative sweeps | pass (1 weak as in 8d) | positives 0 mismatches with 8d's counters; negatives fire (pulse 420, shop coins 2,872, stations 718, client-effect 10, coins 2,872); `sweep-cfx-neg` 0 mismatches, the weak one of 8d (nothing to invert), `sweep-cfx-neg2` is the real one |
+| Census and battery runs (4 x 7,000 ticks) | pass | on: all 0 (1,245,650 chests, 290,414,400 bank rows, INV-SORT 200/180, effects 11,780); sort negative 160; off all 0; button negative 179 |
+| Smart cursor battery and live drive | pass | battery 3,762 lines equal in the Rust test (6 tests); drive 599 calls, 0 mismatches, 0 throws |
+| Draw probe, 6 UI states vs r2/r3 | pass | 6 of 6 byte identical |
+| NPC and projectile regression, world snapshot render | pass | 693 of 697 (4 NO_PORT_PATH); 1,114 of 1,136 (3 DRAW, 19 NO_PORT_PATH, 2 THROWS) as 8d; render byte identical |
+| Saves md5 and process check | pass | identical; no process |
+
+**Failures:** none open. **Vacuous or weak:** the UI talk, chat, sign, pylon, revenge and invasion sections are zeros in every fixture-less run (only the fixture runs of run B fill them); not covered even with the fixture: boss-head icons, golf ball block, moon-event and DD2 report paths, the game's own near-flag poll, more than one local player; the sandbox world is dry; bank census has no non-empty items; `sweep-cfx-neg` weak (as 8d); kinds 24 versus 25 not broken out in the sweep line; `declined-552 6 (expected 3)` open (B7).
+
+**Still owed (skipped for missing tooling, as listed in the plan):** vanilla draw compare for the scenes after 8d1 and 8d2 (chest, bank, shop, crafting panels, cursor, tooltips, hovers, death screen, chat, NPC chat, minimap and full map, menus, settings, bestiary, emotes, powers, achievements, popups, boss bars); audio vs vanilla (no probe scenes); map `.map` write and read compare, 200-tile colour check and the plan 68 reveal byte check; batteries for kinds 11-22 and CALL ops 15-22 and the live senders and drivers; random-pair culture compare (360,000 pairs); `contended_blocks` and real-device soak; `gen-mount-data.py --check` (needs a probe dump log); Phase E1 and E2 (optional, off); all play tests and the visual and listening checks (the user's).
+
+**Next gate needs:** the draw probe scenes and Rust replays for the post-8d scenes, the audio probe scenes (8h0b), batteries for kinds 11-22 and ops 15-22 once step 9 and 10 build their senders and drivers, a stored mount probe dump log, and the user's play, visual and listening checks on a quiet machine.
