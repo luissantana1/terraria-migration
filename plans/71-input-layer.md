@@ -3386,3 +3386,125 @@ not edited. No C# built or run.
   `command(h, key, names)`, and point functions of `&mut LinkHost`.
 - Any slot-item text needs `text.items` filled by the caller each tick (the view), and the lookup set once.
 - The text dump (gap in "Not run") is the one check still owed for these texts.
+
+## 9c4b status (2026-12-17)
+
+Code commit 6d5e896 (explicit paths). This status: a second commit. Scope as the split row 9c4b, with the page numbers of
+the C# `Load` blocks (the row's ranges name the pages; the page ids come from the `RegisterPage` calls): page 7 equipment
+(cp9, cs 990-1077), page 8 tabs (cp10, cs 1078-1157), page 16 PVP (cp16, cs 1561-1679), page 17 info accessories (cp17, cs
+1680-1733), page 18 builder accessories (cp18, cs 1734-1780), page 19 buffs (cp21, cs 1965-2003), page 20 display doll
+(`uILinkPage2`, cs 746-792), page 21 hat rack (`uILinkPage3`, cs 794-834). No vanilla change, no snapshot, no input bit,
+no CALL op, no command kind, no dependency. `pristine/` not edited. FNA not read (not needed). The C# probe is written,
+not built or run.
+
+**Files**
+- `rust/crates/trs_input/src/pages_equipment.rs` (new, 1,097 lines, about 470 of them tests): `equipment_page`, `tabs_page`,
+  `pvp_page`, `info_accessories_page`, `builder_accessories_page`, `buffs_page`, `display_doll_page`, `hat_rack_page` (the
+  builders), their `*_update` and `*_enter` handlers, `register_equipment_pages(nav, host)` (vanilla's order: 20 and 21 with
+  `automatedDefault: false`, then 7, 8, 16, 17, 18, 19), and the tests.
+- `rust/crates/trs_input/src/pages_equipment_text.rs` (new, 349 lines with 9 tests): `buff_text`, `mouse_point_text`,
+  `equip_point_text` (180-184), `dye_point_text` (185-189), `doll_point_text` (5100-5118), `hat_rack_point_text` (5000-5003),
+  the `attach_*_texts` of the eight pages (the page line on every page, the point texts as the C# `+=` names them).
+- `rust/crates/trs_input/src/pages_inventory.rs` (9c4a file, edited): `SCRIPT_PAGE_IDS` (the twelve ids, dump order);
+  `PageEnv::change_point` now records the request in `host.out.point_requests`, and `PageEnv::settle` applies a request for a
+  point of the same page (`page.current_point = id`, the navigator's `ChangePoint` on the running page) and leaves the others
+  in the host. `reset_base` sets `override_point` -1 and `old_page` 1000 (the C# start values), the four buff and NPC icon
+  shortcuts (`npcs_icons_per_column` 100). `STATE_KEYS` and `apply_state` gain `buffs_drawn`, `buffs_per_column`, `npcs_total`,
+  `npcs_per_column`. `run_page_script` runs the twelve pages and updates a page only when it is valid (see gap 4).
+- `rust/crates/trs_input/src/links_initializer.rs` (9c2 file, edited): `LinkFacts.old_page` (`UILinkPointNavigator.OldPage`,
+  cs 89, read by the page 8 `EnterEvent`; the caller sets it, the start value is 1000). `SlotArray` gains `DisplayDollEquip`,
+  `DisplayDollMisc`, `DisplayDollDyes`, `HatRackItems`, `HatRackDyes` (the tile entity arrays of `TEDisplayDoll` and
+  `TEHatRack`, which are not the player's arrays). `LinkHostOut.point_requests` (the `ChangePoint` requests, in order).
+- `rust/crates/trs_input/src/lib.rs`: the two module lines and a doc paragraph.
+- `csharp/spike/headless/ui_link_pages_script.tsv` (edited): the header names the twelve pages and the new keys; ten state
+  rows added (tabs with NPC icons and buffs, the side and extra slots, the buffs in columns, the doll and rack rows, the
+  info and PVP rows).
+- `csharp/spike/headless/UiLinkProbe.cs` (edited, not compiled): `PageIds` is the twelve ids; each row updates a page only
+  when `IsValid()`; `ResetBase` sets `BUFFS_DRAWN` 0, `BUFFS_PER_COLUMN` 0, `NPCS_IconsTotal` 0, `NPCS_IconsPerColumn` 100,
+  `OverridePoint` -1 and `OldPage` 1000; `ApplyState` handles the four new keys; `ReadBack` prints them.
+
+**The design (for 9c4c and the later pages)**
+- The builders are the 9c4a pattern: `UILinkPage::new()`, the points with `point(id, left, right, up, down)` (the C# argument
+  order), the `on_update`, `on_is_valid`, `on_enter` handlers, `page_on_left/right`, `default_point` where C# sets it, and
+  `attach_*_texts` last.
+- A handler reads the facts and the shortcuts into locals first (`let (...) = { let h = link_host(env); ... }`), then calls
+  `env.change_point` (the one call that needs `env` again), then writes the page. `EnterEvent` computes the target
+  (`move_to_*_if_highlighted`, an `Option`) before the `change_point`.
+- `PageEnv` is the test and replay environment; the caller's environment forwards `change_point` to the navigator.
+
+**Caller inputs and outputs**
+- Inputs: `LinkFacts`: `equip_page`, `settings_button_pushed_to_side`, `extra_accessory_slots`, `should_pvp_draw`,
+  `should_team_select_draw`, `has_space_for_controller_achievement_advisor`, `tile_entity` (doll and rack), `mouse_item_type`
+  (the `IsAir` of `Main.mouseItem`), `old_page`, `override_point`, `highlighted`, `slot_points` (for the enter handlers),
+  `player_inventory`, `in_reforge_menu` and the rest of 9c4a. `Shortcuts`: `INFOACCCOUNT`, `BUILDERACCCOUNT`, `BUFFS_DRAWN`,
+  `BUFFS_PER_COLUMN`, `NPCS_IconsTotal`, `NPCS_IconsPerColumn`. The texts: `text.lookup`, `text.kc`, `text.triggers`,
+  `text.items` (the `SlotView`: the player's `miscEquips` and `miscDyes`, and for the tile entity the five `DisplayDoll*` and
+  `HatRack*` arrays, each `SlotArray` keyed by the slot).
+- Outputs: the `LinkMap`s, the neighbours, `PageOnLeft/Right` (page 8 from the corner wrap), `DefaultPoint`, `IsValid`, and
+  `host.out.point_requests` (the `ChangePoint` calls not on the page).
+- Client-kept structs: none (the pages hold only the `LinkMap`s and the navigator's registry).
+
+**Tests (`timeout 100 cargo test --release --lib -p trs_input`: 535 passed, 0 failed, 4 ignored; 44 new: 35 in
+`pages_equipment::tests`, 9 in `pages_equipment_text::tests`)**
+- Layout: `point_counts_defaults_and_page_links_at_load` (8 pages: 10, 4, 9, 12, 12, 51, 19, 4 points; defaults 180, 305,
+  1550, 1558, 6000, 9000, 5100, 5000; sides; `point_page`), `initial_neighbours_equal_the_hand_derivation` (49 rows, each
+  cited by its C# block in the test, the 5104 and 5105 rounding (44 and 45, Math.Round ties-to-even) included).
+- Rewrites with a fixture per row (the hand values are cited in the test bodies): page 7 (5 states: base, buffs 3, buffs 1,
+  the reset, the other points), page 8 (base, settings side with two extra slots, one extra slot, the NPC rows with 25, 8 and
+  0-per-column icons (the quirk 5 icons -> 604), the buffs rows, the corner wraps for creative menu, new crafting, pip, doll and
+  rack), page 16 (base, team without info, team with two info, advisor with the side and two extra slots, advisor with one info,
+  team and advisor without info), page 17 (one, three with team, two with advisor and side, zero (the `ChangePoint(1557)` request),
+  the cursor past the last accessory), page 18 (three, twelve, the cursor past the count, validity), page 19 (no buffs,
+  three in columns of two, ten per column, fifty in columns of ten, validity), page 20 validity, page 21 has no validity event.
+- Enter: `tabs_enter_moves_to_the_highlighted_armour_slot` (request 105), `tabs_enter_does_nothing_...` (no mouse item; OldPage 3),
+  `display_doll_enter_moves_to_the_highlighted_slot` (the same-page request sets `current_point` 5118).
+- Script: `the_script_dumps_all_twelve_pages_in_id_order`; the existing `page_script_parses_and_runs` still passes.
+- Texts (English JSON, the keys `LegacyMisc` 53 "Select", 56 "Close", 64 "Switch menu", 77 "Show visuals", 78 "Hide visuals",
+  94 "Try Removing" (Legacy JSON line 941) and `UI.EnableSuperCart` "Enable Minecart Boost" (en-US JSON line 305)): the page line
+  of the eight pages (state 1), the tab, PVP, info and buff points (states 2-5), the misc equip points 180-182 (state 6: "[Grapple]:
+  Hide visuals   " on 180 and 181, the super cart line on 182), the display doll and hat rack empties (states 7-8), the builder
+  points (state 9).
+- Not checked by the test: the expected strings are hand-derived from the C# lines cited, not from a vanilla dump.
+
+**Build:** `cargo build --release --workspace` (from `rust/`): finished, exit 0; no new warning in the touched files.
+
+**Not run**
+- The probe: `UiLinkProbe.cs` (`RunPages` for the twelve pages) is not compiled and not run; `tools/build-ui-link-probe.sh` not run.
+- The Rust dump: `write_pages_dump` (ignored) covers the twelve pages through `run_page_script`; not run (the brief: no probes).
+- No text dump (see gap 1); no oracle, sweep or play test.
+
+**Gaps and open questions**
+1. **The text dump is not written.** The brief allowed it "if cheap"; it is not: the Rust side needs the English `InstructionLookup`
+   of the test module (which panics on unknown keys) and the gamepad UI bindings (`ProfileGamepadUI`) as vanilla's defaults,
+   and both sides need the empty and filled slot fixtures. The 9c4a2 gap is still open; the page texts of 7-21 are owed to the
+   same dump (9f1 or 9f2).
+2. **Empty-slot texts of the doll and the rack are hand-derived.** The tests say "" for the doll slots 0, 8 and 18 and the rack
+   slots 0 and 2 with an empty slot and mouse (contexts 23, 24, 39, 38, 26, 27, 25). The C# rule of the empty slot (cs 4389)
+   was checked only for context 0. The Rust outputs match, but this is not confirmed against vanilla.
+3. **The tile entity arrays are the caller's.** `SlotArray::DisplayDoll*` and `HatRack*` are filled by the caller's `SlotView`
+   each tick (the `_equip`, `_misc`, `_dyes` of the open tile entity). They are not the player's arrays, so the identity tests of
+   ItemSlot (cs 869, 875, 3014, 3025, 4260, 4264) are false for them, as for vanilla's tile entity arrays. The caller's wiring
+   (step 10b, the tile entities) must do this.
+4. **T3 validity gate (changes the 9c4a script semantics).** `run_page_script` and `UiLinkProbe.RunPages` update a page only
+   when it is valid. The navigator updates only its current page, which is valid, so this is the vanilla rule. The 9c4a
+   row `no_inventory` (`player_inventory=0`) now leaves pages 0, 1 and 3 un-updated; their earlier rows are unchanged. Nothing
+   was run, so no recorded result changes. Say so if the user wants the 9c4a rows back as they were.
+5. **`ChangePoint` across pages is not modelled.** `PageEnv::settle` applies a request only for a point of the same page.
+   The info page's `ChangePoint(1557)` with no accessory (cs 1708-1709) names a point of page 16, so the caller's navigator
+   changes the page (with `Enter`, `Leave` and the defaults). The unit test checks the request only. The probe cannot reach it
+   (the gate skips invalid pages, and page 17 is invalid with no accessory), so the probe rows do not cover it either.
+6. **The `OnSpecialInteracts` of the point 5118 is the doll's text (cs 786), and of 9050 the buff text;** the loops of cs 1968-1972
+   and 762-783 are covered by the point counts; the texts of 5118 are in the doll test (state 7).
+7. **Page 8's `EnterEvent` needs `old_page`.** The caller sets `LinkFacts.old_page` from the navigator's `OldPage` before a
+   page change. The start value is 1000 (`reset_base`).
+
+**Vanilla differences:** none intended. The doll row's `Math.Round` (ties to even, cs 764-769) and the 5-icon quirk (cs 1131-1135:
+100 means the total) are kept.
+
+**Handoff to 9c4c (the producer sites)**
+- The eight pages are built, registered in `register_equipment_pages`, and their texts attached; `pages_inventory` owns the
+  registration of pages 0-3 and `SCRIPT_PAGE_IDS` (the twelve ids; add pages 4-6, 9-15, 22-24 with 9c5-9c6 there).
+- 9c4c: the `SetPosition` producers in the 8c/8d draws (`Main.cs` 41, `ItemSlot.cs` 9) feed `LinkPointOut` (the point id and
+  position); the page points start at (0, 0) at `Load`, so the producer values are the only positions the pages get.
+- The text dump (gap 1) is owed for pages 0-3 and 7-21 together; it needs the English lookup and the default gamepad bindings
+  as shared test data (not the test module's `En`).
