@@ -3010,3 +3010,97 @@ format; the checked-in script now declares `invisible=1`).
 
 **Handoff:** 9c4a..9c8b (the pages) can use `link_replay` with the checked-in script and `ui_link_vanilla.txt` as their T3 capture
 (add their fixture to `UiLinkProbe.cs` and the vanilla lines to a new capture). The next input probe runs are T1 (other agent).
+
+## Probe run A status (2026-12-17)
+
+Scope: the `input-raw` idempotency test, T1 (the raw-input probe on the five `tools/input-check` scripts) and the
+words-equal-`SimInput.Capture` check. Everything ran on scratch copies (a copy of `host/`, `server/`, `csharp/`, `tools/` under
+the agent's scratch folder; the rewriter applied there only). Never the real `server/` or `host/`, the real saves, the sandbox
+or the user's `input profiles.json`. Code commits: 31553aa (probe and replay fixes, T1), d4d4384 (words per tick). This section
+is the second commit.
+
+**Results**
+
+| Check | Result |
+|---|---|
+| `input-raw` idempotency, host copy | apply 1: 8 hooks in 2 files; apply 2: "already present", 0 hooks; `diff -r` after apply 1 and after apply 2 identical; dry run 3: already present. PASS |
+| `input-raw` idempotency, server copy | same counts; apply 2 identical (`diff -r`); dry run 3 already present. PASS |
+| T1 script 1, keyboard (gameplay) | match: 10 ticks, 190 fields |
+| T1 script 2, mouse | match: 10 ticks, 190 fields |
+| T1 script 3, mixed | match: 10 ticks, 190 fields |
+| T1 script 4, sticks | match: 12 ticks, 228 fields |
+| T1 script 5, pad (gameplay run, A locked) | match: 8 ticks, 152 fields |
+| T1 script 5, pad (UI run, A locked, UILinkPointNavigator.Available) | match: 8 ticks, 152 fields |
+| Words equal to `SimInput.Capture`, the same six runs | match on all six (10, 10, 10, 12, 8, 8 ticks; 1 field each) |
+| Not run | the live `TRS_INPUT=1` window run (the user's play test); T2, T3, T4 (the other agent); `gen-input-tables` |
+
+The `tick 1 mode` note of 9f1 (window's first mouse move) no longer shows: `mode`, `cursor`, `pmouse` and the rest of the vanilla
+tail match on every tick of script 1. The `trs_client` harness test still compares tick 1 without `mode`; it can be tightened.
+
+**Commands** (scratch folder `.../scratchpad/probeA`)
+- Rewriter: `dotnet reports/rewriter-bin/rewriter.exe --rsp <scratch refs-host.rsp> --mode input-raw [--apply]`, the rsp being
+  `build-host/refs.rsp` with the migration root replaced by the scratch root, so the tool only sees the copy. Second apply: the
+  two methods print "hooks already present"; the wording "applied: 0 hook(s)" is cosmetic.
+- Probe build: `tools/build-input-probe.sh` with `REF_ROOT`, `MIG_ROOT` and `OUT` pointed at the scratch copies (a new file,
+  the real script untouched). `csc exit=0 errors=0`.
+- Probe run: the launcher and the exe renamed to match (`InputProbe.bin.x86_64`, `InputProbe.exe`, as `run-fna.sh` does), the
+  runtime folder linked except `Terraria.exe`, `Terraria.exe.config` copied (its dllmap points at the cargo output), env
+  `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy MONO_IOMAP=all`, `INPUT_SCRIPT=<tsv>`, `INPUT_LOCKS=A` for script 5,
+  `INPUT_UI_LINK=1` for the UI run, `timeout 100`.
+- Rust dumps: `cargo test --release --lib -p trs_input -- --ignored write_rust_dumps` with `TRS_INPUT_DUMP_DIR=<scratch>`; it
+  writes `scriptN.rust.dump`, `script5_gameplay.rust.dump`, `script5_ui.rust.dump` and the `*.words.rust.dump` files.
+- Compare: `python3 tools/input-check.py <rust dump> <vanilla dump>`, exit 0 on each of the twelve pairs (six raw, six words).
+
+**Fixes made** (each found by a first difference, decided from the C#)
+1. `csharp/spike/headless/InputProbe.cs` did not compile (`Main` resolved to the probe's own entry method; `Buttons.None` does
+   not exist). Fixed, 31553aa.
+2. Probe state, not in the Rust: `Main.gameMenu` starts `true` (Main.cs 1945), so the keyboard read the KeyboardUI bindings
+   (Space is MouseLeft there; script 1 ticks 7-8 differed). The probe now sets the replay state: `gameMenu` off, local player
+   centre 400,300 with a fresh `Player`, `Main.ChromaPainter` an empty instance (`PressKey` is empty, ChromaHotkeyPainter.cs
+   248-250; its ctor starts the RGB SDK), `Main.GameViewMatrix` with an 800x600 viewport override and no device (identity zoom;
+   the pad path read it and threw), `INPUT_LOCKS` into `_buttonsLocked`, `INPUT_UI_LINK` opens the inventory. 31553aa.
+3. Probe dump, not the game: `TriggerBits` looked each trigger up as a property by name, and `DpadSnap1` has no property
+   (it is `DpadMouseSnap1`, TriggersSet.cs 583-591), so that bit was always 0. The probe reads `KeyStatus` now and prints `x`
+   for a name missing from it. 31553aa.
+4. Rust raw part, not the game: the vanilla `padbuttons` includes the bits FNA's `GamePadState` constructor derives from the
+   sticks (above each dead zone in each direction) and the triggers (above `GamePad.TriggerThreshold`) (FNA
+   `src_Input_GamePadState.cs`, read in the scratch copy of the FNA source). The Rust dump now adds those bits with
+   `stick_and_trigger_bits` and `button_name`. Four unit-test expectations of `replay.rs` (`format_sorts...`, script 4 ticks 1-3)
+   were written without them and are updated. 31553aa.
+5. Negative zero, not the game: `0 * -1` in PlayerInput.cs 1054-1055 gives -0, which Mono's `F3` prints as `0.000` (the vanilla
+   side); the Rust dump printed `-0.000`. The Rust formatter now prints `0.000`, and the test constants were updated. 31553aa.
+6. `write_rust_dumps` wrote scripts 1-4 only; it writes script 5 (gameplay and UI runs) now. 31553aa.
+7. Words: `run_words_with` (replay.rs) runs `controls_from_triggers` per tick with the start-up tool mode (`WiresUI.Settings.ToolMode`
+   is `Red`, WiresUI.cs 23) and the navigator context of the run (`Main.playerInventory` on the UI run, the profile's dpad
+   movekeys). The probe runs `ResetControls` and `CopyInto` on the local player, then `SimInput.Capture` with the Script source.
+   Without the navigator context the UI run showed `IN_GAMEPAD_IDLE` where vanilla had none. d4d4384.
+
+No vanilla difference was found and none was accepted. No constant, bit, CALL op, command kind, snapshot or input bit changed.
+
+**Gaps and open points**
+1. The words check does not cover the light readings (`DarkKnown`, `DarkSafe`, the Companion Cube and the wing light), which
+   only the Local source produces and the Rust words do not have yet (9f1 gap 3). The probe uses the Script source so that
+   the rest is compared.
+2. Between `CopyInto` and `Capture`, vanilla's `Update_ReadInput` changes some controls (map fullscreen, hover, the chat and
+   sign cases). The probe runs neither; no script in the set reaches those branches.
+3. The start-up tool mode (Red) is a value in the words runner, and the `ControlsCtx` unit-test helper `words_of` keeps the
+   default (0). Both are correct for their purpose; a test of the tool-mode bits is not in the set.
+4. Probe runner: with the exe named `Terraria.exe` the launcher ran the game's own entry (`LinuxLaunch`, Program.RunGame; the
+   game's crash log appended) and the probe's `Main` never ran. Renaming the launcher and the exe like `run-fna.sh` fixed it.
+   The cause was not found. `tools/ui-inworld-run.sh` and the headers of the other probe builds use the `Terraria.exe` name and
+   may hit the same problem.
+5. `runtime/libterraria_rs.so` is stale (ABI 38, built Dec 2; the host expects 39). The probe is correct only through the
+   dllmap of `Terraria.exe.config` to the cargo output (rust/target, built with trs_input).
+6. The Rust dumps were made from a scratch copy of the committed tree (`git archive HEAD rust`) plus `replay.rs`, because the
+   working tree has other agents' uncommitted changes (`xna.rs`, `xna_gen.rs`, `trs_platform/src/input.rs`). The real
+   `cargo test` was not run on the real tree.
+7. Side effect, reverted: the first probe run appended a line block to `runtime/client-crashlog.txt` through a symlink; the
+   file was restored to its 646 lines (the entries before this session's runs). No other runtime file changed.
+8. The `trs_client` harness still special-cases tick 1 (see the table note).
+
+**Tests run:** `timeout 300 cargo test --release --lib -p trs_input` (scratch tree): 449 passed, 0 failed, 1 ignored; the
+ignored `write_rust_dumps` passed when run with `TRS_INPUT_DUMP_DIR`. The probe build: `csc` 0 errors (715 warnings, all
+pre-existing). No process left running (pgrep clean).
+
+**Handoff:** the T1 and words checks are done for the six replay runs. Next: the live `TRS_INPUT=1` play test (the user's), and
+the gaps above: the light bits and the non-words parts of `Update_ReadInput` once a probe run needs them.
