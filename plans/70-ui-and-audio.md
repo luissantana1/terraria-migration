@@ -12941,3 +12941,30 @@ Total unattended: about 1.5 to 2.5 hours. Phase E items run only on the user's a
 1. Is it all right to run the headless oracle runs while you use the machine? They need no display and no Steam, run at `nice -n 10`, at most two at once, and should take about 1.5 to 2.5 hours for the whole list. The part that WOULD need your machine quiet is only E1 (a visible game window, needs Steam up) and E2 (a visible `trs_client` window for 10 minutes); both are optional and default to NOT run.
 2. Build the UI and invasion fixture (E3, about 150-250 lines of C# in `csharp/common/PortDiag`, a rebuild of both trees, no snapshot or Rust change)? Without it the v55-v59 sweep runs but only proves layout and the negative; the invasion block and the report counter stay VACUOUS (the same lesson as the 8d gate).
 3. Regenerate the stored NPC and projectile regression inputs (`h15`)? Not asked; the plan just records them as missing.
+
+## 8 gate run A (2026-12-17)
+
+Ordered run list steps 0-4 (G1: no oracle run, no game, no play test, no hash). Start HEAD 89c2014, clean tree; end HEAD = start plus one fix commit (dcc643d). Logs: `reports/tmp-8-gate/` (gitignored). `saves-before.txt` recorded; the sandbox and real-save md5 were re-read at the end of this run and are identical (the formal `saves-after.txt` belongs to step 10). No gate process left (`pgrep`).
+
+| Step | Command | Result | Counts | Time |
+|---|---|---|---|---|
+| 0 | saves md5 before, HEAD, `git status` | pass | 15 files in `saves-before.txt`; tree clean; no server/cargo/client process | <1 min |
+| 1 | `cargo build --release --workspace` | pass | exit 0, 0 errors (778 warning lines, existing) | 0 s (warm) |
+| 1 | `cargo build --release -p trs_client --features audio` | pass | exit 0, 0 errors | 6 s |
+| 1 | `--check` generators, up to date | pass | gen-sound-tables (506 styles, 337 paths, 105 music ids), ui-audio-census, gen-map-tables, gen-player-record (1,045 fields, 10,025 bytes), gen-item-record (106 fields, 262 bytes), gen-item-defaults, gen-item-lookups, gen-item-alpha-table, gen-mount-record (67 fields), gen-minecart-data, gen-content-sets (294 sets), gen-recipes, gen-loot, gen-drop-rules, gen-shop, gen-travel-shop, gen-world-tables (given `reports/world-tables/dump.txt`), gen-npc-cantalk (40 of 697), gen-npc-frame-count, gen-npc-town-sets (91), gen-npc-trail-readers (78 types), gen-npc-ported-draw, gen-proj-draw-tables, gen-proj-trail-readers (76), gen-proj-ported-draw, gen-projectile-effects (126 of 174 AI ids presentation only), gen-player-held-tables, gen-probe-mount-assets (30 lines) | about 80 s together |
+| 1 | `gen-sound-effects.py --check` | FAIL, then fixed | `sound_effects_gen.rs` differed: only the header's C# source sha256 was stale (the PortDiag C# changed after the file was generated); regenerated, 746 sites and 24 manual unchanged (1-line diff). Rebuilt, `trs_client sound_effects` 12 passed, `--check` now `matches (746 sites)`, exit 0. Commit dcc643d. | 3 s |
+| 1 | `gen-mount-data.py --check` | NOT RUNNABLE | needs a probe dump log (`<dump.log>`) with `[mount-tex]` lines; none is on disk (searched `reports/`); not regenerated (needs a game probe run). Without an argument it fails with FileNotFoundError on `--check` | 0 s |
+| 1 note | many `tools/gen-*.py` have no execute bit (exit 126 when run directly) | harness matter | run through `python3 tools/<name> --check` instead; not changed | |
+| 2 | `tools/rewriter/build.sh` | pass | `exit=0 errors=0` | seconds |
+| 2 | rewriter dry runs, server and host, 9 modes each (18 runs) | pass | every run exit 0; chest-handle, bank-handle, chest-load-flush, chest-close-extract, chest-find-native `0 edit(s)`; ui-record `0 draw edit(s), 0 layer mark(s) in 0 file(s)`; invasion-report and dark-safe `0 hook(s) (already present)` on both trees; audio-trace host `0 hook(s) in 0 file(s)`; audio-trace on the SERVER tree `would apply 8 hook(s) in 2 file(s)` (a host-tree mode, never applied to `server/`; recorded as is, not a failure) | about 1 min |
+| 2 | `tools/build-server.sh` | pass | `csc exit=0 errors=0 warnings=710`, resources 95 | 17 s |
+| 2 | `tools/build-host.sh` | pass | `csc exit=0 errors=0 warnings=715`, resources 100 | 20 s |
+| 2 | `tools/build-draw-probe.sh` | pass | `csc exit=0 errors=0 warnings=715`, resources 100 | 21 s |
+| 3 | `gen-culture-collation.sh` (rewrites in place; old file copied first) | pass | exit 0; regenerated `culture_collation.bin` is 396,337 bytes and `cmp` equal to the copy (6,996 base exceptions, 2,709 l2/l3, 50 prolong); file ends byte-identical | 2 s |
+| 3 | `python3 -I reports/tmp-8f-mapdump/compare_map.py` | pass | `total mismatches: 0` (valid: gen-map-tables `--check` up to date) | <1 s |
+| 4 | `cargo test --release --workspace --no-fail-fast` with the plan's env | pass | exit 0; 53 `test result` lines, all ok; 4,128 passed, 0 failed, 0 ignored. Lib tests: terraria_rs 1,956, trs_ui 1,172, trs_present 334, trs_world 224, trs_audio 167, trs_client 111, trs_assets 39, trs_render 15, trs_render_vk 5, trs_lang 4, trs_platform 3; the rest are integration files (trs_ui, trs_render_vk GPU files, etc.). `matches_ffmpeg` and `pairs_from_the_real_mono_compare` ran and passed (not skipped). No `FAILED` or `panicked` | 128 s |
+| 4 | `cargo test --release -p terraria_rs smart_cursor` (same env) | pass | 6 passed, 0 failed, including `smart_cursor_battery_equals_vanilla` and the driver variant | seconds |
+| 4 | `cargo test --release -p trs_assets matches_ffmpeg -- --nocapture` | pass | 1 passed; neither skip line (`no usable ffmpeg`, `no Wave Bank.xwb`) printed | seconds |
+| 4 | `SDL_AUDIODRIVER=dummy cargo test --release -p trs_platform --features audio -- --ignored` | pass | `dummy_driver_opens_and_renders` 1 passed (0.35 s), no audible output | seconds |
+
+Not run: steps 5-10 (oracle sweeps, G3 probes, saves after), play tests, visual and listening checks, hashes. The default workspace test run shows 0 ignored because the one `#[ignore]` test only compiles with `--features audio`.
