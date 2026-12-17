@@ -3104,3 +3104,82 @@ pre-existing). No process left running (pgrep clean).
 
 **Handoff:** the T1 and words checks are done for the six replay runs. Next: the live `TRS_INPUT=1` play test (the user's), and
 the gaps above: the light bits and the non-words parts of `Update_ReadInput` once a probe run needs them.
+
+## 9e follow-ups status (2026-12-17)
+
+Code commit 9b80b09 (explicit paths). This status: a second commit. Scope: the two 9e follow-ups of the 9f1 checkpoint answers
+(item 2: records only when the handler acts; item 4: the dresser's explicit commit). No snapshot change, no kind layout change
+(kind 18 reuses the existing word packer), no new input bit, no CALL op, no command kind, no new dependency. `trs_input` not touched.
+
+**Files**
+- `rust/crates/trs_client/src/click_router.rs`: `route_slot` rewritten to push a record only when the C# branch would act.
+  New private helper `right_flags`. Doc comments updated. The sort button and `ClickClocks` are unchanged.
+- `rust/crates/trs_client/src/senders.rs`: `dresser_from_out` reads the frame's `DresserEvent::Commit` (first one wins); the
+  markers are no longer read. Existing kind 18 test frames carry their commit event; one new test (`kind_18_reads_only_the_explicit_commit_not_the_markers`).
+- `rust/crates/trs_ui/src/dresser_window.rs`: new `DresserCommit { Save, Cancel, Sample }` and `DresserEvent::Commit(DresserCommit)`.
+  `save_clothes_window` pushes `Commit(Save)` (after `Sound(SOUND_SAVE)`, before `CloseWindow`); `cancel_clothes_window` pushes
+  `Commit(Cancel)` (first, when the window was open).
+- `rust/crates/trs_ui/src/dresser_window_b.rs`: `voice_sample` pushes `Commit(Sample)` before `PlayVoiceSample`. Import and
+  test assertions added.
+
+**Rule now in `route_slot` (vanilla lines it follows)**
+- Pending actions: nothing (`LeftClick` 894 and `RightClick` 1614-1621 return before any branch).
+- Left: only on the press edge (`mouseLeft && mouseLeftRelease`, `LeftClick` 894). Edge with cursor 3 and a favouritable item:
+  kind A. Edge with cursor 6: kind D. Edge with cursor 2: nothing (chat). Otherwise kind B. A held button pushes nothing.
+- Right: only with the button held and `itemAnimation` zero (`RightClick` 1617-1638). The release-gated branches (openable bag,
+  swap, equipment) push only on the release edge (`mouseRightRelease`): equipment gives kind E; bag and swap give kind C and then
+  clear `mouseRightRelease` (`TryOpenContainer` 1780, `AfterItemSwap` 1986). The plain pickup gives kind C when the split gate
+  is open (`stackSplit <= 1`, `RightClick` 1678) and the slot holds an item (`stack > 0`).
+- Left never clears `mouseLeftRelease` in the router: vanilla's `LeftClick` does not write it (the only writes in `ItemSlot.cs`
+  are 1780, 1986 and 4226, the grapple and misc toggles, none in `LeftClick`). This is the "clear where vanilla clears" rule.
+
+**Tests (all run, all pass)**
+- `cargo build --release --workspace`: finished, no errors, no warnings in the touched files.
+- `timeout 100 cargo test --release --lib -p trs_client`: 156 passed, 0 failed (151 before; +5: the kind 18 commit test and four
+  click-router tests).
+- `timeout 100 cargo test --release --lib -p trs_ui`: 1180 passed, 0 failed.
+- `click_router`: a hovered slot with no button for 30 ticks pushes nothing; pending pushes nothing; one left press is one record
+  and the next held tick is not a new press; the swap click clears `mouseRightRelease` and a held button after it does nothing;
+  the bag click follows the same shape; the stack split: cooldown 30 and 2 push nothing, 1 pushes one record per held tick, an
+  empty slot never pushes. The old per-tick expectations (chat click, plain press, favourite held, equipment, right click) are
+  updated to the new counts. The right-click test uses `stackSplit` 1 (the gate open); with 7 it would push nothing now.
+- `dresser`: `Save`, `Cancel`, `Sample` each give their selector; the markers without a commit give nothing; the first commit of
+  a frame wins; `PlayVoiceSample` alone gives nothing. Save and cancel frame equality tests now include the commit event.
+
+**What was NOT run:** no live driver against the sim or the oracle, no probes, no batteries, no game, no hash checks (compile-only,
+per the brief). No C# build (no C# or rewriter change). No caller of `route_slot` exists yet (the live harness does not route
+clicks), so the change is exercised only by the unit tests.
+
+**Gaps and differences**
+1. **`newAndShiny` is cleared every hovered tick in vanilla, and gating breaks that.** `ItemSlot.LeftClick` 893 and
+   `RightClick` 1621 set `inv[slot].newAndShiny = false` on every call, and `Handle` calls both every frame. `MouseHover` does not
+   clear it (grep: no other `newAndShiny = false` in `ItemSlot.cs`). Now a new item keeps its sparkle while hovered until a click
+   (a click record clears it: the sim runs `LeftClick`/`RightClick` before the branch test; a pending return skips it). This is a
+   visible vanilla difference (the "new" sparkle). Options for the user: (a) a hover-only clear record (a new kind: needs
+   approval), (b) a client-kept mirror of `newAndShiny` written into the snapshot (snapshot bump, needs approval), (c) accept the
+   sparkle staying until a click. Not decided here.
+2. **Mouse-release clear on the bag and swap is decided at push time.** `TryOpenContainer` clears `mouseRightRelease` only when
+   the bag opens (`flag`); the router clears it when it pushes kind C for the bag. A bag whose grant fails would differ. The sim
+   result does not come back (no write-back, decision 4 of the coordinator). Low risk; to check with the bag grant rules in 9f1 or later.
+3. **`itemTime` (LeftClick 898) is passed in `RouteInput` but not used by the router.** Vanilla returns on the edge when `itemTime != 0`.
+   Unchanged from 9e1 (the sim decides it on kind B). Not touched here.
+4. **DONE stack split.** The kind C records now carry the gate-open clock only. The sim returns the new `stackSplit` in DONE
+   (`u56_slot.rs` header); the caller must take it back into `StackSplitClocks` (`refresh_cooldown` is the client's mirror). No
+   caller exists yet; it belongs with the live click driver (9f1 gap 11).
+5. **Dresser: one commit per frame.** `dresser_from_out` gives the first commit; a second commit in one frame is not sent (9e3
+   gap 2, unchanged). `Commit(Sample)` is pushed by the voice box and the pitch drag only, as vanilla's `PlayVoiceSample`.
+6. **Gap 5 of 9e1 (in-frame consumption) is still open for left clicks.** Vanilla's left branch does not consume the left release in
+   `ItemSlot`, so the sim's left click is not expected to write back. The sort button still consumes it (`ClickClocks::consume_left`).
+
+**Vanilla differences:** the sparkle (gap 1) is the one visible change this makes, and it is not decided. Everything else is the
+sim's branch result on the records the router sends: a record that would not act is no longer sent, so the sim sees no
+difference on those ticks.
+
+**Open questions:** (a) gap 1: how the hover clears `newAndShiny` (options above); (b) gap 2: whether the bag clear at push time
+is accepted until the bag grant result can come back.
+
+**Handoff to 9f1 follow-up and the live click driver**
+- Per tick: `route_inventory_sort` (before the slots), then `route_slot` for the hovered slot, then the queue `fill`. Call
+  `router.clocks.end_draw(mouse_left, mouse_right)` at the end of the draw and `pause()` on pause, as the 9e1 handoff says.
+- Take the DONE `stackSplit` of kind C back into `StackSplitClocks` (gap 4).
+- Decide gap 1 before the live `TRS_INPUT=1` click run is trusted for the sparkle.
