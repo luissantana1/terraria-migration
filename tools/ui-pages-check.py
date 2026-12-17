@@ -137,19 +137,42 @@ def first_difference(vrows, rrows):
 
 
 def read_script_rows(path):
-    """{row name: {key: value}} from the TSV (the row's own keys; the base is added by the caller)."""
-    rows = {}
+    """[(row name, {key: value})] in TSV order, the state rows only (the row's own keys; the base is added by the caller).
+    The order matters: a row name can repeat (the 'rack' rows, run C3), so the read-backs are matched by position."""
+    rows = []
     with open(path, encoding="utf-8") as f:
         for raw in f:
             line = raw.strip()
             if not line or line.startswith("#") or line.startswith("header"):
                 continue
             fields = line.split()
-            if fields[0] == "init":
-                rows["init"] = {}
-            elif fields[0] == "state":
-                rows[fields[1]] = dict(kv.split("=", 1) for kv in fields[2:])
+            if fields[0] == "state":
+                rows.append((fields[1], dict(kv.split("=", 1) for kv in fields[2:])))
     return rows
+
+
+def derived_values(expected):
+    """The read-back values vanilla computes from the row's keys (run C3): the extra slot count (Player.cs 4281-4293 with
+    the master slot in the menu, 12930-12939), CreativeUI.Blocked (CreativeUI.cs 47-64) and the advisor's space rule
+    (Main.cs 3019-3031: a card, and not the side with no extra slot and nine info accessories)."""
+    arm = max(0, min(2, int(expected["extra"])))
+    shown = arm + 1 if expected.get("game_menu") == "1" and arm < 2 else arm
+    expected["extra"] = str(shown)
+    talk = int(expected.get("talk", "-1"))
+    chest = int(expected["chest"])
+    if talk != -1:
+        blocked = 1
+    elif expected["new_crafting"] == "1":
+        blocked = 0
+    elif chest == -1:
+        blocked = 0 if expected["tile"] == "none" else 1
+    else:
+        blocked = 1
+    expected["creative_blocked"] = str(blocked)
+    side = expected["settings_side"] == "1"
+    space = expected["advisor"] == "1" and not (side and shown == 0 and int(expected["info"]) >= 9)
+    expected["advisor"] = "1" if space else "0"
+    return expected
 
 
 def main():
@@ -191,9 +214,14 @@ def main():
     if args.script:
         script = read_script_rows(args.script)
         checked = 0
-        for name, values in readbacks:
+        if len(script) != len(readbacks):
+            raise SystemExit("the read-back rows (%d) and the TSV state rows (%d) differ" % (len(readbacks), len(script)))
+        for (name, values), (script_name, row_keys) in zip(readbacks, script):
+            if name != script_name:
+                raise SystemExit("read-back row %s is not TSV row %s" % (name, script_name))
             expected = dict(BASE)
-            expected.update(script.get(name, {}))
+            expected.update(row_keys)
+            derived_values(expected)
             for key, got in values.items():
                 if key not in expected:
                     continue

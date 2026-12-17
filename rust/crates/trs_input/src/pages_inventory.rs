@@ -131,7 +131,7 @@ fn inventory_update(page: &mut UILinkPage, env: &mut dyn LinkEnv) {
     let flag4 = f.tile_entity == TileEntityKind::HatRack;
     let flag5 = f.tile_entity == TileEntityKind::DisplayDoll;
     let journey = f.journey_mode;
-    let creative_blocked = f.creative_menu_blocked;
+    let creative_blocked = f.creative_menu_blocked_rule();
     let creative_enabled = f.creative_menu_enabled;
     let in_pip = f.in_pip_banner;
     let builder = h.shortcuts.borrow().builderacccount;
@@ -422,11 +422,11 @@ fn armor_update(page: &mut UILinkPage, env: &mut dyn LinkEnv) {
     let h = link_host(env);
     let f = &h.facts;
     let side = f.settings_button_pushed_to_side;
-    let amount = f.extra_accessory_slots;
+    let amount = f.extra_slots_shown();
     let pvp = f.should_pvp_draw;
     let team = f.should_team_select_draw;
-    let advisor = f.has_space_for_controller_achievement_advisor;
     let info = h.shortcuts.borrow().infoacccount;
+    let advisor = f.has_space_for_advisor(info);
 
     let lm = &mut page.link_map;
     // cs 590-600: the Down of the accessory column (107, 117, 127 rows), by the number of extra slots.
@@ -674,9 +674,17 @@ pub fn apply_state(host: &mut LinkHost, values: &[(String, String)]) -> Result<(
             "reforge" => f.in_reforge_menu = flag()?,
             "new_crafting" => f.new_crafting_ui_visible = flag()?,
             "journey" => f.journey_mode = flag()?,
-            "creative_blocked" => f.creative_menu_blocked = flag()?,
+            // Read-back only in the probe (vanilla computes CreativeUI.Blocked): the fixture derives it (creative_menu_blocked_rule).
+            "creative_blocked" => {
+                let _ = flag()?;
+            }
             "creative_enabled" => f.creative_menu_enabled = flag()?,
-            "in_pip" => f.in_pip_banner = flag()?,
+            // The pip page (PipsCurrentPage): the banner page, and InPipCrafting is then InGuideCraftMenu (false), Main.cs 2929-2950.
+            "in_pip" => {
+                let pip = flag()?;
+                f.in_pip_banner = pip;
+                f.in_pip_crafting = !pip;
+            }
             "tile" => {
                 f.tile_entity = match value.as_str() {
                     "none" => TileEntityKind::None,
@@ -1086,9 +1094,10 @@ mod tests {
         for k in 41..=48 {
             assert_eq!(down(&nav, 0, k), -2, "down {k}");
         }
-        // With the creative menu blocked the row 40 rule does not apply.
+        // With the creative menu blocked (a talk NPC, CreativeUI.cs 47-52) the row 40 rule does not apply (run C3: the
+        // blocked state is derived from the talk NPC, not set as a key).
         let (mut nav2, mut env2) = fresh();
-        state(&mut nav2, &mut env2, &[("journey", "1"), ("creative_blocked", "1")]);
+        state(&mut nav2, &mut env2, &[("journey", "1"), ("talk", "5")]);
         assert_eq!(down(&nav2, 0, 40), -2);
     }
 

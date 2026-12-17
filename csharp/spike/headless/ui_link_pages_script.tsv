@@ -10,7 +10,7 @@
 #                                 the 25 (in id order) that is valid runs its UpdateEvent once (an invalid page does not,
 #                                 as the navigator updates its current page only), and the twelve pages are dumped
 # Keys (booleans 0 or 1): chest (Player.chest, -1 start), npc_shop (Main.npcShop), reforge (Main.InReforgeMenu),
-# new_crafting (NewCraftingUI.Visible), journey (Main.IsJourneyMode), creative_blocked (Main.CreativeMenu.Blocked),
+# new_crafting (NewCraftingUI.Visible), journey (Main.IsJourneyMode), creative_blocked (read-back only: derived, CreativeUI.Blocked),
 # creative_enabled (Main.CreativeMenu.Enabled), in_pip (Main.InPipBanner), tile (none|doll|rack|other: the local
 # player's tileEntityAnchor), settings_side (Main.IsSettingsButtonPushedToSide), pvp (Main.ShouldPVPDraw), team
 # (Main.ShouldTeamSelectDraw), extra (Player.GetAmountOfExtraAccessorySlotsToShow, 0-2), advisor
@@ -35,7 +35,7 @@ state shop npc_shop=1
 state shop_chest npc_shop=2 chest=3
 state reforge reforge=1 in_pip=1
 state journey journey=1
-state journey_blocked journey=1 creative_blocked=1
+state journey_blocked journey=1 talk=5
 state doll tile=doll
 state rack tile=rack
 state new_crafting_no_chest new_crafting=1

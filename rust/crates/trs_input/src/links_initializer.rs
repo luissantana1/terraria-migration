@@ -192,8 +192,6 @@ pub struct LinkFacts {
     pub in_reforge_menu: bool,
     /// `Main.IsJourneyMode` (`GameMode == 3`, Main.cs 2719; page 0 update, the row 40 Down rule).
     pub journey_mode: bool,
-    /// `Main.CreativeMenu.Blocked` (`CreativeUI.Blocked`, CreativeUI.cs 47; page 0 update, the row 40 Down rule).
-    pub creative_menu_blocked: bool,
     /// `Main.EquipPage` (Main.cs 824; page 3 `IsValidEvent`, cs 586).
     pub equip_page: i32,
     /// `Main.IsSettingsButtonPushedToSide()` (Main.cs 46481; page 3 build cs 536 and update cs 589).
@@ -202,7 +200,8 @@ pub struct LinkFacts {
     pub should_pvp_draw: bool,
     /// `Main.ShouldTeamSelectDraw` (Main.cs 3007; page 3 update, the lefts of 121-122).
     pub should_team_select_draw: bool,
-    /// `Main.HasSpaceForControllerAchievementAdvisor` (Main.cs 3019; page 3 update, cs 653-655).
+    /// `AchievementAdvisor.HasAvailableCardToDisplay()` (AchievementAdvisor.cs 185-196; the key `advisor`). The space rule of
+    /// `Main.HasSpaceForControllerAchievementAdvisor` (Main.cs 3019) is `has_space_for_advisor`.
     pub has_space_for_controller_achievement_advisor: bool,
     /// `Main.player[Main.myPlayer].GetAmountOfExtraAccessorySlotsToShow()` (Player.cs 4279, 0-2; page 3 update, cs 591).
     pub extra_accessory_slots: i32,
@@ -260,6 +259,45 @@ pub struct LinkFacts {
     pub npc_full_names: HashMap<i32, String>,
 }
 
+impl LinkFacts {
+    /// `Player.GetAmountOfExtraAccessorySlotsToShow()` (Player.cs 4281-4293) as vanilla computes it. `extra_accessory_slots`
+    /// is the armour-type setting of the probe (0-2: demon heart from 1, master mode from 2). The master mode slot is also
+    /// shown while `Main.gameMenu` is on, in classic mode (`IsItemSlotUnlockedAndUsableCSharp`, Player.cs 12930-12939), so
+    /// the menu rows count one more (probe run C3: menu rows read 1 in vanilla with the setting at 0).
+    pub fn extra_slots_shown(&self) -> i32 {
+        let n = self.extra_accessory_slots.clamp(0, 2);
+        if self.game_menu && n < 2 {
+            n + 1
+        } else {
+            n
+        }
+    }
+
+    /// `Main.CreativeMenu.Blocked` (CreativeUI.cs 47-64): the talk NPC blocks; the new crafting UI does not; with no chest
+    /// the local player's tile entity does; an open chest blocks.
+    pub fn creative_menu_blocked_rule(&self) -> bool {
+        if self.talk_npc != -1 {
+            return true;
+        }
+        if self.new_crafting_ui_visible {
+            return false;
+        }
+        if self.chest == -1 {
+            return self.tile_entity != TileEntityKind::None;
+        }
+        true
+    }
+
+    /// `Main.HasSpaceForControllerAchievementAdvisor` (Main.cs 3019-3033): a card is available (`advisor`, the card list
+    /// of the probe) and not the settings-at-side case with no extra slot and nine or more info accessories.
+    pub fn has_space_for_advisor(&self, info_accessories: i32) -> bool {
+        if !self.has_space_for_controller_achievement_advisor {
+            return false;
+        }
+        !(self.settings_button_pushed_to_side && self.extra_slots_shown() == 0 && info_accessories >= 9)
+    }
+}
+
 /// The caller's facts before any read. `talk_npc` starts at -1 (`Player.talkNPC`, cs 2240 reads it as "no NPC"),
 /// every other field is its type's default.
 impl Default for LinkFacts {
@@ -293,7 +331,6 @@ impl Default for LinkFacts {
             virtual_keyboard_can_submit: Default::default(),
             in_reforge_menu: Default::default(),
             journey_mode: Default::default(),
-            creative_menu_blocked: Default::default(),
             equip_page: Default::default(),
             settings_button_pushed_to_side: Default::default(),
             should_pvp_draw: Default::default(),
@@ -1374,6 +1411,55 @@ mod tests {
     }
 
     // ----- the creative menu entry, the corner wraps, the fancy UI and the options specials -----
+
+    #[test]
+    fn creative_menu_blocked_follows_the_anchor_chest_and_talk_rule() {
+        // CreativeUI.Blocked (CreativeUI.cs 47-64), probe run C3.
+        let mut f = base();
+        assert!(!f.creative_menu_blocked_rule());
+        f.tile_entity = TileEntityKind::HatRack;
+        assert!(f.creative_menu_blocked_rule(), "a used tile entity with no chest blocks");
+        f.new_crafting_ui_visible = true;
+        assert!(!f.creative_menu_blocked_rule(), "the new crafting UI does not block");
+        f.new_crafting_ui_visible = false;
+        f.chest = 3;
+        assert!(f.creative_menu_blocked_rule(), "an open chest blocks");
+        f.chest = -1;
+        f.tile_entity = TileEntityKind::None;
+        f.talk_npc = 2;
+        assert!(f.creative_menu_blocked_rule(), "a talk NPC blocks");
+    }
+
+    #[test]
+    fn extra_slots_shown_adds_the_master_slot_in_the_menu() {
+        // Player.cs 4281-4293 and 12930-12939: the master mode slot shows while Main.gameMenu is on (classic mode).
+        let mut f = base();
+        assert_eq!(f.extra_slots_shown(), 0);
+        f.game_menu = true;
+        assert_eq!(f.extra_slots_shown(), 1);
+        f.extra_accessory_slots = 1;
+        assert_eq!(f.extra_slots_shown(), 2);
+        f.extra_accessory_slots = 2;
+        assert_eq!(f.extra_slots_shown(), 2);
+    }
+
+    #[test]
+    fn advisor_space_rule_needs_a_card_and_not_side_with_nine_info() {
+        // Main.cs 3019-3031.
+        let mut f = base();
+        f.has_space_for_controller_achievement_advisor = true;
+        assert!(f.has_space_for_advisor(0));
+        f.settings_button_pushed_to_side = true;
+        assert!(!f.has_space_for_advisor(9), "side, no extra slot, nine info accessories");
+        f.extra_accessory_slots = 1;
+        assert!(f.has_space_for_advisor(9));
+        f.extra_accessory_slots = 0;
+        f.game_menu = true;
+        assert!(f.has_space_for_advisor(9), "the menu's master slot is an extra slot");
+        f.game_menu = false;
+        f.has_space_for_controller_achievement_advisor = false;
+        assert!(!f.has_space_for_advisor(0));
+    }
 
     #[test]
     fn creative_menu_entry_rules() {

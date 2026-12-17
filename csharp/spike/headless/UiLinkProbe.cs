@@ -123,6 +123,13 @@ public static class UiLinkProbeProgram
 		FieldInfo advisorField = typeof(Terraria.Main).GetField("_achievementAdvisor", BindingFlags.Instance | BindingFlags.NonPublic);
 		achievementsField.SetValue(Terraria.Main.instance, new AchievementManager());
 		advisorField.SetValue(Terraria.Main.instance, new Terraria.UI.AchievementAdvisor());
+		// Probe run C3: the advisor's cards are made as vanilla does (PostContentLoadInitialize, Main.cs 11030-11031): the
+		// achievements are registered (AchievementInitializer.Load), then AchievementAdvisor.Initialize builds the cards. The
+		// card list is kept as the start list; the advisor key restores it (1) or clears it (0), see SetAdvisorCards.
+		AchievementInitializer.Load();
+		Terraria.Main.AchievementAdvisor.Initialize();
+		advisorCardsStart = new List<object>();
+		foreach (object card in (System.Collections.IList)AdvisorCardsField().GetValue(Terraria.Main.AchievementAdvisor)) advisorCardsStart.Add(card);
 		// The fonts (vanilla's AssetInitializer.LoadFonts, by reflection as UiLayoutProbe.cs does): NewCraftingUI's UIText needs them.
 		typeof(AssetInitializer).GetMethod("LoadFonts", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (ReLogic.Content.AssetRequestMode)1 });
 		// PlayerInput.Initialize (as InputProbe.cs does: the profiles are the presets, the save folder is the scratch one, so no
@@ -185,7 +192,6 @@ public static class UiLinkProbeProgram
 		Terraria.Main.teamBasedSpawnsSeed = false;
 		SetStatic(typeof(Terraria.Main), "_settingsButtonIsPushedToSide", false);
 		Terraria.Main.EquipPage = 0;
-		Terraria.Main.playerInventory = true;
 		UILinkPointNavigator.Shortcuts.BUILDERACCCOUNT = 0;
 		UILinkPointNavigator.Shortcuts.INFOACCCOUNT = 0;
 		UILinkPointNavigator.Shortcuts.BUFFS_DRAWN = 0;
@@ -208,7 +214,30 @@ public static class UiLinkProbeProgram
 		UILinkPointNavigator.Shortcuts.CRAFT_IconsPerColumn = 100;
 		UILinkPointNavigator.Shortcuts.NPCS_HoveredBanner = -2;
 		UILinkPointNavigator.Shortcuts.NPCS_SelectedNPC = -2;
+		// Closing an open crafting UI from the previous row sets Main.playerInventory = false (NewCraftingUI.Close, cs 874),
+		// so the base value is set after it (run C3: the shop row read 0 in vanilla from this, not from the shop).
 		CloseNewCrafting();
+		Terraria.Main.playerInventory = true;
+		// Probe run C3: the menu rows' values leaked into later rows (talkNPC into options_left, the options window into
+		// creative_menu). The start values (Main.cs, UILinkPointNavigator.cs 22-28, IngameOptions.category 0) are set here.
+		SetMember(Terraria.Main.LocalPlayer, "talkNPC", -1);
+		Terraria.Main.LocalPlayer.sign = -1;
+		Terraria.Main.ingameOptionsWindow = false;
+		IngameOptions.category = 0;
+		UILinkPointNavigator.CurrentPage = 0;
+		Terraria.Main.inputTextEscape = false;
+		Terraria.Main.npcChatRelease = false;
+		Terraria.Main.mouseLeftRelease = false;
+		UILinkPointNavigator.Shortcuts.NPCCHAT_ButtonsNew = false;
+		UILinkPointNavigator.Shortcuts.NPCCHAT_ButtonsCount = 1;
+		UILinkPointNavigator.Shortcuts.NPCCHAT_ButtonsRight = false;
+		UILinkPointNavigator.Shortcuts.NPCCHAT_ButtonsRight2 = false;
+		UILinkPointNavigator.Shortcuts.INGAMEOPTIONS_BUTTONS_LEFT = 0;
+		UILinkPointNavigator.Shortcuts.INGAMEOPTIONS_BUTTONS_RIGHT = 0;
+		UILinkPointNavigator.Shortcuts.OPTIONS_BUTTON_SPECIALFEATURE = 0;
+		// Probe run C3: the pip page starts at Recipes (Main.cs 1796), so InPipBanner is false (Main.cs 2941-2950).
+		Terraria.Main.PipsCurrentPage = Terraria.Main.PipPage.Recipes;
+		SetAdvisorCards(false);
 	}
 
 	private static void ApplyState(Dictionary<string, string> v)
@@ -225,12 +254,15 @@ public static class UiLinkProbeProgram
 				case "new_crafting": if (n != 0) OpenNewCrafting(); else CloseNewCrafting(); break;
 				case "journey": Terraria.Main.GameMode = n != 0 ? 3 : 0; break;
 				case "creative_enabled": SetCreativeEnabled(n != 0); break;
-				// creative_blocked, in_pip, tile, extra and advisor are computed by vanilla (CreativeUI.Blocked,
-				// InPipBanner, the tile entity anchor, GetAmountOfExtraAccessorySlotsToShow, HasAvailableCardToDisplay): the
-				// probe run must reach them through the game's own state; the read-back shows the value vanilla holds.
+				// creative_blocked and extra are computed by vanilla (CreativeUI.Blocked, GetAmountOfExtraAccessorySlotsToShow):
+				// the probe reaches them through the game's own state (talkNPC, the chest, the tile anchor, the armour slots, the
+				// menu flag); the read-back shows the value vanilla holds. in_pip and advisor are set (run C3, see SetAdvisorCards).
 				case "extra": SetExtraSlots(n); break;
 				case "tile": SetTile(kv.Value); break;
-				case "creative_blocked": case "in_pip": case "advisor": break;
+				case "creative_blocked": break;
+				// Probe run C3: the pip page (Main.PipsCurrentPage, public): 1 is the banner page (InPipBanner, Main.cs 2941-2950).
+				case "in_pip": Terraria.Main.PipsCurrentPage = n != 0 ? Terraria.Main.PipPage.Banners : Terraria.Main.PipPage.Recipes; break;
+				case "advisor": SetAdvisorCards(n != 0); break;
 				// 9c5: set through the game's fields; chest_ui (Main.ChestOrShopUIVisible), in_pip_crafting (Main.InPipCrafting),
 				// banners (BannerClaimingUI.AnyAvailableBanners), hair_styles (the unlocked hairstyles) and rec_start
 				// (CraftingUI.recStart) are computed by vanilla: the read-back shows the value (no setter here).
@@ -375,6 +407,23 @@ public static class UiLinkProbeProgram
 				+ " down=" + p.Down
 				+ " pos=" + p.Position.X.ToString(CultureInfo.InvariantCulture) + "," + p.Position.Y.ToString(CultureInfo.InvariantCulture));
 		}
+	}
+
+	// Probe run C3: the advisor key. HasSpaceForControllerAchievementAdvisor needs a card that is achievable and not completed
+	// (AchievementAdvisor.HasAvailableCardToDisplay, AchievementAdvisor.cs 185-196): the cards of Initialize are the start list;
+	// 1 puts them back, 0 empties the list (no card, the same result as every card completed).
+	private static List<object> advisorCardsStart;
+
+	private static FieldInfo AdvisorCardsField()
+	{
+		return typeof(Terraria.UI.AchievementAdvisor).GetField("_cards", BindingFlags.NonPublic | BindingFlags.Instance);
+	}
+
+	private static void SetAdvisorCards(bool on)
+	{
+		System.Collections.IList list = (System.Collections.IList)AdvisorCardsField().GetValue(Terraria.Main.AchievementAdvisor);
+		list.Clear();
+		if (on) foreach (object card in advisorCardsStart) list.Add(card);
 	}
 
 	private static void SetStatic(Type type, string name, object value)

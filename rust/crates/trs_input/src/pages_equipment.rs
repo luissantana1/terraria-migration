@@ -106,7 +106,7 @@ fn tabs_update(page: &mut UILinkPage, env: &mut dyn LinkEnv) {
         (
             f.equip_page,
             f.settings_button_pushed_to_side,
-            f.extra_accessory_slots,
+            f.extra_slots_shown(),
             sc.npcs_icons_total,
             sc.npcs_icons_per_column,
             sc.buffs_drawn,
@@ -239,8 +239,8 @@ fn pvp_update(page: &mut UILinkPage, env: &mut dyn LinkEnv) {
             f.should_pvp_draw,
             f.should_team_select_draw,
             f.settings_button_pushed_to_side,
-            f.extra_accessory_slots,
-            f.has_space_for_controller_achievement_advisor,
+            f.extra_slots_shown(),
+            f.has_space_for_advisor(info),
             info,
         )
     };
@@ -334,13 +334,13 @@ fn info_update(page: &mut UILinkPage, env: &mut dyn LinkEnv) {
         let h = link_host(env);
         let f = &h.facts;
         let mut num39 = 3;
-        if f.settings_button_pushed_to_side && f.extra_accessory_slots == 2 {
+        if f.settings_button_pushed_to_side && f.extra_slots_shown() == 2 {
             num39 = 4;
         }
         (
             num39,
             h.shortcuts.borrow().infoacccount,
-            f.has_space_for_controller_achievement_advisor,
+            f.has_space_for_advisor(h.shortcuts.borrow().infoacccount),
             f.should_team_select_draw,
             f.override_point,
         )
