@@ -382,7 +382,8 @@ use std::path::Path;
 
 use crate::input_state::{InputEnv, InputState, MouseState};
 use crate::player_input_profiles::InputProfiles;
-use crate::raw_input::{RawGamePad, RawInput};
+use crate::gamepad::gamepad_state;
+use crate::raw_input::{GamepadState, RawInput, PAD_COUNT};
 use crate::triggers::TriggersSet;
 use crate::triggers_gen::KNOWN_TRIGGERS;
 use crate::xna::button_from_name;
@@ -438,17 +439,32 @@ pub fn raw_input_for_tick(t: &RawTick) -> Result<RawInput, String> {
     for name in &t.pad_buttons {
         buttons |= button_from_name(name).ok_or_else(|| format!("tick {}: unknown button {name:?}", t.tick))?;
     }
+    // The pad columns are the processed XNA values (what GamePadState carries after FNA's dead zones); the stick and
+    // trigger bits are derived as GamePadState's constructor does (gamepad.rs).
+    let pad = gamepad_state(
+        t.pad,
+        buttons,
+        (t.sticks[0], t.sticks[1]),
+        (t.sticks[2], t.sticks[3]),
+        (t.triggers[0], t.triggers[1]),
+    );
+    // Player one is the script's pad; pads two to four are not connected (the first-connected rule still applies).
+    let mut gamepads: [GamepadState; PAD_COUNT] = Default::default();
+    gamepads[0] = pad;
     Ok(RawInput {
         keys,
         mouse: MouseState { x: t.mouse_x, y: t.mouse_y, scroll_wheel_value: t.wheel, buttons: t.buttons },
-        gamepad: RawGamePad {
-            connected: t.pad,
-            buttons,
-            left_stick: (t.sticks[0], t.sticks[1]),
-            right_stick: (t.sticks[2], t.sticks[3]),
-            triggers: (t.triggers[0], t.triggers[1]),
-        },
+        gamepads,
     })
+}
+
+/// The game state the replay runs with (the same values the probe must set in vanilla, plan 71 9a5): a 800 x 600 screen at
+/// position (0, 0), the local player standing at (400, 300) with an air item selected (`Item()` defaults), the gameplay
+/// mode (no menu, no navigator, no talk, no sign), the profile's dead zones, and the map closed.
+pub fn replay_env() -> InputEnv {
+    let mut env = InputEnv { main_screen_width: 800, main_screen_height: 600, ..InputEnv::default() };
+    env.local_player.center = (400.0, 300.0);
+    env
 }
 
 /// Runs a script through the input path the game uses and returns one dump line per tick (no trailing newline). The
@@ -458,17 +474,29 @@ pub fn raw_input_for_tick(t: &RawTick) -> Result<RawInput, String> {
 /// The profile is vanilla's `PlayerInput.Initialize` state: the selected profile is `Custom` (the Redigit preset). The
 /// profile file is not read.
 pub fn run_script(ticks: &[RawTick]) -> Result<Vec<String>, String> {
+    run_script_with(ticks, &[], |_| {})
+}
+
+/// `run_script` with the initial `_buttonsLocked` list `locks` and the game state changed by `configure` before the first
+/// tick (the UI-mode run of script 5 sets `ui_link_available`). The default state is `replay_env()`.
+pub fn run_script_with(
+    ticks: &[RawTick],
+    locks: &[&str],
+    configure: impl FnOnce(&mut InputEnv),
+) -> Result<Vec<String>, String> {
     let mut profiles = InputProfiles::new();
     profiles.initialize(Path::new("."));
     let profile = profiles.current_profile().ok_or("no current profile")?.clone();
     let mut triggers = std::mem::take(&mut profiles.triggers);
+    let mut buttons_locked: Vec<String> = locks.iter().map(|l| l.to_string()).collect();
     let mut state = InputState::new();
-    let mut env = InputEnv::default();
+    let mut env = replay_env();
+    configure(&mut env);
     let mut lines = Vec::with_capacity(ticks.len());
     for t in ticks {
         let raw = raw_input_for_tick(t)?;
         env.allow_input_processing = t.focus;
-        state.run_input_tick(&profile, &mut triggers, &raw, &mut env);
+        state.run_input_tick(&profile, &mut triggers, &mut buttons_locked, &raw, &mut env);
         env.effects.clear();
         let mut read = t.clone();
         if !t.focus {
@@ -516,6 +544,10 @@ mod run_tests {
 
     fn lines(script: &str) -> Vec<String> {
         run_script(&parse_script(script).unwrap()).unwrap()
+    }
+
+    fn lines_locked(script: &str, locks: &[&str], configure: impl FnOnce(&mut InputEnv)) -> Vec<String> {
+        run_script_with(&parse_script(script).unwrap(), locks, configure).unwrap()
     }
 
     #[test]
@@ -634,6 +666,119 @@ mod run_tests {
         );
     }
 
+    const SCRIPT4: &str = include_str!("../../../../tools/input-check/script4_sticks.tsv");
+    const SCRIPT5: &str = include_str!("../../../../tools/input-check/script5_pad.tsv");
+
+    /// Processed sticks with the pad connected and every stick at zero: the Y components are `0 * -1 = -0` (PlayerInput.cs
+    /// 1054-1055 multiplies the Y axis by (1, -1) and the invert factor), and .NET and Rust both print the sign.
+    const PAD_PSTICKS_ZERO: &str = "psticks=0.000,-0.000,0.000,-0.000";
+
+    // Script 4 (stick sweep, focus 1, mouse 400,300 every tick). Redigit XBoxGamepad: Left = LeftThumbstickLeft (4),
+    // Up = LeftThumbstickUp (2). Profile: left dead zones X 0.25 and Y 0.4 (`PlayerInputProfile` defaults), right 0 and 0,
+    // trigger dead zone 0.3. Mouse at tick 0 sets mode 2 (MouseInput, 1401-1436); tick 0 has no pad input.
+    // Tick 1: left (0.25, -0): the X edge is not `> 0.25`, so no direction; a non-zero left stick still sets flag, so the
+    //         mode becomes XBoxGamepad (3) (PlayerInput.cs 1085 `flag = true` for a non-zero left stick). Y is -0.
+    // Tick 2: left (-0.5, -0.5) after the Y flip (1054). The normalised vector is (-0.707, -0.707): Dot(-UnitX) = 0.707 >= 0.6
+    //         and -0.5 < -0.25 gives Left; Dot(-UnitY) = 0.707 >= 0.6 and -0.5 < -0.4 gives Up. cur = Left, Up (2, 4).
+    // Tick 3: right (0.5, -0). Left is zero, so Left and Up are released (jr = 2, 4). The right stick moves the cursor: the
+    //         vector is (0.5, -0) * 8 * zoom 1 = (4, -0), so MouseX 400 -> 404 (PlayerInput.cs 1190-1205, the `(int)` of 4.0
+    //         and of -0.0 is 0); the clamp of 1333-1341 keeps 404 (|404 - 400| <= 80). The cursor mode becomes Gamepad (1).
+    #[test]
+    fn script4_sticks_ticks_1_to_3() {
+        let got = lines(SCRIPT4);
+        assert_eq!(
+            got[1],
+            format!(
+                "tick=1 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=- sticks=0.250,0.000,0.000,0.000 triggers=0.000,0.000 mode=3 cursor=0 writing=0 pmouse=400,300 pscroll=0 psticks=0.250,-0.000,0.000,-0.000 cur={} old={} jp={} jr={}",
+                bits(NONE), bits(NONE), bits(NONE), bits(NONE)
+            )
+        );
+        assert_eq!(
+            got[2],
+            format!(
+                "tick=2 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=- sticks=-0.500,0.500,0.000,0.000 triggers=0.000,0.000 mode=3 cursor=0 writing=0 pmouse=400,300 pscroll=0 psticks=-0.500,-0.500,0.000,-0.000 cur={} old={} jp={} jr={}",
+                bits(&[2, 4]), bits(NONE), bits(&[2, 4]), bits(NONE)
+            )
+        );
+        assert_eq!(
+            got[3],
+            format!(
+                "tick=3 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=- sticks=0.000,0.000,0.500,0.000 triggers=0.000,0.000 mode=3 cursor=1 writing=0 pmouse=404,300 pscroll=0 psticks=0.000,-0.000,0.500,-0.000 cur={} old={} jp={} jr={}",
+                bits(NONE), bits(&[2, 4]), bits(NONE), bits(&[2, 4])
+            )
+        );
+    }
+
+    // Script 5, gameplay run (no UI state). Locks: `A` is locked at the start (`_buttonsLocked`, PlayerInput.cs 1035-1051).
+    // Tick 1: A is down but locked, so nothing is processed; the mode stays Mouse (2).
+    // Tick 2: A is up, so it is unlocked (List.Remove, 1047-1049) and nothing is processed.
+    // Tick 3: B is processed: Redigit B = MouseRight (1) and Grapple (9).
+    //         flag sets the mode to XBoxGamepad (3) at 1171-1172.
+    // Tick 4: B and X: X = LockOn (48) (Redigit). The clamp of 1333-1341 leaves the mouse at 400,300.
+    // Tick 6: DPadUp = DpadSnap1 (40): HandleDpadSnap (1718-1784) moves the cursor one tile up from (400,300): the tile is
+    //         (400 >> 4, 284 >> 4) = (25, 17), the world point (408, 280); the cursor mode becomes Gamepad (1).
+    #[test]
+    fn script5_pad_gameplay_ticks_1_3_4_6() {
+        let got = lines_locked(SCRIPT5, &["A"], |_| {});
+        assert_eq!(
+            got[1],
+            format!(
+                "tick=1 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=A sticks=0.000,0.000,0.000,0.000 triggers=0.000,0.000 mode=2 cursor=0 writing=0 pmouse=400,300 pscroll=0 {PAD_PSTICKS_ZERO} cur={} old={} jp={} jr={}",
+                bits(NONE), bits(NONE), bits(NONE), bits(NONE)
+            )
+        );
+        assert_eq!(
+            got[3],
+            format!(
+                "tick=3 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=B sticks=0.000,0.000,0.000,0.000 triggers=0.000,0.000 mode=3 cursor=0 writing=0 pmouse=400,300 pscroll=0 {PAD_PSTICKS_ZERO} cur={} old={} jp={} jr={}",
+                bits(&[1, 9]), bits(NONE), bits(&[1, 9]), bits(NONE)
+            )
+        );
+        assert_eq!(
+            got[4],
+            format!(
+                "tick=4 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=B,X sticks=0.000,0.000,0.000,0.000 triggers=0.000,0.000 mode=3 cursor=0 writing=0 pmouse=400,300 pscroll=0 {PAD_PSTICKS_ZERO} cur={} old={} jp={} jr={}",
+                bits(&[1, 9, 48]), bits(&[1, 9]), bits(&[48]), bits(NONE)
+            )
+        );
+        assert_eq!(
+            got[6],
+            format!(
+                "tick=6 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=DPadUp sticks=0.000,0.000,0.000,0.000 triggers=0.000,0.000 mode=3 cursor=1 writing=0 pmouse=408,280 pscroll=0 {PAD_PSTICKS_ZERO} cur={} old={} jp={} jr={}",
+                bits(&[40]), bits(NONE), bits(&[40]), bits(NONE)
+            )
+        );
+    }
+
+    // Script 5, UI run (`ui_link_available` set: UILinkPointNavigator.Available, so the mode is XBoxGamepadUI (4)).
+    // Redigit UI: B = Inventory (8), X = Grapple (9). Tick 3: B switches to UI (flag, 1171-1177); the cursor mode becomes
+    // Gamepad (1) because prevent is false. HandleDpadSnap returns at once in the UI (1721-1722), no cursor move.
+    #[test]
+    fn script5_pad_ui_ticks_3_to_5() {
+        let got = lines_locked(SCRIPT5, &["A"], |env| env.ui_link_available = true);
+        assert_eq!(
+            got[3],
+            format!(
+                "tick=3 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=B sticks=0.000,0.000,0.000,0.000 triggers=0.000,0.000 mode=4 cursor=1 writing=0 pmouse=400,300 pscroll=0 {PAD_PSTICKS_ZERO} cur={} old={} jp={} jr={}",
+                bits(&[8]), bits(NONE), bits(&[8]), bits(NONE)
+            )
+        );
+        assert_eq!(
+            got[4],
+            format!(
+                "tick=4 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=B,X sticks=0.000,0.000,0.000,0.000 triggers=0.000,0.000 mode=4 cursor=1 writing=0 pmouse=400,300 pscroll=0 {PAD_PSTICKS_ZERO} cur={} old={} jp={} jr={}",
+                bits(&[8, 9]), bits(&[8]), bits(&[9]), bits(NONE)
+            )
+        );
+        assert_eq!(
+            got[5],
+            format!(
+                "tick=5 focus=1 keys=- mouse=400,300 wheel=0 buttons=00000 pad=1 padbuttons=- sticks=0.000,0.000,0.000,0.000 triggers=0.000,0.000 mode=4 cursor=1 writing=0 pmouse=400,300 pscroll=0 {PAD_PSTICKS_ZERO} cur={} old={} jp={} jr={}",
+                bits(NONE), bits(&[8, 9]), bits(NONE), bits(&[8, 9])
+            )
+        );
+    }
+
     #[test]
     fn all_scripts_run_every_tick() {
         for script in [SCRIPT1, SCRIPT2, SCRIPT3] {
@@ -641,6 +786,8 @@ mod run_tests {
             assert_eq!(got.len(), 10);
             assert!(got.iter().all(|l| l.starts_with("tick=")));
         }
+        assert_eq!(lines(SCRIPT4).len(), 12);
+        assert_eq!(lines_locked(SCRIPT5, &["A"], |_| {}).len(), 8);
     }
 
     #[test]
@@ -659,7 +806,7 @@ mod run_tests {
     #[ignore]
     fn write_rust_dumps() {
         let dir = std::env::var("TRS_INPUT_DUMP_DIR").expect("set TRS_INPUT_DUMP_DIR");
-        for (name, script) in [("script1", SCRIPT1), ("script2", SCRIPT2), ("script3", SCRIPT3)] {
+        for (name, script) in [("script1", SCRIPT1), ("script2", SCRIPT2), ("script3", SCRIPT3), ("script4", SCRIPT4)] {
             let text = lines(script).join("\n") + "\n";
             std::fs::write(format!("{dir}/{name}.rust.dump"), text).unwrap();
         }

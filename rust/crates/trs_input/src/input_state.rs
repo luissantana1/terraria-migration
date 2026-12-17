@@ -29,11 +29,45 @@ pub const FAST_USE_SLOT_LIMIT: i32 = 50;
 /// The number of entries of `Player.inventory` (`new Item[59]`, Player.cs 1559).
 pub const INVENTORY_LENGTH: usize = 59;
 
-/// The facts the input layer reads from one `Item`: its type and its stack.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// The facts the input layer reads from one `Item`: its type, its stack and the fields the gamepad rules read. The
+/// default is vanilla's air item (`Item()`: `createTile`, `createWall` and `tileWand` are -1 by their initialisers).
+/// The two `Sets` values are `ItemID.Sets` entries the caller looks up (`GamepadExtraRange`, `GamepadWholeScreenUseRange`)
+/// and `yoyo_set` is `ItemID.Sets.Yoyo[type]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ItemFacts {
     pub item_type: i32,
     pub stack: i32,
+    pub tile_boost: i32,
+    pub create_tile: i32,
+    pub create_wall: i32,
+    pub tile_wand: i32,
+    pub shoot: i32,
+    pub use_style: i32,
+    pub use_time: i32,
+    pub mech: bool,
+    pub gamepad_extra_range: i32,
+    pub gamepad_whole_screen_use_range: bool,
+    pub yoyo_set: bool,
+}
+
+impl Default for ItemFacts {
+    fn default() -> Self {
+        ItemFacts {
+            item_type: 0,
+            stack: 0,
+            tile_boost: 0,
+            create_tile: -1,
+            create_wall: -1,
+            tile_wand: -1,
+            shoot: 0,
+            use_style: 0,
+            use_time: 0,
+            mech: false,
+            gamepad_extra_range: 0,
+            gamepad_whole_screen_use_range: false,
+            yoyo_set: false,
+        }
+    }
 }
 
 impl ItemFacts {
@@ -64,6 +98,37 @@ pub struct LocalPlayerFacts {
     pub center: (f32, f32),
     /// `Player.inventory`, one entry per slot (`INVENTORY_LENGTH` long).
     pub inventory: Vec<ItemFacts>,
+    /// `Player.selectedItem` (the index into `inventory`; `HeldItem` is that entry).
+    pub selected_item: usize,
+    /// `Player.velocity` (world pixels per tick).
+    pub velocity: (f32, f32),
+    /// `Player.direction` (-1 or 1).
+    pub direction: i32,
+    /// `Player.height` (42 for a standing player).
+    pub height: i32,
+    /// `Player.gravDir` (1 or -1).
+    pub grav_dir: f32,
+    /// `Player.scope`.
+    pub scope: bool,
+    /// `Player.hasClickPanOn`.
+    pub has_click_pan_on: bool,
+    /// `Player.yoyoString`.
+    pub yoyo_string: bool,
+    /// `Player.controlTorch`.
+    pub control_torch: bool,
+    /// `Player.blockRange`.
+    pub block_range: i32,
+    /// `Player.rulerGrid` and `Player.rulerLine`.
+    pub ruler_grid: bool,
+    pub ruler_line: bool,
+    /// `Player.builderAccStatus` (two entries: the grid and the line).
+    pub builder_acc_status: [i32; 2],
+    /// `Player.mount.Active` and `Player.mount.Type`.
+    pub mount_active: bool,
+    pub mount_type: i32,
+    /// `Player.tileRangeX` and `Player.tileRangeY` (static in C#; the caller passes the current values, 5 and 3).
+    pub tile_range_x: i32,
+    pub tile_range_y: i32,
 }
 
 impl Default for LocalPlayerFacts {
@@ -76,6 +141,23 @@ impl Default for LocalPlayerFacts {
             sign: -1,
             center: (0.0, 0.0),
             inventory: vec![ItemFacts::default(); INVENTORY_LENGTH],
+            selected_item: 0,
+            velocity: (0.0, 0.0),
+            direction: 1,
+            height: 42,
+            grav_dir: 1.0,
+            scope: false,
+            has_click_pan_on: false,
+            yoyo_string: false,
+            control_torch: false,
+            block_range: 0,
+            ruler_grid: false,
+            ruler_line: false,
+            builder_acc_status: [0, 0],
+            mount_active: false,
+            mount_type: 0,
+            tile_range_x: 5,
+            tile_range_y: 3,
         }
     }
 }
@@ -123,6 +205,10 @@ pub struct ViewValues {
     pub game_view_transform: Mat4,
     /// `Matrix.Invert(Main.GameViewMatrix.TransformationMatrix)`, computed by the caller.
     pub game_view_transform_inverse: Mat4,
+    /// `Main.GameViewMatrix.ZoomMatrix * Main.GameViewMatrix.EffectMatrix` (HandleDpadSnap, PlayerInput.cs 1749) and its
+    /// inverse (`Matrix.Invert`), both computed by the caller.
+    pub dpad_snap_matrix: Mat4,
+    pub dpad_snap_matrix_inverse: Mat4,
     /// `Main.GameViewMatrix.ZoomMatrix.M11`.
     pub game_view_zoom_m11: f32,
     /// `Main.GameViewMatrix.RenderZoom.X`.
@@ -143,6 +229,8 @@ impl Default for ViewValues {
             screen_position: (0.0, 0.0),
             game_view_transform: MAT4_IDENTITY,
             game_view_transform_inverse: MAT4_IDENTITY,
+            dpad_snap_matrix: MAT4_IDENTITY,
+            dpad_snap_matrix_inverse: MAT4_IDENTITY,
             game_view_zoom_m11: 1.0,
             game_view_render_zoom_x: 1.0,
             background_render_zoom_x: 1.0,
@@ -223,6 +311,21 @@ pub struct InputEnv {
     pub smart_cursor_is_used: bool,
     /// The view values (`ViewValues`).
     pub view: ViewValues,
+    /// `Main.SettingBlockGamepadsEntirely` (Main.cs 264).
+    pub block_gamepads_entirely: bool,
+    /// `Main.AllowUnfocusedInputOnGamepad` (Main.cs 280). `FocusHelper.AllowInputProcessingForGamepad` is
+    /// `allow_input_processing || allow_unfocused_input_on_gamepad` (`FocusHelper.cs` 113-124).
+    pub allow_unfocused_input_on_gamepad: bool,
+    /// `IngameFancyUI.CanCover()`, evaluated by the caller only when vanilla evaluates it (the `||` chain of 976-990, once
+    /// per tick when the earlier terms are false). Its one-frame flag clear is the caller's.
+    pub ingame_fancy_ui_can_cover: bool,
+    /// `Main.SmartCursorWanted_GamePad` (Main.cs 2097). Written by `HandleDpadSnap`; the caller copies it back.
+    pub smart_cursor_wanted_gamepad: bool,
+    /// `Main.mapFullscreen`, `Main.mapFullscreenPos` and `Main.mapFullscreenScale` (the left stick pans the full map).
+    /// `map_fullscreen_pos` is written by `GamePadInput`; the caller copies it back.
+    pub map_fullscreen: bool,
+    pub map_fullscreen_pos: (f32, f32),
+    pub map_fullscreen_scale: f32,
     /// The effects of the calls made with this env, in order. The caller drains it.
     pub effects: Vec<InputEffect>,
 }
@@ -266,7 +369,21 @@ impl Default for InputEnv {
             gamepad_cursor_alpha: 0.0,
             smart_cursor_is_used: false,
             view: ViewValues::default(),
+            block_gamepads_entirely: false,
+            allow_unfocused_input_on_gamepad: false,
+            ingame_fancy_ui_can_cover: false,
+            smart_cursor_wanted_gamepad: false,
+            map_fullscreen: false,
+            map_fullscreen_pos: (0.0, 0.0),
+            map_fullscreen_scale: 1.0,
         }
+    }
+}
+
+impl InputEnv {
+    /// `FocusHelper.AllowInputProcessingForGamepad` (FocusHelper.cs 113-124).
+    pub fn allow_input_processing_for_gamepad(&self) -> bool {
+        self.allow_input_processing || self.allow_unfocused_input_on_gamepad
     }
 }
 
@@ -407,6 +524,16 @@ pub struct InputState {
     pub prevent_first_mouse_position_grab: bool,
     /// `GrappleAndInteractAreShared` (set by `UpdateInput`).
     pub grapple_and_interact_are_shared: bool,
+    /// `GamepadAllowScrolling` (PlayerInput.cs 301; default false).
+    pub gamepad_allow_scrolling: bool,
+    /// `DpadSnapCooldown` (PlayerInput.cs 337; four counters).
+    pub dpad_snap_cooldown: [i32; 4],
+    /// `PreventCursorModeSwappingToGamepad` (PlayerInput.cs 333).
+    pub prevent_cursor_mode_swapping_to_gamepad: bool,
+    /// The last `smartSelectPointer.UpdateSize` and `UpdateCenter` values (`SmartSelectGamepadPointer` is a later stop,
+    /// 9a7; these are the values `GamePadInput` hands it, 1200-1220).
+    pub smart_select_size: (f32, f32),
+    pub smart_select_center: (f32, f32),
     /// `NavigatorRebindingLock`.
     pub navigator_rebinding_lock: i32,
     /// `_canReleaseRebindingLock` (default true).
@@ -456,6 +583,11 @@ impl Default for InputState {
             raw_mouse_scale: (1.0, 1.0),
             prevent_first_mouse_position_grab: false,
             grapple_and_interact_are_shared: false,
+            gamepad_allow_scrolling: false,
+            dpad_snap_cooldown: [0; 4],
+            prevent_cursor_mode_swapping_to_gamepad: false,
+            smart_select_size: (0.0, 0.0),
+            smart_select_center: (0.0, 0.0),
             navigator_rebinding_lock: 0,
             can_release_rebinding_lock: true,
             memo_of_last_point: -1,
@@ -755,7 +887,7 @@ mod tests {
     const ALL_MODES: [InputMode; 5] = InputMode::ALL;
 
     fn item(t: i32, stack: i32) -> ItemFacts {
-        ItemFacts { item_type: t, stack }
+        ItemFacts { item_type: t, stack, ..ItemFacts::default() }
     }
 
     fn with_mode(mode: InputMode) -> InputState {

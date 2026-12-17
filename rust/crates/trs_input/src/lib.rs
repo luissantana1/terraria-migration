@@ -35,6 +35,7 @@
 //! Mod-ready rule 1: no key or button count is assumed outside the generated name tables (9a2).
 
 pub mod enums;
+pub mod gamepad;
 pub mod input_state;
 pub mod input_update;
 pub mod key_config;

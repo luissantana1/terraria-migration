@@ -1,0 +1,11 @@
+tick	focus	keys	mouse_x	mouse_y	wheel	buttons	pad	pad_buttons	lx	ly	rx	ry	lt	rt
+# Button presses and locks (plan 71, 9a5). Run twice by replay.rs: gameplay (XBoxGamepad) and UI (ui_link_available set),
+# with `A` locked at the start (the `_buttonsLocked` list); A is held at ticks 0-1 and released at tick 2. Redigit bindings: A QuickMount (gameplay) and MouseLeft (UI).
+0	1	-	400	300	0	00000	1	A	0	0	0	0	0	0
+1	1	-	400	300	0	00000	1	A	0	0	0	0	0	0
+2	1	-	400	300	0	00000	1	-	0	0	0	0	0	0
+3	1	-	400	300	0	00000	1	B	0	0	0	0	0	0
+4	1	-	400	300	0	00000	1	B,X	0	0	0	0	0	0
+5	1	-	400	300	0	00000	1	-	0	0	0	0	0	0
+6	1	-	400	300	0	00000	1	DPadUp	0	0	0	0	0	0
+7	1	-	400	300	0	00000	1	DPadUp	0	0	0	0	0	0

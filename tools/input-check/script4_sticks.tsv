@@ -1,0 +1,16 @@
+tick	focus	keys	mouse_x	mouse_y	wheel	buttons	pad	pad_buttons	lx	ly	rx	ry	lt	rt
+# Stick sweep (plan 71, 9a5). Pad values are the processed XNA values (after FNA's dead zones). Profile (Redigit, Custom):
+# left dead zone X 0.25, Y 0.4; right 0, 0; trigger 0.3. Mouse fixed at 400,300 (mouse mode at tick 0 only).
+# Ticks 1-3 are derived by hand in replay.rs (run_tests); the rest run without an assertion.
+0	1	-	400	300	0	00000	1	-	0	0	0	0	0	0
+1	1	-	400	300	0	00000	1	-	0.25	0	0	0	0	0
+2	1	-	400	300	0	00000	1	-	-0.5	0.5	0	0	0	0
+3	1	-	400	300	0	00000	1	-	0	0	0.5	0	0	0
+4	1	-	400	300	0	00000	1	-	-0.2501	0	0	0	0	0
+5	1	-	400	300	0	00000	1	-	0	0.4	0	0	0	0
+6	1	-	400	300	0	00000	1	-	0	0.401	0	0	0	0
+7	1	-	400	300	0	00000	1	-	0	-0.4	0	0	0	0
+8	1	-	400	300	0	00000	1	-	0	-0.401	0	0	0	0
+9	1	-	400	300	0	00000	1	-	0	0	-1	0	0	0
+10	1	-	400	300	0	00000	1	-	0	0	0	0	0.3	0
+11	1	-	400	300	0	00000	1	-	0	0	0	0	0	0.31
