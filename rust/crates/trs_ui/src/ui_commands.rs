@@ -84,30 +84,30 @@ fn vanilla_rows() -> Vec<(&'static str, u16, Vec<UiEvent>, SenderStatus)> {
         ("SLOT_EQUIP", PLAYER_LOCAL_CMD_SLOT_EQUIP, vec![ev(ITEM_INPUTS, "slot_equip_record")], RecordBuilt),
         ("SLOT_HIDE", PLAYER_LOCAL_CMD_SLOT_HIDE, vec![ev(ITEM_INPUTS, "slot_hide_record")], RecordBuilt),
         ("CHEST_BUTTON", PLAYER_LOCAL_CMD_CHEST_BUTTON, vec![ev(INW, "clicked_button"), ev(ITEM_INPUTS, "chest_button_record")], RecordBuilt),
-        ("INV_SORT", PLAYER_LOCAL_CMD_INV_SORT, vec![ev(INW, "InventorySortOut")], NotBuilt),
-        ("SHOP_BUY", PLAYER_LOCAL_CMD_SHOP_BUY, vec![ev(INW, "ShopClick")], NotBuilt),
+        ("INV_SORT", PLAYER_LOCAL_CMD_INV_SORT, vec![ev(INW, "InventorySortOut")], RecordBuilt),
+        ("SHOP_BUY", PLAYER_LOCAL_CMD_SHOP_BUY, vec![ev(INW, "ShopClick")], RecordBuilt),
         ("CRAFT", PLAYER_LOCAL_CMD_CRAFT, vec![ev("trs_ui/src/crafting.rs", "CraftingPanelOut")], NotBuilt),
         ("REFORGE", PLAYER_LOCAL_CMD_REFORGE, vec![], NotBuilt),
-        ("RESPAWN_SKIP", PLAYER_LOCAL_CMD_RESPAWN_SKIP, vec![ev("trs_ui/src/you_died.rs", "skip_respawn_requested")], NotBuilt),
-        ("NPC_TALK", PLAYER_LOCAL_CMD_NPC_TALK, vec![ev("trs_ui/src/mouse_over.rs", "Talk(i32)")], NotBuilt),
-        ("ELDER_SLIME_FREE", PLAYER_LOCAL_CMD_ELDER_SLIME_FREE, vec![ev("trs_ui/src/mouse_over.rs", "ElderSlimeFree(i32)")], NotBuilt),
+        ("RESPAWN_SKIP", PLAYER_LOCAL_CMD_RESPAWN_SKIP, vec![ev("trs_ui/src/you_died.rs", "skip_respawn_requested")], RecordBuilt),
+        ("NPC_TALK", PLAYER_LOCAL_CMD_NPC_TALK, vec![ev("trs_ui/src/mouse_over.rs", "Talk(i32)")], RecordBuilt),
+        ("ELDER_SLIME_FREE", PLAYER_LOCAL_CMD_ELDER_SLIME_FREE, vec![ev("trs_ui/src/mouse_over.rs", "ElderSlimeFree(i32)")], RecordBuilt),
         (
             "HAIR_CHANGE",
             PLAYER_LOCAL_CMD_HAIR_CHANGE,
             vec![ev("trs_ui/src/hair_window.rs", "SetHair(i32)"), ev("trs_ui/src/hair_window.rs", "SetHairColor(Rgba)"), ev("trs_ui/src/hair_window.rs", "RestoreHair")],
-            NotBuilt,
+            RecordBuilt,
         ),
-        ("HAIR_BUY", PLAYER_LOCAL_CMD_HAIR_BUY, vec![ev("trs_ui/src/hair_window.rs", "Purchase(i32)")], NotBuilt),
+        ("HAIR_BUY", PLAYER_LOCAL_CMD_HAIR_BUY, vec![ev("trs_ui/src/hair_window.rs", "Purchase(i32)")], RecordBuilt),
         (
             "DRESSER_APPEARANCE",
             PLAYER_LOCAL_CMD_DRESSER_APPEARANCE,
             vec![ev("trs_ui/src/dresser_window.rs", "SetColors(ClothesColors)"), ev("trs_ui/src/dresser_window.rs", "PlayVoiceSample")],
-            NotBuilt,
+            RecordBuilt,
         ),
-        ("PYLON_TELEPORT", PLAYER_LOCAL_CMD_PYLON_TELEPORT, vec![ev("trs_ui/src/map_pylons.rs", "PylonClick")], NotBuilt),
-        ("EMOTE_PICK", PLAYER_LOCAL_CMD_EMOTE_PICK, vec![ev("trs_ui/src/emote_menu.rs", "PickEmote")], NotBuilt),
-        ("SET_POWER", PLAYER_LOCAL_CMD_SET_POWER, vec![ev("trs_ui/src/creative_powers_menu.rs", "SetPower {")], NotBuilt),
-        ("SACRIFICE", PLAYER_LOCAL_CMD_SACRIFICE, vec![ev("trs_ui/src/creative_sacrifice.rs", "Request(SacrificeRequest)")], NotBuilt),
+        ("PYLON_TELEPORT", PLAYER_LOCAL_CMD_PYLON_TELEPORT, vec![ev("trs_ui/src/map_pylons.rs", "PylonClick")], RecordBuilt),
+        ("EMOTE_PICK", PLAYER_LOCAL_CMD_EMOTE_PICK, vec![ev("trs_ui/src/emote_menu.rs", "PickEmote")], RecordBuilt),
+        ("SET_POWER", PLAYER_LOCAL_CMD_SET_POWER, vec![ev("trs_ui/src/creative_powers_menu.rs", "SetPower {")], RecordBuilt),
+        ("SACRIFICE", PLAYER_LOCAL_CMD_SACRIFICE, vec![ev("trs_ui/src/creative_sacrifice.rs", "Request(SacrificeRequest)")], RecordBuilt),
     ]
 }
 
@@ -273,9 +273,9 @@ mod tests {
         // Kind 1's click is the input bit.
         assert!(client.contains("REQ_HOTBAR_LOCK_TOGGLE"));
         let built: Vec<u16> = r.entries().iter().filter(|e| e.sender == SenderStatus::RecordBuilt).map(|e| e.kind).collect();
-        assert_eq!(built, vec![2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(built, vec![2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]);
         // Everything above 8 has no sender (step 9), 9..=22 is 14 kinds.
-        assert_eq!(r.entries().iter().filter(|e| e.kind >= 9 && e.sender == SenderStatus::NotBuilt).count(), 14);
+        assert_eq!(r.entries().iter().filter(|e| e.kind >= 9 && e.sender == SenderStatus::NotBuilt).count(), 2);
     }
 
     #[test]

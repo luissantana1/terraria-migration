@@ -11,8 +11,31 @@
 use std::collections::VecDeque;
 
 use terraria_rs::player::u56_slot::SLOT_FLAG_PENDING_ACTIONS;
-use terraria_rs::player::{PlayerLocalCommand, PlayerLocalInput, PLAYER_LOCAL_CMD_INV_SORT, PLAYER_LOCAL_CMD_SHOP_BUY, PLAYER_LOCAL_COMMAND_SLOTS};
+use terraria_rs::player::dresser_cmd::{DresserWord, DRESSER_SAVE, DRESSER_CANCEL, DRESSER_VOICE_MAX, DRESSER_VOICE_SAMPLE};
+use terraria_rs::player::elder_slime_free_cmd::FreeWord;
+use terraria_rs::player::emote_cmd::EmoteWord;
+use terraria_rs::player::hair_cmd::{pack_buy_colour, HairWord};
+use terraria_rs::player::npc_talk_cmd::TalkWord;
+use terraria_rs::player::power_cmd::PowerWord;
+use terraria_rs::player::respawn_skip_cmd::SkipWord;
+use terraria_rs::player::sacrifice_cmd::SacrificeWord;
+use terraria_rs::player::{
+    PlayerLocalCommand, PlayerLocalInput, PLAYER_LOCAL_CMD_DRESSER_APPEARANCE, PLAYER_LOCAL_CMD_ELDER_SLIME_FREE, PLAYER_LOCAL_CMD_EMOTE_PICK,
+    PLAYER_LOCAL_CMD_HAIR_BUY, PLAYER_LOCAL_CMD_HAIR_CHANGE, PLAYER_LOCAL_CMD_INV_SORT, PLAYER_LOCAL_CMD_NPC_TALK,
+    PLAYER_LOCAL_CMD_PYLON_TELEPORT, PLAYER_LOCAL_CMD_RESPAWN_SKIP, PLAYER_LOCAL_CMD_SACRIFICE, PLAYER_LOCAL_CMD_SET_POWER,
+    PLAYER_LOCAL_CMD_SHOP_BUY, PLAYER_LOCAL_COMMAND_SLOTS,
+};
+use trs_ui::chat::Rgba;
+use trs_ui::creative_powers_helper::PowerValue;
+use trs_ui::creative_powers_menu::CreativeMenuOut;
+use trs_ui::creative_sacrifice::SacrificeOut;
+use trs_ui::dresser_window::{DresserEvent, DresserOut};
+use trs_ui::emote_menu::{EmoteMenuOut, EmoteUnlocks};
+use trs_ui::hair_window::HairEvent;
 use trs_ui::inworld::{ChestPanelOut, ShopButton, ShopPanelOut};
+use trs_ui::map_pylons::PylonOut;
+use trs_ui::mouse_over::NpcClick;
+use trs_ui::you_died::YouDiedOut;
 
 use crate::item_inputs::{chest_button_record, StackSplitClocks};
 
@@ -97,6 +120,284 @@ pub fn chest_button_from_out(out: &ChestPanelOut) -> Option<PlayerLocalCommand> 
         Some(b) if b < CHEST_NATIVE_BUTTONS => Some(chest_button_record(b as i32)),
         _ => None,
     }
+}
+
+// ---- Kinds 13-22 (plan 71 9e3) -------------------------------------------------------------------------------------------
+//
+// Each builder takes the UI out event and the sender facts the event does not carry, and packs the record with the word
+// packers of `terraria_rs::player::*_cmd` (reused, not rewritten). The sender facts are the caller's: the builders encode
+// the bits they are given, except where a bit is the event's own meaning (noted per kind). Kinds 16-22 decline in
+// multiplayer in the sim (decision 113); the sender still sends.
+
+fn record(kind: u16, ints: [i32; 3]) -> PlayerLocalCommand {
+    PlayerLocalCommand { kind, reserved: 0, ints }
+}
+
+/// Kind 13 `RESPAWN_SKIP` for the death screen's jump edge (`YouDiedOut.skip_respawn_requested`, raised on the edge with
+/// `AllowsRespawnTimerSkip`). `allowed` is the sender fact `AllowsRespawnTimerSkip()`; the edge bit is set by the event.
+/// No event, no record.
+pub fn respawn_skip_from_out(out: &YouDiedOut, allowed: bool) -> Option<PlayerLocalCommand> {
+    if !out.skip_respawn_requested {
+        return None;
+    }
+    let word = SkipWord { allowed, edge: true };
+    Some(record(PLAYER_LOCAL_CMD_RESPAWN_SKIP, [word.encode(), 0, 0]))
+}
+
+/// Kind 14 `NPC_TALK` for `NpcClick::Talk(slot)`: `ints[0]` the slot, `ints[1]` the facts word the caller built (`click` set by
+/// the caller on the click frame). Another click or an `ElderSlimeFree` gives no record here.
+pub fn npc_talk_from_click(click: NpcClick, word: TalkWord) -> Option<PlayerLocalCommand> {
+    match click {
+        NpcClick::Talk(slot) => Some(record(PLAYER_LOCAL_CMD_NPC_TALK, [slot, word.encode(), 0])),
+        NpcClick::ElderSlimeFree(_) => None,
+    }
+}
+
+/// Kind 15 `ELDER_SLIME_FREE` for `NpcClick::ElderSlimeFree(slot)`: `ints[1]` the facts word [`FreeWord`].
+pub fn elder_slime_free_from_click(click: NpcClick, word: FreeWord) -> Option<PlayerLocalCommand> {
+    match click {
+        NpcClick::ElderSlimeFree(slot) => Some(record(PLAYER_LOCAL_CMD_ELDER_SLIME_FREE, [slot, word.encode(), 0])),
+        NpcClick::Talk(_) => None,
+    }
+}
+
+/// `Color` as the 0xRRGGBB int of kind 16/17 (`hslToRgb` gives alpha 255; the alpha is not sent).
+pub fn rgb_int(c: Rgba) -> i32 {
+    ((c[0] as i32) << 16) | ((c[1] as i32) << 8) | (c[2] as i32)
+}
+
+/// Kind 16 `HAIR_CHANGE`: `ints[0]` the style, `ints[1]` the colour 0xRRGGBB, `ints[2]` the facts word (bit 4, the buy click, is
+/// always 0 here: the word is masked).
+pub fn hair_change_record(style: i32, colour: i32, word: HairWord) -> PlayerLocalCommand {
+    let word = HairWord { buy_click: false, ..word };
+    record(PLAYER_LOCAL_CMD_HAIR_CHANGE, [style, colour, word.encode()])
+}
+
+/// Kind 17 `HAIR_BUY`: `ints[0]` the style, `ints[1]` the colour in bits 0..24 and the facts word (buy click set) in bits 24..31,
+/// `ints[2]` the price (`player/hair_cmd.rs` `pack_buy_colour`).
+pub fn hair_buy_record(style: i32, colour: i32, price: i32, word: HairWord) -> PlayerLocalCommand {
+    let word = HairWord { buy_click: true, ..word };
+    record(PLAYER_LOCAL_CMD_HAIR_BUY, [style, pack_buy_colour(colour, word.encode()), price])
+}
+
+/// The hair window's client state for the senders: the style and colour the player has now (0xRRGGBB). Kept by the sender:
+/// each event that changes them updates it. Colour changes send a record only when the colour differs from the last one sent
+/// (the picker writes the colour every frame, vanilla `selColor`; a record per change, not per frame).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HairSender {
+    style: i32,
+    colour: i32,
+}
+
+impl HairSender {
+    pub fn new(style: i32, colour: Rgba) -> Self {
+        Self { style, colour: rgb_int(colour) }
+    }
+
+    pub fn style(&self) -> i32 {
+        self.style
+    }
+
+    pub fn colour(&self) -> i32 {
+        self.colour
+    }
+
+    /// The record of one hair event (`word` is the frame's facts; its buy bit is set by the purchase only). Events that are not
+    /// a change, a restore or a purchase give nothing.
+    pub fn on_event(&mut self, ev: &HairEvent, word: HairWord) -> Option<PlayerLocalCommand> {
+        match *ev {
+            HairEvent::SetHair(style) => {
+                self.style = style;
+                Some(hair_change_record(self.style, self.colour, word))
+            }
+            HairEvent::SetHairColor(c) => {
+                let colour = rgb_int(c);
+                if colour == self.colour {
+                    return None;
+                }
+                self.colour = colour;
+                Some(hair_change_record(self.style, self.colour, word))
+            }
+            HairEvent::RestoreHair { hair, color } => {
+                self.style = hair;
+                self.colour = rgb_int(color);
+                Some(hair_change_record(self.style, self.colour, word))
+            }
+            HairEvent::Purchase(price) => Some(hair_buy_record(self.style, self.colour, price, word)),
+            _ => None,
+        }
+    }
+}
+
+/// Kind 18 `DRESSER_APPEARANCE` for the dresser's frame out. The selector is read from the events: `NetAppearanceSync` is the
+/// Save (sound 7 and the sync), `PlayVoiceSample` is the voice sample, and `CloseWindow` with `SetColors` is a Cancel (the
+/// restore). `voice_variant` is the player's voice variant (used by the sample only, 0..=3, else 0). `word` is the caller's
+/// facts (its click bits and `quiet` are the caller's). The first decisive event of the frame gives the record.
+pub fn dresser_from_out(out: &DresserOut, voice_variant: i32, word: DresserWord) -> Option<PlayerLocalCommand> {
+    let mut selector = None;
+    for ev in &out.events {
+        match ev {
+            DresserEvent::NetAppearanceSync => {
+                selector = Some(DRESSER_SAVE);
+                break;
+            }
+            DresserEvent::PlayVoiceSample => {
+                selector = Some(DRESSER_VOICE_SAMPLE);
+                break;
+            }
+            _ => {}
+        }
+    }
+    let selector = match selector {
+        Some(s) => s,
+        None => {
+            let closes = out.events.contains(&DresserEvent::CloseWindow);
+            let restores = out.events.iter().any(|e| matches!(e, DresserEvent::SetColors(_)));
+            if closes && restores {
+                DRESSER_CANCEL
+            } else {
+                return None;
+            }
+        }
+    };
+    let voice = if selector == DRESSER_VOICE_SAMPLE && (0..=DRESSER_VOICE_MAX).contains(&voice_variant) { voice_variant } else { 0 };
+    Some(record(PLAYER_LOCAL_CMD_DRESSER_APPEARANCE, [selector, voice, word.encode()]))
+}
+
+/// Kind 19 `PYLON_TELEPORT` for the pylon layer's click: `ints[0]` the index in the v58 list, `ints[1]` the facts word
+/// (`PylonClick::facts_word`), `ints[2]` reserved.
+pub fn pylon_from_out(out: &PylonOut) -> Option<PlayerLocalCommand> {
+    let click = out.click?;
+    Some(record(PLAYER_LOCAL_CMD_PYLON_TELEPORT, [click.index as i32, click.facts_word(), 0]))
+}
+
+/// The 27 unlock flags of the emote menu as the word's bits, in `EmoteUnlocks` field order (`emote_cmd::UNLOCK_NAMES`).
+pub fn emote_unlock_bits(u: &EmoteUnlocks) -> u32 {
+    let flags = [
+        u.downed_goblins,
+        u.downed_frost,
+        u.downed_pirates,
+        u.downed_martians,
+        u.downed_boss1,
+        u.downed_boss2,
+        u.downed_slime_king,
+        u.downed_deerclops,
+        u.downed_queen_bee,
+        u.downed_boss3,
+        u.hard_mode,
+        u.downed_queen_slime,
+        u.downed_mech1,
+        u.downed_mech3,
+        u.downed_mech2,
+        u.downed_plant,
+        u.downed_golem,
+        u.downed_fishron,
+        u.downed_empress,
+        u.downed_ancient_cultist,
+        u.downed_moonlord,
+        u.downed_halloween_tree,
+        u.downed_halloween_king,
+        u.downed_christmas_tree,
+        u.downed_christmas_ice_queen,
+        u.downed_christmas_santank,
+        u.dd2_invasion_any_difficulty,
+    ];
+    flags.iter().enumerate().fold(0u32, |acc, (i, &on)| acc | ((on as u32) << i))
+}
+
+/// Kind 20 `EMOTE_PICK` for the emote menu's pick: `ints[0]` the emote id, `ints[1]` the facts word (click set, the window and the
+/// unlock flags are the caller's), `ints[2]` reserved.
+pub fn emote_pick_record(id: i32, window_open: bool, unlocks: &EmoteUnlocks) -> PlayerLocalCommand {
+    let word = EmoteWord { window_open, click: true, unlocks: emote_unlock_bits(unlocks) };
+    record(PLAYER_LOCAL_CMD_EMOTE_PICK, [id, word.encode(), 0])
+}
+
+/// Kind 20 from the menu's out event (`EmoteMenuOut::PickEmote`); the other events give nothing.
+pub fn emote_pick_from_out(out: &EmoteMenuOut, window_open: bool, unlocks: &EmoteUnlocks) -> Option<PlayerLocalCommand> {
+    match *out {
+        EmoteMenuOut::PickEmote { id } => Some(emote_pick_record(id, window_open, unlocks)),
+        _ => None,
+    }
+}
+
+/// The value word of kind 21 (`ints[1]`): a flag as 0 or 1, an int as itself, a float as its `f32` bits.
+pub fn power_value_bits(v: PowerValue) -> i32 {
+    match v {
+        PowerValue::Flag(b) => b as i32,
+        PowerValue::Int(i) => i,
+        PowerValue::Float(f) => normalise_fraction(f).to_bits() as i32,
+    }
+}
+
+/// `-0.0` is sent as `+0.0` (the sim reads the bits and a negative word is malformed).
+fn normalise_fraction(f: f32) -> f32 {
+    if f == 0.0 {
+        0.0
+    } else {
+        f
+    }
+}
+
+/// Kind 21 `SET_POWER`: `ints[0]` the power id, `ints[1]` the value ([`power_value_bits`]), `ints[2]` the facts word.
+pub fn set_power_record(power_id: u16, value: PowerValue, word: PowerWord) -> PlayerLocalCommand {
+    record(PLAYER_LOCAL_CMD_SET_POWER, [power_id as i32, power_value_bits(value), word.encode()])
+}
+
+/// Kind 21 from the powers menu's out event (`CreativeMenuOut::SetPower`, a click or a slider commit: the click bit is set); the
+/// other events give nothing.
+pub fn set_power_from_out(out: &CreativeMenuOut, word: PowerWord) -> Option<PlayerLocalCommand> {
+    match *out {
+        CreativeMenuOut::SetPower { power_id, value } => Some(set_power_record(power_id, value, PowerWord { click: true, ..word })),
+        _ => None,
+    }
+}
+
+/// The slider drag producer of kind 21: one record per change of the slider's fraction (the drag's frames that move it), never
+/// per frame. The slider's value before the drag is the start ([`SliderDrag::new`]), so the first frame of an unmoved slider
+/// gives nothing. A commit needs the click bit (the sim's verdict), so each record sets it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SliderDrag {
+    power_id: u16,
+    last_bits: i32,
+}
+
+impl SliderDrag {
+    pub fn new(power_id: u16, current: f32) -> Self {
+        Self { power_id, last_bits: normalise_fraction(current).to_bits() as i32 }
+    }
+
+    /// The record of this frame's fraction, if it changed. A fraction outside `0..=1` (or NaN) gives nothing.
+    pub fn update(&mut self, fraction: f32, word: PowerWord) -> Option<PlayerLocalCommand> {
+        if !(0.0..=1.0).contains(&fraction) {
+            return None;
+        }
+        let fraction = normalise_fraction(fraction);
+        let bits = fraction.to_bits() as i32;
+        if bits == self.last_bits {
+            return None;
+        }
+        self.last_bits = bits;
+        Some(set_power_record(self.power_id, PowerValue::Float(fraction), PowerWord { click: true, ..word }))
+    }
+}
+
+/// Kind 22 `SACRIFICE` for the confirm click's request: the count is `min(clamp(needed - have, 0, needed), slot stack)` (the
+/// sacrifice's own rule, `CreativeMenuSacrifice`), `ints[0]` the item type, `ints[1]` the count, `ints[2]` the facts word
+/// (`count_fits` is set by the count). No record when the count is 0 (vanilla's `CannotSacrifice`).
+pub fn sacrifice_from_out(out: &SacrificeOut, word: SacrificeWord) -> Option<PlayerLocalCommand> {
+    let SacrificeOut::Request(req) = *out else {
+        return None;
+    };
+    if req.amount_needed <= 0 {
+        return None;
+    }
+    let remainder = (req.amount_needed - req.amount_have).clamp(0, req.amount_needed);
+    let count = remainder.min(req.slot_stack);
+    if count <= 0 {
+        return None;
+    }
+    let word = SacrificeWord { count_fits: true, ..word };
+    Some(record(PLAYER_LOCAL_CMD_SACRIFICE, [req.item_id, count, word.encode()]))
 }
 
 #[cfg(test)]
@@ -188,5 +489,172 @@ mod tests {
         assert_eq!(chest_button_from_out(&ChestPanelOut::default()), None);
         assert_eq!(CHEST_BUTTON_QUICK_STACK, 2);
         assert_eq!(CHEST_BUTTON_SORT, 4);
+    }
+}
+
+#[cfg(test)]
+mod tests_9e3 {
+    use super::*;
+    use terraria_rs::player::emote_cmd::EmoteWord as EW;
+    use terraria_rs::player::pylon_cmd::PylonWord;
+    use trs_ui::creative_sacrifice::SacrificeRequest;
+    use trs_ui::creative_powers_menu::CreativeMenuOut as CMO;
+    use trs_ui::map_pylons::PylonClick;
+
+    fn parts(r: PlayerLocalCommand) -> (u16, [i32; 3]) {
+        let k = r.kind;
+        let i = r.ints;
+        (k, i)
+    }
+
+    #[test]
+    fn kind_13_the_skip_is_one_record_per_jump_edge_with_the_allowed_fact() {
+        assert_eq!(respawn_skip_from_out(&YouDiedOut::default(), true), None, "no event, no record");
+        let out = YouDiedOut { skip_respawn_requested: true, ..Default::default() };
+        assert_eq!(parts(respawn_skip_from_out(&out, true).unwrap()), (PLAYER_LOCAL_CMD_RESPAWN_SKIP, [3, 0, 0]));
+        assert_eq!(parts(respawn_skip_from_out(&out, false).unwrap()), (13, [2, 0, 0]), "allowed clear, edge set");
+    }
+
+    #[test]
+    fn kinds_14_and_15_take_the_npc_slot_and_their_own_word() {
+        let talk = TalkWord { hovered: true, click: true, in_reach: true, ..Default::default() };
+        let r = npc_talk_from_click(NpcClick::Talk(7), talk).unwrap();
+        assert_eq!(parts(r), (PLAYER_LOCAL_CMD_NPC_TALK, [7, talk.encode(), 0]));
+        assert_eq!(TalkWord::decode(r.ints[1]), Some(talk));
+        assert_eq!(npc_talk_from_click(NpcClick::ElderSlimeFree(7), talk), None);
+
+        let free = FreeWord { hovered: true, click: true, has_slime: true, ..Default::default() };
+        let r = elder_slime_free_from_click(NpcClick::ElderSlimeFree(4), free).unwrap();
+        assert_eq!(parts(r), (PLAYER_LOCAL_CMD_ELDER_SLIME_FREE, [4, free.encode(), 0]));
+        assert_eq!(FreeWord::decode(r.ints[1]), Some(free));
+        assert_eq!(elder_slime_free_from_click(NpcClick::Talk(4), free), None);
+    }
+
+    #[test]
+    fn kind_16_the_hair_change_carries_style_colour_and_the_word_without_the_buy_bit() {
+        let mut s = HairSender::new(3, [10, 20, 30, 255]);
+        assert_eq!((s.style(), s.colour()), (3, 0x0A141E));
+        let w = HairWord { window_open: true, stylist: true, style_available: true, gate_clear: true, buy_click: true };
+        let r = s.on_event(&HairEvent::SetHair(5), w).unwrap();
+        assert_eq!(parts(r), (PLAYER_LOCAL_CMD_HAIR_CHANGE, [5, 0x0A141E, 0b1111]), "bit 4 masked");
+        assert_eq!(HairWord::decode(r.ints[2]), Some(HairWord { buy_click: false, ..w }));
+
+        // The picker writes the colour every frame: a record only when it changes.
+        assert_eq!(s.on_event(&HairEvent::SetHairColor([10, 20, 30, 255]), w), None);
+        let r = s.on_event(&HairEvent::SetHairColor([1, 2, 3, 255]), w).unwrap();
+        assert_eq!(parts(r), (PLAYER_LOCAL_CMD_HAIR_CHANGE, [5, 0x010203, 0b1111]));
+        assert_eq!(s.on_event(&HairEvent::SetHairColor([1, 2, 3, 255]), w), None);
+
+        let r = s.on_event(&HairEvent::RestoreHair { hair: 2, color: [9, 9, 9, 255] }, w).unwrap();
+        assert_eq!(parts(r), (PLAYER_LOCAL_CMD_HAIR_CHANGE, [2, 0x090909, 0b1111]));
+        assert_eq!(s.on_event(&HairEvent::Sound(18), w), None);
+    }
+
+    #[test]
+    fn kind_17_the_hair_buy_packs_the_colour_and_the_buy_word_and_the_price() {
+        let mut s = HairSender::new(5, [1, 2, 3, 255]);
+        let w = HairWord { window_open: true, stylist: true, style_available: true, gate_clear: true, buy_click: false };
+        let r = s.on_event(&HairEvent::Purchase(30000), w).unwrap();
+        let (kind, ints) = parts(r);
+        assert_eq!(kind, PLAYER_LOCAL_CMD_HAIR_BUY);
+        assert_eq!(ints[0], 5);
+        assert_eq!(ints[1] & 0x00FF_FFFF, 0x010203, "colour in bits 0..24");
+        let buy = HairWord::decode(ints[1] >> 24).expect("the buy word");
+        assert_eq!(buy, HairWord { buy_click: true, ..w });
+        assert_eq!(ints[2], 30000);
+    }
+
+    #[test]
+    fn kind_18_the_dresser_selector_comes_from_the_event_and_the_voice_is_checked() {
+        let w = DresserWord { window_open: true, click_save: true, ..Default::default() };
+        let save = DresserOut { events: vec![DresserEvent::FixItemColours, DresserEvent::Sound(7), DresserEvent::CloseWindow, DresserEvent::NetAppearanceSync], ..Default::default() };
+        assert_eq!(parts(dresser_from_out(&save, 2, w).unwrap()), (PLAYER_LOCAL_CMD_DRESSER_APPEARANCE, [DRESSER_SAVE, 0, w.encode()]), "save sends no voice");
+
+        let cancel = DresserOut {
+            events: vec![DresserEvent::CloseWindow, DresserEvent::Sound(11), DresserEvent::SetColors([[0; 4]; 6].into()), DresserEvent::SetSkinVariant(1), DresserEvent::FixItemColours],
+            ..Default::default()
+        };
+        assert_eq!(parts(dresser_from_out(&cancel, 2, w).unwrap()).1[0], DRESSER_CANCEL);
+
+        let sample = DresserOut { events: vec![DresserEvent::PlayVoiceSample], ..Default::default() };
+        assert_eq!(parts(dresser_from_out(&sample, 2, w).unwrap()), (PLAYER_LOCAL_CMD_DRESSER_APPEARANCE, [DRESSER_VOICE_SAMPLE, 2, w.encode()]));
+        assert_eq!(parts(dresser_from_out(&sample, 9, w).unwrap()).1[1], 0, "an unknown voice is 0");
+
+        assert_eq!(dresser_from_out(&DresserOut { events: vec![DresserEvent::Sound(3)], ..Default::default() }, 0, w), None);
+    }
+
+    #[test]
+    fn kind_19_the_pylon_index_and_the_facts_word() {
+        assert_eq!(pylon_from_out(&PylonOut::default()), None);
+        let click = PylonClick { index: 4, map_open: true, revealed: true, on_screen: true, click: true, listed: true };
+        let out = PylonOut { click: Some(click), ..Default::default() };
+        let r = pylon_from_out(&out).unwrap();
+        assert_eq!(parts(r), (PLAYER_LOCAL_CMD_PYLON_TELEPORT, [4, 0b11111, 0]));
+        let word = PylonWord::decode(r.ints[1]).unwrap();
+        assert!(word.map_open && word.revealed && word.on_screen && word.click && word.listed);
+    }
+
+    #[test]
+    fn kind_20_the_emote_pick_carries_the_id_and_the_27_unlock_bits_in_field_order() {
+        assert_eq!(emote_unlock_bits(&EmoteUnlocks::default()), 0);
+        let hard = EmoteUnlocks { hard_mode: true, ..Default::default() };
+        assert_eq!(emote_unlock_bits(&hard), 1 << 10, "hardMode is the 11th flag (UNLOCK_NAMES index 10)");
+        let dd2 = EmoteUnlocks { dd2_invasion_any_difficulty: true, ..Default::default() };
+        assert_eq!(emote_unlock_bits(&dd2), 1 << 26, "the last flag");
+
+        let r = emote_pick_from_out(&EmoteMenuOut::PickEmote { id: 9 }, true, &hard).unwrap();
+        assert_eq!(parts(r), (PLAYER_LOCAL_CMD_EMOTE_PICK, [9, EW { window_open: true, click: true, unlocks: 1 << 10 }.encode(), 0]));
+        assert_eq!(emote_pick_from_out(&EmoteMenuOut::CloseFancyUi, true, &hard), None);
+    }
+
+    #[test]
+    fn kind_21_the_power_value_words_and_the_facts() {
+        let w = PowerWord { window_open: true, click: false, permitted: true, journey: true };
+        let r = set_power_from_out(&CMO::SetPower { power_id: 10, value: PowerValue::Flag(true) }, w).unwrap();
+        assert_eq!(parts(r), (PLAYER_LOCAL_CMD_SET_POWER, [10, 1, 0b1101 | 2]), "a commit sets the click bit");
+        assert_eq!(power_value_bits(PowerValue::Float(0.5)), 0x3F00_0000);
+        assert_eq!(power_value_bits(PowerValue::Float(-0.0)), 0, "negative zero is sent as zero");
+        assert_eq!(power_value_bits(PowerValue::Int(3)), 3);
+    }
+
+    #[test]
+    fn kind_21_the_slider_drag_gives_one_record_per_change_and_the_queue_takes_four_per_tick() {
+        let w = PowerWord { window_open: true, click: false, permitted: true, journey: true };
+        let mut drag = SliderDrag::new(14, 0.25);
+        assert_eq!(drag.update(0.25, w), None, "unmoved: nothing");
+        let r = drag.update(0.5, w).unwrap();
+        assert_eq!(parts(r), (PLAYER_LOCAL_CMD_SET_POWER, [14, 0.5f32.to_bits() as i32, PowerWord { click: true, ..w }.encode()]));
+        assert_eq!(drag.update(0.5, w), None, "the same fraction is not a change");
+        assert!(drag.update(1.0, w).is_some());
+        assert_eq!(drag.update(1.5, w), None, "out of range");
+        assert_eq!(drag.update(f32::NAN, w), None);
+
+        // Six changes in one tick: four records go out, two wait for the next tick.
+        let mut drag = SliderDrag::new(14, 0.0);
+        let mut q = CommandQueue::new();
+        for i in 1..=6 {
+            if let Some(r) = drag.update(i as f32 / 10.0, w) {
+                q.push(r);
+            }
+        }
+        assert_eq!(q.len(), 6);
+        let mut input = PlayerLocalInput::default();
+        assert_eq!(q.fill(&mut input), 4);
+        assert_eq!(q.len(), 2, "the overflow waits");
+        let mut next = PlayerLocalInput::default();
+        assert_eq!(q.fill(&mut next), 2);
+        assert!(q.is_empty());
+    }
+
+    #[test]
+    fn kind_22_the_count_is_the_remainder_capped_by_the_slot_stack() {
+        let w = SacrificeWord { window_open: true, click: true, journey: true, research_page: true, numbers_ok: true, count_fits: false };
+        let req = |have, needed, stack| SacrificeOut::Request(SacrificeRequest { item_id: 9, amount_have: have, amount_needed: needed, slot_stack: stack });
+        let r = sacrifice_from_out(&req(2, 7, 4), w).unwrap();
+        assert_eq!(parts(r), (PLAYER_LOCAL_CMD_SACRIFICE, [9, 4, SacrificeWord { count_fits: true, ..w }.encode()]), "min(5, 4)");
+        assert_eq!(parts(sacrifice_from_out(&req(2, 7, 10), w).unwrap()).1[1], 5, "min(5, 10)");
+        assert_eq!(sacrifice_from_out(&req(7, 7, 10), w), None, "nothing left to sacrifice");
+        assert_eq!(sacrifice_from_out(&req(2, 7, 0), w), None, "an empty slot");
+        assert_eq!(sacrifice_from_out(&req(2, 0, 4), w), None, "no needed count");
     }
 }

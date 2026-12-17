@@ -68,6 +68,9 @@ pub struct SacrificeView {
     pub item_id_checked: i32,
     pub amount_have: i32,
     pub amount_needed: i32,
+    /// The sacrifice slot's stack (`Main.mouseItem` is not read; the slot keeps the item, `_itemSlotsForUI[0].stack`): the sender reads it
+    /// to build the count (plan 71 9e3, kind 22). 0 when the slot is air.
+    pub slot_stack: i32,
     /// The return value of `GetSacrificeNumbers` (the tracker has the type).
     pub numbers_ok: bool,
     /// `Main.mouseItem.IsAir`.
@@ -80,6 +83,8 @@ pub struct SacrificeRequest {
     pub item_id: i32,
     pub amount_have: i32,
     pub amount_needed: i32,
+    /// The slot's stack when the request was made (the sender of kind 22 takes the count from it).
+    pub slot_stack: i32,
 }
 
 /// The out events of the sacrifice page.
@@ -433,7 +438,7 @@ pub fn tick(state: &mut SacrificeState) {
 
 /// `SacrificeWhatYouCan`: the numbers of the slot and the request to the caller (the write is the caller's, see [`apply_result`]).
 pub fn request(view: &SacrificeView) -> SacrificeOut {
-    SacrificeOut::Request(SacrificeRequest { item_id: view.item_id_checked, amount_have: view.amount_have, amount_needed: view.amount_needed })
+    SacrificeOut::Request(SacrificeRequest { item_id: view.item_id_checked, amount_have: view.amount_have, amount_needed: view.amount_needed, slot_stack: view.slot_stack })
 }
 
 /// The reply to a [`SacrificeRequest`]: `SacrificedAndDone` completes the research and starts the animation, `SacrificedButNotDone` starts
@@ -549,7 +554,7 @@ mod tests {
     #[test]
     fn the_count_text_shows_the_numbers_or_x_or_the_last_sacrifice() {
         let mut s = SacrificeState::default();
-        let filled = SacrificeView { item_id_checked: 5, amount_have: 3, amount_needed: 50, numbers_ok: true, mouse_item_air: true };
+        let filled = SacrificeView { item_id_checked: 5, amount_have: 3, amount_needed: 50, slot_stack: 0, numbers_ok: true, mouse_item_air: true };
         update_count(&mut s, &filled);
         assert_eq!(s.count_text, "(3/50)");
         update_count(&mut s, &SacrificeView { numbers_ok: false, ..filled });
@@ -557,7 +562,7 @@ mod tests {
         let empty = SacrificeView { item_id_checked: 0, ..filled };
         update_count(&mut s, &empty);
         assert_eq!(s.count_text, "???", "nothing remembered: ???");
-        apply_result(&mut s, SacrificeRequest { item_id: 5, amount_have: 3, amount_needed: 50 }, SacrificeResult::SacrificedButNotDone, 4);
+        apply_result(&mut s, SacrificeRequest { item_id: 5, amount_have: 3, amount_needed: 50, slot_stack: 0 }, SacrificeResult::SacrificedButNotDone, 4);
         update_count(&mut s, &empty);
         assert_eq!(s.count_text, "(7/50)", "the unfinished sacrifice shows what was remembered");
     }
@@ -565,7 +570,7 @@ mod tests {
     #[test]
     fn a_held_item_forgets_the_last_sacrifice() {
         let mut s = SacrificeState::default();
-        apply_result(&mut s, SacrificeRequest { item_id: 5, amount_have: 1, amount_needed: 9 }, SacrificeResult::SacrificedButNotDone, 1);
+        apply_result(&mut s, SacrificeRequest { item_id: 5, amount_have: 1, amount_needed: 9, slot_stack: 0 }, SacrificeResult::SacrificedButNotDone, 1);
         let held = SacrificeView { item_id_checked: 0, mouse_item_air: false, ..Default::default() };
         update_count(&mut s, &held);
         assert_eq!(s.last_item, 0);
@@ -575,7 +580,7 @@ mod tests {
     #[test]
     fn the_animation_starts_at_60_and_ticks_down_and_a_done_research_sounds_at_40() {
         let mut s = SacrificeState::default();
-        let req = SacrificeRequest { item_id: 5, amount_have: 49, amount_needed: 50 };
+        let req = SacrificeRequest { item_id: 5, amount_have: 49, amount_needed: 50, slot_stack: 0 };
         apply_result(&mut s, req, SacrificeResult::SacrificedAndDone, 1);
         assert_eq!((s.time_left, s.research_complete, s.last_have), (60, true, 50));
         let mut sounds = Vec::new();
@@ -643,10 +648,10 @@ mod tests {
 
     #[test]
     fn a_request_carries_the_numbers_read_before_the_write() {
-        let view = SacrificeView { item_id_checked: 9, amount_have: 2, amount_needed: 7, numbers_ok: true, mouse_item_air: true };
-        assert_eq!(request(&view), SacrificeOut::Request(SacrificeRequest { item_id: 9, amount_have: 2, amount_needed: 7 }));
+        let view = SacrificeView { item_id_checked: 9, amount_have: 2, amount_needed: 7, slot_stack: 4, numbers_ok: true, mouse_item_air: true };
+        assert_eq!(request(&view), SacrificeOut::Request(SacrificeRequest { item_id: 9, amount_have: 2, amount_needed: 7, slot_stack: 4 }));
         let mut s = SacrificeState::default();
-        apply_result(&mut s, SacrificeRequest { item_id: 9, amount_have: 2, amount_needed: 7 }, SacrificeResult::CannotSacrifice, 0);
+        apply_result(&mut s, SacrificeRequest { item_id: 9, amount_have: 2, amount_needed: 7, slot_stack: 0 }, SacrificeResult::CannotSacrifice, 0);
         assert_eq!(s.time_left, 0);
     }
 }
