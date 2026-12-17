@@ -1620,3 +1620,99 @@ f32 in the same order; `RotatedBy` takes the angle as a double.
   block, then `Select` of its output, then (when `hotbar_controls_run`) `handle_hotbar_controls` and its `Select`, then the
   `SelectedItemState` update (gap 1), then `try_interrupting_item_usage` for the held projectile.
 - The T1 extension of the radials and the hotbar keys is owed at 9f1 (see Not run).
+
+## 9c1a status (2026-12-17)
+
+Code commit cb4601d (explicit paths). This status: a second commit. Scope as the split table's row 9c1a: `GamepadPointID.cs`
+1-510 and `GamepadPageID.cs` 1-68 through `tools/gen-gamepad-ids.py`; `UILinkPoint.cs` 1-57 and `UILinkPage.cs` 1-169 by hand.
+No vanilla change, no snapshot, no input bit, no CALL op, no command kind, no dependency (std only). `pristine/` not edited.
+FNA not read (not needed).
+
+**Files**
+- `tools/gen-gamepad-ids.py` (new): writes and `--check`s `gamepad_ids_gen.rs`. It parses only the ranges 1-510 and 1-68 and
+  stops on any line that is not a `public const int` line or structure (namespace, class, braces, blank), on a count other
+  than 253 points and 32 pages, and on duplicate identifiers or SCREAMING names.
+- `rust/crates/trs_input/src/gamepad_ids_gen.rs` (new, generated): `pub mod point` (253 `i32` constants, `ALL` as
+  `(C# identifier, value)` pairs) and `pub mod page` (32 constants, `ALL`). Names: `EndUp` gives `END_UP`, `NPCHousing` gives
+  `NPC_HOUSING`, `Inventory0` gives `INVENTORY0`. No computed values exist in these two files (all literals), so no lookup
+  function beyond `ALL`.
+- `rust/crates/trs_input/src/ui_link.rs` (new, by hand): `LinkEnv` (the context), `UILinkPoint`, `LinkMap`, `UILinkPage`.
+- `rust/crates/trs_input/src/lib.rs`: two module lines and a doc paragraph.
+
+**The context (design, for 9c1b and 9c4+)**
+- `trait LinkEnv { fn change_point(&mut self, point_id: i32); fn change_page(&mut self, page_id: i32); fn host(&mut self) -> &mut dyn Any; }`.
+  `change_point` and `change_page` are `UILinkPointNavigator.ChangePoint` and `ChangePage`; the page's travel and swap methods
+  call them. `host` is the game state; the 9c4+ handlers downcast it to the caller's host struct. Nothing in `trs_input`
+  knows the host type.
+- Handler types: `PointText = FnMut(&mut UILinkPoint, &mut dyn LinkEnv) -> String`; `PageAction` (Update, Enter, Leave,
+  TravelEvent); `PageFlag` (IsValid, CanEnter); `PageText` (SpecialInteracts, SpecialInteractsLate); `ReachEnd`
+  (`(page, env, current_point, next)`); `PageMove` (`(page, env, direction)`).
+- Subscription: `page.on_update(f)`, `on_enter`, `on_leave`, `on_travel`, `on_is_valid`, `on_can_enter`, `on_reach_end`,
+  `on_page_move_attempt`, `on_special_interacts`, `on_special_interacts_late`; `point.on_special_interacts(f)`.
+- Multicast: C# `event` is multicast, so each event keeps a list. Action events call all handlers in order. Func events
+  return the LAST handler's value (what a C# multicast `Func` returns) and the default with none (`true`, `true`, `""`).
+- Borrowing rule for the navigator (9c1b): a page that runs is `&mut`, and `env.change_point` reaches the navigator's
+  registry, so the navigator takes the page out of its registry while it runs and puts it back afterwards.
+
+**Caller inputs and outputs**
+- `UILinkPoint::new(id, enabled, left, right, up, down)`; `unlink()` sets left -3, right -4, up -1, down -2 (kept: enabled,
+  position, page). `set_page`, `page()`, `position: (f32, f32)`.
+- `LinkMap`: `add(key, point)` panics on a duplicate key (C# `Add` throws); `set(key, point)` replaces in place or appends;
+  `get`, `get_mut`, `contains_key`, `len`, `iter()` in insertion order; `Index` and `IndexMut` panic with
+  "KeyNotFoundException" as C# does. The key is separate from `point.id`, since `UILinksInitializer` adds points under keys
+  that differ from their `ID` (pristine `UILinksInitializer.cs` 228: `cp2.LinkMap.Add(num2, uILinkPoint)`).
+- `UILinkPage::new()` (ID 0) and `with_id(id)`; `page_on_left` and `page_on_right` -1, `default_point` and `current_point` 0.
+  `update`, `leave`, `enter`, `is_valid`, `can_enter`, `travel_up/down/left/right`, `swap_page_left/right`,
+  `special_interactions`, `special_interactions_late`.
+- Travel, as the C#: a negative next runs `ReachEndEvent(CurrentPoint, next)` and then `TravelEvent` ONLY when a `ReachEnd`
+  handler exists (with none, nothing runs, not even `TravelEvent`); a non-negative next runs `ChangePoint(next)` then
+  `TravelEvent`. Travel from a current point that is not in the map panics (C# `KeyNotFoundException`).
+- Swap: `OnPageMoveAttempt(-1 or 1)` when subscribed, then `ChangePage(PageOnLeft or PageOnRight)`.
+
+**Pristine facts checked**
+- `grep LinkMap.Remove|Clear` in pristine is empty; so the insertion-order `LinkMap` matches Dictionary enumeration.
+  `Remove` would need Dictionary's slot reuse, which is not built (it has no caller).
+- 29 `UpdateEvent +=` sites and 50 `Unlink()` sites exist in pristine; the 9c4+ pages use them.
+
+**Tests (15 new; `timeout 100 cargo test --release --lib -p trs_input`: 293 passed, 0 failed, 1 ignored; 279 before)**
+- `id_tables_equal_pristine`: re-derives both C# files from `pristine/` (line scan of `public const int`) and compares the
+  generated `ALL` tables in order (skipped, with a message, when `pristine/` is absent); `END_LEFT == -3`, `MAIN_MENU == 1000`.
+- `point_unlink_and_neighbours`; `point_special_interactions_last_wins` (last wins, the host is reached through the env).
+- `link_map_order_and_keys` (insertion order, key apart from id, `set` in place); `link_map_add_duplicate_panics`.
+- `travel_to_point_calls_change_point_then_travel_event`; `travel_to_end_without_reach_end_runs_nothing` (no
+  `TravelEvent` without a `ReachEnd` handler); `travel_to_end_with_reach_end_gets_point_and_end` (four directions, the
+  (current, end) pairs, TravelEvent 4 times); `unlink_point_then_travel_ends` (-3 and -1); `travel_from_missing_point_panics`.
+- `page_defaults_and_swaps` (ID 0, -1 neighbours, the move attempt -1 then 1, the change_page calls);
+  `update_enter_leave_run_in_order_and_flags_default` (multicast order; IsValid and CanEnter default true);
+  `update_rewrites_link_map_through_page_argument`; `func_events_return_the_last_handler`.
+- Derivations: the C# bodies were read line by line (UILinkPage.cs 1-169 and UILinkPoint.cs 1-57); the travel rule above is
+  the `Travel` method (UILinkPage.cs 117-129 in pristine's numbering of the private method).
+
+**Build:** `cargo build --release --workspace` (from `rust/`): finished, no error. `python3 tools/gen-gamepad-ids.py --check`:
+up to date.
+
+**Not run**
+- No probe (T3 `UiLinkProbe` is 9c1b's and the page fixtures are 9c4+'s), no oracle, no C# build (no C# changed).
+- The navigator, `ChangePage`/`ChangePoint` and the `CanEnter` check inside them are not built (9c1b).
+
+**Gaps and open questions**
+1. `UILinkPage.SpecialInteractions` and `SpecialInteractionsLate` are kept as two events, as in C#; the navigator (9c1b)
+   concatenates them in `GetInstructions` (UILinkPointNavigator.cs 447-449).
+2. Re-entrancy: while an event runs, its list is out of the page. A handler that calls the same event on the same page runs
+   no handler of that event (vanilla would). Nothing in pristine does this as far as the 9c1a read shows; 9c4+ should check
+   the handlers they write.
+3. The `host()` downcast is a runtime check (`downcast_mut::<T>()`): a handler written against the wrong host type panics
+   at its first run, not at compile time. The host struct should be fixed in 9c1b.
+4. Mod ids: the generated tables are vanilla only. The ids from 10,000 for mods are the plan's rule (confirm with the loader, step 14).
+
+**Vanilla differences:** none intended. `Vector2` is `(f32, f32)` as elsewhere in `trs_input`; the position is not used by
+this sub-step.
+
+**Handoff to the next sub-step (9c1b: the navigator)**
+- Build `UILinkPointNavigator` over `UILinkPage` and `UILinkPoint` with `LinkEnv`: `Pages` and `Points` registries (the
+  navigator takes a page out while it runs), `CurrentPage`, `OldPage`, `OverridePoint`, `ChangePage` (CanEnter and the sound
+  call stay in the caller's env or in the navigator's own sound hook), `ChangePoint`, `ProcessChanges`, `GoToDefaultPage`,
+  `Update`, the directions, `SuggestUsage`, `DrawLinks`.
+- Define the host struct the 9c4+ handlers will downcast to (the `Main` reads and writes), in 9c1b or 9c4a, before any page
+  handler is written.
+- Use `ids` from `gamepad_ids_gen::point` and `page`, not literals.
