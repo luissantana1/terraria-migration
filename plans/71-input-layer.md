@@ -2939,3 +2939,74 @@ Code commit: 66296a3 (`Plan 71 9f1: triggers to input words, UI feeds, TRS_INPUT
 3. **Lock-on crash: "Don't crash".** The non-crash at `LockOnHelper.cs` 168 stays, recorded as a VANILLA DIFFERENCE (vanilla throws a NullReferenceException there).
 4. **Approve all:** profiles are saved on vanilla's timing (9f2); quick craft stays managed until 10b; the dresser gets an explicit commit event (a `trs_ui` change: `DresserOut`); the consumed mouse-release flags reach the client clocks as the coordinator decides below; the listed differences are accepted: Steam Deck branches folded (D3), `Vector2.Normalize` last bit, a non-BMP char counts once in the text buffer, `RawMouseScale` fixed at 1.0, initial mouse position (0,0), wheel rounding, request bits with no sim consumer yet (quick buff, loadouts, `releaseDash`, stress ball).
 - **Coordinator decision (delegated by the user): consumed release flags.** The client owns `mouseLeftRelease`/`mouseRightRelease` (Main.cs 1764/1766) and clears them itself at the points vanilla clears them (when a click handler acts); no write-back from the sim. Rationale: the clocks are client-kept UI state (decision 128); the sim sees only the records the client decided to send, so there is nothing to feed back.
+
+## Probe run B status (2026-12-17)
+
+Probes T2, T3, T4 and the reflection cross-check (`gen-input-tables.sh`) were run on scratch copies only, with the game's own
+Mono host (`runtime/Terraria.bin.x86_64`, copied to a scratch folder under the probe's name, the `gen-culture-collation.sh`
+pattern) and `SDL_VIDEO_DRIVER=offscreen` (SDL3's variable name; the dummy video driver has no GPU, so FNA3D fails there).
+Code commit d6d6d81 (explicit paths). This status: a second commit. No snapshot, no input bit, no CALL op, no command kind.
+Not touched: the real saves, the sandbox originals and the real `input profiles.json` (only a read-only copy was used; the
+original's SHA-256 is unchanged). T1 (`InputProbe.cs`, the rewriter, `input-check.py`) was left to the other probe agent.
+
+**Results**
+
+| Check | Result | Fix |
+|---|---|---|
+| `gen-input-tables.sh` (reflection of `Keys`, `Buttons`, `ButtonState`) | match: 160 keys, 31 buttons, 2 states | none |
+| `gen-input-tables.sh` (reflection of the SDL keycode map `INTERNAL_keyMap`, added this run) | MISMATCH: 4 entries (source 130, DLL 129): SDLK_LESS and SDLK_MUTE absent in the DLL; SDLK_KP_PERIOD is OemPeriod (source: Decimal); SDLK_KP_DECIMAL is Decimal (missing in source) | `gen-input-tables.py` applies the DLL's four entries on top of the source (`DLL_KEYMAP_REMOVE`, `DLL_KEYMAP_SET`); `xna_gen.rs` regenerated; `xna.rs` tests updated (129 entries; the four DLL checks) |
+| T2 FNA probe, keycode layout | 50 agree; 5 differ (below) | see below |
+| T2 FNA probe, scancode layout | same as keycode except the azerty row (Q, agrees) | none (D2: keycode mode only) |
+| T2 wheel | MISMATCH: each event adds `(int)y * 120` (1 -> 120, 0.5 -> 0, 2.5 -> 240, -0.5 -> 0) | `trs_platform/src/input.rs` truncates per event; its test replaced (fractions add nothing) |
+| T2 trigger (raw 3000, 6000, 16384) | first run differed; the cause was the probe: SDL maps a joystick trigger axis v to (v + 32768) / 2 before FNA reads it | probe source fixed; agrees. `trs_platform` reads SDL gamepad axes, so no change |
+| T2 stick direction bit (raw 9830, 13000, 14000) | agrees (double dead zone as read) | probe rows added |
+| T2 key repeat, focus loss, focus regain, second pad slot, dead zones | agree (format-only mismatches fixed in the probe: text `U+0008`, `none`) | none |
+| T3 UI link (17 ticks) | after the fix, identical 17 lines to vanilla (`csharp/spike/headless/ui_link_vanilla.txt`) | see below |
+| T4 profiles, init dump | identical: 3372 lines (SELECTED, PROFILE, BINDING init, ORIGINAL, LOADED) | Rust `write_profile_dump` (ignored) added |
+| T4 load then save | byte-equal: vanilla save = Rust save = the original copy | none |
+
+**T2 rows still "differs" and why**
+- `key less_iso_key` (SDLK_LESS): the source read says OemBackslash, the installed DLL says none. The DLL is the truth (vanilla
+  runs it); the table now follows the DLL, so the row stays as a record of the revision difference.
+- `wheel y=0.5, y=-0.5, y=2.5`: the float model of the source read (`y * 120`) is wrong for this DLL; the measured per-event
+  integer is the truth and is now the port's rule. This is a vanilla-matching fix, not a vanilla difference.
+- `trigger` rows: resolved (probe source, see the table).
+
+**Measured facts recorded:** `rust/crates/trs_input/src/fna_facts.md`, section "Measured on the installed DLL (probe run B,
+2026-12-17)". The installed FNA.dll is not exactly revision ee5f78d in its keycode map (four entries). Other sections of the
+file (the source read) are unchanged except the two lines the DLL changed.
+
+**Not measured, and why**
+- Big-button vendor/product pair (0x045e, 0x02a0): the virtual pad's mapping has no misc1 entry, so Misc1 cannot be pressed on
+  it. Needs a real pad with the Misc1 button (the user's go). Open.
+- Key repeat rate: not measurable with synthetic events (as before).
+- Focus loss with SDL's own key-up events: the synthetic probe injects FOCUS_LOST without key-up events. Whether SDL3 sends
+  key-up events on focus loss is believed (SDL resets the keyboard on focus loss) but was not verified here. If it does, keys
+  are released by SDL before FNA sees them. Real-window check: the user's.
+- Keyboard scancode table (D2): not generated; the scancode layout was measured for the azerty row only.
+
+**Vanilla differences:** none introduced. The keycode table, the wheel and the probe fixes bring the port to the installed DLL's
+behaviour. The wheel now truncates each event's y: a smooth wheel scrolls in whole notches as on this FNA build, so the
+"scroll wheel units" entry of "Expected engine-design differences" (plan 71) is no longer a difference from this DLL. The
+note in 9b1 gap 4 is superseded by this section.
+
+**Probe script changes (for the next run)**
+- `tools/gen-input-tables.sh`: runs the probe under the staged Mono host (no `mono` on PATH).
+- `tools/build-ui-link-probe.sh`: adds `UiLayoutProbe.cs` (`DrawRecordProbe.cs` calls it).
+- `tools/build-input-profile-probe.sh`: adds `DrawRecordProbe.cs` and `UiLayoutProbe.cs`.
+- Both UI link and profile probes: the entry point now sets the assembly resolver before any code that uses `Terraria.Main`
+  is JIT-compiled (the same fix as `DrawRecordProbe.cs`); the `Main` name clash is qualified.
+- The run folder: copy `reports/tmp-8/run-hud` (or any folder with the game's references, `ReLogic` and the embedded libraries),
+  then put the probe's `Terraria.exe` in it; the Mono host reads the exe named like its own base name.
+
+**Caller inputs and outputs (unchanged):** `keys_from_sdl_keycode` (now with the DLL table), `RawInputCollector::push` /
+`snapshot` (wheel per event), `trs_input::player_input_profiles` (unchanged; the dump test is new), `link_replay` (unchanged
+format; the checked-in script now declares `invisible=1`).
+
+**Open questions for the user**
+1. Confirm the installed FNA.dll is the one to follow for the keycode map (the four entries). This run assumed yes (vanilla runs it).
+2. Big-button and Misc1: a real pad test on the user's machine (vendor 0x045e, product 0x02a0 only).
+3. Real-window focus loss: do the held keys release (SDL key-up on focus loss)? The collector keeps FNA's rule either way.
+
+**Handoff:** 9c4a..9c8b (the pages) can use `link_replay` with the checked-in script and `ui_link_vanilla.txt` as their T3 capture
+(add their fixture to `UiLinkProbe.cs` and the vanilla lines to a new capture). The next input probe runs are T1 (other agent).
