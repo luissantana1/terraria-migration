@@ -82,7 +82,8 @@ public static class UiLinkProbeProgram
 	}
 
 	// The same ids as pages_inventory.rs SCRIPT_PAGE_IDS.
-	private static readonly int[] PageIds = { 0, 1, 2, 3, 7, 8, 16, 17, 18, 19, 20, 21 };
+	// The twelve pages of 9c4a-9c4b and the thirteen of 9c5 (added 2026-12-17; the Rust side is SCRIPT_PAGE_IDS, id order).
+	private static readonly int[] PageIds = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24 };
 
 	private static void RunPages(string path)
 	{
@@ -172,6 +173,20 @@ public static class UiLinkProbeProgram
 		UILinkPointNavigator.Shortcuts.NPCS_IconsPerColumn = 100;
 		UILinkPointNavigator.OverridePoint = -1;
 		UILinkPointNavigator.OldPage = 1000;
+		// 9c5: the windows and the crafting, banner and housing values (their start values as the game sets them).
+		Terraria.Main.hairWindow = false;
+		Terraria.Main.clothesWindow = false;
+		Terraria.Main.InGuideCraftMenu = false;
+		Terraria.Main.PipsUseGrid = false;
+		Terraria.Main.numAvailableRecipes = 0;
+		Terraria.Main.focusRecipe = 0;
+		Terraria.Main.hairStart = 0;
+		Terraria.Main.selClothes = 0;
+		UILinkPointNavigator.Shortcuts.CRAFT_CurrentIngredientsCount = 0;
+		UILinkPointNavigator.Shortcuts.CRAFT_IconsPerRow = 100;
+		UILinkPointNavigator.Shortcuts.CRAFT_IconsPerColumn = 100;
+		UILinkPointNavigator.Shortcuts.NPCS_HoveredBanner = -2;
+		UILinkPointNavigator.Shortcuts.NPCS_SelectedNPC = -2;
 		CloseNewCrafting();
 	}
 
@@ -192,6 +207,25 @@ public static class UiLinkProbeProgram
 				// InPipBanner, the tile entity anchor, GetAmountOfExtraAccessorySlotsToShow, HasAvailableCardToDisplay): the
 				// probe run must reach them through the game's own state; the read-back shows the value vanilla holds.
 				case "creative_blocked": case "in_pip": case "tile": case "extra": case "advisor": break;
+				// 9c5: set through the game's fields; chest_ui (Main.ChestOrShopUIVisible), in_pip_crafting (Main.InPipCrafting),
+				// banners (BannerClaimingUI.AnyAvailableBanners), hair_styles (the unlocked hairstyles) and rec_start
+				// (CraftingUI.recStart) are computed by vanilla: the read-back shows the value (no setter here).
+				case "chest_ui": case "in_pip_crafting": case "banners": case "hair_styles": case "rec_start": case "craft_classic": break;
+				case "hair": Terraria.Main.hairWindow = n != 0; break;
+				case "clothes": Terraria.Main.clothesWindow = n != 0; break;
+				case "in_guide": Terraria.Main.InGuideCraftMenu = n != 0; break;
+				case "ingredients": UILinkPointNavigator.Shortcuts.CRAFT_CurrentIngredientsCount = n; break;
+				case "craft_row": UILinkPointNavigator.Shortcuts.CRAFT_IconsPerRow = n; break;
+				case "craft_column": UILinkPointNavigator.Shortcuts.CRAFT_IconsPerColumn = n; break;
+				case "recipes": Terraria.Main.numAvailableRecipes = n; break;
+				case "focus": Terraria.Main.focusRecipe = n; break;
+				case "hair_start": Terraria.Main.hairStart = n; break;
+				case "pips_grid": Terraria.Main.PipsUseGrid = n != 0; break;
+				case "reforge_item": Terraria.Main.reforgeItem.type = n; break;
+				case "mouse_stack": Terraria.Main.mouseItem.stack = n; break;
+				case "npc_hovered": UILinkPointNavigator.Shortcuts.NPCS_HoveredBanner = n; break;
+				case "npc_selected": UILinkPointNavigator.Shortcuts.NPCS_SelectedNPC = n; break;
+				case "sel_clothes": Terraria.Main.selClothes = n; break;
 				case "settings_side": SetStatic(typeof(Terraria.Main), "_settingsButtonIsPushedToSide", n != 0); break;
 				case "pvp": Terraria.Main.netMode = n != 0 ? 1 : 0; break;
 				case "team": Terraria.Main.teamBasedSpawnsSeed = n != 0; break;

@@ -28,6 +28,11 @@ pub trait InstructionLookup {
     /// `Language.GetTextValue(key)`. `Lang.misc[n].Value` is `text("LegacyMisc.n")` and `Lang.inter[n]` is `"LegacyInterface.n"`,
     /// `Lang.menu[n]` is `"LegacyMenu.n"` (Lang.cs 505-520).
     fn text(&self, key: &str) -> String;
+    /// `Language.GetTextValue(key, arg)` (one argument, `{0}`; added by 9c5 for the housing texts, `UILinksInitializer.cs`
+    /// 915-938). The default substitutes `{0}` in [`InstructionLookup::text`]; a lookup with its own formatter may override it.
+    fn text_with_arg(&self, key: &str, arg: &str) -> String {
+        self.text(key).replace("{0}", arg)
+    }
     /// `GlyphTagHandler.GenerateTag(string keyname)`: the glyph tag of a known key, else the key name itself.
     fn glyph_tag(&self, key: &str) -> String;
     /// `UILinkPointNavigator.GetInstructions()`. Called only in the gamepad UI branch (caller value until 9c1b).

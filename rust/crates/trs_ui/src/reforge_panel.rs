@@ -17,6 +17,7 @@
 use trs_render::ui::{Dst, UiBatch};
 
 use crate::draw::Assets;
+use crate::link_points::LinkPointOut;
 use crate::slot::SlotDrawError;
 
 /// `num53`, `num54`: the panel origin in screen pixels (Main.cs 42454-42455).
@@ -124,7 +125,7 @@ pub struct ReforgeInput {
 }
 
 /// What one frame reports back.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ReforgeOut {
     /// The menu closes this frame (`InReforgeMenu = false`, `dropItemCheck`).
     pub close_menu: bool,
@@ -144,13 +145,22 @@ pub struct ReforgeOut {
     pub click: bool,
     /// The button picture: 0 idle, 1 hovered (`TextureAssets.Reforge[..]`).
     pub button_frame: u8,
-    /// The button's centre in screen pixels (`UILinkPointNavigator.SetPosition(304, centre + size / 4)` is the caller's).
+    /// The button's centre in screen pixels.
     pub button_centre: [i32; 2],
+    /// `UILinkPointNavigator.SetPosition(304, centre + size / 4)` (Main.cs 42538), the link point of the reforge button
+    /// (page 5, 9c5). Set when the button is drawn; the position is the C# argument (before `* Main.UIScale`).
+    pub link_point: Option<LinkPointOut>,
 }
 
 /// The mouse hover box of the button (`num63`, Main.cs 42529-42530): strict on all sides, 15 pixels from the centre.
 fn button_hit(mouse: [i32; 2], centre: [i32; 2], ignore: bool) -> bool {
     !ignore && mouse[0] > centre[0] - HOVER_HALF && mouse[0] < centre[0] + HOVER_HALF && mouse[1] > centre[1] - HOVER_HALF && mouse[1] < centre[1] + HOVER_HALF
+}
+
+/// The link point of the reforge button (Main.cs 42537-42538): `SetPosition(304, (num61, num62) + Size / 4)`, the centre
+/// of the draw plus a quarter of the texture size (the texture is `Images/UI/Reforge_0`, 30 by 30 in vanilla).
+pub fn reforge_button_point(centre: [i32; 2], texture_size: [f32; 2]) -> LinkPointOut {
+    LinkPointOut { id: 304, position: [centre[0] as f32 + texture_size[0] / 4.0, centre[1] as f32 + texture_size[1] / 4.0] }
 }
 
 /// The reforge panel for one frame: the scale step, the menu gate, the price, the hover and the click, and the button's draw.
@@ -192,6 +202,7 @@ pub fn reforge_panel(batch: &mut UiBatch, assets: &Assets, state: &mut ReforgeSt
     // The button sprite, drawn at its centre with `reforgeScale` (origin at the middle of the 30 by 30 texture).
     let tex = assets.get(if out.hovered { "Images/UI/Reforge_1" } else { "Images/UI/Reforge_0" });
     let half = [tex.size[0] as f32 / 2.0, tex.size[1] as f32 / 2.0];
+    out.link_point = Some(reforge_button_point(centre, [tex.size[0] as f32, tex.size[1] as f32]));
     batch.draw(
         tex.id,
         tex.size,
@@ -210,6 +221,16 @@ pub fn reforge_panel(batch: &mut UiBatch, assets: &Assets, state: &mut ReforgeSt
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_button_point_is_the_centre_plus_a_quarter_of_the_texture() {
+        // The panel's button centre (120, 310) and the 30 by 30 texture (Main.cs 42531-42538, the hand values).
+        let p = reforge_button_point([120, 310], [30.0, 30.0]);
+        assert_eq!(p, LinkPointOut { id: 304, position: [127.5, 317.5] });
+        // At the UI scales 1.0, 1.5 and 2.0 the navigator stores the position times the scale (link_points.rs).
+        assert_eq!(p.stored(1.5), [191.25, 476.25]);
+        assert_eq!(p.stored(2.0), [255.0, 635.0]);
+    }
 
     #[test]
     fn the_price_follows_vanilla_steps() {

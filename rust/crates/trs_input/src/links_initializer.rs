@@ -77,6 +77,19 @@ pub enum SlotArray {
     HatRackItems,
     /// The hat rack's `_dyes` array (points 5002-5003, context 27). Added by 9c4b.
     HatRackDyes,
+    /// `Main.LocalPlayer.chest` as `Main.chest[chest].item` (the chest page, `UILinksInitializer.cs` 660-744, context 3).
+    /// Added by 9c5. The caller fills the items of the open chest.
+    Chest,
+    /// `Main.LocalPlayer.bank.item` (`player.chest == -2`, context 4). Added by 9c5.
+    Bank,
+    /// `Main.LocalPlayer.bank2.item` (`chest == -3`, context 4). Added by 9c5.
+    Bank2,
+    /// `Main.LocalPlayer.bank3.item` (`chest == -4`, context 4). Added by 9c5.
+    Bank3,
+    /// `Main.LocalPlayer.bank4.item` (`chest == -5`, context 32). Added by 9c5.
+    Bank4,
+    /// `Main.instance.shop[Main.npcShop].item` (the NPC shop page, cs 836-873, context 15). Added by 9c5.
+    Shop,
 }
 
 /// The per-recipe facts `TryQuickCrafting` reads (cs 2216-2217): `Main.recipe[i].createItem.maxStack` and
@@ -200,6 +213,36 @@ pub struct LinkFacts {
     pub old_page: i32,
     /// The kind 11 facts word inputs that are not `Main` state (see [`CraftWordFacts`]).
     pub craft_word: CraftWordFacts,
+    // ----- 9c5: pages 4, 5, 6, 9-15, 22-24 (UILinksInitializer.cs 660-1897, 1954-2066) -----
+    /// `Main.ChestOrShopUIVisible` (page 9 update, cs 1219).
+    pub chest_or_shop_ui_visible: bool,
+    /// `Main.InPipCrafting` (Main.cs 2929; page 9 update cs 1181, 1197, 1200; page 9 and 10 late text cs 1162, 1312).
+    pub in_pip_crafting: bool,
+    /// `Main.InGuideCraftMenu` (Main.cs 1917; page 9 update and events, cs 1170-1247).
+    pub in_guide_craft_menu: bool,
+    /// `Player.Settings.CraftingGridControl == CraftingGridMode.Classic` (page 9 update, cs 1174).
+    pub craft_grid_classic: bool,
+    /// `Main.clothesWindow` (Main.cs 704; pages 14 and 15, cs 1797-1798, 1850).
+    pub clothes_window: bool,
+    /// `Main.Hairstyles.AvailableHairstyles.Count` (page 11 update, cs 1400).
+    pub hair_styles_available: i32,
+    /// `Main.reforgeItem.type` (page 5 update, cs 884).
+    pub reforge_item_type: i32,
+    /// `Main.mouseItem.stack` (page 22 text, cs 2012).
+    pub mouse_item_stack: i32,
+    /// `Main.mouseItem.maxStack` (page 22 text, cs 2012).
+    pub mouse_item_max_stack: i32,
+    /// `Main.bannerUI.FocusedItemType` (page 22 text, cs 2012).
+    pub banner_focused_item_type: i32,
+    /// `Main.bannerUI.AnyAvailableBanners` (BannerClaimingUI.cs 44; pages 9, 22, 23 and the craft pages' rules).
+    pub any_available_banners: bool,
+    /// `PlayerInput.ControllerHousingCursorActive` (page 6 text, cs 910).
+    pub housing_cursor_active: bool,
+    /// `PlayerInput.HousingWorldPosition.ToTileCoordinates()` (page 6 grapple, cs 930), as (X, Y).
+    pub housing_tile: (i32, i32),
+    /// `Main.npc[i].FullName` for the NPC indices the page 6 text reads (`NPCS_HoveredBanner`, `NPCS_SelectedNPC`).
+    /// A missing index reads as the empty name: the caller fills the NPCs it has.
+    pub npc_full_names: HashMap<i32, String>,
 }
 
 /// The `Main.*` values the helpers read and write, plus the player colours of `Main.player[Main.myPlayer]`. The caller
@@ -224,6 +267,19 @@ pub struct MainState {
     pub music_volume: f32,
     pub sound_volume: f32,
     pub ambient_volume: f32,
+    /// `Main.PipsUseGrid` (1794; pages 9, 10, 22, 23 write it, cs 1302, 1328, 1351, 1359, 1379, 2004-2011).
+    pub pips_use_grid: bool,
+    /// `Main.recStart` (CraftingUI.cs 74; the craft pages scroll it, cs 1331-1338). The caller also sets
+    /// `LinkFacts::rec_start` to the same value, because `TryQuickCrafting` reads that copy.
+    pub rec_start: i32,
+    /// `Main.hairStart` (Main.cs 2455; page 11 ReachEnd, cs 1412-1419).
+    pub hair_start: i32,
+    /// `Main.selClothes` (Main.cs 2461; page 15 update, cs 1855-1866; the caller sets it from the clothes window).
+    pub sel_clothes: i32,
+    /// `Main.WasDraggingPlayerAudio` (Main.cs 2477; page 15 update cs 1876-1880, enter cs 1889).
+    pub was_dragging_player_audio: bool,
+    /// `Player.voicePitchOffset` of the local player (page 15 update, cs 1868).
+    pub voice_pitch_offset: f32,
     /// `Main.hBar`, `sBar`, `lBar`, `aBar` (cs 2393-2519).
     pub h_bar: f32,
     pub s_bar: f32,
@@ -269,6 +325,18 @@ pub enum UiCall {
     VirtualKeyboardSubmit,
     /// `UIVirtualKeyboard.Cancel()`.
     VirtualKeyboardCancel,
+    /// `BannerClaimingUI.NavigatePipsList(yOffset)` (page 22 ReachEnd, BannerClaimingUI.cs 447).
+    BannerNavigatePipsList(i32),
+    /// `BannerClaimingUI.NavigatePipsGrid(xOffset, yOffset)` (page 23 ReachEnd, cs 457).
+    BannerNavigatePipsGrid(i32, i32),
+    /// `BannerClaimingUI.ResetGridSelection()` (page 23 EnterEvent, cs 506).
+    BannerResetGridSelection,
+    /// `WorldGen.kickOut(npc)` (page 6 grapple, WorldGen.cs 4789).
+    WorldKickOut(i32),
+    /// `Main.instance.PerformHousingCheck(x, y)` (page 6 grapple, Main.cs 46096).
+    PerformHousingCheck(i32, i32),
+    /// `Main.instance.TryMovingNPC(x, y, npc)` (page 6 grapple, Main.cs 46106).
+    TryMovingNpc(i32, i32, i32),
     /// `UICharacterCreation.TryMovingCategory(direction)` (9c7a).
     CharacterCreationTryMovingCategory(i32),
     /// `UIBestiaryTest.TryMovingPages(direction)` (9c8a).
@@ -339,6 +407,10 @@ pub struct LinkHostOut {
     /// `UILinkPointNavigator.ChangePoint(id)` calls made by the page handlers, in order (added by 9c4b). The caller's
     /// navigator applies them after the handler; a test environment applies the ones on the same page (see `PageEnv`).
     pub point_requests: Vec<i32>,
+    /// `Player.LockGamepadTileInteractions()` calls (Player.cs 32219; pages 14 and 15 leave, cs 1812-1814, 1892-1894).
+    pub lock_tile_interactions: u32,
+    /// `Player.PlayHurtSound()` calls (Player.cs 38955; page 15 cs 1878). The sound itself is the caller's.
+    pub hurt_sounds: u32,
 }
 
 /// The host the 9c4+ page handlers downcast to (`LinkEnv::host`). The caller builds it once, sets `facts` before each

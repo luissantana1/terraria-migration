@@ -508,7 +508,8 @@ pub fn register_inventory_pages(nav: &mut UiLinkNavigator, host: &LinkHost) {
 }
 
 /// The ids of the pages the T3 page script dumps, in id order: 0-3 (this file) and 7, 8, 16-21 (`pages_equipment`).
-pub const SCRIPT_PAGE_IDS: [i32; 12] = [0, 1, 2, 3, 7, 8, 16, 17, 18, 19, 20, 21];
+/// The pages of the T3 page script, in id order: the twelve of 9c4a-9c4b and the thirteen of 9c5 (added by 9c5).
+pub const SCRIPT_PAGE_IDS: [i32; 25] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
 
 /// A host for the pages with C#'s start values: `chest` -1 (`Player.chest`), the inventory open, the rest 0 or false.
 pub fn new_page_host() -> LinkHost {
@@ -534,6 +535,22 @@ pub fn reset_base(host: &mut LinkHost) {
     sc.buffs_per_column = 0;
     sc.npcs_icons_total = 0;
     sc.npcs_icons_per_column = 100;
+    // Added by 9c5: the Shortcuts start values of the crafting and housing fields (UILinkPointNavigator.cs 22-28: the NPC
+    // fields start at -2, the craft icon counts at 100, the ingredients count at 0).
+    sc.npcs_hovered_banner = -2;
+    sc.npcs_selected_npc = -2;
+    sc.craft_icons_per_row = 100;
+    sc.craft_icons_per_column = 100;
+    sc.craft_current_ingredients_count = 0;
+    drop(sc);
+    host.main.num_available_recipes = 0;
+    host.main.focus_recipe = 0;
+    host.main.rec_start = 0;
+    host.main.hair_start = 0;
+    host.main.pips_use_grid = false;
+    host.main.sel_clothes = 0;
+    host.main.was_dragging_player_audio = false;
+    host.main.voice_pitch_offset = 0.0;
 }
 
 /// The keys of a page-state row (`state <name> key=value ...`). Booleans are 0 or 1; `tile` is none, doll, rack or other.
@@ -560,6 +577,29 @@ pub const STATE_KEYS: &[&str] = &[
     "buffs_per_column",
     "npcs_total",
     "npcs_per_column",
+    // 9c5 (the pages 4-6, 9-15, 22-24). The facts and the Main/Shortcuts values the page handlers read; the probe sets
+    // the ones with a setter and reads the rest through the game (see the note in `ui_link_pages_script.tsv`).
+    "hair",
+    "clothes",
+    "in_guide",
+    "craft_classic",
+    "ingredients",
+    "craft_row",
+    "craft_column",
+    "recipes",
+    "focus",
+    "rec_start",
+    "hair_start",
+    "pips_grid",
+    "reforge_item",
+    "mouse_stack",
+    "npc_hovered",
+    "npc_selected",
+    "chest_ui",
+    "in_pip_crafting",
+    "banners",
+    "hair_styles",
+    "sel_clothes",
 ];
 
 /// Applies the base state, then the row's keys (a row is a full description: unlisted keys are at their base value).
@@ -602,6 +642,31 @@ pub fn apply_state(host: &mut LinkHost, values: &[(String, String)]) -> Result<(
             "buffs_per_column" => host.shortcuts.borrow_mut().buffs_per_column = int()?,
             "npcs_total" => host.shortcuts.borrow_mut().npcs_icons_total = int()?,
             "npcs_per_column" => host.shortcuts.borrow_mut().npcs_icons_per_column = int()?,
+            "hair" => f.hair_window = flag()?,
+            "clothes" => f.clothes_window = flag()?,
+            "in_guide" => f.in_guide_craft_menu = flag()?,
+            "craft_classic" => f.craft_grid_classic = flag()?,
+            "ingredients" => host.shortcuts.borrow_mut().craft_current_ingredients_count = int()?,
+            "craft_row" => host.shortcuts.borrow_mut().craft_icons_per_row = int()?,
+            "craft_column" => host.shortcuts.borrow_mut().craft_icons_per_column = int()?,
+            "recipes" => host.main.num_available_recipes = int()?,
+            "focus" => host.main.focus_recipe = int()?,
+            "rec_start" => {
+                let v = int()?;
+                host.main.rec_start = v;
+                host.facts.rec_start = v;
+            }
+            "hair_start" => host.main.hair_start = int()?,
+            "pips_grid" => host.main.pips_use_grid = flag()?,
+            "reforge_item" => f.reforge_item_type = int()?,
+            "mouse_stack" => f.mouse_item_stack = int()?,
+            "npc_hovered" => host.shortcuts.borrow_mut().npcs_hovered_banner = int()?,
+            "npc_selected" => host.shortcuts.borrow_mut().npcs_selected_npc = int()?,
+            "chest_ui" => f.chest_or_shop_ui_visible = flag()?,
+            "in_pip_crafting" => f.in_pip_crafting = flag()?,
+            "banners" => f.any_available_banners = flag()?,
+            "hair_styles" => f.hair_styles_available = int()?,
+            "sel_clothes" => host.main.sel_clothes = int()?,
             other => return Err(format!("unknown state key {other}")),
         }
     }
@@ -691,6 +756,7 @@ pub fn run_page_script(text: &str) -> Result<Vec<String>, String> {
     let mut env = PageEnv { host };
     register_inventory_pages(&mut nav, &env.host);
     crate::pages_equipment::register_equipment_pages(&mut nav, &env.host);
+    crate::pages_containers::register_container_pages(&mut nav, &env.host);
     let ids = SCRIPT_PAGE_IDS;
 
     let mut out = Vec::new();

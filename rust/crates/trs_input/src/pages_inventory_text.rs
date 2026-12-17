@@ -106,6 +106,10 @@ pub struct SlotView {
     pub single: SlotItem,
     /// `Main.LocalPlayer.trashItem` (the `ref` overload of context 6, cs 302-303 of the page 0 `value3`).
     pub trash: SlotItem,
+    /// `Main.reforgeItem` (the `ref` overload of context 5, page 5 cs 879). Added by 9c5.
+    pub reforge: SlotItem,
+    /// `Main.guideItem` (the `ref` overload of context 7, page 9 point 1500 cs 1169). Added by 9c5.
+    pub guide: SlotItem,
     /// `Main.mouseItem`.
     pub mouse: SlotItem,
     /// `player.hideVisibleAccessory[slot]` (missing index: false).

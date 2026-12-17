@@ -1,10 +1,12 @@
-# plan 71, T3 page fixture (sub-steps 9c4a and 9c4b): pages 0 inventory, 1 coins, 2 ammo, 3 armor, 7 equipment, 8 tabs,
-# 16 PVP, 17 info accessories, 18 builder accessories, 19 buffs, 20 display doll, 21 hat rack of UILinksInitializer.Load.
+# plan 71, T3 page fixture (sub-steps 9c4a, 9c4b and 9c5): pages 0 inventory, 1 coins, 2 ammo, 3 armor, 7 equipment, 8 tabs,
+# 16 PVP, 17 info accessories, 18 builder accessories, 19 buffs, 20 display doll, 21 hat rack, and (9c5) 4 chest, 5 reforge,
+# 6 NPC housing, 9 craft small, 10 craft big, 11 and 12 hair, 13 NPC shop, 14 and 15 clothes, 22 and 23 banner claiming,
+# 24 new crafting, of UILinksInitializer.Load (25 pages in id order).
 # Read by UiLinkProbe.cs (UI_LINK_PAGES_SCRIPT, the [ui-pages] lines) and by rust/crates/trs_input/src/pages_inventory.rs
 # (run_page_script, SCRIPT_PAGE_IDS). Format:
 #   init                          the twelve pages as Load leaves them (no Update yet)
 #   state <name> key=value ...    the base state (every key at its start value), then the listed keys; then each page of
-#                                 the twelve (in id order) that is valid runs its UpdateEvent once (an invalid page does not,
+#                                 the 25 (in id order) that is valid runs its UpdateEvent once (an invalid page does not,
 #                                 as the navigator updates its current page only), and the twelve pages are dumped
 # Keys (booleans 0 or 1): chest (Player.chest, -1 start), npc_shop (Main.npcShop), reforge (Main.InReforgeMenu),
 # new_crafting (NewCraftingUI.Visible), journey (Main.IsJourneyMode), creative_blocked (Main.CreativeMenu.Blocked),
@@ -15,6 +17,13 @@
 # builder (Shortcuts.BUILDERACCCOUNT), info (Shortcuts.INFOACCCOUNT), buffs_drawn (Shortcuts.BUFFS_DRAWN), buffs_per_column
 # (Shortcuts.BUFFS_PER_COLUMN), npcs_total (Shortcuts.NPCS_IconsTotal), npcs_per_column (Shortcuts.NPCS_IconsPerColumn, start 100).
 # Start values of the navigator statics (9c4b): OverridePoint -1, OldPage 1000.
+# 9c5 keys: hair (Main.hairWindow), clothes (Main.clothesWindow), in_guide (Main.InGuideCraftMenu), craft_classic
+# (Player.Settings.CraftingGridControl; read-back only in the probe), ingredients, craft_row, craft_column (Shortcuts CRAFT_*),
+# recipes (Main.numAvailableRecipes), focus (Main.focusRecipe), rec_start (Main.recStart; read-back only), hair_start
+# (Main.hairStart), pips_grid (Main.PipsUseGrid), reforge_item (Main.reforgeItem.type), mouse_stack (Main.mouseItem.stack),
+# npc_hovered, npc_selected (Shortcuts NPCS_HoveredBanner, NPCS_SelectedNPC), chest_ui (Main.ChestOrShopUIVisible),
+# in_pip_crafting (Main.InPipCrafting), banners (BannerClaimingUI.AnyAvailableBanners), hair_styles (the unlocked hairstyles),
+# sel_clothes (Main.selClothes). The read-back only keys (computed by vanilla) are set by the Rust side from the row.
 # The state rows are the fixtures the Rust unit tests check by hand (pages_inventory.rs tests, cited there).
 header	fixture=pages_0_3
 init
@@ -49,3 +58,22 @@ state rack tile=rack builder=2
 state buffs_fifty equip_page=2 buffs_drawn=50 buffs_per_column=10
 state info3_team info=3 team=1
 state pvp_side_extra2_advisor pvp=0 settings_side=1 extra=2 advisor=1 info=3 team=1
+# 9c5 rows (the chest, the shop, the reforge, the housing, the crafting and the banner and hair and clothes pages).
+state chest_bank_2 chest=-2
+state chest_bank4 chest=-5
+state shop_open npc_shop=2 player_inventory=1
+state reforge_item reforge=1 reforge_item=5
+state housing_tab equip_page=1 npcs_total=7 npcs_per_column=3
+state housing_hover equip_page=1 npcs_total=7 npcs_per_column=3 npc_hovered=2
+state housing_select equip_page=1 npcs_total=7 npcs_per_column=3 npc_selected=4
+state craft_40_classic recipes=40 ingredients=2 craft_classic=1 banners=1 craft_row=5 craft_column=8 focus=3
+state craft_40_guide recipes=40 ingredients=2 in_guide=1 craft_row=5 craft_column=8
+state craft_40_pip recipes=40 ingredients=2 in_pip=1 chest_ui=1 craft_row=5 craft_column=8
+state craft_big_scrolled recipes=40 craft_row=5 craft_column=8 rec_start=5 pips_grid=1
+state new_crafting_panel new_crafting=1
+state banners_small banners=1
+state banners_big banners=1 pips_grid=1
+state hair_style_list hair=1 hair_styles=7 hair_start=0
+state hair_colour hair=1
+state clothes_style clothes=1
+state clothes_colour clothes=1 sel_clothes=2
