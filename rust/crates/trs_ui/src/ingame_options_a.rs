@@ -5,8 +5,10 @@
 //! Gamepad lines (`UILinkPointNavigator.Shortcuts.*`: 197, 370, 448, 481) are not ported (decision 127).
 
 use crate::ingame_options::{
+    special_feature,
     draw_left_side, push_inv_bg, round_pct, Ctx, Frame, IngameOptionsEvent as E, OptionsDraw, Pass, WHITE,
 };
+use crate::link_points::{LinkPointOut, ShortcutsOut};
 use crate::menu::MenuOption;
 
 /// Runs `Draw` from its start to the end of the sound volume row (the mouse box after it). `Draw`'s row counter is left on the
@@ -83,6 +85,8 @@ pub fn draw_a1(c: &mut Ctx) -> Pass {
     if wide {
         vector4[0] -= 55.0;
     }
+    // IngameOptions.cs 197: Shortcuts.INGAMEOPTIONS_BUTTONS_LEFT = num9 + 1 (before the column loop).
+    c.out.shortcuts.push(ShortcutsOut::IngameOptionsButtonsLeft(num9 + 1));
     for j in 0..=num9 {
         let flag6 = j >= 0 && j <= 3 && c.st.category == j;
         let ju = j as usize;
@@ -97,6 +101,12 @@ pub fn draw_a1(c: &mut Ctx) -> Pass {
         if c.st.left_scale[ju] > num6 {
             c.st.left_scale[ju] = num6;
         }
+    }
+    // IngameOptions.cs 1437-1443: SetPosition(2900 + n, vector4 + vector5 * (n + 1)) for n in 0..=num9. Emitted here (the
+    // position does not change after the tab column) rather than after the rows; only the list order differs.
+    for n in 0..=num9 {
+        let k = (n + 1) as f32;
+        c.out.link_points.push(LinkPointOut { id: 2900 + n, position: [vector4[0] + vector5[0] * k, vector4[1] + vector5[1] * k] });
     }
     c.st.left_hover = -1;
     let num10 = c.st.category;
@@ -196,6 +206,8 @@ pub fn draw_a1(c: &mut Ctx) -> Pass {
         num5 -= 0.2;
         num6 -= 0.2;
     }
+    // IngameOptions.cs 370: Shortcuts.INGAMEOPTIONS_BUTTONS_RIGHT = num13.
+    c.out.shortcuts.push(ShortcutsOut::IngameOptionsButtonsRight(num13));
     let mut anchor_r = [origin[0] + size[0] * 3.0 / 4.0, origin[1] + (num4 * 5 / 2) as f32]; // vector6
     let mut off_r = [0.0f32 / (num13 + 1) as f32, (size[1] - (num4 * 3) as f32) / (num13 + 1) as f32]; // vector7
     if c.st.category == 2 {
@@ -226,7 +238,7 @@ pub fn draw_a1(c: &mut Ctx) -> Pass {
         c.st.not_bar = false;
     }
     let f = Frame { wide, german, it_es, wrap, click, num, scale, num3, num4, num5, num6, num7, origin, size, anchor_r, off_r };
-    let mut pass = Pass { f, row: 0 };
+    let mut pass = Pass { f, row: 0, right_count: num13 };
     if c.st.category == 0 {
         category0_audio(c, &mut pass);
     }
@@ -250,6 +262,7 @@ fn category0_audio(c: &mut Ctx, p: &mut Pass) {
         c.out.events.push(E::SetOption(MenuOption::MusicVolume(v)));
     }
     f.slider_mouse_box(c, row);
+    special_feature(c, row, 2);
     row += 1;
     // sound volume
     let t = format!("{} {}%", c.env.menu(98), round_pct(st_settings.sound_volume));
@@ -259,5 +272,6 @@ fn category0_audio(c: &mut Ctx, p: &mut Pass) {
         c.st.no_sound = true;
     }
     f.slider_mouse_box(c, row);
+    special_feature(c, row, 3);
     p.row = row;
 }

@@ -10,6 +10,7 @@
 
 use crate::ingame_options::{Ctx, IngameOptionsEvent as E, OptionsDraw, OptionsHook, Pass, GRAY, WHITE};
 use crate::ingame_options_a::draw_a1;
+use crate::link_points::{LinkPointOut, ShortcutsOut};
 use crate::ingame_options_b::draw_a2;
 use crate::ingame_options_c::draw_a3;
 use crate::ingame_options_d::draw_a4;
@@ -26,7 +27,26 @@ pub fn draw(c: &mut Ctx) -> Pass {
     draw_a2(c, &mut pass);
     draw_a3(c, &mut pass);
     draw_a4(c, &mut pass);
+    link_points_right(c, &pass);
     pass
+}
+
+/// The right column's link points (IngameOptions.cs 1446-1457): `zero` is (-40, 0) when `flag` (wide text), and each
+/// row that is not skipped (`skipRightSlot`) records `SetPosition(2930 + num12, vector6 + zero + vector7 * (num25 + 1))`,
+/// then `Shortcuts.INGAMEOPTIONS_BUTTONS_RIGHT = num12`. `vector6` and `vector7` are the pass's final `anchor_r` and `off_r`.
+pub fn link_points_right(c: &mut Ctx, pass: &Pass) {
+    let f = &pass.f;
+    let zero = if f.wide { [-40.0f32, 0.0] } else { [0.0f32, 0.0] };
+    let mut num12 = 0;
+    for num25 in 0..pass.right_count {
+        if !c.st.skip_right_slot[num25 as usize] {
+            let k = (num25 + 1) as f32;
+            let position = [f.anchor_r[0] + zero[0] + f.off_r[0] * k, f.anchor_r[1] + zero[1] + f.off_r[1] * k];
+            c.out.link_points.push(LinkPointOut { id: 2930 + num12, position });
+            num12 += 1;
+        }
+    }
+    c.out.shortcuts.push(ShortcutsOut::IngameOptionsButtonsRight(num12));
 }
 
 /// `DrawInterface_11_IngameOptionsMenu`: with the window closed it draws nothing and returns true; open, it runs the map hook,
@@ -309,5 +329,76 @@ mod tests {
         mouse_over(&mut c, true, [10.0, 10.0]);
         assert_eq!(out.events, vec![E::SetMouseTextFlag(true), E::MouseText("tip".into())]);
         assert!(st.mouse_over_text.is_none());
+    }
+}
+
+#[cfg(test)]
+mod link_tests {
+    use super::*;
+    use crate::ingame_options::special_feature;
+    use crate::ingame_options::tests::{input, TestEnv};
+    use crate::ingame_options::{IngameOptionsInput, IngameOptionsOut, IngameOptionsState};
+
+    fn run(st: &mut IngameOptionsState, inp: &IngameOptionsInput) -> IngameOptionsOut {
+        let env = TestEnv;
+        let mut out = IngameOptionsOut::default();
+        let mut c = Ctx { st, inp, env: &env, out: &mut out };
+        draw(&mut c);
+        out
+    }
+
+    /// Hand values (IngameOptions.cs 371-372, 1437-1457) for 1920 x 1080, English, category 0 (the default state): origin
+    /// (625, 300), size (670, 480). Tabs: vector4 = (625 + 167.5, 300 + 50) = (792.5, 350) and vector5 = (0, 380 / 8) =
+    /// (0, 47.5), so 2900 + n is at (792.5, 350 + 47.5 * (n + 1)) for n in 0..=7. Right column: vector6 = (625 + 502.5, 350)
+    /// = (1127.5, 350) (the wide-text override is off, and category 0's -70 / +70 pairs net to zero); vector7 = (0, 420 / 18),
+    /// with num13 = 17. The label rows 0, 4, 5, 8 and 9 are skipped, so the loop records 2930 + k for the 12 other rows below
+    /// 17, the first at num25 = 1 (row 1, the music volume): (1127.5, 350 + 2 * 23.333...). Stored values at UI scales
+    /// 1.0, 1.5 and 2.0 are the positions times the scale (LinkPointOut::stored).
+    #[test]
+    fn tabs_and_rows_record_their_hand_positions_at_three_ui_scales() {
+        let mut st = IngameOptionsState::default();
+        let out = run(&mut st, &input());
+        let tabs: Vec<LinkPointOut> = out.link_points.iter().copied().filter(|p| (2900..2908).contains(&p.id)).collect();
+        assert_eq!(tabs.len(), 8);
+        for (n, p) in tabs.iter().enumerate() {
+            assert_eq!(p.id, 2900 + n as i32);
+            assert!((p.position[0] - 792.5).abs() < 1e-3, "{:?}", p.position);
+            assert!((p.position[1] - (350.0 + 47.5 * (n as f32 + 1.0))).abs() < 1e-3, "{:?}", p.position);
+        }
+        // tab 2900 (n = 0) at (792.5, 397.5): stored = position * UIScale (1.0, 1.5 and 2.0 give 397.5, 596.25 and 795.0 in y)
+        for scale in [1.0f32, 1.5, 2.0] {
+            let s = tabs[0].stored(scale);
+            assert!((s[0] - 792.5 * scale).abs() < 1e-2 && (s[1] - 397.5 * scale).abs() < 1e-2, "scale {scale}: {s:?}");
+        }
+
+        let rows: Vec<LinkPointOut> = out.link_points.iter().copied().filter(|p| (2930..2960).contains(&p.id)).collect();
+        assert_eq!(rows.len(), 12);
+        assert_eq!(rows[0].id, 2930);
+        for i in [0usize, 4, 5, 8, 9] {
+            assert!(st.skip_right_slot[i], "label row {i}");
+        }
+        let y = 350.0f32 + 2.0 * (420.0f32 / 18.0);
+        for (scale, want_x, want_y) in [(1.0f32, 1127.5f32, y), (1.5, 1691.25, y * 1.5), (2.0, 2255.0, y * 2.0)] {
+            let s = rows[0].stored(scale);
+            assert!((s[0] - want_x).abs() < 1e-2 && (s[1] - want_y).abs() < 1e-2, "scale {scale}: {s:?}");
+        }
+        assert_eq!(out.shortcuts.first(), Some(&ShortcutsOut::IngameOptionsButtonsLeft(8)));
+        assert!(out.shortcuts.contains(&ShortcutsOut::IngameOptionsButtonsRight(17)));
+        assert_eq!(out.shortcuts.last(), Some(&ShortcutsOut::IngameOptionsButtonsRight(12)));
+    }
+
+    /// `if (rightHover == num14)`: the write happens only for the hovered row.
+    #[test]
+    fn special_feature_is_written_only_for_the_hovered_row() {
+        let env = TestEnv;
+        let inp = input();
+        let mut st = IngameOptionsState { right_hover: 3, ..IngameOptionsState::default() };
+        let mut out = IngameOptionsOut::default();
+        {
+            let mut c = Ctx { st: &mut st, inp: &inp, env: &env, out: &mut out };
+            special_feature(&mut c, 2, 4);
+            special_feature(&mut c, 3, 4);
+        }
+        assert_eq!(out.shortcuts, vec![ShortcutsOut::OptionsButtonSpecialFeature(4)]);
     }
 }

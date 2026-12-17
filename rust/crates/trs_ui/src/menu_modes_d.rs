@@ -165,6 +165,10 @@ fn hair_style(ctx: &mut FrameCtx) {
     ctx.state.pending.hair_color = ctx.state.sel_color;
     ctx.items.count = 3;
 
+    // Main.cs 50350-50352: `if (focusMenu == 0) Shortcuts.OPTIONS_BUTTON_SPECIALFEATURE = 9`.
+    if ctx.state.focus_menu == 0 {
+        ctx.shortcuts.push(crate::link_points::ShortcutsOut::OptionsButtonSpecialFeature(9));
+    }
     let hair = ctx.state.pending.hair;
     let t = format!("{} {}", ctx.menu(37), hair + 1);
     ctx.item(0).text = Some(t);
@@ -423,4 +427,30 @@ mod tests {
         assert!(f.events.contains(&MenuEvent::SetMenuMode(1)));
     }
 
+}
+
+#[cfg(test)]
+mod shortcut_tests {
+    use super::*;
+    use crate::link_points::ShortcutsOut;
+    use crate::menu::tests::{input, TestRng};
+    use crate::menu::{menu_frame, MenuFrame, MenuInput, MenuState};
+
+    fn run_at(state: &mut MenuState, i: &MenuInput, mode_value: i32, selected: i32) -> MenuFrame {
+        state.menu_mode = mode_value;
+        state.selected_menu = selected;
+        menu_frame(state, i, &mut TestRng::default())
+    }
+
+    /// `if (focusMenu == 0) Shortcuts.OPTIONS_BUTTON_SPECIALFEATURE = 9` (Main.cs 50350-50352) in mode 17 only.
+    #[test]
+    fn hair_style_writes_special_feature_9_when_row_0_is_focused() {
+        let mut s = MenuState { focus_menu: 0, ..MenuState::default() };
+        let f = run_at(&mut s, &input(), mode::HAIR_STYLE, -1);
+        assert_eq!(f.shortcuts, vec![ShortcutsOut::OptionsButtonSpecialFeature(9)]);
+
+        let mut s = MenuState { focus_menu: 1, ..MenuState::default() };
+        let f = run_at(&mut s, &input(), mode::HAIR_STYLE, -1);
+        assert!(f.shortcuts.is_empty());
+    }
 }

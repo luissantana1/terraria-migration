@@ -7,7 +7,8 @@
 //!
 //! Gamepad lines (`OPTIONS_BUTTON_SPECIALFEATURE`: 889, 971, 1136 and the like) are not ported (decision 127).
 
-use crate::ingame_options::{ColorSliders, Ctx, Frame, IngameOptionsEvent as E, Pass};
+use crate::ingame_options::{
+    special_feature, ColorSliders, Ctx, Frame, IngameOptionsEvent as E, Pass};
 use crate::menu::MenuOption;
 use crate::menu::Rgba;
 use trs_present::npc_draw::hsl_to_rgb;
@@ -118,6 +119,7 @@ fn category2(c: &mut Ctx, p: &mut Pass) {
         c.out.events.push(E::SetOption(MenuOption::CaveParallax(1.0 - scroll as f32 / 500.0)));
     }
     f.slider_mouse_box(c, row);
+    special_feature(c, row, 1);
     row += 1;
     p.f.anchor_r[0] += num;
     let f = p.f.clone();
@@ -251,12 +253,14 @@ fn category3_colour(c: &mut Ctx, p: &mut Pass) {
     if let Some(x) = hsl_bar(c, &f, row, num2, hsl[0], &lerp_hsl_h, 25) {
         hsl[0] = x;
     }
+    special_feature(c, row, 5);
     row += 1;
     // saturation (1147-1184)
     let v3 = hsl;
     if let Some(x) = hsl_bar(c, &f, row, num2, hsl[1], &move |pc| lerp_hsl_s(v3, pc), 25) {
         hsl[1] = x;
     }
+    special_feature(c, row, 6);
     row += 1;
     // luminance (1185-1219): the bar's value is remapped from 0.15..1 and written back as `x * 0.85 + 0.15`
     let mut v3 = hsl;
@@ -265,6 +269,7 @@ fn category3_colour(c: &mut Ctx, p: &mut Pass) {
     if let Some(x) = hsl_bar(c, &f, row, num2, v3[2], &move |pc| lerp_hsl_l(v3c, pc), 25) {
         hsl[2] = x * 0.85 + 0.15;
     }
+    special_feature(c, row, 7);
     row += 1;
     if hsl[2] < 0.15 {
         hsl[2] = 0.15;

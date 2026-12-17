@@ -6,7 +6,8 @@
 //! `INGAMEOPTIONS_BUTTONS_RIGHT`, `OPTIONS_BUTTON_SPECIALFEATURE`, the `UsingGamepad` bar sync (1237) and
 //! `Main.DrawGamepadInstructions()`.
 
-use crate::ingame_options::{Ctx, IngameOptionsEvent as E, OptionsDraw, OptionsHook, Pass};
+use crate::ingame_options::{
+    special_feature, Ctx, IngameOptionsEvent as E, OptionsDraw, OptionsHook, Pass};
 use crate::ingame_options_c::{bar_shift, hsl_bar, lerp_hsl_h, lerp_hsl_l, lerp_hsl_s, set_slider_and_colour};
 use crate::menu::MenuOption;
 use crate::menu_modes_g::LockOnMode;
@@ -50,16 +51,19 @@ fn category3_rest(c: &mut Ctx, p: &mut Pass) {
     if let Some(x) = hsl_bar(c, &f, row, num2, hsl[0], &lerp_hsl_h, 252) {
         hsl[0] = x;
     }
+    special_feature(c, row, 5);
     row += 1;
     let v3 = hsl;
     if let Some(x) = hsl_bar(c, &f, row, num2, hsl[1], &move |pc| lerp_hsl_s(v3, pc), 252) {
         hsl[1] = x;
     }
+    special_feature(c, row, 6);
     row += 1;
     let v3 = hsl;
     if let Some(x) = hsl_bar(c, &f, row, num2, hsl[2], &move |pc| lerp_hsl_l(v3, pc), 252) {
         hsl[2] = x;
     }
+    special_feature(c, row, 7);
     row += 1;
     // opacity (1356-1378): `ColorLerp_HSL_O` blends white to the colour
     let v3 = hsl;
@@ -68,6 +72,7 @@ fn category3_rest(c: &mut Ctx, p: &mut Pass) {
     if let Some(x) = hsl_bar(c, &f, row, num2, alpha, &lerp_o, 252) {
         alpha = x;
     }
+    special_feature(c, row, 8);
     row += 1;
     set_slider_and_colour(c, true, hsl, Some(alpha));
     p.f.anchor_r[0] += num23;

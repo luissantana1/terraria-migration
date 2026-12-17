@@ -5,7 +5,8 @@
 //!
 //! Gamepad lines (`OPTIONS_BUTTON_SPECIALFEATURE`: 514, 559, 609, 808) are not ported (decision 127).
 
-use crate::ingame_options::{round_pct, Ctx, IngameOptionsEvent as E, Pass};
+use crate::ingame_options::{
+    special_feature, round_pct, Ctx, IngameOptionsEvent as E, Pass};
 use crate::menu::{DoorOpeningPreference, MenuOption, PortraitPreference};
 
 /// Continues `Draw` after cut 1. `pass.row` is the row counter of cut 1 (`num14` on the sound row for category 0).
@@ -40,6 +41,7 @@ fn category0_rest(c: &mut Ctx, p: &mut Pass) {
         c.st.no_sound = true;
     }
     f.slider_mouse_box(c, row);
+    special_feature(c, row, 4);
     row += 1;
     p.f.anchor_r[0] += num;
     let f = p.f.clone();
@@ -58,6 +60,7 @@ fn category0_rest(c: &mut Ctx, p: &mut Pass) {
         c.out.events.push(E::SetOption(MenuOption::GameZoomTarget(v + 1.0)));
     }
     f.slider_mouse_box(c, row);
+    special_feature(c, row, 10);
     row += 1;
     // UI scale (562-611)
     let mut flag7 = false;
@@ -80,6 +83,7 @@ fn category0_rest(c: &mut Ctx, p: &mut Pass) {
         c.st.temporary_gui_scale_slider_update = false;
     }
     f.slider_mouse_box(c, row);
+    special_feature(c, row, 11);
     row += 1;
     p.f.anchor_r[0] += num;
     let f = p.f.clone();
@@ -189,6 +193,7 @@ fn category1_first(c: &mut Ctx, p: &mut Pass) {
         c.out.events.push(E::SetOption(MenuOption::MapScale(v * 0.5 + 0.5)));
     }
     f.slider_mouse_box(c, row);
+    special_feature(c, row, 12);
     row += 1;
     p.f.anchor_r[0] += num;
     let f = p.f.clone();

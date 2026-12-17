@@ -15,6 +15,7 @@ use crate::draw::color_mul;
 use crate::map_overlay::cs_int;
 use crate::menu::{MenuOption, MenuSettings, Rgba, SpritePut};
 use crate::menu_modes_g::SmartCursorInput;
+use crate::link_points::{LinkPointOut, ShortcutsOut};
 
 pub const WIDTH: i32 = 670;
 pub const HEIGHT: i32 = 480;
@@ -232,6 +233,11 @@ pub struct IngameOptionsOut {
     pub draws: Vec<OptionsDraw>,
     pub events: Vec<IngameOptionsEvent>,
     pub mouse_interface: bool,
+    /// `UILinkPointNavigator.SetPosition` calls of the draw, in vanilla's order of the link points (plan 71, 9c6b): the tabs
+    /// 2900 + n (IngameOptions.cs 1437-1443) and the rows 2930 + n (1446-1456).
+    pub link_points: Vec<LinkPointOut>,
+    /// `UILinkPointNavigator.Shortcuts` writes of the draw (plan 71, 9c6b).
+    pub shortcuts: Vec<ShortcutsOut>,
 }
 
 /// The client-kept UI-only state: the statics of `IngameOptions` and `Main.temporaryGUIScaleSlider` with its update flag.
@@ -325,6 +331,14 @@ fn left_category(i: i32) -> Option<i32> {
     }
 }
 
+/// `if (rightHover == num14) Shortcuts.OPTIONS_BUTTON_SPECIALFEATURE = value` (IngameOptions.cs 446-448 and the 13 other
+/// sites): the write follows the row's own hover block and happens only when that row is the hovered one.
+pub fn special_feature(c: &mut Ctx, row: i32, value: i32) {
+    if c.st.right_hover == row {
+        c.out.shortcuts.push(ShortcutsOut::OptionsButtonSpecialFeature(value));
+    }
+}
+
 /// The call context of a cut.
 pub struct Ctx<'a> {
     pub st: &'a mut IngameOptionsState,
@@ -365,6 +379,9 @@ pub struct Frame {
 pub struct Pass {
     pub f: Frame,
     pub row: i32,
+    /// `num13`: the number of right-side rows of the category (17, 14 or 15; 0 for other categories), set by cut 1 (the
+    /// 2930 link points run over it, cut 5).
+    pub right_count: i32,
 }
 
 /// `Rectangle.Contains(Point)`.

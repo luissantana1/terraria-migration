@@ -945,6 +945,8 @@ pub struct MenuFrame {
     pub draws: Vec<MenuDraw>,
     pub events: Vec<MenuEvent>,
     pub items: MenuItems,
+    /// `UILinkPointNavigator.Shortcuts` writes of the chain (plan 71, 9c6b; mode 17's row 0 focus).
+    pub shortcuts: Vec<crate::link_points::ShortcutsOut>,
     /// `num6`: the mode at the start of the frame. The tail (8g1i) compares it with the mode after the chain.
     pub previous_mode: i32,
     /// The mode at the end of the chain (the tail reads it).
@@ -967,6 +969,8 @@ pub(crate) struct FrameCtx<'a> {
     pub draws: Vec<MenuDraw>,
     pub events: Vec<MenuEvent>,
     pub items: MenuItems,
+    /// `UILinkPointNavigator.Shortcuts` writes of the frame (plan 71, 9c6b: mode 17's row 0 focus).
+    pub shortcuts: Vec<crate::link_points::ShortcutsOut>,
     /// `flag5`: the back button this frame (`BackButtonInUse && !BackButtonLock`), cleared when a branch consumes it.
     pub back: bool,
     /// `netMode` as the frame sees it (a branch writes it).
@@ -1253,6 +1257,7 @@ pub fn menu_frame_with(state: &mut MenuState, input: &MenuInput, rng: &mut dyn M
         draws: Vec::new(),
         events: Vec::new(),
         items: MenuItems::new(input.screen_width / 2),
+        shortcuts: Vec::new(),
         back: input.back_button_in_use && !input.back_button_lock,
         net_mode: input.net_mode,
         local_server_running: input.local_server_running,
@@ -1304,6 +1309,7 @@ pub fn menu_frame_with(state: &mut MenuState, input: &MenuInput, rng: &mut dyn M
         draws: ctx.draws,
         events: ctx.events,
         items: ctx.items,
+        shortcuts: ctx.shortcuts,
         previous_mode,
         mode_after_chain,
         unhandled_mode,

@@ -130,7 +130,7 @@ pub struct CraftWordFacts {
 }
 
 /// The caller's snapshot of the values the helpers read (one per call). Each field names its C# read.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct LinkFacts {
     /// `CanExecuteInputCommand()` = `PlayerInput.AllowExecutionOfGamepadInstructions` (cs 100-103).
     pub allow_gamepad_instructions: bool,
@@ -258,6 +258,74 @@ pub struct LinkFacts {
     /// `Main.npc[i].FullName` for the NPC indices the page 6 text reads (`NPCS_HoveredBanner`, `NPCS_SelectedNPC`).
     /// A missing index reads as the empty name: the caller fills the NPCs it has.
     pub npc_full_names: HashMap<i32, String>,
+}
+
+/// The caller's facts before any read. `talk_npc` starts at -1 (`Player.talkNPC`, cs 2240 reads it as "no NPC"),
+/// every other field is its type's default.
+impl Default for LinkFacts {
+    fn default() -> Self {
+        LinkFacts {
+            talk_npc: -1,
+            allow_gamepad_instructions: Default::default(),
+            chest: Default::default(),
+            hair_window: Default::default(),
+            npc_shop: Default::default(),
+            player_inventory: Default::default(),
+            creative_menu_enabled: Default::default(),
+            new_crafting_ui_visible: Default::default(),
+            in_pip_banner: Default::default(),
+            tile_entity: Default::default(),
+            menu_ui_state: Default::default(),
+            menu_ui_has_back_button: Default::default(),
+            active_ui_state: Default::default(),
+            menu_multiplayer: Default::default(),
+            thumbstick_left: Default::default(),
+            interface_deadzone_x: Default::default(),
+            override_point: Default::default(),
+            mouse_item_type: Default::default(),
+            highlighted: Default::default(),
+            slot_points: Default::default(),
+            rec_start: Default::default(),
+            available_recipes: Default::default(),
+            recipes: Default::default(),
+            has_locked_inventory: Default::default(),
+            key_status: Default::default(),
+            virtual_keyboard_can_submit: Default::default(),
+            in_reforge_menu: Default::default(),
+            journey_mode: Default::default(),
+            creative_menu_blocked: Default::default(),
+            equip_page: Default::default(),
+            settings_button_pushed_to_side: Default::default(),
+            should_pvp_draw: Default::default(),
+            should_team_select_draw: Default::default(),
+            has_space_for_controller_achievement_advisor: Default::default(),
+            extra_accessory_slots: Default::default(),
+            demon_heart_accessory_shown: Default::default(),
+            old_page: Default::default(),
+            current_page: Default::default(),
+            game_menu: Default::default(),
+            menu_ui_visible: Default::default(),
+            in_game_ui_visible: Default::default(),
+            ingame_options_window: Default::default(),
+            sign_index: Default::default(),
+            social_can_invite: Default::default(),
+            craft_word: Default::default(),
+            chest_or_shop_ui_visible: Default::default(),
+            in_pip_crafting: Default::default(),
+            in_guide_craft_menu: Default::default(),
+            craft_grid_classic: Default::default(),
+            clothes_window: Default::default(),
+            hair_styles_available: Default::default(),
+            reforge_item_type: Default::default(),
+            mouse_item_stack: Default::default(),
+            mouse_item_max_stack: Default::default(),
+            banner_focused_item_type: Default::default(),
+            any_available_banners: Default::default(),
+            housing_cursor_active: Default::default(),
+            housing_tile: Default::default(),
+            npc_full_names: Default::default(),
+        }
+    }
 }
 
 /// The `Main.*` values the helpers read and write, plus the player colours of `Main.player[Main.myPlayer]`. The caller

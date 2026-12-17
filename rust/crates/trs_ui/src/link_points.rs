@@ -25,6 +25,18 @@ impl LinkPointOut {
     }
 }
 
+/// One write to `UILinkPointNavigator.Shortcuts` made by a draw (plan 71, 9c6b). The caller applies it to its navigator
+/// state (trs_input `Shortcuts`) in the order the draw returns them; the draw itself does not touch trs_input.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShortcutsOut {
+    /// `Shortcuts.INGAMEOPTIONS_BUTTONS_LEFT = n` (IngameOptions.cs 197).
+    IngameOptionsButtonsLeft(i32),
+    /// `Shortcuts.INGAMEOPTIONS_BUTTONS_RIGHT = n` (IngameOptions.cs 370 and 1457).
+    IngameOptionsButtonsRight(i32),
+    /// `Shortcuts.OPTIONS_BUTTON_SPECIALFEATURE = n` (IngameOptions.cs 448-1375, Main.cs 50351).
+    OptionsButtonSpecialFeature(i32),
+}
+
 /// `ItemSlot.Draw`'s producer (ItemSlot.cs 2778-2781): `if (gamepadPointForSlot != -1) SetPosition(gamepadPointForSlot,
 /// position + vector * 0.75f)`, with `vector = value.Size() * inventoryScale` (cs 2483; `value` is the slot background texture
 /// the draw picked, so the caller passes its size). `point` is `ItemSlot.GetGamepadPointForSlot(inv, context, slot)` (cs
