@@ -123,3 +123,5 @@ pub mod xna_gen;
 
 #[cfg(test)]
 mod probe_e2;
+#[cfg(test)]
+mod probe_e2d;

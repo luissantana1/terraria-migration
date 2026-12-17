@@ -166,7 +166,7 @@ fn edge_requests(t: &TriggersSet, p: &mut PlayerControls) -> u32 {
 }
 
 /// The hotbar counters at the end of both `CopyInto` variants (TriggersSet.cs 934-944 and 920-926).
-fn hotbar_counters(t: &mut TriggersSet, ctx: &ControlsCtx) {
+pub(crate) fn hotbar_counters(t: &mut TriggersSet, ctx: &ControlsCtx) {
     let flag = t.hotbar_plus() || t.hotbar_minus();
     if flag {
         t.hotbar_hold_time += 1;
