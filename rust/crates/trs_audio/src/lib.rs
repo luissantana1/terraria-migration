@@ -12,9 +12,12 @@ pub mod ids;
 pub mod legacy_player;
 pub mod legacy_player_b;
 pub mod backend;
+pub mod decide_music;
+pub mod decide_music_tow;
 pub mod engine;
 pub mod env;
 pub mod mixer;
+pub mod music_scene;
 pub mod music_cue;
 pub mod music_state;
 pub mod music_system;
@@ -22,6 +25,9 @@ pub mod slots;
 pub mod styles;
 pub mod tracked;
 pub mod update_audio;
+pub mod windy_day;
+#[cfg(test)]
+mod decide_tests;
 #[rustfmt::skip]
 mod ids_gen;
 
