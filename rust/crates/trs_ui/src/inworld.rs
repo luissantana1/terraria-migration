@@ -2364,7 +2364,7 @@ fn try_get_buff_time(p: &BarPlayer, ui: &BarsUi, slot: usize) -> Option<i32> {
 
 /// `Main.DrawBuffIcon` (Main.cs 44222): the icon in the buff's alpha, its text (the handler's, else the duration when over 2
 /// ticks' seconds), and the hover that raises the alpha, the click request and the alpha's clamp.
-fn draw_buff_icon(
+pub(crate) fn draw_buff_icon(
     batch: &mut UiBatch,
     assets: &Assets,
     fonts: &TextFonts,

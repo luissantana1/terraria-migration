@@ -35,6 +35,10 @@ pub enum ShortcutsOut {
     IngameOptionsButtonsRight(i32),
     /// `Shortcuts.OPTIONS_BUTTON_SPECIALFEATURE = n` (IngameOptions.cs 448-1375, Main.cs 50351).
     OptionsButtonSpecialFeature(i32),
+    /// `Shortcuts.BUFFS_DRAWN = n` (Main.cs 42233, the EquipPage 2 buff block, plan 71 9c4d part F).
+    BuffsDrawn(i32),
+    /// `Shortcuts.BUFFS_PER_COLUMN = n` (Main.cs 42234, the EquipPage 2 buff block, plan 71 9c4d part F).
+    BuffsPerColumn(i32),
 }
 
 /// `ItemSlot.Draw`'s producer (ItemSlot.cs 2778-2781): `if (gamepadPointForSlot != -1) SetPosition(gamepadPointForSlot,

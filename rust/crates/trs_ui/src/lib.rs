@@ -3,6 +3,7 @@
 //! sprite layer that draws it is `trs_render::ui`.
 
 pub mod buff_tooltip;
+pub mod equip_page_buffs;
 pub mod chat;
 pub mod chat_glyph;
 pub mod chat_helper;
