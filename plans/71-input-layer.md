@@ -5478,3 +5478,76 @@ order in those rows, not the page rules. No vanilla difference was accepted.
 **Handoff:** trace the navigator's enter and leave calls in the `banners_small` and `banners_big` rows (first differing lines:
 the `page=9 current` line of `banners_small`, the `page=23 valid` line of `banners_big`), then commit the probe setters
 with the run C3 probe commit.
+
+## Probe run C3 status (2026-12-17)
+
+Scope: the pages left open by probe run C (the armour, PVP, info accessories, tabs, inventory, coins and shop pages, the
+read-back differences and pages 1001 and 1003). Scratch only: the probe built from the real `csharp/` and `host/` sources into
+a scratch folder (`probeC/dbg`, the build script copied with `OUT` changed; the run folder a scratch copy of the Mono run folder
+with `UiLinkProbe.exe` and its launcher); no real saves, no sandbox, no real `input profiles.json`. `pgrep` clean after the runs.
+The other probe agent's uncommitted hunks in `UiLinkProbe.cs` (banner, hair and crafting-grid setters) and `pages_inventory.rs`
+(the page 24 enter) were present during the runs and are NOT in the code commit: they stay with that agent to commit. Code commit 244d6aa (explicit paths: `UiLinkProbe.cs`, `ui_link_pages_script.tsv`, `links_initializer.rs`,
+`pages_equipment.rs`, `pages_inventory.rs`, `tools/ui-pages-check.py`), built on c369ebf. This status: a second commit.
+
+**Causes and fixes (decided from the C#; no vanilla difference accepted)**
+1. Shop row (page 0 valid 0, left 24) and the other rows after `chest_new_crafting`: `ResetBase` closes an open crafting UI
+   (`CloseNewCrafting`), and `NewCraftingUI.Close` sets `Main.playerInventory = false` (NewCraftingUI.cs 874). The base set
+   `playerInventory = true` before that call, so every row after a crafting row started with the inventory closed. The base
+   value is now set after the close (probe fix). This was the "source not found" of run C: not a shop effect (instrumented run,
+   `[dbg]` lines in scratch: inventory false right after `ResetBase`).
+2. The menu rows leaked into later rows: `talkNPC` (into `options_left`, which made page 1003 valid), the options window (into
+   `creative_menu`, which made page 1001 valid), the options category, the navigator's `CurrentPage`, the NPC chat and options
+   shortcuts. `ResetBase` now sets their start values (UILinkPointNavigator.cs 22-28, Main.cs, IngameOptions.category 0).
+3. Advisor (pages 16, 17, 3, 8): the cards are made as vanilla does (Main.cs 11030-11031: `AchievementInitializer.Load`, then
+   `AchievementAdvisor.Initialize`), kept as the start list; the `advisor` key puts them back (1) or empties the list (0). So the
+   advisor is reachable, not unreachable as run C said. The space rule (Main.cs 3019-3031) is derived in the fixture.
+4. `extra` (page 3 menu rows, page 8 `up` 108 vs 107, page 16/17 rights): vanilla shows the master mode slot while `Main.gameMenu`
+   is on (Player.cs 12930-12939, classic mode), so the count is 1 in the menu rows with the setting at 0. The fixture derives the
+   shown count (`extra_slots_shown`, used by pages 3, 8, 16, 17 and the info rule); the probe key stays the armour-type setting.
+5. `in_pip` (page 8 reforge `right` 9 vs 23, the creative and craft rows): `PipsCurrentPage` is public and is now set by the key
+   (Banners for 1, Recipes at base, Main.cs 1796, 2941-2950). The fixture sets `InPipCrafting` to `!in_pip` (Main.cs 2929-2938).
+6. `creative_blocked` (read-back, 15 rows, and page 0 row 40 on `journey_blocked`): derived from `CreativeUI.Blocked`
+   (CreativeUI.cs 47-64) in the fixture (`creative_menu_blocked_rule`). The TSV row `journey_blocked` now sets `talk=5` (a talk
+   NPC blocks), not the key; the Rust test `page0_journey...` uses the same state.
+7. Comparer (`tools/ui-pages-check.py`): read-backs were matched by row name, and `rack` names two rows (the first row's expected
+   `builder` came from the second). Now matched by TSV position, and the expected values are derived where vanilla derives them
+   (`extra`, `creative_blocked`, `advisor`).
+
+**Results** (`tools/ui-pages-check.py`, 57 rows per page; before = run C table)
+
+| Page | Rows before | Rows now | Fix | Residual |
+|---|---|---|---|---|
+| 0 inventory | 52/57 | 57/57 | 1, TSV `journey_blocked` (`talk=5`) | none |
+| 1 coins | 54/57 | 57/57 | 1 | none |
+| 3 armour | 40/57 | 57/57 | 3, 4 | none |
+| 8 tabs | 50/57 | 57/57 | 4, 5 | none |
+| 13 shop | 56/57 | 57/57 | 1 | none |
+| 16 PVP | 48/57 | 57/57 | 3, 4 | none |
+| 17 info accessories | 23/57 | 57/57 | 3, 4 | none |
+| 1001 options left | 55/57 | 57/57 | 2 | none |
+| 1003 NPC chat | 54/57 | 57/57 | 2 | none |
+| 1005 creative menu | 55/57 | 57/57 | 2, 6 | none |
+
+Read-back: 1,176 keys, 0 differ (was 27). Whole dump: 44 of the 57 state rows are equal in full; the other 13 differ only on
+pages 9 and 23 (no differing line on any other page in any row). Page 9 (`current` 1500 vs 1501 in 13 rows from
+`banners_small`) and page 23 (`left` 0 vs 8, `valid` in 13 rows from `banners_big`) still differ; both are in the other probe
+agent's scope (craft small, banners) and are not changed here.
+
+**Tests:** `timeout 500 cargo test --release --lib -p trs_input`: 745 passed, 0 failed, 4 ignored (on the working tree at the time
+of this status, which includes the other agent's commit c369ebf). New tests in `links_initializer.rs`: `creative_menu_blocked_follows_the_anchor_chest_and_talk_rule`,
+`extra_slots_shown_adds_the_master_slot_in_the_menu`, `advisor_space_rule_needs_a_card_and_not_side_with_nine_info`. The
+`craft_small_update_with_forty_recipes_in_the_classic_grid` test failed once in the working tree (its `reset_base` carried an
+uncommitted `in_pip_crafting: true`); it passes now that the other agent's commit is in. `cargo build --release --workspace` was
+not rerun for this status. The probe built with `csc` (0 errors) both from the working tree and from the staged `UiLinkProbe.cs`.
+
+**Not run:** the Rust dump and the vanilla probe were run as the probe-run brief allows (scratch only); no hash, sweep, play or
+live run. The commit was made from staged blobs (HEAD plus my hunks only, because the other agent's hunks share three files); the
+staged `pages_inventory.rs` was not built alone.
+
+**Open questions**
+1. `in_pip` also sets `InPipCrafting` in the fixture (`!in_pip`). The other probe agent's page 9 rows depend on `in_pip_crafting`;
+   they should check that their `craft_40_pip` row (TSV, c369ebf side) still means what it says.
+2. The uncommitted hunks in `UiLinkProbe.cs` (banner and hair helpers) belong to the other agent; they were not committed here.
+
+**Handoff:** pages 0, 1, 3, 8, 13, 16, 17, 1001, 1003 and 1005 match, read-backs match. The residual is pages 9 and 23 (13 rows
+each), the other probe agent's pages; start from `banners_small` (page 9 `current`) and `banners_big` (page 23 `left`/`valid`).
