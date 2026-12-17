@@ -118,6 +118,7 @@ pub mod slot;
 pub mod sliders;
 pub mod text;
 pub mod textdraw;
+pub mod stack_to_chests;
 pub mod style;
 pub mod tree;
 pub mod big_progress_bar;

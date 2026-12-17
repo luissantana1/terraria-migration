@@ -21,6 +21,46 @@ use crate::achievement_data::{icon_frame, AchievementIn, FavoriteColor, LOCKED_O
 use crate::achievement_item::AdvisorCard;
 use crate::draw::Assets;
 use crate::bestiary_options::Rgba;
+use crate::link_points::LinkPointOut;
+
+/// The inventory caller's values for the advisor's card and its link point (`Main.DrawInventory`, Main.cs 42300-42316). The caller
+/// computes them in its slot loop (vanilla's locals), and passes them in: the card position and the link point come from them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AdvisorSlotIn {
+    /// `num41` = `screenWidth - 64 - 28` (Main.cs 42303).
+    pub num41: i32,
+    /// `num42` at the card call, after the `num35` add for slots above 2 (Main.cs 42305-42309).
+    pub num42: i32,
+    /// `inventoryScale` (0.85 as `DrawInventory` sets it, Main.cs 41904).
+    pub inventory_scale: f32,
+    /// `num39 == num38`: this row is the advisor's row (the caller's slot counter).
+    pub is_advisor_row: bool,
+    /// `_achievementAdvisor.CanDrawAboveCoins` (see [`can_draw_above_coins`]).
+    pub can_draw_above_coins: bool,
+}
+
+/// The advisor card's position in the inventory: `(num41 - 10 - 47 - 47 - 14 - 14, num42 + 8)` (Main.cs 42314-42315), the argument
+/// of `DrawOneAchievement` (large false) and the base of the link point.
+pub fn inventory_card_position(input: &AdvisorSlotIn) -> [f32; 2] {
+    [(input.num41 - 10 - 47 - 47 - 14 - 14) as f32, (input.num42 + 8) as f32]
+}
+
+/// Whether `DrawInventory` draws the inventory card and records its link point: the advisor's row, and no `CanDrawAboveCoins`
+/// (Main.cs 42308).
+pub fn draws_inventory_card(input: &AdvisorSlotIn) -> bool {
+    input.is_advisor_row && !input.can_draw_above_coins
+}
+
+/// `UILinkPointNavigator.SetPosition(1570, card + Vector2(20f) * inventoryScale)` (Main.cs 42316), in the same gate as the card
+/// draw. It is recorded whether or not the card has a card to show (`DrawOneAchievement` may draw nothing).
+pub fn inventory_link_point(input: &AdvisorSlotIn) -> Option<LinkPointOut> {
+    if !draws_inventory_card(input) {
+        return None;
+    }
+    let p = inventory_card_position(input);
+    let off = 20.0 * input.inventory_scale;
+    Some(LinkPointOut { id: 1570, position: [p[0] + off, p[1] + off] })
+}
 
 /// `Initialize`'s card order (AchievementAdvisor.cs 201-236).
 pub const ADVISOR_ORDER: [&str; 36] = [
@@ -407,5 +447,52 @@ mod tests {
         assert!(!can_draw_above_coins(1000, false, true));
         assert!(!can_draw_above_coins(999, false, false));
         assert!(!can_draw_above_coins(1280, true, false));
+    }
+
+    /// The inventory row of the advisor at screen 1152 (num41 = 1060), num42 = 108, inventoryScale 0.85.
+    fn slot(num41: i32, num42: i32, row: bool, above: bool) -> AdvisorSlotIn {
+        AdvisorSlotIn { num41, num42, inventory_scale: 0.85, is_advisor_row: row, can_draw_above_coins: above }
+    }
+
+    #[test]
+    fn the_card_position_and_the_link_point_are_the_hand_values() {
+        // 1060 - 10 - 47 - 47 - 14 - 14 = 928; 108 + 8 = 116; the point adds 20 * 0.85 = 17 on each axis.
+        let s = slot(1060, 108, true, false);
+        assert_eq!(inventory_card_position(&s), [928.0, 116.0]);
+        let p = inventory_link_point(&s).expect("the advisor row records 1570");
+        assert_eq!(p.id, 1570);
+        assert!((p.position[0] - 945.0).abs() < 1e-3 && (p.position[1] - 133.0).abs() < 1e-3, "{:?}", p.position);
+    }
+
+    #[test]
+    fn the_link_point_stores_the_hand_values_at_three_ui_scales() {
+        let p = inventory_link_point(&slot(1060, 108, true, false)).unwrap();
+        for (ui, want) in [(1.0_f32, [945.0, 133.0]), (1.5, [1417.5, 199.5]), (2.0, [1890.0, 266.0])] {
+            let got = p.stored(ui);
+            assert!((got[0] - want[0]).abs() < 1e-2 && (got[1] - want[1]).abs() < 1e-2, "ui {ui}: {got:?}");
+        }
+    }
+
+    #[test]
+    fn the_position_follows_the_screen_width_not_the_ui_scale() {
+        // Screen 1280: num41 = 1188, so x = 1056 and the point x = 1073.
+        let p = inventory_link_point(&slot(1188, 108, true, false)).unwrap();
+        assert!((p.position[0] - 1073.0).abs() < 1e-3 && (p.position[1] - 133.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn other_rows_and_the_above_coins_layout_record_nothing() {
+        assert_eq!(inventory_link_point(&slot(1060, 108, false, false)), None);
+        assert_eq!(inventory_link_point(&slot(1060, 108, true, true)), None);
+        assert!(!draws_inventory_card(&slot(1060, 108, true, true)));
+    }
+
+    #[test]
+    fn the_record_stays_when_no_card_has_to_be_shown() {
+        // `DrawOneAchievement` may draw nothing (every card done), but vanilla still sets the point.
+        let list: Vec<AchievementIn> = ADVISOR_ORDER.iter().enumerate().map(|(i, n)| ach(n, i as i32, true)).collect();
+        let adv = AchievementAdvisor::new(&list);
+        assert!(!adv.has_available_card(&list, false, false));
+        assert!(inventory_link_point(&slot(1060, 108, true, false)).is_some());
     }
 }
