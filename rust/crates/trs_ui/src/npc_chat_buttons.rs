@@ -15,6 +15,7 @@ use trs_render::ui::{Dst, UiBatch, UiError};
 
 use crate::chat::{color_lerp, string_size_of_text, Rgba, BLACK, WHITE};
 use crate::draw::Assets;
+use crate::link_points::LinkPointOut;
 use crate::npc_chat_panel::button_lines;
 use crate::slot::{draw_item_coin, SlotDrawError};
 use crate::textdraw::{draw_border_string_four_way, draw_colored_string, draw_colored_string_shadow, FontId, TextFonts};
@@ -115,12 +116,19 @@ pub struct ButtonsOut {
     pub rects: Vec<[i32; 4]>,
     /// A label whose tags the parser refused (a blocked tag): nothing is drawn for it and its width is 0 in the layout.
     pub blocked_label: Option<usize>,
+    /// `UILinkPointNavigator.SetPosition(2500 + num, rectangle.Center)` for each button, in order (NPCChatPanel.cs 134; added by
+    /// 9c6). The position is the hit rectangle's centre before the hover offset; the caller converts it with `set_position`.
+    pub link_points: Vec<LinkPointOut>,
+    /// `Shortcuts.NPCCHAT_ButtonsNew = true` (NPCChatPanel.cs 90), set on every draw.
+    pub npcchat_new: bool,
+    /// `Shortcuts.NPCCHAT_ButtonsCount = _interactions.Count` (NPCChatPanel.cs 91).
+    pub npcchat_count: i32,
 }
 
 /// `DrawButtons` (NPCChatPanel.cs 88-162) for the caller's choices. Returns the out events and the rectangles; the client state
 /// (`state.last_hovered`) is updated as vanilla's `_lastHovered` (the sound rule at 157-161).
 pub fn draw_choice_buttons(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, input: &ButtonsIn, state: &mut ButtonsState) -> Result<ButtonsOut, SlotDrawError> {
-    let mut out = ButtonsOut::default();
+    let mut out = ButtonsOut { npcchat_new: true, npcchat_count: input.choices.len() as i32, ..Default::default() };
     let lines = button_lines(input.choices.len());
     let [px, py, _pw, ph] = input.panel;
     // vector = panelArea.BottomLeft() + (30, -22 * lines + max(0, 2 * (lines - 1)) - 4).
@@ -150,6 +158,8 @@ pub fn draw_choice_buttons(batch: &mut UiBatch, assets: &Assets, fonts: &TextFon
         let rw = (sx0 * num4) as i32;
         let rect = [rx, ry, rw, ROW_HEIGHT];
         out.rects.push(rect);
+        // NPCChatPanel.cs 134: the centre of `rectangle` (X + Width / 2, Y + Height / 2, integer division as XNA's Center).
+        out.link_points.push(LinkPointOut { id: 2500 + num as i32, position: [(rx + rw / 2) as f32, (ry + ROW_HEIGHT / 2) as f32] });
         let hover = input.mouse[0] >= rx && input.mouse[0] < rx + rw && input.mouse[1] >= ry && input.mouse[1] < ry + ROW_HEIGHT;
         let scale_base = if hover { SCALE_HOVER } else { SCALE_IDLE };
         let scale = scale_base * num4;
@@ -280,6 +290,31 @@ mod tests {
             g_fade: 255,
             disco: [0, 0, 0],
         }
+    }
+
+    #[test]
+    fn each_button_records_its_centre_as_point_2500_plus_its_index() {
+        let a = assets();
+        let f = fonts(&mut a.clone());
+        let choices: Vec<Choice> = (0..5).map(|i| choice(i, "Shop")).collect();
+        let p = panel(choices.len());
+        let mut batch = begun();
+        let mut st = ButtonsState::default();
+        let out = draw_choice_buttons(&mut batch, &a, &f, &input(p, &choices), &mut st).unwrap();
+        assert_eq!(out.link_points.len(), 5);
+        assert!(out.npcchat_new);
+        assert_eq!(out.npcchat_count, 5);
+        for (i, lp) in out.link_points.iter().enumerate() {
+            let r = out.rects[i];
+            assert_eq!(lp.id, 2500 + i as i32);
+            assert_eq!(lp.position, [(r[0] + r[2] / 2) as f32, (r[1] + ROW_HEIGHT / 2) as f32]);
+            // The stored value at the three UI scales is the position times the scale (LinkPointOut::stored, cs 479).
+            for scale in [1.0_f32, 1.5, 2.0] {
+                assert_eq!(lp.stored(scale), [lp.position[0] * scale, lp.position[1] * scale]);
+            }
+        }
+        // Row two starts 22 lower: the fifth button's centre y is the first row's plus 22.
+        assert_eq!(out.link_points[4].position[1], out.link_points[0].position[1] + ROW_HEIGHT as f32);
     }
 
     #[test]

@@ -91,6 +91,7 @@ pub mod pages_equipment;
 pub mod pages_equipment_text;
 pub mod pages_containers;
 pub mod pages_crafting;
+pub mod pages_menus;
 pub mod pages_world;
 pub mod player_input_profiles;
 pub mod preferences;

@@ -1,7 +1,8 @@
 # plan 71, T3 page fixture (sub-steps 9c4a, 9c4b and 9c5): pages 0 inventory, 1 coins, 2 ammo, 3 armor, 7 equipment, 8 tabs,
 # 16 PVP, 17 info accessories, 18 builder accessories, 19 buffs, 20 display doll, 21 hat rack, and (9c5) 4 chest, 5 reforge,
 # 6 NPC housing, 9 craft small, 10 craft big, 11 and 12 hair, 13 NPC shop, 14 and 15 clothes, 22 and 23 banner claiming,
-# 24 new crafting, of UILinksInitializer.Load (25 pages in id order).
+# 24 new crafting, and (9c6) 1000 main menu, 1003 NPC chat, 1001 and 1002 in-game options, 1004 fancy UI, 1005 creative menu,
+# of UILinksInitializer.Load (31 pages in id order: 0-24, then 1000-1005).
 # Read by UiLinkProbe.cs (UI_LINK_PAGES_SCRIPT, the [ui-pages] lines) and by rust/crates/trs_input/src/pages_inventory.rs
 # (run_page_script, SCRIPT_PAGE_IDS). Format:
 #   init                          the twelve pages as Load leaves them (no Update yet)
@@ -77,3 +78,11 @@ state hair_style_list hair=1 hair_styles=7 hair_start=0
 state hair_colour hair=1
 state clothes_style clothes=1
 state clothes_colour clothes=1 sel_clothes=2
+# 9c6 rows (pages 1000-1005). Read-back only in the probe: menu_ui, in_game_ui, social_invite, bestiary (the rows avoid them).
+state menu_open game_menu=1
+state menu_escape game_menu=1 escape=1
+state npc_chat_grid talk=5 npc_buttons_new=1 npc_buttons_count=5
+state npc_chat_old talk=5 npc_buttons_right=1 npc_buttons_right2=1
+state options_left ingame_options=1 options_left=3 current_page=1001 category=2
+state options_right ingame_options=1 options_right=4 current_page=1002 override=-1
+state creative_menu player_inventory=1 creative_enabled=1

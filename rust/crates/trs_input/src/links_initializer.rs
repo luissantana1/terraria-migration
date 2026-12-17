@@ -211,6 +211,21 @@ pub struct LinkFacts {
     /// `UILinkPointNavigator.OldPage` (`public static int OldPage = 1000`, UILinkPointNavigator.cs 89), read by the page 8
     /// `EnterEvent` (cs 1133-1146: `OldPage != 3`, `!= 7`). The caller sets it; the C# start value is 1000.
     pub old_page: i32,
+    /// `UILinkPointNavigator.CurrentPage` at the call (the caller's copy; the menu pages' `TravelEvent` reads it, cs 1475-1480).
+    pub current_page: i32,
+    /// `Main.gameMenu` (the main menu pages 1000 and 1003's gates, cs 118, 110; set by the menu state).
+    pub game_menu: bool,
+    /// `Main.MenuUI.IsVisible` (page 1000 gate, cs 124-125; the fancy UI pages 1004 and 1005, cs 2009-2010 of the menu).
+    pub menu_ui_visible: bool,
+    /// `Main.InGameUI.IsVisible` (pages 1001 and 1004 gates, cs 1488, 1914).
+    pub in_game_ui_visible: bool,
+    /// `Main.ingameOptionsWindow` (pages 1001 and 1002 gates, cs 1490, 1563).
+    pub ingame_options_window: bool,
+    /// `Main.LocalPlayer.sign` (the index of the sign being read, -1 for none; page 1003 gate, cs 191-192).
+    pub sign_index: i32,
+    /// `SocialAPI.Network != null && SocialAPI.Network.CanInvite()` (page 1001 update, cs 1515-1516). Social is not in 1.0
+    /// (plan 70, 15b), so the caller's value is false.
+    pub social_can_invite: bool,
     /// The kind 11 facts word inputs that are not `Main` state (see [`CraftWordFacts`]).
     pub craft_word: CraftWordFacts,
     // ----- 9c5: pages 4, 5, 6, 9-15, 22-24 (UILinksInitializer.cs 660-1897, 1954-2066) -----
@@ -280,6 +295,14 @@ pub struct MainState {
     pub was_dragging_player_audio: bool,
     /// `Player.voicePitchOffset` of the local player (page 15 update, cs 1868).
     pub voice_pitch_offset: f32,
+    /// `Main.inputTextEscape` (page 1000 update, cs 116-120: read and cleared by the handler).
+    pub input_text_escape: bool,
+    /// `Main.npcChatRelease` (page 1003 leave, cs 190).
+    pub npc_chat_release: bool,
+    /// `Main.mouseLeftRelease` (page 1002 enter, cs 1569-1570).
+    pub mouse_left_release: bool,
+    /// `IngameOptions.category` (pages 1001 and 1002; set by the travel and the update, read by the enter, cs 1475-1477, 1526).
+    pub ingame_options_category: i32,
     /// `Main.hBar`, `sBar`, `lBar`, `aBar` (cs 2393-2519).
     pub h_bar: f32,
     pub s_bar: f32,
@@ -411,6 +434,11 @@ pub struct LinkHostOut {
     pub lock_tile_interactions: u32,
     /// `Player.PlayHurtSound()` calls (Player.cs 38955; page 15 cs 1878). The sound itself is the caller's.
     pub hurt_sounds: u32,
+    /// `PlayerInput.GamepadAllowScrolling = true` (the menu and fancy UI pages' first update, cs 111-113, 1906-1908).
+    pub gamepad_allow_scrolling: bool,
+    /// `UILinkPointNavigator.ChangePage(id)` calls made by the page handlers, in order (added by 9c6; the menu pages 1001,
+    /// 1002, 1004 and 1005). The caller's navigator applies them after the handler, as `ChangePage` does.
+    pub page_requests: Vec<i32>,
 }
 
 /// The host the 9c4+ page handlers downcast to (`LinkEnv::host`). The caller builds it once, sets `facts` before each

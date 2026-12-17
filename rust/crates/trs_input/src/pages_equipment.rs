@@ -1087,7 +1087,7 @@ mod tests {
         let lines = crate::pages_inventory::run_page_script(SCRIPT).expect("the script runs");
         let headers: Vec<&String> = lines.iter().filter(|l| l.starts_with("page=")).collect();
         // Each state row and the init dump list the 25 pages (the twelve of 9c4a-9c4b and the thirteen of 9c5).
-        assert_eq!(headers.len() % 25, 0);
+        assert_eq!(headers.len() % 31, 0);
         assert!(lines.iter().any(|l| l.starts_with("page=4 default=400")), "the chest page (9c5) is dumped");
         assert!(lines.iter().any(|l| l.starts_with("page=7 default=180")));
         assert!(lines.iter().any(|l| l.starts_with("page=20 default=5100")));

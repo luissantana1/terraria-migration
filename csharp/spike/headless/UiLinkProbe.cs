@@ -82,8 +82,8 @@ public static class UiLinkProbeProgram
 	}
 
 	// The same ids as pages_inventory.rs SCRIPT_PAGE_IDS.
-	// The twelve pages of 9c4a-9c4b and the thirteen of 9c5 (added 2026-12-17; the Rust side is SCRIPT_PAGE_IDS, id order).
-	private static readonly int[] PageIds = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24 };
+	// The twelve pages of 9c4a-9c4b, the thirteen of 9c5 and the six menu pages of 9c6 (1000-1005; the Rust side is SCRIPT_PAGE_IDS, id order).
+	private static readonly int[] PageIds = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 1000, 1001, 1002, 1003, 1004, 1005 };
 
 	private static void RunPages(string path)
 	{
@@ -237,9 +237,41 @@ public static class UiLinkProbeProgram
 				case "buffs_per_column": UILinkPointNavigator.Shortcuts.BUFFS_PER_COLUMN = n; break;
 				case "npcs_total": UILinkPointNavigator.Shortcuts.NPCS_IconsTotal = n; break;
 				case "npcs_per_column": UILinkPointNavigator.Shortcuts.NPCS_IconsPerColumn = n; break;
+				// 9c6 (the menu pages). Settable: the Main and navigator statics, IngameOptions.category, the local player's
+				// talkNPC (private setter, reflection) and sign, and the Shortcuts of the NPC chat and the options.
+				case "talk": SetMember(Terraria.Main.LocalPlayer, "talkNPC", n); break;
+				case "sign": Terraria.Main.LocalPlayer.sign = n; break;
+				case "game_menu": Terraria.Main.gameMenu = n != 0; break;
+				case "ingame_options": Terraria.Main.ingameOptionsWindow = n != 0; break;
+				case "current_page": UILinkPointNavigator.CurrentPage = n; break;
+				case "category": IngameOptions.category = n; break;
+				case "escape": Terraria.Main.inputTextEscape = n != 0; break;
+				case "npc_chat_release": Terraria.Main.npcChatRelease = n != 0; break;
+				case "mouse_left_release": Terraria.Main.mouseLeftRelease = n != 0; break;
+				case "override": UILinkPointNavigator.OverridePoint = n; break;
+				case "npc_buttons_new": UILinkPointNavigator.Shortcuts.NPCCHAT_ButtonsNew = n != 0; break;
+				case "npc_buttons_count": UILinkPointNavigator.Shortcuts.NPCCHAT_ButtonsCount = n; break;
+				case "npc_buttons_right": UILinkPointNavigator.Shortcuts.NPCCHAT_ButtonsRight = n != 0; break;
+				case "npc_buttons_right2": UILinkPointNavigator.Shortcuts.NPCCHAT_ButtonsRight2 = n != 0; break;
+				case "options_left": UILinkPointNavigator.Shortcuts.INGAMEOPTIONS_BUTTONS_LEFT = n; break;
+				case "options_right": UILinkPointNavigator.Shortcuts.INGAMEOPTIONS_BUTTONS_RIGHT = n; break;
+				case "options_special": UILinkPointNavigator.Shortcuts.OPTIONS_BUTTON_SPECIALFEATURE = n; break;
+				// Read-back only (computed by the game; the Rust side takes them from its own facts): the menu and in-game UI
+				// visibility, social invites, the bestiary state.
+				case "menu_ui": case "in_game_ui": case "social_invite": case "bestiary": break;
 				default: throw new InvalidOperationException("unknown state key " + kv.Key);
 			}
 		}
+	}
+
+	// Sets a field or a property (also one with a private setter) of an object by name.
+	private static void SetMember(object target, string name, object value)
+	{
+		var type = target.GetType();
+		var field = type.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+		if (field != null) { field.SetValue(target, value); return; }
+		var property = type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+		property.GetSetMethod(true).Invoke(target, new[] { value });
 	}
 
 	private static string ReadBack()

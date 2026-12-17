@@ -19,7 +19,7 @@ use std::any::Any;
 
 use crate::gamepad_ids_gen::page;
 use crate::link_navigator::{new_shared_shortcuts, TileEntityKind, UiLinkNavigator};
-use crate::links_initializer::{LinkFacts, LinkHost};
+use crate::links_initializer::{ActiveUiState, LinkFacts, LinkHost};
 use crate::pages_inventory_text::{attach_armor_texts, attach_ammo_texts, attach_coins_texts, attach_inventory_texts};
 use crate::ui_link::{LinkEnv, UILinkPage, UILinkPoint};
 
@@ -36,7 +36,11 @@ impl LinkEnv for PageEnv {
     fn change_point(&mut self, point_id: i32) {
         self.host.out.point_requests.push(point_id);
     }
-    fn change_page(&mut self, _page_id: i32) {}
+    fn change_page(&mut self, page_id: i32) {
+        // Added by 9c6: the menu pages' `ChangePage` calls (1001 to 1002 and 1004, 1002 to 1001, 1005 and 1004) are
+        // recorded like the point requests; the caller's navigator applies them after the handler.
+        self.host.out.page_requests.push(page_id);
+    }
     fn host(&mut self) -> &mut dyn Any {
         &mut self.host
     }
@@ -507,14 +511,24 @@ pub fn register_inventory_pages(nav: &mut UiLinkNavigator, host: &LinkHost) {
     nav.register_page(armor_page(host), page::ARMOR, true);
 }
 
-/// The ids of the pages the T3 page script dumps, in id order: 0-3 (this file) and 7, 8, 16-21 (`pages_equipment`).
-/// The pages of the T3 page script, in id order: the twelve of 9c4a-9c4b and the thirteen of 9c5 (added by 9c5).
-pub const SCRIPT_PAGE_IDS: [i32; 25] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
+/// The pages of the T3 page script, in id order: the twelve of 9c4a-9c4b, the thirteen of 9c5 and the six of 9c6 (the
+/// menu, NPC chat, in-game options, fancy UI and creative menu pages 1000-1005, added by 9c6).
+pub const SCRIPT_PAGE_IDS: [i32; 31] = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 1000, 1001, 1002, 1003,
+    1004, 1005,
+];
 
 /// A host for the pages with C#'s start values: `chest` -1 (`Player.chest`), the inventory open, the rest 0 or false.
 pub fn new_page_host() -> LinkHost {
     let mut host = LinkHost::new(new_shared_shortcuts());
     reset_base(&mut host);
+    // Added by 9c6: the trigger keys the page handlers read (the menu pages' Inventory and MouseLeft) exist and are released
+    // (`TriggersSet` panics on an unknown key, as `KeyStatus` does).
+    for set in [&mut host.text.triggers.current, &mut host.text.triggers.old, &mut host.text.triggers.just_pressed, &mut host.text.triggers.just_released] {
+        for name in ["Inventory", "MouseLeft", "HotbarMinus", "HotbarPlus", "MouseRight", "SmartCursor", "Grapple"] {
+            set.set_key_bool(name, false);
+        }
+    }
     host
 }
 
@@ -522,11 +536,21 @@ pub fn new_page_host() -> LinkHost {
 pub fn reset_base(host: &mut LinkHost) {
     host.facts = LinkFacts {
         chest: -1,
+        talk_npc: -1,
+        sign_index: -1,
         player_inventory: true,
         old_page: 1000,
         override_point: -1,
         ..LinkFacts::default()
     };
+    // Added by 9c6: the menu state's start values (`Main.inputTextEscape`, `npcChatRelease`, `mouseLeftRelease` false;
+    // `IngameOptions.category` 0; `UILinkPointNavigator.CurrentPage` 0; the menus closed).
+    host.main.input_text_escape = false;
+    host.main.npc_chat_release = false;
+    host.main.mouse_left_release = false;
+    host.main.ingame_options_category = 0;
+    host.out.gamepad_allow_scrolling = false;
+    host.out.page_requests.clear();
     host.out.point_requests.clear();
     let mut sc = host.shortcuts.borrow_mut();
     sc.builderacccount = 0;
@@ -542,6 +566,14 @@ pub fn reset_base(host: &mut LinkHost) {
     sc.craft_icons_per_row = 100;
     sc.craft_icons_per_column = 100;
     sc.craft_current_ingredients_count = 0;
+    // Added by 9c6: the menu fields of `Shortcuts` at their start values (the `Default` of `link_navigator.rs`).
+    sc.npcchat_buttons_new = false;
+    sc.npcchat_buttons_count = 1;
+    sc.npcchat_buttons_right = false;
+    sc.npcchat_buttons_right2 = false;
+    sc.ingameoptions_buttons_left = 0;
+    sc.ingameoptions_buttons_right = 0;
+    sc.options_button_specialfeature = 0;
     drop(sc);
     host.main.num_available_recipes = 0;
     host.main.focus_recipe = 0;
@@ -600,6 +632,28 @@ pub const STATE_KEYS: &[&str] = &[
     "banners",
     "hair_styles",
     "sel_clothes",
+    // 9c6 (pages 1000-1005): the menu, NPC chat, options, fancy UI and creative menu gates and the Main values they write.
+    "talk",
+    "sign",
+    "game_menu",
+    "menu_ui",
+    "in_game_ui",
+    "ingame_options",
+    "social_invite",
+    "current_page",
+    "category",
+    "bestiary",
+    "escape",
+    "npc_chat_release",
+    "mouse_left_release",
+    "override",
+    "npc_buttons_new",
+    "npc_buttons_count",
+    "npc_buttons_right",
+    "npc_buttons_right2",
+    "options_left",
+    "options_right",
+    "options_special",
 ];
 
 /// Applies the base state, then the row's keys (a row is a full description: unlisted keys are at their base value).
@@ -667,6 +721,29 @@ pub fn apply_state(host: &mut LinkHost, values: &[(String, String)]) -> Result<(
             "banners" => f.any_available_banners = flag()?,
             "hair_styles" => f.hair_styles_available = int()?,
             "sel_clothes" => host.main.sel_clothes = int()?,
+            "talk" => f.talk_npc = int()?,
+            "sign" => f.sign_index = int()?,
+            "game_menu" => f.game_menu = flag()?,
+            "menu_ui" => f.menu_ui_visible = flag()?,
+            "in_game_ui" => f.in_game_ui_visible = flag()?,
+            "ingame_options" => f.ingame_options_window = flag()?,
+            "social_invite" => f.social_can_invite = flag()?,
+            "current_page" => f.current_page = int()?,
+            "category" => host.main.ingame_options_category = int()?,
+            "bestiary" => {
+                f.active_ui_state = if flag()? { ActiveUiState::Bestiary } else { ActiveUiState::Other }
+            }
+            "escape" => host.main.input_text_escape = flag()?,
+            "npc_chat_release" => host.main.npc_chat_release = flag()?,
+            "mouse_left_release" => host.main.mouse_left_release = flag()?,
+            "override" => f.override_point = int()?,
+            "npc_buttons_new" => host.shortcuts.borrow_mut().npcchat_buttons_new = flag()?,
+            "npc_buttons_count" => host.shortcuts.borrow_mut().npcchat_buttons_count = int()?,
+            "npc_buttons_right" => host.shortcuts.borrow_mut().npcchat_buttons_right = flag()?,
+            "npc_buttons_right2" => host.shortcuts.borrow_mut().npcchat_buttons_right2 = flag()?,
+            "options_left" => host.shortcuts.borrow_mut().ingameoptions_buttons_left = int()?,
+            "options_right" => host.shortcuts.borrow_mut().ingameoptions_buttons_right = int()?,
+            "options_special" => host.shortcuts.borrow_mut().options_button_specialfeature = int()?,
             other => return Err(format!("unknown state key {other}")),
         }
     }
@@ -757,6 +834,7 @@ pub fn run_page_script(text: &str) -> Result<Vec<String>, String> {
     register_inventory_pages(&mut nav, &env.host);
     crate::pages_equipment::register_equipment_pages(&mut nav, &env.host);
     crate::pages_containers::register_container_pages(&mut nav, &env.host);
+    crate::pages_menus::register_menu_pages(&mut nav, &env.host);
     let ids = SCRIPT_PAGE_IDS;
 
     let mut out = Vec::new();
