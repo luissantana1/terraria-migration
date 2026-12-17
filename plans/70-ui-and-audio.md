@@ -12968,3 +12968,47 @@ Ordered run list steps 0-4 (G1: no oracle run, no game, no play test, no hash). 
 | 4 | `SDL_AUDIODRIVER=dummy cargo test --release -p trs_platform --features audio -- --ignored` | pass | `dummy_driver_opens_and_renders` 1 passed (0.35 s), no audible output | seconds |
 
 Not run: steps 5-10 (oracle sweeps, G3 probes, saves after), play tests, visual and listening checks, hashes. The default workspace test run shows 0 ignored because the one `#[ignore]` test only compiles with `--features audio`.
+
+
+## 8 gate run B (2026-12-17)
+
+Ordered run list steps 5 and 6 (G2 S1-S2 and the 18 earlier fixture and negative sweeps), plus the new fixture. No play test, visual or listening check, hash gate or snapshot/Rust change. Slot copies only (`~/.cache/ref-sandbox-slots/slot1`, `slot2`); processes stopped by themselves (`pgrep` at the end: none). Saves: `md5` of `~/.cache/ref-sandbox-1` and `~/.local/share/Terraria/Worlds/*.wld` after the run is IDENTICAL to `reports/tmp-8-gate/saves-before.txt` (15 files); every run printed `[check] world 36be1e8e59558b175afd4db6303424b8`. Logs: `reports/tmp-8-gate/` (gitignored); chain `reports/tmp-8-gate/gates-8b.sh` (new file, 11 batches of 2 runs, slots 1 and 2, `nice -n 10`, `timeout 600` each), status `gates-b.status` (every line `exit=0`, `CHAIN_8B_DONE`).
+
+### The fixture (code `1e87dfa` and `8825834`; `SimSnapshotSweep.cs` `SnapUiFixture` plus `UiFixtureVerdict`, hook in `SimHost.EndTick` before the publish; no snapshot, Rust or rewriter change)
+`SNAP_UI_FIXTURE=1` (off by default; with it unset nothing runs). Through managed members only (reflection for the private `talkNPC` backing field): the talk NPC (a town NPC, the merchant spawned once with `NPC.NewNPC` if none) and chat text in a 50-tick phase cycle (short, over 1024 bytes, edited), an open, a hovered and an edited sign (a free `Main.sign` slot, long text), two pylons (`PylonSystem.AddForClient`), one revenge marker (`AddMarkerFromReader`, far from every player), a started invasion (`invasionType` 1, `invasionSize` and `invasionSizeStart` 100, `invasionX` 0 so nothing spawns, `invasionProgressMode` 2, `Main.ReportInvasionProgress` at the first tick, every 50 ticks and once more the tick after with identical values, the near flag toggled per phase), the local player's last-death icon row, a town NPC head row and the map scalars (spawn point, the two potion-of-return positions). The sweep prints `snapshot sweep ui fixture (SNAP_UI_FIXTURE): ... non-empty ticks per section ...; report counter A -> B (delta D); NON-EMPTY: all sections` or `VACUOUS: <sections>` and, when vacuous, adds a mismatch (a vacuous run fails). Builds: `tools/build-server.sh` `csc exit=0 errors=0 warnings=710`, `tools/build-host.sh` `csc exit=0 errors=0 warnings=715` (no new warnings). First fixture run said VACUOUS for "long text" (the counter reads the record texts, not the chat text); fixed by making the fixture sign's text long (`8825834`), rerun clean.
+
+### Per-run table (all: `[run-config]` has `ticks=600 cap=300s`, `SIM_LIVE=1 SIM_EFFECTS=1`, the rest `unset` except `PLAYER_LIVE=1` in the two cfx fixture runs, `build=aed8f02f818a` in every run; layout line `[SIM] layout ok ... ui=4293/4293 ... version=59`, no MISMATCH, in every run; exit 0 in every run; 55-81 s each)
+
+| Run (extra env) | Result | Counts / non-vacuity |
+|---|---|---|
+| `ui-sweep` (none) | pass, mismatches 0 | ui ticks 718, 3,241,912 bytes compared; talk, chat, sign, pylon, revenge ticks 0 (VACUOUS), report counter 0; `invasion ticks 718` is the rest value (the server's progress is not -1), near 0 |
+| `ui-sweep-neg` (`SNAP_UI_NEG=1`) | pass (negative fires), mismatches 718 | every tick mismatches, first `ui byte 0 (v55 section) got 255 want 0`, summary ends `(NEG)` |
+| `ui-sweep-fixture` (`SNAP_UI_FIXTURE=1`) | pass, mismatches 0, `NON-EMPTY: all sections` | 4,180,100 bytes; talk 449, npc chat 449 (truncated 149), long text 449, sign open 299, edit 150, hover 300, pylon 599 (1,198 pylons), revenge 599, invasion 718, near 299, player icon 599, npc icon 599, map scalars 599; listed rows player 599, npc 4,212; reports 25, report counter 0 -> 25 (delta 25, last count 25) |
+| `ui-sweep-fixture-neg` (`SNAP_UI_FIXTURE=1 SNAP_UI_NEG=1`) | pass (negative fires), mismatches 718 | same non-empty counters, all sections NON-EMPTY |
+| `sweep` (none) | pass, 0 | closed 718, stations bits 25,130 (set 0), bank coin totals 2,872 (with coins 0); other sections 0 |
+| `sweep-chest-fixture` | pass, 0 | open chest 200, bank 200, container rows 16,000 (non-empty chest 600, bank 600) |
+| `sweep-pulse` | pass, 0 | pulse ticks 420, slots active 1,015, bytes compared 33,600 (as 8d) |
+| `sweep-pulse-neg` | pass (fires), 420 | `pulse flag 0 expected 1`, bytes compared 0 |
+| `sweep-bank-fixture` | pass, 0 | open bank 599, rows 23,960 (rows non-empty 0: the fixture opens the bank only) |
+| `sweep-shop-fixture` | pass, 0 | open shop 599, shop non-empty rows 7,787, custom-price ticks 0 |
+| `sweep-shop-custom` | pass, 0 | custom price ticks 599, rows 599 |
+| `sweep-shop-coins-neg` | pass (fires), 2,872 | `container bank coins ... expected 1` (8d: 2,872) |
+| `sweep-cfx-neg` (`SNAP_CFX_NEG=1 SNAP_PULSE_FIXTURE=1`) | mismatches 0 | the weak one of 8d: no client-effect rows exist in this combination (client-effect ticks 0), so the negative has nothing to invert; same shape as 8d, not a regression; `sweep-cfx-neg2` is the real one |
+| `sweep-stations-neg` (`SNAP_STATIONS_NEG=1`) | pass (fires), 718 | stations set 718 (NEG); `flags 0/15 tiles 0/34359738367` |
+| `sweep-bank-chest` | pass, 0 | open bank 599, bank non-empty rows 1,362 |
+| `sweep-shop-pulse` | pass, 0 | shop open 599, pulse 420 ticks / 33,600 bytes |
+| `sweep-stations-fixture` | pass, 0 | station set 599 ticks (8d 599) |
+| `sweep-coins-fixture` | pass, 0 | ticks with coins 599, bank rows 1,797 (8d 599 and 1,797) |
+| `sweep-coins-neg` | pass (fires), 2,872 | ticks with coins 599 |
+| `sweep-cfx-fixture` (`PLAYER_LIVE=1`) | pass, 0 | client-effect ticks 10, rows 10 (8d 10 and 10) |
+| `sweep-cfx-neg2` (`PLAYER_LIVE=1`) | pass (fires), 10 | `client-effect count 0 dropped 0, expected 1 and 0` (8d 10) |
+| `sweep-stations-neg2` | pass (fires), 718 | stations set 718 (NEG) |
+
+### Failures and what was done
+None in the gate runs. The only failure was the fixture's own first run (VACUOUS "long text", above), a fixture bug fixed before the chain. No port bug found; nothing recorded as a vanilla difference.
+
+### What stayed vacuous
+- Without `SNAP_UI_FIXTURE` (`ui-sweep`): talk, chat, sign, pylon, revenge, long texts, invasion near and the report counter (0); `invasion ticks 718` there is only the rest values. With the fixture none is vacuous (the verdict line proves it).
+- Not covered even with the fixture: the boss-head NPC icon rows (no boss is spawned: boss head fields stay -1), the golf ball block, the moon-event and DD2 report paths and the near flag computed by the game's own poll (the fixture sets the near flag after the poll; the poll is run every tick but finds no invasion NPC), more than one local player.
+- The earlier sections keep the 8d open weaknesses (kinds 24 versus 25 not broken out; `sweep-cfx-neg` weak). The invasion counter is a fixture-driven proof: the counter moves exactly once per `ReportInvasionProgress` call (25 calls, 25 counts), including the identical repeat; a report between a push and the compare on another thread (open question 1 of `## 8i v59 status`) did not occur.
+- Steps 7-10 of the ordered list (census runs, smart cursor, G3 probes, formal `saves-after.txt`) were NOT run here.
