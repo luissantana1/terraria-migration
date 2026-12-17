@@ -12,6 +12,8 @@ use std::ffi::CString;
 use ash::vk;
 use ash::vk::Handle;
 
+#[cfg(feature = "audio")]
+pub mod audio;
 pub mod limiter;
 
 pub use limiter::FrameLimiter;

@@ -133,6 +133,8 @@ struct Voice {
     /// The matrix gains applied at the end of the previous block (the ramp's start).
     gain: [f32; 4],
     fresh: bool,
+    /// The default voice filter's state per source channel (FAudio's low-pass and band-pass state variables).
+    filt: [VoiceFilterState; 2],
 }
 
 impl Voice {
@@ -146,6 +148,7 @@ impl Voice {
             params: VoiceParams::default(),
             gain: [0.0; 4],
             fresh: true,
+            filt: [VoiceFilterState::default(); 2],
         }
     }
 
@@ -262,6 +265,34 @@ pub fn lerp(a: f32, b: f32, frac: f32) -> f32 {
     a + (b - a) * frac
 }
 
+/// FAudio's default voice filter (`FAUDIO_DEFAULT_FILTER_*`): low-pass, `Frequency` 1.0, `OneOverQ` 1.0, wet mix 1.0.
+/// FNA creates every `SoundEffectInstance` voice with `FAUDIO_VOICE_USEFILTER` and never sets the parameters, so the
+/// filter runs on every sample of every sound effect voice (`FAudio_INTERNAL_MixSource`: after the resampler, on the
+/// source channels, before the matrix and the volume). With these values the filter is exactly a one-sample delay
+/// (see [`voice_filter_lowpass`]): unity gain at every frequency. The 8h1b-g2 status guessed a roll-off (0.866 at
+/// 8 kHz); the algebra and the test `voice_filter_is_a_one_sample_delay` show there is none.
+pub const VOICE_FILTER_FREQUENCY: f32 = 1.0;
+pub const VOICE_FILTER_ONE_OVER_Q: f32 = 1.0;
+
+/// The state of one channel of the voice filter (a state-variable filter; `FAudio_INTERNAL_FilterVoice`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct VoiceFilterState {
+    pub low: f32,
+    pub band: f32,
+}
+
+/// One sample through the voice filter, low-pass output (wet mix 1.0, so only the filtered signal): the low-pass
+/// state moves by `frequency * band`, the high-pass is the input minus the new low-pass minus `one_over_q * band`,
+/// and the band-pass moves by `frequency * high`. Pure, no allocation. At `frequency` 1 and `one_over_q` 1 the new band
+/// state is `x - low`, so the next low state is the input: the output is the input delayed by one sample.
+#[inline]
+pub fn voice_filter_lowpass(st: &mut VoiceFilterState, x: f32, frequency: f32, one_over_q: f32) -> f32 {
+    st.low += frequency * st.band;
+    let high = x - st.low - one_over_q * st.band;
+    st.band += frequency * high;
+    st.low
+}
+
 /// The soft clip: linear up to [`SOFT_CLIP_KNEE`], then `knee + (1-knee) * t/(1+t)`, which stays below 1.0 and has
 /// the same slope at the knee (no kink).
 #[inline]
@@ -297,6 +328,8 @@ pub struct Mixer {
     voices: [Voice; MAX_VOICES],
     next_seq: u64,
     master: f32,
+    /// FAudio's default voice filter on the sound effect voices (on by default; tests of the other laws switch it off).
+    voice_filter: bool,
     recent: [(u32, u64); DEDUPE_RING],
     recent_len: usize,
     recent_next: usize,
@@ -314,10 +347,16 @@ impl Mixer {
             voices: std::array::from_fn(|_| Voice::empty()),
             next_seq: 0,
             master: 1.0,
+            voice_filter: true,
             recent: [(0, 0); DEDUPE_RING],
             recent_len: 0,
             recent_next: 0,
         }
+    }
+
+    /// Switches the default voice filter ([`voice_filter_lowpass`]) for every voice. On by default (vanilla's state).
+    pub fn set_voice_filter(&mut self, on: bool) {
+        self.voice_filter = on;
     }
 
     pub fn set_master_volume(&mut self, v: f32) {
@@ -498,9 +537,10 @@ impl Mixer {
     /// `MusicStreams::mix_into`). Generic over the closure, so no allocation.
     pub fn render_block_with(&mut self, out: &mut [f32; BLOCK_SAMPLES], extra: impl FnOnce(&mut [f32; BLOCK_SAMPLES])) {
         out.fill(0.0);
+        let filter = self.voice_filter;
         for v in self.voices.iter_mut() {
             if v.state == VoiceState::Playing {
-                mix_voice(v, out);
+                mix_voice(v, out, filter);
             }
         }
         extra(out);
@@ -511,7 +551,7 @@ impl Mixer {
     }
 }
 
-fn mix_voice(v: &mut Voice, out: &mut [f32; BLOCK_SAMPLES]) {
+fn mix_voice(v: &mut Voice, out: &mut [f32; BLOCK_SAMPLES], filter: bool) {
     let Some(sample) = v.sample.as_ref() else {
         v.state = VoiceState::Finished;
         return;
@@ -526,6 +566,7 @@ fn mix_voice(v: &mut Voice, out: &mut [f32; BLOCK_SAMPLES]) {
 
     let target = v.target_gains();
     if v.fresh {
+        v.filt = [VoiceFilterState::default(); 2];
         v.gain = target;
         v.off = start_offset(step as u64);
         v.fresh = false;
@@ -564,8 +605,17 @@ fn mix_voice(v: &mut Voice, out: &mut [f32; BLOCK_SAMPLES]) {
             frame_at(data, channels, next as usize)
         };
         let frac = fixed_frac(off);
-        let sl = lerp(a_l, b_l, frac);
-        let sr = lerp(a_r, b_r, frac);
+        let mut sl = lerp(a_l, b_l, frac);
+        let mut sr = lerp(a_r, b_r, frac);
+        if filter {
+            // The default voice filter, per source channel (a mono source is filtered once).
+            sl = voice_filter_lowpass(&mut v.filt[0], sl, VOICE_FILTER_FREQUENCY, VOICE_FILTER_ONE_OVER_Q);
+            sr = if channels == 2 {
+                voice_filter_lowpass(&mut v.filt[1], sr, VOICE_FILTER_FREQUENCY, VOICE_FILTER_ONE_OVER_Q)
+            } else {
+                sl
+            };
+        }
         for k in 0..4 {
             g[k] += d[k];
         }
@@ -665,6 +715,7 @@ pub(crate) mod tests {
             }
         };
         let mut out = vec![0.0f32; blocks * BLOCK_SAMPLES];
+        let mut fs = [VoiceFilterState::default(); 2];
         for f in 0..(blocks * BLOCK_FRAMES) as i128 {
             let mut off = start + f * step;
             let mut i = off >> 32;
@@ -687,8 +738,8 @@ pub(crate) mod tests {
                 get(next)
             };
             let a = get(i);
-            let l = lerp(a.0, b.0, frac);
-            let r = lerp(a.1, b.1, frac);
+            let l = voice_filter_lowpass(&mut fs[0], lerp(a.0, b.0, frac), 1.0, 1.0);
+            let r = voice_filter_lowpass(&mut fs[1], lerp(a.1, b.1, frac), 1.0, 1.0);
             let v = p.volume;
             out[f as usize * 2] = l * (v * m[0]) + r * (v * m[1]);
             out[f as usize * 2 + 1] = l * (v * m[2]) + r * (v * m[3]);
@@ -701,6 +752,73 @@ pub(crate) mod tests {
         for (i, (x, y)) in a.iter().zip(b).enumerate() {
             assert!((x - y).abs() <= tol, "sample {i}: {x} vs {y}");
         }
+    }
+
+    #[test]
+    fn voice_filter_is_a_one_sample_delay() {
+        // Any input, default parameters: y[n] = x[n-1] (so gain 1 at every frequency).
+        let mut st = VoiceFilterState::default();
+        let xs: Vec<f32> = (0..500).map(|i| ((i * 7919) % 2000) as f32 / 1000.0 - 1.0).collect();
+        let mut prev = 0.0f32;
+        for &x in &xs {
+            let y = voice_filter_lowpass(&mut st, x, VOICE_FILTER_FREQUENCY, VOICE_FILTER_ONE_OVER_Q);
+            assert!((y - prev).abs() < 1e-5, "{y} vs {prev}");
+            prev = x;
+        }
+        // Other parameters do filter (F 0.5 attenuates a Nyquist-rate signal).
+        let mut st = VoiceFilterState::default();
+        let mut peak = 0.0f32;
+        for i in 0..400 {
+            let x = if i % 2 == 0 { 1.0 } else { -1.0 };
+            let y = voice_filter_lowpass(&mut st, x, 0.5, 1.0);
+            if i > 200 {
+                peak = peak.max(y.abs());
+            }
+        }
+        assert!(peak < 0.5, "{peak}");
+    }
+
+    #[test]
+    fn filtered_voice_is_the_unfiltered_one_delayed_a_frame() {
+        let s = ramp_sample(3000, 2, 44_100);
+        let p = VoiceParams { volume: 0.5, pan: 0.3, pitch: 0.1, looped: true };
+        let mut f = Mixer::new();
+        let mut r = Mixer::new();
+        r.set_voice_filter(false);
+        f.start(1, 0, &s, p);
+        r.start(1, 0, &s, p);
+        let (mut fo, mut ro) = (Vec::new(), Vec::new());
+        for _ in 0..3 {
+            fo.extend_from_slice(&*render(&mut f));
+            ro.extend_from_slice(&*render(&mut r));
+        }
+        assert_eq!(&fo[..2], &[0.0, 0.0]);
+        // The soft clip is memoryless and the master is 1, so compare through the same clip: the filtered output
+        // equals the raw output shifted by one frame (gain ramps differ only in the first block's gain: new voice, none).
+        assert_close(&fo[2..], &ro[..ro.len() - 2], 2e-5);
+    }
+
+    #[test]
+    fn voice_filter_first_samples_by_hand() {
+        // x = 1,0,0: low += 1*band; high = x - low - band; band += high.
+        let mut st = VoiceFilterState::default();
+        assert_eq!(voice_filter_lowpass(&mut st, 1.0, 1.0, 1.0), 0.0); // high 1, band 1
+        assert_eq!(voice_filter_lowpass(&mut st, 0.0, 1.0, 1.0), 1.0); // low 1, high -2, band -1
+        assert_eq!(voice_filter_lowpass(&mut st, 0.0, 1.0, 1.0), 0.0); // low 0, high 0+1=1, band 0
+        assert_eq!(st, VoiceFilterState { low: 0.0, band: 0.0 });
+    }
+
+    #[test]
+    fn voice_filter_state_resets_for_a_new_voice() {
+        let s = ramp_sample(2000, 2, 48_000);
+        let p = VoiceParams::default();
+        let mut m = Mixer::new();
+        let a = m.start(1, 0, &s, p).id().unwrap();
+        let first = render(&mut m).to_vec();
+        m.stop(a);
+        m.reap();
+        m.start(2, 1, &s, p);
+        assert_eq!(first, render(&mut m).to_vec());
     }
 
     #[test]
@@ -827,6 +945,7 @@ pub(crate) mod tests {
     fn many_loud_voices_stay_below_one() {
         let s = mono(48_000, vec![32000; 48_000]);
         let mut m = Mixer::new();
+        m.set_voice_filter(false);
         for i in 0..MAX_VOICES {
             m.start(i as u32, 0, &s, VoiceParams { looped: true, ..VoiceParams::default() });
         }
@@ -888,17 +1007,20 @@ pub(crate) mod tests {
         // 48 kHz, pitch 0: frame k is source frame k.
         let s = mono(48_000, (1..=100).map(|x| x * 100).collect());
         let mut m = Mixer::new();
+        m.set_voice_filter(false);
         m.start(1, 0, &s, VoiceParams::default());
         let b = render(&mut m);
         assert!((b[0] - 100.0 / 32768.0).abs() < 1e-7 && (b[2] - 200.0 / 32768.0).abs() < 1e-7);
         // 24 kHz, pitch +1: step is exactly 1.0 as well.
         let s2 = mono(24_000, (1..=100).map(|x| x * 100).collect());
         let mut m = Mixer::new();
+        m.set_voice_filter(false);
         m.start(1, 0, &s2, VoiceParams { pitch: 1.0, ..VoiceParams::default() });
         let b = render(&mut m);
         assert!((b[0] - 100.0 / 32768.0).abs() < 1e-7);
         // 24 kHz, pitch 0: step 0.5, one silent frame first: out k = lerp(src[k/2 - 1 ..]).
         let mut m = Mixer::new();
+        m.set_voice_filter(false);
         m.start(1, 0, &s2, VoiceParams::default());
         let b = render(&mut m);
         assert_eq!(b[0], 0.0, "offset -1.0: silence");
@@ -912,6 +1034,7 @@ pub(crate) mod tests {
         // A 10-frame ramp, whole-sample loop, 24 kHz: after frame 9 comes frame 0 (lerp across the seam).
         let s = Sample { data: (0..10).map(|x| (x * 1000) as i16).collect::<Vec<_>>().into(), channels: 1, sample_rate: 24_000, loop_start: 0, loop_length: 0 };
         let mut m = Mixer::new();
+        m.set_voice_filter(false);
         m.start(1, 0, &s, VoiceParams { looped: true, ..VoiceParams::default() });
         let b = render(&mut m);
         // out[k] is at offset -1 + k/2: out[20] = offset 9.0 -> 9000, out[21] = 9.5 -> (9000 + 0)/2, out[22] = frame 0.
@@ -926,6 +1049,7 @@ pub(crate) mod tests {
         // Left channel 8192, right channel 0, 48 kHz: hard right puts half of the left channel on the right output.
         let s = Sample { data: vec![8192i16, 0].repeat(600).into(), channels: 2, sample_rate: 48_000, loop_start: 0, loop_length: 0 };
         let mut m = Mixer::new();
+        m.set_voice_filter(false);
         m.start(1, 0, &s, VoiceParams { pan: 1.0, ..VoiceParams::default() });
         let b = render(&mut m);
         assert_eq!(b[0], 0.0);
@@ -933,6 +1057,7 @@ pub(crate) mod tests {
         // Mono at pan 0.5: left 0.5, right 1.0.
         let s = mono(48_000, vec![16384; 600]);
         let mut m = Mixer::new();
+        m.set_voice_filter(false);
         m.start(1, 0, &s, VoiceParams { pan: 0.5, ..VoiceParams::default() });
         let b = render(&mut m);
         assert!((b[0] - 0.25).abs() < 1e-6 && (b[1] - 0.5).abs() < 1e-6);

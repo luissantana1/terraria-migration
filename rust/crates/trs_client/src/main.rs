@@ -32,6 +32,7 @@
 //! - `TRS_PROJ=1`                projectiles from the `TRS_SNAPSHOT_DUMP` rows: the sweep's PASS types drawn (plan 69, 7d1), the rest as boxes
 //! - `TRS_BG=1`                 the background state machine ticked per client tick and drawn before the world (plan 69, 7f1c, 7f3); the rain after the projectiles (7f6)
 //! - `TRS_ENTITY_LIGHTS=1`      the sim's light list from the `TRS_SNAPSHOT_DUMP` rows added to the light map, kept per update as vanilla does (plan 69, 7g6 s4)
+//! - `TRS_AUDIO=1`              the title screen's audio over the real content and an SDL3 stream (build with `--features audio`; plan 70, 8h9); `TRS_CONFIG=path` reads the three volumes from a `config.json`
 //! - `TRS_NPCS_LOG=1`            with `TRS_NPCS=1`: one line per NPC drawn (slot, type, frame, screen box)
 //!
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
@@ -201,12 +202,25 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let proj_rows = projs.as_ref().is_some_and(|p| p.has_rows());
     let entities: Vec<_> = entities.into_iter().filter(|e| !(npc_rows && e.kind == Kind::Npc) && !(proj_rows && e.kind == Kind::Projectile)).collect();
     let entity_alpha = env("TRS_ENTITY_ALPHA").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.5);
+    // Audio (plan 70, 8h9): off unless `TRS_AUDIO=1` (and a build with `--features audio`).
+    let mut audio = trs_client::audio::AudioHarness::from_env();
+    let mut audio_last = Instant::now();
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
+        if let Some(a) = &mut audio {
+            let now = Instant::now();
+            a.advance(now - audio_last);
+            audio_last = now;
+        }
         for e in &events {
             match *e {
                 Event::Quit => break 'main,
+                Event::FocusGained | Event::FocusLost => {
+                    if let Some(a) = &mut audio {
+                        a.set_focus(matches!(*e, Event::FocusGained));
+                    }
+                }
                 // Escape (USB HID usage 0x29) quits until step 9 brings vanilla's bindings.
                 Event::Key { scancode: 41, pressed: true, .. } => break 'main,
                 // Arrow keys (USB HID 79-82: right, left, down, up) pan the world view.

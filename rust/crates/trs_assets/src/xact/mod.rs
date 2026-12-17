@@ -7,10 +7,12 @@
 //! - [`adpcm`]: the MS-ADPCM block decoder (8h1c).
 //! - [`music_source`]: a wave bank entry as a streaming `TrackSource` for `trs_audio` (8h2b).
 //!
+//! - [`cue_bank`]: the three files opened together, a cue name to its track source (8h9).
 //! - [`xsb`] and [`xgs`]: the sound bank (cues, sounds, wave references, volume bytes) and the engine settings
 //!   (categories, variables, the `Volume` RPC curve), with the volume math in `trs_audio::xact_math` (8h1b, g2).
 
 pub mod adpcm;
+pub mod cue_bank;
 pub mod music_source;
 pub mod xgs;
 pub mod xsb;

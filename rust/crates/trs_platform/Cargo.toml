@@ -10,6 +10,8 @@ ash = "0.38"
 sdl3 = { version = "0.20", features = ["ash"] }
 
 [features]
+# The SDL3 playback stream (plan 70, 8h9). SDL3's audio is part of the `sdl3` crate already in use: no new crate.
+audio = []
 # Release builds: compile SDL from source and link it statically, so players install nothing (needs CMake and, on
 # Linux, the X11/Wayland/audio headers). Development links the system SDL3.
 static-sdl = ["sdl3/build-from-source-static"]

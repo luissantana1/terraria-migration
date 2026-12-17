@@ -507,6 +507,7 @@ version = "0.1.0"
 dependencies = [
  "terraria_rs",
  "trs_assets",
+ "trs_audio",
  "trs_platform",
  "trs_present",
  "trs_render",
