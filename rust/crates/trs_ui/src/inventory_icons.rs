@@ -46,34 +46,34 @@ pub const PVP_TEXTURES: [&str; 3] = ["Images/UI/PVP_0", "Images/UI/PVP_1", "Imag
 /// `TextureAssets.EquipPage[0..=10]` (`Images/UI/DisplaySlots_N`, AssetInitializer.cs 562).
 pub const EQUIP_PAGE_COUNT: usize = 11;
 
-/// The sizes the tests use for the textures above (fixtures; the real sheets are not in this checkout). Each entry is the
-/// asset path and its (width, height).
+/// The real sizes of the textures above (`Content/Images/*.xnb` of the install, read by the E3 size tool; plan 71 probe pass
+/// E3b). Each entry is the asset path and its (width, height).
 pub const INVENTORY_ICON_TEXTURES: [(&str, u32, u32); 17] = [
-    (DEFENSE_TEXTURE, 48, 32),
+    (DEFENSE_TEXTURE, 156, 96),
     (INVENTORY_BACK_TEXTURE, 52, 52),
-    (EMOTE_BUTTON_TEXTURE, 60, 30),
-    (BESTIARY_BUTTON_TEXTURE, 60, 30),
-    ("Images/UI/PVP_0", 28, 70),
-    ("Images/UI/PVP_1", 84, 14),
-    ("Images/UI/PVP_2", 16, 16),
-    ("Images/UI/DisplaySlots_0", 30, 30),
-    ("Images/UI/DisplaySlots_1", 30, 30),
-    ("Images/UI/DisplaySlots_2", 30, 30),
-    ("Images/UI/DisplaySlots_3", 30, 30),
-    ("Images/UI/DisplaySlots_4", 30, 30),
-    ("Images/UI/DisplaySlots_5", 30, 30),
-    ("Images/UI/DisplaySlots_6", 30, 30),
-    ("Images/UI/DisplaySlots_7", 30, 30),
-    ("Images/UI/DisplaySlots_8", 30, 30),
-    ("Images/UI/DisplaySlots_9", 30, 30),
+    (EMOTE_BUTTON_TEXTURE, 64, 32),
+    (BESTIARY_BUTTON_TEXTURE, 64, 30),
+    ("Images/UI/PVP_0", 76, 266),
+    ("Images/UI/PVP_1", 108, 18),
+    ("Images/UI/PVP_2", 20, 20),
+    ("Images/UI/DisplaySlots_0", 26, 26),
+    ("Images/UI/DisplaySlots_1", 26, 26),
+    ("Images/UI/DisplaySlots_2", 28, 26),
+    ("Images/UI/DisplaySlots_3", 28, 26),
+    ("Images/UI/DisplaySlots_4", 22, 24),
+    ("Images/UI/DisplaySlots_5", 22, 24),
+    ("Images/UI/DisplaySlots_6", 32, 30),
+    ("Images/UI/DisplaySlots_7", 26, 28),
+    ("Images/UI/DisplaySlots_8", 32, 32),
+    ("Images/UI/DisplaySlots_9", 32, 32),
 ];
 
-/// Adds the fixture textures of [`INVENTORY_ICON_TEXTURES`], then `Images/UI/DisplaySlots_10` (the eleventh page sheet).
+/// Adds the textures of [`INVENTORY_ICON_TEXTURES`], then `Images/UI/DisplaySlots_10` (the eleventh page sheet, 32 x 32).
 pub fn add_inventory_icon_textures(assets: &mut Assets) {
     for (name, w, h) in INVENTORY_ICON_TEXTURES {
         assets.add(name, w, h);
     }
-    assets.add("Images/UI/DisplaySlots_10", 30, 30);
+    assets.add("Images/UI/DisplaySlots_10", 32, 32);
 }
 
 /// A mouse text to show (`MouseText` or `MouseTextNoOverride`, Main.cs 20335-20364): the text and whether it is the no-override form.
@@ -836,18 +836,18 @@ mod tests {
     }
 
     /// Hand derivation (Main.cs 43691-43728, screen 1152, yPos 100): x starts at 1152 - 162 + 82 = 1072 and steps 48 left; the
-    /// link points are `pos + Size * 0.75` with 30 x 30 icons: (1094.5, 122.5), (1046.5, 122.5), (998.5, 122.5).
+    /// link points are `pos + Size * 0.75` with the real sheets (DisplaySlots_2, _4, _8): (1093.0, 119.5), (1040.5, 118.0), (1000.0, 124.0): the real sheets are DisplaySlots_2 or _3 (28 x 26), _4 or _5 (22 x 24) and _8 (32 x 32), at 0.75 of the size.
     #[test]
     fn page_icon_link_points_are_vanilla_at_three_scales() {
         let (mut batch, assets) = setup();
         let out = draw_page_icons(&mut batch, &assets, &page_input([0, 0])).unwrap();
         let ids: Vec<i32> = out.link_points.iter().map(|p| p.id).collect();
         assert_eq!(ids, vec![305, 306, 307]);
-        assert!(approx(out.link_points[0].position, [1094.5, 122.5]));
-        assert!(approx(out.link_points[1].position, [1046.5, 122.5]));
-        assert!(approx(out.link_points[2].position, [998.5, 122.5]));
-        assert!(approx(out.link_points[0].stored(1.5), [1641.75, 183.75]));
-        assert!(approx(out.link_points[0].stored(2.0), [2189.0, 245.0]));
+        assert!(approx(out.link_points[0].position, [1093.0, 119.5]));
+        assert!(approx(out.link_points[1].position, [1040.5, 118.0]));
+        assert!(approx(out.link_points[2].position, [1000.0, 124.0]));
+        assert!(approx(out.link_points[0].stored(1.5), [1639.5, 179.25]));
+        assert!(approx(out.link_points[0].stored(2.0), [2186.0, 239.0]));
         assert_eq!(out.hovered, -1);
         assert!(!out.mouse_interface);
     }
@@ -988,14 +988,14 @@ mod tests {
         assert_eq!(b.link_points[0].position, [518.0, 485.0]);
     }
 
-    /// Idle draws: frame 0 of the 2 x 1 sheet, 2 px smaller (src 0, 0, 28, 28), origin 14, white, scale 1.
+    /// Idle draws: frame 0 of the 2 x 1 sheet (64 x 32 real, frame 32 x 32), 2 px smaller (src 0, 0, 30, 30), origin 15, white, scale 1.
     #[test]
     fn idle_menu_button_draws_frame_zero() {
         let (mut batch, assets) = setup();
         let mut st = MenuButtonsState::default();
         draw_emote_bubbles_button(&mut batch, &assets, &mut st, &menu_input([0, 0])).unwrap();
         let calls = tex_calls(&batch, id_of(&assets, EMOTE_BUTTON_TEXTURE));
-        assert_eq!(calls, vec![(Some([0, 0, 28, 28]), [549.0, 293.0], WHITE, [14.0, 14.0], [1.0, 1.0])]);
+        assert_eq!(calls, vec![(Some([0, 0, 30, 30]), [549.0, 293.0], WHITE, [15.0, 15.0], [1.0, 1.0])]);
     }
 
     /// Hover on the emote button: frame 1 (src 30, 0, 28, 28), the no-override text, the tick sound and the interface flag; the
@@ -1008,7 +1008,7 @@ mod tests {
         assert!(out.mouse_interface && out.tick_sound && !out.click_sound);
         assert_eq!(out.hover_text, Some(HoverText { text: "Open Emotes Window".to_string(), no_override: true }));
         assert!(st.emote_mouse_over);
-        assert_eq!(tex_calls(&batch, id_of(&assets, EMOTE_BUTTON_TEXTURE))[0].0, Some([30, 0, 28, 28]));
+        assert_eq!(tex_calls(&batch, id_of(&assets, EMOTE_BUTTON_TEXTURE))[0].0, Some([32, 0, 30, 30]));
 
         let mut c = menu_input([550, 300]);
         c.mouse_left = true;
@@ -1057,24 +1057,24 @@ mod tests {
     }
 
     /// Hand derivation (Main.cs 43003-43004): centre x = 1000 - 10 - 47 - 47 - 14 = 882, y = 100 + 52 / 2 = 126. The link point is
-    /// the frame corner `pos + 16 * 0.85 / 4`, that is (885.4, 129.4) at scale 0.85.
+    /// the frame corner `pos + (52, 48) * 0.85 / 4` (the real Extra_58 sheet 156 x 96, frame 52 x 48), that is (893.05, 136.2) at scale 0.85.
     #[test]
     fn defense_link_point_and_centre() {
         let (mut batch, assets) = setup();
         let out = draw_defense_counter(&mut batch, &assets, &defense_input(20, 1.0, 0.0)).unwrap();
         assert_eq!(out.link_points[0].id, 1557);
-        assert!(approx(out.link_points[0].position, [885.4, 129.4]));
-        assert!(approx(out.link_points[0].stored(1.5), [1328.1, 194.1]));
+        assert!(approx(out.link_points[0].position, [893.05, 136.2]));
+        assert!(approx(out.link_points[0].stored(1.5), [1339.575, 204.3]));
     }
 
-    /// Classic, defence 20: the first frame only (row 0, colour transparent, no ring), src (0, 0, 16, 16), origin 8, scale 0.85.
+    /// Classic, defence 20: the first frame only (row 0, colour transparent, no ring), src (0, 0, 52, 48), origin (26, 24), scale 0.85.
     #[test]
     fn classic_draws_the_base_frame_only() {
         let (mut batch, assets) = setup();
         draw_defense_counter(&mut batch, &assets, &defense_input(20, 1.0, 0.0)).unwrap();
         let calls = tex_calls(&batch, id_of(&assets, DEFENSE_TEXTURE));
         assert_eq!(calls.len(), 1);
-        assert_eq!(calls[0], (Some([0, 0, 16, 16]), [882.0, 126.0], WHITE, [8.0, 8.0], [0.85, 0.85]));
+        assert_eq!(calls[0], (Some([0, 0, 52, 48]), [882.0, 126.0], WHITE, [26.0, 24.0], [0.85, 0.85]));
     }
 
     /// Expert, defence 20 at time 0: the row 1 frame, the disco ring (10, 20, 30, 255) times the pulse 0.4 (the sine is 0, so
@@ -1087,8 +1087,8 @@ mod tests {
         let out = draw_defense_counter(&mut batch, &assets, &i).unwrap();
         let calls = tex_calls(&batch, id_of(&assets, DEFENSE_TEXTURE));
         assert_eq!(calls.len(), 2);
-        assert_eq!(calls[0].0, Some([16, 0, 16, 16]));
-        assert_eq!(calls[1].0, Some([16, 16, 16, 16]));
+        assert_eq!(calls[0].0, Some([52, 0, 52, 48]));
+        assert_eq!(calls[1].0, Some([52, 48, 52, 48]));
         assert_eq!(calls[1].2, [4, 8, 12, 102]);
         assert!(out.mouse_interface);
         assert_eq!(out.hover_item_name.as_deref(), Some("20 Defense\nReduces hit damage by 15\nExpert"));
@@ -1102,7 +1102,7 @@ mod tests {
         i.mouse = [880, 125];
         let out = draw_defense_counter(&mut batch, &assets, &i).unwrap();
         let calls = tex_calls(&batch, id_of(&assets, DEFENSE_TEXTURE));
-        assert_eq!(calls[0].0, Some([32, 0, 16, 16]));
+        assert_eq!(calls[0].0, Some([104, 0, 52, 48]));
         assert_eq!(calls[1].2, [102, 24, 0, 102]);
         assert_eq!(out.hover_item_name.as_deref(), Some("20 Defense\nReduces hit damage by 20\nMaster"));
     }
@@ -1166,8 +1166,8 @@ mod tests {
     }
 
     /// Hand derivation (Main.cs 43566-43609, screen 1152, mH 0): cell 31, num2 = 707 - 124 + 1152 - 800 = 935, num3 = 114 + 62 + 15
-    /// - 12 = 179. The PvP icon is drawn at (925, 179); its link is (925 + 14 * 0.75, 179 + 10 * 0.75) = (935.5, 186.5) (frame
-    /// 14 x 10 of the 28 x 70 fixture). Scale 0.6.
+    /// - 12 = 179. The PvP icon is drawn at (925, 179); its link is (925 + 38 * 0.75, 179 + 38 * 0.75) = (953.5, 207.5) (frame
+    /// 38 x 38 of the real 76 x 266 sheet). Scale 0.6.
     #[test]
     fn pvp_icon_position_and_link() {
         let (mut batch, assets) = setup();
@@ -1175,9 +1175,9 @@ mod tests {
         let out = draw_pvp_icons(&mut batch, &assets, &mut st, &pvp_input(true)).unwrap();
         assert_eq!(out.inventory_scale, 0.6);
         assert_eq!(out.link_points[0].id, 1550);
-        assert!(approx(out.link_points[0].position, [935.5, 186.5]));
+        assert!(approx(out.link_points[0].position, [953.5, 207.5]));
         let calls = tex_calls(&batch, id_of(&assets, PVP_TEXTURES[0]));
-        assert_eq!(calls, vec![(Some([0, 0, 14, 10]), [925.0, 179.0], WHITE, [0.0, 0.0], [1.0, 1.0])]);
+        assert_eq!(calls, vec![(Some([0, 0, 38, 38]), [925.0, 179.0], WHITE, [0.0, 0.0], [1.0, 1.0])]);
     }
 
     /// The team icons: six points 1551-1556 in two columns, at (925 + 20 * (i % 2), 239 + 20 * (i / 2)); the link is the frame
@@ -1189,9 +1189,9 @@ mod tests {
         let out = draw_pvp_icons(&mut batch, &assets, &mut st, &pvp_input(true)).unwrap();
         let ids: Vec<i32> = out.link_points.iter().map(|p| p.id).collect();
         assert_eq!(ids, vec![1550, 1551, 1552, 1553, 1554, 1555, 1556]);
-        assert!(approx(out.link_points[1].position, [934.0, 249.5]));
-        assert!(approx(out.link_points[2].position, [954.0, 249.5]));
-        assert!(approx(out.link_points[3].position, [934.0, 269.5]));
+        assert!(approx(out.link_points[1].position, [937.0, 252.5]));
+        assert!(approx(out.link_points[2].position, [957.0, 252.5]));
+        assert!(approx(out.link_points[3].position, [937.0, 272.5]));
     }
 
     /// Team spawns without PvP: only the team row draws (no PvP icon, no point 1550).
@@ -1260,17 +1260,21 @@ mod tests {
         assert_eq!(out.team_change, None);
     }
 
-    /// The hover quirk: the first team icon's hit box is 14 wide, the later ones 12 (vanilla sets `r.Width` after each test).
-    /// The point x = 957 is inside icon 1 only if its width were 14; it is outside, so no hover there, and x = 938 hovers icon 0.
+    /// The hover quirk: the first team icon's hit box is 18 wide (the real frame of the 108 x 18 sheet), the later ones 16 (vanilla
+    /// sets `r.Width = Width - 2` after each test). Icon 1 is at x 945..961 with width 16, so x = 961 is outside (no hover) and
+    /// x = 960 is inside; x = 938 hovers icon 0.
     #[test]
     fn team_hit_box_width_quirk() {
         let (mut batch, assets) = setup();
         let mut st = PvpIconsState::default();
         let mut i = pvp_input(false);
         i.team_based_spawns_seed = true;
-        i.mouse = [957, 245];
+        i.mouse = [961, 245];
         let out = draw_pvp_icons(&mut batch, &assets, &mut st, &i).unwrap();
         assert!(!out.mouse_interface);
+        i.mouse = [960, 245];
+        let out = draw_pvp_icons(&mut batch, &assets, &mut st, &i).unwrap();
+        assert!(out.mouse_interface);
         i.mouse = [938, 245];
         let out = draw_pvp_icons(&mut batch, &assets, &mut st, &i).unwrap();
         assert!(out.mouse_interface);
@@ -1291,5 +1295,38 @@ mod tests {
         let out = draw_pvp_icons(&mut batch, &assets, &mut st, &i).unwrap();
         assert!(!st.hide_pvp_and_team_icons);
         assert_eq!(out.inventory_scale, 0.6);
+    }
+
+    /// Ignored; plan 71 probe pass E3b. Writes the group 1 link points (defense 1557, emote 309, bestiary 310, page icons
+    /// 305-307, PvP 1550-1556) at the scales 1.0, 1.5 and 2.0, in the canonical id order of `LinkPointScaleProbe2.cs`
+    /// (`unset` when the draw does not set the point). Run with `TRS_LINKPOINT_DUMP2=<file> cargo test --release --lib -p trs_ui
+    /// -- --ignored write_group1_linkpoint_dump`, then compare with the `[lp2] scale=` lines of the vanilla probe.
+    #[test]
+    #[ignore]
+    fn write_group1_linkpoint_dump() {
+        let Ok(path) = std::env::var("TRS_LINKPOINT_DUMP2") else { return };
+        let (mut batch, assets) = setup();
+        let mut menu = MenuButtonsState::default();
+        let mut pvp = PvpIconsState::default();
+        let mut links: Vec<LinkPointOut> = Vec::new();
+        links.extend(draw_defense_counter(&mut batch, &assets, &defense_input(20, 0.0, 0.0)).unwrap().link_points);
+        links.extend(draw_emote_bubbles_button(&mut batch, &assets, &mut menu, &menu_input([0, 0])).unwrap().link_points);
+        links.extend(draw_bestiary_icon(&mut batch, &assets, &mut menu, &menu_input([0, 0])).unwrap().link_points);
+        links.extend(draw_page_icons(&mut batch, &assets, &page_input([0, 0])).unwrap().link_points);
+        links.extend(draw_pvp_icons(&mut batch, &assets, &mut pvp, &pvp_input(true)).unwrap().link_points);
+        let canonical = [1557, 309, 310, 305, 306, 307, 1550, 1551, 1552, 1553, 1554, 1555, 1556];
+        let mut text = String::new();
+        for s in [1.0f32, 1.5, 2.0] {
+            for id in canonical {
+                match links.iter().find(|p| p.id == id) {
+                    Some(p) => {
+                        let q = p.stored(s);
+                        text.push_str(&format!("[lp2] scale={} id={} pos={},{}\n", s, id, q[0], q[1]));
+                    }
+                    None => text.push_str(&format!("[lp2] scale={} id={} pos=unset\n", s, id)),
+                }
+            }
+        }
+        std::fs::write(path, text).unwrap();
     }
 }
