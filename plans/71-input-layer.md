@@ -1911,3 +1911,6 @@ kind 11).
 - The host: build with `LinkHost::new(nav.shortcuts.clone())`; per call set `facts`, copy `main`, run, read `out` and `main`.
 - Open for the user before the quick craft is wired: item 1 (a quick-craft bit in kind 11, or no quick craft in the native
   path).
+
+## Answer: kind 11 quick-craft bit (user, 2026-12-17)
+"Add the bit": kind 11 (CRAFT) gets a quick-craft bit in its facts word, matching vanilla's `CraftItem(recipe, 1, quickCraft: true)` (UILinksInitializer.cs 2228; CraftingRequests.cs 119, 133-139). A user-approved layout change of kind 11 (no new kind, no snapshot change). Built in 9e2 (the kind 11 sender): the Rust command (`player/craft_cmd.rs`), the executor on the C# side ONLY through `tools/rewriter` (never hand-edit `server/` or `host/`), and the `CraftingRequests` mirror; the 9c2 helper's `LinkCommandOut.quick_craft` feeds it. The button stays 0 (left) as `CraftItem` has no button argument. For the parent: record this as a user-approved layout change in VALIDATION_RULES.md (I do not edit that file).
