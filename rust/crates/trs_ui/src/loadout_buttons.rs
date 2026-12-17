@@ -11,8 +11,8 @@
 //! hue function is needed here.
 //!
 //! Textures: `TextureAssets.Extra[259]` as `Images/Extra_259`, a 3 x 3 sheet (`Texture2D.Frame(3, 3, frameX, frameY)`, Utils.cs
-//! 1389). The real sheet size is not in this checkout; the tests use a 96 x 96 fixture (3 frames of 32 x 32, the size of the
-//! button rectangle of Main.cs 42838), and say so.
+//! 1389). The real sheet is 114 x 102 (read from `Content/Images/Extra_259.xnb` by the probe pass E3, 2026-12-17), so a frame
+//! is 38 x 34; the tests use that size. (The earlier 96 x 96 fixture was a guess.)
 
 use trs_render::ui::UiBatch;
 use trs_render::ui::UiError;
@@ -92,7 +92,7 @@ pub struct LoadoutButtonsOut {
 }
 
 /// The texture sizes the buttons need (the fixture of the tests; the real sheet is not in this checkout).
-pub const LOADOUT_TEXTURES: [(&str, u32, u32); 1] = [(LOADOUT_TEXTURE, 96, 96)];
+pub const LOADOUT_TEXTURES: [(&str, u32, u32); 1] = [(LOADOUT_TEXTURE, 114, 102)];
 
 /// Adds the loadout sheet to a UI `Assets` table (the sizes of [`LOADOUT_TEXTURES`]).
 pub fn add_loadout_textures(assets: &mut Assets) {
@@ -280,17 +280,17 @@ mod tests {
         assert_eq!(out.link_points[2].position, [1128.0, 188.0]);
     }
 
-    /// Draw records of the idle column (96 x 96 sheet: frames of 32 x 32, Utils.cs 1389): the current loadout 0 uses frame (1, 0),
-    /// the others frame (0, i); origin is half the frame (16, 16); colour white; position the centre.
+    /// Draw records of the idle column (114 x 102 sheet: frames of 38 x 34, Utils.cs 1389): the current loadout 0 uses frame (1, 0),
+    /// the others frame (0, i); origin is half the frame (19, 17); colour white; position the centre.
     #[test]
     fn idle_column_draws_three_frames() {
         let (mut batch, assets) = setup();
         let mut st = LoadoutButtonsState::default();
         draw_loadout_buttons(&mut batch, &assets, &mut st, &input([0, 0])).unwrap();
         assert_eq!(batch.calls().len(), 3);
-        assert_eq!(texture_call(&batch, 0), (Some([32, 0, 32, 32]), [1128.0, 116.0], WHITE, [16.0, 16.0]));
-        assert_eq!(texture_call(&batch, 1), (Some([0, 32, 32, 32]), [1128.0, 152.0], WHITE, [16.0, 16.0]));
-        assert_eq!(texture_call(&batch, 2), (Some([0, 64, 32, 32]), [1128.0, 188.0], WHITE, [16.0, 16.0]));
+        assert_eq!(texture_call(&batch, 0), (Some([38, 0, 38, 34]), [1128.0, 116.0], WHITE, [19.0, 17.0]));
+        assert_eq!(texture_call(&batch, 1), (Some([0, 34, 38, 34]), [1128.0, 152.0], WHITE, [19.0, 17.0]));
+        assert_eq!(texture_call(&batch, 2), (Some([0, 68, 38, 34]), [1128.0, 188.0], WHITE, [19.0, 17.0]));
     }
 
     /// Hover on button 1 (centre-ish point (1130, 150)): the mouse interface is on, the text is "Loadout 2", the tick sound plays
@@ -306,8 +306,8 @@ mod tests {
         assert_eq!(st.mouse_over, 1);
         assert_eq!(out.switch_loadout, None);
         assert_eq!(batch.calls().len(), 4);
-        assert_eq!(texture_call(&batch, 1), (Some([0, 32, 32, 32]), [1128.0, 152.0], WHITE, [16.0, 16.0]));
-        assert_eq!(texture_call(&batch, 2), (Some([64, 32, 32, 32]), [1128.0, 152.0], [255, 231, 69, 255], [16.0, 16.0]));
+        assert_eq!(texture_call(&batch, 1), (Some([0, 34, 38, 34]), [1128.0, 152.0], WHITE, [19.0, 17.0]));
+        assert_eq!(texture_call(&batch, 2), (Some([76, 34, 38, 34]), [1128.0, 152.0], [255, 231, 69, 255], [19.0, 17.0]));
     }
 
     /// The right edge of a button is outside (XNA `Contains`): x = 1144 (1112 + 32) misses; x = 1143 hits.
@@ -379,7 +379,27 @@ mod tests {
         let mut i = input([0, 0]);
         i.current_loadout = 2;
         draw_loadout_buttons(&mut batch, &assets, &mut st, &i).unwrap();
-        assert_eq!(texture_call(&batch, 0).0, Some([0, 0, 32, 32]));
-        assert_eq!(texture_call(&batch, 2).0, Some([32, 64, 32, 32]));
+        assert_eq!(texture_call(&batch, 0).0, Some([0, 0, 38, 34]));
+        assert_eq!(texture_call(&batch, 2).0, Some([38, 68, 38, 34]));
+    }
+
+    /// Probe pass E3 (2026-12-17): writes the stored link points at UI scales 1.0, 1.5 and 2.0 in the format of
+    /// `csharp/spike/headless/LinkPointScaleProbe.cs` ("[lp] scale=<s> id=<id> pos=<x>,<y>") to `TRS_LINKPOINT_DUMP`.
+    /// Ignored; run with `TRS_LINKPOINT_DUMP=<file> cargo test --release --lib -p trs_ui -- --ignored write_linkpoint_dump`.
+    #[test]
+    #[ignore]
+    fn write_linkpoint_dump() {
+        let Ok(path) = std::env::var("TRS_LINKPOINT_DUMP") else { return };
+        let (mut batch, assets) = setup();
+        let mut st = LoadoutButtonsState::default();
+        let out = draw_loadout_buttons(&mut batch, &assets, &mut st, &input([0, 0])).unwrap();
+        let mut text = String::new();
+        for s in [1.0f32, 1.5, 2.0] {
+            for p in &out.link_points {
+                let q = p.stored(s);
+                text.push_str(&format!("[lp] scale={} id={} pos={},{}\n", s, p.id, q[0], q[1]));
+            }
+        }
+        std::fs::write(path, text).unwrap();
     }
 }
