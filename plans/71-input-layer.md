@@ -3955,3 +3955,124 @@ to 10a with its draw, not done here.
 ## Handoff items from 9c5b (coordinator, 2026-12-17)
 - Check before 10a: NewCraftingUI.cs 567-568 multiply `Main.inventoryScale` by the DrawRecipeSlot scale; the port uses 1.0 for the result and 0.7*num for materials, equal to vanilla only if `Main.inventoryScale` is 1.0 there (possible step 8 draw difference, not a producer change).
 - House icons 600+ (`DrawNPCHousesInUI`, Main.cs 42967) are not ported (`house_banners.rs` is the world banner layer): DEFERRED to 10a with the other unported draws.
+
+## 9c6 status (2026-12-17)
+
+Code commit d1dc08c (explicit paths). This status: a second commit. Scope as the split row 9c6: pages 1000 main menu
+(`UILinksInitializer.cs` 108-135), 1003 NPC chat (136-198), 1001 and 1002 in-game options (1470-1560), 1004 fancy UI
+(1898-1922), 1005 creative menu (1923-1953); the producers of the 9c6 scope as far as the draw is ported in `trs_ui`.
+No snapshot, no input bit, no CALL op, no command kind, no dependency. `pristine/` not edited. FNA not read (not needed).
+Corrections to the brief's counts: `IngameOptions.cs` has 2 `SetPosition` calls (1442, 1453) and 19 `UILinkPointNavigator`
+references (the Shortcuts writes); `NPCChatPanel.cs` has 1 `SetPosition` (134); point 3000 is the `UIWorldLoad` squiggle
+(9c7b) and `UIManageControls` (9c8a), not a 9c6 point.
+
+**Files**
+- `rust/crates/trs_input/src/pages_menus.rs` (new, ~1,060 lines with tests): `main_menu_page` (1000), `npc_chat_page` (1003),
+  `options_left_page` (1001), `options_right_page` (1002), `fancy_ui_page` (1004), `creative_menu_page` (1005),
+  `register_menu_pages` (vanilla order 1000, 1003, 1001, 1002, 1004, 1005), the texts and the handlers.
+- `rust/crates/trs_input/src/links_initializer.rs`: `LinkFacts` gains `current_page`, `game_menu`, `menu_ui_visible`,
+  `in_game_ui_visible`, `ingame_options_window`, `sign_index`, `social_can_invite` (each with its C# read in the doc);
+  `MainState` gains `input_text_escape`, `npc_chat_release`, `mouse_left_release`, `ingame_options_category`;
+  `LinkHostOut` gains `gamepad_allow_scrolling` and `page_requests` (the `ChangePage` calls).
+- `rust/crates/trs_input/src/pages_inventory.rs`: `PageEnv::change_page` records into `page_requests`; `SCRIPT_PAGE_IDS` is 31
+  pages (0-24, then 1000-1005); `new_page_host` initialises the trigger keys the handlers read; `reset_base` sets the new
+  start values (`talk_npc` and `sign_index` -1, the menu Shortcuts at their defaults); `STATE_KEYS` and `apply_state` gain
+  21 keys; `run_page_script` registers the menu pages.
+- `rust/crates/trs_input/src/pages_equipment.rs`: the script test counts pages in groups of 31.
+- `rust/crates/trs_input/src/lib.rs`: `pub mod pages_menus;`.
+- `rust/crates/trs_ui/src/npc_chat_buttons.rs`: `ButtonsOut` gains `link_points` (2500 + index, the hit rectangle's centre,
+  NPCChatPanel.cs 134), `npcchat_new` (true, cs 90) and `npcchat_count` (cs 91). One test `each_button_records_its_centre...`.
+- `csharp/spike/headless/UiLinkProbe.cs`: `PageIds` has 31 entries; `ApplyState` sets the settable new keys (reflection
+  `SetMember` for `talkNPC`, which has a private setter); `menu_ui`, `in_game_ui`, `social_invite`, `bestiary` are read-back only.
+- `csharp/spike/headless/ui_link_pages_script.tsv`: header updated; 7 rows at the end (`menu_open`, `menu_escape`,
+  `npc_chat_grid`, `npc_chat_old`, `options_left`, `options_right`, `creative_menu`). The rows avoid the read-back keys.
+
+**The pages (C# lines)**
+- 1000: 20 points 2000-2019 (plain links), text `MouseLeft` "Select" + `Inventory` (`Lang.misc[82]`). Update 1 sets
+  `GamepadAllowScrolling`; update 2 reads the Inventory key or the escape flag, runs `FancyExit` when the command may run,
+  sets `BackButtonInUse` and runs `HandleOptionsSpecials`. Valid and can-enter: `gameMenu && !MenuUI.IsVisible`.
+- 1003: 12 points 2500-2511; update: the grid of four columns over `NPCCHAT_ButtonsCount` when `NPCCHAT_ButtonsNew`, else the
+  old links 2501-2503 from `NPCCHAT_ButtonsRight` and `Right2`; text `MouseLeft` + `Inventory` "Close"; valid and can-enter:
+  (talk or sign) and `NothingMoreImportantThanNPCChat`; enter sets `releaseInventory = false`; leave sets
+  `npcChatRelease = false` and locks the tile interactions.
+- 1001: 30 points 2900-2929 with the `MouseLeft` text; travel sets `IngameOptions.category` on the page (`CurrentPage`
+  check, value below 5); update: the column loop over `INGAMEOPTIONS_BUTTONS_LEFT` (0 means 5), the move to 2900 past the
+  column, the category click (`ChangePage(1002)`, categories below 4) and the fancy slot (`ChangePage(1004)` at 4, or 5 with
+  social invites); enter sets `CurrentPoint = 2900 + category`; page swaps to 1002 both ways; valid and can-enter:
+  `ingameOptionsWindow && !InGameUI.IsVisible`.
+- 1002: 30 points 2930-2959; update: the row loop over `INGAMEOPTIONS_BUTTONS_RIGHT`, the move to 2930, the first row's Up
+  and the last row's Down, `HandleOptionsSpecials`; enter clears `mouseLeftRelease`; valid and can-enter:
+  `ingameOptionsWindow`.
+- 1004: 2000 points 3000-4999; update 1 `GamepadAllowScrolling`; update 2 `FancyExit` on Inventory; text: on the bestiary
+  Inventory, `UI.SwitchPage` with the hotbar keys, `MouseLeft` and the special instructions; otherwise `MouseLeft`,
+  Inventory and the special instructions; enter `CurrentPoint = 3002`; valid and can-enter: `MenuUI.IsVisible ||
+  InGameUI.IsVisible`; page move: `OnFancyUIPageMoveAttempt`.
+- 1005: 1001 points 10000-11000 and 15000; the same updates, text (Inventory "Close", hotbar keys, `MouseLeft`, the special
+  instructions), enter `CurrentPoint = 10000`, valid and can-enter `CanEnterCreativeMenu`, page move, `PageOnLeft 8`,
+  `PageOnRight 0`.
+
+**Tests**
+- `timeout 100 cargo test --release --lib -p trs_input`: 642 passed, 0 failed, 4 ignored (594 before 9c6; the new ones are in
+  `pages_menus::tests`). Table tests per page (counts, defaults, neighbours, swaps, the gates). Update and enter fixtures: 1000
+  (scroll, escape, the back command, no gamepad, no press, options specials), 1003 (grid of 3 and 5, old links with none, right,
+  right2 and both, enter and leave), 1001 (column move, override, the wrap, the category click, the fourth row, social,
+  no gamepad, travel on and off the page, enter), 1002 (rows, move past the rows, enter), 1004 (exit, no gamepad, back
+  command 7, enter, page move both states, the text on and off the bestiary, the special keys), 1005 (enter and gate, closed
+  states, exit, page move, swaps 8 and 0). Text tests: 1000, 1003, 1001 and 1002 lines, 1004 (both branches and the special
+  keys), 1005. The English strings are the test's own stub (`En` in the test module); only the `LegacyMisc.53/56/64` values
+  agree with the other test modules; the rest (82, `UI.SwitchPage`, `LegacyMenu.235-238`) are placeholders until the text
+  dump runs.
+- `timeout 100 cargo test --release --lib -p trs_ui`: 1196 passed, 0 failed (the NPC chat producer test included).
+- `cargo build --release --workspace` (from `rust/`): exit 0. `tools/build-ui-link-probe.sh`: `csc exit=0 errors=0`
+  (warnings 715, the same as the host build).
+
+**Producer sites (every `SetPosition` of the 9c6 scope)**
+
+| file:line (pristine) | id | enclosing | Rust holder | status |
+|---|---|---|---|---|
+| NPCChatPanel.cs 134 | 2500 + index | `DrawButtons` | `npc_chat_buttons.rs` `draw_choice_buttons` | **DONE**: `ButtonsOut::link_points` (centre of the hit rectangle) |
+| Main.cs 41399, 41433, 41473, 41512, 41552 | 2500-2503 (x2) | Main-side NPC chat buttons (`NPCCHAT_ButtonsLeft/Middle/Right`) | none in trs_ui | DEFERRED 10a: no Main-side button draw is ported (the choice draw above is NPCChatPanel's) |
+| Main.cs 52941 and GamepadMainMenuHandler.cs 27 | 2000 (orbit centre) | `DrawMenu` / handler | `main_menu_handler.rs` takes `menu_item_positions`, the menu draws do not fill them | DEFERRED: the menu draws do not produce `MenuItemPositions` yet (plan 70 8g1); 10a |
+| IngameOptions.cs 1442 | 2900 + n (tabs) | `Draw` (category column) | `ingame_options*.rs` (no record) | DEFERRED 10a: the tab positions (`vector4`, `vector5`) are not in the cut modules' outputs |
+| IngameOptions.cs 1453 | 2930 + num12 (rows) | `Draw` (right side) | `ingame_options*.rs` (no record) | DEFERRED 10a: as above (`vector6`, `vector7`, `skipRightSlot`) |
+| GameContent/Creative/CreativeUI.cs 150 | 311 (toggle centre) | `DrawToggleButton` | none (the creative toggle draw is not in trs_ui) | DEFERRED 10a |
+| Main.cs 45202-45638 (9 calls) | 2800-2813 | `DrawClothesWindow` | none (no clothes window draw in trs_ui) | DEFERRED 10a (as in 9c5) |
+| Main.cs 44803-45025 | 2600-2605 | `DrawHairWindow` | `hair_window*.rs` | DONE in 9c5b (checked: the producers are there; no change in 9c6) |
+| UICreativePowersMenu 7 and UICreativeInfiniteItemsDisplay 4 sites (`SetupGamepadPoints`, `MakeLinkPointFromSnapPoint`, `CreateUILinkStripVertical`) | 15000, strip ids | `SetupGamepadPoints` | none | DEFERRED after 9c7a: they build page 1005's links from `UIGamepadHelper` strips (9c7a), which is not built |
+| UIWorldLoad.cs 126 (3000) and UIManageControls.cs 965-967 (3000-3006) | 3000+ | world load / controls | none | DEFERRED to 9c7b and 9c8a (their owners); UIVirtualKeyboard 871-889 is out of 1.0 |
+
+**Shortcuts writes**: `NPCCHAT_ButtonsNew` and `NPCCHAT_ButtonsCount` are out values of the choice draw (DONE). Not written
+yet: `NPCCHAT_ButtonsLeft/Middle/Right` (Main-side, DEFERRED 10a), `INGAMEOPTIONS_BUTTONS_LEFT/RIGHT` (IngameOptions.cs 197,
+DEFERRED 10a), `OPTIONS_BUTTON_SPECIALFEATURE` (IngameOptions.cs 448-1138 and Main.cs 50351, 52244-52739: the gamepad lines
+the decision 127 left to step 9; DEFERRED 10a with the draws). The pages read them through the caller's `Shortcuts`, so until
+those writes exist the options pages see the start values (5 buttons, feature 0).
+
+**Not run**
+- No T3 page dump against vanilla (the probe builds; the run is owed with the final probe pass). The seven new TSV rows are the
+  rows the probe will run; `ReadBack` does not print the menu keys.
+- No producer dump, no text dump (`[ui-pages-text]`), no oracle, no sweep, no play test (compile-only rule).
+
+**Gaps and open questions**
+1. `LinkFacts::talk_npc` still starts at 0 in `LinkFacts::default()` (C# starts at -1). The page script's base row sets -1; any
+   caller must set it, or `CanEnterCreativeMenu` (page 0's entry and 1005) reads a talk.
+2. The FancyUI and creative texts use `fancy_ui_special_instructions`, which takes the caller's lookup out of the host for the
+   call (`LinkHost::text.lookup`); a text call that re-enters the same lookup would panic. None does.
+3. `ChangePage` from a handler is recorded in `page_requests` (the test environment) and must be applied by the caller's
+   navigator after the handler; the navigator's own `ChangePage` runs `CanEnter` on the target, which the probe does not check.
+4. `UILinkPage::swap_page_*` calls `ChangePage(PageOnLeft/Right)` with -1 when the page has no neighbour (1004 has none); the
+   record then holds -1. The caller must ignore it, as vanilla's `ChangePage(-1)` would throw; this is a difference to check
+   at the navigator level (9c1b behaviour), not new here.
+5. The menu's gamepad line 2000 (DrawMenu 52941 and the handler's `menu_item_positions`) waits for the menu draws (8g1) to fill
+   `MenuItemPositions`.
+6. The options gamepad lines (decision 127) are the largest open part of this sub-step: the Shortcuts writes and the 2900/2930
+   producers need the category and row layout of the option cuts (`ingame_options_a..e.rs`) to expose their positions.
+
+**Vanilla differences:** none intended. The Rust `pages_menus` port keeps the C# order of the update events (each `+=` is
+one handler) and the settle-after-step rule of 9c1b (a `ChangePoint` from a handler applies when the handler returns).
+
+**Handoff to 9c7a (UIGamepadHelper and character creation)**
+- The creative snap points (UICreativePowersMenu, UICreativeInfiniteItemsDisplay) and the screen strips need `UIGamepadHelper`
+  (9c7a); the 1005 points 10000-11000 and 15000 are already registered and can take their neighbours from it.
+- The options producers and Shortcuts writes (gap 6) and the menu's 2000 are the first items for 10a's inventory and window
+  callers, with the draws; list them with the other DEFERRED rows above.
+- The text dump and the T3 page run are owed with the final probe pass (the rows are in the script).
