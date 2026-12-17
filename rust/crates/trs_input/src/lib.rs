@@ -28,6 +28,9 @@
 //! `ShouldLockTileUsage`) and `settings_for_ui` (`SettingsForUI`): the mode rules and the cursor modes, with no globals
 //! (plan 71, 9a4a).
 //!
+//! `lock_on` (`LockOn`, `LockOnHelper.cs`: the modes, the target search, `Update`, the mouse override, `Draw` as draw
+//! records) and `smart_select` (`SmartSelectGamepadPointer`): plan 71, 9a7.
+//!
 //! `raw_input` (`RawInput`, the raw device state of the three XNA reads) and `input_update` (`InputState::run_input_tick`,
 //! `UpdateInput`, the mouse and keyboard reads, `PostInput`, the caches, the zoom and the housing cursor): plan 71, 9a4b.
 //! `replay::run_script` drives the same path from a script.
@@ -40,6 +43,7 @@ pub mod input_state;
 pub mod input_update;
 pub mod instructions;
 pub mod key_config;
+pub mod lock_on;
 pub mod player_input_profiles;
 pub mod preferences;
 pub mod presets_gen;
@@ -47,6 +51,7 @@ pub mod profile;
 pub mod raw_input;
 pub mod replay;
 pub mod settings_for_ui;
+pub mod smart_select;
 pub mod trigger_names;
 pub mod triggers;
 pub mod triggers_gen;
