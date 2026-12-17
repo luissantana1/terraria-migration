@@ -1126,3 +1126,108 @@ registrations are not ported here). `InputProfiles` (9a3b) stays the owner of `T
 - The caller of `UpdateInput` must call `InputState::try_reverting_to_mouse_mode` and `reset_inputs_on_active_state_change` with
   the same `InputEnv`, then drain `effects`.
 - `format_mode_fields` is ready; 9a4b writes the `mode`, `cursor` and `writing` values into the Rust dump from `InputState`.
+
+## 9a4b status (2026-12-17)
+
+Code commit e9a1edd (explicit paths). This status: a second commit. Scope as the split table's row 9a4b: `PlayerInput.cs`
+872-975 (`UpdateInput`, `UpdateMainMouse`, `CacheZoomableValues`, `UpdateHousingCursor`), 1395-1545 (`MouseInput`, `KeyboardInput`
+with the blockKey and Alt+Tab rules), 1694-1717 (`PostInput`), 2015-2038 (navigator and lock-on cache and uncache), 2525-2576
+(`SetZoom_*`); `RawInput` (the caller struct). No vanilla change, no snapshot, no new input bit, no CALL op, no command kind, no
+new dependency. The FNA source was not read (not needed here).
+
+**Files**
+- `rust/crates/trs_input/src/raw_input.rs` (new): `RawInput { keys, mouse, gamepad }`, `RawGamePad` (connected, buttons as the
+  XNA bit values, sticks, triggers; kept default, 9a5 reads it).
+- `rust/crates/trs_input/src/input_update.rs` (new): `InputState::run_input_tick` (the whole per-tick path, see Design),
+  `update_input`, `mouse_input`, `keyboard_input`, `post_input`, `check_rebinding_process_keyboard` (the non-capture branch),
+  `game_pad_input` (9a5 stub, see Gaps), `update_main_mouse`, the caches (`cache_zoomable_values`,
+  `cache_mouse_position_for_zoom`, navigator and lock-on cache/uncache), `set_zoom_ui/background/world/unscaled/mouse_in_world`,
+  `screen_to_world_position`, `update_housing_cursor`, `transform_point2` (XNA's `Vector2.Transform`), `MOUSE_KEY_NAMES`. 19 tests.
+- `rust/crates/trs_input/src/input_state.rs` (edited): `InputEffect` gains `ForceMoveTo(i32)` and `ActionableInput`; the
+  `NavigatorUnCachePosition` effect is gone (it is a direct call now, `navigator_uncache_position`, as the C# function is on
+  `PlayerInput`); `ViewValues` and `Mat4` (XNA layout); `InputEnv` gains `old_key_state`, `block_key`, the Main mouse and screen
+  values, `gamepad_cursor_alpha`, `smart_cursor_is_used`, `view`; `InputState` gains the mouse, wheel, cache, thumbstick,
+  `mouse_keys`, `raw_mouse_scale`, the rebinding-lock fields and `grapple_and_interact_are_shared`.
+- `rust/crates/trs_input/src/replay.rs` (edited): the dump now has the vanilla tail (`VanillaTail`, `format_vanilla_tail`:
+  ` mode= cursor= writing= pmouse= pscroll= psticks= cur= old= jp= jr=`, the probe's order, `InputProbe.cs` 160-168),
+  `trigger_bits` (60 characters in `KNOWN_TRIGGERS` order), `raw_input_for_tick`, `run_script` (the game's path, with the
+  profile of `PlayerInput.Initialize`: `Custom`, the Redigit preset), and an ignored test `write_rust_dumps`.
+- `rust/crates/trs_input/src/lib.rs` (edited): the two module lines and the doc lines.
+- `csharp/spike/headless/InputProbe.cs` (edited, not built): the tick order is fixed (see Design). Not compiled, not run.
+
+**Design (read first)**
+- Keyboard lag, as vanilla: `Main.DoUpdate_HandleInput` (Main.cs 18572-18584) calls `UpdateInput` first, and only then sets
+  `oldKeyState = keyState` and `keyState = Keyboard.GetState()` (or default while unfocused). So the keys read at tick N are
+  processed at tick N+1. `run_input_tick` does the two halves in that order and applies the focus rule to the read.
+- Mouse is not lagged: `MouseInput` reads it inside `UpdateInput` of the same tick.
+- Caller pattern (for 9b2 and the replay): fill `RawInput` from the device, set `env.allow_input_processing` (FocusHelper),
+  set `env.main_*` and `env.view` from `Main`, call `run_input_tick`, apply `env.effects` in order, then copy `env.main_*`
+  back to `Main`. The replay ignores the effects (it has no game objects).
+- `CheckRebindingProcessKeyboard` returns early with `NavigatorRebindingLock > 0` when no rebinding is in progress. The capture
+  branch is `unimplemented!` on purpose: nothing can start a rebinding before 9d1, and a silent wrong answer would be worse.
+- Steam: `SocialAPI.Mode == Steam` is never true (no Steam), so the Tab rule is `Tab && Alt`. Steam Deck: not used (D3).
+
+**Tests and checks run**
+- `cargo build --release --workspace` (from `rust/`): Finished; no warning from `trs_input`.
+- `timeout 100 cargo test --release --lib -p trs_input`: 168 passed, 0 failed, 1 ignored (`write_rust_dumps`). The 9a4a count
+  was 145; 9a4b adds 23 (19 in `input_update`, 4 in `replay::run_tests`), and the 9a4a `NavigatorUnCachePosition` test was
+  changed to the direct call.
+- Replay tests (`replay::run_tests`). Each expected line is written from the C# by hand, and the trigger bits are written as the
+  `KnownTriggers` indices of PlayerInput.cs 206-212 (a test pins `KNOWN_TRIGGERS` to that list):
+  - Script 1, ticks 2-4 (keyboard, focus loss). Tick 2: A is processed (Processkey, Left = 4, `flag4` sets Keyboard). Tick 3
+    (focus 0): the read of tick 2 (A, D) is processed, A is held so CopyKeyState keeps Left, D is new so Right (5) is set; the raw
+    part shows `keys=-` because focus 0 does not read. Tick 4: nothing processed, Left and Right are JustReleased.
+  - Script 2, ticks 3-5 (mouse, wheel). Tick 3: the wheel goes 0 to 120, `pscroll=120`, mode Mouse (2), MouseLeft released.
+    Tick 4: Right button, Processkey(Mouse2) = MouseRight (1), `pscroll=0`, flag4 sets Keyboard. Tick 5: Middle (Mouse3, unbound),
+    `pscroll=-120`, MouseRight released.
+  - Script 3, ticks 1-3 (mixed). Tick 1: LeftShift is read, nothing processed yet (mode 2). Tick 2: LeftShift processed,
+    SmartSelect (10). Tick 3: the read of tick 2 (A, LeftShift) is processed; SmartSelect is copied (held), A sets Left (4),
+    the left button sets MouseLeft (0). Tick 3's own row has no keys (`keys=-`).
+  - `all_scripts_run_every_tick`, `unknown_key_name_is_an_error`, `trigger_bits_is_sixty_characters_in_known_order`.
+- Unit tests (`input_update::tests`): the unfocused mouse branch (buttons released, raw wheel kept), buttons 1-5 order, raw
+  mouse scale truncation, the grab prevention (MouseX still set, the flag clears), ForceGamepad early return, blockKey (kept
+  while held, cleared when unmatched), Alt+Tab (Tab skipped only with Alt), writing text (keys cleared, mouse kept), the
+  grapple flag and the rebinding lock (`ForceMoveTo`), `ActionableInput` queued when a key is processed, the gamepad cursor
+  alpha clamp, the zoom caches and `SetZoom_*` (UI scale 2 gives 50,25 and 400,300; the world zoom 2 gives 450,350), the
+  navigator and lock-on caches, the housing cursor (inactive resets; active clamps to the screen), `transform_point2`.
+- `python3 tools/input-check.py` on Rust-produced dumps (scratch folder, `TRS_INPUT_DUMP_DIR`): script 1 against itself exits 0
+  (190 values compared); script 1 against script 2 exits 1 at tick 0 `mouse`; one argument exits 2. These only test the comparer,
+  not vanilla.
+
+**Not run**
+- The probe: `InputProbe.cs` not compiled, `tools/build-input-probe.sh` not run, no vanilla dump, no comparison of the three
+  scripts against vanilla. The T1 comparison of ticks 2-4, 3-5 and 1-3 is the check owed at the 9f1 checkpoint.
+- The C# build scripts: not run (this sub-step's probe change is C#, but the probe is not built by any listed check).
+
+**Gaps and open questions**
+1. `GamePadInput` (9a5) is a stub: it adds `GamepadScrollValue` to the wheel (line 979, the one line ported) and returns no pad
+   input. Any connected pad is ignored until 9a5. The replay scripts have pad rows at ticks 5-6 of script 3; they are not asserted.
+2. `BlockedKey` (read by the rebinding code) is not ported; it belongs to 9d1.
+3. The rebinding capture branch of `CheckRebindingProcessKeyboard` (PlayerInput.cs 1652-1691) is `unimplemented!`, reached only
+   once a rebinding is listening (9d1).
+4. `HousingScreenPosition` (`ToScreenPosition`) is not ported (a later stop with the screen-to-view code). `UpdateHousingCursor`
+   takes the inverse view matrix as a caller value (`ViewValues::game_view_transform_inverse`, XNA's `Matrix.Invert`, computed
+   by the caller; not ported here).
+5. The probe's tick order was wrong in 9a0a (the keyboard was read before `UpdateInput` and `oldKeyState` was never set, so the
+   CopyKeyState path could never run and the keys were one tick early). Fixed in `InputProbe.cs` in this sub-step; the Rust side
+   follows vanilla. The raw part of a tick without focus prints `keys=-`, which needs the same rule on the Rust side (done).
+6. `Main.cs` 18584 is still not routed by `input-raw` (the 9a0a gap 1): the probe reads it itself through the shim.
+
+**Vanilla differences:** none intended. Steam and the Deck are folded (D3). Chroma (`Main.ChromaPainter`) and `DebugKeys` are
+no-ops, as in the source (`DebugKeys` is empty; chroma is not ported).
+
+**Caller inputs and outputs**
+- In: `PlayerInputProfile` (the profile's key tables and `HotbarAllowsRadial`), `TriggersPack`, `RawInput`, `InputEnv`.
+- Out: `TriggersPack` (current, old, just pressed, just released), `InputState` (mouse, wheel, mode, cursor, counters), the
+  `env.main_*` values, `env.block_key`, `env.old_key_state`, `env.gamepad_cursor_alpha`, and `env.effects`.
+
+**Client-kept structs:** `InputState`, `InputEnv`, `RawInput`, `ViewValues`: per-tick input state, not in the snapshot (the snapshot
+registrations are not ported). `FastUseItemMemory` and the rest as in 9a4a.
+
+**Handoff to 9a5 (the gamepad path)**
+- Replace `game_pad_input` with the full `GamePadInput` (976-1088): it adds `gamepad_scroll_value` (already) and then reads
+  `raw.gamepad`. It must return the `num` bit and set `gamepad_thumbstick_left/right` and the trigger bits, which `PostInput`
+  and `UpdateHousingCursor` read. The `RawGamePad` fields are the input; `connected` is the first-pad rule (`FocusHelper.
+  AllowInputProcessingForGamepad` and `SettingBlockGamepadsEntirely` are the caller's values to add to `InputEnv`).
+- The double dead zone (plan 71 "Answers after the FNA read") is applied in 9a5, not here.
+- Replay: scripts 3 ticks 5-6 (pad rows) become assertable once 9a5 lands; add their expected lines then.
