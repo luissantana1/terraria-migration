@@ -123,3 +123,24 @@ Touchpad. The SDL2 backend uses the same buttons with the SDL2 names (A = A, B =
 4. Repeat: text output and key state. The rate cannot be measured with synthetic events.
 5. Keys held across focus loss.
 6. Whether `FNA.dll` on this machine (md5 `abb3ef45...`) matches commit `ee5f78d`. T2 prints the SDL version it runs on.
+
+## Gamepad slots, hot-plug, big button, focus (9b3 read, 2026-12-17)
+
+Source: FNA `src/FNAPlatform/SDL3_FNAPlatform.cs` at the same revision (`ee5f78df`), read as reference only through a
+summary fetch (own words, no copy). Functions: `PollEvents` (ADDED and REMOVED), `ProgramInit` (drains pending adds),
+`INTERNAL_AddInstance`, `INTERNAL_RemoveInstance`, `GetGamePadState`. Not yet measured by T2.
+
+- **Slots.** Four slots (`GamePad.GAMEPAD_COUNT`). A device takes the first empty slot in connect order; the instance id
+  maps to the slot; a second add of an id already present is released as a duplicate; a fifth device is ignored until a
+  slot is free. Removal closes the device, clears the slot and its state, and frees it; the next connect takes the
+  lowest free slot. `ProgramInit` adds the devices attached before the game starts.
+- **Scaling.** Sticks and triggers: raw SDL value divided by 32767; the stick Y divided by -32767. No clamp in
+  `GetGamePadState` (the dead zone constructors do the shaping). Clamping to 0..1 appears only in the vibration calls.
+- **Big button.** `INTERNAL_AddInstance` sets `HasBigButton` only for vendor 0x045e, product 0x02a0. `Buttons.BigButton`
+  is set only with that flag and Misc1 pressed; `Misc1EXT` is set with Misc1 regardless.
+- **Focus.** Losing focus does NOT disconnect a pad or clear its slot. `ProgramInit` sets
+  `SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS` to "1" unless the user set it, so pads keep reporting in the background.
+
+The port (9b3, `trs_platform/src/gamepad.rs`): the same slot rule; the big-button pair as above; the background hint as
+above; the vanilla block and focus rules (`Main.SettingBlockGamepadsEntirely`, `FocusHelper.AllowInputProcessingForGamepad`)
+are applied by the caller's flags in `GamepadSlots::snapshot`.

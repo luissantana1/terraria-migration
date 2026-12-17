@@ -74,7 +74,9 @@ pub enum Event {
     MouseWheel { dx: f32, dy: f32 },
 }
 
+pub mod gamepad;
 pub mod input;
+pub use gamepad::PlatformGamepad;
 pub use input::{PlatformInput, PlatformMouse, RawInputCollector};
 
 /// The window and its event pump. Main thread only.
@@ -88,6 +90,8 @@ pub struct Platform {
     // once.
     last_size: (u32, u32),
     minimized: bool,
+    // The gamepad slots (9b3); None when the SDL gamepad subsystem cannot start (the caller then reads no pads).
+    pads: Option<gamepad::GamepadSlots>,
 }
 
 impl Platform {
@@ -98,6 +102,10 @@ impl Platform {
     /// `vulkan` false makes a window without the Vulkan flag: the SDL dummy driver (tests) has no Vulkan.
     fn create(title: &str, width: u32, height: u32, mode: WindowMode, vulkan: bool) -> Result<Self> {
         let sdl = sdl3::init().map_err(err("SDL init"))?;
+        // FNA's ProgramInit: pads keep reporting while the window is in the background (unless the user set it).
+        if sdl3::hint::get("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS").is_none() {
+            sdl3::hint::set("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
+        }
         let video = sdl.video().map_err(err("SDL video"))?;
         let mut builder = video.window(title, width, height);
         if vulkan {
@@ -118,7 +126,17 @@ impl Platform {
         // Vanilla draws its own cursor (the game's cursor textures), so the OS pointer is hidden.
         sdl.mouse().show_cursor(false);
         let last_size = window.size_in_pixels();
-        Ok(Self { _sdl: sdl, video, window, events, mode, last_size, minimized: false })
+        let pads = sdl.gamepad().ok().map(gamepad::GamepadSlots::new);
+        Ok(Self { _sdl: sdl, video, window, events, mode, last_size, minimized: false, pads })
+    }
+
+    /// The four gamepad slots now (9b3). `block_entirely` is `Main.SettingBlockGamepadsEntirely`; `pads_usable` is
+    /// `FocusHelper.AllowInputProcessingForGamepad`. See [`gamepad::GamepadSlots::snapshot`].
+    pub fn gamepads(&self, block_entirely: bool, pads_usable: bool) -> [PlatformGamepad; gamepad::PAD_COUNT] {
+        match &self.pads {
+            Some(p) => p.snapshot(block_entirely, pads_usable),
+            None => [PlatformGamepad::default(); gamepad::PAD_COUNT],
+        }
     }
 
     /// The drawable size in pixels (HiDPI), which is what the swapchain needs.
@@ -192,6 +210,9 @@ impl Platform {
         use sdl3::event::{Event as E, WindowEvent as W};
         let mut size_changed = false;
         for e in self.events.poll_iter() {
+            if let Some(p) = self.pads.as_mut() {
+                p.on_event(&e);
+            }
             if let Some(ev) = translate_input(&e) {
                 out.push(ev);
                 continue;
