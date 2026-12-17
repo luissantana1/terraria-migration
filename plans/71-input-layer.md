@@ -5993,3 +5993,80 @@ Rust: `TRS_LINKPOINT_DUMP2=<file> cargo test --release --lib -p trs_ui -- --igno
 (39 of 39 lines), with the fixtures at the real sizes. Still owed from group 1: the builder toggles 6000+ (next probe case, the
 two instance draws), buffs 9000+, advisor 1570, stack 301, sort 302 (inside `DrawInventory`; they need the inventory state),
 info icons 1558+ (`DrawInfoAccs`), side icons and slot points.
+
+## Probe pass E3c status (2026-12-17)
+
+Scope: group 2 of the owed producer dumps (the split of pass E3), at UI scales 1.0, 1.5 and 2.0, vanilla draw against the Rust
+`stored(scale)` values. Code commit 5e08c79 (explicit paths: `csharp/spike/headless/LinkPointScaleProbe3.cs`,
+`tools/build-linkpoint-probe3.sh`, `rust/crates/trs_ui/src/crafting_pips.rs`, `rust/crates/trs_ui/src/ingame_options_e.rs`). This
+status is the second commit. Scratch only: the probe built from the real `host/`, `csharp/` and `tools/` sources into
+`reports/linkpoint-probe3/` (gitignored), run from `scratchpad/e3run3` (a copy of the Mono run folder). No real saves, sandbox or
+`input profiles.json`. The probe process exited (rc 0); no leftover processes of this run.
+
+**Results**
+
+| Producer | Scales | Matched | Fixed | Residual |
+|---|---|---|---|---|
+| Crafting toggles 11001 (`CraftingUI.DrawGridToggle`) and 11003 (`DrawCraftFromNearbyChestsToggle`) | 1.0, 1.5, 2.0 | 6 of 6 lines | none | none |
+| Ingame options tabs 2900-2907, right rows 2930-2941, Shortcuts INGAMEOPTIONS_BUTTONS_LEFT (8) and _RIGHT (12) (`IngameOptions.Draw`, IngameOptions.cs 1437-1457, 197, 370) | 1.0, 1.5, 2.0 | 66 of 66 lines (`write_options_dump`) | none | SPECIALFEATURE not written at mouse (0, 0) on either side |
+| Hair window 2600-2605 (9c5b) | not run | 0 | 0 | not run (see below) |
+| NPC chat 2500+ (9c6) | not run | 0 | 0 | not run |
+| Reforge 304 (`DrawInventory`, Main.cs 42538) | not run | 0 | 0 | not run |
+| Crafting slots 20000+ and new crafting toggles 20030/20031 (9c5, 9c5b) | not run | 0 | 0 | not run |
+| Menu tail positions (`MenuItemPositions`, Main.cs 52244-52739) and point 2000 (`DrawMenu`, Main.cs 52938-52941) (9c6c) | not run | 0 | 0 | not run |
+
+Vanilla values (the stored value at each scale; the unscaled position times the scale): toggle 11001 (1000, 300), 11003
+(1000, 340); options 2900 at (792.5, 397.5) unscaled, 2930 at (1127.5, 396.67) unscaled, LEFT 8, RIGHT 12. The probe's
+`pos=` lines are the stored values, and the Rust dumps use `stored(s)`; `diff` differs only in float text (Mono prints the float
+with more digits), so the comparison is on the float32 values (`scratchpad/cmp3.py`: 0 mismatches for both files).
+
+**What was done in the probe.** The toggles call the two public static draws directly. The options call `IngameOptions.Draw`
+with the default state: `IngameOptions.Open()` before each scale (the draw carries bar and row animation state from one frame to
+the next, and without the reset the 1.5 and 2.0 blocks were offset), the screen 1920 x 1080 and the mouse at (0, 0) set before
+each scale (the first scale's draw left `Main.screenWidth` at 0). The probe loads the textures these draws read that
+`DrawRecordProbe` does not load (`CraftToggle`, `ChestCraft`, `BlackTile`, `ColorBar`, `ColorBlip`, `ColorSlider`,
+`Slider_Highlight`, `InventoryBack13`) and initialises the legacy text tables (`Lang.InitializeLegacyLocalization`, as the
+DrawRecordProbe does at Program.cs 199 and 228; without it `Lang.menu` is empty and the options draw throws).
+
+**Headless hover pass (a probe-side skip, not a producer difference).** `IngameOptions.Draw` ends with `Main.instance.DrawMouseOver()`
+(cs 1462), the item and resource hover pass. It throws NullReferenceException in this headless run (its managers are not set up).
+All producers and Shortcuts writes of the options draw are before it (cs 197-1457), so the probe catches the NRE only when the
+stack has `DrawMouseOver`, prints `[lp] note ... DrawMouseOver skipped`, and keeps the recorded points. The hover pass records no
+link points at mouse (0, 0) (its link-point writes, if any, are not in this dump; the only SetPosition calls in IngameOptions.cs are
+1442 and 1453).
+
+**Real texture sizes (the probe prints, all from `Images/` in this install).** Craft_Toggle_0 32x34, ChestCraft_0 32x34,
+ColorBar 178x16, ColorSlider 11x25, Inventory_Back13 **52x52**. Rust side: the options draw pushes `OptionsDraw::InvBg` and the caller's
+`draw_inv_bg` reads the real size from the assets (`item_tooltip.rs` 254), so the options draw is right for the real size; the
+fixtures of `mouse_over.rs` (32x32), `dresser_window.rs` and `dresser_window_b.rs` (40x40) and `in_game_popups.rs` (30x30) differ, but
+those producers are not in group 2 and were not changed. The options and toggle tests do not use these fixtures.
+
+**Fixture gaps for the producers not run (not fixed here; the producer must be run before its fixture is changed).**
+- Hair window (`hair_window.rs`, `hair_window_picker.rs`, `hair_window_grid.rs`, and the hair fixtures in `npc_chat_layers.rs`):
+  `HAIR_BACK` is 300x100 in the tests, the earlier E3 read of the install gives `Images/HairStyleBack` 534x198. Its layout
+  (`hair_layout`: `num2 = screen_w / 2 - back_w / 2`) depends on it, so the hand values in `layout_at_1024x768_and_1920x1080_with_a_300x100_back`
+  and the picker and grid tests change with it. Also `HUE` 166x14 and `BAR` 166x14 (real Hue and ColorBar 178x16), `SLIDER` 8x12
+  (real ColorSlider 11x25), `HIGHLIGHT` 170x18 and `BLIP` 1x1 (sizes of Slider_Highlight and ColorBlip not read here: ColorBlip
+  is loaded by the probe, its size is not printed yet). This is the first thing to fix in the hair pass.
+- NPC chat (`npc_chat_buttons.rs`, `npc_chat_layers.rs`): `QUICK_ICON` 20x20 and `CHAT_BACK` 500x120 are fixtures to check against the real
+  files in the NPC chat pass.
+- Crafting (`crafting.rs` 564-567, 711, 771): `Coin_0` is not in group 2's producer list here, so it is not changed. `Inventory_Back24` 52x52 needs the real size check in the crafting-slot pass.
+
+**Not done (the producers left).** Hair window: the Rust side has no top-level draw; the three parts (`hair_window_buy.rs`,
+`hair_window_picker.rs`, `hair_window_grid.rs`) are composed by a caller that does not exist yet, so the vanilla case needs the hair
+state (`hairStart`, the unlocked hairstyle count, the player's hair and colour, `talkNPC` set, the picker bars). NPC chat: the vanilla
+`NPCChatPanel.Draw` needs an open chat with choices, and the Rust fixture (`npc_chat_buttons.rs` `input()`) is one choice list
+at the 1024 screen. Reforge 304 is inside `DrawInventory` (42538), which needs the full inventory state. Crafting slots 20000+ are in
+`NewCraftingUI` (its own draw with the grid state). The menu tail and point 2000 are in `DrawMenu` (52244-52941), which needs the
+menu state. Each needs its own vanilla case and its own Rust dump test, as the toggles and options had.
+
+**Commands.** `tools/build-linkpoint-probe3.sh` (csc exit 0, 0 errors, 715 warnings, all pre-existing). Run (scratch
+`scratchpad/e3run3`, exe renamed `LinkPointScaleProbe`): `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy MONO_IOMAP=all timeout 180
+./LinkPointScaleProbe` (rc 0, `[draw-probe] done`). Rust: `TRS_LINKPOINT3_DUMP=<file> cargo test --release --lib -p trs_ui --
+--ignored write_toggle_dump` and `... write_options_dump`; `cargo test --release --lib -p trs_ui` (1262 passed, 0 failed, 4 ignored).
+`cargo build --release --workspace` was not run in this pass (the change is trs_ui tests and the probe).
+
+**Handoff.** Toggles and options are equal at three scales with their dumps. The next probe pass (E3d) takes the hair window
+first: fix `HAIR_BACK` and the hair colour-bar fixtures to the real sizes (print them from the probe), write the vanilla case with
+the hair state, and add the three-part Rust dump; then NPC chat, then reforge (DrawInventory), the crafting slots (NewCraftingUI),
+and the menu tail (DrawMenu). The probe's headless hover-pass skip (above) applies to any producer that ends in a hover pass.
