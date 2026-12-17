@@ -525,3 +525,81 @@ Header line (tabs): `tick focus keys mouse_x mouse_y wheel buttons pad pad_butto
 - OK to build and run the probe (`tools/build-input-probe.sh`, then a dump of `tools/input-check/script1_keyboard.tsv`)?
 
 **Handoff to 9a0b (T2, FNA behaviour probe):** no dependency on this sub-step's code. The next sub-step can start on the user's go. 9a1 can reuse `trs_input` (the crate and its `replay` module are in place; add the data model next to `replay`) and the probe's trigger output format.
+
+## 9a0b status (2026-12-17)
+
+Code commit babe115 (explicit paths). This status: a second commit. Scope as the split table says: T2 only, no Rust code
+change (only `rust/crates/trs_input/src/fna_facts.md`, a markdown file in the crate's source folder), no vanilla change.
+
+**Files**
+- `csharp/spike/headless/FnaProbe.cs` (new): the T2 probe, entry `Terraria.PortDiag.FnaProbeProgram`. Pushes synthetic
+  SDL3 events (libSDL3.so.0 P/Invoke, offsets read from `/usr/include/SDL3`), drives FNA through the public
+  `Game.Tick()`, reads `Keyboard`, `Mouse`, `GamePad` (virtual pad by `SDL_AttachVirtualJoystick`), and prints one line per
+  row (see the output format below).
+- `tools/build-fna-probe.sh` (new): standalone csc build of that one file against the game's `work/*.dll` references.
+  Output `reports/fna-probe/FnaProbe.exe`. Modelled on `build-input-probe.sh` but without the host tree (no rewriter).
+- `rust/crates/trs_input/src/fna_facts.md` (new): the FNA source read in own words (revision, licence, tables, quirks).
+
+**Output format (the probe prints; the measured column is filled only at the go)**
+- Run header: `# fna_probe run layout=<keycode|scancode> sdl=<SDL_GetVersion> backend=<SDL3|SDL2> keycode_options=<default|value>`
+- Column header: `# columns: FNA_PROBE section label source measured verdict`
+- Rows: `FNA_PROBE<TAB>section<TAB>label<TAB>source=<v><TAB>measured=<v><TAB>verdict=<agrees|differs|no-measure|error>`.
+  Sections: `key` (SDL key to `Keys`, one row per key in `KeyRows`), `deadzone.independent|circular|none` (left stick X at
+  raw 0, 4000, 9830, 16384, 32767), `stick_bit`, `trigger.independent`, `trigger.button_bit`, `button`, `gamepad`
+  (attach), `wheel` (steps 1, 0.5, 0.5, -1: 120, 180, 240, 120), `repeat` (Backspace press and repeat), `text` (U+00E9,
+  U+1F600), `focus` (key held across focus loss).
+- The `source` column is computed by the probe from the FNA formulas and constants (ee5f78d), not typed in by hand, except
+  the key rows (values from `KeyRows`, from the FNA tables) and the focus and repeat expectations (from the source read).
+- Floats print `F4`; they agree when within 0.0005.
+- Layout runs: `FNA_PROBE_LAYOUT=keycode` (default) and `scancode` (sets `FNA_KEYBOARD_USE_SCANCODES=1`). Two runs are needed.
+
+**Checks run**
+- `cargo build --release --workspace` (from `rust/`): Finished, no error (`trs_client` warnings, as before; `trs_input`
+  none). Nothing Rust changed, so no unit test was run.
+- `bash -n tools/build-fna-probe.sh`: ok.
+- No C# build: the brief's allowed checks do not include the probe build (it is written, not compiled).
+
+**Not run (written, checked by reading only)**
+- `tools/build-fna-probe.sh` not run; `FnaProbe.cs` not compiled. Risks to check at the build: Mono BCL API names in the
+  probe (`BitConverter.GetBytes`, `Enum.Parse`, reflection on `GamePadButtons.buttons`), the `DllImport` bool marshalling,
+  and whether `Game()` plus `Tick()` need a graphics device headless (the probe catches the exception and prints
+  `error probe-setup needs=...`).
+- No probe run, no virtual joystick attached, no measured value. All `measured=` values are pending.
+- Key repeat rate: not measurable with synthetic events; the probe does not claim it.
+
+**FNA source read (reference only): revision and licence**
+- github.com/FNA-XNA/FNA at `ee5f78df57d5f76fe48991ad99bff92b9eac2c91` (master, 2026-12-01). Licence MS-PL, from each
+  file header; the repository's `LICENSE` path returned 404 and was not fetched.
+- Files read: `src/Input/Keyboard.cs`, `Mouse.cs`, `GamePad.cs`, `GamePadState.cs`, `GamePadThumbSticks.cs`,
+  `GamePadTriggers.cs`, `Keys.cs`, `TextInputEXT.cs`, `Game.cs`, `src/FNAPlatform/FNAPlatform.cs`,
+  `SDL2_FNAPlatform.cs`, `SDL3_FNAPlatform.cs`. Summary tables in `fna_facts.md`.
+
+**Findings that change the plan (for the user)**
+1. **The game's default backend is SDL3, not SDL2.** `FNAPlatform.cs` picks SDL3 unless `FNA_PLATFORM_BACKEND=SDL2`; the
+   staged `terraria-reference/runtime/FNA.dll.config` maps `SDL3` to `libSDL3.so.0`; the staged `FNA.dll` contains
+   `SDL3_FNAPlatform`. Plan 71 says SDL2 in T2, 9b and D2. The probe targets SDL3; the 9b tests must too. (The machine
+   has `/usr/lib/libSDL3.so.0`.)
+2. **D2 (keyboard layouts), checked against the source.** Option (a), map by symbol, is FNA's default: keycode lookup,
+   scancode only with `FNA_KEYBOARD_USE_SCANCODES=1`. The "scancode fallback for non-Latin layouts" is not FNA behaviour:
+   an unmapped keycode gives `Keys.None`. SDL3's default `SDL_KEYCODE_OPTIONS` (`french_numbers,latin_letters`) already
+   gives Latin letters on non-Latin layouts. A fallback that FNA does not have is a vanilla difference and must be
+   announced if built. Needs the user's answer.
+3. **Thumbstick direction bits use the dead zone twice** (source read, GamePadState.cs): the processed stick value is
+   tested against the dead zone again. Raw values must exceed about 0.4217 (left) or 0.4600 (right) before the direction
+   bit is set, not 0.2395 and 0.2652. Triggers: raw above about 0.2215 before the trigger bit. Plan 71 9b3 must port this
+   quirk (vanilla sees FNA's bits), and T2 measures it.
+4. **Focus loss does not release keys in FNA.** `WINDOW_FOCUS_LOST` only sets `IsActive = false` (source read). Plan 71
+   9b1 says "focus loss releasing all keys and buttons": that is a vanilla-vs-FNA question for the user. T2 measures it.
+5. **Wheel**: `ScrollWheelValue` accumulates `y * 120` as a float and is truncated when read (consistent with 9b1's
+   "fractional remainder kept"). SDL3 also has `integer_y`; FNA does not use it.
+
+**Vanilla differences:** none in code. Findings 2 to 4 are candidate differences, decided by the user.
+
+**Open questions for the user**
+- Go to build and run T2 (`tools/build-fna-probe.sh`, then the two layout runs in a scratch folder, per the recipe in the
+  script header). Needs the host the game uses for `runtime/Terraria`; `mono` is not on PATH here.
+- D2: keep FNA's behaviour (keycode, `None` when unmapped), or add the position fallback (a difference to announce)?
+- Focus loss: release keys and buttons (vanilla's expectation in 9b1) or keep FNA's behaviour?
+
+**Handoff to 9a1 and 9a2:** the probe's measured table decides the `SDL key to Keys` table (9a2). Until the user's go, 9a2
+uses the source-read values from `KeyRows` and marks them as unverified. 9a1 (data model) does not depend on T2.
