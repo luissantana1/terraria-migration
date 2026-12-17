@@ -47,6 +47,8 @@ done < <(grep 'EmbeddedResource Include' "$SRC/Terraria.csproj")
 find "$SRC" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' -not -name '*.orig' >> "$RSP"
 find "$MIG_ROOT/csharp/client" -name '*.cs' >> "$RSP"
 find "$MIG_ROOT/csharp/common" -name '*.cs' >> "$RSP"
+echo "$MIG_ROOT/csharp/spike/headless/DrawRecordProbe.cs" >> "$RSP"
+echo "$MIG_ROOT/csharp/spike/headless/UiLayoutProbe.cs" >> "$RSP"
 echo "$MIG_ROOT/csharp/spike/headless/InputProfileProbe.cs" >> "$RSP"
 
 echo "resources: $RES_COUNT"

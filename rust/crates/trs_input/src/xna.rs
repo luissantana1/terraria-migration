@@ -151,7 +151,6 @@ mod tests {
             (0x2F, Keys::OemQuestion),
             (0x5B, Keys::OemOpenBrackets),
             (0x5D, Keys::OemCloseBrackets),
-            (0x3C, Keys::OemBackslash),
         ];
         assert!(cases.len() >= 30, "at least 30 spot checks");
         for &(code, key) in cases {
@@ -170,6 +169,15 @@ mod tests {
     }
 
     #[test]
+    fn keycodes_where_the_installed_dll_differs_from_the_source() {
+        // Checked against the installed FNA.dll by reflection (tools/gen-input-tables.sh): '<' and KP_PERIOD/MUTE differ.
+        assert_eq!(keys_from_sdl_keycode(0x3C), Keys::None); // SDLK_LESS: not in the DLL's table
+        assert_eq!(keys_from_sdl_keycode(0x4000_007F), Keys::None); // SDLK_MUTE: not in the DLL's table
+        assert_eq!(keys_from_sdl_keycode(0x4000_0063), Keys::OemPeriod); // SDLK_KP_PERIOD
+        assert_eq!(keys_from_sdl_keycode(0x4000_00DC), Keys::Decimal); // SDLK_KP_DECIMAL
+    }
+
+    #[test]
     fn unmapped_keycodes_give_none() {
         assert_eq!(keys_from_sdl_keycode(0), Keys::None); // SDLK_UNKNOWN
         assert_eq!(keys_from_sdl_keycode(0x7FFF_FFFF), Keys::None);
@@ -184,7 +192,7 @@ mod tests {
         for pair in SDL_KEYCODE_KEYS.windows(2) {
             assert!(pair[0].0 < pair[1].0, "{:#x} before {:#x}", pair[0].0, pair[1].0);
         }
-        assert_eq!(SDL_KEYCODE_KEYS.len(), 130);
+        assert_eq!(SDL_KEYCODE_KEYS.len(), 129);
     }
 
     #[test]

@@ -46,6 +46,7 @@ find "$SRC" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' -not -name '*
 find "$MIG_ROOT/csharp/client" -name '*.cs' >> "$RSP"
 find "$MIG_ROOT/csharp/common" -name '*.cs' >> "$RSP"
 echo "$MIG_ROOT/csharp/spike/headless/DrawRecordProbe.cs" >> "$RSP"
+echo "$MIG_ROOT/csharp/spike/headless/UiLayoutProbe.cs" >> "$RSP"  # DrawRecordProbe.cs calls UiLayoutProbeProgram
 echo "$MIG_ROOT/csharp/spike/headless/UiLinkProbe.cs" >> "$RSP"
 
 echo "resources: $RES_COUNT"

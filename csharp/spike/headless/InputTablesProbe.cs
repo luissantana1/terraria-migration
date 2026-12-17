@@ -5,6 +5,7 @@
 //   KEY <name> <value>      for Microsoft.Xna.Framework.Input.Keys
 //   BUTTON <name> <value>   for Microsoft.Xna.Framework.Input.Buttons
 //   STATE <name> <value>    for Microsoft.Xna.Framework.Input.ButtonState
+//   KEYMAP <sdl keycode> <name>  the SDL3 keycode table of the SDL3 backend (private INTERNAL_keyMap, read by reflection)
 // tools/gen-input-tables.py --dll-dump <file> compares these lines with the names and values generated from FNA's source.
 // Reads no save, no profile and no game file; writes only to stdout.
 //
@@ -27,7 +28,35 @@ namespace Terraria.PortDiag
             Dump(fna, "KEY", "Microsoft.Xna.Framework.Input.Keys");
             Dump(fna, "BUTTON", "Microsoft.Xna.Framework.Input.Buttons");
             Dump(fna, "STATE", "Microsoft.Xna.Framework.Input.ButtonState");
+            DumpKeyMap(fna);
             return 0;
+        }
+
+        private static void DumpKeyMap(Assembly fna)
+        {
+            Type plat = null;
+            foreach (Type t in fna.GetTypes())
+            {
+                if (t.Name == "SDL3_FNAPlatform")
+                {
+                    plat = t;
+                    break;
+                }
+            }
+            if (plat == null)
+            {
+                throw new InvalidOperationException("SDL3_FNAPlatform not found in the assembly");
+            }
+            FieldInfo field = plat.GetField("INTERNAL_keyMap", BindingFlags.NonPublic | BindingFlags.Static);
+            if (field == null)
+            {
+                throw new InvalidOperationException("INTERNAL_keyMap not found");
+            }
+            System.Collections.IDictionary map = (System.Collections.IDictionary)field.GetValue(null);
+            foreach (System.Collections.DictionaryEntry entry in map)
+            {
+                Console.WriteLine("KEYMAP " + Convert.ToInt64(entry.Key).ToString() + " " + entry.Value.ToString());
+            }
         }
 
         private static void Dump(Assembly fna, string tag, string typeName)

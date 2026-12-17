@@ -1,0 +1,17 @@
+tick=1 cur=1000 old=1000 point=1 inuse=1 override=-1 xcd=0 ycd=0 plcd=0 prcd=0 mouse=100,100
+tick=2 cur=1000 old=1000 point=2 inuse=1 override=2 xcd=10 ycd=10 plcd=0 prcd=0 mouse=200,100
+tick=3 cur=1000 old=1000 point=2 inuse=1 override=-1 xcd=9 ycd=9 plcd=0 prcd=0 mouse=200,100
+tick=4 cur=1000 old=1000 point=2 inuse=1 override=-1 xcd=8 ycd=8 plcd=0 prcd=0 mouse=200,100
+tick=5 cur=1000 old=1000 point=2 inuse=1 override=-1 xcd=7 ycd=7 plcd=0 prcd=0 mouse=200,100
+tick=6 cur=1000 old=1000 point=2 inuse=1 override=-1 xcd=6 ycd=6 plcd=0 prcd=0 mouse=200,100
+tick=7 cur=1000 old=1000 point=2 inuse=1 override=-1 xcd=5 ycd=5 plcd=0 prcd=0 mouse=200,100
+tick=8 cur=1000 old=1000 point=2 inuse=1 override=-1 xcd=4 ycd=4 plcd=0 prcd=0 mouse=200,100
+tick=9 cur=1000 old=1000 point=2 inuse=1 override=-1 xcd=3 ycd=3 plcd=0 prcd=0 mouse=200,100
+tick=10 cur=1000 old=1000 point=2 inuse=1 override=-1 xcd=2 ycd=2 plcd=0 prcd=0 mouse=200,100
+tick=11 cur=1000 old=1000 point=2 inuse=1 override=-1 xcd=1 ycd=1 plcd=0 prcd=0 mouse=200,100
+tick=12 cur=1000 old=1000 point=3 inuse=1 override=3 xcd=10 ycd=10 plcd=0 prcd=0 mouse=300,100
+tick=13 cur=1000 old=1000 point=3 inuse=1 override=-1 xcd=9 ycd=9 plcd=0 prcd=0 mouse=300,100
+tick=14 cur=1001 old=1001 point=10 inuse=1 override=-1 xcd=8 ycd=8 plcd=0 prcd=16 mouse=400,300
+tick=15 cur=1001 old=1001 point=10 inuse=1 override=-1 xcd=7 ycd=7 plcd=0 prcd=15 mouse=400,300
+tick=16 cur=1000 old=1000 point=1 inuse=1 override=-1 xcd=6 ycd=6 plcd=16 prcd=0 mouse=100,100
+tick=17 cur=1000 old=1000 point=1 inuse=1 override=-1 xcd=5 ycd=5 plcd=0 prcd=0 mouse=100,100

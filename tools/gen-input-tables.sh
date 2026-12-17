@@ -4,9 +4,9 @@
 # run: it needs the Mono host the game uses (mono is not on PATH on this machine), so the run is the user's go.
 # Output: reports/input-tables/InputTablesProbe.exe and reports/input-tables/dll-dump.txt (gitignored under /reports/).
 #
-# Run recipe (on the user's go):
+# Run recipe:
 #   tools/gen-input-tables.sh            builds the probe, copies FNA.dll and its config to a scratch folder, runs the probe
-#                                        under $MONO (default: mono), then runs tools/gen-input-tables.py --dll-dump
+#                                        under the staged Mono host (runtime/Terraria.bin.x86_64), then runs tools/gen-input-tables.py --dll-dump
 set -euo pipefail
 
 export DOTNET_ROOT="$HOME/.dotnet"
@@ -20,7 +20,6 @@ SDK_CSC="$(ls "$HOME"/.dotnet/sdk/*/Roslyn/bincore/csc.dll 2>/dev/null | head -1
 WORK="$REF_ROOT/work"
 PROBE="$MIG_ROOT/csharp/spike/headless/InputTablesProbe.cs"
 OUT="$MIG_ROOT/reports/input-tables"
-MONO_HOST="${MONO:-mono}"
 [ -f "$PROBE" ] || { echo "missing probe source: $PROBE" >&2; exit 3; }
 [ -f "$WORK/FNA.dll" ] || { echo "missing FNA.dll: $WORK/FNA.dll" >&2; exit 3; }
 mkdir -p "$OUT"
@@ -47,8 +46,15 @@ echo "csc exit=$STATUS errors=$(grep -cE ': error ' "$OUT/build.log" || true)"
 [ "$STATUS" -eq 0 ] || { echo "build failed: $OUT/build.log" >&2; exit "$STATUS"; }
 
 SCRATCH="$(mktemp -d "$OUT/run.XXXXXX")"
-cp "$REF_ROOT/runtime/FNA.dll" "$REF_ROOT/runtime/FNA.dll.config" "$OUT/InputTablesProbe.exe" "$SCRATCH/"
-(cd "$SCRATCH" && "$MONO_HOST" InputTablesProbe.exe "$SCRATCH/FNA.dll") > "$OUT/dll-dump.txt"
+# The game's own Mono host: the staged kickstart binary (runtime/Terraria.bin.x86_64) with the runtime's libraries, as
+# tools/gen-culture-collation.sh runs it (mono is not on PATH here).
+for f in mscorlib.dll System.dll System.Core.dll I18N.dll I18N.West.dll Mono.Security.dll System.Configuration.dll System.Xml.dll monoconfig monomachineconfig FNA.dll FNA.dll.config; do
+  cp "$REF_ROOT/runtime/$f" "$SCRATCH/"
+done
+cp "$REF_ROOT/runtime/Terraria.bin.x86_64" "$SCRATCH/InputTablesProbe.bin.x86_64"  # the host runs the exe of its own base name
+cp "$OUT/InputTablesProbe.exe" "$SCRATCH/"
+ln -s "$REF_ROOT/runtime/lib64" "$SCRATCH/lib64"
+(cd "$SCRATCH" && env -u DISPLAY -u WAYLAND_DISPLAY SDL_VIDEODRIVER=dummy MONO_IOMAP=all LD_LIBRARY_PATH="$SCRATCH/lib64" timeout 120 ./InputTablesProbe.bin.x86_64 "$SCRATCH/FNA.dll") > "$OUT/dll-dump.txt"
 rm -rf "$SCRATCH"
 
 python3 "$MIG_ROOT/tools/gen-input-tables.py" --dll-dump "$OUT/dll-dump.txt"

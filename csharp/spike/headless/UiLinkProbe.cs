@@ -8,7 +8,7 @@
 // (the probe prints a WARN line when the live value differs). Lines starting with '#' are comments.
 //
 // Per tick, the probe resets the triggers (TriggersPack.Current.Reset, which keeps UsedMovementKey), sets the keys of the
-// row, then calls UILinkPointNavigator.Update(). The game menu is open (Main.gameMenu = true), so the keyboard mode and
+// row, then calls UILinkPointNavigator.Update(). The game menu is open (Terraria.Main.gameMenu = true), so the keyboard mode and
 // the building and Available checks are skipped, as the Rust side assumes. The line:
 //   [ui-link] tick=<n> cur=<CurrentPage> old=<OldPage> point=<CurrentPoint> inuse=<0|1> override=<OverridePoint>
 //   xcd=<XCooldown> ycd=<YCooldown> plcd=<PageLeftCD> prcd=<PageRightCD> mouse=<PlayerInput.MouseX>,<PlayerInput.MouseY>
@@ -54,6 +54,14 @@ public static class UiLinkProbeProgram
 		};
 		string path = Environment.GetEnvironmentVariable("UI_LINK_SCRIPT");
 		if (string.IsNullOrEmpty(path)) throw new InvalidOperationException("UI_LINK_SCRIPT is not set");
+		RunProbe(path);
+	}
+
+	// Separate method: the JIT loads Main (with its ReLogic fields) and DrawProbeGame when it compiles a method that uses them,
+	// so this must run after the resolver in Main is set (as DrawRecordProbe's RunGame does).
+	[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+	private static void RunProbe(string path)
+	{
 		using (var game = new DrawProbeGame())
 		{
 			RunLinks(path);
@@ -84,11 +92,11 @@ public static class UiLinkProbeProgram
 			rows.Add(new Row { Tick = int.Parse(f[0], CultureInfo.InvariantCulture), Dir = f[1], Hotbar = f[2] });
 		}
 
-		// Vanilla's own state for an open game menu (Main.gameMenu skips the building and Available checks in Update).
-		Main.UIScale = 1f;
-		Main.gameMenu = true;
-		Main.myPlayer = 0;
-		Main.player[0] = new Player();
+		// Vanilla's own state for an open game menu (Terraria.Main.gameMenu skips the building and Available checks in Update).
+		Terraria.Main.UIScale = 1f;
+		Terraria.Main.gameMenu = true;
+		Terraria.Main.myPlayer = 0;
+		Terraria.Main.player[0] = new Player();
 		PlayerInput.Triggers.Initialize();
 		PlayerInput.MouseX = 0;
 		PlayerInput.MouseY = 0;

@@ -36,7 +36,7 @@ share the same key tables and the same gamepad and wheel code.
 | Unmapped key | `Keys.None`, plus a logged warning. There is no fallback to the key position in keycode mode. |
 | Reverse lookup (`GetKeyFromScancode`) | Keycode mode: scancode to keycode (`SDL_GetKeyFromScancode`, no modifiers), then the keycode map. |
 | Layout hint | FNA sets no keyboard layout hint. SDL's own `SDL_KEYCODE_OPTIONS` hint decides the keycodes. Its header default is `french_numbers,latin_letters`: letter keys give Latin letters on non-Latin layouts, and the AZERTY number row gives digits. |
-| Odd entries | Some keycode entries are characters and carry FIXME notes in the source: `'²'` to OemTilde, `'|'` OemPipe, `'+'` OemPlus, `'ø'` OemSemicolon, `'æ'` OemQuotes, `'é'` to None. `SDLK_LESS` (`<`) maps to OemBackslash. |
+| Odd entries | Some keycode entries are characters and carry FIXME notes in the source: `'²'` to OemTilde, `'|'` OemPipe, `'+'` OemPlus, `'ø'` OemSemicolon, `'æ'` OemQuotes, `'é'` to None. `SDLK_LESS` (`<`) maps to OemBackslash in the source but is ABSENT from the installed DLL (measured, see the section at the end). |
 
 **Decision D2 (plan 71), checked against the source:**
 - Option (a), "map by key symbol", is FNA's default. The source confirms it.
@@ -59,8 +59,8 @@ share the same key tables and the same gamepad and wheel code.
 
 | Question | Source read |
 |---|---|
-| Accumulation | SDL3: `INTERNAL_MouseWheel += wheel.y * 120` (float). SDL2: `preciseY * 120`. |
-| Reported value | `MouseState.ScrollWheelValue` is `(int)` of the cumulative float, so a fraction stays in the float and is truncated when read (toward zero). Cumulative, not per frame. |
+| Accumulation | Source: `INTERNAL_MouseWheel += wheel.y * 120` (float). **Measured on the installed DLL: each event adds `(int)y * 120`** (see the end section). |
+| Reported value | `MouseState.ScrollWheelValue` is the cumulative sum. Measured: a fraction of a notch adds nothing (0.5 adds 0, -0.5 adds 0, 2.5 adds 240). |
 | Units | 120 per notch (`WHEEL_DELTA`). |
 | Event field | SDL3's event also carries `integer_y` (whole ticks, SDL 3.2.12 and later). FNA reads the float `y`, not `integer_y`. |
 
@@ -144,3 +144,40 @@ summary fetch (own words, no copy). Functions: `PollEvents` (ADDED and REMOVED),
 The port (9b3, `trs_platform/src/gamepad.rs`): the same slot rule; the big-button pair as above; the background hint as
 above; the vanilla block and focus rules (`Main.SettingBlockGamepadsEntirely`, `FocusHelper.AllowInputProcessingForGamepad`)
 are applied by the caller's flags in `GamepadSlots::snapshot`.
+
+## Measured on the installed DLL (probe run B, 2026-12-17)
+
+Tools: `tools/build-fna-probe.sh` (T2) and `tools/gen-input-tables.sh` (reflection cross-check). The game's own Mono host
+(`runtime/Terraria.bin.x86_64`, run on a scratch copy as `<Name>.bin.x86_64` with the exe of the same base name, the
+`tools/gen-culture-collation.sh` pattern) with `SDL_VIDEO_DRIVER=offscreen` (SDL3 names; `SDL_VIDEODRIVER` is SDL2's)
+and `SDL_AUDIO_DRIVER=dummy`. The dummy video driver has no GPU, so FNA3D's SDL_GPU/Vulkan path fails there; offscreen works.
+FNA: `FNA.dll` of the game's runtime, SDL 3.4.11 (`sdl=3004011`), backend SDL3. Both layouts run (keycode and scancode).
+
+**Which FNA is in the game.** The installed `FNA.dll` is NOT exactly revision ee5f78d in one table: its `INTERNAL_keyMap`
+differs in four entries (below). The Keys names and values and the ButtonState and Buttons tables agree with the source.
+The DLL is the truth (vanilla runs it), so `xna_gen.rs` now follows the DLL (`tools/gen-input-tables.py`,
+`DLL_KEYMAP_REMOVE` and `DLL_KEYMAP_SET`, checked by `--dll-dump`).
+
+| Item | Source read (ee5f78d) | Measured (installed DLL) | Decision |
+|---|---|---|---|
+| Keycode `SDLK_LESS` (0x3C) | OemBackslash | none (`KEY/SCANCODE MISSING ... 60` in the DLL log) | DLL: removed from the table |
+| Keycode `SDLK_MUTE` (0x4000007F) | VolumeMute | not in the DLL's map | DLL: removed |
+| Keycode `SDLK_KP_PERIOD` (0x40000063) | Decimal | OemPeriod | DLL: OemPeriod |
+| Keycode `SDLK_KP_DECIMAL` (0x400000DC) | no entry | Decimal | DLL: added |
+| Wheel, one event with y | `y * 120` float | `(int)y * 120`: 1 -> 120, 0.5 -> 0, 2.5 -> 240, -0.5 -> 0, -1 -> -120 | port: per-event truncation (`trs_platform/src/input.rs`) |
+| Left trigger, raw axis v | `v / 32767`, dead zone and bit | SDL maps the joystick trigger axis to (v + 32768) / 2 before FNA reads it (raw 0 reads as 0.5); FNA then applies its own rule to that value (measured for raw 3000, 6000, 16384) | no FNA difference; the probe's source column now applies SDL's mapping |
+| Stick direction bit, raw 9830 (0.300), 13000 (0.397), 14000 (0.427) | set only above the second dead zone | clear, clear, set (the double dead zone, as the source read) | agrees |
+| Stick dead zones (independent, circular, none) | source formulas | agree at raw 0, 4000, 9830, 16384, 32767 | agrees |
+| Key repeat (Backspace) | repeat gives text 8 (U+0008) and no key change | agrees (text U+0008 on press and repeat; pressed=Back) | agrees |
+| Key held across focus loss | stays pressed | stays pressed | agrees (synthetic events) |
+| Key held across loss and regain | stays pressed | stays pressed | agrees (synthetic events) |
+| Second virtual pad | takes the second slot (PlayerIndex.Two) | connected in Two | agrees |
+| Scancode layout (`FNA_KEYBOARD_USE_SCANCODES=1`, azerty row) | scancode 20 gives Q | Q | agrees (D2 keeps keycode mode; scancode not ported) |
+| Big-button vendor/product pair (0x045e, 0x02a0) | source | NOT MEASURED: SDL's virtual pad mapping has no misc1 entry, so Misc1 cannot be pressed on a virtual pad; needs a real pad with the Misc1 button (the user's go) | open |
+
+**Stuck keys across focus loss (9b1 gap 2).** The synthetic test shows FNA's own rule (no key event, no release). In
+SDL itself, losing keyboard focus is believed to reset the keyboard state and send key-up events for the held keys
+(SDL's keyboard focus code; not verified here and not measured); if so, on a real window the keys are released by SDL's
+events before FNA sees anything. That is the expected path; the collector's rule is kept as FNA's.
+A real window focus test is the user's check.
+

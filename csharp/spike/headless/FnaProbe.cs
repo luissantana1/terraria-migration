@@ -50,6 +50,7 @@ public static class FnaProbeProgram
 	private const uint EV_TEXT_INPUT = 0x303u;
 	private const uint EV_MOUSE_WHEEL = 0x403u;
 	private const uint EV_WINDOW_FOCUS_LOST = 0x20fu;
+	private const uint EV_WINDOW_FOCUS_GAINED = 0x210u;
 	private const int SDL_JOYSTICK_TYPE_GAMEPAD = 1;
 	private const int SDL_GAMEPAD_AXIS_LEFTX = 0;
 	private const int SDL_GAMEPAD_AXIS_LEFTY = 1;
@@ -168,6 +169,7 @@ public static class FnaProbeProgram
 				RunRepeatAndText(game);
 				RunFocus(game);
 				RunGamepad(game);
+				RunSecondPad(game);
 			}
 		}
 		catch (Exception e)
@@ -214,7 +216,7 @@ public static class FnaProbeProgram
 		new KeyRow("f1", 0x4000003Au, 58, "F1", "F1"),
 		new KeyRow("kp_1", 0x40000059u, 89, "NumPad1", "NumPad1"),
 		new KeyRow("left_shift", 0x400000E1u, 225, "LeftShift", "LeftShift"),
-		new KeyRow("unmapped_e_acute", 0xE9u, 0, "None", "None"),
+		new KeyRow("unmapped_e_acute", 0xE9u, 0, "none", "none"),
 	};
 
 	private sealed class KeyRow
@@ -303,12 +305,16 @@ public static class FnaProbeProgram
 			}
 
 			// Stick direction bit: the bit is set on the PROCESSED value tested against the dead zone (quirk, plan 71 9b3).
-			SetAxis(joy, SDL_GAMEPAD_AXIS_LEFTX, 9830); // raw 0.3: processed about 0.0775, under the dead zone
-			game.Tick();
-			bool sourceBit = ExcludeAxis(9830 / AxisDivisor, LeftDeadZone) > LeftDeadZone;
-			bool measuredBit = HasFlag(GamePad.GetState(PlayerIndex.One), "LeftThumbstickRight");
-			EmitBool("stick_bit", "left_right raw=9830", sourceBit, measuredBit);
-			SetAxis(joy, SDL_GAMEPAD_AXIS_LEFTX, 0);
+			foreach (short raw in new short[] { 9830, 13000, 14000 })
+			{
+				SetAxis(joy, SDL_GAMEPAD_AXIS_LEFTX, raw);
+				game.Tick();
+				bool sourceBit = ExcludeAxis(raw / AxisDivisor, LeftDeadZone) > LeftDeadZone;
+				bool measuredBit = HasFlag(GamePad.GetState(PlayerIndex.One), "LeftThumbstickRight");
+				EmitBool("stick_bit", "left_right raw=" + raw, sourceBit, measuredBit);
+				SetAxis(joy, SDL_GAMEPAD_AXIS_LEFTX, 0);
+				game.Tick();
+			}
 
 			// Triggers: raw 0..32767 scale; the button bit uses the processed trigger against TriggerThreshold.
 			short[] trig = { 3000, 6000, 16384 };
@@ -316,11 +322,13 @@ public static class FnaProbeProgram
 			{
 				SetAxis(joy, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, t);
 				game.Tick();
-				float tv = t / AxisDivisor;
+				// SDL maps a joystick trigger axis v to (v + 32768) / 2 before FNA reads it (measured: raw 0 reads as 0.5).
+				int sdlTrigger = (t + 32768) / 2;
+				float tv = sdlTrigger / AxisDivisor;
 				float processed = Clamp01(ExcludeAxis(tv, TriggerThreshold));
-				EmitFloat("trigger.independent", "left raw=" + t, processed,
+				EmitFloat("trigger.independent", "left raw=" + t + " sdl=" + sdlTrigger, processed,
 					GamePad.GetState(PlayerIndex.One, GamePadDeadZone.IndependentAxes).Triggers.Left);
-				EmitBool("trigger.button_bit", "left raw=" + t, processed > TriggerThreshold,
+				EmitBool("trigger.button_bit", "left raw=" + t + " sdl=" + sdlTrigger, processed > TriggerThreshold,
 					HasFlag(GamePad.GetState(PlayerIndex.One), "LeftTrigger"));
 			}
 			SetAxis(joy, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 0);
@@ -339,19 +347,53 @@ public static class FnaProbeProgram
 		}
 	}
 
+	// ---- 2b. Slot assignment: a second virtual pad takes the second slot (FNA: the first free slot, connect order) ----
+	private static void RunSecondPad(ProbeGame game)
+	{
+		try
+		{
+			var desc = new VirtualJoystickDesc();
+			desc.version = (uint)Marshal.SizeOf(typeof(VirtualJoystickDesc));
+			desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+			desc.naxes = 6;
+			desc.nbuttons = 15;
+			desc.axis_mask = 0x3Fu;
+			desc.button_mask = 0x7FFFu;
+			desc.name = Marshal.StringToHGlobalAnsi("fna-probe-virtual-pad-2");
+			uint id = SDL_AttachVirtualJoystick(ref desc);
+			if (id == 0)
+			{
+				Emit("slot", "second pad", "connected", "not-attached", "no-measure");
+				return;
+			}
+			SDL_OpenJoystick(id);
+			for (int i = 0; i < 3; i++)
+			{
+				SDL_UpdateJoysticks();
+				game.Tick();
+			}
+			bool two = GamePad.GetState(PlayerIndex.Two).IsConnected;
+			Emit("slot", "second pad takes slot two", "connected", two ? "connected" : "not-connected");
+		}
+		catch (Exception e)
+		{
+			Emit("slot", "second pad", "connected", "-", "error " + e.GetType().Name + ": " + e.Message);
+		}
+	}
+
 	// ---- 3. Wheel --------------------------------------------------------------------------------------------------
 	private static void RunWheel(ProbeGame game)
 	{
-		// Steps as SDL3 reports them (float y). Source: cumulative sum of y * 120, the int cast on read.
-		float[] steps = { 1.0f, 0.5f, 0.5f, -1.0f };
-		float acc = 0f;
+		// Steps as SDL3 reports them (float y). Source (float model, the source read): each event adds y * 120 to a float
+		// and ScrollWheelValue is the int cast of the sum, so the delta of one step is (int)(y * 120) for these steps.
+		float[] steps = { 1.0f, 0.5f, 0.5f, -1.0f, 2.5f, -0.5f };
 		foreach (float y in steps)
 		{
+			int before = Mouse.GetState().ScrollWheelValue;
 			PushWheel(y);
 			game.Tick();
-			acc += y * 120f;
-			int measured = Mouse.GetState().ScrollWheelValue;
-			EmitInt("wheel", "y=" + y.ToString(CultureInfo.InvariantCulture), (int)acc, measured);
+			int after = Mouse.GetState().ScrollWheelValue;
+			EmitInt("wheel", "y=" + y.ToString(CultureInfo.InvariantCulture) + " delta", (int)(y * 120f), after - before);
 		}
 	}
 
@@ -374,11 +416,11 @@ public static class FnaProbeProgram
 		PushKey(EV_KEY_UP, 42, 0x08u, false);
 		game.Tick();
 
-		// Source: a press adds Back and emits char 8; a repeat changes no key state and emits char 8 again.
-		Emit("repeat", "backspace press", "pressed=Back text=8", "pressed=" + firstState + " text=" + firstText,
-			Verdict("pressed=Back text=8", "pressed=" + firstState + " text=" + firstText));
-		Emit("repeat", "backspace repeat", "pressed=Back text=8", "pressed=" + repeatState + " text=" + repeatText,
-			Verdict("pressed=Back text=8", "pressed=" + repeatState + " text=" + repeatText));
+		// Source: a press adds Back and emits char 8 (U+0008); a repeat changes no key state and emits it again.
+		Emit("repeat", "backspace press", "pressed=Back text=U+0008", "pressed=" + firstState + " text=" + firstText,
+			Verdict("pressed=Back text=U+0008", "pressed=" + firstState + " text=" + firstText));
+		Emit("repeat", "backspace repeat", "pressed=Back text=U+0008", "pressed=" + repeatState + " text=" + repeatText,
+			Verdict("pressed=Back text=U+0008", "pressed=" + repeatState + " text=" + repeatText));
 
 		// Text: U+00E9 (one char), then a surrogate pair U+1F600 (two chars, D83D DE00).
 		textChars.Clear();
@@ -402,6 +444,19 @@ public static class FnaProbeProgram
 		string after = PressedNames();
 		// Source: focus loss only sets IsActive false; the key stays pressed until its key-up arrives.
 		Emit("focus", "key held across focus loss", "pressed=A", "pressed=" + after, Verdict("pressed=A", "pressed=" + after));
+		PushKey(EV_KEY_UP, 4, 0x61u, false);
+		game.Tick();
+
+		// Regain: a focus-gained event with no key event in between keeps the key held (source: FOCUS_GAINED sets IsActive).
+		PushKey(EV_KEY_DOWN, 4, 0x61u, false);
+		game.Tick();
+		PushEventType(EV_WINDOW_FOCUS_LOST);
+		game.Tick();
+		PushEventType(EV_WINDOW_FOCUS_GAINED);
+		game.Tick();
+		string regained = PressedNames();
+		Emit("focus", "key held across loss and regain", "pressed=A", "pressed=" + regained,
+			Verdict("pressed=A", "pressed=" + regained));
 		PushKey(EV_KEY_UP, 4, 0x61u, false);
 		game.Tick();
 	}

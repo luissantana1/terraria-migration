@@ -38,7 +38,13 @@ SDL_HEADERS = ("SDL_keycode.h", "SDL_gamepad.h")
 OUT = os.path.join(ROOT, "rust", "crates", "trs_input", "src", "xna_gen.rs")
 
 # Expected sizes: a changed count means FNA changed and the table needs a look, not a silent regeneration.
-EXPECT_KEY_MAP_ENTRIES = 130  # every INTERNAL_keyMap entry (SDLK names and the six character keys; SDLK_UNKNOWN included)
+# The installed FNA.dll (the one vanilla runs) differs from the source above in four INTERNAL_keyMap entries. Found by the
+# reflection dump (tools/gen-input-tables.sh, 2026-12-17): the DLL is the truth, so these are applied on top of the source,
+# and the --dll-dump check fails if the DLL changes again. SDLK_LESS and SDLK_MUTE are not in the DLL; SDLK_KP_PERIOD maps to
+# OemPeriod (the source says Decimal); SDLK_KP_DECIMAL maps to Decimal (the source has no entry for it).
+DLL_KEYMAP_REMOVE = (0x3C, 0x4000007F)
+DLL_KEYMAP_SET = {0x40000063: "OemPeriod", 0x400000DC: "Decimal"}
+EXPECT_KEY_MAP_ENTRIES = 129  # INTERNAL_keyMap entries of the installed DLL (source 130, less 2, plus 1)
 EXPECT_GAMEPAD_BLOCKS = 21        # SDL_GetGamepadButton blocks that set a Buttons bit (Misc1 counted twice)
 
 
@@ -131,12 +137,15 @@ def parse_key_map(text, sdl_codes):
         else:
             code = ord(mm.group(2))
         entries.append((code, mm.group(3)))
-    if len(entries) != EXPECT_KEY_MAP_ENTRIES:
-        raise GenError("key map has %d entries, expected %d" % (len(entries), EXPECT_KEY_MAP_ENTRIES))
     codes = [c for c, _ in entries]
     if len(set(codes)) != len(codes):
         raise GenError("duplicate SDL keycode in INTERNAL_keyMap (the C# Dictionary would throw)")
-    return sorted(entries)
+    table = {c: n for c, n in entries if c not in DLL_KEYMAP_REMOVE}
+    table.update(DLL_KEYMAP_SET)
+    entries = sorted(table.items())
+    if len(entries) != EXPECT_KEY_MAP_ENTRIES:
+        raise GenError("key map has %d entries, expected %d" % (len(entries), EXPECT_KEY_MAP_ENTRIES))
+    return entries
 
 
 def parse_gamepad_map(text, buttons, sdl_buttons):
@@ -294,7 +303,7 @@ def main(argv):
         print("gen-input-tables: stop: %s" % exc, file=sys.stderr)
         return 1
     if dll_dump is not None:
-        return compare_dump(dll_dump, keys, buttons, states)
+        return compare_dump(dll_dump, keys, buttons, states, key_map)
     if check:
         try:
             with open(OUT, encoding="utf-8") as fh:
@@ -313,24 +322,35 @@ def main(argv):
     return 0
 
 
-def compare_dump(path, keys, buttons, states):
-    """A dump line is `KEY|BUTTON|STATE <name> <value>` (decimal), one per member, written by the reflection probe."""
-    seen = {"KEY": [], "BUTTON": [], "STATE": []}
+def compare_dump(path, keys, buttons, states, key_map):
+    """A dump line is `KEY|BUTTON|STATE <name> <value>` (decimal), one per member, written by the reflection probe.
+    `KEYMAP <sdl keycode> <Keys name>` is the SDL3 backend's keycode table (the private INTERNAL_keyMap of FNA's
+    SDL3_FNAPlatform), compared with the generated SDL_KEYCODE_KEYS table."""
+    seen = {"KEY": [], "BUTTON": [], "STATE": [], "KEYMAP": []}
     with open(path, encoding="utf-8") as fh:
         for line in fh:
             parts = line.split()
-            if len(parts) == 3 and parts[0] in seen:
+            if len(parts) == 3 and parts[0] in ("KEY", "BUTTON", "STATE"):
                 seen[parts[0]].append((parts[1], int(parts[2])))
-    expected = {"KEY": keys, "BUTTON": buttons, "STATE": states}
+            elif len(parts) == 3 and parts[0] == "KEYMAP":
+                seen["KEYMAP"].append((int(parts[1]), parts[2]))
+    expected = {"KEY": keys, "BUTTON": buttons, "STATE": states, "KEYMAP": key_map}
     bad = 0
     for tag, pairs in expected.items():
         if sorted(seen[tag]) != sorted(pairs):
             bad += 1
             print("gen-input-tables: %s differs from the installed FNA.dll (source %d, dll %d)"
                   % (tag, len(pairs), len(seen[tag])), file=sys.stderr)
+            only_src = sorted(set(pairs) - set(seen[tag]))
+            only_dll = sorted(set(seen[tag]) - set(pairs))
+            for item in only_src[:20]:
+                print("  only in source: %r" % (item,), file=sys.stderr)
+            for item in only_dll[:20]:
+                print("  only in dll:    %r" % (item,), file=sys.stderr)
     if bad:
         return 1
-    print("dll dump agrees: %d keys, %d buttons, %d button states" % (len(keys), len(buttons), len(states)))
+    print("dll dump agrees: %d keys, %d buttons, %d button states, %d keycode entries"
+          % (len(keys), len(buttons), len(states), len(key_map)))
     return 0
 
 

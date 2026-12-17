@@ -718,4 +718,53 @@ mod tests {
         let saved = fs::read(dir.path().join(PROFILE_FILE_NAME)).unwrap();
         assert!(saved == original, "load then save changed the copy of the real input profiles.json");
     }
+
+    /// The T4 dump lines of the Rust side (probe run B, 2026-12-17): the same lines as `InputProfileProbe.cs`, for a diff.
+    /// `INPUT_PROFILE_DUMP=<file>` gets SELECTED, PROFILE and BINDING (init) and ORIGINAL lines. With `INPUT_PROFILE=<copy>`
+    /// and `INPUT_PROFILE_OUT=<file>` it also loads the copy, writes PROFILE, BINDING (load) and LOADED lines to
+    /// `INPUT_PROFILE_LOAD_DUMP`, saves, and copies the saved file to `INPUT_PROFILE_OUT`. Ignored by default.
+    #[test]
+    #[ignore]
+    fn write_profile_dump() {
+        fn push_tables(lines: &mut Vec<String>, tag: &str, phase: &str, name: &str, profile: &PlayerInputProfile) {
+            for mode in [InputMode::Keyboard, InputMode::KeyboardUI, InputMode::Mouse, InputMode::XBoxGamepad, InputMode::XBoxGamepadUI] {
+                let Some(config) = profile.try_mode(mode) else { continue };
+                for (trigger, names) in config.key_status.iter() {
+                    let names = if names.is_empty() { "-".to_string() } else { names.join(",") };
+                    let head = if tag == "ORIGINAL" { format!("ORIGINAL\t{name}") } else { format!("{tag}\t{phase}\t{name}") };
+                    lines.push(format!("{head}\t{}\t{trigger}\t{names}", mode as i32));
+                }
+            }
+        }
+        fn push_profiles(lines: &mut Vec<String>, phase: &str, profiles: &OrderedMap<PlayerInputProfile>) {
+            for (name, p) in profiles.iter() {
+                lines.push(format!("PROFILE\t{phase}\t{name}\tshow\t{}\t{}", p.allow_editing as u8, p.hotbar_radial_hold_time_required));
+                push_tables(lines, "BINDING", phase, name, p);
+            }
+        }
+        let out = std::env::var("INPUT_PROFILE_DUMP").expect("set INPUT_PROFILE_DUMP");
+        let dir = std::env::temp_dir().join(format!("trs_t4_dump_{}", std::process::id()));
+        fs::create_dir_all(&dir).expect("scratch folder");
+        let mut ip = InputProfiles::new();
+        ip.initialize(&dir);
+        let mut lines = vec![format!("SELECTED\t{}", ip.current_profile().map_or("-", |p| p.name.as_str()))];
+        push_profiles(&mut lines, "init", &ip.profiles);
+        for (name, p) in ip.original_profiles.iter() {
+            push_tables(&mut lines, "ORIGINAL", "init", name, p);
+        }
+        fs::write(&out, lines.join("\n") + "\n").expect("write the init dump");
+        if let (Ok(input), Ok(saved)) = (std::env::var("INPUT_PROFILE"), std::env::var("INPUT_PROFILE_OUT")) {
+            let load_dump = std::env::var("INPUT_PROFILE_LOAD_DUMP").expect("set INPUT_PROFILE_LOAD_DUMP");
+            // Bytes, not fs::copy: a copy keeps the source's read-only mode and the save would fail.
+            fs::write(dir.join("input profiles.json"), fs::read(&input).expect("read the profile copy")).expect("copy the profile file");
+            ip.load();
+            let mut load = Vec::new();
+            push_profiles(&mut load, "load", &ip.profiles);
+            load.push(format!("LOADED\tselected\t{}", ip.current_profile().map_or("-", |p| p.name.as_str())));
+            fs::write(&load_dump, load.join("\n") + "\n").expect("write the load dump");
+            assert!(ip.save(), "save");
+            fs::write(saved, fs::read(dir.join("input profiles.json")).expect("read the saved file")).expect("copy the saved file");
+        }
+        fs::remove_dir_all(&dir).ok();
+    }
 }

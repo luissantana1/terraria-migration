@@ -49,11 +49,19 @@ public static class InputProfileProbeProgram
 			return Assembly.Load(array);
 		};
 
+		RunProfiles(save);
+	}
+
+	// Separate method: the JIT loads Main (with its ReLogic fields) when it compiles a method that uses them, so this must run
+	// after the resolver in Main is set (as DrawRecordProbe's RunGame does).
+	[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+	private static void RunProfiles(string save)
+	{
 		// Constructing the game creates vanilla's Main instance; it is not run (no window).
 		using (var game = new DrawProbeGame())
 		{
-			// Main.InputProfiles is the file that PlayerInput.Initialize hooks (Main.cs 68013 builds it in the game's setup).
-			Main.InputProfiles = new Preferences(Path.Combine(save, "input profiles.json"));
+			// Terraria.Main.InputProfiles is the file that PlayerInput.Initialize hooks (Main.cs 68013 builds it in the game's setup).
+			Terraria.Main.InputProfiles = new Preferences(Path.Combine(save, "input profiles.json"));
 			PlayerInput.Initialize();
 			Console.WriteLine("SELECTED\t" + (PlayerInput.CurrentProfile != null ? PlayerInput.CurrentProfile.Name : "-"));
 			DumpProfiles("init", PlayerInput.Profiles, "BINDING");
@@ -71,7 +79,7 @@ public static class InputProfileProbeProgram
 				}
 				string copy = Path.Combine(save, "input profiles.json");
 				File.Copy(input, copy, true);
-				Main.InputProfiles = new Preferences(copy);
+				Terraria.Main.InputProfiles = new Preferences(copy);
 				PlayerInput.Load();
 				DumpProfiles("load", PlayerInput.Profiles, "BINDING");
 				Console.WriteLine("LOADED\tselected\t" + (PlayerInput.CurrentProfile != null ? PlayerInput.CurrentProfile.Name : "-"));

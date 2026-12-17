@@ -315,7 +315,7 @@ mod tests {
     #[test]
     fn the_checked_in_script_parses_with_ticks_in_order() {
         let script = parse_script(SCRIPT_TEXT).expect("the probe's script parses");
-        assert!(!script.invisible);
+        assert!(script.invisible, "vanilla's live value in this run is 1 (the probe's WARN line otherwise)");
         assert_eq!(script.rows.len(), 17);
     }
 
@@ -338,5 +338,31 @@ mod tests {
         assert_eq!(nav.page(1002).unwrap().default_point, 20);
         assert_eq!(nav.point_page(11), Some(1001));
         assert_eq!(nav.point(3).unwrap().position, (300.0, 100.0));
+    }
+
+    /// The checked-in T3 script gives the same 17 lines as vanilla (probe run B, 2026-12-17). The capture is the probe's
+    /// `[ui-link]` lines from the game (`csharp/spike/headless/ui_link_vanilla.txt`, the WARN line removed).
+    #[test]
+    fn checked_in_script_equals_the_vanilla_capture() {
+        let script = include_str!("../../../../csharp/spike/headless/ui_link_script.tsv");
+        let vanilla = include_str!("../../../../csharp/spike/headless/ui_link_vanilla.txt");
+        let lines = run_script_lines(script).expect("the checked-in script parses");
+        let expected: Vec<&str> = vanilla.lines().collect();
+        assert_eq!(lines.len(), expected.len(), "tick count");
+        for (got, want) in lines.iter().zip(expected) {
+            assert_eq!(got, want);
+        }
+    }
+
+    /// Writes the Rust side of the T3 comparison (probe run B, 2026-12-17): `UI_LINK_SCRIPT=<tsv>` and `UI_LINK_DUMP=<file>`.
+    /// Ignored by default; run with `-- --ignored write_link_dump`.
+    #[test]
+    #[ignore]
+    fn write_link_dump() {
+        let path = std::env::var("UI_LINK_SCRIPT").expect("set UI_LINK_SCRIPT");
+        let out = std::env::var("UI_LINK_DUMP").expect("set UI_LINK_DUMP");
+        let text = std::fs::read_to_string(path).expect("read the script");
+        let lines = run_script_lines(&text).expect("the script parses");
+        std::fs::write(out, lines.join("\n") + "\n").expect("write the dump");
     }
 }

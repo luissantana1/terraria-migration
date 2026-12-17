@@ -6,8 +6,8 @@
 //! - Keys are the SDL keycodes held, in press order. A key down adds it (a repeat changes nothing, as FNA's
 //!   `KEY_DOWN` handling does); a key up removes it. Focus loss does NOT release keys (FNA only sets `IsActive`,
 //!   and the user chose "match vanilla": `plans/71-input-layer.md`, "Answers after the FNA read").
-//! - The wheel is cumulative: each notch adds 120 to a float, and the reported value is that float truncated, so a
-//!   fraction of a notch is kept until it adds up (FNA's `ScrollWheelValue`).
+//! - The wheel is cumulative: each event adds `(int)y * 120`, the whole notches of that event (measured on the installed
+//!   FNA.dll, `fna_facts.md`: y 0.5 adds 0, 2.5 adds 240, -0.5 adds 0). A fraction of a notch is not kept.
 //! - The mouse position is in window points, as SDL reports it; the caller applies `PlayerInput.RawMouseScale` (vanilla
 //!   `Main.cs` 67827 sets it to the drawable size over the client size).
 //! - Text is the committed UTF-8 since the last snapshot.
@@ -95,7 +95,8 @@ impl RawInputCollector {
                 self.mouse_y = *y;
                 self.buttons[button_index(*button)] = *pressed;
             }
-            Event::MouseWheel { dy, .. } => self.wheel += *dy * WHEEL_DELTA,
+            // The installed FNA.dll truncates each event's y to a whole notch before the 120 (measured, T2).
+            Event::MouseWheel { dy, .. } => self.wheel += (*dy as i32) as f32 * WHEEL_DELTA,
             Event::FocusGained => self.focused = true,
             Event::FocusLost => self.focused = false,
             _ => {}
@@ -209,15 +210,19 @@ mod tests {
     }
 
     #[test]
-    fn wheel_fraction_is_kept_until_it_adds_up() {
-        // 0.0625 notch = 7.5 units: the reported value truncates and the .5 carries on.
+    fn wheel_fractions_of_a_notch_add_nothing_as_the_dll_does() {
+        // Measured with FNA.dll and SDL3 (T2): y is truncated per event; 0.5 and -0.5 add 0, 2.5 adds 240.
         let mut c = RawInputCollector::new();
         let mut seen = Vec::new();
         for _ in 0..4 {
             c.push(&wheel(0.0625));
             seen.push(c.snapshot().mouse.scroll_wheel_value);
         }
-        assert_eq!(seen, vec![7, 15, 22, 30]);
+        assert_eq!(seen, vec![0, 0, 0, 0]);
+        c.push(&wheel(2.5));
+        assert_eq!(c.snapshot().mouse.scroll_wheel_value, 240);
+        c.push(&wheel(-0.5));
+        assert_eq!(c.snapshot().mouse.scroll_wheel_value, 240);
     }
 
     #[test]
