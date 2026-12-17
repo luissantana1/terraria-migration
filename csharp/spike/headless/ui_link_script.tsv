@@ -1,0 +1,20 @@
+# plan 71 T3 (sub-step 9c1b): the UI link replay script. Format: see rust/crates/trs_input/src/link_replay.rs.
+# The three-page fixture is built the same way by UiLinkProbe.cs (BuildThreePages) and link_replay.rs (three_page_fixture).
+header	invisible=0
+1	none	none
+2	right	none
+3	right	none
+4	right	none
+5	right	none
+6	right	none
+7	right	none
+8	right	none
+9	right	none
+10	right	none
+11	right	none
+12	right	none
+13	none	none
+14	none	plus
+15	none	plus
+16	none	minus
+17	none	none

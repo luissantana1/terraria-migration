@@ -41,6 +41,10 @@ pub trait LinkEnv {
     fn change_page(&mut self, page_id: i32);
     /// The game state the handlers downcast (`Any::downcast_mut`). The caller defines the concrete type.
     fn host(&mut self) -> &mut dyn Any;
+    /// Called by the pages right after a handler, or a `change_point`/`change_page`, returns. The navigator applies the
+    /// requests it queued to the page the call was made on (that page is held out of its registry while it runs, so
+    /// the navigator cannot reach it otherwise). Default: nothing (the test environments need no more).
+    fn settle(&mut self, _page: &mut UILinkPage) {}
 }
 
 /// `UILinkPoint.OnSpecialInteracts` (`Func<string>`).
@@ -190,6 +194,11 @@ impl LinkMap {
     /// The keys and points in insertion order.
     pub fn iter(&self) -> impl Iterator<Item = (i32, &UILinkPoint)> {
         self.entries.iter().map(|(k, p)| (*k, p))
+    }
+
+    /// The keys and points in insertion order, points mutable (the navigator sets each point's page with it).
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = (i32, &mut UILinkPoint)> {
+        self.entries.iter_mut().map(|(k, p)| (*k, p))
     }
 }
 
@@ -356,6 +365,7 @@ impl UILinkPage {
         let mut list = take_list(&mut self.update_event);
         for h in list.iter_mut() {
             h(self, env);
+            env.settle(self);
         }
         put_back(&mut self.update_event, list);
     }
@@ -365,6 +375,7 @@ impl UILinkPage {
         let mut list = take_list(&mut self.leave_event);
         for h in list.iter_mut() {
             h(self, env);
+            env.settle(self);
         }
         put_back(&mut self.leave_event, list);
     }
@@ -374,6 +385,7 @@ impl UILinkPage {
         let mut list = take_list(&mut self.enter_event);
         for h in list.iter_mut() {
             h(self, env);
+            env.settle(self);
         }
         put_back(&mut self.enter_event, list);
     }
@@ -384,6 +396,7 @@ impl UILinkPage {
         let mut value = true;
         for h in list.iter_mut() {
             value = h(self, env);
+            env.settle(self);
         }
         put_back(&mut self.is_valid_event, list);
         value
@@ -395,6 +408,7 @@ impl UILinkPage {
         let mut value = true;
         for h in list.iter_mut() {
             value = h(self, env);
+            env.settle(self);
         }
         put_back(&mut self.can_enter_event, list);
         value
@@ -428,12 +442,14 @@ impl UILinkPage {
     pub fn swap_page_left(&mut self, env: &mut dyn LinkEnv) {
         self.run_page_move(-1, env);
         env.change_page(self.page_on_left);
+        env.settle(self);
     }
 
     /// `SwapPageRight()`: `OnPageMoveAttempt(1)` (when subscribed), then `ChangePage(PageOnRight)`.
     pub fn swap_page_right(&mut self, env: &mut dyn LinkEnv) {
         self.run_page_move(1, env);
         env.change_page(self.page_on_right);
+        env.settle(self);
     }
 
     /// `SpecialInteractions()` (page): the last `OnSpecialInteracts` handler's text, or "".
@@ -442,6 +458,7 @@ impl UILinkPage {
         let mut text = String::new();
         for h in list.iter_mut() {
             text = h(self, env);
+            env.settle(self);
         }
         put_back(&mut self.special_interacts, list);
         text
@@ -453,6 +470,7 @@ impl UILinkPage {
         let mut text = String::new();
         for h in list.iter_mut() {
             text = h(self, env);
+            env.settle(self);
         }
         put_back(&mut self.special_interacts_late, list);
         text
@@ -466,6 +484,7 @@ impl UILinkPage {
         let mut list = take_list(&mut self.page_move_attempt);
         for h in list.iter_mut() {
             h(self, env, direction);
+            env.settle(self);
         }
         put_back(&mut self.page_move_attempt, list);
     }
@@ -474,6 +493,7 @@ impl UILinkPage {
         let mut list = take_list(&mut self.travel_event);
         for h in list.iter_mut() {
             h(self, env);
+            env.settle(self);
         }
         put_back(&mut self.travel_event, list);
     }
@@ -488,12 +508,14 @@ impl UILinkPage {
                 let mut list = take_list(&mut self.reach_end_event);
                 for h in list.iter_mut() {
                     h(self, env, current, next);
+                    env.settle(self);
                 }
                 put_back(&mut self.reach_end_event, list);
                 self.run_travel(env);
             }
         } else {
             env.change_point(next);
+            env.settle(self);
             self.run_travel(env);
         }
     }
