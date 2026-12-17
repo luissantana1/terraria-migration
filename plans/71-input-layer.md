@@ -3851,3 +3851,104 @@ values.
 ## Coordinator decisions after 9c5 (2026-12-17)
 - Vanilla quirk kept: the craft-big point text calls `TryQuickCrafting(22000, id)` with the absolute id (UILinksInitializer.cs 1318), so the quick-craft hint never appears; the port matches vanilla (VALIDATION_RULES: same input, same output).
 - Producers for draws that ARE ported in `trs_ui` but not wired (crafting slots/toggle 273/338, house icons 600+, hair 2600-2605) are done in 9c5b; producers for draws not ported stay with 10a.
+
+## 9c5b status (2026-12-17)
+
+Code commit 9e58999 (explicit paths: `crafting.rs`, `crafting_pips.rs`, `hair_window.rs`, `hair_window_buy.rs`, `hair_window_picker.rs`,
+`hair_window_grid.rs`). This status: a second commit. Scope: the producers of the split row 9c5b for the draws that are ported in
+`trs_ui`. No snapshot, no input bit, no CALL op, no command kind, no dependency, no vanilla change. `pristine/` not edited. No C#
+touched (no `tools/build-*.sh`), no FNA read. No probe, oracle, sweep or play test run (none written in this step either).
+
+**Correction to the 9c5 handoff.** The 9c5 table put the house icons (Main.cs 42967, `SetPosition(600 + num)`) on
+`house_banners.rs`. That file is the world layer "Town NPC House Banners" (Main.cs 41592-41715), not `DrawNPCHousesInUI`. The
+icons' draw is not ported anywhere in `rust/` (no `HeadListOrder`, no `CannotBeDrawnInHousingUI`), so the 600+ site is DEFERRED
+to 10a with its draw, not done here.
+
+**Files and what they return**
+- `crafting.rs`: `CraftSlotPoints` (the ids the caller gives: `FANCY_UI0`, the current point, the gamepad highlight flag,
+  `NEW_CRAFTING_UI_CRAFT_SLOT`, `NEW_CRAFTING_UI_MATERIAL0`), `grid_slot_point`, `CraftingPanelInput::slot_points: Option<_>`
+  (`None` gives id -1 and no record), `CraftingPanelOut::link_points: Vec<LinkPointOut>` (the grid cells, then the result, then the
+  materials, in the port's draw order). The slots now draw through `draw_inventory_slot_linked` (9c4c2's producer path).
+- `crafting_pips.rs`: `PipsOut::link_points`; `GridToggleIn::point_id` and `ChestToggleIn::point_id` (the caller's id). `grid_toggle`
+  and `chest_toggle` record `(point_id, (craftX, craftY))` before the hover, unscaled.
+- `hair_window.rs`: `HairOut::link_points`, filled by the three parts in vanilla's order (buy and cancel, picker, grid).
+- `hair_window_buy.rs`, `hair_window_picker.rs`, `hair_window_grid.rs`: the producers themselves (see the table).
+
+**Producer sites (every `SetPosition` of the 9c5b scope; DONE or DEFERRED)**
+
+| file:line (pristine) | id | enclosing | Rust | status |
+|---|---|---|---|---|
+| GameContent/UI/NewCraftingUI.cs 75 (`ItemSlot.Draw` context 41, slot 0) | `FANCY_UI0`, or `CurrentPoint` for the hovered cell under the gamepad rule (NewCraftingUI.cs 61-68; ItemSlot.cs 3100-3106) | `ItemGrid.DrawSlot` | `crafting.rs` grid loop (`grid_slot_point`) | DONE |
+| GameContent/UI/NewCraftingUI.cs 460 and 569 (context 42) | `NEW_CRAFTING_UI_CRAFT_SLOT` (20000; ItemSlot.cs 3109-3110) | `DrawChildren` via `DrawRecipeSlot` | `crafting.rs` result draw | DONE |
+| GameContent/UI/NewCraftingUI.cs 476-477 (context 43) | `NEW_CRAFTING_UI_MATERIAL0 + j` (20001 + j; ItemSlot.cs 3111-3112, `NewCraftingUI_MaterialIndex = j` at 476) | `DrawChildren` | `crafting.rs` material draw | DONE |
+| UI/CraftingUI.cs 273 (`SetPosition(gamepadPointId, (craftX, craftY))`) | 11001 (Main.cs 42617, pip list); 20030 (NewCraftingUI.cs 494, new window) | `DrawGridToggle` | `crafting_pips.rs` `grid_toggle` | DONE (producer). The new window's toggle draw is not in `trs_ui` yet, so 20030 is not produced by a caller; the id is the caller's argument |
+| UI/CraftingUI.cs 338 (`SetPosition(gamepadPointId, (toggleNearbyX, toggleNearbyY))`) | 11003 (Main.cs 42620); 20031 (NewCraftingUI.cs 498) | `DrawCraftFromNearbyChestsToggle` | `crafting_pips.rs` `chest_toggle` | DONE (producer), same caveat for 20031 |
+| Main.cs 44803 | 2603 (price text, `(num19, num20) + MeasureString * 0.5`) | `DrawHairWindow` | `hair_window_buy.rs` `draw_buy_and_cancel` | DONE |
+| Main.cs 44860 | 2604 (cancel text, `(num19 + 130, num20) + ...`) | `DrawHairWindow` | `hair_window_buy.rs` | DONE |
+| Main.cs 44933 | 2600 (hue, `(num4, num3) + Hue.Size() / 2`) | `DrawHairWindow` | `hair_window_picker.rs` `draw_picker` | DONE |
+| Main.cs 44956 | 2601 (saturation bar, row + 26) | `DrawHairWindow` | `hair_window_picker.rs` | DONE |
+| Main.cs 44985 | 2602 (luminosity bar, row + 52) | `DrawHairWindow` | `hair_window_picker.rs` | DONE |
+| Main.cs 45025 | 2605 + m (style cells, `(num30, num31) + InventoryBack.Size() * 0.75`) | `DrawHairWindow` | `hair_window_grid.rs` `draw_grid` | DONE |
+| Main.cs 42967 | 600 + num (house icons) | `DrawNPCHousesInUI` | not ported | DEFERRED 10a (the draw is not ported; see the correction above) |
+| GameContent/UI/NewCraftingUI.cs 443 (`DrawRecipeSlot`, context 7, guide slot) | `NEW_CRAFTING_UI_GUIDE_SLOT` or `CRAFTS_SMALL` (ItemSlot.cs 3075-3081) | `DrawChildren` | not ported (no guide slot draw in `crafting.rs`) | DEFERRED 10a |
+| UI/CraftingUI.cs 220, 259, 553 (`ItemSlot.Draw` context 22) | `CRAFTS_SMALL + n + 1` / `CRAFTS_BIG + n` (ItemSlot.cs 3046-3065) | `DrawRecipesList`, `DrawRecipesGrid` | `crafting_pips.rs` (`link_point_id: -1` at 391, 427, 531; `draw_pip_slot`) | DEFERRED: the id needs the `Shortcuts.CRAFT_CurrentRecipe*` and `CRAFT_CurrentIngredientsCount` values that these draws write (CraftingUI.cs 163-164, 208, 216, 225-234, 263) and that `trs_ui` does not carry yet |
+| Main.cs 44803-45025 `UILinkPointNavigator.Shortcuts` writes of the hair window | none (the hair window writes no shortcut) | | | n/a |
+| Main.cs 42967 (`ChestUI` 245-263, `BannerClaimingUI` 261, clothes 45202-45638) | 500-505, 11002, 2800-2813 | | not ported in 9c5 | DEFERRED 10a (as in the 9c5 table) |
+
+**Tests** (`timeout 100 cargo test --release --lib -p trs_ui`: 1195 passed, 0 failed; 1187 before, +8)
+- `crafting::tests::the_grid_cell_point_is_the_current_point_only_for_the_hovered_cell_under_the_gamepad`: the id rule (3 cases).
+- `crafting::tests::the_slot_points_are_recorded_at_the_hand_positions_at_three_ui_scales`: one grid cell, the result and the
+  materials of recipe 0 (the fixture has 1 to 11 materials, num = 1). Hand values: cell origin + 33 (52 px background,
+  `GRID_SCALE` = 3465/4095 gives 44 and 0.75 * 44 = 33); result origin + 39 (1.0); materials + 27.3 (0.7). Checked at UI scales
+  1.0, 1.5 and 2.0 through `stored`.
+- `crafting::tests::the_hovered_cell_records_the_current_point_under_the_gamepad_rule`: the hovered cell records 3001.
+- `crafting::tests::no_slot_points_means_no_records`: `None` gives an empty list (the existing hidden-window test has `None`).
+- `crafting_pips::tests::the_toggles_record_their_unscaled_positions_at_three_ui_scales`: 11001 at (94, 450), 11003 at (94, 490),
+  and the new window's 20030 at (42, 285), 20031 at (82, 285) (NewCraftingUI.cs 491-498). Scales 1.0 to 2.0 by `stored`.
+- `hair_window_picker::tests::the_bars_record_their_centres_at_three_ui_scales`: 2600 (467, 493), 2601 (467, 519), 2602 (467, 545)
+  from num4 384, rows 486/512/538 and 166 x 14 bars (halves 83 and 7). Scales 1.0, 1.5, 2.0.
+- `hair_window_grid::tests::each_style_cell_records_its_point_at_the_hand_position`: 2605 + m at `num5 + (m % 5) * 56`,
+  `num6 + (m / 5) * 56` plus 39 (52 px cell * 0.75). Scales 1.0, 1.5, 2.0.
+- `hair_window_buy::tests::the_price_and_the_cancel_record_their_text_centres_at_three_ui_scales`: 2603 and 2604 at the text
+  centres. The text widths are the fixture font's `MeasureString`, as the C# uses; the test reads them from the font, so the
+  x and y are not hand numbers (only the offsets 18, 156 and 130 are).
+- Existing tests (1187) stay green; the hidden-window test now sets `slot_points: None`.
+
+`trs_client` (`timeout 100 cargo test --release --lib -p trs_client`): 158 passed. `cargo build --release --workspace`: exit 0.
+
+**Caller inputs and outputs**
+- Inputs added: `CraftingPanelInput::slot_points` (the three ids and the highlight flag, from `point::` in trs_input and
+  `Shortcuts.ItemSlotShouldHighlightAsSelected`'s rule), `GridToggleIn::point_id`, `ChestToggleIn::point_id`.
+- Outputs added: `CraftingPanelOut::link_points`, `PipsOut::link_points`, `HairOut::link_points`. The caller applies them with
+  `UiLinkNavigator::set_position(out, id, position, ui_scale)` (9c4c), in order. Nothing in `trs_client` consumes them yet: the
+  inventory and the new-window callers are 10a, so trs_client's compile is unchanged apart from `..Default` literals.
+- Client-kept structs: none new.
+
+**Not run**
+- No probe, oracle or sweep. The producer dump against vanilla (`SetPosition` records at three UI scales) is owed with the
+  final probe pass, as before.
+
+**Gaps and open questions**
+1. Main.cs 42967 house icons: the draw is not ported. Decision wanted only if the user wants `DrawNPCHousesInUI` before 10a
+   (it needs the head list order, `CannotBeDrawnInHousingUI` and the NPC head textures).
+2. Context 22 pip slots (CraftingUI.cs 220, 259, 553) and the guide slot (NewCraftingUI.cs 443, context 7) are DEFERRED: the first
+   needs the craft `Shortcuts` writes of the pip list; the second needs the guide slot draw.
+3. The result and material scales (`crafting.rs` `scale: 1.0` and `0.7 * num`) are the port's values for `Main.inventoryScale`
+   inside `DrawRecipeSlot` (NewCraftingUI.cs 567-568 multiply `Main.inventoryScale` by `scale`). The port takes the multiplier as
+   the whole scale, which equals vanilla only if `Main.inventoryScale` is 1.0 there. I did not check that value. The producer uses
+   the same scale as the draw, so the record matches the drawn geometry; if the draw is wrong, the record is wrong with it. This
+   is a draw question for step 8's owner, not a producer change: please check `Main.inventoryScale` at NewCraftingUI.DrawUI
+   (Main.cs 42598) before 10a.
+4. Draw order inside the new window: the grid cells are recorded before the detail (result and materials); the vanilla order of
+   `DrawUI`'s grid against `DrawChildren` was not checked. The ids differ (3000 and 3001 against 20000 and 20001 + j), so only a
+   highlight on a point that is also a material id could show the difference; none is known.
+5. The new window's toggles (20030, 20031) are not drawn in `trs_ui` (the window draw has no toggle draw), so no record is produced for
+   them yet; the functions take the id.
+
+**Vanilla differences:** none intended.
+
+**Handoff to 10a**
+- Apply `link_points` of the crafting window, the pip toggles and the hair window in the caller, in the order the draws return
+  them, with `set_position` (9c4c).
+- Remaining producers, all with their draws: house icons 600+ (`DrawNPCHousesInUI`), the guide slot and the pip-list context 22
+  slots (`Shortcuts` craft values), chests 500-505 and 11002 (the chest and banner-claim draws), clothes 2800-2813.
