@@ -4528,3 +4528,85 @@ draws against vanilla, C# builds (no C# changed).
 
 **Handoff.** Part F is complete and tested. Remaining 9c4d parts: B, C, D, E, G, H (H is in progress in another agent's
 `stack_to_chests.rs`, uncommitted at the time of this commit; `lib.rs` still carries its line uncommitted).
+
+## 9c4d-GH status (2026-12-17)
+
+Code commit e06337a (explicit paths: `rust/crates/trs_ui/src/achievement_advisor.rs` edited, `rust/crates/trs_ui/src/stack_to_chests.rs` new,
+`rust/crates/trs_ui/src/lib.rs` one line `pub mod stack_to_chests;`; the commit holds only that line, not the other agent's `equip_page_buffs`
+line). This status: a second commit. Parts G and H of 9c4d. No vanilla change, no snapshot, no input bit, no CALL op, no command kind, no
+dependency. `pristine/` not edited. No C# touched, so the C# build scripts were not run. No probe, oracle, sweep or play test run.
+
+**G. Advisor link point 1570 (page 16), `achievement_advisor.rs`.** Main.cs 42300-42316 (`DrawInventory`'s slot loop).
+- The position block is the caller's, passed in as `AdvisorSlotIn { num41, num42, inventory_scale, is_advisor_row, can_draw_above_coins }`:
+  `num41 = screenWidth - 64 - 28` (42303), `num42` after the `num35` add for slots above 2 (42305-42309), `inventoryScale` (0.85), the
+  row test `num39 == num38`, and `CanDrawAboveCoins` (use `can_draw_above_coins`).
+- `inventory_card_position`: `(num41 - 10 - 47 - 47 - 14 - 14, num42 + 8)`, the `DrawOneAchievement` argument (large false, the existing
+  `draw_one`).
+- `inventory_link_point`: `Some(LinkPointOut { id: 1570, position: card + 20 * inventoryScale })` when `is_advisor_row && !can_draw_above_coins`
+  (the vanilla gate, 42308), else `None`. Recorded even when no card shows (vanilla sets it regardless of `DrawOneAchievement`'s output).
+- Tests (5 new): hand values at screen 1152 (`num41` 1060, `num42` 108: card (928, 116), point (945, 133)); stored at UI scales 1.0, 1.5, 2.0
+  (945,133 / 1417.5,199.5 / 1890,266); screen 1280 (point x 1073); other rows and the above-coins layout record nothing; the record stays when
+  every card is done.
+
+**H. Stack to chests (id 301, page 0), `stack_to_chests.rs` (new).** Main.cs 42730-42766, with the C# helper `DoStatefulTickSound` (3333).
+- Function: `stack_to_chests(batch, assets, &mut StackToChestsState, &StackToChestsInput) -> Result<StackToChestsOut, UiError>`.
+- Input (`StackToChestsInput`, each field with its C# line): `mouse` (`mouseX/mouseY`), `mouse_left`, `mouse_left_release`, `mouse_right`,
+  `mouse_right_release`, `ignore_mouse_interface` (`PlayerInput.IgnoreMouseInterface`), `pending_actions` (`LocalPlayerHasPendingInventoryActions()`),
+  `mouse_text` (`mouseText`), `chest` (must be -1), `npc_shop` (must be 0).
+- Client-kept state (`StackToChestsState`): `mouse_over` (`allChestStackHover`, the tick flag) and `mode` (`Player.Settings.StackToChestsPreferredMode`,
+  a static setting: this draw cycles it in-frame, and the host loads it from the settings at start and saves it when `save_settings` is set).
+- Out (`StackToChestsOut`), in vanilla's order: `quick_stack_all_chests` (`player.QuickStackAllChests()`, NOT performed; the host calls it),
+  `clear_mouse_left_release`, `sounds` (12 for the click, 10 for the cycle, 12 for the hover tick, in that order), `cycled_mode` and
+  `save_settings` (`CycleQuickStackMode` then `Main.SaveSettings()`), `clear_mouse_right_release`, `mouse_interface`, `hover_key`
+  (`GameUI.QuickStackToNearby` or `GameUI.SmartStackToNearby`, chosen after the cycle; only when `!mouse_text`), `link_point` (301), `drawn`.
+- Link point: `(498 + w * 0.75, 244 + h * 0.75)` with `ChestStack_0`'s size, in the gate, before the hit test (recorded whether or not hovered).
+- Draw: `Images/UI/ChestStack_N` at (498, 244), white, scale 1, full texture; `N = hovered + 2 * mode` (after the cycle), as `num80 += (int)mode * 2`.
+- Hit test: inclusive on both edges, size of `ChestStack_0`, off with `IgnoreMouseInterface` or pending actions.
+- Tests (6 new): the link point at 1.0, 1.5, 2.0 (fixture 40 x 40: (528, 274), (792, 411), (1056, 548)); inclusive edges (538, 284 in; 539 out);
+  idle draw (frame 0, no sound); click (quick stack, release cleared, sounds [12, 12], frame 1); right click (mode to smart, sounds [10, 12],
+  frame 3, tooltip key smart, save); tick once and the tooltip yields to an earlier one; gates (chest, npc shop, ignore flag, pending actions).
+
+**Decision taken: an out event for the click.** The brief asked to reuse an existing out event if one exists. None did: `grep` found
+`CHEST_BUTTON_QUICK_STACK` (kind 8, the chest panel's button 2, `trs_client` senders) and `inworld.rs` `chest_button::QUICK_STACK`, but no
+inventory-side `QuickStackAllChests` out value. So `quick_stack_all_chests: bool` is a new out value. The chest panel's button goes through
+the command kind 8 path (not changed here); the host decides whether the inventory click uses that path or `QuickStackAllChests` directly.
+Tell me if the inventory click should be a command kind instead (that would be a new kind: a stop).
+
+**Files**
+- `rust/crates/trs_ui/src/achievement_advisor.rs` (edited: `AdvisorSlotIn`, the three functions, 5 tests, the `LinkPointOut` import).
+- `rust/crates/trs_ui/src/stack_to_chests.rs` (new, about 310 lines, 6 tests).
+- `rust/crates/trs_ui/src/lib.rs`: `pub mod stack_to_chests;`.
+
+**Tests**
+- `timeout 100 cargo test --release --lib -p trs_ui`: 1234 passed, 0 failed (after the parallel agent's `equip_page_buffs` line was in the tree).
+  One earlier run failed with a transient error while another agent was editing shared files; the rerun was green. The new tests: 18 passed for
+  `achievement_advisor` and `stack_to_chests` together (11 new).
+- `cargo build --release --workspace` (from `rust/`): finished, exit 0.
+
+**Not run:** the link point dump against vanilla's `SetPosition` lines (301 and 1570) at three UI scales: owed in the final probe pass (no probe hook
+for these records yet). No C# build (no C# changed). No oracle, sweep, play test.
+
+**Caller inputs and outputs (for 10a; the call order inside `DrawInventory`)**
+- Advisor (G): in the slot loop, for the advisor row: build `AdvisorSlotIn` from `num41`, `num42` (after the `num35` add), `inventoryScale`, the row
+  test, and `can_draw_above_coins(screen_width, using_gamepad, steam_deck)`. Then `inventory_link_point(&s)` (if `Some`, convert with
+  `LinkPointOut::stored(ui_scale)` into the navigator, as 9c4c says). The card draw: `draw_one(batch, assets, achievements, inventory_card_position(&s), false, &input)`
+  under the same gate as vanilla's `DrawOneAchievement` call (the gate is `num39 == num38 && !CanDrawAboveCoins`, the same as `draws_inventory_card`).
+- Stack to chests (H): after the chest panel and before the sort button (vanilla order: the stack block, then the sort block). Call
+  `stack_to_chests(...)`; then apply: `mouse_interface` (`player.mouseInterface = true`); `clear_mouse_left_release` and `clear_mouse_right_release`
+  (`mouseLeftRelease`, `mouseRightRelease` = false); each entry of `sounds` via `SoundEngine.PlaySound`; `quick_stack_all_chests` (`player.QuickStackAllChests()`,
+  in the player command path); `cycled_mode` / `save_settings` (`Main.SaveSettings()` with the state's `mode` written to the settings); `hover_key` via
+  `MouseTextNoOverride` (the caller fills the `{InputTrigger_InteractWithTile}` placeholder of the English text); `link_point` via `link_points_to_navigator`.
+
+**Gaps and open questions**
+1. The real `Images/UI/ChestStack_0..3` and `Images/Extra_*` sizes are not in this checkout: tests use fixtures (40 x 40 for the stack; 96 x 96 for part A). The hit
+   box and the link point depend on the real `ChestStack_0` size: check once the asset set loads.
+2. The inventory click is an out value (`quick_stack_all_chests`), see the decision above. Decision needed only if you want a command kind.
+3. The English tooltip text has a placeholder (`{InputTrigger_InteractWithTile}`); the caller fills it from the bound key (the input layer, step 9).
+4. The sort button (302, `inventory_sort_button`) does not clear `mouseLeftRelease` in the Rust port (vanilla does, Main.cs 42780 region); H does. Not changed here
+   (it is outside this part): say if you want it fixed.
+
+**Vanilla differences:** none intended.
+
+**Handoff**
+- G and H are done (compile and tests green). Parts B, C, D, E and F are the other agent's work (equip_page_buffs.rs is in the tree, not committed by me).
+- For 10a: the call order above; the producer dump at three scales is owed in the final probe pass.
