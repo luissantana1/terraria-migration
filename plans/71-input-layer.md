@@ -1518,3 +1518,105 @@ no new input bit, no CALL op, no command kind, no new dependency (`trs_input` de
   `WorldGen` as `in_world` and `solid_tile`, the `ItemID.Sets` reads); it calls `update` once per tick after the input
   update, `set_up` before the mouse is read, `set_down` after it, and `draw` in the layer 5 pass.
 - The T1 lock-on extension and the 8a draw equality are owed at 9f1 (see Not run).
+
+## 9a8 status (2026-12-17)
+
+Code commit 9fcf841 (explicit paths). This status: a second commit. Scope as the split table's row 9a8 (not split), with
+two additions the C# needs: the key block `Player.cs` 25280-25369 (the keys 1-0, the three radials' per-tick order,
+`selectedItemState.Select`) and the scroll branch 25370-25404 (which calls `HandleHotbarControls` only under its gate).
+Line correction: the row's 24352-24436 is `TryInterruptingItemUsage` (header at 24351); `HandleHotbarControls` is at
+32072-32102 and `ClampHotbarOffset` at 32201-32212. No vanilla change, no snapshot, no new input bit, no CALL op, no
+command kind, no new dependency (`trs_input` depends on no crate; `trs_ui` is not changed). FNA source not read (not needed).
+
+**Files**
+- `rust/crates/trs_input/src/selection_radial.rs` (new): `SelectionMode`, `SelectionRadial` (`new`, `selected_binding`,
+  `selected_item`, `update`, `change_binding`, `change_selection`, private `bind`, `draw_mode`, `copy_to`), `PlayerRadials`
+  (`DpadRadial`, `CircularRadial`, `QuicksRadial`, Player.cs 783-787), `Thumbsticks` (`left`, `right`, as `(f32, f32)`),
+  `radial_opacity_step` (ItemSlot.cs 3830 and 3867), `RadialLayerValues` and `radial_layer_values`. Float helpers:
+  `length`, `rotated_by` (double cos and sin, cast to f32, Utils.cs 1752), `to_rotation` (Utils.cs 1729).
+- `rust/crates/trs_input/src/hotbar_controls.rs` (new): `HotbarEnv` (the `Main` and `PlayerInput` reads), `SelectedItemFacts`
+  (the `selectedItemState` reads), `QuickRadialAction`, `HotbarKeysOut`, `clamp_hotbar_offset`, `hotbar_keys_and_radials`
+  (25280-25369), `hotbar_controls_run` (the gate of 25370-25404), `handle_hotbar_controls` (32072-32102),
+  `try_interrupting_item_usage` (24351-24436).
+- `rust/crates/trs_input/src/lib.rs`: two module lines and a doc paragraph.
+
+**Caller inputs and outputs**
+- `hotbar_keys_and_radials(triggers: &TriggersPack, radials: &mut PlayerRadials, facts: &SelectedItemFacts, env: &HotbarEnv,
+  radial_should_be_used: bool, sticks: Thumbsticks) -> HotbarKeysOut`. Output `select: Option<i32>` is the
+  `selectedItemState.Select(num7)` call (only when `num7 >= 0`), `quick_action: Option<QuickRadialAction>` is the action the
+  caller runs (`QuickMount`, `QuickHeal`, `QuickBuff`, `QuickMana`, Player.cs 25344-25360). The whole block is skipped when
+  a chat, sign or chest is open (25281); then the radials are not updated either (vanilla).
+- `hotbar_controls_run(env)`: true when `HandleHotbarControls` runs (no fullscreen map, no capture, no hovered hair window,
+  no open inventory; Player.cs 25370-25404). The caller computes `hair_window_hover` as vanilla's `flag7`
+  (`Main.hairWindow && rectangle.Contains(Main.MouseScreen)`, with the texture size).
+- `handle_hotbar_controls(triggers: &mut TriggersPack, profile, facts, env, radial_should_be_used: &mut bool) -> Option<i32>`:
+  the `Select` argument, or None. It writes `triggers.current.hotbar_scroll_cd` (2 and 8) and `radial_should_be_used`.
+  ORDER: the caller applies the keys' `Select` to `SelectedItemState` first, then passes `facts.hotbar` as it is after
+  that (vanilla's `selectedItemState.Hotbar` is read at the call).
+- `try_interrupting_item_usage(triggers, profile, env, held_projectile_interruptible) -> bool`: true when the caller must
+  call `Interrupt` on the held projectile. `held_projectile_interruptible` is `heldProj > -1 && IsInterruptible(this)`.
+- `radial_layer_values(using_gamepad, &triggers.current, &radials) -> RadialLayerValues`: the fields of
+  `trs_ui::radial_hotbars::RadialInput` this crate owns (`using_gamepad`, `radial_hotbar_trigger`, `radial_quickbar_trigger`,
+  `circular`, `quicks`). The caller adds `screen`, `mouse_text_color`, `inventory`, `quick_heal`, `quick_mana` (trs_ui
+  values; the quick heal and mana items come from the caller).
+- `radial_opacity_step(opacity, held)`: `held` is `UsingGamepad && Current.RadialHotbar` (or `RadialQuickbar`).
+
+**Client-kept structs (no new value kept outside the existing ones)**
+- `PlayerRadials` (three `SelectionRadial`s; Player fields in vanilla, so the client keeps them on the local player).
+- `InputState.hotbar_radial_should_be_used` (input_state.rs 464, default true as `MiscSettingsTEMP` line 24) is the
+  `radial_should_be_used` argument; it already exists from 9a4a.
+- The opacities of the two radials stay in the caller (trs_ui `RadialState` today; see the duplicate rule below).
+
+**Tests (36 new; `timeout 100 cargo test --release --lib -p trs_input`: 279 passed, 0 failed, 1 ignored; 243 before)**
+- `selection_radial`: sizes (4, 10, 4) and empty bindings; `change_selection` toggles; Dpad4 selects on `JustPressed` only;
+  `change_binding` binds, unbinds, moves between radial slots and is a no-op for item slots 50+ and for circular; `draw_mode`;
+  `copy_to`. Circular: stick up (0,-1) gives slot 0, stick down (0,1) gives slot 5 (worked by hand: rotation -72 deg, then
+  `ToRotation` -162 or 18 deg, plus 180, divided by 36 deg); a 0.2 stick keeps the selection; release keeps it; the left
+  stick is the fallback; no trigger means only the bindings are rewritten (`i`). Quicks: up gives slot 0 and down gives
+  slot 2 (rotation -45 deg; 45 and 225 deg divided by 90); release deselects; a short stick keeps the selection. Opacity:
+  0 to 0.25, 0.5, 0.75, 1.0, 1.0 when held; 1.0 to 0.85 and 0.7 released; 0.1 to 0 (ItemSlot 3830, 3867). Layer values.
+- `hotbar_controls`: clamp wraps; keys 1, 3, 10 select 0, 2, 9; the last key pressed wins; chat, sign and chest disable
+  the block; an unbound dpad radial overrides a key with -1 (25299-25305); a bound item of 10 or more goes to the hotbar
+  (25362-25364); the circular fallback sets its selection (25312-25316); quick actions and the hotbar-radial exception;
+  wheel 120 steps (-120 gives +1; wraps 0 to 9; 240 gives 2); wheel ignored in fancy UI and options; plus tap steps on
+  release with cooldown 8 (cooldown 1 blocks); holding past the hold time (20 > 16) sets the radial flag and cooldown 2
+  with no step; without a hold time plus and minus step while held; wheel and plus add in one tick; the controls gate;
+  the interrupt: not interruptible never; keys always; the wheel not with the inventory open; release versus held with
+  the hold time; cooldown zeroes the steps; the map blocks the wheel interrupt.
+- Derivations are in the test comments (hand arithmetic from the C# lines). The default hold time is 16 (`profile.rs`
+  `new`), checked by an assert.
+
+**Build:** `cargo build --release --workspace` (from `rust/`): finished, no warning in the new files (the warnings in other
+crates are older).
+
+**Not run**
+- The T1 extension for the radials and the hotbar keys (per-tick `selectedItem` over a script of keys 1-0, plus/minus, wheel
+  steps and radial opacities against the vanilla dump) is NOT written or run. It needs the `InputProbe` fixtures (the
+  radial bindings, `SelectedItemState`, the held projectile, `Main` screen flags), which the probe does not yet have. Owed at
+  the 9f1 checkpoint with the T1 extension of 9a7 (lock-on).
+- No probe, no oracle, no C# build (no C# changed).
+
+**Gaps and open questions**
+1. `SelectedItemState` (Player.cs 399-552: `Select`, `Update`, the buffered and overridden selection, `OnSelectionChanged`)
+   is NOT ported in this sub-step; it is not in the row's scope. The caller applies the `Select` calls in order. Without the
+   state machine the wiring cannot be exact; decide whether it is 9a8b or part of 9f1 (the session that owns
+   `selected_item` for the sim).
+2. The `ChangeSelection(-1)` and `Update` order is kept inside `hotbar_keys_and_radials`; nothing else may call the radial
+   methods for the same tick.
+3. The C# `ClampHotbarOffset(num)` before the interrupt's `flag2` (24424-24430) has no effect on the test (its result is
+   discarded): the port tests only that `num != 0`.
+4. The big `controls` test at Player.cs 17198 (the list that includes the hotbar keys and `ScrollWheelDelta != 0`) is outside
+   this row; it belongs to the player's item-use code, not ported here.
+5. Opacity duplicate: `radial_opacity_step` here and `trs_ui::radial_hotbars::opacity_step` have the same rule (checked by
+   hand against ItemSlot 3830 and 3867). The wiring must use one of them, not both with different inputs.
+6. The quick heal and quick mana items (`QuickHeal_GetItemToUse`, `QuickMana_GetItemToUse`) and the quick actions' effects
+   (`QuickMount`, `QuickHeal`, `QuickBuff`, `QuickMana`) are the caller's; only the choice is returned here.
+
+**Vanilla differences:** none intended. Integer division `/ -120` is truncating in both C# and Rust; `Vector2` arithmetic is
+f32 in the same order; `RotatedBy` takes the angle as a double.
+
+**Handoff to the next sub-step (9a8 is the last of 9a; next is 9c1a, which needs no radial value)**
+- `hotbar_controls.rs` and `selection_radial.rs` are pure Rust. Wiring (9f1 or the client): call order per tick is the key
+  block, then `Select` of its output, then (when `hotbar_controls_run`) `handle_hotbar_controls` and its `Select`, then the
+  `SelectedItemState` update (gap 1), then `try_interrupting_item_usage` for the held projectile.
+- The T1 extension of the radials and the hotbar keys is owed at 9f1 (see Not run).
