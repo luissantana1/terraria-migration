@@ -612,3 +612,87 @@ Source: `rust/crates/trs_input/src/fna_facts.md` (FNA revision `ee5f78d`, MS-PL,
 - **Stick and trigger double dead zone: port as vanilla** in 9a5 and 9b3: the thumbstick direction bits and trigger bits test the already-processed value against the dead zone again (a raw left stick must exceed about 0.4217, right about 0.4600, trigger about 0.2215 before the bit sets).
 - **Probes:** `InputProbe` (T1) and `FnaProbe` (T2) are compiled and run at the 9f1 checkpoint, not before. The idempotency test of `input-raw` on scratch copies (never `server/` or `host/`) is allowed; if the classifier blocks it, the user approves it in the session.
 - **`Main.DoUpdate_HandleInput` keyboard read** (Main.cs 18584 client, 18754 host) goes to 9b2 (the window hotkeys), routed through `input-raw` there.
+
+## 9a1 status (2026-12-17)
+
+Code commit 754b5bf (explicit paths). This status: a second commit. Scope as the split table's row 9a1 (not split): the
+small enums, `TriggerNames`, `KnownTriggers`, `TriggersSet` 1-781, `TriggersPack`, `KeyConfiguration`. No vanilla change,
+no snapshot, no input bit, no CALL op, no new dependency.
+
+**Files**
+- `tools/gen-input-triggers.py` (new): writes and checks the two generated files. Reads `pristine/Terraria/GameInput/`
+  `TriggerNames.cs` 1-124, `TriggersSet.cs` 1-781 (the 60 bool properties with their `KeyStatus` keys) and `PlayerInput.cs`
+  229-237 (`KnownTriggers`). Stops on any mismatch (property keys not equal to `KnownTriggers` as a set, duplicates, a
+  name that is not a `TriggerNames` value). `--check` re-derives and compares; it prints `up to date`.
+- `rust/crates/trs_input/src/trigger_names.rs` (generated, 60 constants and `ALL` pairs of C# identifier and value).
+- `rust/crates/trs_input/src/triggers_gen.rs` (generated, 120 accessor functions (60 getters, 60 setters) plus `KNOWN_TRIGGERS: [&str; 60]`).
+- `rust/crates/trs_input/src/triggers.rs` (new, hand-written): `OrderedMap<V>` (insertion-ordered; `get`, `get_mut`, `add`
+  (Dictionary.Add, panics on duplicate), `set` (indexer set), `clear`, `keys`, `iter`, `values_mut`, `Index` (panics on a
+  missing key, as C# throws)); `TriggersSet` (`key_status`, `latest_input_mode`, `used_movement_key` = true,
+  `hotbar_scroll_cd`, `hotbar_hold_time`; `key_bool`, `set_key_bool`, `directions_raw`, `reset`, `clone_from_set`,
+  `setup_keys`, `navigator_directions`); `NavigatorContext` (caller struct); `TriggersPack` (`initialize`, `reset`,
+  `update`); `compare_diffs`.
+- `rust/crates/trs_input/src/enums.rs` (new): `InputMode` (5), `CursorMode` (2), `PresetProfiles` (5); discriminants equal
+  the C# order; `name()` and `from_name()`.
+- `rust/crates/trs_input/src/key_config.rs` (new): `KeyConfiguration` (`key_status: OrderedMap<Vec<String>>`,
+  `do_grapple_and_interact_share_the_same_key`, `setup_keys`, `process_key`, `copy_key_state`, `read_preferences`,
+  `write_preferences`).
+- `rust/crates/trs_input/src/lib.rs` (module list and doc), `rust/crates/trs_input/Cargo.toml` (comment only).
+
+**Mapping decisions**
+- C# `Dictionary` enumerates in insertion order here (no removals in vanilla), so every dictionary is an `OrderedMap`.
+- Trigger accessors are generated from the getter key literal, not from the property name. Three differ on purpose:
+  `DpadMouseSnap1..4` read `"DpadSnap1..4"`, `OpenCreativePowersMenu` reads `"ToggleCreativeMenu"`. The Rust names are
+  `dpad_mouse_snap1` and `open_creative_powers_menu`; the key strings are the profile-file names.
+- `TriggerNames` constants keep their C# identifier (`DPAD_MOUSE_SNAP1`) and their value (`"DpadSnap1"`).
+- `CloneFrom` clears `LatestInputMode` and does not copy it (vanilla quirk, kept and tested). `Reset` keeps
+  `LatestInputMode`, `UsedMovementKey` and the two hotbar counters (kept and tested).
+- `Processkey` takes `Main.gameMenu || Main.ingameOptionsWindow` as a bool argument `game_menu_or_options`.
+- `GetNavigatorDirections` takes `NavigatorContext` (`Main.gameMenu`, `ingameOptionsWindow`, `editChest`, `editSign`,
+  `playerInventory`, `talkNPC != -1`, `PlayerInput.CurrentProfile.UsingDpadMovekeys()`); the `Vector2` results are `(f32, f32)`.
+- Missing keys: C# indexer throws `KeyNotFoundException`; the port panics with the same meaning (only `setup_keys`-built
+  sets reach these paths in vanilla).
+
+**Tests and checks run**
+- `cargo build --release --workspace` (from `rust/`): Finished, no error; `trs_input` builds with no warnings.
+- `timeout 100 cargo test --release --lib -p trs_input`: 38 passed, 0 failed (was 10 before 9a1). New tests: enum
+  discriminants and name round trips (2); `OrderedMap` order and indexer semantics, duplicate `add` panics (2); `setup_keys`
+  order and values; accessor read and write (MouseLeft, DpadSnap1, ToggleCreativeMenu); reading an unknown key panics;
+  `reset` keeps the other fields; `clone_from_set` keeps the quirk; `directions_raw`; the navigator menu rules (menu keys
+  count only under the rules; raw keys always count); `TriggersPack` just pressed and released over four ticks;
+  `compare_diffs` resets the bearer first; `KeyConfiguration`: setup, `process_key` (bound key, unbound key, menu rule,
+  HotbarPlus counts as movement), `copy_key_state`, the Grapple/MouseRight rule (first Grapple key only), read and write
+  preferences (order, MouseLeft and Inventory defaults added last, round trip); `trigger_list_and_names_equal_the_csharp_source`
+  re-derives the names, the 60 getter keys and `KnownTriggers` order from `pristine/` (skipped when the folder is absent);
+  every accessor in `triggers_gen.rs` reads a known trigger.
+- `python3 tools/gen-input-triggers.py --check`: `ok` for the three checks, `up to date`.
+
+**Not run**
+- No probe, no oracle, no vanilla dump, no hash. The T1 probe (`InputProbe`) prints the same `KnownTriggers` names; its
+  comparison waits for 9a4 (the mode and mouse fields) and the 9f1 checkpoint, as the plan says.
+- `CopyInto` and `CopyIntoDuringChat` (TriggersSet.cs 782-927, they take a `Player`) and `ShouldLockTileUsage` /
+  `IsInputFromGamepad` (927-945) are outside the 1-781 range of this row and are not ported here.
+
+**Caller inputs and outputs**
+- Inputs: a `TriggersSet` or `TriggersPack` from the caller; `NavigatorContext`; `Processkey` takes the key name as
+  `&str` (the 9a2 tables supply it), the `InputMode`, and the game-menu bool.
+- Outputs: `(f32, f32)` directions, the `KeyConfiguration` write result as an `OrderedMap<Vec<String>>` for 9a3's
+  JSON writer.
+
+**Client-kept structs:** none. (`TriggersSet` is per-tick input state of the client; it does not enter the snapshot.)
+
+**Gaps and open questions**
+1. `TriggersSet.CopyInto(Player)` and `CopyIntoDuringChat(Player)` (782-927) are not in the 9a1 row. They write the
+   player's `controlUp` and similar fields, so they belong with the sim's input feed (9f1 or step 10). Which sub-step takes
+   them? (Not decided by the plan; I did not guess.)
+2. `ShouldLockTileUsage` and `IsInputFromGamepad` (927-945) use `PlayerInput.UsingGamepad` and the input mode; they are
+   small and can go with 9a4 unless you want them here.
+3. The `TriggerNames` constant identifiers keep C#'s spelling (`DPAD_MOUSE_SNAP1`); no decision needed, noting it.
+
+**Vanilla differences:** none.
+
+**Handoff to 9a2 and 9a3:** `trs_input` now has the trigger data model. 9a2 adds the `Keys` and `Buttons` tables next to
+`enums.rs` (the `KeyConfiguration` key names are compared as strings; no table is needed here). 9a3 uses
+`KeyConfiguration::read_preferences` and `write_preferences` with `OrderedMap` for the JSON reader and writer, and
+`PlayerInputProfile` builds on `TriggersSet` and `KNOWN_TRIGGERS`. Regenerate `triggers_gen.rs` and `trigger_names.rs` with
+`python3 tools/gen-input-triggers.py` only if the C# changes; the test in `triggers.rs` fails first if they drift.
