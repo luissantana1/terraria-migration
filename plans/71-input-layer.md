@@ -3892,8 +3892,7 @@ to 10a with its draw, not done here.
 | Main.cs 42967 | 600 + num (house icons) | `DrawNPCHousesInUI` | not ported | DEFERRED 10a (the draw is not ported; see the correction above) |
 | GameContent/UI/NewCraftingUI.cs 443 (`DrawRecipeSlot`, context 7, guide slot) | `NEW_CRAFTING_UI_GUIDE_SLOT` or `CRAFTS_SMALL` (ItemSlot.cs 3075-3081) | `DrawChildren` | not ported (no guide slot draw in `crafting.rs`) | DEFERRED 10a |
 | UI/CraftingUI.cs 220, 259, 553 (`ItemSlot.Draw` context 22) | `CRAFTS_SMALL + n + 1` / `CRAFTS_BIG + n` (ItemSlot.cs 3046-3065) | `DrawRecipesList`, `DrawRecipesGrid` | `crafting_pips.rs` (`link_point_id: -1` at 391, 427, 531; `draw_pip_slot`) | DEFERRED: the id needs the `Shortcuts.CRAFT_CurrentRecipe*` and `CRAFT_CurrentIngredientsCount` values that these draws write (CraftingUI.cs 163-164, 208, 216, 225-234, 263) and that `trs_ui` does not carry yet |
-| Main.cs 44803-45025 `UILinkPointNavigator.Shortcuts` writes of the hair window | none (the hair window writes no shortcut) | | | n/a |
-| Main.cs 42967 (`ChestUI` 245-263, `BannerClaimingUI` 261, clothes 45202-45638) | 500-505, 11002, 2800-2813 | | not ported in 9c5 | DEFERRED 10a (as in the 9c5 table) |
+| UI/ChestUI.cs 245-263, UI/BannerClaimingUI.cs 261, Main.cs 45202-45638 (clothes) | 500-505, 11002, 2800-2813 | | not ported in 9c5 | DEFERRED 10a (as in the 9c5 table) |
 
 **Tests** (`timeout 100 cargo test --release --lib -p trs_ui`: 1195 passed, 0 failed; 1187 before, +8)
 - `crafting::tests::the_grid_cell_point_is_the_current_point_only_for_the_hovered_cell_under_the_gamepad`: the id rule (3 cases).
