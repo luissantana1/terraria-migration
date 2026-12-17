@@ -1716,3 +1716,102 @@ this sub-step.
 - Define the host struct the 9c4+ handlers will downcast to (the `Main` reads and writes), in 9c1b or 9c4a, before any page
   handler is written.
 - Use `ids` from `gamepad_ids_gen::point` and `page`, not literals.
+
+## 9c1b status (2026-12-17)
+
+Code commit 7db65b3 (explicit paths). This status: a second commit. Scope as the split table's row 9c1b:
+`UILinkPointNavigator.cs` 1-595 (`Shortcuts`, `Available` through `DrawLink`) and `GamepadMainMenuHandler.cs` 1-107, plus the
+T3 probe. No snapshot, no input bit, no CALL op, no command kind, no dependency (std only). `pristine/` not edited. FNA not
+read (not needed here). Line numbers below are the pristine ones (`Update` 222-423, `GoToDefaultPage` 153-220,
+`ChangePage` 515-523, `ChangePoint` 525-533, `ProcessChanges` 535-556, `DrawLinks` 558-575, `DrawLink` 577-595).
+
+**Files**
+- `rust/crates/trs_input/src/link_navigator.rs` (new, about 1,130 lines with tests): `UiLinkNavigator` (the struct; no
+  globals), `Shortcuts` (29 fields, C#'s defaults), `NavigatorEnv` (the caller snapshot; each field names its C# read),
+  `NavigatorOut` (the out values), `NavCx` (env, host, out for one call), `LinkPointOut`, `LinkLine`, `TileEntityKind`.
+- `rust/crates/trs_input/src/main_menu_handler.rs` (new, 117 lines): `GamepadMainMenuHandler` (statics as public fields).
+- `rust/crates/trs_input/src/link_replay.rs` (new, 342 lines): the three-page fixture (`three_page_fixture`), the script
+  parser, `run_script`, the line format (`TickState::line`), and the hand-derived test.
+- `rust/crates/trs_input/src/ui_link.rs` (9c1a file, edited): `LinkEnv::settle` (a defaulted method) and `LinkMap::iter_mut`;
+  the page's handler loops, `change_page` and `change_point` call `env.settle(self)` after each step (about 13 calls).
+- `rust/crates/trs_input/src/lib.rs`: three module lines and a doc paragraph.
+- `csharp/spike/headless/UiLinkProbe.cs` (new, 163 lines): T3, `UiLinkProbeProgram`, `BuildThreePages`, the per-tick line.
+- `csharp/spike/headless/ui_link_script.tsv` (new): the 17-tick script (right x11 with a stop, a plus and a minus).
+- `tools/build-ui-link-probe.sh` (new, from `build-ui-layout-probe.sh`): compiles `UiLinkProbe.cs` with `DrawRecordProbe.cs`;
+  output `reports/ui-link-probe/` (gitignored). Written, not run.
+
+**The design (what 9c4+ builds on)**
+- Caller inputs (`NavigatorEnv`, one snapshot per call): the `Main` flags and windows (`gameMenu`, `playerInventory`,
+  `ingameOptionsWindow`, `inFancyUI`, `clothesWindow`, `hairWindow`, `mapFullscreen`, creative menu, crafting UI, `npcShop`,
+  guide and reforge menus, `chest`, `talkNPC`, `sign`, `editChest`, `editSign`, the tile entity kind, `InGameUI.IsVisible`,
+  `MenuUI` visible, state and `NoGamepadSupport`), `menuMode`, `UIScale`, screen size, `GlobalTimeWrappedHourly`,
+  `InvisibleCursorForGamepad`, `PlayerInput`'s `UsingGamepad`, `CurrentInputMode`, `NavigatorRebindingLock`, `InBuildingMode`,
+  the cursor mode, `InvisibleGamepadInMenus`, `MouseX/Y`, `InventoryMoveCD`, `UsingDpadMovekeys`, `DrawLinkPoints`.
+  `UsingGamepadUI` is derived from `current_input_mode`.
+- Caller state written in place: `&mut TriggersSet` (`ConsumeSuggestion` sets `UsedMovementKey`; the rest of the tick reads it).
+- Out values (`NavigatorOut`, one per call, read after): `mouse` (`PlayerInput.MouseX/Y`; the main menu also sets
+  `Main.mouseX/Y`), `menu_focus` (`Main.menuFocus = -1`), `positions` (`LinkPointOut` records of `SetPosition`), `sounds`
+  (sound 12 on a page change), `clear_release_inventory`, `clear_release_use_tile`, `lock_gamepad_tile_use`, `cache_position`
+  (`NavigatorCachePosition` / `UnCachePosition`), `lines` (`DrawLinks`, colours as `[r, g, b, a]`; a line drawn with one colour
+  has the same `color_to`, as `DebugVisualizer.AddLine` does with the default colour).
+- Returned: `get_instructions` returns its string; `get_position` returns the position divided by UIScale.
+- `apply_positions(&[LinkPointOut])` writes recorded positions to their points. The navigator never does it by itself.
+- Running pages: a page's handlers run with the page out of the registry (`call_page`). `change_point` and `change_page`
+  from a handler are queued and applied by the page's `settle` right after the step, with the running page at hand.
+  `ChangePoint` from a travel handler is therefore applied before the travel event, as in vanilla.
+- Points: the navigator's `Points` is a map from key to page ID. The point itself lives in its page's `LinkMap` (one owner).
+
+**Tests (`timeout 100 cargo test --release --lib -p trs_input`: 307 passed, 0 failed, 1 ignored; 293 before)**
+- `link_replay`: `three_page_script_matches_the_hand_derivation` (the 17 ticks of the script: cur, old, point, override,
+  xcd, ycd, plcd, prcd; the mouse for ticks 1 and 2), `line_format_is_the_documented_one`,
+  `the_checked_in_script_parses_with_ticks_in_order`, `a_bad_tick_order_is_rejected`, `a_missing_header_is_rejected`,
+  `the_fixture_registers_three_pages_with_their_defaults`. The derivation is written in the test's comment with the pristine
+  line numbers (cooldown reset, decrement, the travel block 365-384, the page swap at 386-388 and the flag3 block 322-358,
+  `ChangePage` 515-523, `ProcessChanges` 535-556, `Travel` UILinkPage.cs 129-150).
+- `link_navigator`: `shortcuts_defaults_are_vanillas_initialisers`, `available_follows_the_open_windows`,
+  `go_to_default_page_maps_what_is_open`, `set_position_records_and_does_not_write`,
+  `get_position_divides_and_falls_back_twice` (the second division of the fallback), `register_page_rejects_a_duplicate_point`,
+  `force_cooldown_sets_both_and_remembers_the_input`, `shortcut_flags_reset_at_the_end`.
+- The 9c1a tests still pass (the `settle` default leaves them unchanged).
+
+**Build:** `cargo build --release --workspace` (from `rust/`): finished, no new warning in `trs_input`. The warnings in
+`terraria_rs` and `trs_client` are older.
+
+**Not run**
+- The probe `UiLinkProbe.cs` is not compiled and not run; `tools/build-ui-link-probe.sh` is `bash -n` clean only. The C# build
+  scripts (`build-server.sh`, `build-host.sh`) were not run: the probe is not in them.
+- No oracle, no sweep, no comparison with vanilla's output. The Rust replay runs the script; vanilla's run is the user's check
+  when the probe is built (`UI_LINK_SCRIPT=csharp/spike/headless/ui_link_script.tsv`, the lines with `[ui-link] ` removed,
+  then compared with the Rust lines).
+- `GamepadMainMenuHandler` has no unit test (its code is the C# line by line; the page 1000 points come with 9c4a's fixtures).
+
+**Gaps and open questions**
+1. Settle timing: a change requested in the middle of a handler is applied when that handler returns (`settle` after each
+   handler). The handler itself sees the old page state until then. Vanilla applies it at once. No pristine handler is known
+   to read the point after its own `ChangePoint`; 9c4+ must check the handlers they write.
+2. Nested running pages: a request for a page that is running further up the stack panics (`KeyNotFoundException`). Vanilla
+   would just run it. None is expected from the travel and swap paths; 9c4+ check.
+3. `NavigatorEnv` is a snapshot. Flags that a handler changes in `Main` during `Update` are read as before the call (for
+   example `Main.playerInventory` in the cooldown choice after `Pages[CurrentPage].Update()`). The caller can rebuild the
+   snapshot between calls only.
+4. `Shortcuts` lives in the navigator (`nav.shortcuts`). The 9c4+ handlers reach it through the host struct or a `LinkEnv`
+   accessor; the host struct is not defined yet (the open question of 9c1a, gap 3). Decide in 9c4a.
+5. `SetPosition` records and does not write. Until the caller applies the records (`apply_positions`), `Update`'s lerp and
+   `GetPosition` read the old positions. The producers (9c4c) must apply them at the same point vanilla writes them.
+6. A point whose page runs (out of the registry) reads as absent: `point()` gives None and `GetPosition` gives zero.
+7. Mod IDs (from 10,000) are not special here; the page and point IDs are plain integers, as in 9c1a.
+
+**Vanilla differences:** none intended, except the Steam Deck condition of `Update`
+(`!SteamDeckIsUsed || PreventCursorModeSwappingToGamepad`): Steam is out of 1.0, so the Steam Deck flag is always false and
+`releaseInventory` is always cleared, which is the vanilla result for a non-Deck player.
+
+**Handoff to the next sub-step (9c1b is the last of 9c1; next is 9c2 `UILinkPointNavigator`'s callers, then 9c3a)**
+- Use `UiLinkNavigator` with `NavigatorEnv` and `NavCx` (`NavCx::new(env, host, out)`); call `update` once per tick from the
+  layer driver (the sim loop calls it in the order of vanilla's `Main`, plan 71's Handoff), then read `NavigatorOut`.
+- Pages are registered with `register_page(page, id, true)` in the order of vanilla's `UILinksInitializer.Load`. The
+  fixture in `link_replay.rs` is the pattern for the 9c4 fixtures; its T3 probe is `UiLinkProbe.cs` (add the page's
+  fixture there).
+- Define the host struct (the `Main` reads and writes the handlers need) before any page handler, and decide where
+  `Shortcuts` lives (gap 4).
+- The replay script format (`link_replay.rs`) is the T3 format: extend it with the fixture name when a page group adds its
+  fixture (9c4-9c8), keeping the line format.
