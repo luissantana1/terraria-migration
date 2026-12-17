@@ -4474,3 +4474,57 @@ edited. No C# touched, so `tools/build-*.sh` not run. No probe, oracle, sweep or
 
 **Handoff**
 - Next: parts B-H of 9c4d, in the order above. Part A is complete and tested; its caller steps are listed above for 10a.
+
+## 9c4d-F status (2026-12-17)
+
+Code commit 5817385 (explicit paths: `rust/crates/trs_ui/src/equip_page_buffs.rs` new; `inworld.rs` one word (`fn draw_buff_icon`
+made `pub(crate)`); `link_points.rs` two `ShortcutsOut` variants; `lib.rs` one `pub mod` line, staged alone). This status: a
+second commit. Scope: part F of the 9c4d split (EquipPage 2 buffs, `Main.cs` 42200-42252). No vanilla change, no snapshot, no
+input bit, no CALL op, no command kind, no dependency. No C# touched. No probe, oracle, sweep or play test run.
+
+**What it is.**
+- Function: `draw_equip_page_buffs(batch, assets, fonts, layout: &EquipBuffsLayout, player: &BarPlayer, ui: &BarsUi, alpha: &mut [f32; 44], handler_text, labels, is_melee) -> Result<EquipBuffsOut, UiError>`.
+- Reuse: the icon is `inworld::draw_buff_icon` (vanilla `DrawBuffIcon` 44222, 8c2a), now `pub(crate)`. Its time text, alpha, hover, mouse
+  interface and right-click request (`BuffsOut::remove_request`) are the same code as the resource-bar row. Nothing new was drawn.
+- Layout (`EquipBuffsLayout`, each field with its C# line): `screen_width` (cs 42064, 42199: `screenWidth - 92 + 8`), `screen_height`
+  (cs 42202-42214: rows 3 plus one per 630/680/730, +260 when `mapStyle == 1`), `map_style` (`mapStyle`), `inventory_y` (`num20`,
+  cs 42065, 42198: `+ 247`).
+- Column-major grid, 46 px steps, columns going left (cs 42221-42223).
+- Out (`EquipBuffsOut`): `buffs` (`mouse_interface`, `remove_request` as out values, `hover_slot` = `num27`), `link_points`
+  (`LinkPointOut { 9000 + k, (x + 30, y + 30) }`, cs 42225, unscaled), `shortcuts` (`BuffsDrawn(num28)`, then
+  `BuffsPerColumn(num29)`, cs 42233-42234, written every time the block runs), `hover` (`BuffHover { slot, buff_type,
+  banner_mouse_over (type 147, cs 42242), melee }` for `MouseTextHackZoom`, cs 42235-42252; the name and tooltip are the caller's).
+- Client-kept state: `alpha` (`buffAlpha`, 44 entries): each drawn slot is raised to at least 0.65 (cs 42227-42230).
+
+**Tests** (`timeout 100 cargo test --release --lib -p trs_ui`): 1234 passed, 0 failed (7 new in `equip_page_buffs::tests`):
+grid and link points at 1.0, 1.5, 2.0 (8 buffs; 9000 at (1098, 377), 9007 at (1052, 423); stored 2.0 of 9007 is (2104, 846));
+row thresholds for screen heights 864, 700, 600 with and without map style 1 (rows 6, 5, 3, 3, 6, 6); no buff writes the
+Shortcuts and no link point; drawn slots at 0.65, others kept; hover record and right-click removal; banner flag and melee choice;
+ignored mouse gives no hover but keeps the points. Fixture: buff textures 32 x 32 (`Images/Buff_N`); the real sizes are not in this checkout.
+`cargo build --release --workspace`: exit 0.
+
+**Not run:** the T3 dump of these points against vanilla's `SetPosition` lines (owed in the final probe pass, as 9c4c-9c6), the
+draws against vanilla, C# builds (no C# changed).
+
+**Caller inputs and outputs (for 10a).** Inside `DrawInventory`'s `EquipPage == 2` branch, after the misc equipment grid:
+1. Build `EquipBuffsLayout` from `screenWidth`, `screenHeight`, `mapStyle` and `num20`; build `BarPlayer`, `BarsUi` and `BarLabels`
+   as the resource bar does (8c2a); `buffAlpha` is kept across frames.
+2. `draw_equip_page_buffs(...)`.
+3. If `out.buffs.mouse_interface`: `player.mouseInterface = true`. If `out.buffs.remove_request = Some(slot)`: `TryRemovingBuff`
+   (not performed here; the sim command is missing, as in 8c2a).
+4. For each `out.link_points`: `link_points_to_navigator(...)` (trs_client, 9c4c2), so that `SetPosition` stores `position * UIScale`.
+5. For each `out.shortcuts`: write `Shortcuts.BUFFS_DRAWN` / `BUFFS_PER_COLUMN` (trs_input navigator state).
+6. If `out.hover`: `bannerMouseOver = true` when `banner_mouse_over`; `MouseTextHackZoom(name, [-10, 0,] tooltip)` with
+   `melee` choosing the form; the name and tooltip from `Lang.GetBuffName` and `GetBuffTooltip` (the tooltip layout is `buff_tooltip.rs`).
+
+**Gaps and open questions**
+1. `meleeBuff` and the buff text handlers are inputs (`is_melee`, `handler_text`): no table for `meleeBuff` exists in trs_ui or terraria_rs
+   yet; the caller must supply it (or a sub-step ports the table).
+2. The real `Images/Buff_N` sizes are not in this checkout; the fixture is 32 x 32.
+3. `num20` is the caller's (the `DrawInventory` local `174 + mH` minus the row term, Main.cs 42033-42034, not computed here).
+4. `ShortcutsOut` gained two variants (a shared enum, 9c4c). No other match on it is exhaustive, so nothing else changed.
+
+**Vanilla differences:** none intended.
+
+**Handoff.** Part F is complete and tested. Remaining 9c4d parts: B, C, D, E, G, H (H is in progress in another agent's
+`stack_to_chests.rs`, uncommitted at the time of this commit; `lib.rs` still carries its line uncommitted).
