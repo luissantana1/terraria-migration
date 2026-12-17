@@ -64,6 +64,19 @@ pub enum SlotArray {
     /// `Main.LocalPlayer.inventory` (the array overload with `Main.player[Main.myPlayer].inventory`, cs 201, 400, 441).
     /// Added by 9c4a2; no identity test uses it (only `Dye` and `MiscDyes` do).
     Inventory,
+    /// The display doll's `_equip` array (`TEDisplayDoll`, cs 542-567 of its file; the points 5100-5117). Added by 9c4b.
+    /// It is not the player's array, so the `== localPlayer.dye` style identity tests of ItemSlot (cs 869, 875, 3014,
+    /// 3025, 4260, 4264) are false for it, as they are for vanilla's tile entity arrays.
+    DisplayDollEquip,
+    /// The display doll's `_misc` array (the point 5118 and slot 18 on, context 38). Added by 9c4b.
+    DisplayDollMisc,
+    /// The display doll's `_dyes` array (contexts 25; points 5109-5117). Added by 9c4b.
+    DisplayDollDyes,
+    /// The hat rack's `_items` array (`TEHatRack`, `GetItemGamepadInstructions` cs 205-216; points 5000-5001, context
+    /// 26). Added by 9c4b.
+    HatRackItems,
+    /// The hat rack's `_dyes` array (points 5002-5003, context 27). Added by 9c4b.
+    HatRackDyes,
 }
 
 /// The per-recipe facts `TryQuickCrafting` reads (cs 2216-2217): `Main.recipe[i].createItem.maxStack` and
@@ -182,6 +195,9 @@ pub struct LinkFacts {
     pub extra_accessory_slots: i32,
     /// `Main.LocalPlayer.CanDemonHeartAccessoryBeShown()` (Player.cs; the armour and dye pages' point rules, cs 484, 495).
     pub demon_heart_accessory_shown: bool,
+    /// `UILinkPointNavigator.OldPage` (`public static int OldPage = 1000`, UILinkPointNavigator.cs 89), read by the page 8
+    /// `EnterEvent` (cs 1133-1146: `OldPage != 3`, `!= 7`). The caller sets it; the C# start value is 1000.
+    pub old_page: i32,
     /// The kind 11 facts word inputs that are not `Main` state (see [`CraftWordFacts`]).
     pub craft_word: CraftWordFacts,
 }
@@ -320,6 +336,9 @@ pub struct LinkHostOut {
     pub lock_gamepad_buttons: Vec<&'static str>,
     /// `PlayerInput.SettingsForUI.TryRevertingToMouseMode()` calls.
     pub revert_to_mouse_mode: u32,
+    /// `UILinkPointNavigator.ChangePoint(id)` calls made by the page handlers, in order (added by 9c4b). The caller's
+    /// navigator applies them after the handler; a test environment applies the ones on the same page (see `PageEnv`).
+    pub point_requests: Vec<i32>,
 }
 
 /// The host the 9c4+ page handlers downcast to (`LinkEnv::host`). The caller builds it once, sets `facts` before each

@@ -52,6 +52,9 @@
 //! `pages_inventory` (link pages 0 inventory, 1 coins, 2 ammo and 3 armor of `UILinksInitializer.Load`, with the
 //! T3 page script `csharp/spike/headless/ui_link_pages_script.tsv`): plan 71, 9c4a.
 //!
+//! `pages_equipment` and `pages_equipment_text` (link pages 7 equipment, 8 tabs, 16 PVP, 17 info accessories, 18 builder
+//! accessories, 19 buffs, 20 display doll and 21 hat rack, with their instruction texts): plan 71, 9c4b.
+//!
 //! `item_slot_gamepad` (`ItemSlot`'s gamepad point and craft helpers, plan 71, 9c3a) and `item_slot_instructions`
 //! (`ItemSlot.GetGamepadInstructions(Item[], context, slot)` and its short overloads, plan 71, 9c3b): the slot
 //! instruction text, with the item and player operations behind a host trait.
@@ -84,6 +87,8 @@ pub mod lock_on;
 pub mod main_menu_handler;
 pub mod pages_inventory;
 pub mod pages_inventory_text;
+pub mod pages_equipment;
+pub mod pages_equipment_text;
 pub mod player_input_profiles;
 pub mod preferences;
 pub mod presets_gen;

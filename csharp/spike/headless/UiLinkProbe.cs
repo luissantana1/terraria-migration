@@ -66,10 +66,12 @@ public static class UiLinkProbeProgram
 		RunProbe(path);
 	}
 
-	// plan 71, sub-step 9c4a: the page fixture (ui_link_pages_script.tsv). Vanilla's own UILinksInitializer.Load builds the
-	// pages; each state row sets the Main and Player values it can (the read-back line shows what vanilla really holds),
-	// runs UpdateEvent of pages 0-3 in order (UILinkPage.Update), and prints the four pages. Lines: "[ui-pages] " + the
+	// plan 71, sub-steps 9c4a and 9c4b: the page fixture (ui_link_pages_script.tsv). Vanilla's own UILinksInitializer.Load
+	// builds the pages; each state row sets the Main and Player values it can (the read-back line shows what vanilla really
+	// holds), runs UpdateEvent of each page of the twelve (0, 1, 2, 3, 7, 8, 16, 17, 18, 19, 20, 21, in id order) that is
+	// valid (IsValid(), the navigator's current-page rule; 9c4b), and prints the twelve pages. Lines: "[ui-pages] " + the
 	// dump of rust/crates/trs_input/src/pages_inventory.rs (dump_page); read-backs: "[ui-pages-readback] ".
+	// NOT COMPILED OR RUN (9c4b, compile-only rule).
 	[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 	private static void RunPagesProbe(string path)
 	{
@@ -79,7 +81,8 @@ public static class UiLinkProbeProgram
 		}
 	}
 
-	private static readonly int[] PageIds = { 0, 1, 2, 3 };
+	// The same ids as pages_inventory.rs SCRIPT_PAGE_IDS.
+	private static readonly int[] PageIds = { 0, 1, 2, 3, 7, 8, 16, 17, 18, 19, 20, 21 };
 
 	private static void RunPages(string path)
 	{
@@ -124,7 +127,11 @@ public static class UiLinkProbeProgram
 				ApplyState(row.Values);
 				foreach (int id in PageIds)
 				{
-					UILinkPointNavigator.Pages[id].Update();
+					// The navigator updates only its current page, which is valid: an invalid page is not updated (9c4b).
+					if (UILinkPointNavigator.Pages[id].IsValid())
+					{
+						UILinkPointNavigator.Pages[id].Update();
+					}
 				}
 				Console.WriteLine("[ui-pages] state " + row.Name);
 				Console.WriteLine("[ui-pages-readback] state=" + row.Name + ReadBack());
@@ -159,6 +166,12 @@ public static class UiLinkProbeProgram
 		Terraria.Main.playerInventory = true;
 		UILinkPointNavigator.Shortcuts.BUILDERACCCOUNT = 0;
 		UILinkPointNavigator.Shortcuts.INFOACCCOUNT = 0;
+		UILinkPointNavigator.Shortcuts.BUFFS_DRAWN = 0;
+		UILinkPointNavigator.Shortcuts.BUFFS_PER_COLUMN = 0;
+		UILinkPointNavigator.Shortcuts.NPCS_IconsTotal = 0;
+		UILinkPointNavigator.Shortcuts.NPCS_IconsPerColumn = 100;
+		UILinkPointNavigator.OverridePoint = -1;
+		UILinkPointNavigator.OldPage = 1000;
 		CloseNewCrafting();
 	}
 
@@ -186,6 +199,10 @@ public static class UiLinkProbeProgram
 				case "player_inventory": Terraria.Main.playerInventory = n != 0; break;
 				case "builder": UILinkPointNavigator.Shortcuts.BUILDERACCCOUNT = n; break;
 				case "info": UILinkPointNavigator.Shortcuts.INFOACCCOUNT = n; break;
+				case "buffs_drawn": UILinkPointNavigator.Shortcuts.BUFFS_DRAWN = n; break;
+				case "buffs_per_column": UILinkPointNavigator.Shortcuts.BUFFS_PER_COLUMN = n; break;
+				case "npcs_total": UILinkPointNavigator.Shortcuts.NPCS_IconsTotal = n; break;
+				case "npcs_per_column": UILinkPointNavigator.Shortcuts.NPCS_IconsPerColumn = n; break;
 				default: throw new InvalidOperationException("unknown state key " + kv.Key);
 			}
 		}
@@ -209,7 +226,11 @@ public static class UiLinkProbeProgram
 			+ " equip_page=" + Terraria.Main.EquipPage
 			+ " player_inventory=" + (Terraria.Main.playerInventory ? 1 : 0)
 			+ " builder=" + UILinkPointNavigator.Shortcuts.BUILDERACCCOUNT
-			+ " info=" + UILinkPointNavigator.Shortcuts.INFOACCCOUNT;
+			+ " info=" + UILinkPointNavigator.Shortcuts.INFOACCCOUNT
+			+ " buffs_drawn=" + UILinkPointNavigator.Shortcuts.BUFFS_DRAWN
+			+ " buffs_per_column=" + UILinkPointNavigator.Shortcuts.BUFFS_PER_COLUMN
+			+ " npcs_total=" + UILinkPointNavigator.Shortcuts.NPCS_IconsTotal
+			+ " npcs_per_column=" + UILinkPointNavigator.Shortcuts.NPCS_IconsPerColumn;
 	}
 
 	// One page as pages_inventory.rs dump_page prints it (the page's valid flag is IsValid()).

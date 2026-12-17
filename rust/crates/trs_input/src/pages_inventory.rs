@@ -23,18 +23,32 @@ use crate::links_initializer::{LinkFacts, LinkHost};
 use crate::pages_inventory_text::{attach_armor_texts, attach_ammo_texts, attach_coins_texts, attach_inventory_texts};
 use crate::ui_link::{LinkEnv, UILinkPage, UILinkPoint};
 
-/// The environment the pages run in: the host the handlers downcast to. The navigator's `change_point` and
-/// `change_page` are not reached by these pages (the travel and swap handlers of pages 0-3 are the defaults), so both
-/// are no-ops here; the caller's environment forwards them to the navigator.
+/// The environment the pages run in: the host the handlers downcast to. `change_point` records the request in
+/// `host.out.point_requests` (9c4b); `settle` applies the requests for a point of the same page (the navigator's
+/// `ChangePoint` on the running page sets `CurrentPoint`, cs 525-533 and 535-556) and leaves the others in the host for
+/// the caller's navigator. `change_page` is not reached by pages 0-21 (the travel and swap handlers are the defaults), so
+/// it is a no-op here; the caller's environment forwards it to the navigator.
 pub struct PageEnv {
     pub host: LinkHost,
 }
 
 impl LinkEnv for PageEnv {
-    fn change_point(&mut self, _point_id: i32) {}
+    fn change_point(&mut self, point_id: i32) {
+        self.host.out.point_requests.push(point_id);
+    }
     fn change_page(&mut self, _page_id: i32) {}
     fn host(&mut self) -> &mut dyn Any {
         &mut self.host
+    }
+    fn settle(&mut self, page: &mut UILinkPage) {
+        let requests = std::mem::take(&mut self.host.out.point_requests);
+        for id in requests {
+            if page.link_map.contains_key(id) {
+                page.current_point = id;
+            } else {
+                self.host.out.point_requests.push(id);
+            }
+        }
     }
 }
 
@@ -493,6 +507,9 @@ pub fn register_inventory_pages(nav: &mut UiLinkNavigator, host: &LinkHost) {
     nav.register_page(armor_page(host), page::ARMOR, true);
 }
 
+/// The ids of the pages the T3 page script dumps, in id order: 0-3 (this file) and 7, 8, 16-21 (`pages_equipment`).
+pub const SCRIPT_PAGE_IDS: [i32; 12] = [0, 1, 2, 3, 7, 8, 16, 17, 18, 19, 20, 21];
+
 /// A host for the pages with C#'s start values: `chest` -1 (`Player.chest`), the inventory open, the rest 0 or false.
 pub fn new_page_host() -> LinkHost {
     let mut host = LinkHost::new(new_shared_shortcuts());
@@ -505,10 +522,18 @@ pub fn reset_base(host: &mut LinkHost) {
     host.facts = LinkFacts {
         chest: -1,
         player_inventory: true,
+        old_page: 1000,
+        override_point: -1,
         ..LinkFacts::default()
     };
-    host.shortcuts.borrow_mut().builderacccount = 0;
-    host.shortcuts.borrow_mut().infoacccount = 0;
+    host.out.point_requests.clear();
+    let mut sc = host.shortcuts.borrow_mut();
+    sc.builderacccount = 0;
+    sc.infoacccount = 0;
+    sc.buffs_drawn = 0;
+    sc.buffs_per_column = 0;
+    sc.npcs_icons_total = 0;
+    sc.npcs_icons_per_column = 100;
 }
 
 /// The keys of a page-state row (`state <name> key=value ...`). Booleans are 0 or 1; `tile` is none, doll, rack or other.
@@ -531,6 +556,10 @@ pub const STATE_KEYS: &[&str] = &[
     "player_inventory",
     "builder",
     "info",
+    "buffs_drawn",
+    "buffs_per_column",
+    "npcs_total",
+    "npcs_per_column",
 ];
 
 /// Applies the base state, then the row's keys (a row is a full description: unlisted keys are at their base value).
@@ -569,6 +598,10 @@ pub fn apply_state(host: &mut LinkHost, values: &[(String, String)]) -> Result<(
             "player_inventory" => f.player_inventory = flag()?,
             "builder" => host.shortcuts.borrow_mut().builderacccount = int()?,
             "info" => host.shortcuts.borrow_mut().infoacccount = int()?,
+            "buffs_drawn" => host.shortcuts.borrow_mut().buffs_drawn = int()?,
+            "buffs_per_column" => host.shortcuts.borrow_mut().buffs_per_column = int()?,
+            "npcs_total" => host.shortcuts.borrow_mut().npcs_icons_total = int()?,
+            "npcs_per_column" => host.shortcuts.borrow_mut().npcs_icons_per_column = int()?,
             other => return Err(format!("unknown state key {other}")),
         }
     }
@@ -647,16 +680,18 @@ pub fn dump_page(page: &mut UILinkPage, env: &mut dyn LinkEnv) -> Vec<String> {
     lines
 }
 
-/// Runs the page script on the four pages: the `init` dump, then for each state row the base state plus the row's
-/// keys, one `update` of each page (0, 1, 2, 3 in order), and the dump of the four pages. Output lines are headed by
-/// `init` or `state <name>`.
+/// Runs the page script on the twelve pages of [`SCRIPT_PAGE_IDS`]: the `init` dump, then for each state row the base
+/// state plus the row's keys, one `update` of each page that is valid (in id order; the navigator updates only the
+/// current page, which is valid, so an invalid page is not updated: 9c4b), and the dump of the twelve pages. Output
+/// lines are headed by `init` or `state <name>`.
 pub fn run_page_script(text: &str) -> Result<Vec<String>, String> {
     let rows = parse_page_script(text)?;
     let host = new_page_host();
     let mut nav = UiLinkNavigator::new();
     let mut env = PageEnv { host };
     register_inventory_pages(&mut nav, &env.host);
-    let ids = [page::INVENTORY, page::COINS, page::AMMO, page::ARMOR];
+    crate::pages_equipment::register_equipment_pages(&mut nav, &env.host);
+    let ids = SCRIPT_PAGE_IDS;
 
     let mut out = Vec::new();
     for row in &rows {
@@ -667,7 +702,9 @@ pub fn run_page_script(text: &str) -> Result<Vec<String>, String> {
             out.push(format!("state {}", row.name));
             for id in ids {
                 let page = nav.page_mut(id).expect("registered page");
-                page.update(&mut env);
+                if page.is_valid(&mut env) {
+                    page.update(&mut env);
+                }
             }
         }
         for id in ids {
