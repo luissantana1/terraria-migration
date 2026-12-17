@@ -4726,3 +4726,98 @@ transient failure in `trs_ui` during this sub-step came from another agent's unc
   node ids of world creation and the private panel and container nodes of the character and world lists); the snap
   registrations (decision 127) for these screens and the creative menu.
 - The probe pass (T3 dumps for these screens) is owed with the final probe pass.
+
+## 9c4d-BCDE status (2026-12-17)
+
+Code commit 925cc80 (explicit paths: `rust/crates/trs_ui/src/inventory_icons.rs` new, 1,296 lines with 24 tests, and one `pub mod`
+line in `rust/crates/trs_ui/src/lib.rs`). This status: a second commit. Parts B, C, D and E of 9c4d are done in one file
+(under the 1,500-line split limit, so no `inventory_icons_b.rs`). Part A (`loadout_buttons.rs`) is unchanged. Parts F-H were
+committed by other agents (42ade3f, e06337a); this status does not cover them.
+
+No vanilla change, no snapshot, no input bit, no CALL op, no command kind, no dependency. `pristine/` not edited, no C# touched
+(no build scripts run), `trs_input` and `trs_client` not touched. Nothing probed or compared with vanilla.
+
+**The parts (C# is `pristine/Terraria/Main.cs` unless noted)**
+
+| Part | C# (lines) | Rust fn | Link points | Input / out / client state |
+|---|---|---|---|---|
+| B. page icons | `DrawPageIcons` 43689-43755 (called Main.cs 42041) | `draw_page_icons` | 305 (page 2), 306 (page 1), 307 (page 3, capture) | `PageIconsInput` / `PageIconsOut`; no client struct (see below) |
+| C. emote bubbles button, page 0 | `DrawEmoteBubblesButton` 43271-43324 (41901) | `draw_emote_bubbles_button` | 309 | `MenuButtonInput` / `MenuButtonOut`, `MenuButtonsState` (`emoteMouseOver`) |
+| C. bestiary icon, page 0 | `DrawBestiaryIcon` 43325-43373 (41900) | `draw_bestiary_icon` | 310 | same input/out; `MenuButtonsState` (`bestiaryMouseOver`) |
+| D. defense counter, page 16 | `DrawDefenseCounter` 43002-43075 (42312) | `draw_defense_counter` | 1557 | `DefenseCounterInput` / `DefenseCounterOut`; no client state |
+| E. PvP and team icons, page 16 | `DrawPVPIcons` 43556-43687 (41890, first in `DrawInventory`) | `draw_pvp_icons` | 1550, 1551-1556 | `PvpIconsInput` / `PvpIconsOut`, `PvpIconsState` (`teamCooldown`, `hidePVPAndTeamIcons`) |
+
+Each function takes `(batch, assets, [state,] input)` and returns `Result<Out, UiError>`. Link points are `LinkPointOut`
+(unscaled argument position; the caller converts with `link_points_to_navigator`).
+
+**What each draw does (vanilla order kept)**
+- B: three page buttons from `screenWidth - 162 + 82`, stepping 48 left; sheets `DisplaySlots_N` (2/3 for page 2, 4/5 page 1,
+  8/10 page 3; highlights 6, 7, 9 at scale 0.9 with origin 2 for 6 and 7). The hit test is `CheckAABBvAABBCollision` with a 1 x 1
+  mouse box. The carried-item rules (`mouseItem.stack`, `dye`) are kept. The page click toggles `EquipPageSelected` (an out value).
+- C: rectangle 30 x 30 at x 534 (emote) or 498 (bestiary), y 278; `+168` y, `+5` x and scale 0.755 with a chest or shop;
+  `+24` y with `editChest`. Frame 1 while hovered (2 px smaller, origin half the size). Clicks are outs; the shared body is `draw_menu_button`.
+- D: centre `(inventoryX - 10 - 47 - 47 - 14, inventoryY + InventoryBack.Height / 2)`; the ring colour by difficulty (Expert
+  disco, Master and Legendary sine colours, the Legendary lerp), times the 3-second pulse remapped to 0.4..1; number with the
+  shadow (spread 2); the hover name is `hoverItemName`, not a mouse text.
+- E: the PvP icon at the column `screenWidth - 217` (+46 on page 2), row `179 + mH`; the team grid 60 lower, 10 left, two columns of
+  20 px. The hit box of icon `i >= 1` is 12 px wide (vanilla sets `r.Width` after each test; kept, with a test). The PvP and team
+  clicks are outs; `teamCooldown` is client state and is set inside the draw (so a later icon in the same draw sees it).
+
+**Call order for the 10a caller (`DrawInventory`)**
+1. `draw_pvp_icons` (Main.cs 41890). Apply `inventory_scale` (0.6, or unchanged when hidden).
+2. `draw_bestiary_icon`, then `draw_emote_bubbles_button` (41900-41901). Each returns the scale (0.85 or 0.755).
+3. Per out, in this order: `click_sound` (sound 12), `tick_sound` (sound 12), `hover_text` (`MouseText` or `MouseTextNoOverride`,
+   only when no earlier mouse text), `open` (`IngameFancyUI.OpenUIState`; bestiary also `OnOpenPage`), `clear_talk_npc`
+   (`SetTalkNPC(-1)`, `npcChatCornerItem = 0`, `npcChatText = ""`), `consume_mouse_left_release` (`mouseLeftRelease = false`,
+   which later draws of the frame read, so apply it before them), `mouse_interface`, link points.
+4. Later, at 42041: `draw_page_icons` with `mouse_item_equip_page` = the EquipPage that `ItemSlot.SelectEquipPage(mouseItem)` leaves
+   (-1 for none; the slot part computes it). Apply `equip_page_selected`, `equip_page`, `play_sound_10`, `open_capture` (CaptureManager
+   Active), `block_mouse`, `quick_screenshot`, `hovered` (the caller's `num22`), and the three link points.
+5. At 42312 (the `DrawDefenseCounter` call site): `draw_defense_counter` with `inventory_scale` as set by step 2 (0.85).
+6. PvP outs (step 1): `toggle_hostile` (`player.hostile = !hostile`, then `NetMessage.SendData(30)`), `team_change` (`player.team = i`,
+   then `SendData(157)` in a session or `Spawn(TeamSwap)` with team spawns), `team_change_refused` (`NewText`, server message colour),
+   `click_sound`, `hover_text` (`MouseTextHackZoom`, no override), and the link points.
+7. Client state to keep across frames: `MenuButtonsState`, `PvpIconsState`. `EquipPage` and `EquipPageSelected` stay with the caller
+   (the page draw returns both new values).
+
+**Textures (fixture sizes; the real sheets are not in this checkout)**
+`Images/Extra_58` 48 x 32 (3 x 2 frames), `Images/Inventory_Back` 52 x 52, `Images/UI/Emotes` and `Images/UI/Bestiary` 60 x 30 (2 x 1),
+`Images/UI/PVP_0` 28 x 70 (2 x 7), `Images/UI/PVP_1` 84 x 14 (6 across), `Images/UI/PVP_2` 16 x 16, `Images/UI/DisplaySlots_0` to `_10`
+30 x 30. All are in `INVENTORY_ICON_TEXTURES` / `add_inventory_icon_textures`. The positions that depend on the size (the link
+points, the hit boxes) are hand-derived from these fixtures and must be re-derived once the real sheets are loaded.
+
+**Tests (`timeout 100 cargo test --release --lib -p trs_ui`)**
+- `trs_ui` lib: 1258 passed, 0 failed (24 in `inventory_icons::tests`: page link points at 1.0, 1.5, 2.0; idle sheets; hover and
+  highlight; the click toggle and sound 10; the capture button (mouse, gamepad, disabled and red tint); the carried-item rules and
+  the page fallback; menu centres with chest and edit offsets; idle and hover frames; the emote hover and click; pending actions and
+  the bestiary click; the defense link point and centre; classic, expert, master and legendary colours (hand values:
+  (4, 8, 12, 102), (102, 24, 0, 102), (20, 82, 20, 102)); zero defence; the PvP icon position and link; the team links;
+  team row only; the PvP click cooldown (alpha 63 when cooling); the team click refused or taken; the team hit-box quirk;
+  hidden icons).
+- `cargo build --release --workspace` (from `rust/`): exit 0.
+
+**Not run:** probes (the T3 dump of these producers against vanilla's `SetPosition` lines, owed in the final probe pass, as 9c4c),
+C# builds (no C# changed), oracle, sweep, play test.
+
+**Gaps and open questions**
+1. Real texture sizes (above): the hit boxes and the link positions depend on them. Check once a loaded asset set exists.
+2. The defense number's text position uses `MeasureString` of `FontAssets.MouseText`; the tests use an empty font (measure 0), so
+   the number's position is not tested, only the textures, colours and link point. Owed with the real font.
+3. Float rounding assumed as XNA: `Color * float` truncates each channel (`color_mul`, as `draw.rs`), `Color.Lerp` truncates
+   (as `popup_text.rs`). The sine is computed in f32 and passed through f64 `sin` (C# `Math.Sin` on a float); bit equality of the
+   colour is not checked against vanilla.
+4. `hidePVPAndTeamIcons` is set by `DrawInventory`'s page logic in vanilla (Main.cs 42914-42940, 43560); this part only reads and
+   clears it. The caller keeps it in `PvpIconsState`.
+5. The PvP team text (the team colours) is the en-US value in the code (keys `UI.TeamIcon*_Active/_Inactive`, `UI.PvpIcon_*`),
+   not a localisation lookup; the other strings: `GameUI.Emote`, `GameUI.Bestiary`, `UI.DefenseDamageReduction`, `LegacyInterface.10`
+   ("Defense"), `LegacyMisc.84` ("You can't change teams inside your team's blocks!"), `UI.Expert/Master/Legendary`. Same as the
+   loadout part: the localised lookup belongs to the caller (10a).
+6. `TeamChangeAllowed()` is an input (`Player.cs` 4503 returns true today).
+7. Mouse text: `MouseText` and `MouseTextHackZoom` with the default hacked values do the same thing in vanilla (Main.cs 20330-20333),
+   so both are `HoverText` with `no_override` false; `MouseTextNoOverride` is `no_override` true.
+
+**Vanilla differences:** none intended.
+
+**Handoff**
+- Parts B-E of 9c4d are done and tested. The caller steps for 10a are in "Call order for the 10a caller" above.
+- Next: the 9c4d table's remaining rows (F, G, H) are already committed by other agents (42ade3f, e06337a, see their status sections).
