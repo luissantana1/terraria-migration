@@ -843,6 +843,15 @@ impl UiLinkNavigator {
         self.change_point_on(point_id, cx, None);
     }
 
+    /// One page of a probe run's loop (probe run C4, `UiLinkProbe.cs` RunPages): `if (Pages[id].IsValid()) Pages[id].Update()`.
+    /// The probe calls the page directly, as vanilla does, so a `ChangePoint` from a handler runs `ProcessChanges` on the
+    /// navigator (the page switch, Leave, Enter, the override). The call goes through the navigator's view for that reason.
+    pub fn probe_valid_and_update(&mut self, cx: &mut NavCx, id: i32) {
+        if self.call_page(id, cx, None, |p, e| p.is_valid(e)) {
+            self.call_page(id, cx, None, |p, e| p.update(e));
+        }
+    }
+
     /// `ProcessChanges()` (cs 535-556), called by the caller.
     pub fn process_changes(&mut self, cx: &mut NavCx) {
         self.process_changes_on(cx, None);

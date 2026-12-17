@@ -18,7 +18,7 @@
 use std::any::Any;
 
 use crate::gamepad_ids_gen::page;
-use crate::link_navigator::{new_shared_shortcuts, TileEntityKind, UiLinkNavigator};
+use crate::link_navigator::{new_shared_shortcuts, NavCx, NavigatorEnv, NavigatorOut, TileEntityKind, UiLinkNavigator};
 use crate::links_initializer::{ActiveUiState, LinkFacts, LinkHost};
 use crate::pages_inventory_text::{attach_armor_texts, attach_ammo_texts, attach_coins_texts, attach_inventory_texts};
 use crate::ui_link::{LinkEnv, UILinkPage, UILinkPoint};
@@ -860,11 +860,22 @@ pub fn run_page_script(text: &str) -> Result<Vec<String>, String> {
             if row.values.iter().any(|(k, v)| k == "new_crafting" && v == "1") {
                 nav.page_mut(24).expect("registered page").enter(&mut env);
             }
+            // Probe run C4: the navigator's statics are the base of the row (ResetBase, UiLinkProbe.cs: page 0, OldPage 1000,
+            // no override) plus the row's keys. The loop calls each page through the navigator (see `probe_valid_and_update`),
+            // so the statics are read back into the facts after each page (the page rules read them there).
+            nav.current_page = env.host.facts.current_page;
+            nav.old_page = env.host.facts.old_page;
+            nav.override_point = env.host.facts.override_point;
             for id in ids {
-                let page = nav.page_mut(id).expect("registered page");
-                if page.is_valid(&mut env) {
-                    page.update(&mut env);
+                let navenv = NavigatorEnv::default();
+                let mut navout = NavigatorOut::default();
+                {
+                    let mut cx = NavCx::new(&navenv, &mut env.host, &mut navout);
+                    nav.probe_valid_and_update(&mut cx, id);
                 }
+                env.host.facts.current_page = nav.current_page;
+                env.host.facts.old_page = nav.old_page;
+                env.host.facts.override_point = nav.override_point;
             }
         }
         for id in ids {
@@ -1296,6 +1307,30 @@ mod tests {
         let text = std::fs::read_to_string(path).expect("read the script");
         let lines = run_page_script(&text).expect("the script runs");
         std::fs::write(out, lines.join("\n") + "\n").expect("write the dump");
+    }
+
+    /// Probe run C4 (`UiLinkProbe.cs` RunPages calls each valid page's `Update()`): page 9's update moves its point 1500 to
+    /// 1501 when `OverridePoint == -1` (UILinksInitializer.cs 1186-1212). That `ChangePoint` runs `ProcessChanges` (cs
+    /// 535-556): the navigator switches from page 1000 to page 9, so page 9's `EnterEvent` runs (cs 1294-1296:
+    /// `Main.PipsUseGrid = false`). The big banner page 23 then finds no grid (cs 2063) and is not valid, with `left` 0.
+    #[test]
+    fn banners_big_page_9_change_point_enters_page_9_and_clears_the_grid() {
+        let out = run_page_script("init\nstate banners_big banners=1 pips_grid=1\n").expect("the script runs");
+        let start = out.iter().position(|l| l == "state banners_big").expect("the row");
+        let row = &out[start..];
+        assert!(row.iter().any(|l| l.starts_with("page=9 ") && l.contains(" current=1501 ")), "cs 1206-1208 and 535-556");
+        assert!(row.iter().any(|l| l.starts_with("page=23 ") && l.ends_with(" left=0 right=22 valid=0")), "cs 1296 and 2063");
+    }
+
+    /// Probe run C4: with no grid (no `pips_grid` key, `Main.PipsUseGrid` false) page 23 is invalid (cs 2063), and page 9
+    /// still takes its step to 1501 (`OverridePoint` -1, cs 1206-1208).
+    #[test]
+    fn banners_small_row_keeps_page_9_and_page_23_stays_invalid_without_the_grid() {
+        let out = run_page_script("init\nstate banners_small banners=1\n").expect("the script runs");
+        let start = out.iter().position(|l| l == "state banners_small").expect("the row");
+        let row = &out[start..];
+        assert!(row.iter().any(|l| l.starts_with("page=9 ") && l.contains(" current=1501 ")), "cs 1206-1208 (OverridePoint -1)");
+        assert!(row.iter().any(|l| l.starts_with("page=23 ") && l.ends_with(" valid=0")), "cs 2063: no grid");
     }
 
     #[test]

@@ -220,7 +220,15 @@ public static class UiLinkProbeProgram
 		UILinkPointNavigator.Shortcuts.NPCS_SelectedNPC = -2;
 		// Closing an open crafting UI from the previous row sets Main.playerInventory = false (NewCraftingUI.Close, cs 874),
 		// so the base value is set after it (run C3: the shop row read 0 in vanilla from this, not from the shop).
+		// Probe run C4: the close runs NewCraftingUI.OnDeactivate (cs 919-923: ChangePoint(1500)), which enters page 9, sets its
+		// point and the navigator's OldPage and OverridePoint. The rows carry only their own keys (the Rust side has no close),
+		// so those effects are undone here: page 9's point, the navigator statics (the base above) and PipsUseGrid (the base).
+		int keptPoint9 = UILinkPointNavigator.Pages.ContainsKey(9) ? UILinkPointNavigator.Pages[9].CurrentPoint : -1; // registered by Load()
 		CloseNewCrafting();
+		if (keptPoint9 != -1) UILinkPointNavigator.Pages[9].CurrentPoint = keptPoint9;
+		UILinkPointNavigator.OverridePoint = -1;
+		UILinkPointNavigator.OldPage = 1000;
+		Terraria.Main.PipsUseGrid = false;
 		Terraria.Main.playerInventory = true;
 		// Probe run C3: the menu rows' values leaked into later rows (talkNPC into options_left, the options window into
 		// creative_menu). The start values (Main.cs, UILinkPointNavigator.cs 22-28, IngameOptions.category 0) are set here.
