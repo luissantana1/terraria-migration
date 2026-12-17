@@ -65,6 +65,7 @@ pub mod ingame_options_d;
 pub mod ingame_options_e;
 pub mod inworld;
 pub mod link_points;
+pub mod loadout_buttons;
 pub mod input;
 pub mod interact_icon;
 pub mod interface_logic;
