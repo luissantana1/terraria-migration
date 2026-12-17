@@ -37,6 +37,8 @@ use trs_audio::music_system::{IAudioSystem, LegacyAudioSystem};
 use trs_audio::update_audio::{update_audio, MusicEnv, UpdateAudioOutput};
 use trs_audio::MusicRegistry;
 
+use crate::sound_effects::FxSound;
+
 // ---------------------------------------------------------------------------------------------------------------
 // The random stream (decision f)
 // ---------------------------------------------------------------------------------------------------------------
@@ -399,6 +401,8 @@ pub struct TickReport {
     pub ambience: Vec<SoundRequest>,
     /// How many of the requests produced an instance.
     pub started: usize,
+    /// Tracked sounds (`PlayTrackedSound`) asked of the engine this tick.
+    pub tracked: usize,
 }
 
 /// The driver. See the module documentation.
@@ -411,7 +415,9 @@ pub struct ClientAudio {
     music_state: MusicState,
     decide_state: MusicDecideState,
     ambience_state: AmbienceState,
-    pending: Vec<SoundRequest>,
+    pending: Vec<FxSound>,
+    registry: SoundRegistry,
+    styles: std::collections::HashMap<&'static str, Arc<trs_audio::styles::LegacySoundStyle>>,
     playing: Vec<bool>,
     tick_no: u64,
     music_loaded: bool,
@@ -459,6 +465,8 @@ impl ClientAudio {
             decide_state: MusicDecideState::default(),
             ambience_state: AmbienceState::default(),
             pending: Vec::new(),
+            registry: SoundRegistry::vanilla(),
+            styles: std::collections::HashMap::new(),
             playing: vec![false; max_music],
             tick_no: 0,
             music_loaded,
@@ -469,11 +477,27 @@ impl ClientAudio {
 
     /// Queues a sound for the next [`tick`](ClientAudio::tick) (`SoundEngine.PlaySound` from the rest of the tick).
     pub fn queue(&mut self, r: SoundRequest) {
-        self.pending.push(r);
+        self.pending.push(FxSound::Legacy(r));
     }
 
     pub fn queue_all(&mut self, rs: impl IntoIterator<Item = SoundRequest>) {
-        self.pending.extend(rs);
+        self.pending.extend(rs.into_iter().map(FxSound::Legacy));
+    }
+
+    /// Queues the sounds of drained effect rows (`sound_effects::effect_sounds`), in order, with the other requests.
+    pub fn queue_fx(&mut self, sounds: impl IntoIterator<Item = FxSound>) {
+        self.pending.extend(sounds);
+    }
+
+    /// The shared style object of a `SoundID` field (vanilla's static readonly: one object per name, so the tracked
+    /// player's per-style instance counts see one style).
+    fn style_of(&mut self, name: &'static str) -> Option<Arc<trs_audio::styles::LegacySoundStyle>> {
+        if let Some(s) = self.styles.get(name) {
+            return Some(s.clone());
+        }
+        let s = Arc::new(trs_audio::styles::LegacySoundStyle::from_entry(self.registry.style_by_name(name)?));
+        self.styles.insert(name, s.clone());
+        Some(s)
     }
 
     pub fn music_state(&self) -> &MusicState {
@@ -538,8 +562,30 @@ impl ClientAudio {
 
         // 3. The requests the rest of the tick queued, then 4. Main.Ambience.
         let mut queued = std::mem::take(&mut self.pending);
-        for r in queued.drain(..) {
-            self.play(&legacy_env, &r, &mut report);
+        for q in queued.drain(..) {
+            match q {
+                FxSound::Legacy(r) => self.play(&legacy_env, &r, &mut report),
+                // `PlaySound(LegacySoundStyle, x, y, pitchOffset, volumeScale)`: the style draws its variation and pitch here.
+                FxSound::Style { name, x, y, pitch_offset, volume_scale } => {
+                    if let Some(style) = self.style_of(name) {
+                        let call = trs_audio::styles::resolve_legacy_call(&style, x, y, pitch_offset, volume_scale, &mut self.rng);
+                        self.play(&legacy_env, &SoundRequest::from(&call), &mut report);
+                    }
+                }
+                // `PlayTrackedSound(style, position)` through the sound engine's tracked player.
+                FxSound::Tracked { name, pos } => {
+                    if let (Some(style), false) = (self.style_of(name), legacy_env.ded_serv) {
+                        let style: trs_audio::styles::StyleRef = style;
+                        let mut io = AudioIo { backend: &mut *self.sound, rng: &mut self.rng, sounds: &self.legacy, env: &frame };
+                        let id = match pos {
+                            Some((x, y)) => self.engine.play_tracked_sound(&style, trs_audio::env::Vec2::new(x, y), Default::default(), &mut io),
+                            None => self.engine.play_tracked_global(&style, &mut io),
+                        };
+                        report.tracked += 1;
+                        let _ = id;
+                    }
+                }
+            }
         }
         self.pending = queued;
         let amb = ambience(&mut self.ambience_state, &inp.ambience);
@@ -1075,6 +1121,27 @@ mod tests {
         inp.music_env.show_splash = true;
         let r = a.tick(&inp);
         assert!(!r.update.sound_engine_update);
+    }
+
+    /// Effect sounds join the queue in order: a legacy call, a style (resolved with the driver's random stream, here a
+    /// style with one variation and no pitch spread) and a tracked sound, then the ambience.
+    #[test]
+    fn effect_sounds_queue_with_the_requests_in_order() {
+        let (mut a, _log) = rig();
+        let tracker = TrackerFacts::default();
+        let scene = game_scene();
+        a.queue_fx([
+            FxSound::Legacy(crate::audio_adapt::ui_sound(10)),
+            FxSound::Style { name: "Item34", x: 5, y: 6, pitch_offset: 0.0, volume_scale: 1.0 },
+            FxSound::Style { name: "NoSuchStyle", x: 0, y: 0, pitch_offset: 0.0, volume_scale: 1.0 },
+            FxSound::Tracked { name: "DD2_SkeletonSummoned", pos: Some((10.0, 20.0)) },
+            FxSound::Legacy(crate::audio_adapt::ui_sound(11)),
+        ]);
+        let r = a.tick(&inputs(&scene, &tracker, false));
+        let ids: Vec<i32> = r.requests.iter().map(|q| q.style_id).collect();
+        assert_eq!(ids, [10, 2, 11], "the unknown style plays nothing; the tracked one is not a legacy request");
+        assert_eq!((r.requests[1].x, r.requests[1].y), (5, 6));
+        assert_eq!(r.tracked, 1);
     }
 
     #[test]
