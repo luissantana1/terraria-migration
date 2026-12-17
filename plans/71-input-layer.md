@@ -6143,3 +6143,62 @@ UI wheel gate, the hair-window-free scroll gate, and the required hold time of -
 
 **Handoff:** check (d) is done for the hotbar and radial state against vanilla members (94 of 94 ticks equal). The key block's
 composition and the quick action effects remain owed with the full `Player.Update` run.
+
+## Probe pass E3e status (2026-12-17)
+
+Scope: the owed producer dumps of group 2 after E3c (hair window 2600-2605, NPC chat 2500+, crafting slots 20000+ and 20030/20031,
+reforge 304, menu tail and point 2000). This pass ran only step (1a), the real-size fixture fix for the hair window and the
+inventory-back fixtures. Code commit 5c9118a (explicit paths: `csharp/spike/headless/LinkPointScaleProbe5.cs`,
+`tools/build-linkpoint-probe5.sh`, and the trs_ui fixture files `hair_window.rs`, `hair_window_buy.rs`, `hair_window_grid.rs`,
+`hair_window_picker.rs`, `dresser_window.rs`, `dresser_window_b.rs`, `mouse_over.rs`, `in_game_popups.rs`). This status is the
+second commit. Scratch only: the probe built into `reports/linkpoint-probe5/` (gitignored) and ran from a copy of the Mono run
+folder (`scratchpad/e3run5`), rc 0, no leftover process. No real saves, sandbox or `input profiles.json`.
+
+**Real sizes (printed by probe5, all from `Images/` in this install).**
+
+| Texture | Real size | Rust fixture before | Rust fixture now |
+|---|---|---|---|
+| `Images\HairStyleBack` (HAIR_BACK) | 534x198 | 300x100 | 534x198 |
+| `Images\Hue` (HUE) | 178x16 | 166x14 | 178x16 |
+| `Images\ColorBar` (BAR) | 178x16 | 166x14 | 178x16 |
+| `Images\ColorSlider` (SLIDER) | 11x25 | 8x12 | 11x25 |
+| `Images\ColorBlip` (BLIP) | 2x8 | 1x1 | 2x8 |
+| `Images\UI\Slider_Highlight` (HIGHLIGHT) | 178x16 | 170x18 | 178x16 |
+| `Images\Inventory_Back13` | 52x52 | 32x32 (mouse_over), 40x40 (dresser, dresser_b), 30x30 (popups) | 52x52 |
+| `Images\Inventory_Back24`, `UI\CharCreation\CategoryPanelHighlight`, `Coin_0` | 52x52, 36x36, 12x112 | not used by a hair fixture | recorded only |
+
+The controls_items.rs fixtures (BLIP 2x8, SLIDER 11x25, HIGHLIGHT 178x16) already matched the real sizes.
+
+**Hand values re-derived from the C#.** Hair layout (Main.cs 44632-44637, `num2 = screenWidth / 2 - HairStyleBack.Width() / 2`):
+1024x768 gives back [245, 444, 534, 198], picker [267, 486], grid [479, 462], arrow [461, 536]; 1920x1080 gives back [693, 600,
+534, 198], picker [715, 642], grid [927, 618], arrow [909, 692] (test `layout_at_1024x768_and_1920x1080_with_a_534x198_back`).
+Picker link points (Main.cs 44933-44985 `SetPosition(2600..2602, (num4, num3) + Size() / 2)`, with Hue 178x16 for 2600 and ColorBar
+178x16 for 2601/2602, rows 486, 512, 538): 2600 (356, 494), 2601 (356, 520), 2602 (356, 546). Hue width is 178 in every bar
+(Main.cs 44935-45417 divides by `Hue.Width()`), so the hue click at num4 + 89 is 0.5 and the luminosity right end is num4 + 178.
+Dresser voice bar (Main.cs 45597-45610) divides by `Hue.Width()` too: its right-end test is at 303 + 178.
+
+**Test changes (values follow from the sizes above, not from the Rust output).** `wheel_moves_five_per_notch_over_the_back_only`:
+the outside-the-back point is bx + 600 (the back is 534 wide). `five_styles_have_no_arrows_and_start_at_zero`: the click on the arrow
+spot is inside the 534-wide back, so the back claims the mouse; the test keeps the no-page and no-sound checks and drops the
+`mouse_interface` assertion. Inventory_Back13 fixtures at 52x52: no test value changed (the producers read the size from the assets).
+
+**Results.** `cargo test --release --lib -p trs_ui`: 1262 passed, 0 failed, 4 ignored (before the change: 1262 passed, the same count).
+`cargo build --release --workspace` not run (test-only and fixture change in trs_ui). Probe5 build: csc exit 0, 0 errors.
+
+**Not done (producers left; each needs its own vanilla case and Rust dump test).**
+- Hair window 2600-2605 (three-part dump): the vanilla draw is `Main.DrawHairWindow()` (Main.cs 44625, protected instance method),
+  gated on `talkNPC != -1`, no chat text, no inventory, no chest, no shop and not in the guide craft menu. Its points: 2603 and 2604
+  (buy text, cs 44803 and 44860, MouseText measure), 2600-2602 (picker), 2605+m for m 0-14 (grid, cs 45025). The probe needs the
+  hair textures (`Images/Player_Hair_*`, the 15 grid cells), `TextureAssets.Hue`, `ColorBar`, `ColorSlider`, `ColorBlip`,
+  `ColorHighlight`, `HairStyleBack`, `InventoryBack`, `Hairstyles.UpdateUnlocks`, and a talked-to NPC index. Not written: the
+  setup is larger than the time of this pass; the sizes above are its prerequisite.
+- NPC chat 2500+ (`NPCChatPanel.Draw` with an open chat and choices), crafting slots 20000+ and toggles 20030/20031
+  (`NewCraftingUI`, its grid state), reforge 304 (inside `DrawInventory`, Main.cs 42538; the DrawInventory state is the same blocker
+  E3d reports), and the menu tail `MenuItemPositions` (Main.cs 52244-52739) with point 2000 (`DrawMenu`, 52938-52941): none was run.
+- Crafting `Inventory_Back24` (52x52) and `Coin_0` (12x112) in crafting.rs were not compared; the NPC chat fixtures `QUICK_ICON`
+  20x20 and `CHAT_BACK` 500x120 were not checked against the install (the probe prints only the names in the list above).
+
+**Handoff.** The hair fixtures and the inventory-back fixtures now have the real sizes and the hand values match the C#. The next
+step is the vanilla hair draw (probe `LinkPointScaleProbe5` can be extended with `Main.DrawHairWindow` and the hair state, which is
+the only producer in this list that needs no inventory state), then NPC chat, then the NewCraftingUI and the DrawInventory/DrawMenu
+producers (both blocked on the full inventory and menu state, as E3d reports).
