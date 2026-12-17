@@ -18,6 +18,7 @@ use crate::draw::Assets;
 use crate::hair_window::{
     cancel_hair_window, HairError, HairEvent, HairLayout, HairMouse, HairOut, HairState, WindowCloseIn, SOUND_BUY, SOUND_SELECT,
 };
+use crate::link_points::LinkPointOut;
 use crate::npc_chat_buttons::{draw_money_horizontal, BROWN};
 use crate::npc_chat_portrait::NurseWords;
 use crate::textdraw::{draw_string, measure, FontId, TextFonts};
@@ -191,6 +192,8 @@ pub fn draw_buy_and_cancel(
         picker.npc_chat_focus1 = false;
     }
     let origin1 = [mx * 0.5, my * 0.5];
+    // `SetPosition(2603, new Vector2(num19, num20) + vector)` with `vector = MeasureString(text3) * 0.5` (Main.cs 44801-44803).
+    out.link_points.push(LinkPointOut { id: 2603, position: [num19 as f32 + origin1[0], num20 as f32 + origin1[1]] });
     for (i, (dx, dy)) in OUTLINE.iter().enumerate() {
         let c = if i == 4 {
             if price != 0 {
@@ -226,6 +229,8 @@ pub fn draw_buy_and_cancel(
         picker.npc_chat_focus2 = false;
     }
     let origin2 = [cx * 0.5, cy * 0.5];
+    // `SetPosition(2604, new Vector2(num19, num20) + vector)` after `num19 += 130`, `vector = MeasureString(textValue) * 0.5` (Main.cs 44858-44860).
+    out.link_points.push(LinkPointOut { id: 2604, position: [num19c as f32 + origin2[0], num20 as f32 + origin2[1]] });
     for (j, (dx, dy)) in OUTLINE.iter().enumerate() {
         let c = if j == 4 {
             color
@@ -420,5 +425,35 @@ mod tests {
                 HairEvent::FixItemColours,
             ]
         );
+    }
+
+    /// `SetPosition(2603, (num19, num20) + MeasureString(text) * 0.5)` and `SetPosition(2604, (num19 + 130, num20) + ...)` (Main.cs
+    /// 44803 and 44860; `num19 = num2 + 18`, `num20 = num + 156`, the layout 1024 x 768 with the 300 x 100 back). The text widths are
+    /// the font's `MeasureString` (the same measure the draw uses), so the test reads them from the fixture font.
+    #[test]
+    fn the_price_and_the_cancel_record_their_text_centres_at_three_ui_scales() {
+        let a = assets();
+        let f = fonts(&mut a.clone());
+        let layout = hair_layout(1024, 768, 300, 100);
+        let mut pk = PickerState::default();
+        let mut st = HairState { old_hair: 5, ..HairState::default() };
+        let mut out = HairOut::default();
+        let closed = draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &mut pk, &input(HairMouse::default(), 6, [0, 0, 0, 255], true), &mut out).unwrap();
+        assert!(!closed);
+        let (num19, num20) = (layout.back[0] + 18, layout.back[1] + 156);
+        let price = hair_price(true, false, false, 1.0);
+        let buy_text = utf16(&price_text(&price_coins(price), "Buy ({0})", "Buy", &WORDS));
+        let [mx, my] = measure(&f, FontId::MouseText, &buy_text);
+        let cancel_text: Vec<u16> = "Cancel".encode_utf16().collect();
+        let [cx, cy] = measure(&f, FontId::MouseText, &cancel_text);
+        assert_eq!(out.link_points.len(), 2);
+        assert_eq!(out.link_points[0].id, 2603);
+        assert_eq!(out.link_points[0].position, [num19 as f32 + mx * 0.5, num20 as f32 + my * 0.5]);
+        assert_eq!(out.link_points[1].id, 2604);
+        assert_eq!(out.link_points[1].position, [(num19 + 130) as f32 + cx * 0.5, num20 as f32 + cy * 0.5]);
+        for scale in [1.0f32, 1.5, 2.0] {
+            let s = out.link_points[1].stored(scale);
+            assert!((s[0] - ((num19 + 130) as f32 + cx * 0.5) * scale).abs() < 1e-3, "scale {scale}");
+        }
     }
 }

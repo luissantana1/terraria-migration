@@ -17,6 +17,7 @@ use crate::picker_state::PickerState;
 use crate::chat::Rgba;
 use crate::draw::{Assets, Tex};
 use crate::hair_window::{HairError, HairEvent, HairLayout, HairMouse, HairOut, HairState};
+use crate::link_points::LinkPointOut;
 use crate::npc_chat_portrait::OUR_FAVORITE;
 use crate::slot::rgb_to_hsl;
 
@@ -105,6 +106,8 @@ pub fn draw_picker(
     let bar = assets.get(BAR);
     let blip = assets.get(BLIP);
     let highlight = assets.get(HIGHLIGHT);
+    // `SetPosition(2600, new Vector2(num4, num3) + Hue.Size() / 2f)` (Main.cs 44933), before the hue is drawn.
+    out.link_points.push(LinkPointOut { id: 2600, position: [num4 as f32 + hue.size[0] as f32 / 2.0, row as f32 + hue.size[1] as f32 / 2.0] });
     let (hw, hue_h) = (hue.size[0] as i32, hue.size[1] as i32);
     let (sw, sh) = (slider.size[0] as i32, slider.size[1] as i32);
     let slider_y = |row: i32| (row - sh / 2 + hue_h / 2) as f32;
@@ -124,6 +127,8 @@ pub fn draw_picker(
 
     // Row 1: the saturation bar, blips at the hue and the luminosity.
     row += ROW_STEP;
+    // `SetPosition(2601, new Vector2(num4, num3) + ColorBar.Size() / 2f)` after `num3 += 26` (Main.cs 44955-44956).
+    out.link_points.push(LinkPointOut { id: 2601, position: [num4 as f32 + bar.size[0] as f32 / 2.0, row as f32 + bar.size[1] as f32 / 2.0] });
     put(batch, bar, num4 as f32, row as f32, WHITE)?;
     for k in 0..=BLIPS {
         let saturation = k as f32 / BLIPS as f32;
@@ -143,6 +148,8 @@ pub fn draw_picker(
 
     // Row 2: the luminosity bar, blips at the hue and the saturation (after its drag).
     row += ROW_STEP;
+    // `SetPosition(2602, ...)` after the second `num3 += 26` (Main.cs 44984-44985).
+    out.link_points.push(LinkPointOut { id: 2602, position: [num4 as f32 + bar.size[0] as f32 / 2.0, row as f32 + bar.size[1] as f32 / 2.0] });
     put(batch, bar, num4 as f32, row as f32, WHITE)?;
     for l in 0..=BLIPS {
         let luminosity = l as f32 / BLIPS as f32;
@@ -293,5 +300,27 @@ mod tests {
         draw_picker(&mut begun(), &a, &l, &mut st, &mut pk, &input(HairMouse::default(), [9, 9, 9, 255]), &mut HairOut::default()).unwrap();
         assert_eq!((pk.h_bar, pk.s_bar, pk.l_bar), (0.25, 0.5, 0.6), "no -1 in the bars: the colour does not reset them");
         assert_eq!(st.a_bar, 1.0);
+    }
+
+    /// `SetPosition(2600, 2601, 2602)` (Main.cs 44933, 44956, 44985) at the picker's rows: `num4` 384 and rows 486, 512, 538 (the
+    /// layout test above). Hue and ColorBar are 166 x 14 here, so their halves are (83, 7): 2600 (384 + 83, 486 + 7) = (467, 493),
+    /// 2601 (467, 519), 2602 (467, 545). The stored value is the position times the UI scale (cs 479).
+    #[test]
+    fn the_bars_record_their_centres_at_three_ui_scales() {
+        let a = assets();
+        let l = layout();
+        let mut st = HairState::default();
+        let mut pk = PickerState::default();
+        let mut out = HairOut::default();
+        draw_picker(&mut begun(), &a, &l, &mut st, &mut pk, &input(HairMouse::default(), [200, 100, 50, 255]), &mut out).unwrap();
+        let want = [(2600, [467.0f32, 493.0]), (2601, [467.0, 519.0]), (2602, [467.0, 545.0])];
+        assert_eq!(out.link_points.len(), 3);
+        for (got, (id, p)) in out.link_points.iter().zip(want) {
+            assert_eq!(got.id, id);
+            assert_eq!(got.position, p);
+            for scale in [1.0f32, 1.5, 2.0] {
+                assert_eq!(got.stored(scale), [p[0] * scale, p[1] * scale], "id {id} at scale {scale}");
+            }
+        }
     }
 }

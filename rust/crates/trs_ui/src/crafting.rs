@@ -20,8 +20,9 @@ use trs_render::ui::{Dst, UiBatch};
 use crate::coin::CoinDrawState;
 use crate::crafting_layout::{build as build_layout, wheel_view, CraftingLayout, LayoutInput, GRID_SCALE};
 use crate::draw::Assets;
+use crate::link_points::LinkPointOut;
 use crate::list;
-use crate::slot::{draw_inventory_slot, draw_inventory_slot_highlighted, SlotDraw, SlotDrawError, SlotFrame};
+use crate::slot::{draw_inventory_slot_linked, SlotDraw, SlotDrawError, SlotFrame};
 use crate::textdraw::{draw_colored_string_shadow, FontId, TextFonts, TextInput};
 
 /// The ItemSlot contexts of the window: 41 the grid cell (`ItemGrid.DrawSlot`), 42 the selected recipe's result, 43 its materials.
@@ -132,6 +133,35 @@ pub fn detail_layout(inner_origin: [f32; 2], materials: usize) -> DetailLayout {
     }
 }
 
+/// The gamepad point ids of the window's slots (plan 71, 9c5b): `ItemSlot.GetGamepadPointForSlot` for contexts 41, 42 and 43
+/// (ItemSlot.cs 3100-3112) and the grid's highlight flag (NewCraftingUI.cs 61-68). The ids are the caller's (trs_ui does not depend
+/// on trs_input): `point::FANCY_UI0`, `point::NEW_CRAFTING_UI_CRAFT_SLOT`, `point::NEW_CRAFTING_UI_MATERIAL0`, and the navigator's
+/// `CurrentPoint` as it is when the grid draws.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CraftSlotPoints {
+    /// `FANCY_UI0 + slot`; the grid's slot is 0 (`DrawRecipeSlot` and `ItemSlot.Draw` without a slot).
+    pub grid: i32,
+    /// `UILinkPointNavigator.CurrentPoint`.
+    pub grid_current: i32,
+    /// `PlayerInput.UsingGamepad && IsGridPoint(CurrentPoint)` (NewCraftingUI.cs 61): the cell that is hovered takes the current point.
+    pub grid_gamepad_highlight: bool,
+    /// `NEW_CRAFTING_UI_CRAFT_SLOT`, the result slot (context 42).
+    pub result: i32,
+    /// `NEW_CRAFTING_UI_MATERIAL0 + NewCraftingUI_MaterialIndex`: the material `j` is `material0 + j` (context 43, NewCraftingUI.cs 476).
+    pub material0: i32,
+}
+
+/// The point id of a grid cell (ItemSlot.cs 3100-3106): the current point when the highlight flag is set for this cell, which it is
+/// only for the hovered cell under the gamepad rule (`ItemSlotShouldHighlightAsSelected = hovering`, NewCraftingUI.cs 63); else the
+/// fixed `FANCY_UI0` point.
+pub fn grid_slot_point(p: &CraftSlotPoints, hovering: bool) -> i32 {
+    if p.grid_gamepad_highlight && hovering {
+        p.grid_current
+    } else {
+        p.grid
+    }
+}
+
 /// The inputs of one draw. `record` gives the item record of a (type, stack) recipe item (the caller builds it, `item::defaults`).
 /// `inter` is `Lang.inter` (English); `inter[25]` is the window's description when no filter is set.
 pub struct CraftingPanelInput<'a> {
@@ -168,6 +198,8 @@ pub struct CraftingPanelInput<'a> {
     pub record: &'a dyn Fn(i32, i32) -> Result<ItemRecord, SlotDrawError>,
     /// The craft click's Main values (plan 71 9e2).
     pub craft: CraftGate,
+    /// The slots' gamepad point ids (plan 71, 9c5b); `None` gives no point (-1) and no record.
+    pub slot_points: Option<CraftSlotPoints>,
 }
 
 /// What one draw reports back.
@@ -187,6 +219,10 @@ pub struct CraftingPanelOut {
     pub select_sound: bool,
     /// `PlayerMeetsEnvironmentConditions`' missing list of the shown recipe when it is not available (the caller's text, `Lang`).
     pub missing: Vec<Missing>,
+    /// The gamepad points of the slots this draw (plan 71, 9c5b): one record per drawn slot, in the order the slots are drawn (the
+    /// grid cells, then the result, then the materials), each `ItemSlot.Draw`'s `SetPosition` (ItemSlot.cs 2778-2781). Empty when
+    /// `CraftingPanelInput::slot_points` is `None`.
+    pub link_points: Vec<LinkPointOut>,
     /// The craft click of the shown recipe (plan 71 9e2): `CraftingRequests.CraftItem(recipe, num2)` is called for it. Set only
     /// when the mouse is on the result slot and [`craft_click`] accepts the click.
     pub craft: Option<CraftClick>,
@@ -330,8 +366,9 @@ pub fn crafting_panel(
             }
         }
         let rec = (input.record)(entry.result.0, entry.result.1)?;
+        let point = input.slot_points.map_or(-1, |p| grid_slot_point(&p, hovered_cell == Some(k)));
         let d = SlotDraw {
-            link_point_id: -1,
+            link_point_id: point,
             item: rec,
             color: [0; 4],
             context: GRID_CONTEXT,
@@ -345,7 +382,9 @@ pub fn crafting_panel(
             glow: Default::default(),
         };
         let hl = highlighted.then_some(input.inventory_back);
-        draw_inventory_slot_highlighted(batch, assets, fonts, f, &d, &CoinDrawState::default(), input_text, hl)?;
+        if let Some(l) = draw_inventory_slot_linked(batch, assets, fonts, f, &d, &CoinDrawState::default(), input_text, hl)? {
+            out.link_points.push(l);
+        }
     }
     batch.end()?;
     list::begin_overflow(&lay.tree, batch, saved)?;
@@ -363,7 +402,7 @@ pub fn crafting_panel(
 
         let rec = (input.record)(entry.result.0, entry.result.1)?;
         let d = SlotDraw {
-            link_point_id: -1,
+            link_point_id: input.slot_points.map_or(-1, |p| p.result),
             item: rec,
             color: [0; 4],
             context: RESULT_CONTEXT,
@@ -376,7 +415,9 @@ pub fn crafting_panel(
             pulse: 0,
             glow: Default::default(),
         };
-        draw_inventory_slot(batch, assets, fonts, f, &d, &CoinDrawState::default(), input_text)?;
+        if let Some(l) = draw_inventory_slot_linked(batch, assets, fonts, f, &d, &CoinDrawState::default(), input_text, None)? {
+            out.link_points.push(l);
+        }
         if hit(input.mouse, layout.result, [back.size[0] as f32, back.size[1] as f32]) {
             out.hovered_result = true;
             let held = input.mouse_left || input.mouse_right;
@@ -391,7 +432,7 @@ pub fn crafting_panel(
             let enough = owned_n >= stack;
             let mrec = (input.record)(t, stack)?;
             let md = SlotDraw {
-                link_point_id: -1,
+                link_point_id: input.slot_points.map_or(-1, |p| p.material0 + j as i32),
                 item: mrec,
                 color: [0; 4],
                 context: MATERIAL_CONTEXT,
@@ -404,7 +445,9 @@ pub fn crafting_panel(
                 pulse: 0,
                 glow: Default::default(),
             };
-            draw_inventory_slot(batch, assets, fonts, f, &md, &CoinDrawState::default(), input_text)?;
+            if let Some(l) = draw_inventory_slot_linked(batch, assets, fonts, f, &md, &CoinDrawState::default(), input_text, None)? {
+                out.link_points.push(l);
+            }
             if hit(input.mouse, m.position, [back.size[0] as f32 * m.scale, back.size[1] as f32 * m.scale]) {
                 out.hovered_material = Some(j);
             }
@@ -562,6 +605,7 @@ mod tests {
             available: &[0],
             env: &env,
             craft: CraftGate::default(),
+            slot_points: None,
             record: &rec,
         };
         let mut st = CraftingUiState { hovered_grid: Some(0), ..Default::default() };
@@ -585,6 +629,158 @@ mod tests {
         assert!(!out.drawn && !out.mouse_interface);
         assert_eq!(st.hovered_grid, None);
         assert!(st.seen.is_empty(), "a hidden window keeps no grid order");
+    }
+
+    /// The slot points of a visible window with recipe 0 shown (plan 71, 9c5b). Hand values: `ItemSlot.Draw` records
+    /// `position + size * scale * 0.75` (ItemSlot.cs 2778-2781; `vector = value.Size() * inventoryScale`, cs 2483). The fixture
+    /// backgrounds are 52 px; the grid draws at `GRID_SCALE` (3465 / 4095, so 52 * 3465 / 4095 = 44 exactly and 0.75 * 44 = 33),
+    /// the result at 1.0 (39), the materials at 0.7 * num (num = 1 up to 11 materials: 52 * 0.7 * 0.75 = 27.3).
+    fn points_input<'a>(
+        inter: &'a [String],
+        book: &'a RecipeBook,
+        owned: &'a HashMap<i32, i32>,
+        env: &'a Environment,
+        available: &'a [usize],
+        record: &'a dyn Fn(i32, i32) -> Result<ItemRecord, SlotDrawError>,
+        points: Option<CraftSlotPoints>,
+        mouse: [i32; 2],
+    ) -> CraftingPanelInput<'a> {
+        CraftingPanelInput {
+            visible: true,
+            mouse,
+            mouse_left: false,
+            mouse_left_release: false,
+            mouse_right: false,
+            mouse_right_release: false,
+            ignore_mouse_interface: false,
+            screen: [1920.0, 1080.0],
+            ui_scale: 1.0,
+            description_size: [0.0, 0.0],
+            filter_count: 11,
+            scroll_wheel: 0,
+            inventory_back: [255; 4],
+            inter,
+            book,
+            owned,
+            available,
+            env,
+            craft: CraftGate::default(),
+            slot_points: points,
+            record,
+        }
+    }
+
+    fn air_record(_: i32, _: i32) -> Result<ItemRecord, SlotDrawError> {
+        Ok(ItemRecord::default())
+    }
+
+    fn frame() -> SlotFrame {
+        SlotFrame {
+            selected_item: 0,
+            hotbar: 0,
+            has_override: false,
+            inventory_back: [255; 4],
+            mouse_text_colour: 0,
+            ess_scale: 1.0,
+            g_fade: 255,
+            disco: [0; 3],
+            new_and_shiny_override: false,
+            do_glowing_mouse_item_draw: false,
+            owned_notification_projectiles: false,
+            potion_delay: 0,
+            potion_delay_time: 0,
+            mana_potion_delay: 0,
+        }
+    }
+
+    const GRID_OFFSET: f32 = 33.0;
+    const RESULT_OFFSET: f32 = 39.0;
+
+    #[test]
+    fn the_grid_cell_point_is_the_current_point_only_for_the_hovered_cell_under_the_gamepad() {
+        let fixed = CraftSlotPoints { grid: 3000, grid_current: 3001, grid_gamepad_highlight: true, result: 20000, material0: 20001 };
+        assert_eq!(grid_slot_point(&fixed, true), 3001, "the hovered cell takes CurrentPoint (ItemSlot.cs 3103-3105)");
+        assert_eq!(grid_slot_point(&fixed, false), 3000, "the other cells keep FANCY_UI0 + 0");
+        let mouse = CraftSlotPoints { grid_gamepad_highlight: false, ..fixed };
+        assert_eq!(grid_slot_point(&mouse, true), 3000, "no gamepad: the flag is false (NewCraftingUI.cs 67-68)");
+    }
+
+    #[test]
+    fn the_slot_points_are_recorded_at_the_hand_positions_at_three_ui_scales() {
+        let mut a = assets();
+        a.add("Images/Inventory_Back24", 52, 52);
+        let fonts = empty_fonts(&mut a);
+        let mut b = UiBatch::new();
+        b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+        let book = RecipeBook::build().unwrap();
+        let owned = HashMap::new();
+        let env = Environment::default();
+        let inter: Vec<String> = Vec::new();
+        let pts = CraftSlotPoints { grid: 3000, grid_current: 3001, grid_gamepad_highlight: false, result: 20000, material0: 20001 };
+        let mut st = CraftingUiState { selected: Some(0), ..Default::default() };
+        let input = points_input(&inter, &book, &owned, &env, &[0], &air_record, Some(pts), [-1000, -1000]);
+        let out = crafting_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &input).unwrap();
+
+        let n = book.entries[0].ingredients.len().min(MAX_REQUIREMENTS);
+        assert!(n >= 1 && n <= 11, "the fixture recipe has 1 to 11 materials, so num = 1 (got {n})");
+        assert_eq!(out.link_points.len(), 2 + n, "one grid cell, the result, then the materials");
+
+        let lay = grid_layout(&input, 0.0, 1);
+        let cell = lay.cell_rect(0);
+        let detail = detail_layout(lay.inner_origin, n);
+        let mut want: Vec<(i32, [f32; 2])> = vec![(3000, [cell.x as f32 + GRID_OFFSET, cell.y as f32 + GRID_OFFSET])];
+        want.push((20000, [detail.result[0] + RESULT_OFFSET, detail.result[1] + RESULT_OFFSET]));
+        for (j, m) in detail.materials.iter().enumerate() {
+            want.push((20001 + j as i32, [m.position[0] + 27.3, m.position[1] + 27.3]));
+        }
+        for (got, (id, pos)) in out.link_points.iter().zip(&want) {
+            assert_eq!(got.id, *id);
+            assert!((got.position[0] - pos[0]).abs() < 1e-3 && (got.position[1] - pos[1]).abs() < 1e-3, "id {id}: {:?} vs {pos:?}", got.position);
+            for scale in [1.0f32, 1.5, 2.0] {
+                let s = got.stored(scale);
+                assert!((s[0] - pos[0] * scale).abs() < 1e-2 && (s[1] - pos[1] * scale).abs() < 1e-2, "id {id} at scale {scale}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_hovered_cell_records_the_current_point_under_the_gamepad_rule() {
+        let mut a = assets();
+        let fonts = empty_fonts(&mut a);
+        let mut b = UiBatch::new();
+        b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+        let book = RecipeBook::build().unwrap();
+        let owned = HashMap::new();
+        let env = Environment::default();
+        let inter: Vec<String> = Vec::new();
+        let pts = CraftSlotPoints { grid: 3000, grid_current: 3001, grid_gamepad_highlight: true, result: 20000, material0: 20001 };
+        let lay = grid_layout(&points_input(&inter, &book, &owned, &env, &[0], &air_record, None, [0, 0]), 0.0, 1);
+        let cell = lay.cell_rect(0);
+        let hover = [cell.x + 5, cell.y + 5];
+        let mut st = CraftingUiState::default();
+        let input = points_input(&inter, &book, &owned, &env, &[0], &air_record, Some(pts), hover);
+        let out = crafting_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &input).unwrap();
+        assert_eq!(out.hovered_grid, Some(0));
+        assert_eq!(out.link_points[0].id, 3001, "the hovered cell sets CurrentPoint");
+        assert_eq!(out.link_points[0].position, [cell.x as f32 + GRID_OFFSET, cell.y as f32 + GRID_OFFSET]);
+    }
+
+    #[test]
+    fn no_slot_points_means_no_records() {
+        let mut a = assets();
+        a.add("Images/Inventory_Back24", 52, 52);
+        let fonts = empty_fonts(&mut a);
+        let mut b = UiBatch::new();
+        b.begin(Blend::Alpha, SpriteSampler::Point, None).unwrap();
+        let book = RecipeBook::build().unwrap();
+        let owned = HashMap::new();
+        let env = Environment::default();
+        let inter: Vec<String> = Vec::new();
+        let mut st = CraftingUiState { selected: Some(0), ..Default::default() };
+        let input = points_input(&inter, &book, &owned, &env, &[0], &air_record, None, [-1000, -1000]);
+        let out = crafting_panel(&mut b, &a, &fonts, &TextInput::default(), &frame(), &mut st, &input).unwrap();
+        assert!(out.drawn);
+        assert!(out.link_points.is_empty(), "None: the slots keep the id -1 and record nothing");
     }
 }
 

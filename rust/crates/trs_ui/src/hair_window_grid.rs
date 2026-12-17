@@ -22,6 +22,7 @@ use crate::picker_state::PickerState;
 use crate::chat::Rgba;
 use crate::draw::Assets;
 use crate::hair_window::{strict_hit, HairError, HairEvent, HairLayout, HairMouse, HairOut, HairState, BACK_COLOR, SOUND_SELECT};
+use crate::link_points::LinkPointOut;
 use crate::npc_chat_portrait::OUR_FAVORITE;
 
 /// `TextureAssets.InventoryBack` (`Images\Inventory_Back`, the cell size), `InventoryBack8` and `InventoryBack14`.
@@ -92,6 +93,8 @@ pub fn draw_grid(
             .ok_or(HairError::Index { index, len: input.available.len() })?;
         let x = gx + (m % COLUMNS) * CELL;
         let y = gy + (m / COLUMNS) * CELL;
+        // `SetPosition(2605 + m, new Vector2(num30, num31) + InventoryBack.Size() * 0.75f)` (Main.cs 45024-45025).
+        out.link_points.push(LinkPointOut { id: 2605 + m, position: [x as f32 + inv.size[0] as f32 * 0.75, y as f32 + inv.size[1] as f32 * 0.75] });
 
         // The background: the player's own style is the lit cell.
         let back = assets.get(if hair == style { INVENTORY_BACK14 } else { INVENTORY_BACK8 });
@@ -273,5 +276,31 @@ mod tests {
         let mut batch = begun();
         draw_grid(&mut batch, &a, &l, &mut st, &mut pk, &input(HairMouse::default(), 0, &LIST, &off), &mut body, &mut out).unwrap();
         assert_eq!(batch.sprites().len(), 30, "a back and a hair per cell");
+    }
+
+    /// `SetPosition(2605 + m, (num30, num31) + InventoryBack.Size() * 0.75f)` (Main.cs 45024-45025). The fixture cell is 52 px, so
+    /// the offset is 52 * 0.75 = 39. The cell origin is `num5 + (m % 5) * 56`, `num6 + (m / 5) * 56` (Main.cs 45030-45062: 56 a
+    /// cell, back to `num5` after five cells). At UI scales 1.0, 1.5 and 2.0 the navigator stores the position times the scale.
+    #[test]
+    fn each_style_cell_records_its_point_at_the_hand_position() {
+        let a = assets(&LIST);
+        let l = hair_layout(1024, 768, 300, 100);
+        let mut pk = PickerState::default();
+        let mut st = HairState::default();
+        let off = |_s: i32| [0.0f32, 0.0];
+        let mut body = |_b: &mut UiBatch, _a: &Assets, _c: &CellBody| Ok(());
+        let mut out = HairOut::default();
+        draw_grid(&mut begun(), &a, &l, &mut st, &mut pk, &input(HairMouse::default(), 0, &LIST, &off), &mut body, &mut out).unwrap();
+        assert_eq!(out.link_points.len(), 15);
+        let (gx, gy) = (l.grid[0], l.grid[1]);
+        for m in 0..15i32 {
+            let (x, y) = (gx + (m % 5) * 56, gy + (m / 5) * 56);
+            let want = [x as f32 + 39.0, y as f32 + 39.0];
+            let got = out.link_points[m as usize];
+            assert_eq!(got.id, 2605 + m);
+            assert_eq!(got.position, want, "cell {m}");
+            assert_eq!(got.stored(1.5), [want[0] * 1.5, want[1] * 1.5]);
+            assert_eq!(got.stored(2.0), [want[0] * 2.0, want[1] * 2.0]);
+        }
     }
 }

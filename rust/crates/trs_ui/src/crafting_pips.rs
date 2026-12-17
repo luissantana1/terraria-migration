@@ -20,6 +20,7 @@ use trs_render::ui::{Dst, UiBatch};
 use crate::coin::CoinDrawState;
 use crate::crafting::MAX_REQUIREMENTS;
 use crate::draw::Assets;
+use crate::link_points::LinkPointOut;
 use crate::slot::{draw_pip_slot, SlotDraw, SlotDrawError, SlotFrame};
 use crate::textdraw::{draw_string, FontId, TextFonts, TextInput};
 
@@ -128,6 +129,9 @@ pub struct PipsOut {
     pub left_release_used: bool,
     pub right_release_used: bool,
     pub events: Vec<PipsEvent>,
+    /// The gamepad points set by the toggles of this draw (plan 71, 9c5b): `SetPosition(point, (craftX, craftY))` (CraftingUI.cs
+    /// 273, 338), the position unscaled. Empty for the list and the grid draws.
+    pub link_points: Vec<LinkPointOut>,
 }
 
 /// The inputs of the list and the grid draws.
@@ -549,6 +553,8 @@ pub fn draw_recipes_grid(
 /// The input of the grid toggle (`DrawGridToggle`, CraftingUI.cs 267-335).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GridToggleIn {
+    /// The gamepad point of the toggle (`gamepadPointId`: 11001 in the pip list, 20030 in the new window).
+    pub point_id: i32,
     pub mouse: [i32; 2],
     /// `(craftX, craftY)` (the gate's position).
     pub pos: [i32; 2],
@@ -568,6 +574,8 @@ pub struct GridToggleIn {
 /// The input of the craft-from-chests toggle (`DrawCraftFromNearbyChestsToggle`, CraftingUI.cs 336-429).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ChestToggleIn {
+    /// The gamepad point of the toggle (`gamepadPointId`: 11003 in the pip list, 20031 in the new window).
+    pub point_id: i32,
     pub mouse: [i32; 2],
     pub pos: [i32; 2],
     pub ignore_mouse_interface: bool,
@@ -583,6 +591,8 @@ impl CraftingToggles {
     /// grid control (managed). Returns the frame and the result.
     pub fn grid_toggle(&mut self, t: &GridToggleIn) -> (usize, PipsOut) {
         let mut out = PipsOut::default();
+        // `UILinkPointNavigator.SetPosition(gamepadPointId, new Vector2(craftX, craftY))` (CraftingUI.cs 273), before the hover.
+        out.link_points.push(LinkPointOut { id: t.point_id, position: [t.pos[0] as f32, t.pos[1] as f32] });
         let hover = toggle_hover(t.mouse, t.pos, t.ignore_mouse_interface);
         let mut base = 2usize;
         if t.new_visible {
@@ -623,6 +633,8 @@ impl CraftingToggles {
     /// A left click flips the setting (managed side: refresh and save) and plays sound 12; the release is not consumed (vanilla).
     pub fn chest_toggle(&mut self, t: &ChestToggleIn) -> (usize, PipsOut) {
         let mut out = PipsOut::default();
+        // `UILinkPointNavigator.SetPosition(gamepadPointId, new Vector2(toggleNearbyX, toggleNearbyY))` (CraftingUI.cs 338).
+        out.link_points.push(LinkPointOut { id: t.point_id, position: [t.pos[0] as f32, t.pos[1] as f32] });
         let hover = toggle_hover(t.mouse, t.pos, t.ignore_mouse_interface);
         let frame = (if self.craft_from_chests { 0 } else { 2 }) + hover as usize;
         if hover {
@@ -725,6 +737,7 @@ mod tests {
 
     fn toggle_in(mouse: [i32; 2], pos: [i32; 2]) -> GridToggleIn {
         GridToggleIn {
+            point_id: 11001,
             mouse,
             pos,
             ignore_mouse_interface: false,
@@ -969,15 +982,36 @@ mod tests {
     fn the_chest_toggle_flips_the_setting_and_keeps_the_release() {
         let mut t = CraftingToggles::default();
         assert!(t.craft_from_chests, "the setting starts on");
-        let (frame, _) = t.chest_toggle(&ChestToggleIn { mouse: [0, 0], pos: [94, 490], ignore_mouse_interface: false, mouse_left: false, left_release: false });
+        let (frame, _) = t.chest_toggle(&ChestToggleIn { point_id: 11003, mouse: [0, 0], pos: [94, 490], ignore_mouse_interface: false, mouse_left: false, left_release: false });
         assert_eq!(frame, 0);
-        let click = ChestToggleIn { mouse: [94, 490], pos: [94, 490], ignore_mouse_interface: false, mouse_left: true, left_release: true };
+        let click = ChestToggleIn { point_id: 11003, mouse: [94, 490], pos: [94, 490], ignore_mouse_interface: false, mouse_left: true, left_release: true };
         let (frame, out) = t.chest_toggle(&click);
         assert!(!t.craft_from_chests);
         assert_eq!(frame, 1, "the frame is read before the click: on, hovered");
         assert_eq!(out.events, vec![PipsEvent::CraftFromChestsChanged, PipsEvent::Sound12]);
         assert!(!out.left_release_used);
-        let (off_frame, _) = t.chest_toggle(&ChestToggleIn { mouse: [0, 0], pos: [94, 490], ignore_mouse_interface: true, mouse_left: false, left_release: false });
+        let (off_frame, _) = t.chest_toggle(&ChestToggleIn { point_id: 11003, mouse: [0, 0], pos: [94, 490], ignore_mouse_interface: true, mouse_left: false, left_release: false });
         assert_eq!(off_frame, 2, "the setting off gives frames 2 and 3");
+    }
+
+    /// `SetPosition(gamepadPointId, new Vector2(craftX, craftY))` (CraftingUI.cs 273) and the craft-from-chests one (338): the
+    /// pip list's grid toggle is at (94, 450) with point 11001 (Main.cs 42617, the gate test above), the chests' toggle at
+    /// (94, 490) with 11003 (Main.cs 42620, `num67 + 40`). The new window's toggles are (42, 285) for 20030 and (82, 285) for
+    /// 20031 (NewCraftingUI.cs 491-498: `num2` 42, `+ 40` for the chests). Positions are not multiplied by `UIScale`.
+    #[test]
+    fn the_toggles_record_their_unscaled_positions_at_three_ui_scales() {
+        let mut t = CraftingToggles::default();
+        let (_, grid) = t.grid_toggle(&toggle_in([0, 0], [94, 450]));
+        assert_eq!(grid.link_points, vec![LinkPointOut { id: 11001, position: [94.0, 450.0] }]);
+        let (_, chest) = t.chest_toggle(&ChestToggleIn { point_id: 11003, mouse: [0, 0], pos: [94, 490], ignore_mouse_interface: false, mouse_left: false, left_release: false });
+        assert_eq!(chest.link_points, vec![LinkPointOut { id: 11003, position: [94.0, 490.0] }]);
+        let (_, new_grid) = t.grid_toggle(&GridToggleIn { point_id: 20030, ..toggle_in([0, 0], [42, 285]) });
+        assert_eq!(new_grid.link_points, vec![LinkPointOut { id: 20030, position: [42.0, 285.0] }]);
+        let (_, new_chest) = t.chest_toggle(&ChestToggleIn { point_id: 20031, mouse: [0, 0], pos: [82, 285], ignore_mouse_interface: false, mouse_left: false, left_release: false });
+        assert_eq!(new_chest.link_points, vec![LinkPointOut { id: 20031, position: [82.0, 285.0] }]);
+        for (p, want) in [(grid.link_points[0], [94.0f32, 450.0]), (chest.link_points[0], [94.0, 490.0])] {
+            assert_eq!(p.stored(1.5), [want[0] * 1.5, want[1] * 1.5]);
+            assert_eq!(p.stored(2.0), [want[0] * 2.0, want[1] * 2.0]);
+        }
     }
 }

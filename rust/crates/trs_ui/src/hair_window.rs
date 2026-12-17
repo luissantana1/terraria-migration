@@ -24,6 +24,7 @@
 use trs_render::ui::{UiBatch, UiError};
 
 use crate::chat::Rgba;
+use crate::link_points::LinkPointOut;
 use crate::picker_state::PickerState;
 use crate::draw::{Assets, Tex};
 use crate::slot::SlotDrawError;
@@ -162,6 +163,10 @@ pub struct HairOut {
     pub release_use_item_cleared: bool,
     /// `Main.mouseLeftRelease = false` (a grid click consumes the release).
     pub mouse_left_release_cleared: bool,
+    /// The `UILinkPointNavigator.SetPosition` calls of the window, in vanilla's order (plan 71, 9c5b): the buy and cancel texts
+    /// (2603, 2604), the three bars (2600, 2601, 2602) and the style cells (2605 + m). Positions are unscaled (`* UIScale` is the
+    /// navigator's, see `link_points.rs`).
+    pub link_points: Vec<LinkPointOut>,
 }
 
 /// The gate of `DrawHairWindow` (Main.cs 44625-44630): the window draws only when none of these holds (when one does, vanilla
