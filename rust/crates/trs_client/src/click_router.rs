@@ -250,8 +250,9 @@ impl ClickRouter {
     }
 
     /// The sort button (`Main.DrawInventory` 42771-42796): on a press inside the 30 x 30 box at (534, 244) (inclusive, vanilla's
-    /// test) with the gate open (`out.drawn`, `!ignore_mouse_interface`), the click consumes the left release flag unless
-    /// `pending_actions` holds (vanilla's hover needs `!pending`, so then no click runs), and kind 9 is pushed with the pending flag.
+    /// test) with the gate open (`out.drawn`, `!ignore_mouse_interface`), the click consumes the left release flag when the draw
+    /// says so (`out.consume_mouse_left_release`, false while `pending_actions` holds: vanilla's hover needs `!pending`), and kind 9
+    /// is pushed with the pending flag.
     /// Returns true when a record was pushed.
     pub fn route_inventory_sort(&mut self, out: &InventorySortOut, mouse: [i32; 2], mouse_left: bool, ignore_mouse_interface: bool, pending_actions: bool, q: &mut CommandQueue) -> bool {
         if !out.drawn || !self.clocks.left_press(mouse_left) {
@@ -264,7 +265,9 @@ impl ClickRouter {
         if !inside || ignore_mouse_interface {
             return false;
         }
-        if !pending_actions {
+        // The release decision is the draw's (`InventorySortOut::consume_mouse_left_release`, set only on a non-pending click);
+        // the router only applies it to its clock and pushes the record (pending-flagged when the lock holds).
+        if out.consume_mouse_left_release {
             self.clocks.consume_left();
         }
         q.push(inv_sort_record(pending_actions));
@@ -518,7 +521,8 @@ mod tests {
     fn the_sort_button_pushes_kind_9_on_a_press_in_the_box_and_consumes_the_release() {
         let mut router = held_clocks();
         let mut q = CommandQueue::new();
-        let out = InventorySortOut { drawn: true, ..Default::default() };
+        // The draw's click output (trs_ui: a click with the release requests the sort and consumes the release).
+        let out = InventorySortOut { drawn: true, sort_request: true, consume_mouse_left_release: true, ..Default::default() };
         // Outside the box: nothing, and the release is kept.
         assert!(!router.route_inventory_sort(&out, [0, 0], true, false, false, &mut q));
         assert!(router.clocks.mouse_left_release);
@@ -537,7 +541,8 @@ mod tests {
     fn a_sort_click_with_pending_actions_keeps_the_release_and_flags_the_record() {
         let mut router = held_clocks();
         let mut q = CommandQueue::new();
-        let out = InventorySortOut { drawn: true, ..Default::default() };
+        // With pending actions the draw's hover is off: no consume request (trs_ui), the record is still pushed flagged.
+        let out = InventorySortOut { drawn: true, sort_request: false, consume_mouse_left_release: false, ..Default::default() };
         assert!(router.route_inventory_sort(&out, [540, 250], true, false, true, &mut q));
         assert!(router.clocks.mouse_left_release, "vanilla does not reach the click with pending actions");
         let mut pl = terraria_rs::player::PlayerLocalInput::default();

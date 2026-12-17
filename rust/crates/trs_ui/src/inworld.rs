@@ -3763,6 +3763,10 @@ pub struct InventorySortState {
 pub struct InventorySortInput {
     /// `Main.mouseX`, `Main.mouseY` (screen pixels).
     pub mouse: [i32; 2],
+    /// `Main.mouseLeft` (the button is down this tick).
+    pub mouse_left: bool,
+    /// `Main.mouseLeftRelease` (the release edge is still unconsumed at this point of the draw).
+    pub mouse_left_release: bool,
     /// `PlayerInput.IgnoreMouseInterface`.
     pub ignore_mouse_interface: bool,
     /// `LocalPlayerHasPendingInventoryActions()`: the hit test is off while a pending action locks the inventory.
@@ -3788,13 +3792,21 @@ pub struct InventorySortOut {
     pub hover_text: Option<String>,
     /// `UILinkPointNavigator.SetPosition(302, (534 + 30 * 0.75, 244 + 30 * 0.75))` (Main.cs 42770, in the same gate as the draw).
     pub link_point: Option<LinkPointOut>,
+    /// The click (`mouseLeft && mouseLeftRelease` on the hovered button, Main.cs 42778): `ItemSorting.SortInventory()` is requested.
+    /// The caller runs the sort (the host fallback, kind 9, or the local sort) when it is set.
+    pub sort_request: bool,
+    /// `mouseLeftRelease = false` at the click (Main.cs 42778): the host clears the release so no other element takes it.
+    pub consume_mouse_left_release: bool,
+    /// `SoundEngine.PlaySound(12)` at the click (Main.cs 42779), the sort sound. Not the hover tick (`play_tick_sound`).
+    pub play_sort_sound: bool,
 }
 
 /// `Main.DrawInventory`'s sort button (Main.cs 42771-42796, layer 27): drawn only when `chest == -1 && npcShop == 0`, at (534, 244),
 /// 30 x 30, with texture `Sort_1` while the hover flag is on and `Sort_0` otherwise. The hit test is vanilla's inclusive box
 /// (534..=564, 244..=274) and needs `!ignore_mouse_interface && !pending_actions`. The hover flag is updated as
-/// `DoStatefulTickSound` does it (`state.mouse_over` becomes the hit result). The click (`mouseLeft && mouseLeftRelease`,
-/// `ItemSorting.SortInventory()`) is 8d4b and is not here. When the gate fails, nothing is drawn and the flag keeps its value
+/// `DoStatefulTickSound` does it (`state.mouse_over` becomes the hit result). The click (`mouseLeft && mouseLeftRelease` on the
+/// hovered button) sets `sort_request`, `consume_mouse_left_release` and `play_sort_sound`; the caller runs the sort (vanilla's
+/// `ItemSorting.SortInventory()`, kind 9 on the client side). When the gate fails, nothing is drawn and the flag keeps its value
 /// (vanilla does not reach `DoStatefulTickSound`).
 pub fn inventory_sort_button(batch: &mut UiBatch, assets: &Assets, state: &mut InventorySortState, input: &InventorySortInput) -> Result<InventorySortOut, UiError> {
     let mut out = InventorySortOut::default();
@@ -3810,6 +3822,12 @@ pub fn inventory_sort_button(batch: &mut UiBatch, assets: &Assets, state: &mut I
     let hover = mx >= x && mx <= x + s && my >= y && my <= y + s && !input.ignore_mouse_interface && !input.pending_actions;
     if hover {
         out.mouse_interface = true;
+        // Main.cs 42776-42780: the click is inside the hover branch, before DoStatefulTickSound and the draw.
+        if input.mouse_left && input.mouse_left_release {
+            out.consume_mouse_left_release = true;
+            out.sort_request = true;
+            out.play_sort_sound = true;
+        }
         if !input.mouse_text {
             out.hover_text = Some("Sort Inventory".to_string());
         }
@@ -3838,7 +3856,12 @@ mod inventory_sort_tests {
     }
 
     fn open(mouse: [i32; 2]) -> InventorySortInput {
-        InventorySortInput { mouse, ignore_mouse_interface: false, pending_actions: false, mouse_text: false, chest: -1, npc_shop: 0 }
+        InventorySortInput { mouse, mouse_left: false, mouse_left_release: false, ignore_mouse_interface: false, pending_actions: false, mouse_text: false, chest: -1, npc_shop: 0 }
+    }
+
+    /// A click on the button: the button held (`mouseLeft`) with the release edge unconsumed.
+    fn click(mouse: [i32; 2]) -> InventorySortInput {
+        InventorySortInput { mouse_left: true, mouse_left_release: true, ..open(mouse) }
     }
 
     /// (texture id, dst, colour, origin, scale) of the texture call `i`.
@@ -3941,6 +3964,54 @@ mod inventory_sort_tests {
         let out = inventory_sort_button(&mut batch, &assets, &mut st, &shop).unwrap();
         assert!(!out.drawn && !st.mouse_over);
         assert!(batch.calls().is_empty());
+    }
+
+    #[test]
+    fn a_click_with_the_release_requests_the_sort_clears_the_release_and_plays_sound_12() {
+        let (mut batch, assets) = setup();
+        let mut st = InventorySortState::default();
+        let out = inventory_sort_button(&mut batch, &assets, &mut st, &click([540, 250])).unwrap();
+        assert!(out.sort_request && out.consume_mouse_left_release && out.play_sort_sound);
+        // The hover tick is still reported in the same tick (vanilla's DoStatefulTickSound after the click).
+        assert!(out.play_tick_sound && out.mouse_interface);
+        assert_eq!(out.hover_text.as_deref(), Some("Sort Inventory"));
+    }
+
+    #[test]
+    fn a_click_without_the_release_edge_requests_nothing() {
+        let (mut batch, assets) = setup();
+        let mut st = InventorySortState::default();
+        let held = InventorySortInput { mouse_left_release: false, ..click([540, 250]) };
+        let out = inventory_sort_button(&mut batch, &assets, &mut st, &held).unwrap();
+        assert!(!out.sort_request && !out.consume_mouse_left_release && !out.play_sort_sound);
+        assert!(out.mouse_interface, "the hover still holds the mouse");
+        let no_button = InventorySortInput { mouse_left: false, ..click([540, 250]) };
+        let out = inventory_sort_button(&mut batch, &assets, &mut st, &no_button).unwrap();
+        assert!(!out.sort_request && !out.consume_mouse_left_release && !out.play_sort_sound);
+    }
+
+    #[test]
+    fn a_click_with_pending_actions_or_outside_the_box_requests_nothing() {
+        let (mut batch, assets) = setup();
+        let mut st = InventorySortState::default();
+        let pending = InventorySortInput { pending_actions: true, ..click([540, 250]) };
+        let out = inventory_sort_button(&mut batch, &assets, &mut st, &pending).unwrap();
+        assert!(!out.sort_request && !out.consume_mouse_left_release && !out.play_sort_sound && !out.mouse_interface);
+        let out = inventory_sort_button(&mut batch, &assets, &mut st, &click([565, 274])).unwrap();
+        assert!(!out.sort_request && !out.consume_mouse_left_release && !out.play_sort_sound);
+        let ignore = InventorySortInput { ignore_mouse_interface: true, ..click([540, 250]) };
+        let out = inventory_sort_button(&mut batch, &assets, &mut st, &ignore).unwrap();
+        assert!(!out.sort_request && !out.consume_mouse_left_release);
+    }
+
+    #[test]
+    fn hover_only_does_not_clear_the_release() {
+        let (mut batch, assets) = setup();
+        let mut st = InventorySortState::default();
+        let hover = InventorySortInput { mouse_left: false, mouse_left_release: true, ..open([540, 250]) };
+        let out = inventory_sort_button(&mut batch, &assets, &mut st, &hover).unwrap();
+        assert!(out.mouse_interface && out.play_tick_sound);
+        assert!(!out.consume_mouse_left_release && !out.sort_request && !out.play_sort_sound);
     }
 
     #[test]
