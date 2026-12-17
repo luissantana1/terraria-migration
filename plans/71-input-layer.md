@@ -997,3 +997,133 @@ round trip is byte-equal on the user's file.
 - The T4 probe: on the user's go, build with `tools/build-input-profile-probe.sh`, run it on a scratch folder with a COPY of
   the user's `input profiles.json` (`INPUT_PROFILE`, `INPUT_PROFILE_OUT`), and diff the `BINDING`/`ORIGINAL` lines against the
   Rust tables (the same fields as `presets_gen::PRESET_BINDINGS`, one line per trigger).
+
+## 9a4a status (2026-12-17)
+
+Code commit 8ffd6f7 (explicit paths). This status: a second commit. Scope as the split table's row 9a4a: `PlayerInput.cs`
+20-228 (`SettingsForUI`, `FastUseItemMemory`, `MiscSettingsTEMP`, `RawMouseScale`, the statics), 238-552 (the statics, the
+mode setter, `UsingGamepad`, `IgnoreMouseInterface`, `InvisibleGamepadInMenus`, `CursorIsBusy`, the housing properties,
+`ListenFor`, `InvalidateKeyboardSwap`, `ResetInputsOnActiveStateChange`, `GetPressedKeys`), 638-715 (fast use and building
+mode), and `TriggersSet.cs` 927-945 (`ShouldLockTileUsage`, `IsInputFromGamepad`). No vanilla change, no snapshot, no input
+bit, no CALL op, no command kind, no new dependency. The FNA source was not read (not needed here).
+
+**Files**
+- `rust/crates/trs_input/src/input_state.rs` (new): `InputState` (the statics, in C# order), `InputEnv` (the caller struct,
+  with the out-queue `effects`), `InputEffect` (the side effects, in order), `ItemFacts` (`IsAir`), `LocalPlayerFacts`,
+  `MouseState`, `FastUseItemMemory`, `get_pressed_keys`, `concat_pressed_keys`, `is_input_from_gamepad`, and the rules
+  (mode setter, `using_gamepad(_ui)`, `ignore_mouse_interface`, `cursor_is_busy`, `controller_housing_cursor_active`,
+  `invisible_gamepad_in_menus`, housing position, screen sizes, `listen_for`, `invalidate_keyboard_swap`,
+  `reset_inputs_on_active_state_change`, `enter/exit/verify_building_mode`, `try_reverting_to_mouse_mode`,
+  `should_lock_tile_usage`).
+- `rust/crates/trs_input/src/settings_for_ui.rs` (new): `SettingsForUI` (`current_cursor_mode`,
+  `frames_since_last_time_in_mouse_mode`) and its rules: `show_gamepad_hints`, `allow_secondary_gamepad_aim`,
+  `push_equipment_area_up`, `show_gamepad_cursor`, `highlight_things_for_mouse`, `prevent_highlights_for_gamepad`,
+  `set_cursor_mode`, `update_counters` (wrapping add, as unchecked C#).
+- `rust/crates/trs_input/src/replay.rs` (edited): `format_mode_fields(mode, cursor, writing)` gives the probe's tail
+  ` mode=<n> cursor=<n> writing=<0|1>` (`InputProbe.cs` 160-162) with a test. The values are not produced yet (see below).
+- `rust/crates/trs_input/src/lib.rs` (edited): the two module lines and the doc lines.
+
+**Design (the one thing to read first)**
+- No globals. `InputState` holds the statics. `TriggersPack` is not owned by `InputState` (it is `InputProfiles::triggers`,
+  9a3b); the methods that reset or set `Triggers.Current` take `&mut TriggersPack`.
+- Values from `Main`, `Main.player[Main.myPlayer]`, `ItemSlot`, `FocusHelper`, `DebugOptions` and the navigator come in as
+  `InputEnv`, read at call time. Fields and the C# line that reads each (PlayerInput.cs unless noted):
+  `force_gamepad` (DebugOptions.ForceGamepad, Testing/DebugOptions.cs 42; read at 105, 380, 1408);
+  `game_menu` (355); `ingame_options_window` (355); `player_inventory` (355); `in_game_ui_has_state` (`Main.InGameUI.CurrentState != null`, 355);
+  `invisible_cursor_for_gamepad` (`Main.InvisibleCursorForGamepad`, Main.cs 282; 355); `game_paused` (`Main.gamePaused`, 409);
+  `show_frame_rate` (Main.cs 1068; 61); `gamepad_disable_instructions_display` (Main.cs 286; 63); `ui_scale` (`Main.UIScale`, 432, 434);
+  `ui_link_available` (`UILinkPointNavigator.Available`, UILinkPointNavigator.cs 115; 413);
+  `ui_link_current_point` (`UILinkPointNavigator.CurrentPoint`, UILinkPointNavigator.cs 113; 454, 456);
+  `circular_radial_opacity`, `quicks_radial_opacity` (`ItemSlot`, ItemSlot.cs 296, 298; 440);
+  `allow_input_processing` (`FocusHelper.AllowInputProcessing`, FocusHelper.cs 111; 508);
+  `local_player` (`UsingOrReusingItem` Player.cs 4052; `itemAnimation` 684; `talkNPC` 355, 1007; `sign` 355; `dead`; `Center`; `inventory`, `new Item[59]` Player.cs 1559);
+  `mouse_item` (`Main.mouseItem`; 188-701);
+  `keyboard_device` (`Keyboard.GetState()` at 513-515);
+  `key_state` (`Main.keyState`, read by `GetPressedKeys`, written at 513);
+  `input_text`, `old_input_text` (`Main.inputText`, `Main.oldInputText`, written at 514-515); `key_count` (`Main.keyCount`, written at 516).
+- Side effects are queued in `InputEnv::effects` in the C# order and applied by the caller to its real objects:
+  `BindingChange` (`OnBindingChange`, 383-385; the event subscriber is `ItemTooltip.InvalidateTooltips`, Main.cs 10765, and
+  a caller with no subscriber ignores it, as `!= null` does); `PlaySound(10)`/`PlaySound(11)` (659, 676, 1609, 1624 are the
+  other ids in the file; 10 and 11 are 659 and 676); `PickupItemIntoMouse{slot}` (`ItemSlot.PickupItemIntoMouse`, ItemSlot.cs
+  1695, the caller runs vanilla's function); `SwapMouseItemWithSlot{slot}` (`Utils.Swap` of `Main.mouseItem` and an inventory
+  slot, 684, 689, 701, 667, 662); `SetLocalMouseInterface(true)` (681); `NavigatorChangePoint(point)` (`UILinkPointNavigator.ChangePoint`,
+  676 region); `NavigatorUnCachePosition` (`NavigatorUnCachePosition()`, called from `TryRevertingToMouseMode`, 9a4b).
+- The item facts in `InputEnv` are not updated by the effects: the caller applies the effects, then refreshes `InputEnv`
+  before the next call. The C# `FastUseItemMemory` keeps a `Player` reference; the only caller passes `Main.LocalPlayer`, so
+  the port reads the local player at call time (`_player` is not stored).
+- `TryRevertingToMouseMode` is in C#'s nested `SettingsForUI` class (PlayerInput.cs 96-103); it lives on `InputState` because it
+  sets the mode and the triggers.
+
+**Folded (Steam Deck, decision D3: `UseSteamDeckIfPossible` stays false, the Deck branches are not ported)**
+- `ShowGamepadHints` (PlayerInput.cs 42-50) = `UsingGamepad`.
+- `AllowSecondaryGamepadAim` (52-60) = always true (both arms are true with the Deck false).
+- `PushEquipmentAreaUp` (62-72): the `&& !SteamDeckIsUsed` term is true and dropped.
+- `ShowGamepadCursor` (84-95): the housing test, then `UsingGamepad` (the Deck arm dropped).
+- `IgnoreMouseInterface` (404-420): the Deck arm (`SteamDeckIsUsed && cursor == Mouse && !mouseRight` returns false) dropped.
+- `SteamDeckIsUsed` (422) is not ported (no field; D3).
+
+**Tests and checks run**
+- `cargo build --release --workspace` (from `rust/`): exit 0; no warning from `trs_input`.
+- `timeout 100 cargo test --release --lib -p trs_input`: 145 passed, 0 failed (104 before 9a4a; 41 new: `input_state` 31,
+  `settings_for_ui` 9, `replay` mode tail 1). Tests in `input_state.rs`:
+  - mode setter, every transition of the five `InputMode` values (25 pairs) without `ForceGamepad`, and with it (25 pairs,
+    the blocked case keeps the gamepad mode); the `BindingChange` effect is queued exactly when `UsingGamepad` changes;
+    two changes in sequence queue two events; the truth tables of `UsingGamepad` and `UsingGamepadUI`.
+  - `ignore_mouse_interface`, `cursor_is_busy`, the housing range 600-649, `invisible_gamepad_in_menus` (menu open, radial
+    busy, building mode, the option off, the housing point).
+  - `ListenFor` and the capture flags (the mode is stored even with no trigger).
+  - `GetPressedKeys`: `None`, `Kanji`, and every key 240-253 dropped (checked over all `Keys`); the invalidator string format.
+  - `ResetInputsOnActiveStateChange`: the keys copied to `keyState`, `inputText`, `oldInputText`; `keyCount` 0; the two
+    `Triggers.Reset()` calls (a single reset would leave `Old` set, so the test pins the second call); the record taken from
+    the new `keyState`; no change when the activity state is unchanged.
+  - `InvalidateKeyboardSwap` (match keeps the record, a change clears it).
+  - `FastUseItemMemory`: inventory slot start, range 0-49 and 50, busy player, mouse-item path, `EndFastUse` swap only into
+    an empty slot, `Item.IsAir`.
+  - building mode: enter (sound 10, the point item taken when the mouse hand is empty, not when held, not when busy); exit
+    (sound 11 unless quiet, `SetLocalMouseInterface` on a gamepad, `NavigatorChangePoint`, the swap-back rule with
+    `itemAnimation`); verify (mouse empty, dead, neither).
+  - `try_reverting_to_mouse_mode` (counter > 0 does nothing; 0 reverts and clears `UsedMovementKey`; under `ForceGamepad` the
+    mode stays); `should_lock_tile_usage`; `is_input_from_gamepad` over five modes; housing position and UI screen sizes.
+  - `settings_for_ui.rs`: the defaults, `push_equipment_area_up` table (6 cases), `show_gamepad_cursor` table, the highlights,
+    `set_cursor_mode` under force, the counter reset rules, `update_counters` (mouse no count, wrap).
+- Each test expectation was written from the C# statement (not from the code), and two were corrected by re-deriving the C#
+  by hand before the first run (`InvisibleGamepadInMenus` is true while a menu is open).
+
+**Not run**
+- The T1 probe and the comparison of script 3: not run (no probe, no oracle, no vanilla dump, as the brief says). Script 3
+  cannot produce the mode fields in the Rust harness yet: `mode`, `cursor` and `writing` are set by `UpdateInput` (9a4b),
+  which this sub-step does not port. `format_mode_fields` only fixes the spelling. So the comparison of script 3's mode
+  fields waits for 9a4b, not for 9a4a. The raw part of the Rust dump is unchanged.
+- The `InputProbe.cs` build: not built (no probe runs in this sub-step).
+
+**Not in this sub-step (owned by a later one)**
+- `UpdateInput`, `MouseInput`, `KeyboardInput`, the mouse and wheel fields (`MouseX/Y`, `ScrollWheel*`, `MouseInfo`'s per-tick
+  update), `RawMouseScale`, the zoom and cache code, `PostInput` (9a4b). `OnActionableInput` (908-910) and the rebinding lock
+  fields (`NavigatorRebindingLock`, `_canReleaseRebindingLock`, `_memoOfLastPoint`, `BlockedKey`; read at 885-895 and 1600-1691)
+  are not ported: 885-895 is 9a4b, and 1600-1691 is outside the 9a4a ranges. The capture flags are ported.
+- `HousingScreenPosition` (`ToScreenPosition`, Utils.cs 1130: needs `Main.screenPosition`, `GameViewMatrix`, `UIScale`): a later
+  stop with the view matrix. `HousingWorldPosition` is ported.
+- The `StateSnapshot` registrations (553-635, `AddInputSnapshotComponents`): not ported (the snapshot is not changed here).
+- `TriggersSet.CopyInto` and `CopyIntoDuringChat` (782-927): 9f1, as 9a1 said.
+
+**Vanilla differences:** none intended. The Steam Deck branches are folded to their 1.0 value (D3, the user's decision).
+
+**Gaps and open questions**
+1. The side-effect queue (`InputEnv::effects`) is a design choice: vanilla calls sound, item and navigator functions in place.
+   Please check that the caller pattern (drain after each call, refresh the env before the next) suits 10a; the alternative is
+   passing each host as a trait. Not decided by the plan; I took the queue.
+2. `OnBindingChange` is queued whenever `UsingGamepad` changes; the subscriber check is the caller's. Equal to vanilla's `!= null`.
+3. Probe mode values (T1 script 3) come with 9a4b (gap in the probe format above).
+4. `PlaySound(10)` and `PlaySound(11)`: the ids are vanilla's literal arguments; the sound engine (step 8h) decides what plays.
+
+**Client-kept structs:** `InputState` and `InputEnv` are client-kept, per-tick input state. Not in the snapshot (the snapshot
+registrations are not ported here). `InputProfiles` (9a3b) stays the owner of `TriggersPack`.
+
+**Handoff to 9a4b**
+- `InputState` has the fields `UpdateInput` writes for the mode: `input_mode`, `settings` (via `update_counters` and `set_cursor_mode`),
+  `in_building_mode`, `writing_text`, `mouse_info` and `mouse_info_old`, `original_screen_width/height`, `housing_mouse_offset`.
+  Add the rest of the statics it touches (`MouseX/Y`, `ScrollWheel*`, `RawMouseScale`, the cache fields, `OnActionableInput`,
+  the rebinding lock fields) in 9a4b, in C# order.
+- The caller of `UpdateInput` must call `InputState::try_reverting_to_mouse_mode` and `reset_inputs_on_active_state_change` with
+  the same `InputEnv`, then drain `effects`.
+- `format_mode_fields` is ready; 9a4b writes the `mode`, `cursor` and `writing` values into the Rust dump from `InputState`.
