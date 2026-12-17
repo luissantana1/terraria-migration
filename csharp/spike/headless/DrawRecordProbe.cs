@@ -177,6 +177,10 @@ internal sealed class DrawProbeGame : Main
 {
 	private bool _done;
 
+	// plan 71, run C: a probe that needs Main.Assets and the other services after Initialize (the UI link pages) sets this
+	// before Run; Draw runs it once in place of Probe(). Nothing else sets it, so the other probes are unchanged.
+	internal static System.Action PagesHook;
+
 	protected override void Initialize()
 	{
 		if (rand == null) rand = new UnifiedRandom(20261206);
@@ -311,6 +315,7 @@ internal sealed class DrawProbeGame : Main
 			else if (Environment.GetEnvironmentVariable("UI_WIDGET_SPEC") != null) Terraria.PortDiag.UiLayoutProbeProgram.Widgets(Environment.GetEnvironmentVariable("UI_WIDGET_SPEC"));
 			else if (Environment.GetEnvironmentVariable("UI_TEXT_DRAW_SPEC") != null) Terraria.PortDiag.UiLayoutProbeProgram.TextDraws(Environment.GetEnvironmentVariable("UI_TEXT_DRAW_SPEC"));
 			else if (Environment.GetEnvironmentVariable("UI_TEXT_SPEC") != null) Terraria.PortDiag.UiLayoutProbeProgram.Texts(Environment.GetEnvironmentVariable("UI_TEXT_SPEC"));
+			else if (PagesHook != null) PagesHook();
 			else Probe();
 			Console.WriteLine("[draw-probe] done");
 		}

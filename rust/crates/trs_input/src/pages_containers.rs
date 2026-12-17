@@ -243,6 +243,11 @@ pub fn chest_page(_host: &LinkHost) -> UILinkPage {
     page.page_on_right = 0;
     page.default_point = 400;
     page.on_update(chest_update);
+    // cp6.IsValidEvent (cs 745): the inventory is open, a chest is open (chest != -1) and the new crafting UI is not visible.
+    page.on_is_valid(|_page: &mut UILinkPage, env: &mut dyn LinkEnv| {
+        let f = &link_host(env).facts;
+        f.player_inventory && f.chest != -1 && !f.new_crafting_ui_visible
+    });
     page
 }
 

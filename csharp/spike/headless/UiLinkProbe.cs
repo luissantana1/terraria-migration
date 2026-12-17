@@ -29,6 +29,7 @@ using System.Globalization;
 using System.IO;
 using System.Reflection;
 using Microsoft.Xna.Framework;
+using Terraria.Achievements;
 using Terraria.GameContent.Creative;
 using Terraria.GameContent.UI;
 using Terraria.GameInput;
@@ -75,9 +76,12 @@ public static class UiLinkProbeProgram
 	[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 	private static void RunPagesProbe(string path)
 	{
+		// The pages need Main.Assets (NewCraftingUI and its panels), which exists only after Game.Run has initialised the game:
+		// the run happens in DrawProbeGame.Draw through the hook (run C, 2026-12-17). Draw exits the process when it is done.
+		DrawProbeGame.PagesHook = () => RunPages(path);
 		using (var game = new DrawProbeGame())
 		{
-			RunPages(path);
+			game.Run();
 		}
 	}
 
@@ -112,6 +116,18 @@ public static class UiLinkProbeProgram
 			rows.Add(row);
 		}
 
+		// The probe does not run Main.Initialize, so the two objects vanilla's Main constructor creates (Main.cs 10805-10806:
+		// _achievements, _achievementAdvisor) are created here the same way; without the advisor, Main.HasSpaceForControllerAchievementAdvisor
+		// throws a NullReferenceException (run C, 2026-12-17).
+		FieldInfo achievementsField = typeof(Terraria.Main).GetField("_achievements", BindingFlags.Instance | BindingFlags.NonPublic);
+		FieldInfo advisorField = typeof(Terraria.Main).GetField("_achievementAdvisor", BindingFlags.Instance | BindingFlags.NonPublic);
+		achievementsField.SetValue(Terraria.Main.instance, new AchievementManager());
+		advisorField.SetValue(Terraria.Main.instance, new Terraria.UI.AchievementAdvisor());
+		// The fonts (vanilla's AssetInitializer.LoadFonts, by reflection as UiLayoutProbe.cs does): NewCraftingUI's UIText needs them.
+		typeof(AssetInitializer).GetMethod("LoadFonts", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (ReLogic.Content.AssetRequestMode)1 });
+		// PlayerInput.Initialize (as InputProbe.cs does: the profiles are the presets, the save folder is the scratch one, so no
+		// real profile file is read). Without it CurrentProfile is null and the page Enter handlers (LockGamepadButtons) throw (run C).
+		PlayerInput.Initialize();
 		// Load() is vanilla's; it runs at the base state (the rows are applied after it, as the Rust side does).
 		ResetBase();
 		UILinksInitializer.Load();
@@ -155,6 +171,11 @@ public static class UiLinkProbeProgram
 	// public member are listed at their vanilla start value and read back; a mismatch shows in the read-back line.
 	private static void ResetBase()
 	{
+		// The in-world state: vanilla's master-mode accessory slot is shown while Main.gameMenu is on (Player.cs 12668-12691),
+		// so the menu flag is off in the base and only the menu rows set it (game_menu). RunPages set it on before (run C).
+		Terraria.Main.gameMenu = false;
+		SetExtraSlots(0);
+		SetTile("none");
 		Terraria.Main.LocalPlayer.chest = -1;
 		SetStatic(typeof(Terraria.Main), "npcShop", 0);
 		Terraria.Main.InReforgeMenu = false;
@@ -194,7 +215,8 @@ public static class UiLinkProbeProgram
 	{
 		foreach (KeyValuePair<string, string> kv in v)
 		{
-			int n = int.Parse(kv.Value, CultureInfo.InvariantCulture);
+			// Not every value is a number (tile=doll|rack|other, a computed key that is skipped below): such a value is 0 here.
+			int n = int.TryParse(kv.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : 0;
 			switch (kv.Key)
 			{
 				case "chest": Terraria.Main.LocalPlayer.chest = n; break;
@@ -206,7 +228,9 @@ public static class UiLinkProbeProgram
 				// creative_blocked, in_pip, tile, extra and advisor are computed by vanilla (CreativeUI.Blocked,
 				// InPipBanner, the tile entity anchor, GetAmountOfExtraAccessorySlotsToShow, HasAvailableCardToDisplay): the
 				// probe run must reach them through the game's own state; the read-back shows the value vanilla holds.
-				case "creative_blocked": case "in_pip": case "tile": case "extra": case "advisor": break;
+				case "extra": SetExtraSlots(n); break;
+				case "tile": SetTile(kv.Value); break;
+				case "creative_blocked": case "in_pip": case "advisor": break;
 				// 9c5: set through the game's fields; chest_ui (Main.ChestOrShopUIVisible), in_pip_crafting (Main.InPipCrafting),
 				// banners (BannerClaimingUI.AnyAvailableBanners), hair_styles (the unlocked hairstyles) and rec_start
 				// (CraftingUI.recStart) are computed by vanilla: the read-back shows the value (no setter here).
@@ -262,6 +286,37 @@ public static class UiLinkProbeProgram
 				default: throw new InvalidOperationException("unknown state key " + kv.Key);
 			}
 		}
+	}
+
+	// The extra accessory slots (Player.GetAmountOfExtraAccessorySlotsToShow, Player.cs 4279-4291): the demon heart slot is
+	// shown when armor[8] has an item type (CanDemonHeartAccessoryBeShown, Player.cs 4261-4268) and the master mode slot when
+	// armor[9] has one (Player.cs 4270-4277). Without a world file the difficulty is Classic, so the flags cannot do it (run C).
+	private static void SetExtraSlots(int n)
+	{
+		Terraria.Main.LocalPlayer.armor[8].type = n >= 1 ? 1 : 0;
+		Terraria.Main.LocalPlayer.armor[9].type = n >= 2 ? 1 : 0;
+	}
+
+	// The tile entity the local player uses (Player.tileEntityAnchor, PlayerInteractionAnchor.GetTileEntity: the entity with
+	// the anchor's id in TileEntity.ByID): none clears the anchor; doll and rack register a TEDisplayDoll or TEHatRack under a
+	// probe id (7001, not used by a world) and point the anchor at it (run C).
+	private const int ProbeTileEntityId = 7001;
+
+	private static void SetTile(string v)
+	{
+		Terraria.DataStructures.TileEntity.ByID.Remove(ProbeTileEntityId);
+		if (v == "none")
+		{
+			Terraria.Main.LocalPlayer.tileEntityAnchor.Clear();
+			return;
+		}
+		Terraria.DataStructures.TileEntity te;
+		if (v == "doll") te = new Terraria.GameContent.Tile_Entities.TEDisplayDoll();
+		else if (v == "rack") te = new Terraria.GameContent.Tile_Entities.TEHatRack();
+		else throw new InvalidOperationException("unknown tile value " + v);
+		te.ID = ProbeTileEntityId;
+		Terraria.DataStructures.TileEntity.ByID[ProbeTileEntityId] = te;
+		Terraria.Main.LocalPlayer.tileEntityAnchor.Set(ProbeTileEntityId, 0, 0);
 	}
 
 	// Sets a field or a property (also one with a private setter) of an object by name.

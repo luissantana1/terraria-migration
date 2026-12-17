@@ -543,6 +543,11 @@ pub fn hat_rack_page(_host: &LinkHost) -> UILinkPage {
         page.link_map.add(n, p);
     }
     page.on_enter(hat_rack_enter);
+    // uILinkPage3.IsValidEvent (cs 835): the inventory is open and the tile entity is a TEHatRack.
+    page.on_is_valid(|_page: &mut UILinkPage, env: &mut dyn LinkEnv| {
+        let h = link_host(env);
+        h.facts.player_inventory && h.facts.tile_entity == TileEntityKind::HatRack
+    });
     page.page_on_left = 0;
     page.page_on_right = 0;
     page.default_point = 5000;
@@ -1064,10 +1069,15 @@ mod tests {
     }
 
     #[test]
-    fn hat_rack_has_no_validity_event() {
+    fn hat_rack_is_valid_only_with_the_rack_and_the_inventory() {
+        // uILinkPage3.IsValidEvent (cs 835): playerInventory && tileEntityAnchor.GetTileEntity() is TEHatRack.
         let (mut nav, mut env) = fresh();
-        state(&mut nav, &mut env, 21, &[("player_inventory", "0")]);
-        assert!(nav.page_mut(21).unwrap().is_valid(&mut env), "cs 794-834 has no IsValidEvent");
+        state(&mut nav, &mut env, 21, &[]);
+        assert!(!nav.page_mut(21).unwrap().is_valid(&mut env), "no tile entity");
+        state(&mut nav, &mut env, 21, &[("tile", "rack")]);
+        assert!(nav.page_mut(21).unwrap().is_valid(&mut env));
+        state(&mut nav, &mut env, 21, &[("tile", "rack"), ("player_inventory", "0")]);
+        assert!(!nav.page_mut(21).unwrap().is_valid(&mut env));
     }
 
     #[test]
