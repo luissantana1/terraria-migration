@@ -4374,3 +4374,9 @@ only). `pristine/` not edited. No C# built or run; no FNA read (not needed). `tr
 ## Open items at 9c7a (coordinator, 2026-12-17)
 - Vanilla crash paths are kept as panics (empty hair cull, empty strip[^1], null pitch point, negative Up in grid scroll; also `set_position` on an unregistered id and nested page changes). The user chose "don't crash" for the lock-on case (9f1 answer 3): ask at the close-out whether panics here should become no-ops (a vanilla difference) or stay.
 - `PointStore::write_position` must write immediately (C# `SetPosition` does and the closest-point read follows); the navigator's deferred NavigatorOut path does not: 10a needs an immediate write on `UiLinkNavigator`.
+
+## User answers on the 9c4c gaps (2026-12-17) and sub-step list now 37
+1. **"Port now":** the unported inventory draw parts are ported as vanilla, with their link point producers for pages 0, 3, 8, 16 and 19: the page icons (305-307), loadout buttons (312+), PvP icons (1550), defense counter (1557), emote bubbles button (309), bestiary icon (310), the EquipPage 2 buffs (9000+), the advisor (1570), (and stack-to-chests 301 on page 0). Built as **9c4d** (the name 9c4c2 was already used for item 2/3 below).
+2. **"Yes, do it":** the gamepad point in the slot draw (`link_point_id`, -1 = none) wired from `slot_link_point`/`GetGamepadPointForSlot`: DONE in 9c4c2 (25 literals in `trs_ui`, not 42).
+3. No `gamepad_links` gate (matches vanilla); the owed fixture tests for the info, builder and side-icon records: DONE in 9c4c2.
+Sub-step list in build order is now 37: ... 9c4a, 9c4a2, 9c4b, 9c4c, 9c4c2, 9c4d, 9c5, 9c5b, 9c6, 9c6b, 9c6c, 9c7a, 9c7b, 9c8a, 9c8b, 9f2 (with the follow-ups 9e follow-ups, probe runs A/B).
