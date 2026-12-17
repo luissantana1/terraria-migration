@@ -1,0 +1,419 @@
+# Plan 71: input layer (platform step 9)
+
+`PLATFORM_ARCHITECTURE.md` §5 (platform layer, input), §10 (mod-readiness) and §11 step 9. Rule for all of it
+(`VALIDATION_RULES.md`): the same input gives the same gameplay and the same visuals as vanilla, except the user's
+decisions and the announced engine-design differences. Written 2026-12-17, PLAN ONLY: no code, no run, no build by this
+document. Numbers are `wc -l` of `pristine/Terraria/` on 2026-12-17; Rust numbers are estimates, rechecked when a stop
+starts.
+
+Decided by the user (binding):
+- 1.0 keeps vanilla's feel (§5, "Our difference"): vanilla's input semantics (`PlayerInput`, `TriggersSet`, smart
+  cursor, quick actions, gamepad UI navigation, the `delayUseItem` focus rule) are ported as the binding and action
+  layer. SDL only supplies raw events (§5). No SDL type leaves `trs_platform`.
+- The settings files keep vanilla's names, keys and format, so the user's settings carry over: Rust reads and writes
+  `config.json` and `input profiles.json` (plan 70 decision 130, G11). Rebinding is step 9 (decisions 127, 130).
+- Plain text boxes take OS text; the composition string is empty; `HandleIME` and the candidate panel are not ported;
+  the on-screen keyboard (`UIVirtualKeyboard`) is dropped from 1.0 and reopens at step 9 or 14 (decision 127).
+- The gamepad link points (every `SetupGamepadPoints` block, parts 8g2j, 8g3i, 8g4f, 8g6d, 8g7f, 8g8h gamepad) moved to
+  step 9 (decision 127).
+- No Steam and no social features (memory "no Steam, private project"). Steam Input and the Steam Deck mode
+  (`PlayerInput.UseSteamDeckIfPossible`) are out.
+- UI actions that change the simulation are commands on the local player's channel (plan 70, §3). Every snapshot bump,
+  new input bit or new client-kept value needs the user's OK first (`CLAUDE.md`).
+- Big steps are split into stops. After each sub-step: a status section, a Handoff and a local commit; the next one
+  starts only when the user says so.
+
+**Done when** (§11 says "play tests drive the new client"; the native client has no sim loop and no UI driver until
+10a, so the plan states it in two parts, see Decision D1):
+1. Every sub-step below is built and compiles (`cargo build --release --workspace`, `cargo test --release` for the
+   crates it touches; the C# builds with 0 errors where a rewriter mode or a probe was added).
+2. The input path is equal to vanilla's on scripted raw-input logs: for each tick the trigger sets, the input mode, the
+   mouse, the thumbsticks, the scroll delta and the bits the sim takes equal vanilla's dump (checks named per
+   sub-step; the probes are new tooling, listed in "Tooling the checks need").
+3. A client harness (`TRS_INPUT=1`, as `TRS_AUDIO=1` was for step 8) runs real SDL events through the layer and logs
+   the resulting state, on the real window and on the SDL dummy driver with synthetic events and a virtual joystick.
+4. `tools/PLAYTEST_9.md` exists (keyboard, mouse, controller, rebinding, text). It is run by the user when 10a wires the
+   client to the sim and the layer driver.
+
+**Validation (since 2026-12-15):** a sub-step only has to compile; the full gate set runs for a major change (shared code,
+a snapshot bump, a wire-format or input change; ask if unsure). The checks named below are written with the sub-step and
+run when the user says so (memory "port now, validate later").
+
+## Context (measured 2026-12-17)
+
+| What | Where | Files | Lines (C#) |
+|---|---|---|---|
+| `GameInput` (all) | `GameInput/` | 11 | 6,289: `PlayerInput` 2,576, `TriggersSet` 945, `LockOnHelper` 538, `PlayerInputProfile` 367, `TriggerNames` 124, `KeyConfiguration` 94, `SmartSelectGamepadPointer` 68, `TriggersPack` 43, `PresetProfiles` 10, `InputMode` 10, `CursorMode` 7 |
+| Gamepad UI navigation | `UI/Gamepad/` | 6 | 1,507: `UILinkPointNavigator` 596, `GamepadPointID` 510, `UILinkPage` 169, `GamepadMainMenuHandler` 107, `GamepadPageID` 68, `UILinkPoint` 57 |
+| Link pages and helpers | `Initializers/UILinksInitializer.cs` | 1 | 2,578: `Load` 105-2071 registers 31 pages; helpers 2072-2578 |
+| Gamepad parts of the 8g screens (decision 127) | `GameContent/UI/States/` | 7 | 1,127 + 830 = 1,957 (8g2j 435, 8g3i 323, 8g4b3 `UIGamepadHelper` 369, 8g4f 138, 8g6d 336, 8g7f 329, 8g8h 27) |
+| `ItemSlot` gamepad functions | `UI/ItemSlot.cs` | 1 | 813: `GetGamepadPointForSlot` 2989-3119, `GetGamepadInstructions` and the quick-craft and craft-slot texts 3965-4646 |
+| `Main` input paths | `Main.cs` | 1 | 388 in scope: chat toggle and handle 18463-18571, `DoUpdate_HandleInput` and the hotkeys 18572-18716, `UpdateViewZoomKeys` 16986-16997, the char listener 10769-10777, `GetInputText` and `PasteTextIn` 20212-20324 |
+| `Player` input consumers in scope | `Player.cs` | 1 | 310: `SelectionRadial` 553-746, `HandleHotbarControls` 32072-32102, the hotbar interrupt 24352-24436 |
+| Reforge panel (a sender gap) | `Main.cs` | 1 | 128: 42446-42573 |
+| Preferences (JSON store of both files) | `IO/Preferences.cs` | 1 | 235 |
+| Uses of the input layer by the UI | all | — | `PlayerInput.` 223 uses in `Main.cs`, 137 in `ItemSlot.cs`, 116 in `UIManageControls.cs`, 114 in `Player.cs`, 95 in `UILinksInitializer.cs`; `UILinkPointNavigator.SetPosition` 105 call sites (41 in `Main.cs`), `Shortcuts.` 184 |
+
+In scope: about 12,585 C# lines (the sum of the table below). Not ported: `PlayerInput.cs` 553-637 (`AddInputSnapshotComponents`, vanilla's own
+test hook: its list of fields is the dump list of the probe, see "Tooling"), 19 lines of header, `UIVirtualKeyboard` (1,082,
+dropped), the Workshop, resource pack and report screens' link points (hidden screens).
+
+What the Rust side has today (checked by reading the code):
+- `trs_platform/src/lib.rs` (227 lines): `Event::Key { scancode (SDL scancode value = USB HID usage), pressed, repeat }`,
+  `MouseMove`, `MouseButton` (5 buttons), `MouseWheel { dx, dy }` (SDL float notches), focus, resize. No text input event,
+  no clipboard, no gamepad, no cursor hide or warp, no key repeat control. `sdl3` crate 0.20.0 (in `Cargo.lock`) has, from
+  reading its source: `keyboard::TextInputUtil` (start, stop, set_rect), `clipboard`, `gamepad` (with `set_rumble`),
+  `joystick` (attach of a virtual joystick) and `event::push_event`. Not tried.
+- `trs_client/src/main.rs` (579 lines) uses only Esc, the arrow keys, `=`, `-` and the wheel, for the world viewer. No
+  input loop, no `trs_ui` call, no sim loop (`tools/PLAYTEST_8.md`).
+- The sim's input (`terraria_rs/src/sim/input.rs`): `PlayerInput { tick, player, source, controls (IN_*, all 32 bits
+  used), requests (REQ_*; bits 0-16 used, 17-31 free), direction, pulley_dir, grav_dir, selected_item, mouse_world_x/y,
+  light_bits (LB_*, all 8 used), cube_proj, wing_light }`, and the local player's channel `PlayerLocalInput`
+  (`player.rs` 1900-1913: `controls`, `requests`, `light_bits`, up to **4** command records of 16 bytes, 80 bytes).
+  Today the producer of these words is the managed host (`SimInput.Capture` from `Player` fields). The native client has
+  no producer.
+- `trs_ui`: `DrawInput { mouse, left, trigger_left, ignore_mouse_interface, using_gamepad, text }` (`draw.rs` 86), mouse
+  events on elements (`input.rs`), text as caller strings, `RadialInput` and `BannerInput` with gamepad flags, the
+  controls screen with `ControlsOut::{Back, SwitchProfile, BeginRebind, ResetToDefaults, ToggleOption, Slider}`, the
+  command list `ui_commands.rs` (kinds 0-22), `ControlsBindings` (`controls_screen.rs`: per input mode, per bind name,
+  the key list), and `SetSnapPoint` kept as data.
+- Vanilla's own record and replay: `csharp/client/PortDiag/Oracle.cs` 392-470 (`Oracle.Input`, called right after
+  `PlayerInput.UpdateInput` in `Main.DoUpdate_HandleInput`, 18574-18576): `ORACLE_INPUT_RECORD` writes a line per tick
+  (`INPUT tick u d l r j t g ml mr mx my`), `ORACLE_INPUT_REPLAY` overwrites those 9 triggers and the mouse. It sits AFTER the raw
+  read, so it cannot test the raw-to-trigger path. `csharp/spike/headless/UiLayoutProbe.cs` with `ui_event_script.tsv`
+  is the pattern for a headless vanilla probe with a scripted event file; `tools/build-lang-probe.sh` for a small probe.
+- The user's real `~/.local/share/Terraria/input profiles.json` exists (25,989 bytes, LF line endings): five profiles
+  ("Redigit's Pick", "Yoraiz0r's Pick", "Console (Playstation)", "Console (Xbox)", "Custom"), each with `Last Launched
+  Version`, `Settings` (15 keys), `Mouse And Keyboard`, `Gamepad`, `Mouse And Keyboard UI`, `Gamepad UI`; bindings are XNA
+  `Keys` names (`W`, `Space`, `Escape`, `LeftShift`, `Mouse1`) and `Buttons` names (`LeftThumbstickUp`, `LeftTrigger`, `Y`). Read-only
+  reference; every run below uses a copy.
+- On Linux vanilla's `PrettyPrintProfiles` (`PlayerInput.cs` 2039-2058) splits on `\r\n`, which never occurs there, so the
+  file is plain Newtonsoft indented JSON (2 spaces, one array element per line, as the real file shows). The Windows
+  pretty print is not needed for the native port (Decision D13).
+- Vanilla has no rumble (`grep SetVibration` over `pristine/` finds nothing), no touch code, and no gamepad code outside
+  the files above.
+
+## Boundary with step 10 (live feeds)
+
+Step 9 owns everything from the device to the places the rest of the port reads:
+- raw events to `PlayerInput` state, trigger sets, input mode, cursor mode (a to b below);
+- the input words and commands the sim takes (`PlayerLocalInput`: `controls`, `requests`, `selected_item`, `mouse_world`,
+  `light_bits`, command records) built from that state, as a pure function, and the `TRS_INPUT=1` harness;
+- the caller inputs of the already built UI parts that are input values (`DrawInput`, mouse, text, `RadialInput` and
+  `BannerInput` gamepad flags, `IgnoreMouseInterface`, `controlTorch`, `blockMouse`, cursor modes, the link point
+  positions) as feed functions in `trs_client/src/input_feed.rs`;
+- the senders of command kinds 8-22 (and the live drivers of 2-7) as pure functions plus a per-tick collector;
+- rebinding, profiles, `input profiles.json`, text editing, the window hotkeys, the gamepad UI navigator.
+
+Step 10 (a and b) owns, as the plan 70 handoff and `## 8i what the full gate owes` (item 5) say: the layer driver (calling the 43
+layers each frame), the client's sim tick loop that hands `PlayerLocalInput` to the sim and reads the snapshot back, the
+snapshot to UI feeds (inventory rows, hover rows, container rows, map), the effect queue to sound, the `SceneMetrics`
+feeds, the house banners' state source (10b), `set_item_count`, the managed host's player and world lists, and chat send
+and NPC choices (net layer, step 13). Where a step 9 function needs a value that only step 10 can read, the function takes
+it as a caller input and a test supplies it. No sub-step below runs the world in the native client.
+
+## Sub-steps
+
+Each stop is a few hundred to about 1.5k lines of Rust. "C#" is the vanilla lines in scope (`wc -l` ranges, from
+`pristine/Terraria/`; all ranges are in the named file). "Rust" is an estimate; "gen" is generated code from a script
+(counted in the total, not hand-written). "Decision" says what the sub-step waits for: **none** (build first), **default**
+(built with the bracketed default of a decision in the batch; changing the answer later is a small edit), **waits**
+(not built before the user answers).
+
+New crate for the pure ports: `rust/crates/trs_input` (no SDL, no I/O except the two settings files; Decision D12). SDL stays
+in `trs_platform`; the feeds and senders live in `trs_client`.
+
+### 9a. The `GameInput` port (pure Rust, `trs_input`)
+
+| | Scope (C# ranges) | C# | Rust (est.) | Check | Decision | After |
+|---|---|---|---|---|---|---|
+| 9a0 | **Tooling first** (no vanilla change): the raw-input probe and its script format, the FNA behaviour probe, the compare script (see "Tooling the checks need", T1 and T2) | 0 | 200 Rust replay harness (+ about 1,000 C#, Python, shell) | the probe runs vanilla over a 10-tick script and writes a dump; the Rust harness reads the same script | none | — |
+| 9a1 | **Data model:** `InputMode` 1-10, `CursorMode` 1-7, `PresetProfiles` 1-10, `TriggerNames` 1-124, `TriggersSet` 1-781 (60 trigger properties, `Reset`, `CloneFrom`, `SetupKeys`, `GetNavigatorDirections`), `TriggersPack` 1-43, `KeyConfiguration` 1-94 (`Processkey`, `CopyKeyState`, `ReadPreferences`, `WritePreferences`, `DoGrappleAndInteractShareTheSameKey`), `PlayerInput` 229-237 (`KnownTriggers`). `TriggersSet` properties and `TriggerNames` are generated by `tools/gen-input-triggers.py` from the pristine source | 1,078 | 600 (300 gen) | tests re-derive the trigger list, the order and the names from `pristine/` (the 8i1 pattern, skipped when the source is absent); `Processkey` and `CopyKeyState` truth tables; `TriggersPack.Update`/`CompareDiffs` (JustPressed/JustReleased) over a scripted sequence. Then T1 run: the same scripted triggers in the probe | none | — |
+| 9a2 | **XNA tables:** `Keys` (names and values), `Buttons` (names and the exclusion mask `2145386496`, `PlayerInput.cs` 1047), `ButtonState`, the SDL scancode to `Keys` and SDL keycode to `Keys` maps, the SDL gamepad button to `Buttons` map. Names and values generated from the game install's `FNA.dll` by reflection (`tools/gen-input-tables.sh`, runs the probe project), committed (they are an API and file-format fact: the names are in the user's saved profiles) | 0 | 800 (400 gen) | every `Keys` and `Buttons` name round trips; T2 (the FNA probe) gives the expected `Keys` for each synthetic SDL key and the table equals it for the layouts it can set (US, plus the keycode and scancode modes) | default (D2) | 9a0 |
+| 9a3 | **Profiles, presets, file:** `PlayerInputProfile` 1-367 (load, save, `ConditionalAdd`, the copy functions, `UsingDpadHotbar`, `UsingDpadMovekeys`), `PlayerInput` 716-871 (`SetSelectedProfile`, `Initialize` with the five profiles and four originals, `Save`, `Load`, `ManageVersion_1_3`, `LockGamepadButtons`), 2039-2068 (pretty print, kept as a documented no-op on LF), `Reset` 2069-2524 (the four presets, generated by `tools/gen-input-presets.py` from the pristine source into a table), `IO/Preferences.cs` 1-235 as a small JSON reader and writer (hand-written, as `trs_client/audio.rs` already does for `config.json`; no new dependency, D12) | 1,244 | 1,100 (450 gen) | (a) the generated presets equal a dump of vanilla's `PlayerInput.Profiles` after `Initialize` (T4 probe); (b) on a COPY of the real file: load then save equals vanilla's own load then save of the same copy, byte for byte (T4); (c) the user's file loads with every key kept | default (D13: shared file path) | 9a1, 9a2 |
+| 9a4 | **Input state, keyboard, mouse, modes:** `PlayerInput` 20-214 (`SettingsForUI` with the cursor mode rules, `FastUseItemMemory`), 215-228 and 238-552 (the statics, `CurrentInputMode` with `OnBindingChange`, `UsingGamepad`, `IgnoreMouseInterface`, `InvisibleGamepadInMenus`, `ListenFor`, `ResetInputsOnActiveStateChange`, `GetPressedKeys`), 638-715 (building mode), 872-975 (`UpdateInput`, `UpdateMainMouse`, the zoom caches, `UpdateHousingCursor`), 1395-1545 (`MouseInput`, `KeyboardInput` with `blockKey` and the Alt+Tab rule), 1694-1717 (`PostInput`), 2015-2038 (cache and uncache positions), 2525-2576 (`SetZoom_*`). Takes raw `KeyboardState`, `MouseState` and the focus flags as structs (`RawInput`), and the game values it reads (`Main.gameMenu`, `playerInventory`, talk NPC, sign, chest, `ingameOptionsWindow`) as a caller struct | 957 | 900 | T1 over three scripts: keyboard-only (movement, hotbar keys, a held key across a focus loss), mouse (buttons 1-5, wheel, position with `RawMouseScale`), mixed with a cursor mode switch; the dump compares `Triggers.Current/Old/JustPressed/JustReleased` for the 60 names, `CurrentInputMode`, `MouseX/Y`, `ScrollWheelDelta`, `WritingText`, `CurrentCursorMode`, `FramesSinceLastTimeInMouseMode`, `HotbarScrollCD`, `HotbarHoldTime` | none | 9a1, 9a3 |
+| 9a5 | **Gamepad input path:** `PlayerInput` 976-1394 (`GamePadInput`: first connected of four, input mode choice UI versus gameplay, the button loop and its lock, thumbstick directions, deadzones, scroll from the right stick, triggers, cursor movement from the right stick, `SmartSelect` pointer use), 1718-1784 (`HandleDpadSnap`). Takes a `GamepadState` struct (buttons, two sticks, two triggers, connected) | 486 | 450 | T1 over two scripts: a stick sweep through every deadzone edge (profile values), button presses and locks, a UI-mode and a gameplay-mode run with a mode switch; dump as 9a4 plus `GamepadThumbstickLeft/Right`, `_buttonsLocked`, `DpadSnapCooldown` | none | 9a4 |
+| 9a6 | **Instruction text and glyph tags:** `PlayerInput` 1785-2014 (`ComposeInstructionsForGamepad`, `GrappleInstructionOccupied`, `BuildCommand`, `GenerateInputTag_ForCurrentGamemode`, `LocalizeKey`, `GenerateGlyphList`, `GenerateRawInputList`). Feeds `DrawGamepadInstructions` (8e1k), the keybinding items' glyph text and the link point page strings | 230 | 220 | the strings for the 15 gamepad hint states equal a vanilla dump (T1 extension: print `ComposeInstructionsForGamepad` per scripted state); `BuildCommand` over the profile bindings | none | 9a3, 9a5 |
+| 9a7 | **Lock-on and the smart select pointer:** `LockOnHelper` 1-538 (modes, target search, `Update`, `HandlePressing`, `CycleUseModes`, the lock position writes to the mouse, `Draw` 413-494: the layer 5 plate and the lock-on cursor), `SmartSelectGamepadPointer` 1-68. Reads NPC rows and `Collision.CanHit` / `CanHitLine` (already in Rust: `tile_grid.rs`) through a caller struct | 606 | 560 | target choice per mode over 3 NPC layouts and 3 player positions compared with a vanilla dump (T1 extension: `LockOnHelper.AimedTarget`, `_canLockOn`, the mouse override); the draw records of `Draw` equal the 8a recorder's | none | 9a4, 9a5 |
+| 9a8 | **Hotbar selection and the radials' triggers:** `Player.cs` 553-746 (`SelectionRadial`: the dpad4, circular and quick modes, bindings, `Update`), 32072-32102 (`HandleHotbarControls`), 24352-24436 (the hotbar keys that interrupt item use); the wheel step `ScrollWheelDelta / -120`. Output: `selected_item` for `PlayerInput`, and the `RadialInput` values of the built layer 34 (`radial_hotbars.rs`, 8i follow-up) | 310 | 300 | per tick `selectedItem` over a script of keys 1-0, plus/minus, wheel steps with the radial hold time, and the radial opacity inputs, equal to vanilla's dump (T1 extension) | none | 9a4, 9a5 |
+
+### 9b. The SDL3 glue (`trs_platform`; no SDL type leaves it)
+
+| | Scope | C# | Rust (est.) | Check | Decision | After |
+|---|---|---|---|---|---|---|
+| 9b1 | **Keyboard, mouse, text, clipboard, focus:** extend `Event` with `Text { utf8 }`, `KeyDown` carrying scancode and keycode, `Clipboard get/set`, `start_text_input`/`stop_text_input` (called only while a text box has focus, `WritingText`), mouse wheel as 120-unit integers with the fractional remainder kept (XNA's `ScrollWheelValue` is cumulative, 120 per notch), mouse position in the units `RawMouseScale` expects, OS cursor hidden (vanilla draws its own), focus loss releasing all keys and buttons, `RawInput` filled once per tick from the latest state. Mapping with the 9a2 tables | 0 (FNA reference) | 450 | on the SDL dummy video driver, synthetic events (`push_event`) for every key class, the wheel (integer and fractional), text with a multi-byte character, a held key across focus loss; the resulting `RawInput` equals T2's expectations (FNA fed the same SDL events) | default (D2 layout, D4 text) | 9a2, 9a4 |
+| 9b2 | **Text editing and the window hotkeys:** `Main.cs` `GetInputText` 20212-20319 and `PasteTextIn` 20320-20324 (backspace repeat, Ctrl+Z/X/C/V, Shift+Delete/Insert, `inputTextEnter`, `inputTextEscape`, the char listener 10769-10777), `DoUpdate_Enter_ToggleChat` 18463-18497, `DoUpdate_HandleChat` 18498-18571 (key part only; the send is the net layer's, step 13), `DoUpdate_HandleInput` 18572-18586, `DoUpdate_AltEnter_ToggleFullscreen` 18587-18603, `DoUpdate_F11_ToggleUI` 18604-18627 (decision 19), `DoUpdate_F10_ToggleFPS` 18694-18716, `UpdateViewZoomKeys` 16986-16997. The text editing is the one the 8e2j chat input state machine and the text boxes take as a caller string | 388 | 380 | `GetInputText` over a script of 40 key and char events (typing, repeat, paste, undo, clear, a multi-byte char) equals vanilla's output string per call (probe T1 extension; clipboard stubbed in both); hotkeys: the toggles and their release rules over a script | default (D15: F7, F8, F9 are developer diagnostics, not ported) | 9a4, 9b1 |
+| 9b3 | **Gamepad glue:** SDL3 gamepad API to the `GamepadState` of 9a5: the 15 buttons and two sticks and two triggers as XNA gives them (FNA's thumbstick dead zones and the trigger threshold, measured by T2, applied before the profile's), hot-plug by events with vanilla's "first connected of four" rule, open and close of devices, `Main.SettingBlockGamepadsEntirely` and `AllowUnfocusedInputOnGamepad` rules (the focus rules of 8h8a `FocusHelper` exist). No rumble (vanilla has none) | 0 | 420 | SDL3 virtual joystick (attached in the test) driven through a script of axes and buttons: the `GamepadState` equals T2's expectation (FNA fed a virtual joystick) for the same inputs; plug and unplug order test | default (D5 rumble none, D8 hot-plug) | 9a5 |
+
+### 9c. Gamepad UI navigation (`trs_input` for the model, `trs_ui` and `trs_client` for the pages)
+
+Order inside this family: the model first (all decision-free), then the pages by screen group. Pages 9c4-9c8 wait for Decision D1.
+
+| | Scope (C# ranges) | C# | Rust (est.) | Check | Decision | After |
+|---|---|---|---|---|---|---|
+| 9c1 | **Navigator core:** all of `UI/Gamepad/`: `UILinkPoint` 1-57, `UILinkPage` 1-169, `UILinkPointNavigator` 1-596 (`Shortcuts` statics, `Update`, `GoToDefaultPage`, `ChangePage`, `ChangePoint`, `SuggestUsage`, `SwapToSuggestion`, `ForceMovementCooldown`, `DrawLinks` for the debug lines), `GamepadPageID` 1-68, `GamepadPointID` 1-510 (constants: generated by `tools/gen-gamepad-ids.py`), `GamepadMainMenuHandler` 1-107 (menu modes 17 and 2 handler) | 1,507 | 1,370 (520 gen) | T3 (`UiLinkProbe`, new): with a hand-built page set, scripted directions give the same point sequence, cooldowns and page swaps as vanilla; ids table equals pristine | none | 9a5 |
+| 9c2 | **Initializer helpers:** `UILinksInitializer` 1-107 (`SomeVarsForUILinkers`, the focus properties, `HandleSliderHorizontalInput`/`Vertical`: the ids 1000-1008 sliders' gamepad `Func`), 2072-2578 (`MoveToArmorIfHighlighted`, `MoveToEquipIfHighlighted`, `MoveToDisplayDollIfHighlighted`, `MoveToHatRackIfHighlighted`, `TryQuickCrafting` (a sender: kind 11 through `CraftingRequests.CraftItem`), `CanEnterCreativeMenu`, the corner-wrap page ids, `OnFancyUIPageMoveAttempt`, `FancyExit`, `FancyUISpecialInstructions`, `HandleOptionsSpecials`) | 614 | 560 | helper outputs over 12 fixture states (mouse item over each slot class, recipe selected, fancy UI pages); slider helper table over 20 stick values | none | 9c1 |
+| 9c3 | **`ItemSlot` gamepad functions:** `ItemSlot.cs` 2989-3119 (`GetGamepadPointForSlot`, all contexts), 3965-4646 (`GetGamepadInstructions` for every context, `GetQuickCraftGamepadInstructions`, `GetCraftSlotGamepadInstructions`). The slot draw (8d1) already reads `flag2` (the highlight) from the navigator's current point: this gives it the point id | 813 | 750 | `GetGamepadPointForSlot` for every context and 60 slot numbers equals a vanilla dump; the instruction strings per context and item class (30 fixtures) | none | 9a6, 9c1 |
+| 9c4 | **Pages, in-game inventory group** (pages 0 inventory, 1 coins, 2 ammo, 3 armor, 7 equipment, 8 tabs, 16 PVP, 17 info accessories, 18 builder accessories, 19 buffs, 20 display doll, 21 hat rack): `UILinksInitializer` 199-397, 398-438, 439-478, 479-659, 746-792, 794-834, 990-1077, 1078-1157, 1561-1679, 1680-1733, 1734-1780, 1965-2003. Plus the producer sites in the ported draws: the 8c/8d draws call `UILinkPointNavigator.SetPosition` where `Main.cs` and `ItemSlot.cs` do (about 50 of the 105 sites: `Main.cs` 41, `ItemSlot.cs` 9) and set the `Shortcuts` values they set. Each producer is an out value `LinkPointOut { id, position }` of the draw, empty with no gamepad | 976 | 900 | T3 with fixture states: the initial `LinkMap` of every page (ids, enabled, four neighbours, `PageOnLeft`/`PageOnRight`) equals a vanilla dump, then the `UpdateEvent` rewrites (state-dependent neighbours) per fixture; the producers' positions equal the dump at three UI scales | waits (D1, D9) | 9c2, 9c3 |
+| 9c5 | **Pages, containers, crafting, shops and the dialogs of the world:** pages 4 chest (660-744), 13 NPC shop (836-873), 5 reforge (875-905), 6 NPC housing and banners (906-989), 9 craft small (1158-1307), 10 craft big (1308-1386), 11 and 12 hair (1387-1469), 14 and 15 cloth (1781-1897), 22 and 23 banner claiming (2004-2066), 24 new crafting (1954-1964). Producer sites: `ChestUI.cs` 7, `CraftingUI.cs` 17, `BannerClaimingUI.cs` 13, `NewCraftingUI.cs` 3 and the `Main.cs` shop and reforge sites | 741 | 700 | as 9c4, fixtures: chest open, shop open, crafting with 40 recipes, hair window | waits (D1, D9) | 9c4 |
+| 9c6 | **Pages, menus and dialogs:** page 1000 main menu (108-135), 1003 NPC chat (136-198), 1001 and 1002 in-game options (1470-1560), 1004 fancy UI (1898-1922), 1005 creative menu (1923-1953); the gamepad lines of menu modes 17 and 2 (8g1 statuses), `IngameOptions.cs` (19 sites), `NPCChatPanel.cs` (3), 8e3 points 2800-2813, 2600-2605, 3000, and the creative snap points (`UICreativePowersMenu` 7, `UICreativeInfiniteItemsDisplay` 4) | 238 | 260 | as 9c4 for each page | waits (D1, D9) | 9c1 |
+| 9c7 | **Screen blocks, character and world screens (parts 8g2j, 8g3i, 8g4b3):** `UIGamepadHelper.cs` 1-369 (link strips and grids, `RemovePointsOutOfView`, `MoveToVisuallyClosestPoint`), `UICharacterCreation` 2029-2370 (with `SetPitchSlider_GamePad`, `UpdateHSL_*`), `UICharacterSelect` 219-311, `UIWorldSelect` 254-349, `UIWorldCreation` 1195-1378, `UIWorldCreationAdvanced` 507-535, `UIWorldCreationAdvancedSecretSeedsList` 449-462, `UIWorldLoad` squiggle (3000) | 1,127 | 990 | link order equal for the fixture of each screen (the 8g scope's check): T3 dumps the screen's points after its `Recalculate` | waits (D1) | 9c1, 9c2 |
+| 9c8 | **Screen blocks, controls, bestiary, emotes, achievements (parts 8g4f, 8g6d, 8g7f, 8g8h):** `UIManageControls` 961-1098 (ids 1000-1008 for the sliders, `ForceMoveTo`, the rebinding lock), `UIBestiaryTest` 525-860 (`TryMovingPages` 856), `UIEmotesMenu` 330-658, `UIAchievementsMenu` 197-223 | 830 | 770 | as 9c7 | waits (D1) | 9c7 |
+
+### 9d. Rebinding and key capture (the 8g4 controls screen)
+
+| | Scope | C# | Rust (est.) | Check | Decision | After |
+|---|---|---|---|---|---|---|
+| 9d1 | **Capture and profile edits:** `PlayerInput.cs` 1546-1693 (`DebugKeys`, `FixDerpedRebinds`, `FixKeysConflict`, `ResetKeyBinding`, `CheckRebindingProcessGamepad`, `CheckRebindingProcessKeyboard`) plus the glue that turns the screen's out events into profile writes: `ControlsOut::BeginRebind { bind_name, input_mode }` to `ListenFor` (9a4) and the capture state (the next key or button becomes the binding, Escape and the conflict rule as vanilla), `ResetToDefaults { group, source_profile, input_mode }` to `CopyGameplaySettingsFrom` and its siblings (9a3), `SwitchProfile`, `ToggleOption(DpadLayout, ThumbstickInvert, DashControl, PanControl, GlyphStyle)`, `Slider(SliderChange { Deadzone, HotbarRadialHoldTime, InventoryMoveCd })` to the profile fields and a save of `input profiles.json`; the `ControlsValues` (including `ControlsBindings`, `ListeningTrigger`) refreshed back to the screen each frame. The capture pages (modes 27, 272727) stay removed (8g decisions) | 148 | 420 | a scripted rebinding session in T1 (listen, press, conflict, reset, profile switch, a deadzone slider) gives the same profile dump and the same saved file (copy) as vanilla; the `ControlsValues` of the screen equal the dump | none | 9a3, 9a4, 9a5 |
+
+### 9e. The senders (command kinds 2-22)
+
+Pure functions in `trs_client/src/senders.rs` (new) and a per-tick collector: they take the UI out events and the sender facts,
+and write up to four `PlayerLocalCommand` records (`PLAYER_LOCAL_COMMAND_SLOTS`) into `PlayerLocalInput`. Kinds 2-7 have
+record builders in `item_inputs.rs`; kinds 8-22 are table-driven from `ui_commands.rs`. No input bit, snapshot field or ABI
+change in 9e1 or 9e3.
+
+| | Scope | C# | Rust (est.) | Check | Decision | After |
+|---|---|---|---|---|---|---|
+| 9e1 | **Kinds 2-10, live drivers:** slot clicks 2-7 (hover to the click router to the builders), 8 CHEST_BUTTON (`ChestPanelOut.clicked_button`), 9 INV_SORT (`InventorySortOut`, flag: pending inventory actions), 10 SHOP_BUY (`ShopPanelOut.buy`: shop slot, button, facts word of `stackSplit`, `superFastStack`, `cursorOverride == 2`); the click router from mouse events to `UserInterface` events and `ItemSlot` clicks; the client-kept clocks the facts read | 0 | 700 | each kind: out event in, record out, equal to the 8d battery's fixtures for the same click (`item_inputs.rs` tests extended); the four-record limit and its overflow rule tested | none | 9a4 |
+| 9e2 | **Kinds 11-12, CRAFT and REFORGE:** add the craft click as a field of `CraftingPanelOut` (60 lines in `crafting.rs`: today the click is not an out event), sender for kind 11 (recipe index, button, `CraftWord`); port the reforge panel `Main.cs` 42446-42573 (draw, price, the click) as `reforge_panel.rs` and its out event, sender for kind 12 (price low and high words, `ReforgeWord`); both from the 9c2 gamepad route too (`TryQuickCrafting`) | 128 | 450 | craft: the record for 20 recipes and both buttons equals the 8d6 fixtures; reforge: draw records equal the 8a recorder's if a scene exists (none today: a scene is NEW, 8a recorder), else fixture tests only | **waits** for the user's confirmation of decision 89 and CALL op 14 (plan 70 `## 8d6d status`: kind 12 PENDING, op 14 not approved); the craft half needs none | 9e1 |
+| 9e3 | **Kinds 13-22:** 13 RESPAWN_SKIP (`YouDiedOut.skip_respawn_requested`, facts: `AllowsRespawnTimerSkip`, the jump edge), 14 and 15 (`NpcClick::Talk`, `ElderSlimeFree`: NPC slot, `TalkWord`/`FreeWord`), 16 and 17 (`HairEvent`: style, colour, stylist, availability and price are sender bits, decision 114), 18 (`DresserEvent`), 19 (`PylonOut.click`: index into the v58 list, the `listed` bit), 20 (`EmoteMenuOut::PickEmote`: the 27 unlock bits are sender facts), 21 (`CreativeMenuOut::SetPower` plus a slider-drag producer: one record per drag change, f32 bits in `ints[1]`), 22 (`SacrificeOut::Request`: add the slot's stack to the request, a `trs_ui` change with no snapshot field: `creative_sacrifice.rs` keeps the slot, so the sender reads it there). Kinds 16-22 decline in multiplayer until step 13 (decisions 113, 129): the sender still sends | 0 | 650 | per kind: out event in, record out, equal to the `ints` layout in `player.rs` 1807-1884 (the wire format tests of 8e1-8g exist: each kind's word packers are reused, not rewritten) | none | 9e1 |
+
+### 9f. The client session and the close-out
+
+| | Scope | C# | Rust (est.) | Check | Decision | After |
+|---|---|---|---|---|---|---|
+| 9f1 | **Triggers to the sim, feeds and the `TRS_INPUT=1` harness:** `TriggersSet.cs` 782-945 (`CopyInto`, `CopyIntoDuringChat`, `ShouldLockTileUsage`) as `controls_from_triggers`: `IN_UP` .. `IN_MAP_STYLE`, `IN_USE_ITEM` (MouseLeft gated by `blockMouse` and `mouseInterface`), `IN_USE_TILE`, `IN_INV`, `REQ_QUICK_BUFF`, `REQ_LOADOUT_*` edges, `REQ_USING_GAMEPAD`, `REQ_SMART_CURSOR_IS_USED`, `REQ_SHIFT_HELD`, `REQ_CONTROL_HELD`, `IN_GAMEPAD_IDLE`, `selected_item` (9a8), `mouse_world` (screen to world through the zoom), `light_bits` options; `input_feed.rs` (`DrawInput`, `RadialInput`, `BannerInput` flags, text, cursor modes, link point positions); `TRS_INPUT=1` (events through 9b and 9a, the dump line per tick to stdout, optional record of the raw script) | 164 | 600 | for each tick of the T1 scripts, the words equal `SimInput.Capture` of the managed host over the same raw script (existing code, run by the probe build); the feeds equal the caller structs a vanilla dump would fill | **waits** (D10: client to sim facts, possible new `requests` bits) | 9a4, 9a5, 9a8, 9b1, 9e1 |
+| 9f2 | **Close-out:** mod hooks (trigger registry, key configuration per name, link page registry), `tools/PLAYTEST_9.md`, the parity checklist, the status of every sub-step, `VALIDATION_RULES.md` rows to add (the parent edits), the Handoff to 10 | 0 | 300 | registry tests (a mod adds a trigger, a binding and a page without touching vanilla ones); the checklist complete | none | last |
+
+### Totals and order
+
+| Family | Sub-steps | C# in scope | Rust (est.) |
+|---|---|---|---|
+| 9a `GameInput` port | 9 (9a0-9a8) | 4,911 | 5,130 (of which about 1,200 gen) |
+| 9b SDL glue | 3 | 388 | 1,250 |
+| 9c gamepad UI navigation | 8 | 6,846 | 6,300 (of which about 520 gen) |
+| 9d rebinding | 1 | 148 | 420 |
+| 9e senders | 3 | 128 | 1,800 |
+| 9f session and close-out | 2 | 164 | 900 |
+| Total | 26 stops | 12,585 | about 15,800 Rust, plus about 1,000 lines of probe C#, Python and shell |
+
+Note on the C# total: each file range is counted once; `PlayerInput.cs` contributes 2,472 of its 2,576 lines (553-637 and the header are out), `TriggersSet.cs` 945, and the 9c rows cover `UI/Gamepad/` (1,507), `UILinksInitializer` (2,569 of 2,578), the 8g gamepad blocks (1,957) and `ItemSlot` gamepad (813).
+About 12.6k C# lines for about 15.8k Rust (1.25 Rust per C# line: the generated tables, the glue and the senders have no C# source; the gamepad pages are about 1:1).
+
+**Dependency order** (arrows are "after"):
+1. 9a0 (tooling) then 9a1, 9a2 (parallel in principle, one stop each).
+2. 9a3, 9a4, 9a5, 9a6, 9a7, 9a8 in that order (9a3 and 9a4 need 9a1 and 9a2; 9a6 needs 9a3 and 9a5; 9a7 and 9a8 need 9a4 and 9a5).
+3. 9c1, 9c2, 9c3 (decision-free, can run any time after 9a5; they give the pages their model).
+4. 9b1, 9b2, 9b3 (SDL glue; 9b1 needs 9a2 and 9a4, 9b2 needs 9b1, 9b3 needs 9a5).
+5. 9d1 (rebinding), 9e1, 9e3, then 9e2.
+6. 9f1 (the session), which makes keyboard and mouse complete as an input layer.
+7. 9c4 to 9c8 (the gamepad pages), staged: the user can stop after any of them.
+8. 9f2 close-out.
+
+**Build now (decision none):** 9a0, 9a1, 9a3 (with D13's default), 9a4, 9a5, 9a6, 9a7, 9a8, 9c1, 9c2, 9c3, 9d1, 9e1,
+9e3, 9f2 = 15 stops, about 9,100 Rust. **Build with a default the user may change:** 9a2, 9b1, 9b2, 9b3 (D2, D4, D5, D8,
+D15). **Wait for the user:** 9c4-9c8 (D1, D9), 9e2's reforge half (decision 89), 9f1 (D10).
+
+## Senders for command kinds 8-22: what each needs
+
+From `## Handoff to step 9 (after 8i)` and `## 8i1 status` (4); the wire formats are `player.rs` 1807-1884.
+
+| kind | name | UI out event | the sender supplies (facts) | gap before the sender can exist |
+|---|---|---|---|---|
+| 8 | CHEST_BUTTON | `ChestPanelOut.clicked_button` | button id only | none (record builder exists) |
+| 9 | INV_SORT | `InventorySortOut` | flag: pending inventory actions | none |
+| 10 | SHOP_BUY | `ShopPanelOut.buy` | shop slot, button, `stackSplit`, `superFastStack`, cursor override 2 | the client clocks must exist in the session (9e1) |
+| 11 | CRAFT | none today | recipe index, button, `CraftWord` | the craft click is not a field of `CraftingPanelOut`: add it (9e2) |
+| 12 | REFORGE | none today | price (low, high), `ReforgeWord` (menu open, cooldown, pending actions) | no reforge panel in `trs_ui`: port `Main.cs` 42446-42573 (9e2); needs decision 89 and op 14 |
+| 13 | RESPAWN_SKIP | `YouDiedOut.skip_respawn_requested` | `AllowsRespawnTimerSkip`, the jump edge | none |
+| 14, 15 | NPC_TALK, ELDER_SLIME_FREE | `NpcClick::Talk`, `ElderSlimeFree` | NPC slot, `TalkWord`, `FreeWord` | none |
+| 16, 17 | HAIR_CHANGE, HAIR_BUY | `HairEvent` | style, colour, stylist, availability, price (decision 114) | none |
+| 18 | DRESSER_APPEARANCE | `DresserEvent` | selector, voice variant, `DresserWord` | none |
+| 19 | PYLON_TELEPORT | `PylonOut.click` | index in the v58 list, `listed` bit | none |
+| 20 | EMOTE_PICK | `EmoteMenuOut::PickEmote` | emote id, the 27 unlock bits | none |
+| 21 | SET_POWER | `CreativeMenuOut::SetPower` | power id, value (toggle, button, f32 bits), `PowerWord` | no slider-drag producer: one record per drag change (9e3); at most 4 records per tick |
+| 22 | SACRIFICE | `SacrificeOut::Request` | item type, count, `SacrificeWord` | the request lacks the slot's stack: add it (9e3), read from `creative_sacrifice.rs` |
+
+Not mapped (`UNMAPPED_ACTIONS`): chat send (net layer, 8e2m, step 13), NPC choices (`ButtonsOut.interact`, 8e3e), buff
+removal (`BuffsOut.remove_request`). They stay with the steps that own the sink; the 9e3 collector keeps the UI event so a
+later kind or net message can take it.
+
+What feeds the sim's input words today, and what 9f1 builds: the sim's `controls` bits follow `TriggersSet.CopyInto`
+(`Up`, `Down`, `Left`, `Right`, `Jump`, `Grapple` to `IN_HOOK`, `SmartSelect` to `IN_TORCH` when `!mouseInterface`, `SmartCursor`,
+`QuickMount`, `QuickHeal`, `QuickMana`, `Dash`, `ArmorSetAbility`, `Inventory`, creative menu, the six map bits, `Throw`, and
+`MouseLeft` / `MouseRight` to `IN_USE_ITEM` / `IN_USE_TILE` through the `blockMouse` and `mouseInterface` gates); `requests`
+carries the quick buff and loadout requests, `REQ_USING_GAMEPAD`, `REQ_SMART_CURSOR_IS_USED`, `REQ_TOOL_MODE_*`,
+`REQ_HOTBAR_LOCK_TOGGLE` (kind 1 uses it; no sender needed), `REQ_SHIFT_HELD`, `REQ_CONTROL_HELD`; `light_bits` carries
+the client options. Today only the managed host fills them. The native session fills them from the trigger sets. The
+parts of `CopyInto` that depend on player state (`delayUseItem`, `stressBall`, the `releaseLoadoutN` edges) are read in
+9f1 against `player/u13_use.rs` and the player module's `Update_ReadInput` equivalent to settle which side runs them:
+not established here.
+
+## Tooling the checks need
+
+Existing and reused: the pristine-parse test pattern of 8i1 (a test re-derives a list from `pristine/` and compares);
+`Oracle.Input` and the `INPUT` log format (`Oracle.cs` 392-470) for a trigger-level replay; `StateSnapshot.Input`'s component list
+(`PlayerInput.cs` 553-637 and `LockOnHelper.cs` 495-538) as the list of fields the dump must cover; `SimInput.Capture` (managed
+host) as the reference producer of the sim's input words; the headless probe pattern (`UiLayoutProbe.cs`, `build-ui-layout-probe.sh`,
+`ui_event_script.tsv`); the 8a draw recorder (`--mode ui-record`) for the lock-on plate; the `ui_commands.rs` registry tests.
+
+NEW tooling (none exists; each is built in the sub-step named):
+- **T1, raw-input probe (9a0).** A rewriter mode `input-raw` that routes the three XNA reads in `PlayerInput`
+  (`Keyboard.GetState`, `Mouse.GetState`, `GamePad.GetState`, plus the one in `Main.GetInputText`) to a scripted source, and a
+  headless probe (`csharp/spike/headless/InputProbe.cs`, built like the layout probe) that reads `input_script.tsv` (one row per tick: pressed key
+  names, mouse x y wheel buttons, a gamepad block, focus flag, `WritingText`, the game-state flags of the caller struct)
+  and prints one dump line per tick: the 60 triggers in `Current/Old/JustPressed/JustReleased`, `CurrentInputMode`,
+  `UsingGamepad`, `MouseX/Y`, thumbsticks, `ScrollWheelDelta`, `WritingText`, cursor mode, counters, and per-sub-step
+  extensions (instructions text, lock-on state, `GetInputText` result, `selectedItem`). The Rust harness in `trs_input` reads the
+  same script and writes the same lines; `tools/input-check.py` diffs them (same line style as `trace_compare.py`). Vanilla
+  is not edited by hand (only through the rewriter).
+- **T2, FNA behaviour probe (9a0).** FNA sits on SDL2. A probe pushes synthetic SDL2 events (key down for each scancode under a
+  chosen layout hint, wheel steps, a virtual joystick with scripted axes) and prints the XNA state FNA produces. It gives the
+  table `SDL key to Keys`, the thumbstick and trigger dead zones, the wheel units, and the key-repeat behaviour, so 9a2 and 9b
+  are built against measured values, not memory. The FNA source is not on this machine (searched under `/`); the probe
+  needs no download.
+- **T3, `UiLinkProbe` (9c1).** In vanilla, builds a fixture game state per screen (menu, inventory, chest, shop, crafting,
+  options, each 8g screen), runs `UILinksInitializer.Load` and the page `UpdateEvent`s, and dumps every page's `LinkMap`
+  (id, enabled, up, down, left, right, position) and the point sequence of a scripted direction list. It extends the 8a
+  scenes with the gamepad flag set. Each page group (9c4-9c8) adds its fixtures. The Rust side prints the same lines.
+- **T4, `InputProfileProbe` (9a3).** Runs `PlayerInput.Initialize`, dumps `Profiles` and `OriginalProfiles`, and runs `Load`
+  and `Save` on a copy of a profile file; a Rust test does the same on the same copy and the bytes are compared.
+- **Synthetic SDL tests (9b).** `push_event` on the SDL dummy video driver and a virtual joystick (`sdl3` 0.20 has both,
+  from reading its source; not tried) give a check with no hardware.
+- No check can use a real controller: the user's controller check waits for the playable client (10a).
+
+## Mod-readiness (§10)
+
+- **Triggers as a table (rule 1):** `KnownTriggers` and `TriggerNames` are a registry keyed by name (9a1), sized from the
+  table, not from a constant. A mod adds a trigger with a default binding per input mode; the profile file stores unknown
+  names unchanged and loads them back when the mod is present (vanilla drops unknown names, `KeyConfiguration.ReadPreferences`; the port keeps them: a recorded difference with no
+  gameplay effect).
+- **Bindings by name, not by index:** key configurations are `name -> list of input names`; the key names are XNA's, plus a mod namespace for new
+  devices (rule 2).
+- **Presets as data (rule 1):** the four presets are generated tables; a mod replaces or adds a preset.
+- **Gamepad pages as a registry (rule 4):** each page is registered with its id, valid and enter events and its links as data
+  plus closures (9c1); a mod adds a page and links it from a vanilla page's neighbours (ids from 10,000 are mine: confirm with the loader, step 14).
+- **Senders as the command registry (rule 6):** the sender table is `ui_commands.rs`'s; a mod registers a sender for its
+  command kind (kinds from 256) and a UI out event type; the vanilla senders are replaceable by name.
+- **Input sources (rule 4):** `RawInput`, `GamepadState` and the text source are traits in `trs_input`, so a mod or a test can feed an
+  input device the platform does not know.
+- **Lock-on modes and cursor modes (rule 3):** the enum values are table entries with a dispatch point for the target rule.
+- **Extension slots (rule 5):** none needed in the trigger sets (named, not indexed).
+- **Subsystems stay separate:** the platform glue knows no bindings; the binding layer knows no SDL; the senders know no
+  device.
+
+## Expected engine-design differences (to announce when they happen)
+
+- **Input is read at the tick, not per frame (design, no difference):** the state read at the start of each tick is the latest
+  SDL state, as XNA's `GetState` is; the cursor is drawn from the tick's position (vanilla draws it at the update rate). Kept as vanilla; a
+  higher-rate cursor is a later option. Announce if the render rate is ever used for the cursor.
+- **Scroll wheel units:** SDL3 reports floats (touchpads and smooth wheels send fractions); XNA reports integers, 120 per notch. The
+  port keeps the fractional remainder and passes 120-unit integers, so a smooth wheel scrolls slightly differently from FNA's
+  rounding on the same hardware. Player-visible only on high-resolution wheels. Announce in 9b1.
+- **Keyboard layout (D2):** a difference only if the user chooses scancodes.
+- **Gamepad dead zones and hot-plug:** FNA's dead zone constants and the polling of four indices are replaced by SDL3
+  events with the same constants (measured by T2) and the same "first connected" rule: no difference expected; a controller with a
+  non-standard mapping (SDL3 gamepad database) can report different buttons than FNA's SDL2 database. Announce in 9b3 if T2
+  shows any.
+- **Text input:** committed text only (decision 127, already announced); the IME candidate panel and the composition string
+  are absent. With an IME installed on Linux the OS may show its own popup.
+- **Unknown binding names kept in the profile file** (mods), above.
+- **Steam Deck mode absent** (decision: no Steam): the Deck runs as an ordinary gamepad and mouse.
+- **Profile file path:** the shared vanilla path (D13); a difference only if the user picks a separate file.
+
+## Risks
+
+1. **Scope.** About 15.8k Rust in 26 stops; the gamepad pages (9c4-9c8) are 4.4k of it and cannot be checked against a real controller
+   until 10a. Mitigation: the family is last and staged; the user can cut after any of them (D1).
+2. **Facts about FNA are not on this machine.** The key mapping (keycode versus scancode), the dead zone constants, the wheel units and
+   the key-repeat behaviour are unmeasured here. Mitigation: T2 measures them from the running FNA. If T2 cannot run
+   (the install's FNA may not accept synthetic events headless), the values wait for a source read, which needs the user's go to download
+   the public FNA source (reference only, as for 8h).
+3. **The 4-record command limit.** `PlayerLocalInput` holds four records per tick. A fast click sequence, a gamepad quick
+   craft with stack split and a slider drag can exceed it. 9e1 defines the overflow rule (carry to the next tick, never drop) as a test; making it larger is an ABI change (user decision).
+4. **Client to sim gating values.** `mouseInterface` and `blockMouse` gate `IN_USE_ITEM`/`IN_USE_TILE` in `CopyInto`, and the sim also
+   reads `mouse_interface` in two gates (`u13_use.rs` 817, `u1_body_a.rs` 747, `u20_mining.rs` 1026). With the managed host the record carries it;
+   in the native session nothing feeds it. Either a new `requests` bit (D10) or the client gates the bits and those two sim gates
+   stay at 0 (a difference). Found, not decided.
+5. **Producer sites in ported draws.** 105 `SetPosition` and 184 `Shortcuts` sites across 30 files of `trs_ui` that were built without them. Each edit
+   is small and defaults to nothing with no gamepad, but they touch many tested files (1,176 `trs_ui` tests).
+6. **`UILinksInitializer` is code, not data.** Its closures rewrite links from game state each frame (`cp3.UpdateEvent` and 30 others).
+   Generating the static graph is safe; the closures are hand ports and the check is per fixture state. States not in a fixture are unchecked.
+7. **`input profiles.json` is the user's file.** A wrong write breaks vanilla's reading too. Every test uses a copy; the write
+   path is checked byte for byte against vanilla's own save on a copy (9a3); the first write of the real file waits for the user's go.
+8. **Focus and Wayland.** Clipboard, text input and key release on focus loss behave differently on Wayland and X11. Tested on
+   the dummy driver and on the user's session only.
+9. **No on-screen check of the gamepad UI** (the whole family) and no hardware check until 10a: link order equal to vanilla is a data
+   check, not a feel check (focus cooldowns, stick repeat rates are ported but unfelt).
+10. **Vanilla's tick structure.** `CopyInto` runs inside `Player.Update` and reads state the UI set in the previous draw (`mouseInterface`).
+    The port uses the previous frame's UI output for the tick. Equal in sequence, different in thread timing once the sim thread exists (step 11).
+11. **Part sizes.** 9c1 (1,370 with 520 generated) and 9a3 (1,100 with 450 generated) are over a half of their size as generated tables:
+    the generator scripts and their checks are part of the stop.
+
+Facts I could not establish while writing this plan: FNA's exact key mapping and dead zones (T2 measures them); the exact split of
+`TriggersSet.CopyInto` between the client and the player module (9f1 starts by reading it); whether the `sdl3` 0.20 virtual joystick
+and `push_event` calls work on the dummy driver (read in source, not run); the `ItemSlot` gamepad code outside 2989-3119 and 3965-4646
+(about 27 lines mention the navigator or `UsingGamepad`; those are in the draw already ported, and are checked at 9c3); the
+size of the F7-F9 diagnostics' text if they were ported (skipped by default).
+
+## Decisions for the user
+
+Plain language, one batch. The recommendation is first in each. The default in brackets is what the plan does until the user
+answers; the sub-steps that wait say so in the table.
+
+- **D1. What counts as "done" for step 9, and the gamepad level in 1.0.**
+  (a) *Recommended:* step 9 is done on the data checks and the `TRS_INPUT=1` harness (the native client has no sim loop and no UI
+  driver until 10a); the user's keyboard, mouse and controller play test runs at 10a; the gamepad UI is ported in full (all 31
+  pages and the screen blocks), staged in five stops so you can stop after any. (b) A reduced gamepad set: menus, inventory,
+  crafting, chests, shops only (about 3.5k Rust instead of 6.3k); the rest later. (c) No gamepad UI in 1.0: keyboard and mouse
+  only; the gamepad moves to a later release (decision 127 said "add later"). [9a-9b, 9c1-9c3 are built whatever you answer; 9c4-9c8 wait.]
+- **D2. Keyboard layouts.** The profile files store key names such as `W` and `Space`. (a) *Recommended:* map by the key's
+  symbol, as vanilla's FNA does by default (to be confirmed by T2), so an AZERTY player's saved `Z` binding still works; for layouts with no
+  Latin symbol fall back to the key position. (b) Map by key position (scancode): WASD works on every layout, but a saved binding
+  from vanilla on AZERTY or Dvorak would move to another key. (c) Both, with a setting (a new config key). [(a)]
+- **D3. Steam Input and the Steam Deck.** *Recommended:* absent (no Steam). The Deck's own controls show up as an ordinary
+  gamepad and mouse; `UseSteamDeckIfPossible` stays false and the Deck-only branches in `PlayerInput` (about 12 sites) are not
+  ported. Alternative: keep the branches behind a setting. [absent]
+- **D4. Text input and IME.** Already decided (127): plain text. Confirm the behaviour on Linux: *recommended* text input is on only
+  while a text box has focus, committed text only, no inline composition (acceptable with English only, decision 4). Alternative: show the
+  composition string (needs a `HandleIME` port and the candidate panel, both dropped in 127). [plain]
+- **D5. Rumble and haptics.** *Recommended:* none, vanilla has none. [none]
+- **D6. Touch and mouse emulation.** *Recommended:* leave SDL's default (a touch screen acts as a mouse; vanilla has no touch
+  code). [default]
+- **D7. Default bindings on Linux.** *Recommended:* vanilla's four presets unchanged on every OS (the player's own file wins). Alternative: a Linux
+  preset that avoids window-manager keys (Alt+Tab, Super, F11 under some desktops). [vanilla]
+- **D8. Controller hot-plug.** *Recommended:* vanilla's rule: the first connected of four pads, switched by events when one is plugged or removed. Alternative:
+  stay on the last pad used. [vanilla]
+- **D9. `UILinksInitializer`: data or by hand?** (a) *Recommended:* a hybrid. The static page graphs (point ids, the four neighbours,
+  page neighbours) are dumped from running vanilla and committed as generated tables, so they equal vanilla by construction; the
+  state-dependent closures (`UpdateEvent`, `IsValidEvent`, special interaction text) are ported by hand. (b) All by hand, page
+  by page (more code, more room for a slip). (c) A full source generator for the closures (not possible; the closures read game state).
+  [(a)]
+- **D10. How the senders reach the sim, and any input bit.** The commands go through the existing channel (kinds 1-22, four
+  records per tick, no ABI change). Two points need your OK when 9f1 starts, because each is a new input bit (`requests` bits 17 and 18 are free):
+  (a) *Recommended:* `mouseInterface` (the UI says the mouse is over it) as a bit, so the sim's three gates read it as vanilla does; (b) the client gates
+  `IN_USE_ITEM` and `IN_USE_TILE` only and those three gates stay at 0 (a difference). Also `blockMouse` the same way (a bit or client-only). No snapshot bump is
+  needed by any sub-step. If four command records per tick turns out too few, a larger channel is an ABI change and a separate question.
+- **D11. Sub-step order.** *Recommended:* the order in "Dependency order": pure ports first, then SDL glue, then rebinding, senders and the
+  session (keyboard and mouse complete), the gamepad pages last. Alternative: gamepad pages earlier if you want a controller first.
+- **D12. A new crate and the JSON reader.** (a) *Recommended:* a new workspace crate `trs_input` (pure Rust, no SDL; the
+  platform crate stays the only SDL user), and a small hand-written JSON reader and writer for the two settings files (no new
+  dependency, as `trs_client/audio.rs` does for `config.json`). (b) Add `serde_json` (a new dependency, needs your OK each time). [(a)]
+- **D13. Where the Rust game writes `input profiles.json`.** *Recommended:* the same file vanilla uses (`~/.local/share/Terraria/`), so bindings carry over
+  (decision 130). During development every run uses a copy (`TRS_INPUT_PROFILES=path`); the real file is first written by the shipped
+  client. Alternative: its own file (bindings start fresh once). [same file]
+- **D14. XNA name tables committed.** *Recommended:* commit the generated `Keys` and `Buttons` tables (names and numbers only; they are the
+  format of your saved files). Alternative: regenerate from your install and gitignore them, as the collation table is. [commit]
+- **D15. Developer hotkeys.** *Recommended:* port F10 (frame rate), F11 (hide UI, decision 19) and Alt+Enter (fullscreen); do not port F7 (graphics
+  diagnostics), F8 (network diagnostics) or Shift+F9 (cycle lighting mode, which the settings screen already offers). [as recommended]
+- **D16. Reforge (kind 12).** Needs your answer to decision 89 and CALL op 14 (open since 8d6d): *recommended:* approve op 14 so the reforge click is
+  native, or keep the reforge managed and skip the kind 12 sender (the click then stays in the managed host until 10b). [9e2's reforge half waits]
+
+## Handoff to step 9 (read before 9a0)
+
+Step 9 inherits plan 70's `## Handoff to step 9 (after 8i)` unchanged. Added by this plan: the new crate and the files it creates are
+listed per sub-step above; each sub-step ends with a status section in this file ("9aN status"), the check it has and has not
+run, its commit, and "Not run". After 9f2 the Handoff to step 10 states: the functions the layer driver and the sim loop call
+(`controls_from_triggers`, the feeds, the sender collector, the navigator update), the caller values they need from the snapshot,
+and the play-test script.
