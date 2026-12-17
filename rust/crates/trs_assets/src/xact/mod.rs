@@ -4,8 +4,11 @@
 //! - [`xwb`]: the wave bank (header, bank data, entry metadata, loop region, MS-ADPCM block math) and positioned
 //!   reads of an entry range through [`ReadAt`]. The bank is 496 MB: nothing here reads it whole.
 //!
-//! Later parts add the sound bank and engine file readers (8h1b) and the ADPCM decoder (8h1c).
+//! - [`adpcm`]: the MS-ADPCM block decoder (8h1c).
+//!
+//! Later parts add the sound bank and engine file readers (8h1b).
 
+pub mod adpcm;
 pub mod xwb;
 
 use crate::AssetError;
