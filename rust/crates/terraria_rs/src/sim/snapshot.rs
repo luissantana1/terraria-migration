@@ -1063,8 +1063,15 @@ pub const UI_LIST_HEAD: usize = 4;
 /// Version 57 (version 58 moves the variable record to the end of the map scalars): the variable record starts here (see
 /// [`UiSection`]). The fixed part is the v55 bytes, the chat tail up to `sign_index`, then the 47 map scalars; the sign texts are no
 /// longer fixed (vanilla has no sign length limit), and the map rows are in the record as lists.
-pub const UI_RECORD_AT: usize = UI_MAP_AT + UI_MAP_SCALARS;
-/// Version 58: the byte count of the fixed part of the UI section ([`UI_RECORD_AT`]). The section is this plus the record.
+pub const UI_RECORD_AT: usize = UI_INVASION_AT + UI_INVASION_SIZE;
+/// Version 59 (plan 70 "8i v59", user decision 2026-12-17): the invasion block starts after the map scalars, in the fixed part:
+/// i32 `Main.invasionProgress` (+0, -1 none), i32 `invasionProgressMax` (+4), i32 `invasionProgressIcon` (+8), i32
+/// `invasionProgressWave` (+12), u8 `invasionProgressNearInvasion` (+16, 0 or 1), u32 the report counter (+17): the managed side
+/// adds 1 (wrapping) each time `Main.ReportInvasionProgress` runs, so a repeated identical report is seen.
+pub const UI_INVASION_AT: usize = UI_MAP_AT + UI_MAP_SCALARS;
+/// Version 59: the bytes of the invasion block ([`UI_INVASION_AT`]): four i32, a u8 and a u32.
+pub const UI_INVASION_SIZE: usize = 4 * 4 + 1 + 4;
+/// Version 58 (version 59: after the invasion block): the byte count of the fixed part of the UI section ([`UI_RECORD_AT`]). The section is this plus the record.
 pub const UI_FIXED_SIZE: usize = UI_RECORD_AT;
 /// Version 58: one pylon of the record's pylon list: i16 `PositionInTiles.X`, i16 `Y`, u8 `TypeOfPylon`.
 pub const UI_PYLON_ENTRY: usize = 5;
@@ -1360,6 +1367,8 @@ pub struct UiSection {
     pub edit_text: UiText,
     /// Version 58: the map scalars (the spawn tiles, the local spawn, the potion-of-return positions, the golf ball).
     pub map: UiMapScalars,
+    /// Version 59: the invasion progress statics and the report counter (fixed block at [`UI_INVASION_AT`]).
+    pub invasion: UiInvasion,
     /// Version 58: one map row per player slot ([`UI_PLAYER_SLOTS`] of them), by slot. Only a row with `active` set is in the
     /// record's list; the others are at rest on the wire (decoded with `active` clear).
     pub map_players: Vec<UiMapPlayer>,
@@ -1370,6 +1379,31 @@ pub struct UiSection {
     pub pylons: Vec<UiPylon>,
     /// Version 58 (record): the revenge markers, `NPC.RevengeManager`'s list in list order (at most [`UI_REVENGE_MAX`]).
     pub revenge_markers: Vec<UiRevengeMarker>,
+}
+
+/// Version 59: the invasion block at [`UI_INVASION_AT`] (see [`UiSection`]): the five `Main.invasionProgress*` statics the bar reads
+/// and the report counter. At rest (no report ever) `progress` is -1 and the others are zero.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UiInvasion {
+    /// `Main.invasionProgress` (-1: nothing reported).
+    pub progress: i32,
+    /// `Main.invasionProgressMax`.
+    pub progress_max: i32,
+    /// `Main.invasionProgressIcon`.
+    pub icon: i32,
+    /// `Main.invasionProgressWave`.
+    pub wave: i32,
+    /// `Main.invasionProgressNearInvasion`.
+    pub near_invasion: bool,
+    /// Counts the runs of `Main.ReportInvasionProgress` (wrapping u32). A change since the last frame means a report ran, and
+    /// vanilla's report sets `invasionProgressDisplayLeft = 160`.
+    pub report_counter: u32,
+}
+
+impl Default for UiInvasion {
+    fn default() -> Self {
+        Self { progress: -1, progress_max: 0, icon: 0, wave: 0, near_invasion: false, report_counter: 0 }
+    }
 }
 
 /// Version 58: the map scalars at [`UI_MAP_AT`] (see [`UiSection`]). Each optional value is absent (its flag byte 0) at rest.
@@ -1496,6 +1530,7 @@ impl UiSection {
             hover_sign_text: UiText::default(),
             edit_text: UiText::default(),
             map: UiMapScalars { local_spawn: [-1, -1], ..UiMapScalars::default() },
+            invasion: UiInvasion::default(),
             map_players: vec![UiMapPlayer::default(); UI_PLAYER_SLOTS],
             map_npcs: vec![UiMapNpc { town_head: -1, boss_head: -1, ..UiMapNpc::default() }; UI_NPC_SLOTS],
             pylons: Vec::new(),
@@ -1563,6 +1598,12 @@ impl UiSection {
             }
             None => b.extend_from_slice(&[0u8; 13]),
         }
+        debug_assert_eq!(b.len(), UI_INVASION_AT);
+        for v in [self.invasion.progress, self.invasion.progress_max, self.invasion.icon, self.invasion.wave] {
+            b.extend_from_slice(&v.to_le_bytes());
+        }
+        b.push(self.invasion.near_invasion as u8);
+        b.extend_from_slice(&self.invasion.report_counter.to_le_bytes());
         debug_assert_eq!(b.len(), UI_RECORD_AT);
         b.extend_from_slice(&self.hover_sign_index.to_le_bytes());
         self.sign_text.encode_into(&mut b);
@@ -1666,6 +1707,7 @@ impl UiSection {
             hover_sign_text: UiText::default(),
             edit_text: UiText::default(),
             map: UiMapScalars::default(),
+            invasion: UiInvasion::default(),
             map_players: vec![UiMapPlayer::default(); UI_PLAYER_SLOTS],
             map_npcs: vec![UiMapNpc { town_head: -1, boss_head: -1, ..UiMapNpc::default() }; UI_NPC_SLOTS],
             pylons: Vec::new(),
@@ -1731,6 +1773,19 @@ impl UiSection {
                 }
                 bad => return Err(format!("ui golf ball flag {bad} past 1")),
             },
+        };
+        // Version 59: the invasion block (five statics and the report counter). The near byte is 0 or 1; the values are the game's own.
+        let v = UI_INVASION_AT;
+        if bytes[v + 16] > 1 {
+            return Err(format!("ui invasion near byte {} past 1", bytes[v + 16]));
+        }
+        s.invasion = UiInvasion {
+            progress: i32_at(v),
+            progress_max: i32_at(v + 4),
+            icon: i32_at(v + 8),
+            wave: i32_at(v + 12),
+            near_invasion: bytes[v + 16] == 1,
+            report_counter: u32::from_le_bytes(bytes[v + 17..v + 21].try_into().unwrap()),
         };
         // The variable record (version 57): the hovered sign's index, then the open sign's text, the hovered sign's text and the edit text.
         if bytes.len() < UI_RECORD_AT + 4 {
@@ -2075,10 +2130,11 @@ pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 /// decision 68): the header is 43 bytes (the four bank coin totals), and the open shop has its `shopCustomPrice` section
 /// ([`ShopCustomPrices`], 168 bytes) after its rows. Version 4 dumps still read (see [`decode_dump`]).
 /// Version 54 (plan 70 8d6e, decision 74): the crafting stations section ([`StationsSection`]) follows the container section.
+/// Version 59 (plan 70 "8i v59", user decision 2026-12-17): the UI section's fixed part gains the 21-byte invasion block ([`UiInvasion`]: the five `Main.invasionProgress*` statics and the `ReportInvasionProgress` run counter) after the map scalars.
 /// Version 57 (plan 70 "8e3 v57", decision 116): the UI section ([`UiSection`]) has a variable record at its end (the sign, hover and edit texts, uncapped).
 /// Version 56 (plan 70 "8e3 v56", decision 107): the UI section ([`UiSection`], now with the chat tail) follows the stations section.
 /// Version 55 (plan 70 "8e1 follow-up B", decision 94) added the UI section.
-pub const SNAP_VERSION: u32 = 58;
+pub const SNAP_VERSION: u32 = 59;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -2640,7 +2696,7 @@ mod v43_tests {
 
     #[test]
     fn version_43_groups_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 58);
+        assert_eq!(SNAP_VERSION, 59);
         assert_eq!(SNAP_EVENT_MASTER_MODE, 1 << 37);
         // One non-zero value in each new group: the weather and storm, the ore scan, the NPC rarity, damage and flags, and the
         // player's kill count, fishing, wire and builder bools and extraAccessory.
@@ -2709,7 +2765,7 @@ mod v44_tests {
 
     #[test]
     fn version_44_item_table_and_player_scalars_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 58);
+        assert_eq!(SNAP_VERSION, 59);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(PLAYER_SNAP_OWNED_TYPES, [722, 970, 1098, 1123]);
         assert_eq!(ITEM_TABLE_ROWS, 191);
@@ -2904,7 +2960,7 @@ mod v49_tests {
 
     #[test]
     fn version_49_layout_sizes_and_keys() {
-        assert_eq!(SNAP_VERSION, 58);
+        assert_eq!(SNAP_VERSION, 59);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(std::mem::size_of::<ContainerScalars>(), 62);
         assert_eq!(CONTAINER_ROWS, 40);
@@ -3038,7 +3094,7 @@ mod v50_tests {
 
     #[test]
     fn version_50_layout_sizes() {
-        assert_eq!(SNAP_VERSION, 58);
+        assert_eq!(SNAP_VERSION, 59);
         assert_eq!(PULSE_SLOTS, 80);
         assert_eq!(PULSE_INV_SLOTS, 40);
         assert_eq!(PULSE_HEADER_SIZE, 1);
@@ -3115,7 +3171,7 @@ mod v51_tests {
 
     #[test]
     fn version_51_layout_and_the_kind_table() {
-        assert_eq!(SNAP_VERSION, 58);
+        assert_eq!(SNAP_VERSION, 59);
         assert_eq!(CLIENT_FX_MAX, 32);
         assert_eq!(CLIENT_FX_HEADER_SIZE, 4);
         assert_eq!(EFFECT_ROW_BYTES, 107);
@@ -3420,7 +3476,7 @@ mod v53_tests {
 
     #[test]
     fn the_sizes_are_the_v53_layout() {
-        assert_eq!(SNAP_VERSION, 58);
+        assert_eq!(SNAP_VERSION, 59);
         assert_eq!(CONTAINER_HEADER_SIZE, 43);
         assert_eq!(std::mem::size_of::<ShopCustomPrices>(), SHOP_CUSTOM_SIZE);
         assert_eq!(SHOP_CUSTOM_SIZE, 168);
@@ -3614,11 +3670,11 @@ mod ui_tests {
     }
 
     #[test]
-    fn the_ui_fixed_part_is_4272_bytes_and_the_record_follows() {
+    fn the_ui_fixed_part_is_4293_bytes_and_the_record_follows() {
         assert_eq!(UI_BASE_SIZE, 3189, "the v55 part");
-        assert_eq!(UI_FIXED_SIZE, 4272, "the v58 fixed part: the v57 part 4225 + the 47 map scalars (the rows are in the record)");
+        assert_eq!(UI_FIXED_SIZE, 4293, "the v59 fixed part: the v58 part 4272 + the 21 invasion bytes (the v57 part 4225 + the 47 map scalars before)");
         assert_eq!(UI_RECORD_AT, UI_FIXED_SIZE);
-        assert_eq!(UI_FIXED_SIZE - UI_BASE_SIZE, 1036 + 47, "the v57 chat part and the v58 map scalars");
+        assert_eq!(UI_FIXED_SIZE - UI_BASE_SIZE, 1036 + 47 + 21, "the v57 chat part, the v58 map scalars and the v59 invasion block");
         // At rest the record is the hover index (-1), three empty texts, and four empty lists: 4 + 3 * 4 + 4 * 4 bytes.
         assert_eq!(UiSection::none().encode().len(), UI_FIXED_SIZE + 4 + 3 * UI_TEXT_HEAD + 4 * UI_LIST_HEAD, "the v58 four list counts");
         assert_eq!(UiSection::none().players.len(), UI_PLAYER_SLOTS);
@@ -3996,13 +4052,14 @@ mod ui_v58_tests {
     #[test]
     fn the_v58_layout_offsets() {
         assert_eq!(UI_MAP_AT, UI_SIGN_INDEX_AT + 4);
-        assert_eq!(UI_RECORD_AT, UI_MAP_AT + UI_MAP_SCALARS, "the record follows the 47 map scalars");
+        assert_eq!(UI_INVASION_AT, UI_MAP_AT + UI_MAP_SCALARS, "the invasion block follows the 47 map scalars");
+        assert_eq!(UI_RECORD_AT, UI_INVASION_AT + UI_INVASION_SIZE, "the record follows the invasion block");
         assert_eq!(UI_MAP_SCALARS, 47);
         assert_eq!(UI_MAP_PLAYER_FIELDS, 9);
         assert_eq!(UI_MAP_PLAYER_ENTRY, 10, "a listed player row is a u8 slot and 9 bytes");
         assert_eq!(UI_MAP_NPC_FIELDS, 30);
         assert_eq!(UI_MAP_NPC_ENTRY, 31, "a listed NPC row is a u8 slot and 30 bytes");
-        assert_eq!(UI_FIXED_SIZE, 4272);
+        assert_eq!(UI_FIXED_SIZE, 4293);
         assert_eq!(UI_LIST_HEAD, 4);
     }
 
@@ -4198,5 +4255,68 @@ mod ui_v58_tests {
         assert_eq!(UiSection::decode(&s.encode()).unwrap(), s);
         s.pylons.push(UiPylon { x: 1, y: 2, kind: 3 });
         assert!(UiSection::decode(&s.encode()).is_err(), "one past the limit");
+    }
+}
+
+#[cfg(test)]
+mod ui_v59_tests {
+    use super::*;
+
+    #[test]
+    fn the_v59_layout_and_sizes() {
+        assert_eq!(UI_INVASION_SIZE, 21, "four i32, a u8 and a u32");
+        assert_eq!(UI_INVASION_AT, UI_MAP_AT + 47);
+        assert_eq!(UI_RECORD_AT, UI_INVASION_AT + 21);
+        assert_eq!(UI_FIXED_SIZE, 4272 + 21, "v58's 4272 plus the block");
+        // At rest: the fixed part, the hover index, three empty texts, four empty lists.
+        assert_eq!(UiSection::none().encode().len(), 4293 + 4 + 12 + 16, "4325 at rest");
+        // Worst case with empty texts: 256 player rows, 200 NPC rows, 1024 pylons and 1024 revenge markers.
+        let worst = UI_FIXED_SIZE + 4 + 12 + 4 + 256 * UI_MAP_PLAYER_ENTRY + 4 + 200 * UI_MAP_NPC_ENTRY + 4 + 1024 * UI_PYLON_ENTRY + 4 + 1024 * UI_REVENGE_ENTRY;
+        assert_eq!(worst, 30493, "the v58 worst case 30472 plus 21");
+    }
+
+    #[test]
+    fn the_rest_values_are_no_report() {
+        let s = UiSection::none();
+        assert_eq!(s.invasion, UiInvasion { progress: -1, progress_max: 0, icon: 0, wave: 0, near_invasion: false, report_counter: 0 });
+        let b = s.encode();
+        assert_eq!(&b[UI_INVASION_AT..UI_INVASION_AT + 4], &(-1i32).to_le_bytes());
+        assert!(b[UI_INVASION_AT + 4..UI_RECORD_AT].iter().all(|&x| x == 0));
+        assert_eq!(UiSection::decode(&b).unwrap(), s);
+    }
+
+    #[test]
+    fn the_block_round_trips_at_its_offsets() {
+        let mut s = UiSection::none();
+        s.invasion = UiInvasion { progress: 70, progress_max: 100, icon: 4, wave: 3, near_invasion: true, report_counter: 0x0102_0304 };
+        let b = s.encode();
+        assert_eq!(&b[UI_INVASION_AT..UI_INVASION_AT + 4], &70i32.to_le_bytes());
+        assert_eq!(&b[UI_INVASION_AT + 4..UI_INVASION_AT + 8], &100i32.to_le_bytes());
+        assert_eq!(&b[UI_INVASION_AT + 8..UI_INVASION_AT + 12], &4i32.to_le_bytes());
+        assert_eq!(&b[UI_INVASION_AT + 12..UI_INVASION_AT + 16], &3i32.to_le_bytes());
+        assert_eq!(b[UI_INVASION_AT + 16], 1);
+        assert_eq!(&b[UI_INVASION_AT + 17..UI_INVASION_AT + 21], &[4, 3, 2, 1], "little-endian counter");
+        let d = UiSection::decode(&b).unwrap();
+        assert_eq!(d.invasion, s.invasion);
+        assert_eq!(d, s);
+        // The record after the block is unchanged: the hover index is first.
+        assert_eq!(&b[UI_RECORD_AT..UI_RECORD_AT + 4], &(-1i32).to_le_bytes());
+    }
+
+    #[test]
+    fn the_counter_wraps_and_any_i32_value_is_carried() {
+        let mut s = UiSection::none();
+        s.invasion = UiInvasion { progress: i32::MIN, progress_max: -5, icon: 99, wave: i32::MAX, near_invasion: false, report_counter: u32::MAX };
+        assert_eq!(UiSection::decode(&s.encode()).unwrap(), s);
+    }
+
+    #[test]
+    fn a_near_byte_past_one_is_an_error_and_a_short_block_is_too() {
+        let mut b = UiSection::none().encode();
+        b[UI_INVASION_AT + 16] = 2;
+        assert!(UiSection::decode(&b).is_err(), "near byte 2");
+        let good = UiSection::none().encode();
+        assert!(UiSection::decode(&good[..UI_INVASION_AT + 10]).is_err(), "cut inside the block");
+        assert!(UiSection::decode_prefix(&good[..UI_RECORD_AT - 1]).is_err(), "cut inside the fixed part");
     }
 }

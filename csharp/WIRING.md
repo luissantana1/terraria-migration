@@ -49,6 +49,19 @@ The client oracle is **not** the live one — the client cannot be made bit-dete
 | `CalculateDamagePlayersTake` | compute `int difficulty = (masterMode ? 2 : (expertMode ? 1 : 0));` first, keep the body, return `Terraria.PortDiag.Rust.CalculateDamagePlayersTake(Damage, Defense, difficulty, num)` | Replacement #2 in the client arm, shadow mode. |
 | `host` only: `DoUpdate_F7_ToggleGraphicsDiagnostics()`, first statement | `Terraria.PortDiag.StressDriver.Tick();` | The scenario driver ships in that tree but nothing called it. |
 
+## Invasion report counter (snapshot v59, plan 70 "8i v59"; produced by tools/rewriter/)
+
+`Main.ReportInvasionProgress` starts with `global::Terraria.PortDiag.SimHost.InvasionReported();` in the server and the host tree. It only
+counts (the report counter in the snapshot's UI section). Re-apply to a fresh decompile, then rebuild:
+
+```
+tools/rewriter/build.sh
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode invasion-report --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode invasion-report --apply
+```
+
+A second apply changes nothing.
+
 ## Decompiler fixes, if you re-decompile
 
 Neither `decompiled-pristine` nor `decompiled-server` compiles as ILSpy emits them — 111 errors

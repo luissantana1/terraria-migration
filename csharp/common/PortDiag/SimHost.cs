@@ -442,7 +442,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 58;
+	internal const uint SnapVersion = 59;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -925,7 +925,12 @@ internal static unsafe class SimHost
 	// are strictly ascending. An inactive slot is not listed; the Rust decoder gives it the rest values (zero, or -1 heads).
 	internal const int UiMapAt = UiSignIndexAt + 4, UiMapScalars = 47, UiMapPlayerFields = 9, UiMapNpcFields = 30;
 	internal const int UiMapPlayerEntry = 1 + UiMapPlayerFields, UiMapNpcEntry = 1 + UiMapNpcFields, UiListHead = 4;
-	internal const int UiRecordAt = UiMapAt + UiMapScalars, UiFixedSize = UiRecordAt, UiTextHead = 4, UiTextMax = 16 << 20;
+	// Version 59 (plan 70 "8i v59", user decision 2026-12-17): the invasion block at UiInvasionAt, after the map scalars, 21 bytes: i32
+	// Main.invasionProgress (-1 none), i32 invasionProgressMax, i32 invasionProgressIcon, i32 invasionProgressWave, u8
+	// invasionProgressNearInvasion, u32 the report counter (InvasionReportCount: +1 each time Main.ReportInvasionProgress runs). The fixed
+	// part ends at UiRecordAt (UiFixedSize).
+	internal const int UiInvasionAt = UiMapAt + UiMapScalars, UiInvasionSize = 21;
+	internal const int UiRecordAt = UiInvasionAt + UiInvasionSize, UiFixedSize = UiRecordAt, UiTextHead = 4, UiTextMax = 16 << 20;
 	internal const int UiPylonEntry = 5, UiRevengeEntry = 12;
 	internal const byte UiMapPlayerShowDeath = 1, UiMapPlayerNotDrawn = 2;
 	internal const byte UiLocalPvpDeath = 1, UiLocalSkipAllowed = 2, UiLocalDetectCreature = 4, UiLocalStinky = 8, UiLocalMagicQuiver = 16, UiLocalSpaceGun = 32;
@@ -933,6 +938,12 @@ internal static unsafe class SimHost
 	internal const byte UiPlayerHostile = 1, UiPlayerMouseInterface = 2, UiNpcTown = 1, UiNpcHunterFriendly = 2;
 
 	private static void PutI32(byte[] b, int at, int v) { WriteU32(b, at, (uint)v); }
+
+	// Version 59: how many times Main.ReportInvasionProgress has run. The rewriter mode `invasion-report` makes that method call
+	// InvasionReported() first, in the server and host trees; the counter only counts (the game does the same work).
+	private static int _invasionReportCount;
+	internal static uint InvasionReportCount => unchecked((uint)System.Threading.Volatile.Read(ref _invasionReportCount));
+	public static void InvasionReported() { System.Threading.Interlocked.Increment(ref _invasionReportCount); }
 	private static void PutVec2(byte[] b, int at, Vector2 v) { PutF32(b, at, v.X); PutF32(b, at + 4, v.Y); }
 	// Version 58: a set Vector2? is a u8 flag 1 and two f32 at at + 1; an unset one leaves the zeros.
 	private static void PutOptVec2(byte[] b, int at, Vector2? v)
@@ -1101,6 +1112,13 @@ internal static unsafe class SimHost
 			PutI32(b, UiMapAt + 35, ball.type);
 			PutVec2(b, UiMapAt + 39, ball.Center);
 		}
+		// Version 59: the invasion block (the five statics the bar reads and the report counter).
+		PutI32(b, UiInvasionAt, Main.invasionProgress);
+		PutI32(b, UiInvasionAt + 4, Main.invasionProgressMax);
+		PutI32(b, UiInvasionAt + 8, Main.invasionProgressIcon);
+		PutI32(b, UiInvasionAt + 12, Main.invasionProgressWave);
+		b[UiInvasionAt + 16] = Main.invasionProgressNearInvasion ? (byte)1 : (byte)0;
+		WriteU32(b, UiInvasionAt + 17, InvasionReportCount);
 		// Version 56: the talk NPC and the open sign are the local player's (-1 with none); the chat text and editSign are global.
 		PutI32(b, UiTalkAt, lp != null ? lp.talkNPC : -1);
 		PutI32(b, UiSignIndexAt, sign);
