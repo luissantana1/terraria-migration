@@ -4380,3 +4380,97 @@ only). `pristine/` not edited. No C# built or run; no FNA read (not needed). `tr
 2. **"Yes, do it":** the gamepad point in the slot draw (`link_point_id`, -1 = none) wired from `slot_link_point`/`GetGamepadPointForSlot`: DONE in 9c4c2 (25 literals in `trs_ui`, not 42).
 3. No `gamepad_links` gate (matches vanilla); the owed fixture tests for the info, builder and side-icon records: DONE in 9c4c2.
 Sub-step list in build order is now 37: ... 9c4a, 9c4a2, 9c4b, 9c4c, 9c4c2, 9c4d, 9c5, 9c5b, 9c6, 9c6b, 9c6c, 9c7a, 9c7b, 9c8a, 9c8b, 9f2 (with the follow-ups 9e follow-ups, probe runs A/B).
+
+## 9c4d status (2026-12-17)
+
+Code commit c87ef76 (explicit paths: `rust/crates/trs_ui/src/loadout_buttons.rs` new, `rust/crates/trs_ui/src/lib.rs` one line).
+This status: a second commit. **Partial: only part A (loadout buttons) is done.** The other parts of 9c4d are NOT started (see
+"Parts not done"). No vanilla change, no snapshot, no input bit, no CALL op, no command kind, no dependency. `pristine/` not
+edited. No C# touched, so `tools/build-*.sh` not run. No probe, oracle, sweep or play test run. trs_input not touched.
+
+**The list (per part; the C# is `pristine/Terraria/Main.cs` unless noted)**
+
+| Part | Status | C# (lines) | Rust (module) | Link point(s) |
+|---|---|---|---|---|
+| A. loadout buttons (312+) | **DONE** (c87ef76) | `DrawLoadoutButtons` 42829-42886 | `loadout_buttons.rs` `draw_loadout_buttons` | 312, 313, 314 (centres) |
+| B. page icons (305-307, page 8) | not started | `DrawPageIcons` (SetPosition 43704, 43716, 43728) | planned `inventory_icons.rs` | 305-307 |
+| C. emote bubbles button (309) and bestiary icon (310), page 0 | not started | `DrawEmoteBubblesButton` 43271 (SetPosition 43318), `DrawBestiaryIcon` 43325 (43374) | planned `inventory_icons.rs` | 309, 310 |
+| D. defense counter (1557), page 16 | not started | `DrawDefenseCounter` 43002 (SetPosition 43076) | planned `inventory_icons.rs` | 1557 |
+| E. PvP icons (1550 and 1550 + i + 1), page 16 | not started | `DrawPVPIcons` 43556 (SetPosition 43609, 43685) | planned `equip_page_buffs.rs` or `inventory_icons.rs` | 1550, 1551+ |
+| F. EquipPage 2 buffs (9000+), page 19; `BUFFS_DRAWN`, `BUFFS_PER_COLUMN` | not started | `DrawInventory` buff block (SetPosition 42225, Shortcuts 42233-42234) | planned `equip_page_buffs.rs` | 9000 + num28 |
+| G. advisor (1570), page 16 | not started (its position block is the caller's: num41, num42) | `DrawInventory` 42308 | `achievement_advisor.rs` (draw exists) | 1570 |
+| H. stack-to-chests (301), page 0 | not started | `DrawInventory` 42733 (SetPosition 42733 area; draw 42761) | planned, no ChestStack draw in trs_ui yet | 301 |
+
+**Part A: what it is.**
+- Main.cs 42829-42886. Vanilla's draw has no gate of its own (`DrawInventory` gates it); the port keeps that.
+- Function: `draw_loadout_buttons(batch, assets, state: &mut LoadoutButtonsState, input: &LoadoutButtonsInput) -> Result<LoadoutButtonsOut, UiError>`.
+- Input (`LoadoutButtonsInput`, each field with its C# source): `inventory_top` (parameter `inventoryTop`), `demon_heart_slot_available`
+  and `master_mode_slot_available` (parameters; only the unused column height changes), `screen_width` (`screenWidth`),
+  `inventory_scale` (`inventoryScale`, 0.85 as DrawInventory sets it, Main.cs 41904), `current_loadout` (`player.CurrentLoadoutIndex`),
+  `mouse` (`MouseScreen.ToPoint()` = `(mouseX, mouseY)`, Main.cs 2830), `ignore_mouse_interface` (`PlayerInput.IgnoreMouseInterface`),
+  `mouse_text` (`mouseText`), `mouse_left` and `mouse_left_release` (`mouseLeft`, `mouseLeftRelease`).
+- Out (`LoadoutButtonsOut`): `mouse_interface` (`player.mouseInterface = true`, cs 42857), `play_tick_sound` (`DoStatefulTickSound`
+  int version, Main.cs 3345: sound 12 when the flag moves onto a loadout), `hover_text` (`MouseText("Loadout N")`, en-US keys
+  `Loadout1`-`Loadout3`), `switch_loadout` (`TrySwitchingLoadout(i)` on a click; NOT performed), `link_points` (three
+  `LinkPointOut { id: 312 + i, position: centre }`, cs 42882).
+- Client-kept state: `LoadoutButtonsState { mouse_over: i32 }` (`loadoutMouseOver`, default -1). This is a client-kept UI-only
+  value (no snapshot field, no input bit).
+- Draw ops: texture `Images/Extra_259` (`TextureAssets.Extra[259]`, cs 42838), frame `Texture2D.Frame(3, 3, frameX, i)` (Utils.cs
+  1389: width / 3, height / 3), `frameX` 1 for the current loadout else 0, colour white, origin = frame size / 2, scale 1, at the
+  button centre; hover adds frame (2, i) in `OurFavoriteColor` (255, 231, 69) (Main.cs 886).
+- Not ported on purpose: `GetLoadoutColor` and the `Color.Lerp` of the hovered button (Main.cs 42847-42849): computed and never
+  drawn in vanilla (the draw uses White and OurFavoriteColor), so no hue function is needed.
+- Geometry check (cited in the code): screen 1152, inventory top 100: x = 1108, bar y 100, button i = (1112, 100 + 36 i, 32, 32),
+  centres (1128, 116 + 36 i). XNA `Contains` (right and bottom outside).
+- Texture size: the real `Extra_259` size is not in this checkout; the tests use a 96 x 96 fixture (3 frames of 32 x 32). The hand
+  values are in the frame arithmetic, so they hold for any sheet of 3 x 3 frames, but the origin and source rectangles would change
+  with the real size. Owed: check the real size once the asset path is loaded.
+
+**Files**
+- `rust/crates/trs_ui/src/loadout_buttons.rs` (new, about 330 lines with 10 tests).
+- `rust/crates/trs_ui/src/lib.rs`: `pub mod loadout_buttons;`.
+
+**Tests (`timeout 100 cargo test --release --lib -p <crate>`)**
+- `trs_ui` lib: 1215 passed, 0 failed (1205 before, +10 `loadout_buttons::tests`): centres and ids; the stored values at 1.0, 1.5,
+  2.0 (`(1128, 152)` -> `(1128, 152)`, `(1692, 228)`, `(2256, 304)`); optional rows do not move the buttons; idle draw records; hover
+  text, sound and highlight; right and bottom edges; click asks for the switch and no sound when leaving; ignored mouse; an earlier
+  mouse text suppresses the text only; current-loadout frame column.
+- `trs_client` lib: 158 passed, 0 failed (unchanged; no caller uses the new module yet).
+- `cargo build --release --workspace` (from `rust/`): finished, exit 0.
+
+**Not run:** probes (the T3 dump of these producers against vanilla's `SetPosition` lines, owed in the final probe pass), C# builds
+(no C# changed), oracle, sweep, play test.
+
+**Caller inputs and outputs (for 10a; the call order)**
+1. Each frame, inside `DrawInventory`'s own gate (vanilla's call site, Main.cs 42885-42886 area), build `LoadoutButtonsInput` from
+   the Main and player fields above (mouse from `Main.mouseX/mouseY`, `mouseText` and `mouseLeft`/`mouseLeftRelease` at that point
+   of the frame, because vanilla reads them in order).
+2. `draw_loadout_buttons(batch, assets, &mut state, &input)`.
+3. If `out.mouse_interface`: set `player.mouseInterface`. If `out.hover_text`: `MouseText` (and set `mouseText = true`).
+   If `out.play_tick_sound`: `SoundEngine.PlaySound(12)` (8h). If `out.switch_loadout`: `player.TrySwitchingLoadout(n)` (the player
+   sim's command path, plan 70).
+4. For each `out.link_points`: `trs_client::link_points::link_points_to_navigator(&link_points, &mut nav, ui_scale)` (trs_client,
+   9c4c2) so that `UILinkPointNavigator.SetPosition` stores `position * UIScale`.
+5. Client state: keep `LoadoutButtonsState` across frames.
+
+**Parts not done (9c4d continues; the next stop is this list, in this order: B, C, D, E, F, G, H)**
+- The C# line ranges and SetPosition lines are in the table above. Each part needs its own input struct (every field with its C#
+  line), out values (clicks as out values, sounds as out values), the draw ops (texture names: `Images/UI/...` or `Images/Extra_N`
+  as the neighbouring draws name them), the client-kept state and a test set at 1.0, 1.5, 2.0 with hand-derived records.
+- Parts B-E need the page icon and PvP textures; F needs the buff textures (`TextureAssets.Buff`) and the EquipPage 2 buff loop
+  (Main.cs 42180-42240, not read yet); G needs the DrawInventory position block (num41, num42) as an input (decision needed:
+  pass them as the advisor's inputs, as 9c4c said); H needs `TextureAssets.ChestStack` (4 frames) and the `QuickStackAllChests`
+  and mode-cycle out events (`Player.Settings.CycleQuickStackMode`, sounds 12 and 10, `SaveSettings`).
+- None of B-H needs a snapshot field, a new command kind or an input bit so far (the reads listed are inputs of the draw).
+  No STOP condition was hit; I stopped for the size of the pass, not for a blocker.
+
+**Gaps and open questions**
+1. The real `Extra_259` size (see Files above): checked against the asset once a loaded asset set exists.
+2. The loadout buttons' `switch_loadout` is an out value, so the click is performed by the caller. Vanilla does not reset
+   `mouseLeftRelease` in this block (cs 42866-42869); the port does not either, as vanilla.
+3. The records are unconditional (no gamepad guard), as 9c4c decided.
+
+**Vanilla differences:** none intended.
+
+**Handoff**
+- Next: parts B-H of 9c4d, in the order above. Part A is complete and tested; its caller steps are listed above for 10a.
