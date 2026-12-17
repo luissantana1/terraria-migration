@@ -1,0 +1,457 @@
+//! Plan 71, 9e1: the click router. It turns the mouse state of a tick and the hovered slot into command records (kinds 2-7 for
+//! the owner's inventory and kind 9 for the sort button), following the branch order of vanilla's `ItemSlot.LeftClick`,
+//! `ItemSlot.RightClick` and `ItemSlot.OverrideLeftClick` (pristine `UI/ItemSlot.cs` 702-740, 886-925, 1614-1680).
+//!
+//! The router decides only which record the C# branch would start (the kind is the client's choice in the wire design:
+//! kinds A, D, E); the branch bodies run in the sim. The flags carry the C# booleans as they are (`mouseLeft`,
+//! `mouseLeftRelease`, `Main.cursorOverride`, the pending check), so the sim re-derives the edge.
+//!
+//! Client-kept clocks (UI only, not in the snapshot, list in the status): [`ClickClocks`] (`Main.mouseLeftRelease`,
+//! `Main.mouseRightRelease`). `Main.stackSplit`, `stackDelay` and `superFastStack` are [`crate::item_inputs::StackSplitClocks`],
+//! `Main.cursorOverride` is a caller value (set by the hover code, `ItemSlot.OverrideHover`).
+
+use terraria_rs::player::u56_slot::*;
+use trs_input::raw_input::RawInput;
+use trs_input::xna_gen::Keys;
+use trs_ui::inworld::{InventorySortOut, INVENTORY_SORT_POS, INVENTORY_SORT_SIZE};
+
+use crate::item_inputs::{slot_alt_record, slot_equip_record, slot_left_record, slot_right_record, slot_toggle_record, StackSplitClocks};
+use crate::senders::{inv_sort_record, CommandQueue};
+
+/// `Main.mouseLeftRelease` (Main.cs 1764) and `Main.mouseRightRelease` (Main.cs 1766): the buttons were NOT held at the end of the
+/// last draw. A press is `mouseLeft && mouseLeftRelease`, so it is an edge: held now, free at the last draw. The static bools start
+/// `false` (no press before the first draw).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ClickClocks {
+    pub mouse_left_release: bool,
+    pub mouse_right_release: bool,
+}
+
+impl ClickClocks {
+    /// The end of `Main.DoDraw`'s normal path (Main.cs 63830-63838): `mouseLeftRelease = !mouseLeft`, `mouseRightRelease = !mouseRight`.
+    /// The UI-only and fullscreen-map returns (63508, 63546) set the same values.
+    pub fn end_draw(&mut self, mouse_left: bool, mouse_right: bool) {
+        self.mouse_left_release = !mouse_left;
+        self.mouse_right_release = !mouse_right;
+    }
+
+    /// The pause path (Main.cs 17323-17324): both release flags are cleared while the game is paused.
+    pub fn pause(&mut self) {
+        self.mouse_left_release = false;
+        self.mouse_right_release = false;
+    }
+
+    /// `mouseLeft && mouseLeftRelease`: a left press edge this tick.
+    pub fn left_press(&self, mouse_left: bool) -> bool {
+        mouse_left && self.mouse_left_release
+    }
+
+    /// `mouseRight && mouseRightRelease`: a right press edge this tick.
+    pub fn right_press(&self, mouse_right: bool) -> bool {
+        mouse_right && self.mouse_right_release
+    }
+
+    /// `mouseLeftRelease = false` after a click the UI consumed (the sort button, Main.cs 42778-42780).
+    pub fn consume_left(&mut self) {
+        self.mouse_left_release = false;
+    }
+}
+
+/// The buttons as the router reads them from the raw device state: index 0 is XNA's left, 1 the right. Vanilla's `mouseLeft` is
+/// `Triggers.Current.MouseLeft` (PlayerInput.cs 905), which also holds the bound keys; the 9f1 harness passes that value instead.
+pub fn mouse_buttons(raw: &RawInput) -> (bool, bool) {
+    (raw.mouse.buttons[0], raw.mouse.buttons[1])
+}
+
+/// `requests` bit 15 (`Keyboard` shift, `Main.keyState.PressingShift()`): either shift key.
+pub fn shift_held(keys: &[Keys]) -> bool {
+    keys.iter().any(|k| matches!(k, Keys::LeftShift | Keys::RightShift))
+}
+
+/// `requests` bit 16 (`Main.keyState.PressingControl()`): either control key.
+pub fn control_held(keys: &[Keys]) -> bool {
+    keys.iter().any(|k| matches!(k, Keys::LeftControl | Keys::RightControl))
+}
+
+/// The facts of the hovered item that the C# branch tests (`inv[slot]` and the item sets). The caller reads them from the
+/// owner's inventory row (`item_inputs::SlotInput`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SlotFacts {
+    pub stack: i32,
+    /// `inv[slot].CanBeEquipped()`.
+    pub can_be_equipped: bool,
+    /// `inv[slot].dye > 0`.
+    pub dye: bool,
+    /// `ItemID.Sets.OpenableBag[inv[slot].type]`.
+    pub openable_bag: bool,
+    /// `ItemID.Sets.HasItemSwap[inv[slot].type]`.
+    pub has_item_swap: bool,
+    /// `canFavoriteAt[context]`.
+    pub can_favorite: bool,
+    /// `canItemSwapAt[context]`.
+    pub can_item_swap_at: bool,
+}
+
+/// The per-tick inputs of one slot's click routing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RouteInput {
+    /// The slot the mouse is over (`ItemSlot.Handle` runs on it). Only contexts 0 and 2 (the owner's inventory) are routed.
+    pub context: i32,
+    pub slot: i32,
+    pub facts: SlotFacts,
+    /// `Main.mouseLeft` and `Main.mouseRight` (the trigger readings of this tick).
+    pub mouse_left: bool,
+    pub mouse_right: bool,
+    /// `Main.cursorOverride` (set by `ItemSlot.OverrideHover`; -1 when none).
+    pub cursor_override: i32,
+    /// `requests` bits 15 and 16 (decision 36).
+    pub shift_held: bool,
+    pub control_held: bool,
+    /// `PlayerInput.UsingGamepadUI`.
+    pub gamepad_ui: bool,
+    /// `Main.LocalPlayerHasPendingInventoryActions()`.
+    pub pending_actions: bool,
+    /// `Main.mouseItem.IsAir || !Item.CanStack(inv[slot], Main.mouseItem)`.
+    pub mouse_item_cannot_stack: bool,
+    /// `player.itemAnimation != 0` (LeftClick) or `> 0` (RightClick; the flag is the same test for both here).
+    pub item_animation: bool,
+    /// `player.itemTime != 0` (LeftClick).
+    pub item_time: bool,
+    /// `Main.mouseItem.FitsAmmoSlot()` (context 2).
+    pub mouse_fits_ammo: bool,
+    /// `tileEntityAnchor.IsInValidUseTileEntity() && ShiftInUse` (OverrideLeftClick's first branch).
+    pub shift_tile_entity: bool,
+    /// A chest, the shop, the research menu, the reforge menu or the guide craft menu is open (kind D's `SLOT_ALT_FLAG_MENU`).
+    pub menu_open: bool,
+    /// `Main.IsJourneyMode` (kind D's `SLOT_ALT_FLAG_JOURNEY`).
+    pub journey: bool,
+}
+
+/// The router. It holds the client-kept click clocks; the stack-split clocks are passed in (they belong to the draw).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ClickRouter {
+    pub clocks: ClickClocks,
+}
+
+/// `Main.cursorOverride` values that make `ItemSlot.OverrideLeftClick` act (vanilla: 2, 3, 6, 7, 8, 9, 10). The host declines
+/// a release with them (`SLOT_L_FLAG_OVERRIDE_CURSOR`).
+fn cursor_override_acts(cursor: i32) -> bool {
+    matches!(cursor, 2 | 3 | 6 | 7 | 8 | 9 | 10)
+}
+
+impl ClickRouter {
+    /// Routes the hovered slot's clicks for this tick and pushes the records into `q`. Returns the number pushed.
+    ///
+    /// Left (`LeftClick`, every tick while the slot is hovered, because vanilla's `Handle` calls it every frame): on a press
+    /// edge with `cursorOverride == 3` and a favouritable item, kind A (`SLOT_TOGGLE`); with `cursorOverride == 6`, kind D
+    /// (`SLOT_ALT`, trash); with `cursorOverride == 2` the click is the chat's (`ChatManager.AddChatText`), which is not routed
+    /// (no record); otherwise kind B (`SLOT_LEFT`).
+    ///
+    /// Right (`RightClick`, every tick while hovered: its `newAndShiny` clear runs before the button test): kind E when the
+    /// equipment branch applies to context 0 (`stack == 1`, equippable or dyed, mouse item cannot stack, no bag, no item swap,
+    /// not the gamepad UI), else kind C (`SLOT_RIGHT`) with the stack-split clocks.
+    pub fn route_slot(&mut self, r: &RouteInput, clocks: &StackSplitClocks, q: &mut CommandQueue) -> usize {
+        if r.context != 0 && r.context != 2 {
+            return 0;
+        }
+        let f = r.facts;
+        let left_edge = self.clocks.left_press(r.mouse_left);
+        let mut pushed = 0;
+
+        // Left.
+        let left_flags_common = (if r.mouse_left { SLOT_L_FLAG_MOUSE_LEFT } else { 0 })
+            | (if self.clocks.mouse_left_release { SLOT_L_FLAG_MOUSE_LEFT_RELEASE } else { 0 })
+            | (if r.pending_actions { SLOT_L_FLAG_PENDING } else { 0 });
+        if left_edge && r.cursor_override == 3 && f.can_favorite {
+            let flags = (if r.mouse_left { SLOT_T_FLAG_MOUSE_LEFT } else { 0 })
+                | (if self.clocks.mouse_left_release { SLOT_T_FLAG_MOUSE_LEFT_RELEASE } else { 0 })
+                | (if r.pending_actions { SLOT_T_FLAG_PENDING } else { 0 })
+                | SLOT_T_FLAG_CAN_FAVORITE;
+            q.push(slot_toggle_record(r.context, r.slot, flags));
+            pushed += 1;
+        } else if left_edge && r.cursor_override == 6 {
+            let flags = (if r.mouse_left { SLOT_ALT_FLAG_MOUSE_LEFT } else { 0 })
+                | (if self.clocks.mouse_left_release { SLOT_ALT_FLAG_MOUSE_LEFT_RELEASE } else { 0 })
+                | (if r.pending_actions { SLOT_ALT_FLAG_PENDING } else { 0 })
+                | (if r.menu_open { SLOT_ALT_FLAG_MENU } else { 0 })
+                | (if r.shift_tile_entity { SLOT_ALT_FLAG_SHIFT_TILE_ENTITY } else { 0 })
+                | (if r.journey { SLOT_ALT_FLAG_JOURNEY } else { 0 });
+            q.push(slot_alt_record(r.context, r.slot, SLOT_ALT_ACTION_TRASH, flags));
+            pushed += 1;
+        } else if left_edge && r.cursor_override == 2 {
+            // Shift-click chat link: a client effect (no record). Step 8e2m owns the chat text.
+        } else {
+            let flags = left_flags_common
+                | (if r.mouse_fits_ammo && r.context == 2 { SLOT_L_FLAG_MOUSE_FITS_AMMO } else { 0 })
+                | (if cursor_override_acts(r.cursor_override) { SLOT_L_FLAG_OVERRIDE_CURSOR } else { 0 })
+                | (if r.shift_tile_entity { SLOT_L_FLAG_SHIFT_TILE_ENTITY } else { 0 })
+                | (if r.shift_held { SLOT_L_FLAG_SHIFT_HELD } else { 0 })
+                | (if r.control_held { SLOT_L_FLAG_CONTROL_HELD } else { 0 });
+            q.push(slot_left_record(r.context, r.slot, flags));
+            pushed += 1;
+        }
+
+        // Right.
+        let openable_here = r.context == 0 && f.openable_bag && !r.gamepad_ui;
+        let swap_here = !r.gamepad_ui && f.can_item_swap_at && f.stack == 1 && f.has_item_swap;
+        let equip_here = r.context == 0
+            && !r.gamepad_ui
+            && r.mouse_item_cannot_stack
+            && !openable_here
+            && !swap_here
+            && f.stack == 1
+            && (f.can_be_equipped || f.dye);
+        if equip_here {
+            let flags = (if r.mouse_right { SLOT_E_FLAG_MOUSE_RIGHT } else { 0 })
+                | (if self.clocks.mouse_right_release { SLOT_E_FLAG_MOUSE_RIGHT_RELEASE } else { 0 })
+                | (if r.pending_actions { SLOT_E_FLAG_PENDING } else { 0 })
+                | (if r.mouse_item_cannot_stack { SLOT_E_FLAG_MOUSE_CANNOT_STACK } else { 0 })
+                | (if openable_here { SLOT_E_FLAG_OPENABLE_BAG } else { 0 })
+                | (if swap_here { SLOT_E_FLAG_ITEM_SWAP } else { 0 })
+                | SLOT_E_FLAG_EQUIP
+                | (if r.item_animation { SLOT_E_FLAG_ITEM_ANIMATION } else { 0 });
+            q.push(slot_equip_record(0, r.slot, flags));
+        } else {
+            let flags = (if r.mouse_right { SLOT_FLAG_MOUSE_RIGHT } else { 0 })
+                | (if self.clocks.mouse_right_release { SLOT_FLAG_MOUSE_RIGHT_RELEASE } else { 0 })
+                | (if r.gamepad_ui { SLOT_FLAG_GAMEPAD_UI } else { 0 })
+                | (if r.pending_actions { SLOT_FLAG_PENDING_ACTIONS } else { 0 })
+                | (if f.can_item_swap_at { SLOT_FLAG_CAN_ITEM_SWAP_AT } else { 0 })
+                | (if f.openable_bag { SLOT_FLAG_OPENABLE_BAG } else { 0 })
+                | (if f.has_item_swap { SLOT_FLAG_HAS_ITEM_SWAP } else { 0 })
+                | (if f.can_be_equipped { SLOT_FLAG_CAN_BE_EQUIPPED } else { 0 });
+            q.push(slot_right_record(r.context, r.slot, flags, clocks));
+        }
+        pushed + 1
+    }
+
+    /// The sort button (`Main.DrawInventory` 42771-42796): on a press inside the 30 x 30 box at (534, 244) (inclusive, vanilla's
+    /// test) with the gate open (`out.drawn`, `!ignore_mouse_interface`), the click consumes the left release flag unless
+    /// `pending_actions` holds (vanilla's hover needs `!pending`, so then no click runs), and kind 9 is pushed with the pending flag.
+    /// Returns true when a record was pushed.
+    pub fn route_inventory_sort(&mut self, out: &InventorySortOut, mouse: [i32; 2], mouse_left: bool, ignore_mouse_interface: bool, pending_actions: bool, q: &mut CommandQueue) -> bool {
+        if !out.drawn || !self.clocks.left_press(mouse_left) {
+            return false;
+        }
+        let [x, y] = INVENTORY_SORT_POS;
+        let s = INVENTORY_SORT_SIZE;
+        let [mx, my] = mouse;
+        let inside = mx >= x && mx <= x + s && my >= y && my <= y + s;
+        if !inside || ignore_mouse_interface {
+            return false;
+        }
+        if !pending_actions {
+            self.clocks.consume_left();
+        }
+        q.push(inv_sort_record(pending_actions));
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use terraria_rs::player::{PlayerLocalCommand, PLAYER_LOCAL_CMD_INV_SORT};
+
+    fn held_clocks() -> ClickRouter {
+        // A draw ended with the left and right buttons free: the next press is an edge.
+        let mut r = ClickRouter::default();
+        r.clocks.end_draw(false, false);
+        r
+    }
+
+    fn base(context: i32, slot: i32) -> RouteInput {
+        RouteInput {
+            context,
+            slot,
+            facts: SlotFacts { stack: 5, ..Default::default() },
+            mouse_left: false,
+            mouse_right: false,
+            cursor_override: -1,
+            shift_held: false,
+            control_held: false,
+            gamepad_ui: false,
+            pending_actions: false,
+            mouse_item_cannot_stack: false,
+            item_animation: false,
+            item_time: false,
+            mouse_fits_ammo: false,
+            shift_tile_entity: false,
+            menu_open: false,
+            journey: false,
+        }
+    }
+
+    /// The first record of the tick (the left one: `route_slot` pushes it before the right one).
+    fn first(q: &mut CommandQueue) -> PlayerLocalCommand {
+        let mut pl = terraria_rs::player::PlayerLocalInput::default();
+        assert!(q.fill(&mut pl) >= 1, "at least the left record");
+        pl.commands[0]
+    }
+
+    #[test]
+    fn the_clocks_make_a_press_an_edge_only_after_a_free_draw() {
+        let mut c = ClickClocks::default();
+        assert!(!c.left_press(true), "no press before the first draw (the static starts false)");
+        c.end_draw(false, false);
+        assert!(c.left_press(true), "held now, free at the last draw");
+        assert!(!c.left_press(false));
+        c.end_draw(true, false);
+        assert!(!c.left_press(true), "still held at the last draw: a hold, not a press");
+        c.end_draw(false, false);
+        assert!(c.left_press(true), "a second press after a release is a new edge (no double-click window in vanilla)");
+        c.consume_left();
+        assert!(!c.left_press(true), "a consumed click is not a press again this frame");
+        c.pause();
+        assert_eq!(c, ClickClocks { mouse_left_release: false, mouse_right_release: false });
+    }
+
+    #[test]
+    fn a_plain_left_press_is_kind_b_with_the_flags_of_the_booleans() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let mut r = base(0, 12);
+        r.mouse_left = true;
+        r.shift_held = true;
+        let n = router.route_slot(&r, &StackSplitClocks::default(), &mut q);
+        assert_eq!(n, 2, "the left record and the right record (kind C, no button)");
+        let got = first(&mut q);
+        let flags = SLOT_L_FLAG_MOUSE_LEFT | SLOT_L_FLAG_MOUSE_LEFT_RELEASE | SLOT_L_FLAG_SHIFT_HELD;
+        assert_eq!(got, slot_left_record(0, 12, flags), "the item_inputs builder with the same fixture");
+    }
+
+    #[test]
+    fn the_favourite_click_is_kind_a_and_needs_the_edge_and_the_cursor() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let mut r = base(0, 3);
+        r.mouse_left = true;
+        r.cursor_override = 3;
+        r.facts.can_favorite = true;
+        router.route_slot(&r, &StackSplitClocks::default(), &mut q);
+        let got = first(&mut q);
+        let flags = SLOT_T_FLAG_MOUSE_LEFT | SLOT_T_FLAG_MOUSE_LEFT_RELEASE | SLOT_T_FLAG_CAN_FAVORITE;
+        assert_eq!(got, slot_toggle_record(0, 3, flags));
+
+        // Held (no edge): the favourite toggle does not run; kind B with the override flag, the host declines the release.
+        router.clocks.consume_left();
+        let mut q2 = CommandQueue::new();
+        router.route_slot(&r, &StackSplitClocks::default(), &mut q2);
+        let held = first(&mut q2);
+        assert_eq!({ held.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_LEFT);
+        assert_eq!({ held.ints }[2] & SLOT_L_FLAG_OVERRIDE_CURSOR, SLOT_L_FLAG_OVERRIDE_CURSOR);
+    }
+
+    #[test]
+    fn the_trash_click_is_kind_d_with_action_six() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let mut r = base(2, 40);
+        r.mouse_left = true;
+        r.cursor_override = 6;
+        r.menu_open = true;
+        router.route_slot(&r, &StackSplitClocks::default(), &mut q);
+        let got = first(&mut q);
+        let flags = SLOT_ALT_FLAG_MOUSE_LEFT | SLOT_ALT_FLAG_MOUSE_LEFT_RELEASE | SLOT_ALT_FLAG_MENU;
+        assert_eq!(got, slot_alt_record(2, 40, SLOT_ALT_ACTION_TRASH, flags));
+    }
+
+    #[test]
+    fn the_chat_click_pushes_nothing() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let mut r = base(0, 1);
+        r.mouse_left = true;
+        r.cursor_override = 2;
+        // The left press pushes nothing; the right button is not held, so the right record is the plain kind C.
+        assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q), 1);
+        let got = first(&mut q);
+        assert_eq!({ got.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_RIGHT);
+    }
+
+    #[test]
+    fn a_right_click_is_kind_c_with_the_stack_split_clocks() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let mut r = base(0, 12);
+        r.mouse_right = true;
+        let clocks = StackSplitClocks { stack_split: 7, stack_delay: 5, super_fast_stack: 2, ..StackSplitClocks::default() };
+        router.route_slot(&r, &clocks, &mut q);
+        let mut pl = terraria_rs::player::PlayerLocalInput::default();
+        assert_eq!(q.fill(&mut pl), 2, "the left record (no button) and the right record");
+        let right = pl.commands[1];
+        assert_eq!({ right.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_RIGHT);
+        let expect = slot_right_record(0, 12, SLOT_FLAG_MOUSE_RIGHT | SLOT_FLAG_MOUSE_RIGHT_RELEASE, &clocks);
+        assert_eq!({ right.ints }, { expect.ints });
+    }
+
+    #[test]
+    fn an_equippable_single_item_with_a_free_mouse_item_is_kind_e() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let mut r = base(0, 12);
+        r.mouse_right = true;
+        r.mouse_item_cannot_stack = true;
+        r.facts = SlotFacts { stack: 1, can_be_equipped: true, ..Default::default() };
+        router.route_slot(&r, &StackSplitClocks::default(), &mut q);
+        let mut pl = terraria_rs::player::PlayerLocalInput::default();
+        q.fill(&mut pl);
+        let right = pl.commands[1];
+        assert_eq!({ right.kind }, terraria_rs::player::PLAYER_LOCAL_CMD_SLOT_EQUIP);
+        let flags = SLOT_E_FLAG_MOUSE_RIGHT | SLOT_E_FLAG_MOUSE_RIGHT_RELEASE | SLOT_E_FLAG_MOUSE_CANNOT_STACK | SLOT_E_FLAG_EQUIP;
+        assert_eq!({ right.ints }, { slot_equip_record(0, 12, flags).ints });
+    }
+
+    #[test]
+    fn contexts_other_than_the_owner_inventory_push_nothing() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let mut r = base(5, 1);
+        r.mouse_left = true;
+        r.mouse_right = true;
+        assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q), 0);
+        assert!(q.is_empty());
+    }
+
+    #[test]
+    fn the_sort_button_pushes_kind_9_on_a_press_in_the_box_and_consumes_the_release() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let out = InventorySortOut { drawn: true, ..Default::default() };
+        // Outside the box: nothing, and the release is kept.
+        assert!(!router.route_inventory_sort(&out, [0, 0], true, false, false, &mut q));
+        assert!(router.clocks.mouse_left_release);
+        // Inside the box at the inclusive corner (534, 244), a press edge: kind 9, release consumed.
+        assert!(router.route_inventory_sort(&out, [534, 244], true, false, false, &mut q));
+        assert!(!router.clocks.mouse_left_release, "the click consumed the release (Main.cs 42778)");
+        // Held on the next tick (no edge): nothing.
+        assert!(!router.route_inventory_sort(&out, [534, 244], true, false, false, &mut q));
+        let mut pl = terraria_rs::player::PlayerLocalInput::default();
+        assert_eq!(q.fill(&mut pl), 1);
+        assert_eq!({ pl.commands[0].kind }, PLAYER_LOCAL_CMD_INV_SORT);
+        assert_eq!({ pl.commands[0].ints }[0], 0);
+    }
+
+    #[test]
+    fn a_sort_click_with_pending_actions_keeps_the_release_and_flags_the_record() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let out = InventorySortOut { drawn: true, ..Default::default() };
+        assert!(router.route_inventory_sort(&out, [540, 250], true, false, true, &mut q));
+        assert!(router.clocks.mouse_left_release, "vanilla does not reach the click with pending actions");
+        let mut pl = terraria_rs::player::PlayerLocalInput::default();
+        q.fill(&mut pl);
+        assert_eq!({ pl.commands[0].ints }[0], SLOT_FLAG_PENDING_ACTIONS);
+    }
+
+    #[test]
+    fn the_sort_button_is_closed_when_the_gate_or_the_mouse_interface_says_so() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let closed = InventorySortOut { drawn: false, ..Default::default() };
+        assert!(!router.route_inventory_sort(&closed, [534, 244], true, false, false, &mut q));
+        let open = InventorySortOut { drawn: true, ..Default::default() };
+        assert!(!router.route_inventory_sort(&open, [534, 244], true, true, false, &mut q), "IgnoreMouseInterface");
+        assert!(q.is_empty());
+    }
+}

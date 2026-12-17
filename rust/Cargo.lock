@@ -508,6 +508,7 @@ dependencies = [
  "terraria_rs",
  "trs_assets",
  "trs_audio",
+ "trs_input",
  "trs_platform",
  "trs_present",
  "trs_render",

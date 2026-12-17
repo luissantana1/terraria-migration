@@ -3,6 +3,7 @@
 
 pub mod audio;
 pub mod audio_adapt;
+pub mod click_router;
 pub mod background;
 pub mod content;
 pub mod effects;
@@ -20,6 +21,7 @@ pub mod png;
 pub mod sound_effects;
 pub mod sound_effects_gen;
 pub mod proj_ported_draw;
+pub mod senders;
 pub mod projectiles;
 pub mod players;
 pub mod world_view;
