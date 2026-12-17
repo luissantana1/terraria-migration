@@ -217,6 +217,12 @@ pub fn format_tick(t: &RawTick) -> String {
     out
 }
 
+/// The mode tail of a dump line, as the probe appends it (`InputProbe.cs` 160-162): ` mode=<n> cursor=<n> writing=<0|1>`.
+/// The values come from `PlayerInput` after `UpdateInput` (plan 71, 9a4b); this sub-step only fixes the spelling.
+pub fn format_mode_fields(mode: i32, cursor: i32, writing: bool) -> String {
+    format!(" mode={} cursor={} writing={}", mode, cursor, u8::from(writing))
+}
+
 /// The dump for a whole script: one line per tick, each ending in a newline.
 pub fn format_dump(ticks: &[RawTick]) -> String {
     let mut out = String::new();
@@ -356,5 +362,16 @@ mod tests {
             let ticks = parse_script(text).unwrap();
             assert_eq!(ticks.len(), 10, "each example script is 10 ticks");
         }
+    }
+}
+
+#[cfg(test)]
+mod mode_field_tests {
+    use super::format_mode_fields;
+
+    #[test]
+    fn mode_tail_has_the_probe_spelling() {
+        assert_eq!(format_mode_fields(4, 1, true), " mode=4 cursor=1 writing=1");
+        assert_eq!(format_mode_fields(0, 0, false), " mode=0 cursor=0 writing=0");
     }
 }
