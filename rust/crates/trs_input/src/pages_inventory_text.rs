@@ -104,6 +104,10 @@ pub struct SlotView {
     pub items: HashMap<(SlotArray, i32), SlotItem>,
     /// The static single-item array (`singleSlotArray[0]`, `SlotArray::Null`).
     pub single: SlotItem,
+    /// Whether `singleSlotArray[0]` has been assigned (vanilla starts it null: `ItemSlot.Initialize`, `new Item[1]`). The short
+    /// overload returns "" while it is null (`inv[slot] == null`, ItemSlot.cs 3983-3990); the probe's first single-item call
+    /// sets it (probe pass E1b: the base row's page 9 late text is empty in vanilla for this reason).
+    pub single_set: bool,
     /// `Main.LocalPlayer.trashItem` (the `ref` overload of context 6, cs 302-303 of the page 0 `value3`).
     pub trash: SlotItem,
     /// `Main.reforgeItem` (the `ref` overload of context 5, page 5 cs 879). Added by 9c5.
@@ -190,6 +194,11 @@ impl ItemInstructionHost for SlotView {
 
     fn set_single_item(&mut self, item: SlotItem) {
         self.single = item;
+        self.single_set = true;
+    }
+
+    fn single_item_set(&self) -> bool {
+        self.single_set
     }
 
     fn hide_visible_accessory(&self, slot: i32) -> bool {
@@ -242,15 +251,15 @@ impl ItemInstructionHost for SlotView {
 
     fn swap_equip_slot(&mut self, array: SlotArray, context: i32, slot: i32) {
         self.actions.push(ItemAction::SwapEquipSlot { array, context, slot });
-        // The exchange of `inv[slot]` and `Main.mouseItem` (the view's part of `SwapEquip`).
-        let old = self.item(array, slot);
-        let mouse = self.mouse.clone();
+        // Vanilla `SwapEquip(inv, context, slot)` (ItemSlot.cs 3295-3420) moves the item into the player's equipment
+        // (ArmorSwap, EquipSwap, DyeSwap); the view models no equipment, so the slot takes air and the mouse is untouched
+        // (probe pass E1b: the earlier exchange with the mouse did not match vanilla's fixture 03).
         if array == SlotArray::Null {
-            self.single = mouse;
+            self.single = SlotItem::default();
+            self.single_set = true;
         } else {
-            self.items.insert((array, slot), mouse);
+            self.items.insert((array, slot), SlotItem::default());
         }
-        self.mouse = old;
     }
 
     fn toggle_favorited(&mut self, array: SlotArray, slot: i32) {
@@ -690,20 +699,17 @@ mod tests {
         assert!(e.host.out.slot_effects.is_empty());
     }
 
-    /// State 4: as state 3 with Grapple pressed: the swap (the mouse now holds the weapon), the lock and the revert, and
-    /// Drop Item because the mouse is no longer air (cs 4038-4043, 4389-4393).
+    /// State 4: as state 3 with Grapple pressed: SwapEquip moves the weapon into the equipment (the slot is air, the mouse
+    /// stays air), the lock and the revert, and no Drop Item since the mouse is air (cs 4038-4043, 4389-4393; probe pass E1b).
     #[test]
     fn point_0_weapon_with_grapple_pressed_swaps_and_locks() {
         let mut page = inventory_page(&new_page_host());
         let mut v = view();
         v.items.insert((SlotArray::Inventory, 0), equip(2));
         let mut e = env(v, &["Grapple"]);
-        assert_eq!(
-            point(&mut page, &mut e, 0),
-            "[MouseLeft]: Take   [Grapple]: Equip   [SmartCursor]: Favorite   [SmartSelect]: Drop Item   "
-        );
+        assert_eq!(point(&mut page, &mut e, 0), "[MouseLeft]: Take   [Grapple]: Equip   [SmartCursor]: Favorite   ");
         assert_eq!(e.host.out.slot_effects, lock_revert("Grapple"));
-        assert_eq!(e.host.text.items.mouse, equip(2));
+        assert_eq!(e.host.text.items.mouse, SlotItem::default());
         assert_eq!(e.host.text.items.item(SlotArray::Inventory, 0), SlotItem::default());
         assert!(e.host.text.items.actions.contains(&ItemAction::SwapEquipSlot { array: SlotArray::Inventory, context: 0, slot: 0 }));
     }

@@ -12,8 +12,9 @@
 
 use crate::links_initializer::{corner_wrap_from_left_to_right, LinkHost, SOUND_SLIDER};
 use crate::pages_containers::{
-    command, craft_slot_text, page_line, pip_or_craft_late_text, point_text, ref_item_text, RefItem,
+    command, context_text, craft_slot_text, page_line, pip_or_craft_late_text, point_text, ref_item_text, RefItem,
 };
+use crate::pages_inventory_text::{inventory_line, mouse_left_text};
 use crate::pages_inventory::link_host;
 use crate::ui_link::{LinkEnv, UILinkPage, UILinkPoint};
 
@@ -335,11 +336,44 @@ pub fn craft_big_page(_host: &LinkHost) -> UILinkPage {
 
 /// `uILinkPage8` (page 24): the 1000 points 20000-20999 with no text, valid while the new crafting window is visible, and
 /// the page-move attempt of the fancy UI (`OnFancyUIPageMoveAttempt`, the host's rule). PageOnLeft 8, PageOnRight 0.
+/// `NewCraftingUI.GetGamepadInstructions()` (NewCraftingUI.cs 778-858), the page's `OnSpecialInteracts` (cs 267). The
+/// point decides the context: 20000 gives 42, 20020 gives 7 (the guide item), points 20001-20015 give 43, and any other
+/// point (20030 included) gives no context, so the text is the window's text 43 with the Select line.
+///
+/// Not modelled (probe pass E1b, a gap): `_hoveredEntry` (the recipe under the cursor, with its quick craft line) and
+/// `SelectedEntry` (the recipe the grid selected, with the craft slot line); the probe rows do not set them.
+fn new_crafting_page_text(page: &mut UILinkPage, env: &mut dyn LinkEnv) -> String {
+    let point = page.current_point;
+    let num = if point == 20000 {
+        42
+    } else if point == 20020 {
+        7
+    } else if (20001..20016).contains(&point) {
+        43
+    } else {
+        -1
+    };
+    let h = link_host(env);
+    let mut text = inventory_line(h);
+    // cs 800-803: the Select line when there is no context (no hovered entry is modelled).
+    if num == -1 {
+        text += &mouse_left_text(h);
+    }
+    if num == 7 {
+        return text + &ref_item_text(h, RefItem::Guide, 7);
+    }
+    if num == -1 {
+        return text + &context_text(h, 43);
+    }
+    text + &context_text(h, num)
+}
+
 pub fn new_crafting_page(_host: &LinkHost) -> UILinkPage {
     let mut page = UILinkPage::new();
     for n in 20000..21000 {
         page.link_map.add(n, UILinkPoint::new(n, true, -3, -4, -1, -2));
     }
+    page.on_special_interacts(new_crafting_page_text);
     let visible = |_page: &mut UILinkPage, env: &mut dyn LinkEnv| link_host(env).facts.new_crafting_ui_visible;
     page.on_can_enter(visible);
     page.on_is_valid(visible);

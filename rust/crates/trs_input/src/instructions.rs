@@ -798,6 +798,10 @@ mod tests {
         let mut out = String::new();
         for n in 1..=15 {
             if n == 8 || n == 9 {
+                // Probe pass E1b: the UI branch of the compose is the navigator's text (PlayerInput.cs 1818-1820).
+                let kc = profile_for(PresetProfiles::Redigit).mode(InputMode::XBoxGamepadUI).clone();
+                let text = crate::pages_inventory::navigator_instructions_text(Box::new(crate::text_dump::TsvEnglish::load(&crate::text_dump::GLYPHS)), kc);
+                out.push_str(&format!("[ins-compose] state_{n:02} {text}\n"));
                 continue;
             }
             let (st, profile, env) = dump_case(n);

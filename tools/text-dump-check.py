@@ -6,7 +6,8 @@
 Usage: text-dump-check.py <vanilla.raw> <rust-dump-dir> [--show N]
 
 Rules (the only ones; anything else is a difference):
-- compose: states 08 and 09 are the navigator's text (the Rust dump does not write them): reported as not compared.
+- compose: states 08 and 09 are the navigator's text (`UILinkPointNavigator.GetInstructions`, PlayerInput.cs 1818-1820); the
+  Rust dump writes them from the navigator on page 0 (probe pass E1b), so they are compared like the other states.
 - slots: the lines `[ins-slot]`, `[ins-slot-locks]`, `[ins-slot-state]` of each fixture must be equal. The cursor mode is
   "Mouse" in both (the probe starts in mouse mode; the revert is not observed).
 - caller-owned segments: the alternate-click entry ("Trash" on the Trash key, [g:4] or SmartSelect) is the caller's table
@@ -78,13 +79,10 @@ def main():
 
     vanilla = {}
     skipped = set()
-    counts = {"compose_skipped": 0, "page_error_skipped": 0, "caller_trash": 0, "caller_quickmount": 0}
+    counts = {"page_error_skipped": 0, "caller_trash": 0, "caller_quickmount": 0}
     for line in read(vanilla_path):
         key = key_of(line)
         if key is None:
-            continue
-        if key[0] == "compose" and key[1] in ("state_08", "state_09"):
-            counts["compose_skipped"] += 1
             continue
         if key[0] == "page":
             if " error=" in line:
@@ -128,8 +126,7 @@ def main():
 
     for group, c in sorted(groups.items()):
         print(f"{group}: compared={c['compared']} equal={c['equal']}")
-    print(f"not compared: compose states 08 and 09 (navigator text): {counts['compose_skipped']} lines; "
-          f"vanilla page texts that throw (probe state gap): {counts['page_error_skipped']} lines")
+    print(f"not compared: vanilla page texts that throw (probe state gap): {counts['page_error_skipped']} lines")
     print(f"caller-owned vanilla segments removed: alternate Trash {counts['caller_trash']}, QuickMount {counts['caller_quickmount']}")
     print(f"rust lines whose vanilla text throws (not compared): {counts.get('page_error_not_compared', 0)}")
     print(f"differences: {len(failures)}")

@@ -871,6 +871,34 @@ pub fn run_page_text_script(text: &str, lookup: Box<dyn InstructionLookup>, kc: 
     )
 }
 
+/// Probe pass E1b: `UILinkPointNavigator.GetInstructions()` for the compose states 08 and 09 (the navigator's text, the
+/// vanilla `ComposeInstructionsForGamepad` UI branch, PlayerInput.cs 1818-1820). The navigator is on page 0 at its start
+/// point (`ResetBase`), with no cursor movement and no suggestion, so the text is the page's early and late parts; the
+/// caller's game menu and navigator flags do not change that text (the compose state's other parts are not read here).
+#[cfg(test)]
+pub(crate) fn navigator_instructions_text(lookup: Box<dyn InstructionLookup>, kc: KeyConfiguration) -> String {
+    let mut host = new_page_host();
+    host.text.lookup = Some(lookup);
+    host.text.kc = kc;
+    for set in [&mut host.text.triggers.current, &mut host.text.triggers.old, &mut host.text.triggers.just_pressed, &mut host.text.triggers.just_released] {
+        set.setup_keys();
+    }
+    let mut nav = UiLinkNavigator::new();
+    register_inventory_pages(&mut nav, &host);
+    crate::pages_equipment::register_equipment_pages(&mut nav, &host);
+    crate::pages_containers::register_container_pages(&mut nav, &host);
+    crate::pages_menus::register_menu_pages(&mut nav, &host);
+    // ResetBase (UiLinkProbe.cs): page 0 is the navigator's page; the menu pages are not current.
+    nav.current_page = 0;
+    let mut env = PageEnv { host };
+    env.host.facts.current_page = 0;
+    let navenv = NavigatorEnv::default();
+    let mut navout = NavigatorOut::default();
+    let triggers = env.host.text.triggers.current.clone();
+    let mut cx = NavCx::new(&navenv, &mut env.host, &mut navout);
+    nav.get_instructions(&mut cx, &triggers)
+}
+
 /// The row loop of both dumps. `setup` sets the host once (after `new_page_host`); `texts` selects the text lines.
 fn run_rows(text: &str, setup: impl FnOnce(&mut LinkHost), texts: bool) -> Result<Vec<String>, String> {
     let rows = parse_page_script(text)?;

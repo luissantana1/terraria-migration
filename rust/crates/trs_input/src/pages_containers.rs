@@ -83,8 +83,19 @@ pub(crate) fn right_stick_command(h: &LinkHost, text_key: &str) -> String {
     build_command(&text, &[binding.as_slice()], lookup)
 }
 
+/// Probe pass E1b: the slot helpers read the page facts at the call, as the C# reads the statics
+/// (`Main.bannerUI.AnyAvailableBanners`, `Player.Settings.CraftingGridControl`, `Main.InGuideCraftMenu`). The text host's
+/// copies are synced from the facts before each helper call; without the sync a stale guide flag from an earlier row
+/// reached the craft slot text.
+pub(crate) fn sync_text_facts(h: &mut LinkHost) {
+    h.text.items.banners = h.facts.any_available_banners;
+    h.text.slot_env.crafting_grid_classic = h.facts.craft_grid_classic;
+    h.text.slot_env.in_guide_craft_menu = h.facts.in_guide_craft_menu;
+}
+
 /// `ItemSlot.GetGamepadInstructions(context)` (the short overload, cs 3965-3968): the host's single item is not used.
 pub(crate) fn context_text(h: &mut LinkHost, context: i32) -> String {
+    sync_text_facts(h);
     let t = &mut h.text;
     let lookup = t.lookup.as_deref().expect("the text lookup is set");
     let mut out = Vec::new();
@@ -155,6 +166,7 @@ pub(crate) fn ref_item_text(h: &mut LinkHost, which: RefItem, context: i32) -> S
 
 /// `ItemSlot.GetCraftSlotGamepadInstructions()` (page 9 point 1501, cs 1249; ItemSlot.cs 4632-4646).
 pub(crate) fn craft_slot_text(h: &mut LinkHost) -> String {
+    sync_text_facts(h);
     let t = &mut h.text;
     let lookup = t.lookup.as_deref().expect("the text lookup is set");
     let mut out = Vec::new();
@@ -589,6 +601,8 @@ mod tests {
                 "GameUI.BannersWindow" => "Banners Window",
                 "UI.CyclePipsToCrafting" => "Item Crafting",
                 "UI.CyclePipsToBanners" => "Claim Banners",
+                "GameUI.CraftingWindow" => "Crafting Window",
+                "GameUI.CraftingWindowClassic" => "Classic Crafting Window",
                 other => panic!("unexpected text key {other}"),
             }
             .to_string()
@@ -962,6 +976,44 @@ mod tests {
         e.host.facts.mouse_item_type = 4;
         e.host.facts.mouse_item_stack = 1;
         assert_eq!(page.link_map[12000].special_interactions(&mut e), "");
+    }
+
+    /// Probe pass E1b: page 24 (`NewCraftingUI.GetGamepadInstructions`, NewCraftingUI.cs 778-858) at the point 20030 (the
+    /// toggle, no recipes): the page line, the Select line, then the window text 43 (vanilla dump: "Close", "Switch menu",
+    /// "Select", "Crafting Window").
+    #[test]
+    fn new_crafting_point_20030_text_is_the_window_text() {
+        let mut e = env();
+        e.host.facts.new_crafting_ui_visible = true;
+        // The window text 43 is the short overload: it needs the static single slot set (a null slot gives "").
+        e.host.text.items.single_set = true;
+        let mut page = new_crafting_page(&e.host);
+        page.current_point = 20030;
+        assert_eq!(
+            page.special_interactions(&mut e),
+            "[Inventory]: Close   [HotbarMinus]/[HotbarPlus]: Switch menu   [MouseLeft]: Select   [SmartCursor]: Crafting Window   "
+        );
+        assert_eq!(page.link_map[20030].special_interactions(&mut e), "");
+    }
+
+    /// Probe pass E1b: page 9 late text (`cp11.OnSpecialInteractsLate`, UILinksInitializer.cs 1160): context 22 with the
+    /// banners available and not in the banner pips ("Crafting Window", "Claim Banners"), the classic style's window text,
+    /// and the guide menu (the window text only: no banner line, cs 4442).
+    #[test]
+    fn craft_small_late_text_follows_banners_and_grid_mode() {
+        let mut e = env();
+        let mut page = craft_small_page(&e.host);
+        assert_eq!(page.special_interactions_late(&mut e), "", "the single slot is null before any single-item call (vanilla base row)");
+        e.host.text.items.single = SlotItem::default();
+        e.host.text.items.single_set = true;
+        assert_eq!(page.special_interactions_late(&mut e), "[SmartCursor]: Crafting Window   ");
+        e.host.facts.any_available_banners = true;
+        assert_eq!(page.special_interactions_late(&mut e), "[SmartCursor]: Crafting Window   [SmartSelect]: Claim Banners   ");
+        e.host.facts.craft_grid_classic = true;
+        assert_eq!(page.special_interactions_late(&mut e), "[SmartCursor]: Classic Crafting Window   [SmartSelect]: Claim Banners   ");
+        e.host.facts.craft_grid_classic = false;
+        e.host.facts.in_guide_craft_menu = true;
+        assert_eq!(page.special_interactions_late(&mut e), "[SmartCursor]: Crafting Window   ", "no banners in the guide menu");
     }
 
     #[test]

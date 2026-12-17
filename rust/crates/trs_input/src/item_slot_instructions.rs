@@ -50,6 +50,11 @@ pub trait ItemInstructionHost: SlotHost {
     fn single_item(&self) -> SlotItem;
     /// `singleSlotArray[0] = inv` (the copy in of `GetGamepadInstructions(ref Item inv, ...)`).
     fn set_single_item(&mut self, item: SlotItem);
+    /// Whether `singleSlotArray[0]` is non-null (the short overloads return "" otherwise). The default is true: the
+    /// slot fixtures always have it set.
+    fn single_item_set(&self) -> bool {
+        true
+    }
     /// `player.hideVisibleAccessory[slot]`.
     fn hide_visible_accessory(&self, slot: i32) -> bool;
     /// `player.hideMisc[slot]`.
@@ -582,6 +587,10 @@ pub fn gamepad_instructions_context(
     lookup: &dyn InstructionLookup,
     out: &mut Vec<SlotEffect>,
 ) -> String {
+    // `GetGamepadInstructions(int context)` reads `singleSlotArray[0]`; a null element gives "" (cs 3983-3990).
+    if !host.single_item_set() {
+        return String::new();
+    }
     get_gamepad_instructions(host, env, state, input_env, SlotArray::Null, context, 0, triggers, kc, lookup, out)
 }
 
@@ -696,16 +705,16 @@ mod tests {
         fn try_item_swap(&mut self, _array: SlotArray, slot: i32) {
             self.log.push(format!("item_swap:{slot}"));
         }
+        /// `SwapEquip(inv, context, slot)` (ItemSlot.cs 3295-3420): the item goes to the player's equipment (ArmorSwap,
+        /// EquipSwap, DyeSwap), the slot takes the equipment's old item (air in every fixture: the view models no
+        /// equipment), and the mouse is not touched. The earlier stub moved the item into the mouse, which vanilla does not.
         fn swap_equip_slot(&mut self, array: SlotArray, context: i32, slot: i32) {
             self.log.push(format!("swap_equip:{slot}:{context}"));
-            let old = self.slot_item(array, slot);
-            let mouse = self.mouse.clone();
             if array == SlotArray::Null {
-                self.single = mouse;
+                self.single = SlotItem::default();
             } else {
-                self.inv.insert((array, slot), mouse);
+                self.inv.insert((array, slot), SlotItem::default());
             }
-            self.mouse = old;
         }
         fn toggle_favorited(&mut self, _array: SlotArray, slot: i32) {
             self.log.push(format!("favorite:{slot}"));
@@ -740,8 +749,14 @@ mod tests {
         fn send_player_info(&mut self) {
             self.log.push("sync".to_string());
         }
+        /// `Player.DropSelectedItem()` (Player.cs 5150-5160): with a non-air mouse the mouse item leaves the player (the
+        /// probe's fixture 08 shows the mouse air after the drop); otherwise the selected inventory slot is dropped (not
+        /// reached by a fixture: logged only).
         fn drop_selected_item(&mut self) {
             self.log.push("drop".to_string());
+            if !self.mouse.is_air() {
+                self.mouse = SlotItem::default();
+            }
         }
         fn return_mouse_item_to_inventory(&mut self) {
             self.log.push("return_mouse".to_string());
@@ -899,19 +914,19 @@ mod tests {
         assert_eq!(r.log, vec!["dpad:0", "shift:true", "shift:false"]);
     }
 
-    /// F03, as F02 with Grapple pressed (cs 4038-4043): the swap, then the lock and the revert; the swapped mouse item
-    /// is not air, so the bottom part gives Drop Item (cs 4389-4393).
+    /// F03, as F02 with Grapple pressed (cs 4038-4043): SwapEquip puts the item into the equipment (ArmorSwap), the slot
+    /// is air after it and the mouse is untouched (vanilla state: slot air, mouse air), so the bottom part gives no Drop
+    /// Item (cs 4389: the mouse is air). Probe pass E1b: the earlier view moved the item into the mouse.
     #[test]
     fn fixture_03_ctx0_weapon_grapple_pressed_swaps() {
         let mut f = fake();
         f.single = equip(2);
         let r = run(&mut f, SlotArray::Null, 0, 0, &["Grapple"]);
-        assert_eq!(
-            r.text,
-            s(&["[MouseLeft]: Take   ", "[Grapple]: Equip   ", "[SmartCursor]: Favorite   ", "[SmartSelect]: Drop Item   "])
-        );
+        assert_eq!(r.text, s(&["[MouseLeft]: Take   ", "[Grapple]: Equip   ", "[SmartCursor]: Favorite   "]));
         assert_eq!(r.effects, lock_revert("Grapple"));
-        assert_eq!(r.log, vec!["dpad:0", "swap_equip:0:0"]);
+        assert_eq!(r.log, vec!["dpad:0", "swap_equip:0:0", "shift:true", "shift:false"]);
+        assert_eq!(f.single, SlotItem::default(), "the slot is air after the equip swap");
+        assert_eq!(f.mouse, SlotItem::default(), "the mouse is untouched by the equip swap");
     }
 
     /// F04, context 0, a consumable (stack 5, max 999) and an empty mouse (cs 4009-4013, 4045): Take, Take One,
@@ -972,6 +987,7 @@ mod tests {
         assert_eq!(r.text, s(&["[MouseLeft]: Place   ", "[SmartSelect]: Drop Item   "]));
         assert_eq!(r.effects, lock_revert("SmartSelect"));
         assert_eq!(r.log, vec!["drop"]);
+        assert_eq!(f.mouse, SlotItem::default(), "DropSelectedItem removes the mouse item (fixture 08: mouse air)");
     }
 
     /// F09, context 0, an equippable weapon in the slot and another in the mouse (cs 3995-4003 Place, 4035 Equip,
@@ -1087,7 +1103,8 @@ mod tests {
     }
 
     /// F19, context 8, empty slot and an equippable armour in the mouse (cs 4192-4194: Place), then Transfer since the
-    /// context is not a quick-drop one and the mouse fits (cs 4401-4404).
+    /// context is not a quick-drop one and the mouse fits (cs 4401-4404). OPEN (probe pass E1b): vanilla's probe shows
+    /// Place only for this fixture, so the Transfer line here is the C# reading, not the probe result (see the status).
     #[test]
     fn fixture_19_ctx8_empty_slot_equippable_mouse_transfer() {
         let mut f = fake();
@@ -1260,11 +1277,11 @@ mod tests {
         let text = gamepad_instructions_ref(&mut item, &mut f, &mut env, &mut state, &mut input_env, 1, &t, &k, &En, &mut out);
         assert_eq!(
             text,
-            s(&["[MouseLeft]: Take   ", "[Grapple]: Equip   ", "[SmartCursor]: Favorite   ", "[SmartSelect]: Drop Item   "]),
-            "Grapple swapped the item into the mouse, so the bottom part sees a non-air mouse (as fixture 03)"
+            s(&["[MouseLeft]: Take   ", "[Grapple]: Equip   ", "[SmartCursor]: Favorite   "]),
+            "Grapple equips the item (the mouse stays air, as fixture 03)"
         );
-        assert_eq!(item, SlotItem::default(), "the swap moved the item into the mouse, so the copied-back item is air");
-        assert_eq!(f.mouse, equip(2));
+        assert_eq!(item, SlotItem::default(), "the equip swap leaves the slot air, so the copied-back item is air");
+        assert_eq!(f.mouse, SlotItem::default());
     }
 
     /// Probe pass E1: the setup of fixture `n` (the same as fixture_01..fixture_30 above), for the dump: the fake host, the
