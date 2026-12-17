@@ -1231,3 +1231,117 @@ registrations are not ported). `FastUseItemMemory` and the rest as in 9a4a.
   AllowInputProcessingForGamepad` and `SettingBlockGamepadsEntirely` are the caller's values to add to `InputEnv`).
 - The double dead zone (plan 71 "Answers after the FNA read") is applied in 9a5, not here.
 - Replay: scripts 3 ticks 5-6 (pad rows) become assertable once 9a5 lands; add their expected lines then.
+
+## 9a5 status (2026-12-17)
+
+Code commit c24d7f6 (explicit paths). This status: a second commit. Scope as the split table's row 9a5: `PlayerInput.cs`
+976-1394 (`GamePadInput`: first connected of four, input mode choice, the button loop and its lock, thumbstick directions,
+deadzones, scroll from the right stick, triggers, cursor movement from the right stick, the smart select pointer values) and
+1718-1784 (`HandleDpadSnap`). No vanilla change, no snapshot, no new input bit, no CALL op, no command kind, no new
+dependency. The FNA source was read earlier (9a0b, `fna_facts.md`, revision ee5f78d); nothing new was read here.
+
+**Files**
+- `rust/crates/trs_input/src/gamepad.rs` (new): `LEFT_DEAD_ZONE` (7849/32768), `RIGHT_DEAD_ZONE` (8689/32768),
+  `TRIGGER_THRESHOLD` (30/255), `DeadZoneMode` (None, IndependentAxes, Circular), `independent_axis`, `process_stick`,
+  `process_trigger`, `stick_and_trigger_bits` (the constructor's bits from the processed values: the double dead zone),
+  `gamepad_state`. 10 tests.
+- `rust/crates/trs_input/src/raw_input.rs` (edited): `RawGamePad` is `GamepadState` (connected, buttons, two sticks, two
+  triggers); `RawInput.gamepads: [GamepadState; 4]`; `first_connected` (PlayerInput.cs 981-991).
+- `rust/crates/trs_input/src/input_update.rs` (edited): `game_pad_input` (the whole 976-1394 body), `handle_dpad_snap`,
+  `check_rebinding_process_gamepad` (non-capture branch; capture branch `unimplemented!`, 9d1), helpers `normalize`,
+  `clamp_int`, `gamepad_loop_buttons` (Buttons in ascending value order), `is_a_building_item`. `run_input_tick` and
+  `update_input` take `buttons_locked: &mut Vec<String>` (`_buttonsLocked`, owned by `InputProfiles`). 12 gamepad tests.
+- `rust/crates/trs_input/src/input_state.rs` (edited): `ItemFacts` gains the fields the gamepad rules read (default is
+  `Item()`: createTile, createWall, tileWand -1); `LocalPlayerFacts` gains `selected_item`, `velocity`, `direction`, `height`
+  (42), `grav_dir`, scope, click pan, yoyo, torch, block range, ruler, builder status, mount, tile range (5, 3);
+  `ViewValues` gains `dpad_snap_matrix` and its inverse (ZoomMatrix * EffectMatrix, caller values); `InputEnv` gains
+  `block_gamepads_entirely`, `allow_unfocused_input_on_gamepad` (`allow_input_processing_for_gamepad()`),
+  `ingame_fancy_ui_can_cover`, `smart_cursor_wanted_gamepad`, `map_fullscreen`, `map_fullscreen_pos`, `map_fullscreen_scale`;
+  `InputState` gains `gamepad_allow_scrolling`, `dpad_snap_cooldown`, `prevent_cursor_mode_swapping_to_gamepad`,
+  `smart_select_size`, `smart_select_center`.
+- `rust/crates/trs_input/src/replay.rs` (edited): the pad row becomes `GamepadState` (its sticks and triggers are the processed
+  XNA values, and the stick and trigger bits come from `stick_and_trigger_bits`); `replay_env()` is the fixed game state of
+  the scripts (800 x 600 screen, player at (400, 300), air item, gameplay); `run_script_with(ticks, locks, configure)`; the
+  dump format is unchanged (no format change was needed: the 9a0a columns already have the pad).
+- `tools/input-check/script4_sticks.tsv` (new): 12 ticks, stick sweep through the profile edges (left X 0.25, Y 0.4 from
+  the Redigit profile; `-0.2501`, `0.4`, `0.401`, `-0.4`, `-0.401`, right stick, trigger 0.3 and 0.31).
+- `tools/input-check/script5_pad.tsv` (new): 8 ticks, button presses (A held and locked, released, B, B+X, DPadUp held). Run
+  twice by the tests: gameplay, and UI with `ui_link_available` set.
+
+**Design (read first)**
+- Pad values in the script are the processed values XNA gives after FNA's dead zones (the SDL glue, 9b3, applies FNA's shapes
+  to the raw SDL axes; `gamepad.rs` has the shapes for it and for the tests). The constructor's bits are derived as FNA's
+  `GamePadState` does; PlayerInput never reads the stick and trigger bits (they are in `GAMEPAD_LOOP_SKIP_MASK`), so the
+  double dead zone matters only as the state the glue builds. PlayerInput's direction tests and trigger tests read the
+  processed values against the profile's dead zones (vanilla).
+- `GamePadInput` runs with the keyboard's current state (not lagged): a pad acts on the tick it is read.
+- Caller values for the game state come through `InputEnv` and `LocalPlayerFacts`/`ItemFacts` (no item tables are ported
+  here: `GamepadExtraRange`, `GamepadWholeScreenUseRange`, `Yoyo` are the caller's per-item facts).
+- The smart select pointer (`SmartSelectGamepadPointer`, 9a7) is not ported: `GamePadInput` stores the values it passes
+  (`UpdateSize`, `UpdateCenter`) in `InputState::smart_select_size` and `smart_select_center`.
+- `Main.MouseScreen` (`HandleDpadSnap`) is the Main mouse (`env.main_mouse_*`), which `UpdateMainMouse` sets at the end of the
+  previous tick.
+- Buttons are looped in ascending value order (the order `Enum.GetValues` gives for an enum with unique values; this was not
+  read from the runtime, it is the standard .NET order).
+
+**Tests and checks run**
+- `cargo build --release --workspace` (from `rust/`): Finished; `trs_input` has no warning (the remaining warnings are in
+  `terraria_rs`, `trs_client`, `trs_present`, not touched).
+- `timeout 100 cargo test --release --lib -p trs_input`: 193 passed, 0 failed, 1 ignored (`write_rust_dumps`; 168 at 9a4b,
+  +25 new: 10 in `gamepad`, 12 in `input_update::gamepad_tests`, 3 in `replay::run_tests`).
+- `cargo test ... -- --ignored write_rust_dumps` into a scratch folder: wrote `script4.rust.dump` (and 1-3).
+  `python3 -I tools/input-check.py script4.rust.dump script4.rust.dump`: equal over 12 ticks, 228 values, exit 0 (this tests
+  the comparer only, not vanilla).
+- Hand-derived expectations (the asserted lines, each derived from the C# lines cited in the test comments):
+  - script 4, ticks 1-3 (`script4_sticks_ticks_1_to_3`): tick 1 left X at the edge 0.25 gives no Right, but a non-zero left
+    stick sets the mode to 3 (1085); tick 2 diagonal (-0.5, 0.5 raw) gives Left (4) and Up (2); tick 3 right stick 0.5 moves
+    MouseX 400 to 404 and sets cursor mode 1 (1190-1205, 1333-1341).
+  - script 5 gameplay, ticks 1, 3, 4, 6 (`script5_pad_gameplay_ticks_1_3_4_6`): A locked and held (no action, mode 2); B
+    gives MouseRight (1) and Grapple (9) and mode 3; X adds LockOn (48); DPadUp moves the cursor to (408, 280) with cursor
+    mode 1 (HandleDpadSnap, tile (25, 17)).
+  - script 5 UI, ticks 3-5 (`script5_pad_ui_ticks_3_to_5`): B is Inventory (8) and switches to mode 4 with cursor mode 1;
+    X adds Grapple (9); release clears.
+  - The lock's release and the unit tests above cover the rest.
+- Unit tests (not in the scripts): first connected of four (pad 0 wins; a disconnected slot is skipped), block entirely,
+  unfocused pads read only with `AllowUnfocusedInputOnGamepad`, the button loop skip mask (bit 0x00200000 as a button does not
+  press Left), the lock (held and locked: not processed; release removes the first occurrence only), profile X inversion,
+  UI right-stick scroll (once per allowance, +8 for a raw stick up of 0.5), cursor reach clamp (478 to 480), the smart cursor
+  reach step (400 to 480), d-pad snap (step, hold cooldown 5, release clears, next press steps to (408, 264)) and the
+  navigator early return. The dead zone shapes (None, IndependentAxes, Circular) are tested at, just below and just above the
+  edges; the double dead zone thresholds (left 0.4217, right 0.4600, trigger 0.2215) are tested by raw values just below and
+  just above.
+
+**Not run**
+- The probe: `csharp/spike/headless/InputProbe.cs` is not changed and not built; no vanilla dump of script 4 or 5; no
+  comparison. Owed at the 9f1 checkpoint, with the probe setting the replay's fixture: `Main.screenWidth` 800,
+  `screenHeight` 600, `Main.screenPosition` (0, 0), the local player's `Center` (400, 300), `height` 42, an air selected
+  item, `Main.SettingBlockGamepadsEntirely` false, `AllowUnfocusedInputOnGamepad` false; and for the UI run
+  `UILinkPointNavigator.Available` true. The probe also needs the pad routed as a `GamePadState` built from the script's
+  processed values (the FNA constructor's bits).
+- The script 5 Rust dump was not written (the `write_rust_dumps` test covers scripts 1-4).
+- No C# build (no C# changed).
+
+**Gaps and open questions**
+1. The trigger threshold (0.3 in the profile) is tested by the shape functions and not in a script line: script 4 ticks 10-11
+   are not asserted.
+2. `IngameFancyUI.CanCover()` has a side effect (it clears `CoverForOneUIFrame`); the port takes `ingame_fancy_ui_can_cover` as a
+   value. The caller must evaluate it at most once per tick, when the earlier terms of vanilla's `||` chain are false, and do
+   the one-frame clear. Plan 71 9b2/10a must wire this.
+3. The rebinding capture branch (`CheckRebindingProcessGamepad` 1605-1641) is `unimplemented!` (9d1). Nothing can start a
+   rebinding before 9d1, so it is not reached.
+4. `BlockedKey` remains for 9d1 (as the brief says).
+5. The map pan writes `map_fullscreen_pos` in the env; the caller copies it back to `Main.mapFullscreenPos`.
+6. Item facts: `GamepadExtraRange`, `GamepadWholeScreenUseRange` and `Yoyo` are caller values (the item tables are in
+   `terraria_rs`, not in this crate).
+
+**Vanilla differences:** none intended. The pads are read as the processed XNA values (the FNA dead zones are the glue's, 9b3).
+
+**Handoff to 9a6 and 9b3**
+- 9a6 (instruction text, glyphs) reads `InputState` (`using_gamepad`, `input_mode`), the `GamepadThumbstick*` values and the
+  `Triggers` (done). The stick and trigger bits are in `GamepadState::buttons` (9b3 sets them with `gamepad::gamepad_state`).
+- 9b3 (SDL glue) builds `GamepadState` from the device: apply `gamepad::process_stick` / `process_trigger` with
+  `DeadZoneMode::IndependentAxes` (FNA's default `GamePad.GetState` mode; measured by T2), then `gamepad::gamepad_state` for
+  the bits, first-connected of four is `raw_input::first_connected`. The profile dead zones are applied by `GamePadInput`.
+- The caller (9b2 / 10a) fills `InputEnv` gamepad values (`block_gamepads_entirely`, `allow_unfocused_input_on_gamepad`,
+  `ingame_fancy_ui_can_cover`, `smart_cursor_wanted_gamepad`, the map values, `dpad_snap_matrix`) and `LocalPlayerFacts`/`ItemFacts`
+  gamepad fields, then copies `smart_cursor_wanted_gamepad` and `map_fullscreen_pos` back to `Main`.
