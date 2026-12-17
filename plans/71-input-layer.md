@@ -1815,3 +1815,99 @@ read (not needed here). Line numbers below are the pristine ones (`Update` 222-4
   `Shortcuts` lives (gap 4).
 - The replay script format (`link_replay.rs`) is the T3 format: extend it with the fixture name when a page group adds its
   fixture (9c4-9c8), keeping the line format.
+
+## 9c2 status (2026-12-17)
+
+Code commit 413a771 (explicit paths). This status: a second commit. Scope as the split row: `UILinksInitializer.cs` 1-107
+(`SomeVarsForUILinkers`, the focus properties, `NothingMoreImportantThanNPCChat`, `HandleSliderHorizontalInput`/`Vertical`,
+`CanExecuteInputCommand`) and 2072-2578 (`MoveToArmorIfHighlighted` 2072, `MoveToEquipIfHighlighted` 2102,
+`MoveToDisplayDollIfHighlighted` 2144, `MoveToHatRackIfHighlighted` 2185, `TryQuickCrafting` 2205, `CanEnterCreativeMenu` 2235,
+the corner wraps 2252-2281, `OnFancyUIPageMoveAttempt` 2283, `FancyExit` 2295, `FancyUISpecialInstructions` 2332,
+`HandleOptionsSpecials` 2373). No vanilla change, no snapshot, no input bit, no CALL op, no command kind change, no dependency.
+`pristine/` not edited. FNA not read (not needed). `Load()` (cs 105 on) is not in this sub-step.
+
+**Files**
+- `rust/crates/trs_input/src/links_initializer.rs` (new, about 1,100 lines with tests): the helpers, `LinkFacts`, `MainState`,
+  `LinkHostOut`, `UiCall`, `SliderSet`, `LinkCommandOut`, `LinkHost`, `hsl_to_rgb` (Main.cs 48995-49046).
+- `rust/crates/trs_input/src/link_navigator.rs` (9c1b file, edited): `Shortcuts` is now `SharedShortcuts =
+  Rc<RefCell<Shortcuts>>` (`new_shared_shortcuts()`), shared with the host. `TileEntityKind` derives `Default`. Behaviour
+  unchanged; the four uses in the navigator and its test are `borrow`/`borrow_mut`.
+- `rust/crates/trs_input/src/lib.rs`: one module line and a doc paragraph.
+
+**Decision taken: the host struct and `Shortcuts` (the open question of 9c1a gap 3 and 9c1b gap 4)**
+- `LinkHost` is the struct every 9c4+ handler downcasts to (`LinkEnv::host`, then `downcast_mut::<LinkHost>()`). It holds:
+  `shortcuts: SharedShortcuts` (the navigator's `nav.shortcuts` is a clone of the same cell: build the host with
+  `LinkHost::new(nav.shortcuts.clone())`); `facts: LinkFacts` (set by the caller before each call); `main: MainState` (the
+  `Main.*` values the helpers read and write; copied in before a call, read back after); `out: LinkHostOut` (drained by the
+  caller after the call); `sequenced_craft_current` and `hair_move_cd` (`SomeVarsForUILinkers`, state across calls).
+- The helpers that call `UILinkPointNavigator.ChangePoint` return the point (`Option<i32>`); the page handler passes it to
+  `LinkEnv::change_point`. Nothing in these helpers touches the navigator.
+
+**Fixture states (unit tests; 12 named F1-F12, plus the other rules)**
+- F1 empty mouse item: the four moves give None.
+- F2 helmet over armor slot (context 8, slot 0): armor move, no equip move.
+- F3 armor and dye both highlighted: armor first; dye alone when no armor matches.
+- F4 accessory over misc equip (contexts 18 and 17): loop order.
+- F5 dye over misc dye (33).
+- F6 display doll vanity slot (38, 0): the point equal to `OverridePoint` gives None, otherwise the point.
+- F7 display doll grid: contexts 23, 24, 39 (j = 8) and 25 (second row).
+- F8 hat rack (26, 27): context 26 first; override.
+- F9 recipe selected: press selects (`sequenced_craft_current`), hold with `stackSplit` 0 refreshes to 30 and emits one kind 11
+  record `[7, 0, 30 | 12 << 17]`, quick flag set.
+- F10 refresh from a running split takes `stackDelay`; the facts word bits 8, 16, 25, 26 round trip.
+- F11 blocked craft (carried item, locked inventory, `stackSplit` > 1): no record, no refresh.
+- F12 offset past the available list returns false before any index.
+- Plus: creative menu entry (chest, talk, inventory, enabled), corner wrap ids (8, 9, 20, 21, 23, 24, 1005 in their
+  priority order), fancy UI page moves (both tests run), `FancyExit` cases 1-7 (menu mode, sounds, UI calls), the fancy UI
+  keys (lock, revert count, the text; the submit line only when `CanSubmit`), the hair slider wrap and repeat, the colour
+  slider routing (player colour vs slider setter), the luminance minimum (0 on page 252, else 0.15), the background scroll
+  truncation, `hsl_to_rgb`, `NothingMoreImportantThanNPCChat`, the kind 11 word bits, `MainfocusBanner` reading
+  `focusRecipe` (cs 43-50, the vanilla quirk kept).
+- **Slider table (20 stick values)**, derived by hand from cs 86-91 (current 0.5, range 0..1, dead zone 0.2, sensitivity 0.5,
+  k = 0.5/60): -1.0 gives -k, -0.8 -0.75k, -0.6 -0.5k, -0.5 -0.375k, -0.4 -0.25k, -0.3 -0.125k, -0.25 -0.0625k, -0.2 to 0.2
+  (dead zone, boundary included) 0, 0.25 +0.0625k, 0.3 +0.125k, 0.4 +0.25k, 0.5 +0.375k, 0.6 +0.5k, 0.8 +0.75k, 0.9 +0.875k,
+  1.0 +k. The vertical helper negates the stick (cs 95). Checked to 1e-6.
+
+**Tests:** `timeout 100 cargo test --release --lib -p trs_input`: 337 passed, 0 failed, 1 ignored (307 before; 30 new).
+**Build:** `cargo build --release --workspace` (from `rust/`): finished, no new warning in `trs_input`.
+**C#:** not changed; `tools/build-*.sh` not run (no C# touched, no probe added in this sub-step).
+
+**Not run:** nothing. There is no probe in this sub-step (the check is fixture unit tests, as the split row says).
+
+**Gaps and open questions**
+1. **Quick craft has no quick-craft flag in kind 11 (the user should decide).** `CraftItem(recipe, 1, quickCraft: true)`
+   (cs 2228) passes `quickCraft` to `CraftLocally` and `CraftingEffects.OnCraft` (CraftingRequests.cs 119, 133-139). The kind
+   11 record (`player/craft_cmd.rs`) has no bit for it: bits 27-31 are reserved and must be 0. The helper emits
+   `LinkCommandOut { quick_craft: true }`, and the record itself carries no flag. Options: (a) a bit in the facts word (a
+   layout change of kind 11: needs the user's OK, since the brief bars command-kind and ABI changes); (b) the quick craft
+   runs as a managed craft only. Not wired until the user answers.
+2. **Button for the quick craft:** `CraftItem` has no button argument; the record uses button 0 (left). Same decision as 1.
+3. **Facts that come from other sub-steps:** `ItemSlot.GetGamepadPointForSlot` (9c3a) and the highlight test
+   `ShouldHighlightSlotForMouseItem` (ported in `trs_ui`: `slot.rs`, `equip.rs`; `trs_input` does not depend on `trs_ui`).
+   The caller fills `LinkFacts.highlighted` and `LinkFacts.slot_points` for the pairs the helpers read. 9c3a replaces the
+   `slot_points` table with a function; the highlight table stays a fact.
+4. **Out values to other stops:** `UiCall::CharacterCreationTryMovingCategory` (9c7a), `BestiaryTryMovingPages` (9c8a),
+   `IngameFancyUiClose` and `MenuBackButtonHandle` (their owners), the virtual keyboard calls (out of 1.0: the caller
+   drops them or the step that brings it back decides). The colour sliders' setters are `SliderSet` values, applied by the
+   caller (their setters are not ported here).
+5. **Locks and text order:** `FancyUISpecialInstructions` builds each line from the `KeyStatus` the caller gave, not from a
+   status re-read after the lock. Vanilla's `LockGamepadButtons` does not change `KeyStatus` (checked for the four keys in
+   PlayerInput; not re-verified in the lock body beyond that).
+6. **The 1000-1008 slider `Func`s** are in `Load()` (cs 105 on), outside this sub-step's 1-107. The helpers they call
+   (`HandleSliderHorizontal/Vertical`, `NothingMoreImportantThanNPCChat`) are here. The `Func`s come with 9c8a.
+7. **`hsl_to_rgb`:** `Math.Round` ties to even (`round_ties_even`), as C#. `(byte)` casts saturate in Rust and wrap in C#;
+   the values are in range (0..1 times 255), so the difference is not reachable.
+8. **`MainState` protocol:** the caller must copy `main` in before every call and read it back after. A handler writes it
+   in place; a missed copy-back would lose a write (the 9c4+ wiring checks this per page).
+9. `ChangePoint` from a helper is applied by the page's `settle` after the handler returns (the 9c1b rule, gap 1 there).
+
+**Vanilla differences:** none intended. The quick craft's flag and button are the open item 1-2 (no record of them in
+kind 11).
+
+**Handoff to the next sub-step (9c3a: `ItemSlot.GetGamepadPointForSlot` and the instruction helpers)**
+- `LinkFacts.slot_points` is the stand-in for `GetGamepadPointForSlot`: 9c3a should provide the function, and the caller
+  fills `slot_points` from it (or the helpers take the function as a trait; decide in 9c3a and say so in its status).
+- The highlight table stays a caller fact (`highlighted`), filled from `trs_ui`'s `ShouldHighlightSlotForMouseItem`.
+- The host: build with `LinkHost::new(nav.shortcuts.clone())`; per call set `facts`, copy `main`, run, read `out` and `main`.
+- Open for the user before the quick craft is wired: item 1 (a quick-craft bit in kind 11, or no quick craft in the native
+  path).
