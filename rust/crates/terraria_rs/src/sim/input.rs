@@ -77,6 +77,15 @@ pub const REQ_SHIFT_HELD: u32 = 1 << 15;
 /// The control key held by the owning client (plan 70, 8d2a, decision 36): `Main.keyState.PressingControl()`, per tick, local
 /// player only (vanilla's `ItemSlot.ControlInUse`). A reading, not a request: read with [`PlayerInput::control_held`]. Bit 16.
 pub const REQ_CONTROL_HELD: u32 = 1 << 16;
+/// `PlayerInput`'s `mouseInterface` of the owning client's player (plan 71, 9f1, decision D10 approved 2026-12-17): the UI says
+/// the mouse is over an interface. The sim's three `mouse_interface` gates read it (`Player.cs`: the use-item and use-tile
+/// gates of `TriggersSet.CopyInto`, and the delay of `delayUseItem`). A reading: read with [`PlayerInput::mouse_interface`].
+/// Bit 17 was free.
+pub const REQ_MOUSE_INTERFACE: u32 = 1 << 17;
+/// `Main.blockMouse` of the owning client, after `TriggersSet.CopyInto` (plan 71, 9f1, decision D10 approved 2026-12-17). The
+/// stress ball's use-item branch reads it (`TriggersSet.cs` 848-852). A reading: read with [`PlayerInput::block_mouse`]. Bit 18
+/// was free.
+pub const REQ_BLOCK_MOUSE: u32 = 1 << 18;
 
 /// Where the input came from (the host's three sources).
 pub const SOURCE_LOCAL: u8 = 0;
@@ -181,6 +190,16 @@ impl PlayerInput {
     /// The control key held by the owning client, from [`REQ_CONTROL_HELD`] (decision 36).
     pub fn control_held(&self) -> bool {
         self.requests & REQ_CONTROL_HELD != 0
+    }
+
+    /// `Player.mouseInterface` of the owning client, from [`REQ_MOUSE_INTERFACE`] (decision D10).
+    pub fn mouse_interface(&self) -> bool {
+        self.requests & REQ_MOUSE_INTERFACE != 0
+    }
+
+    /// `Main.blockMouse` of the owning client after `CopyInto`, from [`REQ_BLOCK_MOUSE`] (decision D10).
+    pub fn block_mouse(&self) -> bool {
+        self.requests & REQ_BLOCK_MOUSE != 0
     }
 
     /// `WiresUI.Settings.ToolMode` (the `MultiToolMode` flags) of the owning client, from [`REQ_TOOL_MODE_MASK`].
@@ -321,6 +340,22 @@ mod tests {
         assert!(both.shift_held() && both.control_held() && both.requests & REQ_HOTBAR_LOCK_TOGGLE != 0);
         assert_eq!(both.tool_mode(), 31, "the modifier bits do not disturb the tool mode");
         assert!(PlayerInput { requests: REQ_SHIFT_HELD, ..PlayerInput::default() }.shift_held() && !PlayerInput { requests: REQ_SHIFT_HELD, ..PlayerInput::default() }.control_held());
+    }
+
+    #[test]
+    fn the_two_mouse_bits_are_17_and_18_and_free_of_everything_else() {
+        assert_eq!((REQ_MOUSE_INTERFACE, REQ_BLOCK_MOUSE), (1 << 17, 1 << 18));
+        let others = REQ_QUICK_BUFF | REQ_LOADOUT_1 | REQ_LOADOUT_2 | REQ_LOADOUT_3 | REQ_NEXT_LOADOUT | REQ_PREVIOUS_LOADOUT
+            | REQ_USING_GAMEPAD | REQ_SMART_CURSOR_IS_USED | REQ_TOOL_MODE_MASK | REQ_HOTBAR_LOCK_TOGGLE | REQ_SHIFT_HELD
+            | REQ_CONTROL_HELD;
+        assert_eq!((REQ_MOUSE_INTERFACE | REQ_BLOCK_MOUSE) & others, 0);
+        assert!(!PlayerInput::default().mouse_interface() && !PlayerInput::default().block_mouse());
+        assert!(PlayerInput { requests: REQ_MOUSE_INTERFACE, ..PlayerInput::default() }.mouse_interface());
+        assert!(!PlayerInput { requests: REQ_MOUSE_INTERFACE, ..PlayerInput::default() }.block_mouse());
+        assert!(PlayerInput { requests: REQ_BLOCK_MOUSE, ..PlayerInput::default() }.block_mouse());
+        // The tool mode field (bits 8 to 13) is not disturbed by either bit.
+        let i = PlayerInput { requests: (63 << REQ_TOOL_MODE_SHIFT) | REQ_MOUSE_INTERFACE | REQ_BLOCK_MOUSE, ..PlayerInput::default() };
+        assert_eq!(i.tool_mode(), 63);
     }
 
     #[test]

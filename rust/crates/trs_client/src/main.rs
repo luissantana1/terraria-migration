@@ -32,6 +32,7 @@
 //! - `TRS_PROJ=1`                projectiles from the `TRS_SNAPSHOT_DUMP` rows: the sweep's PASS types drawn (plan 69, 7d1), the rest as boxes
 //! - `TRS_BG=1`                 the background state machine ticked per client tick and drawn before the world (plan 69, 7f1c, 7f3); the rain after the projectiles (7f6)
 //! - `TRS_ENTITY_LIGHTS=1`      the sim's light list from the `TRS_SNAPSHOT_DUMP` rows added to the light map, kept per update as vanilla does (plan 69, 7g6 s4)
+//! - `TRS_INPUT=1`              the input layer on the window: events through the collector and `run_input_tick`, one dump line per frame in the T1 probe's format (plan 71, 9f1); `TRS_INPUT_PROFILES=dir` (a copy of `input profiles.json`), `TRS_INPUT_RECORD=path` (the raw script), `TRS_INPUT_WORDS=1` (the input words)
 //! - `TRS_AUDIO=1`              the title screen's audio over the real content and an SDL3 stream (build with `--features audio`; plan 70, 8h9); `TRS_CONFIG=path` reads the three volumes from a `config.json`
 //! - `TRS_NPCS_LOG=1`            with `TRS_NPCS=1`: one line per NPC drawn (slot, type, frame, screen box)
 //!
@@ -205,9 +206,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Audio (plan 70, 8h9): off unless `TRS_AUDIO=1` (and a build with `--features audio`).
     let mut audio = trs_client::audio::AudioHarness::from_env();
     let mut audio_last = Instant::now();
+    // Input layer (plan 71, 9f1): off unless `TRS_INPUT=1`; the keyboard handler below stays the default path.
+    let mut input = trs_client::input_harness::InputHarness::from_env();
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
+        if let Some(h) = &mut input {
+            for e in &events {
+                h.event(e);
+            }
+            h.frame(&platform);
+        }
         if let Some(a) = &mut audio {
             let now = Instant::now();
             a.advance(now - audio_last);

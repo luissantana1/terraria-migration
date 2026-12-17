@@ -301,6 +301,8 @@ pub struct InputEnv {
     /// `Main.mouseLeft` and `Main.mouseRight` (written by `UpdateInput`).
     pub main_mouse_left: bool,
     pub main_mouse_right: bool,
+    /// `Main.blockMouse` (Main.cs; `TriggersSet.CopyInto` writes it). Read and written by the trigger words (plan 71, 9f1).
+    pub block_mouse: bool,
     /// `Main.screenWidth` and `Main.screenHeight` (written by the zoom).
     pub main_screen_width: i32,
     pub main_screen_height: i32,
@@ -363,6 +365,7 @@ impl Default for InputEnv {
             main_last_mouse_y: 0,
             main_mouse_left: false,
             main_mouse_right: false,
+            block_mouse: false,
             main_screen_width: 0,
             main_screen_height: 0,
             gamepad_cursor_alpha: 0.0,

@@ -4,6 +4,8 @@ version = "0.1.0"
 edition.workspace = true
 publish.workspace = true
 
-# The GameInput port (plan 71, step 9): pure Rust, no SDL, no I/O, no dependency. Parts so far: the scripted raw-input
-# replay harness that shares its script and dump format with the vanilla probe (9a0a), and the trigger data model (9a1).
+# The GameInput port (plan 71, step 9): pure Rust, no SDL, no I/O. Parts so far: the scripted raw-input replay harness that
+# shares its script and dump format with the vanilla probe (9a0a), and the trigger data model (9a1).
 [dependencies]
+# Workspace-internal (plan 71, 9f1): the input words (`PlayerInput`, `IN_*`, `REQ_*`) that `controls.rs` builds. No external crate.
+terraria_rs = { path = "../terraria_rs" }

@@ -520,6 +520,9 @@ dependencies = [
 [[package]]
 name = "trs_input"
 version = "0.1.0"
+dependencies = [
+ "terraria_rs",
+]
 
 [[package]]
 name = "trs_lang"

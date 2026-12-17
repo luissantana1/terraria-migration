@@ -57,8 +57,12 @@
 //! the clipboard and the chat snippet parser as traits) and `window_hotkeys` (F11, Alt+Enter, F10 and the view zoom
 //! keys as functions returning `HotkeyEvent`s; the chat toggle and the chat keys are trs_ui's `chat_input`): plan 71, 9b2.
 //!
+//! `controls` (`controls_from_triggers`, `CopyInto` and `CopyIntoDuringChat` as the input words, with `PlayerControls` and
+//! `ControlsCtx`): plan 71, 9f1.
+//!
 //! Mod-ready rule 1: no key or button count is assumed outside the generated name tables (9a2).
 
+pub mod controls;
 pub mod enums;
 pub mod gamepad_ids_gen;
 pub mod gamepad;

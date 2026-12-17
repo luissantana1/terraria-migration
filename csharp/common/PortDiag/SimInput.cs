@@ -32,6 +32,9 @@ internal static unsafe class SimInput
 	internal const uint SmartCursorIsUsedReq = 1u << 7;
 	// Plan 70, 8d2a (decision 36, 2026-12-13): the shift and control keys held, as vanilla's Main.keyState reads (local player only).
 	internal const uint ShiftHeldReq = 1u << 15, ControlHeldReq = 1u << 16;
+	// Plan 71, 9f1 (decision D10, approved 2026-12-17): Player.mouseInterface as requests bit 17 (REQ_MOUSE_INTERFACE) and
+	// Main.blockMouse as bit 18 (REQ_BLOCK_MOUSE), the local player only. Read-only, as the rest of Capture.
+	internal const uint MouseInterfaceReq = 1u << 17, BlockMouseReq = 1u << 18;
 
 	private static readonly sbyte[] _dark = new sbyte[256];
 	private static readonly uint[] _darkTick = new uint[256];
@@ -166,6 +169,8 @@ internal static unsafe class SimInput
 			// Plan 70, 8d2a (decision 36): Main.keyState.PressingShift() / PressingControl(), as ItemSlot.ShiftInUse and ControlInUse read them.
 			if (Main.keyState.PressingShift()) requests |= ShiftHeldReq;
 			if (Main.keyState.PressingControl()) requests |= ControlHeldReq;
+			if (p.mouseInterface) requests |= MouseInterfaceReq;
+			if (Main.blockMouse) requests |= BlockMouseReq;
 		}
 		if (source == Local && !Main.dedServ)
 		{

@@ -12,6 +12,8 @@ pub mod entities;
 pub mod filters;
 pub mod info_inputs;
 pub mod craft_inputs;
+pub mod input_feed;
+pub mod input_harness;
 pub mod item_inputs;
 pub mod lights;
 pub mod native_world;
