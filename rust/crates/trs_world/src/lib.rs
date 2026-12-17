@@ -2,6 +2,7 @@
 //! grid, the `.wld` reader and (step 5c) the framing port. A plain library: the client draws from it, and the
 //! simulation can use it for edits later.
 
+pub mod ambient_scan;
 pub mod draw;
 pub mod frame;
 pub mod idset;
