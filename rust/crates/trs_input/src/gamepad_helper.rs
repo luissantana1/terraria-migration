@@ -267,15 +267,20 @@ pub fn create_point_grid(
 }
 
 /// `LinkVerticalStrips(stripOnLeft, stripOnRight, leftStripStartOffset)` (cs 73-100). Either strip `None` does nothing.
-pub fn link_vertical_strips(store: &mut dyn PointStore, left: Option<&[i32]>, right: Option<&[i32]>, left_start_offset: usize) {
+///
+/// The offset is a C# `int`: a negative one makes the first loop do nothing, and `stripOnLeft[j + offset]` then throws in C#
+/// (IndexOutOfRange) when the index is below zero, and panics here.
+pub fn link_vertical_strips(store: &mut dyn PointStore, left: Option<&[i32]>, right: Option<&[i32]>, left_start_offset: i32) {
     let (Some(l), Some(r)) = (left, right) else { return };
     let num = l.len().max(r.len());
     let num2 = l.len().min(r.len());
-    for i in 0..left_start_offset {
+    for i in 0..left_start_offset.max(0) as usize {
         pair_left_right(store, Some(l[i]), Some(r[0]));
     }
     for j in 0..num2 {
-        pair_left_right(store, Some(l[j + left_start_offset]), Some(r[j]));
+        let index = j as i32 + left_start_offset;
+        let index = usize::try_from(index).ok().filter(|&x| x < l.len()).expect("IndexOutOfRangeException: stripOnLeft");
+        pair_left_right(store, Some(l[index]), Some(r[j]));
     }
     for k in num2..num {
         if l.len() > k {
