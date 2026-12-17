@@ -6202,3 +6202,8 @@ spot is inside the 534-wide back, so the back claims the mouse; the test keeps t
 step is the vanilla hair draw (probe `LinkPointScaleProbe5` can be extended with `Main.DrawHairWindow` and the hair state, which is
 the only producer in this list that needs no inventory state), then NPC chat, then the NewCraftingUI and the DrawInventory/DrawMenu
 producers (both blocked on the full inventory and menu state, as E3d reports).
+
+## Answers on probe pass E2 and owed items (user, 2026-12-17)
+- **Hotbar and radial check (9a8 part d): "Defer to step 10".** OWED in the parity checklist: it runs when `SelectedItemState` is ported with the player code in 10a/10b (a real `Player.Update` composition, not the E2d transcription). Step 9 closes without it.
+- Also OWED (recorded): lock-on draw values (plate/cursor, need a device), the lock-on wall-collision case, `ControlsValues` dump, quick-action effects (9a8 gap 6), the vanilla comparisons for hair window 2600-2605, NPC chat 2500+, crafting slots 20000+/20030/20031, reforge 304, menu tail and point 2000 (E3e/E3d status lists), text dumps if E1 leaves any residual.
+- Kind 23 open questions (to put to the user at the final report): clear also contexts 3/4/32 (chests, bank)? run in multiplayer instead of declining?
