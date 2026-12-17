@@ -58,6 +58,7 @@ pub mod hotbar_controls;
 pub mod input_state;
 pub mod input_update;
 pub mod instructions;
+pub mod item_slot_gamepad;
 pub mod key_config;
 pub mod link_navigator;
 pub mod link_replay;
