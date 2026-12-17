@@ -1345,3 +1345,74 @@ dependency. The FNA source was read earlier (9a0b, `fna_facts.md`, revision ee5f
 - The caller (9b2 / 10a) fills `InputEnv` gamepad values (`block_gamepads_entirely`, `allow_unfocused_input_on_gamepad`,
   `ingame_fancy_ui_can_cover`, `smart_cursor_wanted_gamepad`, the map values, `dpad_snap_matrix`) and `LocalPlayerFacts`/`ItemFacts`
   gamepad fields, then copies `smart_cursor_wanted_gamepad` and `map_fullscreen_pos` back to `Main`.
+
+## 9a6 status (2026-12-17)
+
+Code commit c361364 (explicit paths). This status: a second commit. Scope as the split table's row 9a6 (not split):
+`PlayerInput.cs` 1785-2014 (`ShouldShowInstructionsForGamepad`, `ComposeInstructionsForGamepad`,
+`GrappleInstructionOccupied`, `BuildCommand`, `GenerateInputTag_ForCurrentGamemode`, `LocalizeKey`, `GenerateGlyphList`,
+`GenerateRawInputList`). No vanilla change, no snapshot, no input bit, no CALL op, no command kind, no new dependency.
+`trs_ui` is not changed.
+
+**Files**
+- `rust/crates/trs_input/src/instructions.rs` (new): the functions above; `InstructionEnv` (caller facts, each field names
+  its C# read; `Default` is vanilla's initial state, `spectating` -1, smart interact ids -1); `InstructionItem` (type,
+  damage, ammo, createTile, createWall, `HasRightFire`); the trait `InstructionLookup` (`text`, `glyph_tag`,
+  `link_instructions`). 29 tests.
+- `rust/crates/trs_input/src/lib.rs` (module line `pub mod instructions;`).
+
+**Caller inputs and outputs**
+- `compose_instructions_for_gamepad(state: &InputState, profile: &PlayerInputProfile, env: &InstructionEnv, lookup)` ->
+  `String`. The state supplies `in_building_mode()`, `using_gamepad()` and `grapple_and_interact_are_shared`; the profile
+  supplies `CurrentProfile` (the caller passes the current one).
+- `InstructionLookup` implemented by the caller: `text(key)` is `Language.GetTextValue(key)`; `Lang.misc[n]`,
+  `Lang.inter[n]`, `Lang.menu[n]` are the keys `LegacyMisc.n`, `LegacyInterface.n`, `LegacyMenu.n` (Lang.cs 514-520);
+  `glyph_tag(key)` is `GlyphTagHandler.GenerateTag(string)` (for the real game: `trs_ui::chat_glyph::glyph_tag_for_key`,
+  which has the same 26 entries as GlyphTagHandler.cs 160-215); `link_instructions()` is `UILinkPointNavigator.GetInstructions()`
+  (a caller value until 9c1b).
+- `generate_input_tag_for_current_gamemode(state, profile, tag_for_gameplay, trigger, lookup)`: glyph list when the gamepad
+  is in use, raw names of the keyboard binding otherwise.
+
+**Tests and checks run**
+- `cargo build --release --workspace` (from `rust/`): Finished, no error; `trs_input` no warning.
+- `timeout 100 cargo test --release --lib -p trs_input`: 222 passed, 0 failed, 1 ignored (`write_rust_dumps`); 193 at 9a5,
+  +29 new.
+- The English texts come from the reference copy of the game (`terraria-reference/decompiled/Terraria.Localization.Content.en-US.Legacy.json`
+  for `LegacyMisc`, `LegacyInterface`, `LegacyMenu`; `Terraria.Localization.Content.en-US.json` for `Game.GamepadSpectate*`,
+  `UI.ActionAltAction`, `UI.LookAheadGamepadInstruction`, `Controls.*Click`). Those JSON files have trailing commas; the
+  read was by regex, not by a JSON parser.
+- The fifteen gamepad hint states (tests `state_01` .. `state_15`), each expected string derived by hand from the C#
+  branches and the Redigit gamepad rows of `presets_gen.rs` (lines 64-96). Each test names the state in its title. Extra
+  tests (16-21, the grapple occupancy rules, `should_show_instructions_for_gamepad`, `localize_key`, `build_command`
+  quirks, the glyph and raw lists, the tag per mode, and `build_command` over the four presets with each preset's
+  Jump and UI Inventory rows, lines 70/168/265/362 and 92-93/190/286-287/383-384).
+
+**Not run**
+- The T1 extension (print `ComposeInstructionsForGamepad` per scripted state) is NOT in `csharp/spike/headless/InputProbe.cs`:
+  the file has no instruction code (the brief said it was written; it was not). I did not write it: it needs the game
+  fixture for each state (`Main.LocalPlayer`, `WiresUI`, `SmartInteract*`, `Lang`), and it could not be compiled here.
+  Owed at the 9f1 checkpoint, with the probe's fixture for the 15 states.
+- No vanilla dump, no probe, no oracle. The C# was not built (no C# changed).
+
+**Gaps and open questions**
+1. The 15 states are my own list (the plan names the count but not the states). Please confirm them or give the list.
+2. Short-circuit: the caller evaluates `CanTogglePanControlModeWithInteract()` and `QuickGrapple_GetItemToUse()` (and
+   `AnyoneToSpectate()`, `CanWormholeToSpectating()`, `GetInstructions()`) as values. Vanilla evaluates them only in some
+   branches; a caller with side effects must evaluate them lazily as the C# does (the navigator text especially).
+3. `SteamDeckIsUsed` is taken as false (D3, Steam absent): `ShouldShowInstructionsForGamepad` is `UsingGamepad`.
+4. The glyph table is not in `trs_input` (no dependency on `trs_ui`). The test copy is the 26 entries of
+   `trs_ui::chat_glyph::GLYPH_KEYS`, and the caller's `glyph_tag` must be `chat_glyph::glyph_tag_for_key` in the wiring.
+5. `trs_ui::controls_items::gen_input` already builds a similar glyph list for the controls screen; it is not switched to
+   this module (no trs_ui change in 9a6).
+6. `ui_link` branch: `GetInstructions()` is the navigator's text, so the branch is right only with 9c1b.
+
+**Vanilla differences:** none intended.
+
+**Handoff to 9a7 and 9a8 (and 9c3b, 8e1k wiring)**
+- The strings are ready for the callers: `compose_instructions_for_gamepad` (`DrawGamepadInstructions`, 8e1k) and
+  `generate_input_tag_for_current_gamemode` (keybinding items, link point strings). The 10 spaces, the `"   "` separator and
+  the "/" quirks are in `build_command`.
+- The caller implements `InstructionLookup` once (text from `trs_lang`, the glyph from `chat_glyph`, the navigator text
+  from 9c1b) and fills `InstructionEnv` from `Main`, `Main.LocalPlayer` and `WiresUI` each tick, evaluating the lazy reads as
+  the C# does.
+- Next, the T1 extension for the 15 states is owed at 9f1 (see Not run).
