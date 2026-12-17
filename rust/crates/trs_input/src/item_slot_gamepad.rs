@@ -1,8 +1,8 @@
 //! `ItemSlot`'s gamepad helpers (plan 71, 9c3a; ItemSlot.cs as listed here):
 //! - `GetGamepadPointForSlot` (cs 2989-3119): the gamepad link point of an inventory slot, every context, as the pure
 //!   function [`gamepad_point_for_slot`] over the caller's [`SlotPointFacts`].
-//! - the two short `GetGamepadInstructions` overloads (cs 3965-3978) and `CanExecuteCommand` (cs 3980-3982), as
-//!   [`gamepad_instructions_context`] and [`gamepad_instructions_ref`]; the array overload itself is 9c3b.
+//! - `CanExecuteCommand` (cs 3980-3982) as [`SlotEnv::can_execute_command`]. The array overload and the two short
+//!   `GetGamepadInstructions` overloads (cs 3965-3977) are 9c3b, in `item_slot_instructions.rs`.
 //! - `CanDoSimulatedClickAction` (cs 4507-4514), `TryEnteringFastUseMode` (cs 4516-4545), `TryEnteringBuildingMode`
 //!   (cs 4547-4596), `GetQuickCraftGamepadInstructions` (cs 4598-4621) and `GetCraftSlotGamepadInstructions`
 //!   (cs 4623-4646), with `IsABuildingItem` (cs 4648-4655) and `RefreshStackSplitCooldown` (cs 1752-1762).
@@ -55,6 +55,14 @@ pub struct SlotItem {
     pub can_be_equipped: bool,
     /// `Item.CanHavePrefixes()` (Item.cs 494).
     pub can_have_prefixes: bool,
+    /// `dye` (the dye id; > 0 for a dye item).
+    pub dye: i32,
+    /// `material` (a material item, Item.cs field read by context 7).
+    pub material: bool,
+    /// `ItemID.Sets.OpenableBag[type]`.
+    pub openable_bag: bool,
+    /// `ItemID.Sets.HasItemSwap[type]`.
+    pub has_item_swap: bool,
 }
 
 impl Default for SlotItem {
@@ -72,6 +80,10 @@ impl Default for SlotItem {
             can_be_quick_used: false,
             can_be_equipped: false,
             can_have_prefixes: false,
+            dye: 0,
+            material: false,
+            openable_bag: false,
+            has_item_swap: false,
         }
     }
 }
@@ -212,23 +224,6 @@ pub fn slot_points_for(f: &SlotPointFacts, triples: &[(SlotArray, i32, i32)]) ->
     triples.iter().map(|&(array, context, slot)| ((array, context, slot), gamepad_point_for_slot(f, array, context, slot))).collect()
 }
 
-/// The `GetGamepadInstructions(int context = 0)` overload (cs 3965-3968): the array overload on the static
-/// `singleSlotArray` as it stands, with no copy in or out. `array_overload` is the 9c3b function
-/// `GetGamepadInstructions(Item[], context)` (its slot argument defaults to 0 in C#).
-pub fn gamepad_instructions_context<T>(single: &mut [T], context: i32, array_overload: impl FnOnce(&mut [T], i32) -> String) -> String {
-    array_overload(single, context)
-}
-
-/// The `GetGamepadInstructions(ref Item inv, int context = 0)` overload (cs 3970-3977): copies `inv` into the static
-/// single-item array, runs the array overload, and copies the item back (vanilla writes the slot back even when the
-/// text was not changed).
-pub fn gamepad_instructions_ref<T: Clone>(item: &mut T, context: i32, single: &mut [T], array_overload: impl FnOnce(&mut [T], i32) -> String) -> String {
-    single[0] = item.clone();
-    let text = array_overload(single, context);
-    *item = single[0].clone();
-    text
-}
-
 /// The caller's scalar facts for the slot helpers (one snapshot per call). Each field names its C# read.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SlotEnv {
@@ -256,6 +251,9 @@ pub struct SlotEnv {
     pub quick_craft_stack_split: bool,
     /// `UILinksInitializer.SomeVarsForUILinkers.SequencedCraftingCurrent` (in and out, cs 4612).
     pub sequenced_craft_current: Option<i32>,
+    /// `Player.Settings.CraftingGridControl == Player.Settings.CraftingGridMode.Classic` (cs 4421 and
+    /// `CraftingUI.CraftingWindowTextKey`, CraftingUI.cs 88-97).
+    pub crafting_grid_classic: bool,
 }
 
 impl Default for SlotEnv {
@@ -273,6 +271,7 @@ impl Default for SlotEnv {
             stack_delay: 0,
             quick_craft_stack_split: false,
             sequenced_craft_current: None,
+            crafting_grid_classic: false,
         }
     }
 }
@@ -310,7 +309,7 @@ pub enum SlotEffect {
 }
 
 /// The bindings of the gamepad UI (`PlayerInput.ProfileGamepadUI.KeyStatus`) as one list of key names.
-fn binding<'a>(kc: &'a KeyConfiguration, name: &str) -> &'a [String] {
+pub(crate) fn binding<'a>(kc: &'a KeyConfiguration, name: &str) -> &'a [String] {
     &kc.key_status[name]
 }
 
@@ -695,25 +694,6 @@ mod tests {
     }
 
     // ---- GetGamepadInstructions overloads and CanExecuteCommand ------------------------------------------------------
-
-    #[test]
-    fn short_overloads_delegate_with_the_static_slot_array() {
-        // Context overload: the static array as it stands (no copy in or out).
-        let mut single = [5_i32];
-        let s = gamepad_instructions_context(&mut single, 2, |arr, ctx| {
-            arr[0] += 1;
-            format!("ctx{ctx}:{}", arr[0])
-        });
-        assert_eq!((s.as_str(), single[0]), ("ctx2:6", 6));
-        // Ref overload: the item is copied in, the array overload runs, the item is copied back.
-        let mut item = 10_i32;
-        let mut single = [0_i32];
-        let s = gamepad_instructions_ref(&mut item, 0, &mut single, |arr, ctx| {
-            arr[0] += 1;
-            format!("ctx{ctx}:{}", arr[0])
-        });
-        assert_eq!((s.as_str(), item), ("ctx0:11", 11));
-    }
 
     #[test]
     fn can_execute_command_is_the_allow_flag() {

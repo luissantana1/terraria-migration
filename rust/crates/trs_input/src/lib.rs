@@ -49,6 +49,10 @@
 //! kind 11 record, the creative menu rule, the corner wraps, `FancyExit`, the fancy UI keys and `HandleOptionsSpecials`):
 //! plan 71, 9c2.
 //!
+//! `item_slot_gamepad` (`ItemSlot`'s gamepad point and craft helpers, plan 71, 9c3a) and `item_slot_instructions`
+//! (`ItemSlot.GetGamepadInstructions(Item[], context, slot)` and its short overloads, plan 71, 9c3b): the slot
+//! instruction text, with the item and player operations behind a host trait.
+//!
 //! Mod-ready rule 1: no key or button count is assumed outside the generated name tables (9a2).
 
 pub mod enums;
@@ -59,6 +63,7 @@ pub mod input_state;
 pub mod input_update;
 pub mod instructions;
 pub mod item_slot_gamepad;
+pub mod item_slot_instructions;
 pub mod key_config;
 pub mod link_navigator;
 pub mod link_replay;
