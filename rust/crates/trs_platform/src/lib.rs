@@ -52,7 +52,10 @@ pub enum MouseButton {
 }
 
 /// What the window reports, in our own terms. Sizes are drawable pixels (HiDPI), not points.
-#[derive(Clone, Copy, Debug, PartialEq)]
+///
+/// Mouse positions and wheel deltas are as SDL reports them: positions in window points (the coordinates XNA's
+/// `Mouse.GetState` uses), wheel `dy` in notches (1.0 per notch, fractions on smooth wheels).
+#[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     Quit,
     Resized { width: u32, height: u32 },
@@ -60,16 +63,24 @@ pub enum Event {
     Restored,
     FocusGained,
     FocusLost,
-    Key { scancode: u32, pressed: bool, repeat: bool },
+    /// A key press or release. `scancode` is the SDL scancode value and `keycode` the SDL keycode value (`SDLK_*`);
+    /// either is 0 when SDL reports no value for the key. The map from keycode to `Keys` lives in `trs_input`
+    /// (`xna::keys_from_sdl_keycode`), so this crate only passes the number on.
+    Key { scancode: u32, keycode: u32, pressed: bool, repeat: bool },
+    /// Committed text (UTF-8), as `SDL_EVENT_TEXT_INPUT` reports it. Sent only while text input is started.
+    Text { utf8: String },
     MouseMove { x: f32, y: f32, dx: f32, dy: f32 },
     MouseButton { button: MouseButton, pressed: bool, x: f32, y: f32 },
     MouseWheel { dx: f32, dy: f32 },
 }
 
+pub mod input;
+pub use input::{PlatformInput, PlatformMouse, RawInputCollector};
+
 /// The window and its event pump. Main thread only.
 pub struct Platform {
     _sdl: sdl3::Sdl,
-    _video: sdl3::VideoSubsystem,
+    video: sdl3::VideoSubsystem,
     window: sdl3::video::Window,
     events: sdl3::EventPump,
     mode: WindowMode,
@@ -81,10 +92,18 @@ pub struct Platform {
 
 impl Platform {
     pub fn new(title: &str, width: u32, height: u32, mode: WindowMode) -> Result<Self> {
+        Self::create(title, width, height, mode, true)
+    }
+
+    /// `vulkan` false makes a window without the Vulkan flag: the SDL dummy driver (tests) has no Vulkan.
+    fn create(title: &str, width: u32, height: u32, mode: WindowMode, vulkan: bool) -> Result<Self> {
         let sdl = sdl3::init().map_err(err("SDL init"))?;
         let video = sdl.video().map_err(err("SDL video"))?;
         let mut builder = video.window(title, width, height);
-        builder.vulkan().resizable().high_pixel_density().position_centered();
+        if vulkan {
+            builder.vulkan();
+        }
+        builder.resizable().high_pixel_density().position_centered();
         match mode {
             WindowMode::Windowed => {}
             WindowMode::Borderless => {
@@ -96,8 +115,10 @@ impl Platform {
         }
         let window = builder.build().map_err(err("SDL window"))?;
         let events = sdl.event_pump().map_err(err("SDL event pump"))?;
+        // Vanilla draws its own cursor (the game's cursor textures), so the OS pointer is hidden.
+        sdl.mouse().show_cursor(false);
         let last_size = window.size_in_pixels();
-        Ok(Self { _sdl: sdl, _video: video, window, events, mode, last_size, minimized: false })
+        Ok(Self { _sdl: sdl, video, window, events, mode, last_size, minimized: false })
     }
 
     /// The drawable size in pixels (HiDPI), which is what the swapchain needs.
@@ -143,11 +164,38 @@ impl Platform {
         self.minimized
     }
 
+    /// Starts SDL text input for this window: `Event::Text` arrives only while it runs. Called when a text box gets
+    /// focus (vanilla's `WritingText`), and stopped again when it loses it.
+    pub fn start_text_input(&self) {
+        self.video.text_input().start(&self.window);
+    }
+
+    pub fn stop_text_input(&self) {
+        self.video.text_input().stop(&self.window);
+    }
+
+    pub fn text_input_active(&self) -> bool {
+        self.video.text_input().is_active(&self.window)
+    }
+
+    /// The clipboard text, or the empty string when there is none or SDL cannot read it (XNA's `GetText` gives "" too).
+    pub fn clipboard_text(&self) -> String {
+        self.video.clipboard().clipboard_text().unwrap_or_default()
+    }
+
+    pub fn set_clipboard_text(&self, text: &str) -> Result<()> {
+        self.video.clipboard().set_clipboard_text(text).map_err(err("SDL clipboard"))
+    }
+
     /// Appends every pending event to `out`, translated. Returns at once when there is none.
     pub fn poll_events(&mut self, out: &mut Vec<Event>) {
         use sdl3::event::{Event as E, WindowEvent as W};
         let mut size_changed = false;
         for e in self.events.poll_iter() {
+            if let Some(ev) = translate_input(&e) {
+                out.push(ev);
+                continue;
+            }
             match e {
                 E::Quit { .. } => out.push(Event::Quit),
                 E::Window { win_event, .. } => match win_event {
@@ -168,24 +216,6 @@ impl Platform {
                     W::FocusLost => out.push(Event::FocusLost),
                     _ => {}
                 },
-                E::KeyDown { scancode: Some(sc), repeat, .. } => {
-                    out.push(Event::Key { scancode: sc as i32 as u32, pressed: true, repeat })
-                }
-                E::KeyUp { scancode: Some(sc), repeat, .. } => {
-                    out.push(Event::Key { scancode: sc as i32 as u32, pressed: false, repeat })
-                }
-                E::MouseMotion { x, y, xrel, yrel, .. } => out.push(Event::MouseMove { x, y, dx: xrel, dy: yrel }),
-                E::MouseButtonDown { mouse_btn, x, y, .. } => {
-                    if let Some(button) = button(mouse_btn) {
-                        out.push(Event::MouseButton { button, pressed: true, x, y });
-                    }
-                }
-                E::MouseButtonUp { mouse_btn, x, y, .. } => {
-                    if let Some(button) = button(mouse_btn) {
-                        out.push(Event::MouseButton { button, pressed: false, x, y });
-                    }
-                }
-                E::MouseWheel { x, y, .. } => out.push(Event::MouseWheel { dx: x, dy: y }),
                 _ => {}
             }
         }
@@ -214,6 +244,42 @@ impl Platform {
     }
 }
 
+/// Translates the input events (keys, text, mouse buttons, motion, wheel). `None` for every other event.
+///
+/// Key values pass through unmapped: SDL's keycode and scancode numbers (0 when SDL has none). The `Keys` mapping is
+/// the caller's (`trs_input`), so no SDL type and no table is needed here.
+fn translate_input(e: &sdl3::event::Event) -> Option<Event> {
+    use sdl3::event::Event as E;
+    Some(match e {
+        E::KeyDown { keycode, scancode, repeat, .. } => {
+            Event::Key { scancode: scancode_value(*scancode), keycode: keycode_value(*keycode), pressed: true, repeat: *repeat }
+        }
+        E::KeyUp { keycode, scancode, repeat, .. } => {
+            Event::Key { scancode: scancode_value(*scancode), keycode: keycode_value(*keycode), pressed: false, repeat: *repeat }
+        }
+        E::TextInput { text, .. } => Event::Text { utf8: text.clone() },
+        E::MouseMotion { x, y, xrel, yrel, .. } => Event::MouseMove { x: *x, y: *y, dx: *xrel, dy: *yrel },
+        E::MouseButtonDown { mouse_btn, x, y, .. } => {
+            Event::MouseButton { button: button(*mouse_btn)?, pressed: true, x: *x, y: *y }
+        }
+        E::MouseButtonUp { mouse_btn, x, y, .. } => {
+            Event::MouseButton { button: button(*mouse_btn)?, pressed: false, x: *x, y: *y }
+        }
+        E::MouseWheel { x, y, .. } => Event::MouseWheel { dx: *x, dy: *y },
+        _ => return None,
+    })
+}
+
+/// The SDL keycode value (`SDLK_*`), 0 when the keycode is not one the `sdl3` crate knows.
+fn keycode_value(k: Option<sdl3::keyboard::Keycode>) -> u32 {
+    k.map_or(0, |k| sdl3::sys::keycode::SDL_Keycode::from(k).0)
+}
+
+/// The SDL scancode value (the USB HID usage), 0 when SDL reports none.
+fn scancode_value(s: Option<sdl3::keyboard::Scancode>) -> u32 {
+    s.map_or(0, |s| s as i32 as u32)
+}
+
 fn button(b: sdl3::mouse::MouseButton) -> Option<MouseButton> {
     use sdl3::mouse::MouseButton as B;
     Some(match b {
@@ -224,4 +290,121 @@ fn button(b: sdl3::mouse::MouseButton) -> Option<MouseButton> {
         B::X2 => MouseButton::X2,
         B::Unknown => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sdl3::event::Event as E;
+    use sdl3::keyboard::{Keycode, Mod, Scancode};
+
+    fn key_down(keycode: Keycode, scancode: Scancode, repeat: bool) -> E {
+        E::KeyDown { timestamp: 0, window_id: 0, keycode: Some(keycode), scancode: Some(scancode), keymod: Mod::NOMOD, repeat, which: 0, raw: 0 }
+    }
+
+    fn key_up(keycode: Keycode, scancode: Scancode) -> E {
+        E::KeyUp { timestamp: 0, window_id: 0, keycode: Some(keycode), scancode: Some(scancode), keymod: Mod::NOMOD, repeat: false, which: 0, raw: 0 }
+    }
+
+    fn key_fields(e: &E) -> (u32, u32, bool) {
+        match translate_input(e) {
+            Some(Event::Key { scancode, keycode, pressed, .. }) => (scancode, keycode, pressed),
+            other => panic!("not a key event: {other:?}"),
+        }
+    }
+
+    /// Every key class, with the SDL3 header values (`SDL_keycode.h`, `SDL_scancode.h`).
+    #[test]
+    fn key_classes_pass_the_sdl_keycode_and_scancode_values() {
+        let cases = [
+            (Keycode::A, Scancode::A, 0x61, 4),              // letters
+            (Keycode::_1, Scancode::_1, 0x31, 30),       // digits
+            (Keycode::Left, Scancode::Left, 0x4000_0050, 80), // arrows
+            (Keycode::LShift, Scancode::LShift, 0x4000_00E1, 225), // modifiers
+            (Keycode::F1, Scancode::F1, 0x4000_003A, 58),    // function keys
+            (Keycode::Kp1, Scancode::Kp1, 0x4000_0059, 89),  // keypad
+            (Keycode::Return, Scancode::Return, 0x0D, 40),   // Enter
+        ];
+        for (kc, sc, want_kc, want_sc) in cases {
+            assert_eq!(key_fields(&key_down(kc, sc, false)), (want_sc, want_kc, true), "down {kc:?}");
+            assert_eq!(key_fields(&key_up(kc, sc)), (want_sc, want_kc, false), "up {kc:?}");
+        }
+    }
+
+    #[test]
+    fn key_repeat_flag_is_kept() {
+        match translate_input(&key_down(Keycode::A, Scancode::A, true)) {
+            Some(Event::Key { repeat, .. }) => assert!(repeat),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn unknown_keycode_is_zero_and_scancode_is_kept() {
+        let e = E::KeyDown { timestamp: 0, window_id: 0, keycode: None, scancode: Some(Scancode::A), keymod: Mod::NOMOD, repeat: false, which: 0, raw: 0 };
+        assert_eq!(key_fields(&e), (4, 0, true));
+    }
+
+    #[test]
+    fn text_and_wheel_and_mouse_translate() {
+        let t = E::TextInput { timestamp: 0, window_id: 0, text: "é中".into() };
+        assert_eq!(translate_input(&t), Some(Event::Text { utf8: "é中".into() }));
+        let w = E::MouseWheel { timestamp: 0, window_id: 0, which: 0, x: 0.0, y: -0.5, direction: sdl3::mouse::MouseWheelDirection::Normal, mouse_x: 0.0, mouse_y: 0.0, integer_x: 0, integer_y: 0 };
+        assert_eq!(translate_input(&w), Some(Event::MouseWheel { dx: 0.0, dy: -0.5 }));
+        let b = E::MouseButtonDown { timestamp: 0, window_id: 0, which: 0, mouse_btn: sdl3::mouse::MouseButton::X1, clicks: 1, x: 3.0, y: 4.0 };
+        assert_eq!(translate_input(&b), Some(Event::MouseButton { button: MouseButton::X1, pressed: true, x: 3.0, y: 4.0 }));
+        assert_eq!(translate_input(&E::Quit { timestamp: 0 }), None);
+    }
+
+    /// SDL on its dummy video driver (no window, no device): events pushed through SDL come back through the pump
+    /// and translate. Then, if the dummy driver can make a window, the `Platform` itself: text input, clipboard, and
+    /// its poll. Serial in one test: SDL's video state is process-wide. Skips with a message when SDL cannot start.
+    #[test]
+    fn events_round_trip_through_sdl_on_the_dummy_driver() {
+        // Set before SDL initialises video in this process; no other test in this crate touches SDL.
+        std::env::set_var("SDL_VIDEODRIVER", "dummy");
+        let sdl = match sdl3::init() {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("skipped: SDL3 init failed: {e}");
+                return;
+            }
+        };
+        if let Err(e) = sdl.video() {
+            eprintln!("skipped: SDL3 video on the dummy driver failed: {e}");
+            return;
+        }
+        let sender = sdl.event().expect("event subsystem");
+        let mut pump = sdl.event_pump().expect("event pump");
+        sender.push_event(key_down(Keycode::Left, Scancode::Left, false)).expect("push");
+        // SDL refuses to queue `TextInput` through `push_event` ("unsupported event type"), so text is tested by
+        // `text_and_wheel_and_mouse_translate` only; the key path goes through SDL here.
+        let mut got = Vec::new();
+        for e in pump.poll_iter() {
+            if let Some(ev) = translate_input(&e) {
+                got.push(ev);
+            }
+        }
+        assert!(got.contains(&Event::Key { scancode: 80, keycode: 0x4000_0050, pressed: true, repeat: false }), "{got:?}");
+        drop(pump);
+
+        // The window part: skipped (with a message) if the dummy driver cannot create a Vulkan window.
+        let mut p = match Platform::create("trs_platform test", 64, 64, WindowMode::Windowed, false) {
+            Ok(p) => p,
+            Err(e) => {
+                eprintln!("skipped: window part on the dummy driver: {e}");
+                return;
+            }
+        };
+        p.set_clipboard_text("héllo 中").expect("clipboard set");
+        assert_eq!(p.clipboard_text(), "héllo 中");
+        p.start_text_input();
+        assert!(p.text_input_active(), "text input did not start");
+        p.stop_text_input();
+        assert!(!p.text_input_active(), "text input did not stop");
+        p._sdl.event().expect("event subsystem").push_event(key_down(Keycode::F1, Scancode::F1, false)).expect("push F1");
+        let mut out = Vec::new();
+        p.poll_events(&mut out);
+        assert!(out.contains(&Event::Key { scancode: 58, keycode: 0x4000_003A, pressed: true, repeat: false }), "{out:?}");
+    }
 }
