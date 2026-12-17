@@ -5609,3 +5609,9 @@ probe file has no trace lines. The scratch probe's `ResetBase` comment wording d
 
 **Handoff:** the page dumps match for all 31 pages (57/57 rows, read-back 0). Next: the open questions above, then the visual and
 play checks, which stay with the user.
+
+## Answers on the step 9 close-out questions (user, 2026-12-17)
+1. **Crash paths: "No-op seeds only".** The empty secret-seeds list (`UIWorldCreationAdvancedSecretSeedsList`) becomes a no-op: a recorded VANILLA DIFFERENCE. All other panics stay as vanilla's crashes.
+2. **New-item sparkle: "Hover-clear command".** A new small command kind clears `newAndShiny` (the clear vanilla does at ItemSlot.cs 893/1621). The client sends it only on a hover tick where the hovered slot's item has `newAndShiny`. Needs the next free kind number, a C# executor through `tools/rewriter` only and a registry row. NO snapshot bump; if it needs one, or a new CALL op beyond a plain executor: STOP and ask.
+3. **Profile save: "Match vanilla".** `input profiles.json` is written at every `SaveSettings` (not only when pending), as vanilla does. Tests use copies only.
+4. **Approve all:** unknown binding names kept in the profile file (accepted difference); mod conventions as proposed (`<namespace>:<name>` triggers, mod pages from 10,000, mod points above 22,000); the bag-click `mouseRightRelease` clear at push time accepted until 10a; the wheel item is removed from the accepted-differences list (it matches the installed FNA.dll); the owed headless probe pass runs now on scratch copies (T1 extensions for 9a6/9a7/9a8 and rebinding, the text dumps, the T3 page dumps (done: run C4), the producer dumps at three UI scales). The user's own checks (B9, C3, B6, A3 onward) wait for them.
