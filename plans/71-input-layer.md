@@ -2221,3 +2221,110 @@ candidates; both are recorded for the user, not decided here.
 - Text boxes: call `start_text_input()` when a box gets focus (`WritingText`) and `stop_text_input()` when it loses it. `Event::Text`
   feeds `GetInputText`; the clipboard for Ctrl+V/C/X uses `clipboard_text()` / `set_clipboard_text()`.
 - The T2 comparison (SDL keycodes, wheel units, the focus-regain behaviour in gap 2) is the 9f1 check.
+
+## 9b2 status (2026-12-17)
+
+Code commit 128af6c (explicit paths). This status: a second commit. Scope as the split table's row 9b2 (not split), with two
+changes from the row, both forced by the code that exists: (1) the chat toggle (`DoUpdate_Enter_ToggleChat`, 18463-18497) and the
+chat key part (`DoUpdate_HandleChat`, 18498-18571) are NOT in `trs_input`: trs_ui `chat_input.rs` (8e2j) already holds those rules,
+with the `GetInputText` closure, and a second copy would drift; (2) the `DoUpdate_HandleInput` read (Main.cs 18584, host 18754) is
+routed through `input-raw` as the answer asked. No vanilla change in code, no snapshot, no command kind, no CALL op, no new
+dependency, no new input bit.
+
+**Files**
+- `rust/crates/trs_input/src/text_input.rs` (new): `GetInputText` (`TextInputState::get_input_text`), `on_key_char` (the char
+  listener), `clr_input` (`clrInput`), `trim_user_string` / `trim_last_character` (UTF-16, surrogate rule), `pressing_shift` /
+  `pressing_control` / `pressing_alt`, `TextCall`, `TextEdit`, the traits `Clipboard` and `SnippetParser`. 7 tests.
+- `rust/crates/trs_input/src/window_hotkeys.rs` (new): `alt_enter_toggle_fullscreen` (18587-18603), `f11_toggle_ui` (18604-18627),
+  `f10_toggle_fps` (18694-18716), `update_view_zoom_keys` (16986-16997), `HotkeyEvent`, `HotkeyRelease`, `HotkeyGates`. 5 tests.
+- `rust/crates/trs_input/src/lib.rs` (module lines and doc).
+- `tools/rewriter/Rewriter.cs` (edited): `input-raw` also routes `Main.DoUpdate_HandleInput` (1 read); the sites of one file are now
+  collected and replaced in one pass (the old loop would have overwritten the first hook); a file whose hooks are already present is
+  reported as "already present" instead of refused (the count is taken from the `global::...InputRaw.` names).
+- `reports/rewriter-bin/` rebuilt by `tools/rewriter/build.sh` (gitignored): exit 0, errors=0.
+
+**Caller inputs and outputs**
+- `on_key_char(c)`: the platform's text events, one call per char, before `get_input_text` in the same tick (vanilla's IME listener,
+  Main.cs 10769-10777). Only while text input is on (9b1 `start_text_input`).
+- `get_input_text(&TextCall, old: &[u16], &mut dyn Clipboard, &dyn SnippetParser) -> Option<TextEdit>`. `TextCall`: `allow_input_processing`
+  (FocusHelper, FocusHelper.cs 111), `allow_multi_line`, `is_windows` (Platform.IsWindows; false on Linux, so Escape sets the flag, Main.cs
+  20263), `device_keys` (`Keyboard.GetState().GetPressedKeys()` at the end of the call, Main.cs 20313-20314), `composition_string` (empty,
+  D4). `None` where vanilla returns `oldString` before touching anything (Main.cs 20216-20218): the flags and the char buffer are kept.
+- `TextEdit { text: Vec<u16>, enter, escape, composing }`: the same four fields as trs_ui `chat_input::TextEdit`. The caller maps the chat
+  closure `get_input_text(&[u16]) -> Option<TextEdit>` with the same `None` rule.
+- `Clipboard` (caller implements): `value()`, `multi_line_value()`, `set_value()`. `SnippetParser::delete_whole_units(text)`: the
+  `TextOriginal` length in UTF-16 units of the last snippet when it is `DeleteWhole` (trs_ui `chat::parse_message`).
+- `alt_enter_toggle_fullscreen(&mut HotkeyRelease, key_state, out)`, `f11_toggle_ui(...)`, `f10_toggle_fps(&mut HotkeyRelease,
+  &HotkeyGates, key_state, out)`: `key_state` is `InputEnv::key_state` (the focus-gated read of the previous tick, which vanilla's
+  hotkeys see because they run before `DoUpdate_HandleInput`, Main.cs 17346-17352). `update_view_zoom_keys(target, &triggers.current,
+  in_fancy_ui) -> f32`: the caller stores the new `GameZoomTarget`.
+- `HotkeyEvent`: `PlaySound(id)` (12 for F10 and F11; the caller plays it), `ToggleFullscreen` (caller runs `Main.ToggleFullScreen`),
+  `ToggleUi` (caller flips `hideUI`), `ToggleFps` (caller flips `showFrameRate`), `ClearChatRelease` (caller clears trs_ui's
+  `ChatInputState.chat_release`, Main.cs 18594). The order is vanilla's order inside each function.
+
+**Client-kept structs** (per process, not in the snapshot): `TextInputState` (Main's `inputText`, `oldInputText`, the char buffer,
+`inputTextEnter`, `inputTextEscape`, `imeCompositionActive`, `backSpaceRate`, `backSpaceCount`; initial values as the C# statics: rate 0,
+count 0, the first call sets 7 and 15) and `HotkeyRelease` (`toggleFullscreen`, `releaseUI`, `frameRelease`, all false at start).
+
+**Tests and checks run**
+- `cargo build --release --workspace` (from `rust/`): Finished, exit 0; no warning from `trs_input`.
+- `timeout 100 cargo test --release --lib -p trs_input`: 408 passed, 0 failed, 1 ignored (`write_rust_dumps`); 12 are new in this
+  sub-step. The count is higher than the 222 of 9a6 because other sub-steps' tests are in the crate now; this sub-step's 12 are named
+  `text_input::tests::*` and `window_hotkeys::tests::*`.
+- `script_typing_paste_undo_clear_and_multibyte`: 28 calls and about 40 key and char events. Each expected string is derived by hand from
+  the C# (the edge rule: `inputText` holds the keys read at the end of the previous call, so a key edge is processed one call later, except
+  Back, which is read and processed in one call, Main.cs 20291 after 20313). Covers: typing, a multi-byte char (U+4E2D, U+00E9), Back, Shift+Delete
+  (cut to the clipboard), Ctrl+V paste of the clipboard, Ctrl+X cut, Ctrl+Z clear, Enter (char 13), Escape (char 27), and the ignored controls
+  8, 9, 127 (Main.cs 20283).
+- `held_back_repeats_on_the_c_timeline`: the held Back fires on calls 1, 17, 23, 29 (C#: count 15 then decrements; rate 7 - 0.05n with
+  `Math.Round` to even; fires at count <= 0, Main.cs 20293-20303). Hand-computed in the test's comment.
+- `tag_is_removed_whole_by_backspace` (a `[i:5]` tag goes whole, Main.cs 20311-20312), `no_focus_leaves_state_and_buffer_alone` (Main.cs
+  20216-20218), `buffer_keeps_the_first_hundred_chars` (Main.cs 10771, 714-716), `trim_does_not_split_a_surrogate_pair` (Utils.cs 3010-3026),
+  `paste_multi_line_uses_the_multi_line_value` (Main.cs 20321).
+- `alt_enter_needs_a_release_and_does_not_repeat`, `alt_enter_needs_alt_and_accepts_right_alt`, `f11_toggles_on_each_press_after_a_release`,
+  `f10_is_blocked_by_the_chat_sign_and_chest`, `view_zoom_steps_clamp_and_respect_the_fancy_ui` (16986-16997: 0.02 steps, clamp 1..2).
+- No probe was written or run for this sub-step (the vanilla side is T1 at 9f1, see below). No oracle, sweep or hash check.
+
+**Not run**
+- The vanilla comparison of `GetInputText` (T1 extension: the output string per call over the 40-event script, clipboard stubbed in both)
+  and of the hotkey toggles: written as unit tests with hand-derived expectations only. The vanilla dump is owed at the 9f1 checkpoint,
+  with `InputProbe.cs` (not compiled; see 9a0a).
+- The rewriter idempotency copy test (apply, apply, dry run on scratch copies): NOT run. The new "already present" branch is checked by
+  reading only; the dry runs show it does not fire on the unrewritten trees.
+- `input-raw --apply`: not run, on no tree.
+- The server and host C# builds: not run (no C# under `server/` or `host/` changed; the rewriter itself built with 0 errors).
+
+**Dry runs** (no `--apply`, nothing written; `git status` on `server/` and `host/` empty afterwards):
+- `dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode input-raw`: PlayerInput.cs 6 hooks; Main.cs GetInputText,
+  DoUpdate_HandleInput 2 hooks; "would apply: 8 hook(s) in 2 file(s)".
+- `--rsp build-host/refs.rsp`: the same 8 in 2 files (host Main.cs 18754 is the `DoUpdate_HandleInput` read).
+
+**Gaps and open questions**
+1. Chat ownership (decision for the user). The chat toggle and chat keys are in trs_ui `chat_input.rs` (8e2j); this sub-step did not copy
+   them. If the user wants them in `trs_input` instead, trs_ui must depend on trs_input and 8e2j is rewired (a change to built code).
+   The 8e2j rules were read against 18463-18571 here: the Enter condition, the `chatRelease` handling and the escape order match.
+2. Two copies of the `GetInputText` values. `InputEnv` (9a4a, the reset of `ResetInputsOnActiveStateChange`) writes `input_text`,
+   `old_input_text` and `key_count`; `TextInputState` owns the same `Main` values. The caller must copy them after the reset (or use one of
+   the two). Until the wiring (9f1 or 10a), this is a risk: a reset that is not copied leaves the text keys stale for one call.
+3. `MultiLineValue` (`IClipboard`) is not in the pristine tree (platform code outside the decompile). The caller supplies it; the test uses a
+   stub. What vanilla returns on each OS is unknown here (plan 71 gap 7, to measure with the 9f1 checkpoint).
+4. The char buffer counts a char outside the BMP once (vanilla: two UTF-16 halves, two entries). Only the 100-entry limit can differ.
+5. `dedServ` (Main.cs 20214) is not modelled: the client never runs as a dedicated server.
+6. `HandleInput` (18572-18586): its keyboard read is the 9a4b `run_input_tick` (already routed through `input-raw` in the mode, now also
+   for the DoUpdate read). Its `UpdateViewZoomKeys` is `update_view_zoom_keys` here; the rest (`SetZoom_Unscaled`, the navigator
+   `Update`, `CacheMousePositionForZoom`, `SetZoom_MouseInWorld`) belong to 9a4b and 9c1b, and the caller calls them in vanilla's order.
+7. F7, F8, F9 are not ported (D15). The Shift+F9 cycle is the settings screen's (8g).
+8. `IME` composition is always empty (D4), so `composing` is false in every `TextEdit`.
+9. The sound ids are events (`PlaySound(10)` for chat in trs_ui, 12 for F10/F11); the caller plays them.
+
+**Vanilla differences:** none intended in code. Gap 4 (the astral char count) is the only one, and it only matters at 100 entries.
+
+**Client-kept structs:** `TextInputState`, `HotkeyRelease`; `HotkeyGates` and `TextCall` are per-call values.
+
+**Handoff to 9b3 and to the wiring (trs_client, 9f1 or 10a):**
+- Per tick, in vanilla's order: the hotkeys read `InputEnv::key_state` (F10, F11, Alt+Enter, before `run_input_tick`), then
+  `run_input_tick`, then `update_view_zoom_keys`, then the rest of `DoUpdate_HandleInput`, then trs_ui's chat step (which calls
+  `get_input_text`), then trs_ui's Enter toggle.
+- The platform side (9b1): `Event::Text` goes to `on_key_char` per char; the clipboard trait is `trs_platform::Platform::clipboard_text` /
+  `set_clipboard_text`; the device keys are the keycodes mapped with `xna::keys_from_sdl_keycode` (the caller drops `Keys::None`).
+- Next: 9b3 (gamepad glue). The T1 extension for 9b2 (the 40-event script, the hotkeys over the frames) is owed at 9f1.
