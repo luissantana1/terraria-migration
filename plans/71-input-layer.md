@@ -4845,3 +4845,93 @@ C# builds (no C# changed), oracle, sweep, play test.
 - No vanilla differences added.
 
 **Handoff.** When the sort button's caller is wired, pass the release clock into `InventorySortInput` and apply `consume_mouse_left_release` to it. The router then becomes a thin consumer of the same value.
+
+## 9c8a status (2026-12-17)
+
+Code commit 7b63b7b (explicit paths). This status: a second commit. Scope as the split row 9c8a: `UIManageControls.cs`
+961-1098 (`SetupGamepadPoints`, `ForceMoveTo`), the eight slider gamepad `Func`s (the ids 1000-1008 except 1006), and
+`UIBestiaryTest.cs` 525-860 (`SetupGamepadPoints`, `MoveToVisuallyClosestPoint`, `TryMovingPages` 856).
+
+**Where the slider Funcs are (answer to the brief's question).** They are NOT in `UILinksInitializer.Load` (cs 105 on).
+They are the `setStatusGamepad` lambdas of the `CreatePanel` cases `sp3`-`sp8`, `sp18`, `sp19` in `UIManageControls.cs`
+(457-650), passed as the 4th argument of `UIKeybindingSliderItem` with `sliderIDInPage` 1000-1005, 1007, 1008 (no 1006).
+`UIKeybindingSliderItem.cs` 105-108 runs the `Func` while the row is hovered and `AllowEditing` is set.
+
+No vanilla change, no snapshot, no input bit, no CALL op, no command kind, no dependency (std and `terraria_rs` only).
+`pristine/` not edited. No C# built or run (none changed). `trs_ui` not touched. No probe written (the brief's checks are the
+fixtures). `timeout 100 cargo test --release --lib -p trs_input`: 720 passed, 0 failed, 4 ignored (29 new: 17 controls, 12
+bestiary). `cargo build --release --workspace`: finished, no error.
+
+**Files**
+- `rust/crates/trs_input/src/pages_controls.rs` (new): `ManageSlider` (the eight rows; `id`, `from_id`),
+  `get_lerp_value_clamped` (Utils.cs 315-345), `slider_gamepad_action(slider, profile, inv_move_option_cd, stick_x)`,
+  `ControlsButtons`, `ControlsLayoutIn`, `ControlsLayoutOut`, `ControlsPageState { force_move_to }` with `apply_effect`
+  (takes `InputEffect::ForceMoveTo`), `setup_gamepad_points(store, ctx, input, state)`.
+- `rust/crates/trs_input/src/pages_bestiary.rs` (new): `BestiaryGrids { filter, sort, entry }` (`Some((w, h))` when the grid is
+  open), `BestiaryLayoutIn`, `BestiaryLayoutOut`, `setup_gamepad_points(store, ctx, input)`, `try_moving_pages_offset`.
+- `rust/crates/trs_input/src/lib.rs`: two module lines.
+
+**Layout rules (what the tests check, with C# cites in the comments)**
+- Controls: buttons 3000 back, 3001 keyboard, 3002 gamepad, 3003 profile, 3004 vs1, 3005 vs2, 3006 style (cs 965-971), all
+  linked to 3007 below. Back button command 4. The list's snaps are culled to the clip (`CullPointsOutOfElementArea` code,
+  both edges inclusive) and sorted by `Id`. The `Thin` branch takes two snaps (its own `num3++` runs before the second point is
+  linked, cs 1002-1055); `Wide` and other names take one (cs 1057-1090). `Points[3000].Up` follows the last point written.
+  `ForceMoveTo` is clamped `[3000, FANCYUI_HIGHEST_INDEX]` (C# `MathHelper.Clamp` order) and cleared on use.
+- Bestiary: named points 3000 BackPage, 3001 NextPage, 3002 ExitButton, 3003 FilterButton, 3004 SortButton, 3005
+  SearchButton, 3006 SearchCancelButton (cs 571-577); the last snap of a name wins. Back command 1. The grid points start at 3007
+  and the first open grid in the C# chain (filter, then sort, then entry) is the only one set up (cs 592, 643, 670).
+- Hand-derived fixtures (in the test comments): controls `[Wide, Wide, Thin]` and `[Thin, Thin, Wide, Thin]` with exact
+  up/down/left/right values; bestiary without a grid (fixed row only), entry 2x2 with 3 entries, filter 2x2 with 3 entries, sort
+  1x2 with 2 entries, the first-open-grid rule, the closest move (3001 for mouse (21,10)), and the no-move cases.
+- Sliders, derived from cs 457-650: `sp3` `TriggersDeadzone` (dead zone `InterfaceDeadzoneX`, sens 0.35, range 0..0.95); `sp4`
+  `InterfaceDeadzoneX` (dead zone 0.35, sens 0.35 literal); `sp5`-`sp8` thumbstick deadzones (as sp3); `sp18`
+  `HotbarRadialHoldTimeRequired` (-1 is 1.0, 301 steps, `(int)` truncation, 301 maps to -1, sens 0.5); `sp19`
+  `InventoryMoveCD` (4 to 12, cooldown 8 on a move, decrement while > 0, sens 0.5). Each row checked over the 20 stick values
+  against an independent restatement of the rule; the hotbar row gives 298 for a full stick left from -1, and the inventory row
+  moves by one or none.
+
+**Rebinding lock (9d1 link).** The lock and the memo of the last point are `InputState` fields (`navigator_rebinding_lock`,
+`memo_of_last_point`, `can_release_rebinding_lock`; rebinding.rs and input_update.rs). The release emits
+`InputEffect::ForceMoveTo(memo)` (input_update.rs 124-131, PlayerInput.cs 885-895). This screen reads NO listening flags:
+UIManageControls.cs has no `ListenFor` or `NavigatorRebindingLock` read. The screen's only share is `ForceMoveTo`, taken by
+`ControlsPageState::apply_effect`. The listening flags are not duplicated here.
+
+**What `trs_ui` must expose (10a caller; not added here)**
+- Controls (`controls_screen.rs`, the struct fields are `pub(crate)`): an accessor for `uilist`'s `get_snap_points` (the "Wide"
+  and "Thin" points are already set by `place`, cs 654-672) and its clipping rectangle (`list::clipping_rectangle`); the centres
+  of the seven buttons (`button_back`, `button_keyboard`, `button_gamepad`, `button_profile`, `button_vs1`, `button_vs2`,
+  `button_style`, each `GetInnerDimensions().Center`). The slider rows' gamepad action is NOT ported in trs_ui: the caller calls
+  `slider_gamepad_action` for the row whose `slider_id` (controls_items.rs 340) is hovered (`UIKeybindingSliderItem` 105-108).
+  The `UIKeybindingSliderItem` gamepad hook is still to be wired (9c8b or 10a).
+- Bestiary (`bestiary_screen.rs`): the snap points are NOT all set. trs_ui sets "Entries", "Filters" and "SortSteps" only.
+  Missing: "BackPage", "NextPage", "FilterButton", "SortButton", "ExitButton", "SearchButton" and "SearchCancelButton"
+  (UIBestiaryTest.cs 228, 237, 270, 290, 381, 111-112). Also the open flags and grid sizes of the three grids: `filter` is
+  `Some(entries_to_show-like (perRow, howManyRows))` from the filter grid, `sort` is `(1, button count)`, `entry` is
+  `bestiary_grid::entries_to_show(w, h)` (the `GetEntriesToShow` of UIBestiaryEntryGrid.cs 79-86). `TryMovingPages` is
+  `GridState::offset_by_pages(direction, max)` (bestiary_grid.rs 112) with `max` the entry grid's count: the trs_input
+  `try_moving_pages_offset` gives the same offset.
+
+**Not run**
+- No T3 probe (the brief's fixtures are the check). The probe for these two screens is owed with the page probe pass (as 9c4c-9c8a).
+- No C# build, no oracle, no sweep, no play test.
+
+**Gaps and open questions**
+1. `PointStore::write_position` must be immediate (as 9c7a gap 1); 10a's caller needs it on `UiLinkNavigator`.
+2. The bestiary's grid build with an open one-row filter grid reads `gridPoints[w, -1]` in C# (IndexOutOfRange) and panics here,
+   the same. A zero-size grid also panics (C# `[0, 0]`). Kept as vanilla crashes, as 9c7a gap 4; the choice "don't crash" for
+   the lock-on case (9f1 answer 3) applies here too, asked at the close-out.
+3. A missing named snap point (e.g. no "SortButton") is a C# NullReferenceException; a panic here (kept).
+4. `GoBackFromVirtualKeyboard` (cs 306-309, `ChangePoint(searchButtonLink.ID)`) is not ported: the virtual keyboard is out of 1.0.
+   The search point 3005 is returned in `BestiaryLayoutOut.search_button_link` for it.
+5. The C# `List.Sort` is unstable; the port's is stable (as 9c7a gap 5); the snap ids are distinct within a name here too.
+6. `GetLerpValue` is a local copy (`get_lerp_value_clamped`): `terraria_rs`'s copy is private to its npc modules.
+
+**Vanilla differences:** none intended.
+
+**Handoff to 9c8b (UIEmotesMenu 330-658, UIAchievementsMenu 197-223)**
+- Reuse `gamepad_helper` (`make_link_point`, `ordered_points_by_category`, `pair_*`, `closest_point_of_ids`, `PointStore`), the
+  `get_and_set`-style unlink-then-place order, and the `BGrid` shape of `pages_bestiary.rs` (signed indices, panic on out of range).
+- The emotes and achievements screens take their element positions as `ElementPoint` lists (the caller maps `trs_ui`'s snap
+  points), as here.
+- Items for 10a's caller: the immediate `write_position`, the controls and bestiary accessors above, and the bestiary's seven
+  missing snap names.
