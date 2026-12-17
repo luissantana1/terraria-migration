@@ -315,7 +315,16 @@ pub fn setup_advanced(store: &mut dyn PointStore, ctx: &PointCtx, input: &Advanc
 }
 
 /// `SetupGamepadPoints` of `UIWorldCreationAdvancedSecretSeedsList` (cs 449-462): the back button, then one column of seeds.
+///
+/// VANILLA DIFFERENCE (user decision 2026-12-17): with no seed in the list, vanilla throws at cs 458
+/// (`array[0, array.GetLength(1) - 1]` on a grid with no rows: IndexOutOfRangeException), after it has made the back
+/// button's point (cs 455). This port makes it a no-op instead: no point is made or linked, the navigator's current
+/// point does not move, and the result is the back command only (7, set first at cs 451) with no ids and no
+/// `ChangePoint`. The page is left without gamepad points.
 pub fn setup_secret_seeds(store: &mut dyn PointStore, ctx: &PointCtx, back: Option<&ElementPoint>, worlds: &[ElementPoint]) -> SeedScreenOut {
+    if worlds.is_empty() {
+        return SeedScreenOut { back_button_command: BACK_COMMAND_WORLD_CREATION, ids: Vec::new(), change_point: None };
+    }
     let num = FIRST_POINT;
     let mut current = num;
     let link = get_link_point(store, ctx, current, back);
@@ -631,11 +640,17 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "IndexOutOfRangeException")]
-    fn secret_seeds_list_with_no_world_throws_as_c_sharp_does() {
+    fn secret_seeds_list_with_no_world_is_a_no_op() {
+        // VANILLA DIFFERENCE (user decision 2026-12-17): vanilla throws at cs 458. Here nothing is linked, no point is
+        // made and the current point stays where it is (3000 is not moved, and 3001 does not exist).
         let back = snap("Back", 0, 50.0, 700.0);
         let mut s = store();
-        setup_secret_seeds(&mut s, &at(3000), Some(&back), &[]);
+        let links_before: Vec<(i32, i32, i32, i32)> = s.0.values().map(|p| (p.left, p.right, p.up, p.down)).collect();
+        let out = setup_secret_seeds(&mut s, &at(3000), Some(&back), &[]);
+        assert_eq!(out, SeedScreenOut { back_button_command: 7, ids: Vec::new(), change_point: None });
+        let links_after: Vec<(i32, i32, i32, i32)> = s.0.values().map(|p| (p.left, p.right, p.up, p.down)).collect();
+        assert_eq!(links_after, links_before, "no point is linked");
+        assert_eq!(links(&s, 3000), (END_LEFT, END_RIGHT, END_UP, END_DOWN), "the back point is not linked");
     }
 
     #[test]

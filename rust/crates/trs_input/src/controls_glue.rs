@@ -10,9 +10,9 @@
 //! 287-330). `Player.Settings.DashControl` and `GlyphTagHandler.GlyphStyle` are not `PlayerInput` state: they live in
 //! `ControlsSettings`, which the caller owns and saves with its own config (vanilla's `Main.SaveSettings`).
 //!
-//! Save: vanilla writes `input profiles.json` from `PlayerInput.Save()`, which `Main.SaveSettings` calls (Main.cs 4308). The
-//! port writes it after each controls screen change instead (plan 71 9d1: "a save of input profiles.json"), so the file is
-//! current even when the game does not reach its settings save. The text is the same.
+//! Save: vanilla writes `input profiles.json` from `PlayerInput.Save()`, which `Main.SaveSettings` calls (Main.cs 4308) after
+//! `config.json` saved. [`save_settings`] is that save point: it writes the profile file on every call (the close-out
+//! answer 3, 2026-12-17: "match vanilla"), not only when a change is pending.
 
 use std::collections::HashMap;
 
@@ -310,26 +310,14 @@ pub fn apply_controls_outs(profiles: &mut InputProfiles, state: &mut InputState,
     }
 }
 
-/// Marks `input profiles.json` as needing a write (`InputState::profile_changed`). It does not write: the next
-/// [`save_settings`] does. The name is kept from 9d1 for the call sites; it no longer flushes.
-pub fn mark_profile_dirty(state: &mut InputState) {
-    state.profile_changed = true;
-}
-
-/// The settings save point, vanilla's `Main.SaveSettings` (Main.cs 4194-4308). The caller writes `config.json` first and
-/// passes whether that succeeded: as in vanilla, `PlayerInput.Save()` (here: the profile file) runs only then, and
-/// returns false otherwise. The file is written when a profile write is pending (`profile_changed`); the flag is cleared
-/// only when that write succeeds, so a failed write is retried at the next save point.
-///
-/// Difference from vanilla, announced: vanilla writes `input profiles.json` at every `SaveSettings`; this writes it only
-/// when a profile write happened since the last successful save (the same bytes, except when the file was edited by hand
-/// in between, which vanilla overwrites and this keeps).
+/// The settings save point, vanilla's `Main.SaveSettings` (Main.cs 4300-4308: `if (Configuration.Save()) return
+/// PlayerInput.Save();`). The caller writes `config.json` first and passes whether that succeeded. As in vanilla, the
+/// profile file (`PlayerInput.Save()`) is written only then, on every call, whether or not a profile change is pending;
+/// with `config_saved` false nothing is written and false is returned. `profile_changed` is cleared when the write
+/// succeeds (it records only the pending-change state; nothing depends on it for the write).
 pub fn save_settings(profiles: &mut InputProfiles, state: &mut InputState, config_saved: bool) -> bool {
     if !config_saved {
         return false;
-    }
-    if !state.profile_changed {
-        return true;
     }
     let saved = profiles.save();
     if saved {
@@ -551,28 +539,47 @@ mod tests {
     }
 
     #[test]
-    fn save_point_writes_only_when_config_saved_and_a_write_is_pending() {
-        let mut f = Fixture::new("save_point");
+    fn save_point_writes_the_file_on_every_call_even_with_nothing_pending() {
+        // Vanilla's PlayerInput.Save runs at every SaveSettings that saved config.json (Main.cs 4300-4308): no pending
+        // change is needed. A hand edit of the file is overwritten, as vanilla overwrites it.
+        let mut f = Fixture::new("save_every");
         assert!(f.profiles.save());
-        let before = f.file_text();
+        let saved = f.file_text();
+        assert!(!f.state.profile_changed, "nothing is pending");
+        for _ in 0..2 {
+            std::fs::write(f.dir.join(PROFILE_FILE_NAME), "{}").unwrap();
+            assert!(f.save());
+            assert_eq!(f.file_text(), saved, "the save point rewrites the file with the same bytes");
+        }
+    }
+
+    #[test]
+    fn save_point_round_trip_is_byte_equal_to_the_loaded_file() {
+        let mut f = Fixture::new("save_round_trip");
+        assert!(f.profiles.save());
+        let original = f.file_text();
+        f.profiles.load();
+        assert!(f.save());
+        assert_eq!(f.file_text(), original);
+    }
+
+    #[test]
+    fn save_point_writes_nothing_when_config_did_not_save_and_keeps_the_change_pending() {
+        let mut f = Fixture::new("save_no_config");
+        assert!(f.profiles.save());
+        let saved = f.file_text();
         f.apply(&[ControlsOut::Slider(SliderChange { bind: "sp4".into(), fraction: 0.1, setting: SliderSetting::Deadzone(0.1) })]);
-        // config.json failed: vanilla does not reach PlayerInput.Save, so nothing is written and the write stays pending.
+        std::fs::write(f.dir.join(PROFILE_FILE_NAME), "{}").unwrap();
+        // config.json failed: vanilla does not reach PlayerInput.Save, so nothing is written.
         assert!(!save_settings(&mut f.profiles, &mut f.state, false));
-        assert_eq!(f.file_text(), before);
+        assert_eq!(f.file_text(), "{}");
         assert!(f.state.profile_changed);
-        // The save point with the config saved writes the pending change, then clears the flag.
+        // The next save point with config.json saved writes the file, with the pending change.
         assert!(save_settings(&mut f.profiles, &mut f.state, true));
         let after = f.file_text();
-        assert_ne!(after, before, "the pending slider write reached the file at the save point");
+        assert_ne!(after, saved, "the slider change reached the file");
+        assert_eq!(after, f.file_text());
         assert!(!f.state.profile_changed);
-        // Nothing pending: the save point leaves a hand-edited file alone.
-        std::fs::write(f.dir.join(PROFILE_FILE_NAME), "{}").unwrap();
-        assert!(save_settings(&mut f.profiles, &mut f.state, true));
-        assert_eq!(f.file_text(), "{}", "nothing pending: no write");
-        // A pending write rewrites the whole file.
-        mark_profile_dirty(&mut f.state);
-        assert!(save_settings(&mut f.profiles, &mut f.state, true));
-        assert_eq!(f.file_text(), after, "the pending write rewrites the whole file");
     }
 
     #[test]

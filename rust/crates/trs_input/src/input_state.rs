@@ -546,7 +546,7 @@ pub struct InputState {
     /// Kept as a field so the port has the same value; nothing in the input path uses it.
     pub blocked_key: String,
     /// Set when a profile write happened (a rebinding capture, a controls screen change) and not yet saved to
-    /// `input profiles.json`. `controls_glue::flush_profile_changes` saves and clears it.
+    /// `input profiles.json`. `controls_glue::save_settings` writes the file on every settings save and clears this.
     pub profile_changed: bool,
 }
 
