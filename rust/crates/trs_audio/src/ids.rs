@@ -407,4 +407,122 @@ mod tests {
         let rev = r.build_access_map(|a, b| b.cmp(a));
         assert_ne!(rev.style_index(0), ord.style_index(0));
     }
+
+    fn read_pristine(rel: &str) -> Option<String> {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../pristine/Terraria").join(rel);
+        std::fs::read_to_string(p).ok()
+    }
+
+    /// `public const int Name = N;` lines of a C# file, in order (the `Sets`/`Count` members are not matches).
+    fn cs_int_consts(src: &str) -> Vec<(String, i32)> {
+        src.lines()
+            .filter_map(|l| {
+                let l = l.trim().strip_prefix("public const int ")?;
+                let (n, v) = l.split_once(" = ")?;
+                Some((n.to_string(), v.trim_end_matches(';').parse().ok()?))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn sound_tables_equal_the_pristine_source() {
+        let Some(src) = read_pristine("ID/SoundID.cs") else { return };
+        let r = SoundRegistry::vanilla();
+        // 506 styles: the `LegacySoundStyle` fields, in declaration order, with the same names.
+        let names: Vec<&str> = src
+            .lines()
+            .filter_map(|l| {
+                let l = l.trim().strip_prefix("public static readonly LegacySoundStyle ")?;
+                Some(l.split(" = ").next()?)
+            })
+            .collect();
+        assert_eq!(names.len(), 506);
+        assert_eq!(r.style_count(), names.len());
+        for (i, n) in names.iter().enumerate() {
+            assert_eq!(r.styles()[i].name, *n, "style {i}");
+            assert_eq!(r.index_of(n), Some(i));
+        }
+        // 70 int constants (the legacy sound ids): the generated `sound_id` module has the same names and values.
+        let ints = cs_int_consts(&src);
+        assert_eq!(ints.len(), 70);
+        assert!(ints.iter().enumerate().all(|(i, (_, v))| *v == i as i32), "ids are 0..69 in order");
+        let gen = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ids_gen.rs")).unwrap();
+        let start = gen.find("pub mod sound_id {").unwrap();
+        let body = &gen[start..start + gen[start..].find("\n}\n").unwrap()];
+        let mut gen_ints = Vec::new();
+        let mut doc_name = String::new();
+        for l in body.lines() {
+            let l = l.trim();
+            if let Some(d) = l.strip_prefix("/// `SoundID.") {
+                doc_name = d.trim_end_matches('`').to_string();
+            } else if let Some(c) = l.strip_prefix("pub const ") {
+                let (_, v) = c.split_once(": i32 = ").unwrap();
+                gen_ints.push((doc_name.clone(), v.trim_end_matches(';').parse::<i32>().unwrap()));
+            }
+        }
+        assert_eq!(gen_ints, ints);
+        // The trackable path list: 337 entries, and the count the generator wrote.
+        assert_eq!(r.trackable_count(), 337);
+    }
+
+    #[test]
+    fn music_table_equals_the_pristine_source() {
+        let Some(src) = read_pristine("ID/MusicID.cs") else { return };
+        let m = MusicRegistry::vanilla();
+        let ints = cs_int_consts(&src);
+        let (count, ids): (Vec<_>, Vec<_>) = ints.into_iter().partition(|(n, _)| n == "Count");
+        assert_eq!(count, vec![("Count".to_string(), 105)]);
+        assert_eq!(ids.len(), 105);
+        assert_eq!(m.count(), 105);
+        for (n, v) in &ids {
+            assert_eq!(m.name(*v as usize), Some(n.as_str()), "music {v}");
+            assert_eq!(m.id_of(n), Some(*v as usize));
+        }
+        // `Sets.CanBeRecorded`: `CreateBoolSet(true, 0, 28, 45, 102)` = everything but those four.
+        for id in 0..105usize {
+            assert_eq!(m.can_be_recorded(id), ![0, 28, 45, 102].contains(&id), "recordable {id}");
+        }
+    }
+
+    #[test]
+    fn a_mod_sound_and_music_leave_vanilla_ids_alone() {
+        let before = SoundRegistry::vanilla();
+        let mut r = SoundRegistry::vanilla();
+        let mut e = r.create_trackable("mod_blast", 3, SoundType::Sound, 2).unwrap();
+        e.name = "ModBlast".into();
+        let id = r.register_style(e).unwrap();
+        assert_eq!(id, 506);
+        assert_eq!(r.style_count(), 507);
+        assert_eq!(r.index_of("ModBlast"), Some(506));
+        assert_eq!(r.style_by_name("ModBlast").unwrap().variations, 3);
+        // Every vanilla style, its index and its name are as before; the path list only grew at the end.
+        assert_eq!(&r.styles()[..506], before.styles());
+        for (i, s) in before.styles().iter().enumerate() {
+            assert_eq!(r.index_of(&s.name), Some(i));
+        }
+        assert_eq!(&r.trackable_paths()[..337], before.trackable_paths());
+        assert_eq!(r.trackable_count(), 340);
+        // A plain (non-trackable) mod style registered by hand.
+        let plain = StyleEntry { name: "ModPlain".into(), sound_id: 2, style: 1, variations: 1, sound_type: SoundType::Sound, volume: 1.0, pitch_variance: 0.0, max_instances: 0 };
+        assert_eq!(r.register_style(plain), Ok(507));
+        // A vanilla name cannot be taken.
+        let dup = StyleEntry { name: "Item1".into(), ..r.styles()[0].clone() };
+        assert_eq!(r.register_style(dup), Err(RegisterError::DuplicateName("Item1".into())));
+        // The wire order (sorted by name) re-ranks with a new name, as vanilla's `FillAccessMap` does for a mod's field.
+        let map = r.build_access_map(|a, b| a.cmp(b));
+        assert_eq!(map.len(), 508);
+        // Music: a new track takes the next id; vanilla ids and recordable flags keep their values.
+        let before_m = MusicRegistry::vanilla();
+        let mut m = MusicRegistry::vanilla();
+        assert_eq!(m.register("ModTrack", false), Ok(105));
+        assert_eq!(m.id_of("ModTrack"), Some(105));
+        assert_eq!(m.name(105), Some("ModTrack"));
+        assert!(!m.can_be_recorded(105));
+        for id in 0..105 {
+            assert_eq!(m.name(id), before_m.name(id));
+            assert_eq!(m.can_be_recorded(id), before_m.can_be_recorded(id));
+        }
+        assert_eq!(m.register("Boss2", true), Err(RegisterError::DuplicateName("Boss2".into())));
+        assert_eq!(m.count(), 106);
+    }
 }
