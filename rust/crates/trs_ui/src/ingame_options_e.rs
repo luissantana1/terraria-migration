@@ -401,4 +401,49 @@ mod link_tests {
         }
         assert_eq!(out.shortcuts, vec![ShortcutsOut::OptionsButtonSpecialFeature(4)]);
     }
+
+    /// Ignored; the E3c dump of the options producers (`LinkPointScaleProbe3.cs` "options": the default state, 1920 x 1080, mouse at
+    /// (0, 0)). Run with `TRS_LINKPOINT3_DUMP=<file> cargo test --release --lib -p trs_ui -- --ignored write_options_dump`. One
+    /// fresh draw per scale (the probe calls IngameOptions.Open before each); the points sorted by id, then the Shortcuts values
+    /// that the draw wrote (the last write of each name). The `[lp] scale=<s> id=<id> pos=<x>,<y>` lines match the probe's.
+    #[test]
+    #[ignore]
+    fn write_options_dump() {
+        use crate::ingame_options::{IngameOptionsOut, IngameOptionsState};
+        use crate::link_points::ShortcutsOut;
+        let Ok(path) = std::env::var("TRS_LINKPOINT3_DUMP") else { return };
+        let mut text = String::new();
+        for s in [1.0f32, 1.5, 2.0] {
+            let mut st = IngameOptionsState::default();
+            let out = run(&mut st, &input());
+            let mut points = out.link_points.clone();
+            points.sort_by_key(|p| p.id);
+            for p in &points {
+                let q = p.stored(s);
+                text.push_str(&format!("[lp] scale={} id={} pos={},{}\n", s, p.id, q[0], q[1]));
+            }
+            let mut left = None;
+            let mut right = None;
+            let mut special = None;
+            for w in &out.shortcuts {
+                match *w {
+                    ShortcutsOut::IngameOptionsButtonsLeft(v) => left = Some(v),
+                    ShortcutsOut::IngameOptionsButtonsRight(v) => right = Some(v),
+                    ShortcutsOut::OptionsButtonSpecialFeature(v) => special = Some(v),
+                    _ => {}
+                }
+            }
+            if let Some(v) = left {
+                text.push_str(&format!("[lp] scale={} shortcut=INGAMEOPTIONS_BUTTONS_LEFT value={}\n", s, v));
+            }
+            if let Some(v) = right {
+                text.push_str(&format!("[lp] scale={} shortcut=INGAMEOPTIONS_BUTTONS_RIGHT value={}\n", s, v));
+            }
+            if let Some(v) = special {
+                text.push_str(&format!("[lp] scale={} shortcut=OPTIONS_BUTTON_SPECIALFEATURE value={}\n", s, v));
+            }
+            let _ = IngameOptionsOut::default();
+        }
+        std::fs::write(path, text).unwrap();
+    }
 }

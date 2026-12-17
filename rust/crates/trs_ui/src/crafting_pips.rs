@@ -1014,4 +1014,24 @@ mod tests {
             assert_eq!(p.stored(2.0), [want[0] * 2.0, want[1] * 2.0]);
         }
     }
+
+    /// Ignored; the E3c dump of the two toggles (group 2 probe, `LinkPointScaleProbe3.cs` "toggles": craftX 1000, craftY 300,
+    /// toggleNearbyX 1000, toggleNearbyY 340, mouse at (0, 0)). Run with `TRS_LINKPOINT3_DUMP=<file> cargo test --release --lib
+    /// -p trs_ui -- --ignored write_toggle_dump`. Prints the `[lp] scale=<s> id=<id> pos=<x>,<y>` lines of the probe.
+    #[test]
+    #[ignore]
+    fn write_toggle_dump() {
+        let Ok(path) = std::env::var("TRS_LINKPOINT3_DUMP") else { return };
+        let mut text = String::new();
+        for s in [1.0f32, 1.5, 2.0] {
+            let mut t = CraftingToggles::default();
+            let (_, grid) = t.grid_toggle(&GridToggleIn { point_id: 11001, ..toggle_in([0, 0], [1000, 300]) });
+            let (_, chest) = t.chest_toggle(&ChestToggleIn { point_id: 11003, mouse: [0, 0], pos: [1000, 340], ignore_mouse_interface: false, mouse_left: false, left_release: false });
+            for p in grid.link_points.iter().chain(chest.link_points.iter()) {
+                let q = p.stored(s);
+                text.push_str(&format!("[lp] scale={} id={} pos={},{}\n", s, p.id, q[0], q[1]));
+            }
+        }
+        std::fs::write(path, text).unwrap();
+    }
 }
