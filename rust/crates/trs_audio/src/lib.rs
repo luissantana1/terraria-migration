@@ -21,6 +21,7 @@ pub mod env;
 pub mod mixer;
 pub mod music_scene;
 pub mod music_cue;
+pub mod music_stream;
 pub mod music_state;
 pub mod music_system;
 pub mod slots;

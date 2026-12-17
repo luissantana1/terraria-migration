@@ -5,10 +5,12 @@
 //!   reads of an entry range through [`ReadAt`]. The bank is 496 MB: nothing here reads it whole.
 //!
 //! - [`adpcm`]: the MS-ADPCM block decoder (8h1c).
+//! - [`music_source`]: a wave bank entry as a streaming `TrackSource` for `trs_audio` (8h2b).
 //!
 //! Later parts add the sound bank and engine file readers (8h1b).
 
 pub mod adpcm;
+pub mod music_source;
 pub mod xwb;
 
 use crate::AssetError;

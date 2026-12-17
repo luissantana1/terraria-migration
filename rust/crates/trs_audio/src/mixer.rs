@@ -425,12 +425,20 @@ impl Mixer {
 
     /// Mixes one block into `out` (interleaved stereo, overwritten). No allocation, lock or I/O.
     pub fn render_block(&mut self, out: &mut [f32; BLOCK_SAMPLES]) {
+        self.render_block_with(out, |_| {});
+    }
+
+    /// [`render_block`](Mixer::render_block) with one more source summed in before the master volume and the soft
+    /// clip: `extra` gets the block with the voices already mixed and adds its own samples (the streamed music,
+    /// `MusicStreams::mix_into`). Generic over the closure, so no allocation.
+    pub fn render_block_with(&mut self, out: &mut [f32; BLOCK_SAMPLES], extra: impl FnOnce(&mut [f32; BLOCK_SAMPLES])) {
         out.fill(0.0);
         for v in self.voices.iter_mut() {
             if v.state == VoiceState::Playing {
                 mix_voice(v, out);
             }
         }
+        extra(out);
         let m = self.master;
         for x in out.iter_mut() {
             *x = soft_clip(*x * m);
@@ -509,7 +517,7 @@ fn mix_voice(v: &mut Voice, out: &mut [f32; BLOCK_SAMPLES]) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::alloc::{GlobalAlloc, Layout, System};
     use std::cell::Cell;
@@ -548,7 +556,7 @@ mod tests {
     #[global_allocator]
     static A: Counting = Counting;
 
-    fn events() -> u64 {
+    pub(crate) fn events() -> u64 {
         EVENTS.with(|c| c.get())
     }
 
