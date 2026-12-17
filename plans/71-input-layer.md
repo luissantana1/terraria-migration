@@ -3951,3 +3951,7 @@ to 10a with its draw, not done here.
   them, with `set_position` (9c4c).
 - Remaining producers, all with their draws: house icons 600+ (`DrawNPCHousesInUI`), the guide slot and the pip-list context 22
   slots (`Shortcuts` craft values), chests 500-505 and 11002 (the chest and banner-claim draws), clothes 2800-2813.
+
+## Handoff items from 9c5b (coordinator, 2026-12-17)
+- Check before 10a: NewCraftingUI.cs 567-568 multiply `Main.inventoryScale` by the DrawRecipeSlot scale; the port uses 1.0 for the result and 0.7*num for materials, equal to vanilla only if `Main.inventoryScale` is 1.0 there (possible step 8 draw difference, not a producer change).
+- House icons 600+ (`DrawNPCHousesInUI`, Main.cs 42967) are not ported (`house_banners.rs` is the world banner layer): DEFERRED to 10a with the other unported draws.
