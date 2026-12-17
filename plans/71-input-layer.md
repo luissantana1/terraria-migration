@@ -5853,3 +5853,72 @@ plain-executor shape of ops 20-22).
 **Handoff:** kind 23 is built compile-and-unit-tested (e272fae + this section). Next for the input sub-steps: the live click driver maps the
 records to entries (kind to entry 917) and calls `route_slot` with the owner's slot facts (`new_and_shiny` from the inventory row), and the
 user decides gaps 3-4 before the live check.
+
+## Probe pass E2 status (2026-12-17)
+
+Scope: the owed behaviour dumps of 9a7 (lock-on), 9a8 (radials and hotbar) and 9d1 (rebinding), run on scratch copies
+(vanilla side: the host sources read only, no rewriter applied; nothing written to the real saves, the sandbox or the real
+`input profiles.json`). Code commit df1c23d (explicit paths; this status is the second commit). No snapshot, no input bit, no
+CALL op, no command kind, no new dependency. The `Vector2.Normalize` question of 9a7 gap 3 is settled by measurement (below).
+
+**Files (new)**
+- `csharp/spike/headless/ProbeE2.cs`: the vanilla probe, entry `Terraria.PortDiag.ProbeE2Program`, mode by `PROBE_E2`:
+  `lockon` (default), `normalize`, `rebind`. Uses the game's own `LockOnHelper`, `Vector2.Normalize` and `PlayerInput` code;
+  only the world is a fixture (see below).
+- `tools/build-probe-e2.sh`: the `build-input-probe.sh` pattern with the entry and file changed; output `$PROBE_E2_OUT` or
+  `reports/probe-e2` (gitignored). Build: `csc exit=0 errors=0`.
+- `rust/crates/trs_input/src/probe_e2.rs` (`#[cfg(test)]`, ignored tests): `write_probe_e2_dumps` (writes `lockon.rust.dump`,
+  `normalize_recip.rust.dump`, `normalize_div.rust.dump`) and `write_probe_e2_rebind` (writes `rebind.rust.dump` and
+  `rebind.rust.json`), both into `$TRS_INPUT_DUMP_DIR`.
+- `rust/crates/trs_input/src/lock_on.rs`: `pub(crate) fn lifetimes()` (read-only accessor for the probe). `lib.rs`: the
+  `#[cfg(test)] mod probe_e2;` line.
+
+**Recipe (scratch only; the run folder links the runtime except `Terraria.exe`, as probe run A did)**
+- Build: `PROBE_E2_OUT=<scratch>/build tools/build-probe-e2.sh`.
+- Run: a run folder with the runtime linked, `Terraria.bin.x86_64` copied as `ProbeE2.bin.x86_64`, the exe copied as
+  `ProbeE2.exe` (the renamed launcher is needed; with `Terraria.exe` the game's own entry runs, see probe run A gap 4), env
+  `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy MONO_IOMAP=all PROBE_E2=<mode>`, `timeout 100`. Output: `run.out`
+  (the `tick=`, `NORM` and `R` lines).
+- Rust: `TRS_INPUT_DUMP_DIR=<dir> cargo test --release --lib -p trs_input -- --ignored write_probe_e2` (both writers).
+- Compare: `python3 tools/input-check.py <dir>/lockon.rust.dump <vanilla tick lines>` (lock-on); `diff` for the `NORM` and `R`
+  lines; `cmp` for the saved file.
+
+**Results**
+
+| Check | Compared | Matched | Fixed (commits) | Residual |
+|---|---|---|---|---|
+| (a) lock-on targets, `_canLockOn`, `_pickedTarget`, `_targets`, the aimed NPC, the predicted position, the mouse override (SetUP/SetDOWN), the lifetimes and the three/closest targets | 27 cases (3 layouts A/B/C x 3 player positions x 3 modes), 10 steps each: 270 ticks, 4,050 field values (`input-check.py`) | all 270 ticks equal (`exit 0`) | none needed | the Draw values (plate and cursor): not compared; vanilla `LockOnHelper.Draw` takes a `SpriteBatch` and `TextureAssets.LockOnCursor`, which need a device. Owed with the 8a draw recorder. |
+| (a) collision | the empty world only (air in `Main.tile` 0..255 x 0..95; the Rust env returns `can_hit` and `can_hit_line` true) | equal (the empty-world result is true in vanilla on every step) | none | the wall case: the Rust tile collision (`terraria_rs::tile_grid::can_hit`) is `pub(crate)`, not reachable from `trs_input`; not run. |
+| (a) gap 1 (the NullReferenceException at `LockOnHelper.cs` 168) | exc= on every step | none thrown in the 270 ticks (`exc=0`) | none | the path is not reached by these layouts; the "don't crash" decision stands and is untested by this run. |
+| (a) lighting | the light engine is a white fixture on both sides (`Lighting._activeEngine` by reflection; Rust `sub_light` = 1,1,1) | equal | none | the real lighting read is not exercised. |
+| (b) `Vector2.Normalize` (9a7 gap 3) | 20,000 LCG vectors (single precision, components in [-2000, 2000)) plus 4 specials (zero, (3,4), (0,-1), (1e-20,0)), `normalize=` and `safe=` bit patterns | the reciprocal form (`lock_on.rs` `vnorm`, the length as `1f / sqrt` and multiplied in) equals vanilla on every line, including the NaN bits of the zero case (`RECIP-IDENTICAL`); the plain division form differs on 9,388 of 20,004 lines | none | none. Gap 3 is closed: the port's form is the measured one. |
+| (c) rebinding session: listen, press, conflict, Escape, reset of the Keyboard group, profile switch with a bind, two deadzone sliders, two toggles, Save, Load | 14 stages; 14,508 `R` lines (every binding of every profile in five modes, the selection, the listen state, the navigator lock, `Main.blockKey`, the float and bool fields) | all 14,508 lines equal (`diff` empty); the saved file byte-equal (25,948 bytes, `cmp`); the reload dump equal | none | `ControlsValues` (the `controls_glue` struct) is not dumped; the `FIELD` lines cover the slider fields it reads. The Escape cancel is probed as `ListenFor(null, mode)` (vanilla's Escape-to-cancel is a UI-side path, not `PlayerInput`); the chroma painter and engine are installed without a device (`Main.Chroma` and `Main.ChromaPainter` are set by the probe, as `Main.cs` 10809 does). |
+| (d) radials and hotbar (9a8): per tick `selectedItem` over keys 1-0, plus and minus, wheel steps with the radial hold time, the radial opacities (`SelectionRadial` dpad4, circular, quick) | NOT RUN | - | - | see below |
+
+Counts: `cargo test --release --lib -p trs_input` (bounded): 749 passed, 0 failed, 6 ignored (the tree includes other agents'
+uncommitted work; the ignored probe writers pass with `TRS_INPUT_DUMP_DIR` set). Build: `cargo test --no-run` clean for
+`trs_input`.
+
+**Why (d) is not run**
+- The vanilla hotbar block is inside `Player.Update(int)` (pristine `Player.cs` 24542; the key block 25280-25369, the
+  radial updates 25327-25334, the `Select` at 25368, the scroll gate 25370-25404, `HandleHotbarControls` 32072-32102). It
+  cannot be called alone, so the probe would have to run the whole player update headless (`Player.Update(0)` on a fresh
+  `Player` with the tile fixture), which has not been attempted; a first attempt is the next step, not this pass.
+- The Rust side has no `selectedItem`: `SelectedItemState` (Player.cs 399-552) is not ported (9a8 gap 1). The Rust
+  `hotbar_keys_and_radials` returns the `Select` argument only, so a `selectedItem` comparison can only be made once the
+  state machine exists (or as a comparison of the `Select` calls, which the vanilla probe cannot print without a hook).
+- The radial opacity steps are in the ItemSlot draw code (ItemSlot.cs 3830 and 3867); they are not callable headless.
+- So no radial or hotbar dump exists, and the 9a8 check stays open. Nothing in (d) was compared or fixed.
+
+**Vanilla differences found:** none. No fix was needed; no C# or Rust behaviour changed.
+
+**Open points**
+1. (d) above: decide whether to port `SelectedItemState` (9a8 gap 1) before the radial dump, or to run the full
+   `Player.Update(0)` headless first (the probe would need a world-less player fixture and may throw in unrelated code).
+2. The Draw values of lock-on (needs a device or the 8a draw recorder), the wall collision case (needs `can_hit` exposed from
+   `terraria_rs::tile_grid`), and `ControlsValues` in the rebinding check: owed; not blockers for the rest.
+3. The vanilla probe's saved copy is taken from `save/input profiles.json` in the run folder (`INPUT_PROFILE_OUT` is not
+   read by the run script used; the file is the same bytes).
+
+**Handoff:** lock-on (except Draw and the wall case), `Vector2.Normalize` and the rebinding session are equal to vanilla on this
+fixture set; 9a7 gap 3 is closed. The radial and hotbar check (9a8) is the one still owed in this pass.
