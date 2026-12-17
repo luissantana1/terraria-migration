@@ -5334,3 +5334,101 @@ What 10a needs, in the order the client's frame runs it (the functions named are
 15. **Known open items for 10a:** `write_position` immediate (item 3); the navigator's `NavigatorOut` deferred path; the caller's
     `Shortcuts` writes (9c6b); the menu's point 2000 (9c6c: the handler and the tail write the same id, the caller applies the one
     the frame wants; vanilla writes both, the second wins).
+
+## Probe run C status (2026-12-17)
+
+Scope: the T3 page dumps (`csharp/spike/headless/ui_link_pages_script.tsv`, 31 pages, 56 state rows plus `init`, 57 dump rows
+per page). Scratch only: the probe built from the real `host/`, `csharp/` and `tools/` sources into a scratch folder (the build
+script copied to the scratch folder with `OUT` changed, `reports/` untouched); the run folder is a scratch copy of the Mono
+run folder with the probe's exe and launcher renamed to `UiLinkProbe.exe` / `UiLinkProbe.bin.x86_64`; no real saves, no sandbox,
+no real `input profiles.json` (the probe's save folder is the scratch one). `pgrep` clean after the runs. Code commit a3277bf
+(explicit paths: `UiLinkProbe.cs`, `DrawRecordProbe.cs`, `pages_containers.rs`, `pages_equipment.rs`, `tools/ui-pages-check.py`).
+This status: a second commit. Result: **not matched; STOP** (per the probe-run brief). No vanilla difference was accepted.
+
+**Probe setup fixes (run C, in the probe, decided from the C#)**
+1. The page run must happen after `Game.Run`: `NewCraftingUI` and its UIText need `Main.Assets` and the fonts. The run is now in
+   `DrawProbeGame.Draw` through the static hook `DrawProbeGame.PagesHook` (a new line in `DrawRecordProbe.cs`; other probes do not set it).
+2. `Main`'s constructor objects (`_achievements`, `_achievementAdvisor`, Main.cs 10805-10806) and `PlayerInput.Initialize` (as
+   `InputProbe.cs`) are created; the font assets via `AssetInitializer.LoadFonts` (reflection, as `UiLayoutProbe.cs`).
+3. Base state `gameMenu` off. Vanilla's master-mode accessory slot is shown while `Main.gameMenu` is on (Player.cs 12668-12691),
+   so the earlier `gameMenu = true` changed `extra`. Menu rows set it (`game_menu`).
+4. `extra` is settable: the item types of `armor[8]` (demon heart) and `armor[9]` (master mode) (Player.cs 4261-4277; difficulty
+   is Classic without a world file, so the flags cannot do it).
+5. `tile` is settable: a `TEDisplayDoll` or `TEHatRack` under probe id 7001 in `TileEntity.ByID`, the anchor pointed at it
+   (`PlayerInteractionAnchor.GetTileEntity`, DataStructures/PlayerInteractionAnchor.cs 32-40).
+6. `ApplyState` no longer parses every value as an int (`tile=doll` threw a FormatException).
+
+**Rust fixes (decided from the C#)**
+1. Chest page (page 4): no `IsValidEvent` existed. Added `cp6.IsValidEvent` (UILinksInitializer.cs 745): `playerInventory && chest != -1 && !NewCraftingUI.Visible`.
+2. Hat rack (page 21): the test `hat_rack_has_no_validity_event` asserted no validity event, which contradicts cs 835
+   (`uILinkPage3.IsValidEvent`: `playerInventory && GetTileEntity() is TEHatRack`). Added the handler; the test now checks the rule.
+   (The display doll page 20 already had its handler; its rows match after fix 5.)
+
+**Tests:** `timeout 500 cargo test --release --lib -p trs_input`: 741 passed, 0 failed, 4 ignored. `cargo build --release --workspace`: finished.
+
+**Results** (`tools/ui-pages-check.py`; rows = 57 per page; a row matches when the page's lines equal vanilla's)
+
+| Page group (ids) | Rows matched | Fixed (commit) | Not matched: first cause (C# read) | Not reachable |
+|---|---|---|---|---|
+| 0 inventory | 52/57 | probe 1-6 | shop rows: vanilla `page=0` valid 0 and left 24, Rust valid 1 and left 9 (vanilla `playerInventory` is 0 after the shop row; source not found: candidates Player.cs 5007/5027, Main.cs 41984 not read) | none |
+| 1 coins | 54/57 | probe | shop row: `playerInventory` side effect as page 0 | none |
+| 2 ammo | 57/57 | probe | none | none |
+| 3 armour | 40/57 | probe | menu and side rows: points 107-129 `down` and `left` (120-129 left 1550-1566 vs Rust -3/1550 shift) (cs 585-600 loop, extra and side rules) | none |
+| 4 chest | 57/57 | 3a279 (validity) | none | none |
+| 5 reforge | 57/57 | probe | none | none |
+| 6 housing | 57/57 | probe | none | none |
+| 7 equipment | 57/57 | probe | none | none |
+| 8 tabs | 50/57 | probe | shop row `right` 24 vs 9 (`PageOnRight`); menu row point 308 `up` 108 vs 107 | none |
+| 9 craft small | 1/57 | none | base row point 11001: vanilla `left -1, down 11003`, Rust `left 12000, down -1`; `down` needs `InPipCrafting` true at base (`PipsCurrentPage` defaults to Recipes, Main.cs 1796, 2929-2938; cs 1241), the fixture has it false; `left` 12000 comes from another Rust link (not read) | `in_pip` state: `PipsCurrentPage` is a public static field, settable (not done) |
+| 10 craft big | 57/57 | probe | none | none |
+| 11 hair | 56/57 | probe | hair style list: point 2611 `right` -4 vs 2612 (not read) | none |
+| 12 hair colour | 57/57 | probe | none | none |
+| 13 shop | 56/57 | probe | shop row validity (see 0) | none |
+| 14, 15 clothes | 57/57 | probe | none | none |
+| 16 PVP | 48/57 | probe | side and extra rows: points 1557, 1570 `right` and `up` (cs 1585-1660 link rules) | none |
+| 17 info accessories | 23/57 | probe | side rows: points 1558-1563 `down` 1557 vs 1570 (cs 1660 and the advisor rule) | `advisor` (see readback) |
+| 18 builder accessories | 57/57 | probe | none | none |
+| 19 buffs | 57/57 | probe | none | none |
+| 20 display doll | 57/57 | probe (tile key, fix 5) | none | none |
+| 21 hat rack | 57/57 | 3a279 (validity) + probe (tile key) | none | none |
+| 22 banners small | 54/57 | probe | banner rows (not read) | none |
+| 23 banners big | 45/57 | probe | `left` 0 vs 8 in 12 rows (not read) | none |
+| 24 new crafting | 3/57 | probe | `current` 20030 (vanilla) vs 20000 (Rust) in 54 rows: vanilla sets the current point in a page handler (not read) | none |
+| 1000 main menu | 57/57 | probe | none | none |
+| 1001 options left | 55/57 | probe | options-right rows: points 2900-2904 `up` and `down` (cs 1500-1560 rules, not read) | none |
+| 1002 options right | 56/57 | probe | none beyond 1001 | none |
+| 1003 NPC chat | 54/57 | probe | NPC chat rows (not read) | none |
+| 1004 fancy UI | 57/57 | probe | none | none |
+| 1005 creative menu | 55/57 | probe | creative rows: `valid` (creative_menu) | `creative_blocked` (see readback) |
+
+Totals: 1,176 read-back keys checked, 27 differ. Dump lines: 716,611 vanilla dump lines against 716,604 Rust lines (the 7 extra
+vanilla lines are the probe's own output lines, `[RUST] bridge up`, `SDL Video Driver`, `[draw-probe] done`, and the rest of the
+probe's console output).
+
+**Read-back differences (vanilla value vs fixture)** (`[ui-pages-readback]`, the keys vanilla computes):
+- `creative_blocked` (vanilla `CreativeUI.Blocked`, CreativeUI.cs 47-64: talk NPC, new crafting UI, chest and tile anchor): vanilla
+  1 when a chest is open (chest_open, shop_chest, chest_bank rows, options and npc chat rows). The fixture sets the key directly, so
+  the rows where it is 0 but should be 1 (or the reverse, `journey_blocked`: vanilla 0 with no tile entity, fixture 1) are
+  inconsistent. Next: the fixture derives the value from the rule, and the blocked row sets `talk` (reachable) instead.
+- `advisor` (`HasAvailableCardToDisplay`, needs cards with achievements in the world): not reachable by the probe, vanilla 0 in 4 rows
+  where the fixture says 1 (side_extra2, extra1_info6, pvp_side..., tabs_side_extra2). The 17 and 1001 rows depend on it.
+- `in_pip` (`InPipBanner`, `PipsCurrentPage`): reachable (public static field), not set yet: vanilla 0 in reforge, creative, craft_40_pip.
+- `player_inventory`: vanilla 0 after the shop, creative and banner rows (a page or a navigator write, not read); the fixture keeps 1.
+- `builder` (rack row): vanilla 0, the fixture's `builder=2` (the row's key sets `Shortcuts.BUILDERACCCOUNT`; vanilla does not keep it, not read).
+
+**Comparer:** `tools/ui-pages-check.py <vanilla.raw> <rust.dump> [--script <tsv>]` (committed, a3277bf): row split at `init` / `state`,
+first differing line with page, point and field; read-back check against the fixture base (its `BASE` table must match `ResetBase`
+and `reset_base`). Exit 1 on any difference.
+
+**First differing line (STOP evidence):** row `base`, line 272: `point=11001 enabled=1 left=-1 right=-1 up=-1 down=11003` (vanilla) against
+`point=11001 enabled=1 left=12000 right=-1 up=-1 down=-1` (Rust). Cause for `down`: `InPipCrafting` at base (see page 9). Cause for `left`: not read.
+
+**Not done / open**
+1. Read the C# for pages 3, 8, 9 (`left` 12000), 11, 16, 17, 22-24, 1001, 1003 and the page 0 `playerInventory` side effect; the link groups above each need their rule.
+2. Model the in-pip state (`PipsCurrentPage`) and `creative_blocked` by the rule; probe-set `in_pip` and `talk`.
+3. `advisor` needs an achievement card in the advisor (not set); decide whether the fixture keeps it read-back only.
+4. `write_pages_dump` is not in the run list of the other probes; the Rust dump file lives in scratch only.
+5. The probe is not built in `reports/` (scratch only, as the brief).
+
+**Handoff:** the page dumps are not matched. The next probe run starts from the first differing line above (page 9, base row) and the
+table. No vanilla difference was accepted; the rows marked not matched are open, not approved.
