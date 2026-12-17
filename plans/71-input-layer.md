@@ -2862,3 +2862,73 @@ reforge_panel 4, senders 6.
   panels run. `ReforgeState` lives in the inventory's client state.
 - Open for the user: none new. Item 1 of the 9c2 status (the quick bit) is answered by the approved bit; the native quick placement
   (GetItem) is not ported and declines.
+
+## 9f1 status (2026-12-17)
+
+Code commit: 66296a3 (`Plan 71 9f1: triggers to input words, UI feeds, TRS_INPUT harness`). Compile-only gate: `cargo build --release --workspace` finished, `tools/build-server.sh` and `tools/build-host.sh` both 0 errors (warnings only). Nothing was run as a probe, oracle or play test.
+
+**Files**
+- `rust/crates/trs_input/src/controls.rs` (new): `TriggersSet.CopyInto` and `CopyIntoDuringChat` (TriggersSet.cs 782-927) as `controls_from_triggers` and `controls_from_triggers_during_chat`, over the caller-carried `PlayerControls` (the Player control fields and the release holders). `ControlsCtx` carries the mouse-interface flag, stress ball, navigator context, hotbar hold time, tool mode and the smart options. `reset_controls` is ResetControls (Player.cs 29306, called at 24959). `just_became_true` is Utils.JustBecameTrue (Utils.cs 1253). The words are the `IN_*` controls, the `REQ_*` edges and readings (as SimInput.Capture reads them), the mouse world, and the selected item from the caller.
+- `rust/crates/terraria_rs/src/sim/input.rs`: `REQ_MOUSE_INTERFACE` (bit 17) and `REQ_BLOCK_MOUSE` (bit 18), approved as D10 on 2026-12-17, with accessors and a test that they are free of every other bit. No other bit was added.
+- `csharp/common/PortDiag/SimInput.cs`: `Capture` sets bits 17 and 18 for the local player from `Player.mouseInterface` and `Main.blockMouse` (read only).
+- `rust/crates/trs_input/src/input_state.rs`: `InputEnv.block_mouse`. `rust/crates/trs_input/Cargo.toml`: `terraria_rs` path dependency (no cycle). `rust/Cargo.lock` updated for that edge.
+- `rust/crates/trs_client/src/input_feed.rs` (new): `draw_input`, `radial_input`, `banner_input`, `cursor_inputs`, `ui_mouse_position`, `to_screen_position`. Player-owned values come in as parameters.
+- `rust/crates/trs_client/src/input_harness.rs` (new) and `main.rs`: `TRS_INPUT=1` runs the collector, `run_input_tick` and the controls per frame, and prints one dump line per frame in the T1 probe format. `TRS_INPUT_PROFILES=dir` loads a copy of `input profiles.json`, `TRS_INPUT_RECORD=path` writes the raw script, `TRS_INPUT_WORDS=1` appends the words. The keyboard handler stays the default path.
+
+**Tests** (run with the bounded timeout)
+- `cargo test --release --lib -p trs_input`: 449 passed, 0 failed, 1 ignored. Controls tests: 19 `#[test]` functions in `controls.rs`, including the five T1 scripts with 3 ticks each and hand-derived words.
+- `cargo test --release --lib -p trs_client`: 151 passed, 0 failed (input harness and feed tests: 9 passed).
+- `cargo test --release --lib -p terraria_rs sim::input`: 6 passed (bits touched).
+- Two harness failures were fixed in this sub-step. The row test started at tick 3; it now starts at tick 0. The script 1 tick-1 `mode` differs because the window's first mouse move from (0,0) sets mouse mode at tick 0, which the replay does not do; that tick now compares the non-mode fields only, and ticks 2 and 3 match the replay lines exactly.
+- A controls bug found in review: `reset_controls` was missing before each non-chat `CopyInto` (script 2 carried `controlUseItem` into tick 3). Fixed in the words runner and documented in the module.
+
+**Caller inputs and outputs**
+- In: `InputState`, `InputEnv`, `TriggersPack`, `PlayerControls`, `ControlsCtx`. The caller fills the navigator context (game menu, options window, player inventory, NPC talk, dpad movekeys) and the screen and player facts. The harness gets the navigator's chest and sign edit flags as false (gap 4 below).
+- Out: `PlayerInput` (controls and requests words), `PlayerControls` (carried to the next tick, with `release_dash` and `release_loadout` for the sim to apply).
+
+**Not run** (all owed; each waits for the user's go)
+- T1 probe `InputProbe`: not compiled or run; no vanilla dump of the five scripts. The comparison is the 9a4b and 9a5 check owed at this checkpoint.
+- T2 `FnaProbe`: not run; the FNA facts are from the source read only.
+- Words-equal-`Capture` check: the words from `controls_from_triggers` are not compared with `SimInput.Capture` in a live run.
+- C# probe builds (`build-input-probe.sh`, `build-fna-probe.sh`, `build-input-profile-probe.sh`, `build-ui-link-probe.sh`, `gen-input-tables.sh`): not run.
+- Live `TRS_INPUT=1` window run: not run; a play test is the user's.
+- `write_rust_dumps` (ignored test): not run.
+
+### 9f1 checkpoint summary
+
+**Open decisions and gaps still owed from earlier statuses**
+1. Sim-side consumers do not exist yet for `REQ_QUICK_BUFF`, `REQ_LOADOUT_*`, the next/previous loadout edges, `release_dash` and the stress ball. The client sets the bits; no gameplay effect until the sim reads them (step 9 sim work, or the player module).
+2. `SelectedItemState` is not ported (9a8). `selected_item` comes from the caller.
+3. Light readings are not in the words yet.
+4. Navigator chest and sign edit flags are false in the harness (not in `InputEnv`).
+5. `RawMouseScale` is fixed at 1.0.
+6. Text input (9b2): the astral character count (gap 4 of 9b2) matters only at 100 entries.
+7. One tick per frame in the harness; a frame with several ticks is not modelled.
+8. Duplicate `SelectionRadial` type (trs_ui and trs_input); the harness test builds the trs_ui struct literally.
+9. Kind 7 (`HIDE_TOGGLE`) is not routed (9e2 gap 1).
+10. Gap 5 from 9e1: how consumed release flags return from the sim (9e2 open question a). Still open.
+11. Per-hovered-tick records (9e2 gap 6): the cost is open; reconsider if the 9f1 check shows an effect.
+12. Dresser commit (9e3 gap 1 and 2): the caller's click bits are not checked against the selector.
+13. Kind 21 slider fraction and kind 22 slot stack: unchanged from 9e2.
+14. Save timing of `input profiles.json` moves to 9f2 by default (9d1 gap 2).
+
+**Open decisions**
+- Save timing of `input profiles.json` (9d1 gap 2): default is 9f2.
+- Gap 5 consumption (9e1/9e2 open question a) and gap 6 records (9e2 open question b): the user decides.
+
+**Probes and checks waiting for the user's go** (all run in a scratch folder, never with the real saves or the real profile file)
+- T1 (keyboard, mouse, mixed, sticks, pad): `tools/build-input-probe.sh`, then run per its header with `INPUT_SCRIPT=tools/input-check/script1_keyboard.tsv` (and script2 to script5). Rust side: `TRS_INPUT_DUMP_DIR=<dir> cargo test --release --lib -p trs_input -- --ignored write_rust_dumps`. Compare: `python3 tools/input-check.py <rust dump> <vanilla dump>`.
+- T2 (FNA behaviour): `tools/build-fna-probe.sh`, then the run recipe in its header.
+- T3 (UI link): `tools/build-ui-link-probe.sh`, with `UI_LINK_SCRIPT=csharp/spike/headless/ui_link_script.tsv`.
+- T4 (input profiles): `tools/build-input-profile-probe.sh`, with `INPUT_PROFILE` and `INPUT_PROFILE_OUT` set to copies in a temp dir.
+- Input tables: `tools/gen-input-tables.sh`.
+- Live: `TRS_INPUT=1 cargo run --release -p trs_client` (play test, user's).
+
+**Vanilla difference list so far**
+- Steam Deck branches folded to their 1.0 values (D3): `releaseInventory` is always cleared; `CanDoSimulatedClickAction` is always true in 1.0.
+- Quick buff, loadouts and `releaseDash` are set as request bits and have no sim effect yet (gap 1), so the gameplay difference is the missing sim side, not the words.
+- `SelectedItemState` and light readings come from the caller (gaps 2 and 3).
+- Navigator chest and sign edit flags are false in the harness (gap 4); the chest and sign cases of the navigator are not covered by the live path yet.
+- Mouse wheel and `RawMouseScale` fixed at 1.0 (gap 5).
+- The mode fields of script 1 tick 1 differ from the replay only where the window's first mouse move sets mouse mode; the replay has no such move (harness note above).
+- Everything else in the word layout is the vanilla branch as cited in `controls.rs`, not yet compared with vanilla output.
