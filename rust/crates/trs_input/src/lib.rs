@@ -49,6 +49,9 @@
 //! kind 11 record, the creative menu rule, the corner wraps, `FancyExit`, the fancy UI keys and `HandleOptionsSpecials`):
 //! plan 71, 9c2.
 //!
+//! `pages_inventory` (link pages 0 inventory, 1 coins, 2 ammo and 3 armor of `UILinksInitializer.Load`, with the
+//! T3 page script `csharp/spike/headless/ui_link_pages_script.tsv`): plan 71, 9c4a.
+//!
 //! `item_slot_gamepad` (`ItemSlot`'s gamepad point and craft helpers, plan 71, 9c3a) and `item_slot_instructions`
 //! (`ItemSlot.GetGamepadInstructions(Item[], context, slot)` and its short overloads, plan 71, 9c3b): the slot
 //! instruction text, with the item and player operations behind a host trait.
@@ -79,6 +82,7 @@ pub mod link_replay;
 pub mod links_initializer;
 pub mod lock_on;
 pub mod main_menu_handler;
+pub mod pages_inventory;
 pub mod player_input_profiles;
 pub mod preferences;
 pub mod presets_gen;

@@ -1,0 +1,37 @@
+# plan 71, T3 page fixture (sub-step 9c4a): pages 0 inventory, 1 coins, 2 ammo, 3 armor of UILinksInitializer.Load.
+# Read by UiLinkProbe.cs (UI_LINK_PAGES_SCRIPT, the [ui-pages] lines) and by rust/crates/trs_input/src/pages_inventory.rs
+# (run_page_script). Format:
+#   init                          the four pages as Load leaves them (no Update yet)
+#   state <name> key=value ...    the base state (every key at its start value), then the listed keys; then each of the
+#                                 four pages' UpdateEvent runs once (0, 1, 2, 3 in order) and the four pages are dumped
+# Keys (booleans 0 or 1): chest (Player.chest, -1 start), npc_shop (Main.npcShop), reforge (Main.InReforgeMenu),
+# new_crafting (NewCraftingUI.Visible), journey (Main.IsJourneyMode), creative_blocked (Main.CreativeMenu.Blocked),
+# creative_enabled (Main.CreativeMenu.Enabled), in_pip (Main.InPipBanner), tile (none|doll|rack|other: the local
+# player's tileEntityAnchor), settings_side (Main.IsSettingsButtonPushedToSide), pvp (Main.ShouldPVPDraw), team
+# (Main.ShouldTeamSelectDraw), extra (Player.GetAmountOfExtraAccessorySlotsToShow, 0-2), advisor
+# (Main.HasSpaceForControllerAchievementAdvisor), equip_page (Main.EquipPage), player_inventory (Main.playerInventory),
+# builder (Shortcuts.BUILDERACCCOUNT), info (Shortcuts.INFOACCCOUNT).
+# The state rows are the fixtures the Rust unit tests check by hand (pages_inventory.rs tests, cited there).
+header	fixture=pages_0_3
+init
+state base
+state chest_open chest=3
+state chest_new_crafting chest=3 new_crafting=1
+state shop npc_shop=1
+state shop_chest npc_shop=2 chest=3
+state reforge reforge=1 in_pip=1
+state journey journey=1
+state journey_blocked journey=1 creative_blocked=1
+state doll tile=doll
+state rack tile=rack
+state new_crafting_no_chest new_crafting=1
+state creative in_pip=1 creative_enabled=1
+state builder3 builder=3
+state builder9 builder=9
+state side_no_extra settings_side=1
+state side_extra2 settings_side=1 extra=2 pvp=1 team=1 info=2 advisor=1
+state extra1_info6 extra=1 info=6 advisor=1
+state extra2_info10 extra=2 info=10
+state pvp_team_info9 pvp=1 team=1 info=9
+state equip_page equip_page=1
+state no_inventory player_inventory=0

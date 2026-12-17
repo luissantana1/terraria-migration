@@ -156,6 +156,25 @@ pub struct LinkFacts {
     pub key_status: HashMap<String, Vec<String>>,
     /// `UIVirtualKeyboard.CanSubmit` (`FancyUISpecialInstructions` cs 2358).
     pub virtual_keyboard_can_submit: bool,
+    // ----- 9c4a: the pages 0-3 (UILinksInitializer.cs 199-659) -----
+    /// `Main.InReforgeMenu` (page 0 update, cs 253; the reforge rows and `PageOnLeft` 5).
+    pub in_reforge_menu: bool,
+    /// `Main.IsJourneyMode` (`GameMode == 3`, Main.cs 2719; page 0 update, the row 40 Down rule).
+    pub journey_mode: bool,
+    /// `Main.CreativeMenu.Blocked` (`CreativeUI.Blocked`, CreativeUI.cs 47; page 0 update, the row 40 Down rule).
+    pub creative_menu_blocked: bool,
+    /// `Main.EquipPage` (Main.cs 824; page 3 `IsValidEvent`, cs 586).
+    pub equip_page: i32,
+    /// `Main.IsSettingsButtonPushedToSide()` (Main.cs 46481; page 3 build cs 536 and update cs 589).
+    pub settings_button_pushed_to_side: bool,
+    /// `Main.ShouldPVPDraw` (`netMode == 1`, Main.cs 3005; page 3 update, the left of 120-122).
+    pub should_pvp_draw: bool,
+    /// `Main.ShouldTeamSelectDraw` (Main.cs 3007; page 3 update, the lefts of 121-122).
+    pub should_team_select_draw: bool,
+    /// `Main.HasSpaceForControllerAchievementAdvisor` (Main.cs 3019; page 3 update, cs 653-655).
+    pub has_space_for_controller_achievement_advisor: bool,
+    /// `Main.player[Main.myPlayer].GetAmountOfExtraAccessorySlotsToShow()` (Player.cs 4279, 0-2; page 3 update, cs 591).
+    pub extra_accessory_slots: i32,
     /// The kind 11 facts word inputs that are not `Main` state (see [`CraftWordFacts`]).
     pub craft_word: CraftWordFacts,
 }

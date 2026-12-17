@@ -29,7 +29,10 @@ using System.Globalization;
 using System.IO;
 using System.Reflection;
 using Microsoft.Xna.Framework;
+using Terraria.GameContent.Creative;
+using Terraria.GameContent.UI;
 using Terraria.GameInput;
+using Terraria.Initializers;
 using Terraria.UI.Gamepad;
 
 namespace Terraria.PortDiag;
@@ -52,9 +55,214 @@ public static class UiLinkProbeProgram
 			stream.Read(array, 0, array.Length);
 			return Assembly.Load(array);
 		};
+		string pagesPath = Environment.GetEnvironmentVariable("UI_LINK_PAGES_SCRIPT");
+		if (!string.IsNullOrEmpty(pagesPath))
+		{
+			RunPagesProbe(pagesPath);
+			return;
+		}
 		string path = Environment.GetEnvironmentVariable("UI_LINK_SCRIPT");
-		if (string.IsNullOrEmpty(path)) throw new InvalidOperationException("UI_LINK_SCRIPT is not set");
+		if (string.IsNullOrEmpty(path)) throw new InvalidOperationException("UI_LINK_SCRIPT or UI_LINK_PAGES_SCRIPT must be set");
 		RunProbe(path);
+	}
+
+	// plan 71, sub-step 9c4a: the page fixture (ui_link_pages_script.tsv). Vanilla's own UILinksInitializer.Load builds the
+	// pages; each state row sets the Main and Player values it can (the read-back line shows what vanilla really holds),
+	// runs UpdateEvent of pages 0-3 in order (UILinkPage.Update), and prints the four pages. Lines: "[ui-pages] " + the
+	// dump of rust/crates/trs_input/src/pages_inventory.rs (dump_page); read-backs: "[ui-pages-readback] ".
+	[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+	private static void RunPagesProbe(string path)
+	{
+		using (var game = new DrawProbeGame())
+		{
+			RunPages(path);
+		}
+	}
+
+	private static readonly int[] PageIds = { 0, 1, 2, 3 };
+
+	private static void RunPages(string path)
+	{
+		Terraria.Main.UIScale = 1f;
+		Terraria.Main.gameMenu = true;
+		Terraria.Main.myPlayer = 0;
+		Terraria.Main.player[0] = new Player();
+		PlayerInput.Triggers.Initialize();
+		PlayerInput.MouseX = 0;
+		PlayerInput.MouseY = 0;
+		PlayerInput.NavigatorRebindingLock = 0;
+
+		var rows = new List<PageRow>();
+		foreach (string raw in File.ReadAllLines(path))
+		{
+			string line = raw.Trim();
+			if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal)) continue;
+			string[] f = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+			if (f[0] == "header") continue;
+			var row = new PageRow { Init = f[0] == "init", Name = f.Length > 1 && f[0] == "state" ? f[1] : "init", Values = new Dictionary<string, string>() };
+			for (int i = 2; i < f.Length; i++)
+			{
+				string[] kv = f[i].Split(new[] { '=' }, 2);
+				row.Values[kv[0]] = kv[1];
+			}
+			rows.Add(row);
+		}
+
+		// Load() is vanilla's; it runs at the base state (the rows are applied after it, as the Rust side does).
+		ResetBase();
+		UILinksInitializer.Load();
+
+		foreach (PageRow row in rows)
+		{
+			if (row.Init)
+			{
+				Console.WriteLine("[ui-pages] init");
+			}
+			else
+			{
+				ResetBase();
+				ApplyState(row.Values);
+				foreach (int id in PageIds)
+				{
+					UILinkPointNavigator.Pages[id].Update();
+				}
+				Console.WriteLine("[ui-pages] state " + row.Name);
+				Console.WriteLine("[ui-pages-readback] state=" + row.Name + ReadBack());
+			}
+			foreach (int id in PageIds)
+			{
+				DumpPage(id);
+			}
+		}
+	}
+
+	private sealed class PageRow
+	{
+		public bool Init;
+		public string Name;
+		public Dictionary<string, string> Values;
+	}
+
+	// The base values of the rows (the same as pages_inventory.rs reset_base). Values the probe cannot set through a
+	// public member are listed at their vanilla start value and read back; a mismatch shows in the read-back line.
+	private static void ResetBase()
+	{
+		Terraria.Main.LocalPlayer.chest = -1;
+		SetStatic(typeof(Terraria.Main), "npcShop", 0);
+		Terraria.Main.InReforgeMenu = false;
+		SetCreativeEnabled(false);
+		Terraria.Main.GameMode = 0; // a no-op with no world file (GameMode setter); the read-back shows it
+		Terraria.Main.netMode = 0;
+		Terraria.Main.teamBasedSpawnsSeed = false;
+		SetStatic(typeof(Terraria.Main), "_settingsButtonIsPushedToSide", false);
+		Terraria.Main.EquipPage = 0;
+		Terraria.Main.playerInventory = true;
+		UILinkPointNavigator.Shortcuts.BUILDERACCCOUNT = 0;
+		UILinkPointNavigator.Shortcuts.INFOACCCOUNT = 0;
+		CloseNewCrafting();
+	}
+
+	private static void ApplyState(Dictionary<string, string> v)
+	{
+		foreach (KeyValuePair<string, string> kv in v)
+		{
+			int n = int.Parse(kv.Value, CultureInfo.InvariantCulture);
+			switch (kv.Key)
+			{
+				case "chest": Terraria.Main.LocalPlayer.chest = n; break;
+				case "npc_shop": SetStatic(typeof(Terraria.Main), "npcShop", n); break;
+				case "reforge": Terraria.Main.InReforgeMenu = n != 0; break;
+				case "new_crafting": if (n != 0) OpenNewCrafting(); else CloseNewCrafting(); break;
+				case "journey": Terraria.Main.GameMode = n != 0 ? 3 : 0; break;
+				case "creative_enabled": SetCreativeEnabled(n != 0); break;
+				// creative_blocked, in_pip, tile, extra and advisor are computed by vanilla (CreativeUI.Blocked,
+				// InPipBanner, the tile entity anchor, GetAmountOfExtraAccessorySlotsToShow, HasAvailableCardToDisplay): the
+				// probe run must reach them through the game's own state; the read-back shows the value vanilla holds.
+				case "creative_blocked": case "in_pip": case "tile": case "extra": case "advisor": break;
+				case "settings_side": SetStatic(typeof(Terraria.Main), "_settingsButtonIsPushedToSide", n != 0); break;
+				case "pvp": Terraria.Main.netMode = n != 0 ? 1 : 0; break;
+				case "team": Terraria.Main.teamBasedSpawnsSeed = n != 0; break;
+				case "equip_page": Terraria.Main.EquipPage = n; break;
+				case "player_inventory": Terraria.Main.playerInventory = n != 0; break;
+				case "builder": UILinkPointNavigator.Shortcuts.BUILDERACCCOUNT = n; break;
+				case "info": UILinkPointNavigator.Shortcuts.INFOACCCOUNT = n; break;
+				default: throw new InvalidOperationException("unknown state key " + kv.Key);
+			}
+		}
+	}
+
+	private static string ReadBack()
+	{
+		return " chest=" + Terraria.Main.LocalPlayer.chest
+			+ " npc_shop=" + Terraria.Main.npcShop
+			+ " reforge=" + (Terraria.Main.InReforgeMenu ? 1 : 0)
+			+ " new_crafting=" + (NewCraftingUI.Visible ? 1 : 0)
+			+ " journey=" + (Terraria.Main.IsJourneyMode ? 1 : 0)
+			+ " creative_blocked=" + (Terraria.Main.CreativeMenu.Blocked ? 1 : 0)
+			+ " creative_enabled=" + (Terraria.Main.CreativeMenu.Enabled ? 1 : 0)
+			+ " in_pip=" + (Terraria.Main.InPipBanner ? 1 : 0)
+			+ " settings_side=" + (Terraria.Main.IsSettingsButtonPushedToSide() ? 1 : 0)
+			+ " pvp=" + (Terraria.Main.ShouldPVPDraw ? 1 : 0)
+			+ " team=" + (Terraria.Main.ShouldTeamSelectDraw ? 1 : 0)
+			+ " extra=" + Terraria.Main.player[Terraria.Main.myPlayer].GetAmountOfExtraAccessorySlotsToShow()
+			+ " advisor=" + (Terraria.Main.HasSpaceForControllerAchievementAdvisor ? 1 : 0)
+			+ " equip_page=" + Terraria.Main.EquipPage
+			+ " player_inventory=" + (Terraria.Main.playerInventory ? 1 : 0)
+			+ " builder=" + UILinkPointNavigator.Shortcuts.BUILDERACCCOUNT
+			+ " info=" + UILinkPointNavigator.Shortcuts.INFOACCCOUNT;
+	}
+
+	// One page as pages_inventory.rs dump_page prints it (the page's valid flag is IsValid()).
+	private static void DumpPage(int id)
+	{
+		UILinkPage page = UILinkPointNavigator.Pages[id];
+		Console.WriteLine("[ui-pages] page=" + id
+			+ " default=" + page.DefaultPoint
+			+ " current=" + page.CurrentPoint
+			+ " left=" + page.PageOnLeft
+			+ " right=" + page.PageOnRight
+			+ " valid=" + (page.IsValid() ? 1 : 0));
+		foreach (KeyValuePair<int, UILinkPoint> kv in page.LinkMap)
+		{
+			UILinkPoint p = kv.Value;
+			Console.WriteLine("[ui-pages] point=" + kv.Key
+				+ " enabled=" + (p.Enabled ? 1 : 0)
+				+ " left=" + p.Left
+				+ " right=" + p.Right
+				+ " up=" + p.Up
+				+ " down=" + p.Down
+				+ " pos=" + p.Position.X.ToString(CultureInfo.InvariantCulture) + "," + p.Position.Y.ToString(CultureInfo.InvariantCulture));
+		}
+	}
+
+	private static void SetStatic(Type type, string name, object value)
+	{
+		FieldInfo field = type.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+		if (field != null)
+		{
+			field.SetValue(null, value);
+			return;
+		}
+		PropertyInfo property = type.GetProperty(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+		if (property == null) throw new MissingMemberException(type.Name, name);
+		property.GetSetMethod(true).Invoke(null, new[] { value });
+	}
+
+	private static void SetCreativeEnabled(bool on)
+	{
+		PropertyInfo property = typeof(CreativeUI).GetProperty("Enabled", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+		property.GetSetMethod(true).Invoke(Terraria.Main.CreativeMenu, new object[] { on });
+	}
+
+	// NewCraftingUI.Visible is "CurrentState != null": Open and Close are the game's own (quiet, no sound).
+	private static void OpenNewCrafting()
+	{
+		if (!NewCraftingUI.Visible) NewCraftingUI.Open(true);
+	}
+
+	private static void CloseNewCrafting()
+	{
+		if (NewCraftingUI.Visible) NewCraftingUI.Close(true);
 	}
 
 	// Separate method: the JIT loads Main (with its ReLogic fields) and DrawProbeGame when it compiles a method that uses them,
