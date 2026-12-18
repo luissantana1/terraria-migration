@@ -19,7 +19,7 @@ use terraria_rs::player::{PlayerLocalInput, PLAYER_LOCAL_COMMAND_SLOTS};
 
 use crate::click_router::{ClickRouter, RouteInput, SlotFacts};
 use crate::item_inputs::StackSplitClocks;
-use crate::senders::{CommandQueue, RECORDS_PER_TICK};
+use crate::senders::CommandQueue;
 
 /// `Main.inventoryScale` while the inventory draws (DrawInventory 41910 sets 0.85 before the grid).
 pub const INVENTORY_SCALE: f32 = 0.85;
@@ -206,6 +206,7 @@ pub const UP_RECORDS: usize = PLAYER_LOCAL_COMMAND_SLOTS;
 mod tests {
     use super::*;
     use crate::host_link::{decode_up, encode_up};
+    use crate::senders::RECORDS_PER_TICK;
     use terraria_rs::player::{PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY, PLAYER_LOCAL_CMD_SLOT_LEFT};
 
     fn item(t: i32, stack: i32) -> ItemRecord {
