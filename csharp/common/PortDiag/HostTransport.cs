@@ -92,6 +92,11 @@ internal static class HostTransport
 		}
 	}
 
+	// Plan 72, 10a.1 pacing follow-up (user decision "Client sets 60 Hz"): with the transport on, DedServ does not sleep
+	// for server pacing (the generated Main.DedServ reads this through tools/rewriter --mode dedserv-pace); the tick gate
+	// waits for the client's up-frame instead, and the client paces the frame rate. Read once (the Enabled gate caches).
+	internal static bool SkipServerPacing => Enabled;
+
 	// Called first thing in the dump build (SimHost.WriteDump): starts the build clock for this tick.
 	internal static void BuildBegin()
 	{

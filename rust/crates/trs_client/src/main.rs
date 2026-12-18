@@ -208,7 +208,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Input layer (plan 71, 9f1): off unless `TRS_INPUT=1`; the keyboard handler below stays the default path.
     let mut input = trs_client::input_harness::InputHarness::from_env();
     // Plan 72, 10a.1: the host link (TRS_HOST_PORT / TRS_HOST_CMD); none when neither is set, and the frame is as before.
-    let mut sim = frame::host_link_from_env()?.map(SimLink::new);
+    let mut sim = frame::host_link_from_env()?.map(|l| SimLink::paced(l, frame::link_fps_from_env()));
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);

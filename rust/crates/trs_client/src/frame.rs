@@ -14,10 +14,22 @@ use std::time::{Duration, Instant};
 use terraria_rs::player::PlayerLocalInput;
 use terraria_rs::sim::snapshot::Snapshot;
 
+use trs_platform::FrameLimiter;
+
 use crate::host_link::{HostLink, SnapshotFrame, ENV_HOST_CMD, ENV_HOST_PORT};
 
 /// The port used when only `TRS_HOST_CMD` is set (the same default as the `host_loop` example).
 pub const DEFAULT_HOST_PORT: u16 = 27015;
+
+/// The env var for the linked client's tick rate (plan 72, 10a.1 pacing follow-up; user decision "Client sets 60 Hz").
+/// Default 60 (vanilla's rate); 0 means no cap (the host's uncapped throughput, for measurement).
+pub const ENV_LINK_FPS: &str = "TRS_LINK_FPS";
+pub const DEFAULT_LINK_FPS: u32 = 60;
+
+/// The linked client's tick rate from `TRS_LINK_FPS` (default 60; 0 = uncapped; an unparsable value gives the default).
+pub fn link_fps_from_env() -> u32 {
+    std::env::var(ENV_LINK_FPS).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(DEFAULT_LINK_FPS)
+}
 
 /// What the sim tick request of a frame returned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,6 +56,8 @@ impl TickSource for HostLink {
 pub struct SimLink<S: TickSource> {
     source: S,
     input: PlayerLocalInput,
+    /// The client's pace: one tick request per period (the host does not sleep for its own pacing when linked).
+    limiter: FrameLimiter,
     latest: Option<SnapshotFrame>,
     /// Tick requests made so far.
     pub requests: u64,
@@ -52,13 +66,28 @@ pub struct SimLink<S: TickSource> {
 }
 
 impl<S: TickSource> SimLink<S> {
+    /// An unpaced link: each tick request goes out as soon as the previous one returned.
     pub fn new(source: S) -> Self {
-        Self { source, input: PlayerLocalInput::default(), latest: None, requests: 0, step_sum: Duration::ZERO, step_max: Duration::ZERO }
+        Self::paced(source, 0)
+    }
+
+    /// A link paced at `fps` tick requests per second (0 = no cap). Vanilla's rate is 60.
+    pub fn paced(source: S, fps: u32) -> Self {
+        Self {
+            source,
+            input: PlayerLocalInput::default(),
+            limiter: FrameLimiter::new(fps),
+            latest: None,
+            requests: 0,
+            step_sum: Duration::ZERO,
+            step_max: Duration::ZERO,
+        }
     }
 
     /// The sim tick request of one frame. On success the new snapshot replaces the latest one; on error the latest one
     /// is kept and the error is returned (the caller ends the client: the host has exited or the link is broken).
     pub fn tick(&mut self) -> Result<TickInfo, String> {
+        self.limiter.wait();
         let t = Instant::now();
         let frame = self.source.step(&self.input)?;
         let dt = t.elapsed();
@@ -154,6 +183,20 @@ mod tests {
             assert!(link.snapshot().is_some());
         }
         assert_eq!(link.requests, 5);
+    }
+
+    #[test]
+    fn a_paced_link_holds_its_tick_rate() {
+        // Plan 72, 10a.1 pacing follow-up: 24 requests at 240 per second take about 100 ms (the first request is free).
+        let mut link = SimLink::paced(FakeHost::default(), 240);
+        link.tick().unwrap();
+        let t = Instant::now();
+        for _ in 0..24 {
+            link.tick().unwrap();
+        }
+        let e = t.elapsed();
+        assert!(e >= Duration::from_millis(95), "{e:?}");
+        assert!(e < Duration::from_millis(200), "{e:?}");
     }
 
     #[test]

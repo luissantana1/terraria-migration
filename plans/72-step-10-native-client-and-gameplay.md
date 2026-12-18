@@ -320,6 +320,8 @@ Whether a headless managed host runs a single-player session without the netcode
 which ids run by default (10b-1); the exact count of `Microsoft.Xna` math-type-only files (10a.13); whether `trs_lang` is called at
 run time by any `trs_ui` screen; the `TRS_CONTENT` default copy tool; performance of the native frame with a sim tick added.
 
+Open from 10a.1 (stay OPEN; not closed by the pacing follow-up): the 2.6 s stall at tick 65655 with `ORACLE_HASH` (10a.1 run 3; not in the sim span; oracle-correlated, not pinned); the 620-760 ms first tick (host sim span 637-814 ms, not profiled). Neither reproduced in the follow-up's runs (no `ORACLE_HASH`).
+
 ## 10a.0 status
 
 Built compile-only, 2026-12-18 (Haiku build agent). Q1 option (a): a headless managed host (the `server/` build, TerrariaServer.exe under mono) driven by the native client over a loopback transport. No layout changed: the snapshot dump and the `PlayerLocalInput` channel are the existing ones.
@@ -461,3 +463,40 @@ Per-tick numbers (ms; median / p99 / max):
 - The 2.6 s stall's cause (host work outside the sim span; oracle-correlated; not pinned).
 - Whether the no-hash run's absence of in-span spikes holds over more runs (one 320-tick run each).
 - GC pause time (not available from the API used; only collection counts).
+
+## 10a.1 pacing follow-up
+
+Haiku build agent, 2026-12-18. User decision "Client sets 60 Hz": with the host link on (`TRS_HOST_PORT`), the headless host does not sleep for server pacing. It waits for the client's up-frame before each tick, and the client paces at vanilla's 60 ticks per second.
+
+**Changes**
+- `csharp/common/PortDiag/HostTransport.cs` (hand-written): `SkipServerPacing => Enabled`, the transport's own gate (`TRS_HOST_PORT` parsed as a port; read once, cached by `Enabled`). Unset means the old behaviour.
+- `tools/rewriter/Rewriter.cs`: new mode `--mode dedserv-pace [--apply]` (server tree only, `Main.DedServ`). Two hooks, each checked on its own and idempotent: (1) the frame gate at the top of the loop, `totalMilliseconds + num7 >= num6` (it runs `Update` once per 16.67 ms), gets `|| HostTransport.SkipServerPacing`; (2) the post-update sleep, `num8 < num6`, gets `&& !HostTransport.SkipServerPacing`. Applied to `server/Terraria/Main.cs` (generated and untracked by git, so no `server/` file is in the commit). A second apply reports 0 hooks.
+- The first attempt patched only the sleep. The unpaced run then still ran at 61.8 Hz: the top-of-loop gate paces the host on its own 16.67 ms timer. The gate hook fixed it (found by the unpaced arm, not by reading code first).
+- `rust/crates/trs_client/src/frame.rs`: `SimLink::paced(source, fps)` waits on a `trs_platform::FrameLimiter` before each tick request (the request's own timing excludes the wait); `SimLink::new` stays unpaced; `link_fps_from_env()` reads `TRS_LINK_FPS` (default 60, 0 = uncapped, unparsable = default). New test `a_paced_link_holds_its_tick_rate`.
+- `rust/crates/trs_client/src/main.rs`: the linked client is `SimLink::paced(link, link_fps_from_env())`.
+- `rust/crates/trs_client/examples/host_loop.rs`: paces each step with the same limiter and prints `pace:` (fps cap, achieved ticks/s, period median, p99, max). `trs_platform` not touched.
+
+**Builds and tests**
+- `tools/rewriter/build.sh`: exit 0, 0 errors.
+- `tools/build-server.sh`: csc exit 0, 0 errors, 710 warnings (same count; `reports/rebuild-server.log`), run before and after the rewriter apply.
+- `cargo build --release --workspace --examples --offline`: exit 0, 0 errors.
+- `cargo test --release --lib -p trs_client --offline`: 186 passed, 0 failed.
+
+**Live check (slot1 copy, `reports/10a1-slot-run.sh`; `TRS_LINK_FPS` 60 or 0; host_loop 600 ticks, no `ORACLE_HASH`, `TRS_HOST_TICKLOG` on; PID kill; no processes left)**
+
+| Arm | Achieved ticks/s | Client period median / p99 / max | Host sim median / p99 (first tick out) | Host gap median | Host up-frame wait median |
+|---|---|---|---|---|---|
+| Paced, 60 Hz (`p60b`) | 56.49 overall; about 60.0 without the first-tick stall (derived: 598 intervals in 9.97 s) | 16.667 / 16.671 / 637 ms | 0.93 / 3.30 ms | 0.29 ms | 14.98 ms |
+| Unpaced (`p0b`) | 318.39 | 1.510 / 4.798 / 874 ms | 0.84 / 3.65 ms | 0.24 ms | 0.004 ms |
+
+- Before (10a.1 run 4, no hash): host gap 16.8 ms (the sleep), client about 53 Hz. Now the gap is 0.3 ms.
+- Lock-step held: the host tick advanced by exactly 1 in 599 of 599 steps in both arms.
+- The first tick is the stall (637 ms client period, host sim 814 ms in the paced log; 849 ms max in the unpaced timing line). Its cause stays OPEN (see section 10).
+- Paced run logs: `scratchpad/live-p60b.txt`, `scratchpad/tick-p60b.csv`; unpaced: `scratchpad/live-p0b.txt`, `scratchpad/tick-p0b.csv`. Earlier arms `p60` and `p0` (the sleep-only patch) are kept as the record of the first attempt.
+
+**Decisions and notes for the user**
+- The linked host now runs at the client's pace (60 Hz by default). The unlinked server (no `TRS_HOST_PORT`) is unchanged: the server loop still paces itself at 60 Hz.
+- `host/` (the draw build) is not patched; the headless host is the `server/` build only.
+- The up-frame is still a no-op (10a.11 wires it).
+
+**OPEN (stay open; listed in section 10):** the 2.6 s stall at tick 65655 with `ORACLE_HASH` (10a.1 run 3); the 620-760 ms first tick.

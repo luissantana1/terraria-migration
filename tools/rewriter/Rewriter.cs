@@ -65,6 +65,7 @@
 //   rewriter --rsp <refs.rsp> --mode dark-safe [--apply]      (host and server trees: IsPlayerSafe takes the client input first; plan 69 7g6 s6)
 //   rewriter --rsp <refs.rsp> --mode chest-handle [--apply]   (host and server trees: Chest.item and Chest.name become the native chest store handle; plan 70 8d2e part A)
 //   rewriter --rsp <refs.rsp> --mode light-record [--apply]   (host and server trees: Lighting.AddLight recorder, entity contexts; plan 69 7g6 s2)
+//   rewriter --rsp <refs.rsp> --mode dedserv-pace [--apply]   (server tree: Main.DedServ skips the server pacing sleep when HostTransport.SkipServerPacing; plan 72 10a.1 follow-up)
 //   rewriter --rsp <refs.rsp> --mode input-raw [--apply]   (host and server trees: PlayerInput's XNA reads, Main.GetInputText and Main.DoUpdate_HandleInput route to Terraria.PortDiag.InputRaw; plan 71 9a0a, T1, 9b2)
 //
 // The input is the same response file tools/build-server.sh writes: the same sources, references and defines, so the
@@ -138,7 +139,7 @@ internal static class Program
 		if (projectileLifecycleMode) mode = "projectile-lifecycle-foundation";
 		if (projectileUpdateMode) mode = "report";
 		if (rsp == null || !File.Exists(rsp)) { Console.Error.WriteLine("--rsp <refs.rsp> is required"); return 2; }
-		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "item-slot-boundaries" && mode != "achievements-server-guard" && mode != "inventory-hide-extract" && mode != "entity-struct-calls" && mode != "draw-record" && mode != "audio-trace" && mode != "ui-record" && mode != "light-record" && mode != "dark-safe" && mode != "invasion-report" && mode != "chest-handle" && mode != "bank-handle" && mode != "chest-load-flush" && mode != "chest-close-extract" && mode != "chest-find-native" && mode != "input-raw") { Console.Error.WriteLine("unsupported --mode"); return 2; }
+		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "item-slot-boundaries" && mode != "achievements-server-guard" && mode != "inventory-hide-extract" && mode != "entity-struct-calls" && mode != "draw-record" && mode != "audio-trace" && mode != "ui-record" && mode != "light-record" && mode != "dark-safe" && mode != "invasion-report" && mode != "chest-handle" && mode != "bank-handle" && mode != "chest-load-flush" && mode != "chest-close-extract" && mode != "chest-find-native" && mode != "input-raw" && mode != "dedserv-pace") { Console.Error.WriteLine("unsupported --mode"); return 2; }
 		// Entity and Item have a staged path. Any other type is report-only until a decision says otherwise.
 		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "item-slot-boundaries" && mode != "achievements-server-guard" && mode != "inventory-hide-extract" && mode != "chest-handle" && mode != "bank-handle" && mode != "chest-load-flush" && mode != "chest-close-extract" && mode != "chest-find-native") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
 		if (projectileLifecycleMode) mode = "projectile-lifecycle";
@@ -261,6 +262,7 @@ internal static class Program
 		if (mode == "dark-safe") return RewriteDarkSafe(trees, apply);
 		if (mode == "invasion-report") return RewriteInvasionReport(trees, apply);
 		if (mode == "input-raw") return RewriteInputRaw(trees, apply);
+		if (mode == "dedserv-pace") return RewriteDedservPace(trees, apply);
 		if (mode == "ui-record") return RewriteUiRecord(compilation, trees, apply);
 
 		var entity = compilation.GetTypeByMetadataName(targetType);
@@ -4787,6 +4789,51 @@ internal static class Program
 			hooks++;
 		}
 		Console.WriteLine("invasion-report " + (apply ? "applied" : "would apply") + ": " + hooks + " hook(s)" + (hooks == 0 ? " (already present)" : ""));
+		return 0;
+	}
+
+	// plan 72 (10a.1 pacing follow-up, user decision "Client sets 60 Hz"): `--mode dedserv-pace [--apply]` (server tree only).
+	// Main.DedServ paces the server twice: the top of the loop runs Update only once per 16.67 ms frame
+	// (`if (totalMilliseconds + num7 >= num6)`), and after the update it sleeps to the frame target (`if (num8 < num6)`
+	// around Thread.Sleep). With the host transport on (HostTransport.SkipServerPacing, read once), both are skipped: the
+	// tick gate waits for the client's up-frame instead, and the client paces the frame rate. Each hook is checked on its
+	// own: a second apply finds both terms and changes nothing.
+	private static int RewriteDedservPace(List<SyntaxTree> trees, bool apply)
+	{
+		const string suffix = "/Terraria/Main.cs";
+		const string term = "global::Terraria.PortDiag.HostTransport.SkipServerPacing";
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith(suffix));
+		if (tree == null) { Console.Error.WriteLine("dedserv-pace: expected exactly one " + suffix + "; nothing written"); return 4; }
+		var method = tree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "DedServ" && m.Parent is ClassDeclarationSyntax c && c.Identifier.ValueText == "Main");
+		if (method == null || method.Body == null) { Console.Error.WriteLine("dedserv-pace: Main.DedServ not found (or not unique)"); return 4; }
+		var ifs = method.Body.DescendantNodes().OfType<IfStatementSyntax>().ToList();
+		// Hook 1: the frame gate at the top of the loop (the one that runs Update).
+		var gate = ifs.Where(i => i.Condition.ToString().StartsWith("totalMilliseconds + num7 >= num6") && i.Statement.ToString().Contains("Update(new GameTime())")).ToList();
+		// Hook 2: the sleep after the update (num8 < num6, around Thread.Sleep), possibly already patched.
+		var sleep = ifs.Where(i => i.Condition.ToString().StartsWith("num8 < num6") && i.Statement.ToString().Contains("Thread.Sleep")).ToList();
+		if (gate.Count != 1 || sleep.Count != 1) { Console.Error.WriteLine("dedserv-pace: expected one frame gate and one pacing sleep in DedServ (found " + gate.Count + " and " + sleep.Count + "); nothing written"); return 4; }
+		var root = tree.GetRoot();
+		int hooks = 0;
+		var replacements = new List<(SyntaxNode Old, SyntaxNode New)>();
+		if (!gate[0].Condition.ToString().Contains(term))
+		{
+			var cond = SyntaxFactory.ParseExpression("totalMilliseconds + num7 >= num6 || " + term).WithTriviaFrom(gate[0].Condition);
+			replacements.Add((gate[0], gate[0].WithCondition(cond)));
+			hooks++;
+		}
+		if (!sleep[0].Condition.ToString().Contains(term))
+		{
+			if (sleep[0].Condition.ToString() != "num8 < num6") { Console.Error.WriteLine("dedserv-pace: pacing sleep condition is not the expected num8 < num6; nothing written"); return 4; }
+			var cond = SyntaxFactory.ParseExpression("num8 < num6 && !" + term).WithTriviaFrom(sleep[0].Condition);
+			replacements.Add((sleep[0], sleep[0].WithCondition(cond)));
+			hooks++;
+		}
+		if (hooks > 0)
+		{
+			var outNode = root.ReplaceNodes(replacements.Select(r => r.Old), (orig, _) => replacements.First(r => r.Old == orig).New);
+			if (apply) File.WriteAllText(tree.FilePath, outNode.ToFullString());
+		}
+		Console.WriteLine("dedserv-pace " + (apply ? "applied" : "would apply") + ": " + hooks + " hook(s)" + (hooks == 0 ? " (already present)" : ""));
 		return 0;
 	}
 
