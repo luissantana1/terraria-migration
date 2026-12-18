@@ -78,6 +78,7 @@ pub mod layer_draws;
 pub mod layer_driver;
 pub mod resource_bars_layer;
 pub mod radial_hotbars;
+pub mod banner_claim;
 pub mod reforge_panel;
 pub mod item_lines;
 pub mod item_lines_part2;
