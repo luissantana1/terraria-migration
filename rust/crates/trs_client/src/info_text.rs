@@ -16,6 +16,8 @@ use terraria_rs::sim::snapshot::{EntitySnap, PlayerSnap, Snapshot};
 use trs_lang::data::Localization;
 use trs_ui::inworld::{InfoLabels, InfoOther};
 
+use crate::host_link::HostBanners;
+
 use crate::info_inputs::{
     bobber_out, critter_guide, fish_line, ore_line, tally_line, third_eye, weather_line, CritterKept, CritterLine, FishLine,
     OreLine, ThirdEyeKept, ThirdEyeLine, WeatherKind, WeatherLine,
@@ -225,9 +227,19 @@ pub fn weather_text(t: &InfoTexts, line: WeatherLine) -> String {
     text
 }
 
+/// The jar of souls' kill line (Main.cs 48111-48119): `Lang.GetNPCNameValue(BannerToNPC(lastCreatureHit)) + ": " +
+/// BannerSystem.GetKillCount(lastCreatureHit)`. The kill count is the banner block's (`HostBanners::kill_count`, zero with no block).
+pub fn kill_line(banner: i32, banners: Option<&HostBanners>, npc_name: &dyn Fn(i32) -> String) -> String {
+    let npc = trs_ui::banner_tables::banner_to_npc(banner);
+    let kills = banners.and_then(|b| b.kill_count.get(banner as usize).copied()).unwrap_or(0);
+    format!("{}: {}", npc_name(npc), kills)
+}
+
 /// The composed text of the line `num` (the layer's `other(num)`), or `None` where the port cannot compose it (see the module
 /// note) or vanilla shows no text. `kept` is the critter guide's and the third eye's client counters (advanced only when their line
-/// is drawn, as vanilla). `npc_name` gives the name of an NPC type (`NPC.GivenOrTypeName`, the type name for a critter).
+/// is drawn, as vanilla). `npc_name` gives the name of an NPC type (`NPC.GivenOrTypeName`, the type name for a critter). `banners` is
+/// the banner block (the jar of souls' kill counts).
+#[allow(clippy::too_many_arguments)]
 pub fn info_other(
     t: &InfoTexts,
     snap: &Snapshot,
@@ -236,6 +248,7 @@ pub fn info_other(
     kept: &mut InfoKept,
     num: usize,
     npc_name: &dyn Fn(i32) -> String,
+    banners: Option<&HostBanners>,
 ) -> Option<InfoOther> {
     let center = [row.x + row.width as f32 / 2.0, row.y + row.height as f32 / 2.0];
     let text = |s: String, dim: bool, gold: bool| Some(InfoOther { text: s, dim, gold });
@@ -261,10 +274,10 @@ pub fn info_other(
             ThirdEyeLine::Count(1) => text(t.get("GameUI.OneEnemyNearby"), false, false),
             ThirdEyeLine::Count(n) => text(fmt1(&t.get("GameUI.EnemiesNearby"), n), false, false),
         },
-        // Jar of souls (Main.cs 48111): the "none" text; the kill line needs the banner table (not composed).
+        // Jar of souls (Main.cs 48111-48119): the "none" text, or the banner's NPC and its kill count.
         6 => match tally_line(p) {
             crate::info_inputs::TallyLine::None => text(t.get(NO_KILL_COUNT), true, false),
-            crate::info_inputs::TallyLine::Kill { .. } => None,
+            crate::info_inputs::TallyLine::Kill { banner, .. } => text(kill_line(banner, banners, npc_name), false, false),
         },
         // Stopwatch (Main.cs 48140-48197): the speed history is kept here; see `stopwatch_speed` for the terms not carried.
         9 => {
@@ -301,6 +314,20 @@ mod tests {
         let set: std::collections::BTreeSet<&str> = KEYS.iter().copied().collect();
         assert_eq!(set.len(), KEYS.len());
         assert!(KEYS.len() + EXTRA_KEYS.len() == 40);
+    }
+
+    /// The jar of souls' kill line (Main.cs 48111-48119): `BannerToNPC(1)` is 102 (`banner_tables`), so banner 1's line names NPC 102 and
+    /// shows the block's kill count for banner 1; with no block the count is 0.
+    #[test]
+    fn the_jar_line_names_the_banners_npc_and_its_kill_count() {
+        let mut kills = vec![0i32; 293];
+        kills[1] = 7;
+        let b = HostBanners { claimable: vec![0; 293], new_banner: vec![false; 293], kill_count: kills };
+        let name = |n: i32| format!("npc{n}");
+        assert_eq!(kill_line(1, Some(&b), &name), "npc102: 7");
+        assert_eq!(kill_line(1, None, &name), "npc102: 0");
+        // Banner 2 is NPC 250 (its kill count is 0 here).
+        assert_eq!(kill_line(2, Some(&b), &name), "npc250: 0");
     }
 
     #[test]

@@ -214,7 +214,7 @@ pub fn draw_hotbar_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Ass
 /// `tiles` is the world's size (`Main.maxTilesX`, `maxTilesY`). The hover, the toggle click and the link points are returned in the
 /// `InfoOut` and not applied (tooltips 8e1, the toggle click 10a.6, the link points 9, the input feedback 10a.11). The map state is
 /// off (`mH` 0, the minimap layer is not wired); the inventory is closed (`playerInventory` false).
-pub fn draw_info_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, texts: &InfoTexts, snap: &Snapshot, screen: &HudScreen, tiles: [i32; 2], npc_name: &dyn Fn(i32) -> String) -> Result<Option<InfoOut>, UiError> {
+pub fn draw_info_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, texts: &InfoTexts, snap: &Snapshot, screen: &HudScreen, tiles: [i32; 2], npc_name: &dyn Fn(i32) -> String, banners: Option<&crate::host_link::HostBanners>) -> Result<Option<InfoOut>, UiError> {
     let Some((p, row)) = local_player(&snap.players, &snap.entities) else { return Ok(None) };
     let ip = info_player(&p, &row);
     let w = info_world(&snap.world, tiles[0], tiles[1]);
@@ -239,7 +239,7 @@ pub fn draw_info_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Asset
         mouse_text_taken: false,
     };
     let kept = std::cell::RefCell::new(std::mem::take(&mut state.info_kept));
-    let other = |n: usize| info_other(texts, snap, &p, &row, &mut kept.borrow_mut(), n, npc_name);
+    let other = |n: usize| info_other(texts, snap, &p, &row, &mut kept.borrow_mut(), n, npc_name, banners);
     batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(screen.ui_scale)))?;
     let out = info_accessories(batch, assets, fonts, &ip, &w, &ui, &texts.labels, &other);
     batch.end()?;
