@@ -2468,3 +2468,18 @@ CALL 866 op 25 (`SLOT_FX_CLAIM_BANNER`, the next free op after 24).
 Checks: `tools/build-server.sh` csc 0 errors (after the executor, twice); `cargo build --release --workspace` clean (49 s);
 `cargo test --release --lib -p terraria_rs` 1993 passed (8 new in `claim_banner_cmd`); `cargo test --release --lib -p trs_client` 294
 passed; the two examples built; linked live run (slot 3, 130 ticks) still clean: block sizes 130 of 130 each, lock-step 129 of 129.
+
+**Item 3: the banner tables (DONE, generated).** `tools/gen-banner-tables.py` reads `pristine/Terraria/GameContent/BannerSystem.cs`
+and writes `rust/crates/trs_ui/src/banner_tables.rs` (`--check` exits 1 on a difference, like the other generators; there is no
+central gate script to add it to). The generator accepts only the three shapes the source has and stops on anything else:
+- `BannerToItem`: the ordered if-chain (`== N` returns, `>= N` ramps `A + banner - N`, fallback `A + banner - 1`), evaluated in C# order
+  for banners 0..=292 into `BANNER_TO_ITEM` (`banner_to_item(b) -> Option<i32>`; banner 0 gives the fallback 1614, as the C# does).
+- `BannerToNPC`: the switch expression into `BANNER_TO_NPC` (`banner_to_npc(b) -> i32`, 0 where the arm is `_ => 0`; some arms are
+  negative NPC ids, kept).
+- `NPCtoBanner`: 457 (npc, banner) pairs sorted by npc into `NPC_TO_BANNER` (`npc_to_banner(npc) -> i32`, 0 when absent). The
+  fallthrough group of negative labels (`case -1:` ... `default:`) gives no pair, which is the same answer (0).
+Generated tests (2): the cited arms (`292 -> 5673`, `276 -> 4965`, `0 -> 1614`, `12 -> 239`, `292 -> 694` for `BannerToNPC`, `102 -> 1`
+and `694 -> 292` for `NPCtoBanner`), and the inverse of the two NPC tables.
+Also: `tools/gen-sound-effects.py` was rerun after the `PlayerSlotCalls.cs` line shift (746 sites, 24 manual; one line of
+`sound_effects_gen.rs` changed); `--check` matches and the `trs_client` sound tests pass (16). The `trs_ui` lib tests and
+`trs_client` lib tests are the only test runs for this item (the full workspace build is unchanged).
