@@ -15,6 +15,32 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LINE = re.compile(r"^\[CENSUS\] family=(\S+) id=(-?\d+) sub=(-?\d+) count=(\d+)$")
+# Named keys (plan 72, 10b-1 follow-up): rand.draw phase=<k> bridge=<class> draw=<label> method=<Type.Method> count=<n>.
+NAMED = re.compile(r"^\[CENSUS\] rand\.draw phase=(-?\d+) bridge=(\S+) draw=(\S+) method=(\S+) count=(\d+)$")
+
+# Coarse caller buckets for a tile write or a draw, by the sim phase that was running (CensusCounter.Origin). A phase
+# name maps to one bucket; -1 is outside the tick phases (world load, network, worldgen).
+PHASE_BUCKET = {"UpdatePlayers": "Player/Item", "UpdateItems": "Player/Item", "SpawnNPCs": "NPC", "UpdateNPCs": "NPC",
+                "RevengeManager": "NPC", "UpdateProjectiles": "Projectile", "UpdatePressurePlates": "Wiring"}
+
+
+def bucket_of(phase, phases):
+    if phase < 0 or phase >= len(phases):
+        return "outside phases"
+    name = phases[phase]
+    for key, bucket in PHASE_BUCKET.items():
+        if key in name:
+            return bucket
+    return "other"
+
+
+def read_named(path):
+    named = collections.Counter()
+    for line in open(path, encoding="utf-8", errors="replace"):
+        m = NAMED.match(line.strip())
+        if m:
+            named[(int(m.group(1)), m.group(2), m.group(3), m.group(4))] += int(m.group(5))
+    return named
 
 
 def read_census(path):
@@ -87,8 +113,10 @@ def main(argv):
     runs = []
     for arg in argv:
         label, _, path = arg.partition("=")
-        runs.append((label, read_census(path), read_summaries(path)))
+        runs.append((label, read_census(path), read_summaries(path), read_named(path)))
     labels = [r[0] for r in runs]
+    phases = phase_names()
+    field_names = ["type", "wall", "liquid", "sTileHeader", "bTileHeader", "bTileHeader2", "bTileHeader3", "frameX", "frameY"]
 
     def total(counts, family):
         return sum(v for (f, _, _), v in counts.items() if f == family)
@@ -96,12 +124,12 @@ def main(argv):
     print("## Totals per run\n")
     print("| family | " + " | ".join(labels) + " |")
     print("|---|" + "---|" * len(runs))
-    for fam in ["tick", "phase", "player.kind", "player.call", "player.service", "player.presentation",
+    for fam in ["tick", "phase", "tile.write", "player.kind", "player.call", "player.service", "player.presentation",
                 "npc.kind", "npc.call", "npc.service", "npc.presentation", "item.kind", "item.call", "item.service",
                 "item.presentation", "proj.sched", "proj.kill", "proj.damage", "proj.simpleai"]:
-        print("| " + fam + " | " + " | ".join(str(total(c, fam)) for _, c, _ in runs) + " |")
+        print("| " + fam + " | " + " | ".join(str(total(c, fam)) for _, c, _, _ in runs) + " |")
     print()
-    for label, _, summ in runs:
+    for label, _, summ, _ in runs:
         print(f"Summary lines, {label}:")
         for s in summ:
             print("- `" + s + "`")
@@ -115,7 +143,7 @@ def main(argv):
     for fam, (names, tag) in uni.items():
         print(f"## {fam}: hit / never hit ({tag} universe: {len(names)} ids)\n")
         hit_any = set()
-        for label, counts, _ in runs:
+        for label, counts, _, _ in runs:
             rows = collections.Counter()
             for (f, i, s), v in counts.items():
                 if f == fam:
@@ -134,10 +162,9 @@ def main(argv):
         print()
 
     # Phases: counts per index with the names from the generated table.
-    names = phase_names()
     for fam in ["player.presentation", "npc.presentation", "npc.service"]:
         print(f"## {fam} (ids as the native side yields them; no universe table)\n")
-        for label, counts, _ in runs:
+        for label, counts, _, _ in runs:
             rows = collections.Counter()
             for (f, i, s), v in counts.items():
                 if f == fam:
@@ -149,14 +176,14 @@ def main(argv):
     print("## Tick phases (SimHost.RunPhases -> Main.__SimPhase)\n")
     print("| index | phase | " + " | ".join(labels) + " |")
     print("|---|---|" + "---|" * len(runs))
-    for k, n in enumerate(names):
-        cells = [str(sum(v for (f, i, _), v in c.items() if f == "phase" and i == k)) for _, c, _ in runs]
+    for k, n in enumerate(phases):
+        cells = [str(sum(v for (f, i, _), v in c.items() if f == "phase" and i == k)) for _, c, _, _ in runs]
         print(f"| {k} | `{n}` | " + " | ".join(cells) + " |")
     print()
 
     # Main.rand round trips by native site (entry * 1000 + phase) and by kind.
     print("## Main.rand round trips (commands RngNextMax/Range/Float = kinds 1, 2, 3)\n")
-    for label, counts, _ in runs:
+    for label, counts, _, _ in runs:
         by_site = collections.Counter()
         by_fam = collections.Counter()
         for (f, i, s), v in counts.items():
@@ -169,7 +196,7 @@ def main(argv):
     print()
 
     print("## Command kinds by family (all runs)\n")
-    for label, counts, _ in runs:
+    for label, counts, _, _ in runs:
         rows = collections.Counter()
         for (f, i, s), v in counts.items():
             if f.endswith(".kind"):
@@ -178,7 +205,7 @@ def main(argv):
     print()
 
     print("## Projectile command ids (proj.sched, proj.kill, proj.damage, proj.simpleai)\n")
-    for label, counts, _ in runs:
+    for label, counts, _, _ in runs:
         for fam in ["proj.sched", "proj.kill", "proj.damage", "proj.simpleai"]:
             rows = collections.Counter()
             for (f, i, s), v in counts.items():
@@ -186,6 +213,24 @@ def main(argv):
                     rows[i] += v
             print(f"- {label} {fam}: {len(rows)} ids, {sum(rows.values())} commands; top: " +
                   ", ".join(f"{i}={v}" for i, v in rows.most_common(30)))
+    print()
+
+    # Tile writes (rewriter tile-census): by field, and by the phase bucket of the phase that wrote.
+    print("## Tile writes through the Tile setters (tile-census; field = Tile setter, bucket = sim phase)\n")
+    for label, counts, _, _ in runs:
+        by_field = collections.Counter()
+        by_bucket = collections.Counter()
+        by_phase = collections.Counter()
+        for (f, i, s), v in counts.items():
+            if f == "tile.write":
+                by_field[i] += v
+                by_bucket[bucket_of(s, phases)] += v
+                by_phase[s] += v
+        total_w = sum(by_field.values())
+        print(f"- {label}: {total_w} tile setter writes")
+        print("  by field: " + ", ".join(f"{field_names[i] if 0 <= i < len(field_names) else i}={v}" for i, v in sorted(by_field.items())))
+        print("  by bucket: " + ", ".join(f"{b}={v}" for b, v in by_bucket.most_common()))
+        print("  by phase (index `name`=writes): " + ", ".join(f"{k}`{phases[k] if 0 <= k < len(phases) else '-'}`={v}" for k, v in sorted(by_phase.items())))
     print()
 
 

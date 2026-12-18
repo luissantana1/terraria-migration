@@ -18,6 +18,19 @@ internal static class CensusCounter
 	// or -1 when the loop does not know it. Read by Hit when the family asks for a site.
 	internal static long Site = -1;
 
+	// plan 72, 10b-1 follow-up: the sim phase index (SimHost.RunPhases sets it, -1 outside the phases). Tile writes and
+	// Main.rand draws are counted against it. Only written when On.
+	internal static int Origin = -1;
+
+	// Tile setter (rewriter mode tile-census, server/Terraria/Tile.cs): one write to field `field` (0 type, 1 wall, 2 liquid,
+	// 3 sTileHeader, 4 bTileHeader, 5 bTileHeader2, 6 bTileHeader3, 7 frameX, 8 frameY), counted by the phase.
+	internal static void TileWrite(int field)
+	{
+		if (!On) return;
+		Hit("tile.write", field, Origin);
+	}
+
+
 	internal static void Hit(string family, long id, long sub = -1)
 	{
 		if (!On) return;

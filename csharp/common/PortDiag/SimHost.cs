@@ -560,9 +560,11 @@ internal static unsafe class SimHost
 		for (int k = trs_sim_tick_next(); k >= 0; k = trs_sim_tick_next())
 		{
 			CensusCounter.Hit("phase", k); // 10b-1 census (TRS_CENSUS=1)
+			if (CensusCounter.On) CensusCounter.Origin = k; // plan 72 10b-1 follow-up: tile writes and draws count against the phase
 			main.__SimPhase(k);
 			PhasesRun++;
 		}
+		if (CensusCounter.On) CensusCounter.Origin = -1;
 		return true;
 	}
 

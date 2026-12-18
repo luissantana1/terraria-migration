@@ -671,3 +671,43 @@ The Ported/Stub split is by module name and draw function name (checked by grep)
 **UNKNOWN**
 - The real draw order against a vanilla recorder run (no recorder log in the repo).
 - Whether the windowed client draws the stub visits without cost (not run; no window run requested).
+
+## 10b-1 follow-up: tile writers (status)
+
+Haiku build agent, 2026-12-18. Counter only: inert unless `TRS_CENSUS=1`, no behaviour change. User decision "Allow it"
+(count writes to the tile grid by origin, through the rewriter only).
+
+**Mode.** `tools/rewriter --mode tile-census [--apply]` (server tree, `server/Terraria/Tile.cs`; the decompiled tree is not
+committed, so only the tool and C# are in git). Each of the nine write-through `Tile` setters of tile-grid-owner first calls
+`CensusCounter.TileWrite(field)` under `CensusCounter.On` (field 0 type, 1 wall, 2 liquid, 3 sTileHeader, 4 bTileHeader,
+5 bTileHeader2, 6 bTileHeader3, 7 frameX, 8 frameY). The origin is the sim phase: `SimHost.RunPhases` sets
+`CensusCounter.Origin` to the phase index and resets it to -1 after the phases. Lines: `[CENSUS] family=tile.write id=<field>
+sub=<phase>`. `tools/census-summary.py` prints "Tile writes" (by field, by coarse bucket, by phase). Idempotent (a second
+apply changes nothing); refuses unless tile-grid-owner has run and each setter is found exactly once.
+
+**Build.** Rewriter build 0 errors. `tools/build-server.sh`: csc exit 0, 0 errors, 710 warnings (run with the 10b-1
+follow-up draw counter also in the tree; `reports/build-server-10b1g.out`).
+
+**Runs.** Oracle slot copies (slot 3 for A, slot 4 for B), `Kingdom_of_Hoodlums`, 3,000 requested ticks (3,118 `BeginTick` in
+both), `SIM_LIVE=1` and the 10b-1 live switches, `TRS_CENSUS=1`.
+
+| Run | Scenario | `TILE_GRID_SHADOW` | Setter writes, total | Writes inside the phases | Log (reports/, gitignored) |
+|---|---|---|---|---|---|
+| A | scripted player (`PLAYER_CENSUS=1`) | 1 | 96,393,008 | 24,535: phase 18 24,012, `UpdatePlayers` 507, `UpdateProjectiles` 16 | `run-server-593256.log` |
+| B | plain | unset | 96,275,571 | 20,266: phase 18 only | `run-server-593310.log` |
+
+Analysis: `reports/10b1f-census-summary.md` (regenerate with `tools/census-summary.py`). Phase 18 is the last statement
+of the tick (`if (!gameMenu || netMode == 2)`), where the world update runs. The in-tick writer total is about 8 per tick.
+
+**Gaps.**
+1. About 96.4 M of the writes are outside the phases. Most of that is world load (about 19 setter writes per tile over roughly
+   5 M tiles; an estimate from the world size, not measured). The counter has no tick-window tag, so load and between-tick
+   writes cannot be separated. A run with a tick-window tag (one more `Origin` value in `SimHost.BeginTick`/`EndTick`) would.
+2. Only managed `Tile` setters are counted. Writes by the native tile grid (Rust), the bind/import helpers
+   (`__TileGridBind`, `__TileGridImport`) and direct field writes inside `Tile` are not.
+3. The caller is the phase, not the method or the bridge. The Liquid bucket is 0 inside the phases; liquid field writes in these
+   runs fall outside the phases and cannot be told apart from load.
+
+**Decision for the user.** None for this commit. For 10b-3, the in-tick managed writes are small (about 8 per tick, all in
+phase 18). The large number is load, so the move of tile writers is about the load path and the world update, not per-tick
+traffic. Say whether to run the tick-window tag (gap 1) before 10b-3 is sized.
