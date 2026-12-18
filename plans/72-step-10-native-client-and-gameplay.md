@@ -1498,64 +1498,121 @@ Built 2026-12-18 (Haiku build agent, part 1 of the 10a.4/10a.5 batch; compile-on
 
 ## 10a.5 status
 
-Stopped before any code, 2026-12-18 (Haiku build agent, part 2 of the 10a.4/10a.5 batch). Nothing is wired: the layer
-table, the wired set and the client draws are unchanged. Reason: the HUD draws cannot be driven from the client yet
-without a production asset and font layer that does not exist (decisions 1-2 below). Building 15 layers on top of
-fixtures would be the wrong order, so this sub-step is split first.
+Build agent pass, 2026-12-18 (Haiku). The user's order: one sub-step, several commits, one stop at the end. Phases 1 and 2
+are built and committed; phases 3 and 4 (hotbar and radials, mouse text, cursor, interact icon, mouse over; health bars,
+invasion bar, house banners, smart cursor, rulers, fancy UI, info accessories, builder accessories) are NOT built yet. The
+reason is the session's budget, not a blocker: the layers below wait for their own inputs as listed. The coordinator resumes
+the agent at phase 3. Nothing under `csharp/`, `tools/`, `server/` or `host/` was touched; no snapshot bump, no new input bit,
+no command kind.
 
-**Why the layers cannot be wired as they stand**
-- Every `trs_ui` draw takes an `Assets` built by its test fixture: `Assets::add(name, w, h)` with literal sizes (the
-  fixture list of item 16 is the only real-size source, `trs_ui/tests/fixture_sizes.rs`). No production builder exists
-  (`grep 'Assets::new()'` outside tests finds none in the client or in `trs_assets`).
-- `Assets::add` gives synthetic texture ids (`TextureId(index)`), and `Assets::get` panics on a name that was not added.
-  A sprite leaving `UiBatch::take()` carries that synthetic id, so the client must map it back to a real texture by its
-  name (`Assets::name`) through `Content::texture`. No such bridge exists (`trs_client` has no `UiBatch` use at all).
-- The text widgets need a `TextFonts` (`Assets::set_fonts`). Real fonts are loaded (`Content::font(index)`, `FONT_KEYS`),
-  but no `TextFonts` is built from them; the fixture `fonts()` is synthetic (5 fonts, 6 px glyphs).
-- Text lookups: the layers take their strings as inputs (`BarLabels`, `TextInput`, etc.); the trs_lang lookups for each
-  screen are not connected (the user's rule: connected with each screen's wiring sub-step, 10a.5 on).
+**Phase 1: the asset bridge (commit 575d4ae).** Done.
+- `trs_ui/src/draw.rs`: `Assets::production()` (soft: a name not added gives `MISSING_TEXTURE` with size 0 and is recorded;
+  `take_missing()` drains the names). The fixture `Assets::new()` still panics on a missing name. `Assets::len`, `find_name`.
+- `trs_client/src/ui_bridge.rs` (new): `UiBridge`. Static sheets: `ui_sheets::UI_SHEETS`, the 335 literal `Images/` names of
+  `trs_ui/src` (generated; the test `the_static_list_is_the_literal_list_of_trs_ui` checks the list against the source). The
+  bridge requests them, and each is added with its size from `Content::texture_dims` (real sizes) once uploaded; a name that
+  fails is left out and its draws are skipped. Fonts: the five `FontAssets` fonts (`FONT_BY_ID`, in `FontId` order) built into
+  `TextFonts` with their pages named `Font:<key>:<page>`, uploaded by the new `Content::font_page` (shared with `draw_text`).
+  `ready()` is true when the static sheets are settled and the fonts are built. `finish()` resolves the set's ids to renderer
+  textures and remaps the batch's sprites (a missing or unresolved one is dropped).
+- Dynamic names (`Images/Item_{n}`, `Buff_{n}`, `NPC_Head_{n}`, `Extra_{n}`, `UI/Cursor_{n}`, `UI/DisplaySlots_{n}`,
+  `Player_Hair_{n}`, `MapBG{n}`, the world creation icons): not in the static list. A draw that asks for one gets the soft
+  missing texture; the bridge requests it on the next frame and adds it with its real size when it arrives. Until then that
+  draw is skipped (a visible delay on first use). See decision D1.
+- `trs_client/src/content.rs`: `font_page()`. `main.rs`: `TRS_UI_BRIDGE=1` runs the bridge (nothing drawn into it) and prints
+  one report line at exit.
+- Tests: 8 in `ui_bridge` (soft-fail and once-per-name, remap, the static list vs source, font order, font page names,
+  report). `trs_ui` lib 1267 pass.
 
-**Producers that already exist in the client (usable as they are)**: `info_inputs.rs` (`InfoPlayer`, `InfoWorld`, the
-critter and third-eye keeps), `item_inputs.rs` (`hotbar`, `selected_overlay`, `scalars`, `hover_gate`, the pulse helpers),
-`craft_inputs.rs`. Not produced: `SelectedItemState` (owed item 1, 10b-8), the mouse-over and mouse-text inputs for
-the live cursor state (input layer 10a.11 and step 9's `trs_input`), the house banner state (Q11: empty stand-in).
+**Phase 2: resource bars and the buff row (commit 1eb8082).** Done for the classic set.
+- `trs_ui/src/resource_bars_layer.rs` (new): `resource_bars_layer` is the `GUIBarsDraw` composition (set in the layer batch,
+  breath and buffs in Point batches, the UI matrix); the buffs run only when `buffs_run`. `LayerDriver::wired_count`.
+- `trs_client/src/hud_inputs.rs` (new): `local_player` (slot 0: `PlayerSnap` and its `EntitySnap` row), `bar_player`,
+  `bars_ui` (the frame's `HudScreen` and the world row), `buff_flags`, `no_time_display` and the 124-entry table
+  `NO_TIME_DISPLAY`. The table is every `buffNoTimeDisplay[n] = true` in `pristine/Terraria/Main.cs` (checked by the test
+  `no_time_list_is_vanillas`), plus every buff with a mount type (`BuffID.Sets.MountType`, the loop at Main.cs 9352-9356).
+  Vanity and light pet bits come from `terraria_rs::item::lookup_table::{VANITY_PET, LIGHT_PET}`.
+- `trs_client/src/hud.rs` (new): `HudLabels` (`LegacyInterface.0` "Life:", `LegacyInterface.2` "Mana", `Misc.ShortDays`,
+  `ShortHours`, `ShortMinutes`, `ShortSeconds`, from the loaded English tables), `HudState` (`buff_alpha` = `Main.buffAlpha`;
+  the `CursorColor` pulse stepped once per new sim tick when linked, once per frame otherwise; the button release edges),
+  `draw_resource_bars` (returns false when there is no snapshot, no local player, or the player is spectating).
+- `main.rs`: the layer closure draws "Vanilla: Resource Bars" when the bridge is ready (before that a wired layer draws
+  nothing). The bridge runs while any layer is wired. The mouse and buttons come from a `RawInputCollector` over the frame's
+  events. `layers.mark_wired("Vanilla: Resource Bars")`. The exit line counts the wired layers.
+- Compares: `trs_ui/tests/bars.rs` (fixture sizes, 1 pass) and the NEW `trs_ui/tests/bars_real_size.rs` (the same nine
+  sections, every texture at its install size read through `Texture::from_xnb`, 24 names plus the four `Buff_{n}`): equal to
+  the vanilla records (1 pass). So the install sizes agree with the fixture draws; the fixture sizes are not the cause of any
+  difference. The layer compare is per call with the vanilla records, as before.
+- Tests: `hud` and `hud_inputs` (8, incl. the table vs `Main.cs`, flag bits, the life/mana/top mapping, the `BarsUi` mapping,
+  the release edges, the cursor pulse steps).
 
-**Owed items of this sub-step (state after this pass)**
-- Item 3, buff block position: vanilla `Main.cs` 42209 `int num20 = 174 + mH;` (the buff block, re-grepped), and 46700
-  `int num = 174 + mH;`. The trs_ui side takes `174 + i.mh` in `inworld.rs` 2562 (settings button). The caller of
-  `inworld::buffs` is not written. Still owed.
-- Item 3, advisor card inputs `num41`, `num42`: not read. Still owed.
-- Item 6, house banners: `DrawNPCHousesInUI(num20)` at `Main.cs` 42398, definition 43086 (re-grepped). `trs_ui`
-  `house_banners.rs` (`house_banners(&BannerInput)`) and `layer_draws.rs` exist. The empty stand-in state (Q11) is not built.
-  Still owed.
-- Item 14 (compares for 10a.5): the existing per-module compares, run now and passing: `cargo test --release -p trs_ui
-  --test bars` (1 passed), `--test equip_page` (1), `--test hotbar_layer` (1), `--test slots_hotbar1` (3), `--test
-  text_chat` (4). They check the fixture draw records, not the client's; the recorder-scene compare of the client's HUD
-  records is not possible until the bridge exists.
-- Item 1 (hotbar and radial compare, `SelectedItemState` production port): cannot run now; it needs the production
-  `Player.cs` 399-552 port (10b-8).
+**Verification (both phases):** `cargo build --release --workspace` clean; `cargo test --release`: `trs_ui` lib 1267,
+`bars`, `bars_real_size`, `equip_page`, `hotbar_layer`, `slots_hotbar1`, `text_chat` all pass; `trs_client` lib 229 and
+`content_inventory` pass. No window run and no live host run (the optional slot-2 check was not needed: no layer draws
+snapshot data it lacks beyond what the bars read from the v59 rows, which the tests cover).
 
-**Layer wiring table**: no row changed in this pass (nothing wired). The rows for the HUD layers (resource bars, info
-accessories, hotbar, radial hotbars, mouse text, cursor, smart cursor, interact icon, mouse over, health bars, invasion bar,
-house banners, fancy UI, rulers) stay as in `## 10a.2 status`.
+**Wired / stub table (this pass; the 10a.2 table is otherwise unchanged)**
 
-**Proposed split (for the user's decision)**
-1. 10a.5a: the production bridge. An assets-driven `Assets` (sizes from `Content::texture_dims` once loaded, the names
-   each layer draws listed in one place), the real `TextFonts` from `Content::font`, the synthetic-id to texture remap
-   at `UiBatch::take()`, and the frame's `UiBatch` opened and closed by the layer driver's draw. Tests with hand-built
-   sprites. No layer wired yet.
-2. 10a.5b: resource bars, info accessories, buff block (item 3), the trs_lang labels for them. Rows updated.
-3. 10a.5c: hotbar and radial hotbars (item 1 compare waits for 10b-8), mouse text, cursor, interact icon, mouse over.
-4. 10a.5d: health bars, invasion bar, house banners (empty stand-in, item 6), smart cursor, rulers, fancy UI.
+| Layer | Before (10a.2) | Now |
+|---|---|---|
+| Resource Bars | Stub, 10a.5 | Wired (10a.5 phase 2): classic set, breath, buffs. Not yet: golf power hook, bar and buff hover texts (8e1), the buff removal request (needs a command), buff text handlers (projectile counts) |
+| all other rows | as in 10a.2 | unchanged (phase 3 and 4 not built) |
 
-**Decisions needed**
-1. Approve the split above (10a.5a first). Each part needs its own go; the 10a.5a bridge touches `trs_client` and `trs_ui`
-   only (no snapshot change).
-2. Where the production `Assets` sizes come from: `Content::texture_dims` after load (recommended) or the fixed sizes of
-   `trs_ui/tests/fixture_sizes.rs`. The first needs the layers to wait for their textures (the frame skips a layer until
-   its sheets are loaded).
-3. Item 1: accept that the hotbar composition compare runs only after 10b-8 (recommended).
+**Still owed in 10a.5 (phases 3 and 4), in the order to build**
+1. Hotbar (`inworld::hotbar_layer`) and Radial Hotbars: inputs from `item_inputs::hotbar`, `selected_overlay`, `scalars`,
+   `hover_gate`, plus the slot frame and the hotbar state. The composition compare (owed item 1) waits for 10b-8
+   (`SelectedItemState`, `Player.cs` 399-552): do not build it.
+2. Mouse Text (`mouse_text`), Cursor (`cursor_layer`, needs `CursorColor`, now kept in `HudState`), Interact Item Icon, Mouse Over.
+3. Info Accessories Bar (`info_accessories`, producers in `info_inputs.rs`; the text needs the `trs_lang` keys of the info lines),
+   Builder Accessories Bar (`builder_toggles`), and the advisor card (owed item 3 part 2, see below).
+4. Entity Health Bars (`entity_health_bars`), Invasion Progress Bars (`invasion_bar`), Town NPC House Banners (`house_banners`
+   with the empty stand-in, Q11; owed item 6), Smart Cursor Targets, Laser Ruler and Ruler (`inworld::ruler`,
+   `laser_ruler`), Fancy UI (`fancy_ui_layer`).
+
+**Owed items (state after this pass; the cites of the brief re-grepped)**
+- Item 1 (hotbar and radial composition compare, `SelectedItemState`): still owed to 10b-8. Unchanged.
+- Item 3, buff block position `174 + mH`: the brief's cites are stale. `174 + mH` is at `Main.cs` 42033 (`DrawInfoAccs`, the
+  info accessories bar: `num20`) and 46501 (the settings button, layer 29), not 42209 and 46700. The buff row itself
+  (`DrawInterface_Resources_Buffs`, Main.cs 44110) has fixed positions and is done. `mH` is set by the minimap layer (Main.cs
+  46766-46795: 256 for a horizontal map that is not fullscreen, else 0, capped by the screen height). The minimap layer is not
+  wired, so `mH` is 0 (the default map style). Owed: the info bar (phase 4) and the settings button (10a.9) take `mH` from the
+  map state, which waits for the settings (10a.12) and the map layer. `trs_ui` settings button (`inworld.rs` 2562) reads `mh`.
+- Item 3, advisor card inputs `num41`, `num42`: `Main.cs` 42303-42315 (inside `DrawInfoAccs`), read in
+  `trs_ui/src/achievement_advisor.rs`. Owed to phase 4 with the info bar. Not read in this pass beyond the cites.
+- Item 6, house banners (`DrawNPCHousesInUI(num20)`, `Main.cs` 42398, definition 43086): owed to phase 4, the empty stand-in
+  state (Q11) not built.
+- Item 14 (compares): the bars compares pass (fixture and real sizes). The other compares of the HUD layers wait for their
+  phases. `hotbar_layer` and `slots_hotbar1` already pass with the fixture sizes.
+- Buff text handlers (`BuffTextHandlers`): the owned projectile counts are not in the snapshot (plan 70 8c2a part 2): no
+  handler text in the buff row. A snapshot field is needed (ask first).
+- Buff removal (right click on a buff, `TryRemovingBuff`): the request is produced (`BuffsOut::remove_request`) and not sent;
+  the command is missing (a new command kind: needs the user's OK).
+- `BuffsOut::mouse_interface` (`player.mouseInterface`): produced, not fed back into the input layer (10a.11).
+- Golf power (`DrawInterface_Resources_GolfPower`): a hook, not drawn.
+
+**Decisions taken in this pass (inside the brief; the user may overrule)**
+- D1 (dynamic sheets on demand): the item, buff, NPC-head, extra, cursor, display-slot, hair, map-background and world-creation
+  sheets load on demand, not in the static wait. A draw that needs one not yet loaded is skipped for the frames it takes to
+  arrive. Vanilla preloads the item sheets; the user decides whether to preload them (recommended: preload the item sheets
+  during the splash, as vanilla, if the first-use delay is visible).
+- D2 (the wait): a wired layer draws nothing until the static UI sheets (335) and the five fonts are loaded. Until then the
+  layer's visit is recorded as drawn with no output (the driver's `drawn` means the caller's draw ran).
+- D3 (`Main.mouseColor`): the default `(255, 50, 95)` (Main.cs 68135). The other writer, `selColor` (Main.cs 51439), is a
+  colour picker the client does not have yet; the pulse of the cursor uses the default.
+- D4 (client-kept values): `buff_alpha` and the `CursorColor` pulse are client-kept UI values under decision 22 of plan 70
+  (UI-only, computed per tick). Not a new snapshot value.
+- D5 (the set): the classic set is drawn; the set choice is a client setting (10a.12).
+- D6 (scale): UI scale 1.0 until the settings (10a.12); the zoom is the world view's.
+- D7 (`inventory`, `ingame options`, fancy UI, capture, gamepad, `ignore mouse interface`): off. They are client states
+  not in the client yet; the bars read them as off.
 
 **Unknowns**
-- The real draw order of the HUD against a vanilla recorder run (the recorder log of `"layer"` marks is not in the repo).
-- The client's frame cost with the layers on (no window run; the user's visual check waits until 10a.14).
+- The real draw order of the HUD against a vanilla recorder run (no recorder log in the repo).
+- The frame cost of the bridge's first-second requests and of the bars (no window run; the user's visual check waits until 10a.14).
+- Whether a dynamic sheet's first-use delay is visible (D1).
+
+**Decisions needed (user)**
+1. D1: preload the item and buff sheets during the splash (vanilla) or keep on demand.
+2. A buff removal command (the right-click removal) needs a command kind: OK or hold until 10b-8 (QuickBuff, Q8).
+3. Buff text handlers need owned projectile counts in the snapshot (a version bump): OK to ask later, or leave the buff text empty for now.
+4. The phases 3 and 4 go on in a follow-up build agent (the coordinator's call).
