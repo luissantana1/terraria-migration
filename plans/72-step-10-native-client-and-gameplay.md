@@ -140,6 +140,120 @@ are the survey's grouping and can reorder after the census.
 | 10b-12 Chest handle layer and house-banner state | chest writers (Wiring, NPC, Projectile, DD2Event), track services, `TownRoomManager`/NPC home state for the banners (Q11) | 10b-10, 10b-11 | M |
 | 10b gate | plan 63 `Host` table empty except 13 and 15; the plan 64 gameplay test passes (user runs play tests) | all | - |
 
+## 5b. Sub-step splits with measured C# (2026-12-18)
+
+The user asked for the C# lines behind every sub-step, then for the plan to be split on them. The counts come from a
+read-only trace (Haiku, 2026-12-18) of `pristine/Terraria/` with brace-matched method spans; the per-method list is kept in
+the coordinator's scratchpad (`step10-call-trace.md`, not in the repository). Two corrections were made by hand after the trace:
+`NPC.AI` (21,728 lines) is not counted, because every AI style 0-127 has a Rust port (`terraria_rs/src/npc/ai_000.rs` to
+`ai_127.rs`); and the names the trace bound to the wrong method are excluded (below).
+
+**Rule used (as plan 71):** a sub-step is split when it is above about 800 C# lines to port, or when it mixes two kinds of
+work. A single vanilla method above that limit is split at the `case`/`type` boundary nearest to the line given; the sub-step
+re-reads the boundary at its start. **Rust estimate:** C# x 2.8, the ratio step 9 measured (12,585 C# gave 35,579 Rust lines
+with tests, tables and glue); for 10a wiring rows the estimate is the plan's own size class. Every number is a count of
+vanilla source, not of code yet to be written: the Rust column is an estimate.
+
+**Trust:** "measured" = method spans from the trace, checked; "bound" = an upper bound the census (10b-1) settles.
+
+### 10a (C# to port is small: most of 10a wires Rust that steps 8 and 9 already wrote)
+
+| Sub-step | Scope | C# to port | Already in Rust | Rust est. |
+|---|---|---|---|---|
+| 10a.0 | tick driver spike (Q1 (a)) | 0 | 0 | 1,500 |
+| 10a.1 | frame loop (`Main.Update` 16959-16984, `DoUpdate` 17013-17486, `Draw`, `DoDraw` 63055-63881, pristine lines) | 1,344 | 0 | 3,000 |
+| 10a.2 | layer driver (`SetupDrawInterfaceLayers`, `DrawInterface` 45645-45877) | 232 | the 43 layers | 1,500 |
+| 10a.3 | content loading, fonts, loading screen (`LoadContent` 10908-10963, `DrawSplash` 53603-53734; the `Asset<` sites are replaced by `trs_assets`, not ported) | 188 | `trs_assets` | 4,000 |
+| 10a.4 | world and entities live (dust/gore draw, scene inputs) | ~500 | `trs_world` | 2,500 |
+| 10a.5 | HUD and overlays (house banners 42887-43000, `MouseOver` 43773-43891, resources 44100-44498) | ~233 | ~1,000 | 2,000 |
+| 10a.6a | inventory: click router, senders 2-7, kind 23 caller, bag-click clear, alternate-click table | ~350 | ~2,500 | 2,000 |
+| 10a.6b | chests and bank (`ChestUI.cs` draws, senders 8, bank rows) | ~350 | ~2,000 | 2,000 |
+| 10a.6c | crafting and shop (`NewCraftingUI`, `CraftingUI`, `BannerClaimingUI`, guide slot, senders 9-12) | ~300 | ~2,500 | 2,000 |
+| 10a.7 | chat, NPC chat, signs, hair and dresser, death screen, popups, boss bars (senders 13-18) | ~500 | ~1,800 | 2,500 |
+| 10a.8a | title menu and menu tail (`DrawMenu` 49311-53027, colour picker) | ~300 | ~1,000 | 2,000 |
+| 10a.8b | character select and creation | ~150 | ~1,000 | 2,000 |
+| 10a.8c | world select and creation | ~150 | ~1,100 | 2,000 |
+| 10a.9a | minimap and full map (`DrawMinimap` 56433-57260, `MapHelper`, `MapRenderer`) | ~80 | ~2,500 | 1,500 |
+| 10a.9b | bestiary | ~40 | ~860 | 1,000 |
+| 10a.9c | emotes | ~40 | ~1,000 | 800 |
+| 10a.9d | achievements | ~40 | ~500 | 800 |
+| 10a.9e | creative powers (toggle 311) | ~100 | ~500 | 1,000 |
+| 10a.9f | ingame options and controls (`IngameOptions` tabs) | ~100 | ~1,600 | 1,500 |
+| 10a.10 | audio wiring (ambience, focus, scene inputs) | ~300 | ~3,400 (`trs_audio`) | 1,500 |
+| 10a.11 | input wiring, `save_settings` sites | ~50 | all of step 9 | 2,500 |
+| 10a.12 | save, load, settings (read natively; writer stays managed, Q5) | not measured | `wld.rs` | 4,000 |
+| ~~10a.13~~ | dropped (Q2: client only) | - | - | - |
+| 10a.14 | remove the C# client (deletes `csharp/client/`, 7,008 lines), retarget the tools | 0 | - | 2,000 |
+| **10a total** | **23 sub-steps** | **~5,300** | **~22,000** | **~46,000** |
+
+### 10b (static counts; the census 10b-1 confirms them and may regroup the rows)
+
+Excluded from the counts: `Projectile.SetDefaults` 9,978 (Rust has the defaults table), `Player.Update` 3,992 and
+`Player.QuickSpawnItem` 1,524 (the trace bound a short call to the wrong method), `NetMessage.SendData` 1,776 (networking,
+step 13), `NPC.AI` 21,728 (ported). `Projectile.Kill` 7,242 is held as 10b-9k: Rust has projectile kill code
+(`projectile.rs`, `projectile/damage_hit.rs`), so it is built only for the parts the census still finds in C#.
+
+| Sub-step | Scope (pristine file:lines) | C# | Trust | Rust est. |
+|---|---|---|---|---|
+| 10b-1 | live census: every CALL and service still reaching C#, tile writers, rand sites | 0 | - | 500 |
+| 10b-2 | native RNG streams (Q13: vanilla order kept where reproducible); the round trips that remain after the families below move | settled by the census | bound | 1,500 |
+| 10b-3a | native tile grid authoritative (`TILE_GRID_LIVE` default, `Tile.cs` storage) | ~500 | bound | 1,400 |
+| 10b-3b | tile writers moved (setters via the rewriter, liquid, `NEED_REGION`, chest contents) | ~424 | bound | 1,200 |
+| 10b-4a | `UpdateTime`, `StartDay`, `StartNight` (Main.cs 66321-66972) | ~650 | measured | 1,800 |
+| 10b-4b | `SpawnTownNPCs` (Main.cs 67046-67620) | 575 | measured | 1,600 |
+| 10b-5 | smart cursor switch (`SmartInteractLookup` Player.cs 17488-17512; the lookup is already Rust) | 25 | measured | 300 |
+| 10b-6a | `Dust.UpdateDust` 423-1115 | ~690 | measured | 1,900 |
+| 10b-6b | `Dust.UpdateDust` 1116-1805 | ~690 | measured | 1,900 |
+| 10b-6c | `Dust.UpdateDust` 1806-2495 | ~690 | measured | 1,900 |
+| 10b-6d | `Gore.Update` 313-1156 | 844 | measured | 2,400 |
+| 10b-6e | floating text, leashed entities (`LeashedEntity.cs`), particles, the phase wrappers (Main.cs 18170-18280) | ~680 | bound | 1,900 |
+| 10b-7 | pressure plates (19-92), `CoinLossRevengeSystem` (Update, CheckRespawns, CacheEnemy, markers), `tileSolid`, counter, debug | ~200 | measured | 600 |
+| 10b-8a1 | `Player.UpdateBuffs` 9942-10679 | ~740 | measured | 2,100 |
+| 10b-8a2 | `Player.UpdateBuffs` 10680-11417 | ~740 | measured | 2,100 |
+| 10b-8a3 | `Player.UpdateBuffs` 11418-12155 | ~740 | measured | 2,100 |
+| 10b-8b1 | `WingFrame` 29722-30274 | ~550 | measured | 1,500 |
+| 10b-8b2 | `WingFrame` 30275-30826 | ~550 | measured | 1,500 |
+| 10b-8c1 | `WingAirVisuals` 31049-31312, `DoubleJumpVisuals` 22070-22199, `RocketBootVisuals` 29584-29713 | 524 | measured | 1,500 |
+| 10b-8c2 | `UpdateArmorLights` 31448-31622, `Yoraiz0rEye` 12534-12666, hair dye dust, particles, shadows, dead-cells effects, visible accessories | ~470 | measured | 1,300 |
+| 10b-8d | `PlayerFrame` 36104-36997 | 894 | measured | 2,500 |
+| 10b-8e | `JumpMovement` 20689-21205, `HorizontalMovement` 19897-20324 | 945 | measured | 2,600 |
+| 10b-8f | `DashMovement` 21207-21714, `StickyMovement`, `GrappleMovement`, `QuickGrapple` 6291-6477 | ~1,000 | measured | 2,800 |
+| 10b-8g | `UpdateLifeRegen` 19056-19505, `UpdateEquips` 12987-13199, `UpdateDead`, `Ghost` | 959 | measured | 2,700 |
+| 10b-8h1 | right-click features 31831-32009, NPC collision, pulleys, borders, DD2 crystals, cracked bricks, `GrabItems`, WoF tongue, bouncing blocks | ~830 | measured | 2,300 |
+| 10b-8h2 | the ~40 small CALLs (each under 60 lines), `SelectedItemState` 399-552 and the hotbar/radial compare (item 1), QuickMount, the request-bit consumers (item 11) | ~800 | measured | 2,200 |
+| 10b-9a1-a3 | `WorldGen.KillTile_MakeTileDust` 67340-69940, in three parts of ~870 | 2,601 | measured | 7,300 |
+| 10b-9b1-b3 | `WorldGen.KillTile_GetItemDrops` 64608-66743, in three parts of ~710 | 2,136 | measured | 6,000 |
+| 10b-9c | `PlaceTile` 59953-60906, `KillTile_PlaySounds` 67079-67227 | 1,103 | measured | 3,100 |
+| 10b-9d | `TileObject.CanPlace` 174-858, `Place` 29-172, `GetTileData`, `IsTileReplaceable` | 943 | measured | 2,600 |
+| 10b-9e | hits on players: `Player.Hurt` 38556-38953, `StatusPlayer`, `StatusPvP`, `SelfHurtPlayers`, `GetMeleeCollisionData` | 1,166 | measured | 3,300 |
+| 10b-9f | explosions and tile hits: `Kill_ExplodeTiles` 79014-79396, `AI_147_Explosion`, `ExplodeTiles`, rainbow crystal, `HitTiles`, `HitTilesInACircle`, `SwitchTiles` | 975 | measured | 2,700 |
+| 10b-9g | spawning and tools: `NewProjectile` 10865-11105, `NewNPC`, `ReleaseNPC`, smart-cursor pickaxe/axe steps, `PickTile`, golf, lights, `PlaceLiquid`, `AddWater`, `CheckMana` | ~1,020 | measured | 2,900 |
+| 10b-9h1-h2 | the remaining service callees (each under 50 lines) | ~1,900 | bound | 5,300 |
+| 10b-9k | `Projectile.Kill` parts still in C# (only if the census finds them) | 0-7,242 | bound | 0-20,000 |
+| 10b-10a1-a8 | `NPC.HitEffect` 82657-91104 (hit and death dust/gore per NPC type), eight parts of ~1,050 | 8,448 | bound (census confirms it still runs in C#) | 23,700 |
+| 10b-10b1-b4 | `NPC.SpawnAnNPC` 1284-5251, four parts of ~1,000; with `SetSpawnFlagsForChosenTile`, `PostCheckChosenSpawnTile` | 4,227 | measured | 11,800 |
+| 10b-10c1 | `BuffApplyVFX` 92444-92847, `DoDeathEvents` 80164-80481 | 731 | measured | 2,000 |
+| 10b-10c2 | water collision, buff set flags, DOTs, lava, soul drain, blood moon, buff reset/clear | ~700 | measured | 2,000 |
+| 10b-10d | idle and critter sounds, trails, lights, gravity, `NPCLoot` and the drop DB part 2 (ABI 40 prefix roll), teleport visuals, the small CALLs | ~700 | measured | 2,000 |
+| 10b-11 | item services (`UpdateItem_VisualEffects` 1217-1677, money and special pick-up, `SpawnWOF`, `RegisterKill`), reforge click (Main.cs 42796-42827), quick craft (kind 11 bit 27; not found by the trace, located at the sub-step) | 705 | measured | 2,000 |
+| 10b-12a1-a2 | `Player.TileInteractionsUse` (chest writes), two parts of ~600 | 1,196 | measured | 3,300 |
+| 10b-12b | the other chest writers (`SpawnTravelNPC`, `Place3x2`, initialisation, Wiring, DD2Event), track services 205105/220012 | ~950 | measured | 2,700 |
+| 10b-12c | `TownRoomManager` and NPC home state for the house banners (Q11) | ~130 | measured | 400 |
+| 10b gate | plan 63 `Host` table empty except 13 and 15; the plan 64 gameplay test passes | - | - | - |
+| **10b total** | **59 sub-steps (+10b-9k if needed)** | **~45,600 (+ up to 7,242)** | | **~128,000 (+ up to 20,000)** |
+
+### Step 10 total
+
+**82 sub-steps** (23 in 10a, 59 in 10b, plus 10b-9k if the census needs it); about **51,000 vanilla C# lines** to port
+(5,300 in 10a, 45,600 in 10b) and about 22,000 already ported that 10a wires up; estimated **~175,000 Rust lines**
+(46,000 + 128,000), at step 9's measured ratio. The 10b rows marked "bound" are the least certain; the census
+(10b-1) replaces them with live counts and this table is updated then.
+
+**Build order:** 10a.0, 10a.1, then 10a.2-10a.12 by the dependency sketch in section 4, with 10b-1 right after 10a.0;
+10a.14 closes 10a. 10b runs after the census in this order: 10b-3, 10b-2, 10b-4, 10b-7, 10b-6, 10b-8, 10b-9, 10b-10,
+10b-11, 10b-12, 10b-5, the gate. Each 10b sub-step that moves a phase out of the managed host keeps the plan 64
+gameplay recorder working on the port side (proposed to the user, not yet answered).
+
 ## 6. Flags (each needs the user's OK before the sub-step that carries it)
 
 | Flag | Where | Why |
@@ -165,7 +279,7 @@ are the survey's grouping and can reorder after the census.
 
 1. **Q1 Tick driver for the native client before 10b.** Recommend (a): a headless managed host process driven over a local
    transport carrying the existing snapshot and command layouts, proven by the 10a.0 spike; alternatives (b) in-process Mono, (c) wait for 10b.
-2. **Q2 FNA removal scope.** Recommend: 10a removes FNA from the client and (10a.13, rewriter only) from the sim host's build;
+2. **Q2 FNA removal scope.** ANSWERED 2026-12-18: client only (see the answers block). Original recommendation: 10a removes FNA from the client and (10a.13, rewriter only) from the sim host's build;
    if the 713 Xna-using files make that too big, keep XNA math types in `server/` until 15b and say so.
 3. **Q3 `TRS_INPUT` default.** Recommend: switch the default at 10a.11 only after the user's PLAYTEST_9 B and C pass.
 4. **Q4 Audio default.** Recommend: `ClientAudio` default on after the user's listening check (10a.10), flag until then.
