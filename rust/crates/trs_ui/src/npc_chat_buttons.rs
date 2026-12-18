@@ -233,7 +233,7 @@ pub fn draw_money_horizontal(batch: &mut UiBatch, assets: &Assets, fonts: &TextF
 
 /// `Utils.DrawNotificationIcon(sb, position, 0f)` (Utils.cs 445-465) in UI space: the icon at `position` (no world conversion),
 /// its rotation 0 (the multiplier is 0), its colour white and the half-alpha lerp by the hourly clock.
-fn notification_icon(batch: &mut UiBatch, assets: &Assets, pos: [f32; 2], time_hourly: f32) -> Result<(), SlotDrawError> {
+pub(crate) fn notification_icon(batch: &mut UiBatch, assets: &Assets, pos: [f32; 2], time_hourly: f32) -> Result<(), SlotDrawError> {
     let tex = assets.get(QUICK_ICON);
     let a = std::f32::consts::PI * 2.0 * (time_hourly % 1.0);
     let amount = (a as f64).sin() as f32 * 0.5 + 0.5;

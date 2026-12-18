@@ -16,7 +16,7 @@ use terraria_rs::sim::snapshot::Snapshot;
 
 use trs_platform::FrameLimiter;
 
-use crate::host_link::{HostLink, HostSide, SnapshotFrame, TileBlock, TileRect, ENV_HOST_CMD, ENV_HOST_PORT};
+use crate::host_link::{HostBanners, HostLink, HostSide, SnapshotFrame, TileBlock, TileRect, ENV_HOST_CMD, ENV_HOST_PORT};
 
 /// The port used when only `TRS_HOST_CMD` is set (the same default as the `host_loop` example).
 pub const DEFAULT_HOST_PORT: u16 = 27015;
@@ -113,6 +113,11 @@ impl<S: TickSource> SimLink<S> {
     /// Plan 72, 10a.4: the side block (world header and scene flags) of the latest tick, `None` when the host sent none.
     pub fn side(&self) -> Option<&HostSide> {
         self.latest.as_ref().and_then(|f| f.side.as_ref())
+    }
+
+    /// Plan 72, 10a.6 item 1: the banner block (claimable counts, new bits, kill counts) of the latest tick, `None` when the host sent none.
+    pub fn banners(&self) -> Option<&HostBanners> {
+        self.latest.as_ref().and_then(|f| f.banners.as_ref())
     }
 
     /// The host's tick of the latest snapshot.

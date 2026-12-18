@@ -35,7 +35,10 @@ use trs_ui::reforge_panel::{reforge_panel, ReforgeInput, ReforgeOut, ReforgeStat
 use trs_ui::slot::{InvItem, SlotDrawError, SlotFrame};
 use trs_ui::textdraw::{TextFonts, TextInput};
 
+use crate::banner_frame::{draw_window, BannerStrings, BannerWindowState, PipsView, WindowIn, WindowOut};
 use crate::container_frame::{chest_name, chest_panel_input, shop_panel_input, ChestFrame, ShopFrame};
+use crate::host_link::HostBanners;
+use trs_ui::banner_claim::{GridInput, ListInput};
 use crate::hud_inputs::local_player;
 use crate::item_inputs::{item_table, scalars, ItemTableInputs, PlayerItemScalars, SlotInput, INVENTORY_SLOTS};
 
@@ -86,7 +89,7 @@ pub const STEPS: [(&str, StepState); 24] = [
     ("quick stack to chests button (42745-42760)", StepState::Owed("the ChestStack texture draw is not in trs_ui yet")),
     ("sort button (42771-42796)", StepState::Drawn),
     ("crafting window, reforge window, guide slot (42463-42635)", StepState::Owed("the reforge text and its item slot (42548-42583), the guide slot (42587-42592), the crafting window's draw (plan 72 item B2: owned counts and the nearby chests are in, the draw call is not)")),
-    ("banner claim window (42594-42635, BannerClaimingUI.cs 89-174 list, 245-302 toggle)", StepState::Owed("plan 72 item B1: the logic (trs_ui banner_claim) and the kind 25 route (trs_client banner_frame) are built; the rows are not drawn, the grid (DrawBannersGrid) is not ported, and the layer does not call them yet")),
+    ("banner claim window: list, toggle and grid (42594-42635, BannerClaimingUI.cs 89-174, 245-302, 330-510)", StepState::Drawn),
 ];
 
 /// The client-kept state of the layer: the coin slots (`CoinSlot`, decision 53), the sort button's and the PvP and menu buttons'
@@ -108,6 +111,48 @@ pub struct InventoryState {
     /// `NewCraftingUI.Visible` (plan 72, 10a.6 item 4; the client-kept value approved 2026-12-18): false until the crafting window can open
     /// (input, 10a.11). The gate reads it as `crafting_visible`.
     pub crafting_visible: bool,
+    /// The banner window's state (`BannerClaimingUI`: the focus, the eased offset, the stack limiter, the grid's scroll).
+    pub banner: BannerWindowState,
+    /// `Main.PipsCurrentPage` (banners), `PipsUseGrid` and `PipsFastScroll` (shared with the crafting pips).
+    pub pips: PipsView,
+    /// `Main.craftingAlpha` (starts at 1) and `Main.craftingHide` as the last frame left it (the hovers set it; the fade reads it).
+    pub crafting_alpha: f32,
+    pub crafting_hide: bool,
+}
+
+impl InventoryState {
+    /// The layer's state at the start of a session (`craftingAlpha` is 1 in vanilla, the other fields are 0 or false).
+    pub fn new() -> Self {
+        Self { crafting_alpha: 1.0, ..Self::default() }
+    }
+}
+
+/// `adjY` (`num52`) and `middleY` of the crafting section (Main.cs 42407-42425) from the screen height.
+pub fn craft_layout(screen_height: i32) -> (i32, i32) {
+    let mut adj = (screen_height - 600) / 2;
+    let mut middle = (screen_height as f32 / 600.0 * 250.0) as i32;
+    if screen_height < 700 {
+        adj = (screen_height - 508) / 2;
+        middle = (screen_height as f32 / 600.0 * 200.0) as i32;
+    } else if screen_height < 850 {
+        middle = (screen_height as f32 / 600.0 * 225.0) as i32;
+    }
+    (adj, middle)
+}
+
+/// One frame of `craftingAlpha` (Main.cs 42429-42441): down by 0.1 (not below 0) when `craftingHide`, else up by 0.025 (not above 1).
+pub fn craft_alpha_step(alpha: f32, hide: bool) -> f32 {
+    if hide {
+        (alpha - 0.1).max(0.0)
+    } else {
+        (alpha + 0.025).min(1.0)
+    }
+}
+
+/// The banner window's inputs that the snapshot does not hold: the banner block (`None` until the host sends one) and the strings.
+pub struct BannerInputs<'a> {
+    pub banners: Option<&'a HostBanners>,
+    pub strings: &'a BannerStrings,
 }
 
 /// The player's facts that the snapshot holds (the local player's row, the owner's UI flags and difficulty).
@@ -207,9 +252,26 @@ pub struct InventoryGate {
     /// `player[myPlayer].chest` (-1 closed) and `npcShop` (client-kept, decision 60).
     pub chest: i32,
     pub npc_shop: i32,
-    /// `NewCraftingUI.Visible` and `PipsUseGrid` (caller values until the crafting window is wired, 10a.6 item 3).
+    /// `NewCraftingUI.Visible` (the client-kept value in [`InventoryState`]; the gate's copy is the caller's).
     pub crafting_visible: bool,
-    pub pips_use_grid: bool,
+    /// `InGuideCraftMenu` (caller until the guide menu is ported, 8d6d).
+    pub in_guide_craft_menu: bool,
+    /// `LocalPlayer.tileEntityAnchor.InUse` (caller).
+    pub tile_entity_in_use: bool,
+    /// `CreativeMenu.Enabled && !CreativeMenu.Blocked` (`flag9`, caller), and `LocalPlayer.creativeInterface` (caller).
+    pub creative_menu_open: bool,
+    pub creative_interface: bool,
+    /// `Main.mouseRight`, `mouseRightRelease`, `Main.stackSplit`, `Main.superFastStack` (caller).
+    pub mouse_right: bool,
+    pub mouse_right_release: bool,
+    pub stack_split: i32,
+    pub super_fast_stack: i32,
+    /// `PlayerInput.SettingsForUI.HighlightThingsForMouse` (caller).
+    pub highlight_for_mouse: bool,
+    /// `Main.GlobalTimeWrappedHourly` (the notification icon's clock, caller).
+    pub time_hourly: f32,
+    /// `TextureAssets.CraftUpButton` width and height (the arrows' hit boxes).
+    pub button_size: [i32; 2],
     /// `editChest` (the chest panel's rename state; caller).
     pub edit_chest: bool,
     /// `netMode` (0 in single player) and `teamBasedSpawnsSeed` (world flag: caller until the world flags are in the frame).
@@ -266,6 +328,12 @@ pub struct InventoryOut {
     pub shop: Option<ShopPanelOut>,
     /// The reforge button's output (the kind 12 sender reads its click), when the block ran.
     pub reforge: Option<ReforgeOut>,
+    /// The banner window's output (the rows, the toggle, the grid and the events), when the window ran.
+    pub banner: Option<WindowOut>,
+    /// The banner claim (banner index, amount, `clear_new` on the last copy) for the kind 25 sender (`route_outputs`).
+    pub banner_claim: Option<(i32, i32, bool)>,
+    /// `Main.craftingHide` as this frame's draws set it (carried to the next frame's fade).
+    pub craft_hide: bool,
 }
 
 /// `Main.player[myPlayer].chest` from the v60 snapshot's open chest index (plan 72, 10a.6 item 1): -1 closed, 0 to 7999 a
@@ -331,11 +399,13 @@ pub fn draw_inventory(
     text: &TextInput,
     g: &InventoryGate,
     cont: Option<&ContainerInputs>,
+    bn: Option<&BannerInputs>,
 ) -> Result<InventoryOut, SlotDrawError> {
     let mut out = InventoryOut::default();
     if !g.player_inventory {
         return Ok(out);
     }
+    let pips_use_grid = state.pips.use_grid;
     let items: Vec<InvItem> = inv_items(&t.inventory).into_iter().take(INVENTORY_SLOTS).collect();
     // The equipment frame and tables (pure reads of the table and the facts), and the extra accessory slots they give (the armour
     // column's shift, `GetAmountOfExtraAccessorySlotsToShow` = the demon heart and master mode slots).
@@ -343,7 +413,7 @@ pub fn draw_inventory(
     let et = equip_tables(t);
     let extra = demon_heart_shown(&ef, &et) as i32 + master_mode_shown(&ef, &et) as i32;
     let shift = armour_column_shift(g.screen_height, extra);
-    let chest_or_shop = chest_or_shop_visible(g.crafting_visible, g.pips_use_grid, g.chest, g.npc_shop);
+    let chest_or_shop = chest_or_shop_visible(g.crafting_visible, pips_use_grid, g.chest, g.npc_shop);
     let back = g.back_size;
     // The release edge is consumed by the buttons that take the click (`consume_mouse_left_release`), as vanilla's later draws read it.
     let mut release = g.mouse_left_release;
@@ -458,12 +528,82 @@ pub fn draw_inventory(
         _ => {}
     }
 
+    // The crafting fade (Main.cs 42427-42444): last frame's hovers (`craftingHide`) move `craftingAlpha`; the tip colour is
+    // `mouseTextColor * craftingAlpha` on four channels, and `craftingHide` is cleared for this frame's hovers.
+    state.crafting_alpha = craft_alpha_step(state.crafting_alpha, state.crafting_hide);
+    let tip_a = (g.mouse_text_colour as f32 * state.crafting_alpha) as u8;
+    let tip = [tip_a; 4];
+    let (adj_y, middle_y) = craft_layout(g.screen_height);
+
     // The reforge window's button (42463-42547): its gate `InReforgeMenu` is the caller's (false until the menu can open, 10a.11),
     // so the panel draws nothing and runs only its close test. The reforge text and the item slot are owed (STEPS).
     let rf = reforge_panel(batch, assets, &mut state.reforge, &g.reforge)?;
     out.mouse_interface |= rf.hovered;
     out.drawn.push(STEPS[15].0);
     out.reforge = Some(rf);
+
+    // The banner window (Main.DrawInventory 42594-42635): the list (when the banners page is up), the grid toggle and the grid. The
+    // gates are the caller's: the block is skipped while the crafting window, the reforge menu, a tile entity or the creative menu
+    // is up (vanilla's `else if`); the grid draws while the creative menu is closed (`!flag9`).
+    if let Some(b) = bn {
+        let back = g.back_size;
+        let back_a = f.inventory_back[3];
+        let li = ListInput {
+            mouse_x: g.mouse[0],
+            mouse_y: g.mouse[1],
+            mouse_left: g.mouse_left,
+            mouse_right: g.mouse_right,
+            mouse_left_release: release,
+            mouse_right_release: g.mouse_right_release,
+            creative_interface: g.creative_interface,
+            ignore_mouse_interface: g.ignore_mouse_interface,
+            mouse_item_air: t.carried.is_air(),
+            mouse_item_type: t.carried.item.type_,
+            stack_split: g.stack_split,
+            super_fast_stack: g.super_fast_stack,
+            fast_scroll: false,
+            back_alpha: back_a,
+            back_w: back[0],
+            back_h: back[1],
+            middle_y,
+            adj_y,
+            highlight_for_mouse: g.highlight_for_mouse,
+        };
+        let gi = GridInput {
+            mouse_x: g.mouse[0],
+            mouse_y: g.mouse[1],
+            mouse_left: g.mouse_left,
+            mouse_left_release: release,
+            ignore_mouse_interface: g.ignore_mouse_interface,
+            screen_w: g.screen_width,
+            screen_h: g.screen_height,
+            back_alpha: back_a,
+            back_w: back[0],
+            back_h: back[1],
+            button_w: g.button_size[0],
+            button_h: g.button_size[1],
+        };
+        let wi = WindowIn {
+            banners: b.banners,
+            strings: b.strings,
+            in_guide_menu: g.in_guide_craft_menu,
+            block_allowed: !g.crafting_visible && !g.reforge.in_menu && !g.tile_entity_in_use && !g.creative_menu_open,
+            grid_allowed: !g.creative_menu_open,
+            list: li,
+            grid: gi,
+            title_colour: tip,
+            time_hourly: g.time_hourly,
+        };
+        let wo = draw_window(batch, assets, fonts, &mut state.banner, &mut state.pips, &wi, f, text)?;
+        out.mouse_interface |= wo.mouse_interface;
+        out.craft_hide |= wo.craft_hide;
+        if wo.grid.as_ref().is_some_and(|x| x.left_release_used) {
+            release = false;
+        }
+        out.banner_claim = crate::banner_frame::claim_of(&wo.list, b.banners);
+        out.drawn.push(STEPS[23].0);
+        out.banner = Some(wo);
+    }
 
     // Coins and ammo (42638-42672).
     inventory_coin_row(batch, assets, fonts, text, f, &std::array::from_fn(|n| items[50 + n]), &mut state.coin)?;
@@ -484,12 +624,12 @@ pub fn draw_inventory(
             stack_split: c.stack_split,
             chest: g.chest,
             npc_shop: g.npc_shop,
-            pips_use_grid: g.pips_use_grid,
+            pips_use_grid,
             inv_bottom: g.inv_bottom,
             mouse_text_color: g.mouse_text_colour,
             bank_coins: c.section.bank_coins,
         };
-        if g.npc_shop > 0 && !g.pips_use_grid {
+        if g.npc_shop > 0 && !pips_use_grid {
             let si = shop_panel_input(&sf);
             let shop_items = container_items(&c.section.rows);
             let so = shop_panel(batch, assets, fonts, text, f, c.lang, &si, &shop_items, &mut state.coin)?;
@@ -505,7 +645,7 @@ pub fn draw_inventory(
                 ignore_mouse_interface: g.ignore_mouse_interface,
                 mouse_left: g.mouse_left,
                 mouse_left_release: release,
-                hidden_by_ui: g.crafting_visible || g.pips_use_grid,
+                hidden_by_ui: g.crafting_visible || pips_use_grid,
                 inv_bottom: g.inv_bottom,
                 mouse_text_color: g.mouse_text_colour,
                 our_favorite_color: g.our_favorite_colour,
@@ -537,6 +677,8 @@ pub fn draw_inventory(
     out.sort = inventory_sort_button(batch, assets, &mut state.sort, &sort_in).map_err(ui)?;
     out.mouse_interface |= out.sort.mouse_interface;
     out.drawn.push(STEPS[21].0);
+    // The craft hovers of this frame carry to the next frame's fade (`craftingHide` is read before the next frame's draws).
+    state.crafting_hide = out.craft_hide;
     Ok(out)
 }
 
@@ -554,13 +696,14 @@ pub fn draw_layer(
     text: &TextInput,
     g: &InventoryGate,
     cont: Option<&ContainerInputs>,
+    bn: Option<&BannerInputs>,
     ui_scale: f32,
 ) -> Result<InventoryOut, SlotDrawError> {
     if !g.player_inventory {
         return Ok(InventoryOut::default());
     }
     batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Point, Some(trs_ui::layer_driver::ui_matrix(ui_scale)))?;
-    let out = draw_inventory(batch, assets, fonts, state, t, pf, f, text, g, cont)?;
+    let out = draw_inventory(batch, assets, fonts, state, t, pf, f, text, g, cont, bn)?;
     batch.end()?;
     Ok(out)
 }
@@ -593,6 +736,9 @@ pub fn route_outputs(out: &InventoryOut, g: &InventoryGate, rows: &[terraria_rs:
         if let Some(rec) = crate::senders::reforge_from_out(r) {
             live.queue.push(rec);
         }
+    }
+    if let Some((index, amount, clear_new)) = out.banner_claim {
+        crate::click_router::route_banner_claim(index, amount, clear_new, &mut live.queue);
     }
 }
 
@@ -643,7 +789,17 @@ mod tests {
             chest: -1,
             npc_shop: 0,
             crafting_visible: false,
-            pips_use_grid: false,
+            in_guide_craft_menu: false,
+            tile_entity_in_use: false,
+            creative_menu_open: false,
+            creative_interface: false,
+            mouse_right: false,
+            mouse_right_release: false,
+            stack_split: 0,
+            super_fast_stack: 0,
+            highlight_for_mouse: false,
+            time_hourly: 0.0,
+            button_size: [0, 0],
             edit_chest: false,
             net_mode: 0,
             team_based_spawns_seed: false,
@@ -658,6 +814,43 @@ mod tests {
             our_favorite_colour: [255, 231, 69, 255],
             reforge: ReforgeInput::default(),
         }
+    }
+
+    #[test]
+    fn craft_layout_follows_the_screen_height_bands() {
+        // 720 high (under 850): adjY (720 - 600) / 2 = 60; middleY (int)(720 / 600 * 225) = 270.
+        assert_eq!(craft_layout(720), (60, 270));
+        // 650 high (under 700): adjY (650 - 508) / 2 = 71; middleY (int)(650 / 600 * 200) = 216.
+        assert_eq!(craft_layout(650), (71, 216));
+        // 800 high (under 850): middleY (int)(800 / 600 * 225) = 300; adjY (800 - 600) / 2 = 100.
+        assert_eq!(craft_layout(800), (100, 300));
+        // 900 high: middleY (int)(900 / 600 * 250) = 375.
+        assert_eq!(craft_layout(900).1, 375);
+    }
+
+    #[test]
+    fn the_crafting_fade_moves_by_the_vanilla_steps_and_clamps() {
+        // Hidden: down 0.1 a frame, not below 0; shown: up 0.025 a frame, not above 1 (craftingAlpha starts at 1).
+        assert!((craft_alpha_step(1.0, true) - 0.9).abs() < 1e-6);
+        assert_eq!(craft_alpha_step(0.05, true), 0.0);
+        assert!((craft_alpha_step(0.5, false) - 0.525).abs() < 1e-6);
+        assert_eq!(craft_alpha_step(0.99, false), 1.0);
+        // The tip colour is mouseTextColor * craftingAlpha, truncated: 200 * 0.5 = 100.
+        assert_eq!((200.0f32 * 0.5) as u8, 100);
+    }
+
+    #[test]
+    fn the_banner_claim_marks_the_last_copy_for_clear_new() {
+        use crate::host_link::HostBanners;
+        let mut claimable = vec![0u16; 293];
+        claimable[12] = 3;
+        let b = HostBanners { claimable, new_banner: vec![false; 293], kill_count: vec![0; 293] };
+        let list = trs_ui::banner_claim::ListOut { claim: Some((12, 1)), ..Default::default() };
+        // 3 - 1 = 2 left: no clear; claiming 3 takes the last copy: clear.
+        assert_eq!(crate::banner_frame::claim_of(&list, Some(&b)), Some((12, 1, false)));
+        let all = trs_ui::banner_claim::ListOut { claim: Some((12, 3)), ..Default::default() };
+        assert_eq!(crate::banner_frame::claim_of(&all, Some(&b)), Some((12, 3, true)));
+        assert_eq!(crate::banner_frame::claim_of(&trs_ui::banner_claim::ListOut::default(), Some(&b)), None);
     }
 
     #[test]
@@ -683,7 +876,7 @@ mod tests {
     #[test]
     fn drawn_steps_are_the_ones_the_code_draws() {
         let drawn: Vec<&str> = STEPS.iter().filter(|s| s.1 == StepState::Drawn).map(|s| s.0).collect();
-        assert_eq!(drawn.len(), 15);
+        assert_eq!(drawn.len(), 16);
         assert!(STEPS.iter().any(|s| matches!(s.1, StepState::Owed(_))));
     }
 

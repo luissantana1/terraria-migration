@@ -191,7 +191,7 @@ pub(crate) fn check_hooks(f: &SlotFrame, d: &SlotDraw) -> Result<(), SlotDrawErr
     // `CoinSlot` has no entry for it) and the hotbar 13 and 36 (8d3c, with the default coin state). The rest keep the hook.
     // The shop (15, 8d5c-1) has the default coin state too: vanilla's `CoinSlot.UpdateDrawState` has no entry for it.
     // The crafting contexts 41, 42 and 43 have no `CoinSlot` entry either: the default coin state (plan 70, 8d6a2).
-    if is_a_coin(it.type_) && !matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 13 | 14 | 15 | 32 | 36 | 41 | 42 | 43) {
+    if is_a_coin(it.type_) && !matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 13 | 14 | 15 | 32 | 35 | 36 | 41 | 42 | 43) {
         return Err(SlotDrawError::Coin);
     }
     if d.animated {
@@ -444,6 +444,15 @@ pub fn draw_inventory_slot_highlighted(batch: &mut UiBatch, assets: &Assets, fon
     draw_slot_inner(batch, assets, fonts, f, d, coin, input, highlight, false).map(|_| ())
 }
 
+/// `ItemSlot.Draw` for a banner claim row or grid cell (context 35, `BannerClaimingUI.DrawBannersList` 127-170 and `DrawBannersGrid`):
+/// the background is `Images/Inventory_Back2` in `Main.inventoryBack` (the caller's colour; ItemSlot.cs 2268-2274), with `gold`
+/// (`DrawGoldBGForCraftingMaterial`, the focused row) the gold background 14 in White times the alpha lerp, as context 22.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_banner_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, gold: bool) -> Result<(), SlotDrawError> {
+    assert!(d.context == 35, "slot draw: context {} is not the banner window's (35)", d.context);
+    draw_slot_inner(batch, assets, fonts, f, d, coin, input, None, gold).map(|_| ())
+}
+
 /// `ItemSlot.Draw` for a slot of the pip list (context 22: the recipe icons and their ingredients, `CraftingUI.DrawRecipesList`
 /// 161-266). The background is `Images/Inventory_Back4` in `Main.inventoryBack` (the caller's colour; ItemSlot.cs 2244-2248). With
 /// `gold` (`DrawGoldBGForCraftingMaterial`, set for the focused recipe by the pip list, CraftingUI.cs 211) it is background 14 in
@@ -457,7 +466,7 @@ pub fn draw_pip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f:
 /// The body of `draw_inventory_slot_highlighted` and `draw_pip_slot` (`gold` only reaches context 22's background).
 #[allow(clippy::too_many_arguments)]
 fn draw_slot_inner(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, highlight: Option<[u8; 4]>, gold: bool) -> Result<Option<LinkPointOut>, SlotDrawError> {
-    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 14 | 15 | 22 | 32 | 41 | 42 | 43), "slot draw: context {} is not an inventory context (0, 1, 2, 3, 4, 6, 14, 15, 22, 32, 41, 42 or 43)", d.context);
+    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 14 | 15 | 22 | 32 | 35 | 41 | 42 | 43), "slot draw: context {} is not an inventory context (0, 1, 2, 3, 4, 6, 14, 15, 22, 32, 35, 41, 42 or 43)", d.context);
     let color = if d.light == TRANSPARENT { WHITE } else { d.light };
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
@@ -608,13 +617,13 @@ fn inventory_background(f: &SlotFrame, d: &SlotDraw, gold: bool) -> Result<(&'st
     }
     // 2244-2264 (the switch): the pip list's slots (22) are background 4 in the caller's colour; the focused recipe's gold background is
     // background 14 in White times `num5` (A / 255, lerped from 0 to 0.7 below 0.7, else 1), `DrawGoldBGForCraftingMaterial` (8d6b-2).
-    if d.context == 22 {
+    if d.context == 22 || d.context == 35 {
         if gold {
             let a = back[3] as f32 / 255.0;
             let num5 = if a < 0.7 { get_lerp_value(0.0, 0.7, a, true) } else { 1.0 };
             return Ok(("Images/Inventory_Back14", mul([255, 255, 255, 255], num5)));
         }
-        return Ok(("Images/Inventory_Back4", back));
+        return Ok(if d.context == 35 { ("Images/Inventory_Back2", back) } else { ("Images/Inventory_Back4", back) });
     }
     // 2230 (the switch): the shop grid (15) is background 6 (8d5c-1). Its size is taken as 52 x 52 (the other backgrounds'), not checked.
     if d.context == 15 {

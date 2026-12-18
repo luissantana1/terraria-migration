@@ -15,7 +15,14 @@
 //! title text (the caller draws `title_pos` with `GameUI.BannersTitle`), the MouseText (`GameUI.BannersWindow`) and the
 //! `UILinkPointNavigator` shortcuts.
 
+use terraria_rs::item_record::ItemRecord;
+use trs_render::ui::{Dst, UiBatch};
+
 use crate::banner_tables::banner_to_item;
+use crate::coin::CoinDrawState;
+use crate::draw::Assets;
+use crate::slot::{draw_banner_slot, SlotDraw, SlotDrawError, SlotFrame};
+use crate::textdraw::{draw_string, FontId, TextFonts, TextInput};
 
 /// `(float)i - offset` times this is the row's horizontal displacement, `num2` (BannerClaimingUI.cs 80).
 pub const ROW_SPACING: f32 = 65.0;
@@ -199,6 +206,8 @@ pub struct DrawRow {
     pub focused: bool,
     /// `IsNewBanner(index)` and not the gold background of the focus: the caller draws the new-and-shiny highlight.
     pub new_highlight: bool,
+    /// `DrawGoldBGForCraftingMaterial` (the focused row with the highlight setting on): the gold background of context 35.
+    pub gold: bool,
 }
 
 /// What the frame's list asks of the caller.
@@ -301,7 +310,7 @@ pub fn draw_list(st: &mut BannerClaimState, entries: &[BannerEntry], new_banner:
         let focused = i as i32 == st.focus;
         let gold = focused && input.highlight_for_mouse;
         let new = new_banner.get(e.index as usize).copied().unwrap_or(false);
-        rows.push(DrawRow { place, entry: *e, focused, new_highlight: !gold && new });
+        rows.push(DrawRow { place, entry: *e, focused, new_highlight: !gold && new, gold });
     }
     (rows, out)
 }
@@ -351,6 +360,249 @@ pub fn grid_toggle(t: &ToggleInput) -> ToggleOut {
     let frame = 2 - (t.on_banners_page && t.use_grid) as usize * 2 + hover as usize;
     let clicked = hover && t.mouse_left && t.mouse_left_release;
     ToggleOut { visible: true, pos: (num, num2), frame, hover, clicked, notification: t.any_new }
+}
+
+/// The title `GameUI.BannersTitle` (`DrawBannersList` 93): MouseText at `pos` in `colour` (`craftingTipColor`), origin 0, scale 1.
+pub fn draw_title(batch: &mut UiBatch, fonts: &TextFonts, title: &str, pos: (i32, i32), colour: [u8; 4]) -> Result<(), SlotDrawError> {
+    let units: Vec<u16> = title.encode_utf16().collect();
+    draw_string(batch, fonts, FontId::MouseText, &units, [pos.0 as f32, pos.1 as f32], colour, [0.0, 0.0], [1.0, 1.0]).map_err(SlotDrawError::Ui)
+}
+
+/// The rows of [`draw_list`] (`ItemSlot.Draw(spriteBatch, ref value, 35, (num3, num4), inventoryColor)`, BannerClaimingUI.cs 150-168):
+/// the frame's background colour is the row's alpha, the light is the row's tint on all four channels, the scale is the row's, and the
+/// stack is the banner's claimable count. The new highlight is the override, the gold background the focused row's.
+pub fn draw_rows(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, rows: &[DrawRow], input: &TextInput) -> Result<(), SlotDrawError> {
+    for row in rows {
+        let a = row.place.back_alpha;
+        let mut fr = *f;
+        fr.inventory_back = [a, a, a, a];
+        fr.new_and_shiny_override = row.new_highlight;
+        let t = row.place.tint;
+        let mut item = ItemRecord::default();
+        item.type_ = row.entry.item;
+        item.stack = row.entry.stack;
+        let d = SlotDraw {
+            item,
+            color: [0; 4],
+            context: 35,
+            slot: 0,
+            position: [row.place.x as f32, row.place.y as f32],
+            light: [t, t, t, t],
+            scale: row.place.scale,
+            count: -1,
+            animated: false,
+            pulse: 0,
+            glow: Default::default(),
+            link_point_id: -1,
+        };
+        draw_banner_slot(batch, assets, fonts, &fr, &d, &CoinDrawState::default(), input, row.gold)?;
+    }
+    Ok(())
+}
+
+/// The grid's scroll state: `_gridStartingElementIndex` (`start`) and `_gridSelectionCandidateIndex` (`candidate`), client-kept.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GridState {
+    pub start: i32,
+    pub candidate: i32,
+}
+
+/// The grid's cell pitch (`num2` = 42) and the row scale (`inventoryScale = 0.75f`, BannerClaimingUI.cs 290-296 of the grid).
+pub const GRID_PITCH: i32 = 42;
+pub const GRID_SCALE: f32 = 0.75;
+
+/// The caller's facts for one frame of the grid.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GridInput {
+    pub mouse_x: i32,
+    pub mouse_y: i32,
+    pub mouse_left: bool,
+    pub mouse_left_release: bool,
+    /// `PlayerInput.IgnoreMouseInterface`.
+    pub ignore_mouse_interface: bool,
+    /// `Main.screenWidth` and `Main.screenHeight`.
+    pub screen_w: i32,
+    pub screen_h: i32,
+    /// `inventoryBack.A` (the frame's background alpha, the base of each cell's alpha).
+    pub back_alpha: u8,
+    /// `TextureAssets.InventoryBack` width and height (the cell hit box is the texture times [`GRID_SCALE`]).
+    pub back_w: i32,
+    pub back_h: i32,
+    /// `TextureAssets.CraftUpButton` width and height: both arrows' hit boxes use it (`CraftUpButton.Width()`, as vanilla).
+    pub button_w: i32,
+    pub button_h: i32,
+}
+
+/// One grid cell drawn this frame: its position, the banner, its alpha and the new highlight.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GridCell {
+    pub pos: [i32; 2],
+    pub entry: BannerEntry,
+    pub back_alpha: u8,
+    pub new_highlight: bool,
+}
+
+/// What one grid frame asks of the caller.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GridOut {
+    /// The cells, in draw order (only those drawn).
+    pub cells: Vec<GridCell>,
+    /// The scroll arrows drawn: `(false, pos)` the up arrow (`Images/RecUp`), `(true, pos)` the down arrow (`Images/RecDown`), colour
+    /// `(200, 200, 200, 200)`.
+    pub arrows: Vec<(bool, [i32; 2])>,
+    pub mouse_interface: bool,
+    /// `Main.craftingHide = true` (a cell hover).
+    pub craft_hide: bool,
+    pub sounds: Vec<i32>,
+    /// A cell click: `_focusedElementIndex = i` (the list's focus), `Main.PipsFastScroll = true`, `Main.PipsUseGrid = false`.
+    pub focus: Option<i32>,
+    pub fast_scroll: bool,
+    pub use_grid_off: bool,
+    /// The hovered cell's `(item, stack)` (`Main.HoverItem` with the claimable count).
+    pub hover: Option<(i32, i32)>,
+    /// `BannerSystem.ClearNewBanner(index)` for the hovered cell (set on every hover, as vanilla does).
+    pub hover_clear_new: Option<i32>,
+    /// `BannerSystem.AnyNewClaimableBanners = false` (every grid draw clears it).
+    pub clear_any_new: bool,
+    /// `Main.mouseLeftRelease = false` after a click or an arrow press (the caller clears its release).
+    pub left_release_used: bool,
+}
+
+/// `DrawBannersGrid` (BannerClaimingUI.cs 330-510): the arrows (the start is clamped to the last full page, then each arrow tests its
+/// hit box with the release), the cells from `start` in rows of `(screenWidth - 590) / 42` and columns of `(screenHeight - 360) / 42`,
+/// each with its hover (a click on the cell focuses it and turns the grid off) and its alpha (`inventoryBack.A`, less 50, at least 0).
+/// `entries` are the claimable banners in list order, `new_banner[i]` is `IsNewBanner(i)`.
+pub fn grid_frame(st: &mut GridState, entries: &[BannerEntry], new_banner: &[bool], inp: &GridInput) -> GridOut {
+    let n = entries.len() as i32;
+    let mut out = GridOut { clear_any_new: true, ..GridOut::default() };
+    let per_row = (inp.screen_w - 310 - 280) / GRID_PITCH;
+    let per_col = (inp.screen_h - 340 - 20) / GRID_PITCH;
+    let page = per_row * per_col;
+    let mut release = inp.mouse_left_release;
+    let hit = |x: i32, y: i32, w: i32, h: i32| {
+        inp.mouse_x >= x && inp.mouse_x as f32 <= (x as f32 + w as f32) && inp.mouse_y >= y && inp.mouse_y as f32 <= (y as f32 + h as f32) && !inp.ignore_mouse_interface
+    };
+    // The arrows' column (num11 = 290) and the first arrow's row (num12 = 342, then + 20 for the down arrow).
+    let (bx, mut by) = (290, 342);
+    if st.start > n - page {
+        st.start = (n - page).max(0);
+    }
+    if st.start > 0 {
+        if hit(bx, by, inp.button_w, inp.button_h) {
+            out.mouse_interface = true;
+            if release && inp.mouse_left {
+                st.start = (st.start - per_row).max(0);
+                out.sounds.push(12);
+                release = false;
+                out.left_release_used = true;
+            }
+        }
+        out.arrows.push((false, [bx, by]));
+    }
+    if st.start < n - page {
+        by += 20;
+        if hit(bx, by, inp.button_w, inp.button_h) {
+            out.mouse_interface = true;
+            if release && inp.mouse_left {
+                st.start += per_row;
+                out.sounds.push(12);
+                if st.start > n - per_row {
+                    st.start = n - per_row;
+                }
+                release = false;
+                out.left_release_used = true;
+            }
+        }
+        out.arrows.push((true, [bx, by]));
+    }
+    st.start = st.start.clamp(0, (n - 1).max(0));
+    st.candidate = st.candidate.clamp(0, (n - 1).max(0));
+    let (x0, y0) = (310, 340);
+    let (mut cx, mut cy) = (x0, y0);
+    let (mut col, mut row) = (0, 0);
+    let size_w = inp.back_w as f32 * GRID_SCALE;
+    let size_h = inp.back_h as f32 * GRID_SCALE;
+    for i in st.start..n {
+        let e = entries[i as usize];
+        let hovered = inp.mouse_x >= cx && inp.mouse_x as f32 <= cx as f32 + size_w && inp.mouse_y >= cy && inp.mouse_y as f32 <= cy as f32 + size_h && !inp.ignore_mouse_interface;
+        if hovered {
+            out.mouse_interface = true;
+            if release && inp.mouse_left {
+                out.focus = Some(i);
+                out.fast_scroll = true;
+                out.use_grid_off = true;
+                out.sounds.push(12);
+                release = false;
+                out.left_release_used = true;
+            }
+            out.craft_hide = true;
+            out.hover = Some((e.item, e.stack));
+            out.hover_clear_new = Some(e.index);
+        }
+        let new_highlight = new_banner.get(e.index as usize).copied().unwrap_or(false);
+        out.cells.push(GridCell { pos: [cx, cy], entry: e, back_alpha: inp.back_alpha, new_highlight });
+        cx += GRID_PITCH;
+        col += 1;
+        if col >= per_row {
+            cx = x0;
+            cy += GRID_PITCH;
+            col = 0;
+            row += 1;
+            if row >= per_col {
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// Draws the grid's arrows and cells (the sprites of [`grid_frame`]): the arrows at `(200, 200, 200, 200)`, then each cell as
+/// context 35 at [`GRID_SCALE`] in the cell's alpha, with the new highlight (`DrawNewAndShinyHighlightOverride`), no gold.
+pub fn draw_grid(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, out: &GridOut, input: &TextInput) -> Result<(), SlotDrawError> {
+    for &(down, pos) in &out.arrows {
+        let t = assets.get(if down { "Images/RecDown" } else { "Images/RecUp" });
+        batch.draw(t.id, t.size, None, Dst::Pos([pos[0] as f32, pos[1] as f32]), [200, 200, 200, 200], 0.0, [0.0, 0.0], [1.0, 1.0], 0, 0.0).map_err(SlotDrawError::Ui)?;
+    }
+    for c in &out.cells {
+        let a = c.back_alpha;
+        let mut fr = *f;
+        fr.inventory_back = [a, a, a, a];
+        fr.new_and_shiny_override = c.new_highlight;
+        let mut item = ItemRecord::default();
+        item.type_ = c.entry.item;
+        item.stack = c.entry.stack;
+        let d = SlotDraw {
+            item,
+            color: [0; 4],
+            context: 35,
+            slot: 0,
+            position: [c.pos[0] as f32, c.pos[1] as f32],
+            light: [0; 4],
+            scale: GRID_SCALE,
+            count: -1,
+            animated: false,
+            pulse: 0,
+            glow: Default::default(),
+            link_point_id: -1,
+        };
+        draw_banner_slot(batch, assets, fonts, &fr, &d, &CoinDrawState::default(), input, false)?;
+    }
+    Ok(())
+}
+
+/// `BannerClaimingUI.DrawGridToggle`'s sprite (BannerClaimingUI.cs 245-302): `Images/UI/Banner_Toggle_n` at its centre, and the
+/// notification icon at `(x, y - 7)` when a claimable banner is new (`Utils.DrawNotificationIcon`, `time_hourly` the hourly clock).
+/// Nothing is drawn when there are no claimable banners (`visible` false). The selected-page indicator
+/// (`Utils.DrawSelectedCraftingBarIndicator`, on the banners page) is not drawn here (owed, plan 72 10a.6).
+pub fn draw_toggle(batch: &mut UiBatch, assets: &Assets, t: &ToggleOut, time_hourly: f32) -> Result<(), SlotDrawError> {
+    if !t.visible {
+        return Ok(());
+    }
+    crate::crafting_pips::draw_toggle_sprite(batch, assets, "Images/UI/Banner_Toggle", [t.pos.0, t.pos.1], t.frame)?;
+    if t.notification {
+        crate::npc_chat_buttons::notification_icon(batch, assets, [t.pos.0 as f32, (t.pos.1 - 7) as f32], time_hourly)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -567,5 +819,99 @@ mod tests {
         // No claimable banners: hidden.
         let none = grid_toggle(&ToggleInput { count: 0, ..base });
         assert!(!none.visible);
+    }
+
+    fn grid_input(mouse_x: i32, mouse_y: i32, left: bool, release: bool) -> GridInput {
+        GridInput {
+            mouse_x,
+            mouse_y,
+            mouse_left: left,
+            mouse_left_release: release,
+            ignore_mouse_interface: false,
+            screen_w: 1280,
+            screen_h: 720,
+            back_alpha: 200,
+            back_w: 52,
+            back_h: 52,
+            button_w: 30,
+            button_h: 16,
+        }
+    }
+
+    fn many(n: usize) -> Vec<BannerEntry> {
+        (0..n).map(|i| e(i as i32 + 1, 1000 + i as i32, 1 + i as i32)).collect()
+    }
+
+    #[test]
+    fn grid_cells_follow_the_vanilla_pitch_and_wrap_at_the_row_length() {
+        // (1280 - 310 - 280) / 42 = 16 per row; (720 - 340 - 20) / 42 = 8 per column; cell k at (310 + 42 * (k % 16), 340 + 42 * (k / 16)).
+        let mut st = GridState::default();
+        let out = grid_frame(&mut st, &many(20), &[], &grid_input(0, 0, false, false));
+        assert_eq!(out.cells.len(), 20);
+        assert_eq!(out.cells[0].pos, [310, 340]);
+        assert_eq!(out.cells[1].pos, [352, 340]);
+        assert_eq!(out.cells[16].pos, [310, 382]);
+        assert!(out.arrows.is_empty(), "20 banners fit one page: no arrows");
+        assert!(out.clear_any_new);
+    }
+
+    #[test]
+    fn a_click_on_a_cell_focuses_it_turns_the_grid_off_and_uses_the_release() {
+        let mut st = GridState::default();
+        // Cell 1 is at (352, 340): its box is 352..=385 by 340..=373 (52 x 0.75 = 39 wide: 352 + 39 = 391 is the far edge).
+        let out = grid_frame(&mut st, &many(20), &[], &grid_input(360, 350, true, true));
+        assert_eq!(out.focus, Some(1));
+        assert!(out.fast_scroll && out.use_grid_off);
+        assert_eq!(out.sounds, vec![12]);
+        assert!(out.left_release_used && out.mouse_interface && out.craft_hide);
+        assert_eq!(out.hover, Some((1001, 2)));
+        assert_eq!(out.hover_clear_new, Some(2));
+        // Without the release there is no click, but the hover still takes the mouse.
+        let held = grid_frame(&mut st, &many(20), &[], &grid_input(360, 350, true, false));
+        assert_eq!(held.focus, None);
+        assert!(held.mouse_interface);
+    }
+
+    #[test]
+    fn the_down_arrow_appears_when_the_page_is_short_and_a_press_scrolls_one_row() {
+        // 200 banners, 128 per page: the down arrow at (290, 362) (342 + 20), no up arrow at the start.
+        let mut st = GridState::default();
+        let out = grid_frame(&mut st, &many(200), &[], &grid_input(0, 0, false, false));
+        assert_eq!(out.arrows, vec![(true, [290, 362])]);
+        // A press inside the arrow's box (290..=320, 362..=378) scrolls by one row of 16 and plays the sound.
+        let mut st = GridState::default();
+        let out = grid_frame(&mut st, &many(200), &[], &grid_input(300, 370, true, true));
+        assert_eq!(st.start, 16);
+        assert_eq!(out.sounds, vec![12]);
+        assert!(out.left_release_used);
+        // Then the up arrow shows at (290, 342) (the start is above 0).
+        let mut st = GridState { start: 16, candidate: 0 };
+        let out = grid_frame(&mut st, &many(200), &[], &grid_input(0, 0, false, false));
+        assert_eq!(out.arrows, vec![(false, [290, 342]), (true, [290, 362])]);
+    }
+
+    #[test]
+    fn the_start_is_clamped_to_the_last_full_page() {
+        // 20 banners fit the page of 128: any start above 0 is pulled back to 0, and no arrows show.
+        let mut st = GridState { start: 50, candidate: 40 };
+        let out = grid_frame(&mut st, &many(20), &[], &grid_input(0, 0, false, false));
+        assert_eq!(st.start, 0);
+        assert_eq!(st.candidate, 19);
+        assert!(out.arrows.is_empty());
+        assert_eq!(out.cells.first().map(|c| c.entry.index), Some(1));
+    }
+
+    #[test]
+    fn the_list_marks_the_focused_row_gold_only_with_the_highlight_setting() {
+        let entries = vec![e(12, 1626, 3), e(40, 500, 1)];
+        let mut st = BannerClaimState::default();
+        let mut inp = ListInput { mouse_x: 0, mouse_y: 0, mouse_left: false, mouse_right: false, mouse_left_release: false, mouse_right_release: false, creative_interface: false, ignore_mouse_interface: false, mouse_item_air: true, mouse_item_type: 0, stack_split: 0, super_fast_stack: 0, fast_scroll: false, back_alpha: 200, back_w: 44, back_h: 44, middle_y: 300, adj_y: 0, highlight_for_mouse: true };
+        let new = vec![false; 41];
+        let (rows, _) = draw_list(&mut st, &entries, &new, &inp);
+        assert!(rows[0].gold && rows[0].focused);
+        assert!(!rows[1].gold);
+        inp.highlight_for_mouse = false;
+        let (rows, _) = draw_list(&mut st, &entries, &new, &inp);
+        assert!(!rows[0].gold);
     }
 }

@@ -252,7 +252,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // frame (a raw collector over the same events), and the strings (filled once the English tables are loaded).
     let mut hud = trs_client::hud::HudState::new();
     // Plan 72, 10a.6 item 1: the inventory layer's client-kept state (coin slots, sort hover); the open path waits for 10a.11.
-    let mut inv_state = trs_client::inventory_layer::InventoryState::default();
+    let mut inv_state = trs_client::inventory_layer::InventoryState::new();
     // The live route of the inventory's records (kinds 8-10 and the kind 23 hover); the queue is read by the host from 10a.11 on.
     let mut inv_route = trs_client::route_live::LiveRoute::new();
     // Plan 72, 10a.6 item 2: `Main.invAlpha` (the client-kept fade, decision 71; stepped by layer 24, `inventoryBack` is its byte).
@@ -266,6 +266,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut invasion_strings: Option<trs_ui::invasion_bar::InvasionStrings> = None;
     // Plan 72, 10a.6 item 2: the chest, bank and shop legacy strings (`container_frame::chest_lang`), loaded with the HUD labels.
     let mut chest_lang: Option<trs_ui::inworld::ChestLang> = None;
+    // Plan 72, 10a.6 item 1: the banner window's strings (`GameUI.BannersTitle`, `GameUI.BannersWindow`).
+    let mut banner_strings: Option<trs_client::banner_frame::BannerStrings> = None;
     layers.mark_wired("Vanilla: Resource Bars");
     layers.mark_wired("Vanilla: Cursor");
     layers.mark_wired("Vanilla: Hotbar");
@@ -584,6 +586,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     Ok(l) => chest_lang = Some(l),
                     Err(e) => eprintln!("[client] chest strings: {e}"),
                 }
+                match trs_client::banner_frame::banner_strings(loc) {
+                    Ok(s) => banner_strings = Some(s),
+                    Err(e) => eprintln!("[client] banner strings: {e}"),
+                }
             }
         }
         let hud_pin = hud_input.snapshot();
@@ -740,7 +746,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 chest,
                                 npc_shop: sec.npc_shop,
                                 crafting_visible: inv_state.crafting_visible,
-                                pips_use_grid: false,
+                                in_guide_craft_menu: false,
+                                tile_entity_in_use: false,
+                                creative_menu_open: false,
+                                creative_interface: false,
+                                mouse_right: hud_screen.mouse_right,
+                                mouse_right_release: hud_screen.mouse_right_release,
+                                stack_split: 0,
+                                super_fast_stack: 0,
+                                highlight_for_mouse: false,
+                                time_hourly: 0.0,
+                                button_size: [0, 0],
                                 edit_chest: false,
                                 net_mode: 0,
                                 team_based_spawns_seed: false,
@@ -764,7 +780,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     },
                                 ),
                             };
-                            match trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, cont.as_ref(), hud_screen.ui_scale) {
+                            // The banner window's block (the last tick's, from the link) and its strings (`banner_strings`, loaded with the HUD labels).
+                            let bn = match (banner_strings.as_ref(), sim.as_ref().and_then(|s| s.banners())) {
+                                (Some(strings), banners) => Some(trs_client::inventory_layer::BannerInputs { banners, strings }),
+                                _ => None,
+                            };
+                            match trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, cont.as_ref(), bn.as_ref(), hud_screen.ui_scale) {
                                 Ok(out) => trs_client::inventory_layer::route_outputs(&out, &gate, &sec.rows, &mut inv_route, &trs_client::route_live::RouteFrame::default()),
                                 Err(e) => eprintln!("[client] inventory: {e:?}"),
                             }
