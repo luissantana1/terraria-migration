@@ -62,7 +62,7 @@ pub fn title_color(mouse_text: u8) -> [u8; 4] {
 }
 
 /// The steps of the open path, in vanilla's order (`DrawInventory` line numbers in the names).
-pub const STEPS: [(&str, StepState); 23] = [
+pub const STEPS: [(&str, StepState); 24] = [
     ("PvP and team icons (DrawPVPIcons, 41890)", StepState::Drawn),
     ("bestiary button (DrawBestiaryIcon, 41900)", StepState::Drawn),
     ("emote bubbles button (DrawEmoteBubblesButton, 41901)", StepState::Drawn),
@@ -85,7 +85,8 @@ pub const STEPS: [(&str, StepState); 23] = [
     ("chest panel, ChestUI.Draw (42712)", StepState::Drawn),
     ("quick stack to chests button (42745-42760)", StepState::Owed("the ChestStack texture draw is not in trs_ui yet")),
     ("sort button (42771-42796)", StepState::Drawn),
-    ("crafting window, reforge window, guide slot, banner claim (42463-42635, 42594-42635)", StepState::Owed("the reforge text and its item slot (42548-42583), the guide slot (42587-42592), the crafting window and the banner claim (42594-42635): plan 72 items 3 and 4")),
+    ("crafting window, reforge window, guide slot (42463-42635)", StepState::Owed("the reforge text and its item slot (42548-42583), the guide slot (42587-42592), the crafting window's draw (plan 72 item B2: owned counts and the nearby chests are in, the draw call is not)")),
+    ("banner claim window (42594-42635, BannerClaimingUI.cs 89-174 list, 245-302 toggle)", StepState::Owed("plan 72 item B1: the logic (trs_ui banner_claim) and the kind 25 route (trs_client banner_frame) are built; the rows are not drawn, the grid (DrawBannersGrid) is not ported, and the layer does not call them yet")),
 ];
 
 /// The client-kept state of the layer: the coin slots (`CoinSlot`, decision 53), the sort button's and the PvP and menu buttons'
