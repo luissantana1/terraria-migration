@@ -289,6 +289,7 @@ mod tests {
         file.tenth_anniversary_world = true;
         file.more_lightning_seed = true;
         let side = HostSide {
+            bank_coins: [0; 4],
             dungeon_y: 180,
             drunk_world: false,
             remix_world: true,

@@ -52,9 +52,12 @@ pub const TILE_RESPONSE_KIND: u8 = 0x81;
 pub const TILE_RESPONSE_HEADER_BYTES: usize = 28;
 /// One tile on the wire: the 16-byte `TileRecord` (`terraria_rs::tile_grid`), little-endian.
 pub const TILE_RECORD_BYTES: usize = 16;
-/// Plan 72, 10a.4 side block (user decision 2026-12-18): a 148-byte down-frame before each tick's snapshot, kind u8 = 0x82.
+/// Plan 72, 10a.4 side block (user decision 2026-12-18): a down-frame before each tick's snapshot, kind u8 = 0x82. Since 10a.6
+/// follow-up (item 3, no bump): 180 bytes, the four bank coin totals (i64 each) at offset 148 ([`SIDE_BANK_COINS_AT`]).
 pub const SIDE_KIND: u8 = 0x82;
-pub const SIDE_BYTES: usize = 148;
+pub const SIDE_BYTES: usize = 180;
+/// The offset of the four bank coin totals (piggy, safe, forge, void vault) in the side block: i64 LE each, 32 bytes.
+pub const SIDE_BANK_COINS_AT: usize = 148;
 /// Plan 72, 10a.6 side block 2 (user decision 2026-12-18, option C): the banner state, a 1799-byte down-frame after the side
 /// block and before the snapshot, kind u8 = 0x83. Layout: kind, three zero bytes, `claimableBanners` u16 x 293 at offset 4,
 /// the `newBanner` bits x 293 at offset 590 (bit i is byte 590 + i/8, bit i%8; bits 293-295 must be zero), `killCount` i32 x 293
@@ -278,6 +281,9 @@ pub struct HostSide {
     /// The header background values (`moonType`, `worldID`, the tree and cave columns and styles, the ice, jungle and hell
     /// styles, the `setBG` styles when the host sends them (always, live) and the tree-top variations `tree_tops`).
     pub header_bg: HeaderBg,
+    /// The local player's four bank coin totals (piggy, safe, forge, void vault): `Utils.CoinsCount` over `bank..bank4.item`, as
+    /// `ItemSlot.DrawSavings` reads them (plan 72, 10a.6 follow-up item 3). Sent every tick; never negative.
+    pub bank_coins: [i64; 4],
 }
 
 impl HostSide {
@@ -322,6 +328,10 @@ pub fn encode_side(s: &HostSide) -> Vec<u8> {
         b[83..96].copy_from_slice(bg);
     }
     put_i32s(&mut b, 96, &s.header_bg.tree_tops);
+    for (i, c) in s.bank_coins.iter().enumerate() {
+        let at = SIDE_BANK_COINS_AT + 8 * i;
+        b[at..at + 8].copy_from_slice(&c.to_le_bytes());
+    }
     b
 }
 
@@ -336,7 +346,7 @@ fn i32_at(b: &[u8], at: usize) -> i32 {
 }
 
 /// Decodes a side block payload. Rejects any length other than [`SIDE_BYTES`], a kind other than [`SIDE_KIND`], non-zero
-/// reserved bytes (1-3), and a `set_bg` valid byte other than 0 or 1.
+/// reserved bytes (1-3), a `set_bg` valid byte other than 0 or 1, and a negative bank coin total.
 pub fn decode_side(b: &[u8]) -> Result<HostSide, String> {
     if b.len() != SIDE_BYTES {
         return Err(format!("side block of {} bytes, want {SIDE_BYTES}", b.len()));
@@ -360,6 +370,16 @@ pub fn decode_side(b: &[u8]) -> Result<HostSide, String> {
     let mut tree_tops = [0i32; 13];
     for (i, v) in tree_tops.iter_mut().enumerate() {
         *v = i32_at(b, 96 + 4 * i);
+    }
+    let mut bank_coins = [0i64; 4];
+    for (i, c) in bank_coins.iter_mut().enumerate() {
+        let at = SIDE_BANK_COINS_AT + 8 * i;
+        let mut raw = [0u8; 8];
+        raw.copy_from_slice(&b[at..at + 8]);
+        *c = i64::from_le_bytes(raw);
+        if *c < 0 {
+            return Err(format!("side block bank coin total {i} is negative ({c})"));
+        }
     }
     let header_bg = HeaderBg {
         tree_tops,
@@ -385,6 +405,7 @@ pub fn decode_side(b: &[u8]) -> Result<HostSide, String> {
         more_lightning_seed: flag(6),
         no_lightning_seed: flag(7),
         header_bg,
+        bank_coins,
     })
 }
 
@@ -1050,7 +1071,7 @@ mod tests {
         assert!(encode_tile_response(&short).is_err());
     }
 
-    /// A side block with every field set to a value of its own (the flags mixed, set_bg and tree tops non-zero).
+    /// A side block with every field set to a value of its own (the flags mixed, set_bg and tree tops non-zero, the bank totals set).
     fn sample_side() -> HostSide {
         HostSide {
             dungeon_y: -40,
@@ -1075,13 +1096,15 @@ mod tests {
                 set_bg: Some([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]),
                 tree_tops: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32],
             },
+            bank_coins: [1_000_005, 20_000, 0, 300],
         }
     }
 
     #[test]
-    fn side_block_layout_is_148_bytes_with_the_offsets_of_the_plan() {
+    fn side_block_layout_is_180_bytes_with_the_offsets_of_the_plan() {
         let b = encode_side(&sample_side());
-        assert_eq!(SIDE_BYTES, 148);
+        assert_eq!(SIDE_BYTES, 180);
+        assert_eq!(SIDE_BANK_COINS_AT, 148);
         assert_eq!(b.len(), SIDE_BYTES);
         assert_eq!(b[0], 0x82);
         assert_eq!(&b[1..4], &[0, 0, 0]);
@@ -1095,6 +1118,10 @@ mod tests {
         assert_eq!(&b[83..96], &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
         assert_eq!(&b[96..100], &20i32.to_le_bytes());
         assert_eq!(&b[144..148], &32i32.to_le_bytes());
+        assert_eq!(&b[148..156], &1_000_005i64.to_le_bytes(), "piggy");
+        assert_eq!(&b[156..164], &20_000i64.to_le_bytes(), "safe");
+        assert_eq!(&b[164..172], &0i64.to_le_bytes(), "forge");
+        assert_eq!(&b[172..180], &300i64.to_le_bytes(), "void vault");
     }
 
     #[test]
@@ -1111,7 +1138,11 @@ mod tests {
     #[test]
     fn side_block_decode_rejects_bad_length_kind_reserved_and_set_bg_byte() {
         let good = encode_side(&sample_side());
-        assert!(decode_side(&good[..147]).unwrap_err().contains("147"));
+        assert!(decode_side(&good[..179]).unwrap_err().contains("179"));
+        assert!(decode_side(&good[..147]).unwrap_err().contains("147"), "the old 148-byte block is refused");
+        let mut negative = good.clone();
+        negative[156..164].copy_from_slice(&(-1i64).to_le_bytes());
+        assert!(decode_side(&negative).unwrap_err().contains("bank coin total 1"));
         let mut long = good.clone();
         long.push(0);
         assert!(decode_side(&long).is_err());

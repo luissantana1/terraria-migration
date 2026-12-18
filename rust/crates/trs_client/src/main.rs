@@ -783,6 +783,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     &snap.ui,
                                     &trs_client::reforge_frame::ReforgeFacts {
                                         npc_shop: sec.npc_shop,
+                                        // The savings line's four bank totals: the side block of the tick (plan 72, 10a.6 item 3).
+                                        savings_bank: sim.as_ref().and_then(|s| s.side()).map(|x| x.bank_coins).unwrap_or([0; 4]),
                                         mouse: [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32],
                                         mouse_left: hud_screen.mouse_left,
                                         mouse_left_release: hud_screen.mouse_left_release,

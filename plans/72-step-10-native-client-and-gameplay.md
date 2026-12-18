@@ -2392,7 +2392,6 @@ single-player (the rows it covers are then removed from this table in that sub-s
 | 1 | Net mode gates (`netMode == 2` / `!= 2` / `== 0` / `!= 0`; the pristine counts are in section 1 of "Host as single-player (linked) status") | netMode 2: the server branches run (sync, packets, `NetMessage.SendData` sends) | netMode 0: local branches, `SendData` returns at once | 10b (the sub-step that owns each path) |
 | 2 | Local player ownership | slot 0 is local for the tick (`Main.myPlayer` 0), so owner-only code runs for slot 0; `NPC.cs` 82264 (`netMode == 0 && owner == myPlayer`) stays false | netMode 0 and myPlayer 0: owner-only code runs for slot 0 in both `netMode == 0 || Owner == myPlayer` and the NPC branch | 10b-1 (owner scope) |
 | 3 | Item reservation (`WorldItem.cs` 139) | reserved to slot 0 under the scope (was 255 outside it) | reserved to slot 0 | done in effect by the scope; re-check at 10b-1 |
-| 5 | Reforge savings and owner's bank totals (10a.6) | the savings line shows the four bank totals only while a bank or shop is open (the v53 block is zero otherwise) | `ItemSlot.DrawSavings` draws the owner's totals whenever the reforge window is open | 10a.7 or a snapshot decision (a bump needs the user's OK) |
 | 4 | Enemy spawning | spawns run through the server path, gated by the synthetic player's nearness; no client-side spawn bookkeeping | spawns near the local player, local spawn branches | 10b (NPC spawn) |
 | 5 | Time, weather, events (`UpdateTime`, `UpdateWeather`, `UpdateInvasion`, `SkipToTime`, slime rain start/stop) | netMode 2 sync branches run; the local `SkyManager` branches do not | netMode 0 local branches | 10b-4 (time/weather) |
 | 6 | Chat and commands (`DoUpdate_HandleChat`) | netMode 2 path (chat goes to the server, no local `ChatManager.Commands`) | netMode 0: `ChatManager.Commands` runs locally | 10b (chat) |
@@ -2530,7 +2529,7 @@ User decision (Part A, A1): every down-frame gets an explicit type byte, so no f
 |---|---|---|---|
 | 0x80 `SNAP_KIND` | snapshot (last in the tick) | 9 + dump | type u8, tick u64 LE (the sim tick), then the v60 dump (unchanged). Was 8 + dump with no type (10a.1 to 10a.6 A1). |
 | 0x81 | tile response (answer to a tile request, 10a.4) | 28 + 16 x w x h | unchanged (`host_link::encode_tile_response`) |
-| 0x82 `SIDE_KIND` | side block (10a.4) | 148 | unchanged |
+| 0x82 `SIDE_KIND` | side block (10a.4; 180 since the 10a.6 follow-up, item 3) | 180 | the four bank coin totals i64 x 4 at offset 148 (follow-up item 3) |
 | 0x83 `BANNER_KIND` | banner block (10a.6 item 1) | 1799 | unchanged |
 | 0x84 `NEARBY_KIND` | nearby chests block (10a.6 A2) | 8 + sum(12 + 268 x rows) | see "10a.6 A2" below |
 
@@ -2745,4 +2744,30 @@ stays 928), CALL 866 op 26 (`SLOT_FX_QUICK_STACK`). No input bit, no snapshot ch
   (or the rewriter route), which the user has not asked for in this batch; flagged as a decision for the parent.
 Checks: `cargo test --release --lib -p terraria_rs` 2007 passed (includes 9 claim, 8 quick stack, and the guard moves);
 `-p trs_client` 317 passed; `-p trs_ui` 1288 passed, 4 ignored; `tools/build-server.sh` csc 0 errors (warnings 710).
+
+**Item 3: savings totals in the side block (DONE; no bump, v60 stays; accepted difference row 5 dropped).** User decision 3: the four
+bank coin totals ride the 0x82 side block EVERY tick, so the reforge savings line shows them with no bank or shop open.
+
+Side block 0x82 layout (payload; the transport adds the u32 length), now 180 bytes (`SIDE_BYTES`, C# `SideBytes`):
+
+| Payload offset | Size | Field |
+|---|---|---|
+| 0-147 | 148 | unchanged (kind 0x82, dungeon_y, flags, header background, setBG, tree tops at 96) |
+| 148 | 8 | bank coin total 0 (piggy): i64 LE, `Utils.CoinsCount` over `player.bank.item` |
+| 156 | 8 | bank coin total 1 (safe): `bank2.item` |
+| 164 | 8 | bank coin total 2 (defender's forge): `bank3.item` |
+| 172 | 8 | bank coin total 3 (void vault): `bank4.item` |
+
+- C# writer: `HostTransport.BuildSide` (`csharp/common/PortDiag/HostTransport.cs`): the local player's banks (`Main.myPlayer`), summed as
+  `ItemSlot.DrawSavings` does (pristine `UI/ItemSlot.cs` 3732-3735: `Utils.CoinsCount` per bank, the four summed; zero with no player).
+  Managed read, not the native store: the value is what vanilla's savings line reads.
+- Client: `host_link::{SIDE_BYTES (180), SIDE_BANK_COINS_AT (148), HostSide::bank_coins}`; `decode_side` rejects a negative total and any
+  other length (the old 148-byte block is refused). `reforge_frame::ReforgeFacts::savings_bank` (from `main.rs`, the tick's side block) ->
+  `ReforgeInput::savings_bank` -> `inventory_layer` (the reforge savings line's `savings_panel` now reads `g.reforge.savings_bank`, not the
+  open container's `bank_coins`). The snapshot's `bank_coins` (v53, `ContainerSection`) is unchanged: it still feeds the bank and shop panels.
+- Examples: `host_loop` reports the side block as 180 B and the last bank totals (`last side bank totals: piggy ..`).
+- Tests: `host_link` layout (the four totals at 148-179), round trip, rejects (179 and 147 bytes, a negative total);
+  `reforge_frame::the_savings_line_reads_the_side_block_totals_with_no_bank_open`; `trs_client` lib 318 passed, `trs_ui` lib 1288 passed.
+- Owed: a live check with a bank that holds coins (the sandbox world has none, so the live run shows zeros; the value check is the unit
+  tests and a managed read of the same banks).
 

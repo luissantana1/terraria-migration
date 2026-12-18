@@ -25,6 +25,8 @@ pub fn guide_item(ui: &UiSection) -> ItemRecord {
 pub struct ReforgeFacts {
     /// `InReforgeMenu`: the window is open (caller; false until the menu can be opened, 10a.11).
     pub in_menu: bool,
+    /// The bank coin totals of the side block (the savings line's; zeros with no block).
+    pub savings_bank: [i64; 4],
     /// `InGuideCraftMenu`: the guide's craft window is open (caller).
     pub in_guide_craft_menu: bool,
     /// `npcShop` (the open container section's `npc_shop`).
@@ -45,6 +47,7 @@ impl Default for ReforgeFacts {
     fn default() -> Self {
         ReforgeFacts {
             in_menu: false,
+            savings_bank: [0; 4],
             in_guide_craft_menu: false,
             npc_shop: 0,
             discount_available: false,
@@ -64,6 +67,7 @@ pub fn reforge_input(ui: &UiSection, f: &ReforgeFacts) -> ReforgeInput {
     let item = reforge_item(ui);
     ReforgeInput {
         in_menu: f.in_menu,
+        savings_bank: f.savings_bank,
         menu_must_close: ui.chest != -1 || f.npc_shop != 0 || ui.talk_npc == -1 || f.in_guide_craft_menu,
         mouse: f.mouse,
         ignore_mouse_interface: f.ignore_mouse_interface,
@@ -89,6 +93,16 @@ mod tests {
         ui.talk_npc = talk_npc;
         ui.reforge = ItemRow { list: 14, slot: 0, rec: ItemRecord { type_, value, stack, ..ItemRecord::default() }, color: [0; 4] };
         ui
+    }
+
+    #[test]
+    fn the_savings_line_reads_the_side_block_totals_with_no_bank_open() {
+        // Item 3 (plan 72, 10a.6 follow-up): the four bank totals come from the side block every tick, so the savings line has
+        // them with no chest and no shop open (the facts carry them; the default is zeros).
+        let ui = ui_with(-1, 3, 5, 100, 2);
+        let f = ReforgeFacts { in_menu: true, savings_bank: [1_000_005, 20_000, 0, 300], ..ReforgeFacts::default() };
+        assert_eq!(reforge_input(&ui, &f).savings_bank, [1_000_005, 20_000, 0, 300]);
+        assert_eq!(reforge_input(&ui, &ReforgeFacts::default()).savings_bank, [0; 4]);
     }
 
     #[test]

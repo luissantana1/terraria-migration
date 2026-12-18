@@ -97,7 +97,7 @@ pub const STEPS: [(&str, StepState); 24] = [
     ("chest panel, ChestUI.Draw (42712)", StepState::Drawn),
     ("quick stack to chests button (42745-42760)", StepState::Drawn),
     ("sort button (42771-42796)", StepState::Drawn),
-    ("crafting window, reforge window, guide slot (42463-42635)", StepState::Owed("drawn: the crafting window (visible is the caller's, 10a.11), the reforge text, savings and slot 5, the guide slot 7 with its air and requirement lines; owed: the guide name line (Lang.inter[21] + the item name: no item-name source in the layer facts, 10a.7), the station requirement lines (Lang.GetMapObjectName: the map legend names are not in trs_lang), the slot clicks (ItemSlot.Handle for 5 and 7, 10a.7), and the savings totals outside a bank or shop (the snapshot sends them only while one is open)")),
+    ("crafting window, reforge window, guide slot (42463-42635)", StepState::Owed("drawn: the crafting window (visible is the caller's, 10a.11), the reforge text, savings and slot 5, the guide slot 7 with its air and requirement lines; owed: the guide name line (Lang.inter[21] + the item name: no item-name source in the layer facts, 10a.7), the station requirement lines (Lang.GetMapObjectName: the map legend names are not in trs_lang), the slot clicks (ItemSlot.Handle for 5 and 7, 10a.7), the savings totals are read from the side block (every tick)")),
     ("banner claim window: list, toggle and grid (42594-42635, BannerClaimingUI.cs 89-174, 245-302, 330-510)", StepState::Drawn),
 ];
 
@@ -597,7 +597,8 @@ pub fn draw_inventory(
             let mt = g.mouse_text_colour;
             let label = trs_ui::reforge_panel::reforge_label(c.inter, rf.has_item);
             if rf.has_item {
-                let bank = cont.map(|k| k.section.bank_coins).unwrap_or([0; 4]);
+                // The four bank totals come from the side block every tick (item 3), so the line shows them with no bank or shop open.
+                let bank = g.reforge.savings_bank;
                 let savings_label = c.inter.get(66).map(String::as_str).unwrap_or("");
                 trs_ui::inworld::savings_panel(batch, assets, fonts, savings_label, 180.0, 258.0, bank, true, mt, 255, [0; 3], &mut state.coin)?;
                 let price_text = trs_ui::reforge_panel::reforge_savings_text(c.inter, rf.savings, mt);

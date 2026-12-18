@@ -20,7 +20,9 @@ namespace Terraria.PortDiag;
 //     caveBackStyle[4], iceBackStyle, jungleBackStyle, hellBackStyle (i32 each), and setBG[13] as u8 (the raw styles of
 //     WorldGen.treeBG1, corruptBG, jungleBG, snowBG, hallowBG, crimsonBG, desertBG, oceanBG, mushroomBG, underworldBG,
 //     treeBG2, treeBG3, treeBG4 in that order), then WorldGen.TreeTops' 13 variations (i32 each, at offset 96). All little-endian; the offsets are in plan 72 ("10a.4 side block layout").
-//     The client takes it by its type byte (0x82); its length (148) is checked by the decoder.
+//     Since 10a.6 follow-up (item 3, no bump): 180 bytes; the four bank coin totals at offset 148 (i64 LE each: piggy, safe, forge,
+//     void vault; `Utils.CoinsCount` over the local player's bank..bank4 items, as ItemSlot.DrawSavings reads them).
+//     The client takes it by its type byte (0x82); its length (180) is checked by the decoder.
 //   down (host to client), banner block (plan 72, 10a.6 side block 2, user decision 2026-12-18), one per tick BEFORE the snapshot and
 //     after the side block: a 1799-byte payload, kind u8 = 0x83 (BannerKind): 3 zero bytes, claimableBanners u16 x 293 (offset 4),
 //     the newBanner bits x 293 (offset 590), killCount i32 x 293 (offset 627). Layout and cites: plan 72 "## 10a.6 side block 2".
@@ -82,7 +84,9 @@ internal static class HostTransport
 	internal const int MaxRequestsPerTick = 64;
 	// Plan 72, 10a.4 side block (layout in the header comment and plan 72 "10a.4 side block layout").
 	internal const byte SideKind = 0x82;
-	internal const int SideBytes = 148;
+	// 180 since 10a.6 follow-up (item 3): the four bank coin totals (i64 each) at offset 148 (SideBankAt), every tick.
+	internal const int SideBytes = 180;
+	internal const int SideBankAt = 148;
 	// Plan 72, 10a.6 side block 2 (user decision 2026-12-18, option C): the banner state, a down-frame before the snapshot,
 	// kind 0x83, 1799-byte payload (layout in plan 72 "## 10a.6 side block 2 and kind 25 (status)").
 	internal const byte BannerKind = 0x83;
@@ -303,6 +307,15 @@ internal static class HostTransport
 		for (int i = 0; i < bg.Length; i++) b[o + 83 + i] = (byte)bg[i];
 		// WorldGen.TreeTops' variations (TreeTopsInfo.GetTreeStyle, 13 areas): randomised at run time, so sent every tick.
 		for (int i = 0; i < 13; i++) WriteI32(b, o + 96 + 4 * i, WorldGen.TreeTops.GetTreeStyle(i));
+		// The four bank coin totals (item 3): the local player's bank..bank4, Utils.CoinsCount over each bank's items (present rows
+		// only, as the native store sums them). Zero with no player.
+		Player sp = Main.player != null && Main.myPlayer >= 0 && Main.myPlayer < Main.player.Length ? Main.player[Main.myPlayer] : null;
+		Item[][] banks = sp == null ? null : new Item[][] { sp.bank.item, sp.bank2.item, sp.bank3.item, sp.bank4.item };
+		for (int i = 0; i < 4; i++)
+		{
+			long total = banks == null ? 0 : Utils.CoinsCount(out bool overflow, banks[i]);
+			WriteI64(b, o + SideBankAt + 8 * i, total);
+		}
 		return b;
 	}
 
@@ -589,6 +602,7 @@ internal static class HostTransport
 
 	private static void WriteU32(byte[] b, int o, uint v) { b[o] = (byte)v; b[o + 1] = (byte)(v >> 8); b[o + 2] = (byte)(v >> 16); b[o + 3] = (byte)(v >> 24); }
 	private static void WriteI32(byte[] b, int o, int v) { WriteU32(b, o, (uint)v); }
+	private static void WriteI64(byte[] b, int o, long v) { WriteU32(b, o, (uint)v); WriteU32(b, o + 4, (uint)(v >> 32)); }
 
 	// Reads exactly n bytes (partial reads are looped). A timeout or a closed or failed client ends the host.
 	private static byte[] ReadExact(int n)

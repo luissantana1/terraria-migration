@@ -104,6 +104,9 @@ pub fn reforge_coins(price: i64) -> ReforgeCoins {
 pub struct ReforgeInput {
     /// `InReforgeMenu`: the block draws only then.
     pub in_menu: bool,
+    /// The owner's four bank coin totals (piggy, safe, forge, void vault) for the savings line: the side block's, sent every tick
+    /// (plan 72, 10a.6 follow-up item 3; `ItemSlot.DrawSavings` reads the same banks).
+    pub savings_bank: [i64; 4],
     /// `chest != -1 || npcShop != 0 || talkNPC == -1 || InGuideCraftMenu`: the menu closes (the panel reports it).
     pub menu_must_close: bool,
     /// `Main.mouseX`, `mouseY` (screen pixels).
