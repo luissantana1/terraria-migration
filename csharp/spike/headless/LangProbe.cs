@@ -8,6 +8,7 @@
 //   tables_init.tsv   the same table after Lang.InitializeLegacyLocalization (the name caches create missing keys, vanilla's GetText)
 //   idfields.tsv      the static fields of ItemID, NPCID, ProjectileID, BuffID, PrefixID, EmoteID with their type and value
 //   names.tsv         ItemID/NPCID.FromNetId for the negative net ids, Lang.GetItemName, GetNPCName, GetProjectileName, GetBuffName, GetBuffDescription, prefix, emoji, per id
+//   maplegend.tsv     the map legend names (tile, style, text), Lang.GetMapObjectName per MapHelper.TileToLookup (plan 72 item 4)
 //   battery.tsv       one line per operation of LANG_BATTERY (see the list below)
 // Values are escaped (see Esc): backslash, newline, carriage return and tab are written as \\ \n \r \t, other controls as \uXXXX.
 // Line prefix: none. Each file is UTF-8 without BOM.
@@ -20,6 +21,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using Terraria.GameContent.UI;
+using Terraria.Map;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.Utilities;
@@ -187,6 +189,20 @@ public static class LangProbeProgram
 		for (int i = -1000; i < 0; i++) names.Add("itemnet\t" + i + "\t" + ItemID.FromNetId((short)i));
 		for (int i = -65; i < 0; i++) names.Add("npcnet\t" + i + "\t" + NPCID.FromNetId(i));
 		Write(Path.Combine(outDir, "names.tsv"), names);
+
+		// Plan 72, 10a.6 follow-up (item 4, user decision 4): the map legend (Lang.GetMapObjectName) per tile and option, after
+		// MapHelper.Initialize (its last call is Lang.BuildMapAtlas, which fills the legend). One line per non-empty name:
+		// tile, style (the option; MapHelper.TileToLookup(tile, style) is the legend index), the escaped text.
+		MapHelper.Initialize();
+		var legend = new List<string>();
+		int[] optionCounts = (int[])typeof(MapHelper).GetField("tileOptionCounts", BindingFlags.Public | BindingFlags.Static).GetValue(null);
+		for (int tile = 0; tile < optionCounts.Length; tile++)
+			for (int style = 0; style < optionCounts[tile]; style++)
+			{
+				string text = Lang.GetMapObjectName(MapHelper.TileToLookup(tile, style));
+				if (!string.IsNullOrEmpty(text)) legend.Add(tile + "\t" + style + "\t" + Esc(text));
+			}
+		Write(Path.Combine(outDir, "maplegend.tsv"), legend);
 
 		if (!string.IsNullOrEmpty(battery)) RunBattery(battery, Path.Combine(outDir, "battery.tsv"));
 	}

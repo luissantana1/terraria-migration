@@ -2771,3 +2771,31 @@ Side block 0x82 layout (payload; the transport adds the u32 length), now 180 byt
 - Owed: a live check with a bank that holds coins (the sandbox world has none, so the live run shows zeros; the value check is the unit
   tests and a managed read of the same banks).
 
+**Item 4: station names (DONE; generated table, gitignored; the ore finder wired too).** User decision 4: the map legend names from the
+game install, regenerated locally like the culture table.
+
+- Generator: `tools/gen-map-legend.sh` builds the lang probe (`tools/build-lang-probe.sh`), copies the staged `runtime/` into a
+  scratch folder (HOME and the saves are scratch too), runs the probe there (`LANG_OUT`, `SDL_VIDEODRIVER=offscreen`), and copies its
+  `maplegend.tsv` to `rust/crates/trs_lang/src/map_legend.tsv` (gitignored: `.gitignore`). The probe (`csharp/spike/headless/LangProbe.cs`,
+  new `maplegend.tsv`) calls `MapHelper.Initialize()` (its last call is `Lang.BuildMapAtlas`) and writes `Lang.GetMapObjectName` for every
+  tile and option (`MapHelper.TileToLookup(tile, option)`), one line per non-empty name: tile, option, escaped text. This run: 454 names.
+- Loader: `trs_lang::map_legend` (`MapLegend::parse`, `name(tile, option)`, `built_in()`, `tables_present()`); `trs_lang/build.rs` copies
+  the table into `OUT_DIR` or writes an empty file (the culture table's pattern). Vanilla's `Recipe.GetRequiredTileName` is
+  `required_tile_name` (option 1 for the altar, tile 26, in a crimson world: `trs_client` reads `WorldGen.crimson` from the snapshot's event
+  flags, `SNAP_EVENT_CRIMSON`).
+- Fallback (clean build, no table): `built_in()` is `None`; the station name is the placeholder `(station)` and the ore name is `(ore)`
+  (`STATION_PLACEHOLDER`, `ORE_PLACEHOLDER`). Stated here so it is not mistaken for a vanilla name.
+- Station line: `crafting_frame::recipe_requirements_text(inter, entry, explicit_none, legend, crimson)` now returns `String` (the station
+  first, then water, honey, lava, snow, graveyard, torch god's favour, as `Main.GetRecipeRequirementsText`); the guide slot draws it for every
+  focused recipe (`inventory_layer`).
+- Ore finder: `info_text` row 10 composes `GameUI.OreDetected` with the ore's legend name (`ore_detected_text`); Main.cs 48030 uses
+  `TileToLookup(num10, baseOption)` where `num10` is the tile at the best ore position and `baseOption` 0 for an ore (ores have one option);
+  the port uses `best_ore_type` as the tile (the same tile for a real ore position).
+- Tests: `trs_lang` `map_legend` 5 (fixture parse and escapes, malformed dumps, altar options, the placeholder, the built-in table when it is
+  present; skipped when absent); `trs_client` `requirement_text` 5 and `info_text` (the ore line from a fixture; placeholder). Counts in the
+  final report.
+- Owed: the guide's name line (`Lang.inter[21]` plus the item name, 10a.7 as before); the ore's tile style for a non-ore (not needed for
+  ores).
+- `tools/gen-sound-effects.py` was rerun after the C# edits of items 1-3 (746 sites, 24 manual); only the source hash in the header of
+  `sound_effects_gen.rs` changed; `--check` matches; `trs_client` sound tests 17 passed; no test cite moved.
+

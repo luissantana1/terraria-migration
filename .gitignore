@@ -62,3 +62,6 @@ __pycache__/
 
 # The Mono collation tables dumped from the staged runtime (tools/gen-culture-collation.sh): derived from the game, never committed.
 /rust/crates/trs_ui/src/culture_collation.bin
+
+# The map legend names dumped from the staged runtime (tools/gen-map-legend.sh): derived from the game, never committed.
+/rust/crates/trs_lang/src/map_legend.tsv

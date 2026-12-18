@@ -14,6 +14,7 @@ pub mod data;
 pub mod format;
 pub mod json;
 pub mod manager;
+pub mod map_legend;
 pub mod names;
 pub mod network;
 pub mod variable;

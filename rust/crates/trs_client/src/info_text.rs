@@ -5,9 +5,9 @@
 //!
 //! Lines NOT composed here (they return `None`, so the layer draws the icon and no text): the fish finder while a bobber is out
 //! (vanilla keeps `displayedFishingInfo`, a client value not in the snapshot), the stopwatch (its speed comes from the player's
-//! movement history, not in the snapshot), the DPS meter (the hit damage feed is not in the snapshot), the ore finder's name
-//! (`Lang.GetMapObjectName` of the tile's lookup, not ported) and the jar of souls' kill line (`BannerSystem.BannerToNPC` and
-//! `GetKillCount`, not ported). These are the named gaps of the layer's status in plan 72.
+//! movement history, not in the snapshot), the DPS meter (the hit damage feed is not in the snapshot) and the jar of souls' kill
+//! line (`BannerSystem.BannerToNPC` and `GetKillCount`, not ported). These are the named gaps of the layer's status in plan 72.
+//! The ore finder's name is the map legend's (`trs_lang::map_legend`, plan 72 10a.6 follow-up item 4).
 
 use std::collections::BTreeMap;
 
@@ -198,6 +198,12 @@ fn fmt1(template: &str, arg: impl std::fmt::Display) -> String {
     template.replace("{0}", &arg.to_string())
 }
 
+/// `Language.GetTextValue("GameUI.OreDetected", Lang.GetMapObjectName(...))` (Main.cs 48030): the template with the ore's legend name
+/// (the placeholder when the generated table is absent).
+pub fn ore_detected_text(template: &str, legend: Option<&trs_lang::map_legend::MapLegend>, tile: i32) -> String {
+    fmt1(template, trs_lang::map_legend::ore_text(legend, tile))
+}
+
 /// The weather line's text (Main.cs 47883-47935): the kind, then the wind (east for a negative wind, west for a positive one), and
 /// the sandstorm (its text replaces the line when `GlobalTimeWrappedHourly % 10 >= 5`) with " +" while it happens.
 pub fn weather_text(t: &InfoTexts, line: WeatherLine) -> String {
@@ -285,10 +291,10 @@ pub fn info_other(
             let speed = stopwatch_speed(&mut kept.speed_slice, [row.velocity_x, row.velocity_y], mount_43, p.wet != 0, p.honey_wet != 0);
             text(fmt1(&t.get("GameUI.Speed"), round_half_even(speed) as i64), false, false)
         }
-        // Ore finder (Main.cs 48012 and 48030): none, or the ore's name (not composed).
+        // Ore finder (Main.cs 48012 and 48030): none, or `GameUI.OreDetected` with the ore's legend name (item 4 of plan 72's follow-up).
         10 => match ore_line(&snap.world) {
             OreLine::None => text(t.get("GameUI.NoTreasureNearby"), true, false),
-            OreLine::Found { .. } => None,
+            OreLine::Found { ore_type, .. } => text(ore_detected_text(&t.get("GameUI.OreDetected"), trs_lang::map_legend::built_in(), ore_type), false, false),
         },
         // Critter guide (Main.cs 48067 and 48076-48080): none, or the NPC's name (gold for the gold critters).
         11 => match critter_guide(&mut kept.critter, &snap.entities, center) {
@@ -334,6 +340,13 @@ mod tests {
     fn fmt1_replaces_the_argument() {
         assert_eq!(fmt1("{0}' East", 12), "12' East");
         assert_eq!(fmt1("Fishing Power {0}", -3), "Fishing Power -3");
+    }
+
+    #[test]
+    fn the_ore_line_names_the_ore_from_the_legend() {
+        let l = trs_lang::map_legend::MapLegend::parse("6\t0\tIron\n").unwrap();
+        assert_eq!(ore_detected_text("{0} detected", Some(&l), 6), "Iron detected");
+        assert_eq!(ore_detected_text("{0} detected", None, 6), format!("{} detected", trs_lang::map_legend::ORE_PLACEHOLDER));
     }
 
     #[test]

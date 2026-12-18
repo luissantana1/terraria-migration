@@ -800,7 +800,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             // The crafting facts (plan 72, 10a.6 item 4): the book, the strings, the nearby block (kept by the link), the stations and the zones.
                             let nearby: &[terraria_rs::sim::nearby::NearbyChest] = sim.as_ref().and_then(|s| s.nearby()).unwrap_or(&[]);
                             let cr = match (craft_book.as_ref(), craft_inter.as_ref()) {
-                                (Some(book), Some(inter)) => Some(trs_client::crafting_frame::CraftFacts { book, inter, nearby, stations: &snap.stations, zones: pf.zones }),
+                                (Some(book), Some(inter)) => Some(trs_client::crafting_frame::CraftFacts { book, inter, nearby, stations: &snap.stations, zones: pf.zones, crimson: snap.world.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_CRIMSON != 0 }),
                                 _ => None,
                             };
                             match trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, cont.as_ref(), bn.as_ref(), cr.as_ref(), hud_screen.ui_scale) {

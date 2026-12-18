@@ -97,7 +97,7 @@ pub const STEPS: [(&str, StepState); 24] = [
     ("chest panel, ChestUI.Draw (42712)", StepState::Drawn),
     ("quick stack to chests button (42745-42760)", StepState::Drawn),
     ("sort button (42771-42796)", StepState::Drawn),
-    ("crafting window, reforge window, guide slot (42463-42635)", StepState::Owed("drawn: the crafting window (visible is the caller's, 10a.11), the reforge text, savings and slot 5, the guide slot 7 with its air and requirement lines; owed: the guide name line (Lang.inter[21] + the item name: no item-name source in the layer facts, 10a.7), the station requirement lines (Lang.GetMapObjectName: the map legend names are not in trs_lang), the slot clicks (ItemSlot.Handle for 5 and 7, 10a.7), the savings totals are read from the side block (every tick)")),
+    ("crafting window, reforge window, guide slot (42463-42635)", StepState::Owed("drawn: the crafting window (visible is the caller's, 10a.11), the reforge text, savings and slot 5, the guide slot 7 with its air and requirement lines; owed: the guide name line (Lang.inter[21] + the item name: no item-name source in the layer facts, 10a.7), the slot clicks (ItemSlot.Handle for 5 and 7, 10a.7), the savings totals are read from the side block (every tick)")),
     ("banner claim window: list, toggle and grid (42594-42635, BannerClaimingUI.cs 89-174, 245-302, 330-510)", StepState::Drawn),
 ];
 
@@ -646,11 +646,11 @@ pub fn draw_inventory(
                 trs_ui::textdraw::draw_string(batch, fonts, FontId::MouseText, &units, [gx + 50.0, gy + 12.0], [mt; 4], [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
             } else {
                 // The name line (`Lang.inter[21]` and `guideItem.Name`) is owed: the item name source is not on the facts (10a.7).
-                // The requirements line is drawn for a recipe with no station; a station needs `Lang.GetMapObjectName` (owed).
                 let focus = state.crafting_pips.focus;
                 let n = t.inventory.len().min(INVENTORY_SLOTS);
                 let entry = recipe_frame(c, &t.inventory[..n]).ok().and_then(|rf| rf.available.get(focus).copied()).and_then(|i| c.book.entries.get(i));
-                let line = entry.and_then(|e| crate::crafting_frame::recipe_requirements_text(c.inter, e, true));
+                // The station's name is the map legend's (trs_lang::map_legend, generated from the runtime; a placeholder without it).
+                let line = entry.map(|e| crate::crafting_frame::recipe_requirements_text(c.inter, e, true, trs_lang::map_legend::built_in(), c.crimson));
                 if let Some(text) = line {
                     let units: Vec<u16> = text.encode_utf16().collect();
                     trs_ui::textdraw::draw_string(batch, fonts, FontId::MouseText, &units, [gx + 50.0, gy + 24.0], [mt; 4], [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
