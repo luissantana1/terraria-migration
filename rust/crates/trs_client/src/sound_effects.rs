@@ -936,12 +936,12 @@ mod tests {
             ("PlayerTeleportCalls.cs:104", Call::Style { style: "Item6", x: PtI(Pt::Floats(2, 3), Axis::X), y: PtI(Pt::Floats(2, 3), Axis::Y), pitch: F(0.0), volume: F(1.0) }),
             // ProjectileEffects.g.cs:81 `PlaySound(SoundID.Item28, projectile.position)`
             ("ProjectileEffects.g.cs:81", Call::Style { style: "Item28", x: PtI(Pt::Position, Axis::X), y: PtI(Pt::Position, Axis::Y), pitch: F(0.0), volume: F(1.0) }),
-            // ProjectileBridge.cs:5108 `PlaySound(4, (int)projectile.position.X, (int)projectile.position.Y, 7)` (kill recipe 26)
-            ("ProjectileBridge.cs:5108", Call::Legacy { ty: I(4), x: PosI(Pt::Position, Axis::X), y: PosI(Pt::Position, Axis::Y), style: I(7), volume: F(1.0), pitch: F(0.0) }),
-            // ProjectileBridge.cs:5405 `PlaySound(4, (int)projectile.Center.X, (int)projectile.Center.Y, 19)` (kill recipe 79)
-            ("ProjectileBridge.cs:5405", Call::Legacy { ty: I(4), x: PosI(Pt::Center, Axis::X), y: PosI(Pt::Center, Axis::Y), style: I(19), volume: F(1.0), pitch: F(0.0) }),
-            // ProjectileBridge.cs:3706 `PlaySound(SoundID.Item10, projectile.position)` (scheduler collision, type 116)
-            ("ProjectileBridge.cs:3706", Call::Style { style: "Item10", x: PtI(Pt::Position, Axis::X), y: PtI(Pt::Position, Axis::Y), pitch: F(0.0), volume: F(1.0) }),
+            // ProjectileBridge.cs:5112 `PlaySound(4, (int)projectile.position.X, (int)projectile.position.Y, 7)` (kill recipe 26)
+            ("ProjectileBridge.cs:5112", Call::Legacy { ty: I(4), x: PosI(Pt::Position, Axis::X), y: PosI(Pt::Position, Axis::Y), style: I(7), volume: F(1.0), pitch: F(0.0) }),
+            // ProjectileBridge.cs:5409 `PlaySound(4, (int)projectile.Center.X, (int)projectile.Center.Y, 19)` (kill recipe 79)
+            ("ProjectileBridge.cs:5409", Call::Legacy { ty: I(4), x: PosI(Pt::Center, Axis::X), y: PosI(Pt::Center, Axis::Y), style: I(19), volume: F(1.0), pitch: F(0.0) }),
+            // ProjectileBridge.cs:3709 `PlaySound(SoundID.Item10, projectile.position)` (scheduler collision, type 116)
+            ("ProjectileBridge.cs:3709", Call::Style { style: "Item10", x: PtI(Pt::Position, Axis::X), y: PtI(Pt::Position, Axis::Y), pitch: F(0.0), volume: F(1.0) }),
         ];
         assert_eq!(cases.len(), 20);
         for (cs, want) in cases {
