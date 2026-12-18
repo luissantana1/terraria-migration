@@ -1037,6 +1037,9 @@ pub fn draw_inventory(
     out.drawn.push(STEPS[21].0);
     // The craft hovers of this frame carry to the next frame's fade (`craftingHide` is read before the next frame's draws).
     state.crafting_hide = out.craft_hide;
+    // The window's `visible` (`NewCraftingUI.Visible`, decision 7): the pip toggles open and close it in the click (`Open`/`Close`,
+    // CraftingUI.cs); the next frame's gate reads the new value, as vanilla's next draw does.
+    apply_visible_events(state, &out.pips_events);
     Ok(out)
 }
 
@@ -1110,6 +1113,17 @@ pub fn craft_adj_after_gamepad(adj_y: i32, g: &InventoryGate, chest_or_shop: boo
         adj_y - 132
     } else {
         adj_y
+    }
+}
+
+/// The window's `visible`: `ToggleNewCrafting` flips it and `CloseNewCrafting` clears it (the other events leave it alone).
+pub fn apply_visible_events(state: &mut InventoryState, events: &[trs_ui::crafting_pips::PipsEvent]) {
+    for ev in events {
+        match ev {
+            trs_ui::crafting_pips::PipsEvent::CloseNewCrafting => state.crafting_visible = false,
+            trs_ui::crafting_pips::PipsEvent::ToggleNewCrafting => state.crafting_visible = !state.crafting_visible,
+            _ => {}
+        }
     }
 }
 
@@ -1297,6 +1311,19 @@ mod tests {
         let guide = InventoryGate { in_guide_craft_menu: true, ..g };
         assert_eq!(craft_adj_after_gamepad(60, &guide, false), 60);
         assert_eq!(craft_adj_after_gamepad(60, &gate_for_tests(), false), 60, "no gamepad: no shift");
+    }
+
+    #[test]
+    fn the_window_visible_flag_follows_the_toggle_and_close_events() {
+        use trs_ui::crafting_pips::PipsEvent;
+        let mut st = InventoryState::new();
+        assert!(!st.crafting_visible);
+        apply_visible_events(&mut st, &[PipsEvent::ToggleNewCrafting]);
+        assert!(st.crafting_visible, "the first toggle opens the window");
+        apply_visible_events(&mut st, &[PipsEvent::Sound12, PipsEvent::ChangePipsPage]);
+        assert!(st.crafting_visible, "other events leave it open");
+        apply_visible_events(&mut st, &[PipsEvent::CloseNewCrafting]);
+        assert!(!st.crafting_visible, "a close clears it");
     }
 
     #[test]
