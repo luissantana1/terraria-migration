@@ -261,7 +261,7 @@ pub struct Npcs {
 impl Npcs {
     /// The layer when `TRS_NPCS=1`, else `None`. Its rows are the NPC rows of `TRS_SNAPSHOT_DUMP`.
     pub fn from_env() -> Option<Self> {
-        if std::env::var("TRS_NPCS").ok().as_deref() != Some("1") {
+        if !crate::switches::layer_on("TRS_NPCS", &["1"]) {
             return None;
         }
         let snap = crate::entities::source_snapshot();

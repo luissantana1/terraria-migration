@@ -21,7 +21,7 @@ use trs_world::draw::Area;
 use trs_world::{Tile, World};
 
 use crate::frame::{SimLink, TickSource};
-use crate::host_link::{TileBlock, TileRect, MAX_TILE_SIDE};
+use crate::host_link::{HostSide, TileBlock, TileRect, MAX_TILE_SIDE};
 
 /// Tiles per chunk side.
 pub const CHUNK: i32 = 32;
@@ -153,10 +153,19 @@ impl TileFeed {
     }
 }
 
+/// Plan 72, 10a.4 side block: writes the world header of `side` into `world`, the fields the file path reads (`header_bg`,
+/// `tenth_anniversary_world`, `more_lightning_seed`, `no_lightning_seed`). Called every tick with the tick's block.
+pub fn apply_side(world: &mut World, side: &HostSide) {
+    world.header_bg = side.header_bg.clone();
+    world.tenth_anniversary_world = side.tenth_anniversary_world;
+    world.more_lightning_seed = side.more_lightning_seed;
+    world.no_lightning_seed = side.no_lightning_seed;
+}
+
 /// Opens the live world over the host link (10a.4): one priming tick asks for the world size (a 1 x 1 request), then the world
 /// is sized to the host's and its header scalars come from the priming snapshot (`WorldSnap.world_surface`, `rock_layer`;
-/// the spawn from the UI section's map scalars). The header's other fields (the background styles, the tenth-anniversary
-/// flag and the lightning seeds) are not on the wire yet and keep their defaults.
+/// the spawn from the UI section's map scalars) and its side block (plan 72, 10a.4: the background styles, the tenth-anniversary
+/// flag and the lightning seeds).
 pub fn open_live_world<S: TickSource>(sim: &mut SimLink<S>) -> Result<(World, TileFeed), String> {
     let (_, block) = sim.tick_with(Some(TileRect { x: 0, y: 0, w: 1, h: 1 }))?;
     let block = block.ok_or("the host did not answer the priming tile request")?;
@@ -169,6 +178,9 @@ pub fn open_live_world<S: TickSource>(sim: &mut SimLink<S>) -> Result<(World, Ti
     world.world_surface = snap.world.world_surface;
     world.rock_layer = snap.world.rock_layer;
     world.spawn = (snap.ui.map.spawn_tile[0], snap.ui.map.spawn_tile[1]);
+    if let Some(side) = sim.side() {
+        apply_side(&mut world, side);
+    }
     let mut feed = TileFeed::new(w, h);
     feed.begin_frame();
     feed.apply(&mut world, &block)?;
@@ -250,6 +262,59 @@ mod tests {
         draw_tiles(&file, &DrawEnv::default(), area, true, 0, &mut a);
         draw_tiles(&live, &DrawEnv::default(), area, true, 0, &mut b);
         assert_eq!(a, b);
+    }
+
+    /// Plan 72, 10a.4 side block: a world whose header came over the side block (encoded, decoded, applied) has the same
+    /// header, the same background inputs and the same tile draws as the file world with that header and the same tiles.
+    #[test]
+    fn a_live_header_gives_the_same_background_inputs_as_the_file_header() {
+        use crate::background::{world_ids, BgInputs};
+        use crate::host_link::{decode_side, encode_side};
+        use trs_world::HeaderBg;
+        let header = HeaderBg {
+            world_id: 3,
+            moon_type: 2,
+            tree_x: [10, 20, 30],
+            tree_style: [1, 2, 3, 4],
+            cave_back_x: [5, 6, 7],
+            cave_back_style: [8, 9, 10, 11],
+            ice_back_style: 1,
+            jungle_back_style: 2,
+            hell_back_style: 3,
+            set_bg: Some([0, 1, 2, 3, 4, 5, 6, 7, 1, 0, 2, 1, 0]),
+            tree_tops: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+        };
+        let mut file = varied_world(60, 40);
+        file.header_bg = header.clone();
+        file.tenth_anniversary_world = true;
+        file.more_lightning_seed = true;
+        let side = HostSide {
+            dungeon_y: 180,
+            drunk_world: false,
+            remix_world: true,
+            infected_seed: false,
+            dual_dungeons_seed: true,
+            skyblock_low_tiles: false,
+            tenth_anniversary_world: true,
+            more_lightning_seed: true,
+            no_lightning_seed: false,
+            header_bg: header,
+        };
+        let decoded = decode_side(&encode_side(&side)).unwrap();
+        assert_eq!(decoded, side);
+        let mut live = varied_world(60, 40);
+        apply_side(&mut live, &decoded);
+        assert_eq!(live.header_bg, file.header_bg);
+        assert_eq!(
+            (live.tenth_anniversary_world, live.more_lightning_seed, live.no_lightning_seed),
+            (file.tenth_anniversary_world, file.more_lightning_seed, file.no_lightning_seed)
+        );
+        let ids = world_ids(&file).expect("the file header has setBG");
+        assert_eq!(world_ids(&live), Some(ids.clone()));
+        assert_eq!(BgInputs::from_world(&live, &ids), BgInputs::from_world(&file, &ids));
+        // The scene side: the block's flags as a SceneWorld (the surface from the snapshot's value).
+        let scene = decoded.scene_world(150.0, 250.0, false, false, 9);
+        assert!(scene.remix_world && scene.dual_dungeons_seed && !scene.infected_seed && scene.dungeon_y == 180 && scene.is_there_a_world_surface);
     }
 
     #[test]

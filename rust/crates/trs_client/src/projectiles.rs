@@ -307,7 +307,7 @@ pub struct Projs {
 impl Projs {
     /// The layer when `TRS_PROJ=1`, else `None`.
     pub fn from_env() -> Option<Self> {
-        if std::env::var("TRS_PROJ").ok().as_deref() != Some("1") {
+        if !crate::switches::layer_on("TRS_PROJ", &["1"]) {
             return None;
         }
         let snap = crate::entities::source_snapshot();

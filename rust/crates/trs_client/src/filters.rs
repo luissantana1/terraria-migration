@@ -22,7 +22,7 @@ const TICKS_PER_SECOND: f64 = 60.0;
 const MAX_TICKS_PER_FRAME: u32 = 5;
 
 pub fn enabled() -> bool {
-    matches!(std::env::var("TRS_FILTERS").ok().as_deref(), Some("1") | Some("true"))
+    crate::switches::layer_on("TRS_FILTERS", &["1", "true"])
 }
 
 /// The filter layer: the scene's filters and overlays, their state between ticks and the tick accumulator.

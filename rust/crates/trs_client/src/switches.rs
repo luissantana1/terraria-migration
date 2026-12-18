@@ -1,0 +1,52 @@
+//! Plan 72, 10a.4 side block (user decision 2026-12-18): the defaults of the plan 69 layer switches.
+//!
+//! A linked client (a host link on, `TRS_HOST_PORT` or `TRS_HOST_CMD`) turns the layers on by default: the world, the
+//! entities and the draw layers read the live feed then. The file path (no link) keeps the switches off unless the env var
+//! says otherwise. An env var that is set always wins (`"0"` turns a layer off on a linked client, `"1"` on the file path).
+//! `main.rs` sets the flag once, before the layers are built.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static LINKED: AtomicBool = AtomicBool::new(false);
+
+/// Records whether the client is linked to a host (called once from `main`).
+pub fn set_linked(linked: bool) {
+    LINKED.store(linked, Ordering::Relaxed);
+}
+
+/// Whether the client is linked to a host.
+pub fn linked() -> bool {
+    LINKED.load(Ordering::Relaxed)
+}
+
+/// A layer switch: the env var `name` when it is set (on when its value is one of `accept`), else the linked default.
+pub fn layer_on(name: &str, accept: &[&str]) -> bool {
+    resolve(std::env::var(name).ok().as_deref(), accept, linked())
+}
+
+/// The rule of [`layer_on`] with its inputs given: a set value is on when it is one of `accept`; an unset one takes `linked`.
+pub fn resolve(value: Option<&str>, accept: &[&str], linked: bool) -> bool {
+    match value {
+        Some(v) => accept.contains(&v),
+        None => linked,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve;
+
+    #[test]
+    fn unset_takes_the_link_default_and_a_set_value_wins() {
+        // The file path (not linked): off unless the variable says otherwise, as before.
+        assert!(!resolve(None, &["1"], false));
+        assert!(resolve(Some("1"), &["1"], false));
+        assert!(!resolve(Some("0"), &["1"], false));
+        // Linked: on by default; `0` still turns a layer off.
+        assert!(resolve(None, &["1"], true));
+        assert!(!resolve(Some("0"), &["1"], true));
+        // Filters accept "true" as well.
+        assert!(resolve(Some("true"), &["1", "true"], false));
+        assert!(!resolve(Some("true"), &["1"], false));
+    }
+}

@@ -687,7 +687,7 @@ pub struct Background {
 impl Background {
     /// The layer when `TRS_BG=1`, else `None`.
     pub fn from_env() -> Option<Self> {
-        if !enabled(std::env::var("TRS_BG").ok().as_deref()) {
+        if !crate::switches::layer_on("TRS_BG", &["1"]) {
             return None;
         }
         let (sizes, missing) = load_sheet_sizes();

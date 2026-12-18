@@ -79,7 +79,7 @@ impl WorldView {
             sky_color: [255; 4],
             lit_this_frame: false,
             behind: Vec::new(),
-            paint_passes: std::env::var("TRS_PAINT").as_deref() == Ok("1"),
+            paint_passes: crate::switches::layer_on("TRS_PAINT", &["1"]),
         }
     }
 

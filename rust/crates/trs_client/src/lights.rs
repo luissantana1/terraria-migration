@@ -17,7 +17,7 @@ pub struct EntityLights {
 
 impl EntityLights {
     pub fn from_env() -> Option<Self> {
-        (std::env::var("TRS_ENTITY_LIGHTS").as_deref() == Ok("1")).then_some(EntityLights { last_tick: None, added: 0 })
+        (crate::switches::layer_on("TRS_ENTITY_LIGHTS", &["1"])).then_some(EntityLights { last_tick: None, added: 0 })
     }
 
     /// One frame: when the snapshot is a new update, add its light list; then set the engine's update count.

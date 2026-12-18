@@ -1281,3 +1281,192 @@ Not built. For the user's approval (Q12). The values that `trs_world::scene_metr
 - (b) A snapshot section (v60). A snapshot bump needs the user's OK per CLAUDE.md, and all the snapshot consumers and the layout check change.
 
 Recommendation: (a), because the flags are host-global and the snapshot version stays at 59. Also to decide with it: the header scalars not yet fed (`header_bg`, `tenth_anniversary_world`, the lightning seeds: see `## 10a.4 tile feed status`, Unknowns), which can ride the same side block.
+
+## 10a.4 side block layout (final, 2026-12-18)
+
+User decisions 2026-12-18: carrier (a), a new down-frame kind 0x82 before the snapshot; no snapshot bump; the world header
+fields ride the same block. Built by the 10a.4 side-block agent; the host side is `csharp/common/PortDiag/HostTransport.cs`,
+the client side `rust/crates/trs_client/src/host_link.rs` (`HostSide`), `tile_feed.rs` (`apply_side`), `main.rs`.
+
+**Timing: every tick.** The host sends the block before each tick's snapshot (inside `SendDump`, before the snapshot
+frame head). The values are world constants (set at load or worldgen), so 100 bytes per tick is negligible on localhost,
+and a client that connects late still gets them on its first snapshot. No change-detection or sequence byte.
+
+**Wire.** Down-frame: u32 LE length 148, then the 148-byte payload below. All integers little-endian, no padding.
+
+| Offset | Size | Field | Rust (`HostSide`) | C# source (cite) |
+|---|---|---|---|---|
+| 0 | 1 | kind = 0x82 (`SIDE_KIND`) | (check) | none |
+| 1 | 3 | zero | (check) | none |
+| 4 | 4 | `dungeon_y` i32 | `SceneWorld.dungeon_y` | `Main.dungeonY` (`server/Terraria/Main.cs` 1195) |
+| 8 | 1 | flags (bits below) | see flags | see flags |
+| 9 | 1 | `set_bg_valid` = 1 (the 13 `set_bg` bytes are valid) | `HeaderBg.set_bg` is `Some` | always 1 live |
+| 10 | 1 | `moon_type` u8 | `HeaderBg.moon_type` | `Main.moonType` (Main.cs 1409) |
+| 11 | 4 | `world_id` i32 | `HeaderBg.world_id` | `Main.worldID` (Main.cs 2883, `ActiveWorldFileData.WorldId`) |
+| 15 | 12 | `tree_x[0..3]` i32 | `HeaderBg.tree_x` | `Main.treeX` (Main.cs 669; the first 3) |
+| 27 | 16 | `tree_style[0..4]` i32 | `HeaderBg.tree_style` | `Main.treeStyle` (Main.cs 671) |
+| 43 | 12 | `cave_back_x[0..3]` i32 | `HeaderBg.cave_back_x` | `Main.caveBackX` (Main.cs 673; the first 3) |
+| 55 | 16 | `cave_back_style[0..4]` i32 | `HeaderBg.cave_back_style` | `Main.caveBackStyle` (Main.cs 675) |
+| 71 | 4 | `ice_back_style` i32 | `HeaderBg.ice_back_style` | `Main.iceBackStyle` (Main.cs 677) |
+| 75 | 4 | `jungle_back_style` i32 | `HeaderBg.jungle_back_style` | `Main.jungleBackStyle` (Main.cs 681) |
+| 79 | 4 | `hell_back_style` i32 | `HeaderBg.hell_back_style` | `Main.hellBackStyle` (Main.cs 679) |
+| 83 | 13 | `set_bg[0..13]` u8 | `HeaderBg.set_bg` | the raw styles kept by `WorldGen.setBG` (see below) |
+| 96 | 52 | `tree_tops[0..13]` i32 | `HeaderBg.tree_tops` | `WorldGen.TreeTops.GetTreeStyle(0..13)` (`server/Terraria/GameContent/TreeTopsInfo.cs`, the `_variations` array; randomised at run time, so sent every tick) |
+
+Total 148 bytes (the frame adds the 4-byte length). The 3 bytes at 1-3 and the kind are checked by the decoder: a zero
+reserved byte other than 0 is rejected. (148, not 96: the other agent's `HeaderBg.tree_tops` (file version 211 and later)
+is a header field the tree-top draw reads, so it rides the block too.)
+
+**Flags byte (offset 8), bit by bit (all eight bits used):**
+- bit 0 `drunk_world`: `Main.drunkWorld` (Main.cs 331).
+- bit 1 `remix_world`: `Main.remixWorld` (Main.cs 341).
+- bit 2 `infected_seed`: `Main.infectedSeed` (Main.cs 351).
+- bit 3 `dual_dungeons_seed`: `Main.dualDungeonsSeed` (Main.cs 355).
+- bit 4 `skyblock_low_tiles`: `WorldGen.Skyblock.lowTiles` (WorldGen.cs 3045, class at 3029).
+- bit 5 `tenth_anniversary_world`: `Main.tenthAnniversaryWorld` (Main.cs 335).
+- bit 6 `more_lightning_seed`: `Main.moreLightningSeed` (Main.cs 357).
+- bit 7 `no_lightning_seed`: `Main.noLightningSeed` (Main.cs 359).
+
+**`set_bg` (offset 83, 13 bytes).** `set_bg[bg]` is the style that `WorldGen.setBG(bg, style)` was called with, in the
+file's numbering (`rust/crates/trs_world/src/wld.rs` 244-246). `WorldGen.setBG` (WorldGen.cs 7176-7598) stores the raw
+style into one static per case, so the host reads the statics, in this order:
+`set_bg[0]` = `WorldGen.treeBG1` (4043), `[1]` = `corruptBG` (4051), `[2]` = `jungleBG` (4053), `[3]` = `snowBG` (4055),
+`[4]` = `hallowBG` (4057), `[5]` = `crimsonBG` (4059), `[6]` = `desertBG` (4061), `[7]` = `oceanBG` (4063),
+`[8]` = `mushroomBG` (4065), `[9]` = `underworldBG` (4067), `[10]` = `treeBG2` (4045), `[11]` = `treeBG3` (4047),
+`[12]` = `treeBG4` (4049). Each value is cast to a byte (the file writes a byte per style).
+
+**Not in the block (already in the snapshot or derived):** `raining`, `sandstorm` (v59 snapshot, `WorldSnap`),
+`world_surface`, `rock_layer` (`WorldSnap`, v42), the spawn (map scalars), `game_update_count` (the tick header).
+`is_there_a_world_surface` is computed from `world_surface` (`Main.isThereAWorldSurface`).
+
+**Client handling.** The down stream has no kind byte on the snapshot, so the client tells the block by its length (148)
+together with the kind byte 0x82; a snapshot frame is never that short. `read_snapshot` takes the block (at most one per
+tick; a second is a protocol error) and then the snapshot. `HostSide` is stored on the `SnapshotFrame` of its tick. In
+the live world the header fields are written into `World.header_bg`, `World.tenth_anniversary_world`,
+`World.more_lightning_seed` and `World.no_lightning_seed` every tick (`tile_feed::apply_side`), so the world view and the
+other readers of the header (`background.rs` `from_world`, `world_ids`, `projectiles.rs`, `sound_effects.rs`) see the
+same values as the file path. `SceneWorld` is built from the block (`HostSide::scene_world`).
+
+**Tests.** `host_link` round trip of a full block (every field equal to the input), decode rejects (length, kind byte,
+reserved bytes, a second block in one tick, a bad set_bg valid byte); `tile_feed` test: the world view built
+from the live header and the tiles equals the view built from the file header and the same tiles.
+
+## 10a.4 side block status
+
+Built 2026-12-18 (Haiku build agent, side-block part). Layout: `## 10a.4 side block layout (final, 2026-12-18)` above
+(148-byte down-frame, kind 0x82, before each snapshot, every tick; no snapshot bump, no input or tile-frame change).
+
+**Files**
+- `csharp/common/PortDiag/HostTransport.cs`: `BuildSide` (every field read from the managed statics, cites in the layout
+  table), sent in `SendDump` before the snapshot head. `SideKind`, `SideBytes` (148). Header comment has the layout.
+- `rust/crates/trs_client/src/host_link.rs`: `HostSide`, `encode_side`, `decode_side` (rejects length, kind, reserved
+  bytes, set_bg valid byte), `is_side_payload`, `read_tick_down` (side block, then snapshot; two blocks are an error),
+  `HostSide::scene_world` (the `SceneWorld` of the tick; `isThereAWorldSurface` = `worldSurface > 50.0`, `Main.cs` 2885);
+  `SnapshotFrame.side`; `read_snapshot` goes through `read_tick_down`.
+- `rust/crates/trs_client/src/tile_feed.rs`: `apply_side` (writes `header_bg`, `tenth_anniversary_world`,
+  `more_lightning_seed`, `no_lightning_seed` into the live `World`); `open_live_world` applies the priming tick's block.
+- `rust/crates/trs_client/src/frame.rs`: `SimLink::side()`.
+- `rust/crates/trs_client/src/main.rs`: each tick, `apply_side` into the live world (the tile answer as before);
+  `switches::set_linked(sim.is_some())` before the layers are built.
+- `rust/crates/trs_client/src/switches.rs` (new): `set_linked`, `linked`, `layer_on(name, accept)`, `resolve` (pure, tested).
+- Layer switch sites (each now `layer_on`, or `env_flag(name, linked())` for `TRS_ENTITIES`): `world_view.rs` (`TRS_PAINT`),
+  `main.rs` (`TRS_ENTITIES`), `effects.rs` (`TRS_DUST`, `TRS_NPCS`), `players.rs` (`TRS_PLAYERS`), `projectiles.rs`
+  (`TRS_PROJ`), `npcs.rs` (`TRS_NPCS`), `background.rs` (`TRS_BG`), `lights.rs` (`TRS_ENTITY_LIGHTS`), `filters.rs`
+  (`TRS_FILTERS`, accepts `1` or `true`).
+- `rust/crates/trs_client/examples/host_loop.rs`: `TRS_LOOP_TILES=fixed` with `TRS_LOOP_RECT=x,y,w,h`, `TRS_FEED_EVERY=<n>`,
+  every mismatching tile printed (tick, host tick, coordinates, file record, host record), `header vs file` lines.
+
+**Switches flipped (linked client only)**
+- Flipped to on when no env var is set and a host link is on: `TRS_PAINT`, `TRS_ENTITIES`, `TRS_DUST`, `TRS_NPCS`,
+  `TRS_PLAYERS`, `TRS_PROJ`, `TRS_BG`, `TRS_ENTITY_LIGHTS`, `TRS_FILTERS`.
+- `TRS_LIGHT_GPU` was already on by default (`env_flag(…, true)`); not changed.
+- Unlinked (file path, `TRS_WORLD`): unchanged. `layer_on` with no link is the old rule (`1`, or `1`/`true` for filters).
+- An env var that is set still wins on a linked client (`0` turns a layer off).
+- Verified: unit test `switches::tests` (the rule), and the header and tile equality below. Not verified: a live client
+  window with the layers on (no display run here; the user's visual check, plan 72 "Visual check waits for playable client").
+
+**Header equality (unit and live)**
+- Unit (`tile_feed::tests::a_live_header_gives_the_same_background_inputs_as_the_file_header`): the side block encoded,
+  decoded and applied gives the same `header_bg` (including `tree_tops`, `set_bg`), the same tenth and lightning flags, the
+  same `world_ids` and the same `BgInputs::from_world` as the file header with the same tiles. Equal.
+- Live, visible run (7 checks) and fixed-rectangle run (619 checks, every tick): the side block's header against the file's
+  header: 0 differences (`world_id`, `moon_type`, tree and cave columns and styles, ice/jungle/hell styles, `set_bg`,
+  `tree_tops`, tenth, lightning seeds). `tree_tops` did not change in 620 ticks (no tree growth in the run).
+- Not compared (the file does not hold them): `dungeon_y`, the remix, infected, dual-dungeons and skyblock flags.
+  `dungeon_y` and the flags were not compared against the file either, so they are unverified beyond the decode round trip.
+
+**Tile-feed mismatch (the 5 tile-type differences at ticks 200 and 600): resolved as sim changes**
+- Method: `TRS_LOOP_TILES=fixed` on the rectangle (2200, 300, 60, 34) every tick, `TRS_FEED_EVERY=1`, against the same file
+  (`reports/10a4-side-fixed-every-tick-620.txt`, script `reports/10a4-slot2-fixed-run.sh`). The file is read at the start of the
+  run, so no later host save can change it.
+- Result: 1 check per tick, 619 checks over the 620 ticks, no mismatch at tick 1 or at ticks 2-161. Three tiles differ, and
+  nothing else in the 2,040-tile rectangle ever does (the 3,317 frame-only differences are the file's -1 frame, framed by the
+  host, not changes):
+
+| Tile (x,y) | First differs | File (type, s_header) | Host (type, s_header) | Vanilla update that makes it (cite) |
+|---|---|---|---|---|
+| 2247,314 | tick 162 (host tick 65698) | dirt (0), active | grass (2), active | `SpreadGrass` (`server/Terraria/WorldGen.cs` 76125; called from the overground update, 73338) |
+| 2248,315 | tick 162 (host tick 65698) | dirt (0), inactive (empty) | vines (52), active | `GrowMoreVines` from jungle grass (60) (WorldGen.cs 74278, underground update) |
+| 2249,315 | tick 509 (host tick 66045) | dirt (0), inactive (empty) | vines (52), active | as above |
+
+- The updates come from `WorldGen.UpdateWorld` (WorldGen.cs 72410), called every tick from `Main.DoUpdate` (`server/Terraria/Main.cs`
+  18480). The changed tiles are the kinds those updates produce (grass spread, vine growth into an empty neighbour). The
+  first change tick differs run to run (162 here, and at or before 200 in the visible run): consistent with the random
+  tile updates, not a fixed event.
+- Why it is not a client bug: the check compares the host's answer block directly (no chunk cache in the path); the same
+  code matches all 2,040 tiles at ticks 1-161 and every other tile at every tick; the file is read before the run.
+- The earlier count "5 tile-type differences" was the same 3 tiles counted at tick 200 (2 tiles) and tick 600 (3 tiles).
+  The fixed-rectangle run gives 1,027 tile mismatches over 619 checks in total (the tiles changed on those ticks).
+- Not traced inside the sim (the tile update is inferred from the tile kinds and the vanilla update code, not logged per
+  update call). A host-side per-update trace would show the exact call; not built (it would touch the sim).
+
+**Latency (slot2 copy, Kingdom_of_Hoodlums, 620 ticks; the host carries the side block and the tile answers)**
+
+| Run | Host sim mean/p99 (ms) | Host tile service mean/p99/max (ms) | Client tile request mean/p99/max (ms) | Client whole tick mean/p99/max (ms) | Period median/p99 (ms) | Lock-step | Achieved |
+|---|---|---|---|---|---|---|---|
+| Uncapped, previous (tile feed status) | 2.57 / 3.64 | 0.13 / 0.27 / 0.86 | 0.40 / 0.93 / 7.6 | 3.48 / 5.68 / 902 | 1.79 / 5.68 | 619 of 619 | not recorded |
+| Uncapped, with side block | 2.44 / 4.69 | 0.14 / 0.62 / 3.71 | 0.45 / 1.03 / 5.30 | 3.41 / 6.89 / 755 | 1.89 / 6.89 | 619 of 619 | 292.8 ticks/s over 2.1 s |
+| 60 Hz, previous | 3.03 / 5.87 | 0.18 / 0.27 / 1.88 | 0.35 / 3.75 / 9.6 | 2.11 / 5.59 / 1016 | 16.67 / 17.28 | 619 of 619 | 54.7 (about 60 without the first tick) |
+| 60 Hz, with side block | see the log (cumulative host figures at tick 600: sim 2.31 mean, p99 3.75) | 0.18 / 0.23 / 11.12 | 0.27 / 0.37 / 11.24 | 1.40 / 0.49 / 641 | 16.67 / 16.67 | 619 of 619 | 56.5 (incl. the first-tick stall) |
+
+- The side block adds one 152-byte frame per tick (4 bytes of length). Its send is inside the host's `send` figure
+  (mean 0.04 ms in these runs; the previous runs did not record it). Tile service and client tile request are within noise of the previous run.
+- Under 60 Hz the steady period holds (16.67 ms median). The first-tick stall (about 0.6 to 0.8 s, once per run) is still
+  OPEN (same as 10a.1; not profiled).
+- Logs: `reports/10a4-side-paced60-620.txt`, `reports/10a4-side-uncapped-620.txt`, `reports/10a4-side-fixed-every-tick-620.txt`.
+
+**Gates run**
+- `tools/build-server.sh`: csc exit 0, 0 errors, 710 warnings (twice; the second run after the tree-top extension).
+  `tools/build-host.sh` not run (only `csharp/common` changed, which the server build compiles).
+- `cargo build --release --offline --workspace`: clean. `cargo build --release --offline -p trs_client --examples`: clean.
+- `cargo test --release --offline -p trs_client --lib`: 210 passed, 0 failed (203 before this part; 7 new: 5 host_link side
+  block tests, 1 tile_feed header equality, 1 switches rule).
+- Live runs on the slot2 copy (`runtime-slots/slot2`, `~/.cache/ref-sandbox-slots/slot2`; the scripts recreate the copies):
+  the 60 Hz run, the uncapped run and the fixed-rectangle per-tick run, each 620 ticks, lock-step 619 of 619, the host
+  stopped by PID (`Child::kill`). The 60 Hz and uncapped runs exit 1 by design (the feed check's 5 tile mismatches, the
+  same 3 sim-changed tiles); the per-tick run exits 1 for its 1,027. No real save or sandbox original was named.
+- Hashes (sha256, first 16 hex): `build-server/TerrariaServer.exe` 89eaf13f6ca65d87; `rust/target/release/libterraria_rs.so`
+  11144a9064a2ef4f; `rust/target/release/examples/host_loop` 6fd3c021603a8ab9 (after the cap change; the run logs are
+  listed above).
+
+**Not run (and why)**
+- Oracle hash runs, census, batteries, the `CheckUi` sweeps: the user said skip them. `cargo test --workspace`: only
+  `trs_client` changed in this part (plus the `trs_world` draw work of the other agent, which has its own gate).
+- The client's SceneMetrics scan: no client caller exists (`apply_scene_metrics` in `audio.rs` is unused; `SceneMetricsHost`
+  is not driven). `HostSide::scene_world` is built and tested, and the scan driver is left for its own sub-step.
+
+**Decisions taken (for the user to confirm)**
+1. The block goes every tick (not on change): simplest, robust for late clients, 152 bytes per tick on localhost.
+2. `set_bg` is read from the `WorldGen` statics that `setBG` writes (`treeBG1` ... `treeBG4`, `corruptBG` and the rest), so
+   the file's raw bytes come back without a managed-side table of resolved ids.
+3. The tree-top variations are sent every tick (the tree-top style changes at run time; `RandomizeTreeStyleBasedOnWorldPosition`).
+4. Plan 69 switches flip for a linked client only; the file path is unchanged.
+
+**Unknowns**
+- The layer flip on a live client window (the draws with the switches on against the vanilla draw): not run; the user's
+  visual check.
+- `dungeon_y` and the scene flags are sent but not compared with the file (the file does not hold them); the decode round
+  trip is tested.
+- Whether `tree_tops` changes in a long run (not in 620 ticks).
+- Tile update trace inside the host (the mechanism inferred, not logged per update).
+- The first-tick stall (OPEN).

@@ -63,7 +63,7 @@ pub struct PlayerLayer {
 impl PlayerLayer {
     /// The layer when `TRS_PLAYERS=1`, else `None`. `TRS_DYES=1` turns the player dyes on (7g3 f).
     pub fn from_env() -> Option<Self> {
-        if std::env::var("TRS_PLAYERS").ok().as_deref() != Some("1") {
+        if !crate::switches::layer_on("TRS_PLAYERS", &["1"]) {
             return None;
         }
         let registry = PlayerLayerRegistry::vanilla();

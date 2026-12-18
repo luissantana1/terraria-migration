@@ -24,6 +24,8 @@ use std::time::{Duration, Instant};
 use terraria_rs::player::{PlayerLocalCommand, PlayerLocalInput, PLAYER_LOCAL_COMMAND_SLOTS};
 use terraria_rs::sim::snapshot::{decode_dump, Snapshot, SNAP_VERSION};
 use terraria_rs::tile_grid::TileRecord;
+use trs_world::scene_metrics::SceneWorld;
+use trs_world::HeaderBg;
 
 /// The host command (program and arguments, split on whitespace; no shell). Must point at a scratch copy.
 pub const ENV_HOST_CMD: &str = "TRS_HOST_CMD";
@@ -41,6 +43,9 @@ pub const TILE_RESPONSE_KIND: u8 = 0x81;
 pub const TILE_RESPONSE_HEADER_BYTES: usize = 28;
 /// One tile on the wire: the 16-byte `TileRecord` (`terraria_rs::tile_grid`), little-endian.
 pub const TILE_RECORD_BYTES: usize = 16;
+/// Plan 72, 10a.4 side block (user decision 2026-12-18): a 148-byte down-frame before each tick's snapshot, kind u8 = 0x82.
+pub const SIDE_KIND: u8 = 0x82;
+pub const SIDE_BYTES: usize = 148;
 /// The largest request, a side and in tiles (the host refuses more).
 pub const MAX_TILE_SIDE: i32 = 512;
 pub const MAX_TILE_REQUEST_TILES: i64 = 262_144;
@@ -213,6 +218,166 @@ pub struct SnapshotFrame {
     /// Active entity rows (players, NPCs, projectiles, items).
     pub rows: usize,
     pub snapshot: Snapshot,
+    /// Plan 72, 10a.4: the side block the host sent before this tick's snapshot (`None` when none came).
+    pub side: Option<HostSide>,
+}
+
+/// Plan 72, 10a.4 side block: the world's scene flags and header background values, as the host holds them at the tick.
+/// The layout is in plan 72 ("10a.4 side block layout"); `HostSide::header_bg` is the world header's fields (the same
+/// `HeaderBg` the file path reads, with `set_bg` present).
+#[derive(Clone, Debug, PartialEq)]
+pub struct HostSide {
+    /// `Main.dungeonY`.
+    pub dungeon_y: i32,
+    /// Flags byte bits 0-7: `drunkWorld`, `remixWorld`, `infectedSeed`, `dualDungeonsSeed`, `WorldGen.Skyblock.lowTiles`,
+    /// `tenthAnniversaryWorld`, `moreLightningSeed`, `noLightningSeed`.
+    pub drunk_world: bool,
+    pub remix_world: bool,
+    pub infected_seed: bool,
+    pub dual_dungeons_seed: bool,
+    pub skyblock_low_tiles: bool,
+    pub tenth_anniversary_world: bool,
+    pub more_lightning_seed: bool,
+    pub no_lightning_seed: bool,
+    /// The header background values (`moonType`, `worldID`, the tree and cave columns and styles, the ice, jungle and hell
+    /// styles, the `setBG` styles when the host sends them (always, live) and the tree-top variations `tree_tops`).
+    pub header_bg: HeaderBg,
+}
+
+impl HostSide {
+    /// `SceneWorld` (the scan's `Main` and `WorldGen` statics) from this block and the snapshot's values: the surface and
+    /// rock layer, `raining` and `sandstorm` (`WorldSnap`), and the update count (the tick). `isThereAWorldSurface` is
+    /// `worldSurface > 50.0` (`Main.cs` 2885).
+    pub fn scene_world(&self, world_surface: f64, rock_layer: f64, raining: bool, sandstorm: bool, game_update_count: u32) -> SceneWorld {
+        SceneWorld {
+            world_surface,
+            rock_layer,
+            dungeon_y: self.dungeon_y,
+            drunk_world: self.drunk_world,
+            is_there_a_world_surface: world_surface > 50.0,
+            remix_world: self.remix_world,
+            infected_seed: self.infected_seed,
+            dual_dungeons_seed: self.dual_dungeons_seed,
+            raining,
+            sandstorm_happening: sandstorm,
+            skyblock_low_tiles: self.skyblock_low_tiles,
+            game_update_count,
+        }
+    }
+}
+
+/// Encodes a side block payload ([`SIDE_BYTES`]; the frame adds the length with [`encode_frame`]).
+pub fn encode_side(s: &HostSide) -> Vec<u8> {
+    let mut b = vec![0u8; SIDE_BYTES];
+    b[0] = SIDE_KIND;
+    b[4..8].copy_from_slice(&s.dungeon_y.to_le_bytes());
+    let bits = [s.drunk_world, s.remix_world, s.infected_seed, s.dual_dungeons_seed, s.skyblock_low_tiles, s.tenth_anniversary_world, s.more_lightning_seed, s.no_lightning_seed];
+    b[8] = bits.iter().enumerate().fold(0u8, |acc, (i, &on)| acc | ((on as u8) << i));
+    b[9] = s.header_bg.set_bg.is_some() as u8;
+    // (96..148: the tree-top variations, after the setBG bytes.)
+    b[10] = s.header_bg.moon_type;
+    b[11..15].copy_from_slice(&s.header_bg.world_id.to_le_bytes());
+    put_i32s(&mut b, 15, &s.header_bg.tree_x);
+    put_i32s(&mut b, 27, &s.header_bg.tree_style);
+    put_i32s(&mut b, 43, &s.header_bg.cave_back_x);
+    put_i32s(&mut b, 55, &s.header_bg.cave_back_style);
+    put_i32s(&mut b, 71, &[s.header_bg.ice_back_style, s.header_bg.jungle_back_style, s.header_bg.hell_back_style]);
+    if let Some(bg) = &s.header_bg.set_bg {
+        b[83..96].copy_from_slice(bg);
+    }
+    put_i32s(&mut b, 96, &s.header_bg.tree_tops);
+    b
+}
+
+fn put_i32s(b: &mut [u8], at: usize, v: &[i32]) {
+    for (i, x) in v.iter().enumerate() {
+        b[at + 4 * i..at + 4 * i + 4].copy_from_slice(&x.to_le_bytes());
+    }
+}
+
+fn i32_at(b: &[u8], at: usize) -> i32 {
+    i32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]])
+}
+
+/// Decodes a side block payload. Rejects any length other than [`SIDE_BYTES`], a kind other than [`SIDE_KIND`], non-zero
+/// reserved bytes (1-3), and a `set_bg` valid byte other than 0 or 1.
+pub fn decode_side(b: &[u8]) -> Result<HostSide, String> {
+    if b.len() != SIDE_BYTES {
+        return Err(format!("side block of {} bytes, want {SIDE_BYTES}", b.len()));
+    }
+    if b[0] != SIDE_KIND {
+        return Err(format!("side block kind {:#x}, want {SIDE_KIND:#x}", b[0]));
+    }
+    if b[1..4] != [0, 0, 0] {
+        return Err("side block reserved bytes are not zero".into());
+    }
+    let flag = |bit: u8| b[8] & (1 << bit) != 0;
+    let set_bg = match b[9] {
+        0 => None,
+        1 => {
+            let mut bg = [0u8; 13];
+            bg.copy_from_slice(&b[83..96]);
+            Some(bg)
+        }
+        v => return Err(format!("side block set_bg valid byte {v}, want 0 or 1")),
+    };
+    let mut tree_tops = [0i32; 13];
+    for (i, v) in tree_tops.iter_mut().enumerate() {
+        *v = i32_at(b, 96 + 4 * i);
+    }
+    let header_bg = HeaderBg {
+        tree_tops,
+        world_id: i32_at(b, 11),
+        moon_type: b[10],
+        tree_x: [i32_at(b, 15), i32_at(b, 19), i32_at(b, 23)],
+        tree_style: [i32_at(b, 27), i32_at(b, 31), i32_at(b, 35), i32_at(b, 39)],
+        cave_back_x: [i32_at(b, 43), i32_at(b, 47), i32_at(b, 51)],
+        cave_back_style: [i32_at(b, 55), i32_at(b, 59), i32_at(b, 63), i32_at(b, 67)],
+        ice_back_style: i32_at(b, 71),
+        jungle_back_style: i32_at(b, 75),
+        hell_back_style: i32_at(b, 79),
+        set_bg,
+    };
+    Ok(HostSide {
+        dungeon_y: i32_at(b, 4),
+        drunk_world: flag(0),
+        remix_world: flag(1),
+        infected_seed: flag(2),
+        dual_dungeons_seed: flag(3),
+        skyblock_low_tiles: flag(4),
+        tenth_anniversary_world: flag(5),
+        more_lightning_seed: flag(6),
+        no_lightning_seed: flag(7),
+        header_bg,
+    })
+}
+
+/// Whether a down-frame payload is a side block (its length and kind byte; a snapshot is never that short).
+pub fn is_side_payload(p: &[u8]) -> bool {
+    p.len() == SIDE_BYTES && p[0] == SIDE_KIND
+}
+
+/// Reads the down-frames of one tick from `r`: an optional side block (at most one), then the snapshot. The outer error is
+/// an I/O failure; the inner one a protocol error (bad side block, two side blocks, bad snapshot).
+pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, String>> {
+    let mut side: Option<HostSide> = None;
+    loop {
+        let payload = read_frame(r)?;
+        if is_side_payload(&payload) {
+            if side.is_some() {
+                return Ok(Err("two side blocks before one snapshot".into()));
+            }
+            match decode_side(&payload) {
+                Ok(s) => side = Some(s),
+                Err(e) => return Ok(Err(e)),
+            }
+            continue;
+        }
+        return Ok(decode_down(&payload).map(|mut f| {
+            f.side = side;
+            f
+        }));
+    }
 }
 
 /// Wraps a payload in a frame: u32 little-endian length, then the payload.
@@ -310,7 +475,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.
@@ -417,13 +582,16 @@ impl HostLink {
     }
 
     /// Reads one down-frame (the snapshot of the tick that just ended).
+    /// Plan 72, 10a.4: a side block, when the host sent one before the snapshot, is taken into the frame's `side`.
     pub fn read_snapshot(&mut self) -> Result<SnapshotFrame, String> {
-        let payload = match read_frame(&mut self.stream) {
-            Ok(p) => p,
-            Err(e) => return Err(self.host_error("reading a snapshot frame", &e)),
-        };
-        self.frames += 1;
-        decode_down(&payload)
+        match read_tick_down(&mut self.stream) {
+            Err(e) => Err(self.host_error("reading a snapshot frame", &e)),
+            Ok(Err(e)) => Err(e),
+            Ok(Ok(frame)) => {
+                self.frames += 1;
+                Ok(frame)
+            }
+        }
     }
 
     /// Writes one up-frame (the input for the next tick).
@@ -713,6 +881,106 @@ mod tests {
         assert!(decode_tile_response(&payload).is_err());
         let short = TileBlock { rect, world_w: 1, world_h: 1, records: vec![TileRecord::default()] };
         assert!(encode_tile_response(&short).is_err());
+    }
+
+    /// A side block with every field set to a value of its own (the flags mixed, set_bg and tree tops non-zero).
+    fn sample_side() -> HostSide {
+        HostSide {
+            dungeon_y: -40,
+            drunk_world: true,
+            remix_world: false,
+            infected_seed: true,
+            dual_dungeons_seed: false,
+            skyblock_low_tiles: true,
+            tenth_anniversary_world: false,
+            more_lightning_seed: true,
+            no_lightning_seed: false,
+            header_bg: trs_world::HeaderBg {
+                world_id: 77,
+                moon_type: 4,
+                tree_x: [1, 2, 3],
+                tree_style: [5, 6, 7, 8],
+                cave_back_x: [9, 10, 11],
+                cave_back_style: [12, 13, 14, 15],
+                ice_back_style: 16,
+                jungle_back_style: 17,
+                hell_back_style: 18,
+                set_bg: Some([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]),
+                tree_tops: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32],
+            },
+        }
+    }
+
+    #[test]
+    fn side_block_layout_is_148_bytes_with_the_offsets_of_the_plan() {
+        let b = encode_side(&sample_side());
+        assert_eq!(SIDE_BYTES, 148);
+        assert_eq!(b.len(), SIDE_BYTES);
+        assert_eq!(b[0], 0x82);
+        assert_eq!(&b[1..4], &[0, 0, 0]);
+        assert_eq!(&b[4..8], &(-40i32).to_le_bytes());
+        assert_eq!(b[8], 0x55, "drunk, infected, skyblock and more-lightning bits");
+        assert_eq!(b[9], 1);
+        assert_eq!(b[10], 4);
+        assert_eq!(&b[11..15], &77i32.to_le_bytes());
+        assert_eq!(&b[15..19], &1i32.to_le_bytes());
+        assert_eq!(&b[71..75], &16i32.to_le_bytes());
+        assert_eq!(&b[83..96], &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+        assert_eq!(&b[96..100], &20i32.to_le_bytes());
+        assert_eq!(&b[144..148], &32i32.to_le_bytes());
+    }
+
+    #[test]
+    fn side_block_round_trips_and_keeps_every_field() {
+        let s = sample_side();
+        assert_eq!(decode_side(&encode_side(&s)).unwrap(), s);
+        let mut none = sample_side();
+        none.header_bg.set_bg = None;
+        let b = encode_side(&none);
+        assert_eq!(b[9], 0);
+        assert_eq!(decode_side(&b).unwrap().header_bg.set_bg, None);
+    }
+
+    #[test]
+    fn side_block_decode_rejects_bad_length_kind_reserved_and_set_bg_byte() {
+        let good = encode_side(&sample_side());
+        assert!(decode_side(&good[..147]).unwrap_err().contains("147"));
+        let mut long = good.clone();
+        long.push(0);
+        assert!(decode_side(&long).is_err());
+        let mut kind = good.clone();
+        kind[0] = 0x81;
+        assert!(decode_side(&kind).unwrap_err().contains("kind"));
+        let mut reserved = good.clone();
+        reserved[2] = 1;
+        assert!(decode_side(&reserved).unwrap_err().contains("reserved"));
+        let mut valid = good.clone();
+        valid[9] = 2;
+        assert!(decode_side(&valid).unwrap_err().contains("set_bg"));
+    }
+
+    #[test]
+    fn a_tick_reads_its_side_block_before_the_snapshot() {
+        let side = sample_side();
+        let dump = empty_dump(SNAP_VERSION);
+        let mut wire = encode_frame(&encode_side(&side)).unwrap();
+        wire.extend(encode_frame(&down_payload(9, &dump)).unwrap());
+        let frame = read_tick_down(&mut std::io::Cursor::new(wire)).unwrap().unwrap();
+        assert_eq!(frame.tick, 9);
+        assert_eq!(frame.side, Some(side));
+    }
+
+    #[test]
+    fn a_snapshot_without_a_side_block_has_none_and_two_blocks_are_an_error() {
+        let dump = empty_dump(SNAP_VERSION);
+        let frame = read_tick_down(&mut std::io::Cursor::new(encode_frame(&down_payload(3, &dump)).unwrap())).unwrap().unwrap();
+        assert_eq!(frame.side, None);
+        let block = encode_frame(&encode_side(&sample_side())).unwrap();
+        let mut two = block.clone();
+        two.extend(block);
+        two.extend(encode_frame(&down_payload(4, &dump)).unwrap());
+        let err = read_tick_down(&mut std::io::Cursor::new(two)).unwrap().err().unwrap();
+        assert!(err.contains("two side blocks"), "{err}");
     }
 
     #[test]

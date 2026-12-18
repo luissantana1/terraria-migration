@@ -5,6 +5,10 @@
 //! Plan 72, 10a.4 (tile requests, the latency run): `TRS_LOOP_TILES=visible` asks every tick for a 60 x 34 rectangle (a typical
 //! view) and jumps it by 1000 tiles every 100 ticks (a large scroll, wrapped inside the world). `TRS_FEED_CHECK=<file.wld>`
 //! loads that world with `trs_world::wld::load` and compares the first answer with its tiles (the live-feed equality check).
+//! Plan 72, 10a.4 investigation: `TRS_LOOP_TILES=fixed` with `TRS_LOOP_RECT=x,y,w,h` asks every tick for the same rectangle, and
+//! `TRS_FEED_EVERY=<n>` sets the feed check's interval (default 100; 1 = every tick). Every mismatching tile is printed with its
+//! tick, coordinates, the file's record and the host's record. With a file, the side block's header is compared with the file's
+//! header each check (`header vs file:` lines; the fields that differ are named).
 //! The per-tick client timings (the whole step, and the tile request inside it) are printed as summary statistics.
 //! Exit 0 when every tick arrived (and the feed check, when asked, matched); 1 on a transport or decode error; 2 when the host did
 //! not start.
@@ -33,6 +37,15 @@ fn run(ticks: u32, port: u16) -> Result<(), String> {
     let input = PlayerLocalInput::default();
     let loop_tiles = std::env::var("TRS_LOOP_TILES").ok();
     let feed_check = std::env::var("TRS_FEED_CHECK").ok();
+    let feed_every: u32 = std::env::var("TRS_FEED_EVERY").ok().and_then(|s| s.parse().ok()).unwrap_or(100).max(1);
+    let fixed_rect: Option<TileRect> = std::env::var("TRS_LOOP_RECT").ok().map(|s| {
+        let v: Vec<i32> = s.split(',').map(|x| x.trim().parse().expect("TRS_LOOP_RECT is x,y,w,h")).collect();
+        assert!(v.len() == 4, "TRS_LOOP_RECT is x,y,w,h");
+        TileRect { x: v[0], y: v[1], w: v[2], h: v[3] }
+    });
+    let mut printed = 0usize;
+    let mut header_checked = 0usize;
+    let mut header_diffs = 0usize;
     let file_world = match &feed_check {
         Some(path) => Some(trs_world::wld::load(std::path::Path::new(path)).map_err(|e| format!("{path}: {e}"))?),
         None => None,
@@ -57,6 +70,7 @@ fn run(ticks: u32, port: u16) -> Result<(), String> {
         // The request of this tick: the visible rectangle, jumped by a large scroll every 100 ticks (wrapped in the world).
         let rect = match loop_tiles.as_deref() {
             _ if k == 0 => Some(TileRect { x: 0, y: 0, w: 1, h: 1 }),
+            Some("fixed") => fixed_rect,
             Some("visible") => {
                 let jump = ((k / 100) % 4) as i32 * 1000;
                 let x = (200 + jump).min(world_w - 60).max(0);
@@ -82,8 +96,16 @@ fn run(ticks: u32, port: u16) -> Result<(), String> {
             tiles_total += block.records.len() as u64;
             if let Some(file) = &file_world {
                 // The live answer against the same tiles from the file (the first 60 x 34 answer, then every 100th).
-                if k == 1 || (k > 0 && k % 100 == 0) {
+                if k == 1 || (k > 0 && k % feed_every == 0) {
                     feed_checked += 1;
+                    if let Some(side) = &frame.side {
+                        header_checked += 1;
+                        let d = header_fields_that_differ(side, &file.header_bg, file.tenth_anniversary_world, file.more_lightning_seed, file.no_lightning_seed);
+                        if !d.is_empty() {
+                            header_diffs += 1;
+                            println!("header vs file at tick {k} (host tick {}): differs in {}", frame.tick, d.join(", "));
+                        }
+                    }
                     let r = block.rect;
                     let mut bad = 0usize;
                     for (n, rec) in block.records.iter().enumerate() {
@@ -99,8 +121,9 @@ fn run(ticks: u32, port: u16) -> Result<(), String> {
                             if file_unframed && only_frames {
                                 framed_in_host += 1;
                             } else {
-                                if bad < 3 {
-                                    println!("  tile {x},{y}: file {want:?} host {rec:?}");
+                                if printed < 1_000_000 {
+                                    println!("  tick {k} (host tick {}) tile {x},{y}: file {want:?} host {rec:?}", frame.tick);
+                                    printed += 1;
                                 }
                                 bad += 1;
                             }
@@ -137,6 +160,7 @@ fn run(ticks: u32, port: u16) -> Result<(), String> {
     println!("client tile request (ms, send to decoded answer): mean {tm:.3} p99 {tp:.3} max {tx:.3} over {} requests", tiles.requests);
     if let Some(path) = &feed_check {
         println!("feed check vs {path}: {feed_checked} answers compared, {feed_mismatch} tile mismatches, {framed_in_host} frame-only differences (the file's -1 frame, framed by the host)");
+        println!("header vs file: {header_checked} side blocks compared, {header_diffs} with differences");
     }
     // Frame period (time between request starts): median, p99, max; achieved rate over the run.
     let mut periods: Vec<f64> = starts.windows(2).map(|w| (w[1] - w[0]).as_secs_f64() * 1000.0).collect();
@@ -173,4 +197,24 @@ fn main() {
         eprintln!("host_loop: {e}");
         std::process::exit(if e.starts_with("starting") || e.starts_with("the host exited") || e.contains("TRS_HOST_CMD") { 2 } else { 1 });
     }
+}
+
+/// The side block's header against the file's header at the same check: the names of the fields that differ (empty when equal).
+/// The flags the file does not hold (remix, infected, dual dungeons, skyblock) are not compared.
+fn header_fields_that_differ(side: &trs_client::host_link::HostSide, file: &trs_world::HeaderBg, tenth: bool, more: bool, no: bool) -> Vec<&'static str> {
+    let h = &side.header_bg;
+    let mut d = Vec::new();
+    if h.world_id != file.world_id { d.push("world_id"); }
+    if h.moon_type != file.moon_type { d.push("moon_type"); }
+    if h.tree_x != file.tree_x { d.push("tree_x"); }
+    if h.tree_style != file.tree_style { d.push("tree_style"); }
+    if h.cave_back_x != file.cave_back_x { d.push("cave_back_x"); }
+    if h.cave_back_style != file.cave_back_style { d.push("cave_back_style"); }
+    if h.ice_back_style != file.ice_back_style || h.jungle_back_style != file.jungle_back_style || h.hell_back_style != file.hell_back_style { d.push("ice/jungle/hell style"); }
+    if h.set_bg != file.set_bg { d.push("set_bg"); }
+    if h.tree_tops != file.tree_tops { d.push("tree_tops"); }
+    if side.tenth_anniversary_world != tenth { d.push("tenth_anniversary_world"); }
+    if side.more_lightning_seed != more { d.push("more_lightning_seed"); }
+    if side.no_lightning_seed != no { d.push("no_lightning_seed"); }
+    d
 }

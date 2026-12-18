@@ -94,7 +94,7 @@ impl Effects {
     /// The layer when `TRS_DUST=1`, else `None` (the frame is then exactly as before).
     /// The NPC layer's effects (its dust, gore, burst and emotes) need this layer too, so `TRS_NPCS=1` turns it on.
     pub fn from_env() -> Option<Self> {
-        let on = |name: &str| std::env::var(name).ok().as_deref() == Some("1");
+        let on = |name: &str| crate::switches::layer_on(name, &["1"]);
         if !on("TRS_DUST") && !on("TRS_NPCS") {
             return None;
         }

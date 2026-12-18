@@ -138,6 +138,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut loader = trs_client::loading::Loader::from_env(&content);
     // Plan 72, 10a.1: the host link (TRS_HOST_PORT / TRS_HOST_CMD); none when neither is set, and the frame is as before.
     let mut sim = frame::host_link_from_env()?.map(|l| SimLink::paced(l, frame::link_fps_from_env()));
+    // Plan 72, 10a.4 side block: a linked client defaults the plan 69 layer switches on (switches.rs); the file path keeps them off.
+    trs_client::switches::set_linked(sim.is_some());
     let mut world = match env("TRS_WORLD") {
         // Plan 72, 10a.4: with a host link the tiles come from the link (the tile feed below), not from the file.
         Some(path) if sim.is_some() => {
@@ -308,12 +310,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             };
             match s.tick_with(rect) {
                 Err(e) => return Err(format!("host link: {e}").into()),
-                Ok((_, Some(block))) => {
+                Ok((_, block)) => {
                     if let (Some(v), Some(f)) = (world.as_mut(), tile_feed.as_mut()) {
-                        f.apply(&mut v.world, &block)?;
+                        if let Some(block) = block {
+                            f.apply(&mut v.world, &block)?;
+                        }
+                        // Plan 72, 10a.4 side block: the world header and scene flags of this tick (every tick, as the file's).
+                        if let Some(side) = s.side() {
+                            trs_client::tile_feed::apply_side(&mut v.world, side);
+                        }
                     }
                 }
-                Ok((_, None)) => {}
             }
         }
         // The held snapshot of this frame: the linked host's latest tick, else the dump named by TRS_SNAPSHOT_DUMP.
@@ -479,7 +486,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         } else {
             test_scene(&mut sprites, dw as f32, dh as f32, t.as_secs_f32());
         }
-        if env_flag("TRS_ENTITIES", false) {
+        if env_flag("TRS_ENTITIES", trs_client::switches::linked()) {
             if linked {
                 // Linked (10a.1): this tick's rows, filtered as the start-up list is (a layer's rows replace the stand-ins of its kind).
                 let npc_now = npcs.as_ref().is_some_and(|n| n.has_rows());

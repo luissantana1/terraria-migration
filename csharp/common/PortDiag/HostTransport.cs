@@ -11,6 +11,14 @@ namespace Terraria.PortDiag;
 // Plan 72, 10a.0 (decision Q1 option (a)): the local transport between the headless managed host and the native client.
 // Enabled only when TRS_HOST_PORT names a port (default behaviour unchanged). The host listens on 127.0.0.1 at the first
 // tick and waits for the client. Frames are a u32 little-endian length and the payload:
+//   down (host to client), side block (plan 72, 10a.4, user decision 2026-12-18), one per tick BEFORE the snapshot: a
+//     148-byte payload, kind u8 = 0x82 (SideKind), 3 zero bytes, dungeon_y i32 (Main.dungeonY), a flags byte (bit 0 drunkWorld,
+//     1 remixWorld, 2 infectedSeed, 3 dualDungeonsSeed, 4 WorldGen.Skyblock.lowTiles, 5 tenthAnniversaryWorld, 6 moreLightningSeed,
+//     7 noLightningSeed), a set_bg valid byte (1), moonType u8, worldID i32, treeX[3], treeStyle[4], caveBackX[3],
+//     caveBackStyle[4], iceBackStyle, jungleBackStyle, hellBackStyle (i32 each), and setBG[13] as u8 (the raw styles of
+//     WorldGen.treeBG1, corruptBG, jungleBG, snowBG, hallowBG, crimsonBG, desertBG, oceanBG, mushroomBG, underworldBG,
+//     treeBG2, treeBG3, treeBG4 in that order), then WorldGen.TreeTops' 13 variations (i32 each, at offset 96). All little-endian; the offsets are in plan 72 ("10a.4 side block layout").
+//     The client takes it by its length (148) and kind byte; a snapshot is never that short.
 //   down (host to client), one per tick: an 8-byte header, then the snapshot dump bytes, the layout of SIM_SNAPSHOT_DUMP
 //     (decode_dump, v59). The header is the host's sim tick (u64 little-endian, SimHost.Tick: Main.GameUpdateCount at the
 //     tick's start). Added at 10a.1; the dump itself is unchanged (snapshot v59 is not bumped).
@@ -55,6 +63,9 @@ internal static class HostTransport
 	internal const int MaxTileRequestTiles = 262144;
 	// A tick's up-phase reads at most this many tile requests before the input frame (a protocol error beyond it).
 	internal const int MaxRequestsPerTick = 64;
+	// Plan 72, 10a.4 side block (layout in the header comment and plan 72 "10a.4 side block layout").
+	internal const byte SideKind = 0x82;
+	internal const int SideBytes = 148;
 	private const int CommandCountOffset = 13;
 	private const int MaxFrameBytes = 64 << 20;
 	private const int DefaultTimeoutMs = 10000;
@@ -181,6 +192,9 @@ internal static class HostTransport
 		long t = Stopwatch.GetTimestamp();
 		try
 		{
+			// Plan 72, 10a.4: the side block goes first (kind 0x82, 148 bytes), then the snapshot frame.
+			byte[] side = BuildSide();
+			_stream.Write(side, 0, side.Length);
 			uint total = (uint)(TickHeaderBytes + bytes.Length);
 			byte[] head = new byte[4 + TickHeaderBytes];
 			head[0] = (byte)total; head[1] = (byte)(total >> 8); head[2] = (byte)(total >> 16); head[3] = (byte)(total >> 24);
@@ -204,6 +218,47 @@ internal static class HostTransport
 		_sent++;
 		LogTick(tick);
 		if (_sent % ReportEvery == 0) Report("every " + ReportEvery + " ticks");
+	}
+
+	// Plan 72, 10a.4: the side block as one length-prefixed frame (4 + SideBytes bytes). Every value is a managed static (the
+	// cites are in plan 72 "10a.4 side block layout"); the flags and the setBG styles are read as they stand at the tick.
+	private static byte[] BuildSide()
+	{
+		byte[] b = new byte[4 + SideBytes];
+		WriteU32(b, 0, (uint)SideBytes);
+		int o = 4;
+		b[o] = SideKind;
+		WriteI32(b, o + 4, Main.dungeonY);
+		int flags = 0;
+		if (Main.drunkWorld) flags |= 1;
+		if (Main.remixWorld) flags |= 2;
+		if (Main.infectedSeed) flags |= 4;
+		if (Main.dualDungeonsSeed) flags |= 8;
+		if (WorldGen.Skyblock.lowTiles) flags |= 16;
+		if (Main.tenthAnniversaryWorld) flags |= 32;
+		if (Main.moreLightningSeed) flags |= 64;
+		if (Main.noLightningSeed) flags |= 128;
+		b[o + 8] = (byte)flags;
+		b[o + 9] = 1;
+		b[o + 10] = (byte)Main.moonType;
+		WriteI32(b, o + 11, Main.worldID);
+		for (int i = 0; i < 3; i++) WriteI32(b, o + 15 + 4 * i, Main.treeX[i]);
+		for (int i = 0; i < 4; i++) WriteI32(b, o + 27 + 4 * i, Main.treeStyle[i]);
+		for (int i = 0; i < 3; i++) WriteI32(b, o + 43 + 4 * i, Main.caveBackX[i]);
+		for (int i = 0; i < 4; i++) WriteI32(b, o + 55 + 4 * i, Main.caveBackStyle[i]);
+		WriteI32(b, o + 71, Main.iceBackStyle);
+		WriteI32(b, o + 75, Main.jungleBackStyle);
+		WriteI32(b, o + 79, Main.hellBackStyle);
+		int[] bg =
+		{
+			WorldGen.treeBG1, WorldGen.corruptBG, WorldGen.jungleBG, WorldGen.snowBG, WorldGen.hallowBG, WorldGen.crimsonBG,
+			WorldGen.desertBG, WorldGen.oceanBG, WorldGen.mushroomBG, WorldGen.underworldBG, WorldGen.treeBG2, WorldGen.treeBG3,
+			WorldGen.treeBG4,
+		};
+		for (int i = 0; i < bg.Length; i++) b[o + 83 + i] = (byte)bg[i];
+		// WorldGen.TreeTops' variations (TreeTopsInfo.GetTreeStyle, 13 areas): randomised at run time, so sent every tick.
+		for (int i = 0; i < 13; i++) WriteI32(b, o + 96 + 4 * i, WorldGen.TreeTops.GetTreeStyle(i));
+		return b;
 	}
 
 	private static void LogTick(ulong tick)
