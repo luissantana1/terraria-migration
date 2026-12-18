@@ -117,7 +117,8 @@ impl WorldView {
     }
 
     /// The tile area a view covers at the current camera and zoom.
-    fn area(&self, view: (u32, u32)) -> Area {
+    /// The tile area the view at `view` (the drawable size) covers, clamped to the world (plan 72, 10a.4: the feed's request).
+    pub fn area(&self, view: (u32, u32)) -> Area {
         let tl = self.top_left(view);
         let (vw, vh) = (view.0 as f32 / self.zoom, view.1 as f32 / self.zoom);
         Area::for_view(tl[0], tl[1], vw, vh, self.world.width as i32, self.world.height as i32)

@@ -1181,3 +1181,103 @@ Pass 0 (`Default`) is the one that matters most, because the C# client's sprite 
   vanilla through a computed key.
 - The fragment body of PixelShader pass 54 (`FinalFractal`).
 - Live tile-request latency in lock-step (not measured; no route built).
+
+## 10a.4 tile feed status
+
+Built 2026-12-18 (Haiku build agent). Route A (user decision), as laid out in `## 10a.4 status` above. Wire-format change (a new up-frame and a new down-frame type); the input frame and the snapshot are unchanged (snapshot v59, not bumped). Plan 69 layer defaults NOT flipped (see Decisions). No SceneMetrics side block built (proposal below, awaiting the user).
+
+**Layouts (as built; little-endian)**
+- Up, tile request (new, 0 or more per tick, before the input frame): payload 20 bytes: kind u8 = 1, three zero bytes, x, y, w, h as i32. The host tells it from the 80-byte input frame by length. Limits: w and h at least 1 and at most 512, w*h at most 262,144 (4 MB of records). Anything else is a protocol error (host exit code 6).
+- Down, tile response (one per request, sent at once while the host waits for the input): payload = 28-byte header (kind u8 = 0x81, three zero bytes, x, y, w, h, world width and height as i32, from `Main.maxTilesX`/`maxTilesY`), then w*h records of 16 bytes, column-major (record k is tile (x + k / h, y + k % h)).
+- Record (16 bytes), the nine data fields of `Terraria.Tile` in declaration order, then `present` (1 for a tile, 0 for a null slot or outside the world) and `reserved` (0): type u16 @0, wall u16 @2, liquid u8 @4, sTileHeader u16 @5, bTileHeader u8 @7, bTileHeader2 u8 @8, bTileHeader3 u8 @9, frameX i16 @10, frameY i16 @12, present u8 @14, reserved u8 @15. The same layout as `terraria_rs::tile_grid::TileRecord`.
+- Per tick (lock-step): the down-frame (snapshot), then the tile requests (each answered at once), then the 80-byte input. The host reads up-frames in `ReadUpFrames` until the input (at most 64 requests per tick).
+
+**Files**
+- `csharp/common/PortDiag/HostTransport.cs` (hand-written): `ReadUpFrames`, `ServeTiles` (reads `Main.tile` through the managed `Tile` fields, so it is correct with `TILE_GRID_LIVE` on or off), request timing (`service` in the timing line, mean, max, p99), constants at the top of the class. Header comment has the layouts.
+- `rust/crates/trs_client/src/host_link.rs`: `TileRect`, `TileBlock`, `encode_record`/`decode_record`, `encode_tile_request`/`decode_tile_request`, `encode_tile_response`/`decode_tile_response`, `HostLink::fetch_tiles`, `HostLink::step_with`, `TileStats`; 6 new tests.
+- `rust/crates/trs_client/src/frame.rs`: `TickSource::step` takes the optional rectangle and returns the block; `SimLink::tick_with`; the fake host counts requests; 1 new test.
+- `rust/crates/trs_client/src/tile_feed.rs` (new): `TileFeed` (the chunk cache), `tile_from_record`, `record_from_tile`, `open_live_world` (one priming request sizes the world and takes the header scalars from the priming snapshot). 4 tests, including the region equality test below.
+- `rust/crates/trs_client/src/world_view.rs`: `area` is public (the view's tile area, used for the request).
+- `rust/crates/trs_client/src/main.rs`: with a link on, `TRS_WORLD` is not read (a log line says so); the live world is opened before the loop; each frame's sim tick carries the view's request and the answer goes into `world.world` (`TileFeed::apply`); the exit report prints tiles applied and stale chunks. The link is created before the world now (it was created after).
+- `rust/crates/trs_client/examples/host_loop.rs`: `TRS_LOOP_TILES=visible` (a 60 x 34 request, jumped by 1000 tiles every 100 ticks), `TRS_FEED_CHECK=<.wld>` (compares answers with the file world), the summary statistics. `lib.rs`: `pub mod tile_feed`.
+
+**Cache policy (simplest correct, documented)**
+- Chunks of 32 x 32 tiles, keyed by chunk coordinates; each chunk stores the frame of its last refresh.
+- Each frame the client requests the view's chunk-aligned rectangle grown by 2 chunks on each side (the lighting and the framing read a little past the view), clipped to the world and to the 512-tile limit. Lock-step means the answer is the state of the tick the frame's snapshot came from: a drawn chunk is at most one tick old.
+- Chunks outside the request keep their last tiles and age. A chunk not refreshed for 300 frames (5 s at 60 Hz) counts as stale (`stale_chunks`, in the exit report); it is redrawn from its kept tiles only once it is back in view and refreshed. Budget: about 2,000 tiles (32 KB) per frame for a 60 x 34 view with the margin 64 x 64 tiles (64 KB) at most; a 4K view at zoom 1 with the margin is about 370 x 230 tiles (about 1.4 MB per frame over localhost).
+- Staleness: none for the visible area (refreshed every frame); off-screen chunks are stale by design until they come back into view.
+
+**Latency (measured inside lock-step; slot2 copy, Kingdom_of_Hoodlums, 4200 x 1200, 620 ticks, a 60 x 34 request every tick with a large scroll every 100 ticks)**
+
+| Run | Host sim (ms, mean / p99) | Host tile service (ms, mean / p99 / max) | Client tile request (ms, mean / p99 / max) | Client whole tick (ms, mean / p99 / max) | Period (ms, median / p99) | Lock-step |
+|---|---|---|---|---|---|---|
+| Uncapped (`TRS_LINK_FPS=0`) | 2.57 / 3.64 | 0.13 / 0.27 / 0.86 | 0.40 / 0.93 / 7.6 | 3.48 / 5.68 / 902 | 1.79 / 5.68 | 619 of 619 |
+| 60 Hz (`TRS_LINK_FPS=60`) | 3.03 / 5.87 | 0.18 / 0.27 / 1.88 | 0.35 / 3.75 / 9.6 | 2.11 / 5.59 / 1016 | 16.67 / 17.28 | 619 of 619 |
+
+- The host's tile service is about 0.1 to 0.2 ms per request in the mean (max under 2 ms) (the answer is about 33 KB; this is the time from the payload read to the flush, inside the wait). It adds under 0.4 ms per frame on the client side. The host sim is about 2.4 to 3.0 ms mean in these runs (10a.1 measured a median of 0.9 ms without the link's extra work), so the tile answer is a small share of the 16.7 ms budget.
+- 60 Hz holds: the steady period is 16.67 ms median and 17.3 ms at p99. The 1.0 s and 0.9 s maxima are the first tick (the same first-tick stall as 10a.1, still OPEN: not profiled); the mean achieved rate over 11.3 s is 54.7 ticks/s because of that one stall, about 60.0 ticks/s without it.
+- Raw logs: `reports/10a4-live-uncapped-620.txt`, `reports/10a4-live-paced60-620.txt` (reports/ is not tracked; they are on the machine).
+
+**Feed equality (what was shown)**
+- Unit (`tile_feed::tests::a_live_fed_region_equals_the_file_world_for_tiles_and_draws`): a synthetic 200 x 150 world with varied tiles (solid, painted, liquids, frames, walls); two overlapping views fed through the stand-in host (the same column-major layout as the C# side); every tile of the last request equals the file's, and `draw_tiles` over an area is equal to the file world's (non-paint and paint). Equal.
+- Live (`host_loop` with `TRS_FEED_CHECK`, the slot world read by `trs_world::wld::load`): the first 60 x 34 answer (tick 1) matches the file on all 2,040 tiles, the answers at ticks 100, 300, 400 and 500 match too. Answers at ticks 200 and 600 differ on 2 and 3 tiles: 15 frame-only differences in total (the file holds frame -1 on tiles that vanilla's `TileFrame` has framed at run time; the host's framed value is the truth), and 5 tile-type differences (e.g. a tile that was air in the file is vines in the host at that tick). Those 5 look like live changes made by the sim during the run (not separately proven: a run with no client would show whether the same tiles change). The check's exit code is 1 for that reason (`host_loop: feed check: 5 tile mismatches`); the transport itself finished the run.
+- Not shown: the drawn frame of the live-fed world against the file world on the device (needs the playable client and the user's visual check). The header is not yet fed (see Unknowns), so a whole-view equality is not claimed.
+
+**Negative tests**
+- Oversize request (w = 600 > 512): `reports/10a4-neg-bad-request-host.log`: `[HOST] exiting (code 6): tile request 600x1 is outside the limits (512 a side, 262144 tiles)`; the host exits, no process left (`10a4-neg-bad-request.py`). PASS.
+- The 10a.0 negative runs (silent client, killed client) were not rerun on this build; their code paths (the timeouts, `ReadExact`) are unchanged.
+
+**Gates (CLAUDE.md, the full gate set for a wire-format change)**
+
+Ran:
+- `tools/build-server.sh`: csc exit 0, 0 errors, 710 warnings (none from `HostTransport.cs`), twice (before and after the request limit change).
+- `tools/build-host.sh` (compiles `csharp/common` too): csc exit 0, 0 errors, 715 warnings (the step 8 count).
+- `cargo build --release --offline --workspace`: 0 errors; `cargo build --release -p trs_client --examples`: 0 errors.
+- `cargo test --release --offline -p trs_client --lib`: 203 passed, 0 failed (the touched crate).
+- The live runs above on slot2 (`runtime-slots/slot2`, `~/.cache/ref-sandbox-slots/slot2`, scratch copies made by the run script, `reports/10a4-slot2-run.sh`): 620 ticks each, lock-step 619 of 619, host and client timing, the feed check; processes stopped by PID (`Child::kill`), none left. The real saves (`~/.local/share/Terraria`) and the sandbox original (`~/.cache/ref-sandbox-1`) were never named by any command (the guard refuses them).
+- The negative oversize request (above).
+
+Not run, and why:
+- `--check` generators and the rewriter dry runs: no generator input or rewriter mode changed (the change is hand-written in `csharp/common` and `rust/crates/trs_client`).
+- `cargo test --workspace` (the step 8 count was 4,128): only `trs_client` changed, and no other crate depends on it (grep of the Cargo.toml files; `trs_ui` mentions it in a comment only). Not run for the whole workspace.
+- Oracle hash runs, the census and batteries, the `CheckUi` and other sweeps, the smart cursor battery, the draw probes, the NPC and projectile regressions: they check the sim and the UI snapshot output and the draw probes, and this sub-step adds no code to the sim tick or the snapshot (the tile answer only reads `Main.tile`). Not run; ask if you want them for this change.
+- Vanilla draw compare and audio compare of the live-fed world: not run (needs the playable client, the user's check).
+- `--features audio` build: not run (no audio code touched).
+
+**Decisions (taken here, for the user to confirm)**
+1. Layout: as above (the request frame is recognised by its 20-byte length; the response is a 28-byte header plus records, column-major). The limits (512 a side, 262,144 tiles) are the first version: they were raised from 256 and 65,536 after the 1440p and 4K view sizes would have been clipped.
+2. Cache policy: visible-area refresh every frame with a 2-chunk margin, stale after 300 frames (documented above). No dirty tracking in the host (route B not built).
+3. Plan 69 layer defaults (`TRS_PAINT`, `TRS_ENTITIES`, `TRS_DUST`, `TRS_NPCS`, `TRS_PLAYERS`, `TRS_PROJ`, `TRS_BG`, `TRS_ENTITY_LIGHTS`, `TRS_FILTERS`, `TRS_LIGHT_GPU`) NOT flipped. The condition was a live-fed equality of the world view, and it is shown for the tiles of the request and for the draw of those tiles at unit level, and for the first live answer. It is not shown for the whole world view (the header is not fed, see Unknowns), and the switches also decide the unlinked file path, where the feed is not the source (`10a.4 status`). A link-only default is a decision for the user (which switches, and whether the file path stays as it is).
+
+**Unknowns**
+- The header of the world is partly fed: `world_surface` and `rock_layer` (`WorldSnap`, v42) and the spawn (`UiMapScalars.spawn_tile`) come from the priming snapshot. Not fed: the background styles and the tree and cave columns (`header_bg`), `tenth_anniversary_world`, the lightning seeds (`more_lightning_seed`, `no_lightning_seed`). The live world's backgrounds and those draws will differ from the file world until these are sent (see the SceneMetrics proposal for the flags of the same kind).
+- The first-tick stall (about 0.8 to 1.0 s, once per run) is OPEN (not profiled, same as 10a.1).
+- The 5 tile-type differences at ticks 200 and 600 of the feed check: consistent with live changes; not proven (see Feed equality).
+- The framer: the file world holds frame -1 on some tiles; the client's `Framer` frames the sections in view on draw. Whether the framed draw of the live-fed world equals the file world's framed draw is not checked on the device.
+- Frame size at 4K: about 1.4 MB per frame at 60 Hz over localhost (not measured at 4K; the measured case is 60 x 34).
+- The up-phase of the host reads requests before the input with the same timeout as before; a client that sends many requests without an input is cut at 64 per tick.
+
+## 10a.4 SceneMetrics side block (proposal)
+
+Not built. For the user's approval (Q12). The values that `trs_world::scene_metrics` needs from the managed statics and that the snapshot does not carry (grep of `terraria_rs/src/sim/snapshot.rs`, 2026-12-18). The Rust side is `SceneWorld` in `rust/crates/trs_world/src/scene_metrics.rs` (about lines 213-233).
+
+| Rust field (`SceneWorld`) | C# source (cite) | Type and bytes | Source timing |
+|---|---|---|---|
+| `dungeon_y` | `Main.dungeonY` (`server/Terraria/Main.cs` 1195; read by CalculateZones) | i32 LE, 4 bytes | on change (world load, WorldGen) |
+| `drunk_world` | `Main.drunkWorld` (`Main.cs` 331) | bit 0 of a flags byte | on change (load) |
+| `remix_world` | `Main.remixWorld` (`Main.cs` 341) | bit 1 | on change (load) |
+| `infected_seed` | `Main.infectedSeed` (`Main.cs` 351; set at `WorldGen.cs` 561) | bit 2 | on change (load) |
+| `dual_dungeons_seed` | `Main.dualDungeonsSeed` (`Main.cs` 355; set at `WorldGen.cs` 569) | bit 3 | on change (load) |
+| `skyblock_low_tiles` | `WorldGen.Skyblock.lowTiles` (`WorldGen.cs` 3045) | bit 4 | on change |
+| `is_there_a_world_surface` | `Main.isThereAWorldSurface` (`Main.cs` 2885: `worldSurface > 50.0`) | none: computed in Rust from `WorldSnap.world_surface` (v42) | no field |
+| `game_update_count` | `Main.GameUpdateCount` (`Main.cs` 62825 area) | none: equal to the down-frame's tick header | no field |
+| `raining` | `Main.raining` (`Main.cs` 1283) | already in the snapshot: `WorldSnap.raining` (`sim/snapshot.rs` 2200) | per tick, no change |
+| `sandstorm_happening` | `Sandstorm.Happening` | already in the snapshot: `WorldSnap.sandstorm` (`snapshot.rs` 2252) | per tick, no change |
+
+**Proposed layout:** an 8-byte block: `dungeon_y` i32 LE (bytes 0-3), a flags byte (bits 0-4 as in the table, bits 5-7 zero), and 3 zero bytes. Sent as the new down-frame type (kind byte 0x82, then the 8 bytes), once per tick before the snapshot, so the client reads frames until the snapshot. The flags are world constants, so per-tick sending is only 8 bytes; on-change sending is possible with a sequence byte.
+
+**Two ways to carry it (user decides):**
+- (a) A separate down-frame kind (0x82) before the snapshot. No snapshot bump; a wire-format change (full gate set, as for 10a.4).
+- (b) A snapshot section (v60). A snapshot bump needs the user's OK per CLAUDE.md, and all the snapshot consumers and the layout check change.
+
+Recommendation: (a), because the flags are host-global and the snapshot version stays at 59. Also to decide with it: the header scalars not yet fed (`header_bg`, `tenth_anniversary_world`, the lightning seeds: see `## 10a.4 tile feed status`, Unknowns), which can ride the same side block.

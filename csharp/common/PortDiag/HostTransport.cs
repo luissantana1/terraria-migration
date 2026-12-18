@@ -17,9 +17,18 @@ namespace Terraria.PortDiag;
 //   up (client to host), one per tick after the first: the 80-byte PlayerLocalInput (terraria_rs player.rs): player i32,
 //     controls u32, requests u32, light bits u8, command count u8, reserved 2 bytes, four command records of 16 bytes
 //     (kind u16, reserved u16, ints i32 x 3).
-// Lock-step: the host sends the snapshot at each tick's end, then reads the client's up-frame before the next tick.
-// The first tick runs without an up-frame, since the client has no snapshot yet. The up-frame is read and kept (Last);
-// the sim does not apply it yet (10a.11 wires the channel).
+//   up (client to host), tile request (plan 72, 10a.4), 0 or more per tick BEFORE the input frame: a 20-byte payload,
+//     kind u8 = 1 (TILE_REQUEST_KIND), 3 zero bytes, then x, y, w, h as i32 (tile coordinates, w and h at least 1, at most
+//     MaxTileSide (512) each, w*h at most MaxTileRequestTiles (262144): 4 MB of records). The length (20) tells it from the 80-byte input frame.
+//   down (host to client), tile response (10a.4), one per tile request, sent at once while the host waits for the input:
+//     a 28-byte header then w*h records of 16 bytes: kind u8 = 0x81, 3 zero bytes, x, y, w, h, world width and height
+//     (Main.maxTilesX, maxTilesY) as i32. Records are column-major as the client's World: record k is tile
+//     (x + k / h, y + k % h). A record is Main.tile[x,y] (managed fields, the same ones `Tile` exposes): type u16, wall u16,
+//     liquid u8, sTileHeader u16, bTileHeader u8, bTileHeader2 u8, bTileHeader3 u8, frameX i16, frameY i16, present u8
+//     (1 for a tile that exists, 0 for a null slot or a tile outside the world), reserved u8 = 0. All little-endian.
+// Lock-step: the host sends the snapshot at each tick's end, then reads the client's up-frames before the next tick: any
+// tile requests (each answered at once), then the input frame. The first tick runs without an up-frame, since the client
+// has no snapshot yet. The up-frame is read and kept (Last); the sim does not apply it yet (10a.11 wires the channel).
 //
 // Failure (10a.0 live test): every wait is bounded by TRS_HOST_TIMEOUT_MS (default 10000): the accept, each up-frame read
 // and each send. On a timeout or a lost client the host logs one line to stderr and EXITS (Environment.Exit, code 3 for a
@@ -36,6 +45,16 @@ internal static class HostTransport
 {
 	internal const int UpPayloadBytes = 80;
 	internal const int TickHeaderBytes = 8;
+	// Plan 72, 10a.4: tile request and response frames (layouts in the header comment).
+	internal const int TileRequestBytes = 20;
+	internal const byte TileRequestKind = 1;
+	internal const byte TileResponseKind = 0x81;
+	internal const int TileResponseHeaderBytes = 28;
+	internal const int TileRecordBytes = 16;
+	internal const int MaxTileSide = 512;
+	internal const int MaxTileRequestTiles = 262144;
+	// A tick's up-phase reads at most this many tile requests before the input frame (a protocol error beyond it).
+	internal const int MaxRequestsPerTick = 64;
 	private const int CommandCountOffset = 13;
 	private const int MaxFrameBytes = 64 << 20;
 	private const int DefaultTimeoutMs = 10000;
@@ -58,11 +77,16 @@ internal static class HostTransport
 	private static readonly List<double> _simMs = new List<double>();
 	private static StreamWriter _tickLog;
 	private static bool _tickLogTried;
+	// Plan 72, 10a.4: tile requests served, tiles sent, and the service time per request (from the payload read to the flush).
+	private static long _tileReqs, _tileTiles, _tileBytes;
+	private static double _tileSum, _tileMax;
+	private static readonly List<double> _tileMs = new List<double>();
 
 	// Snapshot frames sent, up-frames read, and command records read from them.
 	internal static long Sent => _sent;
 	internal static long Received => _received;
 	internal static long Commands => _commands;
+	internal static long TileRequests => _tileReqs;
 	// The payload of the last up-frame read (zero before the first one).
 	internal static byte[] Last => _last;
 
@@ -123,7 +147,7 @@ internal static class HostTransport
 			return;
 		}
 		long t = Stopwatch.GetTimestamp();
-		ReadUp();
+		ReadUpFrames();
 		double w = Ms(t);
 		_waitSum += w;
 		if (w > _waitMax) _waitMax = w;
@@ -255,26 +279,106 @@ internal static class HostTransport
 		}
 	}
 
-	private static void ReadUp()
+	// Reads the client's frames for this tick: tile requests (each answered at once, 10a.4), then the input frame, which ends
+	// the phase. Any other length is a protocol error.
+	private static void ReadUpFrames()
 	{
-		byte[] head = ReadExact(4);
-		uint n = (uint)(head[0] | (head[1] << 8) | (head[2] << 16) | (head[3] << 24));
-		if (n != UpPayloadBytes || n > MaxFrameBytes)
+		for (int k = 0; k <= MaxRequestsPerTick; k++)
 		{
-			Die(ExitProtocol, "up-frame length " + n + ", want " + UpPayloadBytes);
+			byte[] head = ReadExact(4);
+			uint n = (uint)(head[0] | (head[1] << 8) | (head[2] << 16) | (head[3] << 24));
+			if (n == TileRequestBytes)
+			{
+				ServeTiles(ReadExact(TileRequestBytes));
+				continue;
+			}
+			if (n != UpPayloadBytes || n > MaxFrameBytes)
+			{
+				Die(ExitProtocol, "up-frame length " + n + ", want " + UpPayloadBytes + " (input) or " + TileRequestBytes + " (tile request)");
+				return;
+			}
+			byte[] payload = ReadExact(UpPayloadBytes);
+			int count = payload[CommandCountOffset];
+			if (count > 4)
+			{
+				Die(ExitProtocol, "up-frame command count " + count + ", the channel holds 4");
+				return;
+			}
+			Buffer.BlockCopy(payload, 0, _last, 0, UpPayloadBytes);
+			_received++;
+			_commands += count;
 			return;
 		}
-		byte[] payload = ReadExact(UpPayloadBytes);
-		int count = payload[CommandCountOffset];
-		if (count > 4)
-		{
-			Die(ExitProtocol, "up-frame command count " + count + ", the channel holds 4");
-			return;
-		}
-		Buffer.BlockCopy(payload, 0, _last, 0, UpPayloadBytes);
-		_received++;
-		_commands += count;
+		Die(ExitProtocol, "more than " + MaxRequestsPerTick + " tile requests before the input frame");
 	}
+
+	// Plan 72, 10a.4: answers one tile request from the managed Main.tile (the same objects the sim reads). The host is paused
+	// between EndTick and the next BeginTick, so the answer is the state of the tick the snapshot came from.
+	private static void ServeTiles(byte[] req)
+	{
+		long t = Stopwatch.GetTimestamp();
+		if (req[0] != TileRequestKind)
+		{
+			Die(ExitProtocol, "tile request kind " + req[0] + ", want " + TileRequestKind);
+			return;
+		}
+		int x = BitConverter.ToInt32(req, 4), y = BitConverter.ToInt32(req, 8), w = BitConverter.ToInt32(req, 12), h = BitConverter.ToInt32(req, 16);
+		if (w < 1 || h < 1 || w > MaxTileSide || h > MaxTileSide || (long)w * h > MaxTileRequestTiles)
+		{
+			Die(ExitProtocol, "tile request " + w + "x" + h + " is outside the limits (" + MaxTileSide + " a side, " + MaxTileRequestTiles + " tiles)");
+			return;
+		}
+		int maxX = Main.maxTilesX, maxY = Main.maxTilesY;
+		int tiles = w * h;
+		int total = TileResponseHeaderBytes + tiles * TileRecordBytes;
+		byte[] frame = new byte[4 + total];
+		WriteU32(frame, 0, (uint)total);
+		frame[4] = TileResponseKind;
+		WriteI32(frame, 8, x); WriteI32(frame, 12, y); WriteI32(frame, 16, w); WriteI32(frame, 20, h);
+		WriteI32(frame, 24, maxX); WriteI32(frame, 28, maxY);
+		int at = 4 + TileResponseHeaderBytes;
+		for (int i = 0; i < w; i++)
+		{
+			for (int j = 0; j < h; j++, at += TileRecordBytes)
+			{
+				int tx = x + i, ty = y + j;
+				if (tx < 0 || ty < 0 || tx >= maxX || ty >= maxY) continue; // zero record: present 0
+				Tile tile = Main.tile[tx, ty];
+				if (tile == null) continue;
+				frame[at + 0] = (byte)tile.type; frame[at + 1] = (byte)(tile.type >> 8);
+				frame[at + 2] = (byte)tile.wall; frame[at + 3] = (byte)(tile.wall >> 8);
+				frame[at + 4] = tile.liquid;
+				frame[at + 5] = (byte)tile.sTileHeader; frame[at + 6] = (byte)(tile.sTileHeader >> 8);
+				frame[at + 7] = tile.bTileHeader;
+				frame[at + 8] = tile.bTileHeader2;
+				frame[at + 9] = tile.bTileHeader3;
+				frame[at + 10] = (byte)tile.frameX; frame[at + 11] = (byte)(tile.frameX >> 8);
+				frame[at + 12] = (byte)tile.frameY; frame[at + 13] = (byte)(tile.frameY >> 8);
+				frame[at + 14] = 1;
+				frame[at + 15] = 0;
+			}
+		}
+		try
+		{
+			_stream.Write(frame, 0, frame.Length);
+			_stream.Flush();
+		}
+		catch (Exception e)
+		{
+			Die(IsTimeout(e) ? ExitTimeout : ExitLost, "sending a tile response failed: " + e.Message);
+			return;
+		}
+		double ms = Ms(t);
+		_tileReqs++;
+		_tileTiles += tiles;
+		_tileBytes += frame.Length;
+		_tileSum += ms;
+		if (ms > _tileMax) _tileMax = ms;
+		_tileMs.Add(ms);
+	}
+
+	private static void WriteU32(byte[] b, int o, uint v) { b[o] = (byte)v; b[o + 1] = (byte)(v >> 8); b[o + 2] = (byte)(v >> 16); b[o + 3] = (byte)(v >> 24); }
+	private static void WriteI32(byte[] b, int o, int v) { WriteU32(b, o, (uint)v); }
 
 	// Reads exactly n bytes (partial reads are looped). A timeout or a closed or failed client ends the host.
 	private static byte[] ReadExact(int n)
@@ -317,10 +421,12 @@ internal static class HostTransport
 	}
 
 	// The p99 of the sim spans so far (nearest rank); 0 with none.
-	private static double P99()
+	private static double P99() { return P99Of(_simMs); }
+
+	private static double P99Of(List<double> xs)
 	{
-		if (_simMs.Count == 0) return 0;
-		double[] a = _simMs.ToArray();
+		if (xs.Count == 0) return 0;
+		double[] a = xs.ToArray();
 		Array.Sort(a);
 		int k = (int)Math.Ceiling(0.99 * a.Length) - 1;
 		return a[Math.Max(0, Math.Min(a.Length - 1, k))];
@@ -337,7 +443,9 @@ internal static class HostTransport
 			+ " ms; send mean " + (_sendSum / _sent).ToString("F3") + " ms max " + _sendMax.ToString("F3")
 			+ " ms; up-frame wait mean " + (_received > 0 ? _waitSum / _received : 0).ToString("F3")
 			+ " ms max " + _waitMax.ToString("F3") + " ms; gap (host, send to next tick) mean " + (_sent > 0 ? _gapSum / _sent : 0).ToString("F3") + " max " + _gapMax.ToString("F3")
-			+ " ms; GC collections gen0 " + GC.CollectionCount(0)
+			+ " ms; tile requests " + _tileReqs + " (tiles " + _tileTiles + ", bytes " + _tileBytes + ") service mean "
+			+ (_tileReqs > 0 ? _tileSum / _tileReqs : 0).ToString("F3") + " ms max " + _tileMax.ToString("F3") + " ms p99 " + P99Of(_tileMs).ToString("F3") + " ms"
+			+ "; GC collections gen0 " + GC.CollectionCount(0)
 			+ " gen1 " + GC.CollectionCount(1) + " gen2 " + GC.CollectionCount(2));
 	}
 

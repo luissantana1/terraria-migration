@@ -16,7 +16,7 @@ use terraria_rs::sim::snapshot::Snapshot;
 
 use trs_platform::FrameLimiter;
 
-use crate::host_link::{HostLink, SnapshotFrame, ENV_HOST_CMD, ENV_HOST_PORT};
+use crate::host_link::{HostLink, SnapshotFrame, TileBlock, TileRect, ENV_HOST_CMD, ENV_HOST_PORT};
 
 /// The port used when only `TRS_HOST_CMD` is set (the same default as the `host_loop` example).
 pub const DEFAULT_HOST_PORT: u16 = 27015;
@@ -42,13 +42,14 @@ pub struct TickInfo {
 
 /// A source of sim ticks: the headless host over the transport ([`HostLink`]), or a fake in the tests.
 pub trait TickSource {
-    /// One tick: sends `input` up and returns the snapshot of the tick that ended.
-    fn step(&mut self, input: &PlayerLocalInput) -> Result<SnapshotFrame, String>;
+    /// One tick: optionally fetches the tiles of `tiles` (10a.4), sends `input` up, and returns the snapshot of the tick that
+    /// ended with the tile block.
+    fn step(&mut self, input: &PlayerLocalInput, tiles: Option<TileRect>) -> Result<(SnapshotFrame, Option<TileBlock>), String>;
 }
 
 impl TickSource for HostLink {
-    fn step(&mut self, input: &PlayerLocalInput) -> Result<SnapshotFrame, String> {
-        HostLink::step(self, input)
+    fn step(&mut self, input: &PlayerLocalInput, tiles: Option<TileRect>) -> Result<(SnapshotFrame, Option<TileBlock>), String> {
+        HostLink::step_with(self, input, tiles)
     }
 }
 
@@ -87,16 +88,21 @@ impl<S: TickSource> SimLink<S> {
     /// The sim tick request of one frame. On success the new snapshot replaces the latest one; on error the latest one
     /// is kept and the error is returned (the caller ends the client: the host has exited or the link is broken).
     pub fn tick(&mut self) -> Result<TickInfo, String> {
+        self.tick_with(None).map(|(info, _)| info)
+    }
+
+    /// The tick request with an optional tile request (10a.4): the block of `tiles` answered by the host before its tick.
+    pub fn tick_with(&mut self, tiles: Option<TileRect>) -> Result<(TickInfo, Option<TileBlock>), String> {
         self.limiter.wait();
         let t = Instant::now();
-        let frame = self.source.step(&self.input)?;
+        let (frame, block) = self.source.step(&self.input, tiles)?;
         let dt = t.elapsed();
         self.step_sum += dt;
         self.step_max = self.step_max.max(dt);
         self.requests += 1;
         let info = TickInfo { tick: frame.tick, rows: frame.rows };
         self.latest = Some(frame);
-        Ok(info)
+        Ok((info, block))
     }
 
     /// The snapshot of the latest tick, `None` before the first one.
@@ -157,17 +163,22 @@ mod tests {
     struct FakeHost {
         tick: u64,
         inputs: Vec<PlayerLocalInput>,
+        rects: Vec<TileRect>,
         fail_at: Option<u64>,
     }
 
     impl TickSource for FakeHost {
-        fn step(&mut self, input: &PlayerLocalInput) -> Result<SnapshotFrame, String> {
+        fn step(&mut self, input: &PlayerLocalInput, tiles: Option<TileRect>) -> Result<(SnapshotFrame, Option<TileBlock>), String> {
             self.inputs.push(*input);
             if self.fail_at == Some(self.inputs.len() as u64) {
                 return Err("host exited (code 3) after 1 snapshots".into());
             }
             self.tick += 1;
-            Ok(SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default() })
+            let block = tiles.map(|rect| {
+                self.rects.push(rect);
+                TileBlock { rect, world_w: 100, world_h: 50, records: vec![Default::default(); rect.tiles()] }
+            });
+            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default() }, block))
         }
     }
 
@@ -226,6 +237,21 @@ mod tests {
         let mut link = SimLink::new(FakeHost::default());
         link.tick().unwrap();
         assert!(link.report().starts_with("host link: 1 ticks requested"));
+    }
+
+    #[test]
+    fn a_tile_request_rides_the_tick_and_returns_its_block() {
+        let mut link = SimLink::new(FakeHost::default());
+        let rect = TileRect { x: 4, y: 8, w: 3, h: 2 };
+        let (info, block) = link.tick_with(Some(rect)).unwrap();
+        assert_eq!(info.tick, 1);
+        let block = block.expect("block");
+        assert_eq!(block.rect, rect);
+        assert_eq!(block.records.len(), 6);
+        let (_, none) = link.tick_with(None).unwrap();
+        assert!(none.is_none());
+        let host = link.into_source();
+        assert_eq!(host.rects, vec![rect]);
     }
 
     #[test]

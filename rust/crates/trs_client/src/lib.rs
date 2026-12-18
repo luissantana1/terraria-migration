@@ -25,6 +25,7 @@ pub mod npc_ported_draw;
 pub mod npcs;
 pub mod png;
 pub mod sound_effects;
+pub mod tile_feed;
 pub mod sound_effects_gen;
 pub mod proj_ported_draw;
 pub mod senders;

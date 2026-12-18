@@ -136,7 +136,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     }
     // Plan 72, 10a.3: the content loading state (on by default; TRS_CONTENT=0 turns it off).
     let mut loader = trs_client::loading::Loader::from_env(&content);
+    // Plan 72, 10a.1: the host link (TRS_HOST_PORT / TRS_HOST_CMD); none when neither is set, and the frame is as before.
+    let mut sim = frame::host_link_from_env()?.map(|l| SimLink::paced(l, frame::link_fps_from_env()));
     let mut world = match env("TRS_WORLD") {
+        // Plan 72, 10a.4: with a host link the tiles come from the link (the tile feed below), not from the file.
+        Some(path) if sim.is_some() => {
+            eprintln!("[client] TRS_WORLD={path} not read: the host link feeds the tiles (plan 72, 10a.4)");
+            None
+        }
         Some(path) => {
             let t = Instant::now();
             let w = trs_world::wld::load(std::path::Path::new(&path)).map_err(|e| format!("{path}: {e}"))?;
@@ -157,6 +164,24 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         None => None,
     };
+    // Plan 72, 10a.4: the live world, from the host's tiles (one priming tick sizes it), when a link is on and no file is named.
+    let mut tile_feed: Option<trs_client::tile_feed::TileFeed> = None;
+    if let (None, Some(s)) = (&world, sim.as_mut()) {
+        let (w, feed) = trs_client::tile_feed::open_live_world(s)?;
+        eprintln!("[client] live world {}x{} from the host link (tile feed)", w.width, w.height);
+        let mut v = WorldView::new(w, 1);
+        let spawn = v.world.spawn;
+        v.look_at_tile(spawn.0, spawn.1);
+        if let Some(t) = env("TRS_TIME").and_then(|t| t.split_once(':').and_then(|(h, m)| Some(h.parse::<f64>().ok()? + m.parse::<f64>().ok()? / 60.0))) {
+            v.set_clock(t);
+        }
+        if !env_flag("TRS_LIGHTING", true) {
+            v.lighting = None;
+        }
+        v.zoom_by(env("TRS_WORLD_ZOOM").and_then(|z| z.parse::<f32>().ok()).unwrap_or(1.0) - 1.0);
+        world = Some(v);
+        tile_feed = Some(feed);
+    }
     let mut effects = match &world {
         Some(v) => Effects::from_env().map(|mut fx| {
             fx.load_world(&v.world);
@@ -212,8 +237,6 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut audio_last = Instant::now();
     // Input layer (plan 71, 9f1): off unless `TRS_INPUT=1`; the keyboard handler below stays the default path.
     let mut input = trs_client::input_harness::InputHarness::from_env();
-    // Plan 72, 10a.1: the host link (TRS_HOST_PORT / TRS_HOST_CMD); none when neither is set, and the frame is as before.
-    let mut sim = frame::host_link_from_env()?.map(|l| SimLink::paced(l, frame::link_fps_from_env()));
     // Plan 72, 10a.2: the layer driver (`DrawInterface`): vanilla's 43 layers each frame; none is wired to a draw yet.
     let mut layers = trs_ui::layer_driver::LayerDriver::vanilla();
     let (mut layer_frames, mut layer_visits) = (0u64, 0u64);
@@ -274,8 +297,23 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         // The sim tick request (plan 72, 10a.1): one host tick per frame, before the UI and the world update, as Main.DoUpdate.
         if let Some(s) = &mut sim {
-            if let Err(e) = s.tick() {
-                return Err(format!("host link: {e}").into());
+            // Plan 72, 10a.4: the view's tiles ride this tick (the host answers before it); the answer goes into the world.
+            let view = platform.drawable_size();
+            let rect = match (&world, tile_feed.as_mut()) {
+                (Some(v), Some(f)) => {
+                    f.begin_frame();
+                    Some(f.request_rect(v.area(view)))
+                }
+                _ => None,
+            };
+            match s.tick_with(rect) {
+                Err(e) => return Err(format!("host link: {e}").into()),
+                Ok((_, Some(block))) => {
+                    if let (Some(v), Some(f)) = (world.as_mut(), tile_feed.as_mut()) {
+                        f.apply(&mut v.world, &block)?;
+                    }
+                }
+                Ok((_, None)) => {}
             }
         }
         // The held snapshot of this frame: the linked host's latest tick, else the dump named by TRS_SNAPSHOT_DUMP.
@@ -557,6 +595,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     }
     if let Some(s) = &sim {
         eprintln!("[client] {}", s.report());
+    }
+    if let Some(f) = &tile_feed {
+        eprintln!("[client] tile feed: {} tiles applied, {} chunks stale (not refreshed for {} frames)", f.tiles_applied, f.stale_chunks(), trs_client::tile_feed::STALE_FRAMES);
     }
     if world_frames > 0 {
         eprintln!(

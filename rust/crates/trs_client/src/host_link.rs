@@ -7,7 +7,13 @@
 //! - up (client to host), one per tick after the first: the 80-byte `PlayerLocalInput` (`terraria_rs::player`): the
 //!   input words, the command count and four command records. The layout is the existing one; nothing is added.
 //!
-//! Lock-step: [`HostLink::step`] reads a snapshot, then writes the up-frame that the host reads before its next tick.
+//! Plan 72, 10a.4 (user decision: route A): tile requests. Before its input frame the client may send tile requests (a
+//! 20-byte up-frame: kind 1, x, y, w, h); the host answers each at once from its `Main.tile` with a tile response (a 28-byte
+//! header, then w*h 16-byte records, column-major). The 80-byte input frame is unchanged; the length tells the frames apart.
+//! See [`encode_tile_request`] and [`decode_tile_response`]; the C# side is `csharp/common/PortDiag/HostTransport.cs`.
+//!
+//! Lock-step: [`HostLink::step`] reads a snapshot, then (with a rectangle) fetches its tiles, then writes the up-frame that
+//! the host reads before its next tick.
 //! The host sets `SIM_INTERFACE=1` and `TRS_HOST_PORT` itself (this module sets both on the child).
 
 use std::io::{self, Read, Write};
@@ -17,6 +23,7 @@ use std::time::{Duration, Instant};
 
 use terraria_rs::player::{PlayerLocalCommand, PlayerLocalInput, PLAYER_LOCAL_COMMAND_SLOTS};
 use terraria_rs::sim::snapshot::{decode_dump, Snapshot, SNAP_VERSION};
+use terraria_rs::tile_grid::TileRecord;
 
 /// The host command (program and arguments, split on whitespace; no shell). Must point at a scratch copy.
 pub const ENV_HOST_CMD: &str = "TRS_HOST_CMD";
@@ -26,6 +33,17 @@ pub const ENV_HOST_PORT: &str = "TRS_HOST_PORT";
 pub const TICK_HEADER_BYTES: usize = 8;
 /// The up-frame payload: `PlayerLocalInput` is 80 bytes.
 pub const UP_PAYLOAD_BYTES: usize = 80;
+/// Plan 72, 10a.4: the tile request up-frame (kind u8 = 1, three zero bytes, x, y, w, h as i32).
+pub const TILE_REQUEST_BYTES: usize = 20;
+pub const TILE_REQUEST_KIND: u8 = 1;
+/// The tile response down-frame: kind u8 = 0x81, three zero bytes, x, y, w, h, world width and height (i32), then the records.
+pub const TILE_RESPONSE_KIND: u8 = 0x81;
+pub const TILE_RESPONSE_HEADER_BYTES: usize = 28;
+/// One tile on the wire: the 16-byte `TileRecord` (`terraria_rs::tile_grid`), little-endian.
+pub const TILE_RECORD_BYTES: usize = 16;
+/// The largest request, a side and in tiles (the host refuses more).
+pub const MAX_TILE_SIDE: i32 = 512;
+pub const MAX_TILE_REQUEST_TILES: i64 = 262_144;
 /// Upper bound on one frame (a snapshot dump is well under this).
 pub const MAX_FRAME_BYTES: usize = 64 << 20;
 /// How long the client keeps retrying the connection (the host opens its listener at its first tick).
@@ -34,6 +52,154 @@ pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(120);
 /// goes silent for this long is an error, not a hang.
 pub const ENV_HOST_TIMEOUT: &str = "TRS_HOST_TIMEOUT_MS";
 pub const DEFAULT_HOST_TIMEOUT_MS: u64 = 10_000;
+
+/// A rectangle of tiles: x, y (the top-left tile), w and h (at least 1 each).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TileRect {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+impl TileRect {
+    /// Rejects an empty rectangle or one over the host's limits.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.w < 1 || self.h < 1 || self.w > MAX_TILE_SIDE || self.h > MAX_TILE_SIDE || self.w as i64 * self.h as i64 > MAX_TILE_REQUEST_TILES {
+            return Err(format!("tile rectangle {}x{} is outside the limits ({MAX_TILE_SIDE} a side, {MAX_TILE_REQUEST_TILES} tiles)", self.w, self.h));
+        }
+        Ok(())
+    }
+
+    /// The number of tiles in the rectangle.
+    pub fn tiles(&self) -> usize {
+        self.w.max(0) as usize * self.h.max(0) as usize
+    }
+}
+
+/// The answer to one tile request: the rectangle, the world size the host reports (`Main.maxTilesX`, `maxTilesY`), and the
+/// records in column-major order (record k is tile `(x + k / h, y + k % h)`). A record with `present == 0` is a null slot or
+/// a tile outside the world.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TileBlock {
+    pub rect: TileRect,
+    pub world_w: i32,
+    pub world_h: i32,
+    pub records: Vec<TileRecord>,
+}
+
+/// The 16-byte wire form of a `TileRecord` (the fields in declaration order, then `present` and `reserved`).
+pub fn encode_record(r: &TileRecord) -> [u8; TILE_RECORD_BYTES] {
+    let mut b = [0u8; TILE_RECORD_BYTES];
+    b[0..2].copy_from_slice(&r.tile_type.to_le_bytes());
+    b[2..4].copy_from_slice(&r.wall.to_le_bytes());
+    b[4] = r.liquid;
+    b[5..7].copy_from_slice(&r.s_header.to_le_bytes());
+    b[7] = r.b_header;
+    b[8] = r.b_header2;
+    b[9] = r.b_header3;
+    b[10..12].copy_from_slice(&r.frame_x.to_le_bytes());
+    b[12..14].copy_from_slice(&r.frame_y.to_le_bytes());
+    b[14] = r.present;
+    b[15] = r.reserved;
+    b
+}
+
+/// The inverse of [`encode_record`]. `b` must be 16 bytes.
+pub fn decode_record(b: &[u8]) -> TileRecord {
+    TileRecord {
+        tile_type: u16::from_le_bytes([b[0], b[1]]),
+        wall: u16::from_le_bytes([b[2], b[3]]),
+        liquid: b[4],
+        s_header: u16::from_le_bytes([b[5], b[6]]),
+        b_header: b[7],
+        b_header2: b[8],
+        b_header3: b[9],
+        frame_x: i16::from_le_bytes([b[10], b[11]]),
+        frame_y: i16::from_le_bytes([b[12], b[13]]),
+        present: b[14],
+        reserved: b[15],
+    }
+}
+
+/// The 20-byte tile request payload for `rect`.
+pub fn encode_tile_request(rect: TileRect) -> Result<Vec<u8>, String> {
+    rect.validate()?;
+    let mut b = Vec::with_capacity(TILE_REQUEST_BYTES);
+    b.push(TILE_REQUEST_KIND);
+    b.extend_from_slice(&[0, 0, 0]);
+    for v in [rect.x, rect.y, rect.w, rect.h] {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    debug_assert_eq!(b.len(), TILE_REQUEST_BYTES);
+    Ok(b)
+}
+
+/// The inverse of [`encode_tile_request`].
+pub fn decode_tile_request(b: &[u8]) -> Result<TileRect, String> {
+    if b.len() != TILE_REQUEST_BYTES {
+        return Err(format!("tile request is {} bytes, want {TILE_REQUEST_BYTES}", b.len()));
+    }
+    if b[0] != TILE_REQUEST_KIND {
+        return Err(format!("tile request kind {}, want {TILE_REQUEST_KIND}", b[0]));
+    }
+    let i32_at = |o: usize| i32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
+    let rect = TileRect { x: i32_at(4), y: i32_at(8), w: i32_at(12), h: i32_at(16) };
+    rect.validate()?;
+    Ok(rect)
+}
+
+/// The tile response payload of `block` (the host's layout; the client uses it in its tests as a stand-in host).
+pub fn encode_tile_response(block: &TileBlock) -> Result<Vec<u8>, String> {
+    block.rect.validate()?;
+    if block.records.len() != block.rect.tiles() {
+        return Err(format!("{} records for {} tiles", block.records.len(), block.rect.tiles()));
+    }
+    let mut b = Vec::with_capacity(TILE_RESPONSE_HEADER_BYTES + TILE_RECORD_BYTES * block.records.len());
+    b.push(TILE_RESPONSE_KIND);
+    b.extend_from_slice(&[0, 0, 0]);
+    for v in [block.rect.x, block.rect.y, block.rect.w, block.rect.h, block.world_w, block.world_h] {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    for r in &block.records {
+        b.extend_from_slice(&encode_record(r));
+    }
+    Ok(b)
+}
+
+/// Decodes a tile response payload. Rejects a wrong kind, a wrong length for the rectangle, or a rectangle over the limits.
+pub fn decode_tile_response(b: &[u8]) -> Result<TileBlock, String> {
+    if b.len() < TILE_RESPONSE_HEADER_BYTES {
+        return Err(format!("tile response is {} bytes, shorter than its header", b.len()));
+    }
+    if b[0] != TILE_RESPONSE_KIND {
+        return Err(format!("tile response kind {}, want {TILE_RESPONSE_KIND}", b[0]));
+    }
+    let i32_at = |o: usize| i32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
+    let rect = TileRect { x: i32_at(4), y: i32_at(8), w: i32_at(12), h: i32_at(16) };
+    rect.validate()?;
+    let want = TILE_RESPONSE_HEADER_BYTES + TILE_RECORD_BYTES * rect.tiles();
+    if b.len() != want {
+        return Err(format!("tile response is {} bytes, want {want} for {}x{}", b.len(), rect.w, rect.h));
+    }
+    let records = b[TILE_RESPONSE_HEADER_BYTES..].chunks_exact(TILE_RECORD_BYTES).map(decode_record).collect();
+    Ok(TileBlock { rect, world_w: i32_at(20), world_h: i32_at(24), records })
+}
+
+/// Client-side tile request timing (send to the decoded response), per link.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TileStats {
+    pub requests: u64,
+    pub tiles: u64,
+    pub sum_ms: f64,
+    pub max_ms: f64,
+}
+
+impl TileStats {
+    pub fn mean_ms(&self) -> f64 {
+        if self.requests == 0 { 0.0 } else { self.sum_ms / self.requests as f64 }
+    }
+}
 
 /// Paths the host must never run from: the sandbox originals and the real saves (CLAUDE.md, saves and processes).
 const FORBIDDEN_PATHS: [&str; 2] = ["ref-sandbox-1", ".local/share/Terraria"];
@@ -163,6 +329,7 @@ pub struct HostLink {
     stream: TcpStream,
     port: u16,
     frames: u64,
+    tiles: TileStats,
 }
 
 impl HostLink {
@@ -185,7 +352,7 @@ impl HostLink {
             .spawn()
             .map_err(|e| format!("starting {program}: {e}"))?;
         match connect(port, &mut child) {
-            Ok(stream) => Ok(Self { child, stream, port, frames: 0 }),
+            Ok(stream) => Ok(Self { child, stream, port, frames: 0, tiles: TileStats::default() }),
             Err(e) => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -220,6 +387,35 @@ impl HostLink {
         self.frames
     }
 
+    /// The client-side tile request timing so far.
+    pub fn tile_stats(&self) -> TileStats {
+        self.tiles
+    }
+
+    /// Plan 72, 10a.4: asks the host for `rect` (between the snapshot read and the input write, so the host answers before its
+    /// next tick). Returns the decoded block; a response for another rectangle is an error.
+    pub fn fetch_tiles(&mut self, rect: TileRect) -> Result<TileBlock, String> {
+        let frame = encode_frame(&encode_tile_request(rect)?).map_err(|e| e.to_string())?;
+        let t = Instant::now();
+        if let Err(e) = self.stream.write_all(&frame).and_then(|_| self.stream.flush()) {
+            return Err(self.host_error("writing a tile request", &e));
+        }
+        let payload = match read_frame(&mut self.stream) {
+            Ok(p) => p,
+            Err(e) => return Err(self.host_error("reading a tile response", &e)),
+        };
+        let block = decode_tile_response(&payload)?;
+        if block.rect != rect {
+            return Err(format!("tile response for {:?}, asked for {:?}", block.rect, rect));
+        }
+        self.tiles.requests += 1;
+        self.tiles.tiles += rect.tiles() as u64;
+        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        self.tiles.sum_ms += ms;
+        self.tiles.max_ms = self.tiles.max_ms.max(ms);
+        Ok(block)
+    }
+
     /// Reads one down-frame (the snapshot of the tick that just ended).
     pub fn read_snapshot(&mut self) -> Result<SnapshotFrame, String> {
         let payload = match read_frame(&mut self.stream) {
@@ -242,9 +438,18 @@ impl HostLink {
 
     /// One frame of the loop: read the snapshot, then answer with `input` for the next tick.
     pub fn step(&mut self, input: &PlayerLocalInput) -> Result<SnapshotFrame, String> {
+        self.step_with(input, None).map(|(frame, _)| frame)
+    }
+
+    /// One frame of the loop with an optional tile request (10a.4): the snapshot, then the tiles, then the input.
+    pub fn step_with(&mut self, input: &PlayerLocalInput, tiles: Option<TileRect>) -> Result<(SnapshotFrame, Option<TileBlock>), String> {
         let frame = self.read_snapshot()?;
+        let block = match tiles {
+            Some(rect) => Some(self.fetch_tiles(rect)?),
+            None => None,
+        };
         self.write_up(input)?;
-        Ok(frame)
+        Ok((frame, block))
     }
 
     /// Stops the host by its PID (the child handle) and reaps it.
@@ -426,6 +631,88 @@ mod tests {
         assert_eq!(payload.len(), TICK_HEADER_BYTES + dump.len());
         assert_eq!(&payload[..8], &7u64.to_le_bytes());
         assert_eq!(&payload[8..], &dump[..]);
+    }
+
+    /// A block for `rect` whose records carry their tile index in the type field (so order is checked).
+    fn sample_block(rect: TileRect) -> TileBlock {
+        let records = (0..rect.tiles())
+            .map(|k| TileRecord {
+                tile_type: (k as u16).wrapping_mul(3),
+                wall: k as u16,
+                liquid: (k % 256) as u8,
+                s_header: 0x20 | (k as u16 & 0x7f),
+                b_header: 1,
+                b_header2: 2,
+                b_header3: 3,
+                frame_x: -(k as i16),
+                frame_y: 18,
+                present: 1,
+                reserved: 0,
+            })
+            .collect();
+        TileBlock { rect, world_w: 4200, world_h: 1200, records }
+    }
+
+    #[test]
+    fn tile_request_layout_is_twenty_bytes_kind_one() {
+        let rect = TileRect { x: -4, y: 1000, w: 60, h: 34 };
+        let b = encode_tile_request(rect).unwrap();
+        assert_eq!(b.len(), TILE_REQUEST_BYTES);
+        assert_eq!(b[0], 1);
+        assert_eq!(&b[1..4], &[0, 0, 0]);
+        assert_eq!(&b[4..8], &(-4i32).to_le_bytes());
+        assert_eq!(&b[16..20], &34i32.to_le_bytes());
+        assert_eq!(decode_tile_request(&b).unwrap(), rect);
+        // The request is not the 80-byte input frame: the host tells them apart by length.
+        assert_ne!(b.len(), UP_PAYLOAD_BYTES);
+    }
+
+    #[test]
+    fn tile_request_rejects_empty_and_oversize_rectangles() {
+        assert!(encode_tile_request(TileRect { x: 0, y: 0, w: 0, h: 5 }).is_err());
+        assert!(encode_tile_request(TileRect { x: 0, y: 0, w: 513, h: 1 }).is_err());
+        assert!(encode_tile_request(TileRect { x: 0, y: 0, w: 512, h: 513 }).is_err());
+        assert!(encode_tile_request(TileRect { x: 0, y: 0, w: 512, h: 512 }).is_ok());
+        let mut b = encode_tile_request(TileRect { x: 0, y: 0, w: 1, h: 1 }).unwrap();
+        b[0] = 9;
+        assert!(decode_tile_request(&b).is_err());
+    }
+
+    #[test]
+    fn tile_record_is_sixteen_bytes_and_round_trips() {
+        assert_eq!(std::mem::size_of::<TileRecord>(), TILE_RECORD_BYTES);
+        let r = TileRecord { tile_type: 0xBEEF, wall: 7, liquid: 255, s_header: 0x8820, b_header: 3, b_header2: 0, b_header3: 9, frame_x: -18, frame_y: 36, present: 1, reserved: 0 };
+        let b = encode_record(&r);
+        assert_eq!(&b[0..2], &0xBEEFu16.to_le_bytes());
+        assert_eq!(b[14], 1);
+        assert_eq!(decode_record(&b), r);
+    }
+
+    #[test]
+    fn tile_response_round_trips_and_keeps_record_order() {
+        let rect = TileRect { x: 10, y: 20, w: 5, h: 3 };
+        let block = sample_block(rect);
+        let payload = encode_tile_response(&block).unwrap();
+        assert_eq!(payload.len(), TILE_RESPONSE_HEADER_BYTES + 15 * TILE_RECORD_BYTES);
+        assert_eq!(payload[0], TILE_RESPONSE_KIND);
+        let back = decode_tile_response(&payload).unwrap();
+        assert_eq!(back, block);
+        // Through the framing: a response is one length-prefixed frame.
+        let framed = encode_frame(&payload).unwrap();
+        assert_eq!(decode_tile_response(&read_frame(&mut OneByte(&framed)).unwrap()).unwrap(), block);
+    }
+
+    #[test]
+    fn tile_response_rejects_wrong_kind_length_and_count() {
+        let rect = TileRect { x: 0, y: 0, w: 2, h: 2 };
+        let mut payload = encode_tile_response(&sample_block(rect)).unwrap();
+        payload.pop();
+        assert!(decode_tile_response(&payload).is_err());
+        let mut payload = encode_tile_response(&sample_block(rect)).unwrap();
+        payload[0] = 0x80;
+        assert!(decode_tile_response(&payload).is_err());
+        let short = TileBlock { rect, world_w: 1, world_h: 1, records: vec![TileRecord::default()] };
+        assert!(encode_tile_response(&short).is_err());
     }
 
     #[test]
