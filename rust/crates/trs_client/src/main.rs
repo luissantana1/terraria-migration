@@ -255,6 +255,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut inv_state = trs_client::inventory_layer::InventoryState::default();
     // The live route of the inventory's records (kinds 8-10 and the kind 23 hover); the queue is read by the host from 10a.11 on.
     let mut inv_route = trs_client::route_live::LiveRoute::new();
+    // Plan 72, 10a.6 item 2: `Main.invAlpha` (the client-kept fade, decision 71; stepped by layer 24, `inventoryBack` is its byte).
+    let mut inv_alpha = trs_ui::glow::InvAlphaState::new();
     let mut hud_input = trs_platform::RawInputCollector::new();
     let mut hud_labels: Option<trs_client::hud::HudLabels> = None;
     let mut hud_labels_tried = false;
@@ -273,6 +275,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Entity Health Bars");
     layers.mark_wired("Vanilla: Town NPC House Banners");
     layers.mark_wired("Vanilla: Inventory");
+    layers.mark_wired("Vanilla: Interface Logic 2");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -607,7 +610,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             cursor_scale: hud.cursor.scale,
         };
         // Plan 72, 10a.5 phase 3: the hotbar's frame, owned (the name texts come from the loaded `Localization`). `inventoryBack` is
-        // the value the recordings show with the inventory closed (220; the inventory layer sets it when it is wired).
+        // `(byte)invAlpha` from the layer 24 step (plan 72, 10a.6 item 2; it was a 220 stand-in before).
+        // Plan 72, 10a.6 item 2: `DrawInterface_24_InterfaceLogic2` (pristine Main.cs 46678-46704) steps `invAlpha` once per interface draw and
+        // sets `inventoryBack` to its byte. The hotbar and the inventory read the stepped value, so the step runs before them.
+        inv_alpha.update();
         let hotbar_frame = match (snap_now, loader.as_ref().and_then(|l| l.localization.as_ref())) {
             (Some(snap), Some(loc)) => {
                 let affix = |r: &terraria_rs::item_record::ItemRecord| loc.lang.affix_name(&loc.manager, r.type_, i32::from(r.prefix), None).unwrap_or_default();
@@ -616,7 +622,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     fallback: &fallback,
                     affix: &affix,
                     mouse_text: hud.mouse_text.color,
-                    inventory_back: [220, 220, 220, 220],
+                    inventory_back: trs_client::hud_inputs::inventory_back_of(&inv_alpha),
                     player_inventory: false,
                     ignore_mouse_interface: false,
                     block_mouse: false,
@@ -768,8 +774,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 "Vanilla: Hotbar" => {
                     if let (true, Some(f), Some(fonts)) = (ui_bridge.ready(), hotbar_frame.as_ref(), ui_bridge.fonts()) {
-                        if let Err(e) = trs_client::hud::draw_hotbar_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, f, &hud_screen) {
-                            eprintln!("[client] hotbar: {e:?}");
+                        match trs_client::hud::draw_hotbar_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, f, &hud_screen) {
+                            // Plan 72, 10a.6 item 2 (kind 24): a hotbar click the layer accepted is queued as `HOTBAR_SELECT`; the host
+                            // applies it at 10a.11 (the queue is not read yet, so nothing changes in the running client).
+                            Ok(out) => {
+                                trs_client::click_router::route_hotbar_click(out.change_item, f.hb_locked, &mut inv_route.queue);
+                            }
+                            Err(e) => eprintln!("[client] hotbar: {e:?}"),
                         }
                     }
                     true

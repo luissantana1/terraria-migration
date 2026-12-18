@@ -330,6 +330,20 @@ mod tests {
     use super::*;
     use terraria_rs::player::{PlayerLocalCommand, PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY, PLAYER_LOCAL_CMD_INV_SORT, PLAYER_LOCAL_CMD_SLOT_LEFT};
 
+    #[test]
+    fn hotbar_click_queues_one_kind_24_record_only_on_a_click() {
+        // Plan 72, 10a.6 item 2: `HotbarOut.change_item` (Some slot) becomes one HOTBAR_SELECT record; none on no click.
+        let mut q = crate::senders::CommandQueue::new();
+        assert!(!route_hotbar_click(None, false, &mut q));
+        assert_eq!(q.len(), 0);
+        assert!(route_hotbar_click(Some(3), false, &mut q));
+        assert_eq!(q.len(), 1);
+        let mut input = terraria_rs::player::PlayerLocalInput::default();
+        assert_eq!(q.fill(&mut input), 1);
+        assert!(input.has_command(terraria_rs::player::PLAYER_LOCAL_CMD_HOTBAR_SELECT));
+        assert_eq!({ input.commands[0].ints }, [3, 0, 0], "slot 3, unlocked word 0");
+    }
+
     fn held_clocks() -> ClickRouter {
         // A draw ended with the left and right buttons free: the next press is an edge.
         let mut r = ClickRouter::default();

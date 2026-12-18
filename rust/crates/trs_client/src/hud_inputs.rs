@@ -131,6 +131,12 @@ pub fn item_animated(t: i32) -> bool {
     ITEM_ANIMATION_IDS.contains(&t) || IS_FOOD.get(t) != 0
 }
 
+/// `Main.inventoryBack` (plan 72, 10a.6 item 2): `(byte)invAlpha` on all four channels, from the stepped `InvAlphaState` (pristine
+/// Main.cs 46703). The hotbar and the inventory slots draw with it; the closed 220 stand-in is gone.
+pub fn inventory_back_of(alpha: &trs_ui::glow::InvAlphaState) -> [u8; 4] {
+    [alpha.back_byte(); 4]
+}
+
 /// The client values of the hotbar that the snapshot does not hold (the caller's, see the status of plan 72, 10a.5 phase 3).
 pub struct HotbarFacts<'a> {
     /// `Lang.inter[37]` (`LegacyInterface.37`): the name text of an empty selection.
@@ -247,6 +253,19 @@ pub fn hotbar_frame(snap: &Snapshot, screen: &HudScreen, facts: &HotbarFacts) ->
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn inventory_back_is_the_inv_alpha_byte_after_the_first_step() {
+        // invAlpha starts at 1.0 and steps +0.2 (invDir 1): 1.2 is below 180, so the first step gives 180 (Main.cs 46679-46691).
+        let mut a = trs_ui::glow::InvAlphaState::new();
+        a.update();
+        assert_eq!(inventory_back_of(&a), [180; 4]);
+        for _ in 0..1000 {
+            a.update();
+            let b = a.back_byte();
+            assert!((180..=240).contains(&b), "the fade stays in 180 to 240, got {b}");
+        }
+    }
+
     use super::*;
     use std::collections::BTreeSet;
 
