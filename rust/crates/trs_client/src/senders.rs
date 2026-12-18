@@ -20,6 +20,7 @@ use terraria_rs::player::power_cmd::PowerWord;
 use terraria_rs::player::respawn_skip_cmd::SkipWord;
 use terraria_rs::player::sacrifice_cmd::SacrificeWord;
 use terraria_rs::player::clear_new_cmd::ClearWord;
+use terraria_rs::player::hotbar_cmd::HotbarWord;
 use terraria_rs::player::craft_cmd::CraftWord;
 use terraria_rs::player::reforge_cmd::{price_words, ReforgeWord};
 use terraria_rs::player::{
@@ -27,6 +28,7 @@ use terraria_rs::player::{
     PLAYER_LOCAL_CMD_HAIR_BUY, PLAYER_LOCAL_CMD_HAIR_CHANGE, PLAYER_LOCAL_CMD_INV_SORT, PLAYER_LOCAL_CMD_NPC_TALK,
     PLAYER_LOCAL_CMD_PYLON_TELEPORT, PLAYER_LOCAL_CMD_RESPAWN_SKIP, PLAYER_LOCAL_CMD_SACRIFICE, PLAYER_LOCAL_CMD_SET_POWER,
     PLAYER_LOCAL_CMD_REFORGE, PLAYER_LOCAL_CMD_SHOP_BUY, PLAYER_LOCAL_COMMAND_SLOTS, PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY,
+    PLAYER_LOCAL_CMD_HOTBAR_SELECT,
 };
 use trs_ui::chat::Rgba;
 use trs_ui::crafting::CraftingPanelOut;
@@ -125,6 +127,13 @@ pub fn inv_sort_record(pending_actions: bool) -> PlayerLocalCommand {
 /// while pending actions hold.
 pub fn clear_new_record(context: i32, slot: i32, pending: bool) -> PlayerLocalCommand {
     record(PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY, [context, slot, ClearWord { pending }.encode()])
+}
+
+/// The kind 24 record (`HOTBAR_SELECT`, plan 72 10a.6, user approval 2026-12-18): the hotbar click on slot `slot` (0..=9) from
+/// `HotbarOut.change_item`. `ints` are the slot, a reserved 0 and the facts word (`HotbarWord`: bit 0 `locked`, the hotbar's
+/// `hbLocked`). The router sends it only for a click the hotbar layer accepted (vanilla's `!hbLocked` and `!blockMouse` gate).
+pub fn hotbar_select_record(slot: i32, locked: bool) -> PlayerLocalCommand {
+    record(PLAYER_LOCAL_CMD_HOTBAR_SELECT, [slot, 0, HotbarWord { locked }.encode()])
 }
 
 /// The kind 8 record (`CHEST_BUTTON`) for the chest panel's clicked button, if it is one of the five native buttons.
@@ -544,6 +553,23 @@ mod tests_clear_new {
         // The record is wired: the sim's input carries it and the registry row is kind 23.
         let input = PlayerLocalInput { command_count: 1, commands: [r, Default::default(), Default::default(), Default::default()], ..Default::default() };
         assert!(input.has_command(PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY));
+    }
+}
+
+#[cfg(test)]
+mod tests_hotbar {
+    use super::*;
+
+    #[test]
+    fn kind_24_record_is_slot_zero_and_the_locked_word() {
+        let r = hotbar_select_record(9, false);
+        assert_eq!(({ r.kind }, { r.ints }), (PLAYER_LOCAL_CMD_HOTBAR_SELECT, [9, 0, 0]));
+        assert_eq!(HotbarWord::decode(r.ints[2]), Some(HotbarWord { locked: false }), "round trip");
+        let l = hotbar_select_record(0, true);
+        assert_eq!({ l.ints }, [0, 0, 1]);
+        assert_eq!(HotbarWord::decode(l.ints[2]), Some(HotbarWord { locked: true }));
+        let input = PlayerLocalInput { command_count: 1, commands: [r, Default::default(), Default::default(), Default::default()], ..Default::default() };
+        assert!(input.has_command(PLAYER_LOCAL_CMD_HOTBAR_SELECT));
     }
 }
 

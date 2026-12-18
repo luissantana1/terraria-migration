@@ -867,6 +867,9 @@ pub const PLAYER_ENTRY_SACRIFICE: i32 = 916;
 /// (`PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY`), run as this entry (unit 57, after the sacrifice's 916; inside the unit's 16 slots, so
 /// [`PLAYER_ENTRY_SLOTS`] is unchanged). Native checks; op 23 (`SLOT_FX_CLEAR_NEW_AND_SHINY`); see `player/clear_new_cmd.rs`.
 pub const PLAYER_ENTRY_CLEAR_NEW_AND_SHINY: i32 = 917;
+/// Entry 918 (plan 72 10a.6, user approval 2026-12-18): the hotbar click, local command kind 24 (`PLAYER_LOCAL_CMD_HOTBAR_SELECT`),
+/// unit 57 (inside 912..927, so [`PLAYER_ENTRY_SLOTS`] is unchanged). Native checks; op 24 (`SLOT_FX_HOTBAR_SELECT`); see `player/hotbar_cmd.rs`.
+pub const PLAYER_ENTRY_HOTBAR_SELECT: i32 = 918;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1617,6 +1620,9 @@ pub const SLOT_FX_SACRIFICE: i32 = 22;
 /// i2 the context (0, 2, 3, 4 or 32), i3 the slot. The managed side re-checks the open container, pending actions and writes the managed `Item`
 /// (`player/clear_new_cmd.rs`). Number 23.
 pub const SLOT_FX_CLEAR_NEW_AND_SHINY: i32 = 23;
+/// Op 24 (plan 72 10a.6, 2026-12-18): the hotbar click after the native checks. i2 the hotbar slot (0..=9), i3 reserved (0). The managed
+/// side sets `Main.player[myPlayer].changeItem` (`Player.cs` 25279 consumes it). Number 24 (`player/hotbar_cmd.rs`).
+pub const SLOT_FX_HOTBAR_SELECT: i32 = 24;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -1891,6 +1897,9 @@ pub const PLAYER_LOCAL_CMD_SACRIFICE: u16 = 22;
 /// Kind 23 `CLEAR_NEW_AND_SHINY` (plan 71 9e follow-up, 2026-12-17; chests and banks 2026-12-18), run as entry [`PLAYER_ENTRY_CLEAR_NEW_AND_SHINY`].
 /// `ints[0]` the context (0 or 2: slot 0..=57; 3 chest, 4 bank, 32 void vault: slot 0..=39), `ints[1]` the slot, `ints[2]` the facts word of `player/clear_new_cmd.rs` (`ClearWord`: bit 0 pending). No input bit.
 pub const PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY: u16 = 23;
+/// Kind 24 `HOTBAR_SELECT` (plan 72 10a.6, 2026-12-18), run as entry [`PLAYER_ENTRY_HOTBAR_SELECT`]. `ints[0]` the hotbar slot (0..=9), `ints[1]`
+/// reserved (0), `ints[2]` the facts word of `player/hotbar_cmd.rs` (`HotbarWord`: bit 0 `hbLocked`). No input bit.
+pub const PLAYER_LOCAL_CMD_HOTBAR_SELECT: u16 = 24;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2951,6 +2960,7 @@ pub mod emote_cmd;
 pub mod power_cmd;
 pub mod sacrifice_cmd;
 pub mod clear_new_cmd;
+pub mod hotbar_cmd;
 pub mod custom_currency;
 pub mod pick_movement;
 pub(crate) mod minecart;
@@ -3013,7 +3023,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::admits(entry),
         PLAYER_UNIT_MOUNT => u55_mount::admits(entry),
         PLAYER_UNIT_SLOT => u56_slot::admits(entry),
-        PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry) || clear_new_cmd::admits(entry),
+        PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry) || clear_new_cmd::admits(entry) || hotbar_cmd::admits(entry),
         _ => false,
     }
 }
@@ -3088,6 +3098,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_SET_POWER => power_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_SACRIFICE => sacrifice_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_CLEAR_NEW_AND_SHINY => clear_new_cmd::advance(state, host, ctx),
+        PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_HOTBAR_SELECT => hotbar_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER => dresser_cmd::advance(state, host, ctx),
         _ => Err(PLAYER_ERR_NOT_ADMITTED),
     }

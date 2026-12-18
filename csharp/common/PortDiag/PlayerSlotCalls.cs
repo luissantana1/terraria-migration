@@ -80,6 +80,9 @@ internal static class SlotCall
 	// checks. i2 the context (0 inventory grid or 2 ammo: slot 0..57; 3 the open chest: slot 0..39; 4 the open bank piggy, safe or forge: slot 0..39;
 	// 32 the void vault: slot 0..39), i3 the slot. Number 23; the sim cannot write item rows of entry 917 (none), so the managed write is here.
 	internal const int ClearNewAndShiny = 23;
+	// kind 24 (entry 918, plan 72 10a.6, user approval 2026-12-18): the hotbar click after the native checks. i2 the hotbar slot (0..9), i3 reserved.
+	// The executor sets Main.player[myPlayer].changeItem = slot (pristine Main.cs 44531-44538; Player.cs 25279 consumes it). Number 24.
+	internal const int HotbarSelect = 24;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -411,6 +414,17 @@ internal static unsafe partial class PlayerBridge
 					if (slot < 0 || slot >= inv.Length) return false;
 					if (Main.LocalPlayerHasPendingInventoryActions()) return false;
 					inv[slot].newAndShiny = false;
+					return true;
+				}
+			case SlotCall.HotbarSelect:
+				// kind 24 (plan 72 10a.6): the hotbar click. Declines (nothing written) unless this is the local player in netMode 0, the slot is
+				// 0..9 and the hotbar is not locked (vanilla's click needs !hbLocked). VANILLA DIFFERENCE until step 13 (decision 113): vanilla
+				// selects in multiplayer too; kind 24 declines there. The sim's Malformed, Multiplayer, NotLocal and Locked verdicts come first.
+				{
+					int slot = c.Ints[2];
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || Main.netMode != 0) return false;
+					if (slot < 0 || slot > 9 || p.hbLocked) return false;
+					p.changeItem = slot;
 					return true;
 				}
 			case SlotCall.DresserApply:

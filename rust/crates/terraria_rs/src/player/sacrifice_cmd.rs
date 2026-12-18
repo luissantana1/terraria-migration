@@ -232,7 +232,7 @@ mod sacrifice_tests {
         assert!(admits(PLAYER_ENTRY_SACRIFICE));
         assert!(player_admitted(PLAYER_ENTRY_SACRIFICE), "916 is wired (kind 22, unit 57)");
         assert!(player_admitted(PLAYER_ENTRY_SET_POWER), "915 stays the power");
-        assert!(!player_admitted(PLAYER_ENTRY_CLEAR_NEW_AND_SHINY + 1), "918 is not wired");
+        assert!(!player_admitted(PLAYER_ENTRY_HOTBAR_SELECT + 1), "919 is not wired");
         assert_eq!(PLAYER_ENTRY_SACRIFICE >> 4, PLAYER_UNIT_DRESSER, "916 is inside unit 57");
         assert_eq!(player_item_rows(PLAYER_ENTRY_SACRIFICE), 0);
         assert_eq!(PLAYER_ENTRY_SLOTS, 928, "not raised");

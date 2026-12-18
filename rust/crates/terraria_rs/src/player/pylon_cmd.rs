@@ -200,7 +200,7 @@ mod pylon_tests {
         assert!(admits(PLAYER_ENTRY_PYLON_TELEPORT));
         assert!(super::super::player_admitted(PLAYER_ENTRY_PYLON_TELEPORT), "913 is wired (kind 19, unit 57)");
         assert!(super::super::player_admitted(PLAYER_ENTRY_DRESSER_APPEARANCE), "912 stays the dresser");
-        assert!(!super::super::player_admitted(PLAYER_ENTRY_CLEAR_NEW_AND_SHINY + 1), "918 is not wired");
+        assert!(!super::super::player_admitted(PLAYER_ENTRY_HOTBAR_SELECT + 1), "919 is not wired");
     }
 
     #[test]

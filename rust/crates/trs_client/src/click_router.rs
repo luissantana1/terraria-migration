@@ -17,7 +17,7 @@ use trs_input::xna_gen::Keys;
 use trs_ui::inworld::{InventorySortOut, INVENTORY_SORT_POS, INVENTORY_SORT_SIZE};
 
 use crate::item_inputs::{slot_alt_record, slot_equip_record, slot_left_record, slot_right_record, slot_toggle_record, StackSplitClocks};
-use crate::senders::{clear_new_record, inv_sort_record, CommandQueue};
+use crate::senders::{clear_new_record, hotbar_select_record, inv_sort_record, CommandQueue};
 
 /// `Main.mouseLeftRelease` (Main.cs 1764) and `Main.mouseRightRelease` (Main.cs 1766): the buttons were NOT held at the end of the
 /// last draw. A press is `mouseLeft && mouseLeftRelease`, so it is an edge: held now, free at the last draw. The static bools start
@@ -60,6 +60,19 @@ impl ClickClocks {
 
 /// The buttons as the router reads them from the raw device state: index 0 is XNA's left, 1 the right. Vanilla's `mouseLeft` is
 /// `Triggers.Current.MouseLeft` (PlayerInput.cs 905), which also holds the bound keys; the 9f1 harness passes that value instead.
+/// Kind 24 (plan 72 10a.6): the hotbar layer's click (`HotbarOut.change_item`, Some(slot) when the layer accepted a click). Pushes
+/// one `HOTBAR_SELECT` record and returns true; nothing when there is no click. The layer already applied vanilla's `!hbLocked` and
+/// `!blockMouse` gate, so the record's locked bit is `hb_locked` as the caller reads it.
+pub fn route_hotbar_click(change_item: Option<i32>, hb_locked: bool, q: &mut CommandQueue) -> bool {
+    match change_item {
+        Some(slot) => {
+            q.push(hotbar_select_record(slot, hb_locked));
+            true
+        }
+        None => false,
+    }
+}
+
 pub fn mouse_buttons(raw: &RawInput) -> (bool, bool) {
     (raw.mouse.buttons[0], raw.mouse.buttons[1])
 }
