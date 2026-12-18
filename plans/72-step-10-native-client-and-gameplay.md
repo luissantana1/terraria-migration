@@ -1946,3 +1946,17 @@ and `team`. Owed in this phase: the title, the lock icon, radial dpad, advisor, 
 block; `mouse_item_equip_page` (ItemSlot.SelectEquipPage, owed: its item reads are the slot part's) is a caller value (-1 in main.rs);
 the loadout clock and the visual-effects time are caller values (0.0); `flashy` is true (vanilla's default); `netMode` 0.
 Layer 27 arm in `main.rs` passes the closed gate (`player_inventory` false); 6 tests in `inventory_layer`.
+
+**Item 1, phase 3 and item 2 (containers, built):** `draw_inventory` now also draws the shop panel (`shop_panel`, 42674-42711, gate
+`npcShop > 0 && !PipsUseGrid`; its savings are in `shop_panel`) and the chest panel (`chest_panel`, `ChestUI.Draw` 42712, gate
+`chest != -1`; `ChestUiState` in `InventoryState`), in vanilla's order after the ammo row and before the sort button. Inputs come from
+`ContainerInputs` (the snapshot's container section, `container_frame::chest_lang` loaded with the HUD labels, the open chest's tile read from
+the world at `chest_x`/`chest_y`, `stack_split` 1 and `mouse_right` as caller values). `chest` is -2..-5 for a bank (from `bank`), 0 for a world
+chest (its index is not in the snapshot: owed), -1 otherwise; `invBottom` 210 and `OurFavoriteColor` (255, 231, 69) are the vanilla values as
+caller values. Item 2 wiring: `route_outputs` pushes the chest's kind 8 record (`chest_button_from_out`; buttons 5-6 have none), the shop's kind 10
+(`shop_buy_from_out`), the sort's kind 9 (`inv_sort_record`), and the chest slot hover goes to `LiveRoute::route_hovered` with
+`container = player.chest` (kind 23). The records wait in `inv_route`'s queue; the host does not read it until 10a.11, and the layer is closed,
+so no record is made in the running client. Owed: the void vault's pulse bytes (context 32, `bag_pulse`, the pulse section is not in the frame),
+the chest glow (8d5e), the quick-stack button (42745-42760), the chest link points (the chest panel's `LinkPointOut` are not applied), the
+chest index for a world chest (kind 8 and kind 23 need it: the sim's `player.chest`), the chest's rename (buttons 5-6 are the client's, not sent).
+The reforge and guide block (42463-42635) is item 3/4. 2 new tests (kinds 8/9 queueing, button 5 has no record), 7 tests in the module.

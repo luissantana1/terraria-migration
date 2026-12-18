@@ -26,13 +26,15 @@ use trs_ui::inventory_icons::{
     draw_bestiary_icon, draw_emote_bubbles_button, draw_page_icons, draw_pvp_icons, MenuButtonInput, MenuButtonsState, PageIconsInput,
     PvpIconsInput, PvpIconsState,
 };
+use terraria_rs::sim::snapshot::ContainerSection;
 use trs_ui::inworld::{
-    inventory_ammo, inventory_ammo_label, inventory_coin_row, inventory_grid, inventory_sort_button, inventory_trash, InventorySortInput,
-    InventorySortOut, InventorySortState,
+    chest_panel, inventory_ammo, inventory_ammo_label, inventory_coin_row, inventory_grid, inventory_sort_button, inventory_trash,
+    shop_panel, ChestLang, ChestPanelOut, ChestUiState, InventorySortInput, InventorySortOut, InventorySortState, ShopPanelOut, TileRef,
 };
 use trs_ui::slot::{InvItem, SlotDrawError, SlotFrame};
 use trs_ui::textdraw::{TextFonts, TextInput};
 
+use crate::container_frame::{chest_name, chest_panel_input, shop_panel_input, ChestFrame, ShopFrame};
 use crate::hud_inputs::local_player;
 use crate::item_inputs::{item_table, scalars, ItemTableInputs, PlayerItemScalars, SlotInput, INVENTORY_SLOTS};
 
@@ -46,7 +48,7 @@ pub enum StepState {
 }
 
 /// The steps of the open path, in vanilla's order (`DrawInventory` line numbers in the names).
-pub const STEPS: [(&str, StepState); 17] = [
+pub const STEPS: [(&str, StepState); 22] = [
     ("PvP and team icons (DrawPVPIcons, 41890)", StepState::Drawn),
     ("bestiary button (DrawBestiaryIcon, 41900)", StepState::Drawn),
     ("emote bubbles button (DrawEmoteBubblesButton, 41901)", StepState::Drawn),
@@ -63,7 +65,12 @@ pub const STEPS: [(&str, StepState); 17] = [
     ("EquipPage 1: housing (DrawNPCHousesInUI, 42259)", StepState::Owed("house banners in the inventory: 10b-12 state")),
     ("EquipPage 0: armour, accessories, dyes (42257-42411)", StepState::Drawn),
     ("coins label and slots 50-53 (42638-42655)", StepState::Drawn),
-    ("ammo label and slots 54-57 (42656-42672), sort button (42771-42796)", StepState::Drawn),
+    ("ammo label and slots 54-57 (42656-42672)", StepState::Drawn),
+    ("shop panel: grid, savings, npcShop 0 gate (42674-42711)", StepState::Drawn),
+    ("chest panel, ChestUI.Draw (42712)", StepState::Drawn),
+    ("quick stack to chests button (42745-42760)", StepState::Owed("the ChestStack texture draw is not in trs_ui yet")),
+    ("sort button (42771-42796)", StepState::Drawn),
+    ("crafting window, reforge window, guide slot, banner claim (42463-42635, 42594-42635)", StepState::Owed("plan 72 items 3 and 4 (the windows and their state)")),
 ];
 
 /// The client-kept state of the layer: the coin slots (`CoinSlot`, decision 53), the sort button's and the PvP and menu buttons'
@@ -72,6 +79,8 @@ pub const STEPS: [(&str, StepState); 17] = [
 pub struct InventoryState {
     pub coin: CoinSlotState,
     pub sort: InventorySortState,
+    /// The chest panel's client state (the button scales and hovers, the scroll row, the rename field: decisions 59 and 64).
+    pub chest: ChestUiState,
     pub pvp: PvpIconsState,
     pub menu: MenuButtonsState,
     /// `EquipPage`: 0 armour, 1 housing, 2 misc equips, 3 the buffs' page of the icons.
@@ -199,6 +208,25 @@ pub struct InventoryGate {
     pub flashy: bool,
     /// `CaptureModeDisabled` (Main.cs 294): caller.
     pub capture_mode_disabled: bool,
+    /// `Main.invBottom` (the containers' row; 210 at the start, 258 at Main.cs 6753: caller).
+    pub inv_bottom: i32,
+    /// `Main.OurFavoriteColor` (the hovered button's colour; caller).
+    pub our_favorite_colour: [u8; 4],
+}
+
+/// The open container's inputs (`player.chest`'s section and the loaded strings). `None` in [`draw_inventory`] skips the chest, the
+/// bank and the shop panels (the client has no loaded `Localization` yet, or no container section).
+pub struct ContainerInputs<'a> {
+    /// The snapshot's container section (rows, kind, the bank totals, the open chest's scalars).
+    pub section: &'a ContainerSection,
+    /// The loaded legacy strings (`container_frame::chest_lang`).
+    pub lang: &'a ChestLang,
+    /// The open chest's tile, for the default name (caller: the world read at `chestX`, `chestY`; a stand-in until it is read).
+    pub tile: TileRef,
+    /// `ItemSlot.Draw`'s shop buy stack-split clock (`Main.stackSplit`, client-kept, decision 36).
+    pub stack_split: i32,
+    /// `mouseRight` (the shop's right click).
+    pub mouse_right: bool,
 }
 
 /// What the open path reports: the mouse interface, the sort button's writes, and the page and button outputs for the router.
@@ -210,6 +238,14 @@ pub struct InventoryOut {
     pub sort: InventorySortOut,
     /// The page icons' output: the new `EquipPageSelected` and `EquipPage` the caller stores in [`InventoryState`].
     pub page: Option<trs_ui::inventory_icons::PageIconsOut>,
+    /// The chest panel's and the shop panel's outputs (the clicks the router applies), when they drew.
+    pub chest: Option<ChestPanelOut>,
+    pub shop: Option<ShopPanelOut>,
+}
+
+/// The item rows of a container as the draws read them (the record, the colour and the animation flag).
+fn container_items(rows: &[terraria_rs::sim::snapshot::ItemRow]) -> Vec<InvItem> {
+    crate::container_frame::container_items(rows)
 }
 
 /// The equipment frame of the pages, from the snapshot's slot frame and the gate's values.
@@ -259,6 +295,7 @@ pub fn draw_inventory(
     f: &SlotFrame,
     text: &TextInput,
     g: &InventoryGate,
+    cont: Option<&ContainerInputs>,
 ) -> Result<InventoryOut, SlotDrawError> {
     let mut out = InventoryOut::default();
     if !g.player_inventory {
@@ -378,11 +415,65 @@ pub fn draw_inventory(
         _ => {}
     }
 
-    // Coins and ammo (42638-42672), then the sort button (42771-42796), as vanilla orders them after the containers.
+    // Coins and ammo (42638-42672).
     inventory_coin_row(batch, assets, fonts, text, f, &std::array::from_fn(|n| items[50 + n]), &mut state.coin)?;
     out.drawn.push(STEPS[15].0);
     inventory_ammo_label(batch, fonts, f)?;
     inventory_ammo(batch, assets, fonts, text, f, &std::array::from_fn(|n| items[54 + n]), &mut state.coin)?;
+    out.drawn.push(STEPS[16].0);
+
+    // The shop (42674-42711): its panel draws when `npcShop > 0` and the pips are not on the grid; the gate is inside `shop_panel`.
+    // The chest (42712, `ChestUI.Draw`): the panel's gate is inside `chest_panel`.
+    if let Some(c) = cont {
+        let sf = ShopFrame {
+            mouse: g.mouse,
+            ignore_mouse_interface: g.ignore_mouse_interface,
+            mouse_left: g.mouse_left,
+            mouse_left_release: release,
+            mouse_right: c.mouse_right,
+            stack_split: c.stack_split,
+            chest: g.chest,
+            npc_shop: g.npc_shop,
+            pips_use_grid: g.pips_use_grid,
+            inv_bottom: g.inv_bottom,
+            mouse_text_color: g.mouse_text_colour,
+            bank_coins: c.section.bank_coins,
+        };
+        if g.npc_shop > 0 && !g.pips_use_grid {
+            let si = shop_panel_input(&sf);
+            let shop_items = container_items(&c.section.rows);
+            let so = shop_panel(batch, assets, fonts, text, f, c.lang, &si, &shop_items, &mut state.coin)?;
+            out.mouse_interface |= so.mouse_interface;
+            out.shop = Some(so);
+            out.drawn.push(STEPS[17].0);
+        }
+        if g.chest != -1 {
+            let name = chest_name(c.section.scalars.as_ref());
+            let cf = ChestFrame {
+                chest: g.chest,
+                mouse: g.mouse,
+                ignore_mouse_interface: g.ignore_mouse_interface,
+                mouse_left: g.mouse_left,
+                mouse_left_release: release,
+                hidden_by_ui: g.crafting_visible || g.pips_use_grid,
+                inv_bottom: g.inv_bottom,
+                mouse_text_color: g.mouse_text_colour,
+                our_favorite_color: g.our_favorite_colour,
+                lang: c.lang,
+                tile: c.tile,
+            };
+            // The void vault's pulse bytes (context 32) are not read yet: the pulse section is not in the frame (owed).
+            let pulse: Vec<u8> = Vec::new();
+            let ci = chest_panel_input(&cf, &name, &pulse);
+            let chest_items = container_items(&c.section.rows);
+            let co = chest_panel(batch, assets, fonts, text, f, &mut state.chest, &ci, &chest_items, &mut state.coin)?;
+            out.mouse_interface |= co.mouse_interface;
+            out.chest = Some(co);
+            out.drawn.push(STEPS[18].0);
+        }
+    }
+
+    // The sort button (42771-42796): its gate (chest -1, npcShop 0) is inside `inventory_sort_button`.
     let sort_in = InventorySortInput {
         mouse: g.mouse,
         mouse_left: g.mouse_left,
@@ -395,7 +486,7 @@ pub fn draw_inventory(
     };
     out.sort = inventory_sort_button(batch, assets, &mut state.sort, &sort_in).map_err(ui)?;
     out.mouse_interface |= out.sort.mouse_interface;
-    out.drawn.push(STEPS[16].0);
+    out.drawn.push(STEPS[20].0);
     Ok(out)
 }
 
@@ -412,15 +503,42 @@ pub fn draw_layer(
     f: &SlotFrame,
     text: &TextInput,
     g: &InventoryGate,
+    cont: Option<&ContainerInputs>,
     ui_scale: f32,
 ) -> Result<InventoryOut, SlotDrawError> {
     if !g.player_inventory {
         return Ok(InventoryOut::default());
     }
     batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Point, Some(trs_ui::layer_driver::ui_matrix(ui_scale)))?;
-    let out = draw_inventory(batch, assets, fonts, state, t, pf, f, text, g)?;
+    let out = draw_inventory(batch, assets, fonts, state, t, pf, f, text, g, cont)?;
     batch.end()?;
     Ok(out)
+}
+
+/// Sends the layer's outputs to the live route (plan 72, 10a.6 item 2): the chest's button (kind 8, `chest_button_from_out`), the
+/// shop buy (kind 10), the sort request (kind 9, `inv_sort_record`), and the chest slot's hover (kind 23 through `route_hovered`,
+/// with `container = player.chest`). The records wait in the route's queue; the host reads the queue only from 10a.11 on, and the
+/// layer is closed until then, so no record is made in the running client.
+pub fn route_outputs(out: &InventoryOut, g: &InventoryGate, rows: &[terraria_rs::sim::snapshot::ItemRow], live: &mut crate::route_live::LiveRoute, rf: &crate::route_live::RouteFrame) {
+    if let Some(c) = &out.chest {
+        if let Some(rec) = crate::senders::chest_button_from_out(c) {
+            live.queue.push(rec);
+        }
+        if let (Some(slot), Some(context)) = (c.hovered_slot, trs_ui::inworld::container_slot_context(g.chest)) {
+            if let Some(row) = rows.get(slot) {
+                let h = crate::route_live::HoveredSlot { context, slot: slot as i32, item: row.rec, container: g.chest };
+                live.route_hovered(g.player_inventory, Some(h), rf);
+            }
+        }
+    }
+    if let Some(s) = &out.shop {
+        if let Some(rec) = crate::senders::shop_buy_from_out(s, &live.stack_split, rf.cursor_override) {
+            live.queue.push(rec);
+        }
+    }
+    if out.sort.sort_request {
+        live.queue.push(crate::senders::inv_sort_record(g.pending_actions));
+    }
 }
 
 /// The owner's item table from the snapshot (`snap.items`, `snap.item_owner`); `None` when the table does not match the layout.
@@ -438,6 +556,55 @@ mod tests {
     use super::*;
 
     #[test]
+    fn sort_request_and_chest_button_reach_the_queue() {
+        let mut live = crate::route_live::LiveRoute::new();
+        let g = InventoryGate { player_inventory: true, ..gate_for_tests() };
+        let rf = crate::route_live::RouteFrame::default();
+        let mut out = InventoryOut::default();
+        out.sort.sort_request = true;
+        out.chest = Some(ChestPanelOut { clicked_button: Some(4), ..Default::default() });
+        route_outputs(&out, &g, &[], &mut live, &rf);
+        assert_eq!(live.queue.len(), 2, "sort (kind 9) and the chest's sort button (kind 8)");
+        // Button 5 (rename) has no record.
+        let mut out2 = InventoryOut::default();
+        out2.chest = Some(ChestPanelOut { clicked_button: Some(5), ..Default::default() });
+        route_outputs(&out2, &g, &[], &mut live, &rf);
+        assert_eq!(live.queue.len(), 2);
+    }
+
+    fn gate_for_tests() -> InventoryGate {
+        InventoryGate {
+            player_inventory: false,
+            screen_width: 800,
+            screen_height: 600,
+            mh: 0,
+            mouse: [0, 0],
+            mouse_left: false,
+            mouse_left_release: false,
+            ignore_mouse_interface: false,
+            using_gamepad: false,
+            pending_actions: false,
+            mouse_text: false,
+            chest: -1,
+            npc_shop: 0,
+            crafting_visible: false,
+            pips_use_grid: false,
+            edit_chest: false,
+            net_mode: 0,
+            team_based_spawns_seed: false,
+            mouse_text_colour: 255,
+            back_size: [52, 52],
+            mouse_item_equip_page: -1,
+            time_for_visual_effects: 0.0,
+            loadout_change_time: 0.0,
+            flashy: true,
+            capture_mode_disabled: false,
+            inv_bottom: 210,
+            our_favorite_colour: [255, 231, 69, 255],
+        }
+    }
+
+    #[test]
     fn steps_are_in_vanilla_order() {
         let names: Vec<&str> = STEPS.iter().map(|s| s.0).collect();
         let pos = |needle: &str| names.iter().position(|n| n.contains(needle)).unwrap();
@@ -451,14 +618,15 @@ mod tests {
         assert!(pos("page icons") < pos("EquipPage 0"));
         assert!(pos("EquipPage 0") < pos("coins"));
         assert!(pos("coins") < pos("ammo"));
-        // The ammo row and the sort button are one entry (the sort button follows the ammo row in the same step).
-        assert!(names[pos("ammo")].contains("sort"));
+        assert!(pos("ammo") < pos("shop panel"));
+        assert!(pos("shop panel") < pos("chest panel"));
+        assert!(pos("chest panel") < pos("sort"));
     }
 
     #[test]
     fn drawn_steps_are_the_ones_the_code_draws() {
         let drawn: Vec<&str> = STEPS.iter().filter(|s| s.1 == StepState::Drawn).map(|s| s.0).collect();
-        assert_eq!(drawn.len(), 10);
+        assert_eq!(drawn.len(), 13);
         assert!(STEPS.iter().any(|s| matches!(s.1, StepState::Owed(_))));
     }
 

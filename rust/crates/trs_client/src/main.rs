@@ -253,6 +253,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut hud = trs_client::hud::HudState::new();
     // Plan 72, 10a.6 item 1: the inventory layer's client-kept state (coin slots, sort hover); the open path waits for 10a.11.
     let mut inv_state = trs_client::inventory_layer::InventoryState::default();
+    // The live route of the inventory's records (kinds 8-10 and the kind 23 hover); the queue is read by the host from 10a.11 on.
+    let mut inv_route = trs_client::route_live::LiveRoute::new();
     let mut hud_input = trs_platform::RawInputCollector::new();
     let mut hud_labels: Option<trs_client::hud::HudLabels> = None;
     let mut hud_labels_tried = false;
@@ -260,6 +262,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut info_texts: Option<trs_client::info_text::InfoTexts> = None;
     // Plan 72, 10a.5 pass 5 (layer 4): the invasion bar's strings.
     let mut invasion_strings: Option<trs_ui::invasion_bar::InvasionStrings> = None;
+    // Plan 72, 10a.6 item 2: the chest, bank and shop legacy strings (`container_frame::chest_lang`), loaded with the HUD labels.
+    let mut chest_lang: Option<trs_ui::inworld::ChestLang> = None;
     layers.mark_wired("Vanilla: Resource Bars");
     layers.mark_wired("Vanilla: Cursor");
     layers.mark_wired("Vanilla: Hotbar");
@@ -573,6 +577,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     Ok(t) => info_texts = Some(t),
                     Err(e) => eprintln!("[client] info texts: {e}"),
                 }
+                match trs_client::container_frame::chest_lang(loc) {
+                    Ok(l) => chest_lang = Some(l),
+                    Err(e) => eprintln!("[client] chest strings: {e}"),
+                }
             }
         }
         let hud_pin = hud_input.snapshot();
@@ -699,6 +707,22 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (true, Some(h), Some(fonts), Some(snap)) = (ui_bridge.ready(), hotbar_frame.as_ref(), ui_bridge.fonts(), snap_now) {
                         if let (Some(t), Some(pf)) = (trs_client::inventory_layer::phase_table(snap), trs_client::inventory_layer::player_facts(snap)) {
                             let text = trs_ui::textdraw::TextInput { pulse: h.frame.mouse_text_colour, mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: h.glyph_time };
+                            // The open container: `player.chest` from the section (bank -2..-5; a world chest is > -1 and its index is
+                            // not in the snapshot yet, so 0 stands in; the shop is `npcShop`). The tile of the chest is read from the world.
+                            let sec = &snap.container;
+                            let chest = match sec.kind {
+                                terraria_rs::sim::snapshot::CONTAINER_BANK => -2 - i32::from(sec.bank),
+                                terraria_rs::sim::snapshot::CONTAINER_CHEST => 0,
+                                _ => -1,
+                            };
+                            let tile = match (world.as_ref(), sec.scalars.as_ref()) {
+                                (Some(v), Some(sc)) if sc.chest_x >= 0 && sc.chest_y >= 0 && sc.chest_x < v.world.width as i32 && sc.chest_y < v.world.height as i32 => {
+                                    let t = v.world.tile(sc.chest_x, sc.chest_y);
+                                    trs_ui::inworld::TileRef { tile_type: i32::from(t.tile_type), frame_x: i32::from(t.frame_x) }
+                                }
+                                _ => trs_ui::inworld::TileRef { tile_type: 0, frame_x: 0 },
+                            };
+                            let cont = chest_lang.as_ref().map(|lang| trs_client::inventory_layer::ContainerInputs { section: sec, lang, tile, stack_split: 1, mouse_right: hud_screen.mouse_right });
                             let gate = trs_client::inventory_layer::InventoryGate {
                                 player_inventory: false,
                                 screen_width: hud_screen.width,
@@ -711,8 +735,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 using_gamepad: false,
                                 pending_actions: false,
                                 mouse_text: false,
-                                chest: -1,
-                                npc_shop: 0,
+                                chest,
+                                npc_shop: sec.npc_shop,
                                 crafting_visible: false,
                                 pips_use_grid: false,
                                 edit_chest: false,
@@ -725,9 +749,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 loadout_change_time: 0.0,
                                 flashy: true,
                                 capture_mode_disabled: false,
+                                inv_bottom: 210,
+                                our_favorite_colour: [255, 231, 69, 255],
                             };
-                            if let Err(e) = trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, hud_screen.ui_scale) {
-                                eprintln!("[client] inventory: {e:?}");
+                            match trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, cont.as_ref(), hud_screen.ui_scale) {
+                                Ok(out) => trs_client::inventory_layer::route_outputs(&out, &gate, &sec.rows, &mut inv_route, &trs_client::route_live::RouteFrame::default()),
+                                Err(e) => eprintln!("[client] inventory: {e:?}"),
                             }
                         }
                     }
