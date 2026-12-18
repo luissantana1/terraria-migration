@@ -442,7 +442,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 59;
+	internal const uint SnapVersion = 60;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -542,7 +542,7 @@ internal static unsafe class SimHost
 		ok &= trs_sim_stations_layout(out stSize, out stTiles) == 0 && stSize == StationsSize && stTiles == StationTileCount;
 		// Version 55 (decision 94): the UI section's byte count and its slot counts; the managed NPC slots must fit the section.
 		int uiSize, uiPlayers, uiNpcs, uiItems;
-		ok &= trs_sim_ui_layout(out uiSize, out uiPlayers, out uiNpcs, out uiItems) == 0 && uiSize == UiFixedSize && uiPlayers == UiPlayerSlots && uiNpcs == UiNpcSlots && uiItems == UiItemSlots && Main.maxNPCs <= UiNpcSlots;
+		ok &= trs_sim_ui_layout(out uiSize, out uiPlayers, out uiNpcs, out uiItems) == 0 && uiSize == UiFixedSize && UiItemRowSize == sizeof(NativeItemRow) && uiPlayers == UiPlayerSlots && uiNpcs == UiNpcSlots && uiItems == UiItemSlots && Main.maxNPCs <= UiNpcSlots;
 		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " item=" + itemRow + "/" + sizeof(NativeItemRow) + " items=" + itemRows + "/" + ItemTableRows + " containers=" + contRows + "/" + ContainerRows + " containerRow=" + contRow + "/" + sizeof(NativeItemRow) + " scalars=" + contScalars + "/" + sizeof(NativeContainerScalars) + " containerHeader=" + contHeader + "/" + sizeof(NativeContainerHeader) + " containerCustom=" + contCustom + "/" + sizeof(NativeShopCustom) + " pulse=" + pulseSlots + "/" + PulseSlots + " pulseHeader=" + pulseHeader + "/1" + " clientFx=" + fxRow + "/" + sizeof(NativeEffect) + " clientFxMax=" + fxMax + "/" + ClientFxMax + " stations=" + stSize + "/" + StationsSize + " stationTiles=" + stTiles + "/" + StationTileCount + " ui=" + uiSize + "/" + UiFixedSize + " (fixed, plus the record) uiPlayers=" + uiPlayers + "/" + UiPlayerSlots + " uiNpcs=" + uiNpcs + "/" + UiNpcSlots + " uiItems=" + uiItems + "/" + UiItemSlots + " version=" + snapVersion);
 		return ok;
 	}
@@ -760,6 +760,8 @@ internal static unsafe class SimHost
 	// from the managed owner. SNAP_CHEST_NEG=1 pushes a closed container (the sweep's negative: the open one must mismatch).
 	internal const int ContainerRows = 40;
 	internal const byte ItemListChest = 13;
+	// Version 60: the lists of the reforge and guide rows (the UI section, not the item table).
+	internal const byte ItemListReforge = 14, ItemListGuide = 15;
 	internal static readonly bool ContainerSkip = PortDiagEnv.Get("SNAP_CHEST_NEG") == "1";
 	private static readonly NativeItemRow[] _containerRows = new NativeItemRow[ContainerRows];
 	private static readonly NativeItemRow[] _containerDump = new NativeItemRow[ContainerRows];
@@ -938,7 +940,12 @@ internal static unsafe class SimHost
 	// invasionProgressNearInvasion, u32 the report counter (InvasionReportCount: +1 each time Main.ReportInvasionProgress runs). The fixed
 	// part ends at UiRecordAt (UiFixedSize).
 	internal const int UiInvasionAt = UiMapAt + UiMapScalars, UiInvasionSize = 21;
-	internal const int UiRecordAt = UiInvasionAt + UiInvasionSize, UiFixedSize = UiRecordAt, UiTextHead = 4, UiTextMax = 16 << 20;
+	// Version 60 (plan 72 10a.6, user approval 2026-12-18): the reforge row (Main.reforgeItem, list 14, slot 0) at UiReforgeAt, the guide row
+	// (Main.guideItem, list 15, slot 0) at UiGuideAt, each UiItemRowSize (268) bytes, the container rows' format; then the i32 player.chest
+	// (-1 none) at UiChestAt. The fixed part ends at UiRecordAt (UiFixedSize) = 4,833 bytes.
+	internal const int UiReforgeAt = UiInvasionAt + UiInvasionSize, UiItemRowSize = 268;
+	internal const int UiGuideAt = UiReforgeAt + UiItemRowSize, UiChestAt = UiGuideAt + UiItemRowSize;
+	internal const int UiRecordAt = UiChestAt + 4, UiFixedSize = UiRecordAt, UiTextHead = 4, UiTextMax = 16 << 20;
 	internal const int UiPylonEntry = 5, UiRevengeEntry = 12;
 	internal const byte UiMapPlayerShowDeath = 1, UiMapPlayerNotDrawn = 2;
 	internal const byte UiLocalPvpDeath = 1, UiLocalSkipAllowed = 2, UiLocalDetectCreature = 4, UiLocalStinky = 8, UiLocalMagicQuiver = 16, UiLocalSpaceGun = 32;
@@ -1127,6 +1134,10 @@ internal static unsafe class SimHost
 		PutI32(b, UiInvasionAt + 12, Main.invasionProgressWave);
 		b[UiInvasionAt + 16] = Main.invasionProgressNearInvasion ? (byte)1 : (byte)0;
 		WriteU32(b, UiInvasionAt + 17, InvasionReportCount);
+		// Version 60: the reforge and guide rows (the globals, packed with or without a player) and the chest index (-1 with no player).
+		PutItemRowBytes(b, UiReforgeAt, ItemListReforge, Main.reforgeItem);
+		PutItemRowBytes(b, UiGuideAt, ItemListGuide, Main.guideItem);
+		PutI32(b, UiChestAt, lp != null ? lp.chest : -1);
 		// Version 56: the talk NPC and the open sign are the local player's (-1 with none); the chat text and editSign are global.
 		PutI32(b, UiTalkAt, lp != null ? lp.talkNPC : -1);
 		PutI32(b, UiSignIndexAt, sign);
@@ -1386,6 +1397,18 @@ internal static unsafe class SimHost
 		fixed (byte* pt = dst) status = trs_sim_snapshot_read_pulse(pt, out pr);
 		present = pr;
 		return status;
+	}
+
+	// Version 60: one item row's bytes at `at` of the UI section (the packed NativeItemRow, the same bytes as a container row).
+	private static unsafe void PutItemRowBytes(byte[] b, int at, int list, Item item)
+	{
+		NativeItemRow[] tmp = new NativeItemRow[1];
+		PutItemRow(tmp, 0, list, 0, item);
+		fixed (NativeItemRow* p = tmp)
+		{
+			byte* src = (byte*)p;
+			for (int i = 0; i < UiItemRowSize; i++) b[at + i] = src[i];
+		}
 	}
 
 	private static void PutItemRow(NativeItemRow[] dst, int at, int list, int slot, Item item)

@@ -1063,7 +1063,22 @@ pub const UI_LIST_HEAD: usize = 4;
 /// Version 57 (version 58 moves the variable record to the end of the map scalars): the variable record starts here (see
 /// [`UiSection`]). The fixed part is the v55 bytes, the chat tail up to `sign_index`, then the 47 map scalars; the sign texts are no
 /// longer fixed (vanilla has no sign length limit), and the map rows are in the record as lists.
-pub const UI_RECORD_AT: usize = UI_INVASION_AT + UI_INVASION_SIZE;
+pub const UI_RECORD_AT: usize = UI_CHEST_AT + 4;
+/// Version 60 (plan 72 10a.6, user approval 2026-12-18, the one bump v59 to v60): the reforge slot's item (`Main.reforgeItem`) as one
+/// [`ItemRow`] (list [`ITEM_LIST_REFORGE`], slot 0; an empty item at rest), at [`UI_REFORGE_AT`], right after the invasion block.
+pub const UI_REFORGE_AT: usize = UI_INVASION_AT + UI_INVASION_SIZE;
+/// Version 60: the guide slot's item (`Main.guideItem`) as one [`ItemRow`] (list [`ITEM_LIST_GUIDE`], slot 0), at [`UI_GUIDE_AT`].
+pub const UI_GUIDE_AT: usize = UI_REFORGE_AT + UI_ITEM_ROW_SIZE;
+/// Version 60: `LocalPlayer.chest` as an i32 (-1 none; 0 to 7999 a world chest; -2 to -5 a bank: piggy, safe, forge, void vault), at [`UI_CHEST_AT`].
+pub const UI_CHEST_AT: usize = UI_GUIDE_AT + UI_ITEM_ROW_SIZE;
+/// Version 60: the bytes of one [`ItemRow`] (268, the container rows' format).
+pub const UI_ITEM_ROW_SIZE: usize = std::mem::size_of::<ItemRow>();
+/// Version 60: the `list` of the reforge slot's row (the item table's lists end at 12 (carried) and the chest is 13).
+pub const ITEM_LIST_REFORGE: u8 = 14;
+/// Version 60: the `list` of the guide slot's row.
+pub const ITEM_LIST_GUIDE: u8 = 15;
+/// Version 60: the world chests are 0 to 7999 (`Player.chest`); the banks are -2 to -5.
+pub const UI_CHEST_MAX: i32 = 8000;
 /// Version 59 (plan 70 "8i v59", user decision 2026-12-17): the invasion block starts after the map scalars, in the fixed part:
 /// i32 `Main.invasionProgress` (+0, -1 none), i32 `invasionProgressMax` (+4), i32 `invasionProgressIcon` (+8), i32
 /// `invasionProgressWave` (+12), u8 `invasionProgressNearInvasion` (+16, 0 or 1), u32 the report counter (+17): the managed side
@@ -1071,7 +1086,7 @@ pub const UI_RECORD_AT: usize = UI_INVASION_AT + UI_INVASION_SIZE;
 pub const UI_INVASION_AT: usize = UI_MAP_AT + UI_MAP_SCALARS;
 /// Version 59: the bytes of the invasion block ([`UI_INVASION_AT`]): four i32, a u8 and a u32.
 pub const UI_INVASION_SIZE: usize = 4 * 4 + 1 + 4;
-/// Version 58 (version 59: after the invasion block): the byte count of the fixed part of the UI section ([`UI_RECORD_AT`]). The section is this plus the record.
+/// Version 58 (version 59: after the invasion block; version 60: after the reforge and guide rows and the chest index): the byte count of the fixed part of the UI section ([`UI_RECORD_AT`]). The section is this plus the record.
 pub const UI_FIXED_SIZE: usize = UI_RECORD_AT;
 /// Version 58: one pylon of the record's pylon list: i16 `PositionInTiles.X`, i16 `Y`, u8 `TypeOfPylon`.
 pub const UI_PYLON_ENTRY: usize = 5;
@@ -1369,6 +1384,12 @@ pub struct UiSection {
     pub map: UiMapScalars,
     /// Version 59: the invasion progress statics and the report counter (fixed block at [`UI_INVASION_AT`]).
     pub invasion: UiInvasion,
+    /// Version 60: `Main.reforgeItem` as an item row (list [`ITEM_LIST_REFORGE`], slot 0; fixed block at [`UI_REFORGE_AT`]).
+    pub reforge: ItemRow,
+    /// Version 60: `Main.guideItem` as an item row (list [`ITEM_LIST_GUIDE`], slot 0; fixed block at [`UI_GUIDE_AT`]).
+    pub guide: ItemRow,
+    /// Version 60: `LocalPlayer.chest` (-1 none, also with no local player; fixed block at [`UI_CHEST_AT`]).
+    pub chest: i32,
     /// Version 58: one map row per player slot ([`UI_PLAYER_SLOTS`] of them), by slot. Only a row with `active` set is in the
     /// record's list; the others are at rest on the wire (decoded with `active` clear).
     pub map_players: Vec<UiMapPlayer>,
@@ -1531,6 +1552,9 @@ impl UiSection {
             edit_text: UiText::default(),
             map: UiMapScalars { local_spawn: [-1, -1], ..UiMapScalars::default() },
             invasion: UiInvasion::default(),
+            reforge: empty_item_row(ITEM_LIST_REFORGE),
+            guide: empty_item_row(ITEM_LIST_GUIDE),
+            chest: -1,
             map_players: vec![UiMapPlayer::default(); UI_PLAYER_SLOTS],
             map_npcs: vec![UiMapNpc { town_head: -1, boss_head: -1, ..UiMapNpc::default() }; UI_NPC_SLOTS],
             pylons: Vec::new(),
@@ -1604,6 +1628,11 @@ impl UiSection {
         }
         b.push(self.invasion.near_invasion as u8);
         b.extend_from_slice(&self.invasion.report_counter.to_le_bytes());
+        // Version 60: the reforge and guide rows, then the chest index; the fixed part ends at UI_RECORD_AT.
+        debug_assert_eq!(b.len(), UI_REFORGE_AT);
+        b.extend_from_slice(&item_row_bytes(&self.reforge));
+        b.extend_from_slice(&item_row_bytes(&self.guide));
+        b.extend_from_slice(&self.chest.to_le_bytes());
         debug_assert_eq!(b.len(), UI_RECORD_AT);
         b.extend_from_slice(&self.hover_sign_index.to_le_bytes());
         self.sign_text.encode_into(&mut b);
@@ -1708,6 +1737,9 @@ impl UiSection {
             edit_text: UiText::default(),
             map: UiMapScalars::default(),
             invasion: UiInvasion::default(),
+            reforge: ItemRow::default(),
+            guide: ItemRow::default(),
+            chest: -1,
             map_players: vec![UiMapPlayer::default(); UI_PLAYER_SLOTS],
             map_npcs: vec![UiMapNpc { town_head: -1, boss_head: -1, ..UiMapNpc::default() }; UI_NPC_SLOTS],
             pylons: Vec::new(),
@@ -1787,6 +1819,16 @@ impl UiSection {
             near_invasion: bytes[v + 16] == 1,
             report_counter: u32::from_le_bytes(bytes[v + 17..v + 21].try_into().unwrap()),
         };
+        // Version 60: the reforge and guide rows (their list and slot are fixed) and the chest index (-1 with no local player).
+        s.reforge = item_row_at(bytes, UI_REFORGE_AT, ITEM_LIST_REFORGE)?;
+        s.guide = item_row_at(bytes, UI_GUIDE_AT, ITEM_LIST_GUIDE)?;
+        s.chest = i32_at(UI_CHEST_AT);
+        if !(-5..UI_CHEST_MAX).contains(&s.chest) {
+            return Err(format!("ui chest {} out of range", s.chest));
+        }
+        if s.local_slot == ITEM_OWNER_NONE && s.chest != -1 {
+            return Err(format!("ui chest {} set with no local player", s.chest));
+        }
         // The variable record (version 57): the hovered sign's index, then the open sign's text, the hovered sign's text and the edit text.
         if bytes.len() < UI_RECORD_AT + 4 {
             return Err(format!("ui record of {} bytes is truncated", bytes.len() - UI_RECORD_AT));
@@ -1952,6 +1994,28 @@ fn list_slot(k: usize, slots: usize, prev: Option<usize>, what: &str) -> Result<
 }
 
 /// The UI section at the head of `rest` (the bytes after the stations section). Empty is none (a dump that ends before it).
+/// Version 60: an empty item row of `list` (slot 0), the rest value of the reforge and guide blocks.
+fn empty_item_row(list: u8) -> ItemRow {
+    ItemRow { list, slot: 0, rec: ItemRecord::new_item(), color: [0; 4] }
+}
+
+/// Version 60: the wire bytes of one item row (the packed [`ItemRow`], [`UI_ITEM_ROW_SIZE`] bytes).
+fn item_row_bytes(r: &ItemRow) -> [u8; UI_ITEM_ROW_SIZE] {
+    // SAFETY: `ItemRow` is packed plain data of exactly `UI_ITEM_ROW_SIZE` bytes; the copy reads only those bytes.
+    unsafe { std::ptr::read_unaligned(r as *const ItemRow as *const [u8; UI_ITEM_ROW_SIZE]) }
+}
+
+/// Version 60: the item row at `at`, which must carry `list` and slot 0.
+fn item_row_at(bytes: &[u8], at: usize, list: u8) -> Result<ItemRow, String> {
+    // SAFETY: the caller has checked that the fixed part is in `bytes`; the type is packed plain data, read unaligned.
+    let r = unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const ItemRow) };
+    let (got_list, got_slot) = ({ r.list }, { r.slot });
+    if got_list != list || got_slot != 0 {
+        return Err(format!("ui item row at {at} has list {got_list} slot {got_slot}, want list {list} slot 0"));
+    }
+    Ok(r)
+}
+
 fn decode_ui(rest: &[u8]) -> Result<(UiSection, &[u8]), String> {
     if rest.is_empty() {
         return Ok((UiSection::none(), rest));
@@ -2124,7 +2188,7 @@ pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2; 36: the light list [`LightRow`] after the player table, one row per `Lighting.AddLight` call of the tick, plan 69 7g6 s3, approved by the user 2026-12-11; 37: `held_item_scale` in [`PlayerSnap`], plan 69 L2 item 4, approved by the user 2026-12-11; 38: `dont_take_damage_from_hostiles` in [`EntitySnap`] (NPC rows) and the four pillar shield strengths in [`WorldSnap`], plan 69 L4 parts 2 and 4, approved by the user 2026-12-11; 39: `minion_attack_target_npc` in [`PlayerSnap`] and the smart cursor outputs in [`WorldSnap`] (`smart_cursor_*`, `locked_direction_*`), plan 70 8c1 part 3, approved by the user 2026-12-11; 40: the NPC health bar and name fields of [`EntitySnap`] (`show_life`, `name_over`, `net_offset`, `real_life`, `shimmer_transparency`, `homeless`, `show_indicator`, `given_name_len`, `given_name`) and the player `team`, `name_len` and `name` of [`PlayerSnap`], plan 70 8c1 part 4, approved by the user 2026-12-11; 41: the resource bar inputs of [`PlayerSnap`] (`stat_life_max`, `ghost`, `buff_type` and `buff_time` for the 44 slots, `breath`, `breath_max`, `lava_time`, `lava_max`, `lava_wet`, `honey_wet`, `mount_buff`) and [`WorldSnap::vampire_seed`], plan 70 8c2a, approved by the user 2026-12-12; 42: the hotbar, info and builder accessory inputs of [`PlayerSnap`] (`selected_item`, `hb_locked`, `hide_info`, `builder_acc_status`, the `acc_*` flags, `spectating`, `can_death_spectate`, `sign`, `chest`) and [`WorldSnap::world_surface`] and `rock_layer`, plan 70 8c2b part 2, approved by the user 2026-12-12); 43: the weather and cloud values, the lastCreatureHit kill count, the fishing conditions, the ore finder, the wire and builder toggles, extraAccessory and the NPC rarity, damage and flags of [`EntitySnap`], the master-mode event bit [`SNAP_EVENT_MASTER_MODE`], plan 70 8c2c, decision 26, approved by the user 2026-12-12; 44: the item table [`ItemRow`] after the light table (the owner's [`ITEM_TABLE_ROWS`] rows), the hotbar, potion, loadout and hide scalars and the 1098 and 1123 owned counts of [`PlayerSnap`], plan 70 8d1 part 0, decision 27, approved by the user 2026-12-12; 45: `channel` at the end of [`PlayerSnap`] (plan 70 8d1a3, decision 29, approved by the user 2026-12-12); 46: `hide_misc` at the end of [`PlayerSnap`] (plan 70 8d1b2, decision 31, approved by the user 2026-12-13); 47: `super_cart` at the end of [`PlayerSnap`] (plan 70 8d1c, decision 32, approved by the user 2026-12-13); 48: the carried item row (`Main.mouseItem`, list [`ITEM_LIST_CARRIED`], slot 0) last in the item table, plan 70 8d2a, decision 33, approved by the user 2026-12-13; 49: the open container section after the item table (a u32 row count and the u8 owner, 5 bytes at rest; while a container is open its [`CONTAINER_ROWS`] rows of [`ItemRow`] (list [`ITEM_LIST_CHEST`]) and the 62-byte [`ContainerScalars`]), plan 70 8d2e part C, decision 40, approved by the user 2026-12-14; 50: the blocked-slot pulse section after the container section (a u8 flag: 0 at rest, 1 while a pulse is active and then the 80 pulse bytes of [`PulseSection`]), plan 70 8d2f, decision 52, approved by the user 2026-12-15; 51: the client-effect section after the pulse section (a u16 row count and a u16 dropped count, then the rows as [`encode_effect`] writes them, at most [`CLIENT_FX_MAX`]), plan 70 8d3d, decision 56, approved by the user 2026-12-15. 52: the container header is 11 bytes (the u32 row count, the u8 owner, the u8 kind, the u8 bank, the i32 npc_shop, always) and, with no chest open and a shop open, the shop's rows (kind 3, no scalars), plan 70 8d5b, decision 65, approved by the user 2026-12-15. The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 15: the head physics, eye frame and darkness per player row (7e4); 16: the hat stacks, babyBird, rabbit frame, mount frame and display doll per player row (7e4-d0); 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up; 12: [`WorldSnap::day_rate`], plan 69 7f2; 13: the player draw inputs in [`PlayerSnap`] (ids, colours, arms, frames, `draw_flags`), plan 69 7e2; 14: the body draw inputs in [`PlayerSnap`] (`leg_frame`, body and leg positions and rotations, `invis`, `has_floating_tube`, `dead`, `drawing_football`, `shoe`, `balloon_front`), plan 69 7e3; 26: the held item layer's inputs in [`PlayerSnap`] (`held_draw_type`, `held_glow_mask`, `held_color`, `held_shoot`, `held_bits`; the version 25 held fields read the visual item), plan 69 7e6-a; 27 to 33: the player draw inputs of 7e6-b to 7e8-s3, the last being [`PlayerSnap::leinfors_hair`]; 34: the dye ids `c_light`, `c_minion`, `c_grapple`, `c_mount`, `c_minecart` and the hair-dye inputs `stat_mana`, `stat_mana_max2`, `velocity`, `hair_dye_color`, `zone_shimmer` and `water_style` in [`PlayerSnap`], plan 69 7g3 g; 35: `hair_color_raw` in [`PlayerSnap`], plan 69 7g3 g item 2; 36: the light list [`LightRow`] after the player table, one row per `Lighting.AddLight` call of the tick, plan 69 7g6 s3, approved by the user 2026-12-11; 37: `held_item_scale` in [`PlayerSnap`], plan 69 L2 item 4, approved by the user 2026-12-11; 38: `dont_take_damage_from_hostiles` in [`EntitySnap`] (NPC rows) and the four pillar shield strengths in [`WorldSnap`], plan 69 L4 parts 2 and 4, approved by the user 2026-12-11; 39: `minion_attack_target_npc` in [`PlayerSnap`] and the smart cursor outputs in [`WorldSnap`] (`smart_cursor_*`, `locked_direction_*`), plan 70 8c1 part 3, approved by the user 2026-12-11; 40: the NPC health bar and name fields of [`EntitySnap`] (`show_life`, `name_over`, `net_offset`, `real_life`, `shimmer_transparency`, `homeless`, `show_indicator`, `given_name_len`, `given_name`) and the player `team`, `name_len` and `name` of [`PlayerSnap`], plan 70 8c1 part 4, approved by the user 2026-12-11; 41: the resource bar inputs of [`PlayerSnap`] (`stat_life_max`, `ghost`, `buff_type` and `buff_time` for the 44 slots, `breath`, `breath_max`, `lava_time`, `lava_max`, `lava_wet`, `honey_wet`, `mount_buff`) and [`WorldSnap::vampire_seed`], plan 70 8c2a, approved by the user 2026-12-12; 42: the hotbar, info and builder accessory inputs of [`PlayerSnap`] (`selected_item`, `hb_locked`, `hide_info`, `builder_acc_status`, the `acc_*` flags, `spectating`, `can_death_spectate`, `sign`, `chest`) and [`WorldSnap::world_surface`] and `rock_layer`, plan 70 8c2b part 2, approved by the user 2026-12-12); 43: the weather and cloud values, the lastCreatureHit kill count, the fishing conditions, the ore finder, the wire and builder toggles, extraAccessory and the NPC rarity, damage and flags of [`EntitySnap`], the master-mode event bit [`SNAP_EVENT_MASTER_MODE`], plan 70 8c2c, decision 26, approved by the user 2026-12-12; 44: the item table [`ItemRow`] after the light table (the owner's [`ITEM_TABLE_ROWS`] rows), the hotbar, potion, loadout and hide scalars and the 1098 and 1123 owned counts of [`PlayerSnap`], plan 70 8d1 part 0, decision 27, approved by the user 2026-12-12; 45: `channel` at the end of [`PlayerSnap`] (plan 70 8d1a3, decision 29, approved by the user 2026-12-12); 46: `hide_misc` at the end of [`PlayerSnap`] (plan 70 8d1b2, decision 31, approved by the user 2026-12-13); 47: `super_cart` at the end of [`PlayerSnap`] (plan 70 8d1c, decision 32, approved by the user 2026-12-13); 48: the carried item row (`Main.mouseItem`, list [`ITEM_LIST_CARRIED`], slot 0) last in the item table, plan 70 8d2a, decision 33, approved by the user 2026-12-13; 49: the open container section after the item table (a u32 row count and the u8 owner, 5 bytes at rest; while a container is open its [`CONTAINER_ROWS`] rows of [`ItemRow`] (list [`ITEM_LIST_CHEST`]) and the 62-byte [`ContainerScalars`]), plan 70 8d2e part C, decision 40, approved by the user 2026-12-14; 50: the blocked-slot pulse section after the container section (a u8 flag: 0 at rest, 1 while a pulse is active and then the 80 pulse bytes of [`PulseSection`]), plan 70 8d2f, decision 52, approved by the user 2026-12-15; 51: the client-effect section after the pulse section (a u16 row count and a u16 dropped count, then the rows as [`encode_effect`] writes them, at most [`CLIENT_FX_MAX`]), plan 70 8d3d, decision 56, approved by the user 2026-12-15. 52: the container header is 11 bytes (the u32 row count, the u8 owner, the u8 kind, the u8 bank, the i32 npc_shop, always) and, with no chest open and a shop open, the shop's rows (kind 3, no scalars), plan 70 8d5b, decision 65, approved by the user 2026-12-15. Version 60 (plan 72 10a.6, user approval 2026-12-18): the UI section's fixed part gains the reforge row ([`UI_REFORGE_AT`], list 14), the guide row ([`UI_GUIDE_AT`], list 15) and the i32 chest index ([`UI_CHEST_AT`]) after the invasion block (2 x 268 + 4 = 540 bytes; the fixed part is 4,833 bytes, the rest 4,865 with the empty texts and lists). The C# host packs with the same number, and the layout check
 /// compares both. Version 52 (plan 70 8d5b, decision 65): the container header is 11 bytes ([`ContainerHeader`]: kind, bank and
 /// `npc_shop`, always) and the open NPC shop's 40 rows ([`CONTAINER_SHOP`]) share the container section. Version 53 (plan 70 8d5d,
 /// decision 68): the header is 43 bytes (the four bank coin totals), and the open shop has its `shopCustomPrice` section
@@ -2134,7 +2198,7 @@ pub const SNAP_EVENT_DOWNED_MOONLORD: u64 = 1 << 22;
 /// Version 57 (plan 70 "8e3 v57", decision 116): the UI section ([`UiSection`]) has a variable record at its end (the sign, hover and edit texts, uncapped).
 /// Version 56 (plan 70 "8e3 v56", decision 107): the UI section ([`UiSection`], now with the chat tail) follows the stations section.
 /// Version 55 (plan 70 "8e1 follow-up B", decision 94) added the UI section.
-pub const SNAP_VERSION: u32 = 59;
+pub const SNAP_VERSION: u32 = 60;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -2696,7 +2760,7 @@ mod v43_tests {
 
     #[test]
     fn version_43_groups_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 59);
+        assert_eq!(SNAP_VERSION, 60);
         assert_eq!(SNAP_EVENT_MASTER_MODE, 1 << 37);
         // One non-zero value in each new group: the weather and storm, the ore scan, the NPC rarity, damage and flags, and the
         // player's kill count, fishing, wire and builder bools and extraAccessory.
@@ -2765,7 +2829,7 @@ mod v44_tests {
 
     #[test]
     fn version_44_item_table_and_player_scalars_survive_the_dump_round_trip_with_non_zero_values() {
-        assert_eq!(SNAP_VERSION, 59);
+        assert_eq!(SNAP_VERSION, 60);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(PLAYER_SNAP_OWNED_TYPES, [722, 970, 1098, 1123]);
         assert_eq!(ITEM_TABLE_ROWS, 191);
@@ -2960,7 +3024,7 @@ mod v49_tests {
 
     #[test]
     fn version_49_layout_sizes_and_keys() {
-        assert_eq!(SNAP_VERSION, 59);
+        assert_eq!(SNAP_VERSION, 60);
         assert_eq!(std::mem::size_of::<ItemRow>(), 268);
         assert_eq!(std::mem::size_of::<ContainerScalars>(), 62);
         assert_eq!(CONTAINER_ROWS, 40);
@@ -3094,7 +3158,7 @@ mod v50_tests {
 
     #[test]
     fn version_50_layout_sizes() {
-        assert_eq!(SNAP_VERSION, 59);
+        assert_eq!(SNAP_VERSION, 60);
         assert_eq!(PULSE_SLOTS, 80);
         assert_eq!(PULSE_INV_SLOTS, 40);
         assert_eq!(PULSE_HEADER_SIZE, 1);
@@ -3171,7 +3235,7 @@ mod v51_tests {
 
     #[test]
     fn version_51_layout_and_the_kind_table() {
-        assert_eq!(SNAP_VERSION, 59);
+        assert_eq!(SNAP_VERSION, 60);
         assert_eq!(CLIENT_FX_MAX, 32);
         assert_eq!(CLIENT_FX_HEADER_SIZE, 4);
         assert_eq!(EFFECT_ROW_BYTES, 107);
@@ -3476,7 +3540,7 @@ mod v53_tests {
 
     #[test]
     fn the_sizes_are_the_v53_layout() {
-        assert_eq!(SNAP_VERSION, 59);
+        assert_eq!(SNAP_VERSION, 60);
         assert_eq!(CONTAINER_HEADER_SIZE, 43);
         assert_eq!(std::mem::size_of::<ShopCustomPrices>(), SHOP_CUSTOM_SIZE);
         assert_eq!(SHOP_CUSTOM_SIZE, 168);
@@ -3670,11 +3734,11 @@ mod ui_tests {
     }
 
     #[test]
-    fn the_ui_fixed_part_is_4293_bytes_and_the_record_follows() {
+    fn the_ui_fixed_part_is_4833_bytes_and_the_record_follows() {
         assert_eq!(UI_BASE_SIZE, 3189, "the v55 part");
-        assert_eq!(UI_FIXED_SIZE, 4293, "the v59 fixed part: the v58 part 4272 + the 21 invasion bytes (the v57 part 4225 + the 47 map scalars before)");
+        assert_eq!(UI_FIXED_SIZE, 4833, "the v60 fixed part: the v59 part 4293 + the reforge and guide rows (2 x 268) + the chest index (4)");
         assert_eq!(UI_RECORD_AT, UI_FIXED_SIZE);
-        assert_eq!(UI_FIXED_SIZE - UI_BASE_SIZE, 1036 + 47 + 21, "the v57 chat part, the v58 map scalars and the v59 invasion block");
+        assert_eq!(UI_FIXED_SIZE - UI_BASE_SIZE, 1036 + 47 + 21 + 2 * 268 + 4, "the v57 chat part, the v58 map scalars, the v59 invasion block and the v60 rows and chest index");
         // At rest the record is the hover index (-1), three empty texts, and four empty lists: 4 + 3 * 4 + 4 * 4 bytes.
         assert_eq!(UiSection::none().encode().len(), UI_FIXED_SIZE + 4 + 3 * UI_TEXT_HEAD + 4 * UI_LIST_HEAD, "the v58 four list counts");
         assert_eq!(UiSection::none().players.len(), UI_PLAYER_SLOTS);
@@ -4053,13 +4117,14 @@ mod ui_v58_tests {
     fn the_v58_layout_offsets() {
         assert_eq!(UI_MAP_AT, UI_SIGN_INDEX_AT + 4);
         assert_eq!(UI_INVASION_AT, UI_MAP_AT + UI_MAP_SCALARS, "the invasion block follows the 47 map scalars");
-        assert_eq!(UI_RECORD_AT, UI_INVASION_AT + UI_INVASION_SIZE, "the record follows the invasion block");
+        assert_eq!(UI_REFORGE_AT, UI_INVASION_AT + UI_INVASION_SIZE, "v60: the reforge row follows the invasion block");
+        assert_eq!(UI_RECORD_AT, UI_CHEST_AT + 4, "the record follows the chest index");
         assert_eq!(UI_MAP_SCALARS, 47);
         assert_eq!(UI_MAP_PLAYER_FIELDS, 9);
         assert_eq!(UI_MAP_PLAYER_ENTRY, 10, "a listed player row is a u8 slot and 9 bytes");
         assert_eq!(UI_MAP_NPC_FIELDS, 30);
         assert_eq!(UI_MAP_NPC_ENTRY, 31, "a listed NPC row is a u8 slot and 30 bytes");
-        assert_eq!(UI_FIXED_SIZE, 4293);
+        assert_eq!(UI_FIXED_SIZE, 4833, "v60: the v59 part 4293 plus 540");
         assert_eq!(UI_LIST_HEAD, 4);
     }
 
@@ -4266,13 +4331,14 @@ mod ui_v59_tests {
     fn the_v59_layout_and_sizes() {
         assert_eq!(UI_INVASION_SIZE, 21, "four i32, a u8 and a u32");
         assert_eq!(UI_INVASION_AT, UI_MAP_AT + 47);
-        assert_eq!(UI_RECORD_AT, UI_INVASION_AT + 21);
-        assert_eq!(UI_FIXED_SIZE, 4272 + 21, "v58's 4272 plus the block");
+        assert_eq!(UI_REFORGE_AT, UI_INVASION_AT + 21);
+        assert_eq!(UI_RECORD_AT, UI_CHEST_AT + 4, "v60: the record follows the chest index");
+        assert_eq!(UI_FIXED_SIZE, 4272 + 21 + 2 * 268 + 4, "v58's 4272 plus the v59 block and the v60 rows and chest index");
         // At rest: the fixed part, the hover index, three empty texts, four empty lists.
-        assert_eq!(UiSection::none().encode().len(), 4293 + 4 + 12 + 16, "4325 at rest");
+        assert_eq!(UiSection::none().encode().len(), 4833 + 4 + 12 + 16, "4865 at rest");
         // Worst case with empty texts: 256 player rows, 200 NPC rows, 1024 pylons and 1024 revenge markers.
         let worst = UI_FIXED_SIZE + 4 + 12 + 4 + 256 * UI_MAP_PLAYER_ENTRY + 4 + 200 * UI_MAP_NPC_ENTRY + 4 + 1024 * UI_PYLON_ENTRY + 4 + 1024 * UI_REVENGE_ENTRY;
-        assert_eq!(worst, 30493, "the v58 worst case 30472 plus 21");
+        assert_eq!(worst, 31033, "the v58 worst case 30472 plus 21 (v59) plus 540 (v60: two rows and the chest index)");
     }
 
     #[test]
@@ -4281,7 +4347,7 @@ mod ui_v59_tests {
         assert_eq!(s.invasion, UiInvasion { progress: -1, progress_max: 0, icon: 0, wave: 0, near_invasion: false, report_counter: 0 });
         let b = s.encode();
         assert_eq!(&b[UI_INVASION_AT..UI_INVASION_AT + 4], &(-1i32).to_le_bytes());
-        assert!(b[UI_INVASION_AT + 4..UI_RECORD_AT].iter().all(|&x| x == 0));
+        assert!(b[UI_INVASION_AT + 4..UI_REFORGE_AT].iter().all(|&x| x == 0));
         assert_eq!(UiSection::decode(&b).unwrap(), s);
     }
 
@@ -4318,5 +4384,80 @@ mod ui_v59_tests {
         let good = UiSection::none().encode();
         assert!(UiSection::decode(&good[..UI_INVASION_AT + 10]).is_err(), "cut inside the block");
         assert!(UiSection::decode_prefix(&good[..UI_RECORD_AT - 1]).is_err(), "cut inside the fixed part");
+    }
+}
+
+#[cfg(test)]
+mod ui_v60_tests {
+    use super::*;
+
+    fn row(list: u8, type_: i32) -> ItemRow {
+        ItemRow { list, slot: 0, rec: ItemRecord { type_, stack: 1, ..ItemRecord::new_item() }, color: [1, 2, 3, 255] }
+    }
+
+    #[test]
+    fn the_v60_block_sizes_and_offsets() {
+        assert_eq!(UI_ITEM_ROW_SIZE, 268, "the container rows' format");
+        assert_eq!(UI_REFORGE_AT, UI_INVASION_AT + UI_INVASION_SIZE);
+        assert_eq!(UI_GUIDE_AT, UI_REFORGE_AT + 268);
+        assert_eq!(UI_CHEST_AT, UI_GUIDE_AT + 268);
+        assert_eq!(UI_RECORD_AT, UI_CHEST_AT + 4);
+        assert_eq!((ITEM_LIST_REFORGE, ITEM_LIST_GUIDE), (14, 15));
+        assert_eq!(UI_FIXED_SIZE, 4833);
+    }
+
+    #[test]
+    fn the_rest_values_sit_at_their_offsets_and_round_trip() {
+        let s = UiSection::none();
+        assert_eq!(s.chest, -1);
+        let b = s.encode();
+        assert_eq!(&b[UI_CHEST_AT..UI_CHEST_AT + 4], &(-1i32).to_le_bytes());
+        assert_eq!(b[UI_REFORGE_AT], ITEM_LIST_REFORGE, "the list byte of the reforge row");
+        assert_eq!(b[UI_GUIDE_AT], ITEM_LIST_GUIDE, "the list byte of the guide row");
+        assert_eq!(UiSection::decode(&b).unwrap(), s);
+    }
+
+    #[test]
+    fn filled_rows_and_a_chest_round_trip_at_their_offsets() {
+        let mut s = UiSection::none();
+        s.local_slot = 0;
+        s.reforge = row(ITEM_LIST_REFORGE, 1);
+        s.guide = row(ITEM_LIST_GUIDE, 2);
+        s.chest = 7999;
+        let b = s.encode();
+        assert_eq!(&b[UI_CHEST_AT..UI_CHEST_AT + 4], &7999i32.to_le_bytes());
+        assert_eq!(&b[UI_REFORGE_AT..UI_REFORGE_AT + 268], &item_row_bytes(&s.reforge)[..]);
+        let d = UiSection::decode(&b).unwrap();
+        assert_eq!(d, s);
+        assert_eq!({ d.guide.rec.type_ }, 2);
+    }
+
+    #[test]
+    fn a_bank_chest_index_is_carried() {
+        for chest in [-2, -3, -4, -5, 0] {
+            let mut s = UiSection::none();
+            s.local_slot = 0;
+            s.chest = chest;
+            assert_eq!(UiSection::decode(&s.encode()).unwrap().chest, chest, "chest {chest}");
+        }
+    }
+
+    #[test]
+    fn a_bad_chest_index_or_row_is_an_error() {
+        let mut s = UiSection::none();
+        s.chest = -6;
+        assert!(UiSection::decode(&s.encode()).is_err(), "below the banks");
+        s.chest = UI_CHEST_MAX;
+        assert!(UiSection::decode(&s.encode()).is_err(), "8000 is past the world chests");
+        let mut b = UiSection::none().encode();
+        b[UI_REFORGE_AT] = 3;
+        assert!(UiSection::decode(&b).is_err(), "the reforge row must be list 14");
+        let mut b = UiSection::none().encode();
+        b[UI_GUIDE_AT + 1] = 1;
+        assert!(UiSection::decode(&b).is_err(), "the guide row's slot is 0");
+        let mut s = UiSection::none();
+        s.local_slot = ITEM_OWNER_NONE;
+        s.chest = 3;
+        assert!(UiSection::decode(&s.encode()).is_err(), "a chest with no local player");
     }
 }

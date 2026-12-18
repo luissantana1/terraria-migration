@@ -585,6 +585,8 @@ internal static unsafe class SimSnapshotSweep
 	// last report counter seen (the counter itself is compared byte for byte like the other fields).
 	private static long _uiInvasionTicks, _uiInvasionNearTicks;
 	private static uint _uiInvasionLastCount;
+	// Version 60 (plan 72 10a.6): the ticks with a reforge item, a guide item, a world chest open (chest >= 0) and a bank open (chest -2..-5).
+	private static long _uiReforgeTicks, _uiGuideTicks, _uiChestTicks, _uiBankTicks;
 
 	// Version 58 (length-prefixed): reads the u32 count at `at` of a list whose entries are `entry` bytes, and moves `at` past the list.
 	// Past the end of the bytes the count is 0 and `at` stops at the end.
@@ -604,7 +606,10 @@ internal static unsafe class SimSnapshotSweep
 		if (i < SimHost.UiSignIndexAt) return "edit_sign";
 		if (i < SimHost.UiMapAt) return "sign_index";
 		if (i < SimHost.UiInvasionAt) return "map scalars";
-		if (i < SimHost.UiRecordAt) return "invasion block";
+		if (i < SimHost.UiReforgeAt) return "invasion block";
+		if (i < SimHost.UiGuideAt) return "reforge row";
+		if (i < SimHost.UiChestAt) return "guide row";
+		if (i < SimHost.UiRecordAt) return "chest index";
 		if (i < SimHost.UiRecordAt + 4) return "hover_sign_index";
 		return "record (sign, hover and edit texts, active player and NPC map rows, pylons, revenge markers)";
 	}
@@ -646,6 +651,12 @@ internal static unsafe class SimSnapshotSweep
 		if (BitConverter.ToInt32(want, SimHost.UiInvasionAt) != -1) _uiInvasionTicks++;
 		if (want[SimHost.UiInvasionAt + 16] == 1) _uiInvasionNearTicks++;
 		_uiInvasionLastCount = BitConverter.ToUInt32(want, SimHost.UiInvasionAt + 17);
+		// Version 60: the reforge and guide items and the chest index, read from the managed truth (the bytes are in the compare below).
+		if (Main.reforgeItem.type != 0) _uiReforgeTicks++;
+		if (Main.guideItem.type != 0) _uiGuideTicks++;
+		int chestIndex = BitConverter.ToInt32(want, SimHost.UiChestAt);
+		if (chestIndex >= 0) _uiChestTicks++;
+		if (chestIndex < -1) _uiBankTicks++;
 		// SNAP_UI_NEG=1 inverts the managed local slot byte, the talk NPC's first byte and the spawn tile x (the first map scalar): every tick
 		// must then mismatch.
 		if (UiNeg)
@@ -680,6 +691,10 @@ internal static unsafe class SimSnapshotSweep
 		if (_uiRevengeTicks == 0) empty.Add("revenge");
 		if (_uiInvasionTicks == 0) empty.Add("invasion");
 		if (_uiInvasionNearTicks == 0) empty.Add("invasion near");
+		if (_uiReforgeTicks == 0) empty.Add("reforge item");
+		if (_uiGuideTicks == 0) empty.Add("guide item");
+		if (_uiChestTicks == 0) empty.Add("world chest");
+		if (_uiBankTicks == 0) empty.Add("bank");
 		if (delta < 2) empty.Add("report counter delta " + delta);
 		if (SnapUiFixture.PlayerIconTicks == 0) empty.Add("player icon row");
 		if (SnapUiFixture.NpcIconTicks == 0) empty.Add("npc icon row");
@@ -687,7 +702,7 @@ internal static unsafe class SimSnapshotSweep
 		if (_uiMapPlayerRowsSeen == 0) empty.Add("listed player rows");
 		if (_uiMapNpcRowsSeen == 0) empty.Add("listed npc rows");
 		string verdict = empty.Count == 0 ? "NON-EMPTY: all sections" : "VACUOUS: " + string.Join(", ", empty);
-		Console.WriteLine("[SIM] snapshot sweep ui fixture (SNAP_UI_FIXTURE): fixture ticks " + SnapUiFixture.Ticks + ", non-empty ticks: talk " + _uiTalkTicks + ", npc chat " + _uiChatTicks + ", long text " + _uiLongTicks + ", sign open " + _uiSignTicks + ", sign edit " + _uiEditTicks + ", sign hover " + _uiHoverTicks + ", pylon " + _uiPylonTicks + ", revenge " + _uiRevengeTicks + ", invasion " + _uiInvasionTicks + ", invasion near " + _uiInvasionNearTicks + ", player icon " + SnapUiFixture.PlayerIconTicks + ", npc icon " + SnapUiFixture.NpcIconTicks + ", map scalars " + SnapUiFixture.ScalarTicks + "; reports " + SnapUiFixture.Reports + ", report counter " + SnapUiFixture.CounterFirst + " -> " + SnapUiFixture.CounterLast + " (delta " + delta + "); " + verdict);
+		Console.WriteLine("[SIM] snapshot sweep ui fixture (SNAP_UI_FIXTURE): fixture ticks " + SnapUiFixture.Ticks + ", non-empty ticks: talk " + _uiTalkTicks + ", npc chat " + _uiChatTicks + ", long text " + _uiLongTicks + ", sign open " + _uiSignTicks + ", sign edit " + _uiEditTicks + ", sign hover " + _uiHoverTicks + ", pylon " + _uiPylonTicks + ", revenge " + _uiRevengeTicks + ", invasion " + _uiInvasionTicks + ", invasion near " + _uiInvasionNearTicks + ", reforge " + _uiReforgeTicks + ", guide " + _uiGuideTicks + ", world chest " + _uiChestTicks + ", bank " + _uiBankTicks + ", player icon " + SnapUiFixture.PlayerIconTicks + ", npc icon " + SnapUiFixture.NpcIconTicks + ", map scalars " + SnapUiFixture.ScalarTicks + "; reports " + SnapUiFixture.Reports + ", report counter " + SnapUiFixture.CounterFirst + " -> " + SnapUiFixture.CounterLast + " (delta " + delta + "); " + verdict);
 		if (empty.Count > 0) Miss("ui fixture " + verdict);
 	}
 
@@ -703,7 +718,7 @@ internal static unsafe class SimSnapshotSweep
 		SmartCursorOracle.Report();
 		Console.WriteLine("[SIM] snapshot sweep stations (v54): ticks " + _stTicks + ", ticks with a station set " + _stSet + ", station bits compared " + _stBits + (StationsNeg ? " (NEG)" : ""));
 		UiFixtureVerdict();
-		Console.WriteLine("[SIM] snapshot sweep ui (v59): ticks " + _uiTicks + ", bytes compared " + _uiBytesCompared + ", talk ticks " + _uiTalkTicks + ", npc chat ticks " + _uiChatTicks + " (truncated " + _uiChatTruncTicks + "), sign ticks " + _uiSignTicks + " (editing " + _uiEditTicks + ", hovered " + _uiHoverTicks + "), texts over 1024 bytes " + _uiLongTicks + " ticks, pylon ticks " + _uiPylonTicks + " (pylons " + _uiPylonsSeen + "), revenge ticks " + _uiRevengeTicks + " (markers " + _uiRevengesSeen + "), listed map rows player " + _uiMapPlayerRowsSeen + " npc " + _uiMapNpcRowsSeen + "), invasion ticks " + _uiInvasionTicks + " (near " + _uiInvasionNearTicks + ", last report count " + _uiInvasionLastCount + ")" + (UiNeg ? " (NEG)" : ""));
+		Console.WriteLine("[SIM] snapshot sweep ui (v60): ticks " + _uiTicks + ", bytes compared " + _uiBytesCompared + ", talk ticks " + _uiTalkTicks + ", npc chat ticks " + _uiChatTicks + " (truncated " + _uiChatTruncTicks + "), sign ticks " + _uiSignTicks + " (editing " + _uiEditTicks + ", hovered " + _uiHoverTicks + "), texts over 1024 bytes " + _uiLongTicks + " ticks, pylon ticks " + _uiPylonTicks + " (pylons " + _uiPylonsSeen + "), revenge ticks " + _uiRevengeTicks + " (markers " + _uiRevengesSeen + "), listed map rows player " + _uiMapPlayerRowsSeen + " npc " + _uiMapNpcRowsSeen + "), invasion ticks " + _uiInvasionTicks + " (near " + _uiInvasionNearTicks + ", last report count " + _uiInvasionLastCount + "), reforge ticks " + _uiReforgeTicks + ", guide ticks " + _uiGuideTicks + ", world chest ticks " + _uiChestTicks + ", bank ticks " + _uiBankTicks + (UiNeg ? " (NEG)" : ""));
 		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", light rows " + _lightRows + ", item tables " + _itemTables + ", item rows " + _itemRowsChecked + " (non-empty " + _itemRowsNonEmpty + "), hotbar counts shown " + _hotbarCountsShown + ", containers " + _contTables + " (closed " + _contClosed + ", open chest " + _contOpenChest + ", open bank " + _contOpenBank + ", open shop " + _contOpenShop + ", npcShop ticks " + _contNpcShopTicks + "), container rows " + _contRowsChecked + " (non-empty chest " + _contChestNonEmpty + ", bank " + _contBankNonEmpty + ", shop " + _contShopNonEmpty + "), container scalars " + _contScalarsChecked + ", bank coin totals " + _contCoinsChecked + " (ticks with coins " + _contCoinTicks + "), shop custom prices " + _contCustomChecked + " (ticks with a custom price " + _contCustomTicks + ", rows " + _contCustomRows + "), pulse ticks " + _pulseTicks + " (slots active " + _pulseSlotsActive + ", bytes compared " + _pulseBytesCompared + "), client-effect ticks " + _cfxTicks + " (rows " + _cfxRowsCompared + ", skipped without SIM_EFFECTS " + _cfxSkippedTicks + "), mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }
@@ -1062,6 +1077,17 @@ internal static class SnapUiFixture
 			Main.invasionWarn = 1 << 30;
 			Main.invasionProgressMode = 2;
 		}
+		// Version 60: a reforge item in phase 1 and a guide item in phase 2 (types 1 and 2), and the first chest with a managed Chest object as
+		// the open chest in phases 1 and 2 (else -1). Phase = (Tick / 50) % 4, the same cycle as the talk and sign rows.
+		Item reforge = new Item();
+		reforge.SetDefaults(1);
+		Item guide = new Item();
+		guide.SetDefaults(2);
+		Main.reforgeItem = phase == 1 ? reforge : new Item();
+		Main.guideItem = phase == 2 ? guide : new Item();
+		int chestIndex = -1;
+		for (int i = 0; i < Main.chest.Length && chestIndex < 0; i++) if (Main.chest[i] != null) chestIndex = i;
+		p.chest = (phase == 1 || phase == 2) ? chestIndex : -1;
 		// A town NPC (the merchant, type 17) for the head icon and the talk: the first active one, else one spawned once.
 		int npcIndex = FindTownNpc();
 		if (npcIndex < 0 && !_spawnTried)
