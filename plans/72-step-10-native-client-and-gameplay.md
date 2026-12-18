@@ -2571,3 +2571,77 @@ Feeding `crafting_frame.rs` (`craft_owned_and_available`'s nearby-chest input) i
 Live, linked (slot 3, `banner-linked-slot3.sh` as `a2-nearby`, port 27115, 130 ticks): lock-step 129 of 129; side and banners 130 of 130; nearby block sent 1 of 130 ticks (the first tick; nothing changed after: the synthetic player has no chest in range at the spawn). Tile request served.
 Unlinked baseline (slot 4, `run-oracle-server.sh Kingdom_of_Hoodlums <out> 1500`, `PLAYER_CENSUS=1`, `TRS_HOST_PORT` unset): oracle file and GAMEPLAY_TRACE byte-identical (`cmp`) to the pre-item baseline (`base-oracle.txt`, `base-trace.jsonl` in the scratchpad); world check `36be1e8e59558b175afd4db6303424b8`; `[run-config]` all unset. (The baseline is the stored pre-item run, not a fresh HEAD build: the unlinked path never reaches the new code, `SendDump` returns when the transport is off.)
 Owed: a live run with a chest or bank in range (the row path is unit-tested only); a fixture world with containers near the synthetic player.
+
+## 10a.6 close-out (build agent, 2026-12-18; Part A done, Part B partial)
+
+Scope of this pass (the user's Part A and Part B decisions of 2026-12-18). No snapshot bump (v60 stays), no new input bit, no new
+command kind (kind 25 was already in). Commits: `a72f4e1` A1, `82cb4a1` A2, `2bc7cff` B2 (owned counts), `038a769` B1 (logic and
+route), `3febcd5` the trs_ui registry's kind 25 entry (a test had been failing since 78ac4d0), `29415ec` the sound table regenerated
+(header hash only), `48c74d8` the STEPS split.
+
+**Part A (transport): done.**
+- A1 typed down-frames: 0x80 snapshot (new type byte), 0x81 tile, 0x82 side, 0x83 banners, 0x84 nearby. Layouts in "10a.6 A1 framing";
+  the up direction is kept as it is (reason there). Live (slot 3, linked, 130 ticks, `a1-framing`): lock-step 129 of 129; side and
+  banner blocks 130 of 130.
+- A2 nearby chests 0x84: the native export `trs_sim_nearby_encode` (Rust encodes the rows from the chest store); the host sends it
+  when its bytes change; the client keeps the last block (`HostLink::nearby`). Layout in "10a.6 A2 nearby chests frame 0x84".
+  Live (slot 3, `a2-nearby`, 130 ticks): lock-step 129 of 129, one block (first tick), 0 containers (none in range at the spawn).
+  OWED: a live run with a chest or bank in range (the row path is unit-tested only).
+- Unlinked baseline (slot 4, Kingdom_of_Hoodlums, 1500 ticks): oracle and GAMEPLAY_TRACE byte-identical (`cmp`) to the stored pre-item
+  baseline; world check `36be1e8e59558b175afd4db6303424b8`; `[run-config]` all unset. Compared with the stored baseline, not a fresh
+  HEAD build (the unlinked path never reaches the new code: `SendDump` returns when the transport is off).
+
+**Part B (client): partial.**
+- B1 banner claim window: logic built and tested (`rust/crates/trs_ui/src/banner_claim.rs`, 11 tests: squash, row placement and
+  fade with hand values, the ease and the sound, the hover and click, the stack limiter, the new highlight, the grid toggle);
+  the route built and tested (`rust/crates/trs_client/src/banner_frame.rs`, 4 tests: banner block -> window -> kind 25 through
+  `route_banner_claim`, `clear_new` on the last copy). NOT drawn, NOT called from the inventory layer, grid NOT ported
+  (`DrawBannersGrid`, pristine 330-510), info-bar jar of souls kill-count text NOT done, title and MouseText strings not loaded
+  (keys `GameUI.BannersTitle`, `GameUI.BannersWindow`).
+- B2 crafting: owned counts take the nearby block (`craft_owned_and_available` takes `&[NearbyChest]`, vanilla's order; test 6 of 6).
+  NOT drawn: no caller in the layer yet; the panel's draw call, `CraftingPanelInput`'s `visible` (a caller value), the description
+  font measure, `focusRecipe` through `PipsState` (decision 73), the reforge text and slot (42548-42583), the guide slot
+  (42587-42592), kind 11 and kind 12 senders are as before (kind 12 exists; kind 11 quick-craft bit 27 stays native in 10b-11).
+- B3: `STEPS` split (crafting and banner rows named as owed, with their remaining work); `cargo build --release --workspace --offline`
+  clean; `cargo test --release --lib -p trs_client` 303 passed; `-p trs_ui` 1280 passed, 4 ignored; `-p terraria_rs` nearby 6 passed
+  (the full terraria_rs suite was last run at 1993 passed, before A2); `tools/build-server.sh` csc 0 errors (warnings 710);
+  `tools/gen-sound-effects.py --check` matches (746 sites, 24 manual; test cites unchanged: no site moved).
+
+**Wired / stub table (10a.6).**
+
+| Layer | State | Where |
+|---|---|---|
+| Transport: typed down-frames (A1) | wired, live-checked | `host_link::read_tick_down`, `HostTransport.SendDump` |
+| Nearby chests frame (A2) | wired (host, client, export); row path unit-tested | `sim/nearby.rs`, `HostTransport.BuildNearby`, `HostLink::nearby` |
+| Banner block 0x83 (item 1) | wired (host, client); the info bar's jar of souls text NOT | `host_link::decode_banners` |
+| Kind 25 claim (item 2) | wired to the sim (verdicts, C# executor); the window route built | `player/claim_banner_cmd.rs`, `banner_frame::route_claim` |
+| Banner window (B1) | logic built and tested; not drawn; not in the layer; grid not ported | `trs_ui/banner_claim.rs` |
+| Crafting owned counts (B2) | wired (input); no caller | `crafting_frame::craft_owned_and_available` |
+| Crafting window draw (B2) | not drawn | none |
+| Reforge text and slot, guide slot | not drawn (named in STEPS) | none |
+| Kind 11 and 12 senders | as before (12 wired; 11 bit 27 later in 10b-11) | `senders.rs` |
+
+**Client-kept values (this pass):** `HostLink::nearby` (the last nearby block; the host sends changes only); `BannerClaimState`
+(focus, eased offset, stack limiter: a caller value when the window is wired). No new input bit, no new command kind.
+
+**Decisions needed (the user):**
+1. Hover-only `newBanner` clear: vanilla clears the highlight on every hover (`ClearNewBanner`), kind 25 carries that only with a claim
+   (`clear_new`). A hover-only clear needs its own command (a new kind, the user's OK) or a decision that the highlight stays until a
+   claim.
+2. Nearby frame colours are zero (the crafting window reads counts). Say if a colour is ever needed.
+3. Nearby frame size: every container in range is sent with no cap (a 40-slot chest is 10,720 bytes; a 200-slot bank 53,600). Sent
+   only on change, so it costs on change only. Say if a cap is wanted.
+4. The banner grid (`DrawBannersGrid`, about 180 lines of C#) and the drawing of the window: port now, or after the crafting draw.
+5. Up direction typing: kept as is (plan "10a.6 A1 framing"); say if the input frame must carry a type byte (an 81-byte frame and a
+   changed `encode_up`/`decode_up`).
+
+**Facts for the parent:** no snapshot bump (v60); the framing change is a wire change on the down direction (the snapshot now has a
+type byte: a v60 client and host must be rebuilt together, which the examples and the server already are); the trs_ui ui_commands
+registry was missing kind 25 since 78ac4d0 (fixed in 3febcd5).
+
+**Hashes (after A2 and B1-B3; `build-server/TerrariaServer.exe` built from the same tree as the live runs):**
+`build-server/TerrariaServer.exe` `6bacad11d95574ba9fed1ec43f30746a`; `libterraria_rs.so` (release) `a080f7eebe9eeb186989457364e0e214`;
+`examples/host_loop` `b886f62fd1db3ce9182f883e60e2fad9`; `examples/host_feed` `e38ba4837e5a8a9e3944abc8bad3ef18`.
+
+**Owed to 10a.7+ (carried):** the banner window draw, grid, info-bar kill text and strings (B1); the crafting panel draw, reforge text
+and slot, guide slot (B2); a live run with containers in range (A2); a live claim (no world with banners; the sandbox has none).
