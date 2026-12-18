@@ -2392,7 +2392,6 @@ single-player (the rows it covers are then removed from this table in that sub-s
 | 1 | Net mode gates (`netMode == 2` / `!= 2` / `== 0` / `!= 0`; the pristine counts are in section 1 of "Host as single-player (linked) status") | netMode 2: the server branches run (sync, packets, `NetMessage.SendData` sends) | netMode 0: local branches, `SendData` returns at once | 10b (the sub-step that owns each path) |
 | 2 | Local player ownership | slot 0 is local for the tick (`Main.myPlayer` 0), so owner-only code runs for slot 0; `NPC.cs` 82264 (`netMode == 0 && owner == myPlayer`) stays false | netMode 0 and myPlayer 0: owner-only code runs for slot 0 in both `netMode == 0 || Owner == myPlayer` and the NPC branch | 10b-1 (owner scope) |
 | 3 | Item reservation (`WorldItem.cs` 139) | reserved to slot 0 under the scope (was 255 outside it) | reserved to slot 0 | done in effect by the scope; re-check at 10b-1 |
-| 4 | Hover-only `newBanner` clear (10a.6, banner window) | the highlight clears only with a claim (kind 25 `clear_new`); hovering the window sends nothing | `BannerSystem.ClearNewBanner` on hover (the highlight goes at once) | the user (decision 1 of "10a.6 final close-out"): a new command kind with the user's OK, or keep the difference |
 | 5 | Reforge savings and owner's bank totals (10a.6) | the savings line shows the four bank totals only while a bank or shop is open (the v53 block is zero otherwise) | `ItemSlot.DrawSavings` draws the owner's totals whenever the reforge window is open | 10a.7 or a snapshot decision (a bump needs the user's OK) |
 | 4 | Enemy spawning | spawns run through the server path, gated by the synthetic player's nearness; no client-side spawn bookkeeping | spawns near the local player, local spawn branches | 10b (NPC spawn) |
 | 5 | Time, weather, events (`UpdateTime`, `UpdateWeather`, `UpdateInvasion`, `SkipToTime`, slime rain start/stop) | netMode 2 sync branches run; the local `SkyManager` branches do not | netMode 0 local branches | 10b-4 (time/weather) |
@@ -2702,3 +2701,26 @@ button (vanilla draws them before it); the three do not overlap on screen, so th
 so the count is not compared). `cargo test --release -p trs_client --lib` 314 passed, 0 failed. `cargo test --release -p trs_ui --lib`
 1288 passed, 0 failed, 4 ignored. Compares: group 1 (`inventory_layer`, `inventory_coins`, `equip_page`, `hotbar_layer`) and group 2
 (`bars`, `slots_hotbar1`, `text_chat`) each pass, all under 100 s per group.
+
+## 10a.6 follow-up (2026-12-18, Haiku build agent: the four items of the user's one-stop batch)
+
+**Item 1: banner hover clear through kind 25 (DONE; accepted difference row 4 dropped).** User decision 1: no new kind. Kind 25
+keeps its entry 919 and op 25; the amount range changes: amount 0 is allowed only with `clear_new` (bit 0 of the facts word). Amount
+0 with `clear_new` is the hover's clear alone: no grant, the highlight goes. Amount 0 without `clear_new` is `Malformed`; amounts
+1..=65535 are unchanged. The verdict order stays (`Malformed`, `Multiplayer`, `NotLocal`, `Claim`); the multiplayer decline applies
+to the hover clear too (a real multiplayer difference until step 13, as the claim).
+
+- Rust verdict: `player/claim_banner_cmd.rs` (`claim_verdict`, the new test `amount_zero_is_the_hover_clear_only_with_clear_new`).
+- C# executor: `SlotCall.ClaimBanner` in `csharp/common/PortDiag/PlayerSlotCalls.cs`: amount 0 with clear grants nothing (the granted
+  count is `min(0, ...)`), clears the highlight; amount 0 without clear declines; amount below 0 declines.
+- Client: `click_router::route_banner_claim` sends amount 0 only with `clear_new`; `senders::claim_banner_record(banner, 0, true)` is
+  `[banner, 0, 1]`.
+- Rule (vanilla `ClearNewBanner` on hover, BannerClaimingUI.cs 128-129 and 391-392, runs every frame the mouse is over the row):
+  the port sends the clear ONCE per hover, and only when the hovered banner's `newBanner` bit in the block is set
+  (`banner_frame::hover_clear_step`; the memory is `BannerWindowState::hover_sent`, reset when nothing is hovered). The effect is the
+  same as vanilla's per-frame call, because the clear only sets a false. A kill of the same banner during the same hover is cleared
+  when the hover moves on (stated difference; no sender per frame).
+- Checks: `cargo test --release --lib -p terraria_rs claim_banner` 9 passed; `cargo test --release --lib -p trs_client` 316 passed (the router, sender and the two hover-gate
+  tests included); `tools/build-server.sh` csc 0 errors (warnings 710).
+- Live: not run for this item (no world has banners; the claim and clear are covered by the unit tests and the C# build).
+

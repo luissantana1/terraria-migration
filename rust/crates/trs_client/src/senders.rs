@@ -138,7 +138,7 @@ pub fn hotbar_select_record(slot: i32, locked: bool) -> PlayerLocalCommand {
 }
 
 /// The kind 25 record (`CLAIM_BANNER`, plan 72 10a.6, user decisions 2026-12-18): the claim of `amount` (1..=65535) of banner `banner`
-/// (0..=292) from BannerClaimingUI's click. `ints` are the banner, the amount and the facts word (`ClaimWord`: bit 0 `clear_new`, the
+/// (0..=292) from BannerClaimingUI's click; amount 0 with `clear_new` is the hover's clear alone (no grant). `ints` are the banner, the amount and the facts word (`ClaimWord`: bit 0 `clear_new`, the
 /// host clears the banner's newBanner highlight).
 pub fn claim_banner_record(banner: i32, amount: i32, clear_new: bool) -> PlayerLocalCommand {
     record(PLAYER_LOCAL_CMD_CLAIM_BANNER, [banner, amount, ClaimWord { clear_new }.encode()])
@@ -574,6 +574,7 @@ mod tests_hotbar {
         assert_eq!(({ r.kind }, { r.ints }), (PLAYER_LOCAL_CMD_CLAIM_BANNER, [292, 3, 1]));
         assert_eq!(ClaimWord::decode(r.ints[2]), Some(ClaimWord { clear_new: true }), "round trip");
         assert_eq!({ claim_banner_record(0, 1, false).ints }, [0, 1, 0]);
+        assert_eq!({ claim_banner_record(7, 0, true).ints }, [7, 0, 1], "the hover clear: amount 0, clear_new");
     }
 
     #[test]

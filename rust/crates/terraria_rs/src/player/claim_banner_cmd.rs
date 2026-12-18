@@ -15,8 +15,9 @@
 //! `SlotCall.ClaimBanner`) does the grant with the same rules, as ops 20-24 do for their managed writes.
 //!
 //! Layout (`ints`): `ints[0]` the banner (0..=292, `BannerSystem.MaxBannerTypes` 293), `ints[1]` the amount (1..=65535, the
-//! ushort of `HandleBannerClaimRequest`), `ints[2]` the facts word ([`ClaimWord`]: bit 0 `clear_new`, the host clears the
-//! banner's `newBanner` highlight; bits 1..=30 reserved; a negative word or a reserved bit is malformed).
+//! ushort of `HandleBannerClaimRequest`; 0 only with `clear_new`: the hover's clear, no grant), `ints[2]` the facts word
+//! ([`ClaimWord`]: bit 0 `clear_new`, the host clears the banner's `newBanner` highlight; bits 1..=30 reserved; a negative word
+//! or a reserved bit is malformed). Amount 0 without `clear_new` is malformed.
 //!
 //! Verdicts, in this order: `Malformed` (word, banner, amount), `Multiplayer` (`netMode != 0` without the linked host's local
 //! scope `PLAYER_WORLD_LINKED_LOCAL`, declines until step 13, decision 113), `NotLocal`, `Claim` (yields op 25).
@@ -81,7 +82,7 @@ pub struct ClaimFacts {
 /// The verdict, in this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClaimVerdict {
-    /// A negative or reserved-bit word, a banner outside 0..=292, or an amount outside 1..=65535.
+    /// A negative or reserved-bit word, a banner outside 0..=292, or an amount outside 1..=65535 (0 only with `clear_new`).
     Malformed,
     /// `Main.netMode != 0` without the linked local scope (declines until step 13).
     Multiplayer,
@@ -93,10 +94,15 @@ pub enum ClaimVerdict {
 
 /// The claim verdict (see the enum for the order).
 pub fn claim_verdict(f: &ClaimFacts) -> ClaimVerdict {
-    let Some(_word) = f.word else {
+    let Some(word) = f.word else {
         return ClaimVerdict::Malformed;
     };
-    if !(0..BANNER_TYPES).contains(&f.banner) || !(1..=MAX_AMOUNT).contains(&f.amount) {
+    if !(0..BANNER_TYPES).contains(&f.banner) {
+        return ClaimVerdict::Malformed;
+    }
+    // A grant needs 1..=65535; amount 0 is the hover's clear alone (the word's clear_new must be set).
+    let amount_ok = (1..=MAX_AMOUNT).contains(&f.amount) || (f.amount == 0 && word.clear_new);
+    if !amount_ok {
         return ClaimVerdict::Malformed;
     }
     if f.net_mode != 0 && !f.linked_local {
@@ -210,10 +216,21 @@ mod claim_banner_tests {
         }
         assert_eq!(claim_verdict(&ClaimFacts { banner: 292, ..ok() }), ClaimVerdict::Claim, "the last banner");
         for amount in [0, -3, 65536] {
-            assert_eq!(claim_verdict(&ClaimFacts { amount, ..ok() }), ClaimVerdict::Malformed, "amount {amount}");
+            assert_eq!(claim_verdict(&ClaimFacts { amount, ..ok() }), ClaimVerdict::Malformed, "amount {amount} without clear_new");
         }
         assert_eq!(claim_verdict(&ClaimFacts { amount: 65535, ..ok() }), ClaimVerdict::Claim);
         assert_eq!(claim_verdict(&ClaimFacts { word: None, ..ok() }), ClaimVerdict::Malformed);
+    }
+
+    #[test]
+    fn amount_zero_is_the_hover_clear_only_with_clear_new() {
+        let clear = ClaimWord { clear_new: true };
+        assert_eq!(claim_verdict(&ClaimFacts { amount: 0, word: Some(clear), ..ok() }), ClaimVerdict::Claim, "clear only");
+        assert_eq!(claim_verdict(&ClaimFacts { amount: 0, word: Some(clear), net_mode: 2, ..ok() }), ClaimVerdict::Multiplayer);
+        assert_eq!(claim_verdict(&ClaimFacts { amount: 0, word: Some(clear), net_mode: 2, linked_local: true, ..ok() }), ClaimVerdict::Claim);
+        assert_eq!(claim_verdict(&ClaimFacts { amount: 0, word: Some(clear), local: false, ..ok() }), ClaimVerdict::NotLocal);
+        assert_eq!(claim_verdict(&ClaimFacts { amount: 0, word: Some(clear), banner: 293, ..ok() }), ClaimVerdict::Malformed);
+        assert_eq!(claim_verdict(&ClaimFacts { amount: -1, word: Some(clear), ..ok() }), ClaimVerdict::Malformed);
     }
 
     #[test]

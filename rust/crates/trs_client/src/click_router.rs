@@ -74,10 +74,10 @@ pub fn route_hotbar_click(change_item: Option<i32>, hb_locked: bool, q: &mut Com
 }
 
 /// Plan 72 10a.6 (user decisions 2026-12-18): the banner claim click (BannerClaimingUI's `TryClaimingBanner`) queues kind 25 for
-/// `amount` of banner `banner`. A claim of nothing (amount below 1) is not sent (vanilla's request clamps to 1; the window never asks for 0).
-/// Returns whether a record was queued.
+/// `amount` of banner `banner` (1..=65535). Amount 0 is sent only with `clear_new`: the hover's clear of the highlight, no grant
+/// (user decision 1, item 1). Any other amount is not sent. Returns whether a record was queued.
 pub fn route_banner_claim(banner: i32, amount: i32, clear_new: bool, q: &mut CommandQueue) -> bool {
-    if amount < 1 {
+    if !(0..=65535).contains(&amount) || (amount == 0 && !clear_new) {
         return false;
     }
     q.push(claim_banner_record(banner, amount, clear_new));
@@ -358,7 +358,9 @@ mod tests {
     #[test]
     fn banner_claim_queues_one_kind_25_record_only_for_an_amount() {
         let mut q = CommandQueue::default();
-        assert!(!route_banner_claim(5, 0, false, &mut q));
+        assert!(!route_banner_claim(5, 0, false, &mut q), "amount 0 without clear_new is not sent");
+        assert!(!route_banner_claim(5, -1, true, &mut q), "a negative amount is not sent");
+        assert!(!route_banner_claim(5, 65536, false, &mut q));
         assert_eq!(q.len(), 0);
         assert!(route_banner_claim(5, 2, true, &mut q));
         assert_eq!(q.len(), 1);
@@ -366,6 +368,11 @@ mod tests {
         assert_eq!(q.fill(&mut input), 1);
         assert!(input.has_command(terraria_rs::player::PLAYER_LOCAL_CMD_CLAIM_BANNER));
         assert_eq!({ input.commands[0].ints }, [5, 2, 1]);
+        // The hover clear: amount 0 with clear_new, the highlight only.
+        assert!(route_banner_claim(5, 0, true, &mut q));
+        let mut clear = terraria_rs::player::PlayerLocalInput::default();
+        assert_eq!(q.fill(&mut clear), 1);
+        assert_eq!({ clear.commands[0].ints }, [5, 0, 1], "amount 0, clear_new");
     }
 
     fn held_clocks() -> ClickRouter {

@@ -9,9 +9,9 @@
 //! the rows as item slot draws), the grid toggle, then the grid (`DrawBannersGrid`) when the grid is on. The page and the grid
 //! flag are the caller's [`PipsView`] (`Main.PipsCurrentPage`, `PipsUseGrid`, `PipsFastScroll`), the strings are [`BannerStrings`].
 //!
-//! Not here: the hover's `newBanner` clear. Vanilla clears the highlight on every hover (`BannerSystem.ClearNewBanner`), and kind 25
-//! carries that only with a claim (`clear_new`). A hover-only clear needs its own command, so it is reported in
-//! [`WindowOut::hover_clear_new`] and not sent (plan 72, accepted differences). The `SelectedCraftingBarIndicator` and the sounds'
+//! The hover's `newBanner` clear: vanilla clears the highlight on every hover (`BannerSystem.ClearNewBanner`). The port sends it as
+//! kind 25 with amount 0 and `clear_new`, once per hover of a new banner ([`hover_clear_step`], [`WindowOut::hover_clear_send`]),
+//! reusing kind 25 (user decision 1, 2026-12-18; plan 72 accepted difference row 4 dropped). The `SelectedCraftingBarIndicator` and the sounds'
 //! playback are the caller's (the sound ids are in [`WindowOut::sounds`]).
 
 use trs_lang::data::Localization;
@@ -50,10 +50,33 @@ pub struct PipsView {
 }
 
 /// The window's own state (`_focusedElementIndex` and the offset and limiter are in `list`; the grid's scroll in `grid`).
+/// `hover_sent` is the banner whose hover clear (kind 25, amount 0, `clear_new`) was already queued for the current hover
+/// (client-kept; see [`hover_clear_step`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct BannerWindowState {
     pub list: BannerClaimState,
     pub grid: GridState,
+    pub hover_sent: Option<i32>,
+}
+
+/// The hover clear of the banner window (user decision 1, 2026-12-18): vanilla calls `BannerSystem.ClearNewBanner` on every frame
+/// the mouse is over a row or a grid cell, and the effect is only "newBanner = false". The port sends one kind 25 with amount 0 and
+/// `clear_new` (no grant) when the hovered banner is new in the block, and not again for the same hover: `sent` is the banner
+/// already cleared for this hover; it is reset when nothing is hovered. A block that still shows the bit after the host applied the
+/// clear (one tick of latency) does not send again, and a new kill during the same hover is cleared when the hover moves on.
+/// Returns the banner to clear this frame.
+pub fn hover_clear_step(sent: &mut Option<i32>, hovered: Option<i32>, is_new: bool) -> Option<i32> {
+    match hovered {
+        None => {
+            *sent = None;
+            None
+        }
+        Some(i) if is_new && *sent != Some(i) => {
+            *sent = Some(i);
+            Some(i)
+        }
+        Some(_) => None,
+    }
 }
 
 /// What the layer gives one frame of the window.
@@ -98,8 +121,10 @@ pub struct WindowOut {
     /// `Main.craftingHide`, `mouseInterface` for the frame.
     pub craft_hide: bool,
     pub mouse_interface: bool,
-    /// The `newBanner` clear of a hover (`BannerSystem.ClearNewBanner`): reported only (no command; plan 72 accepted differences).
+    /// The `newBanner` clear of a hover (`BannerSystem.ClearNewBanner`) for the hovered row or cell.
     pub hover_clear_new: Option<i32>,
+    /// The hover clear to queue this frame as kind 25 with amount 0 and `clear_new` (see [`hover_clear_step`]).
+    pub hover_clear_send: Option<i32>,
     /// `Main.stackSplit` refresh (`RefreshStackSplitCooldown`) after a claim.
     pub refresh_stack_split: bool,
 }
@@ -217,6 +242,9 @@ pub fn draw_window(
         }
         out.grid = Some(g);
     }
+    // The hover clear: the hovered banner's bit in the block decides (vanilla clears it on every hover; see hover_clear_step).
+    let is_new = out.hover_clear_new.is_some_and(|i| new.get(i as usize).copied().unwrap_or(false));
+    out.hover_clear_send = hover_clear_step(&mut st.hover_sent, out.hover_clear_new, is_new);
     Ok(out)
 }
 
@@ -358,5 +386,31 @@ mod tests {
         let mut live = LiveRoute::default();
         assert!(!route_claim(&f, Some(&banners), &mut live));
         assert!(live.queue.is_empty());
+    }
+
+    #[test]
+    fn hover_clear_is_sent_once_per_hover_of_a_new_banner() {
+        let mut sent = None;
+        // Hover a new banner: one clear, then nothing while the hover lasts (the block shows the bit until the host applies it).
+        assert_eq!(hover_clear_step(&mut sent, Some(12), true), Some(12));
+        assert_eq!(hover_clear_step(&mut sent, Some(12), true), None, "the same hover does not repeat");
+        assert_eq!(hover_clear_step(&mut sent, Some(12), false), None);
+        // Leaving the rows resets the memory: the next hover sends again if the bit is set.
+        assert_eq!(hover_clear_step(&mut sent, None, false), None);
+        assert_eq!(sent, None);
+        assert_eq!(hover_clear_step(&mut sent, Some(12), true), Some(12), "a new hover");
+    }
+
+    #[test]
+    fn hover_over_a_banner_that_is_not_new_sends_nothing() {
+        let mut sent = None;
+        assert_eq!(hover_clear_step(&mut sent, Some(3), false), None);
+        assert_eq!(sent, None);
+        // Moving from a new banner to a non-new one keeps the memory of the new one until the mouse leaves the rows.
+        assert_eq!(hover_clear_step(&mut sent, Some(12), true), Some(12));
+        assert_eq!(hover_clear_step(&mut sent, Some(3), false), None);
+        assert_eq!(sent, Some(12));
+        // Moving to another new banner sends its clear.
+        assert_eq!(hover_clear_step(&mut sent, Some(4), true), Some(4));
     }
 }

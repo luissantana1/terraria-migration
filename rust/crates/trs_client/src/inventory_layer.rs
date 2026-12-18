@@ -1099,6 +1099,10 @@ pub fn route_outputs(out: &InventoryOut, g: &InventoryGate, rows: &[terraria_rs:
             live.queue.push(rec);
         }
     }
+    if let Some(i) = out.banner.as_ref().and_then(|w| w.hover_clear_send) {
+        // The hover clear first (vanilla clears on the hover before the click), as kind 25 with amount 0 and clear_new.
+        crate::click_router::route_banner_claim(i, 0, true, &mut live.queue);
+    }
     if let Some((index, amount, clear_new)) = out.banner_claim {
         crate::click_router::route_banner_claim(index, amount, clear_new, &mut live.queue);
     }

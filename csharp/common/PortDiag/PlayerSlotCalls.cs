@@ -449,13 +449,15 @@ internal static unsafe partial class PlayerBridge
 			case SlotCall.ClaimBanner:
 				// kind 25 (plan 72 10a.6): BannerClaimingUI's claim. VANILLA DIFFERENCE until step 13 (decision 113): kind 25 declines in
 				// multiplayer. The linked host's local scope (LinkedLocal) counts as netMode 0. The grant follows BannerSystem.HandleBannerClaimRequest:
-				// the amount below 1 is 1, the granted number is min(amount, claimableBanners[banner]), the count drops by it, a count of 0
-				// clears newBanner; the item goes to the mouse cursor when the inventory is open and the player is alive and the stack fits,
-				// else it is spawned (HandleBannerClaimResponse). clear_new also clears the highlight (the host's ClearNewBanner).
+				// the granted number is min(amount, claimableBanners[banner]), the count drops by it, a count of 0 clears newBanner; the item
+				// goes to the mouse cursor when the inventory is open and the player is alive and the stack fits, else it is spawned
+				// (HandleBannerClaimResponse). clear_new also clears the highlight (the host's ClearNewBanner). Amount 0 with clear_new is
+				// the hover's clear alone (user decision 2026-12-18, item 1): no grant, the highlight goes. Amount 0 without clear_new declines.
 				{
 					int banner = c.Ints[2], amount = c.Ints[3], clear = c.Ints[4];
 					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || (Main.netMode != 0 && !LinkedLocal.Active)) return false;
-					if (banner < 0 || banner >= Terraria.GameContent.BannerSystem.MaxBannerTypes || amount < 1 || amount > 65535) return false;
+					if (banner < 0 || banner >= Terraria.GameContent.BannerSystem.MaxBannerTypes || amount < 0 || amount > 65535) return false;
+					if (amount == 0 && clear == 0) return false;
 					ushort[] claimable = Terraria.GameContent.BannerSystem.GetClaimableBannerCounts();
 					int granted = Math.Min(amount, (int)claimable[banner]);
 					if (granted > 0)
