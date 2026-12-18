@@ -738,6 +738,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             let gate = trs_client::inventory_layer::InventoryGate {
                                 ui_scale: hud_screen.ui_scale,
                                 reforge_item: trs_client::reforge_frame::reforge_item(&snap.ui),
+                                guide_item: trs_client::reforge_frame::guide_item(&snap.ui),
                                 guide_air: true,
                                 classic_grid_control: false,
                                 shift_in_use: false,

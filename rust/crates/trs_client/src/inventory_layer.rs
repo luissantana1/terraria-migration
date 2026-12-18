@@ -298,6 +298,8 @@ pub struct InventoryGate {
     pub ui_scale: f32,
     /// `reforgeItem` (the reforge slot's record, `reforge_frame::reforge_item`).
     pub reforge_item: terraria_rs::item_record::ItemRecord,
+    /// `guideItem` (the guide slot's record, `reforge_frame::guide_item`).
+    pub guide_item: terraria_rs::item_record::ItemRecord,
     /// `guideItem.IsAir` (the craft click's gate; caller until the guide item is in the frame).
     pub guide_air: bool,
     /// `Player.Settings.CraftingGridControl == Classic` (caller: the setting is managed).
@@ -616,6 +618,53 @@ pub fn draw_inventory(
                 context: 5,
                 slot: 0,
                 position: [50.0, 270.0],
+                light: [0; 4],
+                scale,
+                count: -1,
+                animated: false,
+                pulse: 0,
+                glow: Default::default(),
+                link_point_id: -1,
+            };
+            trs_ui::slot::draw_reforge_slot(batch, assets, fonts, f, &d, &trs_ui::coin::CoinDrawState::default(), text)?;
+            out.drawn.push(STEPS[15].0);
+        }
+    }
+    // The guide slot (Main.cs 42587-42592 and `DrawGuideCraftText`, 43079-43096): at (73, 331 + num52), where num52 is `adj_y`.
+    if g.in_guide_craft_menu && !g.crafting_visible {
+        if let Some(c) = cr {
+            let (gx, gy) = (73.0_f32, 331.0 + adj_y as f32);
+            let mt = g.mouse_text_colour;
+            let air = g.guide_item.type_ <= 0 || g.guide_item.stack <= 0;
+            if air {
+                let units: Vec<u16> = c.inter.get(24).map(String::as_str).unwrap_or("").encode_utf16().collect();
+                trs_ui::textdraw::draw_string(batch, fonts, FontId::MouseText, &units, [gx + 50.0, gy + 12.0], [mt; 4], [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
+            } else {
+                // The name line (`Lang.inter[21]` and `guideItem.Name`) is owed: the item name source is not on the facts (10a.7).
+                // The requirements line is drawn for a recipe with no station; a station needs `Lang.GetMapObjectName` (owed).
+                let focus = state.crafting_pips.focus;
+                let n = t.inventory.len().min(INVENTORY_SLOTS);
+                let entry = recipe_frame(c, &t.inventory[..n]).ok().and_then(|rf| rf.available.get(focus).copied()).and_then(|i| c.book.entries.get(i));
+                let line = entry.and_then(|e| crate::crafting_frame::recipe_requirements_text(c.inter, e, true));
+                if let Some(text) = line {
+                    let units: Vec<u16> = text.encode_utf16().collect();
+                    trs_ui::textdraw::draw_string(batch, fonts, FontId::MouseText, &units, [gx + 50.0, gy + 24.0], [mt; 4], [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
+                }
+            }
+            let back = assets.get("Images/Inventory_Back");
+            let scale = 0.85_f32;
+            let (mx, my) = (g.mouse[0], g.mouse[1]);
+            let inside = mx as f32 >= gx && mx as f32 <= gx + back.size[0] as f32 * scale && my as f32 >= gy && my as f32 <= gy + back.size[1] as f32 * scale && !g.ignore_mouse_interface;
+            if inside {
+                out.craft_hide = true;
+                out.mouse_interface = true;
+            }
+            let d = trs_ui::slot::SlotDraw {
+                item: g.guide_item,
+                color: [0; 4],
+                context: 7,
+                slot: 0,
+                position: [gx, gy],
                 light: [0; 4],
                 scale,
                 count: -1,
@@ -1127,6 +1176,7 @@ mod tests {
             button_size: [0, 0],
             ui_scale: 1.0,
             reforge_item: Default::default(),
+            guide_item: Default::default(),
             guide_air: true,
             classic_grid_control: false,
             shift_in_use: false,

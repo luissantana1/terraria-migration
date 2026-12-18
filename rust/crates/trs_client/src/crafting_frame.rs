@@ -36,6 +36,31 @@ pub struct CraftFacts<'a> {
     pub zones: (bool, bool, bool),
 }
 
+/// `Main.GetRecipeRequirementsText(recipe, explicitNone)` (Main.cs 43098-43125): `Lang.inter[22]`, a space, then the requirements
+/// joined by `", "` in vanilla's order (the station, water, honey, lava, snow, graveyard, the torch god's favour), or `Lang.inter[23]`
+/// (none) when `explicitNone` and nothing is required. `None` when a station is required: the station's name is
+/// `Lang.GetMapObjectName`, not ported (plan 72, 10a.6 owed).
+pub fn recipe_requirements_text(inter: &[String], entry: &terraria_rs::item::recipe::RecipeEntry, explicit_none: bool) -> Option<String> {
+    use terraria_rs::item::recipe_table::{RECIPE_NEED_GRAVEYARD_BIOME, RECIPE_NEED_HONEY, RECIPE_NEED_LAVA, RECIPE_NEED_SNOW_BIOME, RECIPE_NEED_TORCH_GODS_FAVOR, RECIPE_NEED_WATER};
+    if entry.station >= 0 {
+        return None;
+    }
+    // (flag, Lang.inter index) in vanilla's order: water 53, honey 58, lava 56, snow 123, graveyard 124, torch god's favour 125.
+    let order = [
+        (RECIPE_NEED_WATER, 53usize),
+        (RECIPE_NEED_HONEY, 58),
+        (RECIPE_NEED_LAVA, 56),
+        (RECIPE_NEED_SNOW_BIOME, 123),
+        (RECIPE_NEED_GRAVEYARD_BIOME, 124),
+        (RECIPE_NEED_TORCH_GODS_FAVOR, 125),
+    ];
+    let mut parts: Vec<String> = order.iter().filter(|(f, _)| entry.flags & f != 0).map(|(_, i)| inter[*i].clone()).collect();
+    if explicit_none && parts.is_empty() {
+        parts.push(inter[23].clone());
+    }
+    Some(format!("{} {}", inter[22], parts.join(", ")))
+}
+
 /// The recipe state of one frame: the owned counts, the available recipes (book indices, in book order) and the environment.
 pub struct RecipeFrame {
     pub owned: HashMap<i32, i32>,
@@ -216,5 +241,44 @@ mod tests {
             assert!(!try_allowing_to_craft(&rec(9, 3, 1), &rec(7, 1, 1), &rec(5, 1, 99), true, &mut fit).allowed);
         }
         assert_eq!(calls, 0);
+    }
+}
+
+#[cfg(test)]
+mod requirement_text_tests {
+    use super::recipe_requirements_text;
+    use terraria_rs::item::recipe::RecipeEntry;
+    use terraria_rs::item::recipe_table::{RECIPE_NEED_LAVA, RECIPE_NEED_WATER};
+
+    fn entry(station: i32, flags: u16) -> RecipeEntry {
+        RecipeEntry { result: (1, 1), ingredients: Vec::new(), groups: Vec::new(), station, flags, shimmer: Vec::new() }
+    }
+
+    fn inter() -> Vec<String> {
+        let mut v: Vec<String> = (0..130).map(|i| format!("i{i}")).collect();
+        v[22] = "Requires".into();
+        v[23] = "None".into();
+        v[53] = "Water".into();
+        v[56] = "Lava".into();
+        v
+    }
+
+    #[test]
+    fn the_biome_and_liquid_requirements_join_in_vanilla_order() {
+        // Lava is flagged before water in the bits, but water comes first in vanilla's order.
+        let e = entry(-1, RECIPE_NEED_LAVA | RECIPE_NEED_WATER);
+        assert_eq!(recipe_requirements_text(&inter(), &e, true).as_deref(), Some("Requires Water, Lava"));
+    }
+
+    #[test]
+    fn nothing_required_is_none_only_when_asked_explicitly() {
+        let e = entry(-1, 0);
+        assert_eq!(recipe_requirements_text(&inter(), &e, true).as_deref(), Some("Requires None"));
+        assert_eq!(recipe_requirements_text(&inter(), &e, false).as_deref(), Some("Requires "));
+    }
+
+    #[test]
+    fn a_station_needs_its_map_object_name_so_the_text_is_not_built() {
+        assert_eq!(recipe_requirements_text(&inter(), &entry(16, 0), true), None);
     }
 }
