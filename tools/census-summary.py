@@ -233,6 +233,35 @@ def main(argv):
         print("  by phase (index `name`=writes): " + ", ".join(f"{k}`{phases[k] if 0 <= k < len(phases) else '-'}`={v}" for k, v in sorted(by_phase.items())))
     print()
 
+    # Main.rand draws (rand-census). Totals per phase are exact (family rand.total, id = phase). The bridge, draw and method
+    # breakdown is a 1-in-SAMPLE stack sample (CensusCounter.SampleEvery), scaled by SAMPLE here.
+    SAMPLE = 16
+    print("## Main.rand draws (rand-census; direct, i.e. not the PortDiag command round trip)\n")
+    for label, counts, _, named in runs:
+        ticks = sum(v for (f, _, _), v in counts.items() if f == "tick")
+        exact = collections.Counter()
+        for (f, i, s), v in counts.items():
+            if f == "rand.total":
+                exact[i] += v
+        total_d = sum(exact.values())
+        per = (total_d / ticks) if ticks else float("nan")
+        print(f"- {label}: {total_d} draws over {ticks} ticks = {per:.2f} draws per tick (exact, by phase)")
+        print("  by phase (index `name`=draws, per tick): " + ", ".join(
+            f"{k}`{phases[k] if 0 <= k < len(phases) else '-'}`={v}({(v / ticks) if ticks else 0:.2f})" for k, v in sorted(exact.items())))
+        by_bridge = collections.Counter()
+        by_method = collections.Counter()
+        by_draw = collections.Counter()
+        by_bucket = collections.Counter()
+        for (k, bridge, draw, method), v in named.items():
+            by_bridge[bridge] += v * SAMPLE
+            by_draw[draw] += v * SAMPLE
+            by_method[(k, method)] += v * SAMPLE
+            by_bucket[bucket_of(k, phases)] += v * SAMPLE
+        print("  sampled breakdown (estimates, x%d): by draw: %s" % (SAMPLE, ", ".join(f"{d}~{v}" for d, v in by_draw.most_common())))
+        print("  by bridge (caller class in Terraria.PortDiag; 'managed' = no PortDiag frame): " + ", ".join(f"{b}~{v}" for b, v in by_bridge.most_common()))
+        print("  by bucket: " + ", ".join(f"{b}~{v}" for b, v in by_bucket.most_common()))
+        print("  top methods (phase:method~draws): " + ", ".join(f"{k}:{m}~{v}" for (k, m), v in by_method.most_common(25)))
+    print()
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 
 namespace Terraria.PortDiag;
 
@@ -30,15 +31,53 @@ internal static class CensusCounter
 		Hit("tile.write", field, Origin);
 	}
 
+	// Main.rand draw (rewriter mode rand-census, server/Terraria/Utilities/UnifiedRandom.cs). The caller is found from the
+	// stack: the first Terraria.PortDiag class that is not the census or the RNG bridge (the bridge or executor that asked
+	// for the draw, or "managed" when a phase body drew directly), and the first managed method outside PortDiag.
+	private static readonly Dictionary<string, long> _names = new Dictionary<string, long>();
+	// Every draw is counted exactly by its phase (family rand.total, id = phase). The stack walk costs far more than the
+	// draw, so it runs on one draw in SampleEvery; the named breakdown (bridge, draw, method) is that sample and the
+	// analysis scales it by SampleEvery. A full stack walk on every draw made the 10b-1 follow-up run miss its cap.
+	private const int SampleEvery = 16;
+	private static long _drawSeq;
+	internal static void RandDraw(string draw)
+	{
+		if (!On) return;
+		Register();
+		Hit("rand.total", Origin);
+		if ((++_drawSeq) % SampleEvery != 0) return;
+		string bridge = "managed", method = "?";
+		bool haveMethod = false;
+		var frames = new StackTrace(1, false).GetFrames();
+		if (frames != null)
+		{
+			foreach (var f in frames)
+			{
+				var t = f.GetMethod()?.DeclaringType;
+				if (t == null) continue;
+				if (t.Name == "UnifiedRandom" || t.Name == "UnifiedRandomBridge" || t.Name == "CensusCounter" || t.Name == "SimHost") continue;
+				bool portDiag = t.Namespace == "Terraria.PortDiag";
+				if (portDiag && bridge == "managed") bridge = t.Name;
+				else if (!portDiag && !haveMethod) { method = t.Name + "." + f.GetMethod().Name; haveMethod = true; }
+				if (haveMethod && bridge != "managed") break;
+			}
+		}
+		string key = "rand.draw phase=" + Origin + " bridge=" + bridge + " draw=" + draw + " method=" + method;
+		_names.TryGetValue(key, out long n);
+		_names[key] = n + 1;
+	}
+
+	private static void Register()
+	{
+		if (_registered) return;
+		_registered = true;
+		AppDomain.CurrentDomain.ProcessExit += (s, e) => Dump();
+	}
 
 	internal static void Hit(string family, long id, long sub = -1)
 	{
 		if (!On) return;
-		if (!_registered)
-		{
-			_registered = true;
-			AppDomain.CurrentDomain.ProcessExit += (s, e) => Dump();
-		}
+		Register();
 		var key = (family, id, sub);
 		_counts.TryGetValue(key, out long n);
 		_counts[key] = n + 1;
@@ -57,12 +96,16 @@ internal static class CensusCounter
 
 	internal static void Dump()
 	{
-		if (!On || _counts.Count == 0) return;
+		if (!On || (_counts.Count == 0 && _names.Count == 0)) return;
 		var keys = new List<(string, long, long)>(_counts.Keys);
 		keys.Sort();
-		Console.WriteLine("[CENSUS] begin keys=" + keys.Count);
+		Console.WriteLine("[CENSUS] begin keys=" + keys.Count + " named=" + _names.Count + " sampleEvery=" + SampleEvery);
 		foreach (var k in keys)
 			Console.WriteLine("[CENSUS] family=" + k.Item1 + " id=" + k.Item2 + " sub=" + k.Item3 + " count=" + _counts[k]);
+		var names = new List<string>(_names.Keys);
+		names.Sort(StringComparer.Ordinal);
+		foreach (var n in names)
+			Console.WriteLine("[CENSUS] " + n + " count=" + _names[n]);
 		Console.WriteLine("[CENSUS] end");
 	}
 }

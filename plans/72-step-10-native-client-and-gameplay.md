@@ -711,3 +711,60 @@ of the tick (`if (!gameMenu || netMode == 2)`), where the world update runs. The
 **Decision for the user.** None for this commit. For 10b-3, the in-tick managed writes are small (about 8 per tick, all in
 phase 18). The large number is load, so the move of tile writers is about the load path and the world update, not per-tick
 traffic. Say whether to run the tick-window tag (gap 1) before 10b-3 is sized.
+
+## 10b-1 follow-up: Main.rand direct draws (status)
+
+Haiku build agent, 2026-12-18. Counter only: inert unless `TRS_CENSUS=1`. User decision "Count direct draws first". The
+round trip through the PortDiag command path is what the user excluded; measured below as 0.
+
+**Mode.** `tools/rewriter --mode rand-census [--apply]` (server tree, `server/Terraria/Utilities/UnifiedRandom.cs`). Each
+public draw entry (`Next()`, `Next(min, max)`, `Next(max)`, `NextDouble()`, `NextBytes()`) calls
+`CensusCounter.RandDraw(label)` under `CensusCounter.On`. `Peek` is not a draw; the entries do not call each other, so one draw is
+one count. `NextFloat` is an extension over `NextDouble` and is counted there. Idempotent; refuses unless unified-random has run.
+Counting: every draw is counted exactly by phase (`[CENSUS] family=rand.total id=<phase>`). The caller (bridge class, draw
+label, managed method) comes from a stack walk on one draw in 16 (`SampleEvery = 16`), printed as `[CENSUS] rand.draw phase=..
+bridge=.. draw=.. method=.. count=..`; the analyzer scales it by 16. A first attempt walked the stack on every draw and hit the
+900 s cap at 2,341 of 4,000 ticks (SIGTERM skips the exit table); it was discarded.
+
+**Build.** Same server build as commit b401472 plus this counter (`reports/build-server-10b1g.out`: csc exit 0, 0 errors, 710
+warnings). Cargo not run.
+
+**Runs.** Slot 3 (scripted, A) and slot 4 (plain, B), `Kingdom_of_Hoodlums`, 3,000 requested ticks (3,118 `BeginTick`), `SIM_LIVE=1`,
+`TRS_CENSUS=1`. Logs `reports/run-server-593256.log` (A) and `reports/run-server-593310.log` (B); analysis
+`reports/10b1f-census-summary.md`. Both runs exited with a full census table.
+
+| Run | Draws (exact) | Per tick | Phase 18 (world update) | Outside the 19 phases | UpdateTime (16) | Round trips (kinds 1-3) |
+|---|---|---|---|---|---|---|
+| A scripted | 9,639,484 | 3,091.6 | 1,276.9 | 1,812.4 | 1.97 | 0 |
+| B plain | 9,753,875 | 3,128.3 | 1,317.1 | 1,809.2 | 1.97 | 0 |
+
+Every other phase is under 0.25 per tick (UpdateProjectiles 0.24 in A; UpdateNPCs, SpawnNPCs, UpdatePlayers, gores, dust,
+floating text, leashed entities and pressure plates are 0.00 to 0.07).
+
+**Who draws (sampled, A; B is the same to within 2%).** 99.8% of draws come from managed code with no PortDiag frame on the
+stack. Bridge classes: ProjectileBridge about 11 k, PlayerBridge about 4 k, ItemCalls about 2 k, all others under 2 k (estimates).
+Draw entries: `Next(min, max)` 67%, `Next(max)` 33%, `NextDouble` and `Next()` under 0.1%. Largest callers (share of draws, A):
+`Main.AnimateTiles_CritterCages` 48% (outside the phases), `WorldGen.UpdateWorld` 20% and `Utils.NextFromRectangle` 17% (phase 18),
+`HitTileObject.Clear` 7% (outside), then `WorldGen.UpdateWorld_OvergroundTile`, `Main.UpdateDragonflyJarFrame`,
+`WorldGen.UpdateWorld_UndergroundTile`, `Main.UpdateOwlCageFrame`, each under 3%. The sampled percentages are approximate.
+
+**Gaps.**
+1. The "outside the phases" bucket (1,812 per tick, 5.65 M draws) includes world load. The critter cage animation is a
+   per-frame routine, so most of it is probably per tick, but it is not separated from load (same missing tick-window tag as the
+   tile counter).
+2. Only the `UnifiedRandom` public entries are counted. Other RNGs (`WorldGen.genRand`, the NPC and projectile random
+   sources) are not, and the managed rewriter bridge (`UnifiedRandomBridge`) is counted at the entry, not per native call.
+3. One synthetic scripted player and one plain run, 3,118 ticks, one world. The scripted route changes the total by about 1% (A has 1.2% fewer draws than B). No command kinds 1-3 in either run (checked in `reports/10b1f-census-summary.md`, "Command kinds by family").
+
+**Sizing 10b-2 (native RNG streams per phase, Q13).**
+- The premise of 10b-2 was to replace `Main.rand` round trips. The round trips are 0 in both runs (the same as the 10b-1 census),
+  so there is no round trip to replace on these paths.
+- The draws that would have to move are about 3,100 per tick, almost all made by managed vanilla code (world update, critter and
+  frame animation, weather) that is not a native phase. Giving those a native per-phase stream changes the draw order, so the
+  world tile updates (random tile growth, grass spread) would no longer match vanilla. Q13 allows that only as a named difference
+  the user decides.
+- Recommendation: **drop 10b-2 as written**. Keep the single `Main.rand` stream (the only order that reproduces vanilla), and
+  revisit the per-draw bridge cost by measurement if it matters. This is a recommendation; the user decides.
+
+**Decision for the user.** Drop 10b-2 (recommended), or keep it as a named per-phase RNG difference (Q13), which would be
+sized on phase 18 (about 1,300 draws per tick) and the outside-phase animation (about 1,800 per tick).
