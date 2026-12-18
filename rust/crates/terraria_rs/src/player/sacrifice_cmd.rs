@@ -104,6 +104,8 @@ pub struct SacrificeFacts {
     pub net_mode: i32,
     /// This entry's player is the local player.
     pub local: bool,
+    /// The linked host's local scope (`PLAYER_WORLD_LINKED_LOCAL`, plan 72 10b): the netMode 2 host acts as the local player.
+    pub linked_local: bool,
 }
 
 /// The verdict, in this order.
@@ -139,7 +141,7 @@ pub fn sacrifice_verdict(f: &SacrificeFacts) -> SacrificeVerdict {
     if !(1..ITEM_COUNT).contains(&f.item) || !(1..=MAX_COUNT).contains(&f.count) {
         return SacrificeVerdict::Malformed;
     }
-    if f.net_mode != 0 {
+    if f.net_mode != 0 && !f.linked_local {
         return SacrificeVerdict::Multiplayer;
     }
     if !f.local {
@@ -177,7 +179,7 @@ pub fn start(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<PlayerComm
     let item = a.int()?;
     let count = a.int()?;
     let word_raw = a.int()?;
-    let facts = SacrificeFacts { item, count, word: SacrificeWord::decode(word_raw), net_mode: state.input.net_mode, local: state.record.who_am_i == state.input.my_player };
+    let facts = SacrificeFacts { item, count, word: SacrificeWord::decode(word_raw), net_mode: state.input.net_mode, local: state.record.who_am_i == state.input.my_player, linked_local: state.input.has(PLAYER_WORLD_LINKED_LOCAL) };
     match sacrifice_verdict(&facts) {
         SacrificeVerdict::Sacrifice => {
             let c = sacrifice_call(item, count)?;
@@ -215,7 +217,18 @@ mod sacrifice_tests {
     }
 
     fn ok() -> SacrificeFacts {
-        SacrificeFacts { item: 9, count: 50, word: Some(all()), net_mode: 0, local: true }
+        SacrificeFacts { item: 9, count: 50, word: Some(all()), net_mode: 0, local: true, linked_local: false }
+    }
+
+    #[test]
+    fn the_linked_local_scope_admits_netmode_2_and_real_multiplayer_still_declines() {
+        // Plan 72 10b: the linked host (netMode 2 with the local scope bit) sacrifices as the local player.
+        assert_eq!(sacrifice_verdict(&SacrificeFacts { net_mode: 2, linked_local: true, ..ok() }), SacrificeVerdict::Sacrifice);
+        assert_eq!(sacrifice_verdict(&SacrificeFacts { net_mode: 2, linked_local: true, local: false, ..ok() }), SacrificeVerdict::NotLocal);
+        assert_eq!(sacrifice_verdict(&SacrificeFacts { item: 0, net_mode: 2, linked_local: true, ..ok() }), SacrificeVerdict::Malformed, "malformed still first");
+        // Real multiplayer (no scope bit) still declines.
+        assert_eq!(sacrifice_verdict(&SacrificeFacts { net_mode: 2, ..ok() }), SacrificeVerdict::Multiplayer);
+        assert_eq!(sacrifice_verdict(&SacrificeFacts { net_mode: 1, ..ok() }), SacrificeVerdict::Multiplayer);
     }
 
     fn with(change: impl Fn(&mut SacrificeWord)) -> SacrificeFacts {

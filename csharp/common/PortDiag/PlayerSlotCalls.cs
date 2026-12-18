@@ -365,7 +365,8 @@ internal static unsafe partial class PlayerBridge
 				// (request packet, RegisterItemSacrifice, the stack, the excess back to the player). The sounds and the animation are the UI's.
 				{
 					int itemType = c.Ints[2], count = c.Ints[3];
-					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || Main.netMode != 0 || !Main.IsJourneyMode) return false;
+					// Plan 72 10b: the linked host's local scope (LinkedLocal) counts as netMode 0 for the local player.
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || (Main.netMode != 0 && !LinkedLocal.Active) || !Main.IsJourneyMode) return false;
 					Terraria.GameContent.Creative.CreativeUI menu = Main.CreativeMenu;
 					if (!menu.Enabled || !menu.IsShowingResearchMenu()) return false;
 					_sacrificeSlots ??= typeof(Terraria.GameContent.Creative.CreativeUI).GetField("_itemSlotsForUI", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
@@ -376,6 +377,17 @@ internal static unsafe partial class PlayerBridge
 					if (!menu.GetSacrificeNumbers(out checkedType, out have, out needed) || checkedType != itemType) return false;
 					int remainder = Utils.Clamp(needed - have, 0, needed);
 					if (remainder == 0 || System.Math.Min(remainder, slot.stack) != count) return false;
+					if (LinkedLocal.Active)
+					{
+						// Plan 72 10b, the linked host (LinkedLocal.Active): CreativeUI.SacrificeItem's netMode 0 effects without its request
+						// packet (NetManager.SendToServer asserts !dedServ and sends on a null socket here). The pristine order: register the
+						// sacrifice (unless ServerSideCharacter), take the count from the slot, turn it to air at zero, spawn the excess back.
+						if (!Main.ServerSideCharacter) Main.LocalPlayerCreativeTracker.ItemSacrifices.RegisterItemSacrifice(slot.type, count);
+						slot.stack -= count;
+						if (slot.stack <= 0) slot.TurnToAir();
+						if (slot.stack > 0) slots[Terraria.GameContent.Creative.CreativeUI.ItemSlotIndexes_SacrificeItem] = Main.LocalPlayer.GetItem(slot, GetItemSettings.ReturnItemFromSlot);
+						return true;
+					}
 					int sacrificed;
 					return menu.SacrificeItem(out sacrificed) != Terraria.GameContent.Creative.CreativeUI.ItemSacrificeResult.CannotSacrifice && sacrificed == count;
 				}
