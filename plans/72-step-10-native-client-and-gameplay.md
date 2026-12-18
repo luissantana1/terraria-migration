@@ -1,0 +1,181 @@
+# Plan 72: step 10 (10a retire FNA and the C# client, 10b gameplay fully native)
+
+Written 2026-12-18 by the step 9 coordinator (session "Sonnet 5.5") on the parent's relay of the user's go ("step 10"):
+PLAN FIRST, THEN STOP. Nothing in this plan is built until the user answers the questions in `## Decisions needed`.
+The two surveys behind it (Haiku, read-only, 2026-12-18) are summarised here; their file:line cites are repeated in the
+tables. Cites in older plans are partly stale (section 9): every sub-step starts with a re-grep of its own cites.
+
+Rows from `PLATFORM_ARCHITECTURE.md` 573-574:
+
+| Step | Depends on | Done when |
+|---|---|---|
+| 10a Retire FNA and the C# client (drawing, UI, audio, input, content loading) | 5-9 | the native client plays the play-test scenarios |
+| 10b Gameplay fully native (plan 63's `Host` table: remaining Player/NPC/projectile CALLs into managed methods, the services, `Main.rand` round trips (native streams per phase), the native tile grid authoritative, the managed tick phases) | 1, 10a | plan 63's `Host` table empty except network (13) and world generation (15); the gameplay test passes |
+
+Validation (`VALIDATION_RULES.md`): same input gives same gameplay and visuals as vanilla unless the user decided the
+difference; hashes are not a gate. Standing rules for every sub-step below: Haiku build agents (ask before Sonnet/Opus),
+compile-only per sub-step (`cargo build --release --workspace`, bounded `cargo test --release --lib -p <crate>`),
+no visual or play tests (the user's), never write the real saves or the sandbox originals, no hand edits to `server/` or
+`host/` (rewriter only), never push, one status section per sub-step in this plan, a local commit per sub-step, stop and
+ask at every item flagged "NEEDS OK" below.
+
+## 1. State today (measured by the surveys)
+
+**Client (10a).** `rust/crates/trs_client/src/main.rs` opens the window, draws a read-only world view (`TRS_WORLD`) and
+sprites, streams sheets and quits on Escape. It has zero `trs_ui` references and no live sim: `source_snapshot()` reads a
+dump file (`entities.rs:46-57`). Input is only the `TRS_INPUT=1` harness; audio is only the title music under `TRS_AUDIO=1`
+(and the SDL stream needs `--features audio`, off by default). The click router, senders, link navigator, link points and the
+feed modules are library code without a caller. Nothing of steps 8 and 9 runs in a window. The C# client does per frame:
+`Main.Update` (`host/Terraria/Main.cs` 16960), `DoUpdate` (17014), `Draw` (64487), `DoDraw` (64552; overlays Sky, Landscape,
+InWorldUI, Background, TilesAndNPCs, then projectiles, players, NPCs, items, rain, dust), `DrawInterface` (46068, 43 layers
+from `SetupDrawInterfaceLayers` 45857), the menus, splash, load and save, settings, the launcher. FNA/XNA use: Graphics in 311
+files, SpriteBatch 225, Texture2D 201, ReLogic `Asset<` 137 files, SoundEffect 12, Input 16; the `server/` build also
+references FNA (`server/TerrariaServer.csproj:213`, 713 files use Xna).
+
+**Sim (10b).** Every native "live" path is opt-in and off by default (`PortDiagEnv.cs:12-19` `PLAYER_LIVE`, `NPC_LIVE`,
+`PROJECTILE_LIVE`, `TILE_GRID_LIVE`, `RUST_LIVE`; `ItemBridge.cs` `ITEM_LIVE`; `SimHost.cs:553` `SIM_LIVE`): the default run is
+C#-authoritative, and plan 63's zero-managed-call census numbers were measured with the switches on. Managed today (static
+counts; live counts UNKNOWN until 10b-1): about 200 Player CALLs and 264 services (plan 63:201-205; executors
+`PlayerBridge.cs` 1,251 lines, `Player*.cs` 15,829), about 42 NPC CALLs (`Npc*.cs` 16,150 lines), 6 item services, the
+projectile remainder (`ProjectileBridge.cs` 8,631 lines; 9,672 total), torch CALLs 694-701, flavor 702-703, mount FX 28/29,
+track services 205105/220012, the chest handle writers, smart cursor 201011 mode 1 and 201013, 123 `SVC_` constants. Tick phases
+only the managed host runs (`sim/tick.rs:9-28`, 19 entries): update counter, debug, world particle systems, `tileSolid`,
+RevengeManager, pressure plates, gores, dust, leashed entities, floating text, `UpdateTime` (time, day, moon phase, clouds,
+wind, rain). `Main.rand`: 1,442 PortDiag round-trip lines (`Next` 1,202, `NextFloat` 519, ...), top `ProjectileBridge.cs` 595.
+Tile grid: the managed `Tile` setters are the writers by default (rewriter tile-grid-owner, plan 38). PortDiag total 54,047 lines.
+
+## 2. The structural problem: what ticks the native client? (Decision Q1)
+
+10a's done-when ("the native client plays the scenarios") needs a running simulation, but plan 63 (1e/1f) says the C# host
+still owns the managed phases until 10b, and 10b is ordered after 10a. Three ways out:
+
+- (a) **A headless managed host process** (the `server/` build, which already runs the sim and produces snapshots) that the native
+  client drives over a local transport carrying the existing snapshot v59 bytes down and the existing command records and input
+  words up. No layout change (the transport is new; the data is not). It is the same shape the step 13 protocol replaces, and
+  the C# client dies in 10a while the managed sim host lives until 10b/15b. RECOMMENDED. Needs a spike (10a.0) to prove it.
+- (b) The client ticks the Rust sim itself and calls the managed services in-process (Mono embedding): heavy, throwaway.
+- (c) Run 10b first (or its census, tile grid and phase pieces) and then 10a: the user-visible native client arrives later.
+
+The sub-steps below assume (a). If the user picks (c) the order becomes 10b-1 .. 10b-12 then 10a.1 on; the sub-steps are the same.
+
+## 3. Owed items carried in from plans 70 and 71 (each mapped to a sub-step)
+
+| # | Item | Source | Goes to |
+|---|---|---|---|
+| 1 | Hotbar and radial compare (9a8 part d): production `SelectedItemState` port (`Player.cs` 399-552), real `Player.Update` composition compare (user: "Defer to step 10") | plan 71 `## Answers on probe pass E2` | 10b-8 (with the player code) |
+| 2 | Alternate-click Trash / Transfer / Sell table, the caller-owned segment (`ItemSlot.cs` `GetAlternateClickAction` 601; the cite 4476-4495 is stale: re-check which arm) via `SlotHost::alternate_click_action`; QuickMount segments need building-item facts | plan 71 E1/E1b/E1c | 10a.6 |
+| 3 | Buff block position: caller passes `174 + mH` (`Main.cs` ~42217 `num20`); advisor card inputs (`num41`, `num42`) real values | plan 71 E3d | 10a.5 |
+| 4 | Bag-click `mouseRightRelease` clear at push time (accepted until 10a); the client owns the release clocks | plan 71 9e follow-ups | 10a.6 |
+| 5 | Kind 11 bit 27 quick craft: the native executor (today the record declines natively and the managed code runs) | plan 71 `## Answer: kind 11` | 10b-11 |
+| 6 | House banners/icons 600+: `DrawNPCHousesInUI` (call `Main.cs` 42406, definition 43094) draw, state from NPC home tiles, `homeless`, `townNPC`, `TownRoomManager` | plan 70 8i follow-up, plan 71 9c5b/9c6 | draw 10a.5, state 10b-12 (Q11) |
+| 7 | Immediate `write_position` on the navigator; screen accessors in `trs_ui` (char/world select, world creation nodes, controls buttons, bestiary snap names, emotes, achievements); `UIKeybindingSliderItem` gamepad hook | plan 71 close-out section 7 | 10a.2 / 10a.6 / 10a.8 / 10a.9 |
+| 8 | Unported draws: `ChestUI` 500-505, `BannerClaimingUI` 11002, clothes window 2800-2813, Main-side NPC chat buttons 2500-2503, menu tail (colour picker, sliders), `IngameOptions` tabs/rows, creative toggle 311, new-crafting guide slot, `MenuItemPositions`/point 2000 fill | plan 71 9c5/9c6/9c6c tables | 10a.6 / 10a.7 / 10a.8 / 10a.9 |
+| 9 | Senders and the kind-to-entry routing (live command driver): kinds 8-23 have records but no live driver; kind 23 chest caller reads `ContainerSection.rows` and passes `container = player.chest` | plans 70 8i, 71 kind 23 | 10a.6 / 10a.7 |
+| 10 | Per-frame wiring order (events, `RawInputCollector::push`, input tick, `controls_from_triggers`, navigator update with `apply_positions`, draw, click router, `clocks.end_draw`), `TRS_INPUT` switch-over, `save_settings` at the settings-save sites (re-grep: current lines 4363, 4732, 20164, 42881, 49213, 49858, 49891 and others), gamepad per tick, text input on/off | plan 71 section 7 | 10a.11 |
+| 11 | Quick buff, loadouts, `releaseDash`, stress ball: request bits set, no sim consumer | plan 71 9f1 | 10b-8 |
+| 12 | Smart cursor sim-owned switch (`201011` mode 0, `201013`, peers' pick), time/weather inputs `moonPhase`, `cloudAlpha` | plan 63 | 10b-4 / 10b-5 |
+| 13 | Audio: effect queue and about 1,634 `PlaySound` sites, music decide per tick, ambience, `FocusHelper`, `SceneMetrics` inputs not in the snapshot (townNPC, dungeonY, seed flags, `Sandstorm.Happening`, `GameUpdateCount`, `happyFunTorchTime`, `detectCreature`, `slimeRain`, `remixWorld`, `windSpeedTarget`), `draw_waterfalls`, `set_item_count`, `set_active_culture`, 10-minute soak | plan 70 8h close-out | 10a.10 (NEEDS OK: Q12) |
+| 14 | Parity compares still owed from step 8's gate: recorder scenes for menu, char select, world select, settings, bestiary, emote menu, creative powers, achievements, map, popups, tips, boss bars, hair/dresser, tooltips, cursor, death screen | plan 70 `:12618-12664` | per screen in 10a.5-10a.9 |
+| 15 | Vanilla compares not run in step 9: hair window 2600-2605, NPC chat 2500+, crafting slots 20000+, reforge 304, menu tail/point 2000, lock-on draw values and wall case, `ControlsValues`, page 24 hover entries | plan 71 E2/E3 statuses | 10a.6-10a.8 (with the draws) |
+| 16 | Real sizes: 16 `trs_ui` literal fixtures differ from the install (e.g. `Coin_0` 12x112, `ColorBar`, `Achievements`, `Glyphs_0`, `Scrollbar_Inner`, `Icon_Locked`) | plan 71 E3 | 10a.3 (assets-driven sizes) |
+| 17 | Stale `runtime/libterraria_rs.so` (frozen copy of 2026-12-02; `tools/run-oracle-server.sh` line 93 copies a fresh build per slot) | notes | 10a.14 tooling |
+| 18 | Kind 23 sparkle for contexts outside 0/2/3/4/32; multiplayer decline of kinds 16-23 until step 13 | plan 71 | stays (13) |
+| 19 | Chest handle layer (Wiring 2, NPC 1, Projectile 1, DD2Event writers) and track services | plan 70 4457-4511 | 10b-12 |
+| 20 | QuickBuff/QuickMount "managed until PLATFORM step 1" (stale: step 1 is done) | plans 59/60 | 10b-8 (Q8) |
+
+## 4. 10a sub-steps (build order; sizes S under 1,000 lines, M 1,000-4,000, L above)
+
+| Sub-step | Scope | Depends on | Size | Done when (compile-only unless noted) |
+|---|---|---|---|---|
+| 10a.0 Tick driver spike (Q1) | prove option (a): a headless managed host process (no window) started by the client, the snapshot bytes read in the client from the transport, input words and command records written; frame loop skeleton | none | M | builds; a scripted loop reads snapshots and writes a no-op command stream on a scratch copy (the user's play not needed) |
+| 10a.1 Frame and host | the frame orchestration in `main.rs` (events, input tick, sim tick request, UI update, draw, present); per-tick order from `Main.DoUpdate`/`DoDraw`; scripted exits kept | 10a.0, steps 3, 9 | M | window runs a tick per frame without FNA; frame budget measured by the existing headless harness |
+| 10a.2 Layer driver and `DrawInterface` order | `trs_ui` `LayerTable` (43 layers, `layers.rs`) driven per frame; `PendingMouseText`; the scale matrices; navigator immediate write; accessors (item 7) | 10a.1 | M | the 43 layers run in vanilla's order; draw records equal to the existing recorder scenes |
+| 10a.3 Content loading and fonts | `TRS_CONTENT` default; `trs_assets` replaces ReLogic `Asset<` for textures, sheets, fonts, `trs_lang` localisation, culture table; loading screen (`DrawSplash` 53861, `LoadContent` 10908); fixture real sizes (item 16) | 10a.1 | L | every texture/font the C# client loads is streamed by `trs_assets`; loading frames under the plan 66 budget |
+| 10a.4 World and entities live | world view from the live tile grid and the transport snapshot (not `TRS_WORLD`); plan 69 layer switches default-on; `SceneMetrics` inputs (item 13; NEEDS OK Q12) | 10a.1, 10a.3 | M | the world draw matches the existing recorder scenes at matched states |
+| 10a.5 HUD and in-world overlays | resource bars, info accessories, hotbar and radial hotbars, mouse text, cursor, smart cursor, interact icon, mouse over, health bars, invasion bar, house banner draw (item 6), buff block position (item 3) | 10a.2 | M | HUD records equal the scenes (owed compare, item 14) |
+| 10a.6 Inventory, chests, crafting, shop, bank | click router, senders kinds 2-11, kind 23 caller, bag-click clear, alternate-click table (items 2, 4, 9), `link_point` producers, unported draws (item 8: `ChestUI`, `BannerClaimingUI`, guide slot), vanilla compares (item 15) | 10a.2, 10a.5 | L (split in 6a inventory, 6b chests/bank, 6c crafting/shop) | inventory flows work through the router in a scratch session |
+| 10a.7 Chat, NPC chat, signs, hair and dresser, death screen, popups, boss bars | 8e/8g draws, chat text, NPC choice buttons, senders 13-18 | 10a.2, 10a.6 | M | open and close through the router |
+| 10a.8 Menus and screens | `DrawMenu` (49569), `menu.rs`/`menu_flow.rs`/`ScreenRegistry`, `MenuItemPositions`, point 2000, menu tail, char/world select and creation | 10a.2, 10a.3, 10a.7 | L (split title / char / world) | title to world select to play and back on a scratch profile |
+| 10a.9 Map, bestiary, emotes, achievements, creative, settings | minimap and full map, bestiary, emotes, creative powers, achievements, ingame options and controls, creative toggle 311 | 10a.8 | L (split by screen) | each opens, shows the vanilla layout, returns |
+| 10a.10 Audio wiring | `ClientAudio` default on; effect queue; music decide per tick; ambience; focus; SDL stream (`--features audio` on); soak harness | 10a.1, 10a.4 | M | the headless audio harness passes; listening and soak are the user's |
+| 10a.11 Input wiring and `TRS_INPUT` switch-over | the per-frame order (item 10), `apply_controls_outs`, profiles, gamepad, text input, `save_settings` sites | 10a.2, 10a.6 | M | scratch scripted session runs through the layer; default only after the user's PLAYTEST_9 B, C |
+| 10a.12 Save, load, settings | `.plr`/`.wld` read natively (writer decision Q5), player/world lists, `config.json`/`Preferences` | 10a.8, 10a.11 | L (writer excluded) | a scratch scenario loads and saves through the chosen path |
+| 10a.13 Sim host without FNA (Q2) | remove `Microsoft.Xna` from `server/`/`host/` sim code or replace the math types (rewriter only), remove the FNA references (`host/Terraria.csproj:225`, `server/TerrariaServer.csproj:213`) | 10a.1 (can run beside 10a.2-9) | L | `tools/build-server.sh` and `build-host.sh` 0 errors without `work/FNA.dll`; plan 64 census equal |
+| 10a.14 Remove the C# client and retarget tooling | delete the FNA client parts (`Main` draw/update/UI, `csharp/client/`), retarget `run-*-playtest-auto.sh`, `run-playtest.sh`; vanilla reference kept (Q6); refresh `runtime/libterraria_rs.so` | all | L | no FNA in the client build; the user's play of PLAYTEST_8/9 scenarios on the native client |
+
+Dependency sketch: 10a.0 -> 10a.1 -> {10a.2, 10a.3, 10a.10 (with 10a.4)}; 10a.2 -> {10a.5, 10a.6}; 10a.6 -> {10a.7, 10a.11};
+10a.3 + 10a.7 -> 10a.8 -> 10a.9; 10a.11 + 10a.12 -> play tests; 10a.13 parallel after 10a.1; 10a.14 last.
+
+## 5. 10b sub-steps
+
+Premise: nothing about the live counts is known until the census (10b-1), so only that sub-step is fully specified; the others
+are the survey's grouping and can reorder after the census.
+
+| Sub-step | Scope | Depends on | Size |
+|---|---|---|---|
+| 10b-1 Live census | run with all `*_LIVE` switches on (headless, scratch copies): list every CALL/service that still reaches managed code per family with counts; list tile writers; decide the real list for 10b-2..12; no behaviour change | 10a.0 (a driver) or the existing oracle | S |
+| 10b-2 Native RNG streams per phase (Q13, NEEDS OK) | replace the `Main.rand` round trips (1,442 lines) by native streams per phase | 10b-1 | L |
+| 10b-3 Native tile grid authoritative | `TILE_GRID_LIVE` default, managed storage removed, writers moved (managed `Tile` setters via the rewriter, native player tile ops, liquid, `NEED_REGION`, chest contents) | 10b-1 | L |
+| 10b-4 Time and weather native | `UpdateTime` (time, day, moon, clouds, wind, rain) into a native phase; `moonPhase`/`cloudAlpha` come from the native world | 10b-3 | M |
+| 10b-5 Smart cursor sim-owned switch | retire 201011 mode 0/1 and 201013 (the paused item; the input path now exists after step 9) | 10b-4, Q10 | M |
+| 10b-6 Gores, dust, floating text, leashed entities, world particle systems | the managed-only phases | 10b-3 | M |
+| 10b-7 Pressure plates, RevengeManager, `tileSolid` toggles, counter/debug | remaining phase bodies | 10b-3 | S |
+| 10b-8 Player CALLs | movement, buffs, equips, `ItemCheck` parts, biomes (653/654), `StartRoomCheck`/`StartImpendingDoom`/`spawnEye`, QuickBuff/QuickMount (Q8), `SelectedItemState` production port and the hotbar/radial compare (item 1), request-bit consumers (item 11) | 10b-2, 10b-3 | L (split by unit family) |
+| 10b-9 Player and projectile side-effect services | the services that write world/NPC/projectile state | 10b-3 | L |
+| 10b-10 NPC CALLs | 42 CALLs, `NewNPC` kit, spawn 64-69, `NPCLoot` drop DB part 2 (ABI 40 open: prefix roll 1,478 mismatches), chat, achievements, RevengeManager | 10b-2, 10b-3 | L (split) |
+| 10b-11 Item services, quick craft, reforge click | 6 item services, kind 11 bit 27 native (item 5), reforge click | 10b-3 | M |
+| 10b-12 Chest handle layer and house-banner state | chest writers (Wiring, NPC, Projectile, DD2Event), track services, `TownRoomManager`/NPC home state for the banners (Q11) | 10b-10, 10b-11 | M |
+| 10b gate | plan 63 `Host` table empty except 13 and 15; the plan 64 gameplay test passes (user runs play tests) | all | - |
+
+## 6. Flags (each needs the user's OK before the sub-step that carries it)
+
+| Flag | Where | Why |
+|---|---|---|
+| Behaviour change: native RNG streams per phase replace vanilla's single `Main.rand` sequence | 10b-2 | `VALIDATION_RULES.md` (same input, same gameplay): per-phase streams change random outcomes for a given seed; the rules want a named, user-decided difference |
+| Possible snapshot bump / new client-kept values | 10a.4/10a.10 (`SceneMetrics` inputs not in the snapshot), 10b-12 (house banner state), 10b-4 if time/weather move into the snapshot | no bump is planned; each need is found at its sub-step and asked then |
+| New transport for the client-to-host link | 10a.0 | not a snapshot or command layout change; a new local channel (shared memory or socket) and process |
+| New dependency | possible only if the transport needs one | none planned |
+| Input bits beyond 17/18, new command kinds | none planned | any found: stop and ask |
+| Removing `Microsoft.Xna` from the sim host | 10a.13 | mechanical edits through the rewriter only |
+
+## 7. Order and gates
+
+1. 10a.0 spike (and the Q1 answer) first; 10a.1-10a.4 form the minimal playable loop; 10a.5-10a.9 add screens; 10a.10 and 10a.11
+   wire audio and input; 10a.12 saves; 10a.13 parallel; 10a.14 closes 10a with the user's play of the scenarios.
+2. 10b-1 can start right after 10a.0 (it only needs a driver) and runs in parallel with 10a.5-10a.9: they touch disjoint files
+   (`terraria_rs`, `csharp/common/PortDiag` versus `trs_ui`, `trs_client`).
+3. Per sub-step: re-grep its cites, build, bounded tests, status section here, local commit with explicit paths.
+4. The close-outs of 10a and 10b follow plan 71's pattern (status table, parity checklist, open decisions, accepted differences,
+   rows for `CLAUDE.md`/`VALIDATION_RULES.md`, handoff).
+
+## 8. Decisions needed (numbered; recommendation first)
+
+1. **Q1 Tick driver for the native client before 10b.** Recommend (a): a headless managed host process driven over a local
+   transport carrying the existing snapshot and command layouts, proven by the 10a.0 spike; alternatives (b) in-process Mono, (c) wait for 10b.
+2. **Q2 FNA removal scope.** Recommend: 10a removes FNA from the client and (10a.13, rewriter only) from the sim host's build;
+   if the 713 Xna-using files make that too big, keep XNA math types in `server/` until 15b and say so.
+3. **Q3 `TRS_INPUT` default.** Recommend: switch the default at 10a.11 only after the user's PLAYTEST_9 B and C pass.
+4. **Q4 Audio default.** Recommend: `ClientAudio` default on after the user's listening check (10a.10), flag until then.
+5. **Q5 `.wld`/`.plr` writer.** Recommend: the managed host keeps writing files until 15b (plan 70's 8g decision); 10a.12 reads natively only.
+6. **Q6 Vanilla reference after the C# client is gone.** Recommend: keep `build-pristine` plus the dump/recorder tools as the outside reference; retarget scripts to the native client.
+7. **Q7 Census first.** Recommend: run 10b-1 before committing to 10b-2..12; the grouping may change after it.
+8. **Q8 QuickBuff/QuickMount.** Recommend: port native in 10b-8 (the "until PLATFORM step 1" condition is met).
+9. **Q9 Quick craft and reforge click.** Recommend: both move native in 10b-11 (the kind 11 bit 27 is already approved).
+10. **Q10 Smart cursor sim-owned switch** (paused 2026-12-12). Recommend: do it in 10b-5 now that the input path exists.
+11. **Q11 House banners.** Recommend: draw in 10a.5 from a stand-in empty state, real state with `TownRoomManager` native in 10b-12; housing validity (WorldGen) stays with step 15.
+12. **Q12 `SceneMetrics` inputs not in the snapshot.** Recommend: compute the inputs on the managed side and send them through the transport as a small separate block (no snapshot bump); ask again if a bump turns out unavoidable.
+13. **Q13 Native RNG streams per phase.** Recommend: keep vanilla's single stream order where it can be reproduced and accept per-phase streams only as a named difference; the user decides at 10b-2.
+14. **Q14 Order of 10a versus 10b.** Recommend: 10a first with the 10b census in parallel (section 7); if Q1 is (c), 10b first.
+15. **Q15 Stale cites.** Recommend: accept and re-grep at each sub-step start (section 9).
+
+## 9. Stale cites found (re-grep before use)
+
+`DrawNPCHousesInUI`: call at `Main.cs` 42406, definition 43094 (plan 71 said 42967). `SaveSettings` sites moved (current 4363, 4732,
+20164, 42881, 49213, 49858, 49891 and others). `ItemSlot.cs` 4476-4481 is a SmartSelect switch arm; `GetAlternateClickAction` is at 601.
+Plan 63:337 says 201013 retires at 8d (8d is closed). `runtime/libterraria_rs.so` ABI numbers not re-verified (file dated 2026-12-02).
+
+## 10. UNKNOWN (to settle by the spike and the census)
+
+Whether a headless managed host runs a single-player session without the netcode (10a.0); live CALL/service counts per family and
+which ids run by default (10b-1); the exact count of `Microsoft.Xna` math-type-only files (10a.13); whether `trs_lang` is called at
+run time by any `trs_ui` screen; the `TRS_CONTENT` default copy tool; performance of the native frame with a sim tick added.
