@@ -255,6 +255,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut hud_labels: Option<trs_client::hud::HudLabels> = None;
     let mut hud_labels_tried = false;
     layers.mark_wired("Vanilla: Resource Bars");
+    layers.mark_wired("Vanilla: Cursor");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -588,6 +589,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         let bl = l.bar_labels();
                         if let Err(e) = trs_client::hud::draw_resource_bars(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, &bl, snap, &hud_screen) {
                             eprintln!("[client] resource bars: {e:?}");
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Cursor" => {
+                    if let (true, Some(snap)) = (ui_bridge.ready(), snap_now) {
+                        if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &hud_screen, snap) {
+                            eprintln!("[client] cursor: {e:?}");
                         }
                     }
                     true

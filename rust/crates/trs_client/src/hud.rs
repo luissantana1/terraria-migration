@@ -5,9 +5,11 @@
 
 use trs_lang::manager::LanguageManager;
 use trs_render::ui::{UiBatch, UiError};
-use trs_ui::cursor::CursorColor;
+use trs_render::{Blend, SpriteSampler};
+use trs_ui::cursor::{cursor_layer, CursorColor, CursorEnv, CursorOut, GamepadCursor};
 use trs_ui::draw::Assets;
 use trs_ui::inworld::{bars_layer_runs, BarLabels, ResourceSet};
+use trs_ui::layer_driver::ui_matrix;
 use trs_ui::resource_bars_layer::resource_bars_layer;
 use trs_ui::textdraw::TextFonts;
 
@@ -18,6 +20,9 @@ use crate::hud_inputs::{bar_player, bars_ui, buff_flags, local_player, HudScreen
 /// `Main.mouseColor` at start-up (Main.cs 68135). The other value it takes, `selColor` (Main.cs 51439), is set only by a colour
 /// picker; the client does not have one yet, so the default stands.
 pub const DEFAULT_MOUSE_COLOR: [u8; 4] = [255, 50, 95, 255];
+
+/// `Main.MouseBorderColor` at start-up (Main.cs 276: `Color(64, 64, 64, 64)`). The options screen sets another (10a.12).
+pub const DEFAULT_MOUSE_BORDER: [u8; 4] = [64, 64, 64, 64];
 
 /// The bars' strings from `trs_lang` (`LegacyInterface.0` "Life:", `LegacyInterface.2` "Mana", and the short units of
 /// `Lang.LocalizedDuration`: `Misc.ShortDays`, `ShortHours`, `ShortMinutes`, `ShortSeconds`).
@@ -129,6 +134,44 @@ pub fn draw_resource_bars(
     Ok(true)
 }
 
+/// `DrawCursor`'s inputs for the frame (Main.cs 49096-49240). The hover code's `cursorOverride` is -1 (no hover code is ported yet,
+/// plan 70 8e1); the smart cursor bit is the client's setting (off, owed to 10a.12 and the input layer); the rainbow cursor is
+/// not in the snapshot (a known gap, 8e1a); the menu, the sun and moon grab and the camera tracking are client states off here.
+pub fn cursor_env(screen: &HudScreen, p: Option<&terraria_rs::sim::snapshot::PlayerSnap>, snap: &Snapshot) -> CursorEnv {
+    let (dead, ghost, spectating) = match p {
+        Some(p) => (p.dead != 0, p.ghost != 0, p.spectating),
+        None => (false, false, -1),
+    };
+    CursorEnv {
+        mouse: screen.mouse,
+        cursor_override: -1,
+        smart: false,
+        housing: None,
+        border: DEFAULT_MOUSE_BORDER,
+        time_hourly: snap.world.global_time_wrapped_hourly,
+        rainbow: false,
+        game_menu: false,
+        grabbing_sun_moon: false,
+        camera_tracking: false,
+        dead,
+        ghost,
+        spectating,
+        mouse_interface: false,
+        gamepad: GamepadCursor::default(),
+    }
+}
+
+/// Layer "Cursor" (`Main.DrawCursor`, the normal cursor path). The batch is opened here (LinearClamp under the UI matrix, as
+/// vanilla's layer does). Returns whether the layer had a local player to draw for.
+pub fn draw_cursor_layer(state: &HudState, batch: &mut UiBatch, assets: &Assets, screen: &HudScreen, snap: &Snapshot) -> Result<Option<CursorOut>, UiError> {
+    let Some((p, _row)) = local_player(&snap.players, &snap.entities) else { return Ok(None) };
+    let env = cursor_env(screen, Some(&p), snap);
+    batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(screen.ui_scale)))?;
+    let out = cursor_layer(batch, assets, &env, &state.cursor)?;
+    batch.end()?;
+    Ok(Some(out))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -164,6 +207,24 @@ mod tests {
         assert_eq!(s.buttons(false, true), (false, true, false, false), "right pressed this frame");
         assert_eq!(s.buttons(false, false), (false, false, false, true), "right released this frame");
         assert_eq!(s.buttons(false, false), (false, false, false, false));
+    }
+
+    #[test]
+    fn cursor_env_takes_the_local_player_and_the_world_timer() {
+        let screen = HudScreen { width: 800, height: 600, camera: [0.0; 2], zoom: 1.0, ui_scale: 1.0, mouse: [40, 50], mouse_left: false, mouse_left_release: false, mouse_right: false, mouse_right_release: false, cursor_scale: 1.0 };
+        let mut snap = Snapshot::default();
+        snap.world.global_time_wrapped_hourly = 12.5;
+        let mut p = terraria_rs::sim::snapshot::PlayerSnap::default();
+        p.dead = 1;
+        p.spectating = 2;
+        let e = cursor_env(&screen, Some(&p), &snap);
+        assert_eq!(e.mouse, [40, 50]);
+        assert_eq!(e.cursor_override, -1);
+        assert_eq!(e.border, DEFAULT_MOUSE_BORDER);
+        assert!(e.dead && !e.ghost && e.spectating == 2);
+        assert_eq!(e.time_hourly, 12.5);
+        let none = cursor_env(&screen, None, &snap);
+        assert!(!none.dead && none.spectating == -1);
     }
 
     #[test]
