@@ -11,7 +11,7 @@
 //! Facts still owed (each is a caller value here, so the adapter is partial): `ItemSpace(...).CanTakeItemToPersonalInventory` (the
 //! `can_take_to_personal` fact, from the caller), `CanStack` (the recorder compares the types only, the item port's gap 9c4a2),
 //! `SlotItem::can_be_quick_used`, `SlotItem::openable_bag` and `has_item_swap` are taken from the route's sets, the guide and reforge
-//! slots (`SlotView::guide`, `reforge`) are empty until their state is in the frame (items 3 and 4), and the recorder's `nav_page`,
+//! slots (`SlotView::guide`, `reforge`) take the v60 rows through `ClientFacts` (plan 72, 10a.6 items 1 and 4), and the recorder's `nav_page`,
 //! `banners` and the radial binding are the caller's.
 
 use std::collections::HashMap;
@@ -64,6 +64,9 @@ pub struct ClientFacts {
     pub hide_misc: [bool; 5],
     pub nav_page: i32,
     pub banners: bool,
+    /// `Main.reforgeItem` and `Main.guideItem` (the v60 rows: `reforge_frame::reforge_item`, `guide_item`).
+    pub reforge: ItemRecord,
+    pub guide: ItemRecord,
     /// `Main.netMode == 1`.
     pub client: bool,
     /// `Lang.misc` (the hint texts, `Lang.misc[74]`, `[76]`, `[68]`, `[75]`).
@@ -112,6 +115,8 @@ impl ClientSlotHost {
         view.hide_misc = facts.hide_misc.to_vec();
         view.nav_page = facts.nav_page;
         view.banners = facts.banners;
+        view.reforge = slot_item_of(&facts.reforge);
+        view.guide = slot_item_of(&facts.guide);
         view.mouse_take_personal = facts.base.can_take_to_personal;
         view.client = facts.client;
         ClientSlotHost { view, records, chest_rows, facts }
@@ -309,6 +314,8 @@ mod tests {
             hide_misc: [false; 5],
             nav_page: 0,
             banners: false,
+            reforge: ItemRecord::default(),
+            guide: ItemRecord::default(),
             client: false,
             misc: (0..100).map(|i| format!("misc{i}")).collect(),
         }
@@ -329,6 +336,18 @@ mod tests {
             carried: SlotInput { list: 12, slot: 0, item: ItemRecord::default(), color: [0; 4] },
             loadouts: std::array::from_fn(|_| crate::item_inputs::LoadoutInputs { armor: Vec::new(), dye: Vec::new() }),
         }
+    }
+
+    #[test]
+    fn reforge_and_guide_slots_take_the_v60_rows() {
+        let mut f = facts();
+        f.reforge = ItemRecord { type_: 5, stack: 1, ..ItemRecord::default() };
+        f.guide = ItemRecord { type_: 99, stack: 2, ..ItemRecord::default() };
+        let host = ClientSlotHost::from_table(&table_with(ItemRecord::default()), Vec::new(), f);
+        assert_eq!(host.view.reforge.item_type, 5, "the reforge row (list 14) fills the reforge slot");
+        assert_eq!(host.view.guide.item_type, 99, "the guide row (list 15) fills the guide slot");
+        let empty = ClientSlotHost::from_table(&table_with(ItemRecord::default()), Vec::new(), facts());
+        assert_eq!(empty.view.reforge.item_type, 0, "empty at rest");
     }
 
     #[test]

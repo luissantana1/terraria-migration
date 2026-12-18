@@ -707,14 +707,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (true, Some(h), Some(fonts), Some(snap)) = (ui_bridge.ready(), hotbar_frame.as_ref(), ui_bridge.fonts(), snap_now) {
                         if let (Some(t), Some(pf)) = (trs_client::inventory_layer::phase_table(snap), trs_client::inventory_layer::player_facts(snap)) {
                             let text = trs_ui::textdraw::TextInput { pulse: h.frame.mouse_text_colour, mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: h.glyph_time };
-                            // The open container: `player.chest` from the section (bank -2..-5; a world chest is > -1 and its index is
-                            // not in the snapshot yet, so 0 stands in; the shop is `npcShop`). The tile of the chest is read from the world.
+                            // The open container: `player.chest` from the v60 snapshot (-1 closed, 0 to 7999 a world chest, -2 to -5 a
+                            // bank; the shop is `npcShop`). The tile of the chest is read from the world.
                             let sec = &snap.container;
-                            let chest = match sec.kind {
-                                terraria_rs::sim::snapshot::CONTAINER_BANK => -2 - i32::from(sec.bank),
-                                terraria_rs::sim::snapshot::CONTAINER_CHEST => 0,
-                                _ => -1,
-                            };
+                            let chest = trs_client::inventory_layer::open_chest(snap.ui.chest);
                             let tile = match (world.as_ref(), sec.scalars.as_ref()) {
                                 (Some(v), Some(sc)) if sc.chest_x >= 0 && sc.chest_y >= 0 && sc.chest_x < v.world.width as i32 && sc.chest_y < v.world.height as i32 => {
                                     let t = v.world.tile(sc.chest_x, sc.chest_y);
@@ -751,6 +747,16 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 capture_mode_disabled: false,
                                 inv_bottom: 210,
                                 our_favorite_colour: [255, 231, 69, 255],
+                                reforge: trs_client::reforge_frame::reforge_input(
+                                    &snap.ui,
+                                    &trs_client::reforge_frame::ReforgeFacts {
+                                        npc_shop: sec.npc_shop,
+                                        mouse: [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32],
+                                        mouse_left: hud_screen.mouse_left,
+                                        mouse_left_release: hud_screen.mouse_left_release,
+                                        ..trs_client::reforge_frame::ReforgeFacts::default()
+                                    },
+                                ),
                             };
                             match trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, cont.as_ref(), hud_screen.ui_scale) {
                                 Ok(out) => trs_client::inventory_layer::route_outputs(&out, &gate, &sec.rows, &mut inv_route, &trs_client::route_live::RouteFrame::default()),

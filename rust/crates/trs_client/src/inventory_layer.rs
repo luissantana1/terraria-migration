@@ -31,6 +31,7 @@ use trs_ui::inworld::{
     chest_panel, inventory_ammo, inventory_ammo_label, inventory_coin_row, inventory_grid, inventory_sort_button, inventory_trash,
     shop_panel, ChestLang, ChestPanelOut, ChestUiState, InventorySortInput, InventorySortOut, InventorySortState, ShopPanelOut, TileRef,
 };
+use trs_ui::reforge_panel::{reforge_panel, ReforgeInput, ReforgeOut, ReforgeState};
 use trs_ui::slot::{InvItem, SlotDrawError, SlotFrame};
 use trs_ui::textdraw::{TextFonts, TextInput};
 
@@ -48,7 +49,7 @@ pub enum StepState {
 }
 
 /// The steps of the open path, in vanilla's order (`DrawInventory` line numbers in the names).
-pub const STEPS: [(&str, StepState); 22] = [
+pub const STEPS: [(&str, StepState); 23] = [
     ("PvP and team icons (DrawPVPIcons, 41890)", StepState::Drawn),
     ("bestiary button (DrawBestiaryIcon, 41900)", StepState::Drawn),
     ("emote bubbles button (DrawEmoteBubblesButton, 41901)", StepState::Drawn),
@@ -64,13 +65,14 @@ pub const STEPS: [(&str, StepState); 22] = [
     ("EquipPage 2: buff block (42198-42252)", StepState::Owed("draw_equip_page_buffs needs the BarPlayer and BarsUi of the frame")),
     ("EquipPage 1: housing (DrawNPCHousesInUI, 42259)", StepState::Owed("house banners in the inventory: 10b-12 state")),
     ("EquipPage 0: armour, accessories, dyes (42257-42411)", StepState::Drawn),
+    ("reforge button (reforge_panel, 42529-42547; closed while InReforgeMenu is the caller value)", StepState::Drawn),
     ("coins label and slots 50-53 (42638-42655)", StepState::Drawn),
     ("ammo label and slots 54-57 (42656-42672)", StepState::Drawn),
     ("shop panel: grid, savings, npcShop 0 gate (42674-42711)", StepState::Drawn),
     ("chest panel, ChestUI.Draw (42712)", StepState::Drawn),
     ("quick stack to chests button (42745-42760)", StepState::Owed("the ChestStack texture draw is not in trs_ui yet")),
     ("sort button (42771-42796)", StepState::Drawn),
-    ("crafting window, reforge window, guide slot, banner claim (42463-42635, 42594-42635)", StepState::Owed("plan 72 items 3 and 4 (the windows and their state)")),
+    ("crafting window, reforge window, guide slot, banner claim (42463-42635, 42594-42635)", StepState::Owed("the reforge text and its item slot (42548-42583), the guide slot (42587-42592), the crafting window and the banner claim (42594-42635): plan 72 items 3 and 4")),
 ];
 
 /// The client-kept state of the layer: the coin slots (`CoinSlot`, decision 53), the sort button's and the PvP and menu buttons'
@@ -87,6 +89,8 @@ pub struct InventoryState {
     pub equip_page: i32,
     /// `EquipPageSelected`.
     pub equip_page_selected: i32,
+    /// The reforge button's state across frames (`reforgeScale`, `mouseReforge`, `reforgeCooldown`).
+    pub reforge: ReforgeState,
 }
 
 /// The player's facts that the snapshot holds (the local player's row, the owner's UI flags and difficulty).
@@ -212,6 +216,8 @@ pub struct InventoryGate {
     pub inv_bottom: i32,
     /// `Main.OurFavoriteColor` (the hovered button's colour; caller).
     pub our_favorite_colour: [u8; 4],
+    /// The reforge window's input for this frame (`reforge_frame::reforge_input`: the v60 reforge row, the caller's gate).
+    pub reforge: ReforgeInput,
 }
 
 /// The open container's inputs (`player.chest`'s section and the loaded strings). `None` in [`draw_inventory`] skips the chest, the
@@ -241,6 +247,18 @@ pub struct InventoryOut {
     /// The chest panel's and the shop panel's outputs (the clicks the router applies), when they drew.
     pub chest: Option<ChestPanelOut>,
     pub shop: Option<ShopPanelOut>,
+    /// The reforge button's output (the kind 12 sender reads its click), when the block ran.
+    pub reforge: Option<ReforgeOut>,
+}
+
+/// `Main.player[myPlayer].chest` from the v60 snapshot's open chest index (plan 72, 10a.6 item 1): -1 closed, 0 to 7999 a
+/// world chest, -2 to -5 a bank (piggy, safe, forge, void vault). Any other value reads as closed.
+pub fn open_chest(ui_chest: i32) -> i32 {
+    if (-5..8000).contains(&ui_chest) {
+        ui_chest
+    } else {
+        -1
+    }
 }
 
 /// The item rows of a container as the draws read them (the record, the colour and the animation flag).
@@ -415,12 +433,19 @@ pub fn draw_inventory(
         _ => {}
     }
 
+    // The reforge window's button (42463-42547): its gate `InReforgeMenu` is the caller's (false until the menu can open, 10a.11),
+    // so the panel draws nothing and runs only its close test. The reforge text and the item slot are owed (STEPS).
+    let rf = reforge_panel(batch, assets, &mut state.reforge, &g.reforge)?;
+    out.mouse_interface |= rf.hovered;
+    out.drawn.push(STEPS[15].0);
+    out.reforge = Some(rf);
+
     // Coins and ammo (42638-42672).
     inventory_coin_row(batch, assets, fonts, text, f, &std::array::from_fn(|n| items[50 + n]), &mut state.coin)?;
-    out.drawn.push(STEPS[15].0);
+    out.drawn.push(STEPS[16].0);
     inventory_ammo_label(batch, fonts, f)?;
     inventory_ammo(batch, assets, fonts, text, f, &std::array::from_fn(|n| items[54 + n]), &mut state.coin)?;
-    out.drawn.push(STEPS[16].0);
+    out.drawn.push(STEPS[17].0);
 
     // The shop (42674-42711): its panel draws when `npcShop > 0` and the pips are not on the grid; the gate is inside `shop_panel`.
     // The chest (42712, `ChestUI.Draw`): the panel's gate is inside `chest_panel`.
@@ -445,7 +470,7 @@ pub fn draw_inventory(
             let so = shop_panel(batch, assets, fonts, text, f, c.lang, &si, &shop_items, &mut state.coin)?;
             out.mouse_interface |= so.mouse_interface;
             out.shop = Some(so);
-            out.drawn.push(STEPS[17].0);
+            out.drawn.push(STEPS[18].0);
         }
         if g.chest != -1 {
             let name = chest_name(c.section.scalars.as_ref());
@@ -469,7 +494,7 @@ pub fn draw_inventory(
             let co = chest_panel(batch, assets, fonts, text, f, &mut state.chest, &ci, &chest_items, &mut state.coin)?;
             out.mouse_interface |= co.mouse_interface;
             out.chest = Some(co);
-            out.drawn.push(STEPS[18].0);
+            out.drawn.push(STEPS[19].0);
         }
     }
 
@@ -486,7 +511,7 @@ pub fn draw_inventory(
     };
     out.sort = inventory_sort_button(batch, assets, &mut state.sort, &sort_in).map_err(ui)?;
     out.mouse_interface |= out.sort.mouse_interface;
-    out.drawn.push(STEPS[20].0);
+    out.drawn.push(STEPS[21].0);
     Ok(out)
 }
 
@@ -538,6 +563,11 @@ pub fn route_outputs(out: &InventoryOut, g: &InventoryGate, rows: &[terraria_rs:
     }
     if out.sort.sort_request {
         live.queue.push(crate::senders::inv_sort_record(g.pending_actions));
+    }
+    if let Some(r) = &out.reforge {
+        if let Some(rec) = crate::senders::reforge_from_out(r) {
+            live.queue.push(rec);
+        }
     }
 }
 
@@ -601,6 +631,7 @@ mod tests {
             capture_mode_disabled: false,
             inv_bottom: 210,
             our_favorite_colour: [255, 231, 69, 255],
+            reforge: ReforgeInput::default(),
         }
     }
 
@@ -616,7 +647,8 @@ mod tests {
         assert!(pos("trash") < pos("grid"));
         assert!(pos("grid") < pos("page icons"));
         assert!(pos("page icons") < pos("EquipPage 0"));
-        assert!(pos("EquipPage 0") < pos("coins"));
+        assert!(pos("EquipPage 0") < pos("reforge button"));
+        assert!(pos("reforge button") < pos("coins"));
         assert!(pos("coins") < pos("ammo"));
         assert!(pos("ammo") < pos("shop panel"));
         assert!(pos("shop panel") < pos("chest panel"));
@@ -626,8 +658,15 @@ mod tests {
     #[test]
     fn drawn_steps_are_the_ones_the_code_draws() {
         let drawn: Vec<&str> = STEPS.iter().filter(|s| s.1 == StepState::Drawn).map(|s| s.0).collect();
-        assert_eq!(drawn.len(), 13);
+        assert_eq!(drawn.len(), 14);
         assert!(STEPS.iter().any(|s| matches!(s.1, StepState::Owed(_))));
+    }
+
+    #[test]
+    fn open_chest_is_the_snapshot_index_in_its_range() {
+        // v60 (plan 72 item 1): -1 closed, 0 and 7999 world chests, -2 and -5 banks; -6 and 8000 are malformed and read as closed.
+        assert_eq!([open_chest(-1), open_chest(0), open_chest(7999), open_chest(-2), open_chest(-5)], [-1, 0, 7999, -2, -5]);
+        assert_eq!([open_chest(-6), open_chest(8000)], [-1, -1]);
     }
 
     #[test]
