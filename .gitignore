@@ -65,3 +65,6 @@ __pycache__/
 
 # The map legend names dumped from the staged runtime (tools/gen-map-legend.sh): derived from the game, never committed.
 /rust/crates/trs_lang/src/map_legend.tsv
+
+# Diagnostic scratch trees, instrumented builds and run outputs (10a.6 reproducibility work): big, regenerable, never committed.
+/scratch-repro/
