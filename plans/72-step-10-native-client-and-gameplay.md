@@ -30,6 +30,14 @@ tables. Cites in older plans are partly stale (section 9): every sub-step starts
   recorder (`GAMEPLAY_TRACE`) working on the port side.
 - **Go:** build starts at 10a.0 with Haiku build agents, compile-only, one stop per sub-step (the user's go after each).
   The sub-step list is section 5b (81 sub-steps; 10b-2 dropped).
+- **Owner-census answers (2026-12-18, `## 10b-1 owner-scope census` decisions 1-3):**
+  (a) Torch CALLs 695-703 stay in 10b-8 (decision 3 answered "keep"): they are sized statically from pristine C# in section 5b,
+  row `10b-8t` (C# 228, Rust est. 640). Reason: step 10's end condition (plan 63 `Host` table empty except 13 and 15) needs
+  them ported even if no scenario reaches them.
+  (b) Achievements 205104 (decision 1): the managed fallback is left in place. The owner-scope counts include that fallback;
+  local achievements belong to step 15b.
+  (c) Quick craft and reforge counters (decision 2): left unmeasured. 10b-11 is sized from the C# source instead (section 5b:
+  quick craft entries and the shared craft chain, reforge click; C# 1,049, Rust est. 2,900).
 
 Rows from `PLATFORM_ARCHITECTURE.md` 573-574:
 
@@ -146,7 +154,7 @@ are the survey's grouping and can reorder after the census.
 | 10b-5 Smart cursor sim-owned switch | retire 201011 mode 0/1 and 201013 (the paused item; the input path now exists after step 9) | 10b-4, Q10 | M |
 | 10b-6 Gores, dust, floating text, leashed entities, world particle systems | the managed-only phases | 10b-3 | M |
 | 10b-7 Pressure plates, RevengeManager, `tileSolid` toggles, counter/debug | remaining phase bodies | 10b-3 | S |
-| 10b-8 Player CALLs | movement, buffs, equips, `ItemCheck` parts, biomes (653/654), `StartRoomCheck`/`StartImpendingDoom`/`spawnEye`, QuickBuff/QuickMount (Q8), `SelectedItemState` production port and the hotbar/radial compare (item 1), request-bit consumers (item 11); CALLs 694-703 (torch god) in the owner batch, sized by the owner-scope census | 10b-3 | L (split by unit family) |
+| 10b-8 Player CALLs | movement, buffs, equips, `ItemCheck` parts, biomes (653/654), `StartRoomCheck`/`StartImpendingDoom`/`spawnEye`, QuickBuff/QuickMount (Q8), `SelectedItemState` production port and the hotbar/radial compare (item 1), request-bit consumers (item 11); torch CALLs 695-703 kept here (answer (a), sized statically in 5b row `10b-8t`); CALL 694 (torch god event, measured 1,322 owner calls) in the owner batch | 10b-3 | L (split by unit family) |
 | 10b-9 Player and projectile side-effect services | the services that write world/NPC/projectile state | 10b-3 | L |
 | 10b-10 NPC CALLs | 42 CALLs, `NewNPC` kit, spawn 64-69, `NPCLoot` drop DB part 2 (ABI 40 open: prefix roll 1,478 mismatches), chat, achievements, RevengeManager | 10b-3 | L (split) |
 | 10b-11 Item services, quick craft, reforge click | 6 item services, kind 11 bit 27 native (item 5), reforge click | 10b-3 | M |
@@ -233,6 +241,7 @@ step 13), `NPC.AI` 21,728 (ported). `Projectile.Kill` 7,242 is held as 10b-9k: R
 | 10b-8g | `UpdateLifeRegen` 19056-19505, `UpdateEquips` 12987-13199, `UpdateDead`, `Ghost` | 959 | measured | 2,700 |
 | 10b-8h1 | right-click features 31831-32009, NPC collision, pulleys, borders, DD2 crystals, cracked bricks, `GrabItems`, WoF tongue, bouncing blocks | ~830 | measured | 2,300 |
 | 10b-8h2 | the ~40 small CALLs (each under 60 lines), `SelectedItemState` 399-552 and the hotbar/radial compare (item 1), QuickMount, the request-bit consumers (item 11) | ~800 | measured | 2,200 |
+| 10b-8t | torch CALLs 695-703 (`csharp/common/PortDiag/PlayerTorchCalls.cs`), kept in 10b-8 (answer (a)). Brace-matched method spans (pristine `Player.cs`): 695 `TryRecalculatingTorchLuck` 17845-17909 (65); 696, 697, 698, 700, 701 `TorchAttack` 17927-18024 (98); 699 `RelightTorches` 17911-17925 (15); 702, 703 `TorchGodsFlavor` 40589-40638 (50). Union 228. The cited statements alone are 117 (lower bound: 695 20, 696 24, 697 3, 698 44, 699 7, 700 2, 701 3, 702 13, 703 1). CALL 694 is not in this row (its method `UpdateTorchLuck_ConsumeCountersAndCalculate` 18026-18202 is 177 lines, shared with the 700 send at 18195). Possible overlap with 10b-8h2 "small CALLs": none named there | 228 | measured (static, method spans) | 640 |
 | 10b-9a1-a3 | `WorldGen.KillTile_MakeTileDust` 67340-69940, in three parts of ~870 | 2,601 | measured | 7,300 |
 | 10b-9b1-b3 | `WorldGen.KillTile_GetItemDrops` 64608-66743, in three parts of ~710 | 2,136 | measured | 6,000 |
 | 10b-9c | `PlaceTile` 59953-60906, `KillTile_PlaySounds` 67079-67227 | 1,103 | measured | 3,100 |
@@ -247,18 +256,22 @@ step 13), `NPC.AI` 21,728 (ported). `Projectile.Kill` 7,242 is held as 10b-9k: R
 | 10b-10c1 | `BuffApplyVFX` 92444-92847, `DoDeathEvents` 80164-80481 | 731 | measured | 2,000 |
 | 10b-10c2 | water collision, buff set flags, DOTs, lava, soul drain, blood moon, buff reset/clear | ~700 | measured | 2,000 |
 | 10b-10d | idle and critter sounds, trails, lights, gravity, `NPCLoot` and the drop DB part 2 (ABI 40 prefix roll), teleport visuals, the small CALLs | ~700 | measured | 2,000 |
-| 10b-11 | item services (`UpdateItem_VisualEffects` 1217-1677, money and special pick-up, `SpawnWOF`, `RegisterKill`), reforge click (Main.cs 42796-42827), quick craft (kind 11 bit 27; not found by the trace, located at the sub-step) | 705 | measured | 2,000 |
+| 10b-11 | item services (`UpdateItem_VisualEffects` 1217-1677, money and special pick-up, `SpawnWOF`, `RegisterKill`) 705; quick craft (kind 11 bit 27, answer (c)): the two entries `ItemSlot.GetQuickCraftGamepadInstructions` 4590-4611 (22, `CraftItem(..., quickCraft: true)` at 4607) and `UILinksInitializer.TryQuickCrafting` 2205-2233 (29, at 2228), plus the craft chain they share: `CraftingRequests.CraftItem` 97-120, `CreateResult` 122-131, `CraftLocally` 133-140, `CraftViaRequest` 142-173, `IsLocallyAccessible` 175-182, `CanCraftLocally` 184-197, `CountMatches` 199-207 and 209-221, `Consume` 223-238, `ConsumeItemsFrom` 240-243 and 245-292, `CanCraftFromChest` 294-306, `Main.CraftItem_GrantItem` 43509-43530, `HandleWeirdCrafts` 43532-43542, `CraftingEffects.OnCraft` 16-25 and `OnCraftItemGranted` 27-31 (quick craft 51 + chain 247 = 298; `HandleResponse` 323-336 is the remote approval, step 13, not counted); reforge click: `ReforgeItemInReforgeSlot` 42796-42827 (32) and the click branch in `DrawInventory` (`if (num63)`, 42539-42552, 14; the 907-line method's draw is 10a.6) = 46 | 1,049 (705 + 298 + 46) | measured (static spans; the counter gap is not needed) | 2,900 |
 | 10b-12a1-a2 | `Player.TileInteractionsUse` (chest writes), two parts of ~600 | 1,196 | measured | 3,300 |
 | 10b-12b | the other chest writers (`SpawnTravelNPC`, `Place3x2`, initialisation, Wiring, DD2Event), track services 205105/220012 | ~950 | measured | 2,700 |
 | 10b-12c | `TownRoomManager` and NPC home state for the house banners (Q11) | ~130 | measured | 400 |
 | 10b gate | plan 63 `Host` table empty except 13 and 15; the plan 64 gameplay test passes | - | - | - |
-| **10b total** | **58 sub-steps (+10b-9k if needed; 10b-2 dropped)** | **~45,600 (+ up to 7,242)** | | **~126,500 (+ up to 20,000)** |
+| **10b total** | **58 sub-steps (+10b-9k if needed; 10b-2 dropped; 10b-8t is a row inside 10b-8, not a new sub-step)** | **~45,900 (+ up to 7,242)** | | **~129,200 (+ up to 20,000)** |
+
+The 10b total was recomputed on 2026-12-18 (part 1 of 10a.3's batch): the rows above sum to 45,341 C# and 127,700 Rust
+before this change; the old printed totals (~45,600 and ~126,500) did not equal their own rows. Changes: 10b-8t +228 C#, +640
+Rust; 10b-11 +344 C#, +900 Rust. Rows now sum to 45,913 C# and 129,240 Rust.
 
 ### Step 10 total
 
-**81 sub-steps** (23 in 10a, 58 in 10b, plus 10b-9k if the census needs it); about **51,000 vanilla C# lines** to port
-(5,300 in 10a, 45,600 in 10b) and about 22,000 already ported that 10a wires up; estimated **~172,500 Rust lines**
-(46,000 + 126,500), at step 9's measured ratio. The 10b rows marked "bound" are the least certain; the census
+**81 sub-steps** (23 in 10a, 58 in 10b, plus 10b-9k if the census needs it); about **51,200 vanilla C# lines** to port
+(5,300 in 10a, 45,900 in 10b) and about 22,000 already ported that 10a wires up; estimated **~175,200 Rust lines**
+(46,000 + 129,200), at step 9's measured ratio (2026-12-18 totals, after the owner-census answers). The 10b rows marked "bound" are the least certain; the census
 (10b-1) replaces them with live counts and this table is updated then.
 
 **Build order:** 10a.0, 10a.1, then 10a.2-10a.12 by the dependency sketch in section 4, with 10b-1 right after 10a.0;
@@ -970,3 +983,6 @@ with `TRS_CENSUS=1`.)
 1. Achievements (gap 5): register achievements on the server so the owner walk path runs without a fallback, or accept the managed fallback in the owner counts?
 2. Counters for quick craft and reforge (gap 1): add census keys at the two entries (a census-only change), or leave them unmeasured?
 3. Drop CALLs 695-703 from the owner batch of 10b-8 (0 under the owner scope)? Recommended.
+
+**Answered 2026-12-18** (see `## Answered by the user 2026-12-18`, owner-census answers (a)-(c)): 1 managed fallback kept;
+2 counters not added, 10b-11 sized from the source instead; 3 kept (695-703 stay in 10b-8, sized in 5b row `10b-8t`).
