@@ -85,6 +85,8 @@ pub struct ClearFacts {
     pub net_mode: i32,
     /// This entry's player is the local player.
     pub local: bool,
+    /// The linked host's local scope (`PLAYER_WORLD_LINKED_LOCAL`, plan 72 10b): the netMode 2 host acts as the local player.
+    pub linked_local: bool,
 }
 
 /// The verdict, in this order.
@@ -113,7 +115,7 @@ pub fn clear_verdict(f: &ClearFacts) -> ClearVerdict {
     if !(0..=last).contains(&f.slot) {
         return ClearVerdict::Malformed;
     }
-    if f.net_mode != 0 {
+    if f.net_mode != 0 && !f.linked_local {
         return ClearVerdict::Multiplayer;
     }
     if !f.local {
@@ -147,6 +149,7 @@ pub fn start(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<PlayerComm
         word: ClearWord::decode(word_raw),
         net_mode: state.input.net_mode,
         local: state.record.who_am_i == state.input.my_player,
+        linked_local: state.input.has(PLAYER_WORLD_LINKED_LOCAL),
     };
     match clear_verdict(&facts) {
         ClearVerdict::Clear => {
@@ -181,7 +184,19 @@ mod clear_new_tests {
     use super::*;
 
     fn ok() -> ClearFacts {
-        ClearFacts { context: 0, slot: 5, word: Some(ClearWord::default()), net_mode: 0, local: true }
+        ClearFacts { context: 0, slot: 5, word: Some(ClearWord::default()), net_mode: 0, local: true, linked_local: false }
+    }
+
+    #[test]
+    fn the_linked_local_scope_admits_netmode_2_and_real_multiplayer_still_declines() {
+        // Plan 72 10b: the linked host (netMode 2 with the local scope bit) clears new-and-shiny as the local player.
+        assert_eq!(clear_verdict(&ClearFacts { net_mode: 2, linked_local: true, ..ok() }), ClearVerdict::Clear);
+        assert_eq!(clear_verdict(&ClearFacts { net_mode: 2, linked_local: true, local: false, ..ok() }), ClearVerdict::NotLocal);
+        assert_eq!(clear_verdict(&ClearFacts { slot: 99, net_mode: 2, linked_local: true, ..ok() }), ClearVerdict::Malformed, "malformed still first");
+        // Real multiplayer (no scope bit) still declines, chests included.
+        assert_eq!(clear_verdict(&ClearFacts { net_mode: 2, ..ok() }), ClearVerdict::Multiplayer);
+        assert_eq!(clear_verdict(&ClearFacts { net_mode: 1, ..ok() }), ClearVerdict::Multiplayer);
+        assert_eq!(clear_verdict(&ClearFacts { context: 3, net_mode: 2, ..ok() }), ClearVerdict::Multiplayer);
     }
 
     #[test]
