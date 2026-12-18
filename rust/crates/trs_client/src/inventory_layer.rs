@@ -95,9 +95,9 @@ pub const STEPS: [(&str, StepState); 24] = [
     ("ammo label and slots 54-57 (42656-42672)", StepState::Drawn),
     ("shop panel: grid, savings, npcShop 0 gate (42674-42711)", StepState::Drawn),
     ("chest panel, ChestUI.Draw (42712)", StepState::Drawn),
-    ("quick stack to chests button (42745-42760)", StepState::Owed("the ChestStack texture draw is not in trs_ui yet")),
+    ("quick stack to chests button (42745-42760)", StepState::Drawn),
     ("sort button (42771-42796)", StepState::Drawn),
-    ("crafting window, reforge window, guide slot (42463-42635)", StepState::Owed("the reforge text and its item slot (42548-42583), the guide slot (42587-42592), the crafting window's draw (plan 72 item B2: owned counts and the nearby chests are in, the draw call is not)")),
+    ("crafting window, reforge window, guide slot (42463-42635)", StepState::Owed("drawn: the crafting window (visible is the caller's, 10a.11), the reforge text, savings and slot 5, the guide slot 7 with its air and requirement lines; owed: the guide name line (Lang.inter[21] + the item name: no item-name source in the layer facts, 10a.7), the station requirement lines (Lang.GetMapObjectName: the map legend names are not in trs_lang), the slot clicks (ItemSlot.Handle for 5 and 7, 10a.7), and the savings totals outside a bank or shop (the snapshot sends them only while one is open)")),
     ("banner claim window: list, toggle and grid (42594-42635, BannerClaimingUI.cs 89-174, 245-302, 330-510)", StepState::Drawn),
 ];
 
@@ -107,6 +107,8 @@ pub const STEPS: [(&str, StepState); 24] = [
 pub struct InventoryState {
     pub coin: CoinSlotState,
     pub sort: InventorySortState,
+    /// The quick stack button's state (`allChestStackHover`, the stack mode; the mode's save is the caller's, plan 72 owed).
+    pub stack_to_chests: trs_ui::stack_to_chests::StackToChestsState,
     /// The chest panel's client state (the button scales and hovers, the scroll row, the rename field: decisions 59 and 64).
     pub chest: ChestUiState,
     pub pvp: PvpIconsState,
@@ -355,6 +357,8 @@ pub struct InventoryOut {
     pub drawn: Vec<&'static str>,
     pub mouse_interface: bool,
     pub sort: InventorySortOut,
+    /// The quick stack button's output (its link point 301 and the sounds; the click `quick_stack_all_chests` has no sender yet).
+    pub quick_stack: Option<trs_ui::stack_to_chests::StackToChestsOut>,
     /// The page icons' output: the new `EquipPageSelected` and `EquipPage` the caller stores in [`InventoryState`].
     pub page: Option<trs_ui::inventory_icons::PageIconsOut>,
     /// The chest panel's and the shop panel's outputs (the clicks the router applies), when they drew.
@@ -1007,6 +1011,27 @@ pub fn draw_inventory(
         chest: g.chest,
         npc_shop: g.npc_shop,
     };
+    // The quick stack to chests button (Main.cs 42745-42760): drawn only with no chest and no shop open (`stack_to_chests`'s gate).
+    // Its click (`QuickStackAllChests`) has no command kind yet: the output carries it for the caller (plan 72, owed).
+    let stk_in = trs_ui::stack_to_chests::StackToChestsInput {
+        mouse: g.mouse,
+        mouse_left: g.mouse_left,
+        mouse_left_release: release,
+        mouse_right: g.mouse_right,
+        mouse_right_release: g.mouse_right_release,
+        ignore_mouse_interface: g.ignore_mouse_interface,
+        pending_actions: g.pending_actions,
+        mouse_text: g.mouse_text,
+        chest: g.chest,
+        npc_shop: g.npc_shop,
+    };
+    let so = trs_ui::stack_to_chests::stack_to_chests(batch, assets, &mut state.stack_to_chests, &stk_in).map_err(ui)?;
+    out.mouse_interface |= so.mouse_interface;
+    out.sounds.extend(so.sounds.iter().map(|&x| x as i32));
+    if so.drawn {
+        out.drawn.push(STEPS[20].0);
+    }
+    out.quick_stack = Some(so);
     out.sort = inventory_sort_button(batch, assets, &mut state.sort, &sort_in).map_err(ui)?;
     out.mouse_interface |= out.sort.mouse_interface;
     out.drawn.push(STEPS[21].0);
@@ -1291,13 +1316,14 @@ mod tests {
         assert!(pos("coins") < pos("ammo"));
         assert!(pos("ammo") < pos("shop panel"));
         assert!(pos("shop panel") < pos("chest panel"));
-        assert!(pos("chest panel") < pos("sort"));
+        assert!(pos("chest panel") < pos("quick stack"));
+        assert!(pos("quick stack") < pos("sort"));
     }
 
     #[test]
     fn drawn_steps_are_the_ones_the_code_draws() {
         let drawn: Vec<&str> = STEPS.iter().filter(|s| s.1 == StepState::Drawn).map(|s| s.0).collect();
-        assert_eq!(drawn.len(), 16);
+        assert_eq!(drawn.len(), 17);
         assert!(STEPS.iter().any(|s| matches!(s.1, StepState::Owed(_))));
     }
 
