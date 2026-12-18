@@ -254,9 +254,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut hud_input = trs_platform::RawInputCollector::new();
     let mut hud_labels: Option<trs_client::hud::HudLabels> = None;
     let mut hud_labels_tried = false;
+    // Plan 72, 10a.5 pass 4 (layer 2): the info accessories' strings (built with the HUD labels).
+    let mut info_texts: Option<trs_client::info_text::InfoTexts> = None;
     layers.mark_wired("Vanilla: Resource Bars");
     layers.mark_wired("Vanilla: Cursor");
     layers.mark_wired("Vanilla: Hotbar");
+    layers.mark_wired("Vanilla: Info Accessories Bar");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -553,6 +556,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     Ok(l) => hud_labels = Some(l),
                     Err(e) => eprintln!("[client] HUD labels: {e}"),
                 }
+                match trs_client::info_text::InfoTexts::from_localization(loc) {
+                    Ok(t) => info_texts = Some(t),
+                    Err(e) => eprintln!("[client] info texts: {e}"),
+                }
             }
         }
         let hud_pin = hud_input.snapshot();
@@ -599,6 +606,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             _ => None,
         };
+        // The NPC names of the critter guide (`GivenOrTypeName`, the type name here), from the loaded tables.
+        let npc_name_of = |ty: i32| -> String {
+            match loader.as_ref().and_then(|l| l.localization.as_ref()) {
+                Some(loc) => {
+                    let key = loc.lang.npc_name(&loc.manager, ty).key().to_string();
+                    let value = loc.manager.get_text_value(&key);
+                    value.unwrap_or(key)
+                }
+                None => String::new(),
+            }
+        };
         // Layer draws: a wired layer waits (draws nothing) until the UI bridge is ready; the bridge runs while any layer is wired.
         let bridge_on = ui_bridge_on || layers.wired_count() > 0;
         if bridge_on {
@@ -619,6 +637,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (true, Some(snap)) = (ui_bridge.ready(), snap_now) {
                         if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &hud_screen, snap) {
                             eprintln!("[client] cursor: {e:?}");
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Info Accessories Bar" => {
+                    if let (true, Some(t), Some(fonts), Some(snap), Some(v)) = (ui_bridge.ready(), info_texts.as_ref(), ui_bridge.fonts(), snap_now, world.as_ref()) {
+                        match trs_client::hud::draw_info_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, t, snap, &hud_screen, [v.world.width as i32, v.world.height as i32], &npc_name_of) {
+                            Ok(_) => {}
+                            Err(e) => eprintln!("[client] info accessories: {e:?}"),
                         }
                     }
                     true

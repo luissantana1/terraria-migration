@@ -9,7 +9,7 @@ use trs_render::ui::{UiBatch, UiError};
 use trs_render::{Blend, SpriteSampler};
 use trs_ui::cursor::{cursor_layer, CursorColor, CursorEnv, CursorOut, GamepadCursor};
 use trs_ui::draw::Assets;
-use trs_ui::inworld::{bars_layer_runs, hotbar_layer, BarLabels, HotbarOut, HotbarState, ResourceSet};
+use trs_ui::inworld::{bars_layer_runs, hotbar_layer, info_accessories, BarLabels, HotbarOut, HotbarState, InfoOut, InfoUi, ResourceSet};
 use trs_ui::slot::SlotDrawError;
 use trs_ui::layer_driver::ui_matrix;
 use trs_ui::resource_bars_layer::resource_bars_layer;
@@ -18,6 +18,8 @@ use trs_ui::textdraw::{TextFonts, TextInput};
 use terraria_rs::sim::snapshot::Snapshot;
 
 use crate::hud_inputs::{bar_player, bars_ui, buff_flags, local_player, HotbarFrame, HudScreen};
+use crate::info_inputs::{info_player, info_world, CritterKept, ThirdEyeKept};
+use crate::info_text::{info_other, InfoTexts};
 
 /// `Main.mouseColor` at start-up (Main.cs 68135). The other value it takes, `selColor` (Main.cs 51439), is set only by a colour
 /// picker; the client does not have one yet, so the default stands.
@@ -69,6 +71,8 @@ pub struct HudState {
     pub mouse_text: MouseTextPulse,
     /// `Main.hotbarScale[10]` (client-kept, decision 24 of plan 70).
     pub hotbar: HotbarState,
+    /// `accCritterGuideCounter`/`Number` and `accThirdEyeCounter`/`Number` (client-kept, advanced only when their line is drawn).
+    pub info_kept: (CritterKept, ThirdEyeKept),
     last_tick: Option<u64>,
     prev_left: bool,
     prev_right: bool,
@@ -84,7 +88,7 @@ impl Default for HudState {
 
 impl HudState {
     pub fn new() -> Self {
-        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0 }
+        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0 }
     }
 
     /// One frame's tick: the cursor pulse steps once per new sim tick when linked (`sim_tick` is the latest tick), and once per
@@ -189,6 +193,43 @@ pub fn draw_hotbar_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Ass
     let out = hotbar_layer(batch, assets, fonts, &text, &frame.frame, &mut state.hotbar, &input)?;
     batch.end()?;
     Ok(out)
+}
+
+/// Layer 28 "Info Accessories Bar" (`DrawInterface_28_InfoAccs` = `Main.DrawInfoAccs`): the info lines of the player's accessories.
+/// `tiles` is the world's size (`Main.maxTilesX`, `maxTilesY`). The hover, the toggle click and the link points are returned in the
+/// `InfoOut` and not applied (tooltips 8e1, the toggle click 10a.6, the link points 9, the input feedback 10a.11). The map state is
+/// off (`mH` 0, the minimap layer is not wired); the inventory is closed (`playerInventory` false).
+pub fn draw_info_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, texts: &InfoTexts, snap: &Snapshot, screen: &HudScreen, tiles: [i32; 2], npc_name: &dyn Fn(i32) -> String) -> Result<Option<InfoOut>, UiError> {
+    let Some((p, row)) = local_player(&snap.players, &snap.entities) else { return Ok(None) };
+    let ip = info_player(&p, &row);
+    let w = info_world(&snap.world, tiles[0], tiles[1]);
+    let ui = InfoUi {
+        screen_width: screen.width,
+        screen_height: screen.height,
+        player_inventory: false,
+        npc_chat_open: !snap.ui.chat().npc_chat_text().bytes.is_empty(),
+        mouse_text_color: state.mouse_text.color,
+        map_style: 0,
+        map_enabled: false,
+        mouse: [screen.mouse[0] as i32, screen.mouse[1] as i32],
+        ignore_mouse_interface: false,
+        mouse_left: screen.mouse_left,
+        mouse_left_release: screen.mouse_left_release,
+        russian: false,
+        horizontal_icons: false,
+        mh: 0,
+        equip_page: 0,
+        npcs_icons_per_column: 0,
+        npcs_icons_total: 0,
+        mouse_text_taken: false,
+    };
+    let kept = std::cell::RefCell::new(std::mem::take(&mut state.info_kept));
+    let other = |n: usize| info_other(texts, snap, &p, &row, &mut kept.borrow_mut(), n, npc_name);
+    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(screen.ui_scale)))?;
+    let out = info_accessories(batch, assets, fonts, &ip, &w, &ui, &texts.labels, &other);
+    batch.end()?;
+    state.info_kept = kept.into_inner();
+    Ok(Some(out?))
 }
 
 #[cfg(test)]

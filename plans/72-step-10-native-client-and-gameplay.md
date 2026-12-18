@@ -1686,3 +1686,27 @@ snapshot data it lacks beyond what the bars read from the v59 rows, which the te
 **Wired / stub table (after pass 4):** Resource Bars: Wired (phase 2). Cursor: Wired (pass 3). Hotbar: Partial (pass 4, gaps 1-8
 above). All other HUD rows as in 10a.2.
 
+### 10a.5 pass 5 (2026-12-18, coordinator's go: layers 2-4 and the hotbar real-size compare)
+
+- **Hotbar real-size compare (gap 7): done** (`trs_ui/tests/hotbar_real_size.rs`, commit 7bfac2c): the hotbar fixtures with
+  every texture at its install size, about 1,000 calls equal to the vanilla records. Gaps 1-6 of pass 4 unchanged (the coordinator's
+  answers: `inventoryBack` 220 until the inventory layer 10a.6; clicks and hover outputs wait for 10a.6 and 8e1).
+- **Info Accessories Bar: PARTIAL (layer 28, `Vanilla: Info Accessories Bar`).** `trs_client/src/info_text.rs` (new): the
+  `GameUI.*` strings (39 keys, read from the English tables; test `real_english_strings_match_the_fixture_texts` runs when the
+  data folder is present, `TRS_DATA` or `~/.local/share/terraria-rs`), the hover labels `Lang.inter[95..106]` (index 8 unused,
+  the mapping checked against the `text3 = Lang.inter[N]` blocks of Main.cs 47831-48218), and the composed line texts (`info_other`):
+  weather (kind, wind east/west, sandstorm " +"), fish power and warning, third eye (count, "one enemy", none), jar none, ore none,
+  critter guide (NPC type name, gold flag from `IS_GOLD_CRITTER`), and the "none" texts. `hud::draw_info_layer` with the
+  producers of `info_inputs` (`info_player`, `info_world`, the kept critter and third eye counters in `HudState.info_kept`,
+  advanced only when the line is drawn). Point/Clamp with the UI matrix.
+- Lines returned with NO text (icon only), each a named gap: fish finder while a bobber is out (`displayedFishingInfo`, a client
+  value not in the snapshot; needs the user's OK as a new client-kept value); stopwatch (speed from the movement history: client
+  value, OK needed); DPS meter (`getDPS`, the hit damage feed is not in the snapshot); ore finder with a tile (`Lang.GetMapObjectName`
+  of `TileToLookup`, the name table is not ported; `trs_world::map_colour::tile_to_lookup` exists); jar of souls with a banner
+  (`BannerSystem.BannerToNPC` table and `GetKillCount`, not ported).
+- Other inputs: `mH` 0 and the minimap off (map style 0), inventory closed (`horizontal_icons` false, `equip_page` 0, NPC icon counts
+  0: these matter only with the inventory open), `russian` false, `npc_chat_open` from the UI section's chat text. Hover, toggle click
+  and link points are returned and not applied (tooltips 8e1, click 10a.6, link points step 9, feedback 10a.11).
+- Compares: `inworld2` (settings, hints, info, builder: 6 passed, the fixture strings are the same text the real tables give).
+  trs_client hud and info_text tests pass.
+

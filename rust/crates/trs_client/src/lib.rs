@@ -14,6 +14,7 @@ pub mod frame;
 pub mod hud_inputs;
 pub mod host_link;
 pub mod hud;
+pub mod info_text;
 pub mod info_inputs;
 pub mod link_points;
 pub mod craft_inputs;
