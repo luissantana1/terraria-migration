@@ -4,6 +4,11 @@
 //! pulse, the button edges), which the user approved as UI-only client values (decision 22 of plan 70).
 
 use trs_lang::manager::LanguageManager;
+use trs_ui::inworld::{entity_health_bars, BarWorld, HealthBarReads, NpcBar, Screen};
+use trs_world::light::Engine;
+use trs_world::light::engine::GLOBAL_BRIGHTNESS;
+use terraria_rs::content_sets::npc::IS_TOWN_SLIME;
+use terraria_rs::sim::snapshot::{EntitySnap, SNAP_NPC};
 use trs_present::npc_draw_boss::MouseTextPulse;
 use trs_render::ui::{UiBatch, UiError};
 use trs_render::{Blend, SpriteSampler};
@@ -81,6 +86,8 @@ pub struct HudState {
     pub info_kept: InfoKept,
     /// `invasionProgressDisplayLeft`, `alpha` and the report counter seen (the invasion bar's own state, as `trs_ui` defines it).
     pub invasion: InvasionBarState,
+    /// `Main.destroyerHB` (plan 70 decision 17): the Destroyer's bar smoothing, moved 1/50 a frame towards its head.
+    pub destroyer_hb: [f32; 2],
     last_tick: Option<u64>,
     prev_left: bool,
     prev_right: bool,
@@ -96,7 +103,7 @@ impl Default for HudState {
 
 impl HudState {
     pub fn new() -> Self {
-        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0 }
+        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), destroyer_hb: [0.0; 2], last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0 }
     }
 
     /// One frame's tick: the cursor pulse steps once per new sim tick when linked (`sim_tick` is the latest tick), and once per
@@ -367,6 +374,96 @@ pub fn draw_house_banners_layer(screen: &HudScreen, grav_dir: f32) -> Result<(),
     Ok(())
 }
 
+/// `HealthBarReads` over the client's light engine (`Lighting.Brightness`, `Lighting.GetColor`) and the native tile grid
+/// (`Collision.CanHit(a, 1, 1, b, 1, 1)`, through `terraria_rs::npc::can_hit_points`, which reads the grid [`load_collision_grid`]
+/// fills). With no light engine (`TRS_LIGHTING=0`) the world is fully lit: brightness 1 and white.
+pub struct ClientBarReads<'a> {
+    pub light: Option<&'a Engine>,
+}
+
+impl HealthBarReads for ClientBarReads<'_> {
+    fn brightness(&self, x: i32, y: i32) -> f32 {
+        match self.light {
+            Some(e) => {
+                let c = e.light(x, y);
+                GLOBAL_BRIGHTNESS * (c[0] + c[1] + c[2]) / 3.0
+            }
+            None => 1.0,
+        }
+    }
+
+    fn lighting(&self, tile: [i32; 2]) -> [u8; 4] {
+        match self.light {
+            Some(e) => {
+                let c = e.light(tile[0], tile[1]);
+                let k = GLOBAL_BRIGHTNESS * 255.0;
+                let ch = |v: f32| ((v * k) as i32).clamp(0, 255) as u8;
+                [ch(c[0]), ch(c[1]), ch(c[2]), 255]
+            }
+            None => [255; 4],
+        }
+    }
+
+    fn can_hit(&self, a: [f32; 2], b: [f32; 2]) -> bool {
+        terraria_rs::npc::can_hit_points(a[0], a[1], 1, 1, b[0], b[1], 1, 1).unwrap_or(false)
+    }
+}
+
+/// One NPC row of the snapshot as the health bars read it (the v40 fields; `townNPC` is not in the snapshot: a named gap).
+pub fn npc_bar_of(e: &EntitySnap) -> NpcBar {
+    NpcBar {
+        active: true,
+        type_: e.type_,
+        life: e.life,
+        life_max: e.life_max,
+        position: [e.x, e.y],
+        width: e.width,
+        height: e.height,
+        gfx_off_y: e.gfx_offset_y,
+        ai0: e.ai[0],
+        scale: e.scale,
+        show_life: e.show_life != 0,
+        name_over: e.name_over,
+        net_offset: e.net_offset,
+        real_life: e.real_life,
+        shimmer_transparency: e.shimmer_transparency,
+        homeless: e.homeless != 0,
+        show_indicator: e.show_indicator != 0,
+        town_npc: false,
+        town_slime: IS_TOWN_SLIME.get(e.type_) != 0,
+    }
+}
+
+/// Layer 14 "Entity Health Bars" (`DrawInterface_14_EntityHealthBars`, keyboard path). The setting is `Main.HealthBarDrawSettings`,
+/// 1 (above) until the settings (10a.12) read the saved value; expert mode is the snapshot's event bit. `grav_dir` is the local
+/// player's `gravDir`. The gamepad lock-on plate and the player bars are named hooks in `trs_ui` (not drawn here).
+pub fn draw_health_bars_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Assets, snap: &Snapshot, screen: &HudScreen, grav_dir: f32, light: Option<&Engine>) -> Result<(), UiError> {
+    let Some((p, row)) = local_player(&snap.players, &snap.entities) else { return Ok(()) };
+    let (expert, _master) = crate::info_inputs::difficulty_flags(&snap.world);
+    let mut npcs: Vec<NpcBar> = snap.entities.iter().filter(|e| e.kind == SNAP_NPC).map(npc_bar_of).collect();
+    let s = Screen { width: screen.width, height: screen.height, position: screen.camera, mouse: [screen.mouse[0] as i32, screen.mouse[1] as i32], grav_dir };
+    let pv = trs_ui::inworld::PlayerView {
+        position: [row.x, row.y],
+        width: row.width,
+        height: row.height,
+        velocity: [row.velocity_x, row.velocity_y],
+        shadow_pos2: [0.0; 2],
+        ruler_line: false,
+        ruler_grid: false,
+        builder_ruler: 0,
+        builder_grid: 0,
+        spectating: p.spectating,
+        dead: p.dead != 0,
+    };
+    let world = BarWorld { settings: 1, expert_mode: expert, time_hourly: snap.world.global_time_wrapped_hourly as f32 };
+    let reads = ClientBarReads { light };
+    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(screen.ui_scale)))?;
+    let dhb = entity_health_bars(batch, assets, &s, &pv, &mut npcs, &reads, world, state.destroyer_hb);
+    batch.end()?;
+    state.destroyer_hb = dhb?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -426,5 +523,27 @@ mod tests {
     fn the_no_time_table_is_sorted_and_unique() {
         assert!(NO_TIME_DISPLAY.windows(2).all(|w| w[0] < w[1]));
         assert_eq!(NO_TIME_DISPLAY.len(), 124);
+    }
+}
+
+#[cfg(test)]
+mod bar_reads_tests {
+    use super::*;
+
+    /// With no light engine the world is fully lit (`TRS_LIGHTING=0`): brightness 1 and white at every tile.
+    #[test]
+    fn no_engine_is_fully_lit() {
+        let r = ClientBarReads { light: None };
+        assert_eq!(r.brightness(3, 4), 1.0);
+        assert_eq!(r.lighting([3, 4]), [255, 255, 255, 255]);
+    }
+
+    /// A fresh engine has no presented light: brightness 0 and black (opaque) at every tile.
+    #[test]
+    fn fresh_engine_is_dark() {
+        let e = Engine::new(1, 2, 3);
+        let r = ClientBarReads { light: Some(&e) };
+        assert_eq!(r.brightness(0, 0), 0.0);
+        assert_eq!(r.lighting([0, 0]), [0, 0, 0, 255]);
     }
 }

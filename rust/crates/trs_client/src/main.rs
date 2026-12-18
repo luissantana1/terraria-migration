@@ -264,6 +264,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Info Accessories Bar");
     layers.mark_wired("Vanilla: Builder Accessories Bar");
     layers.mark_wired("Vanilla: Invasion Progress Bars");
+    layers.mark_wired("Vanilla: Entity Health Bars");
     layers.mark_wired("Vanilla: Town NPC House Banners");
     'main: loop {
         events.clear();
@@ -663,6 +664,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (true, Some(snap)) = (ui_bridge.ready(), snap_now) {
                         if let Err(e) = trs_client::hud::draw_builder_layer(&mut ui_batch, ui_bridge.assets(), snap, &hud_screen) {
                             eprintln!("[client] builder accessories: {e:?}");
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Entity Health Bars" => {
+                    if let (true, Some(snap)) = (ui_bridge.ready(), snap_now) {
+                        let light = world.as_ref().and_then(|v| v.lighting.as_ref());
+                        if let Err(e) = trs_client::hud::draw_health_bars_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), snap, &hud_screen, local_grav_dir, light) {
+                            eprintln!("[client] entity health bars: {e:?}");
                         }
                     }
                     true
