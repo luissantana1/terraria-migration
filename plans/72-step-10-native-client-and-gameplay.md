@@ -1934,3 +1934,15 @@ vanilla's order (`PHASE1_STEPS`). `chest_or_shop_visible` is the `ChestOrShopUIV
 (Lang.inter[4]), bestiary and emote buttons, map icons, radial dpad, page icons, advisor card, hotbar lock icon (`draw_hotbar_lock_icon`,
 its `LockIcon` gate is owed), equip pages (phase 2), containers and windows (phase 3). Mouse interface for the trash, coin and ammo slots
 uses the caller's `back_size` (52 x 52 stand-in until the InventoryBack size is read from the assets).
+
+**Item 1, phase 2 (DONE, commit below):** `inventory_layer.rs` now composes `draw_inventory` (the open path) in vanilla's order with
+the `STEPS` table (17 steps, each Drawn or Owed with its reason; the test checks the order and the count of drawn steps). Added:
+`DrawPVPIcons` (`draw_pvp_icons`, 41890; single player: `should_pvp_draw` false), `DrawBestiaryIcon` and `DrawEmoteBubblesButton`
+(41900-41901; the release edge is passed down and consumed as vanilla does), `DrawPageIcons` (`draw_page_icons`, 42041, `yPos = num20 - 32`),
+the EquipPage 2 misc grid (`equip_page2`) and EquipPage 0 (`equip_page0`), with the armour column's shift (`armour_column_shift`,
+`num19 = 8 + demon heart and master mode slots`, screen under 950) folded into the layout's map push. The frame builder `player_facts`
+reads the local player's scalars (hide bits, super cart, loadout index), `extraAccessory`, the owner's UI flags (hostile, difficulty)
+and `team`. Owed in this phase: the title, the lock icon, radial dpad, advisor, map icons, EquipPage 1 housing, the EquipPage 2 buff
+block; `mouse_item_equip_page` (ItemSlot.SelectEquipPage, owed: its item reads are the slot part's) is a caller value (-1 in main.rs);
+the loadout clock and the visual-effects time are caller values (0.0); `flashy` is true (vanilla's default); `netMode` 0.
+Layer 27 arm in `main.rs` passes the closed gate (`player_inventory` false); 6 tests in `inventory_layer`.

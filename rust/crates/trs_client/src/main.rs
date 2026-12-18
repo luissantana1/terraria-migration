@@ -697,24 +697,36 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 "Vanilla: Inventory" => {
                     // Layer 27 (`DrawInterface_27_Inventory`): closed (`playerInventory` false, a caller value) it draws nothing.
                     if let (true, Some(h), Some(fonts), Some(snap)) = (ui_bridge.ready(), hotbar_frame.as_ref(), ui_bridge.fonts(), snap_now) {
-                        if let Some(t) = trs_client::inventory_layer::phase1_table(snap) {
+                        if let (Some(t), Some(pf)) = (trs_client::inventory_layer::phase_table(snap), trs_client::inventory_layer::player_facts(snap)) {
                             let text = trs_ui::textdraw::TextInput { pulse: h.frame.mouse_text_colour, mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: h.glyph_time };
                             let gate = trs_client::inventory_layer::InventoryGate {
                                 player_inventory: false,
+                                screen_width: hud_screen.width,
+                                screen_height: hud_screen.height,
+                                mh: 0,
                                 mouse: [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32],
                                 mouse_left: hud_screen.mouse_left,
                                 mouse_left_release: hud_screen.mouse_left_release,
                                 ignore_mouse_interface: false,
+                                using_gamepad: false,
                                 pending_actions: false,
                                 mouse_text: false,
                                 chest: -1,
                                 npc_shop: 0,
                                 crafting_visible: false,
                                 pips_use_grid: false,
+                                edit_chest: false,
+                                net_mode: 0,
+                                team_based_spawns_seed: false,
                                 mouse_text_colour: h.frame.mouse_text_colour,
                                 back_size: [52, 52],
+                                mouse_item_equip_page: -1,
+                                time_for_visual_effects: 0.0,
+                                loadout_change_time: 0.0,
+                                flashy: true,
+                                capture_mode_disabled: false,
                             };
-                            if let Err(e) = trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &h.frame, &text, &gate, hud_screen.ui_scale) {
+                            if let Err(e) = trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, hud_screen.ui_scale) {
                                 eprintln!("[client] inventory: {e:?}");
                             }
                         }
