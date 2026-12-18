@@ -2604,7 +2604,7 @@ route), `3febcd5` the trs_ui registry's kind 25 entry (a test had been failing s
   (42587-42592), kind 11 and kind 12 senders are as before (kind 12 exists; kind 11 quick-craft bit 27 stays native in 10b-11).
 - B3: `STEPS` split (crafting and banner rows named as owed, with their remaining work); `cargo build --release --workspace --offline`
   clean; `cargo test --release --lib -p trs_client` 303 passed; `-p trs_ui` 1280 passed, 4 ignored; `-p terraria_rs` nearby 6 passed
-  (the full terraria_rs suite was last run at 1993 passed, before A2); `tools/build-server.sh` csc 0 errors (warnings 710);
+  (full `terraria_rs` lib suite 1998 passed, after A2); `tools/build-server.sh` csc 0 errors (warnings 710);
   `tools/gen-sound-effects.py --check` matches (746 sites, 24 manual; test cites unchanged: no site moved).
 
 **Wired / stub table (10a.6).**
