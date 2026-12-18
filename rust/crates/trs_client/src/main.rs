@@ -248,9 +248,19 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let ui_bridge_on = env_flag("TRS_UI_BRIDGE", false);
     let mut ui_bridge = trs_client::ui_bridge::UiBridge::new();
     let mut ui_batch = trs_render::ui::UiBatch::new();
+    // Plan 72, 10a.5 (part 2): the HUD layers. The client-kept values (buff alpha, cursor pulse, button edges), the mouse of the
+    // frame (a raw collector over the same events), and the strings (filled once the English tables are loaded).
+    let mut hud = trs_client::hud::HudState::new();
+    let mut hud_input = trs_platform::RawInputCollector::new();
+    let mut hud_labels: Option<trs_client::hud::HudLabels> = None;
+    let mut hud_labels_tried = false;
+    layers.mark_wired("Vanilla: Resource Bars");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
+        for e in &events {
+            hud_input.push(e);
+        }
         if let Some(h) = &mut input {
             for e in &events {
                 h.event(e);
@@ -533,11 +543,63 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let status_line = if total > 0 { format!("Sheets {ready} / {total}") } else { "Terraria".to_string() };
         content.draw_text(&mut renderer, &status_line, 12.0, 8.0, [1.0, 1.0, 1.0, 1.0], &mut sprites);
         // Plan 72, 10a.2: the layer chain of this frame (UI scale 1.0 until the settings are read; the draws are wired at 10a.5-10a.9).
-        let ui_frame = layers.draw_interface(&mut |_| true, &mut |_m| {}, 1.0);
+        // The frame's values for the HUD: the mouse and buttons (the release edges), the camera and zoom, the cursor pulse per tick.
+        if !hud_labels_tried {
+            if let Some(loc) = loader.as_ref().and_then(|l| l.localization.as_ref()) {
+                hud_labels_tried = true;
+                match trs_client::hud::HudLabels::from_manager(&loc.manager) {
+                    Ok(l) => hud_labels = Some(l),
+                    Err(e) => eprintln!("[client] HUD labels: {e}"),
+                }
+            }
+        }
+        let hud_pin = hud_input.snapshot();
+        let (hud_left, hud_right, hud_left_release, hud_right_release) = hud.buttons(hud_pin.mouse.buttons[0], hud_pin.mouse.buttons[1]);
+        let link_tick = if linked { sim.as_ref().and_then(|s| s.latest_tick()) } else { None };
+        hud.tick(link_tick);
+        let hud_screen = trs_client::hud_inputs::HudScreen {
+            width: dw as i32,
+            height: dh as i32,
+            camera: match &world {
+                Some(v) => {
+                    let c = Effects::screen(v, (dw, dh)).0;
+                    [c.x, c.y]
+                }
+                None => [0.0, 0.0],
+            },
+            zoom: world.as_ref().map(|v| v.zoom).unwrap_or(1.0),
+            ui_scale: 1.0,
+            mouse: [hud_pin.mouse.x, hud_pin.mouse.y],
+            mouse_left: hud_left,
+            mouse_left_release: hud_left_release,
+            mouse_right: hud_right,
+            mouse_right_release: hud_right_release,
+            cursor_scale: hud.cursor.scale,
+        };
+        // Layer draws: a wired layer waits (draws nothing) until the UI bridge is ready; the bridge runs while any layer is wired.
+        let bridge_on = ui_bridge_on || layers.wired_count() > 0;
+        if bridge_on {
+            ui_bridge.begin_frame(&mut content, &mut renderer);
+        }
+        let ui_frame = layers.draw_interface(
+            &mut |layer: &trs_ui::layers::Layer| match layer.name.as_str() {
+                "Vanilla: Resource Bars" => {
+                    if let (true, Some(l), Some(snap), Some(fonts)) = (ui_bridge.ready(), hud_labels.as_ref(), snap_now, ui_bridge.fonts()) {
+                        let bl = l.bar_labels();
+                        if let Err(e) = trs_client::hud::draw_resource_bars(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, &bl, snap, &hud_screen) {
+                            eprintln!("[client] resource bars: {e:?}");
+                        }
+                    }
+                    true
+                }
+                _ => true,
+            },
+            &mut |_m| {},
+            1.0,
+        );
         layer_frames += 1;
         layer_visits += ui_frame.runs.len() as u64;
-        if ui_bridge_on {
-            ui_bridge.begin_frame(&mut content, &mut renderer);
+        if bridge_on {
             sprites.extend(ui_bridge.finish(&mut ui_batch, &mut content, &mut renderer));
         }
         let clear = match &world {
@@ -594,7 +656,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             last_report = Instant::now();
         }
     }
-    eprintln!("[client] layers: {layer_frames} frames, {layer_visits} layer visits ({} layers, {} wired)", layers.table().layers().len(), 0);
+    eprintln!("[client] layers: {layer_frames} frames, {layer_visits} layer visits ({} layers, {} wired)", layers.table().layers().len(), layers.wired_count());
     if ui_bridge_on {
         let r = ui_bridge.report();
         eprintln!(

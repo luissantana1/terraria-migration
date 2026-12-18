@@ -130,6 +130,11 @@ impl LayerDriver {
         &self.table
     }
 
+    /// The number of wired layers (the caller's draws run for them).
+    pub fn wired_count(&self) -> usize {
+        self.wired.len()
+    }
+
     pub fn hooks_mut(&mut self) -> &mut LayerHooks {
         &mut self.hooks
     }
