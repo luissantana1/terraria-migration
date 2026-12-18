@@ -2121,3 +2121,89 @@ tables about 1,000 lines of generated data. Rust estimate: window about 700 line
 2. The claim command kind (number and CALL op) and its multiplayer rule (decline until step 13, recommended).
 3. The `newBanner` highlight: cleared by the host from a kind (recommended), or client-kept.
 4. Permission to generate the three tables with a `tools/` generator (the `gen-*` pattern, checked with `--check`).
+
+## 10a.6 status (final close-out, item pass 2026-12-18)
+
+Build agent (Haiku). Commits: d0569d1 (item 1), 786bc4d (item 2), 75fb1c8 (items 3 and 4: title, crafting `visible`), 4b79c9e
+(item 5 proposal). No snapshot bump, no command kind, no input bit, no new client-kept value beyond the approved ones below. No
+window run, no visual check, no usage calls. Records still wait in `LiveRoute::queue`; the host does not read them until 10a.11.
+
+**Item 1: readers of the v60 fields (DONE for the readers; the panels are closed)**
+- Open chest index: `inventory_layer::open_chest(snap.ui.chest)` (-1 closed; 0 to 7999 world chest; -2 to -5 bank; other values
+  closed). Replaces the 0 stand-in and the container-kind mapping. It feeds the gate's `chest` (kinds 8 and 23 through `route_outputs`
+  and `container_slot_context`). Test: `open_chest_is_the_snapshot_index_in_its_range`.
+- Reforge row (`UiSection::reforge`, list 14) and guide row (`UiSection::guide`, list 15): `reforge_frame.rs` (new). `reforge_input`
+  gives `ReforgeInput` (item type, value, stack from the row; `menu_must_close` = chest != -1, npcShop != 0, talkNPC == -1, guide menu:
+  Main.cs 42447-42448). `ClientFacts` carries both records into `SlotView::reforge` and `guide`. Tests: 4 in `reforge_frame`, 1 in
+  `slot_host`.
+
+**Item 2: invAlpha, hotbar inventoryBack, kind 24 caller (DONE; the hotbar click is queued, not applied)**
+- `InvAlphaState` (trs_ui `glow.rs`, decision 71, approved) steps once per interface draw (`inv_alpha.update()` in main.rs before the
+  hotbar facts; layer 24 "Vanilla: Interface Logic 2" marked wired). `inventory_back_of` gives `(byte)invAlpha` on four channels
+  (`hud_inputs.rs`, pristine Main.cs 46703). The 220 stand-in is gone. Test: first step gives 180; 1000 steps stay in 180-240.
+- Kind 24: `click_router::route_hotbar_click(out.change_item, f.hb_locked, &mut inv_route.queue)` is called from the hotbar arm with
+  `HotbarOut.change_item`. Test: `hotbar_click_queues_one_kind_24_record_only_on_a_click`.
+- Still open: the live Select, Locked and Malformed verdicts need a run with a local player (the v60 status); the queue grows by one
+  record per accepted click until 10a.11 reads it (no read, no send; a click count only).
+
+**Item 3: the owed inventory steps (STEPS table: 23 entries, 15 Drawn)**
+- DONE: title "Inventory" (`Lang.inter[4]` at (40, 0), MouseText, origin 0, scale 1, `mouseTextColor` on four channels; `title_text`,
+  `title_color`, `TITLE_POS`; test `the_title_is_inter_4_at_forty_zero_in_the_mouse_text_colour`). The text is the container's legacy
+  `inter` table, so the title needs the loaded strings (no title without them).
+- DONE (closed): the reforge button (`reforge_panel`, 42529-42547; drawn only while `InReforgeMenu` is true, which is a caller value false).
+- OWED, each with its reason in STEPS: hotbar lock icon (needs `GetBuilderAccsCountToShow`'s gates for `pushSideToolsUp`; the draw
+  `draw_hotbar_lock_icon` exists), radial dpad (no trs_ui draw), advisor card (`DrawOneAchievement` inputs), map icons (plan 70 8f
+  not on the inventory), EquipPage 1 housing (`DrawNPCHousesInUI`, 10b-12), EquipPage 2 buff block (needs the bar player), quick stack
+  to chests (`ChestStack` texture not in trs_ui), and the reforge text and item slot, guide slot, crafting window, banner claim (item 4).
+
+**Item 4: the crafting window, reforge and guide (PARTIAL)**
+- DONE: `NewCraftingUI.Visible` as the approved client-kept value (`InventoryState::crafting_visible`, false until the window can open,
+  10a.11), read by the gate (`chest_or_shop_visible`, `hidden_by_ui`). The reforge button and its kind 12 sender (`reforge_from_out`,
+  on a click only).
+- PARTIAL: the `CraftingPanelInput` builder and the panel call are not built. Builders exist (`craft_inputs`: `craft_record`,
+  `craft_environment`, `craft_owned`, `craft_available`, `craft_chests`; `crafting_frame::craft_owned_and_available`), and
+  `TryAllowingToCraftRecipe` is ported (`crafting_frame.rs`). BLOCKER (exact input): the owned counts and the available recipes count
+  the nearby chests and banks (`craft_chests`), and the snapshot holds only the open container, not the nearby chests' rows. The
+  description measure (`textdraw::measure` of `inter[25]`, the `description_size` input) and `focusRecipe` (PipsState, decision 73)
+  are not wired yet (no holder in the layer).
+- PARTIAL: `inventoryBack` for the crafting window is the hotbar's value (invAlpha), but the crafting panel does not draw yet.
+- PARTIAL: the reforge window's text and item slot (`reforgeItem` from the v60 row is in `reforge_input`); its gate `InReforgeMenu`
+  and `buy_affordable` (`LocalPlayer.BuyItem`, the purse in the item table) and the shopping discount are caller values (false, 1.0).
+- OWED: the guide slot (`guideItem` from the v60 row is in `SlotView::guide`; its draw needs `InGuideCraftMenu`, a caller value).
+
+**Item 5: banner claim window (PROPOSAL only, not built)** — section "## 10a.6 banner claim window (proposal)" above.
+
+**Item 6: compares (run after the draws added; release)**
+- `trs_ui` tests `inventory_layer` (1), `inventory_coins` (5), `equip_page` (1, 27 s), `hotbar_layer` (1, 37 s): pass. The title and
+  the reforge button are not in these fixtures (no vanilla frame for them yet).
+- NOT RUN: the crafting compares (20000+, 20030, 20031) and the reforge compare (304). They need a vanilla recorder run on the user's
+  quiet machine. No recorder scene exists for them in `trs_ui/tests/data` or `reports/`.
+
+**Verification:** `cargo build --release --workspace`: clean (Finished, no error). `cargo test --release -p trs_ui --lib`: 1267 passed,
+4 ignored. `cargo test --release -p trs_client --lib`: 287 passed, 1 FAILED: `sound_effects::tests::twenty_hand_checked_entries_equal_the_csharp_text`
+(no generated site at `ProjectileBridge.cs:5108`). It is not in code this pass touched: the hand-checked cites in the test are stale
+since the sound table refresh (b0388c9, 31f2ca4, the v60 pass). Fix: refresh the cites in the test from the generator (its owner's
+tool), not by hand; left as is.
+
+**Client-kept values (current list for 10a.6)**
+- `Main.invAlpha` (`trs_ui::glow::InvAlphaState`, decision 71, approved 2026-12-18 for the hotbar and the crafting inventoryBack).
+- `NewCraftingUI.Visible` (`InventoryState::crafting_visible`, approved 2026-12-18; false until the window can open).
+- Reforge button state (`ReforgeState`: scale, mouse flag, cooldown; in `InventoryState::reforge`; existing per-window state).
+- Earlier: the coin slots, the sort and PvP and menu hover flags, the equip page, the chest panel's client state (decisions 53-64).
+
+**Owed, carried to 10a.7 and the hover wiring**
+- 10a.7: the crafting panel (item 4 blocker), the guide slot, the reforge text and slot, the banner claim window (after the user's decision),
+  the advisor card, the lock icon, the radial dpad, the map icons, EquipPage 1 housing, EquipPage 2 buff block, the quick stack button.
+- Hover wiring (8e1 and 10a.11): the chest slot's kind 23 hover feeds (`route_hovered`) only from the grid cells; the slot items'
+  hover names are the Mouse Text layer's (8e1).
+- 10a.11: apply the queued records (`LiveRoute::queue`: kinds 8-12, 23, 24), read `playerInventory`, `InReforgeMenu`, `InGuideCraftMenu`,
+  `visible`, and `mouseInterface` from the input.
+
+**Decisions needed (the user)**
+1. Banner claim window: data source (side block, recommended; or snapshot v61), the claim command kind number and CALL op, the
+   `newBanner` highlight owner, and permission to generate the three banner tables (see the proposal).
+2. Crafting: the nearby chests' contents for `craft_chests` (a side block like Q12, recommended; or a snapshot bump, ask). Without it
+   the crafting window cannot compute its owned counts.
+3. `InReforgeMenu` and `InGuideCraftMenu` (the reforge and guide menu states): caller values until 10a.11, or client-kept (new values, ask).
+4. Vanilla recorder run for the crafting (20000+, 20030, 20031) and reforge (304) compares, on the user's quiet machine.
+5. The stale sound cites in `sound_effects.rs`'s test: approve a regeneration of the test's cites from the generator (its tool).
