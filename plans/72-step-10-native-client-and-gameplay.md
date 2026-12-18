@@ -2680,8 +2680,7 @@ offsets); `CraftingToggles` (`craft_from_chests`, `pips_use_grid`); `CraftingUiS
 `StackToChestsState` (`allChestStackHover`, the stack mode); `BannerClaimState` and `GridState`; `ReforgeState` (`reforgeScale`,
 `mouseReforge`, `reforgeCooldown`); `SimLink::nearby` (the last nearby block: the host sends changes only).
 
-**Caller values (not from the snapshot; each with its vanilla source):** `guide_air` (`guideItem.IsAir` is true until the guide
-item is in the frame's record path, which it now is: `reforge_frame::guide_item`; the gate still passes `true`, to be checked at 10a.7);
+**Caller values (not from the snapshot; each with its vanilla source):** `guide_air` (`guideItem.IsAir`: the gate passes `true` for the craft click; it should read `reforge_frame::guide_item` at 10a.7);
 `classic_grid_control` false (`Player.Settings.CraftingGridControl`); `shift_in_use` false (`ItemSlot.ShiftInUse`); `inventory_scale`
 0.85 (`Main.inventoryScale`); `invBottom` 258 (`Main.cs` 6753, set at world load; 210 is the field default before it); the savings
 `g_fade` 255 and `disco` [0; 3] (the non-shop values; the shop passes its own); `ui_scale` from the HUD (`Main.UIScale`).
