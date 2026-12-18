@@ -1715,4 +1715,35 @@ above). All other HUD rows as in 10a.2.
   closed inventory). Open path owed to 10a.6: the toggle labels (`BuilderLabels`, `trs_lang`, still `default`), the ruler line and
   grid bits (`ruler_line`, `ruler_grid`, false now), and the sign (passed as `p.sign`). Its compare is `inworld2`'s builder fixtures
   (the layer function; the driver's open path is not compared yet).
+- **Invasion Progress Bars: WIRED (layer, `Vanilla: Invasion Progress Bars`).** `hud::draw_invasion_layer`: `trs_ui::invasion_bar::
+  invasion_progress` with the v59 invasion block (`snap.ui.invasion`: progress, max, icon, wave, near flag, report counter) and the
+  strings (`hud::invasion_strings`: `Lang.inter[83..88]`, `DungeonDefenders2.InvasionProgressTitle`, `Game.WaveMessage`,
+  `Game.InvasionPoints`, `Game.WaveCleared`). The bar's own state is `HudState.invasion` (`InvasionBarState`, defined in trs_ui).
+  Open: `mode` (`Main.invasionProgressMode`, a client setting; passed 0 until the settings, 10a.12, read the saved value).
+  Draws are Sprite and BorderString records (Point/Clamp: not compared against a record, the sampler is a guess to check).
+- **Town NPC House Banners: WIRED as the empty stand-in (Q11).** `hud::draw_house_banners_layer`: `house_banners` with no NPC
+  rows, so it draws nothing; an actual banner draw is an error (it needs the world batch, not wired). Real state: 10b-12; the
+  UI icons (`DrawNPCHousesInUI`, Main.cs 42398) need the inventory's equip page and gamepad inputs (10a.6).
+- **Layer 4, not wired (reasons):**
+  - Smart Cursor Targets: needs `SmartCursorInput.lighting` (the light engine at the target tile) and
+    `locked_tile_active`/`locked_tile_replaceable` (the tile grid; `PlaceThing_IsReplaceableBlock` not ported). The snapshot's
+    smart cursor outputs (v39) are there. The sim-owned switch stays paused (10b-5).
+  - Entity Health Bars: needs `HealthBarReads` (`Lighting.Brightness`, `Lighting.GetColor`, `Collision.CanHit`) implemented over the
+    client's light and tile data; `town_npc` is not in the v40 snapshot (named gap in `NpcBar`); `expert_mode` from the event bit.
+  - Laser Ruler and Ruler: `ruler_line`, `ruler_grid` and `shadow_pos2` of `PlayerView` are not in the snapshot (named gap).
+  - Fancy UI: `fancy_ui_layer` runs the `UserInterface` state machine and a host trait; the client does not run that state yet.
+- **Layer 3, not wired (reasons, all hover code, 8e1):** Mouse Text (`Main.mouseText`, the hover name text from the hotbar, the info
+  and the world hovers; the hover outputs are returned, not applied, per the coordinator), Mouse Over (world drops, other players,
+  NPC stage), Interact Item Icon (cursor item icon state, `hovering_npc`, the wand ammo), Radial Hotbars (the radial bindings and
+  the trigger from the input layer, both client states not in the client; `TRS_INPUT` off).
+- **Advisor card (owed item 3 part 2, `num41`/`num42`):** `achievement_advisor::inventory_card_position`, drawn with the inventory:
+  10a.6.
+- Compares run: `hotbar_layer`, `hotbar_real_size` (new), `slots_hotbar1`, `equip_page`, `bars`, `bars_real_size`, `inworld2` (info,
+  builder, invasion-free); trs_ui invasion tests (16); trs_client lib 235 pass.
+
+**Wired / stub table (after pass 5):** Resource Bars: Wired (phase 2). Cursor: Wired (pass 3). Hotbar: Partial (pass 4). Info
+Accessories Bar: Partial (pass 5, fish while bobber, stopwatch, DPS, ore name, jar banner). Builder Accessories Bar: Wired for the
+closed inventory (pass 5; open path at 10a.6). Invasion Progress Bars: Wired (pass 5; mode is a setting, 10a.12). Town NPC House
+Banners: Wired as the empty stand-in (Q11). Smart Cursor Targets, Entity Health Bars, Laser Ruler, Ruler, Fancy UI: Not wired
+(reasons above). Radial Hotbars, Mouse Text, Mouse Over, Interact Item Icon: Not wired (8e1 hover code).
 

@@ -256,11 +256,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut hud_labels_tried = false;
     // Plan 72, 10a.5 pass 4 (layer 2): the info accessories' strings (built with the HUD labels).
     let mut info_texts: Option<trs_client::info_text::InfoTexts> = None;
+    // Plan 72, 10a.5 pass 5 (layer 4): the invasion bar's strings.
+    let mut invasion_strings: Option<trs_ui::invasion_bar::InvasionStrings> = None;
     layers.mark_wired("Vanilla: Resource Bars");
     layers.mark_wired("Vanilla: Cursor");
     layers.mark_wired("Vanilla: Hotbar");
     layers.mark_wired("Vanilla: Info Accessories Bar");
     layers.mark_wired("Vanilla: Builder Accessories Bar");
+    layers.mark_wired("Vanilla: Invasion Progress Bars");
+    layers.mark_wired("Vanilla: Town NPC House Banners");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -557,6 +561,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     Ok(l) => hud_labels = Some(l),
                     Err(e) => eprintln!("[client] HUD labels: {e}"),
                 }
+                match trs_client::hud::invasion_strings(loc) {
+                    Ok(s) => invasion_strings = Some(s),
+                    Err(e) => eprintln!("[client] invasion strings: {e}"),
+                }
                 match trs_client::info_text::InfoTexts::from_localization(loc) {
                     Ok(t) => info_texts = Some(t),
                     Err(e) => eprintln!("[client] info texts: {e}"),
@@ -656,6 +664,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         if let Err(e) = trs_client::hud::draw_builder_layer(&mut ui_batch, ui_bridge.assets(), snap, &hud_screen) {
                             eprintln!("[client] builder accessories: {e:?}");
                         }
+                    }
+                    true
+                }
+                "Vanilla: Invasion Progress Bars" => {
+                    if let (true, Some(s), Some(fonts), Some(snap)) = (ui_bridge.ready(), invasion_strings.as_ref(), ui_bridge.fonts(), snap_now) {
+                        if let Err(e) = trs_client::hud::draw_invasion_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, s, snap, &hud_screen, 0) {
+                            eprintln!("[client] invasion bar: {e}");
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Town NPC House Banners" => {
+                    if let Err(e) = trs_client::hud::draw_house_banners_layer(&hud_screen, local_grav_dir) {
+                        eprintln!("[client] house banners: {e}");
                     }
                     true
                 }

@@ -9,6 +9,12 @@ use trs_render::ui::{UiBatch, UiError};
 use trs_render::{Blend, SpriteSampler};
 use trs_ui::cursor::{cursor_layer, CursorColor, CursorEnv, CursorOut, GamepadCursor};
 use trs_ui::draw::Assets;
+use trs_ui::house_banners::{house_banners, BannerInput, TileProbe};
+use trs_ui::invasion_bar::{invasion_progress, InvasionBarState, InvasionInput, InvasionStrings};
+use trs_ui::layer_draws::draw_layer_records;
+use trs_ui::slot::SlotFrame;
+use trs_ui::textdraw::FontId;
+use trs_lang::data::Localization;
 use trs_ui::inworld::{bars_layer_runs, builder_toggles, hotbar_layer, info_accessories, BarLabels, BuilderLabels, BuilderOut, BuilderUi, HotbarOut, HotbarState, InfoOut, InfoUi, ResourceSet};
 use trs_ui::slot::SlotDrawError;
 use trs_ui::layer_driver::ui_matrix;
@@ -73,6 +79,8 @@ pub struct HudState {
     pub hotbar: HotbarState,
     /// `accCritterGuideCounter`/`Number` and `accThirdEyeCounter`/`Number` (client-kept, advanced only when their line is drawn).
     pub info_kept: (CritterKept, ThirdEyeKept),
+    /// `invasionProgressDisplayLeft`, `alpha` and the report counter seen (the invasion bar's own state, as `trs_ui` defines it).
+    pub invasion: InvasionBarState,
     last_tick: Option<u64>,
     prev_left: bool,
     prev_right: bool,
@@ -88,7 +96,7 @@ impl Default for HudState {
 
 impl HudState {
     pub fn new() -> Self {
-        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0 }
+        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0 }
     }
 
     /// One frame's tick: the cursor pulse steps once per new sim tick when linked (`sim_tick` is the latest tick), and once per
@@ -251,6 +259,112 @@ pub fn draw_builder_layer(batch: &mut UiBatch, assets: &Assets, snap: &Snapshot,
     let out = builder_toggles(batch, assets, [10.0, 77.0], &status, false, false, &gates, p.sign, &ui, &BuilderLabels::default());
     batch.end()?;
     Ok(Some(out?))
+}
+
+/// The invasion bar's strings (`Lang.inter[83..88]`, `DungeonDefenders2.InvasionProgressTitle`, `Game.WaveMessage`,
+/// `Game.InvasionPoints`, `Game.WaveCleared`) from the loaded tables.
+pub fn invasion_strings(loc: &Localization) -> Result<InvasionStrings, String> {
+    let inter = loc.lang.legacy.get("inter").ok_or("no legacy interface table")?;
+    let i = |k: usize| inter.get(k).cloned().ok_or_else(|| format!("LegacyInterface.{k} missing"));
+    let key = |k: &str| loc.manager.get_text_value(k).map_err(|e| format!("{k}: {e:?}"));
+    Ok(InvasionStrings {
+        inter83: i(83)?,
+        inter84: i(84)?,
+        inter85: i(85)?,
+        inter86: i(86)?,
+        inter87: i(87)?,
+        inter88: i(88)?,
+        dd2_title: key("DungeonDefenders2.InvasionProgressTitle")?,
+        wave_message: key("Game.WaveMessage")?,
+        invasion_points: key("Game.InvasionPoints")?,
+        wave_cleared: key("Game.WaveCleared")?,
+    })
+}
+
+/// A slot frame for the layers that draw no slot (the invasion bar and the banners; `draw_layer_records` reads it for slots only).
+fn no_slot_frame() -> SlotFrame {
+    SlotFrame {
+        selected_item: 0,
+        hotbar: 0,
+        has_override: false,
+        inventory_back: [0; 4],
+        mouse_text_colour: 0,
+        ess_scale: 1.0,
+        g_fade: 0,
+        disco: [0; 3],
+        new_and_shiny_override: false,
+        do_glowing_mouse_item_draw: false,
+        owned_notification_projectiles: false,
+        potion_delay: 0,
+        potion_delay_time: 0,
+        mana_potion_delay: 0,
+    }
+}
+
+/// Layer 37-ish "Invasion Progress Bars" (`DrawInvasionProgress` from the v59 invasion block). `mode` is `Main.invasionProgressMode`,
+/// a client setting (10a.12): the caller passes 0 until the settings are read (the saved value is the real default).
+pub fn draw_invasion_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, strings: &InvasionStrings, snap: &Snapshot, screen: &HudScreen, mode: i32) -> Result<(), String> {
+    let v = &snap.ui.invasion;
+    let input = InvasionInput {
+        progress: v.progress,
+        progress_max: v.progress_max,
+        icon: v.icon,
+        wave: v.wave,
+        mode,
+        near_invasion: v.near_invasion,
+        report_counter: v.report_counter,
+        game_paused: false,
+        screen_width: screen.width,
+        screen_height: screen.height,
+    };
+    let tex_size = |name: &str| {
+        let s = assets.get(name).size;
+        [s[0] as u32, s[1] as u32]
+    };
+    let measure = |s: &str| {
+        let units: Vec<u16> = s.encode_utf16().collect();
+        trs_ui::textdraw::measure(fonts, FontId::MouseText, &units)
+    };
+    let records = invasion_progress(&mut state.invasion, &input, strings, &tex_size, &measure);
+    if records.is_empty() {
+        return Ok(());
+    }
+    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(screen.ui_scale))).map_err(|e| format!("{e:?}"))?;
+    let drawn = draw_layer_records(batch, assets, fonts, &no_slot_frame(), &TextInput::default(), &records);
+    batch.end().map_err(|e| format!("{e:?}"))?;
+    drawn.map_err(|e| format!("{e:?}"))
+}
+
+/// Layer 7 "Town NPC House Banners" (`DrawInterface_7_TownNPCHouseBanners` = `DrawNPCHousesInWorld`) from an EMPTY stand-in: no NPC
+/// rows (user decision Q11: the real state is 10b-12). The gate of `house_banners` returns at once for the default keyboard, equip
+/// page 0 state anyway. Any banner draw would need the world batch, which is not wired: that is an error, not a silent skip.
+pub fn draw_house_banners_layer(screen: &HudScreen, grav_dir: f32) -> Result<(), String> {
+    let npcs: &[trs_ui::house_banners::BannerNpc] = &[];
+    let occupants = |_x: i32, _y: i32| Vec::<i32>::new();
+    let tile = |_x: i32, _y: i32| TileProbe { exists: false, solid: false, is_platform: false };
+    let light = |_x: i32, _y: i32| [0u8; 4];
+    let input = BannerInput {
+        equip_page: 0,
+        npcs_icons_display: false,
+        using_gamepad: false,
+        screen_position: screen.camera,
+        screen_height: screen.height,
+        grav_dir,
+        mouse: [screen.mouse[0] as i32, screen.mouse[1] as i32],
+        mouse_right: false,
+        mouse_right_release: false,
+        housing_cursor: None,
+        banner_size: [0, 0],
+        npcs,
+        occupants: &occupants,
+        tile: &tile,
+        light: &light,
+    };
+    let out = house_banners(&input);
+    if !out.draws.is_empty() {
+        return Err(format!("house banner draws ({}) need the world batch: not wired", out.draws.len()));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
