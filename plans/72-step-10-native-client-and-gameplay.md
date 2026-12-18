@@ -1495,3 +1495,67 @@ Built 2026-12-18 (Haiku build agent, part 1 of the 10a.4/10a.5 batch; compile-on
   `cargo test --release -p trs_world --lib` 235 passed.
 - Not done: the owed compare of one scene's tree draws against vanilla's `DrawTrees` (needs a recorder run; the user's
   visual check waits until 10a.14).
+
+## 10a.5 status
+
+Stopped before any code, 2026-12-18 (Haiku build agent, part 2 of the 10a.4/10a.5 batch). Nothing is wired: the layer
+table, the wired set and the client draws are unchanged. Reason: the HUD draws cannot be driven from the client yet
+without a production asset and font layer that does not exist (decisions 1-2 below). Building 15 layers on top of
+fixtures would be the wrong order, so this sub-step is split first.
+
+**Why the layers cannot be wired as they stand**
+- Every `trs_ui` draw takes an `Assets` built by its test fixture: `Assets::add(name, w, h)` with literal sizes (the
+  fixture list of item 16 is the only real-size source, `trs_ui/tests/fixture_sizes.rs`). No production builder exists
+  (`grep 'Assets::new()'` outside tests finds none in the client or in `trs_assets`).
+- `Assets::add` gives synthetic texture ids (`TextureId(index)`), and `Assets::get` panics on a name that was not added.
+  A sprite leaving `UiBatch::take()` carries that synthetic id, so the client must map it back to a real texture by its
+  name (`Assets::name`) through `Content::texture`. No such bridge exists (`trs_client` has no `UiBatch` use at all).
+- The text widgets need a `TextFonts` (`Assets::set_fonts`). Real fonts are loaded (`Content::font(index)`, `FONT_KEYS`),
+  but no `TextFonts` is built from them; the fixture `fonts()` is synthetic (5 fonts, 6 px glyphs).
+- Text lookups: the layers take their strings as inputs (`BarLabels`, `TextInput`, etc.); the trs_lang lookups for each
+  screen are not connected (the user's rule: connected with each screen's wiring sub-step, 10a.5 on).
+
+**Producers that already exist in the client (usable as they are)**: `info_inputs.rs` (`InfoPlayer`, `InfoWorld`, the
+critter and third-eye keeps), `item_inputs.rs` (`hotbar`, `selected_overlay`, `scalars`, `hover_gate`, the pulse helpers),
+`craft_inputs.rs`. Not produced: `SelectedItemState` (owed item 1, 10b-8), the mouse-over and mouse-text inputs for
+the live cursor state (input layer 10a.11 and step 9's `trs_input`), the house banner state (Q11: empty stand-in).
+
+**Owed items of this sub-step (state after this pass)**
+- Item 3, buff block position: vanilla `Main.cs` 42209 `int num20 = 174 + mH;` (the buff block, re-grepped), and 46700
+  `int num = 174 + mH;`. The trs_ui side takes `174 + i.mh` in `inworld.rs` 2562 (settings button). The caller of
+  `inworld::buffs` is not written. Still owed.
+- Item 3, advisor card inputs `num41`, `num42`: not read. Still owed.
+- Item 6, house banners: `DrawNPCHousesInUI(num20)` at `Main.cs` 42398, definition 43086 (re-grepped). `trs_ui`
+  `house_banners.rs` (`house_banners(&BannerInput)`) and `layer_draws.rs` exist. The empty stand-in state (Q11) is not built.
+  Still owed.
+- Item 14 (compares for 10a.5): the existing per-module compares, run now and passing: `cargo test --release -p trs_ui
+  --test bars` (1 passed), `--test equip_page` (1), `--test hotbar_layer` (1), `--test slots_hotbar1` (3), `--test
+  text_chat` (4). They check the fixture draw records, not the client's; the recorder-scene compare of the client's HUD
+  records is not possible until the bridge exists.
+- Item 1 (hotbar and radial compare, `SelectedItemState` production port): cannot run now; it needs the production
+  `Player.cs` 399-552 port (10b-8).
+
+**Layer wiring table**: no row changed in this pass (nothing wired). The rows for the HUD layers (resource bars, info
+accessories, hotbar, radial hotbars, mouse text, cursor, smart cursor, interact icon, mouse over, health bars, invasion bar,
+house banners, fancy UI, rulers) stay as in `## 10a.2 status`.
+
+**Proposed split (for the user's decision)**
+1. 10a.5a: the production bridge. An assets-driven `Assets` (sizes from `Content::texture_dims` once loaded, the names
+   each layer draws listed in one place), the real `TextFonts` from `Content::font`, the synthetic-id to texture remap
+   at `UiBatch::take()`, and the frame's `UiBatch` opened and closed by the layer driver's draw. Tests with hand-built
+   sprites. No layer wired yet.
+2. 10a.5b: resource bars, info accessories, buff block (item 3), the trs_lang labels for them. Rows updated.
+3. 10a.5c: hotbar and radial hotbars (item 1 compare waits for 10b-8), mouse text, cursor, interact icon, mouse over.
+4. 10a.5d: health bars, invasion bar, house banners (empty stand-in, item 6), smart cursor, rulers, fancy UI.
+
+**Decisions needed**
+1. Approve the split above (10a.5a first). Each part needs its own go; the 10a.5a bridge touches `trs_client` and `trs_ui`
+   only (no snapshot change).
+2. Where the production `Assets` sizes come from: `Content::texture_dims` after load (recommended) or the fixed sizes of
+   `trs_ui/tests/fixture_sizes.rs`. The first needs the layers to wait for their textures (the frame skips a layer until
+   its sheets are loaded).
+3. Item 1: accept that the hotbar composition compare runs only after 10b-8 (recommended).
+
+**Unknowns**
+- The real draw order of the HUD against a vanilla recorder run (the recorder log of `"layer"` marks is not in the repo).
+- The client's frame cost with the layers on (no window run; the user's visual check waits until 10a.14).
