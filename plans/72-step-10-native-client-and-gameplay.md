@@ -768,3 +768,112 @@ Draw entries: `Next(min, max)` 67%, `Next(max)` 33%, `NextDouble` and `Next()` u
 
 **Decision for the user.** Drop 10b-2 (recommended), or keep it as a named per-phase RNG difference (Q13), which would be
 sized on phase 18 (about 1,300 draws per tick) and the outside-phase animation (about 1,800 per tick).
+
+## 10b-1 census rerun
+
+Haiku build agent, 2026-12-18. **No behaviour change.** Counters and the scripted synthetic player only; `TRS_CENSUS=1` and
+`PLAYER_CENSUS=1` gate everything. Changed: `csharp/server/PortDiag/PlayerCensus.cs` (a rerun phase group before `entry-reach`:
+quick buff, quick mount, torch god, three placed torch items, banks, a real chest), `tools/census-summary.py` (service universe
+fixed, see below). No snapshot bump, no command kind, no Rust, no rewriter change. Builds: `tools/build-server.sh` csc exit 0,
+0 errors, 710 warnings (twice, the second after comment edits). Analyzer output: `reports/10b1r-census-summary.md` (gitignored).
+
+**Runs** (slot copies only; `tools/run-oracle-server.sh`, `ORACLE_SLOT` 3 and 4; `[run-config]` in each log):
+
+| Run | Slot | Scenario | Requested ticks | BeginTick | Wall | Log (reports/, gitignored) |
+|---|---|---|---|---|---|---|
+| S (scripted) | 3 | `PLAYER_CENSUS=1` + `TRS_CENSUS=1`, `TILE_GRID_SHADOW=1`, live switches as 10b-1 | 9,000 | 9,118 | 702 s | `run-server-598148.log` |
+| P (plain) | 4 | `TRS_CENSUS=1` only | 6,000 | 6,118 | 535 s | `run-server-598149.log` |
+
+S: `[PLAYER-CENSUS] live=1 phases=59/59 nativeCalls=3203227 managedCalls=41 failures=0`; the census table is complete
+(`[CENSUS] begin` .. `end`). P reproduces the 10b-1 run B totals exactly (player CALLs 799,580; player services 91,243; NPC CALLs
+828,582; projectile scheduler 11,557), so the rerun is reproducible.
+
+**Service universe, corrected (the 335 vs 292 mismatch).** Header 335 was the unfiltered count of the 2xxxxx ids; the never-hit line
+used 292 (335 minus 43 presentation and debug names). The correct universe is **294 service ids** = 337 unique 2xxxxx ids minus
+43 presentation/debug names (`PRES_*`, `D_PRES*`, `D_SOUND*`, `D_EFFECT*`; the native side yields them as kind 11). The 337 are
+the 335 the old regex found plus two that its scan missed: `ServiceSelfTestEcho` (200000, a diagnostic echo, not gameplay) and
+`ServiceArmorSetBonus` (200001), both in `csharp/common/PortDiag/PlayerBridge.cs`. Of the 294, 11 are unnamed `case 2020xx/2021xx`
+labels. The analyzer now reads `PlayerBridge.cs`, filters once, and prints the same 294 in the header and the never-hit line.
+On the 10b-1 run A the corrected never-hit figure is 229 of 294 (it was 228 of 292; the one extra is `ServiceArmorSetBonus`).
+Player CALL universe unchanged: 402 ids; NPC CALL universe 43 ids.
+
+**Measured families (S vs P; per-tick = total / BeginTick).**
+
+| Family | S scripted | P plain | Distinct ids hit (S / P) | Never hit |
+|---|---|---|---|---|
+| Player CALLs (`player.call`) | 1,266,587 (138.9 per tick) | 799,580 (130.7) | 241 / 93 of 402 | 298 of 402 |
+| Mount effects CALL 861 | 959 | 151 | 1 | - |
+| Mount CALLs 160-180 (`MountDismount` 2, `MountHover` 100, `MountSetMount` 593, `MountUpdateEffects` 592, `MountUseDrill` 38, ...) | ran | ran | - | - |
+| Torch CALLs 694-703 | 0 each | 0 | 0 / 0 | all 10 |
+| QuickMount CALL 143 (and 142) | 0 | 0 | 0 / 0 | both |
+| Player services (`player.service`) | 155,667 (ids 67) | 91,243 (18) | 67 / 18 of 294 | 227 of 294 |
+| Smart cursor `SVC_SMART_CURSOR` 201011, `SVC_SMART_INTERACT` 201013 | 0 | 0 | 0 | both |
+| Track switch `SVC_HIT_TRACK_SWITCH` 205105 | 0 | 0 | 0 | yes |
+| Player presentations (kind 11) | 4,612 (17 ids) | 3,486 (1 id) | 17 / 1 | - |
+| NPC CALLs (`npc.call`) | 786,135 (86.2 per tick) | 828,582 (135.4) | 36 / 36 of 43 | 7 of 43 |
+| NPC services | 204,870 | 199,683 | - | no universe table |
+| Item services (`item.service`) | 63,053 | 168,744 | - | item pump, see gap 3 |
+| Projectile scheduler (`proj.sched`) | 15,178 | 11,557 | - | - |
+| Projectile kill / damage / simple AI | 1,416 / 3 / 0 | 1,386 / 5 / 0 | - | - |
+| Tile setter writes (tile-census) | 96,437,835 | 96,297,449 | - | load-dominated (10b-1 follow-up gap 1) |
+| `Main.rand` draws (rand-census, exact) | 17,553,089 = 1,925 per tick | 13,801,725 = 2,256 per tick | - | - |
+| Managed phases | 19 x ticks | 19 x ticks | 19 / 19 | none |
+
+**Newly exercised families: what the rerun added.** Compared with the earlier scripted run A (log `run-server-562491.log`, same
+build minus the new phases): player CALL ids hit are unchanged (241 vs 241, none new); player service ids gain two, `S_CAN_MOUNT`
+(1 call) and `SVC_CAN_PLACE` (27 calls, from the placed torches). Everything else the new phases were meant to reach stayed at zero.
+Phase outcomes (from the `[PLAYER-CENSUS] phase` lines, all ran to their end): `quick-buff` 120 ticks, `quick-mount` 60, `torch-god`
+200, `torch`, `torch-cursed`, `torch-ice` 100 each (`anim` and `stackUsed` seen: the torches were placed and used), `banks` 160
+(`p.chest` = -2..-5 for 40 ticks each), `chest` 60 (a real `Main.chest` object opened by index).
+
+**Corrected sizing for the three batches (measured, remote-player path only; see gap 1).**
+- **10b-5 smart cursor:** measured 0 (201011 and 201013 never ran). The smart cursor is driven only in the owner's input block
+  (`Main.myPlayer == whoAmI`; `SmartCursorHelper` steps in `Main.cs` near line 47850 and `Projectile.cs` line 56653), which a
+  remote player never reaches. Size: unknown; cannot be measured in this census. Keep the batch, marked "owner path, not measured".
+- **10b-8 player CALLs:** remote path 241 ids, 138.9 CALLs per tick (S). Shrink to the ids that ran. Drop from the remote batch:
+  torch 694-703 (0; pristine gate `Player.cs` line 32005 `whoAmI == Main.myPlayer`, and the flavor `TorchGodsFlavor` at line 11357
+  has the same gate), QuickMount 142/143 (0; the managed `QuickMount` remote branch at `Player.cs` line 6126 was called through the
+  wrapper and yielded no CALL; the cause is not isolated). Keep the mount family (160-180 ran; CALL 861 959 times).
+- **10b-12 chests, track services, house banners:** no id attributable to the bank or chest phases (their 40-tick and 60-tick phases
+  added no service id; per-id counts cannot separate the rows of one phase), track switch 205105 is 0 (the cart did not mount in
+  `cart-hook`), house banners not driven (gap 5). Size: 0 measured. Keep "not exercised".
+
+**Feed check (the user's decision: `feed_snapshot()` for projectiles and players during the census rerun).** `host_feed` on a slot 2
+copy with the census switches (`PLAYER_CENSUS=1`, live switches as above), 1,200 ticks, host run by `TRS_HOST_CMD`, scratch
+script `scratchpad/feed-slot2-rerun2.sh` (not committed), output `scratchpad/feed-r3.txt`:
+- lock-step 1,199 of 1,199; **checks failed 0**.
+- NPC rows: max 8, mean 3.75; equal to the snapshot's NPC rows on every tick.
+- Projectile rows: max 1, mean 0.08 (the grapple hook); equal to the snapshot's on every tick.
+- Player side table: max 1 (the synthetic player); equal to the snapshot's on every tick.
+- So the 10a.2 coverage gap is closed: the projectile and player feed paths were fed data, and the rows matched.
+- Caveat: the census player only runs when the oracle is enabled, and the oracle is off in host mode unless `ORACLE_HASH` is set
+  (`Oracle.cs` `Init`). The first try (r1, no `ORACLE_HASH`) gave 0 projectile and 0 player rows for that reason. The check
+  here runs with `ORACLE_HASH` on the scratch host copy (the oracle's own sweeps and trace are on). A second try (r2) ran while
+  two census servers shared the machine and hit host_feed's 10 s reply timeout; r3 ran alone.
+
+**NOT MEASURED (each with the reason).**
+1. **Owner-only paths (the largest gap).** The census player is a remote player (`Main.myPlayer` must be 255), so every branch
+   gated on `whoAmI == Main.myPlayer` is out of reach: the smart cursor, the torch god (CALLs 694-703), `TorchGodsFlavor`, the
+   input-driven quick buff and quick mount, reforge and chest opening by the local player. The native client's local player is
+   exactly this owner, so the remote census cannot size these for the client. Needs a census-only owner scope (like
+   `PlayerBridge.ItemUseScope` but for the tick) to measure. **Decision needed (below).**
+2. **Smart cursor** (201011, 201013): owner input block only (gap 1). 0 hits.
+3. **Item services by id** (2 of 7 seen): the item pump is measured as a whole here (63,053 vs 168,744 between S and P; the item
+   pump depends on the scripted phases). Not split by id in this rerun.
+4. **Quick craft** (kind 11 bit 27) and **reforge** (op 14): UI-only paths (`Main.ReforgeItemInReforgeSlot`, `Main.cs` line 42995,
+   private, driven by the reforge UI). Not driven.
+5. **House banners:** need NPC home tiles and the room manager; the arena has no housed NPC. Not driven (Q11 keeps the data for 10b-12).
+6. **Mount FX 28 and 29:** CALL 861 ran 959 times (S), but the census key does not carry the op, so 28 and 29 are not split out.
+7. **Chest and bank rows by id:** the phases ran (`banks`, `chest`), but no service id is attributable to them (gap in 10b-12 above).
+8. **QuickBuff:** a managed `Player` method with no CALL id of its own; the wrapper call ran (120 ticks, 6 calls), and no native
+   or managed CALL was attributed to it. Its effect on the buff path is not measured.
+9. **Track services** (205105 ran 0; cart not mounted in `cart-hook`), and **220012** (`Minecart.FrameTrack`, a native frame, not a
+   service id: not in the universe).
+10. **Timing** as before: counts only, no per-phase CPU.
+
+**Decisions needed (user).**
+1. Owner-scope census: approve a census-only owner scope (sets `Main.myPlayer` to the synthetic slot for the tick and its own
+   `ItemUseScope`-style guard, no snapshot change), so 10b-5, the torch god and the reforge/quick craft can be measured for the
+   local player? Without it those batches stay unsized.
+2. Drop CALLs 694-703 from the remote batch of 10b-8 (measured 0 on the remote path; they are owner-path work)? Recommended.
+3. Fix the `cart-hook` phase so the cart mounts (track services 205105 and the track CALLs), or leave track unmeasured?

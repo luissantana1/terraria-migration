@@ -269,8 +269,54 @@ internal static class PlayerCensus
 			{
 				if (r == 40 && p.mount.Active) { _cartHooked = p.mount.Type; p.mount.Dismount(p); }
 			}, p => { KillHook(); if (p.mount.Active) p.mount.Dismount(p); ClearBuffs(p); Console.WriteLine("[PLAYER-CENSUS] cart-hook: mounted type " + _cartHooked); }),
+			// Plan 72, 10b-1 rerun (the families the first census did not reach). Each phase calls the same Player entry
+			// that the vanilla input or UI reaches, through its wrapper, for the synthetic (remote) player; a family whose
+			// pristine path is owner-only (Main.myPlayer == whoAmI) is not driven here and is listed as not measured.
+			P("quick-buff", 120, p => { Place(p, _ax + 15, _floor); ClearBuffs(p); Give(p, ItemID.SwiftnessPotion, 1, 5); Give(p, ItemID.IronskinPotion, 2, 5); Give(p, ItemID.RegenerationPotion, 3, 5); Give(p, ItemID.Apple, 4, 5); },
+				(p, r) => { if (r % 20 == 5) ReachCall(p, "QuickBuff", new object[0]); },
+				p => { ClearRerunSlots(p); ClearBuffs(p); }),
+			P("quick-mount", 60, p => { Place(p, _ax + 15, _floor); Give(p, ItemID.DrillContainmentUnit, 1, 1); },
+				(p, r) => { if (r == 5 || r == 35) ReachCall(p, "QuickMount", new object[0]); },
+				p => { if (p.mount.Active) p.mount.Dismount(p); ClearRerunSlots(p); }),
+			// The torch god event (happyFunTorchTime) over eight placed torches. Measured 10b-1 rerun: CALLs 694..703 stay at 0,
+			// because pristine Player.Update runs TryRecalculatingTorchLuck (and TorchGodsFlavor) only for whoAmI == Main.myPlayer.
+			P("torch-god", 200, p => { Place(p, _ax + 15, _floor); for (int x = _ax + 6; x <= _ax + 13; x++) Torch(x, _floor - 1); Give(p, 5043, 1, 1); p.happyFunTorchTime = true; },
+				(p, r) => { },
+				p => { p.happyFunTorchTime = false; for (int x = _ax + 6; x <= _ax + 13; x++) At(x, _floor - 1).ClearEverything(); ClearRerunSlots(p); }),
+			// Placed torches through the item-use path (ItemCheck's placement, as the other IP phases).
+			IP("torch", 100, p => { Give(p, ItemID.Torch, 0, 50); At(_ax + 21, _floor - 1).ClearEverything(); }, _ax + 21, _floor - 1, Pulse(30, 90)),
+			IP("torch-cursed", 100, p => { Give(p, ItemID.CursedTorch, 0, 50); At(_ax + 23, _floor - 1).ClearEverything(); }, _ax + 23, _floor - 1, Pulse(30, 90)),
+			IP("torch-ice", 100, p => { Give(p, ItemID.IceTorch, 0, 50); At(_ax + 25, _floor - 1).ClearEverything(); }, _ax + 25, _floor - 1, Pulse(30, 90)),
+			// The bank and safe rows: a remote player's chest code (vanilla sets it when a bank is opened): -2 piggy bank,
+			// -3 safe, -4 defender's forge, -5 void vault.
+			P("banks", 4 * 40, p => Place(p, _ax + 15, _floor), (p, r) => { if (r % 40 == 0) p.chest = BankChestCodes[r / 40]; }, p => p.chest = -1),
+			// A real chest object (Main.chest) opened by the player's chest index, as the vanilla open does.
+			P("chest", 60, p => { Place(p, _ax + 15, _floor); _chestIndex = Chest.CreateChest(_ax + 10, _floor - 2); }, (p, r) => { if (r == 5 && _chestIndex >= 0) p.chest = _chestIndex; if (r == 40) p.chest = -1; },
+				p => { p.chest = -1; if (_chestIndex >= 0) Main.chest[_chestIndex] = null; _chestIndex = -1; }),
+			// Track services (205105) were not reached in the rerun: the cart-hook cart did not mount (no 'mount' flag).
 			EP("entry-reach", 80, p => { }, (p, r) => EntryReach(p, r)),
 		};
+	}
+
+	// ---- plan 72, 10b-1 rerun helpers ----------------------------------------------------------------------------
+
+	private static readonly int[] BankChestCodes = { -2, -3, -4, -5 };
+	private static int _chestIndex = -1;
+
+	private static void ClearRerunSlots(Player p)
+	{
+		for (int k = 1; k <= 4; k++) p.inventory[k] = new Item();
+		p.selectedItemState.Select(0);
+	}
+
+	private static void Torch(int x, int y)
+	{
+		Tile t = At(x, y);
+		t.ClearEverything();
+		t.type = TileID.Torches;
+		t.active(active: true);
+		t.frameX = 0;
+		t.frameY = 0;
 	}
 
 	// ---- ABI 42 mounts --------------------------------------------------------------------------------------------

@@ -98,6 +98,10 @@ def universe_svc():
             out.setdefault(int(v), name)
         for v in re.findall(r"case (2\d{5}):", text):
             out.setdefault(int(v), "case" + v)
+    # Plan 72, 10b-1 rerun: the two services declared in PlayerBridge.cs (ServiceSelfTestEcho is a diagnostic echo).
+    text = (ROOT / "csharp/common/PortDiag/PlayerBridge.cs").read_text(encoding="utf-8")
+    for name, v in re.findall(r"(Service[A-Za-z0-9_]*)\s*=\s*(2\d{5})\b", text):
+        out[int(v)] = name
     return out
 
 
@@ -141,7 +145,17 @@ def main(argv):
            "player.service": (universe_svc(), "SVC")}
     # NPC services and projectile commands have no universe table here; their hit lists are printed as they are.
     for fam, (names, tag) in uni.items():
-        print(f"## {fam}: hit / never hit ({tag} universe: {len(names)} ids)\n")
+        if fam == "player.service":
+            # Plan 72, 10b-1 rerun: the service universe is the 2xxxxx ids minus presentation and debug names (PRES_,
+            # D_PRES, D_SOUND, D_EFFECT; the native side yields them as kind 11 presentations). The header and the
+            # never-hit line use the same set.
+            all_ids = len(names)
+            names = {i: n for i, n in names.items() if not n.startswith(("PRES_", "D_PRES", "D_SOUND", "D_EFFECT"))}
+            unnamed = sum(1 for n in names.values() if n.startswith("case"))
+            print(f"## {fam}: hit / never hit (SVC universe: {len(names)} service ids = {all_ids} 2xxxxx ids minus "
+                  f"{all_ids - len(names)} presentation/debug names; {unnamed} are unnamed case labels)\n")
+        else:
+            print(f"## {fam}: hit / never hit ({tag} universe: {len(names)} ids)\n")
         hit_any = set()
         for label, counts, _, _ in runs:
             rows = collections.Counter()
@@ -151,9 +165,6 @@ def main(argv):
             hit_any |= set(rows)
             print(f"- {label}: {len(rows)} distinct ids, {sum(rows.values())} calls. Top 25: " +
                   ", ".join(f"{names.get(i, i)}={v}" for i, v in rows.most_common(25)))
-        if fam == "player.service":
-            # Presentation (PRES_, D_PRES_, D_SOUND) and debug ids share the 2xxxxx space but are not services.
-            names = {i: n for i, n in names.items() if not n.startswith(("PRES_", "D_PRES", "D_SOUND", "D_EFFECT"))}
         never = sorted(set(names) - hit_any)
         print(f"- never hit in any run: {len(never)} of {len(names)}")
         if fam == "player.service":
