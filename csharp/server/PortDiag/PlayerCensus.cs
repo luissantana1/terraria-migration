@@ -60,6 +60,8 @@ namespace Terraria.PortDiag;
 internal static class PlayerCensus
 {
 	internal static readonly bool On = PortDiagEnv.Get("PLAYER_CENSUS") == "1";
+	// Plan 72, 10b-1 owner-scope census: the owner phases run only with PLAYER_CENSUS=1, TRS_CENSUS=1 and TRS_CENSUS_OWNER=1.
+	internal static readonly bool OwnerOn = On && PortDiagEnv.Get("TRS_CENSUS") == "1" && PortDiagEnv.Get("TRS_CENSUS_OWNER") == "1";
 
 	private const long BuildTick = 35L, FirstTick = 40L;
 
@@ -81,6 +83,8 @@ internal static class PlayerCensus
 		internal Action<Player> Setup;
 		internal Action<Player, int> Controls; // (player, tick within the phase)
 		internal Action<Player> Teardown;
+		// Owner-scope phase (10b-1 owner-scope census): the synthetic player is Main.myPlayer for the whole tick.
+		internal bool Owner;
 		// Observations, read at the start of each tick (the previous tick's update).
 		internal int Ticks, MinX = int.MaxValue, MaxX = int.MinValue, MaxY = int.MinValue, MinY = int.MaxValue;
 		internal float MaxFallSpeed, MaxSpeedX;
@@ -99,6 +103,9 @@ internal static class PlayerCensus
 	private static int _aimX, _aimY, _target = -1;
 	private static int _savedMyPlayer, _savedMouseX, _savedMouseY;
 	private static bool _viewMatrixMade;
+	// Owner-scope phases (10b-1 owner-scope census): scoped for the current tick, and the aim the scope points at.
+	private static bool _ownerScoped;
+	private static int _ownerAimX, _ownerAimY;
 	private static readonly SortedDictionary<string, int> _itemErrors = new SortedDictionary<string, int>();
 	private static int _startStack, _startAmmo, _startLife, _startMana, _lastOwned;
 
@@ -136,7 +143,7 @@ internal static class PlayerCensus
 	private static List<Phase> Schedule()
 	{
 		int fx = _floor;
-		return new List<Phase>
+		List<Phase> list = new List<Phase>
 		{
 			// Plan 70 8d2a-4a: ItemSlot.RightClick, managed against native on the same states (SlotClickBattery.cs).
 			P("slot-clicks", 2, p => SlotClickBattery.Run(p), (p, r) => { }),
@@ -293,9 +300,12 @@ internal static class PlayerCensus
 			// A real chest object (Main.chest) opened by the player's chest index, as the vanilla open does.
 			P("chest", 60, p => { Place(p, _ax + 15, _floor); _chestIndex = Chest.CreateChest(_ax + 10, _floor - 2); }, (p, r) => { if (r == 5 && _chestIndex >= 0) p.chest = _chestIndex; if (r == 40) p.chest = -1; },
 				p => { p.chest = -1; if (_chestIndex >= 0) Main.chest[_chestIndex] = null; _chestIndex = -1; }),
-			// Track services (205105) were not reached in the rerun: the cart-hook cart did not mount (no 'mount' flag).
-			EP("entry-reach", 80, p => { }, (p, r) => EntryReach(p, r)),
+			// The remote cart-hook cart does mount (type 13, 10b-1 owner-scope census). Track service 205105 is owner-only and is counted by own-cart-hook.
 		};
+		// Owner-scope phases go before entry-reach (which leaves the player dead).
+		if (OwnerOn) list.AddRange(OwnerPhases());
+		list.Add(EP("entry-reach", 80, p => { }, (p, r) => EntryReach(p, r)));
+		return list;
 	}
 
 	// ---- plan 72, 10b-1 rerun helpers ----------------------------------------------------------------------------
@@ -731,6 +741,7 @@ internal static class PlayerCensus
 	/// From Oracle.Activity, every tick, before UpdatePlayers.
 	internal static void Tick(long t)
 	{
+		EndOwnerTick();
 		if (!On) return;
 		if (t == BuildTick)
 		{
@@ -763,8 +774,153 @@ internal static class PlayerCensus
 			_phases[_phaseIndex].Setup(p);
 		}
 		Release(p);
+		// Owner-scope phase: the scope covers the controls and the whole tick after them (the controls call the entries too).
+		if (OwnerOn && _phases[_phaseIndex].Owner) BeginOwnerTick(p);
 		_phases[_phaseIndex].Controls(p, (int)(t - _phaseStart));
 		SimInput.FromScript(p);
+	}
+
+	// ---- plan 72, 10b-1 owner-scope census (TRS_CENSUS_OWNER=1) -----------------------------------------------------------
+	//
+	// The census player is a remote player, so every branch gated on `whoAmI == Main.myPlayer` is out of reach. An owner phase
+	// makes the synthetic player the local owner for its whole tick: Main.myPlayer, the mouse and Player.tileTargetX/Y are set
+	// before the phase's controls and restored at the start of the next tick (EndOwnerTick), so Player.Update, the smart cursor
+	// and the entries the phase calls run their owner branches. Census-only: off unless TRS_CENSUS_OWNER=1; no snapshot change.
+	private static Phase OP(string name, int length, Action<Player> setup, Action<Player, int> controls, Action<Player> teardown = null)
+	{
+		Phase ph = P(name, length, p => { _ownerAimX = _ax + 15; _ownerAimY = _floor - 1; setup(p); }, controls, teardown);
+		ph.Owner = true;
+		return ph;
+	}
+
+	private static bool _achievementsTried;
+
+	/// Vanilla's owner code reaches AchievementsHelper (HandleRunning, service 205104), which needs Main.Achievements. A dedicated
+	/// server never creates it (Main.cs LoadContent, line 10805, is client only), so the census creates it once, the way that line
+	/// and AchievementInitializer.Load do. Census-only: BeginOwnerTick runs only in owner phases.
+	private static void MakeAchievementsForOwner()
+	{
+		if (_achievementsTried || Main.Achievements != null) return;
+		_achievementsTried = true;
+		try
+		{
+			FieldInfo f = typeof(Main).GetField("_achievements", BindingFlags.Instance | BindingFlags.NonPublic);
+			Type init = typeof(Main).Assembly.GetType("Terraria.Initializers.AchievementInitializer");
+			f.SetValue(Main.instance, Activator.CreateInstance(f.FieldType));
+			init?.GetMethod("Load", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)?.Invoke(null, null);
+			Console.WriteLine("[PLAYER-CENSUS] owner: Main.Achievements created for the census owner (census-only)");
+		}
+		catch (Exception e) { Console.WriteLine("[PLAYER-CENSUS] owner: Main.Achievements not created: " + e.GetType().Name + " " + e.Message); }
+	}
+
+	private static void BeginOwnerTick(Player p)
+	{
+		if (_ownerScoped) return;
+		MakeAchievementsForOwner();
+		_ownerScoped = true;
+		_savedMyPlayer = Main.myPlayer; _savedMouseX = Main.mouseX; _savedMouseY = Main.mouseY;
+		Main.myPlayer = p.whoAmI;
+		Main.mouseX = (int)Math.Round(16.0 * _ownerAimX + 8.0 - Main.screenPosition.X);
+		Main.mouseY = (int)Math.Round(16.0 * _ownerAimY + 8.0 - Main.screenPosition.Y);
+		Player.tileTargetX = _ownerAimX;
+		Player.tileTargetY = _ownerAimY;
+		if (Main.GameViewMatrix == null)
+		{
+			SpriteViewMatrix view = new SpriteViewMatrix(null);
+			view.SetViewportOverride(new Microsoft.Xna.Framework.Graphics.Viewport(0, 0, 1920, 1080));
+			Main.GameViewMatrix = view;
+			_viewMatrixMade = true;
+		}
+	}
+
+	private static void EndOwnerTick()
+	{
+		if (!_ownerScoped) return;
+		_ownerScoped = false;
+		Main.myPlayer = _savedMyPlayer; Main.mouseX = _savedMouseX; Main.mouseY = _savedMouseY;
+		if (_viewMatrixMade) { Main.GameViewMatrix = null; _viewMatrixMade = false; }
+	}
+
+	private static void Block(int x, int y, ushort type)
+	{
+		Tile t = At(x, y);
+		t.active(true);
+		t.type = type;
+	}
+
+	/// The vanilla reforge button's entry (Main.cs ReforgeItemInReforgeSlot), with the reforge menu open on the owner.
+	private static void CallReforge()
+	{
+		MethodInfo m = typeof(Main).GetMethod("ReforgeItemInReforgeSlot", BindingFlags.NonPublic | BindingFlags.Static);
+		if (m == null) { Console.WriteLine("[PLAYER-CENSUS] own-reforge: ReforgeItemInReforgeSlot not found"); return; }
+		try { m.Invoke(null, null); Console.WriteLine("[PLAYER-CENSUS] own-reforge: called, item type " + Main.reforgeItem.type + " prefix " + Main.reforgeItem.prefix); }
+		catch (TargetInvocationException e) { Console.WriteLine("[PLAYER-CENSUS] own-reforge threw " + e.InnerException); }
+	}
+
+	/// The vanilla quick craft entry (ItemSlot.cs: CraftingRequests.CraftItem(recipe, 1, quickCraft: true)) for a wood platform.
+	private static void CallQuickCraft(Player p)
+	{
+		int r = -1;
+		for (int i = 0; i < Recipe.numRecipes; i++) if (Main.recipe[i].createItem.type == ItemID.WoodPlatform) { r = i; break; }
+		if (r < 0) { Console.WriteLine("[PLAYER-CENSUS] own-quick-craft: no wooden platform recipe"); return; }
+		try { CraftingRequests.CraftItem(Main.recipe[r], 1, quickCraft: true); Console.WriteLine("[PLAYER-CENSUS] own-quick-craft: called, stack " + p.inventory[0].stack + " type " + p.inventory[0].type); }
+		catch (Exception e) { Console.WriteLine("[PLAYER-CENSUS] own-quick-craft threw " + e.GetType().Name + ": " + e.Message); }
+	}
+
+	/// The owner-scope phases (appended before entry-reach when TRS_CENSUS_OWNER=1).
+	private static List<Phase> OwnerPhases()
+	{
+		return new List<Phase>
+		{
+			// Smart cursor: a pickaxe in slot 0 and a dirt block at the aim tile (Player.Update runs SmartCursorHelper.SmartCursorLookup for the owner).
+			OP("own-smart-cursor", 120, p =>
+			{
+				Place(p, _ax + 15, _floor);
+				Give(p, ItemID.CopperPickaxe, 0, 1);
+				p.selectedItemState.Select(0);
+				_ownerAimX = _ax + 19; _ownerAimY = _floor - 1;
+				At(_ownerAimX, _ownerAimY).ClearEverything();
+				Block(_ownerAimX, _ownerAimY, TileID.Dirt);
+			}, (p, r) => { }, p => { p.inventory[0] = new Item(); p.selectedItemState.Select(0); ClearRerunSlots(p); At(_ownerAimX, _ownerAimY).ClearEverything(); }),
+			// Torch god: the same eight torches and the same event as the remote torch-god phase, now on the owner.
+			OP("own-torch-god", 200, p => { Place(p, _ax + 15, _floor); for (int x = _ax + 6; x <= _ax + 13; x++) Torch(x, _floor - 1); Give(p, 5043, 1, 1); p.happyFunTorchTime = true; },
+				(p, r) => { },
+				p => { p.happyFunTorchTime = false; for (int x = _ax + 6; x <= _ax + 13; x++) At(x, _floor - 1).ClearEverything(); ClearRerunSlots(p); }),
+			// QuickMount and quick buff: the same calls as the remote phases, made while the owner scope is on.
+			OP("own-quick-mount", 60, p => { Place(p, _ax + 15, _floor); Give(p, ItemID.DrillContainmentUnit, 1, 1); },
+				(p, r) => { if (r == 5 || r == 35) ReachCall(p, "QuickMount", new object[0]); },
+				p => { if (p.mount.Active) p.mount.Dismount(p); ClearRerunSlots(p); }),
+			OP("own-quick-buff", 120, p => { Place(p, _ax + 15, _floor); ClearBuffs(p); Give(p, ItemID.SwiftnessPotion, 1, 5); Give(p, ItemID.IronskinPotion, 2, 5); Give(p, ItemID.RegenerationPotion, 3, 5); Give(p, ItemID.Apple, 4, 5); },
+				(p, r) => { if (r % 20 == 5) ReachCall(p, "QuickBuff", new object[0]); },
+				p => { ClearRerunSlots(p); ClearBuffs(p); }),
+			// Quick craft: wood in slot 1, one quick craft of a wooden platform through the vanilla entry.
+			OP("own-quick-craft", 40, p => { Place(p, _ax + 15, _floor); Give(p, ItemID.Wood, 1, 20); },
+				(p, r) => { if (r == 5) CallQuickCraft(p); },
+				p => ClearRerunSlots(p)),
+			// Reforge: an accessory in the reforge slot with the reforge menu open, then the vanilla reforge entry.
+			OP("own-reforge", 30, p =>
+			{
+				Place(p, _ax + 15, _floor);
+				Main.reforgeItem = new Item();
+				Main.reforgeItem.SetDefaults(ItemID.BandofRegeneration);
+				Main.InReforgeMenu = true;
+			}, (p, r) => { if (r == 5) CallReforge(); },
+				p => { Main.InReforgeMenu = false; Main.reforgeItem = new Item(); }),
+			// Cart on the track (the remote cart-hook phase mounts the cart, type 13). The track switch service 205105 is
+			// owner-only (Player.cs HitTrackSwitch runs under `bitsByte[3] && whoAmI == Main.myPlayer`), so it is counted here.
+			// The hook pulls the cart onto the track; at tick 20 the hook is released and the cart rolls right over the rise
+			// (x 118..122, type-1 track pieces), where the switch flag (Minecart.TrackCollision flag3) can be set.
+			OP("own-cart-hook", 60, p => { Place(p, _ax + 110, _trackRow + 4); _hook = SpawnHook(p, _ax + 110, _trackRow, ProjectileID.TrackHook); }, (p, r) =>
+			{
+				if (r == 20) { p.RemoveAllGrapplingHooks(); p.velocity = new Vector2(8f, p.velocity.Y); }
+				p.controlRight = r >= 20 && r < 60;
+				if (r == 59 && p.mount.Active) _cartHooked = p.mount.Type;
+			}, p => { KillHook(); if (p.mount.Active) p.mount.Dismount(p); ClearBuffs(p); Console.WriteLine("[PLAYER-CENSUS] own-cart-hook: mounted type " + _cartHooked); }),
+			// Chest and banks: the owner's chest index and bank codes, as the vanilla open sets them.
+			OP("own-chest", 60, p => { Place(p, _ax + 15, _floor); _chestIndex = Chest.CreateChest(_ax + 10, _floor - 2); }, (p, r) => { if (r == 5 && _chestIndex >= 0) p.chest = _chestIndex; if (r == 40) p.chest = -1; },
+				p => { p.chest = -1; if (_chestIndex >= 0) Main.chest[_chestIndex] = null; _chestIndex = -1; }),
+			OP("own-banks", 4 * 40, p => Place(p, _ax + 15, _floor), (p, r) => { if (r % 40 == 0) p.chest = BankChestCodes[r / 40]; }, p => p.chest = -1),
+		};
 	}
 
 	private static void Release(Player p)
@@ -798,6 +954,8 @@ internal static class PlayerCensus
 		if (p.isPerformingJump_Cloud) ph.Seen.Add("cloud");
 		if (p.slideDir != 0) ph.Seen.Add("wallslide");
 		if (p.dead) ph.Seen.Add("dead");
+		if (p.mount.Active) ph.Seen.Add("mount");
+		if (p.onTrack) ph.Seen.Add("onTrack");
 		if (p.pulley) ph.Seen.Add("rope");
 		if (_respawned && !p.dead) ph.Seen.Add("respawned");
 		if (_hook >= 0) { Projectile h = Main.projectile[_hook]; ph.Seen.Add(h.active && h.type == ProjectileID.Hook ? "hookAi" + (int)h.ai[0] : "hookGone"); }

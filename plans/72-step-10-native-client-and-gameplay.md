@@ -876,3 +876,97 @@ script `scratchpad/feed-slot2-rerun2.sh` (not committed), output `scratchpad/fee
    local player? Without it those batches stay unsized.
 2. Drop CALLs 694-703 from the remote batch of 10b-8 (measured 0 on the remote path; they are owner-path work)? Recommended.
 3. Fix the `cart-hook` phase so the cart mounts (track services 205105 and the track CALLs), or leave track unmeasured?
+
+## 10b-1 owner-scope census
+
+Build agent, 2026-12-18 (second commit, after 102be89). Decisions (2) and (4) of the user, approved. **Census-only**: off unless
+`PLAYER_CENSUS=1`, `TRS_CENSUS=1` and `TRS_CENSUS_OWNER=1`; no snapshot bump, no Rust, no rewriter change, no generated `server/`
+edit. Changed: `csharp/server/PortDiag/PlayerCensus.cs` only. `tools/build-server.sh`: csc exit 0, 0 errors, 710 warnings.
+
+**What changed.**
+- Owner scope: an owner phase makes the synthetic player `Main.myPlayer` for its whole tick (`BeginOwnerTick`, before the phase
+  controls, through `UpdatePlayers`; `EndOwnerTick` restores at the next tick). The mouse and `Player.tileTargetX/Y` point at the
+  phase aim; `Main.GameViewMatrix` is set as the item scope does.
+- Owner phases (appended before `entry-reach`, so only with the env): `own-smart-cursor`, `own-torch-god`, `own-quick-mount`,
+  `own-quick-buff`, `own-quick-craft`, `own-reforge`, `own-cart-hook`, `own-chest`, `own-banks`. Each calls the same entry the
+  vanilla input uses (`ReachCall` for QuickMount/QuickBuff; `CraftingRequests.CraftItem(recipe, 1, quickCraft: true)` from
+  `ItemSlot.cs`; the private `Main.ReforgeItemInReforgeSlot` by reflection with `Main.InReforgeMenu` set; `p.chest` as the vanilla
+  open sets it).
+- Achievements (census-only): `Main.Achievements` is null on a dedicated server; `MakeAchievementsForOwner` creates the manager
+  and calls `AchievementInitializer.Load`, once, from the first owner tick. It did not clear the failure (see gap 5).
+- Cart-hook (decision 4), diagnosed: the remote phase DOES mount (`cart-hook: mounted type 13`); the old note "no mount" came
+  from a missing `mount` flag in the phase report, now added (`mount`, `onTrack`). The track switch service 205105 is owner-only:
+  `Player.cs` sets `flag33` under `bitsByte[3] && whoAmI == Main.myPlayer`, and `bitsByte[3]` needs the cart to ride up a
+  type-1 track piece (`Minecart.TrackCollision` flag3). The owner cart-hook releases the hook at tick 20 (`RemoveAllGrapplingHooks`),
+  gives the cart a rightward velocity of 8 (the arena has no booster between the hook and the rise; a census push, not vanilla
+  motion), and rolls it over the rise at x 118..122. The remote `cart-hook` phase is unchanged. 220012 is a native frame, not a
+  service id: 0.
+
+**Runs** (slot copies only; `tools/run-oracle-server.sh`; world `Kingdom_of_Hoodlums` (the 10a.1 slot world; the 10b-1 rerun log
+does not name its world); live switches as the 10b-1 rerun: `PLAYER_LIVE`, `NPC_LIVE`, `NPC_FRAME_SIM`, `PROJECTILE_LIVE`,
+`SIM_LIVE`, `SIM_EFFECTS`, `ITEM_LIVE`, `ITEM_DEFAULTS_LIVE`, `RECIPE_LIVE`, `LOOT_LIVE`, `DROPS_LIVE`, `SHOPS_LIVE`,
+`TILE_GRID_SHADOW=1`; `ORACLE_HASH` set by the script).
+
+| Run | Slot | Env | Ticks requested | Wall | Log (reports/, gitignored) |
+|---|---|---|---|---|---|
+| owner-scripted (final) | 3 | `PLAYER_CENSUS=1 TRS_CENSUS=1 TRS_CENSUS_OWNER=1` | 10,000 | 673 s | `run-server-618028.log` |
+| owner-plain (final) | 4 | `TRS_CENSUS=1 TRS_CENSUS_OWNER=1` (no `PLAYER_CENSUS`: owner phases off) | 6,000 | 467 s | `run-server-616584.log` |
+| owner-scripted (first, aborted by the achievements NRE) | 3 | as above | 10,000 | 614 s | `run-server-614547.log` |
+
+Owner-scripted: `[PLAYER-CENSUS] live=1 phases=68/68`, all 9 owner phases ran to their end. Plain: `player.call` 799,580 and
+`player.service` 91,243, equal to the 10b-1 rerun plain totals (run B/P), so a plain run is unchanged. (Census-off all-off runs were
+not made: with every census env off no `[CENSUS]` line prints, so there is nothing to compare; the plain comparison is the one
+with `TRS_CENSUS=1`.)
+
+**Measured, owner-scripted (run-server-618028) against plain (run-server-616584).** Owner ticks in the owner phases: 850.
+
+| Family | Owner-scope count | Plain count | Notes |
+|---|---|---|---|
+| Smart cursor `SVC_SMART_CURSOR` 201011 | 850 (one per owner tick) | 0 | `SmartCursorHelper.SmartCursorLookup` in `Player.Update` (owner only) |
+| Smart interact `SVC_SMART_INTERACT` 201013 | 850 | 0 | `SmartInteractLookup` (owner only) |
+| Torch god CALL 694 | 1,322 | 0 | `own-torch-god`, 8 torches |
+| Torch CALLs 695-701, flavor 702-703 | 0 each | 0 | the event reaches 694 only; flavor not reached in 200 ticks |
+| QuickMount CALLs 142/143, mount CALL 160 | 0 | 0 | `own-quick-mount` ran (seen `mount`); the remote branch was 0 too; the cause is not isolated |
+| Mount CALL 861 | 1,026 | 151 | owner-only mount work |
+| Track switch `SVC_HIT_TRACK_SWITCH` 205105 | 1 | 0 | `own-cart-hook` rolled over the rise (`flag33`) |
+| Track 220012 | 0 | 0 | native frame, not a service |
+| Achievements `U5SvcHandleRunning` 205104 | 474 (all NRE) | 0 | gap 5: managed fallback on the owner path |
+| Movement/use services 205103, 205106, 205107, 220021 | 9,837 / 9,493 / 376 / 20,372 | 5,999 / 5,999 / 0 / 12,246 | owner adds the item and walk paths |
+| Player CALLs (distinct ids hit) | 1,459,985 total, 272 ids | 799,580, 93 ids | |
+| Player services (distinct ids hit) | 179,520 total, 80 ids | 91,243, 18 ids | |
+| Quick buff | no CALL id (managed method) | - | phase ran 120 ticks; not attributable (as the remote phase) |
+| Quick craft (kind 11 bit 27) | called once: 2 wood platforms made | - | direct entry; no census key for it (gap 1) |
+| Reforge (op 14) | called once: item prefix 80 rolled | - | direct entry; no census key (gap 1) |
+| Chest and bank rows | ran (`own-chest` 60, `own-banks` 160) | - | no service id attributable (gap 2) |
+
+**Regrouping for the batches (measured numbers replace the "bound" rows).**
+- **10b-5 smart cursor:** measured. 201011 and 201013 run once per owner tick (850 each in 850 owner ticks). Size M is right; the
+  switch to the Rust lookup can be checked against these two ids. The owner ticks reach the lookup only with the owner scope on, so the
+  compare needs an owner run (this one).
+- **10b-8 player CALLs, owner part:** CALL 694 (torch god event, 1,322 calls) and mount CALL 861 (1,026 calls) are measured
+  owner work. CALLs 695-703 (flavor 702-703 included) are 0 even under the owner scope: drop them from the batch until a scenario
+  reaches them. QuickMount 142/143 stay at 0 under the owner scope: not measured (gap 3), kept in the batch with that note.
+- **10b-11 item services, quick craft, reforge:** the entries run, but no census key counts them: sizes stay unmeasured (gap 1).
+- **10b-12 chests, track services, house banners:** track switch 205105 measured at 1 hit (owner, one rise). 220012 is not a
+  service. Chest and bank rows: no service id (gap 2). House banners: not driven (gap 4).
+
+**NOT MEASURED (each with the reason).**
+1. **Quick craft and reforge counts:** the entries run (direct calls, quoted above), but the census counts only bridge executors,
+   so neither has a key. A counter at each entry would size them; not added in this pass.
+2. **Chest and bank rows by id:** the phases run; no id is attributable (the same as the remote run).
+3. **QuickMount 142/143 under owner scope:** 0. The owner phase ran and the mount was seen, but the managed QuickMount branch
+   was not reached; the cause is not isolated.
+4. **House banners:** not driven (no housed NPC in the arena; Q11).
+5. **Achievements 205104 (`AchievementsHelper.HandleRunning`):** owner-only, and it throws a `NullReferenceException` on the owner path
+   (474 native failures, managed fallback 474). `Main.Achievements` is now created, but the manager has no `MARATHON_MEDALIST`
+   condition, so `GetCondition` returns null. The owner counts of the walking phases therefore include a managed fallback for this
+   service. A proper fix registers the achievements on the server (not done; a bigger change).
+6. **Mount FX 28/29:** CALL 861 ran 1,026 times, but the census key carries no op, so 28 and 29 are not split.
+7. **Torch flavor 702-703:** 0 under the owner scope (200 ticks); the cause is not isolated.
+8. **QuickBuff:** a managed method with no CALL id (as in the remote run).
+9. **Timing:** counts only, no per-phase CPU.
+
+**Decisions needed (user).**
+1. Achievements (gap 5): register achievements on the server so the owner walk path runs without a fallback, or accept the managed fallback in the owner counts?
+2. Counters for quick craft and reforge (gap 1): add census keys at the two entries (a census-only change), or leave them unmeasured?
+3. Drop CALLs 695-703 from the owner batch of 10b-8 (0 under the owner scope)? Recommended.
