@@ -10,6 +10,7 @@
 //! `Main.mouseRightRelease`). `Main.stackSplit`, `stackDelay` and `superFastStack` are [`crate::item_inputs::StackSplitClocks`],
 //! `Main.cursorOverride` is a caller value (set by the hover code, `ItemSlot.OverrideHover`).
 
+use terraria_rs::player::clear_new_cmd::CHEST_LAST_SLOT;
 use terraria_rs::player::u56_slot::*;
 use trs_input::raw_input::RawInput;
 use trs_input::xna_gen::Keys;
@@ -113,6 +114,9 @@ pub struct RouteInput {
     pub gamepad_ui: bool,
     /// `Main.LocalPlayerHasPendingInventoryActions()`.
     pub pending_actions: bool,
+    /// `Player.chest` (-1 none, 0.. a world chest, -2 piggy, -3 safe, -4 forge, -5 void vault): the container the hovered slot
+    /// belongs to. It is part of the hover key of the clear (kind 23), so the same slot of another container sends again.
+    pub container: i32,
     /// `Main.mouseItem.IsAir || !Item.CanStack(inv[slot], Main.mouseItem)`.
     pub mouse_item_cannot_stack: bool,
     /// `player.itemAnimation != 0` (LeftClick) or `> 0` (RightClick; the flag is the same test for both here).
@@ -133,11 +137,11 @@ pub struct RouteInput {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ClickRouter {
     pub clocks: ClickClocks,
-    /// The slot whose hover clear (kind 23) was sent during the current hover (`(context, slot)`), so a hovered slot whose flag
-    /// is still set in the snapshot is sent once. A tick with the flag clear forgets it (the snapshot shows the clear), so a
+    /// The slot whose hover clear (kind 23) was sent during the current hover (`(context, container, slot)`), so a hovered slot whose
+    /// flag is still set in the snapshot is sent once. A tick with the flag clear forgets it (the snapshot shows the clear), so a
     /// later hover of the flagged item sends again. The router is not called off the slots, so a hover that ends elsewhere
     /// keeps the key until the next hovered tick (`route_slot` for a different slot or a clear flag resets it).
-    pub clear_sent: Option<(i32, i32)>,
+    pub clear_sent: Option<(i32, i32, i32)>,
 }
 
 /// `Main.cursorOverride` values that make `ItemSlot.OverrideLeftClick` act (vanilla: 2, 3, 6, 7, 8, 9, 10). The host declines
@@ -158,8 +162,26 @@ fn right_flags(r: &RouteInput, f: SlotFacts, release: bool) -> i32 {
 }
 
 impl ClickRouter {
+    /// The hover clear (vanilla's `inv[slot].newAndShiny = false`, the first write after the pending return of `LeftClick` and
+    /// `RightClick`, so every hovered tick clears it). Sent once per hover while the flag is set; it comes before the branch
+    /// records of the tick, as the write comes before the branches. Returns 1 when it pushed the record.
+    fn hover_clear(&mut self, r: &RouteInput, q: &mut CommandQueue) -> usize {
+        let key = Some((r.context, r.container, r.slot));
+        if r.facts.new_and_shiny {
+            if self.clear_sent != key {
+                q.push(clear_new_record(r.context, r.slot, r.pending_actions));
+                self.clear_sent = key;
+                return 1;
+            }
+        } else if self.clear_sent == key {
+            self.clear_sent = None;
+        }
+        0
+    }
+
     /// Routes the hovered slot's clicks for this tick and pushes only the records whose vanilla branch would act. Returns the
-    /// number pushed. A hovered slot with no button pushes nothing.
+    /// number pushed. A hovered slot with no button pushes nothing. The hover clear also covers the chest and bank contexts
+    /// (3, 4, 32), where it is the only record.
     ///
     /// Pending actions: `LeftClick` and `RightClick` return at once (before `newAndShiny` and every branch), so nothing is pushed.
     ///
@@ -176,28 +198,22 @@ impl ClickRouter {
     /// acts on a held button when the split gate is open (`stackSplit <= 1`) and the slot holds an item; it uses the stack-split
     /// clocks, and the sim returns the new `stackSplit` in DONE.
     pub fn route_slot(&mut self, r: &RouteInput, clocks: &StackSplitClocks, q: &mut CommandQueue) -> usize {
-        if r.context != 0 && r.context != 2 {
-            return 0;
-        }
         if r.pending_actions {
             return 0;
         }
-        let f = r.facts;
-        let mut pushed = 0;
-
-        // The hover clear (vanilla's `inv[slot].newAndShiny = false`, the first write after the pending return of `LeftClick` and
-        // `RightClick`, so every hovered tick clears it). Sent once per hover while the flag is set; it comes before the branch
-        // records of this tick, as the write comes before the branches.
-        let key = Some((r.context, r.slot));
-        if f.new_and_shiny {
-            if self.clear_sent != key {
-                q.push(clear_new_record(r.context, r.slot, r.pending_actions));
-                self.clear_sent = key;
-                pushed += 1;
+        // The open chest and the banks (contexts 3, 4 and 32): the hover clear only. The other branches are the owner's inventory's
+        // (the chest's clicks are not routed yet). Slots 0..=39 (`clear_new_cmd::CHEST_LAST_SLOT`).
+        if r.context == 3 || r.context == 4 || r.context == 32 {
+            if !(0..=CHEST_LAST_SLOT).contains(&r.slot) {
+                return 0;
             }
-        } else if self.clear_sent == key {
-            self.clear_sent = None;
+            return self.hover_clear(r, q);
         }
+        if r.context != 0 && r.context != 2 {
+            return 0;
+        }
+        let f = r.facts;
+        let mut pushed = self.hover_clear(r, q);
 
         // Left: a press edge only.
         if self.clocks.left_press(r.mouse_left) {
@@ -320,6 +336,7 @@ mod tests {
             control_held: false,
             gamepad_ui: false,
             pending_actions: false,
+            container: -1,
             mouse_item_cannot_stack: false,
             item_animation: false,
             item_time: false,
@@ -564,7 +581,7 @@ mod tests {
         assert_eq!(recs.len(), 1, "once per hover while the flag is set");
         assert_eq!({ recs[0].kind }, PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY);
         assert_eq!({ recs[0].ints }, [0, 3, 0], "context, slot, facts word (pending 0)");
-        assert_eq!(router.clear_sent, Some((0, 3)));
+        assert_eq!(router.clear_sent, Some((0, -1, 3)));
     }
 
     #[test]
@@ -615,7 +632,61 @@ mod tests {
         assert_eq!(router.route_slot(&pending, &StackSplitClocks::default(), &mut q), 0, "vanilla returns before the clear");
         assert_eq!(router.clear_sent, None);
         assert_eq!(router.route_slot(&flagged_base(1, 3), &StackSplitClocks::default(), &mut q), 0, "not the owner's inventory");
+        assert_eq!(router.route_slot(&flagged_base(5, 3), &StackSplitClocks::default(), &mut q), 0, "armour and the other arrays");
+        assert_eq!(router.route_slot(&flagged_base(3, 40), &StackSplitClocks::default(), &mut q), 0, "a chest slot past 39");
+        assert_eq!(router.route_slot(&flagged_base(4, -1), &StackSplitClocks::default(), &mut q), 0, "a negative bank slot");
         assert!(q.is_empty());
+    }
+
+    #[test]
+    fn a_chest_or_bank_hover_sends_its_clear_and_nothing_else() {
+        for context in [3, 4, 32] {
+            let mut router = held_clocks();
+            let mut q = CommandQueue::new();
+            // A press edge on a chest slot pushes the clear only: the chest's clicks are not routed.
+            let mut r = flagged_base(context, 12);
+            r.mouse_left = true;
+            r.mouse_right = true;
+            r.container = if context == 3 { 7 } else { -2 };
+            assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q), 1, "context {context}: the clear only");
+            let recs = clear_kinds(&mut q);
+            assert_eq!({ recs[0].kind }, PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY);
+            assert_eq!({ recs[0].ints }, [context, 12, 0], "context, slot, facts word (pending 0)");
+            assert_eq!(router.clear_sent, Some((context, r.container, 12)));
+            // Held for many ticks: one record per hover.
+            for _ in 0..10 {
+                router.clocks.end_draw(false, false);
+                assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q), 0);
+            }
+            assert!(q.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_chest_hover_without_the_flag_sends_nothing_and_pending_blocks_it() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let mut r = base(3, 0);
+        r.container = 2;
+        assert_eq!(router.route_slot(&r, &StackSplitClocks::default(), &mut q), 0);
+        assert_eq!(router.clear_sent, None);
+        let pending = RouteInput { pending_actions: true, ..flagged_base(4, 0) };
+        assert_eq!(router.route_slot(&pending, &StackSplitClocks::default(), &mut q), 0, "vanilla returns before the clear");
+        assert!(q.is_empty());
+    }
+
+    #[test]
+    fn the_same_slot_of_another_container_sends_its_own_clear() {
+        let mut router = held_clocks();
+        let mut q = CommandQueue::new();
+        let mut piggy = flagged_base(4, 5);
+        piggy.container = -2;
+        let mut safe = flagged_base(4, 5);
+        safe.container = -3;
+        // Piggy's slot 5 cleared, then the safe's slot 5 (flagged in the next snapshot) sends again.
+        assert_eq!(router.route_slot(&piggy, &StackSplitClocks::default(), &mut q), 1);
+        assert_eq!(router.route_slot(&safe, &StackSplitClocks::default(), &mut q), 1);
+        assert_eq!(clear_kinds(&mut q).len(), 2);
     }
 
     #[test]

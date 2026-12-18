@@ -120,8 +120,9 @@ pub fn inv_sort_record(pending_actions: bool) -> PlayerLocalCommand {
 }
 
 /// The kind 23 record (`CLEAR_NEW_AND_SHINY`, plan 71 9e follow-up, user answer 2): the hover clear of `newAndShiny` on the owner's
-/// inventory slot `slot` in `context` (0 or 2). `ints` are the context, the slot and the facts word (`ClearWord`: bit 0 pending).
-/// The router sends it only on a hovered tick whose item has the flag, and never while pending actions hold.
+/// inventory slot `slot` in `context` (0 or 2), or the open chest or bank slot (context 3, 4 or 32). `ints` are the context, the slot
+/// and the facts word (`ClearWord`: bit 0 pending). The router sends it only on a hovered tick whose item has the flag, and never
+/// while pending actions hold.
 pub fn clear_new_record(context: i32, slot: i32, pending: bool) -> PlayerLocalCommand {
     record(PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY, [context, slot, ClearWord { pending }.encode()])
 }
@@ -534,6 +535,12 @@ mod tests_clear_new {
         let p = clear_new_record(0, 0, true);
         assert_eq!({ p.ints }, [0, 0, 1]);
         assert_eq!(ClearWord::decode(p.ints[2]), Some(ClearWord { pending: true }));
+        // The chest (3), the bank (4) and the void vault (32) round trip the same way: context, slot, word.
+        for (context, slot) in [(3, 0), (3, 39), (4, 17), (32, 39)] {
+            let c = clear_new_record(context, slot, false);
+            assert_eq!(({ c.kind }, { c.ints }), (PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY, [context, slot, 0]), "context {context} slot {slot}");
+            assert_eq!(ClearWord::decode(c.ints[2]), Some(ClearWord { pending: false }));
+        }
         // The record is wired: the sim's input carries it and the registry row is kind 23.
         let input = PlayerLocalInput { command_count: 1, commands: [r, Default::default(), Default::default(), Default::default()], ..Default::default() };
         assert!(input.has_command(PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY));

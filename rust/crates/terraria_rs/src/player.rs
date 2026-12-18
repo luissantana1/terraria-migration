@@ -1614,7 +1614,7 @@ pub const SLOT_FX_SET_POWER: i32 = 21;
 /// (`player/sacrifice_cmd.rs`). The managed side re-checks the sacrifice slot and calls `Main.CreativeMenu.SacrificeItem`. Number 22.
 pub const SLOT_FX_SACRIFICE: i32 = 22;
 /// Op 23 (plan 71 9e follow-up, 2026-12-17): the hover clear of `newAndShiny` (`inv[slot].newAndShiny = false`) after the native checks.
-/// i2 the context (0 or 2), i3 the slot (0..=57). The managed side re-checks pending actions and writes the managed `Item`
+/// i2 the context (0, 2, 3, 4 or 32), i3 the slot. The managed side re-checks the open container, pending actions and writes the managed `Item`
 /// (`player/clear_new_cmd.rs`). Number 23.
 pub const SLOT_FX_CLEAR_NEW_AND_SHINY: i32 = 23;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
@@ -1888,8 +1888,8 @@ pub const PLAYER_LOCAL_CMD_SET_POWER: u16 = 21;
 /// Kind 22 `SACRIFICE` (plan 70 8g, 2026-12-16), run as entry [`PLAYER_ENTRY_SACRIFICE`]. `ints[0]` the item type, `ints[1]` the count to
 /// sacrifice, `ints[2]` the facts word of `player/sacrifice_cmd.rs` (`SacrificeWord`). No input bit.
 pub const PLAYER_LOCAL_CMD_SACRIFICE: u16 = 22;
-/// Kind 23 `CLEAR_NEW_AND_SHINY` (plan 71 9e follow-up, 2026-12-17), run as entry [`PLAYER_ENTRY_CLEAR_NEW_AND_SHINY`]. `ints[0]` the context (0 or 2),
-/// `ints[1]` the slot (0..=57), `ints[2]` the facts word of `player/clear_new_cmd.rs` (`ClearWord`: bit 0 pending). No input bit.
+/// Kind 23 `CLEAR_NEW_AND_SHINY` (plan 71 9e follow-up, 2026-12-17; chests and banks 2026-12-18), run as entry [`PLAYER_ENTRY_CLEAR_NEW_AND_SHINY`].
+/// `ints[0]` the context (0 or 2: slot 0..=57; 3 chest, 4 bank, 32 void vault: slot 0..=39), `ints[1]` the slot, `ints[2]` the facts word of `player/clear_new_cmd.rs` (`ClearWord`: bit 0 pending). No input bit.
 pub const PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY: u16 = 23;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;

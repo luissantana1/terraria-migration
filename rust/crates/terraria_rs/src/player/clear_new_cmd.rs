@@ -12,15 +12,17 @@
 //! (`PlayerSlotCalls.cs`, `SlotCall.ClearNewAndShiny`), the same shape as ops 20-22: it re-checks the state and writes the managed
 //! `Item`. The sim does the native checks (the record's shape, the facts, multiplayer, the local player, pending actions).
 //!
-//! Layout (`ints`): `ints[0]` the context (0 inventory grid or 2 ammo: the owner's inventory, as the click router routes),
-//! `ints[1]` the slot (0..=57, `Player.inventory`), `ints[2]` the facts word ([`ClearWord`]: bit 0 `pending`, the sender's
+//! Layout (`ints`): `ints[0]` the context, `ints[1]` the slot, `ints[2]` the facts word ([`ClearWord`]: bit 0 `pending`, the sender's
 //! `Main.LocalPlayerHasPendingInventoryActions()`; bits 1..=30 reserved, a negative word or a reserved bit is malformed).
 //! The client sends the record only on a hovered tick where the slot's item has `newAndShiny` (see `trs_client::click_router`);
 //! the executor does not need the flag itself (writing 0 over 0 is the same).
 //!
 //! Output: ONE op, CALL 866 op 23 (`SLOT_FX_CLEAR_NEW_AND_SHINY`): i2 the context, i3 the slot. Declines (nothing yielded) for
 //! every other verdict. Multiplayer (`netMode != 0`) declines until step 13 (decision 113), like kinds 16-22. Contexts other than
-//! 0 and 2 (armour, bank, chests) are malformed here; the vanilla clear for them is not wired (gap, see the status section).
+//! 0 and 2 (the owner's inventory: slots 0..=57), 3 (the open chest `Main.chest[player.chest]`), 4 (the open bank: `player.chest`
+//! -2, -3 or -4) and 32 (the void vault: `player.chest` -5): slots 0..=39. Every other context is malformed. ItemSlot.LeftClick and
+//! RightClick clear `newAndShiny` for every array (ItemSlot.cs 893, 1621); the C# executor checks that the container open in the
+//! context matches (`PlayerSlotCalls.cs`). Armour, dyes and the other arrays are not cleared here (a gap, see the status section).
 
 use super::*;
 
@@ -32,6 +34,19 @@ pub const P_CLEAR_NEW_AFTER: u16 = 1;
 
 /// The last inventory slot (`Player.inventory` has 58 slots, 0..=57).
 pub const LAST_SLOT: i32 = 57;
+
+/// The last slot of a chest or bank array (`Chest.item` has 40 slots by default; a world chest is resized only by a multiplayer
+/// message, which the managed executor declines here, so 0..=39 covers every container the snapshot shows: `CONTAINER_ROWS`).
+pub const CHEST_LAST_SLOT: i32 = 39;
+
+/// The last slot of `context` (see [`LAST_SLOT`] and [`CHEST_LAST_SLOT`]), or `None` for a context this entry does not clear.
+pub fn last_slot(context: i32) -> Option<i32> {
+    match context {
+        0 | 2 => Some(LAST_SLOT),
+        3 | 4 | 32 => Some(CHEST_LAST_SLOT),
+        _ => None,
+    }
+}
 
 const CLEAR_WORD_BITS: i32 = 0x1;
 
@@ -75,7 +90,7 @@ pub struct ClearFacts {
 /// The verdict, in this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClearVerdict {
-    /// A context other than 0 or 2, a slot outside 0..=57, or a negative or reserved-bit word.
+    /// A context other than 0, 2, 3, 4 or 32, a slot outside the context's range (0..=57 or 0..=39), or a negative or reserved-bit word.
     Malformed,
     /// `Main.netMode != 0`.
     Multiplayer,
@@ -92,7 +107,10 @@ pub fn clear_verdict(f: &ClearFacts) -> ClearVerdict {
     let Some(word) = f.word else {
         return ClearVerdict::Malformed;
     };
-    if !(f.context == 0 || f.context == 2) || !(0..=LAST_SLOT).contains(&f.slot) {
+    let Some(last) = last_slot(f.context) else {
+        return ClearVerdict::Malformed;
+    };
+    if !(0..=last).contains(&f.slot) {
         return ClearVerdict::Malformed;
     }
     if f.net_mode != 0 {
@@ -112,7 +130,7 @@ pub fn clear_record(context: i32, slot: i32, word: ClearWord) -> PlayerLocalComm
     PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY, reserved: 0, ints: [context, slot, word.encode()] }
 }
 
-/// CALL 866 op 23 (`SLOT_FX_CLEAR_NEW_AND_SHINY`): i2 the context, i3 the slot.
+/// CALL 866 op 23 (`SLOT_FX_CLEAR_NEW_AND_SHINY`): i2 the context, i3 the slot. The executor resolves the array from the context.
 pub fn clear_call(context: i32, slot: i32) -> Result<PlayerCommand, i32> {
     OutWriter::call(PLAYER_CALL_SLOT_FX).int(SLOT_FX_CLEAR_NEW_AND_SHINY).int(context).int(slot).build()
 }
@@ -203,9 +221,25 @@ mod clear_new_tests {
     }
 
     #[test]
+    fn a_record_clears_chest_and_bank_slots() {
+        for context in [3, 4, 32] {
+            for slot in [0, 17, 39] {
+                assert_eq!(clear_verdict(&ClearFacts { context, slot, ..ok() }), ClearVerdict::Clear, "context {context} slot {slot}");
+            }
+        }
+        assert_eq!(clear_verdict(&ClearFacts { context: 3, slot: 40, ..ok() }), ClearVerdict::Malformed, "a chest has slots 0..=39");
+        assert_eq!(clear_verdict(&ClearFacts { context: 4, slot: 57, ..ok() }), ClearVerdict::Malformed, "a bank has slots 0..=39");
+        assert_eq!(clear_verdict(&ClearFacts { context: 32, slot: -1, ..ok() }), ClearVerdict::Malformed);
+        assert_eq!(last_slot(0), Some(57));
+        assert_eq!(last_slot(3), Some(39));
+        assert_eq!(last_slot(32), Some(39));
+        assert_eq!(last_slot(1), None);
+    }
+
+    #[test]
     fn malformed_contexts_slots_and_words() {
         assert_eq!(clear_verdict(&ClearFacts { word: None, ..ok() }), ClearVerdict::Malformed);
-        for context in [1, 3, 4, 32, -1] {
+        for context in [1, 5, 8, 29, 33, -1] {
             assert_eq!(clear_verdict(&ClearFacts { context, ..ok() }), ClearVerdict::Malformed, "context {context}");
         }
         assert_eq!(clear_verdict(&ClearFacts { slot: -1, ..ok() }), ClearVerdict::Malformed);
@@ -221,6 +255,7 @@ mod clear_new_tests {
         // Order: malformed first, then multiplayer, then the local check, then pending.
         assert_eq!(clear_verdict(&ClearFacts { slot: 99, net_mode: 1, ..ok() }), ClearVerdict::Malformed);
         assert_eq!(clear_verdict(&ClearFacts { net_mode: 1, local: false, ..ok() }), ClearVerdict::Multiplayer);
+        assert_eq!(clear_verdict(&ClearFacts { context: 3, net_mode: 1, ..ok() }), ClearVerdict::Multiplayer, "a chest declines in multiplayer too");
         assert_eq!(clear_verdict(&ClearFacts { local: false, word: Some(ClearWord { pending: true }), ..ok() }), ClearVerdict::NotLocal);
     }
 
@@ -259,7 +294,12 @@ mod clear_new_tests {
         let (st, state, _) = run(0, 5, 0, other, PlayerWorldInput { my_player: 0, ..Default::default() });
         assert_ne!(st, 0, "another player's record declines");
         assert_ne!({ state.phase }, P_CLEAR_NEW_AFTER);
-        let (st, _, _) = run(1, 5, 0, PlayerRecord::default(), PlayerWorldInput::default());
-        assert_ne!(st, 0, "a context outside 0 and 2 declines");
+        let (st, state, _) = run(1, 5, 0, PlayerRecord::default(), PlayerWorldInput::default());
+        assert_ne!(st, 0, "a context outside 0, 2, 3, 4 and 32 declines");
+        assert_ne!({ state.phase }, P_CLEAR_NEW_AFTER);
+        let (st, state, c) = run(4, 39, 0, PlayerRecord::default(), PlayerWorldInput::default());
+        assert_eq!(st, 0, "a bank slot yields op 23");
+        assert_eq!({ c.ints }[..4], [PLAYER_CALL_SLOT_FX, SLOT_FX_CLEAR_NEW_AND_SHINY, 4, 39]);
+        assert_eq!({ state.phase }, P_CLEAR_NEW_AFTER);
     }
 }
