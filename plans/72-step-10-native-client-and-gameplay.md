@@ -2009,3 +2009,59 @@ a quiet machine: owed to the user). The existing inventory fixture compares (gri
 (c) the reforge slot source (`reforgeItem`, decision 6) and the guide slot (`guideItem`, a client static: a new client-kept value); (d) the banner
 claim window's state (caller or client-kept) and the claimable-banner data source (item 4); (e) the crafting window's `visible` (decision 7: caller or
 client-kept); (f) the world chest index for kind 8 and kind 23 (not in the snapshot; the sim's `player.chest` value must be sent or read).
+
+## v60 and kind 24 status
+
+Build agent (Haiku), 2026-12-18. Commits: e326628 (kind 24 HOTBAR_SELECT), 0f066b5 (snapshot v60), b0388c9 (sound table refresh),
+ef43128 (live driver, step 1), 31f2ca4 (sound source hash, step 2). No push, no usage calls.
+
+**Snapshot v60 layout (final)**
+- UI section: `UI_REFORGE_AT = UI_INVASION_AT + 21`. Reforge ItemRow 268 B, list 14.
+- Guide ItemRow 268 B, list 15, at +268 after the reforge row.
+- i32 open chest index at +536: -1 none, 0..7999 world chest, -2..-5 bank.
+- `UI_RECORD_AT` follows. UI fixed part 4,833 B (was 4,293). Worst case 31,033 B. `SNAP_VERSION` 60.
+
+**Kind 24 HOTBAR_SELECT (command kind 24)**
+- Entry 918, CALL 866 op 24 (`SLOT_FX_HOTBAR_SELECT`). Unit 57, inside its 16 slots (912..927).
+- Record ints: `[slot 0..9, reserved 0, facts word]`. Facts bit 0 = `hbLocked`; a negative word or a reserved bit is malformed.
+- Verdict order: Malformed, Multiplayer, NotLocal, Locked, Select. Multiplayer declines until step 13: a recorded VANILLA DIFFERENCE
+  (vanilla selects in multiplayer too; here the click does nothing in multiplayer).
+- Op 24 sets the managed `Main.player[myPlayer].changeItem = slot`. The managed consumer is Player.cs 25279.
+
+**Live driver (step 1, `ef43128`)**
+- The first driver wrote the kind 24 record into `PlayerLocalInput.commands`. That premise was wrong: the native tick reads the
+  channel only for the hotbar-lock toggle (kind 1, `has_command`) and the chest records (kind 8). Nothing dispatches entry 918 from
+  the channel, so the write was removed from `BuildInput`.
+- `HotbarDrive.Tick()` now runs from `SimHost.BeginTick` and calls `PlayerBridge.RunEntry(p, 918, args)`, the way
+  `RunChestButton` runs its entry. Its own counter schedules the events (`Main.GameUpdateCount` starts at 65536 in the headless run).
+- Fixed a crash: `PlayerEntry.Slots` was 912, so entry 918 indexed past the native-count arrays (IndexOutOfRange at tick 20).
+  It is now 928, equal to Rust `PLAYER_ENTRY_SLOTS`.
+- Live run (`reports/hotbar-live/`, slot 3, 130 ticks, `run4.txt` / `run-server-751816.log`): no crash. All five sends DECLINED:
+  `netMode 2`, `myPlayer 255`, declined count 1 to 5. The headless server has no local player, so the verdict is Multiplayer
+  (and NotLocal). The rules are followed (no write, no change to the selection), but the Select path (slot 3 at tick 20) was NOT
+  exercised. The Locked, Malformed and tick-60 results are not separately observed (all five declines look the same from the log).
+- Not switched to a direct native record write: the blocker is the verdict's local-player check, not the managed write. A direct
+  record write would still decline in multiplayer.
+- Needed to finish the live test: a run with a local player (netMode 0 and a real `myPlayer`), e.g. the client host path. Owed to the next pass.
+
+**Gates for v60 (`reports/tmp-60-gate/gates.status`, CHAIN_60_DONE)**
+- 73 lines `exit=0`. `saves-diff exit=0` (`saves-diff.txt` is empty: no change to the sandbox originals or the real world files).
+  `leftover-servers=0`.
+- Two `--check` failures inside the chain, both fixed afterwards: `check-gen-sound-effects.py` (stale source hash; fixed in b0388c9 and
+  again in 31f2ca4), `check-gen-world-tables.py` (rerun `check-gen-world-tables-rerun.txt`: "tables.rs matches the dump").
+- Rewriter dry runs (no `--apply`): all exit 0. Server: audio-trace would apply 8 hooks in 2 files; the other modes already applied
+  or already present (0 edits). Host: audio-trace 0 hooks; the rest already applied or present.
+- Culture: `gen-culture-collation.sh` exit 0 (396,337 bytes; 6,996 base exceptions; 2,709 l2/l3 entries; 50 prolong entries);
+  `culture-cmp` exit 0 (byte-equal to the stored copy). The collation bin is gitignored.
+- Map colour tables: `map-compare` exit 0, `SUMMARY total mismatches: 0`.
+- Oracle sweeps and negatives (ui-sweep, sweep, pulse, bank, cfx, stations, coins, shop, chest, smart-cursor-drive): all exit 0 and
+  each world check equals its expected hash. I read the exit codes and the world checks; the per-run compare verdicts were not
+  re-read in this pass.
+- Vacuous: the bank fixture (`sweep-bank-fixture`) runs with no bank content to compare, so it does not prove the bank path.
+- NOT RUN: the doc tests; `trs_render_vk` (needs a GPU environment).
+
+**Owed**
+- Readers of the three new fields (reforge, guide, chest index) in `trs_ui` and `trs_client`: the next 10a.6 pass does them.
+- `route_hotbar_click` has no caller.
+- `gen-mount-data` needs a probe dump log.
+- The live Select, Locked and Malformed verdicts (needs a local player, see above).
