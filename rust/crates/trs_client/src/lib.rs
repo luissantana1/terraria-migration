@@ -19,6 +19,7 @@ pub mod input_feed;
 pub mod input_harness;
 pub mod item_inputs;
 pub mod lights;
+pub mod loading;
 pub mod native_world;
 pub mod npc_ported_draw;
 pub mod npcs;

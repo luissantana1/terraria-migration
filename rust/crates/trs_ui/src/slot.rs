@@ -913,14 +913,15 @@ mod coin_draw_tests {
 
     #[test]
     fn coin_draw_fits_a_large_frame_to_the_size_limit() {
-        // A synthetic 64 x 512 sheet (not an extracted size): the frame is 64 x 64, width <= height is false -> fit = limit / width = 0.5.
-        let (mut batch, assets) = setup("Images/Coin_0", 64, 512);
+        // The real Coin_0 (12 x 112, read through trs_assets; the old 64 x 512 fixture was not a real size): an 8-frame
+        // column, so the frame is 12 x 14 and fits the limit at scale 1.0.
+        let (mut batch, assets) = setup("Images/Coin_0", 12, 112);
         let s = draw_item_coin(&mut batch, &assets, 71, 0, [0.0, 0.0], 1.0, 32.0, [255, 255, 255, 255], 0, 255, [0, 0, 0], 1.0).unwrap();
-        assert_eq!(s, 0.5);
+        assert_eq!(s, 1.0);
         let (src, _, _, origin, scale, _) = texture_call(&batch, 0);
-        assert_eq!(src, Some([0, 0, 64, 64]));
-        assert_eq!(origin, [32.0, 32.0]);
-        assert_eq!(scale, [0.5, 0.5]);
+        assert_eq!(src, Some([0, 0, 12, 14]));
+        assert_eq!(origin, [6.0, 7.0]);
+        assert_eq!(scale, [1.0, 1.0]);
     }
 
     #[test]
@@ -1085,7 +1086,7 @@ mod link_point_draw_tests {
 
     fn fonts() -> std::rc::Rc<TextFonts> {
         let mut a = Assets::new();
-        let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+        let glyph = a.add("Images/UI/Glyphs_0", 700, 84);
         let entries = (0..5)
             .map(|_| {
                 let mut glyphs = HashMap::new();

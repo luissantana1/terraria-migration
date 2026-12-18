@@ -150,7 +150,7 @@ mod tests {
 
     fn empty_fonts(a: &mut Assets) -> std::rc::Rc<TextFonts> {
         use std::collections::HashMap;
-        let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+        let glyph = a.add("Images/UI/Glyphs_0", 700, 84);
         let entries = (0..5)
             .map(|_| {
                 let mut glyphs = HashMap::new();

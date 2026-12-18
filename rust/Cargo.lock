@@ -509,6 +509,7 @@ dependencies = [
  "trs_assets",
  "trs_audio",
  "trs_input",
+ "trs_lang",
  "trs_platform",
  "trs_present",
  "trs_render",

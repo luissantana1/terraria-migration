@@ -644,7 +644,7 @@ const CURSOR_SIZES: [(u32, u32); 18] = [
 /// of the assets, so the text draws record glyph runs.
 pub fn fonts(a: &mut Assets) -> Rc<TextFonts> {
     let page = a.add("Font/Synthetic/0", 64, 64);
-    let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+    let glyph = a.add("Images/UI/Glyphs_0", 700, 84);
     let entries = (0..5)
         .map(|_| {
             let mut glyphs = std::collections::HashMap::new();

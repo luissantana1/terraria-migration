@@ -402,7 +402,7 @@ pub(crate) mod test_support {
             ("Images/UI/CharCreation/CategoryPanelHighlight", 44, 44),
             ("Images/UI/CharCreation/SmallPanel", 36, 36),
             ("Images/UI/CharCreation/SmallPanelBorder", 36, 36),
-            ("Images/UI/CharCreation/Separator1", 6, 6),
+            ("Images/UI/CharCreation/Separator1", 6, 4),
             ("Images/UI/CharCreation/Separator2", 6, 6),
             ("Images/UI/CharCreation/ClothStyleMale", 30, 30),
             ("Images/UI/CharCreation/ClothStyleFemale", 30, 30),

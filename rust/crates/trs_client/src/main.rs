@@ -11,7 +11,10 @@
 //! - `TRS_EXIT_AFTER_SECS=s`     quit after s seconds
 //! - `TRS_TEST_RESIZE=1`         scripted resize, minimize and restore
 //! - `TRS_CONTENT=path`          the Terraria install or its `Content` folder (default: the port's own copy made by
-//!                               `trs-extract-assets`, then the usual Steam paths)
+//!                               `trs-extract-assets`, then the usual Steam paths). Also: the content loading state runs by
+//!                               default (vanilla's LoadContent order, the splash each frame; plan 72, 10a.3); `TRS_CONTENT=0`
+//!                               turns it off
+//! - `TRS_SPLASH=quick`          vanilla's quick splash timings; `TRS_SPLASH_SET=n` the splash set 1-10 (default 1)
 //! - `TRS_LOAD=tiles,walls`      stream these `Images/` sheet groups (or file-name prefixes) and show them
 //! - `TRS_EXIT_WHEN_LOADED=s`    quit s seconds after everything requested is loaded
 //! - `TRS_WORLD=path.wld`        draw this world (read-only); arrow keys pan, `=` / `-` or the wheel zoom (1-2×)
@@ -131,6 +134,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     if let Some(spec) = env("TRS_LOAD") {
         content.request_groups(&spec);
     }
+    // Plan 72, 10a.3: the content loading state (on by default; TRS_CONTENT=0 turns it off).
+    let mut loader = trs_client::loading::Loader::from_env(&content);
     let mut world = match env("TRS_WORLD") {
         Some(path) => {
             let t = Instant::now();
@@ -292,6 +297,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
 
         content.pump(&mut renderer);
         let (dw, dh) = platform.drawable_size();
+        // Plan 72, 10a.3: while the loading state runs, the frame is the splash only (vanilla's DrawSplash, one step per frame).
+        if let Some(l) = loader.as_mut().filter(|l| l.active()) {
+            let mut splash: Vec<trs_render::Sprite> = Vec::new();
+            l.frame(&mut content, &mut renderer, (dw, dh), &mut splash);
+            for line in l.report.lines.drain(..) {
+                eprintln!("[client] {line}");
+            }
+            renderer.render(&trs_render::Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &splash, misc: &[], screen: &[] })?;
+            last_frame = Some(Instant::now());
+            limiter.wait();
+            continue;
+        }
         sprites.clear();
         // The vertex strips of the projectile layer (plan 69, 7g4 s4; TRS_PROJ=1): none when the layer is off.
         let mut proj_misc: Vec<trs_client::projectiles::MiscOwned> = Vec::new();

@@ -585,7 +585,7 @@ pub(crate) mod tests {
 
     /// Five empty fonts (no glyphs): the layout tests measure no text.
     pub(crate) fn empty_fonts(a: &mut Assets) -> Rc<TextFonts> {
-        let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+        let glyph = a.add("Images/UI/Glyphs_0", 700, 84);
         let entries = (0..5)
             .map(|_| {
                 let mut glyphs = HashMap::new();
@@ -615,14 +615,14 @@ pub(crate) mod tests {
         for n in ["Images/UI/Bestiary/Button_Border", "Images/UI/Bestiary/Button_Wide_Border", "Images/UI/Bestiary/Button_Search_Border"] {
             a.add(n, 32, 32);
         }
-        a.add("Images/UI/PanelBackground", 16, 16);
-        a.add("Images/UI/PanelBorder", 16, 16);
-        a.add("Images/ColorBar", 8, 8);
+        a.add("Images/UI/PanelBackground", 28, 28);
+        a.add("Images/UI/PanelBorder", 28, 28);
+        a.add("Images/ColorBar", 178, 16);
         a.add("Images/MagicPixel", 1, 1);
-        a.add("Images/UI/Scrollbar", 20, 20);
-        a.add("Images/UI/ScrollbarInner", 6, 6);
-        a.add("Images/UI/CharCreation/Separator1", 8, 2);
-        a.add("Images/UI/Bestiary/Icon_Locked", 16, 16);
+        a.add("Images/UI/Scrollbar", 20, 16);
+        a.add("Images/UI/ScrollbarInner", 20, 16);
+        a.add("Images/UI/CharCreation/Separator1", 6, 4);
+        a.add("Images/UI/Bestiary/Icon_Locked", 24, 34);
         let fonts = empty_fonts(&mut a);
         a.set_fonts(fonts);
         a

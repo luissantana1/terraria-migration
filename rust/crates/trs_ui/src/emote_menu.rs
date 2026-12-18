@@ -623,8 +623,8 @@ mod tests {
 
     fn assets() -> Assets {
         let mut a = Assets::new();
-        a.add("Images/UI/Scrollbar", 20, 100);
-        a.add("Images/UI/ScrollbarInner", 20, 20);
+        a.add("Images/UI/Scrollbar", 20, 16);
+        a.add("Images/UI/ScrollbarInner", 20, 16);
         a
     }
 

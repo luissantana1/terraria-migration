@@ -788,7 +788,7 @@ mod tests {
 
     fn setup() -> (UiBatch, Assets) {
         let mut assets = Assets::new();
-        let glyph = assets.add("Images/UI/Glyphs_0", 1, 1);
+        let glyph = assets.add("Images/UI/Glyphs_0", 700, 84);
         add_inventory_icon_textures(&mut assets);
         assets.set_fonts(fonts(glyph));
         let mut batch = UiBatch::new();

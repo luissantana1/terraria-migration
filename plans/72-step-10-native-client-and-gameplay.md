@@ -986,3 +986,108 @@ with `TRS_CENSUS=1`.)
 
 **Answered 2026-12-18** (see `## Answered by the user 2026-12-18`, owner-census answers (a)-(c)): 1 managed fallback kept;
 2 counters not added, 10b-11 sized from the source instead; 3 kept (695-703 stay in 10b-8, sized in 5b row `10b-8t`).
+
+## 10a.3 status
+
+Built compile-only, 2026-12-18 (Haiku build agent, part 2 of the batch that also closed the owner-census answers in 83331c1).
+No window run (not required), no snapshot bump, no new client-kept value, no input bit, no command kind. Nothing under
+`csharp/`, `tools/` or `server/` touched. Commit: see the local log (`10a.3:`).
+
+**Files**
+- `rust/crates/trs_client/src/loading.rs` (new): the loading state. `VANILLA_STEPS` (Shaders, Splash, Music, Fonts, Sounds,
+  Lang, Culture, in vanilla's order with the cites), `splash_alpha` (vanilla's `DrawSplash` fade, normal and quick timings),
+  `flower_frame` (the sunflower, `DrawSplash_LoadingFlower`), `Loader` (one step per frame, the splash drawn every frame
+  as the only frame until it finishes, the `Localization` the Lang step loads, the report lines). 6 tests.
+- `rust/crates/trs_client/src/content.rs`: fonts by request (`request_font`, `font(i)`, `fonts_done`; index 0 is
+  `Fonts/Mouse_Text`, the font `draw_text` uses; the atlas pages are keyed by (font, page)); `texture_dims` (unpadded size of
+  an uploaded sheet, recorded at upload); `installed`, `has_file`, `failed_key`.
+- `rust/crates/trs_client/src/main.rs`: `Loader::from_env` after the `TRS_LOAD` request; in the frame, after `content.pump`, the
+  loading frame replaces the world and the layers while it runs (`continue` after the splash render). Header lines for
+  `TRS_CONTENT`, `TRS_SPLASH`, `TRS_SPLASH_SET` updated.
+- `rust/crates/trs_client/Cargo.toml`, `rust/Cargo.lock`: `trs_lang` dependency (the English tables; no other crate changed).
+- `rust/crates/trs_client/src/lib.rs`: `pub mod loading;`.
+- `rust/crates/trs_client/tests/content_inventory.rs` (new): the inventory. It reads `pristine/Terraria` at test time (nothing
+  derived from the game is committed), finds every `LoadAsset<T>(` and `Request<T>(` site (721), checks the literal keys
+  against the content folder (515 of 515 resolve), checks that the C# client's literal fonts and effects are exactly
+  `FONT_KEYS` and `SHADER_KEYS`, and checks the pattern groups. Skipped without the pristine tree or a content folder.
+- `rust/crates/trs_assets/src/root.rs`: `data_dir()` (`$TRS_DATA` or `terraria-rs` under the platform data folder); the owned
+  content folder is `data_dir()/Content`, as before.
+- `rust/crates/trs_assets/examples/key_sizes.rs` (new): prints the real size of each texture key (`cargo run --release -p
+  trs_assets --example key_sizes -- <keys>`); the source of the item 16 sizes below.
+- `rust/crates/trs_ui/tests/fixture_sizes.rs` (new): the 19 real sizes of item 16 checked against the install (skipped without
+  a content folder).
+- Owed item 16 (`rust/crates/trs_ui/src/*.rs`, 20 files): 65 fixture `add(...)` and tuple sizes set to the real sizes (Glyphs_0
+  1x1 to 700x84, Coin_0 64x512 to 12x112 (the list in `crafting.rs` now adds Coin_0 on its own line), ColorBar, Achievements
+  528 to 1054x1186, Achievement_Borders, Achievement_Categories, Bestiary Icon_Locked, Separator1, PanelBackground and
+  PanelBorder 16 to 28, Scrollbar 20x16, ScrollbarInner 20x16, IconSizeSmall 32x32). `achievements_menu.rs` 211 keeps its
+  32x32 toggle frame (a frame cut of the sheet, not a texture size). `InfoIcon_13` was already 18x18 in `tests/inworld2.rs`.
+  `slot.rs` `coin_draw_fits_a_large_frame_to_the_size_limit` used a synthetic 64x512 coin: rewritten to the real Coin_0
+  (frame 12x14, fit 1.0, origin 6,7); the synthetic large-frame case has no real-size equivalent.
+
+**Asset coverage (the inventory test, 721 request sites in the C# client)**
+
+| Class | Sites | Streamable by `trs_assets` | Finding |
+|---|---|---|---|
+| Texture2D, literal key | 507 | yes, all 507 resolve in the content folder | none |
+| Texture2D, `"prefix" + n` pattern | 103 | 100 yes | 3 groups have no file in the install: `Images/Female_Body_*` (AssetInitializer 468), `Images/Armor_Body_*` (472), `Images/Armor_Arm_*` (480). Vanilla requests them through `LoadAsset` with mode 0; the port treats them as absent, not as an error (the vanilla failure path was not traced) |
+| Texture2D, runtime path (mods, bestiary and profile images, resource sets, tile paint, minimap frame sets, group option icons) | 98 | yes, through `Content::texture` on demand | the key is data, so it is not checked statically; the minimap frame sets are folders (`Images/UI/Minimap/<name>/...`) |
+| DynamicSpriteFont, literal | 5 | yes (`Font::from_xnb`), all 5 resolve (Mouse_Text, Item_Stack, Death_Text, Combat_Text, Combat_Crit) | the client draws with Mouse_Text only; the other four load and wait, nothing draws them yet |
+| Effect, literal | 3 (PixelShader, TileShader, ScreenShader) | no: `trs_assets` has no FXB reader | not read by the loading state: checked present, reported. The Rust renderer has its own shaders (trs_render_vk). A finding for the user: any vanilla shader that the port does not reproduce is not covered by the content path |
+| SoundEffect, runtime path | 1 (`Audio/LegacySoundPlayer.cs` 360) | yes (`Sound::from_xnb`) | the effect table (8h) names the sounds; loaded on demand by the audio driver (10a.10) |
+| generic `T` | 4 (AssetInitializer 955, 958; MinimapFrameTemplate 43, 46) | yes (the caller's type is Texture2D) | none |
+| XACT wave bank and music cues | not an `Asset<` request | yes (`trs_assets::xact`, 8h) | owned by 10a.10 |
+
+**What the loading state does, step by step (`VANILLA_STEPS`)**
+1. Shaders: the three effect files are checked present; nothing read.
+2. Splash: `Splash_<set>_0..2` and `Images/UI/Sunflower_Loading` requested through `Content::texture` and waited for. Vanilla
+   also requests `Splash_1`, `logo_n`, `ResonanceArray` and `Item_75`; the splash draw does not use them, so they are not requested.
+3. Music: nothing (the audio driver's, 10a.10).
+4. Fonts: the five sprite fonts requested and waited for.
+5. Sounds and textures: on demand (no preload).
+6. Lang: `trs_lang::data::load_english` on `data_dir()/lang/en-US` (`tools/gen-lang-data.sh`); a failure is reported and the
+   text keys stay as keys.
+7. Culture: `set_active_culture(English)`; the compare tables are built into `trs_ui` when `culture_collation.bin` was present at build time.
+The state finishes when the steps are done, the splash has passed vanilla's `n5` frame (620 at the normal timing), and the
+splash textures and the loaded sheets have arrived. Without an install it finishes at once with a message.
+
+**Frame and splash (`DrawSplash`).** Back image at the cover scale, centred; tree at the bottom right at the fit scale; front
+centred at the fit scale; the sunflower at `(W/2, H - 50 * k)` with `k = max(1, W/1920, H/1200)`, drawn after ten seconds or while
+the content is still loading (vanilla's `num == 1`). The fade: vanilla's counts (`n3`..`n6` = 90, 410, 620, 60 normal; 0, 75, 200, 75
+quick) and the quartic fade-in. The splash is 0 alpha after `n5` until the content is ready, as in vanilla.
+
+**Defaults and switches**
+- `TRS_CONTENT` (unset or a path): the loading state runs. `TRS_CONTENT=0` or `off` turns it off (the client goes straight to the
+  frame, as before). This changes the default: a linked or scripted run now shows the splash for at least 620 frames (about 10 s at
+  60 Hz) before the world. See decision 1.
+- `TRS_SPLASH=quick`, `TRS_SPLASH_SET=n` (1-10; default 1; vanilla picks at random).
+
+**Builds and tests**
+- `cargo build --release --offline --workspace`: clean (exit 0).
+- `cargo test --release --offline -p trs_client --lib`: 192 passed, 0 failed.
+- `cargo test --release --offline -p trs_client --test content_inventory -- --nocapture`: 2 passed (the finding counts above).
+- `cargo test --release --offline -p trs_ui --lib`: 1267 passed, 0 failed (before the item 16 change: 1256 passed, 11 failed; the
+  failures were the fixture sizes, now corrected; one test rewritten, see above). `--test fixture_sizes`, `--test widgets` and the
+  other `trs_ui` integration tests: all passed.
+- `cargo test --release --offline -p trs_assets --lib`: 39 passed, 0 failed.
+
+**Loading-frame timing: NOT MEASURED.** It needs a window run (not requested) for frame times. Headless, the step costs are not
+timed either (the asset thread's decode times are in `Content::report`, but no run was made). The plan 66 budget (33.3 ms per
+frame) is therefore unchecked for the loading state.
+
+**Decisions needed (user)**
+1. `TRS_CONTENT` default on: the splash follows vanilla's timing, which is about 10 s at 60 Hz before the first frame of the world.
+   Keep it (vanilla-like), or add a short default and keep the full timing for `TRS_SPLASH=vanilla`? Also: `TRS_CONTENT=0` is now the
+   off switch, so a path of `0` cannot be used.
+2. Textures are not preloaded: vanilla's `AssetInitializer.Load` requests about 500 textures at start-up; this port requests on demand.
+   Keep on demand (recommended; memory and frame-time safe), or preload the literal list during the splash (the inventory has the list)?
+3. The three effects (`PixelShader`, `TileShader`, `ScreenShader`) are checked and not read: confirm that the Rust shaders in
+   `trs_render_vk` cover them (no FXB reader is planned).
+4. Splash set: vanilla picks `Splash_n` at random from 1 to 10 and `logo_n`; the port uses set 1 unless `TRS_SPLASH_SET` is set.
+5. The English tables are loaded but nothing reads them yet (the text keys stay keys in every draw today); the culture tables are
+   compiled in from a local file that is gitignored, so a clean build uses the fallback compare.
+
+**UNKNOWN**
+- The loading state's frame times and the per-step asset times on a real window (not measured).
+- The vanilla draw of the splash against the port (no recorder scene exists for the splash; a visual check is the user's).
+- Whether the runtime-path texture requests (98 sites) all resolve (only checked when the data reaches them).
+- The four extra sprite fonts: their glyph metrics are not compared with vanilla (nothing draws them yet).

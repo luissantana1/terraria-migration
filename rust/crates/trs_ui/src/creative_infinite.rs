@@ -478,10 +478,10 @@ mod tests {
             assets.add(n, 28, 28);
         }
         assets.add("Images/UI/Bestiary/Button_Search_Border", 32, 32);
-        assets.add("Images/UI/PanelBackground", 16, 16);
-        assets.add("Images/UI/PanelBorder", 16, 16);
-        assets.add("Images/UI/Scrollbar", 20, 20);
-        assets.add("Images/UI/ScrollbarInner", 6, 6);
+        assets.add("Images/UI/PanelBackground", 28, 28);
+        assets.add("Images/UI/PanelBorder", 28, 28);
+        assets.add("Images/UI/Scrollbar", 20, 16);
+        assets.add("Images/UI/ScrollbarInner", 20, 16);
         assets.add("Images/MagicPixel", 1, 1);
         let window = tree.new_element("UICreativeInfiniteItemsDisplay", KIND_ELEMENT);
         {

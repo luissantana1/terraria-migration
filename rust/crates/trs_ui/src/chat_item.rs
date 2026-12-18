@@ -308,7 +308,7 @@ mod tests {
 
     /// Five empty fonts (no glyphs), as the crafting tests build them: the snippet with stack 1 draws no text.
     fn empty_fonts(a: &mut Assets) -> std::rc::Rc<TextFonts> {
-        let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+        let glyph = a.add("Images/UI/Glyphs_0", 700, 84);
         let entries = (0..5)
             .map(|_| {
                 let mut glyphs = std::collections::HashMap::new();

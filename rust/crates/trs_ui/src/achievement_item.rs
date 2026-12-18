@@ -256,16 +256,16 @@ mod tests {
 
     fn assets() -> Assets {
         let mut a = Assets::new();
-        a.add("Images/UI/Achievements", 528, 528);
-        a.add("Images/UI/Achievement_Borders", 40, 40);
+        a.add("Images/UI/Achievements", 1054, 1186);
+        a.add("Images/UI/Achievement_Borders", 72, 72);
         a.add("Images/UI/Achievement_InnerPanelTop", 8, 6);
         a.add("Images/UI/Achievement_InnerPanelBottom", 20, 12);
         a.add("Images/UI/Achievement_InnerPanelBottom_Large", 20, 14);
-        a.add("Images/UI/Achievement_Categories", 128, 64);
-        a.add("Images/ColorBar", 200, 8);
+        a.add("Images/UI/Achievement_Categories", 136, 68);
+        a.add("Images/ColorBar", 178, 16);
         a.add("Images/MagicPixel", 1, 1);
-        a.add("Images/UI/PanelBackground", 16, 16);
-        a.add("Images/UI/PanelBorder", 16, 16);
+        a.add("Images/UI/PanelBackground", 28, 28);
+        a.add("Images/UI/PanelBorder", 28, 28);
         a
     }
 
@@ -290,7 +290,7 @@ mod tests {
     fn fonts() -> std::rc::Rc<TextFonts> {
         use std::collections::HashMap;
         let mut a = Assets::new();
-        let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+        let glyph = a.add("Images/UI/Glyphs_0", 700, 84);
         let entries = (0..5)
             .map(|_| {
                 let mut glyphs = HashMap::new();

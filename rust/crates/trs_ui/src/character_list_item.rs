@@ -352,16 +352,16 @@ pub(crate) mod test_support {
     pub(crate) fn test_assets() -> Assets {
         let mut a = Assets::new();
         for (n, w, h) in [
-            ("Images/UI/PanelBackground", 16, 16),
-            ("Images/UI/PanelBorder", 16, 16),
+            ("Images/UI/PanelBackground", 28, 28),
+            ("Images/UI/PanelBorder", 28, 28),
             ("Images/UI/PlayerBackground", 59, 58),
             ("Images/UI/ButtonPlay", 22, 22),
             ("Images/UI/ButtonFavoriteActive", 22, 22),
             ("Images/UI/ButtonFavoriteInactive", 22, 22),
             ("Images/UI/ButtonRename", 22, 22),
             ("Images/UI/ButtonDelete", 22, 22),
-            ("Images/UI/Scrollbar", 20, 20),
-            ("Images/UI/ScrollbarInner", 6, 6),
+            ("Images/UI/Scrollbar", 20, 16),
+            ("Images/UI/ScrollbarInner", 20, 16),
             ("Images/UI/Divider", 8, 2),
             ("Images/UI/InnerPanelBackground", 24, 20),
             ("Images/Heart", 16, 16),
@@ -379,7 +379,7 @@ pub(crate) mod test_support {
 
     /// Five empty fonts (no glyphs): the layout tests measure no text.
     pub(crate) fn test_fonts(a: &mut Assets) -> std::rc::Rc<TextFonts> {
-        let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+        let glyph = a.add("Images/UI/Glyphs_0", 700, 84);
         let entries = (0..5)
             .map(|_| {
                 let mut glyphs = HashMap::new();

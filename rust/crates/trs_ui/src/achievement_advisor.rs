@@ -351,8 +351,8 @@ mod tests {
     fn assets() -> Assets {
         let mut a = Assets::new();
         for (n, w, h) in [
-            ("Images/UI/Achievements", 528, 528),
-            ("Images/UI/Achievement_Borders", 40, 40),
+            ("Images/UI/Achievements", 1054, 1186),
+            ("Images/UI/Achievement_Borders", 72, 72),
             ("Images/UI/Achievement_Borders_MouseHover", 44, 44),
             ("Images/UI/Achievement_Borders_MouseHoverThin", 44, 44),
         ] {

@@ -9,18 +9,28 @@ use trs_assets::stream::{AssetThread, Kind, Loaded};
 use trs_assets::{atlas, AssetRoot, Font, Placed, Texture};
 use trs_render::{DyeImageId, MiscImageId, Renderer, Sprite, TextureData, TextureId};
 
-const FONT_ID: u64 = u64::MAX;
+/// Request ids of the fonts start here (`FONT_BASE + index`); index 0 is `Fonts/Mouse_Text`, the font `draw_text` uses.
+const FONT_BASE: u64 = u64::MAX - 64;
+
+/// A font request: the key, and `None` while it is pending, `Some(None)` when it failed, `Some(Some(_))` when it is loaded.
+struct FontSlot {
+    key: String,
+    font: Option<Option<Font>>,
+}
 
 pub struct Content {
     thread: Option<AssetThread>,
     root: Option<Arc<AssetRoot>>,
-    font: Option<Font>,
-    font_pages: HashMap<u32, TextureId>,
+    fonts: Vec<FontSlot>,
+    /// Atlas pages of each font: keyed by (font index, page).
+    font_pages: HashMap<(usize, u32), TextureId>,
     /// Requested sheets by request id: key, then the texture once it arrives.
     sheets: Vec<(String, Option<TextureId>)>,
     /// Sheet index by key, for requests on demand ([`Content::texture`]).
     by_key: HashMap<String, usize>,
     arrived: usize,
+    /// The unpadded size of each uploaded sheet by key (the splash draws need it before the texture is drawn).
+    dims: HashMap<String, (u32, u32)>,
     failed: Vec<String>,
     decode_time: Duration,
     pub load_started: Option<Instant>,
@@ -43,17 +53,15 @@ impl Content {
             }
         };
         let thread = root.clone().map(AssetThread::spawn);
-        if let Some(t) = &thread {
-            t.request(FONT_ID, "Fonts/Mouse_Text", Kind::Font);
-        }
-        Self {
+        let mut content = Self {
             thread,
             root,
-            font: None,
+            fonts: Vec::new(),
             font_pages: HashMap::new(),
             sheets: Vec::new(),
             by_key: HashMap::new(),
             arrived: 0,
+            dims: HashMap::new(),
             failed: Vec::new(),
             decode_time: Duration::ZERO,
             load_started: None,
@@ -61,7 +69,35 @@ impl Content {
             glyphs: Vec::new(),
             dye_images: HashMap::new(),
             misc_images: HashMap::new(),
+        };
+        content.request_font("Fonts/Mouse_Text");
+        content
+    }
+
+    /// Requests a sprite font by its content key (`Fonts/Mouse_Text`), once; a font that is already requested keeps its
+    /// index. Returns the index; without an install the font stays pending and the text is not drawn.
+    pub fn request_font(&mut self, key: &str) -> usize {
+        if let Some(i) = self.fonts.iter().position(|f| f.key == key) {
+            return i;
         }
+        let i = self.fonts.len();
+        if let Some(t) = &self.thread {
+            t.request(FONT_BASE + i as u64, key, Kind::Font);
+        }
+        // With no install there is no thread: the font can never arrive, so it counts as failed.
+        let font = if self.thread.is_some() { None } else { Some(None) };
+        self.fonts.push(FontSlot { key: key.to_string(), font });
+        i
+    }
+
+    /// Every requested font has arrived or failed.
+    pub fn fonts_done(&self) -> bool {
+        self.fonts.iter().all(|f| f.font.is_some())
+    }
+
+    /// The loaded font at `index`, if it arrived.
+    pub fn font(&self, index: usize) -> Option<&Font> {
+        self.fonts.get(index)?.font.as_ref()?.as_ref()
     }
 
     /// `TRS_LOAD`: comma-separated groups of `Images/` sheets to stream (`tiles`, `walls`, or any file-name prefix such
@@ -108,14 +144,20 @@ impl Content {
         while let Some(r) = thread.poll() {
             self.decode_time += r.took;
             match r.result {
-                Ok(Loaded::Font(f)) if r.id == FONT_ID => {
+                Ok(Loaded::Font(f)) if r.id >= FONT_BASE => {
                     eprintln!("[client] font {}: {} glyphs, {} pages, {:?}", r.key, f.glyphs.len(), f.pages.len(), r.took);
-                    self.font = Some(*f);
+                    if let Some(slot) = self.fonts.get_mut((r.id - FONT_BASE) as usize) {
+                        slot.font = Some(Some(*f));
+                    }
                 }
                 Ok(Loaded::Texture(t)) => batch.push((r.id, t)),
                 Ok(_) => {}
                 Err(e) => {
-                    if r.id != FONT_ID {
+                    if r.id >= FONT_BASE {
+                        if let Some(slot) = self.fonts.get_mut((r.id - FONT_BASE) as usize) {
+                            slot.font = Some(None);
+                        }
+                    } else {
                         self.arrived += 1;
                     }
                     self.failed.push(format!("{}: {e}", r.key));
@@ -126,6 +168,8 @@ impl Content {
         for (id, t) in batch {
             self.arrived += 1;
             let data = TextureData { width: t.width, height: t.height, pad: atlas::PAD, rgba: t.rgba };
+            let key = self.sheets[id as usize].0.clone();
+            self.dims.insert(key, (t.width - 2 * atlas::PAD, t.height - 2 * atlas::PAD));
             match renderer.add_texture(data) {
                 Ok(tex) => self.sheets[id as usize].1 = Some(tex),
                 Err(e) => self.failed.push(format!("{}: {e}", self.sheets[id as usize].0)),
@@ -181,6 +225,27 @@ impl Content {
         None
     }
 
+    /// The unpadded size of the sheet `key` once it is uploaded.
+    pub fn texture_dims(&self, key: &str) -> Option<(u32, u32)> {
+        self.dims.get(key).copied()
+    }
+
+    /// An install (or the port's own copy) was found; without one nothing can be requested.
+    pub fn installed(&self) -> bool {
+        self.root.is_some()
+    }
+
+    /// The content has the file for `key` (`.xnb` added by the resolver), without reading it.
+    pub fn has_file(&self, key: &str) -> bool {
+        self.root.as_ref().is_some_and(|r| r.resolve(key).is_ok())
+    }
+
+    /// The request for `key` failed (a missing file or a bad decode); the report keeps the reason.
+    pub fn failed_key(&self, key: &str) -> bool {
+        let prefix = format!("{key}: ");
+        self.failed.iter().any(|f| f.starts_with(&prefix))
+    }
+
     /// Every requested sheet has arrived and is uploaded (or failed).
     pub fn loading_done(&self, renderer: &dyn Renderer) -> bool {
         self.arrived == self.sheets.len() && self.sheets.iter().all(|(_, t)| t.is_none_or(|t| renderer.texture_ready(t)))
@@ -213,12 +278,12 @@ impl Content {
     /// Text in the game's font with a dark border, as vanilla's `Utils.DrawBorderString` draws it (the four
     /// diagonal-free offsets, then the text). Font pages are added to the atlas the first time a glyph uses them.
     pub fn draw_text(&mut self, renderer: &mut dyn Renderer, text: &str, x: f32, y: f32, color: [f32; 4], out: &mut Vec<Sprite>) {
-        let Some(font) = &self.font else { return };
+        let Some(font) = self.fonts.first().and_then(|f| f.font.as_ref()).and_then(|f| f.as_ref()) else { return };
         font.layout(text, &mut self.glyphs);
         let border = [0.0, 0.0, 0.0, color[3]];
         for (dx, dy, c) in [(-2.0, 0.0, border), (2.0, 0.0, border), (0.0, -2.0, border), (0.0, 2.0, border), (0.0, 0.0, color)] {
             for g in &self.glyphs {
-                let tex = match self.font_pages.get(&g.page) {
+                let tex = match self.font_pages.get(&(0, g.page)) {
                     Some(t) => *t,
                     None => {
                         let page = &font.pages[g.page as usize];
@@ -226,7 +291,7 @@ impl Content {
                         let data = TextureData { width: padded.width, height: padded.height, pad: atlas::PAD, rgba: padded.rgba };
                         match renderer.add_texture(data) {
                             Ok(t) => {
-                                self.font_pages.insert(g.page, t);
+                                self.font_pages.insert((0, g.page), t);
                                 t
                             }
                             Err(_) => continue,

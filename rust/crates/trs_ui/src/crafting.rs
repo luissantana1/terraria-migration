@@ -545,7 +545,7 @@ mod tests {
 
     /// Five empty fonts (no glyphs): the hidden-window path draws no text.
     fn empty_fonts(a: &mut Assets) -> std::rc::Rc<TextFonts> {
-        let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+        let glyph = a.add("Images/UI/Glyphs_0", 700, 84);
         let entries = (0..5)
             .map(|_| {
                 let mut glyphs = HashMap::new();
@@ -561,10 +561,11 @@ mod tests {
 
     fn assets() -> Assets {
         let mut a = Assets::new();
-        for n in ["Images/Inventory_Back", "Images/Inventory_Back18", "Images/UI/Craft", "Images/Trash", "Images/Inventory_Back9", "Images/Inventory_Back7", "Images/Inventory_Back5", "Images/Inventory_Back2", "Images/Inventory_Back6", "Images/Inventory_Back19", "Images/Inventory_Back10", "Images/Inventory_Back13", "Images/Inventory_Back21", "Images/Inventory_Back15", "Images/Inventory_Back20", "Images/Coin_0"] {
+        for n in ["Images/Inventory_Back", "Images/Inventory_Back18", "Images/UI/Craft", "Images/Trash", "Images/Inventory_Back9", "Images/Inventory_Back7", "Images/Inventory_Back5", "Images/Inventory_Back2", "Images/Inventory_Back6", "Images/Inventory_Back19", "Images/Inventory_Back10", "Images/Inventory_Back13", "Images/Inventory_Back21", "Images/Inventory_Back15", "Images/Inventory_Back20"] {
             a.add(n, 52, 52);
         }
-        a.add("Images/UI/Glyphs_0", 1, 1);
+        a.add("Images/Coin_0", 12, 112);
+        a.add("Images/UI/Glyphs_0", 700, 84);
         a
     }
 

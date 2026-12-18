@@ -447,20 +447,20 @@ mod tests {
     fn assets() -> Assets {
         let mut a = Assets::new();
         for (n, w, h) in [
-            ("Images/UI/PanelBackground", 16, 16),
-            ("Images/UI/PanelBorder", 16, 16),
-            ("Images/UI/Scrollbar", 20, 100),
-            ("Images/UI/Achievement_Categories", 128, 64),
-            ("Images/UI/Achievements", 528, 528),
-            ("Images/UI/Achievement_Borders", 40, 40),
+            ("Images/UI/PanelBackground", 28, 28),
+            ("Images/UI/PanelBorder", 28, 28),
+            ("Images/UI/Scrollbar", 20, 16),
+            ("Images/UI/Achievement_Categories", 136, 68),
+            ("Images/UI/Achievements", 1054, 1186),
+            ("Images/UI/Achievement_Borders", 72, 72),
             ("Images/UI/Achievement_InnerPanelTop", 8, 6),
             ("Images/UI/Achievement_InnerPanelBottom", 20, 12),
             ("Images/UI/Achievement_InnerPanelBottom_Large", 20, 14),
-            ("Images/ColorBar", 200, 8),
+            ("Images/ColorBar", 178, 16),
             ("Images/MagicPixel", 1, 1),
             ("Images/UI/TextPanel", 16, 16),
-            ("Images/UI/Glyphs_0", 1, 1),
-            ("Images/UI/ScrollbarInner", 20, 20),
+            ("Images/UI/Glyphs_0", 700, 84),
+            ("Images/UI/ScrollbarInner", 20, 16),
             ("Images/UI/CharCreation/PanelGrayscale", 16, 16),
             ("Images/UI/CharCreation/CategoryPanelBorder", 16, 16),
             ("Images/UI/CharCreation/CategoryPanelHighlight", 16, 16),
@@ -492,7 +492,7 @@ mod tests {
     fn fonts() -> std::rc::Rc<TextFonts> {
         use std::collections::HashMap;
         let mut a = Assets::new();
-        let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+        let glyph = a.add("Images/UI/Glyphs_0", 700, 84);
         let entries = (0..5)
             .map(|_| {
                 let mut glyphs = HashMap::new();

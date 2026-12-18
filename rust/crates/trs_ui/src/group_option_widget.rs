@@ -143,7 +143,7 @@ mod tests {
 
     fn assets() -> Assets {
         let mut a = crate::creation_buttons::test_support::creation_assets();
-        a.add("Images/UI/WorldCreation/IconSizeSmall", 30, 30);
+        a.add("Images/UI/WorldCreation/IconSizeSmall", 32, 32);
         a
     }
 

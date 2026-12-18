@@ -170,7 +170,7 @@ mod tests {
 
     /// Five empty fonts (no glyphs): the tests draw no text (no buff time above 2 ticks, no handler text).
     fn fonts(a: &mut Assets) -> std::rc::Rc<TextFonts> {
-        let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+        let glyph = a.add("Images/UI/Glyphs_0", 700, 84);
         let entries = (0..5)
             .map(|_| {
                 let mut glyphs = HashMap::new();

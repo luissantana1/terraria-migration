@@ -116,8 +116,14 @@ impl AssetRoot {
 /// set, otherwise `terraria-rs/Content` under the platform's data folder (`$XDG_DATA_HOME` or `~/.local/share` on
 /// Linux, `~/Library/Application Support` on macOS, `%APPDATA%` on Windows). `None` when no home folder is known.
 pub fn owned_content_dir() -> Option<PathBuf> {
+    data_dir().map(|d| d.join("Content"))
+}
+
+/// The port's data folder (`$TRS_DATA`, else `terraria-rs` under the platform's data folder): `Content/` (the owned copy)
+/// and `lang/en-US` (the localisation tables, `tools/gen-lang-data.sh`) live under it.
+pub fn data_dir() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("TRS_DATA").filter(|p| !p.is_empty()) {
-        return Some(PathBuf::from(p).join("Content"));
+        return Some(PathBuf::from(p));
     }
     let base = if cfg!(target_os = "windows") {
         std::env::var_os("APPDATA").map(PathBuf::from)?
@@ -129,7 +135,7 @@ pub fn owned_content_dir() -> Option<PathBuf> {
             None => PathBuf::from(std::env::var_os("HOME")?).join(".local/share"),
         }
     };
-    Some(base.join("terraria-rs").join("Content"))
+    Some(base.join("terraria-rs"))
 }
 
 fn env_candidate() -> Vec<PathBuf> {

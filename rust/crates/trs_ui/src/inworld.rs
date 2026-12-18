@@ -4897,13 +4897,13 @@ mod chest_panel_tests {
         a.add("Images/Inventory_Back2", 52, 52);
         a.add("Images/Inventory_Back19", 52, 52);
         a.add("Images/Inventory_Back21", 52, 52);
-        a.add("Images/Coin_0", 64, 512);
+        a.add("Images/Coin_0", 12, 112);
         a
     }
 
     /// Five empty fonts (no glyphs, no pages): the paths tested here draw no text (air slots, closed and bank gates).
     pub(super) fn empty_fonts(a: &mut Assets) -> Rc<TextFonts> {
-        let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+        let glyph = a.add("Images/UI/Glyphs_0", 700, 84);
         // One zero-size default glyph (' '), so a label measures and draws as an empty string (`glyph` falls back to it).
         let entries = (0..5)
             .map(|_| {

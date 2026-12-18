@@ -318,12 +318,12 @@ mod tests {
     fn assets() -> Assets {
         let mut a = Assets::new();
         for (n, w, h) in [
-            ("Images/UI/Achievements", 528, 528),
-            ("Images/UI/Achievement_Borders", 40, 40),
+            ("Images/UI/Achievements", 1054, 1186),
+            ("Images/UI/Achievement_Borders", 72, 72),
             ("Images/UI/ButtonPlay", 20, 20),
             ("Images/UI/ButtonDelete", 20, 20),
             ("Images/Inventory_Back13", 52, 52),
-            ("Images/UI/Glyphs_0", 1, 1),
+            ("Images/UI/Glyphs_0", 700, 84),
         ] {
             a.add(n, w, h);
         }
@@ -333,7 +333,7 @@ mod tests {
     fn fonts() -> std::rc::Rc<TextFonts> {
         use std::collections::HashMap;
         let mut a = Assets::new();
-        let glyph = a.add("Images/UI/Glyphs_0", 1, 1);
+        let glyph = a.add("Images/UI/Glyphs_0", 700, 84);
         let entries = (0..5)
             .map(|_| {
                 let mut glyphs = HashMap::new();

@@ -13,6 +13,8 @@ trs_world = { path = "../trs_world" }
 trs_present = { path = "../trs_present" }
 terraria_rs = { path = "../terraria_rs" }
 trs_ui = { path = "../trs_ui" }
+# The localisation tables (plan 70, 8b5): the loading state reads the English folder (10a.3).
+trs_lang = { path = "../trs_lang" }
 # Workspace-internal (plan 71, 9e1): the raw input state (`RawInput`, `Keys`) read by the click router. No external crate.
 trs_input = { path = "../trs_input" }
 # Workspace-internal (plan 70, 8h9): the audio driver and the sound request adaptors. No external crate.
