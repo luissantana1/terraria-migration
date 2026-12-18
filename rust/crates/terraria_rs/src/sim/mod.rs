@@ -13,6 +13,7 @@
 pub mod effect;
 pub mod input;
 pub mod light;
+pub mod nearby;
 pub mod snapshot;
 pub mod tick;
 

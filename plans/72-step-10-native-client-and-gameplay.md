@@ -2517,3 +2517,23 @@ Also: `tools/gen-sound-effects.py` was rerun after the `PlayerSlotCalls.cs` line
 - Tests: `terraria_rs` lib 1993 passed; `trs_client` lib 294 passed; `trs_ui` `banner_tables` 2 passed; `tools/gen-sound-effects.py --check` matches.
 - `cargo build --release --workspace` clean; `tools/build-server.sh` csc 0 errors (warnings 710, as before).
 - Not run: a live kind 25 claim (no world with banners), the vanilla recorder compare of the banner window, the crafting window.
+
+## 10a.6 A1 framing (status, 2026-12-18)
+
+User decision (Part A, A1): every down-frame gets an explicit type byte, so no frame is told apart by its length. Build agent (Haiku), 2026-12-18.
+
+**Down-frames (host to client), each a u32 length then the payload; the payload's first byte is the type:**
+
+| Type | Frame | Payload size | Layout |
+|---|---|---|---|
+| 0x80 `SNAP_KIND` | snapshot (last in the tick) | 9 + dump | type u8, tick u64 LE (the sim tick), then the v60 dump (unchanged). Was 8 + dump with no type (10a.1 to 10a.6 A1). |
+| 0x81 | tile response (answer to a tile request, 10a.4) | 28 + 16 x w x h | unchanged (`host_link::encode_tile_response`) |
+| 0x82 `SIDE_KIND` | side block (10a.4) | 148 | unchanged |
+| 0x83 `BANNER_KIND` | banner block (10a.6 item 1) | 1799 | unchanged |
+| 0x84 `NEARBY_KIND` | nearby chests block (10a.6 A2) | 8 + sum(12 + 268 x rows) | see "10a.6 A2" below |
+
+The client's `read_tick_down` dispatches on the type byte (never the length). An unknown type, a tile response in the snapshot stream, an empty payload, a second block of one kind, or a truncated block is a protocol error; a payload without the 0x80 type byte (the old unprefixed snapshot) is refused. Order in a tick: side, banners, nearby (when sent), snapshot.
+
+**Up-frames (client to host): kept as they are, and why.** The two up-frames are the 20-byte tile request (kind byte 1 at offset 0, already typed) and the 80-byte input frame. They differ in length and the host reads them in a fixed order (tile requests, then exactly one input frame), so a length check plus the tile kind byte tells them apart. The input frame has no free byte at its start (`player` is i32 at 0); its two reserved bytes (14-15) are part of the `PlayerLocalInput` layout the sim reads, so a type byte there would change that layout. Shifting the input to 81 bytes would change the 80-byte layout the plan pins. The user allowed keeping up as is with a reason.
+
+**Checks (A1):** `tools/build-server.sh` csc 0 errors (warnings 710); `cargo build --release --workspace --offline` clean; `cargo test --release --lib -p trs_client host_link` 28 passed (new: the type-byte test, the unprefixed-layout reject, unknown, misplaced and empty types, the truncated side, banner and snapshot); `terraria_rs` `sim::nearby` 5 passed; the two examples built. Live (slot 3, linked, `banner-linked-slot3.sh` as `a1-framing`, port 27113, 130 ticks): lock-step 129 of 129; side block in 130 of 130 ticks; banner block in 130 of 130; tile request 1, served (48 bytes); host stopped by SIGKILL from the link as before.

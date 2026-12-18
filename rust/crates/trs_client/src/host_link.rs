@@ -22,6 +22,7 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use terraria_rs::player::{PlayerLocalCommand, PlayerLocalInput, PLAYER_LOCAL_COMMAND_SLOTS};
+use terraria_rs::sim::nearby::{decode_nearby, NearbyChest, NEARBY_KIND};
 use terraria_rs::sim::snapshot::{decode_dump, Snapshot, SNAP_VERSION};
 use terraria_rs::tile_grid::TileRecord;
 use trs_world::scene_metrics::SceneWorld;
@@ -33,6 +34,12 @@ pub const ENV_HOST_CMD: &str = "TRS_HOST_CMD";
 pub const ENV_HOST_PORT: &str = "TRS_HOST_PORT";
 /// The down-frame header before the dump: the host's sim tick, u64 little-endian (added at 10a.1; the dump is unchanged).
 pub const TICK_HEADER_BYTES: usize = 8;
+/// Plan 72, 10a.6 A1: every down-frame payload starts with a type byte. The snapshot is `SNAP_KIND` (0x80), then the tick
+/// (u64, [`TICK_HEADER_BYTES`]), then the dump. The side (0x82), banner (0x83), nearby chests (0x84, `sim::nearby`) and tile
+/// response (0x81) payloads start with their own kind byte too; the reader dispatches on that byte, never on the length.
+pub const SNAP_KIND: u8 = 0x80;
+/// The snapshot payload's header: the type byte and the tick.
+pub const SNAP_HEADER_BYTES: usize = 1 + TICK_HEADER_BYTES;
 /// The up-frame payload: `PlayerLocalInput` is 80 bytes.
 pub const UP_PAYLOAD_BYTES: usize = 80;
 /// Plan 72, 10a.4: the tile request up-frame (kind u8 = 1, three zero bytes, x, y, w, h as i32).
@@ -232,6 +239,9 @@ pub struct SnapshotFrame {
     pub side: Option<HostSide>,
     /// Plan 72, 10a.6: the banner block the host sent before this tick's snapshot (`None` when none came).
     pub banners: Option<HostBanners>,
+    /// Plan 72, 10a.6 A2: the nearby chests block the host sent this tick (`None` when it sent none: the set and the contents
+    /// did not change, and the client keeps the last block it read, see [`HostLink::nearby`]).
+    pub nearby: Option<Vec<NearbyChest>>,
 }
 
 /// Plan 72, 10a.6 side block 2: the banner state at the tick (`BannerSystem`'s claimable counts, the `newBanner` highlight and
@@ -376,14 +386,14 @@ pub fn decode_side(b: &[u8]) -> Result<HostSide, String> {
     })
 }
 
-/// Whether a down-frame payload is a side block (its length and kind byte; a snapshot is never that short).
+/// Whether a down-frame payload is a side block (its type byte; the length is checked by [`decode_side`]).
 pub fn is_side_payload(p: &[u8]) -> bool {
-    p.len() == SIDE_BYTES && p[0] == SIDE_KIND
+    p.first() == Some(&SIDE_KIND)
 }
 
-/// Whether a down-frame payload is a banner block (its length and kind byte).
+/// Whether a down-frame payload is a banner block (its type byte; the length is checked by [`decode_banners`]).
 pub fn is_banner_payload(p: &[u8]) -> bool {
-    p.len() == BANNER_BYTES && p[0] == BANNER_KIND
+    p.first() == Some(&BANNER_KIND)
 }
 
 /// Encodes a banner block payload ([`BANNER_BYTES`]; the frame adds the length). Rejects vectors that are not 293 long.
@@ -428,38 +438,58 @@ pub fn decode_banners(b: &[u8]) -> Result<HostBanners, String> {
     Ok(HostBanners { claimable, new_banner, kill_count })
 }
 
-/// Reads the down-frames of one tick from `r`: an optional side block (at most one), then the snapshot. The outer error is
-/// an I/O failure; the inner one a protocol error (bad side block, two side blocks, bad snapshot).
+/// Reads the down-frames of one tick from `r`: the optional side, banner and nearby chests blocks (at most one of each), then
+/// the snapshot. Each payload is dispatched on its type byte (A1), so a frame is never told apart by its length. The outer error
+/// is an I/O failure; the inner one a protocol error (an unknown or misplaced type, a bad block, a repeated block, a bad snapshot).
 pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, String>> {
     let mut side: Option<HostSide> = None;
     let mut banners: Option<HostBanners> = None;
+    let mut nearby: Option<Vec<NearbyChest>> = None;
     loop {
         let payload = read_frame(r)?;
-        if is_side_payload(&payload) {
-            if side.is_some() {
-                return Ok(Err("two side blocks before one snapshot".into()));
+        let kind = match payload.first() {
+            Some(&k) => k,
+            None => return Ok(Err("empty down-frame (no type byte)".into())),
+        };
+        match kind {
+            SIDE_KIND => {
+                if side.is_some() {
+                    return Ok(Err("two side blocks before one snapshot".into()));
+                }
+                match decode_side(&payload) {
+                    Ok(s) => side = Some(s),
+                    Err(e) => return Ok(Err(e)),
+                }
             }
-            match decode_side(&payload) {
-                Ok(s) => side = Some(s),
-                Err(e) => return Ok(Err(e)),
+            BANNER_KIND => {
+                if banners.is_some() {
+                    return Ok(Err("two banner blocks before one snapshot".into()));
+                }
+                match decode_banners(&payload) {
+                    Ok(h) => banners = Some(h),
+                    Err(e) => return Ok(Err(e)),
+                }
             }
-            continue;
+            NEARBY_KIND => {
+                if nearby.is_some() {
+                    return Ok(Err("two nearby chests blocks before one snapshot".into()));
+                }
+                match decode_nearby(&payload) {
+                    Ok(c) => nearby = Some(c),
+                    Err(e) => return Ok(Err(e)),
+                }
+            }
+            SNAP_KIND => {
+                return Ok(decode_down(&payload).map(|mut f| {
+                    f.side = side;
+                    f.banners = banners;
+                    f.nearby = nearby;
+                    f
+                }));
+            }
+            TILE_RESPONSE_KIND => return Ok(Err("tile response (0x81) in the snapshot stream: no tile request is pending".into())),
+            other => return Ok(Err(format!("down-frame type {other:#x} is not known"))),
         }
-        if is_banner_payload(&payload) {
-            if banners.is_some() {
-                return Ok(Err("two banner blocks before one snapshot".into()));
-            }
-            match decode_banners(&payload) {
-                Ok(h) => banners = Some(h),
-                Err(e) => return Ok(Err(e)),
-            }
-            continue;
-        }
-        return Ok(decode_down(&payload).map(|mut f| {
-            f.side = side;
-            f.banners = banners;
-            f
-        }));
     }
 }
 
@@ -543,11 +573,14 @@ pub fn decode_up(b: &[u8]) -> Result<PlayerLocalInput, String> {
     })
 }
 
-/// Decodes one down-frame payload: the 8-byte tick header, then a snapshot dump. Rejects any version other than
-/// [`SNAP_VERSION`].
+/// Decodes one snapshot payload: the type byte [`SNAP_KIND`], the 8-byte tick, then a snapshot dump. Rejects a type other than
+/// [`SNAP_KIND`] (the unprefixed layout of 10a.0 to 10a.6 A1 is one), and any version other than [`SNAP_VERSION`].
 pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
-    let (head, dump) = payload.split_at_checked(TICK_HEADER_BYTES).ok_or("snapshot frame shorter than its tick header")?;
-    let tick = u64::from_le_bytes(head.try_into().map_err(|_| "tick header")?);
+    if payload.first() != Some(&SNAP_KIND) {
+        return Err(format!("snapshot frame type {:#x}, want {SNAP_KIND:#x}", payload.first().copied().unwrap_or(0)));
+    }
+    let (head, dump) = payload.split_at_checked(SNAP_HEADER_BYTES).ok_or("snapshot frame shorter than its header")?;
+    let tick = u64::from_le_bytes(head[1..].try_into().map_err(|_| "tick header")?);
     let version_bytes = dump.get(8..12).ok_or("snapshot frame shorter than its header")?;
     let version = u32::from_le_bytes([version_bytes[0], version_bytes[1], version_bytes[2], version_bytes[3]]);
     if version != SNAP_VERSION {
@@ -558,7 +591,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.
@@ -852,9 +885,10 @@ mod tests {
         dump
     }
 
-    /// A down-frame payload: the tick header, then the dump.
+    /// A down-frame payload: the type byte, the tick header, then the dump.
     fn down_payload(tick: u64, dump: &[u8]) -> Vec<u8> {
-        let mut p = tick.to_le_bytes().to_vec();
+        let mut p = vec![SNAP_KIND];
+        p.extend_from_slice(&tick.to_le_bytes());
         p.extend_from_slice(dump);
         p
     }
@@ -876,12 +910,49 @@ mod tests {
     }
 
     #[test]
-    fn down_frame_tick_header_is_eight_little_endian_bytes_before_the_dump() {
+    fn down_frame_has_a_type_byte_then_eight_little_endian_tick_bytes_then_the_dump() {
         let dump = empty_dump(SNAP_VERSION);
         let payload = down_payload(7, &dump);
-        assert_eq!(payload.len(), TICK_HEADER_BYTES + dump.len());
-        assert_eq!(&payload[..8], &7u64.to_le_bytes());
-        assert_eq!(&payload[8..], &dump[..]);
+        assert_eq!(payload.len(), SNAP_HEADER_BYTES + dump.len());
+        assert_eq!(payload[0], 0x80);
+        assert_eq!(&payload[1..9], &7u64.to_le_bytes());
+        assert_eq!(&payload[9..], &dump[..]);
+    }
+
+    #[test]
+    fn a_down_frame_without_the_snapshot_type_byte_is_rejected() {
+        // The 10a.0 to 10a.6 A1 layout (tick, then dump, no type byte) is refused, not read as a snapshot.
+        let dump = empty_dump(SNAP_VERSION);
+        let mut old = 7u64.to_le_bytes().to_vec();
+        old.extend_from_slice(&dump);
+        assert!(decode_down(&old).is_err());
+        let err = read_tick_down(&mut std::io::Cursor::new(encode_frame(&old).unwrap())).unwrap().err().unwrap();
+        assert!(err.contains("not known"), "{err}");
+    }
+
+    #[test]
+    fn unknown_misplaced_and_empty_down_types_are_protocol_errors() {
+        let dump = empty_dump(SNAP_VERSION);
+        for payload in [vec![0x55u8, 1, 2, 3], vec![TILE_RESPONSE_KIND, 0, 0, 0]] {
+            let err = read_tick_down(&mut std::io::Cursor::new(encode_frame(&payload).unwrap())).unwrap().err().unwrap();
+            assert!(err.contains("type") || err.contains("tile response"), "{err}");
+        }
+        let err = read_tick_down(&mut std::io::Cursor::new(encode_frame(&[]).unwrap())).unwrap().err().unwrap();
+        assert!(err.contains("empty"), "{err}");
+        // A truncated snapshot (type byte but no tick) and a truncated side or banner block are errors, not a read as another kind.
+        let err = read_tick_down(&mut std::io::Cursor::new(encode_frame(&[SNAP_KIND, 1, 2]).unwrap())).unwrap().err().unwrap();
+        assert!(err.contains("shorter"), "{err}");
+        let mut short_side = encode_side(&sample_side());
+        short_side.truncate(SIDE_BYTES - 1);
+        let err = read_tick_down(&mut std::io::Cursor::new(encode_frame(&short_side).unwrap())).unwrap().err().unwrap();
+        assert!(err.contains("side block"), "{err}");
+        let mut short_banners = encode_banners(&sample_banners()).unwrap();
+        short_banners.push(0);
+        let err = read_tick_down(&mut std::io::Cursor::new(encode_frame(&short_banners).unwrap())).unwrap().err().unwrap();
+        assert!(err.contains("banner block"), "{err}");
+        let mut snap = down_payload(2, &dump);
+        snap.truncate(SNAP_HEADER_BYTES - 1);
+        assert!(decode_down(&snap).is_err());
     }
 
     /// A block for `rect` whose records carry their tile index in the type field (so order is checked).

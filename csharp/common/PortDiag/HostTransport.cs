@@ -19,14 +19,21 @@ namespace Terraria.PortDiag;
 //     caveBackStyle[4], iceBackStyle, jungleBackStyle, hellBackStyle (i32 each), and setBG[13] as u8 (the raw styles of
 //     WorldGen.treeBG1, corruptBG, jungleBG, snowBG, hallowBG, crimsonBG, desertBG, oceanBG, mushroomBG, underworldBG,
 //     treeBG2, treeBG3, treeBG4 in that order), then WorldGen.TreeTops' 13 variations (i32 each, at offset 96). All little-endian; the offsets are in plan 72 ("10a.4 side block layout").
-//     The client takes it by its length (148) and kind byte; a snapshot is never that short.
+//     The client takes it by its type byte (0x82); its length (148) is checked by the decoder.
 //   down (host to client), banner block (plan 72, 10a.6 side block 2, user decision 2026-12-18), one per tick BEFORE the snapshot and
 //     after the side block: a 1799-byte payload, kind u8 = 0x83 (BannerKind): 3 zero bytes, claimableBanners u16 x 293 (offset 4),
 //     the newBanner bits x 293 (offset 590), killCount i32 x 293 (offset 627). Layout and cites: plan 72 "## 10a.6 side block 2".
-//     The client takes it by its length (1799) and kind byte.
-//   down (host to client), one per tick: an 8-byte header, then the snapshot dump bytes, the layout of SIM_SNAPSHOT_DUMP
-//     (decode_dump, v59). The header is the host's sim tick (u64 little-endian, SimHost.Tick: Main.GameUpdateCount at the
-//     tick's start). Added at 10a.1; the dump itself is unchanged (snapshot v59 is not bumped).
+//     The client takes it by its type byte (0x83); its length (1799) is checked by the decoder.
+//   down (host to client), one per tick, LAST: the snapshot payload, a type byte SnapKind 0x80, then an 8-byte header (the host's
+//     sim tick, u64 little-endian, SimHost.Tick: Main.GameUpdateCount at the tick's start), then the snapshot dump bytes, the
+//     layout of SIM_SNAPSHOT_DUMP (decode_dump, v60). The tick header was added at 10a.1; the type byte at 10a.6 A1 (plan 72,
+//     "10a.6 A1 framing"). The dump itself is unchanged (snapshot v60 is not bumped by the framing).
+//   down (host to client), nearby chests block (plan 72, 10a.6 A2, kind 0x84), at most one per tick, sent only when its bytes
+//     change (and on the first tick): the frame's type byte 0x84, 3 zero bytes, a u32 container count, then per container a
+//     key i32, flags u8, 3 zero bytes, a u32 row count and the rows (268 bytes each, encoded by Rust:
+//     trs_sim_nearby_encode). Layout: rust/crates/terraria_rs/src/sim/nearby.rs.
+//   Every down-frame payload starts with its type byte: 0x80 snapshot, 0x81 tile response, 0x82 side, 0x83 banners, 0x84 nearby.
+//   The client dispatches on that byte, never on the length (plan 72, "10a.6 A1 framing").
 //   up (client to host), one per tick after the first: the 80-byte PlayerLocalInput (terraria_rs player.rs): player i32,
 //     controls u32, requests u32, light bits u8, command count u8, reserved 2 bytes, four command records of 16 bytes
 //     (kind u16, reserved u16, ints i32 x 3).
@@ -58,6 +65,10 @@ internal static class HostTransport
 {
 	internal const int UpPayloadBytes = 80;
 	internal const int TickHeaderBytes = 8;
+	// Plan 72, 10a.6 A1: the snapshot payload's type byte (before the tick header); every down-frame payload starts with its type.
+	internal const byte SnapKind = 0x80;
+	// Plan 72, 10a.6 A2: the nearby chests block's type byte (layout in sim/nearby.rs).
+	internal const byte NearbyKind = 0x84;
 	// Plan 72, 10a.4: tile request and response frames (layouts in the header comment).
 	internal const int TileRequestBytes = 20;
 	internal const byte TileRequestKind = 1;
@@ -208,10 +219,12 @@ internal static class HostTransport
 			// Plan 72, 10a.6: the banner block (kind 0x83, 1799 bytes), after the side block and before the snapshot.
 			byte[] banners = BuildBanners();
 			_stream.Write(banners, 0, banners.Length);
-			uint total = (uint)(TickHeaderBytes + bytes.Length);
-			byte[] head = new byte[4 + TickHeaderBytes];
+			// Plan 72, 10a.6 A1: the snapshot payload is the type byte SnapKind, the tick (8 bytes), then the dump.
+			uint total = (uint)(1 + TickHeaderBytes + bytes.Length);
+			byte[] head = new byte[4 + 1 + TickHeaderBytes];
 			head[0] = (byte)total; head[1] = (byte)(total >> 8); head[2] = (byte)(total >> 16); head[3] = (byte)(total >> 24);
-			for (int i = 0; i < TickHeaderBytes; i++) head[4 + i] = (byte)(tick >> (8 * i));
+			head[4] = SnapKind;
+			for (int i = 0; i < TickHeaderBytes; i++) head[5 + i] = (byte)(tick >> (8 * i));
 			_stream.Write(head, 0, head.Length);
 			_stream.Write(bytes, 0, bytes.Length);
 			_stream.Flush();

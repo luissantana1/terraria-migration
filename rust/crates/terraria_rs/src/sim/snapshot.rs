@@ -2000,7 +2000,7 @@ fn empty_item_row(list: u8) -> ItemRow {
 }
 
 /// Version 60: the wire bytes of one item row (the packed [`ItemRow`], [`UI_ITEM_ROW_SIZE`] bytes).
-fn item_row_bytes(r: &ItemRow) -> [u8; UI_ITEM_ROW_SIZE] {
+pub fn item_row_bytes(r: &ItemRow) -> [u8; UI_ITEM_ROW_SIZE] {
     // SAFETY: `ItemRow` is packed plain data of exactly `UI_ITEM_ROW_SIZE` bytes; the copy reads only those bytes.
     unsafe { std::ptr::read_unaligned(r as *const ItemRow as *const [u8; UI_ITEM_ROW_SIZE]) }
 }
