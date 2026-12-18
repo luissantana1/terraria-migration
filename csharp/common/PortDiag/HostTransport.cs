@@ -20,6 +20,10 @@ namespace Terraria.PortDiag;
 //     WorldGen.treeBG1, corruptBG, jungleBG, snowBG, hallowBG, crimsonBG, desertBG, oceanBG, mushroomBG, underworldBG,
 //     treeBG2, treeBG3, treeBG4 in that order), then WorldGen.TreeTops' 13 variations (i32 each, at offset 96). All little-endian; the offsets are in plan 72 ("10a.4 side block layout").
 //     The client takes it by its length (148) and kind byte; a snapshot is never that short.
+//   down (host to client), banner block (plan 72, 10a.6 side block 2, user decision 2026-12-18), one per tick BEFORE the snapshot and
+//     after the side block: a 1799-byte payload, kind u8 = 0x83 (BannerKind): 3 zero bytes, claimableBanners u16 x 293 (offset 4),
+//     the newBanner bits x 293 (offset 590), killCount i32 x 293 (offset 627). Layout and cites: plan 72 "## 10a.6 side block 2".
+//     The client takes it by its length (1799) and kind byte.
 //   down (host to client), one per tick: an 8-byte header, then the snapshot dump bytes, the layout of SIM_SNAPSHOT_DUMP
 //     (decode_dump, v59). The header is the host's sim tick (u64 little-endian, SimHost.Tick: Main.GameUpdateCount at the
 //     tick's start). Added at 10a.1; the dump itself is unchanged (snapshot v59 is not bumped).

@@ -2483,3 +2483,24 @@ and `694 -> 292` for `NPCtoBanner`), and the inverse of the two NPC tables.
 Also: `tools/gen-sound-effects.py` was rerun after the `PlayerSlotCalls.cs` line shift (746 sites, 24 manual; one line of
 `sound_effects_gen.rs` changed); `--check` matches and the `trs_client` sound tests pass (16). The `trs_ui` lib tests and
 `trs_client` lib tests are the only test runs for this item (the full workspace build is unchanged).
+
+**Item 4: nearby chests for crafting (BLOCKED, not built; needs the user's decision).**
+- Vanilla rule (`pristine/Terraria/Recipe.cs` 370-401 `CollectItemsFromChests`; `pristine/Terraria/GameContent/NearbyChests.cs`):
+  the open container (`player.chest != -1`), the void bag (`useVoidBag()` and `chest != -5`: `bank4`), then with
+  `Player.Settings.CraftFromNearbyChests` (default true) the banks from `GetBanksInRangeOf(player)` (piggy, safe, forge and void
+  tiles 29, 97, 463, 491 inside `range/16 + 2` tiles of the player's centre, and bank projectiles; the void bank is skipped while a
+  void bag item 5325 is held), then the world chests from `GetChestsInRangeOf(player.position)` (600 px from each chest's
+  centre, skipping `IsLockedOrInUse()`). Each container contributes `maxItems` slots (`CollectItems`).
+- Why it is blocked: a 268-byte row is the Rust `ItemRow` (`rust/crates/terraria_rs/src/sim/snapshot.rs` 648: list, slot,
+  `ItemRecord`, colour; asserted 268 bytes at 2833). The C# `NativeItemRow` (`csharp/common/PortDiag/SimHost.cs` 319) is an input
+  to native code (`trs_sim_snapshot_push_container`, SimHost.cs 457 and 888), and the wire row is written by Rust. So managed code
+  cannot emit the 268-byte rows without one of two things the user must choose:
+  (a) a native push for the nearby chests (a new export next to `trs_sim_snapshot_push_container`; Rust encodes the new frame),
+      which is a native ABI addition;
+  (b) a hand-written C# encoder of the 268-byte `ItemRecord` layout (about 70 fields, a second copy of the layout to keep equal).
+- Size: 40 rows per chest is 10,720 bytes. Four chests per tick is 42,920 bytes at 60 Hz (about 2.6 MB/s on localhost).
+- Proposal (for the user): (a); kind 0x84, a fixed block of 4 chest slots (each: container i32 (chest index, or -2 to -5 for a bank),
+  row count u8, 3 zero bytes, then 40 `ItemRow`s), sent every tick only while a nearby chest exists (no frame means none); chests
+  beyond the 4 in vanilla order set an overflow flag, and the crafting window counts only the sent chests (a stated difference, to
+  be decided: raise the bound, or request the block only while crafting is open, which needs a new input bit and the user's OK).
+- Nothing reads the block before the crafting panel is built (10a.7), so the item can wait without losing work.
